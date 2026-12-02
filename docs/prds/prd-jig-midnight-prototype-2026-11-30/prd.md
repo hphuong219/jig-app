@@ -738,6 +738,9 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-SM9 | Secrets | Push đổi env chung của app | env riêng của tab | L4 |
 | M-SM10 | Secrets | Files ghi `newest first` mà xếp theo env | xếp theo giờ giảm dần | L4 |
 | M-SM11 | Secrets | `AWS console` chỉ toast | mở console theo account, region | L3 |
+| M-SM12 | Secrets | value che: `Hold to reveal`, ô Fill có Show, Compare envs chỉ ghi loại value | value hiện thẳng ở drawer Keys, Fill secrets, Paste JSON, Set value, Compare envs; env PROD vẫn cần phiên PROD; nhật ký không có value; câu thẻ khoá còn `It reads key names only.` (thay FR-18, FR-203, M-SM6) | Khoa 02/12 |
+| M-SM13 | Secrets | Add missing fields: hộp hẹp, value nguồn ẩn, field bí mật không chép giữa env | hộp rộng có key, value nguồn và ô value đích; ô đích điền sẵn, tên env nguồn trong value đổi sang env đích; field bí mật cũng điền sẵn (thay PRD 3b), từ PROD cần phiên PROD | Khoa 02/12 |
+| M-SM14 | Secrets | tab Secrets ghi cả đường dẫn, Group by env, nút copy chép ARN | hàng chỉ ghi tên repo, nút copy chép đường dẫn đầy đủ (ARN ở drawer Keys); thanh env chỉ có env mà profile đang chọn có secret, chọn sẵn env đầu, không có All | Khoa 02/12 |
 | M-S1 | SSH | terminal, host, hệ tệp giả; editor textarea | xterm, PTY, tmux, CodeMirror thật | L3 |
 | M-S3 | SSH | bắt Ctrl+B, Ctrl+P, Ctrl+S | chỉ ⌘ | L4 (Ctrl+B là prefix tmux) |
 | M-S4 | SSH | không dừng đọc lại khi Go to Folder, menu, hộp Delete mở | dừng | L4 (góp ý «giữ ô đang gõ») |

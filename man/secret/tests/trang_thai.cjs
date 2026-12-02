@@ -1,5 +1,5 @@
 // Trạng thái P4 của màn Secrets cho tests/proto/chay.cjs (PRD Jig Midnight §8: profile ok, expired, none; Sign in hai pha; danh sách nhóm và không nhóm;
-// drawer Keys ba nguồn; Hold; menu profile; hộp Fetch; bốn tab còn lại). Mỗi hàm đưa hai bên về cùng trạng thái bằng cùng một chuỗi thao tác.
+// drawer Keys ba nguồn; menu profile; hộp Fetch; bốn tab còn lại). Mỗi hàm đưa hai bên về cùng trạng thái bằng cùng một chuỗi thao tác.
 // Bên app: cầu thử của do_1_1.sh không có ~/.aws/config, nên mọi đường /sm/* của khung màn được trả bằng dữ liệu SAO đúng dữ liệu giả của prototype
 // (screens/secret.js: PROFILES.eduai, mk(), hash(), cell(), Push, Files) qua page.route, rồi nạp lại iframe của màn. Chỉ dùng cho phép đo, không là dữ liệu thật.
 const H = 60;
@@ -76,7 +76,7 @@ function reply(url, method, body) {
   if (p === '/sm/vi-tri') return { vi_tri: Object.fromEntries(KEYS.map((x) => [x, [{ tep: 'src/config.ts', dong: (hash(x) % 90) + 10 }]])) };
   if (p === '/sm/day-thu') return push(body.env);
   if (p === '/sm/tep2') return files();
-  if (p === '/sm/gia-tri') return { gt: 'probe-value' };
+  if (p === '/sm/gia-tri') return { gt: Object.fromEntries(KEYS.map((k) => [k, 'probe-' + k])) };
   return null;
 }
 
@@ -114,7 +114,6 @@ module.exports = {
   async ok(page, ben) { await setup(page, ben); },
   // Trạng thái mặc định (chay.cjs gọi _mac_dinh, D-27): bên app cùng secret mẫu của prototype
   async _mac_dinh(page, ben) { await setup(page, ben); },
-  async flat(page, ben) { const f = await setup(page, ben); await f.click('[data-group]'); await page.waitForTimeout(600); },
   async search(page, ben) { const f = await setup(page, ben); await f.fill('[data-q]', 'zzzz-khong-co'); await page.waitForTimeout(400); },
   async menu(page, ben) { const f = await setup(page, ben); await f.click('[data-pick]'); await page.waitForTimeout(500); },
   async expired(page, ben) { const f = await setup(page, ben); await pick(f, page, 'eduai-uat'); },
@@ -124,11 +123,6 @@ module.exports = {
   async 'keys-ok'(page, ben) { await keysOf(page, ben, 'ok'); },
   async 'keys-miss'(page, ben) { await keysOf(page, ben, 'warn'); },
   async 'keys-none'(page, ben) { await keysOf(page, ben, 'none'); },
-  async hold(page, ben) {
-    const f = await keysOf(page, ben, 'ok');
-    const b = f.locator('.drawer [data-hold]:not([disabled])').first(); const box = await b.boundingBox();
-    if (box) { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(500); }
-  },
   async fetch(page, ben) { const f = await setup(page, ben); await f.locator('.sm-row[data-n] [data-a=fetch]').first().click(); await page.waitForTimeout(600); },
   async cmp(page, ben) { const f = await setup(page, ben); await tab(f, page, 'env'); await f.click('[data-go]'); await page.waitForTimeout(1300); },
   async 'cmp-bar'(page, ben) { const f = await setup(page, ben); await tab(f, page, 'env'); },
