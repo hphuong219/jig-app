@@ -767,6 +767,8 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-ST13 | Setup | cỡ chữ ba mức | thêm `Extra large` (125 %) | Q-M9 |
 | M-ST14 | Setup | `Tools on the rail` chỉ có công tắc | kéo thả để đổi thứ tự rail | Q-M9 (FR-125 giữ) |
 | M-ST15 | Setup | tab Workspaces có thẻ Projects in … và AWS environment per env | một workspace là một Project: form New, Edit workspace có link Project (Find, Rescan, tiến độ, Cancel), PROD, profile AWS; tab chỉ còn danh sách; Rescan code và Delete from Jig ở form All projects | Khoa 02/12 |
+| M-ST16 | Setup | token ở Connections sửa qua nút Add token, Replace mở hộp; lưu rồi mới Test | ô token (và User ID của Jenkins) gõ thẳng trên thẻ, một nút Test and save: cầu thử token chưa lưu, dịch vụ nhận mới vào Keychain, hỏng thì giữ token cũ và báo trên thẻ | Khoa 02/12 |
+| M-ST17 | Setup | Sign in to Argo chờ cookie trong Chrome tới hết 5 phút | macOS chặn Jig đọc dữ liệu của Chrome thì báo ngay (không mở tab), mở System Settings và chỉ mục cấp quyền; lỗi đăng nhập Argo hiện thành khung lỗi trên thẻ | Khoa 02/12 |
 | M-ST11 | Setup | Sharing ghi `~/factory-agent/devops/jig.json`, luôn hiện | đường thật; ẩn khi máy không có trang DevOps; nút `Turn off and remove the file` | L2, L3 |
 
 ## 10. Câu cần Phương chốt

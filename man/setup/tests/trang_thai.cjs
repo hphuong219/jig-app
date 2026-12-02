@@ -94,6 +94,4 @@ module.exports = {
   },
   // Not set: ô Argo PROD trống (General) và phần PROD của thẻ Argo CD (Connections)
   'not-set': async (page, ben) => { await tab(page, ben, 'connections'); },
-  // Hộp token: Replace Jenkins NON-PROD token (prototype: Jenkins NON-PROD đã có token)
-  token: async (page, ben) => { const f = await tab(page, ben, 'connections'); await f.click('[data-u="jenkins:np"] [data-token-edit]'); await page.waitForTimeout(500); },
 };

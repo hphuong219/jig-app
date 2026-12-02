@@ -681,6 +681,18 @@ func hoSoChrome(_ thuMuc: String) -> [String] {
     return ((p?["last_active_profiles"] as? [String]) ?? []).prefix(1) + (p?["last_active_profiles"] == nil ? ["Default"] : [])
 }
 
+// macOS chặn app đọc dữ liệu của app khác (TCC): open trả EPERM, trước đây bị coi như chưa có cookie nên Jig chờ hết giờ. Chỉ mở rồi đóng, không đọc gì.
+func chromeBiChan(_ thuMuc: String) -> Bool {
+    let f = open(thuMuc + "/Local State", O_RDONLY)
+    if f >= 0 { close(f); return false }
+    return errno == EPERM || errno == EACCES
+}
+
+// Cầu cắt câu báo ở 200 ký tự (argo_app_report).
+func cauChromeBiChan(_ app: String) -> String {
+    "macOS blocks \(app) from reading Chrome. Turn on \(app) in System Settings › Privacy & Security › Full Disk Access, quit and reopen it, then sign in again. Or paste the cookie."
+}
+
 func docCookieChrome(_ tep: String, _ host: String) -> [(ten: String, host: String, ma: Data)] {
     guard FileManager.default.fileExists(atPath: tep), let duong = tep.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return [] }
     var db: OpaquePointer?, cau: OpaquePointer?
@@ -739,7 +751,8 @@ func guiTokenArgo(_ cau: URL, _ t: String, _ xong: @escaping (String?) -> Void) 
 
 final class ArgoChrome {
     let goc: URL, cau: URL, thuMuc: String, matKhau: () -> String?, moTab: (URL) -> Bool, xong: (String?) -> Void, han: Double
-    var hen: Timer?, khoa: Data?, daThu = "", dangDoc = false, het = Date()
+    var hen: Timer?, khoa: Data?, daThu = "", dangDoc = false, het = Date(), daHuy = false
+    var biChan: () -> Void = {}  // macOS chặn đọc Chrome: app mở System Settings
     // Nhật ký từng bước cho cầu: mỗi bước một lần mỗi lượt, chỉ tên bước và số đếm, không có cookie hay token.
     var buoc: (String, String) -> Void = { _, _ in }, daGhi: Set<String> = []
     func ghi(_ t: String, _ c: String = "") { if daGhi.insert(t).inserted { buoc(t, c) } }
@@ -748,7 +761,19 @@ final class ArgoChrome {
         self.goc = goc; self.cau = cau; self.thuMuc = thuMuc; self.han = han; self.matKhau = matKhau; self.moTab = moTab; self.xong = xong
     }
 
+    // Thử quyền trước khi mở tab, ngoài luồng chính: macOS có thể hỏi và chờ người dùng ở lần đọc đầu. Bị chặn thì báo ngay, không để người dùng đăng nhập rồi chờ.
     func mo() {
+        DispatchQueue.global().async { [weak self] in
+            guard let chan = self.map({ chromeBiChan($0.thuMuc) }) else { return }
+            DispatchQueue.main.async {
+                guard let s = self, !s.daHuy else { return }
+                if chan { s.ghi("chrome-bi-chan"); s.biChan(); return s.dong(cauChromeBiChan(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Jig")) }
+                s.moTabVaCho()
+            }
+        }
+    }
+
+    func moTabVaCho() {
         if !moTab(urlArgo(goc)) { ghi("mo-chrome-loi"); return dong("Chrome could not be opened.") }
         het = Date().addingTimeInterval(han)
         ghi("cho-cookie", "han=\(Int(han))s")
@@ -758,7 +783,7 @@ final class ArgoChrome {
     func dong(_ loi: String?) { hen?.invalidate(); hen = nil; khoa = nil; xong(loi) }
 
     // Người dùng bấm Cancel: thôi hỏi cookie, bỏ khoá, không gọi xong. Lượt đọc đang chạy thấy hen == nil thì bỏ.
-    func huy() { hen?.invalidate(); hen = nil; khoa = nil }
+    func huy() { hen?.invalidate(); hen = nil; khoa = nil; daHuy = true }
 
     func xem() {
         // Hết giờ xét trước dangDoc: hộp hỏi Keychain nằm sau cửa sổ khác làm luồng đọc kẹt, mốc hết giờ vẫn phải tới.
@@ -776,6 +801,8 @@ final class ArgoChrome {
                 let g = s.thuMuc + "/" + h
                 return docCookieChrome(g + "/Network/Cookies", host) + docCookieChrome(g + "/Cookies", host)
             }.first { !$0.isEmpty } ?? []
+            // immutable bỏ qua tệp -wal: Chrome mà ghi kiểu WAL thì cookie mới nằm ở đó. Ghi số byte để nhật ký nói được, không đọc nội dung.
+            let wal = hoSo.flatMap { h in ["/Network/Cookies-wal", "/Cookies-wal"].map { s.thuMuc + "/" + h + $0 } }.compactMap { (try? FileManager.default.attributesOfItem(atPath: $0))?[.size] as? Int }.reduce(0, +)
             var loi: String?, token = ""
             if !manh.isEmpty {
                 if s.khoa == nil { DispatchQueue.main.async { s.ghi("xin-keychain") }; s.khoa = s.matKhau().flatMap(khoaChrome) }  // macOS có thể hỏi và chờ người dùng ở đây
@@ -785,7 +812,7 @@ final class ArgoChrome {
             }
             DispatchQueue.main.async {
                 if s.hen == nil { return }
-                s.ghi("ho-so", "ho_so=\(hoSo.joined(separator: ","))")
+                s.ghi("ho-so", "ho_so=\(hoSo.joined(separator: ",")) wal=\(wal)")
                 if manh.isEmpty { s.ghi("chua-thay-cookie") } else { s.ghi("thay-cookie", "manh=\(manh.count)") }
                 if let l = loi { s.ghi("keychain-tu-choi"); s.dangDoc = false; return s.dong(l) }
                 if !manh.isEmpty, token.isEmpty { s.ghi("giai-cookie-loi") }
@@ -1244,6 +1271,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
                 s.xongArgo(loi)
             }
             c.buoc = { [weak s] t, chi in s?.buocArgo(t, chi) }
+            // macOS 27.3 bỏ đường Privacy_AllFiles: khi đó mở ở Privacy & Security, câu báo vẫn chỉ đúng mục.
+            c.biChan = { _ = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").map { NSWorkspace.shared.open($0) } }
             s.argoChrome = c
             c.mo()
         }

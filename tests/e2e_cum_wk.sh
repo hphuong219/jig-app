@@ -29,15 +29,15 @@ O="(k)=>Q('[data-ep=\"general.ep.'+k+'\"]')"
   # 10: đọc lại từ cầu (tải lại Setup): địa chỉ PROD còn
   echo "js F().defaultView.location.reload();'ok'"; echo "ngu 2500"
   echo "js F().defaultView.JIG.setup.moO('general');[($O)('jenkins.prod').querySelector('input').value,($O)('argo.prod').querySelector('input').value].join('|')"
-  # 12: Connections: phần Jenkins PROD lấy địa chỉ từ General, token riêng; Argo PROD (Keychain, D-18) có Add token và Sign in to Argo
+  # 12: Connections: phần Jenkins PROD lấy địa chỉ từ General, token riêng; Argo PROD (Keychain, D-18) có ô dán token và Sign in to Argo
   echo "js F().defaultView.JIG.setup.moO('connections');'ok'"; echo "ngu 900"
-  echo "js (()=>{const p=Q('[data-u=\"jenkins:prod\"]'),a=Q('[data-u=\"argo:prod\"]');return [T(p.querySelector('.st-part-url')),T(p.querySelector('.st-part-h .badge')),T(p.querySelector('.st-token label')),T(p.querySelector('[data-token-edit]')),p.querySelector('[data-test]').disabled,T(a.querySelector('.st-token label')),a.querySelector('[data-token-edit]').disabled,T(a.querySelector('[data-argo-sso-prod]'))].join('|')})()"
+  echo "js (()=>{const p=Q('[data-u=\"jenkins:prod\"]'),a=Q('[data-u=\"argo:prod\"]');return [T(p.querySelector('.st-part-url')),T(p.querySelector('.st-part-h .badge')),T(p.querySelector('.st-token label')),T(p.querySelector('[data-token-save]')),p.querySelector('[data-test]').disabled,T(a.querySelector('.st-token label')),a.querySelector('[data-t]').disabled,T(a.querySelector('[data-argo-sso-prod]'))].join('|')})()"
   echo "chup $C/cum-ketnoi.png"
-  # 14: hộp token Jenkins PROD: tiêu đề, callout PROD, ô che, câu Keychain, nút danger khoá tới khi đủ dài
-  echo "js Q('[data-u=\"jenkins:prod\"] [data-token-edit]').click();'ok'"; echo "ngu 600"
-  echo "js (()=>{const m=QA('.backdrop .modal').pop(),ok=[...m.querySelectorAll('.modal-foot .btn')].pop();return [T(m.querySelector('.modal-head h2')),T(m.querySelector('.callout')),m.querySelector('[data-t]').type,T(m.querySelector('.st-reveal + small')),T(ok),ok.classList.contains('danger'),ok.disabled,[...m.querySelectorAll('.st-field > label')].map(T).join(',')].join('|')})()"
+  # 14: ô token Jenkins PROD gõ thẳng trên thẻ (M-ST16): User ID, ô token, nút Test and save khoá tới khi đủ
+  echo "js Q('[data-u=\"jenkins:prod\"]').scrollIntoView();'ok'"; echo "ngu 600"
+  echo "js (()=>{const p=Q('[data-u=\"jenkins:prod\"]'),ok=p.querySelector('[data-token-save]');return [!!QA('.backdrop .modal').length,p.querySelector('[data-t]').type,p.querySelector('[data-t]').placeholder,T(ok),ok.disabled,[...p.querySelectorAll('.st-uid label,.st-token label')].map(T).join(',')].join('|')})()"
   echo "chup $C/cum-token.png"
-  echo "js (()=>{const m=QA('.backdrop .modal').pop();GO(m.querySelector('[data-t]'),'short');const a=T(m.querySelector('[data-terr]'));[...m.querySelectorAll('.modal-foot .btn')][0].click();return a})()"; echo "ngu 500"
+  echo "js (()=>{const p=Q('[data-u=\"jenkins:prod\"]');GO(p.querySelector('[data-t]'),'short');return T(p.querySelector('[data-terr]'))})()"; echo "ngu 500"
   # 17: xoá ô PROD rồi Save: Connections về Not set, Set in General đưa về đúng ô
   echo "js F().defaultView.JIG.setup.moO('general');'ok'"; echo "ngu 600"
   echo "js GO(($O)('jenkins.prod').querySelector('input'),'');Q('[data-save]').click();'ok'"; echo "ngu 1500"
@@ -55,8 +55,8 @@ kiem 'tên máy không có chấm: câu lỗi của prototype (M-ST2), ô đỏ,
 kiem 'địa chỉ đúng: hết lỗi, Test mở, thanh lưu đếm 2 thay đổi' "$([ "$(J 8)" = 'true|false|2 unsaved changes' ] && echo 1)" "$(J 8)"
 kiem 'Save: toast Saved 2 changes, thanh lưu ẩn' "$(echo "$(J 9)" | grep -q 'Saved 2 changes.*|true$' && echo 1)" "$(J 9)"
 kiem 'tải lại Setup: địa chỉ Jenkins PROD, Argo PROD đọc lại từ cầu' "$([ "$(J 11)" = 'https://jenkins.prod.acme.example|https://argocd.prod.acme.example' ] && echo 1)" "$(J 11)"
-kiem 'Connections: Jenkins PROD lấy địa chỉ từ General, Not set up, token riêng (PROD, kept apart), Test khoá khi chưa có token; Argo PROD dán token được và có Sign in to Argo (D-18, D-43)' "$([ "$(J 13)" = 'jenkins.prod.acme.example|Not set up|API token (PROD, kept apart)|Add token|true|argocd.token (PROD, kept apart)|false|Sign in to Argo' ] && echo 1)" "$(J 13)"
-kiem 'hộp token Jenkins PROD: callout chỉ đi tới PROD, User ID và API token, ô che, Keychain, Save and test đỏ và khoá' "$([ "$(J 15)" = 'Add Jenkins PROD token|This token is for PROD (https://jenkins.prod.acme.example). Jig keeps it apart from NON-PROD tokens.|password|Saved to the macOS Keychain. Never written to disk.|Save and test|true|true|User ID,API token' ] && echo 1)" "$(J 15)"
+kiem 'Connections: Jenkins PROD lấy địa chỉ từ General, Not set up, token riêng (PROD, kept apart), Test khoá khi chưa có token; Argo PROD dán token được và có Sign in to Argo (D-18, D-43)' "$([ "$(J 13)" = 'jenkins.prod.acme.example|Not set up|API token (PROD, kept apart)|Test and save|true|argocd.token (PROD, kept apart)|false|Sign in to Argo' ] && echo 1)" "$(J 13)"
+kiem 'ô token Jenkins PROD trên thẻ: không mở hộp, User ID và API token, ô che, Test and save khoá' "$([ "$(J 15)" = 'false|password|Paste token|Test and save|true|User ID,API token (PROD, kept apart)' ] && echo 1)" "$(J 15)"
 kiem 'token quá ngắn: câu nhắc của prototype' "$([ "$(J 16)" = 'This does not look like a token. Check for missing characters.' ] && echo 1)" "$(J 16)"
 kiem 'xoá ô PROD rồi Save: Connections về Not set kèm Set in General, không còn ô token' "$([ "$(J 20)" = 'No PROD address for Jenkins yet.|Set in General|Not set|true' ] && echo 1)" "$(J 20)"
 kiem 'Set in General đưa về General, con trỏ ở đúng ô Jenkins PROD, ô ghi Not set' "$([ "$(J 22)" = 'general|general.ep.jenkins.prod|Not set' ] && echo 1)" "$(J 22)"

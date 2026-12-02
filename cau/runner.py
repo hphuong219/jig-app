@@ -25,15 +25,15 @@ read_ok: dict[str, str] = {}  # lần đọc được gần nhất của từng 
 WRITES = {"answer", "trigger", "autoapprove", "mr-duyet", "mr-gop", "tao-tag"}  # lệnh ghi của jenkins_cfm.py
 
 
-def run(*params_of: str, limit: int = 300, project: str = "") -> tuple[int, str]:
-    """Tiến trình con chạy ở Project của phạm vi qua JIG_DU_AN (FR-133). `project` (FR-50): nêu đích danh, Project đang dùng không đổi."""
+def run(*params_of: str, limit: int = 300, project: str = "", env: dict | None = None) -> tuple[int, str]:
+    """`env`: biến thêm cho riêng tiến trình con này (token đang thử, chưa lưu). Tiến trình con chạy ở Project của phạm vi qua JIG_DU_AN (FR-133). `project` (FR-50): nêu đích danh, Project đang dùng không đổi."""
     if params_of[0] in WRITES:
         owner.need_scope()
     if not (config.SKILLS / "jenkins/scripts/jenkins.py").is_file():
         return 127, config.MISSING_SKILL
     try:
         r = subprocess.run([sys.executable, JK, *params_of], capture_output=True, text=True, timeout=limit, cwd=str(config.ROOT),
-                           env=owner.child_env(project))
+                           env=owner.child_env(project, **(env or {})))
     except subprocess.TimeoutExpired:
         return 124, f"Not finished after {limit} s: {' '.join(params_of[:3])}\n"
     return r.returncode, cai_dat.trim_guide(r.stdout + r.stderr, "Jenkins or GitLab token is missing or rejected. Open Setup.")

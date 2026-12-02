@@ -132,6 +132,13 @@ try:
     if not midnight.argo_prod_kept():
         check("AC-304 Q-M10", "Argo PROD chưa có khoá Keychain: thêm token và Forget báo đi phiên PROD", "PROD session" in midnight.save_token("argo:prod", "a.b.c").get("loi", "")
               and midnight.forget("argo:prod").get("loi") == "Unknown connection.")
+    had = keychain.get("JENKINS_NONPROD_TOKEN")
+    state = dict(connections.state.get("jenkins") or {})
+    seen = []
+    runner.run = lambda *a, **k: (seen.append((a, k.get("env"))), (0, json.dumps({"ok": False, "ma": 401})))[1]
+    r = midnight.save_token("jenkins:np", "0123456789abcdef5555", "lan")
+    check("M-ST16", "Test and save: token chưa lưu đi qua biến của tiến trình thử, không qua argv", seen == [(("kiem", "jenkins"), {"JENKINS_NONPROD_TOKEN": "lan:0123456789abcdef5555"})], seen)
+    check("M-ST16", "thử hỏng: không lưu, token cũ và trạng thái của nó giữ nguyên", "rejected" in r.get("loi", "") and keychain.get("JENKINS_NONPROD_TOKEN") == had and (connections.state.get("jenkins") or {}) == state, r)
     r = midnight.save_token("jenkins:np", "0123456789abcdef4444", "")
     check("AC-304", "Jenkins cần User ID", r.get("loi") == "Enter your Jenkins user ID.")
     runner.run = old_run
