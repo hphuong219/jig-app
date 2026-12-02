@@ -96,7 +96,7 @@ out = subprocess.run([sys.executable, str(G / "argo_token.py")], cwd=G, capture_
 check("argo_token.py (tiến trình con) đọc token Argo từ Keychain, không in token", json.loads(out)["co"] and AG not in out, out)
 
 # ── 3. lưu ở Setup: vào Keychain, không vào tệp ────────────────────────────────────────────────────
-runner.run = lambda *a, limit=0, project="": (0, json.dumps({"ok": True, "ten": "phuong"}))
+runner.run = lambda *a, limit=0, project="", env=None: (0, json.dumps({"ok": True, "ten": "phuong"}))
 GL2 = "glpat-MOI-KHONG-DUOC-LO-9"
 k = setup.setup_token("GITLAB_PAT", GL2)
 check("Save GitLab token: vào Keychain, devops.env không có dòng token", k.get("ok") and store()["vn.classforme.jig/GITLAB_PAT"] == GL2 and "GITLAB_PAT=" not in ENV.read_text().replace("# GITLAB_PAT=", ""), k)

@@ -258,19 +258,30 @@ test('AC-304 FR-211: Forget hỏi Forget <name> token?, nút danger, gửi /setu
   assert.ok(toasts(doc).includes('Jenkins NON-PROD token removed'));
 });
 
-test('AC-304 FR-211: thêm token PROD: hộp danger, callout PROD, User ID; ≥ 12 ký tự mới mở; gửi đúng đơn vị PROD (không lẫn NON-PROD)', async () => {
+test('AC-304 FR-211, M-ST16: gõ token thẳng trên thẻ, Test and save gửi đúng đơn vị PROD (không lẫn NON-PROD), không mở hộp; User ID và ≥ 12 ký tự mới mở nút', async () => {
   const { root, doc, w } = await mountJig(fx(), { hash: '#setup/connections', routes: { 'POST /setup/ket-noi/token': () => ({ ok: true, m: fx() }) } });
-  click($(root, '[data-u="jenkins:prod"] [data-token-edit]')); await ngat();
-  const m = modal(doc), ok = [...$$(m, '.modal-foot .btn')].pop();
-  assert.equal(txt($(m, '.modal-head h2')), 'Add Jenkins PROD token');
-  assert.match(txt($(m, '.callout.err')), /This token is for PROD \(https:\/\/jenkins\.prod\.corp\.example\)\. Jig keeps it apart from NON-PROD tokens\./);
-  assert.ok(ok.classList.contains('danger')); assert.equal(txt(ok), 'Save and test');
-  await type($(m, '[data-uid]'), 'lantt'); await type($(m, '[data-t]'), 'short');
-  assert.ok(ok.disabled); assert.equal(txt($(m, '[data-terr]')), 'This does not look like a token. Check for missing characters.');
-  await type($(m, '[data-t]'), '11a8c0ffee11a8c0ffee4e02');
-  assert.ok(!ok.disabled); click(ok); await ngat(10);
+  const part = () => $(root, '[data-u="jenkins:prod"]'), go = () => $(part(), '[data-token-save]');
+  assert.ok(!$(root, '[data-token-edit]'), 'không còn nút Add token, Replace'); assert.ok(!$(part(), '[data-t]').disabled && !$(part(), '[data-t]').hasAttribute('readonly'));
+  assert.equal(txt(go()), 'Test and save'); assert.ok(go().disabled); assert.equal(go().parentNode.getAttribute('data-tip'), 'Paste a token first');
+  await type($(part(), '[data-uid]'), 'lantt'); await type($(part(), '[data-t]'), 'short');
+  assert.ok(go().disabled); assert.equal(txt($(part(), '[data-terr]')), 'This does not look like a token. Check for missing characters.');
+  await type($(part(), '[data-uid]'), ''); await type($(part(), '[data-t]'), '11a8c0ffee11a8c0ffee4e02'); assert.equal(go().parentNode.getAttribute('data-tip'), 'Enter your Jenkins user ID');
+  await type($(part(), '[data-uid]'), 'lantt'); assert.ok(!go().disabled && go().classList.contains('danger')); click(go()); await ngat(10);
   assert.deepEqual(posts(w, '/setup/ket-noi/token').map((c) => c.body), [{ u: 'jenkins:prod', gia_tri: '11a8c0ffee11a8c0ffee4e02', user: 'lantt' }]);
-  assert.ok(toasts(doc).includes('Jenkins PROD: connected'));
+  assert.ok(toasts(doc).includes('Jenkins PROD: connected')); assert.equal($(part(), '[data-t]').value, '', 'lưu được thì ô trống lại');
+});
+
+test('M-ST16: Test and save hỏng: báo ngay trên thẻ là chưa lưu, giữ chữ đang gõ để sửa; token không nằm trong HTML; thẻ vẽ lại vì đơn vị khác thì chữ còn', async () => {
+  const { root, w } = await mountJig(fx(), { hash: '#setup/connections', routes: { 'POST /setup/ket-noi/token': () => ({ loi: 'Token was rejected (HTTP 401). Create a new one.', m: fx() }), 'POST /setup/ket-noi/thu': () => ({ ok: true, m: fx() }) } });
+  const gl = () => $(root, '[data-u="gitlab:"]'), T = 'glpat-sai-0123456789';
+  await type($(gl(), '[data-t]'), T);
+  click($(root, '[data-u="jenkins:np"] [data-test]')); await ngat(10);
+  assert.equal($(gl(), '[data-t]').value, T, 'Test ở thẻ khác không xoá chữ đang gõ');
+  click($(gl(), '[data-token-save]')); await ngat(10);
+  assert.equal(posts(w, '/setup/ket-noi/token').length, 1);
+  assert.equal(txt($(gl(), '[data-terr]')), 'Token was rejected (HTTP 401). Create a new one. The token was not saved.');
+  assert.equal($(gl(), '[data-t]').value, T); assert.ok(!$(gl(), '[data-token-save]').disabled); assert.ok(!root.innerHTML.includes(T));
+  await type($(gl(), '[data-t]'), T + '1'); assert.equal(txt($(gl(), '[data-terr]')), '', 'sửa thì câu lỗi cũ mất');
 });
 
 test('AC-304 FR-211: Test connection gửi đơn vị, badge Testing… rồi theo kết quả; lỗi của cầu (sai_cum) thành toast', async () => {
@@ -332,7 +343,7 @@ test('AC-304 FR-211, M-ST4: Argo PROD (phiên PROD, chưa có ARGO_PROD_TOKEN) c
   m.conn.argo.prod = { ...m.conn.argo.prod, url: 'https://argocd.prod.corp.example' };
   const { root } = await mountJig(m, { hash: '#setup/connections' });
   const part = $(root, '[data-u="argo:prod"]');
-  assert.equal($(part, '[data-token-edit]').getAttribute('data-tip'), 'Argo PROD signs in with the PROD session');
+  assert.equal($(part, '[data-token-save]').parentNode.getAttribute('data-tip'), 'Argo PROD signs in with the PROD session'); assert.ok($(part, '[data-t]').disabled);
   const b = $(part, '.st-token-row [data-argo-prod]'); assert.equal(txt(b), 'Sign in to Argo'); // D-68: trong hàng token
   click(b); await ngat(10);
   assert.equal($(root, '[aria-selected="true"]').dataset.tab, 'security');
@@ -341,14 +352,13 @@ test('AC-304 FR-211, M-ST4: Argo PROD (phiên PROD, chưa có ARGO_PROD_TOKEN) c
   assert.ok(!$(np.root, '[data-argo-prod]'), 'workspace không có PROD: phần PROD tắt, không có nút');
 });
 
-test('AC-304 FR-211, FR-199 (D-18, D-43): Argo PROD bền trong Keychain: Add token, Test, Forget như NON-PROD; Sign in to Argo của phần PROD gọi cầu, chờ, huỷ, báo lỗi', async () => {
+test('AC-304 FR-211, FR-199 (D-18, D-43): Argo PROD bền trong Keychain: dán token, Test, Forget như NON-PROD; Sign in to Argo của phần PROD gọi cầu, chờ, huỷ, báo lỗi', async () => {
   const m = fx({ ws: { ...fx().ws, dang: CFM } });
   m.addr['general.ep.argo.prod'] = { url: 'https://argocd.prod.corp.example', src: 'nguoi-dung', var: '', fallback: '' };
   m.conn.argo.prod = { url: 'https://argocd.prod.corp.example', kept: true, token: false, ok: null, err: '', who: '', exp: '', last: null, dang: false, bao: '' };
   const { root, w } = await mountJig(m, { hash: '#setup/connections', routes: { 'POST /setup/argo-prod/dang-nhap': () => { m.conn.argo.prod = { ...m.conn.argo.prod, dang: true }; return { ok: true }; }, 'POST /setup/argo-prod/huy': () => { m.conn.argo.prod = { ...m.conn.argo.prod, dang: false, bao: '' }; return { ok: true }; } } });
   const part = () => $(root, '[data-u="argo:prod"]');
-  const add = $(part(), '[data-token-edit]');
-  assert.equal(txt(add), 'Add token'); assert.ok(!add.disabled && !add.hasAttribute('data-tip'), 'Keychain: dán token được, không đẩy sang phiên PROD');
+  assert.ok(!$(part(), '[data-t]').disabled, 'Keychain: dán token được, không đẩy sang phiên PROD');
   assert.ok(!$(part(), '[data-argo-prod]'), 'không còn nút đưa sang Security');
   assert.equal(txt($(part(), '.st-token label')), 'argocd.token (PROD, kept apart)');
   const sso = $(part(), '.st-token-row [data-argo-sso-prod]'); assert.equal(txt(sso), 'Sign in to Argo'); // D-68: cùng chỗ với NON-PROD
@@ -359,11 +369,11 @@ test('AC-304 FR-211, FR-199 (D-18, D-43): Argo PROD bền trong Keychain: Add to
   assert.equal(posts(w, '/setup/argo-prod/huy').length, 1); assert.equal(txt($(part(), '[data-argo-sso-prod]')), 'Sign in to Argo');
   m.conn.argo.prod = { ...m.conn.argo.prod, bao: 'Port 8085 is in use, cannot receive the sign-in result.' };
   const r2 = (await mountJig(m, { hash: '#setup/connections' })).root;
-  assert.match(txt($(r2, '[data-u="argo:prod"] .st-part-foot')), /Port 8085 is in use/);
+  assert.match(txt($(r2, '[data-u="argo:prod"] [data-argo-bao]')), /Port 8085 is in use/);
   m.conn.argo.prod = { ...m.conn.argo.prod, bao: '', token: true, ok: true, who: 'lan', exp: 'in 11 h' };
   const r3 = (await mountJig(m, { hash: '#setup/connections' })).root;
   const p3 = $(r3, '[data-u="argo:prod"]');
-  assert.equal(txt($(p3, '[data-token-edit]')), 'Replace'); assert.ok($(p3, '[data-forget]')); assert.ok(!$(p3, '[data-test]').disabled);
+  assert.equal($(p3, '[data-t]').getAttribute('placeholder'), 'Saved. Paste a new one to replace it'); assert.ok($(p3, '[data-forget]')); assert.ok(!$(p3, '[data-test]').disabled);
   assert.ok($(p3, '[data-argo-sso-prod]').classList.contains('ghost'), 'đã nối: nút phụ như NON-PROD');
 });
 
@@ -438,19 +448,13 @@ test('AC-127 (FR-211, M-ST4): Sign in to Argo luôn có phản hồi: có app th
   assert.equal(posts(w, '/setup/argo/dang-nhap').length, 1, 'không có app: cầu mở trình duyệt');
 });
 
-test('AC-304 FR-211 (L2, Q-M4): hộp token giữ link của 1.22 (tạo token GitLab, API token và User ID của đúng cụm Jenkins), chữ nhãn như prototype', async () => {
+test('AC-304 FR-211 (L2, Q-M4), M-ST16: ô token trên thẻ giữ link của 1.22 (tạo token GitLab, API token và User ID của đúng cụm Jenkins)', async () => {
   const m = fx({ lien_ket: { gitlab: 'https://gitlab.corp.example/-/user_settings/personal_access_tokens?name=Jig&scopes=api' } });
-  const { root, doc } = await mountJig(m, { hash: '#setup/connections' });
-  click($(root, '[data-u="jenkins:prod"] [data-token-edit]')); await ngat();
-  let md = modal(doc);
-  assert.deepEqual([...$$(md, '.st-field > label')].map(txt), ['User ID', 'API token']);
-  assert.deepEqual([...$$(md, '.st-field > label a')].map((a) => a.getAttribute('href')), ['https://jenkins.prod.corp.example/me/api/json?pretty=true', 'https://jenkins.prod.corp.example/me/configure']);
-  click($(md, '.modal-foot .btn')); await ngat();
-  click($(root, '[data-u="gitlab:"] [data-token-edit]')); await ngat();
-  md = modal(doc);
-  assert.equal(txt($(md, '.st-field small')), 'Needs api scope. Create one in GitLab → Preferences → Access tokens.');
-  assert.equal($(md, '.st-field small a').getAttribute('href'), m.lien_ket.gitlab);
-  click($(md, '.modal-foot .btn')); await ngat();
+  const { root } = await mountJig(m, { hash: '#setup/connections' }), p = $(root, '[data-u="jenkins:prod"]');
+  assert.deepEqual([...$$(p, '.st-uid label, .st-token label')].map(txt), ['User ID', 'API token (PROD, kept apart)']);
+  assert.deepEqual([...$$(p, '.st-uid label a, .st-token label a')].map((a) => a.getAttribute('href')), ['https://jenkins.prod.corp.example/me/api/json?pretty=true', 'https://jenkins.prod.corp.example/me/configure']);
+  const small = $(root, '[data-u="gitlab:"] .st-token small');
+  assert.equal(txt(small), 'Needs api scope. Create one in GitLab → Preferences → Access tokens.'); assert.equal($(small, 'a').getAttribute('href'), m.lien_ket.gitlab);
 });
 
 test('AC-305 FR-212: Sign in to PROD… hỏi gõ PROD rồi đi phiên PROD thật (ui/chung.js ppDangNhap); workspace không có PROD thì khoá kèm lý do (M-K3)', async () => {

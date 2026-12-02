@@ -272,7 +272,7 @@ def check_all(stale_only: bool = False) -> dict:
 
 
 def save_token(u: str, value: str, user: str = "") -> dict:
-    """Add/Replace token (FR-211): Keychain, rồi tự Test như prototype. Jenkins ghép User ID:token như 1.22."""
+    """Test and save (FR-211, M-ST16): thử trước, dịch vụ nhận thì mới vào Keychain. Jenkins ghép User ID:token như 1.22."""
     value = str(value or "").strip()
     if u == "gitlab":
         k = setup.setup_token("GITLAB_PAT", value)

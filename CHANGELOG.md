@@ -16,6 +16,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Find dò job theo quy ước đường trước, đọc cả Jenkins PROD, chạy song song với Code check; bỏ bước Argo vì tab Argo tự đọc.
 - Code check chạy nền: chỉ đợi GitLab và Jenkins là lưu được workspace. Quét hỏng hay chưa xong thì Compare with code tự quét lại rồi so.
 - Trigger UAT, PREPROD, PROD không còn tự approve: leader có tài khoản Jenkins duyệt. PT, QA, STAGING giữ như cũ.
+- Setup › Connections: gõ token thẳng vào ô trên thẻ rồi bấm **Test and save**. Thử được mới lưu, hỏng thì giữ token cũ.
+
+### Sửa
+- Sign in to Argo: macOS chặn Jig đọc dữ liệu của Chrome thì Jig báo ngay và mở System Settings để cấp quyền, thay vì chờ 5 phút rồi báo chưa thấy đăng nhập.
 
 ## [2.0.1] - 2026-12-01
 

@@ -535,6 +535,9 @@ def ac80():
     assert d.index("if !manh.isEmpty") < d.index("s.matKhau()"), "xin Keychain sau khi đã thấy hàng cần đọc"
     assert "mode=ro&immutable=1" in s and "copyItem" not in s, "đọc tại chỗ, không chép cookie ra đĩa"
     assert "khoa = nil; xong(loi)" in s, "khoá bỏ khi xong"
+    assert "errno == EPERM || errno == EACCES" in s and d.index("chromeBiChan($0.thuMuc)") < d.index("moTab(urlArgo(goc))"), "macOS chặn đọc Chrome: báo ngay, trước khi mở tab"
+    text = re.search(r'"(macOS blocks .*)"\n', s).group(1).replace(r"\(app)", "jig-fork")
+    assert len(text) <= 200, "cầu cắt câu báo ở 200 ký tự"
     return True
 
 
@@ -1365,7 +1368,7 @@ def ac127():
     mo = app.split("func moArgo(")[1].split("func applicationDidFinishLaunching")[0]
     assert "if argoChrome != nil { return }" not in sw and "if argoHoi { return buocArgo(" in mo and "else { return s.buocArgo(" in mo and "Process()" not in mo and "waitUntilExit" not in mo and mo.count('"lai": true') == 2 and "c.moTab(urlArgo(c.goc))" in mo, "bấm lại: đưa chỗ đăng nhập lên trước và báo, không im lặng"
     assert "baoKhungArgo(khung" in mo and 'appendingPathComponent("argo/app")' in sw and 'forHTTPHeaderField: "Origin"' in sw.split("func guiTrangArgo")[1].split("\n}")[0], "hỏi cầu lỗi thì báo lên trang; tin tới cầu có Origin"
-    assert '(m.body as? String) == "huy" ? huyArgo()' in app and "c.huy()" in app and 'a.dong("closed")' in app and "func huy() { hen?.invalidate(); hen = nil; khoa = nil }" in sw, "Cancel dừng ArgoChrome và đóng cửa sổ"
+    assert '(m.body as? String) == "huy" ? huyArgo()' in app and "c.huy()" in app and 'a.dong("closed")' in app and "func huy() { hen?.invalidate(); hen = nil; khoa = nil; daHuy = true }" in sw, "Cancel dừng ArgoChrome và đóng cửa sổ"
     assert "NSAlert" not in mo and "Argo sign-in failed" not in mo, "lỗi hiện trên trang, không hộp thoại chặn app"
     assert "else { return buocArgo(\"nguon-sai\"" in app and 'ac.dong("Chrome could not be opened: " + e.localizedDescription)' in app, "khung lạ và Chrome không mở đều để lại dấu"
     ch = sw.split("final class ArgoChrome")[1].split("// Máy không có Chrome")[0]
