@@ -66,7 +66,7 @@ function wsNow() {
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
 const hasProd = () => W.envs.includes('PROD');
-const awsGuess = (e) => { const ps = M.aws_profiles; for (const p of W.projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
+const awsGuess = (e, projects = W.projects) => { const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
 const awsOf = (e) => { const m = (M.aws_env || {})[W.id] || {}; return e in m ? m[e] : awsGuess(e); };
 function savedFrom() {
   const s = { 'general.name': M.ten, 'general.org': M.to_chuc, 'general.ep.preprod': M.preprod };
@@ -267,7 +267,8 @@ const wsColor = (n) => (n ? `var(--ws-${n})` : 'var(--surface-3)');
 // Hàng workspace ghi nhóm GitLab của Project như prototype (S:223 {gitlabGroup}); Project chưa biết nhóm thì ghi tên
 const projGroup = (ma) => { const p = M.du_an_ds.find((x) => x.ma === ma); return (p && (p.nhom || p.ten)) || ma; };
 const wsEnvs = (w) => envSort(M.du_an_ds.filter((p) => (w.du_an || []).includes(p.ma)).flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase())));
-const wsProfiles = () => { const tags = W.projects.map((p) => p.tag).filter(Boolean), mine = M.aws_profiles.filter((p) => tags.some((t) => p.startsWith(t))); return mine.length ? mine : M.aws_profiles; }; // M-ST10
+const profilesOf = (ps) => { const tags = ps.map((p) => p.tag).filter(Boolean), mine = M.aws_profiles.filter((p) => tags.some((t) => p.startsWith(t))); return mine.length ? mine : M.aws_profiles; }; // M-ST10
+const ALL_WS = () => ({ ma: '', ten: 'All projects', mau: 0, du_an: M.du_an_ds.map((p) => p.ma), cong_cu: [...RAIL] });
 const envProfiles = () => W.envs.filter((e) => awsOf(e)).length;
 const minText = (n) => `${+n} min`; // prototype S:234: «remembered for {n} min after you type it»
 const agoText = (m) => (m == null ? '' : JIG.ago(m));
@@ -289,13 +290,9 @@ const PANES = {
     const cur = (M.ws.dang && M.ws.dang.ma) || '';
     const rows = [...M.ws.ds, ...(cur && M.ws.ds.length ? [] : [{ ma: '', ten: 'All projects', mau: 0, du_an: M.du_an_ds.map((p) => p.ma) }])]; // All projects của 1.22: chỉ hiện khi đang dùng
     return `<div class="st-stack stagger">` + sec('Workspaces', 'A workspace groups projects that share tools and secrets. Switch from the rail.',
-      `<div class="list st-ws">${rows.map((w, i) => `<div class="st-ws-row ${w.ma === cur ? 'on' : ''}" style="--i:${i}"><span class="st-ws-av" style="--ws:${wsColor(w.mau)}">${esc((w.ten || '?')[0])}</span><div class="grow"><b>${esc(w.ten)}</b> ${w.ma === cur ? '<span class="badge info">Current</span>' : ''}<div class="faint mono st-small">${esc((w.du_an || []).map(projGroup).join(', ') || '—')}</div></div><div class="st-envs">${wsEnvs(w).map(chip).join('')}</div><button class="btn sm ghost" data-ws-edit="${esc(w.ma)}" ${w.ma ? '' : 'disabled data-tip="All projects is built in"'}>Edit</button></div>`).join('')}</div>`,
+      `<div class="list st-ws">${rows.map((w, i) => `<div class="st-ws-row ${w.ma === cur ? 'on' : ''}" style="--i:${i}"><span class="st-ws-av" style="--ws:${wsColor(w.mau)}">${esc((w.ten || '?')[0])}</span><div class="grow"><b>${esc(w.ten)}</b> ${w.ma === cur ? '<span class="badge info">Current</span>' : ''}<div class="faint mono st-small">${esc((w.du_an || []).map(projGroup).join(', ') || '—')}</div></div><div class="st-envs">${wsEnvs(w).map(chip).join('')}</div><button class="btn sm ghost" data-ws-edit="${esc(w.ma)}" >Edit</button></div>`).join('')}</div>`,
       `<button class="btn sm" data-ws-add ${M.ws.ds.length >= M.ws.toi_da ? `disabled data-tip="Jig keeps up to ${M.ws.toi_da} workspaces"` : ''}>${icon('plus')}New workspace</button>`)
-      + sec(`Projects in ${esc(W.name)}`, 'Each project is a GitLab group. Jig reads its repos, Jenkins jobs and Argo apps.',
-        `<div class="st-proj">${W.projects.map((p) => `<div class="st-proj-main" data-proj="${esc(p.ma)}"><span class="brand-badge">${brand('gitlab', 22)}</span><div class="grow"><b>${esc(p.ten)}</b><div class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? '' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</div></div><button class="btn sm" data-proj-rescan ${p.co_san ? `disabled data-tip="${esc(p.ten)} is built in"` : ''}>${icon('refresh')}Rescan</button><button class="btn sm ghost icon" data-proj-del data-tip="${p.co_san ? `${esc(p.ten)} is built in` : 'Remove from workspace'}" aria-label="Remove" ${p.co_san ? 'disabled' : ''}>${icon('trash')}</button></div>`).join('')}
-        <div class="st-add"><div class="st-field grow"><label for="st-gl">Add a project from a GitLab link</label><input class="input mono" id="st-gl" placeholder="${esc(M.addr['general.gitlab'].url || 'https://gitlab.example.com')}/group/project" spellcheck="false" autocomplete="off"></div><button class="btn" data-proj-find>${icon('search')}Find</button></div><div data-proj-res></div></div>`)
-      + sec('AWS environment per env', `Which AWS profile Jig uses to read secrets of ${esc(W.name)}.`,
-        `<div class="st-envmap">${W.envs.map((e) => `<div class="st-field st-envmap-row"><label for="f-ws-${e}"><span class="st-env" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}">${esc(e)}</span></label><select class="select mono" id="f-ws-${e}" data-k="workspaces.${W.id}.${e}">${['', ...new Set([...wsProfiles(), awsOf(e)].filter(Boolean))].map((p) => `<option value="${esc(p)}">${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`).join('')}</div>`) + `</div>`;
+      + `</div>`;
   },
 
   connections: () => `<div class="st-conns stagger">${CONN.map((c, i) => connCard(c, i)).join('')}</div>`,
@@ -468,39 +465,7 @@ const WIRE = {
   },
   workspaces(b) {
     b.querySelector('[data-ws-add]').onclick = () => wsForm(null);
-    b.querySelectorAll('[data-ws-edit]').forEach((x) => { x.onclick = () => wsForm(M.ws.ds.find((w) => w.ma === x.dataset.wsEdit)); });
-    b.querySelectorAll('[data-proj]').forEach((row) => {
-      const p = M.du_an_ds.find((x) => x.ma === row.dataset.proj);
-      row.querySelector('[data-proj-rescan]').onclick = async (e) => { // FR-141: quét lại mã của Project (1.22 Scan code again)
-        const x = e.currentTarget; x.disabled = true; x.innerHTML = '<span class="spin"></span>Rescanning…';
-        const k = await projPost('/du-an/quet-ma', {}, p.ma);
-        x.disabled = false; x.innerHTML = icon('refresh') + 'Rescan';
-        if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
-        await load(); draw(); reloadTools(['ct', 'jk', 'gt', 'ar', 'sm', 'ap']); JIG.toast(`${esc(p.ten)}: Compare with code is ${k.doi_chieu ? 'on' : 'off'}`);
-      };
-      row.querySelector('[data-proj-del]').onclick = async () => {
-        const cur = M.du_an.ma === p.ma || CTX.project === p.ma;
-        if (cur && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return; // đổi Project của cửa sổ: hỏi việc dở ở màn khác (1.22)
-        if (!await JIG.confirm({ title: `Remove ${esc(p.ten)}?`, body: `<p>Jig forgets this project in <b>${esc(W.name)}</b>. Nothing changes in GitLab.</p>`, confirm: 'Remove', danger: true, typeToConfirm: p.ten })) return;
-        const k = await JIG.post('/du-an/xoa', { ma: p.ma });
-        if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
-        await load(); shellRead();
-        const next = W.projects.find((x) => x.ma !== p.ma);
-        if (M.du_an.ma === p.ma || CTX.project === p.ma) { try { if (next && typeof W_.top.jigDoiDa === 'function') await W_.top.jigDoiDa(next.ma, { hoi: false }); } catch { /* ngoài shell */ } reloadTools(['ct', 'jk', 'gt', 'ar', 'sm', 'ap']); }
-        draw(); JIG.toast(`${esc(p.ten)} removed from Jig`, 'info');
-      };
-    });
-    const find = async () => {
-      const i = b.querySelector('#st-gl'), out = b.querySelector('[data-proj-res]'), v = i.value.trim();
-      if (!/^https?:\/\/[^/]+\/.+/.test(v)) { out.innerHTML = `<div class="callout err st-small">${icon('alert')}<span>Paste a GitLab group or project link, like ${esc(M.addr['general.gitlab'].url || 'https://gitlab.example.com')}/group/project</span></div>`; i.focus(); return; }
-      out.innerHTML = '<div class="st-found"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%;margin-top:8px"></div></div>';
-      const k = await JIG.post('/du-an/tim', { link: v });
-      if (!out.isConnected) return;
-      if (k.loi) { out.innerHTML = `<div class="callout err st-small">${icon('alert')}<span>${esc(k.loi)}</span></div>`; return; }
-      foundRows(out, k, i);
-    };
-    b.querySelector('[data-proj-find]').onclick = find;
-    b.querySelector('#st-gl').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) find(); };
+    b.querySelectorAll('[data-ws-edit]').forEach((x) => { x.onclick = () => wsForm(M.ws.ds.find((w) => w.ma === x.dataset.wsEdit) || ALL_WS()); });
   },
   connections(b) {
     const unit = (el) => { const [id, k] = el.dataset.u.split(':'), c = CONN.find((x) => x.id === id); return { c, k, key: k ? `${id}:${k}` : id, t: unitT(id, k), name: k ? `${c.name} ${PART[k]}` : c.name, url: k ? S.saved[`general.ep.${id}.${k}`] : unitT(id).url, sel: `[data-u="${el.dataset.u}"]` }; };
@@ -701,13 +666,13 @@ async function awsSignIn() {
   if (M.conn.aws.ok) JIG.toast('AWS SSO: signed in'); else if (M.conn.aws.loi) JIG.toast(esc(M.conn.aws.loi), 'err');
 }
 // Profiles…: profile theo env của workspace, và đường 1.22 thêm profile từ danh sách account (List accounts, tick, Add profiles)
-// Hộp chỉ hiển thị; gán profile ở Workspaces › AWS environment per env (nút Choose per env dẫn tới, hiện cả khi chưa đăng nhập SSO). Cột profile đọc nháp của thẻ đó.
+// Hộp chỉ hiển thị; gán profile ở form của workspace đang dùng (nút Choose per env mở form, hiện cả khi chưa đăng nhập SSO).
 async function awsProfiles() {
   const pf = (e) => val(`workspaces.${W.id}.${e}`) || '';
   let toEnv = false;
   await JIG.modal({
     title: `${brand('amazonaws', 20)} AWS profiles`, width: 560,
-    body: `<div class="list">${W.envs.map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate sign-in' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Choose which profile each env uses in Workspaces › AWS environment per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
+    body: `<div class="list">${W.envs.map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate sign-in' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Each workspace chooses its own profile per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
     onMount(m, done) {
       m.querySelector('[data-env-go]').onclick = () => { toEnv = true; done(null); };
       const box = m.querySelector('[data-acc]');
@@ -728,12 +693,11 @@ async function awsProfiles() {
   });
   if (!toEnv) { draw(); return; }
   go('workspaces');
-  const f = root.querySelector(`#f-ws-${W.envs[0]}`);
-  if (f) { f.scrollIntoView?.({ block: 'center' }); f.focus(); }
+  wsForm(M.ws.ds.find((w) => w.ma === W.ma) || ALL_WS(), true);
 }
 
 // Kết quả tìm Project từ link GitLab: dòng tóm tắt của prototype, rồi bảng repo và ô tên, mã, tag của 1.22 (L2, Q-M4)
-const BC = { link: ['ok', 'link matches'], ten: ['warn', 'name only'], gan: ['warn', 'similar name'], nhieu: ['err', 'several found'], khong: ['err', 'not found'] };
+const BC = { link: ['ok', 'link matches'], duong: ['ok', 'path matches'], ten: ['warn', 'name only'], gan: ['warn', 'similar name'], nhieu: ['err', 'several found'], khong: ['err', 'not found'] };
 // D-74 (D-19, FR-141, AC-212): mức Code check từng repo của Find và dòng tóm tắt, như 1.22 (cầu trả hang[].kha_nang, kha_nang của /du-an/tim)
 const KN = { co_the: ['ok', 'can compare'], mot_phan: ['warn', 'partial'], chua_ho_tro: ['', 'not supported'], chua_danh_gia: ['', 'not checked'] };
 const knLevel = (x) => (x && x.muc === 'chua_danh_gia' && x.trong ? ['', 'empty repo'] : KN[(x || {}).muc] || ['', 'not checked']);
@@ -743,26 +707,29 @@ function knLine(ds, all) {
   const parts = [co + ' can compare', mp + ' partial', ...(tr ? [tr + (tr === 1 ? ' empty repo' : ' empty repos')] : []), ...(kh ? [kh + ' not compared'] : [])];
   return 'Code check: ' + parts.join(', ') + '.' + (all && all.doi_chieu_goi_y ? ' Compare with code turns on for a new project when you save.' : ' No repo Jig can compare yet.');
 }
-function foundRows(out, k, input) {
-  const hang = k.hang || [], chon = new Set(hang.filter((h) => (hang.some((x) => x.trong) ? h.trong : h.jenkins && (h.bang_chung === 'link' || h.bang_chung === 'ten'))).map((h) => h.repo));
-  const name = String(k.goi_y || ''), jobs = hang.filter((h) => h.jenkins).length, apps = hang.filter((h) => h.argo && h.argo.length).length, inProj = hang.some((h) => h.trong);
+// own: Project đã có trong Jig của link này (null: Project mới). scope: Project đang dùng lúc quét, bảng quét ở cầu nằm theo nó (cầu chỉ nhận header của Project trong workspace đang dùng; Project đích đi trong nội dung). Form workspace lưu; ở đây chỉ chọn.
+function foundRows(out, k, own, scope, changed) {
+  const hang = k.hang || [], chon = new Set(hang.filter((h) => h.jenkins && (own && hang.some((x) => x.trong) ? h.trong : ['link', 'duong', 'ten'].includes(h.bang_chung))).map((h) => h.repo));
+  const name = String(k.goi_y || ''), jobs = hang.filter((h) => h.jenkins).length, prodJobs = hang.filter((h) => (h.envs || []).includes('PROD')).length;
   const awsEnvs = envSort(hang.flatMap((h) => (h.envs || []).map((e) => String(e).toUpperCase()))); // D-19 (Q-M4): Find AWS profiles… của 1.22 theo env của repo tìm được
-  const id0 = name.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[-_]+/, '').slice(0, 64);
-  out.innerHTML = `<div class="st-found stagger"><div style="--i:0">${brand('gitlab', 18)}<b>${esc(name)}</b><span class="badge ok">${icon('check')}Found</span><span class="faint st-small">${hang.length} repos · ${jobs} Jenkins jobs · ${apps} Argo apps</span></div><div style="--i:1" class="st-found-act">${inProj ? `<button class="btn sm" data-proj-upd>Update ${esc(M.du_an.ten)}</button>` : ''}<button class="btn primary sm" data-proj-add>${icon('plus')}Add to ${esc(W.name)}</button></div>
-    <div class="st-found-repos"><div class="list">${hang.map((h, i) => `<div class="row"><input type="checkbox" class="check" data-r="${i}" ${chon.has(h.repo) ? 'checked' : ''} ${h.jenkins ? '' : 'disabled title="No Jenkins job for this repo"'} aria-label="${esc(h.repo)}"><b class="mono st-small">${esc(h.repo)}${h.trong ? ' <span class="badge">in project</span>' : ''}</b><span class="st-small faint" title="${esc(h.jenkins || '')}">${esc((h.envs || []).join(' ') || '—')}<span data-keys="${i}"></span></span><span class="badge ${(BC[h.bang_chung] || ['', ''])[0]}">${esc((BC[h.bang_chung] || ['', h.bang_chung])[1])}</span>${knBadge(h.kha_nang)}</div>`).join('')}</div><p class="faint st-small" data-kn>${esc(knLine(hang.map((h) => h.kha_nang), k.kha_nang))}</p>
-    <div class="st-grid2"><div class="st-field"><label for="st-np-ten">Name</label><input class="input" id="st-np-ten" value="${esc(name ? name[0].toUpperCase() + name.slice(1) : '')}" autocomplete="off"></div><div class="st-field"><label for="st-np-ma">ID</label><input class="input mono" id="st-np-ma" value="${esc(id0)}" spellcheck="false" autocomplete="off"></div><div class="st-field"><label for="st-np-tag">AWS project tag</label><input class="input mono" id="st-np-tag" value="${esc(id0.split('-')[0])}" spellcheck="false" autocomplete="off"></div></div>
+  const id0 = name.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[-_]+/, '').slice(0, 60);
+  let id = id0; for (let i = 2; M.du_an_ds.some((p) => p.ma === id); i++) id = `${id0}-${i}`;
+  out.innerHTML = `<div class="st-found stagger"><div style="--i:0">${brand('gitlab', 18)}<b>${esc(name)}</b><span class="badge ok">${icon('check')}Found</span><span class="faint st-small">${hang.length} repos · ${jobs} with Jenkins jobs${prodJobs ? ` · ${prodJobs} on PROD` : ''}</span></div>${own ? `<div style="--i:1" class="faint st-small">Already in Jig as ${esc(own.ten)}. Saving updates its repos.</div>` : ''}
+    <div class="st-found-repos"><div class="list">${hang.map((h, i) => `<div class="row"><input type="checkbox" class="check" data-r="${i}" ${chon.has(h.repo) ? 'checked' : ''} ${h.jenkins ? '' : 'disabled title="No Jenkins job for this repo"'} aria-label="${esc(h.repo)}"><b class="mono st-small">${esc(h.repo)}${own && h.trong ? ' <span class="badge">in project</span>' : ''}</b><span class="st-small faint" title="${esc(h.jenkins || '')}">${esc((h.envs || []).join(' ') || '—')}<span data-keys="${i}"></span></span><span class="badge ${(BC[h.bang_chung] || ['', ''])[0]}">${esc((BC[h.bang_chung] || ['', h.bang_chung])[1])}</span><span data-kn-i="${i}">${k.dang_quet ? '<span class="badge"><span class="spin"></span>checking</span>' : knBadge(h.kha_nang)}</span></div>`).join('')}</div><p class="faint st-small" data-kn>${k.dang_quet ? 'Code check runs in the background. You can save now; if it fails, Compare with code checks again.' : esc(knLine(hang.map((h) => h.kha_nang), k.kha_nang))}</p>
+    <div class="st-grid2"><div class="st-field"><label for="st-np-tag">AWS project tag</label><input class="input mono" id="st-np-tag" value="${esc(own ? own.tag : id0.split('-')[0])}" ${own ? 'disabled' : ''} spellcheck="false" autocomplete="off"></div></div>
     ${awsEnvs.length ? `<div class="st-add" data-aws-find><div class="st-field"><label for="st-np-env">AWS environment</label><select class="select" id="st-np-env">${awsEnvs.map((e) => `<option value="${esc(e.toLowerCase())}">${esc(e)}</option>`).join('')}</select></div><button class="btn ghost sm" data-find-aws>${icon('search')}Find AWS profiles…</button><select class="select mono" data-aws-prof aria-label="AWS profile" hidden></select><button class="btn sm" data-count-keys hidden>Count keys</button></div><p class="faint st-small" data-aws-msg role="status"></p>` : ''}</div></div>`;
-  const picked = () => hang.filter((h, i) => out.querySelector(`[data-r="${i}"]`).checked).map((h) => h.repo);
+  const picked = () => hang.filter((h, i) => h.jenkins && out.querySelector(`[data-r="${i}"]`).checked), tagBox = out.querySelector('#st-np-tag');
+  out.querySelectorAll('[data-r]').forEach((x) => { x.onchange = changed; }); tagBox.addEventListener('change', changed);
   // D-19, D-42: Setup 1.22 «Find AWS profiles…» rồi «Count keys» (/du-an/sm): profile có secret của env, đếm tên key theo repo (chỉ đọc tên, không value)
   const fa = out.querySelector('[data-find-aws]');
   if (fa) {
     const env = out.querySelector('#st-np-env'), prof = out.querySelector('[data-aws-prof]'), cnt = out.querySelector('[data-count-keys]'), msg = out.querySelector('[data-aws-msg]');
     const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('faint', !bad); msg.style.color = bad ? 'var(--err-ink)' : ''; };
     const reset = () => { prof.hidden = true; cnt.hidden = true; prof.replaceChildren(); out.querySelectorAll('[data-keys]').forEach((x) => { x.textContent = ''; }); say(''); };
-    env.onchange = reset; out.querySelector('#st-np-tag').addEventListener('input', reset);
+    env.onchange = reset; tagBox.addEventListener('input', reset);
     fa.onclick = async () => {
       reset(); fa.disabled = true; say('Finding AWS profiles…');
-      const r = await JIG.post('/du-an/sm', { env: env.value, tag: out.querySelector('#st-np-tag').value.trim() });
+      const r = await projPost('/du-an/sm', { env: env.value, tag: tagBox.value.trim() }, scope);
       fa.disabled = false; if (!out.isConnected) return;
       if (r.loi) { say(r.loi, true); return; }
       prof.innerHTML = (r.profile || []).map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join(''); prof.hidden = false; cnt.hidden = false;
@@ -770,57 +737,218 @@ function foundRows(out, k, input) {
     };
     cnt.onclick = async () => {
       cnt.disabled = true; say('Reading key names…');
-      const r = await JIG.post('/du-an/sm', { env: env.value, tag: out.querySelector('#st-np-tag').value.trim(), profile: prof.value });
+      const r = await projPost('/du-an/sm', { env: env.value, tag: tagBox.value.trim(), profile: prof.value }, scope);
       cnt.disabled = false; if (!out.isConnected) return;
       if (r.loi) { say(r.loi, true); return; }
       hang.forEach((h, i) => { const n = (r.so || {})[h.repo]; const x = out.querySelector(`[data-keys="${i}"]`); if (x) x.textContent = n == null ? '' : ` · ${n} key${n === 1 ? '' : 's'}`; });
       say(`Account ${r.account || '—'}. ${+r.khac || 0} more keys carry this project tag but match no repo.`);
     };
   }
-  out.querySelector('[data-proj-add]').onclick = async (e) => {
-    const x = e.currentTarget, ten = out.querySelector('#st-np-ten').value.trim(), ma = out.querySelector('#st-np-ma').value.trim(), tag = out.querySelector('#st-np-tag').value.trim(), repos = picked();
-    const KH = /^[a-z0-9][a-z0-9_-]{0,63}$/, why = !repos.length ? 'Tick at least one repo that has a Jenkins job.' : !ten ? 'Name the project.' : !KH.test(ma) ? 'ID uses lowercase letters, numbers and dashes.' : M.du_an_ds.some((p) => p.ma === ma) ? 'This ID is in use.' : !KH.test(tag) ? 'AWS project tag uses lowercase letters, numbers and dashes.' : '';
-    if (why) { JIG.toast(why, 'warn'); return; }
-    x.disabled = true;
-    const r = await JIG.post('/du-an/them', { ten, ma, tag, repos, chon: false });
-    if (r.loi) { x.disabled = false; JIG.toast(esc(r.loi), 'err'); return; }
-    const w = M.ws.dang;
-    if (w && w.ma) { const s = await JIG.post('/workspace/luu', { ma: w.ma, ten: w.ten, mau: w.mau, du_an: [...w.du_an, r.ma || ma], cong_cu: w.cong_cu }); if (s.loi) JIG.toast(esc(s.loi), 'warn'); }
-    await load(); shellRead(); out.innerHTML = ''; input.value = ''; draw(); JIG.toast(`${esc(ten)} added to ${esc(W.name)}`);
+  const KH = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+  return {
+    own, scope, id, name: own ? own.ten : name ? name[0].toUpperCase() + name.slice(1) : '',
+    repos: () => picked().map((h) => h.repo), tag: () => tagBox.value.trim(), envs: () => envSort(picked().flatMap((h) => (h.envs || []).map((e) => String(e).toUpperCase()))),
+    why: () => (!picked().length ? 'Tick at least one repo that has a Jenkins job.' : !KH.test(tagBox.value.trim()) ? 'AWS project tag uses lowercase letters, numbers and dashes.' : !KH.test(id) ? 'This link has no usable project name.' : ''),
+    fill(v) {
+      if (!v.kha_nang || !out.querySelector('[data-kn]')) return;
+      hang.forEach((h, i) => { h.kha_nang = v.kha_nang[h.repo]; out.querySelector(`[data-kn-i="${i}"]`).innerHTML = knBadge(h.kha_nang); });
+      out.querySelector('[data-kn]').textContent = knLine(hang.map((h) => h.kha_nang), v.tong);
+    },
   };
-  out.querySelector('[data-proj-upd]')?.addEventListener('click', async () => {
-    if (typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return;
-    const r = await JIG.post('/du-an/cap-nhat', { repos: picked() });
-    if (r.loi) { JIG.toast(esc(r.loi), 'err'); return; }
-    await load(); out.innerHTML = ''; input.value = ''; draw(); reloadTools(['ct', 'jk', 'gt', 'ar', 'sm', 'ap']); JIG.toast(`Saved. ${esc(M.du_an.ten)} now has ${r.so} repos.`);
-  });
 }
 
-// Hộp workspace (FR-129 của 1.22: tên, màu, Project, công cụ; xoá ở hộp sửa) vẽ bằng modal của prototype
-async function wsForm(w) {
+const TOOL_FRAMES = ['ct', 'jk', 'gt', 'ar', 'sm', 'ap'];
+// Tiến độ của một lượt Find: số thật từ cầu (/du-an/tim/tien-do), không có phần trăm đoán. Dựng một lần rồi sửa tại chỗ để spinner và thanh không giật về đầu.
+const SCAN_WHY = { chua_dat: 'no address', token: 'no token, or it was rejected', mang: 'cannot be reached' };
+function scanBox(box, onCancel) {
+  const t0 = Date.now(), row = (id, name, ico) => `<div class="st-scan-row" data-s="${id}"><span class="st-scan-st"><span class="dot"></span></span>${brand(ico, 16)}<b>${name}</b><span class="st-scan-v faint">Waiting</span></div>`;
+  box.innerHTML = `<div class="st-scan" role="group" aria-label="Search progress">${row('gl', 'GitLab', 'gitlab')}${row('jk', 'Jenkins', 'jenkins')}
+    <div class="st-scan-foot"><span class="st-scan-bar"><i></i></span><span class="faint mono st-small" data-scan-t>0:00</span><button type="button" class="btn sm ghost" data-scan-x>Cancel</button></div><p class="st-small faint" role="status" data-scan-say>Reading GitLab…</p></div>`;
+  const q = (x) => box.querySelector(x), ok = new Set();
+  const set = (id, state, html) => {
+    const r = q(`[data-s="${id}"]`), st = r.querySelector('.st-scan-st'), v = r.querySelector('.st-scan-v');
+    if (r.dataset.st !== state) { r.dataset.st = state; st.innerHTML = state === 'run' ? '<span class="spin"></span>' : state === 'ok' ? icon('check') : '<span class="dot"></span>'; }
+    if (r.dataset.html !== html) { r.dataset.html = html; v.innerHTML = html; }
+  };
+  const say = (t) => { const x = q('[data-scan-say]'); if (x.textContent !== t) x.textContent = t; };
+  q('[data-scan-x]').onclick = onCancel;
+  const tick = setInterval(() => { if (!box.isConnected || !q('[data-scan-t]')) { clearInterval(tick); return; } const n = Math.floor((Date.now() - t0) / 1000); q('[data-scan-t]').textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; }, 500);
+  return {
+    stop: () => clearInterval(tick),
+    draw(v) {
+      if (!q('.st-scan')) return;
+      const n = v.repos || 0, env = v.env || {}, r = v.rong || {};
+      set('gl', n ? 'ok' : 'run', n ? `${n} repo${n === 1 ? '' : 's'}` : 'Reading repos…');
+      const chips = Object.entries(env).filter(([, x]) => x.dang || x.thay || x.loi).map(([e, x]) => {
+        if (!x.dang) ok.add(e);
+        const t = x.dang ? '<span class="spin"></span>' : x.loi && !x.thay ? esc(SCAN_WHY[x.loi] || 'could not be read') : `${x.thay}/${n}`;
+        return `<span class="st-env st-scan-env ${x.dang ? 'run' : x.loi ? 'bad' : x.thay < n ? 'part' : ''}" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}" ${!x.dang && x.thieu && x.thieu.length && !x.loi ? `title="${esc('No job: ' + x.thieu.join(', '))}"` : ''}>${esc(e)} ${t}</span>`;
+      });
+      const wide = r.tong && r.xong < r.tong ? `<span class="faint">Searching other folders for ${r.repo} repo${r.repo === 1 ? '' : 's'}: ${r.xong}/${r.tong}</span>` : '';
+      set('jk', n ? 'run' : '', chips.join('') + wide || (n ? 'Reading environments…' : 'Waiting'));
+      q('.st-scan-bar i').style.transform = `scaleX(${(((n ? 1 : 0) + Math.min(7, ok.size)) / 9).toFixed(3)})`;
+      say(n ? 'Reading Jenkins…' : 'Reading GitLab…');
+    },
+  };
+}
+
+// Đường GitLab của một link: so với nhóm GitLab của Project đã có
+const linkPath = (v) => { try { return decodeURIComponent(new URL(v).pathname).replace(/\/-\/.*$/, '').replace(/^\/+|\/+$/g, '').replace(/\.git$/, '').toLowerCase(); } catch { return ''; } };
+
+// Một lượt Find trong form workspace. Chỉ đợi GitLab và Jenkins. Cancel, đóng form hay rời trang thì cầu giết mọi tiến trình con và không lưu gì. Đã lưu Project thì quét mã chạy nốt ở nền.
+// o: { owner(link) Project đã có của link hay null, state() form vẽ lại }. Trả { result, running, saved(), close() }.
+function projFinder(m, o) {
+  const input = m.querySelector('#st-gl'), prog = m.querySelector('[data-proj-prog]'), out = m.querySelector('[data-proj-res]'), btn = m.querySelector('[data-proj-find]');
+  let run = null; // { id, box }
+  const F = { result: null, running: false };
+  const err = (t) => { prog.innerHTML = ''; out.innerHTML = `<div class="callout err st-small">${icon('alert')}<span>${esc(t)}</span></div>`; };
+  const end = () => { if (run) run.box.stop(); run = null; btn.disabled = false; };
+  const drop = () => { F.result = null; F.running = false; out.innerHTML = ''; };
+  const cancel = () => { if (!run) return; const id = run.id; end(); prog.innerHTML = ''; drop(); JIG.post('/du-an/tim/huy', { luot: id }); };
+  const find = async () => {
+    const v = input.value.trim();
+    if (!/^https?:\/\/[^/]+\/.+/.test(v)) { err(`Paste a GitLab group or project link, like ${M.addr['general.gitlab'].url || 'https://gitlab.example.com'}/group/project`); input.focus(); return; }
+    cancel(); drop(); btn.disabled = true; F.running = true;
+    const own = o.owner(v), scope = M.du_an.ma, me = { id: Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8).padEnd(6, '0')).join('') };
+    me.box = scanBox(prog, () => { cancel(); out.innerHTML = '<p class="faint st-small" role="status">Cancelled. Nothing was saved.</p>'; o.state(); input.focus(); });
+    run = me; o.state();
+    let found = false;
+    const poll = async () => {
+      while (run === me) {
+        const t = await JIG.get('/du-an/tim/tien-do?luot=' + me.id);
+        if (run !== me) return;
+        if (!t.loi && !t.cho) { if (!found) me.box.draw(t); else if (t.ma && t.ma.het) { F.result && F.result.fill(t); end(); return; } }
+        await JIG.sleep(500);
+      }
+    };
+    const k = projPost('/du-an/tim', { link: v, luot: me.id, ma: own ? own.ma : '' }, scope); poll();
+    const r = await k;
+    if (run !== me) return; // đã Cancel
+    F.running = false;
+    if (r.loi) { end(); err(r.loi); o.state(); return; }
+    found = true; btn.disabled = false;
+    F.result = foundRows(out, r, own, scope, o.state); F.result.link = v;
+    me.box.stop(); prog.innerHTML = ''; if (!r.dang_quet) end(); // quét mã chạy nốt ở nền, người dùng không phải đợi
+    o.state();
+  };
+  btn.onclick = find; input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault?.(); find(); } };
+  input.addEventListener('input', () => { if (F.result && input.value.trim() !== F.result.link) { if (run) cancel(); else drop(); } }); // link đổi thì bảng cũ không còn của nó
+  W_.addEventListener('pagehide', cancel);
+  F.saved = () => { const later = !!run; end(); prog.innerHTML = ''; drop(); return later; }; // Project đã lưu: không huỷ quét mã
+  F.close = () => { W_.removeEventListener('pagehide', cancel); cancel(); };
+  return F;
+}
+
+// Form workspace (FR-129, M-ST15): một workspace là một Project. Tên, màu, link GitLab (New: Find; Edit: sửa link hay quét lại), env có PROD hay không, profile AWS theo env, công cụ. Lưu một lần.
+// All projects là có sẵn: đổi profile AWS, quét lại mã và xoá Project khỏi Jig. atAws: mở form rồi đứng ở ô profile đầu (Connections › Profiles… › Choose per env).
+async function wsForm(w, atAws = false) {
+  const all = !!w && !w.ma;
   const f = w ? { ma: w.ma, ten: w.ten, mau: w.mau, du_an: [...w.du_an], cong_cu: [...w.cong_cu] } : { ma: '', ten: '', mau: [1, 2, 3, 4, 5, 6, 7].slice(0, M.ws.so_mau).find((i) => !M.ws.ds.some((x) => x.mau === i)) || 1, du_an: [], cong_cu: [...RAIL] };
+  const aws = {}; let prod = null, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
+  // aws, prod: chỉ phần người dùng đã chạm
+  const projOf = (ma) => M.du_an_ds.find((p) => p.ma === ma), first = w && !all ? w.du_an[0] : '', rest = all ? [] : f.du_an.slice(1); // rest: workspace cũ có nhiều Project, giữ nguyên
+  const gl = () => (M.addr['general.gitlab'].url || '').replace(/\/+$/, ''), linkOf = (p) => (p && p.nhom && gl() ? `${gl()}/${p.nhom}` : '');
+  let link0 = all ? '' : linkOf(projOf(f.du_an[0]));
+  // Project của workspace sau khi lưu: theo bảng Find nếu có, không thì Project đang gán
+  const target = () => { const r = finder && finder.result; if (!r) return projOf(f.du_an[0]); return { ...(r.own || {}), ma: r.own ? r.own.ma : r.id, tag: r.tag(), envs: [...((r.own && r.own.envs) || []), ...r.envs().filter((e) => e !== 'PROD')] }; };
+  const projects = () => (all ? M.du_an_ds : [target(), ...rest.map(projOf)].filter(Boolean));
+  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')), prodOn = () => (prod === null ? hasP() : prod), swapped = () => !!first && (target() || {}).ma !== first;
+  const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length && prodOn() ? ['PROD'] : [])];
+  const savedAws = (e) => { const x = (f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {}; return e in x ? x[e] : awsGuess(e, projects()); };
+  const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
   const v = await JIG.modal({
-    title: w ? 'Edit workspace' : 'New workspace', width: 560,
-    body: `<div class="st-wsf"><div class="st-field"><label for="st-wsf-ten">Name</label><input class="input" id="st-wsf-ten" data-nw placeholder="e.g. Payments" maxlength="${M.ws.ten_dai}" value="${esc(f.ten)}" autocomplete="off" spellcheck="false"></div>
+    title: all ? 'All projects' : w ? 'Edit workspace' : 'New workspace', width: 760,
+    body: `<div class="st-wsf">${all ? '<p class="st-small faint">All projects is built in. You can choose its AWS profiles; a workspace without its own choice uses them.</p><div class="st-field"><label>Projects in Jig</label><div class="st-wsf-proj" data-wsf-proj></div></div>' : `<div class="st-field"><label for="st-wsf-ten">Name</label><input class="input" id="st-wsf-ten" data-nw placeholder="e.g. Payments" maxlength="${M.ws.ten_dai}" value="${esc(f.ten)}" autocomplete="off" spellcheck="false"></div>
       <div class="st-field"><label>Color</label><div class="st-wsf-mau" role="group" aria-label="Color">${Array.from({ length: M.ws.so_mau }, (_, i) => i + 1).map((n) => `<button type="button" style="--ws:var(--ws-${n})" data-mau="${n}" aria-pressed="${f.mau === n}" aria-label="Color ${n}"></button>`).join('')}</div></div>
-      <div class="st-field"><label>Projects</label><div class="st-wsf-tick">${M.du_an_ds.map((p) => `<label><input type="checkbox" class="check" data-p="${esc(p.ma)}" ${f.du_an.includes(p.ma) ? 'checked' : ''}>${esc(p.ten)}</label>`).join('')}</div></div>
-      <div class="st-field"><label>Tools to show</label><div class="st-wsf-tick">${RAIL.map((t) => `<label><input type="checkbox" class="check" data-t="${t}" ${f.cong_cu.includes(t) ? 'checked' : ''}>${RAIL_NAME[t]}</label>`).join('')}</div></div>
-      <p class="st-small faint" data-wsf-msg>${w ? '' : 'You can add projects to it afterwards.'}</p></div>`,
-    actions: [...(w ? [{ label: 'Delete workspace', kind: 'danger', value: 'xoa' }] : []), { label: 'Cancel', kind: 'ghost', value: null }, { label: w ? 'Save' : 'Create', kind: 'primary', value: 'luu' }],
+      <div class="st-field"><div class="st-add"><div class="st-field grow"><label for="st-gl">Project link</label><input class="input mono" id="st-gl" value="${esc(link0)}" placeholder="${esc(gl() || 'https://gitlab.example.com')}/group/project" spellcheck="false" autocomplete="off"></div><button type="button" class="btn" data-proj-find></button></div>${rest.length ? `<small class="faint">This older workspace also has ${esc(rest.map((x) => (projOf(x) || { ten: x }).ten).join(', '))}. Saving keeps it.</small>` : ''}<div data-proj-prog></div><div data-proj-res></div></div>`}
+      <div data-wsf-env></div>
+      ${all ? '' : `<div class="st-field"><label>Tools to show</label><div class="st-wsf-tick">${RAIL.map((t) => `<label><input type="checkbox" class="check" data-t="${t}" ${f.cong_cu.includes(t) ? 'checked' : ''}>${RAIL_NAME[t]}</label>`).join('')}</div></div>`}
+      <p class="st-small faint" data-wsf-msg role="status"></p></div>`,
+    actions: [...(w && !all ? [{ label: 'Delete workspace', kind: 'danger', value: 'xoa' }] : []), { label: 'Cancel', kind: 'ghost', value: null }, { label: w ? 'Save' : 'Create', kind: 'primary', value: 'luu' }],
     onMount(m, done) {
-      const ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-wsf-msg]'), name = m.querySelector('[data-nw]');
-      const chk = () => {
-        const ten = name.value.trim().replace(/\s+/g, ' '), low = ten.toLowerCase();
-        f.ten = ten; f.du_an = [...m.querySelectorAll('[data-p]')].filter((x) => x.checked).map((x) => x.dataset.p); f.cong_cu = [...m.querySelectorAll('[data-t]')].filter((x) => x.checked).map((x) => x.dataset.t);
-        const why = !ten ? 'Name the workspace.' : low === 'all projects' || M.ws.ds.some((y) => y.ma !== f.ma && y.ten.toLowerCase() === low) ? 'Another workspace has this name.' : !f.du_an.length ? 'Pick at least one project.' : !f.cong_cu.length ? 'Pick at least one tool.' : '';
-        ok.disabled = !!why; msg.textContent = why || (w ? '' : 'You can add projects to it afterwards.');
+      const ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-wsf-msg]'), name = m.querySelector('[data-nw]'), envBox = m.querySelector('[data-wsf-env]'), projBox = m.querySelector('[data-wsf-proj]'), link = m.querySelector('#st-gl'), btn = m.querySelector('[data-proj-find]');
+      let saving = false, drawn = '';
+      const drawEnv = () => {
+        const es = envs(), ps = projects(), opts = profilesOf(ps), seen = finder && finder.result && finder.result.envs().includes('PROD') && !prodOn();
+        envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}${all ? (es.includes('PROD') ? chip('PROD') : '') : `<label class="st-wsf-prod"><input type="checkbox" class="check" data-ws-prod ${prodOn() ? 'checked' : ''}>${chip('PROD')}</label>`}</div>${all ? '' : `<small class="faint">${seen ? 'This project has PROD jobs: tick PROD to use them. ' : ''}Writes to PROD still need a PROD sign-in.</small>`}</div>
+          <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...opts, cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
+        envBox.querySelectorAll('[data-aws]').forEach((x) => { const e = x.dataset.aws; x.value = e in aws ? aws[e] : savedAws(e); x.onchange = () => { aws[e] = x.value; }; });
+        const pb = envBox.querySelector('[data-ws-prod]'); if (pb) pb.onchange = () => { prod = pb.checked; drawEnv(); envBox.querySelector('[data-ws-prod]').focus(); };
+        drawn = key();
       };
-      m.addEventListener('input', chk); m.addEventListener('change', chk);
+      const key = () => JSON.stringify([projects().map((p) => [p.ma, p.tag]), envs(), finder && finder.result ? finder.result.envs() : 0]);
+      const chk = () => {
+        let why = '';
+        if (!all) {
+          const ten = name.value.trim().replace(/\s+/g, ' '), low = ten.toLowerCase(), url = link.value.trim(), same = !!link0 && url === link0, r = finder.result;
+          f.ten = ten; f.cong_cu = [...m.querySelectorAll('[data-t]')].filter((x) => x.checked).map((x) => x.dataset.t);
+          const lab = same ? 'Rescan' : 'Find'; if (btn.dataset.lab !== lab) { btn.dataset.lab = lab; btn.innerHTML = icon(same ? 'refresh' : 'search') + lab; }
+          why = !ten ? 'Name the workspace.' : low === 'all projects' || M.ws.ds.some((y) => y.ma !== f.ma && y.ten.toLowerCase() === low) ? 'Another workspace has this name.'
+            : finder.running ? 'Wait for the search, or cancel it.' : r ? r.why() : !f.du_an.length ? 'Paste the GitLab link of the project, then press Find.' : url !== link0 ? 'The link changed. Press Find to read it.' : '';
+          why = why || (!f.cong_cu.length ? 'Pick at least one tool.' : '');
+        }
+        ok.disabled = saving || !!why; msg.textContent = why; msg.classList.add('faint');
+        return !why;
+      };
+      const state = () => { if (finder.result && !name.value.trim()) name.value = finder.result.name.slice(0, M.ws.ten_dai); if (key() !== drawn) drawEnv(); chk(); };
+      const drawProj = () => {
+        if (!projBox) return;
+        projBox.innerHTML = M.du_an_ds.map(projRow).join('');
+        projBox.querySelectorAll('[data-proj]').forEach((row) => {
+          const p = projOf(row.dataset.proj), rs = row.querySelector('[data-proj-rescan]'), del = row.querySelector('[data-proj-del]');
+          if (rs) rs.onclick = async () => { // FR-141: quét lại mã của Project (1.22 Scan code again)
+            rs.disabled = true; rs.innerHTML = '<span class="spin"></span>Rescanning…';
+            const k = await projPost('/du-an/quet-ma', { ma: p.ma }, M.du_an.ma);
+            if (k.loi) { rs.disabled = false; rs.innerHTML = icon('refresh') + 'Rescan code'; JIG.toast(esc(k.loi), 'err'); return; }
+            await load(); drawProj(); reloadTools(TOOL_FRAMES); JIG.toast(`${esc(p.ten)}: Compare with code is ${k.doi_chieu ? 'on' : 'off'}`);
+          };
+          if (del) del.onclick = () => delProject(p);
+        });
+      };
+      const delProject = async (p) => {
+        const cur = M.du_an.ma === p.ma || CTX.project === p.ma, used = M.ws.ds.filter((x) => x.du_an.includes(p.ma)).map((x) => x.ten);
+        if (cur && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return;
+        if (!await JIG.confirm({ title: `Delete ${esc(p.ten)} from Jig?`, body: `<p>Jig forgets this project in every workspace.${used.length ? ` It is used by <b>${esc(used.join(', '))}</b>.` : ''} Nothing changes in GitLab.</p>`, confirm: 'Delete', danger: true, typeToConfirm: p.ten })) return;
+        const k = await JIG.post('/du-an/xoa', { ma: p.ma });
+        if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
+        changed = true; await load(); shellRead();
+        if (cur) { const next = W.projects.find((x) => x.ma !== p.ma); try { if (next && typeof W_.top.jigDoiDa === 'function') await W_.top.jigDoiDa(next.ma, { hoi: false }); } catch { /* ngoài shell */ } reloadTools(TOOL_FRAMES); }
+        drawProj(); drawEnv(); chk(); JIG.toast(`${esc(p.ten)} deleted from Jig`, 'info');
+      };
+      const fail = (t) => { saving = false; chk(); msg.textContent = t; msg.classList.remove('faint'); };
+      const save = async () => {
+        if (saving || !chk()) return;
+        const r = finder && finder.result, next = [(target() || {}).ma, ...rest];
+        // đổi repo của Project đang dùng, hay sửa workspace đang dùng làm đổi Project: hỏi việc dở
+        if ((r && r.own && r.own.ma === M.du_an.ma || f.ma && M.ws.dang.ma === f.ma && !next.includes(M.du_an.ma)) && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return;
+        saving = true; ok.disabled = true; msg.textContent = 'Saving…';
+        const swap = swapped(), es = envs(), shown = Object.fromEntries(es.map((e) => [e, e in aws ? aws[e] : savedAws(e)]));
+        if (!all) {
+          if (r) {
+            const k = r.own ? await projPost('/du-an/cap-nhat', { repos: r.repos(), ma: r.own.ma }, r.scope) : await projPost('/du-an/them', { ten: f.ten, ma: r.id, tag: r.tag(), repos: r.repos(), chon: false }, r.scope);
+            if (k.loi) { fail(k.loi); return; }
+            // bước sau hỏng thì Save lại không thêm Project lần nữa
+            changed = true; later = finder.saved(); f.du_an = next; await load(); link0 = linkOf(projOf(next[0])); link.value = link0;
+          }
+          const k = await JIG.post('/workspace/luu', { ...(f.ma ? { ma: f.ma } : {}), ten: f.ten, mau: f.mau, du_an: f.du_an, cong_cu: f.cong_cu });
+          if (k.loi) { fail(k.loi); return; }
+          f.ma = k.ma || f.ma; changed = true; // bước sau hỏng thì Save lại là sửa workspace này, không tạo thêm
+          if (prod !== null) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: prod }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } }
+        }
+        const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
+        if (keys.length) { const x = await JIG.post('/setup/luu', { tab: 'workspaces', gia_tri: Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]])) }); if (x.loi) { fail('AWS profiles were not saved: ' + x.loi); return; } }
+        done('luu');
+      };
+      ok.addEventListener('click', (e) => { e.stopPropagation(); save(); }); // form ở lại tới khi lưu xong
+      if (!all) finder = projFinder(m, { state, owner: (u) => { const path = linkPath(u), cur = projOf(f.du_an[0]); return cur && (!cur.nhom || cur.nhom.toLowerCase() === path) ? cur : M.du_an_ds.find((p) => (p.nhom || '').toLowerCase() === path) || null; } });
+      m.addEventListener('input', () => (all ? chk() : state())); m.addEventListener('change', chk);
       m.querySelectorAll('[data-mau]').forEach((b) => { b.onclick = () => { f.mau = +b.dataset.mau; m.querySelectorAll('[data-mau]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.mau === f.mau))); }; });
-      name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && !ok.disabled) done('luu'); };
-      chk(); setTimeout(() => name.focus(), 40);
+      if (name) name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); };
+      drawProj(); drawEnv(); chk();
+      setTimeout(() => { const a = atAws || all ? envBox.querySelector('[data-aws]') : name; if (a) { a.scrollIntoView?.({ block: 'center' }); a.focus(); } }, 40);
     },
   });
+  if (finder) finder.close();
   if (v === 'xoa') {
     if (!await JIG.confirm({ title: `Delete workspace ${esc(w.ten)}?`, body: `<p>Projects, secrets and builds are not deleted.${M.ws.dang.ma === w.ma ? ' Jig goes back to All projects.' : ''}</p>`, confirm: 'Delete workspace', danger: true })) return;
     const cur = M.ws.dang.ma === w.ma, k = await JIG.post('/workspace/xoa', { ma: w.ma });
@@ -828,13 +956,10 @@ async function wsForm(w) {
     try { LS.removeItem('jig-ws-' + w.ma); if (cur && /^prod$/i.test(LS.getItem('jig-env') || '')) LS.removeItem('jig-env'); if (cur) W_.sessionStorage.removeItem('jig-env-prod'); } catch { /* kho bị chặn */ } // về All projects không tự vào PROD (FR-132)
     await load(); shellRead(); draw(); JIG.toast(`${esc(w.ten)} deleted.${cur ? ' Jig is back in All projects.' : ''}`, 'info'); return;
   }
-  if (v !== 'luu') return;
-  if (f.ma && M.ws.dang.ma === f.ma && !f.du_an.includes(M.du_an.ma) && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return; // sửa workspace đang dùng làm đổi Project
-  const k = await JIG.post('/workspace/luu', { ...(f.ma ? { ma: f.ma } : {}), ten: f.ten, mau: f.mau, du_an: f.du_an, cong_cu: f.cong_cu });
-  if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
+  if (v !== 'luu') { if (changed) { await load(); shellRead(); draw(); } return; }
   const before = M.du_an.ma;
-  await load(); shellRead(); if (M.du_an.ma !== before) reloadTools(['ct', 'jk', 'gt', 'ar', 'sm', 'ap']);
-  draw(); JIG.toast(`${esc(f.ten)} saved.`);
+  await load(); shellRead(); if (M.du_an.ma !== before || prod !== null || later !== null) reloadTools(TOOL_FRAMES);
+  draw(); JIG.toast(`${esc(all ? 'All projects' : f.ten)} saved.${later ? ' Code check continues in the background.' : ''}`);
 }
 
 function codeModal(reset) {

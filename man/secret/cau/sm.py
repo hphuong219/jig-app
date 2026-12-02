@@ -17,7 +17,7 @@ import du_an
 from devops_xuat import is_secret
 from du_an import ENV_JENKINS
 
-from cau import activity, codes, config, export, owner, prod_session, runner
+from cau import activity, codes, config, export, owner, prod_session, project, runner
 
 
 from nguon.aws import client as aws
@@ -723,11 +723,23 @@ def fill_compare(env: str) -> dict | None:
 
 
 def run_compare(env: str, mode_flag: str, file: Path) -> None:
+    """Còn repo chưa quét mã (quét nền hỏng hay chưa xong) thì quét trước, rồi so trong phạm vi mới để thấy khuôn vừa ghi."""
+    if not du_an.unscanned():
+        return _run_compare(env, mode_flag, file)
+    compare_running.update(env=env, che_do=mode_flag, buoc="Checking the code of this project first", du_an=du_an.code())
+    with project.scanned():
+        _run_compare(env, mode_flag, file)
+
+
+def _run_compare(env: str, mode_flag: str, file: Path) -> None:
     found = compare_path(env, mode_flag)
     tmp = compare_dir() / f"{env}.{mode_flag}.tmp"
     try:
         compare_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
         compare_running.update(env=env, che_do=mode_flag, buoc="Reading builds from Jenkins", du_an=du_an.code())
+        if not du_an.current().get("doi_chieu"):
+            bad = next((x["ly_do"] for x in ((du_an.khuon() or {}).get("repos") or {}).values() if x["ly_do"].startswith("Could not ")), "")
+            raise RuntimeError(bad.rstrip(".") + ". Compare again to retry." if bad else "Jig checked the code: no repo of this project can be compared yet.")
         reference = {e: str(p) for e in config.SM_ENV if e != env and (p := config.ROOT / "resources" / du_an.tag() / e / f"aws_secrets_{e}.json").is_file()}
         stdin_data = {"env": env, "tep": str(file), "ra": str(tmp), "che_do": mode_flag, "tham_chieu": reference, "ref": compare_ref(env, mode_flag)}
         k = du_an.khuon()
@@ -761,8 +773,8 @@ def run_compare(env: str, mode_flag: str, file: Path) -> None:
 
 def start_compare(env: str, mode_flag: str, file: Path | None = None) -> dict:
     file = file or config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
-    if not du_an.current().get("doi_chieu"):
-        return {"loi": "Compare with code is off for this project. Scan its code in Setup › Project first."}
+    if not du_an.compare_on():
+        return {"loi": "Compare with code is off for this project: no repo Jig can compare. Rescan its code in Setup › Workspaces › All projects › Edit."}
     if env not in config.SM_ENV or mode_flag not in ("build", "main"):
         return {"loi": "Invalid comparison request."}
     if not file.is_file():

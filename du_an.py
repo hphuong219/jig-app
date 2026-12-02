@@ -26,6 +26,7 @@ JENKINS_DEFAULT = to_chuc.FIELDS["jenkins"]["mac_dinh"]  # địa chỉ đang d�
 # địa chỉ thì màn hiện Not set (FR-172) và không gửi gì.
 KNOWN_ENVS = ["DEV", "SIT", "PT", "QA", "UAT", "STAGING", "PREPROD", "PROD"]
 NOT_APPROVABLE = {"DEV", "SIT"}  # pipeline của hai env này không dừng ở bước duyệt
+MANUAL_APPROVE = {"UAT", "PREPROD", "PROD"}  # Khoa 02/12: trigger xong Jig không tự approve; leader có quyền trên Jenkins duyệt (Waiting hay Jenkins)
 CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 REPO_NAME = re.compile(r"^[A-Za-z0-9][\w.-]{0,99}$")
 CHUNK = re.compile(r"^[\w.{}-]{1,100}$")
@@ -86,8 +87,8 @@ class State:
         self.version, self.switch = _versions.get(self.code, 0), _switches
         self.services = {r: m["nhom"] for r, m in p["repos"].items()}
         self.env_order = list(p["envs"])
-        self.sm_env = [e.lower() for e in p["envs"]] + ["prod"]
-        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": p["envs"][-1]}  # prod chưa có Jenkins riêng, lấy theo env cao nhất
+        self.sm_env = [e.lower() for e in p["envs"] if e != "PROD"] + ["prod"]
+        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": p["envs"][-1]}  # Project chưa khai PROD thì lấy theo env cao nhất
         self.auto_approve = set(p["envs"]) - NOT_APPROVABLE
 
     def outdated(self) -> bool:
@@ -253,7 +254,8 @@ def file() -> Path:
 def read() -> dict:
     try:
         d = json.loads(file().read_text(encoding="utf-8"))
-        return {"dang": str(d.get("dang") or CFM["ma"]), "ds": _colored([p for p in d.get("ds") or [] if valid(p)]), "ghi_de": {k: v for k, v in (d.get("ghi_de") or {}).items() if valid_repos(v)}}
+        return {"dang": str(d.get("dang") or CFM["ma"]), "ds": _colored([p for p in d.get("ds") or [] if valid(p)]), "ghi_de": {k: v for k, v in (d.get("ghi_de") or {}).items() if valid_repos(v)},
+                **({"prod": True} if d.get("prod") is True else {})}  # prod: ClassForMe (envs viết trong mã) có thêm PROD
     except (OSError, ValueError, AttributeError):
         return {"dang": CFM["ma"], "ds": [], "ghi_de": {}}
 
@@ -280,14 +282,37 @@ def valid(p: dict) -> bool:
 
 def all_items() -> list:
     d = read()
-    return [{**CFM, "repos": d["ghi_de"].get(CFM["ma"]) or CFM["repos"]}, *d["ds"]]
+    return [{**CFM, "envs": [*CFM["envs"], *(["PROD"] if d.get("prod") else [])], "repos": d["ghi_de"].get(CFM["ma"]) or CFM["repos"]}, *d["ds"]]
 
 
 def find(ma: str) -> dict | None:
     return next((p for p in all_items() if p["ma"] == ma), None)
 
 
-def set_repos(repos: dict, group: str = "") -> bool:
+def set_prod(ma: str, on: bool) -> bool:
+    """Bật hay tắt env PROD của một Project (form workspace). Không đổi env khác. Project chỉ có PROD thì không tắt được."""
+    with guard:
+        p = find(ma)
+        if not p or not on and p["envs"] == ["PROD"]:
+            return False
+        if ("PROD" in p["envs"]) == on:
+            return True
+        d = read()
+        if p.get("co_san"):
+            d.pop("prod", None)
+            if on:
+                d["prod"] = True
+        else:
+            envs = [e for e in p["envs"] if e != "PROD"] + (["PROD"] if on else [])
+            d["ds"] = [{**x, "envs": envs} if x["ma"] == ma else x for x in d["ds"]]
+        write(d)
+        touch(ma)
+        if _base.code == ma:
+            apply(find(ma))
+    return True
+
+
+def set_repos(repos: dict, group: str = "", envs: list | None = None) -> bool:
     """Người dùng chọn lại repo của Project trong phạm vi. ClassForMe có sẵn trong mã nên phần đổi lưu riêng ở ghi_de. Project chưa có nhóm GitLab thì nhận nhóm của lượt quét."""
     if not valid_repos(repos):
         return False
@@ -297,6 +322,8 @@ def set_repos(repos: dict, group: str = "") -> bool:
         if p.get("co_san"):
             d["ghi_de"][m] = repos
         else:
+            if envs:  # env mới của lượt Find; env đang có không bị bỏ, PROD chỉ bật ở form workspace (set_prod)
+                add["envs"] = sorted({*p["envs"], *(e for e in envs if e != "PROD")}, key=KNOWN_ENVS.index)
             d["ds"] = [{**x, **add} if x["ma"] == m else x for x in d["ds"]]
         write(d)
         touch(m)
@@ -338,6 +365,23 @@ def compared_repos(p: dict | None = None) -> list:
     if k["kieu"] == "cfm":
         return [r for r in p["repos"] if r in CFM_GROUP]
     return [r for r, x in k["repos"].items() if x["muc"] in ("co_the", "mot_phan") and x["khuon"] in KHUON_SO]
+
+
+def unscanned(p: dict | None = None) -> list:
+    """Repo chưa quét mã (thêm Project rồi thoát app giữa lượt quét nền) hay lượt quét hỏng vì mạng, token. Compare with code quét lại đúng các repo này.
+    Repo trống, hết mức đọc, ngôn ngữ chưa hỗ trợ là kết quả thật, không quét lại. ClassForMe và dữ liệu cũ bật tay thì không có."""
+    p = p or current()
+    k = khuon(p)
+    if p.get("co_san") or not k and p.get("doi_chieu"):
+        return []
+    rows = (k or {}).get("repos") or {}
+    return [r for r in p["repos"] if r not in rows or rows[r]["muc"] == "chua_danh_gia" and rows[r]["ly_do"].startswith("Could not ")]
+
+
+def compare_on(p: dict | None = None) -> bool:
+    """Compare with code bấm được: đã bật, hay còn repo chưa quét mã (lúc Compare sẽ quét)."""
+    p = p or current()
+    return bool(p.get("doi_chieu") or unscanned(p))
 
 
 def store_khuon(ma: str, k: dict, doi_chieu: bool) -> bool:
@@ -440,10 +484,14 @@ def gitlab(repo: str) -> str:
     return current()["repos"][repo].get("gitlab") or ""
 
 
+def _bases() -> list:
+    """(env, địa chỉ Jenkins của cụm env đó). Cụm PROD chưa đặt địa chỉ thì bỏ env đó, không dùng địa chỉ nonprod (FR-172)."""
+    return [(e, b) for e in ENV_ORDER if (b := to_chuc.cluster_url("jenkins", to_chuc.cluster(e)))]
+
+
 def of_build(url: str) -> tuple | None:
-    """(env, repo) nếu URL là build của project đang chọn, ở đúng Jenkins nonprod."""
-    base = to_chuc.url("jenkins")
-    return next(((e, r) for r in SERVICES for e in ENV_ORDER if re.fullmatch(re.escape(url_job(base, e, r)) + r"\d+/?", url)), None)
+    """(env, repo) nếu URL là build của project đang chọn, ở đúng Jenkins của cụm env đó."""
+    return next(((e, r) for e, base in _bases() for r in SERVICES if re.fullmatch(re.escape(url_job(base, e, r)) + r"\d+/?", url)), None)
 
 
 def build_correct(url: str) -> bool:
@@ -452,8 +500,7 @@ def build_correct(url: str) -> bool:
 
 def of_project(text: str) -> bool:
     """Khối `pending` của skill mở đầu bằng URL build: phải đúng job của project, cùng tên repo ở product line khác không tính."""
-    base = to_chuc.url("jenkins")
-    return any(url_job(base, e, r) in text for r in SERVICES for e in ENV_ORDER)
+    return any(url_job(base, e, r) in text for e, base in _bases() for r in SERVICES)
 
 
 # Tiến trình con (FR-50, FR-133) đọc Project trong JIG_DU_AN, không ghi du-an.json. Mã lạ thì thoát: chạy tiếp là chạy ở Project khác.

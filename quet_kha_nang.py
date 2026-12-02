@@ -23,6 +23,7 @@ import time
 from pathlib import Path, PurePosixPath
 
 PHIEN_BAN = 1
+LUONG = 12  # repo quét song song; mỗi repo vẫn đọc tuần tự nên GitLab nhận nhiều nhất 12 yêu cầu cùng lúc
 # Mỗi tệp đọc là một yêu cầu GitLab: 30 tệp, 768 KB mỗi repo; đủ 15 tên cố định thì thôi đọc mã (đã biết đủ để xếp mức).
 GIOI_HAN = {"tep_liet_ke": 3000, "tep_doc": 30, "byte_tep": 64 * 1024, "byte_repo": 768 * 1024, "giay": 8.0, "du_ten": 15}
 BO = {".git", "node_modules", "dist", "build", ".next", "coverage", "vendor", "testdata", "__pycache__", ".venv", "venv", "target"}
@@ -260,7 +261,8 @@ def gon(k: dict) -> dict:
 
 
 def chay_gitlab(vao: dict) -> dict:
-    """stdin của cầu: {"repos": {repo: đường GitLab}}. Bốn luồng; mỗi repo giới hạn như GIOI_HAN. Ra {"repos": {repo: gon()}, "tong": tong()}."""
+    """stdin của cầu: {"repos": {repo: đường GitLab}}. LUONG luồng; mỗi repo giới hạn như GIOI_HAN. Ra {"repos": {repo: gon()}, "tong": tong()}.
+    Mỗi repo xong in một dòng `JIG_TIEN {"repo", "kq"}`: cầu đếm tiến độ, và giữ phần đã quét khi hết giờ."""
     from concurrent.futures import ThreadPoolExecutor
 
     import to_chuc
@@ -282,9 +284,11 @@ def chay_gitlab(vao: dict) -> dict:
         repo, duong = x
         if not duong:
             return repo, {**quet(ThuMuc(Path("/khong-co")), repo), "ly_do": "No GitLab path for this repo"}
-        return repo, quet(GitLab(api, tho, duong, J.enc), repo)
+        k = quet(GitLab(api, tho, duong, J.enc), repo)
+        print("JIG_TIEN " + json.dumps({"repo": repo, "kq": gon(k)}), flush=True)
+        return repo, k
 
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(LUONG) as ex:
         ds = dict(ex.map(mot, sorted((vao.get("repos") or {}).items())))
     return {"repos": {r: gon(k) for r, k in ds.items()}, "tong": tong(list(ds.values()))}
 

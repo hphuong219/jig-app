@@ -479,7 +479,7 @@ async function drawMatrix(body) {
   const cell = (s, e) => cellOf(((M.hang.find((h) => h.service === s) || {}).o || {})[e.toLowerCase()]);
   const draw = (errOnly) => {
     if (!M.hang.length) { // D-56: chưa có kết quả Compare with code (hay Project tắt Compare): vẫn mở được Fill secrets
-      rowsEl.innerHTML = `<div class="empty sm-mx-none">${icon('activity')}<b>${CMP_OFF ? 'Compare with code is off for this project' : 'No Compare with code yet'}</b><span>${CMP_OFF ? 'Scan its code in Setup › Workspaces to turn it on. You can still fill the secret files by hand.' : 'Run Compare with code to see what each service needs.'}</span><button class="btn sm" data-fill0>${icon('tool')}Fill secrets</button></div>`;
+      rowsEl.innerHTML = `<div class="empty sm-mx-none">${icon('activity')}<b>${CMP_OFF ? 'Compare with code is off for this project' : 'No Compare with code yet'}</b><span>${CMP_OFF ? 'No repo Jig can compare. Rescan its code in Setup › Workspaces › All projects › Edit. You can still fill the secret files by hand.' : 'Run Compare with code to see what each service needs.'}</span><button class="btn sm" data-fill0>${icon('tool')}Fill secrets</button></div>`;
       rowsEl.querySelector('[data-fill0]').onclick = () => fillDrawer({ env: ENVS[0] }); return;
     }
     rowsEl.innerHTML = M.hang.map((h) => h.service).filter((s) => !errOnly || envs.some((e) => cell(s, e)[0] === 'err')).map((s, i) => `<div class="sm-mx-row" style="--i:${i}"><span class="sm-mx-svc">${esc(s)}</span>${envs.map((e) => { const [k, g, l] = cell(s, e); return `<button class="sm-mx-c ${k}" data-s="${esc(s)}" data-e="${esc(e)}" data-tip="${esc(l)}">${g}</button>`; }).join('')}</div>`).join('');

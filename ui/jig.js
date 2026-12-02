@@ -230,7 +230,7 @@ export const JIG = {
       bd.innerHTML = `<div class="modal ${danger ? 'danger' : ''}" role="dialog" aria-modal="true" ${width ? `style="width:min(${width}px,94vw)"` : ''}><div class="modal-head"><h2>${title}</h2></div><div class="modal-body">${body}</div><div class="modal-foot">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-i="${i}">${a.label}</button>`).join('')}</div></div>`;
       let over = false;
       const done = (v) => { if (over) return; over = true; bd.classList.add('out'); setTimeout(() => bd.remove(), 200); W.removeEventListener('keydown', key); shadeOff(); res(v); };
-      const key = (e) => { if (e.key === 'Escape') done(null); };
+      const key = (e) => { if (e.key === 'Escape' && [...D().querySelectorAll('.backdrop')].filter((x) => !x.classList.contains('out')).pop() === bd) done(null); }; // hộp chồng hộp: Escape chỉ đóng hộp trên cùng
       bd.addEventListener('click', (e) => { if (e.target === bd) done(null); const b = e.target.closest('[data-i]'); if (b && !b.disabled) done(actions[+b.getAttribute('data-i')].value); });
       W.addEventListener('keydown', key); D().body.append(bd); shadeOn(() => done(null));
       onMount && onMount(bd.querySelector('.modal'), done);

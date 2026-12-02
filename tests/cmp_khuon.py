@@ -308,8 +308,21 @@ try:
                 __import__("time").sleep(0.1)
             return r, sm.read_compare(env, mode)
 
-    r0, _ = compare(MA, "uat")
-    check("AC-214", "Project chưa có khuôn (thêm trước 1.21): Compare từ chối, chỉ đường quét ở Setup", "Scan its code in Setup" in r0.get("loi", ""), r0)
+    # M-ST15: quét mã chạy nền lúc thêm workspace; hỏng hay chưa xong thì Compare quét bù đúng các repo thiếu
+    that, goi = project.scan_code, []
+    project.scan_code = lambda paths, *a: {"loi": "Could not reach GitLab", "repos": {r: {"muc": "chua_danh_gia", "khuon": "", "ly_do": "Could not reach GitLab"} for r in paths}, "tong": {"dem": {}}}
+    r0, k0 = compare(MA, "uat")
+    check("AC-214", "Project chưa có khuôn: Compare quét mã trước; quét hỏng thì nói lý do, trả khoá, còn bấm lại được",
+          r0.get("ok") and "Could not reach GitLab" in (k0 or {}).get("loi", "") and not sm.compare_lock.locked() and du_an.compare_on(du_an.find(MA)), [r0, k0])
+    project.scan_code = lambda paths, *a: (goi.append(sorted(paths)), that(paths))[1]
+    r0, k0 = compare(MA, "uat")
+    check("AC-214", "Compare lần sau quét lại rồi so luôn trong cùng lượt", r0.get("ok") and k0 and k0.get("dich") and goi == [sorted(REPOS)], [r0, k0, goi])
+    r0, k0 = compare(MA, "uat")
+    check("AC-214", "đã quét xong thì Compare không quét lại", r0.get("ok") and k0 and k0.get("dich") and len(goi) == 1, goi)
+    project.scan_code = that
+    with du_an.scope(MA):
+        x = {**du_an.current(), "doi_chieu": False, "khuon": {"kieu": "node", "repos": {r: {"muc": "chua_ho_tro", "khuon": "", "ly_do": ""} for r in REPOS}}}
+    check("AC-214", "quét rồi mà không repo nào so được: Compare vẫn tắt", not du_an.compare_on(x), x)
     r, kq = compare("eduai-copy", "uat")
     js = json.dumps(kq, ensure_ascii=False)
     check("AC-214", "Compare chạy doi_chieu_env.py thật: hai repo so, kéo theo đường GitLab của Project",

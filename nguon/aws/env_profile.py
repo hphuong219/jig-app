@@ -41,10 +41,22 @@ def write(workspace: str, values: dict[str, str]) -> None:
                 m[str(e).upper()] = str(p)
             else:
                 m.pop(str(e).upper(), None)
-        f = file()
-        f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        tmp = f.with_name(f"{f.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as w:
-            json.dump(d, w, ensure_ascii=False, indent=1, sort_keys=True)
-        tmp.replace(f)
+        _save(d)
+
+
+def drop(workspace: str) -> None:
+    """Workspace bị xoá: bỏ profile đã chọn của nó."""
+    with _lock:
+        d = read()
+        if d.pop(workspace, None) is not None:
+            _save(d)
+
+
+def _save(d: dict) -> None:
+    f = file()
+    f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as w:
+        json.dump(d, w, ensure_ascii=False, indent=1, sort_keys=True)
+    tmp.replace(f)

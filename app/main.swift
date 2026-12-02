@@ -1334,7 +1334,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
         env["PYTHONDONTWRITEBYTECODE"] = "1"  // không ghi __pycache__ vào bundle, sẽ phá chữ ký
         p.environment = env
         p.standardOutput = FileHandle.nullDevice
-        let log = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/fa-devops-console.err")
+        let log = env["CAU_LOI_TEP"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/fa-devops-console.err")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         if let h = try? FileHandle(forWritingTo: log) { p.standardError = h }
         do { try p.run() } catch { return baoLoi("Could not start the bridge: \(error.localizedDescription)") }

@@ -54,7 +54,8 @@ test('AC-308 mã miễn trừ dùng ở đây đều có trong §9 của PRD', (
   for (const k of Object.keys(MIEN)) assert.ok(sec9.includes(`| ${k} |`), k);
 });
 
-for (const tab of ['general', 'workspaces', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
+// M-ST15: tab workspaces không so nữa (hai thẻ của prototype đã vào form workspace; đo ở setup_midnight.test.cjs)
+for (const tab of ['general', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
   test(`AC-308 P1, P2, icon: tab ${tab} khớp prototype ngoài §9 (EduAI, không có PROD)`, async () => {
     const p = await protoState(tab), a = await jigState(tab);
     const rows = diff(p.root, a.root);

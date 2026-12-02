@@ -1,9 +1,11 @@
 #!/bin/zsh
 # build-app.sh — chạy TRÊN MAC: dựng "Jig.app" ở build/. Thêm --cai để chép vào /Applications. Thêm --kiem để dựng bản test.
+# --fork: dựng "jig-fork.app" chạy song song với Jig thật để nghiệm thu: cổng, dữ liệu, nhật ký, mục Keychain riêng (LSEnvironment). Dùng chung với Jig: ~/.aws, ~/.ssh, repo GitLab, Jenkins, Argo thật.
 set -eu
 # Dựng ở build/tam rồi tráo: app đang chạy có thể đọc tệp trong build/, không được để thư mục đó trống lúc biên dịch.
-D=${0:A:h}; cd "$D"; TEN="Jig"; A="build/tam/$TEN.app"; C="$A/Contents"
+D=${0:A:h}; cd "$D"; TEN="Jig"; FORK=0; [[ " $* " == *" --fork "* ]] && { FORK=1; TEN="jig-fork" }; A="build/tam/$TEN.app"; C="$A/Contents"
 CO=(); PUB=$(<app/capnhat.pub); ID=vn.classforme.jig; [[ " $* " == *" --kiem "* ]] && { CO=(-D KIEM); PUB=${JIG_PUB:-$PUB}; ID=${JIG_ID:-$ID}; }
+(( FORK )) && ID=vn.classforme.jig.fork
 PB=${JIG_PHIEN_BAN:-$(<VERSION)}; SO=${JIG_SO:-$(date +%Y%m%d%H%M%S)}  # có giây: Sparkle so bằng số này, hai bản cùng phút sẽ bị coi là một
 # Sparkle không nằm trong repo: tải đúng bản đã ghim, sai SHA-256 thì dừng.
 SP_BAN=2.10.1; SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27; SP=$HOME/.cache/jig/sparkle-$SP_BAN
@@ -61,6 +63,17 @@ cat > "$C/Info.plist" <<X
   <key>NSDownloadsFolderUsageDescription</key><string>Saves files downloaded from SSH hosts.</string>
 </dict></plist>
 X
+if (( FORK )); then
+  P="$C/Info.plist"; PB=/usr/libexec/PlistBuddy; F="$HOME/.config/jig-fork"; mkdir -p "$F/tmux"; chmod 700 "$F" "$F/tmux"
+  $PB -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" -c "Add :LSEnvironment dict" "$P"  # tệp .jigupdate vẫn mở bằng Jig thật
+  for kv in CAU_PORT=8311 CAU_SSH_CONG=8313 JIG_KEYCHAIN_SERVICE=vn.classforme.jig.fork "DEVOPS_TOOL_HOME=$HOME/Library/Application Support/jig-fork/devops" \
+    CAU_MA_TEP=$F/ma.json CAU_TO_CHUC_TEP=$F/to-chuc.json CAU_AWS_ENV_TEP=$F/aws-env.json CAU_CONG_CU_TEP=$F/cong-cu.json CAU_KHOA_APP_TEP=$F/cau-app.khoa \
+    CAU_PHIEN_PROD_TEP=$F/phien-prod.json CAU_SETUP_TEP=$F/setup.json CAU_API_TEP=$F/api.json CAU_XUAT_TEP=$F/xuat.json CAU_DEVOPS_RA=$F/devops.json CAU_SSH_DK=$F/ssh \
+    CAU_ARGO_TOKEN=$F/argo-nonprod.token CAU_HOI_THU_MUC=$F/ask-claude CAU_NGUON=$HOME/.cache/jig-fork/nguon CAU_NHAT_KY=$HOME/Library/Logs/jig-fork.log \
+    CAU_THAO_TAC=$HOME/Library/Logs/jig-fork-thao-tac.jsonl CAU_LOI_TEP=$HOME/Library/Logs/jig-fork.err TMUX_TMPDIR=$F/tmux; do
+    $PB -c "Add :LSEnvironment:${kv%%=*} string ${kv#*=}" "$P"
+  done
+fi
 codesign --force --deep -s - "$A"
 rm -rf "build/$TEN.app"; mv "$A" "build/$TEN.app"; A="build/$TEN.app"
 rm -rf build/tam
