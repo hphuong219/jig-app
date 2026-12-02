@@ -1,0 +1,2 @@
+# FR-208: test hợp đồng của nguon/ssh (ls gộp). Chạy cùng test của mọi màn nạp nguon.ssh (make test-man).
+tests/ssh_doc_lai.py

@@ -1,0 +1,9 @@
+{
+ "css": [],
+ "global": [
+  "man/setup/trang/setup.html|jigVePhien",
+  "man/setup/trang/setup.html|moDau",
+  "man/setup/trang/setup.html|moO",
+  "man/setup/trang/setup.html|moWorkspaces"
+ ]
+}

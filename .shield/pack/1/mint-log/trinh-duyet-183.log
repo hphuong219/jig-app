@@ -1,0 +1,15 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-92.sh
+exit 0 · 1544 ms
+--- stdout ---
+# AC-92 cd CONG=8751 2026-11-19 14:11:33 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-92 không lời gọi GitLab nào tìm project theo tên (search=)
+ok   AC-92 mọi lời gọi /projects/ của GitLab dùng id hoặc đường đầy đủ (nhóm%2Frepo), không tên ngắn
+ok   AC-92 mọi lời gọi job api-one, web-two đi đúng thư mục team của Project
+ok   AC-92 Trigger chỉ có repo của project
+ok   AC-92 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0
+
+--- stderr ---
+

@@ -1,0 +1,97 @@
+560 keydown key=Shift code=16 comp=false shift=true repeat=false
+617 compositionstart data=""
+618 compositionupdate data="S"
+619 beforeinput type=insertCompositionText data="S" comp=true val=""
+619 input type=insertCompositionText data="S" comp=true val="S"
+621 keydown key=S code=229 comp=true shift=true repeat=false
+754 keyup key=S code=83 comp=true shift=true repeat=false
+1180 compositionupdate data="SH"
+1181 beforeinput type=insertCompositionText data="SH" comp=true val="S"
+1182 input type=insertCompositionText data="SH" comp=true val="SH"
+1183 keydown key=H code=229 comp=true shift=true repeat=false
+1294 keyup key=H code=72 comp=true shift=true repeat=false
+1479 keyup key=Shift code=16 comp=true shift=false repeat=false
+1569 compositionupdate data="SHs"
+1570 beforeinput type=insertCompositionText data="SHs" comp=true val="SH"
+1571 input type=insertCompositionText data="SHs" comp=true val="SHs"
+1572 keydown key=s code=229 comp=true shift=false repeat=false
+1580 compositionupdate data="SHsa"
+1580 beforeinput type=insertCompositionText data="SHsa" comp=true val="SHs"
+1581 input type=insertCompositionText data="SHsa" comp=true val="SHsa"
+1581 keydown key=a code=229 comp=true shift=false repeat=false
+1653 keyup key=s code=83 comp=true shift=false repeat=false
+1744 keyup key=a code=65 comp=true shift=false repeat=false
+1998 keydown key=Shift code=16 comp=true shift=true repeat=false
+2093 compositionupdate data="SHsaS"
+2094 beforeinput type=insertCompositionText data="SHsaS" comp=true val="SHsa"
+2095 input type=insertCompositionText data="SHsaS" comp=true val="SHsaS"
+2095 keydown key=S code=229 comp=true shift=true repeat=false
+2210 keyup key=S code=83 comp=true shift=true repeat=false
+2287 compositionupdate data="SHsaSF"
+2287 beforeinput type=insertCompositionText data="SHsaSF" comp=true val="SHsaS"
+2288 input type=insertCompositionText data="SHsaSF" comp=true val="SHsaSF"
+2289 keydown key=F code=229 comp=true shift=true repeat=false
+2361 compositionupdate data="SHsaSFA"
+2362 beforeinput type=insertCompositionText data="SHsaSFA" comp=true val="SHsaSF"
+2363 input type=insertCompositionText data="SHsaSFA" comp=true val="SHsaSFA"
+2363 keydown key=A code=229 comp=true shift=true repeat=false
+2418 keyup key=F code=70 comp=true shift=true repeat=false
+2435 compositionupdate data="SHsaSFAD"
+2435 beforeinput type=insertCompositionText data="SHsaSFAD" comp=true val="SHsaSFA"
+2436 input type=insertCompositionText data="SHsaSFAD" comp=true val="SHsaSFAD"
+2437 keydown key=D code=229 comp=true shift=true repeat=false
+2524 keyup key=A code=65 comp=true shift=true repeat=false
+2553 compositionupdate data="SHsaSFADS"
+2553 beforeinput type=insertCompositionText data="SHsaSFADS" comp=true val="SHsaSFAD"
+2553 input type=insertCompositionText data="SHsaSFADS" comp=true val="SHsaSFADS"
+2554 keydown key=S code=229 comp=true shift=true repeat=false
+2615 compositionupdate data="SHsaSFADSA"
+2616 beforeinput type=insertCompositionText data="SHsaSFADSA" comp=true val="SHsaSFADS"
+2617 input type=insertCompositionText data="SHsaSFADSA" comp=true val="SHsaSFADSA"
+2618 keydown key=A code=229 comp=true shift=true repeat=false
+2643 compositionupdate data="SHsaSFADSAF"
+2644 beforeinput type=insertCompositionText data="SHsaSFADSAF" comp=true val="SHsaSFADSA"
+2644 input type=insertCompositionText data="SHsaSFADSAF" comp=true val="SHsaSFADSAF"
+2644 keydown key=F code=229 comp=true shift=true repeat=false
+2646 keyup key=S code=83 comp=true shift=true repeat=false
+2658 keyup key=D code=68 comp=true shift=true repeat=false
+2763 keyup key=A code=65 comp=true shift=true repeat=false
+2765 compositionupdate data="SHsaSFADSAFD"
+2765 beforeinput type=insertCompositionText data="SHsaSFADSAFD" comp=true val="SHsaSFADSAF"
+2765 input type=insertCompositionText data="SHsaSFADSAFD" comp=true val="SHsaSFADSAFD"
+2766 keydown key=D code=229 comp=true shift=true repeat=false
+2795 compositionupdate data="SHsaSFADSAFDA"
+2795 beforeinput type=insertCompositionText data="SHsaSFADSAFDA" comp=true val="SHsaSFADSAFD"
+2796 input type=insertCompositionText data="SHsaSFADSAFDA" comp=true val="SHsaSFADSAFDA"
+2796 keydown key=A code=229 comp=true shift=true repeat=false
+2798 compositionupdate data="SHsaSFADSAFDAS"
+2798 beforeinput type=insertCompositionText data="SHsaSFADSAFDAS" comp=true val="SHsaSFADSAFDA"
+2798 input type=insertCompositionText data="SHsaSFADSAFDAS" comp=true val="SHsaSFADSAFDAS"
+2798 keydown key=S code=229 comp=true shift=true repeat=false
+2822 keyup key=F code=70 comp=true shift=true repeat=false
+2918 compositionupdate data="SHsaSFADSAFDASF"
+2919 beforeinput type=insertCompositionText data="SHsaSFADSAFDASF" comp=true val="SHsaSFADSAFDAS"
+2920 input type=insertCompositionText data="SHsaSFADSAFDASF" comp=true val="SHsaSFADSAFDASF"
+2920 keydown key=F code=229 comp=true shift=true repeat=false
+2929 keyup key=S code=83 comp=true shift=true repeat=false
+2947 keyup key=A code=65 comp=true shift=true repeat=false
+2973 keyup key=D code=68 comp=true shift=true repeat=false
+3079 keyup key=F code=70 comp=true shift=true repeat=false
+3111 compositionupdate data="SHsaSFADSAFDASFS"
+3112 beforeinput type=insertCompositionText data="SHsaSFADSAFDASFS" comp=true val="SHsaSFADSAFDASF"
+3113 input type=insertCompositionText data="SHsaSFADSAFDASFS" comp=true val="SHsaSFADSAFDASFS"
+3113 keydown key=S code=229 comp=true shift=true repeat=false
+3197 keyup key=Shift code=16 comp=true shift=false repeat=false
+3260 keyup key=s code=83 comp=true shift=false repeat=false
+3500 keydown key=Meta code=91 comp=true shift=false repeat=false
+3502 TERM "SHsaSFADSAFDASFS"
+3573 beforeinput type=deleteCompositionText data=null comp=true val="SHsaSFADSAFDASFS"
+3574 input type=deleteCompositionText data=null comp=true val=""
+3574 beforeinput type=insertFromComposition data="SHsaSFADSAFDASFS" comp=true val=""
+3574 input type=insertFromComposition data="SHsaSFADSAFDASFS" comp=true val="SHsaSFADSAFDASFS"
+3574 compositionend data="SHsaSFADSAFDASFS"
+3574 TERM "SHsaSFADSAFDASFS"
+3578 keydown key=s code=83 comp=false shift=false repeat=false
+3578 keypress key=s code=115 comp=false shift=false repeat=false
+3678 keyup key=Meta code=91 comp=false shift=false repeat=false
+3723 keyup key=s code=83 comp=false shift=false repeat=false

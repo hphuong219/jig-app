@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_secret_mac.sh
+exit 0 · 10146 ms
+--- stdout ---
+ok   AC-190 prod: Latest build of the environment (uses preprod build)
+ok   AC-190 tiêu đề Compare ghi vs main, lúc so 13:43, khoảng ngày commit
+ok   AC-190 ô tổng có 2 Fields not set, code has no default
+ok   AC-190 hàng order-fulfilment: cột No default 2, Commit abc1234 · 2026-11-17
+ok   AC-190 Save ghi 1 field và báo đang so lại với mã
+ok   AC-190 sau Save, ô Code còn main thì vẫn hiện kết quả main cũ 13:43 (không bị build đè)
+ok   AC-190 chế độ build: tiêu đề vs latest build (uses preprod build), commits 2026-11-10 to 2026-11-15
+ok   AC-190 chế độ build: hàng order-fulfilment là kết quả build (fff9999, 1 field không mặc định)
+ok   AC-190 quay lại main: vẫn kết quả main (abc1234, 2 field)
+ok   AC-190 env khác prod: nhãn build không có ghi chú preprod
+ok   AC-190 Fill dùng kết quả mới hơn: vs latest build sau Save
+ok   AC-190 trang không có lỗi JS
+ok   AC-190 lượt bấm trên trang (tests/e2e_secret.cjs)
+ok   AC-190 tệp so cũ prod.json (main) không bị đè sau Save và Compare build
+ok   AC-190 kết quả build ghi riêng prod.build.json
+ok   AC-190 Save ghi field ORD_PII_ENCRYPTION_KEY giả vào tệp thử, field cũ giữ nguyên
+ok   AC-190 ~/.config/fa-cau thật (ma.json, doi-chieu) không đổi
+ảnh: 1-fill-prod-code-needs.png
+ảnh: 2-fill-prod-tat-ca.png
+ảnh: 3-compare-prod-vs-main.png
+ảnh: 4-sau-save-van-main.png
+ảnh: 5-compare-prod-vs-build.png
+ảnh: 6-fill-theo-build-moi-hon.png
+e2e_secret: 0 HONG
+thoat=0
+✓ e2e tests/e2e_secret_mac.sh exit 0 trong 9.7s · biên bản .shield/sas-jig/bien-ban/20261119-064132-e2e-e2e_secret_mac.json
+
+--- stderr ---
+

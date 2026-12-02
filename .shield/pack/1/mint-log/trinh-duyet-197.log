@@ -1,0 +1,6 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-70.sh
+exit None · 600100 ms
+--- stdout ---
+
+--- stderr ---
+timeout 600s

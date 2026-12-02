@@ -1,0 +1,20 @@
+js (()=>{document.querySelector('#ssh-khung iframe').contentWindow.postMessage({ssh:'mo',host:'srv'},location.origin);return 'mo'})()
+ngu 3500
+tjs term.input('echo TRUOC-DOI\r',true)
+ngu 700
+tjs JSON.stringify({buoc:'dau',bg:term.options.theme.background,fg:term.options.theme.foreground,rows:term.rows})
+theme light
+ngu 2500
+tjs JSON.stringify({buoc:'sau-light',bg:term.options.theme.background,fg:term.options.theme.foreground,rows:term.rows})
+js getComputedStyle(document.documentElement).getPropertyValue('--surface')
+tjs term.input('echo SAU-DOI\r',true)
+ngu 700
+tjs (()=>{const b=term.buffer.active;let s='';for(let i=0;i<b.length;i++)s+=b.getLine(i).translateToString(true)+'|';return JSON.stringify({con_truoc:s.includes('TRUOC-DOI'),co_sau:s.includes('SAU-DOI')})})()
+chup wk-doi-theme-light.png
+theme dark
+ngu 2500
+tjs JSON.stringify({buoc:'ve-dark',bg:term.options.theme.background,rows:term.rows})
+chup wk-doi-theme-dark.png
+js (()=>{fetch('/ssh/tat',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"host":"srv"}'});return 'tat'})()
+ngu 500
+het

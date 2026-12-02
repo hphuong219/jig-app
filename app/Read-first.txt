@@ -1,0 +1,43 @@
+JIG
+Mac app for daily DevOps work: SSH with file tree, editor and terminal, Jenkins, Argo sign-in and AWS Secrets Manager.
+Requires Apple Silicon and macOS 13 or later.
+
+STEP 1. Drag Jig into the Applications folder in this window.
+
+STEP 2. Install the companion tools. Open Terminal and run:
+    brew install python tmux awscli
+No Homebrew yet? See https://brew.sh
+ttyd is no longer needed: terminals are built into Jig.
+
+STEP 3. Open Jig for the first time.
+The app is not signed by Apple, so macOS will block it. Use one of these:
+  a. Open Jig and click Done. In System Settings, Privacy & Security, scroll down and click Open Anyway.
+  b. Or run this in Terminal:
+    xattr -dr com.apple.quarantine /Applications/Jig.app
+
+STEP 4. Open Setup, the icon at the bottom left, and finish the steps there.
+Set your confirmation code, paste your GitLab and Jenkins tokens, sign in to Argo and AWS.
+Everything uses your own accounts. Tokens stay on this Mac.
+To work on another project, paste its GitLab link in Setup and confirm what Jig finds.
+
+UPDATING
+  You only install from this disk image once. For a new version you receive a .jigupdate file.
+  Double-click it, or choose Jig > Install Update from File. Jig installs it and reopens.
+  Jig does not check for updates by itself and does not use the network for this.
+
+USING JIG
+  Choose a Host: Cmd+O. Hosts come from ~/.ssh/config; SSH keys are recommended.
+  Command palette: Cmd+Shift+P. All shortcuts: Cmd+K then Cmd+S.
+  Open a file by name: Cmd+P. Search text in a folder: Cmd+Shift+F.
+  New terminal tab: Cmd+T. Switch tabs: Cmd+Shift+[ and Cmd+Shift+].
+  HTML preview: click Run JS for pages built with scripts. Use it only on files you trust.
+  Quit: Cmd+Q. Closing the window only hides the app.
+
+LIMITS
+  Compare with code works for ClassForMe only. Argo is sign-in only for now.
+  File search and Reveal in Files were tested on Linux hosts only.
+  Unsaved text is lost if the app crashes or the Mac loses power.
+  HTML preview: links to other files do not open, and pages cannot reach the network by normal requests.
+
+IF SOMETHING GOES WRONG
+  Send ~/Library/Logs/fa-devops-console.err. Read it first to make sure it holds nothing private.

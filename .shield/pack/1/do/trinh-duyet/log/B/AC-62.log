@@ -1,0 +1,14 @@
+ok   AC-62 điều kiện đo: chưa có GitLab token, tệp đang 644
+ok   AC-62 lưu token GitLab hợp lệ: dịch vụ xác nhận, trả tên người dùng
+ok   AC-62 devops.env thay đúng một dòng GITLAB_PAT, giữ nguyên các dòng khác và dòng chú thích
+ok   AC-62 devops.env bị siết về 600
+ok   AC-62 không để lại tệp tạm .devops.env.tam
+ok   AC-62 value lạ (dấu cách, xuống dòng chèn dòng, key lạ, Jenkins thiếu user:) bị từ chối
+ok   AC-62 sau các lần từ chối tệp không đổi
+ok   AC-62 value token không có trong /cai-dat/trang-thai và phản hồi lưu
+ok   AC-62 value token không có trong nhật ký (Library/Logs, nhật ký cầu, nhật ký thao tác)
+ok   AC-62 ô token GitLab trên trang Setup là type=password
+ok   AC-62 lưu qua trang Setup: ô token trống sau khi lưu, chữ token không hiện trên trang
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12:  4934 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+rc=0 giay=6 luc=2026-11-19T05:22:00Z

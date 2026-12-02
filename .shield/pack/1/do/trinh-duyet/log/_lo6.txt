@@ -1,0 +1,7 @@
+== AC-33 rc=1 hỏng=2
+HONG AC-33 tab terminal thứ hai cũng một dòng mỗi nhịp 0 -> 0
+HONG AC-33 xem Markdown: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.42)","cuon":true,"ro":false}
+== AC-11 rc=1 hỏng=2
+HONG AC-11 đứt rõ ràng lần 0: Danh sách Host báo trong 5 giây 5420 ms
+HONG AC-11 đứt rõ ràng lần 1: Danh sách Host báo trong 5 giây 5463 ms
+LO-XONG

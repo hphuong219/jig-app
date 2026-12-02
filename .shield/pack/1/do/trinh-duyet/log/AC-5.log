@@ -1,0 +1,18 @@
+ok   AC-5 bấm srv lần 0 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv2 lần 0 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv lần 1 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv2 lần 1 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv lần 2 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv2 lần 2 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv lần 3 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 bấm srv2 lần 3 rồi gõ ngay: đủ chữ đầu
+ok   AC-5 Cmd+O sang srv rồi gõ ngay
+ok   AC-5 con trỏ nằm ở ô nhập của xterm trên srv xterm-helper-textarea
+ok   AC-5 Cmd+O sang srv2 rồi gõ ngay
+ok   AC-5 con trỏ nằm ở ô nhập của xterm trên srv2 xterm-helper-textarea
+ok   AC-5 iframe.focus() chuyển xuống ô nhập xterm-helper-textarea
+ok   AC-5 điều kiện đo: con trỏ đã về BODY
+ok   AC-5 phím rơi vào BODY của khung vẫn được đưa về ô nhập, phím sau tới terminal
+ok   AC-5 tải lại cửa sổ rồi chọn Host, gõ được ngay
+GIU
+rc=0 07:13:10

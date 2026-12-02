@@ -1,0 +1,19 @@
+# AC-124 ssh CONG=8751 2026-11-19 14:14:43 ma=a7765df344c5
+ok   AC-124 tiêu đề Open a Host
+ok   AC-124 câu Terminals keep running on Hosts that have tmux, even after you disconnect.
+ok   AC-124 không còn câu Sessions end after
+ok   AC-124 mọi Host trong ~/.ssh/config đều có hàng với nút Open
+ok   AC-124 Host gần đây tối đa 5, theo lần mở gần nhất, Host đầu là nút chính
+ok   AC-124 ô tìm theo địa chỉ, không phân biệt dấu (may-dep tìm ra máy-đẹp.example)
+ok   AC-124 ô tìm theo địa chỉ có dấu vẫn ra (MÁY-ĐẸP)
+ok   AC-124 ô tìm theo tên
+ok   AC-124 Enter trong ô tìm mở Host đầu (srv)
+HONG AC-124 Host còn terminal chạy trên Host ghi Terminals still running (hay N terminal running) | srvphuong@127.0.0.1:39158Open
+ok   AC-124 mở Host từ màn rỗng ghi vào Host gần đây (srv đứng đầu)
+     tham khảo, không chấm: cầu khởi động lại khi Phiên còn, hàng srv: ""
+ok   AC-124 Host đã xoá khỏi ~/.ssh/config không còn hiện ở Gần đây hay danh sách
+ok   AC-124 phím tắt chỉ là chữ phụ, không có nút nào chỉ là phím tắt
+ok   AC-124 không có lỗi JS trên trang
+BI-PHA 1
+thoat=1
+# ket-luan 1

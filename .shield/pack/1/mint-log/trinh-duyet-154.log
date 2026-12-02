@@ -1,0 +1,13 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-43
+exit 0 · 40 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-610738.log
+ok   AC-43 bấm thư mục m1: mở tại chỗ (con của m1 hiện ngay dưới m1), gốc cây không đổi
+ok   AC-43 tải lười: chỉ đọc đúng m1, không đọc m1/m2 hay cả cây
+ok   AC-43 phím trái ở thư mục đang mở: gập lại
+ok   AC-43 phím phải ở thư mục đang gập: mở ra
+ok   AC-43 phím phải lần nữa: con trỏ vào con đầu
+ok   AC-43 phím trái ở hàng con: con trỏ về thư mục cha
+
+--- stderr ---
+

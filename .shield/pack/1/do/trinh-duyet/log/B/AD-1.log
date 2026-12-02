@@ -1,0 +1,16 @@
+ok   AD-1 tìm được tiến trình cầu thử [90677]
+  [pty] mở Host: {"ok":true}; 1 tiến trình; nghe TCP: ["127.0.0.1:8711"]; UDP: []
+ok   AD-1 [pty] cầu thử nghe cổng 8711 (phép đo thấy được socket nghe) ["127.0.0.1:8711"]
+ok   AD-1 [pty] mọi socket nghe của cầu và tiến trình con chỉ ở loopback []
+GIU
+thoat=0
+== AD-1 [e2e] rc=0
+ok   AD-1 tìm được tiến trình cầu thử [91044]
+  [ttyd] mở Host: {"ok":true}; 2 tiến trình; nghe TCP: ["127.0.0.1:8711","127.0.0.1:8713"]; UDP: []
+ok   AD-1 [ttyd] cầu thử nghe cổng 8711 (phép đo thấy được socket nghe) ["127.0.0.1:8711","127.0.0.1:8713"]
+ok   AD-1 [ttyd] có tiến trình ttyd con của cầu và nó có socket nghe ["127.0.0.1:8711","127.0.0.1:8713"]
+ok   AD-1 [ttyd] mọi socket nghe của cầu và tiến trình con chỉ ở loopback []
+GIU
+thoat=0
+== AD-1 [e2e:ttyd] rc=0
+rc=0 giay=13 luc=2026-11-19T05:14:57Z

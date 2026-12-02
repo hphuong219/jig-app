@@ -1,0 +1,16 @@
+{
+ "loai": "giao",
+ "ma_nguon": "0c67674b07c89b37",
+ "exit": 1,
+ "so_tep": 23,
+ "lech": [],
+ "thieu": [],
+ "cau_cu": true,
+ "cau_pid": "99863",
+ "cau_luc": 1794817476.0,
+ "cai_luc": 1794823057.1845908,
+ "ly_do": [
+  "cầu đang chạy được mở trước lần cài: app chưa mở lại, người dùng vẫn chạy bản cũ (Cmd+Q rồi mở lại Jig)"
+ ],
+ "luc": "2026-11-16T09:57:49+0000"
+}

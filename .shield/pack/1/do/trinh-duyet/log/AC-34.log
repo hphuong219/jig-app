@@ -1,0 +1,58 @@
+ok   AC-34 mặc định sandbox rỗng, Run JS tắt
+ok   AC-34 nội dung tĩnh hiện
+ok   AC-34 không script, handler, javascript: nào chạy
+ok   AC-34 tải tự động: không có kết nối TCP nào tới bẫy []
+ok   AC-34 tải tự động: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 tải tự động: không có yêu cầu nào tới cầu []
+ok   AC-34 meta refresh tới ngoài CSP: trang vẫn ở nguyên
+ok   AC-34 meta refresh tới ngoài CSP: không có kết nối TCP nào tới bẫy []
+ok   AC-34 meta refresh tới ngoài CSP: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 meta refresh tới ngoài CSP: không có yêu cầu nào tới cầu []
+ok   AC-34 meta refresh tới cổng dải ttyd: trang vẫn ở nguyên
+ok   AC-34 meta refresh tới cổng dải ttyd: không có kết nối TCP nào tới bẫy []
+ok   AC-34 meta refresh tới cổng dải ttyd: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 meta refresh tới cổng dải ttyd: không có yêu cầu nào tới cầu []
+ok   AC-34 meta refresh tới cầu: trang vẫn ở nguyên
+ok   AC-34 meta refresh tới cầu: không có kết nối TCP nào tới bẫy []
+ok   AC-34 meta refresh tới cầu: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 meta refresh tới cầu: không có yêu cầu nào tới cầu []
+HONG AC-34 liên kết ra ngoài: không có kết nối TCP nào tới bẫy [8365]
+ok   AC-34 liên kết ra ngoài: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết ra ngoài: không có yêu cầu nào tới cầu []
+ok   AC-34 liên kết _top: không có kết nối TCP nào tới bẫy []
+ok   AC-34 liên kết _top: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết _top: không có yêu cầu nào tới cầu []
+ok   AC-34 liên kết _blank: không có kết nối TCP nào tới bẫy []
+ok   AC-34 liên kết _blank: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết _blank: không có yêu cầu nào tới cầu []
+ok   AC-34 liên kết ping: không có kết nối TCP nào tới bẫy []
+ok   AC-34 liên kết ping: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết ping: không có yêu cầu nào tới cầu []
+ok   AC-34 liên kết javascript:: không có kết nối TCP nào tới bẫy []
+ok   AC-34 liên kết javascript:: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết javascript:: không có yêu cầu nào tới cầu []
+ok   AC-34 liên kết tải về: không có kết nối TCP nào tới bẫy []
+ok   AC-34 liên kết tải về: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 liên kết tải về: không có yêu cầu nào tới cầu []
+ok   AC-34 form POST vào cầu: không có kết nối TCP nào tới bẫy []
+ok   AC-34 form POST vào cầu: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 form POST vào cầu: không có yêu cầu nào tới cầu []
+ok   AC-34 không mở cửa sổ, không tải về, trang chính nguyên moi=0 tai=0
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có kết nối TCP nào tới bẫy [8317]
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có yêu cầu HTTP nào tới bẫy ["8317 GET /lk-giai HTTP/1.1"]
+ok   AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có yêu cầu nào tới cầu []
+ok   AC-34 bấm liên kết tới cầu: không có kết nối TCP nào tới bẫy []
+ok   AC-34 bấm liên kết tới cầu: không có yêu cầu HTTP nào tới bẫy []
+HONG AC-34 bấm liên kết tới cầu: không có yêu cầu nào tới cầu ["\"GET /phien-ban?tdh34=lk-cau HTTP/1.1\" 200 -"]
+ok   AC-34 bấm liên kết _parent tới cầu: không có kết nối TCP nào tới bẫy []
+ok   AC-34 bấm liên kết _parent tới cầu: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 bấm liên kết _parent tới cầu: không có yêu cầu nào tới cầu []
+ok   AC-34 link rel=preconnect: không có kết nối TCP nào tới bẫy []
+ok   AC-34 link rel=preconnect: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 link rel=preconnect: không có yêu cầu nào tới cầu []
+HONG AC-34 iframe tĩnh: không có kết nối TCP nào tới bẫy [8317]
+ok   AC-34 iframe tĩnh: không có yêu cầu HTTP nào tới bẫy []
+ok   AC-34 iframe tĩnh: không có yêu cầu nào tới cầu []
+ok   AC-34 sau cùng Phiên vẫn còn
+BI-PHA 5
+rc=1 07:56:11

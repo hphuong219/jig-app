@@ -1,0 +1,6 @@
+# FR-215: test hợp đồng của nguon/aws (run_sm, key_of). Chạy cùng test của mọi màn nạp nguon.aws (make test-man).
+tests/sm_prod.py
+tests/sm_dien.py
+tests/cmp_khuon.py
+tests/chuyen_thu_muc.py
+man/secret/tests/sm_midnight.py  # nguon/aws sso.py, sm_ds.py, sm_boto.py (PRD Jig Midnight FR-200 đến FR-204)

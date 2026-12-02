@@ -1,0 +1,19 @@
+{
+ "canonical": "/home/lab-cfm/projects/phuonglh/factory-agent-jig-sua/sas-jig",
+ "installed_at": "2026-12-01T09:29:12+00:00",
+ "files": {
+  "shield/_jig.py": "678bba78bf2b4388daebc359f8d5657d6dd71dd7609135686653bb78f64cdb64",
+  "shield/bo_do.py": "1c201bd1eea4e57e3c4ae2a9ea83567f89d5220edb5fc88802c621127632f5a6",
+  "shield/catalog/P-JG-AWAIT-1/detect.py": "ceba29f2b8cd2456047d36135a0359c47c14934f4e8cb92ccba322c3b60c6747",
+  "shield/catalog/P-JG-DLG-1/detect.py": "851addcad106d96980a2bb5af6e07bcd7b9c792eca77366933c66436238ad665",
+  "shield/catalog/P-JG-HAI-1/detect.py": "00099add9cfd29eea03490c0fd95f5b21b1970384c8e5dfc7f9c7e33248912b9",
+  "shield/catalog/P-JG-TIMEOUT-1/detect.py": "dfc4188fe2b7e76f3dab79659ff6dfef21509dda562b8e95c3051b224a4c928a",
+  "shield/catalog.toml": "9379c73900790cf941689d6ef56ae47474064b0fdf72c68344ba371a346addad",
+  "shield/chi_phi.py": "076669a24a257aecee08cc41abfc83015fd10771550e05362574d643f480822c",
+  "shield/do.py": "ea09392ec16412f345592ed28b64340191f123af295fe752e93ffb99b684c9b0",
+  "shield/mac.py": "7c70a1966555b457b88dca1d1e8011f2221a033d547bf5264f7267bf52e4e7da",
+  "shield/phan_loai.py": "812e1db117b0c3bd4e3ccebc8b2d05116e8d6659738dccbc65d9cdb6bacd64a9",
+  "sword/danh-muc.csv": "6ee68b5eac34b8ff28fd167db23353a87ea823de23d03edb0c74a45e37a8e650",
+  "sword/sj_dau.py": "bf513434e6073a649708ab6676497591d638d0d20e3165460853617099dbf1a6"
+ }
+}

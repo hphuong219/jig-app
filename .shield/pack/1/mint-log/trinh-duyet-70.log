@@ -1,0 +1,18 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-68.sh
+exit 0 · 2831 ms
+--- stdout ---
+  dò: [["api-one","link","AEH/line/{env}/team/api-one"],["lib-x","khong",""],["web-two","ten","AEH/line/{env}/team/web-two"]]
+ok   AC-68 dò từ link: mỗi repo có bằng chứng (khớp link / chỉ khớp tên / không có job)
+ok   AC-68 repo không có job thì không có đường job
+ok   AC-68 dò chỉ đề xuất: chưa lưu project nào
+ok   AC-68 không lưu được repo không có job, repo không có trong lượt dò, mã project sai dạng
+ok   AC-68 lưu project Team với repo có job
+ok   AC-68 project đang chọn là Team
+  kế hoạch: {"ma":"jVIpMB0HaIw_N2DZAXLSyg","env":"SIT","muc":[{"ten":"api-one","params":[],"dich":"","gate":[],"trung":false}],"log":"SIT has no gate: building HEAD main.\n\n🚀 api-one @ SIT  (không param)  →  http://127.0.0.1:8731/job/AEH/job/line/job/SIT/job/team/job/ap
+ok   AC-68 đường job của repo là đường cầu tự dò, không nhận đường từ trang
+ok   AC-68 AWS: profile chưa được chứng minh (không có trong máy, chưa qua locate) thì không đếm key
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12: 40593 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+
+--- stderr ---
+

@@ -1,0 +1,40 @@
+{
+ "man/secret/trang/secret.html": {
+  "chu:⏳": 1,
+  "chu:◌": 1,
+  "chu:⚠": 1,
+  "chu:⛔": 1,
+  "chu:✓": 1,
+  "chu:❌": 1
+ },
+ "man/secret/trang/secret.js": {
+  "chu:⏳": 2,
+  "chu:◌": 1,
+  "chu:⚠": 2,
+  "chu:⛔": 2,
+  "chu:✓": 4,
+  "chu:❌": 4,
+  "chu:🔒": 2
+ },
+ "man/ssh/trang/js/dai.js": {
+  "svg": 1
+ },
+ "man/ssh/trang/js/phien.js": {
+  "chu:↻": 1,
+  "chu:○": 1,
+  "chu:✕": 1
+ },
+ "man/ssh/trang/ssh.css": {
+  "svg-data": 2
+ },
+ "man/ssh/trang/ssh.html": {
+  "chu:▾": 1
+ },
+ "shell.html": {
+  "chu:←": 2,
+  "chu:↻": 1,
+  "chu:⇪": 1,
+  "chu:✓": 1,
+  "chu:✕": 1
+ }
+}

@@ -1,0 +1,488 @@
+// ui/jig.js — helper dùng chung của Jig Midnight (FR-169), ES module. Chuyển từ prototype/app.js (sha 668237b285d79815):
+// cùng tên hàm, cùng tham số, cùng HTML sinh ra, để mã render của prototype/screens/<màn>.js chép gần nguyên vào man/<màn>/trang/.
+// Màn nạp: import { JIG, html, icon, brand } from '/ui/jig.js';  (cầu phục vụ /ui/jig.js, /ui/brand.js; CSP script-src 'self')
+// Thêm so với prototype (PRD §4.0, §4.1): html (tagged template tự escape), raw, popover, poller, liveChip, stepper, stageIcon, guard, get, post,
+// setSub, mount màn có thẻ lỗi, nối với shell (env, viền PROD, nền tối của hộp, tràn màn hình). Không gọi mạng lúc nạp, không chạm DOM lúc nạp.
+import { BRAND } from './brand.js';
+
+const W = typeof window !== 'undefined' ? window : globalThis;
+const D = () => W.document;
+// D-21 (FR-102): Touch ID của app Mac (app/main.swift TouchIdNhan: {hoi:'co'} có Touch ID không; {hoi:'xac-nhan'} hỏi rồi báo cầu nhớ mã).
+// touchIdGia chỉ cho test. Trình duyệt thường không có handler: không có nút.
+const touchIdH = () => { try { return W.touchIdGia || (W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.touchId) || null; } catch { return null; } };
+const touchIdOk = async () => { const h = touchIdH(); if (!h) return false; try { const k = await h.postMessage({ hoi: 'co' }); return !!(k && k.co); } catch { return false; } };
+const touchIdAsk = async (viec) => { const h = touchIdH(); if (!h) return null; try { return await h.postMessage({ hoi: 'xac-nhan', viec }); } catch { return null; } };
+
+// ── Escape và HTML an toàn ──
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/** Chuỗi HTML đã tin được (kết quả của html``, icon(), brand()). toString() trả HTML, nên dùng được trong template string thường như prototype. */
+export class SafeHTML {
+  constructor(s) { this.s = String(s); }
+  toString() { return this.s; }
+}
+/** Đánh dấu một chuỗi HTML là tin được (chỉ dùng cho chuỗi mình tự dựng, không cho dữ liệu). */
+export const raw = (s) => (s instanceof SafeHTML ? s : new SafeHTML(s));
+const part = (v) => (v == null || v === false ? '' : v instanceof SafeHTML ? v.s : Array.isArray(v) ? v.map(part).join('') : esc(v));
+/** html`<b>${ten}</b>`: giá trị chèn vào được escape; SafeHTML (html``, icon, brand, raw) và mảng của chúng giữ nguyên. */
+export const html = (strings, ...vals) => new SafeHTML(strings.reduce((a, s, i) => a + s + (i < vals.length ? part(vals[i]) : ''), ''));
+export const $ = (s, r = D()) => r.querySelector(s);
+
+// ── Bộ icon (bắt buộc): 54 icon = 42 của LINE prototype/app.js + 9 của prototype/screens/ssh.js (P_) + 3 SVG viết tay của prototype (D-07), chép NGUYÊN. Thêm icon mới chỉ qua điều phối khung, cùng khuôn
+// (viewBox 24, stroke 1.8, currentColor). Không emoji, không thư viện icon khác, không <svg> viết tay trong man/*/trang/ (make ranh-gioi kiểm).
+export const LINE = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  gear: '<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  hourglass: '<path d="M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4"/>',
+  terminal: '<path d="m4 17 6-6-6-6M12 19h8"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  play: '<path d="m6 4 14 8-14 8z"/>',
+  replay: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="m10 9 5 3-5 3z"/>',
+  skip: '<path d="m5 4 10 8-10 8zM19 5v14"/>',
+  log: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  alert: '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+  merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8 7.5c4 1 7 2 8 3.5"/>',
+  close: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a2 2 0 0 1 0-4h2a3 3 0 0 0 3-3"/>',
+  tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 8h1M14 8h1M9 12h1M14 12h1M9 16h6"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  signin: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
+  pod: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><circle cx="12" cy="12" r="3"/>',
+  // 9 icon riêng của màn SSH ở prototype/screens/ssh.js:7-13 (P_, «Đề xuất đưa lên LINE của app.js»), chép nguyên.
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  jump: '<path d="M9 4v9a3 3 0 0 0 3 3h8"/><path d="m16 12 4 4-4 4"/>',
+  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
+  upload: '<path d="M12 20V8M7 13l5-5 5 5M4 4h16"/>',
+  hide: '<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.9 8.3 2 12 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4.3-1"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  edit: '<path d="M4 6h10M4 12h16M4 18h12"/>',
+  // D-07: 3 icon màn Argo của prototype vẽ bằng SVG viết tay, chép NGUYÊN vào bộ chung. Mỗi dòng ghi nguồn «prototype/<tệp>:<dòng>»; tests/kiem_icon.py
+  // so chuỗi với đúng dòng đó và chỉ cho tô (FILL) ở icon có nguồn mà dòng nguồn tô fill="currentColor".
+  'more-fill': '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>', // prototype/screens/argo.js:68
+  'chev-up': '<path d="m18 15-6-6-6 6"/>', // prototype/screens/argo.js:419
+  wrap: '<path d="M4 6h10M4 12h16M4 18h12"/>', // prototype/screens/ssh.js:12
+};
+/** Icon tô kín (không nét): chỉ icon chép từ prototype mà prototype vẽ fill="currentColor" (D-07). */
+export const FILL = new Set(['more-fill']);
+/** Icon nét theo tên trong LINE, tô bằng currentColor. Tên lạ thì svg rỗng như prototype. Icon trong FILL vẽ đúng thẻ svg của prototype (fill currentColor, không nét). */
+export const icon = (n, cls = '') => raw(FILL.has(n)
+  ? `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${LINE[n]}</svg>`
+  : `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE[n] || ''}</svg>`);
+export { BRAND };
+/** Logo chính chủ (ui/brand.js, simple-icons CC0). jenkins thường: huy hiệu tròn nền --brand-tile, glyph 78 %. tile: ô vuông nền sáng (Helm). mono: tô currentColor. */
+export const brand = (n, size = 22, { mono = false, tile = false } = {}) => {
+  const b = BRAND[n];
+  if (!b) return icon('box');
+  if (n === 'jenkins' && !mono && !tile) return raw(`<span class="ico brand-disc" style="display:inline-grid;place-items:center;width:${size}px;height:${size}px;border-radius:50%;background:var(--brand-tile)"><svg width="${Math.round(size * 0.78)}" height="${Math.round(size * 0.78)}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${b.c}" d="${b.d}"/></svg></span>`);
+  const svg = `<svg class="ico brand" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${mono ? 'currentColor' : b.c}" d="${b.d}"/></svg>`;
+  return raw(tile ? `<span style="display:inline-grid;place-items:center;width:${size + 8}px;height:${size + 8}px;border-radius:6px;background:var(--brand-tile)">${svg}</span>` : svg);
+};
+
+// ── Env, màn, phím: hằng của khung (prototype app.js:64-76) ──
+export const ENVS = ['SIT', 'PT', 'UAT', 'PREPROD'];
+export const ENV_C = { SIT: 'var(--env-sit)', PT: 'var(--env-pt)', UAT: 'var(--env-uat)', PREPROD: 'var(--env-preprod)', PROD: 'var(--env-prod)' };
+export const HIGH = new Set(['PREPROD', 'PROD']); // FR-171: gõ tên env ở các env này
+export const APPROVAL = new Set(['PT', 'UAT', 'PREPROD', 'PROD']); // Q-M14 (M-W7): env có bước Approval, chỉ SIT không có
+export const NAV = [
+  { id: 'cho', label: 'Waiting', ico: () => icon('hourglass'), key: '' },
+  { id: 'jenkins', label: 'Jenkins', ico: () => brand('jenkins'), key: '⌘1' },
+  { id: 'git', label: 'GitLab', ico: () => brand('gitlab'), key: '⌘4' },
+  { id: 'argo', label: 'Argo CD', ico: () => brand('argo'), key: '⌘6' },
+  { id: 'secret', label: 'Secrets', ico: () => brand('amazonaws'), key: '⌘2' },
+  { id: 'ssh', label: 'SSH', ico: () => icon('terminal'), key: '⌘3' },
+  { id: 'api', label: 'API', ico: () => brand('postman'), key: '⌘5' },
+];
+const envUp = (e) => String(e || '').toUpperCase();
+
+// ── Lưu nhỏ theo trình duyệt (prototype dùng jigp-; Jig dùng jig-m- để không đụng khoá 1.22) ──
+export const store = {
+  get(k, d) { try { const v = W.localStorage.getItem('jig-m-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { W.localStorage.setItem('jig-m-' + k, JSON.stringify(v)); } catch { /* kho bị chặn: bỏ qua */ } },
+};
+
+// ── Nối với shell (trang của màn nằm trong iframe của shell.html) ──
+const top_ = () => { try { return W.top && W.top !== W ? W.top : null; } catch { return null; } };
+const shellCall = (name, ...a) => { try { const t = top_(); return t && typeof t[name] === 'function' ? t[name](...a) : undefined; } catch { return undefined; } };
+const legacy = () => W.JIG_CU || null; // ui/chung.js (phần nền 1.22 nạp cùng trang): nhớ env theo workspace, header Project
+
+// Nền tối của hộp, ngăn kéo phủ cả rail và topbar của shell như prototype (backdrop của prototype phủ cả cửa sổ)
+let shade = 0;
+const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); };
+const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); };
+// Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi
+if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } });
+
+const screens = {};
+let current = null;
+let pop = null;
+const popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); JIG.closePop(); } };
+
+export const JIG = {
+  $, esc, html, raw, icon, brand, store, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
+  env: 'SIT',
+
+  /** Đăng ký màn: JIG.screen('jenkins', { render(el, ctx), show?(), busy?() }). Trang của màn chỉ đăng ký một màn; dựng vào main.view#view.
+   *  ctx = { ws, project, envs, sub }. render ném lỗi (cả Promise bị từ chối) thì thẻ lỗi hiện tại chỗ, shell và màn khác vẫn chạy (FR-215). */
+  screen(id, def) {
+    screens[id] = def;
+    const go = () => mount(id);
+    if (D().readyState === 'loading') D().addEventListener('DOMContentLoaded', go, { once: true });
+    else go();
+  },
+
+  setEnv(e) {
+    JIG.env = e;
+    try { legacy()?.envGhi?.(e); } catch { /* kho lỗi: env vẫn đổi trên trang */ }
+    W.dispatchEvent(new W.CustomEvent('jig:env', { detail: e }));
+    shellCall('veProd');
+  },
+
+  /** Viền PROD của shell cho màn có env riêng, không ghi vào env chung (FR-171; M-W5 tab Jenkins của Waiting, M-SM9 tab Push của Secrets).
+   *  fn() → env đang làm việc hay '' (màn, tab không có env). Shell đọc qua window.envDang như 1.22 (veProd). Gọi lại không đối số để shell vẽ lại viền. */
+  frameEnv(fn) {
+    if (typeof fn === 'function') W.envDang = () => { try { return String(fn() || ''); } catch { return ''; } };
+    shellCall('veProd');
+  },
+
+  /** Thanh env .seg có pill trượt (FR-169). busy(): lý do không đổi env lúc này (việc đang chạy), rỗng là được; có lý do thì không đổi và báo. */
+  envTabs({ envs = ENVS, onChange, busy } = {}) {
+    if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0];
+    const seg = D().createElement('div');
+    seg.className = 'seg'; seg.id = 'env-chung'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Environment');
+    seg.innerHTML = '<span class="pill"></span>' + envs.map((e) => `<button role="tab" data-env="${esc(e)}" aria-selected="${e === JIG.env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</button>`).join('');
+    const move = () => { const on = seg.querySelector('[aria-selected=true]') || seg.querySelector('button'); const p = seg.querySelector('.pill'); if (on && p) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } };
+    const pick = (e, user) => {
+      if (!envs.includes(e)) return false;
+      if (e !== JIG.env && user) { const why = busy && busy(); if (why) { JIG.toast(`${esc(why)}. The environment stays ${esc(JIG.env)}.`, 'warn'); return false; } }
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === e)));
+      move();
+      if (e !== JIG.env || user) { JIG.setEnv(e); onChange && onChange(e); }
+      return true;
+    };
+    seg.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-env]'); if (b) pick(b.getAttribute('data-env'), true); });
+    // Shell hỏi env đang xem (viền PROD) và đưa env chung khi mở màn (1.22: envDang, nhanEnv, envDs, chonEnvTay)
+    W.envDang = () => JIG.env;
+    W.envDs = () => (seg.hidden ? [] : envs.slice());
+    W.nhanEnv = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); if (k && k !== JIG.env) pick(k, false); };
+    W.chonEnvTay = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); return k ? pick(k, true) : false; };
+    W.requestAnimationFrame?.(move);
+    if (W.ResizeObserver) new W.ResizeObserver(move).observe(seg);
+    shellCall('veProd');
+    return seg;
+  },
+
+  /** Tab gạch chân trượt. items: [{id, label, icon?}] → { el, select(id) }. label nhận HTML qua html``/raw (số đếm, logo); chuỗi thường được escape. */
+  tabs(items, { active, onChange } = {}) {
+    const el = D().createElement('div'); el.className = 'tabs'; el.setAttribute('role', 'tablist');
+    el.innerHTML = items.map((t) => `<button role="tab" data-id="${esc(t.id)}" aria-selected="${t.id === active}">${t.icon || ''}${t.label instanceof SafeHTML ? t.label : esc(t.label)}</button>`).join('') + '<span class="ink"></span>';
+    const move = () => { const on = el.querySelector('[aria-selected=true]'); const ink = el.querySelector('.ink'); if (on && ink) { ink.style.left = on.offsetLeft + 'px'; ink.style.width = on.offsetWidth + 'px'; } };
+    const select = (id) => { el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.getAttribute('data-id') === id))); move(); onChange && onChange(id); };
+    el.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (b) select(b.getAttribute('data-id')); });
+    W.requestAnimationFrame?.(move);
+    if (W.ResizeObserver) new W.ResizeObserver(move).observe(el);
+    return { el, select };
+  },
+
+  /** Báo góc phải dưới, role=status, tự tắt sau 3,2 giây (TOAST_MS). msg là HTML như prototype (dữ liệu qua esc hay html``). type: ok, err, warn, info. */
+  toast(msg, type = 'ok') {
+    let box = $('.toasts'); if (!box) { box = D().createElement('div'); box.className = 'toasts'; D().body.append(box); }
+    const t = D().createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+    const ic = { ok: 'check', err: 'alert', warn: 'alert', info: 'info' }[type] || 'info';
+    t.innerHTML = `<span style="color:var(--${type === 'ok' ? 'ok' : type})">${icon(ic)}</span><span>${msg}</span>`;
+    box.append(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, JIG.TOAST_MS);
+    return t;
+  },
+  TOAST_MS: 3200,
+
+  copy(text, label = 'Copied') { W.navigator?.clipboard?.writeText(text).catch(() => {}); JIG.toast(`${esc(label)}: <code>${esc(text)}</code>`, 'ok'); },
+
+  /** Hộp thoại chung. body là HTML. actions: [{label, kind, value}] → Promise<value|null>. Esc, bấm nền (cả nền phủ rail của shell): null. */
+  modal({ title, body = '', actions = [{ label: 'Close', value: null }], danger = false, width, onMount }) {
+    return new Promise((res) => {
+      const bd = D().createElement('div'); bd.className = 'backdrop';
+      bd.innerHTML = `<div class="modal ${danger ? 'danger' : ''}" role="dialog" aria-modal="true" ${width ? `style="width:min(${width}px,94vw)"` : ''}><div class="modal-head"><h2>${title}</h2></div><div class="modal-body">${body}</div><div class="modal-foot">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-i="${i}">${a.label}</button>`).join('')}</div></div>`;
+      let over = false;
+      const done = (v) => { if (over) return; over = true; bd.classList.add('out'); setTimeout(() => bd.remove(), 200); W.removeEventListener('keydown', key); shadeOff(); res(v); };
+      const key = (e) => { if (e.key === 'Escape') done(null); };
+      bd.addEventListener('click', (e) => { if (e.target === bd) done(null); const b = e.target.closest('[data-i]'); if (b && !b.disabled) done(actions[+b.getAttribute('data-i')].value); });
+      W.addEventListener('keydown', key); D().body.append(bd); shadeOn(() => done(null));
+      onMount && onMount(bd.querySelector('.modal'), done);
+      (bd.querySelector('.btn.primary,.btn.danger,.btn.ok') || bd.querySelector('.btn'))?.focus();
+    });
+  },
+
+  /** Xác nhận. typeToConfirm: chuỗi phải gõ đúng (phân biệt hoa thường) mới bật nút; Enter trong ô bấm nút khi đã bật. → Promise<bool> */
+  confirm({ title, body = '', confirm = 'Confirm', danger = false, typeToConfirm }) {
+    const gate = typeToConfirm ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(typeToConfirm)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : '';
+    return JIG.modal({
+      title, danger, body: body + gate,
+      actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: confirm, kind: danger ? 'danger' : 'primary', value: true }],
+      onMount(m) {
+        if (!typeToConfirm) return;
+        const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), i = m.querySelector('[data-gate]'); b.disabled = true;
+        i.addEventListener('input', () => { b.disabled = i.value.trim() !== typeToConfirm; }); setTimeout(() => i.focus(), 50);
+        i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !b.disabled) b.click(); });
+      },
+    }).then((v) => !!v);
+  },
+
+  /** Hộp ghi của Jenkins và Waiting (prototype jenkins.js guard): lý do (Reject), gõ env ở PREPROD/PROD, mã xác nhận (FR-171: chỉ Jenkins Replay,
+   *  Retrigger Helm, Rebuild, Trigger; Waiting Approve, Reject). PROD: callout đỏ và nút danger (M-J5). reason: 'required' bắt ≥ 3 ký tự (M-W2).
+   *  code: true (mặc định) cần mã; 'optional' khi cầu đang nhớ mã (GET /ma/nho, FR-88); false không có ô mã. → Promise<{reason, code, env}|null>
+   *  D-21: app Mac có Touch ID thì có nút Use Touch ID dưới ô mã; qua thì ô mã không bắt buộc (cầu đã nhớ mã).
+   *  Gửi cầu: env gõ ở trường xac_nhan, mã ở ma_xn (cau/confirm.py). */
+  guard({ title, body = '', confirm, danger = false, env, reason = false, code = true, prod = 'Jenkins PROD' }) {
+    const out = {}, E = envUp(env), needEnv = HIGH.has(E), red = danger || E === 'PROD';
+    const f = `${E === 'PROD' ? `<div class="callout err jk-prod">${icon('alert')}<span><b>PRODUCTION</b> · ${esc(prod)}</span></div>` : ''}
+      ${reason ? '<div class="field jk-f"><label>Reason <span class="faint">(kept in Jig Activity; Jenkins does not record it)</span></label><input class="input" data-r maxlength="200" autocomplete="off"></div>' : ''}
+      ${needEnv ? `<div class="field jk-f"><label>Type <code>${esc(E)}</code> to confirm</label><input class="input" data-e autocomplete="off" spellcheck="false"></div>` : ''}
+      ${code ? '<div class="field jk-f"><label>Confirmation code</label><input class="input" type="password" data-c autocomplete="off"></div>' : ''}`;
+    return JIG.modal({
+      title, danger: red, width: 560, body: body + f,
+      actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: confirm, kind: red ? 'danger' : 'ok', value: true }],
+      onMount(m) {
+        const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), e = m.querySelector('[data-e]'), c = m.querySelector('[data-c]'), r = m.querySelector('[data-r]');
+        const ok = () => {
+          out.reason = r ? r.value.trim() : ''; out.code = c ? c.value : ''; out.env = e ? e.value.trim() : E;
+          b.disabled = !((!e || out.env === E) && (!c || code === 'optional' || c.value.length > 0) && (reason !== 'required' || out.reason.length >= 3));
+        };
+        m.addEventListener('input', ok); ok();
+        m.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !b.disabled && !ev.target.closest('[data-tid]')) b.click(); });
+        setTimeout(() => (r || e || c || b).focus(), 60);
+        // D-21 (FR-102): app có Touch ID thì thêm nút Use Touch ID dưới ô mã (.btn.ghost.sm + icon key). Qua thì cầu nhớ mã như gõ đúng (FR-88): ô mã
+        // thành không bắt buộc, gõ env (PREPROD, PROD) vẫn hỏi. Huỷ hay hỏng: gõ mã như cũ. Không có app (trình duyệt) thì hộp đúng khuôn prototype.
+        if (c && code !== 'optional') JIG.touchIdNut(c, confirm || title, () => { code = 'optional'; ok(); (e && !e.value ? e : b).focus(); });
+      },
+    }).then((v) => (v ? out : null));
+  },
+
+  /** D-21 (FR-102): nút Use Touch ID (.btn.ghost.sm + icon key) ngay sau ô mã `c` khi app Mac có Touch ID; trình duyệt thường thì không làm gì.
+   *  Qua: cầu đã nhớ mã (app báo /ma/touch-id), ô mã trống và khoá, gọi onOk(). Huỷ hay hỏng: câu báo dưới nút, con trỏ về ô mã.
+   *  Màn có ô mã riêng (Jenkins Trigger, API) gọi cùng hàm này. → Promise<boolean> (có nút hay không) */
+  async touchIdNut(c, viec, onOk) {
+    if (!c || !(await touchIdOk()) || !c.isConnected) return false;
+    const t = D().createElement('button'); t.type = 'button'; t.className = 'btn ghost sm'; t.setAttribute('data-tid', ''); t.innerHTML = `${icon('key')}Use Touch ID`;
+    const msg = D().createElement('small'); msg.className = 'faint'; msg.setAttribute('role', 'status'); msg.hidden = true;
+    c.after(t); t.after(msg);
+    t.onclick = async () => {
+      t.disabled = true; msg.hidden = true;
+      const k = await touchIdAsk('confirm: ' + String(viec || 'this action').replace(/<[^>]*>/g, '').trim().slice(0, 80));
+      t.disabled = false;
+      if (k && k.ok) {
+        const luc = k.luc || (k.den ? new Date(k.den * 1000).toTimeString().slice(0, 5) : '');
+        c.value = ''; c.disabled = true; c.placeholder = 'Confirmed with Touch ID'; t.hidden = true;
+        msg.textContent = luc ? `Code confirmed until ${luc}` : 'Code confirmed'; msg.hidden = false;
+        if (onOk) onOk(k);
+        return;
+      }
+      msg.textContent = (k && k.huy ? 'Touch ID was cancelled.' : k && k.loi ? k.loi : 'Touch ID did not answer.') + ' Type the code instead.'; msg.hidden = false; c.focus();
+    };
+    return true;
+  },
+
+  /** Ngăn kéo bên phải, rộng min(width, 96vw). Esc, bấm nền, [data-close] đóng. → { el (thân), root, close } */
+  drawer({ title, sub = '', width = 760, actions = '', onClose } = {}) {
+    const w = D().createElement('div'); w.className = 'drawer-wrap';
+    w.innerHTML = `<aside class="drawer" style="--w:${width}px" role="dialog" aria-modal="true"><div class="drawer-head"><div class="grow"><h2>${title}</h2>${sub ? `<div class="muted" style="font-size:var(--fs-sm)">${sub}</div>` : ''}</div>${actions}<button class="btn ghost icon" data-close aria-label="Close">${icon('x')}</button></div><div class="drawer-body"></div></aside>`;
+    let over = false;
+    const close = () => { if (over) return; over = true; w.classList.add('out'); setTimeout(() => w.remove(), 200); W.removeEventListener('keydown', key); shadeOff(); onClose && onClose(); };
+    const key = (e) => { if (e.key === 'Escape' && ![...D().querySelectorAll('.backdrop')].some((b) => !b.classList.contains('out'))) close(); }; // hộp mở trên ngăn kéo: Esc đóng hộp trước (sửa lỗi biên của prototype)
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) close(); });
+    W.addEventListener('keydown', key); D().body.append(w); shadeOn(close);
+    return { el: w.querySelector('.drawer-body'), root: w.querySelector('.drawer'), close };
+  },
+
+  /** Popover cố định cạnh nút (prototype argo.js popover → JIG.popover): bật lên trên khi gần đáy, Esc, bấm ngoài, [data-act] gọi onClick. */
+  popover(anchor, body, { width = 260, onClick } = {}) {
+    JIG.closePop();
+    const p = D().createElement('div'); p.className = 'ag-pop'; p.style.width = width + 'px'; p.innerHTML = String(body); p._anchor = anchor; anchor.setAttribute('data-pop', '');
+    D().body.append(p); pop = p;
+    const r = anchor.getBoundingClientRect(), h = p.offsetHeight;
+    const left = Math.max(8, Math.min(r.right - width, W.innerWidth - width - 8));
+    const top = r.bottom + 6 + h > W.innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+    p.style.left = left + 'px'; p.style.top = top + 'px'; p.dataset.up = String(top < r.top);
+    p.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { onClick && onClick(b.getAttribute('data-act'), b); if (!b.hasAttribute('data-keep')) JIG.closePop(); } });
+    setTimeout(() => W.addEventListener('pointerdown', function out(e) { if (!p.contains(e.target) && !anchor.contains(e.target)) JIG.closePop(); if (pop !== p) W.removeEventListener('pointerdown', out); }), 0);
+    W.addEventListener('keydown', popKey, true);
+    p.querySelector('button')?.focus({ preventScroll: true });
+    return p;
+  },
+  closePop() { if (pop) { pop._anchor?.removeAttribute('data-pop'); pop.remove(); pop = null; W.removeEventListener('keydown', popKey, true); } },
+
+  /** Chip đọc tự động (prototype jenkins.js liveChip). Đặt trong host của poller. */
+  liveChip: (tip) => raw(`<span class="jk-live" data-live data-tip="${esc(tip)}"><svg class="jk-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg><span data-t>Updated just now</span></span>`),
+
+  /** Đọc lại theo chu kỳ (giây), như poller() của prototype screens/jenkins.js: vòng đếm ngược, «Updated Ns ago · next in Ns», «· paused» khi có hộp
+   *  (.backdrop) đang mở hay paused() trả lý do. Ngăn kéo KHÔNG làm dừng (FR-177, FR-180 «tạm dừng khi có hộp đang mở hay cửa sổ ẩn»; kiểm kê D3).
+   *  «Reading <source>…» khi đang đọc. Dừng khi host rời DOM; không đọc khi trang ẩn hay màn không hiện (M-J6). → { now(), reset(), stop() } */
+  poller(host, period, run, { source = 'Jenkins', paused } = {}) {
+    let last = Date.now(), busy = false, dead = false;
+    const hidden = () => D().hidden || !host.getClientRects().length;
+    const open = (sel) => [...D().querySelectorAll(sel)].some((x) => !x.classList.contains('out'));
+    const held = () => !!(open('.backdrop') || (paused && paused()));
+    const paint = () => {
+      const c = host.querySelector('[data-live]'); if (!c) return;
+      const age = Math.floor((Date.now() - last) / 1000), left = Math.max(0, period - age), h = held();
+      c.classList.toggle('held', h); c.classList.toggle('busy', busy);
+      const fg = c.querySelector('.fg'); if (fg) fg.style.strokeDashoffset = busy ? 0 : 100 - (100 * left) / period;
+      c.querySelector('[data-t]').textContent = busy ? `Reading ${source}…` : `${age < 2 ? 'Updated just now' : `Updated ${age}s ago`} · ${h ? 'paused' : `next in ${left}s`}`;
+    };
+    const now = async () => { if (busy || dead) return; busy = true; paint(); try { if (host.isConnected) await run(); } finally { last = Date.now(); busy = false; paint(); } };
+    const t = setInterval(() => { if (!host.isConnected || dead) { clearInterval(t); return; } if (Date.now() - last >= period * 1000 && !held() && !hidden()) now(); else paint(); }, 1000);
+    paint();
+    return { now, reset() { last = Date.now(); paint(); }, stop() { dead = true; clearInterval(t); } };
+  },
+
+  /** Icon của một stage pipeline theo tên (prototype jenkins.js STEPS; M-J1 stage thật từ wfapi nên khớp theo chữ). */
+  stageIcon(name) {
+    const n = String(name || '');
+    if (/sonar/i.test(n)) return brand('sonarqube', 12);
+    if (/security|trivy|scan/i.test(n)) return icon('shield');
+    if (/checkout|scm|clone/i.test(n)) return brand('gitlab', 12);
+    if (/approv|input/i.test(n)) return icon('user');
+    if (/helm|deploy/i.test(n)) return brand('helm', 12, { mono: true });
+    if (/push|docker|image|publish/i.test(n)) return icon('download');
+    if (/test|lint|check/i.test(n)) return icon('check');
+    return icon('box');
+  },
+  /** Stepper pipeline (prototype jenkins.js stepper). steps: [{ n, st, ic? }]; st: done, run, wait, fail, skip, reuse, rej, todo, na (na bị ẩn). */
+  stepper(steps) {
+    const LBL = { done: 'done', run: 'running', wait: 'waiting', fail: 'failed', skip: 'skipped', reuse: 'reused from previous build', rej: 'rejected', todo: 'not started' };
+    const vis = steps.filter((s) => s.st !== 'na');
+    return raw('<div class="jk-steps" role="list">' + vis.map((s, v) => {
+      const prev = v ? vis[v - 1].st : '';
+      return `${v ? `<span class="jk-bar ${['done', 'reuse', 'skip'].includes(prev) ? 'on' : ''} ${s.st === 'run' ? 'flow' : ''}"></span>` : ''}<span class="jk-step s-${esc(s.st)}" role="listitem" data-tip="${esc(s.n)} · ${LBL[s.st] || esc(s.st)}">${s.ic || JIG.stageIcon(s.n)}</span>`;
+    }).join('') + '</div>');
+  },
+
+  /** Khuôn chuỗi thời gian (§2 L1): đầu vào là PHÚT. */
+  ago(min) { if (min < 1) return 'just now'; if (min < 60) return Math.round(min) + ' min ago'; const h = min / 60; if (h < 24) return Math.round(h) + ' h ago'; return Math.round(h / 24) + ' d ago'; },
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+
+  /** SSH: tràn màn hình, shell ẩn topbar (prototype fullView). */
+  fullView(on = true) { $('#view')?.classList.toggle('full', on); D().body.classList.toggle('full-view', on); shellCall('jigFull', on, W); },
+
+  /** Đầu trang: huy hiệu logo 40×40 (logo 24), h1, dòng phụ, nút bên phải. title, sub, actions là HTML như prototype. */
+  pageHead({ brandName, iconName, title, sub = '', actions = '' }) {
+    const b = brandName ? brand(brandName, 24) : icon(iconName || 'box');
+    return raw(`<div class="page-head"><div class="brand-badge">${b}</div><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions">${actions}</div></div>`);
+  },
+
+  /** Đoạn sau / trong hash của shell (#setup/tools → 'tools'). setSub đổi đoạn đó mà không đổi màn. */
+  sub() { let h = ''; try { h = (top_() || W).location.hash; } catch { h = W.location.hash; } return String(h || '').slice(1).split('/')[1] || ''; },
+  setSub(s) { try { const w = top_() || W, base = String(w.location.hash || '').slice(1).split('/')[0] || current || ''; w.history.replaceState(null, '', '#' + base + (s ? '/' + s : '')); } catch { /* bỏ qua */ } },
+
+  /** Gọi cầu: JSON vào, JSON ra; header Project, workspace do ui/chung.js thêm (FR-133). Lỗi mạng → { loi }. */
+  async get(path) { try { return await (await W.fetch(path, { cache: 'no-store' })).json(); } catch { return { loi: 'Jig cannot be reached.' }; } },
+  async post(path, body = {}) {
+    try { return await (await W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch { return { loi: 'Jig cannot be reached.' }; }
+  },
+
+  /** Workspace của trang (ảnh /workspace shell đang giữ; chưa có workspace nào là All projects). */
+  ws() {
+    const w = shellCall('jigWs') || null;
+    return { ma: (w && w.ma) || W.JIG_WS || '', ten: (w && w.ten) || 'All projects', mau: (w && w.mau) || 0, du_an: (w && w.du_an) || [], cong_cu: (w && w.cong_cu) || NAV.map((n) => n.id) };
+  },
+};
+
+function errorCard(view, id, e) {
+  const label = (NAV.find((n) => n.id === id) || { label: id === 'setup' ? 'Setup' : id }).label;
+  view.innerHTML = `<div class="card card-pad" data-loi-man="${esc(id)}"><div class="callout err">${icon('alert')}<span><b>${esc(label)} could not open.</b> ${esc((e && e.message) || e || 'Unknown error')}. Other tools still work.</span></div><div style="margin-top:var(--s-5)"><button class="btn" data-reload>${icon('refresh')}Reload ${esc(label)}</button></div></div>`;
+  view.querySelector('[data-reload]').onclick = () => W.location.reload();
+  try { W.console?.error?.(e); } catch { /* không có console */ }
+}
+
+// FR-58, D-72: màn vẽ lại bằng innerHTML (tick ô, Select all, đọc lại theo chu kỳ) thì phần tử có con trỏ bị gỡ và con trỏ rơi về body,
+// người dùng bàn phím mất chỗ. Lớp chung nhớ «dấu» của phần tử vừa có focus (id; không có id thì thẻ, kiểu, khoá của dòng, thuộc tính data-*
+// nhận diện và nhãn); phần tử bị gỡ mà chưa ai đặt focus chỗ khác thì trả con trỏ về phần tử mới cùng dấu, chỉ khi có đúng một.
+// Màn tự đặt focus (hộp xác nhận, ô vừa tick) thì đã có focus nên lớp này không làm gì. Không có phần tử tương ứng (dòng đã đi) thì để yên.
+const FOCUS_ROW = ['data-id', 'data-k', 'data-khoa', 'data-key', 'data-repo'];
+const FOCUS_ATTR = ['data-c', 'data-all', 'data-act', 'data-man', 'data-tab', 'data-env', 'name', 'role'];
+const FOCUSABLE = 'button,input,select,textarea,a[href],summary,[tabindex]';
+export const focusKey = (el, label = true) => {
+  if (!el || typeof el.getAttribute !== 'function' || !el.tagName || el === el.ownerDocument?.body) return '';
+  if (el.id) return '#' + el.id;
+  let row = null; try { row = el.closest(FOCUS_ROW.map((a) => `[${a}]`).join(',')); } catch { /* bộ chọn lạ */ }
+  const rk = row ? FOCUS_ROW.filter((a) => row.hasAttribute(a)).map((a) => a + '=' + row.getAttribute(a)).join(',') : '';
+  const at = FOCUS_ATTR.filter((a) => el.hasAttribute(a)).map((a) => a + '=' + el.getAttribute(a)).join(',');
+  const kind = String(el.tagName).toUpperCase() + (el.getAttribute('type') ? '[' + el.getAttribute('type') + ']' : '');
+  return kind + '|' + rk + '|' + at + (label ? '|' + (el.getAttribute('aria-label') || String(el.textContent || '').trim().slice(0, 80)) : '');
+};
+export function keepFocus(doc = D(), MO = W.MutationObserver) {
+  if (!doc || doc.__jigKeepFocus) return doc && doc.__jigKeepFocus;
+  const st = { last: null, key: '', loose: '', visible: false };
+  const note = (el) => {
+    if (!el || el === doc.body || !el.tagName) return;
+    st.last = el; st.key = focusKey(el); st.loose = focusKey(el, false);
+    try { st.visible = !!el.matches(':focus-visible'); } catch { st.visible = false; }
+  };
+  const check = () => {
+    const a = doc.activeElement, el = st.last;
+    if (!el || el.isConnected || (a && a !== doc.body && a !== doc.documentElement)) return null;
+    st.last = null;
+    const all = [...doc.querySelectorAll(FOCUSABLE)].filter((x) => !x.disabled && x.isConnected);
+    let hit = all.filter((x) => focusKey(x) === st.key);
+    // Nhãn đổi theo số đã chọn («Approve 2» → «Approve 1»): dấu không nhãn chỉ dùng khi phần tử có thuộc tính nhận diện và là duy nhất
+    if (hit.length !== 1 && st.loose.split('|')[2]) hit = all.filter((x) => focusKey(x, false) === st.loose);
+    if (hit.length !== 1) return null;
+    try { hit[0].focus({ preventScroll: true, focusVisible: st.visible }); } catch { hit[0].focus(); }
+    note(hit[0]);
+    return hit[0];
+  };
+  doc.addEventListener('focusin', (e) => note(e.target), true);
+  if (typeof MO === 'function') { try { new MO(() => check()).observe(doc.documentElement || doc.body, { childList: true, subtree: true }); } catch { /* không theo dõi được */ } }
+  doc.__jigKeepFocus = { check, note };
+  return doc.__jigKeepFocus;
+}
+
+function mount(id) {
+  const def = screens[id]; if (!def) return;
+  current = id;
+  try { keepFocus(); } catch { /* không có DOM */ }
+  let view = D().getElementById('view');
+  if (!view) { view = D().createElement('main'); view.className = 'view'; view.id = 'view'; D().body.append(view); }
+  const host = D().createElement('div'); view.replaceChildren(host);
+  const envs = (Array.isArray(W.JIG_ENVS) && W.JIG_ENVS.length ? W.JIG_ENVS : ENVS).map(envUp);
+  try { const e = legacy()?.envNho?.(); if (e) JIG.env = envUp(e); } catch { /* không nhớ env */ }
+  if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || 'SIT';
+  const ctx = { ws: JIG.ws(), project: W.JIG_DU_AN || '', envs, sub: JIG.sub() };
+  W.khiMo = () => { try { def.show && def.show(); } catch (e) { errorCard(view, id, e); } };
+  W.jigDangDo = () => { try { return (def.busy && def.busy()) || ''; } catch { return ''; } };
+  W.jigArgoBao = (t) => { if (t) JIG.toast(esc(String(t)), 'err'); }; // AC-127 (1.22): app Mac báo lỗi đăng nhập Argo lên trang đang mở (main.swift evaluateJavaScript); câu là chữ, được escape
+  // Calm (Setup › Appearance › Motion): bỏ stagger và viewIn, giữ chuyển trạng thái (FR-170)
+  try { const g = JSON.parse(W.localStorage.getItem('jig-giao-dien') || '{}') || {}; D().body.classList.toggle('st-calm', g.motion === 'calm'); } catch { /* kho bị chặn */ }
+  try {
+    const r = def.render(host, ctx);
+    if (r && typeof r.then === 'function') r.catch((e) => errorCard(view, id, e));
+  } catch (e) { errorCard(view, id, e); }
+}
+
+// window.JIG là chính đối tượng của module (màn thêm JIG.<màn> vào đây); phần đã có trên window trước khi nạp thì gộp vào
+if (typeof window !== 'undefined') { if (window.JIG && window.JIG !== JIG) Object.assign(JIG, window.JIG); window.JIG = JIG; }

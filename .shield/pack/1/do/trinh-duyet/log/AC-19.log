@@ -1,0 +1,14 @@
+ok   AC-19 mỗi tên một master riêng 95310 95340
+ok   AC-19 hai kết nối TCP riêng tới sshd 4
+ok   AC-19 hai socket điều khiển theo tên Host srv srv2
+ok   AC-19 exit ở srv2 kết thúc Phiên srv2 4778 ms
+ok   AC-19 srv vẫn sống sau khi srv2 exit
+ok   AC-19 mở lại srv2 có master riêng 95310 95410
+ok   AC-19 master srv2 chết thì srv2 báo đứt
+ok   AC-19 srv không báo đứt
+ok   AC-19 srv gõ được sau khi srv2 đứt
+ok   AC-19 Ngắt srv2 chỉ tắt srv2
+ok   AC-19 lệnh tệp của srv vẫn đi được
+ok   AC-19 master srv không đổi
+GIU
+rc=0 07:23:16

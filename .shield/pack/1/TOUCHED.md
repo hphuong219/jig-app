@@ -1,0 +1,2 @@
+- /tmp/claude-1005/-home-lab-cfm-projects-phuonglh-factory-agent-jig-ui-cfm-devops-console/7bb7eb7a-7a3d-4b3a-970a-3700c7da154a/scratchpad/san-claims.jsonl
+- .shield/pack/1/briefs/san.run.json

@@ -1,0 +1,15 @@
+Warning: Permanently added '[127.0.0.1]:46328' (ED25519) to the list of known hosts.
+ok   AC-83 sau khi nối lại: tab 1 ở mot, tab 2 ở hai (không về home, không tráo)
+ok   AC-57 menu … của Tab tệp có Find, Download, Get from Host, cỡ chữ
+ok   AC-57 Get File from Host từ Bảng lệnh khi có chữ chưa lưu: hỏi bằng hộp thoại, chữ còn
+ok   AC-57 ẩn thanh bên (Cmd+B): terminal tăng cột
+ok   AC-57 terminal nằm trọn trong panel (không bị đẩy khỏi khung)
+ok   AC-81 Add port: mặc định Local forward
+ok   AC-81 local forward tới được dịch vụ trên Host
+ok   AC-81 cổng Mac chỉ nghe 127.0.0.1
+ok   AC-81 không mở thêm tiến trình ssh (đi nhờ master)
+ok   AC-81 đầu vào lạ (1;touch PWN81) bị từ chối, không tới ssh
+ok   AC-81 Phiên tắt thì tunnel tắt
+XONG 11
+thoat=0
+rc=0

@@ -1,0 +1,7 @@
+$ python3 tests/bat_bien.py AD-1
+exit 0 · 17 ms
+--- stdout ---
+AD-1 OK Cầu và mọi ttyd chỉ nghe loopback.
+
+--- stderr ---
+

@@ -1,0 +1,15 @@
+# Nhóm PR theo label khi bấm "Generate release notes" trên GitHub.
+changelog:
+  exclude:
+    labels: ["ignore-for-release"]
+  categories:
+    - title: Tính năng
+      labels: ["enhancement"]
+    - title: Sửa lỗi
+      labels: ["bug"]
+    - title: Bảo mật
+      labels: ["security"]
+    - title: Tài liệu
+      labels: ["documentation"]
+    - title: Khác
+      labels: ["*"]

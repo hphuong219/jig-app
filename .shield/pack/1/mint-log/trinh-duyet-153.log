@@ -1,0 +1,10 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-42
+exit 0 · 60 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-610738.log
+ok   AC-42 New File tên lạ: tạo đúng tên đó, không có PWN42 ở đâu cả
+ok   AC-42 xoá tệp tên có xuống dòng "a\nb": chỉ nó mất, a và b còn
+ok   AC-42 đổi tên tệp tên lạ sang tên có dấu cách, chữ Việt, nháy: đúng tên mới, không PWN42
+
+--- stderr ---
+

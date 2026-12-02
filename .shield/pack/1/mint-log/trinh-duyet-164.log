@@ -1,0 +1,8 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh X-san.tim-chu-het-gio
+exit 1 · 122533 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-983c64.log
+HONG X-san.tim-chu-het-gio tìm treo tới hết 30 s: Bảng báo "Stopped after 30 seconds", không nói "No matches." "No matches."
+
+--- stderr ---
+

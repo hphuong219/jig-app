@@ -1,0 +1,18 @@
+Warning: Permanently added '[127.0.0.1]:31155' (ED25519) to the list of known hosts.
+ok   AC-17 Host không tới được: giao diện có báo bằng lời, không có chuỗi thô của ssh hay sh
+ok   AC-17 trạng thái cầu gửi trang (/ssh/trang-thai) cho Host đó không mang chuỗi thô
+HONG AC-51 gõ ngay sau khi bấm srv: đủ "echo td51-abc" chạy ở srv, không rơi vào srv2 []
+ok   AC-20 Cmd+Shift+P từ terminal mở Bảng lệnh của khung
+HONG AC-20 Cmd+K Cmd+S từ terminal lưu tệp đang mở "a\n"
+ok   AC-21 Ctrl+C trong terminal tới shell: sleep bị ngắt, lệnh sau chạy ngay
+ok   AC-21 Ctrl+G trong terminal tới xterm (byte 0x07), không bị app nuốt
+ok   AC-26 Option+Cmd+C trong Tab tệp chép đường dẫn đầy đủ của tệp
+ok   AC-26 Option+Cmd+C từ terminal cũng tới khung (chép một đường dẫn)
+ok   AC-32 mọi trang (SSH, Jenkins, Secrets, API, Setup): 13080 chuỗi hiện ra, không chuỗi nào tiếng Việt
+ok   AC-58 đổi theme hệ thống sáng → tối: màu nền terminal đổi theo
+ok   AC-58 theme sáng thì terminal sáng, theme tối thì terminal tối
+ok   AC-58 đổi theme không mất Phiên, chữ cũ còn
+HONG AC-58 xterm không chừa cột cho thanh cuộn: phần thừa bên phải dưới hai ô chữ {"rong":928,"man":892,"o":7.824561403508772}
+HONG-TONG 3
+thoat=1
+rc=1

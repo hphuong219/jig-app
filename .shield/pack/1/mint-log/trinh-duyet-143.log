@@ -1,0 +1,10 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-27
+exit 0 · 49100 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-aaa0f5.log
+ok   AC-27 bấm + bảy lần: tối đa 6 tab terminal
+ok   AC-27 đóng tab đầu: năm tab còn lại vẫn đó
+ok   AC-27 tab còn lại vẫn chạy lệnh
+
+--- stderr ---
+

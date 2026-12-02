@@ -1,0 +1,14 @@
+  cài AWS: {"ok":true}
+  đăng nhập: {"ok":true} phiên aeh-jig
+  danh sách SSO: {"ds":[{"id":"222222222222","ten":"AEH Non Prod","roles":["Developer","ReadOnly"],"da_co":[],"goi_y":"aeh-non-prod"},{"id":"333333333333","ten":"AEH Prod","roles":["Developer","ReadOnly"],"da_co":[],"goi_y":"aeh-prod"}]}
+ok   AC-64 điều kiện đo: SSO trả account và role
+ok   AC-64 account không có trong danh sách SSO, role lạ, tên chèn section, tên trùng profile cũ: đều bị từ chối
+ok   AC-64 thêm profile từ đúng account, role SSO trả về
+ok   AC-64 ~/.aws/config chỉ được nối thêm: phần cũ của người dùng nguyên vẹn ở đầu tệp
+ok   AC-64 profile mới có đúng account và role
+ok   AC-64 không thêm profile nào từ các lần bị từ chối
+ok   AC-64 có bản sao tệp cũ trước khi nối
+ok   AC-64 output của aws sso login (mã thiết bị) không giữ lại trong trạng thái
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12:   851 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+rc=0 giay=11 luc=2026-11-19T05:19:59Z

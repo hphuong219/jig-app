@@ -1,0 +1,1674 @@
+# units.dig.toml — khảo cổ từ mã bởi shield dig. Chọn id rồi `shield dig --round N --promote <file id>`
+# để chép sang units.toml; probe cần SHIELD_DSN (lớp 1) / SHIELD_DSN_DUA (lớp 2) / SHIELD_BASE_URL.
+
+[[unit]]
+id = "AC-1"
+type = "AC"
+round_born = 1
+title = "test chấm AC-1: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-1 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-2"
+type = "AC"
+round_born = 1
+title = "test chấm AC-2: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-2 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-3"
+type = "AC"
+round_born = 1
+title = "test chấm AC-3: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-3 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-4"
+type = "AC"
+round_born = 1
+title = "test chấm AC-4: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-4 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-5"
+type = "AC"
+round_born = 1
+title = "test chấm AC-5: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-5 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-6"
+type = "AC"
+round_born = 1
+title = "test chấm AC-6: tests/bang_lenh.test.cjs, tests/e2e_khung.cjs, tests/e2e_ssh.cjs, tests/ssh_luu.py …"
+scope = ["tests/bang_lenh.test.cjs", "tests/e2e_khung.cjs", "tests/e2e_ssh.cjs", "tests/ssh_luu.py", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-6 ' tests/bang_lenh.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bang_lenh.test.cjs
+
+[[unit]]
+id = "AC-7"
+type = "AC"
+round_born = 1
+title = "test chấm AC-7: tests/e2e_ssh.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-7 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-8"
+type = "AC"
+round_born = 1
+title = "test chấm AC-8: tests/e2e_ssh.cjs"
+scope = ["tests/e2e_ssh.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-8 ' tests/e2e_ssh.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/e2e_ssh.cjs
+
+[[unit]]
+id = "AC-9"
+type = "AC"
+round_born = 1
+title = "test chấm AC-9: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-9"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-10"
+type = "AC"
+round_born = 1
+title = "test chấm AC-10: tests/e2e_ssh.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-10"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-11"
+type = "AC"
+round_born = 1
+title = "test chấm AC-11: tests/e2e_ssh.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-11 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-12"
+type = "AC"
+round_born = 1
+title = "test chấm AC-12: tests/e2e_ssh.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-12 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-17"
+type = "AC"
+round_born = 1
+title = "test chấm AC-17: tests/e2e_ssh.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-17"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-18"
+type = "AC"
+round_born = 1
+title = "test chấm AC-18: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-18"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-19"
+type = "AC"
+round_born = 1
+title = "test chấm AC-19: tests/e2e_ssh.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_ssh.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-19"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-20"
+type = "AC"
+round_born = 1
+title = "test chấm AC-20: tests/e2e_khung.cjs, tests/phim.test.cjs"
+scope = ["tests/e2e_khung.cjs", "tests/phim.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-20 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-21"
+type = "AC"
+round_born = 1
+title = "test chấm AC-21: tests/e2e_hen.cjs, tests/e2e_khung.cjs, tests/phim.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_hen.cjs", "tests/e2e_khung.cjs", "tests/phim.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-21 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-22"
+type = "AC"
+round_born = 1
+title = "test chấm AC-22: tests/e2e_khung.cjs"
+scope = ["tests/e2e_khung.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-22 ' tests/e2e_khung.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/e2e_khung.cjs
+
+[[unit]]
+id = "AC-23"
+type = "AC"
+round_born = 1
+title = "test chấm AC-23: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-23 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-24"
+type = "AC"
+round_born = 1
+title = "test chấm AC-24: tests/bang_lenh.test.cjs, tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/bang_lenh.test.cjs", "tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-24 ' tests/bang_lenh.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bang_lenh.test.cjs
+
+[[unit]]
+id = "AC-25"
+type = "AC"
+round_born = 1
+title = "test chấm AC-25: tests/bang_lenh.test.cjs, tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/bang_lenh.test.cjs", "tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-25 ' tests/bang_lenh.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bang_lenh.test.cjs
+
+[[unit]]
+id = "AC-26"
+type = "AC"
+round_born = 1
+title = "test chấm AC-26: tests/bang_lenh.test.cjs, tests/e2e_moi.cjs, tests/phim.test.cjs"
+scope = ["tests/bang_lenh.test.cjs", "tests/e2e_moi.cjs", "tests/phim.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-26 ' tests/bang_lenh.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bang_lenh.test.cjs
+
+[[unit]]
+id = "AC-27"
+type = "AC"
+round_born = 1
+title = "test chấm AC-27: tests/e2e_hen.cjs, tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_hen.cjs", "tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-27"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-28"
+type = "AC"
+round_born = 1
+title = "test chấm AC-28: tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-28"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-29"
+type = "AC"
+round_born = 1
+title = "test chấm AC-29: tests/e2e_hen.cjs, tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_hen.cjs", "tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-29"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-30"
+type = "AC"
+round_born = 1
+title = "test chấm AC-30: tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-30"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-31"
+type = "AC"
+round_born = 1
+title = "test chấm AC-31: tests/e2e_b2_bam.cjs, tests/e2e_moi.cjs, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/e2e_b2_bam.cjs", "tests/e2e_moi.cjs", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-31 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-32"
+type = "AC"
+round_born = 1
+title = "test chấm AC-32: tests/e2e_moi.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_moi.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-32"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-33"
+type = "AC"
+round_born = 1
+title = "test chấm AC-33: tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-33 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-34"
+type = "AC"
+round_born = 1
+title = "test chấm AC-34: tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-34 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-35"
+type = "AC"
+round_born = 1
+title = "test chấm AC-35: tests/e2e_xem_wk.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_xem_wk.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-35 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-36"
+type = "AC"
+round_born = 1
+title = "test chấm AC-36: tests/e2e_xem_wk.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_xem_wk.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-36 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-37"
+type = "AC"
+round_born = 1
+title = "test chấm AC-37: tests/bat_bien.py"
+scope = ["tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-37"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bat_bien.py
+
+[[unit]]
+id = "AC-38"
+type = "AC"
+round_born = 1
+title = "test chấm AC-38: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-38 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-39"
+type = "AC"
+round_born = 1
+title = "test chấm AC-39: tests/cay.test.cjs, tests/e2e_cay.cjs, tests/ssh_cay.py"
+scope = ["tests/cay.test.cjs", "tests/e2e_cay.cjs", "tests/ssh_cay.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-39 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-40"
+type = "AC"
+round_born = 1
+title = "test chấm AC-40: tests/cay.test.cjs, tests/e2e_cay.cjs, tests/ssh_cay.py"
+scope = ["tests/cay.test.cjs", "tests/e2e_cay.cjs", "tests/ssh_cay.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-40 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-41"
+type = "AC"
+round_born = 1
+title = "test chấm AC-41: tests/cay.test.cjs, tests/e2e_cay.cjs, tests/ssh_cay.py"
+scope = ["tests/cay.test.cjs", "tests/e2e_cay.cjs", "tests/ssh_cay.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-41 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-42"
+type = "AC"
+round_born = 1
+title = "test chấm AC-42: tests/e2e_cay.cjs, tests/ssh_cay.py"
+scope = ["tests/e2e_cay.cjs", "tests/ssh_cay.py"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-42"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_cay.py
+
+[[unit]]
+id = "AC-43"
+type = "AC"
+round_born = 1
+title = "test chấm AC-43: tests/cay.test.cjs, tests/e2e_cay.cjs"
+scope = ["tests/cay.test.cjs", "tests/e2e_cay.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-43 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-44"
+type = "AC"
+round_born = 1
+title = "test chấm AC-44: tests/cay.test.cjs, tests/e2e_cay.cjs"
+scope = ["tests/cay.test.cjs", "tests/e2e_cay.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-44 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-45"
+type = "AC"
+round_born = 1
+title = "test chấm AC-45: tests/e2e_cay.cjs, tests/ssh_cay.py"
+scope = ["tests/e2e_cay.cjs", "tests/ssh_cay.py"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-45"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_cay.py
+
+[[unit]]
+id = "AC-46"
+type = "AC"
+round_born = 1
+title = "test chấm AC-46: tests/cay.test.cjs"
+scope = ["tests/cay.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-46 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-47"
+type = "AC"
+round_born = 1
+title = "test chấm AC-47: tests/phim.test.cjs"
+scope = ["tests/phim.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-47 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-48"
+type = "AC"
+round_born = 1
+title = "test chấm AC-48: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-48"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-49"
+type = "AC"
+round_born = 1
+title = "test chấm AC-49: tests/e2e_hen.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_hen.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-49"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-50"
+type = "AC"
+round_born = 1
+title = "test chấm AC-50: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-50 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-51"
+type = "AC"
+round_born = 1
+title = "test chấm AC-51: tests/phim.test.cjs, tests/ssh_luu.py, tests/ssh_trang.test.cjs"
+scope = ["tests/phim.test.cjs", "tests/ssh_luu.py", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-51 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-52"
+type = "AC"
+round_born = 1
+title = "test chấm AC-52: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-52"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-53"
+type = "AC"
+round_born = 1
+title = "test chấm AC-53: tests/e2e_xem_wk.cjs, tests/phim.test.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_xem_wk.cjs", "tests/phim.test.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-53 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-54"
+type = "AC"
+round_born = 1
+title = "test chấm AC-54: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-54"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-55"
+type = "AC"
+round_born = 1
+title = "test chấm AC-55: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-55"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-56"
+type = "AC"
+round_born = 1
+title = "test chấm AC-56: tests/ui_kiem.py"
+scope = ["tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-56"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ui_kiem.py
+
+[[unit]]
+id = "AC-57"
+type = "AC"
+round_born = 1
+title = "test chấm AC-57: tests/e2e_gon.cjs, tests/e2e_moi.cjs, tests/ui_kiem.py"
+scope = ["tests/e2e_gon.cjs", "tests/e2e_moi.cjs", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-57"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ui_kiem.py
+
+[[unit]]
+id = "AC-58"
+type = "AC"
+round_born = 1
+title = "test chấm AC-58: tests/e2e_gon.cjs, tests/ui_kiem.py"
+scope = ["tests/e2e_gon.cjs", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-58"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ui_kiem.py
+
+[[unit]]
+id = "AC-59"
+type = "AC"
+round_born = 1
+title = "test chấm AC-59: tests/e2e_opt.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_opt.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-59"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-60"
+type = "AC"
+round_born = 1
+title = "test chấm AC-60: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-60"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-61"
+type = "AC"
+round_born = 1
+title = "test chấm AC-61: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-61"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-62"
+type = "AC"
+round_born = 1
+title = "test chấm AC-62: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-62"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-63"
+type = "AC"
+round_born = 1
+title = "test chấm AC-63: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-63"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-64"
+type = "AC"
+round_born = 1
+title = "test chấm AC-64: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-64"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-65"
+type = "AC"
+round_born = 1
+title = "test chấm AC-65: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-65"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-66"
+type = "AC"
+round_born = 1
+title = "test chấm AC-66: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-66"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-67"
+type = "AC"
+round_born = 1
+title = "test chấm AC-67: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-67"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-68"
+type = "AC"
+round_born = 1
+title = "test chấm AC-68: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-68"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-69"
+type = "AC"
+round_born = 1
+title = "test chấm AC-69: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-69"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-70"
+type = "AC"
+round_born = 1
+title = "test chấm AC-70: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-70"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-71"
+type = "AC"
+round_born = 1
+title = "test chấm AC-71: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-71"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-72"
+type = "AC"
+round_born = 1
+title = "test chấm AC-72: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-72"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-73"
+type = "AC"
+round_born = 1
+title = "test chấm AC-73: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-73"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-74"
+type = "AC"
+round_born = 1
+title = "test chấm AC-74: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-74"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-75"
+type = "AC"
+round_born = 1
+title = "test chấm AC-75: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-75"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-76"
+type = "AC"
+round_born = 1
+title = "test chấm AC-76: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-76"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-77"
+type = "AC"
+round_born = 1
+title = "test chấm AC-77: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-77"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-78"
+type = "AC"
+round_born = 1
+title = "test chấm AC-78: tests/ssh_luu.py"
+scope = ["tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-78"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-79"
+type = "AC"
+round_born = 1
+title = "test chấm AC-79: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-79 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-80"
+type = "AC"
+round_born = 1
+title = "test chấm AC-80: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-80"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-81"
+type = "AC"
+round_born = 1
+title = "test chấm AC-81: tests/e2e_cong.sh, tests/ssh_luu.py"
+scope = ["tests/e2e_cong.sh", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-81"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-82"
+type = "AC"
+round_born = 1
+title = "test chấm AC-82: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-82"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-83"
+type = "AC"
+round_born = 1
+title = "test chấm AC-83: tests/e2e_cwd_linux.sh, tests/ssh_luu.py"
+scope = ["tests/e2e_cwd_linux.sh", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-83"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-84"
+type = "AC"
+round_born = 1
+title = "test chấm AC-84: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-84 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-85"
+type = "AC"
+round_born = 1
+title = "test chấm AC-85: tests/phim.test.cjs, tests/pty_cau.py, tests/ssh_luu.py"
+scope = ["tests/phim.test.cjs", "tests/pty_cau.py", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-85 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-86"
+type = "AC"
+round_born = 1
+title = "test chấm AC-86: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-86"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-87"
+type = "AC"
+round_born = 1
+title = "test chấm AC-87: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-87"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-88"
+type = "AC"
+round_born = 1
+title = "test chấm AC-88: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-88"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-89"
+type = "AC"
+round_born = 1
+title = "test chấm AC-89: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-89"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-90"
+type = "AC"
+round_born = 1
+title = "test chấm AC-90: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-90"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-91"
+type = "AC"
+round_born = 1
+title = "test chấm AC-91: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-91"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-92"
+type = "AC"
+round_born = 1
+title = "test chấm AC-92: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-92"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-93"
+type = "AC"
+round_born = 1
+title = "test chấm AC-93: tests/e2e_cai_dat.cjs, tests/e2e_khong_gian.sh, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_khong_gian.sh", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-93 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-94"
+type = "AC"
+round_born = 1
+title = "test chấm AC-94: tests/e2e_cai_dat.cjs, tests/e2e_khong_gian.sh, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_khong_gian.sh", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-94 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-95"
+type = "AC"
+round_born = 1
+title = "test chấm AC-95: tests/e2e_cai_dat.cjs, tests/e2e_khong_gian.sh, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_khong_gian.sh", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-95 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-96"
+type = "AC"
+round_born = 1
+title = "test chấm AC-96: tests/e2e_cai_dat.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_cai_dat.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-96 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-97"
+type = "AC"
+round_born = 1
+title = "test chấm AC-97: tests/e2e_cai_dat.cjs"
+scope = ["tests/e2e_cai_dat.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-97 ' tests/e2e_cai_dat.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/e2e_cai_dat.cjs
+
+[[unit]]
+id = "AC-98"
+type = "AC"
+round_born = 1
+title = "test chấm AC-98: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-98"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-99"
+type = "AC"
+round_born = 1
+title = "test chấm AC-99: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-99"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-101"
+type = "AC"
+round_born = 1
+title = "test chấm AC-101: tests/cong_cu_moi.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cong_cu_moi.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-101"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cong_cu_moi.py
+
+[[unit]]
+id = "AC-102"
+type = "AC"
+round_born = 1
+title = "test chấm AC-102: tests/cong_cu_moi.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cong_cu_moi.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-102"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cong_cu_moi.py
+
+[[unit]]
+id = "AC-103"
+type = "AC"
+round_born = 1
+title = "test chấm AC-103: tests/cong_cu_moi.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cong_cu_moi.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-103"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cong_cu_moi.py
+
+[[unit]]
+id = "AC-104"
+type = "AC"
+round_born = 1
+title = "test chấm AC-104: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-104"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-105"
+type = "AC"
+round_born = 1
+title = "test chấm AC-105: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-105"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-106"
+type = "AC"
+round_born = 1
+title = "test chấm AC-106: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-106"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-107"
+type = "AC"
+round_born = 1
+title = "test chấm AC-107: tests/cai_dat.py"
+scope = ["tests/cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-107"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-108"
+type = "AC"
+round_born = 1
+title = "test chấm AC-108: tests/e2e_cai_dat.cjs, tests/e2e_dan_anh.sh, tests/phim.test.cjs"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_dan_anh.sh", "tests/phim.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-108 ' tests/phim.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/phim.test.cjs
+
+[[unit]]
+id = "AC-109"
+type = "AC"
+round_born = 1
+title = "test chấm AC-109: tests/e2e_cai_dat.cjs, tests/e2e_khong_gian.sh, tests/ssh_luu.py"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_khong_gian.sh", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-109"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_luu.py
+
+[[unit]]
+id = "AC-110"
+type = "AC"
+round_born = 1
+title = "test chấm AC-110: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-110"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-111"
+type = "AC"
+round_born = 1
+title = "test chấm AC-111: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-111"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-112"
+type = "AC"
+round_born = 1
+title = "test chấm AC-112: tests/cai_dat.py, tests/e2e_cai_dat.cjs"
+scope = ["tests/cai_dat.py", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/cai_dat.py AC-112"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cai_dat.py
+
+[[unit]]
+id = "AC-113"
+type = "AC"
+round_born = 1
+title = "test chấm AC-113: tests/e2e_ssh.cjs, tests/e2e_tu_noi.sh, tests/ssh_hanh_vi.test.cjs, tests/ssh_luu.py"
+scope = ["tests/e2e_ssh.cjs", "tests/e2e_tu_noi.sh", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_luu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-113 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-114"
+type = "AC"
+round_born = 1
+title = "test chấm AC-114: tests/ssh_giu.py, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/ssh_giu.py", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-114 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-115"
+type = "AC"
+round_born = 1
+title = "test chấm AC-115: tests/ui_kiem.py"
+scope = ["tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-115"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ui_kiem.py
+
+[[unit]]
+id = "AC-116"
+type = "AC"
+round_born = 1
+title = "test chấm AC-116: tests/ui_kiem.py"
+scope = ["tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-116"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ui_kiem.py
+
+[[unit]]
+id = "AC-117"
+type = "AC"
+round_born = 1
+title = "test chấm AC-117: tests/ssh_giu.py, tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_giu.py", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-117 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-118"
+type = "AC"
+round_born = 1
+title = "test chấm AC-118: tests/bang_lenh.test.cjs, tests/e2e_gon.cjs, tests/e2e_ssh.cjs, tests/ssh_trang.test.cjs …"
+scope = ["tests/bang_lenh.test.cjs", "tests/e2e_gon.cjs", "tests/e2e_ssh.cjs", "tests/ssh_trang.test.cjs", "tests/ui_kiem.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-118 ' tests/bang_lenh.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bang_lenh.test.cjs
+
+[[unit]]
+id = "AC-119"
+type = "AC"
+round_born = 1
+title = "test chấm AC-119: tests/cay.test.cjs, tests/ssh_giu.py"
+scope = ["tests/cay.test.cjs", "tests/ssh_giu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-119 ' tests/cay.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cay.test.cjs
+
+[[unit]]
+id = "AC-120"
+type = "AC"
+round_born = 1
+title = "test chấm AC-120: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-120 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-121"
+type = "AC"
+round_born = 1
+title = "test chấm AC-121: tests/e2e_b2_bam.cjs, tests/ssh_trang.test.cjs, tests/ui_kiem.py"
+scope = ["tests/e2e_b2_bam.cjs", "tests/ssh_trang.test.cjs", "tests/ui_kiem.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-121 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-122"
+type = "AC"
+round_born = 1
+title = "test chấm AC-122: tests/e2e_b2_bam.cjs, tests/ssh_trang.test.cjs, tests/ui_kiem.py"
+scope = ["tests/e2e_b2_bam.cjs", "tests/ssh_trang.test.cjs", "tests/ui_kiem.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-122 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-123"
+type = "AC"
+round_born = 1
+title = "test chấm AC-123: tests/e2e_b2_bam.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_b2_bam.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-123 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-124"
+type = "AC"
+round_born = 1
+title = "test chấm AC-124: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-124 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-125"
+type = "AC"
+round_born = 1
+title = "test chấm AC-125: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-125 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-126"
+type = "AC"
+round_born = 1
+title = "test chấm AC-126: tests/e2e_gon.cjs, tests/e2e_ssh.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_gon.cjs", "tests/e2e_ssh.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-126 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-127"
+type = "AC"
+round_born = 1
+title = "test chấm AC-127: tests/argo_trang.test.cjs, tests/cai_dat.py"
+scope = ["tests/argo_trang.test.cjs", "tests/cai_dat.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-127 ' tests/argo_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/argo_trang.test.cjs
+
+[[unit]]
+id = "AC-128"
+type = "AC"
+round_born = 1
+title = "test chấm AC-128: tests/bat_bien.py, tests/tach_cau.py, tests/tai_moc.py"
+scope = ["tests/bat_bien.py", "tests/tach_cau.py", "tests/tai_moc.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-128"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bat_bien.py
+
+[[unit]]
+id = "AC-129"
+type = "AC"
+round_born = 1
+title = "test chấm AC-129: tests/tach_fe.py, tests/tai_moc.py"
+scope = ["tests/tach_fe.py", "tests/tai_moc.py"]
+receipt_cmd = "python3 tests/tach_fe.py AC-129"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/tach_fe.py
+
+[[unit]]
+id = "AC-130"
+type = "AC"
+round_born = 1
+title = "test chấm AC-130: tests/e2e_ime_ngoai.cjs, tests/terminal_ime.test.cjs"
+scope = ["tests/e2e_ime_ngoai.cjs", "tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-130 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-131"
+type = "AC"
+round_born = 1
+title = "test chấm AC-131: tests/pty_cau.py"
+scope = ["tests/pty_cau.py"]
+receipt_cmd = "python3 tests/pty_cau.py AC-131"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/pty_cau.py
+
+[[unit]]
+id = "AC-132"
+type = "AC"
+round_born = 1
+title = "test chấm AC-132: tests/e2e_gon2.cjs, tests/e2e_pty_noi_lai.cjs, tests/pty_trang.test.cjs"
+scope = ["tests/e2e_gon2.cjs", "tests/e2e_pty_noi_lai.cjs", "tests/pty_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-132 ' tests/pty_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/pty_trang.test.cjs
+
+[[unit]]
+id = "AC-133"
+type = "AC"
+round_born = 1
+title = "test chấm AC-133: tests/terminal_ime.test.cjs"
+scope = ["tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-133 ' tests/terminal_ime.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/terminal_ime.test.cjs
+
+[[unit]]
+id = "AC-140"
+type = "AC"
+round_born = 1
+title = "test chấm AC-140: tests/ssh_hanh_vi.test.cjs, tests/ssh_su_kien.py"
+scope = ["tests/ssh_hanh_vi.test.cjs", "tests/ssh_su_kien.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-140 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-150"
+type = "AC"
+round_born = 1
+title = "test chấm AC-150: tests/e2e_b2_bam.cjs, tests/e2e_khung.cjs, tests/ssh_hanh_vi.test.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_b2_bam.cjs", "tests/e2e_khung.cjs", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-150 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-151"
+type = "AC"
+round_born = 1
+title = "test chấm AC-151: tests/e2e_b2_bam.cjs, tests/e2e_gon2.cjs, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/e2e_b2_bam.cjs", "tests/e2e_gon2.cjs", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-151 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-152"
+type = "AC"
+round_born = 1
+title = "test chấm AC-152: tests/e2e_b2_bam.cjs, tests/e2e_gon2.cjs, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/e2e_b2_bam.cjs", "tests/e2e_gon2.cjs", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-152 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-160"
+type = "AC"
+round_born = 1
+title = "test chấm AC-160: tests/ssh_trang.test.cjs"
+scope = ["tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-160 ' tests/ssh_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_trang.test.cjs
+
+[[unit]]
+id = "AC-170"
+type = "AC"
+round_born = 1
+title = "test chấm AC-170: tests/cong_cu_trang.test.cjs, tests/do_may.py, tests/e2e_cong_cu.cjs, tests/e2e_cong_cu.sh"
+scope = ["tests/cong_cu_trang.test.cjs", "tests/do_may.py", "tests/e2e_cong_cu.cjs", "tests/e2e_cong_cu.sh"]
+receipt_cmd = "node --test --test-name-pattern='^AC-170 ' tests/cong_cu_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cong_cu_trang.test.cjs
+
+[[unit]]
+id = "AC-171"
+type = "AC"
+round_born = 1
+title = "test chấm AC-171: tests/e2e_to_chuc.cjs, tests/e2e_to_chuc.sh, tests/to_chuc.py, tests/to_chuc_trang.test.cjs"
+scope = ["tests/e2e_to_chuc.cjs", "tests/e2e_to_chuc.sh", "tests/to_chuc.py", "tests/to_chuc_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-171 ' tests/to_chuc_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/to_chuc_trang.test.cjs
+
+[[unit]]
+id = "AC-180"
+type = "AC"
+round_born = 1
+title = "test chấm AC-180: tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-180 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-181"
+type = "AC"
+round_born = 1
+title = "test chấm AC-181: tests/tab_goi_y.test.cjs"
+scope = ["tests/tab_goi_y.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-181 ' tests/tab_goi_y.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/tab_goi_y.test.cjs
+
+[[unit]]
+id = "AC-182"
+type = "AC"
+round_born = 1
+title = "test chấm AC-182: tests/e2e_gon2.cjs, tests/ssh_giu.py, tests/ssh_hanh_vi.test.cjs, tests/ssh_trang.test.cjs"
+scope = ["tests/e2e_gon2.cjs", "tests/ssh_giu.py", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-182 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-183"
+type = "AC"
+round_born = 1
+title = "test chấm AC-183: tests/e2e_gon2.cjs, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/e2e_gon2.cjs", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-183 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-184"
+type = "AC"
+round_born = 1
+title = "test chấm AC-184: tests/e2e_cai_dat.cjs, tests/e2e_ma_nho.sh, tests/ma_nho.py, tests/ma_nho_trang.test.cjs"
+scope = ["tests/e2e_cai_dat.cjs", "tests/e2e_ma_nho.sh", "tests/ma_nho.py", "tests/ma_nho_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-184 ' tests/ma_nho_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ma_nho_trang.test.cjs
+
+[[unit]]
+id = "AC-185"
+type = "AC"
+round_born = 1
+title = "test chấm AC-185: tests/cong_cu_trang.test.cjs, tests/pty_mac_dinh.py, tests/pty_trang.test.cjs"
+scope = ["tests/cong_cu_trang.test.cjs", "tests/pty_mac_dinh.py", "tests/pty_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-185 ' tests/cong_cu_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cong_cu_trang.test.cjs
+
+[[unit]]
+id = "AC-186"
+type = "AC"
+round_born = 1
+title = "test chấm AC-186: tests/cua_so_tach.test.cjs, tests/e2e_tach.cjs, tests/phim.test.cjs, tests/pty_cau.py"
+scope = ["tests/cua_so_tach.test.cjs", "tests/e2e_tach.cjs", "tests/phim.test.cjs", "tests/pty_cau.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-186 ' tests/cua_so_tach.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cua_so_tach.test.cjs
+
+[[unit]]
+id = "AC-187"
+type = "AC"
+round_born = 1
+title = "test chấm AC-187: tests/cua_so_tach.test.cjs, tests/e2e_tach.cjs"
+scope = ["tests/cua_so_tach.test.cjs", "tests/e2e_tach.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-187 ' tests/cua_so_tach.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cua_so_tach.test.cjs
+
+[[unit]]
+id = "AC-188"
+type = "AC"
+round_born = 1
+title = "test chấm AC-188: tests/e2e_proto.cjs, tests/ssh_hanh_vi.test.cjs"
+scope = ["tests/e2e_proto.cjs", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-188 ' tests/ssh_hanh_vi.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/ssh_hanh_vi.test.cjs
+
+[[unit]]
+id = "AC-189"
+type = "AC"
+round_born = 1
+title = "test chấm AC-189: tests/cua_so_tach.test.cjs, tests/e2e_tach.cjs, tests/ssh_giu.py"
+scope = ["tests/cua_so_tach.test.cjs", "tests/e2e_tach.cjs", "tests/ssh_giu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-189 ' tests/cua_so_tach.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cua_so_tach.test.cjs
+
+[[unit]]
+id = "AC-190"
+type = "AC"
+round_born = 1
+title = "test chấm AC-190: tests/secret_trang.test.cjs, tests/sm_dien.py"
+scope = ["tests/secret_trang.test.cjs", "tests/sm_dien.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-190 ' tests/secret_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/secret_trang.test.cjs
+
+[[unit]]
+id = "AC-191"
+type = "AC"
+round_born = 1
+title = "test chấm AC-191: tests/e2e_tach.cjs, tests/xterm_cuon.test.cjs"
+scope = ["tests/e2e_tach.cjs", "tests/xterm_cuon.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-191 ' tests/xterm_cuon.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/xterm_cuon.test.cjs
+
+[[unit]]
+id = "AC-192"
+type = "AC"
+round_born = 1
+title = "test chấm AC-192: tests/e2e_unicode.cjs, tests/pty_trang.test.cjs"
+scope = ["tests/e2e_unicode.cjs", "tests/pty_trang.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-192 ' tests/pty_trang.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/pty_trang.test.cjs
+
+[[unit]]
+id = "AC-193"
+type = "AC"
+round_born = 1
+title = "test chấm AC-193: tests/cuon_nhan.test.cjs, tests/e2e_tach.cjs, tests/ssh_go_lai.py"
+scope = ["tests/cuon_nhan.test.cjs", "tests/e2e_tach.cjs", "tests/ssh_go_lai.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-193 ' tests/cuon_nhan.test.cjs"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/cuon_nhan.test.cjs
+
+[[unit]]
+id = "AD-1"
+type = "AD"
+round_born = 1
+title = "test chấm AD-1: tests/bat_bien.py"
+scope = ["tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AD-1"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bat_bien.py
+
+[[unit]]
+id = "AD-2"
+type = "AD"
+round_born = 1
+title = "test chấm AD-2: tests/bat_bien.py"
+scope = ["tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AD-2"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bat_bien.py
+
+[[unit]]
+id = "AD-3"
+type = "AD"
+round_born = 1
+title = "test chấm AD-3: tests/bat_bien.py"
+scope = ["tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AD-3"
+needs = ["machine"]
+touches = []
+# nguồn: test tests/bat_bien.py

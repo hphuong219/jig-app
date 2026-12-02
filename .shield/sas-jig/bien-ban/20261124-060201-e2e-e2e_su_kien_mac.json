@@ -1,0 +1,35 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_su_kien_mac.sh",
+ "sha_tep": "af1c9fd4f9c04b2e95e1f1dd5fe253bfb1d45cde203729354c1e151c10c57126",
+ "ma_nguon": "c22ba69bb6eaebd1",
+ "exit": 1,
+ "hong": [
+  "HONG AC-140 Hỏi định kỳ: không có EventSource thì trang chỉ hỏi /ssh/trang-thai",
+  "HONG AC-140 e2e: 6 ok, 1 HONG"
+ ],
+ "giay": 31.5,
+ "luc": "2026-11-24T06:02:01+0000",
+ "duoi": [
+  "ok   AC-140 SSE: Phiên srv nối xong xong",
+  "ok   AC-140 SSE: trang dùng luồng SSE (skSong), một luồng /ssh/su-kien 1",
+  "     SSE lần 1: 59 ms  (lai)",
+  "     SSE lần 2: 68 ms  (lai)",
+  "     SSE lần 3: 154 ms  (lai)",
+  "     SSE lần 4: 56 ms  (lai)",
+  "     SSE lần 5: 93 ms  (lai)",
+  "ok   AC-140 SSE: không có lỗi trang, không câu báo nào",
+  "ok   AC-140 SSE: cắt master 5 lần, lần nào trang cũng thấy đứt trong ≤ 1000 ms (SM-23) [59, 68, 154, 56, 93] ms, p50 68, max 154",
+  "ok   AC-140 Hỏi định kỳ: Phiên srv nối xong xong",
+  "HONG AC-140 Hỏi định kỳ: không có EventSource thì trang chỉ hỏi /ssh/trang-thai",
+  "     Hỏi định kỳ lần 1: 150 ms  (lai)",
+  "     Hỏi định kỳ lần 2: 57 ms  (lai)",
+  "     Hỏi định kỳ lần 3: 118 ms  (lai)",
+  "     Hỏi định kỳ lần 4: 139 ms  (lai)",
+  "     Hỏi định kỳ lần 5: 42 ms  (lai)",
+  "ok   AC-140 Hỏi định kỳ: không có lỗi trang, không câu báo nào",
+  "     so: SSE p50 68 ms max 154 ms · chỉ hỏi 2 s: thấy 5/5 lần đứt, [150, 57, 118, 139, 42] ms",
+  "HONG AC-140 e2e: 6 ok, 1 HONG",
+  "thoat=1"
+ ]
+}

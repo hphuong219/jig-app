@@ -1,0 +1,15 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-50.sh
+exit 0 · 15358 ms
+--- stdout ---
+ok   AC-50 bấm lại Host đang chọn (srv, lần 0) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 bấm lại Host đang chọn (srv, lần 1) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 bấm lại Host đang chọn (srv, lần 2) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 bấm lại Host đang chọn (srv, lần 3) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 bấm lại Host đang chọn (srv, lần 4) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 bấm lại Host đang chọn (srv, lần 5) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-50 srv2 không nhận chữ gõ cho srv
+GIU
+thoat=0
+
+--- stderr ---
+

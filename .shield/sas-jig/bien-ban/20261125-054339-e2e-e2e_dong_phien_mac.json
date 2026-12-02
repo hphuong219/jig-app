@@ -1,0 +1,23 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_dong_phien_mac.sh",
+ "sha_tep": "ded6fbb506d78af25ed4295881eb1b7baf4ce2914c37a889486b7a569c46deb6",
+ "ma_nguon": "3c0ab040421b293e",
+ "exit": 0,
+ "hong": [],
+ "giay": 5.4,
+ "luc": "2026-11-25T05:43:39+0000",
+ "duoi": [
+  "ok   AC-180 Phiên srv mở",
+  "ok   AC-180 hàng Phiên có nút ✕",
+  "ok   AC-180 × hiện khi chưa rê chuột, vùng bấm ≥ 28 px {\"x\":310,\"y\":88.46875,\"width\":28,\"height\":28}",
+  "ok   AC-180 × có aria-label Disconnect <Host>",
+  "ok   AC-180 Delete trên hàng mở hộp thoại Disconnect của đúng Host",
+  "ok   AC-180 Esc đóng hộp thoại, Phiên vẫn mở",
+  "ok   AC-180 bấm × mở hộp thoại",
+  "ok   AC-180 Enter trong hộp thoại ngắt đúng Host",
+  "ok   AC-180 không có lỗi JS trên trang []",
+  "XANH AC-180 e2e: 9 ok, 0 HONG",
+  "thoat=0"
+ ]
+}

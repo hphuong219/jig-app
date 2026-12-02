@@ -1,0 +1,17 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-69.sh
+exit 0 · 4862 ms
+--- stdout ---
+  chờ duyệt: {"build":[{"url":"http://127.0.0.1:8731/job/AEH/job/line/job/UAT/job/team/job/api-one/7/","so":7,"ai":"Dong Nghiep","image_tag":"abc12345","rc_tag":"v1.0.0-rc-1","hoi":"Approve promotion to UAT?","id":"Ap1","so_input":1,"co_tham_so":false,"env":"UAT","repo":"api-one","duoc":true,"gate":{"ok":true,"ly_do":""}},{"url":"http://127.0.0.1:8731/job/AEH/job/line/job/UAT/job/team/job/web-two/7/","so":7,"a
+ok   AC-69 danh sách chờ duyệt chỉ có build env cao hơn SIT, của project đang chọn; build có gate đạt thì mở duyệt
+ok   AC-69 sai mã: không POST tới Jenkins
+ok   AC-69 sai id bước duyệt: không POST
+ok   AC-69 build SIT không duyệt được ở đây, không POST
+ok   AC-69 build của project khác không duyệt được, không POST
+ok   AC-69 gate không đạt lúc POST: không POST
+ok   AC-69 đúng mã, gate còn đạt: POST đúng một lần cho đúng build
+ok   AC-69 build đã hết chờ thì không POST lần nữa
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12: 40708 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+
+--- stderr ---
+

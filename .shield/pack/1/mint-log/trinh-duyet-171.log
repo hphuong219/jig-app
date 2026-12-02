@@ -1,0 +1,21 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-74.sh
+exit 0 · 7199 ms
+--- stdout ---
+# AC-74 cd CONG=8751 2026-11-19 14:07:18 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-74 Mỗi repo một hàng theo env của project
+ok   AC-74 Hiện health và tag đang chạy
+ok   AC-74 Hiện OutOfSync
+ok   AC-74 Hiện Degraded, env không có app ghi gạch
+ok   AC-74 Không lẫn app của project khác
+ok   AC-74 Tổng theo trạng thái
+ok   AC-74 Tab Argo không có nút ghi
+ok   AC-74 App mở đúng trang Argo
+ok   AC-74 Jig không gửi lệnh nào khác GET tới Argo trong cả luồng
+ok   AC-74 chưa đăng nhập Argo thì tab Argo báo Sign in to Argo, không bảng trống im lặng
+ok   AC-74 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0
+
+--- stderr ---
+

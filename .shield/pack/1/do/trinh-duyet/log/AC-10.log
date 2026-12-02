@@ -1,0 +1,24 @@
+ok   AC-10 lnx: tệp bị xoá báo đúng lý do File no longer on the Host
+ok   AC-10 lnx: không báo thiếu quyền
+ok   AC-10 lnx: chữ đang sửa còn nguyên
+ok   AC-10 lnx: có nút Recreate
+ok   AC-10 lnx: tạo lại có đủ chữ Saved 14:18
+ok   AC-10 lnx: tạo lại xong trạng thái đã lưu, nút Recreate ẩn Saved 14:18
+ok   AC-10 lnx: lưu tiếp sau khi tạo lại Saved 14:18
+ok   AC-10 lnx: tệp đã có lại thì Recreate không ghi đè ban-khac
+ok   AC-10 lnx: báo đổi trên Host, chữ còn Changed on the Host
+ok   AC-10 lnx: thư mục mất vẫn báo tệp mất File no longer on the Host
+ok   AC-10 lnx: tạo lại khi thư mục mất báo dễ hiểu, chữ còn Could not recreate the file. Its folder may have been deleted.
+ok   AC-10 srv: tệp bị xoá báo đúng lý do File no longer on the Host
+ok   AC-10 srv: không báo thiếu quyền
+ok   AC-10 srv: chữ đang sửa còn nguyên
+ok   AC-10 srv: có nút Recreate
+ok   AC-10 srv: tạo lại có đủ chữ Saved 14:18
+ok   AC-10 srv: tạo lại xong trạng thái đã lưu, nút Recreate ẩn Saved 14:18
+ok   AC-10 srv: lưu tiếp sau khi tạo lại Saved 14:19
+ok   AC-10 srv: tệp đã có lại thì Recreate không ghi đè ban-khac
+ok   AC-10 srv: báo đổi trên Host, chữ còn Changed on the Host
+ok   AC-10 srv: thư mục mất vẫn báo tệp mất File no longer on the Host
+ok   AC-10 srv: tạo lại khi thư mục mất báo dễ hiểu, chữ còn Could not recreate the file. Its folder may have been deleted.
+GIU
+rc=0 07:19:10

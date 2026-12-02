@@ -1,0 +1,10 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-11
+exit 0 · 55 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-cc4eb5.log
+ok   AC-11 lệnh ssh của mỗi tab có ServerAliveInterval và ServerAliveCountMax
+ok   AC-11 cắt kết nối: mỗi tab (2 tab) một dấu đứt dut-… theo pane
+ok   AC-11 trang báo đứt hay đang nối lại (không còn Connected)
+
+--- stderr ---
+

@@ -1,0 +1,6 @@
+{
+ "css": [],
+ "global": [
+  "man/jenkins/trang/jenkins.js|jigBuildDo"
+ ]
+}

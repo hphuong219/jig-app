@@ -1,0 +1,11 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-58
+exit 0 · 21 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-220e16.log
+ok   AC-58 đổi theme hệ thống sáng → tối: màu nền terminal đổi theo
+ok   AC-58 theme sáng thì terminal sáng, theme tối thì terminal tối
+ok   AC-58 đổi theme không mất Phiên, chữ cũ còn
+ok   AC-58 xterm không chừa cột cho thanh cuộn: phần thừa bên phải dưới hai ô chữ
+
+--- stderr ---
+

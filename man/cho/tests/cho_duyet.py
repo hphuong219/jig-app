@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""cho_duyet.py — cầu của màn Waiting Midnight (PRD Jig Midnight FR-175 đến FR-178; AC-268, AC-269, AC-270, AC-271):
+- nguon/jenkins/waiting_read.py với skill Jenkins giả hai cụm: env có Approval (PT, UAT, PREPROD; không SIT), PREPROD theo PREPROD uses đọc cụm PROD bằng
+  client PROD, Not set khi chưa có địa chỉ PROD, stage và lúc dừng ở Approval (wfapi), ai đã duyệt hay từ chối (xu-ly);
+- man/cho/cau/board.py: gom Project, đệm theo nguồn (Jenkins 25 giây, GitLab theo chu kỳ, Refresh đọc lại), lỗi thành «?» kèm lần đọc được;
+- man/cho/cau/approve.answer_waiting: Approve, Reject theo lô qua /duyet/nhieu (server kiểm mã), lý do ≥ 3 ký tự, gõ env ở PREPROD/PROD, 1 đến 20 mục,
+  mục cùng env, build rời hàng chờ giữa lúc mở hộp, build có tham số, phiên PROD, không chặn theo gate;
+- man/cho/cau/mr.py: Approve MR không hỏi mã, đúng sha; Merge không gõ nhánh (D-16), nhánh đích đổi thì không gửi (D-32), lý do khoá.
+
+    python3 man/cho/tests/cho_duyet.py
+
+Không mạng: HOME, DEVOPS_TOOL_HOME ở thư mục tạm; skill Jenkins là tệp giả; cầu gọi runner.run và waiting_src.read giả.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+G = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(G))
+T = Path(tempfile.mkdtemp(prefix="jig-choduyet-"))
+os.environ.update(JIG_SECURITY_BIN=str(G / "tests/fake_security.py"), JIG_KEYCHAIN=str(T / "jig.keychain"))
+os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"))
+os.environ.pop("JIG_DU_AN", None)
+(T / "goc").mkdir()
+KHAC = {"ma": "khac", "ten": "Other", "sm_tag": "khac", "envs": ["SIT", "PT", "UAT", "PREPROD"], "gitlab_nhom": "g/khac", "repos": {"svc": {"nhom": "n", "jenkins": "O/{env}/svc", "gitlab": "g/khac/svc"}}}
+(T / "goc/du-an.json").write_text(json.dumps({"dang": "khac", "ds": [KHAC], "ghi_de": {}}), encoding="utf-8")
+sai = 0
+
+
+def check(ma: str, ten: str, ok: bool, them="") -> None:
+    global sai
+    print(("ok   " if ok else "HONG ") + ma + " " + ten + (" " + json.dumps(them, ensure_ascii=False, default=str)[:700] if not ok else ""))
+    sai += not ok
+
+
+# ── 1. waiting_read.py với skill giả hai cụm (AC-268, FR-176 thời gian chờ, FR-177 xu-ly) ──
+SK = T / "goc/.skills/jenkins/scripts"
+SK.mkdir(parents=True)
+(SK / "jenkins.py").write_text('''
+import os
+class HttpError(Exception):
+    def __init__(self, code, url="", body=""): self.code, self.url, self.body = code, url, body
+def findjobs(*a): return []
+def glproj(gl, repo): return [repo]
+def cfg_url(k): return os.environ.get(k, "")
+def enc(s): return s
+NP, PR = "https://jk", "https://jkp"
+J = lambda base, e, so: f"{base}/job/O/job/{e}/job/svc/{so}/"
+RUN = {NP: [J(NP, "SIT", 1), J(NP, "PT", 2), J(NP, "UAT", 3), J(NP, "UAT", 4), J(NP, "UAT", 5), "https://jk/job/X/job/UAT/job/la/9/"], PR: [J(PR, "PREPROD", 7)]}
+DONE = {J(NP, "UAT", 30): [{"_class": "org.jenkinsci.plugins.workflow.support.steps.input.ApproverAction", "userId": "huypq", "userName": "Huy Pham"}],
+        J(NP, "UAT", 31): [{"_class": "jenkins.model.InterruptedBuildAction", "causes": [{"_class": "org.jenkinsci.plugins.workflow.support.steps.input.Rejection", "userId": "thutt", "userName": "Thu Tran"}]}],
+        J(NP, "UAT", 32): []}
+class Jenkins:
+    def __init__(self, kind="nonprod"):
+        self.kind = kind
+        self.url = PR if kind == "prod" else NP
+    def get(self, u, tree=None):
+        if u.endswith("/me/api/json"): return {"id": "phuong", "fullName": "Phuong L"}
+        if u.endswith("/wfapi/describe"):
+            return {"stages": [{"name": "Checkout", "status": "SUCCESS"}, {"name": "Build", "status": "SUCCESS"}, {"name": "Approval", "status": "PAUSED_PENDING_INPUT",
+                                "startTimeMillis": 1000000, "durationMillis": 600000, "pauseDurationMillis": 540000}]}
+        so = int(u.rstrip("/").split("/")[-3]) if u.endswith("api/json") else 0
+        b = u[: -len("api/json")]
+        if b in DONE: return {"building": b.endswith("/30/"), "result": None if b.endswith("/30/") else "ABORTED", "actions": DONE[b]}
+        return {"number": so, "timestamp": 900000, "actions": [{"parameters": [{"name": "RC_TAG", "value": "v1.0.%d" % so}]}, {"causes": [{"userId": "lan", "userName": "Lan Nguyen"}]}]}
+def running(jk): return RUN[jk.url]
+def inputs(jk, b):
+    if b in DONE: return []
+    if b.endswith("/4/"): return [{"id": "Ap4", "message": "Deploy?", "inputs": [{"name": "X"}]}]
+    return [{"id": "Ap" + b.rstrip("/").split("/")[-1], "message": "Deploy?"}]
+def who(info): return "x"
+def param(info, k):
+    for a in info.get("actions") or []:
+        for p in a.get("parameters") or []:
+            if p.get("name") == k: return p.get("value")
+    return None
+def main(): print("OK")
+''', encoding="utf-8")
+ENV2 = {**os.environ, "JIG_DU_AN": "khac", "JIG_SKILLS": str(T / "goc/.skills"), "JENKINS_NONPROD_URL": "https://jk", "JENKINS_URL": "https://jk", "JENKINS_PROD_URL": "https://jkp",
+        "JIG_PREPROD_USES": "prod", "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def wr(*a, **env):
+    r = subprocess.run([sys.executable, str(G / "nguon/jenkins/waiting_read.py"), *a], cwd=G, capture_output=True, text=True, timeout=60, env={**ENV2, **env})
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return {"_out": r.stdout[-800:], "_err": r.stderr[-800:]}
+
+
+k = wr("doc", "jenkins")
+envs = [(b["env"], b["so"], b["cum"]) for b in k.get("build", [])]
+check("AC-268", "env có Approval của Project: PT, UAT, PREPROD (không SIT, M-W7: PT có); build SIT và build ngoài Project không vào",
+      k.get("envs") == ["PT", "UAT", "PREPROD"] and sorted(e for e, _, _ in envs) == ["PREPROD", "PT", "UAT", "UAT", "UAT"] and all(s != 1 for _, s, _ in envs), k)
+check("AC-268", "PREPROD theo PREPROD uses = prod: đọc ở cụm PROD (địa chỉ PROD), env khác ở NON-PROD", ("PREPROD", 7, "prod") in envs and ("UAT", 3, "nonprod") in envs, envs)
+b3 = next((b for b in k.get("build", []) if b["so"] == 3), {})
+check("AC-269", "thời gian chờ tính từ lúc dừng ở Approval (wfapi: đầu stage + phần chạy trước khi dừng), không từ lúc build bắt đầu",
+      b3.get("cho_tu") == 1000000 + 60000 and b3.get("luc") == 900000, b3)
+check("AC-269", "stage thật của wfapi thành bước stepper (M-J1); tag, người chạy, id input", [s["tt"] for s in b3.get("stage", [])] == ["done", "done", "wait"]
+      and b3.get("tag") == "v1.0.3" and b3.get("ai") == "Lan Nguyen" and b3.get("id") == "Ap3" and b3.get("duoc") is True, b3)
+b4 = next((b for b in k.get("build", []) if b["so"] == 4), {})
+check("AC-269", "build có ô tham số: duoc false (trang ghi Answer in Jenkins)", b4.get("duoc") is False and b4.get("co_tham_so") is True, b4)
+k2 = wr("doc", "jenkins", JENKINS_PROD_URL="")
+check("AC-268", "Jenkins PROD chưa đặt địa chỉ: PREPROD vào chua_dat (Not set), không đọc PREPROD bằng địa chỉ nonprod; NON-PROD vẫn đọc",
+      k2.get("chua_dat") == ["PREPROD"] and all(b["env"] != "PREPROD" for b in k2.get("build", [])) and len(k2.get("build", [])) == 4 and not k2.get("loi"), k2)
+k3 = wr("doc", "jenkins", JIG_PREPROD_USES="nonprod")
+check("AC-268", "PREPROD uses = nonprod: không đọc cụm PROD", all(b["cum"] == "nonprod" for b in k3.get("build", [])) and not k3.get("chua_dat"), k3)
+x = wr("xu-ly", "https://jk/job/O/job/UAT/job/svc/30/", "https://jk/job/O/job/UAT/job/svc/31/", "https://jk/job/O/job/UAT/job/svc/32/", "https://jk/job/O/job/UAT/job/svc/3/", "https://khac/1/").get("xu_ly", {})
+check("AC-270", "xu-ly: ApproverAction là approved kèm tên; Rejection là rejected kèm tên; không ghi tên thì ai rỗng; còn chờ hay ngoài Project thì kq rỗng",
+      x.get("https://jk/job/O/job/UAT/job/svc/30/") == {"kq": "approved", "ai": "Huy Pham"} and x.get("https://jk/job/O/job/UAT/job/svc/31/") == {"kq": "rejected", "ai": "Thu Tran"}
+      and x.get("https://jk/job/O/job/UAT/job/svc/32/") == {"kq": "rejected", "ai": ""} and x.get("https://jk/job/O/job/UAT/job/svc/3/") == {"kq": "", "ai": ""}
+      and x.get("https://khac/1/") == {"kq": "", "ai": ""}, x)
+g = subprocess.run([sys.executable, "-c", """
+import json, sys
+sys.argv = ['x']
+sys.path.insert(0, 'nguon/jenkins')
+import waiting_read as R
+class GL:
+    def get(self, path):
+        assert path == 'projects/1/merge_requests/7/discussions?per_page=100', path
+        return [{'notes': [{'resolvable': True, 'resolved': False}]}, {'notes': [{'resolvable': True, 'resolved': True}]}, {'notes': [{'resolvable': False}]}, {'notes': [{'resolvable': True, 'resolved': False}]}]
+R.J.GitLab = GL
+R.K.mr_read = lambda: {'mr': [dict(pid=1, iid=1, repo='svc', sha='a', duoc=True), dict(pid=1, iid=7, sha='b', duoc=True, gop='discussions_not_resolved'), dict(pid=1, iid=2, nhap=True, duoc=True), dict(pid=1, iid=3, da_duyet=True, duoc=True),
+    dict(pid=1, iid=4, duoc=False), dict(pid=1, iid=5, duoc=None), dict(pid=1, iid=6, duoc=True, loi=403)], 'nhom': 'g/khac', 'loi_repo': {'web': 403}}
+print(json.dumps(R.read('gitlab')))
+"""], cwd=G, capture_output=True, text=True, timeout=60, env=ENV2)
+try:
+    gk = json.loads(g.stdout.strip().splitlines()[-1])
+except (IndexError, ValueError):
+    gk = {"_err": g.stderr[-600:]}
+check("AC-271", "MR cần tôi: không nháp, tôi chưa duyệt, GitLab cho duyệt (user_can_approve); MR tôi đã duyệt riêng ở mr_da; nhóm GitLab; repo đọc lỗi vào mot_phan; số thread chưa giải quyết khi GitLab báo discussions_not_resolved",
+      [m["iid"] for m in gk.get("mr", [])] == [1, 7] and [m.get("threads") for m in gk.get("mr", [])] == [None, 2] and [m["iid"] for m in gk.get("mr_da", [])] == [3] and gk.get("nhom") == "g/khac" and gk.get("mot_phan") == {"gitlab": ["web"]}, gk)
+
+# ── 2. cầu: board, approve, mr với runner, waiting_src giả ──
+os.environ["JIG_SKILLS"] = str(T / "goc/.skills")
+import du_an  # noqa: E402
+
+from cau import confirm, routes, runner  # noqa: E402
+from man.cho import cau as M  # noqa: E402
+from man.cho.cau import approve, board, mr, waiting  # noqa: E402
+from nguon.jenkins import waiting_src  # noqa: E402
+
+goi, doc_goi = [], []
+B = lambda so, env="UAT", **o: {"url": f"https://jk/job/O/job/{env}/job/svc/{so}/", "id": f"Ap{so}", "env": env, "repo": "svc", "so": so, "rc_tag": "v1", "image_tag": "", "duoc": True, **o}
+NOW = [1_000_000.0]
+board.time = types.SimpleNamespace(time=lambda: NOW[0], strftime=time.strftime, localtime=time.localtime)
+ngoai_new = []
+waiting.outside_start = lambda rest, new: ngoai_new.append(new) or {}
+waiting.outside_view = lambda rest, f: {"ds": [], "dem": 0, "loi": [], "dang_doc": []}
+DAP = {}
+
+
+def fake_read(project, which="all"):
+    doc_goi.append((project, which))
+    k = DAP.get(project) or {"du_an": project, "envs": [], "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {}, "chua_dat": []}
+    return {**k, "rc": 0}
+
+
+waiting_src.read = fake_read
+
+
+def fake_run(*a, limit=0, project=""):
+    goi.append(a)
+    return 0, "OK"
+
+
+runner.run = fake_run
+DAP["khac"] = {"du_an": "khac", "envs": ["PT", "UAT", "PREPROD"], "build": [B(3), B(4, duoc=False), B(7, "PREPROD")], "mr": [{"pid": 1, "iid": 1, "repo": "svc", "luc": "2026-11-30T01:00:00Z"}],
+               "mr_da": [], "nhom": "g/khac", "loi": {}, "mot_phan": {}, "chua_dat": []}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-267", "board: build, MR, env có Approval, nhóm GitLab của workspace; số = build chờ + MR cần tôi",
+      [b["so"] for b in v["build"]] == [3, 4, 7] and v["envs"] == ["PT", "UAT", "PREPROD"] and v["nhom"] == ["g/khac"] and v["dem"] == 4 and all(b["du_an"] == "khac" for b in v["build"]), v)
+n0 = len(doc_goi)
+with du_an.scope("khac"):
+    board.view()
+check("AC-270", "trong 25 giây không đọc lại", len(doc_goi) == n0, doc_goi)
+NOW[0] += 26
+with du_an.scope("khac"):
+    board.view()
+check("AC-270", "sau 25 giây (trang đọc mỗi 30 giây): chỉ đọc lại Jenkins, GitLab theo chu kỳ", [w for p, w in doc_goi[n0:] if p == "khac"] == ["jenkins"], doc_goi[n0:])
+NOW[0] += 6
+n1 = len(doc_goi)
+with du_an.scope("khac"):
+    board.view(True)
+check("AC-270", "Refresh: đọc lại cả Jenkins và GitLab", [w for p, w in doc_goi[n1:] if p == "khac"] == ["all"], doc_goi[n1:])
+check("AC-270", "Refresh: phần ngoài workspace cũng đọc lại (new truyền xuống), đọc thường thì không", ngoai_new[-1] is True and ngoai_new[0] is False, ngoai_new)
+board.cache.clear()
+DAP["khac"] = {**DAP["khac"], "loi": {"gitlab": "JIG_LOI het_han 401"}}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-267", "nguồn lỗi: số là «?», dòng lỗi nêu nguồn và Project; nguồn kia vẫn có mục", v["dem"] == "?" and v["loi"][0]["nguon"] == "GitLab" and v["loi"][0]["kieu"] == "het_han"
+      and len(v["build"]) == 3, v["loi"])
+DAP["khac"] = {**DAP["khac"], "loi": {}}
+board.cache.clear()
+
+# answer_waiting (AC-269): đi qua /duyet/nhieu (server kiểm mã), tham số theo hanh_dong
+check("AC-269", "POST /duyet/nhieu và bí danh /cho/duyet/nhieu: server kiểm mã (confirm.CODE); thân có hanh_dong thì vào answer_waiting, không thì approved_many 1.22",
+      confirm.CODE.get("/duyet/nhieu") == "always" and routes.canonical("/cho/duyet/nhieu") == "/duyet/nhieu" and "approve.answer_waiting(" in (G / "man/cho/cau/__init__.py").read_text()
+      and M.SCOPE[("POST", "/duyet/nhieu")] == "project_post" and M.SCOPE[("GET", "/cho/doc")] == "project_get", M.SCOPE)
+lam = []
+send_real = approve.send_answer
+approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
+u = lambda *ns, env="UAT": [{"url": f"https://jk/job/O/job/{env}/job/svc/{n}/", "id": f"Ap{n}"} for n in ns]
+with du_an.scope("khac"):
+    r_ok = approve.answer_waiting(u(3, 3), "proceed", "UAT", "", {})
+    r_rej_short = approve.answer_waiting(u(3), "abort", "UAT", " ab ", {})
+    r_rej = approve.answer_waiting(u(3), "abort", "uat", "wrong tag", {})
+    r_many = approve.answer_waiting(u(*range(10, 31)), "proceed", "UAT", "", {})
+    r_none = approve.answer_waiting([], "proceed", "UAT", "", {})
+    r_type = approve.answer_waiting(u(7, env="PREPROD"), "proceed", "PREPROD", "", {"xac_nhan": "UAT"})
+    r_typed = approve.answer_waiting(u(7, env="PREPROD"), "proceed", "PREPROD", "", {"xac_nhan": "preprod"})
+    r_env = approve.answer_waiting(u(7, env="PREPROD"), "proceed", "UAT", "", {})
+    r_gone = approve.answer_waiting(u(3, 99), "proceed", "UAT", "", {})
+    r_param = approve.answer_waiting(u(4), "proceed", "UAT", "", {})
+check("AC-269", "Approve lô: trùng chỉ gửi một, mỗi mục một kết quả; không chặn theo gate (Q-M3)", r_ok.get("kq") and len(r_ok["kq"]) == 1 and r_ok["kq"][0]["ok"] and (3, "proceed", "") in lam, [r_ok, lam])
+check("AC-269", "Reject: lý do bắt buộc ≥ 3 ký tự (M-W2), không gửi gì khi thiếu; có lý do thì gửi abort kèm lý do", r_rej_short.get("giu") and "reason" in r_rej_short["loi"]
+      and r_rej.get("kq", [{}])[0].get("ok") and (3, "abort", "wrong tag") in lam and not any(x[2] == "ab" for x in lam), [r_rej_short, r_rej])
+check("AC-269", "1 đến 20 mục (M-W4)", "between 1 and 20" in r_many.get("loi", "") and "between 1 and 20" in r_none.get("loi", ""), [r_many, r_none])
+check("AC-269", "PREPROD: phải gõ đúng tên env (so chữ hoa, cầu kiểm dù trang gửi thẳng); gõ đúng thì gửi", r_type.get("can_go_env") == "PREPROD" and r_typed.get("kq", [{}])[0].get("ok"), [r_type, r_typed])
+check("AC-269", "mục khác env đang chọn: không gửi; build rời hàng chờ giữa lúc mở hộp: báo riêng, mục khác vẫn đi; build có tham số: Open it in Jenkins",
+      "not UAT" in r_env["kq"][0]["loi"] and [x.get("ok") for x in r_gone["kq"]] == [True, None] and "no longer waiting" in r_gone["kq"][1]["loi"] and "Open it in Jenkins" in r_param["kq"][0]["loi"],
+      [r_env, r_gone, r_param])
+approve.prod_session.gate = lambda env: {"loi": "PROD needs a PROD session.", "can_phien_prod": True} if env == "PROD" else None
+n_lam = len(lam)
+with du_an.scope("khac"):
+    r_prod = approve.answer_waiting(u(8, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+check("AC-269", "PROD cần phiên PROD: từ chối trước khi đọc hay gửi", r_prod.get("can_phien_prod") and len(lam) == n_lam, r_prod)
+approve.send_answer = send_real
+goi.clear()
+with du_an.scope("khac"):
+    s = approve.send_answer(B(3), "abort", "wrong tag")
+check("AC-269", "gửi Jenkins: answer <url> abort --input-id <id> --yes; Activity ghi lý do", s == {"ok": True} and goi == [("answer", B(3)["url"], "abort", "--input-id", "Ap3", "--yes")]
+      and "wrong tag" in (T / "tt.jsonl").read_text(encoding="utf-8"), [s, goi])
+
+# MR (AC-271)
+MRS = lambda **o: {"mr": [{"pid": 7, "iid": 3, "repo": "api", "sha": "abc", "nhap": False, "da_duyet": False, "duoc": True, "xung_dot": False, "quyen_gop": True, "gop": "mergeable",
+                           "nguon": "f", "dich": "main", "url": "", "can": 2, "nguoi_duyet": ["Ha"], **o}]}
+mr.gl.mr_list = lambda new=False: MRS()
+goi.clear()
+with du_an.scope("khac"):
+    a1 = mr.approve([{"pid": 7, "iid": 3, "sha": "abc"}])
+    a2 = mr.approve([{"pid": 7, "iid": 3, "sha": "cu"}])
+    a3 = mr.approve([{"pid": 7, "iid": i, "sha": "a"} for i in range(21)])
+check("AC-271", "Approve MR: không hỏi mã (Q-M2), đúng sha mới gửi, tối đa 20", a1["kq"][0].get("ok") and "New commits" in a2["kq"][0]["loi"] and "between 1 and 20" in a3["loi"]
+      and goi == [("mr-duyet", "7", "3", "abc")] and "/cho/mr/duyet" not in confirm.CODE, [a1, a2, goi])
+mr.gl.mr_list = lambda new=False: MRS(gop="discussions_not_resolved")
+goi.clear()
+with du_an.scope("khac"):
+    m1 = mr.merge(7, 3, "abc", "dev")
+    m2 = mr.merge(7, 3, "abc", "main")
+mr.gl.mr_list = lambda new=False: MRS()
+with du_an.scope("khac"):
+    m3 = mr.merge(7, 3, "abc", "main")
+check("AC-271", "Merge (D-16, không gõ nhánh): nhánh đích đổi so với hộp đã hiện thì không gửi; GitLab chưa cho merge thì nêu lý do, không gửi; đủ điều kiện thì gửi mr-gop đúng sha",
+      "target branch is now main" in m1.get("loi", "") and not m1.get("giu") and "unresolved threads" in m2.get("loi", "") and m3.get("ok") and goi == [("mr-gop", "7", "3", "abc")], [m1, m2, m3, goi])
+shutil.rmtree(T, ignore_errors=True)
+print("XANH" if not sai else f"HONG {sai}")
+sys.exit(1 if sai else 0)

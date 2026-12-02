@@ -1,0 +1,25 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_cong.sh",
+ "sha_tep": "47e8cd80544dfd7db935a6ae742ff613591097ac759dc3755bdb060550a939b8",
+ "ma_nguon": "eb72d4a51aabc34c",
+ "exit": 0,
+ "hong": [],
+ "giay": 1.8,
+ "luc": "2026-11-24T06:38:01+0000",
+ "duoi": [
+  "ok   AC-81 local forward thật: cổng trên Mac tới dịch vụ phía Host",
+  "ok   AC-81 (AC-96) dò cổng nghe thật trên Host: thấy dịch vụ, biết đã forward tới cổng Mac nào",
+  "ok   AC-81 remote forward thật: cổng trên Host tới dịch vụ phía Mac",
+  "ok   AC-81 không thêm kết nối ssh nào ngoài master",
+  "ok   AC-81 tunnel chỉ nghe 127.0.0.1",
+  "ok   AC-81 trùng cổng bị chặn",
+  "ok   AC-81 cổng Host đang bận thì báo rõ",
+  "ok   AC-81 đóng tunnel thì cổng thôi nhận",
+  "ok   AC-81 mất master thì tunnel báo đã đóng",
+  "ok   AC-81 chưa có master thì mở lại báo rõ",
+  "ok   AC-81 có master mới thì mở lại được",
+  "ok   AC-81 Phiên tắt thì mọi tunnel tắt",
+  "Warning: Permanently added '[127.0.0.1]:37675' (ED25519) to the list of known hosts."
+ ]
+}

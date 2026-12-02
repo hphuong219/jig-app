@@ -1,0 +1,17 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_khong_gian.sh",
+ "sha_tep": "710e31e1e8179bc9878748ae5fa8060a92d159e9f204c7e5cde4e495cc23e9b8",
+ "ma_nguon": "871f1c2d30504685",
+ "exit": 1,
+ "hong": [],
+ "giay": 0.8,
+ "luc": "2026-11-18T05:29:59+0000",
+ "duoi": [
+  "Traceback (most recent call last):",
+  "  File \"<stdin>\", line 31, in <module>",
+  "  File \"/Users/phuong/cfm-devops-console/devops_cau.py\", line 51, in __getattr__",
+  "    raise AttributeError(f\"module devops_cau has no attribute {name!r}\") from None",
+  "AttributeError: module devops_cau has no attribute 'ghi_json_dk'"
+ ]
+}

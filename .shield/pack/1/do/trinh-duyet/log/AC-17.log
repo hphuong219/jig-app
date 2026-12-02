@@ -1,0 +1,25 @@
+ok   AC-17 đường dẫn không có: không có chuỗi thô
+ok   AC-17 đường dẫn không có: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files ↑ ↻ ⇪ Show hidden files This path does not exist on the Host. lnxthu@12
+ok   AC-17 thư mục không có quyền: không có chuỗi thô
+ok   AC-17 thư mục không có quyền: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files ↑ ↻ ⇪ Show hidden files You do not have permission to do this on the Ho
+ok   AC-17 thư mục khoá: không có chuỗi thô
+ok   AC-17 thư mục khoá: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files ↑ ↻ ⇪ Show hidden files You do not have permission to do this on the Ho
+ok   AC-17 đường dẫn đi xuyên tệp: không có chuỗi thô
+ok   AC-17 đường dẫn đi xuyên tệp: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files ↑ ↻ ⇪ Show hidden files This path does not exist on the Host. lnxthu@12
+ok   AC-17 tệp không có quyền đọc: không có chuỗi thô
+ok   AC-17 tệp không có quyền đọc: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 90 items ↑ ↻ ⇪ Show hidden files alternatives/ ↓ apt/ ↓ binfmt.d/ ↓ cro
+ok   AC-17 lưu khi mất quyền ghi: không có chuỗi thô
+ok   AC-17 lưu khi mất quyền ghi: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 5 items ↑ ↻ ⇪ Show hidden files chi-doc/ ↓ khoa/ ↓ mat/ ↓ a.conf ↓ b.co
+ok   AC-17 tải lên thư mục chỉ đọc: không có chuỗi thô
+ok   AC-17 tải lên thư mục chỉ đọc: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 1 item ↑ ↻ ⇪ Show hidden files c.conf ↓ trinh-duyet-hunter.AC-17.txt Yo
+ok   AC-17 tải về tệp đã mất: không có chuỗi thô
+ok   AC-17 tải về tệp đã mất: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 5 items ↑ ↻ ⇪ Show hidden files chi-doc/ ↓ khoa/ ↓ mat/ ↓ a.conf ↓ b.co
+ok   AC-17 Cmd+P ở thư mục đã mất: không có chuỗi thô
+ok   AC-17 Cmd+P ở thư mục đã mất: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 0 items ↑ ↻ ⇪ Show hidden files This folder is empty. Could not read th
+ok   AC-17 Cmd+Shift+F ở thư mục đã mất: không có chuỗi thô
+ok   AC-17 Cmd+Shift+F ở thư mục đã mất: có câu dễ đọc Trigger Jenkins Fetch Secrets SSH 1 › Open lnx 3h59 Other Hosts srv srv2 Files 0 items ↑ ↻ ⇪ Show hidden files This folder is empty. Could not read th
+ok   AC-17 Host không phải Linux: không có chuỗi thô This Host is not Linux, so Jig cannot read the terminal folder.
+ok   AC-17 Host không vào được: không có chuỗi thô 3h59 Other Hosts srv2 Files ↑ ↻ ⇪ Show hidden files Finish logging in at the terminal first, or the connection was lost.
+  câu báo: › Open lnx 3h59 srv 3h59 Other Hosts srv2 Files ↑ ↻ ⇪ Show hidden files Finish logging in at the terminal first, or the connection was lost.
+GIU
+rc=0 07:27:39

@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_cai_dat.sh
+exit 1 · 188516 ms
+--- stdout ---
+ok   AC-80 chỉ xin Keychain một lần
+ok   AC-82 trước khi đặt lại, mã đang đặt
+ok   AC-82 gọi thẳng không kèm khoá của app thì không đặt lại được
+ok   AC-82 huỷ Touch ID thì mã giữ nguyên, không báo lỗi
+ok   AC-82 xác nhận xong thì mã được xoá, Setup cho đặt mã mới 
+--- tep trong HOME gia
+600 ~/Library/Application Support/Jig/devops/devops.env
+600 ~/.aws/config
+so dong devops.env: 14
+[sso-session aeh]
+sso_start_url =…
+sso_region =…
+sso_registration_scopes =…
+
+[profile aeh-non-prod]
+sso_session =…
+sso_account_id =…
+sso_role_name =…
+region =…
+output =…
+OK khong co value trong nhat ky
+"GET /cai-dat/trang-thai HTTP/1.1" 200 -
+"POST /cai-dat/ma/dat-lai HTTP/1.1" 200 -
+"GET /cai-dat/trang-thai HTTP/1.1" 200 -
+tests/e2e_cai_dat.sh: line 9: 84099 Terminated: 15          /opt/homebrew/bin/python3 "$D/tests/e2e_cai_dat_gia.py"
+✗ e2e tests/e2e_cai_dat.sh exit 1 trong 187.8s · biên bản .shield/sas-jig/bien-ban/20261119-064502-e2e-e2e_cai_dat.json
+
+--- stderr ---
+

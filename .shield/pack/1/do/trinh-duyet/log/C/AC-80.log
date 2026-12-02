@@ -1,0 +1,10 @@
+# AC-80 cd CONG=8751 2026-11-19 14:08:53 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-80 AC-80 từ chối Keychain thì báo rõ, không lưu gì
+ok   AC-80 AC-80 cầu nhận token từ hồ sơ Chrome 
+ok   AC-80 AC-80 mở tab qua /auth/login của Argo, không qua localhost:8085
+ok   AC-80 AC-80 đúng token của hồ sơ máy đang chọn: bỏ qua hồ sơ khác, cookie hết hạn và host khác, ghép đủ mảnh
+ok   AC-80 AC-80 chỉ xin Keychain một lần
+ok   AC-80 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0

@@ -1,0 +1,13 @@
+ok   AC-7 chưa mở: bấm srv2 rồi srv, chọn srv srv
+  chữ gõ tới: srv, Host đang hiện: srv
+ok   AC-7 chữ gõ vào srv
+ok   AC-7 đã mở: bấm srv2 rồi về srv, ở lại srv srv
+  chữ gõ tới: srv2, Host đang hiện: srv
+HONG AC-7 chữ gõ vào srv sau khi quay lại
+ok   AC-7 ba Host: bấm srv, srv2, lnx, chọn lnx lnx
+HONG AC-7 bấm đúp srv2 khi đang ở srv, chọn srv2 srv
+  chữ gõ tới: srv2, Host đang hiện: srv
+HONG AC-7 chữ gõ đi vào đúng Host đang hiện sau khi bấm đúp
+HONG AC-7 bấm srv2 hai lần trong lúc đang mở, chọn srv2 srv
+BI-PHA 4
+rc=1 07:15:49

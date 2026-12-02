@@ -1,0 +1,20 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-71.sh
+exit 0 · 116041 ms
+--- stdout ---
+# AC-71 cd CONG=8763 2026-11-19 14:05:08 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-71 Jenkins chọn đúng project
+ok   AC-71 Mỗi project một tab
+ok   AC-71 Đang bận thì báo và giữ project cũ
+ok   AC-71 Secret đổi xong hiện Compare with code
+ok   AC-71 Thông báo bận đã hết
+ok   AC-71 Jenkins theo project vừa đổi ở Secret
+ok   AC-71 Jenkins đổi project tại chỗ
+ok   AC-71 Setup theo project đổi ở Jenkins
+ok   AC-71 Nút + mở Setup, project không đổi
+ok   AC-71 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0
+
+--- stderr ---
+

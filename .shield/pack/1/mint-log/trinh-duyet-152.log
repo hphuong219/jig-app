@@ -1,0 +1,12 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-41
+exit 0 · 44142 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-610738.log
+ok   AC-41 Enter ngay khi hộp Delete vừa mở (trong 600 ms) không xoá
+ok   AC-41 Esc đóng hộp, không xoá
+ok   AC-41 xác nhận xoá: hộp nêu đúng tên, chỉ xoá xoa.txt, ke.txt còn
+ok   AC-41 cầu không cấp mã xoá cho /, thư mục nhà, đường rỗng
+ok   AC-41 cầu không xoá khi không có mã
+
+--- stderr ---
+

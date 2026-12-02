@@ -1,0 +1,84 @@
+/* Theme Midnight — nguồn DUY NHẤT của màu. Theme mới = chép tệp này thành theme/<tên>.css,
+   đổi selector thành html[data-theme="<tên>"] và đổi giá trị; không màn nào được viết mã màu thô. */
+:root,
+html[data-theme="midnight"] {
+  color-scheme: dark;
+
+  /* Bề mặt: từ sâu nhất → nổi nhất */
+  --bg: #070B17;
+  --bg-grad: radial-gradient(1200px 600px at 85% -10%, #1B2350 0%, transparent 60%),
+             radial-gradient(900px 500px at -10% 110%, #12203F 0%, transparent 55%), #070B17;
+  --rail: #0A0F1F;
+  --surface: #0F1528;
+  --surface-2: #141B33;
+  --surface-3: #1A2340;
+  --overlay: #050812CC;
+  --glass: #121A33E6;
+
+  /* Đường viền */
+  --line: #1E2847;
+  --line-strong: #2C3A63;
+  --line-focus: #7C8CFF;
+
+  /* Chữ */
+  --ink: #E8ECF8;
+  --ink-2: #A4AECB;
+  --ink-3: #6E7896;
+  --ink-inv: #0A0F1F;
+
+  /* Nhấn */
+  --accent: #7C8CFF;
+  --accent-2: #5EEAD4;
+  --accent-hover: #95A2FF;
+  --accent-soft: #7C8CFF1F;
+  --accent-ink: #B4BDFF;
+  --on-accent: #0A0F1F;
+  --accent-grad: linear-gradient(135deg, #7C8CFF 0%, #A78BFA 55%, #5EEAD4 130%);
+
+  /* Ý nghĩa */
+  --ok: #34D399;     --ok-soft: #34D3991F;     --ok-ink: #6EE7B7;
+  --warn: #FBBF24;   --warn-soft: #FBBF241F;   --warn-ink: #FCD34D;
+  --err: #F87171;    --err-soft: #F871711F;    --err-ink: #FCA5A5;
+  --info: #60A5FA;   --info-soft: #60A5FA1F;   --info-ink: #93C5FD;
+  --run: #A78BFA;    --run-soft: #A78BFA24;    --run-ink: #C4B5FD;
+  --idle: #6E7896;   --idle-soft: #6E78961F;
+
+  /* Môi trường: PROD luôn đỏ */
+  --env-sit: #60A5FA;
+  --env-pt: #A78BFA;
+  --env-uat: #34D399;
+  --env-preprod: #FBBF24;
+  --env-prod: #F87171;
+
+  /* Màu workspace */
+  --ws-1: #7C8CFF; --ws-2: #34D399; --ws-3: #FBBF24; --ws-4: #F472B6; --ws-5: #22D3EE;
+
+  /* Logo trên nền tối: logo màu quá tối (Helm) dùng nền sáng */
+  --brand-tile: #E8ECF8;
+
+  /* Bóng, phát sáng */
+  --shadow-1: 0 1px 2px #00000066;
+  --shadow-2: 0 8px 24px #00000080;
+  --shadow-3: 0 24px 64px #000000A6;
+  --glow: 0 0 0 1px #7C8CFF40, 0 8px 32px #7C8CFF33;
+  --glow-ok: 0 0 12px #34D39980;
+  --glow-run: 0 0 12px #A78BFAAA;
+  --glow-err: 0 0 12px #F8717180;
+
+  --scroll: #2C3A63;
+  --skeleton-a: #141B33;
+  --skeleton-b: #1E2847;
+  --selection: #7C8CFF55;
+
+  /* Không phải màu: chung mọi theme, theme khác có thể đè */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --fs-xs: 11.5px; --fs-sm: 12.5px; --fs-md: 13.5px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 22px;
+  --s-1: 2px; --s-2: 4px; --s-3: 6px; --s-4: 8px; --s-5: 12px; --s-6: 16px; --s-7: 20px; --s-8: 24px; --s-9: 32px;
+  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 12px; --r-5: 16px; --r-full: 999px;
+  --h-row: 40px; --h-btn: 32px; --h-btn-sm: 26px; --h-input: 34px;
+  --rail-w: 72px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --d-1: 120ms; --d-2: 200ms; --d-3: 320ms;
+}

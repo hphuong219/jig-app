@@ -1,0 +1,11 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-57
+exit 0 · 25 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-748353.log
+ok   AC-57 menu … của Tab tệp có Find, Download, Get from Host, cỡ chữ
+ok   AC-57 Get File from Host từ Bảng lệnh khi có chữ chưa lưu: hỏi bằng hộp thoại, chữ còn
+ok   AC-57 ẩn thanh bên (Cmd+B): terminal tăng cột
+ok   AC-57 terminal nằm trọn trong panel (không bị đẩy khỏi khung)
+
+--- stderr ---
+

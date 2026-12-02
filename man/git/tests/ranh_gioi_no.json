@@ -1,0 +1,8 @@
+{
+ "css": [],
+ "global": [
+  "man/git/trang/git.js|chonHetDuyet",
+  "man/git/trang/git.js|khiWs",
+  "man/git/trang/git.js|moMuc"
+ ]
+}

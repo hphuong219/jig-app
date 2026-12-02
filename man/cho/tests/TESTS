@@ -1,0 +1,7 @@
+# FR-215: test của màn Waiting (cho). make test-man MAN=cho chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/cho/cau nạp.
+# Midnight (FR-174 đến FR-178, AC-267 đến AC-271): trang trên DOM giả và cầu với nguồn giả, đặt ở man/cho/tests/.
+man/cho/tests/cho_midnight.test.cjs
+man/cho/tests/cho_duyet.py
+# 1.22 còn giữ: /cho-toi (waiting.py) cho shell, Project ngoài workspace; FR-53 /thay-doi ở cầu.
+tests/cho_toi.py
+tests/thay_doi.py

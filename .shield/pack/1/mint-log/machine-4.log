@@ -1,0 +1,15 @@
+$ node --test --test-name-pattern='^AC-4 ' tests/terminal_ime.test.cjs
+exit 0 · 69 ms
+--- stdout ---
+✔ AC-4 phím điều khiển xoá ngữ cảnh ô nhập, phím bổ trợ thì không (0.807117ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38.57305
+
+--- stderr ---
+

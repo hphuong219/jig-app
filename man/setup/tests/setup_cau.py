@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""setup_cau.py — cầu của màn Setup Midnight (man/setup/cau/midnight.py): FR-209 đến FR-213, AC-302 đến AC-306 phần cầu.
+
+    python3 man/setup/tests/setup_cau.py
+
+HOME tạm, Keychain giả (cổng thử: token ở tệp thử, không chạm Keychain thật), Jenkins giả trên loopback (header X-Jenkins), skill giả (runner.run thay
+bằng hàm trả JSON). Không mạng ngoài 127.0.0.1, không trình duyệt. Mỗi dòng in «ok» hay «SAI» kèm mã AC; thoát 1 khi có dòng SAI."""
+from __future__ import annotations
+
+import http.server
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+G = Path(__file__).resolve().parents[3]
+T = Path(tempfile.mkdtemp(prefix="jig-setup-m-"))
+for k in ("JENKINS_NONPROD_URL", "JENKINS_PROD_URL", "ARGO_URL", "ARGO_NONPROD_URL", "ARGO_PROD_URL", "GITLAB_URL", "AWS_SSO_START_URL", "JIG_PREPROD_USES", "JIG_SECURITY_BIN", "JIG_KEYCHAIN"):
+    os.environ.pop(k, None)
+os.environ.update(HOME=str(T / "nha"), CAU_PORT="8599", DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_TO_CHUC_TEP=str(T / "cfg/to-chuc.json"),
+                  CAU_SETUP_TEP=str(T / "cfg/setup.json"), CAU_PHIEN_PROD_TEP=str(T / "cfg/pp.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
+                  CAU_CONG_CU_TEP=str(T / "cfg/cong-cu.json"), CAU_XUAT_TEP=str(T / "cfg/xuat.json"), CAU_DEVOPS_RA=str(T / "khong-co/devops.json"), CAU_ARGO_TOKEN=str(T / "argo.token"),
+                  CAU_KHOA_APP_TEP=str(T / "cfg/khoa"), CAU_AWS_ENV_TEP=str(T / "cfg/aws-env.json"), AWS_CONFIG_FILE=str(T / "aws/config"), CAU_AWS="/usr/bin/false", CAU_BREW="/usr/bin/false")
+(T / "nha").mkdir(parents=True)
+sys.path.insert(0, str(G))
+
+from cau import codes, config, connections, prod_session, routes, runner  # noqa: E402
+import keychain  # noqa: E402
+import to_chuc  # noqa: E402
+from man.setup.cau import midnight  # noqa: E402
+
+bad = 0
+
+
+def check(code: str, what: str, ok: bool, extra: object = "") -> None:
+    global bad
+    bad += not ok
+    print(("ok   " if ok else "SAI  ") + f"{code} {what}" + ("" if ok else f"  → {extra}"))
+
+
+class Jenkins(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802
+        self.send_response(200)
+        self.send_header("X-Jenkins", "2.462")
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Jenkins)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+try:
+    # ── đường của màn (FR-215): /setup/… khai ở màn Setup, phạm vi cả Mac; đường 1.22 /cai-dat… còn, có bí danh /setup… ──
+    for m, p in (("GET", "/setup/m"), ("POST", "/setup/luu"), ("POST", "/setup/ep/thu"), ("POST", "/setup/ket-noi/thu"), ("POST", "/setup/ket-noi/token"), ("POST", "/setup/ket-noi/quen"),
+                 ("POST", "/setup/kiem-het"), ("POST", "/setup/cong-cu/quet"), ("POST", "/setup/cong-cu/duong"), ("POST", "/setup/chia-se/tat")):
+        check("FR-215", f"{m} {p} thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get((m, p)) == "setup" and routes.TABLE["scope"].get((m, p)) in ("mac_get", "mac_post"))
+    check("FR-215", "bí danh /setup/to-chuc → /cai-dat/to-chuc còn (shell và màn khác gọi /cai-dat/trang-thai)", routes.ALIAS.get("/setup/to-chuc") == "/cai-dat/to-chuc" and ("GET", "/cai-dat/trang-thai") in routes.ROUTES)
+
+    # ── AC-302 (FR-209): Save chỉ khoá của tab đang mở ──
+    check("AC-302", "Save của tab General không nhận khoá của Security", midnight.save("general", {"security.remember": "0"}).get("loi") == "Nothing to save.")
+    check("AC-302", "Appearance không qua Save (áp ngay ở trang)", midnight.save("appearance", {"appearance.x": 1}).get("loi") == "Nothing to save.")
+    v = midnight.view()
+    check("AC-302", "ảnh /setup/m không có value token, đủ khoá cho bảy tab", {"addr", "conn", "code", "idle", "tools", "ws", "du_an_ds", "xuat", "themes", "rail_an"} <= set(v) and "glpat" not in json.dumps(v))
+
+    # ── AC-303 (FR-210): luật URL, Save, PREPROD uses, Test ──
+    check("AC-303", "ô rỗng hợp lệ (Not set)", midnight.ep_error("") == "")
+    check("AC-303", "khoảng trắng", midnight.ep_error("https://a b.vn") == "No spaces in an address.")
+    check("AC-303", "phải https", midnight.ep_error("http://jenkins.corp.example") == "Use https:// at the start.")
+    check("AC-303", "M-ST2: tên máy phải có dấu chấm", midnight.ep_error("https://jenkins") == "Add a host name, like https://jenkins.example.com")
+    r = midnight.save("general", {"general.ep.jenkins.prod": "https://jenkins"})
+    check("AC-303", "Save từ chối tên máy không có chấm, báo đúng ô, không lưu gì", r.get("hang") == {"general.ep.jenkins.prod": "Add a host name, like https://jenkins.example.com"} and not to_chuc.read(), r)
+    r = midnight.save("general", {"general.ep.jenkins.prod": "https://jenkins.prod.corp.example/job/x", "general.ep.argo.prod": "https://argocd.prod.corp.example"})
+    check("AC-303", "luật 1.22 (to_chuc.normalize) còn: có path thì từ chối ô đó, không lưu ô nào", list(r.get("hang", {})) == ["general.ep.jenkins.prod"] and "path" in r["hang"]["general.ep.jenkins.prod"] and not to_chuc.read(), r)
+    r = midnight.save("general", {"general.ep.jenkins.prod": "https://jenkins.prod.corp.example", "general.name": "  Lan   Tran ", "general.org": "AEH", "general.ep.preprod": "prod"})
+    check("AC-303", "Save đúng: địa chỉ PROD, tên, tổ chức, PREPROD uses", r.get("ok") and r["so"] == 4 and to_chuc.cluster_url("jenkins", "prod") == "https://jenkins.prod.corp.example"
+          and r["ten"] == "Lan Tran" and r["to_chuc"] == "AEH" and r["preprod"] == "prod", r)
+    check("AC-303 FR-172", "PREPROD uses PROD: PREPROD đi cụm prod, UAT vẫn nonprod", to_chuc.cluster("PREPROD") == "prod" and to_chuc.cluster("UAT") == "nonprod")
+    check("AC-303 FR-172", "Argo PROD trống là Not set, không dùng địa chỉ nonprod", to_chuc.cluster_url("argo", "prod") == "" and midnight.view()["addr"]["general.ep.argo.prod"]["url"] == "")
+    os.environ["JENKINS_NONPROD_URL"] = f"http://127.0.0.1:{srv.server_address[1]}"
+    t = midnight.ep_test("general.ep.jenkins.np", "")
+    check("AC-303", "Test: địa chỉ đang dùng (biến môi trường thắng), nhận ra Jenkins, có ms", t.get("ok") is True and isinstance(t.get("ms"), int), t)
+    a = midnight.view()["addr"]["general.ep.jenkins.np"]
+    check("AC-303 L2", "ô đặt bằng biến môi trường: trang biết tên biến để khoá ô", a["src"] == "env" and a["var"] == "JENKINS_NONPROD_URL", a)
+    r = midnight.save("general", {"general.ep.jenkins.np": "https://jenkins.other.vn"})
+    check("AC-303 L2", "Save bỏ qua ô đang đặt bằng biến môi trường", r.get("ok") and to_chuc.url("jenkins") == os.environ["JENKINS_NONPROD_URL"], r)
+    os.environ["JENKINS_NONPROD_URL"] = "http://127.0.0.1:9"
+    t = midnight.ep_test("general.ep.jenkins.np", "")
+    check("AC-303", "Test lỗi: câu của cầu, không treo quá 5 s", t.get("ok") is False and t.get("msg"), t)
+    os.environ.pop("JENKINS_NONPROD_URL")
+    check("AC-303", "Test ô PROD trống: Not set", midnight.ep_test("general.ep.argo.prod", "").get("msg") == "Not set")
+    check("AC-303", "Test chữ đang gõ sai dạng: câu của prototype, không gọi mạng", midnight.ep_test("general.ep.argo.np", "https://argocd") == {"ok": False, "msg": "Add a host name, like https://jenkins.example.com"})
+
+    # ── AC-304 (FR-211): token Argo hết hạn ghi hết từ bao giờ như prototype (Expires 2 h ago, «Token expired 2 h ago. Sign in again.») ──
+    import base64  # noqa: E402
+    jwt = lambda giay: "x." + base64.urlsafe_b64encode(json.dumps({"exp": int(time.time()) + giay}).encode()).decode().rstrip("=") + ".y"  # noqa: E731
+    check("AC-304", "token hết hạn 2 giờ: «2 h ago» và câu lỗi của prototype", midnight._expired(jwt(-7200)) == "2 h ago" and midnight._expired_err("2 h ago") == "Token expired 2 h ago. Sign in again.",
+          midnight._expired(jwt(-7200)))
+    check("AC-304", "khuôn ago như JIG.ago: min, d; token hỏng thì câu không có giờ", midnight._expired(jwt(-300)) == "5 min ago" and midnight._expired(jwt(-3 * 86400)) == "3 d ago"
+          and midnight._expired("hong") == "" and midnight._expired_err("") == "Token expired. Sign in again.")
+
+    # ── AC-304 (FR-211): NON-PROD và PROD tách, token không lẫn, Forget ──
+    keychain.put("JENKINS_NONPROD_TOKEN", "lan:0123456789abcdef0123")
+    u = midnight.units()
+    check("AC-304", "Jenkins NON-PROD có token, PROD không; trạng thái chưa kiểm là Not set up", u["jenkins"]["np"]["token"] and not u["jenkins"]["prod"]["token"] and u["jenkins"]["np"]["ok"] is None)
+    calls = []
+    old_run = runner.run
+
+    def fake_run(*a, **k):
+        calls.append(a)
+        if a[:2] == ("kiem", "jenkins_prod"):
+            return 0, json.dumps({"ok": False, "sai_cum": True, "url": "https://jenkins.nonprod.corp.example"})
+        return 0, json.dumps({"ok": True, "ten": "lan", "vao": True})
+
+    runner.run = fake_run
+    k = midnight.check("jenkins:np")
+    check("AC-304", "Test NON-PROD gọi kiểm jenkins, nhớ tên người", k.get("ok") and calls[-1][:2] == ("kiem", "jenkins") and midnight.units()["jenkins"]["np"]["who"] == "lan", k)
+    keychain.put("JENKINS_PROD_TOKEN", "lan:0123456789abcdef9999")
+    k = midnight.check("jenkins:prod")
+    up = midnight.units()["jenkins"]["prod"]
+    check("AC-304", "token PROD trỏ sai cụm (sai_cum): dừng trước khi gửi, Needs attention kèm câu", "stopped before sending the PROD token" in k.get("loi", "") and up["ok"] is False and "PROD token" in up["err"], (k, up))
+    r = midnight.forget("jenkins:prod")
+    check("AC-304", "Forget xoá khỏi Keychain, trạng thái về Not set up, ghi nhật ký", r.get("ok") and not keychain.has("JENKINS_PROD_TOKEN") and r["conn"]["jenkins"]["prod"]["ok"] is None
+          and "jenkins_prod" not in connections.state and "quen-token" in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8"), r.get("loi"))
+    check("AC-304", "Forget không đụng token NON-PROD", keychain.has("JENKINS_NONPROD_TOKEN"))
+    if not midnight.argo_prod_kept():
+        check("AC-304 Q-M10", "Argo PROD chưa có khoá Keychain: thêm token và Forget báo đi phiên PROD", "PROD session" in midnight.save_token("argo:prod", "a.b.c").get("loi", "")
+              and midnight.forget("argo:prod").get("loi") == "Unknown connection.")
+    r = midnight.save_token("jenkins:np", "0123456789abcdef4444", "")
+    check("AC-304", "Jenkins cần User ID", r.get("loi") == "Enter your Jenkins user ID.")
+    runner.run = old_run
+    v = json.dumps(midnight.view())
+    check("AC-304", "ảnh không có value token", "0123456789abcdef" not in v)
+
+    # ── AC-304 (FR-211, FR-199, D-18, D-43): Argo PROD bền trong Keychain; Sign in to Argo của phần PROD chạy argo_sso.py ở chế độ prod ──
+    good = jwt(3600)
+
+    class ArgoProd(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            ok = self.path == "/api/v1/session/userinfo" and self.headers.get("Authorization") == "Bearer " + good
+            body = json.dumps({"loggedIn": ok, **({"username": "lan"} if ok else {})}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    asrv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ArgoProd)
+    threading.Thread(target=asrv.serve_forever, daemon=True).start()
+    sso = T / "argo_sso_gia.py"
+
+    def sso_says(text: str, rc: int = 0) -> None:
+        # argo_sso.py giả: chỉ chạy ở chế độ prod (JIG_ARGO_CUM=prod), không mở trình duyệt, in như bản thật
+        sso.write_text("import os, sys\nif os.environ.get('JIG_ARGO_CUM') != 'prod':\n    sys.exit(9)\nprint(" + repr(text) + ")\nsys.exit(" + str(rc) + ")\n")
+
+    def wait_sign_in() -> None:
+        for _ in range(100):
+            if not midnight._argo_prod["dang"]:
+                return
+            time.sleep(0.05)
+
+    os.environ["CAU_ARGO_SSO_PY"] = str(sso)
+    try:
+        check("AC-304 D-18", "keychain có khoá ARGO_PROD_TOKEN: Argo PROD bền (Q-M10)", midnight.argo_prod_kept() and "ARGO_PROD_TOKEN" in keychain.NAMES)
+        check("AC-304 FR-211", "chưa có địa chỉ Argo PROD: Sign in to Argo báo về General, không mở gì", midnight.argo_prod_login().get("loi") == "No Argo PROD address yet. Set it in General.")
+        os.environ["ARGO_PROD_URL"] = f"http://127.0.0.1:{asrv.server_address[1]}"
+        sso_says("JIG_ARGO_PROD_TOKEN " + good)
+        r = midnight.argo_prod_login()
+        dang = midnight.units()["argo"]["prod"]["dang"]
+        check("AC-304 FR-211", "bấm lần hai khi đang chờ: không mở thêm", r.get("ok") and (not dang or midnight.argo_prod_login().get("loi") == "Already waiting for Argo PROD sign-in."), r)
+        wait_sign_in()
+        u = midnight.units()["argo"]["prod"]
+        check("AC-304 D-18", "đăng nhập xong: token vào Keychain ARGO_PROD_TOKEN, Argo PROD nhận, Connected, Signed in as", keychain.get("ARGO_PROD_TOKEN") == good and u["token"] and u["ok"] is True
+              and u["who"] == "lan" and not u["dang"] and u["bao"] == "", u)
+        check("AC-304 D-18", "ảnh và nhật ký không có value token", good not in json.dumps(midnight.view()) and good not in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8")
+              and "cum=prod rc=0" in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8"))
+        sso_says("Port 8085 is in use, cannot receive the sign-in result.", 1)
+        midnight.argo_prod_login()
+        wait_sign_in()
+        u = midnight.units()["argo"]["prod"]
+        check("AC-304 FR-211", "đăng nhập hỏng: câu của argo_sso hiện ở phần PROD, token cũ còn", u["bao"] == "Port 8085 is in use, cannot receive the sign-in result." and keychain.get("ARGO_PROD_TOKEN") == good, u)
+        sso_says("JIG_ARGO_PROD_TOKEN " + jwt(1800))
+        midnight.argo_prod_login()
+        wait_sign_in()
+        check("AC-304 FR-211", "token mà Argo PROD không nhận: không lưu, báo", midnight.units()["argo"]["prod"]["bao"] == "Argo PROD did not accept this token." and keychain.get("ARGO_PROD_TOKEN") == good)
+        k = midnight.save_token("argo:prod", jwt(1800))
+        check("AC-304 FR-211", "dán token ở hộp token cũng qua cùng chốt (Argo PROD không nhận thì không lưu)", k.get("loi") == "Argo PROD did not accept this token." and keychain.get("ARGO_PROD_TOKEN") == good, k)
+        check("AC-304 FR-211", "Test connection của Argo PROD gọi userinfo bằng token PROD", midnight.check("argo:prod") == {"ok": True, "ten": "lan"})
+        r = midnight.forget("argo:prod")
+        check("AC-304 FR-211", "Forget Argo PROD xoá khỏi Keychain, về Not set up", r.get("ok") and not keychain.has("ARGO_PROD_TOKEN") and r["conn"]["argo"]["prod"]["token"] is False, r.get("loi"))
+    finally:
+        os.environ.pop("ARGO_PROD_URL", None)
+        os.environ.pop("CAU_ARGO_SSO_PY", None)
+        asrv.shutdown()
+
+    # ── AC-305 (FR-212): nhớ mã, nghỉ PROD ──
+    midnight.apply()
+    check("AC-305", "chưa chọn: nhớ mã 15 phút như prototype (SAVED_DEF), select chỉ có tập của prototype", codes.REMEMBER_SECONDS == 15 * 60 and midnight.view()["code"]["remember"] == "15"
+          and midnight.REMEMBER == ("0", "5", "15", "60"))
+    check("AC-305", "4 giờ của 1.22 không còn là lựa chọn (FR-212)", midnight.save("security", {"security.remember": "240"}).get("hang") == {"security.remember": "Pick one of the times."})
+    r = midnight.save("security", {"security.remember": "0", "security.idleMin": "5", "security.idle": True})
+    check("AC-305", "Save Security: nhớ mã Ask every time, Idle time 5 min, Return to the lowest env", r.get("ok") and codes.REMEMBER_SECONDS == 0 and prod_session.IDLE_MIN == 5
+          and prod_session.view()["nghi_phut"] == 5 and prod_session.idle_return() is True and r["idle"] == {"on": True, "min": "5"}, r.get("loi"))
+    codes.save_code("ma-thu-dai-hon-10")
+    codes.request.needed, codes.request.verified = None, False
+    first = codes.check_code("ma-thu-dai-hon-10")
+    check("AC-305", "Ask every time: gõ đúng vẫn không nhớ, lần sau phải gõ lại", first is None and codes.code_memory_view()["nho"] is False and codes.check_code("") == "Type the confirmation code.")
+    r = midnight.save("security", {"security.remember": "60"})
+    codes.check_code("ma-thu-dai-hon-10")
+    check("AC-305", "1 hour: nhớ 60 phút", codes.REMEMBER_SECONDS == 3600 and codes.code_memory_view()["nho"] is True)
+    check("AC-305", "giá trị lạ bị từ chối", midnight.save("security", {"security.remember": "7"}).get("hang") == {"security.remember": "Pick one of the times."})
+    old = (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN)
+    codes.REMEMBER_SECONDS, prod_session.IDLE_MIN = 1, 1
+    midnight.apply()
+    check("AC-305", "cầu mở lại: áp lại theo tệp Setup", (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN) == old == (3600, 5))
+    check("AC-305 M-ST12", "câu Confirmation code lấy từ confirm.CODE_PLACES", "Waiting (Approve, Reject)" in midnight.view()["code"]["places"])
+
+    # ── AC-306 (FR-213): 10 công cụ, đường riêng, công tắc rail ──
+    rows = midnight.tool_rows()["ds"]
+    check("AC-306", "10 công cụ theo thứ tự prototype", [r["n"] for r in rows] == ["python3", "git", "ssh", "tmux", "aws", "kubectl", "node", "brew", "claude", "ttyd"], [r["n"] for r in rows])
+    check("AC-306", "ttyd không cần ở đường pty (FR-89), Used for và cách cài như prototype", next(r for r in rows if r["n"] == "ttyd")["optional"] is (config.TERM_MODE != "ttyd")
+          and next(r for r in rows if r["n"] == "claude")["inst"] == "npm install -g @anthropic-ai/claude-code" and next(r for r in rows if r["n"] == "kubectl")["for"] == "Pod logs from Argo CD")
+    fake = T / "bin/kubectl"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("#!/bin/sh\necho 'Client Version: v1.31.2'\n")
+    fake.chmod(0o755)
+    r = midnight.tool_path("kubectl", str(fake))
+    k = next(x for x in midnight.tool_rows()["ds"] if x["n"] == "kubectl")
+    check("AC-306", "Set path… của kubectl: kiểm phiên bản rồi dùng", r.get("ok") and k["path"] == str(fake) and k["src"] == "nguoi-dung", (r, k))
+    (T / "bin/claude").write_text("#!/bin/sh\necho hello\n")
+    (T / "bin/claude").chmod(0o755)
+    check("AC-306", "đường không phải công cụ đó thì từ chối, không lưu", "does not look like claude" in midnight.tool_path("claude", str(T / "bin/claude")).get("loi", ""))
+    check("AC-306", "đường không tuyệt đối", midnight.tool_path("git", "git").get("loi") == "Enter the full path, starting with /.")
+    for _ in range(40):
+        if midnight._versions.get(str(fake)):
+            break
+        midnight.tool_rows()
+        time.sleep(0.1)
+    check("AC-306", "phiên bản hỏi nền một lần mỗi đường", midnight._versions.get(str(fake), "").startswith("Client Version"))
+    r = midnight.save("tools", {f"tools.rail.{t}": False for t in midnight.RAIL})
+    check("AC-306", "tắt hết công cụ trên rail (Setup luôn còn): lưu cả bảy", r.get("ok") and r["rail_an"] == list(midnight.RAIL), r.get("loi"))
+    r = midnight.save("tools", {"tools.rail.ssh": True})
+    check("AC-306", "bật lại một công cụ", r["rail_an"] == [t for t in midnight.RAIL if t != "ssh"])
+
+    # ── Workspaces (FR-210, M-SM5, M-ST10): profile AWS theo env của workspace, Secrets đọc qua nguon/aws/env_profile ──
+    from nguon.aws import env_profile
+    (T / "aws").mkdir(exist_ok=True)
+    (T / "aws/config").write_text("".join(f"[profile {p}]\nsso_session = aeh\nsso_account_id = 111122223333\nsso_role_name = Dev\nregion = ap-southeast-1\n\n" for p in ("pay-sit", "pay-uat")))
+    r = midnight.save("workspaces", {"workspaces.all.SIT": "pay-sit", "workspaces.all.UAT": "pay-uat"})
+    check("FR-210 M-SM5", "Save AWS environment per env: Secrets đọc được theo workspace (All projects là '')", r.get("ok") and env_profile.profile_for("", "sit") == "pay-sit"
+          and env_profile.profile_for("", "UAT") == "pay-uat" and r["aws_env"] == {"all": {"SIT": "pay-sit", "UAT": "pay-uat"}}, r.get("loi"))
+    r = midnight.save("workspaces", {"workspaces.all.SIT": "khong-co"})
+    check("FR-210", "profile không có trên máy thì từ chối, không ghi", r.get("hang") == {"workspaces.all.SIT": "Pick a profile on this Mac."} and env_profile.profile_for("", "SIT") == "pay-sit")
+    r = midnight.save("workspaces", {"workspaces.all.SIT": ""})
+    check("FR-210", "bỏ chọn (—) thì Secrets về tự dò như 1.22", r.get("ok") and env_profile.profile_for("", "SIT") == "" and env_profile.profile_for("", "UAT") == "pay-uat")
+
+    # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
+    r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})
+    check("FR-213", "Sharing: Save bật và ghi Project đã tick", r.get("ok") and r["xuat"]["bat"] is True and r["xuat"]["du_an"] == ["classforme"], r.get("loi"))
+    check("FR-213 M-ST11", "đường tệp thật của devops_xuat, không phải ~/factory-agent/devops/jig.json", r["xuat"]["tep"] == os.environ["CAU_DEVOPS_RA"])
+    r = midnight.sharing_off()
+    check("FR-213 L2", "Turn off and remove the file: tắt hẳn", r.get("ok") and r["xuat"]["bat"] is False, r.get("loi"))
+    r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": False})
+    check("FR-213", "bật mà không tick Project nào thì từ chối", r.get("loi") == "Tick at least one project to share.", r.get("loi"))
+finally:
+    srv.shutdown()
+    if midnight._ver_busy.acquire(timeout=15):  # luồng hỏi phiên bản (node qua shim có thể ghi cache vào HOME tạm) xong rồi mới dọn
+        midnight._ver_busy.release()
+    shutil.rmtree(T, ignore_errors=True)
+print(("✓" if not bad else "✗") + f" setup_cau: {bad} sai")
+sys.exit(1 if bad else 0)

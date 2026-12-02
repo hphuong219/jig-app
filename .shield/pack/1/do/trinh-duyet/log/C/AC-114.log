@@ -1,0 +1,23 @@
+# AC-114 ssh CONG=8751 2026-11-19 14:11:38 ma=a7765df344c5
+ok   AC-114 Host có tmux: tab đầu chạy trong một phiên tmux của Jig trên Host (socket -L jig)
+     prefix Host tmux: prefix None
+ok   AC-114 cầu biết Host giữ chạy (giu_tren_host=true) qua mốc tiêu đề pane
+ok   AC-114 ssh đứt (cắt master) mà chương trình trên Host vẫn chạy
+ok   AC-114 Reconnect nối lại đúng phiên cũ trên Host, không mở phiên mới
+ok   AC-114 sau Reconnect màn terminal còn chữ cũ (MARK114-A)
+ok   AC-114 tab thứ hai có phiên riêng trên Host
+ok   AC-114 Disconnect mà chương trình trên Host vẫn chạy
+ok   AC-114 Disconnect không tắt phiên trên Host
+ok   AC-114 mở lại Host: các phiên còn chạy hiện thành tab (2 tab)
+ok   AC-114 mở lại Host không tạo phiên mới trên Host
+ok   AC-114 tab nhận lại có chữ cũ MARK114-A ở một tab
+ok   AC-114 đóng tab thì phiên của tab đó trên Host tắt, phiên kia còn
+ok   AC-114 vòng lặp ở tab còn lại vẫn chạy
+     End on Host qua menu Session: End 1 terminal
+     báo trên trang: "The Session on srv ended." · phiên Host: "" · nhật ký: "2026-11-19 14:12:02 SSH-MO srv\n2026-11-19 14:12:07 SSH-NHAN-PHIEN srv 1\n2026-11-19 14:12:17 SSH-TAT-TREN-HOST srv\n2026-11-19 14:12:17 SSH-TAT srv ngắt\n"
+ok   AC-114 End on Host: không còn phiên nào trên Host và Phiên đã ngắt
+ok   AC-114 End on Host: chương trình trên Host đã dừng
+ok   AC-114 không có lỗi JS trên trang
+GIU 16
+thoat=0
+# ket-luan 0

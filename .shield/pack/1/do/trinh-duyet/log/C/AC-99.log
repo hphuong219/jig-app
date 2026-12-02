@@ -1,0 +1,9 @@
+# AC-99 cd CONG=8751 2026-11-19 14:11:35 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+HONG AC-99 có Stage View: đúng số, đang chạy, ước lượng, stage hợp lệ, stage rác bị bỏ | {"so":99,"dang":true,"kq":"","bat_dau":5000,"ms":0,"uoc":7000,"stage":[{"ten":"Build","tt":"SUCCESS","ms":1200},{"ten":"Deploy","tt":"PAUSED_PENDING_INPUT","ms":0},{"ten":"","tt":"","ms":0}],"cho":false,"url":"http://127.0.0.1:8752/job/AEH/job/line/job/UAT/job/team/job/api-one/99/","env":"UAT","repo":"api-one"}
+ok   AC-99 Jenkins không có Stage View: stage rỗng, không lỗi
+ok   AC-99 đọc lỗi (401): trả kiểu lỗi và câu dễ đọc, không traceback
+ok   AC-99 đọc build không gửi lệnh ghi nào tới Jenkins
+ok   AC-99 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 1

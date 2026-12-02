@@ -1,0 +1,7 @@
+$ python3 tests/bat_bien.py AD-3
+exit 0 · 17 ms
+--- stdout ---
+AD-3 OK Bản phát hành không có móc test: mọi chỗ đọc CFM_* nằm trong #if KIEM.
+
+--- stderr ---
+

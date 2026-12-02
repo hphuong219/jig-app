@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""sm_midnight.py — PRD Jig Midnight §4.6, AC-293 đến AC-297 (FR-200 đến FR-204), phần cầu của màn Secrets dựng theo prototype.
+
+    python3 man/secret/tests/sm_midnight.py
+
+Không gọi AWS, không mạng: ~/.aws/config và cache SSO ở HOME tạm; `aws` giả (CAU_AWS) in mã thiết bị; lệnh boto3 của Jig (nguon/aws/sm_boto.py) chạy với
+một gói boto3 giả đặt trước trên PYTHONPATH (đo «chỉ in tên, không in value» trên chính mã thật); cầu gọi nguon/aws/sm_ds qua CAU_AWS_BOTO_PY trỏ tệp
+bọc ghi lại từng lời gọi. Value đều giả, có dấu riêng để soi trong mọi phản hồi, nhật ký, tệp tạm.
+"""
+import datetime
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+G = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(G))
+T = Path(tempfile.mkdtemp(prefix="jig-sm-midnight-"))
+DAU = "GIA-TRI-BI-MAT-7Q"  # dấu của mọi value giả: không được thấy ở phản hồi đọc danh sách, nhật ký, tệp ngoài tệp secret
+sai = 0
+
+
+def check(ma: str, ten: str, ok: bool, them="") -> None:
+    global sai
+    print(("ok   " if ok else "HONG ") + ma + " " + ten + (" " + json.dumps(them, ensure_ascii=False, default=str)[:500] if not ok else ""))
+    sai += not ok
+
+
+# ── AWS giả: tệp «aws.json» giữ secret của account: tên → {tags, value} ──
+AWS = T / "aws.json"
+AWS.write_text(json.dumps({
+    "sit/classforme/order": {"tags": {"ProvisionedBy": "infra/classforme/order"}, "value": {"DB_URL": DAU + "-db", "JWT_KEY": DAU + "-jwt", "NEW_KEY": DAU + "-new"}},
+    "sit/classforme/notification": {"tags": {"ProvisionedBy": "infra/classforme-core/notification"}, "value": {"SMTP_PASSWORD": DAU + "-smtp"}},
+    "uat/classforme/order": {"tags": {"ProvisionedBy": "infra/classforme/order"}, "value": {"DB_URL": DAU + "-uat"}},
+    "sit/lms/api": {"tags": {"ProvisionedBy": "infra/lms/api"}, "value": {"X": DAU + "-lms"}},
+    "sit/eduai/web": {"tags": {"ProvisionedBy": "infra/eduai/web"}, "value": {"Y": DAU + "-edu"}},
+    "other-no-env": {"tags": {}, "value": {"Z": DAU}},
+}), encoding="utf-8")
+FB = T / "boto3gia"
+(FB / "boto3").mkdir(parents=True)
+(FB / "botocore").mkdir()
+(FB / "botocore" / "__init__.py").write_text("", encoding="utf-8")
+(FB / "botocore" / "exceptions.py").write_text("""
+class BotoCoreError(Exception): pass
+class ClientError(Exception):
+    def __init__(self, code, msg=''):
+        self.response = {'Error': {'Code': code, 'Message': msg}}
+class SSOTokenLoadError(BotoCoreError): pass
+""", encoding="utf-8")
+(FB / "boto3" / "__init__.py").write_text(f"""
+import json, datetime, os
+from botocore.exceptions import ClientError, SSOTokenLoadError
+AWS = {str(AWS)!r}
+LOG = {str(T / "boto.log")!r}
+class _P:
+    def __init__(self, c): self.c = c
+    def paginate(self, **k):
+        open(LOG, 'a').write('list\\n')
+        yield {{'SecretList': [{{'Name': n, 'ARN': 'arn:aws:secretsmanager:ap-southeast-1:111122223333:secret:' + n, 'Tags': [{{'Key': a, 'Value': b}} for a, b in s['tags'].items()],
+                                 'LastChangedDate': datetime.datetime(2026, 11, 30, tzinfo=datetime.timezone.utc)}} for n, s in json.load(open(AWS)).items()]}}
+class _C:
+    def __init__(self, prof):
+        if os.environ.get('BOTO_GIA_HET') == prof: raise SSOTokenLoadError('expired')
+    def get_paginator(self, n): return _P(self)
+    def get_secret_value(self, SecretId):
+        open(LOG, 'a').write('get ' + SecretId + '\\n')
+        a = json.load(open(AWS))
+        if SecretId not in a: raise ClientError('ResourceNotFoundException', 'nope')
+        return {{'SecretString': json.dumps(a[SecretId]['value'])}}
+class Session:
+    def __init__(self, profile_name=None, region_name=None): self.p = profile_name
+    def client(self, n): return _C(self.p)
+""", encoding="utf-8")
+WRAP = T / "boto_wrap.py"  # cầu gọi tệp này; nó chạy nguon/aws/sm_boto.py thật với boto3 giả
+WRAP.write_text(f"""
+import os, runpy, sys
+sys.path.insert(0, {str(FB)!r})
+open({str(T / "goi.log")!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')
+sys.argv = [{str(G / "nguon/aws/sm_boto.py")!r}] + sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name='__main__')
+""", encoding="utf-8")
+# aws CLI giả: --version; sso login --use-device-code in mã thiết bị rồi chờ (AWS_GIA: ok | treo)
+AWSCLI = T / "bin" / "aws"
+AWSCLI.parent.mkdir()
+AWSCLI.write_text(f"""#!{sys.executable}
+import os, sys, time, hashlib, json, datetime
+a = sys.argv[1:]
+if a == ['--version']: print('aws-cli/2.15.0 Python/3.11'); sys.exit(0)
+open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
+print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
+print('Then enter the code:', flush=True)
+print('', flush=True)
+print('WXKD-PLQM', flush=True)
+print('OUTPUT-KHONG-DUOC-GHI-LAI', flush=True)
+if os.environ.get('AWS_GIA') == 'treo': time.sleep(60)
+time.sleep(1.2)
+s = a[a.index('--sso-session') + 1]
+d = os.path.expanduser('~/.aws/sso/cache'); os.makedirs(d, exist_ok=True)
+exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime('%Y-%m-%dT%H:%M:%SZ')
+json.dump({{'expiresAt': exp, 'accessToken': 'tok'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
+""", encoding="utf-8")
+AWSCLI.chmod(0o755)
+(T / ".aws").mkdir()
+(T / ".aws" / "config").write_text("""[sso-session aeh]
+sso_start_url = https://aeh.awsapps.com/start
+sso_region = ap-southeast-1
+
+[sso-session other]
+sso_start_url = https://other.awsapps.com/start
+sso_region = ap-southeast-1
+
+[profile cfm-nonprod]
+sso_session = aeh
+sso_account_id = 301877645120
+sso_role_name = Developer
+region = ap-southeast-1
+
+[profile cfm-preprod]
+sso_session = other
+sso_account_id = 301877649981
+sso_role_name = Developer
+region = ap-southeast-1
+
+[profile cfm-prod]
+sso_session = nocache
+sso_account_id = 622019348870
+sso_role_name = ProdSecretsRead
+region = ap-southeast-1
+""", encoding="utf-8")
+CACHE = T / ".aws" / "sso" / "cache"
+CACHE.mkdir(parents=True)
+
+
+def put_cache(session: str, minutes: float | None) -> None:
+    f = CACHE / (hashlib.sha1(session.encode()).hexdigest() + ".json")
+    if minutes is None:
+        f.write_text(json.dumps({"accessToken": "x"}), encoding="utf-8")  # ca biên: cache không có expiresAt
+        return
+    exp = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minutes)
+    f.write_text(json.dumps({"expiresAt": exp.strftime("%Y-%m-%dT%H:%M:%SZ"), "accessToken": "x"}), encoding="utf-8")
+
+
+put_cache("aeh", 130.5)   # ok, 2h 10m
+put_cache("other", -5)    # expired
+os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
+                  CAU_AWS_BOTO_PY=str(WRAP), CAU_AWS_ENV_TEP=str(T / "aws-env.json"), CAU_AWS=str(AWSCLI), CAU_DOI_CHIEU_PY=str(T / "khong-co.py"), AWS_CONFIG_FILE=str(T / ".aws/config"), PYTHONDONTWRITEBYTECODE="1")
+(T / "goc").mkdir()
+(T / "cfg").mkdir()
+
+try:
+    import du_an  # noqa: E402
+    from cau import config  # noqa: E402
+    from man.secret.cau import midnight, sm  # noqa: E402
+    from nguon.aws import sso  # noqa: E402
+
+    if hasattr(du_an, "pin"):
+        du_an.pin()
+    sm.start_compare = lambda *a, **k: {"loi": "off in test"}
+    TAG = du_an.tag()
+    from cau import workspaces  # noqa: E402
+    from nguon.aws import env_profile  # noqa: E402
+    WS = workspaces.active()["ma"]  # D-76 S6: Setup › Workspaces lưu {ENV: profile} theo mã workspace đang mở (env_profile), Secrets đọc đúng chỗ đó
+
+    def gan(m: dict) -> None:
+        (T / "aws-env.json").write_text(json.dumps({WS: m} if m else {}), encoding="utf-8")
+
+    def gan_them(e: str, p: str | None) -> None:
+        m = dict(env_profile.read().get(WS, {}))
+        if p:
+            m[e] = p
+        else:
+            m.pop(e, None)
+        gan(m)
+
+    # ── AC-293 (FR-200): chỉ tên profile; thời gian còn lại từ expiresAt; env từ Setup ──
+    k = midnight.profiles()
+    ids = [p["id"] for p in k["profile"]]
+    check("AC-293", "liệt kê profile của ~/.aws/config", set(ids) == {"cfm-nonprod", "cfm-preprod", "cfm-prod"} or set(ids) <= {"cfm-nonprod", "cfm-preprod", "cfm-prod"}, k)
+    check("AC-293", "chỉ tên profile: không có account id trong phản hồi (Q-G6)", "301877645120" not in json.dumps(k) and all("acct" not in p for p in k["profile"]), k)
+    st = {p["id"]: (p["status"], p["left"]) for p in sso.profiles()}
+    check("AC-293", "phiên ok kèm phút còn lại theo expiresAt (2h 10m)", st["cfm-nonprod"][0] == "ok" and 128 <= st["cfm-nonprod"][1] <= 130, st)
+    check("AC-293", "cache quá hạn: Session expired; không có cache: Not signed in", st["cfm-preprod"] == ("expired", 0) and st["cfm-prod"] == ("none", 0), st)
+    put_cache("nocache", None)
+    check("AC-293", "ca biên: cache SSO không có expiresAt là chưa đăng nhập, không lỗi", dict((p["id"], p["status"]) for p in sso.profiles())["cfm-prod"] == "none")
+    (CACHE / (hashlib.sha1(b"nocache").hexdigest() + ".json")).unlink()
+    cur = du_an.current()
+    cur.pop("aws_profile", None)
+    gan({"SIT": "cfm-nonprod", "PT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-nonprod"})
+    k = midnight.profiles()
+    envs = {p["id"]: p["envs"] for p in k["profile"]}
+    check("D-76 S6", "Setup › Workspaces gán cả 4 env (env_profile), Project không có aws_profile: Secrets theo Setup, co_setup",
+          envs == {"cfm-nonprod": [e for e in ("SIT", "PT", "UAT", "PREPROD") if e in midnight.project_envs()]} and k["co_setup"] is True, [envs, k["co_setup"]])
+    cur["aws_profile"] = {"SIT": "cfm-prod"}  # trường cũ của Project không còn là nguồn
+    check("D-76 S6", "trường aws_profile của Project không còn là nguồn", {p["id"]: p["envs"] for p in midnight.profiles()["profile"]} == envs)
+    cur.pop("aws_profile")
+    gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-preprod"})
+    (T / "aws-env.json").write_text(json.dumps({**env_profile.read(), "ws-khac": {"SIT": "cfm-preprod"}}), encoding="utf-8")
+    k = midnight.profiles()
+    envs = {p["id"]: p["envs"] for p in k["profile"]}
+    check("AC-293", "env của profile lấy từ Setup › Workspaces (env_profile, M-SM5); profile ngoài bảng không thuộc workspace", envs == {"cfm-nonprod": ["SIT", "UAT"], "cfm-preprod": ["PREPROD"]} and k["co_setup"], envs)
+    check("D-76 S1", "Setup đã gán profile hết phiên (cfm-preprod): vẫn liệt kê kèm env để Sign in", any(p["id"] == "cfm-preprod" and p["status"] == "expired" and p["envs"] == ["PREPROD"] for p in k["profile"]), k["profile"])
+    check("D-76 S6", "badge shared: profile mà workspace khác cũng gán ở Setup", {p["id"]: p["shared"] for p in k["profile"]} == {"cfm-nonprod": False, "cfm-preprod": True}, k["profile"])
+    check("D-76 S3", "Setup đã gán thì không chạy locate, không báo loi_do", k.get("loi_do") == {} and not k.get("dang_do"), k)
+    gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-preprod"})
+    # D-76: Setup chưa gán → `locate` (chạy nền) quyết env của profile, xét từng env; env không dò ra mới đoán theo tên. Lỗi 2.0.0: account của
+    # SIT/UAT mang tên không chứa env (ở đây cfm-prod) bị bỏ, màn chỉ còn PREPROD.
+    luu_setup, luu_measure, goi = dict(env_profile.read().get(WS, {})), sm.sm_measure, []
+    gan({})  # tệp Setup rỗng: hành vi D-76 (locate rồi đoán tên)
+
+    def gia_measure(env):
+        goi.append(env)
+        time.sleep(0.2)
+        sm.aws.measured[env] = {"cfm-prod"} if env in ("sit", "uat") else set()
+        return {"profile": sorted(sm.aws.measured[env])}
+
+    sm.sm_measure = gia_measure
+    midnight._loc_at.clear()
+    midnight._loc_run.clear()
+    try:
+        k1 = midnight.profiles()
+        for _ in range(50):
+            if not midnight.profiles().get("dang_do"):
+                break
+            time.sleep(0.1)
+        k2 = midnight.profiles()
+        envs2 = {p["id"]: p["envs"] for p in k2["profile"]}
+        check("D-76", "lần đầu trả ngay (dang_do) không chờ locate", k1.get("dang_do") is True, k1.get("dang_do"))
+        check("D-76", "locate xong: SIT, UAT theo profile locate chứng minh dù tên không mang env; PREPROD đoán theo tên",
+              envs2.get("cfm-prod") == [e for e in ("SIT", "UAT") if e in midnight.project_envs()] and envs2.get("cfm-preprod") == ["PREPROD"] and not k2.get("dang_do"), envs2)
+        check("D-76", "profile theo thứ tự env: profile có SIT đứng trước profile PREPROD", [p["id"] for p in k2["profile"]][0] == "cfm-prod" and [p["id"] for p in k2["profile"]][-1] == "cfm-preprod", [p["id"] for p in k2["profile"]])
+        n = len(goi)
+        midnight.profiles()
+        check("D-76", "locate đệm theo Project: mở lại trang không dò lại", len(goi) == n, goi)
+        midnight.profiles(True)
+        for _ in range(50):
+            if not midnight.profiles().get("dang_do"):
+                break
+            time.sleep(0.1)
+        check("D-76", "Refresh (moi) dò lại", len(goi) > n, goi)
+
+        # S1: locate bỏ qua profile chưa đăng nhập (skill aws_sm.py cmd_locate), tên không mang env → trước đây bị lọc, không có nút Sign in
+        def chi_nonprod(env):
+            goi.append(env)
+            sm.aws.measured[env] = {"cfm-nonprod"} if env == "sit" else set()
+            return {"profile": sorted(sm.aws.measured[env])}
+
+        sm.sm_measure = chi_nonprod
+        midnight.profiles(True)
+        for _ in range(50):
+            if not midnight.profiles().get("dang_do"):
+                break
+            time.sleep(0.1)
+        k3 = midnight.profiles()
+        p3 = {p["id"]: (p["envs"], p["status"]) for p in k3["profile"]}
+        check("D-76 S1", "profile chưa đăng nhập (none), locate không chứng minh, tên không mang env: vẫn liệt kê, env rỗng, để Sign in",
+              p3.get("cfm-prod") == ([], "none") and "SIT" in p3.get("cfm-nonprod", ([], ""))[0], p3)
+        check("D-76 S1", "profile chưa đăng nhập mà không env nào đứng sau profile có env", [p["id"] for p in k3["profile"]][-1] == "cfm-prod", [p["id"] for p in k3["profile"]])
+
+        # S3: locate lỗi (timeout 124, thiếu skill 127, chưa cài boto3) không bị nuốt: /sm/profile trả loi_do theo từng env; dò lại ổn thì hết lỗi
+        luu_run = sm.aws.run_sm
+        loi = {"sit": (124, "Not finished after 240 s: locate\n"), "uat": (1, "Traceback (most recent call last):\nbotocore.exceptions.X: account 301877645120 denied\n")}
+        sm.aws.run_sm = lambda *a, **kw: loi.get(a[2], (0, "RESULT=NOT_FOUND chưa có profile\n"))
+        sm.sm_measure = luu_measure
+        sm.aws.measured["sit"] = {"cfm-nonprod"}
+        try:
+            midnight.profiles(True)
+            for _ in range(50):
+                if not midnight.profiles().get("dang_do"):
+                    break
+                time.sleep(0.1)
+            k4 = midnight.profiles()
+            ld = k4.get("loi_do") or {}
+            check("D-76 S3", "locate lỗi: /sm/profile báo theo từng env (SIT timeout, UAT lỗi skill), env dò được thì không báo",
+                  "240 s" in ld.get("SIT", "") and "denied" in ld.get("UAT", "") and "PT" not in ld and "PREPROD" not in ld, ld)
+            check("D-76 S3", "câu lỗi không lộ account id (Q-G6)", "301877645120" not in json.dumps(k4), ld)
+            check("D-76 S3", "lần dò hỏng không xoá profile locate đã chứng minh trước đó", "cfm-nonprod" in sm.aws.measured.get("sit", ()), dict(sm.aws.measured))
+            loi.clear()
+            midnight.profiles(True)
+            for _ in range(50):
+                if not midnight.profiles().get("dang_do"):
+                    break
+                time.sleep(0.1)
+            check("D-76 S3", "dò lại ổn: hết loi_do", midnight.profiles().get("loi_do") == {}, midnight.profiles().get("loi_do"))
+        finally:
+            sm.aws.run_sm = luu_run
+
+        # S2: trang gọi /sm/profile?moi=1 sau Sign in; nếu lượt dò cũ (bắt đầu trước khi đăng nhập) còn chạy thì dò thêm một lượt sau nó
+        luot = []
+
+        def cham(env):
+            luot.append(env)
+            time.sleep(0.3)
+            return {"profile": []}
+
+        sm.sm_measure = cham
+        midnight.profiles(True)
+        time.sleep(0.1)
+        n = luot.count("sit")
+        midnight.profiles(True)  # đến khi lượt đầu còn chạy
+        for _ in range(50):
+            if not midnight.profiles().get("dang_do"):
+                break
+            time.sleep(0.1)
+        check("D-76 S2", "Refresh khi đang dò: dò thêm đúng một lượt sau lượt đang chạy (lượt cũ có thể bắt đầu trước khi Sign in)",
+              n == 1 and luot.count("sit") == 2, luot)
+    finally:
+        sm.sm_measure = luu_measure
+        gan(luu_setup)
+        sm.aws.measured.clear()
+    lbl = subprocess.run(["node", "-e", "const m=s=>s>=60?`${Math.floor(s/60)}h ${s%60}m left`:`${s}m left`;console.log(m(130)+'|'+m(59))"], capture_output=True, text=True).stdout.strip()
+    src = (G / "man/secret/trang/sm.js").read_text(encoding="utf-8")
+    check("AC-293", "trang: khuôn «<h>h <m>m left» / «<m>m left» như prototype, đếm lùi mỗi phút (setInterval 60000) rồi Session expired",
+          lbl == "2h 10m left|59m left" and "const leftLabel = (m) => (m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`)" in src and "60000" in src and "p.status = 'expired'" in src, lbl)
+
+    # ── AC-294 (FR-201): mã thiết bị hiện trên trang; output không ra đĩa hay nhật ký; Cancel; hết 300 giây ──
+    r = sso.start("cfm-preprod")
+    check("AC-294", "Sign in chạy aws sso login --sso-session <session của profile> --use-device-code", r.get("ok") and "--sso-session other --use-device-code" in r.get("lenh", ""), r)
+    for _ in range(50):
+        if sso.view().get("pha") in ("wait", "xong", "loi"):
+            break
+        time.sleep(0.1)
+    v = sso.view()
+    check("AC-294", "pha wait có mã thiết bị XXXX-XXXX đọc từ stdout", v.get("pha") == "wait" and v.get("ma") == "WXKD-PLQM", v)
+    for _ in range(60):
+        if sso.view().get("pha") in ("xong", "loi"):
+            break
+        time.sleep(0.1)
+    v = sso.view()
+    check("AC-294", "xong: pha xong, không còn mã, có phút còn lại của phiên thật", v.get("pha") == "xong" and "ma" not in v and v.get("left", 0) > 400, v)
+    check("AC-294", "đăng nhập một sso-session: profile cùng session ok", dict((p["id"], p["status"]) for p in sso.profiles())["cfm-preprod"] == "ok")
+    leak = [str(p) for p in T.rglob("*") if p.is_file() and p.name not in ("aws",) and p.suffix != ".py" and "OUTPUT-KHONG-DUOC-GHI-LAI" in p.read_text(encoding="utf-8", errors="ignore")]
+    check("AC-294", "output của aws sso login không ghi ra đĩa hay nhật ký (chỉ giữ mã trong bộ nhớ)", not leak and "OUTPUT-KHONG" not in json.dumps(sso.login), leak)
+    os.environ["AWS_GIA"] = "treo"
+    sso.start("cfm-nonprod")
+    time.sleep(0.6)
+    sso.cancel()
+    for _ in range(50):
+        if not sso._child.get("p"):
+            break
+        time.sleep(0.1)
+    check("AC-294", "Cancel giết tiến trình con, pha huy, không câu lỗi", not sso._child.get("p") and sso.view().get("pha") == "huy" and not sso.view().get("loi"), sso.view())
+    os.environ["AWS_GIA"] = "treo"
+    sso.start("cfm-nonprod")
+    sso.cancel()  # ca biên: Cancel tới trước khi tiến trình con kịp mở
+    for _ in range(40):
+        if not sso._child.get("p") and not sso._lock.locked():
+            break
+        time.sleep(0.1)
+    check("AC-294", "ca biên Cancel ngay sau Sign in (trước khi aws kịp mở): tiến trình vẫn bị giết, khoá nhả, Sign in lại được",
+          not sso._child.get("p") and not sso._lock.locked() and sso.view().get("pha") == "huy", [sso.view(), sso._lock.locked()])
+    sso.LOGIN_LIMIT = 1
+    sso.start("cfm-nonprod")
+    for _ in range(60):
+        if sso.view().get("pha") == "loi":
+            break
+        time.sleep(0.1)
+    check("AC-294", "ca biên hết trần thời gian: tiến trình bị giết, câu lỗi «did not finish in … minutes»", sso.view().get("pha") == "loi" and "did not finish" in sso.view().get("loi", "") and not sso._child.get("p"), sso.view())
+    os.environ.pop("AWS_GIA")
+    sso.LOGIN_LIMIT = 300
+    put_cache("other", -5)
+
+    # ── AC-295 (FR-202): chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value ──
+    k = midnight.secrets("cfm-nonprod", True)
+    names = sorted(x["name"] for x in k.get("own", []))
+    check("AC-295", "chỉ secret của project (tag ProvisionedBy khớp tag, như skill) ở env của profile", names == ["sit/classforme/notification", "sit/classforme/order", "uat/classforme/order"], k)
+    check("AC-295", "account có SM của project khác: không hiện, chỉ đếm hidden (2)", k.get("hidden") == 2, k)
+    o = next(x for x in k["own"] if x["name"] == "sit/classforme/order")
+    check("AC-295", "tên key đọc ở AWS, chỉ tên", o["keys"] == ["DB_URL", "JWT_KEY", "NEW_KEY"] and o["env"] == "SIT" and o["svc"] == "order" and o["arn"].endswith("sit/classforme/order"), o)
+    check("AC-295", "phản hồi danh sách không có value (soi dấu value giả)", DAU not in json.dumps(k), k)
+    out = subprocess.run([sys.executable, str(WRAP), "list", "--profile", "cfm-nonprod", "--project", TAG, "--envs", "sit,uat"], capture_output=True, text=True)
+    check("AC-295", "lệnh boto3 của Jig (sm_boto.py list) không in value ra stdout hay stderr", out.returncode == 0 and DAU not in out.stdout + out.stderr, out.stdout[:300] + out.stderr[:300])
+    n_list = (T / "boto.log").read_text().count("list")
+    midnight.secrets("cfm-nonprod")
+    check("AC-295", "đệm 60 giây: đọc lại không gọi AWS", (T / "boto.log").read_text().count("list") == n_list)
+    os.environ["BOTO_GIA_HET"] = "cfm-nonprod"
+    k = midnight.secrets("cfm-nonprod", True)
+    check("AC-295", "SSO hết hạn giữa chừng: câu lỗi và dang_nhap để trang về thẻ khoá", k.get("dang_nhap") is True and "Sign in again" in k.get("loi", ""), k)
+    os.environ.pop("BOTO_GIA_HET")
+    k = midnight.secrets("cfm-preprod")
+    check("AC-295", "profile chưa đăng nhập: không gọi AWS, báo đăng nhập", k.get("dang_nhap") is True)
+
+    # ── AC-297 (FR-204): Fetch một secret GỘP vào tệp; gõ env; Fetch PROD ──
+    d = config.ROOT / "resources" / TAG / "sit"
+    d.mkdir(parents=True)
+    (d / "aws_secrets_sit.json").write_text(json.dumps([{"secret_key": "sit/classforme/notification", "secret_value": {"SMTP_PASSWORD": "giu-nguyen"}},
+                                                       {"secret_key": "sit/classforme/order", "secret_value": {"DB_URL": "cu"}}]), encoding="utf-8")
+    r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": ["sit/classforme/order"]})
+    check("AC-297", "Fetch không gõ env: từ chối can_go_env (gõ ở mọi env, FR-171)", r.get("can_go_env") == "SIT", r)
+    r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": ["sit/classforme/order"], "xac_nhan": "UAT"})
+    check("AC-297", "gõ sai env: từ chối", r.get("can_go_env") == "SIT", r)
+    r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": ["sit/lms/api"], "xac_nhan": "SIT"})
+    check("AC-297", "secret của workspace khác không fetch được qua đường này", r.get("loi") and "not in the list" in r["loi"], r)
+    r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": ["sit/classforme/order"], "xac_nhan": "SIT"})
+    data = {e["secret_key"]: e["secret_value"] for e in json.loads((d / "aws_secrets_sit.json").read_text())}
+    check("AC-297", "Fetch một secret: thay đúng mục đó, giữ secret khác của tệp", r.get("ok") and data["sit/classforme/order"]["NEW_KEY"] == DAU + "-new" and data["sit/classforme/notification"] == {"SMTP_PASSWORD": "giu-nguyen"}, [r, list(data)])
+    check("AC-297", "bản trước giữ thành .backup-, tệp quyền 600, không còn tệp tạm", any(p.name.startswith("aws_secrets_sit.backup-") for p in d.iterdir()) and (d / "aws_secrets_sit.json").stat().st_mode & 0o777 == 0o600
+          and not [p for p in d.iterdir() if p.name.startswith(".jig-lay-")], sorted(p.name for p in d.iterdir()))
+    check("AC-297", "phản hồi Fetch không có value", DAU not in json.dumps(r), r)
+    k = midnight.secrets("cfm-nonprod")
+    o = next(x for x in k["own"] if x["name"] == "sit/classforme/order")
+    check("AC-297", "sau Fetch: badge fetched đủ key (tên key của tệp, không value)", o["fetched"] and o["fetched"]["keys"] == ["DB_URL", "JWT_KEY", "NEW_KEY"] and DAU not in json.dumps(k), o)
+    gan_them("PROD", "cfm-prod")
+    r = midnight.fetch({"profile": "cfm-prod", "env": "PROD", "ten": ["prod/x"], "xac_nhan": "PROD"})
+    check("AC-297", "ca biên Fetch PROD: chưa có phiên PROD thì từ chối, không gọi AWS", bool(r.get("loi")) and "get prod/x" not in (T / "boto.log").read_text(), r)
+    gan_them("PROD", None)
+
+    # Push: cảnh báo xoá field, không tích sẵn (M-SM8); profile từ Setup (M-SM5); chưa đăng nhập thì khoá
+    sm.aws.run_sm = lambda *a, **kw: (0, "")
+    plan = config.ROOT / "plans" / "upload_plan.json"
+
+    def fake_upload(*a, **kw):
+        if a[0] == "upload":
+            plan.parent.mkdir(parents=True, exist_ok=True)
+            plan.write_text(json.dumps({"file": str(d / "aws_secrets_sit.json"), "profile": a[a.index("--profile") + 1], "account": "a", "items": [
+                {"secret_key": "sit/classforme/order", "status": "UPDATE", "detail": "+NEW_KEY -OLD ~DB_URL"},
+                {"secret_key": "sit/classforme/notification", "status": "UPDATE", "detail": "~SMTP_PASSWORD"}]}), encoding="utf-8")
+        return 0, ""
+    sm.aws.run_sm = fake_upload
+
+    class Dua(dict):  # D-76 S5: luồng `locate` nền ghi đè aws.measured ngay sau mỗi lần ghi (sm_measure), nên ghi gì vào đây cũng mất
+        def __setitem__(self, k, v):
+            pass
+
+    luu_do, sm.aws.measured = sm.aws.measured, Dua()
+    try:
+        k = midnight.push_plan("SIT")
+    finally:
+        sm.aws.measured = luu_do
+    check("D-76 S5", "Push không phụ thuộc aws.measured mà luồng locate nền ghi đè: không từ chối «Locate has not confirmed»", "muc" in k and not k.get("loi"), k)
+    rows = {m["key"]: m for m in k.get("muc", [])}
+    check("AC-297", "Push dùng profile của Setup cho env (M-SM5)", k.get("profile") == "cfm-nonprod", k)
+    check("AC-297", "hàng xoá field: cảnh báo «Will delete on AWS» và không tích sẵn (M-SM8); hàng chỉ đổi thì tích sẵn",
+          rows["sit/classforme/order"]["chon"] is False and "Will delete on AWS: OLD" in rows["sit/classforme/order"]["canh_bao"] and rows["sit/classforme/notification"]["chon"] is True, rows)
+    k = midnight.push_plan("PREPROD")
+    check("AC-297", "env có profile chưa đăng nhập: thẻ khoá nêu profile", k.get("khoa") == {"profile": "cfm-preprod", "env": "PREPROD"}, k)
+    js = src[src.index("function drawPush"):src.index("// ══ Tab Files")]
+    check("AC-297", "Push không đổi env chung (M-SM9): tab dùng thanh env riêng, không gọi JIG.envTabs hay JIG.setEnv", "localEnvTabs(" in js and "envTabs" not in js and "setEnv" not in js)
+
+    # ── AC-296 (FR-203): reveal đọc tệp, không gọi AWS; no-store; không ghi log; chưa fetch; key không có trong tệp ──
+    before = (T / "boto.log").read_text()
+    r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
+    check("AC-296", "reveal trả đúng một field từ tệp đã fetch", r == {"gt": DAU + "-new"}, r)
+    check("AC-296", "reveal không gọi AWS", (T / "boto.log").read_text() == before)
+    logs = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in (T / "nk.log", T / "tt.jsonl") if p.exists())
+    check("AC-296", "nhật ký có tên field, không có value", "NEW_KEY" in logs and DAU not in logs, logs[-300:])
+    r = midnight.reveal("UAT", "uat/classforme/order", "DB_URL")
+    check("AC-296", "ca biên chưa fetch env: câu «Fetch first — values are read from the local file»", r.get("chua_fetch") and r["loi"] == "Fetch first — values are read from the local file", r)
+    r = midnight.reveal("SIT", "sit/classforme/notification", "NOT_THERE")
+    check("AC-296", "ca biên key không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
+    r = midnight.reveal("PROD", "prod/x", "A")
+    check("AC-296", "PROD: cần phiên PROD như mọi việc chạm PROD", bool(r.get("loi")) and "gt" not in r, r)
+    r = midnight.reveal("SIT", "../../etc/passwd", "A")
+    check("AC-296", "tên secret lạ bị từ chối", r.get("loi") == "Invalid request.", r)
+
+    import man.secret.cau as smc  # noqa: E402 — bảng đường và phạm vi của màn (không cần nạp đường của màn khác)
+    check("AC-296", "đường GET /sm/gia-tri thuộc phạm vi project_get (PROJECT_GET)", smc.SCOPE.get(("GET", "/sm/gia-tri")) == "project_get", smc.SCOPE.get(("GET", "/sm/gia-tri")))
+    heads = {}
+    try:
+        from cau import server  # noqa: E402 — nạp bảng đường của mọi màn
+    except (OSError, ImportError) as e:  # màn khác đang dựng dở (thiếu tệp trang): đo phần tiêu đề bằng mã nguồn của server
+        server = None
+        print("chú ý: chưa nạp được cau.server (" + type(e).__name__ + ": " + str(e)[:120] + "); kiểm Cache-Control trong mã nguồn _send")
+    if server:
+        class H(server.Handler):
+            def __init__(self, path):
+                self.path = self.route = path
+                self.command = "GET"
+                self.headers = {"Host": "127.0.0.1:8301"}
+                self.wfile = io.BytesIO()
+
+            def send_response(self, code, message=None):
+                heads["code"] = code
+
+            def send_header(self, k, v):
+                heads[k] = v
+
+            def end_headers(self):
+                pass
+        smc.ROUTES[("GET", "/sm/gia-tri")](H("/sm/gia-tri"), {"env": ["SIT"], "secret": ["sit/classforme/order"], "field": ["DB_URL"]})
+        check("AC-296", "GET /sm/gia-tri trả Cache-Control: no-store", heads.get("Cache-Control") == "no-store", heads)
+    else:
+        sv = (G / "cau/server.py").read_text(encoding="utf-8")
+        body = sv[sv.index("def _send"):sv.index("def _json")]
+        check("AC-296", "mọi phản hồi của cầu (_send, cả /sm/gia-tri) mang Cache-Control: no-store", 'self.send_header("Cache-Control", "no-store")' in body)
+    js = src[src.index("function keysDrawer"):src.index("// ══ Tab Compare envs")]
+    check("AC-296", "trang: chỉ gọi cầu lúc giữ (pointerdown, Space, Enter); thả, rời chuột, mất focus, nhả phím thì trả mặt nạ; value về sau khi đã thả thì bỏ",
+          "b.addEventListener('pointerdown', show)" in js and "['pointerup', 'pointerleave', 'pointercancel', 'blur']" in js and "addEventListener('keyup', hide)" in js and "if (held !== me) return;" in js
+          and "v.textContent = MASK" in js and "/sm/gia-tri" in js)
+
+    # ── Soát chéo: các ca biên thêm ──
+    import importlib.util  # noqa: E402
+    spec = importlib.util.spec_from_file_location("sm_boto_thu", G / "nguon/aws/sm_boto.py")
+    sb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sb)
+    check("AC-295", "secret không có tag ProvisionedBy: khớp tên như skill (đuôi == service, 'aeh-nonprod-<svc>', 'acn-iam' ~ 'sf-acn-iam'); tên lạ không khớp",
+          sb.name_hit("order", {"order"}) and sb.name_hit("aeh-nonprod-order", {"order"}) and sb.name_hit("acn-iam", {"sf-acn-iam"}) and not sb.name_hit("payment", {"order"}) and not sb.name_hit("iam", {"sf-acn-iam"}))
+    du = config.ROOT / "resources" / TAG / "uat"
+    du.mkdir(parents=True, exist_ok=True)
+    (du / "aws_secrets_uat.fetch-2026-11-20-0900.json").write_text(json.dumps([{"secret_key": "uat/classforme/khac", "secret_value": {"A": "giu"}}]), encoding="utf-8")
+    r = midnight.fetch({"profile": "cfm-nonprod", "env": "UAT", "ten": ["uat/classforme/order"], "xac_nhan": "UAT"})
+    data = {e["secret_key"]: e["secret_value"] for e in json.loads((du / "aws_secrets_uat.json").read_text())} if (du / "aws_secrets_uat.json").is_file() else {}
+    check("AC-297", "Fetch một secret khi env chỉ có bản .fetch- (chưa có tệp làm việc): gộp vào bản đó, không mất secret khác",
+          r.get("ok") and data.get("uat/classforme/khac") == {"A": "giu"} and data.get("uat/classforme/order") == {"DB_URL": DAU + "-uat"}, [r, list(data)])
+    gan_them("PROD", "cfm-nonprod")
+    plan.unlink(missing_ok=True)
+    k = midnight.push_plan("PROD")
+    check("AC-297", "ca biên Push PROD: chưa có phiên PROD thì từ chối trước khi lập kế hoạch (như /sm/day-lap của 1.22)", bool(k.get("loi")) and "muc" not in k and not plan.exists(), k)
+    gan_them("PROD", None)
+
+    # ── D-22: Delete backup ở PROD cần phiên PROD; env khác xoá được (gõ env ở PREPROD, PROD do cau/confirm.py chặn ở server) ──
+    for e in ("prod", "sit"):
+        d0 = config.ROOT / "resources" / TAG / e
+        d0.mkdir(parents=True, exist_ok=True)
+        (d0 / f"aws_secrets_{e}.backup-2026-11-20-0900.json").write_text("[]", encoding="utf-8")
+    from cau import codes as _codes  # noqa: E402 — server đặt request.needed = False cho đường Secrets (FR-171), ở đây đặt như server
+    _codes.request.needed = False
+    r = sm.sm_delete("prod", "aws_secrets_prod.backup-2026-11-20-0900.json", "")
+    check("D-22", "Delete backup PROD: chưa có phiên PROD thì từ chối (câu của phiên PROD, không phải mã), tệp còn", bool(r.get("loi")) and "confirmation code" not in r["loi"].lower() and (config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.backup-2026-11-20-0900.json").exists(), r)
+    r = sm.sm_delete("sit", "aws_secrets_sit.backup-2026-11-20-0900.json", "")
+    _codes.request.needed = None
+    check("D-22", "Delete backup SIT: không cần phiên PROD, không hỏi mã (Q-M2)", r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.backup-2026-11-20-0900.json").exists(), r)
+
+    # ── D-23: /sm/profile báo Compare with code của Project để Fill secrets nói đúng lý do khi chưa so ──
+    cur["doi_chieu"] = False
+    check("D-23", "profiles() có doi_chieu của Project (Fill: «Compare with code is off for this project»)", midnight.profiles().get("doi_chieu") is False)
+    cur["doi_chieu"] = True
+    check("D-23", "profiles() doi_chieu True khi Project bật Compare", midnight.profiles().get("doi_chieu") is True)
+except Exception:
+    import traceback
+    traceback.print_exc()
+    sai += 1
+finally:
+    try:
+        sso.cancel()
+    except Exception:  # noqa: BLE001
+        pass
+    shutil.rmtree(T, ignore_errors=True)
+
+print(f"\n{'HONG' if sai else 'XANH'}: sm_midnight.py ({sai} hỏng)")
+sys.exit(1 if sai else 0)

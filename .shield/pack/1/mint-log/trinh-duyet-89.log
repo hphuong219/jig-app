@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_pty_mac.sh
+exit 0 · 359219 ms
+--- stdout ---
+     mong "vi" nhan "vi" sau-chu-dau "v"
+ok   composition đổi dấu, kết thúc bằng phím thường
+     mong "tiếng\r" nhan "tiếng\r" sau-chu-dau "t"
+ok   huỷ composition thì không còn chữ nào
+     mong "" nhan "" sau-chu-dau "ab"
+ok   phím thường không bộ gõ
+     nhan "aB c!\r"
+XANH
+== telex pty
+đường pty: xterm.js 6.0.0 vendor + JigIme.gan(term)
+ok   log thật: Shift mở composition, chữ ra ngay và đúng một lần
+     mong "SHsaSFADSAFDASFS" nhan "SHsaSFADSAFDASFS" sau-chu-dau "S"
+ok   Shift rồi chữ qua insertText: chữ đầu còn nguyên
+     mong "HE" nhan "HE" sau-chu-dau "H"
+ok   Shift+H qua keypress rồi chữ thường qua bộ gõ
+     mong "Hel" nhan "Hel" sau-chu-dau "He"
+ok   chữ thường qua bộ gõ, không gửi hai lần
+     mong "vi" nhan "vi" sau-chu-dau "v"
+ok   composition đổi dấu, kết thúc bằng phím thường
+     mong "tiếng\r" nhan "tiếng\r" sau-chu-dau "t"
+ok   huỷ composition thì không còn chữ nào
+     mong "" nhan "" sau-chu-dau "ab"
+ok   phím thường không bộ gõ
+     nhan "aB c!\r"
+XANH
+✓ e2e tests/e2e_pty_mac.sh exit 0 trong 358.7s · biên bản .shield/sas-jig/bien-ban/20261119-062935-e2e-e2e_pty_mac.json
+
+--- stderr ---
+

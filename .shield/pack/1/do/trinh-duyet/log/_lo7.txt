@@ -1,0 +1,3 @@
+== AC-33 rc=1 hỏng=1
+HONG AC-33 xem Markdown: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.42)","cuon":true,"ro":false}
+LO-XONG

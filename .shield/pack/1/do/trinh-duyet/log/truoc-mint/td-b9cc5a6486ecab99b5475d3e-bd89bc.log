@@ -1,0 +1,19 @@
+Warning: Permanently added '[127.0.0.1]:45836' (ED25519) to the list of known hosts.
+ok   AC-131 trang khác origin (127.0.0.1:<cổng khác>) không nối được /ssh/pty
+ok   AC-131 khung sandbox (Origin null) không nối được /ssh/pty
+ok   AC-131 đối chứng: chính trang SSH của cầu nối được
+ok   AC-34 xem trước HTML mở ở khung sandbox không cho script
+ok   AC-34 script trong tệp không chạy (tiêu đề giữ nguyên, top không bị đụng)
+ok   AC-34 không request nào ra ngoài (css, js, img, iframe, preconnect, fetch, object)
+ok   AC-39 New File trùng tên tệp có sẵn: báo đã có, nội dung tệp cũ giữ nguyên
+ok   AC-39 New File trùng tên symlink gãy: không tạo tệp ở đích của link
+ok   AC-39 New Folder trùng tên thư mục có sẵn: báo đã có
+ok   AC-39 tạo trong thư mục không có quyền ghi: câu báo dễ đọc, không chuỗi thô của sh
+ok   AC-39 đối chứng: tên mới thì tạo được tệp rỗng
+ok   AC-40 đổi a.txt thành b.txt (đã có): báo đã có, hai tệp giữ nguyên
+ok   AC-40 đổi a.txt thành tm (thư mục có sẵn): không chui vào tm
+ok   AC-40 đổi tên tệp đang mở: Tab tệp đi theo tên mới, chữ đang sửa còn
+ok   AC-40 lưu sau khi đổi tên ghi vào tên mới, không tạo lại tên cũ
+XONG 15
+thoat=0
+rc=0

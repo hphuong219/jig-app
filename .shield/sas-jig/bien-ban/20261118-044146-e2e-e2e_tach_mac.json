@@ -1,0 +1,26 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_tach_mac.sh",
+ "sha_tep": "6d48f072ed76f2234e3a6d9a9784472e3de8476a6ae2839c354fbfc328fde59f",
+ "ma_nguon": "de9e8c6a698fcbe7",
+ "exit": 1,
+ "hong": [],
+ "giay": 15.6,
+ "luc": "2026-11-18T04:41:46+0000",
+ "duoi": [
+  "== pty (mặc định)",
+  "ok   AC-186 app/main.swift biên dịch được (bản phát hành)",
+  "ok   AC-186 app/main.swift biên dịch được -D KIEM",
+  "KHONG-DO Error Domain=WKErrorDomain Code=4 \"A JavaScript exception occurred\" UserInfo={WKJavaScriptExceptionLineNumber=0, WKJavaScriptExceptionMessage=SyntaxError: Unexpected token '{'. Expected ')' to end an argument list., WKJavaScriptExceptionColumnNumber=0, NSLocalizedDescription=A JavaScript exception o",
+  "tin dong []",
+  "BI-PHA 99",
+  "thoat=1",
+  "== ttyd",
+  "ok   AC-186 app/main.swift biên dịch được (bản phát hành)",
+  "ok   AC-186 app/main.swift biên dịch được -D KIEM",
+  "ok   AC-186 cờ ttyd: Move to New Window mờ, title nói CAU_TERM=ttyd {\"tat\":\"true\",\"title\":\"Separate windows need the built-in terminal. Jig is running with CAU_TERM=ttyd.\"}",
+  "ok   AC-186 cờ ttyd: chọn mục mờ không mở cửa sổ nào",
+  "GIU",
+  "thoat=0"
+ ]
+}

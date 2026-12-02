@@ -1,0 +1,40 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_tab_goi_y_mac.sh",
+ "sha_tep": "ba116a5602df782302b51b170a9472bbbc720dea398b375ec01702dd0e4ffe8a",
+ "ma_nguon": "9a9d9c761cf710e8",
+ "exit": 1,
+ "hong": [
+  "HONG AC-181 Tab chọn mục đầu, ↓ mục sau, Shift+Tab lùi, ↑ vòng về cuối; focus không rời ô [null,null,null,null,false]",
+  "HONG AC-181 Enter khi đang chọn: điền …/du-an-mot/, đóng danh sách, ô vẫn mở và có focus {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "HONG AC-181 Tab cấp kế: …/con/ rồi danh sách docs/, src/ {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "HONG AC-181 Esc lần một chỉ đóng danh sách, ô còn mở và có focus {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "HONG AC-181 e2e: 14 ok, 4 HONG"
+ ],
+ "giay": 19.5,
+ "luc": "2026-11-18T01:58:50+0000",
+ "duoi": [
+  "ok   AC-181 một kết quả: Tab điền cha/khac/, không mở danh sách, focus còn ở ô {\"v\":\"/tmp/jig-e2e-8561/t/nha/khac/\",\"an\":false,\"focus\":true,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "ok   AC-181 nhiều kết quả: điền phần chung du-an-, mở listbox hai thư mục, không có tệp {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":false,\"focus\":true,\"mo\":true,\"muc\":[\"du-an-hai/\",\"du-an-mot/\"],\"chon\":null,\"mx\":\"true\",\"bao\":\"\"}",
+  "ok   AC-181 danh sách nằm ngay dưới ô, cùng bề ngang {\"bo\":{\"x\":61,\"y\":134,\"width\":282,\"height\":66},\"bi\":{\"x\":61,\"y\":100,\"width\":282,\"height\":32}}",
+  "ok   AC-181 danh sách dùng nền --surface của j-menu rgb(255, 255, 255)",
+  "HONG AC-181 Tab chọn mục đầu, ↓ mục sau, Shift+Tab lùi, ↑ vòng về cuối; focus không rời ô [null,null,null,null,false]",
+  "HONG AC-181 Enter khi đang chọn: điền …/du-an-mot/, đóng danh sách, ô vẫn mở và có focus {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "ok   AC-181 Enter khi đang chọn chưa đi tới thư mục",
+  "    (chờ quá hạn: con/)",
+  "    (chờ quá hạn: danh sách cấp con)",
+  "HONG AC-181 Tab cấp kế: …/con/ rồi danh sách docs/, src/ {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "HONG AC-181 Esc lần một chỉ đóng danh sách, ô còn mở và có focus {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "ok   AC-181 Esc lần hai rời ô {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-\",\"an\":true,\"focus\":false,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "ok   AC-181 không khớp: chữ không đổi, báo No folders match. {\"v\":\"/tmp/jig-e2e-8561/t/nha/qq\",\"an\":false,\"focus\":true,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"No folders match.\"}",
+  "ok   AC-181 thư mục cha không có: chữ không đổi, báo câu lỗi của cầu {\"v\":\"/tmp/jig-e2e-8561/t/nha/khong-co/a\",\"an\":false,\"focus\":true,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"This path does not exist on the Host.\"}",
+  "ok   AC-181 tiền tố . gợi ý thư mục ẩn .an-du/",
+  "ok   AC-181 không có khớp đúng hoa thường: z → Zeta/",
+  "ok   AC-181 bấm chuột vào gợi ý: điền …/du-an-hai/, ô còn focus {\"v\":\"/tmp/jig-e2e-8561/t/nha/du-an-hai/\",\"an\":false,\"focus\":true,\"mo\":false,\"muc\":[],\"chon\":null,\"mx\":\"false\",\"bao\":\"\"}",
+  "ok   AC-181 Enter khi không chọn gợi ý: Explorer đi tới thư mục đã điền /tmp/jig-e2e-8561/t/nha/du-an-hai",
+  "ok   AC-181 ~ một mình: Tab hỏi thư mục nhà, ô còn focus, không lỗi {\"v\":\"~/\",\"mo\":true,\"n\":50,\"bao\":\"\"}",
+  "ok   AC-181 không có lỗi JS trên trang []",
+  "HONG AC-181 e2e: 14 ok, 4 HONG",
+  "thoat=1"
+ ]
+}

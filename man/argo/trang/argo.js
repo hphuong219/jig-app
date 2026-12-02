@@ -1,0 +1,964 @@
+// man/argo/trang/argo.js — màn Argo CD của Jig Midnight (FR-192 đến FR-199), ES module. Khung render chép prototype/screens/argo.js:
+// cùng vùng, tên lớp, data-id, nhãn, tập giá trị, hằng số, khuôn rỗng, đang tải, chuyển động. Dữ liệu từ cầu, không MOCK; phần mô phỏng bỏ (L3).
+// Lệch có chủ đích chỉ ở dòng §9: M-A1 (Revision là revision Git), M-A2 (RS cùng tên), M-A3 (giờ của Mac), M-A4 (Previous run bật sẵn khi pod có restart),
+// M-A5 (Why? đọc khi mở), M-A6 (dòng phụ bỏ «on each environment»), M-A7 (chip token thật), M-A8 đến M-A11 (giữ tính năng 1.22, Q-M4). Nhánh lỗi của cầu
+// (đọc hỏng, 403, hết phiên, Not set, nhiều Project) dùng câu 1.22 trong component prototype (L2).
+// Đường của cầu: GET /argo/bang, /argo/vi-sao, /argo/log, /argo/log/song, /argo/links, /argo/commit, /argo/ban, /argo/app, /argo/sync, /argo/xoa/tien-do, /argo/trang-thai;
+// POST /argo/sync/mo, /argo/sync, /argo/xoa/mo, /argo/xoa, /argo/hoi, /argo/log/tai, /argo/log/finder, /argo/dang-nhap.
+import { JIG, esc, icon, brand } from '/ui/jig.js';
+
+const W = window;
+// Phần nền 1.22 (ui/chung.js, script thường nạp trước): nhiều Project trong workspace, báo của macOS. Không có thì màn chạy một Project.
+/* global gopDs, daTen, baoMac */
+const many = () => { try { return typeof gopDs === 'function' ? gopDs() : null; } catch { return null; } };
+const projName = (ma) => { try { return typeof daTen === 'function' ? daTen(ma) : ma; } catch { return ma; } };
+const macNote = (t, b) => { try { if (typeof baoMac === 'function') baoMac(t, b); } catch { /* không có báo của Mac */ } };
+const hdr = (ma) => (ma ? { 'X-Jig-Project': ma } : {});
+const get = async (ma, path) => { if (!ma) return JIG.get(path); try { return await (await W.fetch(path, { cache: 'no-store', headers: hdr(ma) })).json(); } catch { return { loi: 'mang', cau: 'Jig cannot be reached.' }; } };
+const post = async (ma, path, body) => { if (!ma) return JIG.post(path, body); try { return await (await W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr(ma) }, body: JSON.stringify(body) })).json(); } catch { return { loi: 'mang', cau: 'Jig cannot be reached.' }; } };
+const q = encodeURIComponent;
+
+// Câu 1.22 của các lỗi đọc (L2): cầu trả {loi: kiểu, cau: câu}; kiểu không có câu thì lấy ở đây
+const LOI = { 'dang-nhap': 'Sign in to Argo to see apps.', quyen: 'Your Argo account cannot read apps.', argo: 'Argo cannot be reached.', 'qua-gio': 'Argo did not answer in time.', mang: 'Jig cannot be reached.' };
+const why_ = (k) => (k && typeof k.cau === 'string' && k.cau) || LOI[k && k.loi] || (k && k.loi && /\s/.test(k.loi) ? k.loi : 'Jig could not read Argo.');
+const TRUNG = 'Jig matches Argo apps by repo name. Where several apps share a name, some may belong to another project: check the app name before acting.';
+const BUSY = 'Another action is still running for this app.';
+const NOPOD = 'This app has no pods right now.';
+// FR-194 (1.22): Reload secrets khoá kèm câu khi Secret không do ExternalSecret sinh hay app không có Secret (cây đọc được). Cây đọc hỏng thì để kế hoạch của cầu quyết.
+const noReload = (a) => (!a.pods.length || a.cay_loi || a.es ? '' : a.secret ? `Secret ${a.secret} was made by hand, not by ExternalSecret. Deleting it would lose it, so Jig does not.` : 'This app has no Secret.');
+
+const HEALTH = {
+  Healthy: { dot: 'ok', badge: 'ok' }, Progressing: { dot: 'run', badge: 'run' }, Degraded: { dot: 'err', badge: 'err' },
+  Missing: { dot: '', badge: '' }, Suspended: { dot: 'warn', badge: 'warn' }, Unknown: { dot: '', badge: '' },
+};
+const BAD_POD = /CrashLoopBackOff|Error|OOMKilled|BackOff|ErrImage|Failed|Evicted/i;
+const readyOf = (a) => a.pods.filter((p) => p.ready).length;
+const repl = (a) => a.pods.length;
+const short = (r) => (/^[0-9a-f]{12,}$/i.test(r || '') ? r.slice(0, 8) : r || '');
+const ms = (s) => { const t = s ? Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : NaN; return Number.isNaN(t) ? null : t; }; // +0700 của cầu thành +07:00 (Safari chỉ nhận ISO)
+const minsAgo = (s) => { const t = ms(s); return t == null ? null : Math.max(0, (Date.now() - t) / 60000); };
+const appUrl = (base, app) => String(base || '').replace(/\/+$/, '') + '/applications/' + q(app);
+const podLabel = (n) => (n === 1 ? '1 pod' : `${n} pods`);
+const tokenLeft = (m) => (m >= 2880 ? `${Math.round(m / 1440)} days` : m >= 120 ? `${Math.round(m / 60)} h` : `${m} min`);
+const CLUSTER = { prod: 'PROD', nonprod: 'NON-PROD' };
+// Mức của dòng log thật (chữ thô, không có trường mức): đoán bằng regex; không đoán được là Info (FR-198)
+// D-63: dòng request HTTP có mã 4xx, 5xx (vd «GET /api/v1/store/0 404 Not Found») là Error như prototype (screens/argo.js:438)
+const LEVEL = (t) => (/\b(error|fatal|panic|exception|failed|err)\b|\bE\d{4}\b|\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ [45]\d\d\b/i.test(t) ? 'error' : /\bwarn(ing)?\b|\bW\d{4}\b/i.test(t) ? 'warn' : /\b(debug|trace)\b/i.test(t) ? 'debug' : 'info');
+// M-A3: giờ của Mac, không UTC
+const clock = (s) => { const t = ms(s); if (t == null) return ''; const d = new Date(t), p = (n, w = 2) => String(n).padStart(w, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`; };
+
+// Popover dùng chung: JIG.popover (ui/jig.js), lớp .ag-pop
+const closePop = () => JIG.closePop();
+const popover = (anchor, body, opts) => JIG.popover(anchor, body, opts);
+
+// Việc đang chạy trên dòng (Reload, Restart, Delete pod, Sync), theo khoá Project|app: đọc lại bảng không làm mất tiến độ
+const JOBS = new Map();
+const keyOf = (a) => (a.p ? a.p.ma : '') + '|' + a.ten;
+// Bước của việc như prototype; tiến độ thật của cầu (GET /argo/xoa/tien-do) quy về chỉ số bước ở stepAt
+const STEPS = {
+  nap: (n) => ['Delete Secret', 'Wait for ExternalSecret', ...Array.from({ length: n }, (_, k) => `Restart pod ${k + 1}/${n}`), 'Ready'],
+  rs: (n) => ['Delete ReplicaSet', 'New ReplicaSet created', ...Array.from({ length: n }, (_, k) => `Pod ${k + 1}/${n} Ready`)],
+  pod: () => ['Delete pod', 'Wait for new pod', 'Ready'],
+  secret: () => ['Delete Secret', 'Wait for ExternalSecret'],
+  restart: (n) => [...Array.from({ length: n }, (_, k) => `Restart pod ${k + 1}/${n}`), 'Ready'], // D-19, D-37: Restart pods one by one (1.22)
+};
+const TITLE = { nap: 'Reload secrets', rs: 'Restart pods', pod: 'Delete a pod', secret: 'Delete Secret only', restart: 'Restart pods one by one' };
+function stepAt(kind, buoc, ok) {
+  const d = buoc.filter((b) => b.tt === 'xong').length;
+  if (ok) return Infinity;
+  if (kind === 'nap') return Math.min(d, 2) + Math.max(0, Math.floor((d - 2) / 2)); // cầu: xoá Secret, Secret có lại, rồi mỗi pod hai bước (xoá, Ready)
+  if (kind === 'pod') return Math.min(d, 2);
+  if (kind === 'restart') return Math.floor(d / 2); // cầu: mỗi pod hai bước (xoá, pod mới Ready); xong hết thì tới bước Ready
+  return d;
+}
+
+JIG.argo = { JOBS, LEVEL, clock, stepAt, STEPS };
+
+JIG.screen('argo', {
+  busy() { return [...JOBS.values()].some((b) => !b.done) ? 'an Argo action that is still running' : ''; },
+  render(el, { envs }) {
+    if (!envs.includes(JIG.env)) JIG.setEnv(envs[0]);
+    const st = { q: '', health: '', group: '', open: new Set(), sort: null, mode: 'latest', sel: -1 };
+    const D = { rows: [], parts: [], ok: false, err: null, multi: false };
+    const projectName = (W.JIG_DU_AN && projName(W.JIG_DU_AN)) || JIG.ws().ten || '';
+
+    el.innerHTML = JIG.pageHead({
+      brandName: 'argo', title: 'Argo CD',
+      sub: `Apps of <b>${esc(projectName)}</b>. Jig never prunes; every write asks first.`, // M-A6
+      actions: `<span class="ag-token" data-token data-tip="Reading the Argo token…"><span class="dot"></span>Signed in</span>
+          <button class="btn" data-a="refresh">${icon('refresh')}Refresh</button>`,
+    }) + `
+        <div class="ag-bar"><div data-env></div><span class="ag-read faint" data-read></span><div class="seg ag-mode" data-mode role="group" aria-label="View"><button data-m="latest" aria-pressed="true">Latest</button><button data-m="cmp" aria-pressed="false">Compare environments</button></div></div>
+        <div class="ag-sum" data-sum></div>
+        <div class="toolbar ag-tools" data-tools>
+          <label class="search"><span class="sr">Search services</span>${icon('search')}<input class="input" data-q placeholder="Search service or tag…  /" autocomplete="off" spellcheck="false"></label>
+          <div class="seg ag-grp" data-grp role="group" aria-label="Group"><button data-g="" aria-pressed="true">All</button><button data-g="boundaries" aria-pressed="false">Backend</button><button data-g="experiences" aria-pressed="false">Web</button></div>
+          <div class="grow"></div>
+          <span class="faint ag-count" data-count></span>
+        </div>
+        <div class="callout ag-note" data-note hidden></div>
+        <div class="card ag-card" data-card><div class="row head ag-row" data-head></div><div class="list" data-list></div></div>
+        <div class="card ag-cmp" data-cmp hidden></div>
+        <p class="faint ag-foot">${icon('info')} Sync applies what is in Git to the cluster. Reload secrets and Restart write to the cluster and cannot be undone.</p>
+        <p class="faint ag-foot ag-none" data-none hidden></p>`;
+
+    const $ = (s) => el.querySelector(s);
+    const list = $('[data-list]');
+    const apps = () => D.rows;
+    const findApp = (key) => apps().find((x) => keyOf(x) === key);
+
+    // Việc dừng giữa chừng giữ khung (câu 1.22) tới lần người dùng đọc lại (Refresh, đổi env)
+    const dropFailed = () => { JOBS.forEach((b, k) => { if (b.done && b.fail) JOBS.delete(k); }); };
+    $('[data-env]').append(JIG.envTabs({ envs, onChange: () => { st.sel = -1; dropFailed(); load(); } }));
+
+    // ── Đầu cột: Service và Last sync bấm để xếp (M-A9), mũi tên và aria-sort; không xếp là thứ tự repo của workspace như prototype ──
+    function drawHead() {
+      const sortCell = (k, t) => {
+        const on = st.sort && st.sort.k === k;
+        return `<span ${on ? `aria-sort="${st.sort.c < 0 ? 'descending' : 'ascending'}"` : ''}><button class="ag-sort" data-sort="${k}">${t}<i aria-hidden="true">${on ? (st.sort.c < 0 ? '↓' : '↑') : ''}</i></button></span>`;
+      };
+      $('[data-head]').innerHTML = `<span></span>${D.multi ? '<span>Project</span>' : ''}${sortCell('name', 'Service')}<span>Tag</span><span>Health</span><span>Sync</span><span>Pods</span>${sortCell('sync', 'Last sync')}<span class="ag-r">Actions</span>`;
+      $('[data-card]').classList.toggle('ag-many', D.multi);
+    }
+    $('[data-head]').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sort]'); if (!b) return;
+      const k = b.dataset.sort;
+      st.sort = st.sort && st.sort.k === k ? { k, c: -st.sort.c } : { k, c: k === 'name' ? 1 : -1 };
+      drawHead(); draw();
+    });
+
+    // ── Tóm tắt (bấm để lọc) ──
+    function drawSum() {
+      if (!D.ok) { $('[data-sum]').innerHTML = ''; return; } // L2: đọc hỏng thì không vẽ số 0 như thể không có app
+      const a = apps(), n = (k) => a.filter(k).length;
+      const items = [
+        ['Healthy', 'ok', n((x) => x.health === 'Healthy')], ['Progressing', 'run', n((x) => x.health === 'Progressing')],
+        ['Degraded', 'err', n((x) => x.health === 'Degraded')], ['OutOfSync', 'warn', n((x) => x.sync === 'OutOfSync')],
+        ...(n((x) => x.health === 'Missing') ? [['Missing', '', n((x) => x.health === 'Missing')]] : []),
+      ];
+      $('[data-sum]').innerHTML = items.map(([k, c, v]) => `<button class="ag-stat ${c}" data-h="${k}" aria-pressed="${st.health === k}" ${v ? '' : 'data-zero'}><span class="dot ${c}"></span><b>${v}</b><span>${k}</span></button>`).join('')
+        + `<button class="ag-stat all" data-h="" aria-pressed="${!st.health}"><b>${a.length}</b><span>All apps</span></button>`;
+    }
+    $('[data-sum]').addEventListener('click', (e) => { const b = e.target.closest('[data-h]'); if (!b) return; st.health = st.health === b.dataset.h ? '' : b.dataset.h; st.sel = -1; drawSum(); draw(); });
+
+    // ── Danh sách ──
+    const visible = () => {
+      const v = apps().filter((a) => (!st.group || a.nhom === st.group)
+        && (!st.health || (st.health === 'OutOfSync' ? a.sync === 'OutOfSync' : a.health === st.health))
+        && (!st.q || (a.ten + ' ' + a.tag).toLowerCase().includes(st.q)));
+      if (!st.sort) return v;
+      const { k, c } = st.sort;
+      return v.slice().sort((x, y) => {
+        if (k === 'sync') { const a = ms(x.luc), b = ms(y.luc); if (a == null || b == null) return a === b ? 0 : a == null ? 1 : -1; return (a - b) * c; } // không có lần sync luôn ở cuối
+        return x.ten.localeCompare(y.ten) * c;
+      });
+    };
+
+    // M-A8: dòng hai của ô Tag là commit của service (8 ký tự, tooltip tiêu đề và tác giả), nhãn vàng not the latest build khi khác build Jenkins mới nhất
+    function tagHtml(a) {
+      const cm = a.tag ? CM.get(cmKey(a)) : null, jb = latestBuild(a);
+      const line = !a.tag ? '' : !cm ? '<small class="faint mono ag-cm" aria-label="Reading commit">…</small>'
+        : cm.loi ? `<small class="faint ag-cm" title="${esc(cm.loi)}">commit unknown</small>`
+          : `<small class="faint mono ag-cm" title="${esc((cm.tieu_de || '') + (cm.tac_gia ? ' — ' + cm.tac_gia : ''))}">${esc(String(cm.id || cm.sha || '').slice(0, 8))}</small>`;
+      return `${a.tag ? `<button class="tag ag-tag" data-a="copytag" data-tip="Copy tag">${esc(a.tag)}</button>` : '<small class="faint ag-cm" title="Argo shows no image tag for this app, so Jig cannot tell which commit runs.">tag unknown</small>'}${line}${jb ? `<span class="badge warn ag-old" title="${esc(`Jenkins built ${jb.rc || jb.sha} on ${a.env} but Argo runs ${a.tag}. Built but not deployed yet, or an older version was deployed.`)}">not the latest build</span>` : ''}`;
+    }
+
+    function rowHtml(a, i) {
+      const H = HEALTH[a.health] || HEALTH.Missing, open = st.open.has(keyOf(a)), job = JOBS.get(keyOf(a)), busy = !!job && !job.done;
+      const syncing = busy && job.kind === 'sync';
+      const r = readyOf(a), n = repl(a), nopod = !n;
+      const sync = syncing ? '<span class="badge run"><span class="spin"></span>Syncing</span>'
+        : a.sync === 'Synced' ? `<span class="badge ok">${icon('check')}Synced</span>`
+          : `<button class="badge warn ag-oos" data-a="why" data-tip="Git wants ${esc(short(a.ban) || 'another revision')}">${icon('alert')}${esc(a.sync || 'Unknown')}</button>`;
+      const qq = st.q;
+      const nm = qq ? esc(a.ten).replace(new RegExp(esc(qq).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), (m) => `<mark>${m}</mark>`) : esc(a.ten);
+      const ago = minsAgo(a.luc), health = a.health || 'Unknown';
+      const hs = health !== 'Healthy' && a.chu ? `<small class="faint ag-hs" title="${esc(a.chu)}">${esc(a.chu.length > 120 ? a.chu.slice(0, 119) + '…' : a.chu)}</small>` : ''; // M-A9: câu health ≤ 120 ký tự
+      // Nút khoá khi đang chạy việc hay không có pod: giữ đúng tooltip của prototype (screens/argo.js:157-161, 186), không đổi sang câu lý do (D-01)
+      return `<div class="ag-item ${open ? 'open' : ''} ${busy ? 'busy' : ''}" data-app="${esc(keyOf(a))}" style="--i:${i}">
+          <div class="row ag-row ${st.sel === i ? 'sel' : ''}">
+            <button class="btn ghost icon sm ag-exp" data-a="toggle" aria-expanded="${open}" aria-label="Show pods of ${esc(a.ten)}">${icon('right')}</button>
+            ${D.multi ? `<div class="ag-proj faint">${esc(a.p ? a.p.ten : '')}</div>` : ''}
+            <div class="ag-name"><span class="ag-kind" data-tip="${a.nhom === 'experiences' ? 'Web experience' : 'Backend boundary'}">${a.nhom === 'experiences' ? icon('globe') : icon('box')}</span><div><b>${nm}</b><small class="faint mono">${esc(a.ns)}</small></div></div>
+            <div data-tagc>${tagHtml(a)}</div>
+            <div class="ag-health h-${esc(health)}"><span class="dot ${H.dot}"></span><span>${esc(health)}</span>${health === 'Degraded' || health === 'Missing' ? '<button class="ag-why" data-a="why">Why?</button>' : ''}${hs}</div>
+            <div>${sync}</div>
+            <div class="ag-pods ${r < n ? 'short' : ''}" data-tip="${a.cay_loi ? esc(why_({ loi: a.cay_loi })) : `${r} of ${n} pods Ready`}"><span class="mono">${a.cay_loi ? '?' : `${r}/${n}`}</span><span class="ag-pip">${a.pods.map((p) => `<i class="${p.ready ? 'on' : BAD_POD.test(p.tt) ? 'bad' : 'wait'}"></i>`).join('')}</span></div>
+            <div class="faint ag-ago" data-tip="${a.ai ? `by ${esc(a.ai)}` : 'Argo did not record who synced'}">${ago == null ? '—' : JIG.ago(ago)}</div>
+            <div class="ag-acts">
+              ${a.sync !== 'Synced' && !syncing ? `<button class="btn sm ag-sync" data-a="sync" ${busy ? 'disabled' : ''}>${icon('refresh')}Sync</button>` : ''}
+              <button class="btn ghost icon sm" data-a="secret" data-tip="${busy || nopod ? 'Reload secrets' : esc(noReload(a) || 'Reload secrets')}" aria-label="Reload secrets" ${busy || nopod || noReload(a) ? 'disabled' : ''}>${icon('key')}</button>
+              <button class="btn ghost icon sm" data-a="restart" data-tip="Restart pods (delete ReplicaSet)" aria-label="Restart pods" ${busy || nopod ? 'disabled' : ''}>${icon('replay')}</button>
+              <button class="btn ghost icon sm" data-a="links" data-tip="Service links" aria-label="Service links">${icon('link')}</button>
+              <button class="btn ghost icon sm" data-a="logs" data-tip="Pod logs" aria-label="Pod logs" ${nopod ? 'disabled' : ''}>${icon('log')}</button>
+              <button class="btn ghost icon sm" data-a="more" aria-label="More actions" aria-haspopup="menu">${icon('more-fill')}</button>
+            </div>
+          </div>
+          ${job && job.kind !== 'sync' ? progressHtml(job) : ''}
+          ${open ? detailHtml(a) : ''}
+        </div>`;
+    }
+
+    function progressHtml(b) {
+      const pct = Math.round(b.at / b.steps.length * 100);
+      return `<div class="ag-prog ${b.done && !b.fail ? 'done' : ''} ${b.fail ? 'fail' : ''}" role="status">
+          <div class="ag-prog-head"><b>${esc(b.title)}</b><span class="faint">${b.done ? 'Finished' : `Step ${Math.min(b.at + 1, b.steps.length)} of ${b.steps.length}`}</span><span class="grow"></span><span class="mono faint">${pct}%</span></div>
+          <div class="ag-bar-track"><i style="width:${pct}%"></i></div>
+          <ol class="ag-steps">${b.steps.map((s, k) => `<li class="${k < b.at ? 'ok' : k === b.at && !b.done ? 'run' : ''}"><span class="ag-step-ic">${k < b.at ? icon('check') : k === b.at && !b.done ? '<span class="spin"></span>' : ''}</span>${esc(s)}</li>`).join('')}</ol>
+          ${b.note ? `<p class="ag-prog-note">${esc(b.note)}</p>` : ''}
+        </div>`;
+    }
+
+    function detailHtml(a) {
+      const job = JOBS.get(keyOf(a)), busy = !!job && !job.done;
+      const rows = a.pods.length ? a.pods.map((p) => `<div class="row ag-pod">
+            <span class="dot ${p.ready ? 'ok' : BAD_POD.test(p.tt) ? 'err' : 'run'}"></span>
+            <span class="mono ag-ell" title="${esc(p.ten)}">${esc(p.ten)}</span>
+            <span class="${p.tt === 'Running' ? 'muted' : BAD_POD.test(p.tt) ? 'ag-bad' : 'ag-wait'}">${esc(p.tt)}</span>
+            <span class="mono faint" data-tip="Restarts">${icon('replay')}${p.khoi_dong}</span>
+            <span class="faint">${minsAgo(p.luc) == null ? '' : JIG.ago(minsAgo(p.luc)).replace(' ago', '')}</span>
+            <span class="ag-r"><button class="btn ghost sm" data-a="podlog" data-pod="${esc(p.ten)}">${icon('log')}Logs</button><button class="btn ghost sm" data-a="delpod" data-pod="${esc(p.ten)}" ${busy ? 'disabled' : ''}>${icon('trash')}Delete</button></span>
+          </div>`).join('') : `<div class="empty">${icon('pod')}${a.cay_loi ? esc(why_({ loi: a.cay_loi })) : 'No pods for this app right now.'}</div>`;
+      const ago = minsAgo(a.luc), rev = REV.get(revKey(a));
+      return `<div class="ag-detail">
+          <section class="ag-d-pods"><h4>Pods <span class="faint">· ReplicaSet <code>${esc(a.rs || '—')}</code></span></h4><div class="list">${rows}</div></section>
+          <section class="ag-d-res"><h4>Resources</h4>
+            <dl>
+              <dt>Deployment</dt><dd class="mono">${esc(a.deploy || a.ten)}</dd>
+              <dt>Secret</dt><dd class="mono">${esc(a.secret || '—')}</dd>
+              <dt>Made by</dt><dd class="mono" data-tip="ExternalSecret">${esc(a.es || (a.secret ? 'made by hand' : '—'))}</dd>
+              <dt>AWS secret</dt><dd class="mono ag-ell">${a.aws ? `<button class="ag-lnk" data-a="aws">${esc(a.aws)}</button>` : `<span class="faint" data-aws>${a.es ? 'Reading…' : '—'}</span>`}</dd>
+              <dt>Revision</dt><dd class="mono" title="${esc(rev && !rev.loi ? (rev.chu || '(no message)') + (rev.ai ? ' — ' + rev.ai : '') : 'Git revision Argo deployed')}">${esc(short(a.ban) || '—')}</dd>
+              <dt>Synced by</dt><dd>${esc(a.ai || '—')} · ${ago == null ? '—' : JIG.ago(ago)}</dd>
+            </dl>
+          </section>
+        </div>`;
+    }
+
+    function draw() {
+      if (st.mode === 'cmp') { drawCmp(); return; }
+      const v = visible();
+      $('[data-count]').textContent = !D.ok ? '' : v.length === apps().length ? `${v.length} apps` : `${v.length} of ${apps().length} apps`;
+      list.classList.add('stagger');
+      if (!D.ok) list.innerHTML = errorHtml();
+      else list.innerHTML = v.length ? v.map(rowHtml).join('')
+        : `<div class="empty">${icon('search')}<div>${apps().length ? 'No app matches these filters.' : `No Argo apps on ${esc(JIG.env)}.`}</div>${apps().length ? '<button class="btn sm" data-a="clear">Clear filters</button>' : ''}</div>`;
+      setTimeout(() => list.classList.remove('stagger'), 700);
+      fillCommits(v);
+    }
+    // Vẽ lại một dòng (không chạy lại animation vào hàng)
+    function redrawRow(a) {
+      const old = list.querySelector(`[data-app="${CSS.escape(keyOf(a))}"]`); if (!old) return null;
+      const i = visible().findIndex((x) => keyOf(x) === keyOf(a));
+      const t = document.createElement('div'); t.innerHTML = rowHtml(a, Math.max(0, i)); const n = t.firstElementChild; n.style.animation = 'none';
+      old.replaceWith(n); drawSum(); return n;
+    }
+
+    // L2: đọc hỏng, chưa đăng nhập, Not set: câu 1.22 trong .empty của prototype
+    function errorHtml() {
+      const k = D.err || {};
+      const btn = k.loi === 'chua-dat' ? `<button class="btn sm" data-a="setup" data-to="general">${icon('gear')}Open Setup › General</button>`
+        : k.loi === 'dang-nhap' ? `<button class="btn sm" data-a="signin">${icon('signin')}Sign in to Argo</button>` : `<button class="btn sm" data-a="retry">${icon('refresh')}Try again</button>`;
+      return `<div class="empty">${icon('alert')}<div>${esc(why_(k))}${k.doc_luc ? ` Last successful read at ${esc(k.doc_luc)}.` : ''}</div>${btn}</div>`;
+    }
+
+    // ── Chip token (M-A7): theo token thật của cụm của env; không có thì Not signed in và đường về Setup ──
+    // Cùng anatomy với prototype: <span class="ag-token"><span class="dot …"></span>chữ</span> (không thêm phần tử bọc chữ)
+    function drawToken(t, part) {
+      const c = $('[data-token]'), cl = CLUSTER[(t && t.cum) || 'nonprod'];
+      const put = (dot, text) => { c.innerHTML = `<span class="dot ${dot}"></span>${esc(text)}`; };
+      if ((part && part.loi === 'chua-dat') || (t && t.not_set)) { put('', 'Not set'); c.dataset.tip = `Argo ${cl}: Not set. Add its address in Setup › General.`; c.dataset.go = 'general'; return; }
+      if (!t) { const d = c.querySelector('.dot'); if (d) d.className = 'dot'; c.dataset.tip = why_(part); delete c.dataset.go; return; } // cầu không trả trạng thái token (mất kết nối): không đoán là chưa đăng nhập
+      if (t.co) { put('ok', 'Signed in'); c.dataset.tip = `Argo token for ${cl} · expires in ${tokenLeft(t.con_phut)}`; delete c.dataset.go; return; }
+      put('err', 'Not signed in'); c.dataset.tip = `No Argo ${cl} token. Sign in to Argo in Setup › Connections.`; c.dataset.go = (t && t.cum) === 'prod' ? 'connections' : 'signin';
+    }
+    $('[data-token]').addEventListener('click', () => { const g = $('[data-token]').dataset.go; if (g === 'signin') signIn(); else if (g) openSetup(g); });
+    function openSetup(tab) { try { (W.top || W).location.hash = '#setup/' + tab; } catch { JIG.toast(`Open Setup › ${tab === 'general' ? 'General' : 'Connections'}.`, 'info'); } }
+    // Đăng nhập Argo nonprod như 1.22: app Mac mở tab Chrome (argoDangNhap), không có app thì cầu mở trình duyệt; đăng nhập xong thì đọc lại
+    async function signIn() {
+      const w = W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.argoDangNhap;
+      if (w) { w.postMessage('mo'); JIG.toast('Sign in on the Chrome tab Jig opened. macOS may ask to let Jig read Chrome Safe Storage.', 'info'); }
+      else { const r = await JIG.post('/argo/dang-nhap', {}); JIG.toast(r.loi ? esc(r.loi) : 'Sign in on the tab just opened in your browser.', r.loi ? 'err' : 'info'); }
+      waitSignIn(0);
+    }
+    function waitSignIn(n) {
+      setTimeout(async () => {
+        if (!el.isConnected || n > 120) return;
+        const k = await JIG.get('/argo/trang-thai');
+        if (k && k.con_phut > 0) { load(true); return; }
+        if (k && k.bao) { JIG.toast(esc(k.bao), 'err'); return; }
+        waitSignIn(n + 1);
+      }, 2500);
+    }
+
+    // ── Đọc bảng của env (FR-192): GET /argo/bang?env= (cầu đọc app và resource-tree, đệm 20 giây) ──
+    let turn = 0;
+    async function load(fresh) {
+      closePop();
+      const my = ++turn, E = JIG.env, prod = E === 'PROD';
+      $('[data-read]').innerHTML = '<span class="spin"></span>Reading Argo…';
+      if (st.mode !== 'cmp') {
+        list.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="row ag-row ag-skel"><span></span><div class="skel" style="width:${50 + (i * 37) % 40}%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:55%"></div><div class="skel" style="width:28px"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:70%;margin-left:auto"></div></div>`).join('');
+        $('[data-sum]').innerHTML = Array.from({ length: 5 }, () => '<div class="ag-stat skel"></div>').join('');
+      }
+      const ps = many();
+      const targets = ps ? ps.map((p) => ({ ma: p.ma, ten: p.ten })) : [null];
+      const parts = await Promise.all(targets.map(async (p) => ({ p, k: await get(p && p.ma, `/argo/bang?env=${q(E)}${fresh ? '&moi=1' : ''}`) })));
+      if (!el.isConnected || my !== turn) return;
+      D.multi = !!ps; D.parts = parts;
+      const good = parts.filter((x) => x.k && !x.k.loi);
+      D.ok = good.length > 0;
+      D.err = D.ok ? null : (parts[0] && parts[0].k) || { loi: 'argo' };
+      D.rows = good.flatMap((x) => (x.k.apps || []).map((a) => ({ ...a, env: E, p: x.p, url: x.k.url, aws: AWS.get((x.p ? x.p.ma : '') + '|' + a.ten) || '' })));
+      const first = (good[0] || parts[0] || {}).k || {};
+      drawToken(first.token, first);
+      const luc = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); // như prototype: giờ của máy lúc đọc xong (cầu đệm tối đa 20 giây)
+      $('[data-read]').innerHTML = `${prod ? `<span class="badge err">${icon('shield')}PROD · every write needs the env name</span>` : ''}<span>Read ${esc(luc)}</span>`;
+      // L2: env không đọc được ở vài Project, app trùng tên, repo không có app
+      const bad = parts.filter((x) => x.k && x.k.loi);
+      const notes = [];
+      if (D.ok && bad.length) notes.push(bad.map((x) => (x.p ? x.p.ten + ': ' : '') + why_(x.k)).join(' '));
+      if (good.some((x) => Object.keys(x.k.trung || {}).length)) notes.push(TRUNG);
+      $('[data-note]').innerHTML = notes.length ? `${icon('alert')}<span>${esc(notes.join(' '))}</span>` : '';
+      $('[data-note]').hidden = !notes.length;
+      const none = good.flatMap((x) => x.k.khong || []);
+      $('[data-none]').hidden = !none.length;
+      $('[data-none]').textContent = none.length ? `${none.length} ${none.length > 1 ? 'repos have' : 'repo has'} no app on ${E}: ${none.join(', ')}.` : '';
+      drawHead(); drawSum(); draw();
+      readLatestBuilds();
+    }
+
+    // ── M-A8: commit của service (GET /argo/commit theo lô 40 cặp repo=tag), revision manifest (GET /argo/ban), build Jenkins mới nhất (/bang) ──
+    const CM = new Map(), REV = new Map(), JB = new Map(), AWS = new Map();
+    const cmKey = (a) => (a.p ? a.p.ma : '') + '|' + a.repo + '|' + a.tag;
+    const revKey = (a) => (a.p ? a.p.ma : '') + '|' + a.ban;
+    const redrawTag = (a) => { const n = list.querySelector(`[data-app="${CSS.escape(keyOf(a))}"] [data-tagc]`); if (n) n.innerHTML = tagHtml(a); };
+    function fillCommits(v) {
+      const need = new Map();
+      v.forEach((a) => { if (!a.tag || CM.has(cmKey(a))) return; CM.set(cmKey(a), null); const ma = a.p ? a.p.ma : ''; if (!need.has(ma)) need.set(ma, []); need.get(ma).push(a); });
+      need.forEach((xs, ma) => { for (let i = 0; i < xs.length; i += 40) readCommits(ma, xs.slice(i, i + 40)); });
+    }
+    async function readCommits(ma, xs) {
+      const r = await get(ma, '/argo/commit?' + xs.map((a) => 'c=' + q(a.repo + '=' + a.tag)).join('&'));
+      const c = (r && r.commit) || {}, loi = r && r.loi && /\s/.test(r.loi) ? r.loi : 'Jig could not look up this tag on GitLab.';
+      xs.forEach((a) => { const x = c[a.repo + '|' + a.tag]; CM.set(cmKey(a), x && (x.loi || x.sha || x.id) ? x : { loi: (x && x.loi) || loi }); });
+      if (el.isConnected) xs.forEach((a) => { const b = findApp(keyOf(a)); if (b) redrawTag(b); });
+    }
+    function latestBuild(a) {
+      const b = JB.get(a.p ? a.p.ma : ''), x = b && b.bang && (b.bang[a.repo] || {})[a.env];
+      if (!x || x.kq !== 'SUCCESS' || !a.tag) return null;
+      const t = x.rc || x.sha; if (!t || t === a.tag) return null;
+      const hex = (s) => /^[0-9a-f]{7,40}$/i.test(s || '');
+      if (hex(t) && hex(a.tag) && (t.toLowerCase().startsWith(a.tag.toLowerCase()) || a.tag.toLowerCase().startsWith(t.toLowerCase()))) return null;
+      return x;
+    }
+    async function readLatestBuilds() {
+      const ps = D.parts.filter((x) => x.k && !x.k.loi);
+      await Promise.all(ps.map(async (x) => { const r = await get(x.p && x.p.ma, '/bang'); if (r && r.bang && typeof r.bang === 'object') JB.set(x.p ? x.p.ma : '', r); }));
+      if (el.isConnected) apps().forEach(redrawTag);
+    }
+    async function readRevision(a) {
+      if (!a.ban || REV.has(revKey(a))) return;
+      REV.set(revKey(a), { loi: 'reading' });
+      const r = await get(a.p && a.p.ma, `/argo/ban?app=${q(a.ten)}&rev=${q(a.ban)}`);
+      REV.set(revKey(a), r && !r.loi ? r : { loi: why_(r) });
+      const b = findApp(keyOf(a)); if (b && st.open.has(keyOf(b))) redrawRow(b);
+    }
+    // AWS secret của Resources: khoá AWS nằm trong spec của ExternalSecret, cầu đọc ở Why? (đệm 10 giây)
+    async function readAws(a) {
+      if (!a.es || a.aws) return;
+      const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}`);
+      const ss = (k && k.secrets) || [], s = ss.find((x) => x.ten === a.secret) || ss.find((x) => x.es);
+      const b = findApp(keyOf(a)) || a;
+      if (s && s.aws) { AWS.set(keyOf(a), s.aws); b.aws = s.aws; }
+      if (!st.open.has(keyOf(b))) return;
+      const n = list.querySelector(`[data-app="${CSS.escape(keyOf(b))}"] [data-aws]`);
+      if (b.aws) redrawRow(b); else if (n) n.textContent = k && k.loi ? why_(k) : '—';
+    }
+
+    // ── Compare environments (M-A9, 1.22 FR-163): ma trận repo × env từ /argo/app (mọi env một lượt) ──
+    async function drawCmp() {
+      const box = $('[data-cmp]');
+      box.innerHTML = '<div class="empty"><span class="spin"></span><div>Reading Argo…</div></div>';
+      const ps = many();
+      const parts = await Promise.all((ps || [null]).map(async (p) => ({ p, k: await get(p && p.ma, '/argo/app') })));
+      if (!el.isConnected || st.mode !== 'cmp') return;
+      const ok = parts.filter((x) => x.k && !x.k.loi);
+      if (!ok.length) { box.innerHTML = `<div class="empty">${icon('alert')}<div>${esc(why_(parts[0] && parts[0].k))}</div><button class="btn sm" data-a="retry">${icon('refresh')}Try again</button></div>`; return; }
+      const tpl = `style="grid-template-columns:${ps ? '110px ' : ''}minmax(160px,1.2fr) repeat(${envs.length},minmax(0,1fr))"`;
+      const cell = (a) => `<div class="ag-cmp-a" title="${esc(a.ten)}"><span class="dot ${(HEALTH[a.health] || HEALTH.Missing).dot}"></span><span class="tag">${esc(a.tag || 'tag unknown')}</span>${a.sync !== 'Synced' ? `<span class="badge warn">${esc(a.sync || 'Unknown')}</span>` : ''}</div>`;
+      const rows = ok.flatMap((x) => Object.entries(x.k.bang || {}).map(([repo, by]) => `<div class="row ag-cmp-row" ${tpl}>${ps ? `<span class="faint">${esc(x.p.ten)}</span>` : ''}<span class="mono">${esc(repo)}</span>${envs.map((e) => `<div>${(x.k.khong_doc || []).includes(e) ? `<span class="faint" title="${esc(why_({ loi: (x.k.ly_do || {})[e] || 'argo' }))}">not read</span>` : (by[e] || []).length ? by[e].map(cell).join('') : '<span class="faint">—</span>'}</div>`).join('')}</div>`));
+      box.innerHTML = `<div class="row head ag-cmp-row" ${tpl}>${ps ? '<span>Project</span>' : ''}<span>Repo</span>${envs.map((e) => `<span>${esc(e)}</span>`).join('')}</div><div class="list">${rows.join('') || `<div class="empty">${icon('search')}<div>No Argo apps.</div></div>`}</div>`;
+    }
+    $('[data-mode]').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-m]'); if (!b) return;
+      st.mode = b.dataset.m; $('[data-mode]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const cmp = st.mode === 'cmp';
+      ['[data-sum]', '[data-tools]', '[data-card]'].forEach((s) => { $(s).hidden = cmp; });
+      $('[data-cmp]').hidden = !cmp;
+      if (cmp) drawCmp(); else draw();
+    });
+    $('[data-cmp]').addEventListener('click', (e) => { if (e.target.closest('[data-a=retry]')) drawCmp(); });
+
+    // ── Việc ghi trên dòng: kế hoạch của cầu, hộp xác nhận như prototype, tiến độ thật ──
+    // FR-193: giữa các bước của việc ghi, đọc lại riêng dòng đó (GET /argo/bang?repo=, bỏ đệm) để pod và health trên dòng là của Argo lúc đó
+    // (pod cũ mất, pod mới ContainerCreating, app Progressing) như prototype vẽ, không phải bảng đọc trước khi chạy
+    async function readRow(a) {
+      const E = a.env, k = await get(a.p && a.p.ma, `/argo/bang?env=${q(E)}&repo=${q(a.repo || a.ten)}&moi=1`);
+      const job = JOBS.get(keyOf(a));
+      if (!el.isConnected || E !== JIG.env || !k || k.loi || !job || job.done) return; // việc đã xong thì bảng đọc lại cuối việc mới là dữ liệu đúng
+      const x = (k.apps || []).find((y) => y.ten === a.ten), i = D.rows.findIndex((y) => keyOf(y) === keyOf(a));
+      if (!x || i < 0) return;
+      D.rows[i] = { ...D.rows[i], ...x };
+      redrawRow(D.rows[i]);
+    }
+    async function follow(a, b) {
+      const key = keyOf(a);
+      let miss = 0, seen = b.at;
+      for (;;) {
+        await JIG.sleep(1500);
+        const x = await get(a.p && a.p.ma, `/argo/xoa/tien-do?id=${q(b.id)}`);
+        if (!x || x.loi) {
+          if (x && x.loi === 'mang' && ++miss < 10) continue;
+          b.done = true; b.fail = true; b.note = x && x.loi === 'mang' ? 'Jig lost track of this job. Open the app in Argo to see how far it got.' : why_(x); break;
+        }
+        miss = 0;
+        const buoc = x.buoc || [];
+        if (b.kind === 'rs' && buoc[1] && buoc[1].tt === 'xong') b.steps[1] = buoc[1].ten; // M-A2: «ReplicaSet <rs> made again» khi cùng tên
+        b.at = Math.min(b.steps.length, stepAt(b.kind, buoc, x.xong && x.ket_qua === 'ok'));
+        if (x.xong) {
+          b.done = true; b.fail = x.ket_qua !== 'ok';
+          b.note = b.fail ? [x.cau, x.nguyen_nhan && `${x.nguyen_nhan.cau}: ${x.nguyen_nhan.ly_do}. ${x.nguyen_nhan.goi_y || ''}`].filter(Boolean).join(' ') : '';
+          break;
+        }
+        const cur = findApp(key); if (cur) redrawRow(cur);
+        if (cur && b.at !== seen) { seen = b.at; readRow(cur); }
+      }
+      if (!b.fail) b.at = b.steps.length;
+      await load(true);
+      const cur = findApp(key) || a, n = redrawRow(cur);
+      if (b.fail) { JIG.toast(`<b>${esc(a.ten)}</b> · ${esc(b.title)} stopped. ${esc(b.note)}`, 'err'); macNote(`${b.title} ${a.ten} on ${a.env}: stopped`, b.note); return; } // khung dừng ở lại tới lần đọc kế
+      if (n) n.querySelector('.row').classList.add('flash');
+      JIG.toast(`<b>${esc(a.ten)}</b> · ${esc(b.title)} finished. ${readyOf(cur)}/${repl(cur)} pods Ready.`, 'ok');
+      if (document.hidden) macNote(`${b.title} ${a.ten} on ${a.env}: done`, 'Argo CD');
+      await JIG.sleep(2200);
+      if (JOBS.get(key) === b) JOBS.delete(key);
+      const c2 = findApp(key); if (c2) redrawRow(c2);
+    }
+
+    const onePodWarn = (n) => (n === 1 ? `<div class="callout err" style="margin-top:10px">${icon('alert')}<span>This app has one pod, so it is down until the new pod is Ready.</span></div>` : '');
+    const prodWarn = () => (JIG.env === 'PROD' ? `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>This is <b>PROD</b>. Users see the restart.</span></div>` : '');
+
+    // Kế hoạch của cầu (POST /argo/xoa/mo): tên thật của Secret, ExternalSecret, khoá AWS, pod, ReplicaSet; can-i của token (1.22, FR-166)
+    async function plan(a, viec, pod, secret) {
+      const k = await post(a.p && a.p.ma, '/argo/xoa/mo', { app: a.ten, viec, ...(pod ? { pod } : {}), ...(secret ? { secret } : {}) });
+      if (k && k.loi === 'chon-secret' && Array.isArray(k.secrets) && k.secrets.length) {
+        // 1.22: app có nhiều Secret do ExternalSecret sinh: chọn một
+        let pick = k.secrets[0];
+        const go = await JIG.modal({
+          title: 'Choose a Secret', body: `<p class="ag-mb">${esc(k.cau || 'This app has more than one Secret made by ExternalSecret. Pick one.')}</p><select class="select" data-pick aria-label="Secret">${k.secrets.map((s) => `<option>${esc(s)}</option>`).join('')}</select>`,
+          actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Continue', kind: 'primary', value: 'ok' }],
+          onMount(m) { m.querySelector('[data-pick]').addEventListener('change', (e) => { pick = e.target.value; }); },
+        });
+        return go ? plan(a, viec, pod, pick) : null;
+      }
+      if (!k || k.loi || !k.ma) { if (!(k && k.can_phien_prod)) JIG.toast(esc(why_(k)), 'err'); return null; }
+      return k;
+    }
+    async function runJob(a, k, viec) {
+      const r = await post(a.p && a.p.ma, '/argo/xoa', { ma: k.ma, xac_nhan: JIG.env });
+      if (r && r.loi === 'doi') { JIG.toast(esc(r.cau || 'The pods or the Secret changed since you opened this. Nothing was deleted.'), 'warn'); load(true); return; }
+      if (!r || !r.ok || !r.id) { if (!(r && r.can_phien_prod)) JIG.toast(esc(why_(r)), 'err'); return; }
+      const n = viec === 'pod' ? 1 : viec === 'restart' ? (k.pods.length || 1) : (k.so_pod || a.pods.length);
+      const b = { kind: viec, title: TITLE[viec], steps: STEPS[viec](n), at: 0, id: r.id, done: false };
+      JOBS.set(keyOf(a), b); redrawRow(a);
+      follow(a, b);
+    }
+
+    // 1.22 (FR-166, Q-M4): lần push Secrets gần nhất từ Jig của cả env (Activity không ghi repo nên không nói là của repo này)
+    const lastPush = (k) => { const d = k.day_luc, m = d && minsAgo(d.luc); return m == null ? '' : `<p class="faint" style="margin:10px 0 0">Last secret push from Jig on ${esc(k.env || JIG.env)}: ${JIG.ago(m)}${d.ai ? ' by ' + esc(d.ai) : ''}.</p>`; };
+    async function reloadSecrets(a) {
+      const k = await plan(a, 'nap'); if (!k) return;
+      const n = k.pods.length, s = k.secret || {};
+      const ok = await JIG.confirm({
+        title: `Reload secrets of ${esc(a.ten)}?`, danger: true, confirm: 'Reload secrets & restart pods', typeToConfirm: JIG.env,
+        body: `<p>Pods get the values that are on AWS now. Jig will:</p>
+            <ol class="ag-plan">
+              <li>Delete Secret <code>${esc(s.ten)}</code> (made by ExternalSecret <code>${esc(s.es)}</code>)</li>
+              <li>Wait until ExternalSecret makes it again from <code>${esc(s.aws || 'AWS Secrets Manager')}</code></li>
+              <li><b>Restart ${podLabel(n)} one at a time</b>, waiting for each new pod to be Ready</li>
+            </ol>${onePodWarn(n)}${prodWarn()}${lastPush(k)}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+      });
+      if (ok) runJob(a, k, 'nap');
+    }
+
+    async function restartPods(a) {
+      const k = await plan(a, 'rs'); if (!k) return;
+      const n = k.so_pod || a.pods.length;
+      const ok = await JIG.confirm({
+        title: `Restart pods of ${esc(a.ten)}?`, danger: true, confirm: 'Delete ReplicaSet', typeToConfirm: JIG.env,
+        body: `<p>Jig deletes ReplicaSet <code>${esc(k.rs)}</code>. Its <b>${podLabel(n)} ${n === 1 ? 'stops' : 'stop'} at once</b>; Deployment <code>${esc(a.deploy || a.ten)}</code> makes a new ReplicaSet with the same tag <code>${esc(a.tag)}</code> and new pods.</p>
+            <div class="callout" style="margin-top:10px">${icon('alert')}<span>The service is unavailable until the new pods are Ready (usually 20–60 s). To restart without downtime, open the row and delete pods one by one.</span></div>${prodWarn()}`,
+      });
+      if (ok) runJob(a, k, 'rs');
+    }
+
+    async function deletePod(a, podName) {
+      const k = await plan(a, 'pod', podName); if (!k) return;
+      const ok = await JIG.confirm({
+        title: 'Delete pod?', danger: true, confirm: 'Delete pod', typeToConfirm: JIG.env,
+        body: `<p>Jig deletes pod <code>${esc(podName)}</code>. Kubernetes makes a new pod in its place.</p>${onePodWarn(k.so_pod || a.pods.length)}${prodWarn()}`,
+      });
+      if (ok) runJob(a, k, 'pod');
+    }
+
+    // M-A10 (1.22 FR-166): Delete Secret only, mở từ cuối Why?
+    async function deleteSecretOnly(a) {
+      const k = await plan(a, 'secret'); if (!k) return;
+      const s = k.secret || {};
+      const ok = await JIG.confirm({
+        title: `Delete Secret of ${esc(a.ten)}?`, danger: true, confirm: 'Delete Secret', typeToConfirm: JIG.env,
+        body: `<p class="ag-mb">Jig deletes Secret <code>${esc(s.ten)}</code>. ExternalSecret <code>${esc(s.es)}</code> makes it again within seconds. Running pods keep the old values until they restart.</p>${prodWarn()}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+      });
+      if (ok) runJob(a, k, 'secret');
+    }
+
+    // D-19, D-37 (1.22 FR-166, Q-M4): Restart pods one by one, mở từ Why? › Actions. Xoá từng pod, chờ pod mới Ready rồi mới xoá pod kế: không mất dịch vụ
+    // (app nhiều pod). Hộp xác nhận cùng khuôn với Restart pods của prototype (JIG.confirm, gõ env)
+    async function restartOneByOne(a) {
+      const k = await plan(a, 'restart'); if (!k) return;
+      const n = k.pods.length;
+      const ok = await JIG.confirm({
+        title: `Restart pods of ${esc(a.ten)} one by one?`, danger: true, confirm: 'Restart pods one by one', typeToConfirm: JIG.env,
+        body: `<p>Jig deletes the <b>${podLabel(n)}</b> one at a time. Kubernetes makes a new pod for each; Jig waits until it is Ready before the next.</p>
+            <ol class="ag-plan">${k.pods.map((p) => `<li>Delete pod <code>${esc(p)}</code>, wait for its new pod</li>`).join('')}</ol>${onePodWarn(k.so_pod || n)}${prodWarn()}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+      });
+      if (ok) runJob(a, k, 'restart');
+    }
+
+    // FR-197: Sync. Mở hộp chỉ đọc (Argo so lại với Git), gõ tên env ở mọi env, theo dõi operation tới khi xong (tối đa 5 phút, 1.22)
+    async function sync(a) {
+      const k = await post(a.p && a.p.ma, '/argo/sync/mo', { app: a.ten });
+      if (!k || k.loi) { if (!(k && k.can_phien_prod)) JIG.toast(esc(why_(k)), 'err'); return; }
+      const warn = [];
+      if (k.dang) warn.push('A sync is already running for this app' + (k.op && k.op.ai ? ', started by ' + k.op.ai : '') + '. Wait for it to finish.');
+      if (!k.ban) warn.push('Argo could not read the Git revision of this app, so Jig cannot sync it here.');
+      const prune = (k.lech || []).filter((x) => x.bo);
+      if (prune.length) warn.push(`${prune.length} ${prune.length === 1 ? 'resource is' : 'resources are'} no longer in Git. Sync keeps ${prune.length === 1 ? 'it' : 'them'} (no prune).`);
+      if (k.tu_dong) warn.push('This app also syncs by itself when Git changes.');
+      if (k.dang || !k.ban) { JIG.toast(esc(warn.join(' ')), 'warn'); return; }
+      const ok = await JIG.confirm({
+        title: `Sync ${esc(a.ten)}?`, confirm: 'Sync', danger: JIG.env === 'PROD', typeToConfirm: JIG.env,
+        body: `<p>Argo applies Git to <b>${esc(JIG.env)}</b>.</p><div class="ag-diff"><span class="tag">${esc(a.tag || 'tag unknown')}</span>${icon('right')}<span class="tag ag-new" title="${esc(k.tin && k.tin.chu ? k.tin.chu + (k.tin.ai ? ' — ' + k.tin.ai : '') : 'Git revision of ' + (k.dich || 'HEAD'))}">${esc(short(k.ban))}</span></div>${warn.length ? `<div class="callout" style="margin-top:10px">${icon('alert')}<span>${esc(warn.join(' '))}</span></div>` : ''}<p class="faint" style="margin:10px 0 0">Jig never prunes or deletes resources on Sync.</p>`,
+      });
+      if (!ok) return;
+      const r = await post(a.p && a.p.ma, '/argo/sync', { ma: k.ma, xac_nhan: JIG.env });
+      if (!r || !r.ok) { if (!(r && r.can_phien_prod)) JIG.toast(esc(why_(r)), r && r.kieu === 'khong_ro' ? 'warn' : 'err'); load(true); return; }
+      const key = keyOf(a), b = { kind: 'sync', done: false };
+      JOBS.set(key, b); redrawRow(a);
+      const t0 = Date.now(), since = (k.op || {}).bat_dau || '';
+      let x = null, end = false;
+      while (!end && Date.now() - t0 < 300000) {
+        await JIG.sleep(Date.now() - t0 < 20000 ? 2000 : 5000);
+        x = await get(a.p && a.p.ma, `/argo/sync?app=${q(a.ten)}`);
+        const op = (x && x.op) || {}, fresh = x && !x.loi && !x.dang && op.bat_dau && op.bat_dau !== since;
+        end = !!fresh && (op.pha !== 'Succeeded' || ['Healthy', 'Degraded', 'Missing', 'Suspended', 'Unknown'].includes(x.health));
+      }
+      b.done = true; JOBS.delete(key);
+      await load(true);
+      const cur = findApp(key) || a, n = redrawRow(cur), op = (x && x.op) || {};
+      if (!end) { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b> is still not finished after 5 minutes. Open the app in Argo to see why.`, 'warn'); return; }
+      if (op.pha !== 'Succeeded') { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b>: ${esc(String(op.pha || '').toLowerCase())}. ${esc(op.chu || '')}`, 'err'); macNote(`${a.ten} on ${a.env}: ${op.pha}`, 'Argo sync finished.'); return; }
+      if (n) n.querySelector('.row').classList.add('flash');
+      JIG.toast(`Argo sync finished. <b>${esc(a.ten)}</b> runs <code>${esc(cur.tag)}</code>.`, 'ok');
+      if (Date.now() - t0 > 15000 || document.hidden) macNote(`${a.ten} on ${a.env}: synced`, 'Argo sync finished.');
+    }
+
+    // ── Links: Service nội bộ và HTTPRoute (FR-196, GET /argo/links: managed-resources) ──
+    async function links(a, btn) {
+      btn.disabled = true;
+      const k = await get(a.p && a.p.ma, `/argo/links?app=${q(a.ten)}`);
+      btn.disabled = false;
+      if (!btn.isConnected) return;
+      if (!k || k.loi) { JIG.toast(esc(why_(k)), 'err'); return; }
+      const svc = k.svc || [], rt = k.route || [];
+      const pf = (s) => `kubectl -n ${s.ns} port-forward svc/${s.ten} ${s.port === 80 ? 8080 : s.port}:${s.port}`;
+      popover(btn, `<div class="ag-links">
+            ${(svc.length ? svc : [null]).map((s, i) => `<div class="ag-lk"><div class="ag-lk-h">${brand('kubernetes', 14)}<b>Service</b><span class="faint">${!s || s.kieu === 'ClusterIP' ? 'internal · ClusterIP' : `internal · ${esc(s.kieu)}`}</span></div>
+              ${s ? `<div class="ag-lk-u mono">${esc(s.url)}</div>
+              <div class="ag-lk-a"><button class="btn sm" data-act="copy-svc" data-i="${i}">${icon('copy')}Copy</button><button class="btn ghost sm" data-act="copy-pf" data-i="${i}" data-tip="Open it from your Mac">${icon('terminal')}Copy port-forward</button></div>`
+        : '<div class="faint ag-lk-none">This app has no Service.</div>'}</div>`).join('')}
+            <div class="ag-lk"><div class="ag-lk-h">${icon('globe')}<b>HTTPRoute</b><span class="faint">external</span></div>
+              ${rt.length ? rt.map((r, i) => `<div class="ag-lk-u mono">${esc(r.url)}</div><div class="ag-lk-a"><button class="btn sm" data-act="copy-ext" data-i="${i}">${icon('copy')}Copy</button><button class="btn ghost sm" data-act="open-ext" data-i="${i}">${icon('external')}Open</button></div>`).join('')
+        : '<div class="faint ag-lk-none">No HTTPRoute. This service is reachable inside the cluster only.</div>'}</div>
+          </div>`, {
+        width: 420,
+        onClick(act, b) {
+          const i = +b.dataset.i || 0;
+          if (act === 'copy-svc') JIG.copy(svc[i].url, 'Copied service URL');
+          if (act === 'copy-pf') JIG.copy(pf(svc[i]), 'Copied command');
+          if (act === 'copy-ext') JIG.copy(rt[i].url, 'Copied URL');
+          if (act === 'open-ext') { W.open(rt[i].url, '_blank', 'noopener'); JIG.toast(`Opened <code>${esc(rt[i].url)}</code> in your browser`, 'info'); }
+        },
+      });
+    }
+
+    function openArgo(a) { W.open(appUrl(a.url, a.ten), '_blank', 'noopener'); JIG.toast(`Opened <b>${esc(a.ten)}</b> in Argo CD`, 'info'); }
+
+    function more(a, btn) {
+      const job = JOBS.get(keyOf(a)), busy = !!job && !job.done, np = !a.pods.length;
+      popover(btn, `<div class="ag-menu" role="menu">
+            <button role="menuitem" data-act="sync" ${a.sync === 'Synced' || busy ? 'disabled' : ''}>${icon('refresh')}Sync…<span class="faint">${a.sync === 'Synced' ? 'Synced' : ''}</span></button>
+            <button role="menuitem" data-act="why">${icon('info')}Why?<span class="faint">health & events</span></button>
+            <button role="menuitem" data-act="ask">${icon('sparkle')}Ask Claude</button>
+            <hr>
+            <button role="menuitem" data-act="secret" ${busy || np || noReload(a) ? 'disabled' : ''}>${icon('key')}Reload secrets…</button>
+            <button role="menuitem" data-act="restart" ${busy || np ? 'disabled' : ''}>${icon('replay')}Restart pods…<span class="faint">ReplicaSet</span></button>
+            <button role="menuitem" data-act="logs" ${np ? 'disabled' : ''}>${icon('log')}Pod logs</button>
+            <hr>
+            <button role="menuitem" data-act="argo">${brand('argo', 15)}Open in Argo${icon('external', 'ag-ext')}</button>
+          </div>`, { width: 230, onClick: (act) => (act === 'argo' ? openArgo(a) : act === 'ask' ? ask(a) : doAct(act, a, btn)) });
+    }
+
+    // Ask Claude (1.22 FR-165): cầu dựng câu hỏi từ Why? và log nó tự đọc, đã che, mở Claude Code trong Terminal; câu của cầu nói đúng việc đã làm
+    async function ask(a, pod, c, prev) {
+      const r = await post(a.p && a.p.ma, '/argo/hoi', { app: a.ten, ...(pod ? { pod, c: c || '', prev: !!prev } : {}) });
+      if (r && r.ok) JIG.toast(`Question about <b>${esc(a.ten)}</b>${pod ? ' · ' + esc(pod) : ''}: ${esc(r.cau || 'Claude Code opened in Terminal.')}`, 'info');
+      else JIG.toast(esc(why_(r)), 'err');
+    }
+
+    // ── Why? (FR-197): đọc khi mở (M-A5), có đang đọc và lỗi của 1.22 (L2); thêm Last sync, Unhealthy resources, Delete Secret only (M-A10) ──
+    function why(a) {
+      const d = JIG.drawer({ title: `Why? · ${esc(a.ten)}`, sub: `${esc(a.ns)} · read now. Nothing here changes the app.`, width: 640 });
+      let crash = null;
+      const when = (s) => { const m = minsAgo(s); return m == null ? '' : JIG.ago(m); };
+      const read = async (fresh) => {
+        d.el.innerHTML = `<div class="empty" role="status"><span class="spin"></span><div>Reading ${esc(a.ten)} from Argo…</div></div>`;
+        const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}${fresh ? '&moi=1' : ''}`);
+        if (!d.root.isConnected) return;
+        if (!k || k.loi) {
+          d.el.innerHTML = `<div class="callout err" role="status">${icon('alert')}<span>${esc(why_(k))}</span></div><div class="ag-why-acts">${k && k.loi === 'dang-nhap' ? `<button class="btn primary" data-w="signin">${icon('signin')}Sign in to Argo</button>` : ''}<button class="btn" data-w="again">${icon('refresh')}Try again</button></div>`;
+          return;
+        }
+        paint(k);
+      };
+      const paint = (k) => {
+        const pods = k.pods || [];
+        crash = pods.find((p) => /CrashLoopBackOff/i.test(p.chu || '') || (p.hong && p.khoi_dong > 0)) || null;
+        const health = k.health || a.health || 'Unknown', H = HEALTH[health] || {}, sync = k.sync || a.sync;
+        const op = k.op || {}, lech = k.lech || [], ev = k.canh || [];
+        const lastSync = op.pha ? `<dl class="ag-why-dl"><dt>Phase</dt><dd><span class="badge ${op.pha === 'Succeeded' ? 'ok' : op.pha === 'Running' ? 'run' : 'err'}">${esc(op.pha)}</span></dd>${op.bat_dau ? `<dt>Started</dt><dd>${esc(when(op.bat_dau))}</dd>` : ''}${op.xong ? `<dt>Finished</dt><dd>${esc(when(op.xong))}</dd>` : ''}<dt>Synced by</dt><dd>${esc(op.ai || 'not recorded by Argo')}</dd>${op.ban || k.ban ? `<dt>Revision</dt><dd><code>${esc(short(op.ban || k.ban))}</code></code>${k.tin && k.tin.chu ? ' · ' + esc(k.tin.chu) + (k.tin.ai ? ' — ' + esc(k.tin.ai) : '') : ''}</dd>` : ''}${op.chu ? `<dt>Message</dt><dd>${esc(op.chu)}</dd>` : ''}</dl>
+            ${(op.hong || []).length ? `<div class="list card">${op.hong.map((y) => `<div class="row ag-res"><span class="badge err">${esc(y.kind)}</span><span class="mono">${esc(y.ten)}</span><span class="muted">${esc(y.chu)}</span></div>`).join('')}</div>` : ''}`
+          : `<div class="empty">${icon('info')}Argo has no sync operation recorded for this app.</div>`;
+        const noWrite = k.quyen_xoa !== true ? (k.quyen_xoa_cau || 'Your Argo token cannot delete resources of this app.') : '';
+        const noDel = noWrite || (!a.es ? 'This app has no Secret that ExternalSecret makes.' : '');
+        // D-19, D-37: Delete pod ở Unhealthy resources (1.22), Restart pods one by one ở Actions; khoá khi token không xoá được, app đang chạy việc, không có pod
+        const job = JOBS.get(keyOf(a)), busyW = job && !job.done ? BUSY : '';
+        const delPodBtn = (name) => { const t = noWrite || busyW; return `<button class="btn sm" data-w="delpod" data-pod="${esc(name)}" ${t ? `disabled data-tip="${esc(t)}"` : ''}>${icon('trash')}Delete pod…</button>`; };
+        const noRestart = noWrite || busyW || (!pods.length ? NOPOD : '');
+        const unhealthy = k.loi_hong ? `<div class="callout">${icon('alert')}<span>${esc(k.loi_hong)}</span></div>`
+          : (k.hong || []).length ? `<div class="list card">${k.hong.map((y) => `<div class="row ag-res" data-hong><span class="badge ${(HEALTH[y.health] || {}).badge || ''}">${esc(y.kind)}</span><code title="${esc(y.ten)}">${esc(y.ten)}</code><span class="muted" title="${esc(y.chu)}">${esc(y.health)}${y.chu ? ' · ' + esc(y.chu) : ''}</span>${y.kind === 'Pod' ? delPodBtn(y.ten) : ''}</div>`).join('')}</div>`
+            : `<div class="empty">${icon('check')}Every resource of this app is Healthy.</div>`;
+        const oos = lech.length || sync === 'OutOfSync' ? `<h4>Out of sync</h4><div class="list card">${(lech.length ? lech : [{ kind: 'Deployment', ten: a.deploy || a.ten }]).map((x) => `<div class="row ag-res"><span class="badge warn">${esc(x.kind)}</span><span class="mono">${esc(x.ten)}</span>${x.kind === 'Deployment' ? `<span class="ag-diff"><span class="tag">${esc(a.tag || 'tag unknown')}</span>${icon('right')}<span class="tag ag-new">${esc(short(k.ban) || '?')}</span></span>` : `<span class="faint">${esc(x.tt || '')}</span>`}</div>`).join('')}</div>` : '';
+        d.el.innerHTML = `<div class="ag-why-d">
+          <div class="ag-why-sum"><div><span class="faint">Health</span><b class="h-${esc(health)}"><span class="dot ${H.dot || ''}"></span>${esc(health)}</b></div><div><span class="faint">Sync</span><b>${esc(sync)}</b></div><div><span class="faint">Pods</span><b class="mono">${readyOf(a)}/${repl(a)}</b></div></div>
+          ${k.chu && health !== 'Healthy' ? `<p class="faint ag-why-chu">${esc(k.chu)}</p>` : ''}
+          <h4>Last sync</h4>${lastSync}
+          <h4>Unhealthy resources</h4>${unhealthy}
+          ${oos}
+          ${crash ? `<h4>The cause is in the pod</h4><div class="callout err">${icon('alert')}<span>Pod <code>${esc(crash.ten)}</code> is in <b>CrashLoopBackOff</b> (restarted ${crash.khoi_dong} times). Last log line:<br><code data-last>Reading…</code></span></div>` : ''}
+          <h4>Warning events · last hour</h4>
+          ${k.loi_canh ? `<div class="callout">${icon('alert')}<span>${esc(k.loi_canh)}</span></div>` : ev.length ? `<div class="list card">${ev.map((y) => `<div class="row ag-ev"><span class="dot warn"></span><b>${esc(y.ly_do)}</b><span class="muted">${esc(y.chu)}${y.so > 1 ? ' ×' + y.so : ''}</span><span class="faint">${esc(when(y.luc))}</span></div>`).join('')}</div>` : `<div class="empty">${icon('check')}No warning events in the last hour.</div>`}
+          <div class="ag-why-acts">
+            <button class="btn primary" data-w="ask">${icon('sparkle')}Ask Claude</button>
+            ${crash ? `<button class="btn" data-w="log">${icon('log')}Logs of ${esc(crash.ten.slice(-5))}</button>` : ''}
+            ${sync === 'OutOfSync' ? `<button class="btn" data-w="sync">${icon('refresh')}Sync…</button>` : ''}
+            <span class="grow"></span><button class="btn ghost" data-w="argo">${icon('external')}Open in Argo</button>
+          </div>
+          <h4>Actions</h4><div class="list card"><div class="row ag-res ag-act"><span class="badge">Secret</span><span class="muted">Delete Secret only. ExternalSecret makes it again within seconds; running pods keep the old values until they restart.</span><button class="btn sm" data-w="secret" ${noDel ? `disabled data-tip="${esc(noDel)}"` : ''}>${icon('trash')}Delete Secret…</button></div>
+            <div class="row ag-res ag-act"><span class="badge">Pods</span><span class="muted">Restart pods one by one. Jig deletes one pod at a time and waits until its new pod is Ready, so the app keeps serving.</span><button class="btn sm" data-w="restart1" ${noRestart ? `disabled data-tip="${esc(noRestart)}"` : ''}>${icon('replay')}Restart one by one…</button></div></div>
+        </div>`;
+        if (crash) lastLine(crash);
+      };
+      // Dòng log cuối của pod crash: log lần chạy trước (pod đã restart), dòng có lỗi cuối cùng
+      const lastLine = async (p) => {
+        const r = await get(a.p && a.p.ma, `/argo/log?app=${q(a.ten)}&pod=${q(p.ten)}&c=${q((p.containers || [])[0] || '')}&prev=1`);
+        const n = d.el.querySelector('[data-last]'); if (!n) return;
+        const ls = (r && r.dong) || [];
+        n.textContent = r && r.loi ? why_(r) : ([...ls].reverse().find((x) => LEVEL(x) === 'error') || ls[ls.length - 1] || 'The container wrote no log before it stopped.');
+      };
+      d.el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-w]'); const w = b && b.dataset.w; if (!w) return;
+        if (w === 'again') read(true);
+        if (w === 'signin') signIn();
+        if (w === 'ask') ask(a, crash ? crash.ten : '', crash ? (crash.containers || [])[0] : '', true);
+        if (w === 'log') { d.close(); logs(a, crash && crash.ten); }
+        if (w === 'sync') { d.close(); sync(a); }
+        if (w === 'argo') openArgo(a);
+        if (w === 'secret') { d.close(); deleteSecretOnly(a); }
+        if (w === 'restart1') { d.close(); restartOneByOne(a); }
+        if (w === 'delpod') { d.close(); deletePod(a, b.dataset.pod); }
+      });
+      read(false);
+    }
+
+    // ── Pod logs (FR-198): Live tail thật (GET /argo/log/song, NDJSON), tìm, lọc mức; Download, Show full như 1.22; Copy, Wrap, Refresh (M-A11) ──
+    function logs(a, podName) {
+      const pods = a.pods;
+      let pod = pods.find((p) => p.ten === podName) || pods.find((p) => !p.ready) || pods[0];
+      if (!pod) return;
+      const prevOn = (p) => p.khoi_dong > 0 && !p.ready; // M-A4: log lần chạy hiện tại của pod crash thường rỗng
+      const L = { st: { level: 'all', q: '', cur: 0, live: !prevOn(pod), prev: prevOn(pod), full: false, wrap: true }, lines: [], ctl: null, c: '', err: '', hits: 0 };
+      const win = 'w' + Math.random().toString(36).slice(2, 10);
+      const d = JIG.drawer({
+        title: `${brand('kubernetes', 16)} Pod logs · ${esc(a.ten)}`, sub: `${esc(a.ns)} · values that look like passwords or tokens are replaced with [hidden by Jig]`, width: 980,
+        onClose: () => stopLive(),
+      });
+      d.root.classList.add('ag-log-drawer');
+      d.el.innerHTML = `
+          <div class="ag-lg-bar">
+            <select class="select" data-l="pod" aria-label="Pod">${pods.map((p) => `<option ${p === pod ? 'selected' : ''}>${esc(p.ten)}</option>`).join('')}</select>
+            <select class="select" data-l="ctr" aria-label="Container"></select>
+            <label class="ag-lg-prev" data-tip="Log of the container before its last restart"><input type="checkbox" class="switch" data-l="prev">Previous run</label>
+            <span class="grow"></span>
+            <button class="btn sm ag-live on" data-l="live" aria-pressed="true"><span class="ag-live-dot"></span><span data-live-t>Live</span></button>
+            <button class="btn sm" data-l="dl">${icon('download')}Download</button>
+            <button class="btn sm" data-l="ask">${icon('sparkle')}Ask Claude</button>
+            <button class="btn ghost icon sm" data-l="copy" data-tip="Copy the lines shown" aria-label="Copy">${icon('copy')}</button>
+            <button class="btn ghost icon sm" data-l="wrap" data-tip="Wrap long lines" aria-label="Wrap" aria-pressed="true">${icon('wrap')}</button>
+            <button class="btn ghost icon sm" data-l="re" data-tip="Read the log again" aria-label="Refresh">${icon('refresh')}</button>
+          </div>
+          <div class="ag-lg-bar">
+            <label class="search ag-lg-q"><span class="sr">Search log</span>${icon('search')}<input class="input" data-l="q" placeholder="Search log…" autocomplete="off" spellcheck="false"></label>
+            <span class="ag-lg-hits faint" data-hits></span>
+            <button class="btn ghost icon sm" data-l="up" aria-label="Previous match" data-tip="Previous · ⇧↵" disabled>${icon('chev-up')}</button>
+            <button class="btn ghost icon sm" data-l="down" aria-label="Next match" data-tip="Next · ↵" disabled>${icon('chevron')}</button>
+            <span class="grow"></span>
+            <div class="seg ag-lv" data-l="lv" role="group" aria-label="Level">${[['all', 'All'], ['info', 'Info+'], ['warn', 'Warn+'], ['error', 'Error']].map(([k, t]) => `<button data-lv="${k}" aria-pressed="${k === 'all'}">${t}</button>`).join('')}</div>
+          </div>
+          <div class="ag-lg-box"><pre class="log ag-lg" data-log tabindex="0" aria-label="Log lines"></pre><button class="btn sm ag-jump" data-l="jump" hidden>${icon('chevron')}Jump to latest</button></div>
+          <div class="ag-lg-foot faint"><span data-stat></span><span class="grow"></span><span data-full>Showing the last 200 lines · <button class="ag-lnk" data-l="full">Show full</button></span></div>`;
+      const g = (s) => d.el.querySelector(s), box = g('[data-log]');
+      const LV = { debug: 0, info: 1, warn: 2, error: 3 }, MIN = { all: 0, info: 1, warn: 2, error: 3 };
+      const CAP = 600; // bộ đệm Live như prototype
+      g('[data-l=prev]').checked = L.st.prev;
+
+      const shown = () => L.lines.filter((l) => LV[l.lv] >= MIN[L.st.level]);
+      const rx = () => (L.st.q ? new RegExp(L.st.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig') : null);
+      function paint(keepScroll) {
+        const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+        const r = rx(), v = shown(); let hits = 0;
+        box.classList.toggle('ag-nowrap', !L.st.wrap);
+        if (L.err && !L.lines.length) box.innerHTML = `<span class="callout err">${icon('alert')}<span>${esc(L.err)}</span></span>`;
+        else {
+          box.innerHTML = v.map((l) => {
+            let m = esc(l.msg); const hit = r && r.test(l.msg); if (r) r.lastIndex = 0;
+            if (hit) { m = m.replace(new RegExp(esc(L.st.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), (x) => `<mark>${x}</mark>`); hits++; }
+            return `<span class="ag-ln lv-${l.lv} ${hit ? 'hit' : ''}" ${hit ? `data-hit="${hits - 1}"` : ''}><span class="l-ts">${esc(clock(l.ts))}</span><span class="ag-lvl">${l.lv.toUpperCase()}</span><span class="ag-msg">${m}</span></span>`;
+          }).join('') || `<span class="faint">${L.lines.length ? 'No line matches this level.' : 'The container has written no log yet.'}</span>`;
+          if (L.err) box.insertAdjacentHTML('beforeend', `<span class="callout err">${icon('alert')}<span>${esc(L.err)}</span></span>`);
+        }
+        L.hits = hits; if (L.st.cur >= hits) L.st.cur = Math.max(0, hits - 1);
+        g('[data-hits]').innerHTML = L.st.q ? (hits ? `<b>${L.st.cur + 1}</b> of ${hits} lines` : '<span class="ag-bad">No line matches</span>') : '';
+        g('[data-l=up]').disabled = g('[data-l=down]').disabled = !hits;
+        markCur(false);
+        g('[data-stat]').textContent = `${v.length} lines${L.st.level !== 'all' ? ` at ${L.st.level}+` : ''} · ${pod.ten}`;
+        if (L.st.live && (atBottom || !keepScroll) && !L.st.q) box.scrollTop = box.scrollHeight;
+      }
+      function markCur(scroll = true) {
+        box.querySelectorAll('.cur').forEach((x) => x.classList.remove('cur'));
+        const c = box.querySelector(`[data-hit="${L.st.cur}"]`); if (!c) return;
+        c.classList.add('cur'); if (scroll) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      const jumpTo = (dir) => { if (!L.hits) return; L.st.cur = (L.st.cur + dir + L.hits) % L.hits; g('[data-hits]').innerHTML = `<b>${L.st.cur + 1}</b> of ${L.hits} lines`; markCur(); };
+      const setLive = (on) => {
+        L.st.live = on; const b = g('[data-l=live]'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        g('[data-live-t]').textContent = on ? 'Live' : 'Paused';
+        if (on) { box.scrollTop = box.scrollHeight; g('[data-l=jump]').hidden = true; }
+      };
+      const skel = () => { box.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="skel" style="width:${40 + (i * 23) % 55}%;margin:6px 0"></div>`).join(''); };
+      const footer = (r) => {
+        const f = g('[data-full]');
+        if (L.st.full && r) f.textContent = `Showing the whole run · ${r.tong != null ? r.tong : r.dong.length} lines${r.cat ? ` (the last ${r.dong.length} are shown; Download has every line)` : ''}`;
+        else f.innerHTML = 'Showing the last 200 lines · <button class="ag-lnk" data-l="full">Show full</button>';
+      };
+      function stopLive() { if (L.ctl) { try { L.ctl.abort(); } catch { /* đã đóng */ } L.ctl = null; } }
+      // Live: cầu đẩy 200 dòng cuối rồi từng dòng mới (đã che). Đóng drawer, Paused, đổi pod hay container thì huỷ yêu cầu: cầu giết tiến trình con
+      async function startLive() {
+        stopLive();
+        const ctl = new AbortController(); L.ctl = ctl;
+        L.lines = []; L.nNew = 0; L.err = ''; skel();
+        let res;
+        try { res = await W.fetch(`/argo/log/song?app=${q(a.ten)}&pod=${q(pod.ten)}&c=${q(L.c)}&w=${win}`, { cache: 'no-store', headers: hdr(a.p && a.p.ma), signal: ctl.signal }); }
+        catch { if (L.ctl === ctl) { L.err = 'Jig cannot be reached.'; paint(false); } return; }
+        if ((res.headers.get('Content-Type') || '').startsWith('application/json')) { const k = await res.json().catch(() => ({})); if (L.ctl === ctl) { L.err = why_(k); L.ctl = null; paint(false); } return; }
+        const rd = res.body.getReader(), dec = new TextDecoder();
+        let buf = '', first = true, t = 0;
+        const flush = () => {
+          t = 0; if (L.ctl !== ctl && !L.err) return;
+          if (L.lines.length > CAP) L.lines.splice(0, L.lines.length - CAP);
+          // Như tick của prototype: k dòng cuối đang hiện (sau lọc mức) mang .new, k = số dòng mới của đợt này
+          const k = first ? 0 : L.nNew; L.nNew = 0;
+          if (L.st.live || first) { paint(!first); if (k) { const v = box.querySelectorAll('.ag-ln'); for (let i = Math.max(0, v.length - k); i < v.length; i++) v[i].classList.add('new'); } }
+          first = false;
+        };
+        try {
+          for (;;) {
+            const { value, done } = await rd.read(); if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf('\n')) >= 0) {
+              const ln = buf.slice(0, i); buf = buf.slice(i + 1);
+              if (!ln.trim()) continue;
+              let v; try { v = JSON.parse(ln); } catch { continue; }
+              if (typeof v.l === 'string') { L.lines.push({ lv: LEVEL(v.l), ts: v.t, msg: v.l }); if (!first) L.nNew = (L.nNew || 0) + 1; }
+              else if ('het' in v && v.het) L.err = v.cau || why_({ loi: v.het });
+            }
+            if (!t) t = setTimeout(flush, first ? 0 : 120);
+          }
+        } catch { /* huỷ hay đứt */ }
+        // Luồng hết: vẽ nốt các dòng tới sau lần vẽ cuối (flush bỏ qua khi L.ctl đã khác ctl, nên vẽ trước rồi mới bỏ ctl)
+        if (L.ctl === ctl) { clearTimeout(t); flush(); L.ctl = null; if (L.st.live) setLive(false); }
+      }
+      // Previous run, Show full: đọc một lần (GET /argo/log), không Live
+      async function readOnce() {
+        stopLive(); L.err = ''; skel();
+        const r = await get(a.p && a.p.ma, `/argo/log?app=${q(a.ten)}&pod=${q(pod.ten)}&c=${q(L.c)}${L.st.prev ? '&prev=1' : ''}${L.st.full ? '&full=1' : ''}`);
+        if (!d.root.isConnected) return;
+        if (!r || r.loi) { L.lines = []; L.err = why_(r); paint(false); return; }
+        L.lines = r.dong.map((x, i) => ({ lv: LEVEL(x), ts: (r.gio || [])[i] || '', msg: x }));
+        footer(r); paint(false);
+        box.scrollTop = box.scrollHeight;
+      }
+      const reload = () => { footer(null); if (L.st.live && !L.st.prev && !L.st.full) startLive(); else readOnce(); };
+      // Container: đọc từ Why? (manifest của pod, cầu đệm 10 giây)
+      async function containers() {
+        const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}`);
+        const p = k && !k.loi && (k.pods || []).find((x) => x.ten === pod.ten);
+        const cs = (p && p.containers) || [];
+        L.c = cs[0] || '';
+        g('[data-l=ctr]').innerHTML = cs.map((c) => `<option>${esc(c)}</option>`).join('');
+        if (!cs.length) { L.err = k && k.loi ? why_(k) : 'Jig could not read the containers of this pod.'; L.lines = []; paint(false); return false; }
+        return true;
+      }
+      d.el.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-l],[data-lv]'); if (!b) return;
+        if (b.dataset.lv) { L.st.level = b.dataset.lv; g('[data-l=lv]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); L.st.cur = 0; paint(false); return; }
+        const k = b.dataset.l;
+        if (k === 'live') {
+          const on = !L.st.live; setLive(on);
+          if (on) { L.st.prev = false; L.st.full = false; g('[data-l=prev]').checked = false; footer(null); if (!L.ctl) startLive(); else paint(false); }
+        }
+        if (k === 'jump') { setLive(true); if (!L.ctl) startLive(); else paint(false); }
+        if (k === 'up') jumpTo(-1);
+        if (k === 'down') jumpTo(1);
+        if (k === 'dl') {
+          b.disabled = true; b.innerHTML = '<span class="spin"></span>Downloading…';
+          const r = await post(a.p && a.p.ma, '/argo/log/tai', { app: a.ten, pod: pod.ten, c: L.c, prev: L.st.prev });
+          b.disabled = false; b.innerHTML = `${icon('download')}Download`;
+          if (r && r.ok) {
+            const t = JIG.toast(`Saved to Downloads: <code>${esc(r.ten)}</code> · ${r.dong} lines${r.an ? ` · ${r.an} ${r.an === 1 ? 'secret value' : 'secret values'} hidden` : ''} <button class="ag-lnk" data-finder>Show in Finder</button>`, 'ok');
+            t.querySelector('[data-finder]').onclick = async () => { const x = await post(a.p && a.p.ma, '/argo/log/finder', { ten: r.ten }); if (x && x.loi) JIG.toast(esc(x.cau || 'Finder did not open.'), 'err'); };
+          } else JIG.toast(esc((r && r.cau) || 'Jig could not save the log.'), 'err');
+        }
+        if (k === 'ask') ask(a, pod.ten, L.c, L.st.prev);
+        if (k === 'full') { e.preventDefault(); L.st.full = true; setLive(false); readOnce(); }
+        if (k === 'copy') {
+          const lines = shown();
+          try { await W.navigator.clipboard.writeText(lines.map((l) => l.msg).join('\n')); JIG.toast(`Copied ${lines.length} lines. Hidden values stay hidden.`, 'ok'); }
+          catch { JIG.toast('Jig could not copy. Select the lines and press ⌘C.', 'err'); }
+        }
+        if (k === 'wrap') { L.st.wrap = !L.st.wrap; b.setAttribute('aria-pressed', String(L.st.wrap)); box.classList.toggle('ag-nowrap', !L.st.wrap); }
+        if (k === 're') reload();
+      });
+      d.el.addEventListener('change', async (e) => {
+        const k = e.target.dataset.l;
+        if (k === 'pod') {
+          pod = pods.find((p) => p.ten === e.target.value) || pod; L.st.full = false; L.st.prev = prevOn(pod); g('[data-l=prev]').checked = L.st.prev;
+          setLive(!L.st.prev); stopLive(); skel(); if (await containers()) reload();
+        }
+        if (k === 'ctr') { L.c = e.target.value; L.st.full = false; reload(); }
+        if (k === 'prev') { L.st.prev = e.target.checked; L.st.full = false; if (L.st.prev) setLive(false); reload(); }
+      });
+      const qi = g('[data-l=q]');
+      qi.addEventListener('input', () => { L.st.q = qi.value.trim(); L.st.cur = 0; paint(true); if (L.hits) markCur(); });
+      qi.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); jumpTo(e.shiftKey ? -1 : 1); }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); jumpTo(e.key === 'ArrowUp' ? -1 : 1); }
+      });
+      // Cuộn lên khi đang Live → Paused, hiện nút về cuối; luồng vẫn giữ nên Jump to latest không đọc lại
+      box.addEventListener('wheel', (e) => { if (e.deltaY < 0 && L.st.live) { setLive(false); g('[data-l=jump]').hidden = false; } }, { passive: true });
+      setLive(L.st.live);
+      skel();
+      containers().then((ok) => { if (ok && d.root.isConnected) reload(); });
+      setTimeout(() => qi.focus(), 350);
+    }
+
+    // ── Điều phối hành động ──
+    function doAct(act, a, btn, extra) {
+      if (act === 'toggle') {
+        const k = keyOf(a);
+        if (st.open.has(k)) st.open.delete(k); else { st.open.add(k); readRevision(a); readAws(a); }
+        const n = redrawRow(a); if (n && st.open.has(k)) n.querySelector('.ag-detail')?.classList.add('in');
+        return undefined;
+      }
+      if (act === 'secret') return reloadSecrets(a);
+      if (act === 'restart') return restartPods(a);
+      if (act === 'links') return links(a, btn);
+      if (act === 'logs') return logs(a);
+      if (act === 'podlog') return logs(a, extra);
+      if (act === 'delpod') return deletePod(a, extra);
+      if (act === 'more') return more(a, btn);
+      if (act === 'why') return why(a);
+      if (act === 'sync') return sync(a);
+      if (act === 'copytag') return JIG.copy(a.tag, 'Copied tag');
+      if (act === 'aws') return JIG.copy(a.aws, 'Copied AWS secret name');
+      return undefined;
+    }
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-a]');
+      if (b?.dataset.a === 'clear') { st.q = ''; st.health = ''; st.group = ''; $('[data-q]').value = ''; $('[data-grp]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(!x.dataset.g))); drawSum(); draw(); return; }
+      if (b?.dataset.a === 'retry') { load(true); return; }
+      if (b?.dataset.a === 'signin') { signIn(); return; }
+      if (b?.dataset.a === 'setup') { openSetup(b.dataset.to); return; }
+      const item = e.target.closest('[data-app]'); if (!item) return;
+      const a = findApp(item.dataset.app); if (!a) return;
+      if (b) { e.stopPropagation(); doAct(b.dataset.a, a, b, b.dataset.pod); return; }
+      // Bấm vào vùng trống của dòng chính → mở/đóng chi tiết
+      if (e.target.closest('.ag-row') && !e.target.closest('button,a,input')) doAct('toggle', a);
+    });
+
+    el.querySelector('[data-a=refresh]').onclick = () => { dropFailed(); if (st.mode === 'cmp') drawCmp(); else load(true); };
+    const qi = $('[data-q]');
+    qi.addEventListener('input', () => { st.q = qi.value.trim().toLowerCase(); st.sel = -1; draw(); });
+    $('[data-grp]').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; st.group = b.dataset.g; $('[data-grp]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); st.sel = -1; draw(); });
+    // Phím: / tìm (prototype); ↑↓ chọn hàng, Enter mở Why?, s xếp theo Last sync (M-A9, 1.22). Không ăn phím khi đang gõ hay có hộp, ngăn kéo, popover
+    const keys = (e) => {
+      if (!el.isConnected) { W.removeEventListener('keydown', keys); return; }
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('.backdrop,.drawer-wrap,.ag-pop') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '/') { e.preventDefault(); qi.focus(); return; }
+      if (st.mode === 'cmp' || !D.ok) return;
+      const v = visible();
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && v.length) {
+        e.preventDefault();
+        st.sel = Math.max(0, Math.min(v.length - 1, st.sel + (e.key === 'ArrowDown' ? 1 : -1)));
+        list.querySelectorAll('.ag-row.sel').forEach((x) => x.classList.remove('sel'));
+        const n = list.querySelectorAll('.ag-item')[st.sel]; if (n) { n.querySelector('.ag-row').classList.add('sel'); n.scrollIntoView({ block: 'nearest' }); }
+      }
+      if (e.key === 'Enter' && v[st.sel] && !/^(BUTTON|A)$/.test(document.activeElement?.tagName || '')) { e.preventDefault(); why(v[st.sel]); } // Enter trên nút đang focus là bấm nút đó
+      if (e.key === 's') { st.sort = st.sort && st.sort.k === 'sync' ? { k: 'sync', c: -st.sort.c } : { k: 'sync', c: -1 }; drawHead(); draw(); }
+    };
+    W.addEventListener('keydown', keys);
+    // Shell báo workspace (1.22 khiWs; gọi cả lúc mới mở trang): chỉ đọc lại khi bộ Project của workspace đổi, như 1.22, để mở màn không đọc Argo hai lần bỏ đệm
+    const projSig = () => JSON.stringify((many() || []).map((p) => p.ma));
+    let sig = projSig();
+    window.khiWs = () => {
+      const s = projSig(); if (s === sig) return; sig = s;
+      const b = el.querySelector('.page-head p b'); if (b) b.textContent = (W.JIG_DU_AN && projName(W.JIG_DU_AN)) || JIG.ws().ten || '';
+      load(true);
+    };
+
+    drawHead();
+    load();
+  },
+});

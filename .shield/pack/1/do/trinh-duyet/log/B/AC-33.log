@@ -1,0 +1,25 @@
+  sau mỗi nhịp lăn: [số báo cuộn lên xterm gửi, tmux pane_in_mode scroll_position] [[0,"0"],[1,"1 0"],[2,"1 1"],[3,"1 2"]]
+ok   AC-33 điều kiện đo: lăn chuột thật làm xterm gửi báo cuộn lên và tmux vào copy-mode [[0,"0"],[1,"1 0"],[2,"1 1"],[3,"1 2"]]
+ok   AC-33 trong copy-mode, mỗi nhịp lăn lùi đúng một dòng (số dòng tăng bằng số báo cuộn, không phải 5) [[1,1],[1,1]]
+ok   AC-33 khung terminal không có thanh cuộn rời của xterm 0
+ok   AC-33 /: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+ok   AC-33 /jenkins: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /jenkins: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /jenkins: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+ok   AC-33 /secret: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /secret: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /secret: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+ok   AC-33 /ssh: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /ssh: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /ssh: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+ok   AC-33 /cai-dat: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /cai-dat: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /cai-dat: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+ok   AC-33 /api: thanh cuộn mảnh (rộng 9 px ≤ 9) 9
+ok   AC-33 /api: nút cuộn trong suốt khi không rê (kiểu tính được trên trang thật) "rgba(0, 0, 0, 0)"
+ok   AC-33 /api: trang đang phục vụ có luật :hover::-webkit-scrollbar-thumb tô màu token --sb [":hover::-webkit-scrollbar-thumb { background-color: var(--sb); }"]
+GIU
+thoat=0
+rc=0 giay=22 luc=2026-11-19T05:17:17Z

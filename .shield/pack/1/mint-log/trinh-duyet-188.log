@@ -1,0 +1,46 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-116.sh
+exit 0 · 17990 ms
+--- stdout ---
+ok   AC-116 light setup: ô nhập j-o cao 32 px (1 ô)
+ok   AC-116 light setup: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 light setup: trang không tràn ngang ở 1180 px
+ok   AC-116 light ssh: chữ thân 14 px
+ok   AC-116 light ssh: mọi chữ hiện ≥ 12 px (5 phần tử chữ)
+ok   AC-116 light ssh: mọi cặp chữ/nền ≥ 4.5:1
+ok   AC-116 light ssh: nút j-nut cao 32 px, nút biểu tượng 32×32 (0 nút)
+ok   AC-116 light ssh: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 light ssh: trang không tràn ngang ở 1180 px
+ok   AC-116 light: không lỗi JS
+ok   AC-116 dark jenkins: chữ thân 14 px
+ok   AC-116 dark jenkins: mọi chữ hiện ≥ 12 px (38 phần tử chữ)
+ok   AC-116 dark jenkins: mọi cặp chữ/nền ≥ 4.5:1
+ok   AC-116 dark jenkins: nút j-nut cao 32 px, nút biểu tượng 32×32 (4 nút)
+ok   AC-116 dark jenkins: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 dark jenkins: trang không tràn ngang ở 1180 px
+ok   AC-116 dark secret: chữ thân 14 px
+ok   AC-116 dark secret: mọi chữ hiện ≥ 12 px (21 phần tử chữ)
+ok   AC-116 dark secret: mọi cặp chữ/nền ≥ 4.5:1
+ok   AC-116 dark secret: nút j-nut cao 32 px, nút biểu tượng 32×32 (2 nút)
+ok   AC-116 dark secret: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 dark secret: trang không tràn ngang ở 1180 px
+ok   AC-116 dark setup: chữ thân 14 px
+ok   AC-116 dark setup: mọi chữ hiện ≥ 12 px (48 phần tử chữ)
+ok   AC-116 dark setup: mọi cặp chữ/nền ≥ 4.5:1
+ok   AC-116 dark setup: nút j-nut cao 32 px, nút biểu tượng 32×32 (8 nút)
+ok   AC-116 dark setup: ô nhập j-o cao 32 px (1 ô)
+ok   AC-116 dark setup: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 dark setup: trang không tràn ngang ở 1180 px
+ok   AC-116 dark ssh: chữ thân 14 px
+ok   AC-116 dark ssh: mọi chữ hiện ≥ 12 px (5 phần tử chữ)
+ok   AC-116 dark ssh: mọi cặp chữ/nền ≥ 4.5:1
+ok   AC-116 dark ssh: nút j-nut cao 32 px, nút biểu tượng 32×32 (0 nút)
+ok   AC-116 dark ssh: viền ô nhập --vien-dk ≥ 3:1 với nền
+ok   AC-116 dark ssh: trang không tràn ngang ở 1180 px
+ok   AC-116 dark: không lỗi JS
+ok   AC-116 token: --cao-hang 28px, --cao-nut 32px trong bản dựng
+ok   AC-116 giữ tên class vai nút j-nut--chinh, --phu, --lang, --nguy, --icon
+GIU 54
+# ket-luan 0
+
+--- stderr ---
+

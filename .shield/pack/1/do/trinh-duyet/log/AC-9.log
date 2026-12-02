@@ -1,0 +1,16 @@
+  srv: sau khi cắt, trạng thái "The Host reported an error. The action did not finish.", trên Host có bản mới: true
+ok   AC-9 srv: lần lưu mất phản hồi báo lỗi, không báo xung đột The Host reported an error. The action did not finish.
+ok   AC-9 srv: lưu lại đúng bản đã ghi không báo xung đột Saved 14:28
+ok   AC-9 srv: sửa tiếp rồi lưu không báo xung đột Saved 14:28
+ok   AC-9 srv: Host có bản mới nhất
+ok   AC-9 srv: bản của người khác sau khi mất phản hồi vẫn báo xung đột Changed on the Host
+ok   AC-9 srv: chữ người khác không bị ghi đè
+  lnx: sau khi cắt, trạng thái "The Host reported an error. The action did not finish.", trên Host có bản mới: true
+ok   AC-9 lnx: lần lưu mất phản hồi báo lỗi, không báo xung đột The Host reported an error. The action did not finish.
+ok   AC-9 lnx: lưu lại đúng bản đã ghi không báo xung đột Saved 14:28
+ok   AC-9 lnx: sửa tiếp rồi lưu không báo xung đột Saved 14:28
+ok   AC-9 lnx: Host có bản mới nhất
+ok   AC-9 lnx: bản của người khác sau khi mất phản hồi vẫn báo xung đột Changed on the Host
+ok   AC-9 lnx: chữ người khác không bị ghi đè
+GIU
+rc=0 07:28:53

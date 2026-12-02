@@ -1,0 +1,9 @@
+# AC-82 cd CONG=8751 2026-11-19 14:08:54 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-82 AC-82 trước khi đặt lại, mã đang đặt
+ok   AC-82 AC-82 gọi thẳng không kèm khoá của app thì không đặt lại được
+ok   AC-82 AC-82 huỷ Touch ID thì mã giữ nguyên, không báo lỗi
+ok   AC-82 AC-82 xác nhận xong thì mã được xoá, Setup cho đặt mã mới 
+ok   AC-82 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0

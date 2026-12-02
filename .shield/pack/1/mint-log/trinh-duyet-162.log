@@ -1,0 +1,9 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-24
+exit 0 · 66201 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-961c49.log
+ok   AC-24 20501 tệp (trần 20000): danh sách Cmd+P báo bị cắt (Too many results / Showing the first …)
+ok   AC-24 vẫn giữ phần đã có: có kết quả hiện ra
+
+--- stderr ---
+

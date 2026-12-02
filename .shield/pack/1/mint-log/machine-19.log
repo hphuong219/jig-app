@@ -1,0 +1,29 @@
+$ node --test --test-name-pattern='^AC-21 ' tests/phim.test.cjs
+exit 0 · 81 ms
+--- stdout ---
+✔ AC-21 Ctrl+C không bị app giữ (2.375052ms)
+✔ AC-21 Ctrl+D không bị app giữ (0.575254ms)
+✔ AC-21 Ctrl+R không bị app giữ (0.463916ms)
+✔ AC-21 Ctrl+Z không bị app giữ (0.455219ms)
+✔ AC-21 Ctrl+B không bị app giữ (0.466165ms)
+✔ AC-21 Ctrl+G ở terminal không bị app giữ (0.480747ms)
+✔ AC-21 chữ thường không bị app giữ (0.458788ms)
+✔ AC-21 Cmd+S không bị app giữ (0.456402ms)
+✔ AC-21 Cmd+F không bị app giữ (0.480766ms)
+✔ AC-21 Cmd+C không bị app giữ (1.078343ms)
+✔ AC-21 Cmd+V không bị app giữ (0.487393ms)
+✔ AC-21 Cmd+R không bị app giữ (0.431673ms)
+✔ AC-21 Cmd+Q không bị app giữ (0.42141ms)
+✔ AC-21 Ctrl+G trong Tab tệp thuộc về app (0.575088ms)
+✔ AC-21 đang gõ tổ hợp bộ gõ thì không bắt (0.452684ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48.223551
+
+--- stderr ---
+

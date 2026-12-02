@@ -1,0 +1,7 @@
+$ python3 tests/bat_bien.py AC-37
+exit 0 · 17 ms
+--- stdout ---
+AC-37 OK Cập nhật chỉ từ tệp do người dùng mở: có chữ ký, Sparkle ghim bản, không tự gọi mạng, khoá riêng không nằm trong repo.
+
+--- stderr ---
+

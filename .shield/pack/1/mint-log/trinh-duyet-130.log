@@ -1,0 +1,17 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-126
+exit 0 · 18 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-129927.log
+ok   AC-126 Get from Host có chữ chưa lưu: mở hộp thoại role=dialog aria-modal, hai nút Cancel và Discard Changes
+ok   AC-126 Discard Changes vai nguy hiểm, không chọn sẵn: con trỏ ở Cancel
+ok   AC-126 Enter trong HAI_MS không làm gì: hộp còn, chữ còn
+ok   AC-126 Enter sau HAI_MS là Cancel: hộp đóng, chữ còn
+ok   AC-126 Esc đóng hộp, chữ còn
+ok   AC-126 bấm Discard Changes ngay trong HAI_MS (như bấm đúp lọt) không bỏ chữ
+ok   AC-126 Discard Changes sau HAI_MS: tab về bản trên Host
+ok   AC-126 Overwrite khi xung đột: hộp hai nút Cancel và Overwrite, Overwrite nguy hiểm, con trỏ ở Cancel
+ok   AC-126 Enter ở hộp Overwrite là Cancel: bản trên Host giữ nguyên
+ok   AC-126 không còn chữ kiểu haiLan (Discard changes?, Click again to overwrite)
+
+--- stderr ---
+

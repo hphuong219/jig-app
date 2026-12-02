@@ -1,0 +1,17 @@
+Warning: Permanently added '[127.0.0.1]:38634' (ED25519) to the list of known hosts.
+ok   AC-28 Reveal in Files (Cmd+Shift+L) đưa Explorer tới đúng thư mục của terminal
+ok   AC-28 đọc thư mục không gõ gì vào terminal (màn trước, sau như nhau)
+ok   AC-28 đọc thư mục không ghi tệp nào lên Host (nhà, thư mục làm việc)
+ok   AC-41 Enter ngay khi hộp Delete vừa mở (trong 600 ms) không xoá
+ok   AC-41 Esc đóng hộp, không xoá
+ok   AC-41 xác nhận xoá: hộp nêu đúng tên, chỉ xoá xoa.txt, ke.txt còn
+ok   AC-41 cầu không cấp mã xoá cho /, thư mục nhà, đường rỗng
+ok   AC-41 cầu không xoá khi không có mã
+ok   AC-42 New File tên lạ: tạo đúng tên đó, không có PWN42 ở đâu cả
+ok   AC-42 xoá tệp tên có xuống dòng "a\nb": chỉ nó mất, a và b còn
+ok   AC-42 đổi tên tệp tên lạ sang tên có dấu cách, chữ Việt, nháy: đúng tên mới, không PWN42
+ok   AC-45 Cmd+P khi đang ở a/: tìm cả gốc cây (thấy b/tim45-xa.txt)
+ok   AC-45 mở thư mục 2050 tệp: cây không vẽ quá 2000 hàng tệp và có câu báo cắt
+XONG 13
+thoat=0
+rc=0

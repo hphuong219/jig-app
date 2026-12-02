@@ -1,0 +1,19 @@
+/* Cửa sổ phụ của một tab terminal (FR-90): một hàng mỏng nói Host, tab, trạng thái; còn lại là terminal. Token như trang SSH. */
+html,body{height:100%}body{margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--tm-background)}
+.dau{flex:none;display:flex;align-items:center;gap:var(--k-3);height:var(--cao-hang);padding:0 var(--k-2) 0 var(--k-4);background:var(--surface);border-bottom:1px solid var(--line);color:var(--ink);font:var(--co-than)/1 var(--font-than);white-space:nowrap}
+.dau .cham{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}.dau[data-kieu=nang] .cham{background:var(--nang)}.dau[data-kieu=vua] .cham,.dau[data-kieu=tin] .cham{background:var(--vua)}
+.dau .ten{font-weight:600;overflow:hidden;text-overflow:ellipsis}.dau .tt{color:var(--muted)}.dau[data-kieu=nang] .tt{color:var(--nang)}.dau .day{flex:1}
+.dau .phien-gio{font-variant-numeric:tabular-nums;color:var(--vua);font-weight:600}.dau .j-nut{height:calc(var(--cao-hang) - 6px)}
+.bao{flex:none;margin:var(--k-2)}
+#khung{position:relative;flex:1;min-height:0}
+/* Lề trong 12/16 px như khung terminal ở cửa sổ chính (ssh/trang.css, cùng luật, cùng token --k-5, --k-6) */
+#khung>.xt{position:absolute;inset:0;box-sizing:border-box;padding:var(--k-5) var(--k-6);background:var(--tm-background);overflow:hidden}#khung>.xt>.xt-o,#khung>.xt>.xt-o>.xterm{height:100%}
+/* AC-191 (FR-93, Phương 18/11 «sao lại có thanh scroll trông thô thế»): hàng chữ làm tròn xuống nên .xterm-viewport (luôn đủ chiều cao khung, nền đen của xterm.css) cao hơn phần chữ vài px, lộ thành thanh đen dày ở đáy. Nền trong suốt cho lộ nền terminal; tmux giữ lịch sử (scrollback 0) nên không có thanh ngang, thanh dọc nếu hiện thì mảnh 8 px nổi đè nội dung, màu --sb như mọi vùng cuộn khác của Jig (ui/thanh-phan.css), chỉ hiện khi cuộn hay rê chuột (xterm tự ẩn); viewport không còn rãnh cuộn gốc. Không sửa ssh/vendor. */
+.xt .xterm .xterm-viewport{background-color:transparent;scrollbar-width:none}.xt .xterm .xterm-viewport::-webkit-scrollbar{display:none}
+.xt .xterm .xterm-scrollable-element>.scrollbar.horizontal{display:none}
+.xt .xterm .xterm-scrollable-element>.scrollbar.vertical{width:8px!important}.xt .xterm .xterm-scrollable-element>.scrollbar.vertical>.slider{width:6px!important;left:1px!important;border-radius:3px;background:var(--sb)}.xt .xterm .xterm-scrollable-element>.scrollbar.vertical>.slider:hover{background:var(--sb-dam)}
+/* Hộp thoại đóng terminal (AC-189), cùng dáng hộp thoại của màn SSH */
+.hop-nen{position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:var(--k-5);background:color-mix(in srgb,var(--ink) 35%,transparent)}.hop{display:flex;flex-direction:column;width:min(440px,100%);gap:var(--k-3);padding:var(--k-5) var(--k-6);box-shadow:var(--bong-3)}.hop h2{margin:0;font-size:var(--co-tua);font-weight:600}.hop p{margin:0;color:var(--muted)}.hop-nut{display:flex;justify-content:flex-end;gap:var(--k-2);margin-top:var(--k-3)}
+.xt>.xt-cuon{position:absolute;right:var(--k-4);bottom:var(--k-3);z-index:5;max-width:calc(100% - var(--k-4) * 2);padding:var(--k-1) var(--k-3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface-2);color:var(--muted);font:var(--co-nho)/1.3 var(--font-than);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92}.xt>.xt-cuon[hidden]{display:none}
+/* Báo nhanh (Copied N characters) nổi trên terminal: nằm trong hàng thì terminal đổi cỡ, chương trình vẽ lại */
+.bao.tin{position:fixed;right:var(--k-5);bottom:var(--k-5);z-index:30;margin:0;box-shadow:var(--bong-2)}

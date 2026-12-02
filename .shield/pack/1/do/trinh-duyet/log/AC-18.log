@@ -1,0 +1,20 @@
+ok   AC-18 srv lần 0: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 srv lần 0: giữ quyền tệp -rw-r-----
+ok   AC-18 srv lần 0: không để lại tệp tạm 386 -> 386
+ok   AC-18 srv lần 1: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 srv lần 1: giữ quyền tệp -rw-r-----
+ok   AC-18 srv lần 1: không để lại tệp tạm 386 -> 386
+ok   AC-18 srv lần 2: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 srv lần 2: giữ quyền tệp -rw-r-----
+ok   AC-18 srv lần 2: không để lại tệp tạm 386 -> 386
+ok   AC-18 lnx lần 0: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 lnx lần 0: giữ quyền tệp -rw-r-----
+ok   AC-18 lnx lần 0: không để lại tệp tạm 0 -> 0
+ok   AC-18 lnx lần 1: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 lnx lần 1: giữ quyền tệp -rw-r-----
+ok   AC-18 lnx lần 1: không để lại tệp tạm 0 -> 0
+ok   AC-18 lnx lần 2: tệp nguyên vẹn, không cụt cỡ 960005, cũ 960000
+ok   AC-18 lnx lần 2: giữ quyền tệp -rw-r-----
+ok   AC-18 lnx lần 2: không để lại tệp tạm 0 -> 0
+GIU
+rc=0 07:30:13

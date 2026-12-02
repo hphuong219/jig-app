@@ -1,0 +1,24 @@
+== AC-34 rc=1 hỏng=14
+HONG AC-34 tải tự động: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 meta refresh tới ngoài CSP: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 meta refresh tới cổng dải ttyd: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 meta refresh tới cầu: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết ra ngoài: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết _top: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết _blank: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết ping: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết javascript:: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 liên kết tải về: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 form POST vào cầu: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 bấm liên kết tới cầu: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 bấm liên kết _parent tới cầu: không có kết nối TCP nào tới bẫy [8365,8317]
+== AC-35 rc=1 hỏng=5
+HONG AC-35 location.href tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /di-giai HTTP/1.1"]
+HONG AC-35 location.href tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=di HTTP/1.1\" 200 -"]
+HONG AC-35 meta refresh khi bật JS tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /ref-giai HTTP/1.1"]
+HONG AC-35 meta refresh khi bật JS tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=ref HTTP/1.1\" 200 -"]
+HONG AC-35 WebRTC không ra được mạng, đo trên Chrome da-tao, udp 4, tcp 1
+== X-san.js-xem-truoc-cuop-phim rc=3 hỏng=0
+KHONG-DO locator.boundingBox: Timeout 30000ms exceeded.
+LO-XONG

@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""jenkins_hang.py — FR-179, FR-180, FR-184, FR-185 phần cầu (AC-273, AC-277; SM-M3): /jenkins/hang trả mỗi repo một hàng của env, trạng thái
+running / waiting / failed / rejected / success, stepper từ wfapi (stage thật, M-J1; stage chưa tới là todo theo build thành công của job; Approval
+ẩn ở SIT), dấu Replayed / helm only, người từ chối, nguyên nhân hỏng và nút sửa; đệm build đã xong (đọc lại chỉ build đang chạy); log chảy trực tiếp;
+Rebuild cùng tag như kế hoạch Trigger của 1.22 (SIT: HEAD main), gõ env ở PREPROD, PROD.
+Cầu thật + skill jenkins THẬT + Jenkins giả trên loopback (gia_jenkins.py). Không mạng ngoài 127.0.0.1.
+
+    python3 man/jenkins/tests/jenkins_hang.py
+"""
+import copy
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gia_jenkins as GJ  # noqa: E402
+import moi_truong as M  # noqa: E402
+
+jobs = GJ.default_jobs()
+# helm only: build #18 của ledger SIT là Replay của #17, mọi stage trước Helm NOT_EXECUTED, Helm đang chạy
+h = GJ.B(18, None, GJ.NODE_STAGES, None, None, ["helm"], cause="Replayed #17", building=True)
+h["stages"] = [{"name": n, "status": "NOT_EXECUTED", "startTimeMillis": GJ.NOW, "durationMillis": 0} for n in GJ.NODE_STAGES[:-1]] + [{"name": "Helm Deploy", "status": "IN_PROGRESS", "startTimeMillis": GJ.NOW, "durationMillis": 0}]
+jobs["SIT"]["ledger"].append(h)
+jobs["SIT"]["ledger"].insert(0, GJ.B(15, "SUCCESS", GJ.NODE_STAGES, None, None, ["ok"]))
+T, srv = M.dung(jobs, "jig-jk-hang-")
+check = M.check
+
+import du_an  # noqa: E402
+
+from man.jenkins.cau import bang, jenkins as JK  # noqa: E402
+from nguon.jenkins import client as CJ  # noqa: E402
+
+B = srv.url + "/job/AEH/job/pay/job/"
+with du_an.scope("pay"):
+    r = bang.rows("SIT")
+    by = {x["repo"]: x for x in r.get("hang") or []}
+    check("AC-273", "một hàng mỗi repo có build ở env, kèm cụm đọc (địa chỉ, không token)", set(by) == {"order-svc", "web", "ledger", "pay"} and r["cum"][0]["url"] == srv.url and "tok" not in str(r), r)
+    o = by["order-svc"]
+    check("AC-273", "hỏng ở Security Scans: failed, nguyên nhân sonar (log Quality Gate), nút Replay bỏ Security Scans, bước sau là todo, Approval ẩn ở SIT (na)",
+          o["tt"] == "failed" and o["hong"] == {"n": "Security Scans", "loai": "sonar", "sua": "replay"} and o["bo"] == ["Security Scans"]
+          and [s["st"] for s in o["buoc"]] == ["done", "done", "done", "fail", "todo", "na", "todo"] and o["cur"] == 3, o)
+    w = by["web"]
+    check("AC-273", "web hỏng ở SonarQube (LCOV): loại lcov, bỏ SonarQube, nhãn web", w["hong"]["loai"] == "lcov" and w["bo"] == ["SonarQube"] and w["nhom"] == "web", w)
+    lg = by["ledger"]
+    check("AC-273", "build Retrigger Helm: dấu helm only của #17, bước trước Helm là reuse, Helm đang chạy", lg["tt"] == "running" and lg["dau"] == {"kieu": "helm", "truoc": 17}
+          and [s["st"] for s in lg["buoc"]][:5] == ["reuse"] * 5 and lg["buoc"][-1]["st"] == "run" and lg["cur"] == len(lg["buoc"]) - 1, lg)
+    p = by["pay"]
+    check("AC-273", "hỏng ở Build (log TypeScript): nút Rebuild", p["hong"]["sua"] == "rebuild" and p["hong"]["n"] == "Build", p)
+    u = {x["repo"]: x for x in bang.rows("UAT")["hang"]}
+    check("AC-273", "chờ duyệt: waiting, bước Approval wait, thời điểm bắt đầu chờ từ stage", u["order-svc"]["tt"] == "waiting" and u["order-svc"]["buoc"][-1]["st"] == "wait" and u["order-svc"]["cho_tu"], u["order-svc"])
+    check("AC-273", "bị từ chối ở Approval: rejected, người từ chối từ lời ngắt «Rejected by …», bước rej", u["web"]["tt"] == "rejected" and u["web"]["tu_choi"] == "Lan Nguyen" and u["web"]["buoc"][-1]["st"] == "rej", u["web"])
+    check("AC-273", "đang chạy: running, bước run", u["ledger"]["tt"] == "running" and any(s["st"] == "run" for s in u["ledger"]["buoc"]), u["ledger"])
+    check("AC-273", "UAT có Approval (không na)", all(s["st"] != "na" for s in u["pay"]["buoc"]) and u["pay"]["tt"] == "success", u["pay"])
+
+    # SM-M3: lượt sau chỉ đọc lại build đang chạy; build đã xong lấy từ đệm (không wfapi, không consoleText)
+    n0 = len(srv.calls)
+    CJ.runner.memory.clear()
+    bang.rows("SIT")
+    again = [c[1] for c in srv.calls[n0:]]
+    check("SM-M3", "lượt đọc sau: một lời gọi bảng mỗi thư mục env, wfapi chỉ cho build đang chạy, không đọc lại log",
+          all(sum(1 for x in again if x.endswith(f"/job/pay/job/{e}/api/json")) == 1 for e in ("SIT", "PT", "UAT")) and len([x for x in again if x.endswith("/api/json") and "/job/pay/job/" in x and x.count("/job/") == 3]) == 3 and [x for x in again if "wfapi" in x] == ["/job/AEH/job/pay/job/SIT/job/ledger/18/wfapi/describe"]
+          and not [x for x in again if "consoleText" in x], again)
+    check("FR-180", "đệm bảng 8 giây (PRD §7, trước là 30)", CJ.TABLE_TTL == 8)
+
+    # Declarative ghi NOT_EXECUTED cho stage sau chỗ hỏng: vẽ todo (chưa tới) như prototype, không phải skip (bỏ do when của Replay)
+    S = lambda n, t: {"ten": n, "tt": t, "ms": 1}
+    st = [x["st"] for x in bang.steps("UAT", "failed", {"stages": [S("Checkout", "SUCCESS"), S("Build", "FAILED"), S("Unit Test", "NOT_EXECUTED"), S("Helm Deploy", "NOT_EXECUTED")]}, [])[0]]
+    check("FR-180", "stage sau chỗ hỏng: todo, không skip", st == ["done", "fail", "todo", "todo"], st)
+    st = [x["st"] for x in bang.steps("UAT", "failed", {"stages": [S("Checkout", "SUCCESS"), S("Security Scans", "NOT_EXECUTED"), S("Docker Push", "FAILED"), S("Helm Deploy", "NOT_EXECUTED")],
+                                                       "nguyen_nhan": ["Replayed #3"]}, [])[0]]
+    check("FR-182", "Replay hỏng sau đó: stage bị tắt vẫn skip, stage sau chỗ hỏng todo", st == ["done", "skip", "fail", "todo"], st)
+    st, _, mode, prev = bang.steps("UAT", "running", {"stages": [S("Declarative: Checkout SCM", "SUCCESS"), S("Build", "NOT_EXECUTED"), S("Approval", "NOT_EXECUTED"), S("Helm Deploy", "IN_PROGRESS")],
+                                                       "nguyen_nhan": ["Replayed #7"]}, [])
+    check("FR-183", "Retrigger Helm có stage Declarative: Checkout SCM (Jenkins tự chạy): vẫn nhận là helm only", mode == "helm" and prev == 7 and [x["st"] for x in st] == ["done", "reuse", "reuse", "run"], [mode, st])
+    st = [x["st"] for x in bang.steps("UAT", "rejected", {"stages": [S("Build", "SUCCESS"), S("Approval", "ABORTED"), S("Helm Deploy", "NOT_EXECUTED")]}, [])[0]]
+    check("FR-180", "bị từ chối: Approval rej, Helm chưa tới (todo)", st == ["done", "rej", "todo"], st)
+
+    c = bang.compare()
+    check("FR-185", "/jenkins/so-sanh: bảng mọi env cộng trạng thái từng ô (waiting, rejected đọc từ wfapi, causes)",
+          c["tt"]["order-svc"]["UAT"] == "waiting" and c["tt"]["web"]["UAT"] == "rejected" and c["tt"]["order-svc"]["SIT"] == "failed" and c["tt"]["pay"]["UAT"] == "success" and "bang" in c, c.get("tt"))
+    k = bang.rows("PROD")
+    check("FR-179", "env không thuộc Project: báo lỗi, không đọc", "not in this project" in (k.get("loi") or ""), k)
+
+    # Why failed? (đường /jenkins/vi-sao)
+    k = bang.why(B + "SIT/job/order-svc/41/")
+    check("AC-274", "/jenkins/vi-sao: stage hỏng, loại, nguyên nhân, log trích", k.get("stage") == "Security Scans" and k.get("loai") == "sonar" and k.get("nguyen_nhan") == "SonarQube Quality Gate failed" and k.get("dong"), k)
+    check("AC-274", "/jenkins/vi-sao: URL ngoài Project bị từ chối", "current project" in (bang.why("https://evil/x/1/").get("loi") or ""))
+
+    # Log chảy trực tiếp (drawer log): đuôi rồi phần mới từ byte
+    k = JK.log_from(B + "SIT/job/web/9/", -1)
+    check("FR-185", "/jenkins/log-tu đuôi log: chữ, vị trí tiếp, hết log", "LCOV" in k.get("chu", "") and k.get("tiep") and k.get("con") is False, k)
+    check("FR-185", "log hết: cầu trả kết quả của build (drawer in «— STATUS —» kể cả khi hàng đã là build mới hơn)", k.get("kq") == "FAILURE", k)
+    k2 = JK.log_from(B + "UAT/job/ledger/16/", 0)
+    check("FR-185", "build đang chạy: con=true (trang đọc tiếp mỗi 2 giây)", k2.get("con") is True, k2)
+    check("FR-185", "log của build ngoài Project: từ chối", "current project" in (JK.log_from("https://evil/x/1/", 0).get("loi") or ""))
+
+    # Rebuild (FR-184, AC-277): như kế hoạch Trigger cùng tag của 1.22; gõ env ở PREPROD, PROD (env chỉ biết sau khi tra URL)
+    seen = []
+    real_plan, real_begin = JK.build_plan, JK.begin
+    JK.build_plan = lambda env, specs, params: (seen.append((env, specs, params)), {"ma": "M1", "muc": [{"ten": specs[0].split(":")[0]}]})[1]
+    JK.begin = lambda code, confirm_env, c: (seen.append(("begin", code, confirm_env)), {"viec": "V1"})[1]
+    k = JK.rebuild(B + "SIT/job/pay/5/", {})
+    check("AC-277", "Rebuild ở SIT: HEAD main (không ref), không gõ env, bắt đầu lô", seen[:2] == [("SIT", ["pay"], []), ("begin", "M1", "SIT")] and k.get("viec") == "V1", [seen, k])
+    seen.clear()
+    k = JK.rebuild(B + "UAT/job/web/8/", {})
+    check("AC-277", "Rebuild build bị Rejected ở UAT: cùng tag (rc hay sha) của build", seen[0] == ("UAT", ["web:abcdef01"], []), [seen, k])
+    seen.clear()
+    k = JK.rebuild(B + "UAT/job/ledger/16/", {})
+    check("AC-277", "build đang chạy: từ chối, không lập kế hoạch", "building right now" in (k.get("loi") or "") and not seen, k)
+    k = JK.rebuild(B + "SIT/job/order-svc/40/", {})
+    check("AC-277", "URL không phải build mới nhất của hàng (trang cũ): từ chối, không lập kế hoạch với tag của build khác", "newer build #41" in (k.get("loi") or "") and not seen, k)
+    k = JK.rebuild("https://evil/x/1/", {})
+    check("AC-277", "URL ngoài Project: từ chối", "current project" in (k.get("loi") or ""), k)
+    JK.build_plan, JK.begin = real_plan, real_begin
+    # PREPROD: thêm env PREPROD vào Project thử rồi gõ sai / đúng
+    du_an.ENV_ORDER  # noqa: B018
+    jobs2 = copy.deepcopy(jobs["SIT"]["pay"])
+    srv.jobs["PREPROD"] = {"pay": jobs2}
+import json  # noqa: E402
+dd = json.loads((T / "goc/du-an.json").read_text())
+dd["ds"][0]["envs"] = ["SIT", "PT", "UAT", "PREPROD"]
+(T / "goc/du-an.json").write_text(json.dumps(dd))
+du_an.reload() if hasattr(du_an, "reload") else None
+with du_an.scope("pay"):
+    if "PREPROD" in [str(e) for e in du_an.ENV_ORDER]:
+        JK.build_plan = lambda env, specs, params: {"ma": "M2", "muc": []}
+        JK.begin = lambda code, e, c: {"viec": "V2"}
+        k = JK.rebuild(B + "PREPROD/job/pay/5/", {"xac_nhan": "SIT"})
+        check("AC-277", "PREPROD: gõ sai tên env thì từ chối, can_go_env", k.get("can_go_env") == "PREPROD", k)
+        k = JK.rebuild(B + "PREPROD/job/pay/5/", {"xac_nhan": "preprod"})
+        check("AC-277", "PREPROD: gõ đúng (không phân biệt hoa thường, M-SM7 so chữ hoa) thì chạy", k.get("viec") == "V2", k)
+        JK.build_plan, JK.begin = real_plan, real_begin
+    else:
+        check("AC-277", "dựng env PREPROD cho Project thử (du_an đọc lại du-an.json)", False, list(du_an.ENV_ORDER))
+M.ket()

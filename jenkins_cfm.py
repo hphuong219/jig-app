@@ -1,0 +1,666 @@
+#!/usr/bin/env python3
+"""jenkins_cfm.py — jenkins.py của skill, thêm chỗ đứng job của project đang chọn. Chạy TRÊN MAC, cầu nối gọi file này.
+
+Job có thể sâu hơn 3 cấp `findjobs` của skill quét được, tên job (notification, conversation…) có thể trùng product line khác,
+nên repo của project trỏ đúng URL đã lưu, không quét rộng hơn. GitLab cũng vậy: `glproj` của skill tìm theo tên ngắn rồi trượt khi
+hai nhóm có repo cùng tên, nên repo của project luôn dùng đường đầy đủ đã lưu (FR-45). Không sửa skill: chỉ thay hai hàm trong tiến trình này.
+`tim-du-an` đi ngược lại: từ link GitLab dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
+"""
+import json
+import os
+import re
+import sys
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+
+import to_chuc  # noqa: E402
+from jig_cfg import SKILLS  # noqa: E402
+
+to_chuc.export_env()  # skill đọc GITLAB_URL, JENKINS_NONPROD_URL từ biến trước devops.env: dùng đúng địa chỉ Setup đang hiện (FR-84)
+
+sys.path.insert(0, str(SKILLS / "jenkins/scripts"))
+import jenkins as J  # noqa: E402
+import du_an as P  # noqa: E402
+from du_an import ENV_ORDER, SERVICES  # noqa: E402
+
+def findjobs(jk, folder, repos):
+    """Chỉ job của project đang chọn, theo mẫu URL đã lưu. Mẫu có {env} nên env nguồn của gate (vd DEV) cũng ra đúng job.
+    Repo ngoài project không có job: không quét theo tên rồi lấy cái đầu tiên."""
+    return [(r, P.url_job(jk.url, folder, r)) for r in repos if folder in P.KNOWN_ENVS and r in SERVICES]
+
+
+def glproj(gl, repo):
+    """Đường GitLab đầy đủ của repo trong project đang chọn. Không có link thì không tìm theo tên: trả rỗng để skill báo không thấy."""
+    if "/" in repo:
+        return [repo]
+    path = P.gitlab(repo) if repo in SERVICES else ""
+    return [path] if path else []
+
+
+J.findjobs = findjobs
+J.glproj = glproj
+_SKILL_JENKINS = getattr(J, "Jenkins", None)  # pin() thay J.Jenkins cho J.main(); jenkins_of luôn dựng client từ hàm gốc của skill
+
+
+class WrongCluster(Exception):
+    pass
+
+
+class NotSet(WrongCluster):
+    """FR-172: env thuộc cụm prod mà Setup › General chưa có địa chỉ Jenkins PROD: dừng trước mọi lời gọi, không dùng địa chỉ nonprod."""
+
+
+def under(u: str, base: str) -> bool:
+    u, base = str(u or "").lower(), str(base or "").rstrip("/").lower()
+    return bool(base) and (u == base or u.startswith(base + "/"))
+
+
+def prod_apart() -> str:
+    """Địa chỉ Jenkins PROD khi khác địa chỉ nonprod, rỗng khi tổ chức dùng chung một Jenkins."""
+    prod = to_chuc.cluster_url("jenkins", "prod").rstrip("/")
+    return prod if prod != to_chuc.url("jenkins").rstrip("/") else ""
+
+
+class Guarded:
+    """FR-122: client của đúng một cụm. Mọi lời gọi mang URL tuyệt đối đi qua đây: client PROD chỉ được gọi dưới địa chỉ PROD,
+    client nonprod không được gọi tới địa chỉ PROD riêng. Sai thì dừng trước khi gửi: token của cụm này không bao giờ tới cụm kia."""
+
+    def __init__(self, jk, which: str, base: str):
+        self._jk, self.cum, self._base = jk, which, base
+
+    def wrong(self, u: str) -> bool:
+        if self.cum == "prod":
+            return not under(u, self._base)
+        return bool(prod_apart()) and under(u, prod_apart())
+
+    def __getattr__(self, name):
+        v = getattr(self._jk, name)
+        if not callable(v):
+            return v
+
+        def call(*a, **k):
+            for x in (*a, *k.values()):
+                if isinstance(x, str) and re.match(r"https?://", x, re.I) and self.wrong(x):
+                    raise WrongCluster(x.split("?")[0][:200])
+            return v(*a, **k)
+        return call
+
+
+def live(which: str) -> bool:
+    """FR-172: cụm đọc được: nonprod luôn; prod chỉ khi Setup › General có địa chỉ Jenkins PROD (Not set thì bỏ qua lúc đọc gộp, trang ghi Not set)."""
+    return which != "prod" or bool(to_chuc.cluster_url("jenkins", "prod"))
+
+
+def jenkins_of(which: str):
+    """FR-122: client Jenkins của một cụm. Client PROD của skill phải trỏ đúng địa chỉ PROD (to_chuc.cluster_url, chưa đặt riêng thì là địa chỉ
+    nonprod); client nonprod không được trỏ vào địa chỉ PROD riêng. Sai thì dừng trước mọi lời gọi."""
+    if which == "prod" and not to_chuc.cluster_url("jenkins", "prod"):
+        raise NotSet("jenkins_prod")
+    jk = _SKILL_JENKINS(which)
+    got = str(getattr(jk, "url", "") or "").rstrip("/")
+    if which == "prod" and got != to_chuc.cluster_url("jenkins", "prod").rstrip("/") or which != "prod" and prod_apart() and under(got, prod_apart()):
+        raise WrongCluster(got)
+    return Guarded(jk, which, got)
+
+
+def cluster_of_url(u: str) -> str:
+    """Cụm của một URL build: env của build trong Project (to_chuc.cluster); không khớp Project thì theo địa chỉ (dưới địa chỉ PROD riêng là prod)."""
+    k = P.of_build(u) if SERVICES else None
+    if k:
+        return to_chuc.cluster(k[0])
+    return "prod" if prod_apart() and under(u, prod_apart()) else "nonprod"
+
+
+ENV_FIRST = {"gate", "trigger", "state", "watch"}  # lệnh của skill nhận env ở tham số đầu
+
+
+def cluster_of_args(argv: list[str]) -> str:
+    """Cụm của một lệnh skill (J.main): env ở tham số đầu, hay URL build trong tham số. Hai cụm trong một lệnh thì dừng."""
+    cmd, rest = (argv[1:2] or [""])[0], argv[2:]
+    if cmd in ENV_FIRST and rest:
+        return to_chuc.cluster(rest[0])
+    found = {cluster_of_url(a) for a in rest if re.match(r"https?://", a, re.I)}
+    if len(found) > 1:
+        raise WrongCluster("two clusters in one command")
+    return found.pop() if found else "nonprod"
+
+
+def pin(which: str) -> None:
+    """Tiến trình này chỉ nói với một cụm: J.Jenkins của skill trả client đã chốt của cụm đó (tên cụm skill xin bị bỏ qua, cụm do env quyết),
+    và token của cụm kia bị bỏ khỏi biến môi trường trước khi skill đọc."""
+    J.Jenkins = lambda *a, **k: jenkins_of(which)
+    os.environ.pop("JENKINS_NONPROD_TOKEN" if which == "prod" else "JENKINS_PROD_TOKEN", None)
+
+
+def positive(v) -> int | None:
+    """Jenkins trả -1 hay 0 khi chưa có số (estimatedDuration của job chưa từng xong)."""
+    return v if isinstance(v, int) and v > 0 else None
+
+
+def started_by(b: dict) -> dict:
+    """FR-160: ai hay cái gì bắt đầu build. Người thì giữ userId để lọc Triggered by me (FR-161)."""
+    causes = [c for a in b.get("actions") or [] for c in (a or {}).get("causes") or [] if isinstance(c, dict)]
+    for c in causes:
+        if c.get("userName") or c.get("userId"):
+            return {"ai": c.get("userName") or c.get("userId"), "ai_id": c.get("userId") or ""}
+    kinds = " ".join(str(c.get("_class") or "") for c in causes)
+    for key, label in (("Timer", "timer"), ("Upstream", "upstream"), ("SCM", "Git push"), ("Push", "Git push"), ("Branch", "Git push"), ("GitLab", "Git push")):
+        if key in kinds:
+            return {"ai": label, "ai_id": ""}
+    return {"ai": "", "ai_id": ""}
+
+
+def me() -> None:
+    """FR-161: người dùng của token Jenkins ở từng cụm Project dùng (id để so với ai_id của build). Không in token."""
+    out = {}
+    for which in sorted({to_chuc.cluster(f) for f in ENV_ORDER}):
+        if not live(which):
+            continue
+        jk = jenkins_of(which)
+        d = jk.get(jk.url.rstrip("/") + "/me/api/json", "id,fullName") or {}
+        out[which] = {"id": d.get("id") or "", "ten": d.get("fullName") or ""}
+    print(json.dumps(out))
+
+
+def table() -> None:
+    """Build mới nhất của mọi repo ở mọi env: mỗi thư mục cha một lượt gọi API."""
+    clients, found = {}, {}
+    # FR-160, AC-246: thời gian chạy, thời gian ước, người trigger đọc trong cùng lời gọi, không thêm lời gọi Jenkins
+    tree = ("jobs[name,lastBuild[number,result,building,timestamp,duration,estimatedDuration,displayName,url,"
+            "actions[parameters[name,value],causes[_class,userId,userName]]]]")
+    for f in ENV_ORDER:
+        which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
+        if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
+            continue
+        jk = clients.get(which) or clients.setdefault(which, jenkins_of(which))
+        for parent in sorted(P.parent_url(jk.url, f)):
+            try:
+                d = jk.get(parent + "api/json", tree) or {}
+            except J.HttpError as e:
+                if e.code != 404:  # env này chưa có thư mục của project
+                    raise
+                continue
+            for j in d.get("jobs") or []:
+                b = j.get("lastBuild")
+                if j["name"] not in SERVICES or not b:
+                    continue
+                p = {x.get("name"): x.get("value") for a in b.get("actions") or [] for x in (a or {}).get("parameters") or []}
+                sha = p.get("IMAGE_TAG") or (re.findall(r"[0-9a-f]{8}", b.get("displayName") or "") or [""])[-1]
+                building = bool(b.get("building"))
+                found.setdefault(j["name"], {})[f] = {"so": b["number"], "kq": "BUILDING" if building else b.get("result"),
+                                                   "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
+                                                   "ms": None if building else positive(b.get("duration")),
+                                                   "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
+    print(json.dumps(found))
+
+
+def du_an(repo: str) -> str:
+    path = P.gitlab(repo)
+    if not path:
+        sys.exit("This project has no GitLab link for " + repo)
+    return J.enc(path)
+
+
+def tag_view(items: list) -> None:
+    """Commit của ref và toàn bộ tag của từng repo, để cầu nối lập kế hoạch đánh tag."""
+    gl, found = J.GitLab(), {}
+    for item in items:
+        r = item["repo"]
+        try:
+            c = gl.get(f"projects/{du_an(r)}/repository/commits/{J.enc(item['ref'])}")
+        except J.HttpError as e:
+            if e.code != 404:
+                raise
+            c = None
+        tag = gl.get(f"projects/{du_an(r)}/repository/tags?order_by=updated&sort=desc&per_page=100") or []
+        found[r] = {"commit": c and {"id": c["id"], "sha": c["short_id"], "tieu_de": c["title"]}, "tag": [{"ten": t["name"], "id": t["commit"]["id"]} for t in tag]}
+    print(json.dumps(found))
+
+
+TAG_HEX = re.compile(r"[0-9a-fA-F]{8,40}")
+COMMIT_MAX = 40
+
+
+def tag_commit_one(gl, base: str, repo: str, tag: str) -> dict:
+    """Commit của một image tag. Tag 8 đến 40 ký tự hex là chính commit; tag khác (rc-…, v…) tra tag trên GitLab.
+    Lỗi riêng của cặp là câu cho người đọc; 401 và lỗi mạng đi lên thành lỗi chung của cả lệnh (token hay VPN, không phải của một tag)."""
+    path = P.gitlab(repo) if repo in SERVICES else ""
+    if not path:
+        return {"loi": "This repo has no GitLab link."}
+    try:
+        if TAG_HEX.fullmatch(tag):
+            c = gl.get(f"projects/{J.enc(path)}/repository/commits/{J.enc(tag)}") or {}
+        else:
+            c = (gl.get(f"projects/{J.enc(path)}/repository/tags/{J.enc(tag)}") or {}).get("commit") or {}
+    except J.HttpError as e:
+        if e.code == 401 or e.code == 0:
+            raise
+        return {"loi": f"Tag {tag} is not on GitLab." if e.code == 404 else f"GitLab refused (HTTP {e.code})."}
+    cid = str(c.get("id") or "")
+    if not cid:
+        return {"loi": f"Tag {tag} is not on GitLab."}
+    return {"sha": cid[:8], "id": cid, "tieu_de": str(c.get("title") or "")[:160], "tac_gia": str(c.get("author_name") or "")[:80],
+            "link": f"{base}/{path}/-/commit/{cid}"}
+
+
+def tag_commit(pairs: list[str]) -> None:
+    """FR-164: commit của service suy từ image tag, nhiều cặp repo=tag một lượt (tối đa COMMIT_MAX). Chỉ đọc. In một dòng JSON {"commit": {"repo|tag": …}}."""
+    gl, base, want = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), []
+    for x in pairs[:COMMIT_MAX]:
+        repo, _, tag = x.partition("=")
+        if repo and tag and (repo, tag) not in want:
+            want.append((repo, tag))
+    with ThreadPoolExecutor(6) as tp:
+        found = list(tp.map(lambda rt: tag_commit_one(gl, base, *rt), want))
+    print(json.dumps({"commit": {f"{r}|{t}": v for (r, t), v in zip(want, found)}}))
+
+
+def create_tag(repo: str, name: str, sha: str, error_label: str) -> None:
+    """GHI: skill chỉ GET, phần này do cầu nối thêm và chỉ chạy sau khi người dùng xác nhận trên trang. Không sửa, không xoá tag."""
+    gl = J.GitLab()
+    body = urllib.parse.urlencode({"tag_name": name, "ref": sha, "message": error_label}).encode()
+    try:
+        J.http("POST", f"{J.cfg_url('GITLAB_URL')}/api/v4/projects/{du_an(repo)}/repository/tags",
+               {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/x-www-form-urlencoded"}, body, timeout=30)
+    except J.HttpError as e:
+        print(f"GitLab {e.code}: {e.body[:200]}")
+        sys.exit(1)
+    print("OK")
+
+
+MR_MAX = 100
+MR_FILTER = f"state=opened&scope=all&order_by=updated_at&sort=desc&per_page={MR_MAX}"
+
+
+def mr_one(gl, base: str, m: dict, r: str) -> dict:
+    """Pipeline chỉ có ở chi tiết MR, người duyệt chỉ có ở /approvals. Đọc lỗi thì vẫn hiện MR nhưng không cho duyệt."""
+    url = m.get("web_url") or ""
+    found = {"pid": m["project_id"], "repo": r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m["project_id"]), "iid": m["iid"], "tieu_de": m.get("title") or "",
+          "url": url if url.startswith(base + "/") else "", "sha": m.get("sha") or "", "nguon": m.get("source_branch") or "", "dich": m.get("target_branch") or "",
+          "tac_gia": (m.get("author") or {}).get("name") or "", "luc": m.get("updated_at") or "", "nhap": bool(m.get("draft")), "xung_dot": bool(m.get("has_conflicts"))}
+    path = f"projects/{int(m['project_id'])}/merge_requests/{m['iid']}"
+    try:
+        ct, ap = gl.get(path) or {}, gl.get(path + "/approvals") or {}
+    except J.HttpError as e:
+        return {**found, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": False, "loi": e.code}
+    return {**found, "pipeline": (ct.get("head_pipeline") or {}).get("status") or "", "nguoi_duyet": [(x.get("user") or {}).get("name") or "" for x in ap.get("approved_by") or []],
+            "can": ap.get("approvals_required") or 0, "da_duyet": bool(ap.get("user_has_approved")), "duoc": ap.get("user_can_approve"),
+            "gop": ct.get("detailed_merge_status") or ct.get("merge_status") or "", "quyen_gop": bool((ct.get("user") or {}).get("can_merge"))}
+
+
+def mr_read() -> dict:
+    """MR đang mở của cả nhóm GitLab của project, gồm repo không có job Jenkins. Project cũ chưa có nhóm thì đọc từng repo. Chỉ đọc.
+    Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR."""
+    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), P.current().get("gitlab_nhom") or ""
+    has_link = [r for r in SERVICES if P.gitlab(r)]
+    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{MR_FILTER}")] if group else [(r, r, f"projects/{du_an(r)}/merge_requests?{MR_FILTER}") for r in has_link]
+
+    def read(item):
+        name, r, path = item
+        try:
+            return name, r, gl.get(path) or [], None
+        except J.HttpError as e:
+            return name, r, [], e.code
+
+    with ThreadPoolExecutor(6) as tp:
+        res = list(tp.map(read, source))
+        mr = list(tp.map(lambda x: mr_one(gl, base, *x), [(m, r) for _, r, items, _ in res for m in items]))
+    return {"mr": sorted(mr, key=lambda m: m["luc"], reverse=True), "nhom": group, "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in mr if "loi" in m}},
+            "khong_link": [] if group else [r for r in SERVICES if r not in has_link], "day": [t for t, _, items, _ in res if len(items) >= MR_MAX]}
+
+
+COMMIT_SHOW = 10
+
+
+def changes(url: str, to_tag: str) -> None:
+    """FR-53: thay đổi sắp duyệt của một build chờ duyệt. Tag «đang chạy» lấy từ build thành công gần nhất của cùng job (Argo tạm dừng),
+    nên trang ghi rõ đó là tag build. Commit giữa hai tag đọc từ GitLab compare. Mỗi nguồn lỗi ghi riêng; không bao giờ đoán 0 commit."""
+    k = P.of_build(url)
+    if not k:
+        print(json.dumps({"loi_jenkins": "JIG_LOI tu_choi 400"}))
+        return
+    env, repo = k
+    out = {"env": env, "repo": repo, "den": to_tag}
+    try:
+        jk = jenkins_of(to_chuc.cluster(env))
+        last = jk.get(P.url_job(jk.url, env, repo) + "lastSuccessfulBuild/api/json", "number,timestamp,actions[parameters[name,value]]") or {}
+        out.update(tu=J.param(last, "RC_TAG") or J.param(last, "IMAGE_TAG") or "", tu_so=last.get("number"), tu_luc=last.get("timestamp") or 0)
+    except J.HttpError as e:
+        if e.code != 404:
+            out["loi_jenkins"] = error_kind(e)
+        else:
+            out.update(tu="", tu_so=None)  # job chưa có build thành công nào ở env này
+    except (OSError, WrongCluster) as e:
+        out["loi_jenkins"] = error_kind(e)
+    if not out.get("tu") or not to_tag or not P.gitlab(repo):
+        print(json.dumps(out))
+        return
+    try:
+        gl, path = J.GitLab(), P.gitlab(repo)
+        c = gl.get(f"projects/{du_an(repo)}/repository/compare?from={J.enc(out['tu'])}&to={J.enc(to_tag)}&straight=false") or {}
+        commits = c.get("commits") or []
+        if not commits and out["tu"] != to_tag:
+            back = gl.get(f"projects/{du_an(repo)}/repository/compare?from={J.enc(to_tag)}&to={J.enc(out['tu'])}&straight=false") or {}
+            out["cu_hon"] = bool(back.get("commits"))
+        out.update(so_commit=len(commits), commit=[{"sha": (x.get("short_id") or "")[:12], "tieu_de": (x.get("title") or "")[:200], "tac_gia": x.get("author_name") or ""}
+                                                   for x in reversed(commits[-COMMIT_SHOW:])],
+                   link=f"{J.cfg_url('GITLAB_URL').rstrip('/')}/{path}/-/compare/{urllib.parse.quote(out['tu'], safe='')}...{urllib.parse.quote(to_tag, safe='')}")
+    except (J.HttpError, OSError) as e:
+        out["loi_gitlab"] = error_kind(e)
+    print(json.dumps(out))
+
+
+def mr_ds() -> None:
+    print(json.dumps(mr_read()))
+
+
+def waiting_on_me() -> None:
+    """FR-50: việc chờ tôi của Project trong JIG_DU_AN (du_an.py đọc biến này, không đổi Project đang dùng). Chỉ đọc.
+    Chỉ mục người dùng duyệt được ngay: build ở env có bước duyệt, một input không ô tham số (giống `duoc` của cầu); MR không nháp,
+    chưa duyệt, GitLab cho duyệt. Mỗi nguồn lỗi ghi riêng một dòng JIG_LOI: Jenkins lỗi không làm mất MR và ngược lại."""
+    out = {"du_an": P.code(), "ten": P.current()["ten"], "build": [], "mr": [], "loi": {}, "mot_phan": {}}
+    try:
+        jk = jenkins_of("nonprod")  # Waiting on me: env có bước duyệt của Developer, Release approver ở nonprod; PROD do DevOps áp dụng (FR-101)
+        me = jk.get(jk.url.rstrip("/") + "/me/api/json", "id,fullName") or {}
+        mine = {x for x in (me.get("id"), me.get("fullName")) if x}
+        for b in sorted(J.running(jk)):
+            k = P.of_build(b)
+            if not k:
+                continue
+            i = J.inputs(jk, b)
+            if not i or len(i) != 1 or i[0].get("inputs") or k[0] not in P.AUTO_APPROVE:
+                continue
+            info = jk.get(b + "api/json", "number,timestamp,actions[parameters[name,value],causes[userId,userName]]") or {}
+            who = J.who(info)
+            out["build"].append({"url": b, "id": i[0].get("id") or "", "env": k[0], "repo": k[1], "so": info.get("number"), "ai": who, "cua_toi": who in mine,
+                                 "luc": info.get("timestamp") or 0, "rc_tag": J.param(info, "RC_TAG") or "", "image_tag": J.param(info, "IMAGE_TAG") or ""})
+    except (J.HttpError, OSError, WrongCluster) as e:
+        out["loi"]["jenkins"] = error_kind(e)
+    try:
+        d = mr_read()
+        out["mr"] = [{x: m.get(x) for x in ("pid", "iid", "repo", "tieu_de", "url", "sha", "nguon", "dich", "tac_gia", "luc")}
+                     for m in d["mr"] if not m.get("nhap") and not m.get("da_duyet") and m.get("duoc") is True]
+        if d["loi_repo"]:
+            out["mot_phan"]["gitlab"] = sorted(d["loi_repo"])
+    except (J.HttpError, OSError) as e:
+        out["loi"]["gitlab"] = error_kind(e)
+    print(json.dumps(out))
+
+
+def mr_approve(pid: str, iid: str, sha: str) -> None:
+    """GHI: chỉ chạy sau khi người dùng xác nhận trên trang. Gửi kèm sha nên GitLab từ chối nếu MR có commit mới. Chỉ approve."""
+    gl = J.GitLab()
+    try:
+        code = J.http("POST", f"{J.cfg_url('GITLAB_URL')}/api/v4/projects/{int(pid)}/merge_requests/{int(iid)}/approve",
+                    {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/x-www-form-urlencoded"}, urllib.parse.urlencode({"sha": sha}).encode(), timeout=30)[0]
+    except J.HttpError as e:
+        print(f"GitLab {e.code}: {e.body[:200]}")
+        sys.exit(1)
+    if not 200 <= code < 300:  # http của skill trả 3xx không kèm lỗi: chuyển hướng không phải là đã duyệt
+        print(f"GitLab {code}")
+        sys.exit(1)
+    print("OK")
+
+
+def mr_merge(pid: str, iid: str, sha: str) -> None:
+    """GHI: chỉ chạy khi NGƯỜI DÙNG bấm Merge trên trang, gõ tên nhánh đích và mã xác nhận. Một MR mỗi lần.
+    Gửi kèm sha: MR có commit mới sau lúc người dùng xem thì GitLab từ chối (409). Không đổi cài đặt xoá nhánh hay squash của MR."""
+    gl = J.GitLab()
+    try:
+        code, _, body = J.http("PUT", f"{J.cfg_url('GITLAB_URL')}/api/v4/projects/{int(pid)}/merge_requests/{int(iid)}/merge",
+                             {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/x-www-form-urlencoded"}, urllib.parse.urlencode({"sha": sha}).encode(), timeout=60)
+    except J.HttpError as e:
+        print(f"GitLab {e.code}: {e.body[:200]}")
+        sys.exit(1)
+    if not 200 <= code < 300:
+        print(f"GitLab {code}")
+        sys.exit(1)
+    try:
+        d = json.loads(body or b"{}")
+    except ValueError:
+        d = {}
+    print("OK " + json.dumps({"state": d.get("state") or "", "sha": (d.get("merge_commit_sha") or "")[:12]}))
+
+
+def build_view(url: str) -> None:
+    """Một build cho màn theo dõi: đang chạy hay xong, kết quả, thời lượng, stage. Chỉ đọc. Jenkins không có Stage View thì stage rỗng."""
+    jk, u = jenkins_of(cluster_of_url(url)), url.rstrip("/")
+    d = jk.get(u + "/api/json", "number,building,result,timestamp,duration,estimatedDuration") or {}
+    try:
+        w = jk.get(u + "/wfapi/describe") or {}
+    except J.HttpError:
+        w = {}
+    st = [{"ten": str(x.get("name") or "")[:80], "tt": str(x.get("status") or ""), "ms": int(x.get("durationMillis") or 0)} for x in (w.get("stages") or []) if isinstance(x, dict)][:40]
+    print(json.dumps({"so": d.get("number"), "dang": bool(d.get("building")), "kq": d.get("result") or "", "bat_dau": d.get("timestamp") or 0,
+                      "ms": d.get("duration") or 0, "uoc": d.get("estimatedDuration") or 0, "stage": st, "cho": w.get("status") == "PAUSED_PENDING_INPUT"}))
+
+
+def pending() -> None:
+    """Build của project đang pause chờ duyệt, dạng JSON cho trang Status. Chỉ đọc."""
+    found, seen = [], set()
+    for which in sorted({to_chuc.cluster(e) for e in ENV_ORDER} or {"nonprod"}):  # FR-122: build chờ của từng cụm, đọc bằng token của cụm đó
+        if not live(which):  # FR-172: Not set
+            continue
+        jk = jenkins_of(which)
+        for b in sorted(J.running(jk)):
+            if b in seen or not P.build_correct(b):
+                continue
+            seen.add(b)
+            item = pending_one(jk, b)
+            if item:
+                found.append(item)
+    print(json.dumps(found))
+
+
+def pending_one(jk, b: str) -> dict | None:
+    """Một build đang chạy: có bước chờ duyệt thì trả mục cho trang Status."""
+    i = J.inputs(jk, b)
+    if not i:
+        return None
+    info = jk.get(b + "api/json", "number,actions[parameters[name,value],causes[userId,userName]]") or {}
+    return {"url": b, "so": info.get("number"), "ai": J.who(info), "image_tag": J.param(info, "IMAGE_TAG") or "", "rc_tag": J.param(info, "RC_TAG") or "",
+            "hoi": i[0].get("message") or "", "id": i[0].get("id") or "", "so_input": len(i), "co_tham_so": bool(i[0].get("inputs"))}
+
+
+def check(item: str) -> None:
+    """Màn Setup gọi: token dùng được không, được gì. Token thiếu thì `need` của skill thoát trước khi in JSON."""
+    try:
+        if item == "gitlab":
+            gl = J.GitLab()
+            name = (gl.get("user") or {}).get("username")
+            try:
+                scope = (gl.get("personal_access_tokens/self") or {}).get("scopes") or []
+            except J.HttpError:
+                scope = []
+            print(json.dumps({"ok": True, "ten": name, "pham_vi": scope}))
+            return
+        if item == "jenkins_prod":
+            jk = jenkins_of("prod")
+            print(json.dumps({"ok": True, "ten": (jk.get(jk.url.rstrip("/") + "/me/api/json", "id") or {}).get("id"), "cum": "prod"}))
+            return
+        jk = jenkins_of("nonprod")
+        name = (jk.get(jk.url.rstrip("/") + "/me/api/json", "id") or {}).get("id")
+        try:
+            stdin_data = bool(jk.get(sorted(P.parent_url(jk.url, ENV_ORDER[0]))[0] + "api/json", "name"))
+        except J.HttpError:
+            stdin_data = False
+        print(json.dumps({"ok": True, "ten": name, "vao": stdin_data}))
+    except J.HttpError as e:
+        print(json.dumps({"ok": False, "ma": e.code}))
+    except OSError:
+        print(json.dumps({"ok": False, "mang": True}))
+    except WrongCluster as e:
+        print(json.dumps({"ok": False, "sai_cum": True, "url": str(e)}))
+
+
+def repo_from_link(gl, path: str) -> list:
+    """Link nhóm thì lấy mọi repo trong nhóm và nhóm con, link repo thì đúng repo đó."""
+    try:
+        gl.get(f"groups/{J.enc(path)}")
+    except J.HttpError as e:
+        if e.code != 404:
+            raise
+        return [gl.get(f"projects/{J.enc(path)}")]
+    found = []
+    for page in range(1, 4):
+        lo = gl.get(f"groups/{J.enc(path)}/projects?include_subgroups=true&archived=false&per_page=100&page={page}") or []
+        found += lo
+        if len(lo) < 100:
+            break
+    return found
+
+
+def job_tree(depth: int) -> str:
+    return "jobs[name,url" + ("," + job_tree(depth - 1) if depth else "") + "]"
+
+
+def is_job(jobs) -> list:
+    found = []
+    for j in jobs or []:
+        found += is_job(j["jobs"]) if "jobs" in j else [j]  # thư mục luôn có khoá jobs, job thì không
+    return found
+
+
+def job_pattern(url: str, env: str) -> str:
+    return "/".join("{env}" if s == env else urllib.parse.unquote(s) for s in re.findall(r"/job/([^/]+)", url))
+
+
+def has_link(jk, url: str, path: str) -> bool:
+    """Tham số của job (APP_REPO_URL…) có trỏ đúng repo không: bằng chứng chắc hơn trùng tên."""
+    try:
+        d = jk.get(url.rstrip("/") + "/api/json", "property[parameterDefinitions[name,defaultParameterValue[value]]]") or {}
+    except J.HttpError:
+        return False
+    value = [str((p.get("defaultParameterValue") or {}).get("value")) for t in d.get("property") or [] for p in (t or {}).get("parameterDefinitions") or []]
+    return any(path.lower() in v.lower() for v in value)
+
+
+def find_project(link: str) -> None:
+    """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng."""
+    base = J.cfg_url("GITLAB_URL").rstrip("/")
+    if not link.strip().startswith(base + "/"):
+        print(json.dumps({"loi": "link"}))
+        return
+    path = re.sub(r"\.git$", "", urllib.parse.urlparse(link.strip()).path.strip("/").split("/-/")[0])
+    try:
+        items = repo_from_link(J.GitLab(), path)
+        group = path.rsplit("/", 1)[0] if len(items) == 1 and items[0]["path_with_namespace"] == path else path  # link repo thì lấy nhóm chứa repo
+        name = {p["path"]: p["path_with_namespace"] for p in items}
+        jk, app_of = jenkins_of("nonprod"), {r: {} for r in name}
+        for pl in jk.product_lines():
+            for f in (jk.get(pl + "api/json", "jobs[name,url]") or {}).get("jobs") or []:
+                if f["name"].upper() not in P.KNOWN_ENVS:
+                    continue
+                for j in is_job((jk.get(f["url"] + "api/json", job_tree(5)) or {}).get("jobs")):
+                    for r in name:
+                        item = "ten" if j["name"] == r else "gan" if r.endswith("-" + j["name"]) or j["name"].endswith("-" + r) else ""
+                        if item:
+                            m = app_of[r].setdefault(job_pattern(j["url"], f["name"]), {"envs": [], "url": j["url"], "muc": item})
+                            m["envs"].append(f["name"])
+        row = []
+        for r, path_r in sorted(name.items()):
+            c = app_of[r]
+            correct = [m for m in list(c)[:6] if has_link(jk, c[m]["url"], path_r)]
+            chunk = set(path_r.lower().split("/"))
+            if len(correct) == 1:
+                sample, evidence = correct[0], "link"
+            elif c:
+                point = {m: len(chunk & set(m.lower().split("/"))) for m in c}
+                top = [m for m in c if point[m] == max(point.values())]
+                sample, evidence = top[0], "nhieu" if len(top) > 1 or len(correct) > 1 else c[top[0]]["muc"]
+            else:
+                sample, evidence = "", "khong"
+            envs = sorted(c[sample]["envs"], key=lambda e: P.KNOWN_ENVS.index(e.upper())) if sample else []
+            row.append({"repo": r, "gitlab": path_r, "jenkins": sample, "nhom": sample.split("/")[-2] if sample.count("/") else "", "envs": [e.upper() for e in envs], "bang_chung": evidence})
+    except J.HttpError as e:
+        print(json.dumps({"loi": "khong-thay" if e.code == 404 else "token"}))
+        return
+    except OSError:
+        print(json.dumps({"loi": "mang"}))
+        return
+    print(json.dumps({"gitlab_nhom": group, "hang": row, "goi_y": path.split("/")[-1].lower()}))
+
+
+def error_kind(e: Exception) -> str:
+    """Một dòng cho cầu nối phân loại, thay cho traceback: chuỗi thô không lên giao diện (FR-36)."""
+    if isinstance(e, NotSet):
+        return "JIG_LOI chua_dat 0"
+    if isinstance(e, WrongCluster):
+        return "JIG_LOI sai_cum 0"
+    if isinstance(e, J.HttpError):
+        if e.code == 401:
+            return "JIG_LOI het_han 401"
+        if e.code == 403:
+            return "JIG_LOI quyen 403"
+        if e.code == 0:
+            return "JIG_LOI " + ("qua_gio" if "timed out" in str(e.body) else "khong_toi") + " 0"
+        return f"JIG_LOI tu_choi {e.code}"
+    return "JIG_LOI " + ("qua_gio" if isinstance(e, TimeoutError) or "timed out" in str(e) else "khong_toi") + " 0"
+
+
+READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "build-xem", "toi"}  # lệnh đọc: lỗi in một dòng JIG_LOI rồi thoát 1
+
+
+def main_entry() -> None:
+    if sys.argv[1:2] == ["kiem"]:
+        check(sys.argv[2])
+        sys.exit(0)
+    if sys.argv[1:2] == ["cho-duyet"]:
+        pending()
+        sys.exit(0)
+    if sys.argv[1:2] == ["thay-doi"]:
+        changes(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
+        sys.exit(0)
+    if sys.argv[1:2] == ["cho-toi"]:
+        waiting_on_me()
+        sys.exit(0)
+    if sys.argv[1:2] == ["mr-ds"]:
+        mr_ds()
+        sys.exit(0)
+    if sys.argv[1:2] == ["mr-duyet"]:
+        mr_approve(*sys.argv[2:5])
+        sys.exit(0)
+    if sys.argv[1:2] == ["mr-gop"]:
+        mr_merge(*sys.argv[2:5])
+        sys.exit(0)
+    if sys.argv[1:2] == ["tim-du-an"]:
+        find_project(sys.argv[2])
+        sys.exit(0)
+    if sys.argv[1:2] == ["ket-qua"]:  # kết quả đúng một build; rỗng = còn chạy
+        d = jenkins_of(cluster_of_url(sys.argv[2])).get(sys.argv[2].rstrip("/") + "/api/json", "result,building") or {}
+        print("" if d.get("building") else d.get("result") or "")
+        sys.exit(0)
+    if sys.argv[1:2] == ["bang"]:
+        table()
+        sys.exit(0)
+    if sys.argv[1:2] == ["toi"]:
+        me()
+        sys.exit(0)
+    if sys.argv[1:2] == ["build-xem"]:
+        build_view(sys.argv[2])
+        sys.exit(0)
+    if sys.argv[1:2] == ["tag-xem"]:
+        tag_view(json.loads(sys.argv[2]))
+        sys.exit(0)
+    if sys.argv[1:2] == ["tag-commit"]:  # FR-164
+        tag_commit(sys.argv[2:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["tao-tag"]:
+        create_tag(*sys.argv[2:6])
+        sys.exit(0)
+    pin(cluster_of_args(sys.argv))  # FR-122: lệnh của skill (gate, trigger, answer, log…) chỉ nói với cụm của env hay của URL build
+    J.main()
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:2] and sys.argv[1] in READS:
+            try:
+                main_entry()
+            except (J.HttpError, OSError) as e:
+                print(error_kind(e), file=sys.stderr)
+                sys.exit(1)
+        main_entry()
+    except WrongCluster as e:  # FR-122: chưa gửi gì; cầu đổi dòng này thành câu nói rõ
+        print(error_kind(e), file=sys.stderr)
+        sys.exit(1)

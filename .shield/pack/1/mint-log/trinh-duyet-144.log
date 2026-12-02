@@ -1,0 +1,9 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-29
+exit 0 · 58 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-aaa0f5.log
+ok   AC-29 Set Session Timeout 8 giờ đổi mốc của Phiên srv thành 480 phút
+ok   AC-29 Phiên mở sau (srv2) và mặc định của cầu vẫn 240 phút
+
+--- stderr ---
+

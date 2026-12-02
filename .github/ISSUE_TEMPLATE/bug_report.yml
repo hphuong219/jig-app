@@ -1,0 +1,69 @@
+name: Báo lỗi
+description: Jig chạy sai, không chạy, hoặc khác điều mô tả
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lỗi bảo mật (lộ token, secret, cầu mở ra LAN…) **không** báo ở đây, xem [SECURITY.md](../blob/main/SECURITY.md).
+        Không dán token, value secret hay nội dung `devops.env` vào issue.
+  - type: dropdown
+    id: man
+    attributes:
+      label: Màn
+      options:
+        - Lõi cầu, app Mac, cài đặt, cập nhật
+        - Khung app (thanh điều hướng, Project, Workspace)
+        - Setup
+        - Waiting on me
+        - Jenkins
+        - Git / Merge Request
+        - Argo
+        - Secrets
+        - API
+        - SSH
+        - Không rõ
+    validations:
+      required: true
+  - type: textarea
+    id: mo-ta
+    attributes:
+      label: Chuyện gì xảy ra
+      description: Thấy gì, thông báo lỗi nguyên văn nếu có.
+    validations:
+      required: true
+  - type: textarea
+    id: buoc
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Mở màn …
+        2. Bấm …
+        3. Thấy …
+    validations:
+      required: true
+  - type: textarea
+    id: mong-doi
+    attributes:
+      label: Mong đợi
+    validations:
+      required: true
+  - type: input
+    id: phien-ban
+    attributes:
+      label: Phiên bản Jig
+      description: Menu Jig → About, hoặc tệp VERSION nếu chạy từ mã nguồn.
+      placeholder: "2.0.1"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS
+      placeholder: "15.2, Apple Silicon"
+  - type: textarea
+    id: log
+    attributes:
+      label: Nhật ký
+      description: Đoạn liên quan trong `~/Library/Logs/fa-cau-jenkins.log`. Kiểm lại không có token hay secret trước khi dán.
+      render: text

@@ -1,0 +1,18 @@
+== AC-9 rc=3 hỏng=0
+KHONG-DO không cắt kịp phản hồi
+== AC-18 rc=0 hỏng=0
+== AC-10 rc=0 hỏng=0
+== AC-12 rc=1 hỏng=2
+HONG AC-12 dòng dài: khung khác biệt không tràn ra ngoài tab {"phai":4563,"khung":991,"rong":4562,"cuonNgang":false}
+HONG AC-12 dòng dài: trình soạn vẫn còn chỗ để so {"x":4842.96875,"y":76.5,"width":0,"height":722.5}
+== AC-17 rc=3 hỏng=0
+KHONG-DO hết giờ
+KHONG-DO page.fill: Target page, context or browser has been closed
+== AC-19 rc=0 hỏng=0
+== AD-1 rc=0 hỏng=0
+== AD-2 rc=1 hỏng=2
+HONG AD-2 binary có terminal_ime
+HONG AD-2 binary có phim
+== AD-3 rc=1 hỏng=1
+HONG AD-3 binary không có hàm didFinish của bản test
+LO-XONG

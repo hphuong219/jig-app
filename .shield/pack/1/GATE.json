@@ -1,0 +1,3480 @@
+{
+ "breadth": {
+  "dig_round": 1,
+  "modules_dug": 0,
+  "modules_in_round": 0,
+  "modules_trong": [],
+  "ty_le": 0.9868,
+  "units_dug": 152,
+  "units_in_round": 155,
+  "units_tu_mo": 150
+ },
+ "coverage_by_lens": {
+  "trinh-duyet": {
+   "chuaro": 0.0067,
+   "coverage": 1.0,
+   "missing": []
+  }
+ },
+ "debts": {
+  "D-ac53-tab-an": {
+   "age": 0,
+   "closed_by": "R-1-062",
+   "closed_round": 1,
+   "id": "D-ac53-tab-an",
+   "moves": 0,
+   "open": false,
+   "owner": "team-lead",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-53",
+   "unsigned_moves": 0
+  },
+  "D-argo-cham-dang-nhap-AC-127": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-argo-cham-dang-nhap-AC-127",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-127",
+   "unsigned_moves": 0
+  },
+  "D-cau-chu-disconnect-AC-124": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-cau-chu-disconnect-AC-124",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-124",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-101": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-101",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-101",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-102": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-102",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-102",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-103": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-103",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-103",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-104": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-104",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-104",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-105": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-105",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-105",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-106": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-106",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-106",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-108": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-108",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-108",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-109": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-109",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-109",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-110": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-110",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-110",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-111": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-111",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-111",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-112": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-112",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-112",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-87": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-87",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-87",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-88": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-88",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-88",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-90": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-90",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-90",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-91": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-91",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-91",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-96": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-96",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-96",
+   "unsigned_moves": 0
+  },
+  "D-e2e-cai-dat-chap-chon-AC-98": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-e2e-cai-dat-chap-chon-AC-98",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-98",
+   "unsigned_moves": 0
+  },
+  "D-extend-30-hay-15-AC-117": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-extend-30-hay-15-AC-117",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-117",
+   "unsigned_moves": 0
+  },
+  "D-gitlab-het-gio-AC-89": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-gitlab-het-gio-AC-89",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-89",
+   "unsigned_moves": 0
+  },
+  "D-lenh-do-TRANG_SM-AC-97": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-lenh-do-TRANG_SM-AC-97",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-97",
+   "unsigned_moves": 0
+  },
+  "D-make-check-chap-chon": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-make-check-chap-chon",
+   "moves": 0,
+   "open": true,
+   "owner": "team-lead",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-129",
+   "unsigned_moves": 0
+  },
+  "D-stage-rong-AC-99": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-stage-rong-AC-99",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-99",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-114": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-114",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-114",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-119": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-119",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-119",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-131": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-131",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-131",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-170": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-170",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-170",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-182": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-182",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-182",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-186": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-186",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-186",
+   "unsigned_moves": 0
+  },
+  "D-test-do-tren-mac-AC-189": {
+   "age": 0,
+   "closed_by": null,
+   "closed_round": null,
+   "id": "D-test-do-tren-mac-AC-189",
+   "moves": 0,
+   "open": true,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-189",
+   "unsigned_moves": 0
+  },
+  "D-trinh-duyet-dong-AC-70": {
+   "age": 0,
+   "closed_by": "R-1-379",
+   "closed_round": 1,
+   "id": "D-trinh-duyet-dong-AC-70",
+   "moves": 0,
+   "open": false,
+   "owner": "phuong",
+   "round": 1,
+   "signed_moves": 0,
+   "target": 2,
+   "unit": "AC-70",
+   "unsigned_moves": 0
+  }
+ },
+ "exit": 0,
+ "generated_at": "2026-11-19T12:29:52Z",
+ "hunting_lenses": {
+  "co_bien_lai": [
+   "san"
+  ],
+  "khai": [
+   "san"
+  ]
+ },
+ "metrics": {
+  "be_rong": 0.9868,
+  "coverage": 0.8,
+  "coverage_that": 0.8158,
+  "debt_age": 0.0,
+  "debt_moves": 0,
+  "independence": 0.8,
+  "leak": null,
+  "leaked_units": [],
+  "loosening": 0,
+  "refuted": 0.0106
+ },
+ "mien": [],
+ "phase": "I",
+ "red": [],
+ "round": 1,
+ "units": {
+  "AC-1": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-1 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-10": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-10",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-101": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cong_cu_moi.py AC-101",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-102": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cong_cu_moi.py AC-102",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-103": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cong_cu_moi.py AC-103",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-104": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-104",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-105": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-105",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-106": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-106",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-107": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-107",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-108": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test tests/phim.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-109": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-11": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 5,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 5,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-11 && node --test --test-name-pattern='^AC-11 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 5
+  },
+  "AC-110": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-110",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-111": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-111",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-112": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-112",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-113": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-113 && node --test --test-name-pattern='^AC-113 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-114": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_giu.py AC-114 && node --test --test-name-pattern='^AC-114 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-115": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ui_kiem.py AC-115",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-116": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ui_kiem.py AC-116 AC-56",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-117": {
+   "bac": 2,
+   "chuaro": 0,
+   "earliest_giu_round": null,
+   "giu": 0,
+   "has_pair": false,
+   "lenses_ok": [],
+   "missing": [
+    "một biên lai ĐO từ lăng kính không dính gói/tài liệu (DB sống, trình duyệt, đua, dữ liệu ngoài)",
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_giu.py AC-117 && node --test --test-name-pattern='^AC-117 ' tests/ssh_trang.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-118": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-118 ' tests/ssh_trang.test.cjs tests/bang_lenh.test.cjs && python3 tests/ui_kiem.py AC-118",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-119": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_giu.py AC-119 && node --test --test-name-pattern='^AC-119 ' tests/cay.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-12": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-12 ' tests/ssh_trang.test.cjs && node --test --test-name-pattern='^AC-12 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-120": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-120 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-121": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-121 ' tests/ssh_trang.test.cjs && python3 tests/ui_kiem.py AC-121",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-122": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-122 ' tests/ssh_trang.test.cjs && python3 tests/ui_kiem.py AC-122",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-123": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-123 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-124": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-124 ' tests/ssh_trang.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-125": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-125 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-126": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-126 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-127": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-127 && node --test --test-name-pattern='^AC-127 ' tests/argo_trang.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-128": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/tai_moc.py AC-128 63b1244 sh -c 'python3 tests/tach_cau.py && python3 tests/bat_bien.py AC-128'",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-129": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/tai_moc.py AC-129 63b1244 python3 tests/tach_fe.py",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-130": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-130 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-131": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/pty_cau.py",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-132": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test tests/pty_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-133": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-140": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_su_kien.py AC-140 && node --test --test-name-pattern='^AC-(140|7) ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-150": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-150 ' tests/ssh_hanh_vi.test.cjs tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-151": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-151 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-152": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-152 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-160": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-160 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-17": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-17",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-170": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/do_may.py AC-170 && node --test --test-name-pattern='^AC-170 ' tests/cong_cu_trang.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-171": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/to_chuc.py AC-171 && node --test --test-name-pattern='^AC-171 ' tests/to_chuc_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-18": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-18",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-180": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-180 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-181": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-181 ' tests/tab_goi_y.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-182": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-182 ' tests/ssh_hanh_vi.test.cjs tests/ssh_trang.test.cjs && python3 tests/ssh_giu.py",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-183": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-183 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-184": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ma_nho.py AC-184 && node --test --test-name-pattern='^AC-184 ' tests/ma_nho_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-185": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/pty_mac_dinh.py AC-185 && node --test --test-name-pattern='^AC-185 ' tests/cong_cu_trang.test.cjs tests/pty_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-186": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-186 ' tests/cua_so_tach.test.cjs tests/phim.test.cjs && python3 tests/pty_cau.py",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-187": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-187 ' tests/cua_so_tach.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-188": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-188 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-189": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "trinh-duyet"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_giu.py && node --test --test-name-pattern='^AC-189 ' tests/cua_so_tach.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-19": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-19",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-190": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/sm_dien.py AC-190 && node --test --test-name-pattern='^AC-190 ' tests/secret_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-191": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-191 ' tests/xterm_cuon.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-192": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-192 ' tests/pty_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-193": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_go_lai.py && node --test tests/cuon_nhan.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-2": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-2 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-20": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-20 ' tests/phim.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-21": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-21 ' tests/phim.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-23": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-23 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-24": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-24",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-25": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-25",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-26": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "node --test --test-name-pattern='cmd\\+alt\\+c' tests/phim.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-27": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-27",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-28": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-28",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-29": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-29",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-3": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-3 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-30": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-30",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-31": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-31 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-32": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-32",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-33": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-33 && node --test --test-name-pattern='^AC-33 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-34": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-34 && node --test --test-name-pattern='^AC-34 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-35": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-35 && node --test --test-name-pattern='^AC-35 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-36": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 5,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 5,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-36 && node --test --test-name-pattern='^AC-36 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 5
+  },
+  "AC-37": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/bat_bien.py AC-37",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-38": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-38 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-39": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_cay.py AC-39",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-4": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-4 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-40": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_cay.py AC-40",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-41": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_cay.py AC-41",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-42": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_cay.py AC-42",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-43": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-43 ' tests/cay.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-44": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-44 ' tests/cay.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-45": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_cay.py AC-45",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-46": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-46 ' tests/cay.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-47": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-47 ' tests/phim.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-48": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-48",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-49": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-49",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-5": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-5 ' tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-50": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-50 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-51": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-51 && node --test --test-name-pattern='^AC-51 ' tests/ssh_trang.test.cjs tests/phim.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-52": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-52",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-53": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-53 ' tests/phim.test.cjs && python3 tests/ssh_luu.py AC-53 && node --test --test-name-pattern='^AC-53 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-54": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-54",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-55": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-55",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-56": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ui_kiem.py AC-56",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-57": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ui_kiem.py AC-57",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-58": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ui_kiem.py AC-58",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-59": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-59",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-6": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-6 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-60": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-60",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-61": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-61",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-62": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-62",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-63": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-63",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-64": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-64",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-65": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-65",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 3
+  },
+  "AC-66": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-66",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-67": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-67",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-68": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-68",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-69": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-69",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-7": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "node --test --test-name-pattern='^AC-7 ' tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-70": {
+   "bac": 0,
+   "chuaro": 3,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 5,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-70",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 5
+  },
+  "AC-71": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-71",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-72": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-72",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-73": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-73",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-74": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-74",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-75": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-75",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-76": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-76",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-77": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-77",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-78": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-78",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-79": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern=AC-79 tests/ssh_trang.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-80": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-80",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-81": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-81",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-82": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-82",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-83": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-83",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-84": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "node --test --test-name-pattern=AC-84 tests/terminal_ime.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-85": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-85",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-86": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-86",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-87": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-87",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-88": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-88",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-89": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-89",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-9": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 4,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 4,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-9",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 4
+  },
+  "AC-90": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-90",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-91": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-91",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-92": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-92",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-93": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-93 && node --test --test-name-pattern='^AC-93 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-94": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-94 && node --test --test-name-pattern='^AC-94 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-95": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 2,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-95 && node --test --test-name-pattern='^AC-95 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "DA_KIEM",
+   "tier": 2,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-96": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/ssh_luu.py AC-96 && node --test --test-name-pattern='^AC-96 ' tests/ssh_hanh_vi.test.cjs",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-97": {
+   "bac": 2,
+   "chuaro": 0,
+   "earliest_giu_round": null,
+   "giu": 0,
+   "has_pair": false,
+   "lenses_ok": [],
+   "missing": [
+    "một biên lai ĐO từ lăng kính không dính gói/tài liệu (DB sống, trình duyệt, đua, dữ liệu ngoài)",
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 -c \"import devops_cau as C; t=C.TRANG_SM; assert all(i in t for i in ('id=\\\"bang-tim\\\"','id=\\\"dc-tim\\\"','id=\\\"dy-tim\\\"','Search repos or fields','Hidden rows keep their tick')); print('ok AC-97')\"",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-98": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-98",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AC-99": {
+   "bac": 1,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": false,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [
+    "một biên lai độc lập thứ hai (nguồn thô khác, người phát khác)"
+   ],
+   "missing_needs": [],
+   "n_receipts": 2,
+   "receipt_cmd": "python3 tests/cai_dat.py AC-99",
+   "state": "NO",
+   "tier": 1,
+   "type": "AC",
+   "valid": 2
+  },
+  "AD-1": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/bat_bien.py AD-1",
+   "state": "DA_KIEM",
+   "tier": 1,
+   "type": "AD",
+   "valid": 3
+  },
+  "AD-2": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/bat_bien.py AD-2",
+   "state": "DA_KIEM",
+   "tier": 1,
+   "type": "AD",
+   "valid": 3
+  },
+  "AD-3": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 3,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine",
+    "trinh-duyet"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 3,
+   "receipt_cmd": "python3 tests/bat_bien.py AD-3",
+   "state": "DA_KIEM",
+   "tier": 1,
+   "type": "AD",
+   "valid": 3
+  },
+  "P-FIT-J-DO": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 1,
+   "receipt_cmd": "python3 .sas-jig/shield/do.py . --chi FIT-J-DO",
+   "state": "DA_KIEM",
+   "tier": 3,
+   "type": "P",
+   "valid": 1
+  },
+  "P-FIT-J-JS": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 1,
+   "receipt_cmd": "python3 .sas-jig/shield/do.py . --chi FIT-J-JS",
+   "state": "DA_KIEM",
+   "tier": 3,
+   "type": "P",
+   "valid": 1
+  },
+  "P-J-RSYNC-1": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 1,
+   "receipt_cmd": "python3 .sas-jig/shield/do.py . --chi J-RSYNC-1",
+   "state": "DA_KIEM",
+   "tier": 3,
+   "type": "P",
+   "valid": 1
+  },
+  "P-JG-AWAIT-1": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 1,
+   "receipt_cmd": "python3 .sas-jig/shield/do.py . --chi JG-AWAIT-1",
+   "state": "DA_KIEM",
+   "tier": 3,
+   "type": "P",
+   "valid": 1
+  },
+  "P-JG-HAI-1": {
+   "bac": 0,
+   "chuaro": 0,
+   "earliest_giu_round": 1,
+   "giu": 1,
+   "has_pair": true,
+   "lenses_ok": [
+    "machine"
+   ],
+   "missing": [],
+   "missing_needs": [],
+   "n_receipts": 1,
+   "receipt_cmd": "python3 .sas-jig/shield/do.py . --chi JG-HAI-1",
+   "state": "DA_KIEM",
+   "tier": 3,
+   "type": "P",
+   "valid": 1
+  }
+ }
+}

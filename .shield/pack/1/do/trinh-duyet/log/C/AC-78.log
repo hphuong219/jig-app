@@ -1,0 +1,16 @@
+# AC-78 ssh CONG=8751 2026-11-19 14:08:18 ma=a7765df344c5
+ok   AC-78 Cmd+Shift+R từ terminal mở bảng tìm thư mục
+ok   AC-78 phím Cmd+Shift+R không tới terminal (không byte nào đi xuống shell)
+     kết quả: ["khoQ78/","khoQ78-b/khac",".an-khoQ78/","con78/khoQ78","sau78/khoQ78/con78"]
+ok   AC-78 có kết quả thư mục khoQ78
+ok   AC-78 kết quả không có tệp (khoQ78.txt, khoQ78-tep.md)
+ok   AC-78 kết quả không có dấu chấm gốc (./ hay .)
+     kết quả 2: ["sau78/khoQ78/con78"]
+ok   AC-78 bảng đóng sau khi chọn
+ok   AC-78 Enter mở từng cấp tại chỗ và chọn thư mục tìm được
+ok   AC-78 gốc cây không đổi sau khi tìm thư mục
+ok   AC-78 vẫn không có byte nào tới terminal trong cả lượt tìm
+ok   AC-78 không có lỗi JS trên trang
+GIU 10
+thoat=0
+# ket-luan 0

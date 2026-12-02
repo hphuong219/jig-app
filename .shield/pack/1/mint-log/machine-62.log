@@ -1,0 +1,32 @@
+$ python3 .sas-jig/shield/mac.py e2e tests/e2e_xem_wk_mac.sh
+exit 0 · 118630 ms
+--- stdout ---
+ok   AC-35 ref-giai.html: không có request []
+ok   AC-35 ref2-giai.html: không có request []
+ok   AC-35 bam-giai.html: không có request []
+ok   AC-35 con-giai.html: không có request []
+ok   AC-35 di-cau.html: không có request []
+ok   AC-35 ref-cau.html: không có request []
+ok   AC-35 ref2-cau.html: không có request []
+ok   AC-35 bam-cau.html: không có request []
+ok   AC-35 con-cau.html: không có request []
+ok   AC-35 di-localhost.html: không có request []
+ok   AC-35 ref-localhost.html: không có request []
+ok   AC-35 ref2-localhost.html: không có request []
+ok   AC-35 bam-localhost.html: không có request []
+ok   AC-35 con-localhost.html: không có request []
+ok   AC-35 pre-tinh.html: preconnect không mở được kết nối tcp 0
+ok   AC-35 pre-dong.html: preconnect không mở được kết nối tcp 0
+ok   AC-35 pre-html.html: preconnect không mở được kết nối tcp 0
+ok   AC-35 rtc.html: WebRTC không ra mạng ["khong-co-api"] udp 0 tcp 0
+ok   AC-35 rtc-con.html: WebRTC không ra mạng ["khong-co-api"] udp 0 tcp 0
+ok   AC-35 liên kết #x vẫn chạy qua about:srcdoc#x ["about:srcdoc#x"]
+ok   AC-36 trang nhiều script, script lớn vẫn nhúng và chạy ["rgb(1, 2, 3) lon 1"]
+ok   AC-35 không mở cửa sổ ngoài []
+ok   AC-35 terminal vẫn nguyên, không bị điều hướng
+GIU
+thoat=0
+✓ e2e tests/e2e_xem_wk_mac.sh exit 0 trong 117.7s · biên bản .shield/sas-jig/bien-ban/20261118-015631-e2e-e2e_xem_wk_mac.json
+
+--- stderr ---
+

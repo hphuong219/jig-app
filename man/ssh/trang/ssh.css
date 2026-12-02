@@ -1,0 +1,154 @@
+html,body{height:100%}body{overflow:hidden;background:var(--surface)}
+.vung{height:100%;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface);overflow:hidden}
+/* Cụm Phiên (FR-63, FR-65, AC-150): không còn hàng riêng. Cụm nằm ở mép phải hàng tab trên cùng (hàng Tab tệp nếu có, không thì hàng tab terminal), không co: tab co và cuộn ngang trước (AC-31). */
+.cum{flex:none;display:flex;align-items:center;gap:var(--k-2);min-width:0;margin-left:auto;padding:0 var(--k-4) 0 var(--k-3)}
+#pn-mo:not([hidden])~.cum{margin-left:0}
+.cum .j-nut{height:var(--cao-hang);padding:0 var(--k-4)}
+.dem{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 var(--k-3);border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);font:600 var(--co-nho)/1 var(--font-than)}
+/* Trạng thái (FR-63, AC-150): Connected thì cụm không hiện gì về kết nối. Đứt hay đang nối lại: một chấm (#t-noi) đỏ hay vàng, bấm là Reconnect; chữ đầy đủ ở title, aria-label, dòng đầu menu Session và vùng status ẩn #t-phien. Giờ chỉ hiện khi dưới 15 phút, kèm Extend. */
+.an-chu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cham-noi{flex:none;display:grid;place-items:center;width:var(--cao-hang);height:var(--cao-hang);padding:0;border:0;border-radius:var(--r-2);background:none;font-size:0;cursor:pointer}.cham-noi:hover{background:var(--hover)}
+.cham-noi::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--nang)}.cham-noi--vua::before{background:var(--vua)}
+.phien-gio{flex:none;white-space:nowrap;font-size:var(--co-than);font-variant-numeric:tabular-nums}.phien-gio.it{color:var(--vua);font-weight:600}
+/* Menu Session (FR-64): mỗi mục một dòng hậu quả */
+.phien-mo{position:relative;flex:none}
+.phien-menu{position:absolute;right:0;top:calc(100% + var(--k-1));z-index:300;width:320px}
+.phien-menu button{height:auto;min-height:var(--cao-nut);flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:var(--k-2) var(--k-4);white-space:normal;text-align:left;line-height:1.3}
+.phien-menu .muc-tt{padding:var(--k-2) var(--k-4);border-bottom:1px solid var(--line);font-size:var(--co-nho);color:var(--muted);white-space:normal;line-height:1.4}.phien-menu .muc-tt b{color:var(--ink);font-weight:600}.phien-menu .muc-chu{font-weight:500}.phien-menu .muc-ta{font-size:var(--co-nho);color:var(--muted)}.phien-menu .muc-nguy .muc-chu{color:var(--nang)}
+/* FR-90: mọi terminal ở cửa sổ riêng — khối giữa vùng terminal, nút đưa về và New Terminal */
+.tach-rong{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:var(--k-6);background:var(--surface)}.tach-hop{display:flex;flex-direction:column;align-items:center;gap:var(--k-5);max-width:calc(var(--k-6) * 32);text-align:center}.tach-cau{margin:0;color:var(--muted);font-size:var(--co-than)}.tach-nut{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--k-3)}
+.menu-tab{position:fixed;z-index:300}.menu-tab button[aria-disabled=true],.menu-tab button[aria-disabled=true]:hover{background:none;color:var(--muted);cursor:default}.ttabs .tach-ghi{align-self:center;padding:0 var(--k-3);white-space:nowrap}
+/* Hộp thoại xác nhận của Phiên (FR-64) */
+.hop-nen{position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:var(--k-5);background:color-mix(in srgb,var(--ink) 35%,transparent)}
+.hop{width:min(440px,100%);gap:var(--k-3);padding:var(--k-5) var(--k-6);box-shadow:var(--bong-3)}.hop h2{margin:0;font-size:var(--co-tua);font-weight:600}
+.hop p{margin:0;color:var(--muted)}.hop ul{margin:0;padding-left:var(--k-5);overflow-wrap:anywhere}.hop-nut{display:flex;justify-content:flex-end;gap:var(--k-2);margin-top:var(--k-3)}
+.dc{color:var(--muted);font:var(--co-nho) var(--mono)}
+/* Vùng làm việc (FR-65): Tab tệp trên, panel terminal dưới, đường kẻ kéo giữa. Bố cục editor đưa cả nhóm terminal lên hàng Tab tệp. */
+/* iframe ttyd nằm yên trong #khung, không bao giờ đổi cha (WebKit nạp lại iframe khi chuyển nó trong DOM): JS chỉ đặt toạ độ của ô đang chứa terminal. */
+#than{flex:1;min-height:0;display:flex}#khung{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.ed{flex:1;min-height:0;display:flex;flex-direction:column}#khung.pn-day .ed{display:none}
+.ed-dau{flex:none;display:flex;align-items:stretch;min-width:0;height:var(--cao-thanh);background:var(--surface-2);border-bottom:1px solid var(--line)}.ed-dau>.tabs{flex:0 1 auto;min-width:0}
+.ed-than{position:relative;flex:1;min-height:0}#pn-mo{align-self:center;margin:0 var(--k-2) 0 auto}
+.chia-ke{flex:none;height:6px;cursor:row-resize;border-top:1px solid var(--line);background:var(--surface-2);touch-action:none}.chia-ke:hover,.chia-ke.keo{background:var(--accent-soft)}
+.pn{flex:none;display:flex;flex-direction:column;height:46%;min-height:120px;max-height:calc(100% - 6px);background:var(--tm-background)}#khung.pn-day .pn{flex:1;height:auto!important}
+.pn-than{position:relative;flex:1;min-height:0}
+#khung>iframe{position:absolute;left:var(--tm-x,0);top:var(--tm-y,0);width:var(--tm-w,100%);height:var(--tm-h,100%);border:0;background:var(--tm-background);visibility:hidden}#khung>iframe.hien{visibility:visible}
+#khung.dang-keo>iframe{pointer-events:none}
+/* Đường pty (ADR-1): khung xterm.js thay iframe ttyd, cùng chỗ đứng và cùng cách ẩn hiện: visibility giữ cỡ nên khung ẩn vẫn fit đúng. */
+#khung>.xt{position:absolute;left:var(--tm-x,0);top:var(--tm-y,0);width:var(--tm-w,100%);height:var(--tm-h,100%);background:var(--tm-background);visibility:hidden;overflow:hidden}#khung>.xt.hien{visibility:visible}#khung>.xt>.xt-o,#khung>.xt>.xt-o>.xterm{height:100%}
+#khung.dang-keo>.xt{pointer-events:none}
+/* Hàng tab terminal: ở panel là tab con dạng viên, ở bố cục editor là tab như Tab tệp */
+.ttabs{display:flex;align-items:center;min-width:0;overflow-x:auto;padding:0 var(--k-4)}.ttabs::-webkit-scrollbar{display:none}
+.pn-dau{flex:none;display:flex;align-items:stretch;min-width:0;height:var(--cao-thanh);background:var(--surface-2);border-bottom:1px solid var(--line)}.pn-dau>.ttabs{flex:1 1 auto;gap:var(--k-1)}
+.ed-dau>.ttabs{flex:1 1 auto;align-items:stretch;padding:0}
+.pn .ttab{margin:0}.pn .ttab[aria-selected=true]{background:var(--surface);box-shadow:var(--bong-1)}
+.ed-dau .ttab{align-self:stretch;height:auto;margin:0;border-radius:0;border-right:1px solid var(--line)}.ed-dau .ttab:hover{background:var(--hover)}.ed-dau .ttab[aria-selected=true]{background:var(--surface);box-shadow:inset 0 2px var(--accent)}
+.ttab .cham{flex:none;width:7px;height:7px;margin-left:var(--k-4);border-radius:50%;background:var(--ok)}.ttab.dut .cham{background:var(--vua)}.ttab .cham+.tab-ten{padding-left:var(--k-4)}
+.ttab[draggable=true]{cursor:grab}
+.ttab.dut .tab-ten{color:var(--nang)}.ttab-sua{width:150px;height:calc(var(--cao-hang) - 4px);margin:0 var(--k-1);padding:0 var(--k-2);font-size:var(--co-tua)}.ttabs .day{flex:1;min-width:var(--k-4)}
+.ed-dau .ttabs>.j-nut{align-self:center;margin-right:var(--k-2)}
+/* AC-150: hàng tab ở bố cục editor chia chỗ với cụm Phiên; tràn thì cuộn ngang, nút Terminals to panel dính mép phải nên luôn bấm được */
+.ed-dau .ttabs>.nut-xuong{position:sticky;right:0;margin-right:0;border-left:1px solid var(--line);border-radius:0;background:var(--surface-2)}
+.ttab-cong .tab-ten{display:inline-flex;align-items:center;gap:var(--k-3)}.cum-cong{flex:none;display:flex}.cum-cong .ttab{height:var(--cao-hang);margin:0;border:0;border-radius:var(--r-2);color:var(--muted)}.cum-cong .ttab[aria-selected=true]{background:var(--select);color:var(--accent-ink);box-shadow:none}.cum-cong .tab-ten{padding:0 var(--k-4);font-size:12.5px}
+/* Lúc đang kéo tab terminal: hàng Tab tệp tô viền (thả để lên), hoặc vùng thả ở nửa dưới (thả để về panel) */
+body.keo-panel .ed-dau{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.tha{position:absolute;left:0;right:0;bottom:0;z-index:30;height:38%;display:flex;align-items:center;justify-content:center;margin:var(--k-5);border:2px dashed var(--accent);border-radius:var(--r-3);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}.tha.tren{opacity:.85}
+#bao{flex:none;border-radius:0}
+/* FR-114: lúc nhận lại phiên trên Host, terminal chưa đủ thì ẩn, chỉ còn câu Restoring N terminals… */
+#khung.dang-khoi>.xt,#khung.dang-khoi>iframe{visibility:hidden}.khoi-phuc{position:absolute;inset:0;display:grid;place-items:center;margin:0;z-index:2}.khoi-phuc[hidden]{display:none}
+#bao .bao-nut{margin-left:8px;padding:2px 10px}
+.khac{flex:0 0 auto;max-height:40%;overflow:auto;padding:var(--k-4) var(--k-5);border-bottom:1px solid var(--line);font:var(--co-phu)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.khac .goi{margin-bottom:var(--k-2);font-family:inherit}.khac .cu{color:var(--nang)}.khac .moi{color:var(--ok)}
+.trang{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);visibility:hidden}.trang.hien{visibility:visible}
+.them{position:absolute;right:var(--k-2);top:calc(100% + var(--k-1));z-index:300}
+.trang-than{flex:1;min-height:0;display:flex;position:relative}.trang-than:has(>.khac){flex-direction:column}.xem-nhac{position:absolute;top:var(--k-5);left:50%;transform:translateX(-50%)}.trang-than>.goi{padding:var(--k-5)}.trang-anh{flex:1;overflow:auto}.trang-anh img{display:block;max-width:100%;margin:var(--k-5) auto}
+.cm-hop{flex:1;min-width:0;min-height:0;display:flex}iframe.md{flex:1;min-width:0;border:0;background:var(--surface)}iframe.md.html{background:var(--xem-nen)}
+.cong{display:flex;gap:var(--k-1);align-items:center}
+/* Màn rỗng (FR-68): ô tìm Host, tối đa 5 Host gần đây có nút Open, rồi mọi Host; phím tắt chỉ là chữ phụ */
+#rong{height:100%;overflow:auto;display:flex;justify-content:center;padding:calc(var(--k-6) * 2) var(--k-6)}
+.r-hop{width:min(560px,100%)}.r-hop h1{margin:0 0 var(--k-2);font-size:calc(var(--co-so) + 4px)}.r-hop>.goi{margin:0 0 var(--k-6);color:var(--muted)}.r-hop code{font:var(--co-phu) var(--mono);background:var(--code);padding:1px var(--k-3);border-radius:var(--r-1)}
+.r-tim{height:40px;margin-bottom:var(--k-6)}.r-hop>.kg{margin-bottom:var(--k-6);max-width:none}
+.r-ds{margin-bottom:var(--k-6);overflow:hidden;border:1px solid var(--line);border-radius:var(--r-3)}.r-nhom{padding:var(--k-4) var(--k-5);background:var(--surface-2);border-bottom:1px solid var(--line);color:var(--muted);font-size:var(--co-phu);font-weight:600}
+.r-dong{display:flex;align-items:center;gap:var(--k-5);min-height:48px;padding:0 var(--k-5);border-bottom:1px solid var(--line);cursor:pointer}.r-dong:last-child{border-bottom:0}.r-dong:hover{background:var(--hover)}
+.r-dong .cham{flex:none;width:9px;height:9px;border-radius:50%;background:var(--muted)}.r-dong .cham.giu{background:var(--ok)}.r-ai{flex:1;min-width:0}.r-ai b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r-ai span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:var(--co-phu) var(--mono)}
+.r-meta{flex:none;color:var(--muted);font-size:var(--co-phu)}.r-phim{margin:0;color:var(--muted);font-size:var(--co-phu)}.r-phim .r-lenh{margin-left:var(--k-3)}.r-ds>p{margin:0;padding:var(--k-5);color:var(--muted)}
+.kg{display:flex;flex-direction:column;gap:var(--k-3);text-align:left;max-width:440px;padding:var(--k-4)}.kg[hidden]{display:none}.kg h3{margin:0;font-size:var(--co-than)}.kg label{display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--k-2);align-items:baseline;color:var(--ink)}.kg label .goi{margin:0}.kg-nut{display:flex;gap:var(--k-2)}
+.pt .pt-ds code{font:var(--co-nho) var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.pt-luu{display:flex;gap:var(--k-2);align-items:center}
+.pt{position:fixed;z-index:60;width:min(400px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;padding:var(--k-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-3);box-shadow:var(--bong-2);display:flex;flex-direction:column;gap:var(--k-3)}.pt[hidden]{display:none}
+.pt-dau{display:flex;align-items:center;gap:var(--k-2)}.pt-dau h2{margin:0;font-size:var(--co-tua)}.pt .goi{margin:0;color:var(--muted);font-size:var(--co-phu)}.pt .goi.nang{color:var(--nang)}
+.pt-f{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:var(--k-3)}.pt-f label{display:flex;flex-direction:column;gap:var(--k-1);font-size:var(--co-phu);color:var(--muted)}.pt-rong{grid-column:1/-1}
+.pt .pt-ds,.pt .pt-nghe{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-1)}.pt .pt-ds li,.pt .pt-nghe li{display:flex;align-items:center;gap:var(--k-2);font:var(--co-phu)/1.4 var(--mono)}.pt .pt-nghe{max-height:180px;overflow-y:auto}.pt-tt{color:var(--muted);font-family:var(--sans,system-ui)}.pt-muc{display:flex;align-items:center;gap:var(--k-2);padding-top:var(--k-2);border-top:1px solid var(--line)}.pt-muc h3{margin:0;font-size:var(--co-phu);font-weight:600}.pt-gui{display:flex;align-items:center;gap:var(--k-3)}.pt-f .pt-luu{flex-direction:row;align-items:center;gap:var(--k-2);color:var(--ink)}.pt .pt-ds:empty{display:none}.pt .pt-nghe .ten,.pt .pt-ds .ten{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt .pt-ds .dut{color:var(--nang)}
+/* Tab Ports (FR-67): bảng nằm trong panel (hay dưới hàng tab ở bố cục editor), không trôi trên terminal */
+.pt-o{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;gap:var(--k-4);overflow:auto;padding:var(--k-5) var(--k-6);background:var(--surface)}
+.pt-o h3{margin:0;font-size:var(--co-nho);font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.pt-o .pt-muc{display:flex;align-items:center;gap:var(--k-4);margin-top:var(--k-5);padding:0;border:0}
+.pt-bang td{height:40px;font-family:var(--mono)}.pt-bang td.chu,.pt-bang td.cot-nut,.pt-bang td.goi{font-family:var(--font-than)}.pt-bang td.chu{color:var(--muted)}
+.pt-bang td.cot-nut>*+*{margin-left:var(--k-2)}.pt-bang .dut{color:var(--muted)}.pt-bang .ten.dut{color:var(--nang)}.pt-bang td.goi.nang{color:var(--nang)}
+.pt-o .pt-bao{margin:0}.pt-o .pt-bao.nang{color:var(--nang)}.pt-them{margin:var(--k-2) 0 0}.pt-o .pt-f{max-width:680px}
+/* Dải kết nối (FR-66): trên cùng vùng làm việc, trên cả Tab tệp lẫn terminal (thanh Phiên cũ đã gộp vào hàng tab, AC-150). Vùng status luôn có trong DOM để trình đọc màn hình đọc được lúc chữ đổi; rỗng thì ẩn. */
+.dai{flex:none}.dai:empty{display:none}
+.dai-the{display:flex;align-items:center;gap:var(--k-3);min-height:44px;padding:var(--k-1) var(--k-4);border-bottom:1px solid color-mix(in srgb,var(--vua) 40%,transparent);background:var(--vua-soft);color:var(--ink);font-size:var(--co-than)}
+.dai-the svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--vua)}
+.dai-the.ok{background:var(--ok-soft);border-color:transparent}.dai-the.ok svg{color:var(--ok)}
+.dai-the.nang{background:var(--nang-soft);border-color:transparent}.dai-the.nang svg{color:var(--nang)}
+.dai-chu{flex:1;min-width:0}.dai-chu b{font-weight:600}.dai-chu span{color:var(--muted)}
+/* Tab terminal trong panel: × chỉ hiện ở tab đang chọn hay khi rê, như prototype (.ptab .x). Có focus bàn phím thì luôn hiện. Đang đóng: cả tab mờ, × khoá. */
+.pn .ttab .tab-x{opacity:0}.pn .ttab:hover .tab-x,.pn .ttab[aria-selected=true] .tab-x,.pn .ttab .tab-x:focus-visible{opacity:1}.ttab.dang-dong{opacity:.5}
+/* ── Khớp prototype (AC-160). Khối riêng của việc đối chiếu prototype, chỉ chồng lên luật ở trên; không đụng #dau và bố cục hàng tab. ── */
+/* Tab tệp như .tab của prototype: biểu tượng tệp, chữ thường, × chỉ hiện ở tab đang chọn hay khi rê; tab chưa lưu thì chấm đứng chỗ ×, rê tab thì lại là × */
+#tabs .j-tab{gap:var(--k-2);padding:0 var(--k-2) 0 var(--k-5)}
+#tabs .j-tab-ten{display:inline-flex;align-items:center;gap:var(--k-4);padding:0;font-weight:400}
+#tabs .j-tab-ten::before{content:"";flex:none;width:16px;height:16px;background:currentColor;-webkit-mask:var(--ic-tep) center/16px no-repeat;mask:var(--ic-tep) center/16px no-repeat}
+#tabs .j-tab-x{margin:0}
+#tabs .j-tab:not([aria-selected=true]):not(:hover):not(.doi) .j-tab-x:not(:focus-visible){opacity:0}
+#tabs .j-tab.doi:not(:hover) .j-tab-x:not(:focus-visible){font-size:0}
+#tabs .j-tab.doi:not(:hover) .j-tab-x:not(:focus-visible)::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink)}
+/* Terminal có lề trong 12/16 px như .term của prototype, ở cả hai đường: iframe (ttyd) và xterm.js (pty, AC-185; cửa sổ phụ cùng luật ở ssh/tach/tach.css). Nền lề là nền terminal; xterm mở trong .xt-o nên FitAddon đo phần bên trong lề */
+#khung>iframe,#khung>.xt{box-sizing:border-box;padding:var(--k-5) var(--k-6)}
+/* AC-191 (FR-93, Phương 18/11 «sao lại có thanh scroll trông thô thế»): hàng chữ làm tròn xuống nên .xterm-viewport (luôn đủ chiều cao khung, nền đen của xterm.css) cao hơn phần chữ vài px, lộ thành thanh đen dày ở đáy. Nền trong suốt cho lộ nền terminal; tmux giữ lịch sử (scrollback 0) nên không có thanh ngang, thanh dọc nếu hiện thì mảnh 8 px nổi đè nội dung, màu --sb như mọi vùng cuộn khác của Jig (ui/thanh-phan.css), chỉ hiện khi cuộn hay rê chuột (xterm tự ẩn); viewport không còn rãnh cuộn gốc. Không sửa ssh/vendor. */
+.xt .xterm .xterm-viewport{background-color:transparent;scrollbar-width:none}.xt .xterm .xterm-viewport::-webkit-scrollbar{display:none}
+.xt .xterm .xterm-scrollable-element>.scrollbar.horizontal{display:none}
+.xt .xterm .xterm-scrollable-element>.scrollbar.vertical{width:8px!important}.xt .xterm .xterm-scrollable-element>.scrollbar.vertical>.slider{width:6px!important;left:1px!important;border-radius:3px;background:var(--sb)}.xt .xterm .xterm-scrollable-element>.scrollbar.vertical>.slider:hover{background:var(--sb-dam)}
+/* Hàng tab của panel: tab terminal cao 30 px, chấm cách mép 12 px; +, đưa lên, ẩn panel là nút biểu tượng nhỏ 28 px */
+.pn .ttab{height:calc(var(--cao-hang) + var(--k-1))}
+.ttab .cham{margin-left:var(--k-5)}
+.pn .ttabs>.j-nut--icon{width:var(--cao-ic);height:var(--cao-ic)}.pn .ttabs>.nut-moi{height:var(--cao-ic)}
+/* Màn rỗng: câu giải thích cỡ thân, đường dẫn mã không nền; ô tìm lề 12 px, bo 8 px; Host không chạy gì chấm nhạt */
+.r-hop>.goi{font-size:var(--co-than)}
+.r-hop>.goi code{padding:0;background:none;font-size:inherit}
+.r-tim{padding:0 var(--k-5);border-radius:var(--r-3)}
+.r-dong .cham{background:var(--faint)}
+
+/* ── FR-65b: bớt hàng cho vùng làm việc (AC-151, AC-152) ── */
+/* AC-151: không còn hàng đường dẫn riêng 34 px. Hàng công cụ của tệp đang xem (cỡ, số dòng, Source/Preview, …) nằm trên hàng Tab tệp, sau các tab, ngay trước cụm Phiên (datThanh ở khung.js); tab khác giữ hàng của mình trong .trang và hàng đó không chiếm chỗ. */
+.trang-dau{position:relative;flex:none;display:flex;gap:var(--k-2);align-items:center;padding:0 0 0 var(--k-4);color:var(--muted);font-size:var(--co-phu)}
+.trang>.trang-dau{display:none}
+.ed-dau>.trang-dau{flex:0 1000 auto;margin-left:auto}#pn-mo:not([hidden])~.trang-dau{margin-left:0}.ed-dau>.trang-dau~.cum{margin-left:0;padding-left:var(--k-2)}
+.trang-dau .cong{flex:none}.trang-dau>.j-nut,.trang-dau .cong .j-nut{flex:none}
+/* Cỡ và số dòng co trước mọi thứ khác (hàng này co hệ số 1000 và không co dưới bề rộng các nút; trong hàng chỉ .tt co), rồi ẩn hẳn khi hàng tab vẫn tràn (.gon-1); tiếp đến chữ của Source/Preview, còn biểu tượng (.gon-2). Lời báo lỗi (.hong) không ẩn. */
+.trang-dau .tt{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--co-phu);font-variant-numeric:tabular-nums}.trang-dau .hong{color:var(--nang)}
+.ed-dau.gon-1 .trang-dau .tt:not(.hong){display:none}
+.ed-dau.gon-2 .nut-md{width:var(--cao-ic);padding:0;gap:0;font-size:0}
+.nut-md{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}.nut-md[data-md="1"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7l-5 5 5 5'/%3E%3Cpath d='M16 7l5 5-5 5'/%3E%3C/svg%3E")}
+.them{position:absolute;right:0;top:calc(100% + var(--k-1));z-index:300}
+/* Dòng đầu menu …: đường dẫn đầy đủ của tệp, không phải mục bấm, bôi chọn để chép được */
+.them .dg{max-width:420px;margin:0 0 var(--k-1);padding:var(--k-2) var(--k-4) var(--k-3);border-bottom:1px solid var(--line);color:var(--muted);font:var(--co-nho)/1.4 var(--mono);white-space:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+/* AC-152: bố cục panel chỉ một terminal và Ports không mở (#pn.noi): không có hàng tab của panel, terminal chiếm cả panel. Hàng đó thành cụm nổi ở góc trên phải: Ports, +, đưa lên, ẩn panel (và cụm Phiên khi không có tệp); mờ tới khi rê hay focus, có chuyện (chấm đứt, giờ sắp hết) thì rõ hẳn. Vùng bấm giữ 28 px. Đang đổi tên terminal (Rename Terminal ở Bảng lệnh) thì tab hiện trong cụm nổi để thấy ô sửa. */
+.pn{position:relative}
+#pn.noi>.pn-dau{position:absolute;top:var(--k-2);right:var(--k-3);z-index:20;height:auto;max-width:calc(100% - var(--k-3) * 2);padding:var(--k-1);border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface-2);box-shadow:var(--bong-1);opacity:.75;transition:opacity .12s}
+#pn.noi>.pn-dau:hover,#pn.noi>.pn-dau:focus-within,#pn.noi>.pn-dau:has([aria-expanded=true]),#pn.noi>.pn-dau:has(#t-noi:not([hidden])),#pn.noi>.pn-dau:has(#t-han:not([hidden])){opacity:1}
+#pn.noi .ttabs{padding:0;gap:var(--k-1)}#pn.noi .ttab:not(.ttab-cong):not(:has(.ttab-sua)),#pn.noi .ttabs>.day{display:none}
+#pn.noi .cum{padding:0 0 0 var(--k-2)}
+/* AC-182 (FR-86): nút Claude thay nút Commands trên hàng tab: glyph ✻ như nút Open Claude here của Cây tệp, màu theo token nên đúng cả hai theme. FR-118: có chữ Claude cạnh ✻, cao 28 px như các nút khác */
+.cum .nut-claude{padding:0 8px;gap:4px;font-size:12.5px;line-height:1;color:var(--muted)}.cum .nut-claude .ic-claude{font-size:16px}.cum .nut-claude:hover,.cum .nut-claude:focus-visible{color:var(--accent-ink);background:var(--hover)}
+/* AC-193: nhãn «Scrolled · 7/327 · type to return» khi pane ở copy-mode của tmux. Chỉ báo [n/m] màu vàng của tmux nằm góc phải trên, chỗ cụm nút nổi (#pn.noi) che; nhãn riêng ở góc phải dưới, không nhận chuột, ở cả hai cửa sổ */
+.xt>.xt-cuon{position:absolute;right:var(--k-4);bottom:var(--k-3);z-index:5;max-width:calc(100% - var(--k-4) * 2);padding:var(--k-1) var(--k-3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface-2);color:var(--muted);font:var(--co-nho)/1.3 var(--font-than);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92}.xt>.xt-cuon[hidden]{display:none}
+#rong{position:relative}#rong>.j-kn{position:absolute;top:var(--k-4);right:var(--k-5)}  /* FR-104 */
+/* FR-104 với FR-63: ở cụm của hàng tab, Connections chỉ là chấm (có chuyện thì thêm dấu !); chữ ở title, aria-label và hộp khi bấm. Chữ đầy đủ ở đây lấn hàng Tab tệp và che terminal (AC-31, AC-152) */
+.cum .j-kn{gap:var(--k-1);min-width:28px;height:var(--cao-hang);margin-left:0;padding:0;justify-content:center;font-size:0}.cum .j-kn.vua::after,.cum .j-kn.loi::after{content:"!";font:700 var(--co-nho)/1 var(--font-than)}
+.khoi-phuc{place-content:center;gap:var(--k-2);text-align:center}.khoi-phuc b{font-size:var(--co-than)}.khoi-phuc span{color:var(--muted);font-size:var(--co-phu)}
+.r-thieu{margin:0 0 var(--k-6);color:var(--muted);font-size:var(--co-phu)}.r-thieu code{font:var(--co-phu) var(--mono)}.r-thieu .j-nut{margin-left:var(--k-2)}
+.can-tmux{height:100%;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--k-6) * 2) var(--k-6)}.can-tmux[hidden]{display:none}
+.ct-hop{width:min(620px,100%);display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-6)}.ct-hop h1{margin:0;font-size:calc(var(--co-so) + 4px)}.ct-hop p{margin:0}.ct-hop .goi{color:var(--muted);font-size:var(--co-phu)}
+.ct-lenh{display:flex;align-items:center;gap:var(--k-3)}.ct-lenh code{font:var(--co-phu) var(--mono);background:var(--code);padding:var(--k-2) var(--k-4);border-radius:var(--r-1)}
+.ct-loi{color:var(--nang)}.ct-loi[hidden]{display:none}.ct-nut{display:flex;flex-wrap:wrap;gap:var(--k-3);align-items:center}
+.hop-pre{margin:var(--k-3) 0 0;padding:var(--k-4);background:var(--code);border-radius:var(--r-1);font:var(--co-phu)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}

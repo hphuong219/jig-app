@@ -1,0 +1,8 @@
+ok   AC-9 ghi xong mà mất phản hồi: cầu báo lỗi kết nối, không báo xung đột {"loi":"The Host reported an error. The action did not finish."}
+ok   AC-9 lưu lại đúng bản đã ghi (bản cũ trong tay vẫn là bản trước) không báo xung đột {"ok":true,"ban":"1552953230 1040000"}
+ok   AC-9 mất phản hồi rồi sửa tiếp, lưu với bản cũ trong tay: không báo xung đột, Host có bản mới nhất {"ok":true,"ban":"3136640288 980000"}
+ok   AC-9 đối chứng: mất phản hồi rồi người khác sửa trên Host thì vẫn báo xung đột {"doi":true}
+ok   AC-9 chữ của người khác không bị ghi đè
+GIU
+thoat=0
+rc=0 giay=15 luc=2026-11-19T05:16:29Z

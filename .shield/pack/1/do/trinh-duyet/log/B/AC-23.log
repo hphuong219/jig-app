@@ -1,0 +1,8 @@
+ok   AC-23 giữ Shift gõ qua bộ gõ: terminal nhận đúng một lần "ABCĐ"
+ok   AC-23 Host nhận đúng ABCĐ "ABCĐ"
+ok   AC-23 chữ đầu qua bộ gõ khi giữ Shift, sau đó phím thường: Hello, không gửi đôi {"tep":"Hello","nhan":"Hello"}
+ok   AC-23 Shift+chữ qua phím thường đúng một lần "Q"
+  tham khảo: chặn terminal_ime.js trên Chrome thì nhận "ABC" (lỗi gốc chỉ có ở WebKit, Chrome không tái hiện)
+GIU
+thoat=0
+rc=0 giay=14 luc=2026-11-19T05:16:55Z

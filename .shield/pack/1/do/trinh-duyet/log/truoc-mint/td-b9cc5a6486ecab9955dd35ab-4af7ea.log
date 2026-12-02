@@ -1,0 +1,37 @@
+Warning: Permanently added '[127.0.0.1]:32734' (ED25519) to the list of known hosts.
+HONG AC-28 Reveal in Files (Cmd+Shift+L) đưa Explorer tới đúng thư mục của terminal "/private/tmp/jig-e2e-8471/t/nha/trinh-duyet-hunter.AC-28/con"
+ok   AC-28 đọc thư mục không gõ gì vào terminal (màn trước, sau như nhau)
+ok   AC-28 đọc thư mục không ghi tệp nào lên Host (nhà, thư mục làm việc)
+ok   AC-34 xem trước HTML mở ở khung sandbox không cho script
+ok   AC-34 script trong tệp không chạy (tiêu đề giữ nguyên, top không bị đụng)
+ok   AC-34 không request nào ra ngoài (css, js, img, iframe, preconnect, fetch, object)
+ok   AC-39 New File trùng tên tệp có sẵn: báo đã có, nội dung tệp cũ giữ nguyên
+ok   AC-39 New File trùng tên symlink gãy: không tạo tệp ở đích của link
+ok   AC-39 New Folder trùng tên thư mục có sẵn: báo đã có
+ok   AC-39 tạo trong thư mục không có quyền ghi: câu báo dễ đọc, không chuỗi thô của sh
+ok   AC-39 đối chứng: tên mới thì tạo được tệp rỗng
+ok   AC-40 đổi a.txt thành b.txt (đã có): báo đã có, hai tệp giữ nguyên
+ok   AC-40 đổi a.txt thành tm (thư mục có sẵn): không chui vào tm
+ok   AC-40 đổi tên tệp đang mở: Tab tệp đi theo tên mới, chữ đang sửa còn
+ok   AC-40 lưu sau khi đổi tên ghi vào tên mới, không tạo lại tên cũ
+ok   AC-41 Enter ngay khi hộp Delete vừa mở (trong 600 ms) không xoá
+ok   AC-41 Esc đóng hộp, không xoá
+HONG AC-41 xác nhận xoá: hộp nêu đúng tên, chỉ xoá xoa.txt, ke.txt còn {"tua":"Delete “xoa.txt”?","chi":"This file will be permanently deleted from the Host. This cannot be undone."}
+ok   AC-41 cầu không cấp mã xoá cho /, thư mục nhà, đường rỗng
+ok   AC-41 cầu không xoá khi không có mã
+ok   AC-42 New File tên lạ: tạo đúng tên đó, không có PWN42 ở đâu cả
+KHONG-DO AC-42 locator.count: Unsupported token "BADSTRING" while parsing css selector "#st-ds .st-hang[data-duong="/tmp/jig-e2e-8471/t/nha/trinh-duyet-hunter.AC-42/a
+ok   AC-43 bấm thư mục m1: mở tại chỗ (con của m1 hiện ngay dưới m1), gốc cây không đổi
+ok   AC-43 tải lười: chỉ đọc đúng m1, không đọc m1/m2 hay cả cây
+ok   AC-43 phím trái ở thư mục đang mở: gập lại
+ok   AC-43 phím phải ở thư mục đang gập: mở ra
+ok   AC-43 phím phải lần nữa: con trỏ vào con đầu
+ok   AC-43 phím trái ở hàng con: con trỏ về thư mục cha
+ok   AC-44 Refresh: p và p/q vẫn mở, thấy tệp mới trong p/q
+ok   AC-44 Copy Path ở hàng cấp sâu: đúng đường đầy đủ của hàng đó
+ok   AC-44 tải về ở hàng cấp sâu gọi đúng đường đầy đủ
+ok   AC-45 Cmd+P khi đang ở a/: tìm cả gốc cây (thấy b/tim45-xa.txt)
+HONG AC-45 mở thư mục 2050 tệp: cây không vẽ quá 2000 hàng tệp và có câu báo cắt {"n":2000,"chu":null}
+HONG-TONG 3
+thoat=1
+rc=1

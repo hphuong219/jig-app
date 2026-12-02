@@ -1,0 +1,196 @@
+"""tmux trên Host: script dựng, liệt kê, tắt, thư mục, chép; nhận lại phiên (AC-114, AC-119)."""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import shlex
+import time
+
+from cau import activity, config
+from man.ssh.cau import copy_paste, mac_tmux, machines, ports, remote_run, sessions
+
+
+# Giữ chương trình chạy trên Host (AC-114). Mỗi tab chạy trong một phiên tmux trên Host, nên ssh đứt, Mac ngủ, Disconnect hay hết 4 giờ
+# thì shell và chương trình trong đó (vd Claude Code) vẫn chạy; mở lại là nối vào đúng màn đó. Không cài gì lên Host: Host không có tmux thì tab là shell thường như trước.
+# Server tmux riêng trên Host (-L) và không đọc ~/.tmux.conf, để không lẫn với tmux của người dùng và hành vi giống nhau trên mọi Host.
+HOST_KEEP = os.environ.get("CAU_SSH_GIU", "1") != "0"
+HOST_TMUX_SOCK = "jig"
+# tmux trong Host giữ lịch sử và chuột: tmux ở Mac chỉ thấy màn đã vẽ lại, chữ ra nhanh là mất phần lớn lịch sử (đo 58/301 dòng).
+# set-clipboard on: chữ chương trình tự chép (OSC 52, tmux load-buffer của Claude Code) vào bộ đệm tmux trên Host, chỉ tới Mac khi người dùng bấm Cmd+C.
+# Nó cũng được gửi tiếp cho tmux ở Mac, nơi set-clipboard giữ mặc định (external) nên bị bỏ: chương trình trên Host không tự ghi được clipboard của Mac.
+# tmux ở Mac thấy chương trình trong pane bật chuột thì chuyển cuộn, kéo, bấm đúp vào trong. Chép thì đặt bộ đệm theo tên phiên trên Host, Cmd+C đọc từ đó.
+HOST_TMUX_SET = ["set", "-g", "status", "off", ";", "set", "-g", "prefix", "None", ";", "set", "-g", "prefix2", "None", ";", "set", "-g", "escape-time", "0", ";",
+                 "set", "-g", "mouse", "on", ";", "set", "-g", "history-limit", "20000", ";", "set", "-g", "set-clipboard", "on", *config.SSH_SCROLL, *config.SSH_COPY_BINDINGS]
+HOST_FALLBACK_NOTE = "Jig could not start tmux on this Host, so this terminal stops when the connection drops."
+# FR-63: lệnh Host báo lại nó chạy trong tmux hay rơi về shell thường bằng tiêu đề pane (OSC 2), không thêm lệnh dò nào.
+# tmux ở Mac ghi tiêu đề có tiền tố này vào tuỳ chọn @jig_host của pane: shell trên Host đổi tiêu đề về sau cũng không mất mốc.
+# tmux trên Host tắt set-titles (mặc định) nên chương trình bên trong không ghi đè được tiêu đề của pane ở Mac.
+HOST_MARK = "jig:host-"
+# Phiên trên Host mà tab mở ra được nhận: đã từng có client nối. Phiên tab khác vừa tạo (new-session -d, rồi đọc tên FR-114, rồi mới attach; tab Claude
+# còn chờ shell tới 10 giây) chưa bao giờ được nối nên không nhận. tmux mới để trống session_last_attached khi chưa nối, tmux cũ ghi 0: cả hai là 0.
+ADOPTABLE = "#{?session_last_attached,1,0}"
+HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MARK}*,#{{pane_title}}}}' 'set -pF @jig_host \"#{{pane_title}}\"'"]
+
+
+def mac_id() -> str:
+    """Mã riêng của Mac này, ghi một lần. Nhiều người có thể dùng chung một tài khoản trên Host: Jig chỉ nhận và tắt phiên tmux của chính Mac này."""
+    f = config.SSH_CONTROL_DIR.parent / "may-id"
+    try:
+        s = f.read_text(encoding="ascii").strip()
+        if re.fullmatch(r"[0-9a-f]{8}", s):
+            return s
+    except OSError:
+        pass
+    s = secrets.token_hex(4)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(s, encoding="ascii")
+    except OSError:
+        pass
+    return s
+
+
+def host_tmux_prefix(host: str) -> str:
+    return f"jig-{mac_id()}-{machines.session_name(host)}-"
+
+
+def host_tmux_name(host: str, pane: str) -> str:
+    """Tên phiên trên Host theo pane ở Mac: Reconnect chạy lại đúng pane đó nên nối vào đúng phiên cũ."""
+    return host_tmux_prefix(host) + pane.lstrip("%")
+
+
+def script_host_tmux(host: str, directory: str = "", claude: bool = False) -> str:
+    """Chạy trên Host bằng /bin/sh, $1 là số pane ở Mac. Phiên của tab còn thì nối vào. Chưa có thì nhận một phiên của Mac này đang không ai nối,
+    cũ nhất trước (sau Disconnect hay hết giờ), đổi sang tên của tab. Không có nữa thì tạo mới ở thư mục được hỏi.
+    Chỉ nhận phiên đã từng có người nối (ADOPTABLE): phiên tab khác vừa tạo mà chưa kịp nối cũng không ai nối, nhận nó là hai tab chung một phiên.
+    `claude` (AC-119): không nhận phiên cũ, tạo phiên mới rồi gõ sẵn `claude` Enter vào shell của phiên trước khi nối vào."""
+    q = shlex.quote
+    p = host_tmux_prefix(host)
+    shell = 'exec "${SHELL:-/bin/sh}" -l'
+    cd = f"cd {q(directory)} 2>/dev/null || echo 'Jig could not open this folder.'; " if directory else ""
+    opts = " ".join(q(x) for x in HOST_TMUX_SET)
+    # Không có gạch chéo ngược (fish đọc khác sh): ký tự ESC và BEL do awk in theo mã số.
+    # Báo shell xong thì chờ 0,2 giây rồi mới vào shell (sleep không nhận số lẻ thì 1 giây): móc của tmux ở Mac đọc tiêu đề lúc móc chạy, shell đổi tiêu đề
+    # ngay sau mốc là hai tiêu đề về cùng một lần đọc, mốc mất hẳn (AC-117). Đường nối vào tmux không chờ.
+    mark = f"m() {{ awk -v s=\"$1\" 'BEGIN {{ printf \"%c]2;{HOST_MARK}%s%c\", 27, s, 7 }}' 2>/dev/null; [ \"$1\" != shell ] || sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }}; "
+    return (f'n={q(p)}"$1"; t=$(command -v tmux 2>/dev/null); {mark}'
+            f'if [ -z "$t" ]; then m shell; {cd}{shell}; fi; '
+            f'j() {{ "$t" -u -L {HOST_TMUX_SOCK} -f /dev/null "$@"; }}; '
+            f"o() {{ j start-server ';' {opts} ';' \"$@\"; }}; "
+            + ('' if claude else 'if ! j has-session -t "=$n" 2>/dev/null; then '
+            f"u=$(j list-sessions -F '#{{session_attached}} {ADOPTABLE} #{{session_created}} #{{session_name}}' 2>/dev/null | awk -v p={q(p)} '$1 == 0 && $2 == 1 && index($4, p) == 1 {{print $3, $4}}' | sort -n | head -n 1 | cut -d' ' -f2); "
+            '[ -n "$u" ] && j rename-session -t "=$u" "$n" >/dev/null 2>&1; fi; ')
+            + 'if ! j has-session -t "=$n" 2>/dev/null; then '
+            + (f'{cd}o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1 || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}; fi; ' if not claude else
+               # Gõ vào shell của phiên như người dùng gõ, sau khi shell đọc rc xong và in dấu nhắc (pane hết trống, chờ tối đa 10 giây):
+               # claude tìm được theo PATH của shell tương tác, tty không vọng chữ hai lần, thoát claude thì còn shell
+               f'{cd}if o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; then '
+               'w=0; while [ $w -lt 100 ] && ! j capture-pane -p -t "=$n:" 2>/dev/null | grep -q "[^ ]"; do sleep 0.1 2>/dev/null || sleep 1; w=$((w + 1)); done; '
+               f'j send-keys -t "=$n:" -l {CLAUDE_COMMAND}; j send-keys -t "=$n:" Enter; '
+               f'else m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; fi; fi; ')
+            + 'o list-sessions >/dev/null 2>&1; '  # phiên của bản cũ hay vừa nhận cũng có cùng cách cuộn và chép
+            # FR-114: tên tab đặt ở Jig nằm trong tuỳ chọn @jig_ten của phiên trên Host, nên đi theo phiên khi nhận lại. Báo về Mac kèm mốc, dạng hex để không có dấu cách.
+            + 'x=$(printf %s "$(j show-options -qv -t "=$n:" @jig_ten 2>/dev/null)" | od -An -tx1 | tr -d "[:space:]"); '
+            f'm "tmux${{x:+:$x}}"; j attach -t "=$n" || TERM=xterm-256color j attach -t "=$n" || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}')
+
+
+def script_host_tmux_name(name: str, tab: str) -> str:
+    """FR-114: ghi tên tab vào phiên trên Host (@jig_ten); rỗng là bỏ tên. Host không có tmux hay không còn phiên thì thôi, không báo lỗi."""
+    set_ = f"set-option -q -t {zq('=' + name + ':')} @jig_ten {zq(tab)}" if tab else f"set-option -qu -t {zq('=' + name + ':')} @jig_ten"
+    return f't=$(command -v tmux 2>/dev/null) || exit 0; "$t" -L {HOST_TMUX_SOCK} {set_} 2>/dev/null; exit 0'
+
+
+# AC-119: lệnh cố định, không bao giờ ghép chuỗi người dùng nhập. CAU_CLAUDE_LENH (AC-182) chỉ để cầu thử của e2e gõ một claude giả thay Claude Code thật:
+# phải là đường tuyệt đối chỉ gồm chữ, số, . _ - /, sai khuôn thì vẫn là claude. Tên tab vẫn ghi claude (mac_tmux.claude_tab_name).
+CLAUDE_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) else "claude")(os.environ.get("CAU_CLAUDE_LENH", ""))
+CLAUDE_WAIT = 20  # giây chờ shell trên Host in ra màn trước khi gõ claude ở pane bên Mac
+
+
+def zq(s: str) -> str:
+    """Luôn trong nháy đơn: lệnh gửi Host chạy bằng shell đăng nhập của người dùng, và zsh đọc `=chữ` trần là tìm lệnh tên `chữ`
+    (equals expansion, «zsh: … not found»). shlex.quote để trần chữ chỉ có ký tự an toàn, nên đích tmux `=phiên:` hỏng trên Host dùng zsh."""
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def script_host_tmux_list(host: str, attached: str = "0") -> str:
+    """Tên các phiên trên Host của Mac này và Host này, mỗi dòng một tên. `attached` rỗng là mọi phiên, "0" là phiên không ai nối mà tab mở ra nhận được
+    (ADOPTABLE, cùng luật với script_host_tmux): host_tmux_adopt chỉ mở tab cho phiên tab đó sẽ nhận, không thì mở tab mãi tới đủ số."""
+    test = f"$1 == {attached} && $2 == 1 && " if attached else ""
+    return ("t=$(command -v tmux 2>/dev/null) || exit 0; "
+            f"\"$t\" -L {HOST_TMUX_SOCK} list-sessions -F '#{{session_attached}} {ADOPTABLE} #{{session_name}}' 2>/dev/null | awk -v p={shlex.quote(host_tmux_prefix(host))} '{test}index($3, p) == 1 {{print $3}}'; exit 0")
+
+
+def script_host_tmux_kill(names: list | None, host: str = "") -> str:
+    """Tắt phiên tmux trên Host: theo tên, hoặc mọi phiên của Mac này và Host này khi `names` là None. Không có tmux hay phiên đã mất thì vẫn thành công."""
+    if names is None:
+        pick = script_host_tmux_list(host, "").replace("; exit 0", "")
+        return f"{pick} | while read -r s; do \"$t\" -L {HOST_TMUX_SOCK} kill-session -t \"=$s\" 2>/dev/null; done; exit 0"
+    return ("t=$(command -v tmux 2>/dev/null) || exit 0; "
+            + "".join(f"\"$t\" -L {HOST_TMUX_SOCK} kill-session -t {zq('=' + n)} 2>/dev/null; " for n in names) + "exit 0")
+
+
+def script_host_tmux_cwd(names: list) -> str:
+    """Thư mục của shell trong từng phiên trên Host, mỗi dòng `D<đường>` hoặc `-`, theo thứ tự `names`."""
+    return ("t=$(command -v tmux 2>/dev/null); "
+            + "".join(f"d=$([ -n \"$t\" ] && \"$t\" -L {HOST_TMUX_SOCK} display-message -p -t {zq('=' + n + ':')} '#{{pane_current_path}}' 2>/dev/null); "
+                      "if [ -n \"$d\" ] && [ -d \"$d\" ]; then echo \"D$d\"; else echo -; fi; " for n in names) + "exit 0")
+
+
+def script_host_tmux_command(name: str) -> str:
+    """Chương trình đang chạy ở tiền cảnh trong phiên của một tab trên Host (`#{pane_current_command}`). Không có tmux hay phiên thì không in gì."""
+    return ("t=$(command -v tmux 2>/dev/null); "
+            f"[ -n \"$t\" ] && \"$t\" -L {HOST_TMUX_SOCK} display-message -p -t {zq('=' + name + ':')} '#{{pane_current_command}}' 2>/dev/null; exit 0")
+
+
+COPY_SLACK = 3
+COPY_MOUSE = b"\x01jig-mouse"  # chương trình đang giữ chuột và không có gì vừa chép
+
+
+def script_host_tmux_copy(name: str) -> str:
+    """Chữ vừa chọn trong phiên này, giờ của Host. Chương trình giữ chuột (Claude Code, vim, htop) thì cú kéo là của nó: lấy bộ đệm mới nhất nó tự chép
+    (tên tự đặt của tmux, buffer<n>), không lấy chữ chọn từ trước khi nó chạy. Tên đó không gắn với tab nào, nên chỉ nhận bộ đệm đặt quanh lần chuột hay phím
+    cuối của chính phiên này (COPY_SLACK giây): chữ chương trình ở tab khác chép không lọt vào. Không có thì in COPY_MOUSE. Không giữ chuột thì chỉ lấy bộ đệm do lần
+    chọn trong phiên này đặt. list-buffers xếp mới trước nên cùng giây thì lấy dòng đầu. Mã 4 là chưa chọn gì."""
+    target = zq('=' + name + ':')  # zsh trên Host hiểu =tên là tìm lệnh: phải có dấu nháy
+    return (f"t=$(command -v tmux 2>/dev/null) || exit 4; now=$(date +%s); m=$(\"$t\" -L {HOST_TMUX_SOCK} display-message -p -t {target} '#{{mouse_any_flag}}' 2>/dev/null); "
+            f"a=$(\"$t\" -L {HOST_TMUX_SOCK} list-clients -t {zq('=' + name)} -F '#{{client_activity}}' 2>/dev/null | sort -n | tail -n 1); "
+            f"b=$(\"$t\" -L {HOST_TMUX_SOCK} list-buffers -F '#{{buffer_created}} #{{buffer_name}}' 2>/dev/null | awk -v p={shlex.quote('jig-' + name + '-')} -v m=\"$m\" -v a=\"$a\" "
+            "'(m == 1 ? ($2 ~ /^buffer[0-9]+$/ && $1 >= a - " + str(COPY_SLACK) + ") : index($2, p) == 1) && $1 > c { c = $1; b = $1 \" \" $2 } END { print b }'); "
+            f"if [ -z \"$b\" ] || [ $((now - ${{b%% *}})) -gt {copy_paste.SSH_COPY_SECONDS} ]; then [ \"$m\" = 1 ] && {{ printf '\\001jig-mouse'; exit 0; }}; exit 4; fi; "
+            f"\"$t\" -L {HOST_TMUX_SOCK} show-buffer -b \"${{b#* }}\"")
+
+
+HOST_ADOPT_WAIT = 180  # giây chờ tab đầu đăng nhập xong (mật khẩu, mã 2 lớp) trước khi hỏi Host
+HOST_ADOPT_GAP = 2.0  # tab sau chỉ mở khi tab trước đã nhận xong phiên của nó, không thì hai tab tranh một phiên
+
+
+def host_tmux_adopt(host: str, code: str) -> None:
+    """Mở lại Host sau Disconnect hay hết giờ: tab đầu tự nhận một phiên còn chạy trên Host, các phiên còn lại mỗi phiên một tab mới, tới đủ số tab tối đa."""
+    for _ in range(HOST_ADOPT_WAIT):
+        with sessions.ssh_lock:
+            k = sessions.ssh_sessions.get(host)
+        if not k or k["ma"] != code:
+            return
+        if ports.pid_master(host):
+            break
+        time.sleep(1)
+    else:
+        return
+    time.sleep(HOST_ADOPT_GAP)
+    opened = 0
+    while opened < config.SSH_MAX_TABS:
+        with sessions.ssh_lock:
+            k = sessions.ssh_sessions.get(host)
+        if not k or k["ma"] != code:
+            return
+        body, error = remote_run.ssh_remote(host, script_host_tmux_list(host), limit=10)
+        if error or not body or not body.strip():
+            break
+        if mac_tmux.ssh_tabs(host, "moi").get("loi"):
+            break
+        opened += 1
+        time.sleep(HOST_ADOPT_GAP)
+    if opened:
+        activity.log_event("SSH-NHAN-PHIEN", host, str(opened))

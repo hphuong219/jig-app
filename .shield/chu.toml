@@ -1,0 +1,106 @@
+# chu.toml — ai làm chủ phần nào của dự án. Nguồn duy nhất cho tên agent, tệp agent và thư mục nhớ.
+#
+# Luật đặt tên (shield/chu.py kiểm):   <du_an>-lead   ·   <du_an>-svc-<phan>
+#   du_an : 2–12 ký tự [a-z0-9], duy nhất trong factory-agent (tiền tố để agent của mọi dự án ở chung một chỗ mà không đè nhau)
+#   phan  : slug của màn, lấy theo đường của trang khi có (/jenkins → jenkins) để tên sống qua refactor
+# Tên agent = tên thư mục nhớ `.claude/agent-memory/<tên>/`. Đổi tên là mất trí nhớ nếu không dời thư mục,
+# nên đổi tên đi qua `python3 shield/chu.py doi-ten` và là quyết định của Authority.
+#
+# Sửa tệp này xong: `python3 shield/chu.py sinh --goc cfm-devops-console` rồi `kiem`.
+
+du_an = "jig"
+ten = "Jig (cfm-devops-console)"
+# Tệp không cần chủ: tài liệu, test (thuộc đơn vị chứ không thuộc tệp), thử nghiệm, sổ Shield, cấu hình agent.
+ngoai = ["docs/**", "tests/**", "spike/**", "bo-mau/**", ".shield/**", ".sas-jig/**", ".claude/**", "**/.gitignore"]
+
+[lead]
+ten = "jig-lead"
+mo_ta = "Đầu dự án Jig: nhận yêu cầu, làm mịn PRD → Plan → Stack, chia việc cho chủ từng màn, giữ cổng Authority. Không tự sửa mã màn."
+
+[[chu]]
+ten = "jig-svc-loi"
+tu_khoa = "cầu không chạy hay không lên, app Jig không mở, dựng app, cài đặt, phát hành, cập nhật tự động (Sparkle), CSP, cổng cầu"
+man = "Lõi cầu và app Mac"
+duong = []
+mo_ta = "Vỏ cầu (server, route, config, ghép trang), app Swift, dựng, cài và phát hành. Đổi ở đây làm mọi màn mất bằng chứng e2e."
+tep = ["devops_cau.py", "cau/__init__.py", "cau/main.py", "cau/server.py", "cau/config.py", "cau/routes.py",
+       "cau/pages.py", "cau/runner.py", "jig_cfg.py", "jig_move.py",
+       "app/main.swift", "app/icon.swift", "app/capnhat.pub", "app/Read-first.txt",
+       "build-app.sh", "deploy.sh", "phat-hanh.sh", "cai-dat.sh", "Makefile", "VERSION", "README.md",
+       "biome.json", "bin/**", "tools/**", "bo-skill/README.md",
+       "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh"]
+
+[[chu]]
+ten = "jig-svc-vo"
+tu_khoa = "thanh điều hướng, chuyển Project, Workspace, chỉ báo Connections, nhật ký thao tác, giao diện và thành phần dùng chung giữa các màn"
+man = "Khung app: thanh điều hướng, Project, Workspace"
+duong = ["/du-an", "/workspace"]
+mo_ta = "shell.html, chuyển Project và Workspace, chỉ báo kết nối, nhật ký thao tác, bộ thành phần giao diện dùng chung."
+tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
+       "cau/activity.py", "ui/**"]
+
+[[chu]]
+ten = "jig-svc-setup"
+tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, phiên PROD, công cụ AWS, SSO AWS"
+man = "Setup"
+duong = ["/setup", "/cai-dat"]
+mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, phiên PROD, công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
+tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_session.py",
+       "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
+
+[[chu]]
+ten = "jig-svc-cho"
+tu_khoa = "Waiting on me, việc đang chờ mình duyệt"
+man = "Waiting on me"
+duong = ["/cho"]
+mo_ta = "Màn Chờ: gom việc chờ mình duyệt ở mọi Project."
+tep = ["man/cho/**"]
+
+[[chu]]
+ten = "jig-svc-jenkins"
+tu_khoa = "Jenkins, trigger build, bảng Status, gate, duyệt build, kế hoạch và chạy lô, tag"
+man = "Jenkins"
+duong = ["/jenkins"]
+mo_ta = "Màn Jenkins: bảng Status, gate, duyệt build, kế hoạch và chạy lô, tag. Nguồn Jenkins dùng chung ở nguon/jenkins (Waiting đọc qua đây)."
+tep = ["man/jenkins/**", "nguon/jenkins/**", "jenkins_cfm.py", "bo-skill/jenkins/**"]
+
+[[chu]]
+ten = "jig-svc-git"
+tu_khoa = "màn Git, Merge Request, MR, duyệt MR, gộp MR"
+man = "Git"
+duong = ["/git"]
+mo_ta = "Màn Git: MR, duyệt, gộp. Nguồn GitLab dùng chung ở nguon/gitlab."
+tep = ["man/git/**", "nguon/gitlab/**"]
+
+[[chu]]
+ten = "jig-svc-argo"
+tu_khoa = "Argo CD, đăng nhập Argo, danh sách app, Sync"
+man = "Argo"
+duong = ["/argo"]
+mo_ta = "Màn Argo: đăng nhập SSO, danh sách app, Sync."
+tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**"]
+
+[[chu]]
+ten = "jig-svc-secret"
+tu_khoa = "Secrets, Secrets Manager, fetch hay đẩy secret, env thiếu, đối chiếu env với mã, ma trận env, Compare with code, jig check"
+man = "Secrets"
+duong = ["/secret", "/sm"]
+mo_ta = "Màn Secrets: fetch, đối chiếu env với mã, ma trận kiểm env, đẩy, PROD tay; cả `jig check` và bình luận MR về env."
+tep = ["man/secret/**", "nguon/aws/**", "kiem_env.py", "khuon_env.py",
+       "doi_chieu_env.py", "doc_env_node.py", "quet_kha_nang.py", "jig_check.py", "jig_mr.py", "bo-skill/aws-sm/**"]
+
+[[chu]]
+ten = "jig-svc-api"
+tu_khoa = "màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng"
+man = "API"
+duong = ["/api"]
+mo_ta = "Màn API: gọi thử endpoint theo env, request lưu sẵn, nhập Postman, chạy theo luồng."
+tep = ["man/api/**"]
+
+[[chu]]
+ten = "jig-svc-ssh"
+tu_khoa = "SSH, terminal, tab, tmux, máy Host, gõ tiếng Việt hay Telex trong terminal, trình xem tệp, cây thư mục, cổng chuyển tiếp, cửa sổ tách, lệnh lưu"
+man = "SSH"
+duong = ["/ssh"]
+mo_ta = "Màn SSH: terminal PTY, tmux, tệp, cổng, cửa sổ tách, bộ gõ tiếng Việt trong terminal, trình đọc tệp CodeMirror."
+tep = ["man/ssh/**", "nguon/ssh/**", "ssh_cm.js", "ssh_cm/**", "app/terminal_ime.js", "app/phim.js"]

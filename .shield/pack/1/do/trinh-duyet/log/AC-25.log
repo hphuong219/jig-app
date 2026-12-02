@@ -1,0 +1,16 @@
+ok   AC-25 tìm chữ thấy kết quả co trinh-duyet-hunter-q day
+a.txt:1
+ok   AC-25 tìm xong không để lại tiến trình trên Host 0
+ok   AC-25 Cmd+P xong không để lại tiến trình 0
+ok   AC-25 đang tìm: có tiến trình trên Host 8
+ok   AC-25 Esc huỷ tìm chữ: không còn tiến trình 0
+ok   AC-25 đang liệt kê: có tiến trình trên Host 7
+ok   AC-25 Esc huỷ Cmd+P: không còn tiến trình 0
+ok   AC-25 tìm mới thay tìm cũ, chỉ một lệnh tìm 1
+ok   AC-25 hết giờ tự dừng quanh 30 giây 30.6 s
+ok   AC-25 hết giờ không còn tiến trình 0
+ok   AC-25 Ngắt Phiên giữa lúc tìm: không còn tiến trình 0
+ok   AC-25 sshd cục bộ: đang tìm có tiến trình 5
+ok   AC-25 sshd cục bộ: Esc huỷ không còn tiến trình 0
+GIU
+rc=0 07:35:14

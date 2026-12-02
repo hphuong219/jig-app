@@ -1,0 +1,44 @@
+ok   AC-6 bấm đúp × cách 0 ms giữ tab
+ok   AC-6 bấm đúp × cách 120 ms giữ tab
+ok   AC-6 bấm đúp × cách 250 ms giữ tab
+ok   AC-6 bấm đúp × cách 400 ms giữ tab
+ok   AC-6 bấm đúp × cách 540 ms giữ tab
+ok   AC-6 Esc trả nhãn nút × ×
+ok   AC-6 bấm đúp Lấy bản trên Host cách 0 ms giữ chữ
+ok   AC-6 bấm đúp Lấy bản trên Host cách 120 ms giữ chữ
+ok   AC-6 bấm đúp Lấy bản trên Host cách 250 ms giữ chữ
+ok   AC-6 bấm đúp Lấy bản trên Host cách 400 ms giữ chữ
+ok   AC-6 bấm đúp Lấy bản trên Host cách 540 ms giữ chữ
+ok   AC-6 Esc trả nhãn Get from Host
+ok   AC-6 điều kiện đo: đang xung đột Changed on the Host
+ok   AC-6 bấm đúp Ghi đè cách 0 ms không ghi
+ok   AC-6 bấm đúp Ghi đè cách 120 ms không ghi
+ok   AC-6 bấm đúp Ghi đè cách 250 ms không ghi
+ok   AC-6 bấm đúp Ghi đè cách 400 ms không ghi
+ok   AC-6 bấm đúp Ghi đè cách 540 ms không ghi
+ok   AC-6 Ghi đè: Esc huỷ
+ok   AC-6 Ghi đè: Enter trong 600 ms bị bỏ qua
+ok   AC-6 Ghi đè: Enter sau 600 ms ghi Saved 14:14
+ok   AC-6 Lấy bản trên Host: Esc huỷ
+ok   AC-6 Lấy bản trên Host: Enter sau 600 ms lấy bản
+ok   AC-6 Cmd+W hai lần nhanh không đóng tab chưa lưu
+ok   AC-6 Cmd+W: Esc huỷ
+ok   AC-6 Cmd+W: Enter sau 600 ms đóng tab
+ok   AC-6 bấm đúp × tab terminal cách 0 ms giữ tab
+ok   AC-6 bấm đúp × tab terminal cách 250 ms giữ tab
+ok   AC-6 bấm đúp × tab terminal cách 540 ms giữ tab
+ok   AC-6 tab terminal: Esc huỷ
+ok   AC-6 tab terminal: Enter sau 600 ms đóng
+ok   AC-6 bấm đúp Ngắt cách 0 ms giữ Phiên
+ok   AC-6 bấm đúp Ngắt cách 120 ms giữ Phiên
+ok   AC-6 bấm đúp Ngắt cách 250 ms giữ Phiên
+ok   AC-6 bấm đúp Ngắt cách 400 ms giữ Phiên
+ok   AC-6 bấm đúp Ngắt cách 540 ms giữ Phiên
+ok   AC-6 Ngắt: Esc huỷ Disconnect
+ok   AC-6 Bảng lệnh Ngắt: đang hỏi xác nhận Click again to disconnect
+HONG AC-6 Bảng lệnh Ngắt: Esc huỷ ngay Click again to disconnect
+HONG AC-6 Bảng lệnh Ngắt: Enter không rơi xuống máy xa "\r"
+HONG AC-6 Bảng lệnh Ngắt: Enter sau 600 ms ngắt Phiên
+ok   AC-6 Ngắt: bấm lần hai sau 600 ms thì ngắt
+BI-PHA 3
+rc=1 07:14:53

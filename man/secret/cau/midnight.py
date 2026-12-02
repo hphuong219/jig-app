@@ -1,0 +1,323 @@
+"""Màn Secrets theo prototype Midnight (PRD Jig Midnight §4.6, FR-200 đến FR-204). Phần cầu mới của tab Secrets và Push; các tab còn lại dùng
+hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; value chỉ ra trang ở reveal() (FR-203, ngoại lệ thứ hai của FR-18), và chỉ một field.
+
+- profiles(): profile AWS của workspace (Project đang dùng), env của từng profile theo một nguồn (M-SM5): Setup › Workspaces › `AWS environment per env`
+  (nguon/aws/env_profile, khoá theo mã workspace đang mở, D-76 S6), chưa đặt thì profile mà `locate` đã chứng minh, rồi đoán theo tên profile.
+- secrets(): SM của Project trên account của profile (nguon/aws/sm_ds), đệm 60 giây; kèm trạng thái tệp đã fetch trên Mac (tên key, không value).
+- reveal(): một field từ tệp đã fetch mới nhất của env, không gọi AWS; PROD cần phiên PROD. Không ghi value vào nhật ký (ghi tên field).
+- fetch(): Fetch một hay nhiều secret của một env, GỘP vào tệp hiện có (giữ .backup-), gõ tên env ở mọi env (FR-171, M-SM7 chữ hoa).
+- push_plan(): dry-run Push của env theo profile của Setup (M-SM5), dùng sm.sm_push_plan (hàng xoá field không tích sẵn, M-SM8).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import du_an
+
+from cau import activity, config, confirm, export, owner, prod_session, runner, workspaces
+from nguon.aws import client as aws
+from nguon.aws import env_profile, sm_ds, sso
+from man.secret.cau import sm
+
+LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
+SECRET_NAME = re.compile(r"^[\w/+=.@-]{1,512}$")
+FIELD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,127}$")
+HIGH = ("PREPROD", "PROD")
+
+
+def project_envs() -> list[str]:
+    return [e.upper() for e in config.SM_ENV if e != "prod"] + (["PROD"] if "prod" in config.SM_ENV and _has_prod() else [])
+
+
+def _has_prod() -> bool:
+    """PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD."""
+    p = du_an.current()
+    return "PROD" in [str(e).upper() for e in p.get("envs") or []] or bool(setup_map().get("PROD"))
+
+
+def _ws() -> str:
+    return str(workspaces.active().get("ma") or "")
+
+
+def setup_map() -> dict[str, str]:
+    """D-76 S6, M-SM5: {ENV: profile} mà Setup › Workspaces đã gán cho workspace đang mở (env_profile, Setup ghi). Workspace chưa có khoá thì
+    theo bảng của All projects (''). 2.0.0 đọc trường `aws_profile` của Project, trường không ai ghi, nên lựa chọn ở Setup bị bỏ qua."""
+    d, w = env_profile.read(), _ws()
+    return {e: p for e, p in (d[w] if w in d else d.get("", {})).items() if p}
+
+
+LOCATE_TTL = 600  # giây: `locate` của skill chạy ~20 giây mỗi env, nên đệm 10 phút theo Project; Refresh của trang đọc lại
+
+
+def _by_name(env: str, items: list[dict]) -> list[str]:
+    """Đoán theo tên profile: cfm-sit, aeh-uat, x-nonprod (mọi env thấp). Chỉ dùng khi Setup chưa gán và `locate` không ra."""
+    out = []
+    for p in items:
+        parts = set(re.split(r"[^a-z0-9]+", p["id"].lower()))
+        if env.lower() in parts or ("nonprod" in parts and env not in HIGH):
+            out.append(p["id"])
+    return out
+
+
+_loc_lock = threading.Lock()
+_loc_at = owner.PerProject()   # env -> lúc `locate` xong (theo Project)
+_loc_run = owner.PerProject()  # env -> đang dò
+_loc_err = owner.PerProject()  # env -> câu lỗi của lần dò gần nhất (D-76 S3), trang báo theo từng env
+_loc_again = owner.PerProject()  # env -> Refresh (moi) đến khi đang dò: dò thêm một lượt sau lượt này (D-76 S2)
+
+
+def _locate_one(env: str) -> None:
+    while True:
+        why = None
+        try:
+            why = sm.sm_measure(env.lower()).get("loi_do")
+        except Exception as e:  # noqa: BLE001 — dò hỏng thì env rơi xuống đoán theo tên, trang vẫn hiện và báo lỗi
+            why = f"locate failed: {type(e).__name__}"
+        finally:
+            with _loc_lock:
+                if why:
+                    _loc_err[env] = str(why)
+                else:
+                    _loc_err.pop(env, None)
+                again = _loc_again.pop(env, None)
+                if not again:
+                    _loc_run.pop(env, None)
+                    _loc_at[env] = time.time()
+        if not again:
+            return
+
+
+def _locate(envs: list[str], new: bool = False) -> bool:
+    """Như 1.22: `locate` của skill dò profile nào đã đăng nhập có secret của env (aws.measured). Chạy NỀN, mỗi env một luồng `owner.spawn` mang phạm vi
+    Project của yêu cầu: trang hiện ngay theo nguồn đang có, rồi đọc lại khi xong (trả True khi còn env đang dò)."""
+    now, todo = time.time(), []
+    with _loc_lock:
+        for e in envs:
+            if _loc_run.get(e) and new:
+                _loc_again[e] = True  # D-76 S2: lượt đang chạy bắt đầu trước khi đăng nhập SSO, kết quả của nó có thể đã cũ
+            if _loc_run.get(e) or (not new and now - _loc_at.get(e, 0) < LOCATE_TTL):
+                continue
+            _loc_run[e] = True
+            todo.append(e)
+    for e in todo:
+        owner.spawn(_locate_one, e)
+    with _loc_lock:
+        return any(_loc_run.get(e) for e in envs)
+
+
+def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]], bool]:
+    """profile → [ENV] (M-SM5). Setup › Workspaces đã gán (setup_map) thì CHỈ theo Setup: profile ngoài bảng không thuộc workspace.
+    Chưa gán thì xét TỪNG env: profile mà `locate` chứng minh có secret của env, không ra mới đoán theo tên profile (D-76). Trả kèm cờ còn đang dò.
+    2.0.0 cho `locate` và đoán tên loại trừ nhau, và không bao giờ chạy `locate` khi mở trang, nên account chứa SIT/PT/UAT có tên không mang
+    tên env (vd `default`) bị bỏ, màn chỉ còn PREPROD."""
+    envs, names = project_envs(), {p["id"] for p in items}
+    setup = setup_map()
+    out: dict[str, list[str]] = {}
+    if setup:
+        for e in envs:
+            p = setup.get(e)
+            if isinstance(p, str) and p in names:
+                out.setdefault(p, []).append(e)
+        return out, False
+    running = _locate(envs, new)
+    for e in envs:
+        for x in [x for x in sorted(aws.measured.get(e.lower(), ()) or ()) if x in names] or _by_name(e, items):
+            out.setdefault(x, []).append(e)
+    return out, running
+
+
+def profiles(new: bool = False) -> dict:
+    """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`)."""
+    items = sso.profiles()
+    m, running = env_map(items, new)
+    cur = du_an.current()
+    setup = bool(setup_map())
+    mine = [p for p in items if p["id"] in m]
+    if not mine:
+        mine = items  # chưa nối profile nào với env: liệt kê mọi profile để chọn
+    elif not setup:  # D-76 S1: `locate` bỏ qua profile chưa đăng nhập hay hết phiên, nên vẫn liệt kê nó (env rỗng) để bấm Sign in rồi dò lại
+        mine = [p for p in items if p["id"] in m or p["status"] != "ok"]
+    shared = _shared(items)
+    out = [{"id": p["id"], "role": p["role"], "region": p["region"], "envs": m.get(p["id"], []), "status": p["status"], "left": p["left"], "shared": p["id"] in shared}
+           for p in mine]
+    order = {e: i for i, e in enumerate(project_envs())}  # D-76: profile theo thứ tự env (SIT trước), trang mở profile đầu khi chưa nhớ lựa chọn
+    out.sort(key=lambda p: min((order.get(e, 99) for e in p["envs"]), default=99))
+    return {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
+            "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
+            "doi_chieu": bool(cur.get("doi_chieu")), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
+
+
+def _shared(items: list[dict]) -> set[str]:
+    """Profile mà workspace khác cũng gán ở Setup › Workspaces: account dùng chung nhiều workspace (badge `shared`, D-76 S6)."""
+    me, found = _ws(), set()
+    for w, m in env_profile.read().items():
+        if w != me:
+            found |= {v for v in m.values() if v}
+    return found & {p["id"] for p in items}
+
+
+def _profile(pid: str) -> dict | None:
+    return next((p for p in profiles()["profile"] if p["id"] == pid), None)
+
+
+def _local(env: str) -> tuple[dict, int]:
+    """Tệp đã fetch mới nhất của env: {secret_key: [field]} (chỉ tên) và tuổi theo phút."""
+    p = sm.env_new_file(env.lower())
+    if not p:
+        return {}, 0
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        age = int((time.time() - p.stat().st_mtime) // 60)
+    except (OSError, ValueError):
+        return {}, 0
+    out = {}
+    for e in data if isinstance(data, list) else []:
+        if isinstance(e, dict) and isinstance(e.get("secret_key"), str):
+            v = e.get("secret_value")
+            out[e["secret_key"]] = sorted(v) if isinstance(v, dict) else []
+    return out, age
+
+
+def file_path(env: str) -> str:
+    return str(config.ROOT / "resources" / du_an.tag() / env.lower() / f"aws_secrets_{env.lower()}.json")
+
+
+def secrets(pid: str, new: bool = False) -> dict:
+    """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
+    p = _profile(pid)
+    if not p:
+        return {"loi": f"Profile {pid} is not in ~/.aws/config."}
+    if p["status"] != "ok":
+        return {"loi": sm_ds.SIGNED_OUT, "dang_nhap": True}
+    envs = [e.lower() for e in (p["envs"] or project_envs())]
+    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(config.SERVICES)), new)
+    if d.get("loi"):
+        return d
+    now, local = time.time(), {e: _local(e) for e in envs}
+    own = []
+    for x in d["own"]:
+        e = x["env"].lower()
+        have, age = local.get(e, ({}, 0))
+        f = {"phut": age, "keys": have[x["name"]]} if x["name"] in have else None
+        own.append({**x, "upd": max(0, int((now - x["changed"]) // 60)) if x.get("changed") else None, "fetched": f, "path": file_path(e)})
+    return {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+
+
+def reveal(env: str, secret: str, field: str) -> dict:
+    """FR-203: value của MỘT field từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên field."""
+    e = env.lower()
+    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret or not FIELD.match(field):
+        return {"loi": "Invalid request."}
+    refuse = prod_session.gate(e)
+    if refuse:
+        return refuse
+    p = sm.env_new_file(e)
+    if not p:
+        return {"loi": "Fetch first — values are read from the local file", "chua_fetch": True}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"loi": "The local secret file is not in the expected format. Fetch it again."}
+    entry = next((x for x in data if isinstance(x, dict) and x.get("secret_key") == secret), None)
+    v = entry.get("secret_value") if entry else None
+    if not isinstance(v, dict) or field not in v:
+        return {"loi": "Not in local file — fetch again", "khong_co": True}
+    activity.log_action("reveal", "ok", env=e, doi_tuong=f"{sm.aws.key_of(secret)}:{field}")
+    g = v[field]
+    return {"gt": g if isinstance(g, str) else json.dumps(g, ensure_ascii=False)}
+
+
+def fetch(d: dict) -> dict:
+    """FR-204: Fetch các secret đã chọn của một env vào tệp hiện tại: thay đúng các mục đó, giữ mục khác, bản trước thành .backup-."""
+    pid, env, names = str(d.get("profile") or ""), str(d.get("env") or "").upper(), d.get("ten")
+    if env.lower() not in config.SM_ENV or not isinstance(names, list) or not 0 < len(names) <= 500 or not all(isinstance(n, str) and SECRET_NAME.match(n) for n in names):
+        return {"loi": "Invalid request."}
+    typed = confirm.typed(env, d, always=True)  # FR-171: Fetch gõ tên env ở mọi env, chữ hoa (M-SM7)
+    if typed:
+        return typed
+    refuse = prod_session.gate(env)
+    if refuse:
+        return refuse
+    listed = secrets(pid)
+    if listed.get("loi"):
+        return listed
+    known = {x["name"] for x in listed["own"] if x["env"] == env}
+    if not set(names) <= known:
+        return {"loi": "Some secrets are not in the list of this workspace any more. Refresh and try again.", "giu": True}
+    p = _profile(pid)
+    if not sm.sm_lock.acquire(blocking=False):
+        return {"loi": sm.sm_lock.busy("A fetch or save is already running"), "giu": True}
+    e = env.lower()
+    directory = config.ROOT / "resources" / du_an.tag() / e
+    tmp = None
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=".jig-lay-", suffix=".json", dir=directory)
+        os.close(fd)
+        tmp = Path(name)
+        rc, why = sm_ds.get_values(pid, p["region"], names, tmp)
+        if rc or not tmp.is_file():
+            activity.log_action("fetch", "loi", env=e, doi_tuong=pid, ghi_chu="%d secrets" % len(names))
+            return {"loi": (why or "Fetch failed.") + " The file is unchanged.", **({"dang_nhap": True} if rc == 3 else {})}
+        new = {x["secret_key"]: x for x in json.loads(tmp.read_text(encoding="utf-8"))}
+        root = directory / f"aws_secrets_{e}.json"
+        base = sm.env_new_file(e)  # tệp làm việc; chưa có thì bản .fetch- mới nhất (PROD trước 26/11): gộp vào đó, không để mất secret khác
+        if root.is_file():
+            items = json.loads(root.read_text(encoding="utf-8"))
+            seen = set()
+            for i, x in enumerate(items):
+                if isinstance(x, dict) and x.get("secret_key") in new:
+                    items[i] = new[x["secret_key"]]
+                    seen.add(x["secret_key"])
+            items += [v for k, v in sorted(new.items()) if k not in seen]
+            old = sm.write_current_file(e, items)
+            kept = f" Previous version in {old.name}."
+        else:
+            items = [x for x in (json.loads(base.read_text(encoding="utf-8")) if base else []) if isinstance(x, dict) and x.get("secret_key") not in new]
+            t2 = directory / f"aws_secrets_{e}.moi.json"
+            t2.write_text(json.dumps(sorted(items + list(new.values()), key=lambda x: x["secret_key"]), ensure_ascii=False, indent=2), encoding="utf-8")
+            t2.chmod(0o600)
+            t2.replace(root)
+            kept = ""
+        activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
+        activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name))
+        export.run_export()
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"loi": "Fetch failed. The file is unchanged."}
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+        sm.sm_lock.release()
+    return {"ok": True, "ket_qua": f"Fetched {len(new)} into {root.name}.{kept}", "tep": root.name, "doi_chieu": sm.start_compare(e, "build")}
+
+
+def push_plan(env: str) -> dict:
+    """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi."""
+    E = env.upper()
+    if E.lower() not in config.SM_ENV:
+        return {"loi": "Invalid environment."}
+    p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
+    if not p or p["status"] != "ok":
+        return {"khoa": {"profile": p["id"] if p else "", "env": E}}
+    refuse = prod_session.gate(E)  # như /sm/day-lap của 1.22 (PROD_WRITE): kế hoạch Push PROD đọc AWS PROD, cần phiên PROD
+    if refuse:
+        return refuse
+    # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
+    # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
+    r = sm.sm_push_plan(E.lower(), p["id"], known=True)
+    return {**r, "profile": p["id"], "env": E}
+
+
+def files() -> dict:
+    """Files on Mac: tệp của sm.sm_file (mới nhất lên đầu, M-SM10) kèm tuổi theo phút và loại theo prototype."""
+    k = sm.sm_file()
+    for f in k.get("tep") or []:
+        f["kind"] = "current" if f.get("hien_tai") else "hand-made" if ".tay-" in f["ten"] else "extra" if f.get("thua") else "backup"
+    return k

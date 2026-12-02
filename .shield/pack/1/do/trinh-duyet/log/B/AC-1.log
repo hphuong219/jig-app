@@ -1,0 +1,10 @@
+ok   AC-1 Telex thay chữ ra đúng "việt" trong tệp trên Host {"tep":"việt","nhan":"vieêtệt"}
+ok   AC-1 Telex thay chữ ra đúng "đường" trong tệp trên Host {"tep":"đường","nhan":"dđuưoơngờng"}
+ok   AC-1 Telex thay chữ ra đúng "người" trong tệp trên Host {"tep":"người","nhan":"nguưoơiời"}
+ok   AC-1 Telex thay chữ ra đúng "toán" trong tệp trên Host {"tep":"toán","nhan":"toanán"}
+ok   AC-1 Telex thay chữ ra đúng "hoà" trong tệp trên Host {"tep":"hoà","nhan":"hoaà"}
+ok   AC-1 hai từ trong cùng ngữ cảnh ô nhập: phần đầu không gửi lại {"tep":"việt nam","nhan":"vieêtệt nam"}
+ok   AC-1 đối chứng: chặn terminal_ime.js thì chữ sai, phép đo có răng sai 5/5
+GIU
+thoat=0
+rc=0 giay=23 luc=2026-11-19T05:14:44Z

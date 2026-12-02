@@ -1,0 +1,18 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_unicode_mac.sh",
+ "sha_tep": "6f13dc31e37e1304276e422e922e589f6e30e6f63ada78af131977807cb4a31b",
+ "ma_nguon": "c1df8b62db15ae72",
+ "exit": 1,
+ "hong": [
+  "HONG AC-192 e2e: 99 hỏng, 1 ok"
+ ],
+ "giay": 6.0,
+ "luc": "2026-11-18T09:21:51+0000",
+ "duoi": [
+  "ok   AC-192 xterm dùng bảng Unicode 11",
+  "KHONG-DO Error Domain=WKErrorDomain Code=4 \"A JavaScript exception occurred\" UserInfo={WKJavaScriptExceptionLineNumber=0, WKJavaScriptExceptionMessage=Error: TypeError: u.getStringCellWidth is not a function. (In 'u.getStringCellWidth('✅')', 'u.getStringCellWidth' is undefined), WKJavaScriptExceptionColumnNu",
+  "HONG AC-192 e2e: 99 hỏng, 1 ok",
+  "thoat=1"
+ ]
+}

@@ -1,0 +1,38 @@
+ok   AC-30 lnx: dán tệp tuyệt đối mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/a.conf | /home/thu/trinh-duyet-hunter.AC-30
+ok   AC-30 lnx: dán tệp tuyệt đối không có câu lỗi
+ok   AC-30 lnx: dán tệp đường dẫn ~ mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/con/b.conf | /home/thu/trinh-duyet-hunter.AC-30/con
+ok   AC-30 lnx: dán tệp đường dẫn ~ không có câu lỗi
+ok   AC-30 lnx: dán tệp tương đối theo home mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/a.conf | /home/thu/trinh-duyet-hunter.AC-30
+ok   AC-30 lnx: dán tệp tương đối theo home không có câu lỗi
+ok   AC-30 lnx: dán tệp có dấu cách và chữ Việt mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/con/co dau cach/tệp c.txt | /home/thu/trinh-duyet-hunter.AC-30/con/co dau cach
+ok   AC-30 lnx: dán tệp có dấu cách và chữ Việt không có câu lỗi
+ok   AC-30 lnx: dán tệp có khoảng trắng ở hai đầu mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/con/b.conf | /home/thu/trinh-duyet-hunter.AC-30/con
+ok   AC-30 lnx: dán tệp có khoảng trắng ở hai đầu không có câu lỗi
+ok   AC-30 lnx: dán tệp symlink tới tệp mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/lien.conf | /home/thu/trinh-duyet-hunter.AC-30
+ok   AC-30 lnx: dán tệp symlink tới tệp không có câu lỗi
+ok   AC-30 lnx: dán tệp tên bắt đầu bằng gạch ngang mở đúng tệp, Cây tệp về thư mục chứa /home/thu/trinh-duyet-hunter.AC-30/-gach.conf | /home/thu/trinh-duyet-hunter.AC-30
+ok   AC-30 lnx: dán tệp tên bắt đầu bằng gạch ngang không có câu lỗi
+ok   AC-30 lnx: dán thư mục vẫn liệt kê /home/thu/trinh-duyet-hunter.AC-30/con
+ok   AC-30 lnx: symlink tới thư mục vẫn liệt kê /home/thu/trinh-duyet-hunter.AC-30/lien-tm
+ok   AC-30 lnx: đường dẫn không có báo dễ đọc This path does not exist on the Host.
+ok   AC-30 lnx: symlink gãy báo dễ đọc This path does not exist on the Host.
+ok   AC-30 srv: dán tệp tuyệt đối mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/a.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30
+ok   AC-30 srv: dán tệp tuyệt đối không có câu lỗi
+ok   AC-30 srv: dán tệp đường dẫn ~ mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con/b.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con
+ok   AC-30 srv: dán tệp đường dẫn ~ không có câu lỗi
+ok   AC-30 srv: dán tệp tương đối theo home mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/a.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30
+ok   AC-30 srv: dán tệp tương đối theo home không có câu lỗi
+ok   AC-30 srv: dán tệp có dấu cách và chữ Việt mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con/co dau cach/tệp c.txt | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con/co dau cach
+ok   AC-30 srv: dán tệp có dấu cách và chữ Việt không có câu lỗi
+ok   AC-30 srv: dán tệp có khoảng trắng ở hai đầu mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con/b.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con
+ok   AC-30 srv: dán tệp có khoảng trắng ở hai đầu không có câu lỗi
+ok   AC-30 srv: dán tệp symlink tới tệp mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/lien.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30
+ok   AC-30 srv: dán tệp symlink tới tệp không có câu lỗi
+ok   AC-30 srv: dán tệp tên bắt đầu bằng gạch ngang mở đúng tệp, Cây tệp về thư mục chứa /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/-gach.conf | /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30
+ok   AC-30 srv: dán tệp tên bắt đầu bằng gạch ngang không có câu lỗi
+ok   AC-30 srv: dán thư mục vẫn liệt kê /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/con
+ok   AC-30 srv: symlink tới thư mục vẫn liệt kê /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-30/lien-tm
+ok   AC-30 srv: đường dẫn không có báo dễ đọc This path does not exist on the Host.
+ok   AC-30 srv: symlink gãy báo dễ đọc This path does not exist on the Host.
+GIU
+rc=0 07:36:29

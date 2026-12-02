@@ -1,0 +1,6 @@
+ok   AC-3 phím 229 không tới listener của ô nhập, sự kiện giả lập {"nhan":"","toi":0}
+ok   AC-3 xterm không gửi lại ô nhập khi độ dài không đổi, sự kiện giả lập {"nhan":"","toi":0}
+ok   AC-3 đang composition thì phím 229 vẫn tới xterm, sự kiện giả lập 1
+ok   AC-3 đối chứng: thiếu script thì xterm gửi lại ô nhập, phép đo có răng {"nhan":"ê","toi":1}
+GIU
+rc=0 07:12:36

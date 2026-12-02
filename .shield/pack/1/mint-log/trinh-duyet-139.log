@@ -1,0 +1,9 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-26
+exit 0 · 36889 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-220e16.log
+ok   AC-26 Option+Cmd+C trong Tab tệp chép đường dẫn đầy đủ của tệp
+ok   AC-26 Option+Cmd+C từ terminal cũng tới khung (chép một đường dẫn)
+
+--- stderr ---
+

@@ -1,0 +1,14 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-86.sh
+exit 0 · 1771 ms
+--- stdout ---
+# AC-86 cd CONG=8751 2026-11-19 14:11:30 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-86 máy mới sau Fetch, Save, duyệt không có ~/cfm-bmv
+ok   AC-86 bản xuất tắt mặc định, không có Project nào được chọn
+ok   AC-86 máy không có màn DevOps thì Setup không hiện mục chia sẻ
+ok   AC-86 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0
+
+--- stderr ---
+

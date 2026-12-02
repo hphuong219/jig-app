@@ -1,0 +1,16 @@
+# AC-77 ssh CONG=8751 2026-11-19 14:07:42 ma=a7765df344c5
+ok   AC-77 cây có hàng thư mục tên lạ với nút >_ Open terminal here
+ok   AC-77 hàng tệp không có nút terminal
+ok   AC-77 bấm >_ mở đúng một tab terminal mới của Host srv và tab đó đang chọn
+ok   AC-77 shell trong tab mới đứng đúng thư mục tên lạ
+ok   AC-77 không lệnh nào trong tên thư mục chạy ở Mac hay Host (không có tệp PWN1..4)
+ok   AC-77 đường sai "tuong-doi/x" bị từ chối, tmux không thêm cửa sổ
+ok   AC-77 đường sai "/tmp/jig-e2e-C-8751/t/trinh-duyet-hunter.AC-77/a\nb" bị từ chối, tmux không thêm cửa sổ
+ok   AC-77 đường sai "/tmp/jig-e2e-C-8751/t/trinh-duyet-hunter.AC-77/a\u0000b" bị từ chối, tmux không thêm cửa sổ
+     đường rỗng: {"ok":true} (rỗng là tab ở thư mục mặc định, không phải đường sai)
+ok   AC-77 Host khác (srv-khac) không nhận tab: Phiên srv-khac không tồn tại thì báo đóng
+     cửa sổ tmux Mac trước 2, tab 1->3
+ok   AC-77 không có lỗi JS trên trang
+GIU 10
+thoat=0
+# ket-luan 0

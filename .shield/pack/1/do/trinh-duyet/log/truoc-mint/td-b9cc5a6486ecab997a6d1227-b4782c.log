@@ -1,0 +1,7 @@
+Warning: Permanently added '[127.0.0.1]:34786' (ED25519) to the list of known hosts.
+ok   AC-25 đóng bảng khi đang tìm (huỷ): không còn tiến trình tìm trên Host sau 3 s
+HONG AC-25 hết giờ 30 s: bảng báo Stopped after 30 seconds {"hien":true,"o":"td25zq","ds":"No matches."}
+ok   AC-25 hết giờ: không còn tiến trình tìm trên Host
+HONG-TONG 1
+thoat=1
+rc=1

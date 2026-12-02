@@ -1,0 +1,58 @@
+# catalog.toml — bộ dò và phép đo của Shield-Jig. Mỗi mục sinh từ một lỗi ĐÃ LỌT ở Jig (born_from), như catalog của Shield.
+# mode = "block": make check đỏ khi có phát hiện · "warn": in ra, không chặn (bộ dò theo khuôn, có thể báo oan).
+# Đơn vị trong .shield/units.toml: P-<id>. cai.py đăng ký, receipt_cmd là `python3 .sas-jig/shield/do.py . --chi <id>`.
+
+[[muc]]
+id = "J-RSYNC-1"
+title = "rsync -a sang Mac thiếu --force: thư mục đích đã thành symlink ở nguồn thì rsync thoát 23, deploy dừng"
+mode = "block"
+born_from = "16/11/2026: .bmv thành symlink tới .shield, deploy.sh:5 và phat-hanh.sh:9 thoát 23 (unlinkat .bmv: Directory not empty)"
+
+[[muc]]
+id = "J-READ-ERR-1"
+title = "bóc kết quả lay()/gui() bằng ||[] / ||{} / ||0 mà không xét .loi: cầu lỗi thành danh sách rỗng hay số 0"
+mode = "warn"
+born_from = "retro 1.5.0 FR-35: lỗi đọc build chờ duyệt thành 'không có việc' (cau:2323), token hết hạn thành 'no longer waiting' (cau:292)"
+
+[[muc]]
+id = "FIT-J-DO"
+title = "đơn vị AC/AD phải có phép đo thật: receipt_cmd trỏ tệp test có thật và tệp đó chấm đúng mã; kiểm mới không được là \"…\" in <PAGE> (màn SSH cấm hẳn, trang khác không vượt trần)"
+mode = "block"
+born_from = "retro 1.5.0 'Test xanh nhưng sai'; Shield SPEC: biên lai xanh vô điều kiện là lớp lỗi nặng nhất; ADR-5 điểm 6 (AC-129): 38 kiểm \"…\" in C.PAGE_SSH xanh cả khi hành vi đã đảo"
+
+[[muc]]
+id = "FIT-J-DO-NGUOC"
+title = "mã AC/AD được test chấm nhưng units.toml không khai: gate không bao giờ đòi biên lai cho nó"
+mode = "warn"
+born_from = "16/11/2026: AC-8 (tests/e2e_ssh.cjs) và AC-22 (tests/e2e_khung.cjs) chấm mà không có đơn vị"
+
+[[muc]]
+id = "FIT-J-JS"
+title = "JS trong chuỗi Python và trong trang HTML phải qua node --check: make check chỉ kiểm ba tệp JS rời"
+mode = "block"
+born_from = "retro 1.5.0 Bảo trì: node --check không chạm JS trong chuỗi, shell.html, cai_dat.html; devops_cau.py ~43% là HTML và JS"
+
+# ── Khuôn JS/Python: mỗi mục một catalog/P-<id>/detect.py, chạy riêng được (`python3 detect.py <jig>`). ──
+[[muc]]
+id = "JG-HAI-1"
+title = "xác nhận bấm lần hai tự viết, không qua haiLan: bấm đúp lọt bước hỏi"
+mode = "block"
+born_from = "dung-thu-ssh-2026-11-06.md lỗi #1 #2 #3 #5: bấm đúp ×, Tải lại, Ghi đè, Ngắt lọt bước hỏi, mất chữ hoặc mất thay đổi trên Host (FR-21)"
+
+[[muc]]
+id = "JG-AWAIT-1"
+title = "gán Host đang chọn sau await mà không kiểm lượt: chữ gõ rơi vào Host khác"
+mode = "block"
+born_from = "dung-thu-ssh-2026-11-06.md lỗi #4: mo() gán chon=h sau await, đang ở Host A app nhảy sang B, chữ gõ rơi vào B (FR-22)"
+
+[[muc]]
+id = "JG-TIMEOUT-1"
+title = "subprocess/urlopen không có timeout: cầu treo theo lệnh ngoài"
+mode = "warn"
+born_from = "ứng viên: quy ước «phía Mac không được chờ mãi» (devops_cau.py ssh_tim) và FR-12 «tự dừng sau 30 giây»; chưa có lỗi lọt ghi lại"
+
+[[muc]]
+id = "JG-DLG-1"
+title = "alert/confirm/prompt mà WKWebView của app không dựng: trả Cancel thầm"
+mode = "warn"
+born_from = "ứng viên: app/main.swift có AlertPanel và ConfirmPanel, không có TextInputPanel; Chrome hiện prompt nên e2e Chrome không thấy"

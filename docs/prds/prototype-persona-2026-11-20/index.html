@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jig Persona Prototype</title>
+<style>
+/* Prototype cho FR-96, FR-101..FR-106, FR-109, FR-110, FR-50, FR-53. Token chép từ ui/token.css (FR-61). Dữ liệu giả. */
+:root{
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface-2:#FAFAFB;--ink:#1B1F24;--muted:#5A6470;--faint:#8A939D;--line:#E1E4E8;--line-strong:#C9CED4;
+  --hover:#ECEEF1;--select:#E4EBFC;--vien-dk:#7D8590;--code:#EEF0F3;
+  --accent:#2457D6;--accent-ink:#1E4BBF;--accent-soft:#E6ECFB;--on-accent:#FFFFFF;
+  --nang:#B42318;--nang-soft:#FCE9E7;--on-nang:#FFFFFF;--vua:#8A5300;--vua-soft:#FCF1DE;--ok:#1A7346;--ok-soft:#E3F3EA;
+  --bong-2:0 6px 20px #16202A29;--bong-3:0 10px 32px #16202A47;
+  --font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;
+  --co-nho:12px;--co-phu:12.5px;--co-than:14px;--co-tua:15px;--co-so:18px;
+  --k-2:4px;--k-3:6px;--k-4:8px;--k-5:12px;--k-6:16px;--k-7:24px;
+  --r-1:4px;--r-2:6px;--r-3:8px;--r-4:12px;
+  --cao-thanh:44px;--cao-hang:28px;--cao-nut:32px;--rong-ray:56px;
+}
+:root[data-theme="dark"]{
+  --bg:#16191D;--surface:#1E2227;--surface-2:#22272D;--ink:#E6E9ED;--muted:#A3ACB7;--faint:#7D8792;--line:#2E343B;--line-strong:#434B54;
+  --hover:#2A3036;--select:#24365E;--vien-dk:#6B7480;--code:#2A3036;
+  --accent:#6D96F2;--accent-ink:#8DADF5;--accent-soft:#22314F;--on-accent:#0E1420;
+  --nang:#F2766B;--nang-soft:#3D1E1B;--on-nang:#1A0A08;--vua:#E7B45A;--vua-soft:#3A2D14;--ok:#5CC28A;--ok-soft:#173226;
+  --bong-2:0 6px 20px #00000080;--bong-3:0 10px 32px #00000099;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#16191D;--surface:#1E2227;--surface-2:#22272D;--ink:#E6E9ED;--muted:#A3ACB7;--faint:#7D8792;--line:#2E343B;--line-strong:#434B54;
+  --hover:#2A3036;--select:#24365E;--vien-dk:#6B7480;--code:#2A3036;
+  --accent:#6D96F2;--accent-ink:#8DADF5;--accent-soft:#22314F;--on-accent:#0E1420;
+  --nang:#F2766B;--nang-soft:#3D1E1B;--on-nang:#1A0A08;--vua:#E7B45A;--vua-soft:#3A2D14;--ok:#5CC28A;--ok-soft:#173226;
+  --bong-2:0 6px 20px #00000080;--bong-3:0 10px 32px #00000099}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:var(--co-than)/1.45 var(--font)}
+body{display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent-ink)}
+code,.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}.small{font-size:var(--co-phu)}
+
+/* Thanh điều khiển của prototype — KHÔNG thuộc thiết kế */
+.proto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 12px;background:#111418;color:#E6E9ED;font-size:12.5px;min-height:40px}
+.proto b{margin-right:4px}
+.proto button,.proto select{background:#252A31;color:#E6E9ED;border:1px solid #3A414A;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12.5px}
+.proto label{display:flex;gap:4px;align-items:center}
+.proto .note{margin-left:auto;color:#9AA3AD}
+
+.app{display:grid;grid-template-columns:var(--rong-ray) 1fr;flex:1;min-height:560px;width:100%;background:var(--surface);margin:0 auto}
+.app.narrow{max-width:1024px}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;background:var(--bg);border-right:1px solid var(--line)}
+.rail button{position:relative;width:48px;min-height:44px;padding:4px 0;border:0;border-radius:var(--r-3);background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;gap:1px}
+.rail button:hover{background:var(--hover);color:var(--ink)}
+.rail button[aria-current="page"]{background:var(--select);color:var(--accent-ink)}
+.rail .ic{font-size:17px;line-height:1}
+.rail .push{margin-top:auto}
+.rail .badge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:10.5px;line-height:16px;font-weight:600}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:var(--k-5);height:var(--cao-thanh);padding:0 var(--k-6);border-bottom:1px solid var(--line);background:var(--surface)}
+.top h1{font-size:var(--co-tua);margin:0;font-weight:600}
+.top .grow{flex:1}
+.projects{display:flex;gap:4px}
+.projects button{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-2);padding:3px 10px;cursor:pointer}
+.projects button[aria-pressed="true"]{background:var(--select);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.dots{display:flex;gap:10px;align-items:center}
+.dot{display:flex;align-items:center;gap:4px;border:0;background:none;cursor:pointer;padding:4px;border-radius:var(--r-1);font-size:var(--co-nho);color:var(--muted)}
+.dot:hover{background:var(--hover)}
+.dot i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.ok i{background:var(--ok)}.dot.warn i{background:var(--vua)}.dot.bad i{background:var(--nang)}
+.envbar{display:flex;align-items:center;gap:6px;padding:6px var(--k-6);border-bottom:1px solid var(--line);background:var(--surface-2)}
+.envbar.prod{background:var(--nang);color:var(--on-nang);border-bottom-color:var(--nang)}
+.envbar .envs{display:flex;gap:4px}
+.envbar button{border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r-2);padding:2px 10px;cursor:pointer;font-weight:500}
+.envbar button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.envbar.prod button{background:transparent;color:var(--on-nang);border-color:var(--on-nang)}
+.envbar.prod button[aria-pressed="true"]{background:var(--on-nang);color:var(--nang)}
+.content{flex:1;overflow:auto;padding:var(--k-7) var(--k-7) 60px}
+.hint{display:flex;gap:8px;align-items:center;padding:6px var(--k-6);background:var(--accent-soft);color:var(--accent-ink);font-size:var(--co-phu);border-bottom:1px solid var(--line)}
+.hint button{margin-left:auto}
+kbd{font-family:var(--mono);font-size:11.5px;padding:1px 5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;background:var(--surface-2);color:var(--ink)}
+
+.btn{display:inline-flex;align-items:center;gap:6px;height:var(--cao-nut);padding:0 14px;border-radius:var(--r-2);border:1px solid var(--line-strong);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{background:var(--nang);border-color:var(--nang);color:var(--on-nang)}
+.btn.link{border:0;background:none;color:var(--accent-ink);padding:0 4px;height:auto}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sm{height:28px;padding:0 10px;font-size:var(--co-phu)}
+input[type=text],input[type=password],input[type=url]{height:var(--cao-nut);border:1px solid var(--vien-dk);border-radius:var(--r-2);padding:0 10px;background:var(--surface);min-width:280px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:var(--k-5)}
+.card{border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface);padding:var(--k-6)}
+h2{font-size:20px;margin:0 0 6px}
+h3{font-size:var(--co-tua);margin:0 0 4px}
+.lock{display:flex;gap:6px;align-items:flex-start;padding:8px 10px;border-radius:var(--r-2);background:var(--vua-soft);color:var(--vua);font-size:var(--co-phu)}
+.err{display:flex;gap:6px;align-items:flex-start;padding:8px 10px;border-radius:var(--r-2);background:var(--nang-soft);color:var(--nang);font-size:var(--co-phu)}
+.okmsg{color:var(--ok);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:var(--co-nho);padding:1px 8px;border-radius:10px;background:var(--code);color:var(--muted);font-weight:500}
+.chip.prod{background:var(--nang);color:var(--on-nang)}
+.chip.high{background:var(--vua-soft);color:var(--vua)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.bad{background:var(--nang-soft);color:var(--nang)}
+
+/* Setup */
+.setup{max-width:760px;margin:0 auto}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--k-5)}
+.role{border:2px solid var(--line);border-radius:var(--r-4);padding:var(--k-6);cursor:pointer;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:6px}
+.role:hover{border-color:var(--line-strong)}
+.role[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.role ul{margin:4px 0 0;padding-left:18px;font-size:var(--co-phu);color:var(--muted)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-4)}
+.step{border:1px solid var(--line);border-radius:var(--r-3);padding:var(--k-5) var(--k-6)}
+.step header{display:flex;align-items:center;gap:10px}
+.step .st{margin-left:auto;font-size:var(--co-phu)}
+.step.open{border-color:var(--accent)}
+.step .body{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.progress{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.progress span{display:block;height:100%;background:var(--ok)}
+
+/* Bảng */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:var(--co-phu);color:var(--muted);font-weight:600}
+td.cell button{width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:var(--r-2);padding:4px 8px;cursor:pointer}
+td.cell button:hover{background:var(--hover)}
+td.cell button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.c-ok{color:var(--ok)}.c-warn{color:var(--vua)}.c-bad{color:var(--nang);font-weight:600}.c-none{color:var(--muted);font-weight:600}
+th.prodcol{color:var(--nang)}
+.finding{border:1px solid var(--line);border-radius:var(--r-3);padding:var(--k-5) var(--k-6);display:grid;grid-template-columns:110px 1fr;gap:6px 12px}
+.finding dt{color:var(--muted);font-size:var(--co-phu)}
+.finding dd{margin:0}
+
+/* Waiting on me */
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden}
+.item{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.item:last-child{border-bottom:0}
+.item:hover{background:var(--surface-2)}
+.item .t{font-weight:600}
+.item .meta{font-size:var(--co-phu);color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+.item.done{opacity:.6}
+.batch{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:10px 14px;margin-top:12px;border:1px solid var(--line-strong);border-radius:var(--r-3);background:var(--surface);box-shadow:var(--bong-2)}
+.empty{text-align:center;padding:48px 16px;border:1px dashed var(--line-strong);border-radius:var(--r-3)}
+.empty h3{font-size:16px}
+
+/* Hộp thoại, bảng lệnh, panel */
+.scrim{position:fixed;inset:0;background:#0B0E1266;display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;z-index:20}
+.dialog{width:min(620px,94vw);max-height:84vh;overflow:auto;background:var(--surface);border-radius:var(--r-4);box-shadow:var(--bong-3);border:1px solid var(--line)}
+.dialog header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.dialog header h2{font-size:16px;margin:0}
+.dialog .prodband{background:var(--nang);color:var(--on-nang);padding:6px 18px;font-weight:600;font-size:var(--co-phu)}
+.dialog .b{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.dialog footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.commits{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-2)}
+.commits li{padding:6px 10px;border-bottom:1px solid var(--line);font-size:var(--co-phu);display:flex;gap:8px}
+.commits li:last-child{border-bottom:0}
+.touch{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface-2)}
+.touch .fp{font-size:34px}
+.palette{width:min(600px,94vw);background:var(--surface);border-radius:var(--r-4);box-shadow:var(--bong-3);border:1px solid var(--line);overflow:hidden}
+.palette input{background:var(--surface);color:var(--ink);width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;height:46px;padding:0 16px;font-size:15px;min-width:0}
+.palette ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+.palette li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r-2);cursor:pointer}
+.palette li[aria-selected="true"]{background:var(--select)}
+.palette li .k{margin-left:auto;display:flex;gap:3px}
+.palette li .why{font-size:var(--co-nho);color:var(--muted)}
+.side{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--bong-3);z-index:15;display:flex;flex-direction:column}
+.side header{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px}
+.side header h2{font-size:15px;margin:0}
+.side .b{overflow:auto;padding:8px 14px}
+.act{padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--co-phu)}
+.toast{position:fixed;right:24px;bottom:24px;max-width:420px!important;background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:var(--r-3);box-shadow:var(--bong-2);z-index:30;max-width:90vw}
+.pop{position:absolute;top:44px;right:16px;width:300px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3);box-shadow:var(--bong-2);padding:12px;z-index:12;font-size:var(--co-phu)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:900px){.roles{grid-template-columns:1fr}}
+.envbar.prod :focus-visible,.prodband :focus-visible,.dialog .prodband+header :focus-visible{outline-color:#fff}
+.scrim :focus-visible{outline-width:3px}
+.rail .kk{font-size:9.5px;color:var(--faint)}
+.conn{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:3px 10px;cursor:pointer;font-size:var(--co-phu);color:var(--muted)}
+.conn i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.conn.ok i{background:var(--ok)}.conn.warn i{background:var(--vua)}.conn.bad i{background:var(--nang)}.conn.warn,.conn.bad{color:var(--ink);border-color:var(--line-strong)}
+.dot.ok i{background:var(--ok)}
+.htabs{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto}
+.htab{display:flex;align-items:center;flex:none;border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface-2)}
+.htab.on{background:var(--select);border-color:var(--accent)}
+.htab button{border:0;background:none;cursor:pointer;color:var(--ink);padding:4px 8px;font:13px var(--mono)}
+.htab.on button[role=tab]{font-weight:600;color:var(--accent-ink)}
+.htab .hx{padding:4px 7px;color:var(--muted);font-family:var(--font);min-width:28px;min-height:28px}
+.htab .hx:hover{color:var(--ink);background:var(--hover);border-radius:4px}
+.hd{color:var(--ok)}
+.stab{border:0;background:none;padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
+.stab:hover{color:var(--ink)}
+.stab.on{color:var(--ink);border-bottom-color:var(--accent)}
+select{height:var(--cao-nut);border:1px solid var(--vien-dk);border-radius:var(--r-2);background:var(--surface);padding:0 8px}
+.paste{-webkit-text-security:disc;font:13px var(--mono);width:100%;min-height:120px;border:1px solid var(--vien-dk);border-radius:var(--r-2);padding:8px;background:var(--surface);color:var(--ink)}
+.paste.show{-webkit-text-security:none}
+input,select,textarea{background:var(--surface);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="proto" role="region" aria-label="Prototype controls (not part of the design)">
+  <b>PROTOTYPE · fake data</b>
+  <label>Start <select id="p-start">
+    <option value="fresh">New Mac, no setup</option>
+    <option value="dev">Developer, set up</option>
+    <option value="lead">Release approver, set up</option>
+    <option value="ops">DevOps, set up</option>
+  </select></label>
+  <button id="p-reset">Reset</button>
+  <label><input type="checkbox" id="p-gitlab"> GitLab unreadable</label>
+  <label><input type="checkbox" id="p-empty"> Nothing waiting</label>
+  <label>Theme <select id="p-theme"><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <button id="p-prod9" title="Simulate: PROD session has 9 minutes left">PROD 9 min</button>
+  <label>Width <select id="p-width"><option value="">Full</option><option value="narrow">1024</option></select></label>
+  <span class="note">PRD 20/11 · FR-96 FR-101..106 FR-109 FR-110 FR-50 FR-53</span>
+</div>
+<div class="app" id="app"></div>
+
+<script>
+'use strict';
+// ===== Dữ liệu giả =====
+const ROLES={
+  dev:{name:'Developer',user:'minh.tran',desc:'I write code. I need my service’s config right on SIT and UAT, and to know what is running there.',
+    gets:['Secrets: which env is missing a key your code reads; fetch, fill, push','Trigger builds on SIT','SSH to your hosts: logs, Claude Code'],
+    tools:['matrix','builds','ssh'],home:'matrix',steps:['gitlab','jenkins','aws','code'],prodDefault:false},
+  lead:{name:'Release approver',user:'lan.pham',desc:'I approve builds and merge requests going to UAT, PREPROD and PROD.',
+    gets:['Waiting on me: everything you can approve, all projects','Read secrets: is the env ready for this build?','See the commits before you approve','SSH to your hosts, e.g. read logs before approving'],
+    tools:['wait','builds','matrix','ssh'],home:'wait',steps:['gitlab','jenkins','aws','code'],prodDefault:false},
+  ops:{name:'DevOps',user:'phuong',desc:'I run the infrastructure. Everything, including SSH to hosts.',
+    gets:['All tools, all environments','SSH workspace on hosts','Production writes on'],
+    tools:['wait','builds','matrix','ssh'],home:'wait',steps:['gitlab','jenkins','aws','argo','tools','code'],prodDefault:true}
+};
+const TOOLS={wait:{label:'Waiting',ic:'⏳',title:'Waiting on me',key:'⌘1'},builds:{label:'Builds',ic:'⚙',title:'Builds',key:'⌘2'},
+  matrix:{label:'Secrets',ic:'▦',title:'Secrets',key:'⌘3'},ssh:{label:'SSH',ic:'>_',title:'SSH',key:'⌘4'},setup:{label:'Setup',ic:'⚙︎',title:'Setup',key:'⌘,'}};
+const STEPS={
+  gitlab:{t:'GitLab',why:'Needed for merge requests and to read code for Config matrix.',kind:'token',ph:'glpat-…',ok:u=>'Signed in to GitLab as '+u,help:'Create a personal access token with the api scope'},
+  jenkins:{t:'Jenkins',why:'Needed for builds and approvals.',kind:'token',ph:'Jenkins API token',ok:u=>'Jenkins user '+u,help:'Jenkins › your name › Configure › API Token'},
+  aws:{t:'AWS',why:'Needed to read and write secrets in AWS Secrets Manager.',kind:'sso',ok:u=>u==='lan.pham'?'AWS SSO: profiles cfm-sit, cfm-uat, cfm-preprod, cfm-prod (all read-only)':u==='phuong'?'AWS SSO: profiles cfm-sit, cfm-uat, cfm-preprod, cfm-prod (all write)':'AWS SSO: profiles cfm-sit, cfm-uat (write), cfm-preprod, cfm-prod (read-only)'},
+  argo:{t:'Argo CD',why:'Needed to see what is running on each env.',kind:'sso',ok:()=>'Argo nonprod signed in (session 24 h)'},
+  tools:{t:'Mac tools for SSH',why:'Only the SSH tool needs these.',kind:'auto',ok:()=>'tmux 3.4 /opt/homebrew/bin/tmux · ttyd 1.7.7 found'},
+  code:{t:'Confirmation code',why:'Choose your own code. It stays on this Mac. Every write (push, approve, merge, trigger) asks for it; Touch ID can stand in for it, and Jig remembers it for 4 hours.',kind:'code',ok:()=>'Code set · Touch ID on'}
+};
+const SERVICES=['order-fulfilment','notification','identity','payment','catalog'];
+const ENVS=['SIT','UAT','PREPROD','PROD'];
+function freshMatrix(){
+  return {
+    'order-fulfilment':{SIT:{bad:1,warn:1},UAT:{bad:1},PREPROD:{ok:1},PROD:{bad:1}},
+    notification:{SIT:{ok:1},UAT:{warn:1},PREPROD:{ok:1},PROD:{ok:1}},
+    identity:{SIT:{bad:1,rule:1},UAT:{ok:1},PREPROD:{none:'Nov 18'},PROD:{ok:1}},
+    payment:{SIT:{ok:1},UAT:{ok:1},PREPROD:{ok:1,unk:1},PROD:{ok:1}},
+    catalog:{SIT:{warn:1},UAT:{ok:1},PREPROD:{ok:1},PROD:{none:'Nov 12'}}
+  };
+}
+const FINDINGS={
+  bad:{key:'ORD_PII_ENCRYPTION_KEY',what:'Code needs this key and has no default. It is not in the {env} secret.',why:'order-fulfilment/internal/crypto/pii.go:42 reads ORD_PII_ENCRYPTION_KEY (no default). Added in MR !471 by minh.tran, Nov 17.'},
+  unk:{key:'PAY_WEBHOOK_SECRET',what:'The {env} secret has this key. The code has no rule for its value, so Jig cannot tell if it is valid.',why:'payment/internal/webhook/verify.go:12 reads it with no length or format check. Ask the service owner to add a rule in code.'},
+  rule:{key:'IDN_OTP_HMAC_KEY',what:'The {env} secret has this key, but the value is 24 bytes. The code requires at least 32, so the service fails at startup.',why:'identity/internal/otp/otp.go:31 checks the length. Build #798 on SIT failed on this check.'},
+  warn:{key:'ORD_RETRY_MAX',what:'Key is in the secret but empty. Code has a default (3), so the service still starts.',why:'order-fulfilment/internal/queue/retry.go:18'},
+  warn2:{key:'NOTI_SMTP_TIMEOUT',what:'Value looks like seconds ("30") but code expects a duration ("30s").',why:'notification/config/config.go:77 uses time.ParseDuration'}
+};
+function freshItems(){
+  return [
+    {id:'b1',kind:'build',project:'ClassForMe',env:'UAT',repo:'order-fulfilment',tag:'v1.14.0-rc3',running:'v1.13.2',by:'minh.tran',wait:'2 h 10 m',gate:'SIT SUCCESS',
+      commits:[['a91f3c2','Add PII encryption for order address','minh.tran'],['77be010','Retry queue: cap at ORD_RETRY_MAX','huy.le'],['5c2d9e1','Fix rounding in refund total','minh.tran'],['0e44ab7','Bump go to 1.23.4','phuong']]},
+    {id:'b2',kind:'build',project:'EduAI',env:'PROD',repo:'eduai-api',tag:'v2.3.1',running:'v2.3.0',by:'lan.pham',wait:'35 m',gate:'PREPROD SUCCESS',
+      commits:[['c0ffee1','Hotfix: lesson export timeout','an.vo'],['d15ea5e','Log export duration','an.vo']]},
+    {id:'m1',kind:'mr',project:'ClassForMe',env:null,repo:'notification',tag:'!482',title:'Retry email on 429 from SES',by:'huy.le',wait:'1 d',gate:'pipeline passed · 1 of 2 approvals',mrCommits:[['3e1a9f0','Retry SES send on 429 with backoff','huy.le'],['8b77c21','Add test for SES 429 retry','huy.le']],files:'internal/mail/ses.go (+38 −6), internal/mail/ses_test.go (+52)'},
+    {id:'b3',kind:'build',project:'ClassForMe',env:'PREPROD',repo:'identity',tag:'v3.8.0',running:'v3.7.5',by:'thao.ng',wait:'4 h',gate:'UAT SUCCESS',denied:true,
+      commits:[['9a8b7c6','OTP: HMAC key min length 32','thao.ng']]}
+  ];
+}
+
+// ===== Trạng thái =====
+let S;
+function reset(start){
+  ORG.splice(0,ORG.length,...JSON.parse(JSON.stringify(ORG_DEF)));
+  S={start,role:null,setupStep:'welcome',org:false,steps:{},openStep:null,tool:null,project:'ClassForMe',env:'SIT',
+    prodWrite:false,cell:null,items:freshItems(),sel:new Set(),matrix:freshMatrix(),acts:[],usedPalette:false,hintClosed:false,
+    dialog:null,palette:null,side:null,pop:null,builds:{},lastCheck:now(),
+    ssh:{tools:start==='ops'?'ok':'missing',host:null,stage:null},sess:{},parked:{},sshSessions:{},hostPop:false,secTab:'overview',codeMode:'main',codeRes:{SITmain:agoTime(55),UATmain:agoTime(55),PREPRODmain:agoTime(55),PRODmain:agoTime(55)},lastCompare:agoTime(55),failSince:agoTime(120),reqIds:{},fetched:{},fileChanges:{},fillDraft:{},envRes:{}};
+  if(start!=='fresh'){
+    const r=ROLES[start];S.role=start;S.org=true;r.steps.forEach(k=>S.steps[k]={st:'ok',msg:STEPS[k].ok(r.user)});
+    S.prodWrite=r.prodDefault;S.tool=r.home;S.setupStep='done';
+    if(start==='ops'){S.usedPalette=true;}
+    S.thaoT=agoTime(70);S.logT=agoTime(8);S.idT=agoTime(12);if(start!=='dev')S.acts.push({t:S.thaoT,txt:'thao.ng (GitLab): approved MR notification !482, 1 of 2',env:''});S.acts.push({t:agoTime(95),txt:'Signed in (setup done earlier)',env:''});
+  }
+  render();
+}
+function role(){return ROLES[S.role]}
+function hasTool(t){return S.role&&role().tools.includes(t)}
+function prodOk(){return S.role==='ops'&&!!S.prodSession&&Date.now()<S.prodSession}
+function prodOnly(i){return i.env==='PROD'&&S.role!=='ops'}
+function prodUntil(){return S.prodSession?new Date(S.prodSession).toTimeString().slice(0,5):''}
+function prodLock(req){const it=S.items.find(x=>(x.repo+' '+x.tag)===req);if(it&&S.requested&&S.requested['item:'+it.id]&&S.role!=='ops')return `<div class="lock">🔒 Production is applied by Phuong (DevOps). Your request is tracked below.</div>`;return S.role==='ops'?`<div class="lock">🔒 PROD needs its own sign-in to Jenkins PROD, Argo PROD and the AWS prod role. Jig never reuses your nonprod session or tokens for production. <button class="btn sm" id="prod-signin" data-act="prod-signin">Sign in to PROD…</button></div>`:`<div class="lock">🔒 Production is applied by Phuong (DevOps) with a separate PROD sign-in. From this Mac you can read PROD and send a request. <button class="btn sm" data-act="req-prod" data-k="${req||''}">Copy request for Phuong</button></div>`}
+function canWriteEnv(env){return env!=='PROD'||prodOk()}
+function isDenied(i){return !!i.denied&&S.role!=='ops'}
+const ORG=[
+  {k:'jenkins',n:'Jenkins',np:'https://jenkins.nonprod.tooling.systematicfunctions.com',pr:'https://jenkins.prod.tooling.systematicfunctions.com'},
+  {k:'argo',n:'Argo CD',np:'https://argocd.int.nonprod.tooling.corp.example',pr:'https://argocd.int.prod.tooling.corp.example'},
+  {k:'gitlab',n:'GitLab',np:'https://gitlab.devops.systematicfunctions.com',pr:null},
+  {k:'aws',n:'AWS access portal',np:'https://identitycenter.amazonaws.com/ssoins-722335c2fecafee3',pr:null}];
+const ORG_DEF=JSON.parse(JSON.stringify(ORG));
+const ENV_CUM={SIT:'nonprod',UAT:'nonprod',PREPROD:'nonprod',PROD:'prod'};
+function host(u){return u?u.replace('https://',''):''}
+function epFor(k,env){const o=ORG.find(x=>x.k===k);if(ENV_CUM[env]!=='prod')return o.np;return o.prMode==='none'?null:o.prMode==='same'||!o.pr?o.np:o.pr}
+function agoTime(m){const d=new Date(Date.now()-m*60000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function now(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function log(txt,env){S.acts.unshift({t:now(),txt:(S.role?role().user+': ':'')+txt,env:env||''})}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+let live;function say(msg){if(!live){live=document.createElement('div');live.className='sr';live.setAttribute('aria-live','polite');document.body.appendChild(live)}live.textContent='';setTimeout(()=>live.textContent=msg,30)}
+let toastT;function toast(msg){document.querySelectorAll('.toast').forEach(e=>e.remove());const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),4200);say(msg)}
+
+// ===== Render =====
+const app=document.getElementById('app');
+function firstFocus(t){return t==='wait'?'.list input:not([disabled]), .list [data-act=open-item]':t==='matrix'?(S.secTab==='overview'||!S.secTab?'td.cell button':'.stab.on'):t==='builds'?'[data-act="env"][aria-pressed="true"]':t==='ssh'?(S.ssh.stage==='on'?'#ssh-in':'[data-act=ssh-open]'):'.content button'}
+function selOf(el){if(!el||el===document.body)return null;if(el.id)return '#'+CSS.escape(el.id);if(el.dataset&&el.dataset.act)return '[data-act="'+el.dataset.act+'"]'+(el.dataset.k?'[data-k="'+CSS.escape(el.dataset.k)+'"]':'');return null}
+function render(){
+  const fsel=selOf(document.activeElement),had=S._dlgOpen;
+  app.innerHTML=(S.setupStep!=='done')?renderSetupShell():renderShell();
+  renderOverlays();
+  const openObj=S.dialog||S.palette||null,open=!!openObj;let t=null;
+  if(open&&openObj!==S._dlgObj){S._opener=fsel;t=document.querySelector('.scrim #k-val')||document.querySelector('.scrim #c-envname')||document.querySelector('.scrim #c-env')||document.querySelector('.scrim #prod-signin')||document.querySelector('.scrim [autofocus]')||document.querySelector('.scrim #c-go:not([disabled])')||document.querySelector('.scrim input, .scrim button')}
+  else if(!open&&had&&S._afterDone){t=document.querySelector(S._afterDone);S._afterDone=null;S._opener=null}
+  else if(!open&&had&&S._opener){t=document.querySelector(S._opener);S._opener=null}
+  if(!t&&S._focusNext)t=document.querySelector(S._focusNext);
+  if(!t&&fsel&&!(open&&openObj!==S._dlgObj))t=document.querySelector(fsel);
+  if(t)t.focus();
+  S._focusNext=null;S._dlgOpen=open;S._dlgObj=openObj;
+  if(prodOk()&&prodMins()<=10&&!S._prodWarned){S._prodWarned=true;setTimeout(()=>toast('PROD session ends in '+prodMins()+' min. Press the PROD chip, or ⌘⇧P › Renew PROD session.'),50)}
+  if(!prodOk())S._prodWarned=false;
+  {const sa=document.getElementById('sel-all');if(sa){const l=selectable(),n=l.filter(i=>S.sel.has(i.id)).length;sa.indeterminate=n>0&&n<l.length}const fa=document.getElementById('fsel-all');if(fa){const n=S.fileSel?S.fileSel.size:0,t=document.querySelectorAll('[data-act=fsel]').length;fa.indeterminate=n>0&&n<t}}
+  if(S._scrollTo){const e=document.querySelector(S._scrollTo);if(e)e.scrollIntoView({block:'nearest'});S._scrollTo=null}
+}
+function renderSetupShell(){
+  return `<nav class="rail" aria-label="Tools"><button aria-current="page" title="Setup"><span class="ic">⚙︎</span>Setup</button></nav>
+  <div class="main"><div class="top"><h1>Welcome to Jig</h1><span class="grow"></span><span class="muted small">Step ${['welcome','role','steps'].indexOf(S.setupStep)+1} of 3</span></div>
+  <div class="content"><div class="setup">${S.setupStep==='welcome'?setupWelcome():S.setupStep==='role'?setupRole():setupSteps()}</div></div></div>`;
+}
+function setupWelcome(){
+  return `<div class="stack"><div><h2>Set up Jig in about 5 minutes</h2>
+  <p class="muted">Jig only talks to your company’s Jenkins, GitLab, Argo and AWS, with your own tokens. Nothing leaves this Mac.</p></div>
+  <div class="card stack"><h3>1. Your organization</h3>
+  ${S.org?`<p class="okmsg">${S.orgSource==='manual'?'✓ Saved by hand: '+esc(S.orgSummary):'✓ Imported <code>aeh.jigprofile</code>: Jenkins and Argo for <strong>nonprod and PROD</strong>, GitLab, AWS access portal, and 2 projects (ClassForMe, EduAI). No tokens inside.'}</p>`
+  :`<p class="muted small">Ask your DevOps for the organization file (<code>.jigprofile</code>). It fills in every address for you.</p>
+  <div class="row"><button class="btn primary" id="w-import" data-act="import">Import organization file…</button><button class="btn" data-act="manual">Enter addresses by hand</button></div>`}
+  ${S.manual&&!S.org?`<div class="stack small"><table><thead><tr><th>Service</th><th>Nonprod (SIT, UAT, PREPROD)</th><th>PROD</th></tr></thead><tbody>
+   ${[['jenkins','Jenkins','https://jenkins.nonprod.example.com','https://jenkins.prod.example.com'],['argo','Argo CD','https://argo.nonprod.example.com','https://argo.prod.example.com']].map(([k,n,a,b])=>{const m=(S.manualPr||{})[k]||'none';return `<tr><td>${n}</td><td><input type="url" id="mu-${k}" aria-label="${n} nonprod URL" placeholder="${a}" value="${esc((S.manualVals||{})[k]||'')}" style="min-width:0;width:100%">${(S.manualErr||{})[k]?`<div class="c-bad">${S.manualErr[k]}</div>`:''}</td><td><select id="mp-${k}" aria-label="${n} PROD" style="width:100%"><option value="none" ${m==='none'?'selected':''}>Not needed on this Mac</option><option value="same" ${m==='same'?'selected':''}>Same as nonprod</option><option value="sep" ${m==='sep'?'selected':''}>Separate address…</option></select>${m==='sep'?`<input type="url" id="mu-${k}-pr" aria-label="${n} PROD URL" placeholder="${b}" value="${esc((S.manualVals||{})[k+'-pr']||'')}" style="min-width:0;width:100%;margin-top:4px">${(S.manualErr||{})[k+'-pr']?`<div class="c-bad">${S.manualErr[k+'-pr']}</div>`:''}`:''}</td></tr>`}).join('')}
+   <tr><td>GitLab</td><td colspan="2"><input type="url" id="mu-gitlab" aria-label="GitLab URL" placeholder="https://gitlab.example.com" value="${esc((S.manualVals||{}).gitlab||'')}" style="min-width:0;width:100%">${(S.manualErr||{}).gitlab?`<div class="c-bad">${S.manualErr.gitlab}</div>`:''}</td></tr>
+   <tr><td>AWS access portal</td><td colspan="2"><input type="url" id="mu-aws" aria-label="AWS access portal URL" placeholder="https://xxx.awsapps.com/start" value="${esc((S.manualVals||{}).aws||'')}" style="min-width:0;width:100%">${(S.manualErr||{}).aws?`<div class="c-bad">${S.manualErr.aws}</div>`:''}<div class="muted">One portal; PROD uses a different account and role at PROD sign-in.</div></td></tr></tbody></table>
+   <p class="muted" style="margin:0">PROD: pick <strong>Not needed on this Mac</strong> if you don't work on PROD (developers usually don't), <strong>Same as nonprod</strong> if your org has one Jenkins or Argo for every env, or <strong>Separate address</strong>.</p><div><button class="btn primary" data-act="manual-save">Check and save</button></div></div>`:''}
+  </div>
+  <div class="row"><button class="btn primary" id="w-next" data-act="to-role" ${S.org?'':'disabled'}>Continue</button>${S.org?'':'<span class="muted small">Import or enter the addresses to continue.</span>'}</div></div>`;
+}
+function setupRole(){
+  return `<div class="stack"><div><h2>What do you mainly do?</h2><p class="muted">Jig turns on only the tools you need, so setup asks for less. This does not change your permissions: Jenkins, GitLab and AWS still decide what you can do. You can change this later in Setup.</p></div>
+  <div class="roles" role="radiogroup" aria-label="Your role">${Object.entries(ROLES).map(([k,r])=>`
+    <button class="role" role="radio" id="role-${k}" aria-checked="${S.role===k}" data-act="pick-role" data-k="${k}">
+      <strong>${r.name}</strong><span class="small">${r.desc}</span>
+      <ul>${r.gets.map(g=>`<li>${g}</li>`).join('')}</ul>
+      <span class="small muted">Setup asks for: ${r.steps.map(s=>STEPS[s].t).join(', ')}${r.steps.includes('tools')?'':'. SSH asks for its Mac tool the first time you open a host.'}</span>
+    </button>`).join('')}</div>
+  <div class="row"><button class="btn" data-act="to-welcome">Back</button><button class="btn primary" id="r-next" data-act="to-steps" ${S.role?'':'disabled'}>Continue</button></div></div>`;
+}
+function setupSteps(){
+  const r=role(),ks=r.steps,done=ks.filter(k=>S.steps[k]&&S.steps[k].st==='ok').length;
+  if(S.openStep==null){S.openStep=ks.find(k=>!S.steps[k]||S.steps[k].st!=='ok')||null}
+  return `<div class="stack"><div><h2>Connect your accounts</h2><p class="muted">Role: <strong>${r.name}</strong> · <button class="btn link" data-act="to-role">change</button>. Each step is checked live against the real service.</p>
+  <div class="row small"><div class="progress" style="flex:1" aria-hidden="true"><span style="width:${done/ks.length*100}%"></span></div><span>${done} of ${ks.length} ready</span></div></div>
+  <ol class="steps">${ks.map((k,i)=>stepHtml(k,i)).join('')}</ol>
+  <div class="row"><button class="btn primary" id="s-finish" data-act="finish">${done===ks.length?'Open Jig':'Open Jig with '+(ks.length-done)+' step'+(ks.length-done>1?'s':'')+' not ready'}</button>
+  ${done===ks.length?'':'<span class="muted small">Tools that need a missing step will say so and link back here.</span>'}</div></div>`;
+}
+function stepHtml(k,i){
+  const d=STEPS[k],s=(k==='gitlab'&&S.gitlabErr&&S.steps[k]?.st==='ok')?{st:'bad',msg:'GitLab rejected the token (401) at '+S.failSince+'. Create a new token and paste it here.'}:(S.steps[k]||{}),open=S.openStep===k;
+  const st=s.st==='ok'?`<span class="st okmsg">✓ Ready</span>`:s.st==='bad'?`<span class="st c-bad">✗ Not working</span>`:s.st==='skip'?`<span class="st c-warn">Skipped, not usable yet</span>`:s.st==='busy'?`<span class="st"><span class="spin"></span> Checking…</span>`:`<span class="st muted">Not started</span>`;
+  let body='';
+  if(open){
+    if(d.kind==='token')body=`<div class="row"><input type="password" id="in-${k}" placeholder="${d.ph}" aria-label="${d.t} token" value="${esc((S.tokVals||{})[k]||'')}"><button class="btn primary" data-act="check" data-k="${k}">Check</button></div><span class="small muted">${d.help}. <button class="btn link small" data-act="toast" data-k="Opens the ${d.t} token page in your browser">Open ${d.t} token page</button></span>`;
+    else if(d.kind==='sso')body=`<div class="row"><button class="btn primary" data-act="check" data-k="${k}">Sign in to ${d.t} in your browser</button></div>`;
+    else if(d.kind==='auto')body=`<div class="row"><button class="btn primary" data-act="check" data-k="${k}">Find tools on this Mac</button></div>`;
+    else body=`<div class="row"><input type="password" id="in-code" placeholder="At least 6 characters" aria-label="Confirmation code"><input type="password" id="in-code2" placeholder="Type it again" aria-label="Confirmation code again"><button class="btn primary" data-act="check" data-k="code">Save code</button></div><label class="small"><input type="checkbox" checked> Use Touch ID instead of the code when this Mac has it</label>`;
+    body=`<div class="body"><span class="small muted">${d.why}</span>${body}${s.st==='bad'?`<div class="err" role="alert">${esc(s.msg)}</div>`:''}<div><button class="btn link small" data-act="skip" data-k="${k}">Skip for now</button></div></div>`;
+  }
+  return `<li class="step ${open?'open':''}"><header><strong>${i+1}. ${d.t}</strong>${s.st==='ok'?`<span class="small muted">${esc(s.msg)}</span>`:''}${st}${!open?`<button class="btn sm" data-act="open-step" data-k="${k}">${s.st==='ok'?'Edit':'Set up'}</button>`:''}</header>${body}</li>`;
+}
+
+function renderShell(){
+  const r=role(),tools=r.tools;
+  const rail=tools.map(t=>`<button data-act="tool" data-k="${t}" aria-current="${S.tool===t?'page':'false'}" title="${TOOLS[t].title} (${TOOLS[t].key})" aria-label="${TOOLS[t].title}"><span class="ic">${TOOLS[t].ic}</span>${TOOLS[t].label}${t==='wait'?badge():t==='ssh'&&openSessions().length>1?`<span class="badge" title="Open sessions">${openSessions().length}</span>`:''}</button>`).join('')
+    +`<button class="push" data-act="palette" title="Find any action (⌘⇧P)" aria-label="Find any action"><span class="ic">⌕</span>Find<span class="kk">⌘⇧P</span></button>`
+    +`<button data-act="tool" data-k="setup" aria-current="${S.tool==='setup'?'page':'false'}" title="Setup (⌘,)" aria-label="Setup"><span class="ic">⚙︎</span>Setup</button>`;
+  const title=TOOLS[S.tool].title;
+  const showEnv=S.tool==='builds'||(S.tool==='matrix'&&['fetch','code','fill','push'].includes(S.secTab));
+  return `<nav class="rail" aria-label="Tools">${rail}</nav><div class="main">
+  <div class="top" style="position:relative">${S.tool==='ssh'&&(openSessions().length||S.ssh.host)?hostTabs():`<h1>${title}</h1>`}
+   ${!['wait','setup','ssh'].includes(S.tool)?`<div class="projects" role="group" aria-label="Project">${['ClassForMe','EduAI'].map(p=>`<button data-act="project" data-k="${p}" aria-pressed="${S.project===p}">${p}</button>`).join('')}</div>`:''}
+   <span class="grow"></span>${prodOk()?`<button class="chip ${prodMins()<=10?'high':'prod'}" style="border:0;cursor:pointer;padding:4px 10px" data-act="${prodMins()<=10?'prod-signin':'pop'}" data-k="conn" title="Separate PROD sign-in. Writes to PROD lock when it ends.${prodMins()<=10?' Press to renew.':''}">PROD · ${prodMins()} min${prodMins()<=10?' · renew ⌘⌥R':''}</button>`:''}${S.tool==='ssh'&&S.ssh.stage==='on'?'<button class="btn sm" data-act="ssh-claude" title="New Claude session in the Explorer folder">✻ Claude</button><button class="btn sm" data-act="ssh-session">Session ▾</button>':''}${dots()}
+   <button class="btn sm" data-act="activity" title="Activity (⌘⇧A)">Activity <kbd>⌘⇧A</kbd></button>
+   ${S.pop?popHtml():''}</div>
+  ${showEnv?envbar():''}
+  <div class="content" id="content">${S.tool==='wait'?viewWait():S.tool==='matrix'?viewMatrix():S.tool==='builds'?viewBuilds():S.tool==='ssh'?viewSsh():viewSetup()}</div></div>`;
+}
+function badge(){const n=waitingItems().filter(i=>!isDenied(i)&&!prodOnly(i)).length;return S.gitlabErr?'<span class="badge" title="Some sources could not be read">?</span>':n?`<span class="badge">${n}</span>`:''}
+function prodMins(){return S.prodSession?Math.max(0,Math.ceil((S.prodSession-Date.now())/60000)):0}
+function conns(){const st=k=>S.steps[k]?.st==='ok',r=[];
+  if(S.role==='ops'){r.push(['Jenkins PROD',prodOk()?'ok':'none',prodOk()?host(epFor('jenkins','PROD'))+' · in PROD session':'Signs in with the PROD session']);r.push(['Argo PROD',prodOk()?'ok':'none',prodOk()?host(epFor('argo','PROD'))+' · in PROD session':'Signs in with the PROD session'])}
+  if(S.role==='lead')r.push(['Jenkins PROD','ok','read only · '+host(epFor('jenkins','PROD'))]);
+  if(S.role==='ops')r.push(['PROD session',prodOk()?(prodMins()<=10?'warn':'ok'):'none',prodOk()?'Signed in until '+prodUntil()+' ('+prodMins()+' min left)':'Not signed in (separate sign-in, 1 h)']);
+  r.push(['Jenkins nonprod',st('jenkins')?'ok':'bad',st('jenkins')?'Working · checked '+S.lastCheck:'Not set up']);
+  r.push(['GitLab',S.gitlabErr?'bad':st('gitlab')?'ok':'bad',S.gitlabErr?'Token rejected (401) since '+S.failSince:st('gitlab')?'Working · checked '+S.lastCheck:'Not set up']);
+  if(role().steps.includes('aws'))r.push(['AWS',st('aws')?(S.awsRenewed?'ok':'warn'):'bad',st('aws')?(S.awsRenewed?'Working · SSO until tomorrow 14:00':'SSO expires in 23 h'):'Not set up']);
+  if(role().steps.includes('argo'))r.push(['Argo nonprod',st('argo')?'ok':'bad',st('argo')?'Working · session 24 h':'Not set up']);
+  return r}
+function dots(){const r=conns().filter(x=>x[1]!=='none'&&x[0]!=='PROD session'&&!/PROD$/.test(x[0])),bad=r.filter(x=>x[1]==='bad'),warn=r.filter(x=>x[1]==='warn');const c=bad.length?'bad':warn.length?'warn':'ok';
+  const label=bad.length?bad.map(x=>x[0]).join(', ')+' not working':warn.length?warn[0][0]+': '+warn[0][2]:'All connected';
+  return `<button class="conn ${c}" data-act="pop" data-k="conn" aria-haspopup="dialog" aria-label="Connections: ${label}"><i></i><span class="muted">Connections:</span> ${label}</button>`}
+function popHtml(){const r=conns();
+  return `<div class="pop" role="dialog" aria-label="Connections"><strong>Connections</strong><div class="stack" style="gap:8px;margin:10px 0">${r.map(([n,c,t])=>`<div class="row" style="gap:6px"><span class="conn ${c}" style="border:0;padding:0"><i></i></span><strong>${n}</strong><span class="muted">${t}</span>${c==='warn'?(n==='PROD session'?'<button class="btn sm" data-act="prod-signin">Renew</button>':'<button class="btn sm" data-act="renew">Renew</button>'):''}${c==='none'&&n==='PROD session'?'<button class="btn sm" data-act="prod-signin">Sign in…</button>':''}${c==='bad'?`<button class="btn sm" data-act="fix-conn" data-k="${n.toLowerCase()}">Fix in Setup</button>`:''}</div>`).join('')}</div><p class="muted" style="margin:0">Checked at most every 5 minutes, never while Jig is hidden.</p><div style="text-align:right"><button class="btn link small" data-act="pop-close">Close</button></div></div>`}
+function envbar(){
+  const prod=S.env==='PROD';
+  return `<div class="envbar ${prod?'prod':''}" role="group" aria-label="Environment"><span class="small">Environment</span><div class="envs">${ENVS.map(e=>`<button data-act="env" data-k="${e}" aria-pressed="${S.env===e}">${e}</button>`).join('')}</div>
+  ${prod?(prodOk()?'<strong>You are working on PRODUCTION</strong>':'<strong>Viewing PRODUCTION · read only</strong>'):''}</div>`;
+}
+
+// --- Waiting on me ---
+function waitingItems(){
+  if(S.emptyAll)return [];
+  const jk=S.steps.jenkins?.st==='ok',gl=S.steps.gitlab?.st==='ok'&&!S.gitlabErr;
+  return S.items.filter(i=>!i.done&&(i.kind==='mr'?gl:jk));
+}
+function viewWait(){
+  const its=waitingItems();
+  let h=`<p class="muted small" style="margin-top:0">${S.gitlabErr?'At least ':''}${waitingItems().length} waiting, ${waitingItems().filter(i=>!isDenied(i)&&!prodOnly(i)).length} yours to approve · all projects. Jenkins read ${S.lastCheck}${S.gitlabErr?' · GitLab failing since '+S.failSince:' · GitLab read '+S.lastCheck} · <button class="btn link small" data-act="refresh">Refresh</button></p>`;
+  if(S.gitlabErr)h+=`<div class="err" role="alert" style="margin-bottom:12px">GitLab could not be read (token rejected, 401). Merge requests may be missing below. Last successful read ${S.failSince}.&nbsp;<button class="btn sm" data-act="fix-conn" data-k="gitlab">Fix GitLab in Setup</button></div>`;
+  if(!its.length){
+    if(S.steps.jenkins?.st!=='ok')return h+`<div class="empty"><h3>Jenkins is not set up</h3><p class="muted">Builds waiting for approval can’t be read until you add your Jenkins token.</p><button class="btn primary" data-act="tool" data-k="setup">Finish Jenkins in Setup</button></div>`;
+    return h+`<div class="empty"><h3>Nothing is waiting for you</h3><p class="muted">Jenkins${S.gitlabErr?'':' and GitLab'} were read at ${S.lastCheck}. New items show up here and on the Dock icon.</p><button class="btn" data-act="refresh">Check again</button></div>`;
+  }
+  const selable=selectable(),nSel=selable.filter(i=>S.sel.has(i.id)).length;
+  h+=`<div class="row small" style="padding:6px 14px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--surface-2)"><label class="row"><input type="checkbox" id="sel-all" data-act="sel-all" ${selable.length&&nSel===selable.length?'checked':''} ${selable.length?'':'disabled'}> Select all you can approve (${selable.length})</label><span class="muted">${S.sel.size?S.sel.size+' selected · ':''}PROD, items with a secret missing on the target env, and items Jenkins won’t let you approve are picked one by one · max 20 · <kbd>⌘A</kbd> select · <kbd>⌘↵</kbd> approve</span></div>`;
+  h+=`<div class="list" role="list" style="border-top-left-radius:0;border-top-right-radius:0">${its.map(itemHtml).join('')}</div>`;
+  const sel=[...S.sel].map(id=>S.items.find(i=>i.id===id)).filter(Boolean);
+  if(sel.length){const envs=[...new Set(sel.map(i=>i.env||'MR'))];
+    h+=`<div class="batch" role="region" aria-label="Selection"><strong>${sel.length} selected</strong><span class="muted small">${envs.join(', ')}</span><span style="flex:1"></span><button class="btn" data-act="clear-sel">Clear</button><button class="btn primary" id="b-batch" data-act="batch">${batchLabel(sel)} <kbd>⌘↵</kbd></button></div>`}
+  return h;
+}
+function reqKeys(i){return ['item:'+i.id,i.repo+i.env]}
+function reqBlock(i){const k=reqKeys(i).find(x=>S.requested&&S.requested[x]);if(!k)return '';const id=S.requested[k].split(' · ')[0],dn=(S.reqDone||{})[k];return `<div class="hint" style="border-radius:6px" role="status">${dn?id+' '+(dn==='done'?'done by Phuong':'aborted by Phuong'):reqLabel(k)}${dn?'':(S.reqSent&&S.reqSent[k]?` <button class="btn sm" data-act="req-done" data-k="${k}|done">Mark Done</button> <button class="btn sm" data-act="req-done" data-k="${k}|abort">Mark Abort</button>`:` <button class="btn sm" data-act="req-sent" data-k="${k}">I sent it</button>`)}</div>`}
+function secretGap(i){const m=S.matrix[i.repo];return i.kind==='build'&&!!(m&&m[i.env]&&m[i.env].bad)}
+function selectable(){return waitingItems().filter(i=>!isDenied(i)&&!prodOnly(i)&&i.env!=='PROD'&&!secretGap(i)).slice(0,20)}
+function batchLabel(sel){const b=sel.filter(i=>i.kind==='build').length,m=sel.length-b;const p=[];if(b)p.push(`${b} build${b>1?'s':''}`);if(m)p.push(`${m} MR${m>1?'s':''}`);return 'Approve '+p.join(' and ')}
+function itemHtml(i){
+  const envChip=i.env?`<span class="chip ${i.env==='PROD'?'prod':i.env!=='SIT'?'high':''}">${i.env}</span>`:'<span class="chip">Merge request</span>';
+  return `<div class="item" role="listitem"><input type="checkbox" aria-label="Select ${esc(i.repo)} ${esc(i.tag)}" data-act="sel" data-k="${i.id}" ${S.sel.has(i.id)?'checked':''} ${isDenied(i)?'disabled title="Jenkins does not list you as an approver for this job"':prodOnly(i)?'disabled title="Production is applied by Phuong"':''}>
+  <div><div class="t">${envChip} ${esc(i.repo)} <span class="mono">${esc(i.tag)}</span> ${i.title?'· '+esc(i.title):''}</div>
+  <div class="meta"><span>${i.project}</span><span>${i.kind==='build'?'started by':'by'} ${i.by}${i.by===role().user?' (you started this)':''}</span><span>waiting ${i.wait}</span>${secretGap(i)?`<span class="c-bad">❌ secret missing on ${i.env}</span>`:''}${(()=>{const k=reqKeys(i).find(x=>S.requested&&S.requested[x]&&x!=='item:'+i.id);if(!k)return '';const dn=(S.reqDone||{})[k];return `<span class="c-warn">${dn?S.requested[k].split(' · ')[0]+' '+(dn==='done'?'done':'aborted'):reqLabel(k)}</span>`})()}${S.requested&&S.requested['item:'+i.id]?`<span class="c-warn">${(S.reqDone||{})['item:'+i.id]?S.requested['item:'+i.id].split(' · ')[0]+' '+((S.reqDone||{})['item:'+i.id]==='done'?'done':'aborted'):reqLabel('item:'+i.id)}</span>${S.reqSent&&S.reqSent['item:'+i.id]?'':`<button class="btn link small" data-act="req-sent" data-k="item:${i.id}">I sent it</button>`}`:''}<span>${esc(i.gate)}</span>${prodOnly(i)?'<span class="muted">PROD: applied by Phuong with a separate sign-in</span>':''}${isDenied(i)?'<span class="c-bad">Not yours to approve: Jenkins does not list you</span>':''}</div></div>
+  <button class="btn sm" data-act="open-item" data-k="${i.id}">Review…</button></div>`;
+}
+
+// --- Config matrix ---
+const KEYOF={'order-fulfilment':['ORD_PII_ENCRYPTION_KEY','pii.go:44'],identity:['IDN_OTP_HMAC_KEY','otp.go:31']};
+function unp(){return Object.values(S.fileChanges).reduce((a,x)=>a+x.length,0)}
+function cellTxt(c,sv,e){if(c.bad&&S.requested&&S.requested[sv+e])return['c-warn','❌ 1 · '+reqLabel(sv+e)];if(c.pending&&!c.bad&&!c.warn)return['c-warn','⏳ pushed · deploy to load'];if(c.unk&&!c.bad&&!c.warn)return['c-none','◌ set · not checked'];if(c.bad&&sv&&KEYOF[sv]&&inFile(e,KEYOF[sv][0]))return['c-warn','❌ '+c.bad+' · fixed in Mac file, not pushed'];if(c.bad&&c.rule)return['c-bad','⛔ breaks a rule'];const ex=(c.loaded?' · loaded since '+c.loaded:'')+(c.ign?' · '+c.ign+' ignored':'');if(c.none)return['c-none','— not checked ('+c.none+')'];if(c.bad)return['c-bad','❌ '+c.bad+' to fix'+(c.warn?', ⚠ '+c.warn:'')];if(c.pending)return['c-warn','✓ key added · deploy to load'+(c.warn?', ⚠ '+c.warn:'')];if(c.warn)return['c-warn','⚠ '+c.warn+' to review'+ex];return['c-ok','✓ OK'+ex]}
+const SEC_TABS=[['overview','Overview'],['fetch','Fetch'],['code','Compare with code'],['envs','Compare environments'],['fill','Fill secrets'],['push','Push to AWS'],['files','Secret files']];
+function canSecretWrite(e){return S.role!=='lead'&&canWriteEnv(e)}
+function lockTxt(){return S.role==='lead'?'Release approvers can only read secrets.':S.role==='ops'?'PROD needs its own sign-in. <button class="btn sm" data-act="prod-signin">Sign in to PROD…</button>':'Production is applied by Phuong (DevOps) with a separate PROD sign-in.'}
+function viewMatrix(){
+  const t=S.secTab||'overview';
+  const tabs=`<div class="row" role="tablist" aria-label="Secrets" style="gap:2px;margin:-8px 0 16px;border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto">${SEC_TABS.map(([k,l])=>`<button role="tab" class="stab ${t===k?'on':''}" aria-selected="${t===k}" data-act="sectab" data-k="${k}">${l}${k==='push'&&unp()?` <span class="chip high">${unp()} not pushed</span>`:''}</button>`).join('')}</div>`;
+  const ro=S.role==='lead'?'<p class="lock" style="margin:0 0 12px">🔒 Read only. Release approvers can look at secrets but not change them. Ask the service owner or DevOps to fix what you find.</p>':'';
+  if(S.steps.aws?.st!=='ok')return tabs+viewOverview();
+  if(ro)return tabs+ro+(t==='overview'?viewOverview():t==='fetch'?viewFetch():t==='code'?viewCode():t==='envs'?viewEnvs():t==='fill'?viewFill():t==='push'?viewPush():viewFiles());
+  return tabs+(t==='overview'?viewOverview():t==='fetch'?viewFetch():t==='code'?viewCode():t==='envs'?viewEnvs():t==='fill'?viewFill():t==='push'?viewPush():viewFiles());
+}
+function pendingBanner(e){const n=(S.fileChanges[e]||[]).length;return n&&S.secTab!=='push'?`<div class="hint" style="border-radius:8px;margin-bottom:12px" role="note">${n} field${n>1?'s':''} saved to the ${e} file on this Mac, not in AWS yet. <button class="btn sm primary" data-act="sectab" data-k="push">Go to Push to AWS</button> <button class="btn sm" data-act="discard-file" data-k="${e}">Discard</button></div>`:''}
+function viewFetch(){const e=S.env,f=S.fetched[e];
+  return `<div class="stack" style="max-width:720px">${pendingBanner(e)}<p class="muted small" style="margin:0">Downloads the ${e} secrets of ${S.project} from AWS into <code>aws_secrets_${e.toLowerCase()}.json</code> on this Mac. The old file is kept as a backup.</p>
+  <div class="card stack"><div class="row small"><span>Profile</span><code>cfm-${e.toLowerCase()}</code><span class="muted">from AWS SSO</span></div>
+  ${f?`<p class="okmsg small" style="margin:0">✓ Fetched today ${f} · 5 services · 63 fields</p>`:'<p class="small muted" style="margin:0">Last fetched Nov 18 13:40.</p>'}
+  <div><button class="btn primary" data-act="fetch-open">Fetch ${e}…</button></div>${e==='PROD'?'<p class="small muted" style="margin:0">PROD: you type the environment name every time. The confirmation code (Touch ID or code) is remembered for 4 hours.</p>':''}</div></div>`}
+const BN={SIT:812,UAT:806,PREPROD:799,PROD:799},PEND={UAT:'v1.14.0-rc3',PROD:'eduai-api v2.3.1'};
+function viewCode(){const e=S.env,mode=PEND[e]||S.codeMode!=='pending'?(S.codeMode||'main'):'main',r=S.codeRes[e+mode],ml=mode==='main'?'main':mode==='pending'?'build waiting for approval ('+PEND[e]+')':'build #'+BN[e]+' running on '+e+(e==='PROD'?' (uses preprod build)':'');
+  const ctl=`${pendingBanner(e)}<div class="row" style="margin-bottom:12px"><span class="small">Code</span><select id="code-mode" aria-label="Code to compare"><option value="main" ${mode==='main'?'selected':''}>main</option><option value="build" ${mode==='build'?'selected':''}>Build running on ${e}: #${BN[e]} · ${ver('ClassForMe','order-fulfilment',e==='PROD'?'PREPROD':e)}${e==='PROD'?' (uses preprod build)':''}</option>${PEND[e]?`<option value="pending" ${mode==='pending'?'selected':''}>Build waiting for approval to ${e}: ${PEND[e]}</option>`:''}</select><button class="btn primary" data-act="code-run">Compare</button></div>`;
+  if(!r)return ctl+`<div class="empty"><h3>${e} has not been compared with ${ml} yet</h3><p class="muted">Compares every env var the code reads with the ${e} secret file. Values are never shown.</p><button class="btn primary" data-act="code-run">Compare ${e} with ${ml}</button></div>`;
+  const nb=sv=>mode==='build'&&e!=='SIT'&&sv==='order-fulfilment';
+  const rows=SERVICES.map(sv=>{const c=S.matrix[sv][e];return [sv,nb(sv)?0:(c.bad||0),c.warn||0,!nb(sv)&&sv==='order-fulfilment'&&c.bad?1:0]});
+  const sum=i=>rows.reduce((a,x)=>a+x[i],0);
+  return ctl+`<p class="small" style="margin:0 0 10px"><strong>vs ${ml}</strong> · aws_secrets_${e.toLowerCase()}.json · compared ${r} · ${mode==='build'?'commits up to 2026-11-12':'commits 2026-11-10 to 2026-11-17'}</p>${mode==='build'&&e!=='SIT'&&S.matrix['order-fulfilment'][e].bad?`<p class="small muted" style="margin:0 0 10px">ORD_PII_ENCRYPTION_KEY is not read by build #${BN[e]} (MR !471 came after it), so it is not counted. It becomes must fix when v1.14.0-rc3 goes to ${e}.</p>`:''}
+  <div class="row" style="gap:10px;margin-bottom:12px">${[['Must fix',sum(1),'c-bad'],['Review',sum(2),'c-warn'],['Fields not set, code has no default',sum(3),'c-warn'],['Services',SERVICES.length,'']].map(x=>`<div class="card" style="padding:10px 14px"><div class="small muted">${x[0]}</div><div class="${x[1]?x[2]:''}" style="font-size:18px;font-weight:600">${x[1]}</div></div>`).join('')}</div>
+  <table><thead><tr><th>Service</th><th>Commit</th><th>Must fix</th><th>Review</th><th>No default</th><th></th></tr></thead><tbody>${rows.map(([sv,b,w,n])=>`<tr><td class="mono">${sv}</td><td class="mono small">${mode==='build'?'5c2d9e1 · 2026-11-12':'a91f3c2 · 2026-11-17'}</td><td class="${b?'c-bad':''}">${b}</td><td class="${w?'c-warn':''}">${w}</td><td>${n}</td><td style="text-align:right">${b||w?`<button class="btn sm" data-act="code-detail" data-k="${sv}">Details</button>`:''}</td></tr>`).join('')}</tbody></table>
+  ${S.codeDetail?findingsHtml(S.codeDetail,e):''}`}
+function envDiff(f,t){const r=[],of=S.matrix['order-fulfilment'],has=e=>!of[e].bad,n=S.matrix.notification;
+  if(f!==t&&has(f)!==has(t))r.push(['order-fulfilment','ORD_PII_ENCRYPTION_KEY','missing in '+(has(f)?t:f),'secret',has(f)?t:f]);
+  if(f!==t&&!!n[f].warn!==!!n[t].warn)r.push(['notification','NOTI_SMTP_TIMEOUT','"30" in '+(n[f].warn?f:t)+', "30s" in '+(n[f].warn?t:f),'plain',n[f].warn?f:t]);
+  if(f!==t&&f!=='SIT'&&t!=='SIT')r.push(['identity','IDN_OTP_HMAC_KEY','same value in '+f+' and '+t+' (secret field, should differ)','info',null]);
+  return r}
+function inFile(e,f){return (S.fileChanges[e]||[]).some(x=>x[1]===f)}
+function viewEnvs(){const f=S.envFrom||'UAT',t=S.envTo||'PREPROD',res=S.envRun&&S.envRun[f+t]?envDiff(f,t):null;
+  const sel=(id,v,l)=>`<select id="${id}" aria-label="${l}">${ENVS.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+  return `${pendingBanner(t)}<div class="row" style="margin-bottom:12px"><span class="small">From</span>${sel('env-from',f,'From')}<span class="small">To</span>${sel('env-to',t,'To')}<button class="btn primary" data-act="env-run">Compare</button></div>${t==='PROD'||f==='PROD'?'<div class="envbar prod" style="margin:0 0 12px;border-radius:6px"><strong>Includes PRODUCTION</strong></div>':''}
+  ${!res?'<p class="muted">Compares field names between two environments. Values are never sent to this page.</p>':`<p class="small" style="margin:0 0 8px">Differences ${f} ↔ ${t} · ${res.length} found · checked against the current files and AWS, ${S.envRun[f+t]}</p><table><thead><tr><th>Service</th><th>Field</th><th>Difference</th><th></th></tr></thead><tbody>${res.map((x,i)=>`<tr><td class="mono">${x[0]}</td><td class="mono">${x[1]}</td><td>${x[2]}</td><td style="text-align:right">${x[3]==='info'?'<span class="small muted">review with DevOps</span>':inFile(x[4],x[1])?'<span class="okmsg small">✓ in the '+x[4]+' file, not pushed</span>':x[3]==='secret'?`<button class="btn sm" data-act="add-key" data-k="${x[0]}|${x[4]}" ${canSecretWrite(x[4])?'':'disabled'} title="Secret values are never copied between environments">Set value and push to ${x[4]}…</button> <span class="small muted">secret: not copied</span>`:`<button class="btn sm" data-act="env-add" data-k="${i}" ${canSecretWrite(x[4])?'':'disabled'}>Copy to ${x[4]} file…</button>`}</td></tr>`).join('')}</tbody></table>${canSecretWrite(t)?'':`<p class="lock" style="margin-top:12px">🔒 ${lockTxt()}</p>`}`}`}
+const FILL={'order-fulfilment':[['ORD_PII_ENCRYPTION_KEY','need','Read by code, not in the file'],['ORD_RETRY_MAX','empty','In the file'],['ORD_DB_URL','set','In the file'],['ORD_LOG_LEVEL','default','Read by code, not in the file']],notification:[['NOTI_SMTP_TIMEOUT','set','In the file'],['NOTI_SES_REGION','set','In the file']],identity:[['IDN_OTP_HMAC_KEY','set','In the file']]};
+function fillState(sv,f,e,st0){const c=S.matrix[sv][e];
+  if(f==='ORD_PII_ENCRYPTION_KEY')return c.bad&&!(S.fileChanges[e]||[]).some(x=>x[1]===f)?'need':'set';
+  if(f==='IDN_OTP_HMAC_KEY')return c.bad&&!(S.fileChanges[e]||[]).some(x=>x[1]===f)?'short':'set';
+  if(f==='ORD_RETRY_MAX')return c.warn&&e==='SIT'?'empty':'set';return st0}
+function parseBulk(txt){txt=(txt||'').trim();if(!txt)return {err:'Paste a JSON object or KEY=value lines.'};
+  if(txt.startsWith('{')){let o;try{o=JSON.parse(txt)}catch(e){return {err:'This is not valid JSON: '+e.message.replace(/ in JSON.*$/,'')+'. Nothing was filled.'}}
+    if(Array.isArray(o)||typeof o!=='object')return {err:'Expected a JSON object like {"KEY": "value"}.'};
+    const nested=Object.keys(o).filter(k=>o[k]!==null&&typeof o[k]==='object');if(nested.length)return {err:'Nested values are not supported ('+nested.join(', ')+'). Use a flat object {"KEY": "value"}.'};
+    return {pairs:Object.entries(o).map(([k,v])=>[k,v==null?'':String(v)])}}
+  const pairs=[],bad=[];txt.split(/\r?\n/).forEach((l,i)=>{l=l.trim();if(!l||l.startsWith('#'))return;const m=l.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);if(!m){bad.push(i+1);return}pairs.push([m[1],m[2].replace(/^(['"])(.*)\1$/,'$2')])});
+  if(bad.length)return {err:'Lines '+bad.join(', ')+' are not KEY=value. Nothing was filled.'};return {pairs}}
+function bulkPlan(sv,e,pairs,over){const fs=FILL[sv]||[],dr=S.fillDraft[e]||{};
+  return pairs.map(([k,v])=>{const f=fs.find(x=>x[0]===k);const b=new TextEncoder().encode(v).length;
+    if(!f)return [k,b,'skip','not read by the code'];
+    if(!v)return [k,b,'skip','empty value'];
+    if(/ORD_PII_ENCRYPTION_KEY|IDN_OTP_HMAC_KEY/.test(k)&&b<32)return [k,b,'block','breaks a rule: '+b+' of 32 bytes'];
+    const st=fillState(sv,k,e,f[1]);
+    if(st==='set'&&!over)return [k,b,'skip','already has a value (tick Overwrite to replace)'];
+    return [k,b,'fill',st==='set'?'overwrite':st==='short'?'replace a value that is too short':st==='empty'?'fill an empty field':'fill a missing field']})}
+function viewFill(){const e=S.env,flt=S.fillF||'needs',w=canSecretWrite(e),dr=S.fillDraft[e]||{};
+  const chips={short:'<span class="chip bad">too short: 24 of 32 bytes</span>',need:'<span class="chip bad">code needs, no default</span>',empty:'<span class="chip high">empty</span>',default:'<span class="chip">has a code default</span>',set:''};
+  const keep=st=>flt==='all'||(flt==='needs'&&(st==='need'||st==='short'))||(flt==='empty'&&st==='empty')||(flt==='default'&&st==='default');
+  const head=`${pendingBanner(e)}<div class="row" style="margin-bottom:10px"><button class="btn" id="paste-open" data-act="paste-open" ${w?'':'disabled'} title="Fill many fields at once from JSON or .env lines">Paste JSON…</button><span class="small muted">Have the values as JSON or <code>KEY=value</code> lines? Paste them, check the preview, then save and push as usual.</span></div><div class="row small" style="margin-bottom:10px" role="radiogroup" aria-label="Show"><span>Show</span>${[['needs','Fields the code needs'],['empty','Empty fields only'],['default','Has a code default'],['all','All fields']].map(([k,l])=>`<label class="row"><input type="radio" name="ff" data-act="fill-f" data-k="${k}" ${flt===k?'checked':''}> ${l}</label>`).join('')}</div><p class="small muted" style="margin:0 0 10px">File <code>aws_secrets_${e.toLowerCase()}.json</code> on this Mac · tags from Compare vs main, ${S.lastCompare||S.codeRes[e+'main']||'not compared'}</p>`;
+  const cards=Object.entries(FILL).map(([sv,fs])=>{const all=fs.map(([f,st0,g])=>[f,fillState(sv,f,e,st0),g]),list=all.filter(x=>keep(x[1])),n=all.filter(x=>x[1]==='need'||x[1]==='short').length;if(!list.length)return '';
+    return `<div class="card stack" style="margin-bottom:10px"><div class="row"><strong class="mono">${sv}</strong>${n?`<span class="chip bad">${n} need a value</span>`:''}</div>${list.map(([f,st,g])=>`<div class="row"><span class="mono" style="min-width:260px">${f}</span>${chips[st]}<span class="small muted">${g}</span><span style="flex:1"></span>${st==='need'||st==='empty'||st==='short'||dr[sv+'|'+f]?`<input type="password" id="fill-${sv}-${f}" data-fill="${sv}|${f}" aria-label="Value for ${f}" placeholder="value" value="${esc(dr[sv+'|'+f]||'')}" ${w?'':'disabled'} style="min-width:220px">`:'<span class="small muted">set</span>'}</div>`).join('')}</div>`}).join('');
+  const nd=Object.values(dr).filter(v=>v).length;
+  return head+(cards||`<div class="empty"><h3>Nothing to fill on ${e}</h3><p class="muted">Every field the code needs has a value in the file.</p><button class="btn" data-act="fill-all">Show all fields</button></div>`)+`<div class="row"><button class="btn primary" id="fill-save" data-act="fill-save" ${nd&&w?'':'disabled'}>Save ${nd} field${nd===1?'':'s'} to file</button>${w?'':`<span class="lock">🔒 ${lockTxt()}</span>`}</div>`}
+function viewPush(){const e=S.env,ch=S.fileChanges[e]||[],w=canSecretWrite(e);
+  return `<div class="stack" style="max-width:760px"><p class="small muted" style="margin:0">Compares <code>aws_secrets_${e.toLowerCase()}.json</code> on this Mac with AWS ${e}, then writes only what changed. Values are not shown.</p>
+  <div class="row"><button class="btn" data-act="toast" data-k="Compared with AWS ${e}: ${ch.length} change(s) to write">Compare with AWS</button><span class="small">Profile <code>cfm-${e.toLowerCase()}</code></span></div>
+  <div class="card"><h3>Changes to write</h3>${ch.length?`<ul class="commits">${ch.map(c=>`<li><span class="mono">${c[0]}</span><span class="mono">${c[1]}</span><span class="muted" style="margin-left:auto">${c[2]||'add'}</span></li>`).join('')}</ul>`:`<p class="muted small" style="margin:0">No changes. The file matches AWS ${e}.</p>`}</div>
+  <div class="row"><button class="btn ${e==='PROD'?'danger':'primary'}" data-act="push-open" ${ch.length&&w?'':'disabled'}>Push ${ch.length} field${ch.length===1?'':'s'} to AWS ${e}…</button>${w?'':`<span class="lock">🔒 ${lockTxt()}</span>`}</div></div>`}
+function viewFiles(){const fl=[['aws_secrets_sit.json','SIT'],['aws_secrets_uat.json','UAT'],['aws_secrets_preprod.json','PREPROD'],['aws_secrets_prod.json','PROD'],['aws_secrets_sit.backup-2026-11-19-1402.json',''],...Object.keys(S.fetched).map(e=>['aws_secrets_'+e.toLowerCase()+'.backup-today-'+S.fetched[e].replace(':','')+'.json',''])];
+  return `<p class="small muted" style="margin-top:0">Files on the Mac. Values stay here.</p><div class="row small" style="padding:6px 14px"><label class="row"><input type="checkbox" id="fsel-all" data-act="fsel-all" ${S.fileSel&&S.fileSel.size===fl.length?'checked':''}> Select all (${fl.length})</label><span class="muted">${S.fileSel&&S.fileSel.size?S.fileSel.size+' selected':''}</span></div><div class="list">${fl.map(([f,e])=>`<div class="item" style="grid-template-columns:28px 1fr"><input type="checkbox" aria-label="Select ${f}" data-act="fsel" data-k="${f}" ${S.fileSel&&S.fileSel.has(f)?'checked':''}><div><div class="t mono">${f}</div><div class="meta"><span>${e?(S.pushedAt&&S.pushedAt[e]?'pushed to AWS today '+S.pushedAt[e]+' · file matches AWS':'fetched '+(S.fetched[e]?'today '+S.fetched[e]:'Nov 18 13:40')+((S.fileChanges[e]||[]).length?' · '+S.fileChanges[e].length+' change(s) not pushed':'')):(f.includes('today')?'backup kept before today’s fetch':'backup kept before a push, Nov 19 14:02')}</span></div></div></div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="btn" data-act="files-compare">Compare selected files</button></div>`}
+function reqLabel(key){const r=S.requested&&S.requested[key];if(!r)return '';const id=r.split(' · ')[0];return S.reqSent&&S.reqSent[key]?'request sent '+id+' · waiting for Phuong':'copied '+id+', not sent yet'}
+function reqMd(d){return `**${d.id} · ${d.env} request** from ${role().user}\n- What: ${d.what}\n- Service / env: ${d.service||'—'} / ${d.env}${d.secretPath?'\n- Secret: '+d.secretPath:''}${d.keys&&d.keys!=='—'?'\n- Keys: '+d.keys+' (names only, no values)':''}\n- Why: ${(d.why||'').trim()||'(write why above)'}\n- Evidence: ${d.evidence.join('; ')}\n- Wanted by: ${d.when}\nReply with ${d.id} Done / Abort + note.`}
+function openReq(o){const key=o.cell||o.what;const id=S.reqIds[key]||(S.reqIds[key]='REQ-'+(1000+Math.floor(Math.random()*9000)));S.reqWhy=S.reqWhy||{};S.dialog=Object.assign({type:'req',id,why:S.reqWhy[id]||'',when:o.env==='PROD'?'Today':'This week'},o)}
+function openSimple(o){S.dialog=Object.assign({type:'simple'},o)}
+const SIMPLE={
+  fetch:d=>{S.fetched[d.env]=now();log('Fetched '+d.env+' secrets to this Mac',d.env);toast('Fetched '+d.env+': 5 services, 63 fields. Old file kept as backup.')},
+  envadd:d=>{(S.fileChanges[d.env]=S.fileChanges[d.env]||[]).push([d.sv,d.field,'change']);log('Copied '+d.field+' into the '+d.env+' file',d.env);toast('Added to aws_secrets_'+d.env.toLowerCase()+'.json. Push to AWS to apply.')},
+  fillsave:d=>{const dr=S.fillDraft[d.env]||{};Object.entries(dr).filter(x=>x[1]).forEach(([k])=>{const [sv,f]=k.split('|'),c=S.matrix[sv][d.env];(S.fileChanges[d.env]=S.fileChanges[d.env]||[]).push([sv,f,f==='ORD_PII_ENCRYPTION_KEY'&&c.bad?'add':'change'])});S.fillDraft[d.env]={};log('Saved '+d.n+' field(s) to the '+d.env+' file',d.env);toast('Saved to aws_secrets_'+d.env.toLowerCase()+'.json on this Mac. Push to AWS to apply.');S._focusNext='[data-act="sectab"][data-k="push"]'},
+  push:d=>{const ch=S.fileChanges[d.env]||[];ch.forEach(([sv,f])=>{const c=S.matrix[sv]&&S.matrix[sv][d.env];if(c&&f==='ORD_PII_ENCRYPTION_KEY'){delete c.bad;if(!c.warn)c.ok=1;c.pending=true}if(c&&f==='ORD_RETRY_MAX'&&d.env==='SIT'){delete c.warn;if(!c.bad)c.ok=1}if(c&&f==='NOTI_SMTP_TIMEOUT'){delete c.warn;if(!c.bad)c.ok=1}if(c&&f==='IDN_OTP_HMAC_KEY'){delete c.bad;delete c.rule;if(!c.warn)c.ok=1;c.pending=true}});S.lastCompare=now();
+    S.pushedAt=S.pushedAt||{};S.pushedAt[d.env]=now();log('Pushed '+ch.length+' field(s) to AWS '+d.env,d.env);S.fileChanges[d.env]=[];toast('Pushed to AWS '+d.env+'. Services read it after the next deploy.');const tk=ch.find(x=>x[1]==='ORD_PII_ENCRYPTION_KEY'||x[1]==='IDN_OTP_HMAC_KEY');if(tk){S.nextTrigger={s:tk[0],e:d.env};S.secTab='overview';S._focusNext='[data-act="go-trigger"]'}}
+};
+function viewOverview(){
+  if(S.steps.aws?.st!=='ok')return `<div class="empty"><h3>AWS is not set up</h3><p class="muted">Config matrix compares what your code reads with the secrets in AWS. It needs AWS sign-in first.</p><button class="btn primary" data-act="tool" data-k="setup">Finish AWS in Setup</button></div>`;
+  if(S.project!=='ClassForMe')return `<div class="empty"><h3>EduAI has not been compared yet</h3><p class="muted">Run the first comparison of the code on main with each env’s secrets. Takes about 1 minute.</p><button class="btn primary" data-act="toast" data-k="Comparing EduAI… (not in prototype)">Compare EduAI now</button></div>`;
+  const rows=SERVICES.filter(s=>!S.errOnly||ENVS.some(e=>!S.matrix[s][e].ok));
+  let h=`<div class="row small muted" style="margin-bottom:10px">Code on <strong>main</strong> (commits Nov 10–Nov 17) vs each env’s secret · compared ${S.lastCompare||'13:43'} · this page shows names only; values stay in AWS and in the files you fetched to this Mac<span style="flex:1"></span><label><input type="checkbox" data-act="erronly" ${S.errOnly?'checked':''}> Errors only</label></div>
+  <table><thead><tr><th>Service</th>${ENVS.map(e=>`<th class="${e==='PROD'?'prodcol':''}">${e}${e==='PROD'?' (production)':''}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(s=>`<tr><td class="mono">${s}</td>${ENVS.map(e=>{const [c,t]=cellTxt(S.matrix[s][e],s,e);const on=S.cell&&S.cell[0]===s&&S.cell[1]===e;return `<td class="cell"><button class="${c}" aria-pressed="${!!on}" data-act="cell" data-k="${s}|${e}" aria-label="${s} on ${e}: ${t}">${t}</button></td>`}).join('')}</tr>`).join('')}
+  </tbody></table><p class="small muted" style="margin:8px 0 0" aria-label="Legend"><span class="c-bad">❌ missing</span> (or empty, no default) · <span class="c-bad">⛔ breaks a rule</span> (length, format in the code) · <span class="c-none">◌ set, not checked</span> (no rule in code) · <span class="c-warn">⏳ pushed, deploy to load</span> · <span class="c-warn">⚠ review</span> · <span class="c-ok">✓ OK</span> (set and passes every rule) · <span class="c-none">— not compared yet</span> · ignored findings are counted on the cell and can be restored.</p>`;
+  if(S.nextTrigger&&hasTool('builds'))h=`<div class="hint" id="next-banner" tabindex="-1" style="border-radius:8px;margin-bottom:12px" role="note">Next: ${S.nextTrigger.s} on ${S.nextTrigger.e} reads the new key only after a deploy. <button class="btn sm primary" data-act="go-trigger">Trigger ${S.nextTrigger.s} on ${S.nextTrigger.e}…</button><button class="btn link small" data-act="no-trigger">Not now</button></div>`+h;
+  if(S.cell)h+=findingsHtml(S.cell[0],S.cell[1]);
+  else h+=`<p class="muted small" style="margin-top:16px">Click a cell, or use the arrow keys and Enter, to see what is wrong, why, and how to fix it.</p>`;
+  return h;
+}
+function findingsHtml(s,e){
+  const c=S.matrix[s][e],list=[];
+  if(c.bad)list.push(['bad',s==='identity'?FINDINGS.rule:FINDINGS.bad]);
+  if(c.warn)list.push(['warn',s==='notification'?FINDINGS.warn2:FINDINGS.warn]);
+  if(c.unk)list.push(['unk',FINDINGS.unk]);
+  if(!list.length)return `<div class="card" style="margin-top:16px">${c.none?`<strong>${s} on ${e} was last compared ${c.none}.</strong> <button class="btn sm" data-act="toast" data-k="Comparing… (not in prototype)">Compare now</button>`:`<strong class="okmsg">✓ ${s} on ${e}: every key the code reads is set.</strong>`}</div>`;
+  const w=canSecretWrite(e);
+  return `<div class="stack" style="margin-top:16px"><h3>${s} on ${e}</h3>${list.map(([lv,f])=>`<dl class="finding">
+   <dt>Key</dt><dd class="mono">${f.key} <span class="chip ${lv==='bad'?'bad':lv==='unk'?'':'high'}">${lv==='bad'?'must fix':lv==='unk'?'not checked':'review'}</span></dd>
+   <dt>What</dt><dd>${f.what.replace('{env}',e)}</dd><dt>Why</dt><dd class="small">${S.role==='dev'?f.why.replace('by minh.tran','by you'):f.why}</dd>
+   <dt>Fix</dt><dd class="row">${lv==='bad'?`<button class="btn sm primary" data-act="add-key" data-k="${s}|${e}" ${w?'':'disabled'}>Set value and push to ${e}…</button>`:''}
+    <button class="btn sm" data-act="toast" data-k="Opens ${f.why.split(' ')[0]} in your editor (not in prototype)">Open code</button>
+    ${lv==='bad'?`<button class="btn sm" data-act="to-fill" data-k="${e}">Open in Fill secrets</button>`:''}<button class="btn sm" data-act="ask-claude" data-k="${f.key}">Ask Claude</button>
+    ${(e==='PROD'&&lv==='bad')||!w?'':`<button class="btn sm" data-act="ignore" data-k="${s}|${e}|${lv}">Ignore on ${e} only…</button>`}</dd>
+   ${!w&&lv==='bad'?`<dt></dt><dd><div class="lock">🔒 ${lockTxt()} <button class="btn sm" data-act="copy-req" data-k="${s}|${e}|${f.key}">${S.requested&&S.requested[s+e]?reqLabel(s+e)+' · copy again':'Copy request for DevOps'}</button>${S.requested&&S.requested[s+e]&&!(S.reqSent&&S.reqSent[s+e])?`<button class="btn link small" data-act="req-sent" data-k="${s+e}">I sent it</button>`:''}<button hidden></button></div></dd>`:''}
+  </dl>`).join('')}</div>`;
+}
+
+// --- Builds ---
+function ver(p,r,e){if(p==='EduAI'){const m={SIT:'v2.4.0-rc1',UAT:'v2.3.1',PREPROD:'v2.3.1',PROD:'v2.3.0'};return r==='eduai-web'?m[e].replace('v2.','v1.'):m[e]}
+  const b={'order-fulfilment':{SIT:'v1.14.0-rc3',UAT:'v1.13.2',PREPROD:'v1.13.2',PROD:'v1.13.1'},identity:{SIT:'v3.8.1-rc1',UAT:'v3.8.0',PREPROD:'v3.7.5',PROD:'v3.7.5'}};
+  return (b[r]||{SIT:'v1.6.0-rc2',UAT:'v1.5.4',PREPROD:'v1.5.4',PROD:'v1.5.3'})[e]}
+function viewBuilds(){
+  if(ENV_CUM[S.env]==='prod'&&!epFor('jenkins','PROD'))return `<div class="empty"><h3>Jenkins PROD is not set up on this Mac</h3><p class="muted">You chose <em>Not needed on this Mac</em> for PROD. Production is applied by Phuong (DevOps).</p><button class="btn" data-act="tool" data-k="setup">Change in Setup</button></div>`;
+  if(S.steps.jenkins?.st!=='ok')return `<div class="empty"><h3>Jenkins is not set up</h3><p class="muted">Add your Jenkins token to see and trigger builds.</p><button class="btn primary" data-act="fix-conn" data-k="jenkins">Finish Jenkins in Setup</button></div>`;
+  const repos=S.project==='ClassForMe'?SERVICES:['eduai-api','eduai-web'];
+  const w=canWriteEnv(S.env)&&S.role!=='lead';
+  return `<p class="muted small" style="margin-top:0">${S.project} on <strong>${S.env}</strong>: what is running now, and the latest build · from ${ENV_CUM[S.env]==='prod'?'<strong>Jenkins PROD</strong>':'Jenkins nonprod'} <span class="mono">${host(epFor('jenkins',S.env))}</span>. Same source as the approval dialog.</p>
+  <table><thead><tr><th>Repo</th><th>Running now</th><th>Latest build</th><th>Result</th><th></th></tr></thead><tbody>
+  ${repos.map((r,i)=>{const b=S.builds[S.project+r+S.env],fail=!b&&r==='identity'&&S.env==='SIT',n=b?b.n:(ENV_CUM[S.env]==='prod'?214-i*3:812-i*7),st=b?b.st:fail?['c-bad','FAILURE']:['c-ok','SUCCESS'];
+   return `<tr><td class="mono">${r}</td><td class="mono small">${b&&b.deployed?'main@a91f3c2':ver(S.project,r,S.env)}</td><td class="mono small">#${n}${b&&b.deployed?' · deployed '+b.deployed:''}</td>
+   <td>${fail?`<button class="btn sm" style="color:var(--nang)" data-act="build-log" data-k="${r}">✗ FAILURE · see why</button>`:`<span class="${st[0]}">${st[1]}</span>`}</td>
+   <td style="text-align:right">${S.env==='SIT'&&hasTool('ssh')?`<button class="btn sm" data-act="open-log" data-k="${r}">Open logs on host…</button> `:''}<button class="btn sm" data-act="trigger" data-k="${r}" ${w?'':'disabled'}>Trigger on ${S.env}</button></td></tr>`}).join('')}
+  </tbody></table>${!w?`<p class="lock" style="margin-top:12px">🔒 ${S.role==='lead'?'Triggering is off for the Release approver role. Change role in Setup if you need it.':lockTxt()}</p>`:''}`;
+}
+const HOSTS=[
+  {n:'lab-cfm-remote',u:'ubuntu',addr:'10.20.4.11',note:'Linux · tmux on host · SIT dev box',dir:'~/projects/order-fulfilment',env:'SIT',kind:'src'},
+  {n:'sit-bastion',u:'ec2-user',addr:'sit-bastion.internal',note:'Linux · tmux on host',dir:'~/deploy/order-fulfilment',env:'SIT',kind:'src'},
+  {n:'uat-logs',u:'ops',addr:'10.20.8.30',note:'Linux · read-only user',dir:'/var/log/cfm/order-fulfilment',env:'UAT',kind:'logs'},
+  {n:'prod-logs',u:'ops-ro',addr:'10.40.1.12',note:'Linux · read-only user · PROD (DevOps only)',dir:'/var/log/cfm/order-fulfilment',env:'PROD',kind:'logs',opsOnly:true}];
+function hostsFor(){return HOSTS.filter(h=>!h.opsOnly||S.role==='ops')}
+function hostOf(h){return HOSTS.find(x=>x.n===h)}
+function logText(env){const c=S.matrix['order-fulfilment'][env],b=S.builds['ClassForMe'+'order-fulfilment'+env],hasMR=env==='SIT'||!!(b&&b.deployed);
+  const v=b&&b.deployed?'main@a91f3c2 (#820)':ver('ClassForMe','order-fulfilment',env);
+  const dead=c.bad&&hasMR;const T=S.logT||agoTime(8);return [T+':02 INFO  started order-fulfilment '+v+' on '+env,c.bad&&hasMR?T+':02 ERROR missing ORD_PII_ENCRYPTION_KEY (internal/crypto/pii.go:42)':c.bad?T+':02 INFO  config loaded (this version does not read ORD_PII_ENCRYPTION_KEY yet)':T+':02 INFO  config loaded'+(c.loaded?', PII key ok ('+c.loaded+')':''),dead?T+':02 FATAL exiting with code 1 (restarting in 30 s)':T+':03 INFO  listening on :8080'].join('\n')}
+function identityLog(){const c=S.matrix.identity.SIT,b=S.builds['ClassForMe'+'identity'+'SIT'];const t=(S.idT||agoTime(12))+':02';return c.bad?[t+' INFO  started identity v3.8.1-rc1 on SIT',t+' FATAL IDN_OTP_HMAC_KEY must be >= 32 bytes, got 24 (internal/otp/otp.go:31)',t+' FATAL exiting with code 1 (restarting in 30 s)'].join('\n'):[t+' INFO  started identity '+(b&&b.deployed?'main@a91f3c2 (#820)':'v3.8.1-rc1')+' on SIT',t+' INFO  config loaded, OTP key ok'+(c.loaded?' ('+c.loaded+')':''),t+' INFO  listening on :8080'].join('\n')}
+function filesOf(h){const H=hostOf(h);
+  if(H.kind==='logs')return [['app.log',logText(H.env)],['app.log.1','13:10:11 INFO  started order-fulfilment v1.13.1 on '+H.env+'\n13:10:12 INFO  config loaded']];
+  return [['README.md','# order-fulfilment\n\nGo service for orders.\n\n## Run\n\n    make run\n\nEnv vars: see config/env.go'],['config/env.go','package config\n\n// ORD_PII_ENCRYPTION_KEY: required, >= 32 bytes\nvar PIIKey = must("ORD_PII_ENCRYPTION_KEY")\nvar RetryMax = getInt("ORD_RETRY_MAX", 3)'],['logs/app.log',logText(H.env)]].concat(h==='lab-cfm-remote'?[['identity/logs/app.log',identityLog()]]:[])}
+function isLog(f){return /\.log(\.\d+)?$/.test(f)}
+function cur(){return S.sess[S.ssh.host]}
+function openSessions(){return Object.keys(S.sess)}
+function nTerms(h){const x=S.sess[h]||S.parked[h];return x?x.terms.length:1}
+function newTerm(x,name,cwd,lines){x.tid=(x.tid||0)+1;const t={id:x.tid,name:name||'Terminal '+x.tid,cwd,lines:lines||[]};x.terms.push(t);x.ti=x.terms.length-1;return t}
+function hostTabs(){const l=openSessions().slice();if(S.ssh.host&&!l.includes(S.ssh.host))l.push(S.ssh.host);
+  return `<div class="htabs" role="tablist" aria-label="Open hosts">${l.map(h=>{const on=h===S.ssh.host,pend=on&&S.ssh.stage!=='on',x=S.sess[h];
+   return `<div class="htab ${on?'on':''}"><button role="tab" id="htab-${h}" aria-selected="${on}" data-act="ssh-switch" data-k="${h}" title="${pend?h+': not connected yet':h+': connected · '+(S.ssh.noTmux?'terminals stop when you disconnect':'programs keep running on the host if you close Jig')+' · ends in 3 h 59 m'}"><span class="hd" aria-hidden="true">${pend?'◌':'●'}</span> ${h}${pend?' <span class="muted">'+(S.ssh.stage==='restoring'?'restoring…':'connecting…')+'</span>':x?' <span class="muted small">'+x.terms.length+'</span>':''}</button>${pend?'':`<button class="hx" data-act="ssh-x" data-k="${h}" aria-label="Disconnect ${h}" title="Disconnect ${h}">✕</button>`}</div>`}).join('')}
+   <button class="btn link small" data-act="host-quick" title="Open another host (⌘O)" aria-label="Open another host">+ Host <kbd>⌘O</kbd></button></div>`}
+function hostPopHtml(){return ''}
+function park(h){const x=S.sess[h];if(!x)return;delete S.sess[h];if(!S.ssh.noTmux)S.parked[h]=x}
+function switchHost(h){
+  S.hostPop=false;S.ssh.lastMsg=null;if(S.ssh.host===h&&S.ssh.stage==='on'){render();return}
+  S.ssh.host=h;
+  if(S.sess[h]){S.ssh.stage='on';S._focusNext='#ssh-in';render();say('Switched to '+h);return}
+  if(S.ssh.tools!=='ok'&&!S.ssh.noTmux){S.ssh.stage='tools';render();return}
+  if(S.parked[h]){const x=S.parked[h];S.ssh.restoreN=x.terms.length;delete S.parked[h];S.ssh.stage='restoring';render();setTimeout(()=>{S.sess[h]=x;S.ssh.stage='on';log('Reopened '+h+': restored '+x.terms.length+' terminal'+(x.terms.length===1?'':'s'));S._focusNext='#ssh-in';render();say('Restored '+x.terms.length+' terminal'+(x.terms.length===1?'':'s')+' on '+h)},900);return}
+  S.ssh.stage='connecting';render();setTimeout(sshConnected,700);
+}
+function endSession(h,how){delete S.sess[h];
+  if(S.ssh.host===h){const o=openSessions();S.ssh.host=null;S.ssh.stage=null;if(o.length){switchHost(o[0]);toast(how+' '+o[0]+' is now in front.');return true}}
+  return false}
+function sshConnected(){const h=S.ssh.host,H=hostOf(h);
+  if(!S.sess[h]){const x={dir:H.dir,files:[],file:null,edit:{},saved:{},terms:[],ti:0,find:null};newTerm(x,null,H.dir,['Connected to '+h+' as '+H.u+(H.kind==='logs'?' (read-only user)':'')+'. Last login: today 09:02',H.dir]);S.sess[h]=x;log('Opened '+h)}
+  S.ssh.stage='on';const x=S.sess[h];S._focusNext='#ssh-in';if(S.ssh.openFile&&filesOf(h).some(z=>z[0]===S.ssh.openFile)){if(!x.files.includes(S.ssh.openFile))x.files.push(S.ssh.openFile);x.file=S.ssh.openFile;S.ssh.openFile=null}
+  if(S.ssh.pendingClaude){const t=newTerm(x,'claude · '+x.dir.split('/').pop(),x.dir,['$ claude','✻ Claude Code started in '+x.dir+'. Your question is typed in; press Enter to send.']);t.prefill=S.ssh.pendingQ||'';S.ssh.pendingClaude=false;S._focusNext='#ssh-in'}
+  render();say('Connected to '+h)}
+function sshRun(cmd){const x=cur();if(!x)return;const t=x.terms[x.ti],H=hostOf(S.ssh.host);t.prefill='';t.lines.push('$ '+cmd);
+  const fs=filesOf(S.ssh.host);
+  if(cmd==='ls')t.lines.push(H.kind==='logs'?'app.log  app.log.1':'README.md  config/  logs/');
+  else if(/^(tail|cat|head)\b/.test(cmd)){const arg=cmd.trim().split(/\s+/).slice(-1)[0];const f=fs.find(([n])=>n===arg||n.endsWith('/'+arg)||(t.cwd.endsWith('/identity')&&n==='identity/'+arg));t.lines.push(f?f[1]:arg+': No such file or directory');if(f&&/\s-f\b/.test(cmd))t.lines.push('(prototype: following new lines is not simulated; Ctrl+C to stop)')}
+  else if(/^grep\b/.test(cmd)){const q=(cmd.match(/grep\s+(?:-\S+\s+)*["']?([^"'\s]+)/)||[])[1]||'';const tgt=cmd.trim().split(/\s+/).slice(-1)[0];const only=fs.some(([n])=>n===tgt||n.endsWith('/'+tgt))?tgt:null;fs.filter(([n])=>!only||n===only||n.endsWith('/'+only)).forEach(([n,c])=>c.split('\n').forEach((l,i)=>{if(q&&l.includes(q))t.lines.push(only?l:'./'+n+':'+(i+1)+': '+l)}))}
+  else if(cmd==='pwd')t.lines.push(t.cwd.replace('~','/home/'+H.u));
+  else if(cmd==='claude')t.lines.push('✻ Claude Code started in '+t.cwd);
+  else if(/^cd\b/.test(cmd)){const d=cmd.slice(3).trim();t.cwd=!d||d==='~'?'~':d.startsWith('/')||d.startsWith('~')?d:t.cwd+'/'+d}
+  else if(cmd)t.lines.push(cmd.split(' ')[0]+': (prototype) try ls, pwd, cd, cat, tail, grep, claude');
+  render();const o=document.getElementById('ssh-out');if(o)o.scrollTop=o.scrollHeight;const i=document.getElementById('ssh-in');if(i)i.focus()}
+function findRes(q){const r=[];if(!q)return r;filesOf(S.ssh.host).forEach(([n,c])=>c.split('\n').forEach((l,i)=>{if(l.toLowerCase().includes(q.toLowerCase()))r.push([n,i+1,l.trim()])}));return r}
+function viewSsh(){
+  const x=cur();
+  if(!S.ssh.host){const P=Object.keys(S.parked);
+    return `<div class="stack" style="max-width:720px"><div class="lock" role="note">Prototype: SSH here shows the proposed changes (FR-62 host tabs, FR-109 tmux on first use, FR-112 to FR-118). Everything else stays as in the released Jig; see the SSH PRD, section 9.</div><div><h2>Open a host</h2><p class="muted">Jig reads hosts from <code>~/.ssh/config</code> on this Mac and connects with your own SSH keys. Nothing is installed on the host.</p></div>
+    ${S.ssh.lastMsg?`<div class="hint" style="border-radius:8px" role="status">${S.ssh.lastMsg}</div>`:''}
+    <div class="list" role="list">${hostsFor().map(h=>`<div class="item" role="listitem" style="grid-template-columns:1fr auto"><div><div class="t mono">${h.n} ${P.includes(h.n)?`<span class="chip ok">${S.parked[h.n].terms.length} running</span>`:''}</div><div class="meta"><span class="mono">${h.u}@${h.addr}</span><span>${h.note}</span></div></div><button class="btn sm primary" data-act="ssh-open" data-k="${h.n}" aria-label="Open ${h.n}">${P.includes(h.n)?'Resume':'Open'}</button></div>`).join('')}</div>
+    <p class="small muted">Host missing? Add it to <code>~/.ssh/config</code>, then it shows here. <button class="btn link small" data-act="toast" data-k="Opens ~/.ssh/config in your editor (not in prototype)">Open ~/.ssh/config</button> · <button class="btn link small" data-act="palette">All commands</button> <kbd>⌘⇧P</kbd></p></div>`}
+  if(S.ssh.stage==='tools')return `<div class="card stack" style="max-width:660px"><h2>One thing before ${S.ssh.host}</h2>
+   <p>Jig needs <strong>tmux on this Mac</strong> (the host has its own). It keeps your terminals running when you close Jig or your Mac sleeps.</p>
+   <div class="row"><code style="padding:6px 10px;background:var(--code);border-radius:6px">brew install tmux</code><button class="btn sm" data-act="toast" data-k="Copied: brew install tmux">Copy</button></div>
+   <p class="small muted">Paste it in Terminal. No Homebrew yet? Install it from brew.sh first (about 3 minutes). Asked only once.</p>
+   ${S.ssh.checkErr?`<div class="err" role="alert">${S.ssh.checkErr}</div>`:''}
+   <div class="row"><button class="btn primary" id="ssh-check" data-act="ssh-check">${S.ssh.checking?'<span class="spin"></span> Checking…':'I installed it, check again'}</button><button class="btn" id="ssh-notmux" data-act="ssh-notmux">Continue without tmux</button><button class="btn link small" data-act="toast" data-k="Copied: &quot;Can you install tmux on my Mac for Jig? brew install tmux&quot; Paste it to DevOps.">Ask DevOps</button><button class="btn link small" data-act="ssh-back">Back</button></div>
+   <p class="small muted" style="margin:0">Without tmux your terminals stop when you disconnect or quit Jig. You can install it later.</p></div>`;
+  if(S.ssh.stage==='connecting'||S.ssh.stage==='restoring'){const n=S.ssh.stage==='restoring'?(S.parked[S.ssh.host]||{terms:[]}).terms.length:0;
+    return `<div class="empty"><h3><span class="spin"></span> ${S.ssh.stage==='restoring'?'Restoring '+(S.ssh.restoreN||1)+' terminal'+((S.ssh.restoreN||1)===1?'':'s')+' on '+S.ssh.host+'…':'Connecting to '+S.ssh.host+'…'}</h3><p class="muted">${S.ssh.stage==='restoring'?'Your terminals kept running on the host. Bringing back their tabs, names and the files you had open.':'Using your SSH key from ~/.ssh/config.'}</p></div>`}
+  const fs=filesOf(S.ssh.host),f=x.file&&fs.find(z=>z[0]===x.file),t=x.terms[x.ti]||x.terms[0],ro=f&&isLog(f[0])&&!x.edit[f[0]],md=f&&/\.md$/.test(f[0])&&!x.edit[f[0]];
+  const fr=x.find?findRes(x.find.q):[];
+  return `<div style="display:flex;flex-direction:column;height:100%;margin:-24px -24px -60px">
+   <div style="display:grid;grid-template-columns:${S.sideHidden?'1fr':'260px 1fr'};flex:1;min-height:0">
+    <div style="border-right:1px solid var(--line);padding:10px;overflow:auto" ${S.sideHidden?'hidden':''}>
+     <div class="row small muted" style="margin-bottom:6px;flex-wrap:nowrap"><span style="flex:1">EXPLORER</span><button class="btn link small" id="find-open" data-act="ssh-find" title="Find in Folder (⌘⇧F)">🔍 Find</button><button class="btn link small" data-act="ssh-gofile" title="Go to File (⌘P)">Go to File</button><button class="btn link small" id="side-hide" data-act="toggle-side" title="Hide Explorer (⌘B)" aria-label="Hide Explorer">⇤ Hide</button></div>
+     <input type="text" id="ssh-path" aria-label="Folder path" value="${esc(x.dir)}" style="width:100%;min-width:0;margin-bottom:8px">
+     ${x.find?`<div class="card" style="padding:8px;margin-bottom:8px"><div class="row" style="flex-wrap:nowrap;gap:4px"><input type="text" id="find-q" aria-label="Find in folder" placeholder="Find in ${esc(x.dir.split('/').pop())}…" value="${esc(x.find.q||'')}" style="flex:1;min-width:0"><button class="btn sm" data-act="find-go">Search</button></div><div class="small muted" style="margin:6px 0">${x.find.q?fr.length+' result'+(fr.length===1?'':'s'):'Type, then Search or Enter'}</div>${fr.map(([n,l,tx])=>`<button class="btn link small" style="display:block;text-align:left;color:var(--ink);padding:3px 0;white-space:normal;height:auto" data-act="ssh-file" data-k="${n}" data-l="${l}"><span class="mono">${n}:${l}</span> <span class="muted">${esc(tx.slice(0,48))}</span></button>`).join('')}</div>`:''}
+     ${fs.map(([n])=>`<div class="row" style="flex-wrap:nowrap;gap:2px"><button class="btn link" style="flex:1;justify-content:flex-start;padding:4px 6px;color:var(--ink);${x.file===n?'background:var(--select);border-radius:4px':''}" data-act="ssh-file" data-k="${n}">📄 ${n}</button></div>`).join('')}
+    </div>
+    <div style="display:flex;flex-direction:column;min-height:0">
+     ${x.files.length?`<div class="row" style="padding:4px 10px;border-bottom:1px solid var(--line);gap:4px;flex-wrap:nowrap;overflow-x:auto">${x.files.map(n=>`<span class="htab ${x.file===n?'on':''}" style="padding-right:2px"><button style="font:13px var(--mono);padding:3px 8px;border:0;background:none;cursor:pointer;color:var(--ink)" data-act="ssh-file" data-k="${n}">${n.split('/').pop()}${x.edit[n]&&!x.saved[n]?' ●':''}</button><button class="hx" data-act="ssh-close-file" data-k="${n}" aria-label="Close ${n}">✕</button></span>`).join('')}</div>`:''}
+     ${f?`<div style="flex:1;min-height:0;display:flex;flex-direction:column;border-bottom:1px solid var(--line)"><div class="row small" style="padding:6px 12px;border-bottom:1px solid var(--line)"><span class="mono">${f[0]}</span>${ro?'<span class="chip">read only</span>':''}${x.saved[f[0]]?`<span class="okmsg">Saved ${x.saved[f[0]]}</span>`:''}<span style="flex:1"></span>${ro||md?(H_ro(S.ssh.host)?'<span class="small muted">Read-only user on this host: cannot edit</span>':isLog(f[0])?'<span class="small muted">Logs are read only</span>':`<button class="btn sm" id="file-edit" data-act="ssh-edit" data-k="${f[0]}">Edit</button>`):H_ro(S.ssh.host)?'':`<button class="btn sm primary" data-act="ssh-save" data-k="${f[0]}">Save <kbd>⌘S</kbd></button>`}</div>
+       ${ro||md?`<pre class="mono" id="file-view" tabindex="0" aria-readonly="true" style="margin:0;padding:12px;overflow:auto;flex:1">${f[1].split('\n').map((ln,ix)=>{const h=x.hl&&x.hl.f===f[0]&&x.hl.l===ix+1;const t=esc(ln).replace(/(ERROR.*|FATAL.*)/g,'<span class="c-bad">$1</span>');return h?`<mark class="hl-line" style="background:var(--vua-soft);color:inherit;display:block">${t}</mark>`:t}).join('\n')}</pre>`:`<textarea id="file-text" aria-label="Edit ${f[0]}" style="flex:1;border:0;padding:12px;font:13px var(--mono);background:var(--surface);color:var(--ink);resize:none">${esc(f[1])}</textarea>`}</div>`:''}
+     <div style="flex:1;min-height:160px;display:flex;flex-direction:column"><div class="row" style="padding:4px 12px;border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto">${S.sideHidden?'<button class="btn link small" id="side-show" data-act="toggle-side" title="Show Explorer (⌘B)" aria-label="Show Explorer">⇥ Explorer</button>':''}${x.terms.map((tm,i)=>`<span class="htab ${i===x.ti?'on':''}" style="padding-right:2px"><button style="font-size:12.5px;padding:3px 8px;border:0;background:none;cursor:pointer;color:var(--ink)" data-act="ssh-term" data-k="${i}">${esc(tm.name)}</button><button class="hx" data-act="ssh-closeterm" data-k="${i}" aria-label="Close ${esc(tm.name)}">✕</button></span>`).join('')}<button class="btn link small" data-act="ssh-newterm" title="New terminal in ${esc(x.dir)}">+ Terminal</button></div>
+      <div class="mono" style="flex:1;overflow:auto;padding:10px 12px;white-space:pre-wrap" id="ssh-out">${esc(t.lines.join('\n'))}</div>
+      <div class="row" style="padding:6px 12px;border-top:1px solid var(--line)"><span class="mono small muted">${esc(t.cwd)} $</span><input type="text" id="ssh-in" aria-label="Terminal input" placeholder="Type a command, e.g. tail logs/app.log" value="${esc(t.prefill||'')}" style="flex:1;min-width:0;border:0"></div></div>
+    </div></div></div>`;
+}
+function H_ro(h){return hostOf(h).kind==='logs'}
+
+function viewSetup(){
+  const r=role();
+  const all=['wait','builds','matrix','ssh'];
+  return `<div class="setup stack" style="margin:0">
+  <div class="card stack"><h3>Organization</h3><p class="small muted" style="margin:0">Jig calls the address of the env's cluster. Tokens never go to an address of the other cluster.</p>
+   <table><thead><tr><th>Service</th><th>Nonprod</th><th>PROD</th><th></th></tr></thead><tbody>${ORG.map(o=>`<tr><td>${o.n}</td><td class="mono small">${host(o.np)}</td><td class="mono small">${o.pr?host(o.pr):'<span class="muted">same as nonprod</span>'}</td><td style="text-align:right"><button class="btn sm" data-act="toast" data-k="${o.n}: nonprod answered${o.pr?', PROD answered':''} (read-only check, no token sent across clusters)">Check</button></td></tr>`).join('')}</tbody></table>
+   <p class="small" style="margin:0">Clusters per env · <strong>ClassForMe</strong>: ${Object.entries(ENV_CUM).map(([e,c])=>`${e} → ${c}`).join(' · ')} · <strong>EduAI</strong>: SIT, UAT → nonprod · PROD → prod (no PREPROD). AWS: nonprod account 2110…, prod account 5584…, region ap-southeast-1; secrets under <code>classforme/&lt;env&gt;/&lt;service&gt;</code>. <button class="btn link small" data-act="toast" data-k="Edit in the Project's env rules (FR-44), not in the prototype">Edit</button></p>
+   <p class="small muted" style="margin:0">Source: imported from aeh.jigprofile · env vars JENKINS_PROD_URL, ARGO_PROD_URL win if set.</p></div>
+  <div class="card stack"><h3>Your role</h3><p class="small muted">Decides which tools show and what is turned on by default. Not a permission: Jenkins, GitLab and AWS decide that.</p>
+   <div class="row">${Object.entries(ROLES).map(([k,x])=>`<label class="row small"><input type="radio" name="r" data-act="set-role" data-k="${k}" ${S.role===k?'checked':''}> ${x.name}</label>`).join('')}</div></div>
+  <div class="card stack"><h3>Tools</h3>${all.map(t=>`<label class="row small"><input type="checkbox" data-act="toggle-tool" data-k="${t}" ${r.tools.includes(t)?'checked':''}> ${TOOLS[t].title}${t==='ssh'?' <span class="muted">(asks for tmux on this Mac the first time you open a host)</span>':''}</label>`).join('')}</div>
+  <div class="card stack"><h3>Production</h3>${S.role==='ops'?`<p class="small" style="margin:0">Production uses a <strong>separate sign-in</strong> (AWS SSO role for prod, Jenkins and Argo prod). Jig never reuses your nonprod session for PROD. Only you apply changes to production.</p>
+   <div class="row">${prodOk()?`<span class="okmsg">✓ Signed in to PROD until ${prodUntil()}</span><button class="btn sm" data-act="prod-signout">Sign out of PROD</button>`:`<span class="muted small">Not signed in to PROD</span><button class="btn sm primary" data-act="prod-signin">Sign in to PROD…</button>`}</div>
+   <p class="small muted" style="margin:0">Every PROD write still asks you to type <strong>PROD</strong>. The PROD session ends after 1 hour or when you quit Jig.</p><label class="row small"><input type="checkbox"> Go back to the lowest env after 15 minutes idle on PROD</label>`
+   :`<p class="small" style="margin:0">Production is applied by <strong>Phuong (DevOps)</strong> with a separate PROD sign-in. From this Mac you can read PROD and send a request; there is nothing to turn on here.</p>`}</div>
+  <div class="card stack"><h3>Connections</h3><ol class="steps">${r.steps.map((k,i)=>stepHtml(k,i)).join('')}</ol>${S.role==='ops'?`<div class="step"><header><strong>PROD session: Jenkins PROD, Argo PROD, AWS prod role</strong>${prodOk()?`<span class="small muted">${host(epFor('jenkins','PROD'))} · ${host(epFor('argo','PROD'))} · until ${prodUntil()}</span><span class="st okmsg">✓ Signed in</span>`:'<span class="st muted">Not signed in</span>'}<button class="btn sm" data-act="${prodOk()?'prod-signout':'prod-signin'}">${prodOk()?'Sign out':'Sign in…'}</button></header></div>`:S.role==='lead'?`<div class="step"><header><strong>Jenkins PROD (read only)</strong><span class="small muted">${host(epFor('jenkins','PROD'))}</span><span class="st okmsg">✓ Ready</span></header></div>`:''}</div></div>`;
+}
+
+// ===== Overlays =====
+function renderOverlays(){
+  document.querySelectorAll('.scrim,.side').forEach(e=>e.remove());
+  if(S.dialog)document.body.insertAdjacentHTML('beforeend',`<div class="scrim" data-act="scrim">${dialogHtml()}</div>`);
+  if(S.palette)document.body.insertAdjacentHTML('beforeend',`<div class="scrim" data-act="scrim">${paletteHtml()}</div>`);
+  if(S.side)document.body.insertAdjacentHTML('beforeend',sideHtml());
+  const f=document.querySelector('.scrim [autofocus], .side [autofocus]');if(f)f.focus();
+}
+function secretsLine(i){const m=S.matrix[i.repo];if(!m||!m[i.env])return `<p class="small muted" style="margin:0">Secrets on ${i.env}: not checked. ${esc(i.project)} has not been compared with code yet, so Jig cannot say if this build has every key it reads.</p>`;const c=m[i.env];
+  if(c.bad)return `<div class="err">Secrets on ${i.env}: ❌ ${c.bad} must fix (ORD_PII_ENCRYPTION_KEY). This build reads it at startup. <button class="btn link small" data-act="see-secret" data-k="${i.repo}|${i.env}">View in Secrets</button></div>`;
+  if(c.pending)return `<p class="small c-warn" style="margin:0">Secrets on ${i.env}: key added, the service loads it on this deploy.</p>`;
+  return `<p class="small okmsg" style="margin:0">✓ Secrets on ${i.env}: every key the code reads is set.</p>`}
+function confirmBlock(env){
+  const d=S.dialog,prod=env==='PROD',rem=S.confirmUntil&&Date.now()<S.confirmUntil,until=rem?new Date(S.confirmUntil).toTimeString().slice(0,5):'';
+  return `${prod?`<label class="stack small"><span>Type <strong>PROD</strong> to confirm the environment (asked every time, even when the code is remembered)</span><input type="text" id="c-env" autocomplete="off" aria-label="Type PROD to confirm" data-act="c-env" value="${esc(d.envTyped||'')}"></label>`:''}
+  ${rem?`<p class="small muted" style="margin:0">✓ Code remembered until ${until} (4 h, or until you quit Jig). <button class="btn link small" data-act="forget">Forget</button></p>`
+   :d.useCode?`<label class="stack small"><span>Confirmation code</span><input type="password" id="c-code" aria-label="Confirmation code" placeholder="Your code" value="${esc(d.codeVal||'')}"></label><button class="btn link small" data-act="use-touch">Use Touch ID instead</button>`
+   :`<p class="small muted" style="margin:0">☉ Touch ID is asked when you press the button (simulated: it succeeds). <button class="btn link small" data-act="use-code">Use code instead</button></p>`}
+  ${d.err?`<div class="err" role="alert">${esc(d.err)}</div>`:''}`;
+}
+function dialogHtml(){
+  const d=S.dialog;
+  if(d.type==='item'){
+    const i=S.items.find(x=>x.id===d.id);const prod=i.env==='PROD';const w=!i.env||canWriteEnv(i.env);
+    let changes='';
+    if(i.kind==='build')changes=`<div><div class="row"><span>Running on ${i.env}: <span class="mono">${i.running}</span></span><span>→</span><span>Will go up: <span class="mono"><strong>${i.tag}</strong></span></span></div>
+      <p class="small muted" style="margin:6px 0">${i.commits.length} commit${i.commits.length>1?'s':''} since ${i.running} · <a href="#" data-act="toast" data-k="Opens GitLab compare ${i.running}...${i.tag}">Compare on GitLab</a></p>
+      <ul class="commits">${i.commits.map(c=>`<li><span class="mono">${c[0]}</span><span>${esc(c[1])}</span><span class="muted" style="margin-left:auto">${c[2]}</span></li>`).join('')}</ul></div>`;
+    else changes=`<p>${esc(i.title)} · <span class="muted">${i.by}</span></p><p class="small muted">${esc(i.gate)} · Approving does not merge.</p>${i.mrCommits?`<ul class="commits">${i.mrCommits.map(c=>`<li><span class="mono">${c[0]}</span><span>${esc(c[1])}</span><span class="muted" style="margin-left:auto">${c[2]}</span></li>`).join('')}</ul><p class="small muted" style="margin:0">Files: ${esc(i.files)}</p>`:''}<p class="small" style="margin:0">Approved by thao.ng (${S.thaoT}). Needs 1 more. <a href="#" data-act="toast" data-k="Opens !482 in GitLab">Open in GitLab</a></p>`;
+    const sb=i.kind==='build'&&S.matrix[i.repo]&&S.matrix[i.repo][i.env]&&S.matrix[i.repo][i.env].bad;const label=i.kind==='build'?(sb?`Approve anyway (secret missing on ${i.env})`:`Approve ${i.repo} ${i.tag} to ${i.env}`):`Approve MR ${i.tag}`;
+    const canGo=w&&(!prod||(d.envTyped||'')==='PROD')&&(d.touchOk||d.useCode);
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${prod?'<div class="prodband">PRODUCTION · '+i.project+'</div>':''}
+     <header><h2 id="dlg-t">${i.kind==='build'?'Approve build':'Approve merge request'}</h2><span class="chip">${i.project}</span>${i.env?`<span class="chip ${prod?'prod':'high'}">${i.env}</span>`:''}<span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+     <div class="b">${i.by===role().user&&i.env==='PROD'&&!prodOnly(i)?`<div class="lock">⚠ You started this build. Approving it yourself means no second person checked it. Activity records it as a self-approval.</div>`:''}${isDenied(i)?`<div class="err">Jenkins does not list you (${role().user}) as an approver for ${i.repo} on ${i.env}. Ask DevOps to add you to the job's approvers.</div>`:''}${changes}
+     ${i.kind==='build'?secretsLine(i):''}<p class="small muted" style="margin:0">Gate: ${esc(i.gate)} (tests only, not secrets)${i.kind==='build'&&hasTool('ssh')&&i.project==='ClassForMe'?` · <button class="btn link small" data-act="open-log" data-k="${i.repo}|${i.env}">Check logs on ${i.env==='UAT'?'uat-logs':i.env==='PROD'?'prod-logs':'lab-cfm-remote'}</button>`:''}</p>${reqBlock(i)}
+     ${isDenied(i)?'':w?confirmBlock(i.env):prodLock(i.repo+' '+i.tag)}</div>
+     <footer>${isDenied(i)?'':`<button class="btn" data-act="reject" data-k="${i.id}">Reject…</button>`}<span style="flex:1"></span><button class="btn" data-act="close">Cancel</button>${sb&&!isDenied(i)?`<button class="btn" id="c-go" data-act="approve-one" data-k="${i.id}" ${w?'':'disabled'}>${label}</button><button class="btn primary" data-act="copy-req" data-k="${i.repo}|${i.env}|${(KEYOF[i.repo]||['ORD_PII_ENCRYPTION_KEY'])[0]}" autofocus>Ask DevOps for ${(KEYOF[i.repo]||['ORD_PII_ENCRYPTION_KEY'])[0]}</button>`:`<button class="btn ${prod?'danger':'primary'}" id="c-go" data-act="approve-one" data-k="${i.id}" ${w&&!isDenied(i)?'':'disabled'} >${label}</button>`}</footer></div>`;
+  }
+  if(d.type==='batch'){
+    const sel=d.ids.map(id=>S.items.find(i=>i.id===id));const prod=sel.some(i=>i.env==='PROD');
+    if(d.results)return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">Batch result</h2></header><div class="b"><ul class="commits">${d.results.map(r=>`<li><span class="${r.ok?'okmsg':'c-bad'}">${r.ok?'✓ Approved'+(r.i.kind==='mr'?' · MR now has 2 of 2 approvals, not merged':''):'✗ Not sent'}</span><span>${esc(r.i.repo)} ${esc(r.i.tag)} ${r.i.env||''}</span><span class="muted small" style="margin-left:auto;max-width:55%">${esc(r.msg)}</span></li>`).join('')}</ul><p class="small muted">Each item is checked on its own. One failure does not stop the others. All results are in Activity.</p></div><footer><button class="btn primary" data-act="close" autofocus>Done</button></footer></div>`;
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${prod?'<div class="prodband">Includes PRODUCTION</div>':''}<header><h2 id="dlg-t">${batchLabel(sel)}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+     <div class="b"><ul class="commits">${sel.map(i=>`<li><span class="chip ${i.env==='PROD'?'prod':i.env?'high':''}">${i.env||'MR'}</span><span>${esc(i.repo)} <span class="mono">${esc(i.tag)}</span></span>${secretGap(i)?`<span class="c-bad small">❌ secret missing on ${i.env}</span>`:''}<span class="muted" style="margin-left:auto">${i.commits?i.commits.length+' commit'+(i.commits.length>1?'s':''):esc(i.gate)}</span></li>`).join('')}</ul>${sel.some(secretGap)?`<div class="err">This batch includes a build whose target env is missing a secret it reads. ${sel.filter(secretGap).map(i=>`<button class="btn sm" data-act="batch-rm" data-k="${i.id}" autofocus>Remove ${esc(i.repo)}</button>`).join(' ')} Approve it on its own after checking.</div>`:''}
+     ${prod&&!prodOk()?prodLock('batch'):confirmBlock(prod?'PROD':'UAT')}</div>
+     <footer><button class="btn" data-act="close">Cancel</button><button class="btn ${prod?'danger':'primary'}" id="c-go" data-act="approve-batch" ${(prod&&!prodOk())||sel.some(secretGap)?'disabled':''}>${batchLabel(sel)}</button></footer></div>`;
+  }
+  if(d.type==='add-key'){
+    const [sv,e]=d.k.split('|'),[key,rule]=KEYOF[sv]||KEYOF['order-fulfilment'];
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${e==='PROD'?'<div class="prodband">PRODUCTION</div>':''}<header><h2 id="dlg-t">Set ${key} on ${e}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+     <div class="b"><p class="small muted" style="margin:0">Saves to <code>aws_secrets_${e.toLowerCase()}.json</code> on this Mac <strong>and</strong> pushes this one field to AWS ${e} (<code>classforme/${e.toLowerCase()}/${sv}</code>). Other keys are not touched. The previous version is kept. Secret values are never copied from another env.</p>
+     <label class="stack small"><span>Value</span><span class="row"><input type="${d.show?'text':'password'}" id="k-val" aria-label="Value" value="${esc(d.val||'')}" data-act="k-val" autofocus><button class="btn sm" data-act="k-show">${d.show?'Hide':'Show'}</button><button class="btn sm" data-act="k-gen">Generate 32 random bytes</button></span><span class="muted">Code requires at least 32 bytes (${rule}).</span></label>
+     ${confirmBlock(e)}</div>
+     <footer><button class="btn" data-act="close">Cancel</button><button class="btn ${e==='PROD'?'danger':'primary'}" id="c-go" data-act="push-key">Save and push to AWS ${e}</button></footer></div>`;
+  }
+  if(d.type==='trigger'){
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${S.env==='PROD'?'<div class="prodband">PRODUCTION · Jenkins PROD</div>':''}<header><h2 id="dlg-t">Trigger ${d.k} on ${S.env}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+     <div class="b"><p class="small" style="margin:0">Builds <span class="mono">main</span> @ <span class="mono">a91f3c2</span> and deploys to ${S.env}. You will get a Mac notification when it ends.</p>${confirmBlock(S.env)}</div>
+     <footer><button class="btn" data-act="close">Cancel</button><button class="btn ${S.env==='PROD'?'danger':'primary'}" id="c-go" data-act="do-trigger" data-k="${d.k}">Trigger ${d.k} on ${S.env}</button></footer></div>`;
+  }
+  if(d.type==='ignore'){
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">Ignore this finding</h2></header><div class="b"><p class="small muted" style="margin:0">Applies to this service on this env only. Written to <code>.jig/ignore.json</code> in the repo, with your name and today’s date, so the team sees why.</p><label class="stack small"><span>Reason</span><input type="text" id="ig-r" autofocus aria-label="Reason"></label>${d.err?`<div class="err">${d.err}</div>`:''}</div>
+     <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="do-ignore">Ignore with this reason</button></footer></div>`;
+  }
+  if(d.type==='claude'){
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">Ask Claude</h2></header><div class="b"><p class="small muted" style="margin:0">Opens Claude Code on host <code>lab-cfm-remote</code> (SSH) in the repo folder, with this question typed in. Nothing is sent until you press Enter there. No secret values or tokens are included.</p>
+     <pre class="mono" style="white-space:pre-wrap;background:var(--code);padding:10px;border-radius:6px;margin:0">${esc(d.q)}</pre></div><footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="claude-go" autofocus>Open Claude tab</button></footer></div>`;
+  }
+  if(d.type==='ssh-session'){const hh=d.host||S.ssh.host,nt=nTerms(hh);
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">Session on ${hh}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+     <div class="b"><div class="card stack"><strong>Disconnect</strong><span class="small muted">${S.ssh.noTmux?'Leave the host. Your '+nt+' terminal(s) will stop, because this Mac runs without tmux.':'Leave the host. Your '+nt+' terminal(s) keep running there'+((cur()&&cur().terms.some(t=>/^claude/.test(t.name)))?' (Claude Code too)':'')+'. Open the host again to continue where you were.'}</span><div><button class="btn primary" id="ssh-dc" data-act="ssh-disconnect" data-k="${hh}" autofocus>Disconnect</button></div></div>
+     <div class="card stack"><strong>End everything on host</strong><span class="small muted">Stops every program you started from this Mac on ${hh}, then disconnects. Use when you are done for the day.</span><div><button class="btn danger" data-act="ssh-end" data-k="${hh}">End ${nt} terminal(s) and disconnect</button></div></div></div></div>`;
+  }
+  if(d.type==='log'){const L=['[test] go test ./...','--- FAIL: TestOTPKeyLength (0.00s)','    otp_test.go:31: IDN_OTP_HMAC_KEY must be >= 32 bytes, got 24','FAIL identity/internal/otp 0.41s','[test] ERROR: script returned exit code 1'];
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">${d.k} #798 on SIT failed</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header><div class="b"><p class="small" style="margin:0">Failed at stage <strong>test</strong> after 2 m 14 s. Last lines of the log:</p><pre class="mono" style="white-space:pre-wrap;background:var(--code);padding:10px;border-radius:6px;margin:0">${esc(L.join('\n'))}</pre></div><footer><button class="btn" data-act="toast" data-k="Opens identity #798 console in Jenkins">Open in Jenkins</button><span style="flex:1"></span><button class="btn primary" data-act="ask-claude" data-k="build|${d.k}" autofocus>Ask Claude about this failure</button></footer></div>`}
+  if(d.type==='simple'){const prod=d.env==='PROD';
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${prod?'<div class="prodband">PRODUCTION</div>':''}<header><h2 id="dlg-t">${esc(d.title)}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header><div class="b"><p class="small" style="margin:0">${d.body}</p>${d.typeEnv?`<label class="stack small"><span>Type the environment name: <strong>${d.env}</strong> (asked every time)</span><input type="text" id="c-envname" autocomplete="off" aria-label="Environment name" value="${esc(d.envName||'')}"></label>`:''}${d.needCode===false?(d.err?`<div class="err" role="alert">${esc(d.err)}</div>`:''):confirmBlock('—')}</div><footer><button class="btn" data-act="close">Cancel</button><button class="btn ${prod?'danger':'primary'}" id="c-go" data-act="simple-go">${esc(d.btn)}</button></footer></div>`}
+  if(d.type==='req'){return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">${d.env==='PROD'?'<div class="prodband">PRODUCTION · applied by Phuong</div>':''}<header><h2 id="dlg-t">${d.env==='PROD'?'Request for Phuong':'Request for DevOps'} · ${d.id}</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+    <div class="b"><dl class="finding" style="margin:0"><dt>What</dt><dd>${esc(d.what)}</dd><dt>Service / env</dt><dd class="mono">${esc(d.service||'—')} / ${d.env}</dd>${d.keys&&d.keys!=='—'?`<dt>Keys</dt><dd class="mono">${esc(d.keys)} <span class="muted small">names only, no values</span></dd>`:''}<dt>Evidence</dt><dd class="small">${d.evidence.map(esc).join('<br>')}</dd></dl>
+    <label class="stack small"><span>Why (required)</span><input type="text" id="req-why" autofocus aria-label="Why" placeholder="${d.env==='PROD'&&d.service?'e.g. '+esc(d.service)+' needs this on PROD before the next release':'e.g. needed before the next release'}" value="${esc(d.why)}"></label>
+    <label class="row small"><span>Wanted by</span><select id="req-when" aria-label="Wanted by">${['Today','This week','Next release'].map(w=>`<option ${w===d.when?'selected':''}>${w}</option>`).join('')}</select></label>
+    ${d.err?`<div class="err" role="alert">${esc(d.err)}</div>`:''}<details><summary class="small">Preview what will be copied</summary><pre id="req-md" class="mono small" style="white-space:pre-wrap;background:var(--code);padding:8px;border-radius:6px;margin:4px 0 0">${esc(reqMd(d))}</pre></details><p class="small muted" style="margin:0">Jig has no server, so the request goes through your chat. Phuong replies with ${d.id} Done or Abort.</p></div>
+    <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="c-go" data-act="req-copy">Copy request (Markdown)</button></footer></div>`}
+  if(d.type==='paste'){const e=d.env,res=d.parsed,plan=res&&res.pairs?bulkPlan(d.sv,e,res.pairs,d.over):null,nf=plan?plan.filter(x=>x[2]==='fill').length:0;
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t" style="width:min(720px,94vw)">${e==='PROD'?'<div class="prodband">PRODUCTION</div>':''}<header><h2 id="dlg-t">Paste values into the ${e} file</h2><span style="flex:1"></span><button class="btn link" data-act="close" aria-label="Close">✕</button></header>
+    <div class="b"><label class="row small"><span>Service</span><select id="paste-sv" aria-label="Service">${Object.keys(FILL).map(x=>`<option ${x===d.sv?'selected':''}>${x}</option>`).join('')}</select><span class="muted">One AWS secret per service: <code>classforme/${e.toLowerCase()}/${d.sv}</code></span></label>
+    <div class="${S.fetched[e]?'hint':'lock'}" style="border-radius:6px" role="note"><strong>Merge, not replace.</strong> Only the keys you paste can change; the other ${(FILL[d.sv]||[]).length+9} keys of ${d.sv} stay exactly as they are. File on this Mac: ${S.fetched[e]?'fetched today '+S.fetched[e]:'fetched Nov 18 13:40, may be older than AWS'}.${S.fetched[e]?'':' <button class="btn sm" data-act="paste-fetch">Fetch first</button>'} Push later writes this service’s secret from the file, so a stale file can bring back old values; Push warns and unticks anything that would delete or empty a field on AWS.</div>
+    <label class="stack small"><span>JSON object or KEY=value lines</span><textarea id="paste-txt" class="paste ${d.show?'show':''}" aria-label="Values to paste" autofocus placeholder='{"ORD_PII_ENCRYPTION_KEY": "…", "ORD_RETRY_MAX": "5"}'>${esc(d.txt||'')}</textarea></label>
+    <div class="row small"><button class="btn sm" data-act="paste-show">${d.show?'Hide':'Show'}</button><button class="btn sm" data-act="toast" data-k="Opens a file picker for a .json or .env file (not in prototype)">Choose file…</button><label class="row"><input type="checkbox" id="paste-over" ${d.over?'checked':''}> Overwrite fields that already have a value</label><span style="flex:1"></span><button class="btn sm primary" id="paste-preview" data-act="paste-preview">Preview</button></div>
+    ${res&&res.err?`<div class="err" role="alert">${esc(res.err)}</div>`:''}
+    ${plan?`<table><thead><tr><th>Key</th><th>Value</th><th>What happens</th></tr></thead><tbody>${plan.map(([k,b,a,why])=>`<tr><td class="mono small">${esc(k)}</td><td class="small muted">${b} bytes</td><td class="small ${a==='fill'?'okmsg':a==='block'?'c-bad':'muted'}">${a==='fill'?'✓ '+why:a==='block'?'⛔ '+why:'— skipped: '+why}</td></tr>`).join('')}</tbody></table><p class="small muted" style="margin:0">Merge: ${nf} key${nf===1?'':'s'} change, every other key of ${d.sv} is untouched · ${nf} to fill · ${plan.filter(x=>x[2]==='skip').length} skipped · ${plan.filter(x=>x[2]==='block').length} blocked. Values are never shown or logged. The pasted text is cleared when you fill or close.</p>`:''}</div>
+    <footer><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="c-go" data-act="paste-fill" ${nf?'':'disabled'}>Fill ${nf} field${nf===1?'':'s'}</button></footer></div>`}
+  if(d.type==='reject'){
+    return `<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h2 id="dlg-t">Reject</h2></header><div class="b"><label class="stack small"><span>Reason (sent to Jenkins and the person who started it)</span><input type="text" id="rj" autofocus aria-label="Reason"></label></div><footer><button class="btn" data-act="close">Cancel</button><button class="btn danger" data-act="do-reject" data-k="${d.id}">Reject build</button></footer></div>`;
+  }
+  return '';
+}
+function commands(){
+  const r=role(),c=[];
+  r.tools.forEach(t=>c.push({t:'Go to '+TOOLS[t].title,k:TOOLS[t].key,run:()=>{S.tool=t}}));
+  c.push({t:'Open Setup',k:'⌘,',run:()=>{S.tool='setup'}});
+  c.push({t:'Open Activity',k:'⌘⇧A',run:()=>{S.side='activity'}});
+  ['ClassForMe','EduAI'].forEach(p=>c.push({t:'Switch project to '+p,k:'',run:()=>{S.project=p}}));
+  if(S.tool==='builds'||(S.tool==='matrix'&&['fetch','code','fill','push'].includes(S.secTab)))ENVS.forEach(e=>c.push({t:'Environment: '+e,k:'',run:()=>{S.env=e;S._focusNext='[data-act="env"][data-k="'+e+'"]'}}));
+  if(hasTool('wait'))waitingItems().forEach(i=>c.push({t:'Review '+i.repo+' '+i.tag+(i.env?' → '+i.env:''),k:'',run:()=>{S.tool='wait';S.dialog={type:'item',id:i.id}}}));
+  if(hasTool('wait')){c.push({t:'Select all you can approve',k:'⌘A',run:()=>{S.tool='wait';selectable().forEach(i=>S.sel.add(i.id))}});const n=S.sel.size;c.push({t:'Approve selected',k:'⌘↵',why:n?'':'nothing selected',run:()=>{if(n)openBatch()}})}
+  c.push({t:'Refresh',k:'⌘R',run:()=>{S.lastCheck=now();toast('Refreshed')}});
+  if(hasTool('ssh')&&S.ssh.stage==='on')c.push({t:(S.sideHidden?'Show':'Hide')+' Explorer',k:'⌘B',run:()=>{S.sideHidden=!S.sideHidden}});
+  if(S.role==='ops'){c.push({t:prodOk()?'Renew PROD session':'Sign in to PROD',k:'⌘⌥R',run:()=>{S.prodSession=Date.now()+3600e3;log('Signed in to PROD (separate session) until '+prodUntil(),'PROD');toast('PROD session until '+prodUntil()+'.')}});if(prodOk())c.push({t:'Sign out of PROD',k:'',run:()=>{S.prodSession=0;log('Signed out of PROD','PROD')}})}
+  hostsFor().forEach(h=>{if(hasTool('ssh'))c.push({t:(S.parked[h.n]?'Resume ':'Open host ')+h.n,k:'',run:()=>{S.tool='ssh';S.ssh.lastMsg=null;switchHost(h.n)}})});
+  if(hasTool('ssh')){c.push({t:'Next host',k:'⌘⌥→',run:()=>{const o=openSessions();if(o.length>1)switchHost(o[(o.indexOf(S.ssh.host)+1)%o.length])}});c.push({t:'Next terminal tab',k:'⌘⇧]',run:()=>{}})}
+  c.push({t:'Show keyboard shortcuts',k:'⌘/',run:()=>{S.side='keys'}});
+  if(hasTool('matrix'))SEC_TABS.forEach(([k2,l])=>c.push({t:'Secrets › '+l,k:'',run:()=>{S.tool='matrix';S.secTab=k2}}));
+  if(hasTool('builds'))[...SERVICES,'eduai-api'].forEach(x=>c.push({t:'Builds › '+x,k:'',run:()=>{S.tool='builds';S.project=x.startsWith('eduai')?'EduAI':'ClassForMe'}}));
+  if(hasTool('matrix'))SERVICES.forEach(x=>c.push({t:'Config › '+x,k:'',run:()=>{S.tool='matrix';S.secTab='overview';S.project='ClassForMe';S.cell=null;S._focusNext='button[aria-label^="'+x+' on SIT"]'}}));
+  if(hasTool('ssh')){c.push({t:'Open Host…',k:'⌘O',run:()=>{setTimeout(()=>{S.palette={q:'',i:0,mode:'hosts'};render()},0)}});if(S.ssh.stage==='on'&&cur()){c.push({t:'New Claude session here',k:'',run:()=>{const x=cur();newTerm(x,'claude · '+x.dir.split('/').pop(),x.dir,['$ claude','✻ Claude Code started in '+x.dir])}});c.push({t:'Go to File…',k:'⌘P',run:()=>{setTimeout(()=>{S.palette={q:'',i:0,mode:'files'};render()},0)}});c.push({t:'Find in Folder…',k:'⌘⇧F',run:()=>{cur().find={q:''};S._focusNext='#find-q'}});c.push({t:'New Terminal',k:'⌘T',run:()=>{const x=cur();newTerm(x,null,x.dir,[x.dir])}})}openSessions().forEach(h=>c.push({t:'Disconnect '+h,k:'',run:()=>{S.dialog={type:'ssh-session',host:h}}}))}
+  return c;
+}
+function hostCmds(){const o=openSessions(),P=Object.keys(S.parked);return hostsFor().map(h=>({t:h.n+(o.includes(h.n)?' · open':P.includes(h.n)?' · '+S.parked[h.n].terms.length+' running · Enter to resume':''),k:h.n===S.ssh.host&&S.ssh.stage==='on'?'current':'',run:()=>{S.tool='ssh';S.ssh.lastMsg=null;switchHost(h.n)}}))}
+function fileCmds(){return S.ssh.host&&cur()?filesOf(S.ssh.host).map(([n])=>({t:n,k:'',run:()=>{const x=cur();if(!x.files.includes(n))x.files.push(n);x.file=n;S._focusNext='#file-view, #file-text'}})):[]}
+function paletteHtml(){
+  const q=(S.palette.q||'').toLowerCase().trim(),qs=q.split(/\s+/).filter(Boolean),score=c=>{const t=c.t.toLowerCase();if(!q)return 1;const w=t.split(/[^a-z0-9-]+/);if(w.includes(q))return 40;const one=x=>w.includes(x)?3:w.some(y=>y.startsWith(x))?2:t.includes(x)?1:0;const sc=qs.map(one);return sc.every(v=>v>0)?sc.reduce((a,v)=>a+v,0):0},list=(S.palette.mode==='hosts'?hostCmds():S.palette.mode==='files'?fileCmds():commands()).map(c=>[score(c),c]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  S.palette.list=list;if(S.palette.i>=list.length)S.palette.i=0;
+  return `<div class="palette" role="dialog" aria-label="Find any action"><input id="pal-in" autofocus placeholder="${S.palette.mode==='hosts'?'Host name from ~/.ssh/config…':S.palette.mode==='files'?'File name…':'Type an action, a tool or a project…'}" value="${esc(S.palette.q||'')}" aria-controls="pal-l" aria-activedescendant="pal-${S.palette.i}">
+   <ul id="pal-l" role="listbox">${list.map((c,i)=>`<li role="option" id="pal-${i}" aria-selected="${i===S.palette.i}" data-act="pal-run" data-k="${i}">${esc(c.t)}${c.why?` <span class="why">(${c.why})</span>`:''}<span class="k">${c.k?c.k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(''):''}</span></li>`).join('')||'<li>No action matches. Try a tool name like “config”.</li>'}</ul></div>`;
+}
+function sideHtml(){
+  if(S.side==='keys'){const c=[{t:'Find any action',k:'⌘⇧P'},...commands().filter(x=>x.k)];return `<aside class="side" aria-label="Keyboard shortcuts"><header><h2>Keyboard shortcuts</h2><span style="flex:1"></span><button class="btn link" data-act="side-close" autofocus>Close</button></header><div class="b">${c.map(x=>`<div class="act row"><span>${esc(x.t)}</span><span style="margin-left:auto">${x.k.split(' ').map(k=>`<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div></aside>`}
+  return `<aside class="side" aria-label="Activity"><header><h2>Activity today</h2><span style="flex:1"></span><button class="btn link" data-act="side-close">Close</button></header><div style="padding:8px 14px 0"><input type="text" id="act-q" autofocus aria-label="Filter activity" placeholder="Filter: person, item (!482), env…" value="${esc(S.actQ||'')}" style="width:100%;min-width:0"></div><div class="b">${S.acts.length?S.acts.filter(a=>!S.actQ||(a.t+' '+a.txt+' '+a.env).toLowerCase().includes(S.actQ.toLowerCase())).map(a=>`<div class="act"><span class="muted mono">${a.t}</span> ${a.env?`<span class="chip ${a.env==='PROD'?'prod':''}">${a.env}</span>`:''} ${esc(a.txt)}</div>`).join(''):'<p class="muted">Nothing yet today. Writes (push, approve, merge, trigger) show up here with their result.</p>'}</div></aside>`;
+}
+
+// ===== Hành động =====
+function openBatch(){S.dialog={type:'batch',ids:[...S.sel]}}
+function confirmed(env){
+  const d=S.dialog;
+  if(env==='PROD'&&(d.envTyped||'')!=='PROD'){d.err='Type PROD to confirm the environment.';S._focusNext='#c-env';return false}
+  if(S.confirmUntil&&Date.now()<S.confirmUntil)return true;
+  if(d.useCode){const v=(document.getElementById('c-code')||{}).value||'';if(v.length<6){d.err='Type your confirmation code. (Prototype: any 6+ characters.)';S._focusNext='#c-code';return false}}
+  else say('Touch ID confirmed');
+  S.confirmUntil=Date.now()+4*3600e3;return true;
+}
+function check(k){
+  const r=role(),d=STEPS[k];
+  if(d.kind==='token'){const v=(document.getElementById('in-'+k)||{}).value||'';
+    if(!v.trim()){S.steps[k]={st:'bad',msg:'Paste a token first.'};render();return}
+    S.steps[k]={st:'busy'};render();
+    setTimeout(()=>{if(v.length<10||/bad/i.test(v))S.steps[k]={st:'bad',msg:`${d.t} rejected this token (401). ${d.help}, then paste it again.`};
+      else{S.steps[k]={st:'ok',msg:d.ok(r.user)};if(k==='gitlab'){S.gitlabErr=false;document.getElementById('p-gitlab').checked=false}}S.openStep=null;render();say(d.t+(S.steps[k].st==='ok'?' ready':' not working'))},900);return}
+  if(d.kind==='code'){const a=document.getElementById('in-code').value,b=document.getElementById('in-code2').value;
+    if(a.length<6){S.steps[k]={st:'bad',msg:'The code needs at least 6 characters.'};render();return}
+    if(a!==b){S.steps[k]={st:'bad',msg:'The two codes are different.'};render();return}
+    S.steps[k]={st:'ok',msg:d.ok()};S.openStep=null;render();return}
+  S.steps[k]={st:'busy'};render();
+  setTimeout(()=>{S.steps[k]={st:'ok',msg:d.ok(r.user)};S.openStep=null;render();say(d.t+' ready')},k==='aws'?1400:900);
+}
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,k=el.dataset.k;
+  if(a==='scrim'){if(ev.target===el){S.dialog=null;S.palette=null;render()}return}
+  if(['sel','erronly','prodw','set-role','toggle-tool','fill-f','sel-all','fsel','fsel-all'].includes(a))return; // xử lý ở change
+  if(el.tagName==='A')ev.preventDefault();
+  switch(a){
+    case 'import':S.org=true;S.orgSource='file';break;
+    case 'manual':S.manual=true;break;
+    case 'manual-save':{const g=id=>((document.getElementById(id)||{}).value||'').trim(),V={},E={},ok=u=>/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(u);S.manualPr=S.manualPr||{};
+      ['jenkins','argo','gitlab','aws'].forEach(k=>{V[k]=g('mu-'+k);if(!V[k])E[k]='Required.';else if(!ok(V[k]))E[k]='Must start with https:// and have a host name.'});
+      ['jenkins','argo'].forEach(k=>{S.manualPr[k]=g('mp-'+k)||S.manualPr[k]||'none';if(S.manualPr[k]==='sep'){V[k+'-pr']=g('mu-'+k+'-pr');if(!V[k+'-pr'])E[k+'-pr']='Required when PROD has a separate address.';else if(!ok(V[k+'-pr']))E[k+'-pr']='Must start with https://.'}});
+      S.manualVals=V;S.manualErr=E;if(Object.keys(E).length){S._focusNext='#mu-'+Object.keys(E)[0];break}
+      ORG.forEach(o=>{if(V[o.k])o.np=V[o.k];if(o.k==='jenkins'||o.k==='argo'){o.prMode=S.manualPr[o.k];o.pr=S.manualPr[o.k]==='sep'?V[o.k+'-pr']:null}});
+      const pr=['jenkins','argo'].map(k=>(k==='jenkins'?'Jenkins':'Argo')+' PROD: '+({none:'not needed',same:'same as nonprod',sep:'separate'})[S.manualPr[k]]).join(', ');
+      S.orgSummary='4 nonprod addresses (Jenkins, Argo, GitLab, AWS). '+pr+'.';S.orgSource='manual';S.org=true;S.manual=false;toast('Saved: '+S.orgSummary);break}
+    case 'to-role':S.setupStep='role';if(S.tool)S.tool='setup';break;
+    case 'to-welcome':S.setupStep='welcome';break;
+    case 'pick-role':S.role=k;S.prodWrite=ROLES[k].prodDefault;S.openStep=null;break;
+    case 'to-steps':S.setupStep='steps';S.openStep=null;break;
+    case 'open-step':S.openStep=k;break;
+    case 'check':check(k);return;
+    case 'skip':S.steps[k]={st:'skip'};S.openStep=null;break;
+    case 'finish':S.setupStep='done';S.tool=role().home;log('Setup finished as '+role().name);break;
+    case 'tool':S._focusNext=S._focusNext||firstFocus(k);document.querySelectorAll('.toast').forEach(x=>x.remove());S.tool=k;S.pop=null;S.dialog=null;if(k==='setup')S.setupStep='done';break;
+    case 'tool-setup-prod':S.dialog=null;S.tool='setup';render();setTimeout(()=>{const p=document.getElementById('prodw');if(p){p.focus();p.scrollIntoView({block:'center'})}},30);return;
+    case 'project':S.project=k;S.cell=null;break;
+    case 'env':if(k==='PROD'&&S.env!=='PROD'){S.env='PROD';toast('Switched to PRODUCTION'+(prodOk()?'':' (read-only)'));}else S.env=k;break;
+    case 'pop':S.pop=S.pop===k?null:k;break;
+    case 'pop-close':S.pop=null;break;
+    case 'renew':S.awsRenewed=true;S.pop=null;toast('AWS SSO renewed until tomorrow 14:00');break;
+    case 'activity':S.side='activity';break;
+    case 'side-close':S.side=null;break;
+    case 'palette':S.palette={q:'',i:0};S.usedPalette=true;break;
+    case 'hint-close':S.hintClosed=true;break;
+    case 'pal-run':runPal(+k);return;
+    case 'refresh':S.lastCheck=now();toast('Checked Jenkins and GitLab');break;
+    case 'open-item':S.dialog={type:'item',id:k};break;
+    case 'clear-sel':S.sel.clear();break;
+    case 'batch':openBatch();break;
+    case 'close':S.dialog=null;break;
+    case 'touch':S._focusNext='#c-go';S.dialog.touchOk=true;S.dialog.err=null;say('Touch ID confirmed');break;
+    case 'use-code':S.dialog.useCode=true;S.dialog.err=null;break;
+    case 'use-touch':S.dialog.useCode=false;break;
+    case 'approve-one':{const i=S.items.find(x=>x.id===k);if(i.env==='PROD'&&!prodOk())break;if(!confirmed(i.env))break;
+      if(isDenied(i)){S.dialog.err=`Jenkins did not accept the approval: you are not an approver for job ${i.repo}-${i.env.toLowerCase()} (Jenkins "submitter" list). Nothing was changed. Ask DevOps (Phuong) to add ${role().user}.`;log(`Approve ${i.repo} ${i.tag} → refused by Jenkins (not an approver)`,i.env);break}
+      i.done=true;S.sel.delete(k);S.dialog=null;S._opener=null;S._focusNext='.list [data-act=open-item]';log(`Approved ${i.kind==='mr'?'MR':'build'} ${i.repo} ${i.tag}`+(i.env?' to '+i.env:''),i.env);toast(i.kind==='mr'?`Approved MR ${i.repo} ${i.tag}. Approved. The MR now has 2 of 2 approvals, not merged. Merge from the MR when you are ready.`:`Approved ${i.repo} ${i.tag} to ${i.env}. Jenkins continues the pipeline.`);break}
+    case 'approve-batch':{const sel=S.dialog.ids.map(id=>S.items.find(i=>i.id===id));const prod=sel.some(i=>i.env==='PROD');if(!confirmed(prod?'PROD':'UAT'))break;
+      const res=sel.map(i=>{if(isDenied(i)){log(`Approve ${i.repo} ${i.tag} → refused by Jenkins`,i.env);return{i,ok:false,msg:'Jenkins: you are not an approver for this job. Ask DevOps to add you.'}}i.done=true;log(`Approved ${i.repo} ${i.tag}${i.env?' to '+i.env:''} (batch)`,i.env);return{i,ok:true,msg:''}});
+      S.sel.clear();S.dialog={type:'batch',ids:[],results:res};S._afterDone=firstFocus('wait');break}
+    case 'reject':S.dialog={type:'reject',id:k};break;
+    case 'do-reject':{const v=document.getElementById('rj').value.trim();const i=S.items.find(x=>x.id===k);if(!v){toast('Write a short reason so the person knows why.');return}i.done=true;S.dialog=null;log(`Rejected ${i.repo} ${i.tag}: ${v}`,i.env);toast('Rejected '+i.repo+' '+i.tag);break}
+    case 'cell':{S._scrollTo='.finding';const [s,e]=k.split('|');S.cell=(S.cell&&S.cell[0]===s&&S.cell[1]===e)?null:[s,e];if(S.cell)S._focusNext='.finding button:not([disabled])';break}
+    case 'add-key':S.dialog={type:'add-key',k};break;
+    case 'k-show':S.dialog.val=document.getElementById('k-val').value;S.dialog.show=!S.dialog.show;break;
+    case 'push-key':{const [sv,e]=S.dialog.k.split('|'),[key,rule]=KEYOF[sv]||KEYOF['order-fulfilment'];const v=document.getElementById('k-val').value;S.dialog.val=v;
+      if(v.length<32){S.dialog.err=`Value is ${v.length} bytes. The code requires at least 32 (${rule}). Nothing was saved or pushed.`;break}
+      if(!confirmed(e))break;
+      const c=S.matrix[sv][e];delete c.bad;delete c.rule;if(!c.warn)c.ok=1;c.pending=true;S.fileChanges[e]=(S.fileChanges[e]||[]).filter(x=>x[1]!==key);S.pushedAt=S.pushedAt||{};S.pushedAt[e]=now();S.lastCompare=now();S.dialog=null;log(`Saved and pushed ${key} to AWS ${e} (${sv})`,e);
+      toast(`Pushed ${key} to AWS ${e}. ${sv} reads it after the next deploy.`);S.nextTrigger={s:sv,e};S._focusNext=e==='PROD'?'#next-banner':'[data-act="go-trigger"]';break}
+    case 'k-gen':{const a=new Uint8Array(32);crypto.getRandomValues(a);S.dialog.val=btoa(String.fromCharCode(...a));S.dialog.show=false;S.dialog.err=null;S._focusNext=document.querySelector('.scrim #c-env')?'.scrim #c-env':'#c-go';break}
+    case 'trigger':S.dialog={type:'trigger',k};break;
+    case 'go-trigger':S.env=S.nextTrigger.e;S.project='ClassForMe';S.tool='builds';S.dialog={type:'trigger',k:S.nextTrigger.s};S.nextTrigger=null;break;
+    case 'no-trigger':S.nextTrigger=null;break;
+    case 'do-trigger':{if(!confirmed(S.env))break;const r=k,env=S.env,pj=S.project;S.dialog=null;S._opener=null;S._focusNext='[data-act="trigger"][data-k="'+r+'"]';S.builds[pj+r+env]={st:['c-warn','RUNNING'],n:820};log(`Triggered ${r} on ${env} (#820)`,env);toast(`Triggered ${r} on ${env}. Build #820 started.`);
+      setTimeout(()=>{S.builds[pj+r+env]={st:['c-ok','SUCCESS'],n:820,deployed:now()};const c=S.matrix[r]&&S.matrix[r][env];if(c&&c.pending){c.pending=false;c.loaded='#820'}log(`${r} #820 on ${env}: SUCCESS, deployed`,env);render();toast(`Mac notification: ${r} #820 on ${env} finished, SUCCESS. Deployed.`)},2500);break}
+    case 'ignore':S.dialog={type:'ignore',k};break;
+    case 'do-ignore':{const v=document.getElementById('ig-r').value.trim();if(!v){S.dialog.err='A reason is required, so the team knows why.';break}const [s,e,lv]=S.dialog.k.split('|');const c=S.matrix[s][e];delete c[lv];c.ign=(c.ign||0)+1;if(!c.bad&&!c.warn&&!c.none)c.ok=1;S.dialog=null;log(`Ignored a ${lv==='bad'?'must-fix':'review'} finding on ${s} ${e}: ${v}`,e);toast('Ignored. Written to .jig/ignore.json (commit it with your next MR).');break}
+    case 'ask-claude':{const [t,r]=k.split('|');S.dialog={type:'claude',q:t==='build'&&r?`${r} build #798 on SIT failed at stage test:\n  otp_test.go:31: IDN_OTP_HMAC_KEY must be >= 32 bytes, got 24\nExplain the cause and suggest a fix. Do not change secrets.`:`order-fulfilment on SIT is missing ${k}. It is read at internal/crypto/pii.go:42 with no default. Explain what value it needs and where it is used. Do not change secrets.`};break}
+    case 'claude-go':{const q=S.dialog&&S.dialog.q;S.dialog=null;S.tool='ssh';S.ssh.pendingClaude=true;S.ssh.pendingQ=q||'';const h=S.ssh.host&&S.sess[S.ssh.host]?S.ssh.host:'lab-cfm-remote';if(S.sess[h]){S.ssh.host=h;sshConnected();return}switchHost(h);return}
+    case 'forget':S.confirmUntil=0;break;
+    case 'prod-on':S.prodWrite=true;log('PROD approvals turned on for this Mac');toast('PROD approvals turned on for this Mac. Turn off in Setup › Production.');S._focusNext='#c-env';break;
+    case 'copy-req':{const [sv0,e0,key0]=k.split('|');openReq({what:'Set '+key0+' on '+sv0+' '+e0,service:sv0,env:e0,keys:key0+' (add) · rule: at least 32 bytes ('+((KEYOF[sv0]||[])[1]||'code')+') · value: generate a new one, never copied from another env',secretPath:'classforme/'+e0.toLowerCase()+'/'+sv0,evidence:['MR !471 (minh.tran): '+(sv0==='identity'?'internal/otp/otp.go:31 checks the length':'internal/crypto/pii.go:42 reads the key, pii.go:44 checks at least 32 bytes'),e0+': '+(S.matrix[sv0][e0].bad?'key missing':'key set'),['SIT','UAT'].map(x=>x+': '+(S.matrix[sv0][x].bad?'also missing':S.matrix[sv0][x].loaded?'set and loaded since '+S.matrix[sv0][x].loaded:'set')).join(' · ')],cell:sv0+e0});break}
+    case 'copy-req-old':{const [sv,e,key]=k.split('|');S.requested=S.requested||{};S.requested[sv+e]=now();log('Copied a request for DevOps: '+key+' on '+sv+' '+e,e);render();toast(`Copied: "Please add ${key} to ${sv} on ${e}. Needed by MR !471 (internal/crypto/pii.go:42)." Paste it in chat.`);return}
+    case 'build-log':S.dialog={type:'log',k};break;
+    case 'fix-conn':S.tool='setup';S.openStep=k;S.pop=null;S._focusNext='#in-'+k;break;
+    case 'sectab':if(k==='envs'&&!S.envFrom){S.envFrom=S.env;S.envTo=ENVS[Math.min(3,ENVS.indexOf(S.env)+1)];if(S.envFrom===S.envTo)S.envFrom='PREPROD'}document.querySelectorAll('.toast').forEach(x=>x.remove());S.secTab=k;S.codeDetail=null;S._focusNext='.stab[data-k="'+k+'"]';break;
+    case 'to-fill':S.secTab='fill';S.env=k;S.fillF='needs';S._focusNext='[data-fill]';break;
+    case 'fetch-open':openSimple({go:'fetch',env:S.env,title:'Fetch '+S.env+' secrets',body:'Overwrites <code>aws_secrets_'+S.env.toLowerCase()+'.json</code> on this Mac with what is in AWS '+S.env+'. The old file is kept as a backup.',typeEnv:true,needCode:S.env==='PROD',btn:'Fetch '+S.env});break;
+    case 'code-run':{const m=S.codeMode||'main';S.lastCompare=now();S.codeRes[S.env+m]=now();log('Compared '+S.env+' with '+(m==='main'?'main':'latest build'),S.env);toast('Compared '+S.env+' with '+(m==='main'?'main':'latest build')+'.');break}
+    case 'code-detail':S.codeDetail=S.codeDetail===k?null:k;if(S.codeDetail)S._focusNext='.finding button:not([disabled])';break;
+    case 'env-run':{const f=S.envFrom||'UAT',t=S.envTo||'PREPROD';S.envRun=S.envRun||{};S.envRun[f+t]=now();break}
+    case 'env-add':{const f=S.envFrom||'UAT',t=S.envTo||'PREPROD',x=envDiff(f,t)[+k],dst=x[4],src=dst===t?f:t;openSimple({go:'envadd',needCode:false,env:dst,sv:x[0],field:x[1],title:'Copy '+x[1]+' from '+src+' to the '+dst+' file',body:'Copies the value from '+src+' into <code>aws_secrets_'+dst.toLowerCase()+'.json</code> on this Mac. Nothing goes to AWS until you push.',btn:'Copy 1 field to '+dst+' file'});break}
+    case 'fill-all':S.fillF='all';break;
+    case 'fill-save':{const e=S.env,dr=S.fillDraft[e]||{},vals=Object.entries(dr).filter(x=>x[1]);const short=vals.find(([k2,v])=>/ORD_PII_ENCRYPTION_KEY|IDN_OTP_HMAC_KEY/.test(k2)&&v.length<32);if(short){toast(short[0].split('|')[1]+' is '+short[1].length+' bytes. The code requires at least 32. Nothing was saved.');S._focusNext='[data-fill="'+short[0]+'"]';break}
+      openSimple({go:'fillsave',needCode:false,env:e,n:vals.length,title:'Save '+vals.length+' field'+(vals.length>1?'s':'')+' to the '+e+' file',body:'Writes to <code>aws_secrets_'+e.toLowerCase()+'.json</code> on this Mac only. Push to AWS to apply. The previous version is kept.',btn:'Save '+vals.length+' field'+(vals.length>1?'s':'')+' to file'});break}
+    case 'push-open':{const e=S.env,n=(S.fileChanges[e]||[]).length;openSimple({go:'push',env:e,title:'Push '+n+' field'+(n>1?'s':'')+' to AWS '+e,body:'Writes to AWS Secrets Manager <code>classforme/'+e.toLowerCase()+'/*</code>. The previous version is kept and can be restored.',typeEnv:true,btn:'Push '+n+' field'+(n>1?'s':'')+' to '+e});break}
+    case 'simple-go':{const d=S.dialog;if(d.typeEnv&&(d.envName||'').trim()!==d.env){d.err='Type '+d.env+' exactly to confirm the environment.';S._focusNext='#c-envname';break}if(d.needCode!==false&&!confirmed('—'))break;S.dialog=null;SIMPLE[d.go](d);break}
+    case 'toggle-side':S.sideHidden=!S.sideHidden;S._focusNext=S.sideHidden?'#side-show':'#side-hide';break;
+    case 'see-secret':{const [sv,e]=k.split('|');S.dialog=null;S.tool='matrix';S.secTab='overview';S.project='ClassForMe';S.cell=[sv,e];S._focusNext='.finding button:not([disabled])';break}
+    case 'prod-signin':{const back=selOf(document.activeElement);S.prodSession=Date.now()+3600e3;S._prodWarned=false;S._afterRenew=back&&back.includes('prod-signin')?'.top .chip':back;}log('Signed in to PROD (separate session) until '+prodUntil(),'PROD');toast('Signed in to PROD until '+prodUntil()+': Jenkins PROD ('+host(epFor('jenkins','PROD'))+'), Argo PROD, AWS prod role. Every PROD write still asks you to type PROD.');S._focusNext=document.querySelector('.scrim')?'.scrim #c-env':(S._afterRenew||'[data-act="prod-signout"]');break;
+    case 'prod-signout':S.prodSession=0;log('Signed out of PROD','PROD');toast('Signed out of PROD.');break;
+    case 'req-prod':{const it=S.items.find(x=>k&&(x.repo+' '+x.tag)===k);openReq({what:k&&k!=='batch'?'Approve '+k+' to PROD':'Approve the selected builds to PROD',service:(k||'').split(' ')[0],env:'PROD',keys:'—',cell:it?'item:'+it.id:'batch',evidence:[it?'Gate: '+it.gate:'Gate: see Jenkins',it&&it.commits?'Changes since '+it.running+': '+it.commits.map(c=>c[1]+' ('+c[2]+')').join('; '):'Changes: see Jenkins']});break}
+    case 'req-prod-old':log('Copied a PROD request for Phuong'+(k?': '+k:''),'PROD');toast('Copied: "Please apply '+(k||'this change')+' to PROD." Paste it in chat to Phuong.');return;
+    case 'ssh-open':S.ssh.lastMsg=null;switchHost(k);return;
+    case 'open-log':{const [rk,ek]=k.split('|');if(ek&&ek!=='SIT'){const hn=ek==='UAT'?'uat-logs':'prod-logs';S.dialog=null;S.tool='ssh';S.ssh.openFile='app.log';if(S.sess[hn]){S.ssh.host=hn;const x=cur();if(!x.files.includes('app.log'))x.files.push('app.log');x.file='app.log';S.ssh.stage='on';break}switchHost(hn);return}S.dialog=null;const f=rk==='identity'?'identity/logs/app.log':'logs/app.log';S.tool='ssh';S.ssh.openFile=f;if(S.sess['lab-cfm-remote']){S.ssh.host='lab-cfm-remote';const x=cur();if(!x.files.includes(f))x.files.push(f);x.file=f;S.ssh.stage='on';break}switchHost('lab-cfm-remote');return}
+    case 'ssh-check':S.ssh.checking=true;render();setTimeout(()=>{S.ssh.checking=false;S.ssh.tries=(S.ssh.tries||0)+1;if(S.ssh.tries===1){S.ssh.checkErr='tmux was not found in /opt/homebrew/bin, /usr/local/bin or your PATH. If brew is still installing, wait for it to finish and check again.';render()}else{S.ssh.tools='ok';S.ssh.checkErr=null;toast('tmux found at /opt/homebrew/bin/tmux. Your terminals will keep running.');switchHost(S.ssh.host)}},900);return;
+    case 'ssh-notmux':S.ssh.noTmux=true;S.ssh.checkErr=null;log('Continued without tmux on this Mac');toast('Without tmux, your terminals stop when you disconnect or quit Jig.');switchHost(S.ssh.host);return;
+    case 'ssh-back':S.ssh.host=null;S.ssh.stage=null;break;
+    case 'ssh-file':{const x=cur();S._focusNext='#file-view, #file-text';x.hl=el.dataset.l?{f:k,l:+el.dataset.l}:null;S._scrollTo=x.hl?'.hl-line':null;if(!x.files.includes(k))x.files.push(k);x.file=k;break}
+    case 'ssh-close-file':{const x=cur();x.files=x.files.filter(n=>n!==k);if(x.file===k)x.file=x.files[x.files.length-1]||null;break}
+    case 'ssh-edit':if(H_ro(S.ssh.host)){toast('Read-only user on '+S.ssh.host+': files cannot be changed.');return}cur().edit[k]=true;S._focusNext='#file-text';break;
+    case 'ssh-save':{if(H_ro(S.ssh.host)){toast('Read-only user on '+S.ssh.host+': nothing was saved.');return}const x=cur();x.saved[k]=now();log('Saved '+k+' on '+S.ssh.host);toast('Saved '+k+' on '+S.ssh.host+'.');break}
+    case 'find-go':{const v=(document.getElementById('find-q')||{}).value||'';cur().find={q:v};S._focusNext='#find-q';break}
+    case 'ssh-find':{const x=cur();x.find=x.find?null:{q:''};S._focusNext='#find-q';break}
+    case 'ssh-gofile':S.palette={q:'',i:0,mode:'files'};break;
+    case 'ssh-term':cur().ti=+k;S._focusNext='#ssh-in';break;
+    case 'ssh-closeterm':{const x=cur();if(x.terms.length===1){toast('This is the last terminal. Use Session ▾ to disconnect.');return}x.terms.splice(+k,1);x.ti=Math.min(x.ti,x.terms.length-1);break}
+    case 'ssh-newterm':{const x=cur();if(x.terms.length>=6){toast('A host can have 6 terminals at most.');return}newTerm(x,null,x.dir,[x.dir]);S._focusNext='#ssh-in';break}
+    case 'ssh-claude':{const x=cur();newTerm(x,'claude · '+x.dir.split('/').pop(),x.dir,['$ claude','✻ Claude Code started in '+x.dir]);S._focusNext='#ssh-in';break}
+    case 'ssh-session':S.dialog={type:'ssh-session'};break;
+    case 'ssh-disconnect':{S._opener=null;S._focusNext='#htab-'+(openSessions().find(x=>x!==(k||S.ssh.host))||'')+', [data-act=ssh-open]';const h=k||S.ssh.host,n=nTerms(h),kept=!S.ssh.noTmux;S.dialog=null;park(h);S.ssh.lastMsg=kept?`Disconnected from ${h}. ${n} terminal${n>1?'s':''} still running. <button class="btn sm" data-act="ssh-open" data-k="${h}">Resume</button>`:`Disconnected from ${h}. Your terminals stopped (this Mac runs without tmux). Services on the host keep running.`;log('Disconnected from '+h+(kept?' ('+n+' terminal(s) keep running)':' (terminals stopped)'));if(endSession(h,'Disconnected from '+h+'.'))return;toast(kept?'Disconnected from '+h+'. '+n+' terminal(s) still running.':'Disconnected from '+h+'. Terminals stopped.');break}
+    case 'ssh-end':{const h=k||S.ssh.host;S.dialog=null;delete S.parked[h];S.ssh.lastMsg='Ended everything on '+h+'.';log('Ended everything on '+h);if(endSession(h,'Ended everything on '+h+'.'))return;toast('Ended everything on '+h+'.');break}
+    case 'ssh-switch':switchHost(k);return;
+    case 'ssh-x':S.dialog={type:'ssh-session',host:k};break;
+    case 'ssh-hosts':break;
+    case 'host-quick':S.palette={q:'',i:0,mode:'hosts'};break;
+    case 'req-copy':{const d=S.dialog;if(!(d.why||'').trim()){d.err='Write why, so Phuong can decide without asking back.';S._focusNext='#req-why';break}
+      const md=reqMd(d);if(0)`\n- What: ${d.what}\n- Service / env: ${d.service||'—'} / ${d.env}${d.keys&&d.keys!=='—'?'\n- Keys: '+d.keys+' (names only, no values)':''}\n- Why: ${d.why.trim()}\n- Evidence: ${d.evidence.join('; ')}\n- Wanted by: ${d.when}\nReply with ${d.id} Done / Abort + note.`;
+      try{navigator.clipboard&&navigator.clipboard.writeText(md)}catch(e){}
+      S.requested=S.requested||{};if(d.cell)S.requested[d.cell]=d.id+' · '+now();log('Copied '+d.id+' for Phuong: '+d.what,d.env);S.dialog=null;toast('Copied '+d.id+' as Markdown. Paste it in chat to Phuong, then press “I sent it”.');break}
+    case 'discard-file':{const e=k;const n=(S.fileChanges[e]||[]).length;S.fileChanges[e]=[];log('Discarded '+n+' unpushed change(s) in the '+e+' file',e);toast('Discarded '+n+' change(s). The '+e+' file matches AWS again.');break}
+    case 'files-compare':{const n=S.fileSel?S.fileSel.size:0;toast(n===2?'Comparing the two files by field name (not in prototype).':'Pick exactly two files to compare ('+n+' selected).');return}
+    case 'paste-open':{const e=S.env,first=Object.keys(FILL).find(sv=>(FILL[sv]||[]).some(([f,st])=>['need','short','empty'].includes(fillState(sv,f,e,st))))||Object.keys(FILL)[0];S.dialog={type:'paste',env:e,sv:first,txt:'',over:false};break}
+    case 'paste-fetch':{const d=S.dialog;d.txt=document.getElementById('paste-txt').value;S.fetched[d.env]=now();log('Fetched '+d.env+' secrets to this Mac (before paste)',d.env);toast('Fetched '+d.env+'. The file now matches AWS.');S._focusNext='#paste-txt';break}
+    case 'paste-show':{const d=S.dialog;d.txt=document.getElementById('paste-txt').value;d.show=!d.show;S._focusNext='#paste-txt';break}
+    case 'paste-preview':{const d=S.dialog;d.txt=document.getElementById('paste-txt').value;d.over=document.getElementById('paste-over').checked;d.parsed=parseBulk(d.txt);S._focusNext=d.parsed.err?'#paste-txt':'#c-go';break}
+    case 'paste-fill':{const d=S.dialog,plan=bulkPlan(d.sv,d.env,d.parsed.pairs,d.over).filter(x=>x[2]==='fill'),dr=(S.fillDraft[d.env]=S.fillDraft[d.env]||{});const vals=Object.fromEntries(d.parsed.pairs);plan.forEach(([k])=>{dr[d.sv+'|'+k]=vals[k]});log('Filled '+plan.length+' field(s) of '+d.sv+' '+d.env+' from pasted values (names only)',d.env);S.dialog=null;S.fillF='all';toast('Filled '+plan.length+' field(s) of '+d.sv+'. Check them, then Save to file and Push.');S._focusNext='#fill-save';break}
+    case 'req-done':{const [kk,v]=k.split('|');S.reqDone=S.reqDone||{};S.reqDone[kk]=v;log('Marked '+(S.requested[kk]||'').split(' · ')[0]+' as '+(v==='done'?'Done':'Aborted')+' by Phuong');break}
+    case 'batch-rm':{S.sel.delete(k);S.dialog.ids=S.dialog.ids.filter(x=>x!==k);if(!S.dialog.ids.length)S.dialog=null;S._focusNext='.scrim #c-go';break}
+    case 'req-sent':{S.reqSent=S.reqSent||{};S.reqSent[k]=true;log('Marked '+(S.requested[k]||'').split(' · ')[0]+' as sent to Phuong');break}
+    case 'toast':toast(k);return;
+  }
+  render();
+});
+document.addEventListener('change',ev=>{
+  const el=ev.target,a=el.dataset.act,k=el.dataset.k;
+  if(a==='sel'){el.checked?S.sel.add(k):S.sel.delete(k);render();return}
+  if(a==='sel-all'){const l=selectable();if(el.checked)l.forEach(i=>S.sel.add(i.id));else l.forEach(i=>S.sel.delete(i.id));S._focusNext='#sel-all';render();say(el.checked?l.length+' selected':'Selection cleared');return}
+  if(a==='fsel'){S.fileSel=S.fileSel||new Set();el.checked?S.fileSel.add(k):S.fileSel.delete(k);render();return}
+  if(a==='fsel-all'){S.fileSel=new Set();if(el.checked)document.querySelectorAll('[data-act=fsel]').forEach(x=>S.fileSel.add(x.dataset.k));S._focusNext='#fsel-all';render();return}
+  if(a==='fill-f'){S.fillF=k;render();return}
+  if(el.id==='code-mode'){S.codeMode=el.value;render();return}
+  if(/^mp-/.test(el.id)){S.manualPr=S.manualPr||{};S.manualPr[el.id.slice(3)]=el.value;S.manualVals=S.manualVals||{};document.querySelectorAll('[id^=mu-]').forEach(x=>S.manualVals[x.id.slice(3)]=x.value);render();return}
+  if(el.id==='paste-sv'&&S.dialog){S.dialog.txt=document.getElementById('paste-txt').value;S.dialog.sv=el.value;S.dialog.parsed=S.dialog.parsed&&!S.dialog.parsed.err?parseBulk(S.dialog.txt):S.dialog.parsed;render();return}
+  if(el.id==='paste-over'&&S.dialog){S.dialog.over=el.checked;S.dialog.txt=document.getElementById('paste-txt').value;if(S.dialog.parsed&&!S.dialog.parsed.err)render();return}
+  if(el.id==='req-when'&&S.dialog){S.dialog.when=el.value;return}
+  if(el.id==='env-from'){S.envFrom=el.value;render();return}
+  if(el.id==='env-to'){S.envTo=el.value;render();return}
+  if(a==='erronly'){S.errOnly=el.checked;render();return}
+  if(a==='prodw'){S.prodWrite=el.checked;log('Production writes '+(el.checked?'turned ON':'turned off'));toast('Production writes turned '+(el.checked?'on':'off')+' for this Mac');render();return}
+  if(a==='set-role'){S.role=k;S.prodWrite=ROLES[k].prodDefault;const miss=ROLES[k].steps.filter(s=>!S.steps[s]||S.steps[s].st!=='ok');toast('Role: '+ROLES[k].name+(miss.length?' · still needs: '+miss.map(s=>STEPS[s].t).join(', '):''));render();return}
+  if(a==='toggle-tool'){const t=role().tools;el.checked?(t.includes(k)||t.push(k)):t.splice(t.indexOf(k),1);if(k==='ssh'&&el.checked)toast('SSH turned on. tmux is checked the first time you open a host.');render();return}
+});
+document.addEventListener('input',ev=>{
+  const el=ev.target;
+  if(el.id==='pal-in'){S.palette.q=el.value;S.palette.i=0;const pos=el.selectionStart;renderOverlays();const n=document.getElementById('pal-in');n.focus();n.setSelectionRange(pos,pos);return}
+  if(el.dataset.act==='c-env'){S.dialog.envTyped=el.value.trim()}
+  if(el.id==='act-q'){S.actQ=el.value;const pos=el.selectionStart;renderOverlays();const n=document.getElementById('act-q');n.focus();n.setSelectionRange(pos,pos);return}
+  if(S.dialog&&el.id==='k-val')S.dialog.val=el.value;
+  if(S.dialog&&el.id==='req-why'){S.dialog.why=el.value;S.reqWhy=S.reqWhy||{};S.reqWhy[S.dialog.id]=el.value;const pv=document.getElementById('req-md');if(pv)pv.textContent=reqMd(S.dialog)}
+  if(el.id==='file-text'&&cur()&&cur().file){cur().saved[cur().file]=null}
+  if(S.dialog&&el.id==='c-envname')S.dialog.envName=el.value;
+  if(el.dataset&&el.dataset.fill){const d=(S.fillDraft[S.env]=S.fillDraft[S.env]||{});d[el.dataset.fill]=el.value;const n=Object.values(d).filter(v=>v).length,b=document.getElementById('fill-save');if(b){b.textContent='Save '+n+' field'+(n===1?'':'s')+' to file';b.disabled=!(n&&canSecretWrite(S.env))}}
+  if(el.id&&el.id.startsWith('in-')&&el.type==='password'){S.tokVals=S.tokVals||{};S.tokVals[el.id.slice(3)]=el.value}
+  if(S.dialog&&el.id==='c-code')S.dialog.codeVal=el.value;
+});
+function runPal(i){const c=S.palette.list[i];if(!c)return;S._focusNext=S._focusNext||'.content .btn.primary:not([disabled])';if(c.why){toast('Approve selected: nothing selected. Tick items in Waiting on me first.');return}S.palette=null;S.dialog=null;c.run();render()}
+document.addEventListener('keydown',ev=>{
+  const m=ev.metaKey||ev.ctrlKey;
+  if(ev.key==='Tab'&&(S.dialog||S.palette)){const f=[...document.querySelectorAll('.scrim button:not([disabled]), .scrim input:not([disabled]), .scrim a[href]')];if(f.length){ev.preventDefault();const i=f.indexOf(document.activeElement);f[ev.shiftKey?(i<=0?f.length-1:i-1):(i+1)%f.length].focus()}return}
+  if(S.palette){
+    if(ev.key==='Escape'){S.palette=null;render();return}
+    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();const n=S.palette.list.length;S.palette.i=(S.palette.i+(ev.key==='ArrowDown'?1:n-1))%Math.max(n,1);const q=S.palette.q;renderOverlays();return}
+    if(ev.key==='Enter'){ev.preventDefault();runPal(S.palette.i);return}
+  }
+  if(ev.key==='Enter'&&S.dialog&&ev.target.tagName==='INPUT'&&!['checkbox','radio'].includes(ev.target.type)){const g=document.querySelector('.scrim #c-go')||document.querySelector('.scrim footer .btn.primary, .scrim footer .btn.danger');if(g&&!g.disabled){ev.preventDefault();g.click();return}}
+  if(ev.key==='Enter'&&ev.target.id==='ssh-in'){ev.preventDefault();sshRun(ev.target.value.trim());return}
+  if(m&&(ev.key==='o'||ev.key==='O')&&!ev.shiftKey&&S.setupStep==='done'&&hasTool('ssh')){ev.preventDefault();S.hostPop=false;S.palette={q:'',i:0,mode:'hosts'};render();return}
+  if(ev.key==='Escape'&&(S.dialog||S.side||S.pop||S.hostPop)){const hp=S.hostPop;S.dialog=null;S.side=null;S.pop=null;S.hostPop=false;if(hp)S._focusNext='#hostpick';render();return}
+  if(S.setupStep!=='done')return;
+  const tg=ev.target;
+  if((ev.key==='ArrowDown'||ev.key==='ArrowUp')&&tg.closest&&tg.closest('.list')&&!S.dialog){const rows=[...document.querySelectorAll('.list .item')],i=rows.indexOf(tg.closest('.item')),n=rows[Math.max(0,Math.min(rows.length-1,i+(ev.key==='ArrowDown'?1:-1)))];if(n){ev.preventDefault();(n.querySelector('input:not([disabled])')||n.querySelector('button')).focus()}return}
+  if(ev.key==='Enter'&&!m&&tg.dataset&&tg.dataset.act==='sel'){ev.preventDefault();tg.closest('.item').querySelector('[data-act=open-item]').click();return}
+  if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&tg.dataset&&tg.dataset.act==='env'){ev.preventDefault();const i=ENVS.indexOf(tg.dataset.k),e=ENVS[(i+(ev.key==='ArrowRight'?1:ENVS.length-1))%ENVS.length];S.env=e;S._focusNext='[data-act="env"][data-k="'+e+'"]';render();return}
+  if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&tg.getAttribute&&tg.getAttribute('role')==='tab'&&tg.closest('.htabs')){ev.preventDefault();const l=[...document.querySelectorAll('.htabs [role=tab]')],i=l.indexOf(tg),n=l[(i+(ev.key==='ArrowRight'?1:l.length-1))%l.length];switchHost(n.dataset.k);S._focusNext='#'+CSS.escape(n.id);render();return}
+  if(m&&(ev.key==='a'||ev.key==='A')&&!ev.shiftKey&&S.tool==='wait'&&!S.dialog&&!(tg.tagName==='INPUT'&&tg.type!=='checkbox')){ev.preventDefault();const l=selectable(),all=l.every(i=>S.sel.has(i.id));l.forEach(i=>all?S.sel.delete(i.id):S.sel.add(i.id));S._focusNext='#sel-all';render();say(all?'Selection cleared':l.length+' selected');return}
+  if(m&&ev.key==='Enter'&&S.tool==='wait'&&S.sel.size&&!S.dialog){ev.preventDefault();openBatch();render();return}
+  if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&tg.classList&&tg.classList.contains('stab')){ev.preventDefault();const l=SEC_TABS.map(x=>x[0]),i=l.indexOf(tg.dataset.k),n=l[(i+(ev.key==='ArrowRight'?1:l.length-1))%l.length];S.secTab=n;S.codeDetail=null;S._focusNext='.stab[data-k="'+n+'"]';render();return}
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)&&tg.closest&&tg.closest('td.cell')){ev.preventDefault();const rows=[...document.querySelectorAll('tbody tr')].map(r=>[...r.querySelectorAll('td.cell button')]).filter(r=>r.length);let ri=rows.findIndex(r=>r.includes(tg)),ci=rows[ri].indexOf(tg);if(ev.key==='ArrowLeft')ci=Math.max(0,ci-1);if(ev.key==='ArrowRight')ci=Math.min(rows[ri].length-1,ci+1);if(ev.key==='ArrowUp')ri=Math.max(0,ri-1);if(ev.key==='ArrowDown')ri=Math.min(rows.length-1,ri+1);rows[ri][ci].focus();return}
+  if(tg.id==='file-view'&&ev.key.length===1&&!m){ev.preventDefault();toast(H_ro(S.ssh.host)?'Read-only user on this host: files cannot be changed.':'Read only. Press Edit to change this file.');return}
+  if(ev.key==='Escape'&&tg.id==='find-q'){ev.preventDefault();cur().find=null;S._focusNext='#ssh-in';render();return}
+  if(m&&ev.altKey&&(ev.key==='r'||ev.key==='R'||ev.key==='®')&&S.role==='ops'){ev.preventDefault();S.prodSession=Date.now()+3600e3;S._prodWarned=false;log('Signed in to PROD (separate session) until '+prodUntil(),'PROD');toast('PROD session until '+prodUntil()+'.');render();return}
+  if(ev.key==='Enter'&&tg.id==='find-q'){ev.preventDefault();cur().find={q:tg.value};S._focusNext='#find-q';render();return}
+  if(ev.key==='Enter'&&tg.id==='ssh-path'){ev.preventDefault();cur().dir=tg.value.trim()||cur().dir;render();return}
+  if(S.tool==='ssh'&&S.ssh.stage==='on'&&cur()&&m){
+    if((ev.key==='s'||ev.key==='S')&&!ev.shiftKey&&cur().file&&!H_ro(S.ssh.host)&&cur().edit[cur().file]){ev.preventDefault();cur().saved[cur().file]=now();log('Saved '+cur().file+' on '+S.ssh.host);render();return}
+    if((ev.key==='p'||ev.key==='P')&&!ev.shiftKey){ev.preventDefault();S.palette={q:'',i:0,mode:'files'};render();return}
+    if(ev.altKey&&(ev.key==='ArrowRight'||ev.key==='ArrowLeft')){ev.preventDefault();const o=openSessions();if(o.length>1){const i=o.indexOf(S.ssh.host),n=o[(i+(ev.key==='ArrowRight'?1:o.length-1))%o.length];switchHost(n)}return}
+    if(ev.shiftKey&&(ev.key==='['||ev.key===']'||ev.key==='{'||ev.key==='}')){ev.preventDefault();const x=cur();x.ti=(x.ti+((ev.key===']'||ev.key==='}')?1:x.terms.length-1))%x.terms.length;S._focusNext='#ssh-in';render();return}
+    if((ev.key==='f'||ev.key==='F')&&ev.shiftKey){ev.preventDefault();cur().find={q:''};S._focusNext='#find-q';render();return}
+    if((ev.key==='t'||ev.key==='T')&&!ev.shiftKey){ev.preventDefault();const x=cur();if(x.terms.length<6)newTerm(x,null,x.dir,[x.dir]);S._focusNext='#ssh-in';render();return}
+  }
+  if(m&&(ev.key==='b'||ev.key==='B')&&!ev.shiftKey&&S.tool==='ssh'&&S.ssh.stage==='on'){ev.preventDefault();S.sideHidden=!S.sideHidden;render();return}
+  if(m&&ev.key==='/'){ev.preventDefault();S.side='keys';render();return}
+  if(m&&(ev.key==='k'||ev.key==='K')){ev.preventDefault();S._chord=Date.now();return}
+  if(m&&(ev.key==='s'||ev.key==='S')&&S._chord&&Date.now()-S._chord<1500){ev.preventDefault();S._chord=0;S.side='keys';render();return}
+  if(m&&ev.shiftKey&&(ev.key==='p'||ev.key==='P')){ev.preventDefault();S.palette={q:'',i:0};S.usedPalette=true;render();return}
+  if(m&&ev.shiftKey&&(ev.key==='a'||ev.key==='A')){ev.preventDefault();S.side='activity';render();return}
+  if(m&&ev.key===','){ev.preventDefault();S.tool='setup';S._focusNext='.content .card button, .content .card input';render();return}
+  if(m&&/^[1-4]$/.test(ev.key)){const t=Object.keys(TOOLS).find(t=>TOOLS[t].key==='⌘'+ev.key);if(t&&hasTool(t)){ev.preventDefault();S.tool=t;S._focusNext=firstFocus(t);render()}}
+});
+
+// Prototype controls
+const q=new URLSearchParams(location.search);
+const pStart=document.getElementById('p-start');pStart.value=q.get('start')||'fresh';
+document.getElementById('p-reset').onclick=()=>reset(pStart.value);
+document.getElementById('p-prod9').onclick=()=>{if(prodOk()){S.prodSession=Date.now()+9*60000;render()}};
+pStart.onchange=()=>reset(pStart.value);
+document.getElementById('p-gitlab').onchange=e=>{S.gitlabErr=e.target.checked;render()};
+document.getElementById('p-empty').onchange=e=>{S.emptyAll=e.target.checked;render()};
+document.getElementById('p-theme').onchange=e=>{e.target.value?document.documentElement.dataset.theme=e.target.value:delete document.documentElement.dataset.theme};
+document.getElementById('p-width').onchange=e=>{app.classList.toggle('narrow',e.target.value==='narrow')};
+if(q.get('theme')){document.documentElement.dataset.theme=q.get('theme');document.getElementById('p-theme').value=q.get('theme')}
+reset(pStart.value);
+if(q.get('gitlab')==='bad'){S.gitlabErr=true;document.getElementById('p-gitlab').checked=true;render()}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-59
+exit 0 · 28 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-aaa0f5.log
+ok   AC-59 Option+click ở dòng khác không gửi phím mũi tên vào shell
+ok   AC-59 Option+kéo vẫn chọn được chữ
+
+--- stderr ---
+

@@ -1,0 +1,16 @@
+$ node --test --test-name-pattern='^AC-23 ' tests/terminal_ime.test.cjs
+exit 0 · 79 ms
+--- stdout ---
+✔ AC-23 giữ Shift gõ chữ qua bộ gõ vẫn tới terminal, đúng một lần (1.232729ms)
+✔ AC-23 phím thường sau đó trả việc lại cho xterm (0.245937ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37.498902
+
+--- stderr ---
+

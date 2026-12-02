@@ -1,0 +1,20 @@
+$ node --test --test-name-pattern='^AC-6 ' tests/ssh_trang.test.cjs
+exit 0 · 71 ms
+--- stdout ---
+✔ AC-6 bấm lần hai sau 0 ms không xác nhận (0.733678ms)
+✔ AC-6 bấm lần hai sau 120 ms không xác nhận (0.159897ms)
+✔ AC-6 bấm lần hai sau 250 ms không xác nhận (0.076736ms)
+✔ AC-6 bấm lần hai sau 400 ms không xác nhận (0.065244ms)
+✔ AC-6 bấm lần hai sau 700 ms thì xác nhận (0.132314ms)
+✔ AC-6 hỏi xong con trỏ ở nút, Esc huỷ (0.167694ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42.026896
+
+--- stderr ---
+

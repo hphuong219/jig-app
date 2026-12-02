@@ -1,0 +1,15 @@
+$ node --test --test-name-pattern='^AC-5 ' tests/terminal_ime.test.cjs
+exit 0 · 70 ms
+--- stdout ---
+✔ AC-5 focus khung terminal chuyển xuống ô nhập (0.750836ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36.545324
+
+--- stderr ---
+

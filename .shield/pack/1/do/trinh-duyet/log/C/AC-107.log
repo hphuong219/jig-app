@@ -1,0 +1,12 @@
+# AC-107 cd CONG=8751 2026-11-19 14:11:36 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-107 build SIT UNSTABLE: gate qua, Approve mở
+ok   AC-107 build SIT SUCCESS: gate qua, Approve mở
+ok   AC-107 build SIT FAILURE: gate chặn, Approve khoá và nói Gate not passed
+ok   AC-107 build SIT ABORTED: gate chặn, Approve khoá và nói Gate not passed
+ok   AC-107 build SIT RUNNING: gate chặn, Approve khoá và nói Gate not passed
+ok   AC-107 Gate đạt thì Approve mở
+ok   AC-107 Gate không đạt thì Approve khoá
+ok   AC-107 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0

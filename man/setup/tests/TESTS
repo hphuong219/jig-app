@@ -1,0 +1,7 @@
+# FR-215: test của màn Setup. make test-man MAN=setup chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/setup/cau nạp.
+# FR-209 đến FR-213 (Midnight): trang dựng lại theo prototype; test trang 1.22 (ws_setup, ws_setup_ghep, to_chuc_trang) đã thay bằng ba tệp dưới.
+# Phần Setup trong test dùng chung (giao_dien, cong_cu_trang, khung_proto ở tests/LOI và man/ssh) còn đọc mã trang 1.22: điều phối sửa (xem README.md).
+tests/cai_dat.py
+man/setup/tests/setup_cau.py  # AC-302 đến AC-306 phần cầu
+man/setup/tests/setup_midnight.test.cjs  # AC-302 đến AC-306 phần trang
+man/setup/tests/setup_proto.test.cjs  # AC-308 phần Setup trên DOM giả (P1, P2, P4 không layout)

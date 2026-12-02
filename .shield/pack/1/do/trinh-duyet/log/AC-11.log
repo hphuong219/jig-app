@@ -1,0 +1,22 @@
+  ServerAliveInterval=5 ServerAliveCountMax=24, im lặng ngắn 105 s, phải báo đứt trong 135 s
+ok   AC-11 lệnh ssh chờ khoảng 2 phút trước khi bỏ kết nối 120 s
+ok   AC-11 mốc báo đứt không quá 2 phút 15 giây 135 s
+HONG AC-11 đứt rõ ràng lần 0: Danh sách Host báo trong 5 giây 5420 ms
+ok   AC-11 đứt rõ ràng lần 0: có nhãn và nút Reconnect
+ok   AC-11 đứt rõ ràng lần 0: dấu đứt theo pane dut-web-srv%0
+ok   AC-11 Reconnect lần 0: hết đỏ
+HONG AC-11 đứt rõ ràng lần 1: Danh sách Host báo trong 5 giây 5463 ms
+ok   AC-11 đứt rõ ràng lần 1: có nhãn và nút Reconnect
+ok   AC-11 đứt rõ ràng lần 1: dấu đứt theo pane dut-web-srv%0
+ok   AC-11 Reconnect lần 1: hết đỏ
+ok   AC-11 thanh bên ẩn, đang ở Tab tệp: vẫn thấy báo đứt 4016 ms
+ok   AC-11 chữ đang sửa còn sau khi đứt
+ok   AC-11 Reconnect xong lưu được chữ đang sửa Saved 14:46
+ok   AC-11 im lặng 105 s: không báo đứt
+ok   AC-11 im lặng 105 s: vẫn đúng shell cũ gõ được 5274
+ok   AC-11 im lặng 105 s: lệnh nền trên Host vẫn chạy 110 -> 113
+ok   AC-11 im lặng lâu: Danh sách Host báo đứt trong mốc 124376 ms, mốc 135 s
+ok   AC-11 im lặng lâu: có dấu đứt và nút Reconnect
+ok   AC-11 nối lại sau im lặng lâu: hết đỏ
+BI-PHA 2
+rc=1 07:50:38

@@ -1,0 +1,7 @@
+ok   AC-2 phím thường tới terminal đúng một lần "trinhduyet hunter ABC 123 ~!@"
+ok   AC-2 insertText không có keydown tới đúng một lần "tiếng việt"
+ok   AC-2 tổ hợp bộ gõ thật của Chrome tới đúng một lần "ệ"
+ok   AC-2 phím thường sau phím 229 không gửi đôi "abcd"
+ok   AC-2 gõ nhanh 40 ký tự: Host nhận đúng, không lặp không mất xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy
+GIU
+rc=0 07:12:27

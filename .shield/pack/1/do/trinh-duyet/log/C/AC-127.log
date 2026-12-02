@@ -1,0 +1,16 @@
+# AC-127 cd CONG=8751 2026-11-19 14:20:41 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-127 bấm Sign in: Setup hiện waiting for sign-in, nút thành Cancel, có câu hướng dẫn
+HONG AC-127 tab Argo cùng lúc hiện đang chờ, nút Cancel | Sign in to Argo
+ok   AC-127 sau hơn 60 s đang chờ, câu hướng dẫn và Cancel vẫn còn
+ok   AC-127 bấm lại khi đang chờ thì trang báo Still waiting for sign-in.
+ok   AC-127 Cancel gửi huy cho app và cầu thôi chờ
+ok   AC-127 lỗi của app hiện ngay trên trang màu nguy hiểm (≤ 2 s), nút về Sign in to Argo
+ok   AC-127 app báo xong thì trang đổi trong ≤ 2 s
+ok   AC-127 bước dừng của app để lại dòng ARGO-APP trong nhật ký cầu
+ok   AC-127 nhật ký không có cookie hay token
+ok   AC-127 nhánh trình duyệt thường giữ /argo/dang-nhap và /argo/huy
+ok   AC-127 app báo đang chờ cửa sổ riêng thì cầu đang chờ
+ok   AC-127 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 1

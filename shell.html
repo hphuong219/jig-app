@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jig</title>
+<script>try { if (localStorage.getItem('menu-thu') === '1') document.documentElement.classList.add('menu-thu'); } catch {} try { const g = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}'), c = document.documentElement.classList; c.toggle('rail-icon', g.rail === 'icon'); c.toggle('rail-phai', g.rail_ben === 'phai'); c.toggle('ben-phai', g.ben === 'phai'); } catch {}</script>
+<style>/*__MIDNIGHT__*/</style>
+<style>
+/*__UI__*/
+/* ── Khung Midnight (FR-168): 1:1 với prototype index.html, ui.css:18-43. ui/ui.css (@layer ui) dựng .app .rail .rail-item .topbar .view;
+   ở đây chỉ phần riêng của shell Jig: các màn là iframe lấp đầy #view (lề, cuộn nằm trong trang của màn), cột Explorer SSH của 1.22,
+   các biến thể Setup › Appearance (FR-125: rail-icon, rail-phai, ben-phai trên <html>, như st-rail-icon, st-rail-right của prototype). ── */
+html,body{height:100%}
+body{margin:0;background:var(--bg-grad);color:var(--ink);font:400 var(--fs-md)/1.5 var(--font);overflow:hidden}
+:focus-visible{outline:2px solid var(--line-focus);outline-offset:2px}
+a{color:var(--accent-ink);text-decoration:none}
+aside:not(.hd){display:contents}
+.dau-menu,aside .logo,.ssh-mui{display:none}
+.rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
+.rail-item[hidden]{display:none}
+html.rail-icon{--rail-w:58px}html.rail-icon .rail-item{width:44px;min-height:44px}html.rail-icon .rail-item>span.chu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html.rail-icon .rail-item .count{right:2px;top:2px}html.rail-icon .rail-ws{width:40px;height:40px}
+html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-phai .rail{order:2;border-right:0;border-left:1px solid var(--line)}html.rail-phai .rail-item.on::before{left:auto;right:-6px}
+.app,.rail,.rail-item{transition:grid-template-columns var(--d-3) var(--ease),width var(--d-3) var(--ease),min-height var(--d-3) var(--ease),background var(--d-1),color var(--d-1)}
+/* FR-130: ô workspace (hình prototype: ô màu 44 px, một chữ cái). Chỉ có khi đã tạo workspace (SM-WC1); bấm mở menu workspace của 1.22 trong popover (M-K2) */
+.rail-ws{position:relative}.rail-ws .ws-chay{position:absolute;right:-3px;top:-3px;width:10px;height:10px;border:2px solid var(--rail);border-radius:50%;background:var(--warn)}.rail-ws[aria-expanded=true]{box-shadow:var(--glow)}
+.ws-menu{position:fixed;z-index:85;box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column}
+.ws-menu .ws-muc{display:flex;align-items:center;justify-content:flex-start;gap:var(--s-4);width:100%;min-height:44px;height:auto;padding:var(--s-2) var(--s-4);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font-size:var(--fs-sm);text-align:left;line-height:1.3;cursor:pointer}
+.ws-menu>button:not(.ws-muc){display:flex;align-items:center;gap:var(--s-4);height:32px;padding:0 var(--s-4);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font-size:var(--fs-sm);text-align:left;cursor:pointer}
+.ws-menu>button:hover,.ws-menu>button:focus-visible{background:var(--surface-3);outline:none}
+.ws-menu .ws-o{flex:none;width:24px;height:24px;border-radius:var(--r-2);display:grid;place-items:center;background:var(--ws,var(--idle));color:var(--ink-inv);font-weight:700;font-size:var(--fs-xs)}
+.ws-menu .ws-chu{flex:0 1 auto;min-width:0}.ws-menu .ws-ten,.ws-menu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws-menu .ws-ten{font-weight:600}
+.ws-menu small,.ws-menu .ws-so{color:var(--ink-2);font-size:var(--fs-xs)}.ws-menu .ws-so{flex:none;margin-left:auto}.ws-menu .ws-dang{flex:none;color:var(--warn-ink);font-size:var(--fs-xs)}
+.ws-menu button[aria-current=true]{background:var(--accent-soft)}.ws-menu button[aria-disabled=true]{color:var(--ink-3);cursor:default}.ws-menu hr{margin:var(--s-2);border:0;border-top:1px solid var(--line)}
+body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 0;padding:0 var(--s-6)}.ws-mat-hop h2{margin:0 0 var(--s-3);font-size:var(--fs-xl)}.ws-mat-hop p{margin:0 0 var(--s-5);color:var(--ink-2)}
+/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: chip phiên PROD, Connections, Activity của 1.22 (M-K1) ── */
+.tb-phai{display:flex;align-items:center;gap:var(--s-4)}
+.topbar .j-kn{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;max-width:320px;margin:0;padding:0 var(--s-4);border:0;border-radius:var(--r-full);background:var(--idle-soft);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.topbar .j-kn::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--idle)}.topbar .j-kn.ok::before{background:var(--ok)}.topbar .j-kn.vua::before{background:var(--warn)}.topbar .j-kn.loi::before{background:var(--err)}
+.topbar .j-kn.ok{background:var(--ok-soft);color:var(--ok-ink)}.topbar .j-kn.vua{background:var(--warn-soft);color:var(--warn-ink)}.topbar .j-kn.loi{background:var(--err-soft);color:var(--err-ink)}.topbar .j-kn[aria-expanded=true]{box-shadow:0 0 0 1px var(--accent)}
+.topbar .hd-nut{display:inline-flex;align-items:center;gap:var(--s-3);height:var(--h-btn-sm);margin:0;padding:0 var(--s-4);border:1px solid transparent;border-radius:var(--r-2);background:transparent;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;cursor:pointer}
+.topbar .hd-nut:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}.topbar .hd-nut kbd{font:500 10.5px/16px var(--mono);color:var(--ink-3)}
+.topbar .tb-prod{cursor:pointer;border:0}
+/* ── Vùng làm việc: mỗi màn một iframe lấp đầy #view (.view.full của prototype) ── */
+#view>section.man{display:none;height:100%}#view>section.man.dang{display:block}#view>section.man>div{height:100%}
+#view iframe{display:block;width:100%;height:100%!important;border:0}
+/* Nền tối phủ rail và topbar khi trang của màn mở hộp, ngăn kéo (backdrop của prototype phủ cả cửa sổ): ui/jig.js gọi jigNen */
+.jig-nen{position:fixed;inset:0;z-index:60;background:var(--overlay);backdrop-filter:blur(4px);animation:fade var(--d-2) var(--ease)}body.co-nen #view{position:relative;z-index:61}
+.bao-nho{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;align-items:center;gap:var(--s-4);min-width:260px;max-width:420px;padding:var(--s-5) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);backdrop-filter:blur(12px);color:var(--ink);font-size:var(--fs-sm);animation:toastIn var(--d-3) var(--ease-spring)}
+.bao-noi-ds{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;flex-direction:column;align-items:flex-end;gap:var(--s-4);max-width:420px}.bao-noi-ds>.bao-nho{position:static;max-width:100%;line-height:1.4}
+.man{display:none}.man.dang{display:block}
+/* ── Host và Cây tệp ── */
+.ssh-nav{position:fixed;top:0;bottom:0;left:var(--rail-w);z-index:4;box-sizing:border-box;width:var(--rong-nav);height:100vh;display:none;flex-direction:column;min-width:0;min-height:0;background:var(--surface-2);border-right:1px solid var(--line)}html.ben-phai .ssh-nav{border-right:0;border-left:1px solid var(--line)}body[data-man=ssh] .ssh-nav.san.mo.co-phien{display:flex}
+html.rail-phai .ssh-nav{left:0}html.ben-phai .ssh-nav{left:auto;right:0}html.rail-phai.ben-phai .ssh-nav{right:var(--rail-w)}
+/* Explorer đang hiện: vùng màn nhường chỗ (cột Explorer vẫn ở shell tới khi màn SSH dựng lại, FR-205) */
+html:not(.menu-thu) body[data-man=ssh]:has(#ssh-nav.san.mo.co-phien) #view{margin-left:var(--rong-nav)}html.ben-phai:not(.menu-thu) body[data-man=ssh]:has(#ssh-nav.san.mo.co-phien) #view{margin-left:0;margin-right:var(--rong-nav)}
+/* Hàng Host ở cột bên, trên Explorer (FR-62 sửa 25/11): ● tên, số terminal, ▾ danh sách Phiên; ⋯ việc của Phiên. Một hàng, không chiếm chiều cao vùng terminal */
+.hp{position:relative;flex:none;display:flex;align-items:center;gap:var(--k-1);padding:var(--k-3) var(--k-4);border-bottom:1px solid var(--line)}.hp .j-nut--icon{flex:none;width:var(--cao-ic);height:var(--cao-ic)}
+.hp-nut{flex:1;min-width:0;display:flex;align-items:center;gap:var(--k-4);height:var(--cao-ic);padding:0 var(--k-3);background:none;border:0;border-radius:var(--r-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.hp-nut:hover,.hp-nut[aria-expanded=true]{background:var(--hover)}.hp-nut:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.hp-ten{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 var(--co-than)/1.25 var(--mono)}.hp-so{flex:none;color:var(--muted);font-size:var(--co-phu)}.hp-mui{flex:none;width:16px;height:16px;margin-left:auto;background:var(--muted);-webkit-mask:var(--ic-xuong) center/12px no-repeat;mask:var(--ic-xuong) center/12px no-repeat}
+.hp-menu{position:absolute;left:var(--k-4);right:var(--k-4);top:calc(100% - var(--k-1));z-index:40}.hp-menu button{height:auto;min-height:var(--cao-nut);justify-content:flex-start;gap:var(--k-4);padding:var(--k-3) var(--k-4);white-space:normal;text-align:left;line-height:1.3}
+.hp-menu .hp-nhom{padding:var(--k-3) var(--k-4) var(--k-2);color:var(--muted);font-size:var(--co-phu);font-weight:600}.hp-menu hr{margin:var(--k-2) 0;border:0;border-top:1px solid var(--line)}
+.hp-hang{display:flex;align-items:stretch}.hp-hang>.hp-may{flex:1;min-width:0}.hp-menu .hp-x{flex:none;width:28px;min-height:28px;padding:0;justify-content:center;color:var(--muted);font-size:var(--co-tua)}.hp-menu .hp-x:hover,.hp-menu .hp-x:focus-visible{color:var(--nang);background:var(--surface-2)}
+.hp-menu .cham{margin-top:5px;align-self:flex-start}.hp-menu .muc-chu{display:block;font-weight:500;overflow-wrap:anywhere}.hp-menu .muc-ta{display:block;color:var(--muted);font-size:var(--co-phu);overflow-wrap:anywhere}.hp-menu kbd{margin-left:auto}.hp-menu button[aria-current=true] .muc-chu{color:var(--accent-ink);font-weight:600}.hp-menu .muc-nguy .muc-chu{color:var(--nang)}.hp-may>span:last-child{min-width:0}.hp-menu .hp-may .muc-chu{font-family:var(--mono)}.hp-menu .hp-dc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hp-menu .hp-so{margin-left:var(--k-3);font:400 var(--co-phu) var(--font-than)}.hp-hang>.hp-x{align-self:center}
+.cham{flex:none;width:9px;height:9px;border-radius:50%;background:var(--muted)}.cham.mo{background:var(--ok)}.cham.vua{background:var(--vua)}.cham.dut{background:var(--nang)}
+.ssh-keo{display:none;position:absolute;top:0;bottom:0;right:-3px;z-index:6;width:6px;cursor:col-resize;touch-action:none}html:not(.menu-thu) body.ssh-mo[data-man=ssh] .ssh-keo{display:block}html.ben-phai .ssh-keo{right:auto;left:-3px}.ssh-keo:hover,.ssh-keo.keo{background:var(--accent-soft)}
+.goi-y{position:fixed;z-index:90;max-width:480px;padding:var(--k-2) var(--k-4);border-radius:var(--r-2);background:var(--ink);color:var(--surface);font:var(--co-phu)/1.4 var(--mono);overflow-wrap:anywhere;pointer-events:none;box-shadow:var(--bong-2)}
+.ssh-may{display:grid;grid-template-columns:7px minmax(0,1fr) auto;column-gap:var(--k-3)}
+.st{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 var(--k-4)}.st[hidden]{display:none}.st.keo{outline:2px dashed var(--accent);outline-offset:-2px}
+.st-dau{display:flex;align-items:center;gap:var(--k-1);padding:var(--k-4) var(--k-4) var(--k-2) var(--k-3);min-width:0}.st-tua{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--co-nho);font-weight:700;letter-spacing:.02em;text-transform:uppercase}.st-dem{color:var(--muted);font-size:var(--co-nho);white-space:nowrap}.st-nut{margin-left:auto;display:flex;flex:none}.st-nut .j-nut{height:var(--cao-ic)}.st-nut .j-nut--lang{padding:0 var(--k-2);gap:var(--k-1)}.st-nut .j-nut--lang::before{width:14px;height:14px}.st-nut .j-nut--icon{width:var(--cao-ic)}
+/* Cửa sổ hẹp: Hide chỉ còn biểu tượng (tên ở title, aria-label), nhường chỗ cho chữ Explorer */
+@media (max-width:1240px){.st-nut .st-an-ben{gap:0;font-size:0}}
+.st-menu{position:fixed;z-index:70}.st-menu [aria-checked=true]::after{content:"✓";color:var(--muted)}
+/* Breadcrumb đường dẫn (FR-62): cắt ở giữa, giữ đoạn đầu và cuối; rê thấy đủ; bấm một đoạn là đi tới */
+.st-vet{flex:none;display:flex;align-items:center;gap:2px;min-width:0;margin-bottom:var(--k-4);padding:0 var(--k-2);overflow:hidden;white-space:nowrap;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-2);color:var(--muted);font:var(--co-phu) var(--mono);cursor:text}
+.st-vet button{flex:none;height:var(--cao-hang);padding:0 var(--k-2);background:none;border:0;border-radius:var(--r-1);color:inherit;font:inherit;cursor:pointer}.st-vet button:hover{background:var(--hover);color:var(--ink)}.st-vet button:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}.st-vet .gach{flex:none;color:var(--muted)}
+.st-an{position:relative}.st-an input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.st-an:has(input:checked){background:var(--accent-soft);color:var(--accent-ink)}.st-an:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-1px}
+#st-duong{flex:none;margin-bottom:var(--k-4);font-size:var(--co-nho)}
+/* Go to Folder (FR-85): Tab gợi ý thư mục; danh sách nổi ngay dưới ô, focus vẫn ở ô (aria-activedescendant) */
+.st-goi-bao{flex:none;margin:calc(-1 * var(--k-2)) 0 var(--k-4);color:var(--muted);font-size:var(--co-nho)}
+.st-goi{position:fixed;z-index:70;min-width:0;max-height:min(320px,50vh);overflow-y:auto}.st-goi-muc{height:var(--cao-hang);padding:0 var(--k-4);border-radius:var(--r-1);color:var(--ink);font:var(--co-phu)/var(--cao-hang) var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.st-goi-muc:hover{background:var(--hover)}.st-goi-muc[aria-selected=true]{background:var(--accent-soft);color:var(--accent-ink)}.st-goi-them{margin:var(--k-2) var(--k-4) 0;color:var(--muted);font-size:var(--co-nho)}
+.st-ds{flex:1;min-height:0;overflow-y:auto;padding-bottom:var(--k-5)}.st-ds p{margin:var(--k-3);color:var(--muted);font-size:var(--co-phu)}.st-dong{display:grid;grid-template-columns:minmax(0,1fr) var(--cao-ic);align-items:center;border-radius:var(--r-2)}.st-dong.co-term{grid-template-columns:minmax(0,1fr) var(--cao-ic) var(--cao-ic) var(--cao-ic)}.st-dong:hover{background:var(--hover)}.st-dong.dang{background:var(--select)}.st-dong.chon{box-shadow:inset 0 0 0 1px var(--line-strong)}.st-dong.keo{outline:2px dashed var(--accent);outline-offset:-2px}
+.st-hang{display:flex;align-items:center;gap:var(--k-4);min-width:0;height:var(--cao-hang);padding:0 var(--k-4);background:none;border:0;color:var(--ink);font:var(--co-than)/var(--cao-hang) var(--font-than);text-align:left;cursor:pointer;white-space:nowrap}
+.st-mui,.st-ic{flex:none;width:16px;height:16px;background:var(--muted);-webkit-mask:var(--ic-tep) center/16px no-repeat;mask:var(--ic-tep) center/16px no-repeat}.st-mui{width:14px;background:none}.tm>.st-mui{background:var(--faint);-webkit-mask-image:var(--ic-mui);mask-image:var(--ic-mui)}.tm[aria-expanded=true]>.st-mui{transform:rotate(90deg)}
+.tm>.st-ic{background:var(--accent);-webkit-mask-image:var(--ic-thu-muc);mask-image:var(--ic-thu-muc)}.st-ten{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.st-doi{flex:none;width:8px;height:8px;border-radius:50%;background:var(--vua)}
+.ssh-nav input.st-nhap{grid-column:1/-1;box-sizing:border-box;padding:0 var(--k-2);font:var(--co-phu)/calc(var(--cao-hang) - 6px) var(--mono)}.st-ds p.st-loi{grid-column:1/-1;margin:var(--k-1) var(--k-3);color:var(--nang)}
+.st-tai,.st-term,.st-claude{width:var(--cao-ic);height:var(--cao-ic);padding:0;background:none;border:0;border-radius:var(--r-1);color:var(--muted);font-size:var(--co-phu);line-height:1;cursor:pointer;opacity:0}.st-dong:hover .st-tai,.st-dong:hover .st-term,.st-dong:hover .st-claude,.st-tai:focus-visible,.st-term:focus-visible,.st-claude:focus-visible{opacity:1}.st-tai:hover,.st-term:hover,.st-claude:hover{background:var(--line);color:var(--accent-ink)}
+.st-q{max-height:130px;overflow-y:auto;padding-top:var(--k-1);border-top:1px solid var(--line)}.st-q[hidden]{display:none}.st-len{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-2);padding:var(--k-1) var(--k-3);font:var(--co-nho) var(--mono)}.st-len .ten{flex:1 1 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-len .tt{color:var(--muted)}.st-len .tt.hong{color:var(--nang)}.st-len button{padding:0 var(--k-3);background:none;border:1px solid var(--line);border-radius:var(--r-2);color:var(--accent-ink);font:var(--co-nho) var(--font-than);cursor:pointer}.st-len .pt{position:absolute;left:0;bottom:0;height:2px;background:var(--accent)}
+.ssh-may .cham{width:7px;height:7px;border-radius:50%}.ssh-may .cham.mo{background:var(--ok)}.ssh-may .cham.giu{background:var(--vua)}.ssh-may .cham.dut{background:var(--nang)}.ssh-may .cham.dut.noi{background:var(--vua)}.ssh-may .ten{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ssh-may .con{color:var(--muted);font:var(--co-nho) var(--mono)}.ssh-may .con.yen{visibility:hidden}.ssh-may:hover .con.yen{visibility:visible}
+/* Thanh bên nổi: danh sách host không chiếm chỗ của terminal */
+html.menu-thu .ssh-nav{position:fixed;left:calc(var(--rong-ray) + var(--k-2));top:var(--k-4);width:236px;height:auto;max-height:calc(100vh - 16px);min-height:0;padding:var(--k-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3);box-shadow:var(--bong-2);z-index:20}
+html.menu-thu.rail-phai .ssh-nav{left:var(--k-2)}html.menu-thu.ben-phai .ssh-nav{left:auto;right:var(--k-2)}html.menu-thu.rail-phai.ben-phai .ssh-nav{right:calc(var(--rong-ray) + var(--k-2))}
+html.ben-phai .j-ic--ben-an{--ic:var(--ic-ben-hien)}
+html.menu-thu .ssh-nav.co-tep{bottom:var(--k-4);width:290px}
+/* ── Bảng lệnh ── */
+.bang{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:86vh;z-index:81;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-5);box-shadow:var(--shadow-3);animation:pop var(--d-3) var(--ease-spring)}.bang[hidden]{display:none}
+.bang-nen{display:none}#bang:not([hidden])+.bang-nen{display:block;position:fixed;inset:0;z-index:80;background:var(--overlay);backdrop-filter:blur(4px);animation:fade var(--d-2) var(--ease)}
+#bang .modal-body{display:flex;flex-direction:column;min-height:0}#bang #bang-ds{margin-top:10px}
+#bang-o{width:100%;flex:none}
+/* FR-101, M-K6: màn đang xem ở PROD thì viền cả cửa sổ 3 px màu --env-prod (prototype 2 px quanh main) */
+body.prod::after{content:"";position:fixed;inset:0;z-index:100;border:3px solid var(--env-prod);pointer-events:none}
+/* M-K6: Jig chỉ có viền 3 px cả cửa sổ; bỏ viền 2 px quanh main của prototype (ui/ui.css) để không thành hai viền */
+body.prod .main{box-shadow:none}
+/* FR-104: hộp Connections nổi dưới nút của trang đang xem */
+.kn-hop{position:fixed;z-index:58;width:min(400px,92vw);padding:var(--k-4) var(--k-5) var(--k-5);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-4);box-shadow:var(--bong-3)}.kn-hop[hidden]{display:none}
+.kn-dau{display:flex;align-items:center;gap:var(--k-4);margin-bottom:var(--k-3)}.kn-dau h2{flex:1;margin:0;font:600 var(--co-tua)/1.3 var(--font-than)}
+.kn-dong{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;column-gap:var(--k-4);padding:var(--k-3) 0}.kn-dong+.kn-dong{border-top:1px solid var(--line)}
+.kn-cham{width:8px;height:8px;border-radius:50%;background:var(--muted)}.kn-cham.ok{background:var(--ok)}.kn-cham.vua{background:var(--vua)}.kn-cham.loi{background:var(--nang)}
+.kn-ghi{margin:var(--k-3) 0 0;color:var(--muted);font-size:var(--co-phu)}.kn-chu{min-width:0;font-size:var(--co-than)}.kn-chu small{display:block;color:var(--muted);font-size:var(--co-phu)}
+/* FR-106: Bảng hoạt động ⌘⇧A, nằm phải như bản mẫu; dòng có log là nút */
+.hd{position:fixed;top:0;right:0;bottom:0;z-index:55;width:min(440px,92vw);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--bong-3)}.hd[hidden]{display:none}
+.hd-dau{display:flex;align-items:center;gap:var(--k-4);padding:var(--k-4) var(--k-5);border-bottom:1px solid var(--line)}.hd-dau h2{margin:0;font:600 var(--co-tua)/1.3 var(--font-than)}.hd-dem{flex:1;color:var(--muted);font-size:var(--co-phu)}
+.hd input{box-sizing:border-box;width:auto;margin:var(--k-4) var(--k-5) var(--k-2)}.hd-ds{flex:1;min-height:0;overflow-y:auto;padding:var(--k-2) var(--k-4) var(--k-5)}.hd-ds p{margin:var(--k-4) var(--k-2);color:var(--muted);font-size:var(--co-than)}.hd-ds p button{margin-left:var(--k-3)}
+.hd-dong{display:block;width:100%;padding:var(--k-3) var(--k-3);background:none;border:0;border-radius:var(--r-2);color:var(--ink);font:var(--co-than)/1.4 var(--font-than);text-align:left}button.hd-dong{cursor:pointer}button.hd-dong:hover{background:var(--hover)}.hd-dong+.hd-dong{border-top:1px solid var(--line)}
+.hd-h1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-3)}.hd-luc{color:var(--muted);font:var(--co-phu) var(--mono)}.hd-tt{font-weight:600}.hd-env{padding:0 var(--k-3);border:1px solid var(--line-strong);border-radius:999px;font:var(--co-nho)/1.5 var(--mono)}.hd-env.prod{border-color:var(--nang);color:var(--nang)}
+.hd-h2{color:var(--muted);font-size:var(--co-phu);overflow-wrap:anywhere}.hd-mo{color:var(--accent-ink);font-size:var(--co-phu)}
+.hd-xem{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--k-4) var(--k-5)}.hd-xem[hidden]{display:none}.hd-xem .hang{display:flex;align-items:center;gap:var(--k-4);margin-bottom:var(--k-3)}.hd-xem pre{flex:1;min-height:0;overflow:auto;margin:0;padding:var(--k-4);background:var(--code);border-radius:var(--r-2);font:var(--co-nho)/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#bang-ds{overflow-y:auto;min-height:0}#bang-ds p{margin:var(--s-4);color:var(--ink-2);font-size:var(--fs-sm)}
+.bang-dong{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s-5);width:100%;min-height:var(--h-row);padding:var(--s-4) var(--s-6);border:0;border-radius:8px;background:none;color:var(--ink);font-size:var(--fs-md);text-align:left;cursor:pointer;transition:background var(--d-1)}.bang-dong:hover,.bang-dong.dang{background:var(--surface-2)}
+.bang-dong span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.bang-dong kbd{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#bang-ds p.ghi{margin:var(--k-2) var(--k-4);font-size:var(--co-phu)}
+.menu-cay{position:fixed;z-index:70}.menu-cay[hidden],.menu-cay button[hidden]{display:none}
+.hoi:focus{outline:none}#hoi-tua{margin:0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}#hoi-chi{margin:0;color:var(--muted);font-size:var(--co-than)}.hoi-nut{display:flex;justify-content:flex-end;gap:var(--k-4)}.hoi-nut #hoi-xoa:disabled{opacity:.5;cursor:default}
+
+</style>
+<script type="module">
+// FR-168: biểu tượng rail lấy từ bộ icon của prototype (ui/jig.js: icon() nét, brand() logo chính chủ). Không SVG viết tay ở shell.
+import { icon, brand } from '/ui/jig.js';
+document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brand(n.dataset.brand)); });
+</script>
+</head>
+<body>
+<div class="app" id="app">
+<aside><nav class="rail" id="rail" aria-label="Tools">
+  <div class="dau-menu"><div class="logo"></div><button type="button" class="j-nut j-nut--icon" id="menu-nut" hidden></button></div>
+  <a class="rail-item muc" id="rail-cho" href="#cho" data-id="cho" data-man="cho" data-tip="Waiting"><i data-ico="hourglass"></i><span class="chu">Waiting</span><span class="count cho-n" id="n-cho"></span></a>
+  <a class="rail-item muc" href="#jenkins" data-id="jenkins" data-man="jenkins" data-tip="Jenkins ⌘1"><i data-brand="jenkins"></i><span class="chu">Jenkins</span></a>
+  <a class="rail-item muc" href="#git" data-id="git" data-man="git" data-tip="GitLab ⌘4"><i data-brand="gitlab"></i><span class="chu">GitLab</span></a>
+  <a class="rail-item muc" href="#argo" data-id="argo" data-man="argo" data-tip="Argo CD ⌘6"><i data-brand="argo"></i><span class="chu">Argo CD</span></a>
+  <a class="rail-item muc" href="#secret" data-id="secret" data-man="secret" data-tip="Secrets ⌘2"><i data-brand="amazonaws"></i><span class="chu">Secrets</span></a>
+  <a class="rail-item muc" href="#ssh" data-id="ssh" data-man="ssh" data-tip="SSH ⌘3"><i data-ico="terminal"></i><span class="chu">SSH</span><span class="count n-ssh" id="n-ssh"></span></a>
+  <a class="rail-item muc" href="#api" data-id="api" data-man="api" data-tip="API ⌘5"><i data-brand="postman"></i><span class="chu">API</span></a>
+  <div class="rail-sep"></div>
+  <a class="rail-item" id="rail-tim" href="#find" data-id="find" data-tip="Find any action ⌘⇧P"><i data-ico="search"></i><span class="chu">Find</span></a>
+  <a class="rail-item muc muc-duoi" href="#setup" data-id="setup" data-man="cai-dat" data-tip="Setup ⌘,"><i data-ico="gear"></i><span class="chu">Setup</span></a>
+  </nav><div class="ssh-nav" id="ssh-nav">
+    <div class="hp" id="hp"><button type="button" class="hp-nut" id="hp-nut" aria-haspopup="menu" aria-expanded="false" aria-controls="hp-menu"><span class="cham" id="hp-cham" aria-hidden="true"></span><span class="hp-ten" id="hp-ten"></span><span class="hp-so" id="hp-so"></span><span class="hp-mui" aria-hidden="true"></span></button><button type="button" class="j-nut j-nut--icon j-ic j-ic--them" id="hp-lam-nut" title="Session: extend, saved commands, disconnect" aria-label="Session actions" aria-haspopup="menu" aria-expanded="false" aria-controls="hp-lam">…</button><div class="j-menu hp-menu" id="hp-menu" role="menu" aria-labelledby="hp-nut" hidden></div><div class="j-menu hp-menu" id="hp-lam" role="menu" aria-labelledby="hp-lam-nut" hidden></div></div>
+    <div class="st" id="st" hidden>
+      <div class="st-dau"><h2 class="st-tua">Explorer</h2><span class="st-dem" id="st-dem" hidden></span><span class="st-nut"><button type="button" class="j-nut j-nut--lang j-ic j-ic--tim st-tim" id="st-tim" title="Go to File (⌘P) or Find in Folder (⌘⇧F)" aria-haspopup="menu" aria-expanded="false" aria-controls="st-tim-menu">Find</button><button type="button" class="j-nut j-nut--icon j-ic j-ic--tai-len" id="st-chon" title="Upload files here, or drag files onto a folder" aria-label="Upload files">⇪</button><button type="button" class="j-nut j-nut--icon j-ic j-ic--moi" id="st-moi" title="Refresh" aria-label="Refresh">↻</button><button type="button" class="j-nut j-nut--lang j-ic j-ic--ben-an st-an-ben" id="st-an-ben" title="Hide Explorer (⌘B)" aria-label="Hide Explorer">Hide</button><button type="button" class="j-nut j-nut--icon j-ic j-ic--them" id="st-them" title="More: Show hidden files, Parent folder, New file, New folder" aria-label="More file actions" aria-haspopup="menu" aria-expanded="false" aria-controls="st-menu">…</button></span><input type="file" id="st-tep" multiple hidden><input type="checkbox" id="st-an" hidden></div>
+      <div class="j-menu st-menu" id="st-tim-menu" role="menu" aria-labelledby="st-tim" hidden><button type="button" role="menuitem" id="st-tim-tep">Go to File…<kbd class="j-phim">⌘P</kbd></button><button type="button" role="menuitem" id="st-tim-chu">Find in Folder…<kbd class="j-phim">⌘⇧F</kbd></button></div>
+      <div class="j-menu st-menu" id="st-menu" role="menu" aria-labelledby="st-them" hidden><button type="button" role="menuitem" id="st-p-muc">Go to File…<kbd class="j-phim">⌘P</kbd></button><button type="button" role="menuitem" id="st-f-muc">Find in Folder…<kbd class="j-phim">⌘⇧F</kbd></button><button type="button" role="menuitemcheckbox" aria-checked="false" id="st-an-muc">Show Hidden Files</button><button type="button" role="menuitem" id="st-len">Parent Folder</button><button type="button" role="menuitem" id="st-moi-muc">Refresh</button><button type="button" role="menuitem" id="st-len-muc">Upload Files…</button><button type="button" role="menuitem" id="st-tep-muc">New File</button><button type="button" role="menuitem" id="st-tm-muc">New Folder</button><button type="button" role="menuitem" id="st-di-muc">Go to Folder…</button><button type="button" role="menuitem" id="st-chep-muc">Copy Path<kbd class="j-phim">⌘⌥C</kbd></button></div>
+      <div class="st-vet" id="st-vet" role="navigation" aria-label="Folder path"></div><input class="j-o j-o--mono" id="st-duong" aria-label="Path" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="st-goi-ds" spellcheck="false" autocomplete="off" hidden><p class="st-goi-bao" id="st-goi-bao" role="status" hidden></p>
+      <div class="j-menu st-goi" id="st-goi" hidden><div id="st-goi-ds" role="listbox" aria-label="Folders"></div><p class="st-goi-them" id="st-goi-them" hidden></p></div>
+      <div class="st-ds" id="st-ds"></div>
+      <div class="st-q" id="st-q" hidden></div>
+    </div><div class="ssh-keo" id="ssh-keo" title="Drag to resize" aria-hidden="true"></div></div>
+</aside>
+<div class="main">
+  <header class="topbar"><div class="crumb" id="crumb"></div><div class="grow"></div><div class="tb-phai" id="tb-phai"></div></header>
+  <main class="view full" id="view">
+    <section class="man" id="man-cho"><div id="ct-khung"></div></section>
+    <section class="man" id="man-jenkins"><div id="jk-khung"></div></section>
+    <section class="man" id="man-git"><div id="gt-khung"></div></section>
+    <section class="man" id="man-argo"><div id="ar-khung"></div></section>
+    <section class="man" id="man-secret"><div id="sm-khung"></div></section>
+    <section class="man" id="man-ssh"><div id="ssh-khung"></div></section>
+    <section class="man" id="man-api"><div id="ap-khung"></div></section>
+    <section class="man" id="man-cai-dat"><div id="cd-khung"></div></section>
+  </main>
+</div>
+</div>
+<div class="bang modal" id="bang" role="dialog" aria-labelledby="bang-tua" hidden><div class="modal-head"><h2 id="bang-tua">Find any action</h2></div><div class="modal-body"><input class="input" id="bang-o" placeholder="Type a command…" spellcheck="false" autocomplete="off" aria-label="Search commands"><div class="list" id="bang-ds" role="listbox"></div></div></div><div class="bang-nen" aria-hidden="true"></div>
+<div class="menu-cay j-menu" id="menu-cay" role="menu" hidden><button type="button" role="menuitem" id="menu-tep-nhanh">Go to File…<kbd class="j-phim">⌘P</kbd></button><button type="button" role="menuitem" id="menu-tim">Find in Folder…<kbd class="j-phim">⌘⇧F</kbd></button><button type="button" role="menuitem" id="menu-moi-tep">New File</button><button type="button" role="menuitem" id="menu-moi-tm">New Folder</button><button type="button" role="menuitem" id="menu-len">Upload Files</button><button type="button" role="menuitem" id="menu-term">Open Terminal in Folder</button><button type="button" role="menuitem" id="menu-claude">Open Claude in Folder</button><button type="button" role="menuitem" id="menu-goc">Set as Tree Root</button><button type="button" role="menuitem" id="menu-ten">Rename<kbd class="j-phim">F2</kbd></button><button type="button" role="menuitem" id="menu-xoa">Delete<kbd class="j-phim">⌘⌫</kbd></button><button type="button" role="menuitem" id="menu-chep">Copy Path<kbd class="j-phim">⌘⌥C</kbd></button><button type="button" role="menuitem" id="menu-tai">Download</button></div>
+<div class="goi-y" id="goi-y" role="tooltip" hidden></div>
+<div class="bang hoi j-hoi" id="hoi" role="alertdialog" aria-modal="true" aria-labelledby="hoi-tua" aria-describedby="hoi-chi" tabindex="-1" hidden><p id="hoi-tua"></p><p id="hoi-chi"></p><div class="hoi-nut"><button type="button" class="j-nut j-nut--phu" id="hoi-bo">Cancel</button><button type="button" class="j-nut j-nut--nguy" id="hoi-xoa">Delete</button></div></div>
+<div class="kn-hop" id="kn-hop" role="dialog" aria-labelledby="kn-tua" hidden><div class="kn-dau"><h2 id="kn-tua">Connections</h2><button type="button" class="j-nut j-nut--phu" id="kn-moi">Check now</button><button type="button" class="j-nut j-nut--lang" id="kn-dong" title="Close (Esc)">Close</button></div><div id="kn-ds"></div><p class="kn-ghi">Checked at most every 5 minutes, never while Jig is hidden.</p></div>
+<aside class="hd" id="hd" role="dialog" aria-labelledby="hd-tua" hidden><div class="hd-dau"><h2 id="hd-tua">Activity today</h2><span class="hd-dem" id="hd-dem"></span><button type="button" class="j-nut j-nut--phu" id="hd-moi">Refresh</button><button type="button" class="j-nut j-nut--phu" id="hd-dong" title="Close (Esc)">Close</button></div>
+<input class="j-o" id="hd-o" spellcheck="false" autocomplete="off" aria-label="Filter activity" placeholder="Filter: person, item (!482), env…"><div class="hd-ds" id="hd-ds" role="list"></div>
+<div class="hd-xem" id="hd-xem" hidden><div class="hang"><button type="button" class="j-nut j-nut--phu" id="hd-lui">← Back</button><strong id="hd-xem-tua"></strong><a class="hd-mo" id="hd-xem-mo" target="_blank" rel="noopener">Open in Jenkins</a></div><pre id="hd-log" tabindex="0"></pre></div></aside>
+<script>
+// App gọi hai hàm này: đếm tệp chưa lưu trước khi thoát, báo kết quả tải về
+// FR-107, FR-111: Ask Claude about a failure. Any tool page calls top.hoiClaude(question); SSH opens a Claude tab on the selected Host and types it in.
+window.hoiClaude = (chu) => { chuyen('ssh'); if (lyAn('ssh')) return Promise.resolve('loi'); const f = document.querySelector('#ssh-khung iframe'); return f && f.contentWindow.hoiClaude ? f.contentWindow.hoiClaude(chu) : Promise.resolve('loi'); };
+window.soChuaLuu = () => { const f = document.querySelector('#ssh-khung iframe'); return (f && f.contentWindow.soChuaLuu && f.contentWindow.soChuaLuu()) || 0; };
+// L-18, L-32: khi đã có workspace (hay cửa sổ phụ, hay câu của mục Workspaces: moi) câu báo theo prototype: góc phải dưới cách đáy 60, rộng tới 380, tự mất sau 5,2 s.
+// Hai câu liền nhau thì xếp chồng, câu mới ở dưới, không câu nào che câu nào. Vẫn role=status, không lấy focus. Chưa có workspace nào thì y như 1.17 (SM-WC1).
+window.baoNho = (t, moi) => { const b = document.createElement('div'); b.className = 'bao-nho'; b.setAttribute('role', 'status'); b.textContent = t;
+  if (!moi && window.jigCuaPhu !== true && !(window.WS && window.WS.ds.length)) { document.body.append(b); setTimeout(() => b.remove(), 4000); return; }
+  let ds = document.querySelector('.bao-noi-ds'); if (!ds) { ds = document.createElement('div'); ds.className = 'bao-noi-ds'; document.body.append(ds); }
+  ds.append(b); setTimeout(() => b.remove(), 5200); };
+
+// ── FR-130, FR-132, FR-133, FR-137: workspace và Project của cửa sổ. window.WS là ảnh /workspace đọc gần nhất (dang là của cửa sổ này), null khi chưa đọc được.
+// sessionStorage jig-ws-dang, jig-du-an: của cửa sổ. localStorage jig-ws-<mã> (rỗng là all): Công cụ, Project, env, mục đã nhớ; Khung chỉ sửa trường của mình.
+// localStorage jig-ws-cuoi: W của lần dùng trước, để lúc mở app các trang biết ngay W mà không đọc nhầm env của workspace khác. Chưa có workspace nào thì không khoá nào được ghi (SM-WC1).
+// Cửa sổ phụ là /?cua=phu&ws=<mã>: Project, workspace, phần nhớ của Khung chỉ ở sessionStorage của nó; không ghi jig-ws-cuoi, không đổi mặc định của app. ──
+window.WS = null;
+const cuaQ = new URLSearchParams(String(location.search || '')), PHU = cuaQ.get('cua') === 'phu', cuaWs = /^([0-9a-f]{8})?$/.test(cuaQ.get('ws') || '') ? cuaQ.get('ws') || '' : '00000000';  // mã sai khuôn: coi như workspace không còn
+window.jigCuaPhu = PHU;
+const laW = (w) => !!w && typeof w.ma === 'string' && typeof w.ten === 'string' && Array.isArray(w.du_an) && Array.isArray(w.cong_cu);
+const laWs = (v) => !!v && Array.isArray(v.ds) && v.ds.every(laW) && laW(v.dang);
+const khoW = (kho, k) => { try { const w = JSON.parse(window[kho].getItem(k)); return laW(w) ? w : null; } catch { return null; } };
+const khoO = (kho, k) => { try { const o = JSON.parse(window[kho].getItem(k)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+const khoDat = (kho, k, v) => { try { if (v === null) window[kho].removeItem(k); else if (window[kho].getItem(k) !== v) window[kho].setItem(k, v); } catch {} };
+const wsNho = (ma) => ({ ...khoO('localStorage', 'jig-ws-' + (ma || 'all')), ...(PHU ? khoO('sessionStorage', 'jig-ws-cua-' + (ma || 'all')) : {}) });
+// Đọc lại rồi chỉ sửa một trường: trang và cửa sổ khác cùng ghi khoá này. v undefined là bỏ trường
+const wsGhi = (ma, truong, v) => { const kho = PHU && truong !== 'env' ? 'sessionStorage' : 'localStorage', k = (kho === 'sessionStorage' ? 'jig-ws-cua-' : 'jig-ws-') + (ma || 'all'), o = khoO(kho, k); if (o[truong] === v) return; if (v === undefined) delete o[truong]; else o[truong] = v; khoDat(kho, k, JSON.stringify(o)); };
+const wsPhien = khoW('sessionStorage', 'jig-ws-dang'), cuaCu = !PHU || Object.keys(khoO('sessionStorage', 'jig-cua')).length > 0;  // cửa sổ phụ chỉ tin kho của chính nó
+let wsCua = PHU ? (cuaCu && wsPhien ? wsPhien.ma : cuaWs) : wsPhien ? wsPhien.ma : null;  // null: chưa biết, hay chưa có workspace nào
+let daCua = ''; if (wsCua !== null && cuaCu) try { daCua = sessionStorage.getItem('jig-du-an') || ''; } catch {}
+let envCua = '';  // env người dùng đang thấy ở cửa sổ này
+window.jigWs = () => (window.WS ? window.WS.dang : (!PHU || (wsPhien && wsPhien.ma === wsCua)) && khoW('sessionStorage', 'jig-ws-dang')) || { ma: wsCua || '', ten: wsCua ? '' : 'All projects', mau: 0, du_an: [], cong_cu: RAIL_MA.slice() };
+window.jigDuAn = () => daCua;
+// FR-133: mọi yêu cầu của Khung mang Project và workspace của cửa sổ; chỉ đường tương đối của cầu, nơi gọi tự đặt thì giữ.
+const fetchGoc = window.fetch.bind(window);
+window.fetch = (u, o) => {
+  const them = { ...(daCua ? { 'X-Jig-Project': daCua } : {}), ...(wsCua !== null ? { 'X-Jig-Workspace': wsCua } : {}) };
+  if (typeof u !== 'string' || !/^\/(?![\/\\])/.test(u) || !Object.keys(them).length) return fetchGoc(u, o);
+  const h = new Headers((o && o.headers) || {}); for (const k in them) if (!h.has(k)) h.set(k, them[k]);
+  return fetchGoc(u, { ...o, headers: h });
+};
+// Trang nạp trong phạm vi Project, workspace của cửa sổ; chưa có workspace nào thì địa chỉ như 1.17
+const duongKhung = (d) => (wsCua === null || d === '/ssh' ? d : d + '?' + (daCua ? 'du_an=' + encodeURIComponent(daCua) + '&' : '') + 'ws=' + encodeURIComponent(wsCua));
+// Không tự vào PROD: bỏ env PROD khỏi phần nhớ của workspace sắp vào; trang không có env nhớ thì lấy env thấp nhất.
+const laProd = (e) => /^prod/i.test(String(e || ''));
+const wsBoProd = (ma) => {
+  envCua = ''; khoDat('sessionStorage', 'jig-env-prod', null);
+  if (laProd(wsNho(ma).env)) wsGhi(ma, 'env', undefined);
+  if (!ma) try { if (laProd(localStorage.getItem('jig-env'))) localStorage.removeItem('jig-env'); } catch {}
+};
+// Cửa sổ chưa có jig-ws-dang là app vừa mở (tải lại cửa sổ thì khoá còn). Phải xong trước khi các khung nạp.
+let wsMoApp = PHU ? !cuaCu : !wsPhien;
+// D-71 (M-K6): chưa có workspace nào thì app mở lại cũng không tự vào PROD; env khác PROD vẫn nhớ như 1.17
+if (wsMoApp && !PHU) { const w = khoW('localStorage', 'jig-ws-cuoi'); if (w) { wsBoProd(w.ma); khoDat('sessionStorage', 'jig-ws-dang', JSON.stringify(w)); } else wsBoProd(''); }
+// Env Công cụ vừa mở phải theo: workspace có mã thì ở phần nhớ của nó, All projects thì jig-env như cũ. PROD chọn ở cửa sổ nào thì chỉ cửa sổ đó theo.
+const envNho = () => {
+  const w = window.jigWs(), p = khoO('sessionStorage', 'jig-env-prod'); if (p.ma === w.ma && typeof p.env === 'string') return p.env;
+  let e = null; try { e = (w.ma ? wsNho(w.ma).env : localStorage.getItem('jig-env')) || null; } catch {}
+  return laProd(e) && !laProd(envCua) && (PHU || (window.WS && window.WS.ds.length)) ? null : e;
+};
+// FR-137: SSH chỉ ở cửa sổ chính
+const cuaSoWs = () => { try { return window.webkit.messageHandlers.cuaSoWs || null; } catch { return null; } };
+const veChinh = (man) => { const h = cuaSoWs(); if (h) h.postMessage({ chinh: man }); else window.baoNho(TEN_CONG_CU[man] + ' opens in the main Jig window.'); };
+const moDuoc = (m) => RAIL_MA.includes(m) && !lyAn(m) && !(PHU && m === 'ssh');
+// Câu hỏi của cửa sổ phụ đi theo sang cửa sổ chính qua app (không qua kho: câu hỏi có log), cửa sổ chính gọi hoiClaude của nó
+if (PHU) window.hoiClaude = (chu) => {
+  const ly = lyAn('ssh'), h = cuaSoWs(); if (ly || !h || !chu) { if (ly) window.baoNho(ly); else if (!h) veChinh('ssh'); return Promise.resolve('loi'); }
+  // jig-ws-cuoi là workspace của cửa sổ chính: nó ẩn SSH thì nói ở đây, không gửi. Lý do khác (không trả lời, 'loi') thì app báo ở cửa sổ này
+  const m = khoW('localStorage', 'jig-ws-cuoi'); if (m && m.ma && !m.cong_cu.includes('ssh')) { window.baoNho('Your question was not sent. SSH is not in ' + m.ten + ', the workspace of the main window. Add it in Setup › Workspaces, or switch the main window.'); return Promise.resolve('loi'); }
+  const t = String(chu), c = t.slice(0, 20000).replace(/[\uD800-\uDBFF]$/, ''); if (c.length < t.length) window.baoNho('The question was too long. Claude gets the first 20,000 characters.');
+  h.postMessage({ chinh: 'ssh', claude: c }); return Promise.resolve('cho');
+};
+
+// ── điều hướng: mỗi màn là một trang của cầu, nhúng cùng origin ──
+// FR-168, PRD §7: hash của Setup là #setup (#setup/<tab>); id màn bên trong vẫn là cai-dat (section, khung, Bảng lệnh). #cai-dat cũ đổi sang #setup.
+// Mỗi chỗ đặt hash tự đổi cai-dat → setup (test trích riêng từng hàm nên không dùng hàm phụ chung).
+// vua: các trang vừa được cho nạp lại (đổi workspace), tài liệu cũ sắp mất nên không gọi vào nó
+function chuyen(man, vua) {
+  const ly = lyAn(man);
+  if (ly) {
+    window.baoNho(ly); const d = document.body.dataset.man, o = d && d !== man && !lyAn(d);
+    if (!o) man = dauHien();
+    if (window.WS && window.WS.dang.ma) history.replaceState(null, '', '#' + ((o ? d : man) === 'cai-dat' ? 'setup' : o ? d : man));  // màn đứng lại hay màn thay: tải lại cửa sổ về đúng màn này
+    if (o) return;
+  }
+  if (PHU && man === 'ssh') { const d = document.body.dataset.man; if (d) { veChinh('ssh'); history.replaceState(null, '', '#' + d); return; } man = window.WS ? dauHien() : 'jenkins'; }
+  document.body.dataset.man = man;
+  if (window.WS && (window.WS.ds.length || PHU) && RAIL_MA.includes(man)) wsGhi(window.WS.dang.ma, 'cong_cu', man);  // FR-132
+  if (window.capMan && window.capMan(man)) vua = true;  // khung còn ở Project, workspace cũ (giữ lại vì có việc dở) thì theo lúc mở
+  window.napKhung && window.napKhung(man);
+  document.querySelectorAll('section.man').forEach(s => s.classList.toggle('dang', s.id === 'man-' + man));
+  document.querySelectorAll('aside a.muc').forEach(a => { a.classList.toggle('dang', a.dataset.man === man); a.classList.toggle('on', a.dataset.man === man); });  // FR-168: .on của prototype
+  if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.veThieu && f.contentWindow.veThieu(); f.contentWindow.khiMo && f.contentWindow.khiMo(); } catch {} });
+  // FR-101: Công cụ vừa mở theo env chung (đổi ở Công cụ khác), rồi tô viền theo env của màn này
+  if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.nhanEnv && f.contentWindow.nhanEnv(envNho()); } catch {} });
+  window.veProd && window.veProd();
+  window.veCrumb && window.veCrumb();
+  window.veFull && window.veFull();
+}
+window.veProd = () => { let e = ''; try { const f = document.querySelector('section.man.dang iframe'); e = (f && f.contentWindow.envDang && f.contentWindow.envDang()) || ''; const b = f && f.contentWindow.document.getElementById('env-chung'); if (b && b.hidden) e = ''; } catch {} if (e) envCua = e; document.body.classList.toggle('prod', /^prod$/i.test(e)); };
+// FR-101: Sign in to PROD, Renew PROD session, Sign out of PROD from the palette and Connections. The page on screen runs it (chung.js
+// ppDangNhap polls the bridge until the browser step is done, then every frame redraws); no page with chung.js: ask the bridge directly.
+window.phienProd = async (lam) => { const w = document.querySelector('section.man.dang iframe')?.contentWindow;
+  try { if (w && w.ppDangNhap) return lam === 'dang-xuat' ? w.ppDangXuat() : w.ppDangNhap(null); } catch {}
+  try { const k = await (await fetch('/phien-prod/' + (lam === 'dang-xuat' ? 'dang-xuat' : 'dang-nhap'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); window.baoNho(k.loi || (lam === 'dang-xuat' ? 'Signed out of PROD.' : 'Signing in to PROD… Approve it in your browser.')); } catch { window.baoNho('Jig cannot be reached.'); } };
+document.querySelectorAll('aside a.muc').forEach(a => a.addEventListener('click', () => chuyen(a.dataset.man)));
+// FR-126: Git và Argo chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi GitLab, Argo. Waiting và Jenkins nạp ngay: số trên rail, Dock và báo build xong cần chúng.
+const LUOI = ['/git', '/argo'];
+let wsSan = false;  // cửa sổ phụ: khung chỉ nạp khi đã biết chắc workspace và Project
+window.napKhung = (man) => { if (PHU && !wsSan) return; const f = document.querySelector('#man-' + man + ' iframe[data-src]'); if (f) { f.src = f.dataset.src; f.removeAttribute('data-src'); } };
+const khungTrang = (man) => { try { return document.querySelector('#man-' + man + ' iframe').contentWindow; } catch { return null; } };
+// Waiting trên rail (prototype P:236): trang Waiting báo số việc chờ.
+// FR-168 (1:1 prototype app.js:168): ô Waiting không có aria-label; chỉ khi có nguồn đọc lỗi («?», nhánh L2 prototype không có) mới nói thêm
+window.railCho = (t) => { const n = document.querySelector('#n-cho'), cu = n.textContent; n.textContent = t; if (t === '?') n.parentNode.setAttribute('aria-label', 'Waiting: some sources could not be read'); else n.parentNode.removeAttribute('aria-label');
+  if (t && t !== cu) { n.classList.remove('ch-bump'); void n.offsetWidth; n.classList.add('ch-bump'); } };  // số nảy khi đổi (prototype cho.css chBump)
+// FR-109, FR-131: vì sao Công cụ này không mở được (vai, workspace), rỗng là mở được. Setup không bao giờ bị ẩn.
+// FR-213: Setup › Tools › Tools on the rail tắt công cụ (toàn cục, thay vai): Setup ghi jig-m-rail-an và gọi jigRailAn
+const railAnDs = () => { try { const v = JSON.parse(localStorage.getItem('jig-m-rail-an') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+window.jigRailAn = () => { anRail(); };
+const lyAn = (m) => {
+  const tenRail = { cho: 'Waiting', jenkins: 'Jenkins', git: 'GitLab', argo: 'Argo CD', secret: 'Secrets', ssh: 'SSH', api: 'API' }[m]; // lyAn chạy cả lúc khởi động, trước TEN_CONG_CU
+  if (tenRail && railAnDs().includes(m)) return tenRail + ' is off in Setup › Tools.';
+  const w = window.WS && window.WS.dang;
+  return w && w.ma && TEN_CONG_CU[m] && !w.cong_cu.includes(m) ? TEN_CONG_CU[m] + ' is not in ' + w.ten + '. Add it in Setup › Workspaces.' : '';
+};
+const denMan = (man, vua) => { const h = man === 'cai-dat' ? 'setup' : man; if (String(location.hash).slice(1).split('/')[0] !== h) history.replaceState(null, '', '#' + h); chuyen(man, vua); };
+window.baoCho = (l) => { if (lyAn('cho')) return window.baoNho(l); denMan('cho'); const w = khungTrang('cho'); let say = null; try { say = (w && w.JIG && w.JIG.cho && w.JIG.cho.say) || (w && w.baoCho) || null; } catch {} if (say) say(l); else window.baoNho(l); }; // Waiting Midnight: JIG.cho.say; trang chưa nạp xong thì toast của shell
+// Review… ở Waiting: build sang Jenkins, MR sang Git; trang đó mở hộp duyệt của nó (vẫn đòi mã). Không mở được thì về Waiting và trả lý do.
+window.jigDenMuc = async (x) => {
+  const man = x.loai === 'build' ? 'jenkins' : 'git';
+  if (lyAn(man)) return lyAn(man);
+  denMan(man);
+  const f = document.querySelector('#man-' + man + ' iframe');
+  for (let i = 0; i < 100 && !(f.contentWindow && f.contentWindow.moMuc); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!f.contentWindow || !f.contentWindow.moMuc) { denMan('cho'); return TEN_CONG_CU[man] + ' did not open. Try again.'; }
+  f.focus();
+  const loi = await f.contentWindow.moMuc(x);
+  if (loi) denMan('cho');
+  return loi;
+};
+window.tagMoi = () => { const w = khungTrang('jenkins'); if (w && w.quenTag) w.quenTag(); };  // Git vừa tạo tag: ô ref của Trigger đọc lại danh sách tag
+// FR-125: thanh công cụ theo Setup › Appearance: chữ hay chỉ biểu tượng, trái hay phải, thứ tự Công cụ (Find, Setup luôn ở đáy); Explorer trái hay phải. Đổi ở Setup là sự kiện storage tới đây.
+const RAIL_MA = ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'];
+// FR-126: thứ tự lưu trước khi có Công cụ mới thì giữ nguyên, Công cụ mới đứng ngay sau Công cụ đứng trước nó trong thứ tự mặc định (cùng luật gdXep ở chung.js).
+const railXep = (t) => { const r = t.slice(); RAIL_MA.forEach((m, i) => { if (r.includes(m)) return; let j = -1; for (let k = i - 1; k >= 0 && j < 0; k--) j = r.indexOf(RAIL_MA[k]); r.splice(j + 1, 0, m); }); return r; };
+const gdRail = () => {
+  let k = {}; try { k = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}') || {}; } catch {}
+  const lop = document.documentElement.classList; lop.toggle('rail-icon', k.rail === 'icon'); lop.toggle('rail-phai', k.rail_ben === 'phai'); lop.toggle('ben-phai', k.ben === 'phai');
+  const t = (Array.isArray(k.thu_tu) ? k.thu_tu : []).filter((m, i, l) => RAIL_MA.includes(m) && l.indexOf(m) === i), ds = railXep(t);
+  const nut = ds.map((m) => document.querySelector(`aside a.muc[data-man=${m}]`)), moc = document.querySelector('#rail .rail-sep'), dang = [...moc.parentNode.querySelectorAll('.muc')].filter((n) => nut.includes(n));
+  if (nut.some((n, i) => dang[i] !== n)) nut.forEach((n) => moc.parentNode.insertBefore(n, moc));  // thứ tự DOM cũng là thứ tự Tab
+  dispatchEvent(new Event('resize'));
+  return k;
+};
+// Lúc mở: báo app theme và cỡ đã chọn (app cũng tự nhớ để áp trước khi trang nạp)
+{ const k = gdRail(); if (k.theme || k.co) try { webkit.messageHandlers.giaoDien.postMessage({ theme: k.theme || 'auto', co: k.co || 100 }); } catch {} }
+addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === null) gdRail(); });
+const hashMan = () => {
+  const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
+  if (m === 'find') { const d = document.body.dataset.man || 'jenkins'; history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); if (window.moBangLenh) window.moBangLenh(); if (d === document.body.dataset.man) return; }
+  if (b === 'cai-dat') history.replaceState(null, '', '#setup');
+  if (m === document.body.dataset.man && m) { window.veCrumb && window.veCrumb(); return; }  // chỉ đổi đoạn sau / (#setup/tools): không dựng lại màn
+  chuyen([...RAIL_MA, 'cai-dat'].includes(m) ? m : 'jenkins');
+};
+
+// ── FR-109: vai. Công cụ không thuộc vai ẩn khỏi rail (bật lại một lần bấm ở Setup); máy chưa Setup thì mở Setup theo bước (FR-96);
+// vừa xong Setup thì về màn đầu của vai (Developer: Secrets › Overview, Release approver: Waiting). Vai không phải phân quyền.
+window.VAI = null;
+const TEN_CONG_CU = { cho: 'Waiting', jenkins: 'Jenkins', git: 'GitLab', argo: 'Argo CD', secret: 'Secrets', ssh: 'SSH', api: 'API' };
+// Công cụ hiện trên thanh = của workspace giao với vai. Công cụ đầu còn hiện: theo thứ tự trên thanh (người dùng xếp được, FR-125).
+const anRail = () => document.querySelectorAll('aside a.muc').forEach((a) => { a.hidden = !!lyAn(a.dataset.man); });
+// FR-173: không còn vai; Công cụ đầu còn hiện theo thứ tự trên thanh (FR-125), kể cả All projects
+const dauHien = () => {
+  const a = [...document.querySelectorAll('aside a.muc')].find((x) => x.dataset.man !== 'cai-dat' && moDuoc(x.dataset.man));
+  return a ? a.dataset.man : 'cai-dat';
+};
+// FR-213: đọc hash lúc khởi động sau khi TEN_CONG_CU và dauHien đã khai (chuyen → lyAn → dauHien), không thì ReferenceError và khung không dựng
+addEventListener('hashchange', hashMan); hashMan();
+window.apDungVai = (v, moi) => {
+  if (!v || !v.cong_cu) return;
+  window.VAI = v;
+  anRail();
+  const m = document.body.dataset.man;
+  if (!v.xong) { if (m !== 'cai-dat') { history.replaceState(null, '', '#setup'); chuyen('cai-dat'); } return; }
+  if (moi) {
+    const d = v.man_dau || 'jenkins', f = document.querySelector('#man-' + d + ' iframe');
+    history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); chuyen(d);
+    const mo = () => { try { if (v.trang && f.contentWindow.moMan) f.contentWindow.moMan(v.trang); f.focus(); } catch {} };
+    mo(); if (f) f.addEventListener('load', mo, { once: true });
+  } else if (lyAn(m)) chuyen(dauHien());
+};
+// FR-173 (Midnight): không còn vai, cầu không có /vai; window.VAI giữ null nên lyAn chỉ theo workspace. apDungVai còn cho test FR-109 cũ, không ai gọi.
+
+// ── FR-130, FR-131, FR-132: ô workspace ở đầu thanh công cụ, menu, đổi workspace. Cầu lọc và giữ workspace đang dùng; Khung chỉ vẽ, nhớ và nạp lại trang.
+// wsSo đánh số mỗi lần đọc hay đổi, wsDa là số đã áp: câu trả lời về trễ hơn lần đã áp thì bỏ. wsDoi: lần đổi workspace hay Project đang chạy, mỗi lúc một lần. ──
+let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
+(function () {
+  const tao = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  const goc = document.documentElement;
+  let menu = null;
+  const hai = (t) => { const p = t.trim().split(/\s+/).map((x) => [...x]); return (p.length > 1 ? p[0][0] + p[p.length - 1][0] : p[0].slice(0, 2).join('')).toUpperCase(); };
+  const o = (w) => { const n = tao('span', w.ma ? hai(w.ten) : '∗', 'j-ws'); if (w.ma) n.setAttribute('data-mau', w.mau); n.setAttribute('aria-hidden', 'true'); return n; };
+  const daDs = () => (wsTT && wsTT.du_an_ds) || [];
+  const tenDa = (m) => (daDs().find((p) => p.ma === m) || { ten: m }).ten;
+  window.jigTenDa = tenDa;  // crumb của topbar (FR-168)
+  const moiDa = () => (daDs().length ? daDs().map((p) => p.ma) : [...new Set([...window.WS.dang.du_an, ...window.WS.ds.flatMap((w) => w.du_an)])]);
+  const tatCa = (v) => (v.dang.ma === '' && v.dang.du_an.length ? v.dang : { ma: '', ten: 'All projects', mau: 0, du_an: daDs().length ? daDs().map((p) => p.ma) : [...new Set([...v.dang.du_an, ...v.ds.flatMap((w) => w.du_an)])], cong_cu: RAIL_MA.slice() });
+  const moiW = () => [{ ma: '', ten: 'All projects', mau: 0, du_an: moiDa(), cong_cu: [] }, ...window.WS.ds];
+  const coWs = () => PHU || !!(window.WS && window.WS.ds.length);
+  const chayDs = () => ((window.WS && window.WS.dang_chay) || []).filter((j) => j && typeof j.du_an === 'string');
+  const chayO = (w) => chayDs().filter((j) => !w.ma || w.du_an.includes(j.du_an));
+  const chayChu = (l) => l.map((j) => (j.viec || 'A job') + ' in ' + (j.ten || tenDa(j.du_an))).join(', ');
+  // Số việc chờ của một workspace, từ dữ liệu Waiting (trong workspace đang dùng và phần ngoai). null: chưa đọc xong; «?»: có Project của nó đọc lỗi, đang đọc, hay không biết là Project nào.
+  const soCho = (w) => {
+    if (!wsCho) return null; if (wsCho.hong) return '?';
+    // Phần ngoai: mã Project (ma_loi, ma_doc) khi cầu có trả đủ, không thì tra mã theo tên; trùng tên thì lấy mọi Project mang tên đó, tên lạ thì thành mã rỗng
+    const ng = wsCho.ngoai || {}, theo = (ma, ten) => (Array.isArray(ma) && ma.length >= (ten || []).length ? ma : (ten || []).flatMap((t) => { const l = daDs().filter((p) => p.ten === t).map((p) => p.ma); return l.length ? l : ['']; }));
+    const hong = [...(wsCho.loi || []).map((x) => x.du_an), ...theo(ng.ma_loi, ng.loi), ...theo(ng.ma_doc, ng.dang_doc)];
+    if (hong.some((m) => !m || !w.ma || w.du_an.includes(m))) return '?';
+    return [...(wsCho.build || []), ...(wsCho.mr || []), ...(ng.ds || [])].filter((x) => w.du_an.includes(x.du_an)).length;
+  };
+  const veSo = () => { if (menu) moiW().forEach((w) => { const b = [...menu.querySelectorAll('button')].find((x) => x.dataset.ws === (w.ma || 'all')); if (!b) return;
+    const n = soCho(w), t = n === '?' ? '?' : n === null ? '…' : n ? n + ' waiting' : '', da = w.du_an.length ? w.du_an.map(tenDa).join(', ') : 'No projects';
+    b.querySelector('small').textContent = da; b.title = w.ten + ': ' + da; b.querySelector('.ws-so').textContent = t;
+    const ch = chayO(w); b.querySelector('.ws-dang').textContent = ch.length ? 'running' : '';
+    b.setAttribute('aria-label', [w.ten, da, ...(ch.length ? ['running: ' + chayChu(ch)] : []), n === '?' ? 'waiting count unknown, some sources could not be read' : n === null ? 'reading the waiting count' : n + ' waiting'].join(', ')); }); };
+  // ── Ô ở đầu thanh: chỉ có trong DOM khi đã tạo workspace ──
+  const veO = (doiAnh) => {
+    if (window.veCrumb) window.veCrumb();
+    const co = coWs(), w = window.WS.dang; let b = document.querySelector('#rail-ws');
+    if (goc.classList.contains('co-ws') !== co) goc.classList.toggle('co-ws', co);
+    if (!co) { dong(false); if (b) b.remove(); return; }
+    if (!b) {
+      b = tao('button', null, 'rail-ws'); b.type = 'button'; b.id = 'rail-ws'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+      b.onclick = () => (menu ? dong(true) : mo()); b.onkeydown = (e) => { if (!menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); mo(); } };
+      document.querySelector('.dau-menu').after(b);
+    }
+    if (menu) { if (doiAnh) dungMuc(); else veSo(); }  // ảnh không đổi thì không dựng lại: người dùng có thể đang bấm một mục
+    const ch = chayDs(), cc = chayChu(ch), ky = JSON.stringify([w.ma, w.ten, w.mau, cc]); if (b.dataset.ky === ky) return; b.dataset.ky = ky;
+    b.setAttribute('aria-label', 'Workspace ' + w.ten + (cc ? ', running: ' + cc : ''));  // FR-168: chú thích là data-tip «<Tên> — switch workspace» như prototype, không title
+    b.style.setProperty('--ws', w.mau ? 'var(--ws-' + w.mau + ')' : 'var(--idle)'); b.dataset.tip = w.ten + ' — switch workspace' + (cc ? ' · running: ' + cc : '');
+    b.replaceChildren(String(w.ten || '∗').trim().charAt(0).toUpperCase() || '∗'); if (ch.length) { const n = tao('span', null, 'ws-chay'); n.setAttribute('aria-hidden', 'true'); b.append(n); }  // FR-134: dấu running, của mọi workspace
+    if (PHU) { document.title = 'Jig · ' + w.ten; if (cuaQ.get('ws') !== w.ma) { cuaQ.set('ws', w.ma); history.replaceState(null, '', '?cua=phu&ws=' + encodeURIComponent(w.ma) + location.hash); } }
+  };
+  // ── Menu ──
+  const dong = (tra) => { if (!menu) return; menu.remove(); menu = null; const b = document.querySelector('#rail-ws'); if (!b) return; b.setAttribute('aria-expanded', 'false'); if (tra) b.focus(); };
+  const dungMuc = () => {
+    const dang = document.activeElement && menu.contains(document.activeElement) ? document.activeElement.dataset.ws : '';
+    const nut = (ma, lam) => { const b = tao('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.ws = ma; b.setAttribute('role', 'menuitem'); b.onclick = lam; return b; };
+    const lenh = (ma, t, lam) => { const b = nut(ma, () => { dong(true); lam(); }); b.textContent = t; return b; };
+    menu.replaceChildren(...moiW().map((w) => {
+      const b = nut(w.ma || 'all', () => { dong(true); window.jigDoiWs(w.ma); }), c = tao('span', null, 'ws-chu'); b.className = 'ws-muc'; c.append(tao('span', w.ten, 'ws-ten'), tao('small')); b.append(o(w), c, tao('span', null, 'ws-dang'), tao('span', null, 'ws-so'));
+      if (w.ma === window.WS.dang.ma) b.setAttribute('aria-current', 'true'); if (!w.du_an.length) b.setAttribute('aria-disabled', 'true'); return b;
+    }), tao('hr'), ...(cuaSoWs() ? [lenh('cua', 'Open in new window', () => window.jigMoCua())] : []), lenh('moi', 'New workspace…', () => moWs('moi')), lenh('quan-ly', 'Manage workspaces…', () => moWs('')));
+    menu.querySelector('hr').setAttribute('role', 'separator'); veSo();
+    if (dang) ([...menu.querySelectorAll('button')].find((x) => x.dataset.ws === dang) || menu.querySelector('[aria-current=true]') || menu.querySelector('button')).focus();
+  };
+  // Cỡ giao diện (Setup › Appearance) là pageZoom của app: ở 90 % mục workspace cần 49 px CSS mới đủ 44 điểm thật.
+  const coGd = () => { try { return Number((JSON.parse(localStorage.getItem('jig-giao-dien') || '{}') || {}).co) || 100; } catch { return 100; } };
+  const datCho = (b) => { const r = b.getBoundingClientRect(), phai = goc.classList.contains('rail-phai');
+    menu.style.left = Math.max(8, Math.min(phai ? r.left - 6 - menu.offsetWidth : r.right + 6, innerWidth - menu.offsetWidth - 8)) + 'px'; menu.style.top = Math.max(Math.min(8, r.top), Math.min(r.top, innerHeight - menu.offsetHeight - 8)) + 'px'; };  // L-17 (1.21): đỉnh menu ngang đỉnh ô kể cả khi ô cách mép trên dưới 8 px (6 px như prototype)
+  function mo() {
+    const b = document.querySelector('#rail-ws'); if (!b || !window.WS) return;
+    menu = tao('div', null, 'ag-pop ws-menu' + (coGd() < 100 ? ' co-nho' : '')); menu.id = 'ws-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Workspaces'); document.body.append(menu);
+    menu.onkeydown = (e) => {
+      const n = [...menu.querySelectorAll('button')], i = n.indexOf(document.activeElement), den = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: n.length - 1 }[e.key];
+      if (den !== undefined) { e.preventDefault(); n[(den + n.length) % n.length].focus(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dong(true); } else if (e.key === 'Tab') dong(true);
+    };
+    dungMuc(); b.setAttribute('aria-expanded', 'true'); datCho(b);
+    (menu.querySelector('[aria-current=true]') || menu.querySelector('button')).focus();  // workspace của cửa sổ phụ đã bị xoá thì không mục nào là đang dùng
+    docMenu();
+  }
+  // Tên Project và số việc chờ về sau thì điền vào mục đang có, focus đứng yên. Cầu giữ bản đọc Waiting theo chu kỳ nên mở menu không gọi lại Jenkins, GitLab.
+  const docMenu = () => {
+    const m = menu;
+    window.jigDocTT().then(() => { if (menu === m) veSo(); }).catch(() => {});
+    fetch('/cho-toi', { cache: 'no-store' }).then((r) => r.json()).then((k) => { wsCho = k && Array.isArray(k.build) ? k : { hong: true }; }).catch(() => { wsCho = { hong: true }; }).then(() => { if (menu === m) veSo(); });
+  };
+  addEventListener('mousedown', (e) => { const b = document.querySelector('#rail-ws'); if (menu && !menu.contains(e.target) && !(b && b.contains(e.target))) dong(false); });
+  addEventListener('blur', () => dong(false)); addEventListener('resize', () => dong(false));  // bấm vào một khung: trang này chỉ thấy mất focus
+  // ── Khung: mỗi trang nhớ nó đã nạp cho Project, workspace nào (KH). Đổi thì chỉ trang nào lệch mới nạp lại (FR-133) ──
+  const TRANG = { ct: '/cho', jk: '/jenkins', gt: '/git', ar: '/argo', sm: '/secret', ap: '/api', cd: '/cai-dat' }, KH = new Map();
+  const khungDs = () => Object.keys(TRANG).map((k) => [k, document.querySelector('#' + k + '-khung iframe')]).filter((x) => x[1]);
+  const doCua = (f) => { try { return (f.contentWindow.jigDangDo && f.contentWindow.jigDangDo()) || ''; } catch { return ''; } };
+  const viecDo = () => khungDs().map(([, f]) => doCua(f)).filter(Boolean);
+  const chuaNap = (f) => f.hasAttribute('data-src');
+  const nap = (k, f, buoc) => {
+    const url = duongKhung(TRANG[k]), e = KH.get(f) || {}; KH.set(f, e);
+    if (chuaNap(f)) { f.setAttribute('data-src', url); Object.assign(e, { url, da: daCua, ws: wsCua }); return false; }
+    if (!buoc && e.ws === wsCua && e.da === daCua) return false;
+    const cu = e.url; Object.assign(e, { url, da: daCua, ws: wsCua, thu: 0, giu: false, dangNap: true });
+    try { if (cu === url) f.contentWindow.location.reload(); else f.contentWindow.location.replace(url); } catch { f.src = url; }
+    return true;
+  };
+  // Trang vừa nạp mà không đúng địa chỉ, Project, workspace của cửa sổ (trang khác cho nạp lại địa chỉ cũ): đưa về đúng, một lần
+  const daNap = (k, f) => {
+    const e = KH.get(f); if (!e || chuaNap(f)) return; let w, d; try { w = f.contentWindow; d = w.location.pathname + w.location.search; } catch { return; }
+    if (!String(d).startsWith(TRANG[k])) return; e.dangNap = false;
+    const lech = d !== e.url || (daCua && typeof w.JIG_DU_AN === 'string' && w.JIG_DU_AN !== daCua) || (wsCua !== null && typeof w.JIG_WS === 'string' && w.JIG_WS !== wsCua);
+    if (!lech) { e.thu = 0; return; } if (e.thu) return; e.thu = 1; e.url = duongKhung(TRANG[k]); e.da = daCua; e.ws = wsCua; e.dangNap = true; w.location.replace(e.url);
+  };
+  window.nhanKhung = () => khungDs().forEach(([k, f]) => { KH.set(f, { url: duongKhung(TRANG[k]), da: daCua, ws: wsCua, dangNap: true }); f.addEventListener('load', () => daNap(k, f)); });
+  // Khung nạp lúc chưa biết Project, workspace là theo mặc định của cầu: biết rồi thì ghi nhận, không nạp lại
+  const hoc = () => KH.forEach((e) => { if (wsCua !== null && daCua && (e.ws === null || (e.ws === wsCua && !e.da))) { e.ws = wsCua; e.da = daCua; } });
+  // Đổi từ nơi khác (Setup, cửa sổ khác): khung có việc dở thì giữ nguyên, cầu không nhận ghi của nó vì header không còn đúng
+  const lech = (f) => { const e = KH.get(f); return !!e && !chuaNap(f) && (e.ws !== wsCua || e.da !== daCua); };
+  const capKhung = (caSetup) => {
+    if (coWs() && !daCua) return; let giu = false;
+    khungDs().forEach(([k, f]) => { if (k === 'cd' && !chuaNap(f) && !caSetup) return; if (!lech(f) || !doCua(f)) nap(k, f); else if (!KH.get(f).giu) giu = KH.get(f).giu = true; });
+    if (giu) window.baoNho('Your unsaved work is kept on screen. It belongs to the workspace or project you were in and cannot be sent from here.');
+  };
+  window.capMan = (man) => { const x = khungDs().find(([k]) => TRANG[k] === '/' + man); return !!x && !(coWs() && !daCua) && lech(x[1]) && !doCua(x[1]) && nap(x[0], x[1]); };
+  window.jigNapLai = (ds) => khungDs().forEach(([k, f]) => { if ((ds || ['ct', 'jk', 'gt', 'ar', 'sm', 'ap']).includes(k)) nap(k, f, true); });
+  // Workspace hay Project vừa được sửa ở Setup, ở cửa sổ khác: Waiting đọc lại để số trên thanh đúng ngay. Khung chưa nạp, đang nạp hay lệch thì thôi, nó tự đọc lúc nạp
+  const moiCho = () => { const f = document.querySelector('#ct-khung iframe'), e = f && KH.get(f); if (!e || e.dangNap || chuaNap(f) || lech(f) || !coWs() || document.body.classList.contains('ws-mat')) return; try { f.contentWindow.khiMo && f.contentWindow.khiMo(); } catch {} };
+  // Chưa có workspace thì cửa sổ không giữ mã Project: lấy ở trang Jenkins đã nạp xong; đang nạp lại thì nó còn là Project cũ, trả rỗng
+  window.jigDuAn = () => { if (daCua) return daCua; const f = document.querySelector('#jk-khung iframe'), e = f && KH.get(f); try { return !e || e.dangNap || chuaNap(f) ? '' : String(f.contentWindow.JIG_DU_AN || ''); } catch { return ''; } };
+  window.jigCuaSoDo = () => viecDo().join('; ');
+  // ── Project của cửa sổ ──
+  const datDa = (ma, dau) => { daCua = coWs() ? ma : ''; khoDat('sessionStorage', 'jig-du-an', daCua || null); if (dau) hoc(); if (window.veCrumb) window.veCrumb(); };
+  const kiemDa = (xa) => {
+    const ds = window.WS.dang.du_an; if (!coWs() || !ds.length || !daCua || ds.includes(daCua)) return;
+    const cu = tenDa(daCua); datDa(ds[0]); wsBoProd(window.WS.dang.ma);
+    if (xa) window.baoNho(cu + ' is no longer in ' + window.WS.dang.ten + '. This window is now on ' + tenDa(ds[0]) + '.');
+  };
+  // ── FR-134: việc, build của Project vừa rời. Trang của Project đó đã đi nên Khung theo tiếp, xong thì báo Mac, không chuyển màn ──
+  const theoViec = new Map(), theoBuild = new Map(); let henChay = 0, henBuild = 0;
+  const baoMacKhung = (t, b) => { try { window.webkit.messageHandlers.baoMac.postMessage({ t, b }); } catch {} };
+  const nhanViec = (cu, moi) => chayDs().forEach((j) => { if (j.du_an !== moi && (!cu || j.du_an === cu)) theoViec.set(j.du_an + '|' + j.viec, j); });
+  const kiemViec = () => theoViec.forEach((j, k) => {
+    if (j.du_an === daCua) return theoViec.delete(k);  // đã quay lại: trang của Project theo tiếp
+    if (chayDs().some((x) => x.du_an + '|' + x.viec === k)) return;
+    theoViec.delete(k); baoMacKhung((j.ten || tenDa(j.du_an)) + ': ' + (j.viec || 'job') + ' finished', 'Switch to ' + (j.ten || tenDa(j.du_an)) + ' to see the result.');
+  });
+  const roiDa = (cu, moi) => {
+    if (cu === moi) return; nhanViec(cu, moi);
+    try { const w = document.querySelector('#jk-khung iframe').contentWindow, da = cu || w.JIG_DU_AN || ''; if (da && w.jigBuildDo) w.jigBuildDo().forEach((u) => theoBuild.set(u, { da, loi: 0 })); } catch {}
+    doc('/workspace', (x) => x, true).then(() => { nhanViec(cu, moi); nhip(); }).catch(() => {}); nhipBuild();
+  };
+  const docBuild = async () => {
+    for (const [u, b] of [...theoBuild]) {
+      let k = null; try { k = await (await fetch('/build?url=' + encodeURIComponent(u), { cache: 'no-store', headers: { 'X-Jig-Project': b.da } })).json(); } catch {}
+      if (!k || (k.loi && !('dang' in k))) { if (++b.loi >= 30) theoBuild.delete(u); continue; }
+      b.loi = 0; if (k.dang !== false || !k.kq) continue; theoBuild.delete(u);
+      let im = false; try { im = localStorage.getItem('tb-bao') === '0'; } catch {}
+      if (!im) baoMacKhung(tenDa(b.da) + ': ' + (k.repo || 'build') + (k.so ? ' #' + k.so : '') + (k.env ? ' on ' + k.env : '') + ': ' + k.kq, k.kq === 'SUCCESS' ? 'Finished.' : k.vi_sao && k.vi_sao.stage ? 'Failed at stage ' + k.vi_sao.stage + '. Open Jig to see why.' : 'Open Jig to see why.');
+    }
+  };
+  const nhipBuild = () => { clearTimeout(henBuild); if (theoBuild.size) henBuild = setTimeout(() => docBuild().finally(nhipBuild), 8000); };
+  // Có workspace, hay còn việc phải theo, thì hỏi cầu: dấu running tự bật tắt, workspace đổi ở cửa sổ khác tự tới. Chưa có workspace nào thì không hỏi (SM-WC1)
+  const nhip = () => { clearTimeout(henChay); if (coWs() || theoViec.size) henChay = setTimeout(() => docXa().finally(nhip), chayDs().length || theoViec.size ? 5000 : 15000); };
+  const docXa = () => doc('/workspace', (x) => x, true).catch(() => {});
+  addEventListener('storage', (e) => { if (e.key === 'jig-ws-tin' && e.newValue) docXa(); });
+  // ── Workspace của cửa sổ phụ không còn: che màn, không về All projects (trang ở All mà người dùng tưởng còn ở workspace cũ là ghi nhầm chỗ) ──
+  const mat = (tua, chi, chu, lam) => {
+    document.body.classList.add('ws-mat'); let h = document.querySelector('#ws-mat');
+    if (!h) { h = tao('div', null, 'ws-mat-hop'); h.id = 'ws-mat'; h.setAttribute('role', 'alertdialog'); h.setAttribute('aria-labelledby', 'ws-mat-tua'); document.querySelector('main').prepend(h); }
+    if (h.dataset.tua === tua) return; h.dataset.tua = tua;
+    const t = tao('h2', tua), b = tao('button', chu, 'j-nut j-nut--chinh'); t.id = 'ws-mat-tua'; b.type = 'button'; b.onclick = lam; h.replaceChildren(t, tao('p', chi), b); b.focus();
+  };
+  const hetMat = () => { document.body.classList.remove('ws-mat'); const h = document.querySelector('#ws-mat'); if (h) h.remove(); };
+  // ── Áp một ảnh /workspace. oLai: không tự chuyển màn, hàm đổi chuyển sau khi cho các trang nạp lại. xa: đổi ở nơi khác, phải báo ──
+  const ap = (v, oLai, xa) => {
+    const cu = window.jigWs(), dau = wsMoApp, truoc = window.WS, co = PHU || v.ds.length > 0;
+    let w = wsCua === null ? v.dang : !wsCua ? tatCa(v) : v.ds.find((x) => x.ma === wsCua && x.du_an.length);
+    const doiDs = !!truoc && JSON.stringify(truoc.ds) !== JSON.stringify(v.ds);
+    if (!w && PHU) {  // workspace của cửa sổ này bị xoá hay hết Project
+      const con = v.ds.find((x) => x.ma === wsCua), ten = (con || cu).ten || 'This workspace'; window.WS = { ...v, dang: { ...cu, ma: wsCua, ten, du_an: [] } }; veO(true); anRail(); nhip();
+      return mat(con ? ten + ' has no projects left.' : ten + (wsSan ? ' was deleted in another window.' : ' no longer exists.'), 'Nothing is sent from this window. Close it, or choose another workspace.', 'Choose a workspace', () => { if (!menu) mo(); });
+    }
+    if (!w) { w = tatCa(v); window.baoNho(cu.ten + (v.ds.some((x) => x.ma === wsCua) ? ' has no projects left.' : ' was deleted.') + ' You are in All projects now.'); }
+    wsMoApp = false; if ((dau && co) || cu.ma !== w.ma) wsBoProd(w.ma);
+    const anh = { ...v, dang: w }, doiAnh = JSON.stringify([truoc && truoc.ds, truoc && truoc.dang]) !== JSON.stringify([v.ds, w]); window.WS = anh; wsCua = co ? w.ma : null;
+    if (PHU) khoDat('sessionStorage', 'jig-cua', '{"phu":1}');
+    khoDat('sessionStorage', 'jig-ws-dang', co ? JSON.stringify(w) : null); if (!PHU) khoDat('localStorage', 'jig-ws-cuoi', co ? JSON.stringify(w) : null);
+    if (!co) datDa('');
+    if (doiDs && !xa) { khoDat('localStorage', 'jig-ws-tin', String(Date.now() + Math.random())); khoDat('localStorage', 'jig-ws-tin', null); }  // cửa sổ khác đọc lại ngay
+    hetMat(); veO(doiAnh); anRail(); kiemViec(); nhip();
+    if (oLai) return;
+    if (xa && doiDs) setTimeout(moiCho);
+    kiemDa(xa); if (PHU && !wsSan) sanSang(); else capKhung(cu.ma !== w.ma);  // Setup mang workspace đã mất thì cầu từ chối mọi đường ghi của nó
+    if (window.VAI && !window.VAI.xong) return;
+    const nho = dau && (w.ma || PHU) && !location.hash ? wsNho(w.ma).cong_cu : '';  // cửa sổ vừa mở, chưa bấm gì: về Công cụ đã nhớ
+    if (moDuoc(nho)) denMan(nho); else if (lyAn(document.body.dataset.man)) denMan(dauHien());
+  };
+  // Cửa sổ phụ: biết workspace rồi mới chọn Project và nạp khung
+  const sanSang = () => { const w = window.WS.dang; if (!w.du_an.length) return; datDa([daCua, wsNho(w.ma).du_an].find((m) => w.du_an.includes(m)) || w.du_an[0]); wsSan = true; khungDs().forEach(([k, f]) => nap(k, f)); window.napKhung('cho'); window.napKhung(document.body.dataset.man); };
+  const doc = async (duong, lay, xa) => {
+    if (wsDoi) await wsDoi.p;
+    const so = ++wsSo, k = await (await fetch(duong, { cache: 'no-store' })).json(), v = lay(k);
+    if (laWs(v) && so > wsDa) { wsDa = so; ap({ ...v, dang_chay: v.dang_chay || k.dang_chay || [] }, false, xa); }
+    return k;
+  };
+  window.jigDocTT = async () => {
+    const k = await doc('/cai-dat/trang-thai', (x) => x && x.ws); if (!k || !Array.isArray(k.du_an_ds)) return k; wsTT = k; if (window.veCrumb) window.veCrumb();
+    const ds = window.WS ? window.WS.dang.du_an : [], d = k.du_an && k.du_an.ma;
+    if (coWs() && !PHU && !daCua && d) { datDa(!ds.length || ds.includes(d) ? d : ds[0], true); capKhung(); }
+    if (PHU && !wsSan && window.WS && !window.WS.dang.ma) { window.WS.dang = tatCa(window.WS); sanSang(); }
+    return k;
+  };
+  window.jigWsLai = async () => {
+    const dau = !window.WS; try { await doc('/workspace', (x) => x); } catch {}
+    if (!dau) moiCho();
+    if (PHU && !window.WS) mat('Jig cannot be reached.', 'This window could not read its workspace.', 'Try again', () => window.jigWsLai());
+    if (coWs()) window.jigDocTT().catch(() => {}); return window.jigWs();
+  };
+  // ── Đổi workspace, đổi Project ──
+  const sang = (m, vua) => { denMan(m, vua); if (document.body.dataset.man !== 'ssh' && window.dongNav) window.dongNav(); };
+  const post = async (d, t) => (await fetchGoc(d, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) })).json();  // mặc định của app, không phải việc của một Project
+  // o: tên chỗ đang đứng, rỗng là không biết thì thôi. noi: hàm báo của nơi gọi (trang vẽ #du-an-loi như 1.17), hỏng hay không có thì báo nhỏ
+  const bao = (l, o, noi) => { const c = l + (!o || /You are still in/.test(l) ? '' : ' You are still in ' + o + '.'); try { if (typeof noi === 'function') return noi(c); } catch {} window.baoNho(c); };
+  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards what you have not saved: ' + ds.join('; ') + '. Switch anyway?'); };
+  // Một lần đổi mỗi lúc: bấm hai lần cùng đích thì cùng kết quả, đích khác thì từ chối
+  const khoa = (dich, lam, hong, noi) => {
+    if (wsDoi) { if (wsDoi.ma === dich) return wsDoi.p; bao('Still switching ' + (wsDoi.ma.startsWith('da:') ? 'project' : 'workspace') + '. Try again in a moment.', '', noi); return Promise.resolve(false); }
+    const x = { ma: dich }; wsDoi = x;
+    x.p = Promise.resolve().then(lam).catch(() => { bao(hong(), '', noi); return false; }).finally(() => { wsDoi = null; });
+    return x.p;
+  };
+  // hoi:false: Setup đã hỏi và cầu đã ghi xong (xoá Project, bỏ Project khỏi workspace…): không hỏi lần hai, đọc lại workspace trước, và Setup không bị nạp lại (nó còn câu kết quả)
+  const napMoi = (caSetup, buoc) => khungDs().forEach(([t, f]) => { if (caSetup || t !== 'cd') nap(t, f, buoc); });
+  async function doi(ma, { du_an, muc, hoi } = {}) {
+    const cu = window.jigWs(), daCu = daCua, w = ma && window.WS ? window.WS.ds.find((x) => x.ma === ma) : null, hong = document.body.classList.contains('ws-mat');
+    if (ma === cu.ma && !hong && (!du_an || du_an === daCua)) { if (muc) window.jigDenMuc(muc).catch(() => {}); if (hoi === false) napMoi(false); return true; }
+    if (w && !w.du_an.length) { window.baoNho(w.ten + ' has no projects. Add one in Setup › Workspaces.'); return false; }
+    if (hoi !== false && !hoiDo('Switching workspace')) return false;
+    const ung = [du_an, wsNho(ma).du_an, daCua], chon = w ? ung.find((m) => w.du_an.includes(m)) || w.du_an[0] : ung.find(Boolean) || '';
+    let k = null;
+    if (PHU) {  // chỉ của cửa sổ này: không ghi mặc định của app
+      try { k = await (await fetch('/workspace', { cache: 'no-store' })).json(); } catch {}
+      if (laWs(k)) { const x = ma ? k.ds.find((y) => y.ma === ma) : tatCa({ ...k, dang: { ma: 'x', du_an: [] } }); k = !x ? { loi: 'This workspace no longer exists.' } : !x.du_an.length ? { loi: x.ten + ' has no projects.' } : { ...k, dang: x }; }
+    } else {
+      try { k = await post('/workspace/doi', { ma, du_an: chon }); }
+      catch { if (ma !== cu.ma) try { const v = await (await fetchGoc('/workspace', { cache: 'no-store' })).json(); if (laWs(v) && v.dang.ma === ma) k = v; } catch {} }  // mất câu trả lời: hỏi lại cầu đã đổi chưa
+    }
+    if (!k || k.loi || !laWs(k)) { bao((k && k.loi) || 'Jig cannot be reached.', cu.ten); if (k && k.loi) window.jigWsLai(); return false; }
+    let da = k.dang.du_an.includes(chon) ? chon : '';
+    if (!da && !PHU) try { da = (await (await fetchGoc('/cai-dat/trang-thai', { cache: 'no-store' })).json()).du_an.ma; } catch {}
+    hoc(); wsDa = ++wsSo; wsCua = k.dang.ma; ap({ ...k, dang_chay: k.dang_chay || [] }, true);
+    datDa(k.dang.du_an.includes(da) ? da : k.dang.du_an[0] || ''); if (daCu !== daCua && coWs()) wsBoProd(k.dang.ma); if (du_an && du_an === daCua) wsGhi(k.dang.ma, 'du_an', du_an);
+    if (PHU) wsSan = true;
+    if (muc) khoDat('sessionStorage', 'jig-mo-muc', JSON.stringify({ ...muc, t: Date.now() }));
+    const n = soCho({ ...k.dang, du_an: k.dang.ma ? k.dang.du_an : moiDa() }); window.railCho(n ? String(n) : '');  // số của workspace cũ không được đứng lại
+    roiDa(daCu, daCua); napMoi(hoi !== false); if (PHU) window.napKhung('cho');
+    sang([muc && (muc.loai === 'build' ? 'jenkins' : 'git'), wsNho(k.dang.ma).cong_cu].find(moDuoc) || dauHien(), true);
+    return k.dang.ma === ma;
+  }
+  async function doiDa(ma, { hoi, bao: noi } = {}) {
+    if (!ma) return false;
+    if (hoi === false) try { const v = await (await fetch('/workspace', { cache: 'no-store' })).json(); if (laWs(v)) { wsDa = ++wsSo; ap({ ...v, dang_chay: v.dang_chay || [] }, true); } } catch {}
+    const w = window.jigWs(), cu = daCua, o = (daDs().find((p) => p.ma === cu) || { ten: '' }).ten;  // chưa có workspace thì không thêm gì vào câu của cầu, như 1.17
+    if (ma === cu) { if (hoi === false) napMoi(false); return true; }
+    if (PHU) { const k = await (await fetch('/cai-dat/trang-thai', { cache: 'no-store' })).json(); if (Array.isArray(k.du_an_ds)) wsTT = k; if (!daDs().some((p) => p.ma === ma)) { bao('Unknown project.', o, noi); return false; } }
+    if (w.ma && !w.du_an.includes(ma)) { bao('This project is not in the workspace you are using. Switch workspace first.', o, noi); return false; }
+    if (hoi !== false && !hoiDo('Switching project')) return false;
+    if (!PHU) {
+      let k = null; try { k = await (await fetch('/du-an/doi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ma }) })).json(); }
+      catch { try { const v = await (await fetchGoc('/cai-dat/trang-thai', { cache: 'no-store' })).json(); if (v.du_an.ma === ma) k = { ok: true }; } catch {} }
+      if (!k || k.loi) { bao((k && k.loi) || 'Jig cannot be reached.', o, noi); return false; }
+    }
+    hoc(); datDa(ma); if (coWs()) { wsGhi(w.ma, 'du_an', ma); wsBoProd(w.ma); }
+    roiDa(cu, ma); napMoi(hoi !== false, !coWs());
+    return true;
+  }
+  window.jigDoiWs = (ma, them) => khoa('ws:' + (ma || ''), () => doi(ma || '', them || {}), () => 'Could not switch workspace. You are still in ' + window.jigWs().ten + '.');
+  window.jigDoiDa = (ma, them) => khoa('da:' + ma, () => doiDa(ma, them || {}), () => 'Could not switch project.', them && them.bao);
+  // ── FR-137: cửa sổ riêng ──
+  window.jigMoCua = () => { const h = cuaSoWs(), w = window.jigWs(); if (h) h.postMessage({ ma: w.ma, ten: w.ten }); };
+  window.denTu = (man) => { const m = [...RAIL_MA, 'cai-dat'].includes(man) ? man : 'jenkins'; sang(m); const f = document.querySelector('section.man.dang iframe'); if (f) f.focus(); };  // app gọi ở cửa sổ chính
+  // Gọi vào trang Setup; lam trả giá trị sai là trang chưa sẵn sàng, chờ nạp xong rồi gọi lại
+  window.jigSetup = (lam) => { const f = document.querySelector('#cd-khung iframe'); if (!f) return; const goi = () => { try { return !!lam(f.contentWindow, f); } catch { return false; } }; if (!goi()) f.addEventListener('load', goi, { once: true }); };
+  // Setup › Workspaces: kieu 'moi' mở form mới, rỗng thì cuộn tới mục
+  window.jigMoWs = (kieu) => { sang('cai-dat'); window.jigSetup((w, f) => { if (!w.moWorkspaces) return false; f.focus(); w.moWorkspaces(kieu); return true; }); };
+  const moWs = window.jigMoWs;
+  window.jigWsLai();
+})();
+
+// ── Thanh bên nổi hay nằm cố định: nhớ theo trình duyệt ──
+(function () {
+  const goc = document.documentElement, nut = document.querySelector('#menu-nut'), muc = document.querySelectorAll('aside a.muc');
+  const ve = () => { const thu = goc.classList.contains('menu-thu'); nut.title = thu ? 'Expand sidebar' : 'Collapse sidebar'; nut.setAttribute('aria-label', nut.title); nut.setAttribute('aria-expanded', !thu);
+  };
+  nut.onclick = () => { const thu = goc.classList.toggle('menu-thu'); try { localStorage.setItem('menu-thu', thu ? '1' : '0'); } catch {}
+    if (thu) { document.querySelector('#ssh-nav').classList.remove('mo'); document.body.classList.remove('ssh-mo'); document.querySelector('aside a.muc[data-man=ssh]').setAttribute('aria-expanded', false); }
+    ve(); dispatchEvent(new Event('resize')); };
+  ve();
+})();
+
+// ── FR-168: topbar của prototype. Crumb ● Workspace / project / Màn; mép phải (M-K1): chip phiên PROD (FR-101), Connections (FR-104), Activity (FR-106).
+// JIG_TOPBAR báo trang của màn (ui/chung.js cumPhai) không thêm Connections, Activity lần hai. SSH ẩn topbar (jigFull). ──
+(function () {
+  window.JIG_TOPBAR = true;
+  const crumb = document.querySelector('#crumb') || document.createElement('div'), phai = document.querySelector('#tb-phai'), NHAN = { cho: 'Waiting', jenkins: 'Jenkins', git: 'GitLab', argo: 'Argo CD', secret: 'Secrets', ssh: 'SSH', api: 'API', 'cai-dat': 'Setup' };
+  const tao = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  window.veCrumb = () => {
+    const w = window.jigWs(), da = window.jigDuAn() || '', ten = (window.jigTenDa && da && window.jigTenDa(da)) || da, man = document.body.dataset.man || 'jenkins';
+    const cham = tao('span', null, 'dot'); cham.style.background = w.mau ? 'var(--ws-' + w.mau + ')' : 'var(--idle)';
+    const ds = [cham, tao('b', w.ten || 'All projects')]; if (ten) ds.push(tao('span', '/', 'faint'), ten);
+    ds.push(tao('span', '/', 'faint'), tao('b', NHAN[man] || 'Setup'));
+    crumb.replaceChildren(...ds);
+  };
+  // Chip phiên PROD: chỉ khi đang có phiên (cầu giữ, chỉ trạng thái); bấm mở Setup › Security
+  const pp = tao('button', null, 'badge err tb-prod'); pp.type = 'button'; pp.hidden = true; pp.id = 'tb-prod';
+  pp.onclick = () => { chuyen('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-prod'), true)); };
+  const docPP = async () => { if (document.visibilityState === 'hidden') return; let k = null; try { k = await (await fetch('/phien-prod', { cache: 'no-store' })).json(); } catch {}
+    const co = !!(k && k.co && k.den * 1000 > Date.now()); pp.hidden = !co; if (!co) return; const n = Math.max(0, Math.ceil((k.den * 1000 - Date.now()) / 60000));
+    pp.textContent = 'PROD session · ' + n + ' min left'; pp.title = 'Separate PROD sign-in until ' + (k.luc || '') + '. Writes to PROD lock when it ends.'; };
+  // Connections, Activity khai ở hai khối sau: gắn khi cả script đã chạy
+  Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(pp, window.ketNoiNut(document), window.hoatDongNut(document)); });
+  docPP(); setInterval(docPP, 30000); document.addEventListener('visibilitychange', docPP);
+  // Hộp, ngăn kéo trong trang của màn: nền tối phủ cả rail và topbar; bấm nền thì đóng hộp (ui/jig.js shadeOn)
+  let nen = null, dongNen = null;
+  window.jigNen = (bat, dong) => {
+    if (bat) { dongNen = dong || null; if (!nen) { nen = tao('div', null, 'jig-nen'); nen.onclick = () => { try { dongNen && dongNen(); } catch {} }; document.body.append(nen); document.body.classList.add('co-nen'); } return; }
+    if (nen) { nen.remove(); nen = null; dongNen = null; document.body.classList.remove('co-nen'); }
+  };
+  // Prototype (app.js:186) bỏ full-view mỗi lần đổi màn; trang của màn sống cả khi ẩn (iframe SSH gọi JIG.fullView lúc nạp),
+  // nên shell nhớ màn nào xin tràn và chỉ ẩn topbar khi màn đó đang hiện (chuyen gọi veFull)
+  const fullMan = new Set();
+  window.veFull = () => { document.body.classList.toggle('full-view', fullMan.has(document.body.dataset.man)); };
+  window.jigFull = (bat, w) => { let m = document.body.dataset.man; try { const s = w && w.frameElement && w.frameElement.closest('section.man'); if (s) m = s.id.replace(/^man-/, ''); } catch {}
+    fullMan[bat ? 'add' : 'delete'](m); window.veFull(); };
+  window.veCrumb();
+})();
+
+(function () {
+  [['#ct-khung', '/cho', 'Waiting on me'], ['#jk-khung', '/jenkins', 'Jenkins'], ['#gt-khung', '/git', 'Git'], ['#ar-khung', '/argo', 'Argo'], ['#sm-khung', '/secret', 'Fetch Secrets'], ['#ssh-khung', '/ssh', 'SSH'], ['#ap-khung', '/api', 'API'], ['#cd-khung', '/cai-dat', 'Setup']].forEach(([k, duong, ten]) => { document.querySelector(k).innerHTML = `<iframe ${duong === '/ssh' && PHU ? 'data-phu' : LUOI.includes(duong) || PHU ? 'data-src' : 'src'}="${duong === '/ssh' && PHU ? '' : duongKhung(duong).replace(/&/g, '&amp;')}" title="${ten}" ${duong === '/ssh' ? 'allow="clipboard-read; clipboard-write"' : ''} style="width:100%;height:640px;border:0;display:block"></iframe>`; });
+  window.nhanKhung(); window.napKhung(document.body.dataset.man);
+  const vua = () => document.querySelectorAll('main iframe').forEach((f) => { f.style.height = Math.max(420, innerHeight) + 'px'; });
+  addEventListener('resize', vua); setTimeout(vua); vua();
+
+  // ── Host SSH ở menu trái: trang /ssh của cầu giữ trạng thái, gửi sang bằng postMessage. Chỉ có tên host, địa chỉ, thời gian; đường dẫn terminal không ra khỏi iframe ──
+  const NGUON = location.origin, khung = document.querySelector('#ssh-khung iframe'), nav = document.querySelector('#ssh-nav');
+  let S = null;
+  const tao = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  const gan = () => { try { return JSON.parse(localStorage.getItem('ssh-gan') || '[]'); } catch { return []; } };
+  const ghiGan = (h) => { try { localStorage.setItem('ssh-gan', JSON.stringify([h, ...gan().filter((x) => x !== h)].slice(0, 5))); } catch {} };
+  const gon = (m) => (m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + 'm');
+  const menuThu = () => document.documentElement.classList.contains('menu-thu');
+  const moHost = (h) => { if (lyAn('ssh') || PHU) return; ghiGan(h); if (menuThu()) moNav(false); khung.blur(); khung.focus(); khung.contentWindow.moHost?.(h); };  // blur trước: khung đang là activeElement thì WebKit bỏ qua focus(), phím nằm lại trang này. Gọi thẳng, không qua postMessage: phím gõ ngay sau cú bấm không được đi trước việc chuyển Host
+  // ── Hàng Host ở cột bên (FR-62 sửa 25/11): tên Host đang chọn, chấm, số terminal, ▾ mở danh sách Phiên (chuyển, ngắt, Open Host…); ⋯ mở việc của Phiên.
+  // Dữ liệu từ trang /ssh (ssh/js/chon-host.js, S.phien và S.sel); danh sách mọi Host ở màn rỗng và Cmd+O ──
+  const hp = document.querySelector('#hp-nut'), hpMenu = document.querySelector('#hp-menu'), hpLamNut = document.querySelector('#hp-lam-nut'), hpLam = document.querySelector('#hp-lam');
+  const CHAM = { ok: 'mo', vua: 'vua', nang: 'dut' };
+  const diaChi = (h) => ((S.may.find((x) => x.ten === h) || {}).dia_chi) || '';
+  const veHp = () => {
+    const x = (S.phien || []).find((p) => p.h === S.sel); if (!x) return;
+    document.querySelector('#hp-cham').className = 'cham ' + (CHAM[x.kieu] || ''); document.querySelector('#hp-ten').textContent = x.h; document.querySelector('#hp-so').textContent = x.cho ? x.chu : x.n;
+    const du = x.cho ? x.chu.replace('…', '') : x.du;
+    hp.title = [x.h, diaChi(x.h), du].filter(Boolean).join(' · ') + '. Click to switch Session or open another Host (⌘O).'; hp.setAttribute('aria-label', x.h + ', ' + du + '. Sessions');
+    hpLamNut.disabled = !!x.cho;
+  };
+  const dongMot = (m, n, ve) => { if (m.hidden) return; m.hidden = true; n.setAttribute('aria-expanded', 'false'); if (ve) n.focus(); };
+  const dongHp = (ve) => { dongMot(hpMenu, hp, ve); dongMot(hpLam, hpLamNut, ve); };
+  const moMot = (m, n) => { dongHp(false); m.hidden = false; n.setAttribute('aria-expanded', 'true'); (m.querySelector('[aria-current=true]') || m.querySelector('button')).focus(); };
+  const mucHp = (chu, ta, lam) => { const b = tao('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.tabIndex = -1; const c = tao('span'); c.append(tao('span', chu, 'muc-chu')); if (ta) c.append(tao('span', ta, 'muc-ta')); b.append(c); b.onclick = () => { dongHp(false); lam(); }; return b; };
+  const moHp = () => {
+    hpMenu.textContent = ''; hpMenu.append(tao('div', 'Open Sessions', 'hp-nhom'));
+    (S.phien || []).forEach((x) => {
+      const b = mucHp(x.h, x.cho ? x.chu : x.ngan, () => moHost(x.h)), dc = diaChi(x.h); if (!x.cho) b.querySelector('.muc-chu').append(tao('span', x.n, 'hp-so')); if (dc) b.querySelector('.muc-chu').after(tao('span', dc, 'muc-ta hp-dc')); b.title = [x.h, dc, x.cho ? x.chu : x.du].filter(Boolean).join(' · '); b.setAttribute('aria-label', b.title.replace(' · ', ', ')); b.classList.add('hp-may'); b.dataset.h = x.h; b.setAttribute('aria-current', x.h === S.sel); b.prepend(tao('span', null, 'cham ' + (CHAM[x.kieu] || '')));
+      if (x.cho) return hpMenu.append(b);
+      // AC-180: ✕ Disconnect cho từng Phiên, mở hộp thoại FR-64 cho đúng Host của hàng, không chuyển Host
+      const n = tao('button', '✕', 'hp-x'); n.type = 'button'; n.tabIndex = -1; n.setAttribute('role', 'menuitem'); n.dataset.ngat = x.h; n.setAttribute('aria-label', 'Disconnect ' + x.h); n.title = 'Disconnect ' + x.h;
+      n.onclick = (e) => { e.stopPropagation(); dongHp(false); vaoKhungSsh(); khung.contentWindow.ngatHost?.(x.h); };
+      b.onkeydown = (e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); n.click(); } };
+      const d = tao('div', null, 'hp-hang'); d.append(b, n); hpMenu.append(d); });
+    // Host đã ngắt mà terminal còn chạy trên Host (tmux): mở lại ngay từ đây
+    S.giu.filter((h) => !(S.phien || []).some((x) => x.h === h)).forEach((h) => { const n = (S.giu_so || {})[h], b = mucHp(h, 'Disconnected · ' + (n ? n + (n === 1 ? ' terminal' : ' terminals') : 'terminals') + ' still running on Host', () => moHost(h)); b.classList.add('hp-may'); b.dataset.h = h; b.prepend(tao('span', null, 'cham')); hpMenu.append(b); });
+    hpMenu.append(tao('hr')); const o = mucHp('Open Host…', '', () => moBang('host')); o.id = 'hp-them'; o.append(tao('kbd', '⌘O', 'j-phim')); hpMenu.append(o);
+    moMot(hpMenu, hp);
+  };
+  const vaoKhungSsh = () => { khung.blur(); khung.focus(); };
+  const moHpLam = () => {
+    const k = khung.contentWindow.mucPhienHost && khung.contentWindow.mucPhienHost(); if (!k) return;
+    hpLam.textContent = ''; hpLam.append(tao('div', k.du, 'hp-nhom'));
+    k.muc.forEach((x) => { const b = mucHp(x.chu, x.ta, () => { vaoKhungSsh(); khung.contentWindow.lamPhienHost(x.id); }); b.dataset.lam = x.id; if (x.nguy) b.classList.add('muc-nguy'); hpLam.append(b); });
+    moMot(hpLam, hpLamNut);
+  };
+  hp.onclick = () => (hpMenu.hidden ? moHp() : dongHp(true)); hpLamNut.onclick = () => (hpLam.hidden ? moHpLam() : dongHp(true));
+  hp.onkeydown = (e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hpMenu.hidden) { e.preventDefault(); moHp(); } };
+  hpLamNut.onkeydown = (e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hpLam.hidden) { e.preventDefault(); moHpLam(); } };
+  // ↑ ↓ qua các mục, → sang ✕ của hàng, ← về tên; Esc đóng và trả focus; Tab đóng
+  [hpMenu, hpLam].forEach((m) => { m.onkeydown = (e) => { const n = [...m.querySelectorAll('button')].filter((x) => !x.classList.contains('hp-x')), a = document.activeElement, o = a && a.parentNode && a.classList.contains('hp-x') ? a.parentNode.querySelector('.hp-may') : a, i = n.indexOf(o);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); n[(i + (e.key === 'ArrowDown' ? 1 : -1) + n.length) % n.length].focus(); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); n[e.key === 'Home' ? 0 : n.length - 1].focus(); }
+    else if (e.key === 'ArrowRight') { const x = o && o.parentNode.querySelector('.hp-x'); if (x && o.classList.contains('hp-may') && o.parentNode.classList.contains('hp-hang')) { e.preventDefault(); x.focus(); } } else if (e.key === 'ArrowLeft') { if (o !== a) { e.preventDefault(); o.focus(); } }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dongHp(true); } else if (e.key === 'Tab') dongHp(false); }; });
+  addEventListener('mousedown', (e) => { if (!(e.target.closest && e.target.closest('.hp'))) dongHp(false); }); addEventListener('blur', () => dongHp(false));
+  const veSsh = () => {
+    const so = Object.keys(S.mo).length; document.querySelector('#n-ssh').textContent = so || '';
+    nav.classList.toggle('co-phien', so > 0); veHp(); if (!so) dongHp(false);
+  };
+  // ── Thư mục của phiên đang chọn: iframe /ssh giữ trạng thái và làm việc với host, menu chỉ vẽ và gửi lệnh ──
+  const st = document.querySelector('#st'), stDs = document.querySelector('#st-ds'), stQ = document.querySelector('#st-q'), stDuong = document.querySelector('#st-duong'), stAn = document.querySelector('#st-an'), stTep = document.querySelector('#st-tep');
+  let F = null, daBamSsh = false;  // đang có phiên thì tự mở menu một lần; người dùng đã bấm SSH thì theo ý họ
+  const guiTep = (m) => khung.contentWindow.postMessage({ ssh: 'tep', ...m }, NGUON);
+  const coTep = (n) => (n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  const noiDuong = (c, t) => c.replace(/\/$/, '') + '/' + t;
+  const chaCua = (d) => d.replace(/\/[^/]*$/, '') || '/';
+  // Cây vẽ lại cả khối, nên mục đang chọn phải nhớ theo đường dẫn. nhap là ô gõ tên đang mở, doiFocus là hạn trả con trỏ về hàng sau một thao tác.
+  let chonCay = '', nhap = null, kyCay = '', doiFocus = 0, lenDen = '';
+  const hangs = () => [...stDs.querySelectorAll('.st-hang')];
+  const hangCua = (d) => hangs().find((n) => n.dataset.duong === d);
+  const hangChon = () => (chonCay && hangCua(chonCay) ? chonCay : '');
+  // FR-118: cả cây là một điểm dừng Tab (hàng đang chọn, chưa chọn thì hàng đầu); trong cây đi bằng mũi tên (FR-27).
+  const datLuot = () => { const l = hangs(), n = hangCua(chonCay) || l[0]; l.forEach((x) => { x.tabIndex = x === n ? 0 : -1; }); };
+  const chonHang = (d) => { chonCay = d; stDs.querySelectorAll('.st-dong.chon').forEach((n) => n.classList.remove('chon')); const n = hangCua(d); if (n) n.parentNode.classList.add('chon'); datLuot(); };
+  const dichCay = (d) => { const n = d && hangCua(d); return !n ? F.duong : n.dataset.tm ? d : chaCua(d); };  // đứng ở tệp thì tính thư mục chứa nó
+  // Thụt mỗi cấp 16 px; hàng có lề 8 px, mũi 14 px và khoảng 8 px như prototype (AC-160)
+  const ghiCay = (t, sau) => { const n = tao('p', t); n.style.paddingLeft = `calc(${sau} * var(--k-6))`; stDs.append(n); };
+  const hangNhap = (sau) => { const d = tao('div', null, 'st-dong'), le = `(var(--k-4) + ${sau} * var(--k-6))`; nhap.o.style.marginLeft = `calc${le}`; nhap.o.style.width = `calc(100% - ${le})`; d.append(nhap.o); if (nhap.loi) d.append(tao('p', nhap.loi, 'st-loi')); return d; };
+  const moTermTai = (d, lam = 'term') => { if (menuThu()) moNav(false); khung.focus(); guiTep({ lam, duong: d }); };
+  const moClaudeTai = (d) => moTermTai(d, 'claude');  // AC-119: tab mới ở thư mục đó chạy lệnh cố định claude, không mang chữ người dùng gõ
+  const hangTep = (x, p, sau, mo) => {
+    const d = tao('div', null, 'st-dong' + (!x.thu_muc && p === F.hien ? ' dang' : '') + (p === chonCay ? ' chon' : '')), b = tao('button', null, 'st-hang' + (x.thu_muc ? ' tm' : '')), v = tao('button', '↓', 'st-tai');
+    b.append(tao('span', null, 'st-mui'), tao('span', null, 'st-ic'), tao('span', x.ten, 'st-ten'));  // AC-160: mũi, biểu tượng, tên; tệp có thay đổi chưa lưu thì thêm chấm
+    if (!x.thu_muc && (F.doi || []).includes(p)) { const c = tao('span', null, 'st-doi'); c.title = 'Unsaved changes'; b.append(c); b.setAttribute('aria-label', x.ten + ', unsaved changes'); }
+    b.type = v.type = 'button'; b.tabIndex = v.tabIndex = -1; b.dataset.ten = x.ten; b.dataset.duong = p; b.title = [x.ten, x.thu_muc ? '' : coTep(x.co), x.luc].filter(Boolean).join(' · '); v.title = 'Download' + (x.thu_muc ? ' as .tar.gz' : ''); v.setAttribute('aria-label', 'Download ' + x.ten);
+    b.style.paddingLeft = `calc(var(--k-4) + ${sau} * var(--k-6))`; if (x.thu_muc) { b.dataset.tm = '1'; b.setAttribute('aria-expanded', !!mo); }
+    b.onfocus = () => chonHang(p);  // WebKit không focus nút khi bấm chuột, nên bấm phải tự chọn và tự focus
+    b.onclick = () => { chonHang(p); if (x.thu_muc) { b.focus(); return guiTep({ lam: F.mo[p] ? 'gap' : 'moCay', duong: p }); } if (menuThu()) moNav(false); khung.focus(); guiTep({ lam: 'moDuong', duong: p }); };
+    v.onclick = () => guiTep({ lam: 'tai', duong: p, thu_muc: x.thu_muc }); d.append(b);
+    if (x.thu_muc) { const w = tao('button', '>_', 'st-term'); w.type = 'button'; w.title = 'Open terminal here'; w.setAttribute('aria-label', 'Open terminal in ' + x.ten); w.onclick = () => moTermTai(p); w.tabIndex = -1; const c = tao('button', '✻', 'st-claude'); c.type = 'button'; c.tabIndex = -1; c.title = 'Open Claude here'; c.setAttribute('aria-label', 'Open Claude here: ' + x.ten); c.onclick = () => moClaudeTai(p); d.classList.add('co-term'); d.append(w, c); }
+    d.append(v); return d;
+  };
+  const veCay = (c, l, sau, dem) => {
+    if (nhap && !nhap.duong && nhap.cha === c) stDs.append(hangNhap(sau));
+    for (const x of l) {
+      if (!stAn.checked && x.ten.startsWith('.')) continue;
+      if (dem.n >= dem.tran) { dem.cat = true; return; }
+      dem.n++; const p = noiDuong(c, x.ten), o = x.thu_muc ? F.mo[p] : null, truoc = dem.n;
+      stDs.append(nhap && nhap.duong === p ? hangNhap(sau) : hangTep(x, p, sau, o));
+      if (!o) continue;
+      veCay(p, o.ds || [], sau + 1, dem); if (dem.cat) return;
+      if (o.loi) ghiCay(o.loi, sau + 1); else if (!o.ds) ghiCay('Reading…', sau + 1); else if (dem.n === truoc) ghiCay('This folder is empty.', sau + 1); else if (o.cat) ghiCay('List cut at ' + F.tran + ' items.', sau + 1);
+    }
+  };
+  const veLen = () => {
+    stQ.hidden = !F.len.length; stQ.textContent = '';
+    F.len.forEach((it) => { const d = tao('div', null, 'st-len'), s = tao('span', it.ten + (it.den === F.duong ? '' : ' → ' + it.den), 'ten'); s.title = noiDuong(it.den, it.ten); d.append(s); const nut = (c, lam) => { const n = tao('button', c); n.type = 'button'; n.onclick = () => guiTep({ lam, id: it.id }); d.append(n); };
+      if (it.tt === 'hoi') { d.append(tao('span', 'already exists', 'tt')); nut('Overwrite', 'ghiDe'); nut('Skip', 'bo'); } else if (it.tt === 'dang') { d.append(tao('span', it.pt + '%', 'tt')); nut('Cancel', 'huy'); const p = tao('div', null, 'pt'); p.style.width = it.pt + '%'; d.append(p); } else if (it.tt === 'loi') { d.append(tao('span', it.loi, 'tt hong')); nut('×', 'bo'); } else d.append(tao('span', it.tt === 'xong' ? 'done' : 'waiting', 'tt')); stQ.append(d); });
+  };
+  const veTepNav = () => {
+    const co = !!F.host; st.hidden = !co; nav.classList.toggle('co-tep', co); if (!co) return;
+    if (document.activeElement !== stDuong) stDuong.value = F.duong; veVet(); veLen();
+    if (nhap && nhap.host !== F.host) nhap = null;
+    if (nhap && nhap.o.isConnected) return;  // vẽ lại lúc đang gõ thì mất con trỏ và chữ Telex đang ghép
+    const ky = JSON.stringify([F.host, F.duong, F.ds, F.mo, F.tran, F.cat, F.loi, F.hien, F.doi, F.doc && !F.ds.length, stAn.checked, !!nhap]); if (ky === kyCay) return; kyCay = ky;
+    const dem = { n: 0, tran: F.tran || Infinity, cat: false }, i = hangs().indexOf(document.activeElement), y = stDs.scrollTop;
+    stDs.textContent = '';
+    if (F.loi) stDs.append(tao('p', F.loi)); else { veCay(F.duong, F.ds, 0, dem); if (!dem.n) stDs.append(tao('p', F.doc ? 'Reading…' : 'This folder is empty.')); else if (dem.cat) stDs.append(tao('p', 'Showing the first ' + F.tran + ' items. Collapse a folder to see more.')); }
+    const sd = document.querySelector('#st-dem'); sd.textContent = F.loi ? '' : dem.n + (dem.n === 1 ? ' item' : ' items') + (F.cat || dem.cat ? ', list cut' : ''); sd.hidden = !(F.cat || dem.cat);
+    stDs.scrollTop = y; datLuot();
+    if (nhap) { if (nhap.o.isConnected) { nhap.o.focus(); nhap.o.scrollIntoView({ block: 'nearest' }); const c = nhap.o.value.lastIndexOf('.'); nhap.o.setSelectionRange(0, c > 0 ? c : nhap.o.value.length); } return; }
+    const n = hangCua(chonCay);
+    if (doiFocus > Date.now() && n) { doiFocus = 0; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); } else if (i >= 0) { const l = hangs(), m = n || l[Math.min(i, l.length - 1)]; if (m) m.focus({ preventScroll: true }); }
+  };
+  const batNhap = (m) => {
+    const n = nhap = { host: F.host, loi: '', dang: false, o: tao('input', null, 'st-nhap j-o j-o--mono'), ...m }, o = n.o;
+    o.spellcheck = false; o.autocomplete = 'off'; o.value = m.cu || ''; o.setAttribute('aria-label', m.duong ? 'New name' : m.kieu === 'tep' ? 'File name' : 'Folder name');
+    o.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); xongNhap(); } else if (e.key === 'Escape') { e.preventDefault(); boNhap(true); } };
+    o.onblur = () => setTimeout(() => { if (nhap === n && !n.dang && document.hasFocus() && document.activeElement !== o) boNhap(false); });
+    kyCay = ''; veTepNav();
+  };
+  const boNhap = (ve) => { nhap = null; kyCay = ''; if (ve) doiFocus = Date.now() + 1000; veTepNav(); };
+  const loiNhap = (t) => { const n = nhap, c = n.o.parentNode; n.loi = t; if (c) { const q = c.querySelector('.st-loi'); if (q) q.textContent = t; else c.append(tao('p', t, 'st-loi')); } n.o.focus(); n.o.select(); };
+  const xongNhap = async () => {
+    const n = nhap; if (!n || n.dang) return; const ten = n.o.value.trim().normalize('NFC');
+    if (!ten || n.o.value === n.cu) return boNhap(true);  // Enter không sửa gì thì thôi, kể cả tên có dấu cách đầu hay chữ NFD
+    if (ten.includes('/')) return loiNhap('A name cannot contain /.');
+    if (n.duong && F.tabs.includes(noiDuong(chaCua(n.duong), ten))) return loiNhap('A tab is open under this name. Close it first.');
+    n.dang = true;
+    const r = await postTim(n.duong ? '/ssh/doi-ten' : '/ssh/tao', n.duong ? { host: n.host, duong: n.duong, ten } : { host: n.host, cha: n.cha, ten, kieu: n.kieu }).catch(() => ({ loi: 'Jig could not reach the Host.' }));
+    n.dang = false; if (nhap !== n) return;
+    if (r.ton_tai) return loiNhap('“' + ten + '” already exists here. Choose another name.');
+    if (r.loi) return loiNhap(r.loi);
+    nhoTep = null; nhap = null; kyCay = ''; chonCay = r.duong; doiFocus = n.kieu === 'tep' ? 0 : Date.now() + 3000;
+    if (n.kieu === 'tep' && menuThu()) moNav(false);
+    guiTep(n.duong ? { lam: 'daDoiTen', host: n.host, cu: n.duong, moi: r.duong } : { lam: 'daTao', host: n.host, cha: n.cha, duong: r.duong, kieu: n.kieu });
+  };
+  const moiTrongCay = (kieu, d) => { const c = dichCay(d); if (c !== F.duong) guiTep({ lam: 'moCay', duong: c }); batNhap({ kieu, cha: c }); };
+  const doiTenHang = (d) => { const n = d && hangCua(d); if (!n) return window.baoNho('Select a file or folder in Files first.'); batNhap({ duong: d, cu: n.dataset.ten }); };
+  // ── Xoá: không hoàn tác được trên Host. Nút chỉ nhận sau khi đã hiện đủ thông tin được HAI_MS, cùng mức với FR-21 ở trang /ssh ──
+  const HAI_MS = 600, hoi = document.querySelector('#hoi'), hoiTua = document.querySelector('#hoi-tua'), hoiChi = document.querySelector('#hoi-chi'), nutXoa = document.querySelector('#hoi-xoa'), nutBo = document.querySelector('#hoi-bo');
+  let xoaV = null;
+  const dongHoi = (ve) => { hoi.hidden = true; xoaV = null; if (ve) { const n = hangCua(chonCay); if (n) n.focus(); else vaoCongCu(); } };
+  const cauXoa = (r) => { const het = ' This cannot be undone.'; if (r.kieu === 'lien_ket') return 'Only this link will be deleted from the Host. The item it points to stays.'; if (r.kieu === 'tep') return 'This file will be permanently deleted from the Host.' + het; if (!r.so) return 'This empty folder will be permanently deleted from the Host.' + het; return `This folder contains ${r.cat ? 'more than ' : ''}${r.so} ${r.so === 1 && !r.cat ? 'item' : 'items'}. The folder and everything in it will be permanently deleted from the Host.` + het; };
+  const hoiXoa = async (d) => {
+    const n = d && hangCua(d); if (!n) return window.baoNho('Select a file or folder in Files first.');
+    const l = hangs(); let j = l.indexOf(n) + 1; while (l[j] && l[j].dataset.duong.startsWith(d + '/')) j++;
+    const ke = l[j] || l[l.indexOf(n) - 1], v = xoaV = { host: F.host, duong: d, ten: n.dataset.ten, ke: ke ? ke.dataset.duong : '', ma: '', luc: 0, dang: false };
+    hoiTua.textContent = 'Delete “' + v.ten + '”?'; hoiChi.textContent = 'Checking…'; nutXoa.disabled = true; hoi.hidden = false; hoi.focus();
+    const r = await postTim('/ssh/xoa-hoi', { host: v.host, duong: d }).catch(() => ({ loi: 'Jig could not reach the Host.' })); if (xoaV !== v) return;
+    if (r.loi) { hoiChi.textContent = r.loi; return; }
+    v.ma = r.ma; v.luc = Date.now(); hoiChi.textContent = cauXoa(r); nutXoa.disabled = false;
+  };
+  const xacXoa = async () => {
+    const v = xoaV; if (!v || !v.ma || v.dang || Date.now() - v.luc < HAI_MS) return; v.dang = true; nutXoa.disabled = true; hoiChi.textContent = 'Deleting…';
+    const r = await postTim('/ssh/xoa', { host: v.host, ma: v.ma }).catch(() => ({ loi: 'Jig could not reach the Host.' })); v.dang = false; if (xoaV !== v) return; v.ma = '';
+    if (r.loi) { hoiChi.textContent = r.loi; guiTep({ lam: 'moi', host: v.host, duong: chaCua(v.duong) }); return; }
+    nhoTep = null; chonCay = v.ke; guiTep({ lam: 'daXoa', host: v.host, duong: v.duong }); dongHoi(true); window.baoNho('Deleted ' + v.ten);
+  };
+  nutXoa.onclick = xacXoa; nutBo.onclick = () => { if (!(xoaV && xoaV.dang)) dongHoi(true); };
+  hoi.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (!(xoaV && xoaV.dang)) dongHoi(true); } else if (e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; if (e.target === nutBo) nutBo.click(); else xacXoa(); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === nutBo && !nutXoa.disabled ? nutXoa : nutBo).focus(); } };
+  document.querySelector('#st-len').onclick = () => { if (F && F.duong && F.duong !== '/') guiTep({ lam: 'vao', duong: F.duong.replace(/\/[^/]+\/?$/, '') || '/' }); };
+  document.querySelector('#st-moi').onclick = () => guiTep({ lam: 'vao', duong: F ? F.duong : '' });
+  document.querySelector('#st-chon').onclick = () => { lenDen = dichCay(chonCay); stTep.click(); };
+  stTep.onchange = () => { guiTep({ lam: 'len', files: [...stTep.files], thu_muc: lenDen }); stTep.value = ''; };
+  stAn.onchange = () => { if (F) { kyCay = ''; veTepNav(); } };
+  // ── Breadcrumb (FR-62): đoạn đầu và đoạn cuối luôn thấy, thiếu chỗ thì gộp các đoạn giữa thành …; rê thấy đường đầy đủ, bấm một đoạn là đi tới thư mục đó ──
+  const vet = document.querySelector('#st-vet'), stDem = document.querySelector('#st-dem');
+  // Thư mục nhà của tài khoản ssh (lấy từ user@ của Host) hiện thành ~
+  const nhaCua = (h) => { const m = S && S.may.find((x) => x.ten === h), u = m && /^([^@\s]+)@/.exec(m.dia_chi || ''); return !u ? [] : u[1] === 'root' ? ['/root'] : ['/home/' + u[1], '/Users/' + u[1]]; };
+  const doanCua = (d) => { const nha = nhaCua(F.host).find((x) => d === x || d.startsWith(x + '/')), ds = [nha ? { ten: '~', duong: nha } : { ten: '/', duong: '/' }];
+    let c = nha || ''; for (const x of d.slice(c.length).split('/').filter(Boolean)) { c += '/' + x; ds.push({ ten: x, duong: c }); } return ds; };
+  const veVet = () => {
+    const d = F.duong || '', ds = doanCua(d); vet.title = d;
+    const nut = (x, t) => { const b = tao('button', x.ten); b.type = 'button'; b.title = t || x.duong; b.onclick = (e) => { e.stopPropagation(); guiTep({ lam: 'vao', duong: x.duong }); }; return b; };
+    // bo là số đoạn giữa gộp vào …; bấm … là đi tới đoạn sâu nhất bị gộp
+    const ve = (bo, tu = 1) => { vet.textContent = ''; const an = ds.slice(tu, tu + bo), hien = bo ? [...ds.slice(0, tu), { ten: '…', duong: an[an.length - 1].duong, goi: an.map((y) => y.ten).join('/') }, ...ds.slice(tu + bo)] : ds;
+      hien.forEach((x, i) => { if (i && hien[i - 1].ten !== '/') vet.append(tao('span', '/', 'gach')); vet.append(nut(x, x.goi)); }); };
+    // Chật thì gộp từ đoạn thứ ba (giữ ~ và thư mục đầu, như prototype), hết cách mới gộp cả thư mục đầu. Đoạn cuối co chữ được nên phải xét riêng nó.
+    const chat = () => { const c = vet.lastElementChild; return vet.scrollWidth > vet.clientWidth + 1 || (!!c && c.scrollWidth > c.clientWidth + 1); };
+    ve(0); let bo = 1; for (; chat() && bo <= ds.length - 3; bo++) ve(bo, 2); if (chat()) for (bo = 1; bo <= ds.length - 2; bo++) { ve(bo); if (!chat()) break; }
+  };
+  const suaDuong = () => { vet.hidden = true; stDuong.hidden = false; stDuong.value = F ? F.duong : ''; goiNho = null; baoGoi(''); stDuong.focus(); stDuong.select(); };
+  const xongSua = () => { goiSo++; dongGoi(); baoGoi(''); stDuong.hidden = true; vet.hidden = false; };
+  // ── Go to Folder (FR-85): Tab gợi ý thư mục con trên Host đang chọn, như Tab của shell. Ô là combobox, danh sách là listbox, focus luôn ở ô; Esc đóng danh sách rồi mới rời ô ──
+  const goiHop = document.querySelector('#st-goi'), goiDs = document.querySelector('#st-goi-ds'), goiThem = document.querySelector('#st-goi-them'), goiBao = document.querySelector('#st-goi-bao'), GOI_TRAN = 50;
+  // goiSo đánh số lần hỏi Host: gõ tiếp, Tab lần nữa hay rời ô thì câu trả lời đến sau bị bỏ. goi là danh sách đang mở, goiNho là lần đọc gần nhất để gõ tiếp thì lọc lại không hỏi Host.
+  let goiSo = 0, goi = null, goiNho = null;
+  const baoGoi = (t) => { goiBao.textContent = t || ''; goiBao.hidden = !t; };
+  // ~ là thư mục nhà; đường không có / tính từ thư mục nhà, như /ssh/thu-muc (cd trước rồi mới vào đường)
+  const tachGoi = (v) => { if (v === '~') return { cha: '~/', tien: '' }; const i = v.lastIndexOf('/'); return { cha: v.slice(0, i + 1), tien: v.slice(i + 1) }; };
+  // Chỉ thư mục; thư mục ẩn chỉ khi tiền tố mở bằng dấu chấm; khớp đúng hoa thường trước, không có mới so không phân biệt
+  const locGoi = (ds, tien) => { const tm = ds.filter((x) => x.thu_muc && (tien[0] === '.' || x.ten[0] !== '.')).map((x) => x.ten), dung = tm.filter((t) => t.startsWith(tien)), nho = tien.toLowerCase();
+    return dung.length ? dung : tm.filter((t) => t.toLowerCase().startsWith(nho)); };
+  const chungGoi = (ds) => ds.reduce((c, t) => { let i = 0; while (i < c.length && c[i] === t[i]) i++; return c.slice(0, i); });
+  const denCuoi = () => { const n = stDuong.value.length; stDuong.setSelectionRange(n, n); };
+  const dongGoi = () => { goi = null; goiHop.hidden = true; goiDs.textContent = ''; stDuong.setAttribute('aria-expanded', 'false'); stDuong.removeAttribute('aria-activedescendant'); };
+  const dienGoi = (cha, ten) => { goiSo++; stDuong.value = cha + ten + '/'; dongGoi(); baoGoi(''); stDuong.focus(); denCuoi(); };
+  const chonGoi = (i) => { goi.chon = i; [...goiDs.children].forEach((n, j) => n.setAttribute('aria-selected', j === i ? 'true' : 'false')); const n = goiDs.children[i];
+    if (n) { stDuong.setAttribute('aria-activedescendant', n.id); n.scrollIntoView({ block: 'nearest' }); } else stDuong.removeAttribute('aria-activedescendant'); };
+  const moGoi = (cha, ds) => {
+    goi = { cha, ds, chon: -1 }; goiDs.textContent = ''; stDuong.removeAttribute('aria-activedescendant');
+    ds.slice(0, GOI_TRAN).forEach((t, i) => { const n = tao('div', t + '/', 'st-goi-muc'); n.id = 'st-goi-' + i; n.setAttribute('role', 'option'); n.setAttribute('aria-selected', 'false');
+      n.onmousedown = (e) => e.preventDefault(); n.onclick = () => dienGoi(cha, t); goiDs.append(n); });  // mousedown không lấy focus của ô, nên ô không đóng
+    goiThem.textContent = ds.length > GOI_TRAN ? ds.length - GOI_TRAN + ' more. Keep typing to narrow.' : ''; goiThem.hidden = ds.length <= GOI_TRAN;
+    const r = stDuong.getBoundingClientRect(); goiHop.style.left = r.left + 'px'; goiHop.style.top = r.bottom + 2 + 'px'; goiHop.style.width = r.width + 'px';
+    goiHop.hidden = false; stDuong.setAttribute('aria-expanded', 'true');
+  };
+  const tabGoi = async (lui) => {
+    if (goi) { const n = Math.min(goi.ds.length, GOI_TRAN); return chonGoi(goi.chon < 0 ? (lui ? n - 1 : 0) : (goi.chon + (lui ? -1 : 1) + n) % n); }
+    if (!F || !F.host) return baoGoi('Open a Host first.');
+    const { cha, tien } = tachGoi(stDuong.value), host = F.host, so = ++goiSo; baoGoi('');
+    const r = await postTim('/ssh/thu-muc', { host, duong: cha }).catch(() => ({ loi: 'Jig could not reach the Host.' }));
+    if (so !== goiSo || stDuong.hidden) return;
+    if (r.loi || !Array.isArray(r.ds)) return baoGoi(r.loi || (cha || '~') + ' is not a folder.');
+    goiNho = { host, cha, ds: r.ds };
+    const ds = locGoi(r.ds, tien);
+    if (!ds.length) return baoGoi(r.cat ? 'No folders match in the first ' + r.tran + ' items.' : 'No folders match.');
+    if (ds.length === 1) return dienGoi(cha, ds[0]);
+    const c = chungGoi(ds); stDuong.value = cha + (c.length >= tien.length ? c : tien); denCuoi(); moGoi(cha, ds);
+  };
+  vet.onclick = (e) => { if (e.target === vet) suaDuong(); };
+  stDuong.addEventListener('blur', xongSua);
+  // Gõ tiếp: lọc lại từ lần đọc gần nhất khi vẫn cùng thư mục cha, không còn gì thì đóng
+  stDuong.addEventListener('input', () => { goiSo++; baoGoi(''); if (!goi) return; const { cha, tien } = tachGoi(stDuong.value), ds = goiNho && cha === goiNho.cha ? locGoi(goiNho.ds, tien) : []; if (ds.length) moGoi(cha, ds); else dongGoi(); });
+  stDuong.onkeydown = (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Tab') { e.preventDefault(); tabGoi(e.shiftKey); }
+    else if (goi && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); tabGoi(e.key === 'ArrowUp'); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (goi && goi.chon >= 0) return dienGoi(goi.cha, goi.ds[goi.chon]); guiTep({ lam: 'vao', duong: stDuong.value.trim() }); stDuong.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (goi) { e.stopPropagation(); return dongGoi(); } stDuong.blur(); }
+  };
+  addEventListener('resize', () => { dongGoi(); if (F && F.host) veVet(); });
+  // ── Menu … của Explorer: mọi thao tác của cây bằng chữ, kể cả thao tác có biểu tượng ──
+  const stMenu = document.querySelector('#st-menu'), stThem = document.querySelector('#st-them');
+  const dongStMenu = (ve) => { if (stMenu.hidden) return; stMenu.hidden = true; stThem.setAttribute('aria-expanded', 'false'); if (ve) stThem.focus(); };
+  stThem.onclick = () => { if (!stMenu.hidden) return dongStMenu(true); document.querySelector('#st-an-muc').setAttribute('aria-checked', stAn.checked); stMenu.hidden = false; stThem.setAttribute('aria-expanded', 'true');
+    const r = stThem.getBoundingClientRect(); stMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - stMenu.offsetWidth - 8)) + 'px'; stMenu.style.top = r.bottom + 4 + 'px'; stMenu.querySelector('button').focus(); };
+  const mucSt = (id, lam) => { document.querySelector(id).onclick = () => { dongStMenu(false); lam(); }; };
+  // FR-112: nút Find ở đầu Explorer mở menu hai mục, cùng kiểu menu … (mũi tên, Esc, bấm ra ngoài thì đóng).
+  const timMenu = document.querySelector('#st-tim-menu'), stTim = document.querySelector('#st-tim');
+  const dongTimMenu = (ve) => { if (timMenu.hidden) return; timMenu.hidden = true; stTim.setAttribute('aria-expanded', 'false'); if (ve) stTim.focus(); };
+  stTim.onclick = () => { if (!timMenu.hidden) return dongTimMenu(true); timMenu.hidden = false; stTim.setAttribute('aria-expanded', 'true'); const r = stTim.getBoundingClientRect(); timMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - timMenu.offsetWidth - 8)) + 'px'; timMenu.style.top = r.bottom + 4 + 'px'; timMenu.querySelector('button').focus(); };
+  timMenu.onkeydown = (e) => { const n = [...timMenu.querySelectorAll('button')], i = n.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); n[(i + (e.key === 'ArrowDown' ? 1 : -1) + n.length) % n.length].focus(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dongTimMenu(true); } else if (e.key === 'Tab') dongTimMenu(false); };
+  addEventListener('mousedown', (e) => { if (!timMenu.contains(e.target) && !stTim.contains(e.target)) dongTimMenu(false); }); addEventListener('blur', () => dongTimMenu(false));
+  const mucTim = (id, lam) => { document.querySelector(id).onclick = () => { dongTimMenu(false); lam(); }; };
+  mucTim('#st-tim-tep', () => moTepNhanh()); mucTim('#st-tim-chu', () => moTimChu());
+  mucSt('#st-p-muc', () => moTepNhanh()); mucSt('#st-f-muc', () => moTimChu());
+  mucSt('#st-an-muc', () => stAn.click()); mucSt('#st-moi-muc', () => document.querySelector('#st-moi').click()); mucSt('#st-len-muc', () => document.querySelector('#st-chon').click());
+  mucSt('#st-tep-muc', () => moiTrongCay('tep', hangChon())); mucSt('#st-tm-muc', () => moiTrongCay('thu_muc', hangChon())); mucSt('#st-di-muc', suaDuong); mucSt('#st-chep-muc', () => chep(hangChon() || F.duong));
+  stMenu.onkeydown = (e) => { const n = [...stMenu.querySelectorAll('button')], i = n.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); n[(i + (e.key === 'ArrowDown' ? 1 : -1) + n.length) % n.length].focus(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dongStMenu(true); } else if (e.key === 'Tab') dongStMenu(false); };
+  addEventListener('mousedown', (e) => { if (!stMenu.contains(e.target) && !stThem.contains(e.target)) dongStMenu(false); }); addEventListener('blur', () => dongStMenu(false));
+  // ── Tên bị cắt: rê 350 ms là thấy tên đầy đủ (FR-62 ≤ 500 ms), không chờ title của hệ thống ──
+  const goiY = document.querySelector('#goi-y'); let goiHen = 0, goiN = null;
+  const tatGoi = () => { clearTimeout(goiHen); goiY.hidden = true; if (goiN && goiN.dataset.title != null) { goiN.title = goiN.dataset.title; delete goiN.dataset.title; } goiN = null; };
+  stDs.addEventListener('mouseover', (e) => { const n = e.target.closest && e.target.closest('.st-hang'), c = n && (n.querySelector('.st-ten') || n); if (n === goiN) return; tatGoi(); if (!n || c.scrollWidth <= c.clientWidth) return;
+    goiN = n; n.dataset.title = n.title; n.removeAttribute('title'); goiHen = setTimeout(() => { if (goiN !== n) return; const r = n.getBoundingClientRect(); goiY.textContent = n.dataset.title || n.textContent; goiY.hidden = false; goiY.style.left = Math.max(4, Math.min(r.left, innerWidth - goiY.offsetWidth - 4)) + 'px'; goiY.style.top = r.bottom + 4 + 'px'; }, 350); });
+  stDs.addEventListener('mouseleave', tatGoi); stDs.addEventListener('scroll', tatGoi); addEventListener('mousedown', tatGoi);
+  // ── Kéo mép phải thanh bên: 220 đến 520 px, nhớ qua lần mở sau ──
+  const keoBen = document.querySelector('#ssh-keo'), datRong = (w) => { goc0.style.setProperty('--rong-nav', w + 'px'); }, goc0 = document.documentElement;
+  try { const w = +localStorage.getItem('ssh-rong'); if (w >= 220 && w <= 520) datRong(w); } catch {}
+  keoBen.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); keoBen.setPointerCapture(e.pointerId); keoBen.classList.add('keo'); const x0 = e.clientX, w0 = nav.getBoundingClientRect().width; let w = w0;
+    const mv = (v) => { w = Math.round(Math.min(520, Math.max(220, w0 + (goc0.classList.contains('ben-phai') ? x0 - v.clientX : v.clientX - x0)))); datRong(w); veVet(); }, xong = () => { keoBen.removeEventListener('pointermove', mv); keoBen.removeEventListener('pointerup', xong); keoBen.classList.remove('keo'); try { localStorage.setItem('ssh-rong', String(w)); } catch {} dispatchEvent(new Event('resize')); };
+    keoBen.addEventListener('pointermove', mv); keoBen.addEventListener('pointerup', xong); keoBen.addEventListener('pointercancel', xong); });
+  // Kéo tệp từ Finder: thả lên thư mục thì vào đúng thư mục đó, lên tệp thì vào thư mục chứa nó, ngoài hàng thì vào gốc của cây.
+  let keoHang = null;
+  const coTepKeo = (e) => [...e.dataTransfer.types].includes('Files');
+  const hangDuoi = (e) => { const r = e.target.closest && e.target.closest('.st-dong'), b = r && r.querySelector('.st-hang'); return b ? b.dataset.duong : ''; };
+  const datKeo = (n) => { if (keoHang === n) return; if (keoHang) keoHang.classList.remove('keo'); keoHang = n; if (n) n.classList.add('keo'); };
+  st.ondragover = (e) => { if (!coTepKeo(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const c = dichCay(hangDuoi(e)), n = c !== F.duong && hangCua(c); datKeo(n ? n.parentNode : st); };
+  st.ondragleave = (e) => { if (!st.contains(e.relatedTarget)) datKeo(null); };
+  st.ondrop = (e) => {
+    if (!coTepKeo(e)) return; e.preventDefault(); datKeo(null); const thu_muc = dichCay(hangDuoi(e)), files = []; let bo = 0;
+    for (const i of e.dataTransfer.items) { if (i.kind !== 'file') continue; const m = i.webkitGetAsEntry && i.webkitGetAsEntry(); if (m && m.isDirectory) { bo++; continue; } const f = i.getAsFile(); if (f) files.push(f); }
+    if (files.length) guiTep({ lam: 'len', files, thu_muc }); if (bo) window.baoNho(bo === 1 ? 'A folder was skipped. Only files can be uploaded.' : bo + ' folders were skipped. Only files can be uploaded.');
+  };
+  addEventListener('message', (e) => { if (e.origin !== NGUON || e.source !== khung.contentWindow || !e.data) return; if (e.data.ssh === 'hien-cay') return toiHang(String(e.data.duong)); if (e.data.ssh === 'tep') { F = e.data; veTepNav(); if (F.host && !daBamSsh && document.body.dataset.man === 'ssh' && !menuThu()) { daBamSsh = true; moNav(true); } } else if (e.data.ssh === 'trang-thai') { if (!S) khung.contentWindow.postMessage({ jig: 'lenh', k: 'ben', v: { an: !nav.classList.contains('mo') } }, NGUON); S = e.data; nav.classList.add('san'); veSsh(); gonSsh(); } });
+  // Danh sách host chỉ mở khi bấm mục SSH, bấm lần nữa thì đóng; rời màn SSH thì đóng lại.
+  const nutSsh = document.querySelector('aside a.muc[data-man=ssh]');
+  const gonSsh = () => { document.body.classList.toggle('ssh-mo', nav.classList.contains('mo') && nav.classList.contains('san') && nav.classList.contains('co-phien')); dispatchEvent(new Event('resize')); };
+  // FR-118: trang /ssh biết Explorer đang ẩn để hiện nút ⇥ Explorer ở hàng tab terminal (lệnh ben). Gửi thẳng: lenhSsh khai sau lần gọi moNav(false) đầu tiên.
+  const moNav = (v) => { if (lyAn('ssh') || PHU) v = false; nav.classList.toggle('mo', v); nutSsh.setAttribute('aria-expanded', v); gonSsh(); khung.contentWindow.postMessage({ jig: 'lenh', k: 'ben', v: { an: !v } }, NGUON); };
+  moNav(false); window.dongNav = () => moNav(false);
+  nutSsh.addEventListener('click', () => { daBamSsh = true; moNav(!nav.classList.contains('mo')); });
+  addEventListener('hashchange', () => { if (location.hash !== '#ssh') moNav(false); });
+  addEventListener('blur', () => { if (menuThu()) moNav(false); });  // bấm vào terminal: sự kiện chuột nằm trong iframe, trang này chỉ thấy mất focus
+  // / mở danh sách Host như Cmd+O: danh sách mọi Host không còn nằm ở thanh bên (FR-62).
+  addEventListener('keydown', (e) => { if (e.key === '/' && document.body.dataset.man === 'ssh' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && bang.hidden) { e.preventDefault(); moBang('host'); } });
+  stDs.onkeydown = (e) => {
+    const r = e.target.closest('.st-dong'), b = r && r.querySelector('.st-hang'); if (!b || e.isComposing) return;
+    const l = hangs(), i = l.indexOf(b), d = b.dataset.duong, tm = !!b.dataset.tm, mo = tm && !!F.mo[d], k = e.key, sang = (n) => { e.preventDefault(); if (n) n.focus(); };
+    if (k === 'ArrowDown' && e.metaKey) { e.preventDefault(); b.click(); } else if (k === 'ArrowDown') sang(l[i + 1]); else if (k === 'ArrowUp') sang(l[i - 1]);
+    else if (k === 'ArrowRight') { if (tm && !mo) { e.preventDefault(); guiTep({ lam: 'moCay', duong: d }); } else if (mo) sang(l[i + 1] && l[i + 1].dataset.duong.startsWith(d + '/') ? l[i + 1] : null); }
+    else if (k === 'ArrowLeft') { if (mo) { e.preventDefault(); guiTep({ lam: 'gap', duong: d }); } else sang(hangCua(chaCua(d))); }
+    else if (k === 'F2' || (k === 'Enter' && e.target === b && !e.metaKey)) { e.preventDefault(); doiTenHang(d); }  // Enter là đổi tên như Finder và VS Code trên Mac; Space hoặc Cmd+↓ mới mở
+    else if (k === 'Backspace' && e.metaKey) { e.preventDefault(); hoiXoa(d); }
+  };
+
+  // ── Khung: Bảng lệnh và phím. app/phim.js bắt phím ở mọi frame rồi báo về đây; lệnh của màn SSH chuyển tiếp xuống iframe ──
+  const goc = document.documentElement, bang = document.querySelector('#bang'), bangO = document.querySelector('#bang-o'), bangDs = document.querySelector('#bang-ds');
+  try { localStorage.removeItem('an-ben'); } catch {}  // bản cũ ẩn cả rail và lưu lại: máy đang kẹt thì tự thoát
+  const manDang = () => document.body.dataset.man;
+  const lenhSsh = (k, v) => { if (!lyAn('ssh') && !PHU) khung.contentWindow.postMessage({ jig: 'lenh', k, v }, NGUON); };  // FR-131: workspace ẩn SSH thì lệnh SSH không chạy trong màn bị ẩn
+  const vaoCongCu = () => { if (manDang() === 'ssh') { khung.focus(); return lenhSsh('focus'); } const f = document.querySelector('section.man.dang iframe'); if (f) f.focus(); };
+  const denCongCu = (m) => { const h = m === 'cai-dat' ? 'setup' : m; if (String(location.hash).slice(1).split('/')[0] !== h) history.replaceState(null, '', '#' + h); chuyen(m); if (m !== 'ssh') moNav(false); vaoCongCu(); };
+  const trongSsh = (k, v) => () => { if (manDang() === 'ssh') lenhSsh(k, v); };
+  // FR-118: Hide và ⌘B chỉ đóng, mở thanh bên Explorer như bấm biểu tượng SSH ở rail. Rail luôn còn, nên luôn có lối chuột mở lại.
+  // Ẩn thì con trỏ về chỗ làm việc (nút ⇥ Explorer ở hàng tab đã bỏ, Phương 25/11), hiện thì về nút Hide.
+  const anHienBen = () => { if (manDang() !== 'ssh') { denCongCu('ssh'); moNav(true); return; } const mo = !nav.classList.contains('mo'); moNav(mo); if (mo && nav.classList.contains('co-phien')) document.querySelector('#st-an-ben').focus(); else if (!mo) vaoCongCu(); };
+  const vaoCay = () => { if (manDang() !== 'ssh') denCongCu('ssh'); if (manDang() !== 'ssh') return; moNav(true); const n = hangCua(chonCay) || stDs.querySelector('.st-hang') || stDuong; n.focus(); };
+  // ⌘R: màn có jigLamMoi thì gọi nó; SSH đọc lại thư mục của Explorer; màn khác tải lại khung của màn, hỏi trước nếu có chữ đang gõ (jigDangDo)
+  const lamMoi = () => {
+    if (manDang() === 'ssh') { if (F && F.host) guiTep({ lam: 'vao', duong: F.duong }); else window.baoNho('Open a Host first.'); return; }
+    const f = document.querySelector('section.man.dang iframe'); if (!f) return;
+    try { const w = f.contentWindow; if (w.jigLamMoi) return w.jigLamMoi(); const d = w.jigDangDo && w.jigDangDo(); if (d && !confirm('Refresh discards ' + d + '. Refresh anyway?')) return; w.location.reload(); } catch {}
+  };
+  const moSetup = () => { denCongCu('cai-dat'); try { document.querySelector('#cd-khung iframe').contentWindow.moDau?.(); } catch {} };
+  // Switch project to … và Environment: … (prototype P:807-808): Project đọc lúc mở Bảng lệnh; env chỉ khi màn đang xem có thanh env
+  let DA = null;
+  const docDa = () => window.jigDocTT().then((k) => { DA = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
+  let PPS = null;  // FR-101: phiên PROD lúc mở Bảng lệnh, để có Sign in to PROD / Renew PROD session / Sign out of PROD
+  const docPP = () => fetch('/phien-prod', { cache: 'no-store' }).then((r) => r.json()).then((k) => { PPS = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
+  const moLenh = () => { docDa(); docPP(); moBang('lenh'); };
+  const lenhThem = () => {
+    const w = document.querySelector('section.man.dang iframe')?.contentWindow, ra = [];
+    const ws = window.jigWs(), da = daCua || (DA && DA.du_an && DA.du_an.ma); ((DA && DA.du_an_ds) || []).filter((p) => p.ma !== da && (!ws.ma || ws.du_an.includes(p.ma))).forEach((p) => ra.push(['Switch project to ' + p.ten, '', () => { try { if (w && w.jigDoiDuAn) return void w.jigDoiDuAn(p.ma); } catch {} window.jigDoiDa(p.ma); }]));  // trang đang xem tự gọi jigDoiDa và vẽ lỗi ở chỗ của nó, như 1.17
+    if (window.WS && window.WS.ds.length) [{ ma: '', ten: 'All projects', du_an: [''] }, ...window.WS.ds].filter((x) => x.ma !== ws.ma && x.du_an.length).forEach((x) => ra.push(['Switch workspace to ' + x.ten, '', () => { window.jigDoiWs(x.ma); }]));
+    if (window.WS) ra.push(['New workspace…', '', () => window.jigMoWs('moi'), true]);
+    if (window.WS && window.WS.ds.length && cuaSoWs()) ra.push(['Open in new window', '', () => window.jigMoCua(), true]);
+    let es = []; try { es = (w && w.envDs && w.envDs()) || []; } catch {}
+    es.forEach((e) => ra.push(['Environment: ' + e.toUpperCase(), '', () => { try { w.chonEnvTay(e); } catch {} }]));
+    if (PPS && PPS.vai_ops) { if (PPS.co) ra.push(['Renew PROD session', '', () => window.phienProd('dang-nhap'), true], ['Sign out of PROD', '', () => window.phienProd('dang-xuat'), true]); else ra.push(['Sign in to PROD', '', () => window.phienProd('dang-nhap'), true]); }
+    return ra;
+  };
+  const taiLai = () => { const n = window.soChuaLuu(); if (!n || confirm(n + (n === 1 ? ' unsaved file' : ' unsaved files') + ' will be lost. Reload the window?')) location.reload(); };
+  // ── Lấy đường dẫn: trong app đi qua AppKit, vì chạy từ postMessage thì WebKit không còn coi là thao tác của người dùng ──
+  const chep = async (t) => {
+    try { if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.chep) webkit.messageHandlers.chep.postMessage(t); else await navigator.clipboard.writeText(t); window.baoNho('Copied ' + t); } catch { window.baoNho('Could not copy the path.'); }
+  };
+  const menuCay = document.querySelector('#menu-cay'); let duongMenu = '';
+  const dongMenu = () => { menuCay.hidden = true; };
+  stDs.oncontextmenu = (e) => {
+    if (!F || !F.host || e.target.tagName === 'INPUT') return; e.preventDefault();
+    const r = e.target.closest('.st-dong'), b = r && r.querySelector('.st-hang'); duongMenu = b ? b.dataset.duong : ''; if (b) chonHang(duongMenu);
+    document.querySelector('#menu-ten').hidden = document.querySelector('#menu-xoa').hidden = document.querySelector('#menu-tai').hidden = !b; document.querySelector('#menu-goc').hidden = !(b && b.dataset.tm);
+    menuCay.hidden = false; menuCay.style.left = Math.min(e.clientX, innerWidth - 190) + 'px'; menuCay.style.top = Math.min(e.clientY, innerHeight - menuCay.offsetHeight - 4) + 'px'; menuCay.querySelector('button:not([hidden])').focus();
+  };
+  const menu = (id, lam) => { document.querySelector(id).onclick = () => { dongMenu(); lam(); }; };
+  menu('#menu-chep', () => chep(duongMenu || F.duong));
+  menu('#menu-moi-tep', () => moiTrongCay('tep', duongMenu)); menu('#menu-moi-tm', () => moiTrongCay('thu_muc', duongMenu));
+  menu('#menu-len', () => { lenDen = dichCay(duongMenu); stTep.click(); }); menu('#menu-claude', () => moClaudeTai(dichCay(duongMenu)));
+  // FR-118: nút >_ và tải về của từng hàng không còn là điểm dừng Tab; lối bàn phím là menu này (Shift+F10 hay phím menu).
+  menu('#menu-tep-nhanh', () => moTepNhanh()); menu('#menu-tim', () => moTimTai(dichCay(duongMenu)));
+  menu('#menu-term', () => moTermTai(dichCay(duongMenu))); menu('#menu-tai', () => { const b = hangCua(duongMenu); guiTep({ lam: 'tai', duong: duongMenu, thu_muc: !!(b && b.dataset.tm) }); });
+  document.querySelector('#st-an-ben').onclick = () => anHienBen();
+  menu('#menu-goc', () => guiTep({ lam: 'vao', duong: duongMenu })); menu('#menu-ten', () => doiTenHang(duongMenu)); menu('#menu-xoa', () => hoiXoa(duongMenu));
+  menuCay.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); dongMenu(); vaoCongCu(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = [...menuCay.querySelectorAll('button:not([hidden])')], i = n.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1); n[(i + n.length) % n.length].focus(); } };
+  addEventListener('mousedown', (e) => { if (!menuCay.contains(e.target)) dongMenu(); if (!hoi.hidden && !hoi.contains(e.target) && !(xoaV && xoaV.dang)) dongHoi(false); }); addEventListener('blur', dongMenu);
+  // Mở Bảng lệnh là con trỏ rời Cây tệp, nên phải nhớ mục đang chọn từ trước đó.
+  let hangTruocBang = '', timGoc = '';
+  const hangDangChon = () => { const a = document.activeElement; return (a && a.classList.contains('st-hang') && a.dataset.duong) || ''; };
+  const chepDangChon = () => { if (manDang() !== 'ssh' || !F || !F.host) return; chep(hangDangChon() || hangTruocBang || F.hien || F.duong); };
+  // ── Mở nhanh và tìm trong thư mục: chạy trên Host qua cầu, dừng khi đóng bảng ──
+  let timSo = 0, timDang = false, timHost = '', ketTim = null, timQ = '', nhoTep = null;
+  const postTim = (d, t) => fetch(d, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) }).then((r) => r.json());
+  const huyTim = () => { if (!timDang) return; timSo++; timDang = false; postTim('/ssh/huy-tim', { host: timHost }).catch(() => {}); };
+  // FR-112: Find in Folder… từ menu chuột phải tìm trong đúng thư mục đó (timGoc, khai cạnh biến của Bảng lệnh); ⌘⇧F và nút Find tìm từ gốc cây.
+  const goiTim = async (t) => { const so = ++timSo, duong = (t.kieu === 'chu' && timGoc) || F.duong; timDang = true; timHost = F.host; ketTim = null; veBang(); const r = await postTim('/ssh/tim', { host: F.host, duong, ...t }).catch(() => ({ loi: 'The search failed.' })); if (so !== timSo) return; timDang = false; if (r.huy) return; r.goc = duong.replace(/\/$/, ''); ketTim = r; if (t.kieu !== 'chu' && !r.loi) nhoTep = { k: timHost + '\n' + duong + '\n' + t.kieu, luc: Date.now(), r }; veBang(); };
+  const moTepTu = (duong, dong) => { khung.focus(); guiTep({ lam: 'moDuong', duong, dong }); return true; };
+  const coHost = (ham) => (k) => { if (manDang() !== 'ssh') denCongCu('ssh'); if (manDang() !== 'ssh') return; if (!F || !F.host || !F.duong) return window.baoNho('Open a Host first.'); ham(k); };
+  const moNhanh = (bang, tk) => coHost(() => { moBang(bang); const k = F.host + '\n' + F.duong + '\n' + tk; if (nhoTep && nhoTep.k === k && Date.now() - nhoTep.luc < 60000) { ketTim = nhoTep.r; veBang(); } else goiTim({ kieu: tk }); });
+  const moTepNhanh = moNhanh('tep', 'ten'), moThuMucNhanh = moNhanh('tm', 'thu_muc');
+  // Mở tại chỗ để gốc của cây giữ nguyên, Cmd+P và Cmd+Shift+F vẫn tìm trên cùng phạm vi.
+  const toiHang = (d) => { moNav(true); if (/\/\./.test(d) && !stAn.checked) stAn.click(); chonCay = d; doiFocus = Date.now() + 5000; kyCay = ''; veTepNav(); };
+  const denThuMuc = (goc2, d) => { let c = goc2; for (const x of d.split('/')) { c += '/' + x; guiTep({ lam: 'moCay', duong: c }); } toiHang(c); return true; };
+  const moTimChu = coHost(() => { timGoc = ''; moBang('tim'); });
+  const moTimTai = (d) => coHost(() => { timGoc = d && d !== F.duong ? d : ''; moBang('tim'); })();
+  const diem = (d, c) => { const s = d.toLowerCase(), ten = s.slice(s.lastIndexOf('/') + 1); if (!c) return 1; const i = ten.indexOf(c); if (i >= 0) return 1000 - i * 2 - ten.length / 100 - s.length / 1000; if (s.includes(c)) return 500 - s.length / 1000; let p = 0; for (const x of c) { p = s.indexOf(x, p) + 1; if (!p) return 0; } return 100 - s.length / 1000; };
+  const trenCay = (ham) => coHost(() => { moNav(true); ham(); });
+  // FR-55, PRD §6 (1.21.4): phím của bảng một env ở Jenkins Status và Argo. Trang tự bắt các phím này (chung.js phimBang); PHIM_BANG khai chúng
+  // cho màn Keyboard Shortcuts, chọn một dòng thì chạy như bấm phím ở trang đang xem. Không nằm trong LENH: LENH là phím toàn app, khớp Phụ lục A.
+  const phimBang = (k) => () => { const f = document.querySelector('section.man.dang iframe'); try { if (f && f.contentWindow.jigPhimBang) { f.focus(); f.contentWindow.jigPhimBang(k); } } catch {} };
+  // D-25 (FR-205): Explorer, Go to File, Go to Folder, Find in Folder, Save nằm trong màn SSH Midnight (man/ssh/trang/sh.js LENH). Shell chỉ chuyển
+  // phím ⌘B, ⌘P, ⌘⇧R, ⌘⇧F, ⌘S cho màn (đứng ở màn khác thì sang SSH trước), không mở cột Explorer 1.22 của shell.
+  const choSsh = (k) => () => { if (manDang() !== 'ssh') denCongCu('ssh'); if (manDang() !== 'ssh') return; khung.focus(); lenhSsh(k); };
+  const LENH = [
+    ['Open Host', 'cmd+o', () => moBang('host')],
+    ['Go to File', 'cmd+p', choSsh('di-tep')],
+    ['Go to Folder', 'cmd+shift+r', choSsh('toi-thu-muc')],
+    ['Search in Folder', 'cmd+shift+f', choSsh('tim-thu-muc')],
+    ['Hide Explorer', 'cmd+b', choSsh('ben-doi'), true],  // tên đổi theo Explorer của màn: Show Explorer khi đang ẩn (lenhSshThem)
+    ['Toggle Terminal Panel', 'cmd+j', () => { if (manDang() !== 'ssh') denCongCu('ssh'); lenhSsh('panel'); }],
+    ['Move Terminals to Editor Area', '', trongSsh('bo-editor')],
+    ['Move Terminals to Panel', '', trongSsh('bo-panel')],
+    ['Focus Files', 'cmd+shift+e', vaoCay],
+    ['Copy Path', 'cmd+alt+c', chepDangChon],
+    ['Copy from Terminal', 'cmd+c', () => { if (manDang() === 'ssh') { khung.focus(); lenhSsh('chep-term'); } }, true],
+    ['New File', '', trenCay(() => moiTrongCay('tep', hangChon()))],
+    ['New Folder', '', trenCay(() => moiTrongCay('thu_muc', hangChon()))],
+    ['Rename', 'f2', trenCay(() => doiTenHang(hangChon()))],
+    ['Delete', 'cmd+backspace', trenCay(() => hoiXoa(hangChon()))],
+    ['Open Terminal in Folder', '', trenCay(() => moTermTai(dichCay(hangChon())))],
+    ['Open Claude in Folder', '', trenCay(() => moClaudeTai(dichCay(hangChon())))],
+    ['Upload Files', '', trenCay(() => { lenDen = dichCay(hangChon()); stTep.click(); })],
+    ['Reveal in Files', 'cmd+shift+l', () => { if (manDang() !== 'ssh') denCongCu('ssh'); if (!menuThu()) moNav(true); lenhSsh('cwd'); }],
+    ['New Terminal', 'cmd+t', () => { if (manDang() !== 'ssh') denCongCu('ssh'); lenhSsh('term-moi'); }],
+    ['New Terminal at Home', '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); lenhSsh('term-nha'); }],
+    ['Rename Terminal', '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); lenhSsh('term-ten'); }],
+    ['Next Terminal', 'cmd+shift+bracketright', trongSsh('term-tab', 1)],
+    ['Previous Terminal', 'cmd+shift+bracketleft', trongSsh('term-tab', -1)],
+    ['Save File', 'cmd+s', trongSsh('luu')],
+    ['Find in File', 'cmd+f', trongSsh('tim')],
+    ['Toggle Word Wrap', '', trongSsh('tep-nut', 'ngat')],
+    ['Decrease Editor Text Size', '', trongSsh('tep-nut', 'nho')],
+    ['Increase Editor Text Size', '', trongSsh('tep-nut', 'to')],
+    ['Toggle Preview', 'cmd+shift+v', trongSsh('tep-nut', 'xem')],
+    ['Download File', '', trongSsh('tep-nut', 'tai')],
+    // Không trả con trỏ về Công cụ: câu hỏi của FR-21 cần giữ con trỏ ở nút để Enter và Esc có tác dụng.
+    ['Forward a Port', '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); khung.focus(); lenhSsh('cong'); }, true],
+    ['Insert Saved Command', '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); if (manDang() === 'ssh') moLuu(); return true; }, true],
+    ['Manage Saved Commands', '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); khung.focus(); lenhSsh('lenh-luu'); }, true],
+    ['Reload File from Host', '', () => { if (manDang() === 'ssh') { khung.focus(); lenhSsh('tep-nut', 'lay'); } }, true],
+    ['Toggle Hidden Files', '', () => { if (manDang() === 'ssh' && F && F.host) stAn.click(); }],
+    ['Go to Line', 'ctrl+g', () => moBang('dong')],
+    ['Close Tab', 'cmd+w', trongSsh('dong')],
+    ['Close All Files', '', () => { if (manDang() !== 'ssh') return vaoCongCu(); khung.focus(); lenhSsh('dong-nhieu', 'het'); }, true],
+    ['Close Files to the Left', '', () => { if (manDang() !== 'ssh') return vaoCongCu(); khung.focus(); lenhSsh('dong-nhieu', 'trai'); }, true],
+    ['Close Files to the Right', '', () => { if (manDang() !== 'ssh') return vaoCongCu(); khung.focus(); lenhSsh('dong-nhieu', 'phai'); }, true],
+    ['Next File Tab', 'ctrl+tab', trongSsh('tab', 1)],
+    ['Previous File Tab', 'ctrl+shift+tab', trongSsh('tab', -1)],
+    ['Go to Waiting', '', () => denCongCu('cho')],
+    ['Go to Jenkins', 'cmd+1', () => denCongCu('jenkins')],
+    ['Go to GitLab', 'cmd+4', () => denCongCu('git')],
+    ['Go to Argo CD', 'cmd+6', () => denCongCu('argo')],
+    // FR-121: Select all của danh sách duyệt: Open merge requests khi đang ở Git, không thì Builds awaiting approval của Jenkins
+    ['Select all you can approve', '', () => { const git = manDang() === 'git'; if (!git && manDang() !== 'jenkins') denCongCu('jenkins'); if (!git && manDang() !== 'jenkins') return; const w = document.querySelector(git ? '#gt-khung iframe' : '#jk-khung iframe').contentWindow; if (w.chonHetDuyet) { w.focus(); w.chonHetDuyet(); } }, true],
+    ['Go to Secrets', 'cmd+2', () => denCongCu('secret')],
+    ['Go to SSH', 'cmd+3', () => denCongCu('ssh')],
+    ['Go to API', 'cmd+5', () => denCongCu('api')],
+    ['Appearance', '', () => { denCongCu('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-gd'), true)); }, true],  // FR-125
+    ['Open Setup', 'cmd+comma', moSetup, true],  // FB:124: ⌘, vào phần tử đầu của Setup, không về đầu trang
+    ['Reconnect Host', '', trongSsh('noi')],
+    ['Next Host', 'cmd+alt+arrowright', trongSsh('host', 1)],  // P:1057
+    ['Previous Host', 'cmd+alt+arrowleft', trongSsh('host', -1)],
+    // Hỏi xác nhận cần con trỏ ở nút trong khung SSH: để chayBang trả con trỏ về terminal thì Esc và Enter rơi xuống máy xa.
+    ['Disconnect Session', '', () => { if (manDang() !== 'ssh') return vaoCongCu(); khung.focus(); lenhSsh('ngat'); }, true],
+    ['End on Host', '', () => { if (manDang() !== 'ssh') return vaoCongCu(); khung.focus(); lenhSsh('het'); }, true],
+    ['Set Session Timeout', '', coHost(() => moBang('han'))],
+    ['Open Terminal in Window', '', trongSsh('rieng')],
+    ['Move Terminal to New Window', 'cmd+shift+n', trongSsh('tach')],  // FR-90: tab terminal đang chọn ra cửa sổ riêng của app
+    ['Refresh', 'cmd+r', lamMoi],  // prototype P:810: làm mới dữ liệu màn đang xem
+    ['Reload Window', '', taiLai],
+    ['Keyboard Shortcuts', 'cmd+k cmd+s', () => moBang('phim')],
+    ['Show Keyboard Shortcuts', 'cmd+slash', () => moBang('phim')],  // prototype P:1059
+    ['Activity', 'cmd+shift+a', () => window.moHoatDong(), true],  // FR-106
+    ['Show All Commands', 'cmd+shift+p', moLenh],
+  ];
+  const PHIM_BANG = [
+    ['Next Row (Jenkins Status, Argo apps)', 'arrowdown', phimBang('xuong')],
+    ['Previous Row (Jenkins Status, Argo apps)', 'arrowup', phimBang('len')],
+    ['Open the Row: Why? or the Build (Jenkins Status, Argo apps)', 'enter', phimBang('mo')],
+    ['Sort by Started or Last Deploy (Jenkins Status, Argo apps)', 's', phimBang('xep')],
+  ];
+  if (PHU) LENH[0][2] = () => denCongCu('ssh');  // FR-137: Open Host ở cửa sổ phụ là sang cửa sổ chính
+  const KY = { cmd: '⌘', shift: '⇧', ctrl: '⌃', alt: '⌥', tab: 'Tab', bracketleft: '[', bracketright: ']', backspace: '⌫', comma: ',', slash: '/', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: 'Enter' };
+  const hienPhim = (p) => p.split(' ').map((c) => c.split('+').map((x) => KY[x] || x.toUpperCase()).join('')).join(' ');
+  const boDau = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+  // FR-55 (FB:15, FB:122): khớp nguyên từ lên trước, rồi đầu từ, rồi chuỗi con; nhiều từ thì từ nào cũng phải khớp. Gõ «prod» thì PROD đứng trên PREPROD.
+  const xepLenh = (ds, q) => {
+    const c = boDau(q).trim(), tu = c.split(/\s+/).filter(Boolean); if (!c) return ds;
+    const diemLenh = ([t, p]) => { const s = boDau(t), w = s.split(/[^a-z0-9]+/).filter(Boolean); if (w.includes(c)) return 40;
+      const d = tu.map((x) => (w.includes(x) ? 3 : w.some((y) => y.startsWith(x)) ? 2 : s.includes(x) ? 1 : 0)); if (d.every((v) => v > 0)) return d.reduce((a, v) => a + v, 0);
+      return p && boDau(p).includes(c) ? 0.5 : 0; };
+    return ds.map((x, i) => [diemLenh(x), i, x]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[2]);
+  };
+  let kieu = '', dsBang = [], chonBang = 0, LUU = null;
+  // Lệnh lưu sẵn của Host đang chọn: chọn một lệnh là gõ vào terminal, không bấm Enter.
+  const moLuu = async () => {
+    const h = S && S.chon; LUU = null; moBang('luu');
+    if (!h || (S.mo || {})[h] == null) { LUU = []; veBang(); return; }
+    try { LUU = (await (await fetch('/ssh/lenh-luu?host=' + encodeURIComponent(h), { cache: 'no-store' })).json()).lenh || []; } catch (e) { LUU = []; }
+    if (kieu === 'luu') veBang();
+  };
+  const HET_TIM = 'Stopped after 30 seconds. Results are partial.';
+  // Bảng ⌘O (P:823): Host đang mở ghi · open, Host còn terminal chạy trên Host ghi số và Enter to resume
+  const nhanHost = (h) => { if (S && h in (S.mo || {})) return ' · open'; if (!(S && (S.giu || []).includes(h))) return ''; const n = (S.giu_so || {})[h]; return ' · ' + (n ? n + ' running' : 'still running') + ' · Enter to resume'; };
+  // ⌘B ghi Hide Explorer hay Show Explorer theo Explorer lúc mở Bảng lệnh (P:948)
+  const exAn = () => { try { const g = khung.contentDocument && khung.contentDocument.querySelector('.sh-grid'); return !g || g.classList.contains('hide'); } catch { return true; } };
+  const lenhSshThem = () => { const b = LENH.find((x) => x[1] === 'cmd+b'); if (b) b[0] = manDang() === 'ssh' && !exAn() ? 'Hide Explorer' : 'Show Explorer'; };
+  // P:820: Disconnect <Host> cho từng Host đang mở, mở hộp Disconnect của đúng Host đó
+  const lenhNgat = () => Object.keys((S && S.mo) || {}).map((h) => ['Disconnect ' + h, '', () => { if (manDang() !== 'ssh') denCongCu('ssh'); if (manDang() !== 'ssh') return; khung.focus(); if (khung.contentWindow.ngatHost) khung.contentWindow.ngatHost(h); }, true]);
+  const dsTheo = (q) => {
+    const c = boDau(q), hop = (t) => boDau(t).includes(c);
+    if (kieu === 'host') return ((S && S.may) || []).filter((m) => hop(m.ten) || hop(m.dia_chi || '')).sort((a, b) => (gan().indexOf(b.ten) + 1 ? 1 : 0) - (gan().indexOf(a.ten) + 1 ? 1 : 0)).map((m) => [m.ten + nhanHost(m.ten), S && S.chon === m.ten && m.ten in (S.mo || {}) ? 'current' : m.dia_chi || '', () => { denCongCu('ssh'); moHost(m.ten); return true; }, true]);
+    if (kieu === 'dong' || kieu === 'han') return [];
+    if (kieu === 'luu') return (LUU || []).filter((x) => hop(x.ten) || hop(x.lenh)).map((x) => [x.ten, x.lenh.length > 60 ? x.lenh.slice(0, 59) + '…' : x.lenh, () => { khung.focus(); lenhSsh('lenh-go', x.id); }, true]);
+    if (kieu === 'tep') { const l = c.replace(/\s/g, ''); const goc2 = ketTim && ketTim.goc; return ketTim && ketTim.ds ? ketTim.ds.map((d) => [d, diem(d, l)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 50).map(([d]) => { const i = d.lastIndexOf('/'); return [d.slice(i + 1), i < 0 ? '' : d.slice(0, i), () => moTepTu(goc2 + '/' + d), true]; }) : []; }
+    if (kieu === 'tm') { const l = c.replace(/\s/g, ''); const goc2 = ketTim && ketTim.goc; return ketTim && ketTim.ds ? ketTim.ds.map((d) => [d, diem(d, l)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 50).map(([d]) => { const i = d.lastIndexOf('/'); return [d.slice(i + 1) + '/', i < 0 ? '' : d.slice(0, i), () => denThuMuc(goc2, d), true]; }) : []; }
+    if (kieu === 'tim') return ketTim && ketTim.ds ? ketTim.ds.map((k) => { const goc2 = ketTim.goc; return [k.chu || '(empty line)', k.tep + ':' + k.dong, () => moTepTu(goc2 + '/' + k.tep, k.dong), true]; }) : [];
+    lenhSshThem();
+    return xepLenh((kieu === 'lenh' ? LENH.concat(lenhThem(), lenhNgat()) : kieu === 'phim' ? LENH.concat(PHIM_BANG) : LENH).filter(([, p]) => kieu !== 'phim' || p), q);
+  };
+  const veBang = () => {
+    dsBang = dsTheo(bangO.value); chonBang = Math.min(chonBang, Math.max(0, dsBang.length - 1)); bangDs.textContent = '';
+    if (kieu === 'dong' || kieu === 'han') return;
+    const laTim = kieu === 'tep' || kieu === 'tm' || kieu === 'tim';
+    if (laTim) { if (timDang) bangDs.append(tao('p', { tep: 'Listing files… Esc to cancel.', tm: 'Listing folders… Esc to cancel.' }[kieu] || 'Searching… Esc to cancel.')); if (ketTim && ketTim.loi) { bangDs.append(tao('p', ketTim.loi)); return; } if (!timDang && !ketTim) { bangDs.append(tao('p', 'Press Enter to search ' + F.duong)); return; } if (timDang && !dsBang.length) return; }
+    // Danh sách chưa đủ thì không được nói là không có.
+    const dangDo = laTim && ketTim && (ketTim.het || ketTim.cat);
+    if (!dsBang.length) { bangDs.append(tao('p', dangDo ? (ketTim.het ? HET_TIM : 'Too many results. Nothing matches in the first ' + ketTim.ds.length + '.') : { host: 'No Hosts found.', tep: 'No matching files.', tm: 'No matching folders.', tim: 'No matches.', lenh: 'No action matches. Try a tool name like “config”.' }[kieu] || (kieu !== 'luu' ? 'No commands found.' : LUU === null ? 'Loading…' : !(S && (S.mo || {})[S.chon]) ? 'Open a Host first.' : 'No saved commands for this Host. Use Manage Saved Commands to add one.'))); return; }
+    if (kieu === 'tim' && ketTim && ketTim.ds) bangDs.append(tao('p', ketTim.ds.length + (ketTim.ds.length === 1 ? ' result' : ' results'), 'ghi dem-tim'));  // P:674
+    dsBang.forEach(([t, p], i) => { const b = tao('button', null, 'bang-dong j-hang' + (i === chonBang ? ' dang' : '')); b.append(tao('span', t)); b.type = 'button'; b.setAttribute('role', 'option'); b.onmousedown = (e) => e.preventDefault(); b.onclick = () => { chonBang = i; chayBang(); }; if (p) b.append(tao('kbd', kieu === 'lenh' || kieu === 'phim' ? hienPhim(p) : p, 'j-phim')); bangDs.append(b); });
+    if (dangDo) bangDs.append(tao('p', ketTim.het ? HET_TIM : 'Too many results. Showing the first ' + ketTim.ds.length + '.', 'ghi'));
+    const d = bangDs.querySelector('.dang'); if (d) d.scrollIntoView({ block: 'nearest' });
+  };
+  const dongBang = (ve) => { if (bang.hidden) return; huyTim(); bang.hidden = true; kieu = ''; ketTim = null; timQ = ''; setTimeout(() => { hangTruocBang = ''; }); if (ve) vaoCongCu(); };
+  const moBang = (k) => { hangTruocBang = hangDangChon(); if (!hoi.hidden && !(xoaV && xoaV.dang)) dongHoi(false); kieu = k; bang.hidden = false; bangO.value = ''; chonBang = 0; ketTim = null; timQ = ''; bangO.placeholder = { lenh: 'Type a command…', host: 'Search Hosts', phim: 'Search shortcuts', dong: 'Line number, then Enter', tep: 'Search files by name', tm: 'Search folders by name', tim: 'Search in ' + (timGoc || (F && F.duong)), luu: 'Search saved commands' + (S && S.chon ? ' for ' + S.chon : ''), han: 'Hours from now, 0.25 to 24, then Enter' }[k]; bangO.setAttribute('aria-label', bangO.placeholder); veBang(); bangO.focus(); };
+  const chayBang = () => {
+    if (kieu === 'dong') { const n = parseInt(bangO.value, 10); dongBang(true); if (n > 0) lenhSsh('dong-so', n); return; }
+    if (kieu === 'han') { const g = parseFloat(bangO.value); dongBang(true); if (g > 0) lenhSsh('han', g); return; }
+    if (kieu === 'tim' && bangO.value.trim() && bangO.value !== timQ) { timQ = bangO.value; chonBang = 0; goiTim({ kieu: 'chu', q: timQ }); return; }
+    const m = dsBang[chonBang]; if (!m) return; const lam = m[2], giu = m[3]; dongBang(false); lam(); if (!giu && bang.hidden && !nhap && hoi.hidden) vaoCongCu();
+  };
+  bangO.oninput = () => { chonBang = 0; if (kieu !== 'tim') veBang(); };
+  bangO.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); dongBang(true); } else if (e.key === 'Enter') { e.preventDefault(); chayBang(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (dsBang.length) { chonBang = (chonBang + (e.key === 'ArrowDown' ? 1 : -1) + dsBang.length) % dsBang.length; veBang(); } }
+  };
+  document.querySelector('#rail-tim').onclick = moLenh;
+  document.querySelector('#rail-tim').addEventListener('click', (e) => e.preventDefault());
+  window.moBangLenh = moLenh;
+  bangO.onblur = () => setTimeout(() => { if (document.activeElement !== bangO) dongBang(false); });
+  let roi = null;  // khung vừa mất phím: xem trước có origin null nên không lọt vào đây
+  addEventListener('message', (e) => {
+    if (!e.data || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(e.origin)) return;
+    if (e.data.jig === 'roi') roi = e.source;
+    else if (e.data.jig === 'tra-phim' && e.source === khung.contentWindow && roi) roi.postMessage({ jig: 'lay-phim' }, '*');
+  });
+  addEventListener('message', (e) => {
+    if (!e.data || e.data.jig !== 'phim' || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(e.origin)) return;
+    const m = LENH.find(([, p]) => p === e.data.k); if (!m) return;
+    if (!bang.hidden && e.data.k !== 'cmd+b') dongBang(false);
+    m[2]();
+  });
+})();
+// ── FR-106: Bảng hoạt động (⌘⇧A, lệnh Activity). Chỉ đọc /nhat-ky, tức Nhật ký thao tác của FR-38, lấy dòng hôm nay: không có nguồn ghi thứ hai ──
+const HD_TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
+const HD_KQ = { ok: 'Done', loi: 'Failed', khong_ro: 'Unknown result' };
+// Tên ngắn của đích: build Jenkins là «job #số», MR là «repo !số»; đích không phải URL giữ nguyên
+const hdTen = (u) => { let m = /\/([^/]+)\/-\/merge_requests\/(\d+)/.exec(u); if (m) return m[1] + ' !' + m[2]; m = /\/job\/([^/]+)\/(\d+)\/?$/.exec(u); if (m) return m[1] + ' #' + m[2]; return u; };
+const hdLaBuild = (u) => /^https?:\/\/.+\/job\/[^/]+\/\d+\/?$/.test(u);
+const hdNgay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// Dòng của ngày `ngay` khớp chữ lọc q, không phân biệt hoa thường và dấu; giữ thứ tự mới trước của /nhat-ky
+function hdLoc(dong, q, ngay) {
+  const bo = (t) => String(t).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+  const c = bo(q.trim());
+  return dong.filter((d) => d.luc.startsWith(ngay)).filter((d) => !c || bo([HD_TT[d.thao_tac] || d.thao_tac, HD_KQ[d.ket_qua] || d.ket_qua, d.nguoi, d.env, d.repo, d.ref, d.ghi_chu, ...String(d.doi_tuong || '').split(' ').flatMap((u) => [u, hdTen(u)])].join(' ')).includes(c));
+}
+(function () {
+  const $ = (q) => document.querySelector(q), hd = $('#hd'), o = $('#hd-o'), ds = $('#hd-ds'), dem = $('#hd-dem'), xem = $('#hd-xem'), log = $('#hd-log');
+  const tao = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  let DONG = null, LOI = false, truoc = null, soDoc = 0;
+  const nut = (chu, lam) => { const b = tao('button', chu, 'j-nut j-nut--phu'); b.type = 'button'; b.onclick = lam; return b; };
+  const ve = () => {
+    ds.replaceChildren();
+    if (LOI) { const p = tao('p', 'Could not read the activity log: Jig cannot be reached.'); p.setAttribute('role', 'status'); p.append(nut('Retry', doc)); ds.append(p); dem.textContent = ''; return; }
+    if (!DONG) { ds.append(tao('p', 'Reading the activity log…')); return; }
+    const ngay = hdNgay(new Date()), hom = hdLoc(DONG, '', ngay), loc = hdLoc(DONG, o.value, ngay);
+    dem.textContent = hom.length ? (loc.length < hom.length ? loc.length + ' of ' : '') + hom.length + (hom.length === 1 ? ' action' : ' actions') : '';
+    if (!hom.length) { const p = tao('p', 'Nothing yet today. Writes (push, approve, merge, trigger) show up here with their result.'); p.setAttribute('role', 'status'); p.append(nut('Open Jenkins', () => { dong(false); chuyen('jenkins'); })); ds.append(p); return; }
+    if (!loc.length) { const p = tao('p', 'No activity today matches “' + o.value.trim() + '”.'); p.setAttribute('role', 'status'); p.append(nut('Clear filter', () => { o.value = ''; ve(); o.focus(); })); ds.append(p); return; }
+    loc.forEach((d) => {
+      const url = String(d.doi_tuong || '').split(' ').filter((u) => /^https?:\/\//.test(u)), build = url.find(hdLaBuild);
+      const r = tao(build ? 'button' : 'div', null, 'hd-dong'); r.setAttribute('role', 'listitem');
+      const h1 = tao('div', null, 'hd-h1'); h1.append(tao('span', d.luc.slice(11, 16), 'hd-luc')); if (d.nguoi) h1.append(tao('span', d.nguoi + ':')); h1.append(tao('span', HD_TT[d.thao_tac] || d.thao_tac, 'hd-tt'));  // P:311: tên người khi nhật ký có trường nguoi
+      if (d.env) h1.append(tao('span', d.env, 'hd-env' + (/^prod/i.test(d.env) ? ' prod' : '')));
+      h1.append(tao('span', HD_KQ[d.ket_qua] || d.ket_qua, 'kq j-hieu ' + (d.ket_qua === 'ok' ? 'ok' : d.ket_qua === 'khong_ro' ? 'vua' : 'nang')));
+      const ten = url.length ? url.map(hdTen) : [d.doi_tuong], dich = [ten.some((t) => d.repo && t.startsWith(d.repo + ' ')) ? '' : d.repo, ...ten, d.ref].filter(Boolean).join(' · ');  // build và MR đã mang tên repo
+      const h2 = tao('div', [dich, d.ghi_chu].filter(Boolean).join(' — ') || '—', 'hd-h2');
+      r.append(h1, h2);
+      if (build) { r.type = 'button'; r.title = 'Show the log of ' + hdTen(build); r.onclick = () => moLog(build); }
+      else { const mr = url.find((u) => /merge_requests/.test(u)); if (mr) { const a = tao('a', 'Open in GitLab', 'hd-mo'); a.href = mr; a.target = '_blank'; a.rel = 'noopener'; r.append(a); } }
+      ds.append(r);
+    });
+  };
+  async function doc() {
+    const so = ++soDoc; LOI = false; DONG = null; ve();
+    try { const k = await (await fetch('/nhat-ky', { cache: 'no-store' })).json(); if (so !== soDoc) return; DONG = k.dong || []; } catch { if (so !== soDoc) return; LOI = true; }
+    ve();
+  }
+  // Bấm một dòng build: log của build đó, đọc qua /log như màn Jenkins (chỉ build của Project đang chọn)
+  async function moLog(u) {
+    ds.hidden = o.hidden = true; xem.hidden = false; $('#hd-xem-tua').textContent = hdTen(u); $('#hd-xem-mo').href = u.replace(/\/?$/, '/') + 'console'; log.textContent = 'Loading the log…'; $('#hd-lui').focus();
+    try { const k = await (await fetch('/log?url=' + encodeURIComponent(u), { cache: 'no-store' })).json(); log.textContent = k.log || k.loi || '(empty log)'; } catch { log.textContent = 'Could not read the log: Jig cannot be reached.'; }
+  }
+  const lui = () => { xem.hidden = true; ds.hidden = o.hidden = false; o.focus(); };
+  function dong(tra) { if (hd.hidden) return; hd.hidden = true; lui(); if (tra && truoc && truoc.isConnected) try { truoc.focus(); } catch {} }
+  // Nút Activity ⌘⇧A ở hàng trên cùng của mỗi màn (prototype P:401), cạnh nút Connections; trang xin qua hoatDongNut như ketNoiNut
+  window.hoatDongNut = (d) => { const b = d.createElement('button'); b.type = 'button'; b.className = 'j-nut j-nut--phu hd-nut'; b.title = 'Activity (⌘⇧A)'; b.append('Activity '); const k = d.createElement('kbd'); k.className = 'j-phim'; k.textContent = '⌘⇧A'; b.append(k); b.onclick = () => window.moHoatDong(); return b; };
+  window.moHoatDong = () => { if (!hd.hidden) return dong(true); truoc = document.activeElement; hd.hidden = false; lui(); o.value = ''; doc(); o.focus(); };
+  o.oninput = ve; $('#hd-moi').onclick = doc; $('#hd-dong').onclick = () => dong(true); $('#hd-lui').onclick = lui;
+  hd.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); if (!xem.hidden) lui(); else dong(true); });
+})();
+// ── FR-104: chỉ báo Connections. Trạng thái ở cầu (/ket-noi, Setup ghi chung vào đó); shell đọc khi app hiện, tối đa 5 phút một lần
+// (cầu tự giữ nhịp), rồi vẽ lại mọi nút trang đã xin qua ketNoiNut. Hộp danh sách nằm ở shell, nổi ngay dưới nút được bấm. ──
+(function () {
+  const hop = document.querySelector('#kn-hop'), ds = document.querySelector('#kn-ds'), NUT = new Set();
+  const tao = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  let KN = null, dang = false, cua = null;
+  const tieuDe = () => (KN ? KN.tieu_de : { tt: 'cho', chu: 'Checking connections…' });
+  const veNut = (b) => { const t = tieuDe(); b.className = 'j-kn ' + t.tt; b.textContent = t.chu; b.title = 'Connections: ' + t.chu; b.setAttribute('aria-label', 'Connections: ' + t.chu); };
+  const song = (b) => b.isConnected && !!b.ownerDocument.defaultView;  // khung đã tải lại thì tài liệu cũ không còn cửa sổ
+  window.ketNoiNut = (doc) => { const b = doc.createElement('button'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false'); b.onclick = () => (cua === b ? dong(true) : moKn(b)); NUT.add(b); veNut(b); return b; };
+  const phat = () => { for (const b of [...NUT]) { if (song(b)) veNut(b); else NUT.delete(b); } if (!hop.hidden) veHop(); };
+  window.docKetNoi = async (moi) => {
+    if (dang || document.visibilityState === 'hidden') return;  // app ẩn thì không gọi dịch vụ nào
+    dang = true;
+    try { KN = await (await fetch('/ket-noi?kiem=1' + (moi ? '&moi=1' : ''), { cache: 'no-store' })).json(); } catch { KN = { tieu_de: { tt: 'loi', chu: 'Jig cannot be reached' }, ds: [] }; }
+    dang = false; phat();
+  };
+  const sua = (r) => { dong(false); chuyen('cai-dat'); const f = document.querySelector('#cd-khung iframe'); try { f.contentWindow.moO?.(r.sua); } catch {} };
+  function veHop() {
+    ds.replaceChildren();
+    for (const r of (KN && KN.ds) || []) {
+      const d = tao('div', null, 'kn-dong'), c = tao('div', null, 'kn-chu');
+      c.append(tao('strong', r.ten), tao('small', r.chu + (r.tt === 'loi' && r.tu ? ' · since ' + r.tu : r.luc ? ' · checked ' + r.luc : '')));
+      d.append(tao('span', null, 'kn-cham ' + r.tt), c);
+      if (r.ma === 'phien_prod') { const b = tao('button', r.tt === 'chua' ? 'Sign in to PROD…' : r.tt === 'vua' ? 'Renew' : 'Sign out of PROD', 'j-nut j-nut--phu'); b.type = 'button'; b.onclick = () => { dong(true); window.phienProd(r.tt === 'ok' ? 'dang-xuat' : 'dang-nhap'); }; d.append(b); } else
+      if (r.tt === 'vua' || r.tt === 'loi') { const b = tao('button', r.tt === 'vua' ? 'Renew' : 'Fix in Setup', 'j-nut j-nut--phu'); b.type = 'button'; b.setAttribute('aria-label', (r.tt === 'vua' ? 'Renew ' : 'Fix ') + r.ten + ' in Setup'); b.onclick = () => sua(r); d.append(b); } else d.append(tao('span'));
+      ds.append(d);
+    }
+    if (!KN) ds.append(tao('p', 'Checking connections…'));
+  }
+  function moKn(b) {
+    if (cua) cua.setAttribute('aria-expanded', 'false');
+    cua = b; b.setAttribute('aria-expanded', 'true'); veHop(); hop.hidden = false;
+    const r = b.getBoundingClientRect(), f = b.ownerDocument.defaultView.frameElement, o = f ? f.getBoundingClientRect() : { left: 0, top: 0 };
+    hop.style.top = Math.round(o.top + r.bottom + 6) + 'px';
+    hop.style.left = Math.round(Math.max(8, Math.min(o.left + r.right - hop.offsetWidth, innerWidth - hop.offsetWidth - 8))) + 'px';
+    document.querySelector('#kn-moi').focus();
+  }
+  function dong(tra) {
+    if (hop.hidden) return; hop.hidden = true; const b = cua; cua = null; if (!b) return; b.setAttribute('aria-expanded', 'false');
+    if (tra && song(b)) { const f = b.ownerDocument.defaultView.frameElement; try { if (f) f.focus(); b.focus(); } catch {} }
+  }
+  document.querySelector('#kn-moi').onclick = () => { KN = null; veHop(); window.docKetNoi(true); };
+  document.querySelector('#kn-dong').onclick = () => dong(true);
+  hop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dong(true); } });
+  hop.addEventListener('focusout', () => setTimeout(() => { if (!hop.contains(document.activeElement)) dong(false); }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.docKetNoi(); });
+  setInterval(() => window.docKetNoi(), 300000);
+  window.docKetNoi();
+})();
+
+</script>
+</body>
+</html>

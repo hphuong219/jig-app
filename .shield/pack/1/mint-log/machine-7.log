@@ -1,0 +1,7 @@
+$ python3 tests/bat_bien.py AD-2
+exit 0 · 16 ms
+--- stdout ---
+AD-2 OK App nạp script bộ gõ vào mọi frame và bản dựng có chép tệp đó.
+
+--- stderr ---
+

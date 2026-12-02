@@ -1,0 +1,6 @@
+{"lat": "A", "lens": "trinh-duyet", "by": "agent:shield-hunter-acceptance@r1-A", "tool_calls": 120, "duration_ms": 10800000,
+ "so_don_vi": 90, "so_khang_dinh": 92, "kind": {"DO": 92}, "chua_ro": [],
+ "bien_ban_moi": [".shield/sas-jig/bien-ban/20261119-051634-e2e-e2e_capnhat.json"],
+ "phep_do_rieng": ".shield/pack/1/do/trinh-duyet/_td.cjs (+_td.sh, _td_run.sh, log/td-*f970ffa1*.log)",
+ "phat_hien": ["X-san.tim-chu-het-gio: Host có login shell zsh thì Tìm chữ hết giờ báo No matches thay vì Stopped after 30 seconds"],
+ "bo_e2e_cu_hong": ["tests/e2e_cong.sh, e2e_tu_noi.sh, e2e_dan_anh.sh, e2e_cwd_linux.sh gọi tên hàm cũ đã đổi (AttributeError ssh_phien...)", "tests/e2e_ssh.cjs, e2e_moi.cjs, e2e_cay.cjs, e2e_khung.cjs, e2e_gon.cjs, e2e_html.cjs tìm Host ở .ssh-may của thanh bên đã bỏ"]}

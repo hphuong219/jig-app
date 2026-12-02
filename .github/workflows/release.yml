@@ -1,0 +1,33 @@
+# Đẩy tag vX.Y.Z thì tạo GitHub Release ở dạng nháp, ghi chú lấy từ CHANGELOG.md.
+# Bản .dmg và .jigupdate dựng trên Mac bằng phat-hanh.sh (khoá ký Sparkle không rời Mac),
+# rồi đính vào bản nháp và publish. Xem CONTRIBUTING.md, mục Phát hành.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag khớp VERSION
+        run: |
+          V="$(tr -d '[:space:]' < VERSION)"
+          [ "${GITHUB_REF_NAME}" = "v${V}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} khác VERSION ${V}"; exit 1; }
+          echo "V=${V}" >> "$GITHUB_ENV"
+      - name: Ghi chú từ CHANGELOG.md
+        run: |
+          awk -v v="$V" '
+            /^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md chưa có mục [${V}]"; exit 1; }
+      - name: Tạo bản nháp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Jig $V" --notes-file notes.md

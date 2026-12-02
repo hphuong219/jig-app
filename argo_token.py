@@ -1,0 +1,767 @@
+#!/usr/bin/env python3
+"""argo_token.py — dùng token Argo do argo_sso.py hoặc argo_login.cjs lưu (Keychain, FR-100). Chạy TRÊN MAC. Không in token, không đụng devops.env.
+
+  python3 argo_token.py trang-thai
+  python3 argo_token.py chay health-check sit repo:tag     # gọi skill argo với token này
+
+Skill ưu tiên biến môi trường hơn devops.env, nên chỉ cần đặt ARGO_NONPROD_TOKEN cho tiến trình con.
+"""
+from __future__ import annotations
+
+import base64
+import calendar
+import contextlib
+import http.client
+import io
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from argparse import Namespace
+from pathlib import Path
+
+import keychain
+import to_chuc
+from jig_cfg import ROOT, SKILLS
+
+FILE = Path(os.environ.get("CAU_ARGO_TOKEN", "~/.config/fa-cau/argo-nonprod.token")).expanduser()
+
+
+TOKEN_VAR = {"nonprod": "ARGO_NONPROD_TOKEN", "prod": "ARGO_PROD_TOKEN"}  # FR-122: mỗi cụm một token
+
+
+def read_token(which: str = "nonprod") -> str:
+    """FR-100: Keychain trước; tệp của bản cũ chỉ còn khi chưa chuyển được (Keychain từ chối), vẫn dùng để không mất phiên.
+    Cụm prod: token chỉ có trong phiên PROD của cầu, cầu đưa qua biến ARGO_PROD_TOKEN cho tiến trình này; không Keychain, không tệp."""
+    if which == "prod":  # FR-199, Q-M10: biến của phiên PROD trước, rồi Keychain ARGO_PROD_TOKEN (Setup › Connections lưu bền)
+        t = os.environ.get("ARGO_PROD_TOKEN", "")
+        if not t:
+            try:
+                t = keychain.get("ARGO_PROD_TOKEN")
+            except keychain.KeychainError:
+                t = ""
+        return t
+    try:
+        t = keychain.get("ARGO_NONPROD_TOKEN")
+    except keychain.KeychainError:
+        t = ""
+    if not t and FILE.is_file():
+        try:
+            t = FILE.read_text(encoding="utf-8").strip()
+        except OSError:
+            t = ""
+    return t
+
+
+def scope(which: str) -> str:
+    """Tiến trình này chỉ mang token của một cụm: token cụm kia bị bỏ khỏi biến trước khi nhập skill, nên không thể đi tới Argo của cụm kia."""
+    t = read_token(which)
+    for c, var in TOKEN_VAR.items():
+        os.environ.pop(var, None)
+        if c == which and t:
+            os.environ[var] = t
+    return t
+
+
+def status(which: str = "nonprod") -> dict:
+    t = read_token(which)
+    if not t:
+        return {"co": False, "con_phut": 0}
+    try:
+        part = t.split(".")[1]
+        expire = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
+    except (IndexError, KeyError, ValueError):
+        return {"co": False, "con_phut": 0}
+    return {"co": True, "con_phut": max(0, int((expire - time.time()) // 60))}
+
+
+def run(params_of: list[str]) -> None:
+    which = to_chuc.cluster(params_of[1]) if len(params_of) > 1 else "nonprod"  # health-check sit repo:tag: env ở tham số thứ hai
+    if not status(which)["con_phut"]:
+        sys.exit("Argo PROD needs the PROD session. Sign in to PROD." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
+    py = ROOT / ".venv/bin/python"
+    py = str(py) if py.exists() else sys.executable
+    scope(which)
+    env = dict(os.environ)
+    os.chdir(ROOT)
+    os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
+
+
+def compare(env: str, repos: list[str]) -> None:
+    """Repo nào có app Argo ở env này. Màn Setup gọi, chỉ đọc. In một dòng JSON."""
+    which = to_chuc.cluster(env)
+    if not status(which)["con_phut"]:
+        print(json.dumps({"loi": "dang-nhap"}))
+        return
+    scope(which)
+    sys.path.insert(0, str(SKILLS / "argo/scripts"))
+    try:
+        import argo as A
+        name = A.app_names(env)
+        print(json.dumps({"app": {r: A.match_apps(name, env, r) for r in repos}}))
+    except (SystemExit, OSError):
+        print(json.dumps({"loi": "argo"}))
+
+
+FIELDS = ",".join("items." + t for t in ("metadata.name", "status.sync.status", "status.sync.revision", "status.sync.revisions", "status.health.status", "status.health.message",
+                                          "status.operationState.finishedAt", "status.operationState.phase", "status.operationState.operation.initiatedBy", "status.summary.images",
+                                          "spec.destination.namespace", "operation"))
+TEXT_RAW = 4000  # câu của Argo chưa che: cầu che (cau/ssh/ask.py) rồi mới cắt cho trang, nên ở đây chỉ chặn chuỗi quá dài
+
+
+def one_app(A, i: dict, repo: str) -> dict:
+    """Không ảnh nào khớp repo thì tag rỗng (giao diện ghi không rõ), không lấy ảnh đầu: ảnh đầu có thể là sidecar (FR-35)."""
+    st = i.get("status") or {}
+    image = next((x for x in (st.get("summary") or {}).get("images") or [] if repo in x), "")
+    sync, health = st.get("sync") or {}, st.get("health") or {}
+    op = st.get("operationState") or {}
+    by = (op.get("operation") or {}).get("initiatedBy") or {}
+    return {"ten": i["metadata"]["name"], "sync": sync.get("status") or "", "health": health.get("status") or "",
+            "luc": op.get("finishedAt") or "", "tag": (A.extract_image_tag(image) or "") if image else "",
+            "chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),  # FR-163, FR-164: câu health (cầu che), revision của manifest
+            "ai": str(by.get("username") or ("automated" if by.get("automated") else ""))[:80],  # FR-192: Last sync «by …»
+            "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating")}
+
+
+def revision_of(sync: dict) -> str:
+    """status.sync.revision; app nhiều nguồn thì nối các bản bằng dấu phẩy như detail()."""
+    return str(sync.get("revision") or ",".join(str(x) for x in sync.get("revisions") or []))
+
+
+def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
+    """App Argo của từng repo theo env cho tab Argo. Chỉ đọc: một lời gọi GET cho mọi env của một cụm. In một dòng JSON.
+    FR-199: mỗi cụm (NON-PROD, PROD) đọc bằng token của chính nó, trong tiến trình con riêng của cụm đó (scope), không bao giờ gửi token cụm này tới cụm kia.
+    Luật tên của skill khớp cả app cùng đuôi ở project khác. App có tag của project thì chỉ giữ các app đó; không app nào có tag
+    (tên app thật không bắt buộc chứa tag) thì giữ mọi app khớp tên, và ô có từ hai app trở lên ghi vào `trung` để giao diện nói rõ
+    là chỉ khớp theo tên, không nói đó là app của project. Env không đọc được ghi vào `khong_doc` (kèm lý do ở `ly_do`: dang-nhap, chua-dat, quyen, argo), khác với env không có app (FR-35)."""
+    import subprocess
+    groups: dict = {}
+    for e in envs:
+        groups.setdefault(to_chuc.cluster(e), []).append(e)
+    if len(groups) > 1:  # mỗi cụm một tiến trình con: token của cụm này không bao giờ nằm cạnh token của cụm kia
+        table, duplicate, unread, why, errs = {}, {}, [], {}, []
+        for which, part in groups.items():
+            try:
+                own = {k: v for k, v in os.environ.items() if k not in [var for c, var in TOKEN_VAR.items() if c != which]}  # tiến trình con của cụm này không nhận biến token của cụm kia
+                r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "app-ds", tag, ",".join(part), *repos], capture_output=True, text=True, timeout=80, env=own)
+                k = json.loads(r.stdout.strip().splitlines()[-1])
+            except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+                k = {"loi": "argo"}
+            if k.get("loi"):
+                errs.append(k["loi"])
+                unread += [e.upper() for e in part]
+                why.update({e.upper(): k["loi"] for e in part})
+                continue
+            for r_, by_env in (k.get("bang") or {}).items():
+                table.setdefault(r_, {}).update(by_env)
+            for r_, by_env in (k.get("trung") or {}).items():
+                duplicate.setdefault(r_, {}).update(by_env)
+            unread += k.get("khong_doc") or []
+            why.update(k.get("ly_do") or {})
+        if len(errs) == len(groups):
+            print(json.dumps({"loi": errs[0]}))
+            return
+        print(json.dumps({"bang": table, "trung": duplicate, "khong_doc": unread, "ly_do": why}))
+        return
+    which = next(iter(groups), "nonprod")
+    if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
+        print(json.dumps({"bang": {}, "trung": {}, "khong_doc": [e.upper() for e in envs], "ly_do": {e.upper(): "chua-dat" for e in envs}}))
+        return
+    if not status(which)["con_phut"]:
+        print(json.dumps({"loi": "dang-nhap"}))
+        return
+    scope(which)
+    sys.path.insert(0, str(SKILLS / "argo/scripts"))
+    try:
+        import argo as A
+        A.instance_for_env = lambda e, _w=which: _w
+        has = [e for e in envs if e.lower() in (*A.NONPROD_ENVS, "prod")]
+        d = A.req("GET", has[0], "/api/v1/applications?fields=" + FIELDS)[1] if has else {}
+        items = {i["metadata"]["name"]: i for i in (d or {}).get("items") or []}
+        table, duplicate = {}, {}
+        for r in repos:
+            for e in has:
+                name = A.match_apps(list(items), e, r)
+                is_match = [n for n in name if tag and tag in n] or name
+                if len(is_match) > 1 and not any(tag and tag in n for n in is_match):
+                    duplicate.setdefault(r, {})[e.upper()] = len(is_match)
+                table.setdefault(r, {})[e.upper()] = [one_app(A, items[n], r) for n in is_match]
+        print(json.dumps({"bang": table, "trung": duplicate, "khong_doc": [e.upper() for e in envs if e not in has], "ly_do": {e.upper(): "argo" for e in envs if e not in has}}))
+    except SystemExit as e:
+        print(json.dumps({"loi": {3: "dang-nhap", 4: "quyen", 6: "chua-dat"}.get(e.code, "argo")}))
+    except (OSError, KeyError, TypeError, ValueError):
+        print(json.dumps({"loi": "argo"}))
+
+
+TREE_PAR = 6  # §7 Pods trên bảng Argo: resource-tree mỗi app, tối đa 6 lời gọi song song
+POD_STATUS = {"Healthy": "Running", "Progressing": "ContainerCreating", "Degraded": "Error", "Suspended": "Suspended", "Missing": "Unknown", "Unknown": "Unknown"}
+
+
+def owner_of(n: dict, kind: str) -> str:
+    return next((str(r.get("name") or "") for r in n.get("parentRefs") or [] if isinstance(r, dict) and r.get("kind") == kind), "")
+
+
+def tree_summary(nodes: list) -> dict:
+    """FR-192, FR-193: tóm tắt resource-tree của một app cho bảng và chi tiết dòng. Chỉ tên, trạng thái, số đếm; không manifest, không value.
+    ReplicaSet đang chạy là RS có pod (nhiều nhất, rồi mới nhất); không pod nào thì RS mới nhất. Pod: status là Status Reason của Argo
+    (CrashLoopBackOff, ContainerCreating, Terminating…), không có thì suy từ health; ready là health Healthy."""
+    nodes = [n for n in nodes or [] if isinstance(n, dict)]
+    pods = []
+    for n in nodes:
+        if n.get("kind") != "Pod":
+            continue
+        info, h = info_of(n), (n.get("health") or {}).get("status") or ""
+        pods.append({"ten": str(n.get("name") or ""), "tt": str(info.get("Status Reason") or POD_STATUS.get(h, h or "Unknown"))[:60], "ready": h == "Healthy",
+                     "khoi_dong": int(re.sub(r"\D", "", info.get("Restart Count", "")) or 0), "luc": str(n.get("createdAt") or ""), "rs": owner_of(n, "ReplicaSet"), "ns": str(n.get("namespace") or "")})
+    pods.sort(key=lambda x: x["ten"])
+    rss = [n for n in nodes if n.get("kind") == "ReplicaSet"]
+    count = {}
+    for x in pods:
+        if x["rs"]:
+            count[x["rs"]] = count.get(x["rs"], 0) + 1
+    rs = max(count, key=lambda k: (count[k], next((str(n.get("createdAt") or "") for n in rss if n.get("name") == k), ""))) if count else ""
+    if not rs and rss:
+        rs = str(max(rss, key=lambda n: str(n.get("createdAt") or "")).get("name") or "")
+    dep = next((n for n in nodes if n.get("kind") == "Deployment"), {})
+    secrets = [{"ten": str(n.get("name") or ""), "es": owner_of(n, "ExternalSecret")} for n in nodes if n.get("kind") == "Secret"]
+    sec = next((x for x in secrets if x["es"]), secrets[0] if secrets else None)
+    ns = str(dep.get("namespace") or (pods[0]["ns"] if pods else "") or "")
+    return {"pods": [{k: v for k, v in x.items() if k != "ns"} for x in pods[:POD_MAX]], "rs": rs, "deploy": str(dep.get("name") or ""), "ns": ns,
+            "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]])}
+
+
+def app_table(tag: str, env: str, repos: list[str]) -> None:
+    """FR-192 GET /argo/bang: app của một env kèm tóm tắt resource-tree (pod, ReplicaSet, Secret). Chỉ đọc. In một dòng JSON.
+    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod."""
+    from concurrent.futures import ThreadPoolExecutor
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = client(env)
+            d = A.req("GET", env, "/api/v1/applications?fields=" + FIELDS)[1] or {}
+            items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
+            rows, duplicate, none = [], {}, []
+            for r in repos:
+                name = A.match_apps(list(items), env, r)
+                is_match = [n for n in name if tag and tag in n] or name
+                if len(is_match) > 1 and not any(tag and tag in n for n in is_match):
+                    duplicate[r] = len(is_match)
+                if not is_match:
+                    none.append(r)
+                rows += [{**one_app(A, items[n], r), "repo": r} for n in is_match]
+
+            def tree(row):
+                try:
+                    return row, tree_summary((A.req("GET", env, app_path(row["ten"], "/resource-tree"))[1] or {}).get("nodes") or []), ""
+                except SystemExit as e:
+                    return row, None, error_kind(e.code, "")
+                except (OSError, TypeError, ValueError, AttributeError):
+                    return row, None, "argo"
+            with ThreadPoolExecutor(TREE_PAR) as ex:
+                for row, t, bad in ex.map(tree, rows):
+                    if t:
+                        row.update(t, ns=t["ns"] or row["ns"])
+                    else:
+                        row.update(pods=[], rs="", deploy="", secret="", es="", so_secret=0, cay_loi=bad)
+        print(json.dumps({"apps": rows, "trung": duplicate, "khong": none}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
+
+
+def live_of(it: dict) -> dict:
+    """liveState của managed-resources là chuỗi JSON (có khi rỗng)."""
+    v = it.get("liveState")
+    try:
+        return json.loads(v) if isinstance(v, str) and v else v if isinstance(v, dict) else {}
+    except ValueError:
+        return {}
+
+
+def routes_view(env: str, app: str) -> None:
+    """FR-196 GET /argo/links: Service (ClusterIP, cổng, context path từ HTTPRoute) và HTTPRoute (host, path) của một app, đọc managed-resources (liveState) như
+    lệnh routes của skill. Không bịa https: scheme theo listener của Gateway mà route gắn (sectionName/port 443 là https), không biết thì http. In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = client(env)
+            items = (A.req("GET", env, app_path(app, "/managed-resources"))[1] or {}).get("items") or []
+            svcs, routes = [], []
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                obj, kind, ns = live_of(it), it.get("kind"), str(it.get("namespace") or "")
+                spec = obj.get("spec") or {}
+                if kind == "Service":
+                    svcs.append({"ten": str(it.get("name") or ""), "ns": ns, "kieu": str(spec.get("type") or "ClusterIP"),
+                                 "ports": [int(x.get("port")) for x in spec.get("ports") or [] if isinstance(x, dict) and str(x.get("port") or "").isdigit()]})
+                elif kind == "HTTPRoute":
+                    tls = any(str(r.get("sectionName") or "").lower().startswith("https") or r.get("port") == 443 for r in spec.get("parentRefs") or [] if isinstance(r, dict))
+                    for rule in spec.get("rules") or []:
+                        backs = [(b.get("namespace") or ns, b.get("name")) for b in rule.get("backendRefs") or [] if isinstance(b, dict) and (b.get("kind") or "Service") == "Service"]
+                        for m in rule.get("matches") or [{"path": {"value": "/"}}]:
+                            pref = ((m or {}).get("path") or {}).get("value") or "/"
+                            for h in spec.get("hostnames") or []:
+                                routes.append({"ten": str(it.get("name") or ""), "host": str(h), "path": str(pref), "url": f"{'https' if tls else 'http'}://{h}{pref}",
+                                               "svc": [list(b) for b in backs]})
+            out = []
+            for sv in svcs:
+                prefs = sorted({r["path"] for r in routes if [sv["ns"], sv["ten"]] in r["svc"] and r["path"] != "/"}) or [""]
+                for port in sv["ports"] or [80]:
+                    out.append({"ten": sv["ten"], "ns": sv["ns"], "kieu": sv["kieu"], "port": port, "url": f"http://{sv['ten']}.{sv['ns']}.svc.cluster.local:{port}{prefs[0].rstrip('/')}"})
+            print(json.dumps({"svc": out, "route": [{k: v for k, v in r.items() if k != "svc"} for r in routes]}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
+
+
+def detail(i: dict, cut: int = 300) -> dict:
+    """Những gì hộp Sync cần: bản Git sẽ lên, resource lệch, operation đang chạy. Chỉ tên và trạng thái, không có manifest hay value.
+    status.sync.revision là bản Git mà Argo vừa so; nhiều nguồn thì nối các bản, và không ghim bản khi sync.
+    cut: độ dài câu của Argo. Why? (FR-165) lấy dài hơn vì cầu che secret trước rồi mới cắt: cắt trước thì mẩu token bị cắt dở lọt khỏi bộ che."""
+    meta, spec, st = i.get("metadata") or {}, i.get("spec") or {}, i.get("status") or {}
+    many = spec.get("sources") or []
+    source = (many[0] if many else spec.get("source")) or {}
+    sync, op = st.get("sync") or {}, st.get("operationState") or {}
+    auto = (spec.get("syncPolicy") or {}).get("automated")
+    diff = [{"kind": r.get("kind") or "", "ten": r.get("name") or "", "ns": r.get("namespace") or "", "tt": r.get("status") or "", "bo": bool(r.get("requiresPruning"))}
+            for r in st.get("resources") or [] if r.get("status") not in ("Synced", None)]
+    failed = [{"kind": r.get("kind") or "", "ten": r.get("name") or "", "chu": (r.get("message") or "")[:200 if cut == 300 else cut]}
+              for r in (op.get("syncResult") or {}).get("resources") or [] if r.get("status") == "SyncFailed" or r.get("hookPhase") in ("Failed", "Error")]
+    return {"ten": meta.get("name") or "", "project": spec.get("project") or "", "dich": source.get("targetRevision") or "HEAD", "duong": source.get("path") or source.get("chart") or "",
+            "ban": revision_of(sync), "nhieu": bool(many), "chart": bool(source.get("chart")), "sync": sync.get("status") or "",
+            "health": (st.get("health") or {}).get("status") or "", "tu_dong": auto is not None and (auto or {}).get("enabled") is not False, "lech": diff,
+            "dang": "operation" in i or op.get("phase") in ("Running", "Terminating"),
+            "op": {"pha": op.get("phase") or "", "chu": (op.get("message") or "")[:cut], "bat_dau": op.get("startedAt") or "", "xong": op.get("finishedAt") or "", "ban": (op.get("syncResult") or {}).get("revision") or "",
+                   "ai": ((op.get("operation") or {}).get("initiatedBy") or {}).get("username") or "", "hong": failed[:20]}}
+
+
+class NotSet(SystemExit):
+    """FR-172: env thuộc cụm PROD mà Setup › General chưa có địa chỉ Argo PROD (mã 6, kiểu lỗi chua-dat). Không gọi Argo nào."""
+
+    def __init__(self, env: str = ""):
+        super().__init__(6)
+
+
+def sync_client(env: str):
+    """FR-199, FR-172: token và skill của đúng cụm của env (PROD, PREPROD theo PREPROD uses). Tiến trình chỉ mang token của cụm đó (scope).
+    Skill chọn địa chỉ, token theo instance_for_env: thay bằng cụm của Jig để PREPROD đi cụm PROD khi Setup chọn vậy."""
+    which = to_chuc.cluster(env)
+    if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
+        raise NotSet(env)
+    if not status(which)["con_phut"]:
+        raise SystemExit(3)
+    scope(which)
+    sys.path.insert(0, str(SKILLS / "argo/scripts"))
+    import argo as A
+    if env.lower() not in (*A.NONPROD_ENVS, "prod"):
+        raise ValueError("env")
+    A.instance_for_env = lambda e, _w=which: _w
+    return A
+
+
+client = sync_client  # tên chung: mọi lệnh đọc và ghi của tab Argo đi qua cụm của env
+
+
+def read_app(A, env: str, app: str, refresh: bool = False) -> dict:
+    return A.req("GET", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + ("?refresh=normal" if refresh else ""))[1] or {}
+
+
+def app_path(app: str, tail: str = "") -> str:
+    return "/api/v1/applications/" + urllib.parse.quote(app, safe="") + tail
+
+
+def revision_note(A, env: str, app: str, rev: str) -> dict:
+    """Tin commit của một revision manifest (revisions/{rev}/metadata). Lỗi của skill đi ra như SystemExit, bên gọi tự xử."""
+    m = A.req("GET", env, app_path(app, "/revisions/" + urllib.parse.quote(rev, safe="") + "/metadata"))[1] or {}
+    text = str(m.get("message") or "").strip()
+    return {"chu": text.splitlines()[0][:TEXT_RAW] if text else "", "ai": str(m.get("author") or "").split("<")[0].strip()[:80], "luc": str(m.get("date") or "")}
+
+
+def error_kind(code, err: str) -> str:
+    """Mã thoát của skill (3: phiên hết, 4: thiếu quyền RBAC) và stderr thành kiểu lỗi chung của tab Argo."""
+    return {3: "dang-nhap", 4: "quyen", 6: "chua-dat"}.get(code, "khong-app" if "HTTP 404" in err else "argo")
+
+
+def revision_view(env: str, app: str, rev: str) -> None:
+    """FR-164: tin commit và tác giả của revision manifest cho cột Commit. Chỉ đọc. In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            print(json.dumps(revision_note(A, env, app, rev)))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
+
+
+WHY_MAX = 30
+WHY_HOUR = 3600
+WHY_FIRST = {"Pod": 0, "Deployment": 1}  # resource không khoẻ: Pod và Deployment trước, còn lại giữ thứ tự của Argo
+
+
+def unhealthy(nodes: list) -> list:
+    """Node của resource-tree có health khác Healthy; node không có health (ConfigMap, Secret…) bỏ qua."""
+    bad = [n for n in nodes or [] if isinstance(n, dict) and (n.get("health") or {}).get("status") and n["health"]["status"] != "Healthy"]
+    bad.sort(key=lambda n: WHY_FIRST.get(n.get("kind"), 2))
+    return [{"kind": n.get("kind") or "", "ten": n.get("name") or "", "ns": n.get("namespace") or "", "health": n["health"]["status"],
+             "chu": str(n["health"].get("message") or "")[:TEXT_RAW]} for n in bad[:WHY_MAX]]
+
+
+def iso_time(text: str) -> float | None:
+    """Giờ Kubernetes (2026-11-30T10:00:00Z, eventTime có phần lẻ micro giây) thành epoch; không đọc được thì None."""
+    m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$", str(text or ""))
+    if not m:
+        return None
+    t = calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M:%S"))
+    z = (m[2] or "Z").replace(":", "")
+    return t if z == "Z" else t - (1 if z[0] == "+" else -1) * (int(z[1:3]) * 3600 + int(z[3:5]) * 60)
+
+
+def warnings(items: list, now: float) -> list:
+    """Event loại Warning trong 1 giờ gần nhất, mới nhất trước. Giờ lấy lastTimestamp, không có thì eventTime (event kiểu mới)."""
+    found = []
+    for e in items or []:
+        if not isinstance(e, dict) or e.get("type") != "Warning":
+            continue
+        at = e.get("lastTimestamp") or e.get("eventTime") or ""
+        t = iso_time(at)
+        if t is None or now - t > WHY_HOUR:
+            continue
+        obj = e.get("involvedObject") or e.get("regarding") or {}
+        found.append((t, {"ly_do": e.get("reason") or "", "kind": obj.get("kind") or "", "ten": obj.get("name") or "", "chu": str(e.get("message") or e.get("note") or "")[:TEXT_RAW],
+                          "so": int(e.get("count") or (e.get("series") or {}).get("count") or 1), "luc": at}))
+    found.sort(key=lambda x: x[0], reverse=True)
+    return [x for _, x in found[:WHY_MAX]]
+
+
+WHY_TEXT = {"quyen": "Your Argo account cannot read {0} of this app.", "dang-nhap": "Your Argo sign-in has ended. Sign in to Argo.", "khong-app": "Argo has no {0} for this app.",
+            "argo": "Argo did not return the {0} of this app."}
+
+
+def why_view(env: str, app: str) -> None:
+    """FR-165, ba phần đầu của Why?: lần sync cuối (detail), resource không khoẻ (resource-tree), Warning 1 giờ (events). Chỉ đọc, chỉ tên, trạng thái và câu,
+    không manifest hay value. Đọc app hỏng thì cả khung lỗi; resource-tree hay events hỏng (403…) thì chỉ phần đó ghi câu riêng, phần khác vẫn trả.
+    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            i = read_app(A, env, app)
+            k = detail(i, TEXT_RAW)
+            health = ((i.get("status") or {}).get("health") or {})
+            out = {"ten": k["ten"] or app, "env": env.upper(), "health": k["health"], "sync": k["sync"], "ban": k["ban"], "chu": str(health.get("message") or "")[:TEXT_RAW],
+                   "op": k["op"], "hong": [], "loi_hong": "", "canh": [], "loi_canh": "", "lech": k["lech"][:WHY_MAX]}  # FR-197: Out of sync (resource lệch)
+            if k["ban"] and not k["nhieu"] and not k["chart"]:
+                with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
+                    t = revision_note(A, env, app, k["ban"])
+                    out["tin"] = {"chu": t["chu"], "ai": t["ai"]}
+            out.update(pods=[], loi_pods="", secrets=[])
+            for part, path, word in (("hong", "/resource-tree", "resources"), ("canh", "/events", "events")):
+                mark = len(err.getvalue())
+                try:
+                    d = A.req("GET", env, app_path(app, path))[1] or {}
+                    if part == "hong":
+                        nodes = d.get("nodes") or []
+                        out.update(hong=unhealthy(nodes), pods=pod_rows(A, env, app, nodes), secrets=secret_rows(A, env, app, nodes))
+                    else:
+                        out["canh"] = warnings(d.get("items") or [], time.time())
+                except SystemExit as e:
+                    out["loi_" + part] = WHY_TEXT[error_kind(e.code, err.getvalue()[mark:])].format(word)
+                except (OSError, TypeError, AttributeError, ValueError):
+                    out["loi_" + part] = WHY_TEXT["argo"].format(word)
+            if out["loi_hong"]:
+                out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
+            out["quyen_xoa"] = can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig
+        print(json.dumps(out))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
+
+
+POD_MAX = 20
+
+
+def info_of(n: dict) -> dict:
+    return {str(x.get("name")): str(x.get("value") or "") for x in n.get("info") or [] if isinstance(x, dict)}
+
+
+def manifest_of(A, env: str, app: str, n: dict, kind: str) -> dict:
+    """Manifest sống của một resource, chỉ để rút tên container, số lần khởi động, khoá AWS. Không bao giờ in ra: pod có thể mang value trong env."""
+    d = A.req("GET", env, app_path(app, "/resource?" + A.resource_query(app, n, kind)))[1] or {}
+    m = d.get("manifest")
+    return json.loads(m) if isinstance(m, str) else m if isinstance(m, dict) else {}
+
+
+def pod_rows(A, env: str, app: str, nodes: list) -> list:
+    """FR-165 Pod logs: pod của app, container, số lần khởi động. Pod không khoẻ trước, rồi mới nhất trước. Đọc manifest hỏng thì vẫn có hàng, không có container."""
+    rows = []
+    for n in [n for n in nodes if isinstance(n, dict) and n.get("kind") == "Pod"][:POD_MAX]:
+        health, info, m = n.get("health") or {}, info_of(n), {}
+        with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
+            m = manifest_of(A, env, app, n, "Pod")
+        statuses = (m.get("status") or {}).get("containerStatuses") or []
+        restarts = sum(int(x.get("restartCount") or 0) for x in statuses if isinstance(x, dict)) if statuses else int(re.sub(r"\D", "", info.get("Restart Count", "")) or 0)
+        rows.append({"ten": n.get("name") or "", "ns": n.get("namespace") or "", "health": health.get("status") or "", "chu": str(health.get("message") or info.get("Status Reason") or "")[:TEXT_RAW],
+                     "khoi_dong": restarts, "luc": str((m.get("metadata") or {}).get("creationTimestamp") or n.get("createdAt") or ""),
+                     "containers": [str(c.get("name")) for c in (m.get("spec") or {}).get("containers") or [] if isinstance(c, dict) and c.get("name")],
+                     "hong": (health.get("status") or "Healthy") != "Healthy"})
+    rows.sort(key=lambda r: r["luc"], reverse=True)
+    rows.sort(key=lambda r: not r["hong"])
+    return rows
+
+
+def secret_rows(A, env: str, app: str, nodes: list) -> list:
+    """FR-166: Secret của app và ExternalSecret sinh ra nó (parentRefs). es rỗng là Secret làm tay. aws: khoá AWS Secrets Manager trong spec của ExternalSecret, không có value."""
+    es_nodes = {(n.get("namespace") or "", n.get("name") or ""): n for n in nodes if isinstance(n, dict) and n.get("kind") == "ExternalSecret"}
+    rows = []
+    for n in [n for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"]:
+        ref = next((r for r in n.get("parentRefs") or [] if isinstance(r, dict) and r.get("kind") == "ExternalSecret"), None)
+        es, aws = (ref or {}).get("name") or "", ""
+        if es:
+            with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
+                spec = manifest_of(A, env, app, es_nodes.get((ref.get("namespace") or n.get("namespace") or "", es)) or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, "ExternalSecret").get("spec") or {}
+                keys = [((x.get("extract") or {}).get("key") or "") for x in spec.get("dataFrom") or [] if isinstance(x, dict)] + [((x.get("remoteRef") or {}).get("key") or "") for x in spec.get("data") or [] if isinstance(x, dict)]
+                aws = ", ".join(dict.fromkeys(k for k in keys if k))
+        rows.append({"ten": n.get("name") or "", "ns": n.get("namespace") or "", "es": es, "aws": aws[:TEXT_RAW], "uid": n.get("uid") or ""})
+    return rows
+
+
+def can_delete(A, env: str, i: dict, app: str):
+    """FR-166: GET account/can-i/applications/delete/<project>/<app> bằng token Jig đang dùng. True, False; None khi không hỏi được."""
+    project = (i.get("spec") or {}).get("project") or ""
+    if not project:
+        return None
+    try:
+        d = A.req("GET", env, "/api/v1/account/can-i/applications/delete/" + urllib.parse.quote(project, safe="") + "/" + urllib.parse.quote(app, safe=""))[1] or {}
+    except (SystemExit, OSError, TypeError, AttributeError, ValueError):
+        return None
+    v = str(d.get("value") or "").lower()
+    return True if v == "yes" else False if v == "no" else None
+
+
+def log_stream(env: str, app: str, ns: str, pod: str, container: str, previous: bool, tail: int, follow: bool = False) -> None:
+    """FR-165: log của một container. tail=0 là cả log của lần chạy. Luồng NDJSON của Argo đọc từng dòng: mỗi dòng log in ra một mảng JSON [chữ, giờ]
+    (giờ là timeStampStr của Argo, có thể rỗng), dòng cuối là {"end": true} hay {"loi": kiểu}. Chưa che: cầu che từng dòng trước khi trả trang hay ghi tệp (AC-252).
+    FR-198 follow: Argo giữ luồng mở (follow=true) và đẩy dòng mới; mỗi dòng in ra ngay (flush) để cầu che rồi đẩy lên trang. Cầu giết tiến trình này khi trang đóng."""
+    def stop(kind: str) -> None:
+        print(json.dumps({"loi": kind}), flush=True)
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            q = {"namespace": ns, "podName": pod, "container": container, "follow": "true" if follow else "false", "previous": "true" if previous else "false", **({"tailLines": str(tail)} if tail else {})}
+            r = urllib.request.Request(A.base_url(env) + app_path(app, "/logs?" + urllib.parse.urlencode(q)), headers={"Authorization": "Bearer " + A.get_token(env)})
+            resp = urllib.request.urlopen(r, context=A._CTX, timeout=None if follow else 60)
+    except SystemExit as e:
+        return stop(error_kind(e.code, err.getvalue()))
+    except urllib.error.HTTPError as e:
+        return stop({401: "dang-nhap", 403: "quyen", 404: "khong-pod"}.get(e.code, "argo"))
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return stop("argo")
+    w = sys.stdout
+    try:
+        with resp:
+            for raw in resp:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                d = json.loads(raw)
+                if d.get("error"):
+                    code = (d["error"] or {}).get("grpc_code") or (d["error"] or {}).get("code")
+                    return stop({7: "quyen", 16: "dang-nhap", 5: "khong-pod"}.get(code, "argo"))
+                res = d.get("result") or {}
+                if res.get("content") is not None and not (res.get("last") and not res.get("content")):
+                    w.write(json.dumps([str(res["content"]), str(res.get("timeStampStr") or res.get("timeStamp") or "")[:40]]) + "\n")
+                    if follow:
+                        w.flush()
+                if res.get("last"):
+                    break
+            else:
+                if getattr(resp, "length", None):  # có Content-Length mà luồng hết sớm: đứt giữa chừng, không phải hết log
+                    return stop("argo")
+                if follow:  # FR-198: luồng follow đóng mà không có dòng cuối (pod dừng, Argo cắt kết nối): báo, không im lặng
+                    return stop("dut")
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):  # luồng đứt giữa chừng: không có dòng end, cầu coi là hỏng
+        return stop("argo")
+    print(json.dumps({"end": True}), flush=True)
+
+
+def delete_client(env: str, app: str):
+    """Skill argo của đúng cụm nonprod, chỉ nhắm đúng app của bảng Jig: skill tìm app theo tên repo, ở đây tên app là app (cầu đã chốt nó thuộc Project)."""
+    A = sync_client(env)
+    A.resolve_app = lambda e, repo: app if repo == app else A.die("unknown app")
+    return A
+
+
+def plan_names(A, env: str, app: str, kind: str) -> list:
+    """Kế hoạch của `delete --kind <kind>` không --yes (đúng ngữ nghĩa của skill): tên resource từ dòng [DELETE]."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        A._write_targets(Namespace(env=env, kind=kind, repos=[app], yes=False, names=None), "DELETE")
+    names = []
+    for line in buf.getvalue().splitlines():
+        if line.startswith("[DELETE] "):
+            part = line[len("[DELETE] "):].split("  ")
+            if len(part) >= 4 and part[-2] == kind:
+                names.append(part[-1].strip())
+    return names
+
+
+def check_names(A, env: str, app: str, kind: str, names: list) -> None:
+    """--yes --names không xoá: _write_targets của skill thoát mã 5 khi tên đã duyệt không còn."""
+    if names:
+        with contextlib.redirect_stdout(io.StringIO()):
+            A._write_targets(Namespace(env=env, kind=kind, repos=[app], yes=True, names=",".join(names)), "DELETE")
+
+
+def rs_node(A, env: str, app: str, name: str) -> dict | None:
+    """Node ReplicaSet tên `name` trong resource-tree của app (skill chỉ đọc Pod, Secret từ cây nên ReplicaSet tra ở đây). Không có thì None."""
+    nodes = (A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or []
+    return next((n for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet" and n.get("name") == name), None)
+
+
+def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
+    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
+    của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = delete_client(env, app)
+            if cmd == "xoa-xem":
+                nodes = (A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or []
+                pods = [{"ten": n.get("name") or "", "health": (n.get("health") or {}).get("status") or "", "chu": str((n.get("health") or {}).get("message") or "")[:TEXT_RAW],
+                         "ly_do": info_of(n).get("Status Reason", ""), "khoi_dong": int(re.sub(r"\D", "", info_of(n).get("Restart Count", "")) or 0), "uid": n.get("uid") or ""}
+                        for n in nodes if isinstance(n, dict) and n.get("kind") == "Pod"]
+                for x, n in zip(pods, [n for n in nodes if isinstance(n, dict) and n.get("kind") == "Pod"]):
+                    x["rs"] = owner_of(n, "ReplicaSet")
+                return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
+                                         "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
+                                         "cay": tree_summary(nodes)}))
+            yes = can_delete(A, env, read_app(A, env, app), app)
+            if cmd == "xoa-ke-hoach":
+                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
+            if cmd == "xoa-kiem":
+                for kind, names in (("Secret", rest[0]), ("Pod", rest[1])):
+                    check_names(A, env, app, kind, [x for x in names.split(",") if x])
+                if len(rest) > 2 and rest[2] and not rs_node(A, env, app, rest[2]):  # FR-195: ReplicaSet đã duyệt không còn: không xoá gì
+                    raise SystemExit(5)
+                return print(json.dumps({"ok": True, "secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
+            if cmd == "xoa" and rest[0] == "ReplicaSet" and rest[1]:  # FR-195 (Q-G1): Restart pods là xoá ReplicaSet đang chạy, Deployment dựng lại
+                if yes is not True:
+                    return print(json.dumps({"loi": "quyen"}))
+                n = rs_node(A, env, app, rest[1])
+                if not n:
+                    raise SystemExit(5)
+                A.req("DELETE", env, app_path(app, "/resource?" + A.resource_query(app, n, "ReplicaSet", force="false", orphan="false")))
+                return print(json.dumps({"ok": True}))
+            if cmd == "xoa" and rest[0] in ("Secret", "Pod") and rest[1]:
+                if yes is not True:
+                    return print(json.dumps({"loi": "quyen"}))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    A.cmd_delete(Namespace(env=env, kind=rest[0], repos=[app], yes=True, names=rest[1]))
+                return print(json.dumps({"ok": True}))
+            print(json.dumps({"loi": "argo"}))
+    except SystemExit as e:
+        print(json.dumps({"loi": "doi" if e.code == 5 else error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
+        print(json.dumps({"loi": "argo"}))
+
+
+def app_view(env: str, app: str, refresh: bool) -> None:
+    """Một app cho hộp Sync. refresh: Argo so lại với Git trước khi trả lời. In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            k = detail(read_app(A, env, app, refresh))
+            if refresh and k["ban"] and not k["nhieu"] and not k["chart"]:  # tên commit chỉ để người đọc nhận ra bản; không đọc được thì bỏ qua
+                with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError):
+                    m = A.req("GET", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + "/revisions/" + urllib.parse.quote(k["ban"], safe="") + "/metadata")[1] or {}
+                    k["tin"] = {"chu": str(m.get("message") or "").strip().splitlines()[0][:160] if m.get("message") else "", "ai": str(m.get("author") or "").split("<")[0].strip()[:80]}
+        print(json.dumps(k))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError):
+        print(json.dumps({"loi": "argo"}))
+
+
+def refusal_text(err: str) -> str:
+    """Câu Argo trả khi từ chối (HTTP 4xx): chỉ trường message, không URL."""
+    m = re.search(r'"message"\s*:\s*"((?:[^"\\]|\\.)*)"', err)
+    try:
+        return (json.loads('"' + m[1] + '"') if m else "")[:200]
+    except ValueError:
+        return ""
+
+
+def sync_app(env: str, app: str, rev: str) -> None:
+    """GHI: sync đúng một app, không prune, không force. Đọc lại ngay trước khi gửi: bản Git phải đúng bản người dùng đã xem, và không có sync nào đang chạy.
+    App một nguồn, không tự sync thì ghim đúng bản đó; app tự sync thì Argo không nhận ghim, nên chỉ chốt bằng lần đọc lại.
+    Gửi rồi mà không có câu trả lời thì là không rõ kết quả, không nói là hỏng. In một dòng JSON."""
+    err, sent = io.StringIO(), False
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            k = detail(read_app(A, env, app, True))
+            if k["dang"]:
+                return print(json.dumps({"loi": "dang-chay"}))
+            if not k["ban"] or k["ban"] != rev:
+                return print(json.dumps({"loi": "doi-ban", "ban": k["ban"]}))
+            body: dict = {"prune": False, "dryRun": False, "strategy": {"hook": {"force": False}}}
+            if not k["nhieu"] and not k["tu_dong"]:
+                body["revision"] = rev
+            sent = True
+            A.req("POST", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + "/sync", body)
+        print(json.dumps({"ok": True}))
+    except SystemExit as e:
+        t = err.getvalue()
+        kind = {3: "dang-nhap", 4: "quyen", 6: "chua-dat"}.get(e.code) or ("tu-choi" if re.search(r"HTTP 4\d\d", t) else "khong-ro" if sent else "argo")
+        print(json.dumps({"loi": kind, "chu": refusal_text(t) if kind == "tu-choi" else ""}))
+    except (OSError, KeyError, TypeError, ValueError):
+        print(json.dumps({"loi": "khong-ro" if sent else "argo"}))
+
+
+if __name__ == "__main__":
+    to_chuc.export_env()  # Argo của Setup (FR-84): skill đọc ARGO_NONPROD_URL từ biến trước devops.env; cầu nhập tệp này thì không đổi biến của cầu
+    if sys.argv[1:2] == ["chay"]:
+        run(sys.argv[2:])
+    if sys.argv[1:2] == ["doi-chieu"]:
+        compare(sys.argv[2], sys.argv[3:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["app-ds"]:
+        app_list(sys.argv[2], sys.argv[3].split(","), sys.argv[4:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["app-xem"]:
+        app_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["moi"])
+        sys.exit(0)
+    if sys.argv[1:2] == ["ban-xem"]:  # FR-164
+        revision_view(sys.argv[2], sys.argv[3], sys.argv[4])
+        sys.exit(0)
+    if sys.argv[1:2] == ["why"]:  # FR-165
+        why_view(sys.argv[2], sys.argv[3])
+        sys.exit(0)
+    if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
+        log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
+        sys.exit(0)
+    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
+        app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["links"]:  # FR-196: env app
+        routes_view(sys.argv[2], sys.argv[3])
+        sys.exit(0)
+    if sys.argv[1:2] and sys.argv[1] in ("xoa-ke-hoach", "xoa-kiem", "xoa", "xoa-xem"):  # FR-166
+        delete_job(sys.argv[1], *sys.argv[2:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["sync"]:
+        sync_app(sys.argv[2], sys.argv[3], sys.argv[4])
+        sys.exit(0)
+    print(json.dumps(status()))

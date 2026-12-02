@@ -1,0 +1,15 @@
+Warning: Permanently added '[127.0.0.1]:30241' (ED25519) to the list of known hosts.
+ok   AC-27 bấm + bảy lần: tối đa 6 tab terminal
+ok   AC-27 đóng tab đầu: năm tab còn lại vẫn đó
+ok   AC-27 tab còn lại vẫn chạy lệnh
+ok   AC-29 Set Session Timeout 8 giờ đổi mốc của Phiên srv thành 480 phút
+ok   AC-29 Phiên mở sau (srv2) và mặc định của cầu vẫn 240 phút
+ok   AC-30 dán đường dẫn tệp vào ô Go to Folder, Enter: mở tệp đó, không báo không có thư mục
+ok   AC-28 Reveal in Files (Cmd+Shift+L) đưa Explorer tới đúng thư mục của terminal
+ok   AC-28 đọc thư mục không gõ gì vào terminal (màn trước, sau như nhau)
+ok   AC-28 đọc thư mục không ghi tệp nào lên Host (nhà, thư mục làm việc)
+ok   AC-59 Option+click ở dòng khác không gửi phím mũi tên vào shell
+ok   AC-59 Option+kéo vẫn chọn được chữ
+XONG 11
+thoat=0
+rc=0

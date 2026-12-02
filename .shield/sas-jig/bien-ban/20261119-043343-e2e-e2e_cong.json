@@ -1,0 +1,18 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_cong.sh",
+ "sha_tep": "bc7b3c3f77b9b6e1cca1c6378a20e73144d436837507f02322dad7fbe5b3b300",
+ "ma_nguon": "cb69a576b9dcb626",
+ "exit": 1,
+ "hong": [],
+ "giay": 1.2,
+ "luc": "2026-11-19T04:33:43+0000",
+ "duoi": [
+  "Warning: Permanently added '[127.0.0.1]:30611' (ED25519) to the list of known hosts.",
+  "Traceback (most recent call last):",
+  "  File \"<stdin>\", line 24, in <module>",
+  "  File \"/tmp/jigR-src/devops_cau.py\", line 51, in __getattr__",
+  "    raise AttributeError(f\"module devops_cau has no attribute {name!r}\") from None",
+  "AttributeError: module devops_cau has no attribute 'ssh_phien'"
+ ]
+}

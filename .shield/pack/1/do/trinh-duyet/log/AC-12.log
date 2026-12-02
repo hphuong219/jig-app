@@ -1,0 +1,13 @@
+ok   AC-12 xung đột báo đúng Changed on the Host
+  "Lines with − are on the Host. Lines with + are your edits. From line 2.\n\n+ dong 2\n- dong hai cua host\n  dong 3\n  dong 4\n  dong 5\n+ # sửa của tôi\n- "
+ok   AC-12 thấy dòng của Host
+ok   AC-12 thấy dòng đang sửa
+ok   AC-12 hai phía có màu riêng
+ok   AC-12 xem khác biệt không làm mất chữ, chưa ghi gì
+ok   AC-12 bấm lần nữa đóng khung khác biệt
+ok   AC-12 CRLF chỉ hiện dòng khác thật "Lines with − are on the Host. Lines with + are your edits. From line 3.\n\n+ ba\n- host\n- "
+HONG AC-12 dòng dài: khung khác biệt không tràn ra ngoài tab {"phai":4563,"khung":991,"rong":4562,"cuonNgang":false}
+HONG AC-12 dòng dài: trình soạn vẫn còn chỗ để so {"x":4842.96875,"y":76.5,"width":0,"height":722.5}
+ok   AC-12 tệp mất khi xem khác biệt: có báo, chữ còn Changed on the Host
+BI-PHA 2
+rc=1 07:19:28

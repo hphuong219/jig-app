@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_to_chuc.sh
+exit 0 · 16169 ms
+--- stdout ---
+ok   AC-171 Check again: skill thật hỏi Jenkins mới, ra user thu-jenkins
+ok   AC-171 cầu: argo_view (app Mac, tab Argo) đã theo Argo mới
+ok   AC-171 không có lỗi JS trên trang
+ok   AC-171 lượt bấm Setup: mặc định, nhập sai, Check, Save, dùng ngay (e2e_to_chuc.cjs pha1)
+ok   AC-171 to-chuc.json trong thư mục thử có bốn địa chỉ đã Save, quyền 600
+ok   AC-171 cầu mở lại với JENKINS_NONPROD_URL
+ok   AC-171 biến thắng: Jenkins hiện https://127.0.0.1:8544 · set by JENKINS_NONPROD_URL
+ok   AC-171 ô Jenkins khoá, có câu giải thích
+ok   AC-171 ô khác vẫn là giá trị đã Save
+ok   AC-171 không có lỗi JS trên trang
+ok   AC-171 lượt biến môi trường: set by JENKINS_NONPROD_URL, ô khoá (e2e_to_chuc.cjs pha2)
+ok   AC-171 máy lạ (đích chuyển hướng của trang AWS) không nhận yêu cầu nào
+ok   AC-171 4 lần Check đều là GET đường đọc nhẹ, không token, không cookie
+ok   AC-171 token giả chỉ đi tới GitLab, Jenkins đã đặt ở Setup khi Setup tự kiểm token (skill thật, không mở lại app)
+ok   AC-171 ~/.config/fa-cau/to-chuc.json thật không đổi
+ảnh: url-bien-1024.png
+ảnh: url-bien-1280.png
+ảnh: url-da-dat-1024.png
+ảnh: url-da-dat-1280.png
+ảnh: url-mac-dinh-1024.png
+ảnh: url-mac-dinh-1280.png
+ảnh: url-nhap-sai-1024.png
+ảnh: url-nhap-sai-1280.png
+e2e_to_chuc: 0 HONG
+thoat=0
+✓ e2e tests/e2e_to_chuc.sh exit 0 trong 15.8s · biên bản .shield/sas-jig/bien-ban/20261119-063457-e2e-e2e_to_chuc.json
+
+--- stderr ---
+

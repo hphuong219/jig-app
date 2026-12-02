@@ -1,0 +1,15 @@
+$ node --test --test-name-pattern='^AC-2 ' tests/terminal_ime.test.cjs
+exit 0 · 67 ms
+--- stdout ---
+✔ AC-2 insertText thường để xterm lo, không gửi hai lần (1.064628ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35.006121
+
+--- stderr ---
+

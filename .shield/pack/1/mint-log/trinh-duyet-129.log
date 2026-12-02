@@ -1,0 +1,14 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-6
+exit 0 · 54337 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-129927.log
+ok   AC-6 bấm đúp × của tab đang sửa cách 0 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 150 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 300 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 500 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 xung đột: bấm đúp Overwrite cách 0 ms không ghi đè bản trên Host
+ok   AC-6 xung đột: bấm đúp Overwrite cách 200 ms không ghi đè bản trên Host
+ok   AC-6 xung đột: bấm đúp Overwrite cách 400 ms không ghi đè bản trên Host
+
+--- stderr ---
+

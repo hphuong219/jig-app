@@ -1,0 +1,23 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-48.sh
+exit 0 · 30765 ms
+--- stdout ---
+ok   AC-48 điều kiện đo: có hai tab terminal ["@0","@2"]
+  trước khi nối lại: tab2 {"duong":"/tmp/td-b"} tab1 {"duong":"/tmp/td-a"}
+ok   AC-48 tab 1 đọc ra thư mục của tab 1 {"duong":"/tmp/td-a"}
+ok   AC-48 tab 2 đọc ra thư mục của tab 2 {"duong":"/tmp/td-b"}
+  shell của tab 1 trên Host: 33
+  nối lại: {"ok":true}
+  shell theo thứ tự mở: [["46","17","/tmp/td-b"],["89","8","/tmp/td-c"]]
+ok   AC-48 điều kiện đo: shell cũ của tab 1 đã mất, shell mới của tab 1 mở sau shell của tab 2 [["46","17","/tmp/td-b"],["89","8","/tmp/td-c"]]
+  shell trên Host:
+       46 Thu Nov 19 06:15:16 2026 pts/1    -bash
+       89 Thu Nov 19 06:15:25 2026 pts/0    /bin/bash -l
+    
+  sau khi tab 1 nối lại: tab1 {"duong":"/tmp/td-c"} tab2 {"duong":"/tmp/td-b"}
+ok   AC-48 sau khi tab 1 nối lại: tab 1 đọc ra thư mục của chính nó, không nhảy sang thư mục của tab 2 {"duong":"/tmp/td-c"}
+ok   AC-48 sau khi tab 1 nối lại: tab 2 vẫn đọc ra thư mục của tab 2 {"duong":"/tmp/td-b"}
+GIU
+thoat=0
+
+--- stderr ---
+

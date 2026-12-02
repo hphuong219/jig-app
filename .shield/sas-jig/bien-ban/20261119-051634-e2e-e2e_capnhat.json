@@ -1,0 +1,26 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_capnhat.sh",
+ "sha_tep": "4562fe673619df35449a504c4b66993d7a869942483db3eed4bf73bf2bec3136",
+ "ma_nguon": "cb69a576b9dcb626",
+ "exit": 0,
+ "hong": [],
+ "giay": 39.3,
+ "luc": "2026-11-19T05:16:34+0000",
+ "duoi": [
+  "ok   AC-37 tệp nhận tay có quarantine: mở là cài và tự mở lại bản mới CHAY so=100 ban=1.0.0 THAY 200 SAN-SANG CHAY so=200 ban=2.0.0 ",
+  "ok   AC-37 chữ ký app sau cập nhật còn hợp lệ, không dính quarantine ",
+  "ok   AC-37 bản mới chạy được cầu của nó ",
+  "ok   AC-37 không còn server tạm hay thư mục tạm ",
+  "ok   AC-37 mở lại đúng bản đang dùng: báo không có bản mới KHONG-CO-BAN-MOI ",
+  "ok   AC-37 bản cũ hơn không hạ cấp được app ",
+  "ok   AC-37 dọn sạch sau khi không cài ",
+  "ok   AC-37 gói ký bằng khoá khác bị từ chối, app giữ nguyên CHAY so=100 ban=1.0.0 THAY 200 LOI 4005 ",
+  "ok   AC-37 gói bị sửa mã bên trong bị từ chối, app giữ nguyên CHAY so=100 ban=1.0.0 THAY 200 LOI 4005 ",
+  "ok   AC-37 tệp không phải gói cập nhật: báo rõ ",
+  "ok   AC-37 dọn sạch sau khi từ chối ",
+  "XANH",
+  "build/tam/Jig.app: replacing existing signature",
+  "build/tam/Jig.app: replacing existing signature"
+ ]
+}

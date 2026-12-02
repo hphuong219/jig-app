@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jig PTY spike</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #1e1e1e; }
+  #panes { display: flex; height: 100vh; gap: 4px; }
+  .pane { flex: 1 1 0; min-width: 0; padding: 4px; box-sizing: border-box; overflow: clip; }
+</style>
+</head>
+<body>
+<div id="panes"></div>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/term.js"></script>
+</body>
+</html>

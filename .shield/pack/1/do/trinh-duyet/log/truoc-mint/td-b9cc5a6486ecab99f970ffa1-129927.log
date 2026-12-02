@@ -1,0 +1,28 @@
+Warning: Permanently added '[127.0.0.1]:42129' (ED25519) to the list of known hosts.
+ok   AC-6 bấm đúp × của tab đang sửa cách 0 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 150 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 300 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 bấm đúp × của tab đang sửa cách 500 ms: tab còn, chữ còn, tệp trên Host không đổi
+ok   AC-6 xung đột: bấm đúp Overwrite cách 0 ms không ghi đè bản trên Host
+ok   AC-6 xung đột: bấm đúp Overwrite cách 200 ms không ghi đè bản trên Host
+ok   AC-6 xung đột: bấm đúp Overwrite cách 400 ms không ghi đè bản trên Host
+ok   AC-126 Get from Host có chữ chưa lưu: mở hộp thoại role=dialog aria-modal, hai nút Cancel và Discard Changes
+ok   AC-126 Discard Changes vai nguy hiểm, không chọn sẵn: con trỏ ở Cancel
+ok   AC-126 Enter trong HAI_MS không làm gì: hộp còn, chữ còn
+ok   AC-126 Enter sau HAI_MS là Cancel: hộp đóng, chữ còn
+ok   AC-126 Esc đóng hộp, chữ còn
+ok   AC-126 bấm Discard Changes ngay trong HAI_MS (như bấm đúp lọt) không bỏ chữ
+ok   AC-126 Discard Changes sau HAI_MS: tab về bản trên Host
+ok   AC-126 Overwrite khi xung đột: hộp hai nút Cancel và Overwrite, Overwrite nguy hiểm, con trỏ ở Cancel
+ok   AC-126 Enter ở hộp Overwrite là Cancel: bản trên Host giữ nguyên
+ok   AC-126 không còn chữ kiểu haiLan (Discard changes?, Click again to overwrite)
+ok   AC-12 lưu khi Host đã đổi: báo xung đột, tệp trên Host không bị ghi
+ok   AC-12 Show diff: dòng − là của Host (#cua-host), dòng + là chữ đang sửa (#cua-toi)
+ok   AC-10 tệp bị xoá: báo đã bị xoá (không phải thiếu quyền), có Recreate, chữ còn trong tab
+ok   AC-10 trong lúc đó có người tạo lại tệp: Recreate không ghi đè tệp đã có
+ok   AC-10 tệp vẫn mất: Recreate ghi lại đúng chữ đang sửa
+ok   AC-17 Host không tới được: giao diện có báo bằng lời, không có chuỗi thô của ssh hay sh
+ok   AC-17 trạng thái cầu gửi trang (/ssh/trang-thai) cho Host đó không mang chuỗi thô
+XONG 24
+thoat=0
+rc=0

@@ -1,0 +1,20 @@
+# AC-75 cd CONG=8751 2026-11-19 14:07:25 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-75 Có 2 build chờ duyệt
+ok   AC-75 Có 2 build chờ
+ok   AC-75 Nút đếm 2 build
+ok   AC-75 Hộp xác nhận nêu từng build
+ok   AC-75 Sai mã thì không build nào đi
+ok   AC-75 Jenkins nhận đúng hai lệnh proceed
+ok   AC-75 Không có Reject hàng loạt
+ok   AC-75 MR nháp không có ô tick
+ok   AC-75 Chưa tick thì không có nút duyệt nhiều
+ok   AC-75 Nút đếm đúng số đã tick
+ok   AC-75 Hộp xác nhận nêu từng MR
+ok   AC-75 Sai mã thì không MR nào đi
+ok   AC-75 Mỗi MR một lệnh kèm đúng sha
+ok   AC-75 MR trượt chỉ riêng nó, báo kết quả từng cái
+ok   AC-75 Xong thì hết tick
+ok   AC-75 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 0

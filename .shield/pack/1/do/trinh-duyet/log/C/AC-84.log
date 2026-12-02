@@ -1,0 +1,10 @@
+# AC-84 ssh CONG=8751 2026-11-19 14:08:55 ma=a7765df344c5
+ok   AC-84 Shift+Enter gửi ESC + CR, không gửi CR trần
+ok   AC-84 Shift+Enter không chạy lệnh (chưa có dòng AC84-42)
+ok   AC-84 Enter thường gửi đúng một CR
+ok   AC-84 Enter thường chạy lệnh nhiều dòng (có dòng AC84-42)
+ok   AC-84 Shift+Enter lúc đang ghép chữ không gửi ESC+CR
+ok   AC-84 không có lỗi JS trên trang
+GIU 6
+thoat=0
+# ket-luan 0

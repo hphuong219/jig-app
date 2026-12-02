@@ -1,0 +1,21 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-61.sh
+exit 0 · 17840 ms
+--- stdout ---
+  /sm/sso: {"profile":[{"profile":"cua-toi","account":"111111111111","ok":false}],"phien":["khac"]}
+ok   AC-61 shell: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 jenkins: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 secret: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 cai-dat: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 api: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 ssh: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 sso: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 trangThai: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 /bang: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 /cho-duyet: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 /mr: không có hướng dẫn tiếng Việt cho agent, khối =====, STATUS=, lệnh python3 ~/cfm-devops-console hay đường skill không có
+ok   AC-61 máy mới: danh sách profile của Secret không có dòng rác (chỉ profile thật hoặc rỗng)
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12: 36509 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+
+--- stderr ---
+

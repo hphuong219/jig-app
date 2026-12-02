@@ -1,0 +1,12 @@
+ok   AC-29 đổi mốc áp dụng cho Phiên đang chọn {"url":"http://127.0.0.1:8314/8HZHiBKi_8VvH_jeaRfwijJqI10V5qHc/","con_phut":479,"han_phut":480,"tabs":[{"id":"
+ok   AC-29 Phiên khác đang mở giữ 4 giờ 240
+ok   AC-29 mặc định của cầu giữ 4 giờ 240
+ok   AC-29 báo mốc mới This Session now ends in 8 h 0 min.
+ok   AC-29 Phiên mở sau dùng mặc định 4 giờ 240
+ok   AC-29 Ngắt rồi mở lại đúng Host đó về 4 giờ 240
+ok   AC-29 đổi được xuống 15 phút 15
+ok   AC-29 còn dưới 30 phút: báo và cho gia hạn Add 15 min
+ok   AC-29 gia hạn dùng mốc của Phiên này
+ok   AC-29 mốc quá 24 giờ bị từ chối, giữ nguyên Enter a number of hours from 0.25 to 24.
+GIU
+rc=0 07:41:07

@@ -1,0 +1,116 @@
+.bk{display:flex;flex-direction:column;gap:var(--k-2);padding:var(--k-3) 0;border-bottom:1px solid var(--line)}.bk:last-child{border-bottom:0}.bk>.hang{gap:var(--k-3)}
+.bk-st{display:flex;flex-wrap:wrap;gap:var(--k-1)}.bk-s{padding:1px var(--k-2);border-radius:var(--r-1);font-size:var(--co-nho);background:var(--hover);color:var(--muted);border:1px solid var(--line)}
+.bk-s.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}.bk-s.nang{background:var(--nang-soft);color:var(--nang);border-color:transparent;font-weight:600}
+.bk-s.vua{color:var(--vua);border-style:dashed}.bk-s.dang{color:var(--accent-ink);border-color:var(--accent);animation:bk-nhay 1.6s ease-in-out infinite}@keyframes bk-nhay{50%{opacity:.55}}
+.bk-vs h3{margin:0 0 var(--k-1);font-size:var(--co-phu);color:var(--nang)}.bk-vs pre{max-height:320px;overflow:auto;margin:0 0 var(--k-2);font-size:12px;white-space:pre-wrap;word-break:break-word}.bk-vs-nut{gap:var(--k-2);flex-wrap:wrap}.bk-vs mark{background:var(--nang-soft);color:var(--nang)}
+dialog.bx{width:min(900px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:var(--k-4);border:1px solid var(--line-strong);border-radius:var(--r-3);background:var(--surface);color:var(--ink);box-shadow:var(--bong-2)}dialog.bx::backdrop{background:var(--ink);opacity:.25}
+@media (prefers-reduced-motion:reduce){.bk-s.dang{animation:none}}
+/* FR-121: Select all you can approve */
+.chon-het{display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-3) var(--k-5);margin:var(--k-3) 0;padding-left:var(--k-4)}.chon-het input{width:auto;margin:0}.chon-het[hidden]{display:none}.chon-het label{display:inline-flex;flex-direction:row;align-items:center;margin:0;gap:var(--k-3);font-weight:500;cursor:pointer}
+
+.ct-ds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-1)}.ct-dong{display:flex;align-items:center;gap:var(--k-2) var(--k-4);flex-wrap:wrap;min-height:36px;padding:var(--k-1) var(--k-2) var(--k-1) var(--k-4);border:1px solid var(--line);border-radius:6px}.ct-dong:hover{border-color:var(--accent)}.ct-muc{margin-left:auto}.ct-loai{min-width:44px;text-align:center}.ct-ten{flex:1 1 220px;min-width:0}
+.td{margin:var(--k-2) 0}.td-chu{font-weight:600}.td-ds{margin:var(--k-1) 0;padding-left:var(--k-4);max-height:200px;overflow:auto}.td-ds code{font:var(--co-nho) var(--mono);margin-right:var(--k-1)}.td-nguon{margin:var(--k-1) 0 0}.td summary{cursor:pointer}
+/* Prototype 20/11: env chip by risk, PROD band in write boxes, request status, batch result lines */
+.ct-env{padding:1px var(--k-3);border-radius:999px;font:var(--co-nho)/1.4 var(--mono);background:var(--hover);color:var(--ink)}
+#ct-rong.tt-rong{padding:var(--k-6);border:1px dashed var(--line-strong);border-radius:var(--r-3);font-size:var(--co-than);text-align:center}.ct-env.cao{background:var(--vua-soft);color:var(--vua)}.ct-env.prod{background:var(--nang);color:var(--on-nang);font-weight:600}
+.ct-bad{color:var(--nang);font-weight:600}.ct-yc{color:var(--vua)}.sec-ok{color:var(--ok)}
+.dai-prod{margin:calc(-1 * var(--k-4)) calc(-1 * var(--k-5)) 0;padding:var(--k-2) var(--k-5);border-radius:var(--r-3) var(--r-3) 0 0;background:var(--nang);color:var(--on-nang);font-weight:600;font-size:var(--co-phu)}
+.kq-lo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-1)}.kq-lo li{display:flex;flex-wrap:wrap;gap:var(--k-3);align-items:baseline}.kq-ok{color:var(--ok);font-weight:600}.kq-sai{color:var(--nang);font-weight:600}
+/* FR-127 Argo: Sync… của app đã Synced chỉ hiện khi chuột hay con trỏ bàn phím ở hàng đó, để bảng không đầy nút. L-27 (1.21, Phương chốt 27/11): ở màn gộp Sync… cỡ nút thường như prototype (cao 32, chữ 14); một Project giữ kiểu gọn của 1.17 */
+.ar-phu{opacity:0}#ar-ds .j-nut{height:24px;padding:0 var(--k-3);font-size:var(--co-phu)}#ar-ds .j-nut.ar-gop{height:var(--cao-nut);padding:0 var(--k-5);font-size:var(--co-than)}#ar-kq h3{margin:0}#ar-kq p{margin:var(--k-2) 0 0}tr:hover .ar-phu,tr:focus-within .ar-phu{opacity:1}.ar-lech{margin:var(--k-2) 0;padding-left:var(--k-6);max-height:200px;overflow:auto}.ar-lech[hidden]{display:none}
+/* FR-136: dòng Project ở đầu hộp xác nhận, đứng trên dải PROD */
+.hop-da{margin:0}.hop-da+.dai-prod{margin-top:0;border-radius:0}
+/* FR-159 đến FR-162: Latest builds theo một env */
+.env-o{display:inline-block;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--bg);font:700 var(--co-nho)/20px var(--mono)}
+.tom{display:inline-flex;gap:var(--k-2);flex-wrap:wrap}.tom .chip{padding:0 8px;border-radius:999px;background:var(--code);color:var(--muted);font:var(--co-nho)/22px var(--font-than)}
+.tom .chip b{margin-right:2px}.tom .chip.tin{background:var(--accent-soft);color:var(--accent-ink)}.tom .chip.nang{background:var(--nang-soft);color:var(--nang)}.tom .chip.ok{background:var(--ok-soft);color:var(--ok)}
+.song{display:inline-flex;align-items:center;gap:var(--k-3);color:var(--muted);font-size:var(--co-phu);white-space:nowrap}
+.dong-ho{position:relative;flex:none;width:16px;height:16px}.dong-ho svg{position:absolute;inset:0;width:16px;height:16px;transform:rotate(-90deg)}
+.dong-ho circle{fill:none;stroke-width:2}.dong-ho .nen{stroke:var(--line)}.dong-ho .con{stroke:var(--faint);stroke-dasharray:37.7;transition:stroke-dashoffset 1s linear}.song.dang .dong-ho .con{stroke:var(--accent)}
+.dem-nut{display:inline-block;min-width:18px;margin-right:var(--k-3);padding:0 4px;border-radius:4px;background:var(--code);color:var(--muted);font:600 var(--co-nho)/18px var(--mono);text-align:center}
+.con-chu{color:var(--muted);font-size:var(--co-phu)}
+.j-bang.ds td{padding-top:6px;padding-bottom:6px}
+.j-bang th.sx{padding:0}.j-bang th .sx-n{display:inline-flex;align-items:center;gap:var(--k-2);height:30px;padding:0 var(--k-4);background:none;border:0;border-radius:var(--r-1);color:inherit;font:inherit;cursor:pointer}
+.j-bang th .sx-n:hover{color:var(--ink);background:var(--hover)}.j-bang th[aria-sort] .sx-n{color:var(--ink)}.mui{display:inline-block;width:10px;color:var(--accent-ink)}
+.j-bang.ds tbody tr.moi td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.repo{font-weight:600;white-space:nowrap}
+.tag-moi{display:inline-block;margin-left:var(--k-3);padding:0 5px;border-radius:4px;background:var(--accent);color:var(--on-accent);font:600 var(--co-nho)/18px var(--font-than);vertical-align:1px}
+.kq-o{display:inline-flex;align-items:center;gap:var(--k-3)}
+.quay{width:12px;height:12px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:jk-quay .9s linear infinite}@keyframes jk-quay{to{transform:rotate(360deg)}}
+.tien{position:relative;width:120px;height:4px;margin-top:5px;border-radius:2px;background:var(--line);overflow:hidden}.tien i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:2px}.tien.qua i{background:var(--vua)}
+.luc{white-space:nowrap}.luc small{display:block;color:var(--muted);font:var(--co-nho)/1.3 var(--mono)}
+.ai{display:inline-flex;align-items:center;gap:var(--k-3);white-space:nowrap}.ai .may-chu{color:var(--muted)}
+.av{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--ws-7);color:var(--on-ws);font:700 var(--co-nho)/1 var(--font-than)}
+.av.may{background:var(--code);color:var(--muted);border:1px solid var(--line-strong)}
+.ban{display:inline-block;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent-ink);font:600 var(--co-nho)/18px var(--font-than)}
+.cuoi td{color:var(--muted)}
+.kq .dau{display:inline-flex;margin-right:4px;vertical-align:-1px}.kq .dau svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.kq .dau path{stroke-dasharray:16;stroke-dashoffset:0;animation:jk-ve calc(var(--tg-cham) * 1.8) var(--em-vao) var(--tg-vua) backwards}@keyframes jk-ve{from{stroke-dashoffset:16}}
+.jk-sang-ok>td{background:var(--ok-soft)}.jk-sang-nang>td{background:var(--nang-soft)}
+.an-di{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.quay{animation:none}.dong-ho .con{transition:none}}
+/* FR-163 đến FR-165: Argo theo một env (bảng #ar-bang-mot), cột Commit, ngăn Why? (#ar-vs). Theo prototype 27/11, chỉ dùng token */
+.tom .chip.vua{background:var(--vua-soft);color:var(--vua)}
+.am-bang td{vertical-align:top}.am-bang .cot-nut{width:1%;white-space:nowrap}
+.am-suc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.am-app{color:var(--muted);font:var(--co-nho)/1.3 var(--mono);text-decoration:none;white-space:nowrap}.am-app:hover{color:var(--accent-ink);text-decoration:underline}
+.am-trung{color:var(--vua);font-size:var(--co-nho)}
+.am-cau{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--co-nho);line-height:1.35}
+.am-mo{color:var(--muted);font:var(--co-nho)/1.4 var(--mono)}.am-khong{cursor:help;text-decoration:underline dotted}
+.am-tag{font:var(--co-phu)/1.3 var(--mono);white-space:nowrap}
+.am-cm-o{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.am-d1{display:flex;align-items:center;gap:var(--k-3);min-width:0;max-width:100%}
+.am-sha{flex:none;color:var(--accent-ink);font:var(--co-phu)/1.3 var(--mono);text-decoration:none;white-space:nowrap}a.am-sha:hover{text-decoration:underline}
+.am-tieu{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--co-phu)}
+.am-rev{color:var(--muted);font:var(--co-nho)/1.3 var(--mono);white-space:nowrap}
+.am-cho{color:var(--faint);font:var(--co-phu)/1.3 var(--mono)}
+.am-cu{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:1px 6px;border-radius:4px;background:var(--vua-soft);color:var(--vua);font:500 var(--co-nho)/1.4 var(--font-than);white-space:nowrap;text-decoration:none}.am-cu:hover{text-decoration:underline}
+.am-nut{display:flex;gap:var(--k-3);justify-content:flex-end}
+.am-chan{margin-top:var(--k-3)}#ar-mot-rong.j-rong strong{display:block;margin-bottom:var(--k-2);color:var(--ink);font-size:var(--co-than)}
+.am-che{position:fixed;inset:0;z-index:40;background:var(--ink);opacity:.16}
+.am-ngan{position:fixed;top:0;right:0;bottom:0;z-index:41;display:flex;flex-direction:column;width:min(720px,94vw);background:var(--surface);color:var(--ink);border-left:1px solid var(--line-strong);box-shadow:var(--bong-3);animation:am-vao 200ms ease-out}
+@keyframes am-vao{from{transform:translateX(16px);opacity:0}}
+.am-ngan-dau{display:flex;flex-direction:column;gap:var(--k-3);padding:var(--k-5) var(--k-6) var(--k-4);border-bottom:1px solid var(--line)}
+.am-ngan-dau .hang{flex-wrap:nowrap}.am-ngan-dau h2{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 var(--co-than)/1.3 var(--mono)}
+.am-ngan-than{flex:1;min-height:0;overflow:auto;padding:var(--k-5) var(--k-6) var(--k-6);display:flex;flex-direction:column;gap:var(--k-6)}
+.am-phan{display:flex;flex-direction:column;gap:var(--k-4)}.am-phan-dau{display:flex;align-items:baseline;gap:var(--k-4)}.am-phan-dau h3{margin:0;font-size:var(--co-than)}.am-phan-dau .am-so{margin-left:auto}
+.am-kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--k-2) var(--k-5);margin:0;font-size:var(--co-phu)}.am-kv dt{color:var(--muted)}.am-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.am-ds{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden}
+.am-ds>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--k-2) var(--k-4);align-items:start;padding:var(--k-4) var(--k-5);border-top:1px solid var(--line);font-size:var(--co-phu)}
+.am-ds>div:first-child{border-top:0}.am-ds .loai{color:var(--muted);font:var(--co-nho)/1.6 var(--mono)}.am-ds .ten{font-family:var(--mono);overflow-wrap:anywhere}.am-ds .cau{grid-column:2/4;color:var(--muted);overflow-wrap:anywhere}.am-ds .cau:empty{display:none}
+.am-lan{font:600 var(--co-nho)/1.6 var(--mono);color:var(--nang);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.am-ngan{animation:none}}
+.am-vs-chu{margin:0;color:var(--ink);font-size:var(--co-phu);overflow-wrap:anywhere}
+/* Jig 1.21.3: Pod logs (#ar-vs-log) và Actions (#ar-vs-hd) trong ngăn Why?, thông báo nổi #ar-toast. Theo prototype 27/11, chỉ dùng token */
+.am-hl{display:inline-flex;align-items:center;gap:var(--k-3);flex-wrap:wrap;justify-content:flex-end}
+.am-xoa-pod,.am-log-thanh .j-nut{height:28px;padding:0 var(--k-4);font-size:var(--co-phu)}
+.am-log-thanh{display:flex;align-items:center;gap:var(--k-3);flex-wrap:wrap}.am-log-thanh select.j-o{width:auto;min-width:150px;max-width:280px;height:28px;font-size:var(--co-phu)}
+.am-log-thanh .am-log-loc{width:170px;height:28px;font-size:var(--co-phu)}.am-log-thanh .j-nut[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+.am-log{margin:0;max-height:420px;overflow:auto;padding:var(--k-3) 0;border-radius:var(--r-3);background:var(--code);color:var(--ink);font:var(--co-phu)/1.6 var(--mono)}
+.am-log .l{display:grid;grid-template-columns:56px minmax(0,1fr);padding-right:var(--k-5);white-space:pre}.am-log.boc .l{white-space:pre-wrap;overflow-wrap:anywhere}
+.am-log .am-khoi{content-visibility:auto;contain-intrinsic-size:auto 20000px}
+.am-log .so{padding-right:var(--k-4);text-align:right;color:var(--faint);user-select:none}
+.am-log .l.err{background:var(--nang-soft)}.am-log .l.err .c{color:var(--nang)}.am-log .l.warn{background:var(--vua-soft)}.am-log .l.warn .c{color:var(--vua)}
+.am-log-cho{padding:0 var(--k-5);color:var(--muted)}
+.am-an{padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent-ink);font-size:var(--co-nho)}
+.am-log-chan{display:flex;flex-wrap:wrap;gap:var(--k-2) var(--k-4);color:var(--muted);font-size:var(--co-nho)}.am-log-chan>span+span::before{content:"·";margin-right:var(--k-4)}
+.am-ds.am-hd-ds>div.am-hd-dong{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--k-5)}.am-hd-dong b{display:block;font-size:var(--co-than);font-weight:600}.am-hd-dong p{margin:2px 0 0}.am-hd-dong .j-nut{min-width:150px}
+.am-hd-ly{margin-top:var(--k-3)}.am-day{color:var(--ink)}
+.am-hd-hoi{display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-5);border:1px solid var(--line-strong);border-radius:var(--r-3);background:var(--surface-2)}
+.am-hd-hoi h4{margin:0;font:600 var(--co-than)/1.3 var(--font-than)}.am-hd-hoi .nhap{display:flex;gap:var(--k-4);align-items:flex-end;flex-wrap:wrap}
+.am-hd-hoi label{display:flex;flex-direction:column;gap:var(--k-2);color:var(--muted);font-size:var(--co-nho)}.am-hd-hoi label .j-o{width:180px}
+.am-ke{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:var(--k-3);font-size:var(--co-phu);overflow-wrap:anywhere}
+.am-buoc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-3)}
+.am-buoc li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:var(--k-3);align-items:start;font-size:var(--co-phu)}
+.am-buoc .am-ic{display:grid;place-items:center;width:18px;height:18px;font-weight:700}.am-buoc .am-ic .quay{width:12px;height:12px}
+.am-buoc .am-buoc-chu{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.am-buoc small{color:var(--muted);font-size:var(--co-nho)}
+.am-buoc .am-giay{color:var(--muted);font:var(--co-nho)/1.6 var(--mono)}
+.am-buoc li.tt-cho,.am-buoc li.tt-bo{color:var(--faint)}.am-buoc li.tt-cho .am-ic::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line-strong)}
+.am-buoc li.tt-xong .am-ic{color:var(--ok)}.am-buoc li.tt-loi .am-ic,.am-buoc li.tt-loi{color:var(--nang)}.am-buoc li.tt-bo .am-buoc-chu>span{text-decoration:line-through}
+.am-nguyen b{display:block}.am-nguyen code{display:block;margin:var(--k-2) 0;padding:var(--k-2) var(--k-3);border-radius:var(--r-1);background:var(--surface);font:var(--co-nho)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.am-nguyen p{margin:0}
+.am-toast{position:fixed;right:var(--k-6);bottom:var(--k-6);z-index:60;display:flex;flex-direction:column;gap:var(--k-3);width:min(360px,calc(100vw - 48px));padding:var(--k-5);background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-left:3px solid var(--ok);border-radius:var(--r-4);box-shadow:var(--bong-3);animation:am-vao 200ms ease-out}
+.am-toast.nang{border-left-color:var(--nang)}.am-toast p{margin:0;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.am-toast{animation:none}.am-buoc .quay{animation:none}}
+/* 1.21.4, PRD §6: phím của bảng một env (#bang-mot, #ar-bang-mot). Hàng đang có con trỏ bàn phím hiện rõ; dòng gợi ý phím dưới bảng như prototype */
+.j-bang.ds tbody tr[tabindex]:focus{outline:none}.j-bang.ds tbody tr[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.j-bang.ds tbody tr[tabindex]:focus-visible td{background:var(--hover)}
+.am-chan-hang{margin-top:var(--k-3);gap:var(--k-4)}.am-chan-hang>.goi{margin:0;flex:1 1 320px}.am-chan-hang>.j-phim{flex:none}

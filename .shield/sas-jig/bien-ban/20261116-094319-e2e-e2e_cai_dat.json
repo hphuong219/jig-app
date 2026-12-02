@@ -1,0 +1,13 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_cai_dat.sh",
+ "sha_tep": "cbf01375fd3246c503eaaf286ed5dd11f14ff1d099d7d769beb51385610c7b77",
+ "ma_nguon": "0c67674b07c89b37",
+ "exit": 3,
+ "hong": [],
+ "giay": 0.3,
+ "luc": "2026-11-16T09:43:19+0000",
+ "duoi": [
+  "Chưa dựng bản có skill: /Users/phuong/cfm-devops-console/build/Jig.app/Contents/Resources/cau"
+ ]
+}

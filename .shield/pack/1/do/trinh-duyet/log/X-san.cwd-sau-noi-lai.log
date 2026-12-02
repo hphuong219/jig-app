@@ -1,0 +1,5 @@
+ok   X-san.cwd-sau-noi-lai điều kiện đo: tab 1 đứt riêng
+  tab 1 ở /var, Cây tệp: /etc, báo: 
+HONG X-san.cwd-sau-noi-lai Cây tệp tới đúng /var hoặc báo không đọc được, không được nhảy sang thư mục của tab khác /etc
+BI-PHA 1
+rc=1 07:38:49

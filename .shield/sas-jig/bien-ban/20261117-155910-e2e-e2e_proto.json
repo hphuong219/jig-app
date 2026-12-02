@@ -1,0 +1,37 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_proto.sh",
+ "sha_tep": "c42f93d15e2e4b5230819b6a5ab55e13bfe50bd81811c5cbed31381a994ca46c",
+ "ma_nguon": "e5e1636f80a48559",
+ "exit": 1,
+ "hong": [
+  "HONG AC-160 tab terminal ở panel cao 30, nút + 28 ",
+  "HONG 1"
+ ],
+ "giay": 17.1,
+ "luc": "2026-11-17T15:59:10+0000",
+ "duoi": [
+  "ok   AC-160 màn rỗng: câu giải thích cỡ thân 14 px, đường dẫn mã không nền ",
+  "ok   AC-160 màn rỗng: Host không chạy gì chấm --faint ",
+  "ok   AC-160 màn rỗng: ô tìm lề 12, bo 8 ",
+  "ok   AC-160 thanh hoạt động: ô 40 px, nền --select, chữ --accent-ink ",
+  "ok   AC-160 thanh hoạt động: huy hiệu số tròn nền --ok chữ --on-ok ",
+  "ok   AC-160 Explorer: đầu cao 40, breadcrumb cao 30, cây cách breadcrumb 8 ",
+  "ok   AC-160 breadcrumb: đoạn cuối đủ chữ, không co ",
+  "ok   AC-160 hàng thư mục: mũi, biểu tượng viền màu --accent, tên không đuôi / ",
+  "ok   AC-160 hàng tệp: chỗ mũi để trống, tên thẳng cột với thư mục ",
+  "ok   AC-160 bấm thư mục: mở ra, mũi xoay, cấp trong thụt 16 px ",
+  "ok   AC-160 hàng tệp đang mở nền --select ",
+  "ok   AC-160 tab tệp: biểu tượng tệp trước tên, chữ 400 ",
+  "ok   AC-160 tab tệp: × ẩn ở tab không chọn, hiện ở tab đang chọn ",
+  "ok   AC-160 hàng đường dẫn: chữ 12.5 px, lề trái 16 ",
+  "ok   AC-160 hàng đường dẫn: cỡ tệp dạt phải, đường dẫn giãn tới sát nó 1130 1142",
+  "ok   AC-160 chưa lưu: tab mang lớp doi, chấm 8 px ở chỗ ×, tên không có ● ",
+  "ok   AC-160 chưa lưu: chấm --vua cạnh tệp trên cây, đọc được ",
+  "ok   AC-160 Discard: tab đóng, chấm trên cây mất ",
+  "ok   AC-160 terminal lề trong 12/16 px ",
+  "HONG AC-160 tab terminal ở panel cao 30, nút + 28 ",
+  "ok   AC-160 không có lỗi JS ",
+  "HONG 1"
+ ]
+}

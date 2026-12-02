@@ -1,0 +1,25 @@
+$ node --test --test-name-pattern='^AC-20 ' tests/phim.test.cjs
+exit 0 · 80 ms
+--- stdout ---
+✔ AC-20 cmd+shift+p thuộc về app (2.746727ms)
+✔ AC-20 cmd+o thuộc về app (0.619212ms)
+✔ AC-20 cmd+b thuộc về app (0.491443ms)
+✔ AC-20 cmd+j thuộc về app (0.480224ms)
+✔ AC-20 cmd+1 thuộc về app (0.496497ms)
+✔ AC-20 cmd+3 thuộc về app (0.449384ms)
+✔ AC-20 cmd+w thuộc về app (0.45281ms)
+✔ AC-20 cmd+shift+e thuộc về app (0.479458ms)
+✔ AC-20 ctrl+tab thuộc về app (0.500562ms)
+✔ AC-20 ctrl+shift+tab thuộc về app (1.135549ms)
+✔ AC-20 chuỗi Cmd+K Cmd+S mở bảng phím, Cmd+S lẻ thì không (0.647456ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48.601809
+
+--- stderr ---
+

@@ -1,0 +1,8 @@
+Warning: Permanently added '[127.0.0.1]:34410' (ED25519) to the list of known hosts.
+ok   AC-24 20501 tệp (trần 20000): danh sách Cmd+P báo bị cắt (Too many results / Showing the first …)
+ok   AC-24 vẫn giữ phần đã có: có kết quả hiện ra
+ok   AC-25 đóng bảng khi đang tìm (huỷ): không còn tiến trình tìm trên Host sau 3 s
+ok   AC-25 hết giờ: không còn tiến trình tìm trên Host
+XONG 4
+thoat=0
+rc=0

@@ -1,0 +1,21 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_unicode_mac.sh",
+ "sha_tep": "6f13dc31e37e1304276e422e922e589f6e30e6f63ada78af131977807cb4a31b",
+ "ma_nguon": "c22ba69bb6eaebd1",
+ "exit": 0,
+ "hong": [],
+ "giay": 12.7,
+ "luc": "2026-11-24T05:59:22+0000",
+ "duoi": [
+  "ok   AC-192 xterm dùng bảng Unicode 11",
+  "ok   AC-192 dòng AB✅①漢: con trỏ ở xterm trùng tmux xterm=31 tmux=31",
+  "ok   AC-192 bảng khung: ký tự │ cuối của ba dòng (có ✅, ①, CJK) cùng một cột cột=13,13,13",
+  "ok   AC-192 ô nhớ của xterm: ✅ và chữ CJK rộng 2, ① rộng 1 như tmux 2,2,1",
+  "ok   AC-192 dòng có ✅ đọc nguyên chữ, không vỡ rời rạc",
+  "man [\"\",\"┌────────────┐\",\"│✅ab①漢cd   │\",\"│xxxxxxxxxxxx│\",\"│漢字漢字ghij│\",\"└────────────┘\",\"phuong@Phuongs-MacBook-Pro ~ % \",\"\"]",
+  "anh /Users/phuong/jig-anh/AC-192/bang-emoji.png [2560,1600]",
+  "XANH AC-192 e2e: 5 ok",
+  "thoat=0"
+ ]
+}

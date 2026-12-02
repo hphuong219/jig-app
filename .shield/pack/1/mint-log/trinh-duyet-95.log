@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_ime_ngoai_mac.sh
+exit 0 · 211211 ms
+--- stdout ---
+ok   AC-130 Tab tệp, GoTiengViet keyCode 0, 1.5ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode 0, 10ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode 0, chậm 40ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode phím vừa bấm, dồn 0ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode phím vừa bấm, lượt: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode phím vừa bấm, 1.5ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode phím vừa bấm, 10ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet keyCode phím vừa bấm, chậm 40ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật lọt qua, dồn 0ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật lọt qua, lượt: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật lọt qua, 1.5ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật lọt qua, 10ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật lọt qua, chậm 40ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet từng chữ, keyCode phím vừa bấm, dồn 0ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet từng chữ, keyCode phím vừa bấm, lượt: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet từng chữ, keyCode phím vừa bấm, 1.5ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet từng chữ, keyCode phím vừa bấm, 10ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet từng chữ, keyCode phím vừa bấm, chậm 40ms: ra "tiếng Việt" "tiếng Việt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật xen giữa loạt, dồn 0ms: ra "ti ếngVixệt" "ti ếngVixệt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật xen giữa loạt, lượt: ra "ti ếngVixệt" "ti ếngVixệt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật xen giữa loạt, 1.5ms: ra "ti ếngVixệt" "ti ếngVixệt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật xen giữa loạt, 10ms: ra "ti ếngVixệt" "ti ếngVixệt"
+ok   AC-130 Tab tệp, GoTiengViet phím thật xen giữa loạt, chậm 40ms: ra "ti ếngVixệt" "ti ếngVixệt"
+GIU
+thoat=0
+✓ e2e tests/e2e_ime_ngoai_mac.sh exit 0 trong 210.9s · biên bản .shield/sas-jig/bien-ban/20261119-063325-e2e-e2e_ime_ngoai_mac.json
+
+--- stderr ---
+

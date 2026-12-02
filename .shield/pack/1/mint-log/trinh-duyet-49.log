@@ -1,0 +1,41 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-5.sh
+exit 0 · 32307 ms
+--- stdout ---
+ok   AC-5 bấm Host srv ở bộ chọn Host (lần 0) rồi gõ ngay: chữ tới terminal srv, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv: focus ở ô nhập xterm của srv xterm-helper-textarea|true
+ok   AC-5 bấm Host srv2 ở bộ chọn Host (lần 0) rồi gõ ngay: chữ tới terminal srv2, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv2: focus ở ô nhập xterm của srv2 xterm-helper-textarea|true
+ok   AC-5 bấm Host srv ở bộ chọn Host (lần 1) rồi gõ ngay: chữ tới terminal srv, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv: focus ở ô nhập xterm của srv xterm-helper-textarea|true
+ok   AC-5 bấm Host srv2 ở bộ chọn Host (lần 1) rồi gõ ngay: chữ tới terminal srv2, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv2: focus ở ô nhập xterm của srv2 xterm-helper-textarea|true
+ok   AC-5 bấm Host srv ở bộ chọn Host (lần 2) rồi gõ ngay: chữ tới terminal srv, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv: focus ở ô nhập xterm của srv xterm-helper-textarea|true
+ok   AC-5 bấm Host srv2 ở bộ chọn Host (lần 2) rồi gõ ngay: chữ tới terminal srv2, đủ chữ đầu xterm-helper-textarea|true
+ok   AC-5 sau khi bấm srv2: focus ở ô nhập xterm của srv2 xterm-helper-textarea|true
+GIU
+thoat=0
+== AC-5 [e2e] rc=0
+ok   AC-5 [ttyd] bấm Host srv (lần 0) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-5 [ttyd] focus ở ô nhập xterm của srv xterm-helper-textarea|true
+ok   AC-5 [ttyd] bấm Host srv2 (lần 0) rồi gõ ngay: chữ tới terminal srv2 xterm-helper-textarea|true
+ok   AC-5 [ttyd] focus ở ô nhập xterm của srv2 xterm-helper-textarea|true
+ok   AC-5 [ttyd] bấm Host srv (lần 1) rồi gõ ngay: chữ tới terminal srv xterm-helper-textarea|true
+ok   AC-5 [ttyd] focus ở ô nhập xterm của srv xterm-helper-textarea|true
+ok   AC-5 [ttyd] bấm Host srv2 (lần 1) rồi gõ ngay: chữ tới terminal srv2 xterm-helper-textarea|true
+ok   AC-5 [ttyd] focus ở ô nhập xterm của srv2 xterm-helper-textarea|true
+ok   AC-5 [ttyd] điều kiện đo: ô nhập đã mất focus |false
+ok   AC-5 [ttyd] iframe.focus() chuyển focus xuống ô nhập của xterm xterm-helper-textarea|true
+ok   AC-5 [ttyd] gõ ngay sau khi focus khung: chữ tới terminal
+ok   AC-5 [ttyd] điều kiện đo: con trỏ ở BODY của khung ttyd
+ok   AC-5 [ttyd] phím rơi vào BODY: phím đầu đưa con trỏ về ô nhập, các phím sau tới terminal ok-Pro ~ % echo FOCUS-KHUNG
+FOCUS-KHUNG
+phuong@Phuongs-MacBook-Pro ~ % echo BODYX
+BODYX
+phuong@Phuongs-MacBook-Pro ~ %
+GIU
+thoat=0
+== AC-5 [e2e:ttyd] rc=0
+
+--- stderr ---
+

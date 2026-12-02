@@ -1,0 +1,15 @@
+$ node --test --test-name-pattern='^AC-3 ' tests/terminal_ime.test.cjs
+exit 0 · 73 ms
+--- stdout ---
+✔ AC-3 phím 229 ngoài composition không tới xterm (0.894925ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41.346686
+
+--- stderr ---
+

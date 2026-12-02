@@ -1,0 +1,11 @@
+__pycache__/
+node_modules/
+*.pyc
+aws_secrets_*.json
+*.env
+.DS_Store
+build/
+
+# Bản phát hành do phat-hanh.sh dựng
+*.dmg
+*.jigupdate

@@ -1,0 +1,17 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-46.sh
+exit 0 · 12347 ms
+--- stdout ---
+ok   AC-46 thả lên hàng thư mục: tệp vào đúng thư mục đó
+ok   AC-46 thả lên hàng thư mục: tệp không vào gốc của cây
+ok   AC-46 thả lên hàng tệp: tệp vào thư mục chứa tệp đó
+ok   AC-46 thư mục kéo vào bị bỏ, không gửi đi như tệp rỗng
+ok   AC-46 thư mục bị bỏ có báo cho người dùng, tệp đi kèm vẫn lên ["A folder was skipped. Only files can be uploaded."]
+ok   AC-46 tải lên hiện tiến độ (% giữa 0 và 100) trong hàng đợi {"id":4,"ten":"trinh-duyet-hunter.AC-46.lon.bin","den":"/tmp/jig-e2e-8711/t/nha/trinh-duyet-hunter.AC-46/cay/dich","tt":"dang","pt":1,"loi":""}
+ok   AC-46 hàng đang tải có nút Cancel
+ok   AC-46 bấm Cancel: lần tải dừng, báo Cancelled [{"id":1,"ten":"trinh-duyet-hunter.AC-46.1.txt","den":"/tmp/jig-e2e-8711/t/nha/trinh-duyet-hunter.AC-46/cay/dich","tt":"xong","pt":100,"loi":""},{"id":2,"ten":"trinh-duyet-hunter.AC-46.2.txt","den":"/
+ok   AC-46 huỷ xong không để lại tệp dở trên Host []
+GIU
+thoat=0
+
+--- stderr ---
+

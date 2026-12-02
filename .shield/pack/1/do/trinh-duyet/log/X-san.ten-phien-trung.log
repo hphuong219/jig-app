@@ -1,0 +1,5 @@
+ok   X-san.ten-phien-trung điều kiện đo: Host đầu là macOS
+  terminal của Host thứ hai: "u$ echo HOST-$(uname -s)\nHOST-Darwin\nthu$ echo KIEM-$(uname -s)\nKIEM-Darwin\nthu$"
+HONG X-san.ten-phien-trung Host thứ hai vào đúng máy Linux, không rơi vào terminal của Host đầu
+BI-PHA 1
+rc=1 07:39:10

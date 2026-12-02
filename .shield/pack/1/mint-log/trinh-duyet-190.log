@@ -1,0 +1,45 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-119.sh
+exit 0 · 68081 ms
+--- stdout ---
+# AC-119 ssh CONG=8751 2026-11-19 14:13:09 ma=a7765df344c5
+ok   AC-119 hàng thư mục có nút ✻ title Open Claude here
+ok   AC-119 hàng tệp không có nút ✻
+     nav: ["","ssh-nav san co-tep mo co-phien","ssh","IFRAME"]
+     chẩn đoán hàng: [[]]
+ok   AC-119 nút ✻ vùng bấm 28 px và hiện khi rê
+ok   AC-119 menu chuột phải có Open Claude in Folder
+ok   AC-119 Bảng lệnh có Open Claude in Folder
+ok   AC-119 bấm ✻ mở đúng một tab mới tên claude · <thư mục>
+     claude giả in: ["JIG-CLAUDE-GIA cwd=/tmp/jig-e2e-C-8751/t/trinh-duyet-hunter.AC-119/thu muc 'nhay' tiếng Việt"]
+ok   AC-119 claude chạy đúng một lần ở đúng thư mục (dấu cách, nháy, tiếng Việt)
+ok   AC-119 Host có tmux: tab Claude là phiên mới trên Host, không nhận phiên cũ
+ok   AC-119 thoát claude thì tab còn shell ở đúng thư mục
+ok   AC-119 thoát claude không đóng tab
+ok   AC-119 Reconnect không chạy claude lần nữa
+ok   AC-119 tab terminal thường không chạy claude
+ok   AC-119 không có lỗi JS trên trang
+GIU 13
+thoat=0
+# ket-luan 0
+# AC-119 ssh CONG=8751 2026-11-19 14:13:48 ma=a7765df344c5
+ok   AC-119 hàng thư mục có nút ✻ title Open Claude here
+ok   AC-119 hàng tệp không có nút ✻
+     nav: ["","ssh-nav san co-tep mo co-phien","ssh","IFRAME"]
+     chẩn đoán hàng: [[]]
+ok   AC-119 nút ✻ vùng bấm 28 px và hiện khi rê
+ok   AC-119 menu chuột phải có Open Claude in Folder
+ok   AC-119 Bảng lệnh có Open Claude in Folder
+ok   AC-119 bấm ✻ mở đúng một tab mới tên claude · <thư mục>
+     claude giả in: ["JIG-CLAUDE-GIA cwd=/tmp/jig-e2e-C-8751/t/trinh-duyet-hunter.AC-119/thu muc 'nhay' tiếng Việt"]
+ok   AC-119 claude chạy đúng một lần ở đúng thư mục (dấu cách, nháy, tiếng Việt)
+ok   AC-119 thoát claude thì tab còn shell ở đúng thư mục
+ok   AC-119 thoát claude không đóng tab
+ok   AC-119 Reconnect không chạy claude lần nữa
+ok   AC-119 tab terminal thường không chạy claude
+ok   AC-119 không có lỗi JS trên trang
+GIU 12
+thoat=0
+# ket-luan 0
+
+--- stderr ---
+

@@ -1,0 +1,1 @@
+{"id": "e1", "name": "Shop SIT", "values": [{"key": "baseUrl", "value": "http://127.0.0.1:PORT/shop", "enabled": true}, {"key": "user.name", "value": "an", "enabled": true}, {"key": "off", "value": "x", "enabled": false}, {"key": "bad key!", "value": "1", "enabled": true}], "_postman_variable_scope": "environment"}

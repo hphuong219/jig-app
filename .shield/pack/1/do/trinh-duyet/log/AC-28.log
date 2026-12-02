@@ -1,0 +1,15 @@
+ok   AC-28 Cmd+Shift+L đưa Cây tệp tới thư mục của terminal /tmp
+ok   AC-28 không một byte nào đi vào terminal ""
+ok   AC-28 dòng đang gõ dở không đổi thu@6493b8020afb:/tmp$ echo PHAN-GO
+ok   AC-28 màn hình terminal không đổi
+ok   AC-28 không có tệp mới trên Host
+ok   AC-28 lịch sử shell không thêm dòng
+ok   AC-28 cd không tự kéo Cây tệp /tmp
+ok   AC-28 đang chạy lệnh tiền cảnh: đọc thư mục của lệnh đó /var
+ok   AC-28 thư mục có dấu cách và chữ Việt /home/thu/trinh-duyet-hunter.AC-28/co dau cach ệ
+ok   AC-28 tab 2 có thư mục riêng /etc
+ok   AC-28 quay về tab 1 đọc đúng thư mục tab 1 /home/thu/trinh-duyet-hunter.AC-28/co dau cach ệ
+ok   AC-28 thư mục đã mất: báo rõ, giữ Cây tệp The terminal folder no longer exists.
+ok   AC-28 Host không phải Linux: báo rõ, giữ Cây tệp This Host is not Linux, so Jig cannot read the terminal folder.
+GIU
+rc=0 07:33:39

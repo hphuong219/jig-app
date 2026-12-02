@@ -1,0 +1,66 @@
+ok   AC-56 [light] /: trang có token của ui/token.css 168
+ok   AC-56 [light] /: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [light] /jenkins: trang có token của ui/token.css 168
+ok   AC-56 [light] /jenkins: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /jenkins: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /jenkins: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [light] /secret: trang có token của ui/token.css 168
+ok   AC-56 [light] /secret: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /secret: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /secret: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [light] /ssh: trang có token của ui/token.css 170
+  [light] /ssh: bỏ qua 1 stylesheet vendor của xterm.js
+ok   AC-56 [light] /ssh: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /ssh: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /ssh: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [light] /cai-dat: trang có token của ui/token.css 168
+ok   AC-56 [light] /cai-dat: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /cai-dat: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /cai-dat: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [light] /api: trang có token của ui/token.css 168
+ok   AC-56 [light] /api: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [light] /api: mọi class j-* đều có định nghĩa []
+ok   AC-56 [light] /api: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /: trang có token của ui/token.css 168
+ok   AC-56 [dark] /: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /jenkins: trang có token của ui/token.css 168
+ok   AC-56 [dark] /jenkins: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /jenkins: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /jenkins: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /secret: trang có token của ui/token.css 168
+ok   AC-56 [dark] /secret: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /secret: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /secret: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /ssh: trang có token của ui/token.css 170
+  [dark] /ssh: bỏ qua 1 stylesheet vendor của xterm.js
+ok   AC-56 [dark] /ssh: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /ssh: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /ssh: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /cai-dat: trang có token của ui/token.css 168
+ok   AC-56 [dark] /cai-dat: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /cai-dat: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /cai-dat: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+ok   AC-56 [dark] /api: trang có token của ui/token.css 168
+ok   AC-56 [dark] /api: không có màu rời ngoài token trong CSS và style của trang []
+ok   AC-56 [dark] /api: mọi class j-* đều có định nghĩa []
+ok   AC-56 [dark] /api: chữ đang hiện đủ tương phản (4.5:1, chữ lớn 3:1) 0: []
+GIU
+thoat=0
+== AC-56 [e2e] rc=0
+  bản dựng: /Users/phuong/jig-lk/B/dung/cc6f0f8193c1 (7.8M)
+ok   AC-56 bản dựng có ui/token.css đúng bằng nguồn
+ok   AC-56 bản dựng có ui/thanh-phan.css đúng bằng nguồn
+ok   AC-56 bản dựng có ui/trang.css đúng bằng nguồn
+ok   AC-56 cầu của bản dựng phục vụ / kèm token (--surface:#FFFFFF) và component (.j-nut)
+ok   AC-56 cầu của bản dựng phục vụ /jenkins kèm token (--surface:#FFFFFF) và component (.j-nut)
+ok   AC-56 cầu của bản dựng phục vụ /secret kèm token (--surface:#FFFFFF) và component (.j-nut)
+ok   AC-56 cầu của bản dựng phục vụ /ssh kèm token (--surface:#FFFFFF) và component (.j-nut)
+ok   AC-56 cầu của bản dựng phục vụ /cai-dat kèm token (--surface:#FFFFFF) và component (.j-nut)
+ok   AC-56 cầu của bản dựng phục vụ /api kèm token (--surface:#FFFFFF) và component (.j-nut)
+GIU
+== AC-56 [dung] rc=0
+rc=0 giay=25 luc=2026-11-19T05:19:18Z

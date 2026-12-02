@@ -1,0 +1,8 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-83
+exit 0 · 40965 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-748353.log
+ok   AC-83 sau khi nối lại: tab 1 ở mot, tab 2 ở hai (không về home, không tráo)
+
+--- stderr ---
+

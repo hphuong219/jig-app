@@ -1,0 +1,26 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_dan_anh.sh",
+ "sha_tep": "552581c882caace8f57fb371d62f61382d70a6e53bd560cbd39887a2a599b8cf",
+ "ma_nguon": "79de7bb85be7dc73",
+ "exit": 0,
+ "hong": [],
+ "giay": 1.6,
+ "luc": "2026-11-24T07:32:52+0000",
+ "duoi": [
+  "ok   AC-108 ảnh PNG ghi lên Host trong thư mục tạm riêng của user",
+  "ok   AC-108 đúng từng byte",
+  "ok   AC-108 tệp 600, thư mục 700",
+  "ok   AC-108 đường dẫn dán vào terminal như một lần paste (bracketed)",
+  "ok   AC-108 ảnh quá một ngày tự xoá ở lần dán sau, ảnh mới còn",
+  "ok   AC-108 không phải ảnh thì từ chối, không ghi gì",
+  "ok   AC-108 loại khác ảnh thì từ chối",
+  "ok   AC-108 quá 20 MB thì từ chối",
+  "ok   AC-108 Host chưa mở thì từ chối",
+  "ok   AC-108 thư mục ảnh là symlink thì từ chối, không ghi theo symlink",
+  "ok   AC-108 nhật ký chỉ có đường dẫn và cỡ",
+  "ok   AC-108 không thêm kết nối ssh nào ngoài master",
+  "XONG: 0 hỏng",
+  "Warning: Permanently added '[127.0.0.1]:47942' (ED25519) to the list of known hosts."
+ ]
+}

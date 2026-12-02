@@ -1,0 +1,136 @@
+/* Màn GitLab — tiền tố .gl-. Chỉ dùng token của theme. Chép prototype/screens/git.css (FR-186 đến FR-191); trang bọc trong @layer man.
+   Selector .gl … của prototype viết lại qua #gl-tabs, #gl-body (máy kiểm ranh giới đòi .gl- / #gl-); phần thêm cho §9 và L2 ở cuối tệp. */
+/* Trang màn nằm trong iframe: main.view cần chiều cao để tự cuộn (ui.css: body overflow hidden) — tạm ở đây, đề nghị đưa lên ui/ */
+.view:has(#gl-body){height:100%}
+.gl-group{display:inline-flex;align-items:center;gap:var(--s-3)}.gl-group .ico{width:13px;height:13px;color:var(--ink-3)}
+.gl-group code{color:var(--ink-2)}
+.gl-rot{animation:spin .8s linear infinite}
+
+/* Bộ lọc */
+.gl-filter button{gap:var(--s-3)}
+.gl-count{min-width:20px;height:18px;padding:0 6px;border-radius:var(--r-full);background:var(--surface-3);color:var(--ink-2);font-size:10.5px;font-weight:700;line-height:18px;text-align:center;transition:background var(--d-2),color var(--d-2)}
+.gl-filter button[aria-selected=true] .gl-count{background:var(--accent-soft);color:var(--accent-ink)}
+.gl-bump{animation:glBump var(--d-3) var(--ease-spring)}
+@keyframes glBump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+#gl-body .toolbar .search .input{width:300px}
+
+/* Bảng MR */
+.gl-card{overflow:hidden}
+.gl-row{grid-template-columns:20px minmax(0,1fr) 120px 96px 118px 70px 236px;cursor:pointer;outline:none}
+.gl-row.head{cursor:default}
+.gl-row:focus-visible{box-shadow:inset 0 0 0 2px var(--line-focus)}
+.gl-r{text-align:right}
+.gl-main{min-width:0;display:grid;gap:2px;padding:2px 0}
+.gl-line1{display:flex;align-items:center;gap:var(--s-3);min-width:0;flex-wrap:wrap}
+.gl-line1 .badge{height:18px;padding:0 6px;font-size:10.5px}.gl-line1 .badge .ico{width:11px;height:11px}
+.gl-repo{font-size:var(--fs-xs);font-weight:600;color:var(--ink-2)}
+.gl-iid{font:500 var(--fs-xs) var(--mono);color:var(--ink-3)}
+.gl-title{font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl-row:hover .gl-title{color:var(--accent-ink)}
+.gl-branch{display:flex;align-items:center;gap:var(--s-2);min-width:0;font-size:var(--fs-xs);color:var(--ink-3)}
+.gl-branch code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%;padding:0 5px;border-radius:var(--r-1);background:var(--surface-2);color:var(--ink-2)}
+.gl-branch .ico{width:12px;height:12px;flex:none}
+.gl-branch-lg{font-size:var(--fs-sm);margin:6px 0 4px}.gl-branch-lg code{max-width:none;padding:2px 6px}
+.gl-author{display:flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-2);min-width:0}
+.gl-author span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl-appr{display:flex;align-items:center;gap:var(--s-3)}
+.gl-bars{display:inline-flex;gap:2px}
+.gl-bars i{width:8px;height:14px;border-radius:2px;background:var(--surface-3);border:1px solid var(--line-strong);transition:background var(--d-3),border-color var(--d-3)}
+.gl-bars i.on{background:var(--warn);border-color:transparent}
+.gl-appr.ok .gl-bars i.on{background:var(--ok);box-shadow:var(--glow-ok)}
+.gl-num{font:600 var(--fs-xs) var(--mono);color:var(--ink-2)}.gl-appr.ok .gl-num{color:var(--ok-ink)}
+.gl-stack{display:inline-flex}.gl-stack .gl-av+.gl-av{margin-left:-6px}
+.gl-stack .gl-av{border-color:var(--surface)}
+.gl-pop .gl-bars i.on:last-child,.gl-pop .gl-num{animation:glBump var(--d-3) var(--ease-spring)}
+.gl-upd{font-size:var(--fs-xs);white-space:nowrap}
+.gl-acts{display:flex;justify-content:flex-end;align-items:center;gap:var(--s-3)}
+.gl-acts .btn.sm{min-width:0}
+.gl-approved{background:var(--ok-soft);border-color:transparent;color:var(--ok-ink)}
+.gl-approved:hover{background:var(--surface-3);border-color:var(--warn);color:var(--warn-ink)}
+.gl-close{color:var(--ink-3)}.gl-close:hover{color:var(--err-ink);border-color:var(--err)!important;background:var(--err-soft)!important}
+.gl-ready{display:inline-flex;border-radius:var(--r-2);animation:glReady 1.4s var(--ease) 2}
+@keyframes glReady{0%,100%{box-shadow:none}50%{box-shadow:var(--glow)}}
+.gl-busy{pointer-events:none;background:var(--surface-2)}
+.gl-busy .gl-title{color:var(--ink-2)}
+.gl-row .spin{width:11px;height:11px;border-width:1.5px}
+
+/* MR rời danh sách */
+.gl-leave{animation:glLeave 460ms var(--ease) forwards;overflow:hidden}
+.gl-leave-merged{background:var(--run-soft)}.gl-leave-closed{background:var(--err-soft)}
+@keyframes glLeave{
+  0%{opacity:1;transform:none;max-height:var(--h,80px)}
+  45%{opacity:0;transform:translateX(28px);max-height:var(--h,80px)}
+  100%{opacity:0;transform:translateX(28px);max-height:0;min-height:0;padding-top:0;padding-bottom:0;border-bottom-width:0}
+}
+
+/* Thanh chọn nhiều */
+.gl-bulk{position:sticky;bottom:0;z-index:5;margin-top:var(--s-5);display:flex;align-items:center;gap:var(--s-4);padding:var(--s-4) var(--s-4) var(--s-4) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2),var(--glow);backdrop-filter:blur(12px);font-size:var(--fs-sm);animation:glUp var(--d-3) var(--ease-spring)}
+.gl-bulk.out{animation:glUp var(--d-2) var(--ease) reverse forwards}
+.gl-bulk .grow{flex:1}
+.gl-bulk-n{min-width:24px;height:24px;padding:0 7px;border-radius:var(--r-full);background:var(--accent-grad);color:var(--on-accent);font-weight:700;line-height:24px;text-align:center}
+@keyframes glUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* Hộp thoại Merge */
+.gl-mtitle{margin:0;color:var(--ink);font-weight:500}
+.gl-ul{margin:var(--s-4) 0;padding-left:var(--s-7);display:grid;gap:var(--s-2);font-size:var(--fs-sm)}
+.gl-opts{display:grid;gap:var(--s-3);margin-top:var(--s-6)}
+.gl-opt{display:flex;align-items:center;gap:var(--s-5);padding:var(--s-4) var(--s-5);border-radius:var(--r-3);background:var(--surface-2);border:1px solid var(--line);cursor:pointer;transition:border-color var(--d-1)}
+.gl-opt:hover{border-color:var(--line-strong)}
+.gl-opt span{display:grid}.gl-opt b{font-weight:500;font-size:var(--fs-sm)}.gl-opt small{color:var(--ink-3);font-size:var(--fs-xs)}
+
+/* Ngăn kéo */
+.gl-dtitle{font-size:var(--fs-xl);line-height:1.35;margin-bottom:var(--s-4)}
+.gl-dmeta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3);margin-bottom:var(--s-6);font-size:var(--fs-sm)}
+.gl-sec{margin-bottom:var(--s-6)}
+.gl-sec.callout .ico{width:16px;height:16px;flex:none;margin-top:2px}
+.gl-h{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-4);font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}
+.gl-stages{display:flex;align-items:center;gap:var(--s-4)}
+.gl-stage{display:inline-flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-3);text-transform:capitalize}
+.gl-stage.ok,.gl-stage.err,.gl-stage.run{color:var(--ink)}
+.gl-stage-line{flex:1;height:1px;background:var(--line-strong)}
+.gl-people{display:flex;flex-wrap:wrap;gap:var(--s-4)}
+.gl-person{display:inline-flex;align-items:center;gap:var(--s-3);padding:3px 10px 3px 3px;border-radius:var(--r-full);background:var(--surface-2);border:1px solid var(--line);font-size:var(--fs-sm)}
+.gl-file{grid-template-columns:minmax(0,1fr) 44px 44px 90px;min-height:34px;cursor:default}
+.gl-file code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.gl-add{color:var(--ok-ink);font:600 var(--fs-xs) var(--mono);text-transform:none;letter-spacing:0}
+.gl-del{color:var(--err-ink);font:600 var(--fs-xs) var(--mono);text-transform:none;letter-spacing:0}
+.gl-diffbar{display:flex;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.gl-diffbar i.a{background:var(--ok)}.gl-diffbar i.d{background:var(--err)}
+
+/* Tags */
+.gl-tags{display:grid;grid-template-columns:320px minmax(0,1fr);gap:var(--s-6);align-items:start}
+.gl-repos{display:grid;gap:2px;max-height:330px;overflow:auto;margin-bottom:var(--s-4);padding-right:var(--s-2)}
+.gl-repo-opt{display:flex;align-items:center;gap:var(--s-4);padding:5px var(--s-3);border-radius:var(--r-2);font-size:var(--fs-sm);cursor:pointer}
+.gl-repo-opt:hover{background:var(--surface-2)}
+.gl-tagrow{grid-template-columns:minmax(0,1fr) 120px 80px minmax(0,1.2fr)}
+.gl-warn{display:inline-flex;align-items:center;gap:var(--s-3);color:var(--warn-ink);font-size:var(--fs-sm)}.gl-warn .ico{width:14px;height:14px}
+.gl-tagfoot{display:flex;align-items:center;gap:var(--s-5);border-top:1px solid var(--line);font-size:var(--fs-sm)}.gl-tagfoot .btn{margin-left:auto}
+
+@media (max-width:1240px){
+  .gl-row{grid-template-columns:20px minmax(0,1fr) 40px 92px 96px 56px 214px}
+  .gl-author span:last-child{display:none}
+  .gl-stack{display:none}
+  .gl-row.head>span:nth-child(3){visibility:hidden}
+  #gl-body .toolbar .search .input{width:240px}
+}
+#gl-tabs .tabs .ico{width:16px;height:16px}
+.gl-bulk[hidden]{display:none}
+.gl-tagrow .tag{justify-self:start}
+
+/* Jig thật (§9, L2): link từng MR (M-G4), Project của workspace nhiều Project, lỗi đọc, ô ref từng repo (M-G6), lỗi hàng tag. Mixed của Q-M7 đã bỏ (D-04); nút nhóm repo của Tags (D-19) dùng .btn.ghost.sm sẵn có */
+a.gl-iid{color:var(--ink-3);text-decoration:none}a.gl-iid:hover{color:var(--accent-ink);text-decoration:underline}
+.gl-proj{height:18px;padding:0 6px;font-size:10.5px}
+.gl-notes{display:grid;gap:var(--s-3)}.gl-notes:not(:empty){margin-bottom:var(--s-5)}
+.gl-notes .callout .ico{width:16px;height:16px;flex:none;margin-top:2px}
+.gl-projs button{font-weight:500}.gl-projs button[aria-pressed=true]{background:var(--surface-3);color:var(--ink)}
+.gl-tagproj{margin-bottom:var(--s-5)}
+.gl-repo-opt .gl-ref{flex:none;margin-left:auto;width:84px;height:22px;padding:0 var(--s-3);font:var(--fs-xs) var(--mono)}
+/* M-G6: có ô ref thì tên repo một dòng như prototype (cắt bằng …), ô tích không bị ép */
+.gl-repo-opt .check{flex:none}.gl-repo-opt>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl-bad{color:var(--err-ink)}
+/* D-19, D-35, D-65: nút nhóm repo của Tags xuống dòng riêng dưới «Repos x of y · Select all» (thẻ trái rộng 320px không đủ một dòng: «x of y» bị bẻ ba dòng);
+   chỉ áp khi có nút nhóm, nên trạng thái prototype có vẽ (không nhóm) giữ nguyên khuôn .gl-h */
+.gl-h:has([data-grp]){flex-wrap:wrap;row-gap:0} /* dòng ngắt (::after) cao 0 không cộng gap */
+.gl-h:has([data-grp]) [data-n]{white-space:nowrap}
+.gl-h:has([data-grp])::after{content:'';flex-basis:100%;order:1}
+.gl-h [data-grp]{order:2;margin-top:var(--s-3)}

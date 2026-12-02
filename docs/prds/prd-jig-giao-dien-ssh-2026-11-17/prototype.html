@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jig SSH Prototype</title>
+<style>
+/* Hệ token mới (FR-61). Chỉ là mẫu: số liệu ở đây là đề xuất để Phương duyệt, chưa phải ui/token.css. */
+:root{
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface-2:#FAFAFB;--ink:#1B1F24;--muted:#5A6470;--faint:#8A939D;--line:#E1E4E8;--line-strong:#C9CED4;--hover:#ECEEF1;--select:#E4EBFC;
+  --accent:#2457D6;--accent-ink:#1E4BBF;--on-accent:#FFFFFF;--accent-soft:#E6ECFB;
+  --ok:#1A7346;--ok-soft:#E3F3EA;--warn:#8A5300;--warn-soft:#FCF1DE;--warn-line:#E9C88E;--danger:#B42318;--danger-soft:#FCE9E7;--on-danger:#FFFFFF;
+  --term-bg:#FFFFFF;--term-ink:#1B1F24;--code:#EEF0F3;
+  --shadow-1:0 1px 2px #16202A14;--shadow-2:0 8px 24px #16202A2E;--shadow-3:0 16px 48px #16202A40;
+  --font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;
+  /* Chữ: thân 14, phụ 12.5, tiêu đề 15 */
+  --fs-body:14px;--fs-meta:12.5px;--fs-title:15px;--fs-term:13.5px;
+  /* Khoảng cách 4-8-12-16-24-32 */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --r1:4px;--r2:6px;--r3:8px;--r4:12px;
+  /* Hàng 28, nút 32, thanh 44 */
+  --row:28px;--btn:32px;--bar:44px;--rail:52px;--side:300px;
+}
+:root[data-theme="dark"]{
+  --bg:#16191D;--surface:#1E2227;--surface-2:#22272D;--ink:#E6E9ED;--muted:#A3ACB7;--faint:#7D8792;--line:#2E343B;--line-strong:#434B54;--hover:#2A3036;--select:#24365E;
+  --accent:#6D96F2;--accent-ink:#8DADF5;--on-accent:#0E1420;--accent-soft:#22314F;
+  --ok:#5CC28A;--ok-soft:#173226;--warn:#E7B45A;--warn-soft:#3A2D14;--warn-line:#6B5226;--danger:#F2766B;--danger-soft:#3D1E1B;--on-danger:#1A0A08;
+  --term-bg:#1A1D21;--term-ink:#E6E9ED;--code:#2A3036;
+  --shadow-2:0 8px 24px #00000080;--shadow-3:0 16px 48px #000000A0;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16191D;--surface:#1E2227;--surface-2:#22272D;--ink:#E6E9ED;--muted:#A3ACB7;--faint:#7D8792;--line:#2E343B;--line-strong:#434B54;--hover:#2A3036;--select:#24365E;
+  --accent:#6D96F2;--accent-ink:#8DADF5;--on-accent:#0E1420;--accent-soft:#22314F;
+  --ok:#5CC28A;--ok-soft:#173226;--warn:#E7B45A;--warn-soft:#3A2D14;--warn-line:#6B5226;--danger:#F2766B;--danger-soft:#3D1E1B;--on-danger:#1A0A08;
+  --term-bg:#1A1D21;--term-ink:#E6E9ED;--code:#2A3036;--shadow-2:0 8px 24px #00000080;--shadow-3:0 16px 48px #000000A0}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:var(--fs-body)/1.45 var(--font)}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Thanh điều khiển của prototype, không thuộc thiết kế */
+.proto{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);background:#111418;color:#E6E9ED;font-size:12.5px}
+.proto b{margin-right:var(--s2);letter-spacing:.02em}
+.proto label{display:flex;align-items:center;gap:var(--s1)}
+.proto select,.proto button{background:#252A31;color:#E6E9ED;border:1px solid #3A414A;border-radius:var(--r1);padding:3px 8px;font-size:12.5px;cursor:pointer}
+.proto .note{margin-left:auto;color:#9AA3AD}
+
+/* Khung app */
+.app{display:grid;grid-template-columns:var(--rail) var(--side) 6px 1fr;height:calc(100% - 40px);min-height:520px;margin:0 auto;background:var(--surface);overflow:hidden}
+.app.narrow{max-width:1024px;--side:260px}
+.app.noside{grid-template-columns:var(--rail) 0 0 1fr}.app.noside .side{visibility:hidden}
+.rail{display:flex;flex-direction:column;align-items:center;gap:var(--s2);padding:var(--s3) 0;background:var(--bg);border-right:1px solid var(--line)}
+.rail button{position:relative;width:40px;height:40px;border:0;border-radius:var(--r3);background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.rail button:hover{background:var(--hover);color:var(--ink)}
+.rail button[aria-current="true"]{background:var(--select);color:var(--accent-ink)}
+.rail button[aria-current="true"]::before{content:"";position:absolute;left:-6px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--accent)}
+.rail .push{margin-top:auto}
+.rail .count{position:absolute;top:3px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ok);color:#fff;font-size:10.5px;line-height:16px;font-weight:600}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.s{width:16px;height:16px}
+
+/* Thanh bên: bộ chọn Host + Explorer */
+.side{display:flex;flex-direction:column;min-width:0;background:var(--surface-2);border-right:1px solid var(--line)}
+.hostpick{position:relative;padding:var(--s2)}
+.hostpick>button{width:100%;height:var(--bar);display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);cursor:pointer;text-align:left}
+.hostpick>button:hover{border-color:var(--line-strong)}
+.hostpick .name{font-weight:600;font-size:var(--fs-title);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hostpick .sub{display:block;font-weight:400;font-size:var(--fs-meta);color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.warn{background:var(--warn)}.dot.danger{background:var(--danger)}.dot.off{background:var(--faint)}
+.menu{position:absolute;z-index:40;min-width:280px;padding:var(--s1);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r3);box-shadow:var(--shadow-2)}
+.menu .item{display:flex;align-items:flex-start;gap:var(--s3);width:100%;min-height:36px;padding:var(--s2) var(--s3);border:0;border-radius:var(--r2);background:transparent;cursor:pointer;text-align:left}
+.menu .item:hover,.menu .item:focus-visible{background:var(--hover);outline:0}
+.menu .item .t{display:block;font-weight:500}
+.menu .item .d{display:block;font-size:var(--fs-meta);color:var(--muted)}
+.menu .item.danger .t{color:var(--danger)}
+.menu .item kbd,.kbd{margin-left:auto;font:var(--fs-meta) var(--font);color:var(--muted)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:var(--s1) 0}
+.menu .h{padding:var(--s2) var(--s3) var(--s1);font-size:var(--fs-meta);color:var(--muted);font-weight:600}
+.hostpick .menu{left:var(--s2);right:var(--s2);top:calc(var(--bar) + var(--s3))}
+
+.exp-head{display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s1) var(--s4)}
+.exp-head h2{margin:0;font-size:var(--fs-meta);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);flex:1}
+.ib{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:var(--r2);background:transparent;color:var(--muted);cursor:pointer}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.crumbs{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;margin:0 var(--s2) var(--s2);padding:0 var(--s1);border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);font:var(--fs-meta) var(--mono);color:var(--muted);overflow:hidden;white-space:nowrap}
+.crumbs button{border:0;background:transparent;height:28px;padding:0 4px;border-radius:var(--r1);cursor:pointer;font:inherit;color:var(--muted)}
+.crumbs button:hover{background:var(--hover);color:var(--ink)}
+.crumbs button:last-child{color:var(--ink);font-weight:600}
+.tree{flex:1;overflow:auto;padding:0 var(--s2) var(--s3)}
+.row{display:flex;align-items:center;gap:var(--s2);width:100%;height:var(--row);padding:0 var(--s2);border:0;border-radius:var(--r2);background:transparent;cursor:pointer;text-align:left;font-size:var(--fs-body)}
+.row:hover{background:var(--hover)}
+.row[aria-current="true"]{background:var(--select)}
+.row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .chev{width:14px;color:var(--faint);flex:none}
+.row .fi{color:var(--muted);flex:none}
+.row.dir .fi{color:var(--accent)}
+.row .mod{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.resizer{cursor:col-resize;background:transparent;border-right:1px solid var(--line)}
+.resizer:hover{background:var(--accent-soft)}
+
+/* Vùng chính */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface)}
+.sessbar{display:flex;align-items:center;gap:var(--s3);height:var(--bar);padding:0 var(--s3) 0 var(--s4);border-bottom:1px solid var(--line);background:var(--surface)}
+.status{display:flex;align-items:center;gap:var(--s2);min-width:0;flex:1;white-space:nowrap;overflow:hidden}
+.status .st{font-weight:600}
+.status .sep{color:var(--faint)}
+.status .keep{display:inline-flex;align-items:center;gap:var(--s1);color:var(--muted)}
+.status .keep.no{color:var(--warn)}
+.status .time{color:var(--muted);flex:none}.status>*{flex:none}.status .keep{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.status .short{display:none}@media (max-width:1180px){.status .long{display:none}.status .short{display:inline}.sessbar .btn.quiet{padding:0 var(--s2)}}
+.status .time.low{color:var(--warn);font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:var(--s2);height:var(--btn);padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r2);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn.quiet:hover{background:var(--hover)}
+.btn.sm{height:28px;padding:0 var(--s2);font-size:var(--fs-meta)}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);font-size:11.5px;font-weight:600}
+.sessbar .act{display:flex;align-items:center;gap:var(--s1);position:relative}
+.sessbar .menu{right:0;top:calc(var(--btn) + 6px);width:320px}
+
+.banner{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s4);border-bottom:1px solid var(--warn-line);background:var(--warn-soft);color:var(--ink)}
+.banner .ic{color:var(--warn)}
+.banner.okb{background:var(--ok-soft);border-color:transparent}.banner.okb .ic{color:var(--ok)}
+.banner.bad{background:var(--danger-soft);border-color:transparent}.banner.bad .ic{color:var(--danger)}
+.banner .msg{flex:1}
+.banner .msg b{font-weight:600}
+.banner .msg span{color:var(--muted)}
+
+.work{flex:1;display:flex;flex-direction:column;min-height:0}
+.editor{display:flex;flex-direction:column;min-height:80px;flex:1}
+.tabs{display:flex;align-items:stretch;height:38px;border-bottom:1px solid var(--line);background:var(--surface-2);overflow-x:auto}
+.tab{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s2) 0 var(--s3);border:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:var(--fs-body)}
+.tab:hover{background:var(--hover);color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+.tab .x{width:22px;height:22px;display:grid;place-items:center;border-radius:var(--r1);color:var(--faint)}
+.tab .x:hover{background:var(--line);color:var(--ink)}
+.tab .x .mod{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.tab:hover .x .mod{display:none}
+.tab .x .xx{display:none}.tab:hover .x .xx,.tab .x.always .xx{display:block}
+.filebar{display:flex;align-items:center;gap:var(--s3);height:34px;padding:0 var(--s4);border-bottom:1px solid var(--line);font-size:var(--fs-meta);color:var(--muted)}
+.filebar code{font:var(--fs-meta) var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;flex:1}.filebar code bdi{direction:ltr;unicode-bidi:isolate}
+.doc{flex:1;overflow:auto;padding:var(--s5) var(--s6);font-size:15px;line-height:1.6}
+.doc h1{font-size:26px;margin:0 0 var(--s3)}
+.doc h2{font-size:19px;margin:var(--s5) 0 var(--s2)}
+.doc code{font:13px var(--mono);background:var(--code);padding:1px 5px;border-radius:var(--r1)}
+.doc table{border-collapse:collapse;width:100%;font-size:14px}
+.doc td,.doc th{border:1px solid var(--line);padding:var(--s2) var(--s3);text-align:left;vertical-align:top}
+.src{flex:1;overflow:auto;margin:0;padding:var(--s3) 0;font:13px/1.6 var(--mono);counter-reset:l}
+.src span{display:block;padding:0 var(--s4) 0 0}
+.src span::before{counter-increment:l;content:counter(l);display:inline-block;width:48px;padding-right:var(--s3);text-align:right;color:var(--faint)}
+.tabs.over{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.tab.tterm .dot{width:7px;height:7px}.tabplus{display:flex;align-items:center;padding:0 var(--s1)}.tabs .grow{flex:1}.tabs>.btn{align-self:center;margin-right:var(--s2)}
+.dropzone{display:none}body.dragging-editor .dropzone{display:flex}.dropzone{position:absolute;left:0;right:0;bottom:0;height:38%;align-items:center;justify-content:center;gap:var(--s2);margin:var(--s3);border:2px dashed var(--accent);border-radius:var(--r3);background:color-mix(in srgb,var(--accent-soft) 85%,transparent);color:var(--accent-ink);font-weight:600;z-index:30}.dropzone.over{background:var(--accent-soft)}
+body.dragging-panel #ftabs{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft)}
+.work{position:relative}
+.splitter{height:6px;cursor:row-resize;border-top:1px solid var(--line);background:var(--surface-2)}
+.splitter:hover{background:var(--accent-soft)}
+.panel{display:flex;flex-direction:column;height:46%;min-height:120px;background:var(--term-bg)}
+.panel.full{height:auto;flex:1}
+.ptabs{display:flex;align-items:center;gap:2px;height:38px;padding:0 var(--s2);border-bottom:1px solid var(--line);background:var(--surface-2)}
+.ptab{display:flex;align-items:center;gap:var(--s2);height:30px;padding:0 var(--s2) 0 var(--s3);border:0;border-radius:var(--r2);background:transparent;color:var(--muted);cursor:pointer;font-size:var(--fs-body);font-weight:500;white-space:nowrap}
+.ptab:hover{background:var(--hover);color:var(--ink)}
+.ptab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.ptab .dot{width:7px;height:7px}
+.ptab .x{width:20px;height:20px;display:grid;place-items:center;border-radius:var(--r1);opacity:0}
+.ptab:hover .x,.ptab[aria-selected="true"] .x{opacity:1}
+.ptabs .vr{width:1px;height:20px;background:var(--line);margin:0 var(--s2)}
+.ptabs .grow{flex:1}
+.term{flex:1;overflow:auto;margin:0;padding:var(--s3) var(--s4);font:var(--fs-term)/1.5 var(--mono);color:var(--term-ink);white-space:pre-wrap}
+.term .p{color:var(--ok)}.term .c{color:var(--accent-ink)}.term .m{color:var(--muted)}.term .w{color:var(--warn)}
+.term.dim{opacity:.55}
+.ports{flex:1;overflow:auto;padding:var(--s3) var(--s4)}
+.ports h3{margin:var(--s2) 0;font-size:var(--fs-meta);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ports table{width:100%;border-collapse:collapse}
+.ports th{font-size:var(--fs-meta);color:var(--muted);font-weight:500;text-align:left;padding:var(--s1) var(--s2);border-bottom:1px solid var(--line)}
+.ports td{padding:0 var(--s2);height:40px;border-bottom:1px solid var(--line);font-family:var(--mono)}
+.ports td.t{font-family:var(--font);color:var(--muted)}
+.ports .r{text-align:right}.ports td .btn{font-family:var(--font)}
+
+/* Màn rỗng */
+.empty{flex:1;display:flex;justify-content:center;overflow:auto;padding:var(--s6) var(--s5)}
+.empty .box{width:min(560px,100%)}
+.empty h1{margin:0 0 var(--s1);font-size:22px}
+.empty p{margin:0 0 var(--s4);color:var(--muted)}
+.search{width:100%;height:40px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r3);background:var(--surface);color:var(--ink);font:inherit;margin-bottom:var(--s4)}
+.search:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.list{border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;margin-bottom:var(--s4)}
+.list .h{padding:var(--s2) var(--s3);font-size:var(--fs-meta);color:var(--muted);font-weight:600;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.list .li{display:flex;align-items:center;gap:var(--s3);min-height:48px;padding:0 var(--s3);border-bottom:1px solid var(--line)}
+.list .li:last-child{border-bottom:0}
+.list .li .who{flex:1;min-width:0}
+.list .li .who b{display:block;font-weight:600}
+.list .li .who span{font-size:var(--fs-meta);color:var(--muted);font-family:var(--mono)}
+
+/* Hộp thoại */
+.scrim{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#0B0E1266}
+.dialog{width:min(440px,calc(100vw - 32px));padding:var(--s5);background:var(--surface);border-radius:var(--r4);box-shadow:var(--shadow-3)}
+.dialog h2{margin:0 0 var(--s2);font-size:17px}
+.dialog p{margin:0 0 var(--s3);color:var(--muted)}
+.dialog ul{margin:0 0 var(--s4);padding-left:var(--s4);color:var(--ink)}
+.dialog .foot{display:flex;justify-content:flex-end;gap:var(--s2);margin-top:var(--s4)}
+.toast{position:fixed;right:var(--s4);bottom:var(--s4);z-index:90;padding:var(--s3) var(--s4);background:var(--ink);color:var(--surface);border-radius:var(--r3);box-shadow:var(--shadow-2)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="proto" role="toolbar" aria-label="Prototype controls">
+  <b>PROTOTYPE · Jig SSH</b>
+  <label>State <select id="p-state">
+    <option value="ok">Connected</option>
+    <option value="recon">Connection lost, reconnecting</option>
+    <option value="fail">Could not reconnect</option>
+    <option value="back">Reconnected</option>
+    <option value="notmux">Host without tmux</option>
+    <option value="low">Under 30 minutes left</option>
+    <option value="empty">No Host open</option>
+  </select></label>
+  <label>Theme <select id="p-theme"><option value="">macOS</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label><input type="checkbox" id="p-narrow"> 1024 px window</label>
+  <label>Layout <select id="p-layout"><option value="panel">Terminals in panel</option><option value="editor">Terminals next to files</option></select></label>
+  <span class="note">Drag a terminal tab up to the file tabs, or down again. Click anything.</span>
+</div>
+
+<div class="app" id="app">
+  <nav class="rail" aria-label="Tools">
+    <button title="Trigger Jenkins" aria-label="Trigger Jenkins"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+    <button title="Fetch Secrets" aria-label="Fetch Secrets"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2 2"/></svg></button>
+    <button aria-current="true" title="SSH" aria-label="SSH, 1 Host open"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 10 3 2-3 2m5 0h4"/></svg><span class="count" id="r-count">1</span></button>
+    <button title="API" aria-label="API"><svg class="i" viewBox="0 0 24 24"><path d="M8 4c-2 0-2 2-2 4s-2 4-2 4 2 0 2 4 0 4 2 4m8-16c2 0 2 2 2 4s2 4 2 4-2 0-2 4 0 4-2 4"/></svg></button>
+    <button class="push" title="Setup" aria-label="Setup"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </nav>
+
+  <aside class="side" id="side" aria-label="Host and files">
+    <div class="hostpick">
+      <button id="hp-btn" aria-haspopup="menu" aria-expanded="false">
+        <span class="dot" id="hp-dot"></span>
+        <span class="name">lab-cfm-remote<span class="sub">lab-cfm@bastion.example:22302</span></span>
+        <svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="menu" id="hp-menu" role="menu" hidden>
+        <div class="h">Open Sessions</div>
+        <button class="item" role="menuitem"><span class="dot" style="margin-top:6px"></span><span><span class="t">lab-cfm-remote</span><span class="d">Connected · 3 h 57 m left</span></span></button>
+        <button class="item" role="menuitem"><span class="dot off" style="margin-top:6px"></span><span><span class="t">codex-backend</span><span class="d">Disconnected · terminals still running on Host</span></span></button>
+        <hr>
+        <button class="item" role="menuitem" data-go="empty"><span><span class="t">Open Host…</span></span><kbd>⌘O</kbd></button>
+      </div>
+    </div>
+    <div class="exp-head">
+      <h2>Explorer</h2>
+      <button class="ib" title="Upload files here" aria-label="Upload files here"><svg class="i s" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg></button>
+      <button class="ib" title="Refresh" aria-label="Refresh"><svg class="i s" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      <button class="ib" title="More: Show hidden files, Parent folder, New file, New folder" aria-label="More file actions" id="more-btn"><svg class="i s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+    </div>
+    <div class="crumbs" title="/home/lab-cfm/projects/phuonglh/factory-agent/cfm-devops-console">
+      <button>~</button>/<button>projects</button>/<button title="phuonglh/factory-agent">…</button>/<button>cfm-devops-console</button>
+    </div>
+    <div class="tree" id="tree" role="tree" aria-label="Files"></div>
+  </aside>
+  <div class="resizer" title="Drag to resize" aria-hidden="true"></div>
+
+  <main class="main" id="main">
+    <header class="sessbar" id="sessbar">
+      <div class="status" id="status" role="status"></div>
+      <div class="act">
+        <button class="btn quiet" id="b-ports">Ports <span class="badge">2</span></button>
+        <button class="btn quiet" id="b-cmds">Commands</button>
+        <button class="btn" id="b-sess" aria-haspopup="menu" aria-expanded="false">Session <svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="menu" id="sess-menu" role="menu" hidden></div>
+      </div>
+    </header>
+    <div id="banner"></div>
+    <div class="work" id="work">
+      <section class="editor" id="editor" aria-label="Open files">
+        <div class="tabs" role="tablist" id="ftabs"></div>
+        <div class="filebar" id="filebar"></div>
+        <div id="fbody" style="flex:1;display:flex;min-height:0"></div>
+      </section>
+      <div class="splitter" id="splitter" title="Drag to resize. Double-click or ⌘J to hide the panel." aria-hidden="true"></div>
+      <div class="dropzone" id="dropzone"><svg class="i" viewBox="0 0 24 24"><path d="M4 15h16M12 4v8m-3-3 3 3 3-3"/></svg> Drop to move terminals back to the panel</div>
+      <section class="panel" id="panel" aria-label="Terminals and ports">
+        <div class="ptabs" role="tablist" id="ptabs"></div>
+        <div id="pbody" style="flex:1;display:flex;min-height:0"></div>
+      </section>
+    </div>
+    <div class="empty" id="empty" hidden>
+      <div class="box">
+        <h1>Open a Host</h1>
+        <p>Hosts come from <code>~/.ssh/config</code>. Terminals keep running on Hosts that have tmux, even after you disconnect.</p>
+        <input class="search" placeholder="Search Hosts" aria-label="Search Hosts">
+        <div class="list"><div class="h">Recent</div>
+          <div class="li"><span class="dot"></span><div class="who"><b>lab-cfm-remote</b><span>lab-cfm@bastion.example:22302</span></div><span class="kbd">2 terminals running</span><button class="btn primary sm" data-go="ok">Open</button></div>
+          <div class="li"><span class="dot off"></span><div class="who"><b>codex-backend</b><span>codex-backend@bastion.example:22304</span></div><button class="btn sm">Open</button></div>
+          <div class="li"><span class="dot off"></span><div class="who"><b>cfm-new-local</b><span>lab-cfm@192.168.1.250</span></div><button class="btn sm">Open</button></div>
+        </div>
+        <div class="list"><div class="h">All Hosts (11)</div>
+          <div class="li"><span class="dot off"></span><div class="who"><b>lab-acn</b><span>lab-acn-ttn@bastion.example:22301</span></div><button class="btn sm">Open</button></div>
+          <div class="li"><span class="dot off"></span><div class="who"><b>lab-factory</b><span>lab-factory@bastion.example:22302</span></div><button class="btn sm">Open</button></div>
+          <div class="li"><span class="dot off"></span><div class="who"><b>lab-knowledge</b><span>lab-knowledge@bastion.example:22301</span></div><button class="btn sm">Open</button></div>
+        </div>
+        <p style="font-size:var(--fs-meta)">Shortcuts: <span class="kbd">⌘O</span> open Host · <span class="kbd">⌘⇧P</span> all commands</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t" id="dialog"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (t, cls, html) => { const n = document.createElement(t); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const ic = { file: '<svg class="i s fi" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+  dir: '<svg class="i s fi" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  x: '<svg class="i s xx" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  warn: '<svg class="i ic" viewBox="0 0 24 24"><path d="M12 4 2 20h20zM12 10v4m0 3v.5"/></svg>',
+  ok: '<svg class="i ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  bad: '<svg class="i ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.5"/></svg>' };
+
+const S = { state: 'ok', files: ['README.md', 'nginx.conf'], file: 'README.md', modified: new Set(['nginx.conf']), terms: [{ id: 1, name: 'claude' }, { id: 2, name: 'Terminal 2' }], pane: 't1', panelHidden: false, layout: 'panel', top: 'f:README.md', portsTop: false };
+
+const TREE = [['dir', 'app'], ['dir', 'docs'], ['dir', 'tests'], ['dir', 'ui'], ['file', 'build-app.sh'], ['file', 'cai_dat.py'], ['file', 'devops_cau.py'], ['file', 'du_an.py'], ['file', 'Makefile'],
+  ['file', 'nginx.conf'], ['file', 'README.md'], ['file', 'backup-classforme-spec-node179-2026-11-02-truoc-khi-doi-schema.sql'], ['file', 'shell.html'], ['file', 'VERSION']];
+function drawTree() {
+  const t = $('#tree'); t.replaceChildren();
+  for (const [k, n] of TREE) {
+    const r = el('button', 'row' + (k === 'dir' ? ' dir' : ''), (k === 'dir' ? '<svg class="i s chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>' : '<span class="chev"></span>') + ic[k] + `<span class="nm">${n}</span>` + (S.modified.has(n) ? '<span class="mod" title="Unsaved changes"></span>' : ''));
+    r.title = n; r.setAttribute('role', 'treeitem'); if (n === S.file) r.setAttribute('aria-current', 'true');
+    if (k === 'file') r.onclick = () => { if (!S.files.includes(n)) S.files.push(n); S.file = n; S.top = 'f:' + n; draw(); };
+    t.append(r);
+  }
+}
+
+function drawStatus() {
+  const st = S.state, s = $('#status'); const keep = st !== 'notmux';
+  const map = { ok: ['dot', 'Connected'], low: ['dot', 'Connected'], notmux: ['dot', 'Connected'], back: ['dot', 'Connected'], recon: ['dot warn', 'Reconnecting (2 of 8)'], fail: ['dot danger', 'Disconnected'] };
+  const [d, label] = map[st] || map.ok;
+  $('#hp-dot').className = d;
+  s.innerHTML = `<span class="${d}"></span><span class="st">${label}</span><span class="sep">·</span>` +
+    `<span class="keep ${keep ? '' : 'no'}" title="${keep ? 'This Host has tmux: terminals keep running when you disconnect, close Jig or lose the network.' : 'This Host has no tmux: closing the connection stops what runs in its terminals.'}"><span class="long">${keep ? 'Keeps running on Host' : 'Stops when disconnected'}</span><span class="short">${keep ? 'Keeps running' : 'Stops on disconnect'}</span></span>` +
+    `<span class="sep">·</span><span class="time ${st === 'low' ? 'low' : ''}"><span class="long">${st === 'low' ? '24 m left' : '3 h 57 m left'}</span><span class="short">${st === 'low' ? '24m left' : '3h57m left'}</span></span>` + (st === 'low' ? ' <button class="btn sm" onclick="toast(\'Extended by 4 hours\')">Extend</button>' : '');
+}
+
+function drawBanner() {
+  const b = $('#banner'), st = S.state; b.replaceChildren();
+  const add = (cls, icon, html, btn) => { const n = el('div', 'banner ' + cls, icon + `<div class="msg">${html}</div>`); if (btn) n.append(btn); b.append(n); };
+  if (st === 'recon') add('', ic.warn, '<b>Connection lost.</b> Reconnecting (2 of 8)… <span>Programs keep running on the Host.</span>', Object.assign(el('button', 'btn sm', 'Reconnect now'), { onclick: () => setState('back') }));
+  if (st === 'fail') add('bad', ic.bad, '<b>Could not reconnect after 8 tries.</b> <span>Programs keep running on the Host. Check the network, then reconnect.</span>', Object.assign(el('button', 'btn primary sm', 'Reconnect'), { onclick: () => setState('back') }));
+  if (st === 'back') add('okb', ic.ok, '<b>Reconnected.</b> <span>Both terminals are where you left them.</span>');
+  if (st === 'notmux') add('', ic.warn, '<b>This Host has no tmux.</b> <span>If the connection drops or you disconnect, programs in its terminals stop. Install tmux on the Host to keep them running.</span>');
+}
+
+// Bố cục A (FR-65): 'panel' = terminal ở panel dưới; 'editor' = cả nhóm terminal lên chung hàng tab với tệp. Một ttyd mỗi Host nên mỗi lúc chỉ hiện một terminal.
+const dead = () => S.state === 'recon' || S.state === 'fail';
+const termTxt = (t) => t.id === 1 ? '<span class="p">lab-cfm@ttndev</span>:<span class="c">~/projects/phuonglh/factory-agent</span>$ claude --resume\n\n<span class="m">● Đang đọc devops_cau.py và tests/ssh_giu.py…</span>\n<span class="m">● Chạy make check (480 ok)</span>\n\n  Đã sửa xong. Đóng tab không còn báo nhầm "tmux could not do this".\n\n<span class="c">&gt;</span> █'
+  : t.id === 2 ? '<span class="p">lab-cfm@ttndev</span>:<span class="c">~</span>$ tail -f /var/log/nginx/access.log\n<span class="m">10.100.1.46 - - [17/Nov/2026:08:41:07] "GET /api/health HTTP/1.1" 200 2</span>\n<span class="m">10.100.1.46 - - [17/Nov/2026:08:41:12] "GET /api/health HTTP/1.1" 200 2</span>'
+  : '<span class="p">lab-cfm@ttndev</span>:<span class="c">~</span>$ █';
+const portsHtml = () => '<h3>Forwarded</h3><table><tr><th>Mac</th><th>Host</th><th>Direction</th><th>Every time</th><th></th></tr>' +
+  '<tr><td>localhost:5174</td><td>localhost:5173</td><td class="t">Mac → Host</td><td class="t">Yes</td><td class="r"><button class="btn sm">Open in browser</button> <button class="btn sm">Stop</button></td></tr>' +
+  '<tr><td>localhost:3001</td><td>localhost:3000</td><td class="t">Mac → Host</td><td class="t">No</td><td class="r"><button class="btn sm">Open in browser</button> <button class="btn sm">Stop</button></td></tr></table>' +
+  '<h3 style="margin-top:var(--s4)">Listening on the Host</h3><table><tr><th>Port</th><th>Program</th><th></th></tr><tr><td>4193</td><td class="t">node</td><td class="r"><button class="btn sm">Forward</button></td></tr><tr><td>6768</td><td class="t">MainThread</td><td class="r"><button class="btn sm">Forward</button></td></tr></table>' +
+  '<p style="margin-top:var(--s3)"><button class="btn sm">Add port…</button></p>';
+const icTerm = '<svg class="i s fi" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 10 3 2-3 2m5 0h4"/></svg>';
+const newTerm = () => { if (S.terms.length >= 6) return toast('6 terminals is the limit. Close one first.'); const id = Math.max(0, ...S.terms.map((t) => t.id)) + 1; S.terms.push({ id, name: 'Terminal ' + id }); if (S.layout === 'editor') S.top = 't' + id; else S.pane = 't' + id; draw(); };
+function moveTerms(to, key) {
+  S.layout = to;
+  if (to === 'editor') { S.top = key || S.pane; if (S.pane === 'ports') { S.portsTop = true; } }
+  else { S.pane = key && key !== 'ports' ? key : (S.top && S.top[0] === 't' ? S.top : 't' + S.terms[0].id); S.panelHidden = false; S.portsTop = false; }
+  toast(to === 'editor' ? 'Terminals moved next to your files. Drag one down, or press ⌘J, to put them back in the panel.' : 'Terminals moved back to the panel.');
+  draw();
+}
+function dragTerm(node, key) { node.draggable = true; node.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; document.body.classList.add('dragging-' + S.layout); }); node.addEventListener('dragend', () => document.body.classList.remove('dragging-panel', 'dragging-editor')); }
+function dropOn(node, to) {
+  node.addEventListener('dragover', (e) => { if (S.layout === to) return; e.preventDefault(); node.classList.add('over'); });
+  node.addEventListener('dragleave', () => node.classList.remove('over'));
+  node.addEventListener('drop', (e) => { e.preventDefault(); node.classList.remove('over'); document.body.classList.remove('dragging-panel', 'dragging-editor'); moveTerms(to, e.dataTransfer.getData('text/plain')); });
+}
+
+function drawFiles() {
+  const ed = S.layout === 'editor', tabs = $('#ftabs'); tabs.replaceChildren();
+  const keys = [...S.files.map((f) => 'f:' + f), ...(ed ? S.terms.map((t) => 't' + t.id) : []), ...(ed && S.portsTop ? ['ports'] : [])];
+  if (!keys.includes(S.top)) S.top = keys.find((k) => k === 'f:' + S.file) || keys[0];
+  $('#editor').hidden = !keys.length; $('#panel').hidden = ed || (S.panelHidden && !!S.files.length);
+  $('#splitter').hidden = ed || !S.files.length || S.panelHidden; $('#panel').classList.toggle('full', !ed && !S.files.length);
+  $('#editor').classList.toggle('with-terms', ed);
+  for (const k of keys) {
+    const isF = k.startsWith('f:'), f = k.slice(2), t = !isF && k !== 'ports' ? S.terms.find((x) => 't' + x.id === k) : null;
+    const label = isF ? f : t ? t.name : 'Ports <span class="badge">2</span>';
+    const b = el('button', 'tab' + (isF ? '' : ' tterm'), (isF ? ic.file : t ? icTerm : '') + `<span>${label}</span>`); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === S.top);
+    if (t) { b.prepend(el('span', 'dot' + (dead() ? ' warn' : ''))); b.title = 'Drag down to move terminals back to the panel'; dragTerm(b, k); }
+    else if (isF) b.title = '/home/lab-cfm/projects/phuonglh/factory-agent/cfm-devops-console/' + f;
+    const mod = isF && S.modified.has(f), x = el('span', 'x' + (k === S.top ? ' always' : ''), (mod ? '<span class="mod"></span>' : '') + ic.x);
+    x.title = t ? 'Close terminal and end it on the Host (⌘W)' : mod ? 'Unsaved. Close (⌘W)' : 'Close (⌘W)';
+    x.onclick = (e) => { e.stopPropagation(); if (isF) closeFile(f); else if (t) askCloseTerm(t); else { S.portsTop = false; draw(); } };
+    b.append(x); b.onclick = () => { S.top = k; if (isF) S.file = f; draw(); }; tabs.append(b);
+  }
+  if (ed) {
+    const plus = el('button', 'ib', '<svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'); plus.title = 'New terminal (⌘T)'; plus.setAttribute('aria-label', 'New terminal'); plus.onclick = newTerm;
+    const down = el('button', 'btn quiet sm', '<svg class="i s" viewBox="0 0 24 24"><path d="M4 15h16M12 4v8m-3-3 3 3 3-3"/></svg> Terminals to panel'); down.title = 'Move terminals back to the panel below (⌘J)'; down.onclick = () => moveTerms('panel');
+    tabs.append(el('span', 'tabplus')); tabs.lastChild.append(plus); tabs.append(el('span', 'grow'), down);
+  }
+  if (!keys.length) return;
+  const body = $('#fbody'), bar = $('#filebar'); body.replaceChildren();
+  bar.hidden = !S.top.startsWith('f:');
+  if (S.top === 'ports') { body.append(el('div', 'ports', portsHtml())); return; }
+  if (!S.top.startsWith('f:')) { const t = S.terms.find((x) => 't' + x.id === S.top); body.append(el('pre', 'term' + (dead() ? ' dim' : ''), termTxt(t))); return; }
+  bar.innerHTML = `<code title="/home/lab-cfm/projects/phuonglh/factory-agent/cfm-devops-console/${S.file}"><bdi>/home/lab-cfm/projects/phuonglh/factory-agent/cfm-devops-console/${S.file}</bdi></code><span>${S.file === 'README.md' ? '5.6 KB · 62 lines' : '1.2 KB · 41 lines'}</span>` +
+    `<button class="btn quiet sm">${S.file === 'README.md' ? 'Source' : 'Preview'}</button>` + (S.modified.has(S.file) ? '<button class="btn primary sm" onclick="saveFile()">Save ⌘S</button>' : '');
+  if (S.file === 'README.md') body.append(el('article', 'doc', '<h1>Jig</h1><p>App Mac để gom việc hằng ngày: Trigger Jenkins, Fetch Secrets, SSH. App mở cửa sổ riêng, chạy cầu ở <code>127.0.0.1:8301</code> khi mở và tắt khi thoát.</p><h2>Màn hình</h2><table><tr><th>Màn</th><th>Làm được gì</th></tr><tr><td>SSH</td><td>Host từ <code>~/.ssh/config</code>, terminal, cây tệp, sửa tệp, chuyển cổng. Host có tmux thì chương trình chạy tiếp khi đứt kết nối.</td></tr><tr><td>Trigger Jenkins</td><td>Bảng trạng thái, trigger, rc-tag, MR.</td></tr></table>'));
+  else body.append(el('pre', 'src', ['server {', '  listen 80;', '  server_name cfm.local;', '  location /api/ {', '    proxy_pass http://127.0.0.1:3000/;', '    proxy_set_header Host $host;', '  }', '  location / {', '    root /srv/cfm/web;', '    try_files $uri /index.html;', '  }', '}'].map((l) => `<span>${l.replace(/</g, '&lt;') || ' '}</span>`).join('')));
+}
+
+function drawPanel() {
+  if (S.layout === 'editor') return;
+  const p = $('#ptabs'); p.replaceChildren();
+  for (const t of S.terms) {
+    const b = el('button', 'ptab', `<span class="dot ${dead() ? 'warn' : ''}"></span><span>${t.name}</span>`); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.pane === 't' + t.id);
+    b.title = 'Drag up next to your files. Double-click to rename.'; dragTerm(b, 't' + t.id);
+    const x = el('span', 'x', ic.x.replace('xx', '')); x.title = 'Close terminal and end it on the Host (⌘W)';
+    x.onclick = (e) => { e.stopPropagation(); askCloseTerm(t); }; b.append(x);
+    b.onclick = () => { S.pane = 't' + t.id; drawPanel(); }; p.append(b);
+  }
+  const plus = el('button', 'ib', '<svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'); plus.title = 'New terminal (⌘T)'; plus.setAttribute('aria-label', 'New terminal'); plus.onclick = newTerm;
+  p.append(plus, el('span', 'vr'));
+  const pt = el('button', 'ptab', 'Ports <span class="badge">2</span>'); pt.setAttribute('role', 'tab'); pt.setAttribute('aria-selected', S.pane === 'ports'); pt.onclick = () => { S.pane = 'ports'; drawPanel(); }; p.append(pt, el('span', 'grow'));
+  const up = el('button', 'ib', '<svg class="i s" viewBox="0 0 24 24"><path d="M4 9h16M12 20v-8m-3 3 3-3 3 3"/></svg>'); up.title = 'Move terminals next to your files'; up.setAttribute('aria-label', 'Move terminals next to your files');
+  up.onclick = () => moveTerms('editor'); if (S.files.length) p.append(up);
+  const hide = el('button', 'ib', '<svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'); hide.title = 'Hide panel (⌘J)'; hide.onclick = () => { if (S.files.length) { S.panelHidden = true; draw(); } };
+  if (S.files.length) p.append(hide);
+  const body = $('#pbody'); body.replaceChildren();
+  if (S.pane === 'ports') { body.append(el('div', 'ports', portsHtml())); return; }
+  const t = S.terms.find((x) => S.pane === 't' + x.id) || S.terms[0];
+  body.append(el('pre', 'term' + (dead() ? ' dim' : ''), termTxt(t)));
+}
+
+function drawSessMenu() {
+  const m = $('#sess-menu'), dead = S.state === 'recon' || S.state === 'fail', keep = S.state !== 'notmux'; m.replaceChildren();
+  const item = (t, d, cls, fn, kbd) => { const b = el('button', 'item ' + (cls || ''), `<span><span class="t">${t}</span><span class="d">${d}</span></span>` + (kbd ? `<kbd>${kbd}</kbd>` : '')); b.setAttribute('role', 'menuitem'); b.onclick = () => { closeMenus(); fn(); }; m.append(b); };
+  if (dead) item('Reconnect', 'Run ssh again in every terminal', '', () => setState('back'));
+  item('Extend…', 'Session ends in 3 h 57 m. Add time.', '', () => toast('Extended by 4 hours'));
+  m.append(el('hr'));
+  item('Disconnect', keep ? 'Close the connection. Terminals keep running on the Host.' : 'Close the connection. This Host has no tmux: terminals stop.', '', askDisconnect);
+  item('End on Host…', 'Stop everything in this Session\'s terminals, then disconnect.', 'danger', askEnd);
+}
+
+function dialog(title, body, actions) {
+  const d = $('#dialog'); d.innerHTML = `<h2 id="dlg-t">${title}</h2>${body}`; const foot = el('div', 'foot');
+  for (const [label, cls, fn, def] of actions) { const b = el('button', 'btn ' + cls, label); b.onclick = () => { $('#scrim').hidden = true; fn && fn(); }; if (def) b.dataset.def = '1'; foot.append(b); }
+  d.append(foot); $('#scrim').hidden = false; (d.querySelector('[data-def]') || d.querySelector('.btn')).focus();
+}
+function askDisconnect() {
+  const keep = S.state !== 'notmux';
+  dialog('Disconnect lab-cfm-remote?', keep ? `<p>${S.terms.length} terminals keep running on the Host. Open the Host again to continue where you left off.</p>` : `<p>This Host has no tmux. Programs in ${S.terms.length} terminals stop when you disconnect.</p>`,
+    [['Cancel', '', null], ['Disconnect', keep ? 'primary' : 'danger', () => { toast('Disconnected. 2 terminals still running on lab-cfm-remote.'); setState('empty'); }, true]]);
+}
+function askEnd() {
+  dialog('End everything on lab-cfm-remote?', `<p>This stops what is running in these terminals on the Host, then disconnects:</p><ul>${S.terms.map((t) => `<li>${t.name}</li>`).join('')}</ul><p>Unsaved files stay open in Jig.</p>`,
+    [['Cancel', '', null, true], [`End ${S.terms.length} terminals`, 'danger', () => { toast('Ended on Host and disconnected.'); setState('empty'); }]]);
+}
+function askCloseTerm(t) {
+  if (S.terms.length < 2) return toast('This is the last terminal. Use Session ▸ Disconnect instead.');
+  dialog(`Close ${t.name}?`, '<p>What runs in this terminal stops on the Host.</p>', [['Cancel', '', null], ['Close terminal', 'primary', () => { S.terms = S.terms.filter((x) => x !== t); if (S.pane === 't' + t.id) S.pane = 't' + S.terms[0].id; if (S.top === 't' + t.id) S.top = 't' + S.terms[0].id; draw(); }, true]]);
+}
+function closeFile(f) {
+  const go = () => { S.files = S.files.filter((x) => x !== f); S.modified.delete(f); if (S.file === f) S.file = S.files[S.files.length - 1] || null; draw(); };
+  if (!S.modified.has(f)) return go();
+  dialog(`Save changes to ${f}?`, '<p>Your changes are lost if you close without saving.</p>', [['Cancel', '', null], ['Don\'t save', '', go], ['Save', 'primary', () => { toast('Saved ' + f); go(); }, true]]);
+}
+function saveFile() { S.modified.delete(S.file); toast('Saved ' + S.file); draw(); }
+function toast(t) { const n = $('#toast'); n.textContent = t; n.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { n.hidden = true; }, 2600); }
+function closeMenus() { for (const [m, b] of [['#sess-menu', '#b-sess'], ['#hp-menu', '#hp-btn']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
+function toggle(m, b) { const open = $(m).hidden; closeMenus(); if (open) { if (m === '#sess-menu') drawSessMenu(); $(m).hidden = false; $(b).setAttribute('aria-expanded', 'true'); $(m).querySelector('.item').focus(); } }
+
+function setState(s) { S.state = s; $('#p-state').value = s; draw(); if (s === 'back') setTimeout(() => { if (S.state === 'back') setState('ok'); }, 3000); }
+function draw() {
+  if ($('#p-layout')) $('#p-layout').value = S.layout;
+  const empty = S.state === 'empty';
+  $('#empty').hidden = !empty; $('#work').hidden = empty; $('#sessbar').hidden = empty; $('#banner').hidden = empty;
+  $('#r-count').hidden = empty; document.querySelector('.hostpick').hidden = empty; document.querySelector('.exp-head').hidden = empty; document.querySelector('.crumbs').hidden = empty; $('#tree').hidden = empty;
+  $('#app').classList.toggle('noside', empty);
+  if (empty) return;
+  drawStatus(); drawBanner(); drawTree(); drawFiles(); drawPanel();
+}
+
+$('#b-sess').onclick = (e) => { e.stopPropagation(); toggle('#sess-menu', '#b-sess'); };
+$('#hp-btn').onclick = (e) => { e.stopPropagation(); toggle('#hp-menu', '#hp-btn'); };
+$('#b-ports').onclick = () => { if (S.layout === 'editor') { S.portsTop = true; S.top = 'ports'; } else { S.panelHidden = false; S.pane = 'ports'; } draw(); };
+$('#b-cmds').onclick = () => toast('Saved commands open here, same list as today.');
+$('#more-btn').onclick = () => toast('Menu: Show hidden files · Parent folder · New file · New folder · Upload…');
+$('#splitter').ondblclick = () => { S.panelHidden = true; draw(); };
+dropOn($('#dropzone'), 'panel'); dropOn($('#ftabs'), 'editor');
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); const go = e.target.closest('[data-go]'); if (go) { closeMenus(); setState(go.dataset.go); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeMenus(); $('#scrim').hidden = true; }
+  if (e.key === 'Enter' && !$('#scrim').hidden) { const d = $('#dialog [data-def]'); if (d && document.activeElement === d) return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (S.layout === 'editor') moveTerms('panel'); else { S.panelHidden = !S.panelHidden; draw(); } }
+});
+$('#p-state').onchange = (e) => setState(e.target.value);
+$('#p-theme').onchange = (e) => { if (e.target.value) document.documentElement.dataset.theme = e.target.value; else delete document.documentElement.dataset.theme; };
+$('#p-layout').onchange = (e) => moveTerms(e.target.value);
+$('#p-narrow').onchange = (e) => $('#app').classList.toggle('narrow', e.target.checked);
+// Kéo giãn panel: chỉ để cảm nhận, không lưu
+(() => { const sp = $('#splitter'); let y0, h0; sp.onmousedown = (e) => { y0 = e.clientY; h0 = $('#panel').offsetHeight; const mv = (ev) => { $('#panel').style.height = Math.max(120, h0 - (ev.clientY - y0)) + 'px'; }; const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); }; })();
+(() => { const rz = document.querySelector('.resizer'); let x0, w0; rz.onmousedown = (e) => { x0 = e.clientX; w0 = $('#side').offsetWidth; const mv = (ev) => { document.documentElement.style.setProperty('--side', Math.min(520, Math.max(220, w0 + ev.clientX - x0)) + 'px'); }; const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); }; })();
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+#!/bin/bash
+# e2e_argo_midnight_wk.sh — màn Argo CD Jig Midnight trên WKWebView (FR-192 đến FR-198, AC-285 đến AC-291, D-37): bảng một env (ô tóm tắt lọc, tìm phím /,
+# Backend | Web, rỗng có Clear filters), chi tiết dòng (Pods · ReplicaSet, Resources), Service links, Why? đủ phần, Pod logs (Live tail giữ luồng, giờ của Mac,
+# tìm Enter/Shift+Enter/↑↓, lọc mức, Paused, Jump to latest, đóng drawer thì luồng tới Argo đóng), Previous run của pod crash (M-A4), Delete pod từ
+# Why? › Unhealthy resources (D-37), Restart pods = xoá ReplicaSet (RS cùng tên, M-A2), Restart pods one by one (D-37), Reload secrets.
+# Cầu thật, argo_token.py thật, skill argo thật của repo, Argo giả tests/e2e_argo_midnight_gia.py trên loopback (ReplicaSet, log follow). Không đụng cầu 8301,
+# ~/.config/fa-cau, Keychain (token ở tệp thử), Argo, AWS, GitLab, Jenkins thật.
+# TRÊN MAC: CONG=<cổng> RA=<thư mục ảnh> /bin/bash tests/e2e_argo_midnight_wk.sh (hay qua tests/e2e_thu.sh: script tự dựng cầu thử riêng ở cổng CONG, bỏ qua
+# cầu của e2e_thu). CHẠY KHÔ phần dựng (Linux được): KHO=1 /bin/bash tests/e2e_argo_midnight_wk.sh (chỉ kiểm cầu đọc được bảng của Argo giả).
+# Dùng lại tests/e2e_ws_cau.sh, tests/e2e_jk_argo_cau.sh (chép mã, trạng thái, skill Jenkins giả), bộ lái tests/wk_ws.swift. Cổng CONG (mặc định 8642), Argo giả CONG+5.
+set -u
+D=$(cd "$(dirname "$0")/.." && pwd); KHO=${KHO:-}
+# e2e_thu.sh đặt CONG cho cầu của nó (đang chạy ở CONG): script này dựng cầu riêng ở CONG+20, Argo giả CONG+25
+CONG=${CONG:-8642}; [ -n "${E2E_URL:-}" ] && CONG=$((CONG + 20)); AG=$((CONG + 5))
+[ "$CONG" != 8301 ] && [ "$AG" != 8301 ] || { echo "Không trỏ cầu thật 8301"; exit 3; }
+PY=$(command -v /opt/homebrew/bin/python3 || command -v python3); [ -n "$PY" ] || { echo "HONG thiếu python3"; exit 3; }
+W=$(mktemp -d "${TMPDIR:-/tmp}/jig-agmn.XXXXXX") || exit 3; case "$W" in */jig-agmn.*) ;; *) exit 3 ;; esac
+WK=""
+. "$D/tests/e2e_ws_cau.sh"; . "$D/tests/e2e_jk_argo_cau.sh"
+don() { jka_tat; [ -n "$WK" ] && kill "$WK" 2>/dev/null; [ -n "${GIU:-}" ] && echo "giữ $W" || rm -rf "$W"; }
+trap don EXIT; trap 'exit 130' INT TERM HUP
+for c in "$CONG" "$AG"; do if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$c/"; then echo "HONG cổng $c đang có người dùng"; exit 3; fi; done
+URL="http://127.0.0.1:$CONG/"; RAF="$W/ra.txt"; : > "$RAF"
+noi() { echo "$1" | tee -a "$RAF"; }
+ws_gia; jka_gia; ws_chep "$D" "$W/src" || { noi "HONG E2E không chép được mã thử"; exit 4; }
+cp "$D/tests/e2e_argo_midnight_gia.py" "$W/gia/argo_gia.py"   # Argo giả của màn Midnight thay Argo giả 1.22 của jka_gia
+jka_trang_thai "$W/t"
+# Project pay: nhóm repo như workspace thật (boundaries = Backend, experiences = Web) cho seg Backend | Web
+cat > "$W/t/goc/du-an.json" <<'J'
+{"dang": "pay", "ds": [
+ {"ma": "pay", "ten": "Pay Core", "sm_tag": "pay", "doi_chieu": false, "gitlab_nhom": "aeh/pay", "envs": ["SIT", "PT", "UAT"], "repos": {"order-svc": {"nhom": "boundaries", "jenkins": "AEH/pay/{env}/order-svc", "gitlab": "aeh/pay/order-svc"}, "ledger": {"nhom": "boundaries", "jenkins": "AEH/pay/{env}/ledger", "gitlab": "aeh/pay/ledger"}, "web": {"nhom": "experiences", "jenkins": "AEH/pay/{env}/web", "gitlab": ""}}}]}
+J
+jka_argo_mo "$AG" || exit 5; jka_mo "$W/src" "$CONG" "$W/t" "$AG" || exit 5
+if [ -n "$KHO" ]; then
+  B=$(curl -s --max-time 60 -H 'X-Jig-Project: pay' "${URL}argo/bang?env=SIT")
+  echo "$B" | "$PY" -c 'import json,sys; d=json.load(sys.stdin); a=[(x["ten"],x["health"],x["rs"],len(x["pods"])) for x in d.get("apps",[])]; print(a); sys.exit(0 if len(a)==3 and a[0][2]=="order-svc-7f9c" else 1)' && echo XANH || { echo "HONG chạy khô: $B" | head -c 600; grep -v '" 200 -' "$W/t/cau.out" | tail -8; exit 1; }
+  exit 0
+fi
+[ "$(uname)" = Darwin ] || { echo "Chỉ chạy WebKit trên Mac; trên Linux dùng KHO=1"; exit 3; }
+C=${RA:-$W/anh}; mkdir -p "$C" "$W/lai"
+{ echo 'import Cocoa'; echo 'import WebKit'; sed -n '/MARK: tab-moi-nut/,/MARK: het-tab-moi-nut/p' "$D/app/main.swift"; } > "$W/lai/app.swift"; cp "$D/tests/wk_ws.swift" "$W/lai/main.swift"
+swiftc -swift-version 5 -framework Cocoa -framework WebKit "$W/lai/main.swift" "$W/lai/app.swift" -o "$W/wk" 2> "$W/swiftc.log" || { noi "HONG E2E không dựng được bộ lái"; cat "$W/swiftc.log"; exit 3; }
+K="$W/kb.txt"; kb() { echo "$*" >> "$K"; }; : > "$K"
+kb "kich 1280 800"; kb "theme dark"; kb "mo ${URL}#argo"; kb "cho KB.san()"
+kb "chay KB.bang()"; kb "chup $C/ag-bang.png"
+kb "chay KB.loc()"; kb "chay KB.chiTiet()"; kb "chup $C/ag-chi-tiet.png"
+kb "chay KB.links()"
+kb "chay KB.why()"; kb "chay KB.log()"; kb "ngu 2500"; kb "chay KB.logTruoc()"
+kb "chay KB.xoaPod()"; kb "chup $C/ag-xoa-pod.png"
+kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "het"
+"$W/wk" "$URL" "$D" "$D/tests/e2e_argo_midnight_wk.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
+grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RAF"; [ $m = 0 ] || { noi "HONG E2E bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
+# AC-291: mỗi luồng Live mở tới Argo đều đóng (đóng drawer, đổi sang Previous run → cầu giết tiến trình con, kết nối tới Argo đứt)
+MO=$(grep -c ' mo ' "$W/song.log" 2>/dev/null); DONG=$(grep -c ' dong ' "$W/song.log" 2>/dev/null); MO=${MO:-0}; DONG=${DONG:-0}
+[ "$MO" -ge 1 ] && [ "$MO" = "$DONG" ] && noi "ok   AC-291 Live tail: $MO luồng follow mở tới Argo, cả $DONG đóng sau khi đóng drawer" || noi "HONG AC-291 luồng follow còn mở: mở $MO, đóng $DONG"
+CON=$(pgrep -f "$W/src/argo_token.py" | wc -l | tr -d ' ')
+[ "$CON" = 0 ] && noi "ok   AC-291 không còn tiến trình con argo_token.py nào của cầu thử sau kịch bản" || noi "HONG AC-291 còn $CON tiến trình con argo_token.py"
+# FR-197, FR-195, FR-194, D-37: Argo giả nhận đúng lệnh xoá (force=false, orphan=false), đúng thứ tự
+"$PY" - "$W/argo.jsonl" > "$W/xoa.txt" <<'P'
+import json, sys
+for l in open(sys.argv[1]):
+    d = json.loads(l)
+    if d["m"] == "DELETE":
+        print(d["q"].get("kind"), d["q"].get("resourceName"), d["ma"])
+P
+cat "$W/xoa.txt" >> "$W/chinh.log"
+DS=$(tr '\n' ';' < "$W/xoa.txt")
+case "$DS" in "Pod order-svc-7f9c-xk2lp 200;ReplicaSet ledger-5d8b 200;Pod order-svc-7f9c-"*" 200;Pod order-svc-7f9c-"*" 200;Secret order-svc-env 200;Pod order-svc-7f9c-"*" 200;Pod order-svc-7f9c-"*" 200;")
+  noi "ok   FR-197 FR-195 D-37 FR-194 Argo giả nhận đúng chuỗi xoá: pod crash, ReplicaSet ledger-5d8b, hai pod lần lượt, Secret rồi hai pod" ;;
+  *) noi "HONG lệnh xoá tới Argo giả khác kế hoạch: $DS" ;; esac
+# SM-JA6: app hai pod không lúc nào 0 pod Ready khi Delete pod, Restart one by one, Reload secrets (dòng thời gian của Argo giả)
+MIN=$(awk 'NR > 1 { if (m == "" || $2 < m) m = $2 } END { print (m == "" ? "-" : m) }' "$W/pods.log" 2>/dev/null); NP=$(wc -l < "$W/pods.log" 2>/dev/null | tr -d ' ')
+[ "${NP:-0}" -ge 9 ] && [ "$MIN" != - ] && [ "$MIN" -ge 1 ] && noi "ok   SM-JA6 app hai pod: ít nhất $MIN pod Ready suốt các việc xoá pod ($NP lần đổi)" || noi "HONG SM-JA6 app hai pod có lúc $MIN pod Ready ($NP dòng)"
+cp "$W/chinh.log" "$C/chinh.log" 2>/dev/null; cp "$W/argo.jsonl" "$C/" 2>/dev/null; cp "$W/t/cau.out" "$C/cau.out" 2>/dev/null
+H=$(grep -c '^HONG' "$RAF"); O=$(grep -c '^ok ' "$RAF"); echo "ok $O · HONG $H"; [ "$H" = 0 ] && echo XANH || echo "HONG $H"; [ "$H" = 0 ]

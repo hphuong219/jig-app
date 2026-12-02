@@ -1,0 +1,12 @@
+$ bash .shield/pack/1/do/trinh-duyet/AD-3.sh
+exit 0 · 1574 ms
+--- stdout ---
+  bản dựng: /Users/phuong/jig-lk/B/dung/cc6f0f8193c1 (6.8M)
+  ký hiệu/chuỗi móc test: --kiem 4/1, phát hành 0/0
+ok   AD-3 đối chứng: bản --kiem có ký hiệu và chuỗi của móc test (phép đo thấy được móc)
+ok   AD-3 binary bản phát hành không có ký hiệu ghiKiem, KIEM_GOC, KIEM_AN, kiemThoat
+ok   AD-3 binary bản phát hành không có chuỗi của móc test (CFM_KIEM_*, kiem-env.txt, kiem-log.txt, chuỗi ghi kiem-log)
+GIU
+
+--- stderr ---
+

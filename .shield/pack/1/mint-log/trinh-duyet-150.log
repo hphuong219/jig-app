@@ -1,0 +1,12 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-39
+exit 0 · 30 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-bd89bc.log
+ok   AC-39 New File trùng tên tệp có sẵn: báo đã có, nội dung tệp cũ giữ nguyên
+ok   AC-39 New File trùng tên symlink gãy: không tạo tệp ở đích của link
+ok   AC-39 New Folder trùng tên thư mục có sẵn: báo đã có
+ok   AC-39 tạo trong thư mục không có quyền ghi: câu báo dễ đọc, không chuỗi thô của sh
+ok   AC-39 đối chứng: tên mới thì tạo được tệp rỗng
+
+--- stderr ---
+

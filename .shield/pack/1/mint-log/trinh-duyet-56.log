@@ -1,0 +1,14 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-47.sh
+exit 0 · 8817 ms
+--- stdout ---
+ok   AC-47 điều kiện đo: Tab tệp có thay đổi chưa lưu, Host chưa đổi
+ok   AC-47 điều kiện đo: con trỏ đang ở ô nhập terminal
+ok   AC-47 Cmd+S từ terminal lưu Tab tệp đang mở: tệp trên Host có chữ mới "dong goc\nSUA-TU-TERM"
+ok   AC-47 Cmd+S không gửi byte nào vào terminal ""
+ok   AC-47 Cmd+S trong Tab tệp vẫn lưu (trình soạn lưu) "dong goc\nSUA-TU-TERM-TRONG-TAB"
+ok   AC-47 trang không lỗi []
+GIU
+thoat=0
+
+--- stderr ---
+

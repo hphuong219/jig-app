@@ -1,0 +1,15 @@
+ok   AC-67 mặc định là ClassForMe
+  kế hoạch CFM: {"chan":true,"log":"SIT has no gate: building HEAD main.\n\n[LỖI] HTTP 404 http://127.0.0.1:8731/job/AEH/job/agentic-development/job/SIT/job/classforme/job/classforme-viper/job/boundaries/job/notification/api/json?tree=property%5BparameterDefinitions%5Bname%5D%5D: {}\n","ly_do":"notification: the jo
+ok   AC-67 ClassForMe giữ đúng đường job cũ (AEH/agentic-development/<env>/classforme/classforme-viper/boundaries/<repo>)
+ok   AC-67 thêm xong project đang chọn là Team
+ok   AC-67 project Team không kế thừa repo của ClassForMe
+ok   AC-67 điều kiện đo: có kế hoạch trigger của Team
+ok   AC-67 đổi về ClassForMe khi không có việc chạy
+ok   AC-67 đổi project dọn kế hoạch: chạy kế hoạch của project cũ bị từ chối, không trigger job nào
+  chạy: {"viec":"Q6zl0BY9hzg"}
+  đổi lúc đang chạy: {"loi":"A job is running. Wait for it to finish, then switch project."} đang chọn team
+ok   AC-67 đang chạy thì không đổi được project
+ok   AC-67 trigger chạy vào job của Team, không vào job của ClassForMe
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12:  2348 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+rc=0 giay=4 luc=2026-11-19T05:20:47Z

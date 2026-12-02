@@ -1,0 +1,11 @@
+ok   AC-24 quá trần: báo bị cắt Too many results. Showing the first 20000.
+ok   AC-24 danh sách không rỗng 50
+ok   AC-24 lọc trong danh sách đã có
+  gõ tên ngoài trần tep04741.txt: "No matching files."
+HONG AC-24 tên nằm ngoài trần: không được nói không có mà không báo danh sách bị cắt No matching files.
+  sau 30.3 s: "No matching files."
+ok   AC-24 tự dừng quanh 30 giây 30.3 s
+HONG AC-24 hết giờ thì báo No matching files.
+HONG AC-24 hết giờ giữ phần đã có 0
+BI-PHA 3
+rc=1 07:30:59

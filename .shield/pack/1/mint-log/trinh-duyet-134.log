@@ -1,0 +1,9 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-7
+exit 0 · 39658 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-8398b6.log
+ok   AC-7 bấm srv2 rồi srv ngay: sau khi mọi phản hồi về, Host đang chọn là srv
+ok   AC-7 srv2 đang mở dở mà bấm lại srv: vẫn ở srv
+
+--- stderr ---
+

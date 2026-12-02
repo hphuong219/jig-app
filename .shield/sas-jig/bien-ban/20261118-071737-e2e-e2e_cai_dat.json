@@ -1,0 +1,13 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_cai_dat.sh",
+ "sha_tep": "4f21d4061bd177b4741d54adbfc11068a4ecd0d43816af6315677d27e3e542aa",
+ "ma_nguon": "8968c69d2adf55fc",
+ "exit": 3,
+ "hong": [],
+ "giay": 0.3,
+ "luc": "2026-11-18T07:17:37+0000",
+ "duoi": [
+  "Chưa dựng bản có skill: /tmp/jigR-src/build/Jig.app/Contents/Resources/cau"
+ ]
+}

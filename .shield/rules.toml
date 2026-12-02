@@ -1,0 +1,23 @@
+# rules.toml — luật pha, gate đọc, không viết cứng trong code.
+[phase.V]
+require_sign = true
+
+[phase.I]
+forbid_states = ["CHUA_CO", "MOT_NGUON", "BI_BAC", "MAU_THUAN"]
+require_summary = true
+coverage = 1.0
+chuaro_max = 0.10
+require_prev_leak = true
+# Bề rộng — gate chấm chính cấu hình của vòng, không chỉ chấm đơn vị trong vòng.
+# Không có ba dòng này thì một vòng soi 25/693 đơn vị trên 3/9 module với 0 lăng kính săn
+# vẫn xanh, và số `coverage` xanh được bằng cách chọn ÍT đơn vị hơn.
+require_dig = true            # chưa chạy `shield dig` thì không đo được bề rộng ⇒ đỏ
+be_rong = 0.90                # đơn vị trong vòng / đơn vị dig đào được
+module_trong_toi_da = 0       # module dig có đơn vị mà vòng bỏ trắng
+san_min = 1                   # số lăng kính SĂN phải nộp biên lai trong vòng
+
+[phase.P]
+require_external_fixture = true
+
+[debt]
+max_moves_without_sign = 1

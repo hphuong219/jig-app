@@ -1,0 +1,19 @@
+  việt: tệp="việt" nhận="vieêtệt"
+ok   AC-1 Telex ra đúng chữ việt trên Host, sự kiện giả lập việt
+  đường: tệp="đường" nhận="dđuưoơngờng"
+ok   AC-1 Telex ra đúng chữ đường trên Host, sự kiện giả lập đường
+  người: tệp="người" nhận="nguưoơiời"
+ok   AC-1 Telex ra đúng chữ người trên Host, sự kiện giả lập người
+  toán: tệp="toán" nhận="toanán"
+ok   AC-1 Telex ra đúng chữ toán trên Host, sự kiện giả lập toán
+  hoà: tệp="hoà" nhận="hoaà"
+ok   AC-1 Telex ra đúng chữ hoà trên Host, sự kiện giả lập hoà
+ok   AC-1 hai từ nối nhau trong một ô nhập, sự kiện giả lập việt nam
+  việt: tệp="" nhận="vieviêtviệt"
+  đường: tệp="" nhận="dđuđưođươngđường"
+  người: tệp="" nhận="ngungưongươingười"
+  toán: tệp="" nhận="toantoán"
+  hoà: tệp="" nhận="hoahoà"
+ok   AC-1 đối chứng: thiếu terminal_ime.js thì chữ sai, phép đo có răng sai 5/5
+GIU
+rc=0 07:12:16

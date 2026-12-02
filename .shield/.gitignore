@@ -1,0 +1,4 @@
+# Cấu hình môi trường và vết chạy: không commit.
+env
+hooks.log
+CHECK.json

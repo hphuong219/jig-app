@@ -1,0 +1,60 @@
+# ui: phần chung của Jig (Midnight)
+
+Một nguồn cho màu, chữ, khoảng cách, component và helper của mọi trang (PRD Jig Midnight §4.1, FR-167 đến FR-170). Không framework, không bước build.
+
+| Tệp | Chứa gì |
+|---|---|
+| `theme/midnight.css` | **Nguồn màu duy nhất** (FR-167): token của `prototype/theme/midnight.css`, lệch M-K8 (`--ink-3` #828BA5, `--line-control` #636D8C) và M-K5 (`--t-*`, `--tm-*`). Theme mới = chép tệp này thành `theme/<tên>.css`, đổi selector `html[data-theme="<tên>"]` |
+| `ui.css` | Component của `prototype/ui.css` trong `@layer ui` (`.btn` `.badge` `.seg` `.tabs` `.card` `.row` `.callout` `.skel` `.empty` `[data-tip]` `.modal` `.drawer` `.toast`…), cộng component prototype đặt trong màn mà nhiều màn dùng: `.jk-live` (chip đọc tự động), `.jk-steps` (stepper), `.jk-f` `.jk-prod` (hộp guard), `.ag-pop` `.ag-menu` (popover). Màn không khai lại các lớp này |
+| `jig.js` | **ES module** helper (FR-169), API như `prototype/CONTRACT.md` cộng phần Jig cần. Cầu phục vụ ở `/ui/jig.js` |
+| `brand.js` | 9 logo simple-icons (CC0) của `prototype/icons-brand.js`; 9 màu hãng là ngoại lệ duy nhất của luật không mã màu thô |
+| `chung.js` | Phần nền 1.22 (trước là `ui/jig.js`, gốc `cau/trang/chung.js`): header Project, workspace (FR-133), nhớ env, phiên PROD, mã nhớ, Touch ID. Cầu chèn ở `__CHUNG__` của mọi trang. Màn dựng lại vẫn nạp để có các phần này; luật riêng của màn trong đó dời dần về màn |
+| `token.css`, `thanh-phan.css`, `trang.css`, `cong-cu.css`, `cong-cu.js`, `mau.html` | Nợ 1.22 cho trang chưa dựng lại: tên token cũ là bí danh của token Midnight (không còn mã màu), component `j-*`. Màn dựng lại không dùng |
+
+## Trang của một màn dựng theo prototype
+
+```html
+<!doctype html><html lang="en" data-theme="midnight"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig</title>
+<style>__MIDNIGHT__</style>
+<style>@layer man{__PAGE_CSS__}</style>
+</head><body><main class="view" id="view"></main>
+<script>__CHUNG__</script>
+<script type="module">__PAGE_JS__</script>
+</body></html>
+```
+
+- `cau/pages.page_file(PAGE_DIR, "<màn>", <tệp css của màn>)` ghép `__PAGE_CSS__`, `__PAGE_JS__`; `pages.tool_page` điền `__MIDNIGHT__` (theme + `ui.css`), `__CHUNG__` (page_head: `JIG_DU_AN`, `JIG_WS`, `JIG_ENVS`, rồi `chung.js`). CSP chỉ cho style nội tuyến nên CSS nằm trong trang; script module nạp được từ `'self'`.
+- `<màn>.js` mở đầu `import { JIG, html, icon, brand } from '/ui/jig.js';` rồi `JIG.screen('<màn>', { render(el, ctx) {…}, show() {…}, busy() {…} })`. Tệp có `import` là module: tên khai ở cột 0 không tính là toàn cục (`make ranh-gioi`); chỉ được thêm `JIG.<màn>`.
+- CSS của màn: tệp CSS viết thẳng (trang bọc nó trong `@layer man{…}` như trên, nên phần chung `@layer ui` không đè được), mọi selector mang tiền tố màn (`.ch-` `.jk-` `.gl-` `.ag-` `.sm-` `.sh-` `.ap-` `.st-`).
+- Shell nạp mỗi màn bằng iframe (như 1.22), `#view` của shell là `.view.full`; lề và cuộn nằm trong `main.view#view` của trang màn. `render` ném lỗi thì `jig.js` hiện thẻ lỗi tại chỗ.
+
+## API `ui/jig.js`
+
+Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV`, `ENVS`, `ENV_C`, `HIGH`, `APPROVAL`, `store`, `SafeHTML`. `window.JIG` là chính `JIG`.
+
+| Hàm | Ghi chú |
+|---|---|
+| `JIG.screen(id, { render(el, ctx), show?(), busy?() })` | `ctx = { ws, project, envs, sub }`; `show` khi shell mở lại màn; `busy()` trả câu việc dở (shell hỏi trước khi đổi workspace) |
+| `icon(name, cls?)` → SafeHTML | 51 icon của `LINE` (42 của `app.js` + 9 của `screens/ssh.js`: up, back, jump, more, file, upload, hide, pencil, edit), viewBox 24, stroke 1.8, currentColor |
+| `brand(name, size=22, { mono, tile })` → SafeHTML | jenkins thường: huy hiệu tròn `--brand-tile`, glyph 78 %; helm dùng `tile` |
+| `html\`…${x}…\`` → SafeHTML; `raw(s)` | giá trị chèn được escape; SafeHTML và mảng giữ nguyên |
+| `JIG.envTabs({ envs, onChange, busy })` → `.seg` | pill trượt, `aria-label=Environment`; `busy()` trả lý do thì giữ env, toast; nối shell (`envDang`, `nhanEnv`, viền PROD), nhớ env theo workspace qua `chung.js`; sự kiện `jig:env` |
+| `JIG.env`, `JIG.setEnv(e)` | env của trang |
+| `JIG.tabs(items, { active, onChange })` → `{ el, select }` | items `{ id, label, icon? }`; label là chuỗi (escape) hay `html\`\`` |
+| `JIG.modal({ title, body, actions, danger, width, onMount })` → Promise | Esc, bấm nền (kể cả nền phủ rail của shell) → `null` |
+| `JIG.confirm({ title, body, confirm, danger, typeToConfirm })` → Promise<bool> | gõ đúng (phân biệt hoa thường) mới bật; Enter bấm |
+| `JIG.guard({ title, body, confirm, danger, env, reason, code, prod })` → Promise<{reason, code, env}\|null> | hộp ghi Jenkins, Waiting: PROD callout đỏ + nút danger; gõ env ở PREPROD, PROD; `code: true\|'optional'\|false`; `reason: true\|'required'` (≥ 3 ký tự). Gửi cầu `xac_nhan` (env gõ), `ma_xn` (mã) |
+| `JIG.drawer({ title, sub, width=760, actions, onClose })` → `{ el, root, close }` | Esc (không khi có hộp trên), bấm nền, `[data-close]` |
+| `JIG.popover(anchor, html, { width=260, onClick })`, `JIG.closePop()` | `.ag-pop`; `[data-act]` gọi `onClick(act, nút)`, `data-keep` giữ mở |
+| `JIG.toast(msg, type='ok')` | `ok` `err` `warn` `info`, `role=status`, 3,2 giây (`JIG.TOAST_MS`) |
+| `JIG.copy(text, label='Copied')` | |
+| `JIG.liveChip(tip)` + `JIG.poller(host, giây, run, { source, paused })` → `{ now, reset, stop }` | «Updated just now · next in Ns», «· paused» khi có hộp, ngăn kéo hay `paused()`, «Reading <source>…»; không đọc khi trang ẩn hay màn không hiện |
+| `JIG.stepper(steps)`, `JIG.stageIcon(name)` | steps `[{ n, st, ic? }]`, st: done run wait fail skip reuse rej todo na |
+| `JIG.pageHead({ brandName \| iconName, title, sub, actions })` | huy hiệu 40×40, logo 24 |
+| `JIG.ago(phút)` | just now, N min ago, N h ago, N d ago |
+| `JIG.sub()`, `JIG.setSub(s)` | đoạn sau `/` của hash shell (`#setup/tools`) |
+| `JIG.get(path)`, `JIG.post(path, body)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }` |
+| `JIG.ws()`, `JIG.fullView(on)`, `JIG.store.get/set`, `JIG.sleep` | `store` khoá `jig-m-*` |
+
+## Kiểm
+`make check` chạy: `tests/ui_kiem.py` (AC-56, AC-116, AC-260: token Midnight đúng prototype, tương phản, sàn của trang 1.22), `tests/kiem_mau.py` (`make kiem-mau`), `tests/kiem_icon.py` (trong `make ranh-gioi`: chỉ bộ icon prototype, không SVG tay, không emoji trong `man/*/trang`, nợ 1.22 ở `tests/kiem_icon_no.json` chỉ được giảm), `tests/khung_midnight.test.cjs` (AC-262). Đo 1:1 với prototype: `make do-1-1 MAN=<màn> [TRANG_THAI=…]` (`tests/proto/`).

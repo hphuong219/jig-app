@@ -1,0 +1,17 @@
+$ node --test --test-name-pattern='^AC-12 ' tests/ssh_trang.test.cjs
+exit 0 · 71 ms
+--- stdout ---
+✔ AC-12 khác biệt chỉ ra dòng bên nào (1.11362ms)
+✔ AC-12 hai bản giống nhau thì rỗng (0.102547ms)
+✔ AC-12 giữ dòng chung giữa hai chỗ đổi (0.112611ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40.432244
+
+--- stderr ---
+

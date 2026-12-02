@@ -1,0 +1,22 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_tu_noi.sh",
+ "sha_tep": "a3dc6fdccdef22bc837b91c30f3166ed1ffb5aa282a3c79e2d5a9a247dede7e0",
+ "ma_nguon": "d94034f841108d1d",
+ "exit": 0,
+ "hong": [],
+ "giay": 17.0,
+ "luc": "2026-11-25T06:48:40+0000",
+ "duoi": [
+  "ok   AC-113 hai tab mở qua một master  (2)",
+  "ok   AC-113 cắt kết nối phía Host",
+  "ok   AC-113 các tab có dấu đứt  (['%0', '%1'])",
+  "ok   AC-113 tự nối lại, không ai bấm Reconnect  (1.3s)",
+  "ok   AC-113 shell dùng được sau khi tự nối lại",
+  "ok   AC-113 IP đổi: master cũ bị tắt trong vài giây  (1.4s)",
+  "ok   AC-113 IP đổi: tự nối lại  (1.9s)",
+  "ok   AC-113 shell dùng được sau khi đổi IP",
+  "ok   AC-113 mạng rớt, IP chưa đổi: master giữ nguyên  (pid 88431->88431 doi 1->1 dut [] | 2026-11-25 13:48:28 SSH-NOI-LAI thu tu-dong 1 / 2026-11-25 13:48:33 SSH-DOI-MANG thu 127.0.0.1 / 2026-11-25 13:48:33 SSH-NOI-LAI thu tu-dong 2)",
+  "ok   AC-113 chỉ một master cho mọi tab"
+ ]
+}

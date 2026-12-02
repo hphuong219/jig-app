@@ -1,0 +1,31 @@
+  byte tới Host: 01 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a
+ok   AC-21 Ctrl+A tới máy xa 01
+ok   AC-21 Ctrl+C tới máy xa 03
+ok   AC-21 Ctrl+D tới máy xa 04
+ok   AC-21 Ctrl+E tới máy xa 05
+ok   AC-21 Ctrl+F tới máy xa 06
+ok   AC-21 Ctrl+G tới máy xa 07
+ok   AC-21 Ctrl+H tới máy xa 08
+ok   AC-21 Ctrl+I tới máy xa 09
+ok   AC-21 Ctrl+J tới máy xa 0a
+ok   AC-21 Ctrl+K tới máy xa 0b
+ok   AC-21 Ctrl+L tới máy xa 0c
+ok   AC-21 Ctrl+M tới máy xa 0d
+ok   AC-21 Ctrl+N tới máy xa 0e
+ok   AC-21 Ctrl+O tới máy xa 0f
+ok   AC-21 Ctrl+P tới máy xa 10
+ok   AC-21 Ctrl+Q tới máy xa 11
+ok   AC-21 Ctrl+R tới máy xa 12
+ok   AC-21 Ctrl+S tới máy xa 13
+ok   AC-21 Ctrl+T tới máy xa 14
+ok   AC-21 Ctrl+U tới máy xa 15
+ok   AC-21 Ctrl+V tới máy xa 16
+ok   AC-21 Ctrl+W tới máy xa 17
+ok   AC-21 Ctrl+X tới máy xa 18
+ok   AC-21 Ctrl+Y tới máy xa 19
+ok   AC-21 Ctrl+Z tới máy xa 1a
+HONG AC-21 Ctrl+B tới máy xa byte tới Host có 02: false
+HONG AC-21 Ctrl+B c không đẻ tab terminal mới 1 -> 2
+ok   AC-21 Ctrl+C dừng lệnh trên máy xa
+BI-PHA 2
+rc=1 07:14:02

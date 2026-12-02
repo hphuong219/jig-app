@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_tach_mac.sh
+exit 0 · 352773 ms
+--- stdout ---
+tom-tat ok   AC-191 cửa sổ chính: phần viewport thừa dưới hàng chữ (5 px) không tô nền đen đặc {"ngang":0,"bg":"rgba(0, 0, 0, 0)","h":794,"lo":5,"sw":"none"}
+tom-tat ok   AC-191 cửa sổ phụ: không có phần tử thanh cuộn ngang hiện, .xt cao > 0 {"ngang":0,"bg":"rgba(0, 0, 0, 0)","h":532,"lo":13,"sw":"none"}
+tom-tat ok   AC-191 cửa sổ phụ: phần viewport thừa dưới hàng chữ (13 px) không tô nền đen đặc {"ngang":0,"bg":"rgba(0, 0, 0, 0)","h":532,"lo":13,"sw":"none"}
+tom-tat ok   AC-191 cửa sổ chính: viewport không còn rãnh cuộn gốc, thanh dọc xterm (nếu có) rộng ≤ 8 px và nền trong suốt, vùng cuộn khác ≤ 9 px {"rai":0,"bar":[{"w":8,"op":0,"bg":"rgba(0, 0, 0, 0)"}],"vung":[]}
+tom-tat ok   AC-191 cửa sổ phụ: viewport không còn rãnh cuộn gốc, thanh dọc xterm (nếu có) rộng ≤ 8 px và nền trong suốt, vùng cuộn khác ≤ 9 px {"rai":0,"bar":[{"w":8,"op":0,"bg":"rgba(0, 0, 0, 0)"}],"vung":[]}
+tom-tat ok   AC-191 cửa sổ chính đang cuộn lên (tmux copy-mode): không rãnh gốc, không thanh ngang hiện, thanh dọc đang hiện: không có (tmux cuộn, không qua thanh xterm) {"rai":0,"hien":[{"k":"invisible scrollbar horizontal","w":0,"h":0,"op":0,"sw":0,"sbg":"rgba(230, 233, 237, 0.2)"},{"k":"invisible scrollb
+tom-tat ok   AC-191 cửa sổ phụ đang cuộn lên (tmux copy-mode): không rãnh gốc, không thanh ngang hiện, thanh dọc đang hiện: không có (tmux cuộn, không qua thanh xterm) {"rai":0,"hien":[{"k":"invisible scrollbar horizontal","w":0,"h":0,"op":0,"sw":0,"sbg":"rgba(230, 233, 237, 0.2)"},{"k":"invisible scrollbar
+tom-tat ok   AC-193 đối chứng: cả hai pane đang ở copy-mode trước khi gõ ["1","1","1","1","1","1"]
+tom-tat ok   AC-193 cửa sổ chính: cuộn lên rồi gõ «echo JIG-VE-C» Enter, dòng chạy ở đáy (không mất phím đầu) phuong@Phuongs-MacBook-Pro ~ % echo JIG-VE-C|JIG-VE-C|phuong@Phuongs-MacBook-Pro ~ %
+tom-tat ok   AC-193 cửa sổ phụ: cuộn lên rồi gõ «echo JIG-VE-P» Enter, dòng chạy ở đáy -P|JIG-VE-P|phuong@Phuongs-MacBook-Pro ~ %
+tom-tat ok   AC-193 sau khi gõ cả hai pane đã thoát copy-mode ["0","0","0","0","0","0"]
+tom-tat ok   AC-193 PageUp và mũi tên khi đang cuộn vẫn ở copy-mode (không thoát, không gửi cho shell)
+tom-tat ok   AC-193 Esc thoát copy-mode
+tom-tat ok   AC-193 q thoát copy-mode
+XANH AC-191 e2e: 8 ok
+XANH AC-193 e2e: 7 ok
+GIU
+thoat=0
+== ttyd
+ok   AC-186 app/main.swift biên dịch được (bản phát hành)
+ok   AC-186 app/main.swift biên dịch được -D KIEM
+ok   AC-186 cờ ttyd: Move to New Window mờ, title nói CAU_TERM=ttyd {"tat":"true","title":"Separate windows need the built-in terminal. Jig is running with CAU_TERM=ttyd."}
+ok   AC-186 cờ ttyd: chọn mục mờ không mở cửa sổ nào
+GIU
+thoat=0
+✓ e2e tests/e2e_tach_mac.sh exit 0 trong 352.3s · biên bản .shield/sas-jig/bien-ban/20261119-064109-e2e-e2e_tach_mac.json
+
+--- stderr ---
+

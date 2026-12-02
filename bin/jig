@@ -1,0 +1,15 @@
+#!/bin/sh
+# jig — lối chạy dòng lệnh của Jig (FR-97). Chỉ cần python3, không cần app hay cầu. Chạy trên Mac và agent Jenkins (Linux).
+#   jig check --env uat [--secrets aws_secrets_uat.json] [--json] [--gitlab-mr] [repo]
+# Trong app: /Applications/Jig.app/Contents/Resources/cau/bin/jig. Symlink vào PATH được: đường thật được dò lại.
+set -eu
+f=$0
+while [ -L "$f" ]; do
+  l=$(readlink "$f")
+  case $l in /*) f=$l ;; *) f=$(dirname "$f")/$l ;; esac
+done
+d=$(cd "$(dirname "$f")/.." && pwd)
+case ${1:-} in
+  check) shift; exec python3 "$d/jig_check.py" "$@" ;;
+  *) echo "usage: jig check --env <env> [--secrets FILE] [--json] [--gitlab-mr] [repo]" >&2; exit 2 ;;
+esac

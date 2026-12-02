@@ -1,0 +1,20 @@
+Warning: Permanently added '[127.0.0.1]:47594' (ED25519) to the list of known hosts.
+ok   AC-26 Option+Cmd+C trong Tab tệp chép đường dẫn đầy đủ của tệp
+ok   AC-26 Option+Cmd+C từ terminal cũng tới khung (chép một đường dẫn)
+ok   AC-32 mọi trang (SSH, Jenkins, Secrets, API, Setup): 13085 chuỗi hiện ra, không chuỗi nào tiếng Việt
+ok   AC-58 đổi theme hệ thống sáng → tối: màu nền terminal đổi theo
+ok   AC-58 theme sáng thì terminal sáng, theme tối thì terminal tối
+ok   AC-58 đổi theme không mất Phiên, chữ cũ còn
+ok   AC-58 xterm không chừa cột cho thanh cuộn: phần thừa bên phải dưới hai ô chữ
+ok   AC-118 Session ▾ mở menu role=menu, có Extend…, Disconnect, End on Host…, mỗi mục một dòng hậu quả
+ok   AC-118 mũi tên xuống dời con trỏ sang mục kế
+ok   AC-118 Esc đóng menu và trả con trỏ về nút Session
+ok   AC-118 Disconnect mở hộp thoại role=dialog aria-modal, câu hậu quả có số terminal và tên Host, nút ghi Disconnect
+ok   AC-118 Tab không thoát khỏi hộp thoại đang mở
+ok   AC-118 Esc đóng hộp thoại, Phiên còn, con trỏ không kẹt trong hộp đã đóng
+ok   AC-118 End on Host: Enter ngay trong HAI_MS không kết thúc Phiên
+ok   AC-118 End on Host: nút ghi đúng động từ, nút nguy hiểm không chọn sẵn (Enter không kết thúc mọi thứ)
+ok   AC-118 End on Host: Enter sau HAI_MS không kết thúc Phiên (Enter là nút an toàn)
+XONG 16
+thoat=0
+rc=0

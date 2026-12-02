@@ -1,0 +1,20 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-115.sh
+exit 0 · 5335 ms
+--- stdout ---
+# AC-115 tinh CONG=8751 2026-11-19 14:12:28 ma=a7765df344c5
+ok   AC-115 bản dựng có ssh/trang.html
+ok   AC-115 bản dựng có ssh/trang.css
+ok   AC-115 bản dựng có ssh/js/THU_TU
+ok   AC-115 bản dựng chép đủ mọi module JS trong THU_TU
+ok   AC-115 GET /ssh của bản dựng trả 200 và trang đã ghép (không còn chỗ giữ __SSH_*__)
+ok   AC-115 CSS của ssh/trang.css nằm nội tuyến trong trang
+ok   AC-115 CSP nội tuyến như bản trước tách (b1f37e6): cùng chỉ thị, frame-src chỉ self và dải ttyd loopback
+ok   AC-115 vỏ devops_cau.py của bản dựng không còn chuỗi trang SSH (PAGE_SSH = """ hay HTML nội tuyến)
+ok   AC-115 trang SSH của bản dựng chạy trong trình duyệt: màn rỗng có, JS ghép chạy được (moHost)
+ok   AC-115 không lỗi JS hay lỗi CSP trên trang SSH của bản dựng
+ok   AC-115 make check có node --check cho JS màn SSH (từng module ssh/js/*.js)
+GIU 11
+# ket-luan 0
+
+--- stderr ---
+

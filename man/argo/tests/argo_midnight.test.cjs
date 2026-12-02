@@ -1,0 +1,498 @@
+// FR-192 đến FR-199 (AC-285, AC-286, AC-290, AC-291 phần trang): màn Argo CD của Jig Midnight (man/argo/trang/argo.js, ES module) chạy trên DOM giả
+// (tests/dom_gia.cjs, thêm sự kiện nổi bọt và dataset theo thuộc tính) với cầu giả trong fetch: không trình duyệt, không cầu thật, không mạng.
+// So nhãn, tập giá trị, hằng số với prototype/screens/argo.js và kiem-ke/argo.md mục B; hành vi đọc theo env, lọc, tìm, chi tiết dòng, hộp ghi, Live tail.
+process.env.TZ = 'Asia/Ho_Chi_Minh'; // M-A3: giờ log theo giờ của máy (test đặt giờ VN để so)
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { taoDom, suKien, Phan } = require('../../../tests/dom_gia.cjs');
+
+const G = path.join(__dirname, '..', '..', '..');
+const SRC = fs.readFileSync(path.join(G, 'man/argo/trang/argo.js'), 'utf8');
+const CSS_SRC = fs.readFileSync(path.join(G, 'man/argo/trang/argo.css'), 'utf8');
+
+// DOM giả: sự kiện nổi bọt (giao việc theo e.target.closest như trình duyệt), dataset theo thuộc tính data-*
+const camel = (k) => k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+const setA = Phan.prototype.setAttribute, delA = Phan.prototype.removeAttribute;
+Phan.prototype.setAttribute = function (k, v) { setA.call(this, k, v); if (k.startsWith('data-')) this.dataset[camel(k)] = String(v); };
+Phan.prototype.removeAttribute = function (k) { delA.call(this, k); if (k.startsWith('data-')) delete this.dataset[camel(k)]; };
+Phan.prototype.dispatchEvent = function (e) {
+  e.target ??= this;
+  for (let n = this; n && !e.dung; n = n.parentNode) { (n.nghe[e.type] || []).slice().forEach((f) => f(e)); const h = n['on' + e.type]; if (h) h.call(n, e); }
+  return !e.defaultPrevented;
+};
+Phan.prototype.insertAdjacentHTML = function (_, html) { const t = this.ownerDocument.createElement('div'); t.innerHTML = html; [...t.children].forEach((c) => this.append(c)); };
+
+const nghe = {};
+const doc = taoDom({ tuTao: false });
+doc.readyState = 'complete'; doc.hidden = false;
+const view = doc.createElement('main'); view.className = 'view'; view.id = 'view'; doc.body.append(view);
+const kho = {};
+const mo = []; // W.open
+globalThis.document = doc;
+globalThis.CSS = { escape: (s) => String(s).replace(/["\\]/g, '\\$&') };
+globalThis.window = {
+  document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); }, removeEventListener: (t, f) => { nghe[t] = (nghe[t] || []).filter((x) => x !== f); },
+  dispatchEvent: (e) => { (nghe[e.type] || []).slice().forEach((f) => f(e)); return true; }, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
+  localStorage: { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = String(v); } }, innerWidth: 1440, innerHeight: 900, location: { hash: '#argo', reload() {} },
+  history: { replaceState() {} }, navigator: { clipboard: { writeText: async (t) => { window.clip = t; } } }, console: { error() {} },
+  JIG_ENVS: ['SIT', 'PT', 'PROD'], JIG_DU_AN: 'pay', open: (u) => mo.push(u),
+};
+window.top = window;
+const phim = (key, them = {}) => (nghe.keydown || []).slice().forEach((f) => f(suKien('keydown', { key, ...them })));
+const ngat = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+
+// ── Cầu giả ──
+const pod = (ten, ready, tt = 'Running', khoi_dong = 0) => ({ ten, ready, tt, khoi_dong, luc: new Date(Date.now() - 3 * 3600e3).toISOString(), rs: ten.split('-').slice(0, -1).join('-') });
+const SIT = [
+  { ten: 'sit-pay-order-svc', repo: 'order-svc', nhom: 'boundaries', ns: 'pay-sit', tag: 'rc-1.2.0', ban: 'a'.repeat(40), health: 'Degraded', sync: 'OutOfSync', chu: 'Deployment "order-svc" exceeded its progress deadline',
+    luc: new Date(Date.now() - 5 * 60e3).toISOString(), ai: 'lan', dang: false, rs: 'order-svc-7f9c', deploy: 'order-svc', secret: 'order-svc-env', es: 'order-svc', so_secret: 1, cay_loi: '',
+    pods: [pod('order-svc-7f9c-xk2lp', false, 'CrashLoopBackOff', 14), pod('order-svc-7f9c-q8r2m', true)] },
+  { ten: 'sit-pay-ledger', repo: 'ledger', nhom: 'boundaries', ns: 'pay-sit', tag: '1234abcd', ban: 'b'.repeat(40), health: 'Healthy', sync: 'Synced', chu: '', luc: new Date(Date.now() - 2 * 3600e3).toISOString(),
+    ai: 'minh', dang: false, rs: 'ledger-5d8b', deploy: 'ledger', secret: 'ledger-env', es: '', so_secret: 0, cay_loi: '', pods: [pod('ledger-5d8b-q9wzt', true)] },
+  { ten: 'sit-pay-web', repo: 'web', nhom: 'experiences', ns: 'pay-sit', tag: 'rc-2.0.0', ban: 'c'.repeat(40), health: 'Missing', sync: 'OutOfSync', chu: '', luc: '', ai: '', dang: false, rs: '', deploy: '', secret: '', es: '',
+    so_secret: 0, cay_loi: '', pods: [] },
+  { ten: 'sit-pay-cart', repo: 'cart', nhom: 'boundaries', ns: 'pay-sit', tag: 'rc-0.9.1', ban: 'd'.repeat(40), health: 'Progressing', sync: 'Synced', chu: 'Waiting for rollout to finish', luc: new Date(Date.now() - 3 * 86400e3).toISOString(),
+    ai: 'automated', dang: false, rs: 'cart-1a2b', deploy: 'cart', secret: 'cart-env', es: 'cart', so_secret: 1, cay_loi: '', pods: [pod('cart-1a2b-aaaaa', true), pod('cart-1a2b-bbbbb', false, 'ContainerCreating')] },
+];
+const goi = []; // [phương thức, đường, thân]
+let bang = { SIT: { env: 'SIT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:42', apps: SIT, trung: {}, khong: [] },
+  PT: { env: 'PT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:43', apps: [], trung: {}, khong: ['order-svc'] },
+  PROD: { env: 'PROD', cum: 'prod', url: '', not_set: true, token: { cum: 'prod', co: false, con_phut: 0, not_set: true }, loi: 'chua-dat', cau: 'Argo PROD: Not set. Add its address in Setup › General.', luc: '10:44' } };
+let tienDo = []; let live = null; let giuaBang = null; // giuaBang: Argo giữa các bước của việc ghi, trả cho GET /argo/bang?repo=
+const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'OutOfSync', ban: 'a'.repeat(40), chu: 'progress deadline', op: { pha: 'Failed', chu: 'one or more objects failed', bat_dau: '', xong: '', ai: 'lan', hong: [] },
+  hong: [{ kind: 'Pod', ten: 'order-svc-7f9c-xk2lp', health: 'Degraded', chu: 'CrashLoopBackOff' }], loi_hong: '', canh: [], loi_canh: 'Your Argo account cannot read events of this app.',
+  lech: [{ kind: 'Deployment', ten: 'order-svc', ns: 'pay-sit', tt: 'OutOfSync' }],
+  pods: [{ ten: 'order-svc-7f9c-xk2lp', ns: 'pay-sit', health: 'Degraded', chu: 'CrashLoopBackOff', khoi_dong: 14, containers: ['app', 'istio-proxy'], hong: true },
+    { ten: 'order-svc-7f9c-q8r2m', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app', 'istio-proxy'], hong: false }],
+  secrets: [{ ten: 'order-svc-env', ns: 'pay-sit', es: 'order-svc', aws: 'sit/pay/order-svc' }], quyen_xoa: true, quyen_xoa_cau: '' };
+const json = (d) => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(d)) });
+window.fetch = async (u, o = {}) => {
+  const [p, qs] = String(u).split('?'); const q = new URLSearchParams(qs || '');
+  const body = o.body ? JSON.parse(o.body) : null;
+  goi.push([o.method || 'GET', p, body || Object.fromEntries(q), (o.headers || {})['X-Jig-Project'] || '']);
+  const da = (o.headers || {})['X-Jig-Project'];
+  if (p === '/argo/bang' && da) return json(da === 'pay' ? { ...bang.SIT, luc: '10:40', apps: [{ ...SIT[1], ten: 'sit-pay-ledger' }] } : { loi: 'qua-gio', cau: 'Argo did not answer in time.' });
+  if (p === '/argo/bang' && q.get('repo') && giuaBang) return json(giuaBang);
+  if (p === '/argo/bang') return json(bang[q.get('env')] || { loi: 'env', cau: 'This project has no such environment.' });
+  if (p === '/argo/commit') return json({ commit: Object.fromEntries(q.getAll('c').map((c) => { const [r, t] = c.split('='); return [`${r}|${t}`, { id: 'abcdef1234567890', tieu_de: 'Fix ' + r, tac_gia: 'Lan' }]; })) });
+  if (p === '/bang') return json({ bang: { 'order-svc': { SIT: { kq: 'SUCCESS', rc: 'rc-1.2.1', so: 9 } } } });
+  if (p === '/argo/vi-sao') return json(q.get('app') === 'sit-pay-ledger' ? { ...WHY, ten: 'sit-pay-ledger', health: 'Healthy', sync: 'Synced', lech: [], hong: [], loi_canh: '', pods: [{ ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app'], hong: false }] } : WHY);
+  if (p === '/argo/ban') return json({ chu: 'Bump', ai: 'Lan', luc: '' });
+  if (p === '/argo/links') return json({ env: 'SIT', app: q.get('app'), svc: [{ ten: 'order-svc', ns: 'pay-sit', kieu: 'ClusterIP', port: 80, url: 'http://order-svc.pay-sit.svc.cluster.local:80/order' }], route: [] });
+  if (p === '/argo/xoa/mo') return json({ ma: 'ke-' + body.viec, env: 'SIT', app: body.app, viec: body.viec, secret: { ten: 'order-svc-env', ns: 'pay-sit', es: 'order-svc', aws: 'sit/pay/order-svc' }, pods: body.viec === 'pod' ? [body.pod] : body.viec === 'rs' ? [] : ['order-svc-7f9c-xk2lp', 'order-svc-7f9c-q8r2m'], rs: 'order-svc-7f9c', so_pod: 2, canh: [], co_ma: true, ...(body.viec === 'nap' ? { day_luc: { luc: new Date(Date.now() - 3 * 3600e3).toISOString().replace(/\.\d+Z$/, '+0000'), ai: 'lan', pham_vi: 'env' } } : {}) });
+  if (p === '/argo/xoa') return json(body.xac_nhan === 'SIT' ? { ok: true, id: 'viec1' } : { loi: 'sai-env', cau: 'Type SIT to confirm.', giu: true });
+  if (p === '/argo/xoa/tien-do') return json(tienDo.length > 1 ? tienDo.shift() : tienDo[0]);
+  if (p === '/argo/sync/mo') return json({ ma: 'ke-sync', env: 'SIT', ban: 'e'.repeat(40), dich: 'main', lech: [{ kind: 'Deployment', ten: 'order-svc', bo: false }], dang: false, tu_dong: false, op: { bat_dau: 't0' } });
+  if (p === '/argo/sync') return json(o.method === 'POST' ? { ok: true, app: body.app, env: 'SIT' } : { health: 'Healthy', dang: false, op: { bat_dau: 't1', pha: 'Succeeded' } });
+  if (p === '/argo/log/song') {
+    const enc = new TextEncoder(); let ctl;
+    const s = new ReadableStream({ start(c) { ctl = c; } });
+    live = { aborted: false, push: (x) => ctl.enqueue(enc.encode(JSON.stringify(x) + '\n')), end: () => ctl.close(), q };
+    o.signal.addEventListener('abort', () => { live.aborted = true; try { ctl.error(new Error('abort')); } catch { /* đã đóng */ } });
+    return new Response(s, { headers: { 'Content-Type': 'application/x-ndjson' } });
+  }
+  if (p === '/argo/log') return json({ dong: ['panic: missing DB_URL'], gio: ['2026-11-30T02:59:59Z'], tong: null, cat: false, pod: q.get('pod'), c: q.get('c'), prev: true, full: false });
+  if (p === '/argo/hoi') return json({ ok: true, cau: 'Claude Code is open in Terminal with your question (12 lines) typed in. Read it, then press Return to send.' });
+  return json({ loi: 'Not found' });
+};
+
+let JIG;
+let giu = null; // khoá 2,2 giây giữ khung tiến độ sau khi xong
+const khoa = () => { let r; const p = new Promise((x) => { r = x; }); giu = { p, mo: () => { giu = null; r(); } }; };
+const el = () => view.firstElementChild;
+const $ = (s) => el().querySelector(s);
+const $$ = (s) => el().querySelectorAll(s);
+const txt = (n) => String(n.textContent).replace(/\s+/g, ' ').trim();
+const rows = () => $$('.ag-item').map((n) => n.getAttribute('data-app').split('|')[1]);
+const bam = (n) => { assert.ok(n, 'không có nút'); n.click(); };
+const cuoi = (s) => { const x = doc.querySelectorAll(s); return x[x.length - 1] || null; };
+async function cho(s) { for (let i = 0; i < 60; i++) { const x = cuoi(s); if (x && !(x.closest('.out'))) return x; await ngat(2); } return null; }
+async function moiEnv(e) { bam(doc.querySelector(`#env-chung [data-env=${e}]`)); await ngat(10); }
+
+test.before(async () => {
+  const M = await import(pathToFileURL(path.join(G, 'ui/jig.js')).href);
+  JIG = M.JIG;
+  JIG.sleep = (ms) => (ms === 2200 && giu ? giu.p : ngat(2)); // đồng hồ giả; 2,2 giây giữ khung tiến độ thì chờ test thả
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jig-argo-trang-'));
+  const f = path.join(tmp, 'argo.mjs');
+  fs.writeFileSync(f, SRC.replace("from '/ui/jig.js'", `from ${JSON.stringify(pathToFileURL(path.join(G, 'ui/jig.js')).href)}`));
+  await import(pathToFileURL(f).href);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  await ngat(20);
+});
+
+test('FR-192 (AC-285) đầu trang, thanh env, ô tóm tắt, thanh công cụ, bảng 8 cột như prototype; dòng phụ bỏ «on each environment» (M-A6); đọc /argo/bang?env=SIT', () => {
+  assert.equal(txt($('.page-head h1')), 'Argo CD');
+  assert.equal(txt($('.page-head p')), 'Apps of pay. Jig never prunes; every write asks first.');
+  assert.ok(goi.some(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.env === 'SIT'));
+  assert.equal(txt($('[data-token]')), 'Signed in'); assert.equal($('[data-token]').dataset.tip, 'Argo token for NON-PROD · expires in 5 h'); // M-A7
+  assert.equal(txt($('[data-read]')), 'Read ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  assert.equal(doc.querySelector('#env-chung').getAttribute('aria-label'), 'Environment');
+  assert.deepEqual($$('.ag-stat').map((b) => [b.getAttribute('data-h'), txt(b)]),
+    [['Healthy', '1Healthy'], ['Progressing', '1Progressing'], ['Degraded', '1Degraded'], ['OutOfSync', '2OutOfSync'], ['Missing', '1Missing'], ['', '4All apps']]);
+  assert.equal($('[data-q]').getAttribute('placeholder'), 'Search service or tag…  /');
+  assert.deepEqual($$('[data-grp] button').map(txt), ['All', 'Backend', 'Web']);
+  assert.equal(txt($('[data-count]')), '4 apps');
+  assert.deepEqual($$('[data-head] > span').map(txt), ['', 'Service', 'Tag', 'Health', 'Sync', 'Pods', 'Last sync', 'Actions']);
+  assert.deepEqual(rows(), ['sit-pay-order-svc', 'sit-pay-ledger', 'sit-pay-web', 'sit-pay-cart']); // thứ tự repo của workspace, không xếp
+  assert.equal(txt($('.ag-foot')), 'Sync applies what is in Git to the cluster. Reload secrets and Restart write to the cluster and cannot be undone.');
+  // lưới cột: đúng hằng của prototype ở hai mốc
+  for (const g of ['26px minmax(170px,1fr) 156px 128px 112px 64px 88px 232px', '24px minmax(150px,1fr) 140px 118px 104px 52px 76px 222px']) assert.ok(CSS_SRC.includes(g), g); // hằng của prototype/screens/argo.css
+  assert.ok(/@media \(max-width:1320px\)/.test(CSS_SRC));
+});
+
+test('FR-192 (AC-285) cột: Service icon theo nhóm, Tag bấm copy, Health có Why? ở Degraded/Missing, Sync, Pods ready/replicas có vạch, Last sync, Actions; app Missing 0 pod', () => {
+  const r = (ten) => $(`[data-app="|${ten}"] .ag-row`);
+  const o = r('sit-pay-order-svc');
+  assert.equal(o.querySelector('.ag-kind').dataset.tip, 'Backend boundary');
+  assert.equal(r('sit-pay-web').querySelector('.ag-kind').dataset.tip, 'Web experience');
+  assert.equal(txt(o.querySelector('.ag-tag')), 'rc-1.2.0'); assert.equal(o.querySelector('.ag-tag').dataset.tip, 'Copy tag');
+  assert.ok(o.querySelector('.ag-why')); assert.ok(r('sit-pay-web').querySelector('.ag-why')); assert.equal(r('sit-pay-ledger').querySelector('.ag-why'), null);
+  assert.equal(o.querySelector('.ag-oos').dataset.tip, 'Git wants aaaaaaaa');
+  assert.equal(txt(r('sit-pay-ledger').querySelector('.badge.ok')), 'Synced');
+  assert.equal(txt(o.querySelector('.ag-pods .mono')), '1/2'); assert.deepEqual(o.querySelectorAll('.ag-pip i').map((i) => i.className), ['bad', 'on']);
+  assert.equal(o.querySelector('.ag-pods').dataset.tip, '1 of 2 pods Ready'); assert.ok(o.querySelector('.ag-pods').classList.contains('short'));
+  assert.deepEqual(r('sit-pay-cart').querySelectorAll('.ag-pip i').map((i) => i.className), ['on', 'wait']);
+  assert.equal(txt(o.querySelector('.ag-ago')), '5 min ago'); assert.equal(o.querySelector('.ag-ago').dataset.tip, 'by lan');
+  assert.deepEqual(o.querySelectorAll('.ag-acts button').filter((b) => !b.classList.contains('ag-sync')).map((b) => b.dataset.tip || b.getAttribute('aria-label')), ['Reload secrets', 'Restart pods (delete ReplicaSet)', 'Service links', 'Pod logs', 'More actions']);
+  assert.ok(o.querySelector('.ag-sync')); assert.equal(r('sit-pay-ledger').querySelector('.ag-sync'), null);
+  const w = r('sit-pay-web');
+  assert.equal(txt(w.querySelector('.ag-pods .mono')), '0/0');
+  assert.deepEqual(w.querySelectorAll('.ag-acts [data-a]').map((b) => [b.dataset.a, b.disabled]), [['sync', false], ['secret', true], ['restart', true], ['links', false], ['logs', true], ['more', false]]);
+  // D-07: ⋯ là icon tô chép từ prototype (screens/argo.js:68), không phải icon nét more của SSH
+  assert.equal(w.querySelector('[data-a=more] svg').getAttribute('fill'), 'currentColor');
+  // M-A8, M-A9: commit dòng hai của Tag; câu health; not the latest build khi build Jenkins mới nhất khác tag
+  assert.equal(txt(o.querySelector('.ag-cm')), 'abcdef12'); assert.equal(o.querySelector('.ag-cm').getAttribute('title'), 'Fix order-svc — Lan');
+  assert.equal(txt(o.querySelector('.ag-old')), 'not the latest build');
+  assert.match(txt(o.querySelector('.ag-hs')), /exceeded its progress deadline/);
+});
+
+test('FR-192 (AC-285) ô tóm tắt lọc, bấm lại bỏ lọc; OutOfSync lọc theo sync; tìm (phím /) và Backend, Web; lọc ra rỗng có Clear filters', async () => {
+  bam($('[data-h=Missing]')); assert.deepEqual(rows(), ['sit-pay-web']); assert.equal(txt($('[data-count]')), '1 of 4 apps');
+  assert.equal($('[data-h=Missing]').getAttribute('aria-pressed'), 'true');
+  bam($('[data-h=Missing]')); assert.equal(rows().length, 4);
+  bam($('[data-h=OutOfSync]')); assert.deepEqual(rows(), ['sit-pay-order-svc', 'sit-pay-web']); bam($('[data-h=""]'));
+  phim('/'); assert.equal(doc.activeElement, $('[data-q]'));
+  const qi = $('[data-q]'); qi.value = 'LEDGER'; qi.dispatchEvent(suKien('input'));
+  assert.deepEqual(rows(), ['sit-pay-ledger']); assert.equal(txt($('.ag-name mark')), 'ledger');
+  qi.value = 'rc-0.9'; qi.dispatchEvent(suKien('input')); assert.deepEqual(rows(), ['sit-pay-cart']); // tìm trên tên và tag
+  qi.value = ''; qi.dispatchEvent(suKien('input'));
+  bam($('[data-g=experiences]')); assert.deepEqual(rows(), ['sit-pay-web']);
+  bam($('[data-g=boundaries]')); assert.deepEqual(rows(), ['sit-pay-order-svc', 'sit-pay-ledger', 'sit-pay-cart']);
+  bam($('[data-h=Healthy]')); qi.value = 'zzz'; qi.dispatchEvent(suKien('input'));
+  assert.equal(txt($('[data-list] .empty')), 'No app matches these filters.Clear filters');
+  bam($('[data-a=clear]')); assert.equal(rows().length, 4); assert.equal(qi.value, ''); assert.equal($('[data-g=""]').getAttribute('aria-pressed'), 'true');
+});
+
+test('M-A9 đầu cột Service và Last sync xếp được (aria-sort, mũi tên), phím s; không có lần sync luôn ở cuối; ↑↓ Enter mở Why?', async () => {
+  doc.activeElement = doc.body;
+  bam($('[data-sort=sync]')); assert.deepEqual(rows(), ['sit-pay-order-svc', 'sit-pay-ledger', 'sit-pay-cart', 'sit-pay-web']);
+  assert.equal($('[data-sort=sync]').parentNode.getAttribute('aria-sort'), 'descending');
+  phim('s'); assert.deepEqual(rows(), ['sit-pay-cart', 'sit-pay-ledger', 'sit-pay-order-svc', 'sit-pay-web']);
+  bam($('[data-sort=name]')); assert.deepEqual(rows(), ['sit-pay-cart', 'sit-pay-ledger', 'sit-pay-order-svc', 'sit-pay-web']);
+  phim('ArrowDown'); phim('ArrowDown'); assert.ok($$('.ag-item')[1].querySelector('.ag-row').classList.contains('sel'));
+  phim('Enter'); await ngat(10);
+  const d = await cho('.drawer'); assert.equal(txt(d.querySelector('h2')), 'Why? · sit-pay-ledger');
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+});
+
+test('FR-193 (AC-286) chi tiết dòng: Pods · ReplicaSet, hàng pod (status, restart, Logs, Delete), Resources (AWS secret đọc từ Why?, Revision là revision Git M-A1); 0 pod có câu rỗng', async () => {
+  const o = $('[data-app="|sit-pay-order-svc"]');
+  o.querySelector('.ag-row .ag-name').click(); await ngat(10); // bấm vùng trống của dòng
+  const d = $('[data-app="|sit-pay-order-svc"] .ag-detail');
+  assert.equal(txt(d.querySelector('h4')), 'Pods · ReplicaSet order-svc-7f9c');
+  assert.deepEqual(d.querySelectorAll('.ag-pod').map((r) => [txt(r.querySelector('.ag-ell')), txt(r.querySelector('.ag-bad,.ag-wait,.muted'))]), [['order-svc-7f9c-xk2lp', 'CrashLoopBackOff'], ['order-svc-7f9c-q8r2m', 'Running']]);
+  assert.deepEqual(d.querySelectorAll('.ag-pod .ag-r button').map(txt), ['Logs', 'Delete', 'Logs', 'Delete']);
+  assert.deepEqual(d.querySelectorAll('dt').map(txt), ['Deployment', 'Secret', 'Made by', 'AWS secret', 'Revision', 'Synced by']);
+  assert.equal(txt(d.querySelector('.ag-lnk')), 'sit/pay/order-svc');
+  assert.equal(txt(d.querySelectorAll('dd')[4]), 'aaaaaaaa');
+  $('[data-app="|sit-pay-order-svc"] .ag-exp').click(); assert.equal($('[data-app="|sit-pay-order-svc"] .ag-detail'), null);
+  $('[data-app="|sit-pay-web"] .ag-exp').click(); await ngat(4);
+  assert.equal(txt($('[data-app="|sit-pay-web"] .ag-detail .empty')), 'No pods for this app right now.');
+  $('[data-app="|sit-pay-web"] .ag-exp').click();
+});
+
+test('FR-195, FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST /argo/xoa {ma, xac_nhan}; khung tiến độ Step i of n theo tiến độ thật, Finished, toast', async () => {
+  goi.length = 0; khoa();
+  tienDo = [{ xong: false, buoc: [{ ten: 'Delete ReplicaSet', tt: 'xong' }, { ten: 'New ReplicaSet created', tt: 'dang' }, { tt: 'cho' }, { tt: 'cho' }] },
+    { xong: true, ket_qua: 'ok', buoc: [{ ten: 'Delete ReplicaSet', tt: 'xong' }, { ten: 'ReplicaSet order-svc-7f9c made again', tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
+  bam($('[data-app="|sit-pay-order-svc"] [data-a=restart]'));
+  const m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Restart pods of sit-pay-order-svc?');
+  assert.match(txt(m.querySelector('.modal-body')), /Jig deletes ReplicaSet order-svc-7f9c\. Its 2 pods stop at once; Deployment order-svc makes a new ReplicaSet with the same tag rc-1\.2\.0 and new pods\./);
+  assert.match(txt(m.querySelector('.modal-body')), /The service is unavailable until the new pods are Ready \(usually 20–60 s\)\. To restart without downtime, open the row and delete pods one by one\./);
+  assert.equal(txt(m.querySelector('.field label')), 'Type SIT to confirm');
+  const nut = m.querySelectorAll('.modal-foot .btn'); assert.deepEqual(nut.map(txt), ['Cancel', 'Delete ReplicaSet']); assert.ok(nut[1].disabled);
+  const gate = m.querySelector('[data-gate]'); gate.value = 'sit'; gate.dispatchEvent(suKien('input')); assert.ok(nut[1].disabled, 'chữ thường không bật');
+  gate.value = 'SIT'; gate.dispatchEvent(suKien('input')); assert.ok(!nut[1].disabled);
+  bam(nut[1]); await ngat(4);
+  assert.deepEqual(goi.filter(([m2]) => m2 === 'POST').map(([, p, b]) => [p, b]), [['/argo/xoa/mo', { app: 'sit-pay-order-svc', viec: 'rs' }], ['/argo/xoa', { ma: 'ke-rs', xac_nhan: 'SIT' }]]);
+  const p = $('[data-app="|sit-pay-order-svc"] .ag-prog');
+  assert.ok(p); assert.equal(txt(p.querySelector('b')), 'Restart pods');
+  assert.deepEqual(p.querySelectorAll('.ag-steps li').map(txt), ['Delete ReplicaSet', 'New ReplicaSet created', 'Pod 1/2 Ready', 'Pod 2/2 Ready']);
+  for (let i = 0; i < 30 && !/Finished/.test(txt($('[data-app="|sit-pay-order-svc"] .ag-prog-head') || { textContent: '' })); i++) await ngat(3);
+  const q = $('[data-app="|sit-pay-order-svc"] .ag-prog');
+  assert.match(txt(q.querySelector('.ag-prog-head')), /Finished.*100%/);
+  assert.equal(txt(q.querySelectorAll('.ag-steps li')[1]), 'ReplicaSet order-svc-7f9c made again'); // M-A2
+  assert.ok([...doc.querySelectorAll('.toast')].some((t) => /sit-pay-order-svc · Restart pods finished\. 1\/2 pods Ready\./.test(txt(t))));
+  giu.mo(); await ngat(6);
+  for (let i = 0; i < 20 && $('[data-app="|sit-pay-order-svc"] .ag-prog'); i++) await ngat(3);
+  assert.equal($('[data-app="|sit-pay-order-svc"] .ag-prog'), null, 'khung tiến độ mất sau khi xong');
+});
+
+test('FR-194 Reload secrets: ba bước với tên thật, câu một pod chỉ khi một pod; bước của cầu (xoá, Ready từng pod) quy về bước prototype', async () => {
+  bam($('[data-app="|sit-pay-order-svc"] [data-a=secret]'));
+  const m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Reload secrets of sit-pay-order-svc?');
+  assert.deepEqual(m.querySelectorAll('.ag-plan li').map(txt), ['Delete Secret order-svc-env (made by ExternalSecret order-svc)', 'Wait until ExternalSecret makes it again from sit/pay/order-svc',
+    'Restart 2 pods one at a time, waiting for each new pod to be Ready']);
+  assert.ok(!/This app has one pod/.test(txt(m))); assert.match(txt(m), /Jig cannot undo this\./);
+  assert.match(txt(m), /Last secret push from Jig on SIT: 3 h ago by lan\./); // 1.22 (FR-166, Q-M4): day_luc của kế hoạch, giờ dạng +0000 của cầu
+  assert.deepEqual(m.querySelectorAll('.modal-foot .btn').map(txt), ['Cancel', 'Reload secrets & restart pods']);
+  bam(m.querySelectorAll('.modal-foot .btn')[0]); await new Promise((r) => setTimeout(r, 230));
+  const { stepAt, STEPS } = JIG.argo;
+  assert.deepEqual(STEPS.nap(2), ['Delete Secret', 'Wait for ExternalSecret', 'Restart pod 1/2', 'Restart pod 2/2', 'Ready']);
+  const b = (n) => Array.from({ length: 6 }, (_, i) => ({ tt: i < n ? 'xong' : 'cho' }));
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((n) => stepAt('nap', b(n), false)), [0, 1, 2, 2, 3, 3]);
+  assert.equal(stepAt('nap', b(6), true), Infinity);
+  assert.deepEqual([0, 1, 2].map((n) => stepAt('pod', b(n), false)), [0, 1, 2]);
+});
+
+test('FR-197 (AC-290) Delete pod: hộp, câu một pod không có khi hai pod; Sync: hộp gõ env ở mọi env, diff tag → revision, không prune; theo dõi tới khi xong, toast', async () => {
+  $('[data-app="|sit-pay-order-svc"] .ag-exp').click(); await ngat(4);
+  bam($('[data-app="|sit-pay-order-svc"] [data-a=delpod]'));
+  let m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Delete pod?'); assert.match(txt(m), /Jig deletes pod order-svc-7f9c-xk2lp\. Kubernetes makes a new pod in its place\./);
+  bam(m.querySelectorAll('.modal-foot .btn')[0]); await new Promise((r) => setTimeout(r, 230));
+  goi.length = 0;
+  bam($('[data-app="|sit-pay-order-svc"] .ag-sync'));
+  m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Sync sit-pay-order-svc?'); assert.ok(!m.classList.contains('danger'));
+  assert.match(txt(m), /Argo applies Git to SIT\..*rc-1\.2\.0.*eeeeeeee.*Jig never prunes or deletes resources on Sync\./);
+  assert.equal(txt(m.querySelector('.field label')), 'Type SIT to confirm');
+  const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
+  for (let i = 0; i < 40 && !doc.querySelectorAll('.toast').some((t) => /Argo sync finished/.test(txt(t))); i++) await ngat(3);
+  assert.deepEqual(goi.filter(([x]) => x === 'POST').map(([, p, b]) => [p, b]), [['/argo/sync/mo', { app: 'sit-pay-order-svc' }], ['/argo/sync', { ma: 'ke-sync', xac_nhan: 'SIT' }]]);
+  assert.ok(goi.some(([x, p]) => x === 'GET' && p === '/argo/sync'), 'theo dõi operation');
+  assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Argo sync finished. sit-pay-order-svc runs rc-1.2.0.'));
+});
+
+test('FR-193 việc ghi đang chạy: giữa các bước đọc lại riêng dòng đó (GET /argo/bang?repo=…&moi=1), dòng vẽ pod và health của Argo lúc đó; xong thì đọc lại cả bảng', async () => {
+  const R = '[data-app="|sit-pay-order-svc"]';
+  if (!$(`${R} .ag-detail`)) { $(`${R} .ag-exp`).click(); await ngat(4); }
+  goi.length = 0; khoa();
+  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'dang' }] }];
+  giuaBang = { ...bang.SIT, apps: [{ ...SIT[0], health: 'Progressing', pods: [pod('order-svc-7f9c-n3wpd', false, 'ContainerCreating'), SIT[0].pods[1]] }] };
+  bam($(`${R} [data-a=delpod]`));
+  const m = await cho('.backdrop .modal');
+  const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
+  for (let i = 0; i < 40 && !goi.some(([, p, b]) => p === '/argo/bang' && b.repo); i++) await ngat(3);
+  await ngat(8);
+  assert.ok(goi.some(([x, p, b]) => x === 'GET' && p === '/argo/bang' && b.env === 'SIT' && b.repo === 'order-svc' && b.moi === '1'), 'đọc lại một dòng, bỏ đệm');
+  assert.ok(!goi.some(([, p, b]) => p === '/argo/bang' && !b.repo), 'giữa việc không đọc lại cả bảng');
+  const r = $(R);
+  assert.ok(txt(r.querySelector('.ag-health')).startsWith('Progressing')); assert.equal(r.querySelector('.ag-why'), null, 'health của Argo lúc đó: hết Degraded, không còn Why?');
+  assert.deepEqual(r.querySelectorAll('.ag-pod').map((x) => [txt(x.querySelector('.ag-ell')), txt(x.querySelector('.ag-bad,.ag-wait,.muted'))]), [['order-svc-7f9c-n3wpd', 'ContainerCreating'], ['order-svc-7f9c-q8r2m', 'Running']]);
+  assert.equal(txt(r.querySelector('.ag-pods .mono')), '1/2'); assert.ok(r.querySelector('.ag-prog'), 'khung tiến độ còn');
+  tienDo = [{ xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
+  for (let i = 0; i < 40 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
+  assert.ok(goi.some(([, p, b]) => p === '/argo/bang' && !b.repo && b.moi === '1'), 'việc xong: đọc lại cả bảng');
+  assert.ok(txt($(`${R} .ag-health`)).startsWith('Degraded'), 'bảng đọc lại cuối việc thay dòng đọc giữa việc');
+  giuaBang = null; giu.mo(); await ngat(6);
+  for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
+  assert.equal($(`${R} .ag-prog`), null);
+});
+
+test('FR-197 (AC-290) Why?: drawer 640, đọc khi mở (M-A5), ba ô, Last sync, Unhealthy resources, Out of sync, nguyên nhân ở pod kèm dòng log cuối, 403 events, nút; Delete Secret only (M-A10)', async () => {
+  bam($('[data-app="|sit-pay-order-svc"] .ag-why')); await ngat(12);
+  const d = await cho('.drawer');
+  assert.equal(d.style['--w'] || d.getAttribute('style'), '--w:640px');
+  assert.equal(txt(d.querySelector('h2')), 'Why? · sit-pay-order-svc'); assert.equal(txt(d.querySelector('.drawer-head .muted')), 'pay-sit · read now. Nothing here changes the app.');
+  assert.deepEqual(d.querySelectorAll('.ag-why-sum > div').map(txt), ['HealthDegraded', 'SyncOutOfSync', 'Pods1/2']);
+  assert.deepEqual(d.querySelectorAll('h4').map(txt), ['Last sync', 'Unhealthy resources', 'Out of sync', 'The cause is in the pod', 'Warning events · last hour', 'Actions']);
+  assert.match(txt(d.querySelector('.callout.err')), /Pod order-svc-7f9c-xk2lp is in CrashLoopBackOff \(restarted 14 times\)\. Last log line: ?panic: missing DB_URL/);
+  assert.match(txt(d), /Your Argo account cannot read events of this app\./);
+  assert.deepEqual(d.querySelectorAll('.ag-why-acts .btn').map(txt), ['Ask Claude', 'Logs of xk2lp', 'Sync…', 'Open in Argo']);
+  bam(d.querySelector('[data-w=argo]')); assert.equal(mo.pop(), 'https://argo.gia/applications/sit-pay-order-svc');
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+});
+
+test('D-19, D-37 (1.22 FR-166, Q-M4): Why? › Unhealthy resources có Delete pod… ở hàng Pod (mở hộp Delete pod? của prototype); Actions có Restart pods one by one (gõ env, Restart pod i/n → Ready); token không xoá được thì khoá kèm lý do', async () => {
+  const R = '[data-app="|sit-pay-order-svc"]';
+  bam($(`${R} .ag-why`)); await ngat(12);
+  let d = await cho('.drawer');
+  const res = d.querySelectorAll('h4').find((h) => txt(h) === 'Unhealthy resources').nextElementSibling;
+  const dp = res.querySelectorAll('.ag-res [data-w=delpod]');
+  assert.deepEqual(dp.map((b) => [txt(b), b.dataset.pod, !!b.disabled]), [['Delete pod…', 'order-svc-7f9c-xk2lp', false]]);
+  const acts = d.querySelectorAll('.ag-act');
+  assert.deepEqual(acts.map((r) => txt(r.querySelector('.badge'))), ['Secret', 'Pods']);
+  assert.equal(txt(acts[1].querySelector('.muted')), 'Restart pods one by one. Jig deletes one pod at a time and waits until its new pod is Ready, so the app keeps serving.');
+  assert.equal(txt(acts[1].querySelector('[data-w=restart1]')), 'Restart one by one…'); assert.ok(!acts[1].querySelector('[data-w=restart1]').disabled);
+  goi.length = 0;
+  bam(dp[0]); await new Promise((r) => setTimeout(r, 230));
+  let m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Delete pod?'); assert.match(txt(m), /Jig deletes pod order-svc-7f9c-xk2lp\. Kubernetes makes a new pod in its place\./);
+  assert.deepEqual(goi.filter(([x]) => x === 'POST').map(([, p, b]) => [p, b]), [['/argo/xoa/mo', { app: 'sit-pay-order-svc', viec: 'pod', pod: 'order-svc-7f9c-xk2lp' }]]);
+  assert.equal(doc.querySelectorAll('.drawer').filter((x) => !x.closest('.out')).length, 0, 'Why? đóng khi mở hộp ghi');
+  bam(m.querySelectorAll('.modal-foot .btn')[0]); await new Promise((r) => setTimeout(r, 230));
+  // Restart pods one by one
+  goi.length = 0; khoa();
+  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod order-svc-7f9c-xk2lp', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'xong' }, { ten: 'Delete pod order-svc-7f9c-q8r2m', tt: 'dang' }, { tt: 'cho' }] },
+    { xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
+  bam($(`${R} .ag-why`)); await ngat(12);
+  d = await cho('.drawer');
+  bam(d.querySelector('[data-w=restart1]')); await new Promise((r) => setTimeout(r, 230));
+  m = await cho('.backdrop .modal');
+  assert.equal(txt(m.querySelector('h2')), 'Restart pods of sit-pay-order-svc one by one?'); assert.ok(m.classList.contains('danger') || m.closest('.backdrop'));
+  assert.match(txt(m.querySelector('.modal-body')), /Jig deletes the 2 pods one at a time\. Kubernetes makes a new pod for each; Jig waits until it is Ready before the next\./);
+  assert.deepEqual(m.querySelectorAll('.ag-plan li').map(txt), ['Delete pod order-svc-7f9c-xk2lp, wait for its new pod', 'Delete pod order-svc-7f9c-q8r2m, wait for its new pod']);
+  assert.ok(!/This app has one pod/.test(txt(m))); assert.match(txt(m), /Jig cannot undo this\./);
+  assert.equal(txt(m.querySelector('.field label')), 'Type SIT to confirm');
+  const nut = m.querySelectorAll('.modal-foot .btn'); assert.deepEqual(nut.map(txt), ['Cancel', 'Restart pods one by one']); assert.ok(nut[1].disabled);
+  const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); assert.ok(!nut[1].disabled); bam(nut[1]); await ngat(4);
+  assert.deepEqual(goi.filter(([x]) => x === 'POST').map(([, p, b]) => [p, b]), [['/argo/xoa/mo', { app: 'sit-pay-order-svc', viec: 'restart' }], ['/argo/xoa', { ma: 'ke-restart', xac_nhan: 'SIT' }]]);
+  const p = $(`${R} .ag-prog`);
+  assert.ok(p); assert.equal(txt(p.querySelector('b')), 'Restart pods one by one');
+  assert.deepEqual(p.querySelectorAll('.ag-steps li').map(txt), ['Restart pod 1/2', 'Restart pod 2/2', 'Ready']);
+  for (let i = 0; i < 30 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
+  assert.match(txt($(`${R} .ag-prog-head`)), /Finished.*100%/);
+  assert.ok([...doc.querySelectorAll('.toast')].some((t) => /sit-pay-order-svc · Restart pods one by one finished\./.test(txt(t))));
+  giu.mo(); await ngat(6);
+  for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
+  const { stepAt, STEPS } = JIG.argo;
+  assert.deepEqual(STEPS.restart(2), ['Restart pod 1/2', 'Restart pod 2/2', 'Ready']);
+  const b = (n) => Array.from({ length: 4 }, (_, i) => ({ tt: i < n ? 'xong' : 'cho' }));
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => stepAt('restart', b(n), false)), [0, 0, 1, 1, 2]);
+  // token không xoá được (can-i no): cả hai nút khoá kèm câu của cầu
+  WHY.quyen_xoa = false; WHY.quyen_xoa_cau = 'Your Argo token cannot delete resources of this app.';
+  try {
+    bam($(`${R} .ag-why`)); await ngat(12);
+    d = await cho('.drawer');
+    for (const s of ['[data-w=delpod]', '[data-w=restart1]', '[data-w=secret]']) {
+      const x = d.querySelector(s); assert.ok(x && x.disabled, s); assert.equal(x.getAttribute('data-tip'), 'Your Argo token cannot delete resources of this app.');
+    }
+    bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+  } finally { WHY.quyen_xoa = true; WHY.quyen_xoa_cau = ''; }
+});
+
+test('FR-196 (AC-289 phần trang) Service links: popover 420 từ /argo/links, Copy, Copy port-forward (cổng 80 → 8080), không có HTTPRoute thì câu prototype', async () => {
+  bam($('[data-app="|sit-pay-order-svc"] [data-a=links]')); await ngat(8);
+  const p = doc.querySelector('.ag-pop'); assert.ok(p); assert.equal(p.style.width, '420px');
+  assert.equal(txt(p.querySelector('.ag-lk-u')), 'http://order-svc.pay-sit.svc.cluster.local:80/order');
+  assert.match(txt(p), /Service ?internal · ClusterIP/); assert.match(txt(p), /No HTTPRoute\. This service is reachable inside the cluster only\./);
+  p.querySelector('[data-act=copy-pf]').click(); await ngat(2);
+  assert.equal(window.clip, 'kubectl -n pay-sit port-forward svc/order-svc 8080:80');
+  JIG.closePop();
+});
+
+test('FR-198 (AC-291 phần trang) Pod logs: drawer 980, Live mặc định qua /argo/log/song (pod khoẻ), giờ của máy (M-A3), mức đoán từ chữ, tìm đếm dòng, lọc mức; đóng thì huỷ luồng', async () => {
+  bam($('[data-app="|sit-pay-ledger"] [data-a=logs]')); await ngat(12);
+  const d = await cho('.drawer'); assert.equal(d.getAttribute('style'), '--w:980px'); assert.ok(d.classList.contains('ag-log-drawer'));
+  assert.match(txt(d.querySelector('.drawer-head')), /Pod logs · sit-pay-ledger.*values that look like passwords or tokens are replaced with \[hidden by Jig\]/);
+  assert.ok(live && !live.aborted); assert.equal(live.q.get('pod'), 'ledger-5d8b-q9wzt'); assert.equal(live.q.get('c'), 'app'); assert.match(live.q.get('w'), /^w[a-z0-9]+$/);
+  assert.equal(txt(d.querySelector('[data-live-t]')), 'Live');
+  live.push({ l: 'served GET /orders', t: '2026-11-30T09:00:00.123Z' });
+  live.push({ l: 'WARN redis latency 300ms', t: '2026-11-30T09:00:01.000Z' });
+  live.push({ l: 'ERROR cannot connect password=[hidden by Jig]', t: '2026-11-30T09:00:02.000Z' });
+  await new Promise((r) => setTimeout(r, 200)); await ngat(4);
+  const ln = d.querySelectorAll('.ag-ln');
+  assert.deepEqual(ln.map((x) => [txt(x.querySelector('.l-ts')), txt(x.querySelector('.ag-lvl'))]), [['16:00:00.123', 'INFO'], ['16:00:01.000', 'WARN'], ['16:00:02.000', 'ERROR']]);
+  assert.equal(txt(d.querySelector('[data-stat]')), '3 lines · ledger-5d8b-q9wzt');
+  const qi = d.querySelector('[data-l=q]'); qi.value = 'redis'; qi.dispatchEvent(suKien('input'));
+  assert.equal(txt(d.querySelector('[data-hits]')), '1 of 1 lines'); assert.ok(!d.querySelector('[data-l=up]').disabled);
+  qi.value = 'khong-co'; qi.dispatchEvent(suKien('input')); assert.equal(txt(d.querySelector('[data-hits]')), 'No line matches'); qi.value = ''; qi.dispatchEvent(suKien('input'));
+  bam(d.querySelector('[data-lv=error]')); assert.equal(d.querySelectorAll('.ag-ln').length, 1); assert.equal(txt(d.querySelector('[data-stat]')), '1 lines at error+ · ledger-5d8b-q9wzt');
+  assert.deepEqual(d.querySelectorAll('[data-l=lv] button').map(txt), ['All', 'Info+', 'Warn+', 'Error']);
+  assert.ok(!d.querySelector('.ag-ln').classList.contains('new'), 'đổi mức vẽ lại, chưa dòng nào mới');
+  live.push({ l: 'served GET /orders/2', t: '2026-11-30T09:00:03.000Z' }); await new Promise((r) => setTimeout(r, 200)); await ngat(4);
+  assert.equal(d.querySelectorAll('.ag-ln').length, 1); assert.ok(d.querySelector('.ag-ln').classList.contains('new'), 'như tick của prototype: k dòng cuối đang hiện (sau lọc mức) mang .new, k = số dòng của đợt');
+  assert.deepEqual(['copy', 'wrap', 're'].map((k) => d.querySelector(`[data-l=${k}]`).getAttribute('aria-label')), ['Copy', 'Wrap', 'Refresh']); // M-A11
+  bam(d.querySelector('[data-close]')); await ngat(4);
+  assert.ok(live.aborted, 'đóng drawer thì huỷ luồng Live (cầu giết tiến trình con)');
+  await new Promise((r) => setTimeout(r, 230));
+});
+
+test('FR-198 Live tail: Argo đóng luồng ngay sau mấy dòng cuối thì các dòng đó vẫn được vẽ, rồi Live thành Paused', async () => {
+  live = null;
+  bam($('[data-app="|sit-pay-ledger"] [data-a=logs]')); await ngat(12);
+  const d = await cho('.drawer'); assert.ok(live && !live.aborted);
+  live.push({ l: 'served GET /orders page=1', t: '2026-11-30T09:00:00.000Z' });
+  await new Promise((r) => setTimeout(r, 60)); await ngat(4);
+  assert.equal(d.querySelectorAll('.ag-ln').length, 1);
+  live.push({ l: 'served GET /orders page=2', t: '2026-11-30T09:00:01.000Z' }); live.push({ l: 'served GET /orders page=3', t: '2026-11-30T09:00:02.000Z' }); live.end();
+  await new Promise((r) => setTimeout(r, 60)); await ngat(6);
+  assert.equal(d.querySelectorAll('.ag-ln').length, 3, 'dòng tới sau lần vẽ cuối không mất khi luồng hết');
+  assert.equal(txt(d.querySelector('[data-stat]')), '3 lines · ledger-5d8b-q9wzt');
+  assert.equal(txt(d.querySelector('[data-live-t]')), 'Paused');
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+});
+
+test('M-A4 Pod logs của pod có restart mà chưa Ready: Previous run bật sẵn, đọc /argo/log?prev=1 một lần, không Live', async () => {
+  live = null; goi.length = 0;
+  bam($('[data-app="|sit-pay-order-svc"] [data-a=logs]')); await ngat(14);
+  const d = await cho('.drawer');
+  assert.ok(d.querySelector('[data-l=prev]').checked); assert.equal(txt(d.querySelector('[data-live-t]')), 'Paused'); assert.equal(live, null);
+  assert.ok(goi.some(([, p, b]) => p === '/argo/log' && b.prev === '1' && b.pod === 'order-svc-7f9c-xk2lp'));
+  assert.equal(txt(d.querySelector('.ag-ln .ag-msg')), 'panic: missing DB_URL');
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+});
+
+test('FR-192 menu ⋯: 7 mục đúng thứ tự, Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {
+  bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
+  const p = doc.querySelector('.ag-pop'); assert.equal(p.style.width, '230px');
+  assert.deepEqual(p.querySelectorAll('button').map((b) => [txt(b), b.disabled]), [['Sync…Synced', true], ['Why?health & events', false], ['Ask Claude', false], ['Reload secrets…', true], ['Restart pods…ReplicaSet', false], ['Pod logs', false], ['Open in Argo', false]]); // FR-194: Secret ledger-env làm tay (không ExternalSecret) thì Reload secrets khoá
+  const key = $('[data-app="|sit-pay-ledger"] [data-a=secret]'); assert.equal(key.disabled, true);
+  assert.equal(key.dataset.tip, 'Secret ledger-env was made by hand, not by ExternalSecret. Deleting it would lose it, so Jig does not.'); // câu 1.22 (argo_xoa TEXT tay)
+  assert.equal($('[data-app="|sit-pay-order-svc"] [data-a=secret]').disabled, false);
+  p.querySelector('[data-act=argo]').click(); assert.equal(mo.pop(), 'https://argo.gia/applications/sit-pay-ledger');
+});
+
+test('FR-192 env không có app: «No Argo apps on PT.», dòng repo không có app (L2); FR-172, FR-199 env PROD chưa có địa chỉ: Not set, chip Not set, nút về Setup › General', async () => {
+  await moiEnv('PT');
+  assert.equal(txt($('[data-list] .empty')), 'No Argo apps on PT.'); assert.equal(txt($('[data-none]')), '1 repo has no app on PT: order-svc.');
+  await moiEnv('PROD');
+  assert.match(txt($('[data-list] .empty')), /Argo PROD: Not set\. Add its address in Setup › General\.Open Setup › General/);
+  assert.equal(txt($('[data-token]')), 'Not set'); assert.match(txt($('[data-read]')), /PROD · every write needs the env name/);
+  bam($('[data-a=setup]')); assert.equal(window.location.hash, '#setup/general');
+  bang.SIT = { ...bang.SIT, loi: 'dang-nhap', cau: 'Your Argo sign-in has ended. Sign in to Argo.', apps: undefined, token: { cum: 'nonprod', co: false, con_phut: 0 } };
+  await moiEnv('SIT');
+  assert.match(txt($('[data-list] .empty')), /Your Argo sign-in has ended\. Sign in to Argo\.Sign in to Argo/); assert.equal(txt($('[data-token]')), 'Not signed in');
+});
+
+test('FR-169, FR-215: chỉ JIG.argo là tên mới; icon chỉ qua icon(), brand(); nhãn mục B của kiểm kê có nguyên văn trong mã', () => {
+  assert.ok(JIG.argo && JIG.argo.LEVEL('panic: x') === 'error' && JIG.argo.LEVEL('Warning: y') === 'warn' && JIG.argo.LEVEL('hello') === 'info' && JIG.argo.LEVEL('DEBUG q') === 'debug');
+  // D-63: request HTTP 4xx, 5xx là Error như prototype (screens/argo.js:438); 2xx, 3xx là Info; số 404 không đứng sau đường dẫn thì không tính
+  assert.deepEqual(['[HttpRequest] GET /api/v1/store/0 404 Not Found', 'POST /api/v1/order 503 Service Unavailable', '[HttpRequest] GET /api/v1/store/120 200 14ms', 'GET /x 301 Moved', 'took 404 ms'].map(JIG.argo.LEVEL),
+    ['error', 'error', 'info', 'info', 'info']);
+  assert.doesNotMatch(SRC, /<svg/);
+  for (const s of ['Search service or tag…  /', 'No app matches these filters.', 'Clear filters', 'No pods for this app right now.', 'Reading Argo…', 'PROD · every write needs the env name',
+    'Restart pods (delete ReplicaSet)', 'Service links', 'More actions', 'Show pods of', 'Web experience', 'Backend boundary', 'Copy tag', 'Git wants', 'pods Ready',
+    'internal · ', 'Copy port-forward', 'Open it from your Mac', 'No HTTPRoute. This service is reachable inside the cluster only.', 'health & events',
+    'Reload secrets & restart pods', 'Delete ReplicaSet', 'This app has one pod, so it is down until the new pod is Ready.', 'Users see the restart.', 'Jig cannot undo this.',
+    'Argo applies Git to', 'Jig never prunes or deletes resources on Sync.', 'read now. Nothing here changes the app.', 'The cause is in the pod', 'Warning events · last hour',
+    'No warning events in the last hour.', 'values that look like passwords or tokens are replaced with [hidden by Jig]', 'Log of the container before its last restart', 'Previous run',
+    'Downloading…', 'Search log…', 'No line matches', 'Previous · ⇧↵', 'Next · ↵', 'Info+', 'Warn+', 'No line matches this level.', 'The container has written no log yet.', 'Jump to latest',
+    'Showing the last 200 lines · ', 'Show full', 'Showing the whole run · ', 'Copied tag', 'Copied AWS secret name', 'Copied service URL', 'Copied command', 'Copied URL',
+    'in your browser', 'in Argo CD', 'finished.', 'Argo sync finished.', 'Saved to Downloads: ']) assert.ok(SRC.includes(s), s);
+});
+
+test('FR-192 (L2) workspace nhiều Project: mỗi Project một lời gọi kèm header của nó, cột Project, Project đọc hỏng thì câu kèm tên, phần kia còn; ghi theo Project của dòng', async () => {
+  bang.SIT = { ...bang.SIT, loi: undefined, cau: undefined, apps: SIT, token: { cum: 'nonprod', co: true, con_phut: 300 } };
+  globalThis.gopDs = () => [{ ma: 'pay', ten: 'Pay Core', envs: ['SIT'] }, { ma: 'cfm', ten: 'ClassForMe', envs: ['SIT'] }];
+  goi.length = 0;
+  window.khiWs(); await ngat(20);
+  assert.deepEqual(goi.filter(([, p2]) => p2 === '/argo/bang').map((g) => g[3]).sort(), ['cfm', 'pay']);
+  assert.deepEqual($$('[data-head] > span').map(txt), ['', 'Project', 'Service↑', 'Tag', 'Health', 'Sync', 'Pods', 'Last sync', 'Actions']); // xếp theo Service từ test trước vẫn giữ
+  assert.ok($('[data-card]').classList.contains('ag-many'));
+  assert.deepEqual($$('.ag-item').map((n) => [n.getAttribute('data-app'), txt(n.querySelector('.ag-proj'))]), [['pay|sit-pay-ledger', 'Pay Core']]);
+  assert.match(txt($('[data-note]')), /ClassForMe: Argo did not answer in time\./); assert.equal($('[data-note]').hidden, false);
+  goi.length = 0;
+  bam($('[data-app="pay|sit-pay-ledger"] [data-a=links]')); await ngat(8);
+  assert.deepEqual(goi.filter(([, p2]) => p2 === '/argo/links').map((g) => g[3]), ['pay']);
+  JIG.closePop();
+  globalThis.gopDs = undefined;
+});

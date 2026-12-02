@@ -1,0 +1,32 @@
+# FR-215: test của màn SSH. make test-man MAN=ssh chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/ssh/cau nạp. Tệp test còn ở tests/ (xem README.md).
+tests/ssh_luu.py
+tests/ssh_giu.py
+tests/ssh_cay.py
+tests/ssh_su_kien.py
+tests/pty_cau.py
+tests/pty_mac_dinh.py
+tests/ssh_trang.test.cjs
+tests/ssh_hanh_vi.test.cjs
+tests/ssh_doi_chieu.test.cjs
+tests/pty_trang.test.cjs
+tests/cay.test.cjs
+tests/chon_host.test.cjs
+tests/cua_so_tach.test.cjs
+tests/cuon_nhan.test.cjs
+tests/dong_nhieu_tep.test.cjs
+tests/term_moi.test.cjs
+tests/xterm_cuon.test.cjs
+tests/tab_goi_y.test.cjs
+tests/cong_cu_trang.test.cjs
+tests/ssh_doc_lai.py
+# Màn Midnight (man/ssh/trang/sh.*): FR-205 đến FR-208, AC-298 đến AC-301
+man/ssh/tests/ssh_midnight.test.cjs
+man/ssh/tests/ssh_cay.test.cjs
+man/ssh/tests/ssh_doc_lai_midnight.test.cjs
+man/ssh/tests/ssh_xac_nhan.test.cjs
+# D-19 (Q-M4), D-39, D-40: khôi phục không gian, Show diff, Wrap, cỡ chữ, Run JS, cổng đang nghe, lệnh Bảng lệnh của tab tệp
+man/ssh/tests/ssh_d19.test.cjs
+# AC-188 (FR-91, M-S13): Preview Markdown Midnight không cột 820 px (tĩnh); bề ngang đo thật ở e2e_md_rong.sh trên Mac
+man/ssh/tests/ssh_md_rong.test.cjs
+# FR-171 (AC-264) phần cầu: gõ env khi ghi trên Host PREPROD, PROD
+man/ssh/tests/ssh_xac_nhan.py

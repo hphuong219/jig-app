@@ -1,0 +1,32 @@
+$ SAS_JIG_THU_MUC=/tmp/jigR-src python3 .sas-jig/shield/mac.py e2e tests/e2e_ma_nho_mac.sh
+exit 0 · 19300 ms
+--- stdout ---
+ok   AC-184 A. Quit khi cầu không phải con của app: app vẫn báo quên (MA-NHO quen thoat)
+ok   AC-184 A. cầu cũ còn sống nhưng không còn nhớ
+ok   AC-184 B. chưa có gì ở cổng 8572
+ok   AC-184 B. app tự chạy cầu con ở 8572
+ok   AC-184 B. gõ đúng mã ở cầu con: nhớ
+ok   AC-184 B. Quit Jig: app thoát
+ok   AC-184 B. Quit Jig tắt cầu con (cổng 8572 đóng)
+ok   AC-184 B. cầu con ghi đã quên lúc thoát
+ok   AC-184 B. mở lại app: cầu mới không nhớ
+ok   AC-184 B. mở lại app: mã rỗng bị cầu từ chối
+ok   AC-184 dựng tests/wk_quen_ma.swift cùng đoạn quen-ma của app
+ok   AC-184 chuẩn bị: cầu thử đang nhớ
+ok   AC-184 baoQuenMa(cho: true), đường applicationWillTerminate: trả về khi cầu đã quên
+ok   AC-184 baoQuenMa(xong:), đường kiemCau → moTrang: mở trang sau khi cầu đã quên
+ok   AC-184 wk_quen_ma: mọi đường báo quên của app
+ok   AC-184 ~/.config/fa-cau/ma.json thật không đổi
+ảnh: 1-setup-chua-nho.png
+ảnh: 2-trigger-go-ma.png
+ảnh: 3-trigger-ma-nho.png
+ảnh: 4-setup-dang-nho.png
+ảnh: 4b-secret-dang-nho.png
+ảnh: 5-sau-forget-code.png
+e2e_ma_nho: 0 HONG
+/tmp/jig-e2e-8571/src/tests/e2e_ma_nho.sh: line 21: 78171 Terminated: 15          "$PY" "$W/jk_may.py" "$W" "$CONG_JK" > "$W/jk.log" 2>&1
+thoat=0
+✓ e2e tests/e2e_ma_nho_mac.sh exit 0 trong 18.8s · biên bản .shield/sas-jig/bien-ban/20261119-063516-e2e-e2e_ma_nho_mac.json
+
+--- stderr ---
+

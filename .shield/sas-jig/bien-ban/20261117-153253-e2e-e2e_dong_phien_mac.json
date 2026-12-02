@@ -1,0 +1,16 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_dong_phien_mac.sh",
+ "sha_tep": "1fd363ac4c7d823c31c60045c7947d276250fad50e60017a745252529c7f541d",
+ "ma_nguon": "79d6d6329bb02a5b",
+ "exit": 1,
+ "hong": [
+  "HONG AC-180 không chạy hết: frame.waitForFunction: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' 'self'\"."
+ ],
+ "giay": 1.6,
+ "luc": "2026-11-17T15:32:53+0000",
+ "duoi": [
+  "HONG AC-180 không chạy hết: frame.waitForFunction: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' 'self'\".",
+  "thoat=1"
+ ]
+}

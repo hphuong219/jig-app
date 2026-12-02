@@ -1,0 +1,7 @@
+# FR-215: test hợp đồng của nguon/jenkins. Chạy cùng test của mọi màn nạp nguon.jenkins (make test-man).
+tests/jenkins_bang.py
+tests/thay_doi.py
+tests/cum_prod.py
+tests/cho_toi.py
+man/jenkins/tests/jenkins_replay.py  # wf_cfm.py replay-xem, replay-chay, tim-replay; replay.py (sửa mainScript)
+man/jenkins/tests/jenkins_hang.py  # wf_cfm.py buoc, log-tu; đệm build đã xong (SM-M3)

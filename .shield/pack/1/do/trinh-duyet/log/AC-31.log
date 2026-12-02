@@ -1,0 +1,12 @@
+ok   AC-31 điều kiện đo: dải tab đang tràn {"dung":true,"tran":true,"a":[9,885],"b":[666,886]}
+ok   AC-31 mở lần lượt 18 tab: tab mới luôn thấy sai 0
+ok   AC-31 Ctrl+Tab qua mọi tab: luôn thấy sai 0
+ok   AC-31 Ctrl+Shift+Tab: luôn thấy sai 0
+ok   AC-31 Ctrl+Tab liên tiếp nhanh: tab cuối cùng thấy {"dung":true,"tran":true,"a":[9,885],"b":[666,886]}
+ok   AC-31 tab cuối đang thấy trước khi đổi cỡ
+HONG AC-31 thu nhỏ cửa sổ: tab đang chọn vẫn thấy {"dung":false,"tran":true,"a":[9,505],"b":[666,886]}
+HONG AC-31 ẩn hiện thanh bên: tab đang chọn vẫn thấy {"dung":false,"tran":true,"a":[9,885],"b":[937,1157]}
+ok   AC-31 đóng tab: tab đang chọn mới vẫn thấy
+ok   AC-31 không có lỗi JS
+BI-PHA 2
+rc=1 07:42:10

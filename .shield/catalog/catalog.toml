@@ -1,0 +1,159 @@
+# Catalog bộ dò Shield v1 — mỗi mục là một khuôn lỗi đã lọt ở classforme-viper.
+# mode = "block": guard_pattern chặn lúc ghi và make check đỏ · "warn": chỉ nhắc (ứng viên, BMV-PATTERN §6).
+# born_from: bằng chứng lỗi thật đã sinh ra mục này (vị trí theo snapshot _shield-trial/cfm-clean trừ khi ghi khác).
+
+[[pattern]]
+id = "IB-1"
+title = "OnConflict DoNothing trên bảng inbox — dedup check-then-act, nuốt xung đột"
+severity = "nang"
+mode = "block"
+langs = ["go"]
+born_from = "review-techlead §9.3b, QĐ-3; storefront-catalog/adapter/postgres/repos.go:954, integration-data-sync/adapter/postgres/repos.go:533"
+
+[[pattern]]
+id = "QUERY-ERR-1"
+title = "useQuery bóc kết quả mà không lấy error: BFF lỗi thành màn trống hoặc số 0"
+severity = "vua"
+mode = "warn"
+langs = ["ts", "tsx"]
+born_from = "review-techlead vòng 4 §7.5; admin-console-web/src/lib/sidebar-counts.ts:44, App.tsx:178"
+
+[[pattern]]
+id = "IB-3"
+title = "consumer Kafka `continue` sau lỗi HandleEvent — FetchMessage đọc thông điệp kế, commit sau nhảy qua"
+severity = "nang"
+mode = "block"
+langs = ["go"]
+born_from = "review-techlead §3.1; adapter/kafka/consumer.go:75 cả hai boundary"
+
+[[pattern]]
+id = "ERR-1"
+title = "nuốt lỗi: `err == nil {` không nhánh else, `_ = c.Bind`, `_ = err`"
+severity = "vua"
+mode = "block"
+langs = ["go"]
+born_from = "review-techlead §2.3, §2.5; storefront-catalog/application/service.go:589, file-asset/adapter/http/handler.go:167"
+
+[[pattern]]
+id = "PAGE-1"
+title = "ORDER BY thiếu tie-breaker unique khi có LIMIT/OFFSET — lặp hoặc mất bản ghi"
+severity = "nang"
+mode = "block"
+langs = ["go"]
+born_from = "review-techlead §4.1, p2-sa-db 0/20 dòng trùng; storefront-catalog/adapter/postgres/repos.go:240, teacher_review_repo.go:261"
+
+[[pattern]]
+id = "STR-1"
+title = "chuỗi tiếng Việt literal trong adapter/http đi thẳng vào response"
+severity = "nhe"
+mode = "warn"
+langs = ["go"]
+born_from = "review-architect W25, W2; storefront-catalog/adapter/http/teacher_review_handler.go:38"
+
+[[pattern]]
+id = "JSONB-1"
+title = "so sánh JSONB bằng chuỗi thô — `string(a) != string(b)` để quyết 'đã đổi'"
+severity = "nang"
+mode = "warn"
+langs = ["go"]
+born_from = "TONG-HOP §B.2, D-04; catalog_repos.go:94 trong viper vòng 4 (mẫu dương tổng hợp)"
+
+[[pattern]]
+id = "MUT-ERR-1"
+title = "useMutation gọi ngoài mọi đường lỗi — mutation hỏng thành «im lặng thành công»"
+severity = "vua"
+mode = "warn"
+langs = ["ts", "tsx"]
+born_from = "lỗ TS của bộ dò: 362 file TSX chỉ có QUERY-ERR-1 soi nội dung. 0 phát hiện trên snapshot hiện tại (14 chỗ nghi đều đã bọc bằng hàm trợ giúp có try/catch) — mẫu dương ở shield/tests/fixtures/ts/mut_err1_do.tsx"
+
+[[pattern]]
+id = "CAP-1"
+title = "đếm trên danh sách đã bị limit hằng số cắt, trình bày như tổng"
+severity = "nang"
+mode = "warn"
+langs = ["ts", "tsx"]
+born_from = "admin-console-web/src/pages/ServiceListPage.tsx:124,134 — truy vấn `limit: 500`, comment ghi «đếm TOÀN danh mục», `all.services.total` có trong kiểu trả về nhưng không nơi nào đọc"
+
+# ── Luật khoá & nhất quán (shield/luat/GO-KHOA-NHAT-QUAN.md, 12/10/2026) ─────────────────────────────
+# Cả 8 mục là WARN: main còn vi phạm ở file đang sống, `block` sẽ chặn mọi lượt sửa các file đó.
+# Lưới lùi (`orch.py luoi`) bắt TĂNG so với cơ sở; nâng lên block là quyết định của Authority.
+
+[[pattern]]
+id = "LOCK-1"
+title = "khoá rộng như khoá bảng: LOCK TABLE · advisory khoá hằng · advisory chỉ theo kênh"
+severity = "nang"
+mode = "warn"
+langs = ["go", "sql"]
+born_from = "review kiến trúc 12/10/2026 R1/R2; order-fulfilment/adapter/postgres/kho_hop_dong_don.go:20, kho_yeu_cau.go:60, storefront-catalog/adapter/postgres/pricing_repos.go:79 (main e4887f46)"
+
+[[pattern]]
+id = "LOCK-2"
+title = "quét hàng đợi/relay outbox không claim (thiếu FOR UPDATE SKIP LOCKED hoặc lease)"
+severity = "nang"
+mode = "warn"
+langs = ["go"]
+born_from = "review kiến trúc 12/10/2026 inbox–outbox; 7 relay/worker: identity repo_vong6.go:335, int repos.go:336,587, notification repo.go:313, order kho_outbox.go:36, storefront repos.go:1971, provision_repo.go:110 (main e4887f46)"
+
+[[pattern]]
+id = "OCC-1"
+title = "sentinel version=0 tắt khoá lạc quan — thiếu version là ghi đè vô điều kiện"
+severity = "nang"
+mode = "warn"
+langs = ["go"]
+born_from = "review kiến trúc 12/10/2026 optimistic; identity-account/adapter/postgres/repo_vong6.go:81, repo_ho_so.go:128,223 (main e4887f46)"
+
+[[pattern]]
+id = "OCC-2"
+title = "tăng version nhưng WHERE không so version / không khoá / không so phiên bản nguồn trong SQL"
+severity = "vua"
+mode = "warn"
+langs = ["go"]
+born_from = "review kiến trúc 12/10/2026 FIL #3, STF #3; file-asset/adapter/postgres/repos.go:159, storefront-catalog/adapter/postgres/repos.go:232 (main e4887f46)"
+
+[[pattern]]
+id = "MIG-1"
+title = "CREATE INDEX trên bảng đã có không CONCURRENTLY (hoặc CONCURRENTLY thiếu +goose NO TRANSACTION)"
+severity = "nang"
+mode = "warn"
+langs = ["sql"]
+born_from = "review kiến trúc 12/10/2026 khoá bảng lúc deploy; 107 CREATE INDEX, 0 CONCURRENTLY; governance-trust/migrations/00003_public_store_ratings.sql:3 (main e4887f46)"
+
+[[pattern]]
+id = "MIG-2"
+title = "thêm FK/CHECK/UNIQUE/NOT NULL trên bảng đã có mà kiểm cả bảng dưới khoá (thiếu NOT VALID / USING INDEX)"
+severity = "nang"
+mode = "warn"
+langs = ["sql"]
+born_from = "review kiến trúc 12/10/2026; 0 NOT VALID trong 124 migration; storefront-catalog/migrations/00021_moderation_round.sql:25 (main e4887f46)"
+
+[[pattern]]
+id = "MIG-3"
+title = "migration chạm bảng đã có không đặt lock_timeout"
+severity = "vua"
+mode = "warn"
+langs = ["sql"]
+born_from = "review kiến trúc 12/10/2026; 0 chỗ lock_timeout/statement_timeout trong srcroot (main e4887f46)"
+
+[[pattern]]
+id = "MIG-4"
+title = "backfill dữ liệu (UPDATE/DELETE/INSERT…SELECT) trên bảng đã có ngay trong migration"
+severity = "vua"
+mode = "warn"
+langs = ["sql"]
+born_from = "review kiến trúc 12/10/2026; order-fulfilment/migrations/00013_waiting_enrollment.sql:9 (main e4887f46)"
+
+[[pattern]]
+id = "IB-4"
+title = "vòng thử lại lưu DLQ/inbox không lối thoát cho lỗi tất định — một thông điệp chặn cả partition"
+severity = "nang"
+mode = "warn"
+langs = ["go"]
+born_from = "sự cố SIT 20/10/2026: order-fulfilment/adapter/kafka/consumer.go:158-167 kẹt offset 405 (development/boundaries/order-fulfilment @ 7317454; classforme-viper loop-21 cùng dòng)"
+
+[[pattern]]
+id = "IB-5"
+title = "thân Kafka thô `msg.Value` vào bản ghi DB không chuẩn hoá nil — tombstone/value rỗng thành NULL (23502)"
+severity = "nang"
+mode = "warn"
+langs = ["go"]
+born_from = "sự cố SIT 20/10/2026: order-fulfilment/adapter/kafka/consumer.go:157 Body: msg.Value → internal_event_dead_letters.body NOT NULL"

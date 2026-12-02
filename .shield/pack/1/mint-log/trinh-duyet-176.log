@@ -1,0 +1,15 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-79.sh
+exit 0 · 19342 ms
+--- stdout ---
+# AC-79 ssh CONG=8751 2026-11-19 14:08:37 ma=a7765df344c5
+ok   AC-79 đang xem Tab tệp: Reveal chọn và đưa con trỏ tới đúng tệp đang xem
+ok   AC-79 đang xem tệp: cây không nhảy tới thư mục của terminal
+ok   AC-79 con trỏ ở terminal: Reveal đưa cây tới thư mục làm việc của terminal
+ok   AC-79 con trỏ ở terminal: cây không nhảy tới tệp đang mở
+ok   AC-79 không có lỗi JS trên trang
+GIU 5
+thoat=0
+# ket-luan 0
+
+--- stderr ---
+

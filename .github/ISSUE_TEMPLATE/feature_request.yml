@@ -1,0 +1,41 @@
+name: Đề xuất tính năng
+description: Thêm hoặc đổi cách một màn làm việc
+labels: ["enhancement", "triage"]
+body:
+  - type: dropdown
+    id: man
+    attributes:
+      label: Màn
+      options:
+        - Lõi cầu, app Mac, cài đặt, cập nhật
+        - Khung app (thanh điều hướng, Project, Workspace)
+        - Setup
+        - Waiting on me
+        - Jenkins
+        - Git / Merge Request
+        - Argo
+        - Secrets
+        - API
+        - SSH
+        - Nhiều màn / mới
+    validations:
+      required: true
+  - type: textarea
+    id: van-de
+    attributes:
+      label: Vấn đề
+      description: Đang vướng ở đâu, hiện phải làm vòng thế nào.
+    validations:
+      required: true
+  - type: textarea
+    id: de-xuat
+    attributes:
+      label: Đề xuất
+      description: Muốn Jig làm gì. Có thể kèm ảnh chụp hay phác thảo.
+    validations:
+      required: true
+  - type: textarea
+    id: xong-khi
+    attributes:
+      label: Coi là xong khi
+      description: Điều kiện kiểm được, sẽ thành AC khi làm.

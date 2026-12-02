@@ -1,0 +1,9 @@
+ok   AC-65 token đúng dạng, còn hạn nhưng Argo (giả) từ chối: không lưu
+ok   AC-65 token sai dạng, token hết hạn: không lưu
+ok   AC-65 token Argo xác nhận thì lưu
+ok   AC-65 tệp token Argo quyền 600
+ok   AC-65 trạng thái Argo báo đã đăng nhập, không lộ token
+ok   AC-65 token không có trong trạng thái và nhật ký
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12:  1089 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+rc=0 giay=2 luc=2026-11-19T05:20:01Z

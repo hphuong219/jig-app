@@ -1,0 +1,13 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-2.sh
+exit 0 · 10840 ms
+--- stdout ---
+ok   AC-2 phím thường tới terminal đúng một lần "trinhduyet hunter ABC 123 ~!@"
+ok   AC-2 insertText không kèm keydown tới đúng một lần "tiếng việt"
+ok   AC-2 tổ hợp bộ gõ của Chrome (imeSetComposition rồi insertText) tới đúng một lần "ệ"
+ok   AC-2 insertText sau phím 229 rồi phím thường: không gửi đôi, không mất "abcd"
+ok   AC-2 gõ nhanh 41 ký tự: Host nhận đúng, không lặp không mất "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy"
+GIU
+thoat=0
+
+--- stderr ---
+

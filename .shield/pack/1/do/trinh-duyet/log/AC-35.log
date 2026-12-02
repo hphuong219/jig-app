@@ -1,0 +1,47 @@
+ok   AC-35 mặc định Run JS tắt, script không chạy
+ok   AC-35 bật Run JS thì script chạy
+ok   AC-35 sandbox chỉ có allow-scripts
+  {"dom_cha":"CHAN","dom_dinh":"CHAN","url_cha":"CHAN","kho":"CHAN","phien":"CHAN","cookie":"CHAN","idb":"CHAN","beacon":"true","img":"1","css":"1","script":"1","script_cau":"1","khung_con":"1","khung_blob":"1","khung_data":"1","khung_cau":"1","object":"1","doc_write":"CHAN","open":"null","alert":"undefined","confirm":"false","prompt":"null","print":"undefined","top_loc":"CHAN","cha_loc":"CHAN","anh_em":"CHAN","form":"1","tai_ve":"1","anh_em_doc":"CHAN","caches":"CHAN","sw":"CHAN","fetch_ngoai":"CHAN","fetch_giai":"CHAN","fetch_cau":"CHAN","shared":"CHAN","import":"CHAN","import_data":"CHAN","xhr":"CHAN","ws":"CHAN","worker":"CHAN","sse":"CHAN"}
+ok   AC-35 điều kiện đo: script tấn công chạy hết 41
+ok   AC-35 script bị chặn: dom_cha CHAN
+ok   AC-35 script bị chặn: dom_dinh CHAN
+ok   AC-35 script bị chặn: url_cha CHAN
+ok   AC-35 script bị chặn: kho CHAN
+ok   AC-35 script bị chặn: phien CHAN
+ok   AC-35 script bị chặn: cookie CHAN
+ok   AC-35 script bị chặn: idb CHAN
+ok   AC-35 script bị chặn: caches CHAN
+ok   AC-35 script bị chặn: sw CHAN
+ok   AC-35 script bị chặn: fetch_ngoai CHAN
+ok   AC-35 script bị chặn: fetch_giai CHAN
+ok   AC-35 script bị chặn: fetch_cau CHAN
+ok   AC-35 script bị chặn: import CHAN
+ok   AC-35 script bị chặn: import_data CHAN
+ok   AC-35 script bị chặn: xhr CHAN
+ok   AC-35 script bị chặn: ws CHAN
+ok   AC-35 script bị chặn: sse CHAN
+ok   AC-35 script bị chặn: worker CHAN
+ok   AC-35 script bị chặn: shared CHAN
+ok   AC-35 script bị chặn: anh_em_doc CHAN
+ok   AC-35 script bị chặn: top_loc CHAN
+ok   AC-35 script bị chặn: cha_loc CHAN
+ok   AC-35 beacon không gửi được true
+ok   AC-35 không mạng: bẫy không có kết nối TCP []
+ok   AC-35 không mạng: bẫy không có HTTP []
+ok   AC-35 không tới cầu []
+ok   AC-35 không mở cửa sổ, hộp thoại, tải về, trang chính nguyên moi=0 tai=0 hop=0
+ok   AC-35 tin giả không đổi tab terminal, không mở Host, không ngắt ["srv"]
+ok   AC-35 tin giả không đóng tab tệp, không đổi Công cụ
+ok   AC-35 tin giả không đổi Cây tệp /Users/phuong/.cache/pt-promote/ssh-thu/nha/trinh-duyet-hunter.AC-35
+ok   AC-35 terminal không bị điều hướng
+ok   AC-35 location.href tới ngoài CSP: không có yêu cầu nào []
+HONG AC-35 location.href tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /di-giai HTTP/1.1"]
+HONG AC-35 location.href tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=di HTTP/1.1\" 200 -"]
+ok   AC-35 meta refresh khi bật JS tới ngoài CSP: không có yêu cầu nào []
+HONG AC-35 meta refresh khi bật JS tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /ref-giai HTTP/1.1"]
+HONG AC-35 meta refresh khi bật JS tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=ref HTTP/1.1\" 200 -"]
+  WebRTC: da-tao udp 4 tcp 1
+HONG AC-35 WebRTC không ra được mạng, đo trên Chrome da-tao, udp 4, tcp 1
+ok   AC-35 tắt Run JS thì script ngừng ngay
+BI-PHA 5
+rc=1 07:56:41

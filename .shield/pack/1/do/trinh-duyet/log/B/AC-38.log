@@ -1,0 +1,8 @@
+ok   AC-38 chữ tạm ra terminal ngay từng chữ (sau mỗi compositionupdate terminal đã có chữ đó) ["H","He","Hel","Hell","Hello","Hello"]
+ok   AC-38 kết thúc composition: Host nhận Hello đúng một lần {"tep":"Hello","nhan":"Hello"}
+ok   AC-38 bấm Cmd giữa từ: cả từ không gửi hai lần, Host nhận tiếng {"tep":"tiếng","nhan":"tieênếng"}
+ok   AC-38 huỷ composition: chữ tạm xoá sạch, Host chỉ còn chữ trước đó {"tep":"ok","nhan":"okab"}
+ok   AC-38 đối chứng: chặn terminal_ime.js thì chữ tạm không ra ngay, phép đo có răng ["","","","Hel"]
+GIU
+thoat=0
+rc=0 giay=14 luc=2026-11-19T05:17:31Z

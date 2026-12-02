@@ -1,0 +1,3 @@
+# FR-215: test hợp đồng của nguon/gitlab (mr_list). Chạy cùng test của mọi màn nạp nguon.gitlab (make test-man).
+tests/gop.py
+man/git/tests/gl_lenh.py  # hợp đồng gl_cmd.py (Midnight FR-186 đến FR-190)

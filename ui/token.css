@@ -1,0 +1,53 @@
+/* Token của Jig 1.22 cho các trang chưa dựng lại theo Midnight (FR-167). Màu KHÔNG còn ở đây: mọi tên màu cũ là bí danh của token Midnight */
+/* (ui/theme/midnight.css là nguồn màu duy nhất; tests/ui_kiem.py và make kiem-mau chặn mã màu thô). Chỉ có theme tối Midnight (Q-M9), bỏ cặp sáng/tối. */
+/* Tệp này là nợ chuyển tiếp: màn dựng lại theo prototype dùng thẳng tên Midnight (--ink-2, --err…) và ui/ui.css; màn cuối cùng chuyển xong thì xoá tệp. */
+:root{
+  /* Bề mặt và chữ: --bg, --surface, --surface-2, --ink, --line, --line-strong, --accent, --accent-ink, --accent-soft, --on-accent, --ok, --ok-soft cùng tên với Midnight */
+  --muted:var(--ink-2);--faint:var(--ink-3);--hover:var(--surface-3);--code:var(--surface-2);--code-bg:var(--code);--select:var(--surface-3);
+  /* Viền của điều khiển cần thấy biên (ô nhập): --line-control của Midnight (M-K8), 3:1 với --surface */
+  --vien-dk:var(--line-control);
+  /* Màu ý nghĩa */
+  --nang:var(--err);--nang-soft:var(--err-soft);--on-nang:var(--ink-inv);
+  --vua:var(--warn);--vua-soft:var(--warn-soft);--on-ok:var(--ink-inv);
+  /* Bảy màu workspace của FR-129: năm màu --ws-1..5 của Midnight, thêm hai màu nhấn của Midnight. Chữ trên ô màu là --ink-inv như prototype */
+  --ws-6:var(--accent-2);--ws-7:var(--run);--on-ws:var(--ink-inv);
+  --sb:var(--scroll);--sb-dam:var(--ink-3);
+  --bong-1:var(--shadow-1);--bong-2:var(--shadow-2);--bong-3:var(--shadow-3);
+  /* Nền xem trước tệp HTML: trang của Host giả định nền sáng của trình duyệt */
+  --xem-nen:var(--brand-tile);
+  /* Tô màu mã --t-*, terminal --tm-*: ở ui/theme/midnight.css (M-K5) */
+  /* Chữ */
+  --font-than:var(--font);
+  /* Sàn FR-61 của trang 1.22 (Midnight nới theo Q-M12 cho màn dựng lại) */
+  --co-nho:12px;--co-phu:12.5px;--co-than:14px;--co-tua:15px;--co-so:18px;
+  /* Khoảng cách: --r-1..4 cùng tên với Midnight */
+  --k-1:2px;--k-2:4px;--k-3:6px;--k-4:8px;--k-5:12px;--k-6:16px;
+  /* Chiều cao: một chỗ duy nhất quyết định độ đặc của trang 1.22. Sàn FR-61: hàng ≥ 28px, nút ≥ 32px, vùng bấm nút biểu tượng nhỏ ≥ 28px */
+  --cao-thanh:38px;--cao-phu:34px;--cao-hang:28px;--cao-nut:32px;--cao-ic:28px;
+  --rong-ray:var(--rail-w);--rong-ben:clamp(250px,22vw,300px);--rong-nav:clamp(260px,23.5vw,300px);
+  /* Biểu tượng một màu, tô bằng currentColor qua mask */
+  --ic-xuong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ic-phai:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+  --ic-dien:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3v9M7 6.2a8 8 0 1 0 10 0'/%3E%3C/svg%3E");
+  --ic-them:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='5' cy='12' r='1.9'/%3E%3Ccircle cx='12' cy='12' r='1.9'/%3E%3Ccircle cx='19' cy='12' r='1.9'/%3E%3C/svg%3E");
+  --ic-tim:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20.5 20.5-5.4-5.4'/%3E%3C/svg%3E");
+  --ic-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M6 11l6-6 6 6'/%3E%3C/svg%3E");
+  --ic-moi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 6.1M20 4v7h-7'/%3E%3C/svg%3E");
+  --ic-tai-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 20h16'/%3E%3C/svg%3E");
+  --ic-an:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --ic-cong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --ic-dua-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16M12 20v-8m-3 3 3-3 3 3'/%3E%3C/svg%3E");
+  --ic-dua-xuong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15h16M12 4v8m-3-3 3 3 3-3'/%3E%3C/svg%3E");
+  --ic-an-pn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ic-tep:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M8.5 12h7M8.5 15h7M8.5 18h4'/%3E%3C/svg%3E");
+  --ic-thu-muc:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+  --ic-ben-an:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v14M20 12H8M12 8l-4 4 4 4'/%3E%3C/svg%3E");
+  --ic-ben-hien:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 5v14M4 12h12M12 8l4 4-4 4'/%3E%3C/svg%3E");
+  --ic-mui:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+}
+/* Chuyển động (PRD Jenkins/Argo §6, nghiên cứu animation §5.1). Chỉ opacity, translate, scale, rotate, màu; dời ≤ 16 px; không động width, height, top, left. */
+/* --dich nhân mọi khoảng dời: Reduced đặt 0. data-dong trên <html>: giam (Reduced), tat (Off, không hoạt ảnh nào). Không có mức vượt Reduce Motion của macOS. */
+:root{--tg-nhanh:80ms;--tg-vua:140ms;--tg-cham:200ms;--tg-nhay:900ms;--em-vao:cubic-bezier(.2,0,0,1);--em-ra:cubic-bezier(.3,0,1,1);--dich:1}
+@media (prefers-reduced-motion:reduce){:root{--tg-vua:80ms;--dich:0}}
+:root[data-dong=giam]{--tg-vua:80ms;--dich:0}
+:root[data-dong=tat]{--tg-nhanh:0ms;--tg-vua:0ms;--tg-cham:0ms;--dich:0}

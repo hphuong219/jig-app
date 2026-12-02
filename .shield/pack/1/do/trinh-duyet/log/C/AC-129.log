@@ -1,0 +1,13 @@
+# AC-129 tinh CONG=8751 2026-11-19 14:20:44 ma=a7765df344c5
+ok   AC-129 trang /ssh của bản dựng chứa đúng chuỗi ghép các module theo ssh/js/THU_TU (sau khi cầu thay __CHUNG__ bằng cau/trang/chung.js)
+ok   AC-129 thứ tự ghép là THU_TU (đảo thứ tự thì không khớp)
+ok   AC-129 mọi module ssh/js/*.js đều có trong THU_TU, không module nào bị bỏ
+ok   AC-129 mọi module qua node --check
+     Biome ghim: /Users/phuong/jig-lk/C/bin/biome-2.6.4 Version: 2.6.4
+ok   AC-129 thiếu Biome: make check dừng (khác 0) và nói cách cài
+ok   AC-129 một module lệch định dạng (cua-so.js): make check dừng ở bước Biome
+ok   AC-129 một module lỗi cú pháp: make check không xanh
+ok   AC-129 mã hiện tại qua biome format (không lệch định dạng)
+ok   AC-129 tests/ không còn kiểm dạng "…" in C.PAGE_SSH
+GIU 9
+# ket-luan 0

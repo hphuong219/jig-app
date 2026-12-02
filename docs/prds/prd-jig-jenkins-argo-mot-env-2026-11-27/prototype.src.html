@@ -1,0 +1,560 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig: Jenkins and Argo by environment</title><style>
+/*__TOKEN__*/
+/*__THANH_PHAN__*/
+/* ───────── Chuyển động: token theo docs/prds/nghien-cuu-animation-2026-11-25.md §5. Chỉ opacity, translate, scale, rotate, màu. */
+:root{--tg-nhanh:80ms;--tg-vua:140ms;--tg-cham:200ms;--tg-nhay:900ms;--tg-quang:600ms;--em-vao:cubic-bezier(.2,0,0,1);--em-ra:cubic-bezier(.3,0,1,1);--dich:1}
+html[data-dong=giam]{--dich:0}html[data-dong=giam] .quay{animation:none}
+html[data-dong=tat] *,html[data-dong=tat] *::before,html[data-dong=tat] *::after{animation:none!important;transition:none!important}
+/* ───────── Prototype: khung app (như prototype Workspace) ───────── */
+html,body{height:100%}body{overflow:hidden}
+.app{display:grid;grid-template-columns:var(--rong-ray) minmax(0,1fr);height:calc(100vh - 48px)}
+.rail{display:flex;flex-direction:column;align-items:center;gap:var(--k-1);padding:var(--k-3) 0;background:var(--bg);border-right:1px solid var(--line)}
+.ws-o{display:grid;place-items:center;width:32px;height:32px;margin-bottom:var(--k-3);border-radius:var(--r-2);background:var(--ws-1);color:var(--on-ws);font:700 var(--co-nho)/1 var(--font-than)}
+.muc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:48px;min-height:46px;background:none;border:0;border-radius:var(--r-3);color:var(--muted);font:var(--co-nho)/1.1 var(--font-than);cursor:pointer}
+.muc:hover{background:var(--hover);color:var(--ink)}.muc.dang{background:var(--select);color:var(--accent-ink)}
+.muc.dang::before{content:"";position:absolute;left:-2px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--accent)}
+.muc svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.muc .n{position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--on-accent);font:600 var(--co-nho)/16px var(--font-than)}
+.muc.tat{opacity:.55}
+main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.thanh{display:flex;align-items:stretch;min-height:var(--cao-thanh);background:var(--bg);border-bottom:1px solid var(--line)}
+.thanh .ten-cc{align-self:center;padding:0 var(--k-5) 0 var(--k-6);font:600 var(--co-tua)/1 var(--font-than)}
+.thanh .j-tab{border:0}.thanh .phai{display:flex;align-items:center;gap:var(--k-4);margin-left:auto;padding:0 var(--k-5)}
+.view{flex:1;min-height:0;overflow:auto;padding:var(--k-5) var(--k-6) var(--k-6)}
+.view>*+*{margin-top:var(--k-5)}
+h2{margin:0;font:600 var(--co-tua)/1.3 var(--font-than)}h3{margin:0;font:600 var(--co-than)/1.3 var(--font-than)}
+.goi{margin:0;color:var(--muted);font-size:var(--co-phu)}.dem{color:var(--muted);font:var(--co-phu)/1.3 var(--mono)}.nho{color:var(--muted);font-size:var(--co-nho)}
+.m{font-family:var(--mono);font-size:var(--co-phu)}
+.hang{display:flex;align-items:center;gap:var(--k-4);flex-wrap:wrap}.day{flex:1}
+.j-env{margin:calc(var(--k-5) * -1) calc(var(--k-6) * -1) 0;padding-left:var(--k-6)}
+.j-env+*{margin-top:var(--k-5)}
+.j-env{position:relative}.j-env button{position:relative;z-index:1}
+.env-tro{position:absolute;left:0;top:0;width:100px;height:calc(var(--cao-nut) - 6px);border-radius:var(--r-2);background:var(--ink);transform-origin:0 50%;pointer-events:none}
+.j-env button[aria-pressed=true]{background:transparent;border-color:transparent;color:var(--surface)}
+.j-env.prod .env-tro{background:var(--on-nang)}.j-env.prod button[aria-pressed=true]{background:transparent;border-color:transparent;color:var(--nang)}
+.mui{transition:rotate var(--tg-vua) var(--em-vao)}
+.loi-chinh .tua .bieu{position:relative;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:currentColor}.loi-chinh .tua .bieu::before{content:"!";color:var(--surface);font:700 var(--co-nho)/1 var(--font-than)}
+.loi-chinh.ok .tua .bieu::before{content:"✓"}.loi-chinh.vua .tua .bieu::before{content:"…"}
+.bieu .quang{inset:-2px;border-color:currentColor}
+.log .l.trung{animation:trung var(--tg-nhay) linear}@keyframes trung{0%,22%{box-shadow:inset 3px 0 var(--accent),inset 0 0 0 1px var(--accent)}100%{box-shadow:inset 3px 0 transparent,inset 0 0 0 1px transparent}}
+
+/* Dải tóm tắt của thẻ */
+.tom{display:flex;gap:var(--k-2);flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:var(--k-3);height:24px;padding:0 var(--k-4);border-radius:999px;background:var(--code);color:var(--ink);font:500 var(--co-nho)/1 var(--font-than);white-space:nowrap}
+.chip b{font:600 var(--co-phu)/1 var(--mono)}.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.nang{background:var(--nang-soft);color:var(--nang)}.chip.vua{background:var(--vua-soft);color:var(--vua)}.chip.tin{background:var(--accent-soft);color:var(--accent-ink)}
+button.chip{border:0;cursor:pointer}button.chip:hover{outline:1px solid currentColor;outline-offset:-1px}button.chip[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+
+/* Chỉ báo đọc lại */
+.song{display:inline-flex;align-items:center;gap:var(--k-3);color:var(--muted);font-size:var(--co-phu);white-space:nowrap}
+.song.vua-doc .chu{color:var(--ink)}
+.dong-ho{position:relative;flex:none;width:16px;height:16px}.dong-ho svg{position:absolute;inset:0;width:16px;height:16px;rotate:-90deg}
+.dong-ho circle{fill:none;stroke-width:2}.dong-ho .nen{stroke:var(--line)}.dong-ho .con{stroke:var(--faint);stroke-dasharray:37.7;transition:stroke-dashoffset 1s linear}
+.song.dang .dong-ho .con{stroke:var(--accent)}
+.dong-ho .cham{position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--faint)}.song.dang .dong-ho .cham{background:var(--accent)}
+.quang{position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none}
+
+/* Bảng danh sách một env */
+.j-bang.ds td{padding-top:6px;padding-bottom:6px}
+.j-bang th.sx{padding:0}.j-bang th .sx-n{display:inline-flex;align-items:center;gap:var(--k-2);height:30px;padding:0 var(--k-4);background:none;border:0;border-radius:var(--r-1);color:inherit;font:inherit;cursor:pointer}
+.j-bang th .sx-n:hover{color:var(--ink);background:var(--hover)}.j-bang th[aria-sort] .sx-n{color:var(--ink)}
+.mui{display:inline-block;width:10px;color:var(--accent-ink)}
+.j-bang tbody tr{outline-offset:-2px}.j-bang tbody tr:focus{outline:2px solid var(--accent)}
+.j-bang tbody tr.moi td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.kq svg.dau{width:10px;height:10px;margin-right:4px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.kq svg.dau path{stroke-dasharray:16;stroke-dashoffset:0}
+.vua-xong svg.dau path{animation:ve-dau 360ms var(--em-vao) 140ms backwards}@keyframes ve-dau{from{stroke-dashoffset:16}}
+.vua-xong .kq{animation:bat 240ms var(--em-vao) 80ms}@keyframes bat{50%{scale:calc(1 + .14 * var(--dich))}}
+.tien.xong i{background:var(--ok)}.tien.xong.hong i{background:var(--nang)}
+.chip b{display:inline-block}
+.goi-giu{color:var(--accent-ink)}
+.repo{font-weight:600;font-size:var(--co-than);white-space:nowrap}
+.tag-moi{display:inline-block;margin-left:var(--k-3);padding:0 5px;border-radius:4px;background:var(--accent);color:var(--on-accent);font:600 var(--co-nho)/18px var(--font-than);vertical-align:1px}
+.kq-o{display:inline-flex;align-items:center;gap:var(--k-3)}
+.quay{width:12px;height:12px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:quay .9s linear infinite}
+@keyframes quay{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.quay{animation:none}}
+.tien{position:relative;width:120px;height:4px;margin-top:5px;border-radius:2px;background:var(--line);overflow:hidden}.tien i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:2px;transition:width 1s linear,background-color var(--tg-cham)}
+.tien.qua i{background:var(--vua)}
+.luc{white-space:nowrap}.luc small{display:block;color:var(--muted);font:var(--co-nho)/1.3 var(--mono)}
+.ai{display:inline-flex;align-items:center;gap:var(--k-3);white-space:nowrap}
+.av{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;color:var(--on-ws);font:700 var(--co-nho)/1 var(--font-than)}
+.av.may{background:var(--code);color:var(--muted);border:1px solid var(--line-strong)}
+.ban{display:inline-block;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent-ink);font:600 var(--co-nho)/18px var(--font-than)}
+.cuoi td{color:var(--muted)}
+.chan{display:flex;align-items:center;gap:var(--k-4);padding-top:var(--k-3);border-top:1px solid var(--line)}
+
+/* Ma trận so env (như 1.21) */
+.j-bang.mt td{white-space:nowrap}.j-bang.mt tr.lech td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.o-mt{display:flex;align-items:center;gap:var(--k-3)}.o-mt .nho{font-family:var(--mono)}
+
+/* Argo */
+.suc{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cau-hl{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--co-nho)}
+.cm{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cm .d1{display:flex;align-items:center;gap:var(--k-3);min-width:0}
+.sha{flex:none;font:var(--co-phu)/1.3 var(--mono);color:var(--accent-ink);text-decoration:none;white-space:nowrap}.tag-o{font:var(--co-phu)/1.3 var(--mono);white-space:nowrap}
+.app-ten{display:inline-block;margin-top:1px;color:var(--muted);font:var(--co-nho)/1.3 var(--mono);text-decoration:none;white-space:nowrap}.app-ten:hover{color:var(--accent-ink);text-decoration:underline}
+.khong-b td{padding-top:var(--k-4);padding-bottom:var(--k-4);color:var(--muted);font-size:var(--co-phu)}.khong-b b{color:var(--ink);font-weight:600}.sha:hover{text-decoration:underline}
+.cm .td{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--co-phu)}
+.cm .d2{color:var(--muted);font:var(--co-nho)/1.3 var(--mono);white-space:nowrap}
+.cho-doc{display:inline-block;color:var(--faint);font:var(--co-phu)/1.3 var(--mono)}
+.cu-hon{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:1px 6px;border-radius:4px;background:var(--vua-soft);color:var(--vua);font:500 var(--co-nho)/1.4 var(--font-than);white-space:nowrap;text-decoration:none}
+.cu-hon:hover{text-decoration:underline}
+.nut-o{display:flex;gap:var(--k-3);justify-content:flex-end}
+
+/* Ngăn kéo Why? / Logs */
+.man-che{position:fixed;inset:0 0 48px 0;z-index:40;background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.ngan{position:fixed;top:0;right:0;bottom:48px;z-index:41;display:flex;flex-direction:column;width:min(720px,94vw);background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--bong-3);animation:vao var(--tg-cham) var(--em-vao)}
+@keyframes vao{from{translate:calc(16px * var(--dich)) 0;opacity:0}}
+.man-che{animation:mo-ra var(--tg-vua) linear}@keyframes mo-ra{from{opacity:0}}
+.ngan-dau{display:flex;flex-direction:column;gap:var(--k-3);padding:var(--k-5) var(--k-6) var(--k-4);border-bottom:1px solid var(--line)}
+.ngan-dau .hang{flex-wrap:nowrap}.ngan-dau h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:var(--co-than)}
+.ngan-than{flex:1;min-height:0;overflow:auto;padding:var(--k-5) var(--k-6) var(--k-6);display:flex;flex-direction:column;gap:var(--k-6)}
+.env-o{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--ink);color:var(--surface);font:600 var(--co-nho)/1.4 var(--mono)}
+.loi-chinh{display:flex;flex-direction:column;gap:var(--k-3);padding:var(--k-5);border-radius:var(--r-3);background:var(--nang-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--nang) 35%,transparent)}
+.loi-chinh .tua{display:flex;align-items:center;gap:var(--k-3);color:var(--nang);font:600 var(--co-nho)/1 var(--font-than);letter-spacing:.04em;text-transform:uppercase}
+.loi-chinh p{margin:0;font-size:var(--co-than);line-height:1.5}.loi-chinh code{padding:1px 5px;border-radius:4px;background:var(--surface);font:var(--co-phu)/1.4 var(--mono);color:var(--nang)}
+.loi-chinh.ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}.loi-chinh.ok .tua{color:var(--ok)}
+.loi-chinh.vua{background:var(--vua-soft);border-color:color-mix(in srgb,var(--vua) 35%,transparent)}.loi-chinh.vua .tua{color:var(--vua)}
+.phan{display:flex;flex-direction:column;gap:var(--k-4)}.phan-dau{display:flex;align-items:baseline;gap:var(--k-4)}
+.phan-dau .so{margin-left:auto}
+.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--k-2) var(--k-5);font-size:var(--co-phu)}.kv dt{color:var(--muted)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.ds-r{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden}
+.ds-r>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--k-2) var(--k-4);align-items:start;padding:var(--k-4) var(--k-5);border-top:1px solid var(--line);font-size:var(--co-phu)}
+.ds-r>div:first-child{border-top:0}.ds-r .loai{color:var(--muted);font:var(--co-nho)/1.6 var(--mono)}.ds-r .ten{font-family:var(--mono);overflow-wrap:anywhere}.ds-r .cau{grid-column:2/4;color:var(--muted)}
+.ds-r .lan{font:600 var(--co-nho)/1.6 var(--mono);color:var(--nang)}
+.thanh-log{display:flex;align-items:center;gap:var(--k-3);flex-wrap:wrap}
+.thanh-log select.j-o{width:auto;min-width:150px}.thanh-log .j-o.tim{width:170px;height:28px;font-size:var(--co-phu)}
+.thanh-log .j-nut{height:28px;padding:0 var(--k-4);font-size:var(--co-phu)}
+.log{margin:0;max-height:420px;overflow:auto;padding:var(--k-3) 0;border-radius:var(--r-3);background:var(--code);font:var(--co-phu)/1.6 var(--mono);color:var(--ink);counter-reset:l}
+.log .l{display:grid;grid-template-columns:44px 92px minmax(0,1fr);padding:0 var(--k-5) 0 0;white-space:pre}
+.log.boc .l{white-space:pre-wrap;overflow-wrap:anywhere}
+.log .l>span:first-child{padding-right:var(--k-4);text-align:right;color:var(--faint);user-select:none}.log .t{color:var(--muted)}
+.log .l.err{background:var(--nang-soft)}.log .l.err .c{color:var(--nang)}.log .l.warn{background:var(--vua-soft)}.log .l.warn .c{color:var(--vua)}
+.log .l.mo{opacity:.35}
+.an-di{padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent-ink);font-size:var(--co-nho)}
+.log-chan{display:flex;gap:var(--k-4);color:var(--muted);font-size:var(--co-nho)}
+.hd-ds>div.hd-dong{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--k-5)}
+.hd-ly{margin-top:var(--k-3)}
+.hd-dong b{display:block;font-size:var(--co-than);font-weight:600}.hd-dong p{margin:2px 0 0}.hd-dong .j-nut{min-width:150px}
+.hd-hoi{display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-5);border:1px solid var(--line-strong);border-radius:var(--r-3);background:var(--surface-2)}
+.hd-hoi h4{margin:0;font:600 var(--co-than)/1.3 var(--font-than)}.hd-hoi .ke{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:var(--k-3);font-size:var(--co-phu)}
+.hd-hoi code,.buoc code{padding:0 4px;border-radius:4px;background:var(--code);font:var(--co-nho)/1.5 var(--mono);overflow-wrap:anywhere}
+.hd-hoi .nhap{display:flex;gap:var(--k-4);align-items:flex-end;flex-wrap:wrap}.hd-hoi label{display:flex;flex-direction:column;gap:var(--k-2);color:var(--muted);font-size:var(--co-nho)}.hd-hoi label .j-o{width:180px}
+.chon-pod{display:flex;flex-direction:column;gap:var(--k-2);font:var(--co-phu)/1.4 var(--mono)}.chon-pod label{flex-direction:row;align-items:center;gap:var(--k-3);color:var(--ink);font:inherit}
+.buoc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--k-3)}
+.buoc li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:var(--k-3);align-items:start;font-size:var(--co-phu)}.buoc li.cho{color:var(--faint)}.buoc li .tg{color:var(--muted);font:var(--co-nho)/1.6 var(--mono)}
+.buoc .tt{display:grid;place-items:center;width:18px;height:18px}.buoc .tt .quay{width:12px;height:12px}.buoc .tt svg{width:14px;height:14px;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.buoc .tt svg path{stroke-dasharray:16;animation:ve-dau 300ms var(--em-vao) backwards}.buoc li.ok .tt{color:var(--ok)}.buoc li.vua .tt{color:var(--vua)}.buoc li.cho .tt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line-strong)}
+.nut-nho{height:26px!important;padding:0 var(--k-3)!important;font-size:var(--co-nho)!important}
+.ngan-chan{display:flex;align-items:center;gap:var(--k-4);padding:var(--k-4) var(--k-6);border-top:1px solid var(--line);background:var(--surface-2)}
+
+/* Hộp và thông báo nổi */
+.hop-che{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.hop{display:flex;flex-direction:column;gap:var(--k-5);width:min(620px,92vw);max-height:80vh;padding:var(--k-6);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-4);box-shadow:var(--bong-3)}
+.hop pre{margin:0;flex:1;min-height:0;overflow:auto;padding:var(--k-5);border-radius:var(--r-3);background:var(--code);font:var(--co-phu)/1.55 var(--mono);white-space:pre-wrap}
+.toast-ds{position:fixed;top:var(--k-6);right:var(--k-6);z-index:70;display:flex;flex-direction:column;gap:var(--k-4);width:340px}
+.toast{position:relative;display:flex;gap:var(--k-4);align-items:flex-start;padding:var(--k-5);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-4);box-shadow:var(--bong-3);overflow:hidden;animation:vao var(--tg-cham) var(--em-vao)}
+.toast .het{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);transform-origin:0 50%;animation:het 6s linear forwards}.toast:hover .het{animation-play-state:paused}
+.toast.ok .het{background:var(--ok)}.toast.hong .het{background:var(--nang)}.toast.ok .ic{background:var(--ok);color:var(--on-ok)}.toast.hong .ic{background:var(--nang);color:var(--on-nang)}
+@keyframes het{to{scale:0 1}}
+.toast .ic{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:var(--r-3);background:var(--ws-1);color:var(--on-ws);font:700 var(--co-nho)/1 var(--font-than)}
+.toast b{display:block;font-size:var(--co-than)}.toast span{color:var(--muted);font-size:var(--co-phu)}
+
+/* Thanh điều khiển của prototype, không thuộc Jig */
+.dk{position:fixed;left:0;right:0;bottom:0;z-index:80;display:flex;align-items:center;gap:var(--k-4);height:48px;padding:0 var(--k-5);background:var(--ink);color:var(--surface);font-size:var(--co-phu);overflow-x:auto}
+.dk b{white-space:nowrap}.dk .goi{color:var(--faint);white-space:nowrap}.dk .j-nut{height:30px;background:transparent;border-color:var(--muted);color:var(--surface);font-size:var(--co-phu)}
+.dk .j-nut:hover{background:color-mix(in srgb,var(--surface) 14%,transparent)}.dk .j-nut[aria-pressed=true]{background:var(--surface);color:var(--ink);border-color:var(--surface)}
+.dk .sep{width:1px;height:24px;background:var(--muted);flex:none}.dk .j-seg{flex-wrap:nowrap;flex:none}.dk .j-seg button{height:30px;padding:0 var(--k-4);font-size:var(--co-phu)}
+/* Nhãn FR khi bật «Show FR» */
+body.fr [data-fr]{position:relative}
+body.fr [data-fr]::after{content:attr(data-fr);position:absolute;top:-8px;right:-6px;z-index:5;padding:1px 5px;border-radius:4px;background:var(--ws-4);color:var(--on-ws);font:600 11px/1.3 var(--mono);white-space:nowrap;pointer-events:none}
+body.fr th[data-fr]::after{top:-4px;right:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style></head><body>
+<div class="app"><nav class="rail" id="rail" aria-label="Tools"></nav><main id="main"></main></div>
+<div class="sr" id="sr" role="status" aria-live="polite"></div>
+<div class="dk" id="dk"></div>
+<script>
+const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
+const el=(t,x,c,a)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;if(a)for(const k in a)n.setAttribute(k,a[k]);return n};
+const nut=(t,c,f,a)=>{const b=el('button',t,'j-nut j-nut--'+c,a);b.type='button';if(f)b.onclick=f;return b};
+const MIN=60e3,H=60*MIN,D=24*H,T0=Date.now();
+// Chuyển động: một hàm cho cả prototype. Off: không chạy; Reduced: bỏ dời và phóng, giữ màu và độ mờ (WCAG 2.3.3).
+const heDieuHanhGiam=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cheDo=()=>S.dong==='auto'?(heDieuHanhGiam()?'giam':'day'):S.dong;
+const datCheDo=()=>{const m=cheDo();if(m==='day')delete document.documentElement.dataset.dong;else document.documentElement.dataset.dong=m};
+const EM='cubic-bezier(.2,0,0,1)';
+const dong=(el,kf,o)=>{const m=cheDo();if(!el||!el.animate||m==='tat')return null;if(m==='giam'){kf=kf.map(k=>{const x={...k};delete x.translate;delete x.scale;delete x.rotate;return x});if(kf.every(k=>!Object.keys(k).some(z=>!['offset','easing','composite'].includes(z))))return null}return el.animate(kf,{easing:EM,...o})};
+const mau=t=>getComputedStyle(document.documentElement).getPropertyValue(t).trim();
+const quang=(goc,lan,mauVien)=>{const q=el('span',null,'quang');if(mauVien)q.style.borderColor=mauVien;goc.append(q);const a=dong(q,[{opacity:.7,scale:1},{opacity:0,scale:2.2}],{duration:600,iterations:lan,easing:'cubic-bezier(0,0,.2,1)'});setTimeout(()=>q.remove(),600*lan+50);return a};
+// FLIP: nhớ vị trí theo repo, vẽ lại, rồi trượt từ chỗ cũ về chỗ mới (dời trên từng ô: WebKit không dời được <tr>)
+const viTri=()=>{const m=new Map();$$('tbody tr[data-repo]').forEach(t=>m.set(t.dataset.repo,t.getBoundingClientRect().top));return m};
+const flip=cu=>{if(!cu)return;const ds=[];$$('tbody tr[data-repo]').forEach(t=>{const a=cu.get(t.dataset.repo);if(a==null)return;const d=a-t.getBoundingClientRect().top;if(Math.abs(d)>=1)ds.push([t,d])});
+  // Vài hàng đổi chỗ (build xong, hàng mới chèn, lọc): trượt để mắt theo được. Cả bảng xáo (đổi cột xếp): trượt chồng nhau chỉ rối, nên hiện lần lượt.
+  if(ds.length>4){hienDan($$('tbody tr[data-repo]'),14,140);return}
+  ds.forEach(([t,d])=>[...t.children].forEach(c=>{c.style.background='var(--surface)';const a=dong(c,[{translate:'0 '+d+'px'},{translate:'0 0'}],{duration:260});const xong=()=>{c.style.background=''};a?a.onfinish=xong:xong()}))};
+const hienDan=(ds,buoc,tran)=>ds.forEach((n,i)=>dong(n,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:180,delay:Math.min(i*buoc,tran),fill:'backwards'}));
+const now=()=>Date.now();
+// ───────── Thời gian
+const rel=ms=>{const s=Math.max(0,Math.round((now()-ms)/1000));if(s<45)return 'just now';const m=Math.round(s/60);if(m<60)return m+' min ago';const h=Math.floor(m/60),mm=m%60;if(h<3)return h+' h'+(mm?' '+mm+' min':'')+' ago';if(h<24)return h+' h ago';return new Date(ms).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+const abs=ms=>new Date(ms).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const dur=ms=>{const s=Math.round(ms/1000);if(s<60)return s+' s';const m=Math.floor(s/60),r=s%60;if(m<60)return m+' min'+(r?' '+String(r).padStart(2,'0')+' s':'');return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const hex=n=>{let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[Math.floor(Math.random()*16)];return s};
+
+// ───────── Dữ liệu giả (12 service thật của ClassForMe, số liệu bịa)
+const REPOS=['bff-marketplace','bff-portal','conversation','file-asset','governance-trust','identity-account','int-data-sync','notification','order-fulfilment','storefront-catalog','admin-console-web','marketplace-web'];
+const ENVS=['SIT','PT','UAT','PREPROD','PROD'];
+const ME='phuong';
+const NGUOI={phuong:{ten:'phuong',mau:1},'minh.dv':{ten:'minh.dv',mau:5},'huyen.nt':{ten:'huyen.nt',mau:6},'an.tq':{ten:'an.tq',mau:4},scm:{ten:'Git push',may:1},timer:{ten:'timer',may:1},upstream:{ten:'upstream',may:1}};
+const rc=(d,n)=>'rc-2026'+d+'.'+n;
+const B=(so,kq,tag,phut,len,ai,uoc)=>({so,kq,tag,bat:T0-phut*MIN,len:len*1000,ai,uoc:(uoc||len)*1000});
+const JK={
+ SIT:{
+  'identity-account':{...B(214,'BUILDING','5c1e9a07',3.1,0,ME,212),tu_jig:1},
+  'order-fulfilment':{...B(388,'BUILDING','a90b33fe',1.2,0,ME,124),tu_jig:1},
+  'bff-portal':B(512,'SUCCESS','3d7f20c1',12,312,ME),
+  'storefront-catalog':B(167,'FAILURE','3f9a2c1e',18,160,'minh.dv'),
+  'notification':B(95,'SUCCESS','e41c0b9a',47,251,'scm'),
+  'marketplace-web':B(129,'SUCCESS','7b2d91ce',80,402,'huyen.nt'),
+  'admin-console-web':B(88,'SUCCESS','c0de4411',190,377,ME),
+  'bff-marketplace':B(431,'UNSTABLE','19aa0f3e',300,298,'timer'),
+  'conversation':B(57,'SUCCESS','2f6b8d10',22*60,233,'minh.dv'),
+  'file-asset':B(73,'SUCCESS','8e0c71aa',2*24*60+190,201,'an.tq'),
+  'governance-trust':B(41,'ABORTED','0b3c9d52',30*60+95,64,'huyen.nt'),
+  'int-data-sync':B(66,'SUCCESS','d4a5e620',3*24*60+30,188,'scm')},
+ PT:{'bff-portal':B(208,'SUCCESS','3d7f20c1',95,301,ME),'identity-account':B(91,'SUCCESS','1a2b3c4d',26*60,244,ME),'order-fulfilment':B(140,'SUCCESS','77e1c2a0',27*60,190,ME),'storefront-catalog':B(60,'SUCCESS','6d0e9b31',2*24*60,170,'minh.dv'),'notification':B(33,'SUCCESS','e41c0b9a',40*60,240,'scm'),'marketplace-web':B(49,'FAILURE','7b2d91ce',70,388,'huyen.nt'),'bff-marketplace':B(150,'SUCCESS','19aa0f3e',4*60,280,'timer'),'conversation':B(22,'SUCCESS','2f6b8d10',3*24*60,230,'minh.dv')},
+ UAT:{'bff-portal':{...B(806,'BUILDING',rc('1127',3),0.6,0,ME,96),tu_jig:1},'order-fulfilment':B(806,'SUCCESS',rc('1126',2),26*60,214,'huyen.nt'),'identity-account':B(77,'SUCCESS',rc('1125',1),2*24*60,256,ME),'storefront-catalog':B(41,'SUCCESS',rc('1124',4),3*24*60,173,'minh.dv'),'notification':B(28,'FAILURE',rc('1127',1),35,95,'an.tq'),'marketplace-web':B(52,'SUCCESS',rc('1126',1),20*60,410,'huyen.nt'),'admin-console-web':B(31,'SUCCESS',rc('1125',2),2*24*60+60,390,ME),'conversation':B(19,'SUCCESS',rc('1120',1),7*24*60,220,'minh.dv')},
+ PREPROD:{'bff-portal':B(44,'SUCCESS',rc('1120',2),6*24*60,320,ME),'order-fulfilment':B(39,'SUCCESS',rc('1119',1),7*24*60,210,ME),'identity-account':B(22,'SUCCESS',rc('1118',3),8*24*60,250,ME)},
+ PROD:{'bff-portal':B(17,'SUCCESS',rc('1112',1),14*24*60,330,ME),'identity-account':B(9,'SUCCESS',rc('1110',2),16*24*60,262,ME)}};
+const CHO=[{repo:'order-fulfilment',so:806,env:'UAT',tag:rc('1126',2),ai:'huyen.nt',cho:2*H+5*MIN},{repo:'bff-portal',so:44,env:'PREPROD',tag:rc('1120',2),ai:ME,cho:20*MIN}];
+// Commit của service theo tag (như GitLab trả)
+const COMMIT={'5c1e9a07':['feat(auth): refresh token rotation','phuong'],'a90b33fe':['fix(order): idempotent taoDon retry','minh.dv'],'3d7f20c1':['chore: bump graphql schema 3.4.6','phuong'],'3f9a2c1e':['feat(catalog): move DB creds to secret','minh.dv'],'e41c0b9a':['fix(noti): template for EN1','an.tq'],'7b2d91ce':['feat(web): store page filters','huyen.nt'],'2f6b8d10':['fix(conv): close stream on timeout','minh.dv'],'8e0c71aa':['chore: s3 multipart threshold','an.tq'],'91f0aa21':['feat(web): checkout summary','huyen.nt'],'0b3c9d52':['feat(trust): rating moderation','huyen.nt'],'d4a5e620':['fix(sync): ACN offset commit','phuong'],'19aa0f3e':['perf(bff): dataloader for listings','minh.dv'],'c0de4411':['feat(admin): promotion list','phuong'],'4be8f1d2':['fix(file): presign TTL','an.tq']};
+const MSG={'bff-marketplace':['perf(bff): dataloader for listings','minh.dv'],'bff-portal':['chore: bump graphql schema 3.4.6','phuong'],'conversation':['fix(conv): close stream on timeout','minh.dv'],'file-asset':['fix(file): presign TTL','an.tq'],'governance-trust':['feat(trust): rating moderation queue','huyen.nt'],'identity-account':['feat(auth): refresh token rotation','phuong'],'int-data-sync':['fix(sync): ACN offset commit','phuong'],'notification':['fix(noti): template for EN1','an.tq'],'order-fulfilment':['fix(order): hold seat for 10 minutes','minh.dv'],'storefront-catalog':['feat(catalog): move DB creds to secret','minh.dv'],'admin-console-web':['feat(admin): promotion list','phuong'],'marketplace-web':['feat(web): checkout summary','huyen.nt']};
+const bam=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return(h>>>0).toString(16).padStart(8,'0').slice(0,8)};
+const commitCua=(repo,tag)=>{const sha=/^[0-9a-f]{8,40}$/.test(tag)?tag.slice(0,8):bam(repo+tag);const [m,ai]=COMMIT[sha]||MSG[repo]||['update '+repo,'—'];return{sha,m,ai,tuTag:!/^[0-9a-f]{8,40}$/.test(tag)}};
+// Argo theo env
+const AG=(o)=>({sync:'Synced',health:'Healthy',msg:'',pods:2,restarts:0,...o});
+const ARGO={
+ SIT:{
+  'storefront-catalog':AG({health:'Degraded',msg:'Deployment does not have minimum availability.',tag:'3f9a2c1e',rev:'9f8e7d6c',revMsg:'bump storefront-catalog to 3f9a2c1e',revAi:'jenkins-bot',dep:14,restarts:7,kieu:'crash'}),
+  'identity-account':AG({health:'Progressing',msg:'Waiting for rollout to finish: 1 of 2 updated replicas are available.',tag:'1a2b3c4d',rev:'4c3b2a19',revMsg:'bump identity-account to 1a2b3c4d',revAi:'jenkins-bot',dep:2,kieu:'roll'}),
+  'file-asset':AG({health:'Degraded',msg:'Back-off pulling image "registry/cfm/file-asset:4be8f1d2"',tag:'4be8f1d2',rev:'aa01f3c2',revMsg:'bump file-asset to 4be8f1d2',revAi:'an.tq',dep:41,kieu:'pull',noTag:1}),
+  'notification':AG({sync:'OutOfSync',tag:'e41c0b9a',rev:'6e5d4c3b',revMsg:'notification: raise memory limit to 512Mi',revAi:'an.tq',dep:3*60}),
+  'marketplace-web':AG({tag:'91f0aa21',rev:'5a4b3c2d',revMsg:'bump marketplace-web to 91f0aa21',revAi:'jenkins-bot',dep:26*60,behind:1}),
+  'bff-portal':AG({tag:'3d7f20c1',rev:'2b1a0f9e',revMsg:'bump bff-portal to 3d7f20c1',revAi:'jenkins-bot',dep:9}),
+  'bff-marketplace':AG({tag:'19aa0f3e',rev:'1f2e3d4c',revMsg:'bump bff-marketplace to 19aa0f3e',revAi:'jenkins-bot',dep:4*60+50}),
+  'order-fulfilment':AG({tag:'77e1c2a0',rev:'0e9d8c7b',revMsg:'bump order-fulfilment to 77e1c2a0',revAi:'jenkins-bot',dep:27*60,behind:1}),
+  'conversation':AG({tag:'2f6b8d10',rev:'3c2b1a09',revMsg:'bump conversation to 2f6b8d10',revAi:'jenkins-bot',dep:22*60-3}),
+  'admin-console-web':AG({tag:'c0de4411',rev:'7d6c5b4a',revMsg:'bump admin-console-web to c0de4411',revAi:'jenkins-bot',dep:185}),
+  'governance-trust':AG({tag:'8c7b6a50',rev:'8e7d6c5b',revMsg:'bump governance-trust to 8c7b6a50',revAi:'jenkins-bot',dep:5*24*60}),
+  'int-data-sync':AG({tag:'d4a5e620',rev:'9a8b7c6d',revMsg:'bump int-data-sync to d4a5e620',revAi:'jenkins-bot',dep:3*24*60+20})},
+ PT:{}, UAT:{}, PREPROD:{}};
+REPOS.forEach((r,i)=>{['PT','UAT','PREPROD'].forEach(e=>{const j=JK[e][r];if(!j&&e!=='PT')return;ARGO[e][r]=AG({tag:j?j.tag:'6d0e9b31',rev:hex(8),revMsg:'bump '+r+' to '+(j?j.tag:'6d0e9b31'),revAi:'jenkins-bot',dep:(j?(T0-j.bat)/MIN+6:3*24*60)})})});
+ARGO.UAT['notification']=AG({health:'Degraded',msg:'Readiness probe failed: HTTP probe failed with statuscode: 503',tag:rc('1126',4),rev:'c1d2e3f4',revMsg:'bump notification to rc-20261126.4',revAi:'jenkins-bot',dep:30,restarts:0,kieu:'probe'});
+const SEC_RE=/((?:PASSWORD|SECRET|TOKEN)=)(\S+)|(postgres:\/\/[^:\s]+:)([^@\s]+)(@)|(glpat-[A-Za-z0-9_-]{6,})|(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g;
+
+// ───────── Trạng thái
+const S={dong:'auto',vuaXong:new Map(),vuaMoi:new Set(),vuaKhoe:'',cmVua:new Set(),chuyen:false,flipCu:null,giuThuTu:null,trongBang:false,chipCu:{},troCu:null,cc:'jenkins',env:'SIT',jkXem:'ds',jkSx:{k:'bat',c:-1},cuaToi:false,agXem:'ds',agSx:{k:'repo',c:1},agLoc:'',hongTiep:false,khongQuyen:false,fr:false,theme:'',doc:T0,docSau:15,ngan:null};
+const nho=()=>{try{sessionStorage.setItem('jig-proto-sx',JSON.stringify({jk:S.jkSx,ag:S.agSx,jkXem:S.jkXem,agXem:S.agXem}))}catch(e){}};
+try{const k=JSON.parse(sessionStorage.getItem('jig-proto-sx')||'null');if(k){S.jkSx=k.jk||S.jkSx;S.agSx=k.ag||S.agSx;S.jkXem=k.jkXem||'ds';S.agXem=k.agXem||'ds'}}catch(e){}
+const noi=t=>{const s=$('#sr');s.textContent='';setTimeout(()=>{s.textContent=t},60)};
+const toast=(tua,chu,kieu)=>{let ds=$('.toast-ds');if(!ds){ds=el('div',null,'toast-ds');document.body.append(ds)}const n=el('div',null,'toast'+(kieu?' '+kieu:''),{role:'status'});const i=el('div',kieu==='ok'?'✓':kieu==='hong'?'✕':'J','ic');const t=el('div');t.append(el('b',tua),el('span',chu));const h=el('span',null,'het');n.append(i,t,h);ds.prepend(n);[...ds.children].slice(3).forEach(x=>x.remove());
+  const bo=()=>{if(!n.isConnected)return;const a=dong(n,[{opacity:1},{opacity:0}],{duration:120});a?a.onfinish=()=>n.remove():n.remove()};h.addEventListener('animationend',bo);if(cheDo()==='tat')setTimeout(bo,6000)};
+
+// ───────── Khung app
+const CC={cho:['Waiting','M7 3h10M7 21h10M8 3v4l4 5 4-5V3M8 21v-4l4-5 4 5v4'],jenkins:['Jenkins','M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3'],git:['Git','M6 8v8M18 11c0 4-6 3.5-9.6 5.8M6 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],argo:['Argo','M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4.5V9h4.5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 19.5V15h-4.5'],secret:['Secrets','M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16'],ssh:['SSH','m4 6 6 6-6 6M12 19h8'],api:['API','M8 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3']};
+const veRail=()=>{const r=$('#rail');r.replaceChildren(el('div','CF','ws-o',{title:'Workspace CFM'}));Object.entries(CC).forEach(([k,[t,d]])=>{const b=el('button',null,'muc'+(S.cc===k?' dang':'')+(['jenkins','argo'].includes(k)?'':' tat'),{'aria-label':t,'aria-current':S.cc===k?'page':'false'});b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>';b.append(el('span',t));if(k==='cho'){b.append(el('span','2','n'))}b.onclick=()=>{if(k==='jenkins'||k==='argo'){S.cc=k;ve()}else toast(t,'Not part of this prototype. Only Jenkins and Argo change.')};r.append(b)})};
+
+const thanhEnv=()=>{const b=el('div',null,'j-env'+(S.env==='PROD'?' prod':''),{role:'group','aria-label':'Environment','data-fr':'FR-159 · FR-163'});b.append(el('span',null,'env-tro',{'aria-hidden':'true'}),el('span','Environment','j-env-nhan'));ENVS.forEach(e=>{const n=el('button',e,null,{'aria-pressed':String(S.env===e)});n.type='button';n.onclick=()=>{if(S.env===e)return;S.env=e;S.chuyen=true;if(S.cc==='jenkins')S.jkXem='ds';else S.agXem='ds';nho();ve();noi('Environment '+e)};b.append(n)});
+  const bao=el('span',S.env==='PROD'?'You are working on PRODUCTION':(S.jkXem==='mt'&&S.cc==='jenkins')||(S.agXem==='mt'&&S.cc==='argo')?'Comparing all environments':'','j-env-bao',{role:'status'});b.append(bao);return b};
+
+// ───────── JENKINS
+const tatCa=()=>REPOS.map(r=>({repo:r,b:JK[S.env][r]||null}));
+const nguoi=k=>NGUOI[k]||{ten:k,mau:7};
+const veAi=k=>{const p=nguoi(k),s=el('span',null,'ai');const a=el('span',p.may?(k==='timer'?'⏱':k==='scm'?'⎇':'↳'):p.ten.slice(0,2).toUpperCase(),'av'+(p.may?' may':''));if(!p.may)a.style.background='var(--ws-'+p.mau+')';s.append(a,el('span',p.ten));if(k===ME)s.append(el('span','you','ban'));return s};
+const kqNhan=(b,vua)=>{const s=el('span',null,'kq-o');const k=el('span',null,'kq '+b.kq);if(vua&&(b.kq==='SUCCESS'||b.kq==='FAILURE')){k.innerHTML='<svg class="dau" viewBox="0 0 12 12" aria-hidden="true"><path d="'+(b.kq==='SUCCESS'?'M2.5 6.5l2.3 2.3 4.7-5':'M3 3l6 6M9 3l-6 6')+'"/></svg>'}k.append(b.kq);s.append(k);return s};
+const conLai=b=>Math.round((b.uoc-(now()-b.bat))/1000);
+const sxJk=(a,b)=>{const k=S.jkSx.k,c=S.jkSx.c;if(!a.b||!b.b)return !a.b&&!b.b?a.repo.localeCompare(b.repo):!a.b?1:-1;
+  if(k==='bat'){const ra=a.b.kq==='BUILDING',rb=b.b.kq==='BUILDING';if(ra!==rb)return ra?-1:1;return c*(a.b.bat-b.b.bat)}
+  if(k==='len'){const la=a.b.kq==='BUILDING'?now()-a.b.bat:a.b.len,lb=b.b.kq==='BUILDING'?now()-b.b.bat:b.b.len;return c*(la-lb)}
+  return c*a.repo.localeCompare(b.repo)};
+
+const veJenkins=v=>{
+  // Builds awaiting approval: giữ như 1.21, không lọc theo env (§9 câu 1)
+  const cho=el('section',null,'j-the',{'aria-label':'Builds awaiting approval'});const h=el('div',null,'hang');h.append(el('h2','Builds awaiting approval'),el('span',CHO.length+' waiting · all environments','dem',{'data-fr':'§9.1: not filtered'}));h.append(el('span',null,'day'),nut('Refresh','phu',()=>toast('Refresh','Reads approvals again (unchanged from 1.21).')));cho.append(h);
+  const tb=el('table','', 'j-bang');tb.innerHTML='<thead><tr><th>Repo</th><th>Env</th><th>Tag</th><th>By</th><th>Waiting</th><th>Gate</th><th></th></tr></thead>';const bd=el('tbody');CHO.forEach(c=>{const t=el('tr');t.append(el('td',c.repo,'repo'),el('td',c.env,'m'),el('td',c.tag,'m'));const a=el('td');a.append(veAi(c.ai));t.append(a,el('td',dur(c.cho).replace(/ \d+ s$/,''),'m'));const g=el('td');g.append(el('span','passed','kq ok'));t.append(g);const n=el('td',null,'cot-nut');n.append(nut('Approve','chinh',()=>toast('Approve','Unchanged from 1.21: env name and confirmation code.')),' ',nut('Reject','phu'));t.append(n);bd.append(t)});tb.append(bd);cho.append(tb);v.append(cho);
+  S.jkXem==='mt'?veMaTran(v):veDs(v)};
+const veDs=v=>{
+  const the=el('section',null,'j-the',{'aria-label':'Latest builds on '+S.env});
+  const rows=tatCa(),co=rows.filter(x=>x.b),chay=co.filter(x=>x.b.kq==='BUILDING'),hong=co.filter(x=>['FAILURE','ABORTED','UNSTABLE'].includes(x.b.kq)),ok=co.filter(x=>x.b.kq==='SUCCESS'),cua=co.filter(x=>x.b.ai===ME);
+  const h=el('div',null,'hang');h.append(el('h2','Latest builds'),el('span',S.env,'env-o'));
+  const tom=el('div',null,'tom');[[chay.length,'running','tin'],[hong.length,'not passed','nang'],[ok.length,'succeeded','ok']].forEach(([n,t,c])=>{const x=el('span',null,'chip'+(n?' '+c:''),{'data-chip':'jk-'+t});x.append(el('b',String(n)),t);tom.append(x)});h.append(tom,el('span',null,'day'));
+  const song=el('span',null,'song'+(chay.length?' dang':''),{id:'song','data-fr':'FR-161'});const dh=el('span',null,'dong-ho',{'aria-hidden':'true'});dh.innerHTML='<svg viewBox="0 0 16 16"><circle class="nen" cx="8" cy="8" r="6"/><circle class="con" cx="8" cy="8" r="6"/></svg>';dh.append(el('span',null,'cham'));song.append(dh,el('span','','chu'));h.append(song);
+  const me=nut('Triggered by me','phu',()=>{S.cuaToi=!S.cuaToi;S.flipCu=viTri();ve()},{'aria-pressed':String(S.cuaToi),'data-fr':'FR-161'});me.prepend(el('span',String(cua.length),'dem'));
+  h.append(me,nut('Compare environments','phu',()=>{S.jkXem='mt';S.chuyen=true;nho();ve()},{'data-fr':'FR-162'}));const rf=nut('','phu',()=>docLai(true),{'aria-label':'Refresh','title':'Refresh (⌘R)'});rf.classList.add('j-nut--icon','j-ic','j-ic--moi');h.append(rf);the.append(h);
+  if(S.env==='PROD')the.append(el('div','Read only here. Builds of PROD come from Jenkins PROD; approving needs your PROD session.','j-bao j-bao--nang'));
+  const wrap=el('div',null,'',{style:'overflow-x:auto'}),tb=el('table',null,'j-bang ds',{id:'jk-bang'});
+  const cot=[['repo','Repo',1],['kq','Result'],['so','Build'],['tag','Tag'],['bat','Started',1,'FR-160'],['len','Duration',1,'FR-160'],['ai','By',0,'FR-160'],['','']];
+  const tr=el('tr');cot.forEach(([k,t,sx,fr])=>{const th=el('th',sx?null:t,sx?'sx':'');if(fr)th.dataset.fr=fr;if(sx){const b=el('button',null,'sx-n');b.type='button';b.append(t,el('span',S.jkSx.k===k?'↓':'', 'mui',{'aria-hidden':'true',style:S.jkSx.k===k&&S.jkSx.c>0?'rotate:180deg':''}));b.onclick=()=>{S.flipCu=viTri();S.jkSx=S.jkSx.k===k?{k,c:-S.jkSx.c}:{k,c:k==='repo'?1:-1};nho();ve()};th.append(b);if(S.jkSx.k===k)th.setAttribute('aria-sort',S.jkSx.c<0?'descending':'ascending')}tr.append(th)});
+  const th=el('thead');th.append(tr);tb.append(th);const bd=el('tbody');
+  const khong=rows.filter(x=>!x.b).map(x=>x.repo);
+  const thuTu=S.giuThuTu?(a,b)=>{const ia=S.giuThuTu.indexOf(a.repo),ib=S.giuThuTu.indexOf(b.repo);return(ia<0?-1:ia)-(ib<0?-1:ib)}:sxJk;
+  rows.filter(x=>x.b&&(!S.cuaToi||x.b.ai===ME)).sort(thuTu).forEach((x,i)=>{const b=x.b,t=el('tr',null,'',{tabindex:i?'-1':'0','data-repo':x.repo});
+    const moi=now()-b.bat<30*MIN;if(moi)t.classList.add('moi');const vx=S.vuaXong.get(S.env+x.repo);if(vx)t.classList.add('vua-xong');
+    const r=el('td',null,'');r.append(el('span',x.repo,'repo'));if(moi)r.append(el('span','new','tag-moi',{title:'Started in the last 30 minutes'}));t.append(r);
+    const k=el('td');k.append(kqNhan(b,!!vx));t.append(k);
+    const s=el('td');const a=el('a','#'+b.so,'m',{href:'#',title:'Open in Jenkins'});a.onclick=e=>{e.preventDefault();toast('Jenkins',x.repo+' #'+b.so+' opens in your browser.')};s.append(a);t.append(s);
+    t.append(el('td',b.tag,'m'));
+    const l=el('td',null,'luc',{title:abs(b.bat),'data-bat':String(b.bat),'data-chay':b.kq==='BUILDING'?'1':''});l.append(el('span',b.kq==='BUILDING'?'running '+dur(now()-b.bat).replace(/ \d+ s$/,''):rel(b.bat)),el('small',new Date(b.bat).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})));t.append(l);
+    const d=el('td');if(b.kq==='BUILDING'){d.dataset.bat=b.bat;d.dataset.uoc=b.uoc;const left=conLai(b),p=Math.min(100,Math.round((now()-b.bat)/b.uoc*100));d.append(el('span',left>0?'~'+dur(left*1000).replace(/ \d+ s$/,'')+' left':'finishing…','nho'));const g=el('div',null,'tien'+(left<=0?' qua':''),{role:'progressbar','aria-valuenow':String(p),'aria-valuemin':'0','aria-valuemax':'100','aria-label':'Estimated progress'});const i2=el('i');i2.style.width=p+'%';g.append(i2);d.append(g)}else{d.append(el('span',dur(b.len),'m'));if(vx){const g=el('div',null,'tien xong'+(b.kq==='SUCCESS'?'':' hong'),{'aria-hidden':'true'});const i2=el('i');i2.style.width='100%';g.append(i2);d.append(g);dong(g,[{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:1800,fill:'forwards'})}}t.append(d);
+    const ai=el('td');ai.append(veAi(b.ai));t.append(ai);
+    const n=el('td',null,'cot-nut');if(['FAILURE','ABORTED','UNSTABLE'].includes(b.kq)){n.append(nut('Why?','lang',()=>moJenkinsWhy(x.repo,b)))}t.append(n);
+    t.onkeydown=e=>{if(e.key==='Enter'&&e.target===t){['FAILURE','ABORTED','UNSTABLE'].includes(b.kq)?moJenkinsWhy(x.repo,b):toast('Jenkins',x.repo+' #'+b.so+' opens in your browser.')}};
+    bd.append(t)});
+  if(khong.length&&!S.cuaToi){const t=el('tr',null,'khong-b');const c=el('td',null,'',{colspan:'8'});c.append(el('b',khong.length+(khong.length>1?' repos have':' repo has')+' no build on '+S.env+': '),khong.join(', '));t.append(c);bd.append(t)}
+  tb.append(bd);wrap.append(tb);the.append(wrap);
+  const ch=el('div',null,'chan');ch.append(S.giuThuTu?el('span','A build just finished. Rows keep their place while your pointer is on the table, then move.','goi goi-giu',{role:'status'}):el('span',S.cuaToi?'Showing builds started by you ('+ME+').':'Newest first. Running builds stay on top. Highlighted rows started in the last 30 minutes.','goi'),el('span',null,'day'),el('span','↑↓ move · Enter open · s sort by time','j-phim'));the.append(ch);
+  v.append(the);veSong()};
+const veMaTran=v=>{
+  const the=el('section',null,'j-the');const h=el('div',null,'hang');h.append(el('h2','Latest builds'),el('span','all environments','env-o'),el('span',null,'day'));
+  const E0='SIT',E1='PT',lech=REPOS.filter(r=>JK[E0][r]&&JK[E1][r]&&JK[E0][r].tag!==JK[E1][r].tag);
+  h.append(nut('Trigger repos where PT differs from SIT ('+lech.length+')','phu',()=>toast('Trigger','Opens Trigger with '+lech.join(', ')+' ticked on PT (unchanged from 1.21).')),nut('Back to '+S.env,'chinh',()=>{S.jkXem='ds';S.chuyen=true;nho();ve()},{'data-fr':'FR-162'}));the.append(h);
+  const tb=el('table',null,'j-bang mt');const tr=el('tr');['Repo',...ENVS.slice(0,4)].forEach(t=>tr.append(el('th',t)));const th=el('thead');th.append(tr);tb.append(th);const bd=el('tbody');
+  REPOS.forEach(r=>{const t=el('tr',null,lech.includes(r)?'lech':'');t.append(el('td',r,'repo'));ENVS.slice(0,4).forEach(e=>{const c=el('td'),b=JK[e][r];if(!b)c.textContent='—';else{const o=el('div',null,'o-mt');o.append(el('span',b.kq,'kq '+b.kq),el('a','#'+b.so,'m',{href:'#'}),el('span',b.tag,'nho'));c.append(o)}t.append(c)});bd.append(t)});tb.append(bd);const w=el('div',null,'',{style:'overflow-x:auto'});w.append(tb);the.append(w);
+  the.append(el('p','Blue bar on the left: PT tag differs from SIT tag. This is the 1.21 table, one click away.','goi'));v.append(the)};
+
+// Đọc lại: build xong ở Jenkins thì Jig chỉ thấy ở lần đọc kế tiếp
+const docLai=(tay)=>{const cu=S.cc==='jenkins'?viTri():null;let doi=[];Object.entries(JK).forEach(([e,ds])=>Object.entries(ds).forEach(([r,b])=>{if(b.kq==='BUILDING'&&now()-b.bat>=b.uoc){const hong=b.hong||false;b.kq=hong?'FAILURE':'SUCCESS';b.len=now()-b.bat-Math.round(Math.random()*4000);doi.push([e,r,b])}}));
+  S.doc=now();S.vuaDoc=true;doi.forEach(([e,r,b])=>{S.vuaXong.set(e+r,b.kq);noi(r+' #'+b.so+' on '+e+': '+b.kq);if(b.tu_jig)toast('Jenkins · '+e,r+' #'+b.so+': '+b.kq+(b.kq==='SUCCESS'?' in '+dur(b.len):''),b.kq==='SUCCESS'?'ok':'hong')});
+  if(tay)noi('Latest builds read again');
+  if(S.cc==='jenkins'){if(doi.length&&S.trongBang&&!S.giuThuTu)S.giuThuTu=$$('#jk-bang tbody tr[data-repo]').map(t=>t.dataset.repo);else if(!S.trongBang)S.flipCu=cu;ve(true)}else veSong()};
+const coChay=()=>Object.values(JK).some(ds=>Object.values(ds).some(b=>b.kq==='BUILDING'));
+const veSong=()=>{const s=$('#song');if(!s)return;const q=Math.max(0,Math.round((now()-S.doc)/1000)),chu=coChay()?15:60,con=Math.max(0,chu-q);s.querySelector('.chu').textContent=(q<2?'Updated just now':'Updated '+q+' s ago')+' · next read in '+con+' s';s.className='song'+(coChay()?' dang':'')+(q<2?' vua-doc':'');const c=s.querySelector('.con');if(c)c.style.strokeDashoffset=String(37.7*(1-con/chu));s.title=coChay()?'A build is running: Jig reads Jenkins every 15 seconds.':'No build is running: Jig reads Jenkins every 60 seconds.'};
+setInterval(()=>{const chu=coChay()?15:60;if((now()-S.doc)/1000>=chu)docLai(false);else capNhatGio();veSong();capNhatArgo()},1000);
+// Mỗi giây chỉ sửa chữ giờ và thanh tiến độ tại chỗ: không vẽ lại bảng (nút dưới chuột, focus, hiệu ứng nháy giữ nguyên)
+const capNhatGio=()=>{$$('#jk-bang td.luc[data-bat]').forEach(c=>{const b=+c.dataset.bat,s=c.firstChild;if(s)s.textContent=c.dataset.chay?'running '+dur(now()-b).replace(/ \d+ s$/,''):rel(b)});
+  $$('#jk-bang td[data-uoc]').forEach(c=>{const b=+c.dataset.bat,u=+c.dataset.uoc,left=Math.round((u-(now()-b))/1000),p=Math.min(100,Math.round((now()-b)/u*100));const t=c.querySelector('.nho'),g=c.querySelector('.tien'),i=g&&g.querySelector('i');if(t)t.textContent=left>0?'~'+dur(left*1000).replace(/ \d+ s$/,'')+' left':'finishing…';if(g){g.classList.toggle('qua',left<=0);g.setAttribute('aria-valuenow',String(p))}if(i)i.style.width=p+'%'})};
+
+const moJenkinsWhy=(repo,b)=>{moNgan({tua:repo+' #'+b.so,env:S.env,hieu:b.kq,link:'Open in Jenkins',nd:th=>{
+  const c=el('div',null,'loi-chinh');const t=el('div',null,'tua');t.append('Why it did not succeed');c.append(t);c.append(el('p',null));c.lastChild.innerHTML='Stage <code>Unit test</code> failed: <code>TestCatalogPricing/tiered_price_floor</code> expected 120000, got 119999.';th.append(c);
+  const p=el('section',null,'phan');const ph=el('div',null,'phan-dau');ph.append(el('h3','Stages'));p.append(ph);const ds=el('div',null,'ds-r');[['✓','Checkout','4 s'],['✓','Build image','1 min 12 s'],['✗','Unit test','58 s'],['–','Push image','skipped'],['–','Update manifest','skipped']].forEach(([a,n,s])=>{const d=el('div');d.append(el('span',a,a==='✗'?'lan':'loai'),el('span',n,'ten'),el('span',s,'nho'));ds.append(d)});p.append(ds);th.append(p);
+  const q=el('section',null,'phan');q.append(el('h3','Console log, last lines'));const pre=el('pre',null,'log');['go test ./... -count=1','ok   storefront-catalog/internal/listing 0.412s','--- FAIL: TestCatalogPricing/tiered_price_floor (0.00s)','    pricing_test.go:88: expected 120000, got 119999','FAIL storefront-catalog/internal/pricing 0.207s','make: *** [Makefile:31: test] Error 1','ERROR: script returned exit code 2'].forEach((x,i)=>{const l=el('div',null,'l'+(/FAIL|ERROR|Error/.test(x)?' err':''));l.append(el('span',String(i+1)),el('span','16:'+(24+Math.floor(i/3))+':0'+i,'t'),el('span',x,'c'));pre.append(l)});q.append(pre);q.append(el('p','This box is the 1.21 Why? of Jenkins, unchanged.','goi'));th.append(q)}})};
+
+// ───────── ARGO
+const agDoc=new Map();// ô commit đọc dần
+const veArgo=v=>{
+  if(S.env==='PROD'){const r=el('div',null,'j-rong');r.append(el('h2','Jig reads Argo nonprod only'),el('p','PROD apps are not shown here. Open Argo PROD in your browser with your PROD session.','goi'));v.append(r);return}
+  S.agXem==='mt'?veArgoMt(v):veArgoDs(v)};
+const veArgoDs=v=>{
+  const ds=ARGO[S.env]||{},rows=REPOS.filter(r=>ds[r]).map(r=>({repo:r,a:ds[r]}));
+  const xau=rows.filter(x=>['Degraded','Missing'].includes(x.a.health)),dang=rows.filter(x=>['Progressing','Suspended'].includes(x.a.health)),lech=rows.filter(x=>x.a.sync!=='Synced'),tot=rows.filter(x=>x.a.health==='Healthy');
+  const the=el('section',null,'j-the');const h=el('div',null,'hang');h.append(el('h2','Argo apps'),el('span',S.env,'env-o'));
+  const tom=el('div',null,'tom');[[tot.length,'healthy','ok'],[xau.length,'degraded','nang'],[dang.length,'progressing','tin'],[lech.length,'out of sync','vua']].forEach(([n,t,c])=>{const b=el('span',null,'chip'+(n?' '+c:''),{'data-chip':'ag-'+t});b.append(el('b',String(n)),t);tom.append(b)});h.append(tom,el('span',null,'day'));
+  const seg=el('div',null,'j-seg',{role:'group','aria-label':'Show apps'});[['','All'],['xem','Needs attention']].forEach(([k,t])=>{const b=el('button',t,null,{'aria-pressed':String(S.agLoc===k)});b.type='button';b.onclick=()=>{S.agLoc=k;S.flipCu=viTri();ve()};seg.append(b)});h.append(seg,nut('Compare environments','phu',()=>{S.agXem='mt';S.chuyen=true;nho();ve()},{'data-fr':'FR-163'}));const rf=nut('','phu',()=>toast('Argo','Read again.'),{'aria-label':'Refresh'});rf.classList.add('j-nut--icon','j-ic','j-ic--moi');h.append(rf);the.append(h);
+  const wrap=el('div',null,'',{style:'overflow-x:auto'}),tb=el('table',null,'j-bang ds',{id:'ag-bang'});
+  const cot=[['repo','Repo · app',1],['health','Health',0,'FR-163'],['sync','Sync'],['tag','Tag'],['cm','Commit',0,'FR-164'],['dep','Last deploy',1,'FR-163'],['','']];
+  const tr=el('tr');cot.forEach(([k,t,sx,fr])=>{const th=el('th',sx?null:t,sx?'sx':'');if(fr)th.dataset.fr=fr;if(sx){const b=el('button',null,'sx-n');b.type='button';b.append(t,el('span',S.agSx.k===k?'↓':'','mui',{'aria-hidden':'true',style:S.agSx.k===k&&S.agSx.c>0?'rotate:180deg':''}));b.onclick=()=>{S.flipCu=viTri();S.agSx=S.agSx.k===k?{k,c:-S.agSx.c}:{k,c:k==='repo'?1:-1};nho();ve()};th.append(b);if(S.agSx.k===k)th.setAttribute('aria-sort',S.agSx.c<0?'descending':'ascending')}tr.append(th)});
+  const thd=el('thead');thd.append(tr);tb.append(thd);const bd=el('tbody');
+  const mau=h=>h==='Healthy'?'ok':h==='Degraded'||h==='Missing'?'nang':h==='Progressing'?'tin':'vua';
+  rows.filter(x=>!S.agLoc||x.a.health!=='Healthy'||x.a.sync!=='Synced').sort((p,q)=>S.agSx.k==='dep'?S.agSx.c*((T0-p.a.dep*MIN)-(T0-q.a.dep*MIN)):S.agSx.c*p.repo.localeCompare(q.repo)).forEach((x,i)=>{const a=x.a,r=x.repo,t=el('tr',null,'',{tabindex:i?'-1':'0','data-repo':r});
+    const rc_=el('td');const ap=el('div',null,'suc');ap.append(el('span',r,'repo'));const al=el('a','cfm-'+r+'-'+S.env.toLowerCase()+' ↗','app-ten',{href:'#',title:'Open in Argo'});al.onclick=e=>{e.preventDefault();toast('Argo','Opens the app in Argo.')};ap.append(al);rc_.append(ap);t.append(rc_);
+    const hc=el('td');const su=el('div',null,'suc');const hb=el('span',null,'kq-o',{'data-hl':r});if(a.health==='Progressing')hb.append(el('span',null,'quay',{'aria-hidden':'true'}));hb.append(el('span',a.health,'kq j-hieu '+mau(a.health)));su.append(hb);if(a.msg)su.append(el('span',a.msg,'cau-hl',{title:a.msg}));hc.append(su);t.append(hc);
+    t.append(el('td',null,''));t.lastChild.append(a.sync==='Synced'?el('span','Synced','nho'):el('span',a.sync,'kq j-hieu vua'));
+    t.append(el('td',null));t.lastChild.append(el('span',a.tag,'tag-o'));
+    const cm=el('td');const k=S.env+r;if(!agDoc.has(k)){cm.append(el('span','reading…','cho-doc',{'aria-label':'Reading commit'}));setTimeout(()=>{agDoc.set(k,1);S.cmVua.add(r);if(S.cc==='argo'&&!S.ngan)ve(true)},500+Math.random()*1300)}else{const w=el('div',null,'cm'+(S.cmVua.has(r)?' cm-vua':''));const ci=commitCua(r,a.tag),sha=ci.sha,info=[ci.m,ci.ai];const d1=el('div',null,'d1');const s=el('a',sha,'sha',{href:'#',title:info[0]+' — '+info[1]+'\nService commit'+(ci.tuTag?', tag '+a.tag+' looked up on GitLab':', it is the image tag')});s.onclick=e=>{e.preventDefault();toast('GitLab','Opens commit '+sha+' of '+r+'.')};d1.append(s,el('span',info[0],'td',{title:info[0]}));w.append(d1);const d2=el('div','manifest '+a.rev,'d2',{title:a.revMsg+' — '+a.revAi+'\nGit revision Argo deployed'});w.append(d2);
+      const jb=JK[S.env][r];if(a.behind&&jb){const c=el('a','⚠ not the latest build · #'+jb.so+' '+rel(jb.bat),'cu-hon',{href:'#',title:'Jenkins built '+jb.tag+' but Argo runs '+a.tag+'. Built but not deployed yet, or an older version was deployed.'});c.onclick=e=>{e.preventDefault();S.cc='jenkins';ve()};w.append(c)}cm.append(w)}t.append(cm);
+    const dp=el('td',null,'luc',{title:abs(T0-a.dep*MIN)});dp.append(el('span',rel(T0-a.dep*MIN)));t.append(dp);
+    const n=el('td',null,'cot-nut');const o=el('div',null,'nut-o');const wy=nut('Why?',a.health==='Healthy'&&a.sync==='Synced'?'lang':'phu',()=>moArgoWhy(r));if(i===0)wy.dataset.fr='FR-165';o.append(nut('Sync…',a.sync==='Synced'?'lang':'phu',()=>toast('Sync','Unchanged from 1.21 (FR-127): env name and confirmation code.')),wy);n.append(o);t.append(n);
+    t.onkeydown=e=>{if(e.key==='Enter'&&e.target===t)moArgoWhy(r)};bd.append(t)});
+  tb.append(bd);wrap.append(tb);the.append(wrap);const ch=el('div',null,'chan');ch.append(el('span','Commit: the service commit from the image tag, then the manifest revision Argo deployed. Hover for message and author.','goi'),el('span',null,'day'),el('span','↑↓ move · Enter Why? · s sort by deploy time','j-phim'));the.append(ch);v.append(the)};
+const veArgoMt=v=>{const the=el('section',null,'j-the');const h=el('div',null,'hang');h.append(el('h2','Argo apps'),el('span','all environments','env-o'),el('span',null,'day'),nut('Back to '+S.env,'chinh',()=>{S.agXem='ds';S.chuyen=true;nho();ve()}));the.append(h);
+  const tb=el('table',null,'j-bang mt');const tr=el('tr');['Repo','SIT','PT','UAT','PREPROD'].forEach(t=>tr.append(el('th',t)));const th=el('thead');th.append(tr);tb.append(th);const bd=el('tbody');
+  REPOS.forEach(r=>{const t=el('tr');t.append(el('td',r,'repo'));['SIT','PT','UAT','PREPROD'].forEach(e=>{const c=el('td'),a=(ARGO[e]||{})[r];if(!a)c.textContent='—';else{const o=el('div',null,'o-mt');o.append(el('span',a.health,'kq j-hieu '+(a.health==='Healthy'?'ok':a.health==='Progressing'?'tin':'nang')),el('span',a.tag,'nho'));c.append(o)}t.append(c)});bd.append(t)});tb.append(bd);const w=el('div',null,'',{style:'overflow-x:auto'});w.append(tb);the.append(w);the.append(el('p','The 1.21 table: every env side by side.','goi'));v.append(the)};
+const capNhatArgo=()=>{const a=ARGO.SIT['identity-account'];if(a.health==='Progressing'&&now()-T0>40e3){a.health='Healthy';a.msg='';a.dep=(T0-now())/MIN+0.1;a.kieu='';S.vuaKhoe='identity-account';noi('identity-account on SIT is Healthy');if(S.cc==='argo'&&!S.ngan)ve(true);else toast('Argo · SIT','identity-account is Healthy. The rollout finished.','ok')}};
+
+// FR-166: Secret của app do ExternalSecret dựng từ AWS Secrets Manager. int-data-sync có Secret làm tay: Jig không xoá.
+const ES=r=>({secret:r+'-env',es:r,sm:S.env.toLowerCase()+'/classforme/'+r,ns:'cfm-'+S.env.toLowerCase(),lamTay:r==='int-data-sync'});
+const PUSH={'storefront-catalog':[6,'phuong']};
+const podsCua=(repo,a)=>a.pods_ds||(a.pods_ds=a.kieu==='crash'?['storefront-catalog-7f9c6d-xk2lp','storefront-catalog-7f9c6d-p4n8d']:a.kieu==='roll'?['identity-account-66c9f-2mzvb','identity-account-5f1aa-k7c2d']:[repo+'-7bd4c-hh2kx',repo+'-7bd4c-r2m9q']);
+// Pod mới cùng ReplicaSet với pod bị xoá: giữ tiền tố, chỉ đổi 5 ký tự cuối
+const podMoi=(cu)=>cu.replace(/-[a-z0-9]{5}$/,'')+'-'+hex(5).replace(/[0-9]/g,c=>'abcdefghij'[c]);
+// Log giả: lần chạy trước (crash) và lần đang chạy
+const LOG={crash:{prev:[['I','starting storefront-catalog 3f9a2c1e (go1.23.4)'],['I','config: loading from env (APP_ENV=sit)'],['I','config: DATABASE_URL=postgres://catalog:REDACTED@db.sit.internal:5432/catalog'],['I','config: REDIS_ADDR=redis.sit.internal:6379'],['W','config: KAIRO_API_KEY not set, AI ranking disabled'],['I','migrate: goose version 26, nothing to do'],['I','kafka: connecting to b-1.sit.kafka:9092'],['I','kafka: consumer group storefront-catalog joined (3 partitions)'],['E','config: DB_PASSWORD is required when DB_AUTH=password'],['E','panic: config: DB_PASSWORD is required'],['E','goroutine 1 [running]:'],['E','main.main()  /app/cmd/server/main.go:47 +0x2c5'],['I','exit status 2']],
+  cur:[['I','starting storefront-catalog 3f9a2c1e (go1.23.4)'],['I','config: loading from env (APP_ENV=sit)'],['I','config: DATABASE_URL=postgres://catalog:REDACTED@db.sit.internal:5432/catalog'],['W','config: KAIRO_API_KEY not set, AI ranking disabled'],['I','migrate: goose version 26, nothing to do'],['I','waiting for kafka…']]},
+ roll:{cur:[['I','starting identity-account 1a2b3c4d'],['I','keycloak: realm sit.cfm-marketplace reachable'],['I','keycloak: admin token TOKEN=eyJhbGciOiJub25lIn0.eyJzdWIiOiJkZW1vIn0.ZmFrZS1kZW1v'],['I','http: listening on :8182'],['I','healthz: ok']]},
+ probe:{cur:[['I','starting notification rc-20261126.4'],['W','smtp: relay not reachable, retrying in 5s'],['E','healthz: dependency smtp not ready'],['W','smtp: relay not reachable, retrying in 10s'],['E','healthz: dependency smtp not ready']]},
+ fixed:{cur:[['I','starting storefront-catalog 3f9a2c1e (go1.23.4)'],['I','config: loading from env (APP_ENV=sit)'],['I','config: DATABASE_URL=postgres://catalog:REDACTED@db.sit.internal:5432/catalog'],['I','config: DB_AUTH=password, DB_PASSWORD=Sit#Catalog2026 (from Secret storefront-catalog-env)'],['W','config: KAIRO_API_KEY not set, AI ranking disabled'],['I','db: connected, pool 10'],['I','kafka: consumer group storefront-catalog joined (3 partitions)'],['I','http: listening on :8184'],['I','healthz: ok']]},
+ ok:{cur:[['I','starting service'],['I','http: listening on :8080'],['I','healthz: ok'],['I','GET /healthz 200 0.4ms'],['I','GET /healthz 200 0.3ms']]}};
+// Log dài giả: lần chạy đang chạy của app khoẻ có hàng nghìn dòng request, để thấy 200 dòng cuối khác cả log
+const TRAN_FULL=50000,LOG_DAI={};
+const logDai=(kieu,cur,c)=>{if(!['ok','fixed'].includes(kieu))return cur;const k=kieu+'|'+c;if(LOG_DAI[k])return LOG_DAI[k];const N=kieu==='ok'?4812:1306,dau=cur.filter(([,x])=>!/healthz 200/.test(x)),ra=[...dau];
+  const duong=['GET /healthz 200 0.4ms','GET /v1/catalog/courses?page=2 200 14ms','GET /v1/catalog/courses/c-1182 200 6ms','POST /v1/catalog/search 200 41ms','GET /metrics 200 1.1ms'];
+  for(let i=ra.length;i<N-1;i++)ra.push(i%97===0?['W','db: slow query 812ms (catalog.list_courses)']:['I',(c==='istio-proxy'?'[envoy] ':'')+'http: '+duong[(i*7)%duong.length]]);
+  ra.push(['I','http: GET /healthz 200 0.3ms']);return LOG_DAI[k]=ra};
+const che=s=>{const out=[];let i=0;s.replace(SEC_RE,(m,k1,v1,p1,v2,p2,glp,jwt,off)=>{out.push(s.slice(i,off));if(k1){out.push(k1,{an:1})}else if(p1){out.push(p1,{an:1},p2)}else out.push({an:1});i=off+m.length;return m});out.push(s.slice(i));return out};
+const moArgoWhy=repo=>{const a=(ARGO[S.env]||{})[repo];if(!a)return;const ten='cfm-'+repo+'-'+S.env.toLowerCase();
+  moNgan({tua:ten,env:S.env,hieu:a.health,link:'Open in Argo',hoi:true,repo,a,nd:th=>{
+    // Tóm tắt điều đáng xem trước: suy từ resource, events và log; ghi rõ là suy ra
+    const c=el('div',null,'loi-chinh'+(a.health==='Healthy'&&a.sync==='Synced'?' ok':a.health==='Progressing'||a.sync!=='Synced'?' vua':''),{'data-fr':'FR-165'});const t=el('div',null,'tua');const bi=el('span',null,'bieu',{'aria-hidden':'true'});t.append(bi,a.health==='Healthy'?(a.sync==='Synced'?'Looks fine':'Waiting to sync'):a.health==='Progressing'?'Rolling out':'What went wrong');if(['Degraded','Missing'].includes(a.health))setTimeout(()=>quang(bi,3),260);c.append(t);const p=el('p');
+    if(a.kieu==='crash')p.innerHTML='Container <code>storefront-catalog</code> keeps crashing (CrashLoopBackOff, '+a.restarts+' restarts in 14 min). The run that crashed ended with <code>panic: config: DB_PASSWORD is required</code>.';
+    else if(a.kieu==='pull')p.innerHTML='Kubernetes cannot pull image <code>file-asset:4be8f1d2</code> (ImagePullBackOff). The tag is not in the registry: Jenkins has no successful build for it.';
+    else if(a.kieu==='roll')p.innerHTML='New pods are starting. 1 of 2 updated replicas are available.';
+    else if(a.kieu==='probe')p.innerHTML='Pods run but readiness fails: <code>/healthz</code> returns 503 because <code>smtp</code> is not ready.';
+    else if(a.kieu==='fixed')p.innerHTML='Healthy again. The pods were restarted with the Secret ExternalSecret made from AWS a moment ago, and the log shows <code>healthz: ok</code>.';
+    else if(a.sync!=='Synced')p.innerHTML='The app is healthy, but Git has changes Argo has not applied: <code>'+a.revMsg+'</code>.';
+    else p.textContent='Synced and healthy. The last deploy was '+rel(T0-a.dep*MIN)+'.';c.append(p);
+    if(a.kieu==='crash'){const h=el('div',null,'hang');h.append(el('span','Read from the pod log and events, not from Argo.','nho'),el('span',null,'day'),nut('Open Secrets › '+S.env,'phu',()=>toast('Secrets','Opens Fill secrets for storefront-catalog on '+S.env+'. Fix DB_PASSWORD, Push to AWS, then come back and Reload secrets.')),nut('Reload secrets…','phu',()=>S.hd&&S.hd('nap'),{'data-fr':'FR-166'}),nut('Show the line','lang',()=>{const x=$('.log .l.err');if(x){x.scrollIntoView({block:'center'});chiDong(x)}}));c.append(h)}
+    if(a.kieu==='pull'){const h=el('div',null,'hang');h.append(el('span',null,'day'),nut('Open Jenkins › '+S.env,'phu',()=>{dongNgan();S.cc='jenkins';ve()}));c.append(h)}
+    th.append(c);
+    // 1. Last sync
+    const s1=el('section',null,'phan');const d1=el('div',null,'phan-dau');d1.append(el('h3','Last sync'),el('span',a.kieu==='roll'?'Running':'Succeeded','kq j-hieu '+(a.kieu==='roll'?'tin':'ok')));s1.append(d1);
+    const dl=el('dl',null,'kv');[['Finished',rel(T0-a.dep*MIN)+' · '+abs(T0-a.dep*MIN)],['Synced by',a.revAi==='jenkins-bot'?'jenkins-bot (auto-sync)':a.revAi],['Revision',a.rev+' · '+a.revMsg],['Message','successfully synced (all tasks run)']].forEach(([k,x])=>{dl.append(el('dt',k),el('dd',x))});s1.append(dl);th.append(s1);
+    // 2. Unhealthy resources
+    const res=a.kieu==='crash'?[['Pod','storefront-catalog-7f9c6d-xk2lp','Degraded','CrashLoopBackOff: back-off 5m0s restarting failed container storefront-catalog'],['Deployment','storefront-catalog','Degraded','Deployment does not have minimum availability.'],['ReplicaSet','storefront-catalog-7f9c6d','Degraded','0 of 2 replicas available']]:a.kieu==='pull'?[['Pod','file-asset-5d8b77-q9wzt','Degraded','ImagePullBackOff: Back-off pulling image "registry/cfm/file-asset:4be8f1d2"'],['Deployment','file-asset','Degraded','Deployment does not have minimum availability.']]:a.kieu==='roll'?[['Deployment','identity-account','Progressing','Waiting for rollout to finish: 1 of 2 updated replicas are available.'],['Pod','identity-account-66c9f-2mzvb','Progressing','ContainersNotReady: containers with unready status: [identity-account]']]:a.kieu==='probe'?[['Pod','notification-7bd4c-hh2kx','Degraded','Readiness probe failed: HTTP probe failed with statuscode: 503']]:[];
+    const s2=el('section',null,'phan');const d2=el('div',null,'phan-dau');d2.append(el('h3','Unhealthy resources'),el('span',String(res.length),'dem so'));s2.append(d2);if(!res.length)s2.append(el('p','Every resource of this app is Healthy.','goi'));else{const l=el('div',null,'ds-r');res.forEach(([k,n,hl,m])=>{const d=el('div');const nh=el('span',null,'hang');nh.append(el('span',hl,'kq j-hieu '+(hl==='Progressing'?'tin':'nang')));if(k==='Pod'){const b=nut('Delete pod…','phu',()=>S.hd&&S.hd('pod',n));b.classList.add('nut-nho');if(S.khongQuyen){b.disabled=true;b.title='Your Argo token cannot delete resources of this app.'}nh.append(b)}d.append(el('span',k,'loai'),el('span',n,'ten'),nh,el('span',m,'cau'));l.append(d)});s2.append(l)}th.append(s2);
+    // 3. Warnings
+    const ev=a.kieu==='crash'?[['BackOff','Pod storefront-catalog-7f9c6d-xk2lp','Back-off restarting failed container storefront-catalog',7,2],['Unhealthy','Pod storefront-catalog-7f9c6d-xk2lp','Readiness probe failed: Get "http://10.0.3.14:8184/healthz": dial tcp 10.0.3.14:8184: connect: connection refused',12,13]]:a.kieu==='pull'?[['Failed','Pod file-asset-5d8b77-q9wzt','Failed to pull image "registry/cfm/file-asset:4be8f1d2": manifest unknown',9,4],['BackOff','Pod file-asset-5d8b77-q9wzt','Back-off pulling image "registry/cfm/file-asset:4be8f1d2"',31,1]]:a.kieu==='probe'?[['Unhealthy','Pod notification-7bd4c-hh2kx','Readiness probe failed: HTTP probe failed with statuscode: 503',44,1]]:[];
+    const s3=el('section',null,'phan');const d3=el('div',null,'phan-dau');d3.append(el('h3','Warnings'),el('span','last hour','nho'),el('span',String(ev.length),'dem so'));s3.append(d3);if(!ev.length)s3.append(el('p','No warning events in the last hour.','goi'));else{const l=el('div',null,'ds-r');ev.forEach(([ly,n,m,lan,ph])=>{const d=el('div');d.append(el('span',ly,'loai'),el('span',n,'ten'),el('span','×'+lan+' · '+ph+' min ago','lan'),el('span',m,'cau'));l.append(d)});s3.append(l)}th.append(s3);
+    veHanhDong(th,repo,a);
+    // 4. Pod logs
+    const s4=el('section',null,'phan');const d4=el('div',null,'phan-dau');const tieuLog=el('span','last 200 lines','nho');d4.append(el('h3','Pod logs'),tieuLog);s4.append(d4);
+    if(S.khongQuyen){s4.append(el('div','Your Argo account cannot read logs of this app (permission logs, get). Ask DevOps to add it to your Argo role. Last sync, resources and warnings above still work.','j-bao j-bao--vua'));th.append(s4);return}
+    if(a.kieu==='pull'){s4.append(el('p','No container has started: the image could not be pulled, so there is no log yet.','goi'));th.append(s4);return}
+    const pods=podsCua(repo,a);
+    const st={prev:a.kieu==='crash',boc:false,tim:'',full:false};
+    const bar=el('div',null,'thanh-log');const sp=el('select',null,'j-o',{'aria-label':'Pod'});pods.forEach((p,i)=>{const o=el('option',p+(i===0&&a.restarts?' · '+a.restarts+' restarts':''));o.value=p;sp.append(o)});const sc=el('select',null,'j-o',{'aria-label':'Container'});[repo,'istio-proxy'].forEach(c=>{const o=el('option',c);o.value=c;sc.append(o)});
+    const pv=nut('Previous run','phu',()=>{st.prev=!st.prev;pv.setAttribute('aria-pressed',String(st.prev));veLog()},{'aria-pressed':String(st.prev),title:'Log of the container run that just ended. On by default when the pod has restarted.'});
+    const tim=el('input',null,'j-o tim',{type:'search',placeholder:'Filter lines','aria-label':'Filter log lines'});tim.oninput=()=>{st.tim=tim.value.toLowerCase();veLog()};
+    const bw=nut('Wrap','phu',()=>{st.boc=!st.boc;bw.setAttribute('aria-pressed',String(st.boc));veLog()},{'aria-pressed':'false'});
+    const sf=nut('Show full','phu',()=>{st.full=!st.full;sf.setAttribute('aria-pressed',String(st.full));veLog()},{'aria-pressed':'false'});
+    const cp=nut('Copy','phu',()=>{toast('Copied','The lines shown, with secrets still hidden.')});
+    const tai=nut('Download','phu',()=>taiLog());const rf=nut('Refresh','phu',()=>{veLog();noi('Log read again')});
+    const xp=nut('Delete this pod…','phu',()=>S.hd&&S.hd('pod',sp.value));bar.append(sp,sc,pv,sf,tim,el('span',null,'day'),bw,cp,tai,rf,xp);s4.append(bar);
+    const pre=el('pre',null,'log',{tabindex:'0','aria-label':'Pod log'});s4.append(pre);const ft=el('div',null,'log-chan');s4.append(ft);
+    const veLog=()=>{const ds=logDangChon(),N=ds.length,tu=st.full?Math.max(0,N-TRAN_FULL):Math.max(0,N-200);pre.classList.toggle('boc',st.boc);pre.replaceChildren();let an=0,base=new Date(T0-Math.max(14*MIN,N*850+MIN));
+      sf.disabled=N<=200;sf.title=N<=200?'The whole log is already shown.':'Read the whole log of this run (up to 50 000 lines).';
+      tieuLog.textContent=N<=200?'all '+N+' lines':st.full?'full log · '+N.toLocaleString('en-US')+' lines':'last 200 of '+N.toLocaleString('en-US')+' lines';
+      ds.forEach(([lv,x],i)=>{if(i<tu)return;const parts=che(x);an+=parts.filter(q=>q&&q.an).length;const l=el('div',null,'l'+(lv==='E'?' err':lv==='W'?' warn':''));if(st.tim&&!x.toLowerCase().includes(st.tim))l.classList.add('mo');const ts=new Date(base.getTime()+i*850);l.append(el('span',String(i+1)),el('span',ts.toLocaleTimeString('en-GB')+'.'+String(ts.getMilliseconds()).padStart(3,'0').slice(0,2),'t'));const c=el('span',null,'c');parts.forEach(q=>{if(!q)return;if(q.an)c.append(el('span','hidden by Jig','an-di',{title:'A value that looks like a password or token. Jig hides it before showing the log.'}));else c.append(q)});l.append(c);pre.append(l)});
+      ft.replaceChildren(el('span',(laPrev()?'Previous run of '+sp.value:'Current run of '+sp.value)+' · '+(N-tu).toLocaleString('en-US')+' of '+N.toLocaleString('en-US')+' lines shown'),el('span','·'),el('span',an?an+' secret value'+(an>1?'s':'')+' hidden':'no secret found'),el('span','·'),el('span','saved on this Mac only when you press Download'));
+      const ls=[...pre.children];if(ls.length<=200)ls.forEach((l,i)=>dong(l,[{opacity:0},{opacity:1}],{duration:120,delay:Math.min(i*16,300),fill:'backwards'}));
+      const loi1=pre.querySelector('.l.err');if(!loi1||st.tim)pre.scrollTop=pre.scrollHeight;if(loi1&&!st.tim)setTimeout(()=>{pre.scrollTop=Math.max(0,loi1.offsetTop-pre.clientHeight/2);chiDong(loi1)},Math.min(ls.length*16,300)+160)};
+    function laPrev(){const src=LOG[a.kieu]||LOG.ok;return !!(st.prev&&src.prev)}
+    function logDangChon(){const src=LOG[a.kieu]||LOG.ok;return laPrev()?src.prev:logDai(a.kieu||'ok',src.cur,sc.value)}
+    // FR-165 (chốt 30/11): Download lưu cả log của lần chạy đang chọn, đã che secret. Trong Jig cầu ghi thẳng ra ~/Downloads; prototype dùng tải của trình duyệt.
+    function taiLog(){const ds=logDangChon(),d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes());
+      const ten=sp.value+'_'+sc.value+(laPrev()?'_previous':'')+'_'+S.env.toLowerCase()+'_'+stamp+'.log';let an=0;
+      const dongs=ds.map(([lv,x])=>che(x).map(q=>{if(!q)return '';if(q.an){an++;return '[hidden by Jig]'}return q}).join(''));
+      const txt=['# Jig · '+S.env+' · '+repo+' · pod '+sp.value+' · container '+sc.value+' · '+(laPrev()?'previous run':'current run')+' · '+ds.length+' lines · read '+d.toISOString(),'# Values that look like passwords or tokens are replaced with [hidden by Jig].',...dongs].join('\n')+'\n';
+      const u=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));const lk=el('a',null,null,{href:u,download:ten});document.body.append(lk);lk.click();lk.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+      toast('Saved to Downloads',ten+' · '+ds.length.toLocaleString('en-US')+' lines · '+(an?an+' secret value'+(an>1?'s':'')+' hidden':'no secret found')+'. Written to Activity.');noi('Log saved to Downloads')}
+    sp.onchange=sc.onchange=veLog;veLog();th.append(s4)}})};
+
+// ───────── FR-166: Actions (ghi lên cụm). Kế hoạch trước, gõ tên env và mã xác nhận như Sync; chỉ Argo nonprod; mỗi việc vào Activity.
+const veHanhDong=(th,repo,a)=>{const e=ES(repo),pods=podsCua(repo,a),push=PUSH[repo];
+  const s5=el('section',null,'phan',{id:'hd','data-fr':'FR-166'});const d5=el('div',null,'phan-dau');d5.append(el('h3','Actions'),el('span','writes to the cluster · env name and code','nho'));s5.append(d5);
+  const than=el('div');s5.append(than);
+  const ds=()=>{const l=el('div',null,'ds-r hd-ds');
+    const dong_=(ten,mo,chu,kieu,f,tat)=>{const d=el('div',null,'hd-dong');const t=el('div');t.append(el('b',ten));mo.forEach(x=>t.append(typeof x==='string'?el('p',x,'goi'):x));const b=nut(chu,kieu,f);if(tat){b.disabled=true;b.title=tat}d.append(t,b);l.append(d)};
+    const tat=e.lamTay?'Secret '+e.secret+' was made by hand, not by ExternalSecret. Deleting it would lose it, so Jig does not.':'';
+    const kq=S.khongQuyen?'Your Argo token cannot delete resources of this app.':'';
+    dong_('Reload secrets',['Delete Secret '+e.secret+', wait until ExternalSecret '+e.es+' makes it again from AWS Secrets Manager '+e.sm+', then delete the '+pods.length+' pods one at a time.',...(push?[el('p','Last pushed from Jig '+push[0]+' min ago by '+push[1]+'.','goi')]:[])],'Reload secrets…','phu',()=>hoi('nap'),kq||tat);
+    dong_('Delete Secret only',['ExternalSecret makes it again within seconds. Running pods keep the old values until they restart.'],'Delete Secret…','phu',()=>hoi('secret'),kq||tat);
+    dong_('Delete a pod',['Kubernetes starts a new pod from the ReplicaSet. While it starts the app runs on '+(pods.length-1)+' of '+pods.length+' pods.'],'Delete pod…','phu',()=>hoi('pod'),kq);
+    than.replaceChildren(l);
+    // FR-166 (chốt 30/11): không chặn theo vai của Jig; quyền do token Argo quyết, hỏi bằng account/can-i khi mở khung
+    if(kq)than.append(el('div',kq+' Jig asked Argo with the token it uses (account/can-i, delete) and got no. Ask DevOps to add delete to your Argo role.','j-bao j-bao--vua hd-ly'));
+    else if(e.lamTay)than.append(el('div','Secret '+e.secret+' was made by hand, not by ExternalSecret, so nothing would make it again. Jig does not delete it. Deleting a pod still works.','j-bao hd-ly'))};
+  const hoi=(kieu,podChon)=>{const f=el('form',null,'hd-hoi',{'aria-label':'Confirm'});const tua={nap:'Reload secrets of '+repo+' on '+S.env,secret:'Delete Secret '+e.secret+' on '+S.env,pod:'Delete a pod of '+repo+' on '+S.env,restart:'Restart the pods of '+repo+' on '+S.env}[kieu];f.append(el('h4',tua));
+    let chon=podChon||pods[0];
+    if(kieu==='pod'){const c=el('div',null,'chon-pod',{role:'radiogroup','aria-label':'Pod'});pods.forEach(pn=>{const lb=el('label');const r=el('input',null,null,{type:'radio',name:'pod',value:pn});r.checked=pn===chon;r.onchange=()=>{chon=pn};lb.append(r,pn+(a.restarts&&pn===pods[0]?' · '+a.restarts+' restarts':''));c.append(lb)});f.append(c)}
+    const ke=el('ol',null,'ke');const li=h=>{const x=el('li');x.innerHTML=h;ke.append(x)};
+    if(kieu==='nap'||kieu==='secret'){li('Delete Secret <code>'+e.secret+'</code> in <code>'+e.ns+'</code>.');li('Ask ExternalSecret <code>'+e.es+'</code> to read <code>'+e.sm+'</code> again, and wait until the Secret is back (up to 60 s).')}
+    if(kieu==='nap'||kieu==='restart')pods.forEach(pn=>li('Delete pod <code>'+pn+'</code>, wait until the new pod is Ready (up to 3 min), then go on.'));
+    if(kieu==='pod')li('Delete pod <code>'+chon+'</code>. Kubernetes starts a new one from the ReplicaSet.');
+    f.append(ke);
+    const canh=[];if(kieu!=='pod')canh.push('Pods get the values that are on AWS now. Push the secret file first if you changed it.');if(kieu==='secret')canh.push('Running pods keep the old values until they restart.');if(pods.length===1&&kieu!=='secret')canh.push('This app has one pod: it is down until the new pod is Ready.');canh.push('Jig cannot undo this.');
+    f.append(el('div',canh.join(' '),'j-bao j-bao--vua'));
+    const nh=el('div',null,'nhap');const l1=el('label','Environment name');const o1=el('input',null,'j-o',{autocomplete:'off',spellcheck:'false',placeholder:S.env});l1.append(o1);const l2=el('label','Confirmation code');const o2=el('input',null,'j-o',{type:'password',autocomplete:'off',placeholder:'••••'});l2.append(o2);
+    const ok=nut({nap:'Reload secrets',secret:'Delete Secret',pod:'Delete pod',restart:'Restart pods'}[kieu],'nguy');ok.type='submit';ok.disabled=true;const huy=nut('Cancel','lang',ds);nh.append(l1,l2,ok,huy);f.append(nh);
+    const kiem=()=>{ok.disabled=!(o1.value.trim()===S.env&&o2.value.length>=4)};o1.oninput=o2.oninput=kiem;
+    f.onsubmit=ev=>{ev.preventDefault();if(ok.disabled)return;chay(kieu,chon)};
+    than.replaceChildren(f);s5.scrollIntoView({block:'nearest'});dong(f,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:160});o1.focus()};
+  // Chạy: từng bước một, bước sau chỉ khi bước trước xong
+  const chay=(kieu,chon)=>{const ul=el('ul',null,'buoc',{'aria-live':'polite'});const tua=el('h4',{nap:'Reloading secrets…',secret:'Deleting Secret…',pod:'Deleting pod…',restart:'Restarting pods…'}[kieu]);const w=el('div',null,'hd-hoi');w.append(tua,ul);than.replaceChildren(w);
+    const B=[];const them=(chu,ms,ket,kq)=>B.push({chu,ms,ket,kq:kq||'ok'});const moi={};
+    if(kieu==='nap'||kieu==='secret'){them('Delete Secret <code>'+e.secret+'</code>',900,'deleted');them('ExternalSecret <code>'+e.es+'</code> made the Secret again from <code>'+e.sm+'</code>',1600,'in 4 s')}
+    if(kieu==='nap'||kieu==='restart')pods.forEach(pn=>{moi[pn]=podMoi(pn);them('Delete pod <code>'+pn+'</code>',800,'deleted');them('New pod <code>'+moi[pn]+'</code> is Ready',1900,'in '+(14+Math.floor(Math.random()*6))+' s')});
+    if(kieu==='pod'){moi[chon]=podMoi(chon);them('Delete pod <code>'+chon+'</code>',800,'deleted');a.kieu==='crash'?them('New pod <code>'+moi[chon]+'</code> started, then crashed again after 6 s (CrashLoopBackOff)',2200,'not Ready','vua'):them('New pod <code>'+moi[chon]+'</code> is Ready',1900,'in 16 s')}
+    const lis=B.map(b=>{const x=el('li',null,'cho');const tt=el('span',null,'tt');const c=el('span');c.innerHTML=b.chu;x.append(tt,c,el('span','','tg'));ul.append(x);return x});
+    const bat=Date.now();let i=0;
+    const buoc=()=>{if(i>=B.length)return xong();const b=B[i],x=lis[i];x.className='dang';x.firstChild.replaceChildren(el('span',null,'quay'));x.lastChild.textContent='…';
+      setTimeout(()=>{x.className=b.kq;x.firstChild.innerHTML=b.kq==='ok'?'<svg viewBox="0 0 12 12" stroke="currentColor"><path d="M2.5 6.5l2.3 2.3 4.7-5"/></svg>':'<svg viewBox="0 0 12 12" stroke="currentColor"><path d="M6 2.5v4.5M6 9.2v.3"/></svg>';x.lastChild.textContent=b.ket;i++;buoc()},b.ms)};
+    const xong=()=>{const giay=Math.round((Date.now()-bat)/1000);
+      if(kieu==='pod'&&a.kieu==='crash'){a.pods_ds=pods.map(pn=>pn===chon?moi[chon]:pn);tua.textContent='The new pod crashes too';w.append(el('div','The cause is not the pod: the container exits because DB_PASSWORD is missing. Fix the value in Secrets › '+S.env+', Push to AWS, then Reload secrets.','j-bao j-bao--vua'));const h=el('div',null,'hang');h.append(el('span',null,'day'),nut('Reload secrets…','phu',()=>hoi('nap')),nut('Done','lang',ds));w.append(h);noi('The new pod crashes too');return}
+      if(kieu==='secret'){tua.textContent='Secret is back · pods still use the old values';const h=el('div',null,'hang');h.append(el('span','Done in '+giay+' s. Written to Activity.','goi'),el('span',null,'day'),nut('Restart pods…','phu',()=>hoi('restart')),nut('Done','lang',ds));w.append(h);noi('Secret is back');return}
+      a.pods_ds=pods.map(pn=>moi[pn]||pn);
+      if(kieu==='nap'||kieu==='restart'){if(a.kieu==='crash'&&kieu==='nap'){a.health='Healthy';a.msg='';a.kieu='fixed';a.restarts=0;delete PUSH[repo]}a.restarts=0}
+      tua.textContent='Done in '+giay+' s';const h=el('div',null,'hang');h.append(el('span','Written to Activity: '+(kieu==='pod'?'1 pod':(kieu==='nap'?'Secret and ':'')+pods.length+' pods')+' deleted by '+ME+'.','goi'));w.append(h);
+      toast('Argo · '+S.env,repo+': '+(kieu==='nap'?'secrets reloaded'+(a.health==='Healthy'?', app is Healthy':''):kieu==='restart'?'pods restarted':'pod replaced')+'.','ok');noi('Done');
+      if(a.health==='Healthy'&&a.kieu==='fixed')setTimeout(()=>{S.vuaKhoe=repo;moArgoWhy(repo);setTimeout(()=>{const c=$('#hd');if(c)c.scrollIntoView({block:'nearest'})},50)},1100)};
+    buoc()};
+  S.hd=(kieu,pod)=>{s5.scrollIntoView({block:'center'});hoi(kieu,pod)};
+  ds();th.append(s5)};
+// «Đích ở đây»: nhảy tức thì rồi chỉ bằng viền, 900 ms, một lần (nghiên cứu §3 mục 6)
+const chiDong=x=>{x.classList.remove('trung');void x.offsetWidth;x.classList.add('trung');setTimeout(()=>x.classList.remove('trung'),950)};
+// ───────── Ngăn kéo dùng chung
+const moNgan=o=>{dongNgan();S.ngan=o;const che_=el('div',null,'man-che');che_.onclick=dongNgan;const n=el('aside',null,'ngan',{role:'dialog','aria-modal':'true','aria-label':o.tua});
+  const d=el('div',null,'ngan-dau');const h=el('div',null,'hang');h.append(el('h2',o.tua,'',{title:o.tua}),el('span',o.env,'env-o'),el('span',o.hieu,'kq j-hieu '+(['Healthy','SUCCESS'].includes(o.hieu)?'ok':['Progressing','BUILDING'].includes(o.hieu)?'tin':'nang')),el('span',null,'day'));const x=nut('Close','lang',dongNgan,{'aria-label':'Close (Esc)'});h.append(x);d.append(h);
+  const h2=el('div',null,'hang');h2.append(el('span',o.hoi?'Read when you opened this box. Nothing here changes the app.':'From Jenkins, read when you opened this box.','goi'),el('span',null,'day'));if(o.hoi)h2.append(nut('Ask Claude','phu',()=>hoiClaude(o),{'data-fr':'FR-165 · FR-107'}));h2.append(nut(o.link,'phu',()=>toast(o.link,'Opens in your browser.')));d.append(h2);n.append(d);
+  const th=el('div',null,'ngan-than');o.nd(th);n.append(th);document.body.append(che_,n);hienDan([...th.children],50,250);x.focus()};
+const dongNgan=()=>{$$('.ngan,.man-che').forEach(x=>x.remove());const o=S.ngan;S.ngan=null;if(o){ve();const t=$('tr[data-repo="'+(o.repo||o.tua.split(' ')[0])+'"]');if(t)t.focus()}};
+const hoiClaude=o=>{const moTu=document.activeElement,a=o.a,q=['Argo app '+o.tua+' on '+o.env+' is '+a.health+'.','Health: '+(a.msg||'—'),'Last sync: '+a.rev+' '+a.revMsg,'Unhealthy resources and warning events are listed below, then the last lines of the pod log.',a.kieu==='crash'?'Pod storefront-catalog-7f9c6d-xk2lp: CrashLoopBackOff, '+a.restarts+' restarts.\nEvent BackOff ×7: Back-off restarting failed container.\nLog (previous run):\n  config: DATABASE_URL=postgres://catalog:<hidden>@db.sit.internal:5432/catalog\n  config: DB_PASSWORD is required when DB_AUTH=password\n  panic: config: DB_PASSWORD is required':'(see the box)','','What is the most likely cause, and what should I check first? Values that look like secrets were removed by Jig.'].join('\n');
+  const p=el('div',null,'hop-che');const h=el('div',null,'hop',{role:'dialog','aria-modal':'true','aria-label':'Ask Claude'});const t=el('div',null,'hang');t.append(el('h2','Ask Claude'),el('span',null,'day'),el('span','secrets removed','chip ok'));h.append(t,el('p','Jig opens Claude Code on this Mac with this question. Nothing is sent until you press Enter there.','goi'),el('pre',q));const n=el('div',null,'hang');const dong=()=>{p.remove();if(moTu&&moTu.isConnected)moTu.focus()};p.dong=dong;n.append(el('span',null,'day'),nut('Cancel','lang',dong),nut('Open Claude Code','chinh',()=>{dong();toast('Claude Code','A new terminal tab opens with this question.')}));h.append(n);p.append(h);p.onclick=e=>{if(e.target===p)dong()};document.body.append(p);n.lastChild.focus()};
+
+// ───────── Vẽ
+const ve=(giu)=>{veRail();const m=$('#main');const top=giu&&$('#v')?$('#v').scrollTop:0;m.replaceChildren();
+  const tb=el('div',null,'thanh');tb.append(el('span',S.cc==='jenkins'?'Jenkins':'Argo','ten-cc'));if(S.cc==='jenkins'){const t=el('div',null,'j-tabs',{role:'tablist'});['Status','Trigger','History'].forEach((x,i)=>{const b=el('button',x,'j-tab',{role:'tab','aria-selected':String(i===0)});b.type='button';if(i)b.onclick=()=>toast(x,'Not part of this prototype.');t.append(b)});tb.append(t)}
+  const ph=el('div',null,'phai');const kn=el('button','All connections OK','j-kn ok');kn.type='button';ph.append(kn);tb.append(ph);m.append(tb);
+  const v=el('div',null,'view',{id:'v'});v.append(thanhEnv());S.cc==='jenkins'?veJenkins(v):veArgo(v);m.append(v);if(giu)v.scrollTop=top;veSong();sauVe()};
+const sauVe=()=>{
+  // Chỉ báo env trượt từ nút cũ sang nút mới. PROD: thanh đỏ có ngay (nghiên cứu §4), chỉ chỉ báo trượt
+  const bar=$('.j-env'),tro=bar&&$('.env-tro',bar),btn=bar&&$('button[aria-pressed=true]',bar);
+  if(tro&&btn){const x=btn.offsetLeft,y=btn.offsetTop,w=btn.offsetWidth;tro.style.translate=x+'px '+y+'px';tro.style.scale=(w/100)+' 1';if(S.troCu&&(S.troCu.x!==x||S.troCu.w!==w))dong(tro,[{translate:S.troCu.x+'px '+S.troCu.y+'px',scale:(S.troCu.w/100)+' 1'},{translate:x+'px '+y+'px',scale:(w/100)+' 1'}],{duration:220});S.troCu={x,y,w}}
+  // Số trên chip đổi thì lăn lên
+  $$('[data-chip]').forEach(c=>{const k=c.dataset.chip,n=c.firstChild.textContent;if(S.chipCu[k]!==undefined&&S.chipCu[k]!==n)dong(c.firstChild,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:200});S.chipCu[k]=n});
+  // Chuyển màn (env, Compare, quay lại): các hàng hiện lần lượt, tổng ≤ 200 ms
+  if(S.chuyen){hienDan($$('#v tbody tr'),14,140);S.chuyen=false}
+  // Sắp xếp, lọc, đọc lại khi chuột ngoài bảng: hàng trượt về chỗ mới
+  if(S.flipCu){flip(S.flipCu);S.flipCu=null}
+  // Build vừa xong: các ô sáng lên lần lượt từ trái qua phải theo kết quả, rồi tắt
+  S.vuaXong.forEach((kq,k)=>{if(!k.startsWith(S.env))return;const t=$('#jk-bang tr[data-repo="'+k.slice(S.env.length)+'"]');if(!t)return;const m=mau(kq==='SUCCESS'?'--ok-soft':'--nang-soft');[...t.children].forEach((c,i)=>dong(c,[{backgroundColor:m},{backgroundColor:m,offset:.35},{backgroundColor:'transparent'}],{duration:1300,delay:i*45,easing:'linear'}))});
+  if(S.cc==='jenkins')setTimeout(()=>S.vuaXong.forEach((_,k)=>{if(k.startsWith(S.env))S.vuaXong.delete(k)}),50);
+  // Argo: app vừa khoẻ lại: quầng xanh quanh nhãn ba lần, hàng sáng xanh
+  if(S.vuaKhoe&&S.cc==='argo'){const h=$('[data-hl="'+S.vuaKhoe+'"]');if(h){h.style.position='relative';quang(h,3,mau('--ok'));const t=h.closest('tr'),m=mau('--ok-soft');[...t.children].forEach((c,i)=>dong(c,[{backgroundColor:m},{backgroundColor:m,offset:.35},{backgroundColor:'transparent'}],{duration:1300,delay:i*45,easing:'linear'}))}S.vuaKhoe=''}
+  // Commit vừa đọc xong: hiện mềm tại chỗ (không shimmer)
+  $$('.cm.cm-vua').forEach(c=>{dong(c,[{opacity:0,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:160});c.classList.remove('cm-vua')});S.cmVua.clear();
+  // Mỗi lần đọc: chấm phát một quầng
+  if(S.vuaDoc){const ch=$('#song .dong-ho');if(ch)quang(ch,1);S.vuaDoc=false}
+  // Hàng vừa trigger: trượt vào từ trên
+  S.vuaMoi.forEach(r=>{const t=$('#jk-bang tr[data-repo="'+r+'"]');if(t)[...t.children].forEach(c=>dong(c,[{opacity:0,translate:'0 -10px'},{opacity:1,translate:'0 0'}],{duration:220}))});S.vuaMoi.clear()};
+// Giữ chỗ hàng khi chuột đang ở trong bảng; rời bảng thì trượt về thứ tự mới
+document.addEventListener('pointermove',e=>{const trong=!!(e.target.closest&&e.target.closest('#jk-bang'));if(trong===S.trongBang)return;S.trongBang=trong;if(!trong&&S.giuThuTu){S.flipCu=viTri();S.giuThuTu=null;ve(true)}});
+// Bàn phím: ↑↓ giữa hàng, s xếp theo giờ, ⌘R đọc lại
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const h=$('.hop-che');if(h){e.preventDefault();h.dong?h.dong():h.remove();return}if(S.ngan){e.preventDefault();dongNgan();return}}if(S.ngan||$('.hop-che'))return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))return;
+  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&a&&a.matches('tbody tr')){e.preventDefault();const n=e.key==='ArrowDown'?a.nextElementSibling:a.previousElementSibling;if(n&&n.dataset.repo){a.tabIndex=-1;n.tabIndex=0;n.focus()}}
+  if(e.key==='s'&&!e.metaKey){if(S.cc==='jenkins'){S.jkSx=S.jkSx.k==='bat'?{k:'bat',c:-S.jkSx.c}:{k:'bat',c:-1}}else{S.agSx=S.agSx.k==='dep'?{k:'dep',c:-S.agSx.c}:{k:'dep',c:-1}}nho();ve();noi('Sorted by time')}
+  if(e.key.toLowerCase()==='r'&&e.metaKey){e.preventDefault();if(S.cc==='jenkins')docLai(true)}});
+
+// ───────── Thanh điều khiển của prototype
+const veDk=()=>{const d=$('#dk');d.replaceChildren(el('b','Prototype','',{title:'FR-159 to FR-166 · fake data'}),el('span',null,'sep'));
+  const m=el('span',null,'j-seg',{role:'group','aria-label':'Screen'});[['jenkins','Jenkins'],['argo','Argo']].forEach(([k,t])=>{const b=el('button',t,null,{'aria-pressed':String(S.cc===k)});b.type='button';b.onclick=()=>{S.cc=k;ve();veDk()};m.append(b)});d.append(m);
+  d.append(nut('Trigger a build','phu',()=>{const e=S.env==='PROD'?'SIT':S.env,o=JK[e]['marketplace-web']||{so:1};JK[e]['marketplace-web']={so:(o.so||1)+1,kq:'BUILDING',tag:e==='SIT'||e==='PT'?hex(8):rc('1127',5),bat:now(),len:0,ai:ME,uoc:35000,tu_jig:1,hong:S.hongTiep};S.cc='jenkins';S.env=e;S.jkXem='ds';S.vuaMoi.add('marketplace-web');docLai(false);veDk();toast('Jenkins · '+e,'marketplace-web triggered. Jig now reads every 15 seconds.')}));
+  d.append(nut('Finish builds','phu',()=>{Object.values(JK).forEach(ds=>Object.values(ds).forEach(b=>{if(b.kq==='BUILDING')b.uoc=Math.max(1000,now()-b.bat-500)}));docLai(false)}));
+  d.append(nut('Next build fails','phu',()=>{S.hongTiep=!S.hongTiep;veDk()},{'aria-pressed':String(S.hongTiep)}));
+  d.append(nut('Limited Argo token','phu',()=>{S.khongQuyen=!S.khongQuyen;veDk();if(S.ngan&&S.ngan.repo){const r=S.ngan.repo;dongNgan();moArgoWhy(r)}},{'aria-pressed':String(S.khongQuyen)}));
+  d.append(el('span',null,'sep'));d.append(nut('Show FR','phu',()=>{S.fr=!S.fr;document.body.classList.toggle('fr',S.fr);veDk()},{'aria-pressed':String(S.fr)}));
+  const mo=el('span',null,'j-seg',{role:'group','aria-label':'Motion'});[['auto','System'],['giam','Reduced'],['tat','Off']].forEach(([k,t])=>{const b=el('button',t,null,{'aria-pressed':String(S.dong===k),title:'Motion: '+t});b.type='button';b.onclick=()=>{S.dong=k;datCheDo();veDk()};mo.append(b)});d.append(el('span','Motion','goi'),mo);
+  const th=el('span',null,'j-seg',{role:'group','aria-label':'Theme'});[['','Auto'],['light','Light'],['dark','Dark']].forEach(([k,t])=>{const b=el('button',t,null,{'aria-pressed':String(S.theme===k)});b.type='button';b.onclick=()=>{S.theme=k;if(k)document.documentElement.dataset.theme=k;else delete document.documentElement.dataset.theme;veDk()};th.append(b)});d.append(th);
+  d.append(nut('Reset','lang',()=>{try{sessionStorage.removeItem('jig-proto-sx')}catch(e){}location.reload()}))};
+datCheDo();ve();veDk();
+</script></body></html>

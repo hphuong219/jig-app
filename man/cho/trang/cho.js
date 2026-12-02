@@ -1,0 +1,550 @@
+// man/cho/trang/cho.js — màn Waiting on me (PRD Jig Midnight FR-174 đến FR-178), dựng 1:1 từ prototype/screens/cho.js: cùng bố cục, tên lớp,
+// data-id, nhãn, hằng số (đọc lại 30 s, vàng ≥ 60 phút build, ≥ 120 phút MR, hàng rời 420 ms, giữ 1,5 s, skeleton 420 ms) và chuyển động.
+// Dữ liệu thật từ cầu, không MOCK (L3): GET /cho/doc (build chờ duyệt ở mọi env có Approval, MR cần tôi duyệt), POST /cho/duyet/nhieu (Approve,
+// Reject theo lô; server kiểm mã), GET /cho/xu-ly (ai đã duyệt hay từ chối), GET /cho/log, POST /cho/mr/duyet, /cho/mr/gop (không mã, FR-171; hộp Merge không gõ nhánh, D-16).
+// Lệch prototype có mã §9: M-W1 (Approve một MR có hộp), M-W2 (lý do Reject ≥ 3 ký tự), M-W3 (toast ghi tên), M-W4 (20 mục, một Project),
+// M-W5 (không viền PROD ở tab GitLab), M-W6 (không hai dấu cách), M-W7 (PT có Approval), M-J1 (stage thật). Hộp Merge theo prototype (D-16).
+// Phần 1.22 prototype không vẽ (L2), mặc component prototype: nguồn đọc lỗi (.callout.err, số «?»), Jenkins PROD Not set, build có tham số
+// (Answer in Jenkins), workspace nhiều Project (tên Project trên hàng), việc ở workspace khác (D-19, D-31). ⌘A như ô chọn tất cả (D-30).
+import { JIG, esc, icon, brand, ENV_C, HIGH } from '/ui/jig.js';
+
+const W = window;
+const POLL_S = 30; // FR-177: Jig đọc lại build chờ duyệt mỗi 30 giây
+const WARN_BUILD_MIN = 60; // thời gian chờ ở Approval tô vàng
+const WARN_MR_MIN = 120; // MR chưa cập nhật tô vàng
+const LEAVE_MS = 420;
+const GONE_MS = 1500;
+const SKEL_MS = 420;
+const LOT_MAX = 20; // M-W4: tối đa 20 mục, một Project mỗi lô
+const BG_S = 60; // màn không hiện: đọc nền cho số rail, Dock (chu kỳ trang 1.22)
+
+// ── Nối shell (trang nằm trong iframe của shell.html) ──
+const topWin = () => { try { return W.top && W.top !== W ? W.top : null; } catch { return null; } };
+const shell = (n, ...a) => { try { const t = topWin(); return t && typeof t[n] === 'function' ? t[n](...a) : undefined; } catch { return undefined; } };
+const goShell = (hash) => { try { (topWin() || W).location.hash = hash; } catch { /* không đổi được màn */ } };
+const secondWindow = () => { try { return !!(topWin() && topWin().jigCuaPhu); } catch { return false; } };
+// Gọi cầu với Project nêu đích danh (lớp fetch của ui/chung.js giữ header mình đặt): đọc, ghi ở Project của mục (M-W4)
+const hdr = (p) => (p ? { 'X-Jig-Project': p } : {});
+const getP = async (path, p) => { try { return await (await W.fetch(path, { cache: 'no-store', headers: hdr(p) })).json(); } catch { return { loi: 'Jig cannot be reached.' }; } };
+const postP = async (path, body, p) => {
+  try { return await (await W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr(p) }, body: JSON.stringify(body) })).json(); } catch { return { loi: 'Jig cannot be reached.' }; }
+};
+
+// ── Dữ liệu ──
+const bkey = (b) => b.url + '|' + b.id;
+const NUM = new Map(); // data-id của hàng là số như prototype (#id); khoá thật là url|input
+const numOf = (k) => { if (!NUM.has(k)) NUM.set(k, NUM.size + 1); return NUM.get(k); };
+const hue = (n) => [...String(n || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
+// Chữ đầu của hai từ đầu như MOCK.people của prototype (Khoa Le Van → KL); một từ thì hai chữ đầu (prototype person())
+const initials = (n) => { const w = String(n || '?').trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
+const avatar = (name) => `<span class="jk-av" style="--c:var(--ws-${hue(name) + 1})" data-tip="${esc(name)}">${esc(initials(name))}</span>`;
+const glAvatar = (name, size = 24) => `<span class="gl-av" style="--c:var(--ws-${hue(name) + 1});--sz:${size}px" data-tip="${esc(name)}">${esc(initials(name))}</span>`;
+const jobOf = (b) => ({ ...b, key: bkey(b), n: numOf(bkey(b)), svc: b.repo || '', tag: b.tag || b.rc_tag || b.image_tag || '', by: { name: b.ai || 'unknown' }, since: b.cho_tu || b.luc || Date.now() });
+const stepper = (j) => JIG.stepper((j.stage || []).map((s) => ({ n: s.ten, st: s.tt }))); // M-J1: stage thật từ wfapi
+
+const mrKey = (m) => `${m.repo} !${m.iid}`;
+const PIPE = { success: ['ok', 'passed'], failed: ['err', 'failed'], running: ['run', 'running'], pending: ['', 'pending'] };
+const pipeOf = (s) => ({ created: 'pending', waiting_for_resource: 'pending', preparing: 'pending', scheduled: 'pending' })[s] || s || '';
+const pipeBadge = (m) => { const p = pipeOf(m.pipeline); const [k, l] = PIPE[p] || ['', p || 'none']; return `<span class="badge ${k} gl-pipe">${p === 'running' ? '<span class="spin"></span>' : `<span class="dot ${k}"></span>`}${esc(l)}</span>`; };
+// Lý do khoá Merge theo thứ tự của prototype (git.js mergeBlock, FR-188), rồi các trạng thái GitLab mà 1.22 đã có câu (L2)
+const GOP = { need_rebase: 'Needs a rebase', blocked_status: 'Blocked by another merge request', requested_changes: 'A reviewer requested changes', ci_must_pass: 'Pipeline must pass',
+  ci_still_running: 'Pipeline is still running', checking: 'GitLab is still checking it', unchecked: 'GitLab is still checking it', preparing: 'GitLab is still checking it',
+  approvals_syncing: 'GitLab is still checking it', not_open: 'No longer open', conflict: 'Has conflicts', draft_status: 'Draft — mark as ready first' };
+const approvers = (m) => (m.nguoi_duyet || []).length;
+const mergeBlock = (m) => {
+  const p = pipeOf(m.pipeline), x = approvers(m), need = m.can || 0;
+  if (m.nhap) return 'Draft — mark as ready first';
+  if (m.xung_dot) return 'Has conflicts — rebase on ' + m.dich;
+  if (p === 'failed') return 'Pipeline failed';
+  if (p === 'running' || p === 'pending') return 'Pipeline must pass (' + p + ')';
+  if (x < need) return `Needs ${need - x} more approval${need - x > 1 ? 's' : ''}`;
+  if (m.threads) return `${m.threads} unresolved thread${m.threads > 1 ? 's' : ''}`;
+  if (m.gop === 'discussions_not_resolved') return 'Unresolved threads'; // cầu không đếm được thread (L2)
+  if (m.gop && m.gop !== 'mergeable' && m.gop !== 'not_approved') return GOP[m.gop] || 'GitLab status: ' + String(m.gop).replace(/_/g, ' ');
+  if (!m.quyen_gop) return 'Your account cannot merge this merge request';
+  return '';
+};
+const mergeable = (m) => !mergeBlock(m);
+
+// Chọn theo workspace (trong bộ nhớ của trang như prototype). Build mới vào hàng chờ thì mặc định được tích; MR thì không.
+const SEL = {};
+const selOf = (ws) => (SEL[ws.ma || ''] ||= { jk: new Set(), seen: new Set(), gl: new Set(), stay: new Set() });
+let DATA = null; // lần đọc /cho/doc gần nhất (nguồn lỗi thì giữ phần của lần đọc được trước)
+const BY = new Map(); // khoá build → build
+const DONE = new Set(); // build tôi vừa duyệt, từ chối: rời ngay, không đợi lượt đọc sau
+let SNAP = {}; // ảnh chụp lần đọc gần nhất: env → khoá build đang chờ (danh sách chỉ đổi khi đọc lại)
+
+const envsOf = () => (DATA && DATA.envs) || [];
+const take = (ws) => {
+  const s = selOf(ws), m = {};
+  envsOf().forEach((e) => {
+    m[e] = [...BY.values()].filter((j) => j.env === e && !DONE.has(j.key)).sort((a, b) => a.since - b.since).map((j) => j.key);
+    m[e].forEach((k) => { if (!s.seen.has(k)) { s.seen.add(k); if (BY.get(k).duoc) s.jk.add(k); } });
+  });
+  return (SNAP = m);
+};
+const shown = (env) => (SNAP[env] || []).map((k) => BY.get(k)).filter((j) => j && !DONE.has(j.key));
+const shownAll = () => envsOf().flatMap(shown);
+const glNeed = (ws) => ((DATA && DATA.mr) || []).filter((m) => !selOf(ws).stay.has(mrKey(m)));
+
+// Nạp một lần đọc. Nguồn lỗi: giữ phần đọc được gần nhất của nguồn đó, dòng lỗi nói rõ (L2, 1.22)
+function apply(k) {
+  const prev = DATA, errs = k.loi || [];
+  const jErr = errs.some((x) => x.nguon === 'Jenkins'), gErr = errs.some((x) => x.nguon === 'GitLab');
+  if (prev && jErr) { k.build = prev.build; k.envs = (k.envs || []).length ? k.envs : prev.envs; }
+  if (prev && gErr) { k.mr = prev.mr; k.mr_da = prev.mr_da; }
+  DATA = k;
+  BY.clear();
+  (k.build || []).forEach((b) => { const j = jobOf(b); BY.set(j.key, j); });
+  [...DONE].forEach((x) => BY.has(x) || DONE.delete(x));
+  return jErr;
+}
+
+// Số trên rail và Dock = MR cần tôi duyệt + build đang chờ (FR-174); nguồn lỗi thì «?» như 1.22
+const railCount = (ws) => (DATA && DATA.dem === '?' ? '?' : String(glNeed(ws).length + shownAll().length));
+function updRail(ws) {
+  if (!DATA) return;
+  const n = railCount(ws), t = n === '0' ? '' : n;
+  shell('railCho', t);
+  // eslint-disable-next-line no-undef -- soDock của ui/chung.js (số trên Dock, FR-137: chỉ cửa sổ chính)
+  if (!secondWindow() && typeof soDock === 'function') soDock(t);
+}
+
+let cur = null;
+
+function render(host, { ws }) {
+  const st = selOf(ws);
+  const sub = JIG.sub();
+  const tab = ['gitlab', 'jenkins'].includes(sub) ? sub : JIG.store.get('cho-tab', 'jenkins');
+  host.className = 'ch';
+  host.innerHTML = JIG.pageHead({
+    iconName: 'hourglass', title: 'Waiting on me', sub: `Approvals in ${esc(ws.ten)} that need you — act right here.`,
+    actions: `<button class="btn" data-refresh>${icon('refresh')}Refresh</button>`,
+  }) + '<div data-tabs></div><div data-body></div>';
+  const body = host.querySelector('[data-body]');
+  let env = null;
+  const pickEnv = () => {
+    const envs = envsOf();
+    if (envs.includes(env)) return;
+    const k = JIG.store.get('cho-env-' + (ws.ma || ''), null);
+    env = envs.includes(k) ? k : envs.find((e) => shown(e).length) || envs[0] || null;
+  };
+  // sending: khoá build đang gửi Approve, Reject. Trong lúc gửi không đọc lại (poller paused), và build đó không bao giờ bị coi là «người khác xử lý».
+  const C = cur = { el: host, ws, tab, fresh: new Set(), first: true, moi: false, last: 0, sending: new Set() };
+  const tabs = JIG.tabs([{ id: 'gitlab', label: 'GitLab', icon: brand('gitlab', 16) }, { id: 'jenkins', label: 'Jenkins', icon: brand('jenkins', 16) }], {
+    active: tab, onChange: (id) => { C.tab = id; JIG.store.set('cho-tab', id); JIG.setSub(id); draw(true); },
+  });
+  tabs.el.querySelectorAll('button').forEach((b) => b.insertAdjacentHTML('beforeend', `<span class="ch-n" data-n="${b.getAttribute('data-id')}"></span>`));
+  host.querySelector('[data-tabs]').append(tabs.el);
+  if (sub !== tab) JIG.setSub(tab);
+
+  const bump = (s, n) => { if (s && s.textContent !== String(n)) { s.textContent = n; s.classList.toggle('zero', !n); s.classList.remove('ch-bump'); void s.offsetWidth; s.classList.add('ch-bump'); } };
+  C.counts = () => {
+    if (!DATA) return;
+    bump(host.querySelector('[data-n=gitlab]'), glNeed(ws).length);
+    bump(host.querySelector('[data-n=jenkins]'), shownAll().length);
+    envsOf().forEach((e) => bump(host.querySelector(`[data-envn="${e}"]`), shown(e).length));
+    updRail(ws);
+  };
+  // Viền đỏ cả cửa sổ khi làm việc với PROD ở tab Jenkins; tab GitLab không viền (M-W5). Env của Waiting không ghi vào env chung.
+  C.frameEnv = () => (C.tab === 'jenkins' && env ? env : '');
+  if (typeof JIG.frameEnv === 'function') JIG.frameEnv(() => (cur === C ? C.frameEnv() : ''));
+  const prodFrame = () => shell('veProd');
+  const draw = C.draw = (anim) => { pickEnv(); C.tab === 'jenkins' ? drawJk(anim) : drawGl(anim); C.counts(); prodFrame(); };
+
+  // ── Lỗi nguồn, Not set, việc ở workspace khác (L2: prototype không vẽ; câu của 1.22 trong component prototype) ──
+  const problems = (which) => {
+    const many = DATA && DATA.du_an && DATA.du_an.length > 1;
+    const errs = ((DATA && DATA.loi) || []).filter((x) => x.nguon === which);
+    const out = errs.map((x) => `<div class="callout err">${icon('alert')}<span>${x.ten && many ? `<b>${esc(x.ten)}:</b> ` : ''}${esc(x.loi)} ${x.doc_luc ? `Last read at ${esc(x.doc_luc)}.` : 'Not read yet.'}${['het_han', 'quyen', 'thieu', 'tu_choi'].includes(x.kieu) ? `<button class="btn sm" data-setup="connections">${icon('gear')}Open Setup</button>` : ''}</span></div>`);
+    if (which === 'GitLab') ((DATA && DATA.mot_phan) || []).forEach((x) => out.push(`<div class="callout warn">${icon('alert')}<span>${esc(x.ten)}: could not read merge requests of ${esc(x.repo)}.</span></div>`));
+    if (which === 'Jenkins' && env && ((DATA && DATA.chua_dat) || []).includes(env)) out.push(`<div class="callout warn">${icon('alert')}<span>Jenkins PROD: Not set. Add its address in Setup › General.<button class="btn sm" data-setup="general">${icon('gear')}Open Setup</button></span></div>`);
+    return out.length ? `<div class="ch-loi">${out.join('')}</div>` : '';
+  };
+  // Việc ở workspace khác (FR-131 của 1.22, giữ theo D-19): một dòng cuối, không vào số. Có việc thì dòng là nút .btn.ghost.sm mở danh sách
+  // (D-31): mỗi việc một hàng .row trong .card, nút «Open in <WS>» đổi workspace rồi mở Waiting ở đúng tab, env của việc đó.
+  const wsList = () => (typeof WS_DS !== 'undefined' && Array.isArray(WS_DS) ? WS_DS : []); // eslint-disable-line no-undef -- WS_DS của ui/chung.js
+  const wsOf = (x) => wsList().find((w) => w.ma !== ws.ma && (w.du_an || []).includes(x.du_an));
+  const other = () => { const h = otherInner(); return h ? `<div class="ch-obox">${h}</div>` : ''; };
+  const otherInner = () => {
+    const n = DATA && DATA.ngoai;
+    if (!n || !((n.ds || []).length || (n.loi || []).length || (n.dang_doc || []).length)) return '';
+    const names = (ds) => (ds.length < 2 ? ds.join('') : ds.slice(0, -1).join(', ') + ' and ' + ds[ds.length - 1]);
+    const parts = [];
+    if ((n.loi || []).length) parts.push(names(n.loi) + ' could not be read');
+    if ((n.dang_doc || []).length) parts.push('reading ' + names(n.dang_doc) + '…');
+    const ds = n.ds || [];
+    const groups = {};
+    ds.forEach((x) => { const w = wsOf(x); if (w) (groups[w.ma] ||= { w, n: 0 }).n++; });
+    const btns = Object.values(groups).map((g) => `<button class="btn sm" data-ws="${esc(g.w.ma)}">${g.n} in ${esc(g.w.ten)}${icon('right')}</button>`).join('');
+    const line = parts.length ? 'Other workspaces: ' + esc(parts.join(' · ')) : `${ds.length} more in other workspaces`;
+    C.otherDs = ds; // nút của hàng trỏ vào đúng danh sách đang vẽ (lượt đọc sau có thể đổi thứ tự DATA.ngoai.ds)
+    if (!ds.length) return `<div class="ch-other">${icon('info')}<span>${line}</span></div>`;
+    const open = !!C.otherOpen;
+    return `<div class="ch-other"><button class="btn ghost sm" data-other aria-expanded="${open}" aria-controls="ch-other-ds">${icon(open ? 'chevron' : 'right')}<span>${line}</span></button>${btns}</div>`
+      + (open ? `<div class="card ch-olist" id="ch-other-ds" aria-label="Waiting on me in other workspaces">${ds.map((x, i) => otherRow(x, i)).join('')}</div>` : '');
+  };
+  const otherRow = (x, i) => {
+    const w = wsOf(x), b = x.loai === 'build';
+    const title = b ? `${esc(x.repo)} <span class="ch-id mono">#${esc(x.so)}</span>` : `${esc(x.repo)} <span class="ch-iid mono">!${esc(x.iid)}</span> ${esc(x.tieu_de || '')}`;
+    const tag = b ? x.rc_tag || x.image_tag || '' : '';
+    const who = String((b ? x.ai : x.tac_gia) || 'unknown');
+    const min = b ? (x.luc ? (Date.now() - x.luc) / 6e4 : null) : x.luc ? (Date.now() - Date.parse(x.luc)) / 6e4 : null;
+    return `<div class="row ch-orow" data-i="${i}"><span class="badge">${b ? 'Build' : 'MR'}</span>
+      <div class="ch-main"><div class="ch-title">${title}</div><div class="ch-meta"><span class="faint">${esc(x.ten || x.du_an || '')}</span>${b ? `<span class="ch-envtag" style="--c:${ENV_C[x.env] || 'var(--idle)'}">${esc(x.env)}</span>` : ''}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}${x.cua_toi ? '<span class="faint">you started this</span>' : ''}</div></div>
+      <span class="ch-who">${avatar(who)}<span class="muted">${esc(who)}</span></span>
+      <span class="ch-age">${min === null ? '' : icon('clock') + JIG.ago(Math.max(0, min))}</span>
+      <span class="ch-act">${w ? `<button class="btn sm" data-wsgo="${i}">Open in ${esc(w.ten)}${icon('right')}</button>` : ''}</span></div>`;
+  };
+  // Đổi workspace (shell) rồi ở lại Waiting của workspace đó; goTo: tab, env của việc vừa bấm (nhớ theo workspace đích như lựa chọn của người dùng)
+  const switchWs = async (b, ma, x) => {
+    b.disabled = true;
+    if (x) { JIG.store.set('cho-tab', x.loai === 'build' ? 'jenkins' : 'gitlab'); if (x.loai === 'build' && x.env) JIG.store.set('cho-env-' + ma, x.env); }
+    const ok = await shell('jigDoiWs', ma, x ? { du_an: x.du_an } : undefined);
+    if (ok === true) goShell(x ? '#cho/' + (x.loai === 'build' ? 'jenkins' : 'gitlab') : '#cho');
+    if (b.isConnected) b.disabled = false;
+    if (ok === undefined) JIG.toast('Open this in the Jig app.', 'info');
+  };
+  const wire = (box) => {
+    box.querySelectorAll('[data-setup]').forEach((b) => { b.onclick = () => goShell('#setup/' + (b.getAttribute('data-setup') || 'general')); }); // FR-172: Not set → General; token → Connections
+    box.querySelectorAll('[data-ws]').forEach((b) => { b.onclick = () => switchWs(b, b.getAttribute('data-ws')); }); // đổi xong thì ở lại Waiting của workspace đó
+    box.querySelectorAll('[data-other]').forEach((b) => { b.onclick = () => { C.otherOpen = !C.otherOpen; redrawOther(); }; });
+    box.querySelectorAll('[data-wsgo]').forEach((b) => { b.onclick = () => { const x = (C.otherDs || [])[+b.getAttribute('data-wsgo')], w = x && wsOf(x); if (w) switchWs(b, w.ma, x); }; });
+  };
+  // Vẽ lại riêng phần việc ở workspace khác (mở, đóng danh sách) mà không vẽ lại bảng: giữ lựa chọn, cuộn và focus của nút
+  const redrawOther = (keepFocus = true) => {
+    const box = body.querySelector('.ch-obox');
+    if (!box) { const h = other(); if (h && body.querySelector('[data-jlist], .ch-bar, .ch-empty')) { body.insertAdjacentHTML('beforeend', h); wire(body.querySelector('.ch-obox')); } return; }
+    const had = box.contains(W.document.activeElement) ? W.document.activeElement : null;
+    const focusKey = had ? (had.hasAttribute('data-other') ? '[data-other]' : had.hasAttribute('data-ws') ? `[data-ws="${had.getAttribute('data-ws')}"]` : had.hasAttribute('data-wsgo') ? `[data-wsgo="${had.getAttribute('data-wsgo')}"]` : '') : '';
+    const h = otherInner();
+    if (!h) { box.remove(); return; }
+    box.innerHTML = h; wire(box);
+    const b = keepFocus ? box.querySelector('[data-other]') : focusKey ? box.querySelector(focusKey) : null;
+    if (b && b.focus) b.focus();
+  };
+
+  // Đọc lại build chờ duyệt mỗi 30 s (tạm dừng khi hộp mở, đang gửi Approve/Reject hay cửa sổ ẩn; ngăn kéo Log không làm dừng, JIG.poller). Giữ lựa chọn; build mới tích sẵn; build người khác đã xử lý rời kèm tên.
+  async function refreshJk() {
+    const moi = C.moi; C.moi = false;
+    const k = await JIG.get('/cho/doc' + (moi ? '?moi=1' : ''));
+    if (!host.isConnected) return;
+    C.last = Date.now();
+    if (!k || !Array.isArray(k.build)) {
+      C.fail = (k && k.loi) || 'Jig cannot be reached.';
+      if (!DATA) { await waitSkel; body.innerHTML = `<div class="card card-pad"><div class="callout err">${icon('alert')}<span>${esc(C.fail)}</span></div></div>`; } else JIG.toast(esc(C.fail), 'err');
+      return;
+    }
+    C.fail = '';
+    const first = C.first, viewEnv = env, envsBefore = envsOf().join();
+    const before = first || !viewEnv ? [] : shown(viewEnv).map((j) => j.key);
+    const old = new Map(BY);
+    const jErr = apply(k);
+    take(ws);
+    pickEnv();
+    if (first) { C.first = false; await waitSkel; if (host.isConnected) draw(true); return; }
+    const gone = jErr ? [] : before.filter((x) => !BY.has(x) && !DONE.has(x) && !C.sending.has(x));
+    gone.forEach((x) => st.jk.delete(x));
+    C.fresh = new Set(viewEnv === env ? shown(env).map((j) => j.key).filter((x) => !before.includes(x)) : []);
+    // Ai đã xử lý: hỏi Jenkins theo Project của build (FR-177); không đọc được thì «elsewhere»
+    const goneJobs = gone.map((x) => old.get(x)).filter(Boolean);
+    const who = {};
+    if (goneJobs.length) {
+      const byP = {};
+      goneJobs.forEach((j) => (byP[j.du_an || ''] ||= []).push(j));
+      await Promise.all(Object.entries(byP).map(async ([p, js]) => {
+        const r = await getP('/cho/xu-ly?' + js.map((j) => 'url=' + encodeURIComponent(j.url)).join('&'), p);
+        Object.assign(who, (r && r.xu_ly) || {});
+      }));
+      if (!host.isConnected) return;
+    }
+    const note = (j) => { const w = who[j.url] || {}; const rej = w.kq === 'rejected'; return { rej, txt: w.ai ? `${rej ? 'Rejected' : 'Approved'} by ${w.ai}` : `${rej ? 'Rejected' : 'Approved'} elsewhere`, ai: w.ai || '' }; };
+    const goneRows = goneJobs.map((j) => {
+      const r = body.querySelector(`.ch-jrow[data-id="${j.n}"]`);
+      if (r) { const t = note(j); r.classList.add('ch-gone'); const c = r.querySelector('[data-c]'); if (c) { c.checked = false; c.disabled = true; } r.querySelector('.ch-act').innerHTML = `<span class="badge ${t.rej ? 'err' : 'ok'} ch-gnote">${esc(t.txt)}</span>`; }
+      return r;
+    }).filter(Boolean);
+    if (C.tab === 'jenkins' && goneRows.length) { await JIG.sleep(GONE_MS); await leave(goneRows); }
+    if (!host.isConnected) return;
+    const freshN = C.fresh.size; // drawList xoá C.fresh sau khi vẽ (prototype đọc sau khi đã xoá nên toast không bao giờ hiện ở tab Jenkins)
+    if (envsOf().join() !== envsBefore) draw(false); else if (C.tab === 'jenkins') drawList(false); else drawGlIf();
+    redrawOther(false); // việc ở workspace khác nằm ngoài [data-jlist]: vẽ lại theo lượt đọc này (giữ mở, đóng và focus)
+    C.counts(); prodFrame();
+    // M-W3: toast ghi tên người xử lý như hàng; không đọc được tên thì «someone else»
+    goneJobs.forEach((j) => { const t = note(j); JIG.toast(`${esc(j.svc)} <span class="mono">#${esc(j.so)}</span> was ${t.rej ? 'rejected' : 'approved'} by ${t.ai ? esc(t.ai) : 'someone else'}`, 'info'); });
+    if (freshN) JIG.toast(`${freshN} new build${freshN > 1 ? 's' : ''} waiting on ${esc(env)} — selected for you`, 'warn');
+  }
+  const poll = C.poll = JIG.poller(host, POLL_S, refreshJk, { source: 'Jenkins', paused: () => C.sending.size > 0 });
+  // Đang ở màn khác (Waiting không hiện) mà cửa sổ còn hiện: vẫn đọc mỗi 60 giây cho số trên rail và Dock như 1.22 (FR-50), không vẽ, không toast.
+  // Cửa sổ ẩn thì không đọc (FR-177). Mở lại Waiting thì show() đọc ngay và vẽ lại.
+  const quiet = setInterval(async () => {
+    if (!host.isConnected) { clearInterval(quiet); return; }
+    if (W.document.hidden || host.getClientRects().length) return;
+    const k = await JIG.get('/cho/doc');
+    if (!host.isConnected || !k || !Array.isArray(k.build) || C.first) return;
+    apply(k); take(ws); pickEnv(); C.counts();
+  }, BG_S * 1000);
+  // Tab GitLab đang mở mà lượt đọc mang MR khác: vẽ lại (giữ lựa chọn)
+  let glSig = '';
+  const sigOf = () => (DATA ? JSON.stringify([(DATA.mr || []).map(mrKey), (DATA.mr_da || []).map(mrKey), DATA.loi]) : '');
+  const drawGlIf = () => { if (sigOf() !== glSig) drawGl(false); };
+
+  host.querySelector('[data-refresh]').onclick = async () => {
+    const b = host.querySelector('[data-refresh]'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Reading…';
+    C.moi = true;
+    await poll.now(); if (!host.isConnected) return;
+    b.disabled = false; b.innerHTML = icon('refresh') + 'Refresh';
+    if (C.tab === 'gitlab') drawGl(false);
+    if (C.fail) return;
+    const errs = (DATA && DATA.loi) || [];
+    if (errs.length) JIG.toast(esc(errs.map((x) => x.loi).join(' ')), 'err');
+    else JIG.toast('Read GitLab and Jenkins just now');
+  };
+  const skel = () => `<div class="card">${Array.from({ length: 4 }, () => '<div class="row" style="grid-template-columns:20px 1fr 220px 120px 140px"><span class="skel" style="width:16px;height:16px"></span><div style="display:grid;gap:6px"><span class="skel" style="width:40%"></span><span class="skel" style="width:65%"></span></div><span class="skel"></span><span class="skel"></span><span class="skel"></span></div>').join('')}</div>`;
+
+  // Hàng rời danh sách: thu chiều cao rồi vẽ lại
+  const leave = (rows) => new Promise((r) => { rows.forEach((x) => { x.style.setProperty('--h', x.offsetHeight + 'px'); x.classList.add('ch-leave'); }); setTimeout(r, rows.length ? LEAVE_MS : 0); });
+
+  // ── Tab Jenkins: chọn một env có Approval (PT, UAT, PREPROD, PROD của workspace, M-W7) rồi làm việc với env đó ──
+  function drawJk(anim) {
+    const envs = envsOf();
+    body.innerHTML = `<div class="ch-jtop">
+        <div class="seg ch-envseg" role="tablist" aria-label="Approval environment"><span class="pill"></span>${envs.map((e) => { const n = shown(e).length; return `<button role="tab" data-env="${esc(e)}" aria-selected="${e === env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}<span class="ch-n ${n ? '' : 'zero'}" data-envn="${esc(e)}">${n}</span></button>`; }).join('')}</div>
+        ${envs.length ? `<span class="faint ch-hint">Only ${esc(envs.join(', '))} have an Approval step</span>` : ''}<div class="grow"></div>${JIG.liveChip('Jig reads builds awaiting approval every 30 s')}</div>
+      <div data-jlist></div>${other()}`;
+    wire(body);
+    const seg = body.querySelector('.ch-envseg');
+    const movePill = () => { const on = seg.querySelector('[aria-selected=true]'), p = seg.querySelector('.pill'); if (on) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } };
+    W.requestAnimationFrame?.(movePill);
+    C.selectEnv = (v) => {
+      if (!v || v === env || !envs.includes(v)) return;
+      env = v; JIG.store.set('cho-env-' + (ws.ma || ''), env);
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === v))); movePill(); prodFrame(); drawList(true);
+    };
+    seg.onclick = (e) => { const b = e.target.closest('[data-env]'); if (b) C.selectEnv(b.getAttribute('data-env')); };
+    drawList(anim);
+  }
+  function drawList(anim) {
+    const box = body.querySelector('[data-jlist]'); if (!box) return;
+    const all = shown(env), can = all.filter((j) => j.duoc), sel = can.filter((j) => st.jk.has(j.key)), high = HIGH.has(env);
+    const head = problems('Jenkins');
+    if (!all.length) {
+      const rest = envsOf().filter((e) => e !== env && shown(e).length);
+      box.innerHTML = head + (env ? `<div class="card ch-jempty" style="--c:${ENV_C[env] || 'var(--idle)'}"><div class="empty"><span class="ch-okring">${icon('check')}</span><b>No builds waiting for approval on ${esc(env)}</b><span>Builds paused at Approval on ${esc(env)} show up here. Jig checks again every 30 s.</span>
+        ${rest.length ? `<div class="btn-group">${rest.map((e) => `<button class="btn sm" data-goenv="${esc(e)}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${shown(e).length} waiting on ${esc(e)}${icon('right')}</button>`).join('')}</div>` : ''}</div></div>`
+        : empty('jenkins'));
+      box.querySelectorAll('[data-goenv]').forEach((b) => { b.onclick = () => C.selectEnv(b.getAttribute('data-goenv')); });
+      wire(box);
+      return;
+    }
+    const projects = new Set(sel.map((j) => j.du_an));
+    // M-K3, M-W4: nút khoá có lý do bằng chữ
+    const block = !sel.length ? 'Select builds first' : sel.length > LOT_MAX ? `Tick at most ${LOT_MAX} builds at a time` : projects.size > 1 ? 'Pick items from one project' : '';
+    const btn = (b) => (block ? `<span data-tip="${esc(block)}">${b}</span>` : b);
+    box.innerHTML = head + `<div class="ch-bar">
+        <input type="checkbox" class="check" data-all aria-label="Select all builds on ${esc(env)}" ${can.length ? '' : 'disabled'}>
+        <span><b>${sel.length}</b> of ${can.length} selected on <span class="ch-envtag" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span></span>
+        <span class="faint ch-hint">${high ? `${icon('lock')}type <code>${esc(env)}</code> and your code to approve` : 'approved builds continue to Helm Deploy'}</span>
+        <div class="grow"></div>
+        ${btn(`<button class="btn danger" data-rej ${block ? 'disabled' : ''}>${icon('x')}Reject${sel.length ? ' ' + sel.length : ''}</button>`)}
+        ${btn(`<button class="btn ok" data-apv ${block ? 'disabled' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} on ${esc(env)}</button>`)}</div>
+      <section class="card ch-env ${env === 'PROD' ? 'prod' : ''}" style="--c:${ENV_C[env] || 'var(--idle)'}">
+        <div class="${anim ? 'stagger' : ''}">${all.map((j, i) => jkRow(j, i)).join('')}</div></section>`;
+    const a = box.querySelector('[data-all]'); a.checked = can.length > 0 && sel.length === can.length; a.indeterminate = sel.length > 0 && sel.length < can.length;
+    a.onchange = () => { can.forEach((j) => (a.checked ? st.jk.add(j.key) : st.jk.delete(j.key))); drawList(false); };
+    box.querySelectorAll('[data-c]').forEach((c) => { c.onchange = () => { const j = all.find((x) => x.n === +c.closest('[data-id]').getAttribute('data-id')); if (j) { if (c.checked) st.jk.add(j.key); else st.jk.delete(j.key); } drawList(false); }; });
+    box.querySelector('[data-apv]').onclick = () => answer(sel, true);
+    box.querySelector('[data-rej]').onclick = () => answer(sel, false);
+    box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const j = all.find((x) => x.n === +b.closest('[data-id]').getAttribute('data-id')); if (j) { if (b.getAttribute('data-act') === 'log') logDrawer(j); else openJenkins(j); } }; });
+    wire(box);
+    C.fresh.clear();
+  }
+  const projName = (x) => (DATA && DATA.du_an && DATA.du_an.length > 1 && x.ten ? `<span class="faint">${esc(x.ten)}</span>` : ''); // workspace nhiều Project (L2)
+  const jkRow = (j, i) => `<label class="row ch-jrow ${st.jk.has(j.key) ? 'sel' : ''} ${C.fresh.has(j.key) ? 'ch-new' : ''}" style="--i:${i}" data-id="${j.n}">
+      ${j.duoc ? `<input type="checkbox" class="check" data-c ${st.jk.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.so)}">` : '<span></span>'}
+      <div class="ch-main"><div class="ch-title">${esc(j.svc)}${C.fresh.has(j.key) ? '<span class="badge warn ch-newb">new</span>' : ''}</div><div class="ch-meta"><span class="tag">${esc(j.tag)}</span><span class="ch-id mono">#${esc(j.so)}</span>${projName(j)}</div></div>
+      <div class="ch-pipe">${stepper(j)}<span class="ch-pnote">${j.duoc ? 'Paused at <b>Approval</b> · next: Helm Deploy' : `Paused at <b>Approval</b> · <a href="${esc(j.url)}" target="_blank" rel="noopener">Answer in Jenkins</a>`}</span></div>
+      <span class="ch-who">${avatar(j.by.name)}<span class="muted">${esc(j.by.name)}</span></span>
+      <span class="ch-age ${(Date.now() - j.since) / 6e4 >= WARN_BUILD_MIN ? 'warn' : ''}">${icon('clock')}${JIG.ago((Date.now() - j.since) / 6e4)}</span>
+      <span class="ch-act"><button class="btn ghost icon sm" data-act="log" data-tip="Log" aria-label="Log">${icon('log')}</button><button class="btn ghost icon sm" data-act="open" data-tip="Open in Jenkins" aria-label="Open in Jenkins">${icon('external')}</button></span></label>`;
+
+  const openJenkins = (j) => { try { W.open(j.url, '_blank', 'noopener'); } catch { JIG.toast(`Opening <code>${esc(j.url)}</code>`, 'info'); } };
+  function logDrawer(j) {
+    const { el, root } = JIG.drawer({
+      title: `${esc(j.svc)} <span class="faint mono">#${esc(j.so)}</span>`, sub: `${esc(j.env)} · ${esc(j.tag)} · triggered by ${esc(j.by.name)}`, width: 720,
+      actions: `<button class="btn sm" data-open>${icon('external')}Open in Jenkins</button>`,
+    });
+    root.querySelector('[data-open]').onclick = () => openJenkins(j);
+    el.innerHTML = '<pre class="log jk-log"><span class="l-ts">Reading log…</span></pre>';
+    getP('/cho/log?url=' + encodeURIComponent(j.url), j.du_an).then((k) => {
+      const pre = el.querySelector('pre'); if (!pre) return;
+      if (!k || k.loi) { el.innerHTML = `<div class="callout err">${icon('alert')}<span>${esc((k && k.loi) || 'Jig cannot be reached.')}</span></div>`; return; }
+      pre.innerHTML = String(k.log || '').split('\n').map((l) => (/\bERROR\b|FAILED|FAILURE|Exception|Traceback|fatal:/.test(l) ? `<span class="l-err">${esc(l)}</span>`
+        : /Proceed or Abort|Input requested/.test(l) ? `<span class="l-warn">${esc(l)}</span>` : /^\[Pipeline\] (stage|\{)/.test(l) ? `<span class="l-info">${esc(l)}</span>` : esc(l))).join('\n');
+      pre.scrollTop = pre.scrollHeight;
+    });
+  }
+
+  async function answer(list, approve) {
+    if (!list.length) return;
+    const nho = await JIG.get('/ma/nho'); // FR-88: cầu đang nhớ mã thì ô mã để trống được
+    const r = await JIG.guard({
+      title: `${approve ? 'Approve' : 'Reject'} ${list.length} build${list.length > 1 ? 's' : ''} on ${esc(env)}`,
+      env, danger: !approve, reason: approve ? false : 'required', code: nho && nho.nho ? 'optional' : true, confirm: approve ? `Approve ${list.length}` : `Reject ${list.length}`,
+      body: `<p>${approve ? 'These builds continue to <b>Helm Deploy</b> on' : 'These builds are aborted at Approval on'} <b>${esc(env)}</b>:</p><ul class="ch-ul">${list.map((j) => `<li><b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> <span class="faint mono">#${esc(j.so)}</span></li>`).join('')}</ul>`,
+    });
+    if (!r || !host.isConnected) return;
+    // Đóng hộp xong thì chu kỳ 30 s thường đã quá hạn: không để lượt đọc chen vào lúc đang gửi rồi coi build của chính mình là «người khác xử lý»
+    list.forEach((j) => C.sending.add(j.key));
+    let k;
+    try {
+      k = await postP('/cho/duyet/nhieu', { muc: list.map((j) => ({ url: j.url, id: j.id })), hanh_dong: approve ? 'proceed' : 'abort', env, ly_do: r.reason || '', xac_nhan: r.env, ma_xn: r.code || '' }, list[0].du_an);
+    } finally {
+      list.forEach((j) => C.sending.delete(j.key));
+    }
+    if (!host.isConnected) return;
+    if (!k || !Array.isArray(k.kq)) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
+    const okKeys = new Set(k.kq.filter((x) => x.ok).map((x) => x.url + '|' + x.id)), bad = k.kq.filter((x) => !x.ok);
+    const done = list.filter((j) => okKeys.has(j.key));
+    done.forEach((j) => { DONE.add(j.key); st.jk.delete(j.key); }); // trước khi hàng trượt ra: lượt đọc chen vào lúc này không coi là «người khác xử lý»
+    await leave(done.map((j) => body.querySelector(`.ch-jrow[data-id="${j.n}"]`)).filter(Boolean));
+    drawList(false); C.counts();
+    if (done.length) JIG.toast(approve ? `Approved ${done.length} on ${esc(env)} — deploying with Helm. <a href="#jenkins">View in Jenkins</a>` : `Rejected ${done.length} on ${esc(env)}`, approve ? 'ok' : 'warn');
+    if (bad.length) JIG.toast(bad.map((x) => `${esc(x.ten)}: ${esc(x.loi)}`).join('<br>'), 'err');
+  }
+
+  // ── Tab GitLab: MR cần tôi approve (+ MR vừa approve trong phiên, để Merge ngay) ──
+  const upd = (m) => Math.max(0, (Date.now() - Date.parse(m.luc || '')) / 6e4 || 0);
+  function drawGl(anim) {
+    glSig = sigOf();
+    const need = glNeed(ws), stay = [...((DATA && DATA.mr_da) || []), ...((DATA && DATA.mr) || [])].filter((m) => st.stay.has(mrKey(m)));
+    const seenK = new Set();
+    const list = [...need, ...stay].filter((m) => !seenK.has(mrKey(m)) && seenK.add(mrKey(m))).sort((a, b) => upd(b) - upd(a));
+    const head = problems('GitLab');
+    if (!list.length) { body.innerHTML = head + empty('gitlab') + other(); wire(body); return; }
+    const can = list.filter((m) => !st.stay.has(mrKey(m))), sel = can.filter((m) => st.gl.has(mrKey(m)));
+    const projects = new Set(sel.map((m) => m.du_an));
+    const block = !sel.length ? 'Select merge requests first' : sel.length > LOT_MAX ? `Tick at most ${LOT_MAX} merge requests at a time` : projects.size > 1 ? 'Pick items from one project' : '';
+    const group = ((DATA && DATA.nhom) || []).join(', ');
+    const apv = `<button class="btn ok" data-apv ${block ? 'disabled' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} selected</button>`;
+    body.innerHTML = head + `<div class="ch-bar">
+        <input type="checkbox" class="check" data-all aria-label="Select all to approve" ${can.length ? '' : 'disabled'}>
+        <span>${can.length ? `<b>${sel.length}</b> of ${can.length} selected` : 'All approved — merge the ones that are ready'}</span><span class="faint ch-hint">approving does not merge · ${esc(group)}</span>
+        <div class="grow"></div><a class="btn ghost" href="#git">${brand('gitlab', 15)}Open GitLab screen</a>
+        ${block ? `<span data-tip="${esc(block)}">${apv}</span>` : apv}</div>
+      <div class="card"><div class="row head ch-grow"><span></span><span>Merge request</span><span>Author</span><span>Pipeline</span><span>Approvals</span><span>Waiting</span><span class="ch-r">Actions</span></div>
+        <div class="${anim ? 'stagger' : ''}">${list.map((m, i) => glRow(m, i)).join('')}</div></div>${other()}`;
+    wire(body);
+    const a = body.querySelector('[data-all]'); a.checked = can.length > 0 && sel.length === can.length; a.indeterminate = sel.length > 0 && sel.length < can.length;
+    a.onchange = () => { can.forEach((m) => (a.checked ? st.gl.add(mrKey(m)) : st.gl.delete(mrKey(m)))); drawGl(false); };
+    body.querySelectorAll('[data-c]').forEach((c) => { c.onchange = () => { const k = c.closest('[data-k]').getAttribute('data-k'); if (c.checked) st.gl.add(k); else st.gl.delete(k); drawGl(false); }; });
+    body.querySelector('[data-apv]').onclick = () => glApprove(sel);
+    body.querySelectorAll('[data-act]').forEach((b) => { b.onclick = async (e) => {
+      e.preventDefault();
+      const m = list.find((x) => mrKey(x) === b.closest('[data-k]').getAttribute('data-k')); if (!m) return;
+      if (b.getAttribute('data-act') === 'approve') return glApprove([m]);
+      // Hộp Merge đúng prototype (screens/cho.js:196, D-16): chỉ xác nhận, không gõ nhánh, không mã, không Squash, Delete source branch.
+      // Cầu vẫn so nhánh đích trang đã hiện với nhánh đích lúc gửi (MR đổi nhánh đích giữa chừng thì không merge).
+      const ok = await JIG.confirm({ title: `Merge ${esc(mrKey(m))}`, confirm: 'Merge', body: `<p><b>${esc(m.tieu_de)}</b></p><p><code>${esc(m.nguon)}</code> → <code>${esc(m.dich)}</code>. A merge cannot be undone.</p>` });
+      if (!ok) return;
+      const k = await postP('/cho/mr/gop', { pid: m.pid, iid: m.iid, sha: m.sha, nhanh: m.dich }, m.du_an);
+      if (!host.isConnected) return;
+      if (!k || !k.ok) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
+      await leave([b.closest('[data-k]')]);
+      st.stay.delete(mrKey(m)); st.gl.delete(mrKey(m));
+      if (DATA) { DATA.mr = (DATA.mr || []).filter((x) => mrKey(x) !== mrKey(m)); DATA.mr_da = (DATA.mr_da || []).filter((x) => mrKey(x) !== mrKey(m)); }
+      draw(false);
+      JIG.toast(`Merged <b>${esc(mrKey(m))}</b> into ${esc(m.dich)}`);
+    }; });
+  }
+  // Approve một MR hay một lô: luôn có hộp xác nhận (M-W1, FR-171), không hỏi mã (Q-M2)
+  async function glApprove(ms) {
+    if (!ms.length) return;
+    const ok = await JIG.confirm({ title: `Approve ${ms.length} merge request${ms.length > 1 ? 's' : ''}`, confirm: `Approve ${ms.length}`, body: `<p>GitLab records the approval under your account. Approving does not merge.</p><ul class="ch-ul">${ms.map((m) => `<li><b>${esc(mrKey(m))}</b> ${esc(m.tieu_de)}</li>`).join('')}</ul>` });
+    if (!ok) return;
+    const k = await postP('/cho/mr/duyet', { muc: ms.map((m) => ({ pid: m.pid, iid: m.iid, sha: m.sha })) }, ms[0].du_an);
+    if (!host.isConnected) return;
+    if (!k || !Array.isArray(k.kq)) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
+    const done = ms.filter((m) => k.kq.some((x) => x.ok && x.pid === m.pid && x.iid === m.iid)), bad = k.kq.filter((x) => !x.ok);
+    done.forEach((m) => { m.nguoi_duyet = [...(m.nguoi_duyet || []), 'you']; m.da_duyet = true; st.gl.delete(mrKey(m)); st.stay.add(mrKey(m)); });
+    C.pop = done.map(mrKey); draw(false); C.pop = null;
+    const ready = done.filter(mergeable).length;
+    if (done.length) JIG.toast(`Approved ${done.length} merge request${done.length > 1 ? 's' : ''}${ready ? ` · ${ready} ready to merge` : ''}`);
+    if (bad.length) JIG.toast(bad.map((x) => `${esc(x.ten)}: ${esc(x.loi)}`).join('<br>'), 'err');
+  }
+  const glRow = (m, i) => {
+    const k = mrKey(m), need = !st.stay.has(k), block = mergeBlock(m), x = approvers(m), n = m.can || 0, done = x >= n;
+    const who = String(m.tac_gia || 'unknown');
+    return `<label class="row ch-grow ${st.gl.has(k) ? 'sel' : ''} ${C.pop && C.pop.includes(k) ? 'flash' : ''}" style="--i:${i}" data-k="${esc(k)}">
+      ${need ? `<input type="checkbox" class="check" data-c ${st.gl.has(k) ? 'checked' : ''} aria-label="Select ${esc(k)}">` : `<span class="ch-done" data-tip="You approved">${icon('check')}</span>`}
+      <div class="ch-main"><div class="ch-title" title="${esc(m.tieu_de)}">${esc(m.tieu_de)}</div><div class="ch-meta"><span class="mono ch-iid">${esc(m.repo)} !${esc(m.iid)}</span><span class="mono faint">${esc(m.nguon)} → ${esc(m.dich)}</span>${m.threads ? `<span class="ch-warn">${esc(m.threads)} thread${m.threads > 1 ? 's' : ''}</span>` : m.gop === 'discussions_not_resolved' ? '<span class="ch-warn">unresolved threads</span>' : ''}${m.xung_dot ? '<span class="ch-warn">conflicts</span>' : ''}${projName(m)}</div></div>
+      <span class="ch-who">${glAvatar(who, 24)}<span class="muted">${esc(who.split(' ')[0])}</span></span>
+      <span>${pipeBadge(m)}</span>
+      <span class="ch-appr ${done ? 'ok' : ''}"><b>${x}</b>/${n}<span class="ch-pips">${Array.from({ length: Math.min(n, 8) }, (_, y) => `<i class="${y < x ? 'on' : ''}"></i>`).join('')}</span></span>
+      <span class="ch-age ${upd(m) >= WARN_MR_MIN ? 'warn' : ''}">${icon('clock')}${JIG.ago(upd(m))}</span>
+      <span class="ch-act">${need ? `<button class="btn sm ok" data-act="approve">${icon('check')}Approve</button>` : '<span class="badge ok">Approved</span>'}
+        <span ${block ? `data-tip="${esc(block)}"` : 'data-tip="Ready to merge"'}><button class="btn sm primary" data-act="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span>
+        <a class="btn ghost icon sm" href="#git" data-tip="Open in GitLab screen" aria-label="Open in GitLab screen">${icon('external')}</a></span></label>`;
+  };
+
+  const empty = (t) => `<div class="card"><div class="empty ch-empty">${brand(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No merge request needs your approval.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
+
+  // ⌘A (FR-121 của 1.22, giữ theo Q-M4, D-30): focus ở trong danh sách hay thanh chọn (không ở ô chữ, không trong hộp) thì làm như ô chọn tất cả
+  // của .ch-bar đang hiện: chưa chọn hay một phần thì chọn hết mục duyệt được, đã hết thì bỏ hết. Focus quay về đúng ô sau khi vẽ lại.
+  C.selectAllKey = (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || String(e.key || '').toLowerCase() !== 'a') return;
+    const t = e.target;
+    if (!t || !t.closest || !host.contains(t) || t.closest('.modal, .drawer')) return;
+    const box = String(t.tagName || '').toUpperCase() === 'INPUT' && String(t.type || (t.getAttribute && t.getAttribute('type')) || '').toLowerCase() === 'checkbox';
+    if (t.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/i.test(t.tagName || '') && !box)) return;
+    if (!t.closest('.ch-bar, .ch-env, label.ch-grow, .ch-grow')) return;
+    const a = body.querySelector('.ch-bar [data-all]'); if (!a || a.disabled) return;
+    e.preventDefault();
+    const q = (v) => String(v).replace(/["\\]/g, '\\$&'); // giá trị trong [attr="…"]: repo, khoá MR là chữ của GitLab
+    const row = t.closest('[data-id], [data-k]'), key = row ? (row.hasAttribute('data-id') ? `[data-id="${q(row.getAttribute('data-id'))}"]` : `[data-k="${q(row.getAttribute('data-k'))}"]`) : '';
+    a.checked = !a.checked; a.onchange && a.onchange();
+    const f = (key && body.querySelector(key + ' [data-c]')) || body.querySelector('.ch-bar [data-all]');
+    if (f && f.focus) f.focus();
+  };
+
+  // Mở màn: skeleton (ít nhất 420 ms như prototype) cho tới lần đọc đầu; mở lại sau khi đã có dữ liệu thì dựng ngay
+  const waitSkel = JIG.sleep(DATA ? 0 : SKEL_MS);
+  if (DATA) { C.first = false; take(ws); pickEnv(); draw(true); } else body.innerHTML = skel();
+  poll.now();
+}
+
+// ⌘A trong danh sách của Waiting (D-30)
+W.document.addEventListener('keydown', (e) => { if (cur && cur.selectAllKey) cur.selectAllKey(e); });
+
+// Link trong trang (#jenkins, #git) đổi màn của shell, không đổi hash của khung
+W.document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  goShell(a.getAttribute('href'));
+});
+
+JIG.cho = {
+  /** Env đang làm việc của Waiting (M-W5: tab GitLab không có env). Shell đọc qua JIG.frameEnv (window.envDang) để viền PROD. */
+  envDang: () => (cur ? cur.frameEnv() : ''),
+  /** Shell báo một câu cho Waiting (window.baoCho: mục mở từ màn khác không còn chờ, lỗi mở mục). Chữ thường, được escape. */
+  say: (msg) => { if (msg) JIG.toast(esc(String(msg)), 'warn'); },
+  /** Lệnh «Select all you can approve» của Bảng lệnh (FR-121 của 1.22, D-30, D-66): chọn hết mục duyệt được ở tab đang mở qua ô chọn tất cả của .ch-bar.
+   *  Chỉ chọn, không bao giờ bỏ chọn (như chonHetDuyet của 1.22); đã chọn hết thì không đổi. ⌘A thì bật/tắt như ô (D-30). → true nếu đã đổi lựa chọn. */
+  selectAll: () => {
+    const a = cur && cur.el.isConnected ? cur.el.querySelector('.ch-bar [data-all]') : null;
+    if (!a || a.disabled || (a.checked && !a.indeterminate)) return false;
+    a.checked = true; if (a.onchange) a.onchange();
+    return true;
+  },
+  /** Đọc lại ngay như nút Refresh. */
+  refresh: () => cur && cur.el.querySelector('[data-refresh]')?.click(),
+  /** Đọc lại và dựng lại như lần mở đầu (không toast, không đánh dấu build mới): phép đo 1:1 dùng sau khi đổi dữ liệu cầu (man/cho/tests/trang_thai.cjs). */
+  reload: () => { if (!cur) return undefined; cur.first = true; cur.moi = true; return cur.poll.now(); },
+};
+
+JIG.screen('cho', {
+  render,
+  // Shell mở lại Waiting: đọc ngay khi lần đọc trước đã quá chu kỳ
+  show() { if (cur && cur.el.isConnected) { cur.counts && cur.counts(); if (Date.now() - cur.last > POLL_S * 1000) cur.poll.now(); } },
+});

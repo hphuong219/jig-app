@@ -1,0 +1,15 @@
+# AC-117 ssh CONG=8751 2026-11-19 14:12:51 ma=a7765df344c5
+     Connected: {"tt":"xong","chu":"●Connected Keeps running on Host 3 h 59 m left","role":"status","ic":"●","lop":"phien-tt phien-tt--ok"}
+ok   AC-117 Connected ghi bằng chữ trong vùng status (role=status) kèm biểu tượng và lớp màu
+ok   AC-117 Host có tmux: chữ ghi Keeps running on Host
+     dòng phiên sshd trong 8 s yên: 2 -> 2
+HONG AC-117 cửa sổ 1024 px: thấy chữ trạng thái và giờ còn lại mà không rê chuột | {"tt":true,"gio":false,"w":712}
+     gia-han 20 phút: {"ok":true} con_phut=19
+HONG AC-117 còn 20 phút (< 30): giờ còn lại hiện màu cảnh báo và có Extend ngay cạnh | {"han":false,"hanChu":"19 m left","lop":"phien-gio it","them":false}
+     chuỗi trạng thái sau khi cắt master: ["↻Reconnecting (1 of 8) Keeps running on Host 19 m left","●Connected Keeps running on Host 19 m left"]
+ok   AC-117 đứt rồi tự nối lại: thanh ghi Reconnecting (n of 8) có số lần
+ok   AC-117 Reconnect nối xong ghi lại mốc giữ chạy đúng
+ok   AC-117 không có lỗi JS trên trang
+BI-PHA 2
+thoat=1
+# ket-luan 1

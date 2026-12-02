@@ -1,0 +1,1356 @@
+// man/ssh/trang/sh.js — màn SSH Midnight (PRD Jig Midnight §4.7, FR-205 đến FR-208). ES module, trang /ssh của cầu (man/ssh/trang/sh.html).
+// Khung render chép từ prototype/screens/ssh.js (sha 0fbd4db1e04ad1b4): cùng anatomy, tên lớp, data-*, nhãn, hằng số. Thay phần mô phỏng (L3):
+// host từ ~/.ssh/config (/ssh/trang-thai), terminal là xterm + PTY + tmux thật (sh-term.js, M-S1), Explorer đọc thật (/ssh/thu-muc-nhieu: một lệnh ssh
+// mỗi lượt, FR-208), tệp đọc, lưu, tạo, đổi tên, xoá, tải lên, tải về qua cầu, editor là CodeMirror của 1.22 (/ssh/cm.js, M-S1).
+// Giữ việc 1.22 mà prototype không vẽ (Q-M4, L5): menu chuột phải của tab terminal (Extend session…, Saved commands…, Ports…, Disconnect; M-S11),
+// Reconnect khi đứt, tmux thiếu trên Mac, cắt 2 000 mục (M-S10), nhớ gốc cây theo Host, Ask Claude từ màn khác, lệnh của Bảng lệnh shell.
+// Phím chỉ ⌘ (M-S3). Nhánh lỗi prototype không có (L2) dùng câu 1.22 trong component prototype (.callout, .empty, .badge).
+import { JIG, icon, esc } from '/ui/jig.js';
+import * as L from '/ssh/sh-lib.js';
+import { createTerm, available as termReady } from '/ssh/sh-term.js';
+
+const { REFRESH, split, join, parent, base, sizeTxt } = L;
+const W = window;
+const ic = (n) => icon(n); // prototype: ic() cho icon riêng của màn (up, back, jump, more, file, upload, hide, pencil, edit); Jig: bộ LINE của ui/jig.js
+const now = () => Date.now();
+const lsGet = (k, d) => { try { const v = W.localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const lsSet = (k, v) => { try { W.localStorage.setItem(k, JSON.stringify(v)); } catch { /* kho bị chặn */ } };
+
+let el = null, ctx = null, ST = null, INFO = { env: {}, bastion: {}, include: true }, tabs = [], cur = -1, timer = 0, dragging = false, expectNew = '', delOpen = false;
+const HS = {}; // Explorer theo host
+const XT = {}; // terminal theo host
+const waitOpen = new Set(); // host đang mở (/ssh/mo chưa xong)
+const MAY = () => (ST && ST.may) || [];
+const PHIEN = () => (ST && ST.phien) || {};
+const curTab = () => tabs[cur];
+const curHost = () => (curTab() ? curTab().host : '');
+const X = () => { const h = curHost(); return h && PHIEN()[h] ? HS[h] : null; };
+const termTabs = (h) => tabs.filter((s) => s.kind === 'term' && s.host === h && s.id);
+const isDirty = (s) => s.kind === 'file' && (s.ed ? s.ed.doi() : s.text != null && s.text !== s.saved);
+const envOf = (h) => L.envOfHost(h, { ...(INFO.env_host || {}), ...(INFO.env || {}) }, (ctx && ctx.envs) || []); // cầu tính (add_host.host_env); thiếu thì đoán như cầu
+const toast = (m, t) => JIG.toast(m, t);
+const post = (p, b) => JIG.post(p, b);
+/** FR-171: lệnh ghi lên Host. Host PREPROD, PROD: hộp gõ tên env (cầu kiểm lại trường xac_nhan: man/ssh/cau typed_write). always: có hộp cả ở env
+ *  thấp (lưu, xoá tệp: FR-171 kể tên). → null khi huỷ; '' hay tên env đã gõ (gửi ở xac_nhan) khi được ghi. */
+async function askWrite(h, { title, body, confirm, always = false }) {
+  const e = envOf(h), high = JIG.HIGH.has(e);
+  if (!high && !always) return '';
+  const ok = await JIG.confirm({ title, body, confirm, danger: e === 'PROD', typeToConfirm: high ? e : undefined });
+  return ok ? (high ? e : '') : null;
+}
+// Màn SSH là iframe của shell; shell giữ iframe khi sang màn khác (section ẩn). Khi đó màn không «đang mở» (FR-208): Explorer không đọc lại.
+const frameHidden = () => { try { const f = W.frameElement; return !!f && !f.getClientRects().length; } catch { return false; } };
+
+function render(host, c) {
+  el = host; ctx = c;
+  const side = (typeof gdDoc === 'function' && gdDoc().ben === 'phai') ? 'right' : 'left'; // eslint-disable-line no-undef
+  JIG.fullView(true);
+  const sw = JIG.store.get('sh-w', L.W_DEF), hid = JIG.store.get('sh-hide', false);
+  host.innerHTML = `<div class="sh-grid ${side === 'right' ? 'flip' : ''} ${hid ? 'hide' : ''}" style="--sh-w:${Math.max(L.W_MIN, Math.min(L.W_MAX, +sw || L.W_DEF))}px"><aside class="sh-side" aria-label="Host and files">
+        <div class="sh-hp"><button class="sh-hp-btn" data-hp aria-haspopup="listbox" aria-expanded="false"><span class="dot" data-hpdot></span><span class="sh-hp-name mono" data-hpname>Choose a host</span><span class="sh-hp-n" data-hpn></span><span class="sh-hp-car">${icon('chevron')}</span></button>
+          <div class="sh-hp-menu" data-hpmenu hidden><div class="sh-search"><input class="input" placeholder="Filter hosts" data-hq></div><div class="list" data-hosts></div><div class="sh-hp-foot"><span class="faint" data-hcount></span><button class="btn sm ghost" data-add-host>${icon('plus')}Add host</button></div></div></div>
+        <div class="sh-ex" data-ex></div>
+      <div class="sh-drag" data-drag title="Drag to resize · double-click to reset"></div></aside>
+      <section class="sh-main"><div class="sh-tabs" data-tabs></div><div class="sh-body" data-body><div class="sh-xts" data-xts hidden></div></div></section></div>`;
+  host.querySelector('[data-add-host]').onclick = addHost;
+  const grid = host.querySelector('.sh-grid'), drag = host.querySelector('[data-drag]');
+  drag.onpointerdown = (e) => {
+    e.preventDefault(); drag.setPointerCapture?.(e.pointerId); grid.classList.add('resizing');
+    const x0 = e.clientX, w0 = grid.querySelector('.sh-side').offsetWidth, dir = grid.classList.contains('flip') ? -1 : 1;
+    drag.onpointermove = (m) => { const w = Math.max(L.W_MIN, Math.min(L.W_MAX, w0 + (m.clientX - x0) * dir)); grid.style.setProperty('--sh-w', w + 'px'); };
+    drag.onpointerup = () => { drag.onpointermove = null; grid.classList.remove('resizing'); JIG.store.set('sh-w', grid.querySelector('.sh-side').offsetWidth); };
+  };
+  drag.ondblclick = () => { grid.style.setProperty('--sh-w', L.W_DEF + 'px'); JIG.store.set('sh-w', L.W_DEF); };
+  JIG.ssh.toggle = () => { const h = grid.classList.toggle('hide'); JIG.store.set('sh-hide', h); drawTabs(); };
+  // Phím của màn: chỉ ⌘ (M-S3: Ctrl+B là prefix tmux, Ctrl+P, Ctrl+S là phím của shell). Bỏ qua khi có hộp.
+  const kb = (e) => {
+    if (!host.isConnected) return W.removeEventListener('keydown', kb);
+    if ([...document.querySelectorAll('.backdrop')].some((b) => !b.classList.contains('out'))) return;
+    const k = String(e.key || '').toLowerCase(), m = e.metaKey && !e.ctrlKey;
+    if (m && !e.shiftKey && k === 'b') { e.preventDefault(); JIG.ssh.toggle(); }
+    else if (m && !e.shiftKey && k === 'p' && X()) { e.preventDefault(); goToFile(); }
+    else if (m && e.shiftKey && k === 'f' && X()) { e.preventDefault(); findIn(X().root); }
+    else if (m && e.shiftKey && k === 'r' && X()) { e.preventDefault(); openGo(); }
+    else if (m && !e.shiftKey && k === 's' && curTab()?.kind === 'file') { e.preventDefault(); saveFile(curTab()); }
+  };
+  W.addEventListener('keydown', kb);
+  host.querySelector('[data-hq]').oninput = () => drawHosts();
+  const btn = host.querySelector('[data-hp]'), menu = host.querySelector('[data-hpmenu]');
+  const shut = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = () => { const o = menu.hidden; menu.hidden = !o; btn.setAttribute('aria-expanded', String(o)); if (o) { drawHosts(); setTimeout(() => host.querySelector('[data-hq]').focus(), 20); } };
+  const out = (e) => { if (!host.isConnected) return W.removeEventListener('pointerdown', out); if (!menu.hidden && !e.target.closest('.sh-hp')) shut(); if (!e.target.closest('.sh-menu')) closeMenu(); };
+  const esc2 = (e) => { if (!host.isConnected) return W.removeEventListener('keydown', esc2); if (e.key === 'Escape' && !menu.hidden) shut(); };
+  W.addEventListener('pointerdown', out); W.addEventListener('keydown', esc2);
+  menu.addEventListener('click', (e) => { if (e.target.closest('[data-h]')) shut(); });
+  clearInterval(timer); timer = setInterval(tick, 1000);
+  drawHosts(); drawTabs(); drawMain(); drawEx();
+  start();
+}
+
+// ── Trạng thái Phiên: /ssh/trang-thai và luồng SSE /ssh/su-kien (FR-75); lỗi thì hỏi định kỳ ──
+let sse = null, pollT = 0;
+async function start() {
+  const [info, s] = await Promise.all([JIG.get('/ssh/them-host'), JIG.get('/ssh/trang-thai')]);
+  if (info && !info.loi) INFO = info;
+  if (s && !s.loi) onStatus(s);
+  else { ST = { may: [], phien: {}, giu: [] }; drawHosts(); }
+  loadWs();
+  try {
+    sse = new W.EventSource('/ssh/su-kien');
+    sse.addEventListener('trang-thai', (e) => { try { onStatus(JSON.parse(e.data)); } catch { /* ảnh hỏng: chờ ảnh sau */ } });
+    sse.onerror = () => { sse.close(); sse = null; poll(); };
+  } catch { poll(); }
+}
+function poll() {
+  clearTimeout(pollT);
+  pollT = setTimeout(async () => { if (!el || !el.isConnected) return; const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); poll(); }, 3000);
+}
+const statusNow = async () => { const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); };
+
+// Dấu trạng thái của tab terminal đang chọn: đổi thì vẽ lại vùng chính (dải mất kết nối, nối xong); không đổi thì không vẽ, không lấy focus
+const termSig = () => { const s = curTab(); if (!s || s.kind !== 'term') return ''; const k = PHIEN()[s.host] || {}; return [s.host, s.id, k.ket_noi, k.tu_noi, k.lan_noi, k.toi_da_noi, k.giu_tren_host].join('|'); };
+function onStatus(s) {
+  const before = tabs.length, had = new Set(tabs.filter((t) => t.kind === 'term').map((t) => t.host + '\n' + t.id)), keep = curTab(), sig = termSig();
+  ST = s;
+  tabs = L.syncTermTabs(tabs.filter((t) => !(t.kind === 'term' && !t.id && PHIEN()[t.host] && (PHIEN()[t.host].tabs || []).length)), s.phien);
+  for (const h of waitOpen) if (!tabs.some((t) => t.host === h && t.kind === 'term')) tabs.push({ kind: 'term', host: h, id: '', wait: true });
+  // tab mới của host đang chờ (+, Open terminal here, Ask Claude) thì chọn nó; không thì giữ tab đang chọn
+  const fresh = tabs.find((t) => t.kind === 'term' && t.id && !had.has(t.host + '\n' + t.id) && (t.host === expectNew || !before));
+  if (fresh) { cur = tabs.indexOf(fresh); if (fresh.host === expectNew) expectNew = ''; }
+  else cur = keep && tabs.includes(keep) ? tabs.indexOf(keep) : Math.min(cur, tabs.length - 1);
+  if (cur < 0 && tabs.length) cur = 0;
+  for (const h of Object.keys(XT)) if (!PHIEN()[h]) { XT[h].dispose(); delete XT[h]; }
+  for (const h of Object.keys(PHIEN())) ensureX(h);
+  tellShell();
+  // Ảnh trạng thái tới qua SSE mỗi khi Phiên đổi (cả mỗi phút đếm hạn): chỉ vẽ lại phần đổi. Không dựng lại Explorer cùng host (giữ ô Go to Folder,
+  // ô tên đang gõ) và không dựng lại tab tệp đang chọn (CodeMirror không mất focus, con trỏ khi đang gõ)
+  if (!el) return;
+  drawTabs(); drawHosts(true);
+  if (curTab() !== keep || !curTab() || termSig() !== sig) drawMain();
+  const x = X(), box = el.querySelector('[data-ex]');
+  if (box && box.dataset.k !== (x ? x.host : '')) drawEx();
+  if (x && pendFiles[x.host]) openPending(x);
+  askLater();
+}
+
+// Shell 1.22 (shell.html) đọc ảnh này cho Bảng lệnh: danh sách Host (⌘O), Host đang chọn. `mo` để rỗng để cột Explorer cũ của shell không hiện
+// cạnh Explorer của màn (FR-205 dời Explorer vào màn; shell gỡ cột đó ở bước khung). `so`: số Phiên cho số trên rail khi shell đọc trường này.
+function tellShell() {
+  try {
+    if (W.parent === W || !ST) return;
+    W.parent.postMessage({ ssh: 'trang-thai', may: MAY(), mo: {}, so: Object.keys(PHIEN()).length, dut: [], noi: [], giu: ST.giu || [], giu_so: ST.giu_so || {}, chon: curHost(), dang: '', phien: [], sel: curHost() }, W.location.origin);
+  } catch { /* không có shell */ }
+}
+
+// ── Host picker ──
+function drawHosts(quiet) { // quiet: vẽ lại do ảnh trạng thái (SSE), không chạy lại rowIn của danh sách đang mở (như M-S7)
+  if (!el) return;
+  const box = el.querySelector('[data-hosts]'), all = MAY();
+  const q = (el.querySelector('[data-hq]').value || '').toLowerCase(), list = all.filter((h) => h.ten.toLowerCase().includes(q) || String(h.dia_chi || '').toLowerCase().includes(q));
+  el.querySelector('[data-hcount]').textContent = `${list.length} of ${all.length} hosts`;
+  const ch = curHost() && PHIEN()[curHost()] ? curHost() : '', nT = ch ? termTabs(ch).length : 0;
+  el.querySelector('[data-hpname]').textContent = ch || 'Choose a host';
+  el.querySelector('[data-hpdot]').className = 'dot ' + (ch ? L.hostDot(PHIEN()[ch]) : '');
+  const hn = el.querySelector('[data-hpn]'); hn.textContent = ch ? String(nT) : `${all.length} hosts`; hn.classList.toggle('n', !!ch); hn.title = ch ? `${nT} terminal${nT === 1 ? '' : 's'} on this host` : '';
+  box.className = 'list stagger';
+  const giu = ST ? ST.giu || [] : [];
+  box.innerHTML = list.length ? list.map((h, i) => {
+    const live = !!PHIEN()[h.ten], env = envOf(h.ten), k = PHIEN()[h.ten], st = L.hostDot(k);
+    const note = k && k.ket_noi === 'dut' ? '<span class="sh-note-err">Connection lost.</span>' : giu.includes(h.ten) ? `<span class="sh-note-warn">${esc(String((ST.giu_so || {})[h.ten] || ''))} running on Host</span>` : '';
+    return `<button class="sh-host ${live ? 'live' : ''} ${curHost() === h.ten ? 'on' : ''}" data-h="${esc(h.ten)}" style="--i:${i}${quiet ? ';animation:none' : ''}"><span class="dot ${st}"></span><span class="sh-host-t"><b class="mono">${esc(h.ten)}</b><small>${esc(h.dia_chi || h.ten)}${env ? ` · ${esc(env)}` : ''}${note ? ` · ${note}` : ''}</small></span>${live ? '<span class="badge ok">Open</span>' : `<span class="sh-go">${icon('right')}</span>`}</button>`;
+  }).join('') : `<div class="empty sh-small">${icon('search')}No host matches</div>`;
+  box.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => connect(b.dataset.h)));
+}
+
+async function connect(name, cwd, claude) {
+  if (!name) return;
+  const k = PHIEN()[name];
+  if (k && !cwd) { const t = tabs.findIndex((s) => s.kind === 'term' && s.host === name); if (t >= 0) cur = t; refreshAll(); return; }
+  if (k) { // terminal mới trên host đang mở (+, Open terminal here, Open Claude here)
+    expectNew = name;
+    const r = await post('/ssh/tab', { host: name, lam: claude ? 'claude' : 'moi', thu_muc: cwd });
+    if (r.loi) { expectNew = ''; return toast(esc(r.loi), 'err'); }
+    return statusNow();
+  }
+  if (waitOpen.has(name)) return;
+  if (envOf(name) === 'PROD' && !await JIG.confirm({ title: `Open a terminal on ${esc(name)}?`, danger: true, body: '<p>This is a <b>production</b> host.</p>', confirm: 'Connect', typeToConfirm: 'PROD' })) return; // Q-M13, M-S12
+  lsSet('ssh-gan', [name, ...lsGet('ssh-gan', []).filter((x) => x !== name)].slice(0, 5)); // Host gần đây của Bảng lệnh ⌘O (shell)
+  waitOpen.add(name); expectNew = name;
+  tabs.push({ kind: 'term', host: name, id: '', wait: true }); cur = tabs.length - 1; refreshAll();
+  const r = await post('/ssh/mo', { host: name });
+  waitOpen.delete(name);
+  if (r.loi) {
+    tabs = tabs.filter((t) => !(t.kind === 'term' && t.host === name && !t.id)); cur = Math.min(cur, tabs.length - 1); expectNew = '';
+    if ((r.cai_dat || []).includes('tmux')) needTmux(name, r.loi); else toast(`${esc(name)}: ${esc(r.loi)}`, 'err');
+    return refreshAll();
+  }
+  ensureX(name);
+  await statusNow();
+}
+const refreshAll = () => { if (!el) return; drawTabs(); drawMain(); drawHosts(); drawEx(); };
+
+// FR-109 của 1.22: Mac thiếu tmux. Câu 1.22 trong thẻ của prototype (L2)
+function needTmux(h, why) {
+  JIG.modal({
+    title: `One thing before ${esc(h)}`, width: 520,
+    body: `<p>Jig needs <b>tmux on this Mac</b> (the Host has its own). It keeps your terminals running when you close Jig or your Mac sleeps.</p><div class="callout"><code>brew install tmux</code></div><p class="faint">Paste it in Terminal. No Homebrew yet? Install it from brew.sh first (about 3 minutes). Asked only once.</p><p class="faint">${esc(why || '')}</p>`,
+    actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Copy', kind: '', value: 'copy' }, { label: 'I installed it, check again', kind: 'primary', value: 'again' }],
+  }).then((v) => { if (v === 'copy') JIG.copy('brew install tmux'); if (v === 'again') connect(h); });
+}
+
+// ── Hàng tab: terminal và tệp chung một hàng (Q-M1) ──
+function drawTabs() {
+  if (!el) return;
+  const box = el.querySelector('[data-tabs]'), hidden = el.querySelector('.sh-grid').classList.contains('hide'), s0 = curTab();
+  const termOn = s0 && s0.kind === 'term' && PHIEN()[s0.host];
+  box.innerHTML = `<button class="btn sm ghost icon sh-side-btn" data-side data-tip="${hidden ? 'Show' : 'Hide'} Explorer ⌘B" aria-label="Toggle Explorer" aria-pressed="${!hidden}">${icon('folder')}</button>` + tabs.map((s, i) => s.kind === 'file'
+    ? `<button class="sh-tab file ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''} title="${esc(s.host + ':' + s.path)}">${ic('file')}<span>${esc(base(s.path))}</span>${isDirty(s) ? '<span class="sh-dirty" title="Unsaved changes"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close file">${icon('x')}</span></button>`
+    : (() => {
+      const k = PHIEN()[s.host], t = ((k && k.tabs) || []).find((y) => y.id === s.id), win = s.id ? winNo(s.host, s.id) : 1, busy = s.wait || (k && (k.ket_noi === 'dang' || k.ket_noi === 'lai'));
+      return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span><span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
+    })()).join('')
+    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>`
+    + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
+  tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
+  box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  box.querySelector('[data-side]').onclick = () => JIG.ssh.toggle();
+  box.querySelectorAll('[data-t]').forEach((b) => {
+    b.onclick = (e) => { const x = e.target.closest('[data-x]'); if (x) return close(+x.dataset.x); select(+b.dataset.t); };
+    b.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { const s = tabs[+b.dataset.t]; if (!s || (s.kind === 'term' && !s.id)) return; e.preventDefault(); menu(b, s.kind === 'file' ? fileMenu(s) : termMenu(s)); } };
+    b.oncontextmenu = (e) => {
+      const s = tabs[+b.dataset.t]; if (!s || (s.kind === 'term' && !s.id)) return;
+      e.preventDefault();
+      // tab tệp: menu áp vào tab được bấm, tệp đang xem không đổi (1.22 FR-138); Esc trả con trỏ về tab đó. Tab terminal: chọn rồi mở menu (M-S11)
+      if (s.kind === 'term') select(+b.dataset.t);
+      el.querySelector(`.sh-tab[data-t="${b.dataset.t}"]`)?.focus();
+      menu({ x: e.clientX, y: e.clientY }, s.kind === 'file' ? fileMenu(s) : termMenu(s));
+    };
+  });
+  box.querySelector('[data-new]').onclick = () => { const h = curHost(); if (h) connect(h, X() ? X().root : '/'); };
+  box.querySelector('[data-clear]')?.addEventListener('click', () => { const x = XT[curHost()]; if (x) { x.write('\x0c'); x.focus(); } });
+  box.querySelector('[data-detach]')?.addEventListener('click', () => detach(curTab()));
+  box.querySelector('[data-claude]')?.addEventListener('click', () => connect(curHost(), X() ? X().root : '/', true));
+}
+const WIN = new Map(); // host\nid → số cửa sổ: tab đầu 1, tab mới lấy số lớn nhất đang dùng + 1; đóng tab khác không đánh số lại (prototype, 1.22)
+function winNo(h, id) {
+  const k = h + '\n' + id; if (WIN.has(k)) return WIN.get(k);
+  const live = tabs.filter((t) => t.kind === 'term' && t.host === h && t.id && WIN.has(h + '\n' + t.id)).map((t) => WIN.get(h + '\n' + t.id));
+  const n = live.length ? Math.max(...live) + 1 : L.winOf(PHIEN(), h, id);
+  WIN.set(k, n); return n;
+}
+let newSeen = false; // nút + cũng chỉ trượt vào lần vẽ đầu (M-S7)
+const select = (i) => { if (!tabs[i]) return; cur = i; const s = tabs[i]; if (s.kind === 'term' && s.id) post('/ssh/tab', { host: s.host, lam: 'chon', id: s.id }); refreshAll(); };
+
+async function close(i, quiet) {
+  const s = tabs[i]; if (!s) return;
+  if (s.kind === 'file') {
+    if (isDirty(s) && !await JIG.confirm({ title: `Discard changes to ${esc(base(s.path))}?`, body: '<p>Your edits are not saved on the host.</p>', confirm: 'Discard', danger: true })) return;
+    s.ed?.huy?.(); tabs.splice(i, 1); cur = Math.min(cur, tabs.length - 1); saveWs(s.host); return refreshAll();
+  }
+  if (!s.id || s.closing) return;
+  if (!quiet) {
+    s.closing = true;
+    const ok = await JIG.modal({
+      title: `Close ${esc(s.host)}?`, danger: true, body: '<p>Closing ends the tmux window. Use <b>Detach</b> to keep it running.</p><p class="faint" data-running hidden></p>',
+      actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Close window', kind: 'danger', value: true }],
+      onMount(m) { // FR-80 của 1.22: lệnh còn chạy trong tab thì nói tên lệnh (cầu hỏi tmux trên Host, không chờ để mở hộp); con trỏ ở Cancel (an toàn)
+        setTimeout(() => m.querySelector('.modal-foot .btn')?.focus(), 0);
+        post('/ssh/tab', { host: s.host, lam: 'chay', id: s.id }).then((r) => { const n = m.querySelector('[data-running]'); if (n && r && r.ranh === false && r.lenh) { n.textContent = `“${r.lenh}” is still running in this terminal. Closing the terminal stops it.`; n.hidden = false; } });
+      },
+    });
+    s.closing = false;
+    if (!ok) { XT[s.host]?.focus(); return; }
+  }
+  // Tab cuối của host: đóng cửa sổ tmux cuối là kết thúc Phiên trên Host (End on Host của 1.22)
+  const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await post('/ssh/tat', { host: s.host, tren_host: true });
+  if (r.loi) return toast(esc(r.loi), 'err');
+  statusNow();
+}
+// Detach (D-10): đóng một tab, tmux của tab đó trên Host chạy tiếp (tab mới + hay lần mở Host sau nhận lại). Tab cuối của Host: ngắt Phiên, giữ tmux
+// (Disconnect của 1.22). Host không có tmux thì nói rõ là chương trình sẽ dừng.
+async function detach(s) {
+  if (!s || s.kind !== 'term' || !s.id || !PHIEN()[s.host]) return;
+  const h = s.host;
+  if (ST && ST.giu_host === false && !await JIG.confirm({ title: `Disconnect ${esc(h)}?`, body: '<p>This Host has no tmux: what runs in its terminals stops when the connection closes.</p>', confirm: 'Disconnect', danger: true })) return;
+  const r = termTabs(h).length > 1 ? await post('/ssh/tab', { host: h, lam: 'tach', id: s.id }) : await post('/ssh/tat', { host: h });
+  if (r.loi) return toast(esc(r.loi), 'err');
+  if (ST && ST.giu_host !== false) toast(`Detached. tmux keeps ${esc(h)} running.`, 'info');
+  statusNow();
+}
+// Disconnect (M-S11, việc của ⋯ Session 1.22): ngắt cả Phiên của Host, tmux trên Host chạy tiếp
+async function disconnect(h) {
+  if (!h || !PHIEN()[h]) return;
+  if (ST && ST.giu_host === false && !await JIG.confirm({ title: `Disconnect ${esc(h)}?`, body: '<p>This Host has no tmux: what runs in its terminals stops when the connection closes.</p>', confirm: 'Disconnect', danger: true })) return;
+  const r = await post('/ssh/tat', { host: h });
+  if (r.loi) return toast(esc(r.loi), 'err');
+  if (ST && ST.giu_host !== false) toast(`Detached. tmux keeps ${esc(h)} running.`, 'info');
+  statusNow();
+}
+
+// ── Menu chuột phải của tab terminal: việc của ⋯ Session 1.22 (M-S11) ──
+function termMenu(s) {
+  const k = PHIEN()[s.host] || {}, inApp = !!(W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.jigCuaSo);
+  return [
+    { l: 'Extend session…', f: () => extendSession(s.host) }, { l: 'Saved commands…', f: () => savedCommands(s.host) }, { l: 'Ports…', f: () => ports(s.host) }, { l: 'Disconnect', f: () => disconnect(s.host) },
+    { sep: 1 },
+    { l: 'Rename terminal…', f: () => renameTerm(s) },
+    ...(k.dut ? [{ l: 'Reconnect now', f: () => reconnect(s.host) }] : []),
+    { l: 'Copy from terminal', f: () => copyTerm(s) },
+    ...(inApp ? [{ l: 'Open in window', f: () => W.webkit.messageHandlers.jigCuaSo.postMessage({ lam: 'mo', host: s.host, tab: s.id }) }] : []),
+    { l: 'End on Host', danger: true, f: () => endOnHost(s.host) },
+  ];
+}
+async function extendSession(h, hours) {
+  const k = PHIEN()[h]; if (!k) return;
+  let g = hours;
+  if (g == null) {
+    const v = await JIG.modal({
+      title: `Extend session on ${esc(h)}`, width: 440,
+      body: `<p>Session ends in ${k.con_phut >= 60 ? Math.floor(k.con_phut / 60) + ' h ' + (k.con_phut % 60) + ' m' : k.con_phut + ' m'}.</p><div class="field"><label>Hours from now</label><input class="input" type="number" min="0.25" max="24" step="0.25" value="${Math.max(0.25, (k.han_phut || 240) / 60)}" data-g></div>`,
+      actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Extend', kind: 'primary', value: 1 }],
+      onMount(m) { const i = m.querySelector('[data-g]'); i.oninput = () => { g = parseFloat(i.value); }; g = parseFloat(i.value); setTimeout(() => i.focus(), 40); },
+    });
+    if (!v) return;
+  }
+  const r = await post('/ssh/gia-han', { host: h, gio: g });
+  toast(r.loi ? esc(r.loi) : `Session on ${esc(h)} extended`, r.loi ? 'err' : 'ok');
+  statusNow();
+}
+async function renameTerm(s) {
+  const t = ((PHIEN()[s.host] || {}).tabs || []).find((y) => y.id === s.id) || {};
+  let name = t.ten || '';
+  const v = await JIG.modal({
+    title: 'Rename terminal', width: 440, body: `<div class="field"><label>Name</label><input class="input" maxlength="40" value="${esc(name)}" data-n></div>`,
+    actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Rename', kind: 'primary', value: 1 }],
+    onMount(m, done) { const i = m.querySelector('[data-n]'); i.oninput = () => { name = i.value; }; i.onkeydown = (e) => { if (e.key === 'Enter') done(1); }; setTimeout(() => i.select(), 40); },
+  });
+  if (!v) return;
+  const r = await post('/ssh/tab', { host: s.host, lam: 'doi-ten', id: s.id, ten: name });
+  if (r.loi) toast(esc(r.loi), 'err');
+  statusNow();
+}
+async function reconnect(h) {
+  const r = await post('/ssh/noi-lai', { host: h, cay: HS[h] ? HS[h].root : '' });
+  toast(r.loi ? esc(r.loi) : 'Run ssh again in every terminal.', r.loi ? 'err' : 'info');
+  statusNow();
+}
+async function copyTerm(s) {
+  const r = await post('/ssh/chep-term', { host: s.host, tab: s.id });
+  toast(r.loi ? esc(r.loi) : 'Copied', r.loi ? 'err' : 'ok');
+}
+async function endOnHost(h) {
+  if (!await JIG.confirm({ title: `End everything on ${esc(h)}?`, body: '<p>Close the connection and stop what runs in its terminals on the Host.</p>', confirm: 'End on Host', danger: true })) return;
+  const r = await post('/ssh/tat', { host: h, tren_host: true });
+  if (r.loi) toast(esc(r.loi), 'err');
+  statusNow();
+}
+// Lệnh lưu sẵn của host (1.22 lenh.js): Insert gõ lệnh vào terminal mà không bấm Enter
+async function savedCommands(h) {
+  let list = ((await JIG.get('/ssh/lenh-luu?host=' + encodeURIComponent(h))).lenh) || [];
+  JIG.modal({
+    title: 'Saved commands', width: 600, actions: [{ label: 'Close', kind: 'ghost', value: null }],
+    body: `<p class="faint">Commands kept for this Host. Insert types one without pressing Enter.</p><div class="sh-pick" data-l></div><div class="sh-cmd-add"><input class="input" placeholder="Name" maxlength="60" data-n><input class="input mono" placeholder="Command" data-c><button class="btn" data-add>${icon('plus')}Add</button></div><p class="sh-goerr" data-err hidden></p>`,
+    onMount(m, done) {
+      const l = m.querySelector('[data-l]'), err = m.querySelector('[data-err]');
+      const draw = () => { l.innerHTML = list.length ? list.map((c) => `<div class="sh-cmd" data-id="${esc(c.id)}"><span class="sh-cmd-t"><b>${esc(c.ten)}</b><span class="faint mono">${esc(c.lenh)}</span></span><button class="btn sm" data-go data-tip="Type it into the terminal without pressing Enter">Insert</button><button class="btn sm ghost icon" data-del aria-label="Delete ${esc(c.ten)}">${icon('trash')}</button></div>`).join('') : '<p class="faint">No saved commands yet.</p>'; };
+      const say = (r) => { err.hidden = !r.loi; err.textContent = r.loi || ''; if (r.lenh) { list = r.lenh; draw(); } };
+      l.onclick = async (e) => {
+        const row = e.target.closest('[data-id]'); if (!row) return;
+        if (e.target.closest('[data-go]')) { const r = await post('/ssh/lenh-luu/go', { host: h, id: row.dataset.id }); if (r.loi) return say(r); done(null); XT[h]?.focus(); }
+        if (e.target.closest('[data-del]')) say(await post('/ssh/lenh-luu/xoa', { host: h, id: row.dataset.id }));
+      };
+      m.querySelector('[data-add]').onclick = async () => { const r = await post('/ssh/lenh-luu', { host: h, ten: m.querySelector('[data-n]').value, lenh: m.querySelector('[data-c]').value }); say(r); if (!r.loi) { m.querySelector('[data-n]').value = ''; m.querySelector('[data-c]').value = ''; } };
+      draw();
+    },
+  });
+}
+// Ports (1.22 cong.js, FR-67): tunnel đi nhờ kết nối chính của Phiên
+async function ports(h) {
+  let v = await JIG.get('/ssh/cong?host=' + encodeURIComponent(h));
+  const text = (t) => (t.kieu === 'L' ? 'Mac ' + t.mac + ' → ' + t.dich + ':' + t.xa : 'Host ' + t.xa + ' → ' + t.dich + ':' + t.mac);
+  JIG.modal({
+    title: `Ports on ${esc(h)}`, width: 640, actions: [{ label: 'Close', kind: 'ghost', value: null }],
+    body: `<div class="sh-pick" data-l></div><p class="faint sh-small">Listening on the Host</p><div class="sh-pick" data-nghe><p class="faint"><span class="spin"></span> Looking for ports…</p></div><div class="sh-cmd-add"><select class="select" data-k><option value="L">Mac → Host</option><option value="R">Host → Mac</option></select><input class="input mono" placeholder="Mac port" data-m><input class="input mono" placeholder="Host port" data-x><input class="input mono" placeholder="localhost" data-d><button class="btn" data-add>${icon('plus')}Forward</button></div><p class="sh-goerr" data-err hidden></p>`,
+    onMount(m) {
+      const l = m.querySelector('[data-l]'), err = m.querySelector('[data-err]');
+      const draw = () => {
+        const cong = (v && v.cong) || [], luu = (v && v.luu) || [];
+        l.innerHTML = (cong.length || luu.length) ? cong.map((t) => `<div class="sh-cmd" data-id="${esc(t.id)}"><span class="sh-cmd-t"><b class="mono">${esc(text(t))}</b>${t.loi ? `<span class="sh-note-err">${esc(t.loi)}</span>` : ''}</span>${t.loi ? '<button class="btn sm" data-again>Try again</button>' : ''}<button class="btn sm ghost" data-keep>${t.luu ? 'Forget' : 'Keep'}</button><button class="btn sm ghost icon" data-close aria-label="Close ${esc(text(t))}">${icon('x')}</button></div>`).join('')
+          + luu.map((t) => `<div class="sh-cmd"><span class="sh-cmd-t"><span class="faint mono">${esc(text(t))} · saved, not open</span></span></div>`).join('') : '<p class="faint">No forwarded ports.</p>';
+        if (v && v.bao) { err.hidden = false; err.textContent = v.bao; }
+      };
+      const take = (r) => { if (r.cong) v = r; err.hidden = !r.loi; err.textContent = r.loi || ''; draw(); };
+      // D-19 (Q-M4): cổng đang nghe trên Host, forward một lần bấm (1.22 cong.js)
+      const nl = m.querySelector('[data-nghe]');
+      const listen = async () => {
+        const k = await JIG.get('/ssh/cong/nghe?host=' + encodeURIComponent(h)), ds = (k && k.nghe) || [];
+        if (!nl.isConnected) return;
+        nl.innerHTML = ds.map((x, i) => `<div class="sh-cmd"><span class="sh-cmd-t"><b class="mono">${esc(String(x.xa) + (x.dich !== 'localhost' ? ' on ' + x.dich : ''))}</b>${x.ten ? `<span class="faint">${esc(x.ten)}</span>` : ''}</span>${x.da ? `<span class="faint mono">Mac ${esc(String(x.mac))}</span>` : `<button class="btn sm" data-fw="${i}" ${x.mac ? '' : 'disabled'} ${x.mac ? '' : `data-tip="No free port near ${esc(String(x.xa))} on this Mac. Use Forward below."`} aria-label="Forward Host port ${esc(String(x.xa))} to Mac port ${esc(String(x.mac || ''))}">${x.mac && x.mac !== x.xa ? 'Forward to Mac ' + esc(String(x.mac)) : 'Forward'}</button>`}</div>`).join('')
+          + (k && k.loi ? `<p class="sh-goerr">${esc(k.loi)}</p>` : ds.length ? '' : '<p class="faint">Nothing is listening on the Host that Jig can see.</p>');
+        nl.onclick = async (e) => {
+          const b = e.target.closest('[data-fw]'); if (!b) return; const x = ds[+b.dataset.fw]; b.disabled = true;
+          const r = await post('/ssh/cong', { host: h, kieu: 'L', mac: x.mac, xa: x.xa, dich: x.dich });
+          take(r); if (!r.loi) toast(`Forwarded. localhost:${esc(String(x.mac))} on this Mac now reaches port ${esc(String(x.xa))} on the Host.`, 'ok');
+          listen();
+        };
+      };
+      listen();
+      l.onclick = async (e) => {
+        const row = e.target.closest('[data-id]'); if (!row) return;
+        const t = (v.cong || []).find((c) => String(c.id) === row.dataset.id);
+        if (e.target.closest('[data-close]')) take(await post('/ssh/cong/dong', { host: h, id: row.dataset.id }));
+        if (e.target.closest('[data-again]')) take(await post('/ssh/cong/lai', { host: h, id: row.dataset.id }));
+        if (e.target.closest('[data-keep]')) take(await post('/ssh/cong/luu', { host: h, id: row.dataset.id, luu: !(t && t.luu) }));
+      };
+      m.querySelector('[data-add]').onclick = async () => {
+        const k = m.querySelector('[data-k]').value, mac = +m.querySelector('[data-m]').value, xa = +m.querySelector('[data-x]').value;
+        const r = await post('/ssh/cong', { host: h, kieu: k, mac: mac || xa, xa: xa || mac, dich: m.querySelector('[data-d]').value || 'localhost' });
+        if (r.goi_y) m.querySelector('[data-m]').value = r.goi_y;
+        take(r);
+      };
+      draw();
+    },
+  });
+}
+
+function drawMain() {
+  if (!el) return;
+  const s = curTab();
+  if (s && s.kind === 'file') return drawEditor(s);
+  drawTerm();
+}
+const bodyEl = () => el.querySelector('[data-body]');
+const xtsEl = () => el.querySelector('[data-xts]');
+const clearBody = (b, keep) => { [...b.children].forEach((n) => { if (n !== keep && !(n.matches && n.matches('[data-xts]'))) n.remove(); }); };
+
+// ── Terminal thật (M-S1) ──
+function ensureX(h) {
+  if (!HS[h]) {
+    HS[h] = { host: h, home: '', root: lsGet('sh-root:' + h, ''), hist: [], open: new Set(), dirs: new Map(), sel: '', hidden: !!JIG.store.get('sh-hidden', false), fresh: new Map(), grew: new Map(), edit: null, scroll: 0, age: 0, queue: [], busy: false, first: true };
+    loadFirst(HS[h]);
+  }
+  return HS[h];
+}
+function termFor(h) {
+  if (XT[h] || !termReady() || !el) return XT[h];
+  XT[h] = createTerm(h, xtsEl(), { onFocusWanted: () => curHost() === h && curTab()?.kind === 'term' && !typing(), toast });
+  return XT[h];
+}
+const typing = () => { const a = document.activeElement; if (!a || a === document.body || a.classList.contains('xterm-helper-textarea')) return false; return a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|file)$/i.test(a.type || '')); };
+function drawTerm() {
+  const t = bodyEl(), s = curTab(), xts = xtsEl();
+  t.className = 'sh-body sh-term';
+  clearBody(t);
+  if (!s || s.kind !== 'term') {
+    xts.hidden = true;
+    t.insertAdjacentHTML('beforeend', `<div class="sh-empty"><div class="sh-empty-ico">${icon('terminal')}</div><b>No terminal open</b><span>Choose a host from the menu above Explorer to open a terminal.</span><span class="faint sh-small">Sessions run in tmux on the host, so closing Jig does not stop them.</span>${WS.length && !Object.keys(PHIEN()).length ? `<button class="btn sm ghost" data-reopen>${icon('refresh')}Reopen last workspace…</button>` : ''}</div>`);
+    t.querySelector('[data-reopen]')?.addEventListener('click', reopenWs);
+    return;
+  }
+  const k = PHIEN()[s.host];
+  if (k && k.ket_noi === 'dut') { // dải kết nối 1.22 (FR-66) trong callout của prototype (L2)
+    t.insertAdjacentHTML('beforeend', `<div class="callout err sh-lost">${icon('alert')}<span><b>Connection lost.</b> ${k.tu_noi ? `Reconnecting (${k.lan_noi || 1}/${k.toi_da_noi || 8})…` : 'Check the network, then reconnect.'} ${k.giu_tren_host ? 'Programs keep running on the Host.' : ''}</span><button class="btn sm" data-reconnect>Reconnect now</button></div>`);
+    t.querySelector('[data-reconnect]').onclick = () => reconnect(s.host);
+  }
+  if (!termReady()) { xts.hidden = true; t.insertAdjacentHTML('beforeend', '<div class="callout err">' + icon('alert') + '<span>This page cannot show terminals (xterm.js did not load). Reload Jig.</span></div>'); return; }
+  xts.hidden = !s.id;
+  if (!s.id) { t.insertAdjacentHTML('beforeend', `<div class="sh-empty"><span class="spin"></span><span class="faint sh-small">Connecting to ${esc(s.host)}…</span></div>`); return; }
+  const x = termFor(s.host);
+  Object.values(XT).forEach((y) => y.el.classList.toggle('on', y === x));
+  if (x) { x.show(s.id); if (!typing()) x.focus(); W.term = x.term; }
+}
+
+// ── Explorer ──
+function drawEx() {
+  if (!el) return;
+  const box = el.querySelector('[data-ex]'), x = X();
+  box.dataset.k = x ? x.host : '';
+  if (!x) { box.innerHTML = `<div class="sh-ex-empty">${icon('folder')}<b>Explorer</b><span>Files of the host show here once a terminal is open.</span></div>`; return; }
+  if (!x.root) { box.innerHTML = `<div class="sh-ex-empty"><span class="spin"></span><span>Reading…</span></div>`; return; }
+  const shown = L.crumbs(x.root, x.home);
+  box.innerHTML = `<div class="sh-ex-h"><b>Explorer</b><span class="sh-count" data-count></span><span class="grow"></span>
+        <button class="btn sm ghost" data-find aria-haspopup="menu" data-tip="Go to File ⌘P · Find in Folder ⌘⇧F">${icon('search')}Find</button>
+        <button class="btn sm ghost icon" data-hidden aria-pressed="${x.hidden}" data-tip="${x.hidden ? 'Hide' : 'Show'} hidden files" aria-label="Show hidden files">${x.hidden ? icon('eye') : ic('hide')}</button>
+        <button class="btn sm ghost icon" data-more aria-haspopup="menu" data-tip="More" aria-label="More actions">${ic('more')}</button></div>
+      <div class="sh-path"><button class="btn sm ghost icon" data-back ${x.hist.length ? '' : 'disabled'} data-tip="Back" aria-label="Back">${ic('back')}</button><button class="btn sm ghost icon" data-upl ${x.root === '/' ? 'disabled' : ''} data-tip="Up one level" aria-label="Up one level">${ic('up')}</button>
+        <nav class="sh-crumbs" data-crumbs aria-label="Folder path">${shown.map((c, i) => `${(i > 0 && shown[0].p !== '/') || i > 1 ? '<span class="sh-sep">/</span>' : ''}<button class="sh-crumb ${i === shown.length - 1 ? 'on' : ''}" data-cr="${esc(c.p)}" ${c.cut ? `title="${esc(c.cut)}"` : `title="${esc(c.p)}"`}>${esc(c.p === x.home ? '~' : c.n)}</button>`).join('')}</nav>
+        <button class="btn sm ghost icon" data-go data-tip="Go to Folder ⌘⇧R" aria-label="Go to folder">${ic('pencil')}</button></div>
+      <div class="sh-goto" data-goto hidden><input class="input mono" data-gi role="combobox" aria-label="Go to folder" aria-autocomplete="list" spellcheck="false" autocomplete="off" placeholder="Path · Tab suggests folders"><div class="sh-sug" data-sug hidden role="listbox"></div><p class="sh-goerr" data-goerr hidden></p></div>
+      <div class="sh-tree" data-tree role="tree" aria-label="Files on ${esc(x.host)}"></div>
+      <div class="sh-q" data-q></div>
+      <div class="sh-upd" data-upd><span class="sh-ring" data-ring></span><span data-updt>Updated just now</span><span class="grow"></span><button class="btn sm ghost icon" data-refresh data-tip="Refresh now" aria-label="Refresh now">${icon('refresh')}</button></div>
+      <input type="file" multiple hidden data-file-in>`;
+  box.querySelector('[data-find]').onclick = (e) => menu(e.currentTarget, [{ l: 'Go to File…', k: '⌘P', f: goToFile }, { l: 'Find in Folder…', k: '⌘⇧F', f: () => findIn(x.root) }]);
+  box.querySelector('[data-hidden]').onclick = () => { setHidden(x, !x.hidden); toast(x.hidden ? 'Showing hidden files' : 'Hiding hidden files', 'info'); };
+  box.querySelector('[data-more]').onclick = (e) => menu(e.currentTarget, ctxItems(x.root, true));
+  box.querySelector('[data-back]').onclick = () => { if (x.hist.length) setRoot(x.hist.pop(), true); };
+  box.querySelector('[data-upl]').onclick = () => setRoot(parent(x.root));
+  box.querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => b.dataset.cr !== x.root && setRoot(b.dataset.cr)));
+  box.querySelector('[data-go]').onclick = openGo;
+  box.querySelector('[data-refresh]').onclick = () => refresh(true);
+  box.querySelector('[data-file-in]').onchange = (e) => { enqueue([...e.target.files], box.dataset.upTo || x.root); e.target.value = ''; };
+  wireGo(box, x);
+  drawTree(); drawQueue(); paintUpd();
+}
+const setHidden = (x, v) => { x.hidden = v; JIG.store.set('sh-hidden', v); drawEx(); };
+
+async function readDirs(x, paths) {
+  const r = await post('/ssh/thu-muc-nhieu', { host: x.host, ds: paths });
+  if (r.loi) return r;
+  if (r.nha) x.home = r.nha;
+  return r;
+}
+async function loadFirst(x) {
+  const want = x.root || '~';
+  let r = await readDirs(x, [want]);
+  let d = r.ds && r.ds[0];
+  if (!r.loi && d && d.mat && want !== '~') { // FR-87 của 1.22: gốc nhớ không còn thì về home
+    toast(`Could not open ${esc(want)} on ${esc(x.host)}, so Explorer shows your home folder.`, 'warn');
+    r = await readDirs(x, ['~']); d = r.ds && r.ds[0];
+  }
+  if (r.loi || !d || d.mat) { x.err = r.loi || 'This folder no longer exists on the Host.'; x.root = x.root || '/'; if (X() === x) drawEx(); return; }
+  x.root = d.that || want; x.open.add(x.root); x.dirs.set(x.root, d); x.age = 0;
+  lsSet('sh-root:' + x.host, x.root);
+  if (X() === x) { drawEx(); openPending(x); }
+}
+
+async function setRoot(p, fromBack) {
+  const x = X(); if (!x) return;
+  if (!x.dirs.has(p)) {
+    const r = await readDirs(x, [p]), d = r.ds && r.ds[0];
+    if (r.loi || !d || d.mat) return toast('No such folder: ' + esc(p), 'err');
+    x.dirs.set(p, d);
+  }
+  if (!fromBack && p !== x.root) x.hist.push(x.root);
+  x.root = p; x.open.add(p); x.sel = ''; x.scroll = 0; lsSet('sh-root:' + x.host, p);
+  drawEx(); saveWs(x.host);
+  el.querySelector('.sh-tree')?.classList.add('sh-rooted');
+}
+
+function drawTree() {
+  const x = X(), tree = el && el.querySelector('[data-tree]'); if (!x || !tree) return;
+  const hadFocus = tree.contains(document.activeElement) && !document.activeElement.matches('input');
+  const dirtyPaths = new Set(tabs.filter((s) => s.kind === 'file' && s.host === x.host && isDirty(s)).map((s) => s.path));
+  const list = L.rows(x), t = now();
+  if (x.err && !x.dirs.has(x.root)) { tree.innerHTML = `<p class="sh-note sh-note-err" style="--d:0">${esc(x.err)}</p>`; el.querySelector('[data-count]').textContent = ''; return; }
+  tree.innerHTML = list.map((r) => {
+    const pad = `style="--d:${r.depth}"`;
+    if (r.note) return `<p class="sh-note ${r.err ? 'sh-note-err' : ''}" ${pad}>${r.note === 'Reading…' ? '<span class="spin"></span>' : ''}${esc(r.note)}</p>`;
+    if (r.input) { const e = x.edit; return `<div class="sh-inrow" ${pad}><span class="sh-car"></span>${e.kind === 'dir' || (e.kind === 'rename' && e.dir) ? icon('folder') : ic('file')}<input class="input mono sh-name" data-name value="${esc(e.value || '')}" aria-label="${e.kind === 'rename' ? 'New name' : e.kind === 'dir' ? 'Folder name' : 'File name'}" aria-invalid="${!!e.err}" spellcheck="false" autocomplete="off">${e.err ? `<p class="sh-inerr" role="alert">${esc(e.err)}</p>` : ''}</div>`; }
+    const n = r.node, fresh = x.fresh.has(r.p) && t - x.fresh.get(r.p) < L.FRESH_MS, grew = x.grew.has(r.p) && t - x.grew.get(r.p) < L.GREW_MS;
+    const sub = r.dir && x.dirs.get(r.p), kids = !r.dir ? null : typeof n.so === 'number' ? n.so : sub && !sub.mat && !sub.loi ? sub.ds.length : null; // số mục: cầu đếm cùng lượt ls (n.so), không thì thư mục đã đọc
+    const when = typeof n.luc === 'number' ? new Date(n.luc * 1000).toLocaleString('en-GB') : n.luc || '';
+    const title = [n.ten, r.dir ? (kids == null ? '' : `${kids} item${kids === 1 ? '' : 's'}`) : sizeTxt(n.co), when].filter(Boolean).join(' · ');
+    const lock = L.isLock(n.ten);
+    return `<div class="sh-row ${r.dir ? 'dir' : ''} ${x.open.has(r.p) ? 'open' : ''} ${x.sel === r.p ? 'sel' : ''} ${fresh ? 'fresh' : ''} ${lock ? 'lock' : ''} ${n.ten.startsWith('.') ? 'dotf' : ''} ${isOpenFile(x, r.p) ? 'shown' : ''}" role="treeitem" ${r.dir ? `aria-expanded="${x.open.has(r.p)}"` : ''} aria-selected="${x.sel === r.p}" tabindex="${x.sel === r.p ? 0 : -1}" data-p="${esc(r.p)}" ${pad} title="${esc(title)}">
+        <span class="sh-car">${r.dir ? icon('right') : ''}</span>${icon(L.iconOf(r))}<span class="sh-nm">${esc(n.ten)}</span>${dirtyPaths.has(r.p) ? '<span class="sh-dirty" title="Unsaved changes"></span>' : ''}${fresh ? '<span class="sh-newb">new</span>' : ''}
+        ${r.dir ? '' : `<span class="sh-sz ${grew ? 'grew' : ''}">${sizeTxt(n.co)}</span>`}
+        <span class="sh-acts">${r.dir ? `<button data-a="jump" data-tip="Jump into folder" aria-label="Jump into ${esc(n.ten)}">${ic('jump')}</button><button data-a="term" data-tip="Open terminal here" aria-label="Open terminal in ${esc(n.ten)}" class="mono">&gt;_</button><button data-a="claude" data-tip="Open Claude here" aria-label="Open Claude in ${esc(n.ten)}" class="sh-cl">✻</button>` : ''}<button data-a="dl" data-tip="Download${r.dir ? ' as .tar.gz' : ''}" aria-label="Download ${esc(n.ten)}">${icon('download')}</button></span></div>`;
+  }).join('') || `<p class="sh-note">This folder is empty.</p>`;
+  const cnt = list.filter((r) => r.p).length; el.querySelector('[data-count]').textContent = `${cnt} item${cnt === 1 ? '' : 's'}`;
+  tree.scrollTop = x.scroll;
+  if (!tree.querySelector('[tabindex="0"]')) tree.querySelector('.sh-row')?.setAttribute('tabindex', '0');
+  if (hadFocus) tree.querySelector('.sh-row.sel')?.focus({ preventScroll: true });
+  wireTree(tree, x);
+  const ni = tree.querySelector('[data-name]');
+  if (ni) { ni.focus(); const dot = ni.value.lastIndexOf('.'); ni.setSelectionRange(0, dot > 0 && x.edit.kind !== 'dir' ? dot : ni.value.length); wireName(ni, x); }
+}
+const isOpenFile = (x, p) => curTab()?.kind === 'file' && curTab().host === x.host && curTab().path === p;
+const nodeOf = (x, p) => { const d = x.dirs.get(parent(p)); return d && !d.mat ? d.ds.find((k) => k.ten === base(p)) : null; };
+const isDirP = (x, p) => p === x.root || !!(nodeOf(x, p) || {}).thu_muc;
+
+function wireTree(tree, x) {
+  tree.onscroll = () => { x.scroll = tree.scrollTop; };
+  tree.onclick = (e) => {
+    const row = e.target.closest('.sh-row'); if (!row) return; const p = row.dataset.p, a = e.target.closest('[data-a]')?.dataset.a;
+    select2(p, row);
+    if (a === 'jump') return setRoot(p);
+    if (a === 'term') return connect(x.host, p);
+    if (a === 'claude') return connect(x.host, p, true);
+    if (a === 'dl') return download(p);
+    activate(p);
+  };
+  tree.oncontextmenu = (e) => { e.preventDefault(); const row = e.target.closest('.sh-row'); if (row) select2(row.dataset.p, row); menu({ x: e.clientX, y: e.clientY }, ctxItems(row ? row.dataset.p : x.root, !row)); };
+  tree.onkeydown = (e) => {
+    if (e.target.matches('input')) return;
+    const rs = [...tree.querySelectorAll('.sh-row')], i = rs.findIndex((r) => r.dataset.p === x.sel), r = rs[i];
+    const go = (j) => { const n = rs[Math.max(0, Math.min(rs.length - 1, j))]; if (n) { select2(n.dataset.p, n); n.focus(); n.scrollIntoView({ block: 'nearest' }); } };
+    const m = e.metaKey; // M-S3: chỉ ⌘
+    if (e.key === 'ArrowDown') { e.preventDefault(); go(i + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); go(i - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(rs.length - 1); }
+    else if (e.key === 'ArrowRight' && r?.classList.contains('dir')) { e.preventDefault(); if (!x.open.has(x.sel)) activate(x.sel); else go(i + 1); }
+    else if (e.key === 'ArrowLeft' && r) { e.preventDefault(); if (r.classList.contains('dir') && x.open.has(x.sel)) activate(x.sel); else { const pp = parent(x.sel), pr = rs.findIndex((n) => n.dataset.p === pp); if (pr >= 0) go(pr); } }
+    else if (e.key === 'Enter' && r) { e.preventDefault(); activate(x.sel); } // Q-M11: Enter mở, F2 đổi tên
+    else if (e.key === 'F2' && r) { e.preventDefault(); startEdit('rename', x.sel); }
+    else if (m && e.key === 'Backspace' && r) { e.preventDefault(); del(x.sel); }
+    else if (m && e.altKey && e.code === 'KeyC' && r) { e.preventDefault(); JIG.copy(x.sel, 'Path copied'); }
+  };
+  // Kéo tệp từ Finder thả vào thư mục (1.22 st-q): thư mục kéo vào bị bỏ kèm câu 1.22
+  const target = (ev) => { const row = ev.target.closest('.sh-row'); return !row ? x.root : row.classList.contains('dir') ? row.dataset.p : parent(row.dataset.p); };
+  const clear = () => { dragging = false; tree.classList.remove('drop'); tree.querySelectorAll('.dropto').forEach((n) => n.classList.remove('dropto')); };
+  tree.ondragover = (e) => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); dragging = true; tree.classList.add('drop'); const t = target(e); tree.querySelectorAll('.sh-row.dropto').forEach((n) => n.classList.remove('dropto')); tree.querySelector(`.sh-row[data-p="${CSS.escape(t)}"]`)?.classList.add('dropto'); };
+  tree.ondragleave = (e) => { if (!tree.contains(e.relatedTarget)) clear(); };
+  tree.ondrop = (e) => {
+    e.preventDefault(); const t = target(e); clear();
+    const files = []; let skipped = 0;
+    for (const it of e.dataTransfer.items || []) { if (it.kind !== 'file') continue; const en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en && en.isDirectory) { skipped++; continue; } const f = it.getAsFile(); if (f) files.push(f); }
+    if (!files.length && !skipped) files.push(...(e.dataTransfer.files || []));
+    if (skipped) toast(skipped === 1 ? 'A folder was skipped. Only files can be uploaded.' : skipped + ' folders were skipped. Only files can be uploaded.', 'warn');
+    enqueue(files, t);
+  };
+}
+function select2(p, row) {
+  const x = X(); x.sel = p;
+  el.querySelectorAll('.sh-row').forEach((n) => { const on = n.dataset.p === p; n.classList.toggle('sel', on); n.setAttribute('aria-selected', on); n.tabIndex = on ? 0 : -1; });
+  if (row && document.activeElement !== row) row.focus({ preventScroll: true });
+}
+async function activate(p) {
+  const x = X(); if (!x) return;
+  if (!isDirP(x, p)) return openFile(p);
+  if (x.open.has(p) && p !== x.root) { x.open.delete(p); drawTree(); return; }
+  x.open.add(p);
+  if (!x.dirs.has(p)) { drawTree(); const r = await readDirs(x, [p]); x.dirs.set(p, r.loi ? { ds: [], loi: r.loi } : r.ds[0]); }
+  if (X() === x) drawTree();
+}
+
+// ── Menu nổi chung: nút Find, ⋯, chuột phải cây, chuột phải tab terminal ──
+let menuEl = null;
+function closeMenu() { menuEl?.remove(); menuEl = null; }
+function menu(at, items) {
+  closeMenu();
+  const back = document.activeElement;
+  const m = (menuEl = document.createElement('div')); m.className = 'sh-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = items.map((it, i) => (it.sep ? '<hr>' : `<button role="${it.check != null ? 'menuitemcheckbox' : 'menuitem'}" ${it.check != null ? `aria-checked="${it.check}"` : ''} data-i="${i}" class="${it.danger ? 'danger' : ''}" ${it.off ? 'disabled' : ''} ${it.t ? `title="${esc(it.t)}"` : ''}><span class="sh-mi">${it.check ? icon('check') : ''}</span><span>${esc(it.l)}</span>${it.k ? `<kbd>${it.k}</kbd>` : ''}</button>`)).join('');
+  document.body.append(m);
+  const btn = !!at.getBoundingClientRect, r = btn ? at.getBoundingClientRect() : { left: at.x, right: at.x, bottom: at.y };
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(W.innerWidth - w - 8, r.left)) + 'px';
+  m.style.top = Math.max(8, Math.min(W.innerHeight - h - 8, r.bottom + (btn ? 4 : 0))) + 'px';
+  m.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; closeMenu(); items[+b.dataset.i].f(); };
+  m.onkeydown = (e) => { const bs = [...m.querySelectorAll('button')].filter((x) => !x.disabled), i = bs.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); } if (e.key === 'Escape') { e.preventDefault(); closeMenu(); if (back && back.isConnected && back !== document.body) back.focus(); } };
+  [...m.querySelectorAll('button')].find((x) => !x.disabled)?.focus();
+}
+// Menu chuột phải như 1.22 (menu-cay), thứ tự B4 kiểm kê. Đứng ở tệp thì thao tác thư mục áp vào thư mục chứa nó.
+function ctxItems(p, isRoot) {
+  const x = X();
+  const act = {
+    'goto-file': () => goToFile(), find: (it) => findIn(it.dir), 'new-file': (it) => startEdit('file', it.dir), 'new-dir': (it) => startEdit('dir', it.dir),
+    upload: (it) => { el.querySelector('[data-ex]').dataset.upTo = it.dir; el.querySelector('[data-file-in]').click(); },
+    term: (it) => connect(x.host, it.dir), claude: (it) => connect(x.host, it.dir, true), root: (it) => setRoot(it.dir),
+    hidden: () => setHidden(x, !x.hidden), refresh: () => refresh(true), rename: () => startEdit('rename', p), delete: () => del(p), copy: () => JIG.copy(p, 'Path copied'), download: () => download(p),
+  };
+  return L.ctxSpec(p, isRoot, { isDir: isDirP(x, p), root: x.root, hidden: x.hidden }).map((it) => (it.sep ? it : { ...it, f: () => act[it.id](it) }));
+}
+
+// ── Ô nhập tên tại chỗ: New File, New Folder, Rename ──
+async function startEdit(kind, p) {
+  const x = X(); if (!x) return;
+  if (kind === 'rename') { const n = nodeOf(x, p); if (!n) return; x.edit = { kind, path: p, parent: parent(p), value: n.ten, dir: !!n.thu_muc }; }
+  else { x.edit = { kind, parent: p, value: '' }; x.open.add(p); if (!x.dirs.has(p)) { const r = await readDirs(x, [p]); if (!r.loi) x.dirs.set(p, r.ds[0]); } }
+  drawTree(); paintUpd();
+}
+function wireName(i, x) {
+  const done = async () => {
+    const e = x.edit, v = i.value.trim(), d = x.dirs.get(e.parent);
+    const err = L.nameError(v, d && d.ds ? d.ds.map((k) => k.ten) : [], e.kind === 'rename' ? base(e.path) : null);
+    if (err) { e.err = err; e.value = i.value; drawTree(); return; }
+    const p = join(e.parent, v);
+    if (e.kind === 'rename' && v === base(e.path)) { x.edit = null; drawTree(); paintUpd(); return; }
+    // FR-171: host PREPROD, PROD gõ tên env trước khi tạo hay đổi tên (env thấp ghi ngay như prototype)
+    const where = `<code>${esc(L.tilde(e.kind === 'rename' ? e.path : p, x.home))}</code> on <b>${esc(x.host)}</b>`;
+    const xn = await askWrite(x.host, e.kind === 'rename'
+      ? { title: `Rename ${esc(base(e.path))} to ${esc(v)}?`, body: `<p>This renames ${where}.</p>`, confirm: 'Rename' }
+      : { title: `Create ${esc(v)}?`, body: `<p>This creates ${where}.</p>`, confirm: 'Create' });
+    if (xn == null) { e.value = i.value; drawTree(); return; }
+    const r = e.kind === 'rename' ? await post('/ssh/doi-ten', { host: x.host, duong: e.path, ten: v, xac_nhan: xn }) : await post('/ssh/tao', { host: x.host, cha: e.parent, ten: v, kieu: e.kind === 'dir' ? 'thu_muc' : 'tep', xac_nhan: xn });
+    if (r.ton_tai || r.loi) { e.err = r.ton_tai ? `${v} already exists here.` : r.loi; e.value = i.value; drawTree(); return; }
+    if (e.kind === 'rename') {
+      tabs.forEach((s) => { if (s.kind === 'file' && s.host === x.host && (s.path === e.path || s.path.startsWith(e.path + '/'))) s.path = p + s.path.slice(e.path.length); });
+      if (x.open.has(e.path)) { x.open.delete(e.path); x.open.add(p); }
+      toast(`Renamed to ${esc(v)}`);
+    } else x.fresh.set(p, now());
+    x.edit = null; x.sel = p;
+    await reread(x, [e.parent]);
+    drawTree(); drawTabs(); paintUpd(); el.querySelector('.sh-row.sel')?.focus();
+    if (e.kind === 'file') openFile(p);
+  };
+  i.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); done(); } if (e.key === 'Escape') { e.preventDefault(); x.edit = null; drawTree(); paintUpd(); el.querySelector('.sh-row.sel')?.focus(); } };
+  i.oninput = () => { x.edit.value = i.value; if (x.edit.err) { x.edit.err = ''; i.removeAttribute('aria-invalid'); i.parentElement.querySelector('.sh-inerr')?.remove(); } };
+  i.onblur = () => setTimeout(() => { if (x.edit && document.activeElement !== i && i.isConnected && !document.querySelector('.backdrop')) { x.edit = null; drawTree(); paintUpd(); } }, 120);
+}
+async function reread(x, dirs) {
+  const r = await readDirs(x, dirs.slice(0, L.MAX_BATCH));
+  if (!r.loi) for (const d of r.ds) x.dirs.set(d.duong, d.mat ? { ds: [], mat: true } : d);
+}
+
+// Xoá: hộp của prototype, cộng phần 1.22 giữ (G): Checking… đếm mục trên Host, nút chỉ nhận sau 600 ms (cổng FR-21)
+async function del(p) {
+  const x = X(), n = nodeOf(x, p); if (!n) return;
+  delOpen = true;
+  let code = '', ready = 0;
+  // FR-171: host PREPROD, PROD gõ tên env (ô như JIG.confirm); nút Delete chỉ nhận khi đã đủ thông tin được 600 ms và tên env đã gõ đúng
+  const env = envOf(x.host), high = JIG.HIGH.has(env);
+  const say = (inside) => `This deletes <code>${esc(L.tilde(p, x.home))}</code>${inside} on <b>${esc(x.host)}</b>. It cannot be undone.`;
+  const ok = await JIG.modal({
+    title: `Delete ${esc(n.ten)}?`, danger: true,
+    body: `<p data-dl>${say(n.thu_muc ? '<span class="faint" data-cnt> Checking…</span>' : '')}</p>`
+      + (high ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(env)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : ''),
+    actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Delete', kind: 'danger', value: true }],
+    onMount(m) {
+      const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), g = m.querySelector('[data-gate]'); b.disabled = true;
+      const can = () => !!ready && now() - ready >= L.DEL_GATE_MS && (!g || g.value.trim() === env);
+      if (g) { g.addEventListener('input', () => { b.disabled = !can(); }); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' && can()) b.click(); }); setTimeout(() => g.focus(), 50); }
+      post('/ssh/xoa-hoi', { host: x.host, duong: p }).then((r) => {
+        if (r.loi) { m.querySelector('[data-dl]').insertAdjacentHTML('afterend', `<div class="callout err">${icon('alert')}<span>${esc(r.loi)}</span></div>`); m.querySelector('[data-cnt]')?.remove(); return; }
+        code = r.ma;
+        if (n.thu_muc) m.querySelector('[data-dl]').innerHTML = say(` and the <b>${r.cat ? r.so + '+' : r.so || 0} item${r.so === 1 ? '' : 's'}</b> in it`); // prototype ghi cả «0 items»
+        ready = now(); setTimeout(() => { if (m.isConnected) b.disabled = !can(); }, L.DEL_GATE_MS);
+      });
+      b.addEventListener('click', (e) => { if (!can()) e.stopPropagation(); }, true);
+    },
+  });
+  delOpen = false;
+  if (!ok || !code) return;
+  el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone');
+  const [r] = await Promise.all([post('/ssh/xoa', { host: x.host, ma: code, xac_nhan: high ? env : '' }), JIG.sleep(L.DEL_GONE_MS)]);
+  if (r.loi) { toast(esc(r.loi), 'err'); await reread(x, [parent(p)]); return drawTree(); }
+  // M-S6: tab tệp dưới đường đã xoá giữ chữ, đánh dấu không còn trên Host (1.22), không đóng mất bản Unsaved
+  tabs.forEach((s) => { if (s.kind === 'file' && s.host === x.host && (s.path === p || s.path.startsWith(p + '/'))) s.mat = true; });
+  x.open.delete(p); if (x.sel === p) x.sel = '';
+  await reread(x, [parent(p)]);
+  refreshAll(); toast(`Deleted ${esc(n.ten)}`, 'info');
+}
+
+async function download(p) {
+  const x = X(), n = nodeOf(x, p) || { ten: base(p), thu_muc: p === x.root };
+  if (L.isLock(n.ten)) return toast('Jig does not download .env files. Use Secrets.', 'warn');
+  if (n.thu_muc) toast(`Packing ${esc(n.ten)}.tar.gz…`, 'info');
+  const r = await post('/ssh/tai-ve', { host: x.host, duong: p, thu_muc: !!n.thu_muc });
+  if (r.loi) return toast(esc(r.loi), 'err');
+  const a = document.createElement('a'); a.href = '/ssh/tai?ma=' + encodeURIComponent(r.ma); a.download = n.thu_muc ? n.ten + '.tar.gz' : n.ten; document.body.append(a); a.click(); a.remove();
+  toast(n.thu_muc ? `${esc(n.ten)}.tar.gz saved to Downloads` : `${esc(n.ten)} saved to Downloads`);
+}
+
+// ── Go to Folder: Tab gợi ý thư mục, Enter đi tới ──
+function openGo() {
+  const x = X(); if (!x) return;
+  if (el.querySelector('.sh-grid').classList.contains('hide')) JIG.ssh.toggle();
+  const g = el.querySelector('[data-goto]'), i = g.querySelector('[data-gi]');
+  g.hidden = false; el.querySelector('.sh-path').hidden = true; i.value = L.tilde(x.root, x.home) + '/'; i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  paintUpd();
+}
+function wireGo(box, x) {
+  const g = box.querySelector('[data-goto]'), i = g.querySelector('[data-gi]'), sug = g.querySelector('[data-sug]'), er = g.querySelector('[data-goerr]');
+  let opts = [], k = -1;
+  const shut = () => { g.hidden = true; sug.hidden = true; er.hidden = true; box.querySelector('.sh-path').hidden = false; paintUpd(); };
+  const suggest = async () => {
+    const v = i.value, dirPart = v.endsWith('/') ? v : v.replace(/[^/]*$/, ''), pre = v.slice(dirPart.length), abs = L.resolve(x.root, dirPart || '.', x.home);
+    let d = x.dirs.get(abs);
+    if (!d) { const r = await readDirs(x, [abs]); d = r.loi ? null : r.ds[0]; if (d && !d.mat) x.dirs.set(abs, d); }
+    opts = d && !d.mat ? d.ds.filter((c) => c.thu_muc && c.ten.startsWith(pre) && (x.hidden || !c.ten.startsWith('.') || pre.startsWith('.'))).sort(L.natural).map((c) => dirPart + c.ten + '/') : [];
+    if (opts.length === 1) { i.value = opts[0]; sug.hidden = true; er.hidden = true; return; }
+    k = -1; sug.hidden = !opts.length; sug.innerHTML = opts.map((o, j) => `<button role="option" data-o="${j}" class="mono">${icon('folder')}${esc(o)}</button>`).join('');
+    er.hidden = !!opts.length; er.textContent = opts.length ? '' : 'No folder starts with that.';
+  };
+  sug.onmousedown = (e) => e.preventDefault();
+  sug.onclick = (e) => { const b = e.target.closest('[data-o]'); if (b) { i.value = opts[+b.dataset.o]; i.focus(); suggest(); } };
+  i.oninput = () => { sug.hidden = true; er.hidden = true; };
+  i.onkeydown = async (e) => {
+    e.stopPropagation();
+    const mark = () => sug.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === k));
+    if (e.key === 'Tab') { e.preventDefault(); suggest(); }
+    else if (e.key === 'ArrowDown' && !sug.hidden) { e.preventDefault(); k = (k + 1) % opts.length; mark(); }
+    else if (e.key === 'ArrowUp' && !sug.hidden) { e.preventDefault(); k = (k - 1 + opts.length) % opts.length; mark(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault(); if (k >= 0 && !sug.hidden) { i.value = opts[k]; suggest(); return; }
+      const p = L.resolve(x.root, i.value.replace(/(.)\/$/, '$1'), x.home), typed = i.value;
+      const r = x.dirs.has(p) ? { ds: [x.dirs.get(p)] } : await readDirs(x, [p]), d = r.ds && r.ds[0];
+      if (!r.loi && d && !d.mat) { x.dirs.set(p, d); shut(); setRoot(p); } else { er.hidden = false; er.textContent = `No such folder: ${typed}`; }
+    }
+    else if (e.key === 'Escape') { e.preventDefault(); shut(); }
+  };
+  i.onblur = () => setTimeout(() => { if (!g.contains(document.activeElement) && !g.hidden) shut(); }, 150);
+}
+
+// ── Go to File (⌘P) và Find in Folder (⌘⇧F): cầu chạy find/grep trên Host (/ssh/tim), trang lọc ──
+// Go to File (⌘P) của prototype; dir: Find Folder… của 1.22 (FR-206: bảng tìm thư mục theo tên chuyển vào Bảng lệnh), cùng hộp, chọn là đặt gốc cây
+function goToFile(dir) {
+  const x = X(); if (!x) return;
+  let all = null;
+  const what = dir ? 'folder' : 'file';
+  JIG.modal({
+    title: dir ? 'Find Folder' : 'Go to File', width: 560, actions: [],
+    body: `<input class="input mono" style="width:100%" placeholder="${dir ? 'Folder' : 'File'} name under ${esc(L.tilde(x.root, x.home))}" data-q><div class="sh-pick" data-l><p class="faint"><span class="spin"></span> Listing ${what}s…</p></div>`,
+    onMount(m, done) {
+      m.querySelector('.modal-foot').remove();
+      const q = m.querySelector('[data-q]'), l = m.querySelector('[data-l]'); let k = 0, hit = [];
+      const draw = () => {
+        if (!all) return;
+        const v = q.value.toLowerCase(); hit = all.ds.filter((p) => p !== '.' && p.toLowerCase().includes(v)).slice(0, L.GOTO_FILE_MAX); k = Math.max(0, Math.min(k, hit.length - 1));
+        l.innerHTML = all.loi ? `<p class="faint">${esc(all.loi)}</p>` : hit.map((p, j) => `<button class="${j === k ? 'on' : ''}" data-j="${j}">${dir ? icon('folder') : ic('file')}<b>${esc(base(p))}</b><span class="faint mono">${esc(L.tilde(parent(join(x.root, p)), x.home))}</span></button>`).join('') || `<p class="faint">No ${what} matches.</p>`;
+      };
+      post('/ssh/tim', { host: x.host, duong: x.root, kieu: dir ? 'thu_muc' : 'ten' }).then((r) => { all = r.loi ? { ds: [], loi: r.loi } : { ...r, ds: (r.ds || []).map((p) => String(p).replace(/^\.\//, '')) }; draw(); });
+      const pick = (p) => { done(null); if (dir) setRoot(join(x.root, p)); else reveal(join(x.root, p)); };
+      l.onclick = (e) => { const b = e.target.closest('[data-j]'); if (b) pick(hit[+b.dataset.j]); };
+      q.oninput = () => { k = 0; draw(); };
+      q.onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); k = Math.min(hit.length - 1, k + 1); draw(); } if (e.key === 'ArrowUp') { e.preventDefault(); k = Math.max(0, k - 1); draw(); } if (e.key === 'Enter' && hit[k]) pick(hit[k]); };
+      setTimeout(() => q.focus(), 30);
+    },
+  });
+}
+function findIn(dir) {
+  const x = X(); if (!x) return;
+  JIG.modal({
+    title: `Find in ${esc(L.tilde(dir, x.home))}`, width: 640, actions: [],
+    body: `<input class="input mono" style="width:100%" placeholder="Text to find, e.g. ERROR" data-q><div class="sh-pick sh-hits" data-l><p class="faint">Type and press Enter. Jig runs grep on ${esc(x.host)}.</p></div>`,
+    onMount(m, done) {
+      m.querySelector('.modal-foot').remove();
+      const q = m.querySelector('[data-q]'), l = m.querySelector('[data-l]');
+      q.onkeydown = async (e) => {
+        if (e.key !== 'Enter' || !q.value.trim()) return;
+        l.innerHTML = '<p class="faint"><span class="spin"></span> Searching…</p>';
+        const v = q.value.trim(), r = await post('/ssh/tim', { host: x.host, duong: dir, kieu: 'chu', q: v });
+        if (r.loi) { l.innerHTML = `<p class="faint">${esc(r.loi)}</p>`; return; }
+        const hits = (r.ds || []).slice(0, L.FIND_MAX);
+        l.innerHTML = hits.length ? `<p class="faint">${hits.length} match${hits.length > 1 ? 'es' : ''}${r.het ? ' · Stopped after 30 seconds. Results are partial.' : r.cat ? ' · Too many results. Showing the first ' + hits.length + '.' : ''}</p>` + hits.map((h, k) => `<button data-k="${k}"><span class="mono sh-hit-f">${esc(L.tilde(join(dir, h.tep), x.home))}:${h.dong}</span><span class="mono sh-hit-l">${L.markHit(h.chu.trim().slice(0, L.FIND_CUT), v)}</span></button>`).join('') : '<p class="faint">No match.</p>';
+        l.onclick = (ev) => { const b = ev.target.closest('[data-k]'); if (b) { const h = hits[+b.dataset.k]; done(null); reveal(join(dir, h.tep), h.dong - 1); } };
+      };
+      setTimeout(() => q.focus(), 30);
+    },
+  });
+}
+// Mở mọi thư mục cha để thấy tệp trong cây, rồi mở tệp
+async function reveal(p, line) {
+  const x = X(); if (!x) return;
+  if (x.root !== '/' && !p.startsWith(x.root + '/')) await setRoot(parent(p));
+  const need = [];
+  for (let d = parent(p); d.startsWith(x.root) && d !== x.root; d = parent(d)) { x.open.add(d); if (!x.dirs.has(d)) need.push(d); }
+  if (need.length) await reread(x, need);
+  x.sel = p; openFile(p, line);
+}
+
+// ── Tab tệp: CodeMirror của 1.22 (M-S1), Preview .md/.html, ⌘S lưu, dải changed ──
+async function openFile(p, line) {
+  const x = X(); if (!x) return;
+  if (L.isLock(base(p))) { toast('Jig hides .env on hosts. Use Secrets to read config.', 'warn'); return; } // Q-M13
+  let i = tabs.findIndex((s) => s.kind === 'file' && s.host === x.host && s.path === p);
+  if (i < 0) { const n = nodeOf(x, p); tabs.push({ kind: 'file', host: x.host, path: p, mode: 'code', loading: true, at: n && typeof n.luc === 'number' ? n.luc : null, }); i = tabs.length - 1; }
+  const s = tabs[i]; cur = i; s.line = line; drawTabs(); drawHosts(); drawTree(); saveWs(x.host);
+  if (s.loading) { drawEditor(s); await loadFile(s); }
+  if (curTab() === s) drawEditor(s);
+}
+async function loadFile(s, last) {
+  const r = await post('/ssh/tep', { host: s.host, duong: s.path, cuoi: !!last });
+  s.loading = false; s.err = ''; s.note = ''; s.img = '';
+  if (r.loi) { s.err = r.loi; return; }
+  if (r.kieu === 'anh') { s.img = r.anh; return; }
+  if (r.kieu === 'nhi_phan') { s.note = 'This is a binary file and cannot be shown.'; return; }
+  if (r.kieu === 'lon') { s.note = 'This image is larger than 3 MB and cannot be shown.'; return; }
+  s.text = s.saved = r.chu; s.ban = r.ban; s.crlf = r.crlf; s.sua = r.sua; s.why = r.ly_do; s.cat = r.cat; s.size = r.co; s.last = !!last; s.mat = false; s.changed = false;
+  s.ed?.huy?.(); s.ed = null; s.edEl = null;
+  makeEditor(s);
+}
+function makeEditor(s) {
+  const lang = L.langOf(s.path);
+  s.edEl = document.createElement('div'); s.edEl.className = 'sh-ed';
+  if (W.CM && typeof W.CM.tao === 'function') {
+    if (ED.co !== L.ED_CO_DEF) s.edEl.style.setProperty('--cm-co', ED.co + 'px');
+    s.ed = W.CM.tao({ cha: s.edEl, chu: s.text, ten: base(s.path), chiDoc: !s.sua, ngat: ED.wrap, onDoi: () => onEdit(s), onLuu: () => saveFile(s) });
+    if (s.cat && s.last) s.ed.cuoi?.();
+    return;
+  }
+  // Không có CodeMirror: editor của prototype (gutter, lớp tô màu, textarea)
+  s.edEl.innerHTML = `<pre class="sh-gut" aria-hidden="true"></pre><div class="sh-ed-in"><pre class="sh-ed-hl" aria-hidden="true"></pre><textarea class="sh-ed-ta" spellcheck="false" aria-label="Contents of ${esc(base(s.path))}"></textarea></div>`;
+  const ta = s.edEl.querySelector('.sh-ed-ta'), pre = s.edEl.querySelector('.sh-ed-hl'), gut = s.edEl.querySelector('.sh-gut');
+  const paint = () => { pre.innerHTML = L.hl(s.text, lang) + '\n'; gut.textContent = s.text.split('\n').map((_, i) => i + 1).join('\n'); };
+  ta.value = s.text; ta.readOnly = !s.sua; paint();
+  ta.oninput = () => { s.text = ta.value; paint(); onEdit(s); };
+  ta.onscroll = () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; };
+  ta.onkeydown = (e) => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); ta.oninput(); } };
+}
+function onEdit(s) {
+  const is = isDirty(s);
+  if (is === !!s.wasDirty) return;
+  s.wasDirty = is;
+  const b = bodyEl();
+  if (curTab() === s) {
+    const st = b.querySelector('[data-fstate]'); if (st) { st.className = 'sh-fstate' + (is ? ' dirty' : ''); st.innerHTML = is ? '<span class="sh-dirty"></span>Unsaved changes' : `${icon('check')}Saved on host`; }
+    const sv = b.querySelector('[data-save]'); if (sv) { sv.disabled = !is; sv.classList.toggle('primary', is); }
+  }
+  drawTabs(); drawTree();
+}
+function drawEditor(s) {
+  const b = bodyEl(); if (!b) return;
+  xtsEl().hidden = true;
+  b.className = 'sh-body sh-file';
+  // Editor của tab đang hiện giữ nguyên chỗ (không gỡ rồi gắn lại): vị trí cuộn, con trỏ không mất khi vẽ lại đầu tệp, dải changed, đóng tab khác
+  const showEd = !s.loading && !s.err && !s.img && !s.note && !(s.mode === 'preview' && L.canPreview(s.path)) && s.edEl, keep = showEd && s.edEl.parentNode === b ? s.edEl : null;
+  clearBody(b, keep);
+  const put = (h) => { if (!keep) return b.insertAdjacentHTML('beforeend', h); const t = document.createElement('div'); t.innerHTML = h; [...t.childNodes].forEach((n) => b.insertBefore(n, keep)); };
+  const lang = L.langOf(s.path), canPrev = L.canPreview(s.path), dirty = isDirty(s), ro = !s.loading && !s.err && s.text != null && !s.sua;
+  const state = dirty ? '<span class="sh-dirty"></span>Unsaved changes' : s.mat ? `${icon('alert')}File no longer on the Host` : ro && !s.sua ? `${icon('lock')}Read only: ${esc(s.why || '')}` : `${icon('check')}Saved on host`;
+  put(`<div class="sh-fh"><span class="mono sh-fp" title="${esc(s.host + ':' + s.path)}">${esc(L.tilde(parent(s.path), (HS[s.host] || {}).home))}/<b>${esc(base(s.path))}</b></span><span class="faint sh-small">${sizeTxt(s.size != null ? s.size : (s.text || '').length)} · ${lang || 'text'}</span>
+        <span class="grow"></span><span class="sh-fstate ${dirty ? 'dirty' : ''}" data-fstate>${state}</span>
+        ${s.cat ? `<button class="btn sm ghost" data-end>${s.last ? 'Show start' : 'Show end'}</button>` : ''}
+        ${lang === 'html' && s.mode === 'preview' ? `<button class="btn sm ghost" data-runjs aria-pressed="${L.runJs()}" data-tip="${L.RUN_TIP}">${L.runJs() ? icon('check') : ''}Run JS</button>` : ''}
+        ${canPrev ? `<div class="sh-seg" role="tablist"><button role="tab" aria-selected="${s.mode === 'code'}" data-mode="code">${ic('edit')}Code</button><button role="tab" aria-selected="${s.mode === 'preview'}" data-mode="preview">${icon('eye')}Preview</button></div>` : ''}
+        <button class="btn sm ghost icon" data-fdl data-tip="Download" aria-label="Download">${icon('download')}</button><button class="btn sm ${dirty ? 'primary' : ''}" data-save ${dirty || s.mat ? '' : 'disabled'}>Save <kbd>⌘S</kbd></button></div>
+      ${s.changed ? `<div class="callout info sh-chg">${icon('info')}<span>${esc(base(s.path))} changed on ${esc(s.host)} after you opened it.</span><button class="btn sm" data-reload>Reload from Host</button></div>` : ''}`);
+  if (s.loading) put('<div class="sh-ed-load"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:55%"></div></div>');
+  else if (s.err) put(`<div class="callout err sh-chg">${icon('alert')}<span>${esc(s.err)}</span><button class="btn sm" data-retry>Try again</button></div>`);
+  else if (s.img) put(`<div class="sh-img"><img alt="${esc(base(s.path))}" src="${esc(s.img)}"></div>`);
+  else if (s.note) put(`<div class="empty sh-small">${icon('file')}${esc(s.note)}</div>`);
+  else if (s.mode === 'preview' && canPrev) {
+    const text = s.ed ? s.ed.lay() : s.text;
+    if (lang === 'md') put(`<article class="sh-md">${W.CM && W.CM.md ? sanitize(W.CM.md(text)) : L.mdHtml(text)}</article>`);
+    else showHtml(s, b, text);
+  } else if (s.edEl) { if (!keep) b.append(s.edEl); if (s.line != null) { gotoLine(s, s.line); s.line = null; } }
+  b.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => { s.mode = m.dataset.mode; drawEditor(s); }));
+  b.querySelector('[data-runjs]')?.addEventListener('click', () => L.setRunJs(!L.runJs()));
+  b.querySelector('[data-save]').onclick = () => saveFile(s, false, s.mat);
+  b.querySelector('[data-fdl]').onclick = () => { const x = HS[s.host]; if (x) { const keep = X(); if (keep === x) download(s.path); } };
+  b.querySelector('[data-end]')?.addEventListener('click', async () => { s.loading = true; drawEditor(s); await loadFile(s, !s.last); if (curTab() === s) drawEditor(s); });
+  b.querySelector('[data-retry]')?.addEventListener('click', async () => { s.loading = true; drawEditor(s); await loadFile(s); if (curTab() === s) drawEditor(s); });
+  b.querySelector('[data-reload]')?.addEventListener('click', async () => {
+    if (isDirty(s) && !await JIG.confirm({ title: 'Reload and lose your edits?', body: '<p>The host copy replaces what you typed.</p>', confirm: 'Reload', danger: true })) return;
+    s.loading = true; drawEditor(s); await loadFile(s); s.at = null; s.wasDirty = false; drawEditor(s); drawTabs(); drawTree();
+  });
+}
+// Xem trước HTML trên Host (D-19 Run JS, cách làm 1.22 xem.js): Run JS tắt thì sandbox="" không chạy script; bật thì allow-scripts. CSP chồng lên trang
+// chặn mọi tải ra ngoài; JS, CSS, ảnh trang trỏ tới được nhúng từ Host (/ssh/xem-phu). Trang có script mà Run JS tắt: callout của prototype kèm nút Run JS
+function showHtml(s, b, text) {
+  const f = document.createElement('iframe'); f.className = 'sh-html'; f.setAttribute('sandbox', L.runJs() ? 'allow-scripts' : ''); f.title = 'Preview of ' + base(s.path);
+  b.append(f);
+  const n = (s.xn = (s.xn || 0) + 1);
+  L.build(s, text).catch(() => ({ html: L.previewDoc(String(text || ''), L.runJs()), sandbox: L.runJs() ? 'allow-scripts' : '', note: '', off: false })).then((r) => { // nhúng hỏng thì xem chữ gốc như 1.22
+    if (s.xn !== n || !f.isConnected) return;
+    f.setAttribute('sandbox', r.sandbox); f.srcdoc = r.html;
+    if (r.note) { const t = b.querySelector('.sh-fh .faint'); if (t) t.textContent += ' · ' + r.note; }
+    if (r.off) {
+      f.insertAdjacentHTML('beforebegin', `<div class="callout info sh-chg" data-jsoff>${icon('info')}<span>${L.OFF_NOTE}</span><button class="btn sm" data-runjs-on data-tip="${L.RUN_TIP}">Run JS</button></div>`);
+      b.querySelector('[data-runjs-on]').onclick = () => L.setRunJs(true);
+    }
+  });
+}
+// marked không làm sạch HTML: bỏ thẻ chạy được, thuộc tính on…, javascript: (tệp trên Host không đáng tin)
+function sanitize(h) {
+  const t = document.createElement('template'); t.innerHTML = String(h);
+  t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,base').forEach((n) => n.remove());
+  t.content.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
+  return t.innerHTML;
+}
+function gotoLine(s, line) {
+  if (s.ed && s.ed.view) { try { const v = s.ed.view, ln = v.state.doc.line(Math.min(v.state.doc.lines, line + 1)); v.dispatch({ selection: { anchor: ln.from, head: ln.to }, scrollIntoView: true }); v.focus(); } catch { /* dòng ngoài tệp */ } return; }
+  const ta = s.edEl && s.edEl.querySelector('.sh-ed-ta'); if (!ta) return;
+  const ls = s.text.split('\n'), pos = ls.slice(0, line).join('\n').length + (line ? 1 : 0); ta.focus(); ta.setSelectionRange(pos, pos + (ls[line] || '').length);
+}
+
+async function saveFile(s, overwrite, create, confirmed, batch) {
+  if (!s || s.kind !== 'file' || s.saving || s.loading || s.err || (!isDirty(s) && !create && !overwrite)) return;
+  if (!s.sua) return;
+  s.saving = true;
+  if (!confirmed) { // D-09: lưu không hỏi như prototype; Host PREPROD, PROD gõ tên env (D-38: cầu FR-171 đòi). Overwrite, Recreate là bước của cùng lần lưu
+    const home = (HS[s.host] || {}).home;
+    const xn = await askWrite(s.host, { title: `Save ${esc(base(s.path))} on ${esc(s.host)}?`, body: `<p>This writes your changes to <code>${esc(L.tilde(s.path, home))}</code> on <b>${esc(s.host)}</b>.</p>`, confirm: 'Save' });
+    if (xn == null) { s.saving = false; return; }
+    s.xn = xn;
+  }
+  const b = curTab() === s ? bodyEl().querySelector('[data-save]') : null; if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Saving…'; }
+  const text = s.ed ? s.ed.lay() : s.text, mark = s.ed && s.ed.moc ? s.ed.moc() : null;
+  const r = await post('/ssh/luu', { host: s.host, duong: s.path, chu: text, ban: s.ban || '', crlf: !!s.crlf, de: !!overwrite, tao: !!create, xac_nhan: s.xn || '' });
+  s.saving = false;
+  if (r.doi && batch) { s.conflict = true; return; } // lô (FR-138): tệp xung đột ở lại, không hỏi từng tệp
+  if (r.mat && batch) { s.mat = true; return; }
+  if (r.doi) {
+    if (curTab() === s) drawEditor(s);
+    for (;;) { // hộp Overwrite của prototype; Show diff (D-19, 1.22) là nút thứ ba của cùng hộp
+      const v = await JIG.modal({ title: `Overwrite ${esc(base(s.path))} on ${esc(s.host)}?`, danger: true, body: '<p>The file changed on the host after you opened it. Overwrite replaces those changes with yours.</p>',
+        actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Show diff', kind: '', value: 'diff' }, { label: 'Overwrite', kind: 'danger', value: 'ow' }] });
+      if (v === 'diff') { await showDiff(s); continue; }
+      if (v === 'ow') return saveFile(s, true, false, true);
+      return;
+    }
+  }
+  if (r.mat) {
+    s.mat = true; if (curTab() === s) drawEditor(s);
+    if (await JIG.confirm({ title: `${esc(base(s.path))} is no longer on ${esc(s.host)}`, body: '<p>Save creates it again with your text.</p>', confirm: 'Recreate' })) return saveFile(s, false, true, true);
+    return;
+  }
+  if (r.loi) { toast(esc(r.loi), 'err'); if (curTab() === s) drawEditor(s); return; }
+  s.ban = r.ban; s.mat = false; s.changed = false; s.at = null; s.saved = text;
+  if (s.ed && mark) s.ed.datGoc(mark);
+  s.wasDirty = isDirty(s);
+  const x = HS[s.host]; if (x) { x.grew.set(s.path, now()); await reread(x, [parent(s.path)]); }
+  if (curTab() === s) drawEditor(s);
+  drawTabs(); drawTree();
+  toast(`Saved ${esc(base(s.path))} on ${esc(s.host)}`);
+}
+
+// ── D-19 (Q-M4): việc 1.22 của tab tệp mà prototype không vẽ, ở menu chuột phải của tab tệp (cùng component .sh-menu) và Bảng lệnh ──
+const ED = { wrap: !!JIG.store.get('sh-wrap', false), co: +JIG.store.get('sh-ed-co', L.ED_CO_DEF) || L.ED_CO_DEF };
+function fileMenu(s) {
+  const ok = !s.loading && !s.err && s.text != null, html = L.langOf(s.path) === 'html';
+  return [
+    { l: 'Show diff', f: () => showDiff(s), off: !ok }, { l: 'Reload from Host', f: () => reloadFile(s), off: s.loading },
+    { sep: 1 },
+    { l: 'Wrap Lines', check: ED.wrap, f: toggleWrap }, { l: 'Smaller Text', f: () => edText(-1), off: ED.co <= L.ED_CO_MIN }, { l: 'Larger Text', f: () => edText(1), off: ED.co >= L.ED_CO_MAX },
+    ...(html ? [{ l: 'Run JS', check: L.runJs(), f: () => L.setRunJs(!L.runJs()) }] : []),
+    { sep: 1 },
+    { l: 'Download', f: () => downloadFile(s) }, { l: 'Copy Path', k: '⌘⌥C', f: () => JIG.copy(s.path, 'Path copied') },
+    { sep: 1 },
+    { l: 'Close', k: '⌘W', f: () => close(tabs.indexOf(s)) },
+    ...['trai', 'phai', 'het'].map((k) => { const g = fileGroup(k, s); return { l: MANY[k].l, f: () => closeMany(k, s), off: !g.length, t: g.length ? '' : MANY[k].none }; }),
+  ];
+}
+// ── Đóng nhiều tab tệp (FR-138 của 1.22): Close All to the Left, to the Right, Close All Files ở menu tab tệp và Bảng lệnh; một hộp cho mọi tệp chưa lưu ──
+const MANY = {
+  trai: { l: 'Close All to the Left', none: 'No files to the left.', pick: (f, i) => f.slice(0, Math.max(i, 0)) },
+  phai: { l: 'Close All to the Right', none: 'No files to the right.', pick: (f, i) => (i < 0 ? [] : f.slice(i + 1)) },
+  het: { l: 'Close All Files', none: 'No files are open.', pick: (f) => [...f] },
+};
+const fileGroup = (k, s) => { const f = tabs.filter((t) => t.kind === 'file'); return MANY[k] ? MANY[k].pick(f, f.indexOf(s)) : []; };
+const listNames = (ds) => { const n = ds.map((t) => (ds.some((y) => y !== t && base(y.path) === base(t.path)) ? t.path : base(t.path))); return n.length > 5 ? [...n.slice(0, 5), `and ${n.length - 5} more`] : n; };
+let manyOpen = false;
+async function closeMany(k, s) {
+  if (manyOpen || !MANY[k]) return;
+  const anchor = s && s.kind === 'file' ? s : null, group = fileGroup(k, anchor);
+  if (!group.length) return toast(!fileGroup('het').length ? MANY.het.none : anchor || k === 'het' ? MANY[k].none : 'Select a file tab first.', 'info');
+  const dirty = group.filter(isDirty);
+  let v = 'bo';
+  if (dirty.length) {
+    manyOpen = true;
+    v = await JIG.modal({
+      title: `Save changes to ${dirty.length === 1 ? '1 file' : dirty.length + ' files'}?`, danger: true,
+      body: `<p>If you close without saving, your changes are lost.</p><ul class="sh-names">${listNames(dirty).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`,
+      actions: [{ label: 'Discard All', kind: 'danger', value: 'bo' }, { label: 'Cancel', kind: 'ghost', value: null }, { label: 'Save All', kind: 'primary', value: 'luu' }],
+      onMount(m) { setTimeout(() => [...m.querySelectorAll('.modal-foot .btn')].pop()?.focus(), 0); }, // con trỏ ở Save All như 1.22: Enter là lưu
+    });
+    manyOpen = false;
+    if (!v) return;
+    if (v === 'luu') for (const t of dirty) if (tabs.includes(t)) await saveFile(t, false, false, false, true);
+  }
+  // Ở lại: Discard All thì tệp có chữ mới ngoài hộp; Save All thì tệp chưa lưu được (xung đột, mất trên Host, lỗi)
+  const stay = (t) => (v === 'bo' ? isDirty(t) && !dirty.includes(t) : isDirty(t) || t.mat);
+  const keep = group.filter((t) => tabs.includes(t) && stay(t)), gone = group.filter((t) => tabs.includes(t) && !stay(t));
+  const was = curTab();
+  gone.forEach((t) => t.ed?.huy?.());
+  tabs = tabs.filter((t) => !gone.includes(t));
+  cur = keep.length ? tabs.indexOf(keep[0]) : was && tabs.includes(was) ? tabs.indexOf(was) : Math.min(cur, tabs.length - 1);
+  if (cur < 0 && tabs.length) cur = 0;
+  refreshAll(); new Set(gone.map((t) => t.host)).forEach(saveWs);
+  if (keep.length) toast(`${keep.length === 1 ? '1 file' : keep.length + ' files'} stayed open because ${keep.length === 1 ? 'it is' : 'they are'} not saved.`, 'warn');
+}
+function toggleWrap() { ED.wrap = !ED.wrap; JIG.store.set('sh-wrap', ED.wrap); tabs.forEach((t) => t.ed?.ngat?.(ED.wrap)); }
+function edText(d) {
+  ED.co = L.edSize(ED.co, d); JIG.store.set('sh-ed-co', ED.co);
+  tabs.forEach((t) => t.edEl?.style.setProperty('--cm-co', ED.co + 'px'));
+}
+async function reloadFile(s) {
+  if (!s || s.kind !== 'file' || s.loading) return;
+  if (isDirty(s) && !await JIG.confirm({ title: 'Reload and lose your edits?', body: '<p>The host copy replaces what you typed.</p>', confirm: 'Reload', danger: true })) return;
+  s.loading = true; if (curTab() === s) drawEditor(s);
+  await loadFile(s); s.at = null; s.wasDirty = false;
+  if (curTab() === s) drawEditor(s); drawTabs(); drawTree();
+}
+function downloadFile(s) { const x = HS[s.host]; if (x && X() === x) download(s.path); }
+// Show diff (1.22 soan.js xemKhac): bản trên Host với chữ đang sửa, theo dòng (L.lineDiff)
+async function showDiff(s) {
+  const r = await post('/ssh/tep', { host: s.host, duong: s.path });
+  if (r.loi || r.kieu !== 'chu' || r.cat) return toast(esc(r.loi || 'Cannot compare: the file on the Host is over 1 MB or is not text.'), 'warn');
+  const mine = s.ed ? s.ed.lay() : s.text, d = L.lineDiff(String(r.chu).replace(/\r\n/g, '\n').split('\n'), String(mine || '').split('\n'));
+  return JIG.modal({
+    title: `Changes in ${esc(base(s.path))}`, width: 760, actions: [{ label: 'Close', kind: 'ghost', value: null }],
+    body: `<p class="faint">${esc(L.diffNote(d))}</p>${d.ra.length ? `<pre class="sh-diff">${d.ra.map(([k, t]) => `<span class="${k === '-' ? 'del' : k === '+' ? 'add' : ''}">${esc(k + ' ' + t)}</span>`).join('')}</pre>` : ''}`,
+  });
+}
+
+// ── D-19 (Q-M4): khôi phục không gian lần trước (1.22 khong-gian.js; cầu: man/ssh/cau/workspace.py) ──
+// Màn rỗng (No terminal open) có nút .btn.ghost.sm `Reopen last workspace…` khi cầu còn ảnh của Host chưa mở; hộp liệt kê Host (đánh dấu sẵn), Reopen
+// mở lại terminal ở đúng thư mục, tệp, cổng; Not now bỏ ảnh. Tệp của Host mở lại chỉ mở khi Host đó là Host đang chọn (không đọc cùng lúc mọi Host).
+let WS = [];
+const pendFiles = {};
+let wsT = {};
+async function loadWs() {
+  if (Object.keys(PHIEN()).length) return;
+  const r = await JIG.get('/ssh/khong-gian');
+  WS = (r && !r.loi && r.host) || [];
+  if (WS.length && !curTab()) drawMain();
+}
+async function reopenWs() {
+  let pick = WS.map((x) => x.host);
+  const v = await JIG.modal({
+    title: 'Reopen your last workspace?', width: 520,
+    body: `<div class="list" data-ws>${WS.map((x) => `<label class="row sh-ws"><input type="checkbox" class="check" checked value="${esc(x.host)}"><b class="mono">${esc(x.host)}</b><span class="faint sh-small">${esc(L.wsLine(x))}</span></label>`).join('')}</div><p class="faint sh-small" style="margin:12px 0 0">Terminals open in the folders you left them in. Files and forwarded ports open again too.</p>`,
+    actions: [{ label: 'Not now', kind: 'ghost', value: 'no' }, { label: 'Reopen', kind: 'primary', value: 'yes' }],
+    onMount(m) { m.querySelectorAll('[data-ws] .check').forEach((c) => (c.onchange = () => { pick = [...m.querySelectorAll('[data-ws] .check')].filter((y) => y.checked).map((y) => y.value); })); },
+  });
+  if (v === 'no') { await post('/ssh/khong-gian/bo', {}); WS = []; return drawMain(); }
+  if (v !== 'yes' || !pick.length) return;
+  const r = await post('/ssh/khoi-phuc', { hosts: pick });
+  WS = [];
+  Object.entries(r.mo || {}).forEach(([h, o]) => { if (o.cay) lsSet('sh-root:' + h, o.cay); if ((o.tep || []).length) pendFiles[h] = o.tep.slice(); });
+  Object.entries(r.loi_host || {}).forEach(([h, e]) => toast(`${esc(h)}: ${esc(e)}`, 'err'));
+  const first = Object.keys(r.mo || {})[0]; if (first) expectNew = first;
+  await statusNow();
+}
+async function openPending(x) {
+  const ds = pendFiles[x.host]; if (!ds || X() !== x || !x.root) return;
+  delete pendFiles[x.host];
+  for (const p of ds) { if (X() !== x) return; await openFile(p); }
+}
+// Trang báo cầu tệp đang mở và gốc cây của Host (chỉ đường dẫn), để lần sau mở lại đúng chỗ
+function saveWs(h) {
+  if (!h || !PHIEN()[h] || pendFiles[h]) return;
+  clearTimeout(wsT[h]);
+  wsT[h] = setTimeout(() => { if (PHIEN()[h]) post('/ssh/khong-gian', { host: h, tep: tabs.filter((t) => t.kind === 'file' && t.host === h).map((t) => t.path), cay: (HS[h] && HS[h].root) || '' }); }, 1500);
+}
+
+// ── Hàng đợi upload ở chân Explorer (1.22 tai-len.js, /ssh/len): tiến độ %, Cancel, trùng tên → Overwrite/Skip, lỗi kèm × ──
+async function enqueue(files, dir) {
+  const x = X(); if (!x || !files.length) return;
+  // FR-171: host PREPROD, PROD gõ tên env một lần cho cả lô (env thấp tải lên ngay như prototype)
+  const n = files.length, xn = await askWrite(x.host, { title: `Upload ${n} file${n === 1 ? '' : 's'} to ${esc(x.host)}?`, body: `<p>Jig writes ${n === 1 ? esc(files[0].name) : 'them'} to <code>${esc(L.tilde(dir, x.home))}</code> on <b>${esc(x.host)}</b>.</p>`, confirm: 'Upload' });
+  if (xn == null) return;
+  const names = new Set(((x.dirs.get(dir) || {}).ds || []).map((k) => k.ten));
+  files.forEach((f) => x.queue.push({ id: Math.random().toString(36).slice(2), f, name: f.name, size: f.size, dir, st: names.has(f.name) ? 'ask' : 'up', pct: 0, de: false, xn }));
+  drawQueue(); paintUpd(); pump(x);
+}
+async function pump(x) {
+  if (x.pumping) return; x.pumping = true;
+  for (;;) {
+    const it = x.queue.find((q) => q.st === 'up'); if (!it || !el || !el.isConnected) break;
+    const r = await new Promise((res) => {
+      const q = new XMLHttpRequest(); it.xhr = q;
+      q.open('POST', '/ssh/len');
+      q.setRequestHeader('X-Fa-Host', x.host); q.setRequestHeader('X-Fa-Duong', encodeURIComponent(join(it.dir, it.name))); q.setRequestHeader('X-Fa-De', it.de ? '1' : '0'); q.setRequestHeader('X-Fa-Xac-Nhan', it.xn || '');
+      q.upload.onprogress = (e) => { if (e.lengthComputable) { it.pct = (100 * e.loaded) / e.total; if (X() === x) drawQueue(); } };
+      q.onload = () => { try { res(JSON.parse(q.responseText)); } catch { res({ loi: 'The upload did not finish.' }); } };
+      q.onerror = () => res({ loi: 'Jig cannot be reached.' });
+      q.onabort = () => res({ huy: true });
+      q.send(it.f);
+    });
+    it.xhr = null;
+    if (r.huy || it.st !== 'up') continue;
+    if (r.ton_tai) { it.st = 'ask'; drawQueue(); paintUpd(); continue; }
+    if (r.loi) { it.st = 'err'; it.err = r.loi; drawQueue(); continue; }
+    const p = join(it.dir, it.name), had = ((x.dirs.get(it.dir) || {}).ds || []).some((k) => k.ten === it.name);
+    if (had) x.grew.set(p, now()); else x.fresh.set(p, now());
+    x.open.add(it.dir);
+    it.st = 'done';
+    await reread(x, [it.dir]);
+    if (X() === x) { drawQueue(); drawTree(); }
+    setTimeout(() => { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } }, L.DONE_MS);
+  }
+  x.pumping = false;
+}
+function drawQueue() {
+  const x = X(), box = el && el.querySelector('[data-q]'); if (!x || !box) return;
+  box.hidden = !x.queue.length;
+  box.innerHTML = x.queue.length ? `<div class="sh-q-h">${ic('upload')}Uploading to ${esc(x.host)}</div>` + x.queue.map((q) => `<div class="sh-qi ${q.st}" data-qi="${q.id}"><span class="mono sh-qn" title="${esc(join(q.dir, q.name))}">${esc(q.name)}${q.dir === x.root ? '' : ` <span class="faint">→ ${esc(base(q.dir))}</span>`}</span>
+      ${q.st === 'ask' ? '<span class="sh-qt warn">already exists</span><button class="btn sm" data-qa="ow">Overwrite</button><button class="btn sm ghost" data-qa="skip">Skip</button>' : q.st === 'done' ? `<span class="sh-qt ok">${icon('check')}Done</span>` : q.st === 'err' ? `<span class="sh-qt warn" title="${esc(q.err)}">${esc(q.err)}</span><button class="btn sm ghost icon" data-qa="skip" aria-label="Dismiss">${icon('x')}</button>` : `<span class="sh-qt">${Math.round(q.pct)}%</span><button class="btn sm ghost" data-qa="cancel">Cancel</button>`}
+      ${q.st === 'up' ? `<i class="sh-qbar" style="width:${q.pct}%"></i>` : ''}</div>`).join('') : '';
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-qa]'); if (!b) return; const q = x.queue.find((v) => v.id === b.closest('[data-qi]').dataset.qi); if (!q) return;
+    if (b.dataset.qa === 'ow') { q.st = 'up'; q.de = true; pump(x); }
+    else { x.queue = x.queue.filter((v) => v !== q); if (b.dataset.qa === 'cancel') { q.st = 'cancel'; q.xhr?.abort(); toast(`Upload of ${esc(q.name)} cancelled`, 'info'); } }
+    drawQueue(); paintUpd();
+  };
+}
+
+// ── Tự đọc lại mỗi 10 giây (FR-208): một lệnh ssh cho mọi thư mục đang mở; giữ mở/gập, lựa chọn, cuộn, focus, ô đang gõ ──
+const pausedOf = (x) => L.pausedWhy({ docHidden: document.hidden, dragging, editing: !!x.edit, asking: x.queue.some((q) => q.st === 'ask'), goto: !!(el && el.querySelector('[data-goto]') && !el.querySelector('[data-goto]').hidden), menu: !!menuEl, del: delOpen });
+function paintUpd() {
+  const x = X(), u = el?.querySelector('[data-upd]'); if (!x || !u) return;
+  const why = pausedOf(x);
+  u.classList.toggle('paused', !!why);
+  u.querySelector('[data-updt]').textContent = L.updText(why, x.age);
+  u.querySelector('[data-ring]').style.setProperty('--p', Math.min(100, (x.age / REFRESH) * 100));
+  u.title = L.UPD_TIP;
+}
+function tick() {
+  if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
+  const x = X(); if (!x) return;
+  const t = now();
+  el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });
+  if (frameHidden()) return; // màn khác đang mở trong shell: không đếm, không đọc lại (FR-208 «màn SSH đang mở»)
+  if (!pausedOf(x) && x.root && !x.busy) { x.age++; if (x.age >= REFRESH) refresh(); }
+  paintUpd();
+}
+async function refresh(manual) {
+  const x = X(); if (!x || !x.root || x.busy) return;
+  x.busy = true;
+  const btn = el.querySelector('[data-refresh]'); btn?.classList.add('spinning');
+  x.age = 0; paintUpd();
+  const paths = L.batchDirs(x), before = new Map(paths.map((p) => [p, x.dirs.get(p)]));
+  const r = await readDirs(x, paths);
+  x.busy = false;
+  btn?.classList.remove('spinning');
+  if (r.loi) { if (manual) toast(esc(r.loi), 'err'); return; }
+  const gone = [];
+  for (const d of r.ds) {
+    const old = before.get(d.duong), nd = d.mat ? { ds: [], mat: true } : d, diff = L.diffDir(old && !old.mat ? old.ds : null, nd.ds);
+    diff.fresh.forEach((n) => x.fresh.set(join(d.duong, n), now()));
+    diff.grew.forEach((n) => x.grew.set(join(d.duong, n), now()));
+    diff.gone.forEach((n) => gone.push(join(d.duong, n)));
+    d.next = nd;
+  }
+  if (gone.length && X() === x) { gone.forEach((p) => el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone')); await JIG.sleep(L.GONE_MS); }
+  for (const d of r.ds) x.dirs.set(d.duong, d.next);
+  gone.forEach((p) => { if (x.sel === p) x.sel = ''; });
+  checkOpenFiles(x);
+  if (!el.isConnected || X() !== x || x.edit) return; // đang gõ tên: không vẽ lại, lượt sau sẽ cập nhật
+  drawTree();
+  if (curTab()?.kind === 'file') drawEditorBanner();
+  if (manual) toast('Explorer refreshed', 'ok');
+}
+// Tệp đang mở bị đổi trên Host: so mtime của Host (không so với đồng hồ của Mac)
+function checkOpenFiles(x) {
+  for (const s of tabs) {
+    if (s.kind !== 'file' || s.host !== x.host || s.loading || s.err) continue;
+    const n = nodeOf(x, s.path); if (!n || typeof n.luc !== 'number') continue;
+    if (s.at == null) { s.at = n.luc; continue; }
+    if (n.luc > s.at && !s.saving) s.changed = true;
+  }
+}
+function drawEditorBanner() {
+  const s = curTab(); if (!s || !s.changed || el.querySelector('.sh-chg') || s.loading) return;
+  drawEditor(s); // editor là phần tử giữ nguyên (CodeMirror): con trỏ, vùng chọn, cuộn không mất
+}
+document.addEventListener('visibilitychange', () => { if (el?.isConnected) paintUpd(); });
+
+// ── Add host (FR-205, Q-M1): khối Host vào ~/.ssh/jig_hosts, ProxyJump là bastion của env ──
+async function addHost() {
+  const envs = (ctx && ctx.envs && ctx.envs.length ? ctx.envs : JIG.ENVS), env0 = JIG.env && envs.includes(JIG.env) ? JIG.env : envs[0];
+  let host = '', env = env0, bastion = '', include = false;
+  for (let step = 0; step < 3; step++) {
+    const needB = step > 0 && !bastion && !INFO.bastion[env];
+    const v = await JIG.modal({
+      title: 'Add host',
+      body: `<div class="field"><label>Host or IP</label><input class="input mono" data-ah placeholder="10.20.21.30" value="${esc(host)}"></div><div class="field" style="margin-top:12px"><label>Environment</label><select class="select" data-env>${envs.map((e) => `<option ${e === env ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>${needB ? `<div class="field" style="margin-top:12px"><label>Bastion of ${esc(env)}</label><input class="input mono" data-bastion placeholder="bastion-${esc(env.toLowerCase())}"></div>` : ''}<p class="faint" style="font-size:var(--fs-xs);margin:12px 0 0">Jig connects through the bastion of the environment with your SSH key.</p>`,
+      actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Add host', kind: 'primary', value: 1 }],
+      onMount: (m) => {
+        const a = m.querySelector('[data-ah]'), s = m.querySelector('[data-env]'), bb = m.querySelector('[data-bastion]');
+        a.oninput = () => { host = a.value.trim(); }; s.onchange = () => { env = s.value; }; if (bb) bb.oninput = () => { bastion = bb.value.trim(); };
+        setTimeout(() => (bb || a).focus(), 40);
+      },
+    });
+    if (!v) return;
+    let r = await post('/ssh/them-host', { host, env, bastion, include });
+    if (r.can_bastion) { if (needB) toast('Type the bastion of ' + esc(env) + '.', 'warn'); continue; }
+    if (r.can_include) {
+      if (!await JIG.confirm({ title: 'Add Include to ~/.ssh/config?', body: `<p>Jig keeps the hosts it adds in <code>${esc(r.tep)}</code>. ssh reads that file only when <code>~/.ssh/config</code> has the line <code>Include ${esc(r.tep)}</code>. Jig adds it once at the top.</p>`, confirm: 'Add Include' })) return;
+      include = true;
+      r = await post('/ssh/them-host', { host, env, bastion, include });
+    }
+    if (r.loi) { toast(esc(r.loi), 'err'); continue; }
+    if (r.ok) {
+      const info = await JIG.get('/ssh/them-host'); if (info && !info.loi) INFO = info;
+      await statusNow(); drawHosts(); toast('Host added'); return;
+    }
+  }
+}
+
+// ── Nối với shell 1.22 (shell.html chưa dời Explorer, FR-205): lệnh Bảng lệnh tới qua postMessage {jig:'lenh', k, v} ──
+const LENH = {
+  focus: () => { const s = curTab(); if (s?.kind === 'term') XT[s.host]?.focus(); else s?.ed?.focus?.(); },
+  'term-moi': () => { const h = curHost(); if (h) connect(h, X() ? X().root : '/'); },
+  'term-nha': () => { const h = curHost(); if (h) connect(h, (X() && X().home) || '/'); },
+  'term-ten': () => { const s = curTab(); if (s?.kind === 'term' && s.id) renameTerm(s); },
+  cong: () => curHost() && ports(curHost()),
+  'lenh-luu': () => curHost() && savedCommands(curHost()),
+  'lenh-go': (id) => curHost() && post('/ssh/lenh-luu/go', { host: curHost(), id }).then((r) => r.loi && toast(esc(r.loi), 'err')),
+  ngat: () => disconnect(curHost()),
+  detach: () => detach(curTab()),
+  het: () => curHost() && endOnHost(curHost()),
+  han: (g) => curHost() && extendSession(curHost(), +g),
+  'chep-term': () => { const s = curTab(); if (s?.kind === 'term' && s.id) copyTerm(s); },
+  cwd: async () => { const h = curHost(); if (!h) return; const r = await post('/ssh/cwd', { host: h }); const d = r.duong; if (d) setRoot(d); else if (r.loi) toast(esc(r.loi), 'err'); },
+  // Bảng lệnh của shell: việc của tab tệp (D-19: Toggle Word Wrap, cỡ chữ, Toggle Preview, Download, Reload File from Host; thêm Show diff, Run JS)
+  'tep-nut': (v) => {
+    const s = curTab(); if (s?.kind !== 'file') return;
+    if (v === 'ngat') return toggleWrap();
+    if (v === 'nho' || v === 'to') return edText(v === 'nho' ? -1 : 1);
+    if (v === 'xem') { if (L.canPreview(s.path)) { s.mode = s.mode === 'preview' ? 'code' : 'preview'; drawEditor(s); } return; }
+    if (v === 'tai') return downloadFile(s);
+    if (v === 'khac') return showDiff(s);
+    if (v === 'js') return L.setRunJs(!L.runJs());
+    if (v === 'lay') return reloadFile(s);
+    bodyEl().querySelector('[data-reload],[data-retry]')?.click();
+  },
+  tim: () => { const s = curTab(); if (s?.kind === 'file') s.ed?.tim?.(); },
+  dong: () => { if (cur >= 0) close(cur); },
+  tab: (d) => { const f = tabs.map((t, j) => [t, j]).filter(([t]) => t.kind === 'file'); if (!f.length) return; const k = f.findIndex(([, j]) => j === cur); select(f[(k + (+d || 1) + f.length) % f.length][1]); },
+  'term-tab': (d) => { const f = tabs.map((t, j) => [t, j]).filter(([t]) => t.kind === 'term' && t.id); if (!f.length) return; const k = f.findIndex(([, j]) => j === cur); select(f[(k + (+d || 1) + f.length) % f.length][1]); },
+  host: (d) => { const hs = Object.keys(PHIEN()); if (!hs.length) return; const k = hs.indexOf(curHost()); connect(hs[(k + (+d || 1) + hs.length) % hs.length]); },
+  noi: () => curHost() && reconnect(curHost()),
+  rieng: () => { const s = curTab(); if (s?.kind === 'term' && s.id && W.webkit?.messageHandlers?.jigCuaSo) W.webkit.messageHandlers.jigCuaSo.postMessage({ lam: 'mo', host: s.host, tab: s.id }); },
+  tach: () => LENH.rieng(),
+  'mo-tep': (p) => reveal(String(p || '')), // mở tệp trên Host đang chọn (thay postMessage {ssh:'tep', lam:'moDuong'} của trang 1.22)
+  'khong-gian': () => (WS.length ? reopenWs() : toast('No workspace to reopen.', 'info')),
+  'dong-nhieu': (v) => closeMany(v, curTab()),
+  'dong-so': (n) => close(+n - 1),
+  // lệnh mới cho shell sau khi bỏ cột Explorer cũ (phím ⌘ do app bắt rồi báo shell): ⌘B, ⌘P, ⌘⇧F, ⌘⇧R, ⌘S
+  'tim-thu-muc-ten': () => X() && goToFile(true), // FR-206: Find folder… của Bảng lệnh
+  'ben-doi': () => JIG.ssh.toggle(), 'di-tep': () => X() && goToFile(), 'tim-thu-muc': () => X() && findIn(X().root), 'toi-thu-muc': () => X() && openGo(), luu: () => curTab()?.kind === 'file' && saveFile(curTab()),
+};
+W.addEventListener('message', (e) => {
+  if (e.origin !== W.location.origin || e.source !== W.parent || !e.data || e.data.jig !== 'lenh') return;
+  const f = LENH[e.data.k]; if (f) f(e.data.v);
+});
+// Ask Claude từ màn khác (FR-107, FR-111): tab Claude ở thư mục của Explorer, câu hỏi gõ sẵn, Jig không bấm Enter
+// Cùng mẫu với SECRET của man/ssh/cau/ask.py: cầu che lại trước khi gõ, nên phần xem trước là đúng chữ sẽ gõ (1.22 hoi-claude.js)
+const HOI_CHE = [
+  /\b([A-Z0-9_.-]*(?:TOKEN|SECRET|PASSWORD|PASSWD|PWD|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?)[A-Z0-9_.-]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi,
+  /\b(Bearer|Basic)(\s+)([A-Za-z0-9._~+/=-]{8,})/gi,
+  /()()\b(glpat-[A-Za-z0-9_-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abpr]-[A-Za-z0-9-]{10,})/g,
+];
+const cheHoi = (chu) => HOI_CHE.reduce((t, p) => t.replace(p, '$1$2[hidden]'), String(chu || ''));
+let hoiCho = null; // câu hỏi tới khi chưa có Host: giữ tới khi một Host nối xong
+async function hoiClaude(chu) {
+  const h = curHost() && PHIEN()[curHost()] && PHIEN()[curHost()].ket_noi !== 'dut' ? curHost() : Object.keys(PHIEN()).find((y) => PHIEN()[y].ket_noi !== 'dut');
+  if (!h) {
+    hoiCho = chu;
+    toast('Open a Host to ask Claude. Your question is kept until a Host is connected.', 'info');
+    const b = el && el.querySelector('[data-hp]'); if (b && el.querySelector('[data-hpmenu]').hidden) b.click();
+    return 'cho';
+  }
+  hoiCho = null;
+  const tm = HS[h] ? HS[h].root : '';
+  const ok = await JIG.confirm({ title: 'Ask Claude', body: `<p>Opens Claude Code on ${esc(h)} in ${esc(tm || 'your home folder')}, with this question typed in. Nothing is sent until you press Enter in Claude. No secret values are included.</p><pre class="sh-ask">${esc(cheHoi(chu))}</pre>`, confirm: 'Open Claude tab' });
+  if (!ok) return 'huy';
+  if (!PHIEN()[h]) { toast(`The Session on ${esc(h)} closed. Nothing was sent to Claude.`, 'err'); return 'loi'; }
+  toast(`Opening Claude on ${esc(h)}. Jig types your question when Claude is ready…`, 'info');
+  expectNew = h;
+  const r = await post('/ssh/hoi-claude', { host: h, chu: String(chu || ''), thu_muc: tm });
+  await statusNow();
+  toast(r.loi ? esc(r.loi) : `Your question is typed into Claude on ${esc(h)}. Read it, then press Return to send.`, r.loi ? 'err' : 'ok');
+  if (r.loi) expectNew = '';
+  return r.loi ? 'loi' : 'ok';
+}
+const askLater = () => { if (hoiCho && Object.values(PHIEN()).some((k) => k.ket_noi === 'xong')) hoiClaude(hoiCho); };
+
+// D-19 Run JS: chốt giành phím và vẽ lại xem trước khi bật tắt
+L.xemSetup({ post, toast, store: JIG.store, hidden: frameHidden, redraw: () => { const s = curTab(); if (el && s?.kind === 'file' && s.mode === 'preview') drawEditor(s); } });
+
+// FR-125, FR-212 (e2e_gd_wk): Setup › Appearance đổi font, cỡ chữ terminal hay bên Explorer thì áp ngay cho terminal đang mở và lưới,
+// như js/pty.js của 1.22 (gdNghe ở ui/chung.js nghe storage của jig-giao-dien); không chờ vẽ lại màn
+if (typeof gdNghe === 'function') { // eslint-disable-line no-undef
+  gdNghe((k) => { // eslint-disable-line no-undef
+    for (const x of Object.values(XT)) x?.setFont?.();
+    el?.querySelector('.sh-grid')?.classList.toggle('flip', !!k && k.ben === 'phai');
+  });
+}
+
+JIG.ssh = {
+  toggle: () => {}, connect, hoiClaude, refresh,
+  moHost: (h) => connect(String(h || '')),
+  ngatHost: (h) => disconnect(String(h || '')),
+  soChuaLuu: () => tabs.filter(isDirty).length,
+  moTep: (p) => reveal(String(p || '')),
+  busy: () => { const n = tabs.filter(isDirty).length; return n ? `${n} file${n === 1 ? ' has' : 's have'} unsaved changes` : ''; },
+};
+// shell.html 1.22 gọi thẳng các hàm này trên cửa sổ của khung (khung.contentWindow.moHost…): giữ tới khi shell gọi JIG.ssh.* (báo điều phối khung)
+Object.assign(W, { moHost: JIG.ssh.moHost, ngatHost: JIG.ssh.ngatHost, hoiClaude, soChuaLuu: JIG.ssh.soChuaLuu });
+
+JIG.screen('ssh', { render, show() { drawMain(); }, busy: () => JIG.ssh.busy() });

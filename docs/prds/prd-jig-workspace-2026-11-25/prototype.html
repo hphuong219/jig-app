@@ -1,0 +1,282 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig: Workspace prototype</title><style>
+/* Nguồn duy nhất của màu, chữ, khoảng cách. Mã màu chỉ được nằm ở tệp này: tests/ui_kiem.py chặn phần còn lại. */
+:root{
+  /* Bề mặt và chữ. Hệ FR-61, lấy từ prototype.html đã duyệt 17/11. */
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface-2:#FAFAFB;--ink:#1B1F24;--muted:#5A6470;--line:#E1E4E8;--line-strong:#C9CED4;
+  --hover:#ECEEF1;--code:#EEF0F3;--code-bg:var(--code);
+  /* Chấm, mũi cây chỉ để trang trí (không phải chữ); nền mục đang chọn ở thanh hoạt động và Cây tệp. Lấy từ prototype (AC-160) */
+  --faint:#8A939D;--select:#E4EBFC;
+  /* Viền của điều khiển cần thấy biên (ô nhập): đạt 3:1 với --surface và --bg, WCAG 1.4.11 */
+  --vien-dk:#7D8590;
+  /* Màu ý nghĩa */
+  --accent:#2457D6;--accent-ink:#1E4BBF;--accent-soft:#E6ECFB;--on-accent:#FFFFFF;
+  --nang:#B42318;--nang-soft:#FCE9E7;--on-nang:#FFFFFF;
+  --vua:#8A5300;--vua-soft:#FCF1DE;--ok:#1A7346;--ok-soft:#E3F3EA;--on-ok:#FFFFFF;
+  --sb:#8080806B;--sb-dam:#808080AD;
+  --bong-1:0 1px 2px #16202A14;--bong-2:0 6px 20px #16202A29;--bong-3:0 10px 32px #16202A47;
+  /* Nền xem trước tệp HTML: trang của Host giả định nền trắng của trình duyệt, ở cả hai theme */
+  --xem-nen:#FFFFFF;
+  /* Tô màu mã */
+  --t-kw:#7C3AED;--t-str:#0B6E4F;--t-num:#A35200;--t-cmt:#646F7B;--t-fn:#1D4ED8;--t-type:#0E7490;--t-prop:#9A3412;--t-dong:#1D4ED80D;--t-chon:#1D4ED82E;
+  /* Terminal: ttyd nhận bộ này qua query, tên sau --tm- đúng tên khoá theme của xterm */
+  --tm-background:var(--surface);--tm-foreground:var(--ink);--tm-cursor:var(--ink);--tm-cursorAccent:var(--surface);--tm-selectionBackground:#BFD0F7;
+  --tm-black:#1F2328;--tm-red:#B42318;--tm-green:#1A7F37;--tm-yellow:#8A6100;--tm-blue:#1D4ED8;--tm-magenta:#8250DF;--tm-cyan:#0E7490;--tm-white:#6E7781;
+  --tm-brightBlack:#57606A;--tm-brightRed:#CF222E;--tm-brightGreen:#116329;--tm-brightYellow:#7A5500;--tm-brightBlue:#0969DA;--tm-brightMagenta:#A21CAF;--tm-brightCyan:#0B6E82;--tm-brightWhite:#8C959F;
+  /* Chữ */
+  --font-than:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;
+  /* Sàn FR-61, tests/ui_kiem.py AC-116 chặn: thân ≥ 14px, mọi cỡ khác ≥ 12px */
+  --co-nho:12px;--co-phu:12.5px;--co-than:14px;--co-tua:15px;--co-so:18px;
+  /* Khoảng cách, bo góc */
+  --k-1:2px;--k-2:4px;--k-3:6px;--k-4:8px;--k-5:12px;--k-6:16px;
+  --r-1:4px;--r-2:6px;--r-3:8px;--r-4:12px;
+  /* Chiều cao: một chỗ duy nhất quyết định độ đặc của cả app. Sàn FR-61: hàng ≥ 28px, nút ≥ 32px, vùng bấm nút biểu tượng nhỏ ≥ 28px */
+  --cao-thanh:38px;--cao-phu:34px;--cao-hang:28px;--cao-nut:32px;--cao-ic:28px;
+  --rong-ray:52px;--rong-ben:clamp(250px,22vw,300px);--rong-nav:clamp(260px,23.5vw,300px);
+  /* Biểu tượng một màu, tô bằng currentColor qua mask */
+  --ic-xuong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ic-phai:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+  --ic-dien:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3v9M7 6.2a8 8 0 1 0 10 0'/%3E%3C/svg%3E");
+  --ic-them:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='5' cy='12' r='1.9'/%3E%3Ccircle cx='12' cy='12' r='1.9'/%3E%3Ccircle cx='19' cy='12' r='1.9'/%3E%3C/svg%3E");
+  --ic-tim:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20.5 20.5-5.4-5.4'/%3E%3C/svg%3E");
+  --ic-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M6 11l6-6 6 6'/%3E%3C/svg%3E");
+  --ic-moi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 6.1M20 4v7h-7'/%3E%3C/svg%3E");
+  --ic-tai-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 20h16'/%3E%3C/svg%3E");
+  --ic-an:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --ic-cong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --ic-dua-len:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16M12 20v-8m-3 3 3-3 3 3'/%3E%3C/svg%3E");
+  --ic-dua-xuong:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15h16M12 4v8m-3-3 3 3 3-3'/%3E%3C/svg%3E");
+  --ic-an-pn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ic-tep:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M8.5 12h7M8.5 15h7M8.5 18h4'/%3E%3C/svg%3E");
+  --ic-thu-muc:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+  --ic-ben-an:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v14M20 12H8M12 8l-4 4 4 4'/%3E%3C/svg%3E");
+  --ic-ben-hien:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 5v14M4 12h12M12 8l4 4-4 4'/%3E%3C/svg%3E");
+  --ic-mui:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#16191D;--surface:#1E2227;--surface-2:#22272D;--ink:#E6E9ED;--muted:#A3ACB7;--line:#2E343B;--line-strong:#434B54;
+  --hover:#2A3036;--code:#2A3036;--vien-dk:#6B7480;--faint:#7D8792;--select:#24365E;
+  --accent:#6D96F2;--accent-ink:#8DADF5;--accent-soft:#22314F;--on-accent:#0E1420;
+  --nang:#F2766B;--nang-soft:#3D1E1B;--on-nang:#1A0A08;
+  --vua:#E7B45A;--vua-soft:#3A2D14;--ok:#5CC28A;--ok-soft:#173226;--on-ok:#0E1A13;
+  --bong-1:0 1px 2px #00000066;--bong-2:0 6px 20px #00000080;--bong-3:0 10px 32px #00000099;
+  --t-kw:#C4A7FF;--t-str:#7EE0A8;--t-num:#F2B25C;--t-cmt:#8E9AA7;--t-fn:#9DB8FF;--t-type:#67D3E8;--t-prop:#F5A97F;--t-dong:#7DA2FF14;--t-chon:#7DA2FF47;
+  --tm-selectionBackground:#34466F;
+  --tm-black:#3D454E;--tm-red:#FF8A7A;--tm-green:#7BD3A0;--tm-yellow:#F2C66D;--tm-blue:#7DA2FF;--tm-magenta:#C3AEFF;--tm-cyan:#67D3E8;--tm-white:#DDE1E6;
+  --tm-brightBlack:#8A95A1;--tm-brightRed:#FFA99D;--tm-brightGreen:#A0E5BC;--tm-brightYellow:#F8DA94;--tm-brightBlue:#A3BEFF;--tm-brightMagenta:#D8C9FF;--tm-brightCyan:#95E3F2;--tm-brightWhite:#F5F7F9;
+}}
+
+/* Bộ component của Jig. Chỉ dùng token, không có mã màu. Xem trang tham khảo ui/mau.html và ui/README.md. */
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--co-than)/1.45 var(--font-than)}
+a{color:var(--accent-ink)}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background-color:transparent;background-clip:padding-box;border:2px solid transparent;border-radius:9px}
+:hover::-webkit-scrollbar-thumb{background-color:var(--sb)}::-webkit-scrollbar-thumb:hover{background-color:var(--sb-dam)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+input,select,textarea{color-scheme:light dark}
+
+/* Nút: j-nut + một kiểu. haiLan thêm lớp nguy lúc hỏi xác nhận, nên lớp đó cũng là trạng thái của nút. */
+.j-nut{display:inline-flex;align-items:center;justify-content:center;gap:var(--k-3);flex:none;height:var(--cao-nut);padding:0 var(--k-5);border:1px solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:500 var(--co-than)/1 var(--font-than);white-space:nowrap;cursor:pointer}
+.j-nut:hover{background:var(--hover)}.j-nut:disabled{opacity:.45;cursor:not-allowed}.j-nut:disabled:hover{background:none}
+.j-nut--chinh{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.j-nut--chinh:hover{background:var(--accent);opacity:.88}.j-nut--chinh:disabled:hover{background:var(--accent);opacity:.45}
+.j-nut--phu{background:var(--surface);border-color:var(--line-strong)}
+.j-nut--lang{color:var(--muted)}.j-nut--lang:hover{color:var(--ink)}
+.j-nut--nguy,.j-nut.nguy{background:var(--nang);border-color:var(--nang);color:var(--on-nang)}.j-nut--nguy:hover,.j-nut.nguy:hover{background:var(--nang);opacity:.88}.j-nut--nguy:disabled:hover{background:var(--nang);opacity:.45}
+.j-nut[aria-pressed=true]{background:var(--code);color:var(--ink)}
+/* Nút biểu tượng vuông cạnh --cao-nut: vùng bấm 32×32, sàn FR-61 là 28×28 */
+.j-nut--icon{width:var(--cao-nut);padding:0;font-size:0;color:var(--muted)}.j-nut--icon:hover{color:var(--ink)}
+.j-nut--icon.nguy{width:auto;padding:0 var(--k-5);font-size:var(--co-than);color:var(--on-nang)}.j-nut--icon.nguy::before{display:none}
+/* Biểu tượng: j-ic j-ic--ten, tô bằng màu chữ của phần tử */
+.j-ic::before{content:"";display:block;flex:none;width:16px;height:16px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.j-ic--dien{--ic:var(--ic-dien)}.j-ic--them{--ic:var(--ic-them)}.j-ic--tim{--ic:var(--ic-tim)}.j-ic--ben-an{--ic:var(--ic-ben-an)}.j-ic--ben-hien{--ic:var(--ic-ben-hien)}.j-ic--len{--ic:var(--ic-len)}.j-ic--moi{--ic:var(--ic-moi)}.j-ic--tai-len{--ic:var(--ic-tai-len)}.j-ic--an{--ic:var(--ic-an)}.j-ic--tep{--ic:var(--ic-tep)}.j-ic--thu-muc{--ic:var(--ic-thu-muc)}.j-ic--cong{--ic:var(--ic-cong)}.j-ic--dua-len{--ic:var(--ic-dua-len)}.j-ic--dua-xuong{--ic:var(--ic-dua-xuong)}.j-ic--an-pn{--ic:var(--ic-an-pn)}
+
+/* Tab: j-tabs chứa j-tab. Tab có nút đóng là div với j-tab-ten và j-tab-x; j-tab--nho là tab con trong cùng thanh. */
+.j-tabs{display:flex;align-items:stretch;min-width:0;height:var(--cao-thanh);overflow-x:auto;scroll-behavior:smooth}.j-tabs::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.j-tabs{scroll-behavior:auto}}
+.j-tab{display:flex;align-items:center;flex:none;max-width:240px;min-width:0;color:var(--muted);border-right:1px solid var(--line)}
+.j-tab:hover{color:var(--ink)}.j-tab[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:inset 0 2px var(--accent)}
+button.j-tab,.j-tab-ten{padding:0 var(--k-5);height:100%;background:none;border:0;border-radius:0;color:inherit;font:500 var(--co-than)/1 var(--font-than);white-space:nowrap;cursor:pointer}
+button.j-tab[aria-selected=true]{background:var(--surface)}
+.j-tab-ten{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Nút đóng tab: vùng bấm vuông --cao-ic */
+.j-tab-x{display:grid;place-items:center;flex:none;width:var(--cao-ic);height:var(--cao-ic);margin-right:var(--k-2);padding:0;background:none;border:0;border-radius:var(--r-1);color:var(--muted);font:400 var(--co-tua)/1 var(--font-than);white-space:nowrap;cursor:pointer}
+.j-tab-x:hover{background:var(--hover);color:var(--ink)}.j-tab-x.nguy{width:auto;padding:0 var(--k-3);background:var(--nang);color:var(--on-nang);font-size:var(--co-nho)}
+.j-tab--nho{align-self:center;height:var(--cao-hang);margin:0 var(--k-1);border:0;border-radius:var(--r-2)}.j-tab--nho:hover{background:var(--hover)}
+.j-tab--nho[aria-selected=true]{background:var(--code);box-shadow:none}.j-tab--nho .j-tab-ten{padding:0 var(--k-4)}
+
+/* Nút gộp chọn một trong nhiều: j-seg chứa nút có aria-pressed */
+/* Viền vẽ bằng outline để nút bên trong cao đủ --cao-nut */
+.j-seg{display:inline-flex;flex-wrap:wrap;align-self:flex-start;height:var(--cao-nut);outline:1px solid var(--line-strong);outline-offset:-1px;border-radius:var(--r-2);overflow:hidden;background:var(--surface)}
+.j-seg button{height:var(--cao-nut);padding:0 var(--k-5);background:none;border:0;border-right:1px solid var(--line);color:var(--ink);font:500 var(--co-than)/1 var(--font-than);cursor:pointer}.j-seg button:last-child{border-right:0}.j-seg button:hover{background:var(--hover)}
+.j-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+
+/* Ô nhập: input, select, textarea. Viền --vien-dk để thấy biên ô (3:1) */
+.j-o{width:100%;height:var(--cao-nut);padding:0 var(--k-4);background:var(--surface);border:1px solid var(--vien-dk);border-radius:var(--r-2);color:var(--ink);font:var(--co-than)/1.3 var(--font-than)}
+.j-o::placeholder{color:var(--muted)}.j-o:hover{border-color:var(--muted)}.j-o:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}.j-o:disabled{opacity:.5;cursor:not-allowed}
+select.j-o{-webkit-appearance:none;appearance:none;padding-right:var(--k-6);background:var(--surface) var(--ic-xuong) no-repeat right var(--k-2) center/12px}
+textarea.j-o{height:auto;min-height:84px;padding:var(--k-2) var(--k-3);font:var(--co-phu)/1.5 var(--mono)}
+.j-o--mono{font:var(--co-phu)/1.3 var(--mono)}
+
+/* Hàng của danh sách hoặc cây. dang và aria-current là hàng đang chọn. */
+.j-hang{display:flex;align-items:center;gap:var(--k-4);width:100%;min-height:var(--cao-hang);padding:0 var(--k-4);background:none;border:0;border-radius:var(--r-2);color:var(--ink);font:var(--co-than)/20px var(--font-than);text-align:left;cursor:pointer}
+.j-hang:hover{background:var(--hover)}.j-hang.dang,.j-hang[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink)}
+
+/* Menu nổi: mọi nút trong đó là một mục */
+.j-menu{min-width:200px;padding:var(--k-2);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-3);box-shadow:var(--bong-2)}
+.j-menu button{display:flex;align-items:center;justify-content:space-between;gap:var(--k-6);width:100%;height:var(--cao-nut);padding:0 var(--k-4);background:none;border:0;border-radius:var(--r-1);color:var(--ink);font:var(--co-than)/1 var(--font-than);white-space:nowrap;cursor:pointer}
+.j-menu button:hover,.j-menu button:focus{background:var(--accent-soft);color:var(--accent-ink);outline:none}
+.j-menu button.nguy{background:var(--nang);color:var(--on-nang)}.j-menu button[aria-pressed=true]::after{content:"✓";color:var(--muted)}
+.j-phim{font:var(--co-nho)/1 var(--mono);color:var(--muted);white-space:nowrap}
+
+/* Hộp xác nhận tại chỗ: câu hỏi và nút nằm cùng một khối */
+.j-hoi{display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-4) var(--k-5);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-3)}
+.j-hoi--noi{flex-direction:row;align-items:center;gap:var(--k-4);box-shadow:var(--bong-2);white-space:nowrap}
+
+/* Thông báo và huy hiệu. bao, kq là tên cũ do JS gán thẳng vào className, nên giữ làm bí danh. */
+.j-bao,.bao{padding:var(--k-3) var(--k-4);border-radius:var(--r-2);background:var(--code);color:var(--ink);font-size:var(--co-phu)}
+.j-bao--nang,.bao.nang{background:var(--nang-soft);color:var(--nang)}.j-bao--ok,.bao.ok{background:var(--ok-soft);color:var(--ok)}.j-bao--vua,.bao.vua{background:var(--vua-soft);color:var(--vua)}
+.j-hieu,.kq{display:inline-block;padding:1px var(--k-3);border-radius:999px;background:var(--code);color:var(--ink);font:var(--co-nho)/1.4 var(--mono);white-space:nowrap}
+.j-hieu--ok,.kq.SUCCESS,.kq.ok{background:var(--ok-soft);color:var(--ok)}
+.j-hieu--vua,.kq.UNSTABLE,.kq.vua{background:var(--vua-soft);color:var(--vua)}
+.j-hieu--nang,.kq.FAILURE,.kq.ABORTED,.kq.mat_lien_lac,.kq.loi,.kq.nang{background:var(--nang-soft);color:var(--nang)}
+.j-hieu--tin,.kq.BUILDING,.kq.dang_chay{color:var(--accent-ink)}
+
+/* Bảng */
+.j-bang{border-collapse:collapse;width:100%;font-size:var(--co-phu)}
+.j-bang th,.j-bang td{padding:var(--k-2) var(--k-4);border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.j-bang th{color:var(--muted);font:500 var(--co-nho)/1.4 var(--font-than);white-space:nowrap}
+.j-bang td.cot-nut{width:1%;text-align:right;white-space:nowrap}
+.j-bang tbody tr:hover td{background:var(--hover)}.j-bang tbody tr:last-child td{border-bottom:0}.j-bang td{overflow-wrap:anywhere}
+
+/* Thẻ và trạng thái rỗng */
+.j-the{display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-4) var(--k-5);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3)}
+.j-rong{padding:var(--k-6);border:1px dashed var(--line-strong);border-radius:var(--r-3);color:var(--muted);text-align:center}
+/* FR-104: chỉ báo Connections, một nút ở cuối hàng trên cùng của mỗi màn; màu luôn đi kèm chữ */
+.j-kn{flex:none;display:inline-flex;align-items:center;gap:var(--k-3);max-width:340px;height:calc(var(--cao-nut) - 4px);margin-left:auto;align-self:center;padding:0 var(--k-4);background:var(--surface);border:1px solid var(--line);border-radius:999px;color:var(--muted);font:var(--co-phu)/1 var(--font-than);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.j-kn::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}.j-kn.ok::before{background:var(--ok)}.j-kn.vua::before{background:var(--vua)}.j-kn.loi::before{background:var(--nang)}
+.j-kn.vua,.j-kn.loi{color:var(--ink);border-color:var(--line-strong)}.j-kn:hover{background:var(--hover)}.j-tabs>.hd-nut{align-self:center;height:calc(var(--cao-nut) - 4px);margin:0 var(--k-4)}.j-kn[aria-expanded=true]{border-color:var(--accent)}
+/* FR-101: thanh env dùng chung dưới hàng mục của Công cụ; PROD đỏ cả thanh, chữ luôn đi kèm màu */
+.j-env{display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-2);padding:var(--k-3) var(--k-5);background:var(--surface-2);border-bottom:1px solid var(--line)}
+.j-env-nhan{margin-right:var(--k-3);color:var(--muted);font-size:var(--co-phu)}.j-env-bao{margin-left:var(--k-4);font-size:var(--co-phu);font-weight:600}
+.j-env button{height:calc(var(--cao-nut) - 6px);padding:0 var(--k-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-2);color:var(--ink);font:500 var(--co-phu)/1 var(--mono);cursor:pointer}
+.j-env button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.j-env.prod{background:var(--nang);border-bottom-color:var(--nang);color:var(--on-nang)}.j-env.prod .j-env-nhan{color:var(--on-nang)}
+.j-env.prod button{background:transparent;border-color:var(--on-nang);color:var(--on-nang)}.j-env.prod button[aria-pressed=true]{background:var(--on-nang);color:var(--nang)}
+
+/* Màu workspace: bảy màu, không có đỏ (đỏ là PROD). Chữ trên màu đạt 4,5:1 ở cả hai theme */
+:root{--ws-1:#2457D6;--ws-2:#1A7346;--ws-3:#8A5300;--ws-4:#6D3FC4;--ws-5:#0E6B7A;--ws-6:#A8326B;--ws-7:#56606B;--on-ws:#FFFFFF}
+html,body{height:100%;margin:0}body{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:var(--co-than)/1.4 var(--font-than)}
+*{box-sizing:border-box}button{font-family:inherit}
+.app{display:grid;grid-template-columns:var(--rong-ray) minmax(0,1fr);min-height:0}.app.prod::after{content:"";position:fixed;inset:0 0 45px 0;border:3px solid var(--nang);pointer-events:none;z-index:40}
+.rail{display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line);padding:var(--k-3) 0;min-height:0}
+.ws{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:48px;min-height:52px;padding:var(--k-2) 0;margin-bottom:var(--k-2);background:none;border:0;border-radius:var(--r-3);color:var(--ink);cursor:pointer}.ws:hover,.ws[aria-expanded=true]{background:var(--hover)}.ws[hidden]{display:none}
+.o{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:var(--r-2);background:var(--ws-7);color:var(--on-ws);font:700 12px/1 var(--font-than)}.o.moi{background:var(--code);color:var(--ink);border:1px solid var(--line-strong)}
+.ws .ten{max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--co-nho)}.ws .chay{position:absolute;right:4px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--vua);border:2px solid var(--bg)}
+.muc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:48px;min-height:44px;margin-top:var(--k-3);background:none;border:0;border-radius:var(--r-3);color:var(--muted);font-size:var(--co-nho);cursor:pointer}.muc:hover{background:var(--hover);color:var(--ink)}.muc.dang{background:var(--select);color:var(--accent-ink)}.muc.dang::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent)}.muc svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.muc .n{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--on-accent);font:600 12px/16px var(--font-than)}.day{flex:1}
+main{position:relative;min-width:0;overflow:auto}.hg{display:flex;align-items:center;gap:var(--k-4)}.hg .day{flex:1}
+.thanh{display:flex;align-items:stretch;min-height:var(--cao-thanh);border-bottom:1px solid var(--line)}.thanh>.phai{display:flex;align-items:center;gap:var(--k-4);margin-left:auto;padding:0 var(--k-4)}.thanh .nhan{align-self:center;padding:0 var(--k-3) 0 var(--k-4);color:var(--muted);font:var(--co-phu) var(--mono);white-space:nowrap}
+.thanh .j-tab{align-self:stretch;height:auto;min-height:var(--cao-thanh);max-width:none;line-height:1.2!important;background:none;border:0;padding:0 var(--k-5);font:500 var(--co-than)/1 var(--font-than);cursor:pointer}.thanh .j-tab[aria-selected=true]{background:var(--surface);box-shadow:inset 0 2px var(--accent)}
+.nd{display:flex;flex-direction:column;gap:var(--k-4);padding:var(--k-4) var(--k-5)}h2{margin:0;font:600 var(--co-tua)/1.3 var(--font-than)}.goi{margin:0;color:var(--muted);font-size:var(--co-phu)}.dem{color:var(--muted);font:var(--co-phu) var(--mono)}
+.dong{display:flex;align-items:center;gap:var(--k-4);padding:var(--k-1) var(--k-2) var(--k-1) var(--k-4);border:1px solid var(--line);border-radius:var(--r-2)}.dong .day{flex:1}.dong+.dong{margin-top:2px}
+.da{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}.cham{width:8px;height:8px;border-radius:50%;flex:none}
+.menu{position:fixed;z-index:50;width:340px}.menu .j-hang2{height:auto!important;min-height:44px;justify-content:flex-start!important;gap:var(--k-4)!important;text-align:left;line-height:1.3}.menu small{display:block;color:var(--muted);font-size:var(--co-phu)}.menu .so{margin-left:auto;white-space:nowrap;color:var(--muted);font-size:var(--co-phu)}.menu hr{margin:var(--k-2) 0;border:0;border-top:1px solid var(--line)}.menu button[aria-current=true]{background:var(--accent-soft)}
+.luoi{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--k-4) var(--k-5);align-items:start}.luoi>label,.luoi>.l{padding-top:6px;color:var(--muted)}.tick{display:flex;flex-wrap:wrap;gap:var(--k-2) var(--k-6)}.tick label{display:flex;align-items:center;gap:var(--k-3);min-height:var(--cao-hang)}
+.mau{display:flex;gap:var(--k-4)}.mau button{width:28px;height:28px;border:0;border-radius:var(--r-2);cursor:pointer}.mau button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.phu{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#0006}.hop{width:min(520px,92vw);padding:var(--k-6);display:flex;flex-direction:column;gap:var(--k-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-4);box-shadow:var(--bong-3)}.hop .nut{display:flex;justify-content:flex-end;gap:var(--k-4)}
+.toast{position:fixed;right:16px;bottom:60px;z-index:70;max-width:380px;padding:var(--k-4) var(--k-5);border-radius:var(--r-3);background:var(--ink);color:var(--surface);box-shadow:var(--bong-2)}
+.dk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-4);padding:var(--k-3) var(--k-5);background:var(--surface-2);border-top:2px solid var(--line-strong);font-size:var(--co-phu);z-index:80}.dk .j-seg button{height:28px}.dk .j-seg{height:28px}
+.j-bang th:first-child:empty,.j-bang td:has(>input){width:34px}.thanh .j-tab{align-items:center}@media (prefers-color-scheme:dark){.cham{box-shadow:0 0 0 1.5px var(--muted)}}
+.cot-da{display:flex;flex-direction:column;gap:var(--k-3);min-width:0}
+</style></head><body>
+<div class="app" id="app"><nav class="rail" id="rail" aria-label="Tools"></nav><main id="main"></main></div>
+<div class="dk"><b>Prototype</b><span class="j-seg" id="ban" role="group" aria-label="Version"><button data-b="18">1.18</button><button data-b="19">1.19</button><button data-b="20">1.20</button></span><span id="ban-ta" class="goi"></span><span class="day"></span><button class="j-nut j-nut--phu" id="chay">Start a job in ClassForMe</button><button class="j-nut j-nut--lang" id="lai">Reset</button></div>
+<script>
+const $=q=>document.querySelector(q),el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
+// Dữ liệu giả: ba Project, tên repo trùng nhau có chủ ý (order-svc) để thấy vì sao phải ghi tên Project
+const DA={cfm:{ten:'ClassForMe',mau:1,env:['SIT','PT','UAT','PREPROD'],repo:['order-svc','bff-portal','file-asset']},pay:{ten:'Pay Core',mau:2,env:['DEV','SIT','UAT'],repo:['order-svc','ledger']},tool:{ten:'Tooling',mau:4,env:['SIT','UAT'],repo:['runner']}};
+const CC={cho:['Waiting','M7 3h10M7 21h10M8 3v4l4 5 4-5V3M8 21v-4l4-5 4 5v4'],jenkins:['Jenkins','M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3'],git:['Git','M6 8v8M18 11c0 4-6 3.5-9.6 5.8M6 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],argo:['Argo','M20 11a8 8 0 0 0-14.6-3.6L4 9M4 4.5V9h4.5M4 13a8 8 0 0 0 14.6 3.6L20 15M20 19.5V15h-4.5'],secret:['Secrets','M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16'],ssh:['SSH','m4 6 6 6-6 6M12 19h8'],api:['API','M8 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3']};
+const VIEC=[['Build','cfm','UAT','order-svc #806 · v1.3.0','waiting 2 h 5 min'],['MR','cfm','','order-svc !41 Fix login redirect','updated 30 min ago'],['Build','pay','UAT','order-svc #12 · v2.0.1','waiting 5 h 0 min'],['MR','pay','','ledger !7 Round to cents','updated 1 h ago'],['Build','tool','UAT','runner #3 · v0.9.0','waiting 20 min']];
+let ID=3,WS,S;
+const moi=()=>{Object.keys(DA).filter(k=>!['cfm','pay','tool'].includes(k)).forEach(k=>delete DA[k]);WS=[{ma:'w1',ten:'CFM',mau:1,da:['cfm'],cc:['cho','jenkins','git','argo','secret','ssh']},{ma:'w2',ten:'CFM and Pay',mau:5,da:['cfm','pay'],cc:['cho','jenkins','git','argo','secret','ssh','api']}];S={ws:'w1',man:'cho',da:'cfm',env:'SIT',muc:{},ngoai:false,loc:'',tick:new Set(),job:'',sua:null,cua:'',ban:(S&&S.ban)||'18'}};moi();
+const ALL={ma:'',ten:'All projects',mau:7,get da(){return Object.keys(DA)},cc:Object.keys(CC)};
+const ws=m=>WS.find(w=>w.ma===m)||ALL,dang=()=>ws(S.ws),ban=n=>+S.ban>=n;
+const chu=t=>{const p=t.trim().split(/\s+/);return(p.length>1?p[0][0]+p[p.length-1][0]:t.trim().slice(0,2)).toUpperCase()};
+const o=w=>{const n=el('span',w.ma?chu(w.ten):'∗','o');if(w.ma)n.style.background=`var(--ws-${w.mau})`;else n.className='o moi';return n};
+const nhanDa=m=>{const n=el('span',null,'da'),c=el('span',null,'cham');c.style.background=`var(--ws-${DA[m].mau})`;n.append(c,DA[m].ten);return n};
+const so=w=>VIEC.filter(v=>w.da.includes(v[1])).length;
+const toast=t=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const n=el('div',t,'toast');n.setAttribute('role','status');document.body.append(n);setTimeout(()=>n.remove(),5200)};
+const nut=(t,c,f)=>{const b=el('button',t,'j-nut j-nut--'+c);b.type='button';b.onclick=f;return b};
+const hop=(tua,than,nuts)=>{const p=el('div',null,'phu'),h=el('div',null,'hop');h.setAttribute('role','alertdialog');h.append(el('h2',tua));than.forEach(x=>h.append(typeof x==='string'?el('p',x,'goi'):x));const n=el('div',null,'nut');const dong=()=>p.remove();nuts.forEach(([t,c,f])=>n.append(nut(t,c,()=>{dong();f&&f()})));h.append(n);p.append(h);p.onkeydown=e=>{if(e.key==='Escape')dong()};document.body.append(p);n.querySelector('button').focus()};
+// Nhớ riêng từng workspace: không nhớ PROD (ở đây PREPROD đóng vai env nhạy cảm chỉ để thử)
+const nho={};
+const doi=ma=>{const w=ws(ma);if(ma===S.ws)return;if(!w.da.length)return toast(w.ten+' has no projects. Add one in Setup › Workspaces.');
+  const k=nho[ma]||{},d=w.da.includes(k.da)?k.da:w.da[0];
+  if(!ban(19)&&S.job&&d!==S.da)return toast('A job is running in '+DA[S.job].ten+'. Wait for it to finish, then switch workspace. You are still in '+dang().ten+'.');
+  nho[S.ws]={da:S.da,man:S.man,env:S.env==='PREPROD'?DA[S.da].env[0]:S.env,muc:S.muc};
+  S.ws=ma;S.da=d;S.man=w.cc.includes(k.man)?k.man:w.cc[0];S.env=DA[d].env.includes(k.env)?k.env:DA[d].env[0];S.muc=k.muc||{};S.ngoai=false;S.loc='';S.tick.clear();ve()};
+const doiDa=m=>{if(m===S.da)return;if(!ban(19)&&S.job)return toast('A job is running. Wait for it to finish, then switch project.');S.da=m;if(!DA[m].env.includes(S.env))S.env=DA[m].env[0];S.tick.clear();ve()};
+const menu=b=>{document.querySelector('.menu')?.remove();const m=el('div',null,'menu j-menu');m.setAttribute('role','menu');const r=b.getBoundingClientRect();m.style.left=r.right+6+'px';m.style.top=r.top+'px';
+  [ALL,...WS].forEach(w=>{const x=el('button',null,'j-hang2'),t=el('span');t.append(el('span',w.ten),el('small',w.da.length?w.da.map(d=>DA[d].ten).join(', '):'No projects'));x.append(o(w),t,el('span',so(w)?so(w)+' waiting':'','so'));x.setAttribute('role','menuitem');if(w.ma===S.ws)x.setAttribute('aria-current','true');x.onclick=()=>{m.remove();doi(w.ma)};m.append(x)});
+  m.append(el('hr'));if(ban(20)){const c=el('button','Open in new window');c.onclick=()=>{m.remove();toast('A second window opens on '+dang().ten+'. It keeps its own tool, project and environment.')};m.append(c)}
+  const n=el('button','New workspace…');n.onclick=()=>{m.remove();sua(null)};const q=el('button','Manage workspaces…');q.onclick=()=>{m.remove();S.man='setup';S.sua=null;ve()};m.append(n,q);document.body.append(m);b.setAttribute('aria-expanded','true');
+  const dong=e=>{if(!m.contains(e.target)&&!b.contains(e.target)){m.remove();b.setAttribute('aria-expanded','false');removeEventListener('mousedown',dong)}};addEventListener('mousedown',dong);m.onkeydown=e=>{const l=[...m.querySelectorAll('button')],i=l.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();l[(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length].focus()}if(e.key==='Escape'){m.remove();b.setAttribute('aria-expanded','false');b.focus()}};m.querySelector('[aria-current=true]').focus()};
+const veRail=()=>{const r=$('#rail'),w=dang();r.textContent='';
+  const b=el('button',null,'ws');b.type='button';b.hidden=!WS.length;b.title='Workspace: '+w.ten+'. Click to switch.';b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-label','Workspace '+w.ten);b.append(o(w),el('span',w.ten,'ten'));if(S.job&&ban(19))b.append(el('span',null,'chay'));b.onclick=()=>document.querySelector('.menu')?document.querySelector('.menu').remove():menu(b);r.append(b);
+  const muc=(m,[t,p])=>{const x=el('button',null,'muc'+(S.man===m?' dang':''));x.type='button';x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+p+'"/></svg>';x.append(el('span',t));if(m==='cho'&&so(w))x.append(el('span',so(w),'n'));x.onclick=()=>{S.man=m;S.sua=null;S.tick.clear();ve()};r.append(x)};
+  w.cc.forEach(m=>muc(m,CC[m]));r.append(el('span',null,'day'));muc('setup',['Setup','M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM12 2v4M12 18v4M2 12h4M18 12h4'])};
+const phai=()=>{const p=el('span',null,'phai');const k=el('button','Connected','j-kn ok');k.type='button';p.append(k,nut('Activity','phu',()=>toast('Activity shows every project, not only this workspace.')));return p};
+// Hàng trên: 1 Project thì Connections, Activity nằm cùng hàng mục; nhiều Project thì có hàng tab (1.18) hay bỏ khi màn gộp (1.20)
+const veThanh=(muc,gop)=>{const w=dang(),m=$('#main'),mot=w.da.length===1,h=el('div',null,'thanh');
+  const tabs=()=>w.da.forEach(d=>{const b=el('button',DA[d].ten,'j-tab');b.setAttribute('aria-selected',d===S.da);b.onclick=()=>doiDa(d);h.append(b)});
+  const cac=x=>muc.forEach(t=>{const b=el('button',t,'j-tab'),c=S.muc[S.man]||muc[0];b.setAttribute('aria-selected',t===c);b.onclick=()=>{S.muc[S.man]=t;S.tick.clear();ve()};x.append(b)});
+  if(mot||gop){if(muc.length)cac(h);else h.append(el('span',w.ma?(mot?w.ten+' · '+DA[w.da[0]].ten:w.ten):'All projects','nhan'));h.append(phai());m.append(h)}
+  else{h.append(el('span','Project','nhan'));tabs();h.append(phai());m.append(h);if(muc.length){const h2=el('div',null,'thanh');cac(h2);m.append(h2)}}};
+const the=(tua,dem)=>{const t=el('div',null,'j-the'),h=el('div',null,'hg');h.append(el('h2',tua),el('span',dem||'','dem'),el('span',null,'day'),nut('Refresh','phu',()=>{}));t.append(h);const nd=$('#main .nd')||$('#main').appendChild(el('div',null,'nd'));nd.append(t);return t};
+const dongViec=(v,ngoai)=>{const d=el('div',null,'dong');d.append(el('span',v[0],'j-hieu'),nhanDa(v[1]));if(v[2])d.append(el('span',v[2],'j-hieu j-hieu--vua'));d.append(el('span',v[3]),el('span',null,'day'),el('span',v[4],'goi'));
+  if(ngoai){const w=WS.find(x=>x.da.includes(v[1]));d.append(nut(w?'Open in '+w.ten:'Open in All projects','phu',()=>doi(w?w.ma:'')))}else d.append(nut('Review…','phu',()=>duyet([v[3]],v[1],v[2])));return d};
+const duyet=(ds,m,env)=>hop('Approve in '+DA[m].ten,[nhanDa(m),'Project: '+DA[m].ten+(env?' · '+env:''),ds.join(', '),'Your code or Touch ID is asked next.'],[['Cancel','phu'],['Continue','chinh',()=>toast('Prototype: nothing is sent.')]]);
+const veCho=()=>{veThanh([],true);const w=dang(),t=the('Waiting on me',so(w)+' waiting · '+(w.da.length===1?DA[w.da[0]].ten:w.da.length+' projects')+' · read at 09:00');const ds=VIEC.filter(v=>w.da.includes(v[1]));const l=el('div');if(ds.length)ds.forEach(v=>l.append(dongViec(v)));else l.append(el('div','Nothing is waiting on you in '+w.ten+'.','j-rong'));t.append(l);
+  const ng=VIEC.filter(v=>!w.da.includes(v[1]));if(ng.length){const b=nut((S.ngoai?'▾ ':'▸ ')+ng.length+' more in other workspaces','lang',()=>{S.ngoai=!S.ngoai;ve()});b.style.alignSelf='flex-start';b.setAttribute('aria-expanded',S.ngoai);t.append(b);if(S.ngoai){const k=el('div');ng.forEach(v=>k.append(dongViec(v,true)));t.append(k)}}};
+const locDa=t=>{const w=dang();if(w.da.length<2)return;const s=el('span',null,'j-seg');[['','All'],...w.da.map(d=>[d,DA[d].ten])].forEach(([m,x])=>{const b=el('button',x);b.setAttribute('aria-pressed',S.loc===m);b.onclick=()=>{S.loc=m;S.tick.clear();ve()};s.append(b)});t.append(s)};
+const pham=()=>{const w=dang();return ban(20)?w.da.filter(d=>!S.loc||S.loc===d):[S.da]};
+// Bảng gộp (1.20): tick hai Project thì nút khoá
+const bangTick=(t,cot,hangs,chuNut,lam)=>{const g=ban(20)&&dang().da.length>1,b=el('table',null,'j-bang'),h=el('tr');['',...(g?['Project']:[]),...cot].forEach(x=>h.append(el('th',x)));b.append(el('thead'));b.tHead.append(h);const tb=el('tbody');hangs.forEach(([d,id,...c])=>{const r=el('tr'),k=el('input');k.type='checkbox';k.checked=S.tick.has(d+'|'+id);k.setAttribute('aria-label','Select '+id+' in '+DA[d].ten);k.onchange=()=>{k.checked?S.tick.add(d+'|'+id):S.tick.delete(d+'|'+id);ve()};const c0=el('td');c0.append(k);r.append(c0);if(g){const x=el('td');x.append(nhanDa(d));r.append(x)}c.forEach(y=>{const td=el('td');y instanceof Node?td.append(y):td.textContent=y;r.append(td)});tb.append(r)});b.append(tb);t.append(b);
+  const das=[...new Set([...S.tick].map(x=>x.split('|')[0]))],x=el('div',null,'hg'),n=nut(chuNut+(S.tick.size?' ('+S.tick.size+')':''),'chinh',()=>lam([...S.tick].map(y=>y.split('|')[1]),das[0]));n.disabled=das.length!==1;x.append(n);if(das.length>1)x.append(el('span','Pick items from one project. You ticked '+das.map(d=>DA[d].ten).join(' and ')+'.','goi'));t.append(x)};
+const hieu=(x,k)=>el('span',x,'j-hieu j-hieu--'+k);
+const veJk=()=>{veThanh(['Status','Trigger','History'],ban(20));const c=S.muc.jenkins||'Status';if(c==='Trigger'){chonDa();const t=the('Trigger a build',DA[S.da].ten);t.append(el('p','One project at a time. Repos: '+DA[S.da].repo.join(', ')+'. Environments: '+DA[S.da].env.join(', ')+'.','goi'));return}
+  const t=the('Builds awaiting approval',pham().map(d=>DA[d].ten).join(', '));if(ban(20))locDa(t);bangTick(t,['Repo','Env','Build','Waiting'],VIEC.filter(v=>v[0]==='Build'&&pham().includes(v[1])).map(v=>[v[1],v[3],v[3].split(' ')[0],hieu(v[2],'vua'),v[3].split(' ')[1],v[4]]),'Approve selected',(ds,d)=>duyet(ds,d,'UAT'))};
+const veGit=()=>{veThanh(['Merge requests','Tags'],ban(20));if((S.muc.git||'')==='Tags'){chonDa();the('Create tags',DA[S.da].ten).append(el('p','One project at a time. Repos: '+DA[S.da].repo.join(', ')+'.','goi'));return}
+  const t=the('Open merge requests',pham().map(d=>DA[d].ten).join(', '));if(ban(20))locDa(t);bangTick(t,['Merge request','Updated'],VIEC.filter(v=>v[0]==='MR'&&pham().includes(v[1])).map(v=>[v[1],v[3],v[3],v[4]]),'Approve selected',(ds,d)=>duyet(ds,d))};
+const veArgo=()=>{veThanh([],ban(20));const ds=pham(),t=the('Argo apps',ds.map(d=>DA[d].ten).join(', '));if(ban(20))locDa(t);const thu=['DEV','SIT','PT','UAT','PREPROD'],env=thu.filter(e=>ds.some(d=>DA[d].env.includes(e))),g=ban(20)&&dang().da.length>1,b=el('table',null,'j-bang'),h=el('tr');[...(g?['Project']:[]),'Repo',...env].forEach(x=>h.append(el('th',x)));b.append(el('thead'));b.tHead.append(h);const tb=el('tbody');ds.forEach(d=>DA[d].repo.forEach((r,i)=>{const tr=el('tr');if(g){const x=el('td');x.append(nhanDa(d));tr.append(x)}tr.append(el('td',r));env.forEach(e=>{const td=el('td');if(!DA[d].env.includes(e)){td.textContent='—';td.title=DA[d].ten+' has no '+e}else if(e==='UAT'&&!i){td.append(hieu('OutOfSync','vua'),' ',nut('Sync…','phu',()=>hop('Sync '+r+' on UAT',[nhanDa(d),'Project: '+DA[d].ten+' · UAT','Type the environment and confirm with your code next.'],[['Cancel','phu'],['Continue','chinh',()=>toast('Prototype: nothing is sent.')]])))}else td.append(hieu('Healthy','ok'));tr.append(td)});tb.append(tr)}));b.append(tb);t.append(b)};
+const chonDa=()=>{const w=dang();if(!ban(20)||w.da.length<2)return;const h=el('div',null,'hg');h.style.padding='8px 12px 0';h.append(el('span','Project','goi'));const s=el('span',null,'j-seg');w.da.forEach(d=>{const b=el('button',DA[d].ten);b.setAttribute('aria-pressed',d===S.da);b.onclick=()=>doiDa(d);s.append(b)});h.append(s,el('span','Writes go to one project at a time.','goi'));$('#main').append(h)};
+const veSm=()=>{veThanh(['Overview','Fetch','Compare with code','Fill secrets','Push to AWS'],ban(20));chonDa();const e=el('div',null,'j-env');e.append(el('span','Environment','j-env-nhan'));DA[S.da].env.forEach(x=>{const b=el('button',x);b.setAttribute('aria-pressed',x===S.env);b.onclick=()=>{S.env=x;ve()};e.append(b)});$('#main').append(e);the((S.muc.secret||'Overview'),DA[S.da].ten+' · '+S.env).append(el('p','Secrets never mix projects. Variable names repeat across projects, so fetch, fill and push always belong to '+DA[S.da].ten+'.','goi'))};
+const veKhac=m=>{if(m==='ssh'){const t=the('SSH','');t.append(el('p','SSH is outside workspaces: the same Hosts and terminals show in every workspace.','goi'));return}veThanh([],ban(20));chonDa();the('API',DA[S.da].ten).append(el('p','Requests of '+DA[S.da].ten+'.','goi'))};
+const sua=w=>{S.man='setup';S.sua=w?{...w,da:[...w.da],cc:[...w.cc]}:{ma:'',ten:'',mau:[1,2,3,4,5,6,7].find(i=>!WS.some(x=>x.mau===i))||1,da:[],cc:Object.keys(CC)};ve()};
+// Thêm Project ngay trong form: dữ liệu giả, không gọi GitLab
+const veDaForm=(k,f,tk,kt)=>{k.textContent='';k.append(tk(Object.keys(DA),m=>DA[m].ten,'da'));const them=nut('Add a project…','lang',()=>moThem());them.style.cssText='align-self:flex-start;padding-left:0;color:var(--accent-ink)';k.append(them);
+  const moThem=()=>{them.hidden=true;const b=el('div',null,'j-the'),h=el('div',null,'hg'),li=el('input',null,'j-o j-o--mono'),tt=el('p','Paste a link to a GitLab repo or group.','goi'),kq=el('div');li.placeholder='https://gitlab…/group/repo';li.setAttribute('aria-label','GitLab link');b.style.background='var(--surface-2)';
+    const huy=()=>{b.remove();them.hidden=false;them.focus()};const tim=nut('Find','phu',()=>{if(!/^https?:\/\/\S+\/\S+/.test(li.value.trim())){tt.textContent='Paste a link from your GitLab, for a repo or a group.';li.focus();return}tim.disabled=true;tt.textContent='Looking through GitLab, Jenkins and Argo. This can take a minute.';setTimeout(()=>{tim.disabled=false;ra()},700)});
+    h.append(li,tim,nut('Cancel','lang',huy));li.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tim.click()}if(e.key==='Escape')huy()};b.append(h,tt,kq);k.append(b);li.focus();
+    const ra=()=>{kq.textContent='';const goc=li.value.trim().replace(/\/+$/,'').split('/').pop().replace(/[^a-z0-9-]/gi,'-').toLowerCase()||'new';tt.textContent='Found 3 repos, 2 linked to a Jenkins job by repo URL. Check each row.';
+      const bg=el('table',null,'j-bang'),tb=el('tbody'),chon=new Set([goc+'-api',goc+'-web']);[[goc+'-api','ok','link matches'],[goc+'-web','vua','name only'],[goc+'-docs','nang','not found']].forEach(([r,l,c])=>{const tr=el('tr'),i=el('input'),a=el('td');i.type='checkbox';i.checked=chon.has(r);i.disabled=l==='nang';i.setAttribute('aria-label',r);i.onchange=()=>{i.checked?chon.add(r):chon.delete(r);k2()};a.append(i);const s=el('td');s.append(hieu(c,l));tr.append(a,el('td',r),s);tb.append(tr)});bg.append(tb);
+      const g=el('div',null,'luoi'),o2=(t,v)=>{const i=el('input',null,'j-o'),x=el('label',t);i.value=v;i.setAttribute('aria-label',t);i.oninput=()=>k2();g.append(x,i);return i},ten=o2('Name',goc[0].toUpperCase()+goc.slice(1)),ma=o2('ID',goc),tag=o2('AWS project tag',goc.split('-')[0]),lo=el('p','','goi'),hg=el('div',null,'hg');
+      const luu=nut('Add project','chinh',()=>{const m=ma.value.trim();DA[m]={ten:ten.value.trim(),mau:[3,5,6,7][Object.keys(DA).length%4],env:['SIT','UAT'],repo:[...chon]};f.da=[...f.da,m];toast(DA[m].ten+' is in Jig and ticked here. It stays in Jig even if you cancel this workspace.');veDaForm(k,f,tk,kt);kt()});
+      const k2=()=>{const x=!chon.size?'Tick at least one repo that has a Jenkins job.':!ten.value.trim()?'Name the project.':!/^[a-z0-9][a-z0-9_-]*$/.test(ma.value.trim())?'ID uses lowercase letters, numbers and dashes.':DA[ma.value.trim()]?'This ID is in use.':'';luu.disabled=!!x;lo.textContent=x||'The project you are using now does not change. Count AWS keys later in Setup › Project.'};hg.append(luu,lo);kq.style.cssText='display:flex;flex-direction:column;gap:8px';kq.append(bg,g,hg);k2()}}};
+const veSetup=()=>{const nd=$('#main').appendChild(el('div',null,'nd'));if(S.sua){const f=S.sua,t=el('div',null,'j-the'),l=el('div',null,'luoi');t.append(el('h2',f.ma?'Edit workspace':'New workspace'));
+    const i=el('input',null,'j-o');i.id='ten';i.value=f.ten;i.maxLength=40;i.placeholder='e.g. CFM';const lb=el('label','Name');lb.htmlFor='ten';l.append(lb,i);
+    const mau=el('div',null,'mau');for(let n=1;n<8;n++){const b=el('button');b.style.background=`var(--ws-${n})`;b.title=['','Blue','Green','Brown','Violet','Teal','Pink','Gray'][n];b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',f.mau===n);b.onclick=()=>{f.mau=n;mau.querySelectorAll('button').forEach((x,k)=>x.setAttribute('aria-pressed',k+1===n))};mau.append(b)}l.append(el('span','Color','l'),mau);
+    const khoiDa=el('div',null,'cot-da');const tk=(ds,ten,khoa)=>{const d=el('div',null,'tick');ds.forEach(m=>{const x=el('label'),c=el('input');c.type='checkbox';c.checked=f[khoa].includes(m);c.onchange=()=>{f[khoa]=ds.filter(y=>y===m?c.checked:f[khoa].includes(y));kt()};x.append(c,ten(m));d.append(x)});return d};
+    l.append(el('span','Projects','l'),khoiDa,el('span','Tools to show','l'),tk(Object.keys(CC),m=>CC[m][0],'cc'));t.append(l);
+    veDaForm(khoiDa,f,tk,()=>kt());
+    const bao=el('p','','goi'),h=el('div',null,'hg'),ok=nut(f.ma?'Save':'Create','chinh',()=>{f.ten=f.ten.trim();if(f.ma)Object.assign(WS.find(x=>x.ma===f.ma),f);else{f.ma='w'+ID++;WS.push(f)}S.sua=null;toast(f.ten+' saved.');if(f.ma===S.ws&&!f.da.includes(S.da))S.da=f.da[0];ve()});
+    const kt=()=>{const x=!f.ten.trim()?'Name the workspace.':WS.some(y=>y.ma!==f.ma&&y.ten.toLowerCase()===f.ten.trim().toLowerCase())?'Another workspace has this name.':!f.da.length?'Pick at least one project.':!f.cc.length?'Pick at least one tool.':'';ok.disabled=!!x;bao.textContent=x||(f.da.length>1?'Lists of '+f.da.length+' projects show together. Approve, sync and push stay one project at a time.':'Only '+DA[f.da[0]].ten+' shows, without a project row.')};
+    i.oninput=()=>{f.ten=i.value;kt()};h.append(ok,nut('Cancel','phu',()=>{S.sua=null;ve()}),bao);t.append(h);nd.append(t);kt();i.focus();return}
+  const t=el('div',null,'j-the'),h=el('div',null,'hg');h.append(el('h2','Workspaces'),el('span',null,'day'),nut('New workspace','chinh',()=>sua(null)));t.append(h,el('p','A workspace shows only the projects and tools you pick. It does not change your permissions. SSH and connections are shared.','goi'));
+  const l=el('div');[ALL,...WS].forEach(w=>{const d=el('div',null,'dong');d.style.padding='6px 8px';const x=el('span');x.append(el('b',w.ten),el('span',' '+w.da.map(y=>DA[y].ten).join(', '),'goi'));d.append(o(w),x,el('span',null,'day'));if(w.ma===S.ws)d.append(hieu('in use','ok'));else d.append(nut('Use','phu',()=>doi(w.ma)));if(w.ma)d.append(nut('Edit','phu',()=>sua(w)),nut('Delete','lang',()=>hop('Delete workspace '+w.ten+'?',['Projects, secrets and builds are not deleted.'+(w.ma===S.ws?' Jig goes back to All projects.':'')],[['Cancel','phu'],['Delete workspace','nguy',()=>{WS=WS.filter(y=>y!==w);if(w.ma===S.ws){S.ws='';}ve()}]])));else d.append(el('span','Built in','goi'));l.append(d)});t.append(l);nd.append(t)};
+const TA={18:'Pick, filter, remember. Switching is blocked while a job runs.',19:'Jobs keep running while you switch.',20:'Lists merge, writes stay apart, own window.'};
+const ve=()=>{document.querySelector('.menu')?.remove();$('#main').textContent='';veRail();({cho:veCho,jenkins:veJk,git:veGit,argo:veArgo,secret:veSm,setup:veSetup}[S.man]||(()=>veKhac(S.man)))();document.querySelectorAll('#ban button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===S.ban));$('#ban-ta').textContent=TA[S.ban];$('#chay').textContent=S.job?'Finish the job':'Start a job in ClassForMe'};
+$('#ban').onclick=e=>{if(e.target.dataset.b){S.ban=e.target.dataset.b;S.loc='';S.tick.clear();ve()}};$('#chay').onclick=()=>{S.job=S.job?'':'cfm';toast(S.job?'A job is running in ClassForMe.':'The job finished.');ve()};$('#lai').onclick=()=>{moi();ve()};
+ve();
+</script></body></html>

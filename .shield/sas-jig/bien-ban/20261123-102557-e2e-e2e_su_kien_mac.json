@@ -1,0 +1,32 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_su_kien_mac.sh",
+ "sha_tep": "af1c9fd4f9c04b2e95e1f1dd5fe253bfb1d45cde203729354c1e151c10c57126",
+ "ma_nguon": "96daa28ebd9779a3",
+ "exit": 0,
+ "hong": [],
+ "giay": 45.7,
+ "luc": "2026-11-23T10:25:57+0000",
+ "duoi": [
+  "ok   AC-140 SSE: Phiên srv nối xong xong",
+  "ok   AC-140 SSE: trang dùng luồng SSE (skSong), một luồng /ssh/su-kien 1",
+  "     SSE lần 1: 414 ms  (lai)",
+  "     SSE lần 2: 37 ms  (lai)",
+  "     SSE lần 3: 691 ms  (lai)",
+  "     SSE lần 4: 109 ms  (lai)",
+  "     SSE lần 5: 71 ms  (lai)",
+  "ok   AC-140 SSE: không có lỗi trang, không câu báo nào",
+  "ok   AC-140 SSE: cắt master 5 lần, lần nào trang cũng thấy đứt trong ≤ 1000 ms (SM-23) [414, 37, 691, 109, 71] ms, p50 109, max 691",
+  "ok   AC-140 Hỏi định kỳ: Phiên srv nối xong xong",
+  "ok   AC-140 Hỏi định kỳ: không có EventSource thì trang chỉ hỏi /ssh/trang-thai",
+  "     Hỏi định kỳ lần 1: 426 ms  (lai)",
+  "     Hỏi định kỳ lần 2: 302 ms  (lai)",
+  "     Hỏi định kỳ lần 3: 608 ms  (lai)",
+  "     Hỏi định kỳ lần 4: 253 ms  (lai)",
+  "     Hỏi định kỳ lần 5: 1410 ms  (lai)",
+  "ok   AC-140 Hỏi định kỳ: không có lỗi trang, không câu báo nào",
+  "     so: SSE p50 109 ms max 691 ms · chỉ hỏi 2 s: thấy 5/5 lần đứt, [426, 302, 608, 253, 1410] ms",
+  "XANH AC-140 e2e: 7 ok, 0 HONG",
+  "thoat=0"
+ ]
+}

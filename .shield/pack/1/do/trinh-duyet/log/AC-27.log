@@ -1,0 +1,26 @@
+ok   AC-27 Phiên mở có một tab, tab cuối không có nút đóng
+ok   AC-27 Cmd+T mở tab 2 Terminal 2
+ok   AC-27 Cmd+T mở tab 3 Terminal 3
+ok   AC-27 Cmd+T mở tab 4 Terminal 4
+ok   AC-27 Cmd+T mở tab 5 Terminal 5
+ok   AC-27 Cmd+T mở tab 6 Terminal 6
+ok   AC-27 mỗi tab một shell riêng 7946 7949 7952 7955 7958 7961
+ok   AC-27 tab thứ 7 bị từ chối và báo This Session already has 6 terminals. Close one first.
+ok   AC-27 tải lại cửa sổ vẫn đủ 6 tab
+ok   AC-27 đóng tab đầu
+ok   AC-27 tab khác vẫn sống đúng shell cũ sau khi đóng tab đầu 7952
+ok   AC-27 Phiên không báo đứt
+  [{"id":"@1","dang":false,"dut":false},{"id":"@2","dang":true,"dut":true},{"id":"@3","dang":false,"dut":false},{"id":"@4","dang":false,"dut":false},{"id":"@5","dang":false,"dut":false}]
+ok   AC-27 một tab đứt: đúng một dấu đứt 1
+ok   AC-27 một tab đứt: chỉ tab đó đỏ
+ok   AC-27 Reconnect đưa tab đó về
+ok   AC-27 Reconnect không đụng tab còn sống 7955
+ok   AC-27 đứt kết nối: mỗi tab một dấu đứt 5
+ok   AC-27 Reconnect đưa cả năm tab về [false,false,false,false,false]
+ok   AC-27 gõ được sau khi nối lại
+ok   AC-27 Ngắt xong không còn shell nào trên Host 0
+ok   AC-27 Ngắt xong không còn dấu đứt
+ok   AC-27 Ngắt xong master đã dừng
+ok   AC-27 Ngắt xong không còn phiên tmux
+GIU
+rc=0 07:33:05

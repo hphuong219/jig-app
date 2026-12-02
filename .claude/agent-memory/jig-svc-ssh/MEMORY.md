@@ -1,0 +1,11 @@
+# Trí nhớ jig-svc-ssh
+- 2026-12-01 [AC-188] Midnight /ssh vẽ Preview md bằng article.sh-md (sh.js), không qua moCss() của 1.22 (js/tep.js): sửa hành vi 1.22 phải làm lại ở sh.css/sh.js. Test AC-188 cũ chỉ đo /ssh/cu nên xanh dù Midnight hồi quy.
+- 2026-12-01 [AC-188] Người dùng chốt: Preview Markdown giãn hết bề ngang. Đã sửa ở jig-2.0.1 (d4fb2cc): luật `.sh-md{max-width:none}` cuối sh.css, lệch M-S13 ở PRD Midnight §9. Mã M-S kế tiếp là M-S14.
+- 2026-12-01 Lead hay cho đọc mã ở worktree factory-agent-jig-sua (nhánh jig-x.y.z); thư mục chính factory-agent có thể chậm hơn origin/v2.
+- 2026-12-01 [AC-188] e2e Midnight /ssh trên Chrome Mac: `THU_NHA=1 CONG=<cổng> /bin/bash tests/e2e_thu.sh man/ssh/tests/e2e_md_rong.sh` (cầu thử + sshd thử, Host srv có nhà $T/nha; CDP 127.0.0.1:9222; ~2 phút). Đột biến: rsync bản thứ hai, sed bỏ dòng sửa, chạy cổng khác.
+- 2026-12-01 Chạy trên Mac qua ssh không tương tác phải `export PATH=/opt/homebrew/bin:$PATH` (thiếu node thì make check đỏ ngay ở node --check). zsh của Mac: không viết `echo ===X` (lỗi «= not found»).
+- 2026-12-01 shield check trên Mac cần git: `git archive HEAD cfm-devops-console shield sas-jig sword` từ worktree sang thư mục thử, git init + commit (message phải mang mã AC, hook guard_commit chặn cả lệnh ssh), chép đúng tệp của mình rồi git add.
+- 2026-12-01 [AC-114] tests/ssh_giu.py từng đỏ trên Mac 2 phép vì mkdtemp trả /var còn tmux/sh trả /private/var; đã sửa realpath ở dòng 18 (jig-2.0.1 cc16214, tệp MỒ CÔI theo chu.py, người dùng giao jig-svc-ssh).
+- 2026-12-01 Chạy test trên Mac qua ssh không tương tác: PATH thiếu /opt/homebrew/bin (tmux), không có lệnh timeout. Thư mục thử riêng ~/jig-thu-<việc>, ~/jig-thu-ssh-md là của phiên khác.
+- 2026-12-01 make check trên Mac (jig-2.0.1) đỏ ở tests/do_may.py AC-170 (python3 CLT, «không có brew») do máy Mac có brew/python homebrew; tệp MỒ CÔI, không thuộc SSH. make check dừng ở đó: chạy phần còn lại bằng `make -n check` rồi chạy từng dòng sau do_may.
+- 2026-12-01 Hook guard_commit đọc `-m` tách rời: `commit -qm "..."` bị chặn, viết `commit -q -m "..."` (kể cả lệnh git trong ssh sang Mac).

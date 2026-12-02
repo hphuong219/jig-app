@@ -1,0 +1,17 @@
+  nhịp đầu: {"mode":1,"pos":0,"lichSu":364}
+ok   AC-33 nhịp lăn đầu vào chế độ cuộn {"mode":1,"pos":0,"lichSu":364}
+ok   AC-33 lăn lên: một dòng mỗi nhịp, sáu nhịp sai 0
+ok   AC-33 lăn xuống: một dòng mỗi nhịp sai 0
+ok   AC-33 tmux gắn đúng một dòng ở cả hai bảng phím y-mode WheelDownPane send-keys -X -N 1 scroll-down ;  copy-mode WheelUpPane send-keys -X -N 1 scroll-up ; ode-vi WheelDownPane send-keys -X -N 1 scroll-down ; py-mode-vi WheelUpPane send-keys -X -N 1 scroll-up
+  tab 2: [{"mode":1,"pos":0,"lichSu":356},{"mode":1,"pos":1,"lichSu":356},{"mode":1,"pos":2,"lichSu":356}] "\n376\n377\n378\n379\n380\n381\n382\n383\n384\n385\n386\n387\n388\n389\n390\n391\n392\n393\n394\n395\n396\n397\n398\n399\n400\nthu@6493b8020afb:~$"
+ok   AC-33 tab terminal thứ hai cũng một dòng mỗi nhịp 1 -> 2
+ok   AC-33 xterm không còn rãnh thanh cuộn trống none
+ok   AC-33 trình soạn: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":true,"ro":false}
+ok   AC-33 trình soạn: hiện khi rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.68)","cuon":true,"ro":true}
+ok   AC-33 Khung: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":false,"ro":false}
+ok   AC-33 Jenkins: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":false,"ro":false}
+ok   AC-33 Secret: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":false,"ro":false}
+ok   AC-33 Cây tệp: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":false,"ro":false}
+HONG AC-33 xem Markdown: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.42)","cuon":true,"ro":false}
+BI-PHA 1
+rc=1 07:51:17

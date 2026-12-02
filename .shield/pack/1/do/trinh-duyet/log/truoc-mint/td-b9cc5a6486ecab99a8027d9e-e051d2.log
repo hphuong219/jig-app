@@ -1,0 +1,18 @@
+Warning: Permanently added '[127.0.0.1]:37492' (ED25519) to the list of known hosts.
+ok   AC-51 Open Host srv rồi gõ ngay: đủ "echo td51-abc" chạy ở srv, không mất ký tự đầu, không rơi vào srv2
+ok   AC-20 Cmd+Shift+P từ terminal mở Bảng lệnh của khung
+ok   AC-20 Cmd+K Cmd+S từ terminal mở bảng Keyboard Shortcuts
+HONG AC-20 các phím app ấy không tới shell trên Host (xterm không gửi byte nào) "\u001b[<0;58;26M\u001b[<0;58;26m"
+ok   AC-58 đổi theme hệ thống sáng → tối: màu nền terminal đổi theo
+ok   AC-58 theme sáng thì terminal sáng, theme tối thì terminal tối
+ok   AC-58 đổi theme không mất Phiên, chữ cũ còn
+ok   AC-58 xterm không chừa cột cho thanh cuộn: phần thừa bên phải dưới hai ô chữ
+ok   AC-27 bấm + bảy lần: tối đa 6 tab terminal
+ok   AC-27 đóng tab đầu: năm tab còn lại vẫn đó
+ok   AC-27 tab còn lại vẫn chạy lệnh
+HONG AC-29 Extend đổi mốc của srv {"url":"http://127.0.0.1:0/1-AJn5fg7cTN1n4eiHq2ebyQgxk-h0tG/","con_phut":239,"han_phut":240,"tabs":[{"id":"@0","dang":tr → {"url":"http://127.0.0.1:0/1-AJn5fg7cTN1n4eiHq2ebyQgxk-h0tG/","con_phut":239,"han_phut":240,"tabs":[{"id":"@0","dang":tr
+ok   AC-29 Phiên mở sau (srv2) vẫn theo mốc mặc định, không theo mốc vừa đổi
+ok   AC-30 dán đường dẫn tệp vào ô Go to Folder, Enter: mở tệp đó, không báo không có thư mục
+HONG-TONG 2
+thoat=1
+rc=1

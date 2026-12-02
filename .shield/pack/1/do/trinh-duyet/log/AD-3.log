@@ -1,0 +1,9 @@
+ok   AD-3 đối chứng: bản có KIEM khác bản phát hành, phép đo có răng
+ok   AD-3 binary trong app trùng bản dựng không KIEM
+ok   AD-3 binary trong app không phải bản KIEM
+ok   AD-3 strings không thấy móc test
+ok   AD-3 Info.plist không gài môi trường
+ok   AD-3 Resources không có tệp test 14
+ok   AD-3 chữ ký còn nguyên
+GIU
+rc=0 07:27:44

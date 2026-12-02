@@ -1,0 +1,14 @@
+ok   AC-63 mã quá ngắn bị từ chối
+ok   AC-63 lần đầu đặt mã không cần mã cũ
+ok   AC-63 tệp mã có quyền 600
+ok   AC-63 đổi mã mà không đưa mã cũ bị từ chối
+ok   AC-63 đổi mã với mã cũ sai bị từ chối
+ok   AC-63 đổi mã với đúng mã cũ được (mã cũ vẫn còn hiệu lực sau lần sai)
+  5 lần sai: ["Wrong confirmation code. Attempts left: 4.","Wrong confirmation code. Attempts left: 3.","Wrong confirmation code. Attempts left: 2.","Wrong confirmation code. Attempts left: 1.","Wrong code 5 times. Locked for 15 min."]
+ok   AC-63 sai 5 lần thì khoá
+ok   AC-63 đang khoá thì mã đúng cũng không đổi được
+ok   AC-63 cùng một khoá: lệnh ghi khác (duyệt build) đang bị khoá dù đưa mã đúng
+ok   AC-63 mã xác nhận không có trong nhật ký
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12:   726 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+rc=0 giay=3 luc=2026-11-19T05:19:48Z

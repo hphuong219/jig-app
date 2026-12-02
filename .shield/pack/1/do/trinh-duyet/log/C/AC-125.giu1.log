@@ -1,0 +1,26 @@
+# AC-125 ssh CONG=8751 2026-11-19 14:15:44 ma=a7765df344c5
+     đang xem terminal: dải sau 118 ms: Connection lost. Reconnecting (1 of 8)… Programs keep running on the Host.Reconnect now
+ok   AC-125 đang xem terminal: dải Connection lost. Reconnecting (n of 8)… hiện trong ≤ 3 s
+ok   AC-125 đang xem terminal: dải có câu Programs keep running on the Host. và nút Reconnect now
+ok   AC-125 đang xem terminal: dải là role=status có aria-live, không nằm trong một tab
+ok   AC-125 đang xem terminal: màu nền dải là một token --vua/--nang/--ok (-soft)
+ok   AC-125 đang xem terminal: nối lại xong đổi sang Reconnected màu ok
+ok   AC-125 đang xem terminal: Reconnected tắt sau khoảng 3 s (2,5–4,5 s)
+     đang xem Tab tệp: dải sau 132 ms: Connection lost. Reconnecting (1 of 8)… Programs keep running on the Host.Reconnect now
+ok   AC-125 đang xem Tab tệp: dải Connection lost. Reconnecting (n of 8)… hiện trong ≤ 3 s
+ok   AC-125 đang xem Tab tệp: dải có câu Programs keep running on the Host. và nút Reconnect now
+ok   AC-125 đang xem Tab tệp: dải là role=status có aria-live, không nằm trong một tab
+ok   AC-125 đang xem Tab tệp: màu nền dải là một token --vua/--nang/--ok (-soft)
+ok   AC-125 đang xem Tab tệp: nối lại xong đổi sang Reconnected màu ok
+ok   AC-125 đang xem Tab tệp: Reconnected tắt sau khoảng 3 s (2,5–4,5 s)
+ok   AC-125 Reconnect now ở Tab tệp giữ Tab tệp, không bật terminal
+     SSE true, hỏi trạng thái 0 lần trong 9 s, khoảng []
+ok   AC-125 có Phiên thì trạng thái tới bằng SSE hoặc hỏi mỗi ≤ 2,5 s
+     chờ cầu tự nối lại đủ 8 lần (khoảng 4 phút)
+ok   AC-125 hết 8 lần: Could not reconnect after 8 tries kèm nút Reconnect
+ok   AC-125 Could not reconnect không tự tắt (còn sau 10 s)
+ok   AC-125 bấm Reconnect ở dải nối lại được
+ok   AC-125 không có lỗi JS trên trang
+GIU 18
+thoat=0
+# ket-luan 0

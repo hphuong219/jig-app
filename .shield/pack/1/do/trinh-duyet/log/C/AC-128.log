@@ -1,0 +1,9 @@
+# AC-128 tinh CONG=8751 2026-11-19 14:20:42 ma=a7765df344c5
+ok   AC-128 bản dựng có gói cau/ với cau/ssh/ và cau/trang/
+ok   AC-128 mọi module của gói cau trong bản dựng ≤ 800 dòng
+ok   AC-128 cau/config.py không import gói cau
+ok   AC-128 cau/ssh/* không import jenkins, sm, argo
+ok   AC-128 gán C.x trên vỏ devops_cau ghi vào module chủ (cau.config) và đọc lại đúng
+ok   AC-128 chạy Resources/cau/devops_cau.py như script: cầu mở cổng và trả trang Jenkins, Secret, Setup, SSH
+/tmp/jigC-src/.shield/pack/1/do/trinh-duyet/C/tinh.sh: line 6: PS[@]: unbound variable
+# ket-luan 0

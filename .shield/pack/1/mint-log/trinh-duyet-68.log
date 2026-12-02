@@ -1,0 +1,17 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-66.sh
+exit 0 · 42023 ms
+--- stdout ---
+ok   AC-66 Jenkins báo phần còn thiếu: mã xác nhận, GitLab token, Jenkins token
+ok   AC-66 Secret báo phần còn thiếu: mã xác nhận, công cụ và profile AWS
+ok   AC-66 liên kết trong thanh báo mở màn Setup của app (không phải trang ngoài)
+ok   AC-66 thanh bên có mục Setup
+ok   AC-66 mọi ô bí mật ở Setup là type=password
+ok   AC-66 Bảng lệnh (Cmd+Shift+P) có Open Setup
+ok   AC-66 chọn Open Setup trong Bảng lệnh mở màn Setup
+ok   AC-66 đặt mã và token xong: Jenkins hết thanh báo
+ok   AC-66 trang không lỗi script
+GIU
+.shield/pack/1/do/trinh-duyet/_B_cai.sh: line 12: 38606 Terminated: 15          /opt/homebrew/bin/python3 "$T/gia.py" > "$T/gia.log" 2>&1
+
+--- stderr ---
+

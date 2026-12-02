@@ -1,0 +1,18 @@
+<!doctype html><html lang="en" data-theme="midnight"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Setup</title>
+<style>__MIDNIGHT__</style>
+<style>@layer man{__PAGE_CSS__}</style>
+</head><body><main class="view" id="view"></main>
+<script>__CHUNG__</script>
+<script>
+// Lối vào của shell (shell.html gọi trên contentWindow của khung Setup; nợ 1.22 ghi ở man/setup/tests/ranh_gioi_no.json, chỉ được bớt).
+// Module setup.js nạp sau script thường: gọi tới trước khi màn dựng xong thì giữ lời gọi cuối ở data-setup-cho, màn đọc khi dựng.
+(() => {
+  const goi = (ten, x) => { const s = window.JIG && window.JIG.setup; if (s && s.ready) return s[ten](x); document.documentElement.dataset.setupCho = JSON.stringify([ten, x === undefined ? null : x]); };
+  window.moO = (id) => goi('moO', id);  // Fix in Setup của Connections, chip phiên PROD, Bảng lệnh › Appearance
+  window.moWorkspaces = (kieu) => goi('moWorkspaces', kieu);  // menu workspace: New workspace…, Manage workspaces…
+  window.moDau = () => goi('moDau');  // ⌘,: vào phần tử đầu của tab đang mở
+  window.jigVePhien = () => { const s = window.JIG && window.JIG.setup; if (s && s.ready) s.vePhien(); };  // ui/chung.js báo phiên PROD đổi
+})();
+</script>
+<script type="module">__PAGE_JS__</script>
+</body></html>

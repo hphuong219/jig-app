@@ -1,0 +1,23 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-18.sh
+exit 0 · 13003 ms
+--- stdout ---
+  lần 0: cắt lúc tệp 0 B (giết 2 sshd, lệnh chép chậm thấy 1); cầu trả {"loi":"The Host reported an error. The action did not finish."}; sau: 975001 B
+ok   AC-18 lần 0: đã cắt ssh đúng lúc đang chép (điều kiện đo: tệp đang bị chép đè, có sshd bị giết, cầu không nhận được kết quả ok) {"luc":0,"cat":true,"tien":1,"giet":2}{"loi":"The Host reported an error. The action did not finish."}
+ok   AC-18 lần 0: tệp nguyên vẹn sau khi đứt ssh và HUP/TERM: đủ bản mới hoặc nguyên bản cũ, không cụt cỡ 975001
+ok   AC-18 lần 0: giữ quyền 640 640
+ok   AC-18 lần 0: không để lại tệp tạm của lần chép []
+  lần 1: cắt lúc tệp 0 B (giết 2 sshd, lệnh chép chậm thấy 1); cầu trả {"loi":"The Host reported an error. The action did not finish."}; sau: 975001 B
+ok   AC-18 lần 1: đã cắt ssh đúng lúc đang chép (điều kiện đo: tệp đang bị chép đè, có sshd bị giết, cầu không nhận được kết quả ok) {"luc":0,"cat":true,"tien":1,"giet":2}{"loi":"The Host reported an error. The action did not finish."}
+ok   AC-18 lần 1: tệp nguyên vẹn sau khi đứt ssh và HUP/TERM: đủ bản mới hoặc nguyên bản cũ, không cụt cỡ 975001
+ok   AC-18 lần 1: giữ quyền 640 640
+ok   AC-18 lần 1: không để lại tệp tạm của lần chép []
+  lần 2: cắt lúc tệp 32768 B (giết 2 sshd, lệnh chép chậm thấy 1); cầu trả {"loi":"The Host reported an error. The action did not finish."}; sau: 975001 B
+ok   AC-18 lần 2: đã cắt ssh đúng lúc đang chép (điều kiện đo: tệp đang bị chép đè, có sshd bị giết, cầu không nhận được kết quả ok) {"luc":32768,"cat":true,"tien":1,"giet":2}{"loi":"The Host reported an error. The action did not finish."}
+ok   AC-18 lần 2: tệp nguyên vẹn sau khi đứt ssh và HUP/TERM: đủ bản mới hoặc nguyên bản cũ, không cụt cỡ 975001
+ok   AC-18 lần 2: giữ quyền 640 640
+ok   AC-18 lần 2: không để lại tệp tạm của lần chép []
+GIU
+thoat=0
+
+--- stderr ---
+

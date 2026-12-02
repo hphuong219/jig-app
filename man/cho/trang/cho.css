@@ -1,0 +1,95 @@
+/* man/cho/trang/cho.css — màn Waiting on me (PRD Jig Midnight FR-174 đến FR-178). Chép prototype/screens/cho.css (2 tab GitLab · Jenkins), tiền tố .ch-.
+   Trang bọc tệp này trong @layer man. Khác prototype:
+   - `.ch .row.sel` viết thành `.row.sel:is(.ch-jrow,.ch-grow)` (luật tiền tố của make ranh-gioi; hàng chọn của Waiting chỉ là hai loại hàng này);
+   - CSS chết của prototype không chép: .ch-upd, .ch-glist, .ch-env .card-head (kiểm kê G);
+   - avatar .jk-av, .gl-av, badge pipeline .gl-pipe và log .jk-log nằm ở ui/ui.css (bước Ghép), không khai lại ở đây;
+   - phần 1.22 prototype không vẽ (L2): .ch-loi (nguồn đọc lỗi), .ch-other, .ch-olist, .ch-orow (việc ở workspace khác, D-19, D-31), .ch-pnote a (Answer in Jenkins). */
+.ch-n{min-width:20px;height:18px;padding:0 6px;border-radius:var(--r-full);background:var(--warn-soft);color:var(--warn-ink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
+.ch-n.zero{background:var(--idle-soft);color:var(--ink-3)}
+.ch-bump{animation:chBump .45s var(--ease-spring)}
+@keyframes chBump{40%{transform:scale(1.35)}}
+.ch-hint{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs)}.ch-hint svg{width:12px;height:12px}
+
+/* Thanh chọn chung */
+.ch-bar{position:sticky;top:calc(-1 * var(--s-7));z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-4) var(--s-5);margin-bottom:var(--s-5);padding:var(--s-4) var(--s-6);border-radius:var(--r-4);border:1px solid var(--line-strong);background:var(--glass);backdrop-filter:blur(12px);box-shadow:var(--shadow-2);font-size:var(--fs-sm);color:var(--ink-2)}
+.ch-bar b{color:var(--ink)}
+.ch-bar .grow{flex:1}
+.ch-bar .btn>svg.brand{width:15px;height:15px}
+
+/* Nhóm theo env */
+.ch-env{margin-bottom:var(--s-5);border-left:3px solid var(--c);overflow:hidden}
+.ch-env.prod{box-shadow:0 0 0 1px color-mix(in srgb,var(--env-prod) 45%,transparent),var(--shadow-1)}
+.ch-jrow{grid-template-columns:20px minmax(150px,1fr) 250px minmax(120px,160px) 96px 64px;cursor:pointer}
+.ch-grow{grid-template-columns:20px minmax(220px,1fr) 104px 96px 92px 84px 220px}
+label.ch-grow{cursor:pointer}
+.ch-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.ch-title{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-iid{color:var(--accent-ink);font-weight:600;white-space:nowrap}
+.ch-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-3);font-size:var(--fs-xs);min-width:0}
+.ch-meta .faint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ch-id{font-weight:600;color:var(--accent-ink);font-size:var(--fs-xs)}
+.ch-warn{color:var(--warn-ink)}
+.ch-pipe{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ch-pnote{font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}.ch-pnote b{color:var(--warn-ink);font-weight:600}
+.ch-pnote a{color:var(--accent-ink)}
+.ch-who{display:flex;align-items:center;gap:var(--s-4);min-width:0;font-size:var(--fs-sm)}
+.ch-who .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-age{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}
+.ch-age svg{width:13px;height:13px;flex:none}.ch-age.warn{color:var(--warn-ink)}
+.ch-act{display:flex;align-items:center;justify-content:flex-end;gap:var(--s-3)}
+.ch-act .btn svg{width:13px;height:13px}
+.ch-r{text-align:right}
+.ch-done{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok)}.ch-done svg{width:11px;height:11px;stroke-width:2.6}
+.ch-appr{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--fs-sm);color:var(--ink-2)}
+.ch-appr b{color:var(--ink)}.ch-appr.ok b{color:var(--ok-ink)}
+.ch-pips{display:inline-flex;gap:3px;margin-left:var(--s-3)}
+.ch-pips i{width:6px;height:6px;border-radius:50%;background:var(--line-strong);transition:background var(--d-3),box-shadow var(--d-3)}
+.ch-pips i.on{background:var(--ok);box-shadow:var(--glow-ok)}
+
+/* Hộp xác nhận: danh sách */
+.ch-ul{margin:0;padding-left:18px;font-size:var(--fs-sm)}
+.ch-envtag{flex:none;margin-top:2px;padding:0 var(--s-3);border-radius:var(--r-2);font:700 10.5px/18px var(--font);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+
+/* Rời / vào danh sách */
+.ch-leave{animation:chLeave .42s var(--ease) forwards;overflow:hidden}
+@keyframes chLeave{0%{max-height:var(--h)}40%{opacity:0;transform:translateX(24px);max-height:var(--h)}100%{opacity:0;transform:translateX(24px);max-height:0;min-height:0;padding-top:0;padding-bottom:0;border-width:0}}
+.ch-new{animation:chNew 1.4s var(--ease) both}
+@keyframes chNew{0%{opacity:0;transform:translateY(-8px);background:var(--warn-soft)}35%{opacity:1;transform:none;background:var(--warn-soft)}100%{background:transparent}}
+.ch-empty svg{width:36px;height:36px;opacity:.9}
+.ch-empty b{color:var(--ink-2)}
+
+@media (max-width:1300px){
+  .ch-jrow{grid-template-columns:20px minmax(140px,1fr) 236px 120px 84px 64px}
+  .ch-grow{grid-template-columns:20px minmax(180px,1fr) 84px 92px 80px 92px 210px}
+}
+.row.sel:is(.ch-jrow,.ch-grow){background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.row.sel:is(.ch-jrow,.ch-grow):hover{background:var(--surface-2)}
+
+/* Tab Jenkins: chọn env có Approval */
+.ch-jtop{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-5);margin-bottom:var(--s-5)}
+.ch-jtop .grow{flex:1}
+.ch-envseg button .ch-n{margin-left:2px}
+.ch-env .row:first-child{border-top:0}
+.ch-newb{margin-left:var(--s-4);height:18px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;animation:pop var(--d-3) var(--ease-spring)}
+.ch-gone{background:var(--surface-2)!important}
+.ch-gone>*:not(.ch-act){opacity:.45;transition:opacity var(--d-3)}
+.ch-gnote{animation:pop var(--d-3) var(--ease-spring)}
+.ch-jempty{border-top:2px solid var(--c)}
+.ch-jempty .empty{padding:var(--s-9) var(--s-6)}
+.ch-jempty .empty>span:not(.ch-okring){max-width:420px}
+.ch-okring{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);box-shadow:0 0 0 8px color-mix(in srgb,var(--ok) 6%,transparent);animation:pop var(--d-3) var(--ease-spring)}
+.ch-okring svg{width:24px;height:24px;opacity:1;stroke-width:2.4}
+.ch-jempty .btn-group{margin-top:var(--s-4);gap:var(--s-4)}
+.ch-jempty .btn svg{width:13px;height:13px}
+.ch-jempty .empty b{color:var(--ink);font-size:var(--fs-lg)}
+
+/* Phần 1.22 prototype không vẽ (L2): nguồn lỗi, Not set, việc ở workspace khác */
+.ch-loi{margin-bottom:var(--s-5);display:grid;gap:var(--s-3)}
+.ch-loi .btn{margin-left:var(--s-4)}
+.ch-other{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-4);margin-top:var(--s-5);font-size:var(--fs-sm);color:var(--ink-3)}
+.ch-other .btn.ghost{color:var(--ink-3)}
+/* Danh sách việc ở workspace khác (D-19, D-31): .card + .row như hai bảng của màn; cột: loại · việc · người · thời gian · nút */
+.ch-olist{margin-top:var(--s-4)}
+.ch-orow{grid-template-columns:56px minmax(180px,1fr) minmax(120px,160px) 96px auto}
+.ch-orow .badge{justify-self:start}
+.ch-obox{display:contents}

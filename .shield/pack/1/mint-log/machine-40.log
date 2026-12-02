@@ -1,0 +1,17 @@
+$ node --test --test-name-pattern='^AC-7 ' tests/ssh_trang.test.cjs
+exit 0 · 80 ms
+--- stdout ---
+✔ AC-7 Host bấm sau cùng thắng khi Host trước chưa mở xong (2.902652ms)
+✔ AC-7 bấm Host thứ ba khi Host thứ hai đang mở thì mở đúng Host thứ ba (1.172038ms)
+✔ AC-7 mở bình thường vẫn chọn đúng Host (3.835729ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 45.820612
+
+--- stderr ---
+

@@ -1,0 +1,453 @@
+// AC-267, AC-268, AC-269, AC-270, AC-271 (FR-174 đến FR-178): trang Waiting Midnight (man/cho/trang/cho.js) trên DOM giả (tests/dom_gia.cjs),
+// cầu giả (fetch), shell giả (railCho, veProd, hash), đồng hồ giả (node:test mock timers). Không trình duyệt, không cầu thật.
+// cho.js là ES module import '/ui/jig.js': mỗi ca chép cho.js ra tệp tạm trỏ import về ui/jig.js thật (một bản jig.js cho cả tệp), nên mỗi ca có trạng thái trang mới.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { taoDom, suKien, Phan } = require('../../../tests/dom_gia.cjs');
+
+const G = path.join(__dirname, '..', '..', '..');
+const SRC = fs.readFileSync(path.join(G, 'man/cho/trang/cho.js'), 'utf8');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'jig-cho-test-'));
+test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+// Layout giả: phần tử luôn «hiện» (poller không đọc khi host ẩn); insertAdjacentHTML như trình duyệt
+Phan.prototype.getClientRects = function () { return [1]; };
+Phan.prototype.insertAdjacentHTML = function (_pos, h) { const t = new Phan('div', this.ownerDocument); t.innerHTML = h; [...t.children].forEach((c) => this.append(c)); };
+
+const NOW = Date.parse('2026-11-30T03:00:00Z');
+const STAGES = ['Checkout', 'Build', 'Unit Test', 'SonarQube', 'Security Scans', 'Docker Push'].map((n) => ({ ten: n, tt: 'done' })).concat([{ ten: 'Approval', tt: 'wait' }]);
+const B = (repo, so, env, o = {}) => ({ url: `https://jk/job/${env}/job/${repo}/${so}/`, id: 'in' + so, env, repo, so, ai: 'Thu Tran', ai_id: 'thutt', cua_toi: false, luc: NOW - 90 * 6e4,
+  cho_tu: NOW - 30 * 6e4, tag: 'v1.2.' + so, rc_tag: 'v1.2.' + so, image_tag: '', stage: STAGES, so_input: 1, co_tham_so: false, duoc: true, du_an: 'cfm', ten: 'ClassForMe', ...o });
+const MR = (iid, o = {}) => ({ pid: 7, iid, repo: 'cfm-api', tieu_de: 'feat ' + iid, url: '', sha: 's' + iid, nguon: 'f/' + iid, dich: 'main', tac_gia: 'Cong Nguyen',
+  luc: new Date(NOW - 30 * 6e4).toISOString(), nhap: false, xung_dot: false, pipeline: 'success', nguoi_duyet: ['Thu Tran'], can: 2, da_duyet: false, duoc: true, gop: 'not_approved',
+  quyen_gop: true, du_an: 'cfm', ten: 'ClassForMe', ...o });
+const DOC = (o = {}) => ({ ws: { ma: 'w1', ten: 'CFM' }, du_an: [{ ma: 'cfm', ten: 'ClassForMe' }], dang: 'cfm', envs: ['PT', 'UAT', 'PREPROD'], chua_dat: [],
+  build: [B('cfm-api', 101, 'UAT'), B('cfm-web', 102, 'UAT', { cho_tu: NOW - 90 * 6e4 }), B('cfm-admin', 201, 'PREPROD')], mr: [MR(1), MR(2, { pipeline: 'failed', luc: new Date(NOW - 200 * 6e4).toISOString() })],
+  mr_da: [], nhom: ['classforme'], loi: [], mot_phan: [], dem: 5, luc: '10:00', ngoai: { ds: [], dem: 0, loi: [], dang_doc: [] }, ...o });
+
+// window giả dùng chung (jig.js giữ window lúc nạp); document, kho, shell đổi theo từng ca
+const nghe = {};
+const kho = {};
+const S = {};
+globalThis.window = {
+  document: null, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); }, removeEventListener: (t, f) => { nghe[t] = (nghe[t] || []).filter((x) => x !== f); },
+  dispatchEvent: () => true, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } }, console: { error() {} },
+  localStorage: { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = String(v); } }, location: { hash: '' }, navigator: {}, innerWidth: 1440, innerHeight: 900,
+  requestAnimationFrame: (f) => f(), open: (u) => S.opened.push(u), fetch: async (u, o = {}) => { const r = S.route(u, o); S.calls.push({ u, o, body: o.body ? JSON.parse(o.body) : null }); return { json: async () => r }; },
+};
+let M;
+let n = 0;
+test.before(async () => { M = await import(pathToFileURL(path.join(G, 'ui/jig.js')).href); });
+const ngat = async (k = 4) => { for (let i = 0; i < k; i++) { await new Promise((r) => setImmediate(r)); } };
+
+/** Mở trang Waiting. dap: { '/cho/doc': obj|fn, … }; hash của shell; kho trước. */
+async function mo(t, { dap = {}, hash = '#cho', store = {}, tick = true, phu = false } = {}) {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: NOW });
+  Object.keys(kho).forEach((k) => delete kho[k]); Object.assign(kho, store);
+  const doc = taoDom({ tuTao: false }); doc.readyState = 'complete'; doc.hidden = false;
+  const view = doc.createElement('main'); view.className = 'view'; view.id = 'view'; doc.body.append(view);
+  window.document = doc;
+  Object.assign(S, { calls: [], opened: [], rail: [], dock: [], prod: 0, doc, dap: { '/ma/nho': { nho: false }, ...dap } });
+  globalThis.soDock = (x) => S.dock.push(x); // ui/chung.js: số trên Dock của app Mac
+  S.route = (u, o) => { const k = Object.keys(S.dap).find((x) => u.split('?')[0] === x); const v = k ? S.dap[k] : { loi: 'no route ' + u }; return typeof v === 'function' ? v(u, o) : JSON.parse(JSON.stringify(v)); };
+  const shellLoc = { hash };
+  window.top = { location: shellLoc, history: { replaceState: (a, b, h) => { shellLoc.hash = h; } }, railCho: (x) => S.rail.push(x), veProd: () => { S.prod++; S.frame = window.envDang ? window.envDang() : ''; }, // như veProd thật của shell.html: đọc envDang của khung (JIG.frameEnv)
+    jigWs: () => ({ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }), jigNen() {}, jigCuaPhu: phu };
+  S.shell = window.top;
+  const f = path.join(TMP, `cho-${++n}.mjs`);
+  fs.writeFileSync(f, SRC.replace("from '/ui/jig.js'", `from '${pathToFileURL(path.join(G, 'ui/jig.js')).href}'`));
+  await import(pathToFileURL(f).href);
+  await ngat();
+  if (tick) { t.mock.timers.tick(420); await ngat(); }
+  return { doc, $: (q) => doc.querySelector(q), $$: (q) => doc.querySelectorAll(q), txt: (q) => (doc.querySelector(q) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim() };
+}
+// Bấm có nổi bọt (dom_gia không nổi bọt): backdrop của hộp, seg, ô tích nghe ở cha
+const bam = (el) => { const e = suKien('click', { target: el }); for (let p = el; p && !e.dung; p = p.parentNode) { (p.nghe.click || []).forEach((f) => f(e)); if (p !== el && p.onclick) p.onclick(e); else if (p === el && p.onclick) p.onclick(e); } };
+const go = (el, v) => { el.value = v; const e = suKien('input', { target: el }); for (let p = el; p; p = p.parentNode) (p.nghe.input || []).forEach((f) => f(e)); };
+const tich = (el, on) => { el.checked = on; el.onchange && el.onchange(suKien('change', { target: el })); };
+const toasts = (s) => s.$$('.toast').map((x) => x.textContent.replace(/\s+/g, ' ').trim());
+const posts = (p) => S.calls.filter((c) => c.u.split('?')[0] === p);
+
+test('FR-174 (AC-267) hai tab GitLab, Jenkins theo thứ tự, logo 16 px và ô số; mặc định Jenkins; số rail = MR + build chờ; page-head và skeleton', async (t) => {
+  let tra = null;
+  const s = await mo(t, { tick: false, dap: { '/cho/doc': () => tra } });
+  assert.equal(s.$$('.ch .card .row').length, 4, 'chưa có dữ liệu: skeleton 4 hàng'); assert.equal(s.$$('.ch .skel').length, 24);
+  t.mock.timers.tick(420); await ngat();
+  assert.equal(s.txt('.ch .callout.err'), 'Jig cannot be reached.', 'lần đọc đầu lỗi: thẻ lỗi thay skeleton (L2)');
+  tra = DOC(); window.JIG.cho.refresh(); await ngat(); await ngat();
+  assert.equal(s.txt('.page-head h1'), 'Waiting on me');
+  assert.equal(s.txt('.page-head p'), 'Approvals in CFM that need you — act right here.');
+  assert.ok(s.$('.page-head .brand-badge svg.ico'), 'huy hiệu hourglass');
+  const tabs = s.$$('.tabs button');
+  assert.deepEqual(tabs.map((b) => b.dataset.id ?? b.getAttribute('data-id')), ['gitlab', 'jenkins']);
+  assert.ok(tabs[0].querySelector('svg.brand') && tabs[1].querySelector('.brand-disc'), 'logo GitLab, đĩa Jenkins');
+  assert.equal(s.$('.tabs [aria-selected=true]').getAttribute('data-id'), 'jenkins');
+  assert.equal(s.txt('[data-n=gitlab]'), '2'); assert.equal(s.txt('[data-n=jenkins]'), '3');
+  assert.equal(S.rail.at(-1), '5', 'rail = 2 MR + 3 build');
+  assert.equal(S.dock.at(-1), '5', 'số trên Dock như rail (FR-50, FR-137)');
+  assert.equal(S.shell.location.hash, '#cho/jenkins');
+});
+
+test('FR-174 (AC-267) hash thắng store; nguồn lỗi thì số rail «?» và dòng lỗi kèm lần đọc được; 0 thì ô số xám', async (t) => {
+  const loi = [{ du_an: 'cfm', ten: 'ClassForMe', nguon: 'GitLab', kieu: 'het_han', loi: 'The GitLab token is missing, expired or rejected. Open Setup.', doc_luc: '09:58' }];
+  const s = await mo(t, { hash: '#cho/gitlab', store: { 'jig-m-cho-tab': '"jenkins"' }, dap: { '/cho/doc': DOC({ mr: [], loi, dem: '?' }) } });
+  assert.equal(s.$('.tabs [aria-selected=true]').getAttribute('data-id'), 'gitlab');
+  assert.equal(S.rail.at(-1), '?');
+  assert.match(s.txt('.ch-loi .callout.err'), /GitLab token is missing.*Last read at 09:58\./);
+  bam(s.$('.ch-loi [data-setup]')); assert.equal(S.shell.location.hash, '#setup/connections', 'token hỏng: về Setup › Connections');
+  assert.ok(s.$('[data-n=gitlab]').classList.contains('zero'));
+  assert.equal(s.txt('.ch-empty b'), 'Nothing waiting on you in GitLab');
+  assert.equal(s.txt('.ch-empty span'), 'No merge request needs your approval.');
+  assert.equal(s.txt('.ch-empty a'), 'Open GitLab');
+});
+
+test('FR-175 (AC-268) thanh env Approval environment chỉ env có Approval của workspace, chấm màu, số; câu Only …; chip 30 s; env đầu có build; rỗng có nút nhảy env', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC() } });
+  const seg = s.$('.ch-envseg');
+  assert.equal(seg.getAttribute('aria-label'), 'Approval environment');
+  assert.deepEqual(seg.querySelectorAll('button').map((b) => b.textContent), ['PT0', 'UAT2', 'PREPROD1']);
+  assert.ok(seg.querySelectorAll('.env-dot').length === 3 && !s.$('[data-env=SIT]'), 'không có SIT');
+  assert.equal(s.txt('.ch-jtop .ch-hint'), 'Only PT, UAT, PREPROD have an Approval step');
+  assert.equal(s.$('.jk-live').getAttribute('data-tip'), 'Jig reads builds awaiting approval every 30 s');
+  assert.equal(s.$('.ch-envseg [aria-selected=true]').getAttribute('data-env'), 'UAT', 'PT rỗng: env đầu có build');
+  bam(s.$('.ch-envseg [data-env=PT]'));
+  assert.equal(s.txt('.ch-jempty b'), 'No builds waiting for approval on PT');
+  assert.match(s.txt('.ch-jempty'), /Builds paused at Approval on PT show up here\. Jig checks again every 30 s\./);
+  assert.deepEqual(s.$$('[data-goenv]').map((b) => b.textContent.trim()), ['2 waiting on UAT', '1 waiting on PREPROD']);
+  assert.equal(kho['jig-m-cho-env-w1'], '"PT"', 'nhớ env theo workspace');
+  bam(s.$('[data-goenv=PREPROD]'));
+  assert.equal(s.$('.ch-envseg [aria-selected=true]').getAttribute('data-env'), 'PREPROD');
+  assert.equal(S.frame, 'PREPROD', 'shell hỏi env của Waiting để viền PROD');
+});
+
+test('FR-175 (AC-268) Jenkins PROD chưa đặt địa chỉ: Not set ở env đó; tab GitLab không có env cho viền PROD (M-W5)', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC({ envs: ['UAT', 'PREPROD'], chua_dat: ['PREPROD'], build: [B('cfm-api', 101, 'UAT')] }) } });
+  bam(s.$('.ch-envseg [data-env=PREPROD]'));
+  assert.match(s.txt('.ch-loi'), /Jenkins PROD: Not set\. Add its address in Setup › General\./);
+  bam(s.$('.ch-loi [data-setup]')); assert.equal(S.shell.location.hash, '#setup/general', 'Not set: về Setup › General (FR-172)');
+  bam(s.$('.tabs [data-id=gitlab]'));
+  assert.equal(window.JIG.cho.envDang(), '');
+  assert.equal(S.frame, '', 'shell không viền khi tab GitLab (M-W5)');
+});
+
+test('FR-176 (AC-269) hàng build như prototype; build mới tích sẵn; Approve theo lô qua hộp: mã, POST /cho/duyet/nhieu đúng Project; hàng rời, số giảm, toast', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC(), '/cho/duyet/nhieu': (u, o) => ({ kq: JSON.parse(o.body).muc.map((x) => ({ ...x, ten: 'x', ok: true })) }) } });
+  assert.equal(s.$$('.ch-env .ch-jrow').length, 2);
+  const r = s.$$('.ch-jrow')[0];
+  assert.equal(r.querySelector('.ch-title').textContent, 'cfm-web', 'chờ lâu nhất trên cùng');
+  assert.equal(r.querySelector('.ch-pnote').textContent, 'Paused at Approval · next: Helm Deploy');
+  assert.equal(r.querySelector('.ch-age').textContent, '2 h ago'); assert.ok(r.querySelector('.ch-age').classList.contains('warn'), '≥ 60 phút: vàng');
+  assert.ok(!s.$$('.ch-jrow')[1].querySelector('.ch-age').classList.contains('warn'));
+  assert.equal(r.querySelectorAll('.jk-step').length, 7); assert.equal(r.querySelector('.jk-step.s-wait').getAttribute('data-tip'), 'Approval · waiting');
+  assert.equal(r.querySelector('.jk-av').getAttribute('data-tip'), 'Thu Tran');
+  assert.deepEqual(r.querySelectorAll('[data-act]').map((b) => b.getAttribute('aria-label')), ['Log', 'Open in Jenkins']);
+  assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected on UAT');
+  assert.equal(s.txt('.ch-bar .ch-hint'), 'approved builds continue to Helm Deploy');
+  assert.equal(s.txt('[data-apv]'), 'Approve 2 on UAT'); assert.equal(s.txt('[data-rej]'), 'Reject 2');
+  bam(s.$('[data-apv]')); await ngat();
+  const m = s.$('.modal');
+  assert.equal(m.querySelector('h2').textContent, 'Approve 2 builds on UAT');
+  assert.match(m.querySelector('.modal-body').textContent, /These builds continue to Helm Deploy on UAT:/);
+  assert.ok(!m.querySelector('[data-e]'), 'UAT không gõ env'); assert.ok(m.querySelector('[data-c]'), 'luôn có Confirmation code');
+  const ok = m.querySelectorAll('.modal-foot .btn').at(-1); assert.equal(ok.textContent, 'Approve 2'); assert.ok(ok.disabled);
+  go(m.querySelector('[data-c]'), 'ma-12345'); assert.ok(!ok.disabled);
+  bam(ok); await ngat(); t.mock.timers.tick(420); await ngat();
+  const p = posts('/cho/duyet/nhieu')[0];
+  assert.deepEqual(p.body, { muc: [{ url: 'https://jk/job/UAT/job/cfm-web/102/', id: 'in102' }, { url: 'https://jk/job/UAT/job/cfm-api/101/', id: 'in101' }], hanh_dong: 'proceed', env: 'UAT', ly_do: '', xac_nhan: 'UAT', ma_xn: 'ma-12345' });
+  assert.equal(p.o.headers['X-Jig-Project'], 'cfm');
+  assert.equal(s.txt('.ch-jempty b'), 'No builds waiting for approval on UAT');
+  assert.equal(s.txt('[data-n=jenkins]'), '1'); assert.equal(S.rail.at(-1), '3');
+  assert.ok(toasts(s).includes('Approved 2 on UAT — deploying with Helm. View in Jenkins'));
+});
+
+test('FR-176 (AC-269) Reject ở PREPROD: lý do ≥ 3 ký tự (M-W2), gõ PREPROD, mã; build có tham số: Answer in Jenkins, không ô tích; M-W4: hai Project thì khoá kèm lý do', async (t) => {
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PREPROD"' }, dap: { '/cho/doc': DOC({ build: [B('cfm-admin', 201, 'PREPROD'), B('cfm-pay', 202, 'PREPROD', { duoc: false, co_tham_so: true })] }), '/cho/duyet/nhieu': { kq: [{ url: 'https://jk/job/PREPROD/job/cfm-admin/201/', id: 'in201', ten: 'cfm-admin #201', ok: true }] } } });
+  assert.equal(s.txt('.ch-bar .ch-hint'), 'type PREPROD and your code to approve');
+  const p2 = s.$$('.ch-jrow')[1];
+  assert.ok(!p2.querySelector('[data-c]')); assert.equal(p2.querySelector('.ch-pnote a').textContent, 'Answer in Jenkins');
+  assert.equal(s.txt('.ch-bar>span'), '1 of 1 selected on PREPROD');
+  bam(s.$('[data-rej]')); await ngat();
+  const m = s.$('.modal');
+  assert.equal(m.querySelector('h2').textContent, 'Reject 1 build on PREPROD'); assert.ok(m.classList.contains('danger'));
+  assert.match(m.textContent, /These builds are aborted at Approval on PREPROD:/);
+  assert.match(m.textContent, /Reason \(kept in Jig Activity; Jenkins does not record it\)/); assert.equal(m.querySelector('[data-r]').getAttribute('maxlength'), '200');
+  const ok = m.querySelectorAll('.modal-foot .btn').at(-1);
+  go(m.querySelector('[data-e]'), 'PREPROD'); go(m.querySelector('[data-c]'), 'ma'); go(m.querySelector('[data-r]'), 'no');
+  assert.ok(ok.disabled, 'lý do 2 ký tự: chưa bật');
+  go(m.querySelector('[data-r]'), 'wrong tag'); assert.ok(!ok.disabled);
+  bam(ok); await ngat(); t.mock.timers.tick(420); await ngat();
+  const b = posts('/cho/duyet/nhieu')[0].body;
+  assert.deepEqual([b.hanh_dong, b.env, b.ly_do, b.xac_nhan], ['abort', 'PREPROD', 'wrong tag', 'PREPROD']);
+  assert.ok(toasts(s).includes('Rejected 1 on PREPROD'));
+});
+
+test('FR-176 (AC-269) M-W4: chọn build của hai Project thì Approve khoá với lý do', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC({ du_an: [{ ma: 'cfm', ten: 'ClassForMe' }, { ma: 'pay', ten: 'Pay' }], build: [B('cfm-api', 101, 'UAT'), B('pay-api', 501, 'UAT', { du_an: 'pay', ten: 'Pay' })] }) } });
+  assert.ok(s.$('[data-apv]').disabled); assert.equal(s.$('[data-apv]').parentNode.getAttribute('data-tip'), 'Pick items from one project');
+  assert.match(s.$$('.ch-jrow')[0].textContent, /ClassForMe/, 'workspace nhiều Project: tên Project trên hàng (L2)');
+});
+
+test('FR-176 (AC-269) M-W4: quá 20 build thì Approve khoá với lý do', async (t) => {
+  const many = Array.from({ length: 21 }, (_, i) => B('svc' + i, 300 + i, 'UAT'));
+  const s2 = await mo(t, { dap: { '/cho/doc': DOC({ build: many }) } });
+  assert.equal(s2.$('[data-apv]').parentNode.getAttribute('data-tip'), 'Tick at most 20 builds at a time');
+});
+
+test('FR-177 (AC-270) đọc lại 30 s, dừng khi có hộp hay cửa sổ ẩn; giữ ô đã bỏ tích; build mới tích sẵn, badge new, toast', async (t) => {
+  let tra = DOC();
+  const s = await mo(t, { dap: { '/cho/doc': () => tra } });
+  const doc0 = posts('/cho/doc').length;
+  tich(s.$$('.ch-jrow [data-c]')[0], false);
+  assert.equal(s.txt('.ch-bar>span'), '1 of 2 selected on UAT');
+  t.mock.timers.tick(29000); await ngat(); assert.equal(posts('/cho/doc').length, doc0, 'chưa tới 30 s');
+  tra = DOC({ build: [...DOC().build, B('cfm-new', 103, 'UAT', { cho_tu: NOW })] });
+  t.mock.timers.tick(1000); await ngat(); await ngat();
+  assert.equal(posts('/cho/doc').length, doc0 + 1);
+  assert.equal(s.txt('.ch-bar>span'), '2 of 3 selected on UAT', 'ô đã bỏ tích giữ nguyên; build mới tích sẵn');
+  const nr = s.$$('.ch-jrow').find((r) => r.textContent.includes('cfm-new'));
+  assert.ok(nr.classList.contains('ch-new')); assert.equal(nr.querySelector('.ch-newb').textContent, 'new');
+  assert.ok(toasts(s).includes('1 new build waiting on UAT — selected for you'));
+  s.doc.body.append(Object.assign(s.doc.createElement('div'), { className: 'backdrop' }));
+  t.mock.timers.tick(40000); await ngat(); assert.equal(posts('/cho/doc').length, doc0 + 1, 'có hộp: không đọc');
+  assert.match(s.txt('.jk-live [data-t]'), / · paused$/);
+  s.$('.backdrop').remove(); s.doc.hidden = true;
+  t.mock.timers.tick(40000); await ngat(); assert.equal(posts('/cho/doc').length, doc0 + 1, 'cửa sổ ẩn: không đọc');
+  s.doc.hidden = false; t.mock.timers.tick(1000); await ngat(); assert.equal(posts('/cho/doc').length, doc0 + 2);
+});
+
+test('FR-177 (AC-270) build người khác đã xử lý: hàng mờ, ô tích khoá, badge tên, giữ 1,5 s rồi rời; toast ghi tên (M-W3); không đọc được tên thì «elsewhere»', async (t) => {
+  let tra = DOC();
+  const s = await mo(t, { dap: { '/cho/doc': () => tra, '/cho/xu-ly': (u) => ({ xu_ly: { 'https://jk/job/UAT/job/cfm-web/102/': { kq: 'rejected', ai: 'Huy Pham' }, 'https://jk/job/UAT/job/cfm-api/101/': { kq: '', ai: '' } } }) } });
+  tra = DOC({ build: [B('cfm-admin', 201, 'PREPROD')] });
+  t.mock.timers.tick(30000); await ngat(); await ngat();
+  const x = posts('/cho/xu-ly')[0];
+  assert.match(x.u, /url=https%3A%2F%2Fjk%2Fjob%2FUAT%2Fjob%2Fcfm-web%2F102%2F/); assert.equal(x.o.headers['X-Jig-Project'], 'cfm');
+  const rows = s.$$('.ch-jrow');
+  assert.ok(rows.every((r) => r.classList.contains('ch-gone') && r.querySelector('[data-c]').disabled && !r.querySelector('[data-c]').checked));
+  assert.deepEqual(rows.map((r) => r.querySelector('.ch-gnote').textContent), ['Rejected by Huy Pham', 'Approved elsewhere']);
+  assert.ok(rows[0].querySelector('.ch-gnote').classList.contains('err'));
+  t.mock.timers.tick(1500); await ngat(); assert.ok(rows[0].classList.contains('ch-leave'));
+  t.mock.timers.tick(420); await ngat();
+  assert.equal(s.txt('.ch-jempty b'), 'No builds waiting for approval on UAT');
+  assert.ok(toasts(s).includes('cfm-web #102 was rejected by Huy Pham')); assert.ok(toasts(s).includes('cfm-api #101 was approved by someone else'));
+});
+
+test('FR-177 (AC-270) đang gửi Approve thì không đọc lại; lượt đọc ngay sau đó không coi build của chính mình là «người khác xử lý»', async (t) => {
+  let tra = DOC(), xong = null;
+  const s = await mo(t, { dap: { '/cho/doc': () => tra, '/cho/xu-ly': { xu_ly: {} }, '/cho/duyet/nhieu': (u, o) => new Promise((r) => { xong = () => r({ kq: JSON.parse(o.body).muc.map((x) => ({ ...x, ten: 'x', ok: true })) }); }) } });
+  const doc0 = posts('/cho/doc').length;
+  bam(s.$('[data-apv]')); await ngat();
+  const m = s.$('.modal'); go(m.querySelector('[data-c]'), 'ma-12345');
+  t.mock.timers.tick(45000); await ngat(); // hộp mở lâu: quá chu kỳ 30 s
+  bam(m.querySelectorAll('.modal-foot .btn').at(-1)); await ngat();
+  tra = DOC({ build: [B('cfm-admin', 201, 'PREPROD')] }); // Jenkins đã chạy tiếp hai build vừa duyệt
+  t.mock.timers.tick(5000); await ngat(); await ngat();
+  assert.equal(posts('/cho/doc').length, doc0, 'đang gửi: không đọc lại');
+  assert.match(s.txt('.jk-live [data-t]'), / · paused$/);
+  xong(); await ngat(); await ngat();
+  t.mock.timers.tick(1000); await ngat(); await ngat(); // lượt đọc chen vào lúc hàng đang trượt ra
+  t.mock.timers.tick(420); await ngat(); await ngat();
+  assert.ok(posts('/cho/doc').length > doc0, 'gửi xong thì đọc lại');
+  assert.equal(posts('/cho/xu-ly').length, 0, 'không hỏi ai đã xử lý build của chính mình');
+  assert.ok(!s.$('.ch-gone'));
+  const ts = toasts(s);
+  assert.ok(ts.includes('Approved 2 on UAT — deploying with Helm. View in Jenkins'));
+  assert.ok(!ts.some((x) => /by someone else|was approved by/.test(x)), ts.join(' | '));
+  assert.equal(s.txt('.ch-jempty b'), 'No builds waiting for approval on UAT');
+});
+
+test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên cùng; Approve một MR có hộp (M-W1), không mã; MR vừa duyệt ở lại để Merge; Merge khoá kèm lý do; hộp Merge như prototype (D-16)', async (t) => {
+  const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': DOC(), '/cho/mr/duyet': { kq: [{ pid: 7, iid: 1, ten: 'cfm-api !1', ok: true }] }, '/cho/mr/gop': { ok: true, ten: 'cfm-api !1', dich: 'main' } } });
+  assert.deepEqual(s.$('.row.head.ch-grow').children.map((c) => c.textContent), ['', 'Merge request', 'Author', 'Pipeline', 'Approvals', 'Waiting', 'Actions']);
+  const rows = s.$$('label.ch-grow');
+  assert.deepEqual(rows.map((r) => r.getAttribute('data-k')), ['cfm-api !2', 'cfm-api !1']);
+  assert.ok(rows[0].querySelector('.ch-age').classList.contains('warn'), '≥ 120 phút: vàng');
+  assert.equal(rows[0].querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Pipeline failed'); assert.ok(rows[0].querySelector('[data-act=merge]').disabled);
+  assert.equal(rows[1].querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Needs 1 more approval');
+  assert.equal(s.txt('.ch-bar>span'), '0 of 2 selected', 'MR không tích sẵn');
+  assert.equal(s.txt('.ch-bar .ch-hint'), 'approving does not merge · classforme');
+  bam(rows[1].querySelector('[data-act=approve]')); await ngat();
+  const m = s.$('.modal');
+  assert.equal(m.querySelector('h2').textContent, 'Approve 1 merge request');
+  assert.ok(!m.querySelector('[data-c]'), 'GitLab không hỏi mã (Q-M2)');
+  bam(m.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
+  assert.deepEqual(posts('/cho/mr/duyet')[0].body, { muc: [{ pid: 7, iid: 1, sha: 's1' }] });
+  const r1 = s.$('[data-k="cfm-api !1"]');
+  assert.equal(r1.querySelector('.ch-done').getAttribute('data-tip'), 'You approved'); assert.equal(r1.querySelector('.ch-act .badge.ok').textContent, 'Approved');
+  assert.equal(r1.querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Ready to merge');
+  assert.ok(toasts(s).includes('Approved 1 merge request · 1 ready to merge'));
+  assert.equal(s.txt('[data-n=gitlab]'), '1');
+  bam(r1.querySelector('[data-act=merge]')); await ngat();
+  const mm = s.$$('.modal').at(-1);
+  assert.equal(mm.querySelector('h2').textContent, 'Merge cfm-api !1');
+  assert.match(mm.textContent, /f\/1 → main\. A merge cannot be undone\./);
+  const ok = mm.querySelectorAll('.modal-foot .btn').at(-1);
+  // D-16: hộp Merge đúng prototype (screens/cho.js:196): chỉ JIG.confirm, không ô gõ nhánh, không mã, không Squash, Delete source branch
+  assert.ok(!ok.disabled, 'không gõ nhánh: nút Merge bấm được ngay'); assert.ok(!mm.querySelector('[data-gate]'), 'không ô gõ nhánh');
+  assert.ok(!mm.querySelector('[data-c]'), 'không mã'); assert.ok(!mm.querySelector('input'), 'không công tắc Squash, Delete source branch');
+  assert.deepEqual(mm.querySelectorAll('.modal-foot .btn').map((b) => b.textContent.trim()), ['Cancel', 'Merge']);
+  bam(ok); await ngat(); t.mock.timers.tick(420); await ngat();
+  assert.deepEqual(posts('/cho/mr/gop')[0].body, { pid: 7, iid: 1, sha: 's1', nhanh: 'main' });
+  assert.ok(!s.$('[data-k="cfm-api !1"]')); assert.ok(toasts(s).includes('Merged cfm-api !1 into main'));
+});
+
+test('FR-176 ngăn kéo Log 720 px: tiêu đề, dòng phụ, Open in Jenkins; log của cầu theo Project', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC(), '/cho/log': { log: '[Pipeline] stage\nDeploy cfm-web? Proceed or Abort\nERROR x' } } });
+  bam(s.$$('.ch-jrow')[0].querySelector('[data-act=log]')); await ngat();
+  const d = s.$('.drawer');
+  assert.equal(d.getAttribute('style'), '--w:720px'); assert.equal(d.querySelector('h2').textContent, 'cfm-web #102');
+  assert.equal(d.querySelector('.drawer-head .muted').textContent, 'UAT · v1.2.102 · triggered by Thu Tran');
+  assert.equal(posts('/cho/log')[0].o.headers['X-Jig-Project'], 'cfm');
+  assert.ok(d.querySelector('pre.log.jk-log .l-warn') && d.querySelector('.l-err'));
+  bam(d.querySelector('[data-open]')); assert.deepEqual(S.opened, ['https://jk/job/UAT/job/cfm-web/102/']);
+});
+
+test('FR-174 số trên Dock: cửa sổ chính mới đặt (FR-137); cửa sổ phụ chỉ số trên rail; app Mac có số trên Dock', async (t) => {
+  await mo(t, { phu: true, dap: { '/cho/doc': DOC({ build: [], mr: [], dem: 0 }) } });
+  assert.deepEqual(S.dock, []); assert.equal(S.rail.at(-1), '', '0 thì ẩn số');
+  const sw = fs.readFileSync(path.join(G, 'app/main.swift'), 'utf8');
+  assert.match(sw, /NSApp\.dockTile\.badgeLabel = t\.isEmpty \|\| t == "0" \? nil : String\(t\.prefix\(4\)\)/);
+  assert.match(sw, /userContentController\.add\(self, name: "soDock"\)/);
+});
+
+test('FR-131 (L2) việc ở workspace khác: một dòng cuối, nút theo workspace đổi workspace; nguồn ngoài lỗi thì nói tên, không vào số', async (t) => {
+  globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }]; // ui/chung.js
+  const s = await mo(t, { dap: { '/cho/doc': DOC({ ngoai: { ds: [{ du_an: 'pay' }, { du_an: 'pay' }], dem: 2, loi: [], dang_doc: [] } }) } });
+  assert.equal(s.txt('.ch-other span'), '2 more in other workspaces'); assert.equal(S.rail.at(-1), '5', 'việc ở workspace khác không vào số');
+  let doi = null; S.shell.jigDoiWs = async (ma) => { doi = ma; return true; };
+  bam(s.$('.ch-other [data-ws]')); await ngat(); assert.equal(doi, 'w2'); assert.equal(s.txt('.ch-other [data-ws]'), '2 in Pay');
+  assert.equal(S.shell.location.hash, '#cho', 'đổi workspace xong thì ở lại Waiting');
+  delete globalThis.WS_DS;
+});
+
+test('FR-131 (L2) nguồn ở workspace khác đọc lỗi: nói tên, không ghi số', async (t) => {
+  const s2 = await mo(t, { dap: { '/cho/doc': DOC({ ngoai: { ds: [], dem: 0, loi: ['Pay'], dang_doc: [] } }) } });
+  assert.equal(s2.txt('.ch-other span'), 'Other workspaces: Pay could not be read');
+});
+
+test('FR-174 đang ở màn khác: đọc nền mỗi 60 giây cho số rail và Dock (như 1.22), không đọc theo nhịp 30 giây; cửa sổ ẩn thì không đọc (FR-177)', async (t) => {
+  let tra = DOC();
+  const s = await mo(t, { dap: { '/cho/doc': () => tra } });
+  const n0 = posts('/cho/doc').length;
+  s.$('.ch').getClientRects = () => []; // shell đang hiện màn khác: khung Waiting không có hộp hiển thị
+  tra = DOC({ build: [B('cfm-api', 101, 'UAT')], mr: [] });
+  t.mock.timers.tick(59000); await ngat(); assert.equal(posts('/cho/doc').length, n0, 'màn ẩn: không đọc nhịp 30 giây');
+  t.mock.timers.tick(1000); await ngat(); await ngat();
+  assert.equal(posts('/cho/doc').length, n0 + 1); assert.equal(S.rail.at(-1), '1'); assert.equal(S.dock.at(-1), '1');
+  assert.equal(s.$$('.ch-jrow').length, 2, 'không vẽ lại khi màn không hiện');
+  s.doc.hidden = true; t.mock.timers.tick(120000); await ngat(); assert.equal(posts('/cho/doc').length, n0 + 1, 'cửa sổ ẩn: không đọc');
+});
+
+// ⌘A trên document của khung (cho.js nghe keydown ở document)
+const cmdA = (s, target, o = {}) => { const e = suKien('keydown', { target, key: 'a', metaKey: true, ...o }); (s.doc.nghe.keydown || []).forEach((f) => f(e)); return e; };
+const ticks = (s, q) => s.$$(q).map((c) => (c.checked ? 1 : 0)).join('');
+
+test('FR-121 (Q-M4, D-30) ⌘A trong danh sách Waiting như ô chọn tất cả: một phần hay chưa chọn thì chọn hết, hết thì bỏ hết; ô chữ, hộp thì không; focus về đúng ô', async (t) => {
+  const s = await mo(t, { dap: { '/cho/doc': DOC({ build: [B('cfm-api', 101, 'UAT'), B('cfm-web', 102, 'UAT'), B('cfm-x', 103, 'UAT', { duoc: false, co_tham_so: true })] }) } });
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '11', 'build mới tích sẵn; build có tham số không có ô tích');
+  tich(s.$$('.ch-jrow [data-c]')[0], false);
+  assert.ok(s.$('.ch-bar [data-all]').indeterminate, 'một phần');
+  const c1 = s.$$('.ch-jrow [data-c]')[1]; c1.focus();
+  const e1 = cmdA(s, c1);
+  assert.ok(e1.defaultPrevented, '⌘A không chọn chữ của trang');
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '11', 'một phần → chọn hết mục duyệt được');
+  assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected on UAT');
+  assert.equal(s.doc.activeElement.closest('[data-id]').getAttribute('data-id'), c1.closest('[data-id]').getAttribute('data-id'), 'focus về đúng ô sau khi vẽ lại');
+  cmdA(s, s.doc.activeElement);
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '00', 'hết → bỏ hết');
+  cmdA(s, s.$('.ch-bar [data-all]'));
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '11', 'focus ở ô chọn tất cả của thanh: cũng chạy');
+  const ctrl = cmdA(s, s.$$('.ch-jrow [data-c]')[0], { metaKey: false, ctrlKey: true });
+  assert.ok(ctrl.defaultPrevented && ticks(s, '.ch-jrow [data-c]') === '00', 'Ctrl+A như ⌘A');
+  const ngoai = cmdA(s, s.$('h1'));
+  assert.ok(!ngoai.defaultPrevented && ticks(s, '.ch-jrow [data-c]') === '00', 'focus ngoài danh sách: không làm gì');
+  tich(s.$$('.ch-jrow [data-c]')[0], true);
+  bam(s.$('[data-rej]')); await ngat();
+  const r = s.$('.modal [data-r]');
+  const trongHop = cmdA(s, r);
+  assert.ok(!trongHop.defaultPrevented, 'ô chữ trong hộp: ⌘A chọn chữ như thường');
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '10');
+  bam(s.$('.modal .modal-foot .btn')); await ngat();
+  bam(s.$('.tabs [data-id=gitlab]'));
+  assert.equal(ticks(s, 'label.ch-grow [data-c]'), '00', 'MR không tích sẵn');
+  cmdA(s, s.$$('label.ch-grow [data-c]')[0]);
+  assert.equal(ticks(s, 'label.ch-grow [data-c]'), '11', 'tab GitLab: chọn hết MR cần tôi');
+  assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected');
+  assert.equal(window.JIG.cho.selectAll(), false, 'JIG.cho.selectAll (lệnh «Select all you can approve» của Bảng lệnh): đã chọn hết thì không đổi, không bỏ chọn');
+  assert.equal(ticks(s, 'label.ch-grow [data-c]'), '11');
+  tich(s.$$('label.ch-grow [data-c]')[0], false);
+  assert.equal(window.JIG.cho.selectAll(), true, 'một phần → chọn hết');
+  assert.equal(ticks(s, 'label.ch-grow [data-c]'), '11');
+  tich(s.$$('label.ch-grow [data-c]')[0], false); tich(s.$$('label.ch-grow [data-c]')[1], false);
+  assert.equal(window.JIG.cho.selectAll(), true, 'chưa chọn → chọn hết');
+  assert.equal(ticks(s, 'label.ch-grow [data-c]'), '11');
+});
+
+test('FR-131 (Q-M4, D-19, D-31) việc ở workspace khác: nút mở danh sách; mỗi việc một hàng (loại, việc, Project, env, người, thời gian); Open in <WS> đổi workspace, ở lại Waiting đúng tab, env', async (t) => {
+  globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }];
+  t.after(() => { globalThis.WS_DS = undefined; });
+  const ds = [{ loai: 'build', du_an: 'pay', ten: 'Pay Core', url: 'https://jk/p/1/', id: 'i', env: 'PREPROD', repo: 'pay-api', so: 9, ai: 'An Vo', cua_toi: true, luc: NOW - 125 * 6e4, rc_tag: 'v2.0.0', image_tag: '' },
+    { loai: 'mr', du_an: 'pay', ten: 'Pay Core', pid: 3, iid: 41, repo: 'pay-web', tieu_de: 'Fix login redirect', tac_gia: 'Lan Pham', luc: new Date(NOW - 30 * 6e4).toISOString(), sha: 'abc' }];
+  const s = await mo(t, { dap: { '/cho/doc': DOC({ ngoai: { ds, dem: 2, loi: [], dang_doc: [] } }) } });
+  const nut = s.$('.ch-other [data-other]');
+  assert.equal(nut.textContent.trim(), '2 more in other workspaces');
+  assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm'), 'component của prototype (.btn.ghost.sm)');
+  assert.equal(nut.getAttribute('aria-expanded'), 'false'); assert.ok(!s.$('.ch-olist'), 'đóng: chưa có danh sách');
+  tich(s.$$('.ch-jrow [data-c]')[0], false);
+  bam(nut);
+  assert.equal(s.$('.ch-other [data-other]').getAttribute('aria-expanded'), 'true');
+  assert.equal(s.doc.activeElement, s.$('.ch-other [data-other]'), 'focus ở lại nút');
+  const rows = s.$$('.ch-olist .row.ch-orow');
+  assert.equal(rows.length, 2);
+  const cells = (r) => r.children.map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  assert.deepEqual(cells(rows[0]), ['Build', 'pay-api #9Pay CorePREPRODv2.0.0you started this', 'AVAn Vo', '2 h ago', 'Open in Pay']);
+  assert.equal(rows[0].querySelector('.ch-envtag').textContent, 'PREPROD'); assert.equal(rows[0].querySelector('.ch-meta .faint').textContent, 'Pay Core');
+  assert.deepEqual(cells(rows[1]), ['MR', 'pay-web !41 Fix login redirectPay Core', 'LPLan Pham', '30 min ago', 'Open in Pay']);
+  assert.equal(ticks(s, '.ch-jrow [data-c]'), '01', 'mở danh sách không vẽ lại bảng, giữ lựa chọn');
+  assert.equal(S.rail.at(-1), '5', 'việc ở workspace khác không vào số');
+  t.mock.timers.tick(30000); await ngat(); await ngat();
+  assert.equal(s.$$('.ch-olist .ch-orow').length, 2, 'lượt đọc 30 s: danh sách vẫn mở');
+  // Lượt đọc mang danh sách việc ở workspace khác đã đổi: dòng và các hàng vẽ theo lượt đọc mới (không giữ bản cũ), nút của hàng trỏ đúng việc đang hiện
+  S.dap['/cho/doc'] = DOC({ ngoai: { ds: [ds[1]], dem: 1, loi: [], dang_doc: [] } });
+  t.mock.timers.tick(30000); await ngat(); await ngat();
+  assert.equal(s.$('.ch-other [data-other]').textContent.trim(), '1 more in other workspaces', 'số theo lượt đọc mới');
+  assert.deepEqual(s.$$('.ch-olist .ch-orow').map((r) => r.querySelector('.badge').textContent), ['MR'], 'việc đã xong ở workspace khác rời danh sách');
+  let doi0 = null; S.shell.jigDoiWs = async (ma, o) => { doi0 = [ma, o]; return true; };
+  bam(s.$$('.ch-olist [data-wsgo]')[0]); await ngat();
+  assert.equal(S.shell.location.hash, '#cho/gitlab', 'hàng đang hiện là MR: tab GitLab'); assert.deepEqual(doi0, ['w2', { du_an: 'pay' }]);
+  S.dap['/cho/doc'] = DOC({ ngoai: { ds, dem: 2, loi: [], dang_doc: [] } });
+  t.mock.timers.tick(30000); await ngat(); await ngat();
+  assert.equal(s.$$('.ch-olist .ch-orow').length, 2);
+  let doi = null; S.shell.jigDoiWs = async (ma, o) => { doi = [ma, o]; return true; };
+  bam(s.$$('.ch-olist [data-wsgo]')[0]); await ngat();
+  assert.deepEqual(doi, ['w2', { du_an: 'pay' }], 'đổi workspace kèm Project của việc');
+  assert.equal(S.shell.location.hash, '#cho/jenkins', 'ở lại Waiting, tab Jenkins');
+  assert.equal(kho['jig-m-cho-env-w2'], '"PREPROD"', 'env của việc ở workspace đích');
+  bam(s.$$('.ch-olist [data-wsgo]')[1]); await ngat();
+  assert.equal(S.shell.location.hash, '#cho/gitlab', 'MR: tab GitLab'); assert.equal(kho['jig-m-cho-tab'], '"gitlab"');
+  bam(s.$('.ch-other [data-other]'));
+  assert.ok(!s.$('.ch-olist') && s.$('.ch-other [data-other]').getAttribute('aria-expanded') === 'false', 'bấm lần nữa thì đóng');
+});
+
+test('FR-175 (AC-268, D-17) workspace có PROD: tab PROD, card .ch-env.prod, viền PROD, gợi ý gõ PROD; Jenkins PROD chưa đặt địa chỉ thì Not set', async (t) => {
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': DOC({ envs: ['UAT', 'PREPROD', 'PROD'], build: [B('cfm-api', 101, 'UAT'), B('cfm-web', 301, 'PROD')] }) } });
+  assert.deepEqual(s.$$('.ch-envseg button').map((b) => b.getAttribute('data-env')), ['UAT', 'PREPROD', 'PROD']);
+  assert.equal(s.$('.ch-envseg [aria-selected=true]').getAttribute('data-env'), 'PROD', 'env nhớ theo workspace');
+  assert.ok(s.$('section.card.ch-env').classList.contains('prod'));
+  assert.equal(S.frame, 'PROD', 'viền PROD cả cửa sổ');
+  assert.equal(s.txt('.ch-bar .ch-hint'), 'type PROD and your code to approve');
+  bam(s.$('[data-apv]')); await ngat();
+  const m = s.$('.modal');
+  assert.match(m.textContent, /PRODUCTION · Jenkins PROD/); assert.ok(m.querySelector('[data-e]'), 'gõ PROD');
+  bam(m.querySelector('.modal-foot .btn')); await ngat();
+});
+
+test('FR-175 (AC-268, D-17) Jenkins PROD chưa đặt địa chỉ: env PROD vẫn có trên thanh, Not set, khuôn rỗng của PROD', async (t) => {
+  const s2 = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': DOC({ envs: ['UAT', 'PREPROD', 'PROD'], chua_dat: ['PREPROD', 'PROD'], build: [B('cfm-api', 101, 'UAT')] }) } });
+  assert.equal(s2.$('.ch-envseg [aria-selected=true]').getAttribute('data-env'), 'PROD');
+  assert.match(s2.txt('.ch-loi'), /Jenkins PROD: Not set\./);
+  assert.equal(s2.txt('.ch-jempty b'), 'No builds waiting for approval on PROD');
+});

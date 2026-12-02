@@ -1,0 +1,30 @@
+== AC-25 rc=0 hỏng=0
+== AC-26 rc=1 hỏng=1
+HONG AC-26 Copy Path từ Bảng lệnh chép mục đang chọn trong Cây tệp /home/thu/trinh-duyet-hunter.AC-26
+== AC-29 rc=3 hỏng=0
+KHONG-DO Cannot read properties of undefined (reading 'han_phut')
+== AC-30 rc=0 hỏng=0
+== AC-31 rc=1 hỏng=4
+HONG AC-31 Ctrl+Tab qua mọi tab: luôn thấy sai 2
+HONG AC-31 Ctrl+Shift+Tab: luôn thấy sai 1
+HONG AC-31 thu nhỏ cửa sổ: tab đang chọn vẫn thấy {"dung":false,"tran":true,"a":[9,505],"b":[666,886]}
+HONG AC-31 ẩn hiện thanh bên: tab đang chọn vẫn thấy {"dung":false,"tran":true,"a":[9,885],"b":[937,1157]}
+== AC-32 rc=1 hỏng=1
+HONG AC-32 binary có menu tiếng Anh About Jig,Hide Jig,Quit Jig,Minimize
+== AC-33 rc=3 hỏng=5
+HONG AC-33 tab terminal thứ hai cũng một dòng mỗi nhịp 0 -> 0
+HONG AC-33 trình soạn: hiện khi rê {"rong":"9px","thumb":"rgba(0, 0, 0, 0)","cuon":true}
+HONG AC-33 Khung: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.68)","cuon":false}
+HONG AC-33 Jenkins: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.68)","cuon":false}
+HONG AC-33 Secret: thanh 9px, ẩn khi không rê {"rong":"9px","thumb":"rgba(128, 128, 128, 0.68)","cuon":false}
+KHONG-DO Cannot read properties of undefined (reading 'evaluate')
+== X-san.tim-chu-het-gio rc=1 hỏng=2
+HONG X-san.tim-chu-het-gio hết giờ mà chưa có dòng nào: báo đã dừng sau 30 giây No matches.
+HONG X-san.tim-chu-het-gio không nói dứt khoát là không có kết quả No matches.
+== X-san.cwd-sau-noi-lai rc=1 hỏng=1
+HONG X-san.cwd-sau-noi-lai Cây tệp tới đúng /var hoặc báo không đọc được, không được nhảy sang thư mục của tab khác /etc
+== X-san.cmd-s-tu-terminal rc=1 hỏng=1
+HONG X-san.cmd-s-tu-terminal Cmd+S từ terminal lưu Tab tệp đang mở mot
+== X-san.ten-phien-trung rc=1 hỏng=1
+HONG X-san.ten-phien-trung Host thứ hai vào đúng máy Linux, không rơi vào terminal của Host đầu
+LO-XONG

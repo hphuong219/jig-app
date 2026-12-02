@@ -1,0 +1,12 @@
+Warning: Permanently added '[127.0.0.1]:40053' (ED25519) to the list of known hosts.
+    login shell của Host srv: zsh /bin/zsh
+HONG X-san.tim-chu-het-gio tìm treo tới hết 30 s: Bảng báo "Stopped after 30 seconds", không nói "No matches." "No matches."
+ok   AC-49 mốc @jig_het nằm trong tmux server, cách bây giờ khoảng 50 s
+ok   AC-49 điều kiện đo: cầu đã chết, Phiên tmux còn
+ok   AC-49 lúc chờ không có tiến trình hẹn nào (chỉ đồng hồ trong tmux)
+no server running on /private/tmp/jig-e2e-8471/t/tm/tmux-501/jig-thu-e2e-8471
+ok   AC-49 tới mốc: Phiên tmux tắt dù Jig và cầu đã thoát
+    lỗi trang AC-49: Failed to fetch | Failed to fetch | Failed to fetch
+HONG-TONG 1
+thoat=1
+rc=1

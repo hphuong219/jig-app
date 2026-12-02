@@ -1,0 +1,8 @@
+ok   AD-2 Resources có terminal_ime.js
+ok   AD-2 terminal_ime.js trong app trùng cây nguồn
+ok   AD-2 Resources có phim.js
+ok   AD-2 phim.js trong app trùng cây nguồn
+ok   AD-2 binary phát hành có cùng vùng mã với bản dựng từ cây nguồn
+ok   AD-2 cây nguồn nạp hai script vào mọi frame
+GIU
+rc=0 07:27:41

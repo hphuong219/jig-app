@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""tag.py — AC-284 (FR-191) phần cầu: tab Tags giữ kiểm tra và câu lỗi của 1.22 (L2): khuôn version, ref từng repo (M-G6), Commit not found,
+commit đã có tag, cảnh báo gate UAT, gõ TAG, không hỏi mã (Q-M2), kế hoạch dùng một lần; /git/repos cho danh sách repo của Project.
+Cầu thật trên loopback; jenkins_cfm.py giả (CAU_JENKINS_PY) trả bảng build SIT, tag-xem và tao-tag theo bảng, ghi lại mọi lệnh.
+
+    python3 man/git/tests/tag.py
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gia_gitlab import kiem, mo_cau, moi_truong, sai  # noqa: E402
+
+T = moi_truong("tag")
+GOI = T / "goi.log"
+C1 = "c" * 40
+(T / "gia/jk.py").write_text(f'''
+import json, os, sys
+with open({str(GOI)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")
+C = sys.argv[1]
+if C == "bang": print(json.dumps({{"svc": {{"SIT": {{"so": 3, "kq": "SUCCESS", "sha": "cccccccc"}}}}, "web": {{"SIT": {{"so": 2, "kq": "FAILURE", "sha": "dddddddd"}}}}}}))
+elif C == "tag-xem":
+    want = json.loads(sys.argv[2]); out = {{}}
+    for w in want:
+        r, ref = w["repo"], w["ref"]
+        if ref == "khong-co": out[r] = {{"commit": None, "tag": []}}
+        elif r == "svc" and ref == "x": out[r] = {{"commit": {{"id": "f" * 40, "sha": "ffffffff", "tieu_de": "Other"}}, "tag": []}}
+        elif r == "svc": out[r] = {{"commit": {{"id": {C1!r}, "sha": "cccccccc", "tieu_de": "Fix"}}, "tag": [{{"ten": "v1.2.0-rc-1", "id": "e" * 40}}, {{"ten": "v1.2.0-rc-2", "id": {C1!r}}}]}}
+        else: out[r] = {{"commit": {{"id": "d" * 40, "sha": "dddddddd", "tieu_de": "Web"}}, "tag": []}}
+    print(json.dumps(out))
+elif C == "tao-tag":
+    if os.environ.get("TAG_HONG") == sys.argv[2]: print("GitLab 400: Tag already exists"); sys.exit(1)
+    print("OK")
+else: print("OK")
+''')
+os.environ["CAU_JENKINS_PY"] = str(T / "gia/jk.py")
+http, srv = mo_cau(T)
+goi = lambda: [json.loads(x) for x in GOI.read_text().splitlines()] if GOI.exists() else []
+
+c, d = http("/git/repos")
+kiem("AC-284", "/git/repos: repo của Project theo thứ tự chữ (kèm nhóm repo cho D-19, kiểm ở mr_nhan.py)", c == 200 and d.get("repo") == ["svc", "web"], [c, d])
+c, d = http("/tag/ke-hoach", {"phien_ban": "1.2", "dong": [{"repo": "svc"}]})
+kiem("AC-284", "ca biên: version sai khuôn: «Version must look like v1.2.3.», không gọi GitLab", d.get("loi") == "Version must look like v1.2.3." and not [g for g in goi() if g[0] == "tag-xem"], d)
+c, d = http("/tag/ke-hoach", {"phien_ban": "", "dong": [{"repo": "svc", "ref": "a b"}]})
+kiem("AC-284", "ref sai khuôn (M-G6): «Invalid ref.»", d.get("loi") == "Invalid ref.", d)
+c, d = http("/tag/ke-hoach", {"phien_ban": "", "dong": [{"repo": "khac"}]})
+kiem("AC-284", "repo ngoài Project: từ chối", d.get("loi") == "Select repos of the current project.", d)
+GOI.unlink(missing_ok=True)
+c, d = http("/tag/ke-hoach", {"phien_ban": "", "dong": [{"repo": "svc", "ref": ""}, {"repo": "web", "ref": "feature/x"}]})
+dong = {x["repo"]: x for x in d.get("dong", [])}
+xem = [json.loads(g[1]) for g in goi() if g[0] == "tag-xem"]
+kiem("AC-284", "ref trống: commit của build SIT mới nhất; ref gõ (M-G6) đi nguyên tới GitLab", xem == [[{"repo": "svc", "ref": "cccccccc"}, {"repo": "web", "ref": "feature/x"}]], xem)
+kiem("AC-284", "version trống: tag rc kế tiếp theo chuỗi rc mới nhất", dong.get("svc", {}).get("ten") == "v1.2.0-rc-3" and d.get("ma"), d)
+kiem("AC-284", "ca biên: commit đã có tag: cảnh báo «Commit already tagged»", "Commit already tagged v1.2.0-rc-2" in dong.get("svc", {}).get("canh_bao", []), dong.get("svc"))
+kiem("AC-284", "repo chưa có rc-tag: lỗi hàng «Repo has no rc-tag yet. Enter a version.»", dong.get("web", {}).get("loi") == "Repo has no rc-tag yet. Enter a version.", dong.get("web"))
+c, d2 = http("/tag/ke-hoach", {"phien_ban": "v2.0.0", "dong": [{"repo": "web", "ref": "khong-co"}, {"repo": "svc", "ref": "x"}]})
+d2r = {x["repo"]: x for x in d2.get("dong", [])}
+kiem("AC-284", "commit không có: «Commit not found.»", d2r.get("web", {}).get("loi") == "Commit not found.", d2r)
+kiem("AC-284", "ref khác commit của build SIT: cảnh báo «Not the latest SIT build, the UAT gate may block it»", d2r.get("svc", {}).get("canh_bao") == ["Not the latest SIT build, the UAT gate may block it"], d2r.get("svc"))
+c, d3 = http("/tag/ke-hoach", {"phien_ban": "v2.0.0", "dong": [{"repo": "web", "ref": "feature/x"}]})
+kiem("AC-284", "build SIT hỏng: cảnh báo «the UAT gate will block it»", any("UAT gate will block it" in w for w in (d3.get("dong") or [{}])[0].get("canh_bao", [])), d3)
+c, r = http("/tag/chay", {"ma": d["ma"], "xac_nhan": "tag"})
+kiem("AC-284", "gõ sai TAG: giữ kế hoạch, «Type TAG to confirm.»", r.get("loi") == "Type TAG to confirm." and r.get("giu") is True, r)
+GOI.unlink(missing_ok=True)
+c, r = http("/tag/chay", {"ma": d["ma"], "xac_nhan": "TAG"})
+kiem("AC-284", "gõ TAG, không mã (Q-M2): tạo đúng repo có tag trong kế hoạch, kết quả từng hàng", c == 200 and r.get("dong") == [{"repo": "svc", "ten": "v1.2.0-rc-3", "sha": "cccccccc", "ok": True, "loi": ""}]
+     and [g[:3] for g in goi() if g[0] == "tao-tag"] == [["tao-tag", "svc", "v1.2.0-rc-3"]], [r, goi()])
+c, r = http("/tag/chay", {"ma": d["ma"], "xac_nhan": "TAG"})
+kiem("AC-284", "kế hoạch dùng một lần", "expired or already used" in r.get("loi", ""), r)
+os.environ["TAG_HONG"] = "svc"
+c, d4 = http("/tag/ke-hoach", {"phien_ban": "v3.0.0", "dong": [{"repo": "svc"}]})
+c, r = http("/tag/chay", {"ma": d4["ma"], "xac_nhan": "TAG"})
+kiem("AC-284", "GitLab từ chối tag (400): lỗi hàng «It may already exist.»", (r.get("dong") or [{}])[0].get("loi") == "GitLab refused this tag (HTTP 400). It may already exist.", r)
+srv.shutdown()
+sys.exit(1 if sai() else 0)

@@ -1,0 +1,34 @@
+$ python3 tests/ssh_luu.py AC-9
+exit 0 · 505 ms
+--- stdout ---
+ok   AC-9 cksum_posix khớp cksum, 0 byte
+ok   AC-9 cksum_posix khớp cksum, 1 byte
+ok   AC-9 cksum_posix khớp cksum, 9 byte
+ok   AC-9 cksum_posix khớp cksum, 76800 byte
+ok   AC-9 lưu bình thường đổi tệp và trả bản mới
+ok   AC-9 trên host đã trùng bản gửi thì coi như đã lưu dù ban cũ
+ok   AC-9 bản lạ vẫn báo xung đột, không ghi
+ok   AC-9 bản mình vừa gửi không tính là xung đột khi sửa tiếp
+ok   AC-9 ghi xong mà mất phản hồi, lưu tiếp không kẹt xung đột
+ok   AC-9 lưu xong thì quên bản đã gửi
+ok   AC-10 tệp bị xoá có mã riêng, không báo thiếu quyền
+ok   AC-10 tạo lại tệp bằng chữ đang sửa
+ok   AC-10 tệp đã có lại thì tạo lại không ghi đè
+ok   AC-10 thư mục mất thì báo dễ hiểu
+ok   AC-10 không có quyền vẫn báo thiếu quyền
+ok   AC-18 tín hiệu đứt ssh giữa lúc chép không làm cụt tệp
+ok   AC-17 lỗi thô thành câu dễ đọc: client_loop: send disconnect: 
+ok   AC-17 lỗi thô thành câu dễ đọc: Connection to 127.0.0.1 closed
+ok   AC-17 lỗi thô thành câu dễ đọc: ssh: connect to host x port 22
+ok   AC-17 lỗi thô thành câu dễ đọc: /bin/sh: line 0: cd: /x: No su
+ok   AC-17 lỗi thô thành câu dễ đọc: ssh: connect to host x: Operat
+ok   AC-17 lỗi thô thành câu dễ đọc: lỗi lạ abc
+ok   AC-17 lỗi thô thành câu dễ đọc: zzz unknown
+ok   AC-17 câu tiếng Việt của cầu giữ nguyên
+ok   AC-17 mốc nội bộ không bị đổi thành câu chung
+ok   AC-19 ControlPath theo tên Host, không theo đích
+ok   AC-11 terminal phát hiện mạng im lặng và ghi dấu đứt
+ok   AC-6 script 0 của trang SSH phân tích được
+
+--- stderr ---
+

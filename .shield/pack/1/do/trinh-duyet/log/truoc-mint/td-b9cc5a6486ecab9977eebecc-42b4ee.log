@@ -1,0 +1,16 @@
+Warning: Permanently added '[127.0.0.1]:32961' (ED25519) to the list of known hosts.
+HONG AC-17 Host không tới được: có câu báo, không có chuỗi thô (client_loop, /bin/sh, ssh:, Connection refused, port 9) ""
+ok   AC-7 bấm srv2 rồi srv ngay: sau khi mọi phản hồi về, Host đang chọn là srv
+ok   AC-7 srv2 đang mở dở mà bấm lại srv: vẫn ở srv
+ok   AC-19 srv và srv2 (cùng đích) mỗi tên một ControlPath riêng theo tên Host
+ok   AC-19 ngắt srv2 không kéo srv: srv còn Phiên và master
+HONG AC-118 Session ▾ mở menu role=menu, có Extend…, Disconnect, End on Host…, mỗi mục một dòng hậu quả {"hien":true,"role":"menu","muc":["Extend…|Session ends in 3 h 59 m. Add time.","Saved Commands…|Commands kept for this Host. Insert types one without pressing Enter.","Disconnect|Close the connection. This Host has no tmux: terminals stop."],"focus":"them"}
+ok   AC-118 mũi tên xuống dời con trỏ sang mục kế
+ok   AC-118 Esc đóng menu và trả con trỏ về nút Session
+ok   AC-118 Disconnect mở hộp thoại role=dialog aria-modal, câu hậu quả có số terminal và tên Host, nút ghi Disconnect
+ok   AC-118 Tab không thoát khỏi hộp thoại đang mở
+ok   AC-118 Esc đóng hộp thoại, Phiên còn, con trỏ không kẹt trong hộp đã đóng
+KHONG-DO AC-118 locator.click: Timeout 30000ms exceeded.
+HONG-TONG 2
+thoat=1
+rc=1

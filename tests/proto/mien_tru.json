@@ -1,0 +1,162 @@
+{
+ "_doc": "Miễn trừ của phép đo 1:1 (tests/proto/so.py): mã M-… của bảng §9 PRD Jig Midnight → regex khớp dòng lệch «nhóm | khoá | prototype | app». Chỉ thêm khi §9 có dòng đó; so.py từ chối mã không có trong §9. Mỗi agent màn thêm dòng của màn mình.",
+ "M-K1": [
+  "^chi_proto \\| topbar phải \\| span\\.badge\\.info Prototype · mock data",
+  "^chi_app \\| topbar phải \\|\\s*\\| (button\\.j-kn|button\\.hd-nut|button\\.badge\\.err\\.tb-prod)",
+  "^chi_proto \\| nhãn \\| Prototype · mock data \\|",
+  "^chi_app \\| nhãn \\| +\\| (Activity|Activity \\(⌘⇧A\\)|⌘⇧A)$"
+ ],
+ "M-K2": [
+  "\\| lớp phủ div\\.modal \\| Switch workspace",
+  "\\| lớp phủ div\\.ag-pop\\.ws-menu \\|",
+  "^khac_chu \\| lớp phủ div\\.modal tiêu đề \\| Switch workspace \\|",
+  "\\| lớp phủ div\\.modal (anatomy|nhãn) \\| [^|]*(Switch workspace|Each workspace has its own)",
+  "\\| lớp phủ div\\.modal~div\\.ag-pop\\.ws-menu (tiêu đề|anatomy|nhãn|placeholder) \\|"
+ ],
+ "M-K4": [
+  "\\| lớp phủ div\\.(bang\\.)?modal (anatomy|nhãn) \\| (a\\.row|Go to |Open Setup|Setup → )",
+  "^chi_app \\| lớp phủ div\\.(bang\\.)?modal (anatomy|nhãn) \\|\\s*\\| (button\\.bang-dong|div\\.bang-ds|div\\.list|kbd|span)",
+  "^chi_app \\| lớp phủ div\\.(bang\\.)?modal nhãn \\| +\\| [^|]+$"
+ ],
+ "M-P2": [
+  "^chi_proto \\| anatomy \\| [^|]*>span\\.ap-code-b\\.badge\\.(err|warn) \\|",
+  "^chi_app \\| anatomy \\| +\\| [^|]*>span\\.ap-code-b\\.badge\\.(err|warn)$"
+ ],
+ "M-P5": [
+  "^chi_app \\| nhãn \\| +\\| Template: variables are not filled in$",
+  "^chi_proto \\| icon \\| terminal@button\\.btn\\.ghost\\.sm \\|",
+  "^chi_app \\| icon \\| +\\| terminal@button\\.btn\\.ghost\\.sm\\{Template: variables are not filled in\\}$"
+ ],
+ "M-P6": [
+  "^(chi_proto|khac_chu) \\| nhãn \\| (Run Sign in|Sign in|first, then send again\\.) \\|",
+  "^chi_app \\| nhãn \\| +\\| Run flow to here$"
+ ],
+ "M-G4": [
+  "^chi_proto \\| anatomy \\| [^|]*>div\\.gl-line1>span\\.gl-iid \\|",
+  "^chi_app \\| anatomy \\| +\\| [^|]*>div\\.gl-line1>a\\.gl-iid$",
+  "^chi_app \\| lớp phủ aside\\.drawer anatomy \\| +\\| a\\.btn\\.ghost\\.sm$",
+  "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Open in GitLab$"
+ ],
+ "M-G6": [
+  "^chi_app \\| anatomy \\| +\\| [^|]*>label\\.gl-repo-opt>input\\.gl-ref\\.input$",
+  "^chi_app \\| nhãn \\| +\\| ref$"
+ ],
+ "M-SM6": [
+  "\\| nhãn \\| [^|]*It reads names only, never values\\.? \\|",
+  "\\| nhãn \\| [^|]*\\| [^|]*It reads key names only, never shows values\\."
+ ],
+ "M-A6": [
+  "^khac_chu \\| nhãn \\| on each environment\\. Jig never prunes; every write asks first\\. \\| \\. Jig never prunes; every write asks first\\.$"
+ ],
+ "M-A7": [
+  "\\| nhãn \\| [^|]*Argo token for [^|]*expires in [^|]*\\|",
+  "^(chi_proto|chi_app|khac_chu) \\| nhãn \\| [^|]*\\| *(Not signed in|Not set|No Argo (NON-PROD|PROD) token\\. Sign in to Argo in Setup › Connections\\.|Argo (NON-PROD|PROD): Not set\\. Add its address in Setup › General\\.)$"
+ ],
+ "M-A8": [
+  "^chi_app \\| anatomy \\| +\\| [^|]*>(small\\.ag-cm\\.faint(\\.mono)?|span\\.ag-old\\.badge\\.warn)$",
+  "^chi_app \\| nhãn \\| +\\| (not the latest build|commit unknown|tag unknown|Reading commit)$"
+ ],
+ "M-A9": [
+  "^chi_app \\| anatomy \\| +\\| [^|]*>(button\\.ag-sort|div\\.ag-mode\\.seg|small\\.ag-hs\\.faint)(>.*)?$",
+  "^chi_app \\| nhãn \\| +\\| (Latest|Compare environments|View)$",
+  "^chi_app \\| anatomy \\| +\\| [^|]*>div\\.ag-cmp\\.card(>.*)?$"
+ ],
+ "M-A10": [
+  "^chi_app \\| lớp phủ aside\\.drawer anatomy \\| +\\| (dl\\.ag-why-dl|p\\.ag-why-chu\\.faint|div\\.ag-act\\.ag-res\\.row|div\\.ag-res\\.row|span\\.badge(\\.(ok|err|run|warn))?|button\\.btn\\.sm|div\\.empty|div\\.callout)$",
+  "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| (Last sync|Unhealthy resources|Actions|Delete Secret…|Phase|Started|Finished|Synced by|Revision|Message|Secret|Every resource of this app is Healthy\\.|Argo has no sync operation recorded for this app\\.|not recorded by Argo|Delete Secret only\\. ExternalSecret makes it again within seconds; running pods keep the old values until they restart\\.)$",
+  "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| (Delete pod…|Restart one by one…|Restart pods one by one\\. Jig deletes one pod at a time and waits until its new pod is Ready, so the app keeps serving\\.)$",
+  "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| (Succeeded|Running|Failed|Error|Terminating|just now|# (min|h|d) ago|(Progressing|Degraded|Suspended|Missing|Unknown) · [^|]+)$"
+ ],
+ "M-A11": [
+  "^chi_app \\| lớp phủ aside\\.ag-log-drawer\\.drawer nhãn \\| +\\| (Copy|Wrap|Refresh|Copy the lines shown|Wrap long lines|Read the log again)$",
+  "^chi_app \\| lớp phủ aside\\.ag-log-drawer\\.drawer anatomy \\| +\\| button\\.btn\\.ghost\\.icon\\.sm$",
+  "^chi_app \\| icon \\| +\\| (copy|wrap|refresh)@button\\.btn\\.ghost\\.icon\\.sm\\{(Copy the lines shown|Wrap long lines|Read the log again)\\}$"
+ ],
+ "M-A5": [
+  "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Reading [^|]* from Argo…$"
+ ],
+ "M-ST1": [
+  "^chi_proto \\| nhãn \\| .*(aeh\\.vn|khoalv|AdministratorAccess|4 env profiles|Checked 4 min ago|Token expired 2 h ago|Last changed 12 d ago|Could not reach the host \\(DNS lookup failed\\)\\.|Reachable · \\d+ ms|AEH TechX|Khoa Le Van|Session ends 18:40|2027-02-14|api, read_repository|Use sample file|Last written: never)",
+  "^chi_app \\| nhãn \\|  \\| (No GitLab token yet|Not checked yet|Not signed in|No code yet|asked every time|Set code)$",
+  "^khac_chu \\| nhãn \\| Checked 4 min ago \\| Checked (just now|\\d+ (min|h|d) ago)$"
+ ],
+ "M-ST4": [
+  "^chi_app \\| nhãn \\|  \\| (Sign in to Argo|Cancel sign-in)$",
+  "^chi_app \\| icon \\|  \\| signin@button\\.btn\\.sm"
+ ],
+ "M-ST5": [
+  "^chi_app \\| anatomy \\|  \\| .*>section\\.prod\\.st-part>div\\.st-part-h>span\\.st-part-envs>span\\.st-env$"
+ ],
+ "M-ST11": [
+  "\\| nhãn \\| ~/factory-agent/devops/jig\\.json \\|",
+  "^chi_app \\| nhãn \\|  \\| Turn off and remove the file$",
+  "^chi_proto \\| nhãn \\| (Sharing|DevOps page) \\|  $"
+ ],
+ "M-ST12": [
+  "\\| nhãn \\| You type this code to trigger, approve or reject builds, merge, tag, push, edit secrets and send write requests to production\\. Jig stores only a hash\\. \\|",
+  "^chi_app \\| nhãn \\|  \\| You type this code in .+\\. Jig stores only a hash\\.$"
+ ],
+ "M-ST13": [
+  "^chi_app \\| nhãn \\|  \\| Extra large$"
+ ],
+ "M-S1": [
+  "^(chi_proto|chi_app) \\| anatomy \\| [^|]*\\|?[^|]*(sh-out|sh-line|sh-in-wrap|sh-typed|sh-cursor|sh-in\\.|sh-motd|sh-p-user|sh-p-cwd|sh-xts|sh-xt\\b|sh-xt-o|xterm|cm-|sh-gut|sh-ed-in|sh-ed-hl|sh-ed-ta|sh-img)",
+  "^chi_proto \\| nhãn \\| [^|]*(Connecting to .* via bastion…|Attached to tmux session|Last login:|tmux: new window|be kind to this machine|Terminal input|Disk 86%|Unreachable|is not simulated)",
+  "^khac_chu \\| nhãn \\| \\d+ hosts \\| \\d+ hosts$",
+  "^khac_chu \\| nhãn \\| \\d+ of \\d+ hosts \\| \\d+ of \\d+ hosts$",
+  "^(chi_proto|chi_app) \\| nhãn \\| [^|]*· (App · docker|Queue worker|Bastion|SIT|PT|UAT|PREPROD|PROD)\\b",
+  "^chi_app \\| nhãn \\|  \\| Contents of [^|]+$",
+  "^chi_proto \\| anatomy \\| [^|]*>button\\.sh-host>span\\.dot\\.(ok|warn|err) \\| ?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>button\\.sh-host>span\\.dot$",
+  "^chi_proto \\| nhãn \\| (Disk #%|Unreachable|, window #) \\| ?$",
+  "^chi_app \\| nhãn \\|  \\| #\\.#\\.#\\.# · (SIT|PT|UAT|PREPROD|PROD)$",
+  "^chi_proto \\| nhãn \\| (## Useful commands|Logs rotate every night at #:#\\. x) \\| ?$"
+ ],
+ "M-S4": [
+  "^chi_proto \\| anatomy \\| [^|]*>div\\.sh-ex>div\\.sh-upd(>[^|]*)? \\| ?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.sh-ex>div\\.paused\\.sh-upd(>[^|]*)?$",
+  "^chi_proto \\| nhãn \\| Updated (#s ago|just now) \\| ?$",
+  "^chi_app \\| nhãn \\|  \\| Paused · waiting for you$"
+ ],
+ "M-S12": [
+  "\\| lớp phủ div\\.modal(\\.danger)? nhãn \\| [^|]*Everything you type is logged\\.?[^|]* \\|",
+  "^khac_chu \\| lớp phủ div\\.modal(\\.danger)? nhãn \\| This is a production host\\. Everything you type is logged\\. \\| This is a production host\\.$"
+ ],
+ "M-K3": [
+  "^chi_app \\| nhãn \\|  \\| (Works in the Jig app|Reset works in the Jig app|No code to reset|All projects is built in|Argo PROD signs in with the PROD session|No PROD env in .+|.+ is built in|Sign in with SSO first|Jig keeps up to \\d+ workspaces|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$",
+  "^chi_app \\| nhãn \\|  \\| (Select builds first|Select merge requests first|Pick items from one project|Tick at most 20 (builds|merge requests) at a time)$",
+  "^chi_app \\| (lớp phủ \\S+ )?nhãn \\| +\\| (Tick the builds to replay first\\.|Select at least one service\\.|Select at most (\\d+|#) services\\.|SIT always builds HEAD main and takes no ref\\.)$"
+ ],
+ "M-J2": [
+  "\\| (lớp phủ \\S+ )?nhãn \\| Prototype: any (\\d+|#)\\+ characters \\|",
+  "\\| lớp phủ \\S+ nhãn \\| (Prototype: type|and any (\\d+|#)\\+ characters\\.) \\|",
+  "^chi_proto \\| lớp phủ aside\\.drawer anatomy \\| p\\.faint\\.jk-hint \\|"
+ ],
+ "M-J8": [
+  "^chi_app \\| nhãn \\| +\\| · ~(\\d+|#) min left$"
+ ],
+ "M-J9": [
+  "^chi_app \\| (lớp phủ \\S+ )?nhãn \\| +\\| Ask Claude about this failure$",
+  "^chi_app \\| icon \\| +\\| sparkle@"
+ ],
+ "M-J10": [
+  "^chi_app \\| nhãn \\| +\\| History$",
+  "^chi_app \\| (anatomy|nhãn) \\| +\\| (.*jk-batch.*|Builds|Notify me when a build finishes)$"
+ ],
+ "M-J11": [
+  "^chi_app \\| lớp phủ aside\\.drawer (anatomy|nhãn) \\| +\\| (details\\.jk-adv|textarea\\.input|label\\.jk-mine|input\\.switch|Advanced: set params instead of the gate|One KEY=value per line\\..*|Notify me when a build finishes)$",
+  "^chi_app \\| anatomy \\| +\\| .*p\\.faint\\.jk-thieu$",
+  "^chi_app \\| nhãn \\| +\\| (\\d+|#) repos? (has|have) no build on ",
+  "^chi_app \\| anatomy \\| +\\| .*(jk-multi|span\\.jk-proj)"
+ ],
+ "M-W7": [
+  "^chi_app \\| (nhãn|anatomy) \\| +\\| (PT · .* · (waiting|rejected)|.*jk-stat\\.warn.*)$"
+ ],
+ "M-S5": [
+  "^chi_proto \\| (lớp phủ \\S+ )?nhãn \\| Set as Tree Root \\|",
+  "^chi_proto \\| (lớp phủ \\S+ )?anatomy \\| [^|]*sh-menu[^|]*button(\\[disabled\\])? \\|"
+ ],
+ "M-K6": [
+  "^khac_so \\| viền PROD \\| rgb\\([^)]*\\) 0px 0px 0px 2px inset\\| \\| none\\|3px rgb\\([^)]*\\)$"
+ ]
+}

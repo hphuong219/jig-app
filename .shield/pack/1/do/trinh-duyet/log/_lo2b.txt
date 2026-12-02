@@ -1,0 +1,7 @@
+== AC-9 rc=3 hỏng=0
+KHONG-DO không cắt kịp phản hồi
+== AC-18 rc=0 hỏng=0
+== AC-17 rc=0 hỏng=0
+== AD-2 rc=0 hỏng=0
+== AD-3 rc=0 hỏng=0
+LO-XONG

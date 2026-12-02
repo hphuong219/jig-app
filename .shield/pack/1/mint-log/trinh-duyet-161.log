@@ -1,0 +1,13 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-81
+exit 0 · 24 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-748353.log
+ok   AC-81 Add port: mặc định Local forward
+ok   AC-81 local forward tới được dịch vụ trên Host
+ok   AC-81 cổng Mac chỉ nghe 127.0.0.1
+ok   AC-81 không mở thêm tiến trình ssh (đi nhờ master)
+ok   AC-81 đầu vào lạ (1;touch PWN81) bị từ chối, không tới ssh
+ok   AC-81 Phiên tắt thì tunnel tắt
+
+--- stderr ---
+

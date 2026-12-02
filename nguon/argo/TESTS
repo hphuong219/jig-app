@@ -1,0 +1,5 @@
+# FR-215: test hợp đồng của nguon/argo (đăng nhập, trạng thái app). Chạy cùng test của mọi màn nạp nguon.argo (make test-man).
+# tests/argo_trang.test.cjs (AC-127, Sign in to Argo của Setup 1.22) đã gỡ ở bước Ghép; AC-127 nay ở man/setup/tests/setup_midnight.test.cjs
+tests/to_chuc.py
+tests/cum_prod.py
+tests/argo_sync.py

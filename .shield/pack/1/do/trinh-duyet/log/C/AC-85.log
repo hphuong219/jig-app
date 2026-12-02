@@ -1,0 +1,17 @@
+# AC-85 ssh CONG=8751 2026-11-19 14:09:05 ma=a7765df344c5
+     kéo hàng 3 cột 0..14; bộ đệm tmux Host: "CHEP-6170-C-ZZ"
+     toạ độ xterm báo (cột, hàng 1-gốc): [["xuong",1,4],["len",15,4]] · hàng mong 4
+ok   AC-85 kéo chọn rồi Cmd+C: clipboard nhận đúng chữ vừa chọn
+     báo sau khi chép: Copied 14 characters
+     kéo hàng 3 cột 0..4; bộ đệm tmux Host: "CHEP"
+ok   AC-85 chọn đoạn mới rồi Cmd+C chép đoạn mới, không chép đoạn cũ
+ok   AC-85 chữ chép không nằm trong nhật ký cầu, nhật ký thao tác hay đầu ra cầu
+ok   AC-85 Cmd+C trong trình soạn không bị app chặn (keydown tới trình soạn, không preventDefault)
+ok   AC-85 Cmd+C trong ô nhập (ô Bảng lệnh) không bị app chặn
+     kéo hàng 3 cột 5..13; bộ đệm tmux Host: "CHEP"
+     chờ 125 s để chữ chọn thành cũ
+ok   AC-85 chữ chọn từ hơn 120 s trước không được chép
+ok   AC-85 không có lỗi JS trên trang
+GIU 7
+thoat=0
+# ket-luan 0

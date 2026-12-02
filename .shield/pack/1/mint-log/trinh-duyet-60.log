@@ -1,0 +1,19 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-54.sh
+exit 0 · 5419 ms
+--- stdout ---
+  cầu trả các khoá: ["thuong.css","con/c.css","../chung/s.css","trong.css"]
+ok   AC-54 đối chứng: tệp thường đúng đuôi trong cây trang đọc được (phép đo thấy được nội dung) {"tep":{"thuong.css":"ok-thuong","con/c.css":"ok-con","../chung/s.css":"ok-chung","trong.css":"ok-thuong"},"chu":null,"bo":0}
+ok   AC-54 khoa.css (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 ngoai.css (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 tuyet.css (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 thumuc/that.css (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 env.css (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 anh.png (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 .env (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 ../../ngoai/id_gia (symlink/đuôi lạ ra ngoài) không có trong kết quả
+ok   AC-54 không lọt nội dung khoá giả, CSS ngoài, .env vào phản hồi []
+GIU
+thoat=0
+
+--- stderr ---
+

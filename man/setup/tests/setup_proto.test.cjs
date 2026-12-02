@@ -1,0 +1,132 @@
+// AC-308 (phần Setup, không trình duyệt): so màn Setup Jig với prototype/screens/setup.js trên DOM giả, cùng phép dò P1 (anatomy: phần tử có lớp,
+// data-id, thứ tự, anh em cùng khoá gộp một), P2 (nhãn tĩnh: chữ, placeholder, data-tip, aria-label, title) và icon như tests/proto/probe.js, ở 7 tab
+// và các trạng thái P4 của §8 (có thay đổi chưa lưu, Test ok và lỗi, Not set, hộp token). Mỗi lệch còn lại phải khớp một dòng §9 (M-…) của PRD.
+// Không có layout, font, bề rộng cột (Chrome hay WebKit đo phần đó theo §8: make do-1-1 MAN=setup, trên Mac).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const D = require('./setup_dom.cjs');
+
+const { G, PROTO } = D;
+// Chữ tĩnh (như tests/proto/so.py): có nguyên văn trong mã nguồn của bên đó. Prototype: bỏ khối dữ liệu giả (TOOLS, conns, SAVED_DEF) và data.js (L3)
+const protoJs = fs.readFileSync(path.join(PROTO, 'screens/setup.js'), 'utf8').split('\n').filter((_, i) => !((i >= 22 && i <= 45) || (i >= 59 && i <= 68))).join('\n');
+const SRC_P = [fs.readFileSync(path.join(PROTO, 'app.js'), 'utf8'), fs.readFileSync(path.join(PROTO, 'index.html'), 'utf8'), protoJs].join('\n');
+const SRC_A = [path.join(G, 'shell.html'), ...fs.readdirSync(path.join(G, 'ui')).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(G, 'ui', f)),
+  ...fs.readdirSync(path.join(G, 'man/setup/trang')).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(G, 'man/setup/trang', f))].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const isStatic = (t, src) => { t = t.trim(); if (t.length < 2 || !/[A-Za-z]/.test(t)) return false; if (src.includes(t)) return true; const p = t.split(/[\d:#/·•,()]+/).filter((x) => x.trim().length >= 4); return p.length > 0 && p.every((x) => src.includes(x.trim())); };
+
+// Miễn trừ: mã §9 → regex trên dòng «nhóm | khoá | giá trị». Mã phải có trong bảng §9 của PRD.
+const MIEN = {
+  'M-ST12': [/^nhan \| You type this code (to trigger|in Jenkins)/],
+  'M-ST4': [/^nhan \| Sign in to Argo$/, /^icon \| .*M15 3h4a2 2 0 0 1 2 2v14a2 2 0.*@button\.btn\.sm$/],
+  'M-ST13': [/^nhan \| Extra large$/],
+  'M-ST11': [/^nhan \| ~\/factory-agent\/devops\/jig\.json$/],
+  'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|Argo PROD signs in with the PROD session|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
+  // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu
+  'M-ST1': [/^nhan \| (Checked \d+ min ago|Could not reach the host \(DNS lookup failed\)\.|Last changed .* · remembered for .*|Reachable · \d+ ms|4 env profiles|.*khoalv.*)$/],
+  'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
+};
+const prd = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md'), 'utf8');
+const sec9 = prd.slice(prd.indexOf('## 9. Miễn trừ'), prd.indexOf('## 10.'));
+
+function diff(p, a) {
+  const out = [];
+  const ap = new Set(D.anatomy(p).map((r) => r.p)), aa = new Set(D.anatomy(a).map((r) => r.p));
+  for (const x of ap) if (!aa.has(x)) out.push(`chi_proto anatomy | ${x}`);
+  for (const x of aa) if (!ap.has(x)) out.push(`chi_app anatomy | ${x}`);
+  const lp = D.labels(p), la = D.labels(a);
+  for (const x of lp) if (isStatic(x, SRC_P) && !la.includes(x)) out.push(`nhan | ${x}`);
+  for (const x of la) if (isStatic(x, SRC_A) && !lp.includes(x)) out.push(`nhan | ${x}`);
+  const ip = D.iconsOf(p), ia = D.iconsOf(a);
+  for (const x of new Set(ip)) if (!ia.includes(x)) out.push(`icon | ${x}`);
+  for (const x of new Set(ia)) if (!ip.includes(x)) out.push(`icon | ${x}`);
+  return out;
+}
+const outside = (rows) => rows.filter((r) => !Object.values(MIEN).some((ps) => ps.some((re) => re.test(r.replace(/^chi_(proto|app) /, '')))));
+// Dữ liệu cầu giả cùng trạng thái với dữ liệu giả của prototype (EduAI, SIT PT UAT PREPROD; Argo NON-PROD hết hạn; thiếu aws, claude)
+const fxProto = (over = {}) => D.fx({ conn: { ...D.fx().conn, argo: { ...D.fx().conn.argo, np: { ...D.fx().conn.argo.np, exp: '2 h ago', last: 4 } } }, ...over });
+const protoState = async (tab, ws = 'eduai') => D.mountProto({ tab, ws });
+const jigState = async (tab, m = fxProto()) => D.mountJig(m, { hash: '#setup/' + tab });
+const CFM = { ma: 'w2', ten: 'CFM', mau: 2, du_an: ['classforme'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] };
+
+test('AC-308 mã miễn trừ dùng ở đây đều có trong §9 của PRD', () => {
+  for (const k of Object.keys(MIEN)) assert.ok(sec9.includes(`| ${k} |`), k);
+});
+
+for (const tab of ['general', 'workspaces', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
+  test(`AC-308 P1, P2, icon: tab ${tab} khớp prototype ngoài §9 (EduAI, không có PROD)`, async () => {
+    const p = await protoState(tab), a = await jigState(tab);
+    const rows = diff(p.root, a.root);
+    assert.deepEqual(outside(rows), [], `lệch ngoài §9 ở tab ${tab}`);
+  });
+}
+
+for (const tab of ['general', 'connections', 'security']) {
+  test(`AC-308 P1, P2: tab ${tab} khớp prototype ngoài §9 khi workspace có PROD (CFM)`, async () => {
+    const p = await protoState(tab, 'cfm');
+    const m = fxProto({ ws: { ...D.fx().ws, dang: CFM }, du_an: { ma: 'classforme', ten: 'classforme' } });
+    m.conn.argo.prod = { ...m.conn.argo.prod }; // Argo PROD chưa có địa chỉ như prototype
+    const a = await jigState(tab, m);
+    // M-ST5: phần PROD của thẻ tách hiện chip PROD (prototype không bao giờ hiện)
+    const rows = outside(diff(p.root, a.root)).filter((r) => !/^nhan \| PROD$/.test(r));
+    assert.deepEqual(rows, []);
+  });
+}
+
+// P2 tập giá trị của select: phép dò nhãn bỏ <option> (select đóng không có rect), nên so riêng ở đây (L1 «tập giá trị»)
+const opts = (r, sel) => [...r.querySelectorAll(sel + ' option')].map((o) => [o.getAttribute('value') ?? o.textContent.trim(), o.textContent.trim()]);
+test('AC-308 P2: tập giá trị của select khớp prototype (Remember, Idle time, PREPROD uses; Font: bốn font prototype đứng đầu theo FR-212)', async () => {
+  const [ps, as] = [await protoState('security'), await jigState('security')];
+  for (const k of ['security.remember', 'security.idleMin']) { assert.ok(opts(ps.root, `[data-k="${k}"]`).length >= 3, k); assert.deepEqual(opts(as.root, `[data-k="${k}"]`), opts(ps.root, `[data-k="${k}"]`), k); }
+  const [pg, ag] = [await protoState('general'), await jigState('general')];
+  assert.deepEqual(opts(ag.root, '[data-k="general.ep.preprod"]'), opts(pg.root, '[data-k="general.ep.preprod"]'));
+  const [pa, aa] = [await protoState('appearance'), await jigState('appearance')];
+  assert.deepEqual(opts(aa.root, '#st-tf').slice(0, 4).map((o) => o[1]), opts(pa.root, '#st-tf').map((o) => o[1]), 'FR-212: bốn font của prototype đứng đầu');
+  // Size (D-13): đúng tập của prototype 11, 12, 13, 14, 16 px (cỡ 1.22 ngoài tập chỉ thêm khi người dùng đang dùng nó)
+  assert.equal(opts(pa.root, '#st-ts').length, 5); assert.deepEqual(opts(aa.root, '#st-ts'), opts(pa.root, '#st-ts'));
+});
+
+test('AC-308 P4: có thay đổi chưa lưu (thanh lưu, chấm dirty, EDITED) khớp prototype', async () => {
+  const p = await protoState('general'), a = await jigState('general');
+  for (const r of [p.root, a.root]) { const i = r.querySelector('[data-k="general.name"]'); i.value = 'Someone'; D.fire(i, 'input'); }
+  await D.ngat();
+  assert.ok(!a.root.querySelector('[data-savebar]').hidden && !p.root.querySelector('[data-savebar]').hidden);
+  assert.deepEqual(outside(diff(p.root, a.root)), []);
+});
+
+test('AC-308 P4: Test ô endpoint ok và lỗi khớp prototype (✓ Reachable · N ms, ✗ câu lỗi)', async () => {
+  const p = await protoState('general');
+  const a = await D.mountJig(fxProto(), { hash: '#setup/general', routes: { 'POST /setup/ep/thu': (b) => (/invalid/.test(b.url) ? { ok: false, msg: 'Cannot find jenkins.invalid.com. Check the address, or your VPN.' } : { ok: true, ms: 142 }) } });
+  for (const r of [p.root, a.root]) {
+    const bad = r.querySelector('[data-ep="general.ep.jenkins.prod"] input'); bad.value = 'https://jenkins.invalid.com'; D.fire(bad, 'input');
+    D.click(r.querySelector('[data-ep="general.ep.jenkins.np"] [data-ep-test]')); D.click(r.querySelector('[data-ep="general.ep.jenkins.prod"] [data-ep-test]'));
+  }
+  await new Promise((r) => setTimeout(r, 1300)); await D.ngat();
+  for (const r of [p.root, a.root]) {
+    assert.ok(r.querySelector('[data-ep="general.ep.jenkins.np"] [data-ep-st]').classList.contains('ok'));
+    assert.ok(r.querySelector('[data-ep="general.ep.jenkins.prod"] [data-ep-st]').classList.contains('err'));
+  }
+  assert.deepEqual(outside(diff(p.root, a.root)), []);
+});
+
+test('AC-308 P4: Not set (ô Argo PROD trống ở General, phần PROD của thẻ Argo ở Connections) khớp prototype', async () => {
+  for (const tab of ['general', 'connections']) {
+    const p = await protoState(tab), a = await jigState(tab);
+    const pick = (r) => (tab === 'general' ? r.querySelector('[data-ep="general.ep.argo.prod"]') : r.querySelector('[data-u="argo:prod"]'));
+    assert.ok(/Not set/.test(pick(a.root).textContent) && /Not set/.test(pick(p.root).textContent), tab);
+    assert.deepEqual(outside(diff(pick(p.root), pick(a.root))), [], tab);
+  }
+});
+
+test('AC-308 P4: hộp token (Replace Jenkins NON-PROD token) khớp prototype: tiêu đề, ô, nút, anatomy', async () => {
+  const p = await protoState('connections'), a = await jigState('connections');
+  D.click(p.root.querySelector('[data-u="jenkins:np"] [data-token-edit]'));
+  D.click(a.root.querySelector('[data-u="jenkins:np"] [data-token-edit]'));
+  await D.ngat();
+  const mp = p.doc.body.querySelector('.backdrop .modal'), ma = a.doc.body.querySelector('.backdrop .modal');
+  assert.equal(ma.querySelector('.modal-head h2').textContent.trim(), mp.querySelector('.modal-head h2').textContent.trim());
+  assert.deepEqual([...ma.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || ''), [...mp.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || ''));
+  assert.deepEqual([...ma.querySelectorAll('.modal-foot .btn')].map((b) => b.textContent.trim()), ['Cancel', 'Save and test']);
+  assert.deepEqual(outside(diff(mp, ma)), []);
+});

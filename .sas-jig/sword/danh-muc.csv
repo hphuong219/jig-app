@@ -1,0 +1,10 @@
+ma,buoc,khi_nao,lenh,dau_ra,bat_buoc
+khai,Khai đơn vị,có việc mới hoặc lỗi mới,"thêm [[unit]] AC-n vào .shield/units.toml: title, scope, receipt_cmd, falsifier",AC-n trong units.toml đủ ba trường,co
+prd,Nối PRD,sau khai,"viết FR vào docs/prds/<prd>/prd.md rồi thêm fr = [""FR-n""] vào đơn vị, Authority gật",FR có mục trong PRD hoặc PRD nhắc mã,co
+do,Có phép đo thật,sau khai,"viết kiem(""AC-n"", …) trong tệp test mà receipt_cmd chạy",P-FIT-J-DO không báo AC-n,co
+xanh,Biên lai xanh,sau mọi lần sửa mã,chạy receipt_cmd của AC-n,exit 0,co
+check,Shield check khớp cây,sau xanh,make check && python3 .shield/core/shield.py check,.shield/pack/<vòng>/CHECK.json exit 0 và tree khớp cây làm việc,co
+e2e,Đo thật trên Mac,có tests/e2e_* nhắc AC-n (chạm SSH · tmux · WKWebView · app Swift),python3 .sas-jig/shield/mac.py e2e tests/e2e_<…>.sh,biên bản e2e exit 0 khớp mã hiện tại,khi-co
+commit,Commit,check khớp cây,"git commit, message mở bằng mã đơn vị, tối đa 30 tệp mã",commit nhắc AC-n và scope không còn tệp chưa commit,co
+giao,Cài lên Mac,sau commit khi cần dùng ngay,./deploy.sh · Cmd+Q và mở lại Jig · python3 .sas-jig/shield/mac.py giao,biên bản giao: app khớp nguồn và cầu được mở sau lần cài,nen
+ky,Người dùng chạy thật,sau giao,"python3 .sas-jig/sword/sj_dau.py ky AC-n --anh .shield/sas-jig/anh/<ảnh> --ghi ""đã bấm gì, thấy gì""","dòng trong .shield/sas-jig/ky.jsonl khớp mã hiện tại, tạo tác (--anh/--log) còn đúng sha và tạo sau lần giao",nen

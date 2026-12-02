@@ -1,0 +1,36 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_cai_dat.sh",
+ "sha_tep": "353b9924e2e4627a2bf0043f0bdb338a51b75a3d72eb8135fdad23ff4eaae5f7",
+ "ma_nguon": "8ae93e7615552584",
+ "exit": 1,
+ "hong": [
+  "HONG AC-76 het gio, tin nhan=0"
+ ],
+ "giay": 98.8,
+ "luc": "2026-11-25T03:23:54+0000",
+ "duoi": [
+  "--- dang nhap Argo tren WKWebView",
+  "HONG AC-76 het gio, tin nhan=0",
+  "--- tep trong HOME gia",
+  "Traceback (most recent call last):",
+  "  File \"/tmp/jigV-a3/src/tests/e2e_cai_dat_gia.py\", line 253, in <module>",
+  "    ThreadingHTTPServer((\"127.0.0.1\", 8398), Handler).serve_forever()",
+  "    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+  "  File \"/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py\", line 457, in __init__",
+  "    self.server_bind()",
+  "    ~~~~~~~~~~~~~~~~^^",
+  "  File \"/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/server.py\", line 148, in server_bind",
+  "    socketserver.TCPServer.server_bind(self)",
+  "    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^",
+  "  File \"/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py\", line 478, in server_bind",
+  "    self.socket.bind(self.server_address)",
+  "    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^",
+  "OSError: [Errno 48] Address already in use",
+  "DUNG: Error: page.waitForTimeout: Target page, context or browser has been closed",
+  "stat: /tmp/jig-cd.Iul5zp/h/Library/Application Support/Jig/devops/devops.env: stat: No such file or directory",
+  "stat: /tmp/jig-cd.Iul5zp/h/.aws/config: stat: No such file or directory",
+  "grep: /tmp/jig-cd.Iul5zp/h/Library/Application Support/Jig/devops/devops.env: No such file or directory",
+  "sed: /tmp/jig-cd.Iul5zp/h/.aws/config: No such file or directory"
+ ]
+}

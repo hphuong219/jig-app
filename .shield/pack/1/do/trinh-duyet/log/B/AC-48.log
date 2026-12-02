@@ -1,0 +1,18 @@
+ok   AC-48 điều kiện đo: có hai tab terminal ["@0","@2"]
+  trước khi nối lại: tab2 {"duong":"/tmp/td-b"} tab1 {"duong":"/tmp/td-a"}
+ok   AC-48 tab 1 đọc ra thư mục của tab 1 {"duong":"/tmp/td-a"}
+ok   AC-48 tab 2 đọc ra thư mục của tab 2 {"duong":"/tmp/td-b"}
+  shell của tab 1 trên Host: 36
+  nối lại: {"ok":true}
+  shell theo thứ tự mở: [["50","17","/tmp/td-b"],["93","8","/tmp/td-c"]]
+ok   AC-48 điều kiện đo: shell cũ của tab 1 đã mất, shell mới của tab 1 mở sau shell của tab 2 [["50","17","/tmp/td-b"],["93","8","/tmp/td-c"]]
+  shell trên Host:
+       50 Thu Nov 19 05:18:02 2026 pts/1    -bash
+       93 Thu Nov 19 05:18:11 2026 pts/0    /bin/bash -l
+    
+  sau khi tab 1 nối lại: tab1 {"duong":"/tmp/td-c"} tab2 {"duong":"/tmp/td-b"}
+ok   AC-48 sau khi tab 1 nối lại: tab 1 đọc ra thư mục của chính nó, không nhảy sang thư mục của tab 2 {"duong":"/tmp/td-c"}
+ok   AC-48 sau khi tab 1 nối lại: tab 2 vẫn đọc ra thư mục của tab 2 {"duong":"/tmp/td-b"}
+GIU
+thoat=0
+rc=0 giay=31 luc=2026-11-19T05:18:23Z

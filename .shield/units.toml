@@ -1,0 +1,2560 @@
+# units.toml — đơn vị có ID. Không có ID hoặc không có receipt_cmd thì gate không thấy.
+# overview.py chỉ đào Go/Postgres nên dân số dự án này khai tay. Thêm đơn vị khi thêm bề mặt mới.
+
+[[unit]]
+id = "AC-1"
+type = "AC"
+round_born = 1
+title = "Telex thay chữ bằng insertReplacementText ra đúng dòng terminal"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-1 ' tests/terminal_ime.test.cjs"
+falsifier = "gõ vieetj qua nhánh thay chữ mà terminal thiếu ệt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-2"
+type = "AC"
+round_born = 1
+title = "insertText tới terminal đúng một lần"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-2 ' tests/terminal_ime.test.cjs"
+falsifier = "gõ một chữ thường mà terminal nhận hai lần"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-3"
+type = "AC"
+round_born = 1
+title = "Phím 229 không tới xterm"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-3 ' tests/terminal_ime.test.cjs"
+falsifier = "xterm gửi lại cả ô nhập khi độ dài không đổi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-4"
+type = "AC"
+round_born = 1
+title = "Phím điều khiển xoá ngữ cảnh ô nhập, phím bổ trợ thì không"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-4 ' tests/terminal_ime.test.cjs"
+falsifier = "sau Backspace Telex sửa theo chữ đã xoá"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-5"
+type = "AC"
+round_born = 1
+title = "Focus khung terminal chuyển xuống ô nhập"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-5 ' tests/terminal_ime.test.cjs"
+falsifier = "bấm host xong gõ mà terminal không nhận byte nào"
+needs = ["machine"]
+
+[[unit]]
+id = "AD-1"
+type = "AD"
+round_born = 1
+title = "Cầu và mọi ttyd chỉ nghe loopback"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/bat_bien.py AD-1"
+falsifier = "lsof -iTCP -sTCP:LISTEN có cổng cầu ở địa chỉ khác 127.0.0.1"
+needs = ["machine"]
+
+[[unit]]
+id = "AD-2"
+type = "AD"
+round_born = 1
+title = "App nạp script bộ gõ vào mọi frame và bản dựng có chép tệp"
+scope = ["app/main.swift", "build-app.sh"]
+receipt_cmd = "python3 tests/bat_bien.py AD-2"
+falsifier = "Contents/Resources thiếu terminal_ime.js"
+needs = ["machine"]
+
+[[unit]]
+id = "AD-3"
+type = "AD"
+round_born = 1
+title = "Bản phát hành không có móc test"
+scope = ["app/main.swift"]
+receipt_cmd = "python3 tests/bat_bien.py AD-3"
+falsifier = "strings trên binary phát hành có CFM_KIEM_JS"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-6"
+type = "AC"
+round_born = 1
+title = "Bấm đúp không vượt được bước xác nhận"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-6 ' tests/ssh_trang.test.cjs"
+falsifier = "bấm hai lần cách dưới 600 ms mà thao tác chạy"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-7"
+type = "AC"
+round_born = 1
+title = "Host bấm sau cùng là Host được chọn"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-7 ' tests/ssh_trang.test.cjs"
+falsifier = "bấm B rồi A, phản hồi của B về thì app nhảy sang B"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-9"
+type = "AC"
+round_born = 1
+title = "Không báo xung đột với chính bản đã ghi"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-9"
+falsifier = "ghi xong mất phản hồi, lần lưu sau báo xung đột"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-10"
+type = "AC"
+round_born = 1
+title = "Tệp bị xoá báo đúng lý do và cứu được chữ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-10"
+falsifier = "tệp bị xoá mà báo thiếu quyền, hoặc tạo lại ghi đè tệp đã có"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-11"
+type = "AC"
+round_born = 1
+title = "Terminal ghi dấu đứt khi mất kết nối"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-11 && node --test --test-name-pattern='^AC-11 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "lệnh terminal không có ServerAlive hoặc dấu đứt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-12"
+type = "AC"
+round_born = 1
+title = "Xung đột cho xem khác biệt"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-12 ' tests/ssh_trang.test.cjs && node --test --test-name-pattern='^AC-12 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "không chỉ ra dòng của Host và dòng đang sửa"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-17"
+type = "AC"
+round_born = 1
+title = "Lỗi không hiện chuỗi thô của ssh hoặc sh"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-17"
+falsifier = "có client_loop hoặc /bin/sh trong câu báo, hoặc mốc nội bộ bị đổi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-18"
+type = "AC"
+round_born = 1
+title = "Tín hiệu đứt ssh không cắt ngang lúc chép tệp"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-18"
+falsifier = "HUP lúc chép làm tệp cụt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-19"
+type = "AC"
+round_born = 1
+title = "Hai tên Host cùng máy không dùng chung kết nối"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-19"
+falsifier = "ControlPath theo đích thay vì theo tên Host"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-20"
+type = "AC"
+round_born = 1
+title = "Phím của app bắt được ở mọi frame, kể cả chuỗi Cmd+K Cmd+S"
+scope = ["app/phim.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-20 ' tests/phim.test.cjs"
+falsifier = "Cmd+Shift+P ở terminal không tới Khung"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-21"
+type = "AC"
+round_born = 1
+title = "Phím của máy xa không bị app giữ"
+scope = ["app/phim.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-21 ' tests/phim.test.cjs"
+falsifier = "Ctrl+C hoặc Ctrl+G ở terminal bị app nuốt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-23"
+type = "AC"
+round_born = 1
+title = "Giữ Shift gõ chữ qua bộ gõ: chữ đầu vẫn tới terminal, đúng một lần"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-23 ' tests/terminal_ime.test.cjs"
+falsifier = "giữ Shift gõ a mà terminal không nhận gì, hoặc nhận hai lần"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-38"
+type = "AC"
+round_born = 1
+title = "Chữ tạm của Telex ra terminal ngay từng chữ, đúng một lần, huỷ thì xoá sạch"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-38 ' tests/terminal_ime.test.cjs"
+falsifier = "Shift+chữ mà terminal không hiện gì tới khi hết từ, hoặc bấm Cmd giữa từ thì cả từ gửi hai lần"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-24"
+type = "AC"
+round_born = 1
+title = "Mở nhanh tệp: danh sách có trần, hết giờ thì báo và giữ phần đã có"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-24"
+falsifier = "danh sách bị cắt hoặc hết giờ mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-25"
+type = "AC"
+round_born = 1
+title = "Tìm trên Host dừng khi xong, khi hết giờ và khi huỷ, không để lại tiến trình"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-25"
+falsifier = "huỷ tìm mà lệnh trên Host chạy tiếp"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-27"
+type = "AC"
+round_born = 1
+title = "Tab terminal: tối đa 6, đóng một tab không kéo tab khác, mỗi tab một dấu đứt"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-27"
+falsifier = "đóng tab đầu làm các tab còn lại chết"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-28"
+type = "AC"
+round_born = 1
+title = "Đọc thư mục của tab terminal không gõ gì vào terminal, không ghi gì lên Host"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-28"
+falsifier = "lệnh đọc thư mục ghi tệp lên Host hoặc gõ vào shell của người dùng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-29"
+type = "AC"
+round_born = 1
+title = "Đổi mốc tự tắt chỉ áp dụng cho Phiên đang chạy"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-29"
+falsifier = "đổi mốc một Phiên làm đổi mặc định của Phiên mở sau"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-30"
+type = "AC"
+round_born = 1
+title = "Dán đường dẫn tệp vào ô đường dẫn thì mở tệp"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-30"
+falsifier = "dán đường dẫn tệp mà báo không có thư mục"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-26"
+type = "AC"
+round_born = 1
+title = "Lấy đường dẫn tệp bằng chuột phải và Option+Cmd+C"
+scope = ["shell.html", "app/phim.js", "app/main.swift"]
+receipt_cmd = "node --test --test-name-pattern='cmd\\+alt\\+c' tests/phim.test.cjs"
+falsifier = "Option+Cmd+C không tới Khung"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-31"
+type = "AC"
+round_born = 1
+title = "Tab tệp đang chọn luôn nằm trong tầm nhìn"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-31 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "mở nhiều tab tràn mà tab đang chọn bị che"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-32"
+type = "AC"
+round_born = 1
+title = "Giao diện toàn tiếng Anh"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "app/main.swift"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-32"
+falsifier = "một trang còn nhãn tiếng Việt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-33"
+type = "AC"
+round_born = 1
+title = "Cuộn terminal một dòng mỗi nhịp, thanh cuộn mảnh và chỉ hiện khi rê chuột"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "app/terminal_ime.js"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-33 && node --test --test-name-pattern='^AC-33 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "tmux lại nhảy nhiều dòng mỗi nhịp, hoặc trang nào đó trở về thanh cuộn mặc định"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-34"
+type = "AC"
+round_born = 1
+title = "Xem trước tệp HTML mặc định không chạy script và không tải gì từ ngoài"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-34 && node --test --test-name-pattern='^AC-34 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "script trong tệp HTML chạy được, hoặc tệp gọi được ra ngoài"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-35"
+type = "AC"
+round_born = 1
+title = "Chạy JS trong xem trước HTML do người dùng bật, script không với tới Jig, cầu hay mạng"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-35 && node --test --test-name-pattern='^AC-35 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "script trong tệp gọi được cầu, gửi được phím hay lệnh vào Jig, hoặc ra được mạng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-36"
+type = "AC"
+round_born = 1
+title = "Xem trước HTML đọc cả tệp lớn, nhúng JS, CSS, ảnh, font trỏ từ trang, cả ảnh trong chuỗi JS, chỉ đọc đúng các đuôi đó trên Host"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-36 && node --test --test-name-pattern='^AC-36 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "tệp HTML lấy được tệp khác đuôi đã cho, hoặc trang có JS và CSS riêng vẫn trống, hoặc ảnh do JS tạo từ đường dẫn tương đối bị vỡ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-37"
+type = "AC"
+round_born = 1
+title = "Cập nhật từ tệp .jigupdate nhận tay: đúng chữ ký thì cài và tự mở lại, sai thì giữ nguyên, không tự gọi mạng"
+scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh"]
+receipt_cmd = "python3 tests/bat_bien.py AC-37"
+falsifier = "gói sai chữ ký được cài, hoặc app tự gọi mạng tìm bản mới, hoặc khoá riêng nằm trong repo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-50"
+type = "AC"
+round_born = 1
+title = "Bấm lại Host đang chọn rồi gõ ngay, chữ tới terminal của Host đó"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-50 ' tests/ssh_trang.test.cjs"
+falsifier = "bấm lại Host đang chọn thì lần có lần không, chữ gõ sau đó mất vì iframe đang là activeElement nên focus() không làm gì"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-51"
+type = "AC"
+round_born = 1
+title = "Chữ gõ ngay sau khi bấm Host tới đúng Host đó, đủ từ ký tự đầu, không rơi vào Host cũ hay Host mở ngầm"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "app/phim.js"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-51 && node --test --test-name-pattern='^AC-51 ' tests/ssh_trang.test.cjs tests/phim.test.cjs"
+falsifier = "bấm Host rồi gõ ngay thì mất ký tự đầu, hoặc terminal mở ngầm giành phím của Host đang hiện, hoặc đổi ý sang Host khác mà chữ đã gõ vẫn chạy"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-52"
+type = "AC"
+round_born = 1
+title = "Hai tên Host khác nhau không bao giờ chung Phiên tmux, Phiên mở từ bản cũ vẫn nối lại đúng Host"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-52"
+falsifier = "a.b và a-b rơi vào cùng terminal, hoặc sau cập nhật Phiên cũ của a.b mất, hoặc a-b nhận nhầm Phiên cũ của a.b"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-47"
+type = "AC"
+round_born = 1
+title = "Cmd+S từ terminal lưu Tab tệp đang mở, trong Tab tệp vẫn do trình soạn lưu"
+scope = ["app/phim.js", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-47 ' tests/phim.test.cjs"
+falsifier = "con trỏ ở terminal, Tab tệp chưa lưu, bấm Cmd+S mà tệp trên Host không đổi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-48"
+type = "AC"
+round_born = 1
+title = "Đọc thư mục của tab terminal theo lúc ssh của tab đó mở, không theo số tab, nên đúng cả sau khi một tab nối lại"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-48"
+falsifier = "một tab Reconnect xong, Reveal nhảy sang thư mục của tab khác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-49"
+type = "AC"
+round_born = 1
+title = "Mốc tự tắt nằm trong tmux server: tới mốc thì Phiên tắt dù Jig và cầu đã thoát, lúc chờ không có tiến trình, mở lại không cộng mốc"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-49"
+falsifier = "cầu chết rồi Phiên sống quá mốc, hoặc bộ hẹn để lại tiến trình, hoặc hiện chữ lên pane, hoặc mở lại app làm mốc tính lại từ đầu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-39"
+type = "AC"
+round_born = 1
+title = "Tạo tệp, tạo thư mục trên Host không ghi đè tên đã có, lỗi quyền báo câu dễ đọc"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-39"
+falsifier = "tạo trùng tên làm mất nội dung tệp có sẵn, hoặc chui xuyên qua symlink gãy"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-40"
+type = "AC"
+round_born = 1
+title = "Đổi tên không ghi đè trên cả GNU và BSD, Tab tệp đi theo tên mới mà không mất chữ đang sửa"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-40"
+falsifier = "mv đè tệp có sẵn hoặc chui vào thư mục trùng tên, hoặc Cmd+S sau khi đổi tên ghi về tên cũ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-41"
+type = "AC"
+round_born = 1
+title = "Xoá phải xác nhận theo FR-21, chỉ xoá đúng thứ đã xác nhận, từ chối gốc, thư mục nhà và đường rỗng"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-41"
+falsifier = "bấm đúp hoặc Enter trong 600 ms xoá được, cầu xoá khi không có mã, hoặc xoá được / hay thư mục nhà"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-42"
+type = "AC"
+round_born = 1
+title = "Tên có dấu cách, gạch đầu, chữ Việt, dấu nháy, xuống dòng chạy đúng và không chèn được lệnh"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-42"
+falsifier = "tên trên Host chạy được lệnh, hoặc tên có xuống dòng khiến thao tác rơi vào nhầm tệp"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-43"
+type = "AC"
+round_born = 1
+title = "Cây tệp mở và gập tại chỗ, tải lười từng cấp, phím trái phải như VS Code"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-43 ' tests/cay.test.cjs"
+falsifier = "mở một thư mục đọc cả cây, đổi thư mục gốc, hoặc phím trái phải không chạy trên WebKit"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-44"
+type = "AC"
+round_born = 1
+title = "Làm mới giữ trạng thái mở; Copy Path, tải về, tải lên ở cấp sâu đúng đường dẫn đầy đủ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-44 ' tests/cay.test.cjs"
+falsifier = "làm mới gập mất cây, hoặc hàng ở cấp sâu lấy đường dẫn của gốc"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-45"
+type = "AC"
+round_born = 1
+title = "Cmd+P và Cmd+Shift+F tìm trong gốc của cây, cả cây không vượt SSH_TOI_DA_TEP hàng"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_cay.py AC-45"
+falsifier = "mở thư mục con làm hẹp phạm vi tìm, hoặc cây vẽ quá trần mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-46"
+type = "AC"
+round_born = 1
+title = "Kéo tệp từ Finder thả vào Cây tệp tải lên đúng thư mục dưới con trỏ, qua luồng có tiến độ và huỷ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-46 ' tests/cay.test.cjs"
+falsifier = "thả lên thư mục mà tệp vào gốc, hoặc thư mục kéo vào bị gửi đi như tệp rỗng"
+
+[[unit]]
+id = "AC-56"
+type = "AC"
+round_born = 1
+title = "Token và component là một nguồn cho mọi trang: không có màu rời, đủ tương phản ở hai theme, gói app có đủ tệp"
+scope = ["ui/token.css", "ui/thanh-phan.css", "ui/trang.css", "ui/mau.html", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "build-app.sh"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-56"
+falsifier = "trang tự khai màu ngoài token, hoặc class j-* không có định nghĩa, hoặc chữ dưới mức tương phản, hoặc app dựng ra thiếu CSS"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-57"
+type = "AC"
+round_born = 1
+title = "Khung gọn theo FR-2: thanh icon, tab terminal chung thanh, thanh công cụ tệp rút gọn mà không mất đường dùng, Disconnect không nổi, Panel thu lại không đẩy terminal khỏi khung"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "app/phim.js"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-57"
+falsifier = "một thao tác của thanh công cụ cũ không còn đường tới, hoặc Get from Host từ Bảng lệnh bỏ chữ không hỏi, hoặc terminal không tăng dòng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-58"
+type = "AC"
+round_born = 1
+title = "Terminal theo theme của app, đổi theme hệ thống thì đổi theo và không mất Phiên, xterm không chừa cột cho thanh cuộn"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "ui/token.css"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-58"
+falsifier = "theme sáng mà terminal vẫn tối, hoặc đổi theme làm mất Phiên, hoặc mất cột bên phải"
+
+[[unit]]
+id = "AC-53"
+type = "AC"
+round_born = 1
+title = "Script trong xem trước HTML không giành được phím của khung khác, kể cả trang đang ẩn: Run JS tắt, phím về đúng chỗ, chỉ rơi tối đa một phím"
+scope = ["app/main.swift", "app/phim.js", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-53 ' tests/phim.test.cjs && python3 tests/ssh_luu.py AC-53 && node --test --test-name-pattern='^AC-53 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "trang đã được bấm gọi focus() mà phím gõ ở terminal, trình soạn hay Fetch Secrets vào trang, hoặc người dùng bấm vào trang hiền lành mà Run JS bị tắt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-54"
+type = "AC"
+round_born = 1
+title = "Xem trước HTML không nhúng tệp qua symlink ra ngoài cây thư mục của trang, chỉ đọc tệp thường đúng đuôi"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-54"
+falsifier = "symlink khoa.css trỏ tới khoá, hoặc env.css trỏ tới .env cùng thư mục, được nhúng vào xem trước"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-55"
+type = "AC"
+round_born = 1
+title = "Trên WKWebView, xem trước HTML không tạo được request tới cầu hay dải ttyd, không ra mạng qua WebRTC hay preconnect"
+scope = ["app/main.swift"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-55"
+falsifier = "location.href hoặc meta refresh tới được cầu hay dải ttyd, hoặc bẫy nhận udp, tcp từ WebRTC, preconnect"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-59"
+type = "AC"
+round_born = 1
+title = "Giữ Option rồi bấm trong terminal không gửi phím mũi tên vào shell, Option+kéo vẫn chọn chữ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-59"
+falsifier = "Option+click ở dòng khác làm shell nhảy sang lệnh cũ trong lịch sử"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-60"
+type = "AC"
+round_born = 1
+title = "Máy mới dùng thư mục của app và skill đóng trong app, máy có folder cũ giữ nguyên, bản dựng chỉ chép mã skill"
+scope = ["jig_cfg.py", "build-app.sh", "phat-hanh.sh"]
+receipt_cmd = "python3 tests/cai_dat.py AC-60"
+falsifier = "Jig mở trên Mac mới mà Jenkins, Secret đứt vì thiếu ~/Documents/devops-tool-skill, hoặc bản dựng mang theo devops.env"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-61"
+type = "AC"
+round_born = 1
+title = "Máy mới không gặp hướng dẫn tiếng Việt cho agent, profile rác, lệnh trỏ tới thư mục không có"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.py", "argo_token.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-61"
+falsifier = "danh sách profile hiện dòng ===== hoặc app bảo chạy python3 ~/cfm-devops-console"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-62"
+type = "AC"
+round_born = 1
+title = "Lưu token trong app thay đúng một dòng, siết 600, value không ra phản hồi và nhật ký"
+scope = ["cai_dat.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-62"
+falsifier = "value token xuất hiện ở /cai-dat/trang-thai, nhật ký, hoặc tệp còn 644"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-63"
+type = "AC"
+round_born = 1
+title = "Đặt mã xác nhận trong app, đổi mã phải qua mã cũ và cùng khoá sai 5 lần"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-63"
+falsifier = "đổi được mã mà không biết mã cũ, hoặc thử sai không bị khoá"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-64"
+type = "AC"
+round_born = 1
+title = "~/.aws/config chỉ nối thêm, profile chỉ từ account và role AWS trả về"
+scope = ["cai_dat.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-64"
+falsifier = "tệp cũ của người dùng bị viết lại, hoặc thêm được account không có trong danh sách SSO"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-65"
+type = "AC"
+round_born = 1
+title = "Dán token Argo phải được Argo xác nhận mới lưu, không có Chrome thì dùng trình duyệt mặc định"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "argo_sso.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-65"
+falsifier = "lưu token hết hạn hoặc bị Argo từ chối"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-66"
+type = "AC"
+round_born = 1
+title = "Setup là một màn của app, Jenkins và Secret báo phần còn thiếu"
+scope = ["shell.html", "cai_dat.html", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-66"
+falsifier = "người mới vào Jenkins chỉ thấy lỗi, không biết phải làm gì"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-67"
+type = "AC"
+round_born = 1
+title = "Project là dữ liệu, ClassForMe giữ đúng đường cũ, đổi project dọn kế hoạch, đang chạy thì không đổi được"
+scope = ["du_an.py", "jenkins_cfm.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-67"
+falsifier = "trigger chạy vào job của project cũ sau khi đổi, hoặc job CFM đổi đường"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-68"
+type = "AC"
+round_born = 1
+title = "Dò từ link GitLab chỉ đề xuất kèm bằng chứng, đường job lấy từ cầu, AWS phải có profile đã chứng minh"
+scope = ["jenkins_cfm.py", "argo_token.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-68"
+falsifier = "lưu được repo không có job, nhận đường job từ trang, hoặc đếm key bằng profile chưa qua locate"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-69"
+type = "AC"
+round_born = 1
+title = "Duyệt build env cao hơn SIT tại trang Status: từng build, đúng mã, gate còn đạt lúc POST"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "jenkins_cfm.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-69"
+falsifier = "Approve được build SIT, build gate không đạt, build của project khác, hoặc POST khi sai mã"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-70"
+type = "AC"
+round_born = 1
+title = "Pick repo sau lượt quét cho project đang dùng, kể cả ClassForMe, repo mới không vào Compare with code"
+scope = ["du_an.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html"]
+receipt_cmd = "python3 tests/cai_dat.py AC-70"
+falsifier = "repo đã có bị đổi đường job, lựa chọn mất sau khi mở lại, hoặc kiem_env.py lỗi vì repo mới"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-71"
+type = "AC"
+round_born = 1
+title = "Đổi project ngay ở tab Jenkins và Secrets, các tab khác đi theo, đang chạy việc thì từ chối"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-71"
+falsifier = "đổi được khi đang chạy việc, tab khác vẫn hiện project cũ, hoặc kế hoạch của project cũ còn dùng được"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-72"
+type = "AC"
+round_born = 1
+title = "Danh sách MR đang mở của cả nhóm GitLab của project, gồm repo không có job Jenkins, nguồn đọc lỗi được nêu riêng"
+scope = ["jenkins_cfm.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-72"
+falsifier = "sót MR của repo không có job, nguồn lỗi bị coi là không có MR, hoặc link lạ từ phản hồi thành link bấm được"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-73"
+type = "AC"
+round_born = 1
+title = "Approve từng MR bằng mã xác nhận, đúng commit đã xem, chỉ approve"
+scope = ["jenkins_cfm.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-73"
+falsifier = "approve được khi sai mã, MR có commit mới, MR nháp, GitLab từ chối, hoặc Jig gửi lệnh ghi khác approve"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-74"
+type = "AC"
+round_born = 1
+title = "Tab Argo chỉ đọc theo project: health, sync, tag đang chạy theo repo và env"
+scope = ["argo_token.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-74"
+falsifier = "Jig gửi lệnh khác GET tới Argo, lẫn app của project khác khi app đúng project có mặt, hoặc chưa đăng nhập mà trang trống không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-75"
+type = "AC"
+round_born = 1
+title = "Duyệt nhiều build và MR: tick từng mục, gõ mã một lần, mỗi mục kiểm riêng"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-75"
+falsifier = "mục không tick vẫn được duyệt, mục trượt gate hoặc đổi commit vẫn gửi đi, sai mã vẫn gửi, hoặc có Reject hàng loạt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-76"
+type = "AC"
+round_born = 1
+title = "Đăng nhập Argo qua /auth/login của Argo trong cửa sổ của Jig, không cần địa chỉ callback riêng"
+scope = ["app/main.swift", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html"]
+receipt_cmd = "python3 tests/cai_dat.py AC-76"
+falsifier = "vẫn đòi localhost:8085, token đi qua JS của trang, cookie chia mảnh ghép sai, hoặc tab Argo vẫn báo chưa đăng nhập sau khi lưu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-77"
+type = "AC"
+round_born = 1
+title = "Mở terminal tại thư mục từ Cây tệp"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-77"
+falsifier = "tên thư mục lạ chạy được lệnh ở Mac hoặc đến Host sai, hoặc đường sai vẫn tới tmux"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-78"
+type = "AC"
+round_born = 1
+title = "Cmd+Shift+R tìm thư mục theo tên và mở tại chỗ trong Cây tệp"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "app/phim.js"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-78"
+falsifier = "phím rơi xuống terminal, kết quả có dấu chấm gốc hoặc có tệp, hoặc tìm thư mục làm đổi gốc của cây"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-79"
+type = "AC"
+round_born = 1
+title = "Reveal in Files theo chỗ đang đứng: tệp đang xem hoặc thư mục của terminal"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern=AC-79 tests/ssh_trang.test.cjs"
+falsifier = "đang xem tệp mà cây nhảy tới thư mục của terminal, hoặc con trỏ ở terminal mà cây nhảy tới tệp"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-80"
+type = "AC"
+round_born = 1
+title = "Đăng nhập Argo bằng hồ sơ Chrome máy đang chọn, không mở hồ sơ mới"
+scope = ["app/main.swift"]
+receipt_cmd = "python3 tests/cai_dat.py AC-80"
+falsifier = "mở hồ sơ hay cửa sổ riêng khi máy có Chrome, đọc cookie khác argocd.token, đọc hồ sơ khác hồ sơ đang chọn, chép cookie ra đĩa, hoặc xin Keychain trước khi thấy hàng cần đọc"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-81"
+type = "AC"
+round_born = 1
+title = "Ports: local hoặc remote forward theo số cổng, đi nhờ kết nối chính của Phiên, chỉ nghe loopback"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "app/main.swift"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-81"
+falsifier = "tunnel nghe ngoài loopback, mở thêm kết nối ssh, đầu vào lạ tới được ssh, tunnel sống tiếp sau khi Phiên tắt hoặc app thoát, hoặc tunnel đã mất vẫn báo đang mở"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-82"
+type = "AC"
+round_born = 1
+title = "Đặt lại mã xác nhận khi quên, qua Touch ID hoặc mật khẩu máy"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html", "app/main.swift"]
+receipt_cmd = "python3 tests/cai_dat.py AC-82"
+falsifier = "trang của cầu tự đặt lại được không qua app, đặt lại không qua xác thực của macOS, hoặc khoá sai và kế hoạch chờ mã còn sau khi đặt lại"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-83"
+type = "AC"
+round_born = 1
+title = "Reconnect mở lại mỗi tab terminal ở thư mục đã làm việc"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-83"
+falsifier = "tab mở lại ở home dù đã ghi được thư mục, hai tab tráo thư mục cho nhau, hoặc Jig mở kết nối ssh mới khi đang đứt chỉ để đọc thư mục"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-84"
+type = "AC"
+round_born = 1
+title = "Shift+Enter trong terminal xuống dòng, không gửi lệnh"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern=AC-84 tests/terminal_ime.test.cjs"
+falsifier = "Shift+Enter vẫn gửi Enter trần, hoặc Enter thường và phím đang ghép chữ đổi hành vi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-85"
+type = "AC"
+round_born = 1
+title = "Cmd+C trong terminal chép chữ vừa kéo chọn"
+scope = ["app/phim.js", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-85"
+falsifier = "kéo chọn rồi Cmd+C không chép, chép chữ chọn từ lâu, Cmd+C ở trình soạn hay ô nhập bị app giữ, hoặc chữ chép bị ghi vào nhật ký"
+needs = ["machine"]
+
+
+[[unit]]
+id = "AC-86"
+type = "AC"
+round_born = 1
+title = "Bản xuất cho trang DevOps tắt mặc định, bật trong Setup cho đúng Project đã chọn"
+scope = ["devops_xuat.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html"]
+receipt_cmd = "python3 tests/cai_dat.py AC-86"
+falsifier = "máy mới Fetch hoặc lưu mà tạo ~/cfm-bmv hay ghi tệp cho trang LAN, bản xuất có Project chưa chọn hoặc value secret, hoặc tắt rồi tệp cũ vẫn nằm trên trang"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-87"
+type = "AC"
+round_born = 1
+title = "Dữ liệu chỉ của Project đang chọn; lỗi không đệm; đăng nhập Argo xong đọc mới"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-87"
+falsifier = "kết quả đọc của Project cũ hiện ở Project mới, lỗi đọc còn hiện sau Refresh, hoặc tab Argo báo chưa đăng nhập ngay sau khi vừa đăng nhập"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-88"
+type = "AC"
+round_born = 1
+title = "Không đọc được thì nói không đọc được, không hiện 0 hay rỗng"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "argo_token.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-88"
+falsifier = "đọc Jenkins lỗi mà thẻ chờ duyệt ẩn hoặc đếm 0, env Argo chưa đọc hiện như không có app, ô khớp nhiều app theo tên mà không ghi rõ, app bị ẩn chỉ vì tên không chứa tag, hoặc tag lấy từ ảnh không khớp repo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-89"
+type = "AC"
+round_born = 1
+title = "Thông báo nói đúng nguyên nhân; lệnh ghi hết giờ là Không rõ kết quả"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "jenkins_cfm.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-89"
+falsifier = "token hết hạn báo build hết chờ, gate không chạy được báo Gate not passed, lệnh ghi hết giờ báo như chưa làm hoặc tự gửi lại, hoặc traceback hiện lên giao diện"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-90"
+type = "AC"
+round_born = 1
+title = "Tab History có Nhật ký thao tác của mọi Đường ghi, lọc và xuất được"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-90"
+falsifier = "một Đường ghi không để lại dòng, dòng thiếu Project, đối tượng, tag hoặc kết quả, nhật ký chứa value secret hay token, có đường sửa hoặc xoá dòng, hoặc dòng của bản cũ biến mất"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-91"
+type = "AC"
+round_born = 1
+title = "Hỏi trước khi đổi Project làm mất việc dở; Remove nói rõ phần xoá và phần giữ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html"]
+receipt_cmd = "python3 tests/cai_dat.py AC-91"
+falsifier = "đổi Project mất chữ đang điền mà không hỏi, kết quả quét của Project này ghi vào Project khác, hoặc Remove chạy ngay không xác nhận"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-92"
+type = "AC"
+round_born = 1
+title = "Mọi lời gọi Jenkins và GitLab dùng đúng repo của Project đang chọn"
+scope = ["jenkins_cfm.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-92"
+falsifier = "hai Project có repo cùng tên mà Trigger, gate hay tag đi nhầm Project, hoặc còn đường quét Jenkins hay tìm GitLab theo tên rồi lấy kết quả đầu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-93"
+type = "AC"
+round_born = 1
+title = "Mở lại không gian lần trước: tab đúng thư mục, tệp, cây, tunnel"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-93 && node --test --test-name-pattern='^AC-93 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "mở lại mà tab ở sai thư mục hoặc thiếu tab, Jig tự kết nối khi người dùng chưa bấm Reopen, Host người dùng tự ngắt vẫn được hỏi mở lại, hoặc tệp không gian chứa nội dung tệp; mở lại ở đường pty mà tab đầu không là tab đang chọn của phiên gốc khi đã có phiên xem nhóm (select-window -t @id trần, lỗi 1.14.0); đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_khong_gian.sh có dòng HONG (chạy cả cờ pty và ttyd)"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-94"
+type = "AC"
+round_born = 1
+title = "Tunnel lưu sẵn tự mở mỗi lần Host kết nối"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-94 && node --test --test-name-pattern='^AC-94 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "tunnel đã lưu không tự mở sau khi kết nối, mở hai lần, nghe ngoài 127.0.0.1, dòng sửa tay sai vẫn được chạy, hoặc mở không được mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-95"
+type = "AC"
+round_born = 1
+title = "Lệnh lưu sẵn của từng Host, chèn vào terminal mà không chạy"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-95 && node --test --test-name-pattern='^AC-95 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "Insert tự chạy lệnh, lệnh có xuống dòng được lưu, nội dung lệnh vào nhật ký, hoặc lệnh của Host này hiện ở Host khác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-96"
+type = "AC"
+round_born = 1
+title = "Bảng Ports thấy cổng đang nghe trên Host, forward bằng một lần bấm, cổng Mac bận thì gợi ý cổng trống"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-96 && node --test --test-name-pattern='^AC-96 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "cổng đang nghe không hiện, cổng 22 hay cổng của remote forward hiện ra, lệnh dò ghi gì lên Host, gợi ý cổng Mac đang bận hay trùng nhau, hoặc Host không trả lời mà bảng im lặng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-97"
+type = "AC"
+round_born = 1
+title = "Secrets tìm được repo: bảng Fetch, Compare with code, Push to AWS và Fill secrets"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 -c \"import devops_cau as C; t=C.PAGE_SM; assert all(i in t for i in ('id=\\\"bang-tim\\\"','id=\\\"dc-tim\\\"','id=\\\"dy-tim\\\"','Search repos or fields','Hidden rows keep their tick')); print('ok AC-97')\""
+falsifier = "gõ tên repo mà dòng không khớp vẫn hiện, dòng ẩn bị bỏ tick, Enter trong ô tìm gửi Fetch hay Push, hoặc Fill secrets không tìm được theo tên repo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-98"
+type = "AC"
+round_born = 1
+title = "Theo dõi build vừa trigger, xem vì sao build hỏng, thông báo Mac khi build xong"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "app/main.swift"]
+receipt_cmd = "python3 tests/cai_dat.py AC-98"
+falsifier = "build của project khác xem được, build hỏng không nói stage hay không có dòng lỗi, đọc log lỗi mà im lặng, một build báo hai lần, hoặc tắt thông báo mà vẫn báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-99"
+type = "AC"
+round_born = 1
+title = "Skill đọc trạng thái và stage của một build, chỉ đọc"
+scope = ["jenkins_cfm.py"]
+receipt_cmd = "python3 tests/cai_dat.py AC-99"
+falsifier = "Jenkins không có Stage View thì lệnh lỗi, stage rác làm hỏng kết quả, hoặc lỗi đọc không in JIG_LOI"
+needs = ["machine"]
+
+# AC-100 (Công cụ Health) gỡ ngày 16/11/2026 theo yêu cầu: tập trung cho SSH. Mã AC-100 không dùng lại.
+
+[[unit]]
+id = "AC-101"
+type = "AC"
+round_born = 1
+title = "Công cụ API: request lưu sẵn theo env, biến và secret không ra trang, request ghi lên env cao phải gõ tên env"
+scope = ["goi_api.py", "trang_api.html", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-101"
+falsifier = "request đi sang host khác env, giá trị secret quay về trang, thiếu biến vẫn gửi, POST lên UAT không cần gõ tên, prod không cần mã, hoặc mật khẩu Keycloak quay về trang"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-102"
+type = "AC"
+round_born = 1
+title = "API nhập collection và environment của Postman, mỗi request chạy được một luồng: lưu giá trị từ phản hồi cho request sau, kiểm phản hồi"
+scope = ["goi_api.py", "trang_api.html", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-102"
+falsifier = "nhập mất thư mục hay thứ tự, script Postman bị chạy, token của request trước không tới request sau, kiểm sai mà luồng vẫn chạy tiếp, luồng có request ghi lên UAT không hỏi tên env, hoặc giá trị đã lưu quay về trang"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-103"
+type = "AC"
+round_born = 1
+title = "Bộ collection CFM đóng gói cùng Jig: query đọc của bff-portal và bff-marketplace, mỗi request chạy riêng được một luồng nhờ Jig tự chạy trước request lưu biến còn thiếu (token, id)"
+scope = ["goi_api.py", "trang_api.html", "devops_cau.py", "cau/**/*.py", "cau/trang/*", "bo-mau/tao_cfm.py", "bo-mau/cfm.postman_collection.json", "bo-mau/cfm.env.json", "build-app.sh"]
+receipt_cmd = "python3 tests/cong_cu_moi.py AC-103"
+falsifier = "query trong bộ không khớp schema, request chạy riêng thiếu token hay id, query GraphQL bị tính là ghi hay mutation bị tính là đọc, phản hồi có errors mà kiểm vẫn đạt, mật khẩu trong biến quay về trang, nhập bộ có sẵn đè cấu hình đã có, hoặc tệp collection có tài khoản thật"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-104"
+type = "AC"
+round_born = 1
+title = "So secret giữa hai env theo từng field mà không hiện value: thiếu, rỗng một bên, trùng giá trị ở field bí mật, giá trị nhắc env khác, khác loại giá trị"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-104"
+falsifier = "value hay mã băm của value đi ra trang, hai env dùng chung secret mà không báo, UAT trỏ host SIT mà không báo, prod bị khớp bên trong preprod, PROD không lấy bản fetch mới nhất, hoặc Compare selected files khác env vẫn chỉ so tên"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-105"
+type = "AC"
+round_born = 1
+title = "Fill secrets liệt kê mọi field mã đọc (cả field có mặc định trong mã), gắn nhãn theo kết quả Compare with code, thêm được field mới vào secret của repo, mỗi repo một thẻ tách rõ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-105"
+falsifier = "field mã đọc có mặc định không hiện, mặc định của field bí mật lộ ra, field mới tên sai vẫn lưu, field mới đè hay làm mất field cũ, secret không có trong tệp vẫn được tạo, đổi bộ lọc làm mất field mới đang gõ, hoặc các repo dính liền không có ranh giới"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-106"
+type = "AC"
+round_born = 1
+title = "Fill secrets đóng mở được từng thẻ repo, có Collapse all và Expand all, nhớ lựa chọn theo tên repo"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-106"
+falsifier = "đóng thẻ làm mất chữ đang gõ, thẻ đóng không cho biết còn field chưa lưu, tìm kiếm khớp trong thẻ đóng mà không hiện, tải lại thì quên thẻ đã đóng, hoặc Add field trên thẻ đóng không mở thẻ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-107"
+type = "AC"
+round_born = 1
+title = "Gate Jenkins nhận build SUCCESS hoặc UNSTABLE ở env nguồn để trigger hay approve env sau; lên PROD vẫn chỉ SUCCESS trên PREPROD. Gate nằm ở skill jenkins (check, GATE_QUA, GATE_QUA_PROD), Jig khớp chữ và cảnh báo rc-tag"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-107"
+falsifier = "UNSTABLE trên SIT vẫn bị chặn lên UAT, FAILURE hay ABORTED hay build đang chạy lại qua gate, UNSTABLE trên PREPROD lọt lên PROD, hoặc Jig vẫn báo 'gate will block it' cho build UNSTABLE"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-108"
+type = "AC"
+round_born = 1
+title = "Dán ảnh trong terminal SSH: clipboard chỉ có ảnh thì Jig ghi ảnh lên Host (thư mục tạm riêng 700, tệp 600, quá một ngày tự xoá) rồi dán đường dẫn vào terminal như một lần paste"
+scope = ["app/phim.js", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "node --test tests/phim.test.cjs"
+falsifier = "clipboard có chữ mà Jig dán ảnh thay chữ, ảnh gửi cho khung hay origin lạ, tệp không phải ảnh hoặc quá 20 MB vẫn ghi lên Host, thư mục ảnh là symlink mà vẫn ghi theo, tệp đọc được bởi user khác, đường dẫn không tới terminal, hoặc ảnh cũ nằm mãi trên Host"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-109"
+type = "AC"
+round_born = 1
+title = "Đổi tên tab terminal: bấm đúp tên tab hoặc lệnh Rename Terminal, Enter lưu, Esc huỷ, để trống về Terminal N; tên nằm trong tmux nên Reconnect giữ, và ảnh không gian lưu tên để Reopen dựng lại"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py"
+falsifier = "tên mất sau Reconnect hay Reopen, tên có ký tự điều khiển đi vào tmux, Esc vẫn lưu, polling vẽ lại tab làm mất ô đang sửa, tên đặt cho tab này hiện ở tab khác, hoặc tên có dấu cách bị cắt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-110"
+type = "AC"
+round_born = 1
+title = "Nút Merge ở tab Merge requests: người dùng bấm, từng MR một, gõ tên nhánh đích và mã xác nhận; Jig đọc lại MR, gửi đúng một lệnh merge kèm sha đã xem, chỉ khi GitLab báo mergeable và tài khoản có quyền; ghi Nhật ký thao tác"
+scope = ["jenkins_cfm.py", "devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-110"
+falsifier = "Jig tự merge khi người dùng chưa bấm, nút Merge của một hàng merge MR khác, merge khi chưa gõ đúng nhánh đích hay sai mã, merge commit khác commit người dùng đã xem, nút Merge hiện cho MR nháp, xung đột, chưa mergeable hay không có quyền, hoặc lần merge không vào Nhật ký thao tác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-111"
+type = "AC"
+round_born = 1
+title = "Compare environments: thêm vào env đích các field env kia có mà đích chưa có, từng field chọn chép value (cầu nối đọc từ tệp nguồn, value không qua trang) hoặc gõ value mới; field bí mật và value nhắc env khác mặc định là gõ mới; cần mã xác nhận, giữ bản trước, không gửi AWS"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-111"
+falsifier = "value nguồn hiện trên trang hay trong nhật ký, ghi đè field đích đang có, tạo secret mới ở đích, ghi vào bản fetch của PROD, ghi khi sai mã, ghi theo kết quả so cũ sau khi tệp đã đổi, tệp nguồn bị sửa, hoặc lần thêm không vào Nhật ký thao tác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-112"
+type = "AC"
+round_born = 1
+title = "Merge nhiều MR: người dùng tick các MR merge được rồi bấm Merge selected, gõ các nhánh đích và mã xác nhận một lần; Jig merge lần lượt theo thứ tự trên trang, mỗi MR kèm sha đã xem và qua đủ kiểm tra như nút Merge một MR, dừng ở MR đầu tiên hỏng; báo kết quả từng MR"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/cai_dat.py AC-112"
+falsifier = "Jig gửi merge khi người dùng chưa bấm, chỉ gõ một nhánh mà merge cả MR vào nhánh khác, MR hỏng mà Jig vẫn gửi các MR sau, gửi sai thứ tự, gửi một MR hai lần, merge MR nháp, xung đột, chưa mergeable hay commit khác commit đã xem, quá 20 MR một lần, hoặc lần merge không vào Nhật ký thao tác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-113"
+type = "AC"
+round_born = 1
+title = "Tự nối lại: tab đứt thì Jig tự chạy lại khi Mac có đường tới Host, thử giãn dần 8 lần rồi thôi; IP của Mac đổi (Wi-Fi chuyển AP sang mạng con khác) thì tắt ngay master đang cầm địa chỉ đã mất rồi nối lại; mạng rớt mà IP chưa đổi thì giữ master như FR-10; trang hiện đang nối lại"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/ssh_luu.py AC-113 && node --test --test-name-pattern='^AC-113 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "tab đứt mà Jig không tự nối khi đã có đường, thử khi chưa có mạng hay dò bằng cách mở kết nối tới Host, thử mãi không thôi, hai lượt nối chạy chồng nhau, tắt master khi IP chưa đổi hay chỉ vắng một nhịp, tắt master của Host qua tailscale, giữ master đã mất địa chỉ quá vài giây, hoặc trang không phân biệt đang nối với đã thôi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-114"
+type = "AC"
+round_born = 1
+title = "Giữ chương trình chạy trên Host: Host có tmux thì mỗi tab chạy trong một phiên tmux riêng của Jig trên Host (socket -L jig, không đọc ~/.tmux.conf); ssh đứt, Mac ngủ, Disconnect hay hết 4 giờ thì chương trình vẫn chạy, Reconnect nối lại đúng phiên, mở lại Host thì nhận các phiên còn chạy thành tab; đóng tab tắt phiên của tab đó; End on Host tắt mọi phiên của Mac này trên Host rồi mới ngắt; Host không có tmux thì tab là shell thường như trước"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*"]
+receipt_cmd = "python3 tests/ssh_giu.py AC-114 && node --test --test-name-pattern='^AC-114 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "ssh đứt mà chương trình trên Host chết theo dù Host có tmux, Reconnect mở shell mới thay vì nối lại, mở lại Host mà phiên còn chạy không hiện thành tab, nhận hay tắt phiên của Mac khác hay Host khác dùng chung tài khoản, đóng tab mà phiên trên Host còn chạy, End on Host báo xong khi Host không trả lời, Host không có tmux thì không mở được terminal, lịch sử cuộn mất dòng khi chữ ra nhanh, Cmd+C không chép được chữ chọn trong tab, hoặc Theo terminal mở thư mục của tmux thay vì của shell"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-115"
+type = "AC"
+fr = ["FR-70"]
+round_born = 1
+title = "FR-70: HTML, CSS, JS của màn SSH nằm ở ssh/trang.html, ssh/trang.css, ssh/trang.js; cầu ghép lúc khởi động thành đúng trang cũ, CSP nội tuyến không đổi; app chép đủ ba tệp; make check chạy node --check ssh/trang.js"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "ssh/trang.html", "ssh/trang.css", "ssh/js/*", "build-app.sh", "Makefile"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-115"
+falsifier = "trang /ssh khác trang cũ dù chưa sửa giao diện, còn chuỗi PAGE_SSH trong devops_cau.py, app dựng ra thiếu tệp ssh/ nên trang SSH trống, JS lỗi cú pháp mà make check vẫn xanh, hoặc kiểm mã màu ngoài token bỏ sót ssh/"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-116"
+type = "AC"
+fr = ["FR-61"]
+round_born = 1
+title = "FR-61: hệ token và component mới theo prototype.html: chữ thân 14px, mọi chữ khác ≥ 12px, hàng 28px, nút và ô nhập 32px, nút biểu tượng 32×32, nút đóng tab 28×28; màu sáng và tối theo prototype, mọi cặp chữ/nền ≥ 4.5:1, viền ô nhập (--vien-dk) và vòng focus ≥ 3:1; giữ tên token và tên class vai nút j-nut--chinh, --phu, --lang, --nguy, --icon; Jenkins, Secret, Setup nhận token mới không vỡ (ảnh b1-token-truoc/sau-*.png)"
+scope = ["ui/token.css", "ui/thanh-phan.css", "ui/trang.css", "ui/mau.html", "ui/README.md", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py AC-116 AC-56"
+falsifier = "token cỡ chữ dưới 12px hay chữ thân dưới 14px, --cao-hang dưới 28px, --cao-nut dưới 32px, component j-* ghim chiều cao hay cỡ chữ riêng thay vì đọc token, cặp chữ/nền dưới 4.5:1 hoặc viền ô nhập dưới 3:1 ở một theme, đổi tên class vai nút làm vỡ màn SSH, hoặc trang Jenkins, Secret, Setup tràn hay chồng chữ sau khi nhận token mới"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-117"
+type = "AC"
+fr = ["FR-63"]
+round_born = 1
+title = "FR-63: thanh Phiên ghi bằng chữ Connecting, Connected, Reconnecting (n of 8) hay Disconnected, kèm màu và biểu tượng; ghi Keeps running on Host khi mọi tab chạy trong tmux trên Host, Stops when disconnected màu cảnh báo khi rơi về shell thường; Jig biết điều này từ mốc lệnh Host báo lại qua tiêu đề pane (OSC 2, tmux ở Mac ghi vào @jig_host), không chạy thêm lệnh dò; dưới 30 phút thì giờ còn lại màu cảnh báo và Extend ngay cạnh; thanh không co, cửa sổ 1024 px vẫn thấy trạng thái và giờ"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+receipt_cmd = "python3 tests/ssh_giu.py AC-117 && node --test --test-name-pattern='^AC-117 ' tests/ssh_trang.test.cjs"
+falsifier = "thanh Phiên chỉ có chấm màu không chữ, Host có tmux mà ghi Stops when disconnected hay ngược lại, cầu chạy thêm lệnh trên Host để dò tmux, shell trên Host đổi tiêu đề làm mất mốc, Reconnect giữ mốc cũ của pane, lệnh Host có gạch chéo ngược hay dài tới mức ttyd sập, Reconnecting không ghi lần thứ mấy, dưới 30 phút mà không có Extend, hoặc ở 1024 px phải rê chuột mới thấy giờ còn lại"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-118"
+type = "AC"
+fr = ["FR-64"]
+round_born = 1
+title = "FR-64: nút Session ▾ mở menu (role menu, mũi tên lên xuống, Esc đóng và trả con trỏ về nút) gồm Reconnect khi đứt, Extend…, Disconnect, End on Host…, mỗi mục một dòng hậu quả; Disconnect và End on Host mở hộp thoại (role dialog, aria-modal, bẫy con trỏ) có câu hậu quả có số và nút ghi đúng động từ, Enter đồng ý, Esc thôi; End on Host dùng nút nguy hiểm, không chọn sẵn, Enter không kích hoạt; không còn bấm hai lần cho thao tác Phiên; thanh trên chỉ còn nút chữ và menu; Bảng lệnh có Disconnect Session và End on Host mở cùng hộp thoại"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "shell.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-118 ' tests/ssh_trang.test.cjs tests/bang_lenh.test.cjs && python3 tests/ui_kiem.py AC-118"
+falsifier = "Disconnect hay End on Host còn là nút rời hay nút biểu tượng trên thanh, còn haiLan cho thao tác Phiên, Enter kết thúc mọi thứ trên Host, Enter giữ lặp hay bấm đúp ở menu lọt qua hộp thoại, Esc không đóng hay con trỏ kẹt lại trong hộp thoại đã đóng, Tab thoát khỏi hộp thoại đang mở, câu hậu quả không có số terminal và tên Host, hoặc Bảng lệnh mất Disconnect Session hay End on Host"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-120"
+type = "AC"
+fr = ["FR-80"]
+round_born = 1
+title = "Chuột giữa (auxclick, button 1) lên tab tệp hay tab terminal, ở bất kỳ vùng nào của tab, làm đúng việc của nút × của tab đó: tệp sạch đóng ngay; tệp chưa lưu mở hộp thoại của FR-64 với Save (Enter), Discard (nguy hiểm, không chọn sẵn), Cancel (Esc) và chỉ đóng khi lưu được, nút × của tab chưa lưu dùng cùng hộp thoại (FR-69); tab terminal qua bước Close? như ×; tab không có × (Host, terminal cuối) thì không làm gì; mousedown chuột giữa chỉ bị chặn trong hàng tab; nút trái, phải không đóng"
+scope = ["ssh/js/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-120 ' tests/ssh_trang.test.cjs"
+falsifier = "Chuột giữa đóng tab chưa lưu không hỏi, hay bỏ qua bước Close? của terminal, đóng terminal cuối hay tab Host, chỉ nhận khi bấm trúng tên tab, hai lần chuột giữa vội hay bấm đúp trong hộp thoại làm mất chữ, Save lỗi mà tab vẫn đóng, nút trái hay phải đóng tab, hoặc chuột giữa bị chặn ngoài hàng tab"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-119"
+type = "AC"
+fr = ["FR-79"]
+round_born = 1
+title = "Open Claude here: hàng thư mục trong Cây tệp có nút ✻ (vùng bấm 28px, hiện khi rê hay focus, title Open Claude here), menu chuột phải và Bảng lệnh có Open Claude in Folder; bấm là mở tab terminal mới tên claude · <thư mục> ở đúng thư mục và chạy lệnh cố định claude trong shell tương tác của Host (PATH sau khi đọc rc); Host có tmux thì lệnh Host tạo phiên mới, chờ dấu nhắc rồi gõ claude trước khi nối vào, không nhận phiên cũ; rơi về shell thường (Host không tmux, CAU_SSH_GIU=0) thì cầu gõ claude vào pane ở Mac khi shell đã in dấu nhắc; thoát claude còn shell ở thư mục đó; Reconnect không chạy claude lần nữa"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "shell.html", "ssh/js/*"]
+receipt_cmd = "python3 tests/ssh_giu.py AC-119 && node --test --test-name-pattern='^AC-119 ' tests/cay.test.cjs"
+falsifier = "thư mục có nút terminal mà không có nút Claude hay tệp cũng có, menu chuột phải hoặc Bảng lệnh thiếu Open Claude in Folder, tab mới ở sai thư mục hay thư mục có dấu cách, nháy, tiếng Việt làm hỏng lệnh, claude chạy trước khi shell đọc rc nên không tìm thấy, lệnh chạy mang chữ người dùng nhập, thoát claude là đóng tab, Mac gõ claude lần hai khi Host đã gõ, Reconnect chạy lại claude, nhận phiên cũ không ai nối thành tab Claude, hoặc tab thường đổi lệnh"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-121"
+type = "AC"
+fr = ["FR-62"]
+round_born = 1
+title = "FR-62: thanh bên là bộ chọn Host trên cùng (tên, chấm trạng thái, địa chỉ, ▾; bấm ra Open Sessions với trạng thái và giờ còn lại, cùng Open Host… ⌘O; chọn một Phiên là chuyển trong một lần bấm) rồi Explorer; không còn ô tìm và danh sách Host trên thanh bên, không có Phiên thì thanh bên ẩn; kéo mép phải 220 đến 520 px, nhớ qua lần mở sau; đường dẫn là breadcrumb cắt ở giữa, giữ đoạn đầu (~ cho thư mục nhà) và đoạn cuối, rê thấy đủ, bấm đoạn là đi tới; tên tệp bị cắt rê 350 ms thấy đủ; Upload, Refresh có biểu tượng kèm tooltip, menu … có mọi thao tác của Explorer bằng chữ"
+scope = ["shell.html", "ui/token.css", "tests/ui_kiem.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-121 ' tests/ssh_trang.test.cjs && python3 tests/ui_kiem.py AC-121"
+falsifier = "danh sách mọi Host còn chiếm thanh bên khi đang có Phiên, bộ chọn Host không cho chuyển Phiên hay không có Open Host…, thanh bên kéo dưới 220 hay quá 520 px hoặc quên độ rộng, breadcrumb cắt mất đoạn cuối hay đoạn đầu, bấm … đi sai thư mục, tên tệp dài phải chờ title của hệ thống hơn 500 ms, hoặc thao tác của Explorer chỉ có biểu tượng mà không có chữ ở menu …"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-122"
+type = "AC"
+fr = ["FR-65"]
+round_born = 1
+title = "FR-65 cách A: Tab tệp ở trên, panel terminal ở dưới, không còn tab mang tên Host; hàng tab của panel luôn có mọi terminal và + (một lần bấm); đường kẻ kéo 120 px tới hết vùng, bấm đúp hay Cmd+J ẩn hiện, nhớ chiều cao; không có tệp thì panel chiếm cả vùng; kéo tab terminal lên hàng Tab tệp, nút Move terminals next to your files hay lệnh Move Terminals to Editor Area là bố cục editor (cả nhóm terminal sau Tab tệp, panel biến mất, terminal vừa kéo được chọn); kéo xuống vùng thả, Terminals to panel, Cmd+J hay Move Terminals to Panel là về panel; bố cục nhớ theo từng Host; đổi bố cục không dời iframe ttyd trong DOM nên terminal không nạp lại, không mất chữ; Ctrl+Tab ở bố cục editor đi qua cả tab tệp lẫn terminal"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "shell.html", "ui/token.css", "ui/thanh-phan.css", "ui/mau.html"]
+receipt_cmd = "node --test --test-name-pattern='^AC-122 ' tests/ssh_trang.test.cjs && python3 tests/ui_kiem.py AC-122"
+falsifier = "còn tab mang tên Host, mở tệp là mất terminal, phải bấm hai lần mới thêm được terminal, panel cao dưới 120 px hay không nhớ chiều cao, đổi bố cục làm iframe ttyd nạp lại hay mất chữ, kéo tab terminal lên hàng tệp mà không đổi bố cục hay đổi sai terminal, Cmd+J không đưa terminal về panel ở bố cục editor, bố cục của Host này đổi theo Host kia, hoặc Cmd+T ở bố cục editor bật lại panel"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-123"
+type = "AC"
+fr = ["FR-67"]
+round_born = 1
+title = "FR-67: Ports là tab trong panel (sau + và một vạch) hay một tab trên hàng tệp ở bố cục editor, không còn bảng nổi trên terminal; bảng cổng đang chuyển (Mac, Host, Direction, Every time, Open in browser, Stop; đã lưu mà chưa mở có Open, Forget) rồi cổng đang nghe trên Host với nút Forward; Add port mở biểu mẫu ngay trong bảng, mặc định Local forward, ô cổng Host theo cổng Mac; số cổng đang chuyển hiện trên tab Ports (AC-150 bỏ nút Ports của thanh Phiên)"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-123 ' tests/ssh_trang.test.cjs"
+falsifier = "Ports còn là bảng nổi đè lên terminal, phải mở popover mới thấy cổng, tab Ports không có số cổng, Add port mở ở chỗ khác hay mặc định Remote forward, ô cổng Host trống khi đã gõ cổng Mac, mở Ports ở bố cục editor bật lại panel, hoặc đổi Host mà bảng vẫn là cổng của Host cũ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-124"
+type = "AC"
+fr = ["FR-68"]
+round_born = 1
+title = "FR-68: màn rỗng của SSH có tiêu đề Open a Host, câu Terminals keep running on Hosts that have tmux, even after you disconnect., ô tìm Host (theo tên và địa chỉ, không phân biệt dấu, Enter mở Host đầu), tối đa 5 Host gần đây theo lần mở gần nhất có nút Open (Host đầu là nút chính), rồi mọi Host có nút Open; Host còn chạy trên Host ghi Terminals still running; phím tắt chỉ là chữ phụ"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-124 ' tests/ssh_trang.test.cjs"
+falsifier = "màn rỗng chỉ liệt kê phím tắt mà không có nút, Host gần đây quá 5 hay sai thứ tự, Host đã xoá khỏi ~/.ssh/config vẫn hiện, ô tìm phân biệt dấu hay không tìm theo địa chỉ, còn câu Sessions end after, hoặc mở Host từ màn rỗng không ghi vào Host gần đây"
+
+[[unit]]
+id = "AC-125"
+type = "AC"
+fr = ["FR-66"]
+round_born = 1
+title = "FR-66: đứt kết nối khi đang xem Tab tệp hay terminal thì trong ≤ 3 s có dải ngay dưới thanh Phiên (role status, aria-live): Connection lost. Reconnecting (n of 8)… kèm câu giữ chạy theo giu_tren_host (Programs keep running on the Host, Programs in the terminals have stopped, chưa biết thì bỏ câu) và nút Reconnect now; nối lại xong đổi sang Reconnected màu ok trong 3 s rồi tắt; hết 8 lần thì Could not reconnect after 8 tries với nút Reconnect, không tự tắt; màu chỉ từ token --vua, --ok, --nang và -soft; nhịp hỏi trạng thái 2 s khi có Phiên"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-125 ' tests/ssh_trang.test.cjs"
+falsifier = "đứt mà màn hình không đổi quá 3 s, dải nằm trong một tab chứ không dưới thanh Phiên, Host không tmux mà dải hứa giữ chạy, Reconnected không tắt hay tắt trước 3 s, Could not reconnect tự tắt hay thiếu nút, Reconnect now ở Tab tệp lại bật terminal, nhịp hỏi dựng lại dải làm mất focus, hoặc màu dải là mã rời ngoài token"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-126"
+type = "AC"
+fr = ["FR-69"]
+round_born = 1
+title = "FR-69: Get from Host khi có thay đổi chưa lưu và Overwrite khi xung đột mở hộp thoại của FR-64 hai nút (Cancel và Discard Changes, Cancel và Overwrite), nút phá dữ liệu vai nguy hiểm, không chọn sẵn, Enter là Cancel, Esc thôi; bấm đúp hay Enter trong HAI_MS không lọt qua (FR-21); không còn haiLan cho hai thao tác này, kể cả từ Bảng lệnh; tab đóng giữa chừng thì không làm gì"
+scope = ["ssh/js/*"]
+receipt_cmd = "node --test --test-name-pattern='^AC-126 ' tests/ssh_trang.test.cjs"
+falsifier = "Get from Host bỏ chữ chưa lưu không hỏi, Enter hay bấm đúp bỏ chữ hoặc ghi đè bản trên Host, nút Discard Changes hay Overwrite được chọn sẵn, còn chữ Discard changes? hay Click again to overwrite kiểu haiLan, Esc không đóng, hoặc Bảng lệnh đi đường khác không qua hộp thoại"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-127"
+type = "AC"
+fr = ["FR-81"]
+round_born = 1
+title = "Bấm Sign in to Argo trong app Mac luôn có phản hồi: app báo cầu đang chờ (tab Chrome hay cửa sổ riêng), lỗi, huỷ, xong qua POST /argo/app; trang tab Argo và Setup hiện waiting for sign-in, giữ câu hướng dẫn tới khi xong, nút thành Cancel và Cancel dừng app; lỗi hiện ngay trên trang màu nguy hiểm; xong đổi trong 2 s; bấm lại khi đang chờ thì đưa chỗ đăng nhập lên trước và báo Still waiting for sign-in; app im quá 330 s thì cầu thôi chờ; Chrome mở bằng NSWorkspace (activates, có lỗi thì báo câu của macOS), không chặn luồng chính; mọi đường ra sớm của luồng app (khung lạ, hỏi cầu lỗi, bấm lại, lượt cũ, Chrome không mở, chưa thấy cookie, cookie hết hạn, Keychain từ chối) để lại dòng ARGO-APP trong nhật ký cầu, không cookie, không token; nhánh trình duyệt thường giữ /argo/dang-nhap, /argo/huy"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "cai_dat.html", "app/main.swift"]
+receipt_cmd = "python3 tests/cai_dat.py AC-127 && node --test --test-name-pattern='^AC-127 ' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "bấm Sign in mà trang vẫn not signed in và không có Cancel, câu hướng dẫn mất sau nhịp 60 s, bấm lại khi đang chờ mà im lặng, lỗi chỉ ra hộp thoại hay trang chờ tới 5 phút mới biết, Cancel không dừng tab Chrome hay cửa sổ đăng nhập, app chết mà trang chờ mãi, trình duyệt thường đổi đường đăng nhập, nút im mà nhật ký cầu không có dòng ARGO-APP cho biết dừng ở bước nào, mở Chrome chặn luồng chính hay lỗi mở mà không báo, hoặc cookie, token ra nhật ký hay tin tới cầu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-128"
+type = "AC"
+fr = ["FR-71"]
+round_born = 1
+title = "Tách devops_cau.py thành gói cau/ không đổi hành vi (ADR-2): mọi định nghĩa của bản b1f37e6 ở đúng một module và giữ nguyên ast trừ chỗ thêm module.tên; trang Jenkins, Secret ra cau/trang/ và mọi trang ghép ra trùng sha256; tuyến đường GET/POST và tiêu đề phản hồi trùng; vỏ devops_cau.py vẫn chạy như script, C.x đọc và C.x = … ghi ở module chủ; module ≤ 800 dòng; config không import gói, ssh/* không import jenkins, sm, argo"
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "tests/tach_cau.py", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/tai_moc.py AC-128 63b1244 sh -c 'python3 tests/tach_cau.py && python3 tests/bat_bien.py AC-128'"
+falsifier = "một hàm đổi thân khi chuyển, một tên của bản gốc mất hay nằm hai module, trang ghép ra khác một byte, tuyến đường hay CSP đổi, test gán C.x mà module khác vẫn đọc giá trị cũ, app chạy Resources/cau/devops_cau.py mà không import được cau, hay một module vượt 800 dòng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-130"
+type = "AC"
+fr = ["FR-82"]
+round_born = 1
+title = "Gõ tiếng Việt bằng bộ gõ ngoài (EVKey, OpenKey, GoTiengViet, UniKey Mac) trong terminal không mất chữ: bộ gõ lùi n rồi phát một phím mang cả đoạn Unicode (vd lùi 2 rồi \"ệt\"), WebKit cho keypress mang chữ đầu và xterm chỉ gửi chữ đó, terminal_ime.js gửi phần còn lại của input; chữ keypress nhớ đúng cho phím đó, phím sau xoá, chữ khác thì gửi cả; dồn dập, từng lượt hay chậm đều đủ; Telex macOS, Shift, Shift+Enter, phím 229 giữ như cũ"
+scope = ["app/terminal_ime.js"]
+receipt_cmd = "node --test --test-name-pattern='^AC-130 ' tests/terminal_ime.test.cjs"
+falsifier = "gõ tieengs hay vieetj qua bộ gõ ngoài mà terminal ra tiến, Việ (mất chữ sau chữ đầu của phím nhiều chữ), keypress của phím trước nuốt chữ không có keypress tới sau, chữ hoa có Shift gửi hai lần, hoặc ca Telex macOS (AC-1, AC-2, AC-23, AC-38) đỏ; đo thật: tests/e2e_ime_ngoai.sh trên WKWebView có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-129"
+type = "AC"
+fr = ["FR-72"]
+round_born = 1
+title = "Frontend màn SSH tách module, định dạng tự động, test theo hành vi (ADR-5, FR-72): JS ở ssh/js/*.js theo việc, cầu ghép theo ssh/js/THU_TU; commit tách ghép ra trùng byte ssh/trang.js bản e2673ad; esbuild --minify-whitespace của chuỗi ghép trùng bản gốc sau định dạng; Biome ghim phiên bản, make check có biome format --check và node --check từng module; tests/ không còn kiểm dạng \"…\" in C.PAGE_SSH"
+scope = ["ssh/js/*", "cau/pages.py", "tests/tach_fe.py", "tests/nguon_cau.py", "tests/nguon_cau.cjs", "tools/cong-cu.sh", "biome.json", "Makefile", "build-app.sh"]
+receipt_cmd = "python3 tests/tai_moc.py AC-129 63b1244 python3 tests/tach_fe.py"
+falsifier = "chuỗi ghép khác bản gốc một byte ở commit tách, cầu ghép sai thứ tự hay thiếu module, định dạng đổi một token (esbuild rút gọn lệch), một module không qua node --check, make check bỏ qua kiểm định dạng khi thiếu Biome mà không báo, hay còn một kiểm \"…\" in C.PAGE_SSH trong tests/"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-140"
+type = "AC"
+fr = ["FR-75"]
+round_born = 1
+title = "Trạng thái Phiên đẩy bằng SSE /ssh/su-kien (FR-75, ADR-4): mỗi sự kiện là ảnh đủ như /ssh/trang-thai, id là phiên bản, chỉ phát khi ảnh đổi, ping 15 s; một luồng nền hỏi tmux mỗi 1 s và tính lại ngay khi thư mục dấu đứt đổi hay POST /ssh/*; trần 4 luồng (503), luồng nhả khi trang đóng, ghi quá hạn hay hết 600 s; Host loopback, Origin của cầu, Sec-Fetch-Site same-origin; trang dùng EventSource, lỗi 3 lần liên tiếp thì về hỏi định kỳ 2 s không báo gì, SSE sống thì hỏi 30 s; ảnh cũ hơn phiên bản đã vẽ (sự kiện hay hỏi) bị bỏ nên không giật Host đang chọn (AC-7, P-JG-AWAIT-1); e2e cắt master ssh -O exit thấy đứt ≤ 1 s"
+scope = ["cau/ssh/events.py", "cau/server.py", "cau/ssh/sessions.py", "ssh/js/khung.js", "ssh/js/su-kien.js", "ssh/js/khoi.js", "ssh/js/THU_TU", "tests/ssh_su_kien.py", "tests/ssh_hanh_vi.test.cjs", "tests/e2e_su_kien.cjs", "tests/e2e_su_kien.sh"]
+receipt_cmd = "python3 tests/ssh_su_kien.py AC-140 && node --test --test-name-pattern='^AC-(140|7) ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "sự kiện phát khi ảnh không đổi hay không phát khi đổi, id không tăng, dấu đứt mới chờ tới nhịp hỏi, luồng không nhả thread khi trang đóng hay không đọc, quá trần vẫn nhận, Origin null hay Host lạ nhận 200, trang không về hỏi định kỳ sau 3 lỗi hay báo lỗi khi về, sự kiện cũ tới muộn đổi Host đang chọn, hay e2e ssh -O exit thấy đứt quá 1 s"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-180"
+type = "AC"
+fr = ["FR-62"]
+round_born = 1
+title = "Open Sessions có nút × Disconnect cho từng Phiên đang kết nối (FR-62, góp ý 17/11 tối): bấm × hay Delete trên hàng mở hộp thoại Disconnect của FR-64 cho đúng Host của hàng, không chuyển Host đang chọn; Enter trong hộp thoại ngắt đúng Host đó, Host khác còn nguyên"
+scope = ["shell.html", "ssh/js/phien.js", "tests/e2e_dong_phien.cjs", "tests/e2e_dong_phien.sh", "tests/e2e_dong_phien_mac.sh", "tests/ssh_hanh_vi.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-180 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "hàng Open Sessions không có ×, × chỉ hiện khi rê chuột, bấm × chuyển Host hoặc ngắt Host đang chọn thay vì Host của hàng, ngắt không qua hộp thoại, hay e2e trên Mac: bấm × rồi Enter mà Phiên của Host đó vẫn mở"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-150"
+type = "AC"
+round_born = 1
+fr = ["FR-63"]
+title = "Màn SSH một hàng, dồn chỗ cho vùng làm việc: bỏ hàng thanh Phiên #dau; cụm Phiên nằm ở mép phải hàng tab trên cùng (hàng Tab tệp khi nó hiện, không thì hàng tab terminal của panel). Connected: cụm chỉ còn Commands và Session ▾, không chấm, không chữ Connected hay Keeps running, không giờ; chữ đầy đủ (Connected · Keeps running on Host · 3 h 59 m left) ở dòng đầu menu Session và vùng status ẩn cho trình đọc màn hình. Đứt: một chấm đỏ, đang nối lại: chấm vàng (#t-noi), title và aria-label nói rõ trạng thái, bấm là Reconnect; dải FR-66 vẫn báo. Giờ còn lại chỉ hiện khi dưới 15 phút, kèm Extend. Không còn nút Ports trên thanh: Ports chỉ là tab (panel, và luôn có ở bố cục editor), Bảng lệnh Forward a Port mở tab đó; hàng tab tràn thì cuộn ngang, cụm và nút Terminals to panel không bị đẩy ra; iframe ttyd không đổi chỗ trong DOM; cụm đổi hàng thì giữ focus"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "tests/e2e_b2_bam.cjs", "tests/e2e_b2_bam.sh", "tests/e2e_b2_chup.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-150 ' tests/ssh_hanh_vi.test.cjs tests/ssh_trang.test.cjs"
+falsifier = "khi trạng thái là Connected mà hàng tab có bất kỳ phần tử trạng thái nào hiện ra (chấm, chữ Connected hay Keeps running, giờ còn lại từ 15 phút trở lên); đứt hay đang nối lại mà không có chấm, chấm không đỏ (đứt) hay vàng (đang nối lại), title hoặc aria-label của chấm thiếu chữ trạng thái, bấm chấm không Reconnect, hay dải FR-66 mất; giờ dưới 15 phút mà không hiện kèm Extend; dòng đầu menu Session không có chữ đầy đủ; còn #dau hay #t-cong trong trang; cụm nằm ở hàng không phải hàng tab trên cùng, #ttabs về panel mà đứng sau cụm; chưa có Phiên mà cụm vẫn hiện; bố cục editor không còn đường chuột tới Ports; đổi hàng làm mất focus của Session ▾; đo thật: tests/e2e_b2_bam.sh trên Mac có dòng HONG (gồm 1024 px, 13 tệp: tab không cuộn, cụm hay nút Terminals to panel bị đẩy ra ngoài)"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-160"
+type = "AC"
+round_born = 1
+fr = ["FR-61", "FR-62", "FR-65", "FR-67", "FR-68"]
+title = "Màn SSH khớp prototype.html (FR-61, FR-62, FR-65, FR-67, FR-68), đo trên DOM đã render ở 1280 và 1024: thanh hoạt động ô 40 px, nền --select và vạch 3 px cho mục đang chọn, huy hiệu số tròn --ok/--on-ok; Explorer đầu 40 px, breadcrumb giữ ~ và thư mục đầu khi đủ chỗ, đoạn cuối không co chữ khi còn gộp được; hàng Cây tệp có mũi, biểu tượng nét mảnh (thư mục viền --accent), tên không đuôi /, chấm cho tệp chưa lưu; tab tệp có biểu tượng, × chỉ ở tab đang chọn hay khi rê, chưa lưu thì chấm đứng chỗ ×; hàng đường dẫn tệp: đường dẫn giãn, cỡ và số dòng dạt phải không co; terminal lề trong 12/16 px; màn rỗng câu giải thích cỡ thân, chấm nhạt cho Host không chạy, ghi số terminal còn chạy. Lệch còn lại ghi lý do ở docs/prds/prd-jig-giao-dien-ssh-2026-11-17/doi-chieu.md"
+scope = ["shell.html", "ui/token.css", "ssh/trang.css", "ssh/js/tabs.js", "ssh/js/soan.js", "ssh/js/tai-len.js", "ssh/js/tep.js", "ssh/js/rong.js", "ssh/js/khung.js", "cau/ssh/mac_tmux.py", "tests/ssh_trang.test.cjs", "tests/ui_kiem.py", "tests/e2e_proto.sh", "tests/e2e_proto.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-160 ' tests/ssh_trang.test.cjs"
+falsifier = "breadcrumb ở 300 px ra ~ / … / cfm-devops-console khi ~ / projects / … / cfm-devops-console vừa, hoặc đoạn cuối bị cắt chữ khi còn gộp được; hàng thư mục còn đuôi / hay khối xanh đặc; tệp chưa lưu không có chấm trên cây; tab chưa lưu còn tiền tố ● hay × hiện ở mọi tab; terminal sát mép; màn rỗng không ghi số terminal khi cầu có giu_so; token mới thiếu ở một theme hay khối CSS có mã màu rời; đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_proto.sh có dòng HONG, hay đo cặp proto ‖ app còn lệch không có dòng trong doi-chieu.md"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-170"
+type = "AC"
+fr = ["FR-83"]
+round_born = 1
+title = "Cấu hình theo máy (FR-83): một bộ dò chung do_may.py tìm tmux, ttyd, ssh, aws, brew, node, python3 theo CAU_* → đường nhập ở Setup → cache ~/.config/fa-cau/cong-cu.json (đường, lúc dò; bỏ đường đã mất) → PATH → /opt/homebrew/bin, /usr/local/bin, /opt/local/bin, ~/.local/bin… → PATH của login shell (zsh -ilc, hạn 3 s, giết cả nhóm khi quá hạn); cầu dò lúc khởi động trong luồng nền; Setup có Tools on this Mac: đường đã thấy hay Not found kèm cách cài, ô đường dẫn, Check (hỏi phiên bản, sai thì không lưu), cầu dùng ngay; màn SSH thiếu tmux, ttyd báo rõ kèm Open Setup; aws, brew, PATH của tiến trình con, Chrome của argo_sso theo bộ dò; app Swift tìm python3 cùng cách, không có thì hỏi chọn tệp, không văng; /usr/bin/python3 không tính khi chưa có Command Line Tools"
+scope = ["do_may.py", "jig_cfg.py", "cai_dat.py", "argo_sso.py", "cau/config.py", "cau/setup.py", "cau/server.py", "cau/main.py", "cau/argo.py", "cau/ssh/sessions.py", "cau/ssh/terminal.py", "cai_dat.html", "ssh/js/mo.js", "app/main.swift", "build-app.sh", "Makefile", "tests/do_may.py", "tests/cong_cu_trang.test.cjs", "tests/e2e_cong_cu.sh", "tests/e2e_cong_cu.cjs", "tests/cai_dat.py", "docs/prds/prd-cfm-devops-console-2026-11-06/cau-hinh-may.md"]
+receipt_cmd = "python3 tests/do_may.py AC-170 && node --test --test-name-pattern='^AC-170 ' tests/cong_cu_trang.test.cjs && python3 tools/bien_lai.py AC-306 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "cầu mở với PATH hệ thống không thấy tmux ở /usr/local/bin hay ~/.local/bin; cache trỏ tệp đã mất vẫn được dùng; login shell treo giữ cầu quá 3 s hay để tiến trình con mồ côi; CAU_* không thắng; Check lưu đường không phải công cụ đó; nhập đường xong cầu vẫn dùng đường cũ tới khi mở lại; SSH thiếu tmux văng lỗi thô hay không có Open Setup; Setup vẽ lại xoá chữ đang gõ; app văng khi không có python3 hay dùng /usr/bin/python3 khi chưa có CLT; e2e trên Mac với PATH không có /opt/homebrew không báo Not found, hay nhập đường rồi mà terminal không chạy"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-131"
+type = "AC"
+fr = ["FR-73"]
+round_born = 1
+title = "Cầu mở PTY và WebSocket /ssh/pty sau cờ CAU_TERM=pty, mặc định vẫn ttyd (ADR-1, FR-73): khung WebSocket theo RFC 6455 (phân mảnh, che, ping, đóng, độ dài 0/125/126/65535/65536, khung sai luật đóng 1002/1007/1009); nâng cấp có Host khác loopback, Origin khác trang cầu (kể cả null của khung xem trước), thiếu hay sai cookie HttpOnly SameSite=Strict thì 403 và không mở PTY; mỗi khung là một phiên tmux nhóm <phiên gốc>~v<n> xem đúng cửa sổ, tự tắt khi khung đóng, phiên gốc giữ; đổi cỡ {t:r} khớp stty size; áp lực ngược {t:p}/{t:g} không để byte nào tới lúc dừng; lệnh tab 10 000 byte đi thẳng argv, quá trần ~16 KB của tmux thì tự qua tệp lenh-<sha>; bộ đệm chép (AC-85) ở phiên xem mang tên phiên gốc"
+scope = ["cau/ssh/pty.py", "cau/ssh/terminal.py", "cau/ssh/sessions.py", "cau/server.py", "cau/pages.py", "cau/main.py", "cau/config.py", "tests/pty_cau.py"]
+receipt_cmd = "python3 tests/pty_cau.py"
+falsifier = "một vector RFC 6455 sai (Sec-WebSocket-Accept, độ dài 126/127, ping giữa mảnh, đóng không đáp), trang khác origin hay khung sandbox (Origin null) hay thiếu cookie nối được PTY, hai khung cùng thấy một cửa sổ, đóng khung để lại phiên ~v hay mất phiên gốc, stty size lệch cỡ xin, byte tới trong lúc dừng, lệnh 10 KB vẫn qua tệp hay lệnh quá trần mở tab hỏng, hoặc cờ ttyd đổi hành vi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-132"
+type = "AC"
+fr = ["FR-74"]
+round_born = 1
+title = "Trang SSH ở cờ CAU_TERM=pty: khung terminal là Terminal của xterm.js trong tài liệu trang, không iframe ttyd (ADR-1, FR-74); xterm.js 6.0.0 và addon-fit 0.11.0 vendor ghim bản ở ssh/vendor/ kèm giấy phép MIT, nạp từ cầu, không gọi mạng; phím của app (Cmd+…, Ctrl+Tab) không tới Host; đổi bố cục FR-65 và đổi theme không dựng lại Terminal, không nối lại; dán khi clipboard chỉ có ảnh đi thẳng /ssh/dan-anh, không postMessage; WebSocket đứt thì lấy lại cookie và nối lại trong ≤ 3 s, tmux vẽ lại trên màn đã xoá; cờ ttyd như trước"
+scope = ["ssh/js/pty.js", "ssh/js/khung.js", "ssh/js/mo.js", "ssh/js/tabs.js", "ssh/js/tep.js", "ssh/js/lenh-shell.js", "ssh/js/theo-term.js", "ssh/js/THU_TU", "ssh/trang.html", "ssh/trang.css", "ssh/vendor/*", "app/phim.js", "build-app.sh", "tests/pty_trang.test.cjs"]
+receipt_cmd = "node --test tests/pty_trang.test.cjs"
+falsifier = "ở cờ pty vẫn còn iframe ttyd hay WebSocket nối sai Host, tab, cỡ; Cmd+T tới xterm; đổi bố cục hay theme làm dựng lại Terminal hay nối lại; ảnh dán đi postMessage hay không tới cầu; đứt mà không nối lại trong 3 s hay nối lại không lấy cookie mới; cờ ttyd đổi; đo thật: tests/e2e_pty_noi_lai.sh (nối lại ≤ 3 s sau khi cầu khởi động lại, đổi bố cục không dựng lại), tests/e2e_xem_wk.sh, tests/e2e_ime_ngoai.sh, tests/e2e_telex.cjs với CAU_TERM=pty có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-133"
+type = "AC"
+fr = ["FR-74"]
+round_born = 1
+title = "Bộ gõ gắn theo từng Terminal (ADR-1, FR-74): app/terminal_ime.js có JigIme.gan(term) cho trang nhiều xterm.js, trạng thái riêng từng Terminal (chữ tạm Telex, keypress của bộ gõ ngoài, ngữ cảnh ô nhập); logic thay chữ giữ nguyên nên AC-1 đến AC-5, AC-23, AC-38, AC-84, AC-130 đúng ở cả khung ttyd lẫn từng Terminal; bản app tiêm vào trang đã có JigIme thì không gắn lần hai; ô không phải terminal không bị đụng"
+scope = ["app/terminal_ime.js", "tests/terminal_ime.test.cjs"]
+receipt_cmd = "node --test tests/terminal_ime.test.cjs"
+falsifier = "hai Terminal chung trạng thái (chữ tạm của Terminal này lùi chữ của Terminal kia), sự kiện của CodeMirror hay ô tìm tới terminal, bản tiêm thứ hai gửi chữ hai lần, một ca AC-1 đến AC-5, AC-23, AC-38, AC-84, AC-130 đỏ ở khung ttyd; đo thật: tests/e2e_telex.cjs và tests/e2e_ime_ngoai.sh với CAU_TERM=pty có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-171"
+type = "AC"
+fr = ["FR-84"]
+round_born = 1
+title = "Địa chỉ của tổ chức ở Setup (FR-84): mục Organization có Jenkins URL, GitLab URL, Argo URL, AWS access portal URL, mỗi ô hiện địa chỉ đang dùng và nguồn (set by <BIẾN>, set by you, from devops.env, default); một bộ to_chuc.py đọc lại mỗi lần gọi theo thứ tự biến môi trường (JENKINS_NONPROD_URL, GITLAB_URL, ARGO_URL/ARGO_NONPROD_URL, AWS_SSO_START_URL) > Setup (~/.config/fa-cau/to-chuc.json, CAU_TO_CHUC_TEP, quyền 600) > dòng URL đúng dạng trong devops.env (chỉ đọc các khoá URL, không lộ token) > mặc định; Save kiểm https:// có tên máy, không đường thừa (trừ AWS /start), không ?/#, không khoảng trắng, một ô sai thì báo trong hàng và không lưu ô nào, ô trống về dòng devops.env hay mặc định; cầu, du_an, cai_dat (link token, sso-session AWS), argo_sso, argo_login.cjs, tab Argo và skill con (export_env trong jenkins_cfm, argo_token, doi_chieu_env) dùng ngay không mở lại app; Check GET một đường đọc nhẹ, không token, không cookie, không theo chuyển hướng, trả lời trong ≤ 5 s kể cả khi phân giải tên treo"
+scope = ["to_chuc.py", "cai_dat.py", "du_an.py", "argo_sso.py", "argo_token.py", "jenkins_cfm.py", "doi_chieu_env.py", "cau/setup.py", "cau/server.py", "cau/argo.py", "cai_dat.html", "Makefile", "build-app.sh", "tests/to_chuc.py", "man/setup/tests/setup_midnight.test.cjs", "tests/e2e_thu.sh", "tests/e2e_to_chuc.sh", "tests/e2e_to_chuc.cjs", "docs/prds/prd-cfm-devops-console-2026-11-06/cau-hinh-may.md"]
+receipt_cmd = "python3 tests/to_chuc.py AC-171 && node --test --test-name-pattern='^AC-303 ' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Setup thiếu một trong bốn ô hay không ghi nguồn; Save nhận http://, đường thừa sau tên máy Jenkins/GitLab/Argo, ?, #, khoảng trắng hay user:pass@; một ô sai mà ô khác vẫn được lưu, hay lỗi không nằm trong hàng của ô sai; ô trống không về dòng devops.env hay mặc định; dòng devops.env thắng Setup hay biến, dòng sai dạng hay dòng # của devops.env được dùng, token của devops.env lộ ra kết quả; giá trị lưu thắng biến môi trường, hay cầu tự đặt biến của mình; Save xong mà du_an, link token, sso-session AWS, argo_view, argo_login.cjs hay skill con (GITLAB_URL cũ trong devops.env) vẫn dùng địa chỉ cũ tới khi mở lại; Check gửi Authorization, PRIVATE-TOKEN, cookie hay token nào, đi theo chuyển hướng sang máy khác, ghi tệp, hay quá 5 s khi máy treo hoặc phân giải tên treo; đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_to_chuc.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-181"
+type = "AC"
+fr = ["FR-85"]
+round_born = 1
+title = "Go to Folder của Explorer có Tab gợi ý thư mục (FR-85, Phương yêu cầu 18/11): Tab trong ô #st-duong đọc thư mục cha (tới / cuối) trên Host đang chọn qua /ssh/thu-muc, chỉ lấy thư mục, lọc theo tiền tố (đúng hoa thường trước, không có thì không phân biệt), thư mục ẩn chỉ khi tiền tố mở bằng dấu chấm; một kết quả điền cha/ten/, nhiều kết quả điền phần chung dài nhất và mở listbox dưới ô (tối đa 50 mục, ghi số còn lại), Tab/↓ và Shift+Tab/↑ chuyển mục, Enter điền mục đang chọn và ở lại trong ô, không chọn thì đi tới như cũ, bấm chuột điền; Esc đóng danh sách rồi mới rời ô; không khớp hay lỗi thì không đổi chữ, báo ở vùng status; câu trả lời cũ (gõ tiếp, Tab lần nữa, rời ô) bị bỏ; ~ và đường tương đối tính từ thư mục nhà"
+scope = ["shell.html", "tests/tab_goi_y.test.cjs", "tests/e2e_tab_goi_y.cjs", "tests/e2e_tab_goi_y.sh", "tests/e2e_tab_goi_y_mac.sh"]
+receipt_cmd = "node --test --test-name-pattern='^AC-181 ' tests/tab_goi_y.test.cjs"
+falsifier = "Tab rời ô hay không hỏi Host, hỏi sai thư mục cha (~/pro phải hỏi ~/, pro phải hỏi thư mục nhà), danh sách có tệp, thư mục ẩn hiện khi tiền tố không mở bằng dấu chấm, một kết quả mà không điền cha/ten/, nhiều kết quả mà không điền phần chung hay không mở listbox, quá 50 mục mà không ghi số còn lại, Tab hay mũi tên không đổi aria-activedescendant, Enter khi đang chọn mà đi tới thư mục hay rời ô, Esc đầu tiên rời ô khi danh sách đang mở, không khớp mà đổi chữ hay không báo, câu trả lời cũ tới sau ghi đè chữ mới; đo thật: tests/e2e_tab_goi_y_mac.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-151"
+type = "AC"
+fr = ["FR-65b"]
+round_born = 1
+title = "FR-65b: bỏ hàng đường dẫn 34 px của Tab tệp. Hàng công cụ của tệp đang xem (cỡ tệp · số dòng, Source/Preview có biểu tượng, Save/Overwrite/Show diff/Recreate khi cần, …) nằm trên hàng Tab tệp, sau các tab, ngay trước cụm Commands, Session ▾ (ở bố cục editor: sau tab terminal); tab khác giữ hàng của mình trong trang và không chiếm chỗ; thân tệp bắt đầu ngay dưới hàng Tab tệp; đường đầy đủ ở tooltip của tab và ở dòng đầu menu … (không phải mục bấm, mở menu thì con trỏ ở Find, đổi tên tệp thì theo); hàng tab tràn thì cỡ, số dòng co rồi ẩn trước (.gon-1, lời báo lỗi không ẩn), rồi chữ của Source/Preview, còn biểu tượng 28 px (.gon-2); tab cuộn ngang (AC-31), nút không bị đẩy ra; hàng đổi chỗ thì giữ focus"
+scope = ["ssh/js/soan.js", "ssh/js/khung.js", "ssh/js/khoi.js", "ssh/js/tep.js", "ssh/trang.css", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs", "tests/e2e_b2_bam.cjs", "tests/e2e_b2_chup.cjs", "tests/e2e_gon2.cjs", "tests/e2e_gon2.sh", "tests/e2e_gon2_mac.sh", "tests/e2e_proto.cjs", "tests/e2e_ssh.cjs", "tests/e2e_gon.cjs", "tests/e2e_cay.cjs", "tests/e2e_moi.cjs", "tests/e2e_ime_ngoai.cjs", "tests/e2e_xem_wk.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-151 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "mở một tệp mà trong trang tệp còn hàng .trang-dau hiện ra, hay thân tệp (.trang-than) không bắt đầu ngay dưới hàng Tab tệp; hàng công cụ không nằm trong #ed-dau, đứng sau cụm Phiên hay chen giữa Tab tệp và tab terminal; có hai hàng công cụ trên #ed-dau; tooltip của tab đang chọn hay dòng đầu menu … khác đường đầy đủ, mở menu mà con trỏ ở dòng đường dẫn; hàng tab không tràn mà cỡ, số dòng bị ẩn, tràn mà chữ Source ẩn trước cỡ, số dòng, hay lời báo lỗi bị ẩn; hàng đổi chỗ làm mất focus của nút đang chọn; đo thật trên Mac: tests/e2e_b2_bam.sh, tests/e2e_proto.sh (cờ ttyd), tests/e2e_gon2_mac.sh (cờ ttyd và pty), tests/e2e_pty_mac.sh có dòng HONG, gồm thân tệp không cao bằng cả vùng tệp ở 1280, và ở 1024 với 13 tệp nút Source hay … bị đẩy ra ngoài, đè cụm, không bấm trúng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-152"
+type = "AC"
+fr = ["FR-65b"]
+round_born = 1
+title = "FR-65b: bố cục panel chỉ có một terminal và tab Ports không mở thì panel không có hàng tab (#pn.noi): tab terminal duy nhất không hiện, terminal chiếm cả panel (iframe ttyd hay khung xterm từ mép trên panel); Ports, +, Move terminals next to your files, Hide panel (và cụm Commands, Session ▾ khi không có tệp) nằm nổi ở góc trên phải panel, mờ tới khi rê hay focus, có chuyện (chấm đứt, giờ sắp hết) thì rõ hẳn, vùng bấm ≥ 28 px; thêm terminal thứ hai hay mở Ports thì hàng tab hiện lại ngay, về một terminal hay rời Ports thì ẩn lại, iframe ttyd không đổi chỗ trong DOM; bố cục editor không đổi; đường kẻ vẫn kéo được, bấm đúp và Cmd+J vẫn ẩn/hiện panel; đang đổi tên terminal thì tab hiện trong cụm nổi"
+scope = ["ssh/js/khung.js", "ssh/trang.css", "tests/ssh_hanh_vi.test.cjs", "tests/e2e_b2_bam.cjs", "tests/e2e_b2_chup.cjs", "tests/e2e_gon2.cjs", "tests/e2e_gon2.sh", "tests/e2e_gon2_mac.sh", "tests/e2e_proto.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-152 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "một terminal, Ports không mở, bố cục panel mà #pn không có lớp noi, hay có noi khi có hai terminal, khi Ports đang mở, ở bố cục editor hoặc chưa có Phiên; ở noi mà tab Ports, + hay cụm Phiên biến mất; iframe ttyd đổi phần tử hay đổi cha khi hàng hiện lại; CSS không đưa hàng thành cụm nổi góc trên phải hay ẩn cả tab Ports; đo thật trên Mac: tests/e2e_b2_bam.sh, tests/e2e_proto.sh (cờ ttyd), tests/e2e_gon2_mac.sh (cờ ttyd và pty), tests/e2e_pty_mac.sh có dòng HONG, gồm terminal không từ mép trên panel hay không cao bằng panel, + dưới 28 px hay bấm không trúng vì bị terminal che, cụm không mờ khi không rê, thêm terminal thứ hai mà hàng không hiện 38 px, bấm đúp đường kẻ, Cmd+J hay kéo đường kẻ không chạy khi hàng ẩn"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-182"
+type = "AC"
+fr = ["FR-86"]
+round_born = 1
+title = "FR-86: nút Claude (✻, j-nut 28 px, màu theo token) thay nút Commands #t-lenh trong cụm ở mép phải hàng tab trên cùng; title và aria-label New Claude session in <thư mục Explorer đang trỏ> (chưa có thì your home folder), đổi theo khi Explorer đổi thư mục; bấm là /ssh/tab lam claude với thu_muc là thư mục Explorer (rỗng thì cầu dùng home), như Open Claude in Folder; lệnh lưu sẵn vào từ mục Saved Commands… của menu Session (mở bảng #lc, không mở hộp thoại) và Bảng lệnh (Insert Saved Command, Manage Saved Commands)"
+scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/lenh.js", "ssh/js/khoi.js", "ssh/js/khung.js", "ssh/js/phien.js", "ssh/js/tai-len.js", "tests/ssh_hanh_vi.test.cjs", "tests/ssh_trang.test.cjs", "tests/e2e_b2_bam.cjs", "tests/e2e_gon2.cjs", "tests/e2e_thu.sh", "cau/ssh/host_tmux.py", "cau/ssh/mac_tmux.py", "tests/ssh_giu.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-182 ' tests/ssh_hanh_vi.test.cjs tests/ssh_trang.test.cjs && python3 tests/ssh_giu.py"
+falsifier = "còn #t-lenh hay chữ Commands trên hàng tab; nút Claude không nằm trong #cum; title hay aria-label không ghi đúng thư mục Explorer đang trỏ, không đổi khi Explorer đổi, hay để trống khi chưa có đường; bấm mở terminal thường, mở ở thư mục khác thư mục Explorer, hay không gửi gì; menu Session không có Saved Commands… hay mục đó mở hộp thoại thay cho bảng lệnh lưu sẵn; Bảng lệnh mất Insert Saved Command hay Manage Saved Commands; khối CSS của nút có mã màu rời; đo thật trên Mac: tests/e2e_gon2_mac.sh (cờ ttyd và pty) có dòng HONG, gồm bấm nút Claude mà tab mới không in JIG-CLAUDE-GIA của claude giả ($T/gia/claude qua CAU_CLAUDE_LENH, e2e không bao giờ chạy Claude Code thật), cwd nó in khác thư mục Explorer, hay CAU_CLAUDE_LENH sai khuôn (tương đối, có ký tự shell) mà cầu vẫn gõ nó thay claude"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-183"
+type = "AC"
+fr = ["FR-87"]
+round_born = 1
+title = "FR-87: thư mục Explorer nhớ theo từng Host ở localStorage jig-cay ({Host: đường tuyệt đối}, đọc ghi qua nhoDoc/nhoGhi có try/catch), ghi mỗi lần đọc thư mục thành công; Host mở (hay mở lại sau Disconnect, End on Host, hết hạn), trang mở lại (thoát mở lại app), cầu khởi động lại thì Explorer đọc thư mục đã nhớ; không còn hay không đọc được thì về home, báo Could not open <thư mục> on <Host>, so Explorer shows your home folder., nhớ lại home; giá trị hỏng hay localStorage ném lỗi thì về home không văng; Reopen không gian lần trước (khong-gian.json) thắng thư mục đã nhớ"
+scope = ["ssh/js/nen.js", "ssh/js/cay.js", "tests/ssh_hanh_vi.test.cjs", "tests/cay.test.cjs", "tests/e2e_gon2.cjs", "docs/prds/prd-jig-giao-dien-ssh-2026-11-17/prd.md"]
+receipt_cmd = "node --test --test-name-pattern='^AC-183 ' tests/ssh_hanh_vi.test.cjs"
+falsifier = "đi tới thư mục mà jig-cay không đổi, hay đường lỗi ghi đè đường đã nhớ; End session rồi mở lại Host mà lần đọc đầu là home; trang mới với jig-cay sẵn mà không đọc thư mục đó; thư mục nhớ đã mất mà Explorer báo lỗi thay vì về home, không có câu báo, hay trang văng; localStorage ném lỗi hay giá trị hỏng làm trang văng; thư mục đã nhớ thắng cây của Reopen; End session xoá thư mục đã nhớ; đo thật trên Mac: tests/e2e_gon2_mac.sh (cờ ttyd và pty) có dòng HONG ở ca End session, mở lại trang, cầu khởi động lại bằng KHOI, hay thư mục nhớ bị xoá"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-188"
+type = "AC"
+fr = ["FR-91"]
+round_born = 1
+title = "Xem trước Markdown giãn hết bề ngang vùng xem (FR-91, Phương báo 18/11): moCss() không đặt max-width hay margin:0 auto cho body, chỉ chừa lề 24px 32px; nội dung theo bề ngang khung khi kéo thanh bên hay full screen"
+scope = ["man/ssh/trang/sh.css", "man/ssh/tests/ssh_md_rong.test.cjs", "man/ssh/tests/e2e_md_rong.cjs", "man/ssh/tests/e2e_md_rong.sh", "tests/ssh_hanh_vi.test.cjs", "tests/e2e_proto.cjs", "tests/e2e_proto.sh"]
+receipt_cmd = "node --test --test-name-pattern='^AC-188 ' tests/ssh_hanh_vi.test.cjs && python3 tools/bien_lai.py AC-188 man/ssh/tests/ssh_md_rong.test.cjs"
+falsifier = "body của trang xem Markdown còn max-width hay margin:0 auto; Midnight (2.0.1): .sh-md còn max-width khác none, width cố định hay margin auto, hay mất lề trong var(--s-n); e2e trên Mac: khung xem 1280 mà khối chữ hẹp hơn khung trừ 64 px"
+
+[[unit]]
+id = "AC-185"
+type = "AC"
+fr = ["FR-89"]
+round_born = 1
+title = "Terminal PTY là mặc định (FR-89, Phương chốt 18/11): CAU_TERM không đặt, rỗng hay lạ thì cầu chạy đường pty (xterm.js trong trang, WebSocket /ssh/pty); CAU_TERM=ttyd (không phân biệt hoa thường) lui về ttyd như cũ; ở pty thiếu ttyd không chặn mở Host, thiếu tmux chỉ báo tmux; Setup ở pty ghi hàng ttyd là not needed (chỉ dùng khi CAU_TERM=ttyd), không đếm vào số thiếu, không kéo dò sâu; ở ttyd thiếu ttyd vẫn là thiếu; e2e_thu.sh theo mặc định của cầu, các vỏ đã đo ở ttyd đặt rõ CAU_TERM=ttyd, e2e_pty_mac.sh đo mặc định"
+scope = ["cau/setup.py", "cai_dat.html", "tests/pty_mac_dinh.py", "tests/cong_cu_trang.test.cjs", "tests/e2e_thu.sh", "tests/e2e_pty_mac.sh", "tests/e2e_xem_wk_mac.sh", "tests/e2e_ime_ngoai_mac.sh", "tests/e2e_dong_phien_mac.sh", "tests/e2e_tab_goi_y_mac.sh", "app/Read-first.txt", "ssh/trang.css", "tests/pty_trang.test.cjs", "tests/e2e_proto.sh", "tests/e2e_proto.cjs"]
+receipt_cmd = "python3 tests/pty_mac_dinh.py AC-185 && node --test --test-name-pattern='^AC-185 ' tests/cong_cu_trang.test.cjs tests/pty_trang.test.cjs"
+falsifier = "cầu không đặt CAU_TERM mà chạy ttyd, hay trang SSH không nạp xterm.js; CAU_TERM=ttyd (hay TTYD) mà vẫn chạy pty; ở pty máy không có ttyd mà mở Host bị chặn hay câu báo đòi cài ttyd; Setup ở pty ghi ttyd Not found, đếm ttyd vào số thiếu hay dò sâu chỉ vì ttyd; ở ttyd thiếu ttyd mà không báo; vỏ e2e đã đo ở ttyd chạy sang pty mà không ghi; đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_pty_mac.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-184"
+type = "AC"
+fr = ["FR-88"]
+round_born = 1
+title = "Gõ mã xác nhận một lần trong phiên (FR-88, Phương yêu cầu 18/11): gõ đúng mã ở một thao tác ghi thì cầu nhớ \"đã xác nhận\" trong bộ nhớ tiến trình (chỉ một mốc giờ, không ghi đĩa, không giữ mã) 4 giờ cố định tính từ lúc gõ đúng, không gia hạn (3:59 còn nhớ, 4:00 hỏi lại); trong thời hạn các form Jenkins, Secret, API ẩn ô mã, ghi Code confirmed until HH:MM và có nút Forget code, ô gõ tên môi trường của PROD vẫn bắt gõ mỗi lần; Nhật ký thao tác thêm cờ ma_nho, mã không vào nhật ký; đổi mã ở Setup luôn gõ mã cũ, đổi xong thì quên; khoá sau 5 lần sai thắng mã nhớ (khoá không phải cách quên); chỉ quên khi hết 4 giờ, thoát app (SIGTERM cầu; app báo quên khi mở lại vào cầu cũ và khi thoát mà cầu không phải con), đổi hay đặt lại mã, Forget code; không có tính năng khoá app; Setup ghi remembered for 4 hours, forgotten when you quit Jig; mã rỗng khi cầu chưa nhớ bị cầu từ chối"
+scope = ["cau/codes.py", "cau/activity.py", "cau/jenkins.py", "cau/server.py", "cau/main.py", "cau/trang/chung.js", "cau/trang/jenkins.html", "cau/trang/jenkins.js", "cau/trang/secret.html", "cau/trang/secret.js", "trang_api.html", "cai_dat.html", "app/main.swift", "tests/ma_nho.py", "tests/ma_nho_trang.test.cjs", "tests/e2e_ma_nho_mac.sh", "tests/e2e_ma_nho.sh", "tests/e2e_ma_nho.cjs", "tests/wk_quen_ma.swift", "docs/prds/prd-cfm-devops-console-2026-11-06/prd.md", "tests/e2e_cai_dat.cjs"]
+receipt_cmd = "python3 tests/ma_nho.py AC-184 && node --test --test-name-pattern='^AC-184 ' tests/ma_nho_trang.test.cjs && python3 tools/bien_lai.py AC-305 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "mã rỗng qua khi cầu chưa nhớ, hết 4 giờ (mốc 4:00 đồng hồ giả) vẫn qua hay 3:59 đã hỏi lại, gõ lại mã khi đang nhớ mà gia hạn; mã hay mốc giờ nhớ nằm trong tệp nào, mã vào Nhật ký thao tác hay nhật ký cầu; thao tác qua bằng mã nhớ mà dòng nhật ký không có ma_nho (kể cả trigger chạy ở luồng nền); PROD đang nhớ mà không bắt gõ tên môi trường (Trigger, đẩy secret, API); đổi mã ở Setup qua được bằng mã nhớ, gõ mã cũ ở đó bắt đầu nhớ, hay đổi xong còn nhớ; đang khoá sai mà mã nhớ qua; SIGTERM, /ma/quen (Forget code, mo-app, thoat) hay đặt lại mã mà còn nhớ; /ma/quen nhận origin lạ; form còn bắt gõ mã khi đang nhớ, hay ẩn ô mã khi chưa nhớ, Forget code không hiện lại ô; main.swift không báo quên khi mở vào cầu cũ, khi thoát (cả khi cầu không phải con), hay có thêm đường quên theo khoá màn hình; đo thật: tests/e2e_ma_nho_mac.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-186"
+type = "AC"
+fr = ["FR-90"]
+round_born = 1
+title = "Tab terminal ra cửa sổ riêng (FR-90, Phương chốt 18/11, chỉ đường pty): chuột phải trên tab có Move to New Window, ⌘⇧N, Bảng lệnh, menu Go; app mở NSWindow chứa /ssh/tach?host=&tab=@id cùng processPool, websiteDataStore, terminal_ime.js, phim.js; trang phụ nối /ssh/pty tach=1 vào đúng cửa sổ tmux, không phiên SSH mới; cầu ghi phien[h].tach, cửa sổ chính bỏ tab đó, chọn tab khác, không hiện một tab hai nơi, tên Terminal N giữ số; tiêu đề <Host> · <tab>; Move to Main Window, Bring back gửi {t:ve}, tab về ngay (nút đỏ, ⌘W tắt terminal: AC-189), đứt không báo thì về sau 5 s; khung nhớ theo tab, màn hình phụ đã rút thì mở ở màn hình chính; trạng thái (đứt, giờ còn lại) đi từ cửa sổ chính qua app tới mọi cửa sổ phụ, tự hỏi khi quá 8 s không có ảnh; Disconnect, End on Host, tab thoát thì cửa sổ phụ đóng theo; ⌘W đóng cửa sổ phụ, phím khác về cửa sổ chính; cờ ttyd và ngoài app thì mục mờ có lý do"
+scope = ["ssh/js/cua-so.js", "ssh/tach/tach.js", "ssh/tach/tach.html", "ssh/tach/tach.css", "ssh/tach/THU_TU", "ssh/js/khung.js", "ssh/js/terminal.js", "ssh/js/lenh-shell.js", "cau/ssh/mac_tmux.py", "cau/ssh/workspace.py", "app/main.swift", "tests/cua_so_tach.test.cjs", "tests/pty_cau.py"]
+receipt_cmd = "node --test --test-name-pattern='^AC-186 ' tests/cua_so_tach.test.cjs tests/phim.test.cjs && python3 tests/pty_cau.py"
+falsifier = "menu chuột phải không có Move to New Window hay chọn không báo app đúng host, tab, tên; ⌘⇧N tới Host; khung tách mở phiên SSH mới, xem nhầm tab, đổi tab theo {t:w}; cầu không ghi phien[h].tach, hay ghi tab không còn; cửa sổ chính còn hiện tab đã tách, không chọn tab khác, hiện xterm khi mọi tab đã tách, hay đổi số Terminal N; {t:ve} không bỏ dấu ngay, đứt không báo mà dấu còn mãi hay mất trước 5 s; trang phụ không đổi tiêu đề, không hiện chấm đỏ khi đứt hay giờ còn lại khi dưới 15 phút, vẽ ảnh cũ đè ảnh mới, không đóng khi tab hay Phiên hết, đóng khi cầu vừa khởi động lại (giu); ⌘W không đóng cửa sổ phụ; cờ ttyd hay ngoài app mà mục không mờ; bấm tab (chon) hay ⌘⇧N sau khi cửa sổ phụ đã mở rồi đóng mà phiên gốc không đổi cửa sổ hiện hành, tức cửa sổ chính đơ không chuyển được tab (lỗi 1.14.0: select-window -t @id trần chọn nhầm phiên xem), hay vòng kéo tách → Move to Main Window/⌘W/nút đỏ → bấm thật chuyển tab → ⌘⇧N lặp ba lần có lần hỏng; đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_tach_mac.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-187"
+type = "AC"
+fr = ["FR-90"]
+round_born = 1
+title = "Kéo tab terminal thả ra ngoài cửa sổ thì tách như AC-186 (FR-90): dragend có dropEffect none thì trang báo app {lam:tach, keo:true}, không giấu tab trước; app xét NSEvent.mouseLocation, còn trong cửa sổ chính thì bỏ qua, ngoài thì mở cửa sổ mới góc trên trái ở chỗ thả, kẹp trong màn hình chứa điểm (kể cả màn hình khác); kéo trong cửa sổ (lên hàng Tab tệp, xuống vùng thả, FR-65) như cũ; cờ ttyd thì thả ra ngoài không làm gì"
+scope = ["ssh/js/terminal.js", "ssh/js/cua-so.js", "app/main.swift", "tests/cua_so_tach.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='^AC-187 ' tests/cua_so_tach.test.cjs"
+falsifier = "thả ra ngoài mà không báo app hay báo không có keo; thả trong cửa sổ (dropEffect move) mà vẫn báo; tab bị giấu trước khi cầu ghi dấu; cờ ttyd mà vẫn báo; app mở cửa sổ khi con trỏ còn trong cửa sổ chính, hay mở xa chỗ thả, ra ngoài màn hình; kéo tách lần hai, lần ba (sau khi cửa sổ phụ trước đã về) không mở cửa sổ, hay sau kéo thả còn #khung.dang-keo hoặc lớp keo-* ở body; đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_tach_mac.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-189"
+type = "AC"
+fr = ["FR-90"]
+round_born = 1
+title = "Nút đỏ và ⌘W ở cửa sổ phụ đóng tab terminal (FR-90 sửa, Phương 18/11: «Tắt terminal, hỏi nếu đang chạy lệnh»): cầu hỏi Host qua master trong 1,5 s (/ssh/tab chay, pane_current_command của tmux trên Host); shell rảnh thì kill-window =phiên:@id luôn, cửa sổ đóng, tab không về; đang chạy lệnh thì hộp thoại nêu tên lệnh, Cancel / Close Terminal; không biết thì vẫn hỏi; tab cuối thì hỏi Disconnect đi đường của cửa sổ chính; Move to Main Window, Bring back vẫn trả tab về; ⌘Q, app văng không tắt terminal; đích =phiên gửi Host luôn trong nháy đơn (zsh)"
+scope = ["cau/ssh/mac_tmux.py", "cau/ssh/host_tmux.py", "ssh/tach/tach.js", "ssh/tach/tach.html", "ssh/tach/tach.css", "app/main.swift", "tests/ssh_giu.py", "tests/cua_so_tach.test.cjs", "tests/e2e_tach.cjs", "tests/e2e_tach_mac.sh", "tests/e2e_thu.sh"]
+receipt_cmd = "python3 tests/ssh_giu.py && node --test --test-name-pattern='^AC-189 ' tests/cua_so_tach.test.cjs"
+falsifier = "nút đỏ hay ⌘W ở cửa sổ phụ trả tab về thay vì tắt; shell rảnh mà vẫn hỏi, hay đang chạy lệnh mà tắt không hỏi, hay hộp thoại không nêu tên lệnh; Cancel làm tắt hay đóng cửa sổ; không dò được mà đóng mù; tab cuối mà tự đóng hay không hỏi Disconnect; Disconnect của hộp thoại không ngắt Phiên; kill-window nhắm @id trần; ⌘Q hay app văng làm mất cửa sổ tmux; Move to Main Window, Bring back không còn trả tab về; đích =phiên gửi Host trần (zsh báo not found); đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_tach_mac.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-190"
+type = "AC"
+fr = ["FR-92"]
+round_born = 1
+title = "Field mã đọc không có mặc định mà tệp secret chưa có hay rỗng thì báo phải điền (FR-92, Phương báo 18/11): Fill secrets tính là cần (can), chip đỏ code needs, no default, nằm trong bộ lọc Fields the code needs, lên đầu nhóm, đếm vào N need a value ở đầu thẻ; field có mặc định trong mã giữ nguyên. Compare with code: ô tổng và cột No default đếm field nhóm khong_mac_dinh, tiêu đề ghi vs main hay vs latest build kèm khoảng ngày commit, cột Commit có ngày; kết quả lưu riêng theo chế độ (<env>.main.json, <env>.build.json), trang hiện kết quả của chế độ ở ô Code, Fill dùng kết quả hợp lệ mới hơn và tự nạp lại khi phép so của env đó xong (trừ khi đang sửa dở), đọc được tệp cũ <env>.json; prod ghi Latest build of the environment (uses preprod build)"
+scope = ["cau/sm.py", "cau/server.py", "Makefile", "cau/trang/secret.js", "cau/trang/secret.html", "tests/sm_dien.py", "tests/secret_trang.test.cjs", "tests/e2e_cai_dat.cjs", "tests/e2e_secret.sh", "tests/e2e_secret.cjs", "tests/e2e_secret_mac.sh"]
+receipt_cmd = "python3 tests/sm_dien.py AC-190 && node --test --test-name-pattern='^AC-190 ' tests/secret_trang.test.cjs"
+falsifier = "field nhóm khong_mac_dinh mà tệp chưa có hay rỗng không có can, không có chip code needs, no default, bị bộ lọc Fields the code needs ẩn, không đếm vào need a value; field có mặc định (mac_dinh) hay khong_mac_dinh đã có giá trị bị tính là cần; Compare không có ô hay cột đếm field không mặc định, tiêu đề không ghi vs main/vs latest build; phép so chế độ build (sau Fetch, Push, Save) đè kết quả main hay trang chế độ main hiện kết quả build; tệp cũ <env>.json không còn đọc được; prod thiếu (uses preprod build); đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_secret_mac.sh có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-191"
+type = "AC"
+fr = ["FR-93"]
+round_born = 1
+title = "Terminal pty không còn thanh đen dày ở đáy (FR-93, Phương 18/11 «sao lại có thanh scroll trông thô thế»): .xterm-viewport (nền #000 của vendor) cao hơn phần chữ nên lộ băng đen; viewport trong suốt, thanh ngang ẩn, thanh dọc mảnh màu --muted; cả cửa sổ chính (ssh/trang.css) và cửa sổ phụ (ssh/tach/tach.css), không sửa ssh/vendor"
+scope = ["ssh/trang.css", "ssh/tach/tach.css", "tests/xterm_cuon.test.cjs", "tests/e2e_tach.cjs", "docs/prds/prd-jig-terminal-pty-2026-11-17/prd.md"]
+receipt_cmd = "node --test --test-name-pattern='^AC-191 ' tests/xterm_cuon.test.cjs"
+falsifier = "viewport xterm còn nền đen đặc nên đáy terminal có băng đen; còn phần tử thanh cuộn ngang hiện; luật ghi đè nằm trong ssh/vendor; màu thanh dọc xám đặc ngoài token --muted; cột, hàng terminal đổi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-192"
+type = "AC"
+fr = ["FR-94"]
+round_born = 1
+title = "Terminal pty tính độ rộng ô theo Unicode 11 (FR-94, Phương 18/11 «lỗi khi có bảng trong câu trả lời của phiên claude»): ✅ và chữ CJK chiếm 2 ô như tmux nên bảng khung có emoji không vỡ dòng gói; addon @xterm/addon-unicode11 0.9.0 vendor, nạp ở cả cửa sổ chính và cửa sổ phụ"
+scope = ["ssh/js/pty.js", "cau/ssh/pty.py", "build-app.sh", "ssh/vendor/addon-unicode11.js", "ssh/vendor/LICENSE-addon-unicode11", "ssh/vendor/README.md", "tests/pty_trang.test.cjs", "tests/e2e_unicode.cjs", "tests/wk_lai.swift", "tests/e2e_unicode.sh", "tests/e2e_unicode_mac.sh", "docs/prds/prd-jig-terminal-pty-2026-11-17/prd.md"]
+receipt_cmd = "node --test --test-name-pattern='^AC-192 ' tests/pty_trang.test.cjs"
+falsifier = "pty.js không nạp addon unicode11 hay không đặt activeVersion 11, nên ✅ và chữ CJK chỉ chiếm 1 ô và con trỏ lệch tmux; trang không nạp addon-unicode11.js ở cửa sổ chính hay cửa sổ phụ; bản đóng gói app thiếu addon; allowProposedApi tắt; sửa tệp xterm.js vendor"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-193"
+type = "AC"
+fr = ["FR-95"]
+round_born = 1
+title = "Gõ khi đang cuộn và chỉ báo vị trí cuộn (FR-95, Phương 18/11 «có, sửa cả hai trong 1.14.3»): tmux copy-mode nhận phím nên gõ khi cuộn không ra chữ; bảng copy-mode gán lại để phím in được, Space, Enter, Backspace, Tab thoát về đáy rồi tới shell (config.SSH_SCROLL, chung tmux Mac và Host, cả hai cửa sổ); nhãn «Scrolled · n/m · type to return» ở góc phải dưới thay chỉ báo vàng bị cụm nút che"
+scope = ["cau/config.py", "cau/ssh/terminal.py", "ssh/js/pty.js", "ssh/trang.css", "ssh/tach/tach.css", "tests/ssh_go_lai.py", "tests/ssh_luu.py", "tests/pty_trang.test.cjs", "tests/cua_so_tach.test.cjs", "tests/cuon_nhan.test.cjs", "tests/e2e_tach.cjs", "tests/e2e_tach_mac.sh", "docs/prds/prd-jig-terminal-pty-2026-11-17/prd.md"]
+receipt_cmd = "python3 tests/ssh_go_lai.py && node --test tests/cuon_nhan.test.cjs"
+falsifier = "gõ chữ khi pane đang ở copy-mode không tới shell hoặc mất phím đầu; PageUp, mũi tên, Esc, q mất tác dụng; chữ Việt có dấu hay dấu ; # { bị nuốt; chỉ ở một trong hai đường GIU=0, GIU=1 hay một trong hai cửa sổ; lệnh cấu hình tmux quá 16 KB nên cả bảng không đặt được; nhãn hiện khi không ở copy-mode hoặc khi chương trình tự in [1/2]; nhãn đè góc phải trên hay nhận chuột"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-194"
+type = "AC"
+fr = ["FR-129"]
+round_born = 1
+title = "Kho workspace (FR-129): đọc, ghi workspace.json cạnh du-an.json (0600, ghi qua tệp tạm), kiểm tên 1–40 ký tự không trùng, ≥ 1 Project, ≥ 1 Công cụ, tối đa 20; tệp hỏng thì bỏ mục hỏng, không đọc được thì về All projects và giữ bản sao; xoá Project thì rời mọi workspace; đường cầu /workspace đọc, tạo, sửa, xoá có nhật ký; thêm Project từ form không đổi Project đang dùng"
+scope = ["cau/workspaces.py", "cau/server.py", "cau/activity.py", "du_an.py", "cau/project.py", "tests/workspace.py", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/workspace.py"
+falsifier = "workspace.json ghi đè im lặng khi hỏng, quyền khác 0600, hay ghi thẳng không qua tệp tạm; nhận tên rỗng, trùng (không phân biệt hoa thường) hay quá 40 ký tự, workspace 0 Project hay 0 Công cụ, quá 20 workspace; xoá Project mà workspace còn giữ mã đó; thêm Project từ form làm đổi Project đang dùng hay chờ job"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-195"
+type = "AC"
+fr = ["FR-130"]
+round_born = 1
+title = "Đổi workspace là một lệnh của cầu (FR-130, AD-W2): POST /workspace/doi kiểm khoá, đổi Project, ghi workspace đang dùng theo đúng thứ tự; hỏng ở bước nào thì workspace và Project đều không đổi, câu báo nêu việc đang chạy"
+scope = ["cau/workspaces.py", "cau/project.py", "tests/workspace.py", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/workspace.py"
+falsifier = "đổi được nửa vời: workspace đổi mà Project không đổi hay ngược lại; đổi khi có job ghi đang chạy mà không báo; thứ tự khoá, đổi, ghi sai nên hỏng giữa chừng để lại trạng thái lẫn"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-196"
+type = "AC"
+fr = ["FR-131"]
+round_born = 1
+title = "Waiting và số đếm theo workspace (FR-131): danh sách, số trên thanh bên và Dock chỉ tính Project trong workspace; cuối Waiting có N more in other workspaces, nguồn ngoài workspace đọc lỗi thì ghi could not be read, không ghi số"
+scope = ["cau/waiting.py", "cau/trang/cho.js", "tests/workspace.py", "tests/cho_toi.py", "tests/ws_trang.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/workspace.py && node --test tests/ws_trang.test.cjs && python3 tools/bien_lai.py FR-131 man/cho/tests/cho_midnight.test.cjs"
+falsifier = "Waiting hay số Dock đếm cả Project ngoài workspace; thiếu dòng N more in other workspaces; nguồn ngoài lỗi mà vẫn ghi số hay làm sai số trong workspace; bấm N more không mở sang workspace chứa Project"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-197"
+type = "AC"
+fr = ["FR-131"]
+round_born = 1
+title = "Hàng tab Project theo workspace (FR-131): workspace một Project thì không có hàng tab, Connections và Activity dời vào hàng mục của màn; nhiều Project thì hàng tab chỉ có Project của workspace; API nạp lại khi đổi"
+scope = ["cau/trang/chung.js", "cau/trang/jenkins.js", "cau/trang/git.js", "cau/trang/secret.js", "tests/ws_trang.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test tests/ws_trang.test.cjs && python3 tools/bien_lai.py FR-131 man/git/tests/git_midnight.test.cjs"
+falsifier = "hàng tab còn khi workspace một Project, hay có Project ngoài workspace; Connections, Activity mất chỗ khi dời; màn không có hàng mục không ghi tên workspace và Project; API giữ Project cũ sau khi đổi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-198"
+type = "AC"
+fr = ["FR-130", "FR-131"]
+round_born = 1
+title = "Ô và menu workspace ở thanh bên (FR-130): ô màu hai chữ cái và tên, menu có workspace, số Project, số việc chờ, Manage workspaces…; Bảng lệnh có Switch workspace to …, New workspace…; thanh bên chỉ hiện Công cụ của workspace, Setup và Find luôn có; ô bấm được ≥ 44 px ở mọi cỡ, đọc được bằng trình đọc màn hình"
+scope = ["shell.html", "ui/token.css", "tests/ws_khung.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test tests/ws_khung.test.cjs"
+falsifier = "chưa có workspace mà vẫn có ô; menu thiếu số Project hay số việc chờ; Bảng lệnh thiếu lệnh đổi, tạo workspace; Công cụ ngoài workspace còn hiện, hay Setup, Find bị ẩn; đứng ở Công cụ bị ẩn mà không chuyển; ô nhỏ hơn 44 px ở Icons only hay thanh bên phải; không có tên cho trình đọc màn hình"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-199"
+type = "AC"
+fr = ["FR-129"]
+round_born = 1
+title = "Setup › Workspaces (FR-129): danh sách có All projects, form tạo và sửa chỉ mở Create khi đủ và nói còn thiếu gì, bảy màu đạt 4,5:1 không có đỏ, Công cụ vai đang ẩn ghi off for your role; Add a project… mở ngay trong form, Project vừa thêm được tick sẵn và còn lại khi Cancel workspace"
+scope = ["cai_dat.html", "cai_dat.py", "man/setup/tests/setup_midnight.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test --test-name-pattern='^FR-129 ' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Create mở khi thiếu tên, Project hay Công cụ, hoặc không nói thiếu gì; có màu đỏ hay màu dưới 4,5:1; Công cụ vai ẩn mở thêm quyền; Add a project… rời form hay làm mất chữ đang nhập; Project vừa thêm không được tick, hay bị xoá khi Cancel workspace mà câu báo không nói trước; Enter của bộ gõ tiếng Việt lưu form"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-200"
+type = "AC"
+fr = ["FR-132"]
+round_born = 1
+title = "Mỗi workspace nhớ riêng (FR-132): Công cụ, Project, env, mục đang xem của từng Công cụ lưu ở localStorage jig-ws-<mã>; không nhớ kế hoạch, mã xác nhận, chữ trong ô bí mật; lần trước ở PROD thì mở lại về env thấp nhất; Project hay env đã nhớ không còn thì lấy cái đầu tiên"
+scope = ["cau/trang/chung.js", "shell.html", "tests/ws_khung.test.cjs", "tests/ws_trang.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test tests/ws_khung.test.cjs tests/ws_trang.test.cjs"
+falsifier = "mở lại workspace hay app mà vào thẳng PROD; nhớ chung cho mọi workspace; lưu kế hoạch, mã xác nhận hay chữ bí mật vào localStorage; Project, env đã nhớ không còn làm trang trống thay vì lấy cái đầu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-201"
+type = "AC"
+fr = ["FR-133"]
+round_born = 1
+title = "Phạm vi Project ở cầu (FR-133): du_an.scope và các proxy SERVICES, ENV_ORDER, SM_ENV, ENV_JENKINS, AUTO_APPROVE theo Project của yêu cầu; rà mọi chỗ mở luồng, tiến trình con, bộ nhớ toàn cục (pham-vi.md); hai Project trùng tên repo, 1 000 yêu cầu đồng thời, 0 lẫn (SM-W3)"
+scope = ["du_an.py", "cau/server.py", "cau/jenkins.py", "cau/sm.py", "cau/argo.py", "cau/runner.py", "tests/pham_vi.py", "docs/prds/prd-jig-workspace-2026-11-25/prd.md", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tests/pham_vi.py"
+falsifier = "một yêu cầu thấy repo, env, tag AWS, kế hoạch hay bộ đệm của Project khác; luồng nền hay tiến trình con chạy ở Project mặc định thay vì Project của yêu cầu; chỗ mở luồng mới không có trong bảng pham-vi.md; phép thử đồng thời có lẫn"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-202"
+type = "AC"
+fr = ["FR-133"]
+round_born = 1
+title = "Header X-Jig-Project (FR-133): trang gửi mã Project ở mọi lời gọi; đường ghi thiếu header hay sai mã thì cầu từ chối, không rơi về Project mặc định; mọi lời gọi ghi của các trang và của app khớp bảng đường cau/routes.py"
+scope = ["cau/server.py", "cau/routes.py", "cau/trang/chung.js", "tests/pham_vi.py", "tests/duong_ghi.test.cjs", "tests/gop.py", "tests/post_trang.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/pham_vi.py && node --test tests/duong_ghi.test.cjs"
+falsifier = "đường ghi chạy được khi thiếu header hay mã Project lạ; trang có lời gọi ghi không mang header; đường ghi mới không nằm trong bảng routes.py hay nằm cả hai bảng; REQUIRE_PROJECT_HEADER tắt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-203"
+type = "AC"
+fr = ["FR-133", "FR-134"]
+round_born = 1
+title = "Bộ đệm và kế hoạch mang Project (FR-133, FR-134): bộ đệm Jenkins, SM, Argo và kế hoạch ghi mã Project; kế hoạch dựng ở A mà gửi từ B thì cầu từ chối 409, không gửi gì ra ngoài"
+scope = ["cau/jenkins.py", "cau/sm.py", "cau/argo.py", "cau/runner.py", "tests/pham_vi.py", "tests/gop_jenkins.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/pham_vi.py"
+falsifier = "bộ đệm của Project A trả cho yêu cầu của B; kế hoạch của A gửi được từ B, hay bị từ chối sau khi đã gọi ra ngoài; mã trả khác 409"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-204"
+type = "AC"
+fr = ["FR-134"]
+round_born = 1
+title = "Job không khoá việc chuyển (FR-134): job đang chạy ở A thì vẫn chuyển sang B ngay, job A chạy tiếp, log và báo Mac vẫn về, thanh bên có dấu running ở workspace của A; ghi ở B khi A đang ghi thì lần lượt, câu báo nêu tên Project đang chạy; xoá Project đang có job vẫn từ chối"
+scope = ["cau/project.py", "shell.html", "tests/pham_vi.py", "tests/workspace.py", "tests/ws_cua_so.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/pham_vi.py && node --test tests/ws_cua_so.test.cjs"
+falsifier = "đổi Project hay workspace bị chặn vì job ở Project khác; job A dừng, mất log hay mất báo Mac khi chuyển; thiếu dấu running; câu báo khi phải chờ không nêu Project; xoá được Project đang có job"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-205"
+type = "AC"
+fr = ["FR-133"]
+round_born = 1
+title = "Đổi Project hay workspace không nạp lại màn khác và không xoá kế hoạch của Project kia (FR-133)"
+scope = ["cau/trang/chung.js", "shell.html", "tests/ws_cua_so.test.cjs", "tests/gop_jenkins.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test tests/ws_cua_so.test.cjs tests/gop_jenkins.test.cjs && python3 tools/bien_lai.py FR-133 man/git/tests/git_midnight.test.cjs"
+falsifier = "đổi Project làm màn khác nạp lại, mất bộ lọc hay chỗ đang xem; kế hoạch dở của Project kia bị xoá"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-206"
+type = "AC"
+fr = ["FR-135"]
+round_born = 1
+title = "Xem gộp (FR-135): workspace nhiều Project thì Jenkins (Status, Latest builds, History), Git (Merge requests), Argo là một danh sách, mỗi dòng có tên Project, lọc được theo Project; env là hợp theo KNOWN_ENVS; một Project đọc lỗi thì chỉ phần đó báo lỗi kèm tên, số tổng là «?» khi thiếu nguồn"
+scope = ["cau/jenkins.py", "cau/argo.py", "cau/trang/jenkins.js", "cau/trang/git.js", "cau/trang/argo.js", "tests/gop.py", "tests/gop_jenkins.test.cjs", "tests/gop_git_argo.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/gop.py && node --test tests/gop_jenkins.test.cjs && python3 tools/bien_lai.py FR-135 man/git/tests/git_midnight.test.cjs"
+falsifier = "danh sách gộp thiếu tên Project ở dòng hay không lọc được; env sai thứ tự KNOWN_ENVS; một Project lỗi làm trống cả danh sách hay số tổng vẫn là số; đọc lỗi không nêu tên Project; đo thật: tests/e2e_gop_wk.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-207"
+type = "AC"
+fr = ["FR-136"]
+round_born = 1
+title = "Ghi tách từng Project (FR-136): tick nhiều dòng của hai Project để duyệt, merge, Sync thì nút khoá, ghi Pick items from one project; hộp xác nhận ghi tên Project ở dòng đầu; Trigger, Tags, Secrets, API không gộp, chọn một Project bằng thanh chọn ở đầu màn"
+scope = ["cau/trang/jenkins.js", "cau/trang/git.js", "cau/trang/argo.js", "cau/trang/secret.js", "tests/gop.py", "tests/gop_jenkins.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "python3 tests/gop.py && node --test tests/gop_jenkins.test.cjs && python3 tools/bien_lai.py FR-136 man/git/tests/git_midnight.test.cjs"
+falsifier = "duyệt, merge hay Sync gửi được dòng của hai Project một lần; hộp xác nhận không ghi tên Project; Trigger, Tags, Secrets hay API ghi sang Project khác Project đang chọn ở thanh chọn; đo thật: tests/e2e_gop_wk.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-208"
+type = "AC"
+fr = ["FR-137"]
+round_born = 1
+title = "Workspace ở cửa sổ riêng (FR-137): Open in new window mở cửa sổ độc lập ở workspace đó, tối đa 4, tên cửa sổ có tên workspace, viền PROD đỏ theo từng cửa sổ; mở lại app chỉ mở cửa sổ chính; SSH chỉ ở cửa sổ chính, cửa sổ phụ bấm SSH thì đưa cửa sổ chính ra trước"
+scope = ["app/main.swift", "shell.html", "tests/ws_app.test.cjs", "tests/ws_cua_so.test.cjs", "tests/wk_cua_so_ws.swift", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
+receipt_cmd = "node --test tests/ws_app.test.cjs tests/ws_cua_so.test.cjs"
+falsifier = "cửa sổ phụ dùng chung workspace hay Project với cửa sổ chính; mở được quá 4; viền PROD sai cửa sổ; mở lại app khôi phục cửa sổ phụ; cửa sổ phụ có terminal SSH riêng; đo thật: tests/e2e_cua_so_ws_mac.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-209"
+type = "AC"
+fr = ["FR-138"]
+round_born = 1
+title = "Đóng nhiều Tab tệp (FR-138, Phương 25/11 «thêm tính năng close all file hoặc close all right hoặc close all left ở 1.20 luôn nhé»): chuột phải trên Tab tệp có Close, Close All to the Left, to the Right, Close All Files; đóng đúng nhóm, không bao giờ đóng terminal; tệp chưa lưu hỏi đúng hộp của FR-69; mục không còn tab thì mờ kèm lý do; dùng được bằng bàn phím"
+scope = ["ssh/js/tep.js", "ssh/js/tabs.js", "ssh/js/cua-so.js", "shell.html", "tests/dong_nhieu_tep.test.cjs", "docs/prds/prd-jig-giao-dien-ssh-2026-11-17/prd.md"]
+receipt_cmd = "node --test tests/dong_nhieu_tep.test.cjs"
+falsifier = "lệnh đóng chạm tab terminal; đóng sai bên hay sót tab; tệp chưa lưu bị đóng không hỏi, hay hỏi bằng hộp khác FR-69; tab đang xem bị đóng mà chọn tab kề thay vì tab được bấm chuột phải; menu không mở bằng Shift+F10, phím Menu; Esc không trả con trỏ về tab; đo thật: tests/e2e_dong_tep_wk.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-210"
+type = "AC"
+fr = ["FR-139"]
+round_born = 1
+title = "PROD có tệp làm việc như env khác (FR-139, Phương 26/11 «làm cho PROD cũng dùng được»): Fetch PROD ghi aws_secrets_prod.json quyền 600 như env khác, nên Fill, Push, Add missing, Compare dùng được ở PROD; tệp không do Jig ghi lần cuối (bản dựng tay cho golive) đổi tên thành aws_secrets_prod.tay-<giờ>.json, không bao giờ tự xoá, nhận ra bằng dấu sha256 .aws_secrets_prod.jig; giữ nguyên các chốt PROD (gõ tên env, mã xác nhận, vai không ghi PROD)"
+scope = ["cau/sm.py", "cau/tep_tay.py", "cau/trang/secret.js", "devops_cau.py", "tests/sm_prod.py", "tests/fill_nap.test.cjs", "tests/e2e_prod_cau.sh", "tests/e2e_prod_kho.py", "tests/e2e_prod_wk.js", "tests/e2e_prod_wk.sh", "docs/prds/prd-cfm-devops-console-2026-11-06/prd.md"]
+receipt_cmd = "python3 tests/sm_prod.py"
+falsifier = "Fetch PROD vẫn chỉ ghi .fetch-<giờ> nên Fill, Push ở PROD không có tệp; bản dựng tay aws_secrets_prod.json bị ghi đè, bị xoá hay bị luật dọn đánh dấu thừa thay vì đổi tên .tay-<giờ>; tệp Jig vừa ghi lại bị coi là tệp tay; tệp làm việc PROD quyền khác 600; vai Developer hay Release approver ghi được PROD, hay Push PROD bỏ bước gõ prod và mã; đo thật: tests/e2e_prod_wk.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-211"
+type = "AC"
+fr = ["FR-140"]
+round_born = 1
+title = "Mọi máy dùng một thư mục dữ liệu của Jig (FR-140, Phương 26/11 «hạn chế việc mỗi máy cấu hình folder khác nhau»): dữ liệu ở ~/Documents/devops-tool-skill chép một lần sang ~/Library/Application Support/Jig/devops (tạm, kiểm sha256, rename, khoá, dấu .da-chuyen.json), không chép .skills, .venv; thư mục cũ không đổi một byte; Setup có một dòng đã chuyển; skill là bản trong app, lấy từ bo-skill/ của repo lúc dựng; đủ ca biên của bảng AC-211 trong PRD"
+scope = ["jig_cfg.py", "jig_move.py", "cai_dat.py", "cai_dat.html", "cau/main.py", "cau/sm.py", "build-app.sh", "bo-skill/README.md", "tests/chuyen_thu_muc.py", "tests/chuyen_thu_muc_loi.py", "tests/e2e_chuyen_wk.sh", "tests/bo_skill.py", "docs/prds/prd-jig-thu-muc-2026-11-26/prd.md"]
+receipt_cmd = "python3 tests/chuyen_thu_muc.py && python3 tests/bo_skill.py"
+falsifier = "Jig còn đọc hay sửa ~/Documents/devops-tool-skill sau khi chuyển; NEW dở dang khi chép hỏng (hết chỗ, sha lệch, bị giết) hay thư mục tạm còn sót; hai tiến trình cùng chép; .skills hay .venv bị chép; tệp NEW quyền khác 600, thư mục khác 700; NEW đang dùng bị trộn hay bị xoá; Setup máy mới có phần tử mới; dòng token còn trong devops.env mới hay đè Keychain; Fetch hỏng ngay sau chuyển vì chưa có venv boto3; bản dựng lấy skill từ ~/Documents của máy dựng, hay mã nguồn có skills/ làm cầu thử có skill thật; make loi-chuyen có lỗi cố ý không bị bắt; đo thật: tests/e2e_chuyen_wk.sh trên Mac có dòng HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-212"
+type = "AC"
+fr = ["FR-141"]
+round_born = 1
+title = "Find quét khả năng Compare with code từng repo lúc thêm Project (FR-141): cột Code check (can compare, partial, not supported, empty repo) và dòng tóm tắt; GitLab 404, token hết hạn, bộ quét hỏng thì hàng «chưa đánh giá được» kèm lý do, Find không bị chặn; cây GitLab nhiều trang đọc đủ; chạm giới hạn số tệp thì dừng và báo cắt"
+scope = ["quet_kha_nang.py", "cau/project.py", "du_an.py", "cai_dat.html", "cau/routes.py", "cau/server.py", "cau/setup.py", "tests/cmp_khuon.py", "tests/quet_kha_nang.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py"
+falsifier = "Find chờ hay hỏng khi một repo quét lỗi; hàng lỗi không nêu lý do; chỉ đọc trang đầu của cây GitLab; vượt giới hạn tệp mà không báo cắt; repo trống báo lỗi thay vì nhãn empty repo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-213"
+type = "AC"
+fr = ["FR-141"]
+round_born = 1
+title = "Khuôn Compare lưu theo Project trong du-an.json (FR-141): Compare bật khi có repo «có thể»; Setup có Scan code again; quét lại giữ nguon_ngoai; khuôn hỏng thì Compare tắt như trước 1.21, không ném lỗi; Project chưa quét thì Setup nói tắt vì chưa quét"
+scope = ["du_an.py", "cau/project.py", "cau/setup.py", "cai_dat.html", "tests/cmp_khuon.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py"
+falsifier = "Compare tự bật khi chỉ có repo partial hay not supported; repo trống được đưa vào Compare; quét lại làm mất tiền tố nguồn ngoài khai tay; du-an.json hỏng phần khuôn làm cầu ném lỗi hay tắt cả Project; Setup không nói vì sao Compare tắt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-214"
+type = "AC"
+fr = ["FR-142"]
+round_born = 1
+title = "Compare with code của Project khác chạy doi_chieu_env.py thật qua bộ đọc Node (doc_env_node.py), đầu ra theo khuôn chung (khuon_env.py), không lộ value (FR-142): getOrThrow, get(…, mặc định), bắt buộc có điều kiện; tên ráp chỉ ghi tiền tố; tệp test và tệp công cụ không tính; Project chưa có khuôn thì từ chối và chỉ đường quét"
+scope = ["doi_chieu_env.py", "doc_env_node.py", "khuon_env.py", "cau/sm.py", "tests/cmp_khuon.py", "tests/doc_env_node.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py"
+falsifier = "Compare Project khác chạy node hay chạy mã của repo; kết quả hay tệp kết quả chứa value; bộ đọc tính biến trong tệp test, công cụ; tên ráp lúc chạy bị coi là tên đầy đủ; bộ đệm giữa hai lượt làm lẫn repo; Project chưa quét mà vẫn so"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-215"
+type = "AC"
+fr = ["FR-143"]
+round_born = 1
+title = "Biến bắt buộc thiếu và mặc định chỉ chạy ở local chỉ ⚠, không chặn duyệt (FR-143, Phương 26/11 câu 2); luật giá trị, mặc định chung, kiểm chéo, độ dài ≥ 32 byte của ClassForMe không áp cho Project khác; Fill chip vàng, không chip đỏ; Overview tính vào «xem»"
+scope = ["kiem_env.py", "khuon_env.py", "cau/matrix.py", "cau/sm.py", "cau/trang/secret.js", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+falsifier = "biến bắt buộc thiếu của Project khác lên Must fix, chặn duyệt hay thành chip đỏ ở Fill; luật riêng của ClassForMe (giá trị, độ dài, kiểm chéo) áp cho Project khác; nhãn lặp; Overview đếm thành lỗi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-216"
+type = "AC"
+fr = ["FR-144"]
+round_born = 1
+title = "Nhãn trên Compare, Fill và Overview (FR-144, Phương 26/11 câu 1 và 7): Vite so chỉ tên, nhãn partial, DEV và MODE không tính; eaw-payment và repo trống khác hiện «empty repo», không báo lỗi; repo chưa hỗ trợ hiện «not compared»; Overview ô repo trống là «— empty repo», không phải ô lỗi"
+scope = ["cau/trang/secret.js", "cau/matrix.py", "doi_chieu_env.py", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+falsifier = "repo Vite bị so như backend hay thiếu nhãn partial; DEV, MODE bị đếm; repo trống báo lỗi hay hiện như đã có giá trị (◌ set · not checked); repo chưa hỗ trợ trông như đã so"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-217"
+type = "AC"
+fr = ["FR-144"]
+round_born = 1
+title = "Ghi chú PREPROD (FR-144, Phương 26/11 câu 4): PREPROD so với mã và .env.example, Compare và Fill ghi rõ không có lớp manifest và nêu tiền tố nguồn ngoài; UAT không có ghi chú"
+scope = ["cau/trang/secret.js", "doi_chieu_env.py", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+falsifier = "PREPROD thiếu ghi chú hay ghi chú hiện ở UAT; Fill PREPROD không có ghi chú ở đầu danh sách; ghi chú không nêu tiền tố nguồn ngoài"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-218"
+type = "AC"
+fr = ["FR-145"]
+round_born = 1
+title = "Tiền tố nguồn ngoài khai tay trong du-an.json (FR-145, Phương 26/11 câu 3; Jig không đọc repo aiworkshop-viper): DB_ và REDIS_* là tiền tố, tên đầy đủ khớp đúng tên, chuỗi rỗng không khớp gì, mục sai khuôn bị bỏ"
+scope = ["khuon_env.py", "du_an.py", "tests/cmp_khuon.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py"
+falsifier = "chuỗi rỗng khớp mọi biến; tên đầy đủ khớp như tiền tố; mục sai khuôn làm hỏng cả khuôn; Jig đọc repo aiworkshop-viper để đoán nguồn ngoài"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-219"
+type = "AC"
+fr = ["FR-146"]
+round_born = 1
+title = "ClassForMe không đổi kết quả (FR-146): stdin sáu khoá, 12 repo, luật cũ giữ, không quét lại, không ghi chú mới, DOM như 1.17 (SM-WC1), kiem_env và jig check uat, preprod giống từng byte trước/sau 1.21"
+scope = ["cau/sm.py", "du_an.py", "doi_chieu_env.py", "cau/trang/secret.js", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+falsifier = "Compare, Fill hay Overview của ClassForMe đổi chữ, đổi số hay có phần tử mới; ClassForMe bị quét khả năng; luật REDIS_SSLMODE hay luật cũ khác đổi; đo thật: tests/e2e_ws_wk.sh có CAY_117 báo SM-WC1 HONG"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-220"
+type = "AC"
+fr = ["FR-142"]
+round_born = 1
+title = "Độ đúng bộ đọc Node trên clone edu-ai chỉ đọc (FR-142, PRD §5): phủ tên trong .env.example ≥ 90 % (đo 27/11: 556/596 = 93,3 %), 0 tên bịa; chạy trên Mac với clone chỉ đọc, không chạy node, không đọc .env thật"
+scope = ["doc_env_node.py", "khuon_env.py", "quet_kha_nang.py", "tests/do_eduai.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/do_eduai.py . <thư mục clone edu-ai chỉ đọc trên Mac>"
+falsifier = "phủ .env.example dưới 90 %; có tên bịa (không có nguyên văn trong tệp mã nào); bộ đọc chạy node hay đọc .env thật; hai lần chạy cho số khác nhau"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-221"
+type = "AC"
+fr = ["FR-141", "FR-142", "FR-143", "FR-144", "FR-145", "FR-146"]
+round_born = 1
+title = "E2e Compare with code cho Project khác trên WebKit thật (HOME giả, repo giả kiểu edu-ai, GitLab và Jenkins giả): Find, Setup, Compare, Fill, Overview đầu–cuối, không lỗi JS, tệp kết quả không chứa value"
+scope = ["tests/e2e_cmp_wk.sh", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "/bin/bash tests/e2e_cmp_wk.sh (trên Mac, xem đầu tệp)"
+falsifier = "tests/e2e_cmp_wk.sh trên Mac có dòng HONG hay thoát khác 0; có lỗi JS ở Setup hay Secrets; tệp kết quả Compare chứa value giả"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-222"
+type = "AC"
+fr = ["FR-141", "FR-142", "FR-143", "FR-144", "FR-145", "FR-146"]
+round_born = 1
+title = "Lỗi cố ý cài vào bản chép của mã Compare Project khác đều bị tests/cmp_khuon.py và tests/cmp_trang.test.cjs bắt (24 lỗi)"
+scope = ["tests/cmp_loi.py", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "Makefile"]
+receipt_cmd = "python3 tests/cmp_loi.py"
+falsifier = "make loi-cmp có lỗi cố ý không bị bắt; đoạn đúng của một lỗi không còn trong mã (bộ cài lỗi cũ) mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-223"
+type = "AC"
+fr = ["FR-142"]
+round_born = 1
+title = "Nhóm thông tin so với .env.example (FR-142): khai mà mã không đọc, và mã đọc mà không khai; repo không có .env.example thì không có hai nhóm; chỉ là thông tin, không phải lỗi"
+scope = ["doi_chieu_env.py", "khuon_env.py", "cau/trang/secret.js", "tests/cmp_khuon.py", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
+receipt_cmd = "python3 tests/cmp_khuon.py"
+falsifier = "hai nhóm hiện khi repo không có .env.example; nhóm thông tin bị đếm vào lỗi hay Must fix; tên trong nhóm sai chiều"
+needs = ["machine"]
+
+# >>> Jig Midnight (PRD prd-jig-midnight-prototype-2026-11-30, D-20): AC-260 đến AC-313; FR-167 đến FR-215 khai qua trường fr.
+# Receipt chạy test Midnight qua tools/bien_lai.py: đỏ khi không test nào khớp mã chạy thật (khớp mà skip cũng đỏ).
+
+[[unit]]
+id = "AC-260"
+type = "AC"
+fr = ["FR-167"]
+round_born = 1
+title = "Token đúng tên và giá trị Midnight; 0 mã màu thô ngoài tệp theme và danh sách màu hãng (FR-167); ca biên: thêm theme thứ hai chỉ bằng một tệp; color-mix được phép"
+scope = ["ui/theme/*.css", "ui/ui.css", "ui/brand.js", "ui/token.css", "man/*/trang/*.css"]
+receipt_cmd = "python3 tests/kiem_mau.py && python3 tests/ui_kiem.py"
+falsifier = "một mã màu thô (#hex, rgb(), tên màu) ngoài ui/theme/ và ui/brand.js, token Midnight sai tên hay giá trị mà không có mã §9, hay thêm theme thứ hai phải sửa nhiều hơn một tệp"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-261"
+type = "AC"
+fr = ["FR-168"]
+round_born = 1
+title = "Rail đúng thứ tự, nhãn, logo, phím; huy hiệu Jenkins; topbar crumb (FR-168); ca biên: đổi workspace dựng lại crumb; SSH ẩn topbar"
+scope = ["shell.html", "ui/jig.js", "ui/brand.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-261 tests/khung_midnight.test.cjs"
+falsifier = "rail khác thứ tự, nhãn, logo hay phím của NAV prototype, thiếu ô số của Waiting, Find và Setup không ở cuối, đổi workspace mà crumb giữ tên cũ; đo thật: do-1-1/khung.md có lệch ngoài §9"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-262"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+title = "Helper dùng chung: confirm có gate, Enter, Esc; drawer Esc và bấm nền; toast 3,2 giây; không cuộn ngang ở 1180×760 (FR-169); ca biên: chữ rất dài (hunter-<uuid>) không tràn"
+scope = ["ui/jig.js", "ui/ui.css"]
+receipt_cmd = "python3 tools/bien_lai.py AC-262 tests/khung_midnight.test.cjs"
+falsifier = "confirm bật nút khi gõ sai hoa thường, Enter bấm khi nút khoá, Esc hay bấm nền không huỷ; drawer không đóng bằng Esc hay bấm nền, Esc đóng cả drawer khi có hộp mở trên nó; toast không tự tắt sau 3,2 giây hay thiếu role=status; chữ rất dài (hunter-<uuid>) làm trang cuộn ngang ở 1180×760"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-263"
+type = "AC"
+fr = ["FR-170"]
+round_born = 1
+title = "Keyframe và thời lượng như kiểm kê E; reduced-motion 1 ms; Calm bỏ stagger (FR-170); ca biên: vẽ lại không chạy lại hiệu ứng của phần tử cũ"
+scope = ["ui/ui.css", "ui/theme/*.css", "man/*/trang/*.css"]
+receipt_cmd = "python3 tools/bien_lai.py AC-263 tests/khung_midnight.test.cjs && python3 tools/bien_lai.py FR-170 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "một keyframe của prototype thiếu hay khác chữ trong Jig (trừ shBlink có lý do), reduced-motion không đưa animation và transition về 1 ms, Calm vẫn chạy stagger hay hiệu ứng vào trang, --d-*, --ease khác prototype"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-264"
+type = "AC"
+fr = ["FR-171"]
+round_born = 1
+title = "Mọi lệnh ghi có hộp; gõ env ở PREPROD, PROD và chỗ prototype đòi; mã chỉ ở Jenkins, Waiting, API env thấp (FR-171); ca biên: cầu từ chối khi thiếu env gõ hay mã ở đường cần mã, dù trang gửi thẳng; đường không cần mã không đòi"
+scope = ["cau/confirm.py", "cau/server.py", "cau/codes.py", "man/*/cau/*.py"]
+receipt_cmd = "python3 tests/xac_nhan.py"
+falsifier = "một lệnh ghi qua cầu mà không gõ env ở PREPROD, PROD hay thiếu mã ở đường cần mã khi trang gửi thẳng; đường không cần mã lại đòi mã"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-265"
+type = "AC"
+fr = ["FR-172"]
+round_born = 1
+title = "Env đi đúng cụm; token không lẫn; URL PROD rỗng thì Not set (FR-172); ca biên: PREPROD theo PREPROD uses; biến môi trường thắng tệp"
+scope = ["to_chuc.py", "argo_token.py", "jenkins_cfm.py", "cau/prod_session.py"]
+receipt_cmd = "python3 tests/cum_prod.py"
+falsifier = "env đi nhầm cụm (PREPROD không theo PREPROD uses), token NON-PROD gửi tới cụm PROD hay ngược lại, URL PROD rỗng mà không ghi Not set, tệp thắng biến môi trường"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-266"
+type = "AC"
+fr = ["FR-173"]
+round_born = 1
+title = "Không còn /vai, khối vai, khoa_prod, chi_doc_secret; ghi PROD cần phiên PROD (FR-173); ca biên: người mới chưa từng chọn vai; tệp vai.json cũ còn trên máy"
+scope = ["cau/*.py", "man/*/cau/*.py", "man/setup/trang/*", "shell.html"]
+receipt_cmd = "python3 tests/bo_vai.py && python3 tests/prod_session.py"
+falsifier = "còn đường /vai, khối vai, khoa_prod, chi_doc_secret; tệp vai.json cũ còn trên máy đổi hành vi; ghi PROD (hay PREPROD đi cụm PROD, D-18) qua được khi chưa có phiên PROD"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-267"
+type = "AC"
+fr = ["FR-174"]
+round_born = 1
+title = "Hai tab có số; số rail = MR + build chờ (FR-174); ca biên: nguồn lỗi hiện ?; hash thắng store"
+scope = ["man/cho/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-267 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "thiếu tab GitLab hay Jenkins hay ô số, số rail khác MR + build chờ, nguồn lỗi không hiện ?, store thắng hash"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-268"
+type = "AC"
+fr = ["FR-175"]
+round_born = 1
+title = "Thanh env chỉ PT, UAT, PREPROD, PROD; PROD đọc cụm prod; rỗng có nút nhảy env (FR-175); ca biên: workspace không có PROD; SIT không xuất hiện"
+scope = ["man/cho/", "du_an.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-268 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "thanh env có SIT hay env không có Approval, PROD đọc cụm nonprod, rỗng mà không có nút nhảy sang env còn build chờ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-269"
+type = "AC"
+fr = ["FR-176"]
+round_born = 1
+title = "Tích sẵn; Approve, Reject theo lô; lý do ≥ 3 ký tự; gõ env ở PREPROD, PROD; 20 mục, một Project (FR-176); ca biên: build rời hàng chờ giữa lúc mở hộp; thời gian chờ từ lúc input"
+scope = ["man/cho/", "cau/confirm.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-269 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "build mới không tích sẵn, Approve, Reject không theo lô, lý do dưới 3 ký tự qua được, PREPROD, PROD không gõ env, quá 20 mục hay hai Project mà nút không khoá, build rời hàng chờ giữa lúc mở hộp vẫn được duyệt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-270"
+type = "AC"
+fr = ["FR-177"]
+round_born = 1
+title = "Đọc 30 giây, dừng khi có hộp hay cửa sổ ẩn; giữ lựa chọn; build mới tích sẵn và toast; người khác xử lý: badge tên rồi rời (FR-177); ca biên: không đọc được người xử lý"
+scope = ["man/cho/", "ui/jig.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-270 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "không đọc lại 30 giây, đọc khi có hộp hay cửa sổ ẩn, mất lựa chọn sau lượt đọc, build mới không tích sẵn hay không có toast, build người khác xử lý không có badge tên trước khi rời"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-271"
+type = "AC"
+fr = ["FR-178"]
+round_born = 1
+title = "Tab GitLab của Waiting; approve có hộp; Merge khoá kèm lý do (FR-178); ca biên: MR vừa duyệt ở lại để merge"
+scope = ["man/cho/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-271 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "tab GitLab của Waiting approve không qua hộp, Merge mở khi MR chưa đủ điều kiện hay khoá không kèm lý do, MR vừa duyệt rời danh sách trước khi merge"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-272"
+type = "AC"
+fr = ["FR-179"]
+round_born = 1
+title = "Một env; ô đếm lọc; Waiting approval chỉ ở UAT trở lên và dẫn sang Waiting; sort; Filter services; rỗng (FR-179); ca biên: Triggered by me không có build"
+scope = ["man/jenkins/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-272 man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "bảng trộn nhiều env, ô đếm không lọc, Waiting approval ở SIT hay không dẫn sang Waiting, sort sai, Filter services không lọc, rỗng không có Clear filters, Triggered by me lọc sai"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-273"
+type = "AC"
+fr = ["FR-180"]
+round_born = 1
+title = "Stepper từ wfapi; câu dưới stepper; đọc 10 giây; hàng giữ chỗ khi chuột trong bảng (FR-180); ca biên: pipeline thiếu stage; build có hai input"
+scope = ["man/jenkins/", "nguon/jenkins/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-273 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_hang.py"
+falsifier = "stepper không theo wfapi, câu dưới stepper sai trạng thái, không đọc lại 10 giây, hàng nhảy chỗ khi chuột trong bảng, pipeline thiếu stage hay build hai input làm hỏng hàng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-274"
+type = "AC"
+fr = ["FR-181"]
+round_born = 1
+title = "Phân loại 6 nguyên nhân; gợi ý theo loại; Copy error, Full log (FR-181); ca biên: log không khớp loại nào"
+scope = ["man/jenkins/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-274 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_vi_sao.py"
+falsifier = "log mẫu bị xếp sai loại trong 6 nguyên nhân, gợi ý không theo loại, thiếu Copy error, Full log, log không khớp loại nào làm trống câu nguyên nhân"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-275"
+type = "AC"
+fr = ["FR-182"]
+round_born = 1
+title = "Replay: kế hoạch rồi duyệt; Node tắt Security Scans, web tắt SonarQube; nhiều build (FR-182); ca biên: build đang chạy hay hỏng chỗ khác: từ chối; mainScript không có stage đó; job có build mới hơn"
+scope = ["man/jenkins/", "nguon/jenkins/replay.py", "bo-skill/jenkins/scripts/jenkins.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-275 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_replay.py && python3 tests/skill_replay.py"
+falsifier = "Replay chạy không qua kế hoạch và duyệt, Node không tắt Security Scans hay web không tắt SonarQube, build đang chạy, hỏng chỗ khác, mainScript thiếu stage hay job có build mới hơn mà vẫn replay; skill replay (D-24) POST khi thiếu --yes hay có --plan"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-276"
+type = "AC"
+fr = ["FR-183"]
+round_born = 1
+title = "Retrigger Helm: replay tắt mọi stage trước Helm Deploy, cùng tham số; kế hoạch rồi duyệt (FR-183); ca biên: build không hỏng ở Helm: từ chối; build đang chạy; image không còn ở ECR"
+scope = ["man/jenkins/", "nguon/jenkins/replay.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-276 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_replay.py"
+falsifier = "Retrigger Helm không tắt mọi stage trước Helm Deploy, đổi tham số, chạy khi build không hỏng ở Helm hay đang chạy, image không còn ở ECR mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-277"
+type = "AC"
+fr = ["FR-184"]
+round_born = 1
+title = "Rebuild cùng tham số (FR-184); ca biên: build Rejected"
+scope = ["man/jenkins/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-277 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_hang.py"
+falsifier = "Rebuild đổi tham số, không qua hộp, chạy được ở build Rejected"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-278"
+type = "AC"
+fr = ["FR-185"]
+round_born = 1
+title = "Trang Jenkins không còn duyệt; Compare tô theo env bên trái, Only differences; drawer Trigger hai bước (FR-185); ca biên: SIT không gate"
+scope = ["man/jenkins/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-278 man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "trang Jenkins còn nút duyệt, Compare không tô theo env bên trái hay Only differences không lọc, drawer Trigger không hai bước hay SIT bị gate"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-279"
+type = "AC"
+fr = ["FR-186"]
+round_born = 1
+title = "Năm bộ lọc có số; tìm; Merged, Closed đọc được (FR-186); ca biên: nhóm nhiều hơn 100 MR"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-279 man/git/tests/git_midnight.test.cjs"
+falsifier = "năm bộ lọc thiếu số hay đếm sai, tìm không lọc, Merged, Closed không đọc được, nhóm hơn 100 MR bị cắt im lặng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-280"
+type = "AC"
+fr = ["FR-187"]
+round_born = 1
+title = "Approve và bỏ approve có hộp; Yours theo user_can_approve (FR-187); ca biên: MR đổi sha giữa lúc xem và lúc gửi"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-280 man/git/tests/git_midnight.test.cjs"
+falsifier = "Approve, bỏ approve không qua hộp, Yours không theo user_can_approve, MR đổi sha giữa lúc xem và lúc gửi vẫn được duyệt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-281"
+type = "AC"
+fr = ["FR-188"]
+round_born = 1
+title = "Năm lý do khoá; squash và delete branch được gửi; gõ nhánh đích (FR-188); ca biên: nhiều MR khác nhánh đích"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-281 man/git/tests/git_midnight.test.cjs"
+falsifier = "Merge mở khi có một trong năm lý do khoá, squash, delete branch không được gửi, nhiều MR khác nhánh đích merge chung một lô"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-282"
+type = "AC"
+fr = ["FR-189"]
+round_born = 1
+title = "Close MR có hộp; state_event=close; Activity (FR-189); ca biên: GitLab trả 403"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-282 man/git/tests/git_midnight.test.cjs"
+falsifier = "Close MR không qua hộp, không gửi state_event=close, không ghi Activity, GitLab 403 mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-283"
+type = "AC"
+fr = ["FR-190"]
+round_born = 1
+title = "Drawer đủ phần; job pipeline thật; note MARK (FR-190); ca biên: MR không có pipeline; không có note"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-283 man/git/tests/git_midnight.test.cjs"
+falsifier = "drawer thiếu phần, job pipeline không thật, thiếu note MARK, MR không có pipeline hay note làm hỏng drawer"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-284"
+type = "AC"
+fr = ["FR-191"]
+round_born = 1
+title = "Tags như prototype, kiểm của 1.22 còn (FR-191); ca biên: version sai khuôn; commit đã có tag"
+scope = ["man/git/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-284 man/git/tests/git_midnight.test.cjs"
+falsifier = "Tags khác bố cục prototype, kiểm của 1.22 mất (version sai khuôn qua được, commit đã có tag không cảnh báo)"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-285"
+type = "AC"
+fr = ["FR-192"]
+round_born = 1
+title = "Ô tóm tắt lọc; tìm /; Backend, Web; cột Pods (FR-192); ca biên: app Missing; 0 pod"
+scope = ["man/argo/", "argo_token.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-285 man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_cau_midnight.py"
+falsifier = "ô tóm tắt không lọc, / không tìm, Backend, Web không chia, cột Pods sai, app Missing hay 0 pod làm hỏng dòng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-286"
+type = "AC"
+fr = ["FR-193"]
+round_born = 1
+title = "Chi tiết dòng; khung tiến độ (FR-193); ca biên: app nhiều ReplicaSet"
+scope = ["man/argo/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-286 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "chi tiết dòng thiếu phần, khung tiến độ không theo việc đang chạy, app nhiều ReplicaSet hiện sai"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-287"
+type = "AC"
+fr = ["FR-194"]
+round_born = 1
+title = "Reload secrets đủ ba bước, chờ từng pod (FR-194); ca biên: Secret không do ExternalSecret; quá trần"
+scope = ["man/argo/", "argo_token.py"]
+receipt_cmd = "python3 tools/bien_lai.py FR-194 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Reload secrets thiếu một trong ba bước hay không chờ từng pod, Secret không do ExternalSecret vẫn cho Reload, quá trần mà vẫn chạy"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-288"
+type = "AC"
+fr = ["FR-195"]
+round_born = 1
+title = "Xoá đúng RS đang chạy; chờ pod mới Ready (FR-195); ca biên: RS cũ replicas 0; can-i trả no"
+scope = ["man/argo/", "argo_token.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-288 man/argo/tests/argo_cau_midnight.py && python3 tools/bien_lai.py FR-195 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Restart xoá RS không đang chạy (RS cũ replicas 0), không chờ pod mới Ready, can-i trả no mà vẫn xoá"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-289"
+type = "AC"
+fr = ["FR-196"]
+round_born = 1
+title = "URL service và route từ managed-resources (FR-196); ca biên: không có HTTPRoute; route không TLS"
+scope = ["man/argo/", "argo_token.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-289 man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_cau_midnight.py"
+falsifier = "URL service, route không lấy từ managed-resources, không có HTTPRoute làm hỏng menu, route không TLS mà ghi https"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-290"
+type = "AC"
+fr = ["FR-197"]
+round_born = 1
+title = "Delete pod; Sync gõ env; Why? đủ phần (FR-197); ca biên: 403 events"
+scope = ["man/argo/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-290 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Delete pod không qua hộp, Sync không gõ env, Why? thiếu phần, 403 events làm hỏng Why?"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-291"
+type = "AC"
+fr = ["FR-198"]
+round_born = 1
+title = "Live tail che từng dòng; dừng tiến trình con khi đóng; tìm, lọc mức; giờ theo Mac (FR-198); ca biên: luồng đứt giữa chừng; dòng 2 000 ký tự"
+scope = ["man/argo/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-291 man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_cau_midnight.py"
+falsifier = "Live tail không che từng dòng, đóng mà tiến trình con còn sống, tìm, lọc mức sai, giờ theo UTC, luồng đứt giữa chừng hay dòng 2 000 ký tự làm treo trang"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-292"
+type = "AC"
+fr = ["FR-199"]
+round_born = 1
+title = "Argo PROD đọc và ghi bằng token PROD; luôn gõ PROD (FR-199); ca biên: chưa có phiên PROD; token PROD hết hạn"
+scope = ["man/argo/", "argo_token.py", "keychain.py", "cau/prod_session.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-292 man/argo/tests/argo_cau_midnight.py && python3 tools/bien_lai.py FR-199 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Argo PROD đọc hay ghi bằng token NON-PROD, ghi không gõ PROD, ghi khi chưa có phiên PROD (cả PREPROD đi cụm PROD, D-18), token PROD hết hạn mà không báo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-293"
+type = "AC"
+fr = ["FR-200"]
+round_born = 1
+title = "Chỉ tên profile; thời gian còn lại đếm lùi; env từ Setup (FR-200); ca biên: cache SSO không có expiresAt"
+scope = ["man/secret/", "nguon/aws/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-293 man/secret/tests/sm_trang.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "hiện thêm gì ngoài tên profile, thời gian còn lại không đếm lùi, env không theo Setup, cache SSO không có expiresAt làm hỏng trang"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-294"
+type = "AC"
+fr = ["FR-201"]
+round_born = 1
+title = "Device code hiện trên trang; output không ra đĩa hay log; Cancel (FR-201); ca biên: hết 300 giây"
+scope = ["man/secret/", "nguon/aws/sso.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-294 man/secret/tests/sm_trang.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "device code không hiện trên trang, output ra đĩa hay log, Cancel không dừng, quá 300 giây mà không thôi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-295"
+type = "AC"
+fr = ["FR-202"]
+round_born = 1
+title = "Chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value (FR-202); ca biên: account có SM của project khác"
+scope = ["man/secret/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-295 man/secret/tests/sm_trang.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "liệt kê SM của project khác, không đếm phần bị ẩn, phản hồi có value"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-296"
+type = "AC"
+fr = ["FR-203"]
+round_born = 1
+title = "Reveal đọc tệp, không gọi AWS; no-store; không ghi log; thả là xoá khỏi DOM (FR-203); ca biên: chưa fetch; key không có trong tệp; value về sau khi đã thả"
+scope = ["man/secret/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-296 man/secret/tests/sm_trang.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "Reveal gọi AWS thay vì đọc tệp, thiếu no-store, value vào log, thả mà value còn trong DOM, value về sau khi đã thả vẫn hiện"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-297"
+type = "AC"
+fr = ["FR-204"]
+round_born = 1
+title = "Fetch một secret gộp vào tệp; Push cảnh báo xoá field và không tích sẵn; Push không đổi env chung (FR-204); ca biên: Fetch PROD"
+scope = ["man/secret/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-297 man/secret/tests/sm_trang.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "Fetch một secret ghi đè cả tệp, Push không cảnh báo xoá field hay tích sẵn hàng xoá, Push đổi env chung, Fetch PROD không qua phiên PROD"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-298"
+type = "AC"
+fr = ["FR-205"]
+round_born = 1
+title = "Tràn màn hình; kéo 200–520, bấm đúp 300; ⌘B; hàng host; một hàng tab chung; Detach giữ tmux; Add host ghi ~/.ssh/jig_hosts; việc Session ở menu tab (FR-205); ca biên: cửa sổ 1180 với Explorer 520; ~/.ssh/config không có Include; host trùng tên"
+scope = ["man/ssh/", "shell.html"]
+receipt_cmd = "python3 tools/bien_lai.py AC-298 man/ssh/tests/ssh_midnight.test.cjs tests/ssh_doc_lai.py"
+falsifier = "màn SSH không tràn, kéo Explorer ra ngoài 200–520 hay bấm đúp không về 300, ⌘B không ẩn hiện, Detach giết tmux, Add host không ghi ~/.ssh/jig_hosts, host trùng tên qua được"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-299"
+type = "AC"
+fr = ["FR-206"]
+round_born = 1
+title = "Mọi tính năng Explorer 1.22 còn; menu đúng thứ tự; chỉ bắt ⌘ (FR-206); ca biên: Ctrl+B tới được tmux"
+scope = ["man/ssh/", "shell.html"]
+receipt_cmd = "python3 tools/bien_lai.py AC-299 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "một tính năng Explorer 1.22 mất, menu sai thứ tự, bắt phím Ctrl (Ctrl+B không tới tmux)"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-300"
+type = "AC"
+fr = ["FR-207"]
+round_born = 1
+title = "Jump, Up, Back (FR-207); ca biên: ở /; lịch sử rỗng"
+scope = ["man/ssh/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-300 man/ssh/tests/ssh_cay.test.cjs"
+falsifier = "Jump, Up, Back sai đích, ở / hay lịch sử rỗng mà nút vẫn bấm được"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-301"
+type = "AC"
+fr = ["FR-208"]
+round_born = 1
+title = "Đọc 10 giây, dừng đúng sáu điều kiện; giữ trạng thái; một lệnh ssh mỗi lượt (FR-208); ca biên: 20 thư mục mở; host chậm"
+scope = ["man/ssh/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-301 man/ssh/tests/ssh_doc_lai_midnight.test.cjs tests/ssh_doc_lai.py"
+falsifier = "không đọc lại 10 giây, không dừng ở một trong sáu điều kiện, mất trạng thái mở, nhiều hơn một lệnh ssh mỗi lượt"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-302"
+type = "AC"
+fr = ["FR-209"]
+round_born = 1
+title = "7 tab, hash, dirty, Save, Revert; x/y ready đếm thật (FR-209); ca biên: rời tab khi chưa lưu"
+scope = ["man/setup/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-302 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "thiếu một trong 7 tab, hash không mở đúng tab, rời tab chưa lưu mà không hỏi, x/y ready đếm sai"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-303"
+type = "AC"
+fr = ["FR-210"]
+round_born = 1
+title = "Bảng 2×2; kiểm URL; Test; chip env; PREPROD uses (FR-210); ca biên: URL có path; tên máy không có chấm"
+scope = ["man/setup/", "to_chuc.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-303 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "bảng không 2×2, URL có path hay tên máy không có chấm qua được, Test không chạy, PREPROD uses không đổi cụm"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-304"
+type = "AC"
+fr = ["FR-211"]
+round_born = 1
+title = "Thẻ tách NON-PROD, PROD; Set in General →; Forget (FR-211); ca biên: token PROD dán vào ô NON-PROD (sai_cum)"
+scope = ["man/setup/", "cau/connections.py", "keychain.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-304 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "thẻ không tách NON-PROD, PROD, thiếu Set in General →, Forget không xoá, token PROD dán vào ô NON-PROD mà không báo sai_cum"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-305"
+type = "AC"
+fr = ["FR-212"]
+round_born = 1
+title = "Security và Appearance áp toàn app; Reset chỉ Terminal (FR-212); ca biên: Remember = Ask every time"
+scope = ["man/setup/", "ui/ui.css"]
+receipt_cmd = "python3 tools/bien_lai.py AC-305 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "Security, Appearance không áp toàn app, Reset đổi cả phần ngoài Terminal, Remember = Ask every time vẫn nhớ mã"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-306"
+type = "AC"
+fr = ["FR-213"]
+round_born = 1
+title = "Tools 10 công cụ; rail theo công tắc (FR-213); ca biên: tắt hết trừ Setup"
+scope = ["man/setup/", "shell.html"]
+receipt_cmd = "python3 tools/bien_lai.py AC-306 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "Tools không đủ 10 công cụ, rail không theo công tắc, tắt hết trừ Setup làm hỏng shell"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-307"
+type = "AC"
+fr = ["FR-214"]
+round_born = 1
+title = "API theo Midnight; 29 chức năng F1 còn (FR-214); ca biên: gửi ghi ở SIT có hộp"
+scope = ["man/api/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-307 man/api/tests/api_trang.test.cjs man/api/tests/api_cau.py"
+falsifier = "API không theo Midnight hay mất một trong 29 chức năng F1, gửi ghi ở SIT không qua hộp"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-308"
+type = "AC"
+fr = ["FR-167", "FR-168", "FR-169", "FR-170", "FR-171", "FR-172", "FR-173", "FR-209", "FR-210", "FR-211", "FR-212", "FR-213"]
+round_born = 1
+title = "1:1 khung và Setup (FR-167 đến FR-173, FR-209 đến FR-213); ca biên: 7 tab × 2 cỡ cửa sổ"
+scope = ["shell.html", "ui/", "man/setup/trang/", "tests/proto/"]
+receipt_cmd = "python3 tests/do_1_1_bao_cao.py AC-308"
+falsifier = "do-1-1/khung.md hay do-1-1/setup.md có lệch ngoài §9 ở 1440×900 hay 1180×760, đo trên prototype khác bản hiện có, hay thiếu trạng thái khai ở trang_thai.cjs"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-309"
+type = "AC"
+fr = ["FR-174", "FR-175", "FR-176", "FR-177", "FR-178", "FR-179", "FR-180", "FR-181", "FR-182", "FR-183", "FR-184", "FR-185"]
+round_born = 1
+title = "1:1 Waiting và Jenkins (FR-174 đến FR-185); ca biên: rỗng, đang tải, hộp, drawer"
+scope = ["man/cho/trang/", "man/jenkins/trang/", "ui/"]
+receipt_cmd = "python3 tests/do_1_1_bao_cao.py AC-309"
+falsifier = "do-1-1/cho.md hay do-1-1/jenkins.md có lệch ngoài §9, đo trên prototype khác, hay thiếu trạng thái"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-310"
+type = "AC"
+fr = ["FR-186", "FR-187", "FR-188", "FR-189", "FR-190", "FR-191", "FR-192", "FR-193", "FR-194", "FR-195", "FR-196", "FR-197", "FR-198", "FR-199"]
+round_born = 1
+title = "1:1 GitLab và Argo (FR-186 đến FR-199); ca biên: drawer Why?, Pod logs, popover"
+scope = ["man/git/trang/", "man/argo/trang/", "ui/"]
+receipt_cmd = "python3 tests/do_1_1_bao_cao.py AC-310"
+falsifier = "do-1-1/git.md hay do-1-1/argo.md có lệch ngoài §9, đo trên prototype khác, hay thiếu trạng thái"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-311"
+type = "AC"
+fr = ["FR-200", "FR-201", "FR-202", "FR-203", "FR-204", "FR-205", "FR-206", "FR-207", "FR-208", "FR-214"]
+round_born = 1
+title = "1:1 Secrets, SSH, API (FR-200 đến FR-208, FR-214); ca biên: Sign in, Hold to reveal, Explorer ẩn"
+scope = ["man/secret/trang/", "man/ssh/trang/", "man/api/trang/", "ui/"]
+receipt_cmd = "python3 tests/do_1_1_bao_cao.py AC-311"
+falsifier = "do-1-1/secret.md, ssh.md hay api.md có lệch ngoài §9, đo trên prototype khác, hay thiếu trạng thái"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-312"
+type = "AC"
+fr = ["FR-167", "FR-168", "FR-169", "FR-170", "FR-171", "FR-172", "FR-173", "FR-174", "FR-175", "FR-176", "FR-177", "FR-178", "FR-179", "FR-180", "FR-181", "FR-182", "FR-183", "FR-184", "FR-185", "FR-186", "FR-187", "FR-188", "FR-189", "FR-190", "FR-191", "FR-192", "FR-193", "FR-194", "FR-195", "FR-196", "FR-197", "FR-198", "FR-199", "FR-200", "FR-201", "FR-202", "FR-203", "FR-204", "FR-205", "FR-206", "FR-207", "FR-208", "FR-209", "FR-210", "FR-211", "FR-212", "FR-213", "FR-214", "FR-215"]
+round_born = 1
+title = "Lỗi cố ý bị bắt hết; e2e cũ xanh sau khi cập nhật theo FR (mọi FR); ca biên: dự kiến 30 lỗi cài"
+scope = ["man/jenkins/", "man/argo/", "cau/prod_session.py", "tests/ranh_gioi.py"]
+receipt_cmd = "python3 tests/jk_argo_loi.py"
+falsifier = "một lỗi cố ý của tests/jk_argo_loi.py hay tests/ranh_gioi_loi.py không bị test nào bắt, hay mốc chưa cài lỗi đã đỏ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-313"
+type = "AC"
+fr = ["FR-215"]
+round_born = 1
+title = "Mỗi màn một thư mục; make ranh-gioi xanh; lỗi JS của một màn không làm hỏng màn khác; tách xong e2e 1.22.2 xanh nguyên (FR-215); ca biên: cài lỗi: man/cho import man/jenkins, CSS không tiền tố, đường khai trong server.py, hai màn cùng đường, throw khi dựng màn Argo"
+scope = ["man/", "nguon/", "ui/", "cau/", "tests/ranh_gioi.py"]
+receipt_cmd = "python3 tests/ranh_gioi.py && python3 tests/ranh_gioi_loi.py"
+falsifier = "màn nạp chéo màn khác, nguon/ hay ui/ nạp man/, đường khai trong server.py hay hai màn cùng đường, CSS không tiền tố, lỗi JS khi dựng một màn làm hỏng màn khác"
+needs = ["machine"]
+# <<< Jig Midnight
+
+# >>> Jig 2.0.1: lỗi người dùng báo trên 2.0.0 (1/12/2026, Phương ký khai)
+
+[[unit]]
+id = "AC-314"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+title = "Icon trong .callout ghim 16px, không co (M-K9): tam giác .ag-note của Argo không phình, bảng app Argo hiện ngay dưới ghi chú (2.0.0: svg 1136px đẩy bảng xuống top 1471)"
+scope = ["ui/ui.css", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py"
+falsifier = "gỡ .callout>svg{width:16px;height:16px;flex:none;margin-top:1px} khỏi ui/ui.css; trên app: mở Argo đã đăng nhập mà icon cảnh báo to hơn dòng chữ hay phải cuộn qua một khoảng trống mới thấy bảng app, hay ô đếm không khớp số app đếm tay"
+
+[[unit]]
+id = "AC-315"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+title = "Luật 40px của .empty chỉ trúng icon minh hoạ (.empty>svg); nút trong .empty (Sign in to Argo, Try again) giữ icon .btn 15px (M-K10)"
+scope = ["ui/ui.css", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py"
+falsifier = "ui/ui.css còn luật .empty svg (con cháu) hay mất .btn svg 15px; trên app: Argo chưa đăng nhập mà icon trong nút Sign in to Argo to 40px"
+
+[[unit]]
+id = "AC-316"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+title = "Trang màn trong iframe cuộn được: body>.view cao 100% (body của trang overflow:hidden); Waiting, Jenkins, Argo, Secrets, API cuộn tới mục cuối; Setup, Git, SSH không đổi; shell không có thanh cuộn thứ hai"
+scope = ["ui/ui.css", "tests/ui_kiem.py"]
+receipt_cmd = "python3 tests/ui_kiem.py"
+falsifier = "gỡ body>.view{height:100%} hay body thôi overflow:hidden mà không đổi luật; trên app cửa sổ 1180x760: Waiting có hơn một màn hình việc mà lăn chuột không tới việc cuối, hay shell hiện thanh cuộn thứ hai"
+
+[[unit]]
+id = "AC-317"
+type = "AC"
+fr = ["FR-200", "FR-204"]
+round_born = 1
+title = "Secrets đủ env khi Setup › Workspaces chưa gán profile (D-76 S1–S6): dò bằng locate như 1.22, xét từng env; profile chưa đăng nhập vẫn hiện để Sign in; Sign in xong dò lại (moi=1); locate lỗi báo theo từng env; đang dò không dựng lại màn, không huỷ Sign in; Push không đua với locate nền; profile theo env đọc từ env_profile của Setup. Test chấm nhãn D-76 (bien_lai lọc theo D-76)"
+scope = ["man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_do.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py D-76 man/secret/tests/sm_do.test.cjs man/secret/tests/sm_midnight.py"
+falsifier = "Setup chưa gán, profile hết phiên hay chưa đăng nhập mà locate trả NOT_FOUND: danh sách không có profile đó để Sign in (S1); Sign in xong hay Check again mà không gọi /sm/profile?moi=1, đệm locate còn mới che kết quả mới (S2); sm_measure trả rc 124/127 mà trang im lặng, hay câu lỗi lộ account id (S3); Sign in khi dang_do=true mà sau 4 giây vòng hỏi /sm/dang-nhap bị huỷ hay màn dựng lại (S4); Push xong bị luồng locate nền ghi đè aws.measured (S5); Setup gán env_profile mà Secrets vẫn đọc aws_profile của Project (S6); trên app: Project ClassForMe, Setup chưa gán, Secrets thiếu env so với 1.22"
+
+# >>> sas-jig: đơn vị do sas-jig/cai.py đăng ký, sửa ở sas-jig/shield/catalog.toml rồi chạy lại cai.py dung
+
+[[unit]]
+id = "P-J-RSYNC-1"
+type = "P"
+round_born = 1
+title = "rsync -a sang Mac thiếu --force: thư mục đích đã thành symlink ở nguồn thì rsync thoát 23, deploy dừng"
+receipt_cmd = "python3 .sas-jig/shield/do.py . --chi J-RSYNC-1"
+falsifier = "16/11/2026: .bmv thành symlink tới .shield, deploy.sh:5 và phat-hanh.sh:9 thoát 23 (unlinkat .bmv: Directory not empty)"
+needs = ["machine"]
+
+[[unit]]
+id = "P-FIT-J-DO"
+type = "P"
+round_born = 1
+title = "đơn vị AC/AD phải có phép đo thật: receipt_cmd trỏ tệp test có thật và tệp đó chấm đúng mã; kiểm mới không được là '…' in <PAGE> (màn SSH cấm hẳn, trang khác không vượt trần)"
+receipt_cmd = "python3 .sas-jig/shield/do.py . --chi FIT-J-DO"
+falsifier = "retro 1.5.0 'Test xanh nhưng sai'; Shield SPEC: biên lai xanh vô điều kiện là lớp lỗi nặng nhất; ADR-5 điểm 6 (AC-129): 38 kiểm '…' in C.PAGE_SSH xanh cả khi hành vi đã đảo"
+needs = ["machine"]
+
+[[unit]]
+id = "P-FIT-J-JS"
+type = "P"
+round_born = 1
+title = "JS trong chuỗi Python và trong trang HTML phải qua node --check: make check chỉ kiểm ba tệp JS rời"
+receipt_cmd = "python3 .sas-jig/shield/do.py . --chi FIT-J-JS"
+falsifier = "retro 1.5.0 Bảo trì: node --check không chạm JS trong chuỗi, shell.html, cai_dat.html; devops_cau.py ~43% là HTML và JS"
+needs = ["machine"]
+
+[[unit]]
+id = "P-JG-HAI-1"
+type = "P"
+round_born = 1
+title = "xác nhận bấm lần hai tự viết, không qua haiLan: bấm đúp lọt bước hỏi"
+receipt_cmd = "python3 .sas-jig/shield/do.py . --chi JG-HAI-1"
+falsifier = "dung-thu-ssh-2026-11-06.md lỗi #1 #2 #3 #5: bấm đúp ×, Tải lại, Ghi đè, Ngắt lọt bước hỏi, mất chữ hoặc mất thay đổi trên Host (FR-21)"
+needs = ["machine"]
+
+[[unit]]
+id = "P-JG-AWAIT-1"
+type = "P"
+round_born = 1
+title = "gán Host đang chọn sau await mà không kiểm lượt: chữ gõ rơi vào Host khác"
+receipt_cmd = "python3 .sas-jig/shield/do.py . --chi JG-AWAIT-1"
+falsifier = "dung-thu-ssh-2026-11-06.md lỗi #4: mo() gán chon=h sau await, đang ở Host A app nhảy sang B, chữ gõ rơi vào B (FR-22)"
+needs = ["machine"]
+
+# <<< sas-jig

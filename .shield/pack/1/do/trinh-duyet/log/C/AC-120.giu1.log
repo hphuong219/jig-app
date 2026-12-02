@@ -1,0 +1,21 @@
+# AC-120 ssh CONG=8751 2026-11-19 14:14:17 ma=a7765df344c5
+ok   AC-120 ba Tab tệp đã mở
+ok   AC-120 nút trái và nút phải không đóng tab
+ok   AC-120 chuột giữa ở mép tab tệp sạch đóng ngay, không hỏi
+ok   AC-120 chuột giữa trên tab chưa lưu mở hộp Save, Discard (nguy hiểm, không chọn sẵn), Cancel
+ok   AC-120 Esc là Cancel: hộp đóng, tab còn, chữ chưa lưu còn
+ok   AC-120 Enter là Save: lưu xong mới đóng tab
+ok   AC-120 Save lỗi (tệp và thư mục chỉ đọc) thì tab vẫn còn, không mất chữ
+ok   AC-120 nút × của tab chưa lưu mở cùng hộp Save/Discard/Cancel
+ok   AC-120 chuột giữa trên tab terminal qua bước Close? như ×, chưa đóng ngay
+ok   AC-120 chuột giữa lần hai (xác nhận Close?) thì tab terminal đóng
+ok   AC-120 terminal cuối không có ×
+     tab terminal cuối không hiện trên màn (một terminal thì hàng tab ẩn, AC-152): không có chỗ để bấm
+ok   AC-120 chuột giữa trên terminal cuối không làm gì (không hộp, không đóng)
+     lớp phủ .hop-nen đang hiện: ["hop:false:grid"]
+ok   AC-120 mousedown chuột giữa trong hàng tab bị chặn (preventDefault)
+     ngoài hàng tab: không tìm được điểm ngoài hàng tab mà không trúng trình soạn, xterm hay lớp hộp thoại: không chấm vế này
+ok   AC-120 không có lỗi JS trên trang
+GIU 14
+thoat=0
+# ket-luan 0

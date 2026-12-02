@@ -1,0 +1,25 @@
+  Python 88837 phuong 3u IPv4 0xa4c93d11e351092b 0t0 TCP 127.0.0.1:8311 (LISTEN)
+  ttyd 95474 phuong 10u IPv4 0xaf51c1e5a7c9fd23 0t0 TCP 127.0.0.1:8313 (LISTEN)
+  ttyd 95499 phuong 10u IPv4 0x90c1e7b4453fd3fc 0t0 TCP 127.0.0.1:8314 (LISTEN)
+  ttyd 95522 phuong 10u IPv4 0xe1f3b24a16405d2 0t0 TCP 127.0.0.1:8315 (LISTEN)
+ok   AD-1 có cầu và đủ ba ttyd đang nghe 4
+ok   AD-1 cổng 8311 chỉ nghe 127.0.0.1 127.0.0.1
+ok   AD-1 cổng 8313 chỉ nghe 127.0.0.1 127.0.0.1
+ok   AD-1 cổng 8314 chỉ nghe 127.0.0.1 127.0.0.1
+ok   AD-1 cổng 8315 chỉ nghe 127.0.0.1 127.0.0.1
+ok   AD-1 điều kiện đo: Mac có IP ngoài loopback 192.168.1.10 100.64.100.103
+ok   AD-1 192.168.1.10:8311 không nối được
+ok   AD-1 192.168.1.10:8313 không nối được
+ok   AD-1 192.168.1.10:8314 không nối được
+ok   AD-1 192.168.1.10:8315 không nối được
+ok   AD-1 100.64.100.103:8311 không nối được
+ok   AD-1 100.64.100.103:8313 không nối được
+ok   AD-1 100.64.100.103:8314 không nối được
+ok   AD-1 100.64.100.103:8315 không nối được
+ok   AD-1 [::1]:8311 không nối được
+ok   AD-1 [::1]:8313 không nối được
+ok   AD-1 [::1]:8314 không nối được
+ok   AD-1 [::1]:8315 không nối được
+ok   AD-1 Host header lạ bị từ chối 403
+GIU
+rc=0 07:23:28

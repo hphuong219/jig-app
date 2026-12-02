@@ -1,0 +1,19 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-60.sh
+exit 0 · 3281 ms
+--- stdout ---
+  bản dựng: /Users/phuong/jig-lk/B/dung/cc6f0f8193c1 (6.8M)
+ok   AC-60 bản dựng có skill jenkins, argo, aws-sm
+ok   AC-60 skill trong bản dựng chỉ có scripts/*.py và references/*.md
+ok   AC-60 bản dựng không có devops.env, plans/, resources/
+ok   AC-60 không tệp nào trong bản dựng trùng nội dung devops.env của máy dựng
+  [moi] goc/skill: <HOME-thu>/h/Library/Application Support/Jig/devops True
+ok   AC-60 máy mới: thư mục dữ liệu là ~/Library/Application Support/Jig/devops, skill có (từ bản dựng)
+ok   AC-60 máy mới: trang Jenkins không báo thiếu skill
+ok   AC-60 máy mới: không tạo ~/Documents/devops-tool-skill
+  [cu] goc/skill: <HOME-thu>/h/Documents/devops-tool-skill True
+ok   AC-60 máy có folder cũ: giữ ~/Documents/devops-tool-skill
+ok   AC-60 máy có folder cũ: không tạo thư mục mới của app
+GIU
+
+--- stderr ---
+

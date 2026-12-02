@@ -1,0 +1,21 @@
+$ bash .shield/pack/1/do/trinh-duyet/AC-70.sh
+exit 3 · 1356 ms
+--- stdout ---
+# AC-70 cd CONG=8751 2026-11-19 16:12:12 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-70 Lưu xong chuyển sang project mới
+ok   AC-70 Trigger chỉ có repo của project
+ok   AC-70 Repo đã có ghi in project
+ok   AC-70 Nút cập nhật theo project đang chọn
+ok   AC-70 Bỏ tick thì repo ra khỏi project
+ok   AC-70 Trigger chỉ còn repo đã pick
+ok   AC-70 Secret ẩn Compare with code
+ok   AC-70 Đổi về ClassForMe có 12 repo
+ok   AC-70 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+KHONG-DO AC-70 thiếu dòng đo /C:AC-70 / (luồng dừng trước bước này)
+# ket-luan 3
+không đo được, mã 3
+
+--- stderr ---
+

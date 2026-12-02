@@ -1,0 +1,49 @@
+# lenses.toml — lăng kính và nguồn thô của nó. `machine` và `human` luôn có.
+# `sources` quyết định độc lập: hai biên lai chỉ độc lập khi sources rời nhau.
+# `runner`: "agent" panel spawn · "script" bộ dò tự chạy · "nguoi" chờ chữ ký.
+# `mode`: "phu" phủ 100% bảng đơn vị · "san" cấm đọc PACK, tự do, không phủ ai.
+# rules.toml đòi `san_min` — một vòng KHÔNG có lăng kính săn chỉ trả lời được ô đã có người viết ra.
+[[lens]]
+id = "machine"
+agent = "shield-catalog"
+sources = ["ma"]
+covers = []
+runner = "script"
+writes = false
+
+[[lens]]
+id = "human"
+agent = "nguoi"
+sources = ["nguoi-ky"]
+covers = []
+runner = "nguoi"
+writes = false
+
+# Khai thêm ít nhất một lăng kính SĂN, vd:
+# [[lens]]
+# id = "blind"
+# agent = "shield-hunter-blind"
+# sources = ["persona"]
+# covers = []
+# mode = "san"
+# writes = false
+
+# Đo lại trên trình duyệt thật, cầu thử 8311 ở Mac, Host sshd cục bộ và Host Linux trong container. Nguồn thô khác `machine`.
+[[lens]]
+id = "trinh-duyet"
+agent = "shield-hunter-acceptance"
+sources = ["trinh-duyet"]
+covers = ["AC", "AD"]
+mode = "phu"
+runner = "agent"
+writes = true
+
+# Lăng kính săn: dùng thử không đọc tài liệu.
+[[lens]]
+id = "san"
+agent = "shield-hunter-blind"
+sources = ["persona"]
+covers = []
+mode = "san"
+runner = "agent"
+writes = true

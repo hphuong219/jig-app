@@ -1,0 +1,16 @@
+$ bash .shield/pack/1/do/trinh-duyet/_td_run.sh AC-118
+exit 0 · 19 ms
+--- stdout ---
+log: /home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console/.shield/pack/1/do/trinh-duyet/log/td-b9cc5a6486ecab99f970ffa1-220e16.log
+ok   AC-118 Session ▾ mở menu role=menu, có Extend…, Disconnect, End on Host…, mỗi mục một dòng hậu quả
+ok   AC-118 mũi tên xuống dời con trỏ sang mục kế
+ok   AC-118 Esc đóng menu và trả con trỏ về nút Session
+ok   AC-118 Disconnect mở hộp thoại role=dialog aria-modal, câu hậu quả có số terminal và tên Host, nút ghi Disconnect
+ok   AC-118 Tab không thoát khỏi hộp thoại đang mở
+ok   AC-118 Esc đóng hộp thoại, Phiên còn, con trỏ không kẹt trong hộp đã đóng
+ok   AC-118 End on Host: Enter ngay trong HAI_MS không kết thúc Phiên
+ok   AC-118 End on Host: nút ghi đúng động từ, nút nguy hiểm không chọn sẵn (Enter không kết thúc mọi thứ)
+ok   AC-118 End on Host: Enter sau HAI_MS không kết thúc Phiên (Enter là nút an toàn)
+
+--- stderr ---
+

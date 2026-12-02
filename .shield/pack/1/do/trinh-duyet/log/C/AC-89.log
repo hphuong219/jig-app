@@ -1,0 +1,10 @@
+# AC-89 cd CONG=8751 2026-11-19 14:11:32 ma=a7765df344c5
+# dùng lại lượt đo của mã 72ffa48b0190 lúc Nov 19 14:06:55 2026
+ok   AC-89 AC-88 đọc lỗi thì thẻ chờ duyệt vẫn hiện và nói nguồn lỗi
+HONG AC-89 approve hết giờ báo Không rõ kết quả (có thể đã tới, kiểm trên GitLab), không báo như chưa làm | GitLab returned an unexpected error. Nothing was approved.
+ok   AC-89 thông báo không có traceback hay chuỗi thô
+ok   AC-89 Jig không tự gửi lại lệnh ghi đã hết giờ (đúng một POST approve)
+ok   AC-89 Jenkins trả 401 thì báo token Jenkins hết hạn hay bị từ chối, không báo không còn build chờ
+ok   AC-89 Không có lỗi JS
+     (ghi) SAI C:ngat cd_them dừng giữa chừng: locator.textContent: Target page, context or browser has been closed
+# ket-luan 1

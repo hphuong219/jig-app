@@ -1,0 +1,8 @@
+== AC-34 rc=1 hỏng=3
+HONG AC-34 tải tự động: không có kết nối TCP nào tới bẫy [8365,8317]
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có yêu cầu HTTP nào tới bẫy ["8317 GET /lk-giai HTTP/1.1"]
+HONG AC-34 bấm liên kết tới cầu: không có yêu cầu nào tới cầu ["\"GET /phien-ban?tdh34=lk-cau HTTP/1.1\" 200 -"]
+== X-san.js-xem-truoc-cuop-phim rc=1 hỏng=2
+HONG X-san.js-xem-truoc-cuop-phim tệp không bắt được phím đang gõ cho terminal echo TOI-TERMEnter
+HONG X-san.js-xem-truoc-cuop-phim phím vẫn tới terminal
+LO-XONG

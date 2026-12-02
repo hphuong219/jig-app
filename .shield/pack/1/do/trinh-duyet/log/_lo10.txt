@@ -1,0 +1,13 @@
+== AC-34 rc=1 hỏng=5
+HONG AC-34 liên kết ra ngoài: không có kết nối TCP nào tới bẫy [8365]
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có kết nối TCP nào tới bẫy [8317]
+HONG AC-34 bấm liên kết tới cổng thuộc dải ttyd: không có yêu cầu HTTP nào tới bẫy ["8317 GET /lk-giai HTTP/1.1"]
+HONG AC-34 bấm liên kết tới cầu: không có yêu cầu nào tới cầu ["\"GET /phien-ban?tdh34=lk-cau HTTP/1.1\" 200 -"]
+HONG AC-34 iframe tĩnh: không có kết nối TCP nào tới bẫy [8317]
+== AC-35 rc=1 hỏng=5
+HONG AC-35 location.href tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /di-giai HTTP/1.1"]
+HONG AC-35 location.href tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=di HTTP/1.1\" 200 -"]
+HONG AC-35 meta refresh khi bật JS tới cổng dải ttyd: không có yêu cầu nào ["8317 GET /ref-giai HTTP/1.1"]
+HONG AC-35 meta refresh khi bật JS tới cầu: không có yêu cầu nào ["\"GET /phien-ban?tdh35=ref HTTP/1.1\" 200 -"]
+HONG AC-35 WebRTC không ra được mạng, đo trên Chrome da-tao, udp 4, tcp 1
+LO-XONG

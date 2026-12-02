@@ -1,0 +1,94 @@
+$ python3 tests/ssh_luu.py AC-33
+exit 0 · 2148 ms
+--- stdout ---
+ok   AC-9 cksum_posix khớp cksum, 0 byte
+ok   AC-9 cksum_posix khớp cksum, 1 byte
+ok   AC-9 cksum_posix khớp cksum, 9 byte
+ok   AC-9 cksum_posix khớp cksum, 76800 byte
+ok   AC-9 lưu bình thường đổi tệp và trả bản mới
+ok   AC-9 trên host đã trùng bản gửi thì coi như đã lưu dù ban cũ
+ok   AC-9 bản lạ vẫn báo xung đột, không ghi
+ok   AC-9 bản mình vừa gửi không tính là xung đột khi sửa tiếp
+ok   AC-9 ghi xong mà mất phản hồi, lưu tiếp không kẹt xung đột
+ok   AC-9 lưu xong thì quên bản đã gửi
+ok   AC-10 tệp bị xoá có mã riêng, không báo thiếu quyền
+ok   AC-10 tạo lại tệp bằng chữ đang sửa
+ok   AC-10 tệp đã có lại thì tạo lại không ghi đè
+ok   AC-10 thư mục mất thì báo dễ hiểu
+ok   AC-10 không có quyền vẫn báo thiếu quyền
+ok   AC-18 tín hiệu đứt ssh giữa lúc chép không làm cụt tệp
+ok   AC-17 lỗi thô thành câu dễ đọc: client_loop: send disconnect: 
+ok   AC-17 lỗi thô thành câu dễ đọc: Connection to 127.0.0.1 closed
+ok   AC-17 lỗi thô thành câu dễ đọc: ssh: connect to host x port 22
+ok   AC-17 lỗi thô thành câu dễ đọc: /bin/sh: line 0: cd: /x: No su
+ok   AC-17 lỗi thô thành câu dễ đọc: ssh: connect to host x: Operat
+ok   AC-17 lỗi thô thành câu dễ đọc: zzz unknown
+ok   AC-17 câu của cầu giữ nguyên, bỏ mốc đầu câu
+ok   AC-17 mốc nội bộ không bị đổi thành câu chung
+ok   AC-19 ControlPath theo tên Host, không theo đích
+ok   AC-11 terminal phát hiện mạng im lặng và ghi dấu đứt
+ok   AC-11 mạng im lặng ngắn không cắt ssh, quá khoảng 2 phút mới cắt
+ok   AC-27 mỗi tab một dấu đứt theo pane
+ok   AC-27 master không nằm dưới tab nào
+ok   AC-27 đủ 6 tab thì báo, không mở thêm
+ok   AC-27 chưa đủ thì mở thêm
+ok   AC-27 tab lạ không tới tmux
+ok   AC-27 tab cuối không đóng bằng đường này
+ok   AC-24 danh sách tên bỏ ./ đầu
+ok   AC-24 quá trần thì báo bị cắt
+ok   AC-24 hết giờ thì báo, giữ phần đã có
+ok   AC-25 kết quả tìm chữ có tệp và dòng
+ok   AC-25 từ khoá có xuống dòng bị từ chối
+ok   AC-25 thư mục phải là đường tuyệt đối
+ok   AC-24 kiểu lạ bị từ chối
+ok   AC-25 xong thì kết thúc ngay, không chờ hết giờ
+ok   AC-25 quá giờ thì tự dừng và báo
+ok   AC-25 đóng stdin là huỷ, không để lại tiến trình
+ok   AC-31 tab tệp đang chọn được cuộn vào tầm nhìn
+ok   AC-32 TRANG không còn chữ tiếng Việt
+ok   AC-32 TRANG_SSH không còn chữ tiếng Việt
+ok   AC-32 TRANG_SM không còn chữ tiếng Việt
+ok   AC-32 shell.html không còn chữ tiếng Việt
+ok   AC-32 main.swift không còn chuỗi tiếng Việt
+ok   AC-32 thông báo của phần Python không còn chữ tiếng Việt []
+ok   AC-28 đọc thư mục không gõ gì vào terminal, không ghi gì lên Host
+ok   AC-29 mốc sai bị từ chối: 0
+ok   AC-29 mốc sai bị từ chối: 25
+ok   AC-29 mốc sai bị từ chối: '8'
+ok   AC-29 mốc sai bị từ chối: True
+ok   AC-29 mốc sai bị từ chối: -1
+ok   AC-29 đổi mốc áp dụng cho Phiên này
+ok   AC-29 thêm giờ sau đó dùng mốc của Phiên
+ok   AC-30 dán đường dẫn tệp trả về tệp và thư mục chứa
+ok   AC-30 dán đường dẫn thư mục vẫn liệt kê
+ok   AC-6 script 0 của trang SSH phân tích được
+ok   AC-33 tmux lăn một dòng mỗi nhịp, cả hai bảng phím
+ok   AC-33 trang của cầu: thanh cuộn mảnh, chỉ hiện khi rê chuột
+ok   AC-33 Khung: thanh cuộn mảnh, chỉ hiện khi rê chuột
+ok   AC-33 dải tab tệp không có thanh cuộn
+ok   AC-34 xem trước trong iframe sandbox rỗng, không mở quyền nào
+ok   AC-34 tệp .html và .htm có nút Preview
+ok   AC-34 CSP của trang không cho tải ảnh, kiểu, script từ ngoài
+ok   AC-35 JS tắt mặc định, chỉ mở allow-scripts khi người dùng bật
+ok   AC-35 sandbox không mở quyền nào khác
+ok   AC-35 CSP riêng không có connect, frame, chỉ script nội tuyến
+ok   AC-35 Khung chỉ nhận phím từ nguồn cục bộ, origin null của sandbox bị từ chối
+ok   AC-36 đọc JS, CSS, ảnh trỏ từ trang, gồm cả đường lên thư mục cha
+ok   AC-36 đường dẫn tính từ thư mục của trang
+ok   AC-36 không đọc tệp khác các đuôi đã cho, nên khoá và cấu hình không lộ
+ok   AC-36 số tệp có trần
+ok   AC-36 đường dẫn gốc phải tuyệt đối
+ok   AC-36 font nhúng được, tệp HTML lớn đọc được cả tệp
+ok   AC-36 không xin cả tệp thì không đọc tệp HTML
+ok   AC-36 svg nhúng được vào bản xem trước, nhưng trang xem ảnh riêng vẫn không nhận
+ok   AC-36 đọc song song vẫn trả đúng tệp cho đúng tên
+ok   AC-36 báo số tệp vượt trần
+ok   AC-36 đủ chỗ cho trang có 82 ảnh, chừa phiên cho terminal
+ok   AC-34 link trong xem trước không mở trang của Jig: JS tắt sửa trong HTML, Markdown cũng vậy
+ok   AC-35 JS bật thì bắt cú bấm cả link do script tạo
+ok   AC-36 ảnh trong chuỗi JS được nhúng khi bật Run JS
+ok   AC-35 JS tắt thì nhắc ngay trên trang, không chỉ ở thanh trạng thái bị cắt
+ok   AC-36 tên tệp lạ không thoát khỏi chuỗi lệnh
+
+--- stderr ---
+

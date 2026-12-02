@@ -1,0 +1,20 @@
+$ bash .shield/pack/1/do/trinh-duyet/AD-2.sh
+exit 0 · 10900 ms
+--- stdout ---
+  bản dựng: /Users/phuong/jig-lk/B/dung/cc6f0f8193c1 (6.8M)
+ok   AD-2 bản dựng có Jig.app/Contents/Resources/terminal_ime.js
+ok   AD-2 bản dựng có Jig.app/Contents/Resources/phim.js
+ok   AD-2 bản dựng có Jig.app/Contents/Resources/cau/app/terminal_ime.js
+ok   AD-2 tệp bộ gõ trong bản dựng đúng bằng app/terminal_ime.js
+  WKWebView: {"jk-khung":{"url":"/jenkins","ime":true,"phim":true},"sm-khung":{"url":"/secret","ime":true,"phim":true},"ssh-khung":{"url":"/ssh","ime":true,"phim":true},"cd-khung":{"url":"/cai-dat","ime":true,"phim":true},"ap-khung":{"url":"/api","ime":true,"phim":true},"chinh":{"ime":true},"them":{"ime":true,"phim":true},"ngoai":{"ngoai":"8744","ime":true,"phim":true}}
+ok   AD-2 frame jk-khung có terminal_ime.js (JigIme) và phim.js do app tiêm
+ok   AD-2 frame sm-khung có terminal_ime.js (JigIme) và phim.js do app tiêm
+ok   AD-2 frame cd-khung có terminal_ime.js (JigIme) và phim.js do app tiêm
+ok   AD-2 frame ap-khung có terminal_ime.js (JigIme) và phim.js do app tiêm
+ok   AD-2 frame them có terminal_ime.js (JigIme) và phim.js do app tiêm
+ok   AD-2 frame ngoai có terminal_ime.js (JigIme) và phim.js do app tiêm
+.shield/pack/1/do/trinh-duyet/_B_dung.sh: line 17: 25471 Terminated: 15          /usr/bin/python3 -m http.server 8744 --bind 127.0.0.1 --directory "$G/ngoai" > /dev/null 2>&1
+GIU
+
+--- stderr ---
+

@@ -1,0 +1,12 @@
+Warning: Permanently added '[127.0.0.1]:39797' (ED25519) to the list of known hosts.
+ok   AC-45 Cmd+P khi đang ở a/: tìm cả gốc cây (thấy b/tim45-xa.txt)
+ok   AC-45 mở thư mục 2050 tệp: cây không vẽ quá 2000 hàng tệp và có câu báo cắt
+ok   AC-11 lệnh ssh của mỗi tab có ServerAliveInterval và ServerAliveCountMax
+ok   AC-11 cắt kết nối: mỗi tab (2 tab) một dấu đứt dut-… theo pane
+ok   AC-11 trang báo đứt hay đang nối lại (không còn Connected)
+ok   AC-113 sau khi đứt, trang có trạng thái Reconnecting (lai) hay Disconnected trước khi về Connected
+ok   AC-113 sshd vẫn nghe: Jig tự nối lại không cần bấm, về Connected, hết dấu đứt
+ok   AC-113 nối lại xong gõ tiếp được
+XONG 8
+thoat=0
+rc=0

@@ -1,0 +1,4 @@
+# FR-215: test của màn API. make test-man MAN=api chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/api/cau nạp.
+tests/cong_cu_moi.py  # AC-101 đến AC-103: goi_api (gửi, luồng, nhập Postman, bộ CFM) với server giả; luật xác nhận theo FR-171
+man/api/tests/api_cau.py  # FR-214, AC-307 phần cầu: cờ ghi/gql, đường đọc /api/doc, /api/luong/doc, mã ở env thấp, gõ env ở PREPROD/PROD
+man/api/tests/api_trang.test.cjs  # FR-214, AC-307 trang Midnight trên DOM giả: bố cục prototype, hộp ghi ở SIT, Touch ID (D-21), env lạ (D-61), M-P2 đến M-P7, 29 chức năng F1

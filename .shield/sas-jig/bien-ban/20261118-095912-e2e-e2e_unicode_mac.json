@@ -1,0 +1,17 @@
+{
+ "loai": "e2e",
+ "tep": "tests/e2e_unicode_mac.sh",
+ "sha_tep": "6f13dc31e37e1304276e422e922e589f6e30e6f63ada78af131977807cb4a31b",
+ "ma_nguon": "a020bba9641a5f9f",
+ "exit": 1,
+ "hong": [
+  "HONG AC-192 e2e: 99 hỏng, 0 ok"
+ ],
+ "giay": 22.8,
+ "luc": "2026-11-18T09:59:12+0000",
+ "duoi": [
+  "KHONG-DO hết giờ chờ terminal nối",
+  "HONG AC-192 e2e: 99 hỏng, 0 ok",
+  "thoat=1"
+ ]
+}

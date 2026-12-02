@@ -1,0 +1,40 @@
+{
+  "info": {"name": "Shop flow", "_postman_id": "1", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
+  "variable": [{"key": "itemName", "value": "pencil"}, {"key": "baseUrl", "value": "http://ignored"}],
+  "item": [
+    {"name": "Auth", "item": [
+      {"name": "Login", "request": {"auth": {"type": "noauth"}, "method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"user\": \"{{user.name}}\", \"pass\": \"{{shop.PASSWORD}}\"}"},
+        "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]}},
+       "event": [{"listen": "test", "script": {"exec": [
+         "pm.test(\"ok\", function () {",
+         "    pm.response.to.have.status(200);",
+         "});",
+         "var jsonData = pm.response.json();",
+         "pm.environment.set(\"token\", jsonData.data.token);",
+         "pm.collectionVariables.set(\"user-id\", pm.response.json().data.user[\"id\"]);",
+         "console.log('logged in');"
+       ]}}]}
+    ]},
+    {"name": "Items", "item": [
+      {"name": "Create item", "request": {"method": "POST", "header": [],
+        "body": {"mode": "raw", "raw": "{\"name\": \"{{itemName}}-{{$timestamp}}\", \"owner\": \"{{user-id}}\"}", "options": {"raw": {"language": "json"}}},
+        "url": "{{baseUrl}}/items"},
+       "event": [{"listen": "test", "script": {"exec": [
+         "pm.expect(pm.response.code).to.eql(201);",
+         "const body = pm.response.json();",
+         "pm.environment.set('itemId', body.id);",
+         "pm.expect(body.owner).to.eql(\"u-7\");",
+         "pm.response.to.have.header(\"X-Request-Id\");"
+       ]}}, {"listen": "prerequest", "script": {"exec": ["pm.environment.set('t', Date.now());"]}}]},
+      {"name": "Get item", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/items/:id?full=1", "variable": [{"key": "id", "value": "{{itemId}}"}]}},
+       "event": [{"listen": "test", "script": {"exec": ["pm.expect(pm.response.json().data).to.exist;", "pm.expect(pm.response.text()).to.include(\"pencil\");"]}}]},
+      {"name": "Search", "request": {"method": "POST", "url": "https://api.shop.example.com/search",
+        "body": {"mode": "urlencoded", "urlencoded": [{"key": "q", "value": "pen"}, {"key": "x", "value": "1", "disabled": true}]}}},
+      {"name": "Upload", "request": {"method": "POST", "url": "{{baseUrl}}/upload",
+        "body": {"mode": "formdata", "formdata": [{"key": "note", "value": "hi", "type": "text"}, {"key": "f", "type": "file", "src": "/tmp/a"}]}}},
+      {"name": "Delete item", "request": {"method": "DELETE", "url": "{{baseUrl}}/items/{{itemId}}", "auth": {"type": "basic", "basic": [{"key": "username", "value": "a"}]}}}
+    ]}
+  ]
+}

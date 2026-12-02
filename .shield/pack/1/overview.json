@@ -1,0 +1,27 @@
+{
+ "root": "/home/lab-cfm/projects/phuonglh/factory-agent-jig-ui/cfm-devops-console",
+ "round": 1,
+ "modules": [
+  {
+   "name": "fa-ssh-cm",
+   "path": "ssh_cm",
+   "group": "other",
+   "lang": "ts"
+  }
+ ],
+ "imports": {
+  "graph": {},
+  "violations": []
+ },
+ "routes": [],
+ "graphql": [],
+ "events": {
+  "events": [],
+  "orphans": []
+ },
+ "tables": [],
+ "env": [],
+ "twins": [],
+ "density": [],
+ "units_draft": []
+}

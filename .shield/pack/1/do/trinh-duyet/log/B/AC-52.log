@@ -1,0 +1,12 @@
+ok   AC-52 điều kiện đo: có Phiên kiểu cũ web-a-b ["web-a-b"]
+  sau trạng thái: ["webx-612e62"] giu= ["a.b"]
+ok   AC-52 Phiên cũ của a.b được đổi về tên mới của a.b, a-b không giữ nó ["webx-612e62"]
+ok   AC-52 Phiên cũ hiện là còn giữ cho a.b ["a.b"]
+ok   AC-52 a.b và a-b là hai Phiên tmux khác nhau ["web-a-b","web-a-b~v1","webx-612e62","webx-612e62~v2"]
+ok   AC-52 a.b nối lại đúng Phiên cũ của nó (còn dấu JIG-PHIEN-CU-AB) JIG-PHIEN-CU-AB
+sh-3.2$
+ok   AC-52 a-b không nhận nhầm Phiên cũ của a.b
+ok   AC-52 chữ gõ ở a.b chỉ ra Phiên của a.b
+GIU
+thoat=0
+rc=0 giay=10 luc=2026-11-19T05:18:48Z

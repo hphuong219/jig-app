@@ -1,0 +1,11 @@
+# FR-215: test của màn GitLab (git). make test-man MAN=git chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/git/cau nạp.
+# Midnight (FR-186 đến FR-191, AC-279 đến AC-284): test của màn nằm ở man/git/tests/.
+man/git/tests/git_midnight.test.cjs  # AC-279 đến AC-284 phần trang: git.js thật trên DOM giả, MR mẫu của prototype
+man/git/tests/gl_lenh.py  # AC-279, AC-280 đến AC-283: hợp đồng nguon/gitlab/gl_cmd.py (GitLab giả trong skill giả)
+man/git/tests/mr_duyet.py  # AC-280: approve, bỏ approve qua cầu thật
+man/git/tests/mr_gop.py  # AC-281: merge một, nhiều; squash, xoá nhánh; gõ nhánh đích
+man/git/tests/mr_dong.py  # AC-282: close MR, Activity, 403
+man/git/tests/tag.py  # AC-284: Tags, kiểm tra và câu lỗi 1.22, gõ TAG
+man/git/tests/mr_nhan.py  # AC-279 (D-06): nhãn pipeline theo tập của prototype; AC-284 (D-19): /git/repos kèm nhóm repo
+# tests/gop_git_argo.test.cjs: chạy git.js 1.22 như script thường; trang Midnight là ES module. Phần Git (FR-135, FR-136, FR-50) thay bằng git_midnight.test.cjs; phần Argo thuộc màn argo.
+tests/gop.py
