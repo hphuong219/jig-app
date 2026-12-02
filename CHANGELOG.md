@@ -13,6 +13,9 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - `build-app.sh --fork`: dựng jig-fork.app để nghiệm thu song song, dữ liệu và mục Keychain riêng.
 
 ### Đổi
+- Secrets: value hiện thẳng ở Keys, Fill secrets, Paste JSON, Set value và Compare envs, không còn Hold to reveal hay Show. PROD vẫn cần Sign in to PROD.
+- Secrets: danh sách chỉ ghi tên repo, nút copy chép đường dẫn đầy đủ. Thanh env chỉ có env mà AWS profile đang chọn có secret, chọn sẵn env đầu.
+- Compare envs › Add missing fields: hộp rộng, thấy đủ key và value. Value đích điền sẵn, tên env nguồn đổi sang env đích, kể cả field bí mật.
 - Find dò job theo quy ước đường trước, đọc cả Jenkins PROD, chạy song song với Code check; bỏ bước Argo vì tab Argo tự đọc.
 - Code check chạy nền: chỉ đợi GitLab và Jenkins là lưu được workspace. Quét hỏng hay chưa xong thì Compare with code tự quét lại rồi so.
 - Trigger UAT, PREPROD, PROD không còn tự approve: leader có tài khoản Jenkins duyệt. PT, QA, STAGING giữ như cũ.

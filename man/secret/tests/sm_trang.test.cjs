@@ -42,21 +42,23 @@ test('FR-201 (AC-294): Sign in hai pha, mã thiết bị, Cancel gọi cầu hu�
 });
 
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
-  assert.ok(JS.includes('It reads key names only, never shows values.'), 'M-SM6');
+  assert.ok(JS.includes('It reads key names only.'), 'M-SM6, M-SM12');
   assert.ok(!JS.includes('It reads names only, never values'), 'câu cũ của prototype đã thay (M-SM6)');
   assert.ok(JS.includes('<div class="row head sm-row"><span>Secret</span><span>Keys</span><span>Updated</span><span class="sm-r">Actions</span></div>'));
   assert.ok(/\.sm-row\{position:relative;grid-template-columns:minmax\(0,1fr\) 64px 84px 232px\}/.test(CSS) && /\.sm-row\{grid-template-columns:minmax\(0,1fr\) 58px 76px 222px\}/.test(CSS), 'cột 1440 và 1180 như prototype');
   assert.ok(!/secret_value|\.gt\b/.test(JS.slice(JS.indexOf('function drawList'), JS.indexOf('function keysDrawer'))), 'tab Secrets không đọc value');
 });
 
-test('FR-203 (AC-296): Hold to reveal gọi cầu khi giữ, xoá khi thả, bỏ value về muộn; drawer 660', () => {
+test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một lần gọi cầu; không chỗ nào còn che value', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
-  assert.ok(k.includes('width: 660'));
-  assert.ok(k.includes("b.addEventListener('pointerdown', show)") && k.includes("['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => b.addEventListener(ev, hide))") && k.includes("b.addEventListener('keyup', hide)"));
-  assert.ok(k.includes('if (held !== me) return;'), 'value về sau khi đã thả thì bỏ');
-  assert.ok(k.includes("v.textContent = MASK; v.title = ''"), 'thả là xoá value khỏi DOM');
-  assert.ok(k.includes('Fetch first — values are read from the local file') && k.includes('Not in local file — fetch again'));
-  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'chỉ một chỗ gọi cầu, trong show()');
+  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một lần gọi cho cả secret');
+  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-fshow|data-pshow|data-sshow|•••/.test(JS) && !/text-security/.test(CSS));
+});
+
+test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa xem được thì field bí mật phải nhập', () => {
+  const S = load(), x = (goc, gt, bi_mat = false) => ({ goc, gt, h: { bi_mat } });
+  assert.deepStrictEqual([S.addHow(x('a', 'a')), S.addHow(x('sit-db', 'uat-db')), S.addHow(x('', '')), S.addHow(x(null, '')), S.addHow(x(null, 'v'))], ['chep', 'moi', 'chep', 'chep', 'moi']);
+  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -84,7 +86,8 @@ test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma tr
 
 test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ chỗ §9 và phần mô phỏng (L3)', () => {
   const B = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/secret.md'), 'utf8').split('## B.')[1].split('## C.')[0];
-  const skip = [/^XXXX-XXXX$/, /^1 key is on AWS/, /^It reads names only/, /^Would /, /^Signed in to <id> · session valid for 8h$/, /^aws sso login --profile/, /^ARN copied: |^Key name copied: /];
+  const skip = [/^XXXX-XXXX$/, /^1 key is on AWS/, /^It reads names only/, /^Would /, /^Signed in to <id> · session valid for 8h$/, /^aws sso login --profile/, /^ARN copied: |^Key name copied: /,
+    /^Group by env$/, /^(Hold to reveal|Hold to reveal .*|Press and hold .*|Fetch first — .*|Not in local file — .*|Fetch first to reveal them\.|Copy key name|Values go straight to the file.*|.*never shown.*)$/]; // M-SM12, M-SM14
   const labels = [...B.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((s) => /[A-Za-z]{3}/.test(s) && !/[<>]/.test(s) && !skip.some((r) => r.test(s)));
   const text = JS.replace(/<\/?(b|code)( [^>]*)?>/g, '');
   const miss = labels.filter((s) => !text.includes(s));
@@ -94,7 +97,7 @@ test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ ch�
 test('AC-311 (tĩnh): CSS của màn là CSS prototype (mọi selector của prototype còn, trừ hai selector đổi tiền tố)', () => {
   const sel = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((x) => x.split('{')[0].trim()).filter((x) => x && !x.startsWith('@') && !/^(from|to|\d)/.test(x));
   const mine = new Set(sel(CSS));
-  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input'].includes(s));
+  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input', '.sm-val', '.sm-val.on', '.sm-hold', '.sm-hold.on'].includes(s));
   assert.deepStrictEqual(miss, []);
 });
 

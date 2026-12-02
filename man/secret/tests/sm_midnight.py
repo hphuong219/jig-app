@@ -444,18 +444,18 @@ try:
 
     # ── AC-296 (FR-203): reveal đọc tệp, không gọi AWS; no-store; không ghi log; chưa fetch; key không có trong tệp ──
     before = (T / "boto.log").read_text()
-    r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
-    check("AC-296", "reveal trả đúng một field từ tệp đã fetch", r == {"gt": DAU + "-new"}, r)
+    r = midnight.reveal("SIT", "sit/classforme/order")
+    check("AC-296", "reveal trả mọi field của một secret từ tệp đã fetch (M-SM12)", r["gt"]["NEW_KEY"] == DAU + "-new" and len(r["gt"]) > 1, r)
     check("AC-296", "reveal không gọi AWS", (T / "boto.log").read_text() == before)
     logs = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in (T / "nk.log", T / "tt.jsonl") if p.exists())
-    check("AC-296", "nhật ký có tên field, không có value", "NEW_KEY" in logs and DAU not in logs, logs[-300:])
-    r = midnight.reveal("UAT", "uat/classforme/order", "DB_URL")
+    check("AC-296", "nhật ký có tên secret, không có value", "reveal" in logs and DAU not in logs, logs[-300:])
+    r = midnight.reveal("UAT", "uat/classforme/order")
     check("AC-296", "ca biên chưa fetch env: câu «Fetch first — values are read from the local file»", r.get("chua_fetch") and r["loi"] == "Fetch first — values are read from the local file", r)
-    r = midnight.reveal("SIT", "sit/classforme/notification", "NOT_THERE")
-    check("AC-296", "ca biên key không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
-    r = midnight.reveal("PROD", "prod/x", "A")
+    r = midnight.reveal("SIT", "sit/classforme/not-there")
+    check("AC-296", "ca biên secret không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
+    r = midnight.reveal("PROD", "prod/x")
     check("AC-296", "PROD: cần phiên PROD như mọi việc chạm PROD", bool(r.get("loi")) and "gt" not in r, r)
-    r = midnight.reveal("SIT", "../../etc/passwd", "A")
+    r = midnight.reveal("SIT", "../../etc/passwd")
     check("AC-296", "tên secret lạ bị từ chối", r.get("loi") == "Invalid request.", r)
 
     import man.secret.cau as smc  # noqa: E402 — bảng đường và phạm vi của màn (không cần nạp đường của màn khác)
@@ -482,16 +482,27 @@ try:
 
             def end_headers(self):
                 pass
-        smc.ROUTES[("GET", "/sm/gia-tri")](H("/sm/gia-tri"), {"env": ["SIT"], "secret": ["sit/classforme/order"], "field": ["DB_URL"]})
+        smc.ROUTES[("GET", "/sm/gia-tri")](H("/sm/gia-tri"), {"env": ["SIT"], "secret": ["sit/classforme/order"]})
         check("AC-296", "GET /sm/gia-tri trả Cache-Control: no-store", heads.get("Cache-Control") == "no-store", heads)
     else:
         sv = (G / "cau/server.py").read_text(encoding="utf-8")
         body = sv[sv.index("def _send"):sv.index("def _json")]
         check("AC-296", "mọi phản hồi của cầu (_send, cả /sm/gia-tri) mang Cache-Control: no-store", 'self.send_header("Cache-Control", "no-store")' in body)
     js = src[src.index("function keysDrawer"):src.index("// ══ Tab Compare envs")]
-    check("AC-296", "trang: chỉ gọi cầu lúc giữ (pointerdown, Space, Enter); thả, rời chuột, mất focus, nhả phím thì trả mặt nạ; value về sau khi đã thả thì bỏ",
-          "b.addEventListener('pointerdown', show)" in js and "['pointerup', 'pointerleave', 'pointercancel', 'blur']" in js and "addEventListener('keyup', hide)" in js and "if (held !== me) return;" in js
-          and "v.textContent = MASK" in js and "/sm/gia-tri" in js)
+    check("M-SM12", "trang: drawer Keys đọc value một lần, không che", js.count("/sm/gia-tri") == 1 and "pointerdown" not in js)
+
+    # ── M-SM13: gợi ý value khi thêm field sang env khác ──
+    from man.secret.cau import goi_y  # noqa: E402
+    sw = goi_y.swap_env
+    check("M-SM13", "đổi tên env đứng thành một từ, giữ kiểu chữ", [sw("https://sit-api.x/SIT/sit_db?e=Sit", "sit", "uat"), sw("transit site", "sit", "uat"), sw("a.uat.b", "uat", "preprod"), sw("?n=https%3A%2F%2Fsit-web", "sit", "uat")]
+          == ["https://uat-api.x/UAT/uat_db?e=Uat", "transit site", "a.preprod.b", "?n=https%3A%2F%2Fuat-web"])
+    check("M-SM13", "prod không khớp trong preprod, pre-prod, nonprod, non-prod", sw("preprod pre-prod nonprod non-prod prod-db", "prod", "uat") == "preprod pre-prod nonprod non-prod uat-db")
+    check("M-SM13", "value sửa trên trang giữ kiểu của nguồn", [goi_y.same_kind("31", 30), goi_y.same_kind("false", True), goi_y.same_kind('{"u": "uat"}', {"u": "sit"}), goi_y.same_kind("31", "30"), goi_y.same_kind("abc", 30), goi_y.same_kind("1", True)]
+          == [31, False, {"u": "uat"}, "31", "abc", "1"])
+    row = goi_y.show({"nhac_chep": ["sit"]}, {"a": ("sit", True, "sit-1"), "b": ("uat", False, None)})
+    check("M-SM13", "hàng so env có value nguồn và gợi ý", row == {"nhac_chep": ["sit"], "va": "sit-1", "goi_y": "uat-1"}, row)
+    row = goi_y.show({"nhac_chep": []}, {"a": ("uat", False, None), "b": ("prod", True, "bi-mat")})
+    check("M-SM12", "PROD chưa đăng nhập: không có value, không có gợi ý", row == {"nhac_chep": []}, row)
 
     # ── Soát chéo: các ca biên thêm ──
     import importlib.util  # noqa: E402

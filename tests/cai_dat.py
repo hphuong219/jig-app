@@ -966,7 +966,7 @@ def main(): pass
 
 
 def ac104():
-    """So secret giữa hai env: theo từng field, bắt trùng secret, nhắc env khác, thiếu, rỗng, khác loại; ra không có value hay băm."""
+    """So secret giữa hai env: theo từng field, bắt trùng secret, nhắc env khác, thiếu, rỗng, khác loại; có value hai bên (M-SM12), PROD chưa đăng nhập thì không; không có băm."""
     g, written = D.ROOT / "resources" / D.du_an.tag(), []
     write = lambda env, name, v: ((g / env).mkdir(parents=True, exist_ok=True), (g / env / name).write_text(json.dumps(v)), written.append(g / env / name))
     try:
@@ -984,11 +984,11 @@ def _ac104(g, write):
     write("uat", "aws_secrets_uat.json", [{"secret_key": "aeh-uat-api", "secret_value": uat}, {"secret_key": "aeh-uat-moi", "secret_value": {"X": "1"}}])
     k = D.sm_compare_env("sit", "uat")
     s = json.dumps(k, ensure_ascii=False)
-    lo = [v for v in list(sit.values()) + list(uat.values()) + ["CHUOI-GIA"] if len(v) > 3 and (v in s or hashlib.sha256(v.encode()).hexdigest()[:12] in s)]
-    assert not lo, f"lộ value: {lo}"
+    assert not [v for v in list(sit.values()) + list(uat.values()) if len(v) > 3 and hashlib.sha256(v.encode()).hexdigest()[:12] in s], "không có băm"
     f = {(h["secret"], h["field"]): h for h in k["hang"]}
     assert f[("api", "JWT_SECRET")]["ket"] == ["trung_bi_mat"], "trùng giá trị ở field bí mật là phải xem"
     assert f[("api", "LOG_LEVEL")]["ket"] == ["trung"], "trùng ở field thường chỉ là thông tin"
+    assert (f[("api", "DB_PASSWORD")]["va"], f[("api", "DB_PASSWORD")]["vb"]) == ("GIA-SIT-1", "GIA-UAT-2") and "vb" not in f[("api", "CHI_SIT")], "value hai bên; bên thiếu thì không có"
     assert f[("api", "DB_PASSWORD")]["ket"] == ["khac"], "mật khẩu khác nhau là bình thường"
     assert "nhac_env" in f[("api", "API_URL")]["ket"] and f[("api", "API_URL")]["nhac_b"] == ["sit"] and f[("api", "API_URL")]["nhac_a"] == [], "UAT trỏ sang SIT; SIT nhắc sit là của chính nó"
     assert f[("api", "PRE")]["nhac_a"] == ["preprod"] and "prod" not in f[("api", "PRE")]["nhac_a"], "prod không khớp bên trong preprod"
@@ -1004,6 +1004,8 @@ def _ac104(g, write):
     write("prod", "aws_secrets_prod.fetch-2026-01-02-0000.json", [{"secret_key": "aeh-prod-api", "secret_value": {"JWT_SECRET": "KHAC"}}])
     kp = D.sm_compare_env("uat", "prod")
     assert kp["tep_b"]["ten"] == "aws_secrets_prod.fetch-2026-01-02-0000.json", "PROD lấy bản .fetch- mới nhất"
+    jp = next(h for h in kp["hang"] if h["field"] == "JWT_SECRET")
+    assert "va" in jp and "vb" not in jp, "chưa đăng nhập PROD: không ra value PROD"
     assert "loi" in D.sm_compare_env("sit", "sit") and "loi" in D.sm_compare_env("sit", "../x") and "Fetch it first" in D.sm_compare_env("sit", "pt")["loi"], "cùng env, env lạ, env chưa fetch"
     write("pt", "aws_secrets_pt.json", {"khong": "phai list"})
     assert "expected format" in D.sm_compare_env("sit", "pt")["loi"], "tệp hỏng báo câu dễ đọc"
@@ -1032,8 +1034,7 @@ def _ac104(g, write):
     assert fc[("rr", "")]["a"] == fc[("rr", "")]["b"] == "empty", "rỗng cả hai bên vẫn có một dòng"
     assert fc[("j", "C")]["chuoi"] == ["SIT: JSON in text"] and fc[("d", "A")]["chuoi"] == ["SIT: KEY=VALUE lines"] and fc[("c", "Server")]["chuoi"] == ["SIT: text"]
     assert all("nhac_chep" not in h for h in kc["hang"] if h.get("chuoi")), "secret dạng chuỗi: không có nút thêm field"
-    sc = json.dumps(kc, ensure_ascii=False)
-    assert "GIA-" not in sc, "không lộ value khi tách chuỗi"
+    assert fc[("d", "B")]["va"] == "GIA-D-2", "value của chuỗi đã tách theo từng field"
     write("sit", "aws_secrets_sit.truoc-2026-01-01-0000.json", [{"secret_key": "aeh-sit-d", "secret_value": "A=GIA-D-1\nB=GIA-D-9"}])
     kf = D.file_count(g / "sit" / "aws_secrets_sit.truoc-2026-01-01-0000.json", g / "sit" / "aws_secrets_sit.json", False)
     fd = {h["secret"]: h for h in kf["khac"]}
@@ -1258,7 +1259,7 @@ def ac111():
         f = {(h["secret"], h["field"]): h for h in k["hang"]}
         assert f[("api", "API_URL")]["nhac_chep"] == ["sit"] and not f[("api", "LOG_LEVEL")]["nhac_chep"], "chép value nhắc SIT sang UAT thì báo"
         assert f[("api", "DB_PASSWORD")]["bi_mat"] and not f[("api", "LOG_LEVEL")]["bi_mat"], "field bí mật được đánh dấu"
-        assert "MAT-SIT-7" not in json.dumps(k) and k["tep_b"]["lam_viec"] and k["tep_a"]["moi_nhat"], "không lộ value; tệp làm việc, mới nhất"
+        assert f[("api", "API_URL")]["goi_y"] == "https://api.uat.gia.vn" and f[("api", "DB_PASSWORD")]["goi_y"] == "MAT-UAT-7" and k["tep_b"]["lam_viec"] and k["tep_a"]["moi_nhat"], "gợi ý đổi tên env; tệp làm việc, mới nhất"
         head = {"sit": k["tep_a"]["dau"], "uat": k["tep_b"]["dau"]}
         req_item = lambda add, code_="dung", target="uat", d=head: D.sm_add_missing({"env_a": "sit", "env_b": "uat", "dich": target, "dau": d, "them": add}, code_)
         uat_file = g / "uat" / "aws_secrets_uat.json"
@@ -1269,11 +1270,10 @@ def ac111():
         assert "Type a value" in req_item([{"secret": "api", "field": "DB_PASSWORD", "cach": "moi", "gt": "  "}])["loi"], "giá trị mới rỗng thì từ chối"
         assert req_item([{"secret": "api", "field": "bad-name", "cach": "chep"}])["loi"] == "Invalid request." and req_item([{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}] * 2)["loi"] == "Invalid request."
         assert "changed since" in req_item([{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}], d={"sit": "1", "uat": head["uat"]})["loi"], "tệp đổi sau khi so thì so lại"
-        assert "never copied" in req_item([{"secret": "api", "field": "DB_PASSWORD", "cach": "chep"}]).get("loi", ""), "PRD 3b: field bí mật không bao giờ chép giữa env"
-        r = req_item([{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}, {"secret": "api", "field": "DB_PASSWORD", "cach": "moi", "gt": "MAT-UAT-MOI"}, {"secret": "api", "field": "TIMEOUT", "cach": "chep", "gt": "bo-qua"}])
+        r = req_item([{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}, {"secret": "api", "field": "DB_PASSWORD", "cach": "chep"}, {"secret": "api", "field": "TIMEOUT", "cach": "chep", "gt": "bo-qua"}])
         assert "loi" not in r and "MAT" not in json.dumps(r), r
         v = json.loads(uat_file.read_text())[0]["secret_value"]
-        assert v == {"CHUNG": "b", "CHI_UAT": "u", "LOG_LEVEL": "debug", "DB_PASSWORD": "MAT-UAT-MOI", "TIMEOUT": "30"}, v
+        assert v == {"CHUNG": "b", "CHI_UAT": "u", "LOG_LEVEL": "debug", "DB_PASSWORD": "MAT-SIT-7", "TIMEOUT": "30"}, v
         assert oct(uat_file.stat().st_mode & 0o777) == "0o600" and len(list((g / "uat").glob("aws_secrets_uat.backup-*.json"))) == 1, "quyền 600, giữ bản trước"
         written.extend((g / "uat").glob("aws_secrets_uat.backup-*.json"))
         assert json.loads((g / "sit" / "aws_secrets_sit.json").read_text())[0]["secret_value"] == sit, "tệp nguồn không đổi"
@@ -1284,8 +1284,10 @@ def ac111():
         r2 = D.sm_add_missing({"env_a": "sit", "env_b": "uat", "dich": "sit", "dau": {"sit": k2["tep_a"]["dau"], "uat": k2["tep_b"]["dau"]}, "them": [{"secret": "api", "field": "CHI_UAT", "cach": "chep"}]}, "dung")
         assert "loi" not in r2 and json.loads((g / "sit" / "aws_secrets_sit.json").read_text())[0]["secret_value"]["CHI_UAT"] == "u", "thêm theo chiều ngược lại"
         written.extend((g / "sit").glob("aws_secrets_sit.backup-*.json"))
-        write("prod", "aws_secrets_prod.fetch-2026-01-01-0000.json", [{"secret_key": "aeh-prod-api", "secret_value": {"CHUNG": "p"}}])
+        write("prod", "aws_secrets_prod.fetch-2026-01-01-0000.json", [{"secret_key": "aeh-prod-api", "secret_value": {"CHUNG": "p", "PROD_TOKEN": "t"}}])
         kp = D.sm_compare_env("uat", "prod")
+        rp = D.sm_add_missing({"env_a": "uat", "env_b": "prod", "dich": "uat", "dau": {"uat": kp["tep_a"]["dau"], "prod": kp["tep_b"]["dau"]}, "them": [{"secret": "api", "field": "PROD_TOKEN", "cach": "chep"}]}, "dung")
+        assert rp.get("can_phien_prod") and "PROD_TOKEN" not in uat_file.read_text(), "chép field bí mật từ PROD cần phiên PROD (M-SM13)"
         assert not kp["tep_b"]["lam_viec"] and "no working file" in D.sm_add_missing({"env_a": "uat", "env_b": "prod", "dich": "prod", "dau": {"uat": kp["tep_a"]["dau"], "prod": kp["tep_b"]["dau"]},
                                                                                       "them": [{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}]}, "dung")["loi"], "PROD chỉ có bản fetch thì không thêm"
         assert "loi" in D.sm_add_missing({"env_a": "sit", "env_b": "../x", "dich": "sit", "dau": {}, "them": []}, "dung")
