@@ -33,6 +33,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `cai_dat.install_aws()`, `cai_dat._start_install()`, `cai_dat.aws_login()`, `to_chuc.check()` | cả Mac | không đọc Project (`_start_install`: cài công cụ AWS, dựng lại venv sau khi chuyển thư mục, FR-140) | quét mã |
 | `jenkins_cfm.mr_read()`, `jenkins_cfm.tag_commit()`, `doi_chieu_env.main()`, `doi_chieu_env.main_node()` | Project | pool trong tiến trình con: cả tiến trình chỉ có một Project (JIG_DU_AN) | 1 000 yêu cầu (tiến trình con) |
 | `gl_cmd.mr_list()` (PRD Jig Midnight FR-186: `nguon/gitlab/gl_cmd.py`) | Project | pool trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
+| `gl_cmd.mr_view()` (AC-347 FR-225: `nguon/gitlab/gl_cmd.py`) | Project | pool 4 luồng trong tiến trình con đọc chi tiết, approvals, tệp đổi, discussions song song rồi job pipeline: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 
 ## 2. Tiến trình con
 | Chỗ | Thuộc | Xử lý | Phép thử giữ |
