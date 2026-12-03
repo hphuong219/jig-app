@@ -105,9 +105,6 @@
  "M-ST13": [
   "^chi_app \\| nhãn \\|  \\| Extra large$"
  ],
- "M-ST15": [
-  "^chi_app \\| nhãn \\|  \\| Separate sign-in$"
- ],
  "M-S1": [
   "^(chi_proto|chi_app) \\| anatomy \\| [^|]*\\|?[^|]*(sh-out|sh-line|sh-in-wrap|sh-typed|sh-cursor|sh-in\\.|sh-motd|sh-p-user|sh-p-cwd|sh-xts|sh-xt\\b|sh-xt-o|xterm|cm-|sh-gut|sh-ed-in|sh-ed-hl|sh-ed-ta|sh-img)",
   "^chi_proto \\| nhãn \\| [^|]*(Connecting to .* via bastion…|Attached to tmux session|Last login:|tmux: new window|be kind to this machine|Terminal input|Disk 86%|Unreachable|is not simulated)",
@@ -158,7 +155,7 @@
   "^chi_app \\| nhãn \\| +\\| (\\d+|#) repos? (has|have) no build on ",
   "^chi_app \\| anatomy \\| +\\| .*(jk-multi|span\\.jk-proj)"
  ],
- "M-J12": [
+ "M-J13": [
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| \\S+ · on (SIT|PT|UAT|PREPROD|PROD)(, (SIT|PT|UAT|PREPROD|PROD))*$",
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Other ref…$",
   "^chi_app \\| lớp phủ aside\\.drawer anatomy \\| +\\| div\\.callout\\.err\\.jk-tgl$"
@@ -173,7 +170,7 @@
  "M-K6": [
   "^khac_so \\| viền PROD \\| rgb\\([^)]*\\) 0px 0px 0px 2px inset\\| \\| none\\|3px rgb\\([^)]*\\)$"
  ],
- "M-SM12": [
+ "M-SM15": [
   "^chi_app \\| anatomy \\| +\\| [^|]*>div\\.seg\\.sm-envf(>span\\.(pill|env-dot))?$",
   "^chi_app \\| nhãn \\| +\\| (All|Show environment)$",
   "^chi_app \\| nhãn \\| +\\| (SIT|PT|UAT|PREPROD|PROD)$"

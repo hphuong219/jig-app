@@ -712,7 +712,8 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-J9 | Jenkins | khung Why failed không có Ask Claude | nút `Ask Claude about this failure` | Q-M4 |
 | M-J10 | Jenkins | seg chế độ hai mục | thêm `History` | Q-M4 |
 | M-J11 | Jenkins | drawer Trigger không có Advanced params, Notify me; không có dòng repo thiếu build, cột Project | có | Q-M4, L2 |
-| M-J12 | Jenkins | ô tag drawer Trigger chỉ có tag các env, không gõ tay; hộp Rebuild chỉ một câu | ô tag có tag GitLab mới nhất, ghi chú «· on ENV», mục «Other ref…» gõ tay, câu báo `.jk-tgl` khi GitLab lỗi; hộp Rebuild liệt kê param gốc `[data-rb-params]` và cho sửa | Authority 02/12 (FR-223, FR-224) |
+| M-J12 | Jenkins | Trigger xong tự approve mọi env có bước duyệt | UAT, PREPROD, PROD không tự approve: trạng thái `waiting for approval`, leader có tài khoản Jenkins duyệt ở Waiting hay Jenkins; PT, QA, STAGING giữ như cũ | Khoa 02/12 |
+| M-J13 | Jenkins | ô tag drawer Trigger chỉ có tag các env, không gõ tay; hộp Rebuild chỉ một câu | ô tag có tag GitLab mới nhất, ghi chú «· on ENV», mục «Other ref…» gõ tay, câu báo `.jk-tgl` khi GitLab lỗi; hộp Rebuild liệt kê param gốc `[data-rb-params]` và cho sửa | Authority 02/12 (FR-223, FR-224) |
 | M-G1 | GitLab | Approve, Unapprove ghi ngay | có hộp | L4 (§0.4) |
 | M-G2 | GitLab | `Yours` theo «là tác giả» | theo `user_can_approve` | L4 |
 | M-G3 | GitLab | `Open in GitLab` toast `gitlab.com/…` | mở `GITLAB_URL` thật | L3 |
@@ -739,7 +740,10 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-SM9 | Secrets | Push đổi env chung của app | env riêng của tab | L4 |
 | M-SM10 | Secrets | Files ghi `newest first` mà xếp theo env | xếp theo giờ giảm dần | L4 |
 | M-SM11 | Secrets | `AWS console` chỉ toast | mở console theo account, region | L3 |
-| M-SM12 | Secrets | không có bộ lọc env ở Secrets, Config matrix, Files | một bộ chọn env dùng chung (All hay một env), nhớ theo Project; Matrix chỉ còn cột env đó, Compare with code chỉ chạy env đó | Authority 02/12 (FR-222) |
+| M-SM12 | Secrets | value che: `Hold to reveal`, ô Fill có Show, Compare envs chỉ ghi loại value | value hiện thẳng ở drawer Keys, Fill secrets, Paste JSON, Set value, Compare envs; env PROD vẫn cần phiên PROD; nhật ký không có value; câu thẻ khoá còn `It reads key names only.` (thay FR-18, FR-203, M-SM6) | Khoa 02/12 |
+| M-SM13 | Secrets | Add missing fields: hộp hẹp, value nguồn ẩn, field bí mật không chép giữa env | hộp rộng có key, value nguồn và ô value đích; ô đích điền sẵn, tên env nguồn trong value đổi sang env đích; field bí mật cũng điền sẵn (thay PRD 3b), từ PROD cần phiên PROD | Khoa 02/12 |
+| M-SM14 | Secrets | tab Secrets ghi cả đường dẫn, Group by env, nút copy chép ARN | hàng chỉ ghi tên repo, nút copy chép đường dẫn đầy đủ (ARN ở drawer Keys); thanh env chỉ có env mà profile đang chọn có secret, chọn sẵn env đầu, không có All | Khoa 02/12 |
+| M-SM15 | Secrets | không có bộ lọc env ở Secrets, Config matrix, Files | một bộ chọn env dùng chung (All hay một env), nhớ theo Project; Matrix chỉ còn cột env đó, Compare with code chỉ chạy env đó | Authority 02/12 (FR-222) |
 | M-S1 | SSH | terminal, host, hệ tệp giả; editor textarea | xterm, PTY, tmux, CodeMirror thật | L3 |
 | M-S3 | SSH | bắt Ctrl+B, Ctrl+P, Ctrl+S | chỉ ⌘ | L4 (Ctrl+B là prefix tmux) |
 | M-S4 | SSH | không dừng đọc lại khi Go to Folder, menu, hộp Delete mở | dừng | L4 (góp ý «giữ ô đang gõ») |
@@ -769,8 +773,10 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-ST12 | Setup | thẻ `Confirmation code` ghi mã dùng cho «merge, tag, push, edit secrets…» | câu liệt kê đúng chỗ còn hỏi mã (FR-171) | L4 (prototype tự mâu thuẫn) |
 | M-ST13 | Setup | cỡ chữ ba mức | thêm `Extra large` (125 %) | Q-M9 |
 | M-ST14 | Setup | `Tools on the rail` chỉ có công tắc | kéo thả để đổi thứ tự rail | Q-M9 (FR-125 giữ) |
+| M-ST15 | Setup | tab Workspaces có thẻ Projects in … và AWS environment per env | một workspace là một Project: form New, Edit workspace có link Project (Find, Rescan, tiến độ, Cancel), PROD, profile AWS; tab chỉ còn danh sách; Rescan code và Delete from Jig ở form All projects | Khoa 02/12 |
+| M-ST16 | Setup | token ở Connections sửa qua nút Add token, Replace mở hộp; lưu rồi mới Test | ô token (và User ID của Jenkins) gõ thẳng trên thẻ, một nút Test and save: cầu thử token chưa lưu, dịch vụ nhận mới vào Keychain, hỏng thì giữ token cũ và báo trên thẻ | Khoa 02/12 |
+| M-ST17 | Setup | Sign in to Argo chờ cookie trong Chrome tới hết 5 phút | macOS chặn Jig đọc dữ liệu của Chrome thì báo ngay (không mở tab), mở System Settings và chỉ mục cấp quyền; lỗi đăng nhập Argo hiện thành khung lỗi trên thẻ | Khoa 02/12 |
 | M-ST11 | Setup | Sharing ghi `~/factory-agent/devops/jig.json`, luôn hiện | đường thật; ẩn khi máy không có trang DevOps; nút `Turn off and remove the file` | L2, L3 |
-| M-ST15 | Setup | `AWS environment per env` chỉ có env của Project | luôn thêm hàng `PROD` nhãn `Separate sign-in` kể cả khi Project không khai PROD; ở env Project không khai, select liệt kê mọi profile, không đoán theo tag | Authority 02/12 (FR-219, AC-334: ClassForMe không gán được PROD) |
 
 ## 10. Câu cần Phương chốt
 

@@ -11,7 +11,7 @@ import os
 import re
 import sys
 import urllib.parse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import to_chuc  # noqa: E402
 from jig_cfg import SKILLS  # noqa: E402
@@ -531,12 +531,113 @@ def has_link(jk, url: str, path: str) -> bool:
         d = jk.get(url.rstrip("/") + "/api/json", "property[parameterDefinitions[name,defaultParameterValue[value]]]") or {}
     except J.HttpError:
         return False
+    return points_to(d, path)
+
+
+def say(**k) -> None:
+    """Một dòng tiến độ cho cầu (cau/runner.live)."""
+    print("JIG_TIEN " + json.dumps(k), flush=True)
+
+
+FIND_PAR = 8  # lời gọi Jenkins song song của một lượt Find
+JOB_LINK = "jobs[name,url,property[parameterDefinitions[name,defaultParameterValue[value]]]]"
+
+
+def guess_pattern(path: str) -> str:
+    """Đường GitLab → mẫu job Jenkins theo quy ước của tổ chức: <gốc GitLab>/<line>/<phần còn lại> ↔ <gốc Jenkins>/<line>/{env}/<phần còn lại>.
+    Chỉ là chỗ xem trước: job phải có thật ở đó mới tính."""
+    seg = path.split("/")
+    root = re.findall(r"/job/([^/]+)", getattr(J, "JK_ROOT", "/job/AEH"))
+    return "/".join([*root, seg[1], "{env}", *seg[2:]]) if len(seg) > 2 else ""
+
+
+class Clusters:
+    """Client Jenkins theo cụm của env. Cụm PROD chưa đặt địa chỉ, chưa có token hay không tới được thì mang lý do, không làm hỏng phần NON-PROD."""
+
+    def __init__(self):
+        self.c = {"nonprod": (jenkins_of("nonprod"), "")}
+        try:
+            self.c["prod"] = (jenkins_of("prod"), "")
+        except NotSet:
+            self.c["prod"] = (None, "chua_dat")
+        except (WrongCluster, SystemExit):  # skill thoát khi thiếu token
+            self.c["prod"] = (None, "token")
+
+    def of(self, env: str) -> tuple:
+        return self.c[to_chuc.cluster(env)]
+
+
+def probe(clusters: Clusters, env: str, patterns: dict, name: dict) -> tuple:
+    """({repo: job có tham số trỏ đúng repo hay không}, lý do lỗi) của một env: đọc đúng các thư mục cha của `patterns`."""
+    jk, bad = clusters.of(env)
+    found: dict = {}
+    if not jk:
+        return found, bad
+    parents: dict = {}
+    for r, p in patterns.items():
+        head, leaf = p.rsplit("/", 1)
+        parents.setdefault(head, {})[leaf] = r
+    for head, leaves in parents.items():
+        try:
+            jobs = (jk.get(jk.url.rstrip("/") + P._url(head, env) + "/api/json", JOB_LINK) or {}).get("jobs") or []
+        except J.HttpError as e:
+            if e.code in (403, 404):  # thư mục không có ở env này, hay không được thấy
+                if e.code == 403 and to_chuc.cluster(env) == "prod":
+                    bad = "token"  # cụm PROD từ chối token: không được nói là không có job
+                continue
+            if to_chuc.cluster(env) == "prod":
+                return found, "token" if e.code == 401 else "mang"
+            raise
+        except OSError:
+            if to_chuc.cluster(env) == "prod":
+                return found, "mang"
+            raise
+        for j in jobs:
+            r = leaves.get(j.get("name"))
+            if r:
+                found[r] = points_to(j, name[r])
+    return found, bad
+
+
+def points_to(d: dict, path: str) -> bool:
     value = [str((p.get("defaultParameterValue") or {}).get("value")) for t in d.get("property") or [] for p in (t or {}).get("parameterDefinitions") or []]
     return any(path.lower() in v.lower() for v in value)
 
 
+def wide_search(jk, name: dict) -> dict:
+    """Repo không nằm ở chỗ quy ước: quét mọi product line như trước, theo tên job. {repo: {mẫu: {envs, url, muc}}}."""
+    app_of: dict = {r: {} for r in name}
+    with ThreadPoolExecutor(FIND_PAR) as ex:
+        lines = ex.map(lambda pl: (jk.get(pl + "api/json", "jobs[name,url]") or {}).get("jobs") or [], jk.product_lines())
+        folders = [f for fs in lines for f in fs if f["name"].upper() in P.KNOWN_ENVS]
+        trees = ex.map(lambda f: (f, (jk.get(f["url"] + "api/json", job_tree(5)) or {}).get("jobs")), folders)
+        for n, (f, jobs) in enumerate(trees, 1):
+            for j in is_job(jobs):
+                for r in name:
+                    item = "ten" if j["name"] == r else "gan" if r.endswith("-" + j["name"]) or j["name"].endswith("-" + r) else ""
+                    if item:
+                        m = app_of[r].setdefault(job_pattern(j["url"], f["name"]), {"envs": [], "url": j["url"], "muc": item})
+                        m["envs"].append(f["name"])
+            say(buoc="rong", xong=n, tong=len(folders), repo=len(name))
+    return app_of
+
+
+def pick_wide(jk, r: str, path: str, c: dict) -> tuple:
+    """(mẫu job, bằng chứng) tốt nhất trong các ứng viên theo tên."""
+    if not c:
+        return "", "khong"
+    correct = [m for m in list(c)[:6] if has_link(jk, c[m]["url"], path)]
+    if len(correct) == 1:
+        return correct[0], "link"
+    chunk = set(path.lower().split("/"))
+    point = {m: len(chunk & set(m.lower().split("/"))) for m in c}
+    top = [m for m in c if point[m] == max(point.values())]
+    return top[0], "nhieu" if len(top) > 1 or len(correct) > 1 else c[top[0]]["muc"]
+
+
 def find_project(link: str) -> None:
-    """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng."""
+    """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng. Tiến độ ở các dòng JIG_TIEN (say), dòng cuối là kết quả.
+    Xem chỗ quy ước trước (guess_pattern: vài thư mục mỗi env, song song); repo không có ở đó mới quét rộng."""
     base = J.cfg_url("GITLAB_URL").rstrip("/")
     if not link.strip().startswith(base + "/"):
         print(json.dumps({"loi": "link"}))
@@ -546,34 +647,56 @@ def find_project(link: str) -> None:
         items = repo_from_link(J.GitLab(), path)
         group = path.rsplit("/", 1)[0] if len(items) == 1 and items[0]["path_with_namespace"] == path else path  # link repo thì lấy nhóm chứa repo
         name = {p["path"]: p["path_with_namespace"] for p in items}
-        jk, app_of = jenkins_of("nonprod"), {r: {} for r in name}
-        for pl in jk.product_lines():
-            for f in (jk.get(pl + "api/json", "jobs[name,url]") or {}).get("jobs") or []:
-                if f["name"].upper() not in P.KNOWN_ENVS:
-                    continue
-                for j in is_job((jk.get(f["url"] + "api/json", job_tree(5)) or {}).get("jobs")):
-                    for r in name:
-                        item = "ten" if j["name"] == r else "gan" if r.endswith("-" + j["name"]) or j["name"].endswith("-" + r) else ""
-                        if item:
-                            m = app_of[r].setdefault(job_pattern(j["url"], f["name"]), {"envs": [], "url": j["url"], "muc": item})
-                            m["envs"].append(f["name"])
+        say(buoc="gitlab", repos=name)
+        clusters, envs_of, tally = Clusters(), {r: set() for r in name}, {}
+        pattern = {r: g for r, p in name.items() if (g := guess_pattern(p))}
+        evidence, why = {}, {}  # why: env của cụm PROD không đọc được, và lý do
+
+        def look(patterns: dict, envs: list) -> None:
+            """Dò `patterns` ở từng env, song song; ghi env có job vào envs_of."""
+            if not patterns:
+                return
+            for e in envs:
+                say(buoc="jenkins", env=e, dang=True)
+            with ThreadPoolExecutor(FIND_PAR) as ex:
+                todo = {ex.submit(probe, clusters, e, patterns, name): e for e in envs}
+                for f in as_completed(todo):
+                    e, (found, bad) = todo[f], f.result()
+                    why[e] = bad or why.get(e, "")
+                    for r, linked in found.items():
+                        envs_of[r].add(e)
+                        evidence[r] = "link" if linked or evidence.get(r) == "link" else "duong"
+                    tally.setdefault(e, set()).update(found)
+                    say(buoc="jenkins", env=e, thay=len(tally[e]), thieu=sorted(set(name) - tally[e]), loi=why[e])
+
+        look(pattern, P.KNOWN_ENVS)
+        jk = clusters.c["nonprod"][0]
+        rest = {r: p for r, p in name.items() if not envs_of[r]}
+        if rest:
+            wide = wide_search(jk, rest)
+            with ThreadPoolExecutor(FIND_PAR) as ex:
+                best = dict(zip(rest, ex.map(lambda r: pick_wide(jk, r, rest[r], wide[r]), rest)))
+            later = {}
+            for r, (sample, ev) in best.items():
+                pattern[r], evidence[r] = sample, ev
+                if sample:
+                    envs_of[r] = {e.upper() for e in wide[r][sample]["envs"]}
+                    for e in envs_of[r]:
+                        tally.setdefault(e, set()).add(r)
+                    if "{env}" in sample:
+                        later[r] = sample
+            keep = dict(evidence)
+            look(later, [e for e in P.KNOWN_ENVS if to_chuc.cluster(e) == "prod"])  # quét rộng chỉ ở NON-PROD: env của cụm PROD xem theo mẫu vừa tìm
+            evidence.update(keep)
+            for e, rs in tally.items():
+                say(buoc="jenkins", env=e, thay=len(rs), thieu=sorted(set(name) - rs), loi=why.get(e, ""))
         row = []
         for r, path_r in sorted(name.items()):
-            c = app_of[r]
-            correct = [m for m in list(c)[:6] if has_link(jk, c[m]["url"], path_r)]
-            chunk = set(path_r.lower().split("/"))
-            if len(correct) == 1:
-                sample, evidence = correct[0], "link"
-            elif c:
-                point = {m: len(chunk & set(m.lower().split("/"))) for m in c}
-                top = [m for m in c if point[m] == max(point.values())]
-                sample, evidence = top[0], "nhieu" if len(top) > 1 or len(correct) > 1 else c[top[0]]["muc"]
-            else:
-                sample, evidence = "", "khong"
-            envs = sorted(c[sample]["envs"], key=lambda e: P.KNOWN_ENVS.index(e.upper())) if sample else []
-            row.append({"repo": r, "gitlab": path_r, "jenkins": sample, "nhom": sample.split("/")[-2] if sample.count("/") else "", "envs": [e.upper() for e in envs], "bang_chung": evidence})
+            sample = pattern.get(r, "") if envs_of[r] else ""
+            row.append({"repo": r, "gitlab": path_r, "jenkins": sample, "nhom": sample.split("/")[-2] if sample.count("/") else "",
+                        "envs": sorted(envs_of[r], key=P.KNOWN_ENVS.index), "bang_chung": evidence.get(r, "khong")})
     except J.HttpError as e:
-        print(json.dumps({"loi": "khong-thay" if e.code == 404 else "token"}))
+        print(json.dumps({"loi": "khong-thay" if e.code == 404 else "mang" if e.code == 0 else "token"}))
         return
     except OSError:
         print(json.dumps({"loi": "mang"}))

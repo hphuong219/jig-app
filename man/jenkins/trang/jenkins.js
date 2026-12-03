@@ -19,7 +19,7 @@ const LATER_TRIES = 3; // D-03, D-33: toast chờ số build tối đa ba lần 
 const num = (n) => (n ? ` <span class="mono">#${esc(n)}</span>` : ''); // « #n» của toast prototype
 const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const STATUS_TOAST = { waiting: ['is waiting for approval', 'warn'], success: ['deployed to', 'ok'], failed: ['failed', 'err'], rejected: ['was rejected', 'warn'], running: ['is running again', 'info'] };
-const TT_ST = { dang_chay: 'running', xong: 'done', loi: 'failed', mat_lien_lac: 'lost contact' }; // trạng thái lô trigger (1.22)
+const TT_ST = { dang_chay: 'running', xong: 'done', loi: 'failed', mat_lien_lac: 'lost contact', cho_duyet: 'waiting for approval' }; // trạng thái lô trigger (1.22)
 const KQ = { ok: 'done', loi: 'failed', khong_ro: 'unknown result' };
 const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
 const PARAM_VALUE = /^[\w.:/+-]*$/; // giá trị param cầu nhận (man/jenkins/cau/jenkins.py PARAM)

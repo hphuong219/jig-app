@@ -50,10 +50,10 @@ function reply(u, method) {
   if (p === '/sm/tep2') return S.tep || { tep: [] };
   if (p === '/sm/so-env' && method === 'POST') return S.so || { loi: 'not mocked' };
   if (p === '/sm/them-thieu' && method === 'POST') return { ket_qua: 'Added' };
-  if (p === '/sm/gia-tri') { // AC-350: value của một field (cầu trả số/bool đã json.dumps thành chuỗi); PROD chưa phiên thì can_phien_prod
-    const q = new URLSearchParams(u.split('?')[1]), e = q.get('env'), f = q.get('field');
+  if (p === '/sm/gia-tri') { // M-SM12: mọi value của một secret (ngăn kéo Keys); PROD chưa phiên thì can_phien_prod
+    const e = new URLSearchParams(u.split('?')[1]).get('env').toLowerCase();
     if (e === 'prod' && !S.phien) return { loi: 'Sign in to PROD first. Writes to PROD need a separate PROD session.', can_phien_prod: true };
-    const g = (S.gt || {})[f]; return g === undefined ? { loi: 'Not in local file — fetch again', khong_co: true } : { gt: g };
+    return { gt: { ...(S.gt || {}) } };
   }
   return { loi: 'not mocked ' + u };
 }
@@ -65,11 +65,6 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
   async fetch(u, o = {}) {
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
-    if (u.startsWith('/sm/gia-tri')) { // AC-350: đếm lượt đọc đang bay; S.cham giữ lượt lại tới khi test mở (S.mo)
-      S.bay = (S.bay || 0) + 1; S.dinh = Math.max(S.dinh || 0, S.bay);
-      if (S.cham) await new Promise((r) => S.cho.push(r));
-      S.bay--;
-    }
     const d = reply(u, o.method || 'GET');
     return { json: async () => JSON.parse(JSON.stringify(d)) };
   },
@@ -179,9 +174,7 @@ test('AC-339: chọn PT thì danh sách, số data-n, nhóm env chỉ còn PT; d
   assert.deepStrictEqual([...new Set(rows())], ['pt'], 'chỉ còn hàng PT');
   assert.strictEqual(doc.querySelector('b[data-n]').textContent, '2', 'số đếm chỉ tính PT');
   assert.strictEqual(window.localStorage.m.get('jig-m-sm-env-classforme'), '"PT"', 'nhớ theo Project');
-  const g = doc.querySelector('[data-group]'); g.checked = false; g.onchange({ target: g }); await ngat();
-  assert.deepStrictEqual([...new Set(rows())], ['pt'], 'bỏ nhóm: vẫn chỉ hàng PT');
-  g.checked = true; g.onchange({ target: g }); await ngat();
+  assert.ok(!doc.querySelector('[data-group]'), 'M-SM14: không còn công tắc Group by env, luôn nhóm theo env');
   await dung(); // dựng lại màn: trạng thái từ JIG.store
   assert.strictEqual(chon(), 'PT', 'dựng lại màn vẫn PT');
   assert.deepStrictEqual(heads(), ['PT']);
@@ -321,10 +314,11 @@ test('AC-341: đổi ở Files thì tab Secrets và Matrix theo, đổi ở Secr
   S.ds = null; S.mx = null; S.tep = null; window.localStorage.m.clear();
 });
 
-// AC-351 (FR-227): hộp «Add missing fields to <ENV>» — bấm, bỏ tích, đổi chọn, gõ ở hàng nào (kể cả hàng 0, 1) không đóng hộp, không POST /sm/them-thieu.
-// Hộp chỉ đóng bằng Cancel, Esc, bấm nền; Add to file chỉ gửi hàng còn tích; PROD vẫn phải gõ PROD. JIG.modal thật (ui/jig.js).
-const mkH = (field, bi_mat = false) => ({ secret: 'svc-a', field, a: 'string', b: 'missing', ket: ['chi_a'], bi_mat });
-const AC351_SO = (b) => ({ env_a: 'sit', env_b: b, tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST'), mkH('PORT'), mkH('TOKEN', true)] });
+// AC-351 (FR-227): hộp «Add missing fields to <ENV>» — bấm, bỏ tích, gõ ở hàng nào (kể cả hàng 0, 1) không đóng hộp, không POST /sm/them-thieu.
+// Hộp chỉ đóng bằng Cancel, Esc, bấm nền; Add to file chỉ gửi hàng còn tích; PREPROD/PROD vẫn phải gõ tên env. JIG.modal thật (ui/jig.js).
+// Hộp theo M-SM13 (PR #7): value nguồn (va/vb) và value gợi ý (goi_y, đã đổi tên env) về cùng /sm/so-env; không gọi /sm/gia-tri.
+const mkH = (field, bi_mat = false, va = 'v-' + field.toLowerCase(), goi_y = va) => ({ secret: 'svc-a', field, a: 'text', b: 'missing', ket: ['chi_a'], nhac_chep: [], bi_mat, ...(va === null ? {} : { va, goi_y }) });
+const AC351_SO = (b) => ({ env_a: 'sit', env_b: b, tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST', false, 'db.sit', 'db.' + b), mkH('PORT', false, '5'), mkH('TOKEN', true, 'tk-sit')] });
 const hop = () => doc.querySelectorAll('.backdrop').filter((b) => !b.classList.contains('out')).map((b) => b.querySelector('.modal'))[0] || null;
 const moHop = async (b, so) => {
   window.localStorage.m.clear();
@@ -342,35 +336,35 @@ const moHop = async (b, so) => {
 };
 const them = () => goi.filter((x) => x.startsWith('POST /sm/them-thieu'));
 const doi = (el, t, v) => { if (v !== undefined) { if (el.getAttribute('type') === 'checkbox') el.checked = v; else el.value = v; } const e = suKien(t, { target: el }); el.dispatchEvent(e); }; // dispatchEvent của dom_gia gọi cả on<t>
+const nut = (m) => [...m.querySelectorAll('.modal-foot .btn')].pop();
+const arows = (m) => m.querySelectorAll('.sm-arow').filter((r) => r.hasAttribute('data-r')); // hàng đầu bảng (head) không mang data-r
 
-test('AC-351: bấm, bỏ tích, đổi chọn, gõ ở hàng 0 và 1 không đóng hộp, không POST /sm/them-thieu; Add to file gửi đúng hàng còn tích', async () => {
+test('AC-351: bấm, bỏ tích, gõ ở hàng 0 và 1 không đóng hộp, không POST /sm/them-thieu; Add to file gửi đúng hàng còn tích', async () => {
   const m = await moHop('pt');
-  const rows = m.querySelectorAll('.sm-arow');
+  const rows = arows(m);
   assert.strictEqual(rows.length, 3);
-  assert.ok(rows.every((r) => !r.hasAttribute('data-i')), 'hàng không mang data-i (JIG.modal coi data-i là nút chân hộp)');
+  assert.ok(m.querySelectorAll('.sm-arow').every((r) => !r.hasAttribute('data-i')), 'hàng không mang data-i (JIG.modal coi data-i là nút chân hộp)');
   for (const i of [0, 1, 2]) {
     bam(rows[i]); await ngat();
     bam(rows[i].querySelector('.check')); await ngat();
-    bam(rows[i].querySelector('[data-m]')); await ngat();
+    bam(rows[i].querySelector('[data-v]')); await ngat();
     bam(rows[i].querySelector('code')); await ngat();
     assert.ok(hop(), `bấm hàng ${i} không đóng hộp`);
   }
   doi(rows[1].querySelector('.check'), 'change', false); await ngat();
-  doi(rows[0].querySelector('[data-m]'), 'change', 'moi'); await ngat();
-  const v0 = rows[0].querySelector('[data-v]'); bam(v0); doi(v0, 'input', 'db.pt'); await ngat();
-  const v2 = rows[2].querySelector('[data-v]'); bam(v2); doi(v2, 'input', 's3cret'); await ngat();
-  assert.ok(hop(), 'bỏ tích, đổi chọn, gõ không đóng hộp');
+  doi(rows[0].querySelector('[data-v]'), 'input', 'db.pt2'); await ngat();
+  doi(rows[2].querySelector('[data-v]'), 'input', 's3cret'); await ngat();
+  assert.ok(hop(), 'bỏ tích, gõ không đóng hộp');
   assert.strictEqual(them().length, 0, 'chưa có POST /sm/them-thieu');
-  const ok = [...m.querySelectorAll('.modal-foot .btn')].pop();
+  const ok = nut(m);
   assert.ok(!ok.disabled, 'Add to file bật');
   bam(ok); await ngat(60);
   assert.ok(!hop(), 'Add to file đóng hộp');
-  const p = them();
-  assert.strictEqual(p.length, 1, goi.join(' | '));
-  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'moi', gt: 'db.pt' }, { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'chỉ gửi hàng còn tích (bỏ PORT)');
+  assert.strictEqual(them().length, 1, goi.join(' | '));
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'moi', gt: 'db.pt2' }, { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'chỉ gửi hàng còn tích (bỏ PORT)');
 });
 
-test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PROD-gõ: Add to file tắt tới khi gõ đúng PREPROD', async () => {
+test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PREPROD: Add to file tắt tới khi gõ đúng PREPROD, bấm hàng 1 không lách được ô gõ', async () => {
   let m = await moHop('pt');
   bam(m.querySelector('.modal-foot .btn')); await ngat();
   assert.ok(!hop(), 'Cancel đóng hộp');
@@ -382,9 +376,10 @@ test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PROD-gõ: A
   assert.ok(!hop(), 'bấm nền đóng hộp');
   assert.strictEqual(them().length, 0);
   m = await moHop('preprod');
-  const rows = m.querySelectorAll('.sm-arow');
+  const rows = arows(m);
   doi(rows[2].querySelector('.check'), 'change', false); bam(rows[1]); bam(rows[0]); await ngat();
-  const ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), g = m.querySelector('[data-gate]');
+  assert.ok(hop() && them().length === 0, 'bấm hàng 1 không gửi (không lách ô gõ PREPROD)');
+  const ok = nut(m), g = m.querySelector('[data-gate]');
   assert.ok(g, 'env cao phải gõ tên env');
   assert.strictEqual(ok.disabled, true, 'chưa gõ PREPROD thì nút tắt');
   bam(ok); await ngat();
@@ -396,82 +391,64 @@ test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PROD-gõ: A
   S.ds = null; S.so = null; window.localStorage.m.clear();
 });
 
-// AC-350 (FR-227): mở hộp là đọc ngay value của S qua GET /sm/gia-tri cho mỗi hàng «Copy from S» và hiện thẳng trong ô sửa được.
-// Không sửa → cach 'chep' (cầu chép, giữ kiểu); sửa → 'moi' + chuỗi đã gõ. PROD chưa phiên: hàng báo + Sign in to PROD…, ô trống, Add bị chặn cho hàng đó.
-const doc350 = () => goi.filter((x) => x.startsWith('GET /sm/gia-tri'));
-const nut = (m) => [...m.querySelectorAll('.modal-foot .btn')].pop();
-
-test('AC-350: Copy from SIT hiện thẳng value trong ô sửa được; không sửa → chep (số 5 không thành "5"), sửa → moi + chuỗi đã gõ; field bí mật không đọc', async () => {
-  S.gt = { HOST: 'db.sit', PORT: '5' }; S.gui = null;
+// AC-350 → M-SM13 (A1, 03/12): value nguồn hiện thẳng trong hộp (cột S), ô đích điền sẵn goi_y; không gọi /sm/gia-tri.
+// Để nguyên value nguồn → cach 'chep' (cầu chép, giữ kiểu); khác → 'moi' + chữ trong ô. Nguồn PROD chưa phiên: không có va → «Sign in to PROD to see it».
+test('AC-350: value SIT hiện thẳng, ô PT điền sẵn goi_y; không sửa → chep (số 5 không thành "5"), goi_y khác hay sửa → moi; không gọi /sm/gia-tri', async () => {
+  S.gui = null;
   const m = await moHop('pt'); await ngat(60);
-  const rows = m.querySelectorAll('.sm-arow'), v = rows.map((r) => r.querySelector('[data-v]'));
-  assert.deepStrictEqual(doc350().sort(), ['GET /sm/gia-tri?env=sit&secret=svc-a&field=HOST', 'GET /sm/gia-tri?env=sit&secret=svc-a&field=PORT'], 'đọc ngay khi mở, chỉ hàng Copy, không đọc TOKEN (bí mật)');
-  assert.strictEqual(v[0].value, 'db.sit'); assert.strictEqual(v[1].value, '5');
-  assert.ok(!v[0].hidden && !v[1].hidden && !v[0].readOnly && !v[1].readOnly, 'ô hiện, sửa được (không che)');
-  assert.strictEqual(v[0].getAttribute('type'), null, 'ô không phải password');
-  assert.strictEqual(rows[2].querySelector('[data-m]').getAttribute('disabled') !== null || rows[2].querySelector('[data-m]').disabled === true, true, 'select của field bí mật vẫn khoá');
-  assert.doesNotMatch(m.textContent, /never shows it/);
-  assert.match(m.textContent, /shows it here/);
-  doi(v[0], 'input', 'db.pt'); doi(v[2], 'input', 's3cret'); await ngat();
-  const ok = nut(m); assert.ok(!ok.disabled, 'Add to file bật');
-  bam(ok); await ngat(60);
+  const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
+  assert.strictEqual(goi.filter((x) => x.startsWith('GET /sm/gia-tri')).length, 0, 'value về cùng /sm/so-env, không đọc từng field');
+  assert.deepStrictEqual(rows.map((r) => r.querySelector('.sm-cval').textContent), ['db.sit', '5', 'tk-sit'], 'cột SIT hiện value nguồn');
+  assert.deepStrictEqual(v.map((x) => x.value || x.textContent), ['db.pt', '5', 'tk-sit'], 'ô PT điền sẵn goi_y'); // dom_gia không lấy value của textarea từ nội dung
+  assert.ok(!rows[0].querySelector('[data-sw]').hidden && rows[1].querySelector('[data-sw]').hidden, 'nhãn SIT → PT chỉ ở hàng đã đổi tên env');
+  assert.ok(v.every((x) => !x.hidden && !x.readOnly && x.getAttribute('type') === null), 'ô không che, sửa được');
+  doi(v[2], 'input', 's3cret'); await ngat();
+  bam(nut(m)); await ngat(60);
   assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [
     { secret: 'svc-a', field: 'HOST', cach: 'moi', gt: 'db.pt' },
     { secret: 'svc-a', field: 'PORT', cach: 'chep', gt: '' },
-    { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'HOST sửa → moi; PORT không sửa → chep (cầu giữ số 5)');
+    { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'HOST goi_y khác → moi; PORT để nguyên → chep (cầu giữ số 5); TOKEN sửa → moi');
 });
 
-test('AC-350: đổi sang New value rồi về Copy from thì đọc lại và điền; đọc ≤ 4 lượt song song; đang đọc thì ô khoá, Add tắt', async () => {
-  S.gt = { HOST: 'db.sit', PORT: '5' }; S.cham = true; S.dinh = 0; S.cho = [];
-  const so = AC351_SO('pt'); so.hang = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'HOST'].map((f) => mkH(f));
-  'A1 A2 A3 A4 A5 A6'.split(' ').forEach((f, i) => { S.gt[f] = 'v' + i; });
-  const m = await moHop('pt', so); await ngat(30);
-  assert.strictEqual(S.dinh, 4, 'đúng 4 lượt bay cùng lúc');
-  const rows = m.querySelectorAll('.sm-arow'), v = rows.map((r) => r.querySelector('[data-v]'));
-  assert.ok(v[6].readOnly && v[6].value === '' && /Reading SIT/.test(v[6].placeholder), 'đang đọc: ô khoá, lời Reading SIT…');
-  assert.ok(nut(m).disabled, 'còn hàng đang đọc thì Add tắt');
-  S.cham = false; for (let i = 0; i < 8 && S.cho.length; i++) { S.cho.splice(0).forEach((r) => r()); await ngat(30); }
-  assert.ok(S.dinh <= 4, 'không quá 4 lượt song song: ' + S.dinh);
-  assert.deepStrictEqual(v.map((x) => x.value), ['v0', 'v1', 'v2', 'v3', 'v4', 'v5', 'db.sit']);
-  assert.ok(!nut(m).disabled);
-  const s6 = rows[6].querySelector('[data-m]');
-  doi(s6, 'change', 'moi'); await ngat();
-  assert.strictEqual(v[6].value, '', 'New value: ô trống');
-  assert.ok(nut(m).disabled, 'New value trống thì Add tắt');
-  goi.length = 0; S.gt.HOST = 'db.sit2';
-  doi(s6, 'change', 'chep'); await ngat(60);
-  assert.deepStrictEqual(doc350(), ['GET /sm/gia-tri?env=sit&secret=svc-a&field=HOST'], 'về Copy from: đọc lại');
-  assert.strictEqual(v[6].value, 'db.sit2');
-  bam(m.querySelector('.modal-foot .btn')); await ngat();
-  S.gt = { HOST: 'db.sit', PORT: '5' };
-});
-
-test('AC-350: nguồn PROD chưa có phiên → hàng báo + Sign in to PROD…, ô trống, Add bị chặn cho hàng đó, không chặn hàng khác; đăng nhập xong thì đọc lại và điền', async () => {
-  S.phien = false; S.gui = null;
-  const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST'), mkH('TOKEN', true)] };
+test('AC-350: nguồn PROD chưa phiên — không value trong DOM, field bí mật phải nhập; field thường để trống thì gửi chep (cầu chốt PROD)', async () => {
+  S.gui = null;
+  const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST', false, null), mkH('TOKEN', true, null)] };
   const m = await moHop('pt', so); await ngat(60);
-  const rows = m.querySelectorAll('.sm-arow'), v = rows.map((r) => r.querySelector('[data-v]')), msg = rows[0].querySelector('[data-msg]');
-  assert.ok(!msg.hidden && /Sign in to PROD first/.test(msg.textContent), 'hàng HOST báo lời của cầu');
-  const pp = msg.querySelector('[data-pp]');
-  assert.ok(pp && /Sign in to PROD/.test(pp.textContent), 'có nút Sign in to PROD…');
-  assert.ok(!pp.hasAttribute('data-i'), 'nút không mang data-i');
-  assert.strictEqual(v[0].value, '', 'không điền');
-  assert.ok(rows[1].querySelector('[data-msg]').hidden, 'hàng bí mật không báo');
-  doi(v[1], 'input', 's3cret'); await ngat();
-  assert.ok(nut(m).disabled, 'HOST còn tích, ô rỗng → Add tắt');
+  const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
+  assert.ok(rows.every((r) => /Sign in to PROD to see it/.test(r.querySelector('.sm-cval').textContent)), 'cột PROD báo cần đăng nhập');
+  assert.deepStrictEqual(v.map((x) => x.value || x.textContent), ['', ''], 'không điền');
+  assert.ok(nut(m).disabled, 'TOKEN bí mật chưa nhập → Add tắt');
   bam(nut(m)); await ngat();
   assert.ok(hop() && !S.gui, 'bấm nút tắt không gửi');
-  doi(rows[0].querySelector('.check'), 'change', false); await ngat();
-  assert.ok(!nut(m).disabled, 'bỏ tích HOST → hàng khác Add được');
-  doi(rows[0].querySelector('.check'), 'change', true); await ngat();
-  assert.ok(nut(m).disabled);
-  let dn = 0; window.ppDangNhap = async () => { dn++; S.phien = true; return true; };
-  goi.length = 0; bam(pp); await ngat(60);
-  assert.strictEqual(dn, 1);
-  assert.deepStrictEqual(doc350(), ['GET /sm/gia-tri?env=prod&secret=svc-a&field=HOST'], 'đăng nhập xong đọc lại');
-  assert.ok(msg.hidden && v[0].value === 'db.sit', 'điền value, hết lời báo');
+  doi(v[1], 'input', 's3cret'); await ngat();
   assert.ok(!nut(m).disabled);
   bam(nut(m)); await ngat(60);
   assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'chep', gt: '' }, { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }]);
-  delete window.ppDangNhap; S.phien = false; S.ds = null; S.so = null; window.localStorage.m.clear();
+  S.ds = null; S.so = null; window.localStorage.m.clear();
+});
+
+// M-SM12 (A1, 03/12): ngăn kéo Keys hiện value thẳng; PROD chưa phiên → lỗi kèm nút «Sign in to PROD…» (GET không qua bộ chặn POST của ui/chung.js),
+// value PROD không vào DOM; đăng nhập xong đọc lại và hiện.
+test('M-SM12: Keys của secret PROD chưa phiên có nút Sign in to PROD…, không value; đăng nhập xong hiện value; SIT hiện ngay', async () => {
+  S.gt = { HOST: 'db.prod', PORT: '5' }; S.phien = false;
+  const p = { id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['PROD'], status: 'ok', left: 300 };
+  const sec = (env) => ({ name: `${env.toLowerCase()}/classforme/order`, env, keys: ['HOST', 'PORT'], upd: 5, arn: 'arn:x', path: '/thu/x.json', fetched: { keys: ['HOST', 'PORT'], phut: 1 } });
+  goi.length = 0;
+  JIG.secret.keysDrawer(sec('PROD'), p, () => {}); await ngat(60);
+  const ve = doc.querySelectorAll('[data-verr]').pop();
+  const b = ve.querySelectorAll('button').find((x) => x.textContent === 'Sign in to PROD…');
+  assert.ok(b, 'có nút Sign in to PROD…');
+  assert.match(ve.textContent, /Sign in to PROD first/);
+  assert.ok(!doc.body.textContent.includes('db.prod'), 'value PROD không vào DOM');
+  let dn = 0; window.ppDangNhap = async () => { dn++; S.phien = true; return true; };
+  bam(b); await ngat(60);
+  assert.strictEqual(dn, 1);
+  assert.strictEqual(goi.filter((x) => x.startsWith('GET /sm/gia-tri?env=PROD')).length, 2, 'đăng nhập xong đọc lại');
+  assert.strictEqual(ve.textContent, '', 'hết lời từ chối');
+  const vals = () => doc.querySelectorAll('[data-v]').slice(-2).map((x) => x.textContent);
+  assert.deepStrictEqual(vals(), ['db.prod', '5']);
+  delete window.ppDangNhap; S.phien = false;
+  S.gt = { HOST: 'db.sit', PORT: '5' };
+  JIG.secret.keysDrawer(sec('SIT'), p, () => {}); await ngat(60);
+  assert.deepStrictEqual(vals(), ['db.sit', '5'], 'SIT: value hiện ngay, không cần giữ');
 });

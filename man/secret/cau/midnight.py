@@ -1,10 +1,10 @@
 """Màn Secrets theo prototype Midnight (PRD Jig Midnight §4.6, FR-200 đến FR-204). Phần cầu mới của tab Secrets và Push; các tab còn lại dùng
-hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; value chỉ ra trang ở reveal() (FR-203, ngoại lệ thứ hai của FR-18), và chỉ một field.
+hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; value chỉ ra trang ở reveal() (FR-203, M-SM12).
 
 - profiles(): profile AWS của workspace (Project đang dùng), env của từng profile theo một nguồn (M-SM5): Setup › Workspaces › `AWS environment per env`
   (nguon/aws/env_profile, khoá theo mã workspace đang mở, D-76 S6), chưa đặt thì profile mà `locate` đã chứng minh, rồi đoán theo tên profile.
 - secrets(): SM của Project trên account của profile (nguon/aws/sm_ds), đệm 60 giây; kèm trạng thái tệp đã fetch trên Mac (tên key, không value).
-- reveal(): một field từ tệp đã fetch mới nhất của env, không gọi AWS; PROD cần phiên PROD. Không ghi value vào nhật ký (ghi tên field).
+- reveal(): mọi field của một secret từ tệp đã fetch mới nhất của env, không gọi AWS; PROD cần phiên PROD. Không ghi value vào nhật ký (ghi tên secret).
 - fetch(): Fetch một hay nhiều secret của một env, GỘP vào tệp hiện có (giữ .backup-), gõ tên env ở mọi env (FR-171, M-SM7 chữ hoa).
 - push_plan(): dry-run Push của env theo profile của Setup (M-SM5), dùng sm.sm_push_plan (hàng xoá field không tích sẵn, M-SM8).
 """
@@ -24,11 +24,10 @@ import du_an
 from cau import activity, config, confirm, export, owner, prod_session, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
-from man.secret.cau import sm
+from man.secret.cau import goi_y, sm
 
 LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
 SECRET_NAME = re.compile(r"^[\w/+=.@-]{1,512}$")
-FIELD = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,127}$")
 HIGH = ("PREPROD", "PROD")
 
 
@@ -151,7 +150,7 @@ def profiles(new: bool = False) -> dict:
     out.sort(key=lambda p: min((order.get(e, 99) for e in p["envs"]), default=99))
     return {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
             "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
-            "doi_chieu": bool(cur.get("doi_chieu")), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
+            "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
 
 
 def _shared(items: list[dict]) -> set[str]:
@@ -210,10 +209,10 @@ def secrets(pid: str, new: bool = False) -> dict:
     return {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
 
 
-def reveal(env: str, secret: str, field: str) -> dict:
-    """FR-203: value của MỘT field từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên field."""
+def reveal(env: str, secret: str) -> dict:
+    """FR-203, M-SM12: mọi value của MỘT secret từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên secret. PROD cần phiên PROD."""
     e = env.lower()
-    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret or not FIELD.match(field):
+    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret:
         return {"loi": "Invalid request."}
     refuse = prod_session.gate(e)
     if refuse:
@@ -230,11 +229,10 @@ def reveal(env: str, secret: str, field: str) -> dict:
         same = [x for x in data if isinstance(x, dict) and isinstance(x.get("secret_key"), str) and sm.aws.key_of(x["secret_key"]) == secret]
         entry = same[0] if len(same) == 1 else None
     v = entry.get("secret_value") if entry else None
-    if not isinstance(v, dict) or field not in v:
+    if not isinstance(v, dict):
         return {"loi": "Not in local file — fetch again", "khong_co": True}
-    activity.log_action("reveal", "ok", env=e, doi_tuong=f"{sm.aws.key_of(secret)}:{field}")
-    g = v[field]
-    return {"gt": g if isinstance(g, str) else json.dumps(g, ensure_ascii=False)}
+    activity.log_action("reveal", "ok", env=e, doi_tuong=sm.aws.key_of(secret))
+    return {"gt": {k: goi_y.text(x) for k, x in v.items()}}
 
 
 def fetch(d: dict) -> dict:

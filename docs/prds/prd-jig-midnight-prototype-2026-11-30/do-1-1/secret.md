@@ -11,28 +11,28 @@
 
 | Trạng thái | 1440×900 | 1180×760 | Miễn trừ §9 đã trừ | Ghi chú |
 |---|---|---|---|---|
-| mặc định | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
+| mặc định | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | cmp-bar | 0 | 0 | M-K1 ×6 | — |
 | cmp | 0 | 0 | M-K1 ×6 | — |
 | expired | 0 | 0 | M-K1 ×6, M-SM6 ×2 | — |
-| fetch | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| files | 0 | 0 | M-K1 ×6, M-SM12 ×10 | — |
-| flat | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| hold | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| keys-miss | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| keys-none | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| keys-ok | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
-| matrix-cell | 0 | 0 | M-K1 ×6, M-SM12 ×10 | — |
-| matrix | 0 | 0 | M-K1 ×6, M-SM12 ×10 | — |
-| menu | 0 | 0 | M-K1 ×6, M-SM12 ×10 | — |
+| fetch | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| files | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| flat | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| hold | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-miss | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-none | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-ok | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| matrix-cell | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| matrix | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| menu | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
 | none | 0 | 0 | M-K1 ×6, M-SM6 ×2 | — |
-| ok | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
+| ok | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | push-lock | 0 | 0 | M-K1 ×6 | — |
 | push | 0 | 0 | M-K1 ×6 | — |
-| search | 0 | 0 | M-K1 ×6, M-SM12 ×14 | — |
+| search | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | signin-open | 0 | 0 | M-K1 ×6 | — |
 | signin-wait | 0 | 0 | M-K1 ×6 | — |
-| **Tổng** | **0** | **0** | M-K1 ×126, M-SM12 ×166, M-SM6 ×4 | |
+| **Tổng** | **0** | **0** | M-K1 ×126, M-SM15 ×166, M-SM6 ×4 | |
 
 ## Chi tiết lệch ngoài §9
 

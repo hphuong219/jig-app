@@ -30,7 +30,7 @@
 - 2026-12-02 [argo-lo] Ghi chú cho vo (chưa mở AC): toast Sign in đã đóng còn trong DOM 220 ms (lớp out), ppToast coi như còn hiện → lần từ chối mới trong khoảng đó không có toast.
 - 2026-12-02 Phiên LÀM để lại vòng chờ `until ! pgrep -f "<lệnh>"` tự khớp chính nó → lặp mãi (5 cái, ~3 giờ). Cuối đợt dọn; dặn chủ dùng run_in_background thay vòng pgrep.
 - 2026-12-02 [đóng] 20 AC (319..338) xong, shield check Mac xanh, chu kiem sạch, deploy xong; còn giao/ky chờ Authority thử thật; chưa push.
-- 2026-12-02 [secret-loc] Lọc env Secrets: Authority chọn áp cả Secrets+Matrix+Files, chọn MỘT env (không chip nhiều); duyệt PRD+Plan+Stack cùng lúc. AC-339..341, M-SM12.
+- 2026-12-02 [secret-loc] Lọc env Secrets: Authority chọn áp cả Secrets+Matrix+Files, chọn MỘT env (không chip nhiều); duyệt PRD+Plan+Stack cùng lúc. AC-339..341, M-SM12 (public: M-SM15).
 - 2026-12-02 Mac có 2 ws chứa Project classforme: e1c39cf9 «CFM» (PROD=aeh-prod-saas) và cc346573 «ACN» (chưa gán PROD). Người dùng hay nhầm ws vì Secrets chỉ ghi tên Project.
 - 2026-12-02 [tool] .sas-jig/shield/mac.py e2e chỉ nhận tests/e2e_*; e2e của màn ở man/*/tests/ không ghi biên bản được. mac.py MỒ CÔI (không chủ) — chờ Authority giao (đề xuất jig-svc-loi).
 - 2026-12-02 [jk-tag] Authority «làm luôn. không cần test» cho AC-342: bỏ e2e, đo 1:1, shield check cả cây; chỉ biên lai. «làm xong tôi tự test luôn». Push nhánh jig-2.0.1 tới 5b7ef325 theo lời Authority.

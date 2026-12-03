@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -22,18 +25,70 @@ read_ok: dict[str, str] = {}  # lần đọc được gần nhất của từng 
 WRITES = {"answer", "trigger", "autoapprove", "mr-duyet", "mr-gop", "tao-tag"}  # lệnh ghi của jenkins_cfm.py
 
 
-def run(*params_of: str, limit: int = 300, project: str = "") -> tuple[int, str]:
-    """Tiến trình con chạy ở Project của phạm vi qua JIG_DU_AN (FR-133). `project` (FR-50): nêu đích danh, Project đang dùng không đổi."""
+def run(*params_of: str, limit: int = 300, project: str = "", env: dict | None = None) -> tuple[int, str]:
+    """`env`: biến thêm cho riêng tiến trình con này (token đang thử, chưa lưu). Tiến trình con chạy ở Project của phạm vi qua JIG_DU_AN (FR-133). `project` (FR-50): nêu đích danh, Project đang dùng không đổi."""
     if params_of[0] in WRITES:
         owner.need_scope()
     if not (config.SKILLS / "jenkins/scripts/jenkins.py").is_file():
         return 127, config.MISSING_SKILL
     try:
         r = subprocess.run([sys.executable, JK, *params_of], capture_output=True, text=True, timeout=limit, cwd=str(config.ROOT),
-                           env=owner.child_env(project))
+                           env=owner.child_env(project, **(env or {})))
     except subprocess.TimeoutExpired:
         return 124, f"Not finished after {limit} s: {' '.join(params_of[:3])}\n"
     return r.returncode, cai_dat.trim_guide(r.stdout + r.stderr, "Jenkins or GitLab token is missing or rejected. Open Setup.")
+
+
+def kill_group(p: subprocess.Popen) -> None:
+    """Giết cả nhóm tiến trình của `live` (con và cháu)."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def live(cmd: list, limit: int, line, started=None, stdin: str = "", **kw) -> tuple[int, str, str]:
+    """Chạy tiến trình con trong nhóm riêng, đọc stdout từng dòng: `JIG_TIEN {json}` đưa vào line(dict), dòng khác gom lại. started(p) nhận tiến trình để huỷ được.
+    Hết giờ thì giết cả nhóm và trả 124. Trả (rc, stdout, stderr)."""
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as err:
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8", errors="replace", start_new_session=True, **kw)
+        late = threading.Event()
+        timer = threading.Timer(limit, lambda: (late.set(), kill_group(p)))
+        timer.daemon = True
+        timer.start()
+        out = []
+        try:
+            if started:
+                started(p)
+            try:
+                p.stdin.write(stdin)
+                p.stdin.close()
+            except OSError:  # con chết trước khi đọc hết stdin: mã thoát nói lý do
+                pass
+            for raw in p.stdout:
+                if raw.startswith("JIG_TIEN "):
+                    try:
+                        line(json.loads(raw[9:]))
+                    except ValueError:
+                        pass
+                else:
+                    out.append(raw)
+            p.wait()
+        finally:
+            timer.cancel()
+            if p.poll() is None:
+                kill_group(p)
+                p.wait()
+            p.stdout.close()
+        err.seek(0)
+        return 124 if late.is_set() else p.returncode, "".join(out), err.read()
+
+
+def run_live(*params_of: str, limit: int, line, started=None) -> tuple[int, str, str]:
+    """Như run() cho lệnh đọc của jenkins_cfm.py, có tiến độ và huỷ được."""
+    if not (config.SKILLS / "jenkins/scripts/jenkins.py").is_file():
+        return 127, config.MISSING_SKILL, ""
+    return live([sys.executable, JK, *params_of], limit, line, started, cwd=str(config.ROOT), env=owner.child_env())
 
 
 JIG_ERROR = re.compile(r"^JIG_LOI (\w+) (\d+)\s*$", re.M)  # jenkins_cfm.py in dòng này khi lệnh đọc lỗi

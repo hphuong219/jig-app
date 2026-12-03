@@ -42,71 +42,29 @@ test('FR-201 (AC-294): Sign in hai pha, mã thiết bị, Cancel gọi cầu hu�
 });
 
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
-  assert.ok(JS.includes('It reads key names only, never shows values.'), 'M-SM6');
+  assert.ok(JS.includes('It reads key names only.'), 'M-SM6, M-SM12');
   assert.ok(!JS.includes('It reads names only, never values'), 'câu cũ của prototype đã thay (M-SM6)');
   assert.ok(JS.includes('<div class="row head sm-row"><span>Secret</span><span>Keys</span><span>Updated</span><span class="sm-r">Actions</span></div>'));
   assert.ok(/\.sm-row\{position:relative;grid-template-columns:minmax\(0,1fr\) 64px 84px 232px\}/.test(CSS) && /\.sm-row\{grid-template-columns:minmax\(0,1fr\) 58px 76px 222px\}/.test(CSS), 'cột 1440 và 1180 như prototype');
   assert.ok(!/secret_value|\.gt\b/.test(JS.slice(JS.indexOf('function drawList'), JS.indexOf('function keysDrawer'))), 'tab Secrets không đọc value');
 });
 
-test('FR-203 (AC-296): Hold to reveal gọi cầu khi giữ, xoá khi thả, bỏ value về muộn; drawer 660', () => {
+test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một lần gọi cầu; không chỗ nào còn che value', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
-  assert.ok(k.includes('width: 660'));
-  assert.ok(k.includes("b.addEventListener('pointerdown', show)") && k.includes("['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => b.addEventListener(ev, hide))") && k.includes("b.addEventListener('keyup', hide)"));
-  assert.ok(k.includes('if (held !== me) return;'), 'value về sau khi đã thả thì bỏ');
-  assert.ok(k.includes("v.textContent = MASK; v.title = ''"), 'thả là xoá value khỏi DOM');
-  assert.ok(k.includes('Fetch first — values are read from the local file') && k.includes('Not in local file — fetch again'));
-  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'chỉ một chỗ gọi cầu, trong show()');
+  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một lần gọi cho cả secret');
+  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-fshow|data-pshow|data-sshow|•••/.test(JS) && !/text-security/.test(CSS));
 });
 
-// AC-333 (FR-219): chạy holdReveal thật (vm) với cầu giả trả lúc test muốn, toast giả ghi lại; isConnected của toast điều khiển chặn lặp.
-function holdRig(S) {
-  const log = { toasts: [], val: null, on: false, sign: 0, asks: 0 }, waits = [];
-  const h = S.holdReveal({
-    ask: () => { log.asks++; return new Promise((r) => waits.push(r)); },
-    put: (g) => { log.val = g; }, clear: () => { log.val = null; }, on: (x) => { log.on = x; },
-    toast: (m, t, o) => { const x = { m, t, o, isConnected: true }; log.toasts.push(x); return x; }, signIn: () => { log.sign++; },
-  });
-  const tick = () => new Promise((r) => setImmediate(r));
-  return { h, log, reply: async (x) => { waits.shift()(x); await tick(); }, ev: { preventDefault() {} } };
-}
-const PROD_NO = { loi: 'PROD needs its own sign-in. Sign in to PROD first.', can_phien_prod: true };
-
-test('AC-333 (a)(b): PROD chưa có phiên, bấm rồi thả ngay: đúng một toast lỗi có nút Sign in to PROD… gọi ppDangNhap; bấm lại khi toast còn thì không thêm', async () => {
-  const S = load(); const { h, log, reply, ev } = holdRig(S);
-  h.show(ev); h.hide(); await reply(PROD_NO);
-  assert.strictEqual(log.toasts.length, 1, 'đúng một toast, không thêm toast hướng dẫn');
-  const [t] = log.toasts;
-  assert.strictEqual(t.t, 'err'); assert.strictEqual(t.m, PROD_NO.loi); assert.strictEqual(t.o.action.label, 'Sign in to PROD…');
-  t.o.action.onClick(); assert.strictEqual(log.sign, 1, 'nút gọi ppDangNhap');
-  h.show(ev); await reply(PROD_NO); h.hide();
-  assert.strictEqual(log.toasts.length, 1, 'toast PROD còn trên màn: không lặp');
-  t.isConnected = false; h.show(ev); await reply(PROD_NO); h.hide();
-  assert.strictEqual(log.toasts.length, 2, 'toast cũ đã tắt: bấm lại có toast mới');
-  assert.strictEqual(log.val, null); assert.strictEqual(log.on, false);
+test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa xem được thì field bí mật phải nhập', () => {
+  const S = load(), x = (goc, gt, bi_mat = false) => ({ goc, gt, h: { bi_mat } });
+  assert.deepStrictEqual([S.addHow(x('a', 'a')), S.addHow(x('sit-db', 'uat-db')), S.addHow(x('', '')), S.addHow(x(null, '')), S.addHow(x(null, 'v'))], ['chep', 'moi', 'chep', 'chep', 'moi']);
+  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
 });
 
-test('AC-333 (a): lỗi thường của cầu vẫn toast khi đã thả nút; cầu không với tới cũng toast', async () => {
-  const S = load(); const { h, log, reply, ev } = holdRig(S);
-  h.show(ev); h.hide(); await reply({ loi: 'Not in local file — fetch again' });
-  assert.deepStrictEqual(log.toasts.map((x) => [x.t, x.m]), [['warn', 'Not in local file — fetch again']]);
-  h.show(ev); await reply(null);
-  assert.deepStrictEqual(log.toasts.map((x) => x.m).slice(1), ['Jig cannot be reached.']);
-  assert.strictEqual(log.on, false, 'lỗi khi còn giữ: trả nút về');
-});
-
-test('AC-333 (c)(d): có phiên — bấm nhanh thì toast «Press and hold to reveal», không hiện value; giữ thì hiện value, thả thì xoá', async () => {
-  const S = load(); const { h, log, reply, ev } = holdRig(S);
-  h.show(ev); h.hide(); await reply({ gt: 'v1' });
-  assert.strictEqual(log.val, null, 'value về sau khi thả thì bỏ');
-  assert.deepStrictEqual(log.toasts.map((x) => [x.t, x.m]), [['info', 'Press and hold to reveal']]);
-  log.toasts[0].isConnected = false;
-  h.show(ev); assert.strictEqual(log.on, true); await reply({ gt: 'v2' });
-  assert.strictEqual(log.val, 'v2', 'giữ: hiện value');
-  assert.strictEqual(log.toasts.length, 1, 'giữ đủ lâu: không toast hướng dẫn');
-  h.show(ev); assert.strictEqual(log.asks, 2, 'giữ phím (keydown lặp) không gọi cầu lần nữa');
-  h.hide(); assert.strictEqual(log.val, null); assert.strictEqual(log.on, false);
-  h.hide(); assert.strictEqual(log.toasts.length, 1, 'rời chuột khi không giữ: không toast');
+test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối có nút «Sign in to PROD…» gọi ppDangNhap rồi đọc lại', () => {
+  const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
+  assert.ok(!/holdReveal|pointerdown|MASK|AM_SONG/.test(JS), 'không còn Hold to reveal, hàng đợi đọc field');
+  assert.ok(k.includes('res.can_phien_prod') && k.includes("'Sign in to PROD…'") && k.includes('window.ppDangNhap(b)') && /ve\.innerHTML = ''; read\(\);/.test(k), 'nút Sign in to PROD… trong ngăn kéo, đăng nhập xong đọc lại');
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -134,7 +92,8 @@ test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma tr
 
 test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ chỗ §9 và phần mô phỏng (L3)', () => {
   const B = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/secret.md'), 'utf8').split('## B.')[1].split('## C.')[0];
-  const skip = [/^XXXX-XXXX$/, /^1 key is on AWS/, /^It reads names only/, /^Would /, /^Signed in to <id> · session valid for 8h$/, /^aws sso login --profile/, /^ARN copied: |^Key name copied: /];
+  const skip = [/^XXXX-XXXX$/, /^1 key is on AWS/, /^It reads names only/, /^Would /, /^Signed in to <id> · session valid for 8h$/, /^aws sso login --profile/, /^ARN copied: |^Key name copied: /,
+    /^Group by env$/, /^(Hold to reveal|Hold to reveal .*|Press and hold .*|Fetch first — .*|Not in local file — .*|Fetch first to reveal them\.|Copy key name|Values go straight to the file.*|.*never shown.*)$/]; // M-SM12, M-SM14
   const labels = [...B.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((s) => /[A-Za-z]{3}/.test(s) && !/[<>]/.test(s) && !skip.some((r) => r.test(s)));
   const text = JS.replace(/<\/?(b|code)( [^>]*)?>/g, '');
   const miss = labels.filter((s) => !text.includes(s));
@@ -144,7 +103,7 @@ test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ ch�
 test('AC-311 (tĩnh): CSS của màn là CSS prototype (mọi selector của prototype còn, trừ hai selector đổi tiền tố)', () => {
   const sel = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((x) => x.split('{')[0].trim()).filter((x) => x && !x.startsWith('@') && !/^(from|to|\d)/.test(x));
   const mine = new Set(sel(CSS));
-  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input'].includes(s));
+  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input', '.sm-val', '.sm-val.on', '.sm-hold', '.sm-hold.on'].includes(s));
   assert.deepStrictEqual(miss, []);
 });
 
@@ -166,7 +125,7 @@ test('Soát chéo FR-171, Q-M4: Ignore gõ env ở PREPROD/PROD, không bỏ qua
   assert.ok(/rowsEl\.onkeydown = \(ev\) => \{[\s\S]*?ArrowLeft[\s\S]*?n\.focus\(\)/.test(JS), 'phím mũi tên giữa các ô (1.22)');
 });
 
-test('AC-339 (FR-222): bộ chọn env chung — env đã nhớ không còn thì All; lọc chỉ ẩn/hiện; đặt cạnh Group by env; nhớ theo Project', () => {
+test('AC-339 (FR-222): bộ chọn env chung — env đã nhớ không còn thì All; lọc chỉ ẩn/hiện; đặt sau ô search; nhớ theo Project', () => {
   const S = load();
   assert.strictEqual(S.pickEnv('PT', ['SIT', 'PT', 'UAT']), 'PT');
   assert.strictEqual(S.pickEnv('PROD', ['SIT', 'PT', 'UAT']), '', 'env đã nhớ không còn trong Project → All');
@@ -174,8 +133,9 @@ test('AC-339 (FR-222): bộ chọn env chung — env đã nhớ không còn thì
   assert.ok(S.envOn('', 'SIT') && S.envOn('PT', 'PT') && !S.envOn('PT', 'SIT'));
   assert.ok(JS.includes("const envKey = () => 'sm-env-' + (W.du_an || wsKey());"), 'khoá JIG.store theo Project');
   const bar = JS.slice(JS.indexOf('function drawSecrets'), JS.indexOf('function rowHtml'));
-  assert.ok(/Group by env<\/label>\s*\$\{envOpts\(\)\.length > 1 \? '<span data-envslot><\/span>' : ''\}/.test(bar), 'bộ chọn ngay sau «Group by env»');
-  assert.ok(bar.includes('envOn(sel, s.env) && (') && bar.includes('envsOf().filter((e) => envOn(sel, e))'), 'lọc cả danh sách (số data-n) lẫn nhóm env');
+  assert.ok(/aria-label="Search secrets"><\/label>\s*\$\{envOpts\(\)\.length > 1 \? '<span data-envslot><\/span>' : ''\}/.test(bar), 'bộ chọn ngay sau ô search (M-SM14 bỏ «Group by env»)');
+  assert.ok(!/data-group\b|Group by env|data-envs\b/.test(bar), 'không còn công tắc Group by env, không còn thanh env riêng của PR #7');
+  assert.ok(bar.includes('envOn(sel, s.env) && (') && bar.includes('foundEnvs().filter((e) => envOn(sel, e))'), 'lọc cả danh sách (số data-n) lẫn nhóm env (chỉ env có secret, M-SM14)');
   assert.ok(!/fetch-mot|typeToConfirm/.test(JS.slice(JS.indexOf('function envFilter'), JS.indexOf('// ══ Tab Secrets'))), 'bộ chọn không đụng luật Fetch/PROD');
 });
 
@@ -214,7 +174,7 @@ test('AC-341 (DOM): chạy các test AC-341 của sm_do.test.cjs (trang thật t
 
 test('AC-351 (FR-227): hộp Add missing fields — hàng mang data-r, không data-i (JIG.modal bắt closest([data-i]) = nút chân hộp)', () => {
   const am = JS.slice(JS.indexOf('async function addMissing'), JS.indexOf('// ══ Tab Config matrix'));
-  assert.ok(am.includes('<div class="row sm-arow" data-r="${i}">') && am.includes("m.querySelectorAll('[data-r]')") && am.includes('rows[+r.dataset.r]'), 'hàng và onMount dùng data-r');
+  assert.ok(am.includes('<div class="row sm-arow" data-r="${i}">') && am.includes("m.querySelectorAll('.sm-arow[data-r]')") && am.includes('rows[+r.dataset.r]'), 'hàng và onMount dùng data-r');
   assert.ok(!/data-i\b|\[data-i\]|dataset\.i\b/.test(am.replace(/\/\/.*$/gm, '')), 'không còn data-i trong thân hộp');
   assert.ok(am.includes('rows.filter((x) => x.on)') && am.includes('xac_nhan: D') && am.includes("JIG.HIGH.has(D) ? `<div class=\"field\""), 'Add to file chỉ gửi hàng còn tích; env cao vẫn phải gõ tên env');
 });
@@ -225,17 +185,16 @@ test('AC-351 (DOM): chạy các test AC-351 của sm_do.test.cjs (JIG.modal th�
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-351: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
-test('AC-350 (FR-227): Add missing fields — Copy from S đọc /sm/gia-tri khi mở hộp (≤ 4 song song), ô value luôn hiện, gửi chep khi không sửa', () => {
+test('AC-350 → M-SM13 (A1, 03/12): Add missing fields — value nguồn và goi_y về cùng /sm/so-env, không đọc /sm/gia-tri từng field; để nguyên → chep', () => {
   const am = JS.slice(JS.indexOf('async function addMissing'), JS.indexOf('// ══ Tab Config matrix'));
-  assert.ok(!/never shows it/.test(am), 'bỏ câu «never shows it»');
-  assert.ok(am.includes('/sm/gia-tri?env=${encodeURIComponent(src)}') && /const AM_SONG = 4;/.test(JS), 'đọc value của S qua /sm/gia-tri, giới hạn 4 lượt');
+  assert.ok(!am.includes('/sm/gia-tri'), 'không đọc từng field');
+  assert.ok(am.includes("typeof h['v' + side] === 'string'") && am.includes('gt: h.goi_y'), 'value nguồn va/vb, ô đích điền goi_y');
   assert.ok(!/data-v[^>]*hidden/.test(am) && !/type="password"/.test(am), 'ô value không che, không ẩn');
-  assert.ok(am.includes("x.cach === 'chep' && x.goc !== null && x.gt === x.goc ? 'chep' : 'moi'") && am.includes('cach: eff(x)'), 'không sửa → chep; sửa → moi');
-  assert.ok(am.includes('can_phien_prod') && am.includes('window.ppDangNhap'), 'PROD chưa phiên: nút Sign in to PROD… (ppDangNhap)');
+  assert.ok(am.includes('cach: addHow(x)'), 'để nguyên → chep; khác → moi');
 });
 
 test('AC-350 (DOM): chạy các test AC-350 của sm_do.test.cjs (JIG.modal thật trên DOM giả, cầu giả /sm/gia-tri)', () => {
   const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-350', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
   const ok = (r.stdout.match(/^ok \d+ - AC-350/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
-  assert.ok(r.status === 0 && ok === 3 && bad === 0, `sm_do AC-350: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
+  assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-350: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });

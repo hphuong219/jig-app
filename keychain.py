@@ -9,17 +9,20 @@ trả mã lỗi khi một lệnh bên trong hỏng (người dùng bấm Deny), 
 Biến cho test và e2e (không bao giờ chạm Keychain thật):
   JIG_SECURITY_BIN  đường tới binary `security` (test: tests/fake_security.py). Không đặt: /usr/bin/security, chỉ trên macOS.
   JIG_KEYCHAIN      đường keychain riêng (e2e: keychain tạo bằng `security create-keychain`). Không đặt: keychain mặc định.
+  JIG_KEYCHAIN_SERVICE  tên dịch vụ riêng của jig-fork: token vào Keychain thật dưới tên đó.
 Không in, không ghi nhật ký value nào. Câu lỗi chỉ có lý do, không có stderr thô của `security`.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
-SERVICE = "vn.classforme.jig"
+OWN_SERVICE = os.environ.get("JIG_KEYCHAIN_SERVICE", "")  # jig-fork (build-app.sh --fork): Keychain thật, mục riêng, không chạm token của Jig
+SERVICE = OWN_SERVICE if re.fullmatch(r"[a-z][a-z.]{2,60}", OWN_SERVICE) else "vn.classforme.jig"
 # Mọi token Jig giữ: tên tài khoản trong Keychain trùng tên biến môi trường mà skill đọc.
 NAMES = ("GITLAB_PAT", "JENKINS_NONPROD_TOKEN", "JENKINS_PROD_TOKEN", "ARGO_NONPROD_TOKEN", "ARGO_PROD_TOKEN")  # D-18 (Q-M10): Argo PROD bền trong Keychain
 # D-18: token Argo PROD không vào biến của mọi tiến trình con (export_env); argo_token.read_token("prod") đọc thẳng Keychain khi cần cụm prod.
@@ -36,7 +39,7 @@ class KeychainError(RuntimeError):
 def test_store() -> Path | None:
     """Cầu thử (CAU_PORT khác 8301: e2e, app thử) mà không đặt JIG_SECURITY_BIN hay JIG_KEYCHAIN: token giả nằm trong tệp
     ở thư mục thử (cạnh CAU_MA_TEP), không bao giờ ghi vào Keychain thật của người chạy test. App thật chạy cổng 8301."""
-    if os.environ.get("JIG_SECURITY_BIN") or os.environ.get("JIG_KEYCHAIN") or os.environ.get("CAU_PORT", "8301") == "8301":
+    if SERVICE != "vn.classforme.jig" or os.environ.get("JIG_SECURITY_BIN") or os.environ.get("JIG_KEYCHAIN") or os.environ.get("CAU_PORT", "8301") == "8301":
         return None
     return Path(os.environ.get("CAU_MA_TEP") or "/tmp/jig-thu/ma.json").expanduser().parent / "keychain-thu.json"
 

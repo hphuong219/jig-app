@@ -20,8 +20,9 @@ const isStatic = (t, src) => { t = t.trim(); if (t.length < 2 || !/[A-Za-z]/.tes
 const MIEN = {
   'M-ST12': [/^nhan \| You type this code (to trigger|in Jenkins)/],
   'M-ST4': [/^nhan \| Sign in to Argo$/, /^icon \| .*M15 3h4a2 2 0 0 1 2 2v14a2 2 0.*@button\.btn\.sm$/],
+  'M-ST16': [/^anatomy \| .*>section\.(np|prod)\.st-part>div\.st-uid(>input\.input)?$/,
+    /^nhan \| (Replace|Add token|Saved\. Paste a new one to replace it|Paste a token first|Enter your Jenkins user ID|Test and save|Paste token|User ID|\(PROD, kept apart\)|Needs|api|scope\. Create one in GitLab → Preferences → Access tokens\.)$/],
   'M-ST13': [/^nhan \| Extra large$/],
-  'M-ST15': [/^nhan \| Separate sign-in$/], // AC-334 (FR-219): hàng PROD luôn có ở AWS environment per env, kể cả workspace không khai PROD
   'M-ST11': [/^nhan \| ~\/factory-agent\/devops\/jig\.json$/],
   'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|Argo PROD signs in with the PROD session|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
   // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu
@@ -55,7 +56,8 @@ test('AC-308 mã miễn trừ dùng ở đây đều có trong §9 của PRD', (
   for (const k of Object.keys(MIEN)) assert.ok(sec9.includes(`| ${k} |`), k);
 });
 
-for (const tab of ['general', 'workspaces', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
+// M-ST15: tab workspaces không so nữa (hai thẻ của prototype đã vào form workspace; đo ở setup_midnight.test.cjs)
+for (const tab of ['general', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
   test(`AC-308 P1, P2, icon: tab ${tab} khớp prototype ngoài §9 (EduAI, không có PROD)`, async () => {
     const p = await protoState(tab), a = await jigState(tab);
     const rows = diff(p.root, a.root);
@@ -120,14 +122,3 @@ test('AC-308 P4: Not set (ô Argo PROD trống ở General, phần PROD của th
   }
 });
 
-test('AC-308 P4: hộp token (Replace Jenkins NON-PROD token) khớp prototype: tiêu đề, ô, nút, anatomy', async () => {
-  const p = await protoState('connections'), a = await jigState('connections');
-  D.click(p.root.querySelector('[data-u="jenkins:np"] [data-token-edit]'));
-  D.click(a.root.querySelector('[data-u="jenkins:np"] [data-token-edit]'));
-  await D.ngat();
-  const mp = p.doc.body.querySelector('.backdrop .modal'), ma = a.doc.body.querySelector('.backdrop .modal');
-  assert.equal(ma.querySelector('.modal-head h2').textContent.trim(), mp.querySelector('.modal-head h2').textContent.trim());
-  assert.deepEqual([...ma.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || ''), [...mp.querySelectorAll('input')].map((i) => i.getAttribute('placeholder') || ''));
-  assert.deepEqual([...ma.querySelectorAll('.modal-foot .btn')].map((b) => b.textContent.trim()), ['Cancel', 'Save and test']);
-  assert.deepEqual(outside(diff(mp, ma)), []);
-});

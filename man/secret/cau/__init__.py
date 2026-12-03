@@ -36,7 +36,7 @@ ROUTES = {
     ("POST", "/sm/dang-nhap"): lambda h, d: h._json(sso.start(str(d.get("profile") or ""))),
     ("POST", "/sm/dang-nhap/huy"): lambda h, d: h._json(sso.cancel()),
     ("GET", "/sm/ds"): lambda h, q: h._json(midnight.secrets(q1(q, "profile"), "moi" in q)),
-    ("GET", "/sm/gia-tri"): lambda h, q: h._json(midnight.reveal(q1(q, "env"), q1(q, "secret"), q1(q, "field"))),
+    ("GET", "/sm/gia-tri"): lambda h, q: h._json(midnight.reveal(q1(q, "env"), q1(q, "secret"))),
     ("POST", "/sm/fetch-mot"): lambda h, d: h._json(midnight.fetch(d)),
     ("POST", "/sm/day-thu"): lambda h, d: h._json(midnight.push_plan(str(d.get("env") or ""))),
     ("GET", "/sm/tep2"): lambda h, q: h._json(midnight.files()),

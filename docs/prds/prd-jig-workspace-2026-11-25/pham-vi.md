@@ -17,7 +17,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 |---|---|---|---|
 | `jenkins.begin()` | Project | `owner.spawn(run_batch)`: lô trigger giữ Project của yêu cầu, qua cả lúc đổi Project | job qua lúc đổi; quét mã |
 | `sm.start_compare()` | Project | `owner.spawn(run_compare)` | Compare qua lúc đổi; quét mã |
-| `sm.run_compare()` | cả Mac | `Timer` chỉ giết tiến trình con, không đọc Project | quét mã |
+| `sm.run_compare()`, `sm._run_compare()` | cả Mac | `Timer` chỉ giết tiến trình con, không đọc Project | quét mã |
 | `waiting.outside_pool`, `waiting.outside_start()` | từng Project | mỗi tác vụ một `copy_context()`, rồi `du_an.scope(mã của Project đang đọc)` | Waiting trong phạm vi khác; quét mã |
 | `waiting.view()` | từng Project | như trên, pool của một lượt | như trên |
 | `board.view()` (Waiting Midnight, `man/cho/cau/board.py`) | từng Project | pool của một lượt, mỗi tác vụ một `copy_context()` rồi `du_an.scope(mã của Project đang đọc)` | `man/cho/tests/cho_duyet.py`; quét mã |
@@ -44,7 +44,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `client.run()` (PRD Jig Midnight FR-186 đến FR-190: `nguon/gitlab/client.py`, chạy `nguon/gitlab/gl_cmd.py`) | Project | như `runner.run()`: `owner.child_env`; lệnh ghi (mr-bo-duyet, mr-dong, mr-gop) ngoài phạm vi thì dừng; đệm danh sách qua `runner.memo` theo Project | `man/git/tests/mr_duyet.py`, `mr_dong.py` |
 | `client.run_sm()` (FR-215: `nguon/aws/client.py`, trước là `sm.run_sm()`) | Project | `owner.child_env`, kèm `--project` là tag của phạm vi | như trên |
 | `sm_ds._run()` (PRD Jig Midnight FR-202, FR-204: `nguon/aws/sm_ds.py`, chạy `nguon/aws/sm_boto.py` trong venv) | Project | `owner.child_env`, kèm `--project` là tag của phạm vi; đệm danh sách qua `runner.memo` theo Project và profile | như trên |
-| `sm.run_compare()` | Project | `owner.child_env`: `doi_chieu_env.py` đọc `SERVICES` theo JIG_DU_AN | như trên |
+| `sm.run_compare()`, `sm._run_compare()` | Project | `owner.child_env`: `doi_chieu_env.py` đọc `SERVICES` theo JIG_DU_AN | như trên |
 | `argo.argo_list()`, `argo.child()` | Project | `owner.child_env` qua `child_env`; tag, env, repo lấy từ phạm vi | như trên |
 | `argo._list_guard`, `argo._list_locks` | Project | khoá theo `runner.counter_lock("argo-app")` bọc `runner.memo`: lời gọi đồng thời lúc đệm lạnh chờ rồi trúng đệm, một app-ds | `tests/argo_sync.py` (AC-322) |
 | `argo_log.lines()` | Project | `owner.child_env` qua `argo.child_env`; app, pod, container đã chốt thuộc app của bảng Project (Why?) | `tests/argo_log.py` |
@@ -57,6 +57,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `login.run_argo_login()` (FR-215: `nguon/argo/login.py`), `prod_session._argo_part()` | cả Mac | `owner.child_env` (vô hại) | quét mã |
 | `argo_hoi.to_clipboard()` | cả Mac | `pbcopy` chép câu hỏi đã che; không đọc Project (FR-215: trước dùng `ask.to_clipboard` của màn SSH) | `tests/argo_hoi.py` |
 | `project.searched()`, `export.run_export()` | Project, cả Mac | `owner.child_env` | quét mã |
+| `project.scan()`, `runner.live()`, `jenkins_cfm.find_project()`, `jenkins_cfm.wide_search()` | Project | Find của form workspace (M-ST15): `owner.spawn` quét mã song song với Jenkins; `live` chạy con trong nhóm tiến trình riêng với `owner.child_env` để Cancel giết hết | `man/setup/tests/tim_du_an.py` |
 | `project.scan_code()` | Project | `owner.child_env`: `quet_kha_nang.py --gitlab` chỉ nhận đường GitLab của các repo, không đọc Project (FR-141, 1.21) | quét mã |
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
 | `cai_dat._run_install()`, `cai_dat._run_login()`, `cai_dat.aws_list()`, `do_may.check()`, `do_may.chrome_app()`, `do_may.has_clt()`, `do_may.shell_path()`, `keychain._run()`, `argo_sso.open_chrome()`, `jig_check.head_sha()`, `jig_check.remote_name()` | cả Mac | công cụ hệ thống, không đọc Project | quét mã |
@@ -86,6 +87,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `sm.plan_locks` | từng tệp | mỗi tệp kế hoạch của skill một khoá: lập (skill ghi, cầu đọc) và chạy không chen nhau | dry-run của B chen giữa lúc A đẩy |
 | `client.measured` (FR-215: `nguon/aws/client.py`, trước là `sm.measured`) | Project | `owner.PerProject` | profile chứng minh ở A không dùng ở B |
 | `sm.compare_running` | cả Mac, mang `du_an` | tiến độ chỉ hiện ở Project đang so | Compare của A không hiện ở B |
+| `project.finds`, `project.finds_lock` | cả Mac | lượt Find theo mã ngẫu nhiên của trang (tối đa 8): tiến độ, tiến trình con để Cancel; không token; bảng kết quả vẫn ở `last_scan` theo Project | `man/setup/tests/tim_du_an.py` |
 | `project.last_scan`, `project.last_group` | Project | `owner.PerProject`; lưu repo xong vẫn giữ, xoá Project thì bỏ | bảng quét của A |
 | `argo.sync_running` | Project | `owner.PerProject` | tiến độ sync của A hỏi từ B |
 | `login.argo_lock`, `login.argo_children`, `login.argo_reports`, `login.argo_app`, `login.argo_app_lock` (FR-215: `nguon/argo/login.py`) | cả Mac | một phiên đăng nhập Argo | quét mã |

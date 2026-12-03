@@ -8,7 +8,9 @@ import os
 import secrets
 import subprocess
 import sys
+import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import du_an
@@ -58,20 +60,31 @@ SCAN_PY = os.environ.get("CAU_QUET_PY", str(Path(config.BRIDGE_FILE).resolve().p
 SCAN_TTL = 120
 
 
-def scan_code(paths: dict) -> dict:
-    """{repo: đường GitLab} → {"repos": {repo: mức gọn}, "tong": …}. Lỗi (token, mạng, quá giờ) thì mọi repo «chưa đánh giá được», không chặn việc thêm Project."""
+def scan_code(paths: dict, line=lambda x: None, started=None) -> dict:
+    """{repo: đường GitLab} → {"repos": {repo: mức gọn}, "tong": …}. Lỗi (token, mạng, quá giờ) thì repo chưa quét xong là «chưa đánh giá được», repo đã xong vẫn giữ;
+    không chặn việc thêm Project. line nhận từng repo vừa xong."""
     if not paths:
         return {"repos": {}, "tong": {"dem": {}, "doi_chieu_goi_y": False, "khuon_goi_y": []}}
+    got: dict = {}
+
+    def each(x: dict) -> None:
+        if x.get("repo") in paths and isinstance(x.get("kq"), dict):
+            got[x["repo"]] = x["kq"]
+            line(x)
     try:
-        r = subprocess.run([sys.executable, SCAN_PY, "--gitlab"], input=json.dumps({"repos": paths}), capture_output=True, text=True, timeout=SCAN_TTL,
-                           cwd=str(Path(SCAN_PY).parent), env=owner.child_env(PATH=config.PATH_ENV))
-        k = json.loads(r.stdout.strip().splitlines()[-1])
+        _, out, _ = runner.live([sys.executable, SCAN_PY, "--gitlab"], SCAN_TTL, each, started, json.dumps({"repos": paths}),
+                                cwd=str(Path(SCAN_PY).parent), env=owner.child_env(PATH=config.PATH_ENV))
+        k = json.loads(out.strip().splitlines()[-1])
     except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         k = {"loi": "Could not scan the code"}
     if k.get("loi") or not isinstance(k.get("repos"), dict):
         why = str(k.get("loi") or "Could not scan the code")[:120]
-        return {"loi": why, "repos": {r: {"muc": "chua_danh_gia", "khuon": "", "ngon_ngu": "", "khung": [], "ly_do": why, "bang_chung": [], "so_khai": 0, "trong": False} for r in paths},
-                "tong": {"dem": {"chua_danh_gia": len(paths)}, "doi_chieu_goi_y": False, "khuon_goi_y": []}}
+        why = why if why.startswith("Could not ") else "Could not scan the code: " + why  # du_an.unscanned nhận ra lượt hỏng theo đầu câu này
+        rows = {r: got.get(r) or {"muc": "chua_danh_gia", "khuon": "", "ngon_ngu": "", "khung": [], "ly_do": why, "bang_chung": [], "so_khai": 0, "trong": False} for r in paths}
+        count: dict = {}
+        for x in rows.values():
+            count[x["muc"]] = count.get(x["muc"], 0) + 1
+        return {"loi": why, "repos": rows, "tong": {"dem": count, "doi_chieu_goi_y": count.get("co_the", 0) > 0, "khuon_goi_y": []}}
     return k
 
 
@@ -85,6 +98,14 @@ def suggested(rows: dict) -> bool:
     return any(x.get("muc") == "co_the" and x.get("khuon") in du_an.KHUON_SO for x in rows.values() if x)
 
 
+def rescan_of(target: str) -> dict:
+    """Rescan code ở form All projects: Project được chọn có thể ngoài workspace đang dùng."""
+    if not du_an.find(target):
+        return {"loi": du_an.GONE}
+    with du_an.scope(target):
+        return rescan()
+
+
 def rescan() -> dict:
     """FR-141: quét lại mã các repo của Project đang dùng ở Setup, ghi khuôn. ClassForMe dùng khuôn viết sẵn trong mã."""
     p = du_an.current()
@@ -95,7 +116,7 @@ def rescan() -> dict:
         return refuse
     k = scan_code({r: m.get("gitlab") or "" for r, m in p["repos"].items()})
     if k.get("loi"):
-        return {"loi": "Could not scan the code: " + k["loi"] + ". Nothing was changed."}
+        return {"loi": k["loi"].rstrip(".") + ". Nothing was changed."}
     on = suggested(k["repos"])
     if not du_an.store_khuon(p["ma"], khuon_of(k["repos"]), on):
         return {"loi": du_an.GONE}
@@ -103,39 +124,189 @@ def rescan() -> dict:
     return {"ok": True, "kha_nang": k["repos"], "tong": k["tong"], "doi_chieu": on}
 
 
-def searched(link: str) -> dict:
-    """Từ link GitLab dò job Jenkins và app Argo. Chỉ đọc, chưa lưu gì: người dùng duyệt bảng rồi mới gọi da_them."""
-    rc, out = runner.run("tim-du-an", link.strip(), limit=240)
-    if rc == 127 or rc == 124:
-        return {"loi": out.strip()}
+def store_rows(code: str, rows: dict) -> None:
+    """Ghi khuôn của Project `code` từ kết quả quét `rows`; repo không có trong lượt quét giữ mức cũ, repo đã rời Project thì bỏ."""
+    p = du_an.find(code)
+    if not p or p.get("co_san"):
+        return
+    old = (du_an.khuon(p) or {}).get("repos") or {}
+    new = {r: x for r in p["repos"] if (x := rows.get(r) or old.get(r))}
+    du_an.store_khuon(code, khuon_of(new), suggested(new))
+
+
+def scanned():
+    """Trước Compare with code: đợi lượt quét nền của Project này nếu đang chạy, rồi quét các repo còn thiếu hay hỏng và ghi khuôn.
+    Trả phạm vi thấy khuôn vừa ghi. Không ném lỗi: quét hỏng hay Project vừa bị xoá thì phép so tự nói lý do và trả khoá."""
+    code = du_an.code()
+    with finds_lock:
+        running = [f.thread for f in finds.values() if code in f.saved and f.thread]
+    for t in running:
+        t.join(SCAN_TTL)
+    p = du_an.find(code)
+    missing = du_an.unscanned(p) if p else []
+    try:
+        if missing:
+            k = scan_code({r: p["repos"][r].get("gitlab") or "" for r in missing})
+            store_rows(code, k["repos"])
+            activity.log_event("DU-AN", "quet-ma", code, "bu=%d" % len(missing), *(["loi"] if k.get("loi") else []))
+        return du_an.scope(code)
+    except Exception as e:  # noqa: BLE001
+        activity.log_event("DU-AN", "quet-ma", code, "loi=%s" % type(e).__name__)
+        return nullcontext()
+
+
+class Find:
+    """Một lượt Find: tiến độ cho trang, các tiến trình con để Cancel giết hết, và lượt quét mã chạy song song với Jenkins.
+    Project lưu trước khi quét mã xong thì chờ ở `saved`; quét xong tự ghi khuôn cho nó."""
+
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.stopped, self.start, self.end = False, time.time(), 0.0
+        self.procs: list = []
+        self.repos, self.env, self.wide = 0, {}, {}
+        self.code: dict = {"xong": 0, "tong": 0, "het": False}
+        self.thread, self.result, self.rows, self.saved = None, None, {}, {}
+
+    def started(self, p) -> None:
+        with self.lock:
+            self.procs.append(p)
+            if self.stopped:
+                runner.kill_group(p)
+
+    def stop(self) -> None:
+        with self.lock:
+            self.stopped = True
+            for p in self.procs:
+                if p.poll() is None:
+                    runner.kill_group(p)
+
+    def line(self, x: dict) -> None:
+        step = x.get("buoc")
+        if step == "gitlab" and isinstance(x.get("repos"), dict):
+            self.repos = len(x["repos"])
+            self.scan(x["repos"])
+        elif step == "jenkins" and x.get("env") in du_an.KNOWN_ENVS:
+            self.env[x["env"]] = {k: x[k] for k in ("dang", "thay", "thieu", "loi") if k in x}
+        elif step == "rong":
+            self.wide = {k: x.get(k) for k in ("xong", "tong", "repo")}
+
+    def scan(self, paths: dict) -> None:
+        with self.lock:
+            if self.thread or self.stopped:
+                return
+            self.code["tong"] = len(paths)
+            self.thread = owner.spawn(self._scan, dict(paths))
+
+    def _scan(self, paths: dict) -> None:
+        def one(x):
+            self.code["xong"] += 1
+        try:
+            k = scan_code(paths, one, self.started)
+        except Exception:  # trang chờ `het`: hỏng thì vẫn phải báo hết
+            with self.lock:
+                self.code["het"] = True
+            raise
+        with self.lock:
+            todo = {} if self.stopped else dict(self.saved)
+            if not self.stopped:
+                self.result = k
+                self.fill()
+            self.code["het"] = True
+        for code, names in todo.items():  # ngoài self.lock: store_rows lấy du_an.guard, còn updated() giữ guard rồi mới lấy self.lock
+            store_rows(code, {r: k["repos"].get(r) for r in names})
+            activity.log_event("DU-AN", "quet-ma", code, "co_the=%d" % k["tong"]["dem"].get("co_the", 0))
+        activity.log_event("TIM", "quet-ma", "repo=%d" % len(paths), "giay=%.1f" % (time.time() - self.start), *(["huy"] if self.stopped else []))
+
+    def fill(self) -> None:
+        """Mức quét mã vào các hàng của bảng (last_scan giữ cùng đối tượng hàng)."""
+        for r, h in self.rows.items():
+            h["kha_nang"] = (self.result or {}).get("repos", {}).get(r)
+
+    def keep(self, code: str, names) -> None:
+        """Project vừa lưu từ lượt này: quét mã xong thì ghi khuôn cho nó. Quét xong rồi thì added(), _updated() đã ghi."""
+        with self.lock:
+            if not self.code["het"]:
+                self.saved.setdefault(code, set()).update(names)
+
+    def view(self) -> dict:
+        with self.lock:
+            return {"giay": round((self.end or time.time()) - self.start), "repos": self.repos, "env": {e: self.env[e] for e in du_an.KNOWN_ENVS if e in self.env}, "rong": self.wide,
+                    "ma": dict(self.code), "huy": self.stopped, **({"kha_nang": self.result["repos"], "tong": self.result["tong"]} if self.result else {})}
+
+
+finds: dict[str, Find] = {}  # mã lượt do trang đặt -> Find
+finds_lock = threading.Lock()
+FIND_ID = re.compile(r"^[a-z0-9]{8,40}$")
+FIND_MAX = 8
+
+
+def find_of(code: str, new: bool = False) -> Find | None:
+    with finds_lock:
+        f = finds.get(code)
+        if not f and new:
+            while len(finds) >= FIND_MAX:
+                finds.pop(next(iter(finds)))
+            f = finds[code] = Find()
+        return f
+
+
+def find_view(code: str) -> dict:
+    f = find_of(code)
+    return f.view() if f else {"cho": True}
+
+
+def find_stop(code: str) -> dict:
+    """Cancel: giết mọi tiến trình con của lượt, không lưu gì. Lượt chưa kịp tới cầu thì tới nơi là dừng. Đã lưu Project từ lượt này thì quét mã chạy nốt."""
+    if not FIND_ID.match(code):
+        return {"loi": "Unknown search."}
+    f = find_of(code, True)
+    with f.lock:
+        if f.saved:
+            return {"ok": True, "chay_not": True}
+        f.stop()
+    activity.log_event("TIM", "huy", "giay=%.1f" % (time.time() - f.start))
+    return {"ok": True}
+
+
+def searched(link: str, find_code: str = "", target: str = "") -> dict:
+    """Từ link GitLab dò job Jenkins, song song với quét mã. Chỉ đọc, chưa lưu gì: người dùng duyệt bảng rồi mới gọi added. Argo không dò ở đây: màn Argo tự đọc app.
+    Có mã lượt (trang): trả ngay khi Jenkins xong, quét mã chạy tiếp, trang đọc ở find_view. Không có mã lượt: chờ quét mã.
+    target: Project sẽ nhận bảng này (form workspace có thể sửa workspace khác workspace đang dùng); trống là Project của phạm vi."""
+    if find_code and not FIND_ID.match(find_code):
+        return {"loi": "Unknown search."}
+    f = find_of(find_code, True) if find_code else Find()
+    if f.stopped:
+        return {"loi": "Cancelled.", "huy": True}
+    rc, out, err = runner.run_live("tim-du-an", link.strip(), limit=240, line=f.line, started=f.started)
+    f.end = time.time()
+    activity.log_event("TIM", "jenkins", "repo=%d" % f.repos, "giay=%.1f" % (f.end - f.start), "rc=%s" % rc)
+    if f.stopped:
+        return {"loi": "Cancelled.", "huy": True}
+    if rc in (124, 127):
+        f.stop()
+        return {"loi": out.strip() if rc == 127 else "The search did not finish in 4 minutes. Check your VPN or network."}
     try:
         k = json.loads(out.strip().splitlines()[-1])
     except (IndexError, ValueError):
+        f.stop()
         return {"loi": "GitLab or Jenkins token is missing. Set them below first."}
     if k.get("loi"):
+        f.stop()
         return {"loi": {"link": "Paste a link from your GitLab, for a repo or a group.", "khong-thay": "GitLab cannot find this link, or your token cannot see it.", "mang": "Cannot reach the server. Check your VPN or network.", "token": "Token was rejected."}.get(k["loi"], "Could not read this link.")}
+    own = (du_an.find(target) or {"repos": {}})["repos"] if target else config.SERVICES
+    for h in k["hang"]:
+        h["trong"], h["kha_nang"] = h["repo"] in own, None
     last_scan.clear()
     last_scan.update({h["repo"]: h for h in k["hang"]})
-    last_group.update(nhom=k.get("gitlab_nhom") or "", du_an=du_an.code())  # kết quả quét chỉ dùng cho Project lúc quét (FR-39)
-    for h in k["hang"]:
-        h["trong"] = h["repo"] in config.SERVICES
-    kn = scan_code({h["repo"]: h.get("gitlab") or "" for h in k["hang"]})
-    for h in k["hang"]:
-        h["kha_nang"] = kn["repos"].get(h["repo"])
-    k["kha_nang"] = kn["tong"]
-    envs = [e for h in k["hang"] for e in h["envs"]]
-    k["argo"] = "khong"
-    if envs:
-        env = min(envs, key=du_an.KNOWN_ENVS.index).lower()
-        try:
-            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "doi-chieu", env, *last_scan], capture_output=True, text=True, timeout=60, env=owner.child_env(PATH=config.PATH_ENV))
-            a = json.loads(r.stdout.strip().splitlines()[-1])
-            k["argo"] = a.get("loi") or "ok"
-            for h in k["hang"]:
-                h["argo"] = (a.get("app") or {}).get(h["repo"]) or []
-        except (OSError, subprocess.SubprocessError, IndexError, ValueError):
-            k["argo"] = "argo"
-    return k
+    last_group.update(nhom=k.get("gitlab_nhom") or "", du_an=du_an.code(), tim=f)  # kết quả quét chỉ dùng cho Project lúc quét (FR-39)
+    f.scan({h["repo"]: h.get("gitlab") or "" for h in k["hang"]})  # jenkins_cfm không báo danh sách repo (bản giả): quét từ bảng
+    if not find_code and f.thread:
+        f.thread.join()
+    with f.lock:
+        f.rows = last_scan._d.copy()
+        f.fill()
+        k["kha_nang"] = (f.result or {}).get("tong") or {}
+        return {**k, "hang": [dict(h) for h in k["hang"]], "dang_quet": not f.code["het"]}
 
 
 def sm_done(env: str, profile: str, tag: str) -> dict:
@@ -162,15 +333,26 @@ def sm_done(env: str, profile: str, tag: str) -> dict:
     return {"so": number, "account": job_plan.get("account"), "khac": sum(1 for i in job_plan.get("items", []) if not i.get("service"))}
 
 
-def updated(selected: list) -> dict:
-    """Chọn lại repo sau lượt quét: repo được tick vào project, repo đã có mà bỏ tick thì ra. Repo ngoài lượt quét giữ nguyên."""
+def updated(selected: list, target: str = "") -> dict:
+    """Chọn lại repo sau lượt quét: repo được tick vào project, repo đã có mà bỏ tick thì ra. Repo ngoài lượt quét giữ nguyên.
+    Bảng quét lấy ở phạm vi của yêu cầu; target là Project được ghi (Setup sửa được workspace khác workspace đang dùng, như /du-an/xoa)."""
+    wrong, rows, group = scan_elsewhere(), dict(last_scan._d), dict(last_group._d)
+    if target and target != du_an.code():
+        if not du_an.find(target):
+            return {"loi": du_an.GONE}
+        with du_an.scope(target):
+            return _update(selected, rows, group, wrong)
+    return _update(selected, rows, group, wrong)
+
+
+def _update(selected: list, rows: dict, group: dict, wrong: dict | None) -> dict:
     with du_an.guard:  # không job nào của Project này bắt đầu chen giữa lúc kiểm và lúc ghi
         refuse = busy(du_an.code())
         if refuse:
             return refuse
         if du_an.state().outdated():
             return {"loi": du_an.CHANGED.format(ten=du_an.current()["ten"])}
-        return _updated({str(r) for r in selected})
+        return wrong or _updated({str(r) for r in selected}, rows, group)
 
 
 def scan_elsewhere() -> dict | None:
@@ -180,26 +362,45 @@ def scan_elsewhere() -> dict | None:
     return None
 
 
-def _updated(selected: set) -> dict:
-    refuse = scan_elsewhere()
-    if refuse:
-        return refuse
+def _updated(selected: set, last_scan: dict, last_group: dict) -> dict:
     if not last_scan or not selected <= set(last_scan) or any(not last_scan[r]["jenkins"] for r in selected):
         return {"loi": "Tick repos from the list that have a Jenkins job."}
     old = du_an.current()["repos"]
     new = {r: m for r, m in old.items() if r not in last_scan or r in selected}
     new.update({r: {"nhom": last_scan[r]["nhom"], "jenkins": last_scan[r]["jenkins"], "gitlab": last_scan[r]["gitlab"]} for r in selected if r not in old})
-    if not du_an.set_repos(new, last_group.get("nhom", "")):
+    if not du_an.set_repos(new, last_group.get("nhom", ""), [e for r in selected for e in last_scan[r]["envs"]]):
         return {"loi": "A project needs at least one repo."}
-    p = du_an.find(du_an.code()) or {}
-    if not p.get("co_san") and any(last_scan[r].get("kha_nang") for r in selected):  # FR-141: repo mới nhận mức của lượt Find, repo bỏ ra rời khuôn
-        old_k = (du_an.khuon(p) or {}).get("repos") or {}
-        rows = {r: (last_scan[r].get("kha_nang") if r in selected and r in last_scan else old_k.get(r)) for r in new}
-        rows = {r: x for r, x in rows.items() if x}
-        du_an.store_khuon(p["ma"], khuon_of(rows), suggested(rows))
+    after_save(du_an.code(), {r: last_scan[r] for r in selected}, last_group.get("tim"))
     runner.after_project_switch()
     activity.log_event("DU-AN", "cap-nhat", du_an.code(), "repo=%d" % len(new))
     return {"ok": True, "so": len(new)}
+
+
+def after_save(code: str, picked: dict, f: Find | None) -> None:
+    """FR-141: khuôn từ lượt quét mã của Find; Compare bật khi có repo «có thể». Quét chưa xong thì Find ghi sau.
+    picked là các hàng của bảng quét, lấy trước khi Project đang dùng đổi (last_scan tách theo Project)."""
+    with f.lock if f else nullcontext():
+        rows = {r: x for r, h in picked.items() if (x := h.get("kha_nang"))}
+        if f and not f.stopped:
+            f.keep(code, picked)
+    if rows:
+        store_rows(code, rows)
+
+
+def prod_set(codes: list, on: bool) -> dict:
+    """Bật hay tắt env PROD cho các Project của form workspace. Project đang có việc chạy thì từ chối, không đổi Project nào."""
+    with du_an.guard:
+        change = [p for c in codes if (p := du_an.find(str(c))) and ("PROD" in p["envs"]) != on]
+        for p in change:
+            refuse = busy(p["ma"])
+            if refuse:
+                return refuse
+        for p in change:
+            if not du_an.set_prod(p["ma"], on):
+                return {"loi": f"{p['ten']} needs at least one environment."}
+            runner.after_project_switch(p["ma"])
+            activity.log_event("DU-AN", "prod", p["ma"], "bat" if on else "tat")
+    return {"ok": True, "doi": [p["ma"] for p in change]}
 
 
 def added(name: str, code: str, tag: str, repos: list, select: bool = True, join: bool = False) -> dict:
@@ -211,14 +412,15 @@ def added(name: str, code: str, tag: str, repos: list, select: bool = True, join
     selected = [last_scan[str(r)] for r in repos if str(r) in last_scan and last_scan[str(r)]["jenkins"]]
     if not selected or len(selected) != len(repos):
         return {"loi": "Tick at least one repo that has a Jenkins job."}
-    p = {"ma": code, "ten": name.strip()[:60], "sm_tag": tag, "doi_chieu": False, "gitlab_nhom": last_group.get("nhom", ""), "envs": sorted({e for h in selected for e in h["envs"]}, key=du_an.KNOWN_ENVS.index),
+    envs = sorted({e for h in selected for e in h["envs"] if e != "PROD"}, key=du_an.KNOWN_ENVS.index)  # PROD chỉ bật khi người dùng tick ở form workspace (set_prod)
+    if not envs:
+        return {"loi": "These repos only have a PROD job. Jig needs at least one lower environment."}
+    p = {"ma": code, "ten": name.strip()[:60], "sm_tag": tag, "doi_chieu": False, "gitlab_nhom": last_group.get("nhom", ""), "envs": envs,
          "repos": {h["repo"]: {"nhom": h["nhom"], "jenkins": h["jenkins"], "gitlab": h["gitlab"]} for h in selected}}
-    rows = {h["repo"]: h.get("kha_nang") for h in selected if h.get("kha_nang")}
-    if rows:  # FR-141: khuôn từ lượt quét khả năng của Find; Compare bật khi có repo «có thể»
-        p.update(khuon=khuon_of(rows), doi_chieu=suggested(rows))
-    ws = workspaces.active()["ma"]
+    ws, f = workspaces.active()["ma"], last_group.get("tim")
     if not du_an.add(p, select):
         return {"loi": "Check the project name and AWS tag: lowercase letters, numbers and dashes. The name must be new."}
+    after_save(code, {h["repo"]: h for h in selected}, f)
     activity.log_event("DU-AN", "them", code, "repo=%d" % len(selected))
     runner.after_project_switch(code)
     name = workspaces.joined(code, ws) if select or join else ""

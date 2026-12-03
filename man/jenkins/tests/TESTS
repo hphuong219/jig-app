@@ -7,3 +7,4 @@ man/jenkins/tests/jenkins_hang.py  # AC-273, AC-277 danh sách một env, steppe
 man/jenkins/tests/jenkins_1_1_dom.test.cjs  # AC-309 phần Jenkins: so 1:1 trên DOM giả (thay thế khi không bật được trình duyệt)
 tests/jenkins_bang.py
 # Bước Ghép đã gỡ tests/jenkins_proto.test.cjs, tests/status_env.test.cjs (trang Jenkins 1.22: Waiting on me, hộp duyệt, Status cũ); thay bằng jenkins_midnight.test.cjs
+man/jenkins/tests/khong_tu_duyet.py  # UAT, PREPROD, PROD không tự approve

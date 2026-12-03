@@ -18,7 +18,7 @@ from nguon.argo import login
 def setup_status() -> dict:
     """Màn Setup và thanh báo của Jenkins, Secret. Chỉ có cờ và tên, không có value."""
     p = du_an.current()
-    k = {**cai_dat.status(), "cong_cu": tool_rows(), "to_chuc": to_chuc.rows(), "lien_ket": cai_dat.links(), "ma": config.CODE_FILE.is_file(), "argo": login.argo_view(), "xuat": export.export_view(), "du_an": {"ma": p["ma"], "ten": p["ten"], "doi_chieu": bool(p.get("doi_chieu")), "khuon": du_an.khuon(p)},
+    k = {**cai_dat.status(), "cong_cu": tool_rows(), "to_chuc": to_chuc.rows(), "lien_ket": cai_dat.links(), "ma": config.CODE_FILE.is_file(), "argo": login.argo_view(), "xuat": export.export_view(), "du_an": {"ma": p["ma"], "ten": p["ten"], "doi_chieu": du_an.compare_on(p), "khuon": du_an.khuon(p)},
          "du_an_ds": [{"ma": x["ma"], "ten": x["ten"], "mau": x["mau"], "so_repo": len(x["repos"]), "envs": x["envs"], "co_san": bool(x.get("co_san"))} for x in du_an.all_items()], "ws": workspaces.view(), "dang_chay": owner.running()}
     shared = [] if k["ma"] else ["confirmation code"]
     k["thieu"] = {"jenkins": shared + [t for t, has in (("GitLab token", k["gitlab"]), ("Jenkins token", k["jenkins"])) if not has],
@@ -27,14 +27,22 @@ def setup_status() -> dict:
 
 
 def setup_token(lock: str, value: str) -> dict:
+    """M-ST16: thử token với đúng dịch vụ trước, dịch vụ nhận thì mới lưu. Thử hỏng thì Keychain giữ nguyên token cũ."""
+    value = value.strip()
+    if lock not in cai_dat.TOKEN_PATTERN or not cai_dat.TOKEN_PATTERN[lock].match(value):
+        return {"loi": "This does not look like a token. Check for missing characters."}
+    item = {"GITLAB_PAT": "gitlab", "JENKINS_PROD_TOKEN": "jenkins_prod"}.get(lock, "jenkins")
+    k = connections.try_token(item, lock, value)
+    if k.get("loi"):
+        return k
     try:
-        if not cai_dat.save_token(lock, value):
-            return {"loi": "This does not look like a token. Check for missing characters."}
+        cai_dat.save_token(lock, value)
     except keychain.KeychainError as e:  # FR-100: không âm thầm ghi ra tệp
         return {"loi": "Token not saved: " + str(e) + " Nothing was written to disk."}
     activity.log_event("CAI-DAT", "token", lock)
     runner.memory.clear()
-    return connections.setup_check({"GITLAB_PAT": "gitlab", "JENKINS_PROD_TOKEN": "jenkins_prod"}.get(lock, "jenkins"))
+    connections.note(item, True)
+    return k
 
 
 def setup_argo(t: str) -> dict:

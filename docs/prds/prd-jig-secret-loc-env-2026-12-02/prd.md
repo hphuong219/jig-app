@@ -19,7 +19,7 @@ Một bộ chọn env DUY NHẤT dùng chung cho ba tab Secrets, Config matrix, 
 | AC-340 | Config matrix: chọn PT thì chỉ còn cột PT; «Compare with code» chỉ gọi `/sm/doi-chieu` cho PT; «Errors only» vẫn chạy trên cột đang hiện | Còn cột SIT; có POST `/sm/doi-chieu` env sit khi đang chọn PT |
 | AC-341 | Files: chọn PT thì chỉ còn tệp PT; cùng lựa chọn với hai tab kia | Còn tệp SIT/UAT; đổi lựa chọn ở Files mà tab Secrets không theo |
 
-§9: thêm M-SM12 (prototype không có bộ chọn env ở Secrets/Matrix/Files).
+§9: thêm M-SM15 (đổi từ M-SM12 khi sync jig-app; prototype không có bộ chọn env ở Secrets/Matrix/Files).
 
 ## Đã chốt (02/12)
 - Duyệt PRD, Plan, Stack cùng lúc.
