@@ -5,7 +5,7 @@ Một nguồn cho màu, chữ, khoảng cách, component và helper của mọi 
 | Tệp | Chứa gì |
 |---|---|
 | `theme/midnight.css` | **Nguồn màu duy nhất** (FR-167): token của `prototype/theme/midnight.css`, lệch M-K8 (`--ink-3` #828BA5, `--line-control` #636D8C) và M-K5 (`--t-*`, `--tm-*`). Theme mới = chép tệp này thành `theme/<tên>.css`, đổi selector `html[data-theme="<tên>"]` |
-| `ui.css` | Component của `prototype/ui.css` trong `@layer ui` (`.btn` `.badge` `.seg` `.tabs` `.card` `.row` `.callout` `.skel` `.empty` `[data-tip]` `.modal` `.drawer` `.toast`…), cộng component prototype đặt trong màn mà nhiều màn dùng: `.jk-live` (chip đọc tự động), `.jk-steps` (stepper), `.jk-f` `.jk-prod` (hộp guard), `.ag-pop` `.ag-menu` (popover). Màn không khai lại các lớp này |
+| `ui.css` | Component của `prototype/ui.css` trong `@layer ui` (`.btn` `.badge` `.seg` `.tabs` `.card` `.row` `.callout` `.skel` `.empty` `[data-tip]` `.modal` `.drawer` `.toast` `.selbar` (thanh chọn nhiều, M-K11)…), cộng component prototype đặt trong màn mà nhiều màn dùng: `.jk-live` (chip đọc tự động), `.jk-steps` (stepper), `.jk-f` `.jk-prod` (hộp guard), `.ag-pop` `.ag-menu` (popover). Màn không khai lại các lớp này |
 | `jig.js` | **ES module** helper (FR-169), API như `prototype/CONTRACT.md` cộng phần Jig cần. Cầu phục vụ ở `/ui/jig.js` |
 | `brand.js` | 9 logo simple-icons (CC0) của `prototype/icons-brand.js`; 9 màu hãng là ngoại lệ duy nhất của luật không mã màu thô |
 | `chung.js` | Phần nền 1.22 (trước là `ui/jig.js`, gốc `cau/trang/chung.js`): header Project, workspace (FR-133), nhớ env, phiên PROD, mã nhớ, Touch ID. Cầu chèn ở `__CHUNG__` của mọi trang. Màn dựng lại vẫn nạp để có các phần này; luật riêng của màn trong đó dời dần về màn |
@@ -46,7 +46,7 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.guard({ title, body, confirm, danger, env, reason, code, prod })` → Promise<{reason, code, env}\|null> | hộp ghi Jenkins, Waiting: PROD callout đỏ + nút danger; gõ env ở PREPROD, PROD; `code: true\|'optional'\|false`; `reason: true\|'required'` (≥ 3 ký tự). Gửi cầu `xac_nhan` (env gõ), `ma_xn` (mã) |
 | `JIG.drawer({ title, sub, width=760, actions, onClose })` → `{ el, root, close }` | Esc (không khi có hộp trên), bấm nền, `[data-close]` |
 | `JIG.popover(anchor, html, { width=260, onClick })`, `JIG.closePop()` | `.ag-pop`; `[data-act]` gọi `onClick(act, nút)`, `data-keep` giữ mở |
-| `JIG.toast(msg, type='ok')` | `ok` `err` `warn` `info`, `role=status`, 3,2 giây (`JIG.TOAST_MS`) |
+| `JIG.toast(msg, type='ok', { action, ms })` → phần tử | `ok` `err` `warn` `info`, `role=status`, 3,2 giây (`JIG.TOAST_MS`). AC-331: `action: { label, onClick }` thêm nút `.btn ghost sm` và nút đóng, giữ tới khi bấm (bấm gọi `onClick` một lần rồi tắt; đóng thì không gọi); `ms` số là hạn riêng, `0` hay `Infinity` không tự tắt; `t.dong()` tắt từ ngoài |
 | `JIG.copy(text, label='Copied')` | |
 | `JIG.liveChip(tip)` + `JIG.poller(host, giây, run, { source, paused })` → `{ now, reset, stop }` | «Updated just now · next in Ns», «· paused» khi có hộp, ngăn kéo hay `paused()`, «Reading <source>…»; không đọc khi trang ẩn hay màn không hiện |
 | `JIG.stepper(steps)`, `JIG.stageIcon(name)` | steps `[{ n, st, ic? }]`, st: done run wait fail skip reuse rej todo na |

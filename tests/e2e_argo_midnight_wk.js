@@ -60,7 +60,7 @@
     const head = qa('[data-head] > span').map(chu);
     kiem('FR-192', 'bảng 8 cột: › · Service · Tag · Health · Sync · Pods · Last sync · Actions', JSON.stringify(head) === JSON.stringify(['', 'Service', 'Tag', 'Health', 'Sync', 'Pods', 'Last sync', 'Actions']), head);
     const cot = Wn().getComputedStyle(q('.ag-item .ag-row')).gridTemplateColumns.split(' ');
-    kiem('FR-192', 'lưới ≤ 1320 px: 24px … 222px (8 rãnh)', cot.length === 8 && cot[0] === '24px' && cot[7] === '222px', cot);
+    kiem('FR-192', 'lưới ≤ 1320 px: 48px (ô chọn và ›, M-A12, AC-319) … 222px (8 rãnh)', cot.length === 8 && cot[0] === '48px' && cot[7] === '222px', cot);
     kiem('FR-192', 'ba app của SIT theo thứ tự repo, «3 apps»', JSON.stringify(ten()) === JSON.stringify(['sit-pay-order-svc', 'sit-pay-ledger', 'sit-pay-web']) && chu(q('[data-count]')) === '3 apps', [ten(), chu(q('[data-count]'))]);
     const o = row('sit-pay-order-svc'), l = row('sit-pay-ledger'), w = row('sit-pay-web');
     kiem('FR-192', 'order-svc: Degraded có Why?, OutOfSync (nút), Pods 1/2 với vạch on và bad, tag rc-1.2.0', /^Degraded/.test(chu(q('.ag-health', o))) && !!q('.ag-why', o) && chu(q('.ag-oos', o)) === 'OutOfSync' && chu(q('.ag-pods .mono', o)) === '1/2'
@@ -109,6 +109,10 @@
     const d = await cho(() => q('.ag-detail', row('sit-pay-order-svc')));
     kiem('AC-286', 'bấm ›: mở chi tiết tại chỗ, aria-expanded', !!d && q('.ag-exp', row('sit-pay-order-svc')).getAttribute('aria-expanded') === 'true', !!d);
     if (!d) throw DUNG;
+    { // AC-320 (kèm AC-319): chi tiết thẳng cột tên sau khi cột đầu rộng ra; lề trái 70px ở ≤1320px
+      const lx = d.getBoundingClientRect().left + parseFloat(Wn().getComputedStyle(d).paddingLeft), nx = q('.ag-name', row('sit-pay-order-svc')).getBoundingClientRect().left;
+      kiem('AC-320', '.ag-detail lề trái thẳng cột Service (lệch ≤ 1px)', Math.abs(lx - nx) <= 1, [lx, nx]);
+    }
     kiem('AC-286', 'trái «Pods · ReplicaSet order-svc-7f9c» (RS có pod của resource-tree)', chu(q('.ag-d-pods h4', d)) === 'Pods · ReplicaSet order-svc-7f9c', chu(q('.ag-d-pods h4', d)));
     const pods = qa('.ag-pod', d).map((p) => [chu(q('.ag-ell', p)), chu(q('.ag-bad,.ag-wait,.muted', p)), chu(q('[data-tip=Restarts]', p)), qa('.btn', p).map(chu).join('|')]);
     kiem('AC-286', 'hàng pod: tên, status (CrashLoopBackOff, Running), số restart, Logs, Delete', JSON.stringify(pods) === JSON.stringify([['order-svc-7f9c-q8r2m', 'Running', '0', 'Logs|Delete'], ['order-svc-7f9c-xk2lp', 'CrashLoopBackOff', '14', 'Logs|Delete']]), pods);
@@ -287,5 +291,104 @@
     kiem('FR-194', 'bước: Delete Secret → Wait for ExternalSecret → Restart pod 1/2 → Restart pod 2/2 → Ready', !!dau && dau.tua === 'Reload secrets' && dau.buoc.join('|') === 'Delete Secret|Wait for ExternalSecret|Restart pod 1/2|Restart pod 2/2|Ready', dau);
     kiem('FR-194', 'Finished, toast', !!cuoi && !cuoi.loi && toast(/sit-pay-order-svc · Reload secrets finished\. 2\/2 pods Ready\./), [cuoi, Wn().__toasts]);
     kiem('SM-JA5', 'không secret nào lọt ra trang sau các việc ghi', !lot(D().body.textContent).length, lot(D().body.textContent));
+  });
+
+  // ── FR-217 (AC-328): Hard refresh từ menu ⋯ (8 mục, sau Sync…): không hộp, không gõ env; script .sh đọc argo.jsonl (đúng GET ?refresh=hard, không lệnh ghi) ──
+  KB.lamMoi = buoc('AC-328', async () => {
+    await cho(() => !q('.ag-prog', row('sit-pay-order-svc')) && !q('.ag-prog', row('sit-pay-ledger')), 10);
+    bam(q('[data-a=more]', row('sit-pay-ledger')), '⋯ của ledger');
+    const mm = await cho(() => q('.ag-menu'), 5);
+    const muc = mm ? qa('button', mm).map(chu) : [];
+    kiem('M-A12', 'menu ⋯ có 8 mục, «Hard refresh» ngay sau «Sync…»', muc.length === 8 && /^Sync…/.test(muc[0]) && /^Hard refresh/.test(muc[1]), muc);
+    bam(mm && q('[data-act=hard]', mm), 'Hard refresh trong menu ⋯');
+    await ngu(150);
+    kiem('AC-328', 'không mở hộp xác nhận (không gõ env)', !modal(), modal() && chu(modal()));
+    const xong = await cho(() => toast(/Hard refresh of sit-pay-ledger finished\./), 60);
+    kiem('AC-328', 'toast «Hard refresh of sit-pay-ledger finished.», dòng đọc lại', !!xong && !!row('sit-pay-ledger'), Wn().__toasts);
+  });
+
+  // ── FR-216 (AC-321): thanh chọn nhiều đếm app ĐỦ ĐIỀU KIỆN: ledger (Synced) + order-svc (OutOfSync) → «Sync 1»; chỉ ledger → Sync tắt kèm lời ──
+  KB.lo321 = buoc('AC-321', async () => {
+    await cho(() => !q('.ag-prog', row('sit-pay-order-svc')) && !q('.ag-prog', row('sit-pay-ledger')) && !q('.badge.run', row('sit-pay-ledger')), 15);
+    const pk = (app) => q('[data-pick]', row(app));
+    const bar = () => q('[data-selbar]'), nut = (k) => q(`[data-lo="${k}"]`, bar());
+    bam(pk('sit-pay-ledger'), 'ô chọn ledger'); bam(pk('sit-pay-order-svc'), 'ô chọn order-svc');
+    await cho(() => hien(bar()) && nut('sync'), 5);
+    const ds = ['sync', 'rs', 'nap', 'hard'].map((k) => nut(k) && chu(nut(k)));
+    kiem('AC-321', 'thanh «2 selected · Sync 1 · Restart pods 2 · … · Hard refresh 2 · Clear» (ledger Synced không đếm ở Sync)', hien(bar()) && /^2 selected/.test(chu(bar())) && ds[0] === 'Sync 1' && ds[1] === 'Restart pods 2' && ds[3] === 'Hard refresh 2' && /Clear$/.test(chu(bar())) && !nut('sync').disabled, [chu(bar()), ds]);
+    bam(pk('sit-pay-order-svc'), 'bỏ chọn order-svc'); await ngu(150);
+    const s = nut('sync');
+    kiem('AC-321', 'chỉ ledger (Synced): «Sync 0» tắt, lời «Already Synced.» ở span bọc', !!s && s.disabled && chu(s) === 'Sync 0' && s.parentNode.getAttribute('data-tip') === 'Already Synced.', s && [chu(s), s.disabled, s.parentNode.getAttribute('data-tip')]);
+    bam(pk('sit-pay-order-svc'), 'chọn lại order-svc'); await ngu(150);
+  });
+
+  // ── FR-217 (AC-322): ledger + order-svc đang chọn (KB.lo321) › Restart pods 2 › MỘT hộp liệt kê 2 app, gõ env một lần › Cancel: script .sh đếm DELETE
+  // tới Argo giả (chuỗi xoá phải y như trước lô: Cancel không xoá gì) ──
+  KB.lo322 = buoc('AC-322', async () => {
+    const bar = () => q('[data-selbar]'), nut = (k) => q(`[data-lo="${k}"]`, bar());
+    kiem('AC-322', 'thanh còn «Restart pods 2»', !!nut('rs') && chu(nut('rs')) === 'Restart pods 2' && !nut('rs').disabled, nut('rs') && chu(nut('rs')));
+    bam(nut('rs'), 'Restart pods 2 trên thanh');
+    const m = await cho(modal, 30);
+    const li = m ? qa('ol.ag-lo-list > li', m).map(chu) : [];
+    kiem('AC-322', 'một hộp «Restart pods of 2 apps on SIT?», hai dòng (ledger 1 pod có cảnh báo, order-svc 2 pods), không app bị loại', !!m && qa('.backdrop', D()).filter((x) => !x.classList.contains('out')).length === 1
+      && chu(q('h2', m)) === 'Restart pods of 2 apps on SIT?' && li.length === 2 && li.some((x) => /^sit-pay-ledger · 1 pod 1 pod: down until Ready$/.test(x)) && li.some((x) => /^sit-pay-order-svc · 2 pods$/.test(x))
+      && !/Not included/.test(chu(m)) && m.classList.contains('danger'), [m && chu(q('h2', m)), li]);
+    const b = m ? qa('.modal-foot .btn', m) : [], g = m && q('[data-gate]', m);
+    kiem('AC-322', 'một ô «Type SIT to confirm», nút chạy khoá', !!g && m && qa('[data-gate]', m).length === 1 && b[1] && b[1].disabled, b.map(chu));
+    kiem('AC-322', 'hộp đang mở: màn bận (đổi env bị chặn)', !!(Wn().JIG && Wn().JIG.screens && Wn().JIG.screens.argo.busy()), '');
+    if (g) { go(g, 'sit'); await ngu(100); }
+    kiem('AC-322', 'gõ «sit» không mở nút', !!b[1] && b[1].disabled, '');
+    bam(b[0], 'Cancel'); await cho(() => !modal(), 5); await ngu(300);
+    kiem('AC-322', 'Cancel: hộp đóng, hết bận, không khung tiến độ nào', !modal() && !Wn().JIG.screens.argo.busy() && !q('.ag-prog'), '');
+  });
+
+  // ── FR-217 (AC-324): chọn lại order-svc rồi ledger › Restart pods 2 › gõ SIT › chạy. Pod mới của order-svc (app 1) không bao giờ Ready (cờ của Argo giả):
+  // ledger chờ trong lô, đổi env bị chặn; order-svc dừng thì lô dừng, ledger «Not started», một toast tổng. Script .sh đọc argo.jsonl: không DELETE RS ledger
+  // (và không lệnh ghi nào tới ledger sau Hard refresh, AC-328) ──
+  KB.lo324 = buoc('AC-324', async () => {
+    const bar = () => q('[data-selbar]'), nut = (k) => q(`[data-lo="${k}"]`, bar()), pk = (app) => q('[data-pick]', row(app));
+    const xoa = q('[data-a=unpick]', bar()); if (xoa) { bam(xoa, 'Clear'); await ngu(150); }
+    bam(pk('sit-pay-order-svc'), 'ô chọn order-svc'); bam(pk('sit-pay-ledger'), 'ô chọn ledger'); await ngu(150);
+    bam(nut('rs'), 'Restart pods 2 trên thanh');
+    await xacNhan('AC-324', 'Restart pods of 2 apps');
+    const cho2 = await cho(() => /Waiting in batch/.test(chu(row('sit-pay-ledger'))) && q('.ag-prog', row('sit-pay-order-svc')), 15);
+    kiem('AC-324', 'app 1 (order-svc) chạy, app 2 (ledger) «Waiting in batch», nút ghi của nó tắt', !!cho2 && q('[data-a=restart]', row('sit-pay-ledger')).disabled, chu(row('sit-pay-ledger')));
+    bam(q('#env-chung [data-env="PT"]'), 'env PT'); await ngu(200);
+    kiem('AC-324', 'lô đang chạy: đổi env bị chặn, toast «… still running»', Wn().JIG.env === 'SIT' && toast(/an Argo batch that is still running\. The environment stays SIT\./), [Wn().JIG.env, Wn().__toasts]);
+    const xong = await cho(() => !Wn().JIG.screens.argo.busy(), 60);
+    kiem('AC-324', 'order-svc dừng (pod mới crash) → lô dừng, hết bận', !!xong, '');
+    kiem('AC-324', 'ledger «Not started», không khung tiến độ', /Not started/.test(chu(row('sit-pay-ledger'))) && !q('.ag-prog', row('sit-pay-ledger')), chu(row('sit-pay-ledger')));
+    kiem('AC-324', 'một toast tổng «Restart pods of 2 apps on SIT: 0 ok, 1 failed, 0 skipped, 1 not started.» (AC-326), không toast từng app', toast(/Restart pods of 2 apps on SIT: 0 ok, 1 failed, 0 skipped, 1 not started\./)
+      && !toast(/sit-pay-order-svc · Restart pods stopped/), Wn().__toasts);
+  });
+
+  // ── FR-217 (AC-326, AC-323): Refresh (web OutOfSync nhờ cờ lech-sit-pay-web) › chọn order-svc + web › Sync 2 › gõ SIT › hai app chạy song song.
+  // MỘT toast tổng «Sync of 2 apps on SIT: 2 ok, 0 failed, 0 skipped, 0 not started.» giữ tới khi bấm, nút Details mở hộp 2 dòng; không toast từng app.
+  // Script .sh đọc argo.jsonl: đúng 2 POST /sync, mỗi app một lần ──
+  KB.lo326 = buoc('AC-326', async () => {
+    const bar = () => q('[data-selbar]'), nut = (k) => q(`[data-lo="${k}"]`, bar()), pk = (app) => q('[data-pick]', row(app));
+    bam(q('[data-a=refresh]'), 'Refresh');
+    await cho(() => row('sit-pay-web') && /OutOfSync/.test(chu(row('sit-pay-web'))) && !Wn().JIG.screens.argo.busy(), 60);
+    const xoa = bar() && q('[data-a=unpick]', bar()); if (xoa) { bam(xoa, 'Clear'); await ngu(150); }
+    bam(pk('sit-pay-order-svc'), 'ô chọn order-svc'); bam(pk('sit-pay-web'), 'ô chọn web');
+    await cho(() => nut('sync') && chu(nut('sync')) === 'Sync 2', 5);
+    kiem('AC-326', 'thanh «Sync 2» (order-svc, web OutOfSync)', !!nut('sync') && chu(nut('sync')) === 'Sync 2' && !nut('sync').disabled, nut('sync') && chu(nut('sync')));
+    const t0 = (Wn().__toasts || []).length;
+    bam(nut('sync'), 'Sync 2 trên thanh');
+    await xacNhan('AC-326', 'Sync 2 apps');
+    const xong = await cho(() => !Wn().JIG.screens.argo.busy(), 90);
+    await ngu(300);
+    const moi = (Wn().__toasts || []).slice(t0);
+    kiem('AC-326', 'lô Sync xong, hết bận; MỘT toast tổng «Sync of 2 apps on SIT: 2 ok, 0 failed, 0 skipped, 0 not started.», không toast từng app', !!xong
+      && moi.filter((t) => /^Sync of 2 apps on SIT: /.test(t)).length === 1 && moi.some((t) => /^Sync of 2 apps on SIT: 2 ok, 0 failed, 0 skipped, 0 not started\./.test(t)) && !moi.some((t) => /Argo sync finished/.test(t)), moi);
+    await ngu(3500); // quá TOAST_MS 3,2 giây
+    const tt = qa('.toast').filter((n) => /^Sync of 2 apps/.test(chu(n))).pop();
+    kiem('AC-326', 'toast tổng còn sau 3,2 giây (giữ tới khi bấm), có nút Details', !!tt && !!q('[data-toast-act]', tt) && chu(q('[data-toast-act]', tt)) === 'Details', tt && chu(tt));
+    bam(tt && q('[data-toast-act]', tt), 'Details');
+    const m = await cho(modal, 5);
+    const li = m ? qa('[data-lo-kq] > li', m).map(chu) : [];
+    kiem('AC-326', 'Details: hộp «Sync of 2 apps on SIT» hai dòng OK', !!m && chu(q('h2', m)) === 'Sync of 2 apps on SIT' && li.length === 2 && li.every((x) => /^sit-pay-(order-svc|web) OK$/.test(x)), li);
+    if (m) { bam(qa('.modal-foot .btn', m).pop(), 'Close'); await cho(() => !modal(), 5); }
+    kiem('AC-326', 'sau lô: order-svc, web đọc lại là Synced', await cho(() => /Synced/.test(chu(row('sit-pay-web'))) && !/OutOfSync/.test(chu(row('sit-pay-web'))), 15) && /Synced/.test(chu(row('sit-pay-order-svc'))) && !/OutOfSync/.test(chu(row('sit-pay-order-svc'))), [chu(row('sit-pay-web')), chu(row('sit-pay-order-svc'))]);
   });
 })();

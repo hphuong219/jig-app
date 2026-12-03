@@ -3,6 +3,8 @@
 (GitLab giả trong tiến trình, ghi lại mọi đường đã hỏi và mọi lời gọi ghi). Không mạng, không token thật.
 
     python3 man/git/tests/gl_lenh.py
+
+AC-346: Merged/Closed một lời gọi GraphQL (GraphQL giả lấy từ chính bảng GL, GL_GQL=0 là lỗi), hàng bằng đường REST; phiên giữ kết nối so với J.http thật.
 """
 import json
 import sys
@@ -63,6 +65,172 @@ kiem("AC-279", "nhóm đọc lỗi (404): loi_repo theo nhóm, danh sách rỗng
 rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl={"projects/g%2Fold%2Fapi/merge_requests?state=opened&scope=all&order_by=updated_at&sort=desc&per_page=100": [200, []]}, du_an="old")
 k = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
 kiem("AC-279", "Project cũ chưa có nhóm: đọc từng repo có link, repo không link ghi khong_link", k.get("khong_link") == ["ui"] and k.get("nhom") == "" and k.get("nhom_url") == "", [rc, err, k])
+
+# ── AC-346 (FR-225): bớt N+1 cho Merged/Closed (một lời gọi GraphQL), /user song song, giữ kết nối trong một lượt ──
+import os  # noqa: E402
+import time  # noqa: E402
+from gia_gitlab import bang_gl, mr as mr_gia  # noqa: E402
+
+
+def ds_of(out: str) -> dict:
+    return json.loads(out.strip().splitlines()[-1])
+
+
+AP = lambda n: {"approved_by": [{"user": {"name": "Thu Tran", "username": "thutt"}}] * (n % 2) + [{"user": {"name": "Khoa Le Van", "username": "khoalv"}}] * (n % 3 == 0),
+                "approvals_required": n % 3, "user_has_approved": n % 3 == 0, "user_can_approve": n % 4 != 0}
+M20 = [mr_gia(i, state="merged", detailed_merge_status="not_open", head_pipeline={"status": ["success", "failed", "canceled"][i % 3]} if i % 5 else None,
+              user={"can_merge": i % 2 == 0}) for i in range(1, 21)]
+B20 = bang_gl([], approvals={i: AP(i) for i in range(1, 21)}, merged=M20)
+rc, out, err, calls = chay_gl(T, "mr-ds", "merged", gl=B20)
+k = ds_of(out) if rc == 0 else {}
+per_mr = [c["get"] for c in calls if c.get("get", "").startswith("projects/")]
+kiem("AC-346", "Merged 20 MR: không đọc từng MR (chi tiết, approvals), một lời gọi GraphQL (một project), /user một lần",
+     rc == 0 and len(k["mr"]) == 20 and not per_mr and len([c for c in calls if "gql" in c]) == 1 and [c["get"] for c in calls if "get" in c].count("user") == 1, [rc, err[-300:], per_mr, calls[:4]])
+os.environ["GL_GQL"] = "0"
+rc2, out2, err2, calls2 = chay_gl(T, "mr-ds", "merged", gl=B20)
+os.environ.pop("GL_GQL")
+k2 = ds_of(out2) if rc2 == 0 else {}
+kiem("AC-346", "GraphQL lỗi: đọc REST từng MR như cũ (chi tiết + approvals), không có lỗi trên trang",
+     rc2 == 0 and len([c for c in calls2 if c.get("get", "").startswith("projects/")]) == 40 and not k2.get("loi_repo") and k2.get("doc_gop", {}).get("loi", "").startswith("404")
+     and k.get("doc_gop", {}).get("mr") == 20 and set(k["doc_gop"]["ms"]) == {"nap", "ds", "gql", "hang"}, [rc2, err2[-300:], k2.get("loi_repo"), k2.get("doc_gop")])
+kiem("AC-346", "falsifier dữ liệu: hàng qua GraphQL bằng đúng hàng qua REST (pipeline, người duyệt, cần, đã duyệt, được duyệt, quyền merge, squash, trạng thái merge)",
+     k.get("mr") == k2.get("mr") and k.get("toi") == k2.get("toi") and any(m["pipeline"] == "failed" for m in k["mr"]) and any(m["nguoi_duyet"] for m in k["mr"]), [k.get("mr", [])[:2], k2.get("mr", [])[:2]])
+C2 = [mr_gia(31, state="closed"), mr_gia(32, state="closed")]
+BC = {**bang_gl([], closed=C2), "projects/5/merge_requests/32": [403, None]}  # GraphQL giả không trả MR 32 (như project không đọc được)
+rc, out, err, calls = chay_gl(T, "mr-ds", "closed", gl=BC)
+k = ds_of(out) if rc == 0 else {}
+r_ = {m["iid"]: m for m in k.get("mr", [])}
+kiem("AC-346", "ca biên: MR GraphQL không trả thì đọc REST riêng MR đó (lỗi ghi như cũ); MR có trong GraphQL không đọc lại",
+     rc == 0 and [c["get"] for c in calls if c.get("get", "").startswith("projects/")] == ["projects/5/merge_requests/32"] and r_.get(32, {}).get("loi") == 403
+     and r_.get(31, {}).get("pipeline") == "success" and k.get("loi_repo") == {"svc": 403}, [rc, err[-300:], calls, k.get("loi_repo")])
+M7 = [mr_gia(40 + i, pid=60 + i, state="merged", references={"full": f"g/pay/r{i}!{40 + i}"}) for i in range(7)]
+os.environ["GL_GQL_MAX"] = "2"
+rc, out, err, calls = chay_gl(T, "mr-ds", "merged", gl=bang_gl([], merged=M7))
+os.environ.pop("GL_GQL_MAX")
+k = ds_of(out) if rc == 0 else {}
+kiem("AC-346", "7 project, GitLab chặn quá 2 project một truy vấn (max complexity): chia nhỏ hỏi lại, đủ 7 MR qua GraphQL, không đọc REST từng MR, doc_gop không lỗi",
+     rc == 0 and k.get("doc_gop", {}).get("mr") == 7 and "loi" not in k["doc_gop"] and not [c for c in calls if c.get("get", "").startswith("projects/")] and all(m["pipeline"] == "success" for m in k["mr"]), [rc, err[-300:], k.get("doc_gop"), calls])
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=GL)
+kiem("AC-346", "Open vẫn đọc từng MR (chi tiết, approvals, discussions), không GraphQL", rc == 0 and not [c for c in calls if "gql" in c]
+     and {P + "1", P + "1/approvals", P + "1/discussions?per_page=100"} <= {c.get("get") for c in calls}, calls)
+os.environ["GL_TRE"] = "0.5"
+t0 = time.monotonic(); rc, out, err, _ = chay_gl(T, "mr-ds", "merged", gl=B20); t1 = time.monotonic() - t0
+os.environ["GL_GQL"] = "0"
+t0 = time.monotonic(); chay_gl(T, "mr-ds", "merged", gl=B20); t2 = time.monotonic() - t0
+os.environ.pop("GL_GQL"); os.environ.pop("GL_TRE")
+kiem("AC-346", f"GitLab chậm 0,5 s/lời gọi: Merged 20 MR {t1:.2f} s ≤ 2 s (danh sách ∥ /user, rồi GraphQL); đường REST cũ {t2:.2f} s", rc == 0 and t1 <= 2.0 < t2, [t1, t2, err[-200:]])
+
+# Giữ kết nối (nguon/gitlab/phien.py): so với J.http THẬT của skill trên máy chủ HTTP/1.1 cục bộ; đếm kết nối máy chủ nhận
+import importlib.util  # noqa: E402
+import socket  # noqa: E402
+import threading  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
+
+sys.path.insert(0, str(G))
+from nguon.gitlab import phien  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("jk_that", G / "bo-skill/jenkins/scripts/jenkins.py")
+JT = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(JT)
+NOI = [0]
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        NOI[0] += 1
+        super().setup()
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body=b"", **h):
+        self.send_response(code)
+        for a, b in h.items():
+            self.send_header(a.replace("_", "-"), b)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        p = self.path
+        if p.startswith("/ok"):
+            self._send(200, json.dumps({"p": p, "tok": self.headers.get("PRIVATE-TOKEN")}).encode(), Set_Cookie="s=1; Path=/")
+        elif p == "/coki":
+            self._send(200, (self.headers.get("Cookie") or "").encode())
+        elif p == "/r302":
+            self._send(302, b"moved", Location="/ok")
+        elif p == "/r307":
+            self._send(307, b"moved", Location="/ok")
+        elif p == "/e404":
+            self._send(404, b'{"message":"404 Not found"}')
+        elif p == "/cham":
+            time.sleep(1.5)
+            self._send(200, b"late")
+        elif p == "/ngat":  # trả lời như giữ kết nối rồi đóng (máy chủ hết keep-alive): lần sau trên kết nối này phải mở lại
+            self._send(200, b"x")
+            self.close_connection = True
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        self._send(200, self.rfile.read(n) + b"|" + (self.headers.get("Content-Type") or "").encode())
+
+
+class S(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, *a):  # khách đã bỏ đi (ca quá giờ): không in traceback
+        pass
+
+
+srv = S(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+U = f"http://127.0.0.1:{srv.server_address[1]}"
+with socket.socket() as s_:
+    s_.bind(("127.0.0.1", 0))
+    DEAD = f"http://127.0.0.1:{s_.getsockname()[1]}"
+PH = phien.Phien(JT.HttpError, JT.http)
+
+
+def kq(f, *a, **kw):
+    try:
+        c, h, b = f(*a, **kw)
+        return ["ok", c, b]
+    except JT.HttpError as e:
+        return ["loi", e.code, e.url, str(e.body)[:80]]
+    except OSError as e:  # urllib để nguyên lỗi lúc chờ trả lời (quá giờ): phiên cũng vậy
+        return ["tho", type(e).__name__, str(e)]
+
+
+H_ = {"PRIVATE-TOKEN": "t"}
+ca = [("GET", U + "/ok?a=1", H_), ("GET", U + "/coki", H_), ("GET", U + "/r302", H_), ("GET", U + "/r307", H_), ("GET", U + "/e404", H_), ("GET", DEAD + "/ok", H_)]
+cu = [kq(JT.http, m, u, h, timeout=5) for m, u, h in ca] + [kq(JT.http, "POST", U + "/p", H_, b"a=1"), kq(JT.http, "GET", U + "/cham", H_, timeout=0.5)]
+moi = [kq(PH.http, m, u, h, timeout=5) for m, u, h in ca] + [kq(PH.http, "POST", U + "/p", H_, b"a=1"), kq(PH.http, "GET", U + "/cham", H_, timeout=0.5)]
+kiem("AC-346", "phiên giữ kết nối trả đúng như J.http của skill: 200, cookie gửi lại, 302 không theo (thân rỗng), 307 và 404 là lỗi kèm thân, không tới được là mã 0, POST form, quá giờ",
+     cu == moi and cu[1][2] == b"s=1" and cu[2] == ["ok", 302, b""] and cu[5][:2] == ["loi", 0] and "timed out" in str(cu[7]), [cu, moi])
+NOI[0] = 0
+PH2 = phien.Phien(JT.HttpError, JT.http)
+with ThreadPoolExecutor(4) as tp:
+    got = list(tp.map(lambda i: kq(PH2.http, "GET", f"{U}/ok?i={i}", H_, timeout=5), range(40)))
+kiem("AC-346", f"40 lời gọi trên 4 luồng: {NOI[0]} kết nối (≤ 4, mỗi luồng một), mọi lời gọi 200", NOI[0] <= 4 and PH2.mo == NOI[0] and all(g[1] == 200 for g in got), [NOI[0], PH2.mo, got[:2]])
+NOI[0] = 0
+PH3 = phien.Phien(JT.HttpError, JT.http)
+r = [kq(PH3.http, "GET", U + "/ngat", H_), kq(PH3.http, "GET", U + "/ok", H_), kq(PH3.http, "GET", U + "/ok", H_)]
+kiem("AC-346", "máy chủ đóng kết nối nghỉ: lời gọi sau mở lại và vẫn 200 (không báo lỗi)", [x[1] for x in r] == [200, 200, 200] and NOI[0] == 2, [r, NOI[0]])
+
+
+class JGia:
+    HttpError = JT.HttpError
+    http = staticmethod(JT.http)
+    _OPENER = JT._OPENER
+
+
+kiem("AC-346", "giu(): thay J.http khi skill dùng _OPENER (chung CookieJar), không thay hai lần; skill không có _OPENER (giả) thì giữ nguyên",
+     phien.giu(JGia) is not None and phien.giu(JGia) is None and getattr(JGia.http, "_phien").jar is next(h.cookiejar for h in JT._OPENER.handlers if hasattr(h, "cookiejar"))
+     and phien.giu(type("K", (), {"http": staticmethod(JT.http), "HttpError": JT.HttpError})) is None)
+srv.shutdown()
 
 # ── mr-mot, mr-xem ──
 rc, out, err, _ = chay_gl(T, "mr-mot", "5", "1", gl=GL)

@@ -173,6 +173,177 @@ test('FR-205 (AC-298, M-S11): chuột phải tab terminal: Extend session…, Sa
   assert.deepEqual(S.post('/ssh/tat').pop()[1], { host: 'uat-app-01' });
 });
 
+test('FR-221 (AC-336, M-S11): Ports: bảng Forwarded Mac | Host | Direction | Every time, câu đầy đủ khi rê; Open in browser; closed kèm Reopen; đã lưu có Open, Forget', async () => {
+  const cong = [
+    { id: 'a', kieu: 'L', mac: 8080, xa: 80, dich: 'localhost', dut: false, luu: false },
+    { id: 'b', kieu: 'R', mac: 3000, xa: 9000, dich: 'localhost', dut: false, luu: true },
+    { id: 'c', kieu: 'L', mac: 5433, xa: 5432, dich: 'db.internal', dut: true, luu: false },
+  ];
+  const luu = [{ kieu: 'L', mac: 6379, xa: 6379, dich: 'localhost' }];
+  const S = await napSsh({ status: open1(), host: fs1(), tra: (u) => (u.startsWith('/ssh/cong/nghe') ? { nghe: [] } : u.startsWith('/ssh/cong?') ? { cong, luu, bao: '' } : u.startsWith('/ssh/cong') ? { ok: true, cong, luu } : undefined) });
+  await S.ngat(10);
+  await S.bamPhai('.sh-tab.on'); await S.bam(S.$$('.sh-menu button').find((b) => b.textContent.trim() === 'Ports…')); await S.ngat(10);
+  // mở hộp là hỏi master: GET kèm kiem để cầu tính lại cờ dut
+  assert.ok(S.goi.some(([u]) => u === '/ssh/cong?host=uat-app-01&kiem=1'), 'GET /ssh/cong phải kèm &kiem=1');
+  const h = S.hop();
+  assert.deepEqual(h.querySelectorAll('.sh-pt thead th').map((x) => x.textContent), ['Mac', 'Host', 'Direction', 'Every time', '']);
+  const o = (tr) => tr.querySelectorAll('td').map((x) => x.textContent.replace(/\s+/g, ' ').trim());
+  // L sống: cột, câu giải nghĩa khi rê, Open in browser tới localhost:<mac>, Every time No kèm lời giải nghĩa
+  const a = h.querySelector('[data-id="a"]');
+  assert.deepEqual(o(a).slice(0, 4), ['localhost:8080', 'localhost:80', 'Mac → Host', 'No']);
+  assert.equal(a.getAttribute('title'), 'localhost:8080 on this Mac reaches localhost:80 from the Host');
+  const link = a.querySelector('a[data-open]');
+  assert.equal(link.getAttribute('href'), 'http://localhost:8080/');
+  assert.equal(link.textContent, 'Open in browser');
+  assert.equal(a.querySelector('[data-keep]').getAttribute('title'), 'Open every time this Host connects');
+  assert.ok(!/closed/.test(a.textContent) && !a.querySelector('[data-again]'));
+  // R sống: không có Open in browser; Every time Yes
+  const b = h.querySelector('[data-id="b"]');
+  assert.deepEqual(o(b).slice(0, 4), ['localhost:3000', 'localhost:9000', 'Host → Mac', 'Yes']);
+  assert.equal(b.getAttribute('title'), 'Port 9000 on the Host reaches localhost:3000 from this Mac');
+  assert.ok(!b.querySelector('a[data-open]'));
+  assert.match(b.querySelector('[data-keep]').getAttribute('title'), /^Saved: opens every time this Host connects/);
+  // đứt: closed, Reopen, không Open in browser; Reopen gọi /ssh/cong/lai
+  const c = h.querySelector('[data-id="c"]');
+  assert.match(c.textContent, /closed/);
+  assert.ok(!c.querySelector('a[data-open]'));
+  await S.bam(c.querySelector('[data-again]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong/lai').pop()[1], { host: 'uat-app-01', id: 'c' });
+  // đã lưu chưa mở: Open mở lại đúng spec, Forget bỏ lưu theo khoá
+  const sv = S.hop().querySelector('[data-luu="0"]');
+  assert.match(sv.getAttribute('title'), /^Saved, not open now\. localhost:6379 on this Mac reaches localhost:6379/);
+  assert.match(sv.textContent, /saved, not open/);
+  await S.bam(sv.querySelector('[data-mo]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong').pop()[1], { host: 'uat-app-01', kieu: 'L', mac: 6379, xa: 6379, dich: 'localhost' });
+  await S.bam(S.hop().querySelector('[data-luu="0"] [data-quen]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong/luu').pop()[1], { host: 'uat-app-01', spec: 'L:6379:6379:localhost', luu: false });
+  // Every time bật tắt theo id; Stop đóng theo id
+  await S.bam(S.hop().querySelector('[data-id="a"] [data-keep]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong/luu').pop()[1], { host: 'uat-app-01', id: 'a', luu: true });
+  await S.bam(S.hop().querySelector('[data-id="b"] [data-close]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong/dong').pop()[1], { host: 'uat-app-01', id: 'b' });
+});
+
+test('FR-221 (AC-336): Ports không có tunnel nào: một hàng nói rõ', async () => {
+  const S = await napSsh({ status: open1(), host: fs1(), tra: (u) => (u.startsWith('/ssh/cong/nghe') ? { nghe: [] } : u.startsWith('/ssh/cong?') ? { cong: [], luu: [] } : undefined) });
+  await S.ngat(10);
+  await S.bamPhai('.sh-tab.on'); await S.bam(S.$$('.sh-menu button').find((b) => b.textContent.trim() === 'Ports…')); await S.ngat(10);
+  assert.match(S.hop().querySelector('.sh-pt tbody').textContent, /No forwarded ports/);
+});
+
+test('FR-221 (AC-337, M-S11): Ports: Listening là bảng Port | Program kèm Look again; ô thêm cổng có nhãn, câu giải thích đổi theo chiều, Open every time lưu tunnel vừa mở', async () => {
+  let lanNghe = 0, cong = [];
+  const S = await napSsh({ status: open1(), host: fs1(), tra: (u, b) => {
+    if (u.startsWith('/ssh/cong/nghe')) { lanNghe++; return { nghe: [{ xa: 5432, dich: 'localhost', mac: 5433, da: false, ten: 'postgres' }, { xa: 8080, dich: 'localhost', mac: 8080, da: true, ten: 'node' }] }; }
+    if (u.startsWith('/ssh/cong?')) return { cong: [], luu: [] };
+    if (u === '/ssh/cong') { cong = [{ id: 'n1', kieu: b.kieu, mac: b.mac, xa: b.xa, dich: b.dich, dut: false, luu: false }]; return { ok: true, cong, luu: [] }; }
+    if (u === '/ssh/cong/luu') { cong = cong.map((c) => ({ ...c, luu: b.luu })); return { ok: true, cong, luu: [] }; }
+    return undefined;
+  } });
+  await S.ngat(10);
+  await S.bamPhai('.sh-tab.on'); await S.bam(S.$$('.sh-menu button').find((x) => x.textContent.trim() === 'Ports…')); await S.ngat(10);
+  const h = S.hop();
+  // Listening: bảng có cột Port | Program, mỗi cổng một hàng; Look again hỏi lại Host
+  assert.deepEqual(h.querySelectorAll('.sh-pn thead th').map((x) => x.textContent), ['Port', 'Program', '']);
+  const o = (tr) => tr.querySelectorAll('td').map((x) => x.textContent.replace(/\s+/g, ' ').trim());
+  const hang = h.querySelectorAll('.sh-pn tbody tr');
+  assert.deepEqual(o(hang[0]), ['5432', 'postgres', 'Forward to Mac 5433']);
+  assert.deepEqual(o(hang[1]), ['8080', 'node', 'Mac 8080']);
+  const n0 = lanNghe;
+  await S.bam(h.querySelector('[data-nghe-moi]')); await S.ngat(10);
+  assert.equal(h.querySelector('[data-nghe-moi]').textContent, 'Look again');
+  assert.equal(lanNghe, n0 + 1, 'Look again hỏi lại /ssh/cong/nghe');
+  // ô thêm cổng có nhãn thật (không chỉ placeholder)
+  const f = h.querySelector('[data-f]');
+  const nhan = (sel) => f.querySelector(sel).closest('label').textContent.replace(/\s+/g, ' ').trim();
+  assert.equal(nhan('[data-m]'), 'Port on this Mac');
+  assert.equal(nhan('[data-x]'), 'Port on Host');
+  assert.equal(nhan('[data-d]'), 'Target on Host');
+  assert.match(nhan('[data-k]'), /^Direction/);
+  assert.equal(nhan('[data-tu]'), 'Open every time this Host connects');
+  assert.equal(f.querySelector('[data-tu]').getAttribute('type'), 'checkbox');
+  // câu giải thích đổi theo chiều và theo số đã gõ
+  const goi = () => f.querySelector('[data-goi]').textContent;
+  const go = async (sel, v) => { const i = f.querySelector(sel); i.value = v; S.noi(i, suKien(sel === '[data-k]' ? 'change' : 'input', { target: i })); await S.ngat(); };
+  assert.equal(goi(), 'localhost:… on this Mac reaches localhost:… from the Host. Only this Mac can use it.');
+  await go('[data-m]', '3000'); await go('[data-x]', '80');
+  assert.equal(goi(), 'localhost:3000 on this Mac reaches localhost:80 from the Host. Only this Mac can use it.');
+  await go('[data-k]', 'R');
+  assert.equal(goi(), 'Port 80 on the Host reaches localhost:3000 from this Mac. Only the Host itself can use it.');
+  assert.equal(nhan('[data-d]'), 'Target on Mac');
+  await go('[data-k]', 'L');
+  // Forward kèm Open every time: mở rồi lưu đúng tunnel vừa mở; bảng Forwarded hiện Yes; ô xoá trắng
+  f.querySelector('[data-tu]').checked = true;
+  await S.bam(f.querySelector('[data-add]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong').pop()[1], { host: 'uat-app-01', kieu: 'L', mac: 3000, xa: 80, dich: 'localhost' });
+  assert.deepEqual(S.post('/ssh/cong/luu').pop()[1], { host: 'uat-app-01', id: 'n1', luu: true });
+  assert.equal(S.hop().querySelector('[data-id="n1"] [data-keep]').textContent, 'Yes');
+  assert.equal(f.querySelector('[data-m]').value, '');
+  assert.equal(f.querySelector('[data-tu]').checked, false);
+  // không đánh dấu thì không lưu
+  const nLuu = S.post('/ssh/cong/luu').length;
+  await go('[data-m]', '4000');
+  await S.bam(f.querySelector('[data-add]')); await S.ngat(10);
+  assert.deepEqual(S.post('/ssh/cong').pop()[1], { host: 'uat-app-01', kieu: 'L', mac: 4000, xa: 4000, dich: 'localhost' });
+  assert.equal(S.post('/ssh/cong/luu').length, nLuu);
+});
+
+test('FR-221 (AC-338, M-S14): hàng tab hiện số tunnel đang sống của Host, bấm mở Ports; không tunnel không hiện, không hỏi; đóng, đứt thì số đổi', async () => {
+  const L1 = { id: 'a', kieu: 'L', mac: 8080, xa: 80, dich: 'localhost', dut: false, luu: false };
+  const R1 = { id: 'b', kieu: 'R', mac: 3000, xa: 9000, dich: 'localhost', dut: false, luu: false };
+  let cong = [];
+  const S = await napSsh({ status: st(), host: fs1(), tra: (u, b) => {
+    if (u.startsWith('/ssh/cong/nghe')) return { nghe: [] };
+    if (u.startsWith('/ssh/cong?')) return { cong, luu: [], bao: '' };
+    if (u === '/ssh/cong/dong') { cong = cong.filter((c) => c.id !== b.id); return { ok: true, cong, luu: [] }; }
+    return undefined;
+  } });
+  await S.bam('[data-hp]'); await S.bam('[data-h="uat-app-01"]');
+  const anh = (n, them = {}) => st({ 'uat-app-01': { tabs: [{ id: '@1', dang: true, ten: '' }], ket_noi: 'xong', con_phut: 200, han_phut: 240, tach: [], cong: n, ...them } });
+  const hoi = () => S.goi.filter(([u]) => u.startsWith('/ssh/cong?')).length;
+  const so = () => S.$('.sh-tabs [data-ports] .badge')?.textContent ?? null;
+  // không tunnel: không nút, không hỏi cầu (kể cả qua nhịp định kỳ)
+  await S.trangThai(anh(0)); await S.tick(16);
+  assert.equal(S.$('[data-ports]'), null, 'không tunnel thì không hiện gì');
+  assert.equal(hoi(), 0, 'không tunnel thì không hỏi /ssh/cong');
+  // mở 1 tunnel: ảnh trạng thái đổi số → hỏi kèm kiem=1 → «1»
+  cong = [L1];
+  await S.trangThai(anh(1)); await S.ngat(10);
+  assert.ok(S.goi.some(([u]) => u === '/ssh/cong?host=uat-app-01&kiem=1'));
+  assert.equal(so(), '1', 'mở 1 tunnel phải thấy 1');
+  const nut = S.$('[data-ports]');
+  assert.equal(nut.getAttribute('aria-label'), '1 forwarded port on uat-app-01. Open Ports');
+  // ảnh lặp lại cùng số: không hỏi lại
+  const h0 = hoi(); await S.trangThai(anh(1)); await S.ngat(10); assert.equal(hoi(), h0);
+  // bấm số mở hộp Ports của đúng Host
+  await S.bam('[data-ports]'); await S.ngat(10);
+  assert.ok(S.hop() && S.hop().querySelector('.sh-pt'), 'bấm số phải mở Ports');
+  assert.match(S.hop().textContent, /Ports on uat-app-01/);
+  // đóng tunnel trong hộp: số mất ngay, không chờ ảnh trạng thái
+  await S.bam(S.hop().querySelector('[data-id="a"] [data-close]')); await S.ngat(10);
+  assert.equal(S.$('[data-ports]'), null, 'đóng hết mà số còn');
+  await S.nutHop('Close'); await S.ngat(10);
+  // hai tunnel, một đã đứt (cầu còn giữ, ảnh đếm 2): chỉ đếm tunnel sống
+  cong = [L1, { ...R1, dut: true }];
+  await S.trangThai(anh(2)); await S.ngat(10);
+  assert.equal(so(), '1', 'tunnel đứt không được đếm');
+  cong = [L1, R1];
+  await S.trangThai(anh(2, { ket_noi: 'lai' })); await S.ngat(10);
+  assert.equal(so(), '2');
+  assert.equal(S.$('[data-ports]').getAttribute('aria-label'), '2 forwarded ports on uat-app-01. Open Ports');
+  // master chết mà ảnh không đổi: nhịp định kỳ hỏi lại (kiem=1) và bỏ số; trước nhịp thì không hỏi thêm
+  cong = [{ ...L1, dut: true }, { ...R1, dut: true }];
+  const h1 = hoi(); await S.tick(5); assert.equal(hoi(), h1, 'không hỏi mỗi giây');
+  await S.tick(15); await S.ngat(10);
+  assert.ok(hoi() > h1, 'có nhịp hỏi lại khi Host có tunnel');
+  assert.equal(S.$('[data-ports]'), null, 'đứt hết thì không còn số');
+  // ảnh về 0 thì bỏ, không hỏi
+  cong = [L1]; await S.trangThai(anh(1, { ket_noi: 'xong', dut: false })); await S.ngat(10); assert.equal(so(), '1');
+  const h2 = hoi(); cong = [];
+  await S.trangThai(anh(0)); await S.ngat(10);
+  assert.equal(S.$('[data-ports]'), null); assert.equal(hoi(), h2);
+});
+
 test('FR-205 (AC-298): Add host: Host or IP, Environment theo env, câu bastion; env chưa có bastion thì hỏi; ~/.ssh/config chưa Include thì hỏi', async () => {
   let lan = 0;
   const S = await napSsh({ status: st(), info: { env: {}, bastion: {}, include: false }, tra: (u, t) => {
@@ -287,4 +458,71 @@ test('FR-125, FR-212 (e2e_gd_wk): Setup › Appearance đổi bên Explorer thì
     nghe({ ben: 'phai' }); assert.ok(S.$('.sh-grid').classList.contains('flip'), 'Side panels phải: Explorer sang phải ngay');
     nghe({ ben: 'trai' }); assert.ok(!S.$('.sh-grid').classList.contains('flip'));
   } finally { delete globalThis.gdDoc; delete globalThis.gdNghe; }
+});
+
+// AC-318: terminal bé khi mở lần đầu / sau reconnect. createTerm lúc .sh-xt chưa .on (display:none) nên fit bỏ qua, term còn 80x24;
+// show() phải fit TRƯỚC khi nối (URL /ssh/pty mang cỡ thật), và WS mở thì gửi {t:'r'} cỡ thật (fit lúc CONNECTING thì onResize bị bỏ).
+async function napTerm() {
+  const { taoDom } = require('../../../tests/dom_gia.cjs');
+  const W = globalThis.window;
+  const doc = taoDom({ tuTao: false });
+  const co = { c: 132, r: 40 }; // cỡ khung sau fit
+  const ws = [], ro = [];
+  class Term {
+    constructor() { this.cols = 80; this.rows = 24; this.l = []; this.options = {}; this.textarea = null; }
+    loadAddon(a) { if (a.activate) a.activate(this); }
+    attachCustomKeyEventHandler() {} open() {} onData() {} onBinary() {} focus() {} reset() {} write() {} dispose() {}
+    onResize(f) { this.l.push(f); }
+    resize(c, r) { if (c === this.cols && r === this.rows) return; this.cols = c; this.rows = r; this.l.forEach((f) => f({ cols: c, rows: r })); }
+  }
+  const cu = { Terminal: W.Terminal, FitAddon: W.FitAddon, WebSocket: W.WebSocket, ResizeObserver: W.ResizeObserver, getComputedStyle: W.getComputedStyle, document: W.document };
+  Object.assign(W, {
+    document: doc, Terminal: Term, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    FitAddon: { FitAddon: class { activate(t) { this.t = t; } fit() { this.t.resize(co.c, co.r); } } },
+    WebSocket: class { constructor(u) { this.url = u; this.readyState = 0; this.sent = []; ws.push(this); } send(d) { this.sent.push(d); } close() { this.readyState = 3; } mo() { this.readyState = 1; this.onopen(); } },
+    ResizeObserver: class { constructor(f) { this.f = f; ro.push(this); } observe() {} disconnect() {} },
+  });
+  const m = await import(pathToFileURL(path.join(__dirname, '..', 'trang', 'sh-term.js')).href);
+  const cha = doc.createElement('div'); // chưa gắn vào trang: như .sh-xt chưa .on (display:none)
+  const x = m.createTerm('uat-app-01', cha, {});
+  const tra = () => Object.assign(W, cu);
+  return { x, doc, cha, co, ws, ro, tra, khung: (w) => w.sent.filter((d) => typeof d === 'string').map((d) => JSON.parse(d)) };
+}
+
+test('AC-318: mở terminal lần đầu: show() fit trước khi nối, /ssh/pty?c=&r= là cỡ khung thật, không 80x24', async () => {
+  const T = await napTerm();
+  try {
+    assert.deepEqual([T.x.term.cols, T.x.term.rows], [80, 24], 'lúc dựng còn ẩn: chưa fit');
+    T.doc.body.append(T.cha); // sh.js bật .on rồi mới gọi show()
+    T.x.show('@1');
+    assert.equal(T.ws.length, 1);
+    const q = new URL(T.ws[0].url).searchParams;
+    assert.deepEqual([q.get('c'), q.get('r')], ['132', '40'], 'cầu spawn PTY theo cỡ ở URL: phải là cỡ đã fit');
+    T.ws[0].mo();
+    assert.deepEqual(T.khung(T.ws[0]).filter((k) => k.t === 'r').pop(), { t: 'r', c: 132, r: 40 });
+    T.x.dispose();
+  } finally { T.tra(); }
+});
+
+test('AC-318: fit lúc WS còn CONNECTING (onResize bị bỏ) thì WS mở gửi {t:\'r\'} cỡ thật; nối lại sau reconnect cũng gửi', async () => {
+  const T = await napTerm();
+  try {
+    T.doc.body.append(T.cha);
+    T.x.show('@1');
+    T.co.c = 150; T.co.r = 45; T.ro[0].f(); // khung đổi cỡ khi WS chưa mở
+    assert.deepEqual(T.khung(T.ws[0]), [], 'readyState 0: lệnh đổi cỡ không gửi được');
+    T.ws[0].mo();
+    assert.deepEqual(T.khung(T.ws[0]).filter((k) => k.t === 'r'), [{ t: 'r', c: 150, r: 45 }], 'WS mở: gửi cỡ thật, không chờ đổi bố cục');
+    assert.notDeepEqual([T.x.term.cols, T.x.term.rows], [80, 24]);
+    // WS đứt rồi nối lại (cầu khởi động lại): WS mới mở cũng gửi cỡ hiện tại, không để PTY mới ở cỡ khác
+    const f0 = globalThis.window.fetch; globalThis.window.fetch = async () => ({});
+    try {
+      T.ws[0].readyState = 3; T.ws[0].onclose();
+      await new Promise((r) => setTimeout(r, 260));
+      assert.equal(T.ws.length, 2, 'nối lại sau RETRY_MS[0]');
+      assert.equal(new URL(T.ws[1].url).searchParams.get('lai'), '1');
+      T.ws[1].mo();
+      assert.deepEqual(T.khung(T.ws[1]).filter((k) => k.t === 'r'), [{ t: 'r', c: 150, r: 45 }]);
+    } finally { globalThis.window.fetch = f0; T.x.dispose(); }
+  } finally { T.tra(); }
 });

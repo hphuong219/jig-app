@@ -154,12 +154,14 @@ html:has(.st-wrap) #view{height:100%}
 .st-conn .callout svg{width:14px;height:14px;flex:none;margin-top:2px}
 .st-conn-meta{display:grid;grid-template-columns:auto 1fr;gap:var(--s-2) var(--s-6);margin:0;font-size:var(--fs-sm)}
 .st-conn-meta dt{color:var(--ink-3)}.st-conn-meta dd{margin:0;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-token label{display:block;font-size:var(--fs-xs);color:var(--ink-3);margin-bottom:var(--s-2)}
-.st-token-row{display:flex;gap:var(--s-4)}
-.st-token-row .input{flex:1;min-width:0;height:var(--h-btn-sm);font-size:var(--fs-xs);color:var(--ink-2);background:var(--bg)}
+.st-token label,.st-uid label{display:block;font-size:var(--fs-xs);color:var(--ink-3);margin-bottom:var(--s-2)}
+.st-token-row{display:flex;gap:var(--s-4);flex-wrap:wrap}
+.st-token .input,.st-uid .input{height:var(--h-btn-sm);font-size:var(--fs-xs);color:var(--ink);background:var(--bg)}
+.st-token-row .input{flex:1 1 200px;min-width:0}.st-uid .input{width:100%}
+.st-token small{display:block;margin-top:var(--s-2);font-size:var(--fs-xs);color:var(--ink-3)}
+.st-token [data-terr] .callout{margin-top:var(--s-3)}
 .st-conn-foot{display:flex;align-items:center;gap:var(--s-4);margin-top:auto;padding-top:var(--s-5);border-top:1px solid var(--line);flex-wrap:wrap}
 .st-conn-foot .grow{flex:1}
-.st-reveal{display:flex;gap:var(--s-3)}.st-reveal .input{flex:1}
 .st-pulse-ok{animation:stOk .9s var(--ease)}
 @keyframes stOk{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
 .st-shake{animation:stShake .42s var(--ease)}

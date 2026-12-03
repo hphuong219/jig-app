@@ -199,8 +199,8 @@
 .ag-health{flex-wrap:wrap;row-gap:2px}
 .ag-hs{flex-basis:100%;font-weight:400;font-size:10.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* L2: cột Project khi workspace nhiều Project */
-.ag-card.ag-many .ag-row{grid-template-columns:26px 96px minmax(150px,1fr) 156px 128px 112px 64px 88px 232px}
-@media (max-width:1320px){.ag-card.ag-many .ag-row{grid-template-columns:24px 84px minmax(130px,1fr) 140px 118px 104px 52px 76px 222px}}
+.ag-card.ag-many .ag-row{grid-template-columns:50px 96px minmax(150px,1fr) 156px 128px 112px 64px 88px 232px}
+@media (max-width:1320px){.ag-card.ag-many .ag-row{grid-template-columns:48px 84px minmax(130px,1fr) 140px 118px 104px 52px 76px 222px}}
 .ag-proj{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm)}
 .ag-row.sel{box-shadow:inset 2px 0 0 var(--accent)}
 .ag-note{margin-bottom:var(--s-5)}
@@ -228,3 +228,18 @@
 .ag-lg .callout{margin:var(--s-4) var(--s-5)}
 /* Why? › Unhealthy resources: tên (code) và câu cắt bằng dấu ba chấm; không thêm lớp ngoài prototype vào anatomy (D-01) */
 .ag-res[data-hong]>:not(.badge):not(.btn){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* M-A12 (FR-216, AC-319): ô chọn .check đứng trước nút mở rộng trong cùng cột đầu (không thêm cột: cùng số cột lưới với prototype), nên cột đầu rộng hơn.
+   Chỉ bố cục, độ rộng; màu, viền của .check và .selbar ở ui.css */
+.ag-row{grid-template-columns:50px minmax(170px,1fr) 156px 128px 112px 64px 88px 232px}
+@media (max-width:1320px){.ag-row{grid-template-columns:48px minmax(150px,1fr) 140px 118px 104px 52px 76px 222px}}
+.ag-row>[data-lead]{display:flex;align-items:center;gap:var(--s-2);min-width:0}
+.ag-chk{flex:none}
+/* AC-320: span bọc ô chọn mang lời khi ô khoá (ô disabled không nhận hover) */
+.ag-row [data-pk]{display:inline-flex;flex:none}
+/* AC-319/320: cột đầu rộng 50px (48px ≤1320px) nên chi tiết căn lại thẳng cột tên: lề dòng --s-6 16px + cột đầu + gap (--s-4 8px; --s-3 6px ≤1320px) */
+.ag-detail{padding-left:74px}
+@media (max-width:1320px){.ag-detail{padding-left:70px}}
+/* FR-217 (AC-322): danh sách app của hộp xác nhận lô; chỉ bố cục (khoảng cách, cuộn khi dài), màu theo .ag-plan, .callout, .badge có sẵn */
+.ag-lo-list{max-height:260px;overflow-y:auto;gap:var(--s-2)}
+.ag-lo-list .ag-diff{margin:0 0 0 var(--s-3);vertical-align:middle}
+ul.ag-lo-list{margin:var(--s-2) 0 0;padding-left:18px;display:flex;flex-direction:column}

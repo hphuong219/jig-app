@@ -132,6 +132,13 @@ try:
     if not midnight.argo_prod_kept():
         check("AC-304 Q-M10", "Argo PROD chưa có khoá Keychain: thêm token và Forget báo đi phiên PROD", "PROD session" in midnight.save_token("argo:prod", "a.b.c").get("loi", "")
               and midnight.forget("argo:prod").get("loi") == "Unknown connection.")
+    had = keychain.get("JENKINS_NONPROD_TOKEN")
+    state = dict(connections.state.get("jenkins") or {})
+    seen = []
+    runner.run = lambda *a, **k: (seen.append((a, k.get("env"))), (0, json.dumps({"ok": False, "ma": 401})))[1]
+    r = midnight.save_token("jenkins:np", "0123456789abcdef5555", "lan")
+    check("M-ST16", "Test and save: token chưa lưu đi qua biến của tiến trình thử, không qua argv", seen == [(("kiem", "jenkins"), {"JENKINS_NONPROD_TOKEN": "lan:0123456789abcdef5555"})], seen)
+    check("M-ST16", "thử hỏng: không lưu, token cũ và trạng thái của nó giữ nguyên", "rejected" in r.get("loi", "") and keychain.get("JENKINS_NONPROD_TOKEN") == had and (connections.state.get("jenkins") or {}) == state, r)
     r = midnight.save_token("jenkins:np", "0123456789abcdef4444", "")
     check("AC-304", "Jenkins cần User ID", r.get("loi") == "Enter your Jenkins user ID.")
     runner.run = old_run
@@ -262,6 +269,27 @@ try:
     check("FR-210", "profile không có trên máy thì từ chối, không ghi", r.get("hang") == {"workspaces.all.SIT": "Pick a profile on this Mac."} and env_profile.profile_for("", "SIT") == "pay-sit")
     r = midnight.save("workspaces", {"workspaces.all.SIT": ""})
     check("FR-210", "bỏ chọn (—) thì Secrets về tự dò như 1.22", r.get("ok") and env_profile.profile_for("", "SIT") == "" and env_profile.profile_for("", "UAT") == "pay-uat")
+
+    # ── AC-334 (FR-219): ClassForMe không khai PROD; Setup gán profile cho PROD thì Secrets (/sm/profile k.envs) có PROD ──
+    import du_an
+
+    class _H:  # handler giả: lấy JSON mà route trả, không nạp mã của màn secret (ranh giới AC-313)
+        out: dict = {}
+
+        def _json(self, d, *a, **k):
+            _H.out = d
+
+    def sm_envs() -> list:
+        routes.ROUTES[("GET", "/sm/profile")](_H(), {})
+        return list(_H.out.get("envs") or [])
+    (T / "aws/config").write_text((T / "aws/config").read_text() + "[profile aeh-prod-saas]\nsso_session = aeh\nsso_account_id = 444455556666\nsso_role_name = Dev\nregion = ap-southeast-1\n\n")
+    check("AC-334", "trước: ClassForMe không khai PROD, Secrets không có PROD", du_an.current().get("ma") == "classforme" and "PROD" not in (du_an.current().get("envs") or [])
+          and "PROD" not in sm_envs(), sm_envs())
+    r = midnight.save("workspaces", {"workspaces.all.PROD": "aeh-prod-saas"})
+    check("AC-334", "Save hàng PROD: aws-env.json có PROD, Secrets (GET /sm/profile envs) có PROD", r.get("ok") and r["aws_env"]["all"].get("PROD") == "aeh-prod-saas"
+          and env_profile.profile_for("", "PROD") == "aeh-prod-saas" and sm_envs()[-1] == "PROD", (r.get("loi"), sm_envs()))
+    r = midnight.save("workspaces", {"workspaces.all.PROD": ""})
+    check("AC-334", "bỏ chọn PROD (—): Secrets không còn PROD", r.get("ok") and "PROD" not in sm_envs(), sm_envs())
 
     # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
     r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})

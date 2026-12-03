@@ -32,10 +32,10 @@ doc.readyState = 'complete';
 doc.hidden = false;
 const goi = [];
 const ses = {};
-globalThis.window = {
+globalThis.window = { // localStorage nhớ thật: bộ chọn env chung (M-SM15) đọc lại JIG.store
   document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); }, removeEventListener: (t, f) => { nghe[t] = (nghe[t] || []).filter((x) => x !== f); },
   dispatchEvent: () => true, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
-  localStorage: { getItem: () => null, setItem() {} }, innerWidth: 1180, innerHeight: 760, location: { hash: '#secret', reload() {} }, history: { replaceState() {} },
+  localStorage: { m: new Map(), getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }, setItem(k, v) { this.m.set(k, String(v)); } }, innerWidth: 1180, innerHeight: 760, location: { hash: '#secret', reload() {} }, history: { replaceState() {} },
   navigator: {}, console: { error: (e) => goi.push('LOI ' + (e && e.message)) }, JIG_ENVS: ['SIT', 'PT', 'UAT', 'PREPROD'],
   async fetch(u, o = {}) {
     const body = o.body ? JSON.parse(o.body) : {};
@@ -60,31 +60,56 @@ test.before(async () => {
   await ngat(60);
 });
 
-test('dựng tab Secrets: đầu trang, năm tab, thẻ profile, danh sách nhóm theo env, không thẻ lỗi', () => {
+test('dựng tab Secrets: đầu trang, năm tab, thẻ profile, thanh env của profile, không thẻ lỗi', () => {
   assert.ok(!$('[data-loi-man]'), goi.join('\n'));
   assert.strictEqual($('.page-head h1').textContent, 'Secrets');
   assert.deepStrictEqual($$('.tabs button').map((b) => b.getAttribute('data-id')), ['list', 'env', 'matrix', 'push', 'files']);
   assert.strictEqual($('.sm-pick-acct').textContent, 'eduai-nonprod');
   assert.ok($('.sm-sess-ok') && $('.sm-sess-txt span').textContent === '5h 40m left');
-  assert.deepStrictEqual($$('.sm-ghead b').map((b) => b.textContent), ['SIT', 'PT']);
+  // M-SM15 (A2, 03/12): bộ chọn env chung có All (mặc định); M-SM14: nhóm chỉ env profile này có secret, luôn nhóm (không Group by env); hàng chỉ ghi tên repo, nút copy chép đường đầy đủ
+  const tabs = () => $$('[data-envf] button'), chon = () => tabs().find((b) => b.getAttribute('aria-selected') === 'true').textContent;
+  assert.strictEqual(tabs()[0].textContent, 'All', 'có All');
+  assert.deepStrictEqual([chon(), $$('.sm-ghead b').map((b) => b.textContent)], ['All', ['SIT', 'PT']], 'mặc định All, chỉ nhóm env có secret');
+  const r0 = $$('.sm-row[data-n]')[0]; assert.ok(r0.dataset.n.includes('/')); assert.strictEqual(r0.querySelector('.sm-name code').textContent, r0.dataset.n.split('/').pop()); assert.strictEqual(r0.querySelector('[data-a=path]').getAttribute('data-tip'), 'Copy full path');
+  assert.ok(!$('[data-group]') && !$('[data-envs]'), 'không công tắc Group by env, không thanh env riêng');
+  bam(tabs().find((b) => b.dataset.fenv === 'PT')); assert.deepStrictEqual($$('.sm-ghead b').map((b) => b.textContent), ['PT']); bam(tabs()[0]);
+  assert.deepStrictEqual($$('.sm-ghead b').map((b) => b.textContent), ['SIT', 'PT'], 'All hiện lại đủ');
   assert.strictEqual($$('.sm-group')[0].querySelectorAll('.sm-row[data-n]').length, 15);
   assert.ok($('.sm-scope').getAttribute('data-tip') === 'Every secret in this account belongs to this workspace');
 });
 
-test('drawer Keys của secret đã fetch: giữ là gọi cầu một field, thả là trả mặt nạ', async () => {
+test('M-SM12: drawer Keys của secret đã fetch: value hiện ngay, một lần gọi cầu', async () => {
   const row = $$('.sm-row[data-n]').find((r) => r.querySelector('.sm-fetched.ok'));
   bam(row.querySelector('.btn[data-a=keys]'));
   await ngat();
   assert.ok($('.drawer'), 'drawer mở');
-  const b = $$('.drawer [data-hold]').find((x) => !x.hasAttribute('disabled')), v = b.closest('[data-k]').querySelector('[data-v]');
-  b.dispatchEvent(suKien('pointerdown', { target: b, preventDefault() {} }));
-  await ngat();
-  assert.strictEqual(v.textContent, 'probe-value');
-  assert.ok(goi.some((x) => x.startsWith('GET /sm/gia-tri?env=SIT&secret=')));
-  b.dispatchEvent(suKien('pointerup', { target: b }));
-  assert.strictEqual(v.textContent, '••••••••••••');
+  const r = $$('.drawer [data-k]')[0];
+  assert.strictEqual(r.querySelector('[data-v]').textContent, 'probe-' + r.dataset.k);
+  assert.strictEqual(goi.filter((x) => x.startsWith('GET /sm/gia-tri?env=SIT&secret=')).length, 1);
   bam($('.drawer [data-close]'));
   await ngat();
+});
+
+test('M-SM13: Add missing fields mở được: thấy value nguồn, ô đích điền sẵn, chip đổi env; gửi chep khi để nguyên, moi khi value khác', async () => {
+  const goc = HOOK._reply, post = [];
+  const f0 = window.fetch;
+  window.fetch = async (u, o = {}) => {
+    const b = o.body ? JSON.parse(o.body) : {};
+    if (u === '/sm/them-thieu') { post.push(b); return { json: async () => ({ ket_qua: 'ok' }) }; }
+    if (u !== '/sm/so-env') return f0(u, o);
+    const h = (field, va, goi_y, bi_mat) => ({ secret: 'x/y/api', field, a: 'text', b: 'missing', ket: ['chi_a'], nhac_chep: [], va, goi_y, bi_mat });
+    return { json: async () => ({ ...goc('http://x/sm/so-env', 'POST', b), hang: [h('DB_HOST', b.env_a + '-db', b.env_b + '-db', false), h('DB_PASSWORD', 'pw-1', 'pw-1', true)] }) };
+  };
+  try {
+    bam($('.tabs [data-id=env]')); await ngat(); bam($('[data-go]')); await ngat(60);
+    assert.deepStrictEqual($$('.sm-crow .sm-cval').map((x) => x.textContent), ['sit-db', 'pw-1'], 'Compare envs hiện value');
+    bam($('[data-add]')); await ngat(60);
+    const m = $$('.backdrop .modal').pop(), rows = m.querySelectorAll('.sm-arow[data-r]'), ok = [...m.querySelectorAll('.modal-foot .btn')].pop();
+    assert.deepStrictEqual([...rows].map((r) => r.querySelector('.sm-cval').textContent), ['sit-db', 'pw-1']);
+    assert.deepStrictEqual([...rows].map((r) => r.querySelector('[data-sw]').hidden), [false, true]);
+    assert.ok(!ok.disabled, 'mọi ô đã điền sẵn'); bam(ok); await ngat(60);
+    assert.deepStrictEqual(post[0].them, [{ secret: 'x/y/api', field: 'DB_HOST', cach: 'moi', gt: post[0].env_b + '-db' }, { secret: 'x/y/api', field: 'DB_PASSWORD', cach: 'chep', gt: '' }]);
+  } finally { window.fetch = f0; }
 });
 
 test('bốn tab còn lại dựng được với dữ liệu của cầu (Compare envs, Config matrix, Push, Files)', async () => {

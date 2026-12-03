@@ -1,6 +1,7 @@
 # FR-215: test của màn Argo CD. make test-man MAN=argo chạy các tệp này cùng nguon/<nguồn>/TESTS mà man/argo/cau nạp.
 # Jig Midnight (FR-192 đến FR-199): trang dựng lại theo prototype; test trang 1.22 (argo_env, argo_log_xoa, argo_sync .test.cjs) đã thay bằng argo_midnight.test.cjs.
 man/argo/tests/argo_midnight.test.cjs
+man/argo/tests/argo_lo.test.cjs
 man/argo/tests/argo_cau_midnight.py
 tests/argo_commit.py
 tests/argo_why.py

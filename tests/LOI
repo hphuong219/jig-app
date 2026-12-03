@@ -6,6 +6,7 @@ tests/pham_vi.py --khong-bat-buoc
 tests/pham_vi.py
 tests/workspace.py
 tests/gop.py
+tests/memo_gop.py
 tests/ket_noi.py
 tests/bo_vai.py  # FR-173, AC-266
 tests/xac_nhan.py  # FR-171, AC-264

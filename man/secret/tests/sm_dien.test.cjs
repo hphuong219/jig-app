@@ -164,7 +164,7 @@ test('Config matrix: ô có phát hiện đã bỏ qua hiện biến, lý do, ng
   assert.match($('[data-fnote]').textContent, /landing-web holds a single value, not a set of fields, so Fill secrets does not list it\./);
 });
 
-test('Fill: thẻ service có số đếm, nhãn của Compare, chip partial; field bí mật che; sửa một ô thì đếm và nút Save đổi chữ', async () => {
+test('Fill: thẻ service có số đếm, nhãn của Compare, chip partial; field bí mật không che (M-SM12); sửa một ô thì đếm và nút Save đổi chữ', async () => {
   const card = $$('.drawer [data-svc]').find((c) => c.getAttribute('aria-label') === 'ai-store');
   assert.match(card.querySelector('.sm-fl-cnt').textContent.replace(/\s+$/, ''), /^13 in file3 need a value3 empty1 read by code, not in file$/);
   const bff = $$('.drawer [data-svc]').find((c) => c.getAttribute('aria-label') === 'bff-master-workshop');
@@ -172,9 +172,7 @@ test('Fill: thẻ service có số đếm, nhãn của Compare, chip partial; fi
   const row = (n) => card.querySelector(`[data-f="${n}"]`);
   assert.match(row('DATABASE_URL').querySelector('[data-ftags]').textContent, /emptycode needs/);
   assert.match(row('JWT_ISSUER').querySelector('[data-ftags]').textContent, /invalid value: not a URL/);
-  assert.ok(row('JWT_PUBLIC_KEY').querySelector('[data-fin]').classList.contains('sm-fl-mask') && row('JWT_PUBLIC_KEY').querySelector('[data-fshow]'));
-  bam(row('JWT_PUBLIC_KEY').querySelector('[data-fshow]'));
-  assert.ok(!row('JWT_PUBLIC_KEY').querySelector('[data-fin]').classList.contains('sm-fl-mask'));
+  assert.ok(!row('JWT_PUBLIC_KEY').querySelector('[data-fin]').classList.contains('sm-fl-mask') && !row('JWT_PUBLIC_KEY').querySelector('[data-fshow]'));
   go(row('JWT_PUBLIC_KEY').querySelector('[data-fin]'), 'short');
   assert.match($('[data-fcount]').textContent, /^JWT_PUBLIC_KEY is 5 bytes\. The code requires at least 32\. Nothing can be saved until it is fixed\.$/);
   assert.ok($('[data-fsave]').disabled);
@@ -244,15 +242,15 @@ test('PREPROD: Save đòi gõ PREPROD, nút danger; đổi env khi có bản nh�
   assert.strictEqual(S.unsavedAll(), 0);
 });
 
-test('Paste JSON: hộp Midnight, xem trước từng key và số byte (không hiện value), Fill N fields điền bản nháp, ghi nhật ký số field', async () => {
+test('Paste JSON: hộp Midnight, xem trước từng key và value (M-SM12), Fill N fields điền bản nháp, ghi nhật ký số field', async () => {
   bam($('[data-fpaste]')); await ngat();
   assert.match(modal().querySelector('h2').textContent, /^Paste JSON or KEY=value into SIT$/);
   assert.strictEqual(nutCuoi().textContent, 'Fill 0 fields'); assert.ok(nutCuoi().disabled);
-  const tx = modal().querySelector('[data-ptxt]'); assert.ok(tx.classList.contains('sm-fl-mask'));
+  const tx = modal().querySelector('[data-ptxt]'); assert.ok(!tx.classList.contains('sm-fl-mask'));
   tx.value = '{"DATABASE_URL":"postgres://sit","SENTRY_DSN":"https://x","REDIS_URL":"v-redis_url"}';
   bam(modal().querySelector('[data-pprev]')); await ngat();
   const t = modal().querySelector('[data-pres]').textContent;
-  assert.match(t, /DATABASE_URL.*fill an empty field.*14 bytes/); assert.ok(!/postgres:\/\/sit/.test(t), 'xem trước không hiện value');
+  assert.match(t, /DATABASE_URL.*fill an empty field.*postgres:\/\/sit/);
   assert.match(t, /2 to fill, 1 skipped\. Only these keys of ai-store can change; every other key stays as it is\./);
   assert.strictEqual(nutCuoi().textContent, 'Fill 2 fields');
   bam(nutCuoi()); await ngat(60);

@@ -22,7 +22,7 @@ from cau import activity, codes, config, export, owner, prod_session, project, r
 
 from nguon.aws import client as aws
 from nguon.jenkins import client as jk
-from man.secret.cau import matrix, tep_tay
+from man.secret.cau import goi_y, matrix, tep_tay
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
 DELETABLE_FILE = re.compile(r"^aws_secrets_[a-z]+\.(backup|truoc|fetch)-\d{4}-\d{2}-\d{2}-\d{4}\.json$")  # chỉ bản do trang này sinh; .truoc- là tên cũ (PRD 3b: .backup-)
 
@@ -236,7 +236,7 @@ def env_new_file(env: str) -> Path | None:
 
 
 def env_count(a: Path, b: Path, env_a: str, env_b: str) -> dict:
-    """So hai env theo từng field. Value đọc để so trong tiến trình này; ra chỉ có tên, loại giá trị và nhận xét, không value, không băm."""
+    """So hai env theo từng field: tên, loại giá trị, nhận xét và value hai bên (M-SM12; PROD cần phiên PROD, goi_y.show). Không băm."""
     shape = {}  # (secret, "a"|"b") -> dạng chuỗi đã tách
     def read(p, side):
         found = {}
@@ -283,7 +283,7 @@ def env_count(a: Path, b: Path, env_a: str, env_b: str) -> dict:
                 h["chuoi"] = text  # Jig chỉ thêm field vào secret dạng object, nên dòng này không có nút thêm
             elif has_a != has_b and f != "(value)":  # cho nút thêm field: chép sang env kia thì value có nhắc env nào khác env đích không, field có phải bí mật không
                 h.update(nhac_chep=env_mentions(x if has_a else y, env_b if has_a else env_a, env_list), bi_mat=bool(is_secret(f) or SECRET_NAME.search(f)))
-            row.append(h)
+            row.append(goi_y.show(h, {"a": (env_a, has_a, x), "b": (env_b, has_b, y)}))
     row.sort(key=lambda h: (min(NUMBERED[k] for k in h["ket"]), h["secret"], h["field"]))
     counter = {k: sum(k in h["ket"] for h in row) for k in NUMBERED}
     now_ts = time.time()
@@ -302,7 +302,12 @@ def sm_compare_env(env_a: str, env_b: str) -> dict:
     missing = [e.upper() for e, p in ((env_a, a), (env_b, b)) if not p]
     if missing:
         return {"loi": f"No secret file for {' and '.join(missing)} on this Mac yet. Fetch it first."}
-    return env_count(a, b, env_a, env_b)
+    res = env_count(a, b, env_a, env_b)
+    if not res.get("loi"):  # A3 (03/12): trang thấy value (M-SM12, M-SM13) → MỘT dòng Activity cho mỗi lần so; chỉ tên env và số field, không value
+        shown = [e.upper() for e, side in ((env_a, "a"), (env_b, "b")) if any("v" + side in h for h in res["hang"])]
+        activity.log_action("compare-env", "ok", env=env_a, doi_tuong=f"{env_a.upper()} vs {env_b.upper()}",
+                            ghi_chu=f"{len(res['hang'])} rows, values shown: {', '.join(shown) or 'none'}")
+    return res
 
 
 def sm_delete(env: str, name: str, confirm_code: str) -> dict:
@@ -501,7 +506,7 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
 
 
 def sm_fields(env: str) -> dict:
-    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, trang che field secret, không ghi nhật ký."""
+    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, không ghi nhật ký."""
     if env not in config.SM_ENV:
         return {"loi": "Invalid environment."}
     file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
@@ -569,7 +574,7 @@ def write_current_file(env: str, items: list) -> Path:
 
 
 def sm_add_missing(d: dict, confirm_code: str) -> dict:
-    """Thêm vào env đích các field env kia có mà đích chưa có. Chép value thì đọc thẳng từ tệp nguồn trong tiến trình này, value không đi qua trang.
+    """Thêm vào env đích các field env kia có mà đích chưa có. Chép value thì đọc thẳng từ tệp nguồn; value sửa trên trang giữ kiểu của nguồn.
     Chỉ thêm field mới vào secret đã có ở cả hai env; không ghi đè field đang có, không tạo secret mới, không gửi lên AWS."""
     env_a, env_b, target, items = str(d.get("env_a")), str(d.get("env_b")), str(d.get("dich")), d.get("them")
     if env_a not in config.SM_ENV or env_b not in config.SM_ENV or env_a == env_b or target not in (env_a, env_b) or not isinstance(items, list) or not 0 < len(items) <= 300:
@@ -585,8 +590,8 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
     for x in items:
         if not isinstance(x, dict) or not FIELD_NAME.match(str(x.get("field") or "")) or x.get("cach") not in ("chep", "moi") or not isinstance(x.get("gt", ""), str) or len(x.get("gt", "")) > 8192:
             return {"loi": "Invalid request."}
-        if x["cach"] == "chep" and (is_secret(x["field"]) or SECRET_NAME.search(x["field"])):  # PRD 3b: field bí mật không bao giờ chép giữa env
-            return {"loi": f"{x['field']} is a secret: secret values are never copied between environments. Set a new value.", "giu": True}
+        if x["cach"] == "chep" and (is_secret(x["field"]) or SECRET_NAME.search(x["field"])) and (refuse := prod_session.gate(source)):  # M-SM13: field bí mật chép được; từ PROD thì cần phiên PROD
+            return {**refuse, "giu": True}
         if x["cach"] == "moi" and not x.get("gt", "").strip():
             return {"loi": f"Type a value for {x['field']} or copy it from {source.upper()}.", "giu": True}
         item.append((str(x.get("secret") or ""), x["field"], x["cach"], x.get("gt", "")))
@@ -612,7 +617,7 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
             if f in example[s]["secret_value"]:
                 return {"loi": f"{s}: {f} is already in {target.upper()}. Compare again.", "giu": True}
         for s, f, mode, vals in item:
-            example[s]["secret_value"][f] = src_values[s][f] if mode == "chep" else vals
+            example[s]["secret_value"][f] = src_values[s][f] if mode == "chep" else goi_y.same_kind(vals, src_values[s][f])
         old = write_current_file(target, dd)
         matrix.note_saved(target, {s: [f for s2, f, _, _ in item if s2 == s] for s, _, _, _ in item})
         copy = sum(c == "chep" for _, _, c, _ in item)

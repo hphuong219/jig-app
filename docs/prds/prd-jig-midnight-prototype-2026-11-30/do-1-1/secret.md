@@ -1,8 +1,8 @@
 # Đo 1:1 màn `secret`
 
-- Đo lúc: 2026-12-01 10:15 +07 trên Mac, webkit 27.2 (Playwright 1.65.1), cầu thử và đồ giả trên loopback (tests/proto/do_1_1.sh).
-- Mã đo: 4e0a74f + thay đổi chưa commit.
-- Lệnh đo lại (từ .203): `make do-1-1-mac MAN=secret TRANG_THAI=tat-ca`, mất 1944 giây.
+- Đo lúc: 2026-12-02 16:18 +07 trên Mac, webkit 27.2 (Playwright 1.65.1), cầu thử và đồ giả trên loopback (tests/proto/do_1_1.sh).
+- Mã đo: c673f6a7 + thay đổi chưa commit.
+- Lệnh đo lại (từ .203): `make do-1-1-mac MAN=secret TRANG_THAI=tat-ca`, mất 314 giây.
 - Trạng thái đo: 21 (mặc định, cmp-bar, cmp, expired, fetch, files, flat, hold, keys-miss, keys-none, keys-ok, matrix-cell, matrix, menu, none, ok, push-lock, push, search, signin-open, signin-wait).
 - JSON thô trên .203: `cfm-devops-console/build/do-1-1/secret/` (không commit). Ảnh trên Mac: `/Users/phuong/jig-midnight-1-1/anh/secret/proto-vs-app_jig_secret-<trạng thái>[-1180x760]-{proto,app}.png`.
 - Prototype: mã băm khớp Phụ lục A của PRD.
@@ -11,28 +11,28 @@
 
 | Trạng thái | 1440×900 | 1180×760 | Miễn trừ §9 đã trừ | Ghi chú |
 |---|---|---|---|---|
-| mặc định | 0 | 0 | M-K1 ×6 | — |
+| mặc định | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | cmp-bar | 0 | 0 | M-K1 ×6 | — |
 | cmp | 0 | 0 | M-K1 ×6 | — |
 | expired | 0 | 0 | M-K1 ×6, M-SM6 ×2 | — |
-| fetch | 0 | 0 | M-K1 ×6 | — |
-| files | 0 | 0 | M-K1 ×6 | — |
-| flat | 0 | 0 | M-K1 ×6 | — |
-| hold | 0 | 0 | M-K1 ×6 | — |
-| keys-miss | 0 | 0 | M-K1 ×6 | — |
-| keys-none | 0 | 0 | M-K1 ×6 | — |
-| keys-ok | 0 | 0 | M-K1 ×6 | — |
-| matrix-cell | 0 | 0 | M-K1 ×6 | — |
-| matrix | 0 | 0 | M-K1 ×6 | — |
-| menu | 0 | 0 | M-K1 ×6 | — |
+| fetch | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| files | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| flat | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| hold | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-miss | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-none | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| keys-ok | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
+| matrix-cell | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| matrix | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
+| menu | 0 | 0 | M-K1 ×6, M-SM15 ×10 | — |
 | none | 0 | 0 | M-K1 ×6, M-SM6 ×2 | — |
-| ok | 0 | 0 | M-K1 ×6 | — |
+| ok | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | push-lock | 0 | 0 | M-K1 ×6 | — |
 | push | 0 | 0 | M-K1 ×6 | — |
-| search | 0 | 0 | M-K1 ×6 | — |
+| search | 0 | 0 | M-K1 ×6, M-SM15 ×14 | — |
 | signin-open | 0 | 0 | M-K1 ×6 | — |
 | signin-wait | 0 | 0 | M-K1 ×6 | — |
-| **Tổng** | **0** | **0** | M-K1 ×126, M-SM6 ×4 | |
+| **Tổng** | **0** | **0** | M-K1 ×126, M-SM15 ×166, M-SM6 ×4 | |
 
 ## Chi tiết lệch ngoài §9
 

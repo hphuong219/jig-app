@@ -24,7 +24,9 @@ SPEC = re.compile(r"^[A-Za-z0-9][\w./-]*(:[A-Za-z0-9][\w.+/-]*)?$")
 
 
 PARAM = re.compile(r"^[A-Z][A-Z0-9_]*=[\w.:/+-]*$")
-PARAM_ORDER = {"IMAGE_TAG", "RC_TAG", "GIT_TAG", "SHORT_COMMIT"}  # job còn APP_REPO_URL, GIT_CREDENTIALS_ID… không được đổi từ trang
+PARAM_SEQ = ("IMAGE_TAG", "RC_TAG", "GIT_TAG", "SHORT_COMMIT")  # thứ tự hiện trong hộp Rebuild (FR-224)
+PARAM_ORDER = set(PARAM_SEQ)  # job còn APP_REPO_URL, GIT_CREDENTIALS_ID… không được đổi từ trang
+GATE_KEYS = {"RC_TAG", "IMAGE_TAG"}  # Rebuild ở env có gate: chỉ tag phải là giá trị gate đã kiểm; GIT_TAG, SHORT_COMMIT giữ của build gốc
 
 
 JOB_DIR = config.CODE_FILE.parent / "viec"
@@ -125,7 +127,8 @@ def view_build(url: str) -> dict:
     return k
 
 
-def build_plan(env: str, line: list[str], param_swap: list[str]) -> dict:
+def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str] | None = None) -> dict:
+    """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger)."""
     if env not in config.ENV_ORDER:
         return {"loi": f"Environment {env} is not allowed here."}
     specs = [s.strip() for s in line if s.strip()]
@@ -153,14 +156,15 @@ def build_plan(env: str, line: list[str], param_swap: list[str]) -> dict:
     for name, root in item:
         params = param_swap or root
         checked = {p.split("=", 1)[1] for p in root}
-        is_value = [p for p in param_swap if env not in du_an.NOT_APPROVABLE and p.split("=", 1)[1] not in checked]
+        is_value = [p for p in param_swap if env not in du_an.NOT_APPROVABLE and p.split("=", 1)[1] not in checked
+                    and (gated is None or (p.split("=", 1)[0] in gated and p.split("=", 1)[1]))]
         if is_value:
             return {"chan": True, "log": log, "ly_do": f"{name}: {', '.join(is_value)} is not a value the gate checked. Params can change the name, not the tag."}
         rc, out = runner.run("trigger", env, name, *params)
         log += "\n" + out
         if rc != 0:
             return {"chan": True, "log": log, "ly_do": f"{name}: the job rejected these params. See the actual param list above."}
-        target = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in params if p.startswith(k + "=")), "")
+        target = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in params if p.startswith(k + "=") and p.split("=", 1)[1]), "")
         _, status = runner.run("state", env, name, *([target] if target else []))
         log += status
         duplicate = bool(target) and status.split(" ", 1)[0] == "SUCCESS"
@@ -399,8 +403,35 @@ def replay_begin(code: str, kind: str) -> dict:
     return {"env": plan["env"], "kieu": kind, "ket_qua": out}
 
 
+def original_params(url: str) -> dict:
+    """FR-224 (AC-343): parameter của build gốc, lọc theo PARAM_ORDER, thứ tự PARAM_SEQ. {"params": ["K=V"…], "khac": [tên param khác của job],
+    "giong": gửi lại đúng y build gốc} hay {"loi"}. Giá trị không qua PARAM (khoảng trắng…) thì không gửi lại được: báo lỗi, không đoán."""
+    from nguon.jenkins import wf
+    r = wf.build_params(url)
+    if r.get("loi") or not isinstance(r.get("params"), list):
+        return {"loi": "Jig could not read the parameters of this build. " + str(r.get("loi") or "") + " Nothing was sent.", "kieu": r.get("kieu") or ""}
+    seen = {str(n): str(v) for n, v in r["params"]}
+    params = [f"{k}={seen[k]}" for k in PARAM_SEQ if k in seen]
+    bad = [p for p in params if not PARAM.match(p)]
+    if bad:
+        return {"loi": "This build has parameters Jig cannot send again: " + ", ".join(bad) + ". Rebuild it in Jenkins. Nothing was sent."}
+    other = [n for n in seen if n not in PARAM_ORDER]
+    return {"params": params, "khac": other, "giong": not other}
+
+
+def rebuild_view(url: str) -> dict:
+    """GET /jenkins/rebuild/tham-so: hộp xác nhận Rebuild liệt kê param sẽ gửi (chỉ đọc)."""
+    from man.jenkins.cau import bang
+    owned = bang.owner_of(url)
+    if not owned:
+        return {"loi": "Only builds of the current project can be rebuilt."}
+    r = original_params(url)
+    return r if r.get("loi") else {**r, "env": owned[0], "repo": owned[1]}
+
+
 def rebuild(url: str, d: dict) -> dict:
-    """FR-184: Rebuild một build hỏng hay bị Rejected, như kế hoạch Trigger cùng tag của 1.22 (SIT: HEAD main, không gate, M-J4).
+    """FR-184, FR-224: Rebuild một build hỏng hay bị Rejected với ĐÚNG parameter của build gốc (PARAM_ORDER, đọc lại ở server, không tin trang).
+    d["params"] (tuỳ chọn, AC-344): ["K=V"…] thay param gốc, cùng luật build_plan; env có gate vẫn chặn RC_TAG/IMAGE_TAG chưa qua gate (SIT: HEAD main, M-J4).
     Env chỉ biết sau khi tra URL nên hàm tự gọi chốt gõ env (PREPROD, PROD) và chốt phiên PROD; mã đã kiểm ở server."""
     from cau import confirm, prod_session
     from man.jenkins.cau import bang
@@ -420,7 +451,12 @@ def rebuild(url: str, d: dict) -> dict:
         return {"loi": f"{repo} on {env} has a newer build #{b.get('so')}. Refresh, then rebuild from its row. Nothing was sent."}
     ref = (b.get("sha") if env == "PT" else (b.get("rc") or b.get("sha"))) or ""
     spec = repo if env in du_an.NOT_APPROVABLE or not ref else f"{repo}:{ref}"
-    p = build_plan(env, [spec], [])
+    orig = original_params(url)
+    if orig.get("loi"):
+        return orig
+    given = d.get("params")
+    params = [str(x) for x in given] if isinstance(given, list) else orig["params"]
+    p = build_plan(env, [spec], params, GATE_KEYS)
     if p.get("loi") or p.get("chan"):
         return {"loi": p.get("loi") or p.get("ly_do") or "Gate not passed.", "log": p.get("log") or ""}
     k = begin(p["ma"], env, str(d.get("ma_xn") or ""))

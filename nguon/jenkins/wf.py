@@ -5,7 +5,7 @@ Mọi lời gọi Jenkins đi qua tiến trình con nguon/jenkins/wf_cfm.py (tok
 đang chạy hay có số mới). Danh sách stage của job (để vẽ bước chưa tới là todo) nhớ theo job từ build đã xong gần nhất.
 
 Hàm công khai: run(lệnh, …, stdin, limit), details(items, new), stage_names(job_url), remember_names(url, stages), job_of(url),
-replay_view(url), replay_run(url, script), find_replay(url, start), log_from(url, start)."""
+replay_view(url), replay_run(url, script), find_replay(url, start), log_from(url, start), build_params(url)."""
 
 from __future__ import annotations
 
@@ -142,6 +142,13 @@ def log_from(url: str, start: int) -> dict:
     rc, text = run("log-tu", url, str(max(-1, int(start or 0))), limit=30)
     d = _json_tail(rc, text)
     return d if isinstance(d, dict) else runner.classify(rc, text)
+
+
+def build_params(url: str) -> dict:
+    """Parameter của build (chỉ đọc, FR-224): {"so", "params": [[tên, giá trị], …]} hay {"loi"}."""
+    rc, text = run("tham-so", url, limit=30)
+    d = _json_tail(rc, text)
+    return d if isinstance(d, dict) and isinstance(d.get("params"), list) else runner.classify(rc, text)
 
 
 @owner.on_change

@@ -113,7 +113,8 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
     delete_plans[code] = {"app": app, "repo": repo, "env": env, "viec": kind, "secret": chosen, "pods": pods, "tat_ca": live, "rs": rs, "luc": now}
     s = info.get(chosen) if chosen else None
     return {"ma": code, "env": env, "app": app, "repo": repo, "viec": kind, "secret": {f: s.get(f, "") for f in ("ten", "ns", "es", "aws")} if s else None, "pods": pods,
-            "rs": rs, "so_pod": len(live), "canh": warn, "co_ma": True, "day_luc": w.get("day_luc")}  # co_ma: Argo không hỏi mã (Q-M2), trang 1.22 cũ đọc trường này
+            "rs": rs, "so_pod": len(live), "canh": warn, "co_ma": True, "day_luc": w.get("day_luc"),  # co_ma: Argo không hỏi mã (Q-M2), trang 1.22 cũ đọc trường này
+            "han": PLAN_TTL}  # AC-325 (FR-217): thời hạn kế hoạch (giây), trang mở lại kế hoạch giữa lô trước khi hết hạn
 
 
 def run(code: str, confirm_text: str, confirm_code: str) -> dict:

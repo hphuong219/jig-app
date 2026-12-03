@@ -13,9 +13,41 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - `build-app.sh --fork`: dựng jig-fork.app để nghiệm thu song song, dữ liệu và mục Keychain riêng.
 
 ### Đổi
+- Secrets: value hiện thẳng ở Keys, Fill secrets, Paste JSON, Set value và Compare envs, không còn Hold to reveal hay Show. PROD vẫn cần Sign in to PROD.
+- Secrets: danh sách chỉ ghi tên repo, nút copy chép đường dẫn đầy đủ. Thanh env chỉ có env mà AWS profile đang chọn có secret, chọn sẵn env đầu.
+- Compare envs › Add missing fields: hộp rộng, thấy đủ key và value. Value đích điền sẵn, tên env nguồn đổi sang env đích, kể cả field bí mật.
 - Find dò job theo quy ước đường trước, đọc cả Jenkins PROD, chạy song song với Code check; bỏ bước Argo vì tab Argo tự đọc.
 - Code check chạy nền: chỉ đợi GitLab và Jenkins là lưu được workspace. Quét hỏng hay chưa xong thì Compare with code tự quét lại rồi so.
 - Trigger UAT, PREPROD, PROD không còn tự approve: leader có tài khoản Jenkins duyệt. PT, QA, STAGING giữ như cũ.
+- Setup › Connections: gõ token thẳng vào ô trên thẻ rồi bấm **Test and save**. Thử được mới lưu, hỏng thì giữ token cũ.
+
+### Sửa
+- Sign in to Argo: macOS chặn Jig đọc dữ liệu của Chrome thì Jig báo ngay và mở System Settings để cấp quyền, thay vì chờ 5 phút rồi báo chưa thấy đăng nhập.
+
+## [2.0.3] - 2026-12-02
+
+### Đổi
+- Git mở nhanh hơn: vẽ danh sách Open trước, dùng bản đệm cũ rồi làm mới nền, gộp các lượt đọc trùng, chi tiết MR có đệm, Merged/Closed đọc qua GraphQL.
+- Jenkins Rebuild giữ parameter của build gốc và cho sửa ngay trong hộp.
+- Secrets: hộp Add missing fields hiện thẳng giá trị nguồn để sửa tay.
+
+### Sửa
+- Secrets: bấm hàng đầu tiên của hộp Add missing fields không ăn.
+
+## [2.0.2] - 2026-12-02
+
+### Thêm
+- Argo chọn nhiều app và chạy theo lô (Sync, Restart pods, Reload secrets); Hard refresh từng app.
+- Secrets lọc theo một env, áp cho Secrets, Matrix và Files.
+- SSH Ports đủ thông tin; số cổng chuyển tiếp hiện trên tab.
+
+### Đổi
+- Jenkins ô tag lấy tag GitLab mới nhất, có mục gõ tay ref khác.
+- Setup › Workspaces luôn có hàng PROD ở AWS environment per env.
+- Hold to reveal luôn có phản hồi khi đọc secret lỗi.
+
+### Sửa
+- Terminal SSH đúng cỡ ngay khi mở.
 
 ## [2.0.1] - 2026-12-01
 
@@ -27,5 +59,7 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Thêm
 - Giao diện Midnight. Phát hành cùng commit với 2.0.1, không có tag riêng.
 
-[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.0.3...HEAD
+[2.0.3]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.3
+[2.0.2]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/hphuong219/jig-app/releases/tag/v2.0.1

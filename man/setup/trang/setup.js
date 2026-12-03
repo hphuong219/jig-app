@@ -53,6 +53,7 @@ let M = null, root = null, tab = 'general', W = null, CTX = null, loadErr = '';
 const S = { saved: {}, draft: {} };
 const EPT = {}; // kết quả Test của từng ô endpoint
 const busy = {}; // đơn vị kết nối đang Test
+const typed = {}; // ô token đang gõ, theo đơn vị: {t, user, err}. Chỉ trong bộ nhớ của trang, không vào HTML; lưu được thì bỏ (M-ST16)
 let toolBusy = false, verTry = 0, poll = 0, argoWait = 0, argoVia = 'cau'; // argoVia: lối vừa bấm (app mở tab Chrome hay cầu mở trình duyệt), cho câu chờ trước khi app báo cầu (AC-127)
 const val = (k) => (k in S.draft ? S.draft[k] : S.saved[k]);
 const dirtyKeys = (t) => Object.keys(S.draft).filter((k) => k.startsWith(t + '.') && S.draft[k] !== S.saved[k]);
@@ -65,13 +66,18 @@ function wsNow() {
   const envs = envSort(ps.flatMap((p) => p.envs || []).map((e) => String(e).toUpperCase()));
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
-const hasProd = () => W.envs.includes('PROD');
-const awsGuess = (e, projects = W.projects) => { const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
-const awsOf = (e) => { const m = (M.aws_env || {})[W.id] || {}; return e in m ? m[e] : awsGuess(e); };
+// AC-334 (FR-219): PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD (cùng luật _has_prod của Secrets, man/secret/cau/midnight.py).
+// Env không Project nào khai thì không đoán profile theo tag (tài khoản PROD thường không mang tag, như aeh-prod-saas của ClassForMe).
+const awsMap = () => (M.aws_env || {})[W.id] || {};
+const hasProd = () => W.envs.includes('PROD') || !!awsMap().PROD;
+const mapEnvs = () => (hasProd() && !W.envs.includes('PROD') ? [...W.envs, 'PROD'] : W.envs);
+const declares = (projects, e) => projects.some((p) => (p.envs || []).some((x) => String(x).toUpperCase() === e));
+const awsGuess = (e, projects = W.projects) => { if (!declares(projects, e)) return ''; const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
+const awsOf = (e) => { const m = awsMap(); return e in m ? m[e] : awsGuess(e); };
 function savedFrom() {
   const s = { 'general.name': M.ten, 'general.org': M.to_chuc, 'general.ep.preprod': M.preprod };
   for (const [k, a] of Object.entries(M.addr)) s[k] = a.url;
-  for (const e of W.envs) s[`workspaces.${W.id}.${e}`] = awsOf(e);
+  for (const e of mapEnvs()) s[`workspaces.${W.id}.${e}`] = awsOf(e);
   for (const t of RAIL) s['tools.rail.' + t] = !M.rail_an.includes(t);
   s['security.idle'] = !!M.idle.on; s['security.idleMin'] = String(M.idle.min); s['security.remember'] = String(M.code.remember);
   s['sharing.on'] = !!M.xuat.bat; for (const p of M.du_an_ds) s['sharing.p.' + p.ma] = M.xuat.du_an.includes(p.ma);
@@ -365,6 +371,12 @@ const hasReset = () => { try { return !!W_.webkit.messageHandlers.datLaiMa; } ca
 // Trạng thái hiển thị của một đơn vị (prototype S:273)
 const stOf = (t, url, b) => (b ? ['run', 'Testing…'] : !url ? ['', 'Not set'] : t.ok ? ['ok', 'Connected'] : t.ok === null || t.ok === undefined ? ['', 'Not set up'] : ['err', 'Needs attention']);
 const lastText = (t) => (t.last == null ? '' : t.last < 1 ? 'Checked just now' : `Checked ${JIG.ago(t.last)}`);
+// Ô token gõ thẳng trên thẻ (M-ST16). Test and save: cầu thử token trước, được mới lưu. Chữ đang gõ nằm ở `typed`, WIRE.connections điền lại sau mỗi lần vẽ.
+const unitName = (c, k) => (k ? `${c.name} ${PART[k]}` : c.name);
+function tokenBox(c, k, t, url, lock = '', extra = '') {
+  const key = k ? `${c.id}:${k}` : c.id, off = lock || busy[key] ? 'disabled' : '', name = esc(unitName(c, k));
+  return `${c.user ? `<div class="st-uid"><label>${jkLink(url, '/me/api/json?pretty=true', 'User ID')}</label><input class="input" data-uid ${off} autocomplete="off" spellcheck="false" aria-label="${name} User ID"></div>` : ''}<div class="st-token"><label>${c.id === 'jenkins' ? jkLink(url, '/me/configure', c.tokenLabel) : c.tokenLabel}${k === 'prod' ? ' (PROD, kept apart)' : ''}</label><div class="st-token-row"><input class="input mono" type="password" data-t ${off} placeholder="${t.token ? 'Saved. Paste a new one to replace it' : 'Paste token'}" autocomplete="off" spellcheck="false" aria-label="${name} ${c.tokenLabel}"><span data-tipw ${lock ? `data-tip="${lock}"` : ''}><button class="btn sm" data-token-save disabled>Test and save</button></span>${extra}</div>${c.id === 'gitlab' ? `<small>${glHint()}</small>` : ''}<div data-terr role="status"></div></div>`;
+}
 // Thẻ Jenkins / Argo CD: hai phần NON-PROD và PROD, địa chỉ lấy từ General
 function splitCard(c, i) {
   const all = ['np', 'prod'].map((k) => ({ k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`] })), worst = all.some((u) => u.t.ok === false && u.url) ? 'err' : all.every((u) => u.t.ok && u.url) ? 'ok' : 'idle';
@@ -376,9 +388,10 @@ function splitCard(c, i) {
           ${!url ? `<div class="st-part-empty"><span>${icon('info')}No ${PART[k]} address for ${c.name} yet.</span><button class="btn sm" data-goto-ep="${c.id}.${k}">Set in General ${icon('right')}</button></div>` : `
           <a class="st-small mono st-part-url" href="${esc(url)}" target="_blank" rel="noopener" data-open title="${esc(url)}">${esc(url.replace(/^https?:\/\//, ''))} ${icon('external')}</a>
           ${t.err && !t.ok && !b ? `<div class="callout err st-small">${icon('alert')}<span>${esc(t.err)}</span></div>` : ''}
+          ${(argoNp || argoPr) && t.bao && !t.dang ? `<div class="callout err st-small" data-argo-bao>${icon('alert')}<span>${esc(t.bao)}</span></div>` : ''}
           ${t.who || t.exp ? `<dl class="st-conn-meta">${t.who ? `<dt>Signed in as</dt><dd>${esc(t.who)}</dd>` : ''}${t.exp ? `<dt>Expires</dt><dd>${esc(t.exp)}</dd>` : ''}</dl>` : ''}
-          <div class="st-token"><label>${c.tokenLabel}${k === 'prod' ? ' (PROD, kept apart)' : ''}</label><div class="st-token-row"><input class="input mono" value="${t.token ? '••••••••••••••••' : ''}" placeholder="Not set" readonly spellcheck="false" autocomplete="off" aria-label="${c.name} ${PART[k]} ${c.tokenLabel}"><button class="btn sm" data-token-edit ${argoSess ? 'disabled data-tip="Argo PROD signs in with the PROD session"' : ''}>${t.token && !t.session ? 'Replace' : 'Add token'}</button>${argoNp ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : ''}${argoPr ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso-prod>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : '' /* FR-211, D-18: Argo PROD bền trong Keychain, Sign in to Argo bằng trình duyệt như NON-PROD (M-ST4) */}${argoSess && !off && !t.ok ? `<button class="btn sm" data-argo-prod>${icon('signin')}Sign in to Argo</button>` : '' /* FR-211, M-ST4: Argo PROD của 1.22 đăng nhập trong phiên PROD (chưa có ARGO_PROD_TOKEN, Q-M10): nút đưa tới Security › Sign in to PROD… */}${'' /* D-68 (PRD FR-211 «cạnh ô dán token», M-ST4): Sign in to Argo nằm trong hàng token, sau Replace/Add token */}</div></div>
-          <div class="st-part-foot"><span data-tipw ${t.token && !argoSess ? '' : `data-tip="${argoSess ? 'Argo PROD signs in with the PROD session' : 'Add a token first'}"`}><button class="btn sm ${t.ok === false ? 'primary' : ''}" data-test ${t.token && !argoSess ? '' : 'disabled'}>${icon('activity')}Test connection</button></span>${t.token && !t.session ? `<button class="btn sm ghost" data-forget>${icon('trash')}Forget</button>` : ''}<span class="grow"></span><span class="faint st-small">${argoNp && (t.dang || argoWait > Date.now()) ? esc((t.nhac ? t.nhac + ' ' : '') + (AG_CHO[t.dang ? (t.kieu === 'app' ? t.cach : 'cau') : argoVia] || AG_CHO.chrome)) : argoPr && t.dang ? AG_CHO.cau : (argoNp || argoPr) && t.bao ? esc(t.bao) : esc(lastText(t))}</span></div>`}
+          ${tokenBox(c, k, t, url, argoSess ? 'Argo PROD signs in with the PROD session' : '', `${argoNp ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : ''}${argoPr ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso-prod>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : '' /* FR-211, D-18: Argo PROD bền trong Keychain, Sign in to Argo bằng trình duyệt như NON-PROD (M-ST4) */}${argoSess && !off && !t.ok ? `<button class="btn sm" data-argo-prod>${icon('signin')}Sign in to Argo</button>` : '' /* FR-211, M-ST4: Argo PROD của 1.22 đăng nhập trong phiên PROD (chưa có ARGO_PROD_TOKEN, Q-M10): nút đưa tới Security › Sign in to PROD… */}${'' /* D-68 (PRD FR-211 «cạnh ô dán token», M-ST4): Sign in to Argo nằm trong hàng token, sau Test and save */}`)}
+          <div class="st-part-foot"><span data-tipw ${t.token && !argoSess ? '' : `data-tip="${argoSess ? 'Argo PROD signs in with the PROD session' : 'Add a token first'}"`}><button class="btn sm ${t.ok === false ? 'primary' : ''}" data-test ${t.token && !argoSess ? '' : 'disabled'}>${icon('activity')}Test connection</button></span>${t.token && !t.session ? `<button class="btn sm ghost" data-forget>${icon('trash')}Forget</button>` : ''}<span class="grow"></span><span class="faint st-small">${argoNp && (t.dang || argoWait > Date.now()) ? esc((t.nhac ? t.nhac + ' ' : '') + (AG_CHO[t.dang ? (t.kieu === 'app' ? t.cach : 'cau') : argoVia] || AG_CHO.chrome)) : argoPr && t.dang ? AG_CHO.cau : esc(lastText(t))}</span></div>`}
         </section>`;
       }).join('')}</div>`;
 }
@@ -395,7 +408,7 @@ function connCard(c, i) {
       <div class="st-conn-head"><span class="st-conn-logo">${brand(c.b, 26)}</span><div class="grow"><h3>${c.name}</h3><a class="st-small mono" href="${esc(url)}" target="_blank" rel="noopener" data-open>${esc(url.replace(/^https?:\/\//, ''))} ${icon('external')}</a></div><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
       ${err && !t.ok && !b ? `<div class="callout err st-small">${icon('alert')}<span>${esc(err)}</span></div>` : ''}
       <dl class="st-conn-meta">${t.who ? `<dt>Signed in as</dt><dd>${esc(t.who)}</dd>` : ''}${t.scope ? `<dt>Scopes</dt><dd class="mono">${esc(t.scope)}</dd>` : ''}${t.exp ? `<dt>${c.sso ? 'Session' : 'Expires'}</dt><dd>${esc(t.exp)}</dd>` : ''}${c.sso ? `<dt>Profiles</dt><dd>${envProfiles()} env profile${envProfiles() === 1 ? '' : 's'}</dd>` : ''}</dl>
-      ${c.sso ? '' : `<div class="st-token"><label>${c.tokenLabel}</label><div class="st-token-row"><input class="input mono" value="${t.token ? '••••••••••••••••' : ''}" placeholder="Not set" readonly data-token spellcheck="false" autocomplete="off"><button class="btn sm" data-token-edit>${t.token ? 'Replace' : 'Add token'}</button></div></div>`}
+      ${c.sso ? '' : tokenBox(c, '', t, url)}
       <div class="st-conn-foot">${c.sso ? `${awsBtn}<span data-tipw ${t.tools ? '' : 'data-tip="Install AWS tools first"'}><button class="btn sm" data-test ${t.tools ? '' : 'disabled'}>${icon('activity')}Test connection</button></span><button class="btn sm ghost" data-profiles>Profiles…</button>` : `<span data-tipw ${t.token ? '' : 'data-tip="Add a token first"'}><button class="btn sm ${t.ok === false ? 'primary' : ''}" data-test ${t.token ? '' : 'disabled'}>${icon('activity')}Test connection</button></span>${t.token ? `<button class="btn sm ghost" data-forget>${icon('trash')}Forget</button>` : ''}`}<span class="grow"></span><span class="faint st-small" data-last>${esc(c.sso ? (t.ok ? '' : t.chu || '') : lastText(t))}</span></div></div>`;
 }
 
@@ -481,30 +494,34 @@ const WIRE = {
         JIG.toast(r.ok ? `${esc(u.name)}: connected` : `${esc(u.name)}: ${esc(r.loi || 'not connected')}`, r.ok ? 'ok' : 'err');
       };
       el.querySelector('[data-test]')?.addEventListener('click', test);
-      el.querySelector('[data-token-edit]')?.addEventListener('click', async () => {
-        const prod = u.k === 'prod', t = u.t;
-        let user = '';
-        const v = await JIG.modal({
-          title: `${brand(c.b, 20)} ${t.token ? 'Replace' : 'Add'} ${esc(u.name)} token`, width: 520, danger: prod,
-          body: `${prod ? `<div class="callout err st-small" style="margin-bottom:12px">${icon('alert')}<span>This token is for <b>PROD</b> (${esc(u.url || '')}). Jig keeps it apart from NON-PROD tokens.</span></div>` : ''}${c.user ? `<div class="st-field"><label>${jkLink(u.url, '/me/api/json?pretty=true', 'User ID')}</label><input class="input" data-uid value="${esc(t.who || '')}" autocomplete="off" spellcheck="false"></div>` : ''}<div class="st-field" style="margin-top:12px"><label>${c.id === 'jenkins' ? jkLink(u.url, '/me/configure', c.tokenLabel) : c.tokenLabel}</label><div class="st-reveal"><input class="input mono" type="password" data-t placeholder="Paste token" autocomplete="off" spellcheck="false"><button class="btn icon ghost" data-eye aria-label="Show token">${icon('eye')}</button></div><small>${c.id === 'gitlab' ? glHint() : 'Saved to the macOS Keychain. Never written to disk.'}</small></div><div data-terr></div>`,
-          actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Save and test', kind: prod ? 'danger' : 'primary', value: 1 }],
-          onMount(m) {
-            const ti = m.querySelector('[data-t]'), ui = m.querySelector('[data-uid]'), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(); ok.disabled = true; setTimeout(() => ti.focus(), 40);
-            const chk = () => { user = ui ? ui.value.trim() : ''; ok.disabled = ti.value.trim().length < 12 || (ui && !user); m.querySelector('[data-terr]').innerHTML = ti.value && ti.value.trim().length < 12 ? '<p class="st-small" style="color:var(--err-ink);margin:6px 0 0">This does not look like a token. Check for missing characters.</p>' : ''; };
-            ti.oninput = chk; if (ui) ui.oninput = chk;
-            m.querySelector('[data-eye]').onclick = () => { ti.type = ti.type === 'password' ? 'text' : 'password'; };
-            ok.addEventListener('click', () => { u.value = ti.value; }, true);
-          },
-        });
-        if (!v) return;
-        const value = u.value; u.value = '';
-        busy[u.key] = true; redrawConns();
-        const r = await JIG.post('/setup/ket-noi/token', { u: u.k ? u.key : c.id, gia_tri: value, user });
-        delete busy[u.key]; take(r.m); redrawConns();
-        root.querySelector(u.sel)?.classList.add(r.loi ? 'st-shake' : 'st-pulse-ok');
-        JIG.toast(r.loi ? `${esc(u.name)}: ${esc(r.loi)}` : `${esc(u.name)}: connected`, r.loi ? 'err' : 'ok');
-        if (!r.loi) reloadTools(['ct', 'jk', 'gt', 'ar', 'sm']);
-      });
+      const ti = el.querySelector('[data-t]');
+      if (ti && !ti.disabled) {
+        const ui = el.querySelector('[data-uid]'), go = el.querySelector('[data-token-save]'), te = el.querySelector('[data-terr]'), d = typed[u.key] || {};
+        ti.value = d.t || ''; if (ui) ui.value = d.user ?? (u.t.who || '');
+        const chk = () => {
+          const v = ti.value.trim(), why = !v ? 'Paste a token first' : v.length < 12 ? 'This does not look like a token. Check for missing characters.' : ui && !ui.value.trim() ? 'Enter your Jenkins user ID' : '';
+          go.disabled = !!why; go.classList.toggle(u.k === 'prod' ? 'danger' : 'primary', !why); if (why) go.parentNode.setAttribute('data-tip', why); else go.parentNode.removeAttribute('data-tip');
+          const e = (typed[u.key] || {}).err || (v && why) || '';
+          te.innerHTML = e ? `<div class="callout err st-small">${icon('alert')}<span>${esc(e)}</span></div>` : '';
+        };
+        const keep = () => { typed[u.key] = { t: ti.value, user: ui ? ui.value : undefined }; chk(); };
+        ti.oninput = keep; if (ui) ui.oninput = keep;
+        const save = async () => {
+          if (go.disabled) return;
+          const body = { u: u.k ? u.key : c.id, gia_tri: ti.value, user: ui ? ui.value.trim() : '' };
+          keep(); busy[u.key] = true; redrawConns();
+          const r = await JIG.post('/setup/ket-noi/token', body);
+          delete busy[u.key];
+          if (!r.loi) delete typed[u.key]; else if (typed[u.key]) typed[u.key].err = `${r.loi} The token was not saved.`;
+          take(r.m); redrawConns();
+          root.querySelector(u.sel)?.classList.add(r.loi ? 'st-shake' : 'st-pulse-ok');
+          JIG.toast(r.loi ? `${esc(u.name)}: ${esc(r.loi)}` : `${esc(u.name)}: connected`, r.loi ? 'err' : 'ok');
+          if (!r.loi) reloadTools(['ct', 'jk', 'gt', 'ar', 'sm']);
+        };
+        go.onclick = save;
+        [ti, ui].forEach((x) => { if (x) x.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(); } }; });
+        chk();
+      }
       el.querySelector('[data-forget]')?.addEventListener('click', async () => {
         if (!await JIG.confirm({ title: `Forget ${esc(u.name)} token?`, body: `<p>Jig removes it from the Keychain. Screens that need ${esc(u.name)} stop working until you add a new one.</p>`, confirm: 'Forget token', danger: true })) return;
         const r = await JIG.post('/setup/ket-noi/quen', { u: u.k ? u.key : c.id });
@@ -623,7 +640,12 @@ function moveRail(from, to) {
   t.splice(i, 1); t.splice(j, 0, from); lookSet({ thu_tu: t }); draw();
   JIG.toast(`${RAIL_NAME[from]} is now number ${j + 1}.`);
 }
-function redrawConns() { if (tab !== 'connections') { badges(); return; } const b = root.querySelector('.st-body'), g = b.querySelector('.st-conns'); if (!g) return; const n = document.createElement('div'); n.innerHTML = PANES.connections(); g.replaceWith(n.firstChild); WIRE.connections(b); badges(); }
+function redrawConns() { if (tab !== 'connections') { badges(); return; } const b = root.querySelector('.st-body'), g = b.querySelector('.st-conns'); if (!g) return; const n = document.createElement('div'); n.innerHTML = PANES.connections(); 
+  // Đang gõ token mà thẻ vẽ lại (đơn vị khác Test xong, chờ đăng nhập Argo): giữ con trỏ ở đúng ô
+  const a = document.activeElement, box = a && g.contains(a) && a.matches('[data-t],[data-uid]') ? a.closest('[data-u]').dataset.u : '', f = box && (a.matches('[data-t]') ? '[data-t]' : '[data-uid]'), at = box && [a.selectionStart, a.selectionEnd];
+  g.replaceWith(n.firstChild); WIRE.connections(b); badges();
+  const i = box && root.querySelector(`[data-u="${box}"] ${f}`); if (i && !i.disabled) { i.focus({ preventScroll: true }); try { i.setSelectionRange(...at); } catch { /* DOM giả */ } }
+}
 function gotoEp(k) {
   go('general');
   setTimeout(() => { const i = root.querySelector(`[data-k="general.ep.${k}"]`); if (!i) return; i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); i.closest('.st-ep-cell').classList.add('st-pulse-ok'); }, 80);
@@ -672,7 +694,7 @@ async function awsProfiles() {
   let toEnv = false;
   await JIG.modal({
     title: `${brand('amazonaws', 20)} AWS profiles`, width: 560,
-    body: `<div class="list">${W.envs.map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate sign-in' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Each workspace chooses its own profile per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
+    body: `<div class="list">${mapEnvs().map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate sign-in' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Each workspace chooses its own profile per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
     onMount(m, done) {
       m.querySelector('[data-env-go]').onclick = () => { toEnv = true; done(null); };
       const box = m.querySelector('[data-acc]');
@@ -852,9 +874,11 @@ async function wsForm(w, atAws = false) {
   // Project của workspace sau khi lưu: theo bảng Find nếu có, không thì Project đang gán
   const target = () => { const r = finder && finder.result; if (!r) return projOf(f.du_an[0]); return { ...(r.own || {}), ma: r.own ? r.own.ma : r.id, tag: r.tag(), envs: [...((r.own && r.own.envs) || []), ...r.envs().filter((e) => e !== 'PROD')] }; };
   const projects = () => (all ? M.du_an_ds : [target(), ...rest.map(projOf)].filter(Boolean));
-  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')), prodOn = () => (prod === null ? hasP() : prod), swapped = () => !!first && (target() || {}).ma !== first;
+  const savedMap = () => ((f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {});
+  // AC-334: profile PROD đã lưu cũng tính là có PROD (cùng luật hasProd); env không khai thì không đoán theo tag
+  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')) || !!savedMap().PROD, prodOn = () => (prod === null ? hasP() : prod), swapped = () => !!first && (target() || {}).ma !== first;
   const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length && prodOn() ? ['PROD'] : [])];
-  const savedAws = (e) => { const x = (f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {}; return e in x ? x[e] : awsGuess(e, projects()); };
+  const savedAws = (e) => { const x = savedMap(); return e in x ? x[e] : awsGuess(e, projects()); };
   const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
   const v = await JIG.modal({
     title: all ? 'All projects' : w ? 'Edit workspace' : 'New workspace', width: 760,
@@ -871,7 +895,7 @@ async function wsForm(w, atAws = false) {
       const drawEnv = () => {
         const es = envs(), ps = projects(), opts = profilesOf(ps), seen = finder && finder.result && finder.result.envs().includes('PROD') && !prodOn();
         envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}${all ? (es.includes('PROD') ? chip('PROD') : '') : `<label class="st-wsf-prod"><input type="checkbox" class="check" data-ws-prod ${prodOn() ? 'checked' : ''}>${chip('PROD')}</label>`}</div>${all ? '' : `<small class="faint">${seen ? 'This project has PROD jobs: tick PROD to use them. ' : ''}Writes to PROD still need a PROD sign-in.</small>`}</div>
-          <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...opts, cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
+          <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...(e === 'PROD' ? M.aws_profiles : opts), cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
         envBox.querySelectorAll('[data-aws]').forEach((x) => { const e = x.dataset.aws; x.value = e in aws ? aws[e] : savedAws(e); x.onchange = () => { aws[e] = x.value; }; });
         const pb = envBox.querySelector('[data-ws-prod]'); if (pb) pb.onchange = () => { prod = pb.checked; drawEnv(); envBox.querySelector('[data-ws-prod]').focus(); };
         drawn = key();
@@ -936,7 +960,9 @@ async function wsForm(w, atAws = false) {
           if (prod !== null) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: prod }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } }
         }
         const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
-        if (keys.length) { const x = await JIG.post('/setup/luu', { tab: 'workspaces', gia_tri: Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]])) }); if (x.loi) { fail('AWS profiles were not saved: ' + x.loi); return; } }
+        const gia = Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]]));
+        if (!es.includes('PROD') && savedMap().PROD) gia[`workspaces.${f.ma || 'all'}.PROD`] = ''; // AC-334: bỏ tick PROD thì bỏ cả profile PROD đã lưu, không thì workspace vẫn có PROD
+        if (Object.keys(gia).length) { const x = await JIG.post('/setup/luu', { tab: 'workspaces', gia_tri: gia }); if (x.loi) { fail('AWS profiles were not saved: ' + x.loi); return; } }
         done('luu');
       };
       ok.addEventListener('click', (e) => { e.stopPropagation(); save(); }); // form ở lại tới khi lưu xong

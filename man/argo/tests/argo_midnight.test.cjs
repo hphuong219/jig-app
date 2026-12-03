@@ -88,6 +88,7 @@ window.fetch = async (u, o = {}) => {
   if (p === '/argo/xoa/tien-do') return json(tienDo.length > 1 ? tienDo.shift() : tienDo[0]);
   if (p === '/argo/sync/mo') return json({ ma: 'ke-sync', env: 'SIT', ban: 'e'.repeat(40), dich: 'main', lech: [{ kind: 'Deployment', ten: 'order-svc', bo: false }], dang: false, tu_dong: false, op: { bat_dau: 't0' } });
   if (p === '/argo/sync') return json(o.method === 'POST' ? { ok: true, app: body.app, env: 'SIT' } : { health: 'Healthy', dang: false, op: { bat_dau: 't1', pha: 'Succeeded' } });
+  if (p === '/argo/lam-moi') return json({ ok: true, app: body.app, env: 'SIT', health: 'Healthy', sync: 'Synced' }); // FR-217
   if (p === '/argo/log/song') {
     const enc = new TextEncoder(); let ctl;
     const s = new ReadableStream({ start(c) { ctl = c; } });
@@ -441,14 +442,28 @@ test('M-A4 Pod logs của pod có restart mà chưa Ready: Previous run bật s�
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
 });
 
-test('FR-192 menu ⋯: 7 mục đúng thứ tự, Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {
+test('FR-192, M-A12 menu ⋯: 8 mục đúng thứ tự (Hard refresh sau Sync…), Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {
   bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
   const p = doc.querySelector('.ag-pop'); assert.equal(p.style.width, '230px');
-  assert.deepEqual(p.querySelectorAll('button').map((b) => [txt(b), b.disabled]), [['Sync…Synced', true], ['Why?health & events', false], ['Ask Claude', false], ['Reload secrets…', true], ['Restart pods…ReplicaSet', false], ['Pod logs', false], ['Open in Argo', false]]); // FR-194: Secret ledger-env làm tay (không ExternalSecret) thì Reload secrets khoá
+  assert.deepEqual(p.querySelectorAll('button').map((b) => [txt(b), b.disabled]), [['Sync…Synced', true], ['Hard refreshGit & cluster', false], ['Why?health & events', false], ['Ask Claude', false], ['Reload secrets…', true], ['Restart pods…ReplicaSet', false], ['Pod logs', false], ['Open in Argo', false]]); // FR-194: Secret ledger-env làm tay (không ExternalSecret) thì Reload secrets khoá
   const key = $('[data-app="|sit-pay-ledger"] [data-a=secret]'); assert.equal(key.disabled, true);
   assert.equal(key.dataset.tip, 'Secret ledger-env was made by hand, not by ExternalSecret. Deleting it would lose it, so Jig does not.'); // câu 1.22 (argo_xoa TEXT tay)
   assert.equal($('[data-app="|sit-pay-order-svc"] [data-a=secret]').disabled, false);
   p.querySelector('[data-act=argo]').click(); assert.equal(mo.pop(), 'https://argo.gia/applications/sit-pay-ledger');
+});
+
+test('FR-217 (AC-328) Hard refresh từ menu ⋯: đúng 1 POST /argo/lam-moi {app}, không hộp gõ env, không đường ghi khác; dòng Refreshing lúc chờ; toast finished', async () => {
+  goi.length = 0;
+  bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
+  bam(doc.querySelector('.ag-pop [data-act=hard]'));
+  assert.equal(txt($('[data-app="|sit-pay-ledger"] .badge.run')), 'Refreshing');
+  assert.equal($('[data-app="|sit-pay-ledger"] .ag-prog'), null, 'không khung bước');
+  await ngat(14);
+  assert.equal(doc.querySelector('.backdrop [data-gate]'), null, 'không hộp gõ env');
+  assert.deepEqual(goi.filter(([m]) => m === 'POST').map(([m, p, b]) => [m, p, b]), [['POST', '/argo/lam-moi', { app: 'sit-pay-ledger' }]]);
+  assert.ok(goi.some(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.moi === '1'), 'đọc lại bảng');
+  assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Hard refresh of sit-pay-ledger finished.'));
+  assert.equal(JIG.argo.JOBS.size, 0);
 });
 
 test('FR-192 env không có app: «No Argo apps on PT.», dòng repo không có app (L2); FR-172, FR-199 env PROD chưa có địa chỉ: Not set, chip Not set, nút về Setup › General', async () => {

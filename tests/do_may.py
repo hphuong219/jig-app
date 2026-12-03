@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """AC-170 (FR-83): bộ dò công cụ do_may.py và phần của cầu (Setup, SSH). HOME, PATH, thư mục quen, login shell đều giả;
-không cần Mac, không đụng ~/.config/fa-cau thật. Mỗi kiểm in một dòng theo mã đơn vị. `python3 tests/do_may.py AC-170`."""
+không cần Mac, không đụng ~/.config/fa-cau thật. Mỗi kiểm in một dòng theo mã đơn vị. `python3 tests/do_may.py AC-170`.
+AC-335 (FR-220): ca brew của Install AWS tools không phụ thuộc máy (boto3, Homebrew thật)."""
 import json
 import os
 import shutil
@@ -154,13 +155,14 @@ check("AC-170", "check từ chối tên lạ", M.check("rm", "/bin/rm").get("loi
 # macOS chưa có Command Line Tools: /usr/bin/python3 chỉ là vỏ bật hộp cài Xcode, không được tính là có
 if Path("/usr/bin/python3").is_file():
     fresh(PATH="/usr/bin")
-    orig_plat, M.sys.platform, M._clt[:] = M.sys.platform, "darwin", [False]
+    # AC-335: bỏ bước dang-chay (sys.executable) để đo đúng /usr/bin/python3 cả khi cầu chạy bằng python3 Homebrew trên Mac
+    orig_plat, orig_exe, M.sys.platform, M.sys.executable, M._clt[:] = M.sys.platform, M.sys.executable, "darwin", "", [False]
     M.cache_file().parent.mkdir(parents=True, exist_ok=True)
     M.cache_file().write_text(json.dumps({"python3": {"duong": "/usr/bin/python3", "luc": 1, "nguon": "tu-dong"}}))
     stub = M.find("python3")
     M._clt[:] = [True]
     real = M.find("python3")
-    M.sys.platform = orig_plat
+    M.sys.platform, M.sys.executable = orig_plat, orig_exe
     M._clt.clear()
     check("AC-170", "python3: /usr/bin/python3 khi chưa có CLT không tính (kể cả trong cache), có CLT thì dùng", stub is None and real == "/usr/bin/python3", f"{stub} {real}")
 
@@ -222,8 +224,22 @@ check("AC-170", "CAU_AWS trỏ tệp chưa có: aws chưa cài (e2e Setup giả 
 os.environ.pop("CAU_AWS")
 fresh(PATH=str(T / "rong"), CAU_CONG_CU_THU_MUC=str(T / "sh"))
 check("AC-170", "aws ở thư mục lạ do người dùng đặt: Setup thấy aws", cai_dat.aws_cli() == str(T / "sh/aws") and cai_dat.status()["aws_cli"] is True)
-k = cai_dat.install_aws() if not cai_dat.has_boto3() else {"loi": "Homebrew not found"}
-check("AC-170", "không có brew: Install AWS tools báo rõ, chỉ tới Tools on this Mac", "Homebrew not found" in k.get("loi", "") and cai_dat.status()["brew"] is False)
+# AC-335 (FR-220): không phụ thuộc máy. Thư mục không có aws, không brew (aws_cli() None nên nhánh brew thật sự chạy);
+# has_boto3 và _start_install giả: Mac không boto3 cũng không pip thật, .203 có boto3 vẫn gọi install_aws thật.
+orig_boto3, orig_install, installs = cai_dat.has_boto3, cai_dat._start_install, []
+cai_dat.has_boto3, cai_dat._start_install = (lambda: False), (lambda cmd: installs.append(cmd) or True)
+fresh(PATH=str(T / "rong"))
+k = cai_dat.install_aws()
+check("AC-335", "không có brew: Install AWS tools báo rõ, chỉ tới Tools on this Mac, không cài gì",
+      cai_dat.aws_cli() is None and "Homebrew not found" in k.get("loi", "") and "Tools on this Mac" in k["loi"] and not installs
+      and cai_dat.status()["brew"] is False, json.dumps([k, installs]))
+(T / "br").mkdir()
+brew_x = tool("br", "brew", "Homebrew 4.4.0")
+fresh(PATH=str(T / "rong"), CAU_CONG_CU_THU_MUC=str(T / "br"))
+k = cai_dat.install_aws()
+check("AC-335", "có brew, chưa aws, chưa boto3: một lần cài gồm brew install awscli rồi venv boto3 (giả, không chạy)",
+      k == {"ok": True} and len(installs) == 1 and installs[0][0] == [brew_x, "install", "awscli"] and installs[0][-1][-1] == "boto3", json.dumps([k, installs]))
+cai_dat.has_boto3, cai_dat._start_install = orig_boto3, orig_install
 fresh(PATH=str(T / "rong"))
 k = C.setup_tools(True)
 check("AC-170", "Look again: dò sâu, trả danh sách hàng", [x["ten"] for x in k["ds"]][:2] == ["tmux", "ttyd"])

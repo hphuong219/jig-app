@@ -120,7 +120,7 @@ from man.setup.cau import setup  # noqa: E402
 
 check("FR-122", "token Jenkins PROD cùng khuôn với token nonprod", cai_dat.TOKEN_PATTERN["JENKINS_PROD_TOKEN"].pattern == cai_dat.TOKEN_PATTERN["JENKINS_NONPROD_TOKEN"].pattern)
 goi = []
-runner.run = lambda *a, limit=0, project="": (goi.append(a), (0, json.dumps({"ok": True, "ten": "phuong", "cum": "prod"})))[1]
+runner.run = lambda *a, limit=0, project="", env=None: (goi.append(a), (0, json.dumps({"ok": True, "ten": "phuong", "cum": "prod"})))[1]
 k = setup.setup_token("JENKINS_PROD_TOKEN", "phuong:" + "a" * 32)
 kc = json.loads((T / "jig.keychain").read_text())  # FR-100: token vào Keychain (security giả), không vào devops.env
 check("FR-122", "lưu token PROD vào mục riêng JENKINS_PROD_TOKEN rồi kiểm đúng Jenkins PROD", k.get("ok") and goi == [("kiem", "jenkins_prod")] and kc.get("vn.classforme.jig/JENKINS_PROD_TOKEN") == "phuong:" + "a" * 32 and "vn.classforme.jig/JENKINS_NONPROD_TOKEN" not in kc, [k, goi])
@@ -129,7 +129,7 @@ row = next((x for x in v["ds"] if x["ma"] == "jenkins_prod"), None)
 check("FR-101", "DevOps chưa đăng nhập PROD: dòng Jenkins PROD gắn với phiên PROD, không tính vào dòng chính", row and row["ten"] == "Jenkins PROD" and row["tt"] == "chua"
       and row["chu"] == "Signs in with the PROD session" and "Jenkins PROD" not in v["tieu_de"]["chu"], v)
 # FR-173: không còn vai đọc PROD (Release approver): mọi người thấy dòng PROD session và Jenkins PROD gắn với phiên (khẳng định ngay trên)
-runner.run = lambda *a, limit=0, project="": (0, json.dumps({"ok": False, "sai_cum": True, "url": NP}))
+runner.run = lambda *a, limit=0, project="", env=None: (0, json.dumps({"ok": False, "sai_cum": True, "url": NP}))
 k = connections.setup_check("jenkins_prod")
 check("FR-122", "chốt chặn cụm thành câu nói rõ chưa gửi token", k.get("loi", "").startswith("Jig stopped before sending the PROD token") and NP in k["loi"], k)
 cai_dat.env_file().write_text("")

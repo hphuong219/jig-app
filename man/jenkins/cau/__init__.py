@@ -33,6 +33,7 @@ ROUTES = {
     ("GET", "/jenkins/so-sanh"): lambda h, q: h._json(bang.compare()),
     ("GET", "/jenkins/vi-sao"): lambda h, q: h._json(bang.why(q1(q, "url"))),
     ("GET", "/jenkins/log-tu"): lambda h, q: h._json(jenkins.log_from(q1(q, "url"), int(q1(q, "tu") or 0))),
+    ("GET", "/jenkins/rebuild/tham-so"): lambda h, q: h._json(jenkins.rebuild_view(q1(q, "url"))),  # FR-224: param của build gốc cho hộp Rebuild
     ("POST", "/jenkins/replay/ke-hoach"): lambda h, d: h._json(jenkins.replay_plan([str(x) for x in d["url"]], "replay")),
     ("POST", "/jenkins/replay"): lambda h, d: h._json(jenkins.replay_begin(str(d["ma"]), "replay")),
     ("POST", "/jenkins/helm/ke-hoach"): lambda h, d: h._json(jenkins.replay_plan([str(d["url"])], "helm")),
@@ -43,7 +44,7 @@ SCOPE = {
     ("GET", "/jenkins"): "page",
     **{("GET", p): "project_get" for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*")},
     ("POST", "/ke-hoach"): "project_post", ("POST", "/chay"): "project_post",
-    **{("GET", p): "project_get" for p in ("/jenkins/hang", "/jenkins/so-sanh", "/jenkins/vi-sao", "/jenkins/log-tu")},
+    **{("GET", p): "project_get" for p in ("/jenkins/hang", "/jenkins/so-sanh", "/jenkins/vi-sao", "/jenkins/log-tu", "/jenkins/rebuild/tham-so")},
     **{("POST", p): "project_post" for p in ("/jenkins/replay/ke-hoach", "/jenkins/replay", "/jenkins/helm/ke-hoach", "/jenkins/helm", "/jenkins/rebuild")},
 }
 NEW = {"/jenkins/" + p.lstrip("/"): p for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*", "/ke-hoach", "/chay")}

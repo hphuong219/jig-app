@@ -1,7 +1,7 @@
 // Màn Secrets (AWS Secrets Manager), PRD Jig Midnight §4.6 (FR-200 đến FR-204). Khung render chép prototype/screens/secret.js (Phụ lục A):
-// cùng thứ tự vùng, tên lớp, data-*, nhãn, hằng; MOCK và JIG.sleep thay bằng lời gọi cầu (L3). Value không bao giờ ra trang trừ khi giữ «Hold to reveal»
-// (một field, đọc tệp đã fetch, xoá khỏi DOM khi thả) và trong ngăn kéo Fill secrets (ngoại lệ thứ nhất của FR-18; D-23 dựng lại bằng component Midnight).
-// Lệch prototype chỉ theo §9: M-SM1 (thật, đếm lùi), M-SM5 (env của profile từ Setup), M-SM6, M-SM7, M-SM8, M-SM9 (env riêng của tab Push), M-SM10, M-SM11.
+// cùng thứ tự vùng, tên lớp, data-*, nhãn, hằng; MOCK và JIG.sleep thay bằng lời gọi cầu (L3). Value đọc từ tệp đã fetch và hiện thẳng (M-SM12): ai
+// fetch được là có quyền xem. Env PROD vẫn cần phiên PROD, cầu chốt. Ngăn kéo Fill secrets dựng bằng component Midnight (D-23).
+// Lệch prototype chỉ theo §9: M-SM1 (thật, đếm lùi), M-SM5 (env của profile từ Setup), M-SM6, M-SM7, M-SM8, M-SM9 (env riêng của tab Push), M-SM10, M-SM11, M-SM12 (value hiện thẳng), M-SM13 (Add missing có value), M-SM14 (tên repo, env có secret), M-SM15 (bộ chọn env chung, FR-222).
 import { JIG, html, icon, brand, esc } from '/ui/jig.js';
 
 const H = 60; // phút
@@ -12,12 +12,12 @@ const leftLabel = (m) => (m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m
 const validFor = (m) => (m >= H ? `${Math.floor(m / H)}h${m % H ? ` ${m % H}m` : ''}` : `${m}m`);
 const sess = (p) => (p.status === 'ok' ? ['ok', 'Signed in', leftLabel(p.left)] : p.status === 'expired' ? ['warn', 'Session expired', 'Sign in again'] : ['err', 'Not signed in', 'Sign in to read secrets']);
 const envDot = (e) => `<span class="env-dot" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}"></span>`;
-const MASK = '••••••••••••';
+const leaf = (n) => n.split('/').pop(); // sit/saas/agentic/eaw-notification → eaw-notification (M-SM14)
 const ago = (m) => (m == null ? '—' : JIG.ago(m));
 const errCard = (msg, retry) => `<div class="callout err sm-err">${icon('alert')}<span>${esc(msg)}</span>${retry ? `<button class="btn sm" data-retry>${icon('refresh')}Retry</button>` : ''}</div>`;
 
 // ── Trạng thái của trang (như prototype: giữ qua đổi tab, mất khi tải lại) ──
-let ui = { tab: 'list', q: '', group: true, open: {} };
+let ui = { tab: 'list', q: '', open: {} };
 let W = { ten: '', tag: '', du_an: '' }, ENVS = [], PROFILES = [], CO_SETUP = false, CMP_OFF = false, DANG_DO = false, LOI_DO = {};
 const wsKey = () => JIG.ws().ma || W.du_an || 'all';
 let SCR = null; // phần tử của màn (render)
@@ -86,6 +86,28 @@ function openConsole() {
   const url = `https://${region}.console.aws.amazon.com/secretsmanager/listsecrets?region=${region}`;
   const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); // app Mac mở liên kết _blank bằng trình duyệt
   JIG.toast(`Opening the Secrets Manager console for <b>${esc(p ? p.id : region)}</b>`, 'info');
+}
+
+// ══ FR-222 (AC-339, M-SM15): MỘT bộ chọn env chung cho ba tab Secrets, Config matrix (AC-340), Files (AC-341) ══
+// '' là All (mặc định). Nhớ theo Project bằng JIG.store (khoá jig-m-sm-env-<dự án>). Env đã nhớ không còn trong Project thì về All; không xoá
+// khoá, vì lúc cầu còn dò account (dang_do) ENVS có thể thiếu env tạm thời. Chỉ ẩn/hiện: không đổi luật PROD (Fetch vẫn gõ env, phiên PROD như cũ).
+const envKey = () => 'sm-env-' + (W.du_an || wsKey());
+const envOpts = () => (ENVS.length ? ENVS : [...new Set(PROFILES.flatMap((p) => p.envs || []))]);
+const pickEnv = (saved, opts) => (saved && opts.includes(saved) ? saved : '');
+const envSel = () => pickEnv(JIG.store.get(envKey(), ''), envOpts());
+const envOn = (sel, e) => !sel || e === sel;
+function envFilter(onChange) {
+  const sel = envSel(), opts = envOpts();
+  const seg = document.createElement('div'); seg.className = 'seg sm-envf'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Show environment'); seg.setAttribute('data-envf', '');
+  seg.innerHTML = '<span class="pill"></span>' + ['', ...opts].map((e) => `<button role="tab" data-fenv="${esc(e)}" aria-selected="${e === sel}">${e ? `${envDot(e)}${esc(e)}` : 'All'}</button>`).join('');
+  const move = () => { const on = seg.querySelector('[aria-selected=true]') || seg.querySelector('button'); const p = seg.querySelector('.pill'); if (on && p) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } };
+  seg.pick = (v) => { // bấm nút, hay «Show all environments» của danh sách trống gọi pick('')
+    seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.fenv === v))); move();
+    JIG.store.set(envKey(), v); onChange(v);
+  };
+  seg.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-fenv]'); if (b) seg.pick(b.dataset.fenv); });
+  requestAnimationFrame(move); if (window.ResizeObserver) new ResizeObserver(move).observe(seg);
+  return seg;
 }
 
 // ══ Tab Secrets ══
@@ -225,7 +247,7 @@ function drawList(body) {
       const envs = p.envs.length ? p.envs : ENVS;
       out.innerHTML = `<div class="card sm-gate">
         <span class="sm-gate-ico ${k}">${icon('lock')}</span>
-        <div><h3>${p.status === 'expired' ? `Your session for ${esc(p.id)} has expired` : `Sign in to ${esc(p.id)}`}</h3><p class="muted">Jig needs an AWS SSO session for <code>${esc(p.id)}</code> to list the secrets of ${envs.map((e) => `<b>${esc(e)}</b>`).join(', ')}. It reads key names only, never shows values.</p></div>
+        <div><h3>${p.status === 'expired' ? `Your session for ${esc(p.id)} has expired` : `Sign in to ${esc(p.id)}`}</h3><p class="muted">Jig needs an AWS SSO session for <code>${esc(p.id)}</code> to list the secrets of ${envs.map((e) => `<b>${esc(e)}</b>`).join(', ')}. It reads key names only.</p></div>
         <button class="btn primary" data-signin2>${icon('signin')}Sign in</button></div>`;
       out.querySelector('[data-signin2]').onclick = signIn;
       return;
@@ -236,56 +258,64 @@ function drawList(body) {
     if (k.dang_nhap) { p.status = 'expired'; p.left = 0; drawProf(); return load(); }
     if (k.loi) { out.innerHTML = errCard(k.loi, true); out.querySelector('[data-retry]').onclick = () => load(true); return; }
     listed = k;
+    // M-SM14: chip env của thẻ profile theo env tìm thấy secret thật
+    const chips = profEl.querySelector('.sm-envs'), found = foundEnvs();
+    if (chips && found.length) chips.innerHTML = found.map((e) => `<span class="sm-envchip">${envDot(e)}${esc(e)}</span>`).join('');
     drawSecrets();
   }
+
+  // M-SM14: chỉ env mà profile này có secret, theo thứ tự env của Project
+  const foundEnvs = () => { const has = new Set(listed.own.map((s) => s.env)); return [...ENVS.filter((e) => has.has(e)), ...[...has].filter((e) => !ENVS.includes(e))]; };
 
   function drawSecrets() {
     const { own, hidden } = listed;
     out.innerHTML = `
       <div class="toolbar">
         <label class="search">${icon('search')}<input class="input" placeholder="Search secret or key name" data-q value="${esc(ui.q)}" aria-label="Search secrets"></label>
-        <label class="sm-sw"><input type="checkbox" class="switch" data-group ${ui.group ? 'checked' : ''}>Group by env</label>
+        ${envOpts().length > 1 ? '<span data-envslot></span>' : ''}
         <div class="grow"></div>
         <span class="sm-scope" data-tip="${hidden ? `${hidden} secrets of other workspaces in this account are hidden` : 'Every secret in this account belongs to this workspace'}">${icon('filter')}<b data-n>${own.length}</b>&nbsp;secrets of <code>${esc(W.tag)}</code>${hidden ? `<span class="faint">&nbsp;· ${hidden} of other workspaces hidden</span>` : ''}</span>
       </div>
       <div data-groups></div>`;
     const q = out.querySelector('[data-q]'), groups = out.querySelector('[data-groups]');
     q.oninput = () => { ui.q = q.value; list(); };
-    out.querySelector('[data-group]').onchange = (e) => { ui.group = e.target.checked; list(); };
-    const envsOf = () => (cur.envs.length ? cur.envs : listed.envs || ENVS);
+    const fseg = envOpts().length > 1 ? envFilter(() => list()) : null; // FR-222: chọn env thì chỉ lọc lại, không đọc lại AWS
+    if (fseg) out.querySelector('[data-envslot]').replaceWith(fseg);
     function list() {
-      const v = ui.q.trim().toLowerCase();
-      const ds = own.filter((s) => !v || s.name.toLowerCase().includes(v) || (s.keys || []).some((k) => k.toLowerCase().includes(v)));
+      const v = ui.q.trim().toLowerCase(), sel = envSel();
+      const ds = own.filter((s) => envOn(sel, s.env) && (!v || s.name.toLowerCase().includes(v) || (s.keys || []).some((k) => k.toLowerCase().includes(v))));
       out.querySelector('[data-n]').textContent = ds.length;
       if (!ds.length) {
-        groups.innerHTML = v ? `<div class="card"><div class="empty">${icon('search')}<b>No secret matches “${esc(ui.q)}”</b><span>Search looks at secret names and key names.</span><button class="btn sm" data-clear>Clear search</button></div></div>`
+        groups.innerHTML = sel && !v && own.length ? `<div class="card"><div class="empty">${icon('filter')}<b>No ${esc(sel)} secrets in ${esc(cur.id)}</b><span>Secrets of other environments are hidden by the environment filter.</span><button class="btn sm" data-envall>Show all environments</button></div></div>`
+          : v ? `<div class="card"><div class="empty">${icon('search')}<b>No secret matches “${esc(ui.q)}”</b><span>Search looks at secret names and key names.</span><button class="btn sm" data-clear>Clear search</button></div></div>`
           : `<div class="card"><div class="empty">${icon('key')}<b>No secrets of ${esc(W.tag)} in this account</b><span>Jig lists secrets named &lt;env&gt;/… whose ProvisionedBy tag belongs to this project.</span></div></div>`;
         groups.querySelector('[data-clear]')?.addEventListener('click', () => { ui.q = ''; q.value = ''; list(); });
+        groups.querySelector('[data-envall]')?.addEventListener('click', () => fseg && fseg.pick(''));
         return;
       }
-      const by = ui.group ? envsOf().map((e) => [e, ds.filter((s) => s.env === e)]).filter(([, l]) => l.length) : [['', ds]];
+      const by = foundEnvs().filter((e) => envOn(sel, e)).map((e) => [e, ds.filter((s) => s.env === e)]).filter(([, l]) => l.length);
       groups.innerHTML = by.map(([env, l]) => `<section class="card sm-group">
-        ${env ? `<div class="sm-ghead">${envDot(env)}<b>${esc(env)}</b><span class="badge">${l.length}</span><span class="faint sm-gpath">${esc(l[0].path)}</span><div class="grow"></div>
-          <button class="btn sm" data-cmp="${esc(env)}">${icon('share')}Compare</button><button class="btn sm primary" data-fetchall="${esc(env)}">${icon('download')}Fetch ${esc(env)} to file</button></div>` : ''}
+        <div class="sm-ghead">${envDot(env)}<b>${esc(env)}</b><span class="badge">${l.length}</span><span class="faint sm-gpath">${esc(l[0].path)}</span><div class="grow"></div>
+          <button class="btn sm" data-cmp="${esc(env)}">${icon('share')}Compare</button><button class="btn sm primary" data-fetchall="${esc(env)}">${icon('download')}Fetch ${esc(env)} to file</button></div>
         <div class="row head sm-row"><span>Secret</span><span>Keys</span><span>Updated</span><span class="sm-r">Actions</span></div>
-        <div class="list stagger">${l.map((s, i) => rowHtml(s, i, !env)).join('')}</div></section>`).join('');
+        <div class="list stagger">${l.map((s, i) => rowHtml(s, i)).join('')}</div></section>`).join('');
     }
     function missOf(s) { const f = s.fetched; return f && s.keys ? s.keys.filter((k) => !f.keys.includes(k)).length : 0; }
-    function rowHtml(s, i, showEnv) {
-      const f = s.fetched, miss = missOf(s), pre = s.name.slice(0, s.name.length - s.svc.length);
+    function rowHtml(s, i) {
+      const f = s.fetched, miss = missOf(s);
       return `<div class="row sm-row" data-n="${esc(s.name)}" style="--i:${i}">
-        <div class="sm-name"><code><span class="faint">${esc(pre)}</span>${esc(s.svc)}</code>${showEnv ? `<span class="sm-envchip">${envDot(s.env)}${esc(s.env)}</span>` : ''}${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}</div>
+        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}</div>
         <button class="sm-keys" data-a="keys" data-tip="See key names">${icon('key')}${s.keys ? s.keys.length : '?'}</button>
         <span class="faint sm-upd">${ago(s.upd)}</span>
-        <div class="sm-acts"><button class="btn ghost sm icon" data-a="arn" data-tip="Copy ARN" aria-label="Copy ARN of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button><button class="btn sm" data-a="fetch">${icon('download')}Fetch</button></div>
+        <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button><button class="btn sm" data-a="fetch">${icon('download')}Fetch</button></div>
         <span class="sm-prog"><i></i></span></div>`;
     }
     groups.onclick = (e) => {
       const ca = e.target.closest('[data-cmp]'); if (ca) { ui.cmpFrom = ca.dataset.cmp; JIG.secret.go('env'); return; }
-      const fa = e.target.closest('[data-fetchall]'); if (fa) return fetchFlow(envsOf().includes(fa.dataset.fetchall) ? own.filter((s) => s.env === fa.dataset.fetchall) : []);
+      const fa = e.target.closest('[data-fetchall]'); if (fa) return fetchFlow(own.filter((s) => s.env === fa.dataset.fetchall));
       const row = e.target.closest('[data-n]'), a = e.target.closest('[data-a]'); if (!row || !a) return;
       const s = own.find((x) => x.name === row.dataset.n);
-      if (a.dataset.a === 'arn') JIG.copy(s.arn, 'ARN copied');
+      if (a.dataset.a === 'path') JIG.copy(s.name, 'Full path copied');
       if (a.dataset.a === 'keys') keysDrawer(s, cur, () => fetchFlow([own.find((x) => x.name === s.name) || s]));
       if (a.dataset.a === 'fetch') fetchFlow([s]);
     };
@@ -295,7 +325,7 @@ function drawList(body) {
       const env = ds[0].env, one = ds.length === 1;
       const ok = await JIG.confirm({
         title: one ? `Fetch ${esc(ds[0].svc)} (${esc(env)}) to file` : `Fetch ${ds.length} ${esc(env)} secrets to file`, danger: env === 'PROD' || env === 'PREPROD', confirm: 'Fetch', typeToConfirm: env,
-        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Values go straight to the file and are never shown on this page.</p>`,
+        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Open <b>Keys</b> to see the values after that.</p>`,
       });
       if (!ok) return;
       const rows = ds.map((s) => groups.querySelector(`[data-n="${CSS.escape(s.name)}"]`)).filter(Boolean);
@@ -307,7 +337,7 @@ function drawList(body) {
       for (const s of ds) {
         const row = groups.querySelector(`[data-n="${CSS.escape(s.name)}"]`), n = own.find((x) => x.name === s.name);
         if (!row || !n) continue;
-        const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0, !ui.group).trim(); const nr = t.content.firstChild; nr.style.animation = 'none'; nr.classList.add('flash'); row.replaceWith(nr);
+        const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0).trim(); const nr = t.content.firstChild; nr.style.animation = 'none'; nr.classList.add('flash'); row.replaceWith(nr);
       }
       JIG.toast(`Fetched ${one ? esc(ds[0].svc) : ds.length + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>`);
     }
@@ -317,42 +347,36 @@ function drawList(body) {
   drawProf(); load();
 }
 
-// Ngăn kéo tên key (FR-203). Value đọc từ FILE ĐÃ FETCH trên Mac qua cầu (GET /sm/gia-tri, không gọi AWS) lúc bấm giữ; thả là xoá khỏi DOM và biến.
+// Ngăn kéo key (FR-203, M-SM12): value của mọi key, đọc một lần từ FILE ĐÃ FETCH trên Mac qua cầu (GET /sm/gia-tri, không gọi AWS).
 function keysDrawer(s, p, onFetch) {
   const f = s.fetched, keys = s.keys || [], path = s.path;
   const miss = f ? keys.filter((k) => !f.keys.includes(k)) : [];
-  const d = JIG.drawer({ title: `<code>${esc(s.name)}</code>`, sub: `profile ${esc(p.id)} · ${keys.length} keys on AWS · updated ${ago(s.upd)}`, width: 660, actions: `<button class="btn sm" data-arn>${icon('copy')}Copy ARN</button>` });
+  const d = JIG.drawer({ title: `<code>${esc(s.name)}</code>`, sub: `profile ${esc(p.id)} · ${keys.length} keys on AWS · updated ${ago(s.upd)}`, width: 900, actions: `<button class="btn sm" data-arn>${icon('copy')}Copy ARN</button>` });
   const src = f
-    ? `<div class="callout ${miss.length ? '' : 'info'} sm-sec">${icon(miss.length ? 'alert' : 'folder')}<div class="sm-src"><div>Values from the local file · fetched ${JIG.ago(f.phut)}</div><code title="${esc(path)}">${esc(path)}</code><div class="sm-src-sub">${miss.length ? `${miss.length} key${miss.length > 1 ? 's are' : ' is'} on AWS but not in the local file. Fetch again to get ${miss.length > 1 ? 'them' : 'it'}.` : 'Press and hold <b>Hold to reveal</b> to see one value; it hides when you let go. Jig reads the local file, not AWS.'}</div></div>${miss.length ? `<button class="btn sm" data-refetch>${icon('download')}Fetch again</button>` : ''}</div>`
-    : `<div class="callout sm-sec">${icon('lock')}<div class="sm-src"><div><b>Not fetched yet</b></div><div class="sm-src-sub">Values are read from the local file <code>${esc(path)}</code>. Fetch first to reveal them.</div></div><button class="btn sm primary" data-refetch>${icon('download')}Fetch</button></div>`;
-  const hold = (k) => {
-    const tip = !f ? 'Fetch first — values are read from the local file' : miss.includes(k) ? 'Not in local file — fetch again' : '';
-    return `<span ${tip ? `data-tip="${tip}"` : ''}><button class="btn ghost sm sm-hold" data-hold aria-label="Hold to reveal ${esc(k)}" ${tip ? 'disabled' : ''}>${icon('eye')}<span>Hold to reveal</span></button></span>`;
-  };
-  d.el.innerHTML = `${src}
+    ? `<div class="callout ${miss.length ? '' : 'info'} sm-sec">${icon(miss.length ? 'alert' : 'folder')}<div class="sm-src"><div>Values from the local file · fetched ${JIG.ago(f.phut)}</div><code title="${esc(path)}">${esc(path)}</code><div class="sm-src-sub">${miss.length ? `${miss.length} key${miss.length > 1 ? 's are' : ' is'} on AWS but not in the local file. Fetch again to get ${miss.length > 1 ? 'them' : 'it'}.` : 'Jig reads the local file, not AWS. Fetch again if the secret changed on AWS.'}</div></div>${miss.length ? `<button class="btn sm" data-refetch>${icon('download')}Fetch again</button>` : ''}</div>`
+    : `<div class="callout sm-sec">${icon('lock')}<div class="sm-src"><div><b>Not fetched yet</b></div><div class="sm-src-sub">Values are read from the local file <code>${esc(path)}</code>. Fetch first to see them.</div></div><button class="btn sm primary" data-refetch>${icon('download')}Fetch</button></div>`;
+  d.el.innerHTML = `${src}<div data-verr></div>
     <label class="search sm-kq">${icon('search')}<input class="input" placeholder="Filter keys" data-kq></label>
-    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : `<span class="sm-val ${f ? '' : 'off'}" data-v>${MASK}</span>`}
-      ${hold(k)}<button class="btn ghost sm icon" data-ck data-tip="Copy key name">${icon('copy')}</button></div>`).join('')}</div>`;
+    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : '<span class="sm-val" data-v>—</span>'}
+      <span class="sm-kact"><button class="btn ghost sm" data-cv hidden>${icon('copy')}Value</button><button class="btn ghost sm" data-ck>${icon('copy')}Key</button></span></div>`).join('')}</div>`;
   d.root.querySelector('[data-arn]').onclick = () => JIG.copy(s.arn, 'ARN copied');
   d.el.querySelector('[data-refetch]')?.addEventListener('click', () => { d.close(); onFetch(); });
   d.el.querySelector('[data-kq]').oninput = (e) => { const v = e.target.value.toUpperCase(); d.el.querySelectorAll('[data-k]').forEach((r) => { r.hidden = !r.dataset.k.toUpperCase().includes(v); }); };
-  d.el.querySelectorAll('[data-k]').forEach((r) => {
-    const k = r.dataset.k, v = r.querySelector('[data-v]'), b = r.querySelector('[data-hold]');
-    r.querySelector('[data-ck]').onclick = () => JIG.copy(k, 'Key name copied');
-    if (b.disabled || !v) return;
-    let held = null; // lượt giữ hiện tại; value về sau khi đã thả thì bỏ
-    const show = async (e) => {
-      e.preventDefault(); if (held) return;
-      const me = held = {}; b.classList.add('on');
-      const res = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}&field=${encodeURIComponent(k)}`);
-      if (held !== me) return;
-      if (res.loi) { hide(); JIG.toast(esc(res.loi), 'warn'); return; }
-      v.textContent = res.gt; v.title = res.gt; v.classList.add('on');
-    };
-    const hide = () => { held = null; v.textContent = MASK; v.title = ''; v.classList.remove('on'); b.classList.remove('on'); };
-    b.addEventListener('pointerdown', show); ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => b.addEventListener(ev, hide));
-    b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') show(e); }); b.addEventListener('keyup', hide);
-  });
+  d.el.querySelectorAll('[data-k]').forEach((r) => { r.querySelector('[data-ck]').onclick = () => JIG.copy(r.dataset.k, 'Key name copied'); });
+  if (!f) return;
+  const read = () => JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}`).then((res) => {
+    if (res.loi) { // PROD chưa có phiên: GET không qua bộ chặn POST của ui/chung.js, nên tự gắn nút Sign in to PROD… (A1, 03/12)
+      const ve = d.el.querySelector('[data-verr]'); ve.innerHTML = errCard(res.loi, false);
+      if (res.can_phien_prod) { const b = document.createElement('button'); b.className = 'btn sm'; b.dataset.pp = ''; b.textContent = 'Sign in to PROD…'; (ve.querySelector('.callout') || ve).append(b);
+        b.onclick = async () => { if (window.ppDangNhap && await window.ppDangNhap(b)) { ve.innerHTML = ''; read(); } }; }
+      return; }
+    d.el.querySelectorAll('[data-k]').forEach((r) => {
+      const v = r.querySelector('[data-v]'), k = r.dataset.k, c = r.querySelector('[data-cv]');
+      if (!v || !(k in res.gt)) return;
+      v.textContent = res.gt[k] || '(empty)'; v.classList.toggle('off', !res.gt[k]);
+      c.hidden = false; c.onclick = () => JIG.copy(res.gt[k], 'Value copied');
+    });
+  });  read();
 }
 
 // ══ Tab Compare envs: so trường giữa hai env, chỉ tên + loại value (cầu 1.22 /sm/so-env, đủ loại kết luận của 1.22) ══
@@ -380,7 +404,7 @@ function drawCompare(body) {
       <button class="btn ghost icon sm-swapbtn" data-swap data-tip="Swap" aria-label="Swap environments">⇄</button>
       <label class="field"><span class="faint sm-lab">To</span><select class="select" data-b>${envs.map((e) => `<option ${e === b0 ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
       <button class="btn primary" data-go>${icon('share')}Compare</button>
-      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. Values are read only to compare and never shown: you see field names, the kind of value and what looks wrong.</p>
+      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. Values of PROD are shown only while you are signed in to PROD.</p>
     </div><div data-res></div>`;
   const A = body.querySelector('[data-a]'), B = body.querySelector('[data-b]'), res = body.querySelector('[data-res]');
   body.querySelector('[data-swap]').onclick = () => { [A.value, B.value] = [B.value, A.value]; };
@@ -406,42 +430,49 @@ function showCompare(res, k, again) {
   const rows = (k.hang || []).map((r) => { const f = findings(r, A, B); return { r, f, w: worst(f), ka: r.a === 'missing' ? '—' : r.a, kb: r.b === 'missing' ? '—' : r.b }; });
   const cnt = (t) => rows.filter((x) => x.w === t).length;
   const add = [[k.env_b, 'chi_a'], [k.env_a, 'chi_b']].map(([d, m]) => [d, (k.hang || []).filter((h) => h.field && h.field !== '(value)' && !h.chuoi && (h.ket || []).includes(m))]).filter(([, l]) => l.length);
+  // Value thật (M-SM12). Không có value (PROD chưa đăng nhập, cả secret thiếu) thì còn loại value như trước.
+  const cell = (r, side, kind) => (typeof r['v' + side] === 'string' && r['v' + side] ? `<span class="sm-cval">${esc(r['v' + side])}</span>` : `<span class="tag">${esc(kind)}</span>`);
   const draw = (all) => {
     const ds = rows.filter((x) => all || x.w !== 'ok');
     res.innerHTML = `<div class="sm-sum stagger"><div class="sm-stat err" style="--i:0"><b>${cnt('err')}</b><span>must fix</span></div><div class="sm-stat warn" style="--i:1"><b>${cnt('warn')}</b><span>review</span></div><div class="sm-stat ok" style="--i:2"><b>${cnt('ok')}</b><span>differ as expected</span></div><label class="sm-sw" style="margin-left:auto"><input type="checkbox" class="switch" data-all ${all ? 'checked' : ''}>Show expected differences</label>${add.map(([d, l]) => `<button class="btn sm" data-add="${esc(d)}">${icon('plus')}Add ${l.length} missing field${l.length > 1 ? 's' : ''} to ${esc(d.toUpperCase())}</button>`).join('')}</div>
-      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}"><code>${esc(W.tag)}/…/${esc(x.r.secret)}</code><code>${esc(x.r.field || '(whole secret)')}</code><span class="tag">${esc(x.ka)}</span><span class="tag">${esc(x.kb)}</span><span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
+      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}"><code title="${esc(x.r.secret)}">${esc(leaf(x.r.secret))}</code><code>${esc(x.r.field || '(whole secret)')}</code>${cell(x.r, 'a', x.ka)}${cell(x.r, 'b', x.kb)}<span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
     res.querySelector('[data-all]').onchange = (e) => draw(e.target.checked);
     res.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addMissing(k, b.dataset.add, add.find(([d]) => d === b.dataset.add)[1], again); });
   };
   draw(false);
 }
 
-// Add missing fields (1.22 FR-105, Q-M6 giữ): thêm field env kia có mà env đích chưa có. Copy: cầu đọc value từ tệp nguồn, không qua trang; field bí mật không chép.
+// Add missing fields (1.22 FR-105, Q-M6 giữ; M-SM13): thêm field env kia có mà env đích chưa có. Thấy đủ key và value nguồn; ô đích điền sẵn value đã đổi tên env nguồn sang env đích.
+// Để nguyên value nguồn thì cầu chép thẳng từ tệp (giữ kiểu, xuống dòng); value khác thì gửi chữ trong ô.
+const addHow = (x) => (x.goc === null ? (x.gt ? 'moi' : 'chep') : x.gt === x.goc ? 'chep' : 'moi');
+const addReady = (x) => (addHow(x) === 'chep' ? x.goc !== null || !x.h.bi_mat : !!x.gt.trim()); // goc null: value PROD chưa xem được, field bí mật phải nhập
+// AC-351: hàng mang data-r, không data-i — JIG.modal (ui/jig.js) bắt click theo closest('[data-i]') = nút chân hộp; data-i trong thân là bấm hàng 0 = Cancel, hàng 1 = Add to file.
 async function addMissing(k, dich, items, again) {
-  const src = dich === k.env_b ? k.env_a : k.env_b, S = src.toUpperCase(), D = dich.toUpperCase();
-  const rows = items.map((h) => ({ h, on: true, cach: h.bi_mat || (h.nhac_chep || []).length ? 'moi' : 'chep', gt: '' }));
+  const src = dich === k.env_b ? k.env_a : k.env_b, S = src.toUpperCase(), D = dich.toUpperCase(), side = src === k.env_a ? 'a' : 'b';
+  const rows = items.map((h) => ({ h, on: true, goc: typeof h['v' + side] === 'string' ? h['v' + side] : null, gt: h.goi_y || '' }));
   const v = await JIG.modal({
-    title: `Add missing fields to ${esc(D)}`, width: 820, danger: D === 'PROD',
-    body: `<div class="sm-amod"><p class="muted">Adds the fields that are in ${esc(S)} but not in ${esc(D)}. Copy takes the value from the ${esc(S)} file on this Mac and never shows it. Secret fields are never copied between environments: set a new value. Nothing is pushed to AWS.</p>
-      <div class="card"><div class="list">${rows.map((x, i) => `<div class="row sm-arow" data-i="${i}"><input type="checkbox" class="check" checked aria-label="Add ${esc(x.h.field)} of ${esc(x.h.secret)}"><code>${esc(x.h.secret)}</code><code>${esc(x.h.field)}</code>
-        <select class="select" data-m ${x.h.bi_mat ? 'disabled' : ''}>${x.h.bi_mat ? '<option value="moi">Set value…</option>' : `<option value="chep" ${x.cach === 'chep' ? 'selected' : ''}>Copy from ${esc(S)}</option><option value="moi" ${x.cach === 'moi' ? 'selected' : ''}>New value</option>`}</select>
-        <input class="input" data-v placeholder="value for ${esc(D)}" autocomplete="off" spellcheck="false" ${x.cach === 'moi' ? '' : 'hidden'}></div>`).join('')}</div></div>
+    title: `Add missing fields to ${esc(D)}`, width: 1240, danger: D === 'PROD',
+    body: `<div class="sm-amod"><p class="muted">Adds the fields that are in ${esc(S)} but not in ${esc(D)}. The ${esc(D)} value starts from the ${esc(S)} value, with ${esc(S)} names changed to ${esc(D)}. Check each one before you add it. Nothing is pushed to AWS.</p>
+      <div class="card"><div class="row head sm-arow"><span></span><span>Field</span><span>${esc(S)} value</span><span>${esc(D)} value</span></div><div class="list">${rows.map((x, i) => `<div class="row sm-arow" data-r="${i}"><input type="checkbox" class="check" checked aria-label="Add ${esc(x.h.field)} of ${esc(x.h.secret)}">
+        <span class="sm-akey"><code>${esc(x.h.field)}</code><span class="faint" title="${esc(x.h.secret)}">${esc(leaf(x.h.secret))}</span><span>${x.h.bi_mat ? '<span class="badge warn">secret</span>' : ''}<span class="badge info" data-sw ${x.goc !== null && x.gt !== x.goc ? '' : 'hidden'}>${esc(S)} → ${esc(D)}</span></span></span>
+        <span class="sm-cval">${x.goc === null ? `<span class="faint">Sign in to ${esc(S)} to see it</span>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
+        <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null && !x.h.bi_mat ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
       ${JIG.HIGH.has(D) ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(D)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : ''}</div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Add to file', kind: D === 'PROD' ? 'danger' : 'primary', value: true }],
     onMount(m) {
       const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), g = m.querySelector('[data-gate]');
-      const ok = () => { const on = rows.filter((x) => x.on); b.disabled = !on.length || on.some((x) => x.cach === 'moi' && !x.gt.trim()) || (g && g.value.trim() !== D); };
-      m.querySelectorAll('[data-i]').forEach((r) => {
-        const x = rows[+r.dataset.i], s = r.querySelector('[data-m]'), i = r.querySelector('[data-v]');
+      const ok = () => { const on = rows.filter((x) => x.on); b.disabled = !on.length || !on.every(addReady) || (g && g.value.trim() !== D); };
+      m.querySelectorAll('.sm-arow[data-r]').forEach((r) => { // AC-351: data-r, không data-i
+        const x = rows[+r.dataset.r], i = r.querySelector('[data-v]'), was = x.gt;
+        i.style.height = Math.min(220, i.scrollHeight + 2) + 'px'; // cao theo value, kéo được thêm
         r.querySelector('.check').onchange = (e) => { x.on = e.target.checked; ok(); };
-        s.onchange = () => { x.cach = s.value; i.hidden = x.cach !== 'moi'; ok(); };
-        i.oninput = () => { x.gt = i.value; ok(); };
+        i.oninput = () => { x.gt = i.value; r.querySelector('[data-sw]').hidden = x.goc === null || was === x.goc || x.gt !== was; i.setAttribute('aria-invalid', String(!addReady(x))); ok(); };
       });
       g?.addEventListener('input', ok); ok();
     },
   });
   if (!v) return;
-  const r = await JIG.post('/sm/them-thieu', { env_a: k.env_a, env_b: k.env_b, dich, dau: { [k.env_a]: k.tep_a.dau, [k.env_b]: k.tep_b.dau }, them: rows.filter((x) => x.on).map((x) => ({ secret: x.h.secret, field: x.h.field, cach: x.cach, gt: x.cach === 'moi' ? x.gt : '' })), xac_nhan: D });
+  const r = await JIG.post('/sm/them-thieu', { env_a: k.env_a, env_b: k.env_b, dich, dau: { [k.env_a]: k.tep_a.dau, [k.env_b]: k.tep_b.dau }, them: rows.filter((x) => x.on).map((x) => ({ secret: x.h.secret, field: x.h.field, cach: addHow(x), gt: addHow(x) === 'moi' ? x.gt : '' })), xac_nhan: D });
   if (r.loi) { JIG.toast(esc(r.loi), 'err'); return; }
   JIG.toast(esc(r.ket_qua));
   again();
@@ -469,24 +500,32 @@ function cellBase(o) {
 // Phát hiện đã bỏ qua của ô (1.22 FR-98: biến, lý do, người, ngày), dưới các phát hiện còn lại
 const ignored = (o) => ((o && o.bo_qua) || []).map((b) => `<div class="sm-det-i sm-det-ig"><code>${esc(b.bien)}</code><span class="muted">ignored: ${esc(b.ly_do)} <span class="faint">(${esc([b.nguoi, b.ngay].filter(Boolean).join(', '))})</span></span></div>`).join('');
 
+// FR-222 (AC-340): cột là env của bộ chọn env chung (envSel); All = mọi env. Errors only, Compare with code chỉ trên cột đang hiện.
+const mxEnvs = () => { const sel = envSel(); return ENVS.filter((e) => envOn(sel, e)); };
 async function drawMatrix(body) {
-  const envs = ENVS;
-  body.innerHTML = `<div class="toolbar"><span class="muted" style="font-size:var(--fs-sm)">Each cell is the latest <b>Compare with code</b> of that environment. Values are not shown.</span><div class="grow"></div><label class="sm-sw"><input type="checkbox" class="switch" data-err>Errors only</label><button class="btn" data-run>${icon('refresh')}Compare with code</button></div>
-    <div class="sm-mx-wrap"><div class="card sm-mx" style="--n:${envs.length}"><div class="sm-mx-row sm-mx-head"><span>Service</span>${envs.map((e) => `<span>${envDot(e)}${esc(e)}</span>`).join('')}</div><div class="stagger" data-rows></div></div>
-    <div class="card card-pad sm-mx-det" data-det><div class="empty" style="padding:24px">${icon('info')}<span>Click a cell to see what is wrong and where to fix it.</span></div></div></div>`;
-  const rowsEl = body.querySelector('[data-rows]'), det = body.querySelector('[data-det]'), runB = body.querySelector('[data-run]');
+  let envs = mxEnvs();
+  const det0 = `<div class="empty" style="padding:24px">${icon('info')}<span>Click a cell to see what is wrong and where to fix it.</span></div>`;
+  body.innerHTML = `<div class="toolbar"><span class="muted" style="font-size:var(--fs-sm)">Each cell is the latest <b>Compare with code</b> of that environment. Values are not shown.</span><div class="grow"></div>${ENVS.length > 1 ? '<span data-envslot></span>' : ''}<label class="sm-sw"><input type="checkbox" class="switch" data-err>Errors only</label><button class="btn" data-run>${icon('refresh')}Compare with code</button></div>
+    <div class="sm-mx-wrap"><div class="card sm-mx" style="--n:${envs.length}"><div class="sm-mx-row sm-mx-head" data-mxhead></div><div class="stagger" data-rows></div></div>
+    <div class="card card-pad sm-mx-det" data-det>${det0}</div></div>`;
+  const rowsEl = body.querySelector('[data-rows]'), det = body.querySelector('[data-det]'), runB = body.querySelector('[data-run]'), mx = body.querySelector('.sm-mx'), headEl = body.querySelector('[data-mxhead]');
+  const head = () => { mx.style.setProperty('--n', envs.length); headEl.innerHTML = `<span>Service</span>${envs.map((e) => `<span>${envDot(e)}${esc(e)}</span>`).join('')}`; };
+  head();
   let M = { hang: [] };
   const cell = (s, e) => cellOf(((M.hang.find((h) => h.service === s) || {}).o || {})[e.toLowerCase()]);
   const draw = (errOnly) => {
     if (!M.hang.length) { // D-56: chưa có kết quả Compare with code (hay Project tắt Compare): vẫn mở được Fill secrets
       rowsEl.innerHTML = `<div class="empty sm-mx-none">${icon('activity')}<b>${CMP_OFF ? 'Compare with code is off for this project' : 'No Compare with code yet'}</b><span>${CMP_OFF ? 'No repo Jig can compare. Rescan its code in Setup › Workspaces › All projects › Edit. You can still fill the secret files by hand.' : 'Run Compare with code to see what each service needs.'}</span><button class="btn sm" data-fill0>${icon('tool')}Fill secrets</button></div>`;
-      rowsEl.querySelector('[data-fill0]').onclick = () => fillDrawer({ env: ENVS[0] }); return;
+      rowsEl.querySelector('[data-fill0]').onclick = () => fillDrawer({ env: envs[0] || ENVS[0] }); return;
     }
     rowsEl.innerHTML = M.hang.map((h) => h.service).filter((s) => !errOnly || envs.some((e) => cell(s, e)[0] === 'err')).map((s, i) => `<div class="sm-mx-row" style="--i:${i}"><span class="sm-mx-svc">${esc(s)}</span>${envs.map((e) => { const [k, g, l] = cell(s, e); return `<button class="sm-mx-c ${k}" data-s="${esc(s)}" data-e="${esc(e)}" data-tip="${esc(l)}">${g}</button>`; }).join('')}</div>`).join('');
   };
   const read = async () => { const k = await JIG.get('/sm/ma-tran'); if (k.loi) { rowsEl.innerHTML = errCard(k.loi, false); return false; } M = k; draw(body.querySelector('[data-err]').checked); return true; };
   await read();
-  if (ui.cell) { const c = ui.cell; ui.cell = null; setTimeout(() => rowsEl.querySelector(`[data-s="${CSS.escape(c.s)}"][data-e="${CSS.escape(c.e)}"]`)?.click(), 0); }
+  // FR-222: đổi env ở đây là đổi lựa chọn chung (tab Secrets, Files theo); chỉ vẽ lại cột, không đọc lại /sm/ma-tran
+  const fseg = ENVS.length > 1 ? envFilter(() => { envs = mxEnvs(); head(); det.innerHTML = det0; draw(body.querySelector('[data-err]').checked); }) : null;
+  if (fseg) body.querySelector('[data-envslot]').replaceWith(fseg);
+  if (ui.cell) { const c = ui.cell; ui.cell = null; if (fseg && !envs.includes(c.e) && ENVS.includes(c.e)) fseg.pick(''); setTimeout(() => rowsEl.querySelector(`[data-s="${CSS.escape(c.s)}"][data-e="${CSS.escape(c.e)}"]`)?.click(), 0); } // mở thẳng ô của env đang ẩn → All
   body.querySelector('[data-err]').onchange = (e) => draw(e.target.checked);
   // 1.22 (Q-M4 không bỏ): ←→↑↓ đi giữa các ô, Enter mở chi tiết (nút)
   rowsEl.onkeydown = (ev) => {
@@ -518,10 +557,11 @@ async function drawMatrix(body) {
   };
   // Compare with code: một lượt mỗi lần như 1.22 (cầu chỉ chạy một phép so), lần lượt từng env có tệp, chế độ build; chế độ main và bảng theo service ở ngăn kéo Fill secrets › Compare with code (D-46)
   runB.onclick = async () => {
+    const run = envs.slice(); // FR-222: chỉ env đang hiện (All = mọi env); đổi bộ chọn giữa chừng không đổi lượt đang chạy
     runB.disabled = true; runB.innerHTML = '<span class="spin"></span>Pulling code of ' + M.hang.length + ' services…';
-    rowsEl.querySelectorAll('.sm-mx-c').forEach((c, i) => { c.style.animationDelay = (i % envs.length) * 60 + 'ms'; c.classList.add('sm-scan'); });
+    rowsEl.querySelectorAll('.sm-mx-c').forEach((c, i) => { c.style.animationDelay = (i % run.length) * 60 + 'ms'; c.classList.add('sm-scan'); });
     const done = [], skipped = [];
-    for (const e of envs) {
+    for (const e of run) {
       const r = await JIG.post('/sm/doi-chieu', { env: e.toLowerCase(), che_do: 'build' });
       if (r.loi) { skipped.push(`${e}: ${r.loi}`); continue; }
       for (let t = 0; t < 400; t++) { await JIG.sleep(1500); const v = await JIG.get(`/sm/doi-chieu?env=${encodeURIComponent(e.toLowerCase())}&che_do=build`); if (!v.dang) break; }
@@ -604,7 +644,7 @@ function parsePaste(t) {
 }
 function planPaste(s, gt, overwrite, draft) {
   return Object.entries(gt).map(([ten, v]) => {
-    const d = s.truong.find((x) => x.ten === ten), k = s.key + '|' + ten, r = (ok, why) => ({ ten, ok, why, byte: bytesOf(v) });
+    const d = s.truong.find((x) => x.ten === ten), k = s.key + '|' + ten, r = (ok, why) => ({ ten, ok, why });
     if (!v.trim()) return r(false, 'skipped: empty value');
     if (!d) return r(false, s.co_doi_chieu ? 'skipped: not read by the code' : 'skipped: not in the file, and no Compare with code yet to tell whether the code reads it');
     const cur = String(k in draft ? draft[k] : d.gt);
@@ -654,7 +694,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
       <select class="select" data-floc aria-label="Filter fields">${FILTERS.map(([v, t]) => `<option value="${v}" ${v === st.loc ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="search">${icon('search')}<input class="input" data-fq placeholder="Search repos or fields" aria-label="Search repos or fields" value="${esc(st.q)}" spellcheck="false" autocomplete="off"></label>
       <div class="grow"></div><button class="btn ghost sm" data-fcol>Collapse all</button><button class="btn ghost sm" data-fexp>Expand all</button><button class="btn sm" data-fpaste>${icon('upload')}Paste JSON…</button></div>
-      <p class="faint sm-fl-help">Each box shows the current value in the file on the Mac. Secret fields are masked, click Show to see them. Edit and save: only changed boxes are written, and nothing is pushed to AWS. Clearing a box deletes the value. Add field adds a new field to that repo's secret. Tags such as “code needs” and “code default” come from the latest Compare with code.</p>
+      <p class="faint sm-fl-help">Each box shows the current value in the file on the Mac. Edit and save: only changed boxes are written, and nothing is pushed to AWS. Clearing a box deletes the value. Add field adds a new field to that repo's secret. Tags such as “code needs” and “code default” come from the latest Compare with code.</p>
       <div data-fchg></div><p class="faint sm-fl-note" data-fnote role="status" hidden></p><div data-fmsg></div>
       <div data-flist><div class="card card-pad">${'<span class="skel" style="height:20px;display:block;margin:8px 0"></span>'.repeat(5)}</div></div>
       <div class="sm-fl-foot"><span data-fcount>No fields edited</span><button class="btn primary" data-fsave disabled>${icon('download')}Save to file</button></div>`;
@@ -744,8 +784,8 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
   function rowHtml(s, f) {
     const k = s.key + '|' + f.ten, dr = draftOf(st.env), v = k in dr.draft ? dr.draft[k] : f.gt, fix = f.can && (!f.co || tooShort(f, f.gt)) || (f.the || []).some(([, t]) => /^invalid value/.test(t));
     return `<div class="row sm-fl-row ${f.moi ? 'sm-fl-moi' : ''}" data-f="${esc(f.ten)}"><code class="sm-fl-name">${esc(f.ten)}</code><span class="sm-fl-tags" data-ftags>${tagsHtml(f)}</span>
-      <input class="input sm-fl-in ${f.bi_mat ? 'sm-fl-mask' : ''}" data-fin value="${esc(v)}" ${f.moi ? `placeholder="${esc(f.goi || 'not in the file')}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
-      <span class="sm-fl-act"><button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${f.bi_mat ? '<button class="btn ghost sm" data-fshow>Show</button>' : ''}${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
+      <input class="input sm-fl-in" data-fin value="${esc(v)}" ${f.moi ? `placeholder="${esc(f.goi || 'not in the file')}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
+      <span class="sm-fl-act"><button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
   }
   const newErr = (s, x, dr) => (!x.ten ? '' : !NAME_OK.test(x.ten) ? 'Use capital letters, digits and _' : s.truong.some((f) => f.ten === x.ten) || (dr.added[s.key] || []).some((y) => y !== x && y.ten === x.ten) ? 'This field already exists' : '');
   const newHtml = (s, x, i) => `<div class="row sm-fl-row sm-fl-new" data-fnew-i="${i}"><input class="input sm-fl-in" data-fnn placeholder="NEW_FIELD" value="${esc(x.ten)}" aria-label="New field name in ${esc(s.ten)}" spellcheck="false" autocomplete="off"><span class="sm-fl-tags" data-fnt></span>
@@ -767,7 +807,6 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
       i.oninput = () => { if (i.value === f.gt) delete dr.draft[k]; else dr.draft[k] = i.value; shortTag(); count(); };
       shortTag();
       r.querySelector('[data-fgen]').onclick = (e) => genMenu(e.currentTarget, i, `${f.ten} in ${s.ten}`);
-      const sh = r.querySelector('[data-fshow]'); if (sh) sh.onclick = () => { i.classList.toggle('sm-fl-mask'); sh.textContent = i.classList.contains('sm-fl-mask') ? 'Show' : 'Hide'; };
       r.querySelector('[data-fsp]')?.addEventListener('click', (e) => setPush(s, f, e.currentTarget));
     });
     c.querySelectorAll('[data-fnew-i]').forEach((r) => wireNew(r, s, (dr.added[s.key] || [])[+r.dataset.fnewI]));
@@ -833,8 +872,8 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
         ${old ? `<div class="callout sm-fl-msg">${icon('clock')}<span>The file on this Mac was last changed ${esc(old)}. Push to AWS writes the whole service from this file, so an old file can bring old values back.</span><button class="btn sm" data-pfetch>${icon('download')}Fetch first</button></div>` : ''}
         <div class="sm-pj-bar"><label class="field"><span class="faint sm-lab">Service</span><select class="select" data-psvc>${K.service.map((s) => `<option value="${esc(s.key)}">${esc(s.ten)}</option>`).join('')}</select></label><span class="faint sm-pj-key" data-pkey></span>
           <label class="sm-sw"><input type="checkbox" class="switch" data-pover>Overwrite fields that already have a value</label></div>
-        <textarea class="input sm-pj-in sm-fl-mask" data-ptxt rows="8" spellcheck="false" autocomplete="off" aria-label="Pasted values" placeholder='{"KEY": "value"} or KEY=value lines'></textarea>
-        <div class="sm-pj-bar"><button class="btn ghost sm" data-pshow>Show</button><button class="btn ghost sm" data-pfile>${icon('file')}Choose file…</button><input type="file" data-pfin accept=".json,.env,text/plain" hidden><div class="grow"></div><button class="btn sm primary" data-pprev>Preview</button></div>
+        <textarea class="input sm-pj-in" data-ptxt rows="8" spellcheck="false" autocomplete="off" aria-label="Pasted values" placeholder='{"KEY": "value"} or KEY=value lines'></textarea>
+        <div class="sm-pj-bar"><button class="btn ghost sm" data-pfile>${icon('file')}Choose file…</button><input type="file" data-pfin accept=".json,.env,text/plain" hidden><div class="grow"></div><button class="btn sm primary" data-pprev>Preview</button></div>
         <div data-pmsg></div><div data-pres></div>`,
       actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Fill 0 fields', kind: 'primary', value: true }],
       onMount(m, done) {
@@ -843,7 +882,6 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
         const reset = () => { plan = null; res.innerHTML = ''; pm.innerHTML = ''; go.disabled = true; go.textContent = 'Fill 0 fields'; };
         keyOf(); reset();
         sv.onchange = () => { keyOf(); reset(); }; tx.oninput = reset; ov.onchange = reset;
-        m.querySelector('[data-pshow]').onclick = (e) => { tx.classList.toggle('sm-fl-mask'); e.currentTarget.textContent = tx.classList.contains('sm-fl-mask') ? 'Show' : 'Hide'; };
         const fin = m.querySelector('[data-pfin]');
         m.querySelector('[data-pfile]').onclick = () => fin.click();
         fin.onchange = async () => { const f = fin.files && fin.files[0]; fin.value = ''; if (!f) return; if (f.size > 262144) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>The file is larger than 256 KB.</span></div>`; return; } tx.value = await f.text(); reset(); };
@@ -853,7 +891,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
           const s = K.service.find((x) => x.key === sv.value); if (!s) return;
           const rows = planPaste(s, p.gt, ov.checked, dr.draft), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
           plan = { s, gt: p.gt, rows };
-          res.innerHTML = `<div class="card sm-pj-card"><div class="row head sm-pj-row"><span>Field</span><span>Result</span><span>Value</span></div><div class="list">${rows.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span><span class="faint mono">${plural(r.byte, 'byte', 'bytes')}</span></div>`).join('')}</div></div>
+          res.innerHTML = `<div class="card sm-pj-card"><div class="row head sm-pj-row"><span>Field</span><span>Result</span><span>Value</span></div><div class="list">${rows.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span><span class="sm-cval">${esc(p.gt[r.ten])}</span></div>`).join('')}</div></div>
             <p class="faint sm-pj-sum">${n} to fill, ${rows.length - n - blocked} skipped${blocked ? `, ${blocked} blocked` : ''}. Only these keys of ${esc(s.ten)} can change; every other key stays as it is.</p>`;
           go.textContent = `Fill ${plural(n, 'field', 'fields')}`; go.disabled = !n; (n ? go : tx).focus();
         };
@@ -877,7 +915,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
       title: `Set ${esc(f.ten)} on ${esc(E)}`, width: 600, danger: true,
       body: `${E === 'PROD' ? `<div class="callout err sm-fl-prod">${icon('alert')}<span><b>PRODUCTION</b> · AWS ${esc(E)}</span></div>` : ''}
         <p class="muted">Saves to <code>${esc(K.tep)}</code> on this Mac and pushes this one field to AWS ${esc(E)} (<code>${esc(s.key)}</code>). Other keys are not touched: if other fields of ${esc(s.ten)} also differ from AWS, Jig saves to the file and does not push. Secret values are never copied from another environment.</p>
-        <div class="field"><label>Value</label><div class="sm-pj-bar"><input class="input mono sm-sp-in ${f.bi_mat !== false ? 'sm-fl-mask' : ''}" data-sv autocomplete="off" spellcheck="false" aria-label="Value of ${esc(f.ten)}">${f.bi_mat !== false ? '<button class="btn ghost sm" data-sshow>Show</button>' : ''}<button class="btn ghost sm" data-sgen>${icon('sparkle')}Generate 32 random bytes</button></div>${f.min_byte ? `<small data-srule>${rule(0)}</small>` : ''}</div>
+        <div class="field"><label>Value</label><div class="sm-pj-bar"><input class="input mono sm-sp-in" data-sv autocomplete="off" spellcheck="false" aria-label="Value of ${esc(f.ten)}"><button class="btn ghost sm" data-sgen>${icon('sparkle')}Generate 32 random bytes</button></div>${f.min_byte ? `<small data-srule>${rule(0)}</small>` : ''}</div>
         <div class="field" style="margin-top:14px"><label>Type <code>${esc(E)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>`,
       actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: `Save and push to AWS ${esc(E)}`, kind: 'danger', value: true }],
       onMount(m) {
@@ -885,7 +923,6 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
         const chk = () => { val = i.value; const t = tooShort(f, val); if (rl) rl.textContent = rule(t); b.disabled = !val.trim() || !!t || g.value.trim() !== E; };
         i.oninput = chk; g.oninput = chk;
         m.querySelector('[data-sgen]').onclick = () => { i.value = GEN[0][2](); chk(); i.focus(); };
-        const sh = m.querySelector('[data-sshow]'); if (sh) sh.onclick = () => { i.classList.toggle('sm-fl-mask'); sh.textContent = i.classList.contains('sm-fl-mask') ? 'Show' : 'Hide'; };
         chk(); setTimeout(() => i.focus(), 50);
       },
     });
@@ -1056,10 +1093,19 @@ function drawPush(body) {
 // ══ Tab Files on Mac: tệp hiện tại + bản backup theo env, mới nhất lên đầu (M-SM10; cầu 1.22 /sm/tep, /sm/so, /sm/xoa) ══
 async function drawFiles(body) {
   let F = [];
+  // FR-222 (AC-341): cùng bộ chọn env với tab Secrets và Config matrix (envSel, khoá JIG.store chung). Chỉ ẩn/hiện hàng; data-i vẫn là chỉ số trong F.
+  const rowsHtml = () => {
+    const sel = envSel(), on = F.map((f, i) => [f, i]).filter(([f]) => envOn(sel, f.env.toUpperCase()));
+    if (!F.length) return `<div class="empty">${icon('folder')}<b>No secret files on this Mac yet</b><span>Fetch secrets on the Secrets tab to make one.</span></div>`;
+    if (!on.length) return `<div class="empty">${icon('filter')}<b>No ${esc(sel)} files on this Mac</b><span>Files of other environments are hidden by the environment filter.</span><button class="btn sm" data-envall>Show all environments</button></div>`;
+    return on.map(([f, i], n) => { const E = f.env.toUpperCase(); return `<div class="row sm-frow" style="--i:${n}" data-i="${i}"><input type="checkbox" class="check" aria-label="Select ${esc(f.ten)}"><span class="sm-envchip">${envDot(E)}${esc(E)}</span><code>${esc(f.ten)}</code><span class="badge ${f.kind === 'current' ? 'info' : f.kind === 'extra' ? 'warn' : ''}">${esc(f.kind)}</span><span class="faint">${JIG.ago(f.phut)}</span><span class="mono">${f.so_key ?? '?'}</span>${f.xoa_duoc ? `<button class="btn ghost sm icon" data-del data-tip="Delete backup" aria-label="Delete ${esc(f.ten)}">${icon('trash')}</button>` : '<span></span>'}</div>`; }).join('');
+  };
   const draw = () => {
-    body.innerHTML = `<div class="toolbar"><span class="muted" style="font-size:var(--fs-sm)">Each environment keeps one current file and one backup, newest first. Values are not shown.</span><div class="grow"></div><button class="btn" data-cmp disabled>${icon('share')}Compare selected</button></div>
+    body.innerHTML = `<div class="toolbar"><span class="muted" style="font-size:var(--fs-sm)">Each environment keeps one current file and one backup, newest first. Values are not shown.</span><div class="grow"></div>${envOpts().length > 1 ? '<span data-envslot></span>' : ''}<button class="btn" data-cmp disabled>${icon('share')}Compare selected</button></div>
       <div class="card"><div class="row head sm-frow"><span></span><span>Env</span><span>File</span><span>Kind</span><span>Time</span><span>Keys</span><span></span></div>
-      <div class="list stagger">${F.length ? F.map((f, i) => { const E = f.env.toUpperCase(); return `<div class="row sm-frow" style="--i:${i}" data-i="${i}"><input type="checkbox" class="check" aria-label="Select ${esc(f.ten)}"><span class="sm-envchip">${envDot(E)}${esc(E)}</span><code>${esc(f.ten)}</code><span class="badge ${f.kind === 'current' ? 'info' : f.kind === 'extra' ? 'warn' : ''}">${esc(f.kind)}</span><span class="faint">${JIG.ago(f.phut)}</span><span class="mono">${f.so_key ?? '?'}</span>${f.xoa_duoc ? `<button class="btn ghost sm icon" data-del data-tip="Delete backup" aria-label="Delete ${esc(f.ten)}">${icon('trash')}</button>` : '<span></span>'}</div>`; }).join('') : `<div class="empty">${icon('folder')}<b>No secret files on this Mac yet</b><span>Fetch secrets on the Secrets tab to make one.</span></div>`}</div></div><div data-res></div>`;
+      <div class="list stagger">${rowsHtml()}</div></div><div data-res></div>`;
+    const fseg = envOpts().length > 1 ? envFilter(() => { body.querySelector('.list').innerHTML = rowsHtml(); wire(); }) : null; // đổi env chỉ vẽ lại hàng, không đọc lại /sm/tep2
+    if (fseg) body.querySelector('[data-envslot]').replaceWith(fseg);
     const cmp = body.querySelector('[data-cmp]'), sel = () => [...body.querySelectorAll('.list .check')].filter((c) => c.checked);
     body.querySelector('.list').onchange = () => { cmp.disabled = sel().length !== 2; if (sel().length === 2) cmp.removeAttribute('data-tip'); else cmp.dataset.tip = 'Select exactly two files'; };
     cmp.onclick = async () => {
@@ -1071,13 +1117,18 @@ async function drawFiles(body) {
       const ds = k.khac || [];
       r.innerHTML = `<div class="card" style="margin-top:16px"><div class="card-head"><h3>Differences</h3><span class="faint" style="font-size:var(--fs-sm)">${esc(k.truoc)} → ${esc(k.sau)}</span></div><div class="list stagger">${ds.length ? ds.map((x, i) => `<div class="row sm-drow" style="--i:${i}"><code>${esc(x.secret)}</code>${x.chi_co ? `<span class="badge warn">${x.chi_co === 'sau' ? 'only in the second file' : 'only in the first file'}</span><span></span><span></span>` : `<span class="badge ok">+${x.them.length}</span><span class="badge err">−${x.bot.length}</span><span class="badge warn">~${x.doi.length} changed value</span>`}</div>`).join('') : `<div class="empty">${icon('check')}<b>No differences</b></div>`}</div></div>`;
     };
-    body.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
-      const i = +b.closest('[data-i]').dataset.i, f = F[i], E = f.env.toUpperCase();
-      if (!await JIG.confirm({ title: 'Delete backup file?', danger: true, confirm: 'Delete', typeToConfirm: JIG.HIGH.has(E) ? E : undefined, body: `<p><code>${esc(f.ten)}</code> is removed from this Mac. The current file of ${esc(E)} stays.</p>` })) return;
-      const r = await JIG.post('/sm/xoa', { env: f.env, ten: f.ten, xac_nhan: E });
-      if (r.loi) { JIG.toast(esc(r.loi), 'err'); return; }
-      const row = b.closest('[data-i]'); row.classList.add('sm-out'); await JIG.sleep(300); await read(); JIG.toast('Deleted ' + esc(f.ten));
-    }; });
+    const wire = () => {
+      cmp.disabled = true; cmp.removeAttribute('data-tip'); // hàng vẽ lại: không còn ô nào được chọn
+      body.querySelector('[data-envall]')?.addEventListener('click', () => fseg && fseg.pick(''));
+      body.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
+        const i = +b.closest('[data-i]').dataset.i, f = F[i], E = f.env.toUpperCase();
+        if (!await JIG.confirm({ title: 'Delete backup file?', danger: true, confirm: 'Delete', typeToConfirm: JIG.HIGH.has(E) ? E : undefined, body: `<p><code>${esc(f.ten)}</code> is removed from this Mac. The current file of ${esc(E)} stays.</p>` })) return;
+        const r = await JIG.post('/sm/xoa', { env: f.env, ten: f.ten, xac_nhan: E });
+        if (r.loi) { JIG.toast(esc(r.loi), 'err'); return; }
+        const row = b.closest('[data-i]'); row.classList.add('sm-out'); await JIG.sleep(300); await read(); JIG.toast('Deleted ' + esc(f.ten));
+      }; });
+    };
+    wire();
   };
   const read = async () => {
     const k = await JIG.get('/sm/tep2');
@@ -1089,4 +1140,4 @@ async function drawFiles(body) {
 }
 
 // Hàm của màn cho shell và test (đặt cuối module: các hằng ở trên đã khởi tạo)
-JIG.secret = { kindOf, leftLabel, sess, findings, cellOf, go: JIG.secret?.go || (() => {}), parsePaste, planPaste, tooShort, GEN, fillDrawer, unsavedAll };
+JIG.secret = { addHow, addReady, keysDrawer, pickEnv, envOn, kindOf, leftLabel, sess, findings, cellOf, go: JIG.secret?.go || (() => {}), parsePaste, planPaste, tooShort, GEN, fillDrawer, unsavedAll };

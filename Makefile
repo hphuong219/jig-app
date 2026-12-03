@@ -64,6 +64,7 @@ check:
 	python3 tests/touch_id.py  # FR-102: Touch ID thay mã ở cầu, phần app đọc bằng chữ
 	python3 tests/skill_replay.py  # D-24: lệnh replay của skill jenkins đi kèm Jig, Jenkins giả trên loopback
 	python3 tests/pty_mac_dinh.py  # AC-185: pty là mặc định, CAU_TERM=ttyd lui về; thiếu ttyd không chặn ở pty
+	python3 tests/memo_gop.py  # FR-226, AC-348, AC-349: memo gộp lượt đọc trùng khoá; bản cũ + làm mới nền cho khoá khai cu_toi_da
 	node --test tests/*.test.cjs
 	node --test man/*/tests/*.test.cjs  # FR-215: test node của từng màn (khai ở man/<màn>/tests/TESTS)
 	for f in $$(sed 's/#.*//' man/*/tests/TESTS | grep -o '^man/[^ ]*\.py'); do python3 $$f || exit 1; done  # FR-215: test Python của từng màn

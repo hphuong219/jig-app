@@ -7,6 +7,7 @@ Lệnh (mọi URL đi qua client của đúng cụm, jenkins_cfm.jenkins_of / cl
   replay-chay <url>    GHI. stdin {"script": mainScript đã duyệt} → POST {build}/replay/run; in {"http", "truoc"} (số build kế tiếp lúc gửi)
   tim-replay <url> <n> build mới (số ≥ n) của job có cause «Replayed #<số của url>»: {"build": url, "so": n} hay {}
   log-tu <url> <bat_dau>  logText/progressiveText từ byte bat_dau: {"chu", "tiep", "con", "kq" khi hết log} (drawer log chảy trực tiếp)
+  tham-so <url>        parameter của build (actions.parameters): {"so", "params": [[tên, giá trị], …]} theo thứ tự Jenkins (Rebuild, FR-224). Chỉ đọc.
 Lỗi đọc in một dòng JIG_LOI (jenkins_cfm.error_kind) rồi thoát 1. Không in token."""
 
 from __future__ import annotations
@@ -161,6 +162,14 @@ def cmd_log_tu(u: str, start: str) -> None:
     print(json.dumps(out))
 
 
+def cmd_tham_so(u: str) -> None:
+    b = u.rstrip("/") + "/"
+    info = client(b).get(b + "api/json", "number,actions[parameters[name,value]]") or {}
+    out = [[str(p.get("name") or ""), "" if p.get("value") is None else str(p.get("value")).lower() if isinstance(p.get("value"), bool) else str(p.get("value"))]
+           for a in info.get("actions") or [] for p in (a or {}).get("parameters") or [] if isinstance(p, dict) and p.get("name")]
+    print(json.dumps({"so": info.get("number"), "params": out}))
+
+
 def main() -> None:
     cmd, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
     if cmd == "buoc":
@@ -173,6 +182,8 @@ def main() -> None:
         return cmd_tim_replay(rest[0], rest[1])
     if cmd == "log-tu" and len(rest) >= 2:
         return cmd_log_tu(rest[0], rest[1])
+    if cmd == "tham-so" and rest:
+        return cmd_tham_so(rest[0])
     print("JIG_LOI tu_choi 400", file=sys.stderr)
     sys.exit(2)
 

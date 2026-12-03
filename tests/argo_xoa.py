@@ -46,6 +46,10 @@ def pod(ten, health="Healthy", **info):
             "info": [{"name": k.replace("_", " "), "value": str(v)} for k, v in info.items()], "createdAt": "2026-11-30T09:00:00Z"}
 
 
+def old_ref(rs):
+    return [{"kind": "ReplicaSet", "name": rs, "namespace": "sit", "group": "apps"}]
+
+
 def tick():
     now = time.time()
     with LOCK:
@@ -122,6 +126,10 @@ class H(BaseHTTPRequestHandler):
             if not old:
                 return self.tra(404, {"message": "not found"})
             NODES[n[0]].remove(old)
+            if kind == "ReplicaSet":  # AC-323: xoá RS thì pod của nó dừng; Deployment dựng lại RS cùng tên kèm một pod mới Ready
+                NODES[n[0]] = [x for x in NODES[n[0]] if not any(r.get("name") == name for r in x.get("parentRefs") or [])]
+        if kind == "ReplicaSet":
+            CHO.append((time.time() + DELAY, lambda: NODES[n[0]].extend([{**old, "uid": new_uid()}, {**pod(name + "-n" + str(uid[0] + 1)), "parentRefs": old_ref(name)}])))
         if kind == "Secret" and not MODE.get("secret_never"):
             CHO.append((time.time() + DELAY, lambda: NODES[n[0]].append({**old, "uid": new_uid()})))
         if kind == "Pod":
@@ -352,6 +360,55 @@ try:
     k = argo_xoa.open_plan(A1, "pod", "order-svc-a1")
     argo_xoa.delete_plans[k["ma"]]["luc"] -= argo_xoa.PLAN_TTL + 1
     check("AC-256", "quá 10 phút: kế hoạch hết hạn", argo_xoa.run(k["ma"], "SIT", MA).get("loi") == "het-han" and not XOA)
+    # AC-323 (FR-217): lô Restart pods 3 app vẫn chốt từng app ở cầu — mỗi app một kế hoạch (mã riêng), một DELETE ReplicaSet, một dòng Activity;
+    # gửi lại một mã bị từ chối; gõ env khác env của kế hoạch thì không xoá gì. Project riêng «pa» (3 repo) trong du-an.json, chạy trong phạm vi của nó.
+    dung_lai()
+    LO = ["sit-pa-lo-a-svc", "sit-pa-lo-b-svc", "sit-pa-lo-c-svc"]
+    du_an.write({"dang": du_an.CFM["ma"], "ds": [{"ma": "pa", "ten": "Pay Core", "sm_tag": "pa", "envs": ["SIT", "PT"],
+                                                   "repos": {a.removeprefix("sit-pa-"): {"nhom": "boundaries", "jenkins": "X/{env}/" + a.removeprefix("sit-pa-")} for a in LO}}], "ghi_de": {}})
+    for a in LO:
+        APP[a] = {**APP[A1], "metadata": {"name": a}}
+        with LOCK:
+            NODES[a] = [{"kind": "ReplicaSet", "version": "v1", "group": "apps", "name": a + "-7f9c", "namespace": "sit", "uid": new_uid(), "health": {"status": "Healthy"}},
+                        {**pod(a + "-7f9c-aaaaa"), "parentRefs": old_ref(a + "-7f9c")}]
+    tt = lambda: [json.loads(x) for x in (T / "tt.jsonl").read_text().splitlines() if "argo-delete" in x]  # noqa: E731
+    nk0 = len(tt())
+    with du_an.scope("pa"):
+        runner.delete_buffer("argo-app")
+        ks = [argo_xoa.open_plan(a, "rs") for a in LO]
+        kq = []
+        for k in ks:  # Restart theo lô chạy tuần tự (AC-324): gửi, chờ xong, rồi mới gửi app kế
+            r = argo_xoa.run(k.get("ma", ""), "SIT", "")
+            end = time.time() + 30
+            while r.get("id") and time.time() < end and not argo_xoa.progress(r["id"]).get("xong"):
+                time.sleep(0.05)
+            kq.append((r, argo_xoa.progress(r.get("id", "")).get("ket_qua")))
+        check("AC-323", "lô Restart 3 app: 3 kế hoạch mã khác nhau → 3 DELETE ReplicaSet, mỗi app đúng một lần, mỗi việc xong ok",
+              all(k.get("ma") and k.get("rs") == k.get("app") + "-7f9c" for k in ks) and len({k.get("ma") for k in ks}) == 3 and [x[1] for x in kq] == ["ok"] * 3
+              and [(x[1], x[2], x[3]) for x in XOA] == [(a, "ReplicaSet", a + "-7f9c") for a in LO], [[k.get("ma"), k.get("loi"), k.get("rs")] for k in ks] + [kq, [x[1:4] for x in XOA]])
+        check("AC-325", "phản hồi xoa/mo có han = PLAN_TTL = 600 giây (trang mở lại kế hoạch giữa lô trước khi hết hạn)",
+              all(k.get("han") == argo_xoa.PLAN_TTL == 600 for k in ks), [k.get("han") for k in ks])
+        nk = tt()[nk0:]
+        check("AC-323", "lô Restart 3 app: 3 dòng argo-delete trong Activity, mỗi app một dòng, ghi Project pa, Restart pods",
+              [(x["ket_qua"], x["du_an"], x["doi_tuong"], x["ghi_chu"]) for x in nk] == [("ok", "pa", a, "Restart pods") for a in LO], nk)
+        r2 = argo_xoa.run(ks[1]["ma"], "SIT", "")
+        check("AC-323", "gửi lại mã của app thứ 2: hết hạn, không có DELETE thứ tư, không thêm dòng Activity", r2.get("loi") == "het-han" and len(XOA) == 3 and len(tt()) == nk0 + 3, [r2, len(XOA)])
+        runner.delete_buffer("argo-app")
+        k = argo_xoa.open_plan(LO[0], "rs")
+        lech = [argo_xoa.run(k["ma"], x, "") for x in ("PT", "UAT", "sit", "")]
+        check("AC-323", "kế hoạch SIT mà chữ gõ là env khác (PT, UAT, sit, rỗng): cầu từ chối sai-env, 0 DELETE, 0 dòng Activity",
+              all(x == {"loi": "sai-env", "cau": "Type SIT to confirm.", "giu": True} for x in lech) and len(XOA) == 3 and len(tt()) == nk0 + 3, lech)
+        # AC-325: kế hoạch quá hạn giữa lô → mã cũ het-han, 0 DELETE; mở lại cho cùng app → mã mới, cùng ReplicaSet và số pod, có han
+        runner.delete_buffer("argo-app")
+        k = argo_xoa.open_plan(LO[2], "rs")
+        argo_xoa.delete_plans[k["ma"]]["luc"] -= argo_xoa.PLAN_TTL + 1
+        cu = argo_xoa.run(k["ma"], "SIT", "")
+        k2 = argo_xoa.open_plan(LO[2], "rs")
+        check("AC-325", "mã quá hạn: het-han, 0 DELETE; mở lại → mã mới, cùng rs và so_pod, han 600",
+              cu.get("loi") == "het-han" and len(XOA) == 3 and k2.get("ma") and k2["ma"] != k["ma"] and (k2.get("rs"), k2.get("so_pod"), k2.get("han")) == (k.get("rs"), k.get("so_pod"), 600),
+              [cu, len(XOA), k2])
+    for a in LO:
+        APP.pop(a, None)
     check("AC-256", "tiến độ của mã lạ: không có", argo_xoa.progress("khong-co").get("loi") == "khong-viec")
     src = (G / "man/argo/cau/__init__.py").read_text()  # FR-215: đường và kế hoạch của màn Argo
     check("AC-256", "đường mới gắn Project; /argo/xoa có trong chốt kế hoạch Project khác (409)", {"/argo/xoa/mo", "/argo/xoa"} <= routes.PROJECT_POST and "/argo/xoa/tien-do" in routes.PROJECT_GET

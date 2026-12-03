@@ -2510,6 +2510,402 @@ scope = ["man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/cau/_
 receipt_cmd = "python3 tools/bien_lai.py D-76 man/secret/tests/sm_do.test.cjs man/secret/tests/sm_midnight.py"
 falsifier = "Setup chưa gán, profile hết phiên hay chưa đăng nhập mà locate trả NOT_FOUND: danh sách không có profile đó để Sign in (S1); Sign in xong hay Check again mà không gọi /sm/profile?moi=1, đệm locate còn mới che kết quả mới (S2); sm_measure trả rc 124/127 mà trang im lặng, hay câu lỗi lộ account id (S3); Sign in khi dang_do=true mà sau 4 giây vòng hỏi /sm/dang-nhap bị huỷ hay màn dựng lại (S4); Push xong bị luồng locate nền ghi đè aws.measured (S5); Setup gán env_profile mà Secrets vẫn đọc aws_profile của Project (S6); trên app: Project ClassForMe, Setup chưa gán, Secrets thiếu env so với 1.22"
 
+[[unit]]
+id = "AC-318"
+type = "AC"
+fr = ["FR-205", "FR-74"]
+round_born = 1
+title = "Terminal SSH Midnight đúng cỡ ngay khi mở: lần đầu hay sau reconnect, PTY và client tmux nhận cỡ term.cols x term.rows của khung đã fit ngay khi WS mở, không cần đổi bố cục (bấm icon thư mục). show() fit trước khi nối (/ssh/pty?c=&r= cỡ thật, như 1.22 js/pty.js); ws.onopen gửi {t:'r'} cỡ hiện tại (2.0.1: nối trước fit nên PTY 80x24, lệnh đổi cỡ lúc CONNECTING bị bỏ)"
+scope = ["man/ssh/trang/sh-term.js", "man/ssh/tests/ssh_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-318 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "đảo lại show() thành connect() rồi refit(): URL /ssh/pty mang c=80&r=24; bỏ cmd({t:'r'}) ở ws.onopen: fit lúc WS còn CONNECTING thì PTY giữ cỡ cũ, sau reconnect cũng vậy; trên app Chrome Mac 1280x800: mở Host lần đầu mà stty size trong terminal là 24 80 hay khác cỡ xterm cho tới khi bấm icon thư mục"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-331"
+type = "AC"
+fr = ["FR-218"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "JIG.toast nhận {action, ms}: toast có nút, giữ tới khi bấm; chữ ký cũ JIG.toast(m,t) không đổi"
+scope = ["ui/jig.js", "ui/ui.css", "ui/README.md", "tests/khung_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-331 tests/khung_midnight.test.cjs"
+falsifier = "toast có action tự tắt sau thời hạn mặc định; bấm nút không gọi action hay không tắt; ca AC-262 cũ đỏ"
+
+[[unit]]
+id = "AC-332"
+type = "AC"
+fr = ["FR-218"]
+round_born = 1
+chu = "jig-svc-vo"
+title = ".check:disabled có kiểu riêng và lớp chung .selbar lấy token .ch-bar (lệch M-K11), theo design system"
+scope = ["ui/ui.css", "ui/README.md", "tests/khung_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-332 tests/khung_midnight.test.cjs"
+falsifier = "ô .check:disabled cùng computed style với ô bật; .selbar có màu ngoài token"
+
+[[unit]]
+id = "AC-329"
+type = "AC"
+fr = ["FR-218"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Hết phiên PROD trên trang Midnight: đúng một toast lỗi có nút «Sign in to PROD…», không lặp khi toast còn; trang form cũ vẫn một .pp-nut"
+scope = ["ui/chung.js", "tests/phien_prod.test.cjs", "tests/e2e_pp_toast_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-329 tests/phien_prod.test.cjs"
+falsifier = "3 POST cùng lúc trả can_phien_prod → 0 hay 3 toast; trang form cũ có 2 .pp-nut"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-330"
+type = "AC"
+fr = ["FR-218"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Đang bận (jigDangDo khác rỗng) không tính là nghỉ trên PROD: đặt lại ppNghi, không đổi env, không toast lặp"
+scope = ["ui/chung.js", "tests/phien_prod.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-330 tests/phien_prod.test.cjs"
+falsifier = "đang bận qua 16 phút mà env bị đổi hay có toast «The environment stays PROD»; hết bận 15 phút mà không về env thấp"
+
+[[unit]]
+id = "AC-328"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Hard refresh (refresh=hard) một app (menu More, 8 mục) và theo lô song song tối đa 3: POST /argo/lam-moi không kế hoạch, không gõ env, không ghi Activity, không ghi cụm; cụm PROD cần phiên PROD"
+scope = ["man/argo/trang/argo.js", "man/argo/cau/__init__.py", "man/argo/cau/argo.py", "argo_token.py", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/TESTS", "man/argo/tests/argo_cau_midnight.py", "man/argo/tests/trang_thai.cjs", "tests/argo_sync.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-328 man/argo/tests/argo_lo.test.cjs man/argo/tests/argo_cau_midnight.py"
+falsifier = "4 app → hơn 3 yêu cầu đang chờ; có hộp gõ env; Activity có dòng mới; có lệnh ghi tới Argo ngoài refresh=hard; menu More không phải 8 mục; trên SIT thật Argo không đổi Last refreshed"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-319"
+type = "AC"
+fr = ["FR-216"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ô chọn mỗi dòng, ô chọn tất cả chỉ lấy dòng đang hiện theo bộ lọc, phím x, chọn xuyên Project; đổi bộ lọc/Refresh bỏ app không còn; M-A12"
+scope = ["man/argo/trang/argo.js", "man/argo/trang/argo.css", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-319 man/argo/tests/argo_lo.test.cjs"
+falsifier = "lọc Degraded (2 dòng) rồi chọn tất cả mà thanh báo khác 2 selected; đổi env mà còn app chọn"
+
+[[unit]]
+id = "AC-320"
+type = "AC"
+fr = ["FR-216"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Trần 5 app một lô khi env đúng chữ PROD, không tính PREPROD dù «PREPROD uses PROD» (Q2-a 02/12) (ô thứ 6 khoá, chọn tất cả tắt khi hiện >5 dòng), non-PROD không trần"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py", "man/argo/trang/argo.css"]
+receipt_cmd = "python3 tools/bien_lai.py AC-320 man/argo/tests/argo_lo.test.cjs"
+falsifier = "PROD chọn 6 → 6 selected; SIT chọn tất cả 12 dòng mà khác 12 selected"
+
+[[unit]]
+id = "AC-321"
+type = "AC"
+fr = ["FR-216"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Thanh .selbar đếm app đủ điều kiện cho Sync, Restart pods, Reload secrets, Hard refresh; nút 0 tắt kèm lý do"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-321 man/argo/tests/argo_lo.test.cjs"
+falsifier = "3 app, 1 Synced mà nút khác «Sync 2»; app đang chạy việc hay app nhiều ExternalSecret vẫn được đếm"
+
+[[unit]]
+id = "AC-322"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Một hộp xác nhận cho cả lô: mở kế hoạch song song tối đa 4 (kế hoạch đầu một mình khi đệm lạnh, khoá quanh runner.memo trong argo_list), liệt kê từng app và app bị loại, gõ env một lần, Cancel không ghi"
+scope = ["man/argo/trang/argo.js", "man/argo/trang/argo.css", "man/argo/cau/argo.py", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/argo_sync.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-322 man/argo/tests/argo_lo.test.cjs tests/argo_sync.py"
+falsifier = "chọn 3, Cancel mà có POST /argo/sync hay /argo/xoa; gõ sai env mà nút chạy bật; 4 lần mở kế hoạch đồng thời khi đệm lạnh chạy 4 tiến trình đọc env"
+
+[[unit]]
+id = "AC-323"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Cầu vẫn chốt từng app: mỗi app một POST mang mã kế hoạch riêng, một dòng Activity; mã gửi lại bị từ chối; kế hoạch lệch env bị từ chối; lô xuyên Project gửi đúng phạm vi Project"
+scope = ["tests/argo_sync.py", "tests/argo_xoa.py", "man/argo/tests/argo_cau_midnight.py", "man/argo/tests/argo_lo.test.cjs", "man/argo/trang/argo.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-323 tests/argo_sync.py tests/argo_xoa.py man/argo/tests/argo_cau_midnight.py"
+falsifier = "lô 3 app ra ít hơn 3 POST hay dùng chung mã; gửi lại mã được nhận; lệch env mà có lệnh ghi; lô 2 Project bị 409 _foreign_plan"
+
+[[unit]]
+id = "AC-324"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Restart pods/Reload secrets theo lô tuần tự, app sau chờ app trước Ready, dừng lô khi một app hỏng (not started); busy() đúng suốt lô, lô chụp env lúc bấm"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-324 man/argo/tests/argo_lo.test.cjs"
+falsifier = "Argo giả app 2 không Ready mà có POST /argo/xoa của app 3; đổi env (pick hay nhanEnv) giữa lô làm app sau gửi xac_nhan env mới"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-325"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Kế hoạch hết hạn giữa lô được mở lại, so cả env và revision (Sync); lệch thì skipped: plan changed; phản hồi mo có han"
+scope = ["man/argo/trang/argo.js", "man/argo/cau/argo.py", "man/argo/cau/argo_xoa.py", "tests/argo_sync.py", "tests/argo_xoa.py", "man/argo/tests/argo_lo.test.cjs", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-325 man/argo/tests/argo_lo.test.cjs tests/argo_sync.py tests/argo_xoa.py"
+falsifier = "cầu giả han:1, lô 2 app mà trang gửi mã hết hạn hay cầu báo expired; revision mở lại khác hộp đã duyệt mà vẫn có POST ghi"
+
+[[unit]]
+id = "AC-326"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Sync theo lô song song tối đa 3, một app lỗi không dừng app khác; toast tổng x ok, y failed, z skipped, w not started có nút xem từng app, báo macOS"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_lo.test.cjs", "man/argo/tests/trang_thai.cjs", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-326 man/argo/tests/argo_lo.test.cjs"
+falsifier = "5 app mà có lúc hơn 3 POST /argo/sync đang chờ; toast đếm sai ok/failed"
+
+[[unit]]
+id = "AC-327"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Cụm PROD (gate_cluster, gồm PREPROD khi PREPROD uses PROD) cần phiên PROD; hết phiên giữa lô: app đang chạy chạy xong, app sau not started, đúng một toast Sign in to PROD"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_lo.test.cjs", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-327 man/argo/tests/argo_lo.test.cjs"
+falsifier = "hết phiên sau app 1 mà app 2 có POST ghi; Sync song song hết phiên ra 0 hay 3 toast"
+
+[[unit]]
+id = "AC-333"
+type = "AC"
+fr = ["FR-219"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "«Hold to reveal» luôn có phản hồi: lỗi luôn toast kể cả đã thả nút; can_phien_prod → đúng một toast có nút Sign in to PROD…; thả sớm → toast Press and hold to reveal; giữ có phiên → hiện giá trị như cũ"
+scope = ["man/secret/trang/sm.js", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_hold_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-333 man/secret/tests/sm_trang.test.cjs"
+falsifier = "PROD chưa có phiên, có tệp local: pointerdown rồi pointerup ngay ra 0 toast (phải đúng 1 có nút); có phiên: bấm nhanh không có toast hướng dẫn, giữ mà .sm-val không hiện giá trị"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-334"
+type = "AC"
+fr = ["FR-219"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Setup › Workspaces luôn có hàng PROD (AWS environment per env, Separate sign-in) kể cả khi Project không khai PROD; gán profile thì hasProd bật, Sign in to PROD dùng được, Secrets hiện PROD"
+scope = ["man/setup/trang/setup.js", "man/setup/tests/setup_dom.cjs", "man/setup/tests/setup_midnight.test.cjs", "man/setup/tests/setup_cau.py", "man/setup/tests/setup_proto.test.cjs", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-334 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "workspace ClassForMe, aws-env.json không có PROD: không có #f-ws-PROD; chọn aeh-prod-saas, Save mà /secret k.envs không có PROD; nút Sign in to PROD vẫn disabled"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-335"
+type = "AC"
+fr = ["FR-220"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "tests/do_may.py ca AC-170 «không có brew» không phụ thuộc máy: fresh không có aws, giả has_boto3 và _start_install, đo đúng nhánh brew; không cài gì thật; make check chạy qua trên Mac"
+scope = ["tests/do_may.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-335 tests/do_may.py"
+falsifier = "trên Mac (Homebrew, không boto3) ca hỏng hay có tiến trình pip thật; trên .203 (có boto3) ca xanh mà install_aws không được gọi; make check trên Mac còn dừng ở do_may.py"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-336"
+type = "AC"
+fr = ["FR-221"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Ports SSH Midnight: bảng Forwarded đủ cột Mac / Host / Direction / Every time và câu giải nghĩa; Mac → Host sống có Open in browser; tunnel đứt ghi closed kèm Reopen (GET /ssh/cong kiem=1); cổng đã lưu chưa mở có Open / Forget"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh.css", "man/ssh/tests/ssh_d19.test.cjs", "man/ssh/tests/ssh_midnight.test.cjs", "man/ssh/tests/trang_thai.cjs", "tests/e2e_ssh_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-336 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "giết master ssh mà hàng không ra closed/Reopen; hàng Mac → Host không có link http://localhost:<mac>/; hàng đã lưu không có Forget"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-337"
+type = "AC"
+fr = ["FR-221"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Ports SSH Midnight: bảng Listening cột Port | Program và Look again; ô thêm cổng có nhãn, câu giải thích đổi theo chiều, ô Open every time this Host connects"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh.css", "man/ssh/tests/ssh_d19.test.cjs", "man/ssh/tests/ssh_midnight.test.cjs", "man/ssh/tests/trang_thai.cjs", "tests/e2e_ssh_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-337 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "đổi chiều sang Host → Mac mà câu giải thích không đổi; Listening không có cột Program"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-338"
+type = "AC"
+fr = ["FR-221"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Hàng tab SSH hiện số cổng đang chuyển của Host, bấm mở Ports (M-S14)"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh.css", "man/ssh/tests/ssh_d19.test.cjs", "man/ssh/tests/ssh_midnight.test.cjs", "man/ssh/tests/trang_thai.cjs", "tests/e2e_ssh_midnight_wk.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-338 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "mở 1 tunnel mà không thấy 1; đóng hết mà số còn"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-339"
+type = "AC"
+fr = ["FR-222"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Lọc env ở tab Secrets: bộ chọn All hay một env (dùng chung ba tab), danh sách, số data-n, nhóm env chỉ còn env chọn; nhớ theo Project (JIG.store); env nhớ không còn thì về All"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_loc_wk.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-339 man/secret/tests/sm_trang.test.cjs"
+falsifier = "chọn PT mà còn hàng/nhóm SIT hay UAT; số đếm còn tính SIT; tải lại mất lựa chọn; env đã nhớ không còn mà màn trống thay vì All"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-340"
+type = "AC"
+fr = ["FR-222"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Lọc env ở Config matrix: chỉ còn cột env chọn; Compare with code chỉ gọi /sm/doi-chieu cho env đó; Errors only chạy trên cột đang hiện"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_loc_wk.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-340 man/secret/tests/sm_trang.test.cjs"
+falsifier = "còn cột SIT khi chọn PT; có POST /sm/doi-chieu env sit khi đang chọn PT"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-341"
+type = "AC"
+fr = ["FR-222"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Lọc env ở Files: chỉ còn tệp env chọn, cùng lựa chọn với Secrets và Matrix"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_loc_wk.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-341 man/secret/tests/sm_trang.test.cjs"
+falsifier = "còn tệp SIT/UAT khi chọn PT; đổi lựa chọn ở Files mà tab Secrets không theo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-342"
+type = "AC"
+fr = ["FR-223"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Ô tag drawer Trigger builds lấy tag GitLab qua /tags?repo=, chọn sẵn tag mới nhất, giữ tag các env kèm ghi chú, gõ tay được, SIT giữ HEAD main, GitLab lỗi không trắng"
+scope = ["man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/tests/**", "tests/e2e_jk_argo_wk.sh", "tests/e2e_jk_argo_wk.js", "tests/e2e_jk_argo_kho.py", "tests/e2e_jk_argo_cau.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-342 man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "GitLab giả có rc-1.4.0-1 chưa env nào build: mở drawer mà ô không có hay không chọn sẵn; GitLab lỗi mà drawer trắng hay mất tag các env; không gõ được ref khác"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-343"
+type = "AC"
+fr = ["FR-224"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Rebuild Jenkins đọc parameter build gốc (actions.parameters theo PARAM_ORDER) và gửi đúng; hộp xác nhận liệt kê từng param"
+scope = ["man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/cau/jenkins.py", "man/jenkins/cau/__init__.py", "man/jenkins/tests/**", "tests/e2e_jk_argo_wk.sh", "tests/e2e_jk_argo_wk.js", "tests/e2e_jk_argo_kho.py", "tests/e2e_jk_argo_cau.sh", "tests/proto/mien_tru.json", "nguon/jenkins/wf.py", "nguon/jenkins/wf_cfm.py", "nguon/jenkins/TESTS/**", "docs/prds/prd-jig-midnight-prototype-2026-11-30/do-1-1/jenkins.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-343 man/jenkins/tests/jenkins_hang.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Build SIT gốc GIT_TAG=v1.2, Rebuild xong build mới GIT_TAG rỗng/mặc định; hộp xác nhận không hiện GIT_TAG=v1.2"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-344"
+type = "AC"
+fr = ["FR-224"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Hộp xác nhận Rebuild có ô từng param điền sẵn giá trị gốc, sửa được, gửi giá trị đã sửa; env có gate vẫn chặn tag chưa qua gate"
+scope = ["man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/cau/jenkins.py", "man/jenkins/cau/__init__.py", "man/jenkins/tests/**", "tests/e2e_jk_argo_wk.sh", "tests/e2e_jk_argo_wk.js", "tests/e2e_jk_argo_kho.py", "tests/e2e_jk_argo_cau.sh", "tests/proto/mien_tru.json", "nguon/jenkins/wf.py", "nguon/jenkins/wf_cfm.py", "nguon/jenkins/TESTS/**", "docs/prds/prd-jig-midnight-prototype-2026-11-30/do-1-1/jenkins.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-344 man/jenkins/tests/jenkins_hang.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Sửa GIT_TAG mà build mới vẫn giá trị cũ; ở UAT đổi RC_TAG sang tag chưa qua gate mà vẫn POST"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-345"
+type = "AC"
+fr = ["FR-225"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Mở màn Git vẽ bảng Open ≤3 s lạnh, ≤0,5 s nóng, không chờ Merged/Closed; mở màn thường không gửi moi=1"
+scope = ["man/git/trang/**", "man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/e2e_git*", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-345 man/git/tests/git_midnight.test.cjs"
+falsifier = "Giả GitLab merged chậm 10 s mà sau 3 s Open còn skeleton; nhật ký thấy moi=1 khi chỉ mở màn"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-346"
+type = "AC"
+fr = ["FR-225"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Bớt N+1 khi đọc danh sách MR, giữ kết nối HTTP trong một lượt đọc; merged 20 MR ≤2,5 s"
+scope = ["man/git/trang/**", "man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/e2e_git*", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-346 man/git/tests/gl_lenh.py"
+falsifier = "curl /git/mr/ds?state=merged&moi=1 trên Mac classforme > 2,5 s"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-347"
+type = "AC"
+fr = ["FR-225"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Ngăn kéo MR đọc song song, approvals một lần, đệm 60 s, xoá đệm sau thao tác ghi; mở lại ≤0,3 s"
+scope = ["man/git/trang/**", "man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/e2e_git*", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-347 man/git/tests/mr_nhan.py"
+falsifier = "Mở lại cùng MR trong 60 s > 0,3 s; approve xong mở lại vẫn trạng thái cũ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-348"
+type = "AC"
+fr = ["FR-226"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "runner.memo gộp lượt đọc trùng khoá đang chạy (single-flight), moi=1 cũng gộp"
+scope = ["cau/runner.py", "tests/memo_gop.py", "Makefile", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-348 tests/memo_gop.py"
+falsifier = "2 request /git/mr/ds song song lúc đệm trống mà nhật ký có 2 tiến trình mr-ds"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-349"
+type = "AC"
+fr = ["FR-226"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "runner.memo trả bản cũ ≤5 phút kèm doc_luc rồi làm mới nền cho khoá tự khai cu_toi_da (đợt này: MR của Git); lỗi không đệm"
+scope = ["cau/runner.py", "tests/memo_gop.py", "man/git/trang/**", "man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/e2e_git*", "tests/proto/mien_tru.json", "Makefile", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-349 tests/memo_gop.py"
+falsifier = "/git/mr/ds sau 25 s > 50 ms; lỗi GitLab mà trả bản cũ không kèm báo; màn khác đổi hành vi"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-351"
+type = "AC"
+fr = ["FR-227"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Hộp Add missing fields: bấm/bỏ tích/đổi chọn/gõ ở bất kỳ hàng nào không đóng hộp, không gửi; chỉ Cancel/Esc/nền đóng; Add chỉ gửi hàng còn tích; PROD vẫn gõ PROD"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_loc_wk.sh", "tests/proto/mien_tru.json", "docs/prds/prd-jig-midnight-prototype-2026-11-30/do-1-1/secret.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-351 man/secret/tests/sm_trang.test.cjs"
+falsifier = "≥2 hàng, bỏ tích hàng 1 hay bấm hàng 0 mà hộp đóng hoặc có POST /sm/them-thieu"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-350"
+type = "AC"
+fr = ["FR-227"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Hộp Add missing fields: Copy from S đọc ngay /sm/gia-tri khi mở hộp, hiện thẳng giá trị trong ô sửa được; không sửa gửi chep, sửa gửi moi; nguồn PROD không phiên báo + Sign in; field bí mật không chép"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_trang.test.cjs", "man/secret/tests/sm_do.test.cjs", "man/secret/tests/trang_thai.cjs", "man/secret/tests/e2e_sm_loc_wk.sh", "tests/proto/mien_tru.json", "docs/prds/prd-jig-midnight-prototype-2026-11-30/do-1-1/secret.md", "man/secret/cau/midnight.py", "man/secret/tests/sm_midnight.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-350 man/secret/tests/sm_trang.test.cjs"
+falsifier = "Ô ẩn/trống khi chọn Copy; sửa mà tệp vẫn giá trị S; số 5 thành \"5\" khi không sửa; nguồn PROD không phiên mà Add được hàng ô rỗng"
+needs = ["machine"]
+
 # >>> sas-jig: đơn vị do sas-jig/cai.py đăng ký, sửa ở sas-jig/shield/catalog.toml rồi chạy lại cai.py dung
 
 [[unit]]

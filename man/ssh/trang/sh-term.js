@@ -73,6 +73,7 @@ export function createTerm(host, parentEl, opts = {}) {
       const again = !!x.tries;
       x.open = true; x.tries = 0; x.fails = 0;
       if (again) term.reset(); // tmux vẽ lại cả màn
+      cmd({ t: 'r', c: term.cols, r: term.rows }); // AC-318: fit lúc WS còn CONNECTING thì onResize bị bỏ, gửi lại cỡ thật khi mở
       el.dataset.xong = '1';
       if (!again && opts.onFocusWanted && opts.onFocusWanted()) term.focus(); // FR-117: không cướp focus khi người dùng đang gõ ở ô khác
     };
@@ -130,8 +131,8 @@ export function createTerm(host, parentEl, opts = {}) {
     /** Xem cửa sổ tmux id (tab terminal). Lần đầu thì nối; đã nối thì chỉ bảo cầu đổi cửa sổ. */
     show(id) {
       if (id && id !== x.tab) { x.tab = id; if (x.ws) cmd({ t: 'w', w: id }); }
+      refit(); // AC-318: fit trước khi nối, để /ssh/pty?c=&r= mang cỡ thật (như 1.22 js/pty.js), không 80x24
       if (!x.ws && !x.timer) connect();
-      refit();
     },
     write: (s) => send(enc.encode(s)),
     focus: () => term.focus(),

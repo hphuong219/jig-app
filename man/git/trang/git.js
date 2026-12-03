@@ -110,31 +110,36 @@ async function readState(state, fresh) {
   return { mrs: [], parts };
 }
 const wsSig = () => JSON.stringify((C.ds() || []).map((p) => p.ma));
-async function readAll(fresh) {
+// AC-345 (FR-225): mỗi state ghi vào DATA ngay khi về và báo onState(s); trang vẽ bảng Open khi opened về, không chờ Merged/Closed
+async function readAll(fresh, onState) {
   if (!fresh && STATE.fresh) return STATE.fresh; // đọc nền trong lúc Refresh: chờ Refresh, không đè kết quả của nó bằng bản đệm
   const seq = ++STATE.seq;
   const run = (async () => {
     await C.tai();
     if (STATE.wsSig === null) STATE.wsSig = wsSig();
-    const S = ['opened', 'merged', 'closed'];
-    const got = C.wsKhongDoc() ? S.map(() => ({ mrs: [], parts: [{ ma: '', ten: '', k: { loi: MR_KHONG_DA } }] })) : await Promise.all(S.map((s) => readState(s, fresh)));
-    if (seq !== STATE.seq) return false; // một lượt mới hơn đã bắt đầu: kết quả của nó mới được vẽ
-    const groups = new Set();
-    S.forEach((s, i) => {
-      for (const part of got[i].parts) {
+    const take = (s, d) => {
+      if (seq !== STATE.seq) return; // một lượt mới hơn đã bắt đầu: kết quả của nó mới được vẽ
+      const groups = new Set();
+      for (const part of d.parts) {
         const k = part.k || {};
         if (k.toi && k.toi.user) { ME = k.toi.user; PEOPLE[ME] = k.toi.ten || ME; }
-        if (s === 'opened' && k.nhom) groups.add(k.nhom);
-        for (const r of k.mr || []) got[i].mrs.push(toMr(r, part.ma));
+        if (k.nhom) groups.add(k.nhom);
+        for (const r of k.mr || []) d.mrs.push(toMr(r, part.ma));
       }
-      DATA[s] = got[i];
-    });
-    GROUP = [...groups].join(', ');
-    return true;
+      DATA[s] = d;
+      if (s === 'opened') GROUP = [...groups].join(', ');
+      if (onState) try { onState(s); } catch (e) { W.console?.error?.(e); }
+    };
+    const S = ['opened', 'merged', 'closed'];
+    if (C.wsKhongDoc()) S.forEach((s) => take(s, { mrs: [], parts: [{ ma: '', ten: '', k: { loi: MR_KHONG_DA } }] }));
+    else await Promise.all(S.map((s) => readState(s, fresh).then((d) => take(s, d))));
+    return seq === STATE.seq;
   })();
   if (fresh) { STATE.fresh = run; run.finally(() => { if (STATE.fresh === run) STATE.fresh = null; }).catch(() => {}); }
   return run;
 }
+// Đợi riêng bảng Open (moMuc chỉ cần opened): xong khi opened về, hay khi lượt đọc kết thúc
+const readOpened = () => new Promise((res) => { readAll(false, (s) => s === 'opened' && res()).then(res, res); });
 // Câu 1.22 cho lỗi đọc, repo không đọc được, repo không link, danh sách bị cắt (docCu của ui/cong-cu.js; git.js 1.22)
 const docCu = (cau, k) => cau + ' ' + k.loi + ' ' + (k.doc_luc ? 'Last successful read at ' + k.doc_luc + '.' : 'No successful read yet.');
 function notes(state) {
@@ -185,7 +190,14 @@ JIG.screen('git', {
     STATE.draw = draw;
     STATE.extra = [];
     if (ui.tab === 'mr') skeleton(body);
-    return readAll(false).then(draw).then(openPending);
+    // AC-345: mở màn đọc đệm (không moi=1); bảng vẽ ngay khi opened về, Merged/Closed về sau chỉ cập nhật đếm và danh sách của chúng
+    let drawn = false;
+    const early = (s) => {
+      if (STATE.draw !== draw) return;
+      if (drawn) { if (ui.tab === 'mr') STATE.upd?.(s); return; }
+      if (s === 'opened' && ui.tab === 'mr') { drawn = true; draw(); }
+    };
+    return readAll(false, early).then(() => { if (!drawn && STATE.draw === draw) draw(); }).then(openPending);
   },
   // Shell mở lại màn (1.22 khiMo): đọc lại khi không có hộp, ngăn kéo hay lệnh ghi đang chạy; lựa chọn giữ theo khoá
   show() { if (STATE.draw && !STATE.writing && !document.querySelector('.backdrop,.drawer-wrap') && ui.tab === 'mr') readAll(false).then(() => !STATE.writing && STATE.draw()); },
@@ -215,15 +227,16 @@ window.khiWs = () => {
   readAll(false).then(() => STATE.draw && STATE.draw());
 };
 
+function skelRows() { return Array.from({ length: 6 }, () => '<div class="row gl-row"><span class="skel" style="width:16px;height:16px"></span><div style="display:grid;gap:6px"><span class="skel" style="width:40%"></span><span class="skel" style="width:70%"></span></div><span class="skel" style="width:70px"></span><span class="skel" style="width:60px"></span><span class="skel" style="width:50px"></span><span class="skel" style="width:120px;height:26px"></span></div>').join(''); }
 function skeleton(body) {
-  body.innerHTML = `<div class="card gl-card">${Array.from({ length: 6 }, () => '<div class="row gl-row"><span class="skel" style="width:16px;height:16px"></span><div style="display:grid;gap:6px"><span class="skel" style="width:40%"></span><span class="skel" style="width:70%"></span></div><span class="skel" style="width:70px"></span><span class="skel" style="width:60px"></span><span class="skel" style="width:50px"></span><span class="skel" style="width:120px;height:26px"></span></div>').join('')}</div>`;
+  body.innerHTML = `<div class="card gl-card">${skelRows()}</div>`;
 }
 
 // ── Danh sách MR ──
 function drawMr(body) {
   const all = allMrs();
   const ps = C.ds();
-  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, all.filter(f.f).length]));
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, DATA[f.src] ? all.filter(f.f).length : ''])); // AC-345: state chưa về thì chưa có số
   body.innerHTML = `
       <div class="toolbar">
         <div class="seg gl-filter" role="tablist" aria-label="Filter merge requests"><span class="pill"></span>${FILTERS.map((f) => `<button role="tab" data-f="${f.id}" aria-selected="${f.id === ui.filter}">${esc(f.label)}<span class="gl-count" data-count="${f.id}">${counts[f.id]}</span></button>`).join('')}</div>
@@ -247,7 +260,9 @@ function drawMr(body) {
   if (projSeg) projSeg.onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; ui.proj = b.getAttribute('data-p'); ui.sel.clear(); projSeg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); list(); };
   const q = body.querySelector('[data-q]'); q.oninput = () => { ui.q = q.value; list(); };
   const listEl = body.querySelector('[data-list]');
-  const recount = () => FILTERS.forEach((f) => { const c = body.querySelector(`[data-count=${f.id}]`); const n = allMrs().filter(f.f).length; if (c && c.textContent != n) { c.textContent = n; c.classList.remove('gl-bump'); void c.offsetWidth; c.classList.add('gl-bump'); } });
+  const recount = () => FILTERS.forEach((f) => { const c = body.querySelector(`[data-count=${f.id}]`); const n = DATA[f.src] ? allMrs().filter(f.f).length : ''; if (c && c.textContent != n) { c.textContent = n; c.classList.remove('gl-bump'); void c.offsetWidth; c.classList.add('gl-bump'); } });
+  // AC-345: một state về sau lần vẽ đầu: cập nhật đếm, vẽ lại danh sách chỉ khi bộ lọc đang xem đọc từ state đó
+  STATE.upd = (st) => { if (!body.isConnected) return; recount(); if (FILTERS.find((x) => x.id === ui.filter).src === st) list(); };
   const visible = () => {
     const F = FILTERS.find((x) => x.id === ui.filter); const v = ui.q.trim().toLowerCase();
     return (DATA[F.src]?.mrs || []).filter(F.f).filter((m) => !ui.proj || m.du_an === ui.proj)
@@ -266,7 +281,8 @@ function drawMr(body) {
     drawNotes();
     const ds = visible().sort((a, b) => a.upd - b.upd);
     const F = FILTERS.find((x) => x.id === ui.filter), failed = (DATA[F.src]?.parts || []).filter((p) => p.k && p.k.loi);
-    if (!ds.length && failed.length) {
+    if (!DATA[F.src]) listEl.innerHTML = skelRows(); // AC-345: state của bộ lọc này chưa về (Merged/Closed đọc sau Open)
+    else if (!ds.length && failed.length) {
       // L2: không đọc được thì nói là không đọc được, không vẽ như danh sách rỗng (1.22 trangThaiDs 'loi', nút Retry)
       listEl.innerHTML = `<div class="empty">${icon('alert')}<b>Could not read merge requests.</b><span>${esc(failed.map((p) => (many() && p.ten ? p.ten + ': ' : '') + p.k.loi).join(' '))}</span><button class="btn sm" data-retry>Retry</button></div>`;
       listEl.querySelector('[data-retry]').onclick = () => document.querySelector('[data-act=refresh]')?.click();
@@ -622,7 +638,7 @@ window.chonHetDuyet = () => {
 // FR-50 (1.22, L2): Review… của Waiting mở hộp approve của MR này qua shell (jigDenMuc gọi moMuc của trang). Trả lý do khi không làm được.
 window.moMuc = async (x) => {
   if (ui.tab !== 'mr') document.querySelector('#gl-tabs [data-id=mr]')?.click();
-  await readAll(true);
+  await readOpened(); // AC-345: không moi=1 (chỉ Refresh bỏ đệm); chỉ chờ bảng Open
   STATE.draw?.();
   const m = (DATA.opened?.mrs || []).find((y) => y.pid === x.pid && y.iid === x.iid && (!x.du_an || !y.du_an || y.du_an === x.du_an));
   if (!m || !needsMe(m)) return `${x.repo} !${x.iid} can no longer be approved by you.`;

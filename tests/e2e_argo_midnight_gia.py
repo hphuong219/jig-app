@@ -7,7 +7,9 @@ Khác Argo giả của tests/e2e_jk_argo_cau.sh (đồ dùng chung, không sửa
   - health của app suy từ pod (pod Degraded → app Degraded; Progressing → Progressing), như Argo thật;
   - managed-resources có Service và HTTPRoute cho Service links (FR-196).
 Mọi yêu cầu ghi một dòng JSON vào $W/argo.jsonl ({m, p, ma, q}); $W/pods.log: «giây số_pod_Ready» của sit-pay-order-svc mỗi lần đổi (không lúc nào 0 khi
-Reload secrets, Restart one by one, Delete pod ở app hai pod). Dữ liệu chỉ loopback, không token thật, không mạng."""
+Reload secrets, Restart one by one, Delete pod ở app hai pod). Dữ liệu chỉ loopback, không token thật, không mạng.
+Cờ $W/co/khong-ready-<app> (bộ lái đặt bằng «co», FR-217 AC-324): pod mới của RS dựng lại không bao giờ Ready (CrashLoopBackOff), cầu dừng việc ngay
+(«A new pod crashed.») thay vì chờ POD_WAIT 180 giây."""
 import json
 import os
 import sys
@@ -74,6 +76,12 @@ CHO = []  # (lúc, hàm): đổi trạng thái sau một quãng (pod mới Ready
 def health_of(ten):
     hs = [(p.get("health") or {}).get("status") for p in NODES[ten] if p["kind"] == "Pod"]
     return "Degraded" if "Degraded" in hs else "Progressing" if "Progressing" in hs or not hs else "Healthy"
+
+
+def sync_of(ten):
+    """Cờ $W/co/lech-<app> (bộ lái «co»): app đang OutOfSync tới khi Argo giả nhận POST …/sync của nó (FR-217, AC-326)."""
+    st = APP[ten]["status"]["sync"]
+    return {**st, "status": "OutOfSync"} if os.path.exists(os.path.join(W, "co", "lech-" + ten)) else st
 
 
 def ready(ten="sit-pay-order-svc"):
@@ -176,7 +184,7 @@ class H(BaseHTTPRequestHandler):
             return self.tra(401, {"message": "no token"})
         if x.path == "/api/v1/applications":
             with LOCK:
-                items = [{**a, "status": {**a["status"], "health": {"status": health_of(k)}}} for k, a in APP.items()]
+                items = [{**a, "status": {**a["status"], "sync": sync_of(k), "health": {"status": health_of(k)}}} for k, a in APP.items()]
             return self.tra(200, {"items": items})
         if x.path.startswith("/api/v1/account/can-i/"):
             return self.tra(200, {"value": "yes"})
@@ -209,7 +217,27 @@ class H(BaseHTTPRequestHandler):
         if t == "logs":
             return self.logs(q)
         with LOCK:
-            return self.tra(200, {**APP[n[0]], "status": {**APP[n[0]]["status"], "health": {"status": health_of(n[0])}}})
+            return self.tra(200, {**APP[n[0]], "status": {**APP[n[0]]["status"], "sync": sync_of(n[0]), "health": {"status": health_of(n[0])}}}, q)  # q: refresh=hard của Hard refresh (FR-217)
+
+    def do_POST(self):
+        """POST …/applications/<app>/sync (FR-197, AC-326): ghi argo.jsonl, app thành Synced, operation mới (startedAt bây giờ) Succeeded."""
+        tick()
+        x, q, n = self.parts()
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.headers.get("Authorization", "")[:7] != "Bearer ":
+            return self.tra(401, {"message": "no token"})
+        if n[0] not in APP or n[1:] != ["sync"]:
+            return self.tra(404, {"message": "not found"})
+        with LOCK:
+            a = APP[n[0]]
+            a["status"] = {**a["status"], "sync": {**a["status"]["sync"], "status": "Synced"},
+                           "operationState": {**a["status"]["operationState"], "phase": "Succeeded", "startedAt": iso(0), "finishedAt": iso(0),
+                                              "operation": {"initiatedBy": {"username": "jig"}}}}
+            try:
+                os.remove(os.path.join(W, "co", "lech-" + n[0]))
+            except OSError:
+                pass
+        return self.tra(200, {"metadata": {"name": n[0]}})
 
     def do_DELETE(self):
         tick()
@@ -251,8 +279,13 @@ class H(BaseHTTPRequestHandler):
                     NODES[a].extend(moi)
 
             def san():
+                hong = os.path.exists(os.path.join(W, "co", "khong-ready-" + a))
                 for p in moi:
-                    p.update(health={"status": "Healthy"}, info=[{"name": "Restart Count", "value": "0"}])
+                    if hong:
+                        p.update(health={"status": "Degraded", "message": "back-off restarting failed container"},
+                                 info=[{"name": "Status Reason", "value": "CrashLoopBackOff"}, {"name": "Restart Count", "value": "2"}])
+                    else:
+                        p.update(health={"status": "Healthy"}, info=[{"name": "Restart Count", "value": "0"}])
             CHO.append((time.time() + 0.8, lai))
             CHO.append((time.time() + 2.5, san))
         return self.tra(200, {}, q)

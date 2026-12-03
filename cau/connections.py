@@ -143,8 +143,14 @@ def setup_check(item: str) -> dict:
     return k
 
 
-def _check(item: str) -> dict:
-    rc, out = runner.run("kiem", item, limit=30)
+def try_token(item: str, name: str, value: str) -> dict:
+    """M-ST16: thử token CHƯA lưu. Token chỉ vào biến môi trường của tiến trình con này (biến thắng Keychain, keychain.export_env), không qua argv, không ghi đâu.
+    Không ghi trạng thái chung: token hỏng ở đây không nói gì về token đang lưu."""
+    return _check(item, {name: value})
+
+
+def _check(item: str, env: dict | None = None) -> dict:
+    rc, out = runner.run("kiem", item, limit=30, env=env) if env else runner.run("kiem", item, limit=30)
     if rc == 127:
         return {"loi": out.strip()}
     try:

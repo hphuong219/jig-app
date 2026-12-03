@@ -27,14 +27,22 @@ def setup_status() -> dict:
 
 
 def setup_token(lock: str, value: str) -> dict:
+    """M-ST16: thử token với đúng dịch vụ trước, dịch vụ nhận thì mới lưu. Thử hỏng thì Keychain giữ nguyên token cũ."""
+    value = value.strip()
+    if lock not in cai_dat.TOKEN_PATTERN or not cai_dat.TOKEN_PATTERN[lock].match(value):
+        return {"loi": "This does not look like a token. Check for missing characters."}
+    item = {"GITLAB_PAT": "gitlab", "JENKINS_PROD_TOKEN": "jenkins_prod"}.get(lock, "jenkins")
+    k = connections.try_token(item, lock, value)
+    if k.get("loi"):
+        return k
     try:
-        if not cai_dat.save_token(lock, value):
-            return {"loi": "This does not look like a token. Check for missing characters."}
+        cai_dat.save_token(lock, value)
     except keychain.KeychainError as e:  # FR-100: không âm thầm ghi ra tệp
         return {"loi": "Token not saved: " + str(e) + " Nothing was written to disk."}
     activity.log_event("CAI-DAT", "token", lock)
     runner.memory.clear()
-    return connections.setup_check({"GITLAB_PAT": "gitlab", "JENKINS_PROD_TOKEN": "jenkins_prod"}.get(lock, "jenkins"))
+    connections.note(item, True)
+    return k
 
 
 def setup_argo(t: str) -> dict:

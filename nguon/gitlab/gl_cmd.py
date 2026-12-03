@@ -14,6 +14,8 @@ import json
 import re
 import sys
 import time
+
+T0 = time.monotonic()  # AC-346: doc_gop.ms đo từ lúc nạp tệp (sau khi Python khởi động)
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[0] = str(ROOT)  # không để thư mục nguon/gitlab che module gốc
 import jenkins_cfm as JC  # noqa: E402  (đặt GITLAB_URL theo Setup, nạp skill, du_an theo JIG_DU_AN)
+from nguon.gitlab import phien  # noqa: E402  (AC-346: giữ kết nối trong một lượt đọc)
 
 J, P = JC.J, JC.P
 MARK = "<!-- jig-check:new-env-variables -->"  # jig_mr.py MARK (tests kiểm hai chuỗi bằng nhau)
@@ -29,6 +32,7 @@ LIST_MAX = {"opened": 100, "merged": 20, "closed": 20}  # Merged, Closed: 20 MR 
 DAYS = 30
 JOBS_MAX = 100
 FILES_MAX = 100
+POOL = 8  # luồng đọc song song; mỗi luồng giữ một kết nối (phien.py)
 
 
 def base() -> str:
@@ -71,9 +75,18 @@ def repo_of(m: dict, r: str) -> str:
     return r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m.get("project_id"))
 
 
-def row(gl, m: dict, r: str = "", detail: dict | None = None) -> dict:
+def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None) -> dict:
     """Một hàng của bảng MR. Chi tiết (pipeline, trạng thái merge, quyền) và /approvals đọc riêng; MR đang mở đọc thêm discussions (thread, note MARK).
-    Đọc chi tiết lỗi thì vẫn có hàng nhưng không cho duyệt, không cho merge (như jenkins_cfm.mr_one)."""
+    Đọc chi tiết lỗi thì vẫn có hàng nhưng không cho duyệt, không cho merge (như jenkins_cfm.mr_one).
+    pre (AC-347): kết quả đã đọc song song ở ngăn kéo, khoá "approvals", "discussions" → giá trị hay J.HttpError; có thì không đọc lại."""
+    pre = pre or {}
+
+    def got(k: str, path: str):
+        if k not in pre:
+            return gl.get(path)
+        if isinstance(pre[k], J.HttpError):
+            raise pre[k]
+        return pre[k]
     a = m.get("author") or {}
     found = {"pid": m["project_id"], "repo": repo_of(m, r), "iid": m["iid"], "tieu_de": m.get("title") or "", "url": under(m.get("web_url") or ""), "sha": m.get("sha") or "",
              "nguon": m.get("source_branch") or "", "dich": m.get("target_branch") or "", "tac_gia": a.get("name") or "", "tac_gia_user": a.get("username") or "",
@@ -82,7 +95,7 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None) -> dict:
     path = f"projects/{int(m['project_id'])}/merge_requests/{int(m['iid'])}"
     try:
         ct = detail if detail is not None else (gl.get(path) or {})
-        ap = gl.get(path + "/approvals") or {}
+        ap = got("approvals", path + "/approvals") or {}
     except J.HttpError as e:
         return {**found, "pipeline": "", "nguoi_duyet": [], "nguoi_duyet_user": [], "can": 0, "da_duyet": False, "duoc": False, "gop": "", "quyen_gop": False, "loi": e.code}
     by = [x.get("user") or {} for x in ap.get("approved_by") or []]
@@ -92,7 +105,7 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None) -> dict:
                  squash=bool(ct.get("squash", m.get("squash"))), xoa_nhanh=bool(ct.get("force_remove_source_branch", m.get("force_remove_source_branch"))))
     if found["trang_thai"] == "opened":
         try:
-            ds = gl.get(path + "/discussions?per_page=100") or []
+            ds = got("discussions", path + "/discussions?per_page=100") or []
             found.update(thread=open_threads(ds), env=mark(ds))
         except J.HttpError:
             found["loi_thread"] = True  # không đọc được thread: hàng vẫn có, không bịa số 0 cho lý do khoá
@@ -103,8 +116,82 @@ def since(days: int) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
 
 
+GQL = ("{p}: project(fullPath: ${p}) {{ mergeRequests(iids: ${i}) {{ nodes {{ iid headPipeline {{ status }} approvedBy {{ nodes {{ username name }} }} approvalsRequired "
+       "userPermissions {{ canApprove canMerge }} }} }} }}")
+
+
+def gql(gl, query: str, var: dict) -> dict:
+    """Một lời gọi GraphQL của GitLab (chỉ đọc, cùng token). Trả data; lỗi HTTP hay có errors thì J.HttpError (người gọi đọc lại bằng REST)."""
+    code, _, body = J.http("POST", f"{base()}/api/graphql", {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/json"},
+                           json.dumps({"query": query, "variables": var}).encode(), timeout=30)
+    try:
+        d = json.loads(body or b"null") if 200 <= code < 300 else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or d.get("errors") or not isinstance(d.get("data"), dict):
+        raise J.HttpError(code if code >= 300 else 0, "graphql", str((d or {}).get("errors") if isinstance(d, dict) else body)[:300])
+    return d["data"]
+
+
+GQL_PROJ = 6  # project mỗi lời gọi GraphQL: GitLab chặn truy vấn quá max complexity 250 (~35 mỗi project); quá thì chia đôi và hỏi lại
+
+
+def _gql_part(gl, pairs: list) -> tuple[dict, str]:
+    """Một lời gọi GraphQL cho các (đường project, [MR]). Trả ({(pid, iid): (chi tiết, approvals)}, lỗi một dòng hay "")."""
+    var, parts = {}, []
+    for n, (path, ms) in enumerate(pairs):
+        var[f"p{n}"], var[f"i{n}"] = path, [str(int(m["iid"])) for m in ms]
+        parts.append(GQL.format(p=f"p{n}", i=f"i{n}"))
+    head = ", ".join(f"$p{n}: ID!, $i{n}: [String!]" for n in range(len(pairs)))
+    try:
+        d = gql(gl, f"query({head}) {{ me: currentUser {{ username }} {' '.join(parts)} }}", var)
+    except J.HttpError as e:
+        if len(pairs) > 1 and "complexity" in str(e.body):
+            h = len(pairs) // 2
+            (o1, l1), (o2, l2) = _gql_part(gl, pairs[:h]), _gql_part(gl, pairs[h:])
+            return {**o1, **o2}, l1 or l2
+        return {}, f"{e.code} {str(e.body)[:200]}"
+    me = (d.get("me") or {}).get("username")
+    if not me:
+        return {}, "no user"  # không xác thực được: GraphQL chỉ trả dữ liệu công khai, không tin
+    out = {}
+    for n, (path, ms) in enumerate(pairs):
+        nodes = {str(x.get("iid")): x for x in (((d.get(f"p{n}") or {}).get("mergeRequests") or {}).get("nodes") or []) if isinstance(x, dict)}
+        for m in ms:
+            x = nodes.get(str(m["iid"]))
+            if x is None:
+                continue
+            by = [{"user": {"username": u.get("username") or "", "name": u.get("name") or ""}} for u in ((x.get("approvedBy") or {}).get("nodes") or [])]
+            perm = x.get("userPermissions") or {}
+            st = ((x.get("headPipeline") or {}).get("status") or "").lower()
+            ct = {**m, "head_pipeline": {"status": st} if st else None, "user": {"can_merge": bool(perm.get("canMerge"))}}
+            ap = {"approved_by": by, "approvals_required": x.get("approvalsRequired") or 0, "user_has_approved": any(b["user"]["username"] == me for b in by),
+                  "user_can_approve": bool(perm.get("canApprove"))}
+            out[(m["project_id"], m["iid"])] = (ct, ap)
+    return out, ""
+
+
+def batch(gl, items: list, tp) -> tuple[dict, str]:
+    """AC-346 (FR-225): MR đã merge, đã đóng không cần đọc từng MR. Danh sách REST có sẵn mọi trường trừ pipeline, người duyệt, quyền:
+    ba thứ này đọc qua GraphQL, GQL_PROJ project mỗi lời gọi, các lời gọi song song trên tp. Trả ({(pid, iid): (chi tiết, approvals)} theo khuôn REST
+    cho row(), lỗi GraphQL đầu tiên một dòng hay ""). MR không có trong kết quả (GraphQL lỗi, project không đọc được, GitLab không có trường)
+    thì không có khoá: row() đọc REST như cũ."""
+    by_path: dict = {}
+    for m in items:
+        path = ((m.get("references") or {}).get("full") or "").split("!")[0]
+        if path:
+            by_path.setdefault(path, []).append(m)
+    pairs = list(by_path.items())
+    out, loi = {}, ""
+    for o, l in tp.map(lambda i: _gql_part(gl, pairs[i:i + GQL_PROJ]), range(0, len(pairs), GQL_PROJ)):
+        out.update(o)
+        loi = loi or l
+    return out, loi
+
+
 def mr_list(state: str) -> dict:
-    """MR theo trạng thái của cả nhóm GitLab của Project (Project cũ chưa có nhóm: từng repo có link). Mỗi nguồn lỗi ghi riêng."""
+    """MR theo trạng thái của cả nhóm GitLab của Project (Project cũ chưa có nhóm: từng repo có link). Mỗi nguồn lỗi ghi riêng.
+    AC-346: /user đọc song song với danh sách; MR đang mở đọc chi tiết, approvals, discussions từng MR; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch)."""
     if state not in LIST_MAX:
         raise SystemExit("JIG_LOI tu_choi 400")
     gl = J.GitLab()
@@ -120,18 +207,34 @@ def mr_list(state: str) -> dict:
         except J.HttpError as e:
             return name, r, [], e.code
 
-    with ThreadPoolExecutor(6) as tp:
+    def who():
+        try:
+            u = gl.get("user") or {}
+            return {"user": u.get("username") or "", "ten": u.get("name") or ""}
+        except J.HttpError:
+            return None
+
+    with ThreadPoolExecutor(POOL) as tp:
+        f_me = tp.submit(who)
+        t1 = time.monotonic()
         res = list(tp.map(read, source))
-        rows = list(tp.map(lambda x: row(gl, *x), [(m, r) for _, r, items, _ in res for m in items]))
-    try:
-        u = gl.get("user") or {}
-        me = {"user": u.get("username") or "", "ten": u.get("name") or ""}
-    except J.HttpError:
-        me = None
+        items = [(m, r) for _, r, its, _ in res for m in its]
+        t2 = time.monotonic()
+        ready, gql_loi = ({}, "") if state == "opened" else batch(gl, [m for m, _ in items], tp)
+        t3 = time.monotonic()
+        rows = list(tp.map(lambda x: row(gl, x[0], x[1], *_pre(ready.get((x[0]["project_id"], x[0]["iid"])))), items))
+        me = f_me.result()
+    ms = {k: round(v * 1000) for k, v in (("nap", t1 - T0), ("ds", t2 - t1), ("gql", t3 - t2), ("hang", time.monotonic() - t3))}
     return {"mr": sorted(rows, key=lambda m: m["luc"], reverse=True), "nhom": group, "trang_thai": state, "toi": me,
             "nhom_url": f"{base()}/groups/{group}/-/merge_requests" if group else "",
             "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in rows if "loi" in m}},
-            "khong_link": [] if group else [r for r in JC.SERVICES if r not in with_link], "day": [t for t, _, items, _ in res if len(items) >= LIST_MAX[state]]}
+            "khong_link": [] if group else [r for r in JC.SERVICES if r not in with_link], "day": [t for t, _, items, _ in res if len(items) >= LIST_MAX[state]],
+            "doc_gop": {"mr": len(ready), "ms": ms, **({"loi": gql_loi} if gql_loi else {})}}  # AC-346: số MR đọc qua GraphQL (trang không dùng; để đo, chẩn đoán)
+
+
+def _pre(got: tuple | None) -> tuple:
+    """(chi tiết, pre) cho row(): có kết quả batch thì không đọc lại chi tiết, approvals."""
+    return (None, None) if got is None else (got[0], {"approvals": got[1]})
 
 
 def one(gl, pid: int, iid: int) -> dict:
@@ -180,37 +283,57 @@ def stages(jobs: list) -> list:
     return out
 
 
+def _files(gl, path: str) -> list:
+    try:
+        return gl.get(path + f"/diffs?per_page={FILES_MAX}") or []
+    except J.HttpError as e:
+        if e.code != 404:
+            raise
+        return (gl.get(path + "/changes") or {}).get("changes") or []  # GitLab cũ hơn 15.7 chưa có /diffs
+
+
 def mr_view(pid: int, iid: int) -> dict:
-    """Ngăn kéo (FR-190). Mỗi phần đọc lỗi ghi riêng ở loi_phan, phần khác vẫn hiện."""
+    """Ngăn kéo (FR-190). Mỗi phần đọc lỗi ghi riêng ở loi_phan, phần khác vẫn hiện.
+    AC-347 (FR-225): chi tiết, approvals (một lần, dùng cho cả hàng và người duyệt), tệp đổi, discussions đọc song song; job pipeline đọc sau
+    (cần id pipeline của chi tiết). MR ngoài Project: chi tiết báo 404 như cũ, phần đọc song song bị bỏ, không ra khỏi tiến trình."""
     gl = J.GitLab()
-    ct = one(gl, pid, iid)
     path = f"projects/{int(pid)}/merge_requests/{int(iid)}"
-    out = {"mr": row(gl, ct, "", ct), "mo_ta": (ct.get("description") or "")[:4000], "nguoi_duyet": [], "tep": [], "tep_cat": False, "chang": [], "pipeline_url": "", "loi_phan": {}}
-    try:
-        ap = gl.get(path + "/approvals") or {}
-        out["nguoi_duyet"] = [{"ten": (x.get("user") or {}).get("name") or "", "user": (x.get("user") or {}).get("username") or ""} for x in ap.get("approved_by") or []]
-    except J.HttpError as e:
-        out["loi_phan"]["nguoi_duyet"] = JC.error_kind(e)
-    try:
+
+    def take(f):
         try:
-            files = gl.get(path + f"/diffs?per_page={FILES_MAX}") or []
+            return f()
         except J.HttpError as e:
-            if e.code != 404:
-                raise
-            files = (gl.get(path + "/changes") or {}).get("changes") or []  # GitLab cũ hơn 15.7 chưa có /diffs
-        for f in files[:FILES_MAX]:
-            a, d = diff_count(f.get("diff") or "")
-            out["tep"].append({"duong": f.get("new_path") or f.get("old_path") or "", "them": a, "bot": d})
-        out["tep_cat"] = len(files) >= FILES_MAX
-    except J.HttpError as e:
-        out["loi_phan"]["tep"] = JC.error_kind(e)
-    hp = ct.get("head_pipeline") or {}
-    if hp.get("id"):
-        out["pipeline_url"] = under(hp.get("web_url") or "")
-        try:
-            out["chang"] = stages(gl.get(f"projects/{int(pid)}/pipelines/{int(hp['id'])}/jobs?per_page={JOBS_MAX}") or [])
-        except J.HttpError as e:
-            out["loi_phan"]["chang"] = JC.error_kind(e)
+            return e
+
+    with ThreadPoolExecutor(4) as tp:
+        f_ct = tp.submit(one, gl, pid, iid)
+        f_ap = tp.submit(take, lambda: gl.get(path + "/approvals") or {})
+        f_tep = tp.submit(take, lambda: _files(gl, path))
+        f_ds = tp.submit(take, lambda: gl.get(path + "/discussions?per_page=100") or [])
+        ct = f_ct.result()
+        ap, files, ds = f_ap.result(), f_tep.result(), f_ds.result()
+        hp = ct.get("head_pipeline") or {}
+        f_job = tp.submit(take, lambda: gl.get(f"projects/{int(pid)}/pipelines/{int(hp['id'])}/jobs?per_page={JOBS_MAX}") or []) if hp.get("id") else None
+        out = {"mr": row(gl, ct, "", ct, {"approvals": ap, "discussions": ds}), "mo_ta": (ct.get("description") or "")[:4000], "nguoi_duyet": [], "tep": [], "tep_cat": False,
+               "chang": [], "pipeline_url": "", "loi_phan": {}}
+        if isinstance(ap, J.HttpError):
+            out["loi_phan"]["nguoi_duyet"] = JC.error_kind(ap)
+        else:
+            out["nguoi_duyet"] = [{"ten": (x.get("user") or {}).get("name") or "", "user": (x.get("user") or {}).get("username") or ""} for x in ap.get("approved_by") or []]
+        if isinstance(files, J.HttpError):
+            out["loi_phan"]["tep"] = JC.error_kind(files)
+        else:
+            for f in files[:FILES_MAX]:
+                a, d = diff_count(f.get("diff") or "")
+                out["tep"].append({"duong": f.get("new_path") or f.get("old_path") or "", "them": a, "bot": d})
+            out["tep_cat"] = len(files) >= FILES_MAX
+        if f_job:
+            out["pipeline_url"] = under(hp.get("web_url") or "")
+            jobs = f_job.result()
+            if isinstance(jobs, J.HttpError):
+                out["loi_phan"]["chang"] = JC.error_kind(jobs)
+            else:
+                out["chang"] = stages(jobs)
     return out
 
 
@@ -240,6 +363,8 @@ def flag(v: str) -> str | None:
 def main() -> None:
     a = sys.argv[1:]
     cmd = a[0] if a else ""
+    if cmd in READS:
+        phien.giu(J)  # AC-346: đọc dùng lại kết nối; lệnh ghi đi J.http của skill như cũ
     if cmd == "mr-ds":
         print(json.dumps(mr_list(a[1] if len(a) > 1 else "opened")))
     elif cmd == "mr-mot":

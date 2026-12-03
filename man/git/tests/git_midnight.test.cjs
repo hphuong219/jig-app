@@ -597,3 +597,31 @@ test('FR-186 (L2) vẽ lại bảng MR (Refresh, quay lại màn) ngắt ResizeO
     assert.equal(song.size, 1, 'sau ba lần Refresh vẫn chỉ một observer sống');
   } finally { delete window.ResizeObserver; }
 });
+
+test('AC-345 (FR-225) mở màn vẽ bảng Open khi opened về, không chờ Merged/Closed treo; chúng về sau thì đếm và danh sách cập nhật', async () => {
+  const treo = [];
+  const s = await mo({ '/git/mr/ds': async (u) => { const st = new URL('http://x' + u).searchParams.get('state'); if (st !== 'opened') await new Promise((r) => treo.push(r)); return MAU.ds(st); } });
+  await ngat(10);
+  assert.equal(treo.length, 2, 'Merged và Closed đang treo');
+  assert.equal(s.$$('.skel').length, 0, 'bảng Open không còn skeleton khi Merged/Closed chưa về');
+  assert.equal(s.hang().length, MAU.SEED.eduai.filter((m) => !m.state).length);
+  assert.equal(chu(s.$('[data-count=merged]')), '', 'Merged chưa về: chưa có số');
+  await s.loc('merged');
+  assert.ok(s.$$('[data-list] .skel').length > 0, 'bộ lọc Merged chưa về: skeleton, không phải câu rỗng');
+  const q = s.$('[data-q]');
+  treo.forEach((r) => r()); await ngat(20);
+  assert.equal(s.$('[data-q]'), q, 'state về sau không vẽ lại cả trang (ô tìm giữ nguyên)');
+  assert.equal(chu(s.$('[data-count=merged]')), '2');
+  assert.deepEqual(s.hang().map((h) => h.getAttribute('data-k')), ['bff-platform-console !120', 'learning-insights !203']);
+});
+
+test('AC-345 (FR-225) mở màn và Review… từ Waiting không gửi moi=1; chỉ nút Refresh gửi', async () => {
+  const s = await mo();
+  const moi = () => s.goi.filter((g) => g.p === '/git/mr/ds' && g.u.includes('moi=1')).length;
+  assert.equal(moi(), 0, 'mở màn đọc đệm');
+  assert.equal(await window.moMuc({ pid: 100, iid: 142, repo: 'ai-store' }), ''); await ngat();
+  await s.chon('Cancel');
+  assert.equal(moi(), 0, 'Review… từ Waiting không bỏ đệm');
+  s.$('[data-act=refresh]').onclick(); await ngat(10);
+  assert.equal(moi(), 3, 'Refresh bỏ đệm cả ba state');
+});
