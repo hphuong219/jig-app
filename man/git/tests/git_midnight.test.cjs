@@ -450,7 +450,7 @@ test('FR-169, FR-215: chỉ bộ icon prototype qua icon(); không MOCK, không 
 const NEN = ['gopTai', 'gopDs', 'daTen', 'daTrang', 'layDa', 'guiDa', 'GOP_TT', 'wsCo'];
 const boNen = () => { for (const k of NEN) Reflect.deleteProperty(globalThis, k); };
 
-test('FR-135, FR-136 (L2, thay phần Git của tests/gop_git_argo.test.cjs) workspace nhiều Project: đọc từng Project kèm header, nhãn Project, lọc Project, ghi theo Project của dòng, một Project mỗi lần', async () => {
+test('FR-135, FR-136 (AC-206, AC-207, L2, thay phần Git của tests/gop_git_argo.test.cjs) workspace nhiều Project: đọc từng Project kèm header, nhãn Project, lọc Project, ghi theo Project của dòng, một Project mỗi lần', async () => {
   const P = { pay: 'Pay', tool: 'Tool' };
   const hd = [];
   const tool = (u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.nhom = 'g/tool'; k.mr = k.mr.filter((m) => [142, 388, 1204].includes(m.iid)); return k; };
@@ -497,7 +497,7 @@ test('FR-135, FR-136 (L2, thay phần Git của tests/gop_git_argo.test.cjs) wor
   } finally { boNen(); }
 });
 
-test('FR-135 (L2) workspace có mà không đọc được danh sách Project: báo lỗi, không đọc, không hiện một Project như thể là tất cả', async () => {
+test('FR-135 (AC-206, L2) workspace có mà không đọc được danh sách Project: báo lỗi, không đọc, không hiện một Project như thể là tất cả', async () => {
   const s = await mo({}, { truoc: () => { globalThis.gopTai = async () => null; globalThis.GOP_TT = null; globalThis.wsCo = () => true; } });
   try {
     assert.equal(s.goi.filter((g) => g.p === '/git/mr/ds').length, 0);
@@ -523,7 +523,7 @@ test('FR-50 (L2) Review… từ Waiting: moMuc mở hộp approve của đúng M
   assert.equal(await window.moMuc({ pid: 999, iid: 1, repo: 'x' }), 'x !1 can no longer be approved by you.');
 });
 
-test('FR-131 (L2, 1.22 moMucCho) đổi workspace từ Waiting: ý định mở MR trong sessionStorage mở hộp approve một lần; ý định cũ hơn 30 giây hay của build thì bỏ', async () => {
+test('FR-131 (AC-197, L2, 1.22 moMucCho) đổi workspace từ Waiting: ý định mở MR trong sessionStorage mở hộp approve một lần; ý định cũ hơn 30 giây hay của build thì bỏ', async () => {
   const ss = {};
   window.sessionStorage = { getItem: (k) => ss[k] ?? null, setItem: (k, v) => { ss[k] = String(v); }, removeItem: (k) => { delete ss[k]; } };
   try {
@@ -576,7 +576,7 @@ test('FR-188, FR-189 (L2, 1.22 moLink) GitLab không trả lời rõ: câu kèm 
   assert.ok(s.row('ai-store', 142), 'hàng còn đó, không giả là đã đóng');
 });
 
-test('FR-133 (L2, 1.22 khiWs) workspace đổi thành phần: đọc và vẽ lại; không đổi thì không đọc', async () => {
+test('FR-133 (AC-205, L2, 1.22 khiWs) workspace đổi thành phần: đọc và vẽ lại; không đổi thì không đọc', async () => {
   const s = await mo();
   const dem = () => s.goi.filter((g) => g.p === '/git/mr/ds').length;
   const n0 = dem();

@@ -30,7 +30,7 @@
 - 2026-12-02 [argo-lo] Ghi chú cho vo (chưa mở AC): toast Sign in đã đóng còn trong DOM 220 ms (lớp out), ppToast coi như còn hiện → lần từ chối mới trong khoảng đó không có toast.
 - 2026-12-02 Phiên LÀM để lại vòng chờ `until ! pgrep -f "<lệnh>"` tự khớp chính nó → lặp mãi (5 cái, ~3 giờ). Cuối đợt dọn; dặn chủ dùng run_in_background thay vòng pgrep.
 - 2026-12-02 [đóng] 20 AC (319..338) xong, shield check Mac xanh, chu kiem sạch, deploy xong; còn giao/ky chờ Authority thử thật; chưa push.
-- 2026-12-02 [secret-loc] Lọc env Secrets: Authority chọn áp cả Secrets+Matrix+Files, chọn MỘT env (không chip nhiều); duyệt PRD+Plan+Stack cùng lúc. AC-339..341, M-SM12 (public: M-SM15).
+- 2026-12-02 [secret-loc] Lọc env Secrets: Authority chọn áp cả Secrets+Matrix+Files, chọn MỘT env (không chip nhiều); duyệt PRD+Plan+Stack cùng lúc. AC-339..341, M-SM12 (từ 03/12 là M-SM15).
 - 2026-12-02 Mac có 2 ws chứa Project classforme: e1c39cf9 «CFM» (PROD=aeh-prod-saas) và cc346573 «ACN» (chưa gán PROD). Người dùng hay nhầm ws vì Secrets chỉ ghi tên Project.
 - 2026-12-02 [tool] .sas-jig/shield/mac.py e2e chỉ nhận tests/e2e_*; e2e của màn ở man/*/tests/ không ghi biên bản được. mac.py MỒ CÔI (không chủ) — chờ Authority giao (đề xuất jig-svc-loi).
 - 2026-12-02 [jk-tag] Authority «làm luôn. không cần test» cho AC-342: bỏ e2e, đo 1:1, shield check cả cây; chỉ biên lai. «làm xong tôi tự test luôn». Push nhánh jig-2.0.1 tới 5b7ef325 theo lời Authority.
@@ -44,3 +44,7 @@
 - 2026-12-02 [sm-them] Authority: hộp Add missing fields hiện THẲNG giá trị nguồn, đọc NGAY khi mở hộp (chấp nhận N dòng reveal trong Activity). AC-350, AC-351 (gộp lỗi data-i).
 - 2026-12-02 [2.0.3] Authority «phát hành đi»: 2.0.3 (a6035384), dmg ~/Downloads/Jig-2.0.3.dmg trên Mac, vượt cổng như 2.0.2. Không PR.
 - 2026-12-02 PR #27 jig-2.0.1 → v2 (2.0.2 + 2.0.3, 75 commit). Remote là GitHub, base v2 (2.0.1 đã ở v2). Không tự merge.
+- 2026-12-03 [jig-app] Mã §9 trùng với PR của khoalevan → bên mình đổi: M-J12→M-J13 (ô tag), M-SM12→M-SM15 (lọc env), M-ST15 AC-334 → bỏ hẳn (form PR #5 thay). Bản nội bộ cũng đã đổi theo (đem về 03/12).
+- 2026-12-03 [jig-app] Authority: hàng PROD form workspace liệt kê mọi profile; bỏ Hold to reveal (AC-333) theo PR #7; giữ bộ chọn env có All (AC-339..341); /sm/so-env ghi một dòng Activity mỗi lần so. Để SAU: chốt PROD cho chép field thường từ PROD (sm.py:588) và /sm/truong (sm.py:503); test Rebuild UAT chờ duyệt (jenkins).
+- 2026-12-03 [jig-app] Danh tính: commit cho jig-app dùng hphuong219 <77042020+hphuong219@users.noreply.github.com> (đặt ở .git/config của jig-app); global máy là người khác, factory-agent là email nội bộ — không để lọt. Hook guard_commit chặn cả `git merge` không có -m mã đơn vị.
+- 2026-12-03 [jig-app] PR #8 sync-2.0.3 → main (2.0.3 + PR #5–#7, đóng #6 #7 khi merge). e2e_sm_hold_wk/e2e_sm_loc_wk chưa viết lại (đỏ); hook guard_twin chặn Edit trong jig-app/ — classifier không cho lead ghi dòng twin vào context/DECISIONS.md; Authority tự ghi hoặc dời jig-app ra ngoài. filter-branch: dùng `-- nhánh ^main`, đừng dùng khoảng có main (mất chữ ký, đổi hash).

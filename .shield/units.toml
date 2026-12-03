@@ -1569,7 +1569,7 @@ fr = ["FR-131"]
 round_born = 1
 title = "Waiting và số đếm theo workspace (FR-131): danh sách, số trên thanh bên và Dock chỉ tính Project trong workspace; cuối Waiting có N more in other workspaces, nguồn ngoài workspace đọc lỗi thì ghi could not be read, không ghi số"
 scope = ["cau/waiting.py", "cau/trang/cho.js", "tests/workspace.py", "tests/cho_toi.py", "tests/ws_trang.test.cjs", "docs/prds/prd-jig-workspace-2026-11-25/prd.md"]
-receipt_cmd = "python3 tests/workspace.py && node --test tests/ws_trang.test.cjs && python3 tools/bien_lai.py FR-131 man/cho/tests/cho_midnight.test.cjs"
+receipt_cmd = "python3 tests/workspace.py && node --test tests/ws_trang.test.cjs && python3 tools/bien_lai.py AC-196 man/cho/tests/cho_midnight.test.cjs"
 falsifier = "Waiting hay số Dock đếm cả Project ngoài workspace; thiếu dòng N more in other workspaces; nguồn ngoài lỗi mà vẫn ghi số hay làm sai số trong workspace; bấm N more không mở sang workspace chứa Project"
 needs = ["machine"]
 
@@ -2689,6 +2689,7 @@ scope = ["man/secret/trang/sm.js", "man/secret/tests/sm_do.test.cjs", "man/secre
 receipt_cmd = "python3 tools/bien_lai.py AC-333 man/secret/tests/sm_trang.test.cjs"
 falsifier = "PROD chưa có phiên, có tệp local: pointerdown rồi pointerup ngay ra 0 toast (phải đúng 1 có nút); có phiên: bấm nhanh không có toast hướng dẫn, giữ mà .sm-val không hiện giá trị"
 needs = ["machine"]
+retired = true  # D-GH-4 (03/12): PR #7 của jig-app bỏ Hold to reveal, value hiện thẳng (M-SM12); Authority chốt A1
 
 [[unit]]
 id = "AC-334"

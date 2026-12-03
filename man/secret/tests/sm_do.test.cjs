@@ -87,7 +87,7 @@ test.before(async () => {
   await ngat(60);
 });
 
-test('D-76 S3: locate hỏng thì trang báo theo từng env; Check again dò lại (moi=1); dò ổn thì hết báo', async () => {
+test('D-76 AC-317 S3: locate hỏng thì trang báo theo từng env; Check again dò lại (moi=1); dò ổn thì hết báo', async () => {
   S.loi_do = { SIT: 'Not finished after 240 s: locate', UAT: 'AWS tools are not installed. Open Setup.' };
   await dung();
   const c = $('.sm-locerr');
@@ -102,7 +102,7 @@ test('D-76 S3: locate hỏng thì trang báo theo từng env; Check again dò l�
   assert.ok(!$('.sm-locerr'), 'dò lại ổn: hết callout');
 });
 
-test('D-76 S2: Sign in xong và bấm kiểm lại phiên thì trang gọi /sm/profile?moi=1 (bỏ đệm locate, dò lại)', async () => {
+test('D-76 AC-317 S2: Sign in xong và bấm kiểm lại phiên thì trang gọi /sm/profile?moi=1 (bỏ đệm locate, dò lại)', async () => {
   S.loi_do = {}; S.dang_do = false;
   S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: [], status: 'expired', left: 0, shared: false }];
   await dung();
@@ -120,7 +120,7 @@ test('D-76 S2: Sign in xong và bấm kiểm lại phiên thì trang gọi /sm/p
   assert.deepStrictEqual(goi.filter((x) => x.startsWith('GET /sm/profile')), ['GET /sm/profile?moi=1']);
 });
 
-test('D-76 S4: đang dò (dang_do) mà Sign in thì lượt đọc lại 4 giây không dựng lại màn, không huỷ vòng hỏi Sign in', async (t) => {
+test('D-76 AC-317 S4: đang dò (dang_do) mà Sign in thì lượt đọc lại 4 giây không dựng lại màn, không huỷ vòng hỏi Sign in', async (t) => {
   S.loi_do = {}; S.dang_do = true; S.pha = 'wait';
   S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: [], status: 'expired', left: 0, shared: false }];
   await dung();
@@ -134,7 +134,7 @@ test('D-76 S4: đang dò (dang_do) mà Sign in thì lượt đọc lại 4 giây
   assert.match($('[data-sess]').textContent, /Waiting for approval in the browser/);
 });
 
-test('D-76 S4: dò xong thì thẻ profile cập nhật env tại chỗ (không cần mở lại màn)', async () => {
+test('D-76 AC-317 S4: dò xong thì thẻ profile cập nhật env tại chỗ (không cần mở lại màn)', async () => {
   S.loi_do = {}; S.dang_do = true; S.pha = 'wait';
   await cho(60); await ngat(60); // lượt Sign in huỷ ở test trước dừng hẳn
   S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: [], status: 'ok', left: 300, shared: false }];
