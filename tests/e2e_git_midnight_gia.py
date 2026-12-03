@@ -170,7 +170,26 @@ class GitLab:
         return _get(path)
 
 
+def _gql(data):
+    """GraphQL (AC-346): gl_cmd.py đọc pipeline, người duyệt, quyền của MR đã merge, đã đóng một lần cho cả danh sách. Chỉ đọc, không ghi E2E_GL_GHI."""
+    v = json.loads(data)["variables"]
+    out = {"me": {"username": ME["username"]}}
+    with _Kho() as d:
+        for k in [k for k in v if k.startswith("p")]:
+            nodes = []
+            for iid in v["i" + k[1:]]:
+                m = next((x for x in d["mr"] if d["nhom"] + "/" + x["repo"] == v[k] and str(x["iid"]) == iid), None)
+                if m:
+                    ap = _approvals(m, d)
+                    nodes.append({"iid": iid, "headPipeline": {"status": m["pipe"].upper()}, "approvalsRequired": ap["approvals_required"],
+                                  "approvedBy": {"nodes": [x["user"] for x in ap["approved_by"]]}, "userPermissions": {"canApprove": ap["user_can_approve"], "canMerge": True}})
+            out[k] = {"mergeRequests": {"nodes": nodes}}
+    return 200, {}, json.dumps({"data": out}).encode()
+
+
 def http(method, url, headers, data=None, timeout=60):
+    if url.endswith("/api/graphql"):
+        return _gql(data)
     path = url.split("/api/v4/", 1)[-1]
     form = {k: v[0] for k, v in urllib.parse.parse_qs((data or b"").decode()).items()}
     _log({"m": method, "path": path, "form": form})

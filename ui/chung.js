@@ -191,7 +191,7 @@ const phimBang=o=>{let khoa='';const hangs=()=>[...o.bang.querySelectorAll('tbod
 // button next to a code box (input[data-ma]) on PROD (env bar on PROD, data-env, or a visible .dai-prod band) is disabled, typed text stays,
 // and a line says why with Sign in to PROD…. The bridge refuses too (can_phien_prod): the same button goes next to its refusal text.
 // After sign-in the dialog stays open and the PROD box gets focus. Setup tick: return to the lowest env after 15 min idle on PROD.
-const PP={co:false,da:false,den:0,con_phut:0,vai_ops:false,dang:false,loi:'',ve_thap:false,nghi_phut:15,luc:''};let ppNghi=Date.now(),ppHen=0;window.PP=PP;
+const PP={co:false,da:false,den:0,con_phut:0,vai_ops:false,dang:false,loi:'',ve_thap:false,nghi_phut:15,luc:''};let ppNghi=Date.now(),ppHen=0,ppT=null;window.PP=PP;
 const PP_HET='PROD session ended. Sign in again to continue.',PP_CAN='Production needs its own sign-in. Use Sign in to PROD…';
 const ppCo=()=>PP.co&&PP.den*1000>Date.now();
 const ppCon=()=>ppCo()?Math.max(1,Math.ceil((PP.den*1000-Date.now())/60000)):0;
@@ -205,7 +205,7 @@ const ppChip=()=>{const nh=$('#du-an-tabs')||$('.nav.ws-cum');let c=$('#pp-chip'
   c.title='Separate PROD sign-in until '+PP.luc+'. Writes to PROD lock when it ends.'+(gan?' Press to renew.':'');c.onclick=()=>{if(gan)return window.ppDangNhap(c);try{window.top.chuyen('cai-dat');window.top.document.querySelector('#cd-khung iframe').contentWindow.moO('c-prod')}catch(e){}}};
 // The 30 s tick runs only while it has work: a DevOps session to count down, or the idle tick on.
 let ppTik=0;const ppNhip=()=>{const can=PP.vai_ops&&ppCo()||!!PP.ve_thap;if(can&&!ppTik)ppTik=setInterval(()=>{window.ppVe();window.ppKiemNghi()},30000);else if(!can&&ppTik){clearInterval(ppTik);ppTik=0}};
-window.ppVe=()=>{const co=ppCo();if(PP.co&&!co){PP.co=false;PP.da=true}
+window.ppVe=()=>{const co=ppCo();if(PP.co&&!co){PP.co=false;PP.da=true}if(co&&ppT){if(ppT.dong)ppT.dong();ppT=null}
   ppKhung().forEach(c=>{const khoa=PP.vai_ops&&!co&&ppLaProd(c);let doi=false;c.querySelectorAll('.j-nut--chinh,.j-nut--nguy').forEach(b=>{if(khoa){if(!b.dataset.ppKhoa){b.dataset.ppKhoa='1';b.dataset.ppTruoc=b.disabled?'1':''}b.disabled=true}else if(b.dataset.ppKhoa){const t=b.dataset.ppTruoc;delete b.dataset.ppKhoa;delete b.dataset.ppTruoc;b.disabled=!!t;doi=true}});
     let m=c.querySelector('.pp-bao');if(khoa){if(!m){m=ppDong();c.prepend(m)}m.firstChild.textContent=ppChu();m.lastChild.disabled=!!PP.dang}else if(m)m.remove();
     if(doi)c.querySelectorAll('input').forEach(i=>i.dispatchEvent(new Event('input')))});
@@ -220,14 +220,17 @@ window.ppDangNhap=async nut=>{const c=nut&&nut.closest?nut.closest('form,.j-hoi,
   const o=c&&[...c.querySelectorAll('input')].find(x=>!x.hasAttribute('data-ma')&&!/^(checkbox|radio|password|hidden)$/.test(x.getAttribute('type')||'text')&&!x.hidden);
   if(o)o.focus();return true};
 window.ppDangXuat=async()=>{let k;try{k=await(await fetch('/phien-prod/dang-xuat',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json()}catch(e){k={loi:'Jig cannot be reached.'}}if(!k.loi)Object.assign(PP,k);window.ppVe();ppKhap();return !k.loi};
-const ppTuChoi=t=>{window.ppVe();if(!t)return;const n=[...document.querySelectorAll('p,div,span,li,td,dd')].filter(x=>!x.classList.contains('pp-bao')&&x.textContent.includes(t)).pop();if(!n||n.querySelector('.pp-bao')||n.closest('.pp-bao'))return;const s=n.nextElementSibling;if(s&&s.classList.contains('pp-nut'))return;
+// AC-329 (FR-218): a Midnight page (window.JIG) that shows the refusal nowhere gets one error toast with Sign in to PROD…; while it is up, later refusals add none.
+const ppToast=t=>{const J=window.JIG;if(!J||!J.toast||PP.dang||ppT&&ppT.isConnected)return;const e=J.esc||(s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'));
+  ppT=J.toast(e(t),'err',{action:{label:'Sign in to PROD…',onClick:()=>window.ppDangNhap(null)}})};
+const ppTuChoi=t=>{window.ppVe();if(!t)return;const n=[...document.querySelectorAll('p,div,span,li,td,dd')].filter(x=>!x.classList.contains('pp-bao')&&!x.closest('.toasts,.toast')&&x.textContent.includes(t)).pop();if(!n)return ppToast(t);if(n.querySelector('.pp-bao')||n.closest('.pp-bao'))return;const s=n.nextElementSibling;if(s&&s.classList.contains('pp-nut'))return;
   const b=el('button','Sign in to PROD…','j-nut j-nut--phu pp-nut');b.type='button';b.setAttribute('data-khong-tid','');b.onclick=async()=>{if(await window.ppDangNhap(b))b.remove()};n.after(b)};
 {const goc=window.fetch;if(goc)window.fetch=async(u,o)=>{const r=await goc(u,o);if(o&&o.method==='POST'&&!String(u).startsWith('/phien-prod')&&r&&r.clone)r.clone().json().then(k=>{if(k&&k.can_phien_prod){PP.da=PP.da||k.loi===PP_HET;PP.co=false;setTimeout(()=>ppTuChoi(k.loi),0)}}).catch(()=>{});return r}}
 const ppChan=e=>{const t=e.type==='submit'?e.submitter||(e.target.querySelector&&e.target.querySelector('[data-pp-khoa]')):e.target&&e.target.closest&&e.target.closest('button');if(!t||!t.dataset||!t.dataset.ppKhoa)return;e.preventDefault();e.stopImmediatePropagation();window.ppVe()};
 document.addEventListener('click',ppChan,true);document.addEventListener('submit',ppChan,true);document.addEventListener('input',()=>{if(PP.vai_ops&&!ppCo())setTimeout(window.ppVe,0)},true);
-// Return to the lowest env after 15 min idle on PROD (only the tool on screen; off unless ticked in Setup › Production).
+// Return to the lowest env after 15 min idle on PROD (only the tool on screen; off unless ticked in Setup › Production). Busy (jigDangDo) counts as activity (AC-330).
 const ppDangXem=()=>{try{if(window.top===window)return true;const f=window.top.document.querySelector('section.man.dang iframe');return !f||f.contentWindow===window}catch(e){return true}};
-window.ppKiemNghi=()=>{if(!PP.ve_thap||!window.envDs||!window.chonEnvTay||!ppDangXem())return false;let e='';try{e=window.envDang()}catch(x){return false}if(!/^prod$/i.test(e)||Date.now()-ppNghi<PP.nghi_phut*60000)return false;
+window.ppKiemNghi=()=>{if(!PP.ve_thap||!window.envDs||!window.chonEnvTay||!ppDangXem())return false;let e='';try{e=window.envDang()}catch(x){return false}if(!/^prod$/i.test(e))return false;let bz='';try{bz=window.jigDangDo&&window.jigDangDo()||''}catch(x){}if(bz){ppNghi=Date.now();return false}if(Date.now()-ppNghi<PP.nghi_phut*60000)return false;
   const t=window.envDs().find(x=>!/^prod$/i.test(x));if(!t||!window.chonEnvTay(t))return false;ppNghi=Date.now();try{window.top.baoNho('Back to '+t.toUpperCase()+' after '+PP.nghi_phut+' min idle on PROD.')}catch(x){}return true};
 ['keydown','pointerdown','input','wheel'].forEach(t=>document.addEventListener(t,()=>{ppNghi=Date.now()},true));
 window.ppLay();addEventListener('focus',()=>window.ppLay());

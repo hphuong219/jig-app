@@ -209,14 +209,31 @@ export const JIG = {
     return { el, select };
   },
 
-  /** Báo góc phải dưới, role=status, tự tắt sau 3,2 giây (TOAST_MS). msg là HTML như prototype (dữ liệu qua esc hay html``). type: ok, err, warn, info. */
-  toast(msg, type = 'ok') {
+  /** Báo góc phải dưới, role=status, tự tắt sau 3,2 giây (TOAST_MS). msg là HTML như prototype (dữ liệu qua esc hay html``). type: ok, err, warn, info.
+   *  AC-331 (FR-218) opts: action {label, onClick} → nút .btn ghost sm cùng nút đóng; có action thì giữ tới khi bấm (trừ khi ms là số).
+   *  ms số → thời hạn riêng của toast này; 0 hay Infinity = không tự tắt. Bấm action gọi onClick đúng một lần rồi tắt; nút đóng chỉ tắt.
+   *  Trả phần tử toast; t.dong() tự tắt. */
+  toast(msg, type = 'ok', opts = {}) {
     let box = $('.toasts'); if (!box) { box = D().createElement('div'); box.className = 'toasts'; D().body.append(box); }
     const t = D().createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
     const ic = { ok: 'check', err: 'alert', warn: 'alert', info: 'info' }[type] || 'info';
-    t.innerHTML = `<span style="color:var(--${type === 'ok' ? 'ok' : type})">${icon(ic)}</span><span>${msg}</span>`;
+    const act = opts && opts.action;
+    t.innerHTML = `<span style="color:var(--${type === 'ok' ? 'ok' : type})">${icon(ic)}</span><span>${msg}</span>`
+      + (act ? `<span class="grow"></span><button class="btn ghost sm" type="button" data-toast-act>${esc(act.label)}</button><button class="btn ghost sm icon" type="button" data-toast-close aria-label="Dismiss">${icon('x')}</button>` : '');
     box.append(t);
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, JIG.TOAST_MS);
+    let tat = false, goi = false;
+    const bo = () => { if (tat) return; tat = true; t.classList.add('out'); setTimeout(() => t.remove(), 220); };
+    t.dong = bo;
+    if (act) {
+      t.addEventListener('click', (ev) => {
+        const b = ev.target && ev.target.closest && ev.target.closest('button');
+        if (!b || tat) return;
+        if (b.hasAttribute('data-toast-act')) { if (!goi) { goi = true; try { act.onClick && act.onClick(); } finally { bo(); } } }
+        else if (b.hasAttribute('data-toast-close')) bo();
+      });
+    }
+    const ms = opts && typeof opts.ms === 'number' ? opts.ms : (act ? 0 : JIG.TOAST_MS);
+    if (ms > 0 && Number.isFinite(ms)) setTimeout(bo, ms);
     return t;
   },
   TOAST_MS: 3200,

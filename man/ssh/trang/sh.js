@@ -42,7 +42,7 @@ async function askWrite(h, { title, body, confirm, always = false }) {
 const frameHidden = () => { try { const f = W.frameElement; return !!f && !f.getClientRects().length; } catch { return false; } };
 
 function render(host, c) {
-  el = host; ctx = c;
+  el = host; ctx = c; PORTS = {}; portSig = {}; // AC-338: mở lại màn thì hỏi lại số tunnel
   const side = (typeof gdDoc === 'function' && gdDoc().ben === 'phai') ? 'right' : 'left'; // eslint-disable-line no-undef
   JIG.fullView(true);
   const sw = JIG.store.get('sh-w', L.W_DEF), hid = JIG.store.get('sh-hide', false);
@@ -107,6 +107,34 @@ function poll() {
 }
 const statusNow = async () => { const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); };
 
+// AC-338 (FR-221, M-S14): số tunnel đang sống của Host trên hàng tab. Ảnh trạng thái chỉ đếm tunnel cầu còn giữ (phien.cong, kể cả đã đứt),
+// nên khi số đó khác 0 thì hỏi GET /ssh/cong kèm kiem=1 (cầu hỏi master) và đếm hàng không dut. Hỏi lại khi ảnh đổi số/kết nối,
+// sau mỗi việc trong hộp Ports, và mỗi PORT_EVERY giây chỉ cho Host có tunnel (không tunnel thì không hỏi gì).
+const PORT_EVERY = 15, portAsk = {};
+let PORTS = {}, portSig = {}, portTick = 0;
+const portLive = (r) => ((r && r.cong) || []).filter((t) => !t.dut).length;
+function seePorts(h, r) {
+  if (!r || !Array.isArray(r.cong)) return;
+  const n = portLive(r);
+  if ((PORTS[h] || 0) === n) return;
+  if (n) PORTS[h] = n; else delete PORTS[h];
+  drawTabs();
+}
+async function askPorts(h) {
+  const so = portAsk[h] = (portAsk[h] || 0) + 1;
+  const r = await JIG.get('/ssh/cong?host=' + encodeURIComponent(h) + '&kiem=1');
+  if (so !== portAsk[h] || !PHIEN()[h]) return; // lượt cũ về muộn không đè lượt mới; Phiên đã tắt thì bỏ
+  seePorts(h, r);
+}
+function watchPorts(every) {
+  for (const h of Object.keys(PORTS)) if (!PHIEN()[h]) { delete PORTS[h]; delete portSig[h]; }
+  for (const [h, k] of Object.entries(PHIEN())) {
+    const n = +k.cong || 0, sig = [n, k.ket_noi, k.dut].join('|');
+    if (!n) { portSig[h] = sig; if (PORTS[h]) { delete PORTS[h]; drawTabs(); } continue; }
+    if (every || portSig[h] !== sig) { portSig[h] = sig; askPorts(h); }
+  }
+}
+
 // Dấu trạng thái của tab terminal đang chọn: đổi thì vẽ lại vùng chính (dải mất kết nối, nối xong); không đổi thì không vẽ, không lấy focus
 const termSig = () => { const s = curTab(); if (!s || s.kind !== 'term') return ''; const k = PHIEN()[s.host] || {}; return [s.host, s.id, k.ket_noi, k.tu_noi, k.lan_noi, k.toi_da_noi, k.giu_tren_host].join('|'); };
 function onStatus(s) {
@@ -131,6 +159,7 @@ function onStatus(s) {
   if (box && box.dataset.k !== (x ? x.host : '')) drawEx();
   if (x && pendFiles[x.host]) openPending(x);
   askLater();
+  watchPorts(false);
 }
 
 // Shell 1.22 (shell.html) đọc ảnh này cho Bảng lệnh: danh sách Host (⌘O), Host đang chọn. `mo` để rỗng để cột Explorer cũ của shell không hiện
@@ -209,7 +238,7 @@ function drawTabs() {
       const k = PHIEN()[s.host], t = ((k && k.tabs) || []).find((y) => y.id === s.id), win = s.id ? winNo(s.host, s.id) : 1, busy = s.wait || (k && (k.ket_noi === 'dang' || k.ket_noi === 'lai'));
       return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span><span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
-    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>`
+    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + portBtn()
     + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
   tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
   box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -230,6 +259,14 @@ function drawTabs() {
   box.querySelector('[data-clear]')?.addEventListener('click', () => { const x = XT[curHost()]; if (x) { x.write('\x0c'); x.focus(); } });
   box.querySelector('[data-detach]')?.addEventListener('click', () => detach(curTab()));
   box.querySelector('[data-claude]')?.addEventListener('click', () => connect(curHost(), X() ? X().root : '/', true));
+  box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
+}
+// AC-338 (M-S14): nút số tunnel đang sống của Host đang chọn; không có tunnel thì không vẽ gì
+function portBtn() {
+  const h = curHost(), n = PHIEN()[h] ? PORTS[h] || 0 : 0;
+  if (!n) return '';
+  const c = n + ' forwarded port' + (n > 1 ? 's' : '');
+  return `<button class="btn sm ghost sh-pc" data-ports data-tip="${esc(c)} on ${esc(h)} · open Ports" aria-label="${esc(c)} on ${esc(h)}. Open Ports">Ports<span class="badge info">${n}</span></button>`;
 }
 const WIN = new Map(); // host\nid → số cửa sổ: tab đầu 1, tab mới lấy số lớn nhất đang dùng + 1; đóng tab khác không đánh số lại (prototype, 1.22)
 function winNo(h, id) {
@@ -364,29 +401,52 @@ async function savedCommands(h) {
     },
   });
 }
-// Ports (1.22 cong.js, FR-67): tunnel đi nhờ kết nối chính của Phiên
+// Ports (1.22 cong.js, FR-67): tunnel đi nhờ kết nối chính của Phiên.
+// AC-336 (FR-221): bảng Forwarded Mac | Host | Direction | Every time như 1.22, câu đầy đủ khi rê; Mac → Host đang sống có Open in browser;
+// tunnel đứt (master ssh mất, cầu xét lại khi GET kèm kiem) ghi closed kèm Reopen; tunnel đã lưu chưa mở có Open và Forget.
+const congChu = (t) => (t.kieu === 'L' ? 'Mac ' + t.mac + ' → ' + t.dich + ':' + t.xa : 'Host ' + t.xa + ' → ' + t.dich + ':' + t.mac);
+const congDu = (t) => (t.kieu === 'L' ? 'localhost:' + t.mac + ' on this Mac reaches ' + t.dich + ':' + t.xa + ' from the Host' : 'Port ' + t.xa + ' on the Host reaches ' + t.dich + ':' + t.mac + ' from this Mac');
+const congCot = (t) => (t.kieu === 'L' ? ['localhost:' + t.mac, t.dich + ':' + t.xa, 'Mac → Host'] : [t.dich + ':' + t.mac, 'localhost:' + t.xa, 'Host → Mac']);
+const congHang = (t, attr, tip, moi, nut) => { const [m, x, hu] = congCot(t); return `<tr ${attr} title="${esc(tip)}"><td class="mono${t.dut || !t.id ? ' sh-pt-dut' : ''}">${esc(m)}</td><td class="mono">${esc(x)}</td><td>${esc(hu)}</td><td>${moi}</td><td class="sh-pt-nut">${nut}</td></tr>`; };
 async function ports(h) {
-  let v = await JIG.get('/ssh/cong?host=' + encodeURIComponent(h));
-  const text = (t) => (t.kieu === 'L' ? 'Mac ' + t.mac + ' → ' + t.dich + ':' + t.xa : 'Host ' + t.xa + ' → ' + t.dich + ':' + t.mac);
+  let v = await JIG.get('/ssh/cong?host=' + encodeURIComponent(h) + '&kiem=1');
+  seePorts(h, v);
   JIG.modal({
-    title: `Ports on ${esc(h)}`, width: 640, actions: [{ label: 'Close', kind: 'ghost', value: null }],
-    body: `<div class="sh-pick" data-l></div><p class="faint sh-small">Listening on the Host</p><div class="sh-pick" data-nghe><p class="faint"><span class="spin"></span> Looking for ports…</p></div><div class="sh-cmd-add"><select class="select" data-k><option value="L">Mac → Host</option><option value="R">Host → Mac</option></select><input class="input mono" placeholder="Mac port" data-m><input class="input mono" placeholder="Host port" data-x><input class="input mono" placeholder="localhost" data-d><button class="btn" data-add>${icon('plus')}Forward</button></div><p class="sh-goerr" data-err hidden></p>`,
+    title: `Ports on ${esc(h)}`, width: 680, actions: [{ label: 'Close', kind: 'ghost', value: null }],
+    body: `<p class="faint sh-small">Forwarded</p><table class="sh-pt"><thead><tr><th>Mac</th><th>Host</th><th>Direction</th><th title="Open every time this Host connects">Every time</th><th></th></tr></thead><tbody data-l></tbody></table>`
+      + `<div class="sh-pt-muc"><p class="faint sh-small">Listening on the Host</p><button class="btn sm ghost" data-nghe-moi title="Look again for listening ports">Look again</button></div>`
+      + `<table class="sh-pn"><thead><tr><th>Port</th><th>Program</th><th></th></tr></thead><tbody data-nghe aria-label="Ports listening on the Host"></tbody></table>`
+      + `<p class="faint sh-small">Add port</p><div class="sh-pt-f" data-f><label class="sh-pt-rong">Direction<select class="select" data-k><option value="L">Mac → Host (local forward)</option><option value="R">Host → Mac (remote forward)</option></select></label>`
+      + `<label>Port on this Mac<input class="input mono" inputmode="numeric" autocomplete="off" data-m></label><label>Port on Host<input class="input mono" inputmode="numeric" autocomplete="off" placeholder="Same as Mac" data-x></label>`
+      + `<label><span data-nhan-dich>Target on Host</span><input class="input mono" placeholder="localhost" autocomplete="off" spellcheck="false" data-d></label>`
+      + `<p class="faint sh-small sh-pt-rong" data-goi></p><div class="sh-pt-rong sh-pt-gui"><label class="sh-pt-tu"><input type="checkbox" class="check" data-tu>Open every time this Host connects</label><button class="btn primary" data-add>${icon('plus')}Forward</button></div></div><p class="sh-goerr" data-err hidden></p>`,
     onMount(m) {
       const l = m.querySelector('[data-l]'), err = m.querySelector('[data-err]');
       const draw = () => {
         const cong = (v && v.cong) || [], luu = (v && v.luu) || [];
-        l.innerHTML = (cong.length || luu.length) ? cong.map((t) => `<div class="sh-cmd" data-id="${esc(t.id)}"><span class="sh-cmd-t"><b class="mono">${esc(text(t))}</b>${t.loi ? `<span class="sh-note-err">${esc(t.loi)}</span>` : ''}</span>${t.loi ? '<button class="btn sm" data-again>Try again</button>' : ''}<button class="btn sm ghost" data-keep>${t.luu ? 'Forget' : 'Keep'}</button><button class="btn sm ghost icon" data-close aria-label="Close ${esc(text(t))}">${icon('x')}</button></div>`).join('')
-          + luu.map((t) => `<div class="sh-cmd"><span class="sh-cmd-t"><span class="faint mono">${esc(text(t))} · saved, not open</span></span></div>`).join('') : '<p class="faint">No forwarded ports.</p>';
+        l.innerHTML = cong.map((t) => congHang(t, `data-id="${esc(t.id)}"`, congDu(t),
+          `<button class="btn sm ghost" data-keep aria-pressed="${t.luu ? 'true' : 'false'}" title="${t.luu ? 'Saved: opens every time this Host connects. Click to stop.' : 'Open every time this Host connects'}" aria-label="${esc((t.luu ? 'Stop opening ' : 'Always open ') + congChu(t))}">${t.luu ? 'Yes' : 'No'}</button>`,
+          (t.dut ? '<span class="badge err" title="The connection to the Host dropped, so this forward is closed">closed</span><button class="btn sm" data-again>Reopen</button>'
+            : t.kieu === 'L' ? `<a class="btn sm" href="http://localhost:${esc(String(t.mac))}/" target="_blank" rel="noopener" data-open>Open in browser</a>` : '')
+          + `<button class="btn sm ghost icon" data-close aria-label="Stop ${esc(congChu(t))}" title="Stop this forward">${icon('x')}</button>`)).join('')
+          + luu.map((t, i) => congHang(t, `data-luu="${i}"`, 'Saved, not open now. ' + congDu(t),
+            '<span class="faint">Yes · saved, not open</span>',
+            `<button class="btn sm" data-mo>Open</button><button class="btn sm ghost" data-quen aria-label="Forget ${esc(congChu(t))}" title="Stop opening this forward every time this Host connects">Forget</button>`)).join('')
+          || '<tr><td colspan="5" class="faint">No forwarded ports. Forward one from the list below, or add a port.</td></tr>';
         if (v && v.bao) { err.hidden = false; err.textContent = v.bao; }
       };
-      const take = (r) => { if (r.cong) v = r; err.hidden = !r.loi; err.textContent = r.loi || ''; draw(); };
-      // D-19 (Q-M4): cổng đang nghe trên Host, forward một lần bấm (1.22 cong.js)
-      const nl = m.querySelector('[data-nghe]');
+      const take = (r) => { if (r.cong) { v = r; seePorts(h, r); } err.hidden = !r.loi; err.textContent = r.loi || ''; draw(); };
+      // D-19 (Q-M4), AC-337 (FR-221): cổng đang nghe trên Host là bảng Port | Program như 1.22 cong.js, Look again hỏi lại; Forward một lần bấm.
+      // Mỗi lượt hỏi có số thứ tự: lượt cũ về muộn không đè lượt mới.
+      const nl = m.querySelector('[data-nghe]'); let soNghe = 0;
+      const dongNghe = (t, lop) => `<tr><td colspan="3" class="${lop || 'faint'}">${t}</td></tr>`;
       const listen = async () => {
+        const so = ++soNghe;
+        if (!nl.children.length) nl.innerHTML = dongNghe('<span class="spin"></span> Looking for ports…');
         const k = await JIG.get('/ssh/cong/nghe?host=' + encodeURIComponent(h)), ds = (k && k.nghe) || [];
-        if (!nl.isConnected) return;
-        nl.innerHTML = ds.map((x, i) => `<div class="sh-cmd"><span class="sh-cmd-t"><b class="mono">${esc(String(x.xa) + (x.dich !== 'localhost' ? ' on ' + x.dich : ''))}</b>${x.ten ? `<span class="faint">${esc(x.ten)}</span>` : ''}</span>${x.da ? `<span class="faint mono">Mac ${esc(String(x.mac))}</span>` : `<button class="btn sm" data-fw="${i}" ${x.mac ? '' : 'disabled'} ${x.mac ? '' : `data-tip="No free port near ${esc(String(x.xa))} on this Mac. Use Forward below."`} aria-label="Forward Host port ${esc(String(x.xa))} to Mac port ${esc(String(x.mac || ''))}">${x.mac && x.mac !== x.xa ? 'Forward to Mac ' + esc(String(x.mac)) : 'Forward'}</button>`}</div>`).join('')
-          + (k && k.loi ? `<p class="sh-goerr">${esc(k.loi)}</p>` : ds.length ? '' : '<p class="faint">Nothing is listening on the Host that Jig can see.</p>');
+        if (!nl.isConnected || so !== soNghe) return;
+        nl.innerHTML = ds.map((x, i) => `<tr data-xa="${esc(String(x.xa))}"><td class="mono">${esc(String(x.xa) + (x.dich !== 'localhost' ? ' on ' + x.dich : ''))}</td><td>${esc(x.ten || '')}</td><td class="sh-pt-nut">${x.da ? `<span class="faint mono">Mac ${esc(String(x.mac))}</span>` : `<button class="btn sm" data-fw="${i}" ${x.mac ? '' : 'disabled'} ${x.mac ? '' : `data-tip="No free port near ${esc(String(x.xa))} on this Mac. Use Add port below."`} aria-label="Forward Host port ${esc(String(x.xa))} to Mac port ${esc(String(x.mac || ''))}">${x.mac && x.mac !== x.xa ? 'Forward to Mac ' + esc(String(x.mac)) : 'Forward'}</button>`}</td></tr>`).join('')
+          + (k && k.loi ? dongNghe(esc(k.loi), 'sh-goerr') : ds.length ? '' : dongNghe('Nothing is listening on the Host that Jig can see.'));
         nl.onclick = async (e) => {
           const b = e.target.closest('[data-fw]'); if (!b) return; const x = ds[+b.dataset.fw]; b.disabled = true;
           const r = await post('/ssh/cong', { host: h, kieu: 'L', mac: x.mac, xa: x.xa, dich: x.dich });
@@ -394,20 +454,48 @@ async function ports(h) {
           listen();
         };
       };
+      m.querySelector('[data-nghe-moi]').onclick = () => listen();
       listen();
       l.onclick = async (e) => {
+        const sv = e.target.closest('[data-luu]');
+        if (sv) {
+          const c = ((v && v.luu) || [])[+sv.dataset.luu]; if (!c) return;
+          if (e.target.closest('[data-mo]')) { take(await post('/ssh/cong', { host: h, kieu: c.kieu, mac: c.mac, xa: c.xa, dich: c.dich })); statusNow(); }
+          if (e.target.closest('[data-quen]')) take(await post('/ssh/cong/luu', { host: h, spec: [c.kieu, c.mac, c.xa, c.dich].join(':'), luu: false }));
+          return;
+        }
         const row = e.target.closest('[data-id]'); if (!row) return;
         const t = (v.cong || []).find((c) => String(c.id) === row.dataset.id);
-        if (e.target.closest('[data-close]')) take(await post('/ssh/cong/dong', { host: h, id: row.dataset.id }));
-        if (e.target.closest('[data-again]')) take(await post('/ssh/cong/lai', { host: h, id: row.dataset.id }));
+        if (e.target.closest('[data-close]')) { take(await post('/ssh/cong/dong', { host: h, id: row.dataset.id })); statusNow(); }
+        if (e.target.closest('[data-again]')) { take(await post('/ssh/cong/lai', { host: h, id: row.dataset.id })); statusNow(); }
         if (e.target.closest('[data-keep]')) take(await post('/ssh/cong/luu', { host: h, id: row.dataset.id, luu: !(t && t.luu) }));
       };
-      m.querySelector('[data-add]').onclick = async () => {
-        const k = m.querySelector('[data-k]').value, mac = +m.querySelector('[data-m]').value, xa = +m.querySelector('[data-x]').value;
-        const r = await post('/ssh/cong', { host: h, kieu: k, mac: mac || xa, xa: xa || mac, dich: m.querySelector('[data-d]').value || 'localhost' });
-        if (r.goi_y) m.querySelector('[data-m]').value = r.goi_y;
-        take(r);
+      // AC-337 (FR-221): ô thêm cổng có nhãn như 1.22 cong.js; câu giải thích và nhãn đích đổi theo chiều; ô Open every time lưu tunnel vừa mở.
+      const f = m.querySelector('[data-f]'), q = (k) => f.querySelector(`[data-${k}]`);
+      const congGoi = () => {
+        const k = q('k').value, mc = q('m').value.trim() || '…', x = q('x').value.trim() || mc, d = q('d').value.trim() || 'localhost';
+        q('nhan-dich').textContent = k === 'L' ? 'Target on Host' : 'Target on Mac';
+        q('goi').textContent = k === 'L' ? 'localhost:' + mc + ' on this Mac reaches ' + d + ':' + x + ' from the Host. Only this Mac can use it.'
+          : 'Port ' + x + ' on the Host reaches ' + d + ':' + mc + ' from this Mac. Only the Host itself can use it.';
       };
+      f.oninput = congGoi; f.onchange = congGoi;
+      f.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input.input')) { e.preventDefault(); q('add').click(); } };
+      q('add').onclick = async () => {
+        const nut = q('add'), k = q('k').value, mac = +q('m').value, xa = +q('x').value;
+        nut.disabled = true;
+        try {
+          let r = await post('/ssh/cong', { host: h, kieu: k, mac: mac || xa, xa: xa || mac, dich: q('d').value.trim() || 'localhost' });
+          if (r.loi) {
+            if (r.goi_y && k === 'L') { if (!q('x').value) q('x').value = q('m').value; q('m').value = r.goi_y; congGoi(); }
+            return take(r);
+          }
+          const moi = (r.cong || []).slice(-1)[0];
+          if (q('tu').checked && moi) { const s2 = await post('/ssh/cong/luu', { host: h, id: moi.id, luu: true }); if (s2.loi) { take(r); err.hidden = false; err.textContent = s2.loi; return; } r = s2; }
+          q('m').value = q('x').value = ''; q('tu').checked = false; congGoi();
+          take(r); statusNow(); listen();
+        } finally { nut.disabled = false; }
+      };
+      congGoi();
       draw();
     },
   });
@@ -1170,6 +1258,7 @@ function paintUpd() {
 }
 function tick() {
   if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
+  if (++portTick >= PORT_EVERY && !frameHidden()) { portTick = 0; watchPorts(true); } // AC-338: chỉ Host có tunnel mới được hỏi
   const x = X(); if (!x) return;
   const t = now();
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });

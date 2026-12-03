@@ -1,0 +1,12 @@
+# jig-svc-jenkins
+- 2026-12-02 [AC-342] Drawer Trigger đọc GET /tags?repo= (route jig-svc-git, mới nhất trước) 4 lời gọi song song, giữ <select> (không datalist: Safari lọc datalist theo giá trị đang có nên ô điền sẵn chỉ hiện 1 gợi ý) + option «Other ref…» đổi thành input gõ tay; lỗi GitLab = callout trong [data-tgl].
+- 2026-12-02 [AC-342] Authority: làn nhanh AC-342 «không cần test» (bỏ e2e, đo 1:1); 1:1 drawer trigger1 có thể lệch (thêm option, [data-tgl]) — chưa đo WebKit.
+- 2026-12-02 Bẫy DOM giả: replaceWith xong thì phần tử cũ mất cha, lấy closest('.jk-trow') TRƯỚC khi thay.
+- 2026-12-02 Thử tay trên Mac: GET 127.0.0.1:8301/tags?repo=<svc> cần đúng Project hiện hành (không có thì "This repo is not in the current project."); /mr trả repo của Project đang mở.
+- 2026-12-02 Duyệt build (/cho-duyet, /duyet*, /thay-doi) rời màn Jenkins có chủ ý: FR-176, Q-M3 (bỏ Changes to approve FR-53), D-52; Jenkins chỉ còn link «Review in Waiting» (#cho/jenkins). Đừng coi là hồi quy.
+- 2026-12-02 [AC-343] Rebuild (FR-224) gửi lại param build gốc: cầu tự đọc lại (wf_cfm tham-so), không tin trang; lọc PARAM_SEQ; param khác (APP_REPO_URL…) dùng mặc định job → giong=False → hộp KHÔNG ghi «same parameters». Gate chỉ kiểm RC_TAG/IMAGE_TAG khác rỗng (build_plan gated=GATE_KEYS); Trigger giữ gated=None (mọi giá trị phải qua gate).
+- 2026-12-02 [AC-344] Hộp Rebuild: <input data-rb-k data-rb-v> trong <dl data-rb-params>; trang chỉ gửi `params` khi có ô khác giá trị gốc (y gốc thì cầu tự đọc lại). Kiểm trên trang: PARAM_VALUE, env APPROVAL thì RC_TAG/IMAGE_TAG chỉ giữ gốc hay rỗng; cầu vẫn là chốt cuối.
+- 2026-12-02 [AC-344] JIG.guard (ui/jig.js, không phải của mình) không có hook kiểm ô thêm: gọi guard KHÔNG await (await codeMode() trước), lấy .backdrop cuối rồi addEventListener('input') trên .modal — chạy sau trình nghe của guard nên khoá lại được nút. Touch ID mở lại nút được → kiểm lần cuối sau khi guard trả.
+- 2026-12-02 [AC-344] Đo 1:1: câu trong <p> hộp guard phải là MỘT nút chữ như prototype (chèn <span> giữa câu = lệch nhãn); đổi câu thì thay innerHTML cả <p>.
+- 2026-12-02 [AC-344] jenkins_1_1_dom: so_dom không đáp /tags → callout .jk-tgl; M-J12 trong tests/proto/mien_tru.json phủ hẹp (« · on ENV», Other ref…, .jk-tgl). Test đỏ giờ exit 1 sau 500ms (trước treo); chạy ~30s.
+- 2026-12-02 [AC-343] Thêm đường đọc trước guard thì PHẢI thêm đáp giả vào so_dom.cjs VÀ trang_thai.cjs (đo 1:1), không thì jenkins_1_1_dom treo. Đáp params rỗng + giong=true → câu y prototype.

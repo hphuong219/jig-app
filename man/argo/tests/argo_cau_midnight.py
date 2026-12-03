@@ -31,7 +31,7 @@ sys.path.insert(0, str(G))
 T = Path(tempfile.mkdtemp(prefix="jig-argo-mn-"))
 LOCK = threading.Lock()
 TOK = {}  # cổng -> {token thấy}
-GOI = []  # (cổng, phương thức, đường)
+GOI = []  # (cổng, phương thức, đường, query thô)
 SONG = {"mo": 0, "dong": 0}  # luồng follow đang mở / đã đóng ở Argo giả
 uid = [0]
 DELAY = 0.15
@@ -131,7 +131,7 @@ def make(store, port_name):
             a = self.headers.get("Authorization", "")
             with LOCK:
                 TOK.setdefault(port_name, set()).add(a[7:])
-                GOI.append((port_name, self.command, self.path.split("?")[0]))
+                GOI.append((port_name, self.command, self.path.split("?")[0], urllib.parse.urlparse(self.path).query))
 
         def do_GET(self):
             self.seen()
@@ -144,6 +144,8 @@ def make(store, port_name):
                 return self.tra(200, dict(CAN))
             if n[0] not in store:
                 return self.tra(404, {"message": "not found"})
+            if MODE.get("app403") == n[0] and len(n) == 1:  # FR-217: token thiếu quyền đọc app
+                return self.tra(403, {"message": "permission denied"})
             tail = n[1] if len(n) > 1 else ""
             if tail == "resource-tree":
                 with LOCK:
@@ -197,6 +199,11 @@ def make(store, port_name):
                 with LOCK:
                     SONG["dong"] += 1
             return None
+
+        def do_POST(self):  # AC-323: POST /applications/<app>/sync nhận ngay, không đổi gì
+            self.seen()
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            return self.tra(200, {})
 
         def do_DELETE(self):
             self.seen()
@@ -417,6 +424,30 @@ try:
     k = argo.sync_plan("sit-cfm-bff-portal")
     check("FR-171", "Sync gõ sai hoa thường: không gửi, giữ hộp", argo.sync_run(k["ma"], "sit", "").get("giu") and not [g for g in GOI if g[2].endswith("/sync")], k)
 
+    # ── FR-217 (AC-328): Hard refresh = đúng một GET ?refresh=hard, không ghi, không Activity (Q-5), chỉ log cầu ──
+    tt = T / "tt.jsonl"
+    tt_truoc = tt.read_text() if tt.is_file() else ""
+    n0 = len(GOI)
+    k = argo.hard_refresh("sit-cfm-conversation")
+    moi = [g for g in GOI[n0:] if g[0] == "np"]
+    check("AC-328", "Hard refresh: đúng 1 GET /api/v1/applications/<app>?refresh=hard, 0 POST/PUT/PATCH/DELETE; trả ok kèm health, sync",
+          k.get("ok") is True and k.get("env") == "SIT" and k.get("health") == "Healthy" and k.get("sync") == "Synced"
+          and [(g[1], g[2], g[3]) for g in moi] == [("GET", "/api/v1/applications/sit-cfm-conversation", "refresh=hard")], [k, moi])
+    check("AC-328", "Q-5: không có dòng Activity mới; log cầu có ARGO-REFRESH SIT <app> ok",
+          (tt.read_text() if tt.is_file() else "") == tt_truoc and "ARGO-REFRESH SIT sit-cfm-conversation ok" in (T / "nk.log").read_text())
+    check("AC-328", "đường mới không kế hoạch, không gõ env: /argo/lam-moi ngoài PLANS, PLAN_ENV, TYPE_ALWAYS; có trong ROUTES, SCOPE project_post",
+          "/argo/lam-moi" not in routes.PLAN_ENV and "/argo/lam-moi" not in confirm.TYPE_ALWAYS and ("POST", "/argo/lam-moi") in routes.ROUTES
+          and "/argo/lam-moi" in routes.PROJECT_POST and "/argo/lam-moi" not in routes.PLANS)
+    MODE["app403"] = "sit-cfm-conversation"
+    try:
+        k = argo.hard_refresh("sit-cfm-conversation")
+    finally:
+        MODE.pop("app403", None)
+    check("AC-328", "403: loi quyen kèm câu READ_TEXT, log cầu ghi quyen", k.get("loi") == "quyen" and "cannot read this app" in k.get("cau", "")
+          and "ARGO-REFRESH SIT sit-cfm-conversation quyen" in (T / "nk.log").read_text(), k)
+    n0 = len(GOI)
+    check("AC-328", "app ngoài bảng của Project: khong-app, không gọi Argo", argo.hard_refresh("sit-khac-x").get("loi") == "khong-app" and len(GOI) == n0)
+
     # ── AC-292: PREPROD uses PROD → cụm PROD, token PROD ──
     os.environ["JIG_PREPROD_USES"] = "prod"
     t = argo.table("PREPROD")
@@ -468,16 +499,56 @@ try:
     try:
         k = argo_xoa.open_plan("preprod-cfm-bff-portal", "rs")
         ks = argo.sync_plan("preprod-cfm-bff-portal")
+        kh = argo.hard_refresh("preprod-cfm-bff-portal")
     finally:
         argo.find_app = goc
     check("D-18", "PREPROD đi cụm PROD, chưa có phiên PROD: mở hộp Restart và Sync đều bị từ chối ngay (can_phien_prod), không gọi cụm PROD",
           k.get("can_phien_prod") is True and ks.get("can_phien_prod") is True and len([g for g in GOI if g[0] == "pr"]) == n_pr, [k, ks])
+    check("AC-328", "Hard refresh cụm PROD khi chưa có phiên PROD: can_phien_prod, 0 lời gọi tới cụm PROD (token PROD chỉ trong phiên)",
+          kh.get("can_phien_prod") is True and not kh.get("ok") and len([g for g in GOI if g[0] == "pr"]) == n_pr, kh)
     check("FR-199", "cầu không còn chặn đọc Argo PROD theo cụm (read_target không có nhánh nonprod only)", 'refusal("prod")' not in (G / "man/argo/cau/argo.py").read_text()
           and 'scope("nonprod")  # tab Argo' not in (G / "argo_token.py").read_text())
     os.environ.pop("JIG_PREPROD_USES", None)
     os.environ.pop("ARGO_PROD_URL", None)
     st = cum.token_state("PROD")
     check("FR-172", "PROD không địa chỉ: chip Not set", st.get("not_set") is True, st)
+
+    # ── FR-217 (AC-323): lô xuyên 2 Project — mỗi kế hoạch gửi trong phạm vi Project của nó (header X-Jig-Project của app) thì nhận, không 409;
+    # gửi trong phạm vi Project kia thì server từ chối trước mọi chốt (_foreign_plan = routes.PLANS[đường]().refusal), không ghi gì ──
+    PB, CF = "sit-pb-lo-pb", du_an.CFM["ma"]
+    du_an.write({"dang": CF, "ds": [{"ma": "pb", "ten": "Pay Core", "sm_tag": "pb", "envs": ["SIT"], "repos": {"lo-pb": {"nhom": "boundaries", "jenkins": "X/{env}/lo-pb"}}}], "ghi_de": {}})
+    with LOCK:
+        NP[PB] = app(PB, "Healthy", "OutOfSync", "rc-9.0.0")
+        NODES[PB] = [rs("lo-pb-1a2b"), pod("lo-pb-1a2b-zzzzz", "lo-pb-1a2b")]
+    with du_an.scope(CF):
+        runner.delete_buffer("argo-app")
+        ka = argo.sync_plan("sit-cfm-conversation")
+    with du_an.scope("pb"):
+        runner.delete_buffer("argo-app")
+        kb = argo.sync_plan(PB)
+        kx = argo_xoa.open_plan(PB, "rs")
+    n0 = len(GOI)
+    tt = T / "tt.jsonl"
+    nk0 = len(tt.read_text().splitlines()) if tt.is_file() else 0
+    with du_an.scope("pb"):
+        cheo = [routes.PLANS["/argo/sync"]().refusal(ka.get("ma", "")), argo.sync_run(ka.get("ma", ""), "SIT", "")]
+    with du_an.scope(CF):
+        cheo += [routes.PLANS["/argo/sync"]().refusal(kb.get("ma", "")), routes.PLANS["/argo/xoa"]().refusal(kx.get("ma", "")), argo_xoa.run(kx.get("ma", ""), "SIT", "")]
+    check("AC-323", "kế hoạch của Project này gửi trong phạm vi Project kia: 409 sai_du_an (cả /argo/sync và /argo/xoa), không POST, không DELETE, không Activity",
+          ka.get("ma") and kb.get("ma") and kx.get("ma") and all(x and x.get("sai_du_an") for x in cheo) and len(GOI) == n0
+          and (len(tt.read_text().splitlines()) if tt.is_file() else 0) == nk0, [ka.get("loi"), kb.get("loi"), kx.get("loi"), cheo])
+    with du_an.scope(CF):
+        ra = [routes.PLANS["/argo/sync"]().refusal(ka["ma"]), argo.sync_run(ka["ma"], "SIT", "")]
+    with du_an.scope("pb"):
+        rb = [routes.PLANS["/argo/sync"]().refusal(kb["ma"]), argo.sync_run(kb["ma"], "SIT", ""), routes.PLANS["/argo/xoa"]().refusal(kx["ma"]), argo_xoa.run(kx["ma"], "SIT", "")]
+        j = wait_job(rb[3].get("id", ""))
+    ghi = [(g[1], g[2]) for g in GOI[n0:] if g[1] in ("POST", "DELETE")]
+    check("AC-323", "lô 2 Project, mỗi kế hoạch gửi trong Project của nó: không 409, Sync hai app mỗi app một POST, Restart một DELETE RS, việc xong ok",
+          ra[0] is None and ra[1].get("ok") and rb[0] is None and rb[1].get("ok") and rb[2] is None and rb[3].get("ok") and j.get("ket_qua") == "ok"
+          and sorted(ghi) == sorted([("POST", "/api/v1/applications/sit-cfm-conversation/sync"), ("POST", f"/api/v1/applications/{PB}/sync"), ("DELETE", f"/api/v1/applications/{PB}/resource")]), [ra, rb, j, ghi])
+    nk = [json.loads(x) for x in tt.read_text().splitlines()[nk0:]]
+    check("AC-323", "Activity: mỗi app một dòng, ghi đúng Project của kế hoạch", sorted((x["du_an"], x["thao_tac"], x["doi_tuong"]) for x in nk)
+          == sorted([(CF, "argo-sync", "sit-cfm-conversation"), ("pb", "argo-sync", PB), ("pb", "argo-delete", PB)]), nk)
 finally:
     svN.shutdown()
     svP.shutdown()

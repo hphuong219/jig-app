@@ -22,6 +22,8 @@ const STATUS_TOAST = { waiting: ['is waiting for approval', 'warn'], success: ['
 const TT_ST = { dang_chay: 'running', xong: 'done', loi: 'failed', mat_lien_lac: 'lost contact' }; // trạng thái lô trigger (1.22)
 const KQ = { ok: 'done', loi: 'failed', khong_ro: 'unknown result' };
 const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
+const PARAM_VALUE = /^[\w.:/+-]*$/; // giá trị param cầu nhận (man/jenkins/cau/jenkins.py PARAM)
+const GATE_KEYS = new Set(['RC_TAG', 'IMAGE_TAG']); // FR-224: Rebuild ở env có gate chỉ kiểm hai param này (cầu GATE_KEYS)
 const ERR_LINE = /\bERROR\b|\berror:|FAILED|FAILURE|Caused by|Exception|Traceback|fatal:|exit code [1-9]|npm ERR!/;
 
 // ── Gọi cầu: JSON; da (mã Project) gửi header X-Jig-Project khi màn gộp nhiều Project (FR-135); không thì lớp bọc fetch của chung.js gắn ──
@@ -440,12 +442,23 @@ JIG.screen('jenkins', {
         await sendReplay('/jenkins/helm', p, ok, j.da, (made) => `Retrigger Helm started · ${esc(j.svc)}${num(made[0].moi)}`);
         return;
       }
-      const ok = await JIG.guard({ title: `Rebuild ${esc(j.svc)} #${esc(j.id)} on ${esc(d.env)}`, env: d.env, confirm: 'Rebuild', code: await codeMode(), body: `<p>Starts a new build of <b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> from Checkout with the same parameters.</p>` });
+      // FR-224 (AC-343): hộp liệt kê param của build gốc mà cầu sẽ gửi lại; «with the same parameters» chỉ khi job không còn param nào khác
+      // GET: gọi call() trực tiếp (busyCall bị tests/post_trang.test.cjs xếp là đường POST)
+      busyWhy = 'Jig is reading the build parameters';
+      let tp;
+      try { tp = await call('/jenkins/rebuild/tham-so?url=' + encodeURIComponent(j.url), null, j.da); } finally { busyWhy = ''; }
+      if (!tp || tp.loi) { JIG.toast(esc((tp && tp.loi) || 'Jig cannot be reached.'), 'err'); return; }
+      const cm = await codeMode();
+      const asked = JIG.guard({ title: `Rebuild ${esc(j.svc)} #${esc(j.id)} on ${esc(d.env)}`, env: d.env, confirm: 'Rebuild', code: cm, body: rebuildBody(j, tp) });
+      const fields = rebuildFields(d.env); // FR-224 (AC-344): ô sửa từng param, kiểm ngay trong hộp
+      const ok = await asked;
       if (!ok) return;
+      const ed = fields();
+      if (ed.bad.length) { JIG.toast(esc(ed.bad[0]) + ' Nothing was sent.', 'err'); return; } // chặn lần cuối (Touch ID có thể mở lại nút)
       busyWhy = 'Jig is starting the rebuild';
       let k, no = 0;
       try {
-        k = await call('/jenkins/rebuild', { url: j.url, xac_nhan: ok.env, ma_xn: ok.code }, j.da);
+        k = await call('/jenkins/rebuild', { url: j.url, xac_nhan: ok.env, ma_xn: ok.code, ...(ed.params ? { params: ed.params } : {}) }, j.da);
         if (k && !k.loi && k.viec) no = await buildNo(k.viec, j.da, j.svc); // D-03: chờ hàng đợi Jenkins cấp số build, tối đa 15 giây
       } finally { busyWhy = ''; }
       if (!k || k.loi) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
@@ -456,6 +469,48 @@ JIG.screen('jenkins', {
       if (no) JIG.toast(say(no)); else later.push({ env: d.env, items: [{ key: j.key, after: j.id }], say: (ns) => say(ns[0]) }); // D-03: quá hạn thì toast khi lần đọc bảng kế tiếp thấy build mới
       if (k.viec) followBatch(k.viec, j.da, d.env, [j.svc]);
       if (!no) await poll.now();
+    }
+    function rebuildBody(j, tp) {
+      const ps = (tp.params || []).map((p) => { const i = String(p).indexOf('='); return [String(p).slice(0, i), String(p).slice(i + 1)]; });
+      const lead = tp.giong ? 'with the same parameters' : ps.length ? 'with these parameters of the original build' : 'with the job defaults';
+      const head = `<p data-rb-lead="${lead}">Starts a new build of <b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> from Checkout ${lead}${ps.length ? ':' : '.'}</p>`; // một nút chữ như prototype (đo 1:1)
+      // FR-224 (AC-344): mỗi param một ô điền sẵn giá trị gốc, sửa được; trống = gửi rỗng (placeholder «(empty)»)
+      const list = ps.length ? `<dl class="jk-params" data-rb-params>${ps.map(([k, v]) => `<dt class="mono"><label for="rb-${esc(k)}">${esc(k)}</label></dt><dd><input class="input mono" id="rb-${esc(k)}" data-rb-k="${esc(k)}" data-rb-v="${esc(v)}" value="${esc(v)}" placeholder="(empty)" autocomplete="off" spellcheck="false"></dd>`).join('')}</dl><p class="jk-perr" data-rb-err role="alert" hidden></p>` : '';
+      const other = (tp.khac || []).length ? `<p class="jk-hint">Other parameters use the job defaults: ${(tp.khac || []).map((n) => `<span class="mono">${esc(n)}</span>`).join(', ')}.</p>` : '';
+      return head + list + other;
+    }
+    // FR-224 (AC-344): gắn vào hộp guard vừa mở. Mỗi lần gõ: giá trị phải qua PARAM của cầu (không khoảng trắng); env có gate (APPROVAL) thì
+    // RC_TAG/IMAGE_TAG chỉ được giữ giá trị gốc hay để trống, như Trigger («Params can change the name, not the tag»). Lỗi thì khoá nút Rebuild.
+    // → () => { params: ["K=V"…] khi có ô đã sửa, null khi y gốc (cầu tự đọc lại param gốc, không tin trang); bad: [câu lỗi] }
+    function rebuildFields(env) {
+      const bs = [...D().querySelectorAll('.backdrop')].filter((x) => !x.classList.contains('out'));
+      const m = bs.length ? bs[bs.length - 1].querySelector('.modal') : null;
+      const ins = m ? [...m.querySelectorAll('[data-rb-k]')] : [];
+      const read = () => {
+        const bad = [];
+        let changed = false;
+        ins.forEach((i) => {
+          const k = i.getAttribute('data-rb-k'), v = String(i.value), was = i.getAttribute('data-rb-v') || '';
+          let why = '';
+          if (!PARAM_VALUE.test(v)) why = `${k}: use letters, digits and . _ : / + - only, no spaces.`;
+          else if (APPROVAL.has(env) && GATE_KEYS.has(k) && v && v !== was) why = `${k}=${v} is not a value the gate checked. On ${env}, ${k} can only keep ${was ? was : 'its value'} or be empty.`;
+          i.setAttribute('aria-invalid', String(!!why));
+          if (why) bad.push(why);
+          if (v !== was) changed = true;
+        });
+        return { bad, changed, params: changed ? ins.map((i) => `${i.getAttribute('data-rb-k')}=${i.value}`) : null };
+      };
+      if (!m || !ins.length) return () => ({ bad: [], params: null });
+      const btn = [...m.querySelectorAll('.modal-foot .btn')].pop(), err = m.querySelector('[data-rb-err]'), lead = m.querySelector('[data-rb-lead]');
+      const first = lead ? lead.innerHTML : '', edited = lead ? first.replace(' ' + lead.getAttribute('data-rb-lead') + ':', ' with these parameters:') : '';
+      const show = () => {
+        const r = read();
+        err.textContent = r.bad.join(' '); err.hidden = !r.bad.length;
+        if (lead) lead.innerHTML = r.changed ? edited : first; // đã sửa thì không còn «with the same parameters»
+        if (r.bad.length) btn.disabled = true; // sau trình nghe của guard (đăng ký trước): guard mở nút theo mã/env, ở đây khoá lại khi param sai
+      };
+      m.addEventListener('input', show);
+      return read;
     }
     // D-03: số build Jenkins cấp cho lô Rebuild (/viec/<id>.build), hỏi mỗi giây tới BUILD_NO_MS; 0 khi chưa có
     async function buildNo(id, da, svc) {
@@ -599,22 +654,50 @@ JIG.screen('jenkins', {
       const svcs = [...new Set([...Object.keys(table()), ...d.jobs.filter((j) => j.da === da).map((j) => j.svc), ...(d.thieu[da] || [])])].sort();
       const picked = new Map(pre.map((p) => [p.svc, p.tag]));
       const tagsOf = (s) => [...new Set(envs.map((e) => tagOf((table()[s] || {})[e])).filter(Boolean))];
+      // FR-223 (AC-342): tag GitLab qua /tags?repo= của màn Git (mới nhất trước), tag đang chạy trên env kèm ghi chú env, «Other ref…» gõ tay
+      const gl = new Map(), chosen = new Map(); let glErr = '';
+      const onEnvs = (s, t) => envs.filter((e) => tagOf((table()[s] || {})[e]) === t);
+      const listOf = (s) => [...new Set([...(gl.get(s) || []), ...tagsOf(s)])];
+      const defOf = (s) => picked.get(s) || chosen.get(s) || listOf(s)[0] || '';
+      const optsOf = (s) => { const v = defOf(s), l = listOf(s), all = v && !l.includes(v) ? [v, ...l] : l; const on = (t) => onEnvs(s, t);
+        return (all.length ? all.map((t) => `<option value="${esc(t)}" ${t === v ? 'selected' : ''}>${esc(t)}${on(t).length ? ' · on ' + esc(on(t).join(', ')) : ''}</option>`).join('') : '<option value="">No tag on any env</option>') + '<option value="__ref">Other ref…</option>'; };
+      const glNote = () => { const n = dr.el.querySelector('[data-tgl]'); if (n) n.innerHTML = glErr ? `<div class="callout err jk-tgl">${icon('alert')}<span>Could not read tags from GitLab (${esc(glErr)}). Showing the tags running on the envs.</span></div>` : ''; };
+      const readTags = async () => {
+        if (noRef) return;
+        const q = svcs.slice(); const one = async () => { for (let s; (s = q.shift());) {
+          const k = await call('/tags?repo=' + encodeURIComponent(s), null, da);
+          if (k && Array.isArray(k.tag)) gl.set(s, k.tag.map((t) => t.ten).filter(Boolean)); else glErr = glErr || (k && k.loi) || 'Jig cannot be reached.';
+          if (!dr.el.isConnected) return;
+          const sel = dr.el.querySelector(`.jk-trow[data-svc="${cssEsc(s)}"] select.jk-tsel`); if (sel) sel.innerHTML = optsOf(s);
+        } };
+        await Promise.all([one(), one(), one(), one()]);
+        if (dr.el.isConnected) { glNote(); if (dr.el.querySelector('[data-tn]')) dr.el.onchange && dr.el.onchange({ target: dr.el }); }
+      };
       const curOf = (s) => { const j = d.jobs.find((x) => x.svc === s && x.da === da); return j ? j.tag : '—'; };
       const dr = JIG.drawer({ title: `Trigger builds on <span class="jk-envname" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span>`, sub: from ? `Promote the tags running on ${esc(from)}` : 'Pick services and tags. Nothing is sent to Jenkins until you confirm.', width: 760 });
       let params = '';
       const step1 = () => {
         dr.el.innerHTML = `<div class="toolbar"><label class="search">${icon('search')}<input class="input" data-tq placeholder="Filter services"></label><div class="grow"></div><button class="btn sm ghost" data-tall>Select all</button><button class="btn sm ghost" data-tnone>Clear</button></div>
-            <div class="card jk-tl">${svcs.map((s) => { const tags = tagsOf(s); return `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}</span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span><select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : tags.length ? tags.map((t) => `<option ${t === (picked.get(s) || tags[0]) ? 'selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">No tag on any env</option>'}</select></label>`; }).join('')}</div>
+            <div class="card jk-tl">${svcs.map((s) => `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}</span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span>${!noRef && chosen.has(s) && !listOf(s).includes(chosen.get(s)) ? `<input class="input jk-tsel" data-tref value="${esc(chosen.get(s))}" placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">` : `<select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : optsOf(s)}</select>`}</label>`).join('')}</div><div data-tgl></div>
             <details class="jk-adv" ${params ? 'open' : ''}><summary>Advanced: set params instead of the gate</summary><label>One KEY=value per line. Only IMAGE_TAG, RC_TAG, GIT_TAG, SHORT_COMMIT. Values must be ones the gate checked<textarea class="input" data-tparam spellcheck="false">${esc(params)}</textarea></label></details>
             <div class="jk-tfoot"><span class="muted" data-tn></span><label class="jk-mine"><input type="checkbox" class="switch" data-tnotify ${notifyOn() ? 'checked' : ''}>Notify me when a build finishes</label><div class="grow"></div><button class="btn primary" data-plan>${icon('shield')}Check gate and build plan</button></div>`;
         const sync = () => {
-          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('select').value); else picked.delete(r.getAttribute('data-svc')); });
+          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('.jk-tsel').value.trim()); else picked.delete(r.getAttribute('data-svc')); });
           dr.el.querySelector('[data-tn]').textContent = `${picked.size} selected`;
           const b = dr.el.querySelector('[data-plan]'); b.disabled = !picked.size || picked.size > REPO_MAX;
           b.title = !picked.size ? 'Select at least one service.' : picked.size > REPO_MAX ? `Select at most ${REPO_MAX} services.` : '';
         };
-        dr.el.onchange = (e) => { if (e.target.matches('[data-tnotify]')) { try { W.localStorage.setItem('tb-bao', e.target.checked ? '1' : '0'); } catch { /* kho bị chặn */ } return; } sync(); };
-        sync();
+        dr.el.onchange = (e) => {
+          const t = e.target, row = t.closest ? t.closest('.jk-trow') : null;
+          if (t.matches && t.matches('[data-tnotify]')) { try { W.localStorage.setItem('tb-bao', t.checked ? '1' : '0'); } catch { /* kho bị chặn */ } return; }
+          if (t.matches && t.matches('select.jk-tsel') && t.value === '__ref') { // Other ref…: đổi ô thành input gõ tay
+            const i = fromHTML('<input class="input jk-tsel" data-tref placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">'); t.replaceWith(i); i.focus?.();
+          }
+          if (row && t.matches('.jk-tsel')) chosen.set(row.getAttribute('data-svc'), t.value === '__ref' ? '' : t.value.trim());
+          sync();
+        };
+        dr.el.oninput = (e) => { if (e.target.matches && e.target.matches('[data-tref]')) { chosen.set(e.target.closest('.jk-trow').getAttribute('data-svc'), e.target.value.trim()); sync(); } };
+        sync(); glNote();
         dr.el.querySelector('[data-tq]').oninput = (e) => dr.el.querySelectorAll('.jk-trow').forEach((r) => { r.hidden = !r.getAttribute('data-svc').includes(e.target.value.toLowerCase()); });
         dr.el.querySelector('[data-tall]').onclick = () => { dr.el.querySelectorAll('.jk-trow').forEach((r) => { if (!r.hidden) r.querySelector('.check').checked = true; }); sync(); };
         dr.el.querySelector('[data-tnone]').onclick = () => { dr.el.querySelectorAll('.jk-trow .check').forEach((c) => { c.checked = false; }); sync(); };
@@ -622,7 +705,7 @@ JIG.screen('jenkins', {
         dr.el.querySelector('[data-plan]').onclick = step2;
       };
       const step2 = async () => {
-        dr.el.onchange = null;
+        dr.el.onchange = null; dr.el.oninput = null;
         dr.el.innerHTML = `<div class="jk-checking"><span class="spin"></span>Checking gate for ${picked.size} service${picked.size > 1 ? 's' : ''} against GitLab…</div>${'<div class="skel" style="height:34px;margin:8px 0"></div>'.repeat(Math.min(picked.size, 5))}`;
         const specs = [...picked].map(([s, t]) => (noRef || !t ? s : `${s}:${t}`));
         const k = await busyCall('Jig is checking the gate', '/ke-hoach', { env, repo: specs, param: params.split('\n').map((x) => x.trim()).filter(Boolean) }, da);
@@ -661,7 +744,7 @@ JIG.screen('jenkins', {
         };
       };
       if (!d.all) refreshAll().then(() => { if (dr.el.isConnected && dr.el.querySelector('.jk-tl')) step1(); });
-      step1();
+      step1(); readTags();
     }
 
     // ── Phím của bảng (FR-55 của 1.22): ↑↓ đi giữa các hàng, Enter mở log, s đổi cách xếp (Service ↔ Triggered) ──

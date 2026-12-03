@@ -4,7 +4,7 @@
   unapprove, close, merge (squash, xoá nhánh nguồn). Ghi approve, merge cũ, tag vẫn qua runner.run (mr-duyet, mr-gop, tao-tag của jenkins_cfm.py).
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_detail(pid, iid), drop_pages(), unapprove(pid, iid), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_detail(pid, iid, new), drop_pages(), drop_details(), unapprove(pid, iid), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def mr_page(state: str, new: bool = False) -> dict:
     def fetch():
         k = _read("mr-ds", state, limit=120)
         return {"mr": [], **k} if "loi" in k else {**k, "luc": time.strftime("%H:%M:%S")}
-    return runner.memo("mr-" + state, MEMO_S[state], fetch, new)
+    return runner.memo("mr-" + state, MEMO_S[state], fetch, new, cu_toi_da=300)  # AC-349: bản cũ ≤ 5 phút + làm mới nền
 
 
 def mr_row(pid: int, iid: int) -> dict:
@@ -80,15 +80,28 @@ def mr_row(pid: int, iid: int) -> dict:
     return _read("mr-mot", str(int(pid)), str(int(iid)), limit=60)
 
 
-def mr_detail(pid: int, iid: int) -> dict:
-    return _read("mr-xem", str(int(pid)), str(int(iid)), limit=90)
+DETAIL_S = 60  # AC-347 (FR-225): ngăn kéo mở lại cùng MR trong 60 giây đọc từ đệm
+DETAIL = "mr-xem-"
+
+
+def mr_detail(pid: int, iid: int, new: bool = False) -> dict:
+    """Ngăn kéo: đệm 60 giây theo Project và MR, lượt đọc trùng gộp (runner.memo); lỗi không đệm. Bản đệm dùng chung: hàm gọi chép trước khi sửa."""
+    return runner.memo(f"{DETAIL}{int(pid)}-{int(iid)}", DETAIL_S, lambda: _read("mr-xem", str(int(pid)), str(int(iid)), limit=90), new)
+
+
+def drop_details() -> None:
+    """Bỏ đệm ngăn kéo của mọi MR của Project đang dùng (sau ghi, hay Refresh của bảng)."""
+    pre = runner.counter_lock(DETAIL)
+    for k in [k for k in list(runner.memory) if k.startswith(pre)]:
+        runner.memory.pop(k, None)
 
 
 def drop_pages() -> None:
-    """Sau mỗi lệnh ghi: bỏ đệm danh sách MR của Project (cả danh sách 1.22 của Waiting)."""
+    """Sau mỗi lệnh ghi: bỏ đệm danh sách MR của Project (cả danh sách 1.22 của Waiting) và đệm ngăn kéo (AC-347)."""
     for s in STATES:
         runner.delete_buffer("mr-" + s)
     runner.delete_buffer("mr")
+    drop_details()
 
 
 def unapprove(pid: int, iid: int) -> tuple[int, str]:

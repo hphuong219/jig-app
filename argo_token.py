@@ -369,8 +369,10 @@ def sync_client(env: str):
 client = sync_client  # tên chung: mọi lệnh đọc và ghi của tab Argo đi qua cụm của env
 
 
-def read_app(A, env: str, app: str, refresh: bool = False) -> dict:
-    return A.req("GET", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + ("?refresh=normal" if refresh else ""))[1] or {}
+def read_app(A, env: str, app: str, refresh: bool | str = False) -> dict:
+    """refresh: False (đọc như đang có), True hay "normal" (Argo so lại với Git), "hard" (FR-217: bỏ đệm manifest, đọc lại Git và cụm). Chỉ GET, không ghi."""
+    mode = "hard" if refresh == "hard" else "normal" if refresh else ""
+    return A.req("GET", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + ("?refresh=" + mode if mode else ""))[1] or {}
 
 
 def app_path(app: str, tail: str = "") -> str:
@@ -676,14 +678,14 @@ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
         print(json.dumps({"loi": "argo"}))
 
 
-def app_view(env: str, app: str, refresh: bool) -> None:
-    """Một app cho hộp Sync. refresh: Argo so lại với Git trước khi trả lời. In một dòng JSON."""
+def app_view(env: str, app: str, refresh: bool | str) -> None:
+    """Một app cho hộp Sync. refresh: Argo so lại với Git trước khi trả lời; "hard": Hard refresh (FR-217), không đọc tin commit. In một dòng JSON."""
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
             A = sync_client(env)
             k = detail(read_app(A, env, app, refresh))
-            if refresh and k["ban"] and not k["nhieu"] and not k["chart"]:  # tên commit chỉ để người đọc nhận ra bản; không đọc được thì bỏ qua
+            if refresh and refresh != "hard" and k["ban"] and not k["nhieu"] and not k["chart"]:  # tên commit chỉ để người đọc nhận ra bản; không đọc được thì bỏ qua
                 with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError):
                     m = A.req("GET", env, "/api/v1/applications/" + urllib.parse.quote(app, safe="") + "/revisions/" + urllib.parse.quote(k["ban"], safe="") + "/metadata")[1] or {}
                     k["tin"] = {"chu": str(m.get("message") or "").strip().splitlines()[0][:160] if m.get("message") else "", "ai": str(m.get("author") or "").split("<")[0].strip()[:80]}
@@ -741,7 +743,7 @@ if __name__ == "__main__":
         app_list(sys.argv[2], sys.argv[3].split(","), sys.argv[4:])
         sys.exit(0)
     if sys.argv[1:2] == ["app-xem"]:
-        app_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["moi"])
+        app_view(sys.argv[2], sys.argv[3], "hard" if sys.argv[4:5] == ["cung"] else sys.argv[4:5] == ["moi"])  # cung: Hard refresh (FR-217)
         sys.exit(0)
     if sys.argv[1:2] == ["ban-xem"]:  # FR-164
         revision_view(sys.argv[2], sys.argv[3], sys.argv[4])

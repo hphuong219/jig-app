@@ -1,4 +1,4 @@
-"""Màn Argo CD (FR-215, FR-192 đến FR-199): bảng một env có pod, Sync, Why?, Pod logs (Live tail), Ask Claude, Reload secrets, Restart pods (xoá ReplicaSet),
+"""Màn Argo CD (FR-215, FR-192 đến FR-199, FR-217): bảng một env có pod, Sync, Hard refresh, Why?, Pod logs (Live tail), Ask Claude, Reload secrets, Restart pods (xoá ReplicaSet),
 Delete pod, Service links, đăng nhập (qua nguon/argo). Mọi đường đã có tiền tố /argo/."""
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ ROUTES = {
     ("GET", "/argo/links"): lambda h, q: h._json(argo.links(q1(q, "app"))),  # FR-196: Service nội bộ và HTTPRoute (managed-resources)
     ("GET", "/argo/log/song"): lambda h, q: argo_log.follow(h, q1(q, "app"), q1(q, "pod"), q1(q, "c"), q1(q, "prev") == "1", q1(q, "w")),  # FR-198: Live tail, NDJSON giữ mở
     ("POST", "/argo/sync/mo"): lambda h, d: h._json(argo.sync_plan(str(d["app"]))),  # FR-127: mở hộp Sync, chỉ đọc
+    ("POST", "/argo/lam-moi"): lambda h, d: h._json(argo.hard_refresh(str(d["app"]))),  # FR-217: Hard refresh, chỉ GET ?refresh=hard; không kế hoạch, không gõ env, không Activity (Q-5)
     ("POST", "/argo/sync"): lambda h, d: h._json(argo.sync_run(str(d["ma"]), str(d.get("xac_nhan") or ""), str(d.get("ma_xn") or ""))),
     ("POST", "/argo/log/tai"): lambda h, d: h._json(argo_log.download(str(d["app"]), str(d["pod"]), str(d["c"]), bool(d.get("prev")))),  # FR-165: Download đã che vào ~/Downloads
     ("POST", "/argo/log/finder"): lambda h, d: h._json(argo_log.show_in_finder(str(d.get("ten") or ""))),
@@ -42,7 +43,7 @@ ROUTES = {
 SCOPE = {
     ("GET", "/argo"): "page", ("GET", "/argo/trang-thai"): "mac_get",
     **{("GET", p): "project_get" for p in ("/argo/app", "/argo/sync", "/argo/commit", "/argo/ban", "/argo/vi-sao", "/argo/log", "/argo/xoa/tien-do", "/argo/bang", "/argo/links", "/argo/log/song")},
-    **{("POST", p): "project_post" for p in ("/argo/sync/mo", "/argo/sync", "/argo/log/tai", "/argo/log/finder", "/argo/hoi", "/argo/xoa/mo", "/argo/xoa")},
+    **{("POST", p): "project_post" for p in ("/argo/sync/mo", "/argo/sync", "/argo/lam-moi", "/argo/log/tai", "/argo/log/finder", "/argo/hoi", "/argo/xoa/mo", "/argo/xoa")},
     **{("POST", p): "mac_post" for p in ("/argo/dang-nhap", "/argo/huy", "/argo/app")},
 }
 NEW: dict = {}

@@ -226,6 +226,9 @@ def reveal(env: str, secret: str, field: str) -> dict:
     except (OSError, ValueError):
         return {"loi": "The local secret file is not in the expected format. Fetch it again."}
     entry = next((x for x in data if isinstance(x, dict) and x.get("secret_key") == secret), None)
+    if entry is None:  # FR-227 (AC-350): Compare envs › Add missing fields gọi theo tên ngắn (aws.key_of, như /sm/so-env, /sm/them-thieu); chỉ nhận khi đúng một mục khớp
+        same = [x for x in data if isinstance(x, dict) and isinstance(x.get("secret_key"), str) and sm.aws.key_of(x["secret_key"]) == secret]
+        entry = same[0] if len(same) == 1 else None
     v = entry.get("secret_value") if entry else None
     if not isinstance(v, dict) or field not in v:
         return {"loi": "Not in local file — fetch again", "khong_co": True}

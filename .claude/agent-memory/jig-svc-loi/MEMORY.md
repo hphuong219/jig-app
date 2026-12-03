@@ -9,7 +9,10 @@
 - 2026-12-01 Trên Mac: khoá ký ở ~/.config/jig/capnhat-ed25519.{key,pub}; gói ra ~/Downloads/Jig-X.Y.Z.{jigupdate,dmg}; lùi bản = DMG cũ (Sparkle không hạ bản); lệ giữ bản lùi `Jig-backup-X.dmg`.
 - 2026-12-01 deploy.sh, phat-hanh.sh, mac.py e2e cùng rsync vào ~/cfm-devops-console trên Mac → các phiên chạy song song giẫm nhau; đóng băng rồi quét tuần tự.
 - 2026-12-01 Plan 2.0.1 (XÉT): /tmp/claude-1005/-home-lab-cfm-projects-phuonglh-factory-agent-cfm-devops-console/a13b476b-c812-468d-81fd-59bb72570ff9/scratchpad/plan-release-2.0.1.md (scratchpad, có thể mất).
-- 2026-12-01 Mốc cổng cho 2.0.2: commit 400ba20 (có chữ `: phát hành Jig 2.0.1`) → `sj_dau.py phat-hanh` tự lấy mốc này, không cần `--tu`.
+- 2026-12-02 [AC-343..351] Mốc cổng cho 2.0.4: commit a6035384 (`: phát hành Jig 2.0.3`, chỉ VERSION). 2.0.3 dựng dmg+jigupdate ở ~/Downloads Mac (số 20261202162019), Authority vượt cổng giao/ky, không PR, không gửi. 2.0.2 mốc cũ 03c822ee.
+- 2026-12-02 [AC-343] Hook guard_commit không đọc được message qua `-F -`/heredoc → luôn dùng `-m` (nhiều `-m` cho dòng Co-Authored-By).
+- 2026-12-02 [AC-343] phat-hanh.sh xong thì build/Jig.app trên Mac đã bị dọn; kiểm Info.plist/codesign bằng cách hdiutil attach dmg rồi đọc Jig.app trong đó.
+- 2026-12-02 [AC-342] Bump bản chỉ cần sửa VERSION (build-app.sh, phat-hanh.sh đọc từ đó); chuỗi 2.0.x trong tests/ là dữ liệu giả tag, không phải phiên bản app. phat-hanh.sh chạy ~vài phút, vừa timeout 580s.
 - 2026-12-01 `phat-hanh` của sj_dau không có `--khong-chay` thì chạy lại MỌI receipt_cmd của các AC trong khoảng — lâu, và đụng Mac; muốn chỉ chấm thì thêm `--khong-chay`.
 - 2026-12-01 Commit cài/cập nhật SAS-Jig (`cai.py dung`): đừng nhắc mã P-* trong message (shield hiểu nhầm là mã đơn vị).
 - 2026-12-01 scope trong units.toml cho thư mục màn (vd `man/setup/`) phải viết glob `man/setup/**`, không thì không khớp tệp con.
@@ -17,3 +20,20 @@
 - 2026-12-01 Authority (người dùng) quyết phát hành 2.0.1 KHÔNG chờ ký và không đủ check/e2e («oke phát hành đi»); AC-170 lỗi test đã biết; ô đếm Argo chưa xác nhận dữ liệu thật. 2.0.2 phải đóng các nợ này.
 - 2026-12-01 Hook guard_commit đòi mã đơn vị cả ở commit trí nhớ → ghi mã AC của đợt.
 - 2026-12-01 `gh` trên .203 chưa đăng nhập (không có ~/.config/gh) → `gh pr create` hỏng; người dùng phải `gh auth login` hoặc tạo PR trên web. git push qua libsecret vẫn chạy.
+
+- 2026-12-02 [AC-342] Jig-2.0.1.{dmg,jigupdate} đã có ở ~/Downloads Mac (1/12, bản 400ba201); phat-hanh.sh từ chối khi jigupdate cùng số đã có → dựng dmg mới phải bump VERSION. Không có appcast trên mạng: cập nhật = gửi tay .jigupdate (feed là 127.0.0.1 nội bộ); ký ad-hoc `codesign -s -`, không notarize.
+
+## Route và người gọi
+- 2026-12-02 Quét chuỗi route trong JS/HTML để tìm route chết là báo nhầm: Swift gọi `/phien-ban` (main.swift kiemCau/choCau, mọi e2e *.sh dò cổng) và `/ma/touch-id` (main.swift TouchIdNhan, appendingPathComponent("ma/touch-id")). Trang gọi Touch ID qua webkit.messageHandlers.touchId, không qua URL.
+- 2026-12-02 `POST /phien-prod/ve-thap` (core.py) chết từ b0353b1d (Setup Midnight): Setup Save gọi thẳng prod_session.set_idle_return trong man/setup/cau/midnight.py. Chức năng không mất; route chỉ còn tests/prod_session.py:218 đọc chữ. Gỡ là việc lõi cỡ S, chưa được duyệt.
+
+## Hiệu năng (đo 2026-12-02, XÉT «git rất chậm»)
+- 2026-12-02 Nhật ký request của cầu trên Mac: ~/Library/Logs/fa-devops-console.err (stderr, mỗi dòng "GET /đường"); đếm theo đường để xem trang nào dồn request.
+- 2026-12-02 Mốc đo: trang màn 130–230 KB, 2–4 ms (no-store, không nén, ổn vì nội bộ); ThreadingHTTPServer nên đọc GitLab 3 s không chặn /phien-prod, /git (2–3 ms song song); RSS cầu ~65 MB, CPU ~0. Chậm nằm ở đọc nguồn (GitLab /git/mr/ds 2–4 s lạnh), không ở lõi.
+- 2026-12-02 Shell giữ mỗi màn một iframe, nạp một lần (shell.html napKhung); chuyển màn không nạp lại trang, chỉ gọi khiMo của màn.
+- 2026-12-02 [AC-348] runner.memo gộp lượt đọc trùng qua `single_flight(k, version, func)` (khoá = khoá đệm + phiên bản Project); trả giá trị thô, mỗi request tự `_settle` (kiểm Project, ghi/bỏ đệm). AC-349 (bản cũ + làm mới nền) gọi single_flight từ luồng nền để gộp với lượt người dùng.
+- 2026-12-02 [AC-348] Thêm biến module ở cau/*.py thì tests/pham_vi.py (quét mã) đỏ nếu thiếu dòng ở docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md (tệp mồ côi, ngoài scope) — thêm dòng cùng commit, báo lead.
+- 2026-12-02 bo-skill/jenkins/scripts/jenkins.py thuộc jig-svc-jenkins: http() dùng urllib, mỗi lời gọi mở TLS mới (~0,4–0,5 s). Giữ kết nối thì làm bằng http.client theo luồng (thư viện chuẩn, không đổi stack); việc của chủ đó.
+- 2026-12-02 Waiting đọc GitLab qua khoá đệm "mr" (nguon/jenkins/client.py:29), Git dùng "mr-<state>": cùng dữ liệu bị đọc hai lần.
+- 2026-12-02 [AC-349] memo(..., cu_toi_da=N): đệm hết hạn ≤ N s trả bản chép {**cũ, doc_luc, cu: True} + làm mới nền (owner.spawn, một luồng/khoá qua `_refreshing`); nền lỗi/ngoại lệ thì bỏ bản cũ khỏi đệm → lần sau đọc đồng bộ, báo lỗi. Chỉ bật ở nguon/gitlab/client.py mr_page (khoá mr-<state>, 300 s); khoá "mr" (Waiting, kiểm trước ghi) KHÔNG bật. Mở rộng màn khác cần Authority.
+- 2026-12-02 [AC-349] Thêm test vào make check thì tests/ranh_gioi.py đỏ nếu tệp không có trong man/*/tests/TESTS, nguon/*/TESTS hay tests/LOI (tests/LOI mồ côi, ngoài scope đơn vị) — khai cùng commit, báo lead. tests/LOI không ghi chú cuối dòng.

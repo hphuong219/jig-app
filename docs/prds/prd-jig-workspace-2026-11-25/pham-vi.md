@@ -21,6 +21,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `waiting.outside_pool`, `waiting.outside_start()` | từng Project | mỗi tác vụ một `copy_context()`, rồi `du_an.scope(mã của Project đang đọc)` | Waiting trong phạm vi khác; quét mã |
 | `waiting.view()` | từng Project | như trên, pool của một lượt | như trên |
 | `board.view()` (Waiting Midnight, `man/cho/cau/board.py`) | từng Project | pool của một lượt, mỗi tác vụ một `copy_context()` rồi `du_an.scope(mã của Project đang đọc)` | `man/cho/tests/cho_duyet.py`; quét mã |
+| `runner._refresh()` | Project | `owner.spawn(go)`: làm mới nền khoá khai `cu_toi_da` (AC-349) giữ Project của yêu cầu; kết quả qua `_settle`, Project đổi repo thì bỏ | `tests/memo_gop.py`; quét mã |
 | `waiting_src.run()` (`nguon/jenkins/waiting_src.py`) | Project | tiến trình con `waiting_read.py` nhận `owner.child_env(project)`: Project nêu đích danh hay của phạm vi | quét mã |
 | `prod_session.sign_in()` | cả Mac | `owner.spawn`: chỉ để dòng Activity ghi đúng Project lúc bấm | quét mã |
 | `midnight._versions_bg()`, `midnight.check_all()` (Setup Midnight, `man/setup/cau/midnight.py`) | cả Mac | `owner.spawn` hỏi phiên bản công cụ ở nền (một lượt mỗi lúc, `_ver_busy`); `check_all` kiểm kết nối bằng pool của một lượt, mỗi đơn vị là token của cả Mac, không đọc Project | `man/setup/tests/setup_cau.py`; quét mã |
@@ -45,6 +46,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `sm_ds._run()` (PRD Jig Midnight FR-202, FR-204: `nguon/aws/sm_ds.py`, chạy `nguon/aws/sm_boto.py` trong venv) | Project | `owner.child_env`, kèm `--project` là tag của phạm vi; đệm danh sách qua `runner.memo` theo Project và profile | như trên |
 | `sm.run_compare()` | Project | `owner.child_env`: `doi_chieu_env.py` đọc `SERVICES` theo JIG_DU_AN | như trên |
 | `argo.argo_list()`, `argo.child()` | Project | `owner.child_env` qua `child_env`; tag, env, repo lấy từ phạm vi | như trên |
+| `argo._list_guard`, `argo._list_locks` | Project | khoá theo `runner.counter_lock("argo-app")` bọc `runner.memo`: lời gọi đồng thời lúc đệm lạnh chờ rồi trúng đệm, một app-ds | `tests/argo_sync.py` (AC-322) |
 | `argo_log.lines()` | Project | `owner.child_env` qua `argo.child_env`; app, pod, container đã chốt thuộc app của bảng Project (Why?) | `tests/argo_log.py` |
 | `argo_log.follow()` | Project | Jig Midnight FR-198 Live tail: tiến trình con `argo_token.py log … follow` mang `owner.child_env` qua `argo.child_env`; luồng đọc ống mở bằng `owner.spawn`; pod đã chốt thuộc app của bảng Project (Why?); trang huỷ thì giết tiến trình con | `man/argo/tests/argo_cau_midnight.py` |
 | `midnight._locate()`, `midnight._locate_one()` (Secrets Midnight, `man/secret/cau/midnight.py`, D-76) | Project | dò profile AWS có secret của từng env bằng `locate` của skill (`sm.sm_measure`): `owner.spawn` mỗi env một luồng mang phạm vi Project của yêu cầu, ghi `aws.measured` (PerProject); một env chỉ một luồng mỗi lúc (`_loc_run`), đệm 10 phút (`_loc_at`); chỉ tên profile, không token, không value | `man/secret/tests/sm_midnight.py` |
@@ -76,6 +78,8 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `du_an.guard` | cả Mac | khoá đọc-sửa-ghi `du-an.json`, loại trừ xoá/sửa Project với giữ khoá job | xoá Project đang có job |
 | `owner._drops`, `owner.plan_stores`, `owner._jobs` | cả Mac | danh sách hàm bỏ phần của một Project, kho kế hoạch (đặt lại mã thì bỏ hết), khoá job; chỉ thêm lúc nạp module | after_project_switch chỉ của một Project |
 | `runner.memory`, `runner.read_ok` | Project | khoá `mã|…`; bỏ theo Project | bộ đệm hai Project |
+| `runner._flights`, `runner._flights_lock` | Project | lượt đọc đang chạy theo (khoá `mã|…`, phiên bản Project) (FR-226, AC-348): request trùng khoá chờ lượt đó; Project đổi repo thì phiên bản mới không gộp vào lượt cũ; mỗi request tự kiểm Project rồi ghi đệm | `tests/memo_gop.py` |
+| `runner._refreshing` | Project | khoá `mã|…` đang làm mới nền (AC-349): một khoá một luồng nền; xong hay lỗi thì gỡ | `tests/memo_gop.py` |
 | `jenkins.plans`, `mr.tag_plans` (FR-215: `man/git/cau/mr.py`), `sm.sm_plans`, `sm.push_plans`, `argo.sync_plans` | Project | `owner.Plans`, mỗi kế hoạch có `du_an`; gửi từ Project khác là 409 | kế hoạch A gửi từ B |
 | `jenkins.jobs` | Project | mỗi job có `du_an`; `/lich-su` lọc, `/viec/` của Project khác là 409 khi yêu cầu nêu Project | job của A xem từ B |
 | `jenkins.job_lock`, `mr.tag_lock`, `sm.sm_lock`, `sm.compare_lock` | cả Mac | một việc mỗi lúc như cũ; `owner.JobLock` nhớ Project đang giữ, không chặn đổi Project | câu báo nêu Project; `dang_chay` |

@@ -2,7 +2,8 @@
 
 - moi_truong(ten): dựng thư mục tạm (tự xoá khi thoát), đặt biến môi trường, Project «pay» (nhóm GitLab g/pay, repo svc, web không link GitLab).
 - KY_GIA: skill jenkins giả cho tiến trình con (gl_cmd.py, jenkins_cfm.py): GitLab.get trả theo bảng GL_GIA (khoá là đường, bỏ updated_after),
-  http() ghi mọi lời gọi ghi vào tệp HTTP_LOG và trả theo bảng HTTP_GIA (đường → mã).
+  GL_TRE (giây) làm mỗi lời gọi đọc chậm như mạng thật; http() ghi mọi lời gọi ghi vào tệp HTTP_LOG và trả theo bảng HTTP_GIA (đường → mã);
+  POST …/api/graphql (AC-346) trả từ chính bảng GL_GIA, ghi {"gql": biến} vào HTTP_LOG, GL_GQL=0 thì trả 404, quá GL_GQL_MAX project một lời gọi thì trả lỗi complexity.
 - chay_gl(T, *lệnh, gl=…, http=…): chạy nguon/gitlab/gl_cmd.py thật với skill giả → (mã, stdout, stderr, các lời gọi ghi).
 - kiem(ma, ten, ok, them): in một dòng ok/HONG; sai() trả số dòng hỏng.
 """
@@ -32,7 +33,7 @@ def sai() -> int:
 
 
 KY_GIA = r'''
-import json, os, urllib.parse
+import json, os, time, urllib.parse
 class HttpError(Exception):
     def __init__(self, code, url="", body=""):
         super().__init__(f"HTTP {code} {url}"); self.code, self.url, self.body = code, url, body
@@ -53,10 +54,37 @@ class GitLab:
     def get(self, path):
         k = path.split("&updated_after=")[0]
         _log({"get": k})
+        time.sleep(float(os.environ.get("GL_TRE") or 0))  # AC-347: mỗi lời gọi GitLab giả chậm GL_TRE giây, để đo đọc song song
         code, body = GL.get(k, [404, None])
         if code != 200: raise HttpError(code, path, "")
         return body
+def _gql(data):
+    """GraphQL giả (AC-346): trả pipeline, người duyệt, quyền của MR từ chính bảng GL (chi tiết, /approvals); GL_GQL=0 là GitLab không trả được."""
+    v = json.loads(data)["variables"]
+    _log({"gql": v})
+    time.sleep(float(os.environ.get("GL_TRE") or 0))
+    if os.environ.get("GL_GQL") == "0":
+        raise HttpError(404, "graphql", "")
+    if len([k for k in v if k.startswith("p")]) > int(os.environ.get("GL_GQL_MAX") or 99):  # như max complexity của GitLab: lỗi 200 kèm errors
+        return 200, {}, json.dumps({"errors": [{"message": "Query has complexity of 457, which exceeds max complexity of 250"}]}).encode()
+    out = {"me": {"username": (GL.get("user", [0, {}])[1] or {}).get("username")}}
+    for k in [k for k in v if k.startswith("p")]:
+        nodes = []
+        for iid in v["i" + k[1:]]:
+            ct = next((b for key, (c, b) in GL.items() if c == 200 and isinstance(b, dict) and (b.get("references") or {}).get("full") == f"{v[k]}!{iid}"
+                       and key.endswith("/merge_requests/" + iid)), None)
+            if ct is None:
+                continue
+            ap = GL.get(f"projects/{ct['project_id']}/merge_requests/{iid}/approvals", [404, None])[1] or {}
+            st = (ct.get("head_pipeline") or {}).get("status")
+            nodes.append({"iid": iid, "headPipeline": {"status": st.upper()} if st else None, "approvalsRequired": ap.get("approvals_required"),
+                          "approvedBy": {"nodes": [x["user"] for x in ap.get("approved_by") or []]},
+                          "userPermissions": {"canApprove": bool(ap.get("user_can_approve")), "canMerge": bool((ct.get("user") or {}).get("can_merge"))}})
+        out[k] = {"mergeRequests": {"nodes": nodes}}
+    return 200, {}, json.dumps({"data": out}).encode()
 def http(method, url, headers, data=None, timeout=60):
+    if url.endswith("/api/graphql"):
+        return _gql(data)
     path = url.split("/api/v4/", 1)[-1]
     _log({"m": method, "path": path, "data": urllib.parse.parse_qs((data or b"").decode())})
     code, body = HTTP.get(method + " " + path, [200, {"state": "closed"}])

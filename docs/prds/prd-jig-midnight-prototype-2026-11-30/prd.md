@@ -712,6 +712,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-J9 | Jenkins | khung Why failed không có Ask Claude | nút `Ask Claude about this failure` | Q-M4 |
 | M-J10 | Jenkins | seg chế độ hai mục | thêm `History` | Q-M4 |
 | M-J11 | Jenkins | drawer Trigger không có Advanced params, Notify me; không có dòng repo thiếu build, cột Project | có | Q-M4, L2 |
+| M-J12 | Jenkins | ô tag drawer Trigger chỉ có tag các env, không gõ tay; hộp Rebuild chỉ một câu | ô tag có tag GitLab mới nhất, ghi chú «· on ENV», mục «Other ref…» gõ tay, câu báo `.jk-tgl` khi GitLab lỗi; hộp Rebuild liệt kê param gốc `[data-rb-params]` và cho sửa | Authority 02/12 (FR-223, FR-224) |
 | M-G1 | GitLab | Approve, Unapprove ghi ngay | có hộp | L4 (§0.4) |
 | M-G2 | GitLab | `Yours` theo «là tác giả» | theo `user_can_approve` | L4 |
 | M-G3 | GitLab | `Open in GitLab` toast `gitlab.com/…` | mở `GITLAB_URL` thật | L3 |
@@ -729,6 +730,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-A9 | Argo | ô `Health` không có câu; đầu cột tĩnh; không có Compare environments, phím bảng | câu health; xếp `Service`, `Last sync`; seg `Latest` / `Compare environments`; ↑↓ Enter `s` | Q-M4 |
 | M-A10 | Argo | Why? không có Last sync, Unhealthy resources, `Delete Secret only` | có | Q-M4 |
 | M-A11 | Argo | thanh log không có Copy, Wrap, Refresh | ba nút icon cuối thanh 1 | Q-M4 |
+| M-A12 | Argo | bảng không có ô chọn, thanh chọn nhiều; menu More 7 mục | cột ô chọn, ô chọn tất cả, thanh `.selbar` khi có app chọn, hộp xác nhận lô, toast tổng; More thêm `Hard refresh` (8 mục) | Authority 02/12 (PRD argo-lo Q-4), theo design system |
 | M-SM1 | Secrets | value, mã thiết bị, phiên 8h, thời gian đứng yên đều giả | thật, đếm lùi | L3 |
 | M-SM5 | Secrets | env của profile lấy từ profile; Push lấy profile đầu | từ Setup › Workspaces | L4 |
 | M-SM6 | Secrets | `It reads names only, never values` | `It reads key names only, never shows values.` | L4 |
@@ -737,13 +739,15 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-SM9 | Secrets | Push đổi env chung của app | env riêng của tab | L4 |
 | M-SM10 | Secrets | Files ghi `newest first` mà xếp theo env | xếp theo giờ giảm dần | L4 |
 | M-SM11 | Secrets | `AWS console` chỉ toast | mở console theo account, region | L3 |
+| M-SM12 | Secrets | không có bộ lọc env ở Secrets, Config matrix, Files | một bộ chọn env dùng chung (All hay một env), nhớ theo Project; Matrix chỉ còn cột env đó, Compare with code chỉ chạy env đó | Authority 02/12 (FR-222) |
 | M-S1 | SSH | terminal, host, hệ tệp giả; editor textarea | xterm, PTY, tmux, CodeMirror thật | L3 |
 | M-S3 | SSH | bắt Ctrl+B, Ctrl+P, Ctrl+S | chỉ ⌘ | L4 (Ctrl+B là prefix tmux) |
 | M-S4 | SSH | không dừng đọc lại khi Go to Folder, menu, hộp Delete mở | dừng | L4 (góp ý «giữ ô đang gõ») |
 | M-S5 | SSH | `Set as Tree Root` khoá trong menu `⋯` | ẩn | L4 |
 | M-S6 | SSH | Delete đóng tab Unsaved không hỏi | giữ chữ, đánh dấu, `Recreate` như 1.22 | L4 |
 | M-S7 | SSH | tab và dòng terminal nháy mỗi lần vẽ lại | chỉ phần tử mới | L4 |
-| M-S11 | SSH | không có gia hạn phiên, lệnh đã lưu, Ports, Disconnect | menu chuột phải của tab terminal và Bảng lệnh | L5 (Q-M4 không bỏ) |
+| M-S14 | SSH | hàng tab không có dấu cổng chuyển tiếp | số cổng đang chuyển của Host trên hàng tab, bấm mở Ports | Authority 02/12 (FR-221, AC-338) |
+| M-S11 | SSH | không có gia hạn phiên, lệnh đã lưu, Ports, Disconnect | menu chuột phải của tab terminal và Bảng lệnh; Ports đủ thông tin như 1.22: bảng Forwarded (Mac, Host, Direction, Every time, Open in browser, closed/Reopen, Open/Forget), Listening (Port, Program, Look again), ô thêm cổng có nhãn và câu giải thích chiều (FR-221) | L5 (Q-M4 không bỏ); Authority 02/12 |
 | M-S12 | SSH | hộp nối host PROD có câu `Everything you type is logged.` | bỏ câu đó | Q-M13 (Jig không ghi phím gõ) |
 | M-S10 | SSH | không giới hạn số mục | 2 000 mục, câu `List cut` | L2 |
 | M-S13 | SSH | Preview Markdown `.sh-md` tối đa 820 px, dạt trái | giãn hết bề ngang vùng tệp, giữ lề trong | AC-188 (FR-91: người dùng muốn full screen, 1.22 đã sửa) |
@@ -766,6 +770,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-ST13 | Setup | cỡ chữ ba mức | thêm `Extra large` (125 %) | Q-M9 |
 | M-ST14 | Setup | `Tools on the rail` chỉ có công tắc | kéo thả để đổi thứ tự rail | Q-M9 (FR-125 giữ) |
 | M-ST11 | Setup | Sharing ghi `~/factory-agent/devops/jig.json`, luôn hiện | đường thật; ẩn khi máy không có trang DevOps; nút `Turn off and remove the file` | L2, L3 |
+| M-ST15 | Setup | `AWS environment per env` chỉ có env của Project | luôn thêm hàng `PROD` nhãn `Separate sign-in` kể cả khi Project không khai PROD; ở env Project không khai, select liệt kê mọi profile, không đoán theo tag | Authority 02/12 (FR-219, AC-334: ClassForMe không gán được PROD) |
 
 ## 10. Câu cần Phương chốt
 

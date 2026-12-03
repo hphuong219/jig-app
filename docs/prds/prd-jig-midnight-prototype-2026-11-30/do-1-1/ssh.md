@@ -1,8 +1,8 @@
 # Đo 1:1 màn `ssh`
 
-- Đo lúc: 2026-12-01 12:26 +07 trên Mac, webkit 27.2 (Playwright 1.65.1), cầu thử và đồ giả trên loopback (tests/proto/do_1_1.sh).
-- Mã đo: c063e8a + thay đổi chưa commit.
-- Lệnh đo lại (từ .203): `make do-1-1-mac MAN=ssh TRANG_THAI=tat-ca`, mất 228 giây.
+- Đo lúc: 2026-12-02 11:34 +07 trên Mac, webkit 27.2 (Playwright 1.65.1), cầu thử và đồ giả trên loopback (tests/proto/do_1_1.sh).
+- Mã đo: dcd1f991 + thay đổi chưa commit.
+- Lệnh đo lại (từ .203): `make do-1-1-mac MAN=ssh TRANG_THAI=tat-ca`, mất 227 giây.
 - Trạng thái đo: 10 (mặc định, add-host, changed, co-host, explorer-an, go-to-folder, menu-host, menu-phai, tep-unsaved, upload).
 - JSON thô trên .203: `cfm-devops-console/build/do-1-1/ssh/` (không commit). Ảnh trên Mac: `/Users/phuong/jig-midnight-1-1/anh/ssh/proto-vs-app_jig_ssh-<trạng thái>[-1180x760]-{proto,app}.png`.
 - Prototype: mã băm khớp Phụ lục A của PRD.
@@ -14,14 +14,14 @@
 | mặc định | 0 | 0 | — | — |
 | add-host | 0 | 0 | M-S1 ×20 | — |
 | changed | 0 | 0 | M-S1 ×54 | — |
-| co-host | 0 | 0 | M-S1 ×43 | — |
+| co-host | 0 | 0 | M-S1 ×44 | — |
 | explorer-an | 0 | 0 | — | — |
 | go-to-folder | 0 | 0 | M-S1 ×44, M-S4 ×20 | — |
 | menu-host | 0 | 0 | M-S1 ×20 | — |
 | menu-phai | 0 | 0 | M-S1 ×44, M-S4 ×20 | — |
-| tep-unsaved | 0 | 0 | M-S1 ×54 | — |
-| upload | 0 | 0 | M-S1 ×44 | — |
-| **Tổng** | **0** | **0** | M-S1 ×323, M-S4 ×40 | |
+| tep-unsaved | 0 | 0 | M-S1 ×56 | — |
+| upload | 0 | 0 | M-S1 ×43 | — |
+| **Tổng** | **0** | **0** | M-S1 ×325, M-S4 ×40 | |
 
 ## Chi tiết lệch ngoài §9
 

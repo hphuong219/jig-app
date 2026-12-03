@@ -1,5 +1,7 @@
 /* ui.css (FR-169): component dùng chung, chép nguyên prototype/ui.css (sha 6af200919dffa28f) vào @layer ui.
    Lệch có chủ đích: M-K8 viền .input, .select, .check dùng --line-control; M-K9 .callout>svg 16px; M-K10 .empty>svg (nút trong .empty giữ .btn svg 15px);
+   AC-331 .toast>span>svg thay .toast svg (nút action, đóng trong toast giữ .btn svg 15px);
+   M-K11 .check:disabled mờ 0.45, không bấm được; .selbar thanh chọn nhiều chung, chép token .ch-bar của Waiting (PRD argo-lo, FR-218, AC-332);
    body>.view cao 100% để trang màn trong iframe tự cuộn (AC-316). Chỉ var(--…) của theme; không mã màu thô.
    Thứ tự lớp khai ở đầu trang: @layer ui, man; nên CSS của màn (@layer man) luôn thắng phần chung.
    Cuối tệp: component prototype đặt trong màn nhưng nhiều màn dùng (FR-169, PRD §4.0), đưa lên đây NGUYÊN tên lớp để phép đo P1 so thẳng:
@@ -128,9 +130,15 @@ body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
 .check:checked{background:var(--accent);border-color:var(--accent)}
 .check:checked::after{content:"";width:9px;height:5px;border:2px solid var(--on-accent);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 .check:indeterminate{background:var(--accent);border-color:var(--accent)}.check:indeterminate::after{content:"";width:8px;height:2px;background:var(--on-accent)}
+.check:disabled{opacity:.45;cursor:not-allowed}
 .switch{appearance:none;width:34px;height:20px;margin:0;border-radius:var(--r-full);background:var(--surface-3);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background var(--d-2)}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ink-2);transition:transform var(--d-2) var(--ease-spring),background var(--d-2)}
 .switch:checked{background:var(--accent);border-color:var(--accent)}.switch:checked::after{transform:translateX(14px);background:var(--on-accent)}
+
+/* ── Thanh chọn nhiều (M-K11): token của .ch-bar (Waiting) ── */
+.selbar{position:sticky;top:calc(-1 * var(--s-7));z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-4) var(--s-5);margin-bottom:var(--s-5);padding:var(--s-4) var(--s-6);border-radius:var(--r-4);border:1px solid var(--line-strong);background:var(--glass);backdrop-filter:blur(12px);box-shadow:var(--shadow-2);font-size:var(--fs-sm);color:var(--ink-2)}
+.selbar b{color:var(--ink)}
+.selbar .grow{flex:1}
 
 /* ── Hộp thoại, ngăn kéo, toast ── */
 .backdrop{position:fixed;inset:0;z-index:80;background:var(--overlay);backdrop-filter:blur(4px);display:grid;place-items:center;animation:fade var(--d-2) var(--ease)}
@@ -156,7 +164,7 @@ body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
 .drawer-body{flex:1;min-height:0;overflow:auto;padding:var(--s-6)}
 .toasts{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;flex-direction:column;gap:var(--s-4)}
 .toast{display:flex;align-items:center;gap:var(--s-4);min-width:260px;max-width:420px;padding:var(--s-5) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);backdrop-filter:blur(12px);font-size:var(--fs-sm);animation:toastIn var(--d-3) var(--ease-spring)}
-.toast svg{width:16px;height:16px;flex:none}
+.toast>span>svg{width:16px;height:16px;flex:none}.toast>.grow{flex:1}.toast .btn{flex:none}
 .toast.out{animation:toastIn var(--d-2) var(--ease) reverse forwards}
 @keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 

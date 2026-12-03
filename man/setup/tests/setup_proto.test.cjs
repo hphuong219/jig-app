@@ -21,6 +21,7 @@ const MIEN = {
   'M-ST12': [/^nhan \| You type this code (to trigger|in Jenkins)/],
   'M-ST4': [/^nhan \| Sign in to Argo$/, /^icon \| .*M15 3h4a2 2 0 0 1 2 2v14a2 2 0.*@button\.btn\.sm$/],
   'M-ST13': [/^nhan \| Extra large$/],
+  'M-ST15': [/^nhan \| Separate sign-in$/], // AC-334 (FR-219): hàng PROD luôn có ở AWS environment per env, kể cả workspace không khai PROD
   'M-ST11': [/^nhan \| ~\/factory-agent\/devops\/jig\.json$/],
   'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|Argo PROD signs in with the PROD session|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
   // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu

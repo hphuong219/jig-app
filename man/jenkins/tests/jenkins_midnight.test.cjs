@@ -69,6 +69,7 @@ const reply = (u, o) => {
   if (p === '/jenkins/helm/ke-hoach') return { ma: 'H1', env: 'SIT', kieu: 'helm', muc: [{ repo: 'ledger', so: 17, bo: ['Checkout', 'Build'], tiep: 18, diff: [] }] };
   if (p === '/jenkins/helm') return { ket_qua: [{ repo: 'ledger', so: 17, moi: 18 }] };
   if (p === '/jenkins/rebuild') return { viec: 'V1', env: 'UAT', repo: 'pay' };
+  if (p === '/jenkins/rebuild/tham-so') return { params: ['IMAGE_TAG=', 'RC_TAG=v1-order-svc', 'GIT_TAG=v1.2'], khac: [], giong: true, env: 'PREPROD', repo: 'order-svc' };
   if (p === '/ke-hoach') { const b = JSON.parse(o.body); return { ma: 'K1', env: b.env, co_ma: true, muc: b.repo.map((s) => ({ ten: s.split(':')[0], params: ['IMAGE_TAG=' + (s.split(':')[1] || 'HEAD')], trung: s.includes('bbb') })) }; }
   if (p === '/chay') return { viec: 'V2' };
   if (p.startsWith('/viec/')) return { trang_thai: 'dang_chay', log: 'Rechecking the gate…\n', build: [], env: 'UAT', repo: ['order-svc'] };
@@ -305,7 +306,14 @@ test('FR-184 (AC-277 phần trang, D-03) Rebuild: guard, PREPROD gõ tên env; g
   await click($('[data-a=rebuild]'));
   const g = modal();
   assert.equal(txt($('.modal-head h2', g)), 'Rebuild order-svc #4 on PREPROD');
-  assert.equal(txt($('.modal-body p', g)), 'Starts a new build of order-svc v1-order-svc from Checkout with the same parameters.');
+  assert.equal(txt($('.modal-body p', g)), 'Starts a new build of order-svc v1-order-svc from Checkout with the same parameters:');
+  // FR-224 (AC-343): hộp liệt kê từng param của build gốc = giá trị (falsifier: GIT_TAG=v1.2 không hiện)
+  const dl = $('[data-rb-params]', g);
+  assert.deepEqual($$('dt', dl).map(txt), ['IMAGE_TAG', 'RC_TAG', 'GIT_TAG']);
+  assert.deepEqual($$('dd input', dl).map((i) => i.value), ['', 'v1-order-svc', 'v1.2']);
+  assert.equal($('dd input', dl).getAttribute('placeholder'), '(empty)');
+  assert.ok(calls.some((c) => c.u === '/jenkins/rebuild/tham-so?url=' + encodeURIComponent('https://jk/job/PREPROD/job/order-svc/4/')), 'đọc param của đúng build');
+  assert.equal($('.jk-hint', g), null, 'job không còn param khác: không có dòng job defaults');
   const b = $$('.modal-foot .btn', g)[1], e = $('[data-e]', g), c = $('[data-c]', g);
   assert.ok(e, 'PREPROD: gõ tên env');
   typeIn(g, c, 'abc');
@@ -320,6 +328,77 @@ test('FR-184 (AC-277 phần trang, D-03) Rebuild: guard, PREPROD gõ tên env; g
   await ngat();
   assert.ok($('.jk-batch'), 'khối theo dõi lô của Rebuild (M-J10)');
   assert.equal(txt($('.jk-batch .jk-mine')), 'Notify me when a build finishes');
+});
+
+test('FR-224 (AC-343) Rebuild: job còn param khác thì KHÔNG ghi «with the same parameters», nêu param dùng mặc định; đọc param lỗi thì toast, không mở hộp, không POST', async () => {
+  await open('PREPROD');
+  answers['/jenkins/rebuild/tham-so'] = () => ({ params: ['GIT_TAG=v1.2', 'SHORT_COMMIT=abc1234'], khac: ['APP_REPO_URL'], giong: false });
+  await click($('[data-a=rebuild]'));
+  const g = modal();
+  assert.equal(txt($('.modal-body p', g)), 'Starts a new build of order-svc v1-order-svc from Checkout with these parameters of the original build:');
+  assert.ok(!/same parameters/.test(txt($('.modal-body', g))));
+  assert.deepEqual($$('[data-rb-params] dd input', g).map((i) => i.value), ['v1.2', 'abc1234']);
+  assert.equal(txt($('.jk-hint', g)), 'Other parameters use the job defaults: APP_REPO_URL.');
+  await click($$('.modal-foot .btn', g)[0]); await ngat();
+  answers['/jenkins/rebuild/tham-so'] = () => ({ loi: 'Jig could not read the parameters of this build. Nothing was sent.' });
+  await click($('[data-a=rebuild]')); await ngat();
+  assert.equal(modal(), null, 'không mở hộp');
+  assert.ok(toasts().includes('Jig could not read the parameters of this build. Nothing was sent.'), toasts());
+  assert.ok(!posts('/jenkins/rebuild').length);
+});
+
+test('FR-224 (AC-344) Rebuild: sửa GIT_TAG trong hộp thì POST params đã sửa; giá trị có khoảng trắng báo lỗi, khoá nút, không gửi', async () => {
+  await open('PREPROD');
+  await click($('[data-a=rebuild]'));
+  const g = modal();
+  const b = $$('.modal-foot .btn', g)[1], gt = $('[data-rb-k=GIT_TAG]', g), err = $('[data-rb-err]', g);
+  typeIn(g, $('[data-c]', g), 'abc'); typeIn(g, $('[data-e]', g), 'PREPROD');
+  assert.equal(b.disabled, false);
+  typeIn(g, gt, 'v1.3 beta');
+  assert.equal(b.disabled, true, 'khoảng trắng: khoá nút');
+  assert.equal(err.hidden, false);
+  assert.match(txt(err), /^GIT_TAG: use letters, digits/);
+  assert.equal(gt.getAttribute('aria-invalid'), 'true');
+  typeIn(g, $('[data-c]', g), 'abcd');
+  assert.equal(b.disabled, true, 'gõ ô mã sau đó (guard mở nút) vẫn khoá vì param sai');
+  typeIn(g, gt, 'v1.3');
+  assert.equal(b.disabled, false); assert.equal(err.hidden, true);
+  assert.equal(txt($('.modal-body p', g)), 'Starts a new build of order-svc v1-order-svc from Checkout with these parameters:', 'đã sửa thì không còn «same parameters»');
+  typeIn(g, gt, 'v1.2');
+  assert.equal(txt($('.modal-body p', g)), 'Starts a new build of order-svc v1-order-svc from Checkout with the same parameters:', 'trả về y gốc thì câu cũ');
+  typeIn(g, gt, 'v1.3');
+  await click(b);
+  for (let i = 0; i < 30 && !posts('/jenkins/rebuild').length; i++) await wait(20);
+  assert.deepEqual(posts('/jenkins/rebuild')[0].body, { url: 'https://jk/job/PREPROD/job/order-svc/4/', xac_nhan: 'PREPROD', ma_xn: 'abcd', params: ['IMAGE_TAG=', 'RC_TAG=v1-order-svc', 'GIT_TAG=v1.3'] });
+  await ngat();
+});
+
+test('FR-224 (AC-344) Rebuild ở env có gate: đổi RC_TAG sang tag chưa qua gate thì báo lỗi, khoá nút, không POST; để trống thì được; cầu chặn thì toast', async () => {
+  await open('PREPROD');
+  const n0 = posts('/jenkins/rebuild').length;
+  await click($('[data-a=rebuild]'));
+  let g = modal();
+  const b = $$('.modal-foot .btn', g)[1], rc = $('[data-rb-k=RC_TAG]', g);
+  typeIn(g, $('[data-c]', g), 'abc'); typeIn(g, $('[data-e]', g), 'PREPROD');
+  typeIn(g, rc, 'v9-unchecked');
+  assert.equal(b.disabled, true);
+  assert.equal(txt($('[data-rb-err]', g)), 'RC_TAG=v9-unchecked is not a value the gate checked. On PREPROD, RC_TAG can only keep v1-order-svc or be empty.');
+  await click(b); await ngat();
+  assert.equal(posts('/jenkins/rebuild').length, n0, 'không POST');
+  typeIn(g, rc, 'v1-order-svc');
+  assert.equal(b.disabled, false, 'trả lại giá trị gốc thì mở');
+  await click($$('.modal-foot .btn', g)[0]); await ngat();
+  // cầu vẫn là chốt cuối: lỗi gate từ cầu thành toast
+  answers['/jenkins/rebuild'] = () => ({ loi: 'order-svc: IMAGE_TAG=zzz is not a value the gate checked. Params can change the name, not the tag.' });
+  await click($('[data-a=rebuild]'));
+  g = modal();
+  typeIn(g, $('[data-c]', g), 'abc'); typeIn(g, $('[data-e]', g), 'PREPROD');
+  typeIn(g, $('[data-rb-k=RC_TAG]', g), '');
+  assert.equal($$('.modal-foot .btn', g)[1].disabled, false, 'để trống RC_TAG: được (cầu bỏ qua giá trị rỗng)');
+  await click($$('.modal-foot .btn', g)[1]);
+  for (let i = 0; i < 30 && !toasts().some((t) => /gate checked/.test(t)); i++) await wait(20);
+  assert.deepEqual(posts('/jenkins/rebuild').at(-1).body.params, ['IMAGE_TAG=', 'RC_TAG=', 'GIT_TAG=v1.2']);
+  assert.ok(toasts().some((t) => /is not a value the gate checked/.test(t)), toasts());
 });
 
 test('FR-184 (D-03) Rebuild: hàng đợi chưa cấp số build (lô dừng sớm) thì toast «Rebuild started · <svc> #n» ở lần đọc bảng kế tiếp thấy build mới', async () => {
@@ -386,7 +465,7 @@ test('FR-185 (AC-278) drawer Trigger hai bước: chọn service và tag → /ke
   assert.equal($('[data-plan]', dr).disabled, true);
   const row = $('.jk-trow[data-svc="order-svc"]', dr);
   assert.match(txt(row), /now v1-order-svc/);
-  assert.deepEqual($$('option', row).map(txt), ['aaa', 'bbb']);
+  assert.deepEqual($$('option', row).map(txt), ['aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
   row.querySelector('.check').checked = true; dr.querySelector('.drawer-body').onchange({ target: row.querySelector('.check') }); await ngat();
   assert.equal(txt($('[data-tn]', dr)), '1 selected');
   await click($('[data-plan]', dr)); await ngat();
@@ -405,6 +484,36 @@ test('FR-185 (AC-278) drawer Trigger hai bước: chọn service và tag → /ke
   await click($('[data-trigger]')); await ngat();
   const s = $('.jk-trow .jk-tsel', drawer());
   assert.equal(s.disabled, true); assert.equal(txt(s), 'HEAD main');
+});
+
+test('FR-223 (AC-342) ô tag drawer Trigger: tag GitLab qua /tags?repo=, chọn sẵn tag mới nhất; tag các env kèm ghi chú env; gõ tay ref; GitLab lỗi vẫn còn tag env và câu báo; SIT HEAD main', async () => {
+  await open('UAT');
+  answers['/tags'] = (o, q) => (q.get('repo') === 'order-svc' ? { tag: [{ ten: 'rc-1.4.0-1', sha: 'f1' }, { ten: 'aaa', sha: 'aaa' }] } : { tag: [] });
+  await click($('[data-trigger]')); await ngat(12);
+  const dr = drawer();
+  assert.ok(calls.some((c) => c.u === '/tags?repo=order-svc'), 'gọi /tags?repo=order-svc');
+  const row = $('.jk-trow[data-svc="order-svc"]', dr), sel = row.querySelector('.jk-tsel');
+  assert.deepEqual($$('option', row).map(txt), ['rc-1.4.0-1', 'aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
+  assert.equal(sel.value, 'rc-1.4.0-1', 'chọn sẵn tag GitLab mới nhất dù chưa env nào build');
+  assert.equal($('[data-tgl]', dr).children.length, 0, 'GitLab đọc được: không có câu báo');
+  sel.value = '__ref'; dr.querySelector('.drawer-body').onchange({ target: sel }); await ngat();
+  const inp = row.querySelector('input.jk-tsel');
+  assert.ok(inp, 'Other ref… đổi ô thành input gõ tay');
+  inp.value = 'feature/x'; dr.querySelector('.drawer-body').oninput({ target: inp });
+  row.querySelector('.check').checked = true; dr.querySelector('.drawer-body').onchange({ target: row.querySelector('.check') }); await ngat();
+  await click($('[data-plan]', dr)); await ngat();
+  assert.deepEqual(posts('/ke-hoach')[0].body, { env: 'UAT', repo: ['order-svc:feature/x'], param: [] });
+  await open('UAT');
+  answers['/tags'] = () => ({ loi: 'GitLab timed out.' });
+  await click($('[data-trigger]')); await ngat(12);
+  const r2 = $('.jk-trow[data-svc="order-svc"]', drawer());
+  assert.deepEqual($$('option', r2).map(txt), ['aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
+  assert.equal(r2.querySelector('.jk-tsel').value, 'aaa');
+  assert.match(txt($('[data-tgl] .callout', drawer())), /^Could not read tags from GitLab \(GitLab timed out\.\)\. Showing the tags running on the envs\.$/);
+  await open('SIT');
+  await click($('[data-trigger]')); await ngat(12);
+  assert.equal(calls.filter((c) => c.u.startsWith('/tags?')).length, 0, 'SIT không đọc tag');
+  assert.equal(txt($('.jk-trow .jk-tsel', drawer())), 'HEAD main');
 });
 
 test('FR-185 (M-J10) History: Activity log (bộ lọc, Export CSV) và Trigger batches của 1.22 trong khung prototype', async () => {

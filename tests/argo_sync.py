@@ -41,6 +41,7 @@ class H(BaseHTTPRequestHandler):
         GOI.append(("GET", self.path, None))
         p = self.path.split("?")[0]
         if p == "/api/v1/applications":
+            time.sleep(SUA.get("cham", 0))  # AC-322: Argo chậm để các lời gọi đồng thời chồng lên nhau thật
             return self.tra(200, {"items": list(APP.values())})
         n = p.removeprefix("/api/v1/applications/").split("/")
         if n[0] not in APP:
@@ -201,6 +202,69 @@ try:
     out = subprocess.run([sys.executable, str(G / "argo_token.py"), "sync", "prod", "prod-cfm-order-svc", R], capture_output=True, text=True, env=ENVX).stdout
     check("FR-199: tiến trình con tới PROD chỉ qua cụm PROD; Setup chưa có địa chỉ Argo PROD thì Not set (chua-dat), không gọi Argo nào", json.loads(out.strip().splitlines()[-1]).get("loi") == "chua-dat" and not GOI, [out, GOI])
     check("cầu: env PROD bị chặn ở prod_session.gate (chưa có phiên PROD) dù bảng có lọt app PROD", prod_session.gate("PROD") is not None)
+    # AC-322 (FR-217): lô mở 4 kế hoạch cùng lúc lúc đệm argo-app lạnh → một tiến trình app-ds đọc Argo, ba lời gọi kia chờ rồi trúng đệm
+    import contextvars
+    runner.delete_buffer("argo-app")
+    GOI.clear()
+    argo.argo_list()
+    mot = len([g for g in GOI if g[1].split("?")[0] == "/api/v1/applications"])
+    runner.delete_buffer("argo-app")
+    GOI.clear()
+    SUA["cham"] = 0.4
+    kq: list = []
+    ts = [threading.Thread(target=contextvars.copy_context().run, args=(lambda: kq.append(argo.argo_list()),)) for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join(30) for t in ts]
+    SUA.clear()
+    bon = len([g for g in GOI if g[1].split("?")[0] == "/api/v1/applications"])
+    check("AC-322 khoá đệm lạnh: 4 lời gọi argo_list đồng thời chỉ đọc Argo như một lời gọi (một app-ds), cả 4 có bảng", mot >= 1 and bon == mot and len(kq) == 4
+          and all(x.get("bang") for x in kq), [mot, bon, len(kq)])
+    # AC-323 (FR-217): lô Sync 3 app vẫn chốt từng app ở cầu — mỗi app một kế hoạch (mã riêng), một POST /sync, một dòng Activity;
+    # gửi lại một mã bị từ chối; gõ env khác env của kế hoạch thì không gửi gì. Project riêng «pa» (3 repo) trong du-an.json, chạy trong phạm vi của nó.
+    LO = ["sit-pa-lo-a-svc", "sit-pa-lo-b-svc", "sit-pa-lo-c-svc"]
+    du_an.write({"dang": du_an.CFM["ma"], "ds": [{"ma": "pa", "ten": "Pay Core", "sm_tag": "pa", "envs": ["SIT", "PT"],
+                                                   "repos": {a.removeprefix("sit-pa-"): {"nhom": "boundaries", "jenkins": "X/{env}/" + a.removeprefix("sit-pa-")} for a in LO}}], "ghi_de": {}})
+    for a in LO:
+        app(a)
+    tt = lambda: (T / "tt.jsonl").read_text().splitlines()  # noqa: E731
+    nk0 = len(tt())
+    with du_an.scope("pa"):
+        runner.delete_buffer("argo-app")
+        ks = [argo.sync_plan(a) for a in LO]
+        GOI.clear()
+        rs_ = [argo.sync_run(k.get("ma", ""), "SIT", "") for k in ks]
+        post = [g for g in GOI if g[0] == "POST"]
+        check("AC-323 lô 3 app: 3 kế hoạch mã khác nhau → 3 POST /sync, mỗi app đúng một lần, đúng thứ tự gửi", all(k.get("ma") for k in ks) and len({k.get("ma") for k in ks}) == 3
+              and all(r.get("ok") for r in rs_) and [g[1] for g in post] == [f"/api/v1/applications/{a}/sync" for a in LO], [[k.get("ma"), k.get("loi")] for k in ks] + [rs_, post])
+        check("AC-325 phản hồi sync/mo có han = SYNC_TTL = 600 giây (trang mở lại kế hoạch giữa lô trước khi hết hạn)",
+              all(k.get("han") == argo.SYNC_TTL == 600 for k in ks), [k.get("han") for k in ks])
+        nk = [json.loads(x) for x in tt()[nk0:]]
+        check("AC-323 lô 3 app: 3 dòng argo-sync trong Activity, mỗi app một dòng, ghi Project pa", [(x["thao_tac"], x["ket_qua"], x["du_an"], x["doi_tuong"]) for x in nk]
+              == [("argo-sync", "ok", "pa", a) for a in LO], nk)
+        GOI.clear()
+        r2 = argo.sync_run(ks[1]["ma"], "SIT", "")
+        check("AC-323 gửi lại mã của app thứ 2: hết hạn, không có POST thứ tư, không thêm dòng Activity", "expired" in r2.get("loi", "") and not [g for g in GOI if g[0] == "POST"]
+              and len(tt()) == nk0 + 3, [r2, GOI])
+        runner.delete_buffer("argo-app")
+        k = argo.sync_plan(LO[0])
+        GOI.clear()
+        lech = [argo.sync_run(k["ma"], x, "") for x in ("PT", "UAT", "sit", "")]
+        check("AC-323 kế hoạch SIT mà chữ gõ là env khác (PT, UAT, sit, rỗng): cầu từ chối «Type SIT», 0 POST, 0 dòng Activity", all(x == {"loi": "Type SIT to confirm.", "giu": True} for x in lech)
+              and not [g for g in GOI if g[0] == "POST"] and len(tt()) == nk0 + 3, [lech, GOI])
+        r3 = argo.sync_run(k["ma"], "SIT", "")
+        check("AC-323 lệch env không làm mất kế hoạch: gõ đúng SIT sau đó thì đúng một POST", r3.get("ok") and len([g for g in GOI if g[0] == "POST"]) == 1, [r3, GOI])
+        # AC-325: kế hoạch quá hạn giữa lô → mã cũ bị từ chối (0 POST); mở lại cho cùng app thì mã mới, cùng revision, có han, gửi được đúng một POST
+        runner.delete_buffer("argo-app")
+        k = argo.sync_plan(LO[1])
+        argo.sync_plans[k["ma"]]["luc"] -= argo.SYNC_TTL + 1
+        GOI.clear()
+        cu = argo.sync_run(k["ma"], "SIT", "")
+        runner.delete_buffer("argo-app")
+        k2 = argo.sync_plan(LO[1])
+        r4 = argo.sync_run(k2.get("ma", ""), "SIT", "")
+        check("AC-325 mã quá hạn: «expired», 0 POST; mở lại → mã mới, cùng ban, han 600, gửi mã mới đúng một POST",
+              "expired" in cu.get("loi", "") and k2.get("ma") and k2["ma"] != k["ma"] and k2.get("ban") == k.get("ban") and k2.get("han") == 600 and r4.get("ok")
+              and [g[1] for g in GOI if g[0] == "POST"] == [f"/api/v1/applications/{LO[1]}/sync"], [cu, k2.get("ma"), r4, GOI])
     (T / "argo.token").write_text("x.e30.y")
     runner.delete_buffer("argo-app")
     k = argo.sync_plan("sit-cfm-order-svc")

@@ -314,6 +314,8 @@ def label_row(m):
 
 def mr_page(state: str, new: bool) -> dict:
     """FR-186: Open, Merged, Closed của nhóm GitLab của Project (Needs my approval, Mine là lọc của Open ở trang). Pipeline theo D-06."""
+    if new:
+        gl.drop_details()  # AC-347: Refresh của bảng cũng làm ngăn kéo đọc lại
     k = dict(gl.mr_page(state if state in STATES else "opened", new))
     k["mr"] = [label_row(dict(m)) for m in k.get("mr") or []]  # bản chép: không sửa bản đệm của nguon/gitlab
     return k
@@ -325,11 +327,11 @@ def not_in_project(k: dict) -> bool:
 
 def mr_detail(pid: int, iid: int) -> dict:
     """FR-190: ngăn kéo. Phần đọc lỗi (người duyệt, tệp, chặng pipeline) thành câu riêng ở loi_phan; MR ngoài Project thì nói vậy."""
-    k = gl.mr_detail(pid, iid)
+    k = dict(gl.mr_detail(pid, iid))  # bản chép: không sửa bản đệm 60 giây (AC-347)
     if k.get("loi"):
         return {"loi": "This merge request is not in this project." if not_in_project(k) else k["loi"], "kieu": k.get("kieu", "loi")}
     k["loi_phan"] = {p: runner.classify(1, v, "GitLab")["loi"] for p, v in (k.get("loi_phan") or {}).items()}
-    label_row(k.get("mr"))
+    k["mr"] = label_row(dict(k["mr"])) if isinstance(k.get("mr"), dict) else k.get("mr")
     return k
 
 

@@ -278,3 +278,28 @@ html:has(.sh-grid) .view.full{height:100%}
 .sh-names{margin:var(--s-4) 0 0;padding-left:var(--s-7);font:var(--fs-xs)/1.6 var(--mono);color:var(--ink-2)}
 /* AC-188 (FR-91, M-S13): xem trước Markdown giãn hết bề ngang vùng tệp như 1.22 (người dùng muốn full screen), không cột 820 px của prototype; lề trong giữ */
 .sh-md{max-width:none}
+/* AC-336 (FR-221, M-S11): bảng Forwarded của hộp Ports như 1.22 cong.js (Mac | Host | Direction | Every time), dựng bằng token Midnight */
+.sh-pt{width:100%;border-collapse:collapse;margin:var(--s-2) 0 var(--s-4);font-size:var(--fs-sm)}
+.sh-pt th{padding:var(--s-2) var(--s-3);text-align:left;color:var(--ink-3);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;border-bottom:1px solid var(--line)}
+.sh-pt td{padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+.sh-pt tbody tr:hover td{background:var(--surface-2)}.sh-pt tbody tr:last-child td{border-bottom:0}
+.sh-pt td.mono{font-family:var(--mono);font-size:var(--fs-xs)}.sh-pt td.sh-pt-dut{color:var(--ink-3)}
+.sh-pt-nut{width:1%;white-space:nowrap;text-align:right}.sh-pt-nut>*{margin-left:var(--s-2);vertical-align:middle}
+.sh-pt .btn.sm{height:24px}
+/* AC-337 (FR-221, M-S11): Listening là bảng Port | Program kèm Look again như 1.22 cong.js; ô thêm cổng có nhãn, câu giải thích chiều, ô Open every time. Token Midnight */
+.sh-pn{width:100%;border-collapse:collapse;margin:var(--s-2) 0 var(--s-4);font-size:var(--fs-sm)}
+.sh-pn th{padding:var(--s-2) var(--s-3);text-align:left;color:var(--ink-3);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;border-bottom:1px solid var(--line)}
+.sh-pn td{padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+.sh-pn tbody tr:hover td{background:var(--surface-2)}.sh-pn tbody tr:last-child td{border-bottom:0}
+.sh-pn td.mono{font-family:var(--mono);font-size:var(--fs-xs)}.sh-pn td .spin{vertical-align:middle;margin-right:var(--s-2)}
+.sh-pn .sh-pt-nut{width:1%;white-space:nowrap;text-align:right}.sh-pn .btn.sm{height:24px}
+.sh-pt-muc{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}.sh-pt-muc .btn.sm{height:24px}
+.sh-pt-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-3) var(--s-4);margin-top:var(--s-2)}
+.sh-pt-f>label{display:flex;flex-direction:column;gap:var(--s-2);font-size:var(--fs-sm);font-weight:500;color:var(--ink-2);min-width:0}
+.sh-pt-f .input,.sh-pt-f .select{height:30px;font-size:var(--fs-sm);min-width:0}
+.sh-pt-f .sh-pt-rong{grid-column:1/-1}.sh-pt-f p.sh-pt-rong{margin:0}
+.sh-pt-gui{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4)}
+.sh-pt-tu{display:inline-flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-2);cursor:pointer}
+/* AC-338 (FR-221, M-S14): số tunnel đang sống của Host trên hàng tab, bấm mở Ports */
+.sh-pc{gap:var(--s-2)}
+.sh-pc .badge{height:16px;padding:0 var(--s-3);font-variant-numeric:tabular-nums}

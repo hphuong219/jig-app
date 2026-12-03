@@ -4,14 +4,20 @@
   trạng thái GitLab ngoài tập ánh xạ về nhãn gần nhất (bảng man/git/cau/mr.py PIPE_LABEL), cả khi đọc từ đệm;
   /mr của 1.22 (Waiting) giữ nguyên chuỗi của GitLab.
 - /git/repos trả nhóm repo của Project (repo → nhóm) cho nút chọn theo nhóm của Tags.
+- AC-347 (FR-225): ngăn kéo đọc song song (gl_cmd mr-xem, GitLab giả chậm GL_TRE), approvals một lần; /git/mr/xem đệm 60 giây (mở lại không gọi GitLab, ≤ 0,3 s);
+  bỏ approve, đóng, Refresh của bảng xoá đệm ngăn kéo; lỗi không đệm; MR ngoài Project vẫn bị từ chối.
 
     python3 man/git/tests/mr_nhan.py
 """
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gia_gitlab import bang_gl, dat_gitlab, kiem, mo_cau, moi_truong, mr, sai  # noqa: E402
+import os  # noqa: E402
+import time  # noqa: E402
+
+from gia_gitlab import bang_gl, chay_gl, dat_gitlab, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
 
 T = moi_truong("mr-nhan")
 http, srv = mo_cau(T)
@@ -44,5 +50,65 @@ kiem("D-06", "bỏ approve: hàng đọc lại trả trang có pipeline theo t�
 
 c, d = http("/git/repos")
 kiem("D-19", "/git/repos: repo theo thứ tự chữ kèm nhóm repo của Project", c == 200 and d == {"repo": ["svc", "web"], "nhom": {"svc": "svc", "web": "web"}}, [c, d])
+
+# AC-347 (FR-225): ngăn kéo MR
+P = "projects/5/merge_requests/20"
+ap20 = {20: {"approved_by": [{"user": {"username": "khoalv", "name": "Khoa Le Van"}}], "approvals_required": 1, "user_has_approved": True, "user_can_approve": False}}
+G20 = bang_gl([mr(20, head_pipeline={"status": "running", "id": 77, "web_url": "https://gitlab.gia.invalid/g/pay/svc/-/pipelines/77"}, description="mô tả")], approvals=ap20)
+G20[P + "/diffs?per_page=100"] = [200, [{"new_path": "a.py", "diff": "+x\n+y\n-z\n"}]]
+G20["projects/5/pipelines/77/jobs?per_page=100"] = [200, [{"id": 1, "stage": "build", "status": "success"}, {"id": 2, "stage": "test", "status": "running"}]]
+TRE = 0.4
+os.environ["GL_TRE"] = str(TRE)
+t0 = time.time()
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "20", gl=G20)
+dt = time.time() - t0
+os.environ.pop("GL_TRE")
+try:
+    v = json.loads(out)
+except ValueError:
+    v = {}
+gets = [c["get"] for c in calls if "get" in c]
+kiem("AC-347", "gl_cmd mr-xem: approvals đọc đúng một lần (trước là hai: hàng và người duyệt)", gets.count(P + "/approvals") == 1, gets)
+kiem("AC-347", "gl_cmd mr-xem: 5 lời gọi chậm 0,4 s chạy song song thành 2 lượt (< 1,6 s; lần lượt ≥ 2 s)", rc == 0 and len(gets) == 5 and dt < 4 * TRE, [rc, round(dt, 2), gets, err[-300:]])
+kiem("AC-347", "gl_cmd mr-xem: đủ phần (người duyệt, tệp +2/−1, chặng thật, hàng có thread)", v.get("nguoi_duyet") == [{"ten": "Khoa Le Van", "user": "khoalv"}]
+     and v.get("tep") == [{"duong": "a.py", "them": 2, "bot": 1}] and [c["ten"] for c in v.get("chang", [])] == ["build", "test"] and v.get("mo_ta") == "mô tả"
+     and (v.get("mr") or {}).get("da_duyet") is True and (v.get("mr") or {}).get("thread") == 0 and v.get("loi_phan") == {}, v)
+bad = {**G20, P + "/approvals": [500, None]}
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "20", gl=bad)
+v = json.loads(out or "{}")
+kiem("AC-347", "approvals lỗi: người duyệt báo lỗi riêng, hàng không cho duyệt, phần khác vẫn có", rc == 0 and "nguoi_duyet" in v.get("loi_phan", {})
+     and (v.get("mr") or {}).get("loi") == 500 and v.get("tep") and v.get("chang"), v)
+other = {**G20, P: [200, mr(20, references={"full": "g/khac/svc!20"})]}
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "20", gl=other)
+kiem("AC-347", "MR ngoài Project: vẫn bị từ chối, không in phần đã đọc song song", rc != 0 and "mô tả" not in out and "a.py" not in out, [rc, out[:200], err[-200:]])
+
+dat_gitlab(T, G20)
+c, d1 = http("/git/mr/xem?pid=5&iid=20")
+n1 = len(loi_goi(T))
+t0 = time.time()
+c, d2 = http("/git/mr/xem?pid=5&iid=20")
+dt = time.time() - t0
+kiem("AC-347", "mở lại cùng MR trong 60 s: từ đệm, không gọi GitLab, ≤ 0,3 s", n1 == 5 and len(loi_goi(T)) == n1 and dt <= 0.3 and d2 == d1, [n1, len(loi_goi(T)), round(dt, 3)])
+kiem("AC-347", "đọc từ đệm hai lần vẫn đúng (câu lỗi phần, nhãn pipeline không bị đổi chồng)", (d2.get("mr") or {}).get("pipeline") == "running" and d2.get("loi_phan") == {}, d2)
+G20b = {**G20, P + "/approvals": [200, {"approved_by": [], "approvals_required": 1, "user_has_approved": False, "user_can_approve": True}]}
+c, d = http("/git/mr/bo-duyet", {"pid": 5, "iid": 20})
+dat_gitlab(T, G20b)  # GitLab sau lệnh ghi: không còn người duyệt
+c, d3 = http("/git/mr/xem?pid=5&iid=20")
+kiem("AC-347", "bỏ approve xong mở lại: đệm đã xoá, thấy trạng thái mới (không còn người duyệt)", d.get("ok") is True and d3.get("nguoi_duyet") == []
+     and (d3.get("mr") or {}).get("da_duyet") is False, [d, d3])
+dat_gitlab(T, G20)
+c, d = http("/git/mr/dong", {"pid": 5, "iid": 20})
+c, d4 = http("/git/mr/xem?pid=5&iid=20")
+kiem("AC-347", "đóng MR xong mở lại: đọc lại GitLab", d.get("ok") is True and len([x for x in loi_goi(T) if x.get("get", "").endswith("/approvals")]) >= 2 and d4.get("nguoi_duyet"), [d, d4])
+n = len(loi_goi(T))
+http("/git/mr/ds?state=opened&moi=1")
+c, d5 = http("/git/mr/xem?pid=5&iid=20")
+kiem("AC-347", "Refresh của bảng (moi=1) xoá đệm ngăn kéo", any(x.get("get") == P + "/diffs?per_page=100" for x in loi_goi(T)[n:]), loi_goi(T)[n:])
+dat_gitlab(T, {**G20, P: [500, None]})
+http("/git/mr/ds?state=opened&moi=1")
+c, e1 = http("/git/mr/xem?pid=5&iid=20")
+dat_gitlab(T, G20)
+c, e2 = http("/git/mr/xem?pid=5&iid=20")
+kiem("AC-347", "lỗi không đệm: lần mở sau đọc lại và hết lỗi", e1.get("loi") and not e2.get("loi") and e2.get("tep"), [e1, e2])
 srv.shutdown()
 sys.exit(1 if sai() else 0)

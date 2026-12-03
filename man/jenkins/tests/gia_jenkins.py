@@ -59,8 +59,9 @@ def stages(names: list[str], upto: str, last: str) -> list[dict]:
     return out
 
 
-def B(so: int, kq, names, upto, last, log, script=NODE, tag="abcdef01", cause="Started by user Tester", ngat=None, building=False):
-    return {"number": so, "result": kq, "building": building, "timestamp": NOW - 900000, "duration": 0 if building else 312000, "estimatedDuration": 300000,
+def B(so: int, kq, names, upto, last, log, script=NODE, tag="abcdef01", cause="Started by user Tester", ngat=None, building=False, params=None):
+    """params: [(tên, giá trị)] của build (actions.parameters, FR-224); mặc định IMAGE_TAG=tag, RC_TAG rỗng như bảng."""
+    return {"params": params if params is not None else [("IMAGE_TAG", tag), ("RC_TAG", "")], "number": so, "result": kq, "building": building, "timestamp": NOW - 900000, "duration": 0 if building else 312000, "estimatedDuration": 300000,
             "stages": stages(names, upto, last) if upto else [{"name": n, "status": "SUCCESS", "startTimeMillis": NOW, "durationMillis": 1000} for n in names],
             "log": log, "script": script, "tag": tag, "cause": cause, "ngat": ngat or [], "wf": "PAUSED_PENDING_INPUT" if last == "PAUSED_PENDING_INPUT" else ""}
 
@@ -172,6 +173,8 @@ class Gia:
                     acts = [{"_class": "hudson.model.CauseAction", "causes": [{"_class": "x", "shortDescription": b["cause"], "userId": "tester", "userName": "Tester"}]}]
                     if b["ngat"]:
                         acts.append({"_class": "jenkins.model.InterruptedBuildAction", "causes": [{"_class": "y", "shortDescription": x} for x in b["ngat"]]})
+                    if b.get("params"):
+                        acts.append({"_class": "hudson.model.ParametersAction", "parameters": [{"name": n, "value": v} for n, v in b["params"]]})
                     return self.send(200, {"number": b["number"], "building": b["building"], "result": b["result"], "timestamp": b["timestamp"], "duration": b["duration"], "actions": acts})
                 if sub[:2] == ["wfapi", "describe"]:
                     st = "IN_PROGRESS" if b["building"] else (b["result"] or "")

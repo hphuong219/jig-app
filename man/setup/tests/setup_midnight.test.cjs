@@ -674,3 +674,43 @@ test('FR-209 L2: cầu không trả lời thì pane nói không đọc được 
   ok = true; click($(root, '[data-reload]')); await ngat(10);
   assert.ok($(root, '[data-k="general.name"]')); assert.equal(w.calls.filter((c) => c.m === 'GET /setup/m').length, 2);
 });
+
+// ── AC-334 (FR-219): hàng PROD luôn có ở «AWS environment per env»; gán profile thì workspace có PROD ──
+test('AC-334 FR-219: ClassForMe không khai PROD: vẫn có hàng PROD (Separate sign-in, không đoán profile); chọn profile, Save gửi khoá PROD, rồi Sign in to PROD bật', async () => {
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
+  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
+  const m1 = { ...m0, aws_env: { w2: { PROD: 'aeh-prod-saas' } } };
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/security', routes: { 'POST /setup/luu': () => ({ ok: true, so: 1, ...m1 }) } });
+  // trước: workspace không có PROD → câu «has no PROD environment», nút tắt
+  assert.match(txt($(root, '.st-pane')), /CFM has no PROD environment/);
+  assert.ok($(root, '[data-prod]').disabled, 'chưa gán PROD: nút Sign in to PROD tắt');
+  await tabTo(root, 'workspaces');
+  const rows = [...$$(root, '.st-envmap-row')];
+  assert.deepEqual(rows.map((r) => txt($(r, 'label'))), ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'], 'hàng PROD cuối, sau env của Project');
+  const sel = $(root, '#f-ws-PROD');
+  assert.ok(sel, 'phải có #f-ws-PROD khi Project không khai PROD');
+  assert.equal(sel.dataset.k, 'workspaces.w2.PROD');
+  assert.equal(sel.value, '', 'không đoán cfm-prod theo tag cho env Project không khai');
+  assert.equal(txt($(rows[4], '.badge')), 'Separate sign-in');
+  assert.ok([...sel.options].some((o) => o.value === 'aeh-prod-saas'), 'hàng PROD không khai: mọi profile, kể cả không mang tag cfm');
+  assert.ok(![...$(root, '#f-ws-SIT').options].some((o) => o.value === 'aeh-prod-saas'), 'env Project khai vẫn lọc theo tag (M-ST10)');
+  await pick(sel, 'aeh-prod-saas');
+  click($(root, '[data-save]')); await ngat(10);
+  assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w2.PROD': 'aeh-prod-saas' } }]);
+  assert.ok(toasts(doc).includes('Saved 1 change'));
+  assert.equal($(root, '#f-ws-PROD').value, 'aeh-prod-saas', 'sau Save hàng PROD giữ profile đã lưu');
+  await tabTo(root, 'security');
+  assert.doesNotMatch(txt($(root, '.st-pane')), /has no PROD environment/);
+  assert.match(txt($(root, '.st-pane')), /Production uses a separate sign-in/);
+  assert.ok(!$(root, '[data-prod]').disabled, 'đã gán PROD: nút Sign in to PROD dùng được');
+  assert.ok(!$(root, '.st-prod').classList.contains('off'));
+});
+
+test('AC-334 FR-219: Project đã khai PROD thì chỉ một hàng PROD; workspace khác cũng có hàng PROD trống để gán', async () => {
+  const { root } = await mountJig(fx({ ws: { ...fx().ws, dang: CFM } }), { hash: '#setup/workspaces' });
+  assert.equal($$(root, '#f-ws-PROD').length, 1);
+  assert.deepEqual([...$$(root, '.st-envmap-row label')].map(txt), ['SIT', 'UAT', 'PREPROD', 'PROD']);
+  const r2 = await mountJig(fx(), { hash: '#setup/workspaces' });
+  assert.ok($(r2.root, '#f-ws-PROD'), 'EduAI cũng có hàng PROD để gán');
+  assert.equal($(r2.root, '#f-ws-PROD').value, '');
+});

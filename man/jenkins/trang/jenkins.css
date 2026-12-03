@@ -73,6 +73,10 @@
 .jk-hint{font-size:var(--fs-xs);margin:0 0 var(--s-5)}
 .jk-tconf+.jk-hint{margin-top:var(--s-3)}
 .jk-hint b{color:var(--ink-2)}
+.jk-params{display:grid;grid-template-columns:max-content 1fr;gap:var(--s-1) var(--s-4);margin:0 0 var(--s-4);font-size:var(--fs-sm)}
+.jk-params dt{color:var(--ink-3)}.jk-params dd{margin:0;color:var(--ink);word-break:break-all}
+.jk-params{align-items:center}.jk-params dd .input{width:100%}.jk-params .input[aria-invalid=true]{border-color:var(--err)}
+.jk-perr{color:var(--err-ink);font-size:var(--fs-xs);margin:calc(-1 * var(--s-2)) 0 var(--s-4)}
 .jk-why-log{margin:0;max-height:180px}
 
 /* Row mới (trigger/replay) và đổi trạng thái */

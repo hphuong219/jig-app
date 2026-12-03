@@ -191,6 +191,9 @@ module.exports = {
   async _mac_dinh(page, ben) { await dat(page, ben); },
   // Lọc ra rỗng: No app matches these filters. + Clear filters
   async rong(page, ben) { const r = await dat(page, ben); await r.locator('[data-q]').fill('khong-co-app-nao'); await nghi(page, 1000); },
+  // FR-216 (AC-319, M-A12): prototype không có ô chọn, thanh chọn nhiều; bên proto chỉ dựng bảng. Phần còn lại (đầu trang, tóm tắt, dòng) phải 0 lệch
+  async chon(page, ben) { const r = await dat(page, ben); if (ben === 'app') { const c = r.locator('[data-list] [data-pick]'); await c.nth(0).click(); await c.nth(1).click(); await nghi(page); } },
+  async 'chon-het'(page, ben) { const r = await dat(page, ben); if (ben === 'app') { await r.locator('[data-pick-all]').click(); await nghi(page); } },
   // Chi tiết dòng: Pods · ReplicaSet, Resources
   async 'chi-tiet'(page, ben) { const r = await dat(page, ben); await row(r, 'Degraded').locator('.ag-exp').click(); await nghi(page, 700); },
   // Menu ⋯ (popover 230)
@@ -200,6 +203,14 @@ module.exports = {
   // Ba hộp ghi (không bấm xác nhận)
   async 'hop-reload'(page, ben) { await moHop(page, ben, 'secret'); },
   async 'hop-restart'(page, ben) { await moHop(page, ben, 'restart'); },
+  // FR-217 (AC-322, M-A12): hộp xác nhận lô. Prototype không có lô nên bên proto chỉ dựng bảng, không mở hộp nào (so với hộp Restart một app thì phải miễn
+  // chữ của hộp đó, che hồi quy của hop-restart); bên app chọn 2 dòng đầu rồi Restart pods trên thanh chọn. Lệch thuộc M-A12: cả lớp phủ hộp lô chỉ app có.
+  async 'hop-lo'(page, ben) {
+    if (ben === 'proto') { await dat(page, ben); return; }
+    const r = await dat(page, ben), c = r.locator('[data-list] [data-pick]');
+    await c.nth(0).click(); await c.nth(1).click(); await nghi(page);
+    await r.locator('[data-selbar] [data-lo=rs]').click(); await nghi(page, 900);
+  },
   async 'hop-delete-pod'(page, ben) { const r = await dat(page, ben); await row(r, 'Degraded').locator('.ag-exp').click(); await nghi(page, 400); await r.locator('.ag-detail [data-a=delpod]').first().click(); await nghi(page, 900); },
   async 'hop-sync'(page, ben) { const r = await dat(page, ben); await r.locator('.ag-sync').first().click(); await nghi(page, 1200); },
   // Khung tiến độ của Delete pod (prototype mô phỏng 0,9–1,6 giây mỗi bước; Jig hỏi /argo/xoa/tien-do mỗi 1,5 giây)

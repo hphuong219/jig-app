@@ -263,6 +263,27 @@ try:
     r = midnight.save("workspaces", {"workspaces.all.SIT": ""})
     check("FR-210", "bỏ chọn (—) thì Secrets về tự dò như 1.22", r.get("ok") and env_profile.profile_for("", "SIT") == "" and env_profile.profile_for("", "UAT") == "pay-uat")
 
+    # ── AC-334 (FR-219): ClassForMe không khai PROD; Setup gán profile cho PROD thì Secrets (/sm/profile k.envs) có PROD ──
+    import du_an
+
+    class _H:  # handler giả: lấy JSON mà route trả, không nạp mã của màn secret (ranh giới AC-313)
+        out: dict = {}
+
+        def _json(self, d, *a, **k):
+            _H.out = d
+
+    def sm_envs() -> list:
+        routes.ROUTES[("GET", "/sm/profile")](_H(), {})
+        return list(_H.out.get("envs") or [])
+    (T / "aws/config").write_text((T / "aws/config").read_text() + "[profile aeh-prod-saas]\nsso_session = aeh\nsso_account_id = 444455556666\nsso_role_name = Dev\nregion = ap-southeast-1\n\n")
+    check("AC-334", "trước: ClassForMe không khai PROD, Secrets không có PROD", du_an.current().get("ma") == "classforme" and "PROD" not in (du_an.current().get("envs") or [])
+          and "PROD" not in sm_envs(), sm_envs())
+    r = midnight.save("workspaces", {"workspaces.all.PROD": "aeh-prod-saas"})
+    check("AC-334", "Save hàng PROD: aws-env.json có PROD, Secrets (GET /sm/profile envs) có PROD", r.get("ok") and r["aws_env"]["all"].get("PROD") == "aeh-prod-saas"
+          and env_profile.profile_for("", "PROD") == "aeh-prod-saas" and sm_envs()[-1] == "PROD", (r.get("loi"), sm_envs()))
+    r = midnight.save("workspaces", {"workspaces.all.PROD": ""})
+    check("AC-334", "bỏ chọn PROD (—): Secrets không còn PROD", r.get("ok") and "PROD" not in sm_envs(), sm_envs())
+
     # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
     r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})
     check("FR-213", "Sharing: Save bật và ghi Project đã tick", r.get("ok") and r["xuat"]["bat"] is True and r["xuat"]["du_an"] == ["classforme"], r.get("loi"))

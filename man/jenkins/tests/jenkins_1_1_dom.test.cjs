@@ -8,7 +8,13 @@ const assert = require('node:assert');
 const { run } = require('./so_dom.cjs');
 
 test('AC-309 Jenkins 1:1 trên DOM giả: Latest builds SIT, UAT, Why failed, rỗng do lọc (cả Triggered by me), kế hoạch Replay, guard Replay, guard Retrigger Helm (D-02), guard Rebuild, Compare SIT và UAT, drawer Trigger hai bước, drawer log — 0 lệch ngoài §9', async () => {
-  const r = await run(['sit', 'uat', 'why', 'rong', 'rong_toi', 'replay', 'guard', 'helm', 'rebuild', 'compare', 'compare_uat', 'trigger1', 'trigger2', 'log']);
-  for (const [n, x] of Object.entries(r)) assert.deepEqual(x.lech, [], n);
-  setImmediate(() => process.exit(0));
+  // Hẹn giờ của mã đang thử giữ tiến trình sống: thoát tay cả khi đỏ (exit 1, chờ reporter in lỗi), không treo tới timeout
+  let ok = false;
+  try {
+    const r = await run(['sit', 'uat', 'why', 'rong', 'rong_toi', 'replay', 'guard', 'helm', 'rebuild', 'compare', 'compare_uat', 'trigger1', 'trigger2', 'log']);
+    for (const [n, x] of Object.entries(r)) assert.deepEqual(x.lech, [], n);
+    ok = true;
+  } finally {
+    if (ok) setImmediate(() => process.exit(0)); else setTimeout(() => process.exit(1), 500);
+  }
 });

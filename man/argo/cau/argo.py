@@ -34,7 +34,16 @@ def argo_list(new: bool = False) -> dict:
                 for a in items:
                     a["chu"] = clean(a.get("chu"), 300)  # FR-163, AC-252: câu health che secret ở cầu, trước khi đệm và trước khi tới trang
         return {**k, "luc": time.strftime("%H:%M:%S"), "url": to_chuc.url("argo"), "tag": du_an.tag()}
-    return runner.memo("argo-app", 20, fetch, new)
+    # AC-322: runner.memo không gộp lời gọi đồng thời; lô mở nhiều kế hoạch cùng lúc (find_app) lúc đệm lạnh thì chỉ một tiến trình app-ds,
+    # lời gọi sau chờ rồi trúng đệm. Khoá theo Project (runner.counter_lock), không sửa cau/runner.py.
+    with _list_guard:
+        lock = _list_locks.setdefault(runner.counter_lock("argo-app"), threading.Lock())
+    with lock:
+        return runner.memo("argo-app", 20, fetch, new)
+
+
+_list_guard = threading.Lock()
+_list_locks: dict[str, threading.Lock] = {}
 
 
 HIDDEN = "[hidden by Jig]"  # Argo: câu health, events, tin commit, log, tệp Download và câu hỏi Ask Claude cùng một chữ
@@ -120,13 +129,36 @@ def sync_plan(app: str) -> dict:
         sync_plans.pop(c, None)
     code = secrets.token_hex(8)
     sync_plans[code] = {"app": app, "repo": repo, "env": env, "ban": k["ban"], "luc": now}
-    return {**k, "ma": code, "env": env, "repo": repo, "co_ma": config.CODE_FILE.is_file(), "url": to_chuc.url("argo")}
+    return {**k, "ma": code, "env": env, "repo": repo, "co_ma": config.CODE_FILE.is_file(), "url": to_chuc.url("argo"),
+            "han": SYNC_TTL}  # AC-325 (FR-217): thời hạn kế hoạch (giây); lô dài mở lại kế hoạch trước khi hết hạn
 
 
 def sync_state(app: str) -> dict:
     """Tiến độ của lần sync: chỉ đọc, không bắt Argo so lại."""
     env = sync_running.get(app) or (find_app(app) or ("", ""))[1]
     return child("app-xem", env.lower(), app) if env else {"loi": "khong-app"}
+
+
+def hard_refresh(app: str) -> dict:
+    """FR-217 (AC-328): Hard refresh một app = GET app ?refresh=hard (Argo bỏ đệm manifest, đọc lại Git và cụm). Không kế hoạch, không gõ env, không ghi gì
+    lên cụm, không vào Activity (Q-5): chỉ một dòng log cầu. Cụm PROD: token PROD chỉ có trong phiên PROD, nên hỏi phiên trước khi gọi."""
+    at = find_app(app)
+    if not at:
+        return refusal("khong-app")
+    repo, env = at
+    if to_chuc.cluster_state("argo", env)["not_set"]:
+        return refusal("chua-dat")
+    refuse = prod_session.gate_cluster(env)
+    if refuse:
+        return refuse
+    k = child("app-xem", env.lower(), app, "cung", limit=90)
+    activity.log_event("ARGO-REFRESH", env, app, k.get("loi") or "ok")
+    runner.delete_buffer("argo-bang:" + env)  # dòng của app đọc lại theo Argo vừa làm mới
+    if repo:
+        runner.delete_buffer("argo-bang:" + env + ":" + repo)
+    if k.get("loi"):
+        return {**refusal(k["loi"]), "app": app, "env": env}
+    return {"ok": True, "app": app, "env": env, "health": k.get("health") or "", "sync": k.get("sync") or ""}
 
 
 def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:

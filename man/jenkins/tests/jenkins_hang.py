@@ -21,6 +21,10 @@ h = GJ.B(18, None, GJ.NODE_STAGES, None, None, ["helm"], cause="Replayed #17", b
 h["stages"] = [{"name": n, "status": "NOT_EXECUTED", "startTimeMillis": GJ.NOW, "durationMillis": 0} for n in GJ.NODE_STAGES[:-1]] + [{"name": "Helm Deploy", "status": "IN_PROGRESS", "startTimeMillis": GJ.NOW, "durationMillis": 0}]
 jobs["SIT"]["ledger"].append(h)
 jobs["SIT"]["ledger"].insert(0, GJ.B(15, "SUCCESS", GJ.NODE_STAGES, None, None, ["ok"]))
+# FR-224 (AC-343): build gốc SIT có GIT_TAG=v1.2, SHORT_COMMIT, và APP_REPO_URL (param job không đổi từ trang)
+jobs["SIT"]["pay"][-1]["params"] = [("APP_REPO_URL", "https://gl/x/pay.git"), ("SHORT_COMMIT", "0000aaaa"), ("GIT_TAG", "v1.2"), ("IMAGE_TAG", ""), ("RC_TAG", "")]
+jobs["UAT"]["web"][-1]["params"] = [("IMAGE_TAG", "abcdef01"), ("RC_TAG", "v1.0.0-rc1"), ("GIT_TAG", "v1.0.0")]
+jobs["UAT"]["pay"][-1]["params"] = [("IMAGE_TAG", "has space"), ("RC_TAG", "")]
 T, srv = M.dung(jobs, "jig-jk-hang-")
 check = M.check
 
@@ -96,13 +100,32 @@ with du_an.scope("pay"):
     # Rebuild (FR-184, AC-277): như kế hoạch Trigger cùng tag của 1.22; gõ env ở PREPROD, PROD (env chỉ biết sau khi tra URL)
     seen = []
     real_plan, real_begin = JK.build_plan, JK.begin
-    JK.build_plan = lambda env, specs, params: (seen.append((env, specs, params)), {"ma": "M1", "muc": [{"ten": specs[0].split(":")[0]}]})[1]
+    JK.build_plan = lambda env, specs, params, gated=None: (seen.append((env, specs, params, gated)), {"ma": "M1", "muc": [{"ten": specs[0].split(":")[0]}]})[1]
     JK.begin = lambda code, confirm_env, c: (seen.append(("begin", code, confirm_env)), {"viec": "V1"})[1]
     k = JK.rebuild(B + "SIT/job/pay/5/", {})
-    check("AC-277", "Rebuild ở SIT: HEAD main (không ref), không gõ env, bắt đầu lô", seen[:2] == [("SIT", ["pay"], []), ("begin", "M1", "SIT")] and k.get("viec") == "V1", [seen, k])
+    sit_params = ["IMAGE_TAG=", "RC_TAG=", "GIT_TAG=v1.2", "SHORT_COMMIT=0000aaaa"]
+    check("AC-277", "Rebuild ở SIT: HEAD main (không ref), không gõ env, bắt đầu lô", seen[0][:2] == ("SIT", ["pay"]) and seen[1] == ("begin", "M1", "SIT") and k.get("viec") == "V1", [seen, k])
+    check("AC-343", "Rebuild gửi đúng param của build gốc (đọc từ Jenkins giả, lọc PARAM_ORDER, thứ tự PARAM_SEQ): GIT_TAG=v1.2 không mất", seen[0][2] == sit_params, seen)
+    check("AC-343", "Rebuild: chỉ RC_TAG/IMAGE_TAG phải qua gate (GIT_TAG, SHORT_COMMIT giữ của build gốc)", seen[0][3] == {"RC_TAG", "IMAGE_TAG"}, seen)
+    v = JK.rebuild_view(B + "SIT/job/pay/5/")
+    check("AC-343", "/jenkins/rebuild/tham-so: param sẽ gửi, param khác của job (dùng mặc định), giong=False vì còn APP_REPO_URL",
+          v.get("params") == sit_params and v.get("khac") == ["APP_REPO_URL"] and v.get("giong") is False and v.get("env") == "SIT" and v.get("repo") == "pay", v)
+    v = JK.rebuild_view(B + "UAT/job/web/8/")
+    check("AC-343", "build chỉ có param trong PARAM_ORDER: giong=True (hộp mới được ghi «with the same parameters»)",
+          v.get("params") == ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0"] and v.get("khac") == [] and v.get("giong") is True, v)
+    v = JK.rebuild_view(B + "UAT/job/pay/3/")
+    check("AC-343", "giá trị param không gửi lại được (khoảng trắng): báo lỗi, không đoán", "cannot send again" in (v.get("loi") or ""), v)
+    check("AC-343", "/jenkins/rebuild/tham-so: URL ngoài Project bị từ chối", "current project" in (JK.rebuild_view("https://evil/x/1/").get("loi") or ""))
+    seen.clear()
+    k = JK.rebuild(B + "UAT/job/pay/3/", {})
+    check("AC-343", "Rebuild không đọc lại được đúng param: từ chối, không lập kế hoạch", "cannot send again" in (k.get("loi") or "") and not seen, [seen, k])
+    seen.clear()
+    k = JK.rebuild(B + "SIT/job/pay/5/", {"params": ["GIT_TAG=v1.3"]})
+    check("AC-343", "cầu nhận params tuỳ chọn (móc cho AC-344) thay param gốc, vẫn qua build_plan", seen[0][2] == ["GIT_TAG=v1.3"], seen)
     seen.clear()
     k = JK.rebuild(B + "UAT/job/web/8/", {})
-    check("AC-277", "Rebuild build bị Rejected ở UAT: cùng tag (rc hay sha) của build", seen[0] == ("UAT", ["web:abcdef01"], []), [seen, k])
+    check("AC-277", "Rebuild build bị Rejected ở UAT: cùng tag (rc hay sha) của build", seen[0][:2] == ("UAT", ["web:abcdef01"]), [seen, k])
+    check("AC-343", "Rebuild ở UAT gửi param gốc", seen[0][2] == ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0"], seen)
     seen.clear()
     k = JK.rebuild(B + "UAT/job/ledger/16/", {})
     check("AC-277", "build đang chạy: từ chối, không lập kế hoạch", "building right now" in (k.get("loi") or "") and not seen, k)
@@ -111,6 +134,42 @@ with du_an.scope("pay"):
     k = JK.rebuild("https://evil/x/1/", {})
     check("AC-277", "URL ngoài Project: từ chối", "current project" in (k.get("loi") or ""), k)
     JK.build_plan, JK.begin = real_plan, real_begin
+    # AC-343: build_plan thật, runner giả (gate ✅ UAT, trigger ghi param nhận được): Rebuild giữ GIT_TAG; RC_TAG chưa qua gate vẫn chặn; Trigger không đổi luật
+    real_run, ran = JK.runner.run, []
+    gate_log = "✅ web  ref=v1.0.0-rc1  sha=abcdef01  →  IMAGE_TAG=abcdef01 RC_TAG=v1.0.0-rc1  |  PT: SUCCESS #5\n"
+    JK.runner.run = lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1]
+    p = JK.build_plan("UAT", ["web:v1.0.0-rc1"], ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0", "SHORT_COMMIT=abcdef01"], JK.GATE_KEYS)
+    trig = [a for a in ran if a[0] == "trigger"]
+    check("AC-343", "UAT Rebuild: kế hoạch mang đủ param gốc tới lệnh trigger (GIT_TAG, SHORT_COMMIT không bị gate chặn)", p.get("ma") and trig == [("trigger", "UAT", "web", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0", "SHORT_COMMIT=abcdef01")]
+          and p["muc"][0]["dich"] == "v1.0.0-rc1", [p, ran])
+    ran.clear()
+    p = JK.build_plan("UAT", ["web:v1.0.0-rc1"], ["RC_TAG=v9.9.9-rc1", "GIT_TAG=v1.0.0"], JK.GATE_KEYS)
+    check("AC-343", "UAT Rebuild: RC_TAG không phải giá trị gate đã kiểm thì chặn, không gọi trigger", p.get("chan") and "RC_TAG=v9.9.9-rc1" in p.get("ly_do", "") and not [a for a in ran if a[0] == "trigger"], [p, ran])
+    ran.clear()
+    p = JK.build_plan("UAT", ["web:v1.0.0-rc1"], ["RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0"])
+    check("AC-343", "Trigger (gated=None) giữ luật cũ: mọi giá trị param phải là giá trị gate đã kiểm", p.get("chan") and "GIT_TAG=v1.0.0" in p.get("ly_do", ""), p)
+    ran.clear()
+    p = JK.build_plan("SIT", ["pay"], ["IMAGE_TAG=", "RC_TAG=", "GIT_TAG=v1.2"], JK.GATE_KEYS)
+    check("AC-343", "SIT Rebuild: không gate, trigger nhận GIT_TAG=v1.2; đích theo dõi bỏ RC_TAG rỗng", trig != [] and [a for a in ran if a[0] == "trigger"] == [("trigger", "SIT", "pay", "IMAGE_TAG=", "RC_TAG=", "GIT_TAG=v1.2")]
+          and p["muc"][0]["dich"] == "", [p, ran])
+    # AC-344: params trang đã sửa đi qua rebuild thật (build_plan thật, runner giả): GIT_TAG mới tới trigger; RC_TAG chưa qua gate, giá trị có khoảng trắng: không trigger
+    real_begin, began = JK.begin, []
+    JK.begin = lambda code, e, c: (began.append(code), {"viec": "V9"})[1]
+    ran.clear()
+    k = JK.rebuild(B + "UAT/job/web/8/", {"params": ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.1"]})
+    check("AC-344", "Rebuild với GIT_TAG đã sửa: lệnh trigger mang GIT_TAG=v1.0.1 (không phải giá trị gốc v1.0.0)", k.get("viec") == "V9"
+          and [a for a in ran if a[0] == "trigger"] == [("trigger", "UAT", "web", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.1")], [k, ran])
+    ran.clear(); began.clear()
+    k = JK.rebuild(B + "UAT/job/web/8/", {"params": ["IMAGE_TAG=abcdef01", "RC_TAG=v9.9.9-rc1", "GIT_TAG=v1.0.0"]})
+    check("AC-344", "UAT Rebuild đổi RC_TAG sang tag chưa qua gate: lỗi, không trigger, không bắt đầu lô", "RC_TAG=v9.9.9-rc1" in (k.get("loi") or "")
+          and not [a for a in ran if a[0] == "trigger"] and not began, [k, ran])
+    ran.clear()
+    k = JK.rebuild(B + "UAT/job/web/8/", {"params": ["GIT_TAG=v1 beta"]})
+    check("AC-344", "giá trị có khoảng trắng: lỗi Invalid, không gate, không trigger", "Invalid" in (k.get("loi") or "") and not ran and not began, [k, ran])
+    k = JK.rebuild(B + "UAT/job/web/8/", {"params": ["APP_REPO_URL=https://evil/x.git"]})
+    check("AC-344", "param ngoài PARAM_ORDER: từ chối", "Only these can be set" in (k.get("loi") or "") and not began, k)
+    JK.begin = real_begin
+    JK.runner.run = real_run
     # PREPROD: thêm env PREPROD vào Project thử rồi gõ sai / đúng
     du_an.ENV_ORDER  # noqa: B018
     jobs2 = copy.deepcopy(jobs["SIT"]["pay"])
@@ -122,7 +181,7 @@ dd["ds"][0]["envs"] = ["SIT", "PT", "UAT", "PREPROD"]
 du_an.reload() if hasattr(du_an, "reload") else None
 with du_an.scope("pay"):
     if "PREPROD" in [str(e) for e in du_an.ENV_ORDER]:
-        JK.build_plan = lambda env, specs, params: {"ma": "M2", "muc": []}
+        JK.build_plan = lambda env, specs, params, gated=None: {"ma": "M2", "muc": []}
         JK.begin = lambda code, e, c: {"viec": "V2"}
         k = JK.rebuild(B + "PREPROD/job/pay/5/", {"xac_nhan": "SIT"})
         check("AC-277", "PREPROD: gõ sai tên env thì từ chối, can_go_env", k.get("can_go_env") == "PREPROD", k)

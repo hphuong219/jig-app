@@ -65,13 +65,17 @@ function wsNow() {
   const envs = envSort(ps.flatMap((p) => p.envs || []).map((e) => String(e).toUpperCase()));
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
-const hasProd = () => W.envs.includes('PROD');
-const awsGuess = (e) => { const ps = M.aws_profiles; for (const p of W.projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
-const awsOf = (e) => { const m = (M.aws_env || {})[W.id] || {}; return e in m ? m[e] : awsGuess(e); };
+// AC-334 (FR-219): PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD (cùng luật _has_prod của Secrets, man/secret/cau/midnight.py).
+// Hàng PROD của «AWS environment per env» luôn có (Project co_san như ClassForMe không khai PROD được); env không khai thì không đoán profile theo tag.
+const awsMap = () => (M.aws_env || {})[W.id] || {};
+const hasProd = () => W.envs.includes('PROD') || !!awsMap().PROD;
+const mapEnvs = () => (W.envs.includes('PROD') ? W.envs : [...W.envs, 'PROD']);
+const awsGuess = (e) => { if (!W.envs.includes(e)) return ''; const ps = M.aws_profiles; for (const p of W.projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
+const awsOf = (e) => { const m = awsMap(); return e in m ? m[e] : awsGuess(e); };
 function savedFrom() {
   const s = { 'general.name': M.ten, 'general.org': M.to_chuc, 'general.ep.preprod': M.preprod };
   for (const [k, a] of Object.entries(M.addr)) s[k] = a.url;
-  for (const e of W.envs) s[`workspaces.${W.id}.${e}`] = awsOf(e);
+  for (const e of mapEnvs()) s[`workspaces.${W.id}.${e}`] = awsOf(e);
   for (const t of RAIL) s['tools.rail.' + t] = !M.rail_an.includes(t);
   s['security.idle'] = !!M.idle.on; s['security.idleMin'] = String(M.idle.min); s['security.remember'] = String(M.code.remember);
   s['sharing.on'] = !!M.xuat.bat; for (const p of M.du_an_ds) s['sharing.p.' + p.ma] = M.xuat.du_an.includes(p.ma);
@@ -267,6 +271,7 @@ const wsColor = (n) => (n ? `var(--ws-${n})` : 'var(--surface-3)');
 // Hàng workspace ghi nhóm GitLab của Project như prototype (S:223 {gitlabGroup}); Project chưa biết nhóm thì ghi tên
 const projGroup = (ma) => { const p = M.du_an_ds.find((x) => x.ma === ma); return (p && (p.nhom || p.ten)) || ma; };
 const wsEnvs = (w) => envSort(M.du_an_ds.filter((p) => (w.du_an || []).includes(p.ma)).flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase())));
+// AC-334: hàng PROD mà Project không khai liệt kê mọi profile (tài khoản PROD thường không mang tag của Project, như aeh-prod-saas của ClassForMe)
 const wsProfiles = () => { const tags = W.projects.map((p) => p.tag).filter(Boolean), mine = M.aws_profiles.filter((p) => tags.some((t) => p.startsWith(t))); return mine.length ? mine : M.aws_profiles; }; // M-ST10
 const envProfiles = () => W.envs.filter((e) => awsOf(e)).length;
 const minText = (n) => `${+n} min`; // prototype S:234: «remembered for {n} min after you type it»
@@ -295,7 +300,7 @@ const PANES = {
         `<div class="st-proj">${W.projects.map((p) => `<div class="st-proj-main" data-proj="${esc(p.ma)}"><span class="brand-badge">${brand('gitlab', 22)}</span><div class="grow"><b>${esc(p.ten)}</b><div class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? '' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</div></div><button class="btn sm" data-proj-rescan ${p.co_san ? `disabled data-tip="${esc(p.ten)} is built in"` : ''}>${icon('refresh')}Rescan</button><button class="btn sm ghost icon" data-proj-del data-tip="${p.co_san ? `${esc(p.ten)} is built in` : 'Remove from workspace'}" aria-label="Remove" ${p.co_san ? 'disabled' : ''}>${icon('trash')}</button></div>`).join('')}
         <div class="st-add"><div class="st-field grow"><label for="st-gl">Add a project from a GitLab link</label><input class="input mono" id="st-gl" placeholder="${esc(M.addr['general.gitlab'].url || 'https://gitlab.example.com')}/group/project" spellcheck="false" autocomplete="off"></div><button class="btn" data-proj-find>${icon('search')}Find</button></div><div data-proj-res></div></div>`)
       + sec('AWS environment per env', `Which AWS profile Jig uses to read secrets of ${esc(W.name)}.`,
-        `<div class="st-envmap">${W.envs.map((e) => `<div class="st-field st-envmap-row"><label for="f-ws-${e}"><span class="st-env" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}">${esc(e)}</span></label><select class="select mono" id="f-ws-${e}" data-k="workspaces.${W.id}.${e}">${['', ...new Set([...wsProfiles(), awsOf(e)].filter(Boolean))].map((p) => `<option value="${esc(p)}">${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`).join('')}</div>`) + `</div>`;
+        `<div class="st-envmap">${mapEnvs().map((e) => `<div class="st-field st-envmap-row"><label for="f-ws-${e}"><span class="st-env" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}">${esc(e)}</span></label><select class="select mono" id="f-ws-${e}" data-k="workspaces.${W.id}.${e}">${['', ...new Set([...(W.envs.includes(e) ? wsProfiles() : M.aws_profiles), awsOf(e)].filter(Boolean))].map((p) => `<option value="${esc(p)}">${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`).join('')}</div>`) + `</div>`;
   },
 
   connections: () => `<div class="st-conns stagger">${CONN.map((c, i) => connCard(c, i)).join('')}</div>`,

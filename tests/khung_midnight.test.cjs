@@ -103,6 +103,61 @@ test('AC-262 (FR-169) toast: góc màn, role=status, icon theo loại, tự tắ
   t.mock.timers.tick(3199); assert.ok(!x.classList.contains('out')); t.mock.timers.tick(1); assert.ok(x.classList.contains('out')); t.mock.timers.tick(220); assert.ok(!x.isConnected);
 });
 
+test('AC-331 (FR-218) toast có action không tự tắt sau TOAST_MS; bấm nút gọi onClick một lần rồi tắt', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const cu = M.JIG.TOAST_MS; M.JIG.TOAST_MS = 5;
+  try {
+    let dem = 0;
+    const x = M.JIG.toast('PROD session needed', 'warn', { action: { label: 'Sign in <b>', onClick: () => { dem++; } } });
+    assert.equal(x.getAttribute('role'), 'status');
+    const nut = x.querySelector('[data-toast-act]'), dong = x.querySelector('[data-toast-close]');
+    assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm')); assert.equal(nut.textContent, 'Sign in <b>', 'label qua esc');
+    assert.equal(dong.getAttribute('aria-label'), 'Dismiss'); assert.ok(dong.querySelector('svg.ico'));
+    t.mock.timers.tick(60000); assert.ok(!x.classList.contains('out') && x.isConnected, 'có action: giữ tới khi bấm');
+    x.dispatchEvent(suKien('click', { target: nut })); x.dispatchEvent(suKien('click', { target: nut }));
+    assert.equal(dem, 1); assert.ok(x.classList.contains('out'));
+    t.mock.timers.tick(220); assert.ok(!x.isConnected);
+  } finally { M.JIG.TOAST_MS = cu; }
+});
+
+test('AC-331 (FR-218) toast: nút đóng tắt không gọi action; t.dong() tắt từ ngoài', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let dem = 0;
+  const x = M.JIG.toast('a', 'info', { action: { label: 'Go', onClick: () => { dem++; } } });
+  x.dispatchEvent(suKien('click', { target: x.querySelector('[data-toast-close]') }));
+  assert.ok(x.classList.contains('out')); x.dispatchEvent(suKien('click', { target: x.querySelector('[data-toast-act]') }));
+  assert.equal(dem, 0, 'đã tắt: action không chạy'); t.mock.timers.tick(220); assert.ok(!x.isConnected);
+  const y = M.JIG.toast('b', 'ok', { action: { label: 'Go', onClick() {} } }); y.dong(); assert.ok(y.classList.contains('out'));
+});
+
+test('AC-331 (FR-218) toast ms riêng: {ms:5} tắt sau 5 ms dù TOAST_MS lớn; ms:0 không tự tắt; không opts thì không có nút', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const x = M.JIG.toast('a', 'ok', { ms: 5 });
+  assert.ok(!x.querySelector('button'));
+  t.mock.timers.tick(4); assert.ok(!x.classList.contains('out')); t.mock.timers.tick(1); assert.ok(x.classList.contains('out'));
+  const y = M.JIG.toast('b', 'ok', { ms: 0 }); t.mock.timers.tick(100000); assert.ok(!y.classList.contains('out'));
+  const z = M.JIG.toast('c', 'err', { action: { label: 'Retry', onClick() {} }, ms: 7 }); t.mock.timers.tick(7); assert.ok(z.classList.contains('out'), 'ms số thắng mặc định giữ của action');
+  assert.ok(!M.JIG.toast('d').querySelector('button'), 'chữ ký cũ: không nút');
+});
+
+test('AC-331 ui.css: icon loại của toast 16px chỉ trúng span con (nút trong toast giữ .btn svg 15px)', () => {
+  const css = fs.readFileSync(path.join(G, 'ui/ui.css'), 'utf8');
+  assert.match(css, /\.toast>span>svg\{width:16px;height:16px;flex:none\}/); assert.ok(!/\.toast svg\{/.test(css));
+  assert.match(css, /\.toast \.btn\{flex:none\}/);
+});
+
+test('AC-332 (FR-218, M-K11) ui.css: .check:disabled mờ 0.45, cursor not-allowed (khác ô bật); .selbar chỉ token và trùng từng khai báo của .ch-bar', () => {
+  const css = fs.readFileSync(path.join(G, 'ui/ui.css'), 'utf8'), cho = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8');
+  assert.match(css, /\.check:disabled\{opacity:\.45;cursor:not-allowed\}/);
+  assert.match(css.slice(0, css.indexOf('*/')), /M-K11 \.check:disabled/, 'ghi lệch M-K11 ở đầu ui.css');
+  const khai = (s, sel) => { const m = s.match(new RegExp('(?:^|\\n)' + sel.replace(/[.]/g, '\\.') + '\\{([^}]*)\\}')); assert.ok(m, sel); return m[1].split(';').filter(Boolean).sort(); };
+  const sb = khai(css, '.selbar');
+  assert.deepStrictEqual(sb, khai(cho, '.ch-bar'), '.selbar trùng từng khai báo .ch-bar');
+  assert.deepStrictEqual(khai(css, '.selbar b'), khai(cho, '.ch-bar b')); assert.deepStrictEqual(khai(css, '.selbar .grow'), khai(cho, '.ch-bar .grow'));
+  for (const d of sb.filter((x) => /^(color|background|border|box-shadow)/.test(x))) assert.match(d, /var\(--[a-z0-9-]+\)/, `${d} dùng token`);
+  assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(sb.join(';')), '.selbar không mã màu thô');
+});
+
 test('FR-169 envTabs: .seg có pill, aria Environment, chấm màu env; busy giữ env và báo; shell hỏi envDang, đưa nhanEnv; sự kiện jig:env', async () => {
   let ban = 'A trigger batch is running', doi = [], ev = [];
   window.addEventListener('jig:env', (e) => ev.push(e.detail));

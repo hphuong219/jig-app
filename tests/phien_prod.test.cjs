@@ -11,12 +11,16 @@ const ngat = async (n = 4) => { for (let i = 0; i < n; i++) { for (let j = 0; j 
 const HET = 'PROD session ended. Sign in again to continue.';
 const CAN = 'Production needs its own sign-in. Use Sign in to PROD…';
 
-async function mo({ ops = true, env = 'prod', phien = null } = {}) {
+const S_loi = (t, m) => { t.S.loiTra = m; };
+async function mo({ ops = true, env = 'prod', phien = null, midnight = false } = {}) {
   const doc = taoDom({ tuTao: false });
   doc.body.innerHTML = '<nav id="du-an-tabs" class="j-tabs"><button class="j-kn">All connected</button></nav><nav class="nav"><button data-man="a">A</button></nav>'
     + '<select id="env"><option value="sit">sit</option><option value="uat">uat</option><option value="prod">prod</option></select>'
     + '<form id="f" class="j-hoi"><label>Environment name<input class="j-o" id="go"></label><label>Confirmation code<input class="j-o" id="ma" type="password" data-ma></label>'
     + '<button class="j-nut j-nut--nguy" id="nut">Push to AWS</button><button type="button" class="j-nut j-nut--phu" id="huy">Cancel</button><p class="goi" id="loi"></p></form>';
+  // AC-329: a Midnight page shows the refusal nowhere; only the page's JIG.toast (fake: same contract as ui/jig.js, AC-331) may show it
+  if (midnight) doc.body.innerHTML = '<nav id="du-an-tabs" class="j-tabs"><button class="j-kn">All connected</button></nav>'
+    + '<select id="env"><option value="sit">sit</option><option value="prod">prod</option></select><main id="view"><p>Applications</p></main>';
   const now = { t: Date.now() };
   class D extends Date { static now() { return now.t; } }
   const S = { co: false, da: false, den: 0, luc: '', vai_ops: ops, dang: false, loi: '', ve_thap: false, nghi_phut: 15, ...(phien || {}) }, goi = [];
@@ -25,7 +29,7 @@ async function mo({ ops = true, env = 'prod', phien = null } = {}) {
     if (u === '/phien-prod/dang-nhap') { Object.assign(S, { co: true, da: true, den: Math.floor(now.t / 1000) + 3600, luc: '15:00' }); return { ok: true, dang: true }; }
     if (u === '/phien-prod/dang-xuat') { Object.assign(S, { co: false, den: 0 }); return { ...S }; }
     if (u === '/phien-prod') return { ...S };
-    if (u === '/sm/luu') return { loi: S.da ? HET : CAN, can_phien_prod: true };
+    if (u === '/sm/luu') return { loi: S.loiTra || (S.da ? HET : CAN), can_phien_prod: true };
     if (u === '/ma/nho') return { nho: false, den: 0, luc: '' };
     if (u === '/vai') return { khoa_prod: !ops, chi_doc_secret: false };
     return {};
@@ -39,13 +43,18 @@ async function mo({ ops = true, env = 'prod', phien = null } = {}) {
     Event: class { constructor(t) { this.type = t; } }, addEventListener: () => {},
   };
   ctx.window = ctx; ctx.self = ctx;
+  const toasts = [];
+  if (midnight) ctx.JIG = {
+    esc: (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
+    toast: (msg, type, o) => { const t = doc.createElement('div'); t.className = 'toast'; t.innerHTML = '<span>' + msg + '</span>'; t.dataset.type = type; t.act = o && o.action; t.dong = () => t.remove(); let box = doc.querySelector('.toasts'); if (!box) { box = doc.createElement('div'); box.className = 'toasts'; doc.body.append(box); } box.append(t); toasts.push({ msg, type, o }); return t; },
+  };
   const bao = [];
   ctx.top = { baoNho: (t) => bao.push(t), document: { querySelectorAll: () => [] } };
   vm.createContext(ctx);
   vm.runInContext(doc_('ui/chung.js') + "\nlamThanhEnv([$('#env')],[],null);", ctx);
   await ngat();
   const $ = (s) => doc.querySelector(s);
-  return { doc, $, S, ctx, now, goi, bao, nap: async () => { await ctx.ppLay(); await ngat(); } };
+  return { doc, $, S, ctx, now, goi, bao, toasts, nap: async () => { await ctx.ppLay(); await ngat(); } };
 }
 
 test('FR-101 DevOps on PROD without a session: write button locked, typed text kept, line with Sign in to PROD…', async () => {
@@ -134,6 +143,55 @@ test('FR-101 bridge refuses with can_phien_prod: Sign in to PROD… appears next
   assert.ok(t.goi.includes('/phien-prod/dang-nhap'));
 });
 
+test('AC-329 Midnight: 3 POST at once refused with can_phien_prod give exactly one err toast with Sign in to PROD…', async () => {
+  const t = await mo({ midnight: true, phien: { da: true } });
+  S_loi(t, 'PROD <session> ended.');
+  await Promise.all([1, 2, 3].map(() => t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' })));
+  await ngat();
+  assert.equal(t.doc.querySelectorAll('.toast').length, 1, 'one toast, not 0 or 3');
+  assert.equal(t.toasts.length, 1);
+  assert.equal(t.toasts[0].type, 'err');
+  assert.equal(t.toasts[0].msg, 'PROD &lt;session&gt; ended.', 'refusal text escaped');
+  assert.equal(t.toasts[0].o.action.label, 'Sign in to PROD…');
+  assert.equal(t.doc.querySelectorAll('.pp-nut').length, 0, 'no inline button on a Midnight page');
+  await t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' });
+  await ngat();
+  assert.equal(t.toasts.length, 1, 'still one while the toast is up');
+});
+
+test('AC-329 Midnight: action signs in to PROD, open session closes the toast; a later refusal gives one toast again', async () => {
+  const t = await mo({ midnight: true, phien: { da: true } });
+  await t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' });
+  await ngat();
+  const el = t.doc.querySelector('.toast');
+  el.act.onClick();
+  await ngat(6);
+  assert.ok(t.goi.includes('/phien-prod/dang-nhap'), 'action calls the PROD sign-in');
+  assert.equal(t.doc.querySelectorAll('.toast').length, 0, 'session open: toast gone');
+  t.S.co = false; t.S.den = 0;
+  await Promise.all([1, 2].map(() => t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' })));
+  await ngat();
+  assert.equal(t.doc.querySelectorAll('.toast').length, 1);
+  assert.equal(t.toasts.length, 2);
+  t.doc.querySelector('.toast').dong();
+  await t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' });
+  await ngat();
+  assert.equal(t.toasts.length, 3, 'dismissed toast: next refusal shows again');
+});
+
+test('AC-329 form page: still exactly one .pp-nut after #loi, JIG.toast not called', async () => {
+  const t = await mo({ env: 'sit' });
+  const toast = [];
+  t.ctx.JIG = { toast: (...a) => { toast.push(a); return {}; } };
+  for (let i = 0; i < 3; i++) {
+    const k = await (await t.ctx.fetch('/sm/luu', { method: 'POST', headers: {}, body: '{}' })).json();
+    t.$('#loi').textContent = k.loi;
+    await ngat();
+  }
+  assert.equal(t.doc.querySelectorAll('.pp-nut').length, 1);
+  assert.equal(toast.length, 0);
+});
+
 test('FR-101 idle return: ticked, 15 min without input on PROD goes back to the lowest env; not ticked stays', async () => {
   const t = await mo({ phien: { ve_thap: false } });
   t.now.t += 16 * 60 * 1000;
@@ -144,6 +202,38 @@ test('FR-101 idle return: ticked, 15 min without input on PROD goes back to the 
   assert.equal(t.ctx.ppKiemNghi(), true);
   assert.equal(t.ctx.envDang(), 'sit');
   assert.match(t.bao.join(' '), /Back to SIT after 15 min idle on PROD/);
+});
+
+test('AC-330 busy 16 min on PROD: env stays, no message, no environment-stays toast; idle 15 min after busy goes back', async () => {
+  const t = await mo({ phien: { ve_thap: true } });
+  await t.nap();
+  let dung = 0;
+  const chon = t.ctx.chonEnvTay;
+  t.ctx.chonEnvTay = (x) => { dung++; return chon(x); };
+  t.ctx.jigDangDo = () => 'Sync running';
+  for (let i = 0; i < 32; i++) { t.now.t += 30 * 1000; assert.equal(t.ctx.ppKiemNghi(), false); }
+  assert.equal(t.ctx.envDang(), 'prod');
+  assert.equal(dung, 0);
+  assert.equal(t.bao.length, 0);
+  t.ctx.jigDangDo = () => '';
+  t.now.t += 30 * 1000;
+  assert.equal(t.ctx.ppKiemNghi(), false);
+  t.now.t += 14 * 60 * 1000;
+  assert.equal(t.ctx.ppKiemNghi(), false);
+  assert.equal(t.ctx.envDang(), 'prod');
+  t.now.t += 60 * 1000;
+  assert.equal(t.ctx.ppKiemNghi(), true);
+  assert.equal(t.ctx.envDang(), 'sit');
+  assert.match(t.bao.join(' '), /Back to SIT after 15 min idle on PROD/);
+});
+
+test('AC-330 jigDangDo that throws counts as not busy (old behaviour)', async () => {
+  const t = await mo({ phien: { ve_thap: true } });
+  await t.nap();
+  t.ctx.jigDangDo = () => { throw new Error('x'); };
+  t.now.t += 16 * 60 * 1000;
+  assert.equal(t.ctx.ppKiemNghi(), true);
+  assert.equal(t.ctx.envDang(), 'sit');
 });
 
 test('FR-101 sources: shell palette has the three commands, Setup has the Production card, Connections row buttons', () => {
