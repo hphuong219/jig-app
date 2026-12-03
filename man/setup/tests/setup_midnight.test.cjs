@@ -102,7 +102,7 @@ test('AC-302 FR-209: Check everything gọi kiểm thật (/setup/kiem-het, khô
 });
 
 // ── AC-303 (FR-210) ──
-test('AC-303 FR-210: thẻ You và Organization; bảng endpoint 2×2 NON-PROD | PROD × Jenkins | Argo CD; ô rỗng Not set', async () => {
+test('AC-303 AC-171 FR-210: thẻ You và Organization; bảng endpoint 2×2 NON-PROD | PROD × Jenkins | Argo CD; ô rỗng Not set', async () => {
   const { root } = await mountJig();
   assert.deepEqual([...$$(root, '.st-card-head h3')].map(txt), ['You', 'Organization']);
   assert.deepEqual([...$(root, '.st-ro').children].map(txt), ['@lantt', 'from GitLab']);
@@ -308,7 +308,7 @@ test('AC-305 FR-212, M-ST12: Security: câu mã từ confirm.CODE_PLACES; Rememb
   assert.equal(txt($(root, '.st-code .faint')), 'Last changed 12 d ago · asked every time');
 });
 
-test('AC-305 FR-212 (L2, Q-M4 FR-88): mã đang nhớ: ui/chung.js veMaNho điền «Code confirmed until» và nút Forget code (ẩn khi không nhớ)', async () => {
+test('AC-305 AC-184 FR-212 (L2, Q-M4 FR-88): mã đang nhớ: ui/chung.js veMaNho điền «Code confirmed until» và nút Forget code (ẩn khi không nhớ)', async () => {
   const { root, w } = await mountJig(fx(), { hash: '#setup/security' });
   const q = $(root, '#ma-nho-quen'), cd = $(root, '#ma-nho-cd');
   assert.ok(q && q.hidden && cd && !txt(cd), 'không nhớ mã: không có chữ, nút ẩn');
@@ -488,7 +488,7 @@ test('AC-305 FR-212 (FR-101 của 1.22): huỷ hộp Sign in to PROD (Esc hay Ca
   w.ppDangNhap = undefined;
 });
 
-test('AC-305 FR-212, FR-170: Appearance áp ngay (không qua Save): Motion Calm, cỡ chữ 4 mức (M-ST13), rail; Reset chỉ Terminal (M-ST6)', async () => {
+test('AC-305 AC-263 FR-212, FR-170: Appearance áp ngay (không qua Save): Motion Calm, cỡ chữ 4 mức (M-ST13), rail; Reset chỉ Terminal (M-ST6)', async () => {
   const { root, doc, w } = await mountJig(fx(), { hash: '#setup/appearance' });
   const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}');
   assert.ok($(root, 'input[name=size]').disabled, 'ngoài app Mac: cỡ chữ khoá kèm lý do');
@@ -557,7 +557,7 @@ test('AC-305 FR-212: Theme liệt kê Midnight In use, Daylight và Phosphor Com
 });
 
 // ── AC-306 (FR-213) ──
-test('AC-306 FR-213: Tools on this Mac đủ 10 công cụ theo thứ tự, phiên bản, Found / Missing / Not needed, Install có lệnh để copy, Scan again dò lại', async () => {
+test('AC-306 AC-170 FR-213: Tools on this Mac đủ 10 công cụ theo thứ tự, phiên bản, Found / Missing / Not needed, Install có lệnh để copy, Scan again dò lại', async () => {
   const { root, doc, w } = await mountJig(fx(), { hash: '#setup/tools', routes: { 'POST /setup/cong-cu/quet': () => fx().tools } });
   const rows = [...$$(root, '[data-tool]')];
   assert.deepEqual(rows.map((r) => r.dataset.tool), ['python3', 'git', 'ssh', 'tmux', 'aws', 'kubectl', 'node', 'brew', 'claude', 'ttyd']);
@@ -626,7 +626,7 @@ test('AC-302 FR-209, FR-104: lối vào của shell: moO mở đúng tab (Connec
   fire(modal(doc), 'click'); await ngat();
 });
 
-test('FR-129 (L5) Workspaces: danh sách workspace thật, Current, chip env; hộp New workspace đòi tên, link Project đã quét, công cụ; Create thêm Project rồi gửi /workspace/luu', async () => {
+test('FR-129 AC-199 (L5) Workspaces: danh sách workspace thật, Current, chip env; hộp New workspace đòi tên, link Project đã quét, công cụ; Create thêm Project rồi gửi /workspace/luu', async () => {
   const m0 = fx(), { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': () => ({ ok: true, ma: 'w3' }), 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }, { repo: 'lib', jenkins: '', envs: [], bang_chung: 'khong' }] }, 'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: 'pay/pay', tag: b.tag, doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
   assert.deepEqual([...$$(root, '.st-ws-row b')].map(txt), ['EduAI', 'CFM']);
   assert.equal(txt($(root, '.st-ws-row.on .badge')), 'Current');

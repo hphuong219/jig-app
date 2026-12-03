@@ -11,6 +11,7 @@
 - 2026-12-01 Plan 2.0.1 (XÉT): /tmp/claude-1005/-home-lab-cfm-projects-phuonglh-factory-agent-cfm-devops-console/a13b476b-c812-468d-81fd-59bb72570ff9/scratchpad/plan-release-2.0.1.md (scratchpad, có thể mất).
 - 2026-12-02 [AC-343..351] Mốc cổng cho 2.0.4: commit a6035384 (`: phát hành Jig 2.0.3`, chỉ VERSION). 2.0.3 dựng dmg+jigupdate ở ~/Downloads Mac (số 20261202162019), Authority vượt cổng giao/ky, không PR, không gửi. 2.0.2 mốc cũ 03c822ee.
 - 2026-12-02 [AC-343] Hook guard_commit không đọc được message qua `-F -`/heredoc → luôn dùng `-m` (nhiều `-m` cho dòng Co-Authored-By).
+- 2026-12-03 [D-GH-4] Authority đổi số giữa chừng 2.0.4 → 2.1.0 (bản sync jig-app PR #5–#7); ~/Downloads Mac có Jig-2.1.0.{dmg,jigupdate}; mốc cổng bản sau = commit `: phát hành Jig 2.1.0`. Bump xong đừng chạy ngay nếu lead còn có thể đổi số.
 - 2026-12-02 [AC-343] phat-hanh.sh xong thì build/Jig.app trên Mac đã bị dọn; kiểm Info.plist/codesign bằng cách hdiutil attach dmg rồi đọc Jig.app trong đó.
 - 2026-12-02 [AC-342] Bump bản chỉ cần sửa VERSION (build-app.sh, phat-hanh.sh đọc từ đó); chuỗi 2.0.x trong tests/ là dữ liệu giả tag, không phải phiên bản app. phat-hanh.sh chạy ~vài phút, vừa timeout 580s.
 - 2026-12-01 `phat-hanh` của sj_dau không có `--khong-chay` thì chạy lại MỌI receipt_cmd của các AC trong khoảng — lâu, và đụng Mac; muốn chỉ chấm thì thêm `--khong-chay`.
@@ -37,3 +38,5 @@
 - 2026-12-02 Waiting đọc GitLab qua khoá đệm "mr" (nguon/jenkins/client.py:29), Git dùng "mr-<state>": cùng dữ liệu bị đọc hai lần.
 - 2026-12-02 [AC-349] memo(..., cu_toi_da=N): đệm hết hạn ≤ N s trả bản chép {**cũ, doc_luc, cu: True} + làm mới nền (owner.spawn, một luồng/khoá qua `_refreshing`); nền lỗi/ngoại lệ thì bỏ bản cũ khỏi đệm → lần sau đọc đồng bộ, báo lỗi. Chỉ bật ở nguon/gitlab/client.py mr_page (khoá mr-<state>, 300 s); khoá "mr" (Waiting, kiểm trước ghi) KHÔNG bật. Mở rộng màn khác cần Authority.
 - 2026-12-02 [AC-349] Thêm test vào make check thì tests/ranh_gioi.py đỏ nếu tệp không có trong man/*/tests/TESTS, nguon/*/TESTS hay tests/LOI (tests/LOI mồ côi, ngoài scope đơn vị) — khai cùng commit, báo lead. tests/LOI không ghi chú cuối dòng.
+- 2026-12-03 [D-GH-4] bo_do.TEP_DO nhận cả `man/<màn>/tests/…` (sj_dau.tep_test dùng chung regex). Kiểm «nhắc mã» đòi dấu nháy ngay trước mã (`'AC-n`), nên tên test kiểu `'FR-192 (AC-285) …'` bị báo dù bien_lai.py chạy được; 45 chỗ như vậy + 16 chỗ thật không nhắc mã (AC-170/171/184/199/263 setup, 196 cho, 197/205-207 git, 287/288/292 argo, 317, 333) — chờ lead quyết.
+- 2026-12-03 Thử bo_do.do_phep_do nhanh: goc scratch có `.shield/units.toml` + tệp test, gọi `bo_do.do_phep_do(Path(goc))`; do.py chỉ in 20 dòng đầu mỗi luật.
