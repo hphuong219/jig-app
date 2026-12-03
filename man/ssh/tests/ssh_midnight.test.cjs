@@ -127,7 +127,8 @@ test('FR-205 (AC-298): mở host thì một hàng tab chung; số terminal trên
   assert.deepEqual(S.post('/ssh/tab').pop()[1], { host: 'uat-app-01', lam: 'moi', thu_muc: HOME });
   await S.trangThai(open1([{ id: '@1', dang: false, ten: '' }, { id: '@4', dang: true, ten: 'claude · app' }]));
   assert.equal(S.$$('.sh-tab').filter((t) => !t.classList.contains('sh-new')).length, 2);
-  assert.equal(S.chu('.sh-tab.on .faint'), ':2', 'tab mới được chọn, ghi :2');
+  assert.equal(S.$('.sh-tab.on').getAttribute('title'), 'uat-app-01:2', 'tab mới được chọn, là :2');
+  assert.equal(S.chu('.sh-tab.on .mono'), 'claude · app', 'AC-354: tab có ten thì nhãn là ten (như 1.22)');
   assert.ok(S.$('.sh-tab.on .sh-claude'), 'tab Claude có ✻');
   assert.equal(S.$('[data-hpn]').title, '2 terminals on this host');
   const [t1, t2] = S.$$('.sh-tab').filter((t) => !t.classList.contains('sh-new'));
@@ -458,6 +459,92 @@ test('FR-125, FR-212 (e2e_gd_wk): Setup › Appearance đổi bên Explorer thì
     nghe({ ben: 'phai' }); assert.ok(S.$('.sh-grid').classList.contains('flip'), 'Side panels phải: Explorer sang phải ngay');
     nghe({ ben: 'trai' }); assert.ok(!S.$('.sh-grid').classList.contains('flip'));
   } finally { delete globalThis.gdDoc; delete globalThis.gdNghe; }
+});
+
+// AC-353: Move to New Window (menu chuột phải tab, ⌘⇧N, Bảng lệnh) gửi app đúng tin main.swift nhận: {lam:'tach', host, tab, ten, keo}; tab ẩn ở đây tới khi cửa sổ phụ đóng.
+const winMenu = (S) => S.$$('.sh-menu button').find((b) => b.textContent.trim() === 'Move to New Window');
+test('AC-353: ngoài app hay CAU_TERM=ttyd thì Move to New Window mờ kèm lý do, không gửi gì', async () => {
+  const S = await moHost();
+  await S.bamPhai('.sh-tab.on');
+  let b = winMenu(S);
+  assert.ok(b, 'có mục Move to New Window (không còn «Open in window»)');
+  assert.ok(!S.$$('.sh-menu button').some((x) => x.textContent.trim() === 'Open in window'));
+  assert.ok(b.disabled); assert.match(b.getAttribute('title'), /CAU_TERM=ttyd/);
+  S.W.JIG_TERM = 'pty';
+  await S.bamPhai('.sh-tab.on');
+  b = winMenu(S);
+  assert.ok(b.disabled); assert.equal(b.getAttribute('title'), 'Separate windows work only in the Jig app.');
+  S.W.dispatchEvent({ type: 'message', origin: S.W.location.origin, source: S.W.parent, data: { jig: 'lenh', k: 'tach' } });
+  await S.ngat();
+  assert.match(S.chu('.toasts'), /Separate windows work only in the Jig app\./, '⌘⇧N ngoài app báo lý do');
+  assert.equal(S.$$('.sh-tab').filter((t) => !t.classList.contains('sh-new')).length, 1);
+});
+
+test('AC-353: trong app: menu, ⌘⇧N gửi {lam:\'tach\', host, tab, ten, keo}; tab ẩn ở cửa sổ chính, chọn tab còn lại; cửa sổ phụ đóng thì tab hiện lại', async () => {
+  const S = await moHost(), tin = [], realNow = Date.now;
+  S.W.JIG_TERM = 'pty';
+  S.W.webkit = { messageHandlers: { jigCuaSo: { postMessage: (m) => tin.push(JSON.parse(JSON.stringify(m))) } } };
+  try {
+    const two = (tach = []) => st({ 'uat-app-01': { tabs: [{ id: '@1', dang: false, ten: '' }, { id: '@2', dang: true, ten: 'db' }], ket_noi: 'xong', con_phut: 200, han_phut: 240, tach } });
+    await S.trangThai(two());
+    assert.ok(tin.some((m) => m.lam === 'trang-thai' && m.k && m.k.phien), 'ảnh trạng thái đi tới cửa sổ phụ qua app');
+    const termTabs = () => S.$$('.sh-tab').filter((t) => !t.classList.contains('sh-new'));
+    assert.equal(termTabs().length, 2);
+    await S.bamPhai(termTabs()[1]);
+    const b = winMenu(S);
+    assert.ok(!b.disabled && !b.getAttribute('title'));
+    await S.bam(b);
+    const gui = tin.filter((m) => m.lam !== 'trang-thai');
+    assert.deepEqual(gui, [{ lam: 'tach', host: 'uat-app-01', tab: '@2', ten: 'db', keo: false }], 'không còn lam:\'mo\'');
+    assert.equal(termTabs().length, 1, 'tab đã tách thôi hiện ngay, trước khi cầu ghi dấu');
+    assert.equal(S.chu('.sh-tab.on .mono'), 'uat-app-01'); assert.equal(S.$('.sh-tab.on .faint'), null, 'tab còn lại là @1');
+    assert.deepEqual(S.post('/ssh/tab').pop()[1], { host: 'uat-app-01', lam: 'chon', id: '@1' });
+    await S.trangThai(two(['@2']));
+    assert.equal(termTabs().length, 1, 'cầu ghi tach: vẫn ẩn');
+    // cửa sổ phụ đóng ({"t":"ve"}): cầu bỏ dấu; quá thời gian chờ thì tab hiện lại
+    Date.now = () => realNow() + 5000;
+    await S.trangThai(two());
+    assert.equal(termTabs().length, 2, 'đóng cửa sổ phụ thì tab hiện lại');
+    // ⌘⇧N (Bảng lệnh, lệnh tach của shell) với tab chưa đặt tên: ten là nhãn tab
+    await S.bam(termTabs()[0]);
+    S.W.dispatchEvent({ type: 'message', origin: S.W.location.origin, source: S.W.parent, data: { jig: 'lenh', k: 'tach' } });
+    await S.ngat();
+    assert.deepEqual(tin.filter((m) => m.lam !== 'trang-thai').pop(), { lam: 'tach', host: 'uat-app-01', tab: '@1', ten: 'uat-app-01', keo: false });
+    assert.equal(termTabs().length, 1);
+  } finally { Date.now = realNow; delete S.W.webkit; S.W.JIG_TERM = ''; }
+});
+
+// AC-354: Rename terminal đổi nhãn tab ngay (nhãn = ten, rỗng thì host:win); nhấp đúp tab terminal mở ô đổi tên như 1.22.
+test('AC-354: nhãn tab là tên đã đặt, rỗng thì host:win; nhấp đúp tab mở Rename terminal, Rename gửi doi-ten và nhãn đổi', async () => {
+  const S = await moHost();
+  const two = (ten2 = 'db', ten1 = '') => st({ 'uat-app-01': { tabs: [{ id: '@1', dang: true, ten: ten1 }, { id: '@2', dang: false, ten: ten2 }], ket_noi: 'xong', con_phut: 200, han_phut: 240, tach: [] } });
+  await S.trangThai(two());
+  const termTabs = () => S.$$('.sh-tab').filter((t) => !t.classList.contains('sh-new'));
+  const mo = () => S.doc.querySelectorAll('.backdrop').filter((b) => !b.classList.contains('out')).length;
+  assert.equal(termTabs().length, 2);
+  assert.equal(termTabs()[0].querySelector('.mono').textContent, 'uat-app-01'); assert.equal(termTabs()[0].querySelector('.faint'), null);
+  assert.equal(termTabs()[1].querySelector('.mono').textContent, 'db', 'tab có ten hiện ten');
+  assert.ok(!termTabs()[1].textContent.includes('uat-app-01'), 'có ten thì không vẽ host');
+  assert.equal(termTabs()[1].getAttribute('title'), 'uat-app-01:2', 'title giữ host:win');
+  await S.trangThai(two(''));
+  assert.equal(termTabs()[1].querySelector('.mono').textContent, 'uat-app-01'); assert.equal(termTabs()[1].querySelector('.faint').textContent, ':2', 'ten rỗng thì host:win');
+  // nhấp đúp nút đóng không mở hộp
+  const x = termTabs()[0].querySelector('[data-x]');
+  S.noi(x, suKien('dblclick', { target: x })); await S.ngat();
+  assert.equal(mo(), 0, 'nhấp đúp nút x không mở Rename');
+  // nhấp đúp tab @2 (cú nhấp đầu chọn tab, vẽ lại hàng tab): hộp Rename terminal, ô tên có tên cũ
+  await S.trangThai(two('db'));
+  await S.bam(termTabs()[1]);
+  const tab2 = termTabs()[1];
+  S.noi(tab2, suKien('dblclick', { target: tab2 })); await S.ngat();
+  const h = S.hop();
+  assert.ok(h, 'nhấp đúp mở hộp'); assert.match(h.textContent, /Rename terminal/);
+  const i = h.querySelector('[data-n]'); assert.equal(i.getAttribute('value'), 'db');
+  i.value = 'api'; i.oninput(suKien('input', { target: i }));
+  await S.nutHop('Rename');
+  assert.deepEqual(S.post('/ssh/tab').pop()[1], { host: 'uat-app-01', lam: 'doi-ten', id: '@2', ten: 'api' });
+  await S.trangThai(two('api'));
+  assert.equal(termTabs()[1].querySelector('.mono').textContent, 'api', 'nhãn đổi ngay theo tên mới');
 });
 
 // AC-318: terminal bé khi mở lần đầu / sau reconnect. createTerm lúc .sh-xt chưa .on (display:none) nên fit bỏ qua, term còn 80x24;

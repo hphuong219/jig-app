@@ -137,15 +137,53 @@ function watchPorts(every) {
 
 // Dấu trạng thái của tab terminal đang chọn: đổi thì vẽ lại vùng chính (dải mất kết nối, nối xong); không đổi thì không vẽ, không lấy focus
 const termSig = () => { const s = curTab(); if (!s || s.kind !== 'term') return ''; const k = PHIEN()[s.host] || {}; return [s.host, s.id, k.ket_noi, k.tu_noi, k.lan_noi, k.toi_da_noi, k.giu_tren_host].join('|'); };
+// ── AC-353 (FR-90 của 1.22, js/cua-so.js): tab terminal ra cửa sổ riêng của app. App (main.swift CuaSoTach.nhan) chỉ nhận {lam:'tach', host, tab, ten, keo}
+// từ cửa sổ chính, mở NSWindow /ssh/tach nối đúng cửa sổ tmux; cầu ghi tab vào phien[h].tach nên hàng tab ở đây bỏ nó (syncTermTabs) tới khi cửa sổ phụ đóng.
+// Từ lúc bấm tới lúc cầu ghi dấu, tab đã thôi hiện (MOVE_WAIT); quá MOVE_WAIT_MS mà cầu chưa ghi (app không mở được) thì tab hiện lại.
+const MOVE_WAIT = {}, MOVE_WAIT_MS = 3000;
+const jigWin = () => W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.jigCuaSo;
+const tellWin = (m) => { try { const j = jigWin(); if (!j) return false; j.postMessage(m); return true; } catch { return false; } };
+// Lý do không tách được (title của mục mờ), rỗng là tách được. Câu của 1.22 (coTach).
+const whyNoWindow = () => W.JIG_TERM !== 'pty' ? 'Separate windows need the built-in terminal. Jig is running with CAU_TERM=ttyd.'
+  : !jigWin() ? 'Separate windows work only in the Jig app.' : '';
+function withPendingMoves(phien) {
+  const out = {};
+  for (const [h, k] of Object.entries(phien || {})) {
+    const tach = [...(k.tach || [])];
+    for (const t of k.tabs || []) { const c = MOVE_WAIT[h + '\n' + t.id]; if (c && now() - c < MOVE_WAIT_MS && !tach.includes(t.id)) tach.push(t.id); }
+    out[h] = { ...k, tach };
+  }
+  return out;
+}
+// Ảnh trạng thái đi tới các cửa sổ phụ qua app (jigTrangThai của /ssh/tach), như khung.js của 1.22
+function toWindows(s) { if (jigWin()) tellWin({ lam: 'trang-thai', k: s }); }
+function moveToWindow(s, keo) {
+  if (!s || s.kind !== 'term' || !s.id) return;
+  const why = whyNoWindow();
+  if (why) return toast(esc(why), 'info');
+  const t = ((PHIEN()[s.host] || {}).tabs || []).find((y) => y.id === s.id) || {}, win = winNo(s.host, s.id);
+  tellWin({ lam: 'tach', host: s.host, tab: s.id, ten: t.ten || (win > 1 ? `${s.host}:${win}` : s.host), keo: !!keo });
+  if (keo) return; // kéo ra ngoài: app xét chỗ thả, chưa giấu tab
+  MOVE_WAIT[s.host + '\n' + s.id] = now();
+  setTimeout(() => { if (ST) onStatus(ST); }, MOVE_WAIT_MS + 50);
+  if (ST) onStatus(ST);
+}
+
 function onStatus(s) {
   const before = tabs.length, had = new Set(tabs.filter((t) => t.kind === 'term').map((t) => t.host + '\n' + t.id)), keep = curTab(), sig = termSig();
   ST = s;
-  tabs = L.syncTermTabs(tabs.filter((t) => !(t.kind === 'term' && !t.id && PHIEN()[t.host] && (PHIEN()[t.host].tabs || []).length)), s.phien);
+  toWindows(s);
+  const view = withPendingMoves(s.phien);
+  tabs = L.syncTermTabs(tabs.filter((t) => !(t.kind === 'term' && !t.id && PHIEN()[t.host] && (PHIEN()[t.host].tabs || []).length)), view);
   for (const h of waitOpen) if (!tabs.some((t) => t.host === h && t.kind === 'term')) tabs.push({ kind: 'term', host: h, id: '', wait: true });
   // tab mới của host đang chờ (+, Open terminal here, Ask Claude) thì chọn nó; không thì giữ tab đang chọn
   const fresh = tabs.find((t) => t.kind === 'term' && t.id && !had.has(t.host + '\n' + t.id) && (t.host === expectNew || !before));
   if (fresh) { cur = tabs.indexOf(fresh); if (fresh.host === expectNew) expectNew = ''; }
-  else cur = keep && tabs.includes(keep) ? tabs.indexOf(keep) : Math.min(cur, tabs.length - 1);
+  else if (keep && !tabs.includes(keep) && keep.kind === 'term' && ((view[keep.host] || {}).tach || []).includes(keep.id)) {
+    // AC-353: tab vừa ra cửa sổ riêng: chọn tab terminal còn lại của cùng Host (ở đây và ở cầu); không còn tab nào thì như tab bị đóng
+    const alt = tabs.findIndex((t) => t.kind === 'term' && t.host === keep.host && t.id);
+    if (alt >= 0) { cur = alt; post('/ssh/tab', { host: keep.host, lam: 'chon', id: tabs[alt].id }); } else cur = Math.min(cur, tabs.length - 1);
+  } else cur = keep && tabs.includes(keep) ? tabs.indexOf(keep) : Math.min(cur, tabs.length - 1);
   if (cur < 0 && tabs.length) cur = 0;
   for (const h of Object.keys(XT)) if (!PHIEN()[h]) { XT[h].dispose(); delete XT[h]; }
   for (const h of Object.keys(PHIEN())) ensureX(h);
@@ -236,7 +274,8 @@ function drawTabs() {
     ? `<button class="sh-tab file ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''} title="${esc(s.host + ':' + s.path)}">${ic('file')}<span>${esc(base(s.path))}</span>${isDirty(s) ? '<span class="sh-dirty" title="Unsaved changes"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close file">${icon('x')}</span></button>`
     : (() => {
       const k = PHIEN()[s.host], t = ((k && k.tabs) || []).find((y) => y.id === s.id), win = s.id ? winNo(s.host, s.id) : 1, busy = s.wait || (k && (k.ket_noi === 'dang' || k.ket_noi === 'lai'));
-      return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span><span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
+      const lab = win > 1 ? `${s.host}:${win}` : s.host; // AC-354: nhãn là tên đã đặt (Rename), rỗng thì host:win; title giữ host:win
+      return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}${t && t.ten ? ` title="${esc(lab)}"` : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span>${t && t.ten ? `<span class="mono">${esc(t.ten)}</span>` : `<span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}`}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
     + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + portBtn()
     + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
@@ -255,6 +294,8 @@ function drawTabs() {
       menu({ x: e.clientX, y: e.clientY }, s.kind === 'file' ? fileMenu(s) : termMenu(s));
     };
   });
+  // AC-354: nhấp đúp tab terminal mở ô đổi tên (1.22 js/terminal.js:113). Bắt ở hàng tab vì cú nhấp đầu (select) vẽ lại các nút tab
+  box.ondblclick = (e) => { const b = e.target.closest?.('[data-t]'); if (!b || e.target.closest('[data-x]')) return; const s = tabs[+b.dataset.t]; if (s && s.kind === 'term' && s.id) renameTerm(s); };
   box.querySelector('[data-new]').onclick = () => { const h = curHost(); if (h) connect(h, X() ? X().root : '/'); };
   box.querySelector('[data-clear]')?.addEventListener('click', () => { const x = XT[curHost()]; if (x) { x.write('\x0c'); x.focus(); } });
   box.querySelector('[data-detach]')?.addEventListener('click', () => detach(curTab()));
@@ -326,14 +367,14 @@ async function disconnect(h) {
 
 // ── Menu chuột phải của tab terminal: việc của ⋯ Session 1.22 (M-S11) ──
 function termMenu(s) {
-  const k = PHIEN()[s.host] || {}, inApp = !!(W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.jigCuaSo);
+  const k = PHIEN()[s.host] || {}, why = whyNoWindow();
   return [
     { l: 'Extend session…', f: () => extendSession(s.host) }, { l: 'Saved commands…', f: () => savedCommands(s.host) }, { l: 'Ports…', f: () => ports(s.host) }, { l: 'Disconnect', f: () => disconnect(s.host) },
     { sep: 1 },
     { l: 'Rename terminal…', f: () => renameTerm(s) },
     ...(k.dut ? [{ l: 'Reconnect now', f: () => reconnect(s.host) }] : []),
     { l: 'Copy from terminal', f: () => copyTerm(s) },
-    ...(inApp ? [{ l: 'Open in window', f: () => W.webkit.messageHandlers.jigCuaSo.postMessage({ lam: 'mo', host: s.host, tab: s.id }) }] : []),
+    { l: 'Move to New Window', off: !!why, t: why, f: () => moveToWindow(s) }, // AC-353: mờ kèm lý do ngoài app hay CAU_TERM=ttyd
     { l: 'End on Host', danger: true, f: () => endOnHost(s.host) },
   ];
 }
@@ -1373,7 +1414,7 @@ const LENH = {
   'term-tab': (d) => { const f = tabs.map((t, j) => [t, j]).filter(([t]) => t.kind === 'term' && t.id); if (!f.length) return; const k = f.findIndex(([, j]) => j === cur); select(f[(k + (+d || 1) + f.length) % f.length][1]); },
   host: (d) => { const hs = Object.keys(PHIEN()); if (!hs.length) return; const k = hs.indexOf(curHost()); connect(hs[(k + (+d || 1) + hs.length) % hs.length]); },
   noi: () => curHost() && reconnect(curHost()),
-  rieng: () => { const s = curTab(); if (s?.kind === 'term' && s.id && W.webkit?.messageHandlers?.jigCuaSo) W.webkit.messageHandlers.jigCuaSo.postMessage({ lam: 'mo', host: s.host, tab: s.id }); },
+  rieng: () => moveToWindow(curTab()), // AC-353: ⌘⇧N và Bảng lệnh (Move Terminal to New Window, Open Terminal in Window)
   tach: () => LENH.rieng(),
   'mo-tep': (p) => reveal(String(p || '')), // mở tệp trên Host đang chọn (thay postMessage {ssh:'tep', lam:'moDuong'} của trang 1.22)
   'khong-gian': () => (WS.length ? reopenWs() : toast('No workspace to reopen.', 'info')),

@@ -6,6 +6,13 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-03
+
+### Sửa
+- SSH: Move to New Window (menu chuột phải tab, ⌘⇧N, Bảng lệnh) mở lại được tab trong cửa sổ riêng; tab đã tách ẩn ở cửa sổ chính tới khi đóng cửa sổ phụ. Ngoài app thì mục mờ kèm lý do.
+- SSH: Rename terminal hiện tên trên tab; nhấp đúp tab để đổi tên.
+- Test lô Argo không còn chập chờn trên máy chậm (đếm toast mới theo phần tử).
+
 ## [2.1.0] - 2026-12-03
 
 ### Thêm
@@ -61,7 +68,8 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Thêm
 - Giao diện Midnight. Phát hành cùng commit với 2.0.1, không có tag riêng.
 
-[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/hphuong219/jig-app/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/hphuong219/jig-app/compare/v2.0.3...v2.1.0
 [2.0.3]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.3
 [2.0.2]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.2

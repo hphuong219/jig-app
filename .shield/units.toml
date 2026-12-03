@@ -2955,3 +2955,37 @@ falsifier = "dung-thu-ssh-2026-11-06.md lỗi #4: mo() gán chon=h sau await, đ
 needs = ["machine"]
 
 # <<< sas-jig
+
+[[unit]]
+id = "AC-352"
+type = "AC"
+fr = ["FR-217"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Test lô Argo đếm toast mới theo phần tử (toast đang đóng 220 ms không làm lệch); xanh cả khi máy chậm"
+scope = ["man/argo/tests/argo_lo.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-352 man/argo/tests/argo_lo.test.cjs"
+falsifier = "Chèn trễ 150 ms trước khi chụp số toast: còn test AC-327 đỏ"
+
+[[unit]]
+id = "AC-353"
+type = "AC"
+fr = ["FR-69"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Move to New Window (menu tab, ⌘⇧N, Bảng lệnh) gửi lam:'tach' kèm host, tab, ten; tab ẩn ở cửa sổ chính tới khi đóng cửa sổ phụ; ngoài app hay ttyd thì mục mờ kèm lý do; nhãn «Move to New Window»"
+scope = ["man/ssh/trang/**", "man/ssh/tests/**", "shell.html", "tests/e2e_tach*"]
+receipt_cmd = "python3 tools/bien_lai.py AC-353 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "Bấm Move to New Window mà handler giả nhận lam khác 'tach' hoặc thiếu ten; e2e hai cửa sổ không thấy cửa sổ thứ hai"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-354"
+type = "AC"
+fr = ["FR-69"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Rename terminal: nhãn tab hiện tên đã đặt (rỗng thì host:win); nhấp đúp tab mở ô đổi tên"
+scope = ["man/ssh/trang/**", "man/ssh/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-354 man/ssh/tests/ssh_midnight.test.cjs"
+falsifier = "PHIEN có tabs[].ten='db' mà .sh-tab không chứa 'db'; nhấp đúp tab không mở ô đổi tên"
