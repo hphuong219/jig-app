@@ -17,6 +17,7 @@ from pathlib import Path
 import du_an
 
 from cau import activity, config, owner, project
+from nguon.aws import env_profile
 
 TOOLS = ("cho", "jenkins", "git", "argo", "secret", "ssh", "api")  # Công cụ của shell (FR-126); Setup luôn có. FR-173: trước ở cau/role.py
 
@@ -186,6 +187,7 @@ def delete(code: str) -> dict:
             save({"ds": left, "dang": "" if data["dang"] == code else data["dang"]})
         except OSError:
             return {"loi": "Could not save on this Mac. Nothing changed."}
+    env_profile.drop(code)  # profile AWS theo env là thuộc tính của workspace
     activity.log_event("WORKSPACE", "xoa", code)
     return {"ok": True, **view()}
 

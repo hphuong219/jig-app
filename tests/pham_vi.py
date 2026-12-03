@@ -41,8 +41,10 @@ os.environ["CAU_PORT"] = str(PORT)
 (T / "goc/.skills/jenkins/scripts/jenkins.py").write_text("")
 (T / "goc/.skills/aws-sm/scripts").mkdir(parents=True)
 RP = lambda ma, *ten: {t: {"nhom": "nhom-" + ma, "jenkins": f"{ma}/{{env}}/{t}", "gitlab": f"g/{ma}/{t}"} for t in ten}
-PAY = {"ma": "pay", "ten": "Pay", "sm_tag": "tag-pay", "envs": ["SIT", "UAT"], "gitlab_nhom": "g/pay", "repos": RP("pay", "svc", "pay-rieng")}
-TOOL = {"ma": "tool", "ten": "Tool", "sm_tag": "tag-tool", "envs": ["DEV", "QA", "PREPROD"], "gitlab_nhom": "g/tool", "repos": RP("tool", "svc", "tool-rieng")}
+PAY = {"ma": "pay", "ten": "Pay", "sm_tag": "tag-pay", "envs": ["SIT", "UAT"], "gitlab_nhom": "g/pay", "repos": RP("pay", "svc", "pay-rieng"),
+       "khuon": {"kieu": "node", "repos": {r: {"muc": "chua_ho_tro", "khuon": "", "ly_do": ""} for r in ("svc", "pay-rieng")}}}
+TOOL = {"ma": "tool", "ten": "Tool", "sm_tag": "tag-tool", "envs": ["DEV", "QA", "PREPROD"], "gitlab_nhom": "g/tool", "repos": RP("tool", "svc", "tool-rieng"),
+        "khuon": {"kieu": "node", "repos": {r: {"muc": "chua_ho_tro", "khuon": "", "ly_do": ""} for r in ("svc", "tool-rieng")}}}  # đã quét mã, không so được: Compare không tự chạy
 DS = T / "goc/du-an.json"
 DS.write_text(json.dumps({"dang": "pay", "ds": [PAY, TOOL], "ghi_de": {}}), encoding="utf-8")
 
@@ -448,14 +450,14 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa") for x in routes.MAC_POST))
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod") for x in routes.MAC_POST))
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
 MAC_GET = {"/", "/ui/mau", "/ui/", "/phien-ban", "/secret", "/cai-dat", "/phien-prod", "/cai-dat/trang-thai", "/ma/nho", "/ssh", "/ssh/tach", "/ssh/cm.js", "/ssh/pty", "/ssh/pty/cookie", "/ssh/trang-thai", "/ssh/su-kien", "/ssh/khong-gian",
            "/ssh/lenh-luu", "/ssh/cong", "/ssh/cong/nghe", "/ssh/tai", "/workspace", "/cho-toi", "/nhat-ky", "/nhat-ky/xuat", "/ket-noi", "/sm/sso", "/argo/trang-thai", "/api", "/api/mau",
            "/cho", "/jenkins", "/git", "/argo", "/ssh/vendor/xterm.js", "/ssh/vendor/addon-fit.js", "/ssh/vendor/addon-unicode11.js", "/ssh/terminal_ime.js",
-           "/setup/m", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
+           "/setup/m", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
 check("AC-202", f"bảng đường: {len(GET)} đường GET đều được xếp loại", GET == routes.PROJECT_GET | MAC_GET and not routes.PROJECT_GET & MAC_GET, sorted(GET ^ (routes.PROJECT_GET | MAC_GET)))
 check("AC-202", "đường POST lạ coi là gắn Project", routes.bound("POST", "/duong-moi") and not routes.bound("POST", "/ssh/mo") and routes.bound("GET", "/viec/abc"))
 
@@ -827,8 +829,8 @@ for ma in (wa, wb):
 import random  # noqa: E402
 
 SO, LUONG = 1000, 32
-PA = {"ma": "pa", "ten": "Pa", "sm_tag": "tag-pa", "envs": ["SIT", "UAT"], "gitlab_nhom": "g/pa", "repos": RP("pa", "svc", "chi-pa")}
-PB = {"ma": "pb", "ten": "Pb", "sm_tag": "tag-pb", "envs": ["SIT", "QA", "UAT"], "gitlab_nhom": "g/pb", "repos": RP("pb", "svc", "chi-pb")}  # trùng repo, trùng env UAT, SIT
+PA = {"ma": "pa", "ten": "Pa", "sm_tag": "tag-pa", "envs": ["SIT", "UAT"], "gitlab_nhom": "g/pa", "repos": RP("pa", "svc", "chi-pa"), "khuon": {"kieu": "node", "repos": {r: {"muc": "chua_ho_tro", "khuon": "", "ly_do": ""} for r in ("svc", "chi-pa")}}}
+PB = {"ma": "pb", "ten": "Pb", "sm_tag": "tag-pb", "envs": ["SIT", "QA", "UAT"], "gitlab_nhom": "g/pb", "repos": RP("pb", "svc", "chi-pb"), "khuon": {"kieu": "node", "repos": {r: {"muc": "chua_ho_tro", "khuon": "", "ly_do": ""} for r in ("svc", "chi-pb")}}}  # trùng repo, trùng env UAT, SIT
 KHAC = {"pa": "pb", "pb": "pa"}
 SM_KIA = {"pa": ["sit", "uat", "prod"], "pb": ["sit", "qa", "uat", "prod"]}
 for p in (PA, PB):
@@ -931,6 +933,7 @@ VIEC = {
 }
 xong()
 cham("autoapprove", 3)
+du_an.MANUAL_APPROVE = {"PREPROD", "PROD"}  # phép đo cần một job chạy lâu ở UAT: cho UAT tự approve như trước 02/12 (luật mới đo ở man/jenkins/tests/khong_tu_duyet.py)
 jb = http("/ke-hoach", {"env": "UAT", "repo": ["svc:pa-ref"]}, "pa")[1]["ma"]
 viec_nen = http("/chay", {"ma": jb, "xac_nhan": "UAT"}, "pa")[1]["viec"]  # job của pa chạy suốt lượt đo
 KIA_JOB = {"pa": set(), "pb": {viec_nen}}

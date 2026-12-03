@@ -97,7 +97,8 @@ html:has(.st-wrap) #view{height:100%}
 .st-found:has(.skel){display:block}
 /* L2 (Q-M4): bảng repo, tên, mã, tag của Project tìm được (1.22), dưới dòng tóm tắt của prototype */
 .st-found .st-found-repos{flex-basis:100%;display:flex;flex-direction:column;gap:var(--s-4)}
-.st-found-repos .row{grid-template-columns:24px minmax(0,1fr) minmax(0,1.2fr) 90px}
+.st-found-repos .row{grid-template-columns:24px minmax(0,1fr) minmax(0,1.2fr) 110px 120px}
+.st-found-repos .row .badge{justify-self:start;white-space:nowrap}
 .st-envmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-5) var(--s-7)}
 .st-envmap-row{display:grid;grid-template-columns:86px minmax(0,1fr) auto;align-items:center;gap:var(--s-4)}
 /* Hộp workspace (1.22: màu, Project, công cụ) */
@@ -107,6 +108,27 @@ html:has(.st-wrap) #view{height:100%}
 .st-wsf-mau button[aria-pressed=true]{border-color:var(--ink);box-shadow:var(--glow)}
 .st-wsf-tick{display:flex;flex-wrap:wrap;gap:var(--s-3) var(--s-6)}
 .st-wsf-tick label{display:inline-flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);cursor:pointer}
+/* Form workspace (M-ST15): Project, env PROD, profile AWS; tiến độ của Find */
+.modal:has(.st-wsf) .modal-foot{position:sticky;bottom:0;z-index:1} /* form dài: Save luôn thấy */
+.st-wsf-proj{display:flex;flex-direction:column;gap:var(--s-2);max-height:240px;overflow:auto}
+.st-wsp{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-4);border-radius:var(--r-3);background:var(--surface-2);border:1px solid var(--line)}
+.st-wsp>label{display:flex;align-items:center;gap:var(--s-4);flex:1;min-width:0;cursor:pointer}
+.st-wsp-t{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.st-wsf-envs{align-items:center}
+.st-wsf-prod{display:inline-flex;align-items:center;gap:var(--s-3);margin-left:var(--s-4);cursor:pointer}
+.st-scan{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-5);border-radius:var(--r-4);border:1px solid var(--line);background:var(--surface-2);animation:stIn var(--d-2) var(--ease)}
+.st-scan-row{display:grid;grid-template-columns:16px 16px 88px minmax(0,1fr);align-items:center;gap:var(--s-4);min-height:24px;font-size:var(--fs-sm)}
+.st-scan-st{display:grid;place-items:center}
+.st-scan-st>svg{width:14px;height:14px;color:var(--ok)}
+.st-scan-row .spin{width:11px;height:11px}
+.st-scan-v{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center}
+.st-scan-env .spin{border-color:color-mix(in srgb,var(--c) 25%,transparent);border-top-color:var(--c)}
+.st-scan-env.part{border-style:dashed}
+.st-scan-env.bad{--c:var(--idle)!important}
+.st-scan-foot{display:flex;align-items:center;gap:var(--s-5)}
+.st-scan-bar{flex:1;height:4px;border-radius:var(--r-full);background:var(--surface-3);overflow:hidden}
+.st-scan-bar i{display:block;height:100%;background:var(--run);transform:scaleX(0);transform-origin:left;transition:transform .3s var(--ease)}
+.st-found-repos .badge .spin{width:10px;height:10px}
 
 /* ── Connections ── */
 .st-conns{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:var(--s-6)}

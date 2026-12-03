@@ -33,18 +33,19 @@ Q="document.querySelector.bind(document)"
 
 # ── Lượt A: Setup Midnight › Workspaces
 PR="$Q('[data-proj=\"eduai-thu\"]')"
-{ echo "ngu 4000"; echo "js $Q('.st-nav [data-tab=workspaces]').click();'ok'"; echo "ngu 1200"
+{ echo "ngu 4000"; echo "js $Q('.st-nav [data-tab=workspaces]').click();'ok'"; echo "ngu 1200"; echo "js $Q('[data-ws-edit=\"\"]').click();'ok'"; echo "ngu 800"
   echo "js [!!$PR,($PR||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()].join('|')"
   echo "js $PR.querySelector('[data-proj-rescan]').click();'ok'"; echo "ngu 7000"
   echo "js [(window.__toast||[]).join(' / '),($PR||{textContent:''}).textContent.replace(/\\s+/g,' ').trim()].join('|')"
   hai cmp-setup-quet
+  echo "js [...document.querySelectorAll('.modal-foot .btn')].find(b=>b.textContent==='Cancel').click();'ok'"; echo "ngu 600"; echo "js $Q('[data-ws-add]').click();'ok'"; echo "ngu 800"
   echo "js (()=>{$Q('#st-gl').value='https://gitlab.invalid/aehtechx/edu/eduai';$Q('[data-proj-find]').click();return 'ok'})()"; echo "ngu 8000"
   echo "js [[...document.querySelectorAll('.st-found-repos .row')].map(r=>r.textContent.replace(/\\s+/g,' ').trim()).join(','),($Q('[data-proj-res]')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim().slice(0,600)].join('|')"
   hai cmp-setup-find
   echo "js (window.__loi||[]).join(' / ')"; echo "het"; } > "$W/kb-a.txt"
 "$W/wk" "${E2E_URL%/}/cai-dat" "$D" "$W/bat.js" < "$W/kb-a.txt" > "$W/ra-a.txt" 2>&1
 sed 's/^/  a  /' "$W/ra-a.txt" | grep -v '^  a  keyboardUI'
-A1=$(J a 2); A2=$(J a 4); A3=$(J a 6); AL=$(J a 7)
+A1=$(J a 3); A2=$(J a 5); A3=$(J a 9); AL=$(J a 10)  # js 2, 6, 7: mở form All projects, đóng, mở form New workspace (M-ST15)
 kiem AC-213 "Setup: Project chưa quét mã nói Compare with code off, có nút Rescan" "$(echo "$A1" | grep -q '^true|.*Compare with code off' && echo 1)" "$A1"
 kiem AC-213 "Rescan: báo Compare with code bật, hàng Project ghi on" "$(echo "$A2" | grep -q 'EduAI thu: Compare with code is on.*|.*Compare with code on' && echo 1)" "$A2"
 kiem AC-212 "Find: mỗi repo một mức Code check (can compare, partial, empty repo, not supported) — màn Setup" "$(echo "$A3" | grep -q 'ai-store.*can compare' && echo "$A3" | grep -q 'workshop-web.*partial' && echo "$A3" | grep -q 'eaw-payment.*empty repo' && echo "$A3" | grep -q 'py-svc.*not supported' && echo 1)" "$A3"

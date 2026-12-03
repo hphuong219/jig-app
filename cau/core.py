@@ -63,14 +63,17 @@ ROUTES = {
     ("GET", "/ket-noi"): lambda h, q: h._json(connections.view("kiem" in q, "moi" in q)),
     ("POST", "/ma/quen"): lambda h, d: h._json(codes.forget_code(str(d.get("vi") or "nut"))),  # nút Forget code, app khi mở lại và khi thoát (FR-88)
     ("POST", "/ma/touch-id"): lambda h, d: h._json(codes.touch_id(h.headers.get("X-Jig-App", ""))),  # FR-102: chỉ app gọi, kèm khoá X-Jig-App
-    ("POST", "/du-an/cap-nhat"): lambda h, d: h._json(project.updated(list(d["repos"]))),
+    ("POST", "/du-an/cap-nhat"): lambda h, d: h._json(project.updated(list(d["repos"]), str(d.get("ma") or ""))),
     ("POST", "/workspace/luu"): lambda h, d: h._json(workspaces.store(d)),  # FR-129
     ("POST", "/workspace/xoa"): lambda h, d: h._json(workspaces.delete(str(d["ma"]))),
     ("POST", "/workspace/doi"): lambda h, d: h._json(workspaces.switch(str(d["ma"]), str(d.get("du_an") or ""))),  # FR-130
     ("POST", "/du-an/doi"): lambda h, d: h._json(project.changed(str(d["ma"]))),
     ("POST", "/du-an/xoa"): lambda h, d: h._json(project.deleted(str(d["ma"]))),
-    ("POST", "/du-an/quet-ma"): lambda h, d: h._json(project.rescan()),  # FR-141: quét lại mã ở Setup
-    ("POST", "/du-an/tim"): lambda h, d: h._json(project.searched(str(d["link"]))),
+    ("POST", "/du-an/quet-ma"): lambda h, d: h._json(project.rescan_of(str(d["ma"])) if d.get("ma") else project.rescan()),  # FR-141: quét lại mã ở Setup
+    ("POST", "/du-an/tim"): lambda h, d: h._json(project.searched(str(d["link"]), str(d.get("luot") or ""), str(d.get("ma") or ""))),
+    ("POST", "/du-an/tim/huy"): lambda h, d: h._json(project.find_stop(str(d["luot"]))),  # Cancel: giết mọi tiến trình con của lượt Find
+    ("GET", "/du-an/tim/tien-do"): lambda h, q: h._json(project.find_view((q.get("luot") or [""])[0])),
+    ("POST", "/du-an/prod"): lambda h, d: h._json(project.prod_set(list(d["ds"]), d.get("bat") is True)),
     ("POST", "/du-an/sm"): lambda h, d: h._json(project.sm_done(str(d["env"]), str(d.get("profile") or ""), str(d["tag"]))),
     ("POST", "/du-an/them"): lambda h, d: h._json(project.added(str(d["ten"]), str(d["ma"]), str(d["tag"]), list(d["repos"]), d.get("chon") is not False, d.get("vao_ws") is True)),
     ("POST", "/phien-prod/dang-nhap"): lambda h, d: h._json(prod_session.sign_in(str(d.get("profile") or ""))),
@@ -80,7 +83,7 @@ ROUTES = {
 SCOPE = {
     **{k: "mac_get" for k in ROUTES if k[0] == "GET"},
     **{("POST", p): "project_post" for p in ("/du-an/cap-nhat", "/du-an/tim", "/du-an/sm", "/du-an/them", "/du-an/quet-ma")},
-    **{("POST", p): "mac_post" for p in ("/ma/quen", "/ma/touch-id", "/workspace/luu", "/workspace/xoa", "/workspace/doi", "/du-an/doi", "/du-an/xoa",
+    **{("POST", p): "mac_post" for p in ("/ma/quen", "/ma/touch-id", "/workspace/luu", "/workspace/xoa", "/workspace/doi", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
                                          "/phien-prod/dang-nhap", "/phien-prod/dang-xuat", "/phien-prod/ve-thap")},
 }
 NEW: dict = {}

@@ -218,34 +218,22 @@ test('AC-304 FR-211: URL rỗng → No PROD address for Argo CD yet. + Set in Ge
   assert.equal(doc.activeElement, $(root, '[data-k="general.ep.argo.prod"]'));
 });
 
-// Hộp Profiles… chỉ hiển thị; nút Choose per env dẫn tới Workspaces › AWS environment per env (người dùng gật 2026-12-01)
-test('AC-304 FR-211: Profiles… có câu dẫn và Choose per env (cả khi chưa đăng nhập SSO): đóng hộp, sang Workspaces của workspace đang dùng, focus ô env đầu; cột profile theo nháp', async () => {
+// Hộp Profiles… chỉ hiển thị; nút Choose per env mở form của workspace đang dùng (M-ST15)
+test('AC-304 FR-211: Profiles… có câu dẫn và Choose per env (cả khi chưa đăng nhập SSO): đóng hộp, mở form của workspace đang dùng, focus ô profile đầu', async () => {
   const base = fx(), m0 = fx({ conn: { ...base.conn, aws: { ...base.conn.aws, ok: false } } });
   const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections' });
   click($(root, '[data-conn="aws"] [data-profiles]')); await ngat();
   let md = modal(doc);
-  assert.equal(txt($(md, '[data-env-hint]')), 'Choose which profile each env uses in Workspaces › AWS environment per env.');
+  assert.equal(txt($(md, '[data-env-hint]')), 'Each workspace chooses its own profile per env.');
   const go = $(md, '[data-env-go]'); assert.equal(txt(go), 'Choose per env'); assert.ok(!go.disabled, 'hiện và bấm được khi chưa đăng nhập SSO');
   assert.ok($(md, '[data-acc-ds]').disabled);
   const n0 = w.calls.filter((c) => c.m.startsWith('POST')).length;
   click(go); await new Promise((r) => setTimeout(r, 120));
-  assert.ok(!modal(doc), 'hộp phải đóng');
-  assert.equal($(root, '.st-nav [aria-selected=true]').dataset.tab, 'workspaces');
-  const sels = [...$$(root, '.st-envmap select')], first = sels[0];
-  assert.ok(first && first.id.startsWith('f-ws-'));
-  assert.equal(doc.activeElement, first, 'focus ô env đầu của AWS environment per env');
-  assert.ok(sels.every((s) => s.dataset.k.startsWith('workspaces.w1.')), 'đúng workspace đang dùng (EduAI)');
-  assert.equal(w.calls.filter((c) => c.m.startsWith('POST')).length, n0, 'không gọi cầu, không đổi workspace');
-  // (e) chọn profile ở thẻ đó (không Save) rồi mở lại Profiles…: cột profile đổi theo
-  const env = first.id.slice('f-ws-'.length), other = [...first.options].map((o) => o.value).find((v) => v && v !== first.value);
-  assert.ok(other, 'cần một profile khác để chọn');
-  await pick(first, other);
-  await tabTo(root, 'connections');
-  click($(root, '[data-conn="aws"] [data-profiles]')); await ngat();
   md = modal(doc);
-  const row = [...$$(md, '.list .row')].find((r) => txt(r).startsWith(env));
-  assert.ok(row); assert.equal(txt($(row, 'code')), other);
-  click($(md, '.modal-foot .btn')); await ngat(10);
+  assert.equal($(root, '.st-nav [aria-selected=true]').dataset.tab, 'workspaces');
+  assert.equal(txt($(md, '.modal-head h2')), 'Edit workspace'); assert.equal($(md, '[data-nw]').value, 'EduAI', 'đúng workspace đang dùng');
+  assert.equal(doc.activeElement, $(md, '[data-aws]'), 'focus ô profile đầu');
+  assert.equal(w.calls.filter((c) => c.m.startsWith('POST')).length, n0, 'không gọi cầu, không đổi workspace');
 });
 
 test('AC-304 FR-211: List accounts — account đã có profile: checkbox disabled checked có tooltip Profile already added', async () => {
@@ -336,9 +324,6 @@ test('M-K3 (FR-169): nút bị khoá có lý do bằng chữ: Test và mở link
   await tabTo(root, 'connections');
   const t = $(root, '[data-u="jenkins:prod"] [data-test]');
   assert.ok(t.disabled); assert.equal(t.parentNode.getAttribute('data-tip'), 'Add a token first'); assert.ok(!t.hasAttribute('data-tip'));
-  await tabTo(root, 'workspaces');
-  const del = $(root, '[data-proj-del]');
-  assert.ok(del.disabled); assert.match(del.getAttribute('data-tip'), / is built in$/);
 });
 
 test('AC-304 FR-211, M-ST4: Argo PROD (phiên PROD, chưa có ARGO_PROD_TOKEN) có Sign in to Argo đưa tới Security › Sign in to PROD…', async () => {
@@ -385,9 +370,10 @@ test('AC-304 FR-211, FR-199 (D-18, D-43): Argo PROD bền trong Keychain: Add to
 test('FR-210 (D-19, D-42): thêm Project từ link GitLab giữ Find AWS profiles… và Count keys của 1.22 (/du-an/sm): profile có secret của env, đếm tên key theo repo', async () => {
   const tim = { goi_y: 'payments', hang: [{ repo: 'pay-api', jenkins: 'job/pay-api', envs: ['SIT', 'UAT'], bang_chung: 'link', argo: [] }, { repo: 'pay-web', jenkins: 'job/pay-web', envs: ['SIT'], bang_chung: 'ten', argo: [] }] };
   const sm = [];
-  const { root, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': tim, 'POST /du-an/sm': (b) => { sm.push(b); return b.profile ? { so: { 'pay-api': 4, 'pay-web': 1 }, account: '111122223333', khac: 2 } : { profile: ['pay-sit', 'eduai-sit'] }; } } });
-  await type($(root, '#st-gl'), 'https://gitlab.corp.example/pay/payments'); click($(root, '[data-proj-find]')); await ngat(12);
-  const res = $(root, '[data-proj-res]');
+  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': tim, 'POST /du-an/sm': (b) => { sm.push(b); return b.profile ? { so: { 'pay-api': 4, 'pay-web': 1 }, account: '111122223333', khac: 2 } : { profile: ['pay-sit', 'eduai-sit'] }; } } });
+  click($(root, '[data-ws-add]')); await ngat(); const md = modal(doc);
+  await type($(md, '#st-gl'), 'https://gitlab.corp.example/pay/payments'); click($(md, '[data-proj-find]')); await ngat(12);
+  const res = $(md, '[data-proj-res]');
   assert.deepEqual([...$$(res, '#st-np-env option')].map((o) => [o.getAttribute('value'), txt(o)]), [['sit', 'SIT'], ['uat', 'UAT']]);
   const fa = $(res, '[data-find-aws]'); assert.equal(txt(fa), 'Find AWS profiles…'); assert.ok(fa.classList.contains('ghost') && fa.classList.contains('sm'));
   assert.ok($(res, '[data-aws-prof]').hidden && $(res, '[data-count-keys]').hidden);
@@ -414,17 +400,18 @@ test('AC-212 (FR-141, D-74, D-19): Find hiện mức Code check từng repo (bad
     { repo: 'eaw-payment', jenkins: 'job/e', envs: ['SIT'], bang_chung: 'link', argo: [], kha_nang: kn('chua_danh_gia', { trong: true }) },
     { repo: 'py-svc', jenkins: 'job/p', envs: ['SIT'], bang_chung: 'link', argo: [], kha_nang: kn('chua_ho_tro') },
     { repo: 'old-svc', jenkins: 'job/o', envs: ['SIT'], bang_chung: 'link', argo: [] }] };
-  const { root } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': tim } });
-  await type($(root, '#st-gl'), 'https://gitlab.corp.example/edu/eduai'); click($(root, '[data-proj-find]')); await ngat(12);
-  const res = $(root, '[data-proj-res]');
+  const { root, doc } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': tim } });
+  click($(root, '[data-ws-add]')); await ngat(); const md = modal(doc);
+  await type($(md, '#st-gl'), 'https://gitlab.corp.example/edu/eduai'); click($(md, '[data-proj-find]')); await ngat(12);
+  const res = $(md, '[data-proj-res]');
   const b = [...$$(res, '.st-found-repos .row [data-kn-muc]')];
   assert.deepEqual(b.map(txt), ['can compare', 'partial', 'empty repo', 'not supported', 'not checked']);
   assert.deepEqual(b.map((x) => x.className), ['badge ok', 'badge warn', 'badge', 'badge', 'badge']);
   assert.equal(b[0].getAttribute('title'), 'lý do co_the'); assert.equal(b[4].getAttribute('title'), null);
   assert.equal(txt($(res, '[data-kn]')), 'Code check: 1 can compare, 1 partial, 1 empty repo, 2 not compared. Compare with code turns on for a new project when you save.');
   tim.kha_nang = {}; tim.hang = tim.hang.slice(3);
-  click($(root, '[data-proj-find]')); await ngat(12);
-  assert.equal(txt($(root, '[data-proj-res] [data-kn]')), 'Code check: 0 can compare, 0 partial, 2 not compared. No repo Jig can compare yet.');
+  click($(md, '[data-proj-find]')); await ngat(12);
+  assert.equal(txt($(md, '[data-proj-res] [data-kn]')), 'Code check: 0 can compare, 0 partial, 2 not compared. No repo Jig can compare yet.');
 });
 
 test('AC-127 (FR-211, M-ST4): Sign in to Argo luôn có phản hồi: có app thì nhắn app «mo», câu chờ hiện ngay; Cancel nhắn «huy» và báo cầu; không có app thì cầu mở trình duyệt; lỗi app báo lên trang', async () => {
@@ -635,25 +622,100 @@ test('AC-302 FR-209, FR-104: lối vào của shell: moO mở đúng tab (Connec
   fire(modal(doc), 'click'); await ngat();
 });
 
-test('FR-129 (L5) Workspaces: danh sách workspace thật, Current, chip env; hộp New workspace đòi tên, Project, công cụ rồi gửi /workspace/luu', async () => {
-  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': () => ({ ok: true, ma: 'w3' }) } });
+test('FR-129 (L5) Workspaces: danh sách workspace thật, Current, chip env; hộp New workspace đòi tên, link Project đã quét, công cụ; Create thêm Project rồi gửi /workspace/luu', async () => {
+  const m0 = fx(), { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': () => ({ ok: true, ma: 'w3' }), 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }, { repo: 'lib', jenkins: '', envs: [], bang_chung: 'khong' }] }, 'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: 'pay/pay', tag: b.tag, doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
   assert.deepEqual([...$$(root, '.st-ws-row b')].map(txt), ['EduAI', 'CFM']);
   assert.equal(txt($(root, '.st-ws-row.on .badge')), 'Current');
   assert.deepEqual([...$$(root, '.st-ws-row')[1].querySelectorAll('.st-env')].map(txt), ['SIT', 'UAT', 'PREPROD', 'PROD']);
   click($(root, '[data-ws-add]')); await ngat();
   const m = modal(doc), ok = [...$$(m, '.modal-foot .btn')].pop();
   assert.ok(ok.disabled); assert.equal(txt($(m, '[data-wsf-msg]')), 'Name the workspace.');
-  await type($(m, '[data-nw]'), 'Payments'); assert.equal(txt($(m, '[data-wsf-msg]')), 'Pick at least one project.');
-  const p = $(m, '[data-p="eduai"]'); p.checked = true; fire(p, 'change'); await ngat();
+  await type($(m, '[data-nw]'), 'Payments'); assert.equal(txt($(m, '[data-wsf-msg]')), 'Paste the GitLab link of the project, then press Find.'); assert.ok(!$(m, '[data-p]'), 'không còn danh sách chọn Project');
+  await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay/-/tree/main'); click($(m, '[data-proj-find]')); await ngat(12);
+  assert.match(txt($(m, '[data-wsf-env]')), /This project has PROD jobs: tick PROD/);
   assert.ok(!ok.disabled); click(ok); await ngat(12);
-  assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body), [{ ten: 'Payments', mau: 3, du_an: ['eduai'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] }]);
+  assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body), [{ ten: 'Payments', mau: 3, du_an: ['pay'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] }]);
+  assert.deepEqual(posts(w, '/du-an/them').map((c) => c.body), [{ ten: 'Payments', ma: 'pay', tag: 'pay', repos: ['a', 'b'], chon: false }]);
 });
 
-test('FR-210 (M-ST10): AWS environment per env chỉ liệt kê profile của workspace; Save gửi theo workspace', async () => {
-  const { root } = await mountJig(fx(), { hash: '#setup/workspaces' });
-  const s = $(root, '[data-k="workspaces.w1.UAT"]');
-  assert.deepEqual([...$$(s, 'option')].map((o) => o.getAttribute('value')), ['', 'eduai-sit', 'eduai-pt', 'eduai-uat', 'eduai-preprod']);
-  assert.equal(s.value, 'eduai-uat', 'đoán theo tag của Project khi chưa chọn');
+test('M-ST15: tab chỉ còn danh sách; form Edit có env, PROD, profile AWS của workspace (M-ST10); Save một lần, chỉ gửi phần đã chạm', async () => {
+  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w1' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+  assert.ok(!$(root, '#st-gl') && !$(root, '.st-envmap') && !$(root, '[data-proj]'));
+  click($(root, '[data-ws-edit="w1"]')); await ngat(); let m = modal(doc);
+  const uat = $(m, '[data-aws="UAT"]');
+  assert.deepEqual([...$$(uat, 'option')].map((o) => o.getAttribute('value')), ['', 'eduai-sit', 'eduai-pt', 'eduai-uat', 'eduai-preprod']);
+  assert.equal(uat.value, 'eduai-uat', 'đoán theo tag của Project khi chưa chọn');
+  assert.ok(!$(m, '[data-aws="PROD"]') && !$(m, '[data-ws-prod]').checked);
+  uat.value = 'eduai-pt'; fire(uat, 'change');
+  const pr = $(m, '[data-ws-prod]'); pr.checked = true; fire(pr, 'change'); await ngat();
+  assert.ok($(m, '[data-aws="PROD"]'), 'bật PROD thì có ô profile PROD'); assert.equal($(m, '[data-aws="UAT"]').value, 'eduai-pt', 'lựa chọn còn nguyên');
+  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
+  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: true }]);
+  assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w1.UAT': 'eduai-pt' } }]);
+});
+
+test('M-ST15: bước sau hỏng thì form ở lại, nói rõ; Save lại sửa đúng workspace vừa tạo, không tạo thêm', async () => {
+  const m0 = fx(), { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w3' }, 'POST /du-an/prod': { loi: 'Busy.' }, 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }, { repo: 'lib', jenkins: '', envs: [], bang_chung: 'khong' }] }, 'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: 'pay/pay', tag: b.tag, doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
+  click($(root, '[data-ws-add]')); await ngat(); const m = modal(doc), ok = [...$$(m, '.modal-foot .btn')].pop();
+  await type($(m, '[data-nw]'), 'Pay'); await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay'); click($(m, '[data-proj-find]')); await ngat(12);
+  const pr = $(m, '[data-ws-prod]'); pr.checked = true; fire(pr, 'change'); await ngat();
+  click(ok); await ngat(20);
+  assert.equal(modal(doc), m); assert.match(txt($(m, '[data-wsf-msg]')), /PROD did not change: Busy\./); assert.ok(!ok.disabled);
+  click(ok); await ngat(20);
+  assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body.ma), [undefined, 'w3']); assert.equal(posts(w, '/du-an/them').length, 1, 'không thêm Project lần hai');
+});
+
+test('M-ST15: Find hiện số thật theo env; bảng về khi Jenkins xong dù Code check còn chạy; Create lưu ngay, không huỷ quét mã', async () => {
+  const t = { repos: 2, env: { SIT: { thay: 2, thieu: [], loi: '' }, UAT: { thay: 1, thieu: ['b'], loi: '' }, QA: { thay: 0, thieu: ['a', 'b'], loi: '' }, PROD: { thay: 0, thieu: ['a', 'b'], loi: 'token' } }, rong: {}, ma: { xong: 1, tong: 2, het: false } };
+  const m0 = fx(); let tra;
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'GET /du-an/tim/tien-do': () => t, 'POST /du-an/tim': () => new Promise((r) => { tra = r; }), 'POST /du-an/tim/huy': { ok: true }, 'POST /workspace/luu': { ok: true, ma: 'w3' },
+    'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: '', tag: 'pay', doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
+  click($(root, '[data-ws-add]')); await ngat(); const m = modal(doc);
+  await type($(m, '[data-nw]'), 'Payments');
+  await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay'); click($(m, '[data-proj-find]')); await ngat(12);
+  assert.deepEqual([...$$(m, '.st-scan-env')].map(txt), ['SIT 2/2', 'UAT 1/2', 'PROD no token, or it was rejected'], 'env không có thư mục thì không hiện');
+  assert.equal($$(m, '.st-scan-env')[1].getAttribute('title'), 'No job: b');
+  tra({ goi_y: 'pay', dang_quet: true, kha_nang: {}, hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }] });
+  await ngat(12);
+  assert.equal($$(m, '[data-r]').length, 2); assert.ok(!$(m, '.st-scan'), 'Code check chạy nền, không còn khối chờ'); assert.match(txt($(m, '[data-kn]')), /runs in the background/);
+  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
+  assert.equal(posts(w, '/workspace/luu')[0].body.ten, 'Payments');
+  assert.equal(posts(w, '/du-an/them')[0].body.chon, false); assert.equal(posts(w, '/du-an/tim/huy').length, 0, 'đã lưu thì không huỷ quét mã');
+});
+
+test('M-ST15: Edit điền sẵn link, Rescan cập nhật repo của đúng Project; link của Project khác thì đổi Project và ghi lại profile AWS; sửa link mà chưa Find thì không lưu được', async () => {
+  const L = 'https://gitlab.corp.example/', tim = (b) => ({ goi_y: 'x', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'UAT'], bang_chung: 'link', trong: true }, { repo: 'moi', jenkins: 'j/m', envs: ['SIT'], bang_chung: 'link', trong: false }] });
+  const m0 = fx(); m0.addr['general.gitlab'].url = L;
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': tim, 'POST /du-an/cap-nhat': { ok: true, so: 2 }, 'POST /workspace/luu': { ok: true, ma: 'w1' }, 'POST /setup/luu': { ok: true } } });
+  const open = async () => { click($(root, '[data-ws-edit="w1"]')); await ngat(); const m = modal(doc); return [m, [...$$(m, '.modal-foot .btn')].pop(), $(m, '#st-gl'), $(m, '[data-proj-find]')]; };
+  let [m, ok, link, btn] = await open();
+  assert.equal(link.value, L + m0.du_an_ds[0].nhom); assert.equal(txt(btn), 'Rescan'); assert.ok(!ok.disabled);
+  click(btn); await ngat(12);
+  assert.deepEqual([...$$(m, '[data-r]')].map((x) => x.checked), [true, false], 'repo mới không tự tick'); assert.ok($(m, '#st-np-tag').disabled);
+  const r1 = $(m, '[data-r="1"]'); r1.checked = true; fire(r1, 'change'); click(ok); await ngat(20);
+  assert.deepEqual(posts(w, '/du-an/cap-nhat').map((c) => c.body), [{ repos: ['a', 'moi'], ma: 'eduai' }]); assert.equal(posts(w, '/du-an/them').length, 0);
+  assert.equal(posts(w, '/setup/luu').length, 0, 'không đổi Project thì không đụng profile');
+  [m, ok, link, btn] = await open();
+  await type(link, L + m0.du_an_ds[1].nhom); assert.ok(ok.disabled); assert.equal(txt($(m, '[data-wsf-msg]')), 'The link changed. Press Find to read it.'); assert.equal(txt(btn), 'Find');
+  click(btn); await ngat(12); click(ok); await ngat(20);
+  assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body.du_an), [['eduai'], [m0.du_an_ds[1].ma]]);
+  assert.ok(Object.keys(posts(w, '/setup/luu')[0].body.gia_tri).includes('workspaces.w1.SIT'));
+});
+
+test('M-ST15: Cancel và đóng form đều huỷ đúng lượt; câu trả về muộn bị bỏ', async () => {
+  let tra;
+  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'GET /du-an/tim/tien-do': { repos: 0, env: {}, rong: {}, ma: {} }, 'POST /du-an/tim': () => new Promise((r) => { tra = r; }), 'POST /du-an/tim/huy': { ok: true } } });
+  click($(root, '[data-ws-add]')); await ngat(); const m = modal(doc);
+  await type($(m, '[data-nw]'), 'Keep me');
+  await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay'); click($(m, '[data-proj-find]')); await ngat(12);
+  click($(m, '[data-scan-x]')); await ngat(12);
+  const luot = () => posts(w, '/du-an/tim').map((c) => c.body.luot), huy = () => posts(w, '/du-an/tim/huy').map((c) => c.body.luot);
+  assert.deepEqual(huy(), luot()); assert.match(luot()[0], /^[a-z0-9]{8,40}$/);
+  tra({ goi_y: 'x', hang: [{ repo: 'a', jenkins: 'j', envs: ['SIT'], bang_chung: 'link' }] }); await ngat(12);
+  assert.equal(txt($(m, '[data-proj-res]')), 'Cancelled. Nothing was saved.'); assert.equal($(m, '[data-nw]').value, 'Keep me');
+  click($(m, '[data-proj-find]')); await ngat(12);
+  click([...$$(m, '.modal-foot .btn')][0]); await ngat(20);
+  assert.deepEqual(huy(), luot(), 'đóng form giữa chừng cũng huỷ');
 });
 
 test('FR-213 Sharing: toggle tắt thì danh sách Project khoá ngay theo nháp (chưa Save); đường tệp thật; Last written theo tệp', async () => {

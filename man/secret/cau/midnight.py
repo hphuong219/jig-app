@@ -151,7 +151,7 @@ def profiles(new: bool = False) -> dict:
     out.sort(key=lambda p: min((order.get(e, 99) for e in p["envs"]), default=99))
     return {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
             "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
-            "doi_chieu": bool(cur.get("doi_chieu")), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
+            "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
 
 
 def _shared(items: list[dict]) -> set[str]:

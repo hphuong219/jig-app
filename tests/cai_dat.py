@@ -173,7 +173,7 @@ def ac67():
     D.after_project_switch()
     ok_new = (list(D.SERVICES) == ["api-one"] and D.ENV_ORDER == ["SIT", "UAT"] and D.SM_ENV == ["sit", "uat", "prod"] and D.AUTO_APPROVE == {"UAT"} and D.ENV_JENKINS["prod"] == "UAT" and "x" in D.plans and D.begin("x", "SIT", "").get("sai_du_an")
               and P.url_job(base, "SIT", "api-one") == base + "/job/AEH/job/line/job/SIT/job/team/job/svc/job/api-one/" and P.tag() == "team")
-    no_compare = "Compare with code is off for this project" in D.start_compare("sit", "main")["loi"]  # FR-142: Project chưa có khuôn mã thì tắt, không còn «chỉ ClassForMe»
+    no_compare = "No secret file for sit" in D.start_compare("sit", "main")["loi"] and not P.compare_on({**new, "khuon": {"repos": {"api-one": {"muc": "chua_ho_tro"}}}})  # M-ST15: chưa quét mã thì Compare tự quét; quét rồi mà không so được mới tắt
     other_attempt = subprocess.run([sys.executable, "-c", "import du_an;print(du_an.code())"], cwd=G, capture_output=True, text=True).stdout.strip()
     with P.scope("team"):  # Đường ghi luôn chạy trong phạm vi (FR-133)
         D.job_lock.acquire()
@@ -857,8 +857,8 @@ def ac91():
     assert page.index("if(K&&typeof K.jigDoiDa==='function'){khoa(true);") < page.index("if(!hoiBoDo())return false;"), "có Khung thì đi qua Khung"
     assert "window.jigDangDo=()=>{const n=soDien()" in page and "const soDien=()=>Object.keys(DIEN).length+themHop().length" in page, "Secrets khai phần chưa lưu, gồm field mới"
     # FR-209: Remove Project đang dùng, Update Project, sửa workspace bỏ Project đang dùng đều hỏi việc dở (hoiBoDo); thay đổi chưa lưu của Setup khai qua busy() của JIG.screen
-    assert cd.count("typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()") == 3 and "unsaved change${n > 1 ? 's' : ''} in Setup" in cd, "Setup hỏi trước và khai phần chưa lưu"
-    assert "Jig forgets this project in <b>" in cd and "Nothing changes in GitLab." in cd and "typeToConfirm: p.ten" in cd, "Remove nói rõ, gõ tên Project (prototype)"
+    assert cd.count("typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()") == 2 and "unsaved change${n > 1 ? 's' : ''} in Setup" in cd, "Setup hỏi trước và khai phần chưa lưu"
+    assert "Jig forgets this project in every workspace." in cd and "Nothing changes in GitLab." in cd and "typeToConfirm: p.ten" in cd, "Remove nói rõ, gõ tên Project (prototype)"
     return True
 
 

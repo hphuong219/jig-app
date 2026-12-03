@@ -91,22 +91,6 @@ def run(params_of: list[str]) -> None:
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
 
 
-def compare(env: str, repos: list[str]) -> None:
-    """Repo nào có app Argo ở env này. Màn Setup gọi, chỉ đọc. In một dòng JSON."""
-    which = to_chuc.cluster(env)
-    if not status(which)["con_phut"]:
-        print(json.dumps({"loi": "dang-nhap"}))
-        return
-    scope(which)
-    sys.path.insert(0, str(SKILLS / "argo/scripts"))
-    try:
-        import argo as A
-        name = A.app_names(env)
-        print(json.dumps({"app": {r: A.match_apps(name, env, r) for r in repos}}))
-    except (SystemExit, OSError):
-        print(json.dumps({"loi": "argo"}))
-
-
 FIELDS = ",".join("items." + t for t in ("metadata.name", "status.sync.status", "status.sync.revision", "status.sync.revisions", "status.health.status", "status.health.message",
                                           "status.operationState.finishedAt", "status.operationState.phase", "status.operationState.operation.initiatedBy", "status.summary.images",
                                           "spec.destination.namespace", "operation"))
@@ -734,9 +718,6 @@ if __name__ == "__main__":
     to_chuc.export_env()  # Argo của Setup (FR-84): skill đọc ARGO_NONPROD_URL từ biến trước devops.env; cầu nhập tệp này thì không đổi biến của cầu
     if sys.argv[1:2] == ["chay"]:
         run(sys.argv[2:])
-    if sys.argv[1:2] == ["doi-chieu"]:
-        compare(sys.argv[2], sys.argv[3:])
-        sys.exit(0)
     if sys.argv[1:2] == ["app-ds"]:
         app_list(sys.argv[2], sys.argv[3].split(","), sys.argv[4:])
         sys.exit(0)

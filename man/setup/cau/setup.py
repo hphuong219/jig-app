@@ -18,7 +18,7 @@ from nguon.argo import login
 def setup_status() -> dict:
     """Màn Setup và thanh báo của Jenkins, Secret. Chỉ có cờ và tên, không có value."""
     p = du_an.current()
-    k = {**cai_dat.status(), "cong_cu": tool_rows(), "to_chuc": to_chuc.rows(), "lien_ket": cai_dat.links(), "ma": config.CODE_FILE.is_file(), "argo": login.argo_view(), "xuat": export.export_view(), "du_an": {"ma": p["ma"], "ten": p["ten"], "doi_chieu": bool(p.get("doi_chieu")), "khuon": du_an.khuon(p)},
+    k = {**cai_dat.status(), "cong_cu": tool_rows(), "to_chuc": to_chuc.rows(), "lien_ket": cai_dat.links(), "ma": config.CODE_FILE.is_file(), "argo": login.argo_view(), "xuat": export.export_view(), "du_an": {"ma": p["ma"], "ten": p["ten"], "doi_chieu": du_an.compare_on(p), "khuon": du_an.khuon(p)},
          "du_an_ds": [{"ma": x["ma"], "ten": x["ten"], "mau": x["mau"], "so_repo": len(x["repos"]), "envs": x["envs"], "co_san": bool(x.get("co_san"))} for x in du_an.all_items()], "ws": workspaces.view(), "dang_chay": owner.running()}
     shared = [] if k["ma"] else ["confirmation code"]
     k["thieu"] = {"jenkins": shared + [t for t, has in (("GitLab token", k["gitlab"]), ("Jenkins token", k["jenkins"])) if not has],

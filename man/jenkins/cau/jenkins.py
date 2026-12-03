@@ -167,7 +167,7 @@ def build_plan(env: str, line: list[str], param_swap: list[str]) -> dict:
         items.append({"ten": name, "params": params, "dich": target, "gate": root, "trung": duplicate})
     code = secrets.token_urlsafe(16)
     plans[code] = {"env": env, "muc": items, "specs": specs, "het": time.time() + config.PLAN_TTL}
-    return {"ma": code, "env": env, "muc": items, "log": log, "duyet_tu_dong": env in AUTO_APPROVE, "co_ma": config.CODE_FILE.is_file()}
+    return {"ma": code, "env": env, "muc": items, "log": log, "duyet_tu_dong": env in AUTO_APPROVE and env not in du_an.MANUAL_APPROVE, "co_ma": config.CODE_FILE.is_file()}
 
 
 def wait_done(url: list[str], add) -> bool:
@@ -229,6 +229,10 @@ def run_batch(job_code: str, job_plan: dict) -> None:
                 return
             url.append(search.group(1))
         v["build"] = url
+        if env in du_an.MANUAL_APPROVE:  # không tự approve, và không giữ khoá trigger trong lúc chờ leader duyệt
+            add("Triggered. Jig does not approve " + env + " builds: a lead with Jenkins access approves them in Waiting on me or in Jenkins.")
+            v["trang_thai"] = "cho_duyet"
+            return
         if env in AUTO_APPROVE:
             add("Waiting for the build to pause, then approving…")
             rc, out = runner.run("autoapprove", *url, limit=3900)
