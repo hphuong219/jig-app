@@ -112,7 +112,7 @@ def do_doc_loi(goc: Path) -> list[Phat]:
 
 
 # ── P-FIT-J-DO ───────────────────────────────────────────────────────────────────────────────────
-TEP_DO = re.compile(r"(?:^|\s)(tests/[\w./-]+\.(?:py|cjs|mjs|js|sh))")
+TEP_DO = re.compile(r"(?:^|\s)((?:man/[\w-]+/)?tests/[\w./-]+\.(?:py|cjs|mjs|js|sh))")  # D-GH-4: cả test theo màn man/<màn>/tests/…
 
 
 def don_vi(goc: Path) -> list[dict]:
@@ -128,7 +128,7 @@ def do_phep_do(goc: Path) -> list[Phat]:
     for u in don_vi(goc):
         uid = str(u.get("id", ""))
         khai[uid] = u
-        if u.get("type") not in ("AC", "AD"):
+        if u.get("type") not in ("AC", "AD") or u.get("retired"):
             continue
         cmd = str(u.get("receipt_cmd", ""))
         vt = chu_u.find(f'id = "{uid}"')
@@ -142,7 +142,7 @@ def do_phep_do(goc: Path) -> list[Phat]:
             f = goc / t
             if not f.is_file():
                 ra.append(Phat(".shield/units.toml", dong, cmd[:160], f"{uid}: receipt_cmd trỏ {t} không có"))
-            elif not re.search(rf"['\"]{re.escape(uid)}(?:\b|['\" ])", f.read_text(encoding="utf-8", errors="replace")):
+            elif not re.search(rf"(?<![\w-]){re.escape(uid)}(?![0-9])", f.read_text(encoding="utf-8", errors="replace")):
                 ra.append(Phat(".shield/units.toml", dong, cmd[:160], f"{uid}: {t} không chấm mã này, biên lai xanh vô điều kiện"))
     return ra + do_do_chuoi(goc)
 

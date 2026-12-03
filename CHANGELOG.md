@@ -6,6 +6,8 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-03
+
 ### Thêm
 - Quy trình GitHub: mẫu issue và PR, CI chạy `make check`, workflow tạo bản nháp Release khi đẩy tag, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
 - Một workspace là một project: form có link project (Find, Rescan), môi trường có PROD, profile AWS theo env. Tab Workspaces chỉ còn danh sách; quét lại mã và xoá project ở All projects › Edit.
@@ -59,7 +61,8 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Thêm
 - Giao diện Midnight. Phát hành cùng commit với 2.0.1, không có tag riêng.
 
-[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.0.3...HEAD
+[Unreleased]: https://github.com/hphuong219/jig-app/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/hphuong219/jig-app/compare/v2.0.3...v2.1.0
 [2.0.3]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.3
 [2.0.2]: https://github.com/hphuong219/jig-app/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/hphuong219/jig-app/releases/tag/v2.0.1

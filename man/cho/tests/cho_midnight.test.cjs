@@ -313,7 +313,7 @@ test('FR-174 số trên Dock: cửa sổ chính mới đặt (FR-137); cửa s�
   assert.match(sw, /userContentController\.add\(self, name: "soDock"\)/);
 });
 
-test('FR-131 (L2) việc ở workspace khác: một dòng cuối, nút theo workspace đổi workspace; nguồn ngoài lỗi thì nói tên, không vào số', async (t) => {
+test('FR-131 (AC-196, L2) việc ở workspace khác: một dòng cuối, nút theo workspace đổi workspace; nguồn ngoài lỗi thì nói tên, không vào số', async (t) => {
   globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }]; // ui/chung.js
   const s = await mo(t, { dap: { '/cho/doc': DOC({ ngoai: { ds: [{ du_an: 'pay' }, { du_an: 'pay' }], dem: 2, loi: [], dang_doc: [] } }) } });
   assert.equal(s.txt('.ch-other span'), '2 more in other workspaces'); assert.equal(S.rail.at(-1), '5', 'việc ở workspace khác không vào số');
@@ -323,7 +323,7 @@ test('FR-131 (L2) việc ở workspace khác: một dòng cuối, nút theo work
   delete globalThis.WS_DS;
 });
 
-test('FR-131 (L2) nguồn ở workspace khác đọc lỗi: nói tên, không ghi số', async (t) => {
+test('FR-131 (AC-196, L2) nguồn ở workspace khác đọc lỗi: nói tên, không ghi số', async (t) => {
   const s2 = await mo(t, { dap: { '/cho/doc': DOC({ ngoai: { ds: [], dem: 0, loi: ['Pay'], dang_doc: [] } }) } });
   assert.equal(s2.txt('.ch-other span'), 'Other workspaces: Pay could not be read');
 });
@@ -386,7 +386,7 @@ test('FR-121 (Q-M4, D-30) ⌘A trong danh sách Waiting như ô chọn tất c�
   assert.equal(ticks(s, 'label.ch-grow [data-c]'), '11');
 });
 
-test('FR-131 (Q-M4, D-19, D-31) việc ở workspace khác: nút mở danh sách; mỗi việc một hàng (loại, việc, Project, env, người, thời gian); Open in <WS> đổi workspace, ở lại Waiting đúng tab, env', async (t) => {
+test('FR-131 (AC-196, Q-M4, D-19, D-31) việc ở workspace khác: nút mở danh sách; mỗi việc một hàng (loại, việc, Project, env, người, thời gian); Open in <WS> đổi workspace, ở lại Waiting đúng tab, env', async (t) => {
   globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }];
   t.after(() => { globalThis.WS_DS = undefined; });
   const ds = [{ loai: 'build', du_an: 'pay', ten: 'Pay Core', url: 'https://jk/p/1/', id: 'i', env: 'PREPROD', repo: 'pay-api', so: 9, ai: 'An Vo', cua_toi: true, luc: NOW - 125 * 6e4, rc_tag: 'v2.0.0', image_tag: '' },

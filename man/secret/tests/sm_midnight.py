@@ -194,7 +194,7 @@ try:
     gan({"SIT": "cfm-nonprod", "PT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-nonprod"})
     k = midnight.profiles()
     envs = {p["id"]: p["envs"] for p in k["profile"]}
-    check("D-76 S6", "Setup › Workspaces gán cả 4 env (env_profile), Project không có aws_profile: Secrets theo Setup, co_setup",
+    check("D-76 AC-317 S6", "Setup › Workspaces gán cả 4 env (env_profile), Project không có aws_profile: Secrets theo Setup, co_setup",
           envs == {"cfm-nonprod": [e for e in ("SIT", "PT", "UAT", "PREPROD") if e in midnight.project_envs()]} and k["co_setup"] is True, [envs, k["co_setup"]])
     cur["aws_profile"] = {"SIT": "cfm-prod"}  # trường cũ của Project không còn là nguồn
     check("D-76 S6", "trường aws_profile của Project không còn là nguồn", {p["id"]: p["envs"] for p in midnight.profiles()["profile"]} == envs)
@@ -204,7 +204,7 @@ try:
     k = midnight.profiles()
     envs = {p["id"]: p["envs"] for p in k["profile"]}
     check("AC-293", "env của profile lấy từ Setup › Workspaces (env_profile, M-SM5); profile ngoài bảng không thuộc workspace", envs == {"cfm-nonprod": ["SIT", "UAT"], "cfm-preprod": ["PREPROD"]} and k["co_setup"], envs)
-    check("D-76 S1", "Setup đã gán profile hết phiên (cfm-preprod): vẫn liệt kê kèm env để Sign in", any(p["id"] == "cfm-preprod" and p["status"] == "expired" and p["envs"] == ["PREPROD"] for p in k["profile"]), k["profile"])
+    check("D-76 AC-317 S1", "Setup đã gán profile hết phiên (cfm-preprod): vẫn liệt kê kèm env để Sign in", any(p["id"] == "cfm-preprod" and p["status"] == "expired" and p["envs"] == ["PREPROD"] for p in k["profile"]), k["profile"])
     check("D-76 S6", "badge shared: profile mà workspace khác cũng gán ở Setup", {p["id"]: p["shared"] for p in k["profile"]} == {"cfm-nonprod": False, "cfm-preprod": True}, k["profile"])
     check("D-76 S3", "Setup đã gán thì không chạy locate, không báo loi_do", k.get("loi_do") == {} and not k.get("dang_do"), k)
     gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-preprod"})

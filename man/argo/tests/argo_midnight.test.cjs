@@ -217,7 +217,7 @@ test('FR-193 (AC-286) chi tiết dòng: Pods · ReplicaSet, hàng pod (status, r
   $('[data-app="|sit-pay-web"] .ag-exp').click();
 });
 
-test('FR-195, FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST /argo/xoa {ma, xac_nhan}; khung tiến độ Step i of n theo tiến độ thật, Finished, toast', async () => {
+test('FR-195 (AC-288), FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST /argo/xoa {ma, xac_nhan}; khung tiến độ Step i of n theo tiến độ thật, Finished, toast', async () => {
   goi.length = 0; khoa();
   tienDo = [{ xong: false, buoc: [{ ten: 'Delete ReplicaSet', tt: 'xong' }, { ten: 'New ReplicaSet created', tt: 'dang' }, { tt: 'cho' }, { tt: 'cho' }] },
     { xong: true, ket_qua: 'ok', buoc: [{ ten: 'Delete ReplicaSet', tt: 'xong' }, { ten: 'ReplicaSet order-svc-7f9c made again', tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
@@ -245,7 +245,7 @@ test('FR-195, FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST 
   assert.equal($('[data-app="|sit-pay-order-svc"] .ag-prog'), null, 'khung tiến độ mất sau khi xong');
 });
 
-test('FR-194 Reload secrets: ba bước với tên thật, câu một pod chỉ khi một pod; bước của cầu (xoá, Ready từng pod) quy về bước prototype', async () => {
+test('FR-194 (AC-287) Reload secrets: ba bước với tên thật, câu một pod chỉ khi một pod; bước của cầu (xoá, Ready từng pod) quy về bước prototype', async () => {
   bam($('[data-app="|sit-pay-order-svc"] [data-a=secret]'));
   const m = await cho('.backdrop .modal');
   assert.equal(txt(m.querySelector('h2')), 'Reload secrets of sit-pay-order-svc?');
@@ -442,7 +442,7 @@ test('M-A4 Pod logs của pod có restart mà chưa Ready: Previous run bật s�
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
 });
 
-test('FR-192, M-A12 menu ⋯: 8 mục đúng thứ tự (Hard refresh sau Sync…), Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {
+test('FR-192, FR-194 (AC-287), M-A12 menu ⋯: 8 mục đúng thứ tự (Hard refresh sau Sync…), Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {
   bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
   const p = doc.querySelector('.ag-pop'); assert.equal(p.style.width, '230px');
   assert.deepEqual(p.querySelectorAll('button').map((b) => [txt(b), b.disabled]), [['Sync…Synced', true], ['Hard refreshGit & cluster', false], ['Why?health & events', false], ['Ask Claude', false], ['Reload secrets…', true], ['Restart pods…ReplicaSet', false], ['Pod logs', false], ['Open in Argo', false]]); // FR-194: Secret ledger-env làm tay (không ExternalSecret) thì Reload secrets khoá
@@ -466,7 +466,7 @@ test('FR-217 (AC-328) Hard refresh từ menu ⋯: đúng 1 POST /argo/lam-moi {a
   assert.equal(JIG.argo.JOBS.size, 0);
 });
 
-test('FR-192 env không có app: «No Argo apps on PT.», dòng repo không có app (L2); FR-172, FR-199 env PROD chưa có địa chỉ: Not set, chip Not set, nút về Setup › General', async () => {
+test('FR-192 env không có app: «No Argo apps on PT.», dòng repo không có app (L2); FR-172, FR-199 (AC-292) env PROD chưa có địa chỉ: Not set, chip Not set, nút về Setup › General', async () => {
   await moiEnv('PT');
   assert.equal(txt($('[data-list] .empty')), 'No Argo apps on PT.'); assert.equal(txt($('[data-none]')), '1 repo has no app on PT: order-svc.');
   await moiEnv('PROD');
