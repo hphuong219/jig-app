@@ -150,12 +150,12 @@ test('FR-217 (AC-328) hardRefreshMany 4 app: tối đa 3 POST /argo/lam-moi đan
 test('FR-217 (AC-328) hardRefreshMany: app lỗi (403, cần phiên PROD) đếm vào loi, app khác vẫn chạy; can_phien_prod không bật toast lỗi riêng', async () => {
   lai();
   traLoi['/argo/lam-moi'] = (b) => (b.app === 'sit-pay-ledger' ? { loi: 'quyen', cau: 'Your Argo account cannot read this app. Ask your Argo admin for read access.' } : b.app === 'sit-pay-cart' ? { loi: 'x', can_phien_prod: true } : { ok: true, app: b.app });
-  const truoc = doc.querySelectorAll('.toast').length;
+  const truoc = [...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length;
   const r = await JIG.argo.hardRefreshMany(SIT.slice(0, 5).map((a) => ({ ...a, env: 'SIT', p: null })));
   assert.deepEqual([r.ok, r.loi], [3, 2]);
   assert.equal(r.kq[1].loi, 'quyen');
   assert.equal(post('/argo/lam-moi').length, 5);
-  assert.equal(doc.querySelectorAll('.toast').length, truoc, 'lô không tự bật toast từng app (AC-321 làm toast tổng)');
+  assert.equal([...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length, truoc, 'lô không tự bật toast từng app (AC-321 làm toast tổng)');
 });
 
 // ── FR-216 (AC-319): ô chọn mỗi dòng, ô chọn tất cả theo dòng đang hiện, phím x, chọn xuyên Project; đổi env, bộ lọc, Refresh dọn lựa chọn ──
@@ -421,11 +421,11 @@ test('FR-216 (AC-321) Hard refresh trên thanh: POST /argo/lam-moi đúng các a
   bam($('[data-a=refresh]')); await ngat(20);
   assert.equal(dem('hard'), 'Hard refresh 2');
   lai();
-  const truoc = doc.querySelectorAll('.toast').length;
+  const truoc = [...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length;
   bam(nut('hard')); await ngat(30);
   assert.deepEqual(post('/argo/lam-moi').map(([, , b]) => b.app).sort(), ['sit-pay-ledger', 'sit-pay-order']);
   assert.equal(post('/argo/sync').length + post('/argo/sync/mo').length + post('/argo/xoa').length + post('/argo/xoa/mo').length, 0);
-  assert.equal(doc.querySelectorAll('.toast').length, truoc + 1, 'một toast tổng');
+  assert.equal([...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length, truoc + 1, 'một toast tổng');
   assert.match(txt([...doc.querySelectorAll('.toast')].pop()), /Hard refresh of 2 apps finished/);
   JIG.argo.JOBS.delete('|sit-pay-cart');
   lai();
@@ -562,11 +562,11 @@ test('FR-217 (AC-322) cụm PROD: hộp đỏ (danger, callout err) kể cả Sy
   assert.ok(go(m, 'SIT').disabled);
   await huy(m);
   lai();
-  const truoc = doc.querySelectorAll('.toast').length;
+  const truoc = [...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length;
   traLoi['/argo/xoa/mo'] = (b) => (b.app === 'prod-pay-ledger' ? { loi: 'Sign in to PROD first.', can_phien_prod: true } : { ma: 'ke-rs-' + b.app, env: 'PROD', so_pod: 2 });
   bam(nut('rs')); await ngat(20);
   assert.equal(hop(), null, 'không mở hộp');
-  assert.equal(doc.querySelectorAll('.toast').length, truoc, 'toast Sign in to PROD là của phần chung (AC-329)');
+  assert.equal([...doc.querySelectorAll('.toast')].filter((t) => !t.classList.contains('out')).length, truoc, 'toast Sign in to PROD là của phần chung (AC-329)');
   assert.equal(busy(), '');
   assert.equal(ghi(), 0);
   await boChon();
@@ -950,14 +950,14 @@ const xacNhanProd = async (kind, n) => {
   bam(go(m, 'PROD')); await ngat(10);
 };
 
-test('FR-217 (AC-327) falsifier: Restart 3 app PROD, app 2 bị từ chối can_phien_prod → app 1 xong, không POST ghi nào cho app 3, «Not started»; đúng MỘT toast Sign in to PROD; toast tổng đếm not started', async () => {
+test('FR-217 (AC-327, AC-352) falsifier: Restart 3 app PROD, app 2 bị từ chối can_phien_prod → app 1 xong, không POST ghi nào cho app 3, «Not started»; đúng MỘT toast Sign in to PROD; toast tổng đếm not started', async () => {
   await napChung();
   await doiEnv('PROD');
   await chonProd('order', 'ledger', 'cart');
   lai(); cauXoa();
   traLoi['/argo/xoa/mo'] = (b) => ({ ma: `ke-rs-${b.app}`, env: 'PROD', cum: 'prod', app: b.app, viec: 'rs', pods: [], rs: 'x', so_pod: 2 });
   traLoi['/argo/xoa'] = (b, o) => (o.method !== 'POST' ? { loi: 'Not found' } : /ledger/.test(b.ma) ? tuChoi : { ok: true, id: 'job-' + b.ma });
-  const truoc = doc.querySelectorAll('.toast').length;
+  const truoc = new Set(doc.querySelectorAll('.toast')); // AC-352: danh tính phần tử, không chỉ số (toast đóng còn 220 ms với lớp out)
   await xacNhanProd('rs', 3);
   assert.deepEqual(guiXoa().map((b) => b.ma), ['ke-rs-prod-pay-order'], 'app 1 đang chạy');
   XONG['ke-rs-prod-pay-order'] = 'ok'; await ngat(30); await cho5(); await ngat(4);
@@ -967,7 +967,7 @@ test('FR-217 (AC-327) falsifier: Restart 3 app PROD, app 2 bị từ chối can_
   assert.equal(busy(), '');
   assert.match(txt($('[data-app="|prod-pay-cart"]')), /Not started/);
   assert.equal(signIn().length, 1, 'đúng một toast Sign in to PROD (ui/chung.js)');
-  const moi = [...doc.querySelectorAll('.toast')].slice(truoc).map(txt);
+  const moi = [...doc.querySelectorAll('.toast')].filter((t) => !truoc.has(t)).map(txt);
   assert.equal(moi.length, 2, 'chỉ toast Sign in và toast tổng: ' + JSON.stringify(moi));
   assert.match(toastLo(), /^Restart pods of 3 apps on PROD: 1 ok, 1 failed, 0 skipped, 1 not started\./);
   assert.deepEqual(await chiTietLo(), ['prod-pay-order OK', `prod-pay-ledger Failed ${HET}`, 'prod-pay-cart Not started']);
