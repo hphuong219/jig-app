@@ -249,7 +249,7 @@ else:
             check("AC-117", "Host có tmux: nối vào không chờ giây nào", wait(lambda: mark_of(other_pane) == C.HOST_MARK + "tmux" and sessions().get(C.host_tmux_name("h", other_pane), ("",))[0] == "1") and not (sleeps / "da-goi").exists())
             subprocess.run([*outer, "kill-pane", "-t", other_pane], check=True)
             sh(C.script_host_tmux_kill([C.host_tmux_name("h", other_pane)]))
-            subprocess.run([*host, "send-keys", "-t", f"={C.host_tmux_name('h', pane)}:", "printf '\\033]2;user@host: ~\\007'", "Enter"])
+            subprocess.run([*host, "send-keys", "-t", f"={C.host_tmux_name('h', pane)}:", "printf '\\033]2;user@host: ~\\007'; sleep 8", "Enter"])  # chương trình còn chạy: shell có tự đặt tiêu đề (oh-my-zsh) cũng chỉ đặt lại sau khi nó xong
             changed = wait(lambda: subprocess.run([*host, "display-message", "-p", "-t", f"={C.host_tmux_name('h', pane)}:", "#{pane_title}"], capture_output=True, text=True).stdout.strip() == "user@host: ~")
             check("AC-117", "chương trình trong tmux trên Host đổi tiêu đề thì mốc vẫn giữ", changed and mark_of(pane) == C.HOST_MARK + "tmux")
             subprocess.run([*outer, "set", "-p", "-t", pane, "@jig_host", C.HOST_MARK + "shell"])
