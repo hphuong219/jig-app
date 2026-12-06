@@ -60,8 +60,8 @@ with du_an.scope("pay"):
     CJ.runner.memory.clear()
     bang.rows("SIT")
     again = [c[1] for c in srv.calls[n0:]]
-    check("SM-M3", "lượt đọc sau: một lời gọi bảng mỗi thư mục env, wfapi chỉ cho build đang chạy, không đọc lại log",
-          all(sum(1 for x in again if x.endswith(f"/job/pay/job/{e}/api/json")) == 1 for e in ("SIT", "PT", "UAT")) and len([x for x in again if x.endswith("/api/json") and "/job/pay/job/" in x and x.count("/job/") == 3]) == 3 and [x for x in again if "wfapi" in x] == ["/job/AEH/job/pay/job/SIT/job/ledger/18/wfapi/describe"]
+    check("SM-M3", "lượt đọc sau: một lời gọi bảng cho đúng thư mục env đang xem (không đọc PT, UAT), wfapi chỉ cho build đang chạy, không đọc lại log",
+          [x for x in again if x.endswith("/api/json") and "/job/pay/job/" in x and x.count("/job/") == 3] == ["/job/AEH/job/pay/job/SIT/api/json"] and [x for x in again if "wfapi" in x] == ["/job/AEH/job/pay/job/SIT/job/ledger/18/wfapi/describe"]
           and not [x for x in again if "consoleText" in x], again)
     check("FR-180", "đệm bảng 8 giây (PRD §7, trước là 30)", CJ.TABLE_TTL == 8)
 

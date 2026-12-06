@@ -659,7 +659,7 @@ def ac88():
     """Không đọc được thì nói không đọc được: thẻ chờ duyệt không về 0, có nguồn lỗi và lần đọc được gần nhất; Argo tách env chưa đọc, ô khớp nhiều app theo tên và tag không rõ."""
     root = D.run
     reply = [(0, "[]")]
-    D.run = lambda *a, limit=0: reply[0]
+    D.run = lambda *a, limit=0, **_: reply[0]
     D.memory.clear()
     try:
         assert D.pending(True)["build"] == [], "đọc được và không có gì"
@@ -725,7 +725,7 @@ def ac89():
     items = [{"url": u, "so": 7, "ai": "b", "image_tag": "a", "rc_tag": "v1", "hoi": "?", "id": "A", "so_input": 1, "co_tham_so": False}]
     send, reply = [], {}
 
-    def fake(*a, limit=0):
+    def fake(*a, limit=0, **_):
         if a[0] in ("answer", "mr-duyet", "tao-tag"):
             send.append(a[0])
         return reply.get(a[0], (0, ""))
@@ -791,7 +791,7 @@ def ac90():
     u = D.du_an.url_job(base, "UAT", "notification") + "7/"
     items = [{"url": u, "so": 7, "ai": "b", "image_tag": "a", "rc_tag": "v1.0.0-rc-1", "hoi": "?", "id": "A", "so_input": 1, "co_tham_so": False}]
     reply = {"cho-duyet": (0, json.dumps(items)), "gate": (0, "✅ notification  ref=v1  sha=b  →  RC_TAG=v1  |  SIT: OK\n"), "answer": (0, "HTTP 302")}
-    D.run = lambda *a, limit=0: reply.get(a[0], (0, ""))
+    D.run = lambda *a, limit=0, **_: reply.get(a[0], (0, ""))
     try:
         D.memory.clear()
         assert D.approved(u, "A", "proceed", "ok") == {"ok": True}

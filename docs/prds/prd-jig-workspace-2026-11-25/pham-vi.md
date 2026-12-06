@@ -107,6 +107,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `connections.state`, `connections.checked_at`, `connections.lock` | cả Mac | trạng thái kết nối | quét mã |
 | `prod_session._lock`, `prod_session._session`, `prod_session._secret`, `prod_session._flags`, `prod_session._job`, `prod_session._child` | cả Mac | phiên PROD của máy | `tests/prod_session.py` |
 | `codes.APP_KEY` (FR-215: trước là `setup.APP_KEY`) | cả Mac | khoá của app | `tests/cai_dat.py` |
+| `jenkins_cfm.PAUSE` (tiến trình con) | cả Mac | bật ở lệnh đọc nền (`bang`, `toi`, `cho-duyet`, `cho-toi`, Waiting) lúc khởi động: cụm Jenkins vừa từ chối token (401, 403) thì không gọi lại trong 15 phút; trạng thái ở `jenkins-tam-ngung.json` theo địa chỉ cụm, không thuộc Project | `man/jenkins/tests/jenkins_prod_tu_choi.py` |
 | `codes.request` (FR-171, Midnight) | một yêu cầu (threading.local của luồng đang phục vụ) | đường đang chạy có cần mã không, server đã kiểm mã chưa; xoá ở cuối yêu cầu (`codes.route_end`) | `tests/xac_nhan.py` |
 | `goi_api.kc_card`, `goi_api.run_vars`, `goi_api.lock` | Project | khoá `(mã, env)` sẵn có; mã lấy từ phạm vi | 1 000 yêu cầu |
 | `cai_dat.env_lock`, `cai_dat.settings_lock`, `cai_dat.aws_lock`, `cai_dat.install_report`, `cai_dat.aws_report`, `cai_dat.aws_children`, `cai_dat.migration_report`, `cai_dat.last_items`, `to_chuc._lock`, `do_may._lock`, `do_may._shell_path`, `do_may._clt` | cả Mac | công cụ, AWS, địa chỉ của máy | quét mã |
