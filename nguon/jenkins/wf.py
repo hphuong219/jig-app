@@ -22,7 +22,7 @@ import cai_dat
 from cau import config, owner, runner
 
 WF = str(Path(__file__).resolve().parent / "wf_cfm.py")
-WRITES = {"replay-chay"}
+WRITES = {"replay-chay", "restart-chay"}
 KEEP = 600  # build đã xong giữ trong đệm (mỗi Project)
 _lock = threading.Lock()
 _done: dict[str, dict] = {}  # khoá Project|url → chi tiết build đã xong
@@ -130,6 +130,28 @@ def replay_run(url: str, script: str) -> dict:
     if isinstance(d, dict) and rc == 0:
         return d
     return runner.classify(rc, text, write=True)
+
+
+def restart_view(url: str) -> dict:
+    """Stage Jenkins cho Restart from Stage (chỉ đọc). {"stages", "tiep", "moi_nhat", "so", "dang"} hay {"loi"}."""
+    rc, text = run("restart-xem", url, limit=60)
+    d = _json_tail(rc, text)
+    return d if isinstance(d, dict) else runner.classify(rc, text)
+
+
+def restart_run(url: str, stage: str) -> dict:
+    """GHI: Restart from Stage (POST {build}/restart/restart). {"http", "truoc"} hay {"loi", "kieu"} (quá giờ là Không rõ kết quả)."""
+    rc, text = run("restart-chay", url, stage, limit=90)
+    d = _json_tail(rc, text)
+    if isinstance(d, dict) and rc == 0:
+        return d
+    return runner.classify(rc, text, write=True)
+
+
+def find_restart(url: str, start: int) -> dict:
+    rc, text = run("tim-restart", url, str(int(start or 0)), limit=30)
+    d = _json_tail(rc, text)
+    return d if isinstance(d, dict) else runner.classify(rc, text)
 
 
 def find_replay(url: str, start: int) -> dict:

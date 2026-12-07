@@ -10,11 +10,12 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import to_chuc  # noqa: E402
-from jig_cfg import SKILLS  # noqa: E402
+from jig_cfg import ROOT, SKILLS  # noqa: E402
 
 to_chuc.export_env()  # skill đọc GITLAB_URL, JENKINS_NONPROD_URL từ biến trước devops.env: dùng đúng địa chỉ Setup đang hiện (FR-84)
 
@@ -25,7 +26,9 @@ from du_an import ENV_ORDER, SERVICES  # noqa: E402
 
 def findjobs(jk, folder, repos):
     """Chỉ job của project đang chọn, theo mẫu URL đã lưu. Mẫu có {env} nên env nguồn của gate (vd DEV) cũng ra đúng job.
-    Repo ngoài project không có job: không quét theo tên rồi lấy cái đầu tiên."""
+    Repo ngoài project không có job: không quét theo tên rồi lấy cái đầu tiên. Skill gọi thư mục PROD là PRODUCTION (PROD_FOLDER),
+    còn mẫu URL của Project dùng tên env của Jig: PRODUCTION là env PROD."""
+    folder = "PROD" if str(folder).upper() == "PRODUCTION" else folder
     return [(r, P.url_job(jk.url, folder, r)) for r in repos if folder in P.KNOWN_ENVS and r in SERVICES]
 
 
@@ -39,6 +42,7 @@ def glproj(gl, repo):
 
 J.findjobs = findjobs
 J.glproj = glproj
+J.GATE_QUA_PROD = getattr(J, "GATE_QUA", ("SUCCESS", "UNSTABLE"))  # gate PROD nhận build UNSTABLE trên PREPROD như các env khác (skill mặc định chỉ SUCCESS)
 _SKILL_JENKINS = getattr(J, "Jenkins", None)  # pin() thay J.Jenkins cho J.main(); jenkins_of luôn dựng client từ hàm gốc của skill
 
 
@@ -59,6 +63,36 @@ def prod_apart() -> str:
     """Địa chỉ Jenkins PROD khi khác địa chỉ nonprod, rỗng khi tổ chức dùng chung một Jenkins."""
     prod = to_chuc.cluster_url("jenkins", "prod").rstrip("/")
     return prod if prod != to_chuc.url("jenkins").rstrip("/") else ""
+
+
+PAUSE_S = 900  # Jenkins từ chối token (401, 403): lệnh đọc nền không gọi lại cụm đó trong 15 phút
+PAUSE = False  # bật ở lệnh đọc nền (bang, toi, cho-duyet, cho-toi, Waiting); lệnh ghi và Setup luôn gọi Jenkins
+PAUSE_FILE = ROOT / "jenkins-tam-ngung.json"  # {địa chỉ cụm: {"den": epoch, "ma": 401|403}}, dùng chung giữa các tiến trình con
+
+
+def paused() -> dict:
+    try:
+        d = json.loads(PAUSE_FILE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def set_pause(base: str, code: int) -> None:
+    """code 401/403: tạm ngừng cụm; 0: đọc được, bỏ tạm ngừng (gọi thành công ở bất kỳ lệnh nào, kể cả Check của Setup)."""
+    d = paused()
+    if code:
+        d[base] = {"den": time.time() + PAUSE_S, "ma": code}
+    elif base in d:
+        del d[base]
+    else:
+        return
+    try:
+        t = PAUSE_FILE.with_suffix(f".{os.getpid()}.tmp")
+        t.write_text(json.dumps(d), encoding="utf-8")
+        t.replace(PAUSE_FILE)
+    except OSError:
+        pass
 
 
 class Guarded:
@@ -82,7 +116,19 @@ class Guarded:
             for x in (*a, *k.values()):
                 if isinstance(x, str) and re.match(r"https?://", x, re.I) and self.wrong(x):
                     raise WrongCluster(x.split("?")[0][:200])
-            return v(*a, **k)
+            if name != "get":
+                return v(*a, **k)
+            hold = PAUSE and not os.environ.get("JIG_KIEM_LAI") and paused().get(self._base)
+            if hold and hold.get("den", 0) > time.time():
+                raise J.HttpError(hold.get("ma") or 403, self._base, "paused")  # cùng câu lỗi như lần bị từ chối, không gửi gì
+            try:
+                got = v(*a, **k)
+            except J.HttpError as e:
+                if PAUSE and e.code in (401, 403):
+                    set_pause(self._base, e.code)
+                raise
+            set_pause(self._base, 0)
+            return got
         return call
 
 
@@ -117,6 +163,9 @@ ENV_FIRST = {"gate", "trigger", "state", "watch"}  # lệnh của skill nhận e
 def cluster_of_args(argv: list[str]) -> str:
     """Cụm của một lệnh skill (J.main): env ở tham số đầu, hay URL build trong tham số. Hai cụm trong một lệnh thì dừng."""
     cmd, rest = (argv[1:2] or [""])[0], argv[2:]
+    if cmd == "gate" and rest:  # gate chỉ đọc build của env nguồn (GATE_SRC của skill): PROD đọc PREPROD ở cụm PREPROD dùng, không ở Jenkins PROD
+        env = str(rest[0]).upper().replace("PRODUCTION", "PROD")
+        return to_chuc.cluster(getattr(J, "GATE_SRC", {}).get(env, env))
     if cmd in ENV_FIRST and rest:
         return to_chuc.cluster(rest[0])
     found = {cluster_of_url(a) for a in rest if re.match(r"https?://", a, re.I)}
@@ -162,13 +211,15 @@ def me() -> None:
     print(json.dumps(out))
 
 
-def table() -> None:
-    """Build mới nhất của mọi repo ở mọi env: mỗi thư mục cha một lượt gọi API."""
+def table(only: str = "") -> None:
+    """Build mới nhất của mọi repo ở mọi env (hay chỉ env `only`): mỗi thư mục cha một lượt gọi API."""
     clients, found = {}, {}
     # FR-160, AC-246: thời gian chạy, thời gian ước, người trigger đọc trong cùng lời gọi, không thêm lời gọi Jenkins
     tree = ("jobs[name,lastBuild[number,result,building,timestamp,duration,estimatedDuration,displayName,url,"
             "actions[parameters[name,value],causes[_class,userId,userName]]]]")
     for f in ENV_ORDER:
+        if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
+            continue
         which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
         if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
             continue
@@ -725,6 +776,8 @@ READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "buil
 
 
 def main_entry() -> None:
+    global PAUSE
+    PAUSE = sys.argv[1:2] in (["bang"], ["toi"], ["cho-duyet"], ["cho-toi"])
     if sys.argv[1:2] == ["kiem"]:
         check(sys.argv[2])
         sys.exit(0)
@@ -754,7 +807,7 @@ def main_entry() -> None:
         print("" if d.get("building") else d.get("result") or "")
         sys.exit(0)
     if sys.argv[1:2] == ["bang"]:
-        table()
+        table((sys.argv[2:3] or [""])[0])
         sys.exit(0)
     if sys.argv[1:2] == ["toi"]:
         me()

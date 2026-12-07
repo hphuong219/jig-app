@@ -176,6 +176,7 @@ def handled(urls: list) -> dict:
 def main() -> None:
     cmd = sys.argv[1:2]
     if cmd == ["doc"]:
+        K.PAUSE = True  # Waiting đọc nền: cụm vừa từ chối token thì tạm ngừng như màn Jenkins
         which = (sys.argv[2:3] or ["all"])[0]
         if which not in ("all", "jenkins", "gitlab"):
             sys.exit("JIG_LOI tu_choi 400")

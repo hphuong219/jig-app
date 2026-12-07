@@ -116,7 +116,7 @@ def iso(giay_truoc: float, le: bool = False) -> str:
 
 def app(ten, health="Degraded", msg="", **st):
     APP[ten] = {"metadata": {"name": ten}, "spec": {"project": "p", "source": {"targetRevision": "main", "path": "k8s"}},
-                "status": {"sync": {"status": "Synced", "revision": R}, "health": {"status": health, "message": msg}, "summary": {"images": ["r/order-svc:rc-1.2.0"]},
+                "status": {"sync": {"status": "Synced", "revision": R}, "health": {"status": health, "message": msg}, "summary": {"images": ["r/order-svc:rc-1.2.0@sha256:f337d6ec271d56b8a30ea740f78adc44e5d875d3b34e6571ee94505d55147738"]},
                            "operationState": {"phase": "Failed", "message": "one or more objects failed to apply, token=abc123secret", "startedAt": iso(600), "finishedAt": iso(590),
                                               "operation": {"initiatedBy": {"username": "lan"}},
                                               "syncResult": {"revision": R, "resources": [{"kind": "Job", "name": "migrate", "status": "SyncFailed", "message": "DB_PASSWORD=s3cr3t-value failed"}]}}, **st}}
@@ -150,10 +150,11 @@ try:
     GOI.clear()
     k = argo.argo_list(True)
     ds = [g for g in GOI if g.split("?")[0] == "/api/v1/applications"]
-    check("FR-163", "/argo/app: đúng một lời gọi Argo cho mọi env, fields có health.message và sync.revision(s)", len(GOI) == 1 and len(ds) == 1
-          and all(f in ds[0] for f in ("items.status.health.message", "items.status.sync.revision", "items.status.sync.revisions")), GOI)
+    check("FR-163", "/argo/app: đúng một lời gọi Argo cho mọi env, đọc đủ (không lọc fields: Argo CD 3.4 lọc sai, mất health, image, revision)",
+          len(GOI) == 1 and ds == ["/api/v1/applications"], GOI)
     a = (k.get("bang") or {}).get("order-svc", {}).get("SIT", [{}])[0]
-    check("FR-163", "/argo/app: hàng giữ khoá cũ và có thêm chu, ban", set(a) >= {"ten", "sync", "health", "luc", "tag", "chu", "ban"} and a["ban"] == R and a["tag"] == "rc-1.2.0", a)
+    check("FR-163", "/argo/app: hàng giữ khoá cũ và có thêm chu, ban; image có digest (repo:tag@sha256:…) ra tag, không ra digest",
+          set(a) >= {"ten", "sync", "health", "luc", "tag", "chu", "ban"} and a["ban"] == R and a["tag"] == "rc-1.2.0", a)
     check("AC-252", "/argo/app: câu health đã che, tối đa 300 ký tự, không lọt mẩu token cắt dở", len(a.get("chu", "")) <= 300 and "pw-in-health" not in a["chu"] and "glpat" not in a["chu"]
           and a["chu"].startswith("Deployment exceeded its progress deadline; password=[hidden by Jig]"), a.get("chu"))
     u = k["bang"]["order-svc"]["UAT"][0]

@@ -297,7 +297,7 @@ FIND_WAIT = 15  # D-03, D-33: giây chờ hàng đợi Jenkins cấp số build 
 
 
 def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
-    """Kiểm từng build và dựng mainScript đã sửa. kind: replay (bỏ Security Scans hay SonarQube) hay helm (bỏ mọi stage trước Helm Deploy)."""
+    """Kiểm từng build. kind: replay (dựng mainScript đã sửa, bỏ Security Scans hay SonarQube) hay helm (Restart from Stage ở stage deploy hỏng)."""
     from man.jenkins.cau import bang
     from nguon.jenkins import replay as R
     from nguon.jenkins import wf
@@ -337,6 +337,17 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
             off = [n for n in names[:at] if n and not bang.SYNTH.search(n)]
             if not off:
                 return {"loi": f"{repo} #{d.get('so')}: no stage before {failed} to reuse. Rebuild it instead."}
+            v = wf.restart_view(u)  # cách của nút Restart from Stage: Jenkins dùng lại tham số và script của build gốc
+            if v.get("loi"):
+                return {"loi": f"{repo}: {v['loi']}"}
+            if v.get("dang"):
+                return {"loi": f"{repo} #{d.get('so')} is still running. Restart only reruns a finished build."}
+            if failed not in (v.get("stages") or []):
+                return {"loi": f"{repo} #{d.get('so')}: Jenkins does not offer Restart from stage «{failed}» for this build. Nothing was sent."}
+            newest = v.get("moi_nhat") or 0
+            items.append({"url": u, "repo": repo, "so": d.get("so"), "tag": "", "bo": off, "web": bang.group(repo) == "web", "diff": [], "tiep": v.get("tiep"),
+                          "moi_hon": newest if newest and d.get("so") and newest > d["so"] else None, "nap_them": 0, "stage": failed})
+            continue
         v = wf.replay_view(u)
         if v.get("loi"):
             return {"loi": f"{repo}: {v['loi']}"}
@@ -369,7 +380,8 @@ def replay_plan(urls: list[str], kind: str = "replay") -> dict:
 
 
 def replay_begin(code: str, kind: str) -> dict:
-    """Bước 2: gửi đúng mainScript đã duyệt (so băm), mỗi build một POST {build}/replay/run; tìm build mới mang cause «Replayed #n».
+    """Bước 2: Replay gửi đúng mainScript đã duyệt (so băm), mỗi build một POST {build}/replay/run, build mới mang cause «Replayed #n»;
+    Retrigger Helm gửi POST {build}/restart/restart stageName=<stage hỏng>, build mới mang cause «Restarted from build #n, stage …».
     Mã, tên env (PREPROD, PROD), phiên PROD đã kiểm ở server theo env của kế hoạch. Activity ghi một dòng mỗi build."""
     from nguon.jenkins import replay as R
     from nguon.jenkins import wf
@@ -382,10 +394,10 @@ def replay_begin(code: str, kind: str) -> dict:
         return {"loi": "Plan expired or already used. Build the plan again."}
     out = []
     for m in plan["muc"]:
-        if R.digest(m["script"]) != m["bam"]:
+        if kind == "replay" and R.digest(m["script"]) != m["bam"]:
             out.append({"repo": m["repo"], "so": m["so"], "loi": "The approved script changed. Nothing was sent."})
             continue
-        r = wf.replay_run(m["url"], m["script"])
+        r = wf.restart_run(m["url"], m["stage"]) if kind == "helm" else wf.replay_run(m["url"], m["script"])
         note = (f"Retrigger Helm of #{m['so']} · Approval of #{m['so']} is reused" if kind == "helm" else f"Replay of #{m['so']} · {', '.join(m['bo'])} disabled")
         if r.get("loi"):
             activity.log_action("trigger", "khong_ro" if r.get("kieu") == "khong_ro" else "loi", env=plan["env"], repo=m["repo"], doi_tuong=m["url"], ref=f"#{m['so']}", ghi_chu=note)
@@ -393,7 +405,7 @@ def replay_begin(code: str, kind: str) -> dict:
             continue
         found = {}
         for _ in range(FIND_WAIT):  # Replay vào hàng đợi rồi mới có số: chờ tối đa FIND_WAIT giây (D-03, D-33: toast có #n)
-            found = wf.find_replay(m["url"], r.get("truoc") or 0)
+            found = (wf.find_restart if kind == "helm" else wf.find_replay)(m["url"], r.get("truoc") or 0)
             if found.get("build") or found.get("loi"):
                 break
             time.sleep(1)

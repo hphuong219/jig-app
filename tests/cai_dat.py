@@ -437,7 +437,10 @@ def req(m, env, path, body=None):
     open({str(trace)!r}, "a").write(m + " " + path + " " + os.environ["ARGO_NONPROD_TOKEN"][:3] + chr(10))
     if os.environ.get("ARGO_THU"): sys.exit(int(os.environ["ARGO_THU"]))
     a = lambda t, h: {{"metadata": {{"name": t}}, "status": {{"sync": {{"status": "Synced"}}, "health": {{"status": h}}, "summary": {{"images": ["r/khac:1", "r/notification:v2"]}}}}}}
-    return 200, {{"items": [a("sit-classforme-notification", "Healthy"), a("sit-khac-notification", "Degraded"), a("pt-chi-khac-conversation", "Healthy")]}}
+    items = [a("sit-classforme-notification", "Healthy"), a("sit-khac-notification", "Degraded"), a("pt-chi-khac-conversation", "Healthy")]
+    if "fields=" in path:  # như Argo CD 3.4: lọc fields làm rơi summary.images, health
+        items = [{{"metadata": i["metadata"], "status": {{"sync": i["status"]["sync"]}}}} for i in items]
+    return 200, {{"items": items}}
 """)
     (T / "goc4").mkdir()
     (T / "goc4/.skills").symlink_to(T / "sk4")
@@ -468,7 +471,7 @@ def req(m, env, path, body=None):
     return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False}]  # FR-192: thêm người sync, namespace, đang chạy and b["notification"]["PT"] == []
             and [a["ten"] for a in b["conversation"]["PT"]] == ["pt-chi-khac-conversation"] and k["trung"] == {} and k["khong_doc"] == []
             and set(b) == set(D.SERVICES) and set(b["notification"]) == set(D.ENV_ORDER)
-            and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x.startswith("GET /api/v1/applications?fields=") and x.endswith(" bi.") for x in line)
+            and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x == "GET /api/v1/applications bi." for x in line)
             and "bi." not in json.dumps(k) and k["url"].startswith("http"))
 
 
@@ -659,7 +662,7 @@ def ac88():
     """Không đọc được thì nói không đọc được: thẻ chờ duyệt không về 0, có nguồn lỗi và lần đọc được gần nhất; Argo tách env chưa đọc, ô khớp nhiều app theo tên và tag không rõ."""
     root = D.run
     reply = [(0, "[]")]
-    D.run = lambda *a, limit=0: reply[0]
+    D.run = lambda *a, limit=0, **_: reply[0]
     D.memory.clear()
     try:
         assert D.pending(True)["build"] == [], "đọc được và không có gì"
@@ -725,7 +728,7 @@ def ac89():
     items = [{"url": u, "so": 7, "ai": "b", "image_tag": "a", "rc_tag": "v1", "hoi": "?", "id": "A", "so_input": 1, "co_tham_so": False}]
     send, reply = [], {}
 
-    def fake(*a, limit=0):
+    def fake(*a, limit=0, **_):
         if a[0] in ("answer", "mr-duyet", "tao-tag"):
             send.append(a[0])
         return reply.get(a[0], (0, ""))
@@ -791,7 +794,7 @@ def ac90():
     u = D.du_an.url_job(base, "UAT", "notification") + "7/"
     items = [{"url": u, "so": 7, "ai": "b", "image_tag": "a", "rc_tag": "v1.0.0-rc-1", "hoi": "?", "id": "A", "so_input": 1, "co_tham_so": False}]
     reply = {"cho-duyet": (0, json.dumps(items)), "gate": (0, "✅ notification  ref=v1  sha=b  →  RC_TAG=v1  |  SIT: OK\n"), "answer": (0, "HTTP 302")}
-    D.run = lambda *a, limit=0: reply.get(a[0], (0, ""))
+    D.run = lambda *a, limit=0, **_: reply.get(a[0], (0, ""))
     try:
         D.memory.clear()
         assert D.approved(u, "A", "proceed", "ok") == {"ok": True}
@@ -1102,7 +1105,7 @@ def ac106():
 
 
 def ac107():
-    """Gate Jenkins: build SUCCESS hoặc UNSTABLE ở env nguồn thì trigger được env sau (PROD vẫn chỉ SUCCESS, do skill quyết); cảnh báo rc-tag và chữ hướng dẫn khớp."""
+    """Gate Jenkins: build SUCCESS hoặc UNSTABLE ở env nguồn thì trigger được env sau (cả PROD: Jig nhận UNSTABLE trên PREPROD, jenkins_cfm ghi đè GATE_QUA_PROD của skill); cảnh báo rc-tag và chữ hướng dẫn khớp."""
     r = sorted(D.SERVICES)[0]
     table, run = D.status_table, D.run
     ask = lambda res: (setattr(D, "status_table", lambda *a: {"bang": {r: {D.ENV_ORDER[0]: {"sha": "abc1234", "kq": res}}}}),

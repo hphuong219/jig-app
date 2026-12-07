@@ -91,9 +91,6 @@ def run(params_of: list[str]) -> None:
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
 
 
-FIELDS = ",".join("items." + t for t in ("metadata.name", "status.sync.status", "status.sync.revision", "status.sync.revisions", "status.health.status", "status.health.message",
-                                          "status.operationState.finishedAt", "status.operationState.phase", "status.operationState.operation.initiatedBy", "status.summary.images",
-                                          "spec.destination.namespace", "operation"))
 TEXT_RAW = 4000  # câu của Argo chưa che: cầu che (cau/ssh/ask.py) rồi mới cắt cho trang, nên ở đây chỉ chặn chuỗi quá dài
 
 
@@ -105,7 +102,7 @@ def one_app(A, i: dict, repo: str) -> dict:
     op = st.get("operationState") or {}
     by = (op.get("operation") or {}).get("initiatedBy") or {}
     return {"ten": i["metadata"]["name"], "sync": sync.get("status") or "", "health": health.get("status") or "",
-            "luc": op.get("finishedAt") or "", "tag": (A.extract_image_tag(image) or "") if image else "",
+            "luc": op.get("finishedAt") or "", "tag": (A.extract_image_tag(image.split("@", 1)[0]) or "") if image else "",  # repo:v1.0.2@sha256:… → v1.0.2, không lấy digest
             "chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),  # FR-163, FR-164: câu health (cầu che), revision của manifest
             "ai": str(by.get("username") or ("automated" if by.get("automated") else ""))[:80],  # FR-192: Last sync «by …»
             "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating")}
@@ -164,7 +161,7 @@ def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
         import argo as A
         A.instance_for_env = lambda e, _w=which: _w
         has = [e for e in envs if e.lower() in (*A.NONPROD_ENVS, "prod")]
-        d = A.req("GET", has[0], "/api/v1/applications?fields=" + FIELDS)[1] if has else {}
+        d = A.req("GET", has[0], "/api/v1/applications")[1] if has else {}  # đọc đủ: Argo CD 3.4 lọc `fields` sai (mất summary.images, health, revision)
         items = {i["metadata"]["name"]: i for i in (d or {}).get("items") or []}
         table, duplicate = {}, {}
         for r in repos:
@@ -226,7 +223,7 @@ def app_table(tag: str, env: str, repos: list[str]) -> None:
     try:
         with contextlib.redirect_stderr(err):
             A = client(env)
-            d = A.req("GET", env, "/api/v1/applications?fields=" + FIELDS)[1] or {}
+            d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
             items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
             rows, duplicate, none = [], {}, []
             for r in repos:

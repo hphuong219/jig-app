@@ -18,12 +18,12 @@ from cau import config, owner, runner
 SCRIPT = Path(__file__).resolve().with_name("waiting_read.py")
 
 
-def run(*params: str, limit: int = 120, project: str = "") -> tuple[int, str]:
+def run(*params: str, limit: int = 120, project: str = "", new: bool = False) -> tuple[int, str]:
     if not (config.SKILLS / "jenkins/scripts/jenkins.py").is_file():
         return 127, config.MISSING_SKILL
     try:
         r = subprocess.run([sys.executable, str(SCRIPT), *params], capture_output=True, text=True, timeout=limit, cwd=str(config.ROOT),
-                           env=owner.child_env(project))
+                           env=owner.child_env(project, **({"JIG_KIEM_LAI": "1"} if new else {})))
     except subprocess.TimeoutExpired:
         return 124, f"Not finished after {limit} s: {' '.join(params[:2])}\n"
     return r.returncode, cai_dat.trim_guide(r.stdout + r.stderr, "Jenkins or GitLab token is missing or rejected. Open Setup.")
@@ -37,9 +37,9 @@ def last_json(out: str) -> dict | None:
     return k if isinstance(k, dict) else None
 
 
-def read(project: str, which: str = "all") -> dict:
+def read(project: str, which: str = "all", new: bool = False) -> dict:
     """Một Project: build chờ duyệt (mọi env có Approval, cả cụm PROD), MR cần tôi và MR tôi đã duyệt. Lệnh hỏng thì mọi nguồn xin đọc đều lỗi."""
-    rc, out = run("doc", which, project=project)
+    rc, out = run("doc", which, project=project, new=new)
     k = last_json(out)
     if k is None or k.get("du_an") != project:
         err = runner.classify(rc or 1, out)

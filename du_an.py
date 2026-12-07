@@ -80,12 +80,13 @@ class State:
     """Ảnh một Project: dùng suốt một phạm vi, không sửa tại chỗ. pinned: phạm vi nêu đích danh Project (header, luồng nền);
     không pinned là yêu cầu chưa có header, lấy Project đang dùng lúc bắt đầu."""
 
-    __slots__ = ("p", "code", "version", "switch", "pinned", "services", "env_order", "sm_env", "env_jenkins", "auto_approve")
+    __slots__ = ("p", "code", "version", "switch", "pinned", "services", "used", "env_order", "sm_env", "env_jenkins", "auto_approve")
 
     def __init__(self, p: dict, pinned: bool):
         self.p, self.code, self.pinned = p, p["ma"], pinned
         self.version, self.switch = _versions.get(self.code, 0), _switches
         self.services = {r: m["nhom"] for r, m in p["repos"].items()}
+        self.used = {r: m["nhom"] for r, m in p["repos"].items() if not m.get("tat")}  # Setup › Workspaces bỏ tick «Used»: repo vẫn thuộc Project, Secrets không đọc
         self.env_order = list(p["envs"])
         self.sm_env = [e.lower() for e in p["envs"] if e != "PROD"] + ["prod"]
         self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": p["envs"][-1]}  # Project chưa khai PROD thì lấy theo env cao nhất
@@ -194,6 +195,7 @@ def _default(self, o):
 json.JSONEncoder.default = _default
 
 SERVICES: Mapping = _LiveMap("services")
+USED: Mapping = _LiveMap("used")  # repo đang dùng (chưa bị tắt ở Setup › Workspaces); Secrets đọc theo danh sách này
 ENV_ORDER: Sequence = _LiveSeq("env_order")
 SM_ENV: Sequence = _LiveSeq("sm_env")
 ENV_JENKINS: Mapping = _LiveMap("env_jenkins")
@@ -287,6 +289,29 @@ def all_items() -> list:
 
 def find(ma: str) -> dict | None:
     return next((p for p in all_items() if p["ma"] == ma), None)
+
+
+def secret_repos():
+    """Repo dùng để lọc secret ở tab Secrets: repo đang dùng; None với Project có sẵn (ClassForMe đặt tên secret theo khuôn riêng, không lọc)."""
+    return None if current().get("co_san") else USED
+
+
+def set_unused(ma: str, off: list) -> bool:
+    """Repo bỏ tick «Used» ở Setup › Workspaces: cờ tat trên repo, repo vẫn thuộc Project (Jenkins, Argo, Git như cũ; Secrets bỏ qua).
+    Project có sẵn (ClassForMe) không đổi; phải còn ít nhất một repo đang dùng."""
+    with guard:
+        p = find(ma)
+        off_set = {str(r) for r in off} & set((p or {}).get("repos") or {})
+        if not p or p.get("co_san") or len(off_set) >= len(p["repos"]):
+            return False
+        d = read()
+        d["ds"] = [{**x, "repos": {r: ({**m, "tat": True} if r in off_set else {k: v for k, v in m.items() if k != "tat"}) for r, m in x["repos"].items()}}
+                   if x["ma"] == ma else x for x in d["ds"]]
+        write(d)
+        touch(ma)
+        if _base.code == ma:
+            apply(find(ma))
+    return True
 
 
 def set_prod(ma: str, on: bool) -> bool:

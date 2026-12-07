@@ -1,7 +1,8 @@
 """Jenkins giả trên loopback cho test của màn Jenkins Midnight (FR-180 đến FR-185): job, build, wfapi/describe, consoleText, progressiveText,
-Replay (GET {build}/replay/ có textarea _.mainScript, POST {build}/replay/run cần crumb), crumbIssuer, /me. Ghi lại mọi yêu cầu (phương thức, đường, xác thực).
+Replay (GET {build}/replay/ có textarea _.mainScript, POST {build}/replay/run cần crumb), Restart from Stage (GET {build}/restart/ có select stageName,
+POST {build}/restart/restart cần crumb), crumbIssuer, /me. Ghi lại mọi yêu cầu (phương thức, đường, xác thực).
 
-Dùng: srv = Gia(); srv.start() → srv.url; srv.calls; srv.scripts (mainScript Replay đã nhận); srv.stop(). Dữ liệu mặc định ở JOBS (sửa được trước khi start).
+Dùng: srv = Gia(); srv.start() → srv.url; srv.calls; srv.scripts (mainScript Replay đã nhận); srv.restarts (Restart from Stage đã nhận); srv.stop(). Dữ liệu mặc định ở JOBS (sửa được trước khi start).
 Không mạng ngoài 127.0.0.1."""
 
 from __future__ import annotations
@@ -96,6 +97,7 @@ class Gia:
         self.jobs = jobs or default_jobs()
         self.calls: list[tuple[str, str, bool]] = []
         self.scripts: list[tuple[str, str]] = []
+        self.restarts: list[tuple[str, str]] = []  # Restart from Stage đã nhận: ("env/repo#n", stageName)
         self.lock = threading.RLock()
         self.httpd = None
         self.url = ""
@@ -186,6 +188,11 @@ class Gia:
                     text = ("\n".join(b["log"]) + "\n").encode()
                     s = int(q.get("start") or 0)
                     return self.send(200, text[s:], "text/plain", {"X-Text-Size": str(len(text)), **({"X-More-Data": "true"} if b["building"] else {})})
+                if sub[:1] == ["restart"] and len(sub) <= 2:  # Restart from Stage: build đã xong, stage cấp cao trừ stage Jenkins tự thêm
+                    if b["building"] or b.get("no_restart"):
+                        return self.send(404, {})
+                    opts = "".join(f'<option value="{html.escape(x["name"])}">{html.escape(x["name"])}</option>' for x in b["stages"] if not x["name"].startswith("Declarative:"))
+                    return self.send(200, f'<html><body><form><select name="stageName">{opts}</select></form></body></html>', "text/html")
                 if sub[:1] == ["replay"] and len(sub) <= 2:
                     page = f'<html><body><form><textarea name="_.mainScript" checkMethod="post">\n{html.escape(b["script"])}</textarea></form></body></html>'
                     return self.send(200, page, "text/html")
@@ -202,6 +209,25 @@ class Gia:
                 if self.headers.get("Jenkins-Crumb") != CRUMB:
                     return self.send(403, "No valid crumb was included in the request", "text/html")
                 f = self.find(u.path)
+                if f and f[2][1:] == ["restart", "restart"]:
+                    env, repo, rest = f
+                    form = dict(urllib.parse.parse_qsl(raw))
+                    stage = form.get("stageName") or ""
+                    if json.loads(form.get("json") or "{}").get("stageName") != stage:
+                        return self.send(400, "bad form", "text/plain")
+                    with gia.lock:
+                        bs = gia.jobs[env][repo]
+                        orig = next(x for x in bs if str(x["number"]) == rest[0])
+                        names = [x["name"] for x in orig["stages"]]
+                        if orig["building"] or orig.get("no_restart") or stage not in names:
+                            return self.send(400, "not restartable", "text/plain")
+                        gia.restarts.append((f"{env}/{repo}#{orig['number']}", stage))
+                        new = B(bs[-1]["number"] + 1, None, names, None, None, ["restarted"], script=orig["script"], tag=orig["tag"],
+                                cause=f"Restarted from build #{orig['number']}, stage {stage}", building=True)
+                        at = names.index(stage)
+                        new["stages"] = [{"name": x, "status": "NOT_EXECUTED" if i < at else "IN_PROGRESS", "startTimeMillis": NOW, "durationMillis": 0} for i, x in enumerate(names[: at + 1])]
+                        bs.append(new)
+                    return self.send(302, "", "text/plain", {"Location": gia.url + gia.job_path(env, repo)})
                 if not f or f[2][1:] != ["replay", "run"]:
                     return self.send(404, {})
                 env, repo, rest = f

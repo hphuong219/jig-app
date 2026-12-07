@@ -40,7 +40,8 @@ sys.exit(2)
 """)
 AWS.chmod(0o755)
 SSO = T / "argo_sso_gia.py"
-SSO.write_text("""import os, sys
+SSO.write_text("""import os, sys, time
+time.sleep(float(os.environ.get("THU_ARGO_CHO") or 0))  # Argo chờ trình duyệt
 if os.environ.get("JIG_ARGO_CUM") != "prod":
     print("not prod mode"); sys.exit(1)
 print("JIG_ARGO_PROD_TOKEN aaaaaaaa.bbbbbbbb.cccccccc")
@@ -197,6 +198,44 @@ try:
     check("FR-101", "chưa có token Jenkins PROD hay địa chỉ Argo PROD riêng: phiên vẫn mở cho AWS, nói rõ phần nào chưa có",
           v["co"] and v["jenkins"]["tt"] == "chua" and "Setup › Jenkins" in v["jenkins"]["chu"] and v["argo"]["tt"] == "chua" and PS.argo_env() == {}, v)
     PS.sign_out()
+
+    # Sign in to PROD không nêu profile: dùng profile PROD gán cho workspace đang dùng (Setup › Workspaces), không lấy profile đầu theo ABC
+    with open(T / ".aws/config", "a") as f:
+        f.write("[profile aeh-prod-saas]\nsso_session = aeh\nsso_account_id = 444444444444\nsso_role_name = Admin\n")
+    os.environ["CAU_AWS_ENV_TEP"] = str(T / "cfg/aws-env.json")
+    from cau import workspaces  # noqa: E402
+    from nguon.aws import env_profile  # noqa: E402
+    env_profile.write(workspaces.active()["ma"], {"PROD": "aeh-prod-saas"})
+    (T / "aws.log").write_text("")
+    PS.sign_in()
+    v = doi()
+    check("FR-101", "Sign in to PROD dùng profile PROD của workspace (aeh-prod-saas), không profile đầu (aeh-prod)",
+          v["profile"] == "aeh-prod-saas" and (T / "aws.log").read_text().splitlines()[:1] == ["sso login --profile aeh-prod-saas"], [v.get("profile"), (T / "aws.log").read_text()[:200]])
+    PS.sign_out()
+    env_profile.write(workspaces.active()["ma"], {"PROD": "aeh-khong-co"})
+    (T / "aws.log").write_text("")
+    PS.sign_in()
+    doi()
+    check("FR-101", "workspace gán profile không còn trong ~/.aws/config: lấy profile PROD đầu như trước", (T / "aws.log").read_text().splitlines()[:1] == ["sso login --profile aeh-prod"],
+          (T / "aws.log").read_text()[:200])
+    PS.sign_out()
+
+    # Argo PROD chờ trình duyệt (tới 5 phút khi Microsoft không trả về): phiên mở ngay sau AWS và Jenkins PROD, trigger PROD không phải chờ Argo
+    os.environ.update(ARGO_PROD_URL="https://argo.prod.acme.example", THU_ARGO_CHO="3")
+    PS.sign_in()
+    mo = None
+    for _ in range(100):
+        v = PS.view()
+        if v["co"]:
+            mo = v
+            break
+        time.sleep(0.05)
+    check("FR-101", "Argo PROD còn đang chờ: phiên PROD đã mở, ghi PROD (Trigger) không bị từ chối",
+          bool(mo) and mo["dang"] and mo["buoc"] == "argo" and mo["argo"]["tt"] == "dang" and PS.refuse_write("/ke-hoach", {"env": "PROD"}) is None, mo)
+    v = doi()
+    check("FR-101", "Argo PROD xong sau đó: phiên giữ nguyên, trạng thái Argo cập nhật", v["co"] and v["argo"]["tt"] == "ok" and PS.argo_env().get("ARGO_PROD_TOKEN"), v)
+    PS.sign_out()
+    os.environ.pop("THU_ARGO_CHO")
 
     # FR-173 (Midnight): không còn vai Developer khoá PROD; mọi người đăng nhập PROD được (tests/bo_vai.py)
     (T / ".aws/config").write_text("[profile aeh-nonprod]\nsso_session = aeh\nsso_account_id = 111111111111\nsso_role_name = Dev\n")

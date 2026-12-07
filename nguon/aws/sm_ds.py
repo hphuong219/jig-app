@@ -40,8 +40,9 @@ def _fail(rc: int, err: str) -> dict:
     return {"loi": "Could not read secrets from AWS. Check the profile and try again."}
 
 
-def list_secrets(profile: str, region: str, project: str, envs: list[str], services: list[str]) -> dict:
-    rc, out, err = _run("list", "--profile", profile, "--region", region or "ap-southeast-1", "--project", project, "--envs", ",".join(envs), "--services", ",".join(services))
+def list_secrets(profile: str, region: str, project: str, envs: list[str], services: list[str], by_repo: bool = False) -> dict:
+    rc, out, err = _run("list", "--profile", profile, "--region", region or "ap-southeast-1", "--project", project, "--envs", ",".join(envs), "--services", ",".join(services),
+                        *(["--theo-repo"] if by_repo else []))
     if rc:
         return _fail(rc, err)
     try:

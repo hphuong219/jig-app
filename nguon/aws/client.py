@@ -38,3 +38,12 @@ def run_sm(*params_of: str, limit: int = 240) -> tuple[int, str]:
 
 def key_of(key: str) -> str:
     return re.sub(r"^aeh-[a-z]+-", "", key.rstrip("/").split("/")[-1])
+
+
+def own(key: str, services) -> bool:
+    """Secret thuộc một repo đang dùng của Project: tên secret (bỏ env, aeh-<env>-) là repo, hay khớp lỏng như sm_boto.name_hit.
+    services None (du_an.secret_repos của ClassForMe): không lọc."""
+    if services is None:
+        return True
+    leaf, names = key_of(key).lower(), {str(s).lower() for s in services}
+    return leaf in names or any(leaf.endswith("-" + c) or ("-" in leaf and c.endswith("-" + leaf)) for c in names)

@@ -4,6 +4,7 @@ man/jenkins/tests/jenkins_midnight.test.cjs  # AC-272, AC-273 đến AC-278 ph�
 man/jenkins/tests/jenkins_vi_sao.py  # AC-274 phân loại Why failed?
 man/jenkins/tests/jenkins_replay.py  # AC-275, AC-276 Replay, Retrigger Helm (skill thật, Jenkins giả có /replay/)
 man/jenkins/tests/jenkins_hang.py  # AC-273, AC-277 danh sách một env, stepper wfapi, đệm (SM-M3), Rebuild
+man/jenkins/tests/jenkins_prod_tu_choi.py  # PROD từ chối token: tab Status chỉ đọc env đang xem, tạm ngừng 15 phút, Refresh gọi lại
 man/jenkins/tests/jenkins_1_1_dom.test.cjs  # AC-309 phần Jenkins: so 1:1 trên DOM giả (thay thế khi không bật được trình duyệt)
 tests/jenkins_bang.py
 # Bước Ghép đã gỡ tests/jenkins_proto.test.cjs, tests/status_env.test.cjs (trang Jenkins 1.22: Waiting on me, hộp duyệt, Status cũ); thay bằng jenkins_midnight.test.cjs

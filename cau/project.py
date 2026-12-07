@@ -387,6 +387,23 @@ def after_save(code: str, picked: dict, f: Find | None) -> None:
         store_rows(code, rows)
 
 
+def repos_used(code: str, off: list) -> dict:
+    """Setup › Workspaces «Repos in use»: repo bỏ tick thì Secrets không đọc; repo vẫn thuộc Project. Project đang chạy việc thì từ chối."""
+    p = du_an.find(code)
+    if not p:
+        return {"loi": du_an.GONE}
+    if p.get("co_san"):
+        return {"loi": f"{p['ten']} is built in: its repos cannot be turned off."}
+    refuse = busy(code)
+    if refuse:
+        return refuse
+    if not du_an.set_unused(code, [str(r) for r in off]):
+        return {"loi": "Keep at least one repo in use."}
+    runner.after_project_switch(code)
+    activity.log_event("DU-AN", "repo-dung", code, "tat=%d" % len(off))
+    return {"ok": True}
+
+
 def prod_set(codes: list, on: bool) -> dict:
     """Bật hay tắt env PROD cho các Project của form workspace. Project đang có việc chạy thì từ chối, không đổi Project nào."""
     with du_an.guard:
