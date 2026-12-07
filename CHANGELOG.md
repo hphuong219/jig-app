@@ -6,6 +6,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+### Sửa
+- Jenkins: tab Status chỉ đọc env đang xem. Jenkins PROD từ chối token (ngoài đợt golive) thì chỉ tab PROD báo lỗi, SIT, PT, UAT, PREPROD vẫn hiện bảng.
+- Jenkins, Waiting on me: Jenkins từ chối token (401, 403) thì Jig tạm ngừng hỏi cụm đó 15 phút, giữ nguyên câu lỗi; Refresh kiểm tra lại ngay. Approve, Reject, Trigger không bị chặn.
+
 ## [2.1.1] - 2026-12-03
 
 ### Sửa
