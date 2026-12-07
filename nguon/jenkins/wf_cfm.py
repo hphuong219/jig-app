@@ -6,6 +6,9 @@ Lệnh (mọi URL đi qua client của đúng cụm, jenkins_cfm.jenkins_of / cl
   replay-xem <url>     mainScript của build (GET {build}/replay/), nextBuildNumber và build mới nhất của job. Chỉ đọc.
   replay-chay <url>    GHI. stdin {"script": mainScript đã duyệt} → POST {build}/replay/run; in {"http", "truoc"} (số build kế tiếp lúc gửi)
   tim-replay <url> <n> build mới (số ≥ n) của job có cause «Replayed #<số của url>»: {"build": url, "so": n} hay {}
+  restart-xem <url>    stage Jenkins cho Restart from Stage (GET {build}/restart/), nextBuildNumber và build mới nhất của job. Chỉ đọc.
+  restart-chay <url> <stage>  GHI. POST {build}/restart/restart stageName=<stage>; in {"http", "truoc"}
+  tim-restart <url> <n> build mới (số ≥ n) có cause «Restarted from build #<số của url>, stage …»: {"build": url, "so": n} hay {}
   log-tu <url> <bat_dau>  logText/progressiveText từ byte bat_dau: {"chu", "tiep", "con", "kq" khi hết log} (drawer log chảy trực tiếp)
   tham-so <url>        parameter của build (actions.parameters): {"so", "params": [[tên, giá trị], …]} theo thứ tự Jenkins (Rebuild, FR-224). Chỉ đọc.
 Lỗi đọc in một dòng JIG_LOI (jenkins_cfm.error_kind) rồi thoát 1. Không in token."""
@@ -80,6 +83,8 @@ def cmd_buoc() -> None:
 
 
 TEXTAREA = re.compile(r"<textarea[^>]*name=\"_\.mainScript\"[^>]*>(.*?)</textarea>", re.S)
+STAGE_SELECT = re.compile(r"<select[^>]*name=\"stageName\"[^>]*>(.*?)</select>", re.S)
+OPTION = re.compile(r"<option[^>]*value=\"([^\"]*)\"", re.S)
 
 
 def job_of(u: str) -> str:
@@ -124,14 +129,45 @@ def cmd_replay_chay(u: str) -> None:
     sys.exit(0 if status in (200, 201, 302, 303) else 1)
 
 
-def cmd_tim_replay(u: str, start: str) -> None:
+def cmd_restart_xem(u: str) -> None:
+    b = u.rstrip("/") + "/"
+    jk = client(b)
+    try:
+        page = jk.get(b + "restart/", raw=True) or ""
+    except J.HttpError as e:
+        if e.code != 404:  # 404: Jenkins không cho Restart from Stage build này (đang chạy, không phải Declarative)
+            raise
+        page = ""
+    m = STAGE_SELECT.search(page)
+    stages = [html.unescape(x) for x in OPTION.findall(m.group(1))] if m else []
+    job = jk.get(job_of(b) + "api/json", "nextBuildNumber,lastBuild[number]") or {}
+    info = jk.get(b + "api/json", "number,building,result") or {}
+    print(json.dumps({"stages": stages, "tiep": job.get("nextBuildNumber"), "moi_nhat": (job.get("lastBuild") or {}).get("number"),
+                      "so": info.get("number"), "dang": bool(info.get("building"))}))
+
+
+def cmd_restart_chay(u: str, stage: str) -> None:
+    b = u.rstrip("/") + "/"
+    jk = client(b)
+    before = (jk.get(job_of(b) + "api/json", "nextBuildNumber") or {}).get("nextBuildNumber")
+    try:
+        status, _ = jk.post(b + "restart/restart", {"stageName": stage, "json": json.dumps({"stageName": stage})})
+    except J.HttpError as e:
+        print(f"HTTP {e.code}")
+        sys.exit(1)
+    print(json.dumps({"http": status, "truoc": before}))
+    sys.exit(0 if status in (200, 201, 302, 303) else 1)
+
+
+def cmd_tim_replay(u: str, start: str, restart: bool = False) -> None:
     b = u.rstrip("/") + "/"
     orig = re.search(r"/(\d+)/?$", b)
     jk = client(b)
     d = jk.get(job_of(b) + "api/json", "builds[number,url,actions[causes[shortDescription]]]{0,6}") or {}
-    want = f"Replayed #{orig.group(1) if orig else ''}"
+    n = orig.group(1) if orig else ""
+    hit = (lambda t: t.startswith(f"Restarted from build #{n},")) if restart else (lambda t: t == f"Replayed #{n}")
     for x in d.get("builds") or []:
-        if int(x.get("number") or 0) >= int(start or 0) and any(want == str(c.get("shortDescription") or "").strip()
+        if int(x.get("number") or 0) >= int(start or 0) and any(hit(str(c.get("shortDescription") or "").strip())
                                                               for a in x.get("actions") or [] for c in (a or {}).get("causes") or [] if isinstance(c, dict)):
             print(json.dumps({"build": x.get("url"), "so": x.get("number")}))
             return
@@ -180,6 +216,12 @@ def main() -> None:
         return cmd_replay_chay(rest[0])
     if cmd == "tim-replay" and len(rest) >= 2:
         return cmd_tim_replay(rest[0], rest[1])
+    if cmd == "restart-xem" and rest:
+        return cmd_restart_xem(rest[0])
+    if cmd == "restart-chay" and len(rest) >= 2:
+        return cmd_restart_chay(rest[0], rest[1])
+    if cmd == "tim-restart" and len(rest) >= 2:
+        return cmd_tim_replay(rest[0], rest[1], restart=True)
     if cmd == "log-tu" and len(rest) >= 2:
         return cmd_log_tu(rest[0], rest[1])
     if cmd == "tham-so" and rest:

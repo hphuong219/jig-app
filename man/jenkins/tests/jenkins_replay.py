@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""jenkins_replay.py — FR-182, FR-183 (AC-275, AC-276): Replay bỏ Security Scans (Node) hay SonarQube (static web), Retrigger Helm (mọi stage trước
-Helm Deploy tắt, cùng tham số). Kế hoạch (chưa gửi gì) rồi duyệt; dùng một lần; chạy đúng mainScript đã duyệt; build mới mang cause «Replayed #n».
+"""jenkins_replay.py — FR-182, FR-183 (AC-275, AC-276): Replay bỏ Security Scans (Node) hay SonarQube (static web), Retrigger Helm (Restart from Stage
+Helm Deploy, cùng tham số). Kế hoạch (chưa gửi gì) rồi duyệt; dùng một lần; Replay chạy đúng mainScript đã duyệt, build mới mang cause «Replayed #n»;
+Retrigger Helm gửi {build}/restart/restart, build mới mang cause «Restarted from build #n, stage …».
 Ca biên: build đang chạy, hỏng chỗ khác, mainScript không có stage (shared library), job có build mới hơn; Jenkins đòi crumb.
 Cầu thật (man/jenkins/cau, nguon/jenkins) + skill jenkins THẬT của repo + Jenkins giả trên loopback (gia_jenkins.py). Không mạng ngoài 127.0.0.1.
 
@@ -75,20 +76,24 @@ with du_an.scope("pay"):
     k = JK.replay_plan([B + "SIT/job/web/9/"] * 21, "replay")
     check("FR-182", "quá 20 build: từ chối", "1 to 20" in (k.get("loi") or ""), k)
 
-    # Retrigger Helm (FR-183, Q-M5): replay tắt mọi stage trước Helm Deploy (gồm Approval, có beforeInput), cùng tham số
+    # Retrigger Helm (FR-183): Restart from Stage «Helm Deploy» như nút của Jenkins (cùng tham số, cùng script của build gốc), không Replay
     h = JK.replay_plan([B + "SIT/job/ledger/17/"], "helm")
     mh = (h.get("muc") or [{}])[0]
-    check("AC-276", "kế hoạch Retrigger Helm: tắt Checkout tới Approval, giữ Helm Deploy; số dự kiến", mh.get("bo") == GJ.NODE_STAGES[:-1] and mh.get("tiep") == 18 and not h.get("loi"), h)
+    check("AC-276", "kế hoạch Retrigger Helm: dùng lại Checkout tới Approval, chạy từ Helm Deploy; số dự kiến", mh.get("bo") == GJ.NODE_STAGES[:-1] and mh.get("stage") == "Helm Deploy" and mh.get("tiep") == 18 and not h.get("loi"), h)
+    n_replay = len(srv.scripts)
     k = JK.replay_begin(h["ma"], "helm")
-    sh = dict(srv.scripts).get("SIT/ledger#17", "")
-    check("AC-276", "script gửi: mọi stage trước Helm có when false, Approval có beforeInput, Helm Deploy không bị tắt",
-          sh.count("expression { false }") == 6 and "when { beforeInput true; expression { false } }" in sh and "stage('Helm Deploy') { steps" in sh, sh)
-    check("AC-276", "build mới #18 mang cause Replayed #17", (k.get("ket_qua") or [{}])[0].get("moi") == 18, k)
+    check("AC-276", "gửi Restart from Stage: POST {build}/restart/restart stageName=Helm Deploy, không gửi Replay",
+          srv.restarts == [("SIT/ledger#17", "Helm Deploy")] and len(srv.scripts) == n_replay and not any(c[0] == "POST" and c[1].endswith("/replay/run") for c in srv.calls[-12:]), [srv.restarts, srv.calls[-6:]])
+    check("AC-276", "build mới #18 mang cause Restarted from build #17", (k.get("ket_qua") or [{}])[0].get("moi") == 18, k)
     lines = [json.loads(x) for x in Path(M.os.environ["CAU_THAO_TAC"]).read_text().splitlines()]
     check("FR-183", "Activity: Retrigger Helm of #17 · Approval of #17 is reused", lines[-1]["ghi_chu"] == "Retrigger Helm of #17 · Approval of #17 is reused", lines[-1])
     h2 = JK.replay_plan([B + "PT/job/ledger/7/"], "helm")
-    check("FR-183", "stage Declarative: … không bị đưa vào danh sách tắt (when không tắt được, mainScript không có): kế hoạch vẫn lập được",
+    check("FR-183", "stage Declarative: … (Jenkins tự thêm) không nằm trong danh sách dùng lại: kế hoạch vẫn lập được",
           not h2.get("loi") and (h2.get("muc") or [{}])[0].get("bo") == GJ.NODE_STAGES[:-1], h2)
+    srv.jobs["PT"]["ledger"][0]["no_restart"] = True
+    n0 = len(srv.restarts)
+    k = JK.replay_plan([B + "PT/job/ledger/7/"], "helm")
+    check("AC-276", "Jenkins không cho Restart from Stage build này: từ chối, không gửi gì", "does not offer Restart from stage «Helm Deploy»" in (k.get("loi") or "") and len(srv.restarts) == n0, k)
     k = JK.replay_plan([B + "SIT/job/order-svc/41/"], "helm")
     check("AC-276", "build không hỏng ở Helm: từ chối", "did not fail at Helm Deploy" in (k.get("loi") or ""), k)
     k = JK.replay_plan([B + "UAT/job/ledger/16/"], "helm")

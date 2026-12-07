@@ -435,7 +435,7 @@ JIG.screen('jenkins', {
       if (kind === 'replay') return replayFlow([j]);
       if (kind === 'helm') {
         // D-02 (FR-183, Q-M5): giao diện đúng hộp guard của prototype, không có hộp kế hoạch riêng. Cầu vẫn dựng kế hoạch ngầm trước khi mở hộp
-        // (mainScript đã tắt mọi stage trước Helm Deploy, so băm, sống 10 phút); dựng hỏng thì toast lỗi và không mở hộp.
+        // (Jenkins có cho Restart from Stage ở Helm Deploy không, sống 10 phút); dựng hỏng thì toast lỗi và không mở hộp.
         const p = await busyCall('Jig is building a plan', '/jenkins/helm/ke-hoach', { url: j.url }, j.da);
         if (!p || p.loi) { JIG.toast(esc((p && p.loi) || 'Jig could not build the plan.'), 'err'); return; }
         const ok = await JIG.guard({ title: `Retrigger Helm ${esc(j.svc)} #${esc(j.id)} on ${esc(p.env)}`, env: p.env, confirm: 'Retrigger Helm', code: await codeMode(), body: `<p>Starts a new build of <b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> running only the <b>Helm Deploy</b> job with the same image. Earlier stages are reused.</p>` });
