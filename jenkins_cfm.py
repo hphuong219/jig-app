@@ -26,7 +26,9 @@ from du_an import ENV_ORDER, SERVICES  # noqa: E402
 
 def findjobs(jk, folder, repos):
     """Chỉ job của project đang chọn, theo mẫu URL đã lưu. Mẫu có {env} nên env nguồn của gate (vd DEV) cũng ra đúng job.
-    Repo ngoài project không có job: không quét theo tên rồi lấy cái đầu tiên."""
+    Repo ngoài project không có job: không quét theo tên rồi lấy cái đầu tiên. Skill gọi thư mục PROD là PRODUCTION (PROD_FOLDER),
+    còn mẫu URL của Project dùng tên env của Jig: PRODUCTION là env PROD."""
+    folder = "PROD" if str(folder).upper() == "PRODUCTION" else folder
     return [(r, P.url_job(jk.url, folder, r)) for r in repos if folder in P.KNOWN_ENVS and r in SERVICES]
 
 
@@ -160,6 +162,9 @@ ENV_FIRST = {"gate", "trigger", "state", "watch"}  # lệnh của skill nhận e
 def cluster_of_args(argv: list[str]) -> str:
     """Cụm của một lệnh skill (J.main): env ở tham số đầu, hay URL build trong tham số. Hai cụm trong một lệnh thì dừng."""
     cmd, rest = (argv[1:2] or [""])[0], argv[2:]
+    if cmd == "gate" and rest:  # gate chỉ đọc build của env nguồn (GATE_SRC của skill): PROD đọc PREPROD ở cụm PREPROD dùng, không ở Jenkins PROD
+        env = str(rest[0]).upper().replace("PRODUCTION", "PROD")
+        return to_chuc.cluster(getattr(J, "GATE_SRC", {}).get(env, env))
     if cmd in ENV_FIRST and rest:
         return to_chuc.cluster(rest[0])
     found = {cluster_of_url(a) for a in rest if re.match(r"https?://", a, re.I)}

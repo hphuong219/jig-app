@@ -177,6 +177,7 @@ class HttpError(Exception):
 def findjobs(*a): return []
 def glproj(*a): return []
 def running(jk): return []
+GATE_SRC = {"SIT": "DEV", "PT": "SIT", "UAT": "SIT", "PREPROD": "UAT", "PROD": "PREPROD"}  # như skill thật: gate đọc build của env nguồn
 def inputs(jk, b): return []
 def param(d, k): return ""
 def who(d): return ""
@@ -220,7 +221,12 @@ def chay(*a) -> tuple:
 lan = {"gate PROD": chay("gate", "PROD", "order-svc:v1"), "trigger PROD": chay("trigger", "PROD", "order-svc"), "trigger UAT": chay("trigger", "UAT", "order-svc"),
        "answer B": chay("answer", B + "/job/x/job/PROD/job/order-svc/7/", "proceed"), "log A": chay("log", A + "/job/x/job/UAT/job/order-svc/7/"),
        "build-xem B": chay("build-xem", B + "/job/x/7/"), "ket-qua A": chay("ket-qua", A + "/job/x/7/"), "kiem prod": chay("kiem", "jenkins_prod"), "kiem nonprod": chay("kiem", "jenkins")}
-check("FR-122", "env PROD (gate, trigger) chỉ gọi Jenkins PROD, chỉ với token PROD", all(lan[k][2] == [(CB, "pd")] for k in ("gate PROD", "trigger PROD")), lan)
+check("FR-122", "trigger PROD chỉ gọi Jenkins PROD, chỉ với token PROD", lan["trigger PROD"][2] == [(CB, "pd")], lan)
+check("FR-122", "gate PROD đọc env nguồn PREPROD ở cụm PREPROD dùng (mặc định NON-PROD): chỉ Jenkins nonprod, token nonprod", lan["gate PROD"][2] == [(CA, "np")], lan)
+nghe.clear()
+p = subprocess.run([sys.executable, str(G / "jenkins_cfm.py"), "gate", "PROD", "order-svc:v1"], cwd=G, capture_output=True, text=True, timeout=60,
+                   env={**env3, "CAU_TO_CHUC_TEP": str(T / "khong.json"), "JIG_PREPROD_USES": "prod"})
+check("FR-122", "PREPROD uses PROD: gate PROD đọc PREPROD ở Jenkins PROD, token PROD", sorted({(c, AUTH.get(h, h)) for c, h in nghe}) == [(CB, "pd")], [p.stdout[-200:], p.stderr[-200:], nghe])
 check("FR-122", "env nonprod chỉ gọi Jenkins nonprod, chỉ với token nonprod", lan["trigger UAT"][2] == [(CA, "np")] and lan["kiem nonprod"][2] and all(x == (CA, "np") for x in lan["kiem nonprod"][2]), lan)
 check("FR-122", "URL build ở Jenkins PROD (answer, build-xem): token PROD tới cổng PROD; URL nonprod (log, ket-qua): token nonprod tới cổng nonprod",
       lan["answer B"][2] == [(CB, "pd")] and lan["build-xem B"][2] and set(lan["build-xem B"][2]) == {(CB, "pd")} and lan["log A"][2] == [(CA, "np")] and lan["ket-qua A"][2] == [(CA, "np")], lan)
@@ -250,6 +256,15 @@ r = runner.classify(1, "JIG_LOI chua_dat 0")
 check("AC-265", "cầu đổi dòng chua_dat thành câu Not set, dẫn về Setup › General", r["kieu"] == "chua_dat" and "Not set" in r["loi"] and "Setup › General" in r["loi"], r)
 check("FR-122", "màn Builds biết đang đọc từ cụm nào (địa chỉ, env, Not set), không token", all(set(c) - {"chu"} == {"cum", "url", "env", "not_set"} for c in CJ.clusters()) and CJ.clusters()[0]["cum"] == "nonprod"
       and "data-tip=\"Reading from Jenkins ${c.cum === 'prod' ? 'PROD' : 'NON-PROD'} · ${esc(c.url)}\"" in (G / "man/jenkins/trang/jenkins.js").read_text() and "c.not_set" in (G / "man/jenkins/trang/jenkins.js").read_text(), CJ.clusters())  # Midnight: data-tip của badge env
+code = """import jenkins_cfm as K
+K.SERVICES = {'svc': 1}
+K.P.url_job = lambda base, env, repo: base + '/' + env + '/' + repo
+class JK: url = 'https://jk'
+print(K.findjobs(JK(), 'PRODUCTION', ['svc']), K.findjobs(JK(), 'PROD', ['svc']), K.findjobs(JK(), 'UAT', ['svc', 'khac']))
+"""
+p = subprocess.run([sys.executable, "-c", code], cwd=G, capture_output=True, text=True, timeout=60, env=env3)
+check("FR-122", "trigger PROD: thư mục PRODUCTION của skill là env PROD trong mẫu URL của Project (Jenkins PROD dùng thư mục PROD)",
+      p.stdout.strip() == "[('svc', 'https://jk/PROD/svc')] [('svc', 'https://jk/PROD/svc')] [('svc', 'https://jk/UAT/svc')]", [p.stdout, p.stderr[-300:]])
 
 print("XANH" if not sai else f"HONG {sai}")
 sys.exit(1 if sai else 0)
