@@ -465,7 +465,7 @@ test('FR-185 (AC-278) drawer Trigger hai bước: chọn service và tag → /ke
   assert.equal($('[data-plan]', dr).disabled, true);
   const row = $('.jk-trow[data-svc="order-svc"]', dr);
   assert.match(txt(row), /now v1-order-svc/);
-  assert.deepEqual($$('option', row).map(txt), ['aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
+  assert.deepEqual($$('option', row).map(txt), ['aaa · on SIT', 'bbb', 'Other ref…']);
   row.querySelector('.check').checked = true; dr.querySelector('.drawer-body').onchange({ target: row.querySelector('.check') }); await ngat();
   assert.equal(txt($('[data-tn]', dr)), '1 selected');
   await click($('[data-plan]', dr)); await ngat();
@@ -493,7 +493,7 @@ test('FR-223 (AC-342) ô tag drawer Trigger: tag GitLab qua /tags?repo=, chọn 
   const dr = drawer();
   assert.ok(calls.some((c) => c.u === '/tags?repo=order-svc'), 'gọi /tags?repo=order-svc');
   const row = $('.jk-trow[data-svc="order-svc"]', dr), sel = row.querySelector('.jk-tsel');
-  assert.deepEqual($$('option', row).map(txt), ['rc-1.4.0-1', 'aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
+  assert.deepEqual($$('option', row).map(txt), ['rc-1.4.0-1', 'aaa · on SIT', 'bbb', 'Other ref…']);
   assert.equal(sel.value, 'rc-1.4.0-1', 'chọn sẵn tag GitLab mới nhất dù chưa env nào build');
   assert.equal($('[data-tgl]', dr).children.length, 0, 'GitLab đọc được: không có câu báo');
   sel.value = '__ref'; dr.querySelector('.drawer-body').onchange({ target: sel }); await ngat();
@@ -507,7 +507,7 @@ test('FR-223 (AC-342) ô tag drawer Trigger: tag GitLab qua /tags?repo=, chọn 
   answers['/tags'] = () => ({ loi: 'GitLab timed out.' });
   await click($('[data-trigger]')); await ngat(12);
   const r2 = $('.jk-trow[data-svc="order-svc"]', drawer());
-  assert.deepEqual($$('option', r2).map(txt), ['aaa · on SIT, PT', 'bbb · on UAT', 'Other ref…']);
+  assert.deepEqual($$('option', r2).map(txt), ['aaa · on SIT', 'bbb', 'Other ref…']);
   assert.equal(r2.querySelector('.jk-tsel').value, 'aaa');
   assert.match(txt($('[data-tgl] .callout', drawer())), /^Could not read tags from GitLab \(GitLab timed out\.\)\. Showing the tags running on the envs\.$/);
   await open('SIT');
@@ -522,6 +522,7 @@ test('Trigger chọn sẵn tag của env nguồn gate: PREPROD lấy tag trên U
   await click($('[data-trigger]')); await ngat(12);
   const row = (s) => $(`.jk-trow[data-svc="${s}"]`, drawer());
   assert.equal(row('order-svc').querySelector('.jk-tsel').value, 'bbb', 'PREPROD: tag đang chạy trên UAT');
+  assert.deepEqual($$('option', row('order-svc')).map(txt), ['rc-1.4.0-1', 'aaa', 'bbb · on UAT', 'Other ref…'], 'chỉ ghi env nguồn của PREPROD (UAT), không ghi SIT, PT');
   row('order-svc').querySelector('.check').checked = true; drawer().querySelector('.drawer-body').onchange({ target: row('order-svc').querySelector('.check') }); await ngat();
   await click($('[data-plan]', drawer())); await ngat();
   assert.deepEqual(posts('/ke-hoach')[0].body, { env: 'PREPROD', repo: ['order-svc:bbb'], param: [] });

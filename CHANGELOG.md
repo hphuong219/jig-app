@@ -9,7 +9,7 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Sửa
 - Jenkins: tab Status chỉ đọc env đang xem. Jenkins PROD từ chối token (ngoài đợt golive) thì chỉ tab PROD báo lỗi, SIT, PT, UAT, PREPROD vẫn hiện bảng.
 - Jenkins, Waiting on me: Jenkins từ chối token (401, 403) thì Jig tạm ngừng hỏi cụm đó 15 phút, giữ nguyên câu lỗi; Refresh kiểm tra lại ngay. Approve, Reject, Trigger không bị chặn.
-- Jenkins › Trigger builds: tag chọn sẵn là tag đang chạy trên env nguồn của gate (PT lấy của SIT, PREPROD lấy của UAT, PROD lấy của PREPROD), không còn lúc lấy tag GitLab mới nhất hay sha của SIT, PT.
+- Jenkins › Trigger builds: tag chọn sẵn là tag đang chạy trên env nguồn của gate (PT lấy của SIT, PREPROD lấy của UAT, PROD lấy của PREPROD), không còn lúc lấy tag GitLab mới nhất hay sha của SIT, PT. Ghi chú «on …» chỉ nêu env nguồn đó.
 
 ## [2.1.1] - 2026-12-03
 
