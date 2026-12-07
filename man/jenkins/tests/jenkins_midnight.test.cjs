@@ -516,6 +516,24 @@ test('FR-223 (AC-342) ô tag drawer Trigger: tag GitLab qua /tags?repo=, chọn 
   assert.equal(txt($('.jk-trow .jk-tsel', drawer())), 'HEAD main');
 });
 
+test('Trigger chọn sẵn tag của env nguồn gate: PREPROD lấy tag trên UAT (không phải tag GitLab mới nhất hay sha của SIT, PT), PT lấy sha trên SIT', async () => {
+  await open('PREPROD');
+  answers['/tags'] = (o, q) => (q.get('repo') === 'order-svc' ? { tag: [{ ten: 'rc-1.4.0-1', sha: 'f1' }] } : { tag: [] });
+  await click($('[data-trigger]')); await ngat(12);
+  const row = (s) => $(`.jk-trow[data-svc="${s}"]`, drawer());
+  assert.equal(row('order-svc').querySelector('.jk-tsel').value, 'bbb', 'PREPROD: tag đang chạy trên UAT');
+  row('order-svc').querySelector('.check').checked = true; drawer().querySelector('.drawer-body').onchange({ target: row('order-svc').querySelector('.check') }); await ngat();
+  await click($('[data-plan]', drawer())); await ngat();
+  assert.deepEqual(posts('/ke-hoach')[0].body, { env: 'PREPROD', repo: ['order-svc:bbb'], param: [] });
+  await open('PREPROD');
+  answers['/tags'] = () => ({ loi: 'GitLab timed out.' });
+  await click($('[data-trigger]')); await ngat(12);
+  assert.equal(row('order-svc').querySelector('.jk-tsel').value, 'bbb', 'GitLab lỗi: vẫn tag trên UAT, không rơi về sha của SIT');
+  await open('PT', { 'jig-m-jk-mode': '"compare"' }); await ngat();
+  await click($('[data-trigger]')); await ngat(12);
+  assert.equal(row('order-svc').querySelector('.jk-tsel').value, 'aaa', 'PT: sha đang chạy trên SIT');
+});
+
 test('FR-185 (M-J10) History: Activity log (bộ lọc, Export CSV) và Trigger batches của 1.22 trong khung prototype', async () => {
   await open('SIT', { 'jig-m-jk-mode': '"history"' });
   await ngat();

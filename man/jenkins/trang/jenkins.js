@@ -24,6 +24,7 @@ const KQ = { ok: 'done', loi: 'failed', khong_ro: 'unknown result' };
 const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
 const PARAM_VALUE = /^[\w.:/+-]*$/; // giá trị param cầu nhận (man/jenkins/cau/jenkins.py PARAM)
 const GATE_KEYS = new Set(['RC_TAG', 'IMAGE_TAG']); // FR-224: Rebuild ở env có gate chỉ kiểm hai param này (cầu GATE_KEYS)
+const SRC = { PT: 'SIT', PREPROD: 'UAT', PROD: 'PREPROD' }; // env nguồn của gate (GATE_SRC của skill jenkins): tag đang chạy ở đó là tag chọn sẵn khi Trigger
 const ERR_LINE = /\bERROR\b|\berror:|FAILED|FAILURE|Caused by|Exception|Traceback|fatal:|exit code [1-9]|npm ERR!/;
 
 // ── Gọi cầu: JSON; da (mã Project) gửi header X-Jig-Project khi màn gộp nhiều Project (FR-135); không thì lớp bọc fetch của chung.js gắn ──
@@ -658,7 +659,8 @@ JIG.screen('jenkins', {
       const gl = new Map(), chosen = new Map(); let glErr = '';
       const onEnvs = (s, t) => envs.filter((e) => tagOf((table()[s] || {})[e]) === t);
       const listOf = (s) => [...new Set([...(gl.get(s) || []), ...tagsOf(s)])];
-      const defOf = (s) => picked.get(s) || chosen.get(s) || listOf(s)[0] || '';
+      const srcTag = (s) => (SRC[env] ? tagOf((table()[s] || {})[SRC[env]]) : (gl.get(s) || [])[0] || ''); // UAT: RC tag GitLab mới nhất
+      const defOf = (s) => picked.get(s) || chosen.get(s) || srcTag(s) || listOf(s)[0] || '';
       const optsOf = (s) => { const v = defOf(s), l = listOf(s), all = v && !l.includes(v) ? [v, ...l] : l; const on = (t) => onEnvs(s, t);
         return (all.length ? all.map((t) => `<option value="${esc(t)}" ${t === v ? 'selected' : ''}>${esc(t)}${on(t).length ? ' · on ' + esc(on(t).join(', ')) : ''}</option>`).join('') : '<option value="">No tag on any env</option>') + '<option value="__ref">Other ref…</option>'; };
       const glNote = () => { const n = dr.el.querySelector('[data-tgl]'); if (n) n.innerHTML = glErr ? `<div class="callout err jk-tgl">${icon('alert')}<span>Could not read tags from GitLab (${esc(glErr)}). Showing the tags running on the envs.</span></div>` : ''; };
