@@ -10,6 +10,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Jenkins: tab Status chỉ đọc env đang xem. Jenkins PROD từ chối token (ngoài đợt golive) thì chỉ tab PROD báo lỗi, SIT, PT, UAT, PREPROD vẫn hiện bảng.
 - Jenkins, Waiting on me: Jenkins từ chối token (401, 403) thì Jig tạm ngừng hỏi cụm đó 15 phút, giữ nguyên câu lỗi; Refresh kiểm tra lại ngay. Approve, Reject, Trigger không bị chặn.
 - Jenkins › Trigger builds: tag chọn sẵn là tag đang chạy trên env nguồn của gate (PT lấy của SIT, PREPROD lấy của UAT, PROD lấy của PREPROD), không còn lúc lấy tag GitLab mới nhất hay sha của SIT, PT. Ghi chú «on …» chỉ nêu env nguồn đó.
+- Jenkins › Retrigger Helm: chạy lại bằng Restart from Stage «Helm Deploy» như nút của Jenkins (cùng tham số, cùng script của build gốc), không còn Replay với script tắt các stage trước nên Helm hay hỏng lại.
+- Jenkins › Trigger PROD: gate đọc build PREPROD ở Jenkins mà PREPROD dùng (Setup › PREPROD uses), không đọc nhầm ở Jenkins PROD (404); tìm đúng job ở thư mục PROD của Jenkins PROD.
+- Sign in to PROD: dùng profile AWS PROD gán cho workspace đang dùng; phiên mở ngay khi AWS và Jenkins PROD xong, Argo PROD đăng nhập tiếp ở nền (trước đây phải chờ tới 5 phút).
+- Argo: đọc đủ app (Argo CD 3.4 lọc `fields` làm mất tag, health, revision); tag lấy từ image `repo:tag@sha256:…` là tag, không phải digest.
 
 ## [2.1.1] - 2026-12-03
 

@@ -24,7 +24,7 @@ MUTANTS = [
     ("C3 tag hex 8–40 ký tự bị tra như tag", "jenkins_cfm.py", 'TAG_HEX = re.compile(r"[0-9a-fA-F]{8,40}")', 'TAG_HEX = re.compile(r"[0-9a-fA-F]{40}")'),
     ("C4 tag không có trên GitLab báo như GitLab từ chối", "jenkins_cfm.py", 'f"Tag {tag} is not on GitLab." if e.code == 404 else ', ""),
     # Cầu, Argo đọc (FR-163 đến FR-165)
-    ("C5 /argo/app không đọc câu health", "argo_token.py", '"status.health.status", "status.health.message",', '"status.health.status",'),
+    ("C5 /argo/app không đọc câu health", "argo_token.py", '"chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),', '"chu": "", "ban": revision_of(sync),'),
     ("C6 Warnings không lọc 1 giờ", "argo_token.py", "        if t is None or now - t > WHY_HOUR:", "        if t is None:"),
     ("C7 Unhealthy resources giữ cả node Healthy", "argo_token.py", 'and n["health"]["status"] != "Healthy"]', "]"),
     ("C8 Pod logs mặc định đọc cả log, không tailLines", "argo_token.py", '**({"tailLines": str(tail)} if tail else {})', "**{}"),

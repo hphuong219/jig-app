@@ -437,7 +437,10 @@ def req(m, env, path, body=None):
     open({str(trace)!r}, "a").write(m + " " + path + " " + os.environ["ARGO_NONPROD_TOKEN"][:3] + chr(10))
     if os.environ.get("ARGO_THU"): sys.exit(int(os.environ["ARGO_THU"]))
     a = lambda t, h: {{"metadata": {{"name": t}}, "status": {{"sync": {{"status": "Synced"}}, "health": {{"status": h}}, "summary": {{"images": ["r/khac:1", "r/notification:v2"]}}}}}}
-    return 200, {{"items": [a("sit-classforme-notification", "Healthy"), a("sit-khac-notification", "Degraded"), a("pt-chi-khac-conversation", "Healthy")]}}
+    items = [a("sit-classforme-notification", "Healthy"), a("sit-khac-notification", "Degraded"), a("pt-chi-khac-conversation", "Healthy")]
+    if "fields=" in path:  # như Argo CD 3.4: lọc fields làm rơi summary.images, health
+        items = [{{"metadata": i["metadata"], "status": {{"sync": i["status"]["sync"]}}}} for i in items]
+    return 200, {{"items": items}}
 """)
     (T / "goc4").mkdir()
     (T / "goc4/.skills").symlink_to(T / "sk4")
@@ -468,7 +471,7 @@ def req(m, env, path, body=None):
     return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False}]  # FR-192: thêm người sync, namespace, đang chạy and b["notification"]["PT"] == []
             and [a["ten"] for a in b["conversation"]["PT"]] == ["pt-chi-khac-conversation"] and k["trung"] == {} and k["khong_doc"] == []
             and set(b) == set(D.SERVICES) and set(b["notification"]) == set(D.ENV_ORDER)
-            and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x.startswith("GET /api/v1/applications?fields=") and x.endswith(" bi.") for x in line)
+            and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x == "GET /api/v1/applications bi." for x in line)
             and "bi." not in json.dumps(k) and k["url"].startswith("http"))
 
 
