@@ -265,6 +265,9 @@ print(K.findjobs(JK(), 'PRODUCTION', ['svc']), K.findjobs(JK(), 'PROD', ['svc'])
 p = subprocess.run([sys.executable, "-c", code], cwd=G, capture_output=True, text=True, timeout=60, env=env3)
 check("FR-122", "trigger PROD: thư mục PRODUCTION của skill là env PROD trong mẫu URL của Project (Jenkins PROD dùng thư mục PROD)",
       p.stdout.strip() == "[('svc', 'https://jk/PROD/svc')] [('svc', 'https://jk/PROD/svc')] [('svc', 'https://jk/UAT/svc')]", [p.stdout, p.stderr[-300:]])
+p = subprocess.run([sys.executable, "-c", "import jenkins_cfm as K; print(K.J.GATE_QUA_PROD == K.J.GATE_QUA == ('SUCCESS', 'UNSTABLE'))"], cwd=G, capture_output=True,
+                   text=True, timeout=60, env={**env3, "JIG_SKILLS": str(G / "bo-skill")})
+check("FR-122", "gate PROD với skill thật: build UNSTABLE trên PREPROD tính là qua như các env khác", p.stdout.strip() == "True", [p.stdout, p.stderr[-300:]])
 
 print("XANH" if not sai else f"HONG {sai}")
 sys.exit(1 if sai else 0)

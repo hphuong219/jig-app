@@ -42,6 +42,7 @@ def glproj(gl, repo):
 
 J.findjobs = findjobs
 J.glproj = glproj
+J.GATE_QUA_PROD = getattr(J, "GATE_QUA", ("SUCCESS", "UNSTABLE"))  # gate PROD nhận build UNSTABLE trên PREPROD như các env khác (skill mặc định chỉ SUCCESS)
 _SKILL_JENKINS = getattr(J, "Jenkins", None)  # pin() thay J.Jenkins cho J.main(); jenkins_of luôn dựng client từ hàm gốc của skill
 
 

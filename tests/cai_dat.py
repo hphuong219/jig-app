@@ -1105,7 +1105,7 @@ def ac106():
 
 
 def ac107():
-    """Gate Jenkins: build SUCCESS hoặc UNSTABLE ở env nguồn thì trigger được env sau (PROD vẫn chỉ SUCCESS, do skill quyết); cảnh báo rc-tag và chữ hướng dẫn khớp."""
+    """Gate Jenkins: build SUCCESS hoặc UNSTABLE ở env nguồn thì trigger được env sau (cả PROD: Jig nhận UNSTABLE trên PREPROD, jenkins_cfm ghi đè GATE_QUA_PROD của skill); cảnh báo rc-tag và chữ hướng dẫn khớp."""
     r = sorted(D.SERVICES)[0]
     table, run = D.status_table, D.run
     ask = lambda res: (setattr(D, "status_table", lambda *a: {"bang": {r: {D.ENV_ORDER[0]: {"sha": "abc1234", "kq": res}}}}),
