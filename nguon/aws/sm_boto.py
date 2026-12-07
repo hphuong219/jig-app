@@ -2,9 +2,10 @@
 """Lệnh boto3 của Jig cho Secrets Manager (PRD Jig Midnight §7 «Secrets», FR-202, FR-204; nguon/aws). Chạy trong venv boto3 của bộ tool,
 gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim): dùng chung khuôn tên `<env>/…` và tag `ProvisionedBy` của skill.
 
-  list --profile P --region R --project TAG --envs sit,uat [--services a,b]
+  list --profile P --region R --project TAG --envs sit,uat [--services a,b] [--theo-repo]
        In JSON {"own": [...], "hidden": n}. Mọi secret của account (list_secrets, cả account), env theo tiền tố tên `<env>/` hay `<env>-`.
        Secret của project: tag ProvisionedBy khớp TAG (như skill: đoạn đường == TAG hay bắt đầu TAG-); không có tag thì đuôi tên là service (khớp lỏng như skill).
+       --theo-repo (Project thêm ở Setup): đuôi tên phải là một service trong --services; tag ProvisionedBy chỉ để loại secret cùng tên của project khác.
        Còn lại có env thì đếm vào hidden. Tên key đọc bằng GetSecretValue NGAY TRONG TIẾN TRÌNH NÀY, chỉ in tên; value không ra khỏi đây.
   get --profile P --region R --out F --name N [--name N2 …]
        Ghi [{secret_key, secret_value}] (khuôn tệp của skill) vào F, quyền 600. stdout chỉ có số secret đã ghi.
@@ -87,7 +88,10 @@ def cmd_list(a) -> int:
                 tags = {t["Key"]: t["Value"] for t in s.get("Tags", [])}
                 pb = tags.get("ProvisionedBy", "")
                 svc = leaf(name, env)
-                mine = tag_hit(pb, a.project) if pb else name_hit(svc, services)
+                if a.theo_repo:  # tên phải là repo của Project; tag ProvisionedBy chỉ loại secret cùng tên của project khác
+                    mine = name_hit(svc, services) and (not pb or tag_hit(pb, a.project))
+                else:
+                    mine = tag_hit(pb, a.project) if pb else name_hit(svc, services)
                 if not mine:
                     hidden += 1
                     continue
@@ -147,6 +151,7 @@ def main() -> int:
     s.add_argument("--project", required=True)
     s.add_argument("--envs", required=True)
     s.add_argument("--services", default="")
+    s.add_argument("--theo-repo", action="store_true")  # chỉ secret khớp repo của Project (Project thêm ở Setup); không có: luật cũ của ClassForMe
     s = sub.choices["get"]
     s.add_argument("--out", required=True)
     s.add_argument("--name", action="append", required=True)

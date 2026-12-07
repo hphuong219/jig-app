@@ -14,6 +14,13 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Jenkins › Trigger PROD: gate đọc build PREPROD ở Jenkins mà PREPROD dùng (Setup › PREPROD uses), không đọc nhầm ở Jenkins PROD (404); tìm đúng job ở thư mục PROD của Jenkins PROD.
 - Sign in to PROD: dùng profile AWS PROD gán cho workspace đang dùng; phiên mở ngay khi AWS và Jenkins PROD xong, Argo PROD đăng nhập tiếp ở nền (trước đây phải chờ tới 5 phút).
 - Argo: đọc đủ app (Argo CD 3.4 lọc `fields` làm mất tag, health, revision); tag lấy từ image `repo:tag@sha256:…` là tag, không phải digest.
+- Jenkins › Trigger PROD: gate nhận build UNSTABLE trên PREPROD như các env khác (trước đây PROD chỉ nhận SUCCESS).
+- Secrets (Project thêm ở Setup): chỉ secret của repo trong Project, không còn secret khác có tag ProvisionedBy của Project (grounding, model-gateway…) ở Keys, Fetch, Compare envs. ClassForMe như cũ.
+- Secrets › Compare envs: Add missing fields thêm được vào secret đang rỗng ở env đích; popup không còn đè các hàng lên nhau khi danh sách dài.
+- Secrets › Files on Mac: nút Show in Finder ở mỗi tệp.
+
+### Thêm
+- Setup › Workspaces › Edit: «Repos in use», bỏ tick repo thì Secrets không đọc repo đó (repo vẫn thuộc Project; Jenkins, Argo, Git như cũ).
 
 ## [2.1.1] - 2026-12-03
 

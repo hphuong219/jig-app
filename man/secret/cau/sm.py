@@ -240,11 +240,11 @@ def env_count(a: Path, b: Path, env_a: str, env_b: str) -> dict:
     shape = {}  # (secret, "a"|"b") -> dạng chuỗi đã tách
     def read(p, side):
         found = {}
-        for e in json.loads(p.read_text(encoding="utf-8")):
+        for e in (x for x in json.loads(p.read_text(encoding="utf-8")) if aws.own(x["secret_key"], du_an.secret_repos())):  # chỉ secret của repo đang dùng
             v, name = e.get("secret_value"), aws.key_of(e["secret_key"])
             fields, dang = as_fields(v)
             found[name] = fields if fields is not None else {"(value)": v}
-            if fields is None or dang:
+            if fields is None or dang and dang != "rong":  # secret rỗng là object rỗng: Add missing fields thêm được vào đó
                 shape[(name, side)] = STRING_SHAPE.get(dang, "text")
         return found
     try:
@@ -342,7 +342,7 @@ def sm_plan(env: str, profile: str) -> dict:
         return {"loi": "Locate has not confirmed that this profile holds secrets for this environment. Find profiles again."}
     file = config.ROOT / "plans" / du_an.tag() / env / "fetch_plan.json"
     with plan_file(file):
-        rc, log = aws.run_sm("match", "--profile", profile, "--env", env, "--project", du_an.tag(), "--services", ",".join(sorted(config.SERVICES)))
+        rc, log = aws.run_sm("match", "--profile", profile, "--env", env, "--project", du_an.tag(), "--services", ",".join(sorted(du_an.USED)))
         if rc != 0 or not file.is_file():
             return {"loi": "Could not build the key list. See the log. SSO has usually expired.", "log": log}
         text = file.read_text(encoding="utf-8")
@@ -350,7 +350,8 @@ def sm_plan(env: str, profile: str) -> dict:
     if job_plan.get("env") != env or job_plan.get("profile") != profile:
         return {"loi": "Plan file does not match the environment or profile. Build it again.", "log": log}
     item = [{"key": i["secret_key"], "loai": i.get("type") or "?", "service": i.get("service") or "-", "khop": "+".join(i.get("match") or []),
-            "co_value": bool(i.get("has_value")), "chon": "leaf==service" in (i.get("match") or [])} for i in job_plan["items"]]
+            "co_value": bool(i.get("has_value")), "chon": "leaf==service" in (i.get("match") or [])} for i in job_plan["items"]
+            if i.get("service") or du_an.secret_repos() is None]  # chỉ secret khớp repo đang dùng (ClassForMe giữ luật cũ): khớp tag mà không khớp repo (grounding…) thì bỏ
     if not item:
         return {"loi": "No matching keys.", "log": log}
     code = secrets.token_urlsafe(16)
@@ -611,6 +612,7 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
             src_values = {aws.key_of(e["secret_key"]): e.get("secret_value") for e in dn}
         except (ValueError, KeyError, TypeError, AttributeError):
             return {"loi": "A secret file is not in the expected format. Fetch it again."}
+        for s in {s for s, *_ in item if s in example and example[s].get("secret_value") in ("", None)}: example[s]["secret_value"] = {}  # secret rỗng: object, sửa tại chỗ trong dd
         for s, f, mode, vals in item:
             if s not in example or not isinstance(example[s].get("secret_value"), dict) or not isinstance(src_values.get(s), dict) or f not in src_values[s]:
                 return {"loi": f"{s}: {f} is not in {source.upper()} any more. Compare again.", "giu": True}
@@ -676,12 +678,12 @@ def compare_ref(env: str, mode_flag: str) -> dict:
     """Commit cần đối chiếu mỗi repo: rc rồi sha của build mới nhất ở env, không có thì main. Prod chưa có Jenkins, lấy theo preprod."""
     repos = du_an.compared_repos()  # ClassForMe: 12 repo CFM_GROUP như trước; Project khác: repo khuôn node, web (FR-142)
     if mode_flag == "main":
-        return {r: ["main"] for r in config.SERVICES if r in repos}
+        return {r: ["main"] for r in du_an.USED if r in repos}
     k = jk.status_table(False)
     if "bang" not in k:
         raise RuntimeError("Could not read builds from Jenkins: " + str(k.get("loi"))[:200])
     found = {}
-    for r in (x for x in config.SERVICES if x in repos):  # kiem_env.py chỉ biết cấu trúc mã của 12 repo CFM; Project khác đi bộ đọc Node
+    for r in (x for x in du_an.USED if x in repos):  # kiem_env.py chỉ biết cấu trúc mã của 12 repo CFM; Project khác đi bộ đọc Node
         b = k["bang"].get(r, {}).get(ENV_JENKINS[env]) or {}
         found[r] = [x for x in (b.get("rc"), b.get("sha")) if x] + ["main"]
     return found

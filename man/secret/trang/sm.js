@@ -1098,7 +1098,7 @@ async function drawFiles(body) {
     const sel = envSel(), on = F.map((f, i) => [f, i]).filter(([f]) => envOn(sel, f.env.toUpperCase()));
     if (!F.length) return `<div class="empty">${icon('folder')}<b>No secret files on this Mac yet</b><span>Fetch secrets on the Secrets tab to make one.</span></div>`;
     if (!on.length) return `<div class="empty">${icon('filter')}<b>No ${esc(sel)} files on this Mac</b><span>Files of other environments are hidden by the environment filter.</span><button class="btn sm" data-envall>Show all environments</button></div>`;
-    return on.map(([f, i], n) => { const E = f.env.toUpperCase(); return `<div class="row sm-frow" style="--i:${n}" data-i="${i}"><input type="checkbox" class="check" aria-label="Select ${esc(f.ten)}"><span class="sm-envchip">${envDot(E)}${esc(E)}</span><code>${esc(f.ten)}</code><span class="badge ${f.kind === 'current' ? 'info' : f.kind === 'extra' ? 'warn' : ''}">${esc(f.kind)}</span><span class="faint">${JIG.ago(f.phut)}</span><span class="mono">${f.so_key ?? '?'}</span>${f.xoa_duoc ? `<button class="btn ghost sm icon" data-del data-tip="Delete backup" aria-label="Delete ${esc(f.ten)}">${icon('trash')}</button>` : '<span></span>'}</div>`; }).join('');
+    return on.map(([f, i], n) => { const E = f.env.toUpperCase(); return `<div class="row sm-frow" style="--i:${n}" data-i="${i}"><input type="checkbox" class="check" aria-label="Select ${esc(f.ten)}"><span class="sm-envchip">${envDot(E)}${esc(E)}</span><code>${esc(f.ten)}</code><span class="badge ${f.kind === 'current' ? 'info' : f.kind === 'extra' ? 'warn' : ''}">${esc(f.kind)}</span><span class="faint">${JIG.ago(f.phut)}</span><span class="mono">${f.so_key ?? '?'}</span><span class="sm-fact"><button class="btn ghost sm icon" data-finder data-tip="Show in Finder" aria-label="Show ${esc(f.ten)} in Finder">${icon('folder')}</button>${f.xoa_duoc ? `<button class="btn ghost sm icon" data-del data-tip="Delete backup" aria-label="Delete ${esc(f.ten)}">${icon('trash')}</button>` : ''}</span></div>`; }).join('');
   };
   const draw = () => {
     body.innerHTML = `<div class="toolbar"><span class="muted" style="font-size:var(--fs-sm)">Each environment keeps one current file and one backup, newest first. Values are not shown.</span><div class="grow"></div>${envOpts().length > 1 ? '<span data-envslot></span>' : ''}<button class="btn" data-cmp disabled>${icon('share')}Compare selected</button></div>
@@ -1120,6 +1120,10 @@ async function drawFiles(body) {
     const wire = () => {
       cmp.disabled = true; cmp.removeAttribute('data-tip'); // hàng vẽ lại: không còn ô nào được chọn
       body.querySelector('[data-envall]')?.addEventListener('click', () => fseg && fseg.pick(''));
+      body.querySelectorAll('[data-finder]').forEach((b) => { b.onclick = async () => { // mở Finder, chọn sẵn tệp (open -R ở cầu)
+        const f = F[+b.closest('[data-i]').dataset.i], r = await JIG.post('/sm/finder', { env: f.env, ten: f.ten });
+        if (!r || r.loi) JIG.toast(esc((r && r.loi) || 'Jig cannot be reached.'), 'err');
+      }; });
       body.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => {
         const i = +b.closest('[data-i]').dataset.i, f = F[i], E = f.env.toUpperCase();
         if (!await JIG.confirm({ title: 'Delete backup file?', danger: true, confirm: 'Delete', typeToConfirm: JIG.HIGH.has(E) ? E : undefined, body: `<p><code>${esc(f.ten)}</code> is removed from this Mac. The current file of ${esc(E)} stays.</p>` })) return;
