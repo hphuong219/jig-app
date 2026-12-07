@@ -69,7 +69,7 @@ def _read_project(p: dict, new: bool) -> dict:
         have = dict(cache.get(p["ma"]) or {})
     need = [s for s, _ in SOURCES if s not in have or have[s][0] <= now or new and now - have[s][1] >= NEW_MIN]
     if need:
-        k = waiting_src.read(p["ma"], "all" if len(need) == 2 else need[0])
+        k = waiting_src.read(p["ma"], "all" if len(need) == 2 else need[0], new)
         with du_an.guard, board_lock:
             old = cache.get(p["ma"]) or {}
             for s in need:

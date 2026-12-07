@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import tempfile
 import threading
 import time
@@ -178,10 +179,25 @@ def _local(env: str) -> tuple[dict, int]:
         return {}, 0
     out = {}
     for e in data if isinstance(data, list) else []:
-        if isinstance(e, dict) and isinstance(e.get("secret_key"), str):
+        if isinstance(e, dict) and isinstance(e.get("secret_key"), str) and aws.own(e["secret_key"], du_an.secret_repos()):
             v = e.get("secret_value")
             out[e["secret_key"]] = sorted(v) if isinstance(v, dict) else []
     return out, age
+
+
+def show_in_finder(env: str, name: str) -> dict:
+    """POST /sm/finder (Files on Mac): mở Finder, chọn sẵn tệp secret của env. Chỉ tệp aws_secrets_* trong thư mục resources của Project; tên không có đường."""
+    e = str(env or "").lower()
+    if e not in [str(x).lower() for x in config.SM_ENV] or not re.fullmatch(r"aws_secrets_[\w.-]+\.json", str(name or "")):
+        return {"loi": "Invalid request."}
+    p = config.ROOT / "resources" / du_an.tag() / e / name
+    if not p.is_file():
+        return {"loi": "The file is not on this Mac any more."}
+    try:
+        ok = subprocess.run(["/usr/bin/open", "-R", str(p)], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    return {"ok": True} if ok else {"loi": "Finder did not open."}
 
 
 def file_path(env: str) -> str:
@@ -196,7 +212,7 @@ def secrets(pid: str, new: bool = False) -> dict:
     if p["status"] != "ok":
         return {"loi": sm_ds.SIGNED_OUT, "dang_nhap": True}
     envs = [e.lower() for e in (p["envs"] or project_envs())]
-    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(config.SERVICES)), new)
+    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new)
     if d.get("loi"):
         return d
     now, local = time.time(), {e: _local(e) for e in envs}
@@ -278,10 +294,12 @@ def fetch(d: dict) -> dict:
                     items[i] = new[x["secret_key"]]
                     seen.add(x["secret_key"])
             items += [v for k, v in sorted(new.items()) if k not in seen]
+            items = [x for x in items if not isinstance(x, dict) or aws.own(str(x.get("secret_key") or ""), du_an.secret_repos())]  # Fetch dọn secret không thuộc repo đang dùng
             old = sm.write_current_file(e, items)
             kept = f" Previous version in {old.name}."
         else:
-            items = [x for x in (json.loads(base.read_text(encoding="utf-8")) if base else []) if isinstance(x, dict) and x.get("secret_key") not in new]
+            items = [x for x in (json.loads(base.read_text(encoding="utf-8")) if base else []) if isinstance(x, dict) and x.get("secret_key") not in new
+                     and aws.own(str(x.get("secret_key") or ""), du_an.secret_repos())]
             t2 = directory / f"aws_secrets_{e}.moi.json"
             t2.write_text(json.dumps(sorted(items + list(new.values()), key=lambda x: x["secret_key"]), ensure_ascii=False, indent=2), encoding="utf-8")
             t2.chmod(0o600)

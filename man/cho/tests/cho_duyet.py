@@ -156,7 +156,7 @@ waiting.outside_view = lambda rest, f: {"ds": [], "dem": 0, "loi": [], "dang_doc
 DAP = {}
 
 
-def fake_read(project, which="all"):
+def fake_read(project, which="all", new=False):
     doc_goi.append((project, which))
     k = DAP.get(project) or {"du_an": project, "envs": [], "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {}, "chua_dat": []}
     return {**k, "rc": 0}

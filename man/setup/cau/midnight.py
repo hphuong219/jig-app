@@ -694,7 +694,8 @@ def view() -> dict:
         "tools": tool_rows(), "term_ttyd": config.TERM_MODE == "ttyd", "rail_an": rail_hidden(),
         "ws": ws, "du_an": {"ma": p["ma"], "ten": p["ten"]},
         "du_an_ds": [{"ma": i["ma"], "ten": i["ten"], "mau": i.get("mau", 0), "so_repo": len(i["repos"]), "envs": i.get("envs", []), "co_san": bool(i.get("co_san")),
-                      "nhom": i.get("gitlab_nhom", ""), "tag": i.get("sm_tag", ""), "doi_chieu": bool(i.get("doi_chieu"))} for i in items],
+                      "nhom": i.get("gitlab_nhom", ""), "tag": i.get("sm_tag", ""), "doi_chieu": bool(i.get("doi_chieu")),
+                      "repos": [{"ten": r, "dung": not m.get("tat")} for r, m in sorted(i["repos"].items())]} for i in items],
         "aws_profiles": profiles, "aws_env": _aws_map(),
         "xuat": {**x, "luc": _shared_at()}, "themes": _themes(), "lien_ket": cai_dat.links(),
         # L2 (1.22): bản dựng thiếu skill; lần chuyển token vào Keychain hỏng (FR-100); dòng đã chuyển thư mục dữ liệu (FR-140, chỉ máy từng có thư mục cũ)

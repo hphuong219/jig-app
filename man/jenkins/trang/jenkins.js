@@ -24,6 +24,7 @@ const KQ = { ok: 'done', loi: 'failed', khong_ro: 'unknown result' };
 const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
 const PARAM_VALUE = /^[\w.:/+-]*$/; // giá trị param cầu nhận (man/jenkins/cau/jenkins.py PARAM)
 const GATE_KEYS = new Set(['RC_TAG', 'IMAGE_TAG']); // FR-224: Rebuild ở env có gate chỉ kiểm hai param này (cầu GATE_KEYS)
+const SRC = { PT: 'SIT', UAT: 'SIT', PREPROD: 'UAT', PROD: 'PREPROD' }; // env nguồn của gate (GATE_SRC của skill jenkins): Trigger chọn sẵn tag ở đó và chỉ ghi «on» env này
 const ERR_LINE = /\bERROR\b|\berror:|FAILED|FAILURE|Caused by|Exception|Traceback|fatal:|exit code [1-9]|npm ERR!/;
 
 // ── Gọi cầu: JSON; da (mã Project) gửi header X-Jig-Project khi màn gộp nhiều Project (FR-135); không thì lớp bọc fetch của chung.js gắn ──
@@ -434,7 +435,7 @@ JIG.screen('jenkins', {
       if (kind === 'replay') return replayFlow([j]);
       if (kind === 'helm') {
         // D-02 (FR-183, Q-M5): giao diện đúng hộp guard của prototype, không có hộp kế hoạch riêng. Cầu vẫn dựng kế hoạch ngầm trước khi mở hộp
-        // (mainScript đã tắt mọi stage trước Helm Deploy, so băm, sống 10 phút); dựng hỏng thì toast lỗi và không mở hộp.
+        // (Jenkins có cho Restart from Stage ở Helm Deploy không, sống 10 phút); dựng hỏng thì toast lỗi và không mở hộp.
         const p = await busyCall('Jig is building a plan', '/jenkins/helm/ke-hoach', { url: j.url }, j.da);
         if (!p || p.loi) { JIG.toast(esc((p && p.loi) || 'Jig could not build the plan.'), 'err'); return; }
         const ok = await JIG.guard({ title: `Retrigger Helm ${esc(j.svc)} #${esc(j.id)} on ${esc(p.env)}`, env: p.env, confirm: 'Retrigger Helm', code: await codeMode(), body: `<p>Starts a new build of <b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> running only the <b>Helm Deploy</b> job with the same image. Earlier stages are reused.</p>` });
@@ -656,10 +657,11 @@ JIG.screen('jenkins', {
       const tagsOf = (s) => [...new Set(envs.map((e) => tagOf((table()[s] || {})[e])).filter(Boolean))];
       // FR-223 (AC-342): tag GitLab qua /tags?repo= của màn Git (mới nhất trước), tag đang chạy trên env kèm ghi chú env, «Other ref…» gõ tay
       const gl = new Map(), chosen = new Map(); let glErr = '';
-      const onEnvs = (s, t) => envs.filter((e) => tagOf((table()[s] || {})[e]) === t);
+      const onSrc = (s, t) => (SRC[env] && tagOf((table()[s] || {})[SRC[env]]) === t ? [SRC[env]] : []);
       const listOf = (s) => [...new Set([...(gl.get(s) || []), ...tagsOf(s)])];
-      const defOf = (s) => picked.get(s) || chosen.get(s) || listOf(s)[0] || '';
-      const optsOf = (s) => { const v = defOf(s), l = listOf(s), all = v && !l.includes(v) ? [v, ...l] : l; const on = (t) => onEnvs(s, t);
+      const srcTag = (s) => (env === 'UAT' ? (gl.get(s) || [])[0] || '' : SRC[env] ? tagOf((table()[s] || {})[SRC[env]]) : ''); // UAT build RC tag mới: tag GitLab mới nhất
+      const defOf = (s) => picked.get(s) || chosen.get(s) || srcTag(s) || listOf(s)[0] || '';
+      const optsOf = (s) => { const v = defOf(s), l = listOf(s), all = v && !l.includes(v) ? [v, ...l] : l; const on = (t) => onSrc(s, t);
         return (all.length ? all.map((t) => `<option value="${esc(t)}" ${t === v ? 'selected' : ''}>${esc(t)}${on(t).length ? ' · on ' + esc(on(t).join(', ')) : ''}</option>`).join('') : '<option value="">No tag on any env</option>') + '<option value="__ref">Other ref…</option>'; };
       const glNote = () => { const n = dr.el.querySelector('[data-tgl]'); if (n) n.innerHTML = glErr ? `<div class="callout err jk-tgl">${icon('alert')}<span>Could not read tags from GitLab (${esc(glErr)}). Showing the tags running on the envs.</span></div>` : ''; };
       const readTags = async () => {

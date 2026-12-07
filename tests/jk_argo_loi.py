@@ -24,7 +24,7 @@ MUTANTS = [
     ("C3 tag hex 8–40 ký tự bị tra như tag", "jenkins_cfm.py", 'TAG_HEX = re.compile(r"[0-9a-fA-F]{8,40}")', 'TAG_HEX = re.compile(r"[0-9a-fA-F]{40}")'),
     ("C4 tag không có trên GitLab báo như GitLab từ chối", "jenkins_cfm.py", 'f"Tag {tag} is not on GitLab." if e.code == 404 else ', ""),
     # Cầu, Argo đọc (FR-163 đến FR-165)
-    ("C5 /argo/app không đọc câu health", "argo_token.py", '"status.health.status", "status.health.message",', '"status.health.status",'),
+    ("C5 /argo/app không đọc câu health", "argo_token.py", '"chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),', '"chu": "", "ban": revision_of(sync),'),
     ("C6 Warnings không lọc 1 giờ", "argo_token.py", "        if t is None or now - t > WHY_HOUR:", "        if t is None:"),
     ("C7 Unhealthy resources giữ cả node Healthy", "argo_token.py", 'and n["health"]["status"] != "Healthy"]', "]"),
     ("C8 Pod logs mặc định đọc cả log, không tailLines", "argo_token.py", '**({"tailLines": str(tail)} if tail else {})', "**{}"),
@@ -59,7 +59,7 @@ MUTANTS = [
     ("T8 đóng Pod logs không huỷ Live tail", "man/argo/trang/argo.js", "onClose: () => stopLive(),", "onClose: () => {},"),
     ("T9 Previous run không bật sẵn khi pod có restart (M-A4)", "man/argo/trang/argo.js", "const prevOn = (p) => p.khoi_dong > 0 && !p.ready;", "const prevOn = () => false;"),
     ("T11 build vừa xong không nháy", "man/jenkins/trang/jenkins.js", "changed.forEach((j) => { j.flash = true; });", ""),
-    ("T12 việc ghi đang chạy không đọc lại dòng giữa các bước (FR-193)", "man/argo/trang/argo.js", "if (cur && b.at !== seen) { seen = b.at; readRow(cur); }", "if (cur && b.at !== seen) { seen = b.at; }"),
+    ("T12 việc ghi đang chạy không đọc lại dòng giữa các bước (FR-193)", "man/argo/trang/argo.js", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; }"),
     ("T13 ⋯ của dòng Argo là icon nét, không phải icon tô của prototype (D-07)", "man/argo/trang/argo.js", "aria-haspopup=\"menu\">${icon('more-fill')}</button>", "aria-haspopup=\"menu\">${icon('more')}</button>"),
     ("C27 PREPROD đi cụm PROD mà ghi Argo không cần phiên PROD (D-18)", "cau/prod_session.py", 'return refusal() if is_prod(env) or to_chuc.cluster(str(env or "")) == "prod" else None', "return refusal() if is_prod(env) else None"),
     ("T10 giờ log theo UTC (M-A3)", "man/argo/trang/argo.js", "${p(d.getHours())}:${p(d.getMinutes())}", "${p(d.getUTCHours())}:${p(d.getUTCMinutes())}"),

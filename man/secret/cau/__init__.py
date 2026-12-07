@@ -49,6 +49,7 @@ ROUTES = {
     ("POST", "/sm/so"): lambda h, d: h._json(sm.sm_compare(d)),
     ("POST", "/sm/so-env"): lambda h, d: h._json(sm.sm_compare_env(str(d.get("env_a", "")), str(d.get("env_b", "")))),
     ("POST", "/sm/xoa"): lambda h, d: h._json(sm.sm_delete(str(d["env"]), str(d["ten"]), str(d.get("ma_xn") or ""))),
+    ("POST", "/sm/finder"): lambda h, d: h._json(midnight.show_in_finder(str(d.get("env") or ""), str(d.get("ten") or ""))),
     ("POST", "/sm/do"): lambda h, d: h._json(sm.sm_measure(str(d["env"]))),
     ("POST", "/sm/lap"): lambda h, d: h._json(sm.sm_plan(str(d["env"]), str(d["profile"]))),
     ("POST", "/sm/day-lap"): lambda h, d: h._json(sm.sm_push_plan(str(d["env"]), str(d["profile"]))),

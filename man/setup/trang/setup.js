@@ -887,11 +887,26 @@ async function wsForm(w, atAws = false) {
       <div class="st-field"><div class="st-add"><div class="st-field grow"><label for="st-gl">Project link</label><input class="input mono" id="st-gl" value="${esc(link0)}" placeholder="${esc(gl() || 'https://gitlab.example.com')}/group/project" spellcheck="false" autocomplete="off"></div><button type="button" class="btn" data-proj-find></button></div>${rest.length ? `<small class="faint">This older workspace also has ${esc(rest.map((x) => (projOf(x) || { ten: x }).ten).join(', '))}. Saving keeps it.</small>` : ''}<div data-proj-prog></div><div data-proj-res></div></div>`}
       <div data-wsf-env></div>
       ${all ? '' : `<div class="st-field"><label>Tools to show</label><div class="st-wsf-tick">${RAIL.map((t) => `<label><input type="checkbox" class="check" data-t="${t}" ${f.cong_cu.includes(t) ? 'checked' : ''}>${RAIL_NAME[t]}</label>`).join('')}</div></div>`}
+      <div data-wsf-used></div>
       <p class="st-small faint" data-wsf-msg role="status"></p></div>`,
     actions: [...(w && !all ? [{ label: 'Delete workspace', kind: 'danger', value: 'xoa' }] : []), { label: 'Cancel', kind: 'ghost', value: null }, { label: w ? 'Save' : 'Create', kind: 'primary', value: 'luu' }],
     onMount(m, done) {
       const ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-wsf-msg]'), name = m.querySelector('[data-nw]'), envBox = m.querySelector('[data-wsf-env]'), projBox = m.querySelector('[data-wsf-proj]'), link = m.querySelector('#st-gl'), btn = m.querySelector('[data-proj-find]');
       let saving = false, drawn = '';
+      // Repos in use: bỏ tick thì Secrets không đọc repo đó (cầu ghi ngay); repo vẫn thuộc Project, Jenkins, Argo, Git như cũ
+      const usedBox = m.querySelector('[data-wsf-used]'), usedOf = !all && w ? projOf(f.du_an[0]) : null;
+      if (usedBox && usedOf && !usedOf.co_san && (usedOf.repos || []).length) {
+        usedBox.innerHTML = `<div class="st-field"><label>Repos in use</label><p class="st-small faint">Secrets reads only the ticked repos. Jenkins, Argo and Git still show every repo.</p><div class="st-wsf-tick">${usedOf.repos.map((r) => `<label><input type="checkbox" class="check" data-used="${esc(r.ten)}" ${r.dung ? 'checked' : ''}>${esc(r.ten)}</label>`).join('')}</div></div>`;
+        usedBox.querySelectorAll('[data-used]').forEach((x) => {
+          x.onchange = async () => {
+            const off = [...usedBox.querySelectorAll('[data-used]')].filter((y) => !y.checked).map((y) => y.dataset.used);
+            const k = await projPost('/du-an/repo-dung', { ma: usedOf.ma, tat: off }, M.du_an.ma);
+            if (!k || k.loi) { x.checked = !x.checked; JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
+            usedOf.repos.forEach((r) => { r.dung = !off.includes(r.ten); });
+            reloadTools(['sm']);
+          };
+        });
+      }
       const drawEnv = () => {
         const es = envs(), ps = projects(), opts = profilesOf(ps), seen = finder && finder.result && finder.result.envs().includes('PROD') && !prodOn();
         envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}${all ? (es.includes('PROD') ? chip('PROD') : '') : `<label class="st-wsf-prod"><input type="checkbox" class="check" data-ws-prod ${prodOn() ? 'checked' : ''}>${chip('PROD')}</label>`}</div>${all ? '' : `<small class="faint">${seen ? 'This project has PROD jobs: tick PROD to use them. ' : ''}Writes to PROD still need a PROD sign-in.</small>`}</div>

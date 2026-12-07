@@ -217,18 +217,21 @@ def _sign_in(aws: str, profile: str) -> None:
         cred = ""  # khoá tạm của role không giữ lại, chỉ cần hạn
         _step("jenkins")
         jk = _jenkins_part()
-        _step("argo")
-        ag, token = _argo_part()
-        with _lock:
+        with _lock:  # phiên mở ngay khi AWS và Jenkins PROD xong: Argo PROD có thể chờ trình duyệt tới STEP_TIMEOUT, không giữ trigger PROD lại
             if _job.get("huy"):
                 raise RuntimeError("PROD sign-in was cancelled.")
             _session.clear()
-            _session.update(bat_dau=time.time(), het=end, ai=_who(ident), profile=profile, jenkins=jk, argo=ag)
+            _session.update(bat_dau=time.time(), het=end, ai=_who(ident), profile=profile, jenkins=jk, argo={"tt": "dang", "chu": "Signing in to Argo PROD…"})
             _secret.clear()
-            if token:
-                _secret["argo"] = token
             _flags.update(da=True, bao_het=False)
             _job["loi"] = ""
+        _step("argo")
+        ag, token = _argo_part()
+        with _lock:
+            if _session.get("bat_dau") and _session.get("profile") == profile:  # phiên chưa bị đăng xuất hay thay trong lúc chờ Argo
+                _session["argo"] = ag
+                if token:
+                    _secret["argo"] = token
         until = time.strftime("%H:%M", time.localtime(end))
         activity.log_event("PROD-PHIEN", "dang-nhap", profile, "den=" + until, "jenkins=" + jk["tt"], "argo=" + ag["tt"])
         activity.log_action("prod-sign-in", "ok", env="PROD", doi_tuong=profile, ghi_chu=f"until {until}; Jenkins PROD {jk['tt']}; Argo PROD {ag['tt']}")
@@ -248,7 +251,11 @@ def sign_in(profile: str = "") -> dict:
     have = profiles()
     if not have:
         return {"loi": NO_PROFILE, "can_profile": True}
-    profile = profile or have[0]
+    if not profile:  # nút Sign in to PROD không nêu profile: profile PROD gán cho workspace đang dùng, chưa gán thì profile đầu
+        from cau import workspaces
+        from nguon.aws import env_profile
+        mine = env_profile.profile_for(workspaces.active().get("ma", ""), "PROD")
+        profile = mine if mine in have else have[0]
     if profile not in have:
         return {"loi": f"Profile {profile[:64]} is not a PROD profile in Setup › AWS."}
     aws = _aws()

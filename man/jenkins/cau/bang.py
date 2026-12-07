@@ -126,7 +126,7 @@ def rows(env: str, new: bool = False) -> dict:
     env = str(env or "").upper()
     if env not in [str(e).upper() for e in du_an.ENV_ORDER]:
         return {"loi": f"Environment {env} is not in this project."}
-    t = jk.status_table(new)
+    t = jk.status_table(new, env)
     if not isinstance(t, dict) or t.get("loi"):
         return {"loi": (t or {}).get("loi") or "Jig could not read Jenkins.", **({"doc_luc": t.get("doc_luc")} if isinstance(t, dict) and t.get("doc_luc") else {}),
                 "cum": (t or {}).get("cum") or jk.clusters()}

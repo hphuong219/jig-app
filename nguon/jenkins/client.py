@@ -39,21 +39,27 @@ def clusters() -> list[dict]:
              **({"chu": to_chuc.cluster_state("jenkins", envs[0])["chu"]} if not to_chuc.cluster_url("jenkins", c) else {})} for c, envs in by.items()]
 
 
-def status_table(new: bool) -> dict:
+def recheck(new: bool) -> dict:
+    """Refresh: tiến trình con gọi Jenkins dù cụm đang tạm ngừng vì vừa từ chối token (jenkins_cfm.PAUSE)."""
+    return {"env": {"JIG_KIEM_LAI": "1"}} if new else {}
+
+
+def status_table(new: bool, env: str = "") -> dict:
+    """Bảng build mới nhất. `env`: chỉ env đó (tab Status), đệm riêng mỗi env; rỗng: mọi env (Compare, Secrets, Git)."""
     def fetch():
-        rc, out = runner.run("bang", limit=90)
+        rc, out = runner.run("bang", *([env] if env else []), limit=90, **recheck(new))
         try:
             return {"bang": json.loads(out), "luc": time.strftime("%H:%M:%S")} if rc == 0 else runner.classify(rc, out)
         except ValueError:
             return runner.classify(rc, out)
-    k = runner.memo("bang", TABLE_TTL, fetch, new)
+    k = runner.memo(f"bang:{env}" if env else "bang", TABLE_TTL, fetch, new)
     return {**k, "cum": clusters()} if isinstance(k, dict) else k
 
 
 def me(new: bool = False) -> dict:
     """FR-161: người dùng của token Jenkins mỗi cụm, để lọc Triggered by me. Đọc một lần mỗi giờ; token không qua trang."""
     def fetch():
-        rc, out = runner.run("toi", limit=60)
+        rc, out = runner.run("toi", limit=60, **recheck(new))
         try:
             return {"toi": json.loads(out)} if rc == 0 else runner.classify(rc, out)
         except ValueError:
@@ -94,7 +100,7 @@ def gate_result(rc: int, log: str, ref: str) -> dict:
 def pending(new: bool = False) -> dict:
     """Build chờ duyệt kèm kết quả gate. `duoc` chỉ đúng với env cao hơn SIT, một input, không có ô tham số."""
     def fetch():
-        rc, out = runner.run("cho-duyet", limit=120)
+        rc, out = runner.run("cho-duyet", limit=120, **recheck(new))
         try:
             items = json.loads(out.strip().splitlines()[-1]) if rc == 0 else None
         except (IndexError, ValueError):
