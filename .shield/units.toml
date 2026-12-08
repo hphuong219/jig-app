@@ -1503,7 +1503,7 @@ fr = ["FR-92"]
 round_born = 1
 title = "Field mã đọc không có mặc định mà tệp secret chưa có hay rỗng thì báo phải điền (FR-92, Phương báo 18/11): Fill secrets tính là cần (can), chip đỏ code needs, no default, nằm trong bộ lọc Fields the code needs, lên đầu nhóm, đếm vào N need a value ở đầu thẻ; field có mặc định trong mã giữ nguyên. Compare with code: ô tổng và cột No default đếm field nhóm khong_mac_dinh, tiêu đề ghi vs main hay vs latest build kèm khoảng ngày commit, cột Commit có ngày; kết quả lưu riêng theo chế độ (<env>.main.json, <env>.build.json), trang hiện kết quả của chế độ ở ô Code, Fill dùng kết quả hợp lệ mới hơn và tự nạp lại khi phép so của env đó xong (trừ khi đang sửa dở), đọc được tệp cũ <env>.json; prod ghi Latest build of the environment (uses preprod build)"
 scope = ["cau/sm.py", "cau/server.py", "Makefile", "cau/trang/secret.js", "cau/trang/secret.html", "tests/sm_dien.py", "tests/secret_trang.test.cjs", "tests/e2e_cai_dat.cjs", "tests/e2e_secret.sh", "tests/e2e_secret.cjs", "tests/e2e_secret_mac.sh"]
-receipt_cmd = "python3 tests/sm_dien.py AC-190 && node --test --test-name-pattern='^AC-190 ' tests/secret_trang.test.cjs"
+receipt_cmd = "python3 tests/sm_dien.py AC-190"  # AC-392: phần trang 1.22 (secret_trang.test.cjs) gỡ; chip Fill chép sang man/secret/tests/sm_do.test.cjs
 falsifier = "field nhóm khong_mac_dinh mà tệp chưa có hay rỗng không có can, không có chip code needs, no default, bị bộ lọc Fields the code needs ẩn, không đếm vào need a value; field có mặc định (mac_dinh) hay khong_mac_dinh đã có giá trị bị tính là cần; Compare không có ô hay cột đếm field không mặc định, tiêu đề không ghi vs main/vs latest build; phép so chế độ build (sau Fetch, Push, Save) đè kết quả main hay trang chế độ main hiện kết quả build; tệp cũ <env>.json không còn đọc được; prod thiếu (uses preprod build); đo thật: python3 .sas-jig/shield/mac.py e2e tests/e2e_secret_mac.sh có dòng HONG"
 needs = ["machine"]
 
@@ -1778,7 +1778,7 @@ fr = ["FR-143"]
 round_born = 1
 title = "Biến bắt buộc thiếu và mặc định chỉ chạy ở local chỉ ⚠, không chặn duyệt (FR-143, Phương 26/11 câu 2); luật giá trị, mặc định chung, kiểm chéo, độ dài ≥ 32 byte của ClassForMe không áp cho Project khác; Fill chip vàng, không chip đỏ; Overview tính vào «xem»"
 scope = ["kiem_env.py", "khuon_env.py", "cau/matrix.py", "cau/sm.py", "cau/trang/secret.js", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
-receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+receipt_cmd = "python3 tests/cmp_khuon.py"  # AC-392: phần trang 1.22 (cmp_trang.test.cjs) gỡ
 falsifier = "biến bắt buộc thiếu của Project khác lên Must fix, chặn duyệt hay thành chip đỏ ở Fill; luật riêng của ClassForMe (giá trị, độ dài, kiểm chéo) áp cho Project khác; nhãn lặp; Overview đếm thành lỗi"
 needs = ["machine"]
 
@@ -1789,7 +1789,7 @@ fr = ["FR-144"]
 round_born = 1
 title = "Nhãn trên Compare, Fill và Overview (FR-144, Phương 26/11 câu 1 và 7): Vite so chỉ tên, nhãn partial, DEV và MODE không tính; eaw-payment và repo trống khác hiện «empty repo», không báo lỗi; repo chưa hỗ trợ hiện «not compared»; Overview ô repo trống là «— empty repo», không phải ô lỗi"
 scope = ["cau/trang/secret.js", "cau/matrix.py", "doi_chieu_env.py", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
-receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+receipt_cmd = "python3 tests/cmp_khuon.py"  # AC-392: phần trang 1.22 (cmp_trang.test.cjs) gỡ
 falsifier = "repo Vite bị so như backend hay thiếu nhãn partial; DEV, MODE bị đếm; repo trống báo lỗi hay hiện như đã có giá trị (◌ set · not checked); repo chưa hỗ trợ trông như đã so"
 needs = ["machine"]
 
@@ -1800,7 +1800,7 @@ fr = ["FR-144"]
 round_born = 1
 title = "Ghi chú PREPROD (FR-144, Phương 26/11 câu 4): PREPROD so với mã và .env.example, Compare và Fill ghi rõ không có lớp manifest và nêu tiền tố nguồn ngoài; UAT không có ghi chú"
 scope = ["cau/trang/secret.js", "doi_chieu_env.py", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
-receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+receipt_cmd = "python3 tests/cmp_khuon.py"  # AC-392: phần trang 1.22 (cmp_trang.test.cjs) gỡ
 falsifier = "PREPROD thiếu ghi chú hay ghi chú hiện ở UAT; Fill PREPROD không có ghi chú ở đầu danh sách; ghi chú không nêu tiền tố nguồn ngoài"
 needs = ["machine"]
 
@@ -1822,7 +1822,7 @@ fr = ["FR-146"]
 round_born = 1
 title = "ClassForMe không đổi kết quả (FR-146): stdin sáu khoá, 12 repo, luật cũ giữ, không quét lại, không ghi chú mới, DOM như 1.17 (SM-WC1), kiem_env và jig check uat, preprod giống từng byte trước/sau 1.21"
 scope = ["cau/sm.py", "du_an.py", "doi_chieu_env.py", "cau/trang/secret.js", "tests/cmp_khuon.py", "tests/cmp_trang.test.cjs", "docs/prds/prd-jig-compare-project-khac-2026-11-27/prd.md"]
-receipt_cmd = "python3 tests/cmp_khuon.py && node --test tests/cmp_trang.test.cjs"
+receipt_cmd = "python3 tests/cmp_khuon.py"  # AC-392: phần trang 1.22 (cmp_trang.test.cjs) gỡ
 falsifier = "Compare, Fill hay Overview của ClassForMe đổi chữ, đổi số hay có phần tử mới; ClassForMe bị quét khả năng; luật REDIS_SSLMODE hay luật cũ khác đổi; đo thật: tests/e2e_ws_wk.sh có CAY_117 báo SM-WC1 HONG"
 needs = ["machine"]
 
@@ -3029,3 +3029,14 @@ receipt_cmd = "python3 tools/bien_lai.py AC-366 man/setup/tests/confirm_muc.py" 
 falsifier = "Bảng needs_code (mọi đường trong CODE × 6 env) trước và sau: ô nào ngoài /api/*×PROD đổi giá trị thì sai. Gửi API PROD không có mã và cầu không đang nhớ mã (D-15) mà đi qua thì sai. PREPROD bị đòi mã thì sai"
 after = []
 
+[[unit]]
+id = "AC-392"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Bỏ trang Secrets cũ 1.22 (/secret?cu=1, secret.js và route chỉ trang này dùng — route /sm/* hoãn sang AC sau cùng jig-svc-loi); lối vào cũ chuyển sang màn Secrets Midnight"
+scope = ["man/secret/cau/__init__.py", "man/secret/trang/secret.*", "man/secret/README.md", "jig_check.py", "man/secret/tests/**", "tests/fill_nap.test.cjs", "tests/secret_trang.test.cjs", "tests/env_chung.test.cjs", "tests/chon_het.test.cjs", "tests/cmp_trang.test.cjs", "tests/ma_tran_trang.test.cjs", "tests/cmp_loi.py", "tests/post_trang.test.cjs", "tests/nut_ghi.test.cjs", "tests/duong_ghi.test.cjs", "tests/ranh_gioi_loi.py", "tests/khung_proto.test.cjs", "tests/gop.py", "tests/nguon_cau.py", "tests/nguon_cau.cjs", "tests/kiem_icon_no.json", "tests/LOI", "tests/ui_kiem.py", "tests/cai_dat.py", "tests/ssh_luu.py", "tests/ws_trang.test.cjs", "tests/ws_ghep.test.cjs", "tests/ma_nho_trang.test.cjs", "tests/gop_jenkins.test.cjs", "tests/hoi_claude.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-392 man/secret/tests/sm_trang.test.cjs"
+falsifier = "GET /secret?cu=1 còn trả trang 1.22 thì sai; rg 'PROD_KHOA|cu=1' man/secret ui shell.html còn kết quả thì sai"
+after = []

@@ -416,18 +416,6 @@ after = ["AC-362", "AC-363", "AC-364", "AC-365", "AC-366", "AC-367", "AC-368", "
 needs = ["machine"]
 
 [[unit]]
-id = "AC-392"
-type = "AC"
-fr = ["FR-238"]
-round_born = 1
-chu = "jig-svc-secret"
-title = "Bỏ trang Secrets cũ 1.22 (/secret?cu=1, secret.js và route chỉ trang này dùng); lối vào cũ chuyển sang màn Secrets Midnight"
-scope = ["man/secret/cau/__init__.py", "man/secret/trang/secret.*", "man/secret/README.md", "jig_check.py", "man/secret/tests/**", "tests/fill_nap.test.cjs", "tests/secret_trang.test.cjs", "tests/env_chung.test.cjs", "tests/chon_het.test.cjs", "tests/cmp_trang.test.cjs", "tests/ma_tran_trang.test.cjs", "tests/cmp_loi.py"]
-receipt_cmd = "python3 tools/bien_lai.py AC-392 man/secret/tests/sm_trang.test.cjs"
-falsifier = "GET /secret?cu=1 còn trả trang 1.22 thì sai; rg 'PROD_KHOA|cu=1' man/secret ui shell.html còn kết quả thì sai"
-after = []
-
-[[unit]]
 id = "AC-393"
 type = "AC"
 fr = ["FR-233"]

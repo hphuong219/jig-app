@@ -66,3 +66,7 @@
 - 2026-12-08 [Q2-3] Argo: không thêm cột quyền (lệch prototype có chủ ý), lý do hiện cạnh nút.
 - 2026-12-08 [Q2-4] Authority chọn b2 «không chặn gì»: bỏ chốt D-79 phần Secrets không chép/gợi ý value PROD; chỉ giữ che mặc định + Show. AC-385 viết lại.
 - 2026-12-08 [Q2-5] Fill PROD giữ «skipped: same value already»: route so value ở cầu (AC-394), value không về trang.
+- 2026-12-08 [AC-355..394] Khai trước đơn vị chưa có test làm P-FIT-J-DO đỏ, guard_commit chặn mọi commit: chỉ khai vào units.toml lúc giao LÀM (chờ ở units-cho.toml). Receipt chỉ ghi tệp test có chấm mã AC.
+- 2026-12-08 [bo-phien-prod] Authority: rebase lên perf/tang-toc-2026-12-08, PR #17 vào nhánh đó; sau lượt đó KHÔNG chạy make check nữa, test do phiên khác làm.
+- 2026-12-08 [AC-392] Gỡ một trang kéo theo receipt AC cũ trỏ tệp test đã xoá và test chung trong tests/*.test.cjs: trước khi giao, rg tên tệp/hằng bị gỡ trong .shield/units.toml và tests/ để đưa sẵn vào scope (AC-392 phải mở scope 3 lần).
+- 2026-12-08 [AC-392] Còn nợ test Midnight: AC-197/200/202 env nhớ theo workspace (cần AC trước), AC-207 khác Project, FR-107 Ask Claude DOM, FR-110 tab Files. AC-184 mã nhớ hết lý do (Q-M2).
