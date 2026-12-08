@@ -38,7 +38,9 @@ export const resolve = (from, p, home) => {
   return '/' + out.join('/');
 };
 /** Thư mục trước, rồi tên theo số tự nhiên (prototype natural; cầu cũng xếp như vậy). */
-export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || String(a.ten).localeCompare(String(b.ten), 'en', { numeric: true });
+// AC-458: một Intl.Collator dựng sẵn (localeCompare có options dựng collator mỗi phép so: rows() 2000 mục 26,7 ms → ~1 ms), cùng thứ tự.
+const COLL = new Intl.Collator('en', { numeric: true });
+export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || COLL.compare(String(a.ten), String(b.ten));
 
 // ── Breadcrumb: dưới home thì từ ~; hơn 4 đoạn thì giữ đoạn đầu, …, hai đoạn cuối (prototype drawEx) ──
 export function crumbs(root, home) {
