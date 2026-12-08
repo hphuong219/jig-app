@@ -41,3 +41,10 @@
 - 2026-12-03 [D-GH-4] bo_do.TEP_DO nhận cả `man/<màn>/tests/…` (sj_dau.tep_test dùng chung regex). Kiểm «nhắc mã» đòi dấu nháy ngay trước mã (`'AC-n`), nên tên test kiểu `'FR-192 (AC-285) …'` bị báo dù bien_lai.py chạy được; 45 chỗ như vậy + 16 chỗ thật không nhắc mã (AC-170/171/184/199/263 setup, 196 cho, 197/205-207 git, 287/288/292 argo, 317, 333) — chờ lead quyết.
 - 2026-12-03 Thử bo_do.do_phep_do nhanh: goc scratch có `.shield/units.toml` + tệp test, gọi `bo_do.do_phep_do(Path(goc))`; do.py chỉ in 20 dòng đầu mỗi luật.
 - 2026-12-03 [AC-352..354] Phát hành 2.1.1 (commit a08db75c, chỉ VERSION; mốc cổng bản sau = `: phát hành Jig 2.1.1`); Jig-2.1.1.{dmg,jigupdate} ở ~/Downloads Mac (build 20261203102630), vượt cổng, không gửi/PR/push.
+
+## Bỏ phiên PROD (PRD prd-jig-bo-phien-prod-2026-12-08, XÉT 2026-12-08)
+- 2026-12-08 [AC-362] `.sas-jig/shield/mac.py:34` LOI = build-app.sh, app/main.swift, devops_cau.py, cau/server.py, cau/config.py: chỉ các tệp này làm lệch e2e MỌI đơn vị; cau/core.py KHÔNG thuộc LOI. Đổi server.py/build-app.sh gộp một commit, đi đầu đợt.
+- 2026-12-08 [AC-362] Route /phien-prod* nằm ở cau/core.py (của lõi), không ở server.py; PROD_WRITE nằm ở cau/prod_session.py (của jig-svc-setup). Đề xuất tách 362a (server.py) / 362b (core.py, ngay trước AC-363 xoá prod_session.py).
+- 2026-12-08 [AC-378] Token Argo PROD hiện chỉ sống trong phiên (argo_sso.py prod → prod_session._secret → argo_env, dùng ở man/argo/cau/argo.py:67, nguon/argo/cum.py:34); bỏ phiên phải chốt nguồn Keychain ARGO_PROD_TOKEN.
+- 2026-12-08 Công cụ tra chủ: `python3 ../factory-agent/shield/chu.py ai --goc . <tệp>` (không có ../shield/chu.py). Test phiên PROD ở tests/ đều MỒ CÔI dù có trong tests/LOI.
+- 2026-12-08 tests/e2e_dong_phien* là phiên SSH (AC-180), không dính PROD.

@@ -1,13 +1,13 @@
 ---
 title: "Jig: bỏ phiên PROD, dựa vào quyền của token; nút bật nghĩa là bấm là chạy được"
-status: ĐÃ XÉT (8/8 chủ, 2026-12-08) — chờ Cổng Q1
+status: Q1 DUYỆT 2026-12-08 (Q-A..Q-G đã chốt) — đang lập Plan
 created: 2026-12-08
 ---
 # PRD: bỏ phiên PROD của Jig, dựa vào quyền của token
 
 Lời Authority nguyên văn: `yeu-cau.md`. Đầu vào đã chốt (không bàn lại): `../de-xuat-2026-12-08-bo-phien-prod.md` mục «Chốt theo màn» và «Kết Q&A»; prototype `../prototype-bo-phien-prod-2026-12-08/prototype.html`. Báo cáo XÉT PRD của 8 chủ: `xet/<chủ>.md`.
 
-**Mã:** FR-232..FR-241, AC-362..AC-391, D-77..D-79.
+**Mã:** FR-232..FR-241, AC-362..AC-392, D-77..D-79.
 **Màn bị chạm:** lõi (jig-svc-loi), Khung app (jig-svc-vo), Setup (jig-svc-setup), Jenkins (jig-svc-jenkins), Waiting on me (jig-svc-cho), Argo (jig-svc-argo), Secrets (jig-svc-secret), API (jig-svc-api). SSH chỉ nhận lại test `e2e_dong_phien*` (không đổi mã). Git không chạm.
 **Cỡ:** L. Chạm lõi, 8 chủ, khoảng 35 tệp test phải viết lại hoặc xoá. Không đổi stack (cả 8 chủ xác nhận).
 **Phụ thuộc PRD khác:** FR-228/AC-355 (hàm `sts` ở `nguon/aws/sso.py`) phải xong trước AC-379. FR-231/AC-359, AC-360 (Jenkins) xong trước AC-373. AC-361 gộp vào AC-373.
@@ -87,7 +87,7 @@ Lời Authority nguyên văn: `yeu-cau.md`. Đầu vào đã chốt (không bàn
 - `ly_do: { <hành động>: "<câu>" }`;
 - `luc`.
 
-Khi C-PROD-1 khác `san_sang` thì mọi `quyen` là null và lý do lấy từ C-PROD-1. Ý nghĩa của `null` khi token sẵn sàng nhưng không đọc được quyền: **xem Q-A ở §6**. Màn không có C-PROD-2 (API) thì thành phần nút coi là «không áp dụng».
+Khi C-PROD-1 khác `san_sang` thì mọi `quyen` là null và lý do lấy từ C-PROD-1. `null` khi token sẵn sàng nhưng không đọc được quyền (Authority 2026-12-08, Q-A: «chọn 2, bật kèm Permission not checked»): nút **bật** kèm dòng «Permission not checked»; lần ghi đầu bị 403 thì mục và hành động đó thành `false` (tắt, kèm lý do) và ghi Activity. Màn không có C-PROD-2 (API) thì thành phần nút coi là «không áp dụng».
 
 **Cache (theo báo cáo XÉT):**
 | Thứ | Giữ khi tốt | Giữ khi lỗi |
@@ -124,31 +124,31 @@ Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in x
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
 | AC-368 | jig-svc-vo | Bỏ:<br>- chip `#tb-prod` (`shell.html:680-689`);<br>- lệnh mở phiên trong bảng lệnh (`shell.html:1052`);<br>- toast và bộ bọc `can_phien_prod` (`ui/chung.js:223-228`);<br>- mã chết `chung.js:150` (PROD_KHOA) và `:189-212` (ppVe, ppKhung).<br>Đi cùng hoặc sau khi Setup gỡ khối Production và Secrets gỡ nút của mình | `rg 'tb-prod\|PROD_KHOA\|ppVe\|ppKhung\|ppToast\|can_phien_prod\|Sign in to PROD\|phien-prod' ui/ shell.html` còn kết quả thì sai |
-| AC-369 | jig-svc-vo | Thành phần nút ghi PROD dùng chung, gồm:<br>- `JIG.prodGate(src, quyen, act)`: hàm thuần, trả bật/tắt kèm lý do;<br>- `JIG.prodNote`: callout cho lý do của nguồn;<br>- `JIG.prodBtn`: nút, lý do riêng của mục đặt cạnh nút, nối bằng `aria-describedby`;<br>- `JIG.openSetup(dich)`: đường duy nhất mở Setup;<br>- bộ chặn click `[data-pg-tat]`.<br>Có biến thể cho ô chọn và nút thanh lô (Waiting, lô Argo). `dang_kiem` hiện «Checking access…». Màn vẽ lại không làm nút bật lại | Test hàm thuần:<br>- `dang_kiem` → bật thì sai;<br>- `tu_choi` → thiếu lý do hoặc thiếu đích `setup:prod:*` thì sai;<br>- `san_sang` + `quyen.build=false` → bật thì sai;<br>- không có `quyen` (API) + `san_sang` → tắt thì sai.<br>Lý do chỉ nằm trong `title` thì sai |
+| AC-369 | jig-svc-vo | Thành phần nút ghi PROD dùng chung, gồm:<br>- `JIG.prodGate(src, quyen, act)`: hàm thuần, trả bật/tắt kèm lý do;<br>- `JIG.prodNote`: callout cho lý do của nguồn;<br>- `JIG.prodBtn`: nút, lý do riêng của mục đặt cạnh nút, nối bằng `aria-describedby`;<br>- `JIG.openSetup(dich)`: đường duy nhất mở Setup;<br>- bộ chặn click `[data-pg-tat]`.<br>Có biến thể cho ô chọn và nút thanh lô (Waiting, lô Argo). `dang_kiem` hiện «Checking access…». Màn vẽ lại không làm nút bật lại | Test hàm thuần:<br>- `dang_kiem` → bật thì sai;<br>- `san_sang` + `quyen.build=null` → tắt, hoặc thiếu chữ «Permission not checked», thì sai;<br>- `tu_choi` → thiếu lý do hoặc thiếu đích `setup:prod:*` thì sai;<br>- `san_sang` + `quyen.build=false` → bật thì sai;<br>- không có `quyen` (API) + `san_sang` → tắt thì sai.<br>Lý do chỉ nằm trong `title` thì sai |
 | AC-370 | jig-svc-vo | Connections thay dòng PROD session (`cau/connections.py:77-130`) bằng «PROD n/m ready» lấy từ `prod_access.view()`; m là số nguồn khác `khong_dung`. Bấm mở `#setup/prod-<nguồn đầu tiên chưa sẵn sàng>`. Nhịp kiểm ở nền giữ như hiện nay | 2/4 sẵn sàng mà dòng khác «PROD 2/4 ready» thì sai. Connections tự gọi `setup_check("jenkins_prod")` hay `sts` riêng thì sai. Mở app mà có lời gọi Keycloak thì sai |
 | AC-371 | jig-svc-vo | `cau/activity.py`:<br>- ngừng ghi `prod-sign-in/out` (dòng cũ vẫn đọc được);<br>- `log_action(nguon=)` tự điền `danh_tinh` từ cache C-PROD-1;<br>- `write_res` trả `tu_choi` cho 401/403 để màn ghi một dòng kèm danh tính;<br>- lọc thêm chuỗi dạng token hex | Ghi một dòng PROD giả với `nguon="jenkins"`: dòng thiếu `danh_tinh` thì sai. Đưa chuỗi token Jenkins 34 ký tự hex vào thông điệp: chuỗi lọt vào Activity thì sai |
-| AC-372 | jig-svc-vo | Tự về env thấp sau N phút không thao tác khi đang ở PROD (AC-330 giữ). Thời gian rảnh tính theo từng cửa sổ, gồm shell và mọi iframe. Đang bận không tính là rảnh. Có hộp «Stay on PROD» như prototype. Cờ và số phút đọc qua `/setup/nghi` | Không thao tác 16 phút mà không về env thấp (khi bật) thì sai. Gõ phím trong iframe mỗi phút suốt 20 phút mà vẫn bị đẩy về thì sai. Đang bận qua 16 phút mà bị đẩy về thì sai. Bấm «Stay on PROD» mà vẫn bị đẩy về thì sai |
+| AC-372 | jig-svc-vo | Tự về env thấp sau N phút không thao tác khi đang ở PROD (AC-330 giữ). Thời gian rảnh tính theo từng cửa sổ, gồm shell và mọi iframe. Đang bận không tính là rảnh. Có hộp «Stay on PROD» như prototype. Cờ và số phút đọc qua `/setup/nghi`; **mặc định bật, 15 phút** khi người dùng chưa lưu (Q-G) | Không thao tác 16 phút mà không về env thấp (khi bật) thì sai. Gõ phím trong iframe mỗi phút suốt 20 phút mà vẫn bị đẩy về thì sai. Đang bận qua 16 phút mà bị đẩy về thì sai. Bấm «Stay on PROD» mà vẫn bị đẩy về thì sai |
 
 ### FR-235 Jenkins
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
 | AC-373 | jig-svc-jenkins | Phép kiểm C-PROD-1 cho Jenkins PROD: `prod_ready` và `forget_prod` ở `nguon/jenkins/client.py`, lệnh `kiem` của `jenkins_cfm.py` nằm ngoài khoảng tạm ngừng 15 phút, rồi đăng ký vào `prod_access`. Mở env PROD thì kiểm. Chưa `san_sang` thì Trigger, Replay, Helm, Rebuild và lập kế hoạch tắt, kèm lý do và Open Setup | Jenkins giả: thiếu địa chỉ, thiếu token, token sai dạng, 401, 403, treo 15 s. Ca nào có nút bật thì sai. Ca treo mà sau 10 s chưa ra `loi` thì sai. Trả 200 mà nút còn tắt vì lý do token thì sai |
-| AC-374 | jig-svc-jenkins | C-PROD-2 theo job (`build`, `replay`) và theo build (`submit`, cho Waiting) qua `GET /jenkins/quyen?env=PROD`. Cách đọc chốt sau spike (Q-B):<br>- **A:** Blue Ocean `permissions` (`start`, `configure`);<br>- **B:** liên kết trên trang job/build;<br>- `submit`: lấy `submitter` của bước chờ, so với nhóm trong `whoAmI` và cờ admin.<br>Gặp 403 thì học: mục đó thành false | Jenkins giả, job A có Build và job B không: B bật hoặc A tắt thì sai. A có Build mà không có Configure: Replay của A bật thì sai. Build có `submitter` là nhóm G và user không thuộc G: `submit` khác false thì sai. Ghi job A bị 403: lần sau A vẫn bật thì sai |
+| AC-374 | jig-svc-jenkins | C-PROD-2 theo job (`build`, `replay`) và theo build (`submit`, cho Waiting) qua `GET /jenkins/quyen?env=PROD`. Làm cả hai đường, tự chọn theo dấu hiệu của server (Q-B, không spike):<br>- **A:** Blue Ocean `permissions` (`start`, `configure`);<br>- **B:** liên kết trên trang job/build;<br>- `submit`: lấy `submitter` của bước chờ, so với nhóm trong `whoAmI` và cờ admin.<br>Gặp 403 thì học: mục đó thành false | Jenkins giả, job A có Build và job B không: B bật hoặc A tắt thì sai. A có Build mà không có Configure: Replay của A bật thì sai. Build có `submitter` là nhóm G và user không thuộc G: `submit` khác false thì sai. Ghi job A bị 403: lần sau A vẫn bật thì sai |
 | AC-375 | jig-svc-jenkins | Bỏ gate ở `man/jenkins/cau/jenkins.py:451`, `:455`. Nút bật thì bấm, gõ PROD và mã là chạy | Token và quyền giả đều đủ: `/ke-hoach`, `/chay`, `/jenkins/replay` hay Rebuild ở PROD bị từ chối vì lý do khác gõ env hay mã thì sai |
 
 ### FR-236 Waiting on me
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
 | AC-376 | jig-svc-cho | (Gộp AC-361.) Có build PROD thì dùng phép kiểm Jenkins PROD. Chưa `san_sang` thì:<br>- ô chọn của các dòng PROD tắt;<br>- nút Approve và Reject trên thanh lô tắt khi lô có dòng PROD;<br>- mỗi Project có đúng một dòng lỗi «Jenkins PROD: …» kèm Open Setup.<br>Số đếm không thành «?» | Thiếu token PROD:<br>- chọn được dòng PROD thì sai;<br>- có hai dòng lỗi PROD cho cùng Project thì sai;<br>- thiếu Open Setup thì sai;<br>- còn dòng «The GitLab token is missing…» thì sai;<br>- số đếm là «?» thì sai |
-| AC-377 | jig-svc-cho | `quyen.submit` theo build, lấy từ AC-374. Build có `false` hay `null` thì không chọn được dòng đó, lý do hiện cạnh dòng. POST cũng kiểm lại `quyen`. Gặp 403 thì đánh dấu false và gọi `board.forget` | Build X có quyền, Y không: chọn được Y, hoặc không chọn được X, thì sai. POST thẳng Y mà đi qua thì sai |
-| AC-378 | jig-svc-cho | Bỏ gate ở `man/cho/cau/approve.py:48-50` và `:141-143`. Giữ gõ «PROD» + mã, giữ kiểm cùng env (`:157`), giữ Activity. Các route cũ `/duyet*` từ chối PROD (Q-F). Build nonprod và MR không đổi | Token và quyền đủ, gõ đúng: duyệt PROD bị từ chối vì phiên thì sai. Lô PROD có lẫn một mục UAT mà mục UAT được gửi thì sai. `/duyet` với build PROD mà đi qua thì sai |
+| AC-377 | jig-svc-cho | `quyen.submit` theo build, lấy từ AC-374. Build có `false` thì không chọn được dòng đó, lý do hiện cạnh dòng; `null` thì chọn được, kèm «Permission not checked» (Q-A). POST cũng kiểm lại `quyen`. Gặp 403 thì đánh dấu false và gọi `board.forget` | Build X có quyền, Y không: chọn được Y, hoặc không chọn được X, thì sai. POST thẳng Y mà đi qua thì sai |
+| AC-378 | jig-svc-cho | Bỏ gate ở `man/cho/cau/approve.py:48-50` và `:141-143`. Giữ gõ «PROD» + mã, giữ kiểm cùng env (`:157`), giữ Activity. Các route cũ `/duyet*` từ chối build PROD, nonprod như trước (Q-F). Build nonprod và MR không đổi | Token và quyền đủ, gõ đúng: duyệt PROD bị từ chối vì phiên thì sai. Lô PROD có lẫn một mục UAT mà mục UAT được gửi thì sai. `/duyet` với build PROD mà đi qua thì sai. `/duyet` với build UAT bị từ chối thì sai |
 
 ### FR-237 Argo
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
 | AC-379 | jig-svc-argo | Phép kiểm C-PROD-1 cho Argo PROD: `prod_ready()` ở `nguon/argo/cum.py`, đọc token Keychain `ARGO_PROD_TOKEN`, đăng ký vào `prod_access`. Setup bỏ `_check_argo` (`man/setup/cau/midnight.py:209-231`) và gọi hàm này. Mở PROD, hoặc PREPROD chạy trên cụm PROD, thì kiểm. Chưa `san_sang` thì Sync, Restart, Reload, Delete pod, Delete Secret tắt kèm lý do và Open Setup | Argo giả: thiếu token, JWT hết hạn, 401, 403, treo. Ca nào có nút ghi bật thì sai. JWT hết hạn mà trạng thái khác `het_phien` thì sai |
 | AC-380 | jig-svc-argo | C-PROD-2 theo app qua `GET /argo/quyen`: `can-i applications/{sync,delete}/<proj>/<app>`. Gọi song song cùng pool 6, nên bảng không chậm thêm. App thiếu quyền thì nút của app đó tắt. Lô bỏ qua app thiếu quyền và báo. Gặp 403 thì học | Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai. Lô có app thiếu quyền mà app đó vẫn được gửi thì sai |
-| AC-381 | jig-svc-argo | Bỏ `gate_cluster` ở `man/argo/cau/argo.py:17`, `:121`, `:151`, `:174`, `argo_xoa.py:18`, `:54`, `:130` và `nguon/argo/cum.py:14`. Hard refresh luôn bật. PREPROD chạy trên cụm PROD:<br>- gõ «PROD» (`PLAN_ENV` `__init__.py:51`, `argo.py:169`, `argo_xoa.py:126`, `typeToConfirm` `argo.js:603-683`, `:783`);<br>- callout «This PREPROD writes to the PROD cluster».<br>Trần 5 app với PROD giữ; với PREPROD trên cụm PROD xem Q-E | Hard refresh ở PROD bị chặn thì sai. PREPROD trên cụm PROD mà gõ «PREPROD» vẫn đi qua thì sai. Lô PROD 6 app đi qua thì sai |
+| AC-381 | jig-svc-argo | Bỏ `gate_cluster` ở `man/argo/cau/argo.py:17`, `:121`, `:151`, `:174`, `argo_xoa.py:18`, `:54`, `:130` và `nguon/argo/cum.py:14`. Hard refresh luôn bật. PREPROD chạy trên cụm PROD:<br>- gõ «PROD» (`PLAN_ENV` `__init__.py:51`, `argo.py:169`, `argo_xoa.py:126`, `typeToConfirm` `argo.js:603-683`, `:783`);<br>- callout «This PREPROD writes to the PROD cluster».<br>Trần 5 app chỉ áp env PROD; PREPROD trên cụm PROD không trần (Q-E) | Hard refresh ở PROD bị chặn thì sai. PREPROD trên cụm PROD mà gõ «PREPROD» vẫn đi qua thì sai. Lô PROD 6 app đi qua thì sai. Lô PREPROD trên cụm PROD 6 app bị chặn vì trần thì sai |
 
 ### FR-238 Secrets
 | AC | Chủ | Điều phải đúng | Falsifier |
@@ -156,14 +156,15 @@ Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in x
 | AC-382 | jig-svc-secret | Phép kiểm C-PROD-1 cho AWS PROD: `nguon/aws/prod.py`, gọi hàm `sts` của AC-355; hàm này trả `{rc, arn, account, luc}`. `_who()` chuyển từ `prod_session` sang đây. Đăng ký vào `prod_access`. Mở PROD mà chưa `san_sang` thì Fetch, Push tắt kèm lý do và Sign in AWS. Nút Sign in to PROD (`sm.js:368-371`) thay bằng Sign in AWS | aws giả, `sts` rc≠0: Fetch bật thì sai. Ngược lại, `sts` rc=0: Fetch tắt vì phiên thì sai. Còn chữ «Sign in to PROD» thì sai. Phép kiểm gọi `sts` bằng đường khác hàm của AC-355 thì sai |
 | AC-383 | jig-svc-secret | C-PROD-2 theo secret:<br>- `doc`: lấy từ lỗi AccessDenied của lệnh `list` (`nguon/aws/sm_boto.py:102-109`), không tốn thêm lời gọi;<br>- `ghi`: lệnh `quyen` gọi `iam simulate-principal-policy` một lần cho mọi ARN của profile;<br>- AccessDenied thật lúc Fetch hay Push ghi đè cache.<br>Không gọi PutSecretValue để thử | aws giả, secret S1 đọc được mà không ghi được: Push của S1 bật thì sai. Gọi thử bằng PutSecretValue thì sai. Push bị AccessDenied mà lần sau nút vẫn bật thì sai |
 | AC-384 | jig-svc-secret | Value PROD che mặc định ở cả 5 đường: `/sm/gia-tri`, `/sm/so-env`, `/sm/so` (so khác env), hộp Add missing fields, `/sm/truong` (Fill). Bấm Show một field thì chỉ field đó hiện. Thay một phần AC-350: nguồn PROD không còn điền sẵn value | Mở PROD: DOM hay phản hồi của 5 route chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai |
-| AC-385 | jig-svc-secret | Field bí mật PROD không chép và không gợi ý sang env khác (`sm.py:594`, `goi_y.py`, Add missing, Fill). Cầu cũng chặn, không chỉ trang. Field thường xem Q-D | Gọi thẳng cầu: Add missing ở UAT với nguồn PROD trả value bí mật PROD thì sai |
+| AC-385 | jig-svc-secret | Field bí mật PROD không chép và không gợi ý sang env khác (`sm.py:594`, `goi_y.py`, Add missing, Fill). Cầu cũng chặn, không chỉ trang. Field thường từ PROD chép hay gợi ý được, nhưng chỉ sau khi đã Show field đó (Q-D) | Gọi thẳng cầu: Add missing ở UAT với nguồn PROD trả value bí mật PROD thì sai. Field thường PROD chưa Show mà có nút chép bật hay value điền sẵn thì sai |
 | AC-386 | jig-svc-secret | Bỏ chặn phiên ở `midnight.py:233`, `:262`, `:328`, `goi_y.py:39`, `sm.py:317`. Giữ gõ «PROD», mã và dải đỏ khi Fetch, Save, Push, xoá | Phiên AWS và quyền đủ, gõ đúng: Fetch PROD bị từ chối vì phiên thì sai. Push PROD không gõ «PROD» mà đi qua thì sai |
+| AC-392 | jig-svc-secret | Bỏ trang Secrets cũ 1.22 (`/secret?cu=1`, `secret.js` và route chỉ trang này dùng); lối vào cũ chuyển sang màn Secrets Midnight. Đi trước hoặc cùng AC-368 (trang này còn dùng `PROD_KHOA`) | GET `/secret?cu=1` còn trả trang 1.22; `rg 'PROD_KHOA\|cu=1' man/secret ui shell.html` còn kết quả thì sai |
 
 ### FR-239 API
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
-| AC-387 | jig-svc-api | Phép kiểm C-PROD-1 cho Keycloak PROD:<br>- dùng lại password grant (`goi_api.py:303-311`) và memo `kc_card`, timeout riêng 8 s;<br>- đọc thân JSON lỗi để phân biệt `invalid_grant` với `invalid_client`;<br>- danh tính lấy từ `preferred_username`;<br>- không tự thử lại khi sai thông tin;<br>- đăng ký vào `prod_access`.<br>Chưa `san_sang` thì Send và Run flow tắt kèm lý do (phạm vi xem Q-C). Bỏ chặn phiên khi đọc (`man/api/cau/api.py:94`, `:103`) | Keycloak giả trả 401 `invalid_grant`: Send bật thì sai; có lần grant thứ hai trong 10 phút mà người dùng chưa lưu lại thì sai. Đọc request lưu sẵn ở PROD bị chặn thì sai. `client_secret` hay token lọt ra log hoặc phản hồi thì sai |
-| AC-388 | jig-svc-api | Gửi ở PROD dùng mức `"low+prod"` của AC-366: `need_confirm` (`goi_api.py:487-495`) gọi `correct_code` ở PROD, trang dùng `JIG.guard` có ô env, ô mã và Touch ID (`api.js:446-450`). Run flow ở PROD:<br>- `/api/luong/doc` trả `buoc_ke` (gồm cả bước Jig tự thêm);<br>- hộp xác nhận liệt kê đủ các bước;<br>- xác nhận một lần (`:529`);<br>- `/api/luong` từ chối nếu danh sách bước tính lại khác danh sách đã liệt kê | Luồng 5 bước: hộp liệt kê dưới 5 bước, hoặc hỏi xác nhận từng bước, thì sai. Chưa có mã và cầu không đang nhớ mã mà vẫn chạy thì sai. Danh sách bước đổi giữa lúc xem và lúc chạy mà vẫn chạy thì sai. PREPROD bị đòi mã thì sai |
+| AC-387 | jig-svc-api | Phép kiểm C-PROD-1 cho Keycloak PROD:<br>- dùng lại password grant (`goi_api.py:303-311`) và memo `kc_card`, timeout riêng 8 s;<br>- đọc thân JSON lỗi để phân biệt `invalid_grant` với `invalid_client`;<br>- danh tính lấy từ `preferred_username`;<br>- không tự thử lại khi sai thông tin;<br>- đăng ký vào `prod_access`.<br>Chưa `san_sang` thì Send và Run flow của request/luồng dùng Keycloak tắt kèm lý do; request không đăng nhập vẫn gửi được (Q-C). Bỏ chặn phiên khi đọc (`man/api/cau/api.py:94`, `:103`) | Keycloak giả trả 401 `invalid_grant`: Send của request dùng Keycloak bật thì sai; Send của request không đăng nhập tắt thì sai; có lần grant thứ hai trong 10 phút mà người dùng chưa lưu lại thì sai. Đọc request lưu sẵn ở PROD bị chặn thì sai. `client_secret` hay token lọt ra log hoặc phản hồi thì sai |
+| AC-388 | jig-svc-api | Gửi ở PROD dùng mức `"low+prod"` của AC-366: `need_confirm` (`goi_api.py:487-495`) gọi `correct_code` ở PROD, trang dùng `JIG.guard` có ô env, ô mã và Touch ID (`api.js:446-450`). Run flow ở PROD:<br>- `/api/luong/doc` trả `buoc_ke` (gồm cả bước Jig tự thêm);<br>- hộp xác nhận liệt kê đủ các bước;<br>- xác nhận một lần (`:529`);<br>- `/api/luong` từ chối nếu danh sách bước tính lại khác danh sách đã liệt kê | Luồng 5 bước: hộp liệt kê dưới 5 bước, hoặc hỏi xác nhận từng bước, thì sai. Chưa có mã và cầu không đang nhớ mã mà vẫn chạy thì sai. Danh sách bước đổi giữa lúc xem và lúc chạy mà vẫn chạy thì sai. PREPROD bị đòi mã thì sai. Luồng toàn GET ở PROD chạy không hỏi xác nhận thì sai. Mã đang nhớ hay Touch ID vừa qua mà vẫn bắt gõ mã thì sai |
 
 ### FR-240 Danh tính trong Activity theo màn
 | AC | Chủ | Điều phải đúng | Falsifier |
@@ -173,7 +174,7 @@ Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in x
 ### FR-241 Test của phiên PROD
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
-| AC-390 | theo bảng §5 | Mọi test của phiên PROD được viết lại theo D-78, hoặc xoá. Mỗi tệp còn giữ có chủ trong `chu.toml` | `rg 'can_phien_prod\|prod_session\|phien-prod\|PROD_WRITE\|gate_cluster\|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh` còn kết quả thì sai. `make check` trên Mac đỏ vì test phiên thì sai. `chu.py kiem` báo tệp mồ côi thì sai |
+| AC-390 | theo bảng §5 | Mọi test của phiên PROD được viết lại theo D-78, hoặc xoá. Mỗi tệp còn giữ nằm trong danh sách `TESTS` của chủ theo §5 (hoặc `tests/LOI`) | `rg 'can_phien_prod\|prod_session\|phien-prod\|PROD_WRITE\|gate_cluster\|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh` còn kết quả thì sai. `make check` trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong `TESTS` hay `tests/LOI` nào thì sai |
 | AC-391 | jig-svc-loi | Quét lại bằng chứng e2e toàn app sau đợt, vì commit của AC-362 làm lệch e2e của mọi đơn vị. Làm trước khi phát hành | `sj_dau.py phat-hanh` báo đơn vị nào lệch e2e thì sai |
 
 ## 5. Test phải viết lại hay xoá (đề xuất giao chủ, chốt ở Q-G)
@@ -191,30 +192,16 @@ Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in x
 
 ## 6. Câu hỏi cho Authority (Q1)
 Các câu hỏi đưa Authority lần lượt, mỗi lần một nhóm.
-- **Q-A (chung).** Token sẵn sàng nhưng không đọc được quyền theo mục, ví dụ:
-  - Jenkins không lộ quyền theo job;
-  - role AWS không có quyền simulate;
-  - không đọc được `submitter`.
-
-  Nút để tắt hẳn (an toàn nhưng PROD có thể không dùng được), hay bật kèm ghi chú «Permission not checked» rồi học từ lần 403 đầu tiên?
-- **Q-B (Jenkins, Argo).** Trước khi lập Plan, cho phép chạy spike **chỉ GET** trên Mac bằng token PROD thật:
-  - Jenkins: Blue Ocean `permissions`, `submitter` của bước chờ, `whoAmI`;
-  - Argo: `can-i` có khớp với RBAC chi tiết không.
-- **Q-C (API).**
-  - Khi Keycloak chưa sẵn sàng, Send tắt chỉ với request dùng Keycloak, hay với mọi request?
-  - Mã nhớ 15 phút và Touch ID có thay việc gõ mã khi gửi PROD không, như ở Jenkins?
-  - Luồng chỉ đọc ở PROD có cần hỏi xác nhận không?
-- **Q-D (Secrets).**
-  - Field thường (không bí mật) từ PROD có được chép sang env khác sau khi Show không?
-  - Trang 1.22 `/secret?cu=1` giữ (theo luật mới) hay bỏ?
-- **Q-E (Argo).** PREPROD chạy trên cụm PROD có chịu trần 5 app mỗi lô không? (Chốt ngày 02/12: trần chỉ áp env PROD.)
-- **Q-F (Waiting).** Các route duyệt cũ `/duyet*` không bắt gõ env. Từ chối PROD ở các route này?
-- **Q-G (Khung, đội hình).**
-  - Về env thấp khi rảnh ở PROD: mặc định bật hay tắt? (Hiện mặc định tắt.)
-  - Có sửa `chu.toml` không:
-    - thêm `cau/prod_access.py` cho Setup, bỏ `cau/prod_session.py`;
-    - `nguon/api/**` cho API;
-    - giao chủ các test mồ côi theo bảng §5.
+- **Q-A (chung) — ĐÃ CHỐT 2026-12-08:** bật kèm «Permission not checked», học từ 403 đầu tiên (xem C-PROD-2).
+- **Q-B (Jenkins, Argo) — ĐÃ CHỐT 2026-12-08:** «Đưa vào plan sau khi implement xong tôi sẽ chạy thử ở TEST ở phiên khác. phiên này chỉ implement và review code. không chạy gì». Không spike trước Plan. AC-374 làm cả hai đường đọc quyền (A Blue Ocean, B liên kết trang) và tự chọn theo dấu hiệu, không đọc được thì `null` (Q-A). AC-380 chấp nhận rủi ro RBAC chi tiết, bù bằng học từ 403. Plan có mục «Authority thử ở TEST» liệt kê việc cần thử thật.
+- **Q-C (API) — ĐÃ CHỐT 2026-12-08** («đồng ý cả ba khuyến nghị»): (1) Keycloak chưa sẵn sàng thì chỉ tắt Send/Run flow của request/luồng dùng Keycloak; request không đăng nhập vẫn gửi được. (2) Gửi PROD: mã nhớ 15 phút hay Touch ID thay việc gõ mã (D-15), gõ «PROD» vẫn bắt buộc. (3) Luồng chỉ đọc ở PROD vẫn hỏi xác nhận.
+- **Q-D (Secrets) — ĐÃ CHỐT 2026-12-08** («đồng ý cả hai khuyến nghị»): (1) field thường từ PROD chép/gợi ý được sang env khác, nhưng chỉ sau khi đã Show field đó; field bí mật vẫn không. (2) Bỏ trang 1.22 `/secret?cu=1` trong đợt này (AC-392).
+- **Q-E (Argo) — ĐÃ CHỐT 2026-12-08** («không áp . để full»): PREPROD chạy trên cụm PROD KHÔNG chịu trần 5 app; trần chỉ áp env PROD (giữ chốt 02/12).
+- **Q-F (Waiting) — ĐÃ CHỐT 2026-12-08** («đồng ý, từ chối PROD ở route cũ»): route cũ `/duyet*` từ chối build PROD; nonprod qua route cũ như trước.
+- **Q-G (Khung, đội hình) — ĐÃ CHỐT 2026-12-08** («đồng ý cả hai, sửa chu.toml đi»):
+  - Tự về env thấp khi rảnh ở PROD: **mặc định bật, 15 phút** với người chưa lưu cài đặt; ai đã tắt thì giữ tắt.
+  - `chu.toml` đã sửa: `cau/prod_access.py` cho jig-svc-setup (cạnh `cau/prod_session.py` tới AC-367), `nguon/api/**` cho jig-svc-api. `chu.py kiem` báo «MẪU RỖNG» hai mẫu này tới khi tệp được tạo.
+  - Test: `chu.toml` để `tests/**` ở `ngoai`, nên test giao chủ bằng danh sách `man/<màn>/tests/TESTS` (và `tests/LOI` cho lõi, Khung). Mỗi chủ thêm tệp của mình theo bảng §5 vào danh sách đó trong AC-390. `tests/e2e_dong_phien*` vào `man/ssh/tests/TESTS`.
 - **Lưu ý, không phải câu hỏi.** `/ke-hoach`, `/sm/lap`, `/sm/day-lap` và `/sm/day-thu` ở PROD không đòi gõ env, vì là bước lập kế hoạch. Bước ghi thật sau đó vẫn qua gõ env và mã. Bỏ phiên thì PROD ở các bước này chỉ còn được che bởi việc nút tắt khi token hay quyền chưa ổn.
 
 ## 7. Ngoài phạm vi
