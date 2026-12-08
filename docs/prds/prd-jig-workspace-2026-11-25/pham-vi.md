@@ -32,6 +32,9 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `server` (mỗi yêu cầu một luồng của `ThreadingHTTPServer`) | Project | luồng mới không có phạm vi; `do_GET`, `do_POST` mở phạm vi | 1 000 yêu cầu |
 | `cai_dat.install_aws()`, `cai_dat._start_install()`, `cai_dat.aws_login()`, `to_chuc.check()` | cả Mac | không đọc Project (`_start_install`: cài công cụ AWS, dựng lại venv sau khi chuyển thư mục, FR-140) | quét mã |
 | `jenkins_cfm.mr_read()`, `jenkins_cfm.tag_commit()`, `doi_chieu_env.main()`, `doi_chieu_env.main_node()` | Project | pool trong tiến trình con: cả tiến trình chỉ có một Project (JIG_DU_AN) | 1 000 yêu cầu (tiến trình con) |
+| `jenkins_cfm.table()` (AC-453) | Project | pool `TABLE_PAR` trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN); `set_pause` ghi lại rồi phát theo thứ tự env | `man/jenkins/tests/jenkins_bang_song_song.py` |
+| `sm_boto.cmd_list()`, `sm_boto.cmd_get()` (AC-450: `nguon/aws/sm_boto.py`) | Project | pool `LUONG` trong tiến trình con chạy trong venv, mang `--project` của phạm vi: cả tiến trình chỉ có một Project | `man/secret/tests/sm_boto_song_song.py` |
+| `connections.check_due()` (AC-460) | cả Mac | `owner.spawn` mỗi dịch vụ quá hạn rồi join; token của cả Mac, không đọc Project | `tests/ket_noi.py` |
 | `gl_cmd.mr_list()` (PRD Jig Midnight FR-186: `nguon/gitlab/gl_cmd.py`) | Project | pool trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 | `gl_cmd.mr_view()` (AC-347 FR-225: `nguon/gitlab/gl_cmd.py`) | Project | pool 4 luồng trong tiến trình con đọc chi tiết, approvals, tệp đổi, discussions song song rồi job pipeline: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 
@@ -106,6 +109,8 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `matrix.state_lock`, `request.lock`, `workspaces.lock` | cả Mac | khoá đọc-sửa-ghi tệp | 1 000 yêu cầu |
 | `tools.slots` | cả Mac | chỗ giữ đường của từng công cụ (FR-83); màn, nguồn ghi một lần lúc nạp module (FR-215) | quét mã |
 | `connections.state`, `connections.checked_at`, `connections.lock` | cả Mac | trạng thái kết nối | quét mã |
+| `connections.busy`, `connections.busy_lock` (AC-460) | cả Mac | lượt kiểm đang chạy theo dịch vụ; người gọi sau chờ và nhận bản sao kết quả | `tests/ket_noi.py` |
+| `board.flight` (AC-459, Waiting Midnight) | từng Project | khoá single-flight theo mã Project; chỉ giữ Lock, không giữ dữ liệu | `man/cho/tests/cho_duyet.py` |
 | `prod_session._lock`, `prod_session._session`, `prod_session._secret`, `prod_session._flags`, `prod_session._job`, `prod_session._child` | cả Mac | phiên PROD của máy | `tests/prod_session.py` |
 | `codes.APP_KEY` (FR-215: trước là `setup.APP_KEY`) | cả Mac | khoá của app | `tests/cai_dat.py` |
 | `jenkins_cfm.PAUSE` (tiến trình con) | cả Mac | bật ở lệnh đọc nền (`bang`, `toi`, `cho-duyet`, `cho-toi`, Waiting) lúc khởi động: cụm Jenkins vừa từ chối token (401, 403) thì không gọi lại trong 15 phút; trạng thái ở `jenkins-tam-ngung.json` theo địa chỉ cụm, không thuộc Project | `man/jenkins/tests/jenkins_prod_tu_choi.py` |
