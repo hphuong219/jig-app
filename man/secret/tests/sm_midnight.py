@@ -385,6 +385,55 @@ try:
     k = midnight.secrets("cfm-preprod")
     check("AC-295", "profile chưa đăng nhập: không gọi AWS, báo đăng nhập", k.get("dang_nhap") is True)
 
+    # ── AC-451 (P2): đệm sm-ds đã cũ thì trả ngay bản cũ, làm mới nền đúng một lượt (runner.memo cu_toi_da, AC-349) ──
+    import threading  # noqa: E402
+    from cau import runner  # noqa: E402
+    goc_ds, dem_ds = midnight.sm_ds.list_secrets, []
+
+    def ds_cham(*a, **kw):
+        dem_ds.append(1)
+        time.sleep(3)  # AWS chậm như lượt N+1 thật
+        return goc_ds(*a, **kw)
+
+    def cho_nen(kh: str) -> None:
+        for _ in range(200):
+            if kh not in runner._refreshing and not any(f[0] == kh for f in runner._flights):
+                return
+            time.sleep(0.05)
+    midnight.sm_ds.list_secrets = ds_cham
+    try:
+        kh = runner.counter_lock("sm-ds:cfm-nonprod")
+        midnight.secrets("cfm-nonprod", True)  # đệm có bản thật
+        dem_ds.clear()
+        runner.memory[kh] = (time.time() - 61, runner.memory[kh][1])  # đệm hết hạn 61 s trước
+        ra, ms = [None, None], [0.0, 0.0]
+
+        def mo(i):
+            t0 = time.time()
+            ra[i] = midnight.secrets("cfm-nonprod")
+            ms[i] = (time.time() - t0) * 1000
+        ts = [threading.Thread(target=mo, args=(i,)) for i in range(2)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(15)
+        print(f"     AC-451 đo: GET /sm/ds khi đệm cũ 61 s: {ms[0]:.0f} ms, {ms[1]:.0f} ms")
+        check("AC-451", "đệm quá 60 s: 2 request /sm/ds đồng thời trả < 100 ms, đủ danh sách cũ", max(ms) < 100 and all(r and len(r.get("own", [])) == 3 for r in ra), [ms, ra])
+        cho_nen(kh)
+        check("AC-451", "nền chạy lại đúng một lượt list (2 request đồng thời), đệm có bản mới còn hạn", len(dem_ds) == 1 and runner.memory[kh][0] > time.time(), len(dem_ds))
+        runner.memory[kh] = (time.time() - 61, runner.memory[kh][1])
+        t0 = time.time()
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": ["sit/lms/api"], "xac_nhan": "SIT"})
+        check("AC-451", "fetch() kiểm tên trên bản cũ: không chặn chờ list (P3)", (time.time() - t0) < 0.5 and "not in the list" in r.get("loi", ""), [time.time() - t0, r])
+        cho_nen(kh)
+        runner.memory[kh] = (time.time() - 601, runner.memory[kh][1])
+        dem_ds.clear()
+        t0 = time.time()
+        midnight.secrets("cfm-nonprod")
+        check("AC-451", "đệm cũ quá 10 phút: đọc đồng bộ như cũ (một lượt list)", (time.time() - t0) >= 2.9 and len(dem_ds) == 1, [time.time() - t0, len(dem_ds)])
+    finally:
+        midnight.sm_ds.list_secrets = goc_ds
+
     # ── AC-297 (FR-204): Fetch một secret GỘP vào tệp; gõ env; Fetch PROD ──
     d = config.ROOT / "resources" / TAG / "sit"
     d.mkdir(parents=True)
