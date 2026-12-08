@@ -27,6 +27,7 @@ SOURCES = (("jenkins", "Jenkins"), ("gitlab", "GitLab"))
 ORDER = ("PT", "UAT", "PREPROD", "PROD")  # thứ tự env có Approval trên thanh env
 cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả)
 board_lock = threading.Lock()
+flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
 
 
 @owner.on_change
@@ -64,6 +65,13 @@ def read_project(p: dict, new: bool) -> dict:
 
 
 def _read_project(p: dict, new: bool) -> dict:
+    with board_lock:
+        one = flight.setdefault(p["ma"], threading.Lock())
+    with one:  # single-flight (AC-459): hai lượt view() cùng lúc khi đệm hết hạn chỉ gọi waiting_src.read một lần
+        return _read_once(p, new)
+
+
+def _read_once(p: dict, new: bool) -> dict:
     at, now = du_an.state(), time.time()
     with board_lock:
         have = dict(cache.get(p["ma"]) or {})
@@ -86,12 +94,13 @@ def _read_project(p: dict, new: bool) -> dict:
             "doc": {s: time.strftime("%H:%M:%S", time.localtime(have[s][1])) if have[s][1] else "" for s, _ in SOURCES}}
 
 
-def view(new: bool = False) -> dict:
-    """Trang Waiting: build, MR, env có Approval, nhóm GitLab, lỗi theo nguồn, số đếm của workspace đang dùng; phần ngoài ở `ngoai` (1.22)."""
+def view(new: bool = False, quiet: bool = False) -> dict:
+    """Trang Waiting: build, MR, env có Approval, nhóm GitLab, lỗi theo nguồn, số đếm của workspace đang dùng; phần ngoài ở `ngoai` (1.22).
+    AC-459: phần ngoài không chờ (đệm hoặc «reading…»), Refresh không đọc lại nó; đọc nền khi màn ẩn (quiet, ?nen=1) không kéo nó."""
     ws = workspaces.active()
     every = du_an.all_items()
     items, rest = [p for p in every if p["ma"] in ws["du_an"]], [p for p in every if p["ma"] not in ws["du_an"]]
-    futures = waiting.outside_start(rest, new)  # Refresh (?moi=1) đọc lại cả Project ngoài workspace, như waiting.view của 1.22
+    outside = waiting.outside_peek(rest, not quiet)
     with ThreadPoolExecutor(max(1, min(4, len(items)))) as tp:
         each = [f.result() for f in [tp.submit(contextvars.copy_context().run, read_project, p, new) for p in items]]
     jk, gl = [e["jenkins"] for e in each], [e["gitlab"] for e in each]
@@ -103,4 +112,4 @@ def view(new: bool = False) -> dict:
             "envs": [e for e in ORDER if e in have], "chua_dat": sorted({e for x in jk for e in x["chua_dat"]}, key=ORDER.index),
             "build": builds, "mr": mrs, "mr_da": [m for x in gl for m in x["mr_da"]], "nhom": sorted({x["nhom"] for x in gl if x["nhom"]}),
             "loi": errors, "mot_phan": [m for x in gl for m in x["mot_phan"]], "dem": "?" if errors else len(builds) + len(mrs),
-            "luc": time.strftime("%H:%M"), "doc": [e["doc"] for e in each], "ngoai": waiting.outside_view(rest, futures)}
+            "luc": time.strftime("%H:%M"), "doc": [e["doc"] for e in each], "ngoai": outside}
