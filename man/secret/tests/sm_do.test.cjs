@@ -40,7 +40,8 @@ const S = {
 };
 function reply(u, method) {
   const p = u.split('?')[0];
-  if (p === '/sm/profile') return { profile: S.profile, ws: { ten: 'CFM', tag: 'classforme', du_an: 'classforme' }, envs: ['SIT', 'PT', 'UAT', 'PREPROD'], dang_do: S.dang_do, loi_do: S.loi_do };
+  if (p === '/sm/profile') return { profile: S.profile, ws: { ten: 'CFM', tag: 'classforme', du_an: 'classforme' }, envs: S.envs || ['SIT', 'PT', 'UAT', 'PREPROD'], dang_do: S.dang_do, loi_do: S.loi_do, ...(S.cmpOff ? { doi_chieu: false } : {}) };
+  if (p === '/sm/truong') return S.tr ? S.tr(new URLSearchParams(u.split('?')[1]).get('env')) : { loi: 'not mocked ' + u }; // AC-392: Fill secrets
   if (p === '/sm/ds') return S.ds || { own: [], hidden: 0, envs: ['PREPROD'] };
   if (p === '/sm/dang-nhap' && method === 'POST') return { ok: true, lenh: 'aws sso login --use-device-code' };
   if (p === '/sm/dang-nhap') return { pha: S.pha, ma: 'WXKD-PLQM' };
@@ -65,6 +66,7 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
   async fetch(u, o = {}) {
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
+    const cham = S.cham && S.cham(u); if (cham) await cham; // AC-392: giữ một lượt đọc lại để lượt sau về trước
     const d = reply(u, o.method || 'GET');
     return { json: async () => JSON.parse(JSON.stringify(d)) };
   },
@@ -451,4 +453,124 @@ test('M-SM12: Keys của secret PROD chưa phiên có nút Sign in to PROD…, k
   S.gt = { HOST: 'db.sit', PORT: '5' };
   JIG.secret.keysDrawer(sec('SIT'), p, () => {}); await ngat(60);
   assert.deepStrictEqual(vals(), ['db.sit', '5'], 'SIT: value hiện ngay, không cần giữ');
+});
+
+// ══ AC-392 (FR-238): trang Secrets 1.22 gỡ cùng test của nó (tests/fill_nap, secret_trang, cmp_trang, ma_tran_trang .test.cjs). Ca nào màn Midnight có
+// hành vi tương ứng (sm.js ghi «1.22») mà sm_dien, sm_dung, sm_do chưa thử thì chép sang đây, viết lại trên ngăn kéo Fill secrets, Config matrix của sm.js.
+const FL = (env, o = {}) => { const cdc = o.cdc !== false, f = (ten, x) => ({ ten, gt: '', co: false, bi_mat: false, can: false, khong_md: false, canh_bao: false, moi: false, the: [], mac_dinh: '', goi: '', min_byte: 0, ...x });
+  return { tep: `aws_secrets_${env}.json`, sua_luc: o.sua || 1, co_doi_chieu: cdc, bo_qua: [], ghi_chu: [], service: [{ key: `${env}/classforme/order`, ten: 'order', co_doi_chieu: cdc, nhan: '', truong: [
+    f('DB_URL', o.du ? { gt: 'postgres://h', co: true } : { can: cdc, khong_md: true, the: [['nang', 'code reads it, no default']] }),
+    f('LOG_LEVEL', o.du ? { gt: 'info', co: true } : { can: cdc, canh_bao: true }),
+    f('PORT', { gt: o.port || '80', co: true }),
+  ] }] }; };
+const nk = () => doc.querySelectorAll('.drawer').pop(); // ngăn kéo mới nhất (ngăn kéo đã đóng có thể còn trong DOM giả)
+const q = (s) => nk().querySelector(s);
+const qa = (s) => nk().querySelectorAll(s);
+const fTab = async (id) => { bam(qa('.tabs button').find((b) => b.dataset.id === id)); await ngat(60); };
+const fLai = async () => { await fTab('code'); await fTab('fill'); }; // mở lại mục Fill: sm.js đọc lại /sm/truong
+const loc = async (v) => { const s = q('[data-floc]'); s.value = v; s.onchange(); await ngat(); };
+const goO = (el, v) => { el.value = v; el.dispatchEvent(suKien('input', { target: el })); };
+const fIn = (ten) => q(`[data-f="${ten}"] [data-fin]`);
+const moFill = async (env = 'SIT') => { JIG.secret.fillDrawer({ env }); await ngat(60); };
+const nen392 = async (them = {}) => {
+  window.localStorage.m.clear(); Object.assign(S, { ds: null, mx: null, loi_do: {}, dang_do: false, envs: null, cmpOff: false, cham: null, tr: null }, them);
+  S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT', 'PT', 'UAT'], status: 'ok', left: 300, shared: false }];
+  await dung();
+};
+
+test('AC-392 ← fill_nap: mở lại Fill khi tệp không đổi thì không báo; tệp đổi khi đang gõ dở thì giữ bản nháp và báo; Reload bỏ bản nháp, nạp tệp mới', async () => {
+  let sua = 1;
+  await nen392({ tr: (e) => FL(e, { sua, port: String(80 + sua) }) });
+  await moFill(); await loc('het');
+  assert.strictEqual(fIn('PORT').value, '81');
+  goO(fIn('DB_URL'), 'postgres://x');
+  await fLai();
+  assert.strictEqual(q('[data-fchg]').textContent, '', 'tệp không đổi: không báo');
+  assert.strictEqual(fIn('DB_URL').value, 'postgres://x', 'bản nháp còn');
+  sua = 2; await fLai();
+  assert.match(q('[data-fchg]').textContent, /^The SIT secret file on this Mac changed after you started editing\. Your entered values are kept and not saved yet\. Reload the file to see it; this discards them\./);
+  assert.strictEqual(fIn('DB_URL').value, 'postgres://x', 'tệp đổi không ghi đè giá trị đang gõ');
+  bam(q('[data-freload]')); await ngat(60);
+  assert.strictEqual(q('[data-fchg]').textContent, '', 'nạp lại thì hết báo');
+  assert.strictEqual(fIn('DB_URL').value, '', 'Reload bỏ bản nháp');
+  assert.strictEqual(fIn('PORT').value, '82', 'thấy tệp mới');
+  assert.strictEqual(JIG.secret.unsavedAll(), 0);
+});
+
+test('AC-392 ← fill_nap: lượt đọc cũ về sau lượt mới (đổi env nhanh) thì bỏ, không hiện tệp của env kia', async () => {
+  let tha = null;
+  await nen392({ tr: (e) => FL(e), cham: (u) => (u === '/sm/truong?env=sit' && !tha ? new Promise((r) => { tha = r; }) : null) });
+  JIG.secret.fillDrawer({ env: 'SIT' }); await ngat(20);
+  assert.ok(tha, 'lượt đọc SIT đang treo');
+  bam(qa('.seg button').find((b) => b.dataset.env === 'PT')); await ngat(60);
+  assert.strictEqual(q('.sm-fl-key').textContent, 'pt/classforme/order');
+  tha(); await ngat(60);
+  assert.strictEqual(q('.sm-fl-key').textContent, 'pt/classforme/order', 'lượt SIT về sau không vẽ đè PT');
+  assert.strictEqual(q('.seg [aria-selected=true]').dataset.env, 'PT');
+});
+
+test('AC-392 ← fill_nap: PROD chưa có tệp làm việc thì nói Fetch PROD tạo nó, bản .fetch- cũ không được sửa, nút sang Secrets; env khác giữ câu của cầu', async () => {
+  await nen392({ envs: ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'], tr: (e) => ({ loi: `No secret file for ${e} yet.` }) });
+  await moFill('PROD');
+  assert.match(q('[data-flist]').textContent, /^PROD has no working file on this Mac yetFetch PROD to write aws_secrets_prod\.json; Fill secrets edits that file\. Copies fetched by older Jig versions \(aws_secrets_prod\.fetch-<time>\.json\) are not edited\.Go to Secrets$/);
+  assert.doesNotMatch(q('[data-flist]').textContent, /Fetch it first/);
+  bam(qa('.seg button').find((b) => b.dataset.env === 'SIT')); await ngat(60);
+  assert.match(q('[data-flist]').textContent, /^No secret file for sit yet\.Fetch SIT on the Secrets tab to make the file, then fill it here\.Go to Secrets$/);
+  JIG.secret.go('env'); await ngat(20);
+  bam(q('[data-fgo]')); await ngat(60);
+  assert.strictEqual(doc.querySelector('.tabs [aria-selected=true]').dataset.id, 'list', 'Go to Secrets: đóng ngăn kéo, về tab Secrets (nơi Fetch)');
+});
+
+test('AC-392 ← fill_nap FR-92: chưa so với mã thì Fill hiện mọi field và nói vì sao (Project tắt Compare nói khác); chọn tay Fields the code needs được giữ, Show all fields; có Compare thì về bộ lọc mặc định', async () => {
+  let cdc = false;
+  await nen392({ cmpOff: true, tr: (e) => FL(e, { cdc }) });
+  await moFill();
+  assert.strictEqual(q('[data-floc]').value, 'het');
+  assert.deepStrictEqual(qa('[data-f]').map((r) => r.dataset.f), ['DB_URL', 'LOG_LEVEL', 'PORT']);
+  assert.strictEqual(q('[data-fnote]').textContent, 'Compare with code is off for this project, so Jig does not know which fields the code needs. All fields are shown.');
+  assert.ok(!q('[data-fnote]').hidden);
+  assert.doesNotMatch(q('[data-flist]').textContent, /Every field the code needs has a value/);
+  await nen392({ tr: (e) => FL(e, { cdc }) });
+  await moFill();
+  assert.strictEqual(q('[data-fnote]').textContent, 'SIT has not been compared with code yet, so Jig does not know which fields the code needs. All fields are shown.');
+  await loc('can');
+  assert.match(q('[data-flist]').textContent, /^Jig does not know which fields the code needsSIT has not been compared with code yet, so Jig does not know which fields the code needs\.Show all fields$/);
+  await fLai();
+  assert.strictEqual(q('[data-floc]').value, 'can', 'Jig không tự đổi lại lựa chọn của người dùng');
+  bam(q('[data-fall]')); await ngat();
+  assert.strictEqual(q('[data-floc]').value, 'het');
+  assert.deepStrictEqual(qa('[data-f]').map((r) => r.dataset.f), ['DB_URL', 'LOG_LEVEL', 'PORT']);
+  await moFill(); assert.strictEqual(q('[data-floc]').value, 'het', 'ngăn kéo mới: Jig tự hiện mọi field');
+  cdc = true; await fLai();
+  assert.strictEqual(q('[data-floc]').value, 'can', 'có Compare thì trả về bộ lọc mặc định');
+  assert.ok(q('[data-fnote]').hidden);
+  await nen392({ tr: (e) => FL(e, { du: true }) });
+  await moFill();
+  assert.strictEqual(q('[data-floc]').value, 'can');
+  assert.match(q('[data-flist]').textContent, /^Nothing to fill on SITEvery field the code needs has a value in the file\.Show all fields$/);
+});
+
+test('AC-392 ← secret_trang AC-190, cmp_trang AC-215: chip đỏ «code needs, no default», bắt buộc ⚠ là chip vàng «code needs (warning)», không lặp nhãn của cầu', async () => {
+  await nen392({ tr: (e) => FL(e) });
+  await moFill();
+  const tags = (ten) => q(`[data-f="${ten}"] [data-ftags]`).querySelectorAll('.badge').map((b) => [b.className, b.textContent]);
+  assert.deepStrictEqual(tags('DB_URL'), [['badge', 'empty'], ['badge err', 'code needs, no default']], 'không lặp «code reads it, no default» của cầu');
+  assert.deepStrictEqual(tags('LOG_LEVEL'), [['badge', 'empty'], ['badge warn', 'code needs (warning)']], 'cảnh báo: vàng, không đỏ');
+  assert.deepStrictEqual(qa('[data-f]').map((r) => r.dataset.f), ['DB_URL', 'LOG_LEVEL'], 'Fields the code needs: bỏ field đã có value');
+});
+
+test('AC-392 ← ma_tran_trang: Jenkins «View in Secrets» (sessionStorage jig-secret-o) mở Config matrix đúng ô service × env, hiện chi tiết, rồi xoá khoá', async () => {
+  const goc = globalThis.sessionStorage, ses = new Map([['jig-secret-o', JSON.stringify({ service: 'notification', env: 'pt', du_an: 'classforme' })]]);
+  globalThis.sessionStorage = { getItem: (k) => (ses.has(k) ? ses.get(k) : null), setItem: (k, v) => ses.set(k, String(v)), removeItem: (k) => ses.delete(k) };
+  const click = P.click; P.click = function () { bam(this); }; // sm.js gọi ô.click() rồi bắt ở rowsEl.onclick: DOM giả không nổi bọt ở click(), trình duyệt có
+  try {
+    await nen392({ mx: AC340_MX });
+    await cho(30); await ngat(60); // sm.js bấm ô bằng setTimeout(…, 0): chờ đồng hồ thật một nhịp rồi mới xét
+    assert.strictEqual(doc.querySelector('.tabs [aria-selected=true]').dataset.id, 'matrix');
+    const on = doc.querySelector('.sm-mx-c.on');
+    assert.ok(on, 'có ô được chọn');
+    assert.deepStrictEqual([on.dataset.s, on.dataset.e], ['notification', 'PT']);
+    assert.match(doc.querySelector('[data-det] .sm-det-h').textContent, /notification.*PT/);
+    assert.ok(!ses.has('jig-secret-o'), 'khoá đã xoá: mở lại màn không nhảy ô nữa');
+  } finally { globalThis.sessionStorage = goc; P.click = click; Object.assign(S, { mx: null }); }
 });

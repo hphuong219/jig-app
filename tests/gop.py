@@ -133,7 +133,7 @@ ENV = {"pay": PAY["envs"], "tool": TOOL["envs"], "ba": BA["envs"]}
 for t in sorted(routes.PAGES):
     c, d = tho(f"{t}?du_an=tool&ws={WT}")
     i, j = d.find('window.JIG_DU_AN="tool";window.JIG_WS="%s";' % WT), d.find(pages.JS_SHARED[:80])
-    env = json.dumps(ENV["tool"])  # Jig Midnight: mọi trang có window.JIG_ENVS của Project; /secret là màn Midnight (trang 1.22 ở /secret?cu=1, kiểm dưới)
+    env = json.dumps(ENV["tool"])  # Jig Midnight: mọi trang có window.JIG_ENVS của Project; /secret là màn Midnight (lối vào cũ của trang 1.22 cũng vậy, kiểm dưới)
     check("AC-202", f"{t}?du_an=tool&ws=…: chèn JIG_DU_AN, JIG_WS ngay trước chung.js, env của tool, không repo của Project đang dùng", c == 200 and 0 < i < j and d.count("window.JIG_DU_AN=") == 1 and env in d and "pay-rieng" not in d and "__CHUNG__" not in d, [c, i, j])
     c, d = tho(t)
     check("AC-202", f"{t} không tham số: Project, workspace đang dùng của app", c == 200 and f'window.JIG_DU_AN="pay";window.JIG_WS="{WP}";' in d)
@@ -143,9 +143,9 @@ for t in sorted(routes.PAGES):
     kq = [tho(u) for u in xau]
     check("AC-202", f"{t}: {len(xau)} cách mã lạ đều ra trang báo lỗi 404, không dữ liệu, không mã Project nào, không chép lại tham số", all(c == 404 and 'role="alert"' in d and ("no longer in Jig" in d or "no longer exists" in d) and "JIG_DU_AN" not in d and "<script" not in d
           and "pay-rieng" not in d and "tool-rieng" not in d and not any(x in d[d.index("<main"):].replace('role="alert"', "") for x in ("alert", "khong-co", "du_an", "ffffffff")) for c, d in kq), [(u, c) for u, (c, d) in zip(xau, kq) if c != 404])
-c, d = tho(f"/secret?cu=1&du_an=tool&ws={WT}")  # trang Secrets 1.22 trong ngăn kéo Fill secrets: env của Secrets 1.22 (chữ thường, có prod)
+c, d = tho(f"/secret?cu=1&du_an=tool&ws={WT}")  # AC-392: lối vào cũ của trang Secrets 1.22 ra màn Midnight, cùng khuôn /secret
 i, j = d.find('window.JIG_DU_AN="tool";window.JIG_WS="%s";' % WT), d.find(pages.JS_SHARED[:80])
-check("AC-202", "/secret?cu=1&du_an=tool&ws=…: trang 1.22 chèn JIG_DU_AN, JIG_WS trước chung.js, env Secrets của tool", c == 200 and 0 < i < j and json.dumps([e.lower() for e in ENV["tool"]] + ["prod"]) in d and "__CHUNG__" not in d, [c, i, j])
+check("AC-392", "/secret với tham số cũ của trang 1.22: ra màn Midnight (module sm.js), chèn JIG_DU_AN, JIG_WS trước chung.js, env của tool", c == 200 and 0 < i < j and '<script type="module">' in d and json.dumps(ENV["tool"]) in d and "__CHUNG__" not in d and "__ENV__" not in d, [c, i, j])
 c, d = tho(f"/jenkins?du_an=tool&ws={WT}", da="pay")
 check("AC-202", "header và địa chỉ nói hai Project khác nhau: báo lỗi, không chọn bừa", c == 404 and "JIG_DU_AN" not in d, c)
 c, d = tho("/cai-dat?du_an=khong-co&ws=ffffffff")

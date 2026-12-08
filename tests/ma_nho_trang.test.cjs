@@ -1,7 +1,7 @@
 // AC-184 (FR-88): mã nhớ ở các form. Mã thật của chung.js + trang Jenkins, Secret, API, Setup chạy trên DOM giả (tests/dom_gia.cjs)
 // trong một ngữ cảnh vm (window là chính ngữ cảnh, như trình duyệt). Cầu giả giữ trạng thái nhớ giống cầu thật: gõ đúng thì nhớ,
 // mã rỗng khi chưa nhớ thì từ chối, /ma/quen thì quên. Không cần trình duyệt, không cần Mac.
-const test = require('./go_122.cjs')(require('node:test'), [
+const test = require('./go_122.cjs')(require('./go_122.cjs')(require('node:test'), [
   "AC-184 Jenkins, Git đang nhớ: cả năm ô mã ẩn, thay bằng Code confirmed until 14:32 và nút Forget code",
   "AC-184 Jenkins, Git chưa nhớ: ô mã hiện như cũ, không có dòng Code confirmed",
   "AC-184 Trigger PROD đang nhớ: vẫn phải gõ tên môi trường, gửi mã rỗng",
@@ -15,7 +15,11 @@ const test = require('./go_122.cjs')(require('node:test'), [
   "FR-110 Jenkins, Git: Waiting on me, Merge requests, Activity, History rỗng thì có câu và đúng một nút; lỗi thì nói không đọc được và có Retry",
   "FR-110 Jenkins: đang đọc thì không có chữ kiểu No items",
   "FR-110 API: chưa có request thì có Import…; lọc không ra thì có Clear search",
-], "ô mã của trang Jenkins, GitLab, API, Setup 1.22; Midnight: mã ở JIG.guard của màn, mã nhớ và Forget code ở man/setup/tests/setup_midnight.test.cjs (AC-305)");
+], "ô mã của trang Jenkins, GitLab, API, Setup 1.22; Midnight: mã ở JIG.guard của màn, mã nhớ và Forget code ở man/setup/tests/setup_midnight.test.cjs (AC-305)"), [  // AC-392: trang Secrets 1.22 (secret.js) gỡ
+  "AC-184 Secret đang nhớ: bốn ô mã (thêm key thiếu, lưu field, đẩy lên AWS, xoá tệp) ẩn, có Forget code",
+  "AC-184 Secret đẩy lên AWS PROD đang nhớ: ô Environment name vẫn còn và vẫn bắt gõ, mã thì không",
+  "FR-110 Secrets: chưa có tệp secret thì Fill và Secret files nói vậy, nút Go to Fetch; cầu không tới thì Retry",
+], 'trang Secrets 1.22 gỡ ở AC-392');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');

@@ -861,7 +861,9 @@ def ac91():
     # FR-133: có Khung thì Khung hỏi rồi đổi (jigDoiDa, ws_cua_so.test.cjs), trang không tự gửi; không có Khung thì trang hỏi trước khi gửi. Hành vi: gop_jenkins.test.cjs, ws_trang.test.cjs
     assert "if(!hoiBoDo())return false;khoa(true);let k;try{k=await(await fetch('/du-an/doi'" in page and page.count("fetch('/du-an/doi'") == 1 and "window.hoiBoDo=" in page, "đổi Project ở tab Công cụ hỏi trước"
     assert page.index("if(K&&typeof K.jigDoiDa==='function'){khoa(true);") < page.index("if(!hoiBoDo())return false;"), "có Khung thì đi qua Khung"
-    assert "window.jigDangDo=()=>{const n=soDien()" in page and "const soDien=()=>Object.keys(DIEN).length+themHop().length" in page, "Secrets khai phần chưa lưu, gồm field mới"
+    # AC-392: trang Secrets 1.22 (jigDangDo, soDien) gỡ; màn Midnight khai phần chưa lưu qua busy() của JIG.screen, đếm cả field mới (sm.js)
+    sm = read("man/secret/trang/sm.js")
+    assert "const unsaved = (dr) => Object.keys(dr.draft).length + addedOk(dr).length;" in sm and "busy() { const n = unsavedAll();" in sm, "Secrets khai phần chưa lưu, gồm field mới"
     # FR-209: Remove Project đang dùng, Update Project, sửa workspace bỏ Project đang dùng đều hỏi việc dở (hoiBoDo); thay đổi chưa lưu của Setup khai qua busy() của JIG.screen
     assert cd.count("typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()") == 2 and "unsaved change${n > 1 ? 's' : ''} in Setup" in cd, "Setup hỏi trước và khai phần chưa lưu"
     assert "Jig forgets this project in every workspace." in cd and "Nothing changes in GitLab." in cd and "typeToConfirm: p.ten" in cd, "Remove nói rõ, gõ tên Project (prototype)"
@@ -1047,8 +1049,10 @@ def _ac104(g, write):
     assert fd["d"]["doi"] == ["B"] and fd["d"]["dang"] == ["KEY=VALUE lines", "KEY=VALUE lines"], "cùng env: chuỗi KEY=VALUE so từng field, không chỉ «(string value)»"
     assert "GIA-" not in json.dumps(kf, ensure_ascii=False)
     page = bridge_source()
-    assert "not key–value, read as " in page and "!h.chuoi&&" in page
-    assert 'data-man="so-env">Compare environments<' in page and '"/sm/so-env"' in page and "never shows them" in page
+    # AC-392: trang Secrets 1.22 gỡ. Màn Midnight (sm.js): tab Compare envs gọi /sm/so-env, không đề nghị thêm field từ secret dạng chuỗi (!h.chuoi).
+    # Bỏ hai chữ của 1.22: nhãn «not key–value, read as …» (Midnight chưa vẽ loại chuỗi) và «never shows them» (M-SM12: Compare envs hiện value).
+    sm = read("man/secret/trang/sm.js")
+    assert "label: 'Compare envs'" in sm and "JIG.post('/sm/so-env'" in sm and "!h.chuoi &&" in sm
     return True
 
 
@@ -1084,7 +1088,9 @@ def ac105():
         assert new["NEW_FIELD"] == "gia-tri" and new["HTTP_TIMEOUT"] == "45s" and new["DB_URL"] == "postgres://x", "field mới vào secret có sẵn, field cũ giữ nguyên"
         assert "loi" in D.sm_save("sit", {"aeh-sit-api": {"new-field": "x"}}, "dung") and "loi" in D.sm_save("sit", {"aeh-sit-moi": {"X": "1"}}, "dung"), "tên field sai hoặc secret không có trong tệp thì từ chối"
         page = bridge_source()
-        assert "Add field" in page and "Read by code, not in the file" in page and 'value="md">Has a code default' in page and ".dn-the{" in page
+        # AC-392: trang Secrets 1.22 gỡ; ngăn kéo Fill secrets của màn Midnight (sm.js, sm.css). Hành vi bấm: man/secret/tests/sm_dien.test.cjs
+        sm = read("man/secret/trang/sm.js")
+        assert ">${icon('plus')}Add field</button>" in sm and "['chua', 'Read by code, not in the file']" in sm and "['md', 'Has a code default']" in sm and ".sm-fl-tags{" in read("man/secret/trang/sm.css")
         return True
     finally:
         D.check_code, D.start_compare = check, start
@@ -1096,10 +1102,13 @@ def ac105():
 def ac106():
     """Fill secrets đóng mở từng thẻ repo, Collapse all và Expand all, nhớ theo tên repo; đang tìm thì mở thẻ có dòng khớp; thẻ đóng vẫn đếm field đang sửa. Hành vi bấm thật ở e2e_cai_dat.cjs."""
     page = bridge_source()
-    assert 'id="dn-dong-het">Collapse all<' in page and 'id="dn-mo-het">Expand all<' in page
-    assert "localStorage.getItem('jig-sm-dong')" in page and "try{localStorage.setItem('jig-sm-dong'" in page, "nhớ trong localStorage, bọc try"
-    assert "datMo(!!tim||!DN_DONG.has(s.ten),false)" in page, "đang tìm thì mở, không ghi đè lựa chọn của người dùng"
-    assert "mo.setAttribute('aria-expanded',v)" in page and "const dnKiem=()=>{dnSua();" in page
+    # AC-392: trang Secrets 1.22 gỡ; ngăn kéo Fill secrets của màn Midnight (sm.js). Nhớ qua JIG.store (bọc localStorage ở ui/jig.js).
+    # Bỏ «dnKiem gọi dnSua» của 1.22: Midnight đếm field đang sửa theo bản nháp (count()), không theo thẻ đóng/mở.
+    sm = read("man/secret/trang/sm.js")
+    assert "data-fcol>Collapse all</button>" in sm and "data-fexp>Expand all</button>" in sm and "const setAll = (v) =>" in sm
+    assert "JIG.store.get('sm-fill-closed', [])" in sm and "JIG.store.set('sm-fill-closed', [...closed])" in sm, "nhớ theo tên repo"
+    assert "const open = !!find || !closed.has(s.ten);" in sm, "đang tìm thì mở, không ghi đè lựa chọn của người dùng"
+    assert "t.setAttribute('aria-expanded', String(v))" in sm
     e2e = read("tests/e2e_cai_dat.cjs")
     return e2e.count("ok('AC-106") >= 7
 

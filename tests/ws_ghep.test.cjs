@@ -13,7 +13,7 @@ const G = path.join(__dirname, '..');
 const doc = (t) => fs.readFileSync(path.join(G, t), 'utf8');
 const CHUNG = doc('ui/chung.js'), CONG_CU = doc('ui/cong-cu.js');
 const trang = (ten) => doc(`man/${ten}/trang/${ten}.html`).replace('__PAGE_JS__', () => doc(`man/${ten}/trang/${ten}.js`)).replace('__CONG_CU__', () => CONG_CU);
-const NGUON = { ...Object.fromEntries(['cho', 'jenkins', 'git', 'argo', 'secret'].map((t) => [t, trang(t)])), api: doc('man/api/trang/api.html'), 'cai-dat': doc('man/setup/trang/setup.html') };
+const NGUON = { ...Object.fromEntries(['cho', 'jenkins', 'git', 'argo'].map((t) => [t, trang(t)])), api: doc('man/api/trang/api.html'), 'cai-dat': doc('man/setup/trang/setup.html') };  // AC-392: trang Secrets 1.22 (secret.html, secret.js) gỡ; màn Midnight sm.js là ES module như bốn trang trên
 for (const [ten, html] of Object.entries(NGUON))
   test(`trang ${ten}: ghép với chung.js thì biên dịch được, không trùng tên`, () => {
     assert.ok(html.includes('__CHUNG__'), 'trang nối chung.js');

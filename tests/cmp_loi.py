@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""cmp_loi.py — FR-141 đến FR-146, AC-222: cài lỗi cố ý vào bản chép của mã, chạy tests/cmp_khuon.py và tests/cmp_trang.test.cjs trên bản đó (JIG_GOC);
-lỗi nào hai bộ test không bắt được thì HONG. Mỗi lỗi một bản chép riêng trong thư mục tạm; mã gốc không bị sửa.
+"""cmp_loi.py — FR-141 đến FR-146, AC-222: cài lỗi cố ý vào bản chép của mã, chạy tests/cmp_khuon.py trên bản đó (JIG_GOC);
+lỗi nào test không bắt được thì HONG. AC-392: lỗi cài vào trang 1.22 (L16-L18, L23, L24) và tests/cmp_trang.test.cjs gỡ cùng trang;
+phần trang của màn Midnight (nhãn partial, empty repo, ghi chú PREPROD) kiểm ở man/secret/tests/sm_dien.test.cjs, sm_do.test.cjs. Mỗi lỗi một bản chép riêng trong thư mục tạm; mã gốc không bị sửa.
 
     python3 tests/cmp_loi.py        (make loi-cmp)
 """
@@ -30,18 +31,13 @@ MUTANTS = [
     ("L13 cây GitLab chỉ đọc trang đầu", "quet_kha_nang.py", "            trang += 1", "            return ra, False"),
     ("L14 Overview coi repo trống là ô lỗi", "man/secret/cau/matrix.py", '    if src.get("nhan") in ("repo_trong", "khong_so") and not x:', "    if False:"),
     ("L15 luật độ dài ClassForMe áp cho mọi Project", "man/secret/cau/matrix.py", '    if (du_an.khuon() or {}).get("kieu") != "cfm":', "    if False:"),
-    ("L16 Compare không hiện nhãn partial", "man/secret/trang/secret.js", "if(chip)ten.append(' ',chip);", ""),
-    ("L17 Compare không hiện ghi chú PREPROD", "man/secret/trang/secret.js", "gc.hidden=!gh.length", "gc.hidden=true"),
-    ("L18 Fill tô đỏ biến bắt buộc chỉ cảnh báo", "man/secret/trang/secret.js", "'kq '+(d.canh_bao?'vua':'nang')", "'kq nang'"),
     ("L19 Fill mất nhãn repo", "man/secret/cau/sm.py", '"nhan": ((used or {}).get("nguon") or {}).get(name, {}).get("nhan", "")', '"nhan": ""'),
     ("L21 DEV, MODE của Vite tính là biến môi trường", "khuon_env.py", 'if b.get("chi_cong_cu") or b["ten"] in VITE_SAN and set(b.get("cach") or []) <= {"import.meta.env"}:', 'if b.get("chi_cong_cu"):'),
     ("L22 bộ đọc Node giữ bộ đệm id(tệp) của lượt trước", "doc_env_node.py", "    KHAI_TS.clear()\n    THAY.clear()\n", ""),
-    ("L23 Overview ghi repo trống là «set · not checked»", "man/secret/trang/secret.js", "if(o.nhan==='repo_trong'||o.nhan==='khong_so')return", "if(false)return"),
-    ("L24 Overview mất nhãn partial của service web", "man/secret/trang/secret.js", "const mp=o.nhan==='mot_phan';", "const mp=false;"),
     ("L20 kiểm chéo của ClassForMe chạy cho khuôn node", "kiem_env.py", "    cross = check_cross(env_name, env, code, selected, q) if cfm else []", "    cross = check_cross(env_name, env, code, selected, q) + ([] if cfm else ['❌ gia'])"),
 ]
 SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".sas-jig", "build", "__pycache__", "spike", "*.png", "skills", "bo-skill")
-TESTS = [[sys.executable, "tests/cmp_khuon.py"], ["node", "--test", "tests/cmp_trang.test.cjs"]]
+TESTS = [[sys.executable, "tests/cmp_khuon.py"]]
 
 missed, base = 0, Path(tempfile.mkdtemp(prefix="jig-cmp-loi-"))
 try:
