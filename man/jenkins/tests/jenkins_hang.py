@@ -35,7 +35,11 @@ from nguon.jenkins import client as CJ  # noqa: E402
 
 B = srv.url + "/job/AEH/job/pay/job/"
 with du_an.scope("pay"):
+    n0 = len(srv.calls)
     r = bang.rows("SIT")
+    logs = sorted(c[1] for c in srv.calls[n0:] if c[1].endswith("/consoleText"))
+    check("AC-452", "đệm lạnh: consoleText chỉ cho build hỏng ở stage quét (order-svc Security Scans); SonarQube, Helm Deploy, Build không tải log",
+          logs == ["/job/AEH/job/pay/job/SIT/job/order-svc/41/consoleText"], logs)
     by = {x["repo"]: x for x in r.get("hang") or []}
     check("AC-273", "một hàng mỗi repo có build ở env, kèm cụm đọc (địa chỉ, không token)", set(by) == {"order-svc", "web", "ledger", "pay"} and r["cum"][0]["url"] == srv.url and "tok" not in str(r), r)
     o = by["order-svc"]
@@ -43,7 +47,15 @@ with du_an.scope("pay"):
           o["tt"] == "failed" and o["hong"] == {"n": "Security Scans", "loai": "sonar", "sua": "replay"} and o["bo"] == ["Security Scans"]
           and [s["st"] for s in o["buoc"]] == ["done", "done", "done", "fail", "todo", "na", "todo"] and o["cur"] == 3, o)
     w = by["web"]
-    check("AC-273", "web hỏng ở SonarQube (LCOV): loại lcov, bỏ SonarQube, nhãn web", w["hong"]["loai"] == "lcov" and w["bo"] == ["SonarQube"] and w["nhom"] == "web", w)
+    check("AC-273", "web hỏng ở SonarQube: nút Replay, bỏ SonarQube, nhãn web (AC-452: hàng không tải log nên loại theo stage)", w["hong"]["n"] == "SonarQube" and w["hong"]["sua"] == "replay"
+          and w["bo"] == ["SonarQube"] and w["nhom"] == "web", w)
+    n0 = len(srv.calls)
+    k = bang.why(B + "SIT/job/web/9/")
+    check("AC-452", "Why failed? vẫn đọc log khi bấm (build đã bỏ log ở bảng): loại lcov từ log", k.get("loai") == "lcov" and k.get("sua") == "replay"
+          and any(c[1].endswith("/web/9/consoleText") for c in srv.calls[n0:]), k)
+    n0 = len(srv.calls)
+    bang.why(B + "SIT/job/web/9/")
+    check("AC-452", "Why failed? lần hai lấy log từ đệm", not [c for c in srv.calls[n0:] if c[1].endswith("consoleText")], srv.calls[n0:])
     lg = by["ledger"]
     check("AC-273", "build Retrigger Helm: dấu helm only của #17, bước trước Helm là reuse, Helm đang chạy", lg["tt"] == "running" and lg["dau"] == {"kieu": "helm", "truoc": 17}
           and [s["st"] for s in lg["buoc"]][:5] == ["reuse"] * 5 and lg["buoc"][-1]["st"] == "run" and lg["cur"] == len(lg["buoc"]) - 1, lg)

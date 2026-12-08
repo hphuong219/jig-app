@@ -2,7 +2,8 @@
 """wf_cfm.py — tiến trình con của nguon/jenkins (giữ token như jenkins_cfm.py, chạy cùng Project qua JIG_DU_AN). Cầu gọi qua nguon/jenkins/wf.run.
 
 Lệnh (mọi URL đi qua client của đúng cụm, jenkins_cfm.jenkins_of / cluster_of_url: token NON-PROD không tới cụm PROD và ngược lại, FR-172):
-  buoc                 stdin [{"url": build, "log": bool}] → {url: {stages, tt, nguyen_nhan, ngat, so, dang, kq, log?}} (wfapi/describe, causes, đuôi log)
+  buoc                 stdin [{"url": build, "log": bool, "log_neu": mẫu?}] → {url: {stages, tt, nguyen_nhan, ngat, so, dang, kq, log?, log_bo?}} (wfapi/describe, causes, đuôi log).
+                       log_neu (AC-452): chỉ đọc consoleText khi stage hỏng khớp mẫu này hay không rõ stage hỏng; bỏ thì ghi log_bo=true
   replay-xem <url>     mainScript của build (GET {build}/replay/), nextBuildNumber và build mới nhất của job. Chỉ đọc.
   replay-chay <url>    GHI. stdin {"script": mainScript đã duyệt} → POST {build}/replay/run; in {"http", "truoc"} (số build kế tiếp lúc gửi)
   tim-replay <url> <n> build mới (số ≥ n) của job có cause «Replayed #<số của url>»: {"build": url, "so": n} hay {}
@@ -31,8 +32,11 @@ J = K.J
 LOG_LINES = 160  # đuôi log trả về cho Why failed? (FR-181)
 LOG_MARK = re.compile(r"Quality Gate failed|QUALITY GATE STATUS|sonarScan: expected a non-empty readable LCOV report|UPGRADE FAILED|timed out waiting for the condition|"
                       r"ImagePullBackOff|ErrImagePull|Tests?:\s+\d+ failed|Total: \d+ \(HIGH|error TS\d+|BUILD FAILURE|npm ERR!", re.I)
+MARK_KEYS = ("quality gate", "sonarscan:", "upgrade failed", "timed out waiting", "imagepullbackoff", "errimagepull", "test", "total: ", "error ts",
+             "build failure", "npm err!")  # mỗi nhánh của LOG_MARK mở đầu bằng một chữ ở đây: lọc rẻ trước regex (re.I chậm ~6 lần trên log 7 MB, AC-452)
 LINE_MAX = 400
 PROGRESS_MAX = 256 * 1024
+FAIL_TT = ("FAILED", "ABORTED")  # stage hỏng như man/jenkins/cau/bang.steps (fail)
 
 
 def client(u: str):
@@ -64,10 +68,16 @@ def read_one(item: dict) -> tuple[str, dict]:
                "stages": [{"ten": str(s.get("name") or "")[:80], "tt": str(s.get("status") or ""), "bd": int(s.get("startTimeMillis") or 0),
                            "ms": int(s.get("durationMillis") or 0)} for s in (w.get("stages") or []) if isinstance(s, dict)][:40],
                "nguyen_nhan": start[:6], "ngat": stop[:6]}
+        if not item.get("log") and item.get("log_neu") and not out["dang"]:
+            failed = next((s["ten"] for s in out["stages"] if s["tt"] in FAIL_TT), None)
+            if failed is None or re.search(str(item["log_neu"]), failed, re.I):
+                item = {**item, "log": True}
+            else:
+                out["log_bo"] = True  # stage hỏng không cần log để phân loại (AC-452): Why failed? đọc log khi bấm
         if item.get("log") and not out["dang"]:
             text = jk.get(b + "consoleText", raw=True) or ""
             lines = text.splitlines()
-            marks = [ln for ln in lines[:-LOG_LINES] if LOG_MARK.search(ln)][-20:]
+            marks = [ln for ln in lines[:-LOG_LINES] if any(k in ln.lower() for k in MARK_KEYS) and LOG_MARK.search(ln)][-20:]
             out["log"] = [ln[:LINE_MAX] for ln in marks + lines[-LOG_LINES:]]
         return u, out
     except (J.HttpError, OSError, K.WrongCluster) as e:
