@@ -3357,10 +3357,10 @@ type = "AC"
 fr = ["FR-238"]
 round_born = 1
 chu = "jig-svc-secret"
-title = "Field bí mật PROD không chép và không gợi ý sang env khác (cầu chặn); field thường chỉ sau khi Show"
+title = "Q2-4 b2: value PROD (bí mật hay thường) Copy, gợi ý, chép sang env khác như field thường; chỉ giữ che mặc định + Show"
 scope = ["man/secret/cau/goi_y.py", "man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/tests/**", "tests/sm_prod.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-385 tests/sm_prod.py"
-falsifier = "Gọi thẳng cầu: Add missing ở UAT với nguồn PROD trả value bí mật PROD thì sai. Field thường PROD chưa Show mà có nút chép bật hay value điền sẵn thì sai"
+falsifier = "Field PROD đã Show mà nút Copy tắt thì sai; Add missing ở UAT nguồn PROD không gợi ý value PROD hoặc cầu từ chối thì sai; value PROD hiện khi chưa Show thì sai"
 after = ["AC-384", "AC-394"]
 
 # plan Secrets đề nghị thêm tests/cai_dat.py (dòng 1296) vào scope khi lead khai unit
@@ -3477,6 +3477,6 @@ chu = "jig-svc-secret"
 title = "Đường /sm/truong (Fill) ở PROD: value che mặc định (gt null, an true, ngan do cầu tính), Show từng field (tách khỏi AC-384)"
 scope = ["man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-394 man/secret/tests/sm_do.test.cjs"
-falsifier = "Mở Fill ở PROD: DOM hay phản hồi /sm/truong chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai"
+falsifier = "Mở Fill ở PROD: DOM hay phản hồi /sm/truong chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai; Fill PROD dán value trùng mà không báo «skipped: same value already», hoặc route so trả value về trang, thì sai (Q2-5)"
 after = ["AC-392"]
 needs = ["machine"]

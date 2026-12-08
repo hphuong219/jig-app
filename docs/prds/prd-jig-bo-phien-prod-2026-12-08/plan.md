@@ -4,12 +4,12 @@ PRD: `prd.md`, Q1 đã duyệt (Q-A..Q-G). Plan của từng chủ: `plan/<chủ
 Đơn vị khai ở `.shield/units.toml`, gồm AC-355..AC-394 (39 đơn vị), mỗi đơn vị có `chu` và `after` (AC phải xong trước).
 Stack: `stack.md`, **không đổi stack**.
 
-**Trạng thái: chờ Q2.**
+**Trạng thái: Q2 DUYỆT 2026-12-08 (Plan + Stack; Q2-1: được chạy test đơn vị cục bộ). Q2-2..Q2-5 đã chốt.**
 
 ## 0. Luật chạy của đợt này
 - **Lời Authority:** «sau khi implement xong tôi sẽ chạy thử ở TEST ở phiên khác. phiên này chỉ implement và review code. không chạy gì». Vì vậy:
   - Phiên LÀM không chạy app hay e2e. Phiên LÀM cũng không gọi Jenkins, Argo, AWS hay Keycloak thật.
-  - Việc test đơn vị cục bộ có được chạy hay không đang chờ Q2 (câu Q2-1).
+  - Q2-1 (2026-12-08): ĐƯỢC chạy test đơn vị cục bộ (`make check`, `shield.py check`, `node --test`, test Python có đồ giả).
 - **Mỗi AC:**
   - một phiên LÀM mới của đúng chủ;
   - một commit mang mã AC;
@@ -104,7 +104,7 @@ Cỡ: S < ½ ngày, M ~1 ngày, L > 1 ngày. «e2e» là việc Authority thử 
 | AC-377 Waiting `quyen.submit` | cho | S–M | AC-374, AC-376 | 5 | u1 không phải submitter → không tick được |
 | AC-384 che value PROD (4 đường) | secret | L | AC-383, AC-392 | 5 | value PROD che, Show từng field |
 | AC-394 che value ở Fill `/sm/truong` | secret | M | AC-384 | 6 | Fill ở PROD không lộ value |
-| AC-385 field bí mật PROD không chép, không gợi ý | secret | S | AC-394 | 6 | Add missing không gợi ý value PROD |
+| AC-385 value PROD chép/gợi ý như thường (Q2-4 b2) | secret | S | AC-394 | 6 | Add missing không gợi ý value PROD |
 | AC-386 bỏ chốt phiên Secrets (+389) | secret | S | AC-385, AC-371 | 7 | Push PROD gõ «PROD» + mã, không hỏi phiên |
 | AC-368 gỡ chip, toast, mã chết | vo | S | AC-365, AC-382, AC-392, AC-372 | 7 | không còn chip PROD |
 | AC-389 Activity mỗi màn (kiểm chung) | vo | S | AC-371, AC-375, AC-378, AC-381, AC-386, AC-388 | 8 | Activity có danh tính ở 5 màn |
@@ -161,7 +161,7 @@ Việc rủi ro nhất, nên thử trước:
 
 ## 6. Câu hỏi cho Q2
 - **Q2-1:** phiên LÀM có được chạy test đơn vị cục bộ không (`make check`, `shield.py check`, `node --test`)? Các lệnh này không chạy app và không gọi hệ thật.
-- **Q2-2 (Waiting):** dòng build PROD có quyền null thì vẫn chọn được. Khi bấm «chọn tất cả», dòng đó có được tick sẵn không?
-- **Q2-3 (Argo):** prototype có cột quyền trong bảng app. Plan bỏ cột này, chỉ để dòng lý do cạnh nút, để giữ lưới 8 cột. Có giữ cột không?
-- **Q2-4 (Secrets):** ở ngăn kéo Keys, field bí mật PROD sau khi Show có được Copy value ra clipboard không? AC-385 đang ghi là không.
-- **Q2-5 (Secrets):** Fill ở PROD có bỏ nhánh «skipped: same value already» không? Giữ nhánh này thì cầu phải thêm một route so value.
+- **Q2-2 (Waiting) — CHỐT (a) 2026-12-08: tick sẵn.** dòng build PROD có quyền null thì vẫn chọn được. Khi bấm «chọn tất cả», dòng đó có được tick sẵn không?
+- **Q2-3 (Argo) — CHỐT (a) 2026-12-08: không có cột quyền, lý do cạnh nút.** prototype có cột quyền trong bảng app. Plan bỏ cột này, chỉ để dòng lý do cạnh nút, để giữ lưới 8 cột. Có giữ cột không?
+- **Q2-4 (Secrets) — CHỐT b2 2026-12-08: bỏ chặn chép/gợi ý value PROD; chỉ giữ che mặc định + Show. AC-385 viết lại (PRD), plan Secrets mục AC-385 không còn đúng.** ở ngăn kéo Keys, field bí mật PROD sau khi Show có được Copy value ra clipboard không? AC-385 đang ghi là không.
+- **Q2-5 (Secrets) — CHỐT (a) 2026-12-08: giữ «skipped: same value already»; AC-394 thêm route so value ở cầu (value không về trang).** Fill ở PROD có bỏ nhánh «skipped: same value already» không? Giữ nhánh này thì cầu phải thêm một route so value.

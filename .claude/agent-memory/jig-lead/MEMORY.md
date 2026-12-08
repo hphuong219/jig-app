@@ -61,3 +61,8 @@
 - 2026-12-08 [AC-362..394] Plan bỏ phiên PROD gộp 8/8; units AC-355..394 đã khai (có khóa `after`); AC-367a→AC-393, Fill tách AC-394; đường găng là chuỗi Secrets 9 AC tuần tự.
 - 2026-12-08 [AC-364] Lead chốt hợp đồng prod_access: register(nguon, fn, nen=True, quen=None), fn(ws), thêm peek(); kiem_lai giữ trạng thái cũ; Jenkins→Waiting dùng cum_loi.prod; Refresh giữ mục học từ 403 10 phút.
 - 2026-12-08 [plan] Chủ hay đoán tên khóa của chủ khác (cho đoán loi["jenkins_prod"]); lúc gộp phải đối chiếu bên phát.
+- 2026-12-08 [Q2] Authority duyệt Plan + Stack bỏ phiên PROD; phiên LÀM được chạy test đơn vị cục bộ (make check, node --test, test Python giả), không chạy app/e2e/hệ thật.
+- 2026-12-08 [Q2-2] Waiting: build PROD quyền null được tick sẵn khi «chọn tất cả» (403 thì học).
+- 2026-12-08 [Q2-3] Argo: không thêm cột quyền (lệch prototype có chủ ý), lý do hiện cạnh nút.
+- 2026-12-08 [Q2-4] Authority chọn b2 «không chặn gì»: bỏ chốt D-79 phần Secrets không chép/gợi ý value PROD; chỉ giữ che mặc định + Show. AC-385 viết lại.
+- 2026-12-08 [Q2-5] Fill PROD giữ «skipped: same value already»: route so value ở cầu (AC-394), value không về trang.
