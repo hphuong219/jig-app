@@ -1,0 +1,320 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig: bỏ phiên PROD, dựa vào quyền token (prototype 2026-12-08)</title><style>
+/*__MAU__*/
+/*__TOKEN__*/
+/*__THANH_PHAN__*/
+/* ───────── Prototype đề xuất bỏ phiên PROD (docs/prds/de-xuat-2026-12-08-bo-phien-prod.md). Chỉ minh hoạ, không phải mã app. */
+html,body{height:100%;margin:0}body{overflow:hidden;background:var(--bg);color:var(--ink);font:var(--co-than)/1.45 var(--font-than)}
+/* Thanh điều khiển của prototype (không thuộc app) */
+.pt{display:flex;align-items:center;gap:var(--k-5);flex-wrap:wrap;min-height:48px;padding:var(--k-3) var(--k-5);background:var(--surface-2);border-bottom:1px solid var(--line-strong)}
+.pt .ten{font-weight:600}.pt .nhan{color:var(--muted);font-size:var(--co-phu)}.pt label{display:inline-flex;align-items:center;gap:var(--k-2);font-size:var(--co-phu);cursor:pointer}
+.chu-g{display:flex;gap:var(--k-4);margin-left:auto;font-size:var(--co-nho);color:var(--muted)}.chu-g span{display:inline-flex;align-items:center;gap:5px}
+.chu-g i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.app{display:grid;grid-template-columns:150px minmax(0,1fr) 360px;height:calc(100vh - 49px)}
+.rail{display:flex;flex-direction:column;gap:2px;padding:var(--k-4) var(--k-3);background:var(--rail);border-right:1px solid var(--line);overflow:auto}
+.rail button{display:flex;align-items:center;justify-content:space-between;gap:var(--k-2);padding:var(--k-3) var(--k-4);background:none;border:0;border-radius:var(--r-2);color:var(--muted);font:500 var(--co-than)/1.2 var(--font-than);text-align:left;cursor:pointer}
+.rail button:hover{background:var(--hover);color:var(--ink)}.rail button[aria-current=true]{background:var(--select);color:var(--ink);box-shadow:inset 3px 0 var(--accent)}
+.rail .so-d{min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent-soft);color:var(--accent-ink);font:600 var(--co-nho)/18px var(--font-than);text-align:center}
+.rail .nhom{margin:var(--k-4) var(--k-4) var(--k-2);color:var(--faint);font-size:var(--co-nho);text-transform:uppercase;letter-spacing:.05em}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+main.prod{box-shadow:inset 0 3px var(--nang)}
+.thanh{display:flex;align-items:center;gap:var(--k-4);min-height:44px;padding:0 var(--k-6);border-bottom:1px solid var(--line)}
+.thanh h1{margin:0;font:600 var(--co-tua)/1 var(--font-than)}.thanh .phai{display:flex;align-items:center;gap:var(--k-3);margin-left:auto}
+.view{flex:1;min-height:0;overflow:auto;padding:var(--k-5) var(--k-6) 80px}.view>*+*{margin-top:var(--k-5)}
+h3{margin:0;font:600 var(--co-than)/1.3 var(--font-than)}.goi{margin:0;color:var(--muted);font-size:var(--co-phu)}.m{font-family:var(--mono);font-size:var(--co-phu)}
+.envs{display:flex;gap:var(--k-2);align-items:center}.envs b{color:var(--muted);font-weight:500;font-size:var(--co-phu);margin-right:var(--k-2)}
+.envs span{padding:3px 10px;border-radius:var(--r-2);border:1px solid var(--line);color:var(--muted);font:600 var(--co-nho)/1.4 var(--mono)}
+.envs span.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}.envs span.on.p{background:var(--nang);border-color:var(--nang);color:var(--on-nang)}
+.the{padding:var(--k-5);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3)}.the>*+*{margin-top:var(--k-4)}
+.hang{display:flex;align-items:center;gap:var(--k-4);flex-wrap:wrap}.day{flex:1}
+/* Dòng kiểm token: đang kiểm / lỗi / thiếu quyền vài mục / ổn */
+.kt{display:flex;align-items:center;gap:var(--k-4);padding:var(--k-3) var(--k-5);border-radius:var(--r-2);font-size:var(--co-phu);border:1px solid transparent}
+.kt.dang{background:var(--code);color:var(--muted)}.kt.loi{background:var(--nang-soft);color:var(--nang);border-color:color-mix(in srgb,var(--nang) 35%,transparent)}
+.kt.ok{background:var(--ok-soft);color:var(--ok)}.kt.mot{background:var(--vua-soft);color:var(--vua)}.kt .day{color:inherit}.kt b{font-weight:600}
+.quay{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong);border-top-color:var(--accent);animation:quay .9s linear infinite}@keyframes quay{to{transform:rotate(360deg)}}
+.nho{color:var(--muted);font-size:var(--co-nho)}.ly{display:block;color:var(--muted);font-size:var(--co-nho);white-space:normal}
+.q{display:inline-flex;gap:4px;flex-wrap:wrap}.q span{padding:0 6px;border-radius:4px;font:500 var(--co-nho)/18px var(--mono)}.q .c{background:var(--ok-soft);color:var(--ok)}.q .k{background:var(--nang-soft);color:var(--nang)}.q .d{background:var(--code);color:var(--faint)}
+.nut-o{display:flex;gap:var(--k-2);justify-content:flex-end;flex-wrap:wrap}
+.j-nut{height:28px;padding:0 var(--k-4);font-size:var(--co-phu)}
+.j-bang .nut-o{flex-wrap:nowrap}.j-bang th .hl{padding-right:14px}.j-bang td.cot-nut .ly{white-space:nowrap;text-align:right;margin-top:4px}
+.toast{display:flex;align-items:center;gap:var(--k-4);max-width:520px;padding:var(--k-4) var(--k-5);border-radius:var(--r-3);background:var(--surface-3);border:1px solid var(--line-strong);box-shadow:var(--bong-2);font-size:var(--co-phu)}
+.callout{padding:var(--k-4) var(--k-5);border-radius:var(--r-2);background:var(--nang-soft);color:var(--nang);border-left:3px solid var(--nang);font-size:var(--co-phu)}
+.hop{max-width:460px;padding:var(--k-5);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--r-3);box-shadow:var(--bong-2)}.hop>*+*{margin-top:var(--k-4)}
+.hop .tieu{font-weight:600}.o-nhap{display:flex;flex-direction:column;gap:4px;font-size:var(--co-phu)}.o-nhap .j-o{height:30px}
+.kv{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:var(--k-2) var(--k-5);align-items:center;font-size:var(--co-phu)}
+.kv .k{font-family:var(--mono)}.kv .v{font-family:var(--mono);overflow-wrap:anywhere}.an{letter-spacing:.2em;color:var(--faint)}
+.dong-ss{display:grid;grid-template-columns:22px 180px minmax(0,1fr) auto;gap:var(--k-4);align-items:center;padding:var(--k-3) 0;border-bottom:1px solid var(--line);font-size:var(--co-phu)}.dong-ss:last-child{border-bottom:0}
+.dau{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font:700 11px/1 var(--font-than)}.dau.c{background:var(--ok-soft);color:var(--ok)}.dau.k{background:var(--nang-soft);color:var(--nang)}.dau.d{background:var(--code);color:var(--muted)}
+.log{font:var(--co-phu)/1.5 var(--mono)}.log div{padding:var(--k-2) var(--k-3);border-bottom:1px solid var(--line)}.log .t{color:var(--faint);margin-right:var(--k-4)}
+.pop{width:380px;padding:var(--k-4);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--r-3);box-shadow:var(--bong-2)}
+.pop .r{display:flex;align-items:center;gap:var(--k-3);padding:var(--k-2) var(--k-3);border-radius:var(--r-2);font-size:var(--co-phu)}.pop .r:hover{background:var(--hover)}
+.cham{width:8px;height:8px;border-radius:50%;flex:none}.cham.c{background:var(--ok)}.cham.k{background:var(--nang)}.cham.v{background:var(--vua)}
+.chip-pp{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;background:var(--nang-soft);color:var(--nang);font:600 var(--co-nho)/1 var(--font-than)}
+.buoc{margin:0;padding-left:20px;font-size:var(--co-phu)}.buoc li{margin:2px 0}
+/* ───────── Đánh dấu điểm thay đổi: MỚI (xanh nhấn), ĐỔI (vàng), BỎ (đỏ), GIỮ (xanh lá) */
+:root{--k-moi:var(--accent);--k-doi:var(--warn);--k-bo:var(--err);--k-giu:var(--ok)}
+.hl{position:relative;display:block;border-radius:var(--r-2)}span.hl{display:inline-block}td>.hl,.nut-o>.hl{display:inline-block}
+html.hien .hl{outline:2px dashed var(--kc);outline-offset:3px}
+html.hien .hl.dong{animation:dong 1.2s ease-out}@keyframes dong{0%,30%{box-shadow:0 0 0 6px color-mix(in srgb,var(--kc) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.hl-moi{--kc:var(--k-moi)}.hl-doi{--kc:var(--k-doi)}.hl-bo{--kc:var(--k-bo)}.hl-giu{--kc:var(--k-giu)}
+.pin{display:none;position:absolute;top:-11px;right:-11px;z-index:3;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--kc);color:var(--bg);font:700 11px/20px var(--font-than);text-align:center;cursor:pointer;box-shadow:0 0 0 2px var(--bg)}
+html.hien .pin{display:block}
+html.hien .hl-bo>.bo-x{text-decoration:line-through;text-decoration-color:var(--k-bo)}
+.ma{display:none;padding:var(--k-3) var(--k-4);border:1px dashed var(--k-bo);border-radius:var(--r-2);color:var(--k-bo);font-size:var(--co-nho)}html.hien .ma{display:block}html.hien span.ma{display:inline-block}
+/* Cột phải: danh sách điểm thay đổi */
+.ds{display:flex;flex-direction:column;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
+.ds-dau{padding:var(--k-5) var(--k-5) var(--k-3);border-bottom:1px solid var(--line)}.ds-dau h2{margin:0 0 4px;font:600 var(--co-tua)/1.2 var(--font-than)}
+.ds-than{flex:1;overflow:auto;padding:var(--k-4) var(--k-4) var(--k-6)}
+.diem{display:grid;grid-template-columns:24px minmax(0,1fr);gap:var(--k-3);padding:var(--k-3) var(--k-3);border-radius:var(--r-2);cursor:pointer;font-size:var(--co-phu)}.diem:hover{background:var(--hover)}
+.diem .n{display:grid;place-items:center;width:22px;height:22px;border-radius:11px;background:var(--kc);color:var(--bg);font:700 11px/1 var(--font-than)}
+.diem .loai{display:inline-block;margin-right:6px;color:var(--kc);font:700 var(--co-nho)/1 var(--font-than);letter-spacing:.04em}
+.diem .ref{display:block;margin-top:2px;color:var(--faint);font:var(--co-nho)/1.4 var(--mono)}
+.ds-chan{padding:var(--k-4) var(--k-5);border-top:1px solid var(--line);color:var(--muted);font-size:var(--co-nho)}
+.mo-ta{padding:var(--k-4) var(--k-5);border-radius:var(--r-2);background:var(--code);color:var(--muted);font-size:var(--co-phu)}.mo-ta b{color:var(--ink)}
+</style></head><body>
+<div class="pt">
+  <span class="ten">Prototype: bỏ phiên PROD</span>
+  <span class="nhan">Xem</span><div class="j-seg" id="che"><button data-v="truoc">Trước (hiện nay)</button><button data-v="sau" aria-pressed="true">Sau (đã chốt)</button></div>
+  <span class="nhan">Kết quả kiểm token PROD</span><div class="j-seg" id="kiem"><button data-v="dang">Đang kiểm</button><button data-v="loi">Lỗi / 401</button><button data-v="mot">Thiếu quyền vài mục</button><button data-v="ok" aria-pressed="true">Đủ quyền</button></div>
+  <label><input type="checkbox" id="hien" checked> Highlight điểm thay đổi</label>
+  <div class="chu-g"><span><i style="background:var(--k-moi)"></i>MỚI</span><span><i style="background:var(--k-doi)"></i>ĐỔI</span><span><i style="background:var(--k-bo)"></i>BỎ</span><span><i style="background:var(--k-giu)"></i>GIỮ</span></div>
+</div>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Màn"></nav>
+  <main id="main" class="prod"><div class="thanh"><h1 id="tieu"></h1><div class="phai" id="thanh-phai"></div></div><div class="view" id="view"></div></main>
+  <aside class="ds"><div class="ds-dau"><h2 id="ds-tieu"></h2><p class="goi" id="ds-goi"></p></div><div class="ds-than" id="ds"></div>
+    <div class="ds-chan">Bấm một điểm để nhảy tới chỗ đó trên màn. Nguồn: <span class="m">docs/prds/de-xuat-2026-12-08-bo-phien-prod.md</span>, mục «Chốt theo màn».</div></aside>
+</div>
+<script>
+'use strict';
+const S = { man: 'jenkins', che: 'sau', kiem: 'ok' };
+const LOAI = { moi: 'MỚI', doi: 'ĐỔI', bo: 'BỎ', giu: 'GIỮ' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// Điểm thay đổi của từng màn (theo đúng phần chốt với Authority 2026-12-08)
+const MAN = {
+  jenkins: { ten: 'Jenkins', nhom: 'Màn', loi: 'Authority chọn (b): kiểm thêm quyền Build/Replay trên từng job.', diem: [
+    { n: 1, k: 'bo', t: 'Bấm Trigger/Replay/Helm/Rebuild ở PROD rồi mới bị cầu từ chối (can_phien_prod) và hiện toast «Sign in to PROD».', r: 'cau/server.py:119 · PROD_WRITE · man/jenkins/cau/jenkins.py:455' },
+    { n: 2, k: 'moi', t: 'Mở PROD là kiểm token Jenkins PROD. Đang kiểm, lỗi, 401/403 hay thiếu token thì mọi nút ghi tắt, kèm lý do và Open Setup.', r: 'Lời Authority: «chưa trả về 200 thì disabled các nút»' },
+    { n: 3, k: 'moi', t: 'Cột Permission: quyền Build và Replay của token trên từng job. Job thiếu quyền thì nút của job đó tắt, kèm lý do.', r: 'Lựa chọn (b). jig-svc-jenkins XÉT API đọc quyền và cache' },
+    { n: 4, k: 'doi', t: 'Nút bật nghĩa là bấm là chạy được, không còn bị từ chối sau khi bấm.', r: '' },
+    { n: 5, k: 'giu', t: 'Gõ «PROD», mã xác nhận, callout đỏ, gate PREPROD→PROD, không tự approve, cách ly token nonprod/prod.', r: 'FR-122 · D-15' } ] },
+  argo: { ten: 'Argo', nhom: 'Màn', loi: '«ok Argo»', diem: [
+    { n: 1, k: 'bo', t: 'gate_cluster từ chối Sync, Restart, Delete ở cụm PROD sau khi bấm.', r: 'man/argo/cau/argo.py:121, :174 · argo_xoa.py:54, :130' },
+    { n: 2, k: 'moi', t: 'Mở PROD là kiểm token Argo PROD. Chưa ổn thì nút ghi tắt, kèm lý do và Open Setup.', r: '' },
+    { n: 3, k: 'moi', t: 'Quyền theo từng app (can-i: sync, action/restart, delete). App thiếu quyền thì nút đó tắt.', r: 'jig-svc-argo XÉT cách gọi và cache' },
+    { n: 4, k: 'doi', t: 'Hard refresh luôn bật (chỉ đọc), bỏ chặn hẳn.', r: 'argo.py:151' },
+    { n: 5, k: 'doi', t: 'PREPROD chạy trên cụm PROD: áp như PROD, callout riêng, gõ «PROD» thay vì «PREPROD».', r: '«PREPROD uses PROD»' },
+    { n: 6, k: 'giu', t: 'Gõ tên env, callout đỏ, tối đa 5 app mỗi lô.', r: 'AC-320' } ] },
+  secret: { ten: 'Secrets', nhom: 'Màn', loi: '«oke», giữ cả hai chốt bù', diem: [
+    { n: 1, k: 'bo', t: 'Nút «Sign in to PROD» riêng của màn và việc chặn xem, Fetch, Push, xoá backup ở PROD.', r: 'sm.js:368-371 · midnight.py:233, :262, :328 · goi_y.py:39 · sm.py:317' },
+    { n: 2, k: 'moi', t: 'Mở PROD là kiểm phiên AWS của profile PROD (sts, dùng chung FR-228). Chưa ổn thì Fetch, Push tắt, kèm nút Sign in AWS.', r: 'FR-228 / AC-355' },
+    { n: 3, k: 'moi', t: 'Quyền theo từng secret (đọc: GetSecretValue, ghi: PutSecretValue). Secret thiếu quyền thì nút đó tắt.', r: 'jig-svc-secret XÉT cách thử quyền' },
+    { n: 4, k: 'moi', t: 'Value PROD che mặc định, bấm Show từng field mới hiện.', r: 'Chốt bù: dữ liệu đã nằm trên máy' },
+    { n: 5, k: 'moi', t: 'Field bí mật của PROD không chép, không gợi ý sang env khác; phải nhập tay.', r: 'sm.py:594' },
+    { n: 6, k: 'giu', t: 'Gõ «PROD» và dải đỏ khi Fetch, Save, Push, xoá.', r: '' } ] },
+  cho: { ten: 'Waiting on me', nhom: 'Màn', loi: '«b, kiểm quyền theo từng build»', diem: [
+    { n: 1, k: 'bo', t: 'Approve build PROD bị cầu từ chối sau khi gõ PROD và bấm. Màn không có nút Sign in.', r: 'man/cho/cau/approve.py:48, :141' },
+    { n: 2, k: 'moi', t: 'Có dòng build PROD là kiểm token Jenkins PROD. Chưa ổn thì Approve của các dòng PROD tắt, kèm lý do và Open Setup. Gộp với dòng lỗi PROD của AC-361.', r: 'FR-231 / AC-361' },
+    { n: 3, k: 'moi', t: 'Quyền duyệt bước chờ (input submit) theo từng build. Build thiếu quyền thì Approve của dòng đó tắt.', r: 'Dùng chung cách đọc quyền với Jenkins' },
+    { n: 4, k: 'giu', t: 'Gõ «PROD» + mã, kiểm cùng env khi duyệt nhiều, ghi Activity. Build nonprod và MR không đổi.', r: 'approve.py:157' } ] },
+  api: { ten: 'API', nhom: 'Màn', loi: '«oke, thêm mã xác nhận khi gửi ở PROD»', diem: [
+    { n: 1, k: 'bo', t: 'Chặn phiên PROD khi đọc request lưu sẵn, gửi và chạy luồng.', r: 'man/api/cau/api.py:94, :103 · /api/gui, /api/luong' },
+    { n: 2, k: 'moi', t: 'Mở PROD là thử đăng nhập Keycloak PROD bằng thông tin đã lưu. Chưa lấy được token thì Send, Run flow tắt. Quyền thật do role tài khoản Keycloak.', r: '~/.config/fa-cau/api.json' },
+    { n: 3, k: 'moi', t: 'Gửi ở PROD: gõ «PROD» và mã xác nhận hoặc Touch ID (trước chỉ gõ chữ PROD).', r: 'cau/confirm.py (lõi, cỡ M)' },
+    { n: 4, k: 'moi', t: 'Run flow ở PROD: xác nhận một lần, hộp xác nhận liệt kê đủ các bước sẽ chạy.', r: 'goi_api.py:529' },
+    { n: 5, k: 'giu', t: 'Dải đỏ ở PROD.', r: '' } ] },
+  setup: { ten: 'Setup', nhom: 'Màn', loi: '«oke, huỷ FR-230 và thay bằng hộp PROD access»', diem: [
+    { n: 1, k: 'bo', t: 'Nút «Sign in to PROD» và phiên PROD (mất mỗi lần mở lại app).', r: 'cau/prod_session.py' },
+    { n: 2, k: 'moi', t: 'Hộp «PROD access» chỉ hiện trạng thái: Jenkins, Argo, AWS profile, Keycloak PROD. Mỗi dòng ✓ hoặc lý do, kèm nút sửa tại chỗ.', r: 'Dùng chung phép kiểm của từng màn' },
+    { n: 3, k: 'doi', t: 'Nút Open Setup ở các màn dẫn thẳng tới đúng dòng trong hộp PROD access.', r: '' },
+    { n: 4, k: 'bo', t: 'FR-230 (sts trước sso login ở Sign in to PROD): HUỶ. Phần sts đã nằm trong FR-228.', r: 'AC-358' },
+    { n: 5, k: 'giu', t: 'Mã xác nhận, Touch ID, mã nhớ 15 phút, không tự vào PROD, cách ly token nonprod/prod.', r: 'D-15 · D-71 · FR-122' } ] },
+  vo: { ten: 'Khung app', nhom: 'Chung', loi: '«giữ, đổi nguồn sang thời gian rảnh ở PROD»', diem: [
+    { n: 1, k: 'bo', t: 'Chip PROD trên thanh trên cùng và lệnh mở phiên PROD trong bảng lệnh.', r: 'shell.html:680-689' },
+    { n: 2, k: 'bo', t: 'Toast «Sign in to PROD…» ở mọi màn; chặn ở lõi; lớp khoá nút (mã chết).', r: 'ui/chung.js:228 · :189-212 · cau/server.py:119' },
+    { n: 3, k: 'moi', t: 'Connections: dòng «PROD n/4 ready» thay dòng PROD session; bấm mở Setup đúng hộp.', r: 'cau/connections.py:77-130' },
+    { n: 4, k: 'moi', t: 'Nhật ký: mỗi thao tác PROD ghi danh tính đã chạy (user Jenkins/GitLab, profile AWS, user Keycloak) và ghi cả 403. Bỏ prod-sign-in/out.', r: 'cau/activity.py:36' },
+    { n: 5, k: 'doi', t: 'Tự về env thấp sau 15 phút: giữ, nhưng đếm thời gian không thao tác khi đang ở PROD thay vì đọc phiên PROD.', r: 'AC-330 · chung.js:231-234' },
+    { n: 6, k: 'giu', t: 'Viền và thanh đỏ ở PROD, không tự vào PROD khi mở app, gõ tên env khi ghi.', r: 'D-71' } ] },
+};
+
+// ── Phần dựng
+const diemCua = (n) => MAN[S.man].diem.find((d) => d.n === n);
+const pin = (n) => `<b class="pin" data-pin="${n}" title="${esc(diemCua(n).t)}">${n}</b>`;
+function hl(n, html, tag = 'div') { const d = diemCua(n); return `<${tag} class="hl hl-${d.k}" data-hl="${n}">${html}${pin(n)}</${tag}>`; }
+// Khối chỉ có ở một chế độ; khối BỎ ở chế độ Sau hiện dạng «ma» khi bật highlight
+const truoc = () => S.che === 'truoc';
+function boDi(n, html, ma, tag = 'div') { return truoc() ? hl(n, `<span class="bo-x">${html}</span>`, tag) : hl(n, `<${tag === 'span' ? 'span' : 'div'} class="ma">Đã bỏ: ${ma}</${tag === 'span' ? 'span' : 'div'}>`, tag); }
+
+// Bật/tắt nút theo kết quả kiểm: Trước thì luôn bật (rồi bị từ chối sau khi bấm)
+function duocBam(coQuyen) { if (truoc()) return true; if (S.kiem === 'ok') return true; if (S.kiem === 'mot') return coQuyen; return false; }
+function lyDo(coQuyen, thieu) {
+  if (truoc()) return '';
+  if (S.kiem === 'dang') return 'Checking PROD access…';
+  if (S.kiem === 'loi') return 'PROD token rejected (HTTP 401)';
+  if (S.kiem === 'mot' && !coQuyen) return thieu;
+  return '';
+}
+function nut(chu, coQuyen = true, thieu = 'No permission', loai = '') {
+  const on = duocBam(coQuyen), ly = lyDo(coQuyen, thieu);
+  return `<button class="j-nut ${loai || 'j-nut--phu'}" ${on ? '' : 'disabled'} title="${esc(ly)}">${chu}</button>`;
+}
+function quyen(ds) { // ds: [[tên, có?]]
+  if (S.kiem === 'dang') return `<span class="q"><span class="d">checking…</span></span>`;
+  if (S.kiem === 'loi') return `<span class="q"><span class="d">unknown</span></span>`;
+  return `<span class="q">${ds.map(([t, c]) => `<span class="${(S.kiem === 'ok' || c) ? 'c' : 'k'}">${(S.kiem === 'ok' || c) ? '✓' : '✗'} ${t}</span>`).join('')}</span>`;
+}
+function dongKiem(n, nguon, okChu, motChu, sua = 'Open Setup') {
+  if (truoc()) return '';
+  const m = { dang: `<span class="quay"></span><span class="day">Checking <b>${nguon}</b>… write buttons stay off until it answers.</span>`,
+    loi: `<span class="day"><b>${nguon}</b>: rejected (HTTP 401). Write buttons are off.</span><button class="j-nut j-nut--phu">${sua}</button>`,
+    mot: `<span class="day"><b>${nguon}</b>: OK · ${motChu}</span>`,
+    ok: `<span class="day"><b>${nguon}</b>: OK · ${okChu}</span>` }[S.kiem];
+  return hl(n, `<div class="kt ${S.kiem}">${m}</div>`);
+}
+const toastBo = (n) => boDi(n, `<div class="toast"><span class="day">Production needs its own sign-in. <b>Sign in to PROD</b> to run this.</span><button class="j-nut j-nut--phu">Open Setup</button></div>`, 'toast «Sign in to PROD…» sau khi bấm; giờ nút tắt sẵn kèm lý do');
+const envBar = (on = 'PROD') => `<div class="envs"><b>Environment</b>${['DEV', 'SIT', 'UAT', 'PREPROD', 'PROD'].map((e) => `<span class="${e === on ? 'on' + (e === 'PROD' ? ' p' : '') : ''}">${e}</span>`).join('')}</div>`;
+const colQ = (n, html) => truoc() ? '' : `<td>${html}</td>`;
+const thQ = (n) => truoc() ? '' : `<th>${hl(n, 'Permission', 'span')}</th>`;
+
+const VE = {
+  jenkins() {
+    const jobs = [['cfm-identity-service', '#812', 'SUCCESS', true, true], ['cfm-payment-service', '#233', 'SUCCESS', true, true], ['cfm-marketplace-web', '#98', 'FAILURE', false, false], ['cfm-notify-worker', '#41', 'SUCCESS', true, false]];
+    return `${envBar()}
+${dongKiem(2, 'Jenkins PROD token', 'signed in as <span class="m">svc-release</span> · Build and Replay on all jobs', '<span class="m">svc-release</span> lacks permission on 2 jobs')}
+<div class="the"><div class="hang"><h3>Jobs · PROD</h3><span class="day"></span>${hl(4, '<span class="nho">Nút bật = bấm là chạy</span>', 'span')}</div>
+<table class="j-bang"><thead><tr><th>Job</th><th>Last build</th>${thQ(3)}<th></th></tr></thead><tbody>
+${jobs.map(([j, b, kq, build, replay]) => `<tr><td class="m">${j}</td><td><span class="m">${b}</span> <span class="j-hieu ${kq === 'SUCCESS' ? 'j-hieu--ok' : 'j-hieu--nang'}">${kq}</span></td>${colQ(3, quyen([['Build', build], ['Replay', replay]]))}
+<td class="cot-nut"><div class="nut-o">${nut('Trigger', build, 'Token has no Build permission on this job')}${nut('Replay', replay, 'Token has no Replay permission on this job')}${nut('Helm', build, 'Token has no Build permission on this job')}${nut('Rebuild', build, 'Token has no Build permission on this job')}</div>
+${!truoc() && !duocBam(build) ? `<span class="ly">${esc(lyDo(build, 'Token has no Build permission on this job'))}</span>` : ''}</td></tr>`).join('')}
+</tbody></table></div>
+${toastBo(1)}
+${hl(5, `<div class="hop"><div class="tieu">Trigger cfm-payment-service on PROD</div><div class="callout">This deploys to production. PREPROD gate passed (#231 SUCCESS).</div>
+<label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label><label class="o-nhap">Confirmation code<input class="j-o" value="••••••"></label>
+<div class="nut-o"><button class="j-nut j-nut--lang">Cancel</button><button class="j-nut j-nut--nguy">Trigger on PROD</button></div></div>`)}`;
+  },
+  argo() {
+    const apps = [['cfm-identity', 'Synced', 'Healthy', true, true, false], ['cfm-payment', 'OutOfSync', 'Healthy', true, true, true], ['cfm-marketplace-web', 'OutOfSync', 'Degraded', false, true, false]];
+    return `${envBar()}
+${dongKiem(2, 'Argo PROD token', 'can-i checked on 3 apps', '2 apps lack some actions')}
+<div class="the"><div class="hang"><h3>Applications · cluster prod</h3><span class="day"></span><span class="nho">Tối đa 5 app mỗi lô</span></div>
+<table class="j-bang"><thead><tr><th>App</th><th>Sync</th><th>Health</th>${thQ(3)}<th></th></tr></thead><tbody>
+${apps.map(([a, sy, he, s, r, d]) => `<tr><td class="m">${a}</td><td><span class="j-hieu ${sy === 'Synced' ? 'j-hieu--ok' : 'j-hieu--vua'}">${sy}</span></td><td><span class="j-hieu ${he === 'Healthy' ? 'j-hieu--ok' : 'j-hieu--nang'}">${he}</span></td>
+${colQ(3, quyen([['sync', s], ['restart', r], ['delete', d]]))}
+<td class="cot-nut"><div class="nut-o">${truoc() ? '<button class="j-nut j-nut--phu">Hard refresh</button>' : hl(4, '<button class="j-nut j-nut--phu">Hard refresh</button>', 'span')}${nut('Sync', s, 'No sync permission on this app')}${nut('Restart', r, 'No action/restart permission')}${nut('Delete', d, 'No delete permission', 'j-nut--nguy')}</div></td></tr>`).join('')}
+</tbody></table></div>
+${truoc() ? boDi(1, `<div class="toast"><span class="day">Sync refused: <b>PROD cluster needs PROD sign-in</b> (gate_cluster).</span><button class="j-nut j-nut--phu">Open Setup</button></div>`, '') : ''}
+${!truoc() ? hl(1, '<div class="ma">Đã bỏ: gate_cluster từ chối sau khi bấm (argo.py:121, :174 · argo_xoa.py:54, :130)</div>') : ''}
+<div class="hang" style="align-items:flex-start">
+${hl(5, `<div class="hop"><div class="tieu">${envBar('PREPROD')}</div><div class="callout"><b>This PREPROD writes to the PROD cluster.</b> Same checks as PROD.</div>
+<label class="o-nhap"><span>${truoc() ? 'Type PREPROD to confirm' : 'Type <b>PROD</b> to confirm'}</span><input class="j-o" value="${truoc() ? 'PREPROD' : 'PROD'}"></label><div class="nut-o"><button class="j-nut j-nut--nguy">Sync 2 apps</button></div></div>`)}
+${hl(6, `<div class="hop"><div class="tieu">Sync 2 apps on PROD</div><div class="callout">Production cluster. Max 5 apps per batch.</div><label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label><div class="nut-o"><button class="j-nut j-nut--nguy">Sync</button></div></div>`)}
+</div>`;
+  },
+  secret() {
+    const ss = [['cfm/prod/identity', true, true], ['cfm/prod/payment', true, false], ['cfm/prod/marketplace', false, false]];
+    const motRead = S.kiem === 'mot';
+    const giaTri = (v, bimat) => truoc() ? `<span class="v">${v}</span>` : `<span class="v an">••••••••••</span>`;
+    return `${envBar()}
+<div class="hang"><span class="m">AWS profile: cfm-prod</span><span class="day"></span>${truoc() ? boDi(1, '<button class="j-nut j-nut--chinh">Sign in to PROD</button>', '', 'span') : (S.kiem === 'loi' ? hl(2, '<button class="j-nut j-nut--chinh">Sign in AWS</button>', 'span') : hl(1, '<span class="ma">Đã bỏ: Sign in to PROD (sm.js:368)</span>', 'span'))}</div>
+${dongKiem(2, 'AWS session cfm-prod', 'sts OK as <span class="m">DevOpsRole</span> · read/write on 3 secrets', '<span class="m">DevOpsRole</span> lacks access on 2 secrets', 'Sign in AWS').replace('rejected (HTTP 401)', 'session expired')}
+<div class="the"><h3>Secrets · PROD</h3><table class="j-bang"><thead><tr><th>Secret</th>${thQ(3)}<th></th></tr></thead><tbody>
+${ss.map(([s, r, w]) => `<tr><td class="m">${s}</td>${colQ(3, quyen([['read', r], ['write', w]]))}<td class="cot-nut"><div class="nut-o">${nut('Fetch', r, 'No secretsmanager:GetSecretValue')}${nut('Push…', w, 'No secretsmanager:PutSecretValue', 'j-nut--nguy')}</div></td></tr>`).join('')}
+</tbody></table></div>
+<div class="the"><div class="hang"><h3>cfm/prod/identity · fetched 10:42</h3><span class="day"></span>${truoc() ? '' : hl(4, '<span class="nho">Values hidden on PROD</span>', 'span')}</div>
+<div class="kv">
+<span class="k">DB_HOST</span>${giaTri('identity-db.prod.internal')}<span>${truoc() ? '' : hl(4, '<button class="j-nut j-nut--lang">Show</button>', 'span')}</span>
+<span class="k">KEYCLOAK_CLIENT_SECRET</span>${giaTri('9f2c-…-d71e')}<span class="nut-o">${truoc() ? hl(5, '<button class="j-nut j-nut--phu">Copy to SIT</button>', 'span') : hl(5, '<button class="j-nut j-nut--phu" disabled title="Secret field from PROD: type it by hand">Copy to SIT</button>', 'span')}${truoc() ? '' : '<button class="j-nut j-nut--lang">Show</button>'}</span>
+<span class="k">LOG_LEVEL</span>${giaTri('info')}<span>${truoc() ? '<button class="j-nut j-nut--phu">Copy to SIT</button>' : '<button class="j-nut j-nut--lang">Show</button>'}</span>
+</div>${truoc() ? '' : hl(5, '<p class="goi">KEYCLOAK_CLIENT_SECRET là field bí mật của PROD: không chép, không gợi ý sang SIT/UAT, phải nhập tay.</p>')}</div>
+${truoc() ? toastBo(1) : ''}
+${hl(6, `<div class="hop"><div class="tieu">Push cfm/prod/identity</div><div class="callout">Writes to Secrets Manager in production.</div><label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label><div class="nut-o"><button class="j-nut j-nut--nguy">Push</button></div></div>`)}`;
+  },
+  cho() {
+    const rows = [['PROD', 'cfm-payment-service #233', 'Deploy to PROD?', true, true], ['PROD', 'cfm-marketplace-web #98', 'Deploy to PROD?', false, true], ['SIT', 'cfm-identity-service #812', 'Promote to UAT?', true, false], ['MR', 'cfm-identity !421', 'Approve merge request', true, false]];
+    return `${dongKiem(2, 'Jenkins PROD token', 'input submit allowed on 2 PROD builds', 'missing approve permission on 1 build')}
+<div class="the"><h3>Waiting on me · 4</h3><table class="j-bang"><thead><tr><th>Env</th><th>Item</th><th>Waiting for</th>${thQ(3)}<th></th></tr></thead><tbody>
+${rows.map(([e, i, w, q, prod]) => `<tr><td><span class="envs"><span class="on${e === 'PROD' ? ' p' : ''}">${e}</span></span></td><td class="m">${i}</td><td>${w}</td>${colQ(3, prod ? quyen([['approve', q]]) : '<span class="nho">không đổi</span>')}
+<td class="cot-nut">${prod ? nut('Approve', q, 'Token cannot submit this input step', 'j-nut--chinh') : '<button class="j-nut j-nut--chinh">Approve</button>'}${!truoc() && prod && !duocBam(q) ? `<span class="ly">${esc(lyDo(q, 'Token cannot submit this input step'))}</span>` : ''}</td></tr>`).join('')}
+</tbody></table></div>
+${toastBo(1)}
+${hl(4, `<div class="hop"><div class="tieu">Approve 1 PROD build</div><div class="callout">All selected items must be on the same env.</div><label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label><label class="o-nhap">Confirmation code<input class="j-o" value="••••••"></label><div class="nut-o"><button class="j-nut j-nut--nguy">Approve</button></div></div>`)}`;
+  },
+  api() {
+    return `${envBar()}
+${dongKiem(2, 'Keycloak PROD (cfm-admin)', 'token issued for <span class="m">ops-admin</span> · access follows its roles', 'token issued for <span class="m">ops-admin</span> · access follows its roles')}
+<div class="the"><div class="hang"><span class="j-hieu j-hieu--vua">POST</span><span class="m day">{{base_prod}}/admin/accounts/{{id}}/lock</span>${nut('Send', true, '', 'j-nut--chinh')}${nut('Run flow', true, '', 'j-nut--phu')}</div>
+<p class="goi">Saved request «Lock account» · flow «Offboard user» (4 steps)</p></div>
+${truoc() ? boDi(1, `<div class="toast"><span class="day">Request refused: <b>PROD needs its own sign-in.</b></span><button class="j-nut j-nut--phu">Open Setup</button></div>`, '') : hl(1, '<div class="ma">Đã bỏ: chặn phiên PROD ở /api/doc, /api/luong/doc, /api/gui, /api/luong</div>')}
+<div class="hang" style="align-items:flex-start">
+<div class="hop"><div class="tieu">Send on PROD</div><div class="callout">Real production data.</div><label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label>
+${truoc() ? '' : hl(3, '<label class="o-nhap">Confirmation code or Touch ID<input class="j-o" value="••••••"></label>')}
+<div class="nut-o"><button class="j-nut j-nut--nguy">Send</button></div></div>
+${truoc() ? '' : hl(4, `<div class="hop"><div class="tieu">Run flow «Offboard user» on PROD</div><p class="goi">One confirmation runs all 4 steps:</p>
+<ol class="buoc"><li>GET /admin/accounts?email=…</li><li>POST /admin/accounts/{{id}}/lock</li><li>DELETE /admin/accounts/{{id}}/sessions</li><li>POST /audit/notes</li></ol>
+<label class="o-nhap">Type PROD to confirm<input class="j-o" value="PROD"></label><label class="o-nhap">Confirmation code or Touch ID<input class="j-o" value="••••••"></label><div class="nut-o"><button class="j-nut j-nut--nguy">Run 4 steps</button></div></div>`)}
+</div>${hl(5, '<p class="goi">Dải đỏ phía trên màn khi đang ở PROD vẫn giữ.</p>')}`;
+  },
+  setup() {
+    const trang = { dang: ['d', 'd', 'd', 'd'], loi: ['k', 'c', 'k', 'c'], mot: ['c', 'c', 'k', 'c'], ok: ['c', 'c', 'c', 'c'] }[S.kiem];
+    const dong = [['Jenkins PROD token', 'svc-release · HTTP 200', 'HTTP 401: token rejected', 'Edit token'], ['Argo PROD token', 'ops@argo · can-i OK', 'expired', 'Edit token'], ['AWS profile cfm-prod', 'sts OK · DevOpsRole', 'session expired', 'Sign in AWS'], ['Keycloak PROD (API)', 'ops-admin · token issued', 'login failed', 'Edit login']];
+    return `${truoc() ? boDi(1, `<div class="the"><div class="hang"><h3>PROD session</h3><span class="day"></span><span class="j-hieu j-hieu--nang">Signed out</span></div><p class="goi">Sign in once per app launch before any write on PROD. The session ends when Jig quits.</p><button class="j-nut j-nut--chinh">Sign in to PROD</button></div>`, '') : hl(1, '<div class="ma">Đã bỏ: hộp PROD session và nút «Sign in to PROD» (cau/prod_session.py)</div>')}
+${truoc() ? '' : hl(2, `<div class="the" id="prod-access"><div class="hang"><h3>PROD access</h3><span class="day"></span><span class="nho">Status only. Jig does not hold a PROD session.</span></div>
+${dong.map(([t, ok, loi, sua], i) => `<div class="dong-ss"><span class="dau ${trang[i]}">${trang[i] === 'c' ? '✓' : trang[i] === 'k' ? '!' : '…'}</span><b>${t}</b><span class="${trang[i] === 'k' ? '' : 'nho'}" style="${trang[i] === 'k' ? 'color:var(--nang)' : ''}">${trang[i] === 'c' ? ok : trang[i] === 'k' ? loi : 'checking…'}</span>${i === 2 ? hl(3, `<button class="j-nut j-nut--phu">${sua}</button>`, 'span') : `<button class="j-nut j-nut--phu">${sua}</button>`}</div>`).join('')}</div>`)}
+${hl(4, `<div class="mo-ta"><b>FR-230</b> (chạy sts trước <span class="m">sso login</span> ở Sign in to PROD): <b>HUỶ</b>. Phần sts làm mới phiên nằm trong FR-228 / AC-355, áp cả profile PROD.</div>`)}
+${hl(5, `<div class="the"><h3>Confirmation</h3><div class="hang"><span>Confirmation code</span><span class="day"></span><span class="j-hieu j-hieu--ok">Set</span></div><div class="hang"><span>Touch ID</span><span class="day"></span><span class="j-hieu j-hieu--ok">On</span></div><p class="goi">Code is remembered for 15 minutes. Jig never opens on PROD. Nonprod and PROD tokens stay separate.</p></div>`)}`;
+  },
+  vo() {
+    const nDu = { dang: '…', loi: '2/4', mot: '3/4', ok: '4/4' }[S.kiem];
+    return `<div class="mo-ta">Khung app gồm thanh trên cùng, Connections và nhật ký thao tác. Nhìn thanh trên của prototype: ${truoc() ? 'chip PROD session đang hiện' : 'không còn chip PROD session'}.</div>
+<div class="hang" style="align-items:flex-start">
+<div class="pop"><div class="hang"><h3>Connections</h3></div>
+<div class="r"><span class="cham c"></span><span class="day">Jenkins nonprod</span><span class="nho">svc-dev</span></div>
+<div class="r"><span class="cham c"></span><span class="day">GitLab</span><span class="nho">PAT OK</span></div>
+<div class="r"><span class="cham c"></span><span class="day">AWS cfm-nonprod</span><span class="nho">sts OK</span></div>
+${truoc() ? boDi(1, '<div class="r"><span class="cham k"></span><span class="day">PROD session</span><span class="nho">signed out</span></div>', '') : hl(3, `<div class="r"><span class="cham ${S.kiem === 'ok' ? 'c' : S.kiem === 'dang' ? 'v' : 'k'}"></span><span class="day">PROD ${nDu} ready</span><span class="nho">Open Setup ›</span></div>`)}
+</div>
+${hl(5, `<div class="hop"><div class="tieu">Idle on PROD</div><p class="goi">${truoc() ? 'When the PROD session flag (/phien-prod) times out after 15 min, Jig switches back to UAT.' : 'After 15 min without any action while on PROD, Jig switches back to UAT. No session involved.'}</p><div class="nut-o"><button class="j-nut j-nut--phu">Stay on PROD</button></div></div>`)}
+</div>
+<div class="the"><h3>Activity</h3><div class="log">
+${truoc() ? hl(4, `<div><span class="t">10:31</span>prod-sign-in · aws sso cfm-prod</div><div><span class="t">10:40</span>jenkins trigger cfm-payment-service PROD · OK</div><div><span class="t">10:52</span>prod-sign-out · app quit</div>`) : hl(4, `<div><span class="t">10:40</span>jenkins trigger cfm-payment-service PROD · OK · as <b>svc-release</b> (Jenkins PROD token)</div>
+<div><span class="t">10:44</span>argo delete cfm-marketplace-web PROD · <span style="color:var(--nang)">403 forbidden</span> · as <b>ops@argo</b></div>
+<div><span class="t">10:47</span>secrets push cfm/prod/identity · OK · as <b>DevOpsRole</b> (profile cfm-prod)</div>
+<div><span class="t">10:49</span>api send POST /admin/accounts/…/lock PROD · 200 · as <b>ops-admin</b> (Keycloak)</div>`)}
+</div></div>
+${toastBo(2)}
+${hl(6, '<p class="goi">Viền đỏ trên cùng của màn (xem phía trên) và việc gõ tên env khi ghi vẫn giữ. Mở app không bao giờ vào thẳng PROD.</p>')}`;
+  },
+};
+
+function veRail() {
+  const r = document.getElementById('rail');
+  r.innerHTML = '<div class="nhom">Màn</div>' + Object.entries(MAN).map(([k, m]) => (k === 'vo' ? '<div class="nhom">Chung</div>' : '') +
+    `<button data-man="${k}" aria-current="${k === S.man}"><span>${m.ten}</span><span class="so-d">${m.diem.length}</span></button>`).join('');
+}
+function ve() {
+  const m = MAN[S.man];
+  document.getElementById('tieu').textContent = m.ten;
+  document.getElementById('main').classList.toggle('prod', S.man !== 'cho');
+  const tp = document.getElementById('thanh-phai');
+  tp.innerHTML = (S.man === 'vo' || truoc()) ? (truoc() ? `<span class="hl hl-bo" style="display:inline-block" data-hl-vo="1"><span class="chip-pp bo-x">PROD session · 12m</span>${S.man === 'vo' ? pin(1) : ''}</span>` : (S.man === 'vo' ? hl(1, '<span class="ma">Đã bỏ: chip PROD session</span>', 'span') : '')) : '';
+  document.getElementById('view').innerHTML = VE[S.man]();
+  document.getElementById('ds-tieu').textContent = `${m.ten}: ${m.diem.length} điểm`;
+  document.getElementById('ds-goi').textContent = 'Chốt: ' + m.loi;
+  document.getElementById('ds').innerHTML = m.diem.map((d) => `<div class="diem hl-${d.k}" data-di="${d.n}"><span class="n">${d.n}</span><div><span class="loai">${LOAI[d.k]}</span>${esc(d.t)}${d.r ? `<span class="ref">${esc(d.r)}</span>` : ''}</div></div>`).join('');
+  veRail();
+}
+function chon(id, khoa) {
+  document.getElementById(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
+    S[khoa] = b.dataset.v; for (const x of e.currentTarget.children) x.setAttribute('aria-pressed', String(x === b)); ve(); });
+}
+chon('che', 'che'); chon('kiem', 'kiem');
+document.getElementById('hien').addEventListener('change', (e) => document.documentElement.classList.toggle('hien', e.target.checked));
+document.documentElement.classList.add('hien');
+document.getElementById('rail').addEventListener('click', (e) => { const b = e.target.closest('button[data-man]'); if (!b) return; S.man = b.dataset.man; ve(); document.getElementById('view').scrollTop = 0; });
+document.getElementById('ds').addEventListener('click', (e) => { const d = e.target.closest('[data-di]'); if (!d) return;
+  const muc = document.querySelector(`[data-hl="${d.dataset.di}"]`);
+  if (!muc) { d.animate([{ opacity: .4 }, { opacity: 1 }], 400); return; }
+  muc.scrollIntoView({ behavior: 'smooth', block: 'center' }); muc.classList.remove('dong'); void muc.offsetWidth; muc.classList.add('dong'); });
+ve();
+</script></body></html>
