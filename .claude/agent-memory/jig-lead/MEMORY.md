@@ -57,3 +57,7 @@
 - 2026-12-08 [bo-phien-prod] Q-E: PREPROD trên cụm PROD không trần 5 app («để full»), dù gõ «PROD» và kiểm token PROD.
 - 2026-12-08 [bo-phien-prod] Q-F: route duyệt cũ /duyet* (Waiting) từ chối build PROD.
 - 2026-12-08 [bo-phien-prod] Q-G: về env thấp mặc định BẬT 15 phút; chu.toml thêm cau/prod_access.py (setup), nguon/api/** (api). Test giao chủ qua man/*/tests/TESTS và tests/LOI, không qua chu.toml (tests/** ở ngoai). Q1 DUYỆT.
+- 2026-12-08 [bo-phien-prod] Phiên song song cfm-devops-console-4d làm hiệu năng (11 AC) ở worktree jig-app-tang-toc, nhánh perf/tang-toc-2026-12-08 từ main 7f9388d; trùng tệp sm_boto, midnight(secret), jenkins_cfm, board/cho.js, connections, activity, shell.html, setup.js, api.js. Đã hẹn: họ merge trước, lead rebase trước LÀM.
+- 2026-12-08 [AC-362..394] Plan bỏ phiên PROD gộp 8/8; units AC-355..394 đã khai (có khóa `after`); AC-367a→AC-393, Fill tách AC-394; đường găng là chuỗi Secrets 9 AC tuần tự.
+- 2026-12-08 [AC-364] Lead chốt hợp đồng prod_access: register(nguon, fn, nen=True, quen=None), fn(ws), thêm peek(); kiem_lai giữ trạng thái cũ; Jenkins→Waiting dùng cum_loi.prod; Refresh giữ mục học từ 403 10 phút.
+- 2026-12-08 [plan] Chủ hay đoán tên khóa của chủ khác (cho đoán loi["jenkins_prod"]); lúc gộp phải đối chiếu bên phát.

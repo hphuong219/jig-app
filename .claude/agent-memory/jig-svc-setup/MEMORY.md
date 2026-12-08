@@ -29,3 +29,7 @@
 - 2026-12-08 [AC-385] Touch ID không nằm ở confirm.py: Touch ID qua = cầu nhớ mã, gửi ma_xn rỗng. Mọi luật «mã bắt buộc» phải chấp nhận mã nhớ, kẻo Touch ID chết.
 - 2026-12-08 tests/cai_dat.py nằm trong man/setup/tests/TESTS dù kiểm cả sm_add_missing của Secrets (:1296): đổi hành vi Secrets làm đỏ test của Setup.
 - 2026-12-08 ThreadPoolExecutor (check_all midnight.py:266) không mang contextvars: phép kiểm cần workspace phải truyền ws tường minh hoặc copy_context().run.
+- 2026-12-08 [PLAN AC-364..367a] Plan: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-setup.md. Hứa với chủ nguồn: prod_access.register(nguon, fn, nen=True), fn(ws)->C-PROD-1, Keycloak nen=False; one(ws,n,fresh,wait), put(), forget(nguon,ws); view(ws)->{ds,san_sang,tong,dau}; TTL quá hạn trả bản cũ + kiem_lai (Q-S2, chờ vo gật). Hứa vo AC-372: GET /setup/nghi -> {ve_thap,nghi_phut,da_luu}, mặc định bật 15' (Q-G).
+- 2026-12-08 [AC-366] Bẫy: Send API PROD bị can_ma ngay khi AC-366 vào mà trang API (AC-388) chưa có ô mã → nên merge cùng đợt. api_cau.py không gửi /api/gui PROD qua server nên không đỏ.
+- 2026-12-08 [AC-390] tests/cai_dat.py:1296 (assert can_phien_prod ở sm_add_missing) đỏ đúng commit Secrets bỏ gate → đề nghị Secrets sửa trong cùng commit. Falsifier rg 'phien-prod' vướng việc đọc tệp phiên cũ để giữ «đã tắt thì giữ tắt» (Q-S1).
+- 2026-12-08 Không thấy chỗ gọi JIG.setup.vePhien ngoài Setup; shell.html:682 chip còn gọi moO('c-prod') tới AC-368 → giữ 'c-prod' trỏ hộp PROD access.

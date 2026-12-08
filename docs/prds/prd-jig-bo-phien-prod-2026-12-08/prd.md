@@ -1,6 +1,6 @@
 ---
 title: "Jig: bỏ phiên PROD, dựa vào quyền của token; nút bật nghĩa là bấm là chạy được"
-status: Q1 DUYỆT 2026-12-08 (Q-A..Q-G đã chốt) — đang lập Plan
+status: Q1 DUYỆT 2026-12-08 (Q-A..Q-G đã chốt) — Plan + Stack xong, chờ Q2
 created: 2026-12-08
 ---
 # PRD: bỏ phiên PROD của Jig, dựa vào quyền của token
@@ -10,7 +10,7 @@ Lời Authority nguyên văn: `yeu-cau.md`. Đầu vào đã chốt (không bàn
 **Mã:** FR-232..FR-241, AC-362..AC-392, D-77..D-79.
 **Màn bị chạm:** lõi (jig-svc-loi), Khung app (jig-svc-vo), Setup (jig-svc-setup), Jenkins (jig-svc-jenkins), Waiting on me (jig-svc-cho), Argo (jig-svc-argo), Secrets (jig-svc-secret), API (jig-svc-api). SSH chỉ nhận lại test `e2e_dong_phien*` (không đổi mã). Git không chạm.
 **Cỡ:** L. Chạm lõi, 8 chủ, khoảng 35 tệp test phải viết lại hoặc xoá. Không đổi stack (cả 8 chủ xác nhận).
-**Phụ thuộc PRD khác:** FR-228/AC-355 (hàm `sts` ở `nguon/aws/sso.py`) phải xong trước AC-379. FR-231/AC-359, AC-360 (Jenkins) xong trước AC-373. AC-361 gộp vào AC-373.
+**Phụ thuộc PRD khác:** FR-228/AC-355 (hàm `sts` ở `nguon/aws/sso.py`) phải xong trước AC-382 (và AC-356 của vo). FR-231/AC-359, AC-360 (Jenkins) xong trước AC-373. AC-361 gộp vào AC-376.
 
 ## 1. Mục tiêu và người dùng
 - **Persona 1 (DevOps)** và **Persona 3 (Release approver)** (`../personas-jig-2026-11-20.md`) ghi ở PROD hằng ngày. Hôm nay họ mở hộp, gõ PROD, nhập mã, bấm, rồi mới bị từ chối «Production needs its own sign-in». Phiên PROD mất mỗi lần mở lại app. **Mục tiêu:** biết trước khi bấm nút có chạy được không; nếu không thì biết vì sao và sửa ở đâu.
@@ -102,7 +102,7 @@ Khi C-PROD-1 khác `san_sang` thì mọi `quyen` là null và lý do lấy từ 
 | Keycloak | 10 phút; token tới `expires_in − 30 s` | sai thông tin: tới khi lưu lại; lỗi mạng: 60 s |
 | `prod_access.view()` | 60 s | 15 s |
 
-Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in xong, đổi workspace, gặp 401 (cả nguồn), gặp 403 (đúng mục đó).
+Cache bị xoá khi: bấm Refresh hay Check (riêng mục đã học từ 403 thì Refresh không xoá, giữ 10 phút; chốt khi lập Plan), lưu hoặc quên token, Sign in xong, đổi workspace, gặp 401 (cả nguồn), gặp 403 (đúng mục đó).
 
 ## 4. FR và AC
 
@@ -118,7 +118,7 @@ Cache bị xoá khi: bấm Refresh hay Check, lưu hoặc quên token, Sign in x
 | AC-364 | jig-svc-setup | Tạo `cau/prod_access.py` gồm `NGUON`, `register(nguon, fn)`, `view(ws, fresh=False) -> {ds, san_sang, tong}` và `forget(nguon=None)`, theo C-PROD-1 và bảng cache ở §3. Thêm route `GET /setup/prod` và `POST /setup/prod/kiem` | 4 phép kiểm giả (Jenkins 401, Argo 200, `sts` rc≠0, Keycloak thiếu cấu hình): `view()` trả khác đúng 1 `san_sang` hoặc sai `ly_do` thì sai. Workspace không có PROD mà có phép kiểm nào được gọi thì sai. Hai GET liền nhau chạy hai lần `sts` thì sai. Phép kiểm treo 20 s mà quá 10 s chưa ra `loi` thì sai |
 | AC-365 | jig-svc-setup | Hộp «PROD access» đầu tab Connections, 4 dòng, mỗi dòng có `data-prod-row`. Dòng tốt hiện ✓ + danh tính; dòng lỗi hiện `!` + lý do + nút sửa: Edit token (Jenkins, Argo), Sign in AWS, Edit login (Keycloak). `#setup/prod-<nguon>` mở Connections, cuộn tới dòng, nhấn và focus nút sửa (kể cả khi đang ở Connections). Lưu token thì dòng đó kiểm lại ngay. Gỡ khối Production ở Security (`setup.js:307`, `:312-314`, `:548-554`) và nhánh `argoSess` | Mở `#setup/prod-jenkins`: không gọi `scrollIntoView` trên `[data-prod-row=jenkins]` thì sai. Còn chuỗi «Sign in to PROD» ở `man/setup/` thì sai. Lưu token Jenkins PROD mà dòng Jenkins không chuyển sang `dang_kiem` thì sai. e2e WK trên Mac: dòng nằm ngoài khung nhìn thì sai |
 | AC-366 | jig-svc-setup | `cau/confirm.py`: thêm mức `"low+prod"` cho `/api/gui` và `/api/luong`. Mức này đòi mã ở env không phải PREPROD/PROD **và ở PROD**; PREPROD chỉ gõ env như cũ. `CODE_PLACES` đổi câu theo | Bảng `needs_code` (mọi đường trong `CODE` × 6 env), so trước và sau: ô nào ngoài `/api/*`×PROD đổi giá trị thì sai. Gửi API PROD không có mã và cầu không đang nhớ mã (D-15) mà đi qua thì sai. PREPROD bị đòi mã thì sai |
-| AC-367 | jig-svc-setup | **Bước cuối của PRD.** Xoá `cau/prod_session.py` và `tests/prod_session.py`. Chuyển cờ về env thấp sang `setup.json` (số phút `IDLE_MIN` đã ở đó). Thêm `GET /setup/nghi`. `_who()` chuyển sang Secrets (AC-381) | `rg 'prod_session' --glob '!docs/**' --glob '!CHANGELOG.md'` còn kết quả thì sai. Jenkins hay Waiting ở PREPROD không còn hỏi mã, hoặc ghi PREPROD không còn đòi gõ «PREPROD», thì sai |
+| AC-367 | jig-svc-setup | **Bước cuối của PRD.** Xoá `cau/prod_session.py` và `tests/prod_session.py`. Chuyển cờ về env thấp sang `setup.json` (số phút `IDLE_MIN` đã ở đó). Thêm `GET /setup/nghi`. `_who()` chuyển sang Secrets (AC-382) | `rg 'prod_session' --glob '!docs/**' --glob '!CHANGELOG.md'` còn kết quả thì sai. Jenkins hay Waiting ở PREPROD không còn hỏi mã, hoặc ghi PREPROD không còn đòi gõ «PREPROD», thì sai |
 
 ### FR-234 Khung app
 | AC | Chủ | Điều phải đúng | Falsifier |
@@ -200,7 +200,7 @@ Các câu hỏi đưa Authority lần lượt, mỗi lần một nhóm.
 - **Q-F (Waiting) — ĐÃ CHỐT 2026-12-08** («đồng ý, từ chối PROD ở route cũ»): route cũ `/duyet*` từ chối build PROD; nonprod qua route cũ như trước.
 - **Q-G (Khung, đội hình) — ĐÃ CHỐT 2026-12-08** («đồng ý cả hai, sửa chu.toml đi»):
   - Tự về env thấp khi rảnh ở PROD: **mặc định bật, 15 phút** với người chưa lưu cài đặt; ai đã tắt thì giữ tắt.
-  - `chu.toml` đã sửa: `cau/prod_access.py` cho jig-svc-setup (cạnh `cau/prod_session.py` tới AC-367), `nguon/api/**` cho jig-svc-api. `chu.py kiem` báo «MẪU RỖNG» hai mẫu này tới khi tệp được tạo.
+  - `chu.toml` đã sửa: `cau/prod_access.py` cho jig-svc-setup (cạnh `cau/prod_session.py` tới AC-367), `nguon/api/**` cho jig-svc-api (Plan: API không tạo `nguon/api/`, phép kiểm Keycloak ở `man/api/cau/kc_prod.py`; mẫu này gỡ khi đóng PRD). `chu.py kiem` báo «MẪU RỖNG» tới khi tệp được tạo.
   - Test: `chu.toml` để `tests/**` ở `ngoai`, nên test giao chủ bằng danh sách `man/<màn>/tests/TESTS` (và `tests/LOI` cho lõi, Khung). Mỗi chủ thêm tệp của mình theo bảng §5 vào danh sách đó trong AC-390. `tests/e2e_dong_phien*` vào `man/ssh/tests/TESTS`.
 - **Lưu ý, không phải câu hỏi.** `/ke-hoach`, `/sm/lap`, `/sm/day-lap` và `/sm/day-thu` ở PROD không đòi gõ env, vì là bước lập kế hoạch. Bước ghi thật sau đó vẫn qua gõ env và mã. Bỏ phiên thì PROD ở các bước này chỉ còn được che bởi việc nút tắt khi token hay quyền chưa ổn.
 
