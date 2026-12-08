@@ -4,5 +4,6 @@
 tests/cai_dat.py
 man/setup/tests/tim_du_an.py  # M-ST15: Find, Cancel, PROD, không tự approve UAT trở lên
 man/setup/tests/setup_cau.py  # AC-302 đến AC-306 phần cầu
+man/setup/tests/setup_cho.py  # AC-456: vòng chờ đọc /setup/cho, không đọc Keychain (security giả có log)
 man/setup/tests/setup_midnight.test.cjs  # AC-302 đến AC-306 phần trang
 man/setup/tests/setup_proto.test.cjs  # AC-308 phần Setup trên DOM giả (P1, P2, P4 không layout)

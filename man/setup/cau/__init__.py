@@ -49,6 +49,7 @@ NEW = {"/setup" + p[len("/cai-dat"):]: p for _, p in ROUTES}  # bí danh /setup�
 # FR-209 đến FR-213: đường của trang Midnight (cả Mac, không gắn Project). Dựng bảng mới thay vì sửa ROUTES tại chỗ (AC-201: hằng viết hoa không ai sửa tại chỗ)
 ROUTES = {**ROUTES, **{
     ("GET", "/setup/m"): lambda h, q: h._json(midnight.view()),
+    ("GET", "/setup/cho"): lambda h, q: h._json(midnight.waiting()),  # AC-456: vòng poll khi chờ đăng nhập, cài, phiên bản; không đọc Keychain
     ("POST", "/setup/luu"): lambda h, d: h._json(midnight.save(_b(d, "tab"), d.get("gia_tri") if isinstance(d.get("gia_tri"), dict) else {})),
     ("POST", "/setup/ep/thu"): lambda h, d: h._json(midnight.ep_test(_b(d, "khoa"), _b(d, "url"))),
     ("POST", "/setup/ket-noi/thu"): lambda h, d: h._json({**midnight.check(_b(d, "u")), "m": midnight.view()}),
@@ -63,5 +64,5 @@ ROUTES = {**ROUTES, **{
     ("POST", "/setup/argo-prod/dang-nhap"): lambda h, d: h._json(midnight.argo_prod_login()),  # FR-211, D-18: Sign in to Argo của phần PROD, token vào Keychain
     ("POST", "/setup/argo-prod/huy"): lambda h, d: h._json(midnight.argo_prod_cancel()),
 }}
-SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
+SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", ("GET", "/setup/cho"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
 STARTUP = (midnight.apply,)  # nhớ mã, thời gian nghỉ PROD theo Setup › Security (tệp chưa có thì giữ mặc định 1.22)

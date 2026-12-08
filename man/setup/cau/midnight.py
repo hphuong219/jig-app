@@ -208,6 +208,18 @@ def units() -> dict:
     return out
 
 
+def waiting() -> dict:
+    """AC-456: trạng thái chờ cho vòng poll của trang (đăng nhập AWS, cài AWS tools, Argo, Argo PROD, phiên bản công cụ). Cùng khoá và cùng nghĩa với
+    conn.aws, conn.argo.np, conn.argo.prod, tools.v_cho của view(), nhưng chỉ đọc khoá và báo cáo trong bộ nhớ: không đọc Keychain, không chạy lệnh.
+    Trang gọi view() (GET /setup/m) đúng một lần khi hết chờ."""
+    app, cau = login.argo_app_state(), login.argo_lock.locked()
+    np = {"dang": cau or bool(app), "bao": login.argo_reports.get("bao", ""), "kieu": "app" if app else "cau" if cau else "", "cach": app.get("kieu", ""),
+          "nhac": "Still waiting for sign-in." if app.get("lai") and time.time() - app["lai"] < login.ARGO_REMIND_TTL else ""}
+    cai, aws = cai_dat.settings_lock.locked(), cai_dat.aws_lock.locked()
+    return {"aws": {"dang": aws or cai, "cai_dang": cai, "loi": cai_dat.aws_report.get("loi", "") or cai_dat.install_report.get("loi", "")},
+            "argo": {"np": np, "prod": {"dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}}, "v_cho": _ver_busy.locked()}
+
+
 def _check_argo(which: str) -> dict:
     """Gọi userinfo của Argo cụm này bằng token đang giữ (không gửi token cụm kia). Kết quả vào _memo."""
     url = to_chuc.cluster_url("argo", "nonprod" if which == "np" else "prod")

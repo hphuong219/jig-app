@@ -777,3 +777,86 @@ test('AC-334 FR-219: Project không khai PROD mà workspace đã có profile PRO
   assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: false }]);
   assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w2.PROD': '' } }]);
 });
+
+// ── AC-456: vòng chờ đọc /setup/cho (cầu không đọc Keychain); hết chờ thì /setup/m đúng một lần, trang hiện trạng thái mới ──
+const fastTimers = async (f) => { const st = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => st(fn, Math.min(ms || 0, 1), ...a); try { return await f(); } finally { globalThis.setTimeout = st; } };
+const until = async (ok, n = 400) => { for (let i = 0; i < n && !ok(); i++) { await new Promise((r) => setImmediate(r)); await new Promise((r) => globalThis.setTimeout(r, 1)); } };
+const choOf = (m, aws = {}, extra = {}) => ({ aws: { dang: m.conn.aws.dang, cai_dang: m.conn.aws.cai_dang, loi: m.conn.aws.loi, ...aws }, argo: { np: { dang: false, bao: '', nhac: '', kieu: '', cach: '' }, prod: { dang: false, bao: '' } }, v_cho: false, ...extra });
+
+test('AC-456: Sign in with SSO chờ 10 nhịp qua /setup/cho, /setup/m chỉ một lần khi xong; thẻ AWS hiện Signed in', async () => {
+  const base = fx(), out = fx({ conn: { ...base.conn, aws: { ...base.conn.aws, ok: null, who: '', exp: '', chu: 'Not signed in' } } });
+  let nhip = 0, after = null;
+  const { root, w, doc } = await mountJig(out, { hash: '#setup/connections', routes: {
+    'POST /cai-dat/aws/dang-nhap': () => { after = 'dang'; return { ok: true }; },
+    'GET /setup/cho': () => { if (after === 'dang' && ++nhip > 10) after = 'xong'; return choOf(out, { dang: after === 'dang' }); },
+    'GET /setup/m': () => (after === 'xong' ? base : out),
+  } });
+  assert.ok(!$(root, '[data-conn="aws"]').classList.contains('st-c-ok'));
+  const m0 = w.calls.filter((c) => c.m === 'GET /setup/m').length;
+  await fastTimers(async () => {
+    click($(root, '[data-sso]'));
+    await until(() => toasts(doc).some((t) => /signed in/.test(t)));
+  });
+  const ms = w.calls.filter((c) => c.m === 'GET /setup/m').length - m0, chos = w.calls.filter((c) => c.m === 'GET /setup/cho').length;
+  assert.equal(ms, 1, 'falsifier: mỗi nhịp chờ là một /setup/m (đọc Keychain) thì số này là 11');
+  assert.ok(chos >= 11, `nhịp chờ đi qua /setup/cho (${chos})`);
+  assert.ok($(root, '[data-conn="aws"]').classList.contains('st-c-ok'), 'xong: thẻ AWS Connected');
+  assert.equal(txt($(root, '[data-conn="aws"] .st-conn-meta')), 'Signed in asSSO · aehSessionSession ends 18:40Profiles4 env profiles');
+  assert.ok(toasts(doc).includes('AWS SSO: signed in'));
+});
+
+test('AC-456: đăng nhập AWS lỗi: lỗi của cầu vẫn hiện như cũ (toast err), /setup/m một lần', async () => {
+  const base = fx(), out = fx({ conn: { ...base.conn, aws: { ...base.conn.aws, ok: null, who: '', exp: '', chu: 'Not signed in' } } });
+  const fail = fx({ conn: { ...out.conn, aws: { ...out.conn.aws, loi: 'AWS sign-in did not finish. Try again.' } } });
+  let nhip = 0, after = null;
+  const { root, w, doc } = await mountJig(out, { hash: '#setup/connections', routes: {
+    'POST /cai-dat/aws/dang-nhap': () => { after = 'dang'; return { ok: true }; },
+    'GET /setup/cho': () => { if (after === 'dang' && ++nhip > 3) after = 'loi'; return choOf(out, { dang: after === 'dang', loi: after === 'loi' ? 'AWS sign-in did not finish. Try again.' : '' }); },
+    'GET /setup/m': () => (after === 'loi' ? fail : out),
+  } });
+  const m0 = w.calls.filter((c) => c.m === 'GET /setup/m').length, t0 = toasts(doc).length;
+  await fastTimers(async () => { click($(root, '[data-sso]')); await until(() => toasts(doc).slice(t0).some((t) => /did not finish/.test(t))); });
+  assert.equal(w.calls.filter((c) => c.m === 'GET /setup/m').length - m0, 1);
+  const neu = toasts(doc).slice(t0);
+  assert.ok(!neu.includes('AWS SSO: signed in') && neu.some((t) => t.includes('AWS sign-in did not finish. Try again.')), neu);
+});
+
+test('AC-456: chờ Argo (tick) đọc /setup/cho, vẽ lại câu chờ mỗi nhịp; hết chờ /setup/m một lần', async () => {
+  const base = fx(), wait = fx({ conn: { ...base.conn, argo: { ...base.conn.argo, np: { ...base.conn.argo.np, dang: true, kieu: 'cau' } } } });
+  const done = fx({ conn: { ...base.conn, argo: { ...base.conn.argo, np: { ...base.conn.argo.np, token: true, ok: true, err: '', exp: 'in 11 h', dang: false } } } });
+  let nhip = 0;
+  const { root, w } = await fastTimers(async () => {
+    const r = await mountJig(wait, { hash: '#setup/connections', routes: {
+      'GET /setup/cho': () => { nhip++; return choOf(wait, {}, { argo: { np: { dang: nhip < 5, bao: '', nhac: nhip === 3 ? 'Still waiting for sign-in.' : '', kieu: nhip < 5 ? 'cau' : '', cach: '' }, prod: { dang: false, bao: '' } } }); },
+      'GET /setup/m': () => (nhip >= 5 ? done : wait),
+    } });
+    await until(() => nhip >= 3 && /Still waiting/.test(txt($(r.root, '[data-u="argo:np"]'))), 200);
+    assert.match(txt($(r.root, '[data-u="argo:np"] .st-part-foot')), /Still waiting for sign-in\. Sign in on the tab just opened in your browser\./, 'câu chờ của nhịp /setup/cho hiện ngay');
+    await until(() => /Connected/.test(txt($(r.root, '[data-u="argo:np"]'))));
+    await until(() => false, 20); // không còn nhịp nào sau khi xong
+    return r;
+  });
+  const ms = w.calls.filter((c) => c.m === 'GET /setup/m').length;
+  assert.equal(ms, 2, 'một lần khi mở trang, một lần khi hết chờ');
+  assert.equal(nhip, 5, 'hết chờ thì thôi poll');
+  assert.match(txt($(root, '[data-u="argo:np"]')), /Connected/, 'xong: phần NON-PROD Connected');
+  assert.doesNotMatch(txt($(root, '[data-u="argo:np"] .st-part-foot')), /Still waiting|Sign in on the tab/, 'hết câu chờ');
+});
+
+test('AC-456: phiên bản công cụ đang hỏi (v_cho): nhịp qua /setup/cho, xong thì /setup/m một lần và bảng Tools có phiên bản', async () => {
+  const base = fx(), ds = base.tools.ds.map((r) => (r.n === 'git' ? { ...r, v: '' } : r));
+  const cho = fx({ tools: { ds, v_cho: true } });
+  let nhip = 0;
+  const { root, w } = await fastTimers(async () => {
+    const r = await mountJig(cho, { hash: '#setup/tools', routes: {
+      'GET /setup/cho': () => { nhip++; return choOf(base, {}, { v_cho: nhip < 2 }); },
+      'GET /setup/m': () => (nhip >= 2 ? base : cho),
+    } });
+    await until(() => txt($(r.root, '[data-tool="git"] .faint')) === 'git version 2.45.1');
+    await until(() => false, 20);
+    return r;
+  });
+  assert.equal(txt($(root, '[data-tool="git"] .faint')), 'git version 2.45.1');
+  assert.equal(w.calls.filter((c) => c.m === 'GET /setup/m').length, 2, 'một lần khi mở trang, một lần khi hỏi xong');
+  assert.equal(nhip, 2);
+});
