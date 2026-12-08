@@ -231,6 +231,41 @@ try:
     runner.delete_buffer("argo-why:sit-cfm-order-svc")
     w = argo.why("sit-cfm-order-svc")
     check("FR-165", "phiên Argo hết: kiểu dang-nhap kèm câu", w.get("loi") == "dang-nhap" and "Sign in" in w.get("cau", ""), w)
+
+    # AC-454: manifest pod đọc song song (tối đa 8 luồng), kết quả và thứ tự như bản tuần tự, pod đọc hỏng vẫn có hàng không container
+    import argo_token as AT
+    dang, dinh, khoa = [0], [0], threading.Lock()
+
+    class PA:
+        resource_query = staticmethod(lambda app, n, kind, **k: "name=" + n["name"])
+
+        @staticmethod
+        def req(m, env, path, body=None):
+            with khoa:
+                dang[0] += 1
+                dinh[0] = max(dinh[0], dang[0])
+            try:
+                time.sleep(0.1)
+                i = int(path.rsplit("-p", 1)[-1])
+                if i % 7 == 3:
+                    raise SystemExit(4)
+                return 200, {"manifest": json.dumps({"metadata": {"creationTimestamp": "2026-12-01T10:%02d:00Z" % (i * 37 % 60)}, "spec": {"containers": [{"name": "c%d" % i}]},
+                                                     "status": {"containerStatuses": [{"restartCount": i % 4}]}})}
+            finally:
+                with khoa:
+                    dang[0] -= 1
+    nut = [{"kind": "Pod", "name": "a-p%d" % i, "namespace": "n", "health": {"status": "Degraded" if i % 5 == 0 else "Healthy"}, "createdAt": "2026-12-01T09:%02d:00Z" % i,
+            "info": [{"name": "Restart Count", "value": "9"}]} for i in range(22)] + [{"kind": "ReplicaSet", "name": "rs"}]
+    AT.POD_PAR, goc_par = 1, AT.POD_PAR
+    tuan_tu = AT.pod_rows(PA, "sit", "a", nut)
+    AT.POD_PAR = goc_par
+    dinh[0] = 0
+    t0 = time.time()
+    song_song = AT.pod_rows(PA, "sit", "a", nut)
+    ms = (time.time() - t0) * 1000
+    check("AC-454", "pod_rows song song: kết quả và thứ tự y bản tuần tự, đủ 20 pod (POD_MAX), pod đọc hỏng còn hàng không container",
+          song_song == tuan_tu and len(song_song) == 20 and any(r["containers"] == [] and r["khoi_dong"] == 9 for r in song_song), [song_song, tuan_tu])
+    check("AC-454", "pod_rows song song: 20 pod × 100 ms xong dưới 600 ms, không quá 8 luồng cùng lúc", ms < 600 and dinh[0] <= 8 and AT.POD_PAR == 8, [ms, dinh[0]])
 finally:
     sv.shutdown()
     shutil.rmtree(T, ignore_errors=True)

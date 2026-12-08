@@ -453,7 +453,10 @@ def why_view(env: str, app: str) -> None:
                     d = A.req("GET", env, app_path(app, path))[1] or {}
                     if part == "hong":
                         nodes = d.get("nodes") or []
-                        out.update(hong=unhealthy(nodes), pods=pod_rows(A, env, app, nodes), secrets=secret_rows(A, env, app, nodes))
+                        from concurrent.futures import ThreadPoolExecutor
+                        with ThreadPoolExecutor(1) as ex:  # AC-454: Secret/ExternalSecret đọc song song với pod
+                            sec = ex.submit(secret_rows, A, env, app, nodes)
+                            out.update(hong=unhealthy(nodes), pods=pod_rows(A, env, app, nodes), secrets=sec.result())
                     else:
                         out["canh"] = warnings(d.get("items") or [], time.time())
                 except SystemExit as e:
@@ -471,6 +474,7 @@ def why_view(env: str, app: str) -> None:
 
 
 POD_MAX = 20
+POD_PAR = 8  # AC-454: số luồng đọc manifest pod cùng lúc
 
 
 def info_of(n: dict) -> dict:
@@ -486,11 +490,18 @@ def manifest_of(A, env: str, app: str, n: dict, kind: str) -> dict:
 
 def pod_rows(A, env: str, app: str, nodes: list) -> list:
     """FR-165 Pod logs: pod của app, container, số lần khởi động. Pod không khoẻ trước, rồi mới nhất trước. Đọc manifest hỏng thì vẫn có hàng, không có container."""
-    rows = []
-    for n in [n for n in nodes if isinstance(n, dict) and n.get("kind") == "Pod"][:POD_MAX]:
-        health, info, m = n.get("health") or {}, info_of(n), {}
+    from concurrent.futures import ThreadPoolExecutor
+    pods = [n for n in nodes if isinstance(n, dict) and n.get("kind") == "Pod"][:POD_MAX]
+
+    def read(n):
         with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
-            m = manifest_of(A, env, app, n, "Pod")
+            return manifest_of(A, env, app, n, "Pod")
+        return {}
+    with ThreadPoolExecutor(POD_PAR) as ex:  # AC-454: manifest từng pod đọc song song, map giữ thứ tự
+        manifests = list(ex.map(read, pods))
+    rows = []
+    for n, m in zip(pods, manifests):
+        health, info = n.get("health") or {}, info_of(n)
         statuses = (m.get("status") or {}).get("containerStatuses") or []
         restarts = sum(int(x.get("restartCount") or 0) for x in statuses if isinstance(x, dict)) if statuses else int(re.sub(r"\D", "", info.get("Restart Count", "")) or 0)
         rows.append({"ten": n.get("name") or "", "ns": n.get("namespace") or "", "health": health.get("status") or "", "chu": str(health.get("message") or info.get("Status Reason") or "")[:TEXT_RAW],
