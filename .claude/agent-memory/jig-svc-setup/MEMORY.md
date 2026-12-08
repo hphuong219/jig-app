@@ -33,3 +33,6 @@
 - 2026-12-08 [AC-366] Bẫy: Send API PROD bị can_ma ngay khi AC-366 vào mà trang API (AC-388) chưa có ô mã → nên merge cùng đợt. api_cau.py không gửi /api/gui PROD qua server nên không đỏ.
 - 2026-12-08 [AC-390] tests/cai_dat.py:1296 (assert can_phien_prod ở sm_add_missing) đỏ đúng commit Secrets bỏ gate → đề nghị Secrets sửa trong cùng commit. Falsifier rg 'phien-prod' vướng việc đọc tệp phiên cũ để giữ «đã tắt thì giữ tắt» (Q-S1).
 - 2026-12-08 Không thấy chỗ gọi JIG.setup.vePhien ngoài Setup; shell.html:682 chip còn gọi moO('c-prod') tới AC-368 → giữ 'c-prod' trỏ hộp PROD access.
+- 2026-12-08 [AC-366] Hook guard_commit chặn lệnh Bash có chữ commit (kể cả heredoc ghi tệp) khi CHECK.json (python3 .shield/core/shield.py check) chưa xanh khớp cây; message phải qua -m (-F heredoc bị chặn); lệnh bị chặn thì git add cùng dòng cũng mất. tests/ssh_giu.py AC-114 «chữ ra nhanh» hay đỏ khi .203 tải nặng, chạy riêng thì xanh.
+- 2026-12-08 [AC-366] .sas-jig/shield/bo_do.py đòi MỌI tệp test trong receipt_cmd có mã AC: receipt AC-366 có tests/xac_nhan.py (không thuộc Setup) nên sj_dau báo «do ✗». Lead đổi receipt hoặc chủ xac_nhan.py thêm một kiểm AC-366.
+- 2026-12-08 [AC-366] Thử falsifier nhanh không sửa tệp: python3 -c "from cau import confirm; confirm.CODE[p]='low'; runpy.run_path('man/setup/tests/confirm_muc.py', run_name='__main__')".
