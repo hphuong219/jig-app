@@ -88,7 +88,7 @@ check("AC1", "bảng SIT đọc được và không gọi Jenkins PROD", not k["
 k = step("K.table('PROD')", prod_closed=True)
 check("AC1", "tab PROD: câu «không có quyền» như cũ (JIG_LOI quyen 403)", k["loi"] == "JIG_LOI quyen 403" and len(on_prod(k)) == 1, k)
 k = step("K.table('')", prod_closed=False, read_cmd=False)
-check("AC1", "bảng mọi env (Compare, Secrets, Git) vẫn đọc mọi env", k["calls"] == ["https://jk.example/job/SIT/api/json", "https://jk.example/job/PT/api/json", PROD + "/job/PROD/api/json"], k)
+check("AC1", "bảng mọi env (Compare, Secrets, Git) vẫn đọc mọi env (AC-453: song song, thứ tự gọi không cố định)", sorted(k["calls"]) == sorted(["https://jk.example/job/SIT/api/json", "https://jk.example/job/PT/api/json", PROD + "/job/PROD/api/json"]), k)
 
 # AC2: tạm ngừng sau khi bị từ chối
 pause_file.unlink(missing_ok=True)
