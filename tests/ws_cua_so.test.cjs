@@ -2,7 +2,7 @@
 // Khung thử ở tests/ws_nap.cjs: chạy trọn script của shell.html, cầu giả theo hợp đồng mục 8.
 const test = require('node:test');
 const assert = require('node:assert');
-const { mo, ngat, SHELL, CC, W1, W2, RONG } = require('./ws_nap.cjs');
+const { mo, ngat, SHELL, CC, W1, W2, RONG, suKien } = require('./ws_nap.cjs');
 const P1 = { 'jig-ws-dang': JSON.stringify(W1), 'jig-du-an': 'cfm' };
 const A = W1.ma, B = W2.ma, U = (d, da, ws) => `${d}?du_an=${da}&ws=${ws}`, APP = ['cuaSoWs', 'baoMac'];
 const VIEC = (du_an, ten, viec = 'Trigger') => ({ du_an, ten, viec });
@@ -271,4 +271,21 @@ test('SM-WC1 jigDoiDa(ma, {bao}): lỗi nào cũng đi qua hàm báo của trang
   const h = await chinh(o()); h.f('jk').jigDangDo = () => { throw new Error('x'); }; h.ctx.confirm = () => { throw new Error('y'); }; h.f('ap').doi = 'z'; assert.deepEqual(await thu(h, 'tool'), ['Could not switch project.']);
   t.ctx.jigDoiDa('tool'); await ngat(); assert.deepEqual(t.bao(), ['Busy. You are still in Pay Core.']); assert.equal(await t.ctx.jigDoiDa('tool', { bao: () => { throw new Error('trang đã mất'); } }), false); assert.equal(t.bao().length, 2); assert.ok(!SHELL.includes('the same project'));
   t.cau.job = false; const c = []; assert.equal(await t.ctx.jigDoiDa('tool', { bao: (y) => c.push(y) }), true); assert.deepEqual(c, [], 'đổi được thì không báo');
+});
+
+// ── AC-460 (PV-6): nhịp GET /workspace dừng khi app ẩn, hiện lại thì hỏi ngay một lần ──
+const an = async (t, h) => { t.doc.hidden = h; t.doc.visibilityState = h ? 'hidden' : 'visible'; (t.doc.nghe.visibilitychange || []).forEach((f) => f(suKien('visibilitychange'))); await ngat(); };
+test('AC-460 app ẩn 60 s: 0 GET /workspace; hiện lại: 1 GET ngay rồi nhịp 15 s chạy lại', async () => {
+  const t = await chinh(), so = () => t.dauCua('/workspace').length; assert.equal(t.chuaHen(15000), 1, 'đang hiện thì có nhịp 15 s');
+  const dau = so(); await an(t, true); assert.equal(t.chuaHen(15000) + t.chuaHen(5000), 0, 'ẩn thì huỷ hẹn');
+  for (let i = 0; i < 4; i++) await t.chayHen(15000);
+  assert.equal(so(), dau, 'ẩn 60 s: không GET nào');
+  await an(t, false); assert.equal(so(), dau + 1, 'hiện lại: một GET ngay'); assert.equal(t.chuaHen(15000), 1, 'nhịp chạy lại');
+  await t.chayHen(15000); assert.equal(so(), dau + 2);
+});
+test('AC-460 còn việc phải báo Mac lúc xong (theoViec): ẩn vẫn hỏi mỗi 5 s, xong thì báo và thôi hỏi', async () => {
+  const t = await mo({ app: APP }); t.cau.chay = [VIEC('cfm', 'ClassForMe')]; await t.ctx.jigDoiDa('pay'); await ngat(); assert.equal(t.chuaHen(5000), 1);
+  await an(t, true); assert.equal(t.chuaHen(5000), 1, 'ẩn không huỷ nhịp theo việc');
+  const dau = t.dauCua('/workspace').length; t.cau.chay = []; await t.chayHen(5000);
+  assert.equal(t.dauCua('/workspace').length, dau + 1); assert.deepEqual(mac(t).map((x) => x.t), ['ClassForMe: Trigger finished']); assert.equal(t.chuaHen(5000) + t.chuaHen(15000), 0);
 });
