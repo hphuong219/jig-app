@@ -122,6 +122,7 @@ Không dính phiên, đề xuất giữ: gõ tên env PREPROD/PROD (FR-171, `cau
 - Test: viết lại `tests/phien_prod.test.cjs` (14 test) và e2e liên quan (`e2e_pp_toast_wk.sh`, `e2e_prod_wk.*`, `e2e_dong_phien*`, `ws_nap.cjs`, `ws_trang.test.cjs`, `bo_vai.py:59`, `sm_prod.py:198`, `cai_dat.py:1296`).
 
 ## Kết Q&A — đủ 7/7 màn (2026-12-08)
+- Prototype có đánh dấu MỚI/ĐỔI/BỎ/GIỮ theo từng màn, xem Trước/Sau và 4 kết quả kiểm token: `prototype-bo-phien-prod-2026-12-08/prototype.html` (dựng bằng `python3 dung_prototype.py`).
 - Mẫu chung: bỏ phiên PROD; mở PROD thì kiểm token/phiên của nguồn trước, chưa ổn → nút disabled kèm lý do + đường sửa; kiểm quyền theo từng job/app/secret/build ở Jenkins, Argo, Secrets, Waiting.
 - Chốt bù nơi token không che: Secrets (chặn chép field bí mật PROD, che value mặc định), API (gửi PROD cần mã xác nhận/Touch ID).
 - FR-230 huỷ. FR-228, FR-229, FR-231 giữ (FR-231/AC-361 gộp với kiểm token ở Waiting).
