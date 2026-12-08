@@ -50,7 +50,8 @@
 - 2026-12-08 tests/e2e_dong_phien* là phiên SSH (AC-180), không dính PROD.
 - 2026-12-08 [AC-390] chay_test.run chạy MỌI dòng .py của tests/LOI không tham số (chỉ .py và .test.cjs; .sh chỉ để khai chủ) → e2e .py cần argv (e2e_prod_kho.py) phải có chế độ không tham số mới đưa vào LOI.
 - 2026-12-08 [AC-390] Câu rg của AC-390 quét cả tests/: test mới không viết nguyên chuỗi phien-prod, can_phien_prod, prod_session, PROD_WRITE, Sign in to PROD (kể cả chú thích); falsifier route dùng phép AC-202 có sẵn ở pham_vi.py (MAC_GET, tiền tố MAC_POST).
-- 2026-12-08 [AC-362] tests/prod_session.py:261 đọc chuỗi refuse_write trong server.py và nằm trong receipt AC-266 → AC-362 làm đỏ AC-266; đã hỏi lead (đổi receipt hay setup bỏ vế).
+- 2026-12-08 [AC-362] Xong ở 14e32a0. Lead đổi receipt AC-266 thành tests/bo_vai.py (tests/prod_session.py:261 đỏ là chấp nhận). Khối ép `_ps.refuse_write/refusal/gate` trong tests/xac_nhan.py phải gỡ cùng AC-390-lõi, trước AC-367.
+- 2026-12-08 [AC-362] make check/shield check đang ĐỎ sẵn: P-FIT-J-DO chặn vì AC đợt bỏ phiên PROD khai trước khi có test; argo_log (tên tệp theo phút, trùng ranh phút) và ssh_giu AC-114 chập chờn, chạy riêng thì xanh. make check ~6 phút, chạy nền.
 - 2026-12-08 [AC-363] Bỏ CAU_PHIEN_PROD_TEP ở build-app.sh:71 vô hại: mặc định CODE_FILE.parent/phien-prod.json = $F/phien-prod.json ở fork. Route mac_get mới (/setup/prod, /setup/nghi) phải thêm vào MAC_GET ở tests/pham_vi.py cùng commit.
 - 2026-12-08 [AC-391] sj_dau.e2e_cua chỉ dò tests/e2e_* (không man/*/tests) có nhắc mã; mac.py chỉ chạy .sh; phat-hanh chỉ gác đơn vị nhắc trong commit sau mốc. Repo jig-app nhánh docs/bo-phien-prod không có commit «phát hành Jig» → phải --tu.
 - 2026-12-08 Plan lõi của PRD bỏ phiên PROD: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-loi.md (thứ tự 362 → màn → 390-lõi → 363 → 367 → 391).

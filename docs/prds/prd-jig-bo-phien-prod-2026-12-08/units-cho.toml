@@ -1,0 +1,454 @@
+# Đơn vị chờ khai: chép từng khối vào .shield/units.toml đúng lúc giao LÀM AC đó
+# (khai trước làm P-FIT-J-DO đỏ, chặn commit cả đợt).
+
+[[unit]]
+id = "AC-355"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Status SSO hết hạn thì chạy sts một lần (memo); rc=0 thì Secrets không báo Session expired, Sign in thử sts trước"
+scope = ["nguon/aws/sso.py", "man/secret/cau/midnight.py", "man/secret/trang/sm.js", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_trang.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-355 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả: cache quá hạn, sts rc=0 và ghi lại cache expiresAt +60 phút. /sm/ds không trả danh sách, hoặc aws.log có «sso login» thì sai. sts rc≠0 mà không hiện «Session expired», hoặc Sign in không chạy sso login thì sai. Grep log/phản hồi thấy chuỗi token thì sai"
+after = []
+
+[[unit]]
+id = "AC-356"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Chỉ báo Connections dùng cùng phép kiểm sts với AC-355 (gọi chung hàm, không chép lại)"
+scope = ["cau/connections.py", "tests/ket_noi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-356 tests/ket_noi.py"
+falsifier = "Cache quá hạn, sts rc=0 mà chỉ báo AWS đỏ hoặc expired thì sai; connections tự chạy aws sts thay vì gọi hàm của AC-355 thì sai"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-357"
+type = "AC"
+fr = ["FR-229"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Sign in AWS bằng PKCE khi CLI từ 2.22; CLI cũ hơn vẫn dùng device code"
+scope = ["nguon/aws/sso.py", "man/secret/trang/sm.js", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_do.test.cjs", "docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-357 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả trả --version 2.43.3: argv có --use-device-code hoặc trang còn thẻ mã thì sai; aws giả trả 2.15: argv thiếu --use-device-code thì sai; tests/sm_dang_nhap.py (AC-294) đỏ ở phần Cancel/300 giây thì sai"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-359"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Thiếu hay sai dạng token Jenkins PROD: build nonprod và MR GitLab vẫn hiện; JSON có lỗi riêng cho cụm PROD"
+scope = ["nguon/jenkins/waiting_read.py", "jenkins_cfm.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-359 man/jenkins/tests/waiting_cum.py"
+falsifier = "Project có env PROD, có địa chỉ Jenkins PROD, không có JENKINS_PROD_TOKEN, có token nonprod và GitLab, 1 build nonprod chờ và 1 MR: /cho/doc trả lỗi cho GitLab, hoặc build hay MR rỗng, hoặc không có lỗi riêng nhắc PROD thì sai"
+after = []
+
+[[unit]]
+id = "AC-360"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Một nguồn chết (SystemExit hay ngoại lệ lạ) không kéo nguồn kia chết theo, cả hai chiều Jenkins và GitLab"
+scope = ["nguon/jenkins/waiting_read.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-360 man/jenkins/tests/waiting_cum.py"
+falsifier = "Skill GitLab thoát vì thiếu PAT trong khi token Jenkins tốt mà build Jenkins không hiện thì sai; ngược lại cũng vậy"
+after = ["AC-359"]
+
+[[unit]]
+id = "AC-363"
+type = "AC"
+fr = ["FR-232"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bỏ route /phien-prod (GET, dang-nhap, dang-xuat, ve-thap) và CAU_PHIEN_PROD_TEP ở build-app.sh"
+scope = ["cau/core.py", "build-app.sh", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-363 tests/pham_vi.py && ! grep -rq 'phien-prod' cau/ ui/ shell.html build-app.sh man/*/trang/"
+falsifier = "GET /phien-prod còn trả 200; rg 'phien-prod' cau/ ui/ man/*/trang shell.html còn kết quả thì sai"
+after = ["AC-365", "AC-368", "AC-382", "AC-386", "AC-390"]
+
+[[unit]]
+id = "AC-364"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Tạo cau/prod_access.py (NGUON, register, view, forget) theo C-PROD-1 và bảng cache; thêm GET /setup/prod, POST /setup/prod/kiem"
+scope = ["cau/prod_access.py", "man/setup/cau/__init__.py", "man/setup/cau/midnight.py", "man/setup/tests/prod_access.py", "man/setup/tests/setup_cau.py", "man/setup/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-364 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py"
+falsifier = "4 phép kiểm giả (Jenkins 401, Argo 200, sts rc≠0, Keycloak thiếu cấu hình): view() trả khác đúng 1 san_sang hoặc sai ly_do thì sai. Workspace không có PROD mà có phép kiểm nào được gọi thì sai. Hai GET liền nhau chạy hai lần sts thì sai. Phép kiểm treo 20 s mà quá 10 s chưa ra loi thì sai"
+after = []
+
+[[unit]]
+id = "AC-365"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Hộp PROD access đầu tab Connections (4 dòng, đích #setup/prod-<nguon>); gỡ khối Production ở Security và nhánh argoSess"
+scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/README.md", "man/setup/tests/*", "tests/proto/mien_tru.json", "tests/e2e_setup_prod_wk.sh", "tests/wk_prod_gia.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-365 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "Mở #setup/prod-jenkins: không gọi scrollIntoView trên [data-prod-row=jenkins] thì sai. Còn chuỗi «Sign in to PROD» ở man/setup/ thì sai. Lưu token Jenkins PROD mà dòng Jenkins không chuyển sang dang_kiem thì sai. e2e WK trên Mac: dòng nằm ngoài khung nhìn thì sai"
+after = ["AC-364", "AC-373", "AC-379"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-367"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Bước cuối của PRD: xoá cau/prod_session.py và tests/prod_session.py; _who() chuyển sang Secrets (AC-382). Phần cờ về env thấp tách sang AC-393"
+scope = ["cau/prod_session.py", "tests/prod_session.py", "tests/bo_vai.py", "man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py", "man/setup/README.md"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-367 man/setup/tests/setup_cau.py && python3 tests/bo_vai.py && python3 tests/xac_nhan.py && ! git grep -q -e prod_session -- . \":!docs\" \":!CHANGELOG.md\" \":!.*\"'"
+falsifier = "rg 'prod_session' --glob '!docs/**' --glob '!CHANGELOG.md' còn kết quả thì sai. Jenkins hay Waiting ở PREPROD không còn hỏi mã, hoặc ghi PREPROD không còn đòi gõ «PREPROD», thì sai"
+after = ["AC-362", "AC-363", "AC-365", "AC-368", "AC-370", "AC-371", "AC-372", "AC-375", "AC-378", "AC-381", "AC-382", "AC-386", "AC-387", "AC-388", "AC-392", "AC-393"]
+
+[[unit]]
+id = "AC-368"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Gỡ chip #tb-prod, lệnh mở phiên trong bảng lệnh, toast và bộ bọc can_phien_prod, mã chết PROD_KHOA/ppVe/ppKhung"
+scope = ["shell.html", "ui/chung.js", "tests/khung_prod.test.cjs", "tests/phien_prod.test.cjs", "tests/ws_trang.test.cjs", "tests/ws_nap.cjs", "tests/gop_jenkins.test.cjs", "tests/khung_midnight.test.cjs", "tests/e2e_pp_toast_wk.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-368 tests/khung_prod.test.cjs tests/ws_trang.test.cjs"
+falsifier = "rg 'tb-prod|PROD_KHOA|ppVe|ppKhung|ppToast|can_phien_prod|Sign in to PROD|phien-prod' ui/ shell.html còn kết quả thì sai; một trang còn gọi /phien-prod thì sai"
+after = ["AC-365", "AC-382", "AC-392", "AC-372"]
+
+[[unit]]
+id = "AC-369"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Thành phần nút ghi PROD dùng chung: JIG.prodGate, prodNote, prodBtn, prodCheck, openSetup, bộ chặn click [data-pg-tat]"
+scope = ["ui/jig.js", "ui/ui.css", "ui/README.md", "ui/cong-cu.js", "ui/chung.js", "shell.html", "tests/khung_prod.test.cjs", "tests/e2e_khung_prod_wk.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-369 tests/khung_prod.test.cjs"
+falsifier = "dang_kiem bật; san_sang+quyen null tắt hoặc thiếu «Permission not checked»; tu_choi thiếu lý do thấy được hoặc thiếu data-pg-fix setup:prod:*; quyen false bật; API san_sang tắt; lý do chỉ nằm trong title; gỡ disabled bằng tay mà click tới handler"
+after = []
+needs = ["machine"]
+
+[[unit]]
+id = "AC-370"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Connections thay dòng PROD session bằng «PROD n/m ready» lấy từ prod_access.view()"
+scope = ["cau/connections.py", "shell.html", "tests/ket_noi.py", "tests/ket_noi.test.cjs", "tests/cum_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-370 tests/ket_noi.py tests/cum_prod.py tests/ket_noi.test.cjs"
+falsifier = "2/4 sẵn sàng mà dòng khác «PROD 2/4 ready» thì sai. Connections tự gọi setup_check(jenkins_prod) hay sts riêng thì sai. Mở app mà có lời gọi Keycloak thì sai"
+after = ["AC-364", "AC-356"]
+
+[[unit]]
+id = "AC-371"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "cau/activity.py: ngừng ghi prod-sign-in/out, log_action tự điền danh_tinh từ cache C-PROD-1, write_res trả tu_choi cho 401/403, lọc chuỗi hex dạng token"
+scope = ["cau/activity.py", "shell.html", "tests/nhat_ky_prod.py", "tests/hoat_dong.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-371 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs"
+falsifier = "Ghi một dòng PROD giả với nguon=\"jenkins\": dòng thiếu danh_tinh thì sai. Đưa chuỗi token Jenkins 34 ký tự hex vào thông điệp: chuỗi lọt vào Activity thì sai; 403 ra loi thay vì tu_choi thì sai"
+after = ["AC-364"]
+
+[[unit]]
+id = "AC-372"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Tự về env thấp sau N phút không thao tác ở PROD (theo từng cửa sổ, mặc định bật 15 phút), có hộp Stay on PROD"
+scope = ["ui/chung.js", "shell.html", "tests/khung_prod.test.cjs", "tests/ws_khung.test.cjs", "tests/ws_nap.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-372 tests/khung_prod.test.cjs"
+falsifier = "Không thao tác 16 phút mà không về env thấp (khi bật) thì sai. Gõ phím trong iframe mỗi phút suốt 20 phút mà vẫn bị đẩy về thì sai. Đang bận qua 16 phút mà bị đẩy về thì sai. Bấm «Stay on PROD» mà vẫn bị đẩy về thì sai"
+after = ["AC-393"]
+
+[[unit]]
+id = "AC-373"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Phép kiểm C-PROD-1 cho Jenkins PROD đăng ký vào prod_access; chưa san_sang thì Trigger, Replay, Helm, Rebuild, kế hoạch tắt kèm lý do và Open Setup"
+scope = ["jenkins_cfm.py", "nguon/jenkins/client.py", "nguon/jenkins/__init__.py", "man/jenkins/cau/__init__.py", "man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/tests/**", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-373 man/jenkins/tests/jenkins_san_sang.py man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_prod_tu_choi.py"
+falsifier = "Jenkins giả: thiếu địa chỉ, thiếu token, token sai dạng, 401, 403, treo 15 s. Ca nào có nút bật thì sai. Ca treo mà sau 10 s chưa ra loi thì sai. Trả 200 mà nút còn tắt vì lý do token thì sai"
+after = ["AC-364", "AC-369", "AC-359"]
+
+[[unit]]
+id = "AC-374"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-2 Jenkins: quyền build, replay theo job và submit theo build qua GET /jenkins/quyen?env=PROD (hai đường A, B), học từ 403"
+scope = ["jenkins_cfm.py", "nguon/jenkins/quyen_doc.py", "nguon/jenkins/client.py", "nguon/jenkins/waiting_read.py", "nguon/jenkins/__init__.py", "man/jenkins/cau/__init__.py", "man/jenkins/cau/jenkins.py", "man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/tests/**", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-374 man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/waiting_cum.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Jenkins giả, job A có Build và job B không: B bật hoặc A tắt thì sai. A có Build mà không có Configure: Replay của A bật thì sai. Build có submitter là nhóm G và user không thuộc G: submit khác false thì sai. Ghi job A bị 403: lần sau A vẫn bật thì sai"
+after = ["AC-373"]
+
+[[unit]]
+id = "AC-375"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Bỏ gate phiên ở man/jenkins/cau/jenkins.py; nút bật thì bấm, gõ PROD và mã là chạy (kèm phần Jenkins của AC-389)"
+scope = ["man/jenkins/cau/jenkins.py", "man/jenkins/cau/__init__.py", "man/jenkins/trang/jenkins.js", "man/jenkins/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-375 man/jenkins/tests/jenkins_hang.py man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Token và quyền giả đều đủ: /ke-hoach, /chay, /jenkins/replay hay Rebuild ở PROD bị từ chối vì lý do khác gõ env hay mã thì sai"
+after = ["AC-362", "AC-371", "AC-374"]
+
+[[unit]]
+id = "AC-376"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: chưa san_sang Jenkins PROD thì tắt ô chọn và nút Approve/Reject của lô PROD, mỗi Project một dòng lỗi kèm Open Setup (gộp AC-361)"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh", "tests/e2e_cho_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-376 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "Thiếu token PROD: chọn được dòng PROD thì sai; có hai dòng lỗi PROD cho cùng Project thì sai; thiếu Open Setup thì sai; còn dòng «The GitLab token is missing…» thì sai; số đếm là «?» thì sai"
+after = ["AC-359", "AC-360", "AC-373", "AC-364", "AC-369", "AC-378"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-377"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: quyen.submit theo build (false không chọn được, null chọn được kèm Permission not checked), POST kiểm lại, 403 thì học"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh", "tests/e2e_cho_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-377 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "Build X có quyền, Y không: chọn được Y, hoặc không chọn được X, thì sai. POST thẳng Y mà đi qua thì sai"
+after = ["AC-376", "AC-374", "AC-369"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-378"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Bỏ gate phiên PROD ở Waiting; route cũ /duyet* từ chối build PROD (kèm phần Waiting của AC-389)"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-378 man/cho/tests/cho_duyet.py"
+falsifier = "Token và quyền đủ, gõ đúng: duyệt PROD bị từ chối vì phiên thì sai. Lô PROD có lẫn một mục UAT mà mục UAT được gửi thì sai. /duyet với build PROD mà đi qua thì sai. /duyet với build UAT bị từ chối thì sai"
+after = ["AC-362", "AC-371"]
+needs = ["machine"]
+
+# plan Argo ghi PRD đầu tệp nhắc «AC-355 trước AC-379» có vẻ nhầm số (Argo không dùng sts)
+[[unit]]
+id = "AC-379"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Phép kiểm C-PROD-1 cho Argo PROD (prod_ready ở nguon/argo/cum.py, đăng ký vào prod_access); chưa san_sang thì nút ghi tắt kèm lý do và Open Setup"
+scope = ["nguon/argo/cum.py", "argo_token.py", "man/argo/**", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 man/argo/tests/argo_prod.py && node --test --test-force-exit --test-timeout=30000 man/argo/tests/argo_quyen.test.cjs man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Argo giả: thiếu token, JWT hết hạn, 401, 403, treo. Ca nào có nút ghi bật thì sai. JWT hết hạn mà trạng thái khác het_phien thì sai"
+after = ["AC-364", "AC-369", "AC-381"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-380"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "C-PROD-2 Argo theo app qua GET /argo/quyen (can-i sync, delete); app thiếu quyền tắt nút, lô bỏ qua và báo, 403 thì học"
+scope = ["nguon/argo/cum.py", "argo_token.py", "man/argo/**", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 man/argo/tests/argo_prod.py && python3 tests/argo_xoa.py && node --test --test-force-exit --test-timeout=30000 man/argo/tests/argo_quyen.test.cjs man/argo/tests/argo_lo.test.cjs"
+falsifier = "Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai. Lô có app thiếu quyền mà app đó vẫn được gửi thì sai"
+after = ["AC-379", "AC-369"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-381"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Bỏ gate_cluster ở Argo; PREPROD chạy trên cụm PROD gõ «PROD» kèm callout, trần 5 app chỉ áp env PROD (kèm phần Argo của AC-389)"
+scope = ["man/argo/**", "nguon/argo/cum.py", "argo_token.py", "argo_sso.py", "tests/argo_xoa.py", "tests/argo_sync.py", "tests/jk_argo_loi.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 man/argo/tests/argo_cau_midnight.py && python3 tests/argo_xoa.py && python3 tests/argo_sync.py && python3 tests/jk_argo_loi.py && node --test --test-force-exit --test-timeout=30000 man/argo/tests/argo_lo.test.cjs man/argo/tests/argo_midnight.test.cjs && ! rg -n 'can_phien_prod|prod_session|gate_cluster|Sign in to PROD' man/argo nguon/argo argo_token.py argo_sso.py"
+falsifier = "Hard refresh ở PROD bị chặn thì sai. PREPROD trên cụm PROD mà gõ «PREPROD» vẫn đi qua thì sai. Lô PROD 6 app đi qua thì sai. Lô PREPROD trên cụm PROD 6 app bị chặn vì trần thì sai"
+after = ["AC-362", "AC-371"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-382"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Phép kiểm C-PROD-1 cho AWS PROD (nguon/aws/prod.py, gọi sts của AC-355); chưa san_sang thì Fetch, Push tắt; nút Sign in to PROD thay bằng Sign in AWS"
+scope = ["nguon/aws/prod.py", "nguon/aws/sso.py", "man/secret/cau/midnight.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-382 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả, sts rc≠0: Fetch bật thì sai. Ngược lại, sts rc=0: Fetch tắt vì phiên thì sai. Còn chữ «Sign in to PROD» thì sai. Phép kiểm gọi sts bằng đường khác hàm của AC-355 thì sai"
+after = ["AC-355", "AC-364", "AC-369", "AC-392"]
+
+[[unit]]
+id = "AC-383"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "C-PROD-2 theo secret: doc lấy từ AccessDenied của list, ghi từ iam simulate-principal-policy, AccessDenied thật ghi đè cache"
+scope = ["nguon/aws/sm_boto.py", "nguon/aws/sm_ds.py", "man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-383 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả, secret S1 đọc được mà không ghi được: Push của S1 bật thì sai. Gọi thử bằng PutSecretValue thì sai. Push bị AccessDenied mà lần sau nút vẫn bật thì sai"
+after = ["AC-382"]
+
+[[unit]]
+id = "AC-384"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Value PROD che mặc định ở 4 đường (/sm/gia-tri, /sm/so-env, /sm/so, Add missing), bấm Show từng field; đường /sm/truong (Fill) tách sang AC-394"
+scope = ["man/secret/cau/midnight.py", "man/secret/cau/goi_y.py", "man/secret/cau/sm.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-384 man/secret/tests/sm_do.test.cjs"
+falsifier = "Mở PROD: DOM hay phản hồi của 4 route chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai"
+after = ["AC-383", "AC-392"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-385"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Q2-4 b2: value PROD (bí mật hay thường) Copy, gợi ý, chép sang env khác như field thường; chỉ giữ che mặc định + Show"
+scope = ["man/secret/cau/goi_y.py", "man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-385 tests/sm_prod.py"
+falsifier = "Field PROD đã Show mà nút Copy tắt thì sai; Add missing ở UAT nguồn PROD không gợi ý value PROD hoặc cầu từ chối thì sai; value PROD hiện khi chưa Show thì sai"
+after = ["AC-384", "AC-394"]
+
+# plan Secrets đề nghị thêm tests/cai_dat.py (dòng 1296) vào scope khi lead khai unit
+[[unit]]
+id = "AC-386"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Bỏ chặn phiên ở Secrets, giữ gõ «PROD», mã và dải đỏ khi Fetch, Save, Push, xoá (kèm phần Secrets của AC-389)"
+scope = ["man/secret/cau/midnight.py", "man/secret/cau/goi_y.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/tests/**", "tests/sm_prod.py", "tests/e2e_secret.sh", "tests/e2e_secret.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-386 tests/sm_prod.py"
+falsifier = "Phiên AWS và quyền đủ, gõ đúng: Fetch PROD bị từ chối vì phiên thì sai. Push PROD không gõ «PROD» mà đi qua thì sai"
+after = ["AC-384", "AC-385", "AC-394", "AC-371"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-387"
+type = "AC"
+fr = ["FR-239"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Phép kiểm C-PROD-1 cho Keycloak PROD (password grant, memo kc_card, timeout 8 s); chưa san_sang thì Send và Run flow dùng Keycloak tắt; bỏ chặn phiên khi đọc"
+scope = ["man/api/", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-387 man/api/tests/api_kc_prod.py man/api/tests/api_cau.py man/api/tests/api_trang.test.cjs"
+falsifier = "Keycloak giả trả 401 invalid_grant: Send của request dùng Keycloak bật thì sai; Send của request không đăng nhập tắt thì sai; có lần grant thứ hai trong 10 phút mà người dùng chưa lưu lại thì sai. Đọc request lưu sẵn ở PROD bị chặn thì sai. client_secret hay token lọt ra log hoặc phản hồi thì sai"
+after = ["AC-364", "AC-369"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-388"
+type = "AC"
+fr = ["FR-239"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Gửi API ở PROD dùng mức low+prod (gõ PROD kèm mã hoặc Touch ID); Run flow liệt kê đủ bước, xác nhận một lần (kèm phần API của AC-389)"
+scope = ["man/api/", "tests/cong_cu_moi.py", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-388 man/api/tests/api_cau.py tests/cong_cu_moi.py man/api/tests/api_trang.test.cjs"
+falsifier = "Luồng 5 bước: hộp liệt kê dưới 5 bước, hoặc hỏi xác nhận từng bước, thì sai. Chưa có mã và cầu không đang nhớ mã mà vẫn chạy thì sai. Danh sách bước đổi giữa lúc xem và lúc chạy mà vẫn chạy thì sai. PREPROD bị đòi mã thì sai. Luồng toàn GET ở PROD chạy không hỏi xác nhận thì sai. Mã đang nhớ hay Touch ID vừa qua mà vẫn bắt gõ mã thì sai"
+after = ["AC-366", "AC-387", "AC-371", "AC-362"]
+needs = ["machine"]
+
+# phần mỗi màn làm trong AC-375/378/381/386/388
+[[unit]]
+id = "AC-389"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Activity ghi danh tính theo màn: mỗi thao tác ghi ở PROD (kể cả bị 401/403) gọi log_action(nguon=...)"
+scope = ["cau/activity.py", "tests/nhat_ky_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-389 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs"
+falsifier = "Mỗi màn: ghi PROD với nguồn giả trả 403 mà Activity không có dòng 403 kèm danh tính thì sai"
+after = ["AC-371", "AC-375", "AC-378", "AC-381", "AC-386", "AC-388"]
+
+# phần các chủ khác đi trong: setup AC-365/366/367/393; vo AC-368/369/370/372; jenkins AC-374/375; cho AC-376/377/378; argo AC-381 (và 379/380); secret AC-382/384/385/386/392; api AC-387/388 (api_cau.py, cong_cu_moi.py, man/api/tests/TESTS)
+[[unit]]
+id = "AC-390"
+type = "AC"
+fr = ["FR-241"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Viết lại hoặc xoá mọi test của phiên PROD theo D-78 (phần lõi: pham_vi, e2e_prod_cau, e2e_prod_kho, e2e_yc_wk, wk_yc_gia)"
+scope = ["tests/e2e_prod_cau.sh", "tests/e2e_prod_kho.py", "tests/e2e_bo_phien_kho.sh", "tests/e2e_yc_wk.sh", "tests/wk_yc_gia.js", "tests/pham_vi.py", "tests/xac_nhan.py", "tests/LOI"]
+receipt_cmd = "python3 tests/e2e_prod_kho.py && python3 tests/ranh_gioi.py && ! grep -rqE 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|Sign in to PROD' tests/e2e_prod_cau.sh tests/e2e_prod_kho.py tests/e2e_bo_phien_kho.sh tests/pham_vi.py tests/xac_nhan.py && test ! -e tests/e2e_yc_wk.sh && test ! -e tests/wk_yc_gia.js"
+falsifier = "rg 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|gate_cluster|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh còn kết quả thì sai. make check trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong TESTS hay tests/LOI nào thì sai"
+after = ["AC-364", "AC-382", "AC-386", "AC-368"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-391"
+type = "AC"
+fr = ["FR-241"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Quét lại bằng chứng e2e toàn app sau đợt (commit AC-362 làm lệch e2e mọi đơn vị); làm trước khi phát hành"
+scope = [".shield/sas-jig/bien-ban/**"]
+receipt_cmd = "python3 .sas-jig/sword/sj_dau.py phat-hanh --khong-chay --tu e5c279c"
+falsifier = "sj_dau.py phat-hanh báo đơn vị nào lệch e2e thì sai"
+after = ["AC-362", "AC-363", "AC-364", "AC-365", "AC-366", "AC-367", "AC-368", "AC-369", "AC-370", "AC-371", "AC-372", "AC-373", "AC-374", "AC-375", "AC-376", "AC-377", "AC-378", "AC-379", "AC-380", "AC-381", "AC-382", "AC-383", "AC-384", "AC-385", "AC-386", "AC-387", "AC-388", "AC-389", "AC-390", "AC-392", "AC-393", "AC-394"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-392"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Bỏ trang Secrets cũ 1.22 (/secret?cu=1, secret.js và route chỉ trang này dùng); lối vào cũ chuyển sang màn Secrets Midnight"
+scope = ["man/secret/cau/__init__.py", "man/secret/trang/secret.*", "man/secret/README.md", "jig_check.py", "man/secret/tests/**", "tests/fill_nap.test.cjs", "tests/secret_trang.test.cjs", "tests/env_chung.test.cjs", "tests/chon_het.test.cjs", "tests/cmp_trang.test.cjs", "tests/ma_tran_trang.test.cjs", "tests/cmp_loi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-392 man/secret/tests/sm_trang.test.cjs"
+falsifier = "GET /secret?cu=1 còn trả trang 1.22 thì sai; rg 'PROD_KHOA|cu=1' man/secret ui shell.html còn kết quả thì sai"
+after = []
+
+[[unit]]
+id = "AC-393"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Cờ về env thấp sang setup.json (mặc định bật 15 phút, ai đã tắt thì giữ tắt); thêm GET /setup/nghi (tách khỏi AC-367, plan gọi là AC-367a)"
+scope = ["man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/tests/setup_cau.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-393 man/setup/tests/setup_cau.py"
+falsifier = "Máy mới (không setup.json, không tệp phiên cũ) mà /setup/nghi không trả bật 15 phút thì sai. Tệp phiên cũ ve_thap=false mà /setup/nghi trả bật thì sai. Lưu idle=false, 5 phút mà mở lại cầu /setup/nghi khác thì sai"
+after = []
+
+# receipt và scope lấy phần Fill từ AC-384 của plan Secrets (plan chưa tự khai AC-394)
+[[unit]]
+id = "AC-394"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Đường /sm/truong (Fill) ở PROD: value che mặc định (gt null, an true, ngan do cầu tính), Show từng field (tách khỏi AC-384)"
+scope = ["man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-394 man/secret/tests/sm_do.test.cjs"
+falsifier = "Mở Fill ở PROD: DOM hay phản hồi /sm/truong chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai; Fill PROD dán value trùng mà không báo «skipped: same value already», hoặc route so trả value về trang, thì sai (Q2-5)"
+after = ["AC-392"]
+needs = ["machine"]
