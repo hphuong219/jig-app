@@ -50,7 +50,7 @@ try:
             return None
 
         def get(self, code, default=None):
-            return {"m1": {"env": "SIT"}, "m2": {"env": "PREPROD"}}.get(code, default)
+            return {"m1": {"env": "SIT"}, "m2": {"env": "PREPROD"}, "m3": {"env": "PROD"}}.get(code, default)
 
     routes.PLANS["/chay"] = routes.PLAN_ENV["/chay"] = lambda: Plans()
 
@@ -122,6 +122,29 @@ try:
     check("AC-264", "đường Jenkins mới của màn dựng lại (Replay, Helm, Rebuild) có trong bảng cần mã", all(confirm.CODE.get(p) == "always" for p in ("/jenkins/replay", "/jenkins/helm", "/jenkins/rebuild")))
     k = post("/jenkins/replay", {})
     check("AC-264", "Replay thiếu mã: từ chối", k.get("can_ma") is True, k)
+    # AC-362: gỡ khối ép cùng AC-390-lõi, trước AC-367. Chốt cũ ép luôn từ chối: cầu không còn gọi nó, ghi PROD chỉ còn gõ env (và mã ở Trigger)
+    from cau import prod_session as _ps  # noqa: E402
+    _ps.refuse_write = _ps.refusal = _ps.gate = lambda *a, **k: {"loi": "x", "can_phien_prod": True}
+    goi.clear()
+    k = post("/sm/luu", {"env": "prod", "thay": {}, "xac_nhan": "PROD"})
+    check("AC-362", "Secrets ghi PROD gõ đúng: chạy, cầu không chặn theo phiên", k.get("ok") and "can_phien_prod" not in k and goi[-1:] == [("/sm/luu", None)], [k, goi])
+    goi.clear()
+    k = post("/sm/luu", {"env": "prod", "thay": {}, "xac_nhan": "PRD"})
+    check("AC-362", "Secrets ghi PROD gõ sai env: can_go_env PROD, hàm của màn không chạy", k.get("can_go_env") == "PROD" and not goi, k)
+    k = post("/chay", {"ma": "m3", "xac_nhan": "PRD", "ma_xn": MA})
+    check("AC-362", "Trigger kế hoạch PROD gõ sai env: can_go_env PROD, không chạy", k.get("can_go_env") == "PROD" and not goi, k)
+    codes.forget_code("test")
+    k = post("/chay", {"ma": "m3", "xac_nhan": "PROD", "ma_xn": "sai-roi"})
+    check("AC-362", "Trigger kế hoạch PROD mã sai: can_ma, giu, không chạy", k.get("can_ma") and k.get("giu") and not goi, k)
+    k = post("/chay", {"ma": "m3", "xac_nhan": "PROD", "ma_xn": MA})
+    check("AC-362", "Trigger kế hoạch PROD đủ env và mã: chạy, không can_phien_prod", k.get("ok") and "can_phien_prod" not in k and goi == [("/chay", None)], [k, goi])
+    codes.forget_code("test")
+    import ast  # noqa: E402
+    _cay = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
+    _ten = _ps.__name__.rsplit(".", 1)[-1]
+    _dung = [n for n in ast.walk(_cay) if (isinstance(n, ast.Name) and n.id == _ten) or (isinstance(n, ast.alias) and _ten in (n.name.rsplit(".", 1)[-1], n.asname))
+             or (isinstance(n, ast.ImportFrom) and (n.module or "").rsplit(".", 1)[-1] == _ten)]
+    check("AC-362", "cau/server.py không còn nhắc module phiên (ast: Name, alias, import)", not _dung, [ast.dump(n)[:80] for n in _dung])
     # ngoài yêu cầu (luồng nền, test cũ): check_code như cũ
     check("AC-264", "ngoài một yêu cầu ghi, codes.check_code vẫn đòi mã như 1.22", codes.check_code("") == "Type the confirmation code." and codes.check_code(MA) is None)
     check("FR-171", "câu chỗ còn hỏi mã cho Setup › Security (M-ST12)", "Jenkins" in confirm.CODE_PLACES and "Waiting" in confirm.CODE_PLACES and "API" in confirm.CODE_PLACES and "GitLab" not in confirm.CODE_PLACES)
