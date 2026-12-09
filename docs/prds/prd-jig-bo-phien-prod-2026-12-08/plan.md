@@ -165,3 +165,16 @@ Việc rủi ro nhất, nên thử trước:
 - **Q2-3 (Argo) — CHỐT (a) 2026-12-08: không có cột quyền, lý do cạnh nút.** prototype có cột quyền trong bảng app. Plan bỏ cột này, chỉ để dòng lý do cạnh nút, để giữ lưới 8 cột. Có giữ cột không?
 - **Q2-4 (Secrets) — CHỐT b2 2026-12-08: bỏ chặn chép/gợi ý value PROD; chỉ giữ che mặc định + Show. AC-385 viết lại (PRD), plan Secrets mục AC-385 không còn đúng.** ở ngăn kéo Keys, field bí mật PROD sau khi Show có được Copy value ra clipboard không? AC-385 đang ghi là không.
 - **Q2-5 (Secrets) — CHỐT (a) 2026-12-08: giữ «skipped: same value already»; AC-394 thêm route so value ở cầu (value không về trang).** Fill ở PROD có bỏ nhánh «skipped: same value already» không? Giữ nhánh này thì cầu phải thêm một route so value.
+
+## 7. Chữ ký đã vào nhánh (chép vào lời giao các AC sau)
+- **AC-355 (edee3cb):** `nguon.aws.sso.session_ok(session) -> (bool, int|None)`. Cache còn hạn trả `(True, phút)`; cache có refreshToken, hoặc quá hạn mà sts rc=0, trả `(True, None)`; còn lại `(False, None)`. Thêm `sts(profile, fresh=False) -> {rc, arn, account, luc}` (nhớ 60 s) và `forget(profile=None)`.
+- **AC-364 (bc2c589):** `from cau import prod_access`.
+  - `register(nguon, fn, nen=True, quen=None)`. Nguồn lạ thì ném ValueError. Đăng ký lại cùng nguồn thì thay bản cũ.
+  - `view(ws, fresh=False) -> {ds, san_sang, tong, dau}`. Dòng quá hạn có `kiem_lai: True`. Riêng Keycloak (`nen=False`) không gắn `kiem_lai`; chủ API tự lo hạn bằng `put` hay `forget`.
+  - `one(ws, nguon, fresh=False, wait=False)`.
+  - `put(ws, nguon, row)`: trả dòng đã chuẩn hoá và bỏ lượt kiểm đang chạy.
+  - `forget(nguon=None, ws=None)`: gọi `quen()`.
+  - `peek(nguon=None, ws=None)`: có `nguon` thì trả dòng hay None, không có thì trả `{nguon: dòng|None}`.
+  - `dung(ws, nguon) -> bool`.
+  - Mỗi dòng chỉ có các khoá `KHOA = nguon, trang_thai, ma, ly_do, danh_tinh, sua, luc`.
+  - `POST /setup/prod/kiem {nguon}` chỉ kiểm lại nguồn đó.

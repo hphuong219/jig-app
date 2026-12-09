@@ -62,18 +62,6 @@ falsifier = "GET /phien-prod còn trả 200; rg 'phien-prod' cau/ ui/ man/*/tran
 after = ["AC-365", "AC-368", "AC-382", "AC-386", "AC-390"]
 
 [[unit]]
-id = "AC-364"
-type = "AC"
-fr = ["FR-233"]
-round_born = 1
-chu = "jig-svc-setup"
-title = "Tạo cau/prod_access.py (NGUON, register, view, forget) theo C-PROD-1 và bảng cache; thêm GET /setup/prod, POST /setup/prod/kiem"
-scope = ["cau/prod_access.py", "man/setup/cau/__init__.py", "man/setup/cau/midnight.py", "man/setup/tests/prod_access.py", "man/setup/tests/setup_cau.py", "man/setup/tests/TESTS"]
-receipt_cmd = "python3 tools/bien_lai.py AC-364 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py"
-falsifier = "4 phép kiểm giả (Jenkins 401, Argo 200, sts rc≠0, Keycloak thiếu cấu hình): view() trả khác đúng 1 san_sang hoặc sai ly_do thì sai. Workspace không có PROD mà có phép kiểm nào được gọi thì sai. Hai GET liền nhau chạy hai lần sts thì sai. Phép kiểm treo 20 s mà quá 10 s chưa ra loi thì sai"
-after = []
-
-[[unit]]
 id = "AC-365"
 type = "AC"
 fr = ["FR-233"]
