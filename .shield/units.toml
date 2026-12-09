@@ -3040,3 +3040,15 @@ scope = ["man/secret/cau/__init__.py", "man/secret/trang/secret.*", "man/secret/
 receipt_cmd = "python3 tools/bien_lai.py AC-392 man/secret/tests/sm_trang.test.cjs"
 falsifier = "GET /secret?cu=1 còn trả trang 1.22 thì sai; rg 'PROD_KHOA|cu=1' man/secret ui shell.html còn kết quả thì sai"
 after = []
+
+[[unit]]
+id = "AC-355"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Status SSO hết hạn thì chạy sts một lần (memo); rc=0 thì Secrets không báo Session expired, Sign in thử sts trước"
+scope = ["nguon/aws/sso.py", "man/secret/cau/midnight.py", "man/secret/trang/sm.js", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_trang.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-355 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả: cache quá hạn, sts rc=0 và ghi lại cache expiresAt +60 phút. /sm/ds không trả danh sách, hoặc aws.log có «sso login» thì sai. sts rc≠0 mà không hiện «Session expired», hoặc Sign in không chạy sso login thì sai. Grep log/phản hồi thấy chuỗi token thì sai"
+after = []

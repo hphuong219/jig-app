@@ -67,6 +67,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
 | `cai_dat._run_install()`, `cai_dat._run_login()`, `cai_dat.aws_list()`, `do_may.check()`, `do_may.chrome_app()`, `do_may.has_clt()`, `do_may.shell_path()`, `keychain._run()`, `argo_sso.open_chrome()`, `jig_check.head_sha()`, `jig_check.remote_name()` | cả Mac | công cụ hệ thống, không đọc Project | quét mã |
 | `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login --use-device-code`) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
+| `sso.sts()` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`, `aws sts get-caller-identity --profile P`, timeout 8 s) | cả Mac | phiên SSO là của máy, không đọc Project; chỉ giữ Arn, Account; bỏ stderr | quét mã |
 
 ## 3. Bộ nhớ của tiến trình cầu
 | Chỗ | Thuộc | Xử lý | Phép thử giữ |
@@ -118,6 +119,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `goi_api.kc_card`, `goi_api.run_vars`, `goi_api.lock` | Project | khoá `(mã, env)` sẵn có; mã lấy từ phạm vi | 1 000 yêu cầu |
 | `cai_dat.env_lock`, `cai_dat.settings_lock`, `cai_dat.aws_lock`, `cai_dat.install_report`, `cai_dat.aws_report`, `cai_dat.aws_children`, `cai_dat.migration_report`, `cai_dat.last_items`, `to_chuc._lock`, `do_may._lock`, `do_may._shell_path`, `do_may._clt` | cả Mac | công cụ, AWS, địa chỉ của máy | quét mã |
 | `sso.login`, `sso._child`, `sso._lock` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`) | cả Mac | một lượt đăng nhập SSO mỗi lúc; chỉ giữ pha và mã thiết bị trong bộ nhớ, không token, không output | quét mã |
+| `sso._sts_memo`, `sso._sts_lock` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`) | cả Mac | nhớ kết quả sts 60 giây theo profile (rc, arn, account, luc), không token | quét mã |
 
 ## 4. Tệp trên đĩa hai Project có thể cùng ghi
 | Tệp | Trước | Nay | Phép thử giữ |

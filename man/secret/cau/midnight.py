@@ -134,9 +134,14 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
 
 
 def profiles(new: bool = False) -> dict:
-    """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`)."""
+    """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`).
+    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts."""
+    if new:
+        sso.forget()
     items = sso.profiles()
     m, running = env_map(items, new)
+    if any(p["id"] in m and p["status"] != "ok" for p in items):
+        items = sso.profiles(check=set(m))  # chỉ profile thuộc workspace, không hỏi mọi profile của ~/.aws/config
     cur = du_an.current()
     setup = bool(setup_map())
     mine = [p for p in items if p["id"] in m]
@@ -215,6 +220,8 @@ def secrets(pid: str, new: bool = False) -> dict:
     d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new,
                     cu_toi_da=600)  # AC-451: đệm cũ ≤ 10 phút trả ngay, làm mới nền (AC-349)
     if d.get("loi"):
+        if d.get("dang_nhap"):
+            sso.forget(pid)  # FR-228: AWS báo hết phiên (rc=3) thì lần sau hỏi sts lại, không tin kết quả đã nhớ
         return d
     now, local = time.time(), {e: _local(e) for e in envs}
     own = []

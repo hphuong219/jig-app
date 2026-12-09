@@ -38,7 +38,18 @@ test('FR-200 (AC-293): nhãn phiên và thời gian còn lại đúng khuôn pro
 
 test('FR-201 (AC-294): Sign in hai pha, mã thiết bị, Cancel gọi cầu huỷ', () => {
   for (const s of ['Opening browser…', 'Waiting for approval in the browser', 'Opening the AWS sign-in page…', 'Approve the request in your browser', 'Sign-in cancelled', '/sm/dang-nhap/huy', "s.pha === 'wait'"]) assert.ok(JS.includes(s), s);
-  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b> · session valid for ${validFor(cur.left)}'), 'toast với thời gian thật của phiên (M-SM1)');
+  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b>${cur.status === \'ok\' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : \'\'}'), 'toast với thời gian thật của phiên (M-SM1)');
+});
+
+test('FR-228 (AC-355): left null (sts rc=0, CLI tự làm mới token) thì «Signed in» không kèm số, không đếm lùi, toast không «valid for»', () => {
+  const S = load();
+  assert.strictEqual(S.leftLabel(null), '');
+  assert.strictEqual(S.leftLabel(undefined), '');
+  assert.strictEqual(S.leftLabel(0), '0m left', 'số 0 vẫn là số, không lẫn với null');
+  assert.deepStrictEqual(S.sess({ status: 'ok', left: null }), ['ok', 'Signed in', '']);
+  assert.match(JS, /if \(p\.status === 'ok' && p\.left != null\) \{ p\.left -= 1;/, 'đếm lùi bỏ qua left null: không tự chuyển Session expired');
+  assert.ok(JS.includes("${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}"), 'toast Sign in xong không ghi valid for khi không biết hạn');
+  assert.ok(JS.includes("is signed in${cur.left == null ? '' : ` · ${leftLabel(cur.left)}`}"), 'toast Check the session again không kèm « · » rỗng');
 });
 
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
