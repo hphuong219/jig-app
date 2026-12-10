@@ -3001,3 +3001,15 @@ scope = ["app/main.swift", "build-app.sh", "tests/bat_bien.py", "tests/e2e_capnh
 receipt_cmd = "python3 tests/bat_bien.py AC-400 AC-37"
 falsifier = "app gọi appcast khi chưa bấm (server đếm >0 request trong 300 s), hoặc Info.plist thiếu SUFeedURL/SUAllowsAutomaticUpdates=false, hoặc bản --fork còn SUFeedURL, hoặc JIG_FEED đổi được feed ngoài --kiem"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-404"
+type = "AC"
+fr = ["FR-253"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Phát hành: một zip ký một lần, hai appcast — trong .jigupdate dùng URL tương đối, bản GitHub dùng URL tuyệt đối tới release v$V, ghi ra ~/Downloads/Jig-X.Y.Z-github/"
+scope = ["phat-hanh.sh", "tests/capnhat_appcast.py", "tests/e2e_capnhat_mang.sh", "Makefile", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-404 tests/capnhat_appcast.py"
+falsifier = "appcast GitHub có URL tương đối hay sai tag, hai appcast khác chữ ký, sparkle:version khác CFBundleVersion trong zip, hoặc ghi chú có ký tự đặc biệt làm vỡ XML"
+needs = ["machine"]

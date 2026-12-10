@@ -11,7 +11,7 @@ CO_BIOME = @test -x "$(BIOME)" || { echo "make: thiếu $(BIOME). Chạy: sh too
 check:
 	$(CO_BIOME)
 	"$(BIOME)" format
-	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py
+	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/capnhat_appcast.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py
 	node --check app/terminal_ime.js
 	node --check app/phim.js
 	for f in man/ssh/trang/js/*.js; do node --check $$f || exit 1; done
@@ -22,6 +22,7 @@ check:
 	python3 tests/kiem_icon.py  # FR-168, FR-169: chỉ bộ icon của prototype (JIG.icon, JIG.brand), không SVG tay, không emoji trong man/*/trang
 	python3 tests/kiem_mau.py  # FR-167, AC-260: 0 mã màu thô ngoài ui/theme/ và ui/brand.js
 	python3 tests/bat_bien.py
+	python3 tests/capnhat_appcast.py  # FR-253, AC-404: hai appcast một zip, phat-hanh.sh --appcast (bash thuần)
 	python3 tests/ssh_luu.py
 	python3 tests/ssh_giu.py
 	python3 tests/ssh_cay.py

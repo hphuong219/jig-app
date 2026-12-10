@@ -1,11 +1,11 @@
 #!/bin/bash
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
-# Ca AC-401..AC-404, AC-406 thêm vào kịch bản này khi làm các AC đó.
+# Chọn ca: CA=400,404 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Ca AC-401..AC-403, AC-406 thêm vào kịch bản này khi làm các AC đó.
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,404}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
@@ -67,6 +67,25 @@ if co_ca 400; then
   (cd "$D" && zsh build-app.sh --fork) >/dev/null || exit 3
   kiem AC-400 'bản --fork: không có SUFeedURL' "$($PB -c 'Print SUFeedURL' "$D/build/jig-fork.app/Contents/Info.plist" >/dev/null 2>&1 || echo 1)"
   rm -rf "$D/build/jig-fork.app"
+fi
+
+if co_ca 404; then
+  # Hai appcast, một zip (FR-253, D-92): đi đúng hàm goi của phat-hanh.sh với url gốc là feed cục bộ, khoá thử dùng một lần.
+  O=/opt/homebrew/opt/openssl/bin/openssl; SIGN=$HOME/.cache/jig/sparkle-2.10.1/bin/sign_update
+  $O genpkey -algorithm ed25519 -outform DER -out k.der; tail -c 32 k.der | base64 > k1; $O pkey -inform DER -in k.der -pubout -outform DER | tail -c 32 | base64 > k1.pub; rm -f k.der
+  dung 9.9.9 404; mkdir -p ra; printf 'A & B <b> ]]>\n' > gc.md
+  "$D/phat-hanh.sh" --goi "$X/b404/Jig.app" "$X/ra" "$X/k1" "http://127.0.0.1:$FEED_CONG" "$X/gc.md" >/dev/null || { echo "HONG AC-404 phat-hanh.sh --goi lỗi"; exit 3; }
+  GH=ra/Jig-9.9.9-github; mkdir -p ju; (cd ju && unzip -q ../ra/Jig-9.9.9.jigupdate)
+  thuoc() { sed -nE "s/.*$1=\"([^\"]*)\".*/\1/p" "$2"; }; phan() { sed -nE "s/.*<sparkle:version>([^<]*)<.*/\1/p" "$1"; }
+  kiem AC-404 'ra đủ: .jigupdate và Jig-9.9.9-github/{appcast.xml,Jig-9.9.9.zip}' "$([ -f ra/Jig-9.9.9.jigupdate ] && [ -f $GH/appcast.xml ] && [ -f $GH/Jig-9.9.9.zip ] && echo 1)" "$(ls -R ra | tr '\n' ' ')"
+  kiem AC-404 'một zip: zip trong .jigupdate trùng từng byte với zip -github' "$(cmp -s ju/Jig-9.9.9.zip $GH/Jig-9.9.9.zip && echo 1)"
+  kiem AC-404 'hai appcast cùng sparkle:edSignature' "$(S1=$(thuoc 'sparkle:edSignature' ju/appcast.xml); [ -n "$S1" ] && [ "$S1" = "$(thuoc 'sparkle:edSignature' $GH/appcast.xml)" ] && echo 1)" "$(thuoc 'sparkle:edSignature' ju/appcast.xml) / $(thuoc 'sparkle:edSignature' $GH/appcast.xml)"
+  kiem AC-404 'URL: .jigupdate tương đối, -github tuyệt đối tới url gốc' "$([ "$(thuoc url ju/appcast.xml)" = Jig-9.9.9.zip ] && [ "$(thuoc url $GH/appcast.xml)" = "http://127.0.0.1:$FEED_CONG/Jig-9.9.9.zip" ] && echo 1)" "$(thuoc url ju/appcast.xml) / $(thuoc url $GH/appcast.xml)"
+  mkdir -p gz; (cd gz && unzip -q "../$GH/Jig-9.9.9.zip"); SO=$($PB -c 'Print CFBundleVersion' gz/Jig.app/Contents/Info.plist 2>/dev/null)
+  kiem AC-404 'sparkle:version của cả hai appcast bằng CFBundleVersion của Jig.app trong zip' "$([ -n "$SO" ] && [ "$(phan ju/appcast.xml)" = "$SO" ] && [ "$(phan $GH/appcast.xml)" = "$SO" ] && echo 1)" "$SO / $(phan ju/appcast.xml) / $(phan $GH/appcast.xml)"
+  kiem AC-404 'length đúng cỡ zip' "$([ "$(thuoc length $GH/appcast.xml)" = "$(stat -f %z $GH/Jig-9.9.9.zip)" ] && echo 1)"
+  kiem AC-404 'sign_update --verify qua với khoá thử' "$("$SIGN" --verify -f k1 $GH/Jig-9.9.9.zip "$(thuoc 'sparkle:edSignature' $GH/appcast.xml)" >/dev/null 2>&1 && echo 1)"
+  kiem AC-404 'appcast -github là XML hợp lệ, có ghi chú' "$(python3 -I -c 'import sys,xml.etree.ElementTree as E; i=E.parse(sys.argv[1]).find("channel/item"); sys.exit(0 if "]]&gt;" in (i.findtext("description") or "") else 1)' $GH/appcast.xml && echo 1)"
 fi
 
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong
