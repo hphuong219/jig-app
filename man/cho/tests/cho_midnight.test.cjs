@@ -104,6 +104,18 @@ test('FR-174 (AC-267) hash thắng store; nguồn lỗi thì số rail «?» và
   assert.equal(s.txt('.ch-empty a'), 'Open GitLab');
 });
 
+test('AC-459 màn ẩn mà cửa sổ còn hiện: đọc nền mỗi 60 s bằng /cho/doc?nen=1 (không kéo Project ngoài workspace)', async (t) => {
+  await mo(t, { dap: { '/cho/doc': DOC() } });
+  const rects = Phan.prototype.getClientRects;
+  Phan.prototype.getClientRects = function () { return []; };
+  try {
+    S.calls.length = 0;
+    for (let i = 0; i < 10; i++) { t.mock.timers.tick(60_000); await ngat(); }
+    const doc = S.calls.filter((c) => c.u.split('?')[0] === '/cho/doc').map((c) => c.u);
+    assert.ok(doc.length >= 9 && doc.every((u) => u === '/cho/doc?nen=1'), JSON.stringify(doc));
+  } finally { Phan.prototype.getClientRects = rects; }
+});
+
 test('FR-175 (AC-268) thanh env Approval environment chỉ env có Approval của workspace, chấm màu, số; câu Only …; chip 30 s; env đầu có build; rỗng có nút nhảy env', async (t) => {
   const s = await mo(t, { dap: { '/cho/doc': DOC() } });
   const seg = s.$('.ch-envseg');

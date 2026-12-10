@@ -212,7 +212,8 @@ def secrets(pid: str, new: bool = False) -> dict:
     if p["status"] != "ok":
         return {"loi": sm_ds.SIGNED_OUT, "dang_nhap": True}
     envs = [e.lower() for e in (p["envs"] or project_envs())]
-    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new)
+    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new,
+                    cu_toi_da=600)  # AC-451: đệm cũ ≤ 10 phút trả ngay, làm mới nền (AC-349)
     if d.get("loi"):
         return d
     now, local = time.time(), {e: _local(e) for e in envs}

@@ -150,9 +150,9 @@ goi, doc_goi = [], []
 B = lambda so, env="UAT", **o: {"url": f"https://jk/job/O/job/{env}/job/svc/{so}/", "id": f"Ap{so}", "env": env, "repo": "svc", "so": so, "rc_tag": "v1", "image_tag": "", "duoc": True, **o}
 NOW = [1_000_000.0]
 board.time = types.SimpleNamespace(time=lambda: NOW[0], strftime=time.strftime, localtime=time.localtime)
-ngoai_new = []
-waiting.outside_start = lambda rest, new: ngoai_new.append(new) or {}
-waiting.outside_view = lambda rest, f: {"ds": [], "dem": 0, "loi": [], "dang_doc": []}
+ngoai_start = []
+peek_real = waiting.outside_peek
+waiting.outside_peek = lambda rest, start=True: ngoai_start.append(start) or {"ds": [], "dem": 0, "loi": [], "dang_doc": []}
 DAP = {}
 
 
@@ -190,7 +190,84 @@ n1 = len(doc_goi)
 with du_an.scope("khac"):
     board.view(True)
 check("AC-270", "Refresh: đọc lại cả Jenkins và GitLab", [w for p, w in doc_goi[n1:] if p == "khac"] == ["all"], doc_goi[n1:])
-check("AC-270", "Refresh: phần ngoài workspace cũng đọc lại (new truyền xuống), đọc thường thì không", ngoai_new[-1] is True and ngoai_new[0] is False, ngoai_new)
+with du_an.scope("khac"):
+    board.view(quiet=True)
+check("AC-459", "phần ngoài workspace: đọc thường và Refresh chỉ đọc theo đệm (không có cờ Refresh); đọc nền khi màn ẩn (?nen=1) không kéo nó",
+      ngoai_start[:-1] and all(x is True for x in ngoai_start[:-1]) and ngoai_start[-1] is False and "nen" in (G / "man/cho/cau/__init__.py").read_text()
+      and "/cho/doc?nen=1" in (G / "man/cho/trang/cho.js").read_text(), ngoai_start)
+board.cache.clear()
+
+# AC-459 (e) single-flight: hai lượt view() cùng lúc khi đệm hết hạn chỉ gọi waiting_src.read một lần
+import threading  # noqa: E402
+cham = threading.Event()
+read_fast = waiting_src.read
+waiting_src.read = lambda *a, **k: (cham.wait(2), read_fast(*a, **k))[1]
+n2 = len(doc_goi)
+
+
+def one_view():
+    with du_an.scope("khac"):
+        board.view()
+
+
+th = [threading.Thread(target=one_view) for _ in range(2)]
+[x.start() for x in th]
+time.sleep(0.2)
+cham.set()
+[x.join(5) for x in th]
+waiting_src.read = read_fast
+check("AC-459", "single-flight: 2 luồng view() cùng lúc khi đệm trống, waiting_src.read chỉ một lần", [p for p, w in doc_goi[n2:] if p == "khac"] == ["khac"], doc_goi[n2:])
+
+# AC-459 (d), (f): Project ngoài workspace giả lập treo 10 giây (runner.run «cho-toi» thật qua waiting.read_project)
+waiting.outside_peek = peek_real
+ws_real = board.workspaces
+board.workspaces = types.SimpleNamespace(active=lambda: {"ma": "w", "ten": "W", "du_an": ["khac"]})  # classforme (có sẵn) nằm ngoài workspace
+treo, cho_toi = [10.0], []
+
+
+def run_ngoai(*a, limit=0, project=""):
+    cho_toi.append(project)
+    time.sleep(treo[0])
+    return 0, json.dumps({"du_an": project, "build": [B(55)], "mr": [], "loi": {}, "mot_phan": {}})
+
+
+runner.run = run_ngoai
+waiting.cache.clear()
+waiting.outside_running.clear()
+board.cache.clear()
+t0 = time.time()
+with du_an.scope("khac"):
+    v1 = board.view()
+d1 = time.time() - t0
+t0 = time.time()
+with du_an.scope("khac"):
+    v2 = board.view(True)
+d2 = time.time() - t0
+check("AC-459", "/cho/doc không chờ Project ngoài treo 10 giây: chưa có đệm thì «reading…»; Refresh không đọc lại Project ngoài",
+      d1 <= 0.1 and d2 <= 0.1 and v1["ngoai"]["ma_doc"] == ["classforme"] and v2["ngoai"]["ma_doc"] == ["classforme"] and cho_toi == ["classforme"], [d1, d2, v1["ngoai"], cho_toi])
+treo[0] = 0
+for _ in range(100):  # đợi lượt đọc treo của nhóm luồng ngoài xong (sleep 10 giây đã đặt trước)
+    if "classforme" in waiting.cache:
+        break
+    time.sleep(0.2)
+WNOW = [time.time()]
+wtime_real = waiting.time
+waiting.time = types.SimpleNamespace(time=lambda: WNOW[0], strftime=time.strftime, localtime=time.localtime)
+cho_toi.clear()
+for _ in range(11):  # màn ẩn 10 phút: trang đọc nền mỗi 60 giây
+    with du_an.scope("khac"):
+        vq = board.view(quiet=True)
+    time.sleep(0.05)
+    WNOW[0] += 60
+    NOW[0] += 60
+check("AC-459", "màn ẩn 10 phút (đọc nền ?nen=1 mỗi 60 giây): mỗi Project ngoài ≤ 2 lần cho-toi; phần ngoài vẫn có theo đệm",
+      len(cho_toi) <= 2 and [b["so"] for b in vq["ngoai"]["ds"]] == [55], [cho_toi, vq["ngoai"]])
+with du_an.scope("khac"):
+    vs = board.view()
+check("AC-459", "đệm ngoài hết hạn: trả ngay đệm cũ (không «reading…»), đọc lại ở nền", vs["ngoai"]["ds"] and not vs["ngoai"]["dang_doc"], vs["ngoai"])
+waiting.time = wtime_real
+board.workspaces = ws_real
+runner.run = fake_run
 board.cache.clear()
 DAP["khac"] = {**DAP["khac"], "loi": {"gitlab": "JIG_LOI het_han 401"}}
 with du_an.scope("khac"):

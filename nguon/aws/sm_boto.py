@@ -19,6 +19,9 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
+
+LUONG = 8  # AC-450: GetSecretValue song song, tối đa 8 luồng (client boto3 dùng chung giữa luồng được); thứ tự kết quả giữ như bản tuần tự
 
 
 def tag_hit(pb: str, project: str) -> bool:
@@ -99,14 +102,16 @@ def cmd_list(a) -> int:
                 own.append({"name": name, "env": env.upper(), "svc": svc, "arn": s.get("ARN", ""), "changed": int(when.timestamp()) if when else 0, "keys": None})
     except (bexc.BotoCoreError, bexc.ClientError) as e:
         return sso_error(e, bexc)
-    for x in own:  # tên key: đọc value trong tiến trình này, chỉ giữ tên
+    def keys_of(name):  # tên key: đọc value trong tiến trình này, chỉ giữ tên
         try:
-            r = c.get_secret_value(SecretId=x["name"])
-            v = normalize(r.get("SecretString", ""))
-            x["keys"] = sorted(v) if isinstance(v, dict) else []
-            del v, r
-        except bexc.ClientError as e:
-            x["keys"] = [] if e.response["Error"]["Code"] == "ResourceNotFoundException" else None
+            v = normalize(c.get_secret_value(SecretId=name).get("SecretString", ""))
+            return sorted(v) if isinstance(v, dict) else []
+        except bexc.ClientError as e:  # AccessDenied của một secret: keys=None, secret khác vẫn đọc
+            return [] if e.response["Error"]["Code"] == "ResourceNotFoundException" else None
+
+    with ThreadPoolExecutor(max_workers=LUONG) as ex:
+        for x, k in zip(own, ex.map(keys_of, [x["name"] for x in own])):
+            x["keys"] = k
     own.sort(key=lambda x: (envs.index(x["env"].lower()), x["name"]))
     print(json.dumps({"own": own, "hidden": hidden}))
     return 0
@@ -117,22 +122,25 @@ def cmd_get(a) -> int:
     c, bexc = client(a)
     if isinstance(c, int):
         return c
-    out = []
+
+    def one(n):
+        try:
+            r = c.get_secret_value(SecretId=n)
+        except bexc.ClientError as e:
+            if e.response["Error"]["Code"] == "ResourceNotFoundException" and "staging label" in e.response["Error"]["Message"]:
+                return {"secret_key": n, "secret_value": ""}
+            raise
+        if "SecretString" in r:
+            return {"secret_key": n, "secret_value": normalize(r["SecretString"])}
+        return {"secret_key": n, "secret_value": base64.b64encode(r["SecretBinary"]).decode(), "binary": True}
+
+    ex = ThreadPoolExecutor(max_workers=LUONG)
     try:
-        for n in a.name:
-            try:
-                r = c.get_secret_value(SecretId=n)
-            except bexc.ClientError as e:
-                if e.response["Error"]["Code"] == "ResourceNotFoundException" and "staging label" in e.response["Error"]["Message"]:
-                    out.append({"secret_key": n, "secret_value": ""})
-                    continue
-                raise
-            if "SecretString" in r:
-                out.append({"secret_key": n, "secret_value": normalize(r["SecretString"])})
-            else:
-                out.append({"secret_key": n, "secret_value": base64.b64encode(r["SecretBinary"]).decode(), "binary": True})
+        out = list(ex.map(one, a.name))  # lỗi đầu tiên THEO THỨ TỰ tên quyết định mã thoát, như bản tuần tự
     except (bexc.BotoCoreError, bexc.ClientError) as e:
         return sso_error(e, bexc)
+    finally:
+        ex.shutdown(wait=True, cancel_futures=True)
     fd = os.open(a.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)

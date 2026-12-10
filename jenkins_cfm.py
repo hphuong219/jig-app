@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -211,37 +212,66 @@ def me() -> None:
     print(json.dumps(out))
 
 
+TABLE_PAR = 6  # AC-453: số thư mục env đọc cùng lúc trong table()
+
+
 def table(only: str = "") -> None:
-    """Build mới nhất của mọi repo ở mọi env (hay chỉ env `only`): mỗi thư mục cha một lượt gọi API."""
+    """Build mới nhất của mọi repo ở mọi env (hay chỉ env `only`): mỗi thư mục cha một lượt gọi API.
+    AC-453: các thư mục đọc song song (TABLE_PAR luồng) nhưng kết quả như bản tuần tự: ghép theo đúng thứ tự env, thư mục; lỗi đầu tiên
+    theo thứ tự đó được nêu (404 bỏ qua như cũ); tạm ngừng cụm (set_pause) không ghi từ luồng mà phát lại theo thứ tự tới lỗi dừng."""
     clients, found = {}, {}
     # FR-160, AC-246: thời gian chạy, thời gian ước, người trigger đọc trong cùng lời gọi, không thêm lời gọi Jenkins
     tree = ("jobs[name,lastBuild[number,result,building,timestamp,duration,estimatedDuration,displayName,url,"
             "actions[parameters[name,value],causes[_class,userId,userName]]]]")
-    for f in ENV_ORDER:
-        if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
-            continue
-        which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
-        if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
-            continue
-        jk = clients.get(which) or clients.setdefault(which, jenkins_of(which))
-        for parent in sorted(P.parent_url(jk.url, f)):
-            try:
-                d = jk.get(parent + "api/json", tree) or {}
-            except J.HttpError as e:
-                if e.code != 404:  # env này chưa có thư mục của project
-                    raise
+    plan, stop = [], None  # plan: (env, client, thư mục) theo thứ tự tuần tự; stop: lỗi lúc lập (NotSet, thiếu token…), nêu sau các thư mục đứng trước
+    try:
+        for f in ENV_ORDER:
+            if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
                 continue
-            for j in d.get("jobs") or []:
-                b = j.get("lastBuild")
-                if j["name"] not in SERVICES or not b:
-                    continue
-                p = {x.get("name"): x.get("value") for a in b.get("actions") or [] for x in (a or {}).get("parameters") or []}
-                sha = p.get("IMAGE_TAG") or (re.findall(r"[0-9a-f]{8}", b.get("displayName") or "") or [""])[-1]
-                building = bool(b.get("building"))
-                found.setdefault(j["name"], {})[f] = {"so": b["number"], "kq": "BUILDING" if building else b.get("result"),
-                                                   "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
-                                                   "ms": None if building else positive(b.get("duration")),
-                                                   "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
+            which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
+            if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
+                continue
+            jk = clients.get(which) or clients.setdefault(which, jenkins_of(which))
+            plan += [(f, jk, parent) for parent in sorted(P.parent_url(jk.url, f))]
+    except BaseException as e:  # noqa: BLE001 — giữ để nêu đúng chỗ như bản tuần tự (kể cả sys.exit của skill)
+        stop = e
+    real, mine = set_pause, threading.local()
+
+    def record(base: str, code: int) -> None:
+        mine.log.append((base, code))
+
+    def one(t):
+        mine.log = []
+        try:
+            return t[1].get(t[2] + "api/json", tree) or {}, None, mine.log
+        except BaseException as e:  # noqa: BLE001 — nêu ở luồng chính, theo thứ tự
+            return None, e, mine.log
+    globals()["set_pause"] = record  # Guarded gọi set_pause theo tên module: luồng chỉ ghi lại, không đua nhau ghi PAUSE_FILE
+    try:
+        with ThreadPoolExecutor(TABLE_PAR) as tp:
+            got = list(tp.map(one, plan))
+    finally:
+        globals()["set_pause"] = real
+    for (f, _, _), (d, err, log) in zip(plan, got):
+        for x in log:
+            real(*x)
+        if err is not None:
+            if isinstance(err, J.HttpError) and err.code == 404:  # env này chưa có thư mục của project
+                continue
+            raise err
+        for j in d.get("jobs") or []:
+            b = j.get("lastBuild")
+            if j["name"] not in SERVICES or not b:
+                continue
+            p = {x.get("name"): x.get("value") for a in b.get("actions") or [] for x in (a or {}).get("parameters") or []}
+            sha = p.get("IMAGE_TAG") or (re.findall(r"[0-9a-f]{8}", b.get("displayName") or "") or [""])[-1]
+            building = bool(b.get("building"))
+            found.setdefault(j["name"], {})[f] = {"so": b["number"], "kq": "BUILDING" if building else b.get("result"),
+                                               "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
+                                               "ms": None if building else positive(b.get("duration")),
+                                               "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
+    if stop is not None:
+        raise stop
     print(json.dumps(found))
 
 
