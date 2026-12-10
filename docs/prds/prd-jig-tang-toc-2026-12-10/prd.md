@@ -1,6 +1,6 @@
 ---
 title: "Jig: tăng tốc Nhóm 2 — lõi, Keychain, Git, Jenkins/Waiting, Khung, Argo, Secrets"
-status: Q1 duyệt đủ 13 câu (2026-12-10); đang lập Plan
+status: Q1 duyệt (2026-12-10); Plan, Stack chờ Q2
 created: 2026-12-10
 ---
 # PRD: tăng tốc Jig, Nhóm 2
@@ -46,7 +46,7 @@ Lời Authority, nguồn XÉT và dải số: xem `yeu-cau.md`. Nhóm 1 (AC-450.
   - Falsifier: `/setup/m` lạnh > 5 lần, ấm > 0; `/ket-noi` > 0; sau `forget('gitlab')` hay đăng nhập Argo xong mà `/setup/m`/chip chưa thấy trạng thái mới ngay; đệm chứa value.
 - **AC-503** (FR-271, M): mỗi tiến trình con đọc mỗi token tối đa một lần. Bước 1 (chỉ `keychain.py`): `keychain._con` — tiến trình con không đọc Keychain lần hai. Phần Argo (S): 2 lần đọc ngoài `export_env` trong `argo_token.py` đi qua cùng đệm. Bước 2 (`security -i` gom một lần) chỉ làm khi đã đo định dạng trên Mac bằng keychain tạm (Q1-2).
   - Trước (ĐO): tiến trình con có `export_env` 4 lần `security`; tiến trình con Argo 6 lần.
-  - Falsifier: tiến trình con Argo > 4 lần (bước 1), Argo prod > 2 lần (bước 2); ca thử 16 tổ hợp có/không token cho kết quả khác bản cũ. `tests/fake_security.py` (mồ côi) học thêm `find` trong `-i`.
+  - Falsifier (bước 1): một tên token đọc > 1 lần trong một tiến trình con; tiến trình con Argo nonprod > 4 lần, prod > 5 lần (ARGO_PROD_TOKEN không nạp sẵn); Argo prod > 2 lần (bước 2); ca thử 16 tổ hợp có/không token cho kết quả khác bản cũ. `tests/fake_security.py` (mồ côi) học thêm `find` trong `-i`.
 
 ### Git (jig-svc-git)
 - **AC-504** (FR-272, M): Approve, Merge, Merge nhiều chỉ kiểm trước và đọc lại đúng các MR đã tick, trong một tiến trình `gl_cmd`, đọc song song. Merge vẫn gửi lần lượt, dừng ở MR hỏng đầu. Câu lỗi giữ nguyên. Approve từ Waiting không nhanh hơn nhờ AC này (Waiting vẫn đọc `gl.mr_list`).
@@ -55,14 +55,15 @@ Lời Authority, nguồn XÉT và dải số: xem `yeu-cau.md`. Nhóm 1 (AC-450.
 - **AC-505** (FR-272, S–M): Open lấy pipeline, approvals, quyền merge qua lô GraphQL (bỏ điều kiện ở `gl_cmd.py:223`); discussions REST chạy song song với GraphQL; MR mà danh sách báo `checking`/`unchecked`/`preparing`/`approvals_syncing` hay GraphQL không trả thì đọc chi tiết REST như cũ.
   - Trước (ĐO, n=60): 182 lời gọi, 3,9 s.
   - Falsifier: > 65 lời gọi hoặc > 1,8 s; `gl_lenh.py` đỏ; bảng khác bản cũ trên dữ liệu giả.
-- **AC-508** (FR-272, S): `/tags` (`man/git/cau/mr.py:189-193`) đệm 60 s theo (Project, repo) ở cầu; lỗi GitLab trả `loi`, không đệm; tạo tag thành công thì bỏ đệm repo đó. Trang Jenkins **không** đệm (tag mặc định UAT phải là tag mới nhất).
+- **AC-508** (FR-272, S; tag tạo ngoài Jig hiện chậm tối đa 60 s — Q2): `/tags` (`man/git/cau/mr.py:189-193`) đệm 60 s theo (Project, repo) ở cầu; lỗi GitLab trả `loi`, không đệm; tạo tag thành công thì bỏ đệm repo đó. Trang Jenkins **không** đệm (tag mặc định UAT phải là tag mới nhất).
   - Falsifier: mở drawer Trigger lần hai trong 60 s mà đếm > 0 tiến trình con `tags`; GitLab lỗi mà trả `tag: []` không có `loi`; tạo RC tag rồi mở Trigger UAT mà thấy tag cũ.
 
 ### Jenkins và Waiting (jig-svc-jenkins; jig-svc-cho là bên dùng)
 - **AC-506** (FR-273, M): `waiting_read` đọc build chờ song song (pool ≤ 6), hai cụm song song, Jenkins và GitLab trong `read('all')` song song. Lỗi một cụm (kể cả `SystemExit`) không làm mất cụm kia. `set_pause` (`jenkins_cfm.py:81`) chịu được nhiều luồng (ghi lại rồi phát theo thứ tự như AC-453). Phần Waiting không sửa mã.
   - Trước (ĐO 2026-12-10, 8 chờ + 6 chạy, trễ 0,15 s): 34 lời gọi, 5,26 s. Nguyên mẫu song song: 0,75 s.
   - Falsifier (script đo nằm trong repo): > 1,5 s; số lời gọi tăng; JSON khác thứ tự; cụm PROD lỗi 401 mà mất build nonprod; `cho_duyet.py` đỏ.
-- **AC-507** (FR-273, S jenkins + S cho): `waiting_read doc-url` chỉ đọc lại các build đã tick; `approve.py` `answer_waiting` dùng nó thay cho đọc toàn bộ Jenkins mỗi lần POST (`approve.py:144`). (Gate chỉ còn ở đường 1.22 không trang nào gọi; không sửa gate.)
+- **AC-507** (FR-273, S, jig-svc-jenkins): lệnh `waiting_read doc-url` và `waiting_src.read_urls(project, pairs)` chỉ đọc lại các build đã tick (2 lời gọi mỗi build), bỏ qua tạm ngừng 15 phút, build PROD luôn đọc mới quyền submit lúc POST (Q1-11). (Gate chỉ còn ở đường 1.22 không trang nào gọi; không sửa gate.)
+- **AC-520** (FR-273, S, jig-svc-cho): `approve.py` `answer_waiting` dùng `read_urls` thay cho đọc toàn bộ Jenkins mỗi lần POST (`approve.py:144`).
   - Falsifier: Approve 1 build trong 8 build chờ mà số lời gọi Jenkins lúc POST > số của 1 build + 2 mỗi cụm.
 
 ### Khung (jig-svc-vo; Setup, Secrets, API xác nhận đã xét)
@@ -89,7 +90,7 @@ Lời Authority, nguồn XÉT và dải số: xem `yeu-cau.md`. Nhóm 1 (AC-450.
 - **AC-517** (lead + các chủ): bảng số đo trước/sau của mọi AC ở trên ghi vào `do.md` trong thư mục này. Falsifier: một AC không có cặp số đo.
 
 ### Chỉ làm nếu Q1-4a gật
-- **AC-518** (S, jig-svc-cho): Approve/Reject lô ở Waiting gửi song song, pool 4; mọi bước kiểm (mã, gõ env, `duoc`, quyền) xong trước khi gửi; kết quả trả theo thứ tự tick; mỗi luồng mở phạm vi Project riêng (`copy_context` + `du_an.scope`); ghi Activity ở luồng chính. Falsifier: lô 8 build trễ 0,15 s > 2 lần thời gian một build; kết quả khác thứ tự tick.
+- **AC-518** (S, jig-svc-cho): Approve/Reject lô ở Waiting gửi song song, pool 4; mọi bước kiểm (mã, gõ env, `duoc`, quyền) xong trước khi gửi; kết quả trả theo thứ tự tick; mỗi luồng mở phạm vi Project riêng (`copy_context` + `du_an.scope`); ghi Activity ở luồng chính. Falsifier: lô 8 build trễ 0,15 s > 0,45 s (trước 1,20 s); kết quả khác thứ tự tick.
 - **AC-519** (S, jig-svc-git): Approve lô ở Git gửi song song tối đa 4, trong tiến trình `gl_cmd`, không qua `jenkins_cfm`. Merge vẫn lần lượt. Falsifier: approve 20 > 5 s; Merge gửi song song.
 
 ## 5. Màn bị chạm
