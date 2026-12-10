@@ -1,6 +1,6 @@
 # Đẩy tag vX.Y.Z thì tạo GitHub Release ở dạng nháp, ghi chú lấy từ CHANGELOG.md.
-# Bản .dmg và .jigupdate dựng trên Mac bằng phat-hanh.sh (khoá ký Sparkle không rời Mac),
-# rồi đính vào bản nháp và publish. Xem CONTRIBUTING.md, mục Phát hành.
+# 4 tệp dựng trên Mac bằng phat-hanh.sh (khoá ký Sparkle không rời Mac): Jig-X.Y.Z.zip và appcast.xml
+# (Check for Updates…), .dmg, .jigupdate. Đính đủ 4 vào bản nháp rồi publish. Xem CONTRIBUTING.md, mục Phát hành.
 name: Release
 
 on:

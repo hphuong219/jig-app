@@ -6,6 +6,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+### Thêm
+- Jig > Check for Updates…: hỏi GitHub Releases (appcast và zip ký EdDSA) và cài bản mới, giữ dữ liệu. Chỉ hỏi mạng khi bấm; `.jigupdate` vẫn cài được.
+- Chuyển tiếp: máy chạy 2.1.1 trở về trước cài `Jig-2.1.2.dmg` một lần, máy 2.1.2 cài một lần (`.jigupdate` hay DMG) bản đầu tiên có nút; từ đó trở đi bấm Check for Updates….
+
 ## [2.1.2] - 2026-12-07
 
 ### Đổi

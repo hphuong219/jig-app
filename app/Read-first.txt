@@ -23,7 +23,7 @@ To work on another project, paste its GitLab link in Setup and confirm what Jig 
 UPDATING
   You only install from this disk image once. For a new version you receive a .jigupdate file.
   Double-click it, or choose Jig > Install Update from File. Jig installs it and reopens.
-  Jig does not check for updates by itself and does not use the network for this.
+  Jig > Check for Updates... asks the network only when you click it; a .jigupdate file still installs offline.
 
 USING JIG
   Choose a Host: Cmd+O. Hosts come from ~/.ssh/config; SSH keys are recommended.

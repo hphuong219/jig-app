@@ -3061,3 +3061,14 @@ scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
 receipt_cmd = "python3 tests/bat_bien.py AC-403"
 falsifier = "cổng đóng hoặc 404 mà không có LOI trong 30 s, server treo mà không có LOI trong 120 s, hoặc trong lúc chờ / hay /phien-ban của cầu không trả 200"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-405"
+type = "AC"
+fr = ["FR-253"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Tài liệu: CONTRIBUTING, Read-first, SECURITY, CHANGELOG và release.yml mô tả Check for Updates qua GitHub Releases và các bước tải appcast lên release"
+scope = ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "app/Read-first.txt", ".github/workflows/release.yml", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-405"
+falsifier = "tài liệu còn nói app không bao giờ gọi mạng tìm bản mới, thiếu bước tải appcast.xml và zip lên GitHub Release, hoặc CHANGELOG [Unreleased] không nhắc Check for Updates"
