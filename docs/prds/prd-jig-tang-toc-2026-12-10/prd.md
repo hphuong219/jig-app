@@ -1,6 +1,6 @@
 ---
 title: "Jig: tăng tốc Nhóm 2 — lõi, Keychain, Git, Jenkins/Waiting, Khung, Argo, Secrets"
-status: Q1 duyệt (2026-12-10); Plan, Stack chờ Q2
+status: Q1, Q2 duyệt (2026-12-10); chờ PR #16 vào main rồi LÀM
 created: 2026-12-10
 ---
 # PRD: tăng tốc Jig, Nhóm 2

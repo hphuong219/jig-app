@@ -54,7 +54,7 @@ Gộp từ `plan/<chủ>.md` (tệp:dòng theo mã đã có Nhóm 1, test, scope
 - `pham-vi.md` (lead sửa khi giao AC tương ứng): `keychain._co/_lock` (502), `_con/_con_bat` (503); `gl_cmd.mr_rows()` (504), `gl_cmd mr-duyet` pool 4 (519), sửa dòng Open (505); `waiting_read.read_jenkins()/read()` pool, `jenkins_cfm._PAUSE_LOCK/_PAUSE_REC/set_pause()`, sửa dòng `table()`, `waiting_src.read_urls()` (506/507); `approve.answer_waiting()` pool (518); `sm_boto.cmd_probe()`, `sm_ds.probe()`, sửa `midnight._locate()`, `sso.remember()` (516); khoá `argo-tv`, `argo-cani` (511, 514, để đọc). Route mới GET `/argo/log/c` (512) khai vào `MAC_GET` nếu `tests/pham_vi.py` đòi.
 - Tệp test mồ côi trong scope: `tests/cai_dat.py`, `tests/gop.py`, `tests/e2e_gop_kho.py` (504/519); `tests/fake_security.py` (503).
 
-## 5. Q2 (chờ Authority)
+## 5. Q2 — Authority duyệt cả bốn (2026-12-10: «duyệt Plan, Stack và cả ba điểm»)
 - Q2-1: duyệt Plan này và Stack (`stack.md`: không đổi).
 - Q2-2: AC-508 — tag tạo ngoài Jig hiện ở drawer Trigger chậm tối đa 60 s (tạo trong Jig thì hiện ngay).
 - Q2-3: AC-501 — thêm biến `CAU_PYC_THU_MUC` chỉ trong bản `--kiem` để e2e không đụng thư mục pyc thật.
