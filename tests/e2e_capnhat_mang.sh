@@ -1,11 +1,11 @@
 #!/bin/bash
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400,401,402,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
-# Ca AC-403 thêm vào kịch bản này khi làm AC đó. Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
+# Chọn ca: CA=400,401,402,403,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,404,406}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,403,404,406}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
@@ -152,6 +152,53 @@ if co_ca 402; then
   ca402 SUA k1 1
   ca402 KHAC k2 0
   rm -f k2
+fi
+
+if co_ca 403; then
+  # Lỗi mạng khi bấm Check for Updates… (FR-252). Không sửa mã app: bản phát hành dùng SPUStandardUpdaterController (hộp «Update Error!» một câu, nút OK), bản --kiem ghi LOI <mã>.
+  # Không tắt mạng thật trên Mac dùng chung. Feed của b100 là http://127.0.0.1:8387/appcast.xml; mỗi ca đặt một thứ khác ở cổng feed:
+  # DONG: không ai nghe (thay cho DNS lỗi hay mất mạng), 404: server feed thư mục rỗng, TREO: server nhận kết nối mà không trả lời.
+  # Hạn: DONG, 404 30 s (PRD); TREO 120 s, hạn chờ mạng của Sparkle chưa đo nên ghi số giây đo được vào dòng kết quả.
+  # Trong lúc chờ, thăm / và /phien-ban của cầu mỗi giây: một lần khác 200 là hỏng (lỗi mạng của Sparkle không được làm treo app hay cầu).
+  [ -d b100/Jig.app ] || dung 1.0.0 100
+  cat > treo.py <<'P'
+import socket, sys
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(64)
+giu = []
+while True:
+    c, _ = s.accept(); giu.append(c)  # giữ kết nối mở, không đọc, không trả lời, tới khi bị giết
+    with open(sys.argv[2], "a") as f: f.write("NOI\n")
+P
+  ca403() { # tên ca, hạn chờ LOI (giây)
+    local T0 GIAY sai="" lan=0 m d
+    dung_feed; rm -rf feed/* "$HOME/Library/Caches/$ID"; : > feed-log.txt; : > treo-log.txt
+    case $1 in
+      DONG) curl -s -m 1 -o /dev/null "127.0.0.1:$FEED_CONG/"; [ $? = 7 ] || { echo "HONG AC-403 DONG: cổng $FEED_CONG đang có tiến trình nghe, không đo"; exit 3; } ;;
+      404) chay_feed || { echo "HONG AC-403 không mở được server feed ở cổng $FEED_CONG"; exit 3; } ;;
+      TREO) python3 -I treo.py $FEED_CONG "$X/treo-log.txt" & FEED_PID=$!
+        for i in $(seq 1 10); do sleep 0.5; curl -s -m 1 -o /dev/null "127.0.0.1:$FEED_CONG/"; [ $? = 28 ] && break; done
+        [ -s treo-log.txt ] || { echo "HONG AC-403 không mở được server treo ở cổng $FEED_CONG"; exit 3; }; : > treo-log.txt ;;
+    esac
+    chay 100
+    kiem AC-403 "$1: b100 chạy, cầu lên" "$(grep -q '^CHAY so=100' run/kiem-log.txt && [ "$(so_cau)" = 100 ] && echo 1)" "$(tr '\n' ' ' < run/kiem-log.txt)"
+    P=$(pid_jig); [ -n "$P" ] && kill -USR2 "$P"; T0=$(date +%s)
+    while [ $(( $(date +%s) - T0 )) -lt "$2" ]; do
+      sleep 1; lan=$((lan+1))
+      for d in / /phien-ban; do m=$(curl -s -m 2 -o /dev/null -w '%{http_code}' "127.0.0.1:$CONG$d"); [ "$m" = 200 ] || sai="$sai $((lan)):$d=$m"; done
+      grep -q '^LOI ' run/kiem-log.txt && break
+    done; GIAY=$(( $(date +%s) - T0 )); L=$(tr '\n' ' ' < run/kiem-log.txt)
+    kiem AC-403 "$1: bấm Check for Updates… (SIGUSR2): báo LOI trong $2 s, không cài" "$(grep -q '^LOI ' run/kiem-log.txt && ! grep -qE '^(THAY|SAN-SANG|CHAY so=200)' run/kiem-log.txt && echo 1)" "LOI sau ${GIAY} s | $L"
+    kiem AC-403 "$1: trong lúc chờ, / và /phien-ban của cầu trả 200 ở mọi lần thăm (mỗi giây)" "$([ "$lan" -gt 0 ] && [ -z "$sai" ] && echo 1)" "$lan lượt thăm${sai:+, hỏng:$sai}"
+    case $1 in
+      404) kiem AC-403 '404: Sparkle đã tới server feed (lỗi là 404, không phải không nối được)' "$(grep -q '^/appcast.xml' feed-log.txt && echo 1)" "$(tr '\n' ' ' < feed-log.txt)" ;;
+      TREO) kiem AC-403 'TREO: Sparkle đã nối tới server treo (lỗi là hết hạn chờ, không phải bị từ chối)' "$([ -s treo-log.txt ] && echo 1)" ;;
+    esac
+    kiem AC-403 "$1: sau lỗi app vẫn chạy bản 100, cầu so=100" "$([ -n "$(pid_jig)" ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 100 ] && [ "$(so_cau)" = 100 ] && echo 1)" "$(so_cau)"
+    dung_jig; dung_feed
+  }
+  ca403 DONG 30
+  ca403 404 30
+  ca403 TREO 120
 fi
 
 if co_ca 404; then

@@ -171,7 +171,35 @@ def ac402():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
+def ac403():
+    """Lỗi mạng khi Check for Updates… (FR-252): tests/e2e_capnhat_mang.sh ca 403 có DONG (cổng feed đóng), 404 (feed thư mục rỗng), TREO (nhận kết nối không trả lời); DONG, 404 chờ ^LOI 30 s, TREO 120 s; trong lúc chờ thăm / và /phien-ban mỗi giây; app main.swift dùng SPUStandardUpdaterController ở nhánh không KIEM."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s, m = f.read_text(encoding="utf8"), read("app/main.swift")
+    ca = re.search(r"\nif co_ca 403; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ham = re.search(r"\n  ca403\(\) \{(.*?)\n  \}\n", ca, re.S)
+    ham = ham.group(1) if ham else ""
+    goi = [d.split() for d in ca.splitlines() if d.strip().startswith("ca403 ")]
+    cho = re.search(r"\n    while \[ (.*?)\n    done;", ham, re.S)
+    cho = cho.group(1) if cho else ""
+    lop = re.search(r"final class CapNhat\b.*?\n    #if KIEM\n(.*?)\n    #else\n(.*?)\n    #endif", m, re.S)
+    return (
+        bool(ham) and re.search(r"CA=\$\{CA:-[0-9,]*\b403\b", s) is not None
+        and ["ca403", "DONG", "30"] in goi and ["ca403", "404", "30"] in goi and ["ca403", "TREO", "120"] in goi
+        and re.search(r"\n      DONG\) curl [^\n]*\$FEED_CONG[^\n]*\[ \$\? = 7 \]", ham) is not None
+        and re.search(r"\n      404\) chay_feed", ham) is not None and "rm -rf feed/*" in ham
+        and re.search(r"\n      TREO\) python3 -I treo\.py \$FEED_CONG", ham) is not None and "s.accept()" in ca and "send" not in ca.split("cat > treo.py", 1)[-1].split("\nP\n", 1)[0]
+        and "chay 100" in ham and 'kill -USR2 "$P"' in ham
+        and "sleep 1" in cho and "for d in / /phien-ban" in cho and "127.0.0.1:$CONG$d" in cho and "= 200 ]" in cho and "grep -q '^LOI ' run/kiem-log.txt && break" in cho
+        and '[ -z "$sai" ]' in ham and "LOI sau ${GIAY} s" in ham and "grep -q '^/appcast.xml' feed-log.txt" in ham
+        and lop is not None and "SPUStandardUpdaterController(" in lop.group(2) and "SPUStandardUpdaterController" not in lop.group(1)
+        and re.search(r'func showUpdaterError\([^\n]*ghiKiem\("LOI ', m) is not None
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

@@ -3049,3 +3049,15 @@ scope = ["build-app.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
 receipt_cmd = "python3 tests/bat_bien.py AC-402"
 falsifier = "zip sửa một byte (length đúng) hoặc ký bằng khoá k2 mà app vẫn cài, không có LOI trong 25 s, so khác 100, hoặc codesign --verify của bản cũ hỏng"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-403"
+type = "AC"
+fr = ["FR-252"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… khi lỗi mạng (cổng đóng, 404, server treo): báo một câu lỗi chuẩn của Sparkle, cầu và app vẫn trả lời"
+scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-403"
+falsifier = "cổng đóng hoặc 404 mà không có LOI trong 30 s, server treo mà không có LOI trong 120 s, hoặc trong lúc chờ / hay /phien-ban của cầu không trả 200"
+needs = ["machine"]
