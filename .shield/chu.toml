@@ -79,7 +79,7 @@ tu_khoa = "Argo CD, đăng nhập Argo, danh sách app, Sync"
 man = "Argo"
 duong = ["/argo"]
 mo_ta = "Màn Argo: đăng nhập SSO, danh sách app, Sync."
-tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**"]
+tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**", "tests/argo_*.py", "tests/cum_prod.py"]
 
 [[chu]]
 ten = "jig-svc-secret"
