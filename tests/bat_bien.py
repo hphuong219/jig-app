@@ -107,6 +107,27 @@ def ac400():
     )
 
 
+def ac401():
+    """Check for Updates… cài bản mới, giữ dữ liệu (FR-250, FR-251): tests/e2e_capnhat_mang.sh ca 401 gói bằng phat-hanh.sh --goi kèm url gốc là feed cục bộ, bấm bằng SIGUSR2, gieo CAU_MA_TEP, CAU_TO_CHUC_TEP, CAU_SETUP_TEP, CAU_API_TEP, JIG_KEYCHAIN_SERVICE, so từng tệp đã gieo và mục Keychain thử, không so cả cây ~/.config/fa-cau."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s = f.read_text(encoding="utf8")
+    ca = re.search(r"\nif co_ca 401; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ma = [d for d in s.splitlines() if not d.lstrip().startswith("#")]
+    return (
+        bool(ca) and re.search(r"CA=\$\{CA:-[0-9,]*\b401\b", s) is not None
+        and re.search(r'"\$D/phat-hanh\.sh" --goi "\$X/b200/Jig\.app" \S+ \S+ "http://127\.0\.0\.1:\$FEED_CONG"', ca) is not None
+        and "Jig-2.0.0-github/appcast.xml" in ca and 'kill -USR2 "$P"' in ca and "^CHAY so=200" in ca
+        and all(v in s for v in ("CAU_MA_TEP=", "JIG_KEYCHAIN_SERVICE=")) and all(v + "=$X/" in ca for v in ("CAU_TO_CHUC_TEP", "CAU_SETUP_TEP", "CAU_API_TEP"))
+        and 'for f in "${GIEO[@]}"' in ca and "shasum -a 256 -c" in ca
+        and "security add-generic-password -s $ID" in ca and "security find-generic-password -s $ID -a THU -w" in ca and "exit 3" in ca
+        and "codesign --verify --deep run/Jig.app" in ca and "CFBundleShortVersionString" in ca
+        and not any("fa-cau" in d for d in ma)
+    )
+
+
 def ac406():
     """Cầu mồ côi khác bản (FR-251): chayCau đặt JIG_SO, kiemCau so so với CFBundleVersion, so rỗng chỉ hỏi gỡ cầu trong *.app/Contents/Resources/cau/, gỡ bằng SIGTERM sau khi kiểm devops_cau.py."""
     s = read("app/main.swift")
@@ -127,7 +148,7 @@ def ac406():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

@@ -3025,3 +3025,15 @@ scope = ["cau/core.py", "app/main.swift", "tests/phien_ban.py", "tests/bat_bien.
 receipt_cmd = "python3 tools/bien_lai.py AC-406 tests/phien_ban.py && python3 tests/bat_bien.py AC-406"
 falsifier = "mở bản mới khi cầu bản cũ còn sống mà không hỏi gỡ, sau 15 s /phien-ban vẫn trả so cũ, PID cầu cũ còn sống, hoặc hỏi gỡ cầu chạy từ repo"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-401"
+type = "AC"
+fr = ["FR-250", "FR-251"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… cài bản mới từ feed và tự mở lại, giữ nguyên dữ liệu người dùng (tệp đã gieo trong ~/.config/fa-cau, mục Keychain thử)"
+scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-401"
+falsifier = "sau khi cài qua feed, CFBundleVersion không đổi, app không tự mở lại, hoặc một tệp đã gieo (CAU_MA_TEP, CAU_TO_CHUC_TEP, CAU_SETUP_TEP, CAU_API_TEP) hay mục Keychain thử bị mất hoặc đổi nội dung"
+needs = ["machine"]
