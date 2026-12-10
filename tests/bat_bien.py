@@ -37,13 +37,13 @@ def ad3():
 
 
 def ac37():
-    """Cập nhật chỉ từ tệp do người dùng mở: có chữ ký, Sparkle ghim bản, không tự gọi mạng, khoá riêng không nằm trong repo."""
+    """Cập nhật có chữ ký, Sparkle ghim bản, không tự gọi mạng khi chưa bấm, feed chỉ nằm trong Info.plist (mã không tự đặt), khoá riêng không nằm trong repo."""
     s, b, p = read("app/main.swift"), read("build-app.sh"), read("phat-hanh.sh")
     lock = read("app/capnhat.pub").strip()
     return (
         len(base64.b64decode(lock)) == 32
         and "SUPublicEDKey" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b and "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
-        and "SUFeedURL" not in b and "SUFeedURL" not in s
+        and "SUFeedURL" not in s
         and 'SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27' in b and "shasum -a 256" in b
         and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and "checkForUpdatesInBackground" not in s
         and not (G / "app" / "capnhat-ed25519.key").exists() and "$HOME/.config/jig/capnhat-ed25519.key" in p
@@ -83,7 +83,31 @@ def fr215_goi():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-128": ac128, "FR-215": fr215_goi}
+FEED = "https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml"  # D-90
+
+
+def ac400():
+    """Check for Updates… (FR-250, D-91): feed GitHub viết cứng trong Info.plist, JIG_FEED chỉ ở --kiem, không kiểm nền, fork bỏ feed, menu liền sau Install Update from File…, SIGUSR2 bấm đúng hàm của menu."""
+    s, b = read("app/main.swift"), read("build-app.sh")
+    feed = [d for d in b.splitlines() if "JIG_FEED" in d]
+    fork = [d for d in b.splitlines() if "Delete :CFBundleDocumentTypes" in d]
+    don = re.search(r"func don\(\) \{(.*?)\n    \}", s, re.S)
+    sig = re.search(r"makeSignalSource\(signal: SIGUSR2.*?\n(.*?)\n", s, re.S)
+    return (
+        f"FEED={FEED}\n" in b and "<key>SUFeedURL</key><string>$FEED</string>" in b
+        and "<key>SUAllowsAutomaticUpdates</key><false/>" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b
+        and bool(feed) and all("--kiem" in d for d in feed)
+        and len(fork) == 1 and "Delete :SUFeedURL" in fork[0]
+        and "startingUpdater: false" in s
+        and not any(x in s for x in ("checkForUpdatesInBackground", "automaticallyChecksForUpdates = true", "automaticallyDownloadsUpdates = true"))
+        and bool(don) and "feed = nil" in don.group(1)
+        and '("Install Update from File…", #selector(App.chonCapNhat(_:)), ""), ("Check for Updates…", #selector(App.kiemCapNhat(_:)), "")' in s
+        and "@objc func kiemCapNhat(_ s: Any?) { capNhat.kiemMang() }" in s
+        and bool(sig) and "kiemCapNhat" in sig.group(1)
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

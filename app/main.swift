@@ -167,10 +167,19 @@ final class CapNhat: NSObject, SPUUpdaterDelegate {
         phucVu = nil
         if let t = thu { try? FileManager.default.removeItem(at: t) }
         thu = nil
+        feed = nil  // FR-250: lượt sau không dùng lại cổng server tạm đã đóng
+    }
+
+    // FR-250, D-91: chỉ gọi mạng khi người dùng bấm Check for Updates… feed = nil thì Sparkle đọc feed khai trong Info.plist (D-90), mã không tự đặt feed mạng.
+    func kiemMang() {
+        guard phucVu == nil else { return thongBao("An update is already being installed.") }
+        feed = nil
+        if !daChay { batDau(); daChay = true }
+        updater.checkForUpdates()
     }
 
     func mo(_ tep: URL) {
-        guard phucVu == nil else { return thongBao("An update is already being installed.") }
+        guard phucVu == nil, !(daChay && updater.sessionInProgress) else { return thongBao("An update is already being installed.") }
         let t = FileManager.default.temporaryDirectory.appendingPathComponent("jig-update-" + UUID().uuidString)
         thu = t
         let g = Process()
@@ -1008,7 +1017,7 @@ func baoQuenMa(cau: URL, vi: String, cho: Bool = false, xong: (() -> Void)? = ni
 
 // MARK: het-quen-ma
 
-final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
+final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
     var win: NSWindow!
     var web: WKWebView!
     var cau: Process?
@@ -1074,6 +1083,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
         o.allowedContentTypes = [UTType(filenameExtension: "jigupdate") ?? .data]
         o.message = "Choose a .jigupdate file"
         if o.runModal() == .OK, let u = o.url { capNhat.mo(u) }
+    }
+
+    @objc func kiemCapNhat(_ s: Any?) { capNhat.kiemMang() }
+
+    // Check for Updates… tắt khi đang cài từ tệp hoặc Sparkle đang có lượt khác. Mục khác giữ như cũ.
+    func validateMenuItem(_ m: NSMenuItem) -> Bool {
+        guard m.action == #selector(App.kiemCapNhat(_:)) else { return true }
+        return capNhat.phucVu == nil && !(capNhat.daChay && !capNhat.updater.canCheckForUpdates)
     }
 
     // FR-125: theme cho cả app, cỡ cho cửa sổ chính và mọi cửa sổ phụ. Cỡ lớn thì cửa sổ tối thiểu cũng lớn theo, để trang không hẹp hơn 820 px.
@@ -1556,7 +1573,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
             for (t, s, k) in ds { if t == "-" { c.addItem(.separator()) } else { c.addItem(NSMenuItem(title: t, action: s, keyEquivalent: k)) } }
             return c
         }
-        _ = nhom("Jig", [("About Jig", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Install Update from File…", #selector(App.chonCapNhat(_:)), ""), ("-", nil, ""), ("Hide Jig", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Quit Jig", #selector(NSApplication.terminate(_:)), "q")])
+        _ = nhom("Jig", [("About Jig", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Install Update from File…", #selector(App.chonCapNhat(_:)), ""), ("Check for Updates…", #selector(App.kiemCapNhat(_:)), ""), ("-", nil, ""), ("Hide Jig", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Quit Jig", #selector(NSApplication.terminate(_:)), "q")])
         // Thiếu menu Sửa thì Cmd+C, Cmd+V không tới được WKWebView. Không gán Cmd+F, Cmd+S để phím đi thẳng vào trình soạn thảo.
         _ = nhom("Edit", [("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("-", nil, ""), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         _ = nhom("View", [("Reload Window", #selector(App.taiLaiCuaSo(_:)), "")])
@@ -1592,6 +1609,11 @@ let kiemThoat = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
 // Gọi terminate từ hẹn giờ của run loop, không từ khối của hàng đợi main: terminateLater chờ câu trả lời của cầu qua DispatchQueue.main, đang ở trong khối main thì kẹt.
 kiemThoat.setEventHandler { NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0) }
 kiemThoat.resume()
+// FR-250: SIGUSR2 bấm Check for Updates… (đúng hàm của mục menu), để e2e kích lượt kiểm mạng mà không cần Apple Events. Gọi từ hẹn giờ run loop như SIGUSR1.
+signal(SIGUSR2, SIG_IGN)
+let kiemBam = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+kiemBam.setEventHandler { uy.perform(#selector(App.kiemCapNhat(_:)), with: nil, afterDelay: 0) }
+kiemBam.resume()
 app.setActivationPolicy(KIEM_AN ? .prohibited : .regular)
 #else
 app.setActivationPolicy(.regular)
