@@ -1,11 +1,11 @@
 #!/bin/bash
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400,401,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
-# Ca AC-402, AC-403 thêm vào kịch bản này khi làm các AC đó. Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
+# Chọn ca: CA=400,401,402,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Ca AC-403 thêm vào kịch bản này khi làm AC đó. Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,404,406}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,404,406}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
@@ -25,7 +25,7 @@ don() {
   for t in Jig jig-fork; do rm -rf "$D/build/$t.app"; [ -d "$X/bk/$t.app" ] && mv "$X/bk/$t.app" "$D/build/$t.app"; done
   for b in run run2 b100 b200; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
   security delete-generic-password -s $ID -a THU >/dev/null 2>&1  # mục Keychain thử của ca 401 (dịch vụ riêng, không phải vn.classforme.jig)
-  rm -f "$X/k1"
+  rm -f "$X/k1" "$X/k2"
   defaults delete $ID 2>/dev/null; rm -rf "$HOME/Library/Caches/$ID" "$HOME/Library/WebKit/$ID" "$HOME/Library/HTTPStorages/$ID" "$HOME/Library/Application Support/$ID" 2>/dev/null
   true
 }
@@ -118,6 +118,40 @@ CAU_API_TEP=$X/api.json"
   kiem AC-401 'không còn server tạm hay thư mục jig-update-*' "$([ -z "$(pgrep -f 'http.server.*jig-update|jig-update-')" ] && [ -z "$(ls -d "${TMPDIR:-/tmp/}"jig-update-* 2>/dev/null)" ] && echo 1)"
   dung_jig; dung_feed; THEM_ENV=; rm -f "${GIEO[@]}" sha-truoc.txt
   security delete-generic-password -s $ID -a THU >/dev/null 2>&1; MK=
+fi
+
+if co_ca 402; then
+  # Zip bị sửa hay ký sai thì từ chối (FR-250): SUVerifyUpdateBeforeExtraction bật, Sparkle kiểm chữ ký ed25519 trước khi giải nén. Đi qua feed mạng như ca 401.
+  # SUA: gói b200 ký đúng bằng k1, rồi sửa một byte giữa Jig-2.0.0.zip của thư mục -github và ghi lại length theo cỡ thật (lỗi phải là lỗi chữ ký, không phải lỗi độ dài).
+  # KHAC: gói b200 ký bằng khoá k2 (app mang k1.pub). Mỗi ca: mở b100, SIGUSR2, chờ ^LOI 25 s; app phải còn bản 100, cầu so=100, codesign --verify qua.
+  [ -d b100/Jig.app ] || dung 1.0.0 100; [ -d b200/Jig.app ] || dung 2.0.0 200
+  $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.der | base64 > k2; rm -f k.der
+  sua_byte() { python3 -I -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[len(b)//2]^=0xFF; open(p,"wb").write(b)' "$1"; }
+  ca402() { # tên ca, tệp khoá ký, sửa zip (1/0)
+    local G=ra402-$1/Jig-2.0.0-github; rm -rf "ra402-$1" feed/*; mkdir -p "ra402-$1"
+    "$D/phat-hanh.sh" --goi "$X/b200/Jig.app" "$X/ra402-$1" "$X/$2" "http://127.0.0.1:$FEED_CONG" >/dev/null || { echo "HONG AC-402 $1: phat-hanh.sh --goi lỗi"; exit 3; }
+    if [ "$3" = 1 ]; then
+      cp $G/Jig-2.0.0.zip zip-goc; sua_byte $G/Jig-2.0.0.zip
+      sed -i '' -E "s/length=\"[0-9]*\"/length=\"$(stat -f %z $G/Jig-2.0.0.zip)\"/" $G/appcast.xml
+      kiem AC-402 "$1: zip khác bản ký đúng một byte, length trong appcast bằng cỡ zip" "$([ "$(cmp -l zip-goc $G/Jig-2.0.0.zip | wc -l | tr -d ' ')" = 1 ] && grep -q "length=\"$(stat -f %z $G/Jig-2.0.0.zip)\"" $G/appcast.xml && echo 1)"
+      rm -f zip-goc
+    fi
+    cp $G/appcast.xml $G/Jig-2.0.0.zip feed/ || exit 3
+    chay_feed || { echo "HONG AC-402 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+    rm -rf "$HOME/Library/Caches/$ID"  # bản tải dở của lượt trước không được thay cho lượt tải qua feed
+    chay 100
+    kiem AC-402 "$1: b100 chạy, cầu lên" "$(grep -q '^CHAY so=100' run/kiem-log.txt && [ "$(so_cau)" = 100 ] && echo 1)" "$(tr '\n' ' ' < run/kiem-log.txt)"
+    : > feed-log.txt; P=$(pid_jig); [ -n "$P" ] && kill -USR2 "$P"; cho '^LOI ' 25; L=$(tr '\n' ' ' < run/kiem-log.txt)
+    kiem AC-402 "$1: bấm Check for Updates… (SIGUSR2): báo LOI trong 25 s, không SAN-SANG" "$(grep -q '^LOI ' run/kiem-log.txt && ! grep -q '^SAN-SANG' run/kiem-log.txt && ! grep -q '^CHAY so=200' run/kiem-log.txt && echo 1)" "$L"
+    kiem AC-402 "$1: zip tải qua feed mạng (lỗi là lỗi chữ ký, không phải không tải được)" "$(grep -q '^/appcast.xml' feed-log.txt && grep -q '^/Jig-2.0.0.zip' feed-log.txt && echo 1)" "$(tr '\n' ' ' < feed-log.txt)"
+    sleep 3
+    kiem AC-402 "$1: app vẫn chạy bản 100, cầu so=100" "$([ -n "$(pid_jig)" ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 100 ] && [ "$(so_cau)" = 100 ] && echo 1)" "$(so_cau)"
+    kiem AC-402 "$1: chữ ký bản cũ còn hợp lệ" "$(codesign --verify --deep run/Jig.app 2>/dev/null && echo 1)"
+    dung_jig; dung_feed
+  }
+  ca402 SUA k1 1
+  ca402 KHAC k2 0
+  rm -f k2
 fi
 
 if co_ca 404; then

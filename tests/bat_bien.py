@@ -148,7 +148,30 @@ def ac406():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
+def ac402():
+    """Zip bị sửa hay ký sai thì từ chối (FR-250): build-app.sh giữ SUVerifyUpdateBeforeExtraction true; tests/e2e_capnhat_mang.sh ca 402 có SUA (sửa một byte zip -github, ghi lại length) và KHAC (ký bằng k2), mỗi ca qua feed mạng, SIGUSR2, chờ ^LOI 25 s, so còn 100, codesign --verify."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s, b = f.read_text(encoding="utf8"), read("build-app.sh")
+    ca = re.search(r"\nif co_ca 402; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ham = re.search(r"\n  ca402\(\) \{(.*?)\n  \}\n", ca, re.S)
+    ham = ham.group(1) if ham else ""
+    goi = [d.split() for d in ca.splitlines() if d.strip().startswith("ca402 ")]
+    return (
+        "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
+        and bool(ham) and re.search(r"CA=\$\{CA:-[0-9,]*\b402\b", s) is not None
+        and re.search(r'"\$D/phat-hanh\.sh" --goi "\$X/b200/Jig\.app" \S+ "\$X/\$2" "http://127\.0\.0\.1:\$FEED_CONG"', ham) is not None
+        and "Jig-2.0.0-github" in ham and "sua_byte $G/Jig-2.0.0.zip" in ham and "length=" in ham and "stat -f %z $G/Jig-2.0.0.zip" in ham
+        and "cp $G/appcast.xml $G/Jig-2.0.0.zip feed/" in ham and "chay_feed" in ham and "chay 100" in ham
+        and 'kill -USR2 "$P"' in ham and "cho '^LOI ' 25" in ham and "grep -q '^/Jig-2.0.0.zip' feed-log.txt" in ham
+        and '= 100 ]' in ham and "codesign --verify --deep run/Jig.app" in ham
+        and "> k2" in ca and ["ca402", "SUA", "k1", "1"] in goi and ["ca402", "KHAC", "k2", "0"] in goi
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

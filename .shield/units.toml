@@ -3037,3 +3037,15 @@ scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh", "tests/e2e_capnhat_ma
 receipt_cmd = "python3 tests/bat_bien.py AC-401"
 falsifier = "sau khi cài qua feed, CFBundleVersion không đổi, app không tự mở lại, hoặc một tệp đã gieo (CAU_MA_TEP, CAU_TO_CHUC_TEP, CAU_SETUP_TEP, CAU_API_TEP) hay mục Keychain thử bị mất hoặc đổi nội dung"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-402"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… từ chối zip bị sửa hoặc ký bằng khoá khác: báo lỗi, app giữ bản cũ còn chạy được"
+scope = ["build-app.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-402"
+falsifier = "zip sửa một byte (length đúng) hoặc ký bằng khoá k2 mà app vẫn cài, không có LOI trong 25 s, so khác 100, hoặc codesign --verify của bản cũ hỏng"
+needs = ["machine"]
