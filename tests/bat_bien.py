@@ -107,7 +107,27 @@ def ac400():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-128": ac128, "FR-215": fr215_goi}
+def ac406():
+    """Cầu mồ côi khác bản (FR-251): chayCau đặt JIG_SO, kiemCau so so với CFBundleVersion, so rỗng chỉ hỏi gỡ cầu trong *.app/Contents/Resources/cau/, gỡ bằng SIGTERM sau khi kiểm devops_cau.py."""
+    s = read("app/main.swift")
+    ham = lambda ten: next((m.group(0) for m in [re.search(r"\n    func " + ten + r"\(.*?\n    \}\n", s, re.S)] if m), "")
+    chay, kiem, hoi, go = ham("chayCau"), ham("kiemCau"), ham("hoiGoCauCu"), ham("goCauCu")
+    tim = re.search(r"\nfunc cauNgheCong\(.*?\n\}\n", s, re.S)
+    tim = tim.group(0) if tim else ""
+    sig = go.find("kill(c.pid, SIGTERM)")
+    return (
+        'let SO_APP = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""' in s
+        and 'env["JIG_SO"] = SO_APP' in chay
+        and '["so"]' in kiem and "so != SO_APP" in kiem and "self.hoiGoCauCu(so)" in kiem
+        and ".app/Contents/Resources/cau/devops_cau.py" in kiem and "!so.isEmpty ||" in kiem and "baoQuenMa(" in kiem
+        and '"/usr/sbin/lsof"' in tim and '"-sTCP:LISTEN"' in tim and '"/bin/ps"' in tim and 'lenh.contains("devops_cau.py")' in tim
+        and 'ghiKiem("HOI-GO-CAU so=\\(so)")' in hoi and "goCauCu()" in hoi and "launchctl" not in hoi + go
+        and sig > 0 and 'c.lenh.contains("devops_cau.py")' in go[:sig] and "cauNgheCong()" in go[:sig]
+        and "choNhaCong(Date().addingTimeInterval(5))" in go
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

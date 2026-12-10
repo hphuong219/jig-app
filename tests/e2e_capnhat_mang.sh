@@ -1,25 +1,26 @@
 #!/bin/bash
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400,404 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
-# Ca AC-401..AC-403, AC-406 thêm vào kịch bản này khi làm các AC đó.
+# Chọn ca: CA=400,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Ca AC-401..AC-403 thêm vào kịch bản này khi làm các AC đó. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,404}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,404,406}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
 co_ca() { [[ ",$CA," == *",$1,"* ]]; }
 dung_jig() { pkill -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; true; }
+dung_run2() { pkill -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; true; }
 dung_feed() { [ -n "${FEED_PID:-}" ] && kill "$FEED_PID" 2>/dev/null; FEED_PID=; true; }
 rm -rf "$X"; mkdir -p "$X/feed" "$X/tool" "$X/dk" "$X/bk"; cd "$X"
 
 # Giữ bản đang có trong build/ của thư mục dựng (có thể là jig-fork đang dùng để nghiệm thu), trả lại khi thoát.
 for t in Jig jig-fork; do [ -d "$D/build/$t.app" ] && mv "$D/build/$t.app" "$X/bk/$t.app"; done
 don() {
-  dung_jig; dung_feed
+  dung_jig; dung_run2; dung_feed
   for t in Jig jig-fork; do rm -rf "$D/build/$t.app"; [ -d "$X/bk/$t.app" ] && mv "$X/bk/$t.app" "$D/build/$t.app"; done
-  for b in run b100; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
+  for b in run run2 b100 b200; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
   defaults delete $ID 2>/dev/null; rm -rf "$HOME/Library/Caches/$ID" "$HOME/Library/WebKit/$ID" "$HOME/Library/HTTPStorages/$ID" "$HOME/Library/Application Support/$ID" 2>/dev/null
   true
 }
@@ -86,6 +87,26 @@ if co_ca 404; then
   kiem AC-404 'length đúng cỡ zip' "$([ "$(thuoc length $GH/appcast.xml)" = "$(stat -f %z $GH/Jig-9.9.9.zip)" ] && echo 1)"
   kiem AC-404 'sign_update --verify qua với khoá thử' "$("$SIGN" --verify -f k1 $GH/Jig-9.9.9.zip "$(thuoc 'sparkle:edSignature' $GH/appcast.xml)" >/dev/null 2>&1 && echo 1)"
   kiem AC-404 'appcast -github là XML hợp lệ, có ghi chú' "$(python3 -I -c 'import sys,xml.etree.ElementTree as E; i=E.parse(sys.argv[1]).find("channel/item"); sys.exit(0 if "]]&gt;" in (i.findtext("description") or "") else 1)' $GH/appcast.xml && echo 1)"
+fi
+
+if co_ca 406; then
+  # Cầu mồ côi khác bản (FR-251): giết -9 app b100 (không qua applicationWillTerminate), cầu của nó còn giữ cổng; mở b200 cùng cổng.
+  # b200 chạy từ run2/: dung_jig khớp mọi tiến trình dưới run/, kể cả cầu b100 đang cần giữ sống.
+  so_cau() { curl -s -m 2 127.0.0.1:$CONG/phien-ban | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("so",""))' 2>/dev/null; }
+  pid_cau() { lsof -nP -iTCP:$CONG -sTCP:LISTEN -t 2>/dev/null | head -1; }
+  [ -d b100/Jig.app ] || dung 1.0.0 100; dung 2.0.0 200
+  chay 100
+  kiem AC-406 'cầu của b100 báo so=100 (JIG_SO từ app)' "$([ "$(so_cau)" = 100 ] && echo 1)" "$(so_cau)"
+  C1=$(pid_cau); P=$(pid_jig); [ -n "$P" ] && kill -9 "$P"; sleep 2
+  kiem AC-406 'giết -9 app b100: cầu b100 còn sống, giữ cổng' "$([ -n "$C1" ] && kill -0 "$C1" 2>/dev/null && [ "$(so_cau)" = 100 ] && echo 1)" "pid=$C1"
+  dung_run2; rm -rf run2; mkdir run2; ditto b200/Jig.app run2/Jig.app; cp run/kiem-env.txt run2/; : > run2/kiem-log.txt
+  open -g -n "$X/run2/Jig.app"
+  for i in $(seq 1 30); do sleep 1; grep -q '^HOI-GO-CAU' run2/kiem-log.txt && break; done
+  kiem AC-406 'mở b200: hỏi gỡ cầu cũ (HOI-GO-CAU so=100)' "$(grep -qx 'HOI-GO-CAU so=100' run2/kiem-log.txt && echo 1)" "$(tr '\n' ' ' < run2/kiem-log.txt)"
+  for i in $(seq 1 15); do sleep 1; [ "$(so_cau)" = 200 ] && break; done
+  kiem AC-406 'sau 15 s /phien-ban trả so=200' "$([ "$(so_cau)" = 200 ] && echo 1)" "$(so_cau)"
+  kiem AC-406 'PID cầu b100 đã thoát' "$([ -n "$C1" ] && ! kill -0 "$C1" 2>/dev/null && echo 1)" "pid=$C1"
+  dung_run2; dung_jig
 fi
 
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong

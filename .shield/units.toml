@@ -3013,3 +3013,15 @@ scope = ["phat-hanh.sh", "tests/capnhat_appcast.py", "tests/e2e_capnhat_mang.sh"
 receipt_cmd = "python3 tools/bien_lai.py AC-404 tests/capnhat_appcast.py"
 falsifier = "appcast GitHub có URL tương đối hay sai tag, hai appcast khác chữ ký, sparkle:version khác CFBundleVersion trong zip, hoặc ghi chú có ký tự đặc biệt làm vỡ XML"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-406"
+type = "AC"
+fr = ["FR-251"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Cầu cũ mồ côi khác bản: /phien-ban báo so (JIG_SO); app mới thấy so khác CFBundleVersion thì hỏi gỡ rồi SIGTERM đúng tiến trình devops_cau.py; cầu chạy từ repo (so rỗng) không hỏi"
+scope = ["cau/core.py", "app/main.swift", "tests/phien_ban.py", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "Makefile", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-406 tests/phien_ban.py && python3 tests/bat_bien.py AC-406"
+falsifier = "mở bản mới khi cầu bản cũ còn sống mà không hỏi gỡ, sau 15 s /phien-ban vẫn trả so cũ, PID cầu cũ còn sống, hoặc hỏi gỡ cầu chạy từ repo"
+needs = ["machine"]

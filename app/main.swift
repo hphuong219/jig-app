@@ -34,6 +34,9 @@ let CONG = ProcessInfo.processInfo.environment["CAU_PORT"] ?? "8301"
 let GOC = URL(string: "http://127.0.0.1:\(CONG)/")!
 let DICH_VU_CU = "fa.cau-jenkins"
 
+// FR-251, AC-406: số bản của app này; app đưa cho cầu qua JIG_SO, cầu trả lại ở /phien-ban.
+let SO_APP = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+
 func hoi(_ duong: String, _ xong: @escaping (Int, Data?) -> Void) {
     var r = URLRequest(url: GOC.appendingPathComponent(duong), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)
     r.httpMethod = "GET"
@@ -61,6 +64,17 @@ func hoiLenh(_ lenh: [String], han: Double = 3) -> String? {
     while p.isRunning && Date() < het { usleep(50_000) }
     if p.isRunning { kill(p.processIdentifier, SIGKILL); p.waitUntilExit(); return nil }
     return String(decoding: ra.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+}
+
+// FR-251, AC-406: tiến trình cầu đang nghe cổng (lsof, ps có sẵn trên macOS). Chỉ nhận tiến trình có devops_cau.py trong dòng lệnh.
+func cauNgheCong() -> (pid: pid_t, lenh: String)? {
+    guard let ra = hoiLenh(["/usr/sbin/lsof", "-nP", "-iTCP:\(CONG)", "-sTCP:LISTEN", "-t"]) else { return nil }
+    for d in ra.split(separator: "\n") {
+        guard let pid = pid_t(d.trimmingCharacters(in: .whitespaces)), pid > 1, let l = hoiLenh(["/bin/ps", "-o", "args=", "-p", String(pid)]) else { continue }
+        let lenh = l.trimmingCharacters(in: .whitespacesAndNewlines)
+        if lenh.contains("devops_cau.py") { return (pid, lenh) }
+    }
+    return nil
 }
 
 func timPython() -> String? {
@@ -1348,7 +1362,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
     func kiemCau() {
         hoi("phien-ban") { ma, d in
             // Cầu cũ còn sống (app trước văng hay bị buộc thoát): mã nhớ của lần mở trước không được dùng tiếp (FR-88).
-            if ma == 200, let d = d, String(decoding: d, as: UTF8.self).contains("cfm-devops") { return baoQuenMa(cau: GOC, vi: "mo-app") { self.moTrang() } }
+            if ma == 200, let d = d, String(decoding: d, as: UTF8.self).contains("cfm-devops") {
+                // FR-251, AC-406: cầu của bản khác (app cũ văng, cầu mồ côi) thì hỏi gỡ. so rỗng: cầu của bản ≤ 2.1.2 hay cầu chạy từ repo;
+                // chỉ hỏi khi tiến trình nằm trong *.app/Contents/Resources/cau/, cầu chạy từ repo (e2e AC-184) vẫn nối vào như cũ.
+                let so = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["so"] as? String ?? ""
+                if so != SO_APP, !so.isEmpty || cauNgheCong()?.lenh.contains(".app/Contents/Resources/cau/devops_cau.py") == true { return self.hoiGoCauCu(so) }
+                return baoQuenMa(cau: GOC, vi: "mo-app") { self.moTrang() }
+            }
             if ma != 0 { return self.hoiGoCu() }
             self.chayCau()
         }
@@ -1370,6 +1390,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.chayCau() }
     }
 
+    // FR-251, AC-406: cầu mồ côi không phải LaunchAgent nên không gỡ bằng launchctl. SIGTERM đúng tiến trình devops_cau.py đang nghe cổng:
+    // cầu tự dọn SSH và quên mã (cau/main.py stop_bridge). Chờ cổng nhả tối đa 5 s rồi chạy cầu của bản này.
+    func hoiGoCauCu(_ so: String) {
+        #if KIEM
+        if KIEM_AN { ghiKiem("HOI-GO-CAU so=\(so)"); return goCauCu() }  // khuôn thongBao: bản thử ẩn tự chọn Remove
+        #endif
+        let a = NSAlert()
+        a.messageText = "An older Jig bridge is still running on port \(CONG)"
+        a.informativeText = "It was started by another Jig build\(so.isEmpty ? "" : " (\(so))"). Remove it to continue. Open terminals will disconnect. tmux sessions stay, click a host to reconnect. Unsaved edits in the old page will be lost."
+        a.addButton(withTitle: "Remove and continue")
+        a.addButton(withTitle: "Quit")
+        guard a.runModal() == .alertFirstButtonReturn else { return NSApp.terminate(nil) }
+        goCauCu()
+    }
+
+    // Kiểm lại ngay trước khi gửi: tiến trình nghe cổng lúc này phải là devops_cau.py, không bắn nhầm tiến trình khác.
+    func goCauCu() {
+        if let c = cauNgheCong(), c.lenh.contains("devops_cau.py") { kill(c.pid, SIGTERM) }
+        choNhaCong(Date().addingTimeInterval(5))
+    }
+
+    func choNhaCong(_ han: Date) {
+        hoi("phien-ban") { ma, _ in
+            if ma == 0 { return self.chayCau() }
+            if Date() > han { return self.baoLoi("The older Jig bridge on port \(CONG) did not stop. Quit devops_cau.py in Activity Monitor, then open Jig again.") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.choNhaCong(han) }
+        }
+    }
+
     func chayCau() {
         let tn = Bundle.main.resourceURL!
         guard let py = python() else { return NSApp.terminate(nil) }
@@ -1378,6 +1427,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         p.arguments = [tn.appendingPathComponent("cau/devops_cau.py").path]
         var env = ProcessInfo.processInfo.environment
         env["PYTHONDONTWRITEBYTECODE"] = "1"  // không ghi __pycache__ vào bundle, sẽ phá chữ ký
+        env["JIG_SO"] = SO_APP  // FR-251, AC-406: cầu báo lại số này ở /phien-ban, bản sau nhận ra cầu mồ côi khác bản
         p.environment = env
         p.standardOutput = FileHandle.nullDevice
         let log = env["CAU_LOI_TEP"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/fa-devops-console.err")
