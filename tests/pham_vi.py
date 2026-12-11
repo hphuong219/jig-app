@@ -176,7 +176,7 @@ import ast  # noqa: E402
 BANG = (G / "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md").read_text(encoding="utf-8")
 TEP = [*sorted(G.glob("cau/*.py")), *sorted(x for x in G.glob("man/*/cau/*.py") if x.parts[-3] != "ssh"), *sorted(G.glob("nguon/*/*.py")),  # FR-215: như 1.22, màn SSH (cau/ssh/) ngoài bảng này
        *(G / x for x in ("cai_dat.py", "do_may.py", "to_chuc.py", "argo_sso.py", "keychain.py", "jenkins_cfm.py", "doi_chieu_env.py", "jig_check.py"))]
-MO = ("Thread", "ThreadPoolExecutor", "Popen", "Timer", "spawn")
+MO = ("Thread", "ThreadPoolExecutor", "Popen", "Timer", "spawn", "child_run")  # AC-474: runner.child_run mở tiến trình con
 KHO = ("Lock", "RLock", "local", "ThreadPoolExecutor", "PerProject", "Plans", "JobLock", "ContextVar", "deque", "defaultdict")
 
 
@@ -200,6 +200,9 @@ def quet(p: Path) -> tuple[set, set, list]:
                     if h:
                         mo.add(f"{ten}.{h}()")
                     if (p.parent.name == "cau" or p.parent.parent.name == "nguon") and f.startswith("subprocess.") and "sys.executable" in ast.unparse(c) and "child_env" not in ast.unparse(next((k.value for k in c.keywords if k.arg == "env"), ast.Constant(0))):
+                        thieu.append(f"{ten}:{c.lineno}")
+                    # AC-474: child_run không env là child_env mặc định; có env= thì phải dựng từ child_env
+                    if f.split(".")[-1] == "child_run" and "sys.executable" in ast.unparse(c) and any(k.arg == "env" and "child_env" not in ast.unparse(k.value) for k in c.keywords):
                         thieu.append(f"{ten}:{c.lineno}")
             di(c, h)
     di(cay, "")
@@ -450,7 +453,8 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod") for x in routes.MAC_POST))
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
+      "/tac-vu/huy") for x in routes.MAC_POST))
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
