@@ -94,6 +94,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `owner._drops`, `owner.plan_stores`, `owner._jobs` | cả Mac | danh sách hàm bỏ phần của một Project, kho kế hoạch (đặt lại mã thì bỏ hết), khoá job; chỉ thêm lúc nạp module | after_project_switch chỉ của một Project |
 | `runner.memory`, `runner.read_ok` | Project | khoá `mã|…`; bỏ theo Project | bộ đệm hai Project |
 | `argo` khoá `argo-tv` (`runner.memory`, AC-511) | Project | ánh xạ app → (repo, env), mỗi mục sống 10 phút; không bị `delete_buffer` của việc ghi xoá; `drop_memory` bỏ khi Project đổi | `man/argo/tests/argo_cau_midnight.py` |
+| `argo.tim()` khoá `argo-tim:<cụm>` (`runner.memo`, 20 s) | Project | danh sách gọn của cụm (tên, sync, health, revision, ảnh rút gọn, cua_du_an/goi_y/vao_bang theo tag và repo của Project), không token; chỉ `tim()` đọc, `find_app`/`read_target` không đọc; `owner.on_change` bỏ khi Project đổi repo | `man/argo/tests/argo_tim.py` (AC-550) |
 | `argo` khoá `argo-logdich:<app>` (`runner.memo`, AC-512) | Project | `{pod: (luc, ns, containers)}` 60 s mỗi pod, không token; `argo_xoa.work` bỏ đệm của app | `tests/argo_log.py` |
 | `runner._flights`, `runner._flights_lock` | Project | lượt đọc đang chạy theo (khoá `mã|…`, phiên bản Project) (FR-226, AC-348): request trùng khoá chờ lượt đó; Project đổi repo thì phiên bản mới không gộp vào lượt cũ; mỗi request tự kiểm Project rồi ghi đệm | `tests/memo_gop.py` |
 | `runner._refreshing` | Project | khoá `mã|…` đang làm mới nền (AC-349): một khoá một luồng nền; xong hay lỗi thì gỡ | `tests/memo_gop.py` |

@@ -50,7 +50,7 @@ kb "chay KB.loc()"; kb "chay KB.chiTiet()"; kb "chup $C/ag-chi-tiet.png"
 kb "chay KB.links()"
 kb "chay KB.why()"; kb "chay KB.log()"; kb "ngu 2500"; kb "chay KB.logTruoc()"
 kb "chay KB.xoaPod()"; kb "chup $C/ag-xoa-pod.png"
-kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "chay KB.tv511moc()"; kb "ngu 21000"; kb "chay KB.tv511()"; kb "ngu 11000"; kb "chay KB.log512()"; kb "co log-dai-sit-pay-ledger"; kb "chay KB.log515()"; kb "chup $C/ag-log-dai.png"; kb "het"
+kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "chay KB.tv511moc()"; kb "ngu 21000"; kb "chay KB.tv511()"; kb "ngu 11000"; kb "chay KB.log512()"; kb "co log-dai-sit-pay-ledger"; kb "chay KB.log515()"; kb "chup $C/ag-log-dai.png"; kb "chay KB.tim550()"; kb "het"
 "$W/wk" "$URL" "$D" "$D/tests/e2e_argo_midnight_wk.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
 grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RAF"; [ $m = 0 ] || { noi "HONG E2E bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
 # AC-291: mỗi luồng Live mở tới Argo đều đóng (đóng drawer, đổi sang Previous run → cầu giết tiến trình con, kết nối tới Argo đứt)
@@ -120,6 +120,24 @@ grep -q '^ok$' "$W/log512.txt" && noi "ok   AC-512 Pod logs từ menu ⋯ (Why? 
 # SM-JA6: app hai pod không lúc nào 0 pod Ready khi Delete pod, Restart one by one, Reload secrets (dòng thời gian của Argo giả)
 MIN=$(awk 'NR > 1 { if (m == "" || $2 < m) m = $2 } END { print (m == "" ? "-" : m) }' "$W/pods.log" 2>/dev/null); NP=$(wc -l < "$W/pods.log" 2>/dev/null | tr -d ' ')
 [ "${NP:-0}" -ge 9 ] && [ "$MIN" != - ] && [ "$MIN" -ge 1 ] && noi "ok   SM-JA6 app hai pod: ít nhất $MIN pod Ready suốt các việc xoá pod ($NP lần đổi)" || noi "HONG SM-JA6 app hai pod có lúc $MIN pod Ready ($NP dòng)"
+# FR-290 (AC-550): sau WK (trang không còn đọc gì), qua cầu thật: «sto» với moi=1 (bỏ đệm) rồi «stoc», «stock», «kho», «ledger» và UAT «stock» trong 20 s
+# cùng cụm NON-PROD, cùng Project → Argo giả nhận đúng 1 GET /api/v1/applications; «ab» không gọi; không POST, không dòng Activity mới (Q1-5)
+"$PY" - "$URL" "$W/argo.jsonl" "$W/t/tt.jsonl" > "$W/tim550.txt" <<'P'
+import json, os, sys, urllib.parse, urllib.request
+U, AJ, TT = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3]
+H = {"X-Jig-Project": "pay", "Origin": U}
+get = lambda env, q, moi="": json.load(urllib.request.urlopen(urllib.request.Request(U + "/argo/tim?env=%s&q=%s%s" % (env, urllib.parse.quote(q), moi), headers=H), timeout=90))
+ds = lambda: [json.loads(l) for l in open(AJ)]
+dem = lambda: sum(1 for d in ds() if d["m"] == "GET" and d["p"] == "/api/v1/applications")
+tt = lambda: sum(1 for _ in open(TT)) if os.path.exists(TT) else 0
+n0, g0, t0 = dem(), sum(1 for d in ds() if d["m"] != "GET"), tt()
+k = [get("SIT", "ab"), get("SIT", "sto", "&moi=1")] + [get("SIT", q) for q in ("stoc", "stock", "kho", "ledger")] + [get("UAT", "stock")]
+n1 = dem()
+ok = k[0].get("ngan") and n1 == n0 + 1 and [a["ten"] for a in k[3].get("apps") or []] == ["sit-kho-stock-svc"] and sum(1 for d in ds() if d["m"] != "GET") == g0 and tt() == t0
+print(("ok   " if ok else "HONG ") + "AC-550 /argo/tim: 7 lần tìm (SIT, UAT) trong 20 s cùng cụm, Project: %d GET /api/v1/applications (cần 1), «ab» không gọi, không ghi, không Activity" % (n1 - n0)
+      + ("" if ok else " " + json.dumps([x.get("loi") or [a["ten"] for a in x.get("apps") or []] for x in k])[:400]))
+P
+cat "$W/tim550.txt" | tee -a "$RAF"; grep -q '^ok   AC-550' "$W/tim550.txt" || grep -q '^HONG AC-550' "$W/tim550.txt" || noi "HONG AC-550 khối đếm /argo/tim không chạy được"
 # FR-237 (AC-381, PRD §5 T2, T6): PREPROD «uses PROD» qua cầu thật + argo_token.py thật: kế hoạch Sync go PROD, gõ PREPROD bị lõi từ chối (can_go_env PROD,
 # không POST tới Argo), gõ PROD thì Argo giả nhận POST …/preprod-pay-order-svc/sync; Hard refresh chạy không hộp; Activity argo-sync mang nguon argo.
 # Làm SAU kịch bản WK (thêm PREPROD vào Project và PREPROD uses PROD lúc này để không đổi thanh env của các khối trên).

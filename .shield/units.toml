@@ -3783,3 +3783,29 @@ receipt_cmd = "python3 tools/bien_lai.py AC-558 man/git/tests/mr_ngoai_nhom.py"
 falsifier = "Project g/pay có repo g/other/y có MR mở mà Open của màn Git không có, hay MR merged trong 30 ngày của y không có ở Merged thì sai; projects/<repo trong nhóm>/merge_requests bị gọi hay MR hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; nguồn y 403 mà mất MR của nhóm hay thiếu loi_repo[y] thì sai; mr-mot/mr-xem MR của y trả 404, hay MR của project ngoài Project trả hàng thì sai; Project chưa có nhóm đổi lời gọi hay khong_link thì sai"
 after = ["AC-557"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-550"
+type = "AC"
+fr = ["FR-290"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Cầu GET /argo/tim?env=&q=: lệnh con app-tim (một GET applications đọc đủ, app <env>- của cụm, ảnh rút gọn), đệm argo-tim:<cụm> 20 s, lọc q ở cầu theo tên bỏ tiền tố env và đoạn cuối ảnh, q 3..64 [a-z0-9._-], trần 50 + con, bỏ app có trong bảng Project; chỉ đọc, không Activity"
+scope = ["argo_token.py", "man/argo/cau/argo.py", "man/argo/cau/__init__.py", "man/argo/tests/argo_tim.py", "man/argo/tests/TESTS", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-550 man/argo/tests/argo_tim.py"
+falsifier = "Gõ tên app thuộc repo ngoài Project mà không ra dòng; q là đoạn cuối ảnh mà không ra; q là tag, host registry, nhóm ảnh hay «sit» trên SIT mà ra dòng; app tiền tố env khác ra dòng; q dưới 3 ký tự hay có %/; hay hơn 64 ký tự mà gọi Argo; trả quá 50; hai q khác nhau trong 20 s cùng cụm cùng Project mà GET /api/v1/applications lần hai; app đã trong bảng Project ra lại; Activity có dòng mới"
+needs = ["machine"]
+after = ["AC-381", "AC-413"]
+
+[[unit]]
+id = "AC-553"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "JIG.addRepo: hộp dùng chung trên JIG.modal — tên repo, Project đích trong workspace, Find qua /du-an/tim có tiến độ và Cancel, chọn khi trùng tên, Add qua /du-an/cap-nhat; xong toast, nạp lại khung khác không bận, trả {ok|huy|loi} cho màn gọi; không mã, không Touch ID"
+scope = ["ui/jig.js", "ui/ui.css", "ui/README.md", "tests/them_repo.test.cjs", "tests/e2e_them_repo_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-553 tests/them_repo.test.cjs"
+falsifier = "Add gửi repos khác repo đã chọn (cộng dòng trong) hay header X-Jig-Project khác Project đích; danh sách Project đích có Project ngoài workspace cửa sổ; Add bấm được khi dòng không có job Jenkins, đã trong Project hay Find chưa xong; đóng hộp, Esc hay Cancel lúc Find mà không gửi /du-an/tim/huy; Add xong mà khung gọi hay khung đang bận bị nạp lại, hoặc khung khác không bận không được nạp lại; cầu từ chối (FR-134) mà hộp không hiện câu của cầu; sau Add Project mất repo cũ"
+after = ["AC-554"]
+needs = ["machine"]

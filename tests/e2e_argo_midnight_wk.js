@@ -459,4 +459,23 @@
     await dongDrawer();
     await ngu(500);
   });
+
+  // ── FR-290 (AC-550): cầu GET /argo/tim gọi từ trang (JIG.get của iframe, đúng Project pay, như khối «Other apps» của AC-551 sẽ gọi). Gõ s, st, sto, stoc, stock:
+  // hai chữ đầu dưới 3 ký tự trả rỗng (ngan); stock ra sit-kho-stock-svc (repo ngoài Project) với ảnh rút gọn, không ra uat-kho-stock-svc, không ra app của bảng;
+  // q là đoạn cuối ảnh (proxyv2) ra theo ảnh; tag ảnh (v2.1) và host registry không ra. Số GET /api/v1/applications: khối .sh đếm qua cầu (sau WK) ──
+  KB.tim550 = buoc('AC-550', async () => {
+    const J = Wn().JIG, kq5 = [];
+    for (const x of ['s', 'st', 'sto', 'stoc', 'stock']) kq5.push(await J.get('/argo/tim?env=SIT&q=' + encodeURIComponent(x)));
+    const ten5 = (k) => (k.apps || []).map((a) => a.ten);
+    kiem('AC-550', '«s», «st» (dưới 3 ký tự): apps rỗng, ngan', kq5[0].ngan && kq5[1].ngan && !kq5[0].apps.length && !kq5[1].apps.length, kq5.slice(0, 2));
+    const s = (kq5[4].apps || []).find((a) => a.ten === 'sit-kho-stock-svc') || {};
+    kiem('AC-550', '«sto», «stoc», «stock»: ra sit-kho-stock-svc (repo ngoài Project), khop ten, ảnh cfm/kho/stock-svc và istio/proxyv2 (không host, tag, digest)',
+      [2, 3, 4].every((i) => ten5(kq5[i]).join() === 'sit-kho-stock-svc') && s.khop === 'ten' && JSON.stringify(s.anh) === '["cfm/kho/stock-svc","istio/proxyv2"]' && s.sync && s.health,
+      kq5.slice(2).map(ten5).concat([s]));
+    const anh = await J.get('/argo/tim?env=SIT&q=proxyv2'), tag = await J.get('/argo/tim?env=SIT&q=v2.1'), host = await J.get('/argo/tim?env=SIT&q=registry.example');
+    const bang = await J.get('/argo/tim?env=SIT&q=order-svc'), uat = await J.get('/argo/tim?env=UAT&q=stock');
+    kiem('AC-550', 'đoạn cuối ảnh (proxyv2) ra theo ảnh; tag ảnh, host registry không ra; app của bảng (sit-pay-order-svc) không ra; UAT chỉ ra uat-kho-stock-svc',
+      ten5(anh).includes('sit-kho-stock-svc') && anh.apps.every((a) => a.khop === 'anh') && !ten5(anh).some((t) => /^sit-pay-/.test(t))
+      && !ten5(tag).length && !ten5(host).length && !ten5(bang).length && ten5(uat).join() === 'uat-kho-stock-svc', [ten5(anh), ten5(tag), ten5(host), ten5(bang), ten5(uat)]);
+  });
 })();

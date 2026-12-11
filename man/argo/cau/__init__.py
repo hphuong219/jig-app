@@ -26,6 +26,7 @@ ROUTES = {
     ("GET", "/argo/xoa/tien-do"): lambda h, q: h._json(argo_xoa.progress(q1(q, "id"))),  # FR-166: tiến độ của một việc xoá
     ("GET", "/argo/trang-thai"): lambda h, q: h._json(login.argo_view()),
     ("GET", "/argo/bang"): lambda h, q: h._json(argo.table(q1(q, "env"), "moi" in q, q1(q, "repo"))),  # FR-192: bảng một env kèm pod, ReplicaSet, Secret (resource-tree), token theo cụm; repo=: một dòng (FR-193)
+    ("GET", "/argo/tim"): lambda h, q: h._json(argo.tim(q1(q, "env"), q1(q, "q"), "moi" in q)),  # AC-550 (FR-290): tìm app của cụm theo chữ, chỉ đọc, không Activity
     ("GET", "/argo/links"): lambda h, q: h._json(argo.links(q1(q, "app"))),  # FR-196: Service nội bộ và HTTPRoute (managed-resources)
     ("GET", "/argo/quyen"): lambda h, q: h._json(argo.quyen(q1(q, "env"), "moi" in q)),  # AC-380 (C-PROD-2): can-i sync, delete từng app của env cụm prod
     ("GET", "/argo/log/c"): lambda h, q: h._json(argo_log.containers(q1(q, "app"), q1(q, "pod"))),  # AC-512: container của pod, không Why?
@@ -44,7 +45,7 @@ ROUTES = {
 }
 SCOPE = {
     ("GET", "/argo"): "page", ("GET", "/argo/trang-thai"): "mac_get",
-    **{("GET", p): "project_get" for p in ("/argo/app", "/argo/sync", "/argo/commit", "/argo/ban", "/argo/vi-sao", "/argo/log", "/argo/xoa/tien-do", "/argo/bang", "/argo/links", "/argo/log/song", "/argo/quyen", "/argo/log/c")},
+    **{("GET", p): "project_get" for p in ("/argo/app", "/argo/sync", "/argo/commit", "/argo/ban", "/argo/vi-sao", "/argo/log", "/argo/xoa/tien-do", "/argo/bang", "/argo/links", "/argo/log/song", "/argo/quyen", "/argo/log/c", "/argo/tim")},
     **{("POST", p): "project_post" for p in ("/argo/sync/mo", "/argo/sync", "/argo/lam-moi", "/argo/log/tai", "/argo/log/finder", "/argo/hoi", "/argo/xoa/mo", "/argo/xoa")},
     **{("POST", p): "mac_post" for p in ("/argo/dang-nhap", "/argo/huy", "/argo/app")},
 }

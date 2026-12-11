@@ -552,6 +552,65 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
     return {**k, **src}
 
 
+# AC-550 (FR-290): tìm app của cụm ứng với env theo chữ, kể cả app thuộc repo ngoài Project. Một tiến trình con app-tim đọc danh sách gọn của cả cụm
+# (một GET /api/v1/applications), đệm 20 giây theo Project và cụm (runner.memo «argo-tim:<cụm>», pham-vi.md); chữ tìm lọc ở cầu, không đi vào argv,
+# không làm khoá đệm (runner.memory không dọn khoá hết hạn). Chỉ đọc, không Activity (Q1-5), không ghi argo-tv (AC-511): app tìm thấy không thành app của bảng.
+TIM_TTL = 20
+TIM_MAX = 50
+TIM_Q = re.compile(r"[a-z0-9._-]{3,64}")
+
+
+def _seen(rows: list, env: str) -> None:
+    """Móc cho AC-552 (argo-ngoai: app vừa trả cho trang được đọc Why?/log). AC-550 chưa ghi gì."""
+
+
+def tim(env: str, q: str, new: bool = False) -> dict:
+    """GET /argo/tim?env=&q=: app có tên mở đầu «<env>-» khớp q (tên bỏ tiền tố env, hay đoạn cuối một đường ảnh), bỏ app đã có trong bảng của Project.
+    q chữ thường 3..64 ký tự [a-z0-9._-], sai thì không gọi Argo (ngan). Xếp: khớp đầu tên, khớp tên, khớp ảnh, rồi theo tên; trần TIM_MAX (con)."""
+    e = str(env or "").strip().upper()
+    if e not in [str(x).upper() for x in envs()]:
+        return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+    q = str(q or "").strip().lower()
+    if not TIM_Q.fullmatch(q):
+        return {"env": e, "apps": [], "ngan": True}
+    st = to_chuc.cluster_state("argo", e)
+    head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
+    if st["not_set"]:
+        return {**head, "apps": [], "loi": "chua-dat", "cau": cum.NOT_SET_TEXT}
+    same = [str(x).upper() for x in envs() if to_chuc.cluster(x) == st["cum"]]
+
+    def fetch():
+        k = child("app-tim", du_an.tag(), ",".join(x.lower() for x in same), *config.SERVICES, limit=120, env=e)
+        if k.get("loi"):
+            return refusal(str(k["loi"]))
+        apps = [{**{f: clean(a.get(f), 253) for f in ("ten", "ns", "du_an_argo", "sync", "health", "ban")}, "chu": clean(a.get("chu"), 300),
+                 "anh": [clean(x, 253) for x in (a.get("anh") or [])[:5]], "cua_du_an": bool(a.get("cua_du_an"))}
+                for a in k.get("apps") or [] if isinstance(a, dict)]
+        return {"apps": apps, "con_cum": bool(k.get("con_cum")), "envs": same, "luc": time.strftime("%H:%M")}
+    lock = "argo-tim:" + st["cum"]
+    k = runner.memo(lock, TIM_TTL, fetch, new)
+    if not k.get("loi") and k.get("envs") != same:  # env của cụm đổi (PREPROD uses) trong lúc đệm còn hạn: đọc lại
+        k = runner.memo(lock, TIM_TTL, fetch, True)
+    if k.get("loi"):
+        return {**head, **k, "apps": []}
+    pre, rows = e.lower() + "-", []
+    for a in k.get("apps") or []:
+        ten = a["ten"]
+        if not ten.startswith(pre) or a["cua_du_an"]:
+            continue
+        short = ten[len(pre):].lower()
+        if q in short:
+            rows.append((0 if short.startswith(q) else 1, ten, {**a, "khop": "ten"}))
+            continue
+        hit = next((x for x in a["anh"] if q in x.rsplit("/", 1)[-1].lower()), "")
+        if hit:
+            rows.append((2, ten, {**a, "khop": "anh", "anh_khop": hit}))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = [{f: v for f, v in r[2].items() if f != "cua_du_an"} for r in rows[:TIM_MAX]]
+    _seen(out, e)
+    return {**head, "q": q, "apps": out, "con": len(rows) > TIM_MAX, "con_cum": bool(k.get("con_cum")), "luc": k.get("luc") or ""}
+
+
 LINK_TTL = 30
 
 
