@@ -649,6 +649,13 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   window.denTu = (man) => { const m = [...RAIL_MA, 'cai-dat'].includes(man) ? man : 'jenkins'; sang(m); const f = document.querySelector('section.man.dang iframe'); if (f) f.focus(); };  // app gọi ở cửa sổ chính
   // Gọi vào trang Setup; lam trả giá trị sai là trang chưa sẵn sàng, chờ nạp xong rồi gọi lại
   window.jigSetup = (lam) => { const f = document.querySelector('#cd-khung iframe'); if (!f) return; const goi = () => { try { return !!lam(f.contentWindow, f); } catch { return false; } }; if (!goi()) f.addEventListener('load', goi, { once: true }); };
+  // AC-369 (FR-234): đường duy nhất mở Setup tại một mục (JIG.openSetup của trang, bảng lệnh, chung.js). dich: 'setup:prod:<nguon>' → moO('prod-<nguon>'),
+  // id cũ của moO ('c-gd', 'c-jenkins') giữ nguyên, '' là đầu Setup. Hash #setup/<sub> đặt trước để tải lại cửa sổ về đúng chỗ; jigSetup chờ khung nạp (nạp lười).
+  window.jigMoSetup = (dich) => {
+    const d = String(dich || ''), sub = d.startsWith('setup:prod:') ? 'prod-' + d.slice(11) : d.replace(/^setup:/, '');
+    history.replaceState(null, '', '#setup' + (sub ? '/' + sub : '')); sang('cai-dat');
+    if (sub) window.jigSetup((w, f) => { if (!w.moO) return false; f.focus(); w.moO(sub); return true; });
+  };
   // Setup › Workspaces: kieu 'moi' mở form mới, rỗng thì cuộn tới mục
   window.jigMoWs = (kieu) => { sang('cai-dat'); window.jigSetup((w, f) => { if (!w.moWorkspaces) return false; f.focus(); w.moWorkspaces(kieu); return true; }); };
   const moWs = window.jigMoWs;
@@ -1159,7 +1166,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     ['Go to Secrets', 'cmd+2', () => denCongCu('secret')],
     ['Go to SSH', 'cmd+3', () => denCongCu('ssh')],
     ['Go to API', 'cmd+5', () => denCongCu('api')],
-    ['Appearance', '', () => { denCongCu('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-gd'), true)); }, true],  // FR-125
+    ['Appearance', '', () => window.jigMoSetup('c-gd'), true],  // FR-125; AC-369 qua jigMoSetup
     ['Open Setup', 'cmd+comma', moSetup, true],  // FB:124: ⌘, vào phần tử đầu của Setup, không về đầu trang
     ['Reconnect Host', '', trongSsh('noi')],
     ['Next Host', 'cmd+alt+arrowright', trongSsh('host', 1)],  // P:1057
@@ -1341,14 +1348,16 @@ function hdLoc(dong, q, ngay) {
     try { KN = await (await fetch('/ket-noi?kiem=1' + (moi ? '&moi=1' : ''), { cache: 'no-store' })).json(); } catch { KN = { tieu_de: { tt: 'loi', chu: 'Jig cannot be reached' }, ds: [] }; }
     dang = false; phat();
   };
-  const sua = (r) => { dong(false); chuyen('cai-dat'); const f = document.querySelector('#cd-khung iframe'); try { f.contentWindow.moO?.(r.sua); } catch {} };
+  // AC-370: Renew / Fix in Setup / Open Setup cùng đi qua jigMoSetup (chờ khung Setup nạp lười); không có thì đường cũ
+  const sua = (r) => { dong(false); if (window.jigMoSetup) return window.jigMoSetup(r.sua); chuyen('cai-dat'); const f = document.querySelector('#cd-khung iframe'); try { f.contentWindow.moO?.(r.sua); } catch {} };
   function veHop() {
     ds.replaceChildren();
     for (const r of (KN && KN.ds) || []) {
       const d = tao('div', null, 'kn-dong'), c = tao('div', null, 'kn-chu');
       c.append(tao('strong', r.ten), tao('small', r.chu + (r.tt === 'loi' && r.tu ? ' · since ' + r.tu : r.luc ? ' · checked ' + r.luc : '')));
       d.append(tao('span', null, 'kn-cham ' + r.tt), c);
-      if (r.ma === 'phien_prod') { const b = tao('button', r.tt === 'chua' ? 'Sign in to PROD…' : r.tt === 'vua' ? 'Renew' : 'Sign out of PROD', 'j-nut j-nut--phu'); b.type = 'button'; b.onclick = () => { dong(true); window.phienProd(r.tt === 'ok' ? 'dang-xuat' : 'dang-nhap'); }; d.append(b); } else
+      // AC-370 (FR-234): dòng «PROD n/m ready» của prod_access; chưa đủ thì Open Setup tới nguồn đầu tiên chưa sẵn sàng (r.sua = setup:prod:<nguon>)
+      if (r.ma === 'prod') { if (r.tt === 'ok') d.append(tao('span')); else { const b = tao('button', 'Open Setup', 'j-nut j-nut--phu'); b.type = 'button'; b.setAttribute('aria-label', 'Open PROD access in Setup'); b.onclick = () => sua(r); d.append(b); } } else
       if (r.tt === 'vua' || r.tt === 'loi') { const b = tao('button', r.tt === 'vua' ? 'Renew' : 'Fix in Setup', 'j-nut j-nut--phu'); b.type = 'button'; b.setAttribute('aria-label', (r.tt === 'vua' ? 'Renew ' : 'Fix ') + r.ten + ' in Setup'); b.onclick = () => sua(r); d.append(b); } else d.append(tao('span'));
       ds.append(d);
     }

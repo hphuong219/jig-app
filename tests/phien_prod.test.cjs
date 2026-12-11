@@ -239,7 +239,7 @@ test('AC-330 jigDangDo that throws counts as not busy (old behaviour)', async ()
 test('FR-101 sources: shell palette has the three commands, Setup has the Production card, Connections row buttons', () => {
   const sh = doc_('shell.html'), cd = doc_('man/setup/trang/setup.js');  // Jig Midnight: Setup › Security (FR-212) thay thẻ Production của Setup 1.22
   for (const x of ["'Sign in to PROD'", "'Renew PROD session'", "'Sign out of PROD'"]) assert.ok(sh.includes(x), x);
-  assert.ok(sh.includes("r.ma === 'phien_prod'"));
+  assert.ok(!sh.includes("r.ma === 'phien_prod'") && sh.includes("r.ma === 'prod'"), 'Connections: dòng prod (AC-370) thay phien_prod');
   assert.ok(cd.includes('Sign in to PROD…') && cd.includes('Return to the lowest env when idle on PROD') && cd.includes('Idle time') && cd.includes('Signed in to PROD until') && cd.includes('data-prod-state'));
   for (const f of ['ui/chung.js']) assert.ok(!/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i.test(doc_(f).split('// FR-101 (decision 23/11)')[1] || ''), f);
 });

@@ -193,5 +193,56 @@ r = aws()
 kiem("hai thư mục, có refreshToken: xanh, không sts", r == {**r, "tt": "ok", "chu": "Working · SSO signed in"} and sts_goi == [], (r, sts_goi), "AC-395")
 kiem("connections.py dựng đường cache từ sso.cache_dir(), không aws_file()", "sso.cache_dir()" in (G / "cau/connections.py").read_text(encoding="utf-8") and "aws_file()" not in (G / "cau/connections.py").read_text(encoding="utf-8"), "", "AC-395")
 kiem("không token nào lọt vào trạng thái (hai thư mục)", "KHONG-DUOC-LO" not in json.dumps(K.view(False)), "", "AC-395")
+# ── AC-370 (FR-234): một dòng «PROD n/m ready» đọc từ prod_access (C-PROD-1); không còn phiên PROD, không tự kiểm Jenkins PROD ──
+from cau import prod_access as PA, workspaces as WS  # noqa: E402
+
+sso(3 * 86400)
+WS.active = lambda: {"ma": "w1"}
+K.argo_token.status = lambda: {"co": True, "con_phut": 600}
+pa_goi = []
+
+
+def dong_pa(n, tt):
+    return {"nguon": n, "trang_thai": tt, "ma": None, "ly_do": "", "danh_tinh": None, "sua": f"setup:prod:{n}", "luc": int(time.time())}
+
+
+TT = {}
+PA.view = lambda ws, fresh=False: (pa_goi.append(("view", ws, fresh)), {"ds": [dong_pa(n, TT[n]) for n in PA.NGUON]})[1]
+PA.peek = lambda nguon=None, ws=None: (pa_goi.append(("peek", nguon, ws)), {n: (dong_pa(n, TT[n]) if TT[n] not in ("khong_dung", "chua_kiem") else None) for n in PA.NGUON})[1]
+PA.dung = lambda ws, n: TT[n] != "khong_dung"
+goi.clear(); sts_goi.clear()
+co["jenkins_prod"] = True  # máy có token Jenkins PROD: trước AC-370 view(True) tự chạy kiem jenkins_prod
+runner.run = lambda *a, **k: (goi.append(a[1]), tra.get(a[1], (0, '{"ok": true}')))[1]
+
+
+def prod(check):
+    return next((x for x in K.view(check, now=check)["ds"] if x["ma"] == "prod"), None)
+
+
+TT.update(jenkins="san_sang", argo="het_phien", aws="san_sang", keycloak="tu_choi")
+r = prod(True)
+kiem("4 nguồn, 2 sẵn sàng: «PROD 2/4 ready»", r and r["chu"] == "PROD 2/4 ready" and r["tt"] == "vua" and r["rieng"], r, "AC-370")
+kiem("Open Setup trỏ tới nguồn đầu tiên chưa sẵn sàng theo NGUON", r and r["sua"] == "setup:prod:argo", r, "AC-370")
+kiem("trang hiện: gọi prod_access.view(ws) không fresh, ws là workspace đang dùng", ("view", "w1", False) in pa_goi and not any(x[0] == "peek" for x in pa_goi), pa_goi, "AC-370")
+kiem("không tự kiểm Jenkins PROD hay sts: runner chỉ nhận jenkins, gitlab", set(goi) <= {"jenkins", "gitlab"} and "jenkins_prod" not in goi and sts_goi == [], (goi, sts_goi), "AC-370")
+kiem("dòng PROD không làm đỏ hay vàng tiêu đề", K.view(False)["tieu_de"] == {"tt": "ok", "chu": "All connected"}, K.view(False)["tieu_de"], "AC-370")
+kiem("không còn dòng PROD session, Jenkins PROD, Argo PROD", not {x["ma"] for x in K.view(False)["ds"]} & {"phien_prod", "jenkins_prod", "argo_prod"}, K.view(False)["ds"], "AC-370")
+TT.update(jenkins="san_sang", argo="khong_dung", aws="san_sang", keycloak="thieu")
+r = prod(True)
+kiem("1 khong_dung, 2 sẵn sàng: «PROD 2/3 ready», sua tới keycloak", r and r["chu"] == "PROD 2/3 ready" and r["sua"] == "setup:prod:keycloak", r, "AC-370")
+TT.update(jenkins="san_sang", argo="dang_kiem", aws="san_sang", keycloak="chua_kiem")
+r = prod(True)
+kiem("Keycloak chưa kiểm: «PROD 2/4 ready · 1 not checked», đang kiểm thì chấm chờ", r and r["chu"] == "PROD 2/4 ready · 1 not checked" and r["tt"] == "cho", r, "AC-370")
+TT.update(jenkins="san_sang", argo="san_sang", aws="khong_dung", keycloak="khong_dung")
+r = prod(True)
+kiem("mọi nguồn dùng đều sẵn sàng: xanh «PROD 2/2 ready»", r and r["chu"] == "PROD 2/2 ready" and r["tt"] == "ok", r, "AC-370")
+TT.update(jenkins="khong_dung", argo="khong_dung", aws="khong_dung", keycloak="khong_dung")
+kiem("mọi nguồn khong_dung: không có dòng PROD", prod(True) is None and prod(False) is None, "", "AC-370")
+pa_goi.clear()
+TT.update(jenkins="san_sang", argo="het_phien", aws="san_sang", keycloak="chua_kiem")
+r = prod(False)
+kiem("trang không hiện: chỉ peek, không prod_access.view", pa_goi and all(x[0] == "peek" for x in pa_goi) and all(x[2] == "w1" for x in pa_goi), pa_goi, "AC-370")
+kiem("peek: nguồn chưa có trong bộ đệm là chưa kiểm «PROD 2/4 ready · 1 not checked»", r and r["chu"] == "PROD 2/4 ready · 1 not checked" and r["sua"] == "setup:prod:argo", r, "AC-370")
+kiem("connections.py không còn prod_session, prod_rows", all(x not in (G / "cau/connections.py").read_text(encoding="utf-8") for x in ("prod_session", "prod_rows", "lone_prod")), "", "AC-370")
 print("XANH" if not hong else f"HONG {hong}")
 sys.exit(1 if hong else 0)
