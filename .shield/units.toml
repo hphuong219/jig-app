@@ -3276,3 +3276,15 @@ receipt_cmd = "python3 tools/bien_lai.py AC-505 man/git/tests/gl_lenh.py"
 falsifier = "mr-ds opened n=60 (GL_TRE 0,15) > 65 lời gọi hoặc > 1,8 s; bảng khác bản GL_GQL=0 trên cùng dữ liệu giả; MR danh sách báo checking mà gop không lấy từ chi tiết REST; gl_lenh.py đỏ"
 after = ["AC-519"]
 
+
+[[unit]]
+id = "AC-508"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "/tags đệm 60 s theo (Project, repo) ở cầu"
+scope = ["man/git/cau/**", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-508 man/git/tests/tag.py"
+falsifier = "hai GET /tags?repo=svc trong 60 s chạy > 1 tiến trình con tags; tags rc≠0 mà trả không có loi hoặc lần sau trả từ đệm; /tag/chay ok mà /tags cùng repo trả bản cũ; hai Project trùng tên repo dùng chung đệm"
+after = ["AC-505"]

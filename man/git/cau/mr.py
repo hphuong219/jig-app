@@ -202,8 +202,12 @@ def merge_one(k: dict, pid: int, iid: int, sha: str, squash: bool | None = None,
 def suggest_tag(repo: str) -> dict:
     if repo not in config.SERVICES:
         return {"loi": "This repo is not in the current project."}
-    _, out = runner.run("tags", repo, "-n", "15", limit=60)
-    return {"tag": [{"ten": d.split()[0], "sha": d.split()[1]} for d in out.splitlines() if len(d.split()) >= 2 and not d.startswith(("❌", "["))]}
+    def fetch():
+        rc, out = runner.run("tags", repo, "-n", "15", limit=60)
+        if rc != 0:
+            return {"tag": [], **runner.classify(rc, out, "GitLab")}  # có loi: runner.memo không đệm (AC-508)
+        return {"tag": [{"ten": d.split()[0], "sha": d.split()[1]} for d in out.splitlines() if len(d.split()) >= 2 and not d.startswith(("❌", "["))]}
+    return runner.memo(f"tags-{repo}", 60, fetch)  # AC-508 (FR-272): đệm 60 s theo (Project, repo); khoá có mã Project qua counter_lock
 
 
 def tag_error(rc: int, out: str) -> str:
@@ -298,6 +302,7 @@ def run_tag(code: str, confirm: str, confirm_code: str) -> dict:
             activity.log_event("TAG", d["repo"], d["ten"], d["sha"], "rc=%s" % rc)
             activity.log_action("tag", activity.write_res(rc, out, "GitLab"), repo=d["repo"], ref=f"{d['ten']} {d['sha']}")
             found.append({"repo": d["repo"], "ten": d["ten"], "sha": d["sha"], "ok": rc == 0, "loi": "" if rc == 0 else tag_error(rc, out)})
+            runner.delete_buffer(f"tags-{d['repo']}")  # AC-508: tag vừa đổi (hay «already exists» = đệm đã cũ) thì lần đọc sau đọc lạnh
         return {"dong": found}
     finally:
         tag_lock.release()
