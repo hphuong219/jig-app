@@ -70,3 +70,7 @@
 - /home/aeh-cfm/projects/phuonglh/jig-app-chi-bao/docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/plan.md
 - /home/aeh-cfm/projects/phuonglh/jig-app-chi-bao/docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/stack.md
 - man/git/tests/mr_dong.py
+- shell.html
+- ui/jig.js
+- tests/khung_prod.test.cjs
+- tests/e2e_khung_prod_wk.sh

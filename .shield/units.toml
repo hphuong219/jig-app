@@ -3231,3 +3231,28 @@ scope = ["man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-396 man/setup/tests/setup_cau.py"
 falsifier = "cache có refreshToken, access token +59 phút: Setup còn hiện «Session ends HH:MM» thì sai; không refreshToken: Setup không còn hiện giờ hết phiên thì sai"
 after = ["AC-355"]
+
+[[unit]]
+id = "AC-369"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Thành phần nút ghi PROD dùng chung (JIG.prod…): đọc trạng thái C-PROD-1, tắt nút kèm lý do thấy được và Open Setup (data-pg-fix setup:prod:*), không phụ thuộc phiên PROD"
+scope = ["ui/jig.js", "ui/ui.css", "ui/README.md", "ui/cong-cu.js", "ui/chung.js", "shell.html", "tests/khung_prod.test.cjs", "tests/e2e_khung_prod_wk.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-369 tests/khung_prod.test.cjs"
+falsifier = "dang_kiem bật; san_sang+quyen null tắt hoặc thiếu «Permission not checked»; tu_choi thiếu lý do thấy được hoặc thiếu data-pg-fix setup:prod:*; quyen false bật; API san_sang tắt; gỡ disabled bằng tay mà click tới handler"
+needs = ["machine"]
+after = []
+
+[[unit]]
+id = "AC-370"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Connections thay dòng PROD session bằng «PROD n/m ready» từ prod_access (view khi trang hiện, peek khi không); Open Setup tới nguồn đầu tiên chưa sẵn sàng"
+scope = ["cau/connections.py", "shell.html", "tests/ket_noi.py", "tests/ket_noi.test.cjs", "tests/cum_prod.py", "tests/phien_prod.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-370 tests/ket_noi.py tests/cum_prod.py tests/ket_noi.test.cjs"
+falsifier = "2/4 sẵn sàng mà dòng khác «PROD 2/4 ready»; connections gọi setup_check(jenkins_prod) hay sts riêng; view không check mà gọi prod_access.view"
+after = ["AC-364", "AC-356", "AC-395"]
