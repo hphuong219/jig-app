@@ -4,7 +4,7 @@
 // M-A5 (Why? đọc khi mở), M-A6 (dòng phụ bỏ «on each environment»), M-A7 (chip token thật), M-A8 đến M-A11 (giữ tính năng 1.22, Q-M4), M-A12 (FR-217: menu ⋯ có 8 mục,
 // «Hard refresh» sau «Sync…»; FR-216: cột ô chọn .check cùng ô với nút mở rộng, ô chọn tất cả ở đầu bảng, thanh .selbar khi có app chọn, nút lô đếm app đủ điều kiện). Nhánh lỗi của cầu
 // (đọc hỏng, 403, hết phiên, Not set, nhiều Project) dùng câu 1.22 trong component prototype (L2).
-// Đường của cầu: GET /argo/bang, /argo/vi-sao, /argo/log, /argo/log/song, /argo/links, /argo/commit, /argo/ban, /argo/app, /argo/sync, /argo/xoa/tien-do, /argo/trang-thai;
+// Đường của cầu: GET /argo/bang, /argo/vi-sao, /argo/log, /argo/log/c, /argo/log/song, /argo/links, /argo/commit, /argo/ban, /argo/app, /argo/sync, /argo/xoa/tien-do, /argo/trang-thai;
 // POST /argo/sync/mo, /argo/sync, /argo/lam-moi, /argo/xoa/mo, /argo/xoa, /argo/hoi, /argo/log/tai, /argo/log/finder, /argo/dang-nhap.
 import { JIG, esc, icon, brand } from '/ui/jig.js';
 
@@ -1138,11 +1138,10 @@ JIG.screen('argo', {
         box.scrollTop = box.scrollHeight;
       }
       const reload = () => { footer(null); if (L.st.live && !L.st.prev && !L.st.full) startLive(); else readOnce(); };
-      // Container: đọc từ Why? (manifest của pod, cầu đệm 10 giây)
+      // Container: GET /argo/log/c (AC-512: cầu đọc resource-tree và manifest của đúng pod, đệm 60 giây; không chạy Why?)
       async function containers() {
-        const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}`);
-        const p = k && !k.loi && (k.pods || []).find((x) => x.ten === pod.ten);
-        const cs = (p && p.containers) || [];
+        const k = await get(a.p && a.p.ma, `/argo/log/c?app=${q(a.ten)}&pod=${q(pod.ten)}`);
+        const cs = (k && !k.loi && k.containers) || [];
         L.c = cs[0] || '';
         g('[data-l=ctr]').innerHTML = cs.map((c) => `<option>${esc(c)}</option>`).join('');
         if (!cs.length) { L.err = k && k.loi ? why_(k) : 'Jig could not read the containers of this pod.'; L.lines = []; paint(false); return false; }

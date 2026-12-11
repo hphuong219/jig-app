@@ -82,3 +82,13 @@ Số «trước» 4,97–5,00 s ở mục AC-504 đo khi lời gọi ghi chưa c
 | lô Sync: mở app 2 | 1→0 | 1→0 | 2→1 | — | 581→372 |
 
 `luc` của mục ánh xạ = lúc Argo trả bảng (hạn đệm trừ ttl), làm mới mỗi khi bảng thấy lại app.
+
+## AC-512 (FR-275): mở log không kéo Why? đầy đủ
+
+Đo 2026-12-11 trên .203, `python3 man/argo/tests/do_tang_toc.py AC-512` (app 20 pod, Argo giả 0,15 s/request).
+
+| | request Argo (kể cả `/logs`) | tiến trình con | thời gian |
+|---|---|---|---|
+| trước: Why? đầy đủ rồi log | 26 | 2 | 1558 ms |
+| sau, đệm lạnh: `/argo/log/c` rồi `/argo/log` | 2 + 1 | 2 | 371 + 209 ms |
+| sau, đệm nóng: đổi container hay Previous run | 1 | 1 | — |

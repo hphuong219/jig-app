@@ -415,4 +415,22 @@
     await dongDrawer();
     await ngu(500);
   });
+
+  // ── FR-275 (AC-512): Pod logs từ menu ⋯ của ledger, Why? của ledger nguội (.sh chờ 11 s trước khối này): cầu đọc container bằng log-dich (resource-tree + manifest pod),
+  // trang gọi /argo/log/c, không /argo/vi-sao. Mốc cho .sh: GET …/sit-pay-ledger/managed-resources cuối (Service links của ledger). Script .sh đọc argo.jsonl:
+  // từ mốc tới GET logs đầu tiên của ledger-5d8b-q9wzt có ≤ 2 request của ledger, không /events (Why?) ──
+  KB.log512 = buoc('AC-512', async () => {
+    bam(q('[data-a=links]', row('sit-pay-ledger')), 'Service links của ledger (mốc)');
+    const p = await cho(() => q('.ag-links') && /ledger/.test(chu(q('.ag-links'))) && q('.ag-links'), 15);
+    kiem('AC-512', 'mốc: Service links của ledger đọc được', !!p, p && chu(p));
+    phim(D().body, 'Escape'); D().body.click(); await ngu(300);
+    bam(q('[data-a=more]', row('sit-pay-ledger')), '⋯ của ledger');
+    const mm = await cho(() => q('.ag-menu'), 5);
+    bam(mm && q('[data-act=logs]', mm), 'Pod logs trong menu ⋯');
+    const d = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    kiem('AC-512', 'Pod logs của ledger từ menu ⋯: có dòng, pod ledger-5d8b-q9wzt, container app (cầu đọc qua /argo/log/c)', !!d && q('[data-l=pod]', d).value === 'ledger-5d8b-q9wzt'
+      && qa('[data-l=ctr] option', d).map(chu).join(',') === 'app,istio-proxy', d ? [q('[data-l=pod]', d).value, qa('[data-l=ctr] option', d).map(chu)] : chu(drawer()));
+    await dongDrawer();
+    await ngu(500);
+  });
 })();

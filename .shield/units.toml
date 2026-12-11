@@ -3239,3 +3239,15 @@ title = "Ánh xạ app → (repo, env) sống 10 phút; thao tác một app khô
 scope = ["man/argo/cau/argo.py", "man/argo/tests/argo_cau_midnight.py", "tests/argo_sync.py", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh"]
 receipt_cmd = "python3 tools/bien_lai.py AC-511 man/argo/tests/argo_cau_midnight.py tests/argo_sync.py"
 falsifier = "sau khi bảng đã đọc và qua 20 s, Why?, Links, Sync mở, Hard refresh hay Restart mở có GET danh sách app > 0; lô 3 app mà app thứ 2 gọi app-ds; đổi Project mà ánh xạ cũ vẫn dùng; mục quá 10 phút vẫn dùng"
+
+[[unit]]
+id = "AC-512"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Mở log không kéo Why? đầy đủ: lệnh con log-dich, đệm argo-logdich 60 s"
+scope = ["argo_token.py", "man/argo/cau/argo_log.py", "man/argo/cau/argo_xoa.py", "man/argo/cau/__init__.py", "man/argo/trang/argo.js", "tests/argo_log.py", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "man/argo/tests/trang_thai.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-512 tests/argo_log.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "> 2 request Argo trước log; đệm nóng mà > 0 request; > 2 tiến trình con mỗi lần mở log; pod hay container lạ vẫn có /logs?; trang mở log mà gọi /argo/vi-sao"
+after = ["AC-511"]

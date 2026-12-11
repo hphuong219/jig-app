@@ -81,6 +81,10 @@ window.fetch = async (u, o = {}) => {
   if (p === '/argo/commit') return json({ commit: Object.fromEntries(q.getAll('c').map((c) => { const [r, t] = c.split('='); return [`${r}|${t}`, { id: 'abcdef1234567890', tieu_de: 'Fix ' + r, tac_gia: 'Lan' }]; })) });
   if (p === '/bang') return json({ bang: { 'order-svc': { SIT: { kq: 'SUCCESS', rc: 'rc-1.2.1', so: 9 } } } });
   if (p === '/argo/vi-sao') return json(q.get('app') === 'sit-pay-ledger' ? { ...WHY, ten: 'sit-pay-ledger', health: 'Healthy', sync: 'Synced', lech: [], hong: [], loi_canh: '', pods: [{ ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app'], hong: false }] } : WHY);
+  if (p === '/argo/log/c') { // AC-512: container của một pod, không Why?
+    const x = [...WHY.pods, { ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', containers: ['app'] }].find((y) => y.ten === q.get('pod'));
+    return json(x ? { ns: x.ns, containers: x.containers } : { loi: 'khong-pod', cau: 'This pod is no longer in this app. Refresh Why?.' });
+  }
   if (p === '/argo/ban') return json({ chu: 'Bump', ai: 'Lan', luc: '' });
   if (p === '/argo/links') return json({ env: 'SIT', app: q.get('app'), svc: [{ ten: 'order-svc', ns: 'pay-sit', kieu: 'ClusterIP', port: 80, url: 'http://order-svc.pay-sit.svc.cluster.local:80/order' }], route: [] });
   if (p === '/argo/xoa/mo') return json({ ma: 'ke-' + body.viec, env: 'SIT', app: body.app, viec: body.viec, secret: { ten: 'order-svc-env', ns: 'pay-sit', es: 'order-svc', aws: 'sit/pay/order-svc' }, pods: body.viec === 'pod' ? [body.pod] : body.viec === 'rs' ? [] : ['order-svc-7f9c-xk2lp', 'order-svc-7f9c-q8r2m'], rs: 'order-svc-7f9c', so_pod: 2, canh: [], co_ma: true, ...(body.viec === 'nap' ? { day_luc: { luc: new Date(Date.now() - 3 * 3600e3).toISOString().replace(/\.\d+Z$/, '+0000'), ai: 'lan', pham_vi: 'env' } } : {}) });
@@ -390,9 +394,13 @@ test('FR-196 (AC-289 phần trang) Service links: popover 420 từ /argo/links, 
   JIG.closePop();
 });
 
-test('FR-198 (AC-291 phần trang) Pod logs: drawer 980, Live mặc định qua /argo/log/song (pod khoẻ), giờ của máy (M-A3), mức đoán từ chữ, tìm đếm dòng, lọc mức; đóng thì huỷ luồng', async () => {
+test('FR-198 (AC-291 phần trang), AC-512 Pod logs: container qua /argo/log/c, không /argo/vi-sao; drawer 980, Live mặc định qua /argo/log/song (pod khoẻ), giờ của máy (M-A3), mức đoán từ chữ, tìm đếm dòng, lọc mức; đóng thì huỷ luồng', async () => {
+  goi.length = 0;
   bam($('[data-app="|sit-pay-ledger"] [data-a=logs]')); await ngat(12);
-  const d = await cho('.drawer'); assert.equal(d.getAttribute('style'), '--w:980px'); assert.ok(d.classList.contains('ag-log-drawer'));
+  const d = await cho('.drawer');
+  // AC-512: container đọc qua GET /argo/log/c của đúng pod; mở log từ menu dòng không chạy Why? (/argo/vi-sao)
+  assert.deepEqual(goi.filter(([, p]) => p === '/argo/log/c').map(([, , b]) => b), [{ app: 'sit-pay-ledger', pod: 'ledger-5d8b-q9wzt' }]);
+  assert.ok(!goi.some(([, p]) => p === '/argo/vi-sao'), 'mở log mà gọi /argo/vi-sao'); assert.equal(d.getAttribute('style'), '--w:980px'); assert.ok(d.classList.contains('ag-log-drawer'));
   assert.match(txt(d.querySelector('.drawer-head')), /Pod logs · sit-pay-ledger.*values that look like passwords or tokens are replaced with \[hidden by Jig\]/);
   assert.ok(live && !live.aborted); assert.equal(live.q.get('pod'), 'ledger-5d8b-q9wzt'); assert.equal(live.q.get('c'), 'app'); assert.match(live.q.get('w'), /^w[a-z0-9]+$/);
   assert.equal(txt(d.querySelector('[data-live-t]')), 'Live');
@@ -432,13 +440,15 @@ test('FR-198 Live tail: Argo đóng luồng ngay sau mấy dòng cuối thì cá
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
 });
 
-test('M-A4 Pod logs của pod có restart mà chưa Ready: Previous run bật sẵn, đọc /argo/log?prev=1 một lần, không Live', async () => {
+test('M-A4, AC-512 Pod logs của pod có restart mà chưa Ready: Previous run bật sẵn, đọc /argo/log?prev=1 một lần, không Live, không /argo/vi-sao', async () => {
   live = null; goi.length = 0;
   bam($('[data-app="|sit-pay-order-svc"] [data-a=logs]')); await ngat(14);
   const d = await cho('.drawer');
   assert.ok(d.querySelector('[data-l=prev]').checked); assert.equal(txt(d.querySelector('[data-live-t]')), 'Paused'); assert.equal(live, null);
   assert.ok(goi.some(([, p, b]) => p === '/argo/log' && b.prev === '1' && b.pod === 'order-svc-7f9c-xk2lp'));
   assert.equal(txt(d.querySelector('.ag-ln .ag-msg')), 'panic: missing DB_URL');
+  assert.ok(!goi.some(([, p]) => p === '/argo/vi-sao'), 'AC-512: mở log mà gọi /argo/vi-sao');
+  assert.equal(d.querySelectorAll('[data-l=ctr] option').map(txt).join(','), 'app,istio-proxy', 'AC-512: container từ /argo/log/c');
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
 });
 

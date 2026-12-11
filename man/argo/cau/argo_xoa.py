@@ -327,6 +327,7 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             runner.delete_buffer("argo-app")
             runner.delete_buffer("argo-bang:" + p["env"])
             runner.delete_buffer("argo-why:" + app)
+            runner.delete_buffer("argo-logdich:" + app)  # AC-512: pod đã xoá không còn là đích của Pod logs
         finally:
             with jobs_lock:
                 j.update(xong=True, ket_qua=result, cau=text if result == "ok" else f"{text} Jig stopped. {far}")

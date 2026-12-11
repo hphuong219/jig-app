@@ -47,7 +47,7 @@ kb "chay KB.loc()"; kb "chay KB.chiTiet()"; kb "chup $C/ag-chi-tiet.png"
 kb "chay KB.links()"
 kb "chay KB.why()"; kb "chay KB.log()"; kb "ngu 2500"; kb "chay KB.logTruoc()"
 kb "chay KB.xoaPod()"; kb "chup $C/ag-xoa-pod.png"
-kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "chay KB.tv511moc()"; kb "ngu 21000"; kb "chay KB.tv511()"; kb "het"
+kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "chay KB.tv511moc()"; kb "ngu 21000"; kb "chay KB.tv511()"; kb "ngu 11000"; kb "chay KB.log512()"; kb "het"
 "$W/wk" "$URL" "$D" "$D/tests/e2e_argo_midnight_wk.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
 grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RAF"; [ $m = 0 ] || { noi "HONG E2E bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
 # AC-291: mỗi luồng Live mở tới Argo đều đóng (đóng drawer, đổi sang Previous run → cầu giết tiến trình con, kết nối tới Argo đứt)
@@ -101,6 +101,19 @@ n = sum(1 for d in sau if d["m"] == "GET" and d["p"] == "/api/v1/applications")
 print("ok" if i is not None and why and log and not n else "HONG moc=%s why=%s log=%s ds=%d" % (i, why, log, n))
 P
 grep -q '^ok$' "$W/tv511.txt" && noi "ok   AC-511 qua 21 s sau bảng: Why? và Logs của web, Argo giả không nhận GET danh sách app nào" || noi "HONG AC-511 thao tác một app vẫn đọc danh sách app: $(cat "$W/tv511.txt")"
+# FR-275 (AC-512): mốc = GET …/sit-pay-ledger/managed-resources cuối (KB.log512, Why? của ledger nguội 11 s); tới GET logs đầu tiên của ledger-5d8b-q9wzt
+# (Live: logs-follow, hay …/sit-pay-ledger/logs) Argo giả nhận ≤ 2 request của ledger (resource-tree, resource Pod) và không /events (trang không chạy Why?)
+"$PY" - "$W/argo.jsonl" > "$W/log512.txt" <<'P'
+import json, sys
+ds = [json.loads(l) for l in open(sys.argv[1])]
+L = "/api/v1/applications/sit-pay-ledger"
+i = max((k for k, d in enumerate(ds) if d["m"] == "GET" and d["p"] == L + "/managed-resources"), default=None)
+j = next((k for k, d in enumerate(ds) if i is not None and k > i and (d["p"] == L + "/logs" or d["p"] == "logs-follow" and d["q"].get("podName") == "ledger-5d8b-q9wzt")), None)
+giua = [d["p"] for d in ds[i + 1:j]] if i is not None and j is not None else []
+cua = [p for p in giua if p.startswith(L)]
+print("ok" if j is not None and len(cua) <= 2 and L + "/events" not in giua else "HONG moc=%s log=%s ledger=%s" % (i, j, cua))
+P
+grep -q '^ok$' "$W/log512.txt" && noi "ok   AC-512 Pod logs từ menu ⋯ (Why? nguội): ≤ 2 request Argo của ledger trước logs, không Why?" || noi "HONG AC-512 mở log kéo thêm request: $(cat "$W/log512.txt")"
 # SM-JA6: app hai pod không lúc nào 0 pod Ready khi Delete pod, Restart one by one, Reload secrets (dòng thời gian của Argo giả)
 MIN=$(awk 'NR > 1 { if (m == "" || $2 < m) m = $2 } END { print (m == "" ? "-" : m) }' "$W/pods.log" 2>/dev/null); NP=$(wc -l < "$W/pods.log" 2>/dev/null | tr -d ' ')
 [ "${NP:-0}" -ge 9 ] && [ "$MIN" != - ] && [ "$MIN" -ge 1 ] && noi "ok   SM-JA6 app hai pod: ít nhất $MIN pod Ready suốt các việc xoá pod ($NP lần đổi)" || noi "HONG SM-JA6 app hai pod có lúc $MIN pod Ready ($NP dòng)"

@@ -84,6 +84,10 @@ class H(BaseHTTPRequestHandler):
             return self.tra(200, {"nodes": TREE[n[0]]})
         if tail in ("managed-resources", "events"):
             return self.tra(200, {"items": []})
+        if tail == "resource" and "kind=Pod" in u.query:  # AC-512: manifest pod, hai container
+            return self.tra(200, {"manifest": json.dumps({"spec": {"containers": [{"name": "app"}, {"name": "istio-proxy"}]}, "status": {"containerStatuses": []}})})
+        if tail == "logs":
+            return self.tra(200, {"result": {"content": "started", "timeStampStr": iso(1)}})
         if tail == "revisions":
             return self.tra(200, {"author": "Lan <lan@example.test>", "message": "m"})
         return self.tra(200, STORE[n[0]])
@@ -130,7 +134,7 @@ subprocess.Popen = Popen  # subprocess.run cũng đi qua Popen: đếm một l�
 
 import du_an  # noqa: E402
 from cau import runner  # noqa: E402
-from man.argo.cau import argo, argo_xoa  # noqa: E402
+from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
 
 DONG = []
 
@@ -175,7 +179,32 @@ def ac_511():
         dem("lô Sync: mở app 3", lambda: argo.sync_plan(APPS[2]))
 
 
-AC = {"AC-511": ac_511}
+def ac_512():
+    """Mở Pod logs từ menu dòng, app 20 pod. Cách cũ: trang GET /argo/vi-sao (Why? đầy đủ) rồi /argo/log trúng đệm Why?. Cách mới: /argo/log/c rồi /argo/log.
+    Cột request Argo kể cả GET /logs (1 mỗi lần đọc log)."""
+    A = APPS[0]
+    base = A.split("-", 2)[2]
+    old = TREE[A]
+    TREE[A] = [node("ReplicaSet", base + "-7f9c")] + [node("Pod", f"{base}-7f9c-{i:05d}", base + "-7f9c") for i in range(20)]
+    P = f"{base}-7f9c-00000"
+    try:
+        with du_an.scope(du_an.code()):
+            dem("bảng SIT (nạp, ánh xạ AC-511 ấm)", lambda: argo.table("SIT"))
+            qua_20s()
+            runner.delete_buffer("argo-logdich:" + A)
+            dem("cách cũ: Why? đầy đủ + log", lambda: (argo.why(A), argo_log.view(A, P, "app", False, False))[1])
+            qua_20s()
+            runner.delete_buffer("argo-logdich:" + A)
+            dem("mở log: /argo/log/c (đệm lạnh)", lambda: argo_log.containers(A, P))
+            dem("mở log: /argo/log", lambda: argo_log.view(A, P, "app", False, False))
+            dem("đổi container (đệm nóng)", lambda: argo_log.view(A, P, "istio-proxy", False, False))
+            dem("Previous run (đệm nóng)", lambda: argo_log.view(A, P, "app", True, False))
+            dem("pod khác: /argo/log/c", lambda: argo_log.containers(A, f"{base}-7f9c-00001"))
+    finally:
+        TREE[A] = old
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)
