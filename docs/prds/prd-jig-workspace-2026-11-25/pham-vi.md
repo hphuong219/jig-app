@@ -67,7 +67,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `project.scan_code()` | Project | `owner.child_env`: `quet_kha_nang.py --gitlab` chỉ nhận đường GitLab của các repo, không đọc Project (FR-141, 1.21) | quét mã |
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
 | `cai_dat._run_install()`, `cai_dat._run_login()`, `cai_dat.aws_list()`, `do_may.check()`, `do_may.chrome_app()`, `do_may.has_clt()`, `do_may.shell_path()`, `keychain._run()`, `argo_sso.open_chrome()`, `jig_check.head_sha()`, `jig_check.remote_name()` | cả Mac | công cụ hệ thống, không đọc Project | quét mã |
-| `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login --use-device-code`) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
+| `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login`, PKCE khi CLI ≥ 2.22, `--use-device-code` khi CLI cũ hơn — FR-229, AC-357; `start()` chạy thêm `aws --version` trần 5 s) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
 | `sso.sts()` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`, `aws sts get-caller-identity --profile P`, timeout 8 s) | cả Mac | phiên SSO là của máy, không đọc Project; chỉ giữ Arn, Account; bỏ stderr | quét mã |
 
 ## 3. Bộ nhớ của tiến trình cầu

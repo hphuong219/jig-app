@@ -85,13 +85,13 @@ open({str(T / "goi.log")!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')
 sys.argv = [{str(G / "nguon/aws/sm_boto.py")!r}] + sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name='__main__')
 """, encoding="utf-8")
-# aws CLI giả: --version; sso login --use-device-code in mã thiết bị rồi chờ (AWS_GIA: ok | treo)
+# aws CLI giả: --version theo AWS_VER (mặc định 2.15.0, AC-357); sso login --use-device-code in mã thiết bị, không cờ (PKCE) thì không có mã; rồi chờ (AWS_GIA: ok | treo)
 AWSCLI = T / "bin" / "aws"
 AWSCLI.parent.mkdir()
 AWSCLI.write_text(f"""#!{sys.executable}
 import os, sys, time, hashlib, json, datetime
 a = sys.argv[1:]
-if a == ['--version']: print('aws-cli/2.15.0 Python/3.11'); sys.exit(0)
+if a == ['--version']: print('aws-cli/' + os.environ.get('AWS_VER', '2.15.0') + ' Python/3.11'); sys.exit(0)
 open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
 if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi lại cache +60 phút, như CLI làm mới bằng refreshToken) | ok-giu | het | treo
     m = os.environ.get('AWS_STS', 'het')
@@ -107,9 +107,12 @@ if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi 
         json.dump({{'expiresAt': exp, 'accessToken': 'AT-GIA-TOKEN-9K', 'refreshToken': 'RT-GIA-TOKEN-9K'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
     print(json.dumps({{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}})); sys.exit(0)
 print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
-print('Then enter the code:', flush=True)
-print('', flush=True)
-print('WXKD-PLQM', flush=True)
+if '--use-device-code' in a:
+    print('Then enter the code:', flush=True)
+    print('', flush=True)
+    print('WXKD-PLQM', flush=True)
+else:  # PKCE (AC-357): CLI mở trình duyệt, in URL có state ngẫu nhiên, không có mã thiết bị
+    print('https://oidc.ap-southeast-1.amazonaws.com/authorize?response_type=code&code_challenge_method=S256&state=ABCD-EFGH', flush=True)
 print('OUTPUT-KHONG-DUOC-GHI-LAI', flush=True)
 if os.environ.get('AWS_GIA') == 'treo': time.sleep(60)
 time.sleep(1.2)
@@ -377,6 +380,75 @@ try:
     os.environ.pop("AWS_GIA")
     sso.LOGIN_LIMIT = 300
     put_cache("other", -5)
+
+    # ── AC-357 (FR-229): CLI ≥ 2.22 đăng nhập PKCE (không --use-device-code, trang không có mã); CLI < 2.22 giữ device code; Cancel và trần 300 giây ở cả hai ──
+    LOG357 = T / "aws_cli.log"
+
+    def lan_login() -> list[str]:
+        return [x for x in (LOG357.read_text().splitlines() if LOG357.exists() else []) if x.startswith("sso login")]
+
+    def cho357(pha: tuple) -> dict:
+        for _ in range(80):
+            if sso.view().get("pha") in pha:
+                break
+            time.sleep(0.1)
+        return sso.view()
+
+    try:
+        check("AC-357", "đọc phiên bản: 2.43.3 → (2, 43); 2.22.0 ≥ 2.22; 2.21.9 < 2.22; dòng lạ → (0, 0) (coi là cũ)",
+              sso._cli_version("aws-cli/2.43.3 Python/3.13.7 Darwin/24 exe/arm64") == (2, 43) and sso._cli_version("aws-cli/2.22.0 P") >= sso.PKCE_FROM
+              and sso._cli_version("aws-cli/2.21.9 P") < sso.PKCE_FROM and sso._cli_version("garbage") == (0, 0) and sso._cli_version("") == (0, 0))
+        for ver, pkce in (("2.43.3", True), ("2.22.0", True), ("2.21.9", False), ("garbage", False)):
+            os.environ["AWS_VER"] = ver
+            put_cache("other", -5)
+            sso.forget()
+            LOG357.write_text("")
+            r = sso.start("cfm-preprod")
+            v = cho357(("wait", "xong", "loi"))
+            ma_luc_cho = v.get("ma")
+            xong = cho357(("xong", "loi"))
+            argv = lan_login()
+            if pkce:
+                check("AC-357", f"CLI {ver}: argv không có --use-device-code; lenh cũng không; view có pkce", r.get("ok") and argv == ["sso login --sso-session other"]
+                      and "--use-device-code" not in r.get("lenh", "") and r.get("pkce") is True and v.get("pkce") is True, [ver, r, argv])
+                check("AC-357", f"CLI {ver}: pha wait không có mã (output PKCE có chuỗi giống mã cũng không lấy), xong bình thường",
+                      v.get("pha") == "wait" and "ma" not in v and not sso.login.get("ma") and xong.get("pha") == "xong" and "ma" not in xong, [v, xong])
+            else:
+                check("AC-357", f"CLI {ver}: argv có --use-device-code, view pkce False", argv == ["sso login --sso-session other --use-device-code"]
+                      and r.get("lenh", "").endswith("--use-device-code") and r.get("pkce") is False and v.get("pkce") is False, [ver, r, argv])
+                check("AC-357", f"CLI {ver}: pha wait có mã thiết bị như AC-294", v.get("pha") == "wait" and ma_luc_cho == "WXKD-PLQM" and xong.get("pha") == "xong", [v, xong])
+        leak = [str(p) for p in T.rglob("*") if p.is_file() and p.name != "aws" and p.suffix != ".py"
+                and any(m in p.read_text(encoding="utf-8", errors="ignore") for m in ("OUTPUT-KHONG-DUOC-GHI-LAI", "code_challenge_method"))]
+        check("AC-357", "PKCE: output của aws sso login (URL, dòng khác) không ghi ra đĩa hay nhật ký", not leak and "code_challenge" not in json.dumps(sso.login), leak)
+        for ver in ("2.43.3", "2.15.0"):
+            os.environ["AWS_VER"] = ver
+            os.environ["AWS_GIA"] = "treo"
+            put_cache("other", -5)
+            sso.start("cfm-preprod")
+            cho357(("wait",))
+            sso.cancel()
+            for _ in range(50):
+                if not sso._child.get("p") and not sso._lock.locked():
+                    break
+                time.sleep(0.1)
+            check("AC-357", f"CLI {ver}: Cancel giết tiến trình con, pha huy, không câu lỗi, khoá nhả",
+                  not sso._child.get("p") and not sso._lock.locked() and sso.view().get("pha") == "huy" and not sso.view().get("loi"), sso.view())
+            sso.LOGIN_LIMIT = 1
+            sso.start("cfm-preprod")
+            v = cho357(("loi",))
+            for _ in range(30):
+                if not sso._lock.locked():
+                    break
+                time.sleep(0.1)
+            check("AC-357", f"CLI {ver}: hết trần thời gian → tiến trình bị giết, «did not finish in … minutes»",
+                  v.get("pha") == "loi" and "did not finish" in v.get("loi", "") and not sso._child.get("p"), v)
+            sso.LOGIN_LIMIT = 300
+    finally:
+        os.environ.pop("AWS_VER", None)
+        os.environ.pop("AWS_GIA", None)
+        sso.LOGIN_LIMIT = 300
+        sso.forget()
+        put_cache("other", -5)
 
     # ── AC-355 (FR-228): cache SSO quá hạn (access token ~1 giờ) mà phiên còn: sts rc=0 thì ok, không «Session expired», Sign in không mở sso login ──
     LOG = T / "aws_cli.log"
