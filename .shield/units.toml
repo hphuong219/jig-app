@@ -3263,3 +3263,16 @@ scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_midnight.test.cjs", "man
 receipt_cmd = "python3 tools/bien_lai.py AC-515 man/argo/tests/argo_midnight.test.cjs"
 falsifier = "một phím hoặc lần mở Show full dựng > 2 000 dòng DOM; số khớp khác bản cũ; không cuộn hay ↑/↓ tới được dòng đầu; Copy thiếu dòng"
 after = ["AC-512"]
+
+[[unit]]
+id = "AC-505"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Open qua lô GraphQL, discussions song song với GraphQL"
+scope = ["nguon/gitlab/**", "man/git/tests/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-505 man/git/tests/gl_lenh.py"
+falsifier = "mr-ds opened n=60 (GL_TRE 0,15) > 65 lời gọi hoặc > 1,8 s; bảng khác bản GL_GQL=0 trên cùng dữ liệu giả; MR danh sách báo checking mà gop không lấy từ chi tiết REST; gl_lenh.py đỏ"
+after = ["AC-519"]
+

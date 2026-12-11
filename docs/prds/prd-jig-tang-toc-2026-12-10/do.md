@@ -104,3 +104,14 @@ Số «trước» 4,97–5,00 s ở mục AC-504 đo khi lời gọi ghi chưa c
 | 5 phím liền | 5 lần dựng, 47,9 MB, 290 ms | 1 lần dựng, 0,11 MB, 15 ms |
 
 Số khớp trước và sau giống hệt. Log ≤ 2 000 dòng giữ đường cũ (không debounce). Còn đo 1:1 (log, log-tim, log-muc) và e2e KB.log515 trên Mac.
+
+## AC-505 (FR-272): Open qua lô GraphQL, discussions song song
+
+Đo 2026-12-11 trên .203, `python3 man/git/tests/do_toc.py open` (GitLab giả, GL_TRE 0,15, 60 MR mở, `/git/mr/ds?state=opened&moi=1`, 3 lần).
+
+| | lời gọi | giây |
+|---|---|---|
+| trước (HEAD, REST từng MR) | 182 | 3,90–3,92 |
+| sau (GraphQL pool 2 + discussions song song) | 63 | 1,50–1,53 |
+
+Ngưỡng ≤ 65 lời gọi, ≤ 1,8 s. Item không có `detailed_merge_status` (GitLab cũ) vẫn đọc REST. e2e Git chạy lại trên Mac (Open giờ đi GraphQL).

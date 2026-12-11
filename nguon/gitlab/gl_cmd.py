@@ -175,9 +175,9 @@ def _gql_part(gl, pairs: list) -> tuple[dict, str]:
     return out, ""
 
 
-def batch(gl, items: list, tp) -> tuple[dict, str]:
-    """AC-346 (FR-225): MR đã merge, đã đóng không cần đọc từng MR. Danh sách REST có sẵn mọi trường trừ pipeline, người duyệt, quyền:
-    ba thứ này đọc qua GraphQL, GQL_PROJ project mỗi lời gọi, các lời gọi song song trên tp. Trả ({(pid, iid): (chi tiết, approvals)} theo khuôn REST
+def batch_go(gl, items: list, tp):
+    """AC-346 (FR-225), AC-505 (FR-272): danh sách REST có sẵn mọi trường của hàng trừ pipeline, người duyệt, quyền: ba thứ này đọc qua GraphQL,
+    GQL_PROJ project mỗi lời gọi. Gửi mọi lời gọi lên tp NGAY (không chờ) và trả hàm lấy kết quả: ({(pid, iid): (chi tiết, approvals)} theo khuôn REST
     cho row(), lỗi GraphQL đầu tiên một dòng hay ""). MR không có trong kết quả (GraphQL lỗi, project không đọc được, GitLab không có trường)
     thì không có khoá: row() đọc REST như cũ."""
     by_path: dict = {}
@@ -186,16 +186,39 @@ def batch(gl, items: list, tp) -> tuple[dict, str]:
         if path:
             by_path.setdefault(path, []).append(m)
     pairs = list(by_path.items())
-    out, loi = {}, ""
-    for o, l in tp.map(lambda i: _gql_part(gl, pairs[i:i + GQL_PROJ]), range(0, len(pairs), GQL_PROJ)):
-        out.update(o)
-        loi = loi or l
-    return out, loi
+    fs = [tp.submit(_gql_part, gl, pairs[i:i + GQL_PROJ]) for i in range(0, len(pairs), GQL_PROJ)]
+
+    def take() -> tuple[dict, str]:
+        out, loi = {}, ""
+        for f in fs:
+            o, l = f.result()
+            out.update(o)
+            loi = loi or l
+        return out, loi
+    return take
+
+
+def batch(gl, items: list, tp) -> tuple[dict, str]:
+    return batch_go(gl, items, tp)()
+
+
+# AC-505: GitLab còn đang tính trạng thái merge của MR mở (danh sách có thể cũ hơn chi tiết): MR này đọc chi tiết, approvals REST như trước AC-505
+MERGE_CHUA_XONG = {"checking", "unchecked", "preparing", "approvals_syncing"}
+GQL_POOL = 2  # AC-505: pool riêng cho GraphQL, không xếp hàng sau discussions trên pool POOL
+
+
+def gql_ok(m: dict) -> bool:
+    """AC-505: MR mở lấy trạng thái merge từ danh sách được (đọc pipeline, người duyệt, quyền qua GraphQL) khi danh sách có detailed_merge_status
+    đã tính xong. Thiếu trường (GitLab cũ) hay đang tính: đọc chi tiết REST."""
+    st = m.get("detailed_merge_status")
+    return m.get("state") != "opened" or bool(st) and st not in MERGE_CHUA_XONG
 
 
 def mr_list(state: str) -> dict:
     """MR theo trạng thái của cả nhóm GitLab của Project (Project cũ chưa có nhóm: từng repo có link). Mỗi nguồn lỗi ghi riêng.
-    AC-346: /user đọc song song với danh sách; MR đang mở đọc chi tiết, approvals, discussions từng MR; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch)."""
+    AC-346: /user đọc song song với danh sách; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch).
+    AC-505: Open cũng qua GraphQL (trừ MR danh sách báo trạng thái merge chưa tính xong: chi tiết, approvals REST); GraphQL trên pool GQL_POOL riêng,
+    gửi ngay khi danh sách về, cùng lúc discussions từng MR mở trên pool POOL."""
     if state not in LIST_MAX:
         raise SystemExit("JIG_LOI tu_choi 400")
     gl = J.GitLab()
@@ -218,15 +241,30 @@ def mr_list(state: str) -> dict:
         except J.HttpError:
             return None
 
-    with ThreadPoolExecutor(POOL) as tp:
+    def take(path: str, empty):
+        try:
+            return gl.get(path) or empty
+        except J.HttpError as e:
+            return e  # row() ném lại (loi_thread), như mr_view
+    with ThreadPoolExecutor(POOL) as tp, ThreadPoolExecutor(GQL_POOL) as gq:
         f_me = tp.submit(who)
         t1 = time.monotonic()
         res = list(tp.map(read, source))
         items = [(m, r) for _, r, its, _ in res for m in its]
         t2 = time.monotonic()
-        ready, gql_loi = ({}, "") if state == "opened" else batch(gl, [m for m, _ in items], tp)
+        got_gql = batch_go(gl, [m for m, _ in items if gql_ok(m)], gq)
+        ds = {(m["project_id"], m["iid"]): tp.submit(take, f"projects/{int(m['project_id'])}/merge_requests/{int(m['iid'])}/discussions?per_page=100", [])
+              for m, _ in items if m.get("state") == "opened"}
+        ready, gql_loi = got_gql()
         t3 = time.monotonic()
-        rows = list(tp.map(lambda x: row(gl, x[0], x[1], *_pre(ready.get((x[0]["project_id"], x[0]["iid"])))), items))
+
+        def one_row(x):
+            key = (x[0]["project_id"], x[0]["iid"])
+            ct, pre = _pre(ready.get(key))
+            if key in ds:
+                pre = {**(pre or {}), "discussions": ds[key].result()}
+            return row(gl, x[0], x[1], ct, pre)
+        rows = list(tp.map(one_row, items))
         me = f_me.result()
     ms = {k: round(v * 1000) for k, v in (("nap", t1 - T0), ("ds", t2 - t1), ("gql", t3 - t2), ("hang", time.monotonic() - t3))}
     return {"mr": sorted(rows, key=lambda m: m["luc"], reverse=True), "nhom": group, "trang_thai": state, "toi": me,

@@ -2,7 +2,7 @@
 """do_toc.py — đo tốc độ màn Git (PRD tăng tốc 2026-12-10, D-110): cầu thật, gl_cmd.py và jenkins_cfm.py thật, GitLab giả (gia_gitlab.py)
 chậm GL_TRE giây mỗi lời gọi (mặc định 0,15, như mạng tới GitLab thật), 30 MR mở trong nhóm.
 
-    python3 man/git/tests/do_toc.py [approve|merge]      (không tham số: chạy mọi ca)
+    python3 man/git/tests/do_toc.py [approve|merge|open]      (không tham số: chạy mọi ca)
 
 Mỗi dòng: ca, số lời gọi GitLab, giây, ngưỡng, ok/HONG. Ra mã 1 nếu một ca vượt ngưỡng hay kết quả sai.
 Ngưỡng giây chỉ kiểm ở đây (.203 dùng chung, thời gian chập chờn); ngưỡng số lời gọi kiểm cả trong test receipt (mr_duyet.py, mr_gop.py).
@@ -45,7 +45,15 @@ def merge(http, T, gl) -> None:
     dong("merge 1", len(loi_goi(T)), time.monotonic() - t, 4, 0.8, d.get("ok") is True)
 
 
-CA = {"approve": approve, "merge": merge}
+def open_(http, T, gl) -> None:
+    """AC-505: bảng Open 60 MR (Refresh, moi=1) ≤ 65 lời gọi, ≤ 1,8 s (danh sách ∥ /user, rồi GraphQL ∥ discussions từng MR)."""
+    dat_gitlab(T, bang_gl([mr(i) for i in range(1, 61)]))
+    t = time.monotonic()
+    _, d = http("/git/mr/ds?state=opened&moi=1")
+    dong("open 60", len(loi_goi(T)), time.monotonic() - t, 65, 1.8, len(d.get("mr") or []) == 60 and not d.get("loi"))
+
+
+CA = {"approve": approve, "merge": merge, "open": open_}
 
 if __name__ == "__main__":
     chon = sys.argv[1:] or list(CA)

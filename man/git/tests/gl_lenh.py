@@ -5,6 +5,7 @@
     python3 man/git/tests/gl_lenh.py
 
 AC-346: Merged/Closed một lời gọi GraphQL (GraphQL giả lấy từ chính bảng GL, GL_GQL=0 là lỗi), hàng bằng đường REST; phiên giữ kết nối so với J.http thật.
+AC-505: Open cũng qua lô GraphQL (trừ MR danh sách báo trạng thái merge đang tính), discussions song song với GraphQL; bảng bằng bản GL_GQL=0 (REST).
 """
 import json
 import sys
@@ -111,7 +112,7 @@ k = ds_of(out) if rc == 0 else {}
 kiem("AC-346", "7 project, GitLab chặn quá 2 project một truy vấn (max complexity): chia nhỏ hỏi lại, đủ 7 MR qua GraphQL, không đọc REST từng MR, doc_gop không lỗi",
      rc == 0 and k.get("doc_gop", {}).get("mr") == 7 and "loi" not in k["doc_gop"] and not [c for c in calls if c.get("get", "").startswith("projects/")] and all(m["pipeline"] == "success" for m in k["mr"]), [rc, err[-300:], k.get("doc_gop"), calls])
 rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=GL)
-kiem("AC-346", "Open vẫn đọc từng MR (chi tiết, approvals, discussions), không GraphQL", rc == 0 and not [c for c in calls if "gql" in c]
+kiem("AC-505", "Open, danh sách không có detailed_merge_status (GitLab cũ): đọc từng MR (chi tiết, approvals, discussions), không GraphQL", rc == 0 and not [c for c in calls if "gql" in c]
      and {P + "1", P + "1/approvals", P + "1/discussions?per_page=100"} <= {c.get("get") for c in calls}, calls)
 os.environ["GL_TRE"] = "0.5"
 t0 = time.monotonic(); rc, out, err, _ = chay_gl(T, "mr-ds", "merged", gl=B20); t1 = time.monotonic() - t0
@@ -119,6 +120,81 @@ os.environ["GL_GQL"] = "0"
 t0 = time.monotonic(); chay_gl(T, "mr-ds", "merged", gl=B20); t2 = time.monotonic() - t0
 os.environ.pop("GL_GQL"); os.environ.pop("GL_TRE")
 kiem("AC-346", f"GitLab chậm 0,5 s/lời gọi: Merged 20 MR {t1:.2f} s ≤ 2 s (danh sách ∥ /user, rồi GraphQL); đường REST cũ {t2:.2f} s", rc == 0 and t1 <= 2.0 < t2, [t1, t2, err[-200:]])
+
+# ── AC-505 (FR-272): Open qua lô GraphQL, discussions từng MR mở song song với GraphQL ──
+from gia_gitlab import loi_goi  # noqa: E402
+
+NOTE_DS = [{"notes": [{"body": NOTE, "resolvable": False}]}, {"notes": [{"body": "fix", "resolvable": True, "resolved": False}]}]
+
+
+def bang_mo(n: int, **sua) -> dict:
+    """n MR mở: danh sách như REST thật (không head_pipeline, không user), chi tiết đủ; pipeline, quyền merge, người duyệt, nháp, xung đột, thread khác nhau."""
+    ds = [mr_gia(i, draft=i % 7 == 0, has_conflicts=i % 11 == 0, squash=i % 2 == 0, detailed_merge_status=["mergeable", "not_approved", "ci_still_running", "draft_status"][i % 4],
+                 head_pipeline={"status": ["success", "failed", "running"][i % 3]} if i % 5 else None, user={"can_merge": i % 3 != 0}, **sua.get(i, {})) for i in range(1, n + 1)]
+    b = bang_gl(ds, approvals={i: AP(i) for i in range(1, n + 1)})
+    b[LIST.format(s="opened", n=100)] = [200, [{k_: v for k_, v in m.items() if k_ not in ("head_pipeline", "user")} for m in ds]]
+    for i in range(1, n + 1):
+        if i % 4 == 1:
+            b[f"{P}{i}/discussions?per_page=100"] = [200, NOTE_DS]
+    return b
+
+
+def bo_doc(k_: dict) -> list:
+    return k_.get("mr", [])
+
+
+B60 = bang_mo(60)
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=B60)
+k = ds_of(out) if rc == 0 else {}
+gets = [c.get("get", "") for c in calls]
+per_mr = [g for g in gets if g.startswith(P) and "discussions" not in g]
+kiem("AC-505", f"mr-ds opened 60 MR: {len(calls)} lời gọi ≤ 65, đúng 1 GraphQL, không GET chi tiết hay /approvals từng MR, discussions 60, doc_gop.mr 60",
+     rc == 0 and len(k["mr"]) == 60 and len(calls) <= 65 and len([c for c in calls if "gql" in c]) == 1 and not per_mr and len([g for g in gets if "discussions" in g]) == 60
+     and k["doc_gop"]["mr"] == 60, [rc, err[-300:], len(calls), per_mr[:3], k.get("doc_gop")])
+os.environ["GL_GQL"] = "0"
+rc2, out2, err2, calls2 = chay_gl(T, "mr-ds", "opened", gl=B60)
+os.environ.pop("GL_GQL")
+k2 = ds_of(out2) if rc2 == 0 else {}
+diff = [(a["iid"], {f: (a[f], b[f]) for f in a if a[f] != b.get(f)}) for a, b in zip(bo_doc(k), bo_doc(k2)) if a != b]
+kiem("AC-505", "so bảng: cùng dữ liệu giả, hàng qua GraphQL bằng hàng qua REST (GL_GQL=0) từng trường; dữ liệu có đủ pipeline, người duyệt, quyền, thread, note MARK khác nhau",
+     rc2 == 0 and len(bo_doc(k2)) == 60 and bo_doc(k) == bo_doc(k2) and k.get("toi") == k2.get("toi") and k2["doc_gop"]["mr"] == 0
+     and len({m["pipeline"] for m in k["mr"]}) == 4 and {m["quyen_gop"] for m in k["mr"]} == {True, False} and {m["duoc"] for m in k["mr"]} == {True, False}
+     and any(m["nguoi_duyet"] for m in k["mr"]) and any(m["da_duyet"] for m in k["mr"]) and any(m["thread"] == 1 and m["env"] for m in k["mr"]) and any(m["nhap"] for m in k["mr"]),
+     [rc2, err2[-300:], diff[:3]])
+BCK = bang_mo(4)
+next(m for m in BCK[LIST.format(s="opened", n=100)][1] if m["iid"] == 3)["detailed_merge_status"] = "checking"  # MR 3: danh sách cũ, chi tiết đã tính xong
+BCK[P + "3"][1]["detailed_merge_status"] = "mergeable"
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=BCK)
+k = ds_of(out) if rc == 0 else {}
+r_ = {m["iid"]: m for m in k.get("mr", [])}
+per_mr = sorted(c["get"] for c in calls if c.get("get", "").startswith(P) and "discussions" not in c["get"])
+kiem("AC-505", "danh sách báo checking: gop lấy từ chi tiết REST (mergeable) của đúng MR đó (chi tiết + approvals), MR khác qua GraphQL",
+     rc == 0 and r_.get(3, {}).get("gop") == "mergeable" and per_mr == [P + "3", P + "3/approvals"] and k["doc_gop"]["mr"] == 3 and r_.get(3, {}).get("nguoi_duyet") == ["Thu Tran", "Khoa Le Van"],
+     [rc, err[-300:], per_mr, r_.get(3)])
+os.environ["GL_GQL_BO"] = "2"
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=BCK)
+os.environ.pop("GL_GQL_BO")
+k = ds_of(out) if rc == 0 else {}
+r_ = {m["iid"]: m for m in k.get("mr", [])}
+per_mr = sorted(c["get"] for c in calls if c.get("get", "").startswith(P) and "discussions" not in c["get"])
+kiem("AC-505", "GraphQL không trả MR 2 (thiếu trong nodes): MR 2 đọc REST, hàng đúng (pipeline, cần, quyền như chi tiết)",
+     rc == 0 and P + "2" in per_mr and P + "2/approvals" in per_mr and r_.get(2, {}).get("pipeline") == "running" and r_.get(2, {}).get("can") == AP(2)["approvals_required"]
+     and r_.get(2, {}).get("quyen_gop") is True and k["doc_gop"]["mr"] == 2, [rc, err[-300:], per_mr, r_.get(2)])
+B500 = {**bang_mo(3), P + "2/discussions?per_page=100": [500, None]}
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=B500)
+k = ds_of(out) if rc == 0 else {}
+r_ = {m["iid"]: m for m in k.get("mr", [])}
+kiem("AC-505", "discussions MR 2 lỗi 500: hàng có loi_thread, không bịa «không có thread»; MR khác đủ thread, hàng vẫn từ GraphQL",
+     rc == 0 and r_.get(2, {}).get("loi_thread") is True and "loi_thread" not in r_.get(1, {}) and r_.get(1, {}).get("thread") == 1 and k["doc_gop"]["mr"] == 3 and not k["loi_repo"],
+     [rc, err[-300:], r_.get(2), k.get("loi_repo")])
+os.environ["GL_TRE"] = "0.4"
+rc, out, err, _ = chay_gl(T, "mr-ds", "opened", gl=bang_mo(8))
+os.environ.pop("GL_TRE")
+lg = loi_goi(T)
+q_ = [c for c in lg if "gql" in c]
+d_ = sorted(c["t0"] for c in lg if "discussions" in c.get("get", ""))
+kiem("AC-505", f"song song (GL_TRE 0,4, 8 MR): GET discussions đầu tiên bắt đầu trước khi GraphQL xong ({round(d_[0] - q_[0]['t0'], 3) if d_ and q_ else '?'} s sau lúc gửi GraphQL < 0,4)",
+     rc == 0 and len(q_) == 1 and len(d_) == 8 and d_[0] < q_[0]["t0"] + 0.4, [rc, err[-300:], q_[:1], d_[:2]])
 
 # Giữ kết nối (nguon/gitlab/phien.py): so với J.http THẬT của skill trên máy chủ HTTP/1.1 cục bộ; đếm kết nối máy chủ nhận
 import importlib.util  # noqa: E402
