@@ -3,13 +3,15 @@
 Check everything (/setup/kiem-het), công cụ trên máy (10 công cụ, FR-213), chia sẻ.
 
 Chỉ có cờ, tên, giờ: không bao giờ trả value token. Cài đặt riêng của Setup (tên hiển thị, tên tổ chức, nhớ mã, thời gian nghỉ PROD, công cụ trên rail,
-đường công cụ thêm) ở CAU_SETUP_TEP (mặc định cạnh tệp mã xác nhận). Hai giá trị lõi đọc ở lúc gọi (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN)
-được đặt theo tệp này lúc cầu mở và khi Save. Nhớ mã theo tập của prototype (FR-212: Ask every time, 5, 15 min, 1 hour); chưa chọn là 15 phút như
-prototype (SAVED_DEF security.remember), không còn 4 giờ cố định của 1.22. Idle time chưa chọn giữ 15 phút."""
+đường công cụ thêm) ở CAU_SETUP_TEP (mặc định cạnh tệp mã xác nhận). Nhớ mã (codes.REMEMBER_SECONDS) được đặt theo tệp này
+lúc cầu mở và khi Save. Nhớ mã theo tập của prototype (FR-212: Ask every time, 5, 15 min, 1 hour); chưa chọn là 15 phút như prototype (SAVED_DEF
+security.remember), không còn 4 giờ cố định của 1.22. Về env thấp khi rảnh (AC-393, FR-233): cờ ve_thap và Idle time ở tệp này, chưa chọn thì bật,
+15 phút (Q-G); trang đọc GET /setup/nghi."""
 
 from __future__ import annotations
 
 import concurrent.futures
+import contextvars
 import json
 import os
 import re
@@ -29,15 +31,18 @@ import du_an
 import keychain
 import to_chuc
 
-from cau import activity, codes, config, confirm, connections, export, owner, prod_session, runner, tools, workspaces
+from cau import activity, codes, config, confirm, connections, export, owner, prod_access, prod_session, runner, tools, workspaces
 from man.setup.cau import setup
 from nguon.argo import login
+from nguon.aws import sso  # AC-396: session_ok (đọc cache) cho giờ hết phiên AWS
 from nguon.aws import env_profile  # profile theo env của workspace: Setup ghi, Secrets đọc (M-SM5)
 
 SETTINGS = Path(os.environ.get("CAU_SETUP_TEP") or config.CODE_FILE.parent / "setup.json").expanduser()
 REMEMBER = ("0", "5", "15", "60")  # phút, đúng tập của prototype (setup.js:235, FR-212)
 REMEMBER_DEFAULT = "15"  # prototype SAVED_DEF security.remember
 IDLE = ("5", "15", "30")
+IDLE_DEFAULT = "15"
+LEGACY_IDLE = "phien-prod.json"  # AC-393 (Q-S1 a): tệp cũ giữ cờ ve_thap; chỉ đọc để chuyển một lần (ai đã tắt thì giữ tắt), xoá ở AC-367
 RAIL = ("cho", "jenkins", "git", "argo", "secret", "ssh", "api")
 UNITS = ("gitlab", "jenkins:np", "jenkins:prod", "argo:np", "argo:prod", "aws")
 CHECK_EVERY = connections.CHECK_EVERY
@@ -93,15 +98,43 @@ def remember() -> str:
 
 def idle_min() -> str:
     v = str(read().get("idle_min") or "")
-    return v if v in IDLE else str(prod_session.IDLE_MIN if str(prod_session.IDLE_MIN) in IDLE else 15)
+    return v if v in IDLE else IDLE_DEFAULT
+
+
+def _legacy_idle() -> bool | None:
+    """Cờ ve_thap của tệp cũ (chỉ có khi người dùng đã bấm công tắc), None khi không có hay hỏng."""
+    try:
+        k = json.loads((config.CODE_FILE.parent / LEGACY_IDLE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    v = k.get("ve_thap") if isinstance(k, dict) else None
+    return v if isinstance(v, bool) else None
+
+
+def idle_on() -> bool:
+    """AC-393: về env thấp khi rảnh. setup.json thắng; chưa có thì cờ của tệp cũ; chưa chọn bao giờ thì bật (Q-G)."""
+    v = read().get("ve_thap")
+    if isinstance(v, bool):
+        return v
+    old = _legacy_idle()
+    return True if old is None else old
+
+
+def nghi() -> dict:
+    """GET /setup/nghi (AC-393, hợp đồng với vo AC-372): cả Mac, không theo workspace."""
+    return {"ve_thap": idle_on(), "nghi_phut": int(idle_min()), "da_luu": isinstance(read().get("ve_thap"), bool)}
 
 
 def apply() -> None:
-    """Đặt hai giá trị lõi theo tệp (lúc cầu mở và sau Save). Nhớ mã luôn theo Setup (chưa chọn: 15 phút); Idle time chưa chọn thì lõi giữ 15 phút."""
-    d = read()
+    """Lúc cầu mở và sau Save: nhớ mã theo Setup (chưa chọn: 15 phút); chuyển cờ ve_thap của tệp cũ vào setup.json một lần (Q-S1 a).
+    Tạm ghi kép Idle time sang prod_session tới AC-367 (ui/chung.js còn đọc phiên cũ tới AC-372)."""
     codes.REMEMBER_SECONDS = int(remember()) * 60
-    if str(d.get("idle_min") or "") in IDLE:
-        prod_session.IDLE_MIN = int(d["idle_min"])
+    with _lock:
+        d = read()
+        if not isinstance(d.get("ve_thap"), bool) and (old := _legacy_idle()) is not None:
+            d["ve_thap"] = old
+            _write(d)
+    prod_session.IDLE_MIN = int(idle_min())
 
 
 def rail_hidden() -> list[str]:
@@ -120,9 +153,25 @@ def _state(svc: str) -> tuple[bool | None, str]:
     return (True, "") if st.get("tt") == "ok" else (False, st.get("chu", "")) if st.get("tt") == "loi" else (None, "")
 
 
-def argo_prod_kept() -> bool:
-    """Q-M10: token Argo PROD bền trong Keychain khi keychain.py có khoá ARGO_PROD_TOKEN; chưa có thì Argo PROD đăng nhập trong phiên PROD (1.22)."""
-    return "ARGO_PROD_TOKEN" in keychain.NAMES
+def _ws() -> str:
+    return str(workspaces.active().get("ma") or "")
+
+
+def _pa_row(nguon: str, since: float | None) -> dict | None:
+    """AC-365 (FR-233): dòng C-PROD-1 của nguồn đã đăng ký trong bộ đệm prod_access (chỉ đọc, không kiểm) cho thẻ PROD, khi nó mới hơn lần thẻ tự kiểm
+    (since); chưa có kết quả thật, hay thẻ vừa kiểm sau đó, thì None (thẻ giữ kết quả của mình)."""
+    r = prod_access.peek(nguon, _ws())
+    ok = r and r["trang_thai"] in ("san_sang", "thieu", "tu_choi", "het_phien", "loi") and (since is None or r["luc"] > since)
+    return r if ok else None
+
+
+def _pa_check(nguon: str) -> dict | None:
+    """AC-365: Test connection của thẻ PROD đi qua phép kiểm chủ nguồn đã đăng ký (prod_access.one fresh, chờ), một đường với hộp PROD access.
+    Nguồn chưa đăng ký (one trả chua_kiem: AC-373, AC-379 chưa vào) hay workspace không dùng PROD (khong_dung) thì None: Setup kiểm như cũ."""
+    r = prod_access.one(_ws(), nguon, fresh=True, wait=True)
+    if r["trang_thai"] == "san_sang":
+        return {"ok": True, "ten": r.get("danh_tinh") or ""}
+    return None if r["trang_thai"] in ("khong_dung", "chua_kiem", "dang_kiem") else {"loi": r.get("ly_do") or "Not connected."}
 
 
 def _argo_left(t: str) -> int:
@@ -156,7 +205,7 @@ def _expired_err(ago: str) -> str:
 
 def units() -> dict:
     """Thẻ GitLab, Jenkins (np, prod), Argo CD (np, prod), AWS. ok: True Connected, False Needs attention, None Not set up (như stOf của prototype)."""
-    s, pp = cai_dat.status(), prod_session.view()
+    s = cai_dat.status()
     out: dict = {}
     ok, err = _state("gitlab")
     m = _memo.get("gitlab", {})
@@ -168,6 +217,8 @@ def units() -> dict:
         m = _memo.get(svc, {})
         jk[k] = {"url": to_chuc.cluster_url("jenkins", "nonprod" if k == "np" else "prod"), "token": has, "ok": ok if has else None, "err": err,
                  "who": m.get("ten") or "", "last": _ago(connections.checked_at.get(svc)), **({"vao": m["vao"]} if "vao" in m else {})}
+    if has and (r := _pa_row("jenkins", connections.checked_at.get("jenkins_prod"))):  # AC-365: thẻ Jenkins PROD theo kết quả mới nhất của phép kiểm chung (prod_access)
+        jk["prod"].update(ok=r["trang_thai"] == "san_sang", err="" if r["trang_thai"] == "san_sang" else r["ly_do"], who=r.get("danh_tinh") or jk["prod"]["who"])
     out["jenkins"] = jk
     st = argo_token.status("nonprod")
     av = login.argo_view()
@@ -179,33 +230,45 @@ def units() -> dict:
           "dang": bool(av.get("dang")), "bao": av.get("bao", ""), "nhac": av.get("nhac", ""), "kieu": av.get("kieu", ""), "cach": av.get("cach", "")}
     if m.get("loi") and np["ok"]:
         np.update(ok=False, err=m["loi"])
-    prod: dict = {"url": to_chuc.cluster_url("argo", "prod"), "kept": argo_prod_kept(), "last": _ago(_memo.get("argo:prod", {}).get("luc")),
-                  "dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}
-    t = ""
-    if prod["kept"]:
-        try:
-            t = keychain.get("ARGO_PROD_TOKEN")
-        except keychain.KeychainError:
-            t = ""
+    prod: dict = {"url": to_chuc.cluster_url("argo", "prod"), "last": _ago(_memo.get("argo:prod", {}).get("luc")), "dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}
+    try:
+        t = keychain.get("ARGO_PROD_TOKEN")
+    except keychain.KeychainError:
+        t = ""
     if t:
         left = _argo_left(t)
         gone = "" if left else _expired(t)
         prod.update(token=True, ok=left > 0 and not _memo.get("argo:prod", {}).get("loi"), err=_memo.get("argo:prod", {}).get("loi") or ("" if left else _expired_err(gone)),
                     exp=("in " + _left(left)) if left else gone, who=_memo.get("argo:prod", {}).get("ten", ""))
-    elif pp["co"] and (pp.get("argo") or {}).get("tt") == "ok":
-        prod.update(token=True, ok=True, err="", who="PROD session", exp="Session ends " + pp["luc"], session=True)
+        if r := _pa_row("argo", _memo.get("argo:prod", {}).get("luc")):  # AC-365: như Jenkins PROD
+            prod.update(ok=r["trang_thai"] == "san_sang" and left > 0, err="" if r["trang_thai"] == "san_sang" and left > 0 else (r["ly_do"] if r["trang_thai"] != "san_sang" else prod["err"]),
+                        who=r.get("danh_tinh") or prod["who"])
     else:
-        prod.update(token=False, ok=None, err=((pp.get("argo") or {}).get("chu", "") if pp["co"] else ""), who="", exp="", session=not prod["kept"])
+        prod.update(token=False, ok=None, err="", who="", exp="")
     out["argo"] = {"np": np, "prod": prod}
     row = connections.aws_row(s)
     tools_ok = bool(s["aws_cli"] and s["boto3"])
     end = connections.sso_expiry(s["aws_phien"]) if s["aws_phien"] else None
     aws_ok = True if row["tt"] in ("ok", "vua") else (False if row["chu"] == "SSO sign-in expired" else None)
+    if aws_ok and end and (end <= time.time() or sso.session_ok(s["aws_phien"])[1] is None):
+        end = None  # AC-396 (FR-228): expiresAt là hạn access token (~1 giờ); có refreshToken hay đã quá mốc mà sts còn nhận thì không biết hạn phiên → không hiện giờ
     out["aws"] = {"url": to_chuc.url("aws"), "ok": aws_ok, "err": row["chu"] if aws_ok is False else "", "tools": tools_ok, "brew": s["brew"],
                   "who": ("SSO · " + s["aws_phien"]) if aws_ok else "", "exp": ("Session ends " + time.strftime("%H:%M", time.localtime(end))) if aws_ok and end else "",
                   "profiles": len(s["aws_profile"]), "dang": s["aws"]["dang"] or s["cai"]["dang"], "cai_dang": s["cai"]["dang"], "loi": s["aws"]["loi"] or s["cai"]["loi"],
                   "chu": row["chu"]}
     return out
+
+
+def waiting() -> dict:
+    """AC-456: trạng thái chờ cho vòng poll của trang (đăng nhập AWS, cài AWS tools, Argo, Argo PROD, phiên bản công cụ). Cùng khoá và cùng nghĩa với
+    conn.aws, conn.argo.np, conn.argo.prod, tools.v_cho của view(), nhưng chỉ đọc khoá và báo cáo trong bộ nhớ: không đọc Keychain, không chạy lệnh.
+    Trang gọi view() (GET /setup/m) đúng một lần khi hết chờ."""
+    app, cau = login.argo_app_state(), login.argo_lock.locked()
+    np = {"dang": cau or bool(app), "bao": login.argo_reports.get("bao", ""), "kieu": "app" if app else "cau" if cau else "", "cach": app.get("kieu", ""),
+          "nhac": "Still waiting for sign-in." if app.get("lai") and time.time() - app["lai"] < login.ARGO_REMIND_TTL else ""}
+    cai, aws = cai_dat.settings_lock.locked(), cai_dat.aws_lock.locked()
+    return {"aws": {"dang": aws or cai, "cai_dang": cai, "loi": cai_dat.aws_report.get("loi", "") or cai_dat.install_report.get("loi", "")},
+            "argo": {"np": np, "prod": {"dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}}, "v_cho": _ver_busy.locked()}
 
 
 def _check_argo(which: str) -> dict:
@@ -215,7 +278,7 @@ def _check_argo(which: str) -> dict:
         t = argo_token.read_token("nonprod")
     else:
         try:
-            t = keychain.get("ARGO_PROD_TOKEN") if argo_prod_kept() else ""
+            t = keychain.get("ARGO_PROD_TOKEN")
         except keychain.KeychainError:
             t = ""
     key = "argo:" + which
@@ -236,6 +299,10 @@ def check(u: str) -> dict:
     """Test connection của một đơn vị."""
     if u not in UNITS:
         return {"loi": "Unknown connection."}
+    if u in ("jenkins:prod", "argo:prod") and (k := _pa_check(u.split(":")[0])) is not None:
+        if u == "argo:prod":
+            _memo["argo:prod"] = {**({"ten": k["ten"]} if k.get("ok") else {"loi": k["loi"]}), "luc": time.time()}
+        return k
     if u in ("gitlab", "jenkins:np", "jenkins:prod"):
         svc = {"gitlab": "gitlab", "jenkins:np": "jenkins", "jenkins:prod": "jenkins_prod"}[u]
         k = connections.setup_check(svc)
@@ -245,8 +312,6 @@ def check(u: str) -> dict:
     if u == "argo:np":
         return _check_argo("np")
     if u == "argo:prod":
-        if not argo_prod_kept():
-            return {"loi": "Argo PROD signs in with the PROD session. Use Security › Sign in to PROD…"}
         return _check_argo("prod")
     row = connections.aws_row(cai_dat.status())
     return {"ok": True} if row["tt"] in ("ok", "vua") else {"loi": row["chu"]}
@@ -261,10 +326,12 @@ def check_all(stale_only: bool = False) -> dict:
             todo.append(u)
     if argo_token.status("nonprod")["co"] and (not stale_only or time.time() - (_memo.get("argo:np") or {}).get("luc", 0) >= CHECK_EVERY):
         todo.append("argo:np")
-    if argo_prod_kept() and not stale_only:
+    if not stale_only:
         todo.append("argo:prod")
+    if not stale_only:
+        prod_access.forget()  # AC-364: Check everything kiểm lại cả hộp PROD access
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
-        list(ex.map(check, todo))
+        list(ex.map(lambda c, u: c.run(check, u), [contextvars.copy_context() for _ in todo], todo))  # AC-365: luồng của pool không mang workspace của yêu cầu (ContextVar); thẻ PROD kiểm qua prod_access theo workspace
     if not stale_only:
         tools.scan_tools(True)
         _versions.clear()
@@ -286,15 +353,18 @@ def save_token(u: str, value: str, user: str = "") -> dict:
         k = setup.setup_token("JENKINS_NONPROD_TOKEN" if u == "jenkins:np" else "JENKINS_PROD_TOKEN", user + ":" + value)
         if not k.get("loi"):
             _memo["jenkins" if u == "jenkins:np" else "jenkins_prod"] = {x: k[x] for x in ("ten", "vao") if x in k}
+            if u == "jenkins:prod":
+                prod_access.forget("jenkins")  # AC-364: token PROD mới, hộp PROD access kiểm lại
         return k
     if u == "argo:np":
         k = setup.setup_argo(value)
         return k if k.get("loi") else _check_argo("np")
     if u == "argo:prod":
-        if not argo_prod_kept():
-            return {"loi": "Argo PROD signs in with the PROD session. Use Security › Sign in to PROD…"}
         k = _keep_argo_prod(re.sub(r"^\d+:", "", value))
-        return k if k.get("loi") else _check_argo("prod")
+        if k.get("loi"):
+            return k
+        prod_access.forget("argo")  # AC-364
+        return check("argo:prod")
     return {"loi": "Unknown connection."}
 
 
@@ -346,7 +416,8 @@ def _run_argo_prod() -> None:
         if rc == 0 and m:
             said = _keep_argo_prod(m.group(1)).get("loi", "")
             if not said:
-                _check_argo("prod")
+                prod_access.forget("argo")  # AC-364: Sign in Argo PROD xong
+                check("argo:prod")
         elif not _argo_prod["huy"]:
             rest = ARGO_LINE.sub("", out).strip().splitlines()
             said = rest[-1] if rest else "Argo PROD sign-in did not finish."
@@ -361,8 +432,6 @@ def _run_argo_prod() -> None:
 
 def argo_prod_login() -> dict:
     """Sign in to Argo của phần PROD (Setup › Connections): mở trang đăng nhập SSO của Argo PROD trong trình duyệt, chờ nền, token vào Keychain."""
-    if not argo_prod_kept():
-        return {"loi": "Argo PROD signs in with the PROD session. Use Security › Sign in to PROD…"}
     if not to_chuc.cluster_url("argo", "prod"):
         return {"loi": "No Argo PROD address yet. Set it in General."}
     if not _argo_prod_lock.acquire(blocking=False):
@@ -386,7 +455,7 @@ FORGET = {"gitlab": ("GITLAB_PAT", "gitlab"), "jenkins:np": ("JENKINS_NONPROD_TO
 
 def forget(u: str) -> dict:
     """Forget (FR-211): xoá token khỏi Keychain (và tệp token Argo cũ nếu còn), trạng thái về Not set up."""
-    if u not in FORGET or (u == "argo:prod" and not argo_prod_kept()):
+    if u not in FORGET:
         return {"loi": "Unknown connection."}
     name, svc = FORGET[u]
     try:
@@ -403,6 +472,8 @@ def forget(u: str) -> dict:
         connections.state.pop(svc, None)
         connections.checked_at.pop(svc, None)
     _memo.pop(svc, None)
+    if u in ("jenkins:prod", "argo:prod"):
+        prod_access.forget(u.split(":")[0])  # AC-364
     runner.memory.clear()
     activity.log_event("CAI-DAT", "quen-token", name)
     return {"ok": True, **view()}
@@ -615,9 +686,11 @@ def save(tab: str, values: dict) -> dict:
                 d["remember"] = str(vals["security.remember"])
             if "security.idleMin" in vals:
                 d["idle_min"] = str(vals["security.idleMin"])
+            if "security.idle" in vals:
+                d["ve_thap"] = vals["security.idle"] is True
             _write(d)
         if "security.idle" in vals:
-            prod_session.set_idle_return(vals["security.idle"] is True)
+            prod_session.set_idle_return(vals["security.idle"] is True)  # ghi kép tới AC-367
         apply()
         if "security.remember" in vals:
             codes.forget_code("doi-thoi-gian")
@@ -685,12 +758,11 @@ def view() -> dict:
     p = du_an.current()
     profiles = sorted(cai_dat.read_aws()[1])
     x = export.export_view()
-    pp = prod_session.view()
     return {
         "ten": d.get("ten") or "", "to_chuc": d.get("to_chuc") or "", "addr": addr, "preprod": "prod" if to_chuc.preprod_uses() == "prod" else "np",
         "preprod_env": bool(os.environ.get("JIG_PREPROD_USES")),
-        "conn": units(), "code": _code(), "idle": {"on": pp["ve_thap"], "min": idle_min()},
-        "prod": {k: pp[k] for k in ("co", "da", "luc", "con_phut", "dang", "loi", "profile")} | {"profiles": len(pp["profiles"])},
+        "conn": units(), "code": _code(), "idle": {"on": idle_on(), "min": idle_min()},
+        "prod_access": prod_access.view(_ws()),  # AC-364, AC-365 (FR-233): hộp PROD access đầu tab Connections; không còn ảnh phiên PROD
         "tools": tool_rows(), "term_ttyd": config.TERM_MODE == "ttyd", "rail_an": rail_hidden(),
         "ws": ws, "du_an": {"ma": p["ma"], "ten": p["ten"]},
         "du_an_ds": [{"ma": i["ma"], "ten": i["ten"], "mau": i.get("mau", 0), "so_repo": len(i["repos"]), "envs": i.get("envs", []), "co_san": bool(i.get("co_san")),

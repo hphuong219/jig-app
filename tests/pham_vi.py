@@ -69,9 +69,10 @@ def loi(f, kieu=Exception) -> str:
 
 
 # ── AC-201 (W19-1): scope và proxy
-NAY = {"services": {"svc": "nhom-pay", "pay-rieng": "nhom-pay"}, "env": ["SIT", "UAT"], "sm": ["sit", "uat", "prod"], "jk": {"sit": "SIT", "uat": "UAT", "prod": "UAT"}, "tu": {"UAT"}}
+# AC-411 (D-80): ENV_JENKINS["prod"] luôn là PROD (không trượt sang env cao nhất), AUTO_APPROVE luôn có PROD
+NAY = {"services": {"svc": "nhom-pay", "pay-rieng": "nhom-pay"}, "env": ["SIT", "UAT"], "sm": ["sit", "uat", "prod"], "jk": {"sit": "SIT", "uat": "UAT", "prod": "PROD"}, "tu": {"UAT", "PROD"}}
 KIA = {"services": {"svc": "nhom-tool", "tool-rieng": "nhom-tool"}, "env": ["DEV", "QA", "PREPROD"], "sm": ["dev", "qa", "preprod", "prod"],
-       "jk": {"dev": "DEV", "qa": "QA", "preprod": "PREPROD", "prod": "PREPROD"}, "tu": {"QA", "PREPROD"}}
+       "jk": {"dev": "DEV", "qa": "QA", "preprod": "PREPROD", "prod": "PROD"}, "tu": {"QA", "PREPROD", "PROD"}}
 S, E, SM, J, A = du_an.SERVICES, du_an.ENV_ORDER, du_an.SM_ENV, du_an.ENV_JENKINS, du_an.AUTO_APPROVE
 
 
@@ -176,7 +177,7 @@ import ast  # noqa: E402
 BANG = (G / "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md").read_text(encoding="utf-8")
 TEP = [*sorted(G.glob("cau/*.py")), *sorted(x for x in G.glob("man/*/cau/*.py") if x.parts[-3] != "ssh"), *sorted(G.glob("nguon/*/*.py")),  # FR-215: như 1.22, màn SSH (cau/ssh/) ngoài bảng này
        *(G / x for x in ("cai_dat.py", "do_may.py", "to_chuc.py", "argo_sso.py", "keychain.py", "jenkins_cfm.py", "doi_chieu_env.py", "jig_check.py"))]
-MO = ("Thread", "ThreadPoolExecutor", "Popen", "Timer", "spawn")
+MO = ("Thread", "ThreadPoolExecutor", "Popen", "Timer", "spawn", "child_run")  # AC-474: runner.child_run mở tiến trình con
 KHO = ("Lock", "RLock", "local", "ThreadPoolExecutor", "PerProject", "Plans", "JobLock", "ContextVar", "deque", "defaultdict")
 
 
@@ -200,6 +201,9 @@ def quet(p: Path) -> tuple[set, set, list]:
                     if h:
                         mo.add(f"{ten}.{h}()")
                     if (p.parent.name == "cau" or p.parent.parent.name == "nguon") and f.startswith("subprocess.") and "sys.executable" in ast.unparse(c) and "child_env" not in ast.unparse(next((k.value for k in c.keywords if k.arg == "env"), ast.Constant(0))):
+                        thieu.append(f"{ten}:{c.lineno}")
+                    # AC-474: child_run không env là child_env mặc định; có env= thì phải dựng từ child_env
+                    if f.split(".")[-1] == "child_run" and "sys.executable" in ast.unparse(c) and any(k.arg == "env" and "child_env" not in ast.unparse(k.value) for k in c.keywords):
                         thieu.append(f"{ten}:{c.lineno}")
             di(c, h)
     di(cay, "")
@@ -450,14 +454,15 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod") for x in routes.MAC_POST))
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
+      "/tac-vu/huy") for x in routes.MAC_POST))
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
 MAC_GET = {"/", "/ui/mau", "/ui/", "/phien-ban", "/secret", "/cai-dat", "/phien-prod", "/cai-dat/trang-thai", "/ma/nho", "/ssh", "/ssh/tach", "/ssh/cm.js", "/ssh/pty", "/ssh/pty/cookie", "/ssh/trang-thai", "/ssh/su-kien", "/ssh/khong-gian",
            "/ssh/lenh-luu", "/ssh/cong", "/ssh/cong/nghe", "/ssh/tai", "/workspace", "/cho-toi", "/nhat-ky", "/nhat-ky/xuat", "/ket-noi", "/sm/sso", "/argo/trang-thai", "/api", "/api/mau",
            "/cho", "/jenkins", "/git", "/argo", "/ssh/vendor/xterm.js", "/ssh/vendor/addon-fit.js", "/ssh/vendor/addon-unicode11.js", "/ssh/terminal_ime.js",
-           "/setup/m", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
+           "/setup/m", "/setup/cho", "/setup/prod", "/setup/nghi", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
 check("AC-202", f"bảng đường: {len(GET)} đường GET đều được xếp loại", GET == routes.PROJECT_GET | MAC_GET and not routes.PROJECT_GET & MAC_GET, sorted(GET ^ (routes.PROJECT_GET | MAC_GET)))
 check("AC-202", "đường POST lạ coi là gắn Project", routes.bound("POST", "/duong-moi") and not routes.bound("POST", "/ssh/mo") and routes.bound("GET", "/viec/abc"))
 

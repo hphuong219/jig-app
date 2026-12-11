@@ -11,7 +11,8 @@ const dauSetup=ghi=>{const k=khungApp();let co=false;try{co=!!sessionStorage.get
   return goc?{'X-Jig-Project':goc}:{}};
 const jigDauYeuCau=ghi=>{try{if(String(location.pathname)==='/cai-dat')return dauSetup(ghi)}catch(e){}const da=window.JIG_DU_AN,w=window.JIG_WS;
   return{...(typeof da==='string'&&da?{'X-Jig-Project':da}:{}),...(typeof w==='string'?{'X-Jig-Workspace':w}:{})}};
-{const goc=window.fetch;if(goc)window.fetch=(u,o)=>{if(typeof u!=='string'||!/^\/(?![\/\\])/.test(u))return goc(u,o);const them=jigDauYeuCau(!!(o&&o.method&&o.method!=='GET')),h=(o&&o.headers)||{},dat=Object.keys(them);if(!dat.length)return goc(u,o);
+// AC-470: lời gọi mang tac_vu (tác vụ của JIG.task, layDa/guiDa) đi qua t.fetch của tác vụ (X-Jig-Task, signal, kết quả huỷ); t.fetch gọi lại lớp này để gắn header.
+{const goc=window.fetch;if(goc)window.fetch=(u,o)=>{if(o&&o.tac_vu&&typeof o.tac_vu.fetch==='function'){const{tac_vu:tv,...r}=o;return tv.fetch(u,r)}if(typeof u!=='string'||!/^\/(?![\/\\])/.test(u))return goc(u,o);const them=jigDauYeuCau(!!(o&&o.method&&o.method!=='GET')),h=(o&&o.headers)||{},dat=Object.keys(them);if(!dat.length)return goc(u,o);
   if(typeof h.has==='function'){const n=new Headers(h);dat.forEach(k=>{if(!n.has(k))n.set(k,them[k])});return goc(u,{...o,headers:n})}
   const co=Object.keys(h).map(x=>x.toLowerCase());return goc(u,{...o,headers:{...Object.fromEntries(dat.filter(k=>!co.includes(k.toLowerCase())).map(k=>[k,them[k]])),...h}})}}
 const lay=async d=>(await fetch(d,{cache:'no-store'})).json();
@@ -52,7 +53,7 @@ document.querySelectorAll('.nav button').forEach(b=>{b.onclick=()=>moMan(b.datas
 const manCu=mac=>{let m=null;try{m=wsMa()?manNho()[CC_TRANG]:sessionStorage.getItem(document.title)}catch(e){}moMan(manMac=m&&$('#m-'+m)?m:mac);manDoi=false};
 const coGo=ids=>ids.some(i=>{const o=document.getElementById(i);return o&&o.value.trim()});
 const viecDo=()=>[...top.document.querySelectorAll('#ct-khung iframe,#jk-khung iframe,#gt-khung iframe,#ar-khung iframe,#sm-khung iframe,#ap-khung iframe,#cd-khung iframe')].map(f=>f.contentWindow).concat(window).filter((w,i,a)=>a.indexOf(w)===i).flatMap(w=>{try{const x=w.jigDangDo&&w.jigDangDo();return x?[x]:[]}catch(e){return[]}});
-window.hoiBoDo=()=>{const ds=viecDo();return !ds.length||confirm('Switching project discards what you have not saved: '+ds.join('; ')+'. Switch anyway?')};
+window.hoiBoDo=()=>{const ds=viecDo();return !ds.length||confirm('Switching project discards unsaved or running work: '+ds.join('; ')+'. Switch anyway?')};
 // FR-132: Project vừa đổi được nhớ theo workspace, PROD thì bỏ: Project mới mở ở env thấp nhất. Chưa có workspace nào thì không ghi gì.
 const duAnNho=ma=>{if(!wsCo())return;wsGhi('du_an',ma);prodBo()};
 // Có Khung thì Khung đổi (FR-133: hỏi việc dở, POST hay chỉ sessionStorage ở cửa sổ phụ, nhớ Project, bỏ PROD, nạp lại khung của cửa sổ này). Không có Khung thì như cũ.
@@ -81,11 +82,13 @@ const hangDuAn=k=>{const nv=$('.nav');if(!nv)return;const w=WS.ma?WS:null,ds=w?k
   if(nv.classList.contains('ws-cum')){nv.classList.remove('ws-cum');nv.querySelectorAll('.j-kn,.hd-nut,#pp-chip,.ws-nhan').forEach(n=>n.remove())}
   if(!nh){nh=el('nav',null,'j-tabs');nh.id='du-an-tabs';nh.setAttribute('aria-label','Projects');nh.style.borderBottom='1px solid var(--line)';nv.before(nh)}nh.setAttribute('aria-label',mot?'Workspace':'Projects');
   if(mot){const n=el('span',chu,'ws-nhan');n.title=chu;nh.replaceChildren(n)}
-  else{const nut=(t,c)=>{const b=el('button',t,'j-tab j-tab--nho');b.type='button';b.onclick=c;return b};const nhan=el('span','Project','dem');nhan.style.cssText='align-self:center;padding:0 var(--k-3) 0 var(--k-4);flex:none';const them=nut('+',()=>{top.location.hash='cai-dat'});them.id='du-an-them';them.title='Add a project';them.setAttribute('aria-label','Add a project');
+  else{const nut=(t,c)=>{const b=el('button',t,'j-tab j-tab--nho');b.type='button';b.onclick=c;return b};const nhan=el('span','Project','dem');nhan.style.cssText='align-self:center;padding:0 var(--k-3) 0 var(--k-4);flex:none';const them=nut('+',()=>moSetupD(''));them.id='du-an-them';them.title='Add a project';them.setAttribute('aria-label','Add a project');
     nh.replaceChildren(nhan,...ds.map(p=>{const dang=p.ma===k.du_an.ma,b=nut(p.ten,()=>{if(!dang)doiDuAn(p.ma,nh)});b.dataset.ma=p.ma;b.title=p.so_repo+' repos';b.setAttribute('aria-selected',dang);return b}),...(w?[]:[them]))}
   cumPhai(nh);window.ppVe&&window.ppVe()};
+// AC-369 (FR-234): mở Setup một đường: JIG.openSetup (trang Midnight) → shell jigMoSetup; trang không có shell thì hash #setup
+const moSetupD=d=>{try{if(window.JIG&&window.JIG.openSetup)return window.JIG.openSetup(d);if(top.jigMoSetup)return top.jigMoSetup(d);top.location.hash='setup'}catch(e){}};
 window.veThieu=async()=>{const can=document.body.dataset.can;if(!can)return;let k;try{k=await lay('/cai-dat/trang-thai')}catch(e){return}if(!k||k.loi)return;GOP_TT=k;wsNhan(k.ws);hangDuAn(k);const dc=$('.nav [data-man=doi-chieu]');if(dc){dc.hidden=!k.du_an.doi_chieu;if(dc.hidden&&dc.getAttribute('aria-selected')==='true')$('.nav button').click()}const t=k.thieu[can]||[];let b=$('#thieu');
-  if(!t.length){if(b)b.remove();return}if(!b){b=el('div',null,document.documentElement.dataset.theme==='midnight'?'callout warn':'j-bao j-bao--vua');b.id='thieu';document.body.prepend(b)}const a=el('a','Open Setup');a.href='#';a.onclick=e=>{e.preventDefault();top.location.hash='cai-dat'};b.replaceChildren('Finish setup first: '+t.join(', ')+'. ',a)};veThieu();
+  if(!t.length){if(b)b.remove();return}if(!b){b=el('div',null,document.documentElement.dataset.theme==='midnight'?'callout warn':'j-bao j-bao--vua');b.id='thieu';document.body.prepend(b)}const a=el('a','Open Setup');a.href='#';a.onclick=e=>{e.preventDefault();moSetupD('')};b.replaceChildren('Finish setup first: '+t.join(', ')+'. ',a)};veThieu();
 // FR-101: một thanh env dưới hàng mục của Công cụ, thay các nút env riêng của từng tab. Một env cho mọi tab và mọi Công cụ (jig-env, trong workspace có mã thì jig-ws-<mã>; cùng origin nên chung một localStorage).
 // sel: các ô chọn env, ô có thể từ chối (Fill hỏi khi bỏ bản nháp) đứng đầu; ô từ chối thì dừng, các ô sau không đổi. ban(): câu lý do khi Công cụ đang chạy việc thì không đổi.
 // PROD: thanh đỏ và dòng You are working on PRODUCTION; shell tô viền cửa sổ (veProd). Màu lấy từ token --nang, không viết mã màu.
@@ -248,8 +251,9 @@ const daTen=ma=>(gopDa().find(p=>p.ma===ma)||{ten:ma}).ten;
 // Project of a row in a list that is not merged: the project of the page once workspaces exist, else empty (the fetch wrapper of chung.js adds its header).
 const daDong=()=>gopWs()?daTrang():'';
 const daDau=ma=>(ma?{'X-Jig-Project':ma}:{});
-const layDa=async(ma,duong)=>(await fetch(duong,{cache:'no-store',...(ma?{headers:daDau(ma)}:{})})).json();
-const guiDa=async(ma,duong,than)=>(await fetch(duong,{method:'POST',headers:{'Content-Type':'application/json',...daDau(ma)},body:JSON.stringify(than)})).json();
+// t (AC-470): a task of JIG.task; when given, the call carries tac_vu and the fetch wrapper above hands it to t.fetch (X-Jig-Task, signal, cancel result).
+const layDa=async(ma,duong,t)=>(await fetch(duong,{cache:'no-store',...(ma?{headers:daDau(ma)}:{}),...(t?{tac_vu:t}:{})})).json();
+const guiDa=async(ma,duong,than,t)=>(await fetch(duong,{method:'POST',headers:{'Content-Type':'application/json',...daDau(ma)},body:JSON.stringify(than),...(t?{tac_vu:t}:{})})).json();
 // Reads `duong` (text, or (ma)=>text) once per project, at most four at a time. A newer call with the same khoa makes this one return null.
 const gopDoc=async(duong,{du_an,khoa})=>{const k=khoa||String(duong),luot=GOP_LUOT[k]=(GOP_LUOT[k]||0)+1,con=()=>GOP_LUOT[k]===luot,cho=[...du_an],ra={};
   const tho=async()=>{while(cho.length&&con()){const ma=cho.shift();let d=null,l='';try{d=await layDa(ma,typeof duong==='function'?duong(ma):duong)}catch(e){l='Jig cannot be reached.'}

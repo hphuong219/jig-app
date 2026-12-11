@@ -98,7 +98,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
                   CAU_ARGO_TOKEN=str(T / "argo.token"), ARGO_NONPROD_URL=URL, JIG_SECURITY_BIN=str(T / "bin/security"), CAU_VAI_MAC_DINH="ops", PATH=str(T / "bin") + ":" + os.environ["PATH"])
 
 import du_an  # noqa: E402
-from cau import codes, config, prod_session, runner  # noqa: E402
+from cau import codes, config, runner  # noqa: E402
 from man.argo.cau import argo
 
 sai = 0
@@ -184,6 +184,10 @@ try:
         SUA["POST"] = (ma_http, than)
         k, r, post = lam()
         check(ten, r.get("loi") == can and "127.0.0.1" not in r["loi"], r)
+        if ma_http == 403:  # AC-380: 403 lúc sync được học 5 phút: mở hộp Sync lại bị cầu từ chối; bỏ điều đã học cho các ca sau
+            k2 = argo.sync_plan("sit-cfm-order-svc")
+            check("AC-380 sau 403: mở hộp Sync lại bị từ chối (kieu quyen), không cần đọc lại", k2.get("kieu") == "quyen" and "ma" not in k2, k2)
+            argo.can_i_forget()
     SUA["POST"] = (503, {"message": "upstream"})
     k, r, post = lam()
     check("Argo lỗi 5xx sau khi đã gửi: không rõ kết quả, kèm đường mở app", r.get("kieu") == "khong_ro" and "does not know if the sync started" in r["loi"] and r["url"].endswith("/applications/sit-cfm-order-svc"), r)
@@ -201,7 +205,13 @@ try:
     ENVX = {**os.environ, "PATH": config.PATH_ENV}
     out = subprocess.run([sys.executable, str(G / "argo_token.py"), "sync", "prod", "prod-cfm-order-svc", R], capture_output=True, text=True, env=ENVX).stdout
     check("FR-199: tiến trình con tới PROD chỉ qua cụm PROD; Setup chưa có địa chỉ Argo PROD thì Not set (chua-dat), không gọi Argo nào", json.loads(out.strip().splitlines()[-1]).get("loi") == "chua-dat" and not GOI, [out, GOI])
-    check("cầu: env PROD bị chặn ở prod_session.gate (chưa có phiên PROD) dù bảng có lọt app PROD", prod_session.gate("PROD") is not None)
+    goc_find = argo.find_app
+    argo.find_app = lambda a: ("order-svc", "PROD")
+    try:
+        kp = argo.sync_plan("prod-cfm-order-svc")
+    finally:
+        argo.find_app = goc_find
+    check("AC-381 cầu: env PROD không còn chốt phiên PROD: sync_plan đi thẳng tới bước đọc Argo PROD (Not set ở đây)", kp.get("kieu") == "chua-dat", kp)
     # AC-322 (FR-217): lô mở 4 kế hoạch cùng lúc lúc đệm argo-app lạnh → một tiến trình app-ds đọc Argo, ba lời gọi kia chờ rồi trúng đệm
     import contextvars
     runner.delete_buffer("argo-app")
@@ -265,6 +275,38 @@ try:
         check("AC-325 mã quá hạn: «expired», 0 POST; mở lại → mã mới, cùng ban, han 600, gửi mã mới đúng một POST",
               "expired" in cu.get("loi", "") and k2.get("ma") and k2["ma"] != k["ma"] and k2.get("ban") == k.get("ban") and k2.get("han") == 600 and r4.get("ok")
               and [g[1] for g in GOI if g[0] == "POST"] == [f"/api/v1/applications/{LO[1]}/sync"], [cu, k2.get("ma"), r4, GOI])
+        # AC-511 (FR-275): lô Sync 3 app sau khi bảng đã đọc: ánh xạ app -> (repo, env) «argo-tv» thay app-ds. Đệm bảng qua 20 s, Sync app 1 xoá đệm argo-app,
+        # vậy mà mở kế hoạch app 1, 2, 3 không GET danh sách app nào (app 2 gọi app-ds là sai). Mỗi kế hoạch vẫn đọc lại app (refresh=normal) ngay khi mở.
+        argo.argo_list(True)
+        got = runner.memory.get(runner.counter_lock("argo-app"))
+        runner.memory[runner.counter_lock("argo-app")] = (time.time() - 1, got[1])  # đồng hồ giả: đệm 20 s đã hết
+        GOI.clear()
+        k1 = argo.sync_plan(LO[0])
+        r1 = argo.sync_run(k1.get("ma", ""), "SIT", "")
+        k23 = [argo.sync_plan(a) for a in LO[1:]]
+        ds = [g for g in GOI if g[0] == "GET" and g[1].split("?")[0] == "/api/v1/applications"]
+        check("AC-511 lô 3 app sau khi có bảng: mở app 1, gửi app 1 (xoá đệm argo-app), mở app 2, app 3 — 0 GET danh sách app; mỗi kế hoạch (và lần gửi app 1) vẫn đọc lại app của nó",
+              not ds and k1.get("ma") and r1.get("ok") and all(k.get("ma") and k.get("env") == "SIT" for k in k23)
+              and [g[1].split("?")[0] for g in GOI if g[0] == "GET" and "refresh=normal" in g[1]] == [f"/api/v1/applications/{a}" for a in (LO[0], *LO)], [ds, r1, [k.get("loi") for k in [k1, *k23]], GOI])
+    # AC-413 (D-80, FR-246): Project pa không khai PROD (SIT, PT). Có URL Argo PROD thì Sync PROD tìm được app PROD (đệm argo-bang:PROD mà trang
+    # vừa đọc), không «not in the Argo list»; không URL thì từ chối như cũ. Không gửi gì tới Argo nonprod.
+    with du_an.scope("pa"):
+        dem = (time.time() + 20, {"apps": [{"ten": "prod-pa-lo-a-svc", "repo": "lo-a-svc"}]})
+        os.environ["ARGO_PROD_URL"] = "http://127.0.0.1:9"  # cổng đóng: Argo PROD giả không có, chỉ cần cầu nhận PROD là env của màn
+        try:
+            runner.delete_buffer("argo-app")
+            runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+            GOI.clear()
+            co = argo.sync_plan("prod-pa-lo-a-svc")
+            post_co = [g for g in GOI if g[0] == "POST"]
+        finally:
+            os.environ.pop("ARGO_PROD_URL", None)
+        runner.delete_buffer("argo-app")
+        runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+        khong = argo.sync_plan("prod-pa-lo-a-svc")
+        runner.delete_buffer("argo-bang:PROD")
+    check("AC-413 F2: Project không khai PROD, có URL Argo PROD: Sync PROD không «not in the Argo list» (tới bước đọc Argo PROD), 0 POST; không URL: «not in the Argo list»",
+          "not in the Argo list" not in str(co.get("loi") or co.get("cau") or "") and co.get("loi") and not post_co and "not in the Argo list" in str(khong.get("loi") or ""), [co, khong])
     (T / "argo.token").write_text("x.e30.y")
     runner.delete_buffer("argo-app")
     k = argo.sync_plan("sit-cfm-order-svc")

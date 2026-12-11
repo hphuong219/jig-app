@@ -10,8 +10,8 @@ const bang = require('./nguon_cau.cjs').bangDuong;  // FR-215: bảng gom từ c
 const PROJECT = bang('PROJECT_POST'), MAC = bang('MAC_POST');
 const tep = (d, duoi) => fs.readdirSync(path.join(G, d)).filter((f) => f.endsWith(duoi)).map((f) => d + '/' + f);
 const SSH = [...tep('man/ssh/trang/js', '.js'), ...tep('man/ssh/trang/tach', '.js'), 'man/ssh/trang/ssh.html', 'man/ssh/trang/sh.js', 'man/ssh/trang/sh-lib.js', 'man/ssh/trang/sh-term.js', 'man/ssh/trang/sh.html'],
-  // Jig Midnight: trang của màn là ES module (man/<màn>/trang/<màn>.js, sm.js, api.js); secret.js là trang Secrets 1.22 trong ngăn kéo Fill secrets
-  TRANG = ['cho', 'jenkins', 'git', 'argo', 'secret'].map((t) => `man/${t}/trang/${t}.js`).concat('man/secret/trang/sm.js', 'man/api/trang/api.js', 'ui/chung.js', 'ui/cong-cu.js');
+  // Jig Midnight: trang của màn là ES module (man/<màn>/trang/<màn>.js, sm.js, api.js); trang Secrets 1.22 (secret.js) gỡ ở AC-392
+  TRANG = ['cho', 'jenkins', 'git', 'argo'].map((t) => `man/${t}/trang/${t}.js`).concat('man/secret/trang/sm.js', 'man/api/trang/api.js', 'ui/chung.js', 'ui/cong-cu.js');
 // Mọi đường viết thẳng trong mã (kể cả truyền qua biến), ở app là appendingPathComponent("ma/quen")
 const chu = (f) => [...doc(f).matchAll(f.endsWith('.swift') ? /appendingPathComponent\("\/?([^"]+)"\)/g : /["'`]\/([a-z][a-z0-9-]*(?:\/[a-z0-9-]+)*)(?=["'`?])/g)].map((m) => '/' + m[1]);
 // Lời gọi POST: gui, guiDa(ma, …), post, postTim và fetch có method POST ngay sau đường
@@ -35,12 +35,11 @@ test('AC-202 sáu trang và Setup: đường POST nào cũng được xếp lo�
   // Bí danh của màn (NEW ở man/<màn>/cau: /cho/<đường 1.22>, /setup/<đường /cai-dat/>) đi về đường gốc trong bảng
   const goc = (x) => x.replace(/^\/cho\/(?=duyet)/, '/').replace(/^\/setup\/(?=ma|cai-aws|aws\/)/, '/cai-dat/');
   for (const f of [...TRANG, 'man/setup/trang/setup.js']) { const ds = [...new Set(post(f))]; if (!/chung\.js|cong-cu\.js/.test(f)) assert.ok(ds.length, f); assert.deepEqual(ds.filter((x) => !MAC.has(goc(x)) && !PROJECT.has(goc(x))), [], f); }
-  assert.ok(post('man/cho/trang/cho.js').includes('/cho/duyet/nhieu') && post('man/jenkins/trang/jenkins.js').includes('/chay') && post('man/git/trang/git.js').includes('/mr/gop') && post('man/secret/trang/secret.js').includes('/sm/day'), 'bắt được postP, busyCall, C.post và gui');
+  assert.ok(post('man/cho/trang/cho.js').includes('/cho/duyet/nhieu') && post('man/jenkins/trang/jenkins.js').includes('/chay') && post('man/git/trang/git.js').includes('/mr/gop') && post('man/secret/trang/sm.js').includes('/sm/day'), 'bắt được postP, busyCall, C.post và JIG.post');
 });
 test('AC-202 mọi trang gọi đường gắn Project đều nối chung.js (lớp bọc fetch) vào trước mã của mình, và không trang nào bỏ lớp bọc', () => {
-  // Midnight: trang nạp chung.js (lớp bọc fetch gắn X-Jig-Project) bằng <script> thường trước <script type="module"> của màn; trang Secrets 1.22 giữ khuôn cũ
+  // Midnight: trang nạp chung.js (lớp bọc fetch gắn X-Jig-Project) bằng <script> thường trước <script type="module"> của màn
   for (const f of ['cho', 'jenkins', 'git', 'argo', 'secret/sm', 'api', 'setup'].map((t) => `man/${t.includes('/') ? t.split('/')[0] : t}/trang/${t.split('/').pop()}.html`)) assert.match(doc(f), /<script>__CHUNG__<\/script>[\s\S]*<script type="module">__PAGE_JS__/, f);
-  assert.match(doc('man/secret/trang/secret.js'), /^__CHUNG__\n/);
   for (const f of [...TRANG, 'man/setup/trang/setup.js', 'ui/jig.js']) assert.doesNotMatch(doc(f), /XMLHttpRequest|sendBeacon|new Request\(/, f);
   assert.match(doc('cau/routes.py'), /window\.JIG_DU_AN=/); assert.match(doc('cau/server.py'), /routes\.page_head\(\) \+ pages\.JS_SHARED/);
 });

@@ -13,6 +13,7 @@ from du_an import AUTO_APPROVE
 
 from cau import activity, codes, config, owner, runner
 from nguon.jenkins.client import END, GATE_LINE
+from nguon.jenkins.client import envs as jk_envs
 
 TICK = int(os.environ.get("CAU_NHIP", "60"))
 
@@ -129,7 +130,7 @@ def view_build(url: str) -> dict:
 
 def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str] | None = None) -> dict:
     """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger)."""
-    if env not in config.ENV_ORDER:
+    if env not in jk_envs():  # AC-412 (D-80): env của màn Jenkins (PROD khi có URL Jenkins PROD), không theo Project; Trigger, lô, Replay/Helm/Rebuild
         return {"loi": f"Environment {env} is not allowed here."}
     specs = [s.strip() for s in line if s.strip()]
     if not specs or len(specs) > REPO_MAX:

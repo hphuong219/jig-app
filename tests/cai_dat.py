@@ -28,6 +28,10 @@ import cai_dat as C  # noqa: E402
 import devops_cau as D  # noqa: E402
 
 ROOT_TABLE = D.status_table  # AC-66 thay hàm này cho cả tiến trình
+ROOT_ROWS = D.mr_rows  # AC-504: Approve, Merge kiểm trước và đọc lại qua nguon/gitlab mr_rows (chỉ MR đã tick); test giả hàm này, xong trả lại
+# AC-519: Approve của Git gửi qua gl.approve_many (một tiến trình gl_cmd mr-duyet). Test ở đây giả runner.run, nên approve_many đi qua D.run lúc gọi,
+# mỗi MR một lệnh ("mr-duyet", pid, iid, sha) như trước; hợp đồng thật của approve_many: man/git/tests/mr_duyet.py, gl_lenh.py
+D.approve_many = lambda items: {(int(p), int(i)): D.run("mr-duyet", str(p), str(i), sha, limit=60) for p, i, sha in items}
 
 read = lambda t: (G / t).read_text(encoding="utf8")
 FAKE_TOKEN = "glpat-KHONG-DUOC-LO-1234"
@@ -89,7 +93,7 @@ def ac62():
 
 def ac63():
     """Đặt mã trong app: lần đầu không cần mã cũ, đổi mã phải đúng mã cũ, sai nhiều lần thì khoá, không ghi mã vào nhật ký."""
-    short = D.setup_set_code("ngan", "")
+    short = D.setup_set_code("", "")  # AC-463: mã rỗng vẫn bị từ chối (ngưỡng 10 ký tự đã bỏ)
     head = D.setup_set_code("ma-dau-tien-123", "")
     wrong = D.setup_set_code("ma-khac-99999", "sai-roi")
     still_old = D.check_code("ma-dau-tien-123") is None
@@ -171,7 +175,7 @@ def ac67():
     D.plans["x"] = {}
     add = D.du_an.add(new)
     D.after_project_switch()
-    ok_new = (list(D.SERVICES) == ["api-one"] and D.ENV_ORDER == ["SIT", "UAT"] and D.SM_ENV == ["sit", "uat", "prod"] and D.AUTO_APPROVE == {"UAT"} and D.ENV_JENKINS["prod"] == "UAT" and "x" in D.plans and D.begin("x", "SIT", "").get("sai_du_an")
+    ok_new = (list(D.SERVICES) == ["api-one"] and D.ENV_ORDER == ["SIT", "UAT"] and D.SM_ENV == ["sit", "uat", "prod"] and D.AUTO_APPROVE == {"UAT", "PROD"} and D.ENV_JENKINS["prod"] == "PROD" and "x" in D.plans and D.begin("x", "SIT", "").get("sai_du_an")
               and P.url_job(base, "SIT", "api-one") == base + "/job/AEH/job/line/job/SIT/job/team/job/svc/job/api-one/" and P.tag() == "team")
     no_compare = "No secret file for sit" in D.start_compare("sit", "main")["loi"] and not P.compare_on({**new, "khuon": {"repos": {"api-one": {"muc": "chua_ho_tro"}}}})  # M-ST15: chưa quét mã thì Compare tự quét; quét rồi mà không so được mới tắt
     other_attempt = subprocess.run([sys.executable, "-c", "import du_an;print(du_an.code())"], cwd=G, capture_output=True, text=True).stdout.strip()
@@ -362,7 +366,7 @@ def http(m, u, h, data=None, timeout=60):
     (T / "goc3/.skills").symlink_to(T / "sk3")
     code = """import json, jenkins_cfm as K
 K.SERVICES = {'a': 1, 'hong': 1, 'khong': 1}
-K.P.gitlab = lambda r: '' if r == 'khong' else 'g/' + r
+K.P.gitlab = lambda r: '' if r == 'khong' else (K.P.current().get('gitlab_nhom') or 'g') + '/' + r  # AC-557: repo nằm trong nhóm, không đọc riêng
 K.P.current = lambda: {'gitlab_nhom': 'g/nhom'}
 K.mr_ds()
 print(json.dumps(K.J.goi[0]))
@@ -395,9 +399,8 @@ def ac73():
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps(read or {"mr": mr}))  # AC-504: kiểm trước, đọc lại qua gl.mr_rows
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps(read or {"mr": mr}))
             send.append(a)
             return (rc, out)
         D.run = fake
@@ -417,7 +420,7 @@ def ac73():
         res.append("api scope" in trial([mr_fake()], rc=1, out='GitLab 403: {"error":"insufficient_scope"}')["loi"])
         res.append("New commits" in trial([mr_fake()], rc=1, out="GitLab 409: x")["loi"])
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     return all(res)
 
@@ -468,7 +471,7 @@ def req(m, env, path, body=None):
         D.memory.clear()
     line = trace.read_text().splitlines()
     b = k["bang"]
-    return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False}]  # FR-192: thêm người sync, namespace, đang chạy and b["notification"]["PT"] == []
+    return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False, "du_an_argo": ""}]  # FR-192: thêm người sync, namespace, đang chạy; AC-380: project Argo (Argo giả không có spec.project) and b["notification"]["PT"] == []
             and [a["ten"] for a in b["conversation"]["PT"]] == ["pt-chi-khac-conversation"] and k["trung"] == {} and k["khong_doc"] == []
             and set(b) == set(D.SERVICES) and set(b["notification"]) == set(D.ENV_ORDER)
             and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x == "GET /api/v1/applications bi." for x in line)
@@ -477,12 +480,12 @@ def req(m, env, path, body=None):
 
 def ac75():
     """Duyệt nhiều: gõ mã một lần, mỗi mục kiểm riêng, mục trượt không kéo mục khác, sai mã không gửi gì, trùng chỉ gửi một, quá giới hạn từ chối, không có Reject hàng loạt"""
-    root = D.run, D.check_code, D.pending, D.mr_list
+    root = D.run, D.check_code, D.pending, D.mr_rows
     send, code_ = [], []
     b = lambda r, ok=True, allowed=True: {"url": "u/" + r, "id": "i", "repo": r, "so": 7, "env": "UAT", "duoc": allowed, "gate": {"ok": ok}}
     D.check_code = lambda t: code_.append(t) or (None if t == "ok" else "Wrong")
     D.pending = lambda new=False: {"build": [b("a"), b("b", ok=False), b("c", allowed=False), b("d")]}
-    D.mr_list = lambda new=False: {"mr": [mr_fake(iid=3), mr_fake(iid=4, sha="moi"), mr_fake(iid=5, nhap=True), mr_fake(iid=6, sha="x6")]}
+    D.mr_rows = lambda pairs, check=True: {"mr": [mr_fake(iid=3), mr_fake(iid=4, sha="moi"), mr_fake(iid=5, nhap=True), mr_fake(iid=6, sha="x6")]}  # AC-504
     D.run = lambda *a, limit=0: send.append(a) or (0, "OK")
     u = lambda *rs: [{"url": "u/" + r, "id": "i"} for r in rs]
     try:
@@ -503,7 +506,7 @@ def ac75():
         mr_code = code_ == ["ok"]
         mr_pass = D.approved_mr([{"pid": 7, "iid": i, "sha": "a"} for i in range(21)], "ok")
     finally:
-        D.run, D.check_code, D.pending, D.mr_list = root
+        D.run, D.check_code, D.pending, D.mr_rows = root
         D.memory.clear()
     return (wrong_code.get("giu") and not_sent and one_code and build == ["u/a", "u/d"] and each["a #7"] and each["d #7"] and not each["b #7"] and not each["c #7"] and not each["u/mat"] and len(k) == 5 and disable_proceed
             and passed.get("loi") and empty.get("loi") and mr == ["3", "6"] and mr_code and len(m) == 4 and sum(bool(x.get("ok")) for x in m) == 2 and mr_pass.get("loi") and "Reject selected" not in D.PAGE)
@@ -747,13 +750,14 @@ def ac89():
         reply["answer"] = (4, "[LỖI] HTTP 401 https://jk: token sai")
         assert "Nothing was approved" in D.approved(u, "A", "proceed", "ok")["loi"]
         mr = {"pid": 7, "iid": 3, "sha": "abc", "repo": "r", "url": "https://gl/r/-/merge_requests/3", "nhap": False, "da_duyet": False, "duoc": True}
-        reply["mr-ds"] = (0, json.dumps({"mr": [mr]}))
+        D.mr_rows = lambda pairs, check=True: {"mr": [dict(mr)]}  # AC-504: kiểm trước qua gl.mr_rows
         reply["mr-duyet"] = (1, "GitLab 0: <urlopen error timed out>")
         k = D.approved_mr([{"pid": 7, "iid": 3, "sha": "abc"}], "ok")["kq"][0]
         assert k["kieu"] == "khong_ro" and k["url"] == mr["url"], "MR hết giờ: Không rõ kết quả, có link"
         assert D.tag_error(1, "GitLab 401: x").endswith("The tag was not created.") and "may have gone through" in D.tag_error(124, "x")
     finally:
         D.run, D.check_code, D.log_event = root
+        D.mr_rows = ROOT_ROWS
         D.memory.clear()
     skill_dir = T / "sk9/jenkins/scripts"
     skill_dir.mkdir(parents=True)
@@ -861,7 +865,9 @@ def ac91():
     # FR-133: có Khung thì Khung hỏi rồi đổi (jigDoiDa, ws_cua_so.test.cjs), trang không tự gửi; không có Khung thì trang hỏi trước khi gửi. Hành vi: gop_jenkins.test.cjs, ws_trang.test.cjs
     assert "if(!hoiBoDo())return false;khoa(true);let k;try{k=await(await fetch('/du-an/doi'" in page and page.count("fetch('/du-an/doi'") == 1 and "window.hoiBoDo=" in page, "đổi Project ở tab Công cụ hỏi trước"
     assert page.index("if(K&&typeof K.jigDoiDa==='function'){khoa(true);") < page.index("if(!hoiBoDo())return false;"), "có Khung thì đi qua Khung"
-    assert "window.jigDangDo=()=>{const n=soDien()" in page and "const soDien=()=>Object.keys(DIEN).length+themHop().length" in page, "Secrets khai phần chưa lưu, gồm field mới"
+    # AC-392: trang Secrets 1.22 (jigDangDo, soDien) gỡ; màn Midnight khai phần chưa lưu qua busy() của JIG.screen, đếm cả field mới (sm.js)
+    sm = read("man/secret/trang/sm.js")
+    assert "const unsaved = (dr) => Object.keys(dr.draft).length + addedOk(dr).length;" in sm and "busy() { const n = unsavedAll();" in sm, "Secrets khai phần chưa lưu, gồm field mới"
     # FR-209: Remove Project đang dùng, Update Project, sửa workspace bỏ Project đang dùng đều hỏi việc dở (hoiBoDo); thay đổi chưa lưu của Setup khai qua busy() của JIG.screen
     assert cd.count("typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()") == 2 and "unsaved change${n > 1 ? 's' : ''} in Setup" in cd, "Setup hỏi trước và khai phần chưa lưu"
     assert "Jig forgets this project in every workspace." in cd and "Nothing changes in GitLab." in cd and "typeToConfirm: p.ten" in cd, "Remove nói rõ, gõ tên Project (prototype)"
@@ -1047,8 +1053,10 @@ def _ac104(g, write):
     assert fd["d"]["doi"] == ["B"] and fd["d"]["dang"] == ["KEY=VALUE lines", "KEY=VALUE lines"], "cùng env: chuỗi KEY=VALUE so từng field, không chỉ «(string value)»"
     assert "GIA-" not in json.dumps(kf, ensure_ascii=False)
     page = bridge_source()
-    assert "not key–value, read as " in page and "!h.chuoi&&" in page
-    assert 'data-man="so-env">Compare environments<' in page and '"/sm/so-env"' in page and "never shows them" in page
+    # AC-392: trang Secrets 1.22 gỡ. Màn Midnight (sm.js): tab Compare envs gọi /sm/so-env, không đề nghị thêm field từ secret dạng chuỗi (!h.chuoi).
+    # Bỏ hai chữ của 1.22: nhãn «not key–value, read as …» (Midnight chưa vẽ loại chuỗi) và «never shows them» (M-SM12: Compare envs hiện value).
+    sm = read("man/secret/trang/sm.js")
+    assert "label: 'Compare envs'" in sm and "JIG.post('/sm/so-env'" in sm and "!h.chuoi &&" in sm
     return True
 
 
@@ -1084,7 +1092,9 @@ def ac105():
         assert new["NEW_FIELD"] == "gia-tri" and new["HTTP_TIMEOUT"] == "45s" and new["DB_URL"] == "postgres://x", "field mới vào secret có sẵn, field cũ giữ nguyên"
         assert "loi" in D.sm_save("sit", {"aeh-sit-api": {"new-field": "x"}}, "dung") and "loi" in D.sm_save("sit", {"aeh-sit-moi": {"X": "1"}}, "dung"), "tên field sai hoặc secret không có trong tệp thì từ chối"
         page = bridge_source()
-        assert "Add field" in page and "Read by code, not in the file" in page and 'value="md">Has a code default' in page and ".dn-the{" in page
+        # AC-392: trang Secrets 1.22 gỡ; ngăn kéo Fill secrets của màn Midnight (sm.js, sm.css). Hành vi bấm: man/secret/tests/sm_dien.test.cjs
+        sm = read("man/secret/trang/sm.js")
+        assert ">${icon('plus')}Add field</button>" in sm and "['chua', 'Read by code, not in the file']" in sm and "['md', 'Has a code default']" in sm and ".sm-fl-tags{" in read("man/secret/trang/sm.css")
         return True
     finally:
         D.check_code, D.start_compare = check, start
@@ -1096,10 +1106,13 @@ def ac105():
 def ac106():
     """Fill secrets đóng mở từng thẻ repo, Collapse all và Expand all, nhớ theo tên repo; đang tìm thì mở thẻ có dòng khớp; thẻ đóng vẫn đếm field đang sửa. Hành vi bấm thật ở e2e_cai_dat.cjs."""
     page = bridge_source()
-    assert 'id="dn-dong-het">Collapse all<' in page and 'id="dn-mo-het">Expand all<' in page
-    assert "localStorage.getItem('jig-sm-dong')" in page and "try{localStorage.setItem('jig-sm-dong'" in page, "nhớ trong localStorage, bọc try"
-    assert "datMo(!!tim||!DN_DONG.has(s.ten),false)" in page, "đang tìm thì mở, không ghi đè lựa chọn của người dùng"
-    assert "mo.setAttribute('aria-expanded',v)" in page and "const dnKiem=()=>{dnSua();" in page
+    # AC-392: trang Secrets 1.22 gỡ; ngăn kéo Fill secrets của màn Midnight (sm.js). Nhớ qua JIG.store (bọc localStorage ở ui/jig.js).
+    # Bỏ «dnKiem gọi dnSua» của 1.22: Midnight đếm field đang sửa theo bản nháp (count()), không theo thẻ đóng/mở.
+    sm = read("man/secret/trang/sm.js")
+    assert "data-fcol>Collapse all</button>" in sm and "data-fexp>Expand all</button>" in sm and "const setAll = (v) =>" in sm
+    assert "JIG.store.get('sm-fill-closed', [])" in sm and "JIG.store.set('sm-fill-closed', [...closed])" in sm, "nhớ theo tên repo"
+    assert "const open = !!find || !closed.has(s.ten);" in sm, "đang tìm thì mở, không ghi đè lựa chọn của người dùng"
+    assert "t.setAttribute('aria-expanded', String(v))" in sm
     e2e = read("tests/e2e_cai_dat.cjs")
     return e2e.count("ok('AC-106") >= 7
 
@@ -1171,9 +1184,8 @@ print(json.dumps(K.J.gui))
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps(read or {"mr": mr}))  # AC-504: kiểm trước, đọc lại qua gl.mr_rows
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps(read or {"mr": mr}))
             send_bridge.append(a)
             return (rc, out)
         D.run = fake
@@ -1195,7 +1207,7 @@ print(json.dumps(K.J.gui))
         assert "refused to merge" in trial([good()], rc=1, out="GitLab 405: Method Not Allowed")["loi"]
         assert "api scope" in trial([good()], rc=1, out='GitLab 403: {"error":"insufficient_scope"}')["loi"]
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     log = [x for x in D.read_actions({}) if x.get("thao_tac") == "merge-mr"]
     assert log and log[0]["repo"] == "api" and log[0]["ghi_chu"] == "f -> main", log[:1]
@@ -1217,9 +1229,8 @@ def ac112():
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps({"mr": mr}))  # AC-504
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps({"mr": mr}))
             send_bridge.append(a)
             return (1, "GitLab 405: Method Not Allowed") if a[2] in broken_set else (0, "OK {}")
         D.run = fake
@@ -1242,7 +1253,7 @@ def ac112():
         assert len(k["kq"]) == 1 and len(send_bridge) == 1, "trùng MR chỉ gửi một lần"
         assert "Tick between" in trial(items3, [])["loi"] and "Tick between" in trial(items3, item(*[(i, "x") for i in range(100, 100 + D.MERGE_MAX + 1)]))["loi"] and not send_bridge
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     page = read("man/git/trang/git.js")  # Jig Midnight (FR-188): Merge nhiều MR một hộp, gõ nhánh đích một lần, dừng ở MR hỏng (hàng sau «Not sent…»)
     assert "'/mr/gop-nhieu'" in page and "Merge ${ds.length} merge requests" in page and "Not sent, because an earlier merge failed." in page
@@ -1383,7 +1394,45 @@ def ac127():
     return True
 
 
-AC = {"AC-60": ac60, "AC-61": ac61, "AC-62": ac62, "AC-63": ac63, "AC-64": ac64, "AC-65": ac65, "AC-66": ac66, "AC-67": ac67, "AC-68": ac68, "AC-69": ac69, "AC-70": ac70, "AC-71": ac71, "AC-72": ac72, "AC-73": ac73, "AC-74": ac74, "AC-75": ac75, "AC-76": ac76, "AC-80": ac80, "AC-82": ac82, "AC-86": ac86, "AC-87": ac87, "AC-88": ac88, "AC-89": ac89, "AC-90": ac90, "AC-91": ac91, "AC-92": ac92, "AC-98": ac98, "AC-99": ac99, "AC-104": ac104, "AC-105": ac105, "AC-106": ac106, "AC-107": ac107, "AC-110": ac110, "AC-111": ac111, "AC-112": ac112, "AC-127": ac127}
+def ac463():
+    """AC-463: mã xác nhận 1..200 ký tự ở Setup (/cai-dat/ma) và dat-ma; rỗng, dài hơn 200, hai ô lệch, đổi không có mã cũ vẫn bị từ chối; mã ngắn mở cổng."""
+    import io
+    from cau import codes
+    D.CODE_FILE.unlink(missing_ok=True)
+    codes.lock_until, codes.wrong_streak = 0, 0
+    empty, long_ = D.setup_set_code("", ""), D.setup_set_code("x" * 201, "")
+    none_saved = not D.CODE_FILE.exists()
+    one = D.setup_set_code("1", "")
+    gate_one = D.check_code("1") is None
+    no_old = D.setup_set_code("12", "")
+    two = D.setup_set_code("12", "1")
+    gate_two = D.check_code("12") is None and D.check_code("1") is not None
+    top = D.setup_set_code("y" * 200, "12")
+    gate_top = D.check_code("y" * 200) is None
+    codes.lock_until, codes.wrong_streak = 0, 0
+
+    def cli(*answers):  # dat-ma: getpass giả, trả (đã lưu?, câu in ra)
+        it, old_gp, out = iter(answers), codes.getpass.getpass, io.StringIO()
+        codes.getpass.getpass = lambda _p="": next(it)
+        try:
+            with contextlib.redirect_stdout(out):
+                codes.set_code()
+            return True, out.getvalue()
+        except SystemExit as e:
+            return False, str(e)
+        finally:
+            codes.getpass.getpass = old_gp
+    c_empty, c_long, c_diff = cli("", ""), cli("z" * 201, "z" * 201), cli("ab", "ac")
+    c_one = cli("7", "7")
+    gate_cli = D.check_code("7") is None
+    page = read("man/setup/trang/setup.js")
+    codes.lock_until, codes.wrong_streak = 0, 0
+    return (empty.get("loi") and long_.get("loi") and none_saved and one == {"ok": True} and gate_one and no_old.get("loi") and two == {"ok": True} and gate_two
+            and top == {"ok": True} and gate_top and not c_empty[0] and not c_long[0] and not c_diff[0] and c_one[0] and gate_cli
+            and "1 to 200" in empty["loi"] and "10 or more" not in page and "more characters" not in page and "at least 10" not in read("cau/codes.py"))
+
+
+AC = {"AC-60": ac60, "AC-61": ac61, "AC-62": ac62, "AC-63": ac63, "AC-64": ac64, "AC-65": ac65, "AC-66": ac66, "AC-67": ac67, "AC-68": ac68, "AC-69": ac69, "AC-70": ac70, "AC-71": ac71, "AC-72": ac72, "AC-73": ac73, "AC-74": ac74, "AC-75": ac75, "AC-76": ac76, "AC-80": ac80, "AC-82": ac82, "AC-86": ac86, "AC-87": ac87, "AC-88": ac88, "AC-89": ac89, "AC-90": ac90, "AC-91": ac91, "AC-92": ac92, "AC-98": ac98, "AC-99": ac99, "AC-104": ac104, "AC-105": ac105, "AC-106": ac106, "AC-107": ac107, "AC-110": ac110, "AC-111": ac111, "AC-112": ac112, "AC-127": ac127, "AC-463": ac463}
 if __name__ == "__main__":
     selected = [a for a in sys.argv[1:] if a in AC] or list(AC)
     wrong = 0

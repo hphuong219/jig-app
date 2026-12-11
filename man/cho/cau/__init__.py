@@ -25,7 +25,7 @@ def answer_many(d: dict) -> dict:
 
 ROUTES = {
     ("GET", "/cho"): lambda h, q: h._send(pages.tool_page(PAGE, h.shared_js()), "text/html; charset=utf-8"),
-    ("GET", "/cho/doc"): lambda h, q: h._json(board.view("moi" in q)),  # FR-174 đến FR-178
+    ("GET", "/cho/doc"): lambda h, q: h._json(board.view("moi" in q, "nen" in q)),  # FR-174 đến FR-178; nen: đọc nền khi màn ẩn (AC-459)
     ("GET", "/cho/xu-ly"): lambda h, q: h._json(approve.handled(q.get("url", []))),  # FR-177: ai đã duyệt, từ chối
     ("GET", "/cho/log"): lambda h, q: h._json(approve.view_log(q.get("url", [""])[0])),  # FR-176: ngăn kéo Log
     ("POST", "/cho/mr/duyet"): lambda h, d: h._json(mr.approve(list(d["muc"]))),  # FR-178

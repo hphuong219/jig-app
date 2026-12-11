@@ -22,9 +22,10 @@ from pathlib import Path
 
 import du_an
 
-from cau import activity, config, confirm, export, owner, prod_session, runner, workspaces
+from cau import activity, config, confirm, export, owner, prod_access, prod_session, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
+from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
 from man.secret.cau import goi_y, sm
 
 LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
@@ -33,17 +34,27 @@ HIGH = ("PREPROD", "PROD")
 
 
 def project_envs() -> list[str]:
-    return [e.upper() for e in config.SM_ENV if e != "prod"] + (["PROD"] if "prod" in config.SM_ENV and _has_prod() else [])
+    """Env của màn Secrets: env thấp của Project + PROD khi nguồn AWS có cấu hình PROD cho Project đang mở (D-80, du_an.envs_man)."""
+    return [str(e).upper() for e in du_an.envs_man("prod" in config.SM_ENV and _has_prod())]
 
 
 def _has_prod() -> bool:
-    """PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD."""
-    p = du_an.current()
-    return "PROD" in [str(e).upper() for e in p.get("envs") or []] or bool(setup_map().get("PROD"))
+    """AC-416 (FR-244): PROD có ở Secrets khi Setup đã gán profile cho PROD hay Project đang mở có tệp PROD đã lưu (resources/<tag>/prod).
+    Không theo Project khai PROD (du-an.json «prod», envs cũ)."""
+    return bool(setup_map().get("PROD")) or aws_prod.co_tep(du_an.tag())
 
 
 def _ws() -> str:
     return str(workspaces.active().get("ma") or "")
+
+
+def prod_row(fresh: bool = False) -> dict:
+    """AC-382 (FR-238): C-PROD-1 của AWS PROD cho workspace đang mở, từ cau/prod_access (không chặn: dang_kiem thì trang hỏi lại).
+    fresh: xoá đệm rồi kiểm lại; quen của nguồn (aws_prod.forget_prod) làm lượt kiểm này hỏi sts (mở PROD ở Secrets, Retry)."""
+    ws = _ws()
+    if fresh:
+        prod_access.forget("aws", ws)
+    return prod_access.one(ws, "aws", fresh=fresh)
 
 
 def setup_map() -> dict[str, str]:
@@ -126,6 +137,7 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
             if isinstance(p, str) and p in names:
                 out.setdefault(p, []).append(e)
         return out, False
+    envs = [e for e in envs if e != "PROD"]  # AC-416 (Q-S3): PROD chỉ theo Setup, không `locate`, không đoán tên
     running = _locate(envs, new)
     for e in envs:
         for x in [x for x in sorted(aws.measured.get(e.lower(), ()) or ()) if x in names] or _by_name(e, items):
@@ -134,9 +146,14 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
 
 
 def profiles(new: bool = False) -> dict:
-    """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`)."""
+    """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`).
+    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts."""
+    if new:
+        sso.forget()
     items = sso.profiles()
     m, running = env_map(items, new)
+    if any(p["id"] in m and p["status"] != "ok" for p in items):
+        items = sso.profiles(check=set(m))  # chỉ profile thuộc workspace, không hỏi mọi profile của ~/.aws/config
     cur = du_an.current()
     setup = bool(setup_map())
     mine = [p for p in items if p["id"] in m]
@@ -211,9 +228,12 @@ def secrets(pid: str, new: bool = False) -> dict:
         return {"loi": f"Profile {pid} is not in ~/.aws/config."}
     if p["status"] != "ok":
         return {"loi": sm_ds.SIGNED_OUT, "dang_nhap": True}
-    envs = [e.lower() for e in (p["envs"] or project_envs())]
-    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new)
+    envs = [e.lower() for e in (p["envs"] or [e for e in project_envs() if e != "PROD"])]  # AC-416: profile chưa gán không liệt kê secret PROD
+    d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new,
+                    cu_toi_da=600)  # AC-451: đệm cũ ≤ 10 phút trả ngay, làm mới nền (AC-349)
     if d.get("loi"):
+        if d.get("dang_nhap"):
+            sso.forget(pid)  # FR-228: AWS báo hết phiên (rc=3) thì lần sau hỏi sts lại, không tin kết quả đã nhớ
         return d
     now, local = time.time(), {e: _local(e) for e in envs}
     own = []
@@ -222,7 +242,10 @@ def secrets(pid: str, new: bool = False) -> dict:
         have, age = local.get(e, ({}, 0))
         f = {"phut": age, "keys": have[x["name"]]} if x["name"] in have else None
         own.append({**x, "upd": max(0, int((now - x["changed"]) // 60)) if x.get("changed") else None, "fetched": f, "path": file_path(e)})
-    return {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+    out = {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+    if "prod" in envs:
+        out["prod"] = prod_row()  # AC-382: trang vẽ lý do tắt Fetch PROD mà không gọi riêng
+    return out
 
 
 def reveal(env: str, secret: str) -> dict:
@@ -322,16 +345,17 @@ def push_plan(env: str) -> dict:
     E = env.upper()
     if E.lower() not in config.SM_ENV:
         return {"loi": "Invalid environment."}
+    pr = {"prod": prod_row()} if E == "PROD" else {}  # AC-382: C-PROD-1 của AWS PROD, trang tắt Push kèm lý do
     p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
     if not p or p["status"] != "ok":
-        return {"khoa": {"profile": p["id"] if p else "", "env": E}}
+        return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
     refuse = prod_session.gate(E)  # như /sm/day-lap của 1.22 (PROD_WRITE): kế hoạch Push PROD đọc AWS PROD, cần phiên PROD
     if refuse:
-        return refuse
+        return {**refuse, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
     r = sm.sm_push_plan(E.lower(), p["id"], known=True)
-    return {**r, "profile": p["id"], "env": E}
+    return {**r, "profile": p["id"], "env": E, **pr}
 
 
 def files() -> dict:

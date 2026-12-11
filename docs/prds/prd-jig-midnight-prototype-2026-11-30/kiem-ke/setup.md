@@ -140,7 +140,7 @@ Tab lúc mở = đoạn sau `/` của hash nếu hợp lệ, không thì tab nh�
 | Thẻ | `Confirmation code` · `You type this code to trigger, approve or reject builds, merge, tag, push, edit secrets and send write requests to production. Jig stores only a hash.` | — |
 | Hàng | `Code is set`; `Last changed 12 d ago · remembered for {n} min after you type it`; `Change code`; `Forgot code` | — |
 | Select | `Remember the code for` · `Ask every time` / `5 min` / `15 min` / `1 hour` | — |
-| Modal đổi | `Change confirmation code`; `Current code`; `New code, 10 or more characters` + thước mạnh; `Repeat`; `Codes do not match.` / `{k} more characters.`; `Cancel` / `Save code` | — |
+| Modal đổi | `Change confirmation code`; `Current code`; `New code, 10 or more characters` + thước mạnh; `Repeat`; `Codes do not match.` / `{k} more characters.`; `Cancel` / `Save code` | Jig từ AC-463 lệch có chủ ý: nhãn `New code`, không thước, không `{k} more characters.`; >200 ký tự báo `Use 1 to 200 characters.` (xem G) |
 | Confirm quên | `Reset the confirmation code?`; `Jig opens a window outside this page to set a new code. Builds and merges ask for the new code afterwards.`; `Reset code` | — |
 | Modal đặt lại | `Set a new confirmation code` (không có Current code) | — |
 | Toast | `Confirmation code saved` | — |
@@ -212,7 +212,7 @@ Tab lúc mở = đoạn sau `/` của hash nếu hợp lệ, không thì tab nh�
 - **Danh sách công cụ** (S:23-34): `python3` (Starting Jig, `brew install python`), `git` (Tags, push, merge requests, `xcode-select --install`), `ssh` (SSH, `Comes with macOS.`), `tmux` (SSH terminals that survive restarts, `brew install tmux`), `aws` (Fetch Secrets, AWS SSO, `brew install awscli`; mock thiếu), `kubectl` (Pod logs from Argo CD, `brew install kubectl`), `node` (Argo sign-in window, `brew install node`), `brew` (Installing the tools above, `Get it from brew.sh`), `claude` (Ask Claude on a host (SSH), `npm install -g @anthropic-ai/claude-code`; mock thiếu, tới lần **Scan again thứ hai** mới thấy), `ttyd` (Only with CAU_TERM=ttyd, optional).
 - **x/y ready** (S:181-183): total = số đơn vị được tính + số công cụ không optional (9). ready = số đơn vị ready + số công cụ có path. Mock EduAI: **10/13** (Argo NON-PROD lỗi; thiếu aws, claude). Mock CFM: **10/15** (thêm Jenkins PROD chưa test, Argo PROD chưa có URL). Vòng tròn = round(ready/total·100)%.
 - **Huy hiệu tab**: connections = số đơn vị được tính mà chưa ready (EduAI 1, CFM 3). tools = số công cụ thiếu (2). Dirty đè lên số.
-- **Mã xác nhận**: ít nhất 10 ký tự. Thước: rộng `len·8%`, đỏ < 10, vàng 10–13, xanh ≥ 14. Lưu được khi `len ≥ 10`, hai ô khớp, và (lúc đổi) ô Current không rỗng.
+- **Mã xác nhận**: ít nhất 10 ký tự. Thước: rộng `len·8%`, đỏ < 10, vàng 10–13, xanh ≥ 14. Lưu được khi `len ≥ 10`, hai ô khớp, và (lúc đổi) ô Current không rỗng. *Jig từ AC-463: 1..200 ký tự, bỏ thước; hai luật sau giữ nguyên (xem G).*
 - **Token**: mở nút lưu khi trim ≥ 12 ký tự. Token mới hiển thị che `••••` (GitLab có tiền tố `glpat-`).
 - **Thời lượng mock**: Save 650 ms, Check everything 1100, Test 900–1400, SSO 1400, Sign in PROD 1200, Rescan 900, Find 800, Scan 1000, Set path 700 ms.
 
@@ -349,6 +349,9 @@ Tab lúc mở = đoạn sau `/` của hash nếu hợp lệ, không thì tab nh�
 - Danh sách công cụ: prototype có thêm git, kubectl, claude và hiện phiên bản. `aws` ở prototype dùng `brew install awscli`, Jig có nút `Install AWS tools` dựng venv kèm boto3.
 - Sharing: đường tệp `~/factory-agent/devops/jig.json` khác `devops.json` thật. Prototype luôn hiện tab, Jig ẩn khi máy không có màn DevOps. Prototype không có `Turn off and remove the file`.
 - Workspace: prototype coi mỗi ws chỉ có **một project** (`W.project`). Jig cho nhiều Project mỗi workspace và có `All projects`.
+
+- **Mã xác nhận 1..200 ký tự (AC-463, 2026-12-11, đã chốt — Jig thắng prototype và AC-63 của 1.22).** Authority 2026-12-11: «bỏ require chiều dài của confirm code», rồi «oke, tối thiểu 1 ký tự». Màn Setup (POST /cai-dat/ma, cau/codes.py setup_set_code) và lệnh `dat-ma` (codes.set_code) nhận 1..200 ký tự; rỗng và >200 vẫn bị từ chối; hai ô phải khớp, đổi mã vẫn phải gõ mã cũ không rỗng. Bỏ nhãn `New code, 10 or more characters`, thước màu và `{k} more characters.` (B4, C ở trên là của prototype). Rủi ro đã nhận: (1) khoá sai 5 lần / 15 phút chỉ đếm trong bộ nhớ tiến trình cầu, khởi động lại cầu là đếm lại, nên mã ngắn dò được nhanh hơn qua cầu; (2) ai lấy được tệp băm (`ma.json`, scrypt có muối) thì dò mã ngắn ngoại tuyến rất nhanh. Người dùng tự chọn độ dài; Jig không cảnh báo.
+- **All projects có ô PROD theo từng Project (AC-465, 2026-12-11, người dùng gật «có làm ô tích») — lệch có chủ ý với M-ST15 (PRD midnight:776).** Prototype và M-ST15 chỉ cho chip PROD ở form All projects; Jig thêm ô PROD cạnh mỗi Project ở `Projects in Jig`, dấu theo `envs` của Project, không có ô chung. Save gửi `POST /du-an/prod` chỉ cho Project có ô khác trạng thái đang có, lưu hay xoá `workspaces.all.PROD`, nạp lại các màn. Đã lưu `all.PROD` mà chưa Project nào có PROD: chỉ tự bật khi All projects có đúng một Project (như AC-461), nhiều Project thì không đoán. Đo 1:1 không so tab workspaces (setup_proto.test.cjs, M-ST15) nên không cần dòng miễn trừ.
 
 **Tự mâu thuẫn hoặc lỗi trong prototype**
 - Section **PROD** của thẻ Jenkins/Argo **không bao giờ hiện chip PROD**: bộ lọc loại `PROD` (S:281). Chip PROD chỉ đúng ở General (S:206).

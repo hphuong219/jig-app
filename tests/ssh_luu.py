@@ -210,7 +210,7 @@ with tempfile.TemporaryDirectory() as d:
 # AC-31 cuộn tab đang chọn vào tầm nhìn: test hành vi → tests/ssh_hanh_vi.test.cjs
 
 WHY = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
-for name in ("PAGE", "PAGE_SSH", "PAGE_SM"):
+for name in ("PAGE", "PAGE_SSH", "PAGE_MIDNIGHT"):  # AC-392: PAGE_SM (trang Secrets 1.22) gỡ; PAGE_MIDNIGHT là trang màn Secrets Midnight (sm.html + sm.css)
     # chú thích không hiện cho người dùng: // sau khoảng trắng, ; { } > ) , (mã ES module của màn Midnight) và /* */ nhiều dòng (CSS của màn nhúng vào trang); https:// không bị coi là chú thích
     text = re.sub(r"(?m)(?:^|(?<=[\s;{}>),]))//.*$|/\*[\s\S]*?\*/", "", getattr(C, name))
     check("AC-32", f"{name} không còn chữ tiếng Việt", not WHY.search(text))
@@ -268,7 +268,15 @@ with tempfile.TemporaryDirectory() as d:
         file.write_text(js, encoding="utf-8")
         r = subprocess.run(["node", "--check", str(file)], capture_output=True, text=True)
         check("AC-6", f"script {i} của trang SSH phân tích được", r.returncode == 0)
-    for name, sample in (("Jenkins", C.PAGE), ("Secrets", C.PAGE_SM), ("API", C.PAGE_API.read_text(encoding="utf-8"))):
+    # AC-392: trang Secrets 1.22 gỡ. Trang Midnight chỉ có <script>__CHUNG__</script> thường; mã của màn là <script type="module"> (sm.js) nên kiểm riêng bên dưới
+    mods = re.findall(r'<script type="module">(.*?)</script>', C.PAGE_MIDNIGHT, re.S)
+    for i, js in enumerate(mods):
+        file = Path(d) / f"Secrets-module{i}.mjs"
+        file.write_text(js, encoding="utf-8")
+        r = subprocess.run(["node", "--check", str(file)], capture_output=True, text=True)
+        check("AC-6", f"module {i} của trang Secrets (sm.js) phân tích được", r.returncode == 0)
+    check("AC-6", "trang Secrets có đúng một module của màn, mang mã sm.js", len(mods) == 1 and "JIG.screen('secret'" in mods[0])
+    for name, sample in (("Jenkins", C.PAGE), ("Secrets", C.PAGE_MIDNIGHT), ("API", C.PAGE_API.read_text(encoding="utf-8"))):
         page = sample.replace("__CHUNG__", C.JS_SHARED).replace("__ENV__", '["SIT","UAT"]').replace("__REPO__", '["a"]')
         for i, js in enumerate(re.findall(r"<script>(.*?)</script>", page, re.S)):
             file = Path(d) / f"{name}{i}.js"

@@ -608,3 +608,162 @@ test('FR-168, FR-169 bộ icon: màn chỉ dùng icon(), brand() của ui/jig.js
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, ''); // chú thích đầu tệp nêu tên các lớp chung: chỉ xét luật CSS
   for (const k of ['.jk-live', '.jk-ring', '.jk-steps', '.jk-step{', '.jk-bar{', '.jk-note{', '.jk-pipe', '.jk-prod', '.jk-f{', '.jk-bar-top']) assert.ok(!rules.includes(k), 'không khai lại lớp chung ' + k);
 });
+
+// ── AC-373 (FR-235): nút ghi của env ở cụm prod theo C-PROD-1 của Jenkins PROD (/jenkins/quyen), thành phần AC-369 (prodNote, data-pg-tat) ──
+const CUM2 = [{ cum: 'nonprod', url: 'https://jk', env: ['SIT', 'UAT'], not_set: false }, { cum: 'prod', url: 'https://jk-prod', env: ['PREPROD', 'PROD'], not_set: false }];
+const C1 = (tt, ma, ly_do) => ({ nguon: 'jenkins', trang_thai: tt, ma, ly_do, danh_tinh: tt === 'san_sang' ? 'tester (Tester)' : null, sua: 'setup:prod:jenkins', luc: 1 });
+const PROD_ROWS = (env) => [
+  R('order-svc', env, 'failed', { so: 41, buoc: steps(env, 'Security Scans', 'fail'), cur: 4, hong: { n: 'Security Scans', loai: 'sonar', sua: 'replay' } }),
+  R('ledger', env, 'failed', { so: 17, buoc: steps(env, 'Helm Deploy', 'fail'), cur: 7, hong: { n: 'Helm Deploy', loai: 'helm', sua: 'helm' } }),
+  R('pay', env, 'failed', { so: 3, buoc: steps(env, 'Unit Test', 'fail'), cur: 2, hong: { n: 'Unit Test', loai: 'test', sua: 'rebuild' } }),
+  R('web', env, 'rejected', { so: 8, buoc: steps(env, 'Approval', 'rej'), cur: 6, tu_choi: 'Lan Nguyen' }),
+];
+let paSrc = null;
+async function openProd(src, env = 'PROD', mode = 'builds') {
+  for (const k of Object.keys(kho)) delete kho[k];
+  kho['jig-m-jk-mode'] = JSON.stringify(mode);
+  doc.body.children.filter((x) => x !== view).forEach((x) => x.remove());
+  calls = []; paSrc = src;
+  answers = {
+    '/jenkins/hang': (o, q) => ({ hang: q.get('env') === 'SIT' ? HANG.SIT() : PROD_ROWS(q.get('env')), env: q.get('env'), cum: CUM2, thieu: [] }),
+    // AC-412: không env → {co} (Jenkins PROD đã cấu hình); Project (ctx.envs) có PROD hay không không còn quyết tab PROD
+    '/jenkins/quyen': (o, q) => (!q.has('env') ? { co: true } : ['PREPROD', 'PROD'].includes(q.get('env')) ? { san_sang: typeof paSrc === 'function' ? paSrc(q) : paSrc, ap_dung: true, co: true } : { san_sang: null, ap_dung: false, co: true }),
+    '/jenkins/so-sanh': () => ({ bang: { 'order-svc': { PREPROD: { so: 4, kq: 'SUCCESS', sha: 'p1', rc: 'rc-1' }, PROD: { so: 2, kq: 'SUCCESS', sha: 'p0', rc: 'rc-0' } } }, tt: {} }),
+  };
+  M.JIG.env = env;
+  host = doc.createElement('div'); view.replaceChildren(host);
+  M.JIG.screens.jenkins.render(host, { ws: { du_an: [] }, project: 'pay', envs: ['SIT', 'UAT', 'PREPROD'], sub: '' }); // AC-412: Project không khai PROD, tab PROD theo co
+  await ngat(12); return host;
+}
+const writeBtns = () => [$('[data-trigger]'), ...['replay', 'helm', 'rebuild'].flatMap((a) => $$(`.jk-act [data-a=${a}]`))];
+
+test('AC-373 Jenkins PROD chưa sẵn sàng (thieu, het_phien, tu_choi, loi): mọi nút ghi tắt, lý do là chữ trong callout pg-jenkins, Open Setup trỏ setup:prod:jenkins', async () => {
+  for (const [tt, ma, why] of [['thieu', 'thieu_token', 'Jenkins PROD: no token. Add it in Setup › Connections.'], ['thieu', 'sai_dang', 'Jenkins PROD: the token must be userId:apiToken.'],
+    ['het_phien', '401', 'Jenkins PROD: the token was rejected or has expired (401).'], ['tu_choi', '403', 'Jenkins PROD: this user has no access (403).'], ['loi', 'qua_gio', 'Jenkins PROD did not answer in time.']]) {
+    await openProd(C1(tt, ma, why));
+    const bs = writeBtns();
+    assert.equal(bs.length, 5, 'Trigger, Replay, Retrigger Helm, Rebuild ×2');
+    for (const b of bs) {
+      assert.ok(b.hasAttribute('data-pg-tat') && b.disabled && b.getAttribute('aria-disabled') === 'true', `${tt}/${ma}: ${txt(b)} phải tắt`);
+      assert.equal(b.getAttribute('aria-describedby'), 'pg-jenkins');
+    }
+    const note = $('#pg-jenkins');
+    assert.ok(note && note.classList.contains('callout'), 'callout lý do trong DOM, không chỉ title');
+    assert.ok(txt(note).includes(why), `${ma}: lý do ${why} — có ${txt(note)}`);
+    assert.equal($('[data-pg-fix]', note).getAttribute('data-pg-fix'), 'setup:prod:jenkins');
+    assert.equal(txt($('[data-pg-fix]', note)), 'Open Setup');
+  }
+  // gỡ disabled bằng tay rồi bấm: không gọi cầu, không mở hộp
+  const rb = $('.jk-act [data-a=rebuild]'); rb.disabled = false;
+  await click(rb);
+  assert.equal(calls.filter((c) => c.u.startsWith('/jenkins/rebuild')).length, 0, 'Rebuild tắt: không đọc tham số, không gửi');
+  assert.equal(modal(), null);
+  const tg = $('[data-trigger]'); tg.disabled = false; tg.onclick(suKien('click', { target: tg })); await ngat();
+  assert.equal(drawer(), null, 'Trigger tắt: không mở ngăn kéo');
+});
+
+test('AC-373 dang_kiem: nút tắt kèm «Checking access…», hỏi lại 1,5 giây; san_sang: nút bật; Refresh gửi moi=1; đọc lại 10 giây không bật lại nút đã tắt', async () => {
+  let n = 0;
+  await openProd(() => (++n < 2 ? C1('dang_kiem', null, 'Checking access…') : C1('san_sang', null, '')));
+  assert.ok(writeBtns().every((b) => b.hasAttribute('data-pg-tat') && b.disabled), 'đang kiểm: tắt');
+  assert.match(txt($('#pg-jenkins')), /Checking access to Jenkins PROD…/);
+  await wait(1700); await ngat(12);
+  assert.ok(n >= 2, 'hỏi lại /jenkins/quyen khi còn dang_kiem');
+  assert.ok(writeBtns().every((b) => !b.hasAttribute('data-pg-tat') && !b.disabled), 'sẵn sàng: bật (200 thì không tắt vì token)');
+  assert.equal($('#pg-jenkins'), null, 'sẵn sàng: không callout lý do');
+
+  await openProd(C1('het_phien', '401', 'Jenkins PROD: the token was rejected or has expired (401).'));
+  await host.querySelector('[data-refresh]').onclick(); await ngat(12);
+  assert.ok(calls.some((c) => c.u === '/jenkins/quyen?env=PROD&moi=1'), 'Refresh: moi=1');
+  assert.ok(writeBtns().every((b) => b.hasAttribute('data-pg-tat') && b.disabled), 'vẽ lại sau Refresh: vẫn tắt');
+  answers['/jenkins/hang'] = (o, q) => ({ hang: PROD_ROWS(q.get('env')).map((r) => (r.repo === 'pay' ? { ...r, so: 4 } : r)), env: 'PROD', cum: CUM2, thieu: [] });
+  await host.querySelector('[data-refresh]').onclick(); await ngat(12);
+  assert.ok(writeBtns().every((b) => b.hasAttribute('data-pg-tat') && b.disabled), 'đọc lại có hàng đổi: nút đã tắt không bật lại');
+});
+
+test('AC-373 env nonprod không đọc /jenkins/quyen, không gate; PREPROD ở cụm prod gate như PROD; ngăn kéo Trigger tắt Check gate khi Jenkins PROD hỏng giữa chừng; Compare tắt promote', async () => {
+  await openProd(C1('thieu', 'thieu_token', 'Jenkins PROD: no token.'), 'SIT');
+  assert.equal(calls.filter((c) => c.u.startsWith('/jenkins/quyen?env=')).length, 0, 'SIT: không gọi C-PROD-1 (AC-412: chỉ /jenkins/quyen không env lấy co)');
+  assert.ok(writeBtns().every((b) => !b.hasAttribute('data-pg-tat')), 'SIT: không gate');
+  assert.equal($('#pg-jenkins'), null);
+  await openProd(C1('thieu', 'thieu_token', 'Jenkins PROD: no token.'), 'PREPROD');
+  assert.ok(writeBtns().every((b) => b.hasAttribute('data-pg-tat')), 'PREPROD uses PROD: gate');
+
+  await openProd(C1('san_sang', null, ''));
+  await click($('[data-trigger]')); await ngat(12);
+  const dr = drawer(), row = $('.jk-trow[data-svc="order-svc"]', dr);
+  row.querySelector('.check').checked = true; dr.querySelector('.drawer-body').onchange({ target: row.querySelector('.check') }); await ngat();
+  assert.equal($('[data-plan]', dr).disabled, false);
+  paSrc = C1('loi', 'khong_toi', 'Jenkins PROD cannot be reached. Check VPN or the network.');
+  await host.querySelector('[data-refresh]').onclick(); await ngat(12);
+  const plan = $('[data-plan]', dr);
+  assert.ok(plan.disabled && plan.hasAttribute('data-pg-tat') && plan.getAttribute('aria-describedby') === 'jk-pg-dr', 'Check gate tắt');
+  assert.match(txt($('#jk-pg-dr', dr)), /cannot be reached/);
+  plan.disabled = false; plan.onclick(); await ngat();
+  assert.equal(posts('/ke-hoach').length, 0, 'không dựng kế hoạch');
+
+  await openProd(C1('tu_choi', '403', 'Jenkins PROD: this user has no access (403).'), 'PROD', 'compare'); await ngat(12);
+  const pr = $('[data-promote]');
+  assert.ok(pr && pr.hasAttribute('data-pg-tat') && pr.disabled, 'promote sang PROD tắt');
+  assert.ok($('#pg-jenkins'), 'Compare cũng có callout lý do');
+});
+
+// ── AC-412 (D-80, FR-243, FR-246): tab PROD của màn Jenkins theo URL Jenkins PROD (/jenkins/quyen không env → co), không theo Project ──
+async function openCo(co, { env = 'SIT', envs = ['SIT', 'PT', 'UAT', 'PREPROD'], store = {}, mode = 'builds', src = null } = {}) {
+  for (const k of Object.keys(kho)) delete kho[k];
+  Object.assign(kho, store);
+  kho['jig-m-jk-mode'] = JSON.stringify(mode);
+  doc.body.children.filter((x) => x !== view).forEach((x) => x.remove());
+  calls = []; paSrc = src;
+  answers = {
+    '/jenkins/hang': (o, q) => ({ hang: q.get('env') === 'SIT' ? HANG.SIT() : PROD_ROWS(q.get('env')), env: q.get('env'), cum: q.get('env') === 'PROD' ? CUM2 : [{ cum: 'nonprod', url: 'https://jk', env: envs, not_set: false }], thieu: [] }),
+    '/jenkins/quyen': (o, q) => (!q.has('env') ? (co === 'loi' ? { loi: 'Jig cannot be reached.' } : { co }) : q.get('env') === 'PROD' ? { san_sang: paSrc, ap_dung: true, co } : { san_sang: null, ap_dung: false, co }),
+    '/jenkins/so-sanh': () => ({ bang: { 'order-svc': { SIT: { so: 4, kq: 'SUCCESS', sha: 's1', rc: '' }, PROD: { so: 2, kq: 'SUCCESS', sha: 'p0', rc: 'rc-0' } } }, tt: {} }),
+  };
+  M.JIG.env = env;
+  host = doc.createElement('div'); view.replaceChildren(host);
+  M.JIG.screens.jenkins.render(host, { ws: { du_an: [] }, project: 'pay', envs, sub: '' });
+  await ngat(14); return host;
+}
+const tabs = () => $$('[data-env] button[data-env]').map((b) => b.getAttribute('data-env'));
+const chon = () => ($('[data-env] button[aria-selected=true]') || { getAttribute: () => '' }).getAttribute('data-env');
+const cot = () => $('.jk-mx-r.head').children.map(txt);
+const hangGoi = (e) => calls.filter((c) => c.u.startsWith(`/jenkins/hang?env=${e}`)).length;
+
+test('AC-412 không URL Jenkins PROD (co false): không tab PROD dù Project (ctx.envs) còn PROD hay cửa sổ nhớ PROD; không đọc PROD, không C-PROD-1; Compare không cột PROD', async () => {
+  await openCo(false, { env: 'PROD', envs: ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'] });
+  assert.ok(calls.some((c) => c.u === '/jenkins/quyen'), 'đọc cờ co lúc mở');
+  assert.deepEqual(tabs(), ['SIT', 'PT', 'UAT', 'PREPROD'], 'không [data-env="PROD"]');
+  assert.equal(chon(), 'SIT', 'về env thấp');
+  assert.equal(hangGoi('PROD'), 0, 'không /jenkins/hang?env=PROD');
+  assert.equal(calls.filter((c) => c.u.startsWith('/jenkins/quyen?env=')).length, 0, 'không C-PROD-1');
+  await openCo(false, { mode: 'compare' }); await ngat(12);
+  const head = cot();
+  assert.deepEqual(head, ['Service', 'SIT', 'PT', 'UAT', 'PREPROD'], 'Compare không cột PROD');
+  await openCo('loi');
+  assert.ok(!tabs().includes('PROD'), 'đọc cờ lỗi: coi như chưa cấu hình');
+});
+
+test('AC-412 có URL (co true), Project không khai PROD: tab PROD cuối, mở màn không tự chọn PROD (D-71); bấm PROD đọc /jenkins/hang?env=PROD; Compare có cột PROD', async () => {
+  await openCo(true, { store: { 'jig-env': JSON.stringify('PROD'), 'jig-m-env': JSON.stringify('PROD') } });
+  assert.deepEqual(tabs(), ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'], 'tab PROD sau khi /jenkins/quyen về');
+  assert.equal(chon(), 'SIT', 'env nhớ lâu dài là PROD: màn vẫn mở ở env thấp');
+  assert.equal(hangGoi('PROD'), 0, 'chưa đọc PROD khi chưa bấm');
+  await click($('[data-env] button[data-env="PROD"]')); await ngat(12);
+  assert.equal(chon(), 'PROD');
+  assert.ok(hangGoi('PROD') >= 1, 'bấm PROD: đọc bảng PROD');
+  assert.ok(calls.some((c) => c.u.startsWith('/jenkins/quyen?env=PROD')), 'tab PROD: C-PROD-1 cho nút ghi');
+  await openCo(true, { mode: 'compare' }); await ngat(12);
+  assert.deepEqual(cot(), ['Service', 'SIT', 'PT', 'UAT', 'PREPROD', 'PROD'], 'Compare có cột PROD');
+});
+
+test('AC-412 có URL, cửa sổ đã chọn PROD: giữ PROD (một lần đọc, không đọc thừa env thấp); token 401: tab PROD có, mọi nút ghi tắt kèm callout pg-jenkins', async () => {
+  await openCo(true, { env: 'PROD', src: C1('het_phien', '401', 'Jenkins PROD: the token was rejected or has expired (401).') });
+  assert.equal(chon(), 'PROD', 'PROD đã chọn trong cửa sổ được khôi phục khi cờ về');
+  assert.equal(calls.filter((c) => c.u.startsWith('/jenkins/hang?')).length, 1, 'chỉ một lượt đọc bảng (PROD), setProd không gọi load thêm');
+  assert.equal(hangGoi('SIT'), 0);
+  const bs = writeBtns();
+  assert.equal(bs.length, 5);
+  for (const b of bs) assert.ok(b.disabled && b.hasAttribute('data-pg-tat') && b.getAttribute('aria-describedby') === 'pg-jenkins', `${txt(b)} phải tắt`);
+  assert.match(txt($('#pg-jenkins')), /rejected or has expired \(401\)/);
+});

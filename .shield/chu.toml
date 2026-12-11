@@ -28,7 +28,8 @@ tep = ["devops_cau.py", "cau/__init__.py", "cau/main.py", "cau/server.py", "cau/
        "app/main.swift", "app/icon.swift", "app/capnhat.pub", "app/Read-first.txt",
        "build-app.sh", "deploy.sh", "phat-hanh.sh", "cai-dat.sh", "Makefile", "VERSION", "README.md",
        "biome.json", "bin/**", "tools/**", "bo-skill/README.md",
-       "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh"]
+       "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh",
+       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**"]
 
 [[chu]]
 ten = "jig-svc-vo"
@@ -37,15 +38,17 @@ man = "Khung app: thanh điều hướng, Project, Workspace"
 duong = ["/du-an", "/workspace"]
 mo_ta = "shell.html, chuyển Project và Workspace, chỉ báo kết nối, nhật ký thao tác, bộ thành phần giao diện dùng chung."
 tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
-       "cau/activity.py", "ui/**"]
+       "cau/activity.py", "ui/**",
+       "tests/ws_nap.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs", "tests/tac_vu_gia.cjs", "tests/khung_tac_vu.test.cjs",
+       "tests/du_an_tim_ten.py", "tests/them_repo.test.cjs", "tests/e2e_them_repo_wk.sh"]
 
 [[chu]]
 ten = "jig-svc-setup"
-tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, phiên PROD, công cụ AWS, SSO AWS"
+tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, PROD access, trạng thái sẵn sàng PROD, công cụ AWS, SSO AWS"
 man = "Setup"
 duong = ["/setup", "/cai-dat"]
-mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, phiên PROD, công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
-tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_session.py",
+mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, hộp PROD access (cau/prod_access.py gom trạng thái PROD của mọi nguồn), công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
+tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py", "cau/prod_session.py",
        "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
 
 [[chu]]
@@ -78,7 +81,7 @@ tu_khoa = "Argo CD, đăng nhập Argo, danh sách app, Sync"
 man = "Argo"
 duong = ["/argo"]
 mo_ta = "Màn Argo: đăng nhập SSO, danh sách app, Sync."
-tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**"]
+tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**", "tests/argo_*.py", "tests/cum_prod.py"]
 
 [[chu]]
 ten = "jig-svc-secret"
@@ -95,7 +98,7 @@ tu_khoa = "màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy t
 man = "API"
 duong = ["/api"]
 mo_ta = "Màn API: gọi thử endpoint theo env, request lưu sẵn, nhập Postman, chạy theo luồng."
-tep = ["man/api/**"]
+tep = ["man/api/**", "nguon/api/**"]
 
 [[chu]]
 ten = "jig-svc-ssh"

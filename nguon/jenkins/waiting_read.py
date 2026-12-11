@@ -7,6 +7,8 @@ Project theo JIG_DU_AN (du_an.py đọc biến này). Chỉ đọc, không ghi g
     python3 nguon/jenkins/waiting_read.py xu-ly <url build>…          build đã rời hàng chờ: ai duyệt hay từ chối (FR-177)
 
 In một dòng JSON ở cuối. Mỗi nguồn (Jenkins, GitLab) và mỗi cụm lỗi riêng: lỗi ghi «JIG_LOI <kiểu> <mã>» trong `loi` để cầu phân loại.
+Cụm Jenkins PROD không đọc được (thiếu hay sai dạng token, 401, 403, mạng) ghi `cum_loi.prod` theo khuôn C-PROD-1 (FR-231), không vào `loi.jenkins`;
+PROD chưa đặt địa chỉ vẫn vào `chua_dat` (FR-172).
 """
 import json
 import os
@@ -27,11 +29,14 @@ STAGE = {"SUCCESS": "done", "UNSTABLE": "done", "IN_PROGRESS": "run", "PAUSED_PE
 MR_KEEP = ("pid", "iid", "repo", "tieu_de", "url", "sha", "nguon", "dich", "tac_gia", "luc", "nhap", "xung_dot", "pipeline", "nguoi_duyet", "can",
            "da_duyet", "duoc", "gop", "quyen_gop")
 URL_MAX = 40
+DEAD = "JIG_LOI het_han 401"  # nguồn thoát (need() của skill thiếu token): runner.classify «token is missing, expired or rejected»
+ODD = "JIG_LOI loi 0"  # ngoại lệ lạ: runner.classify «returned an unexpected error»
 
 
 def approval_envs() -> list:
-    """Env có bước Approval của Project (Q-M14: chỉ DEV, SIT không có), theo thứ tự của Project."""
-    return [e for e in P.ENV_ORDER if e in P.AUTO_APPROVE]
+    """Env có bước Approval (Q-M14: chỉ DEV, SIT không có), theo thứ tự của màn Jenkins. AC-412 (D-80): env thấp của Project + PROD khi có URL
+    Jenkins PROD (K.envs); không dựa P.AUTO_APPROVE. Không URL → không PROD: không chua_dat PROD, không gọi Jenkins PROD."""
+    return [e for e in K.envs() if e not in P.NOT_APPROVABLE]
 
 
 def owner_of(url: str, base: str, envs: list) -> tuple | None:
@@ -68,6 +73,9 @@ def read_jenkins(out: dict) -> None:
         if not K.live(which):  # FR-172: cụm PROD chưa có địa chỉ: Not set, không đọc bằng địa chỉ nonprod
             out["chua_dat"] += cum_envs
             continue
+        if which == "prod" and K.token_state(which):  # FR-231: thiếu hay sai dạng token PROD chỉ hỏng cụm PROD, không gọi Jenkins PROD
+            out["cum_loi"]["prod"] = K.prod_state(K.token_state(which))
+            continue
         try:
             jk = K.jenkins_of(which)
             me = jk.get(jk.url.rstrip("/") + "/me/api/json", "id,fullName") or {}
@@ -90,8 +98,15 @@ def read_jenkins(out: dict) -> None:
                                      "hoi": str(i[0].get("message") or "")[:200], "cum": which,
                                      "duoc": len(i) == 1 and not i[0].get("inputs")})
         except (J.HttpError, OSError, K.WrongCluster) as e:
-            out["loi"].setdefault("jenkins", K.error_kind(e))
-    out["build"].sort(key=lambda x: x["cho_tu"] or 0)
+            if which == "prod":  # FR-231: lỗi cụm PROD đi khoá riêng (C-PROD-1), loi.jenkins chỉ còn lỗi nonprod
+                out["cum_loi"]["prod"] = K.prod_state(e)
+            else:
+                out["loi"].setdefault("jenkins", K.error_kind(e))
+        except SystemExit:  # FR-231: need() của skill thoát ở một cụm thì cụm kia vẫn đọc
+            if which == "prod":
+                out["cum_loi"]["prod"] = K.prod_state(K.token_state(which) or "thieu_token")
+            else:
+                out["loi"].setdefault("jenkins", DEAD)
 
 
 def read_gitlab(out: dict) -> None:
@@ -99,6 +114,9 @@ def read_gitlab(out: dict) -> None:
         d = K.mr_read()
     except (J.HttpError, OSError) as e:
         out["loi"]["gitlab"] = K.error_kind(e)
+        return
+    except SystemExit:  # FR-231: J.GitLab() gọi need("GITLAB_PAT"): thiếu PAT thì skill thoát, chỉ hỏng nguồn GitLab
+        out["loi"]["gitlab"] = DEAD
         return
     for m in d["mr"]:
         if m.get("nhap") or m.get("loi"):
@@ -129,19 +147,33 @@ def unresolved(rows: list) -> None:
             row["threads"] = None
 
 
+def run_part(src: str, fn, out: dict) -> None:
+    """FR-231 (AC-360): một nguồn chết (SystemExit, ngoại lệ lạ) chỉ ghi lỗi của nguồn đó, nguồn kia vẫn đọc và JSON vẫn in.
+    Không bắt KeyboardInterrupt. Build sắp theo lúc chờ cả khi read_jenkins dừng giữa chừng."""
+    try:
+        fn(out)
+    except SystemExit:
+        out["loi"].setdefault(src, DEAD)
+    except Exception:  # noqa: BLE001  lỗi lạ của một nguồn không được kéo nguồn kia
+        out["loi"].setdefault(src, ODD)
+    if src == "jenkins":
+        out["build"].sort(key=lambda x: x.get("cho_tu") or 0)
+
+
 def read(which: str) -> dict:
     out = {"du_an": P.code(), "ten": P.current()["ten"], "envs": approval_envs(), "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {},
-           "chua_dat": [], "nguon": ["jenkins", "gitlab"] if which == "all" else [which]}
+           "chua_dat": [], "cum_loi": {}, "nguon": ["jenkins", "gitlab"] if which == "all" else [which]}
     if which in ("all", "jenkins"):
-        read_jenkins(out)
+        run_part("jenkins", read_jenkins, out)
     if which in ("all", "gitlab"):
-        read_gitlab(out)
+        run_part("gitlab", read_gitlab, out)
     return out
 
 
 def handled_one(u: str) -> dict:
     """Build đã rời hàng chờ: approved khi có ApproverAction hay build chạy tiếp; rejected khi bị huỷ ở input. ai rỗng khi Jenkins không ghi tên."""
-    k = owner_of(u, to_chuc.cluster_url("jenkins", "nonprod"), list(P.ENV_ORDER)) or owner_of(u, to_chuc.cluster_url("jenkins", "prod"), list(P.ENV_ORDER))
+    envs = K.envs()  # AC-412: build PROD nhận được khi có URL Jenkins PROD, dù Project không khai PROD
+    k = owner_of(u, to_chuc.cluster_url("jenkins", "nonprod"), envs) or owner_of(u, to_chuc.cluster_url("jenkins", "prod"), envs)
     if not k:
         return {"kq": "", "ai": ""}
     jk = K.jenkins_of(to_chuc.cluster(k[0]))
@@ -168,7 +200,7 @@ def handled(urls: list) -> dict:
     for u in urls[:URL_MAX]:
         try:
             res[u] = handled_one(u)
-        except (J.HttpError, OSError, K.WrongCluster):
+        except (SystemExit, Exception):  # noqa: BLE001  FR-231: thiếu token PROD (need() thoát) hay lỗi lạ chỉ làm build đó chưa rõ, xu-ly không chết
             res[u] = {"kq": "", "ai": ""}
     return res
 

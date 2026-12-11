@@ -125,18 +125,98 @@ export const store = {
   get(k, d) { try { const v = W.localStorage.getItem('jig-m-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { W.localStorage.setItem('jig-m-' + k, JSON.stringify(v)); } catch { /* kho bị chặn: bỏ qua */ } },
 };
+// AC-411 (D-80): như store nhưng sessionStorage (của riêng cửa sổ); v null hay undefined thì xoá khoá
+export const sstore = {
+  get(k, d) { try { const v = W.sessionStorage.getItem('jig-m-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { if (v == null) W.sessionStorage.removeItem('jig-m-' + k); else W.sessionStorage.setItem('jig-m-' + k, JSON.stringify(v)); } catch { /* kho bị chặn: bỏ qua */ } },
+};
+// AC-411 (D-80, FR-243): PROD theo nguồn. co: boolean | hàng C-PROD-1 ({nguon, co, …}) | mảng hàng (đúng khi có một hàng co === true) | null/undefined = không
+const laProd = (e) => envUp(e) === 'PROD';
+const coOf = (co) => (Array.isArray(co) ? co.some((h) => h === true || !!(h && h.co === true)) : co === true || !!(co && typeof co === 'object' && co.co === true));
 
 // ── Nối với shell (trang của màn nằm trong iframe của shell.html) ──
 const top_ = () => { try { return W.top && W.top !== W ? W.top : null; } catch { return null; } };
 const shellCall = (name, ...a) => { try { const t = top_(); return t && typeof t[name] === 'function' ? t[name](...a) : undefined; } catch { return undefined; } };
 const legacy = () => W.JIG_CU || null; // ui/chung.js (phần nền 1.22 nạp cùng trang): nhớ env theo workspace, header Project
 
+// FR-260 (AC-470): sổ tác vụ của trang (JIG.task), id → bản ghi. muc = số hộp đang mở lúc khai. Hộp mở ĐÈ lên tác vụ (shade > muc: hộp mã, Touch ID)
+// thì tác vụ ẩn khỏi jigTasks() và đồng hồ dừng; đóng hộp thì luc dời đúng bằng thời gian hộp mở (V8). Tác vụ khai trong modal (muc ≥ 1) vẫn hiện, vẫn đếm (Q-S7).
+const TASKS = new Map();
+const taskBao = () => shellCall('jigTaskDoi', W);
+const taskPhu = (x) => shade > x.muc;
+const taskDung = () => {
+  const n = Date.now(); let doi = false;
+  for (const x of TASKS.values()) {
+    const phu = taskPhu(x);
+    if (phu && x.dung == null) { x.dung = n; doi = true; } else if (!phu && x.dung != null) { x.luc += n - x.dung; x.dung = null; doi = true; }
+  }
+  if (doi) taskBao();
+};
+const taskDo = () => [...TASKS.values()].filter((x) => x.chan).map((x) => x.nhan + ' (still running)');
+
 // Nền tối của hộp, ngăn kéo phủ cả rail và topbar của shell như prototype (backdrop của prototype phủ cả cửa sổ)
 let shade = 0;
-const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); };
-const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); };
-// Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi
-if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } });
+const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); taskDung(); };
+const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); taskDung(); };
+// Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi.
+// Tác vụ của trang cũng mất theo trang: xoá sổ và báo shell sổ rỗng (AC-470), không thì rail giữ vòng chạy của trang đã đi.
+if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } TASKS.clear(); taskBao(); });
+
+// Kết quả huỷ phía trang, cùng khuôn với cầu (xet/jig-svc-loi.md §5.1): giữ khoá loi để trang rẽ theo loi không coi huỷ là thành công; màn xét huy trước loi.
+// GET: chưa ghi gì. Ghi bị abort ở trang (cầu chưa trả): khong_ro, câu Q-L2 có tên nguồn.
+const HUY_DOC = () => ({ huy: true, kieu: 'huy', loi: 'Cancelled.' });
+const HUY_GHI = (nguon) => ({ huy: true, kieu: 'huy', khong_ro: true, loi: nguon ? `Cancelled. Jig stopped waiting, but ${nguon} may already have done it. Check ${nguon} before trying again.` : 'Cancelled. Jig stopped waiting, but it may already have been done. Check before trying again.' });
+const laHuy = (e, sig) => (e && e.name === 'AbortError') || !!(sig && sig.aborted);
+const dauTv = (o) => ({ ...(o && o.du_an ? { 'X-Jig-Project': String(o.du_an) } : {}), ...(o && o.task ? { 'X-Jig-Task': String(o.task) } : {}) });
+const traJson = (kq) => {
+  const R = W.Response || globalThis.Response;
+  return typeof R === 'function' ? new R(JSON.stringify(kq), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    : { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => kq, text: async () => JSON.stringify(kq) };
+};
+// id: 16 ký tự [a-z0-9], khớp khuôn lõi ^[a-z0-9][a-z0-9-]{7,63}$ (TASK_ID) và ^[a-z0-9]{8,40}$; không mang tên màn (V7)
+const taskId = () => {
+  const c = W.crypto || globalThis.crypto; let s = '';
+  if (c && typeof c.getRandomValues === 'function') for (const b of c.getRandomValues(new Uint8Array(16))) s += (b % 36).toString(36);
+  else for (let i = 0; i < 16; i++) s += Math.floor(Math.random() * 36).toString(36);
+  return s;
+};
+
+// ── AC-369 (FR-234): nút ghi PROD dùng chung. Đọc C-PROD-1 (cau/prod_access.py) của nguồn và C-PROD-2 (quyen theo mục) của màn, không phiên PROD.
+// Lý do tắt luôn là chữ thấy được (callout của prodNote hay .pg-why cạnh nút), không chỉ ở title. Bộ chặn click gắn muộn, một lần mỗi document.
+const PG_TEN = { jenkins: 'Jenkins PROD', argo: 'Argo CD PROD', aws: 'AWS PROD', keycloak: 'Keycloak PROD' };
+const pgTen = (n) => PG_TEN[n] || (n ? String(n) + ' PROD' : 'PROD');
+const PG_CAU = {
+  chua_kiem: (t) => `${t} has not been checked yet.`, thieu: (t) => `${t} is not set up.`, tu_choi: (t) => `${t} rejected the sign-in.`,
+  het_phien: (t) => `${t} sign-in has expired.`, loi: (t) => `Jig could not check ${t}.`,
+};
+const pgFixLabel = (n) => (n === 'aws' ? 'Sign in AWS' : n === 'keycloak' ? 'Edit login' : 'Open Setup');
+/** 'setup:prod:jenkins' → 'prod-jenkins' (Setup moO nhận dạng này, plan §1.4); 'setup:c-gd' → 'c-gd'; id cũ ('c-jenkins', 'c-gd') giữ nguyên. */
+const setupSub = (d) => { const s = String(d || ''); return s.startsWith('setup:prod:') ? 'prod-' + s.slice(11) : s.replace(/^setup:/, ''); };
+const pgDocs = new WeakSet();
+const pgRetry = {};
+let pgSo = 0;
+const pgNghe = () => {
+  const d = D(); if (!d || pgDocs.has(d) || typeof d.addEventListener !== 'function') return; pgDocs.add(d);
+  const chan = (ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation(); };
+  d.addEventListener('click', (ev) => {
+    const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
+    if (t.closest('[data-pg-tat]')) return chan(ev);  // gỡ disabled bằng tay vẫn không tới handler của màn
+    const f = t.closest('[data-pg-fix]'); if (f) { chan(ev); JIG.openSetup(f.getAttribute('data-pg-fix')); return; }
+    const r = t.closest('[data-pg-retry]');
+    if (r) { chan(ev); const n = r.getAttribute('data-pg-retry'); try { pgRetry[n] && pgRetry[n](n); } catch { /* lỗi của màn */ } W.dispatchEvent(new W.CustomEvent('jig:pg-retry', { detail: n })); }
+  }, true);
+  d.addEventListener('submit', (ev) => { const s = ev.submitter; if (s && s.closest && s.closest('[data-pg-tat]')) chan(ev); }, true);
+};
+// attrs: { tên: giá trị } (escape) hay chuỗi HTML tin được của màn
+const pgAttrs = (a) => (!a ? '' : typeof a === 'string' || a instanceof SafeHTML ? ' ' + String(a) : Object.entries(a).filter(([, v]) => v != null && v !== false).map(([k, v]) => ` ${esc(k)}${v === true ? '' : `="${esc(v)}"`}`).join(''));
+// Phần tắt chung của prodBtn, prodCheck: thuộc tính và .pg-why
+const pgVe = (g, id) => {
+  const nut = g.on ? '' : ' disabled aria-disabled="true" data-pg-tat';
+  if (g.tt === 'chua_ro') return { a: ` aria-describedby="${esc(id)}-why"`, sau: `<small class="pg-why pg-chua" id="${esc(id)}-why">Permission not checked</small>` };
+  if (g.on) return { a: '', sau: '' };
+  if (g.of === 'src' && g.nguon) return { a: nut + ` aria-describedby="pg-${esc(g.nguon)}"`, sau: '' };  // lý do của nguồn nằm ở callout prodNote
+  return { a: nut + ` aria-describedby="${esc(id)}-why"`, sau: `<small class="pg-why${g.tt === 'dang_kiem' ? ' pg-chua' : ''}" id="${esc(id)}-why">${esc(g.why)}</small>` };
+};
 
 const screens = {};
 let current = null;
@@ -144,7 +224,7 @@ let pop = null;
 const popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); JIG.closePop(); } };
 
 export const JIG = {
-  $, esc, html, raw, icon, brand, store, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
+  $, esc, html, raw, icon, brand, store, sstore, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
   env: 'SIT',
 
   /** Đăng ký màn: JIG.screen('jenkins', { render(el, ctx), show?(), busy?() }). Trang của màn chỉ đăng ký một màn; dựng vào main.view#view.
@@ -170,26 +250,67 @@ export const JIG = {
     shellCall('veProd');
   },
 
-  /** Thanh env .seg có pill trượt (FR-169). busy(): lý do không đổi env lúc này (việc đang chạy), rỗng là được; có lý do thì không đổi và báo. */
-  envTabs({ envs = ENVS, onChange, busy } = {}) {
-    if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0];
+  /** AC-411 (D-80): danh sách env của màn = envs bỏ PROD, thêm một PROD cuối nếu co (dạng co: xem coOf). Thuần, không đổi mảng vào. */
+  withProd(envs, co) {
+    const low = (Array.isArray(envs) ? envs : []).filter((e) => !laProd(e));
+    return coOf(co) ? [...low, 'PROD'] : low;
+  },
+
+  /** AC-411: nhớ env của thanh riêng (Waiting). get(ws): sessionStorage 'jig-m-<key>-<ws>' trước, rồi localStorage cùng khoá (bỏ nếu là PROD).
+   *  set(ws, e): luôn ghi sessionStorage; localStorage chỉ khi e không phải PROD (giữ env thấp gần nhất cho lần mở app sau). */
+  envMem(key) {
+    const k = (ws) => `${key}-${ws == null ? '' : ws}`;
+    return {
+      get(ws) { const s = sstore.get(k(ws)); if (s) return s; const l = store.get(k(ws)); return l && !laProd(l) ? l : undefined; },
+      set(ws, e) { sstore.set(k(ws), e); if (e && !laProd(e)) store.set(k(ws), e); },
+    };
+  },
+
+  /** Thanh env .seg có pill trượt (FR-169). busy(): lý do không đổi env lúc này (việc đang chạy), rỗng là được; có lý do thì không đổi và báo.
+   *  AC-411 (D-80): có khoá prod (kể cả undefined = chưa biết) thì danh sách = withProd(envs, prod); seg.setProd(co) thêm, bớt tab PROD khi hàng
+   *  C-PROD-1 về muộn; seg.envs() là danh sách đang vẽ. Không có khoá prod: vẽ đúng envs như cũ (màn chưa chuyển sang PROD theo nguồn).
+   *  Chỉ bấm của người dùng và nhanEnv, chonEnvTay của shell mới ghi nhớ env (envGhi); đổi env vì danh sách đổi là im lặng, nhớ PROD của cửa sổ giữ nguyên. */
+  envTabs(opts = {}) {
+    const { onChange, busy } = opts;
+    const goc = Array.isArray(opts.envs) ? opts.envs : ENVS;
+    let theoNguon = Object.prototype.hasOwnProperty.call(opts, 'prod'), co = coOf(opts.prod);
+    const tinh = () => (theoNguon ? JIG.withProd(goc, co) : goc.slice());
+    let envs = tinh(), muonProd = false, daBam = false;
+    if (!envs.includes(JIG.env)) { muonProd = laProd(JIG.env); JIG.env = envs.find((x) => x !== 'PROD') || (theoNguon ? '' : envs[0]); }
     const seg = D().createElement('div');
     seg.className = 'seg'; seg.id = 'env-chung'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Environment');
-    seg.innerHTML = '<span class="pill"></span>' + envs.map((e) => `<button role="tab" data-env="${esc(e)}" aria-selected="${e === JIG.env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</button>`).join('');
-    const move = () => { const on = seg.querySelector('[aria-selected=true]') || seg.querySelector('button'); const p = seg.querySelector('.pill'); if (on && p) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } };
+    const ve = () => { seg.innerHTML = '<span class="pill"></span>' + envs.map((e) => `<button role="tab" data-env="${esc(e)}" aria-selected="${e === JIG.env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</button>`).join(''); };
+    ve();
+    const move = () => { const on = seg.querySelector('[aria-selected=true]') || (JIG.env ? seg.querySelector('button') : null); const p = seg.querySelector('.pill'); if (p) { p.style.left = on ? on.offsetLeft + 'px' : '0px'; p.style.width = on ? on.offsetWidth + 'px' : '0px'; } };
+    const danh = (e) => { seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === e))); move(); };
     const pick = (e, user) => {
       if (!envs.includes(e)) return false;
       if (e !== JIG.env && user) { const why = busy && busy(); if (why) { JIG.toast(`${esc(why)}. The environment stays ${esc(JIG.env)}.`, 'warn'); return false; } }
-      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === e)));
-      move();
+      if (user) daBam = true;
+      muonProd = false;
+      danh(e);
       if (e !== JIG.env || user) { JIG.setEnv(e); onChange && onChange(e); }
       return true;
     };
+    // Đổi env vì danh sách đổi (tab PROD bớt): không ghi nhớ, nhớ PROD của cửa sổ còn để màn khác (API) vẫn ở PROD
+    const datEnvIm = (e) => { JIG.env = e; W.dispatchEvent(new W.CustomEvent('jig:env', { detail: e })); shellCall('veProd'); };
     seg.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-env]'); if (b) pick(b.getAttribute('data-env'), true); });
+    seg.envs = () => envs.slice();
+    seg.setProd = (c) => {
+      theoNguon = true; co = coOf(c);
+      const moi = tinh(); if (moi.join() === envs.join()) return;
+      envs = moi; ve();
+      if (!envs.includes(JIG.env)) {
+        if (laProd(JIG.env)) muonProd = true;
+        const low = envs.find((x) => x !== 'PROD') || '';
+        danh(low); datEnvIm(low); onChange && onChange(low);
+      } else if (muonProd && !daBam && envs.includes('PROD')) pick('PROD', false);  // khôi phục lựa chọn PROD đã có trong cửa sổ, không phải tự chọn
+      else danh(JIG.env);
+    };
     // Shell hỏi env đang xem (viền PROD) và đưa env chung khi mở màn (1.22: envDang, nhanEnv, envDs, chonEnvTay)
     W.envDang = () => JIG.env;
     W.envDs = () => (seg.hidden ? [] : envs.slice());
-    W.nhanEnv = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); if (k && k !== JIG.env) pick(k, false); };
+    W.nhanEnv = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); if (k) { if (k !== JIG.env) pick(k, false); } else if (laProd(e) && theoNguon) muonProd = true; };
     W.chonEnvTay = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); return k ? pick(k, true) : false; };
     W.requestAnimationFrame?.(move);
     if (W.ResizeObserver) new W.ResizeObserver(move).observe(seg);
@@ -239,6 +360,86 @@ export const JIG = {
   TOAST_MS: 3200,
 
   copy(text, label = 'Copied') { W.navigator?.clipboard?.writeText(text).catch(() => {}); JIG.toast(`${esc(label)}: <code>${esc(text)}</code>`, 'ok'); },
+
+  /** AC-369 (FR-234): hàm thuần, không DOM. src = C-PROD-1 của nguồn (null: chưa có), quyen = C-PROD-2 của mục ({ quyen: {act: true|false|null}, ly_do: {act} };
+   *  nhận cả { act: … } trần); undefined/null = màn không có C-PROD-2 (API). → { on, tt, why, fix, fixLabel, of, nguon }.
+   *  tt: dang_kiem (tắt, «Checking access…»), na (khong_dung), tat, chua_ro (bật, «Permission not checked», Q-A), bat. of: 'src' lý do của nguồn, 'item' của mục.
+   *  kiem_lai (Q-S2) không đổi gì: trạng thái cũ vẫn dùng. */
+  prodGate(src, quyen, act) {
+    const nguon = (src && src.nguon) || '';
+    const tt = src && src.trang_thai;
+    if (!src || !tt || tt === 'dang_kiem') return { on: false, tt: 'dang_kiem', why: 'Checking access…', fix: null, fixLabel: '', of: 'src', nguon };
+    if (tt === 'khong_dung') return { on: true, tt: 'na', why: '', fix: null, fixLabel: '', of: '', nguon };
+    if (tt !== 'san_sang') {
+      const why = String(src.ly_do || '').trim() || (PG_CAU[tt] || PG_CAU.loi)(pgTen(nguon));
+      return { on: false, tt: 'tat', why, fix: src.sua || (nguon ? 'setup:prod:' + nguon : 'setup:'), fixLabel: pgFixLabel(nguon), of: 'src', nguon };
+    }
+    if (quyen == null) return { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon };
+    const q = quyen.quyen && typeof quyen.quyen === 'object' ? quyen.quyen : quyen;
+    const ly = quyen.ly_do && typeof quyen.ly_do === 'object' ? quyen.ly_do : {};
+    const v = q[act];
+    if (v === false) return { on: false, tt: 'tat', why: String(ly[act] || '').trim() || `Your ${pgTen(nguon).replace(/ PROD$/, '')} account cannot ${act} this item.`, fix: null, fixLabel: '', of: 'item', nguon };
+    if (v == null) return { on: true, tt: 'chua_ro', why: 'Permission not checked', fix: null, fixLabel: '', of: 'item', nguon };
+    return { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon };
+  },
+
+  /** Nút thanh lô (Waiting, lô Argo): list [{ src, quyen, act }] → một kết quả như prodGate. Một mục tắt là tắt cả nút,
+   *  why «n of m selected cannot <act>: <lý do đầu>»; fix lấy của mục đầu tắt vì nguồn. Rỗng: tắt, «Nothing selected.» */
+  prodGateAll(list) {
+    const ds = (list || []).map((x) => ({ x, g: JIG.prodGate(x.src, x.quyen, x.act) }));
+    if (!ds.length) return { on: false, tt: 'rong', why: 'Nothing selected.', fix: null, fixLabel: '', of: 'item', nguon: '' };
+    const tat = ds.filter((d) => !d.g.on);
+    if (!tat.length) {
+      const cr = ds.filter((d) => d.g.tt === 'chua_ro').length;
+      return cr ? { on: true, tt: 'chua_ro', why: 'Permission not checked', fix: null, fixLabel: '', of: 'item', nguon: ds[0].g.nguon } : { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon: ds[0].g.nguon };
+    }
+    const dk = tat.find((d) => d.g.tt === 'dang_kiem');
+    if (dk) return { ...dk.g };
+    const dau = tat[0], nguonTat = tat.find((d) => d.g.of === 'src');
+    return { on: false, tt: 'tat', why: `${tat.length} of ${ds.length} selected cannot ${dau.x.act}: ${dau.g.why}`, fix: nguonTat ? nguonTat.g.fix : null,
+      fixLabel: nguonTat ? nguonTat.g.fixLabel : '', of: 'item', nguon: dau.g.nguon };
+  },
+
+  /** Callout lý do của nguồn, id="pg-<nguon>" (prodBtn tắt vì nguồn trỏ aria-describedby vào đây). dang_kiem: .callout.info «Checking access to …»;
+   *  chưa sẵn sàng: .callout.err, ly_do, nút [data-pg-fix="setup:prod:<nguon>"], Retry [data-pg-retry] khi có retry (hàm, hay true: chỉ phát jig:pg-retry);
+   *  san_sang: rỗng, hay «as <danh_tinh>» khi who. khong_dung: rỗng. */
+  prodNote(src, { retry, who } = {}) {
+    pgNghe();
+    const g = JIG.prodGate(src, undefined, ''), n = g.nguon, id = `pg-${n || 'prod'}`;
+    if (typeof retry === 'function' && n) pgRetry[n] = retry;
+    if (g.tt === 'dang_kiem') return raw(`<div class="callout info pg-note" id="${esc(id)}" role="status">${icon('info')}<div>Checking access to ${esc(pgTen(n))}…</div></div>`);
+    if (g.tt === 'na') return raw('');
+    if (g.on) return raw(who && src.danh_tinh ? `<small class="pg-who" id="${esc(id)}">as ${esc(src.danh_tinh)}</small>` : '');
+    return raw(`<div class="callout err pg-note" id="${esc(id)}" role="status">${icon('alert')}<div class="grow"><b>${esc(pgTen(n))}</b>: ${esc(g.why)}</div>`
+      + `<div class="pg-act"><button class="btn sm" type="button" data-pg-fix="${esc(g.fix)}">${esc(g.fixLabel)}</button>`
+      + (retry && n ? `<button class="btn ghost sm" type="button" data-pg-retry="${esc(n)}">Retry</button>` : '') + '</div></div>');
+  },
+
+  /** Nút ghi PROD. Bật: nút thường. Tắt: disabled aria-disabled data-pg-tat; lý do nguồn → aria-describedby="pg-<nguon>" (callout prodNote);
+   *  lý do mục → <small class="pg-why" id="<id>-why"> ngay sau nút. chua_ro: nút bật kèm «Permission not checked». gate: kết quả có sẵn (prodGateAll). */
+  prodBtn({ label = '', icon: ic, kind = '', act, src, quyen, id, attrs, gate } = {}) {
+    pgNghe();
+    const g = gate || JIG.prodGate(src, quyen, act), i = id || `pg-b${++pgSo}`, v = pgVe(g, i);
+    const ico = ic instanceof SafeHTML ? ic : ic ? icon(ic) : '';
+    return raw(`<button class="btn${kind ? ' ' + esc(kind) : ''}" type="button" id="${esc(i)}"${v.a}${pgAttrs(attrs)}>${ico}${label instanceof SafeHTML ? label : esc(label)}</button>${v.sau}`);
+  },
+
+  /** Ô chọn dòng (Waiting, lô Argo) cùng luật prodBtn: tắt thì disabled data-pg-tat, .pg-why sau ô. */
+  prodCheck({ act, src, quyen, id, attrs, checked = false, gate } = {}) {
+    pgNghe();
+    const g = gate || JIG.prodGate(src, quyen, act), i = id || `pg-c${++pgSo}`, v = pgVe(g, i);
+    return raw(`<input type="checkbox" class="check" id="${esc(i)}"${checked && g.on ? ' checked' : ''}${v.a}${pgAttrs(attrs)}>${v.sau}`);
+  },
+
+  /** Đường duy nhất mở Setup tại một mục: shell window.jigMoSetup(dich) (chờ khung Setup nạp, moO); không có shell thì hash #setup/<sub>.
+   *  dich: 'setup:prod:<nguon>' (→ prod-<nguon>), id cũ của moO ('c-jenkins', 'c-gd'), hay '' (đầu Setup). */
+  openSetup(dich = '') {
+    const t = top_() || W;
+    try { if (typeof t.jigMoSetup === 'function') { t.jigMoSetup(String(dich || '')); return true; } } catch { /* khác origin */ }
+    const sub = setupSub(dich);
+    try { t.location.hash = '#setup' + (sub ? '/' + sub : ''); } catch { /* bỏ qua */ }
+    return false;
+  },
 
   /** Hộp thoại chung. body là HTML. actions: [{label, kind, value}] → Promise<value|null>. Esc, bấm nền (cả nền phủ rail của shell): null. */
   modal({ title, body = '', actions = [{ label: 'Close', value: null }], danger = false, width, onMount }) {
@@ -403,6 +604,41 @@ export const JIG = {
   ago(min) { if (min < 1) return 'just now'; if (min < 60) return Math.round(min) + ' min ago'; const h = min / 60; if (h < 24) return Math.round(h) + ' h ago'; return Math.round(h / 24) + ' d ago'; },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 
+  /** FR-260 (AC-470): một lượt chờ cầu hay hệ ngoài mà người dùng thấy (rail, dải của shell). Bọc TỪNG lượt gọi cầu, không bọc hộp xác nhận.
+   *  JIG.task('Approving 3 MRs', async (t) => …, { han: 300, nguon: 'GitLab', lo: { one, many, done }, baoHuy: true, huyDuoc: true, chan: true })
+   *  t = { id, signal, huy, get(path, {du_an}), post(path, body, {du_an}), fetch(url, opts), tien(n, tong) }: mọi lời gọi mang X-Jig-Task;
+   *  bị huỷ thì trả kết quả huỷ, không ném. fn trả gì thì task trả nấy; fn ném thì tác vụ vẫn rời sổ rồi lỗi được ném lại.
+   *  chan:false (chỉ cho chờ trình duyệt đăng nhập, Q1-b): vẫn lên rail, không vào jigDangDo. */
+  async task(nhan, fn, o = {}) {
+    const { han = 300, nguon = '', lo = null, baoHuy = true, huyDuoc = true, chan = true } = o || {};
+    const A = W.AbortController || globalThis.AbortController, ctrl = typeof A === 'function' ? new A() : null, sig = ctrl ? ctrl.signal : undefined;
+    let id = taskId(); while (TASKS.has(id)) id = taskId();
+    const x = { id, nhan: String(nhan ?? ''), nguon: String(nguon || ''), luc: Date.now(), han: Number(han) > 0 ? Number(han) : 300, huyDuoc: huyDuoc !== false, chan: chan !== false,
+      n: 0, tong: 0, ctrl, muc: shade, dung: null, lo, baoHuy: baoHuy !== false };
+    const t = x.t = {
+      id, signal: sig, huy: false,
+      get: (path, k = {}) => JIG.get(path, { du_an: k && k.du_an, signal: sig, task: id }),
+      post: (path, body = {}, k = {}) => JIG.post(path, body, { du_an: k && k.du_an, signal: sig, task: id, nguon: x.nguon }),
+      // Giữ mọi header người gọi đặt (object hay Headers), thêm X-Jig-Task và signal. Bị abort (cả lúc đọc thân) thì Response 200 JSON kết quả huỷ, không reject.
+      async fetch(url, op = {}) {
+        const k = { ...(op || {}) }, h = k.headers, H = W.Headers || globalThis.Headers;
+        if (h && (typeof h.has === 'function' || Array.isArray(h)) && typeof H === 'function') { const m = new H(h); m.set('X-Jig-Task', id); k.headers = m; }
+        else k.headers = { ...(h || {}), 'X-Jig-Task': id };
+        if (sig) k.signal = sig;
+        const kq = () => (String(k.method || 'GET').toUpperCase() === 'GET' ? HUY_DOC() : HUY_GHI(x.nguon));
+        let r;
+        try { r = await W.fetch(url, k); } catch (e) { if (laHuy(e, sig)) return traJson(kq()); throw e; }
+        for (const f of ['json', 'text']) {
+          try { const g = r[f].bind(r); r[f] = () => g().catch((e) => { if (!laHuy(e, sig)) throw e; return f === 'json' ? kq() : JSON.stringify(kq()); }); } catch { /* Response không sửa được: để nguyên */ }
+        }
+        return r;
+      },
+      tien(n, tong) { x.n = Number(n) || 0; if (tong != null) x.tong = Number(tong) || 0; taskBao(); },
+    };
+    TASKS.set(id, x); taskBao();
+    try { return await fn(t); } finally { TASKS.delete(id); taskBao(); }
+  },
+
   /** SSH: tràn màn hình, shell ẩn topbar (prototype fullView). */
   fullView(on = true) { $('#view')?.classList.toggle('full', on); D().body.classList.toggle('full-view', on); shellCall('jigFull', on, W); },
 
@@ -416,10 +652,19 @@ export const JIG = {
   sub() { let h = ''; try { h = (top_() || W).location.hash; } catch { h = W.location.hash; } return String(h || '').slice(1).split('/')[1] || ''; },
   setSub(s) { try { const w = top_() || W, base = String(w.location.hash || '').slice(1).split('/')[0] || current || ''; w.history.replaceState(null, '', '#' + base + (s ? '/' + s : '')); } catch { /* bỏ qua */ } },
 
-  /** Gọi cầu: JSON vào, JSON ra; header Project, workspace do ui/chung.js thêm (FR-133). Lỗi mạng → { loi }. */
-  async get(path) { try { return await (await W.fetch(path, { cache: 'no-store' })).json(); } catch { return { loi: 'Jig cannot be reached.' }; } },
-  async post(path, body = {}) {
-    try { return await (await W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch { return { loi: 'Jig cannot be reached.' }; }
+  /** Gọi cầu: JSON vào, JSON ra; header Project, workspace do ui/chung.js thêm (FR-133). Lỗi mạng → { loi }.
+   *  Tham số cuối không bắt buộc { signal, task, du_an } (AC-470, t.get/t.post dùng): task → X-Jig-Task, du_an → X-Jig-Project (thắng header của trang);
+   *  bị abort → kết quả huỷ ({ huy, kieu, loi }; POST thêm khong_ro), không phải «Jig cannot be reached.». */
+  async get(path, o) {
+    const k = { cache: 'no-store' }, h = dauTv(o), sig = o && o.signal;
+    if (Object.keys(h).length) k.headers = h;
+    if (sig) k.signal = sig;
+    try { return await (await W.fetch(path, k)).json(); } catch (e) { return laHuy(e, sig) ? HUY_DOC() : { loi: 'Jig cannot be reached.' }; }
+  },
+  async post(path, body = {}, o) {
+    const sig = o && o.signal, k = { method: 'POST', headers: { 'Content-Type': 'application/json', ...dauTv(o) }, body: JSON.stringify(body) };
+    if (sig) k.signal = sig;
+    try { return await (await W.fetch(path, k)).json(); } catch (e) { return laHuy(e, sig) ? HUY_GHI(o && o.nguon) : { loi: 'Jig cannot be reached.' }; }
   },
 
   /** Workspace của trang (ảnh /workspace shell đang giữ; chưa có workspace nào là All projects). */
@@ -427,7 +672,176 @@ export const JIG = {
     const w = shellCall('jigWs') || null;
     return { ma: (w && w.ma) || W.JIG_WS || '', ten: (w && w.ten) || 'All projects', mau: (w && w.mau) || 0, du_an: (w && w.du_an) || [], cong_cu: (w && w.cong_cu) || NAV.map((n) => n.id) };
   },
+
+  /** AC-553 (FR-291): hộp dùng chung «thêm một repo vào Project» (Argo «Other apps» gọi, AC-556). Không mã xác nhận, không Touch ID (Q1-7).
+   *  o = { repo (gợi ý, sửa được), ung_vien (≤ 5 tên khác từ ảnh), ma (Project đích chọn sẵn; thiếu thì Project của cửa sổ), app, env, anh (chỉ để hiện) }.
+   *  Hộp tự POST /du-an/tim (tiến độ thật, Cancel) và /du-an/cap-nhat với X-Jig-Project = Project đích; Project đích chỉ trong workspace của cửa sổ.
+   *  → Promise không reject: { ok: true, ma, repo, gitlab, so } | { huy: true } | { loi, cau }. ok: đã toast và nạp lại khung khác không bận,
+   *  khung gọi KHÔNG nạp lại (bên gọi tự đọc lại). Gọi lần nữa lúc hộp đang mở: cùng promise, không mở hộp thứ hai. */
+  addRepo(o = {}) {
+    if (arDang) return arDang;
+    let p;
+    try { p = arMo(o || {}); } catch { p = Promise.resolve({ loi: 'Jig could not open this box.', cau: null }); }
+    arDang = p.then((v) => v, () => ({ loi: 'Something went wrong. Nothing was added.', cau: null })).finally(() => { arDang = null; });
+    return arDang;
+  },
 };
+
+// ── AC-553: hộp JIG.addRepo ──
+let arDang = null;
+const AR_KHUNG = ['ct', 'jk', 'gt', 'ar', 'sm', 'ap']; // như mặc định của top.jigNapLai: không nạp Setup (cd)
+const arTen = (m) => { const t = shellCall('jigTenDa', m); return t ? String(t) : String(m); };
+const arLow = (s) => String(s || '').toLowerCase();
+const AR_BC = { link: 'job found from the GitLab link', ten: 'job found by repo name' };
+// Khung khác của shell đã nạp mà không bận: khung gọi không nạp (bên gọi tự đọc lại), khung đang bận giữ việc dở (jigNapLai nạp buoc=true, không hỏi),
+// khung chưa nạp tự đọc lúc nạp. Ngoài shell (trang mở lẻ) thì không làm gì. → danh sách khoá đã nạp lại
+function arNapLai() {
+  const t = top_(); if (!t || typeof t.jigNapLai !== 'function') return [];
+  const ds = [];
+  for (const k of AR_KHUNG) {
+    let f = null; try { f = t.document.querySelector('#' + k + '-khung iframe'); } catch { f = null; }
+    if (!f || f.hasAttribute('data-src')) continue;
+    let w = null; try { w = f.contentWindow; } catch { w = null; }
+    if (!w || w === W) continue;
+    let b = ''; try { b = (typeof w.jigDangDo === 'function' && w.jigDangDo()) || ''; } catch { b = ''; }
+    if (!b) ds.push(k);
+  }
+  if (ds.length) { try { t.jigNapLai(ds); } catch { /* shell lỗi: khung tự đọc lần sau */ } }
+  return ds;
+}
+
+function arMo(o) {
+  const dsWs = (JIG.ws().du_an || []).map(String).filter(Boolean);
+  const goc = String(o.ma || shellCall('jigDuAn') || W.JIG_DU_AN || '');
+  const list = dsWs.length ? dsWs : goc ? [goc] : [];
+  if (!list.length) return Promise.resolve({ loi: 'Choose a project first.', cau: null });
+  // luot: mã lượt Find đang chạy; tv: id tác vụ của lượt đó; kq: kết quả /du-an/tim; chon: repo được chọn; ghiP: lời hứa của Add đang ghi
+  const st = { dich: list.includes(goc) ? goc : list[0], luot: null, tv: null, kq: null, chon: null, loi: '', cand: null, con: false, ghiP: null, loiGhi: '', cauGhi: null };
+  const goiY = [...new Set((Array.isArray(o.ung_vien) ? o.ung_vien : []).map((x) => String(x ?? '').trim()).filter(Boolean))].slice(0, 5);
+  const anh = (Array.isArray(o.anh) ? o.anh : o.anh ? [o.anh] : []).map(String).filter(Boolean);
+  const nen = [o.app ? `Argo CD app <b>${esc(o.app)}</b>${o.env ? ` (${esc(envUp(o.env))})` : ''}` : '', anh.length ? `image <code>${esc(anh[0])}</code>${anh.length > 1 ? ` and ${anh.length - 1} more` : ''}` : ''].filter(Boolean).join(' · ');
+  let anHide = null;
+  const body = `<div class="addrepo">${nen ? `<p class="addrepo-ctx">From ${nen}</p>` : ''}
+    <div class="field"><label for="ar-repo">Repo name in GitLab</label><div class="addrepo-find"><input class="input mono" id="ar-repo" data-ar-repo value="${esc(o.repo || '')}" maxlength="500" placeholder="e.g. order-api" autocomplete="off" spellcheck="false"><button type="button" class="btn" data-ar-find>${icon('search')}Find</button></div>
+      ${goiY.length ? `<div class="addrepo-sug"><small>Other names from the image:</small>${goiY.map((g, i) => `<button type="button" class="btn ghost sm mono" data-ar-goi="${i}">${esc(g)}</button>`).join('')}</div>` : ''}
+      <small>A repo name or a GitLab link. Jig looks up its Jenkins jobs and environments, as Setup does.</small></div>
+    <div class="field"><label for="ar-dich">Add to project</label><select class="select" id="ar-dich" data-ar-dich>${list.map((m) => `<option value="${esc(m)}"${m === st.dich ? ' selected' : ''}>${esc(arTen(m))}</option>`).join('')}</select></div>
+    <div data-ar-prog role="status" aria-live="polite"></div><div data-ar-res></div></div>`;
+  return JIG.modal({
+    title: 'Add a repo to a project', width: 600, body, actions: [],
+    onMount(m, done) {
+      const q = (s) => m.querySelector(s), inp = q('[data-ar-repo]'), sel = q('[data-ar-dich]'), prog = q('[data-ar-prog]'), res = q('[data-ar-res]'), bFind = q('[data-ar-find]');
+      q('.modal-foot').innerHTML = '<small class="addrepo-why" data-ar-why></small><button type="button" class="btn ghost" data-ar-huy>Cancel</button><button type="button" class="btn primary" data-ar-add disabled>Add repo</button>';
+      const why = q('[data-ar-why]'), bHuy = q('[data-ar-huy]'), bAdd = q('[data-ar-add]');
+      const okRow = (h) => !!(h && h.jenkins && !h.trong);
+      const trangThai = () => {
+        const ten = arTen(st.dich), rows = (st.kq && st.kq.hang) || [], duoc = rows.filter(okRow), ket = rows.find((h) => h.trong && !h.jenkins);
+        const w = st.ghiP ? 'Adding…' : st.luot ? 'Wait for the search to finish.' : !st.kq ? 'Find the repo first.'
+          : ket ? `${ket.repo} is in ${ten} without a Jenkins job. Fix it in Setup first.`
+            : !duoc.length ? (rows.length && rows.every((h) => h.trong) ? `Already in ${ten}.` : 'No Jenkins job found for this repo.')
+              : !st.chon ? 'Pick a repo.' : '';
+        bAdd.disabled = !!w; why.textContent = w;
+        bFind.disabled = !inp.value.trim() || !!st.ghiP; bHuy.disabled = !!st.ghiP; inp.disabled = !!st.ghiP; sel.disabled = list.length < 2 || !!st.ghiP;
+      };
+      const ve = () => {
+        const ten = arTen(st.dich), rows = (st.kq && st.kq.hang) || [], nhieu = rows.filter(okRow).length > 1;
+        let h = st.loi ? `<div class="callout err">${icon('alert')}<span>${esc(st.loi)}</span></div>` : '';
+        if (st.cand) h += `<div class="addrepo-cand" role="list">${st.cand.map((c, i) => `<button type="button" class="btn ghost sm mono" role="listitem" data-ar-cand="${i}">${esc(c.gitlab)}</button>`).join('')}${st.con ? '<small>More repos have this name. Only the first 10 are shown; paste the GitLab link of the one you want.</small>' : ''}</div>`;
+        h += rows.map((r) => {
+          const ok = okRow(r), moi = (Array.isArray(r.env_moi) ? r.env_moi : []).map(String);
+          return `<div class="addrepo-row" data-repo="${esc(r.repo)}">${nhieu && ok ? `<input type="radio" name="ar-chon" data-ar-chon="${esc(r.repo)}" aria-label="${esc(r.gitlab || r.repo)}"${st.chon === r.repo ? ' checked' : ''}>` : '<span></span>'}
+            <div class="addrepo-v"><b class="mono">${esc(r.gitlab || r.repo)}</b>
+              <span>Jenkins: ${r.jenkins ? `<code>${esc(r.jenkins)}</code>${AR_BC[r.bang_chung] ? ` <small>(${AR_BC[r.bang_chung]})</small>` : ''}` : 'no job found'}</span>
+              ${(r.envs || []).length ? `<span class="addrepo-env">${(r.envs || []).map((e) => `<span class="tag">${esc(e)}</span>`).join('')}</span>` : ''}
+              ${r.trong ? `<small>Already in ${esc(ten)}.</small>` : !r.jenkins ? '<small>No Jenkins job found for this repo.</small>' : moi.length ? `<small>Also adds ${esc(moi.join(', '))} to ${esc(ten)}.</small>` : ''}</div></div>`;
+        }).join('');
+        if (st.loiGhi) h += `<div class="callout err">${icon('alert')}<span>${esc(st.loiGhi)}</span></div>`;
+        res.innerHTML = h;
+        res.querySelectorAll('[data-ar-cand]').forEach((b) => { b.onclick = () => { const c = st.cand && st.cand[+b.getAttribute('data-ar-cand')]; if (c) tim(c.link); }; });
+        res.querySelectorAll('[data-ar-chon]').forEach((x) => { x.onchange = () => { st.chon = x.getAttribute('data-ar-chon'); trangThai(); }; });
+        trangThai();
+      };
+      const veTien = (g) => {
+        const n = Number(g.repos) || 0, env = g.env || {}, r = g.rong || {}, xong = Object.keys(env).filter((e) => env[e] && !env[e].dang);
+        let t = !n ? 'Looking the repo up in GitLab…' : `Reading Jenkins${xong.length ? ` (${xong.join(', ')} done)` : ''}…`;
+        if (r.tong && r.xong < r.tong) t += ` Searching all product lines: ${r.xong}/${r.tong}.`;
+        prog.innerHTML = `<div class="addrepo-prog"><span class="spin"></span><span>${esc(t)}</span><span class="mono">${Number(g.giay) || 0} s</span></div>`;
+      };
+      // Cancel lượt Find: báo cầu giết tiến trình con của lượt (/du-an/tim/huy) rồi mới bỏ chờ (abort tác vụ)
+      const huyLuot = () => {
+        const id = st.luot; if (!id) return;
+        const tv = st.tv; st.luot = null; st.tv = null; prog.innerHTML = '';
+        JIG.post('/du-an/tim/huy', { luot: id }, { du_an: st.dich });
+        if (tv) { try { W.jigTaskHuy(tv); } catch { /* tác vụ đã xong */ } }
+      };
+      const xoa = () => { huyLuot(); st.kq = null; st.chon = null; st.loi = ''; st.cand = null; st.con = false; st.loiGhi = ''; st.cauGhi = null; };
+      const tim = async (link) => {
+        link = String(link || '').trim(); if (!link || st.ghiP) return;
+        xoa();
+        const id = taskId(), dich = st.dich; st.luot = id; veTien({}); ve();
+        (async () => {
+          while (st.luot === id) {
+            await JIG.sleep(1000); if (st.luot !== id) return;
+            const g = await JIG.get('/du-an/tim/tien-do?luot=' + id, { du_an: dich });
+            if (st.luot === id && g && !g.loi && !g.cho) veTien(g);
+          }
+        })();
+        let r;
+        try { r = await JIG.task('Finding a repo in GitLab', (t) => { st.tv = st.luot === id ? t.id : null; return t.post('/du-an/tim', { link, luot: id, ma: dich }, { du_an: dich }); }, { han: 240, nguon: 'GitLab' }); } catch { r = { loi: 'Jig cannot be reached.' }; }
+        if (st.luot !== id) return; // đã Cancel, đổi tên hay Project, hay Find khác
+        st.luot = null; st.tv = null; prog.innerHTML = '';
+        if (!r || r.huy) { JIG.post('/du-an/tim/huy', { luot: id }, { du_an: dich }); st.loi = 'Search cancelled. Nothing was added.'; } // tác vụ bị Cancel ở rail
+        else if (r.nhieu) { st.loi = r.loi || 'More than one repo has this name. Pick one.'; st.cand = (Array.isArray(r.ung_vien) ? r.ung_vien : []).filter((c) => c && typeof c.gitlab === 'string' && /^https:\/\//.test(String(c.link || ''))).slice(0, 10); st.con = !!r.con; }
+        else if (r.loi || !Array.isArray(r.hang)) st.loi = r.loi || 'Could not read this repo.';
+        else {
+          st.kq = r; const duoc = r.hang.filter(okRow), go = arLow(inp.value.trim());
+          st.chon = duoc.length === 1 ? duoc[0].repo : (duoc.find((h) => arLow(h.repo) === go) || {}).repo || null;
+        }
+        ve();
+      };
+      const them = async () => {
+        if (bAdd.disabled || st.ghiP || st.luot || !st.kq || !st.chon) return;
+        const dich = st.dich, rows = st.kq.hang || [], h = rows.find((x) => x.repo === st.chon) || { repo: st.chon };
+        // Dòng đã trong Project của lượt đi kèm: cầu gỡ repo nằm trong lượt quét mà không được chọn (cau/project.py _updated)
+        const repos = [...new Set([st.chon, ...rows.filter((x) => x.trong && x.jenkins).map((x) => x.repo)])];
+        st.loiGhi = ''; st.cauGhi = null;
+        const p = st.ghiP = (async () => {
+          let k;
+          try { k = await JIG.task('Adding ' + h.repo + ' to ' + arTen(dich), (t) => t.post('/du-an/cap-nhat', { repos, ma: dich }, { du_an: dich }), { han: 120, huyDuoc: false }); } catch { k = null; }
+          if (!k || !k.ok) return { loi: (k && k.loi) || 'Jig cannot be reached.', cau: k || null };
+          JIG.toast(`<b>${esc(h.repo)}</b> added to ${esc(arTen(dich))}`, 'ok');
+          arNapLai();
+          return { ok: true, ma: dich, repo: h.repo, gitlab: h.gitlab || '', so: Number(k.so) || 0 };
+        })();
+        ve();
+        const kq = await p; st.ghiP = null;
+        if (kq.ok) { done(kq); return; }
+        st.loiGhi = kq.loi; st.cauGhi = kq.cau; ve();
+      };
+      bFind.onclick = () => tim(inp.value);
+      bAdd.onclick = them;
+      bHuy.onclick = () => { if (!st.ghiP) done(null); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault?.(); tim(inp.value); } };
+      inp.oninput = () => { if (st.luot || st.kq || st.cand || st.loi || st.loiGhi) { xoa(); ve(); } else trangThai(); };
+      sel.onchange = () => { if (sel.value === st.dich) return; xoa(); st.dich = sel.value; ve(); }; // trong, env_moi, bảng quét gắn với Project: Find lại
+      m.querySelectorAll('[data-ar-goi]').forEach((b) => { b.onclick = () => { inp.value = goiY[+b.getAttribute('data-ar-goi')]; xoa(); ve(); inp.focus(); }; });
+      // Trang rời đi lúc đang Find: báo cầu huỷ lượt bằng keepalive (JIG.post không sống qua pagehide)
+      anHide = () => {
+        const id = st.luot; if (!id) return; st.luot = null;
+        try { W.fetch('/du-an/tim/huy', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Jig-Project': st.dich }, body: JSON.stringify({ luot: id }) }); } catch { /* trang đã đi */ }
+      };
+      if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', anHide);
+      st.huyLuot = huyLuot;
+      ve(); setTimeout(() => inp.focus(), 50);
+    },
+  }).then((v) => {
+    if (anHide && typeof W.removeEventListener === 'function') W.removeEventListener('pagehide', anHide);
+    if (v && v.ok) return v;
+    if (st.ghiP) return st.ghiP; // đóng lúc đang ghi (Esc, bấm nền): kết quả là của lần ghi
+    if (st.huyLuot) st.huyLuot();
+    return st.loiGhi ? { loi: st.loiGhi, cau: st.cauGhi } : { huy: true };
+  });
+}
 
 function errorCard(view, id, e) {
   const label = (NAV.find((n) => n.id === id) || { label: id === 'setup' ? 'Setup' : id }).label;
@@ -486,12 +900,16 @@ function mount(id) {
   let view = D().getElementById('view');
   if (!view) { view = D().createElement('main'); view.className = 'view'; view.id = 'view'; D().body.append(view); }
   const host = D().createElement('div'); view.replaceChildren(host);
-  const envs = (Array.isArray(W.JIG_ENVS) && W.JIG_ENVS.length ? W.JIG_ENVS : ENVS).map(envUp);
+  // AC-411 (D-80): JIG_ENVS rỗng (Project chỉ có PROD) là rỗng, không rơi về ENVS. ctx.envs còn giữ PROD của Project tới AC-422 (màn chưa dùng
+  // envTabs({prod}) vẫn có tab PROD như cũ); màn đã chuyển đưa ctx.envs qua withProd nên PROD trong đó không tính.
+  const envs = (Array.isArray(W.JIG_ENVS) ? W.JIG_ENVS : ENVS).map(envUp);
   try { const e = legacy()?.envNho?.(); if (e) JIG.env = envUp(e); } catch { /* không nhớ env */ }
-  if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || 'SIT';
+  // PROD nhớ của cửa sổ (sessionStorage jig-env-prod qua chung.js) giữ nguyên dù Project không khai PROD: danh sách của màn quyết, không phải mount
+  if (JIG.env !== 'PROD' && !envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || '';
   const ctx = { ws: JIG.ws(), project: W.JIG_DU_AN || '', envs, sub: JIG.sub() };
   W.khiMo = () => { try { def.show && def.show(); } catch (e) { errorCard(view, id, e); } };
-  W.jigDangDo = () => { try { return (def.busy && def.busy()) || ''; } catch { return ''; } };
+  // Việc dở của màn và tác vụ đang chạy có chan (Q-V2): shell hỏi trước khi đổi Project, Workspace
+  W.jigDangDo = () => { let b = ''; try { b = (def.busy && def.busy()) || ''; } catch { b = ''; } return [b, ...taskDo()].filter(Boolean).join('; '); };
   W.jigArgoBao = (t) => { if (t) JIG.toast(esc(String(t)), 'err'); }; // AC-127 (1.22): app Mac báo lỗi đăng nhập Argo lên trang đang mở (main.swift evaluateJavaScript); câu là chữ, được escape
   // Calm (Setup › Appearance › Motion): bỏ stagger và viewIn, giữ chuyển trạng thái (FR-170)
   try { const g = JSON.parse(W.localStorage.getItem('jig-giao-dien') || '{}') || {}; D().body.classList.toggle('st-calm', g.motion === 'calm'); } catch { /* kho bị chặn */ }
@@ -500,6 +918,12 @@ function mount(id) {
     if (r && typeof r.then === 'function') r.catch((e) => errorCard(view, id, e));
   } catch (e) { errorCard(view, id, e); }
 }
+
+// AC-470: sổ tác vụ đọc được cả khi trang chưa mount hay chạy không có shell (DOM test của màn). jigTasks() bỏ tác vụ bị hộp đè lên (V8).
+// jigTaskHuy(id): AC-470 chỉ đặt t.huy và abort; thứ tự POST /tac-vu/huy rồi mới abort là việc của AC-476.
+W.jigTasks = () => [...TASKS.values()].filter((x) => !taskPhu(x)).map(({ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }) => ({ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }));
+W.jigTaskHuy = (id) => { const x = TASKS.get(id); if (!x || !x.huyDuoc) return false; x.t.huy = true; try { if (x.ctrl) x.ctrl.abort(); } catch { /* đã abort */ } taskBao(); return true; };
+if (typeof W.jigDangDo !== 'function') W.jigDangDo = () => taskDo().join('; ');
 
 // window.JIG là chính đối tượng của module (màn thêm JIG.<màn> vào đây); phần đã có trên window trước khi nạp thì gộp vào
 if (typeof window !== 'undefined') { if (window.JIG && window.JIG !== JIG) Object.assign(JIG, window.JIG); window.JIG = JIG; }

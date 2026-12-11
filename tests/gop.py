@@ -28,7 +28,8 @@ T = Path(tempfile.mkdtemp(prefix="jig-gop-"))
 atexit.register(shutil.rmtree, T, True)
 os.environ.update(JIG_SECURITY_BIN=str(G / "tests/fake_security.py"), JIG_KEYCHAIN=str(T / "jig.keychain"))
 os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
-                  CAU_KHOA_APP_TEP=str(T / "cfg/app.khoa"), CAU_VAI_MAC_DINH="ops", CAU_JENKINS_PY=str(T / "gia/jk.py"))
+                  CAU_KHOA_APP_TEP=str(T / "cfg/app.khoa"), CAU_VAI_MAC_DINH="ops", CAU_JENKINS_PY=str(T / "gia/jk.py"),
+                  CAU_GITLAB_PY=str(T / "gia/gl.py"))  # AC-504: Approve, Merge của màn Git kiểm trước qua gl_cmd.py mr-mot (bản giả bên dưới)
 os.environ.pop("JIG_DU_AN", None)
 with socket.socket() as sk:
     sk.bind(("127.0.0.1", 0))
@@ -60,6 +61,20 @@ elif C == "gate":
 elif C == "state": print("NEW")
 else: print("OK")
 """ % (str(GOI), str(T / "hong-")))
+(T / "gia/gl.py").write_text("""
+import json, os, sys
+fd = os.open(%r, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+M, C = os.environ.get("JIG_DU_AN", "-"), sys.argv[1]
+os.write(fd, ("\\x1f".join([M, *sys.argv[1:]]) + "\\n").encode())
+if C == "mr-mot":  # AC-504: chỉ MR của Project trong tiến trình con (JIG_DU_AN) mới có hàng, như in_project của gl_cmd.py
+    iid = {"pay": 1, "tool": 2, "ba": 3}.get(M, 9)
+    want = {tuple(int(x) for x in v.split(":")) for v in sys.argv[2:] if ":" in v}
+    print(json.dumps({"mr": [{"pid": 5, "repo": "svc", "iid": iid, "tieu_de": M, "url": "", "sha": "sha-" + M, "nguon": "f", "dich": "main", "tac_gia": "x", "luc": "1", "nhap": False,
+                              "xung_dot": False, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": True}] if (5, iid) in want else [], "loi_repo": {}}))
+elif C == "mr-duyet":  # AC-519: Approve của màn Git gửi qua gl_cmd.py mr-duyet pid:iid:sha …
+    print(json.dumps({"kq": {v.rsplit(":", 1)[0]: [0, "OK"] for v in sys.argv[2:]}}))
+else: print("OK")
+""" % str(GOI))
 (T / "gia/argo_token.py").write_text("""
 import json, os, sys
 A = sys.argv[1:]
@@ -133,7 +148,7 @@ ENV = {"pay": PAY["envs"], "tool": TOOL["envs"], "ba": BA["envs"]}
 for t in sorted(routes.PAGES):
     c, d = tho(f"{t}?du_an=tool&ws={WT}")
     i, j = d.find('window.JIG_DU_AN="tool";window.JIG_WS="%s";' % WT), d.find(pages.JS_SHARED[:80])
-    env = json.dumps(ENV["tool"])  # Jig Midnight: mọi trang có window.JIG_ENVS của Project; /secret là màn Midnight (trang 1.22 ở /secret?cu=1, kiểm dưới)
+    env = json.dumps(ENV["tool"])  # Jig Midnight: mọi trang có window.JIG_ENVS của Project; /secret là màn Midnight (lối vào cũ của trang 1.22 cũng vậy, kiểm dưới)
     check("AC-202", f"{t}?du_an=tool&ws=…: chèn JIG_DU_AN, JIG_WS ngay trước chung.js, env của tool, không repo của Project đang dùng", c == 200 and 0 < i < j and d.count("window.JIG_DU_AN=") == 1 and env in d and "pay-rieng" not in d and "__CHUNG__" not in d, [c, i, j])
     c, d = tho(t)
     check("AC-202", f"{t} không tham số: Project, workspace đang dùng của app", c == 200 and f'window.JIG_DU_AN="pay";window.JIG_WS="{WP}";' in d)
@@ -143,9 +158,9 @@ for t in sorted(routes.PAGES):
     kq = [tho(u) for u in xau]
     check("AC-202", f"{t}: {len(xau)} cách mã lạ đều ra trang báo lỗi 404, không dữ liệu, không mã Project nào, không chép lại tham số", all(c == 404 and 'role="alert"' in d and ("no longer in Jig" in d or "no longer exists" in d) and "JIG_DU_AN" not in d and "<script" not in d
           and "pay-rieng" not in d and "tool-rieng" not in d and not any(x in d[d.index("<main"):].replace('role="alert"', "") for x in ("alert", "khong-co", "du_an", "ffffffff")) for c, d in kq), [(u, c) for u, (c, d) in zip(xau, kq) if c != 404])
-c, d = tho(f"/secret?cu=1&du_an=tool&ws={WT}")  # trang Secrets 1.22 trong ngăn kéo Fill secrets: env của Secrets 1.22 (chữ thường, có prod)
+c, d = tho(f"/secret?cu=1&du_an=tool&ws={WT}")  # AC-392: lối vào cũ của trang Secrets 1.22 ra màn Midnight, cùng khuôn /secret
 i, j = d.find('window.JIG_DU_AN="tool";window.JIG_WS="%s";' % WT), d.find(pages.JS_SHARED[:80])
-check("AC-202", "/secret?cu=1&du_an=tool&ws=…: trang 1.22 chèn JIG_DU_AN, JIG_WS trước chung.js, env Secrets của tool", c == 200 and 0 < i < j and json.dumps([e.lower() for e in ENV["tool"]] + ["prod"]) in d and "__CHUNG__" not in d, [c, i, j])
+check("AC-392", "/secret với tham số cũ của trang 1.22: ra màn Midnight (module sm.js), chèn JIG_DU_AN, JIG_WS trước chung.js, env của tool", c == 200 and 0 < i < j and '<script type="module">' in d and json.dumps(ENV["tool"]) in d and "__CHUNG__" not in d and "__ENV__" not in d, [c, i, j])
 c, d = tho(f"/jenkins?du_an=tool&ws={WT}", da="pay")
 check("AC-202", "header và địa chỉ nói hai Project khác nhau: báo lỗi, không chọn bừa", c == 404 and "JIG_DU_AN" not in d, c)
 c, d = tho("/cai-dat?du_an=khong-co&ws=ffffffff")

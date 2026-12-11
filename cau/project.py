@@ -115,6 +115,8 @@ def rescan() -> dict:
     if refuse:
         return refuse
     k = scan_code({r: m.get("gitlab") or "" for r, m in p["repos"].items()})
+    if runner.cancelled():  # AC-486: quét bị giết vẫn trả phần repo đã xong mà không có loi; không ghi khuôn cụt
+        return {"huy": True, "kieu": "huy", "loi": "Cancelled. Nothing was changed."}
     if k.get("loi"):
         return {"loi": k["loi"].rstrip(".") + ". Nothing was changed."}
     on = suggested(k["repos"])
@@ -201,7 +203,8 @@ class Find:
         def one(x):
             self.code["xong"] += 1
         try:
-            k = scan_code(paths, one, self.started)
+            with runner.task(""):  # AC-486: rời tác vụ của /du-an/tim — Cancel không giết quét; Project đã lưu chạy nốt (find_stop chay_not), chưa lưu thì f.stop() giết
+                k = scan_code(paths, one, self.started)
         except Exception:  # trang chờ `het`: hỏng thì vẫn phải báo hết
             with self.lock:
                 self.code["het"] = True
@@ -238,6 +241,8 @@ finds: dict[str, Find] = {}  # mã lượt do trang đặt -> Find
 finds_lock = threading.Lock()
 FIND_ID = re.compile(r"^[a-z0-9]{8,40}$")
 FIND_MAX = 8
+LINK_BAD = "Paste a link from your GitLab, for a repo or a group."
+UNG_VIEN_MAX = 10  # như jenkins_cfm.UNG_VIEN_MAX: trang không nhận quá bấy nhiêu ứng viên
 
 
 def find_of(code: str, new: bool = False) -> Find | None:
@@ -277,10 +282,17 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
     f = find_of(find_code, True) if find_code else Find()
     if f.stopped:
         return {"loi": "Cancelled.", "huy": True}
-    rc, out, err = runner.run_live("tim-du-an", link.strip(), limit=240, line=f.line, started=f.started)
+    link = link.strip()
+    if not link.startswith(("http://", "https://")) and (not du_an.REPO_NAME.match(link) or ".." in link):  # AC-554: tên trần, kiểm trước khi chạy tiến trình
+        f.stop()
+        return {"loi": LINK_BAD}
+    rc, out, err = runner.run_live("tim-du-an", link, limit=240, line=f.line, started=f.started)
     f.end = time.time()
     activity.log_event("TIM", "jenkins", "repo=%d" % f.repos, "giay=%.1f" % (f.end - f.start), "rc=%s" % rc)
     if f.stopped:
+        return {"loi": "Cancelled.", "huy": True}
+    if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486: tác vụ bị Cancel (/tac-vu/huy)
+        f.stop()
         return {"loi": "Cancelled.", "huy": True}
     if rc in (124, 127):
         f.stop()
@@ -290,12 +302,23 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
     except (IndexError, ValueError):
         f.stop()
         return {"loi": "GitLab or Jenkins token is missing. Set them below first."}
+    if k.get("loi") == "nhieu":  # AC-554: tên trùng nhiều repo, trang chọn một rồi Find lại bằng link của nó
+        f.stop()
+        raw = k.get("ung_vien") if isinstance(k.get("ung_vien"), list) else []
+        cand = [{"gitlab": c["gitlab"], "link": c["link"]} for c in raw if isinstance(c, dict) and isinstance(c.get("gitlab"), str) and 0 < len(c["gitlab"]) <= 255
+                and isinstance(c.get("link"), str) and c["link"].startswith("https://") and len(c["link"]) <= 500]
+        return {"loi": f"More than one GitLab repo is named {link}. Pick one.", "nhieu": True, "ung_vien": cand[:UNG_VIEN_MAX], "con": bool(k.get("con")) or len(cand) > UNG_VIEN_MAX}
+    if k.get("loi") == "khong-ten":
+        f.stop()
+        return {"loi": f"GitLab has no repo named {link}, or your token cannot see it."}
     if k.get("loi"):
         f.stop()
-        return {"loi": {"link": "Paste a link from your GitLab, for a repo or a group.", "khong-thay": "GitLab cannot find this link, or your token cannot see it.", "mang": "Cannot reach the server. Check your VPN or network.", "token": "Token was rejected."}.get(k["loi"], "Could not read this link.")}
+        return {"loi": {"link": LINK_BAD, "khong-thay": "GitLab cannot find this link, or your token cannot see it.", "mang": "Cannot reach the server. Check your VPN or network.", "token": "Token was rejected."}.get(k["loi"], "Could not read this link.")}
     own = (du_an.find(target) or {"repos": {}})["repos"] if target else config.SERVICES
+    have = set(((du_an.find(target) if target else du_an.current()) or {}).get("envs") or [])
     for h in k["hang"]:
         h["trong"], h["kha_nang"] = h["repo"] in own, None
+        h["env_moi"] = [e for e in h.get("envs") or [] if e != "PROD" and e not in have]  # AC-554: env Project đích sẽ nhận thêm khi Add
     last_scan.clear()
     last_scan.update({h["repo"]: h for h in k["hang"]})
     last_group.update(nhom=k.get("gitlab_nhom") or "", du_an=du_an.code(), tim=f)  # kết quả quét chỉ dùng cho Project lúc quét (FR-39)
@@ -309,12 +332,17 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
         return {**k, "hang": [dict(h) for h in k["hang"]], "dang_quet": not f.code["het"]}
 
 
+SM_CANCELLED = {"huy": True, "kieu": "huy", "loi": "Cancelled."}
+
+
 def sm_done(env: str, profile: str, tag: str) -> dict:
     """Bước đầu `locate` chứng minh profile có secret của env. Người dùng chọn profile, bước sau `match` chỉ đếm tên key theo repo."""
     if env.upper() not in du_an.KNOWN_ENVS or not du_an.CODE_RE.match(tag) or not last_scan:
         return {"loi": "Find repos first."}
     if not profile:
         rc, log = aws.run_sm("locate", "--env", env, limit=120)
+        if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486: không xoá profile đã đo
+            return dict(SM_CANCELLED)
         m = re.search(r"RESULT=FOUND .*?: (.+)", log)
         aws.measured[env] = {p.strip() for p in m.group(1).split(",")} if m else set()
         return {"profile": sorted(aws.measured[env])} if m else {"loi": "No signed-in AWS profile has secrets for this environment. Sign in to AWS below."}
@@ -324,6 +352,8 @@ def sm_done(env: str, profile: str, tag: str) -> dict:
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
         rc, log = aws.run_sm("match", "--profile", profile, "--env", env, "--project", tag, "--services", ",".join(sorted(last_scan)), "--out", str(file))
+        if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486
+            return dict(SM_CANCELLED)
         if rc != 0 or not file.is_file():
             return {"loi": "Could not read secret names from AWS."}
         job_plan = json.loads(file.read_text(encoding="utf-8"))
@@ -368,12 +398,19 @@ def _updated(selected: set, last_scan: dict, last_group: dict) -> dict:
     old = du_an.current()["repos"]
     new = {r: m for r, m in old.items() if r not in last_scan or r in selected}
     new.update({r: {"nhom": last_scan[r]["nhom"], "jenkins": last_scan[r]["jenkins"], "gitlab": last_scan[r]["gitlab"]} for r in selected if r not in old})
-    if not du_an.set_repos(new, last_group.get("nhom", ""), [e for r in selected for e in last_scan[r]["envs"]]):
+    if not du_an.set_repos(new, group_of(new, last_group.get("nhom", "")), [e for r in selected for e in last_scan[r]["envs"]]):
         return {"loi": "A project needs at least one repo."}
     after_save(du_an.code(), {r: last_scan[r] for r in selected}, last_group.get("tim"))
     runner.after_project_switch()
     activity.log_event("DU-AN", "cap-nhat", du_an.code(), "repo=%d" % len(new))
     return {"ok": True, "so": len(new)}
+
+
+def group_of(repos: dict, group: str) -> str:
+    """Q1-9 (AC-554): Project chưa có nhóm GitLab chỉ nhận nhóm của lượt quét khi mọi repo có link đều nằm dưới nhóm đó.
+    Thêm repo nhóm khác thì giữ nhóm rỗng, MR đọc theo từng repo. Project đã có nhóm thì du_an.set_repos giữ nhóm cũ."""
+    pre = group.strip("/").lower() + "/"
+    return group if group and all(str(m.get("gitlab") or "").lower().startswith(pre) for m in repos.values() if m.get("gitlab")) else ""
 
 
 def after_save(code: str, picked: dict, f: Find | None) -> None:

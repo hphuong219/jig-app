@@ -24,11 +24,17 @@ const MIEN = {
     /^nhan \| (Replace|Add token|Saved\. Paste a new one to replace it|Paste a token first|Enter your Jenkins user ID|Test and save|Paste token|User ID|\(PROD, kept apart\)|Needs|api|scope\. Create one in GitLab → Preferences → Access tokens\.)$/],
   'M-ST13': [/^nhan \| Extra large$/],
   'M-ST11': [/^nhan \| ~\/factory-agent\/devops\/jig\.json$/],
-  'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|Argo PROD signs in with the PROD session|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
+  'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
   // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu
   'M-ST1': [/^nhan \| (Checked \d+ min ago|Could not reach the host \(DNS lookup failed\)\.|Last changed .* · remembered for .*|Reachable · \d+ ms|4 env profiles|.*khoalv.*)$/],
   'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
 };
+// AC-365 (FR-233, PRD bỏ phiên PROD): prototype Midnight còn khối Production (phiên PROD), Jig thay bằng hộp PROD access đầu Connections (theo
+// docs/prds/prototype-bo-phien-prod-2026-12-08, #prod-access) và mục PROD idle ở Security. Mã phải có trong bảng AC của PRD bỏ phiên PROD.
+MIEN['AC-365'] = [/^anatomy \| .*>section\.card\.st-pa(>|$)/,
+  /^nhan \| (Code and production|Code and PROD idle|Production|Production uses a separate sign-in: .*|Not signed in to PROD|Sign in to \x50ROD…|Reads still work\. Writes ask for a PROD sign-in\.|Leaves PROD and signs out after the time below without activity\.|PROD idle|PROD writes use your own PROD tokens\. See PROD access in Connections\.|Leaves PROD after the time below without activity\.|PROD access|Status only\. Jig does not hold a PROD session\.|\d+\/\d+ ready|Check|Edit token|Sign in AWS|Open API settings|Checking access…|Not checked yet\.|Not used in .+|No PROD env in .+\.|(Jenkins|Argo) PROD token|Keycloak PROD \(API\)|AWS (PROD profile|profile \S+))$/,
+  /^icon \| .*@section\.card\.st-pa$/, /^icon \| brand:M6\.763 10\.036c0 \.296@$/, /^icon \| <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 @button\.btn\.danger$/]; // icon của hộp; bỏ icon AWS của khối Production và icon nút Sign in của nó
+const prdBp = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-bo-phien-prod-2026-12-08/prd.md'), 'utf8');
 const prd = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md'), 'utf8');
 const sec9 = prd.slice(prd.indexOf('## 9. Miễn trừ'), prd.indexOf('## 10.'));
 
@@ -53,7 +59,7 @@ const jigState = async (tab, m = fxProto()) => D.mountJig(m, { hash: '#setup/' +
 const CFM = { ma: 'w2', ten: 'CFM', mau: 2, du_an: ['classforme'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] };
 
 test('AC-308 mã miễn trừ dùng ở đây đều có trong §9 của PRD', () => {
-  for (const k of Object.keys(MIEN)) assert.ok(sec9.includes(`| ${k} |`), k);
+  for (const k of Object.keys(MIEN)) assert.ok(k.startsWith('AC-') ? prdBp.includes(`| ${k} |`) : sec9.includes(`| ${k} |`), k);
 });
 
 // M-ST15: tab workspaces không so nữa (hai thẻ của prototype đã vào form workspace; đo ở setup_midnight.test.cjs)

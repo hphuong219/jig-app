@@ -4,12 +4,13 @@
 Job có thể sâu hơn 3 cấp `findjobs` của skill quét được, tên job (notification, conversation…) có thể trùng product line khác,
 nên repo của project trỏ đúng URL đã lưu, không quét rộng hơn. GitLab cũng vậy: `glproj` của skill tìm theo tên ngắn rồi trượt khi
 hai nhóm có repo cùng tên, nên repo của project luôn dùng đường đầy đủ đã lưu (FR-45). Không sửa skill: chỉ thay hai hàm trong tiến trình này.
-`tim-du-an` đi ngược lại: từ link GitLab dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
+`tim-du-an` đi ngược lại: từ link GitLab hoặc tên repo dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
 """
 import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -137,6 +138,12 @@ def live(which: str) -> bool:
     return which != "prod" or bool(to_chuc.cluster_url("jenkins", "prod"))
 
 
+def envs() -> list:
+    """AC-412 (D-80, FR-243): env của màn Jenkins = env thấp của Project + PROD khi có URL Jenkins PROD (cùng luật du_an.envs_man, client.envs).
+    Đọc ENV_ORDER của module này (= du_an.ENV_ORDER; test bơm danh sách env qua K.ENV_ORDER) nên lọc PROD tại chỗ như du_an.envs_low."""
+    return [e for e in ENV_ORDER if e != P.PROD] + ([P.PROD] if live("prod") else [])
+
+
 def jenkins_of(which: str):
     """FR-122: client Jenkins của một cụm. Client PROD của skill phải trỏ đúng địa chỉ PROD (to_chuc.cluster_url, chưa đặt riêng thì là địa chỉ
     nonprod); client nonprod không được trỏ vào địa chỉ PROD riêng. Sai thì dừng trước mọi lời gọi."""
@@ -147,6 +154,82 @@ def jenkins_of(which: str):
     if which == "prod" and got != to_chuc.cluster_url("jenkins", "prod").rstrip("/") or which != "prod" and prod_apart() and under(got, prod_apart()):
         raise WrongCluster(got)
     return Guarded(jk, which, got)
+
+
+def token_state(which: str) -> str:
+    """FR-231: token của cụm đọc được chưa, xét như jenkins_creds của skill nhưng không gọi need() (need in hướng dẫn rồi sys.exit(2)).
+    Trả "" khi có token đúng dạng userId:apiToken, "thieu_token" khi trống, "sai_dang" khi thiếu dấu «:».
+    Skill không có token() (skill giả của test màn khác) thì không xét ở đây: client của skill tự đọc token."""
+    if not callable(getattr(J, "token", None)):
+        return ""
+    cred = re.sub(r"\s", "", J.token(f"JENKINS_{which.upper()}_TOKEN"))
+    if not cred:
+        return "thieu_token"
+    return "" if ":" in cred else "sai_dang"
+
+
+PROD_WHY = {"chua_dat": "Jenkins PROD: no address. Set it in Setup › General.",
+            "thieu_token": "Jenkins PROD: no token. Add it in Setup › Connections.",
+            "sai_dang": "Jenkins PROD: the token must be userId:apiToken. Fix it in Setup › Connections.",
+            "401": "Jenkins PROD: the token was rejected or has expired (401). Renew it in Setup › Connections.",
+            "403": "Jenkins PROD: this user has no access (403). Check the token in Setup › Connections.",
+            "qua_gio": "Jenkins PROD did not answer in time. Check VPN or the network.",
+            "khong_toi": "Jenkins PROD cannot be reached. Check VPN or the network.",
+            "sai_cum": "Jenkins PROD: the client points at the wrong address. Check Setup › General."}
+
+
+def prod_state(e) -> dict:
+    """C-PROD-1 (PRD bỏ phiên PROD §3) của Jenkins PROD khi chưa sẵn sàng. `e` là ngoại lệ lúc gọi, hay mã của token_state.
+    Chưa đặt địa chỉ, thiếu hay sai dạng token → thieu; 401 → het_phien; 403 → tu_choi; quá giờ, mạng, 5xx, sai cụm → loi."""
+    if isinstance(e, str):
+        tt, ma = "thieu", e
+    elif isinstance(e, NotSet):
+        tt, ma = "thieu", "chua_dat"
+    elif isinstance(e, WrongCluster):
+        tt, ma = "loi", "sai_cum"
+    elif isinstance(e, J.HttpError) and e.code in (401, 403):
+        tt, ma = ("het_phien" if e.code == 401 else "tu_choi"), str(e.code)
+    elif isinstance(e, J.HttpError) and e.code:
+        tt, ma = "loi", str(e.code)
+    else:
+        body = str(getattr(e, "body", "") or e)
+        tt, ma = "loi", "qua_gio" if isinstance(e, TimeoutError) or "timed out" in body else "khong_toi"
+    why = PROD_WHY.get(ma) or f"Jenkins PROD answered HTTP {ma}."
+    return {"nguon": "jenkins", "trang_thai": tt, "ma": ma, "ly_do": why, "danh_tinh": None, "sua": "setup:prod:jenkins", "luc": int(time.time())}
+
+
+ME_TIMEOUT = 7  # AC-373: GET /me của C-PROD-1 dừng trước limit=8 của cầu, nên câu quá giờ là của tiến trình con
+
+
+def ready() -> dict:
+    """AC-373 (FR-235): C-PROD-1 của Jenkins PROD (`kiem san_sang`). Chỉ một GET /me/api/json?tree=id,fullName, hạn ME_TIMEOUT giây.
+    Ngoài PAUSE 15 phút (lệnh kiem): luôn gọi Jenkins. Thứ tự: chưa đặt địa chỉ, token thiếu hay sai dạng (không gọi need(): không in hướng dẫn,
+    không thoát), rồi mới gọi. Không in token, không in thông điệp thô của Jenkins."""
+    try:
+        if not to_chuc.cluster_url("jenkins", "prod"):
+            raise NotSet("jenkins_prod")
+        bad = token_state("prod")
+        if bad:
+            return prod_state(bad)
+        jk = jenkins_of("prod")
+        u = jk.url.rstrip("/") + "/me/api/json"
+        auth = getattr(jk, "_auth", None)
+        if isinstance(auth, str) and callable(getattr(J, "http", None)):
+            if jk.wrong(u):
+                raise WrongCluster(u)
+            _, _, body = J.http("GET", J.with_tree(u, "id,fullName"), {"Authorization": auth}, timeout=ME_TIMEOUT)
+            d = json.loads(body or b"null") or {}
+            set_pause(jk._base, 0)  # đọc được: bỏ tạm ngừng của cụm như mọi lời gọi thành công
+        else:  # client giả của test màn khác: không có _auth
+            d = jk.get(u, "id,fullName") or {}
+    except (WrongCluster, J.HttpError, OSError) as e:
+        return prod_state(e)
+    if not isinstance(d, dict) or not d.get("id"):
+        return {"nguon": "jenkins", "trang_thai": "loi", "ma": None, "ly_do": "Jenkins PROD did not say which user this token belongs to.", "danh_tinh": None,
+                "sua": "setup:prod:jenkins", "luc": int(time.time())}
+    who, name = str(d["id"]), str(d.get("fullName") or "")
+    return {"nguon": "jenkins", "trang_thai": "san_sang", "ma": None, "ly_do": "", "danh_tinh": f"{who} ({name})" if name and name != who else who,
+            "sua": "setup:prod:jenkins", "luc": int(time.time())}
 
 
 def cluster_of_url(u: str) -> str:
@@ -202,7 +285,7 @@ def started_by(b: dict) -> dict:
 def me() -> None:
     """FR-161: người dùng của token Jenkins ở từng cụm Project dùng (id để so với ai_id của build). Không in token."""
     out = {}
-    for which in sorted({to_chuc.cluster(f) for f in ENV_ORDER}):
+    for which in sorted({to_chuc.cluster(f) for f in envs()}):  # AC-412: cụm prod theo URL, không theo Project
         if not live(which):
             continue
         jk = jenkins_of(which)
@@ -211,37 +294,66 @@ def me() -> None:
     print(json.dumps(out))
 
 
+TABLE_PAR = 6  # AC-453: số thư mục env đọc cùng lúc trong table()
+
+
 def table(only: str = "") -> None:
-    """Build mới nhất của mọi repo ở mọi env (hay chỉ env `only`): mỗi thư mục cha một lượt gọi API."""
+    """Build mới nhất của mọi repo ở mọi env (hay chỉ env `only`): mỗi thư mục cha một lượt gọi API.
+    AC-453: các thư mục đọc song song (TABLE_PAR luồng) nhưng kết quả như bản tuần tự: ghép theo đúng thứ tự env, thư mục; lỗi đầu tiên
+    theo thứ tự đó được nêu (404 bỏ qua như cũ); tạm ngừng cụm (set_pause) không ghi từ luồng mà phát lại theo thứ tự tới lỗi dừng."""
     clients, found = {}, {}
     # FR-160, AC-246: thời gian chạy, thời gian ước, người trigger đọc trong cùng lời gọi, không thêm lời gọi Jenkins
     tree = ("jobs[name,lastBuild[number,result,building,timestamp,duration,estimatedDuration,displayName,url,"
             "actions[parameters[name,value],causes[_class,userId,userName]]]]")
-    for f in ENV_ORDER:
-        if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
-            continue
-        which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
-        if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
-            continue
-        jk = clients.get(which) or clients.setdefault(which, jenkins_of(which))
-        for parent in sorted(P.parent_url(jk.url, f)):
-            try:
-                d = jk.get(parent + "api/json", tree) or {}
-            except J.HttpError as e:
-                if e.code != 404:  # env này chưa có thư mục của project
-                    raise
+    plan, stop = [], None  # plan: (env, client, thư mục) theo thứ tự tuần tự; stop: lỗi lúc lập (NotSet, thiếu token…), nêu sau các thư mục đứng trước
+    try:
+        for f in envs():  # AC-412 (D-80): PROD theo URL Jenkins PROD, không theo Project
+            if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
                 continue
-            for j in d.get("jobs") or []:
-                b = j.get("lastBuild")
-                if j["name"] not in SERVICES or not b:
-                    continue
-                p = {x.get("name"): x.get("value") for a in b.get("actions") or [] for x in (a or {}).get("parameters") or []}
-                sha = p.get("IMAGE_TAG") or (re.findall(r"[0-9a-f]{8}", b.get("displayName") or "") or [""])[-1]
-                building = bool(b.get("building"))
-                found.setdefault(j["name"], {})[f] = {"so": b["number"], "kq": "BUILDING" if building else b.get("result"),
-                                                   "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
-                                                   "ms": None if building else positive(b.get("duration")),
-                                                   "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
+            which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
+            if not live(which):  # FR-172: env của cụm prod chưa có địa chỉ: không đọc, không dùng địa chỉ nonprod
+                continue
+            jk = clients.get(which) or clients.setdefault(which, jenkins_of(which))
+            plan += [(f, jk, parent) for parent in sorted(P.parent_url(jk.url, f))]
+    except BaseException as e:  # noqa: BLE001 — giữ để nêu đúng chỗ như bản tuần tự (kể cả sys.exit của skill)
+        stop = e
+    real, mine = set_pause, threading.local()
+
+    def record(base: str, code: int) -> None:
+        mine.log.append((base, code))
+
+    def one(t):
+        mine.log = []
+        try:
+            return t[1].get(t[2] + "api/json", tree) or {}, None, mine.log
+        except BaseException as e:  # noqa: BLE001 — nêu ở luồng chính, theo thứ tự
+            return None, e, mine.log
+    globals()["set_pause"] = record  # Guarded gọi set_pause theo tên module: luồng chỉ ghi lại, không đua nhau ghi PAUSE_FILE
+    try:
+        with ThreadPoolExecutor(TABLE_PAR) as tp:
+            got = list(tp.map(one, plan))
+    finally:
+        globals()["set_pause"] = real
+    for (f, _, _), (d, err, log) in zip(plan, got):
+        for x in log:
+            real(*x)
+        if err is not None:
+            if isinstance(err, J.HttpError) and err.code == 404:  # env này chưa có thư mục của project
+                continue
+            raise err
+        for j in d.get("jobs") or []:
+            b = j.get("lastBuild")
+            if j["name"] not in SERVICES or not b:
+                continue
+            p = {x.get("name"): x.get("value") for a in b.get("actions") or [] for x in (a or {}).get("parameters") or []}
+            sha = p.get("IMAGE_TAG") or (re.findall(r"[0-9a-f]{8}", b.get("displayName") or "") or [""])[-1]
+            building = bool(b.get("building"))
+            found.setdefault(j["name"], {})[f] = {"so": b["number"], "kq": "BUILDING" if building else b.get("result"),
+                                               "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
+                                               "ms": None if building else positive(b.get("duration")),
+                                               "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
+    if stop is not None:
+        raise stop
     print(json.dumps(found))
 
 
@@ -339,12 +451,23 @@ def mr_one(gl, base: str, m: dict, r: str) -> dict:
             "gop": ct.get("detailed_merge_status") or ct.get("merge_status") or "", "quyen_gop": bool((ct.get("user") or {}).get("can_merge"))}
 
 
-def mr_read() -> dict:
-    """MR đang mở của cả nhóm GitLab của project, gồm repo không có job Jenkins. Project cũ chưa có nhóm thì đọc từng repo. Chỉ đọc.
-    Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR."""
-    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), P.current().get("gitlab_nhom") or ""
+def mr_sources(flt: str) -> list:
+    """Nguồn đọc MR của Project, dùng chung với màn Git (gl_cmd): list[(tên, repo, đường)], `flt` gắn nguyên sau dấu «?».
+    Có nhóm GitLab: cả nhóm, cộng mỗi repo có link nằm ngoài nhóm một nguồn (AC-557, FR-291). So «trong nhóm» không phân biệt hoa thường.
+    Chưa có nhóm: từng repo có link."""
+    group = (P.current().get("gitlab_nhom") or "").strip("/")
     has_link = [r for r in SERVICES if P.gitlab(r)]
-    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{MR_FILTER}")] if group else [(r, r, f"projects/{du_an(r)}/merge_requests?{MR_FILTER}") for r in has_link]
+    one = [(r, r, f"projects/{du_an(r)}/merge_requests?{flt}") for r in has_link
+           if not group or not P.gitlab(r).strip("/").lower().startswith(group.lower() + "/")]
+    return ([(group, "", f"groups/{J.enc(group)}/merge_requests?{flt}")] if group else []) + one
+
+
+def mr_read() -> dict:
+    """MR đang mở của cả nhóm GitLab của project (gồm repo không có job Jenkins), cộng repo có link nằm ngoài nhóm. Project cũ chưa có nhóm
+    thì đọc từng repo. Chỉ đọc. Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR. MR trùng (project_id, iid) chỉ giữ một."""
+    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), (P.current().get("gitlab_nhom") or "").strip("/")
+    has_link = [r for r in SERVICES if P.gitlab(r)]
+    source = mr_sources(MR_FILTER)
 
     def read(item):
         name, r, path = item
@@ -355,7 +478,14 @@ def mr_read() -> dict:
 
     with ThreadPoolExecutor(6) as tp:
         res = list(tp.map(read, source))
-        mr = list(tp.map(lambda x: mr_one(gl, base, *x), [(m, r) for _, r, items, _ in res for m in items]))
+        seen, pairs = set(), []
+        for _, r, items, _ in res:
+            for m in items:
+                k = (m.get("project_id"), m.get("iid"))
+                if k not in seen:
+                    seen.add(k)
+                    pairs.append((m, r))
+        mr = list(tp.map(lambda x: mr_one(gl, base, *x), pairs))
     return {"mr": sorted(mr, key=lambda m: m["luc"], reverse=True), "nhom": group, "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in mr if "loi" in m}},
             "khong_link": [] if group else [r for r in SERVICES if r not in has_link], "day": [t for t, _, items, _ in res if len(items) >= MR_MAX]}
 
@@ -489,7 +619,7 @@ def build_view(url: str) -> None:
 def pending() -> None:
     """Build của project đang pause chờ duyệt, dạng JSON cho trang Status. Chỉ đọc."""
     found, seen = [], set()
-    for which in sorted({to_chuc.cluster(e) for e in ENV_ORDER} or {"nonprod"}):  # FR-122: build chờ của từng cụm, đọc bằng token của cụm đó
+    for which in sorted({to_chuc.cluster(e) for e in envs()} or {"nonprod"}):  # AC-412  # FR-122: build chờ của từng cụm, đọc bằng token của cụm đó
         if not live(which):  # FR-172: Not set
             continue
         jk = jenkins_of(which)
@@ -514,7 +644,11 @@ def pending_one(jk, b: str) -> dict | None:
 
 
 def check(item: str) -> None:
-    """Màn Setup gọi: token dùng được không, được gì. Token thiếu thì `need` của skill thoát trước khi in JSON."""
+    """Màn Setup gọi: token dùng được không, được gì. Token thiếu thì `need` của skill thoát trước khi in JSON.
+    `san_sang` (AC-373): một dòng C-PROD-1 (ma là chuỗi), khuôn riêng; `jenkins_prod` giữ khuôn cũ (ok, ten, ma số HTTP) cho Connections, Setup."""
+    if item == "san_sang":
+        print(json.dumps(ready(), ensure_ascii=False))
+        return
     try:
         if item == "gitlab":
             gl = J.GitLab()
@@ -532,7 +666,8 @@ def check(item: str) -> None:
         jk = jenkins_of("nonprod")
         name = (jk.get(jk.url.rstrip("/") + "/me/api/json", "id") or {}).get("id")
         try:
-            stdin_data = bool(jk.get(sorted(P.parent_url(jk.url, ENV_ORDER[0]))[0] + "api/json", "name"))
+            low = P.envs_low()  # AC-412: env thấp nhất (không PROD); Project cũ chỉ có PROD thì env thấp rỗng → không thử thư mục
+            stdin_data = bool(jk.get(sorted(P.parent_url(jk.url, low[0]))[0] + "api/json", "name")) if low else False
         except J.HttpError:
             stdin_data = False
         print(json.dumps({"ok": True, "ten": name, "vao": stdin_data}))
@@ -559,6 +694,21 @@ def repo_from_link(gl, path: str) -> list:
         if len(lo) < 100:
             break
     return found
+
+
+def repo_by_name(gl, ten: str) -> list:
+    """Tên repo trần (FR-291) → các project có `path` trùng tên, không phân biệt hoa thường (tên ảnh Docker luôn thường), bỏ repo đã archive.
+    Search của GitLab khớp một phần nên đọc tối đa 3 trang 100 rồi lọc; không khớp theo `name` hay theo đuôi. Xếp theo đường đầy đủ."""
+    found: dict = {}
+    for page in range(1, 4):
+        lo = gl.get(f"projects?search={J.enc(ten)}&simple=true&archived=false&per_page=100&page={page}") or []
+        found.update({p["path_with_namespace"]: p for p in lo if str(p.get("path") or "").lower() == ten.lower()})
+        if len(lo) < 100:
+            break
+    return [found[k] for k in sorted(found)]
+
+
+UNG_VIEN_MAX = 10  # tên trùng nhiều project: trả tối đa bấy nhiêu ứng viên, cờ `con` khi còn nữa
 
 
 def job_tree(depth: int) -> str:
@@ -690,12 +840,28 @@ def find_project(link: str) -> None:
     """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng. Tiến độ ở các dòng JIG_TIEN (say), dòng cuối là kết quả.
     Xem chỗ quy ước trước (guess_pattern: vài thư mục mỗi env, song song); repo không có ở đó mới quét rộng."""
     base = J.cfg_url("GITLAB_URL").rstrip("/")
-    if not link.strip().startswith(base + "/"):
+    s = link.strip()
+    by_name = not s.startswith(base + "/") and bool(P.REPO_NAME.fullmatch(s)) and ".." not in s  # tên trần (FR-291): CLI tự kiểm, không tin cầu
+    if not by_name and not s.startswith(base + "/"):
         print(json.dumps({"loi": "link"}))
         return
-    path = re.sub(r"\.git$", "", urllib.parse.urlparse(link.strip()).path.strip("/").split("/-/")[0])
+    token = getattr(J, "token", None)
+    if by_name and token and not token("GITLAB_PAT"):  # không gọi need(): nó in hướng dẫn rồi thoát 2, dòng cuối không còn là JSON
+        print(json.dumps({"loi": "token"}))
+        return
+    path = "" if by_name else re.sub(r"\.git$", "", urllib.parse.urlparse(s).path.strip("/").split("/-/")[0])
     try:
-        items = repo_from_link(J.GitLab(), path)
+        gl = J.GitLab()
+        if by_name:
+            items = repo_by_name(gl, s)
+            if len(items) != 1:  # không đúng một project: trả ngay, không dò Jenkins
+                print(json.dumps({"loi": "khong-ten"} if not items else {
+                    "loi": "nhieu", "con": len(items) > UNG_VIEN_MAX,
+                    "ung_vien": [{"gitlab": p["path_with_namespace"], "link": p.get("web_url") or f"{base}/{p['path_with_namespace']}"} for p in items[:UNG_VIEN_MAX]]}))
+                return
+            path = items[0]["path_with_namespace"]
+        else:
+            items = repo_from_link(gl, path)
         group = path.rsplit("/", 1)[0] if len(items) == 1 and items[0]["path_with_namespace"] == path else path  # link repo thì lấy nhóm chứa repo
         name = {p["path"]: p["path_with_namespace"] for p in items}
         say(buoc="gitlab", repos=name)

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const TRANG = ['ui/chung.js', 'ui/cong-cu.js', 'man/cho/trang/cho.html', 'man/cho/trang/cho.js', 'man/jenkins/trang/jenkins.html', 'ui/cong-cu.css', 'man/jenkins/trang/jenkins.js', 'man/git/trang/git.html',
-  'man/git/trang/git.js', 'man/argo/trang/argo.html', 'man/argo/trang/argo.js', 'man/secret/trang/secret.html', 'man/secret/trang/secret.css', 'man/secret/trang/secret.js'];
+  'man/git/trang/git.js', 'man/argo/trang/argo.html', 'man/argo/trang/argo.js', 'man/secret/trang/sm.html', 'man/secret/trang/sm.css', 'man/secret/trang/sm.js'];  // AC-392: Secrets 1.22 (secret.*) gỡ, nay là màn Midnight
 const tepPy = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []).flatMap((e) => (e.isDirectory() ? (e.name === 'tests' ? [] : tepPy(path.join(d, e.name))) : e.name.endsWith('.py') ? [path.join(d, e.name)] : []));
 
 function nguonCau() {

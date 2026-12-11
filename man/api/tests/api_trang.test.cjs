@@ -74,12 +74,12 @@ const C0 = () => ({
 const OK = (o = {}) => ({ ok: true, ma_http: 200, ms: 182, dau: [['Content-Type', 'application/json'], ['X-Request-Id', 'rq-1']], than: '{"status":"ok","n":3,"up":true,"x":null}', nhi_phan: false, co: 40, cat: false, loai: 'application/json', mau: 'GET /x', ghi: false, kiem_kq: [{ mo_ta: 'Status = 200', dat: true, thuc: '200' }], da_lay: [], ...o });
 
 let n = 0;
-async function mo(them = {}) {
+async function mo(them = {}, doiNguon = (x) => x) {
   goi.length = 0; chep.length = 0;
   cau = { '/api/trang': C0(), '/api/bien': { ten: ['user_name', 'api_token'], secret: ['identity.API_KEY'], chay: [{ ten: 'token', tu: 'Sign in' }] }, '/api/mau': { mau: [{ ma: 'cfm', ten: 'CFM', mo_ta: 'Portal and marketplace.', so: 55 }] }, '/ma/nho': { nho: false }, ...them };
   doc.body.replaceChildren();
   const f = path.join(TMP, `api${++n}.mjs`);
-  fs.writeFileSync(f, SRC.replace("'/ui/jig.js'", JSON.stringify(pathToFileURL(path.join(G, 'ui/jig.js')).href)));
+  fs.writeFileSync(f, doiNguon(SRC).replace("'/ui/jig.js'", JSON.stringify(pathToFileURL(path.join(G, 'ui/jig.js')).href)));
   await import(pathToFileURL(f).href);
   await ngat(10);
   return window.JIG.api;
@@ -707,4 +707,45 @@ test('P2 (kiem-ke/api.md mục B): nhãn tĩnh của prototype có nguyên văn 
     "Send requests from the ${collLabel(S.cur)} Postman collection with the env's own variables."]) assert.ok(src.includes(s), s);
   const ma = SRC.replace(/^\s*\/\/.*$/gm, '');
   for (const s of ['token expired', 'Run Sign in', 'Prototype: import is not simulated', 'X-Jig-Env', 'MOCK', 'JIG.sleep']) assert.ok(!ma.includes(s), 'phần mô phỏng (L3) hay M-P6 không có: ' + s);
+});
+
+test('AC-457 (AC-P1): response 2 MB mặc định Raw, không tô; Pretty tô đúng một lần, Headers, Pretty, Save dùng lại HTML đã tô', async () => {
+  window.JIG && (window.JIG.env = 'SIT');
+  // response giả ~2 MB, nhiều dấu nháy (esc thành &quot; làm chuỗi phình nếu dựng Raw bằng innerHTML)
+  const rows = []; let len = 0;
+  for (let i = 0; len < 2 * 1024 * 1024; i++) { const r = `{"id":${i},"name":"item ${i}","ok":true,"x":null}`; rows.push(r); len += r.length + 1; }
+  const big = '[' + rows.join(',') + ']';
+  const h1 = C0().req[0];
+  // đếm số lần hlJson chạy: bọc thân hàm trong nguồn nạp cho test (mã thật không đổi)
+  globalThis.__hlN = 0;
+  const dem = (src) => { const a = 'const hlJson = (o) => '; assert.ok(src.includes(a), 'tìm thấy hlJson'); return src.replace(a, a + '(globalThis.__hlN = (globalThis.__hlN || 0) + 1) && '); };
+  await mo({ '/api/doc': OK({ than: big, co: big.length }), '/api/req/luu': (d) => { const c = C0(); const r = { ...h1, ...d.req, id: 'h1' }; c.req[0] = r; return { ok: true, ...c, vua_luu: r }; } }, dem);
+  // chuỗi lớn nhất gán vào innerHTML
+  const ds = Object.getOwnPropertyDescriptor(Phan.prototype, 'innerHTML');
+  let max = 0;
+  Object.defineProperty(Phan.prototype, 'innerHTML', { configurable: true, get: ds.get, set(v) { max = Math.max(max, String(v).length); ds.set.call(this, v); } });
+  try {
+    bam($('[data-send]'));
+    await ngat();
+    const t0 = Date.now();
+    assert.equal(chu($('.ap-code-b')), '200 OK');
+    console.log(`# AC-457 lần vẽ đầu: chuỗi innerHTML lớn nhất ${max} ký tự, hlJson ${globalThis.__hlN} lần`);
+    assert.ok(max <= 3 * 1024 * 1024, `lần vẽ đầu sinh chuỗi ${max} > 3 MB`);
+    assert.equal(globalThis.__hlN, 0, 'response > 256 KB: lần vẽ đầu không tô');
+    assert.ok($('[data-v="raw"]').classList.contains('on') && !$('[data-v="pretty"]').classList.contains('on'), 'mặc định Raw');
+    assert.equal($('.ap-json').textContent, big, 'Raw đúng nguyên văn');
+    bam($('[data-v="pretty"]'));
+    assert.ok($('.ap-json .j-key'), 'Pretty có tô màu');
+    bam($('[data-v="headers"]'));
+    bam($('[data-v="pretty"]'));
+    const p = $('[data-path]'); p.textContent = '/bff-workshop/health2'; p.oninput();
+    bam($('.ap-urlbar [data-save]')); await ngat();
+    assert.ok(toasts().some((t) => t === 'Saved.'), 'đã lưu');
+    assert.ok($('[data-v="pretty"]').classList.contains('on') && $('.ap-json .j-key'), 'sau Save vẫn Pretty');
+    console.log(`# AC-457 sau Pretty → Headers → Pretty → Save: hlJson ${globalThis.__hlN} lần (${Date.now() - t0} ms)`);
+    assert.ok(globalThis.__hlN <= 1, `hlJson gọi ${globalThis.__hlN} lần`);
+    // response nhỏ sau đó vẫn mặc định Pretty (không đổi lựa chọn của người dùng)
+    cau['/api/doc'] = OK(); bam($('[data-send]')); await ngat();
+    assert.ok($('[data-v="pretty"]').classList.contains('on') && $('.ap-json .j-key'), 'response nhỏ: Pretty tô màu');
+  } finally { Object.defineProperty(Phan.prototype, 'innerHTML', ds); }
 });

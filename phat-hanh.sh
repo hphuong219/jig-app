@@ -1,9 +1,23 @@
 #!/bin/bash
 # phat-hanh.sh: dựng bản mới theo tệp VERSION, ra hai tệp ở ~/Downloads trên Mac: Jig-x.y.z.jigupdate để gửi cho người đã có Jig, Jig-x.y.z.dmg cho người mới.
 # Chạy từ .203 hoặc trên Mac. Khoá ký chỉ nằm trên Mac, ở ~/.config/jig, không vào repo, mất khoá thì mọi người phải cài lại bằng DMG.
-# Dùng: ./phat-hanh.sh        |  ./phat-hanh.sh --goi <Jig.app> <thư mục ra> <tệp khoá>   chỉ đóng gói, cho test
+# Dùng: ./phat-hanh.sh        |  ./phat-hanh.sh --goi <Jig.app> <thư mục ra> <tệp khoá> [url gốc] [tệp ghi chú]   chỉ đóng gói, cho test; có url gốc thì ghi thêm <thư mục ra>/Jig-x.y.z-github/
+#       ./phat-hanh.sh --appcast <bản> <số> <độ dài> <chữ ký> <url zip> [tệp ghi chú]   chỉ in appcast.xml ra stdout, bash thuần, chạy được ngoài Mac (FR-253)
 set -euo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"
+xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'; }  # thoát & < > ": ghi chú không vỡ XML, không có ]]> đóng CDATA sớm
+appcast() { # bản, số, độ dài, chữ ký, url zip (tương đối trong .jigupdate, tuyệt đối tới release trên GitHub), [tệp ghi chú]
+  [ $# -ge 5 ] || { echo "appcast: need <version> <build> <length> <signature> <zip url> [notes file]" >&2; return 2; }
+  local MT=""
+  if [ -n "${6:-}" ]; then [ -r "$6" ] || { echo "appcast: cannot read notes file $6" >&2; return 2; }; MT="<description><![CDATA[<pre>$(xml < "$6")</pre>]]></description>"; fi
+  cat <<X
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Jig</title>
+<item><title>$(printf %s "$1" | xml)</title><sparkle:version>$(printf %s "$2" | xml)</sparkle:version><sparkle:shortVersionString>$(printf %s "$1" | xml)</sparkle:shortVersionString><sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>$MT
+<enclosure url="$(printf %s "$5" | xml)" length="$(printf %s "$3" | xml)" type="application/octet-stream" sparkle:edSignature="$(printf %s "$4" | xml)"/></item></channel></rss>
+X
+}
+if [ "${1:-}" = --appcast ]; then shift; appcast "$@"; exit $?; fi
 if [ "$(uname)" != Darwin ]; then
   TS=${JIG_TS:-$HOME/projects/phuonglh/.tailscale}; E="ssh -F $TS/ssh_config -o BatchMode=yes"
   # --force: thư mục bên Mac được thay bằng symlink (như .bmv thành link tới .shield) thì rsync xoá được thư mục cũ dù còn tệp. Không có --delete: tệp chỉ có trên Mac vẫn giữ.
@@ -11,28 +25,36 @@ if [ "$(uname)" != Darwin ]; then
   exec $E mac 'cfm-devops-console/phat-hanh.sh'
 fi
 SIGN=$HOME/.cache/jig/sparkle-2.10.1/bin/sign_update
-goi() { # app, thư mục ra, khoá
-  local A=$1 RA=$2 K=$3 T PB SO LEN SIG; T=$(mktemp -d)
+goi() { # app, thư mục ra, khoá, [url gốc], [tệp ghi chú]: một zip ký MỘT lần. .jigupdate mang appcast URL tương đối; có url gốc thì ghi thêm Jig-x.y.z-github/ (zip + appcast URL tuyệt đối, cùng chữ ký)
+  local A=$1 RA=$2 K=$3 U=${4:-} GC=${5:-} T PB SO LEN SIG G; T=$(mktemp -d)
   PB=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$A/Contents/Info.plist"); SO=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$A/Contents/Info.plist")
   ditto -c -k --sequesterRsrc --keepParent "$A" "$T/Jig-$PB.zip"
   SIG=$("$SIGN" -f "$K" -p "$T/Jig-$PB.zip"); LEN=$(stat -f %z "$T/Jig-$PB.zip")
-  cat > "$T/appcast.xml" <<X
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Jig</title>
-<item><title>$PB</title><sparkle:version>$SO</sparkle:version><sparkle:shortVersionString>$PB</sparkle:shortVersionString><sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-<enclosure url="Jig-$PB.zip" length="$LEN" type="application/octet-stream" sparkle:edSignature="$SIG"/></item></channel></rss>
-X
+  appcast "$PB" "$SO" "$LEN" "$SIG" "Jig-$PB.zip" ${GC:+"$GC"} > "$T/appcast.xml"
+  if [ -n "$U" ]; then
+    G=$RA/Jig-$PB-github; mkdir -p "$G"; cp "$T/Jig-$PB.zip" "$G/Jig-$PB.zip"
+    appcast "$PB" "$SO" "$LEN" "$SIG" "$U/Jig-$PB.zip" ${GC:+"$GC"} > "$G/appcast.xml"; echo "$G"
+  fi
   (cd "$T" && zip -q -0 "$RA/Jig-$PB.jigupdate" appcast.xml "Jig-$PB.zip"); rm -rf "$T"; echo "$RA/Jig-$PB.jigupdate"
 }
-if [ "${1:-}" = --goi ]; then goi "$2" "$3" "$4"; exit 0; fi
-cd "$D"; V=$(<VERSION); RA=$HOME/Downloads; K=$HOME/.config/jig/capnhat-ed25519.key
+if [ "${1:-}" = --goi ]; then shift; goi "$@"; exit 0; fi
+cd "$D"; V=$(<VERSION); RA=$HOME/Downloads; K=$HOME/.config/jig/capnhat-ed25519.key; U=https://github.com/hphuong219/jig-app/releases/download/v$V  # FR-253: URL zip tuyệt đối tới đúng release v$V
 [ -f "$K" ] || { echo "Missing signing key: $K" >&2; exit 1; }
 [ "$(<"$HOME/.config/jig/capnhat-ed25519.pub")" = "$(<app/capnhat.pub)" ] || { echo "app/capnhat.pub does not match the signing key." >&2; exit 1; }
 [ ! -e "$RA/Jig-$V.jigupdate" ] || { echo "Jig-$V.jigupdate already exists. Raise VERSION first." >&2; exit 1; }
+[ ! -e "$RA/Jig-$V-github" ] || { echo "Jig-$V-github already exists. Raise VERSION first." >&2; exit 1; }
+GC=$(mktemp); trap 'rm -f "$GC"' EXIT  # ghi chú: cùng awk với .github/workflows/release.yml
+awk -v v="$V" '
+  /^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+  found { print }
+' CHANGELOG.md > "$GC"
+[ -s "$GC" ] || { echo "CHANGELOG.md has no [$V] section. Write the release notes first." >&2; exit 1; }
 "$D/xoa-cu.sh"  # FR-215: thư mục dựng nhận mã bằng rsync không --delete, xoá chỗ cũ của tệp đã dời trước khi build-app.sh chép cau/*.py
 zsh build-app.sh; A=build/Jig.app; find "$A" -name __pycache__ -prune -exec rm -rf {} +; codesign --verify --deep "$A"
 [ -f "$A/Contents/Resources/cau/skills/jenkins/scripts/jenkins.py" ] && [ -f "$A/Contents/Resources/cau/skills/aws-sm/scripts/aws_sm.py" ] && [ -f "$A/Contents/Resources/cau/skills/argo/scripts/argo.py" ] || { echo "Build has no bundled skills." >&2; exit 1; }
 [ -z "$(find "$A" -name 'devops.env*' -o -name 'aws_secrets_*')" ] || { echo "Build holds a secret file." >&2; exit 1; }
-goi "$PWD/$A" "$RA" "$K"
+goi "$PWD/$A" "$RA" "$K" "$U" "$GC"
 T=$(mktemp -d); ditto "$A" "$T/Jig.app"; ln -s /Applications "$T/Applications"; cp app/Read-first.txt "$T/Read first.txt"
 hdiutil create -quiet -volname Jig -srcfolder "$T" -format UDZO -fs HFS+ "$RA/Jig-$V.dmg"; hdiutil verify -quiet "$RA/Jig-$V.dmg"; rm -rf "$T" "$A"; echo "$RA/Jig-$V.dmg"
+echo "Upload to the draft release (after pushing tag v$V):"
+echo "  gh release upload v$V \"$RA/Jig-$V-github/Jig-$V.zip\" \"$RA/Jig-$V-github/appcast.xml\" \"$RA/Jig-$V.dmg\" \"$RA/Jig-$V.jigupdate\""

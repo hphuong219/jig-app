@@ -124,7 +124,7 @@ def make_row(repo: str, env: str, b: dict, d: dict | None, names: list[str]) -> 
 def rows(env: str, new: bool = False) -> dict:
     """{"hang": [...], "env", "luc", "cum", "thieu": [repo không có build ở env]} hay {"loi"} (lỗi đọc bảng; trang giữ bảng cũ và nói)."""
     env = str(env or "").upper()
-    if env not in [str(e).upper() for e in du_an.ENV_ORDER]:
+    if env not in [str(e).upper() for e in jk.envs()]:  # AC-412 (D-80): env của màn Jenkins (PROD theo URL), không theo Project
         return {"loi": f"Environment {env} is not in this project."}
     t = jk.status_table(new, env)
     if not isinstance(t, dict) or t.get("loi"):
@@ -133,7 +133,8 @@ def rows(env: str, new: bool = False) -> dict:
     table = t.get("bang") or {}
     builds = {r: (table.get(r) or {}).get(env) for r in du_an.SERVICES}
     have = {r: b for r, b in builds.items() if b and b.get("url")}
-    items = [{"url": b["url"], "log": b.get("kq") in ("FAILURE", "ABORTED", "NOT_BUILT")} for b in have.values()]
+    # AC-452: log chỉ cần để phân loại hỏng ở stage quét (Sonar chạy trong Security Scans) hay khi không rõ stage hỏng; stage khác nhãn sửa theo tên stage
+    items = [{"url": b["url"], "log": False, **({"log_neu": vi_sao.SCAN_STAGE.pattern} if b.get("kq") in ("FAILURE", "ABORTED", "NOT_BUILT") else {})} for b in have.values()]
     # build chưa xong hay hỏng giữa chừng: bước chưa tới vẽ todo theo danh sách stage của build thành công gần nhất của job (đọc một lần mỗi job)
     need = [b for b in have.values() if b.get("kq") not in ("SUCCESS", "UNSTABLE") and not wf.names_known(b["url"])]
     items += [{"url": wf.job_of(b["url"]) + "lastSuccessfulBuild/", "log": False} for b in need]
@@ -169,7 +170,7 @@ def why(url: str) -> dict:
 def owner_of(url: str) -> tuple[str, str] | None:
     """(env, repo) của URL build thuộc Project đang chọn, ở địa chỉ của cụm của env đó (FR-172: PROD có địa chỉ riêng)."""
     u = str(url or "")
-    for e in du_an.ENV_ORDER:
+    for e in jk.envs():  # AC-412: build PROD nhận được khi có URL, dù Project không khai PROD
         base = to_chuc.cluster_url("jenkins", to_chuc.cluster(e)) or ""
         if not base:
             continue

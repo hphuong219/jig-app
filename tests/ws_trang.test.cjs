@@ -1,7 +1,7 @@
 // FR-131, FR-132 (AC-197, AC-200) phần trang: hàng Project theo workspace, Waiting ngoài workspace, API nạp lại khi đổi Project, nhớ riêng từng workspace.
 // Mã thật của chung.js, trang Waiting, Jenkins, Git, Argo, Secrets, API trên DOM giả; cầu giả; hàm top.* của Khung là đồ giả theo hop-dong.md.
 // JIG_GOC trỏ tới cây 1.17 (git archive b99a7f1) thì các test «SM-WC1» vẫn phải xanh: chúng là ảnh chụp hành vi 1.17.
-const test = require('./go_122.cjs')(require('node:test'), [
+const test = require('./go_122.cjs')(require('./go_122.cjs')(require('node:test'), [
   "SM-WC1 AC-197 cho: chưa có workspace thì hàng Project như 1.17, hàng mục không thêm gì",
   "SM-WC1 AC-197 jenkins: chưa có workspace thì hàng Project như 1.17, hàng mục không thêm gì",
   "SM-WC1 AC-197 git: chưa có workspace thì hàng Project như 1.17, hàng mục không thêm gì",
@@ -51,7 +51,22 @@ const test = require('./go_122.cjs')(require('node:test'), [
   "AC-200 mở app trong workspace khi Khung chưa kịp ghi jig-ws-dang: PROD của All và của workspace đều không tự mở; env về thấp nhất; mục về mục đã nhớ",
   "AC-200 mở mục theo ý người dùng trước khi biết workspace thì không bị kéo về mục đã nhớ",
   "AC-200 chỉ nhớ bốn trường; không nhớ kế hoạch, mã xác nhận, chữ ô bí mật, dù đã gõ",
-], "hàng Project, Open in <workspace>, nhớ env theo trang của trang 1.22; Midnight: workspace ở shell, env qua JIG.envTabs và chung.js envNho, việc ở workspace khác ở cho_midnight");
+], "hàng Project, Open in <workspace>, nhớ env theo trang của trang 1.22; Midnight: workspace ở shell, env qua JIG.envTabs và chung.js envNho, việc ở workspace khác ở cho_midnight"), [  // AC-392: trang Secrets 1.22 (secret.js) gỡ
+  "SM-WC1 AC-197 secret: chưa có workspace thì hàng Project như 1.17, hàng mục không thêm gì",
+  "SM-WC1 AC-200: chưa có workspace thì chỗ nhớ như 1.17 (jig-env, sessionStorage theo tên trang), không khoá jig-ws nào được ghi, kể cả khi đổi Project",
+  "AC-197 workspace một Project, secret: không hàng Project; Connections rồi Activity ở cuối hàng mục, đúng một lần dù vẽ lại",
+  "AC-197 secret: mở lại màn sau khi Setup sửa hay xoá workspace, không nạp lại trang: 1 → nhiều, nhiều → 1, bị xoá → All",
+  "AC-197 workspace một Project ở Secrets: phiên PROD vẫn hiện chip, ở hàng mục, ngay trước Connections",
+  "AC-200 env đã nhớ không còn: lấy env đầu tiên; nhớ hỏng (JSON lạ, mảng, số) thì coi như chưa nhớ",
+  "AC-200 All projects khi máy đã có workspace: Project nhớ ở jig-ws-all, env vẫn ở jig-env, không mất",
+  "AC-200 jig-env-prod của workspace khác, hỏng, hay không phải PROD thì bỏ qua",
+  "AC-200 tạo workspace đầu tiên khi env chung đang là PROD: PROD rời localStorage, tải lại thì về env thấp nhất",
+  "AC-200 workspace của cửa sổ đã đổi hay bị xoá mà trang chưa vẽ lại: không ghi nhầm chỗ, không dựng lại phần nhớ đã xoá; vẽ lại rồi thì ghi bình thường",
+  "AC-200 đã có workspace mà localStorage còn PROD (bản cũ ghi): bỏ qua và dọn; workspace cuối bị xoá mà jig-env còn PROD thì không tự vào PROD",
+  "AC-200 mở app trong workspace khi Khung chưa kịp ghi: env đã nhớ (không phải PROD) của workspace thay env của All",
+  "AC-200 Khung ghi jig-ws-dang sau khi trang nạp, trước trang-thai: env bấm tay vào đúng workspace, không vào jig-env",
+  "AC-200 jig-ws-dang hỏng thì coi là All rồi sửa theo trang-thai; không đọc được trang-thai thì không vào PROD",
+], 'trang Secrets 1.22 gỡ ở AC-392');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -314,7 +329,7 @@ test('AC-197 API có việc gõ dở thì đổi Project ở trang khác hỏi t
   a.$('#ap-duong').value = '/orders';
   const j = await mo('jenkins', { tt: TT(ALL), phien: DANG(ALL), khung: { api: a.ctx }, xacNhan: false });
   j.ctx.jigDoiDuAn('pay'); await ngat();
-  assert.deepEqual(j.hoi, ['Switching project discards what you have not saved: changes to a request in API. Switch anyway?']);
+  assert.deepEqual(j.hoi, ['Switching project discards unsaved or running work: changes to a request in API. Switch anyway?']);
   assert.equal(j.goi.filter(([u]) => u === '/du-an/doi').length, 0);
   assert.equal(j.ctx.taiLai, undefined); assert.equal(a.ctx.taiLai, undefined);
 });

@@ -1,8 +1,10 @@
 // FR-107, FR-111: Ask Claude about a failure. Trang Jenkins (hộp build đỏ), Secrets (Compare with code) và màn SSH thật trên DOM giả, cầu giả.
-const test = require('./go_122.cjs')(require('node:test'), [
+const test = require('./go_122.cjs')(require('./go_122.cjs')(require('node:test'), [
   "FR-111 hộp build đỏ: stage lỗi, thời lượng, dòng log, Open in Jenkins, Ask Claude about this failure",
   "FR-111 đọc log lỗi thì không có Ask Claude (không có gì để hỏi), vẫn có Open in Jenkins",
-], "hộp build đỏ của trang Jenkins 1.22; Why failed? và Ask Claude nay ở man/jenkins/tests/jenkins_midnight.test.cjs (FR-181)");
+], "hộp build đỏ của trang Jenkins 1.22; Why failed? và Ask Claude nay ở man/jenkins/tests/jenkins_midnight.test.cjs (FR-181)"), [  // AC-392: trang Secrets 1.22 (secret.js) gỡ
+  "FR-107 Compare with code: Ask Claude about <service> chỉ khi có Must fix hoặc Review; câu hỏi có key, commit, không có value",
+], 'trang Secrets 1.22 gỡ ở AC-392');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
