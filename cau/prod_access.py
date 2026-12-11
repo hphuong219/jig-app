@@ -4,7 +4,10 @@ Chủ nguồn viết phép kiểm và đăng ký lúc nạp màn: register("<ngu
 Setup, Connections và màn của nguồn chỉ đọc qua view() / one() / peek(), không tự kiểm riêng (cau/ và nguon/ không nạp man/, nên dùng sổ đăng ký).
 view() không chặn: còn hạn thì trả bộ đệm; chưa có thì trả dang_kiem và kiểm ở nền (owner.spawn, ws truyền tường minh); quá hạn thì trả bản cũ kèm
 kiem_lai và kiểm lại ở nền (Q-S2). Một khoá (nguon, ws) chỉ có một lượt kiểm chạy mỗi lúc. forget() tăng thế hệ: kết quả của lượt cũ về muộn bị bỏ.
-Chỉ giữ khoá của C-PROD-1: không token, không value, không thông điệp thô của ngoại lệ."""
+Chỉ giữ khoá của C-PROD-1: không token, không value, không thông điệp thô của ngoại lệ.
+FR-242 (D-80, AC-410): nguồn áp dụng khi «đã cấu hình» theo nguồn, không theo Project khai PROD. register(..., co=fn) với co(ws) -> bool chỉ đọc tệp
+hay biến (không mạng, không tiến trình con, không đệm); không truyền co thì Jenkins, Argo theo URL cụm prod (to_chuc.cluster_url), AWS theo profile PROD,
+Keycloak là False. Mỗi dòng view/one mang thêm "co" (không thuộc KHOA, không vào bộ đệm); co False ⇔ khong_dung."""
 
 from __future__ import annotations
 
@@ -12,10 +15,9 @@ import re
 import threading
 import time
 
-import du_an
 import to_chuc
 
-from cau import owner, workspaces
+from cau import owner
 from nguon.aws import env_profile
 
 NGUON = ("jenkins", "argo", "aws", "keycloak")  # thứ tự cố định
@@ -23,14 +25,17 @@ TEN = {"jenkins": "Jenkins PROD", "argo": "Argo CD PROD", "aws": "AWS PROD", "ke
 TRANG_THAI = frozenset(("dang_kiem", "chua_kiem", "san_sang", "thieu", "tu_choi", "het_phien", "loi", "khong_dung"))
 MA = frozenset(("chua_dat", "thieu_token", "sai_dang", "401", "403", "qua_gio", "khong_toi", "sai_cum"))  # cùng mã HTTP ba chữ số
 KHOA = ("nguon", "trang_thai", "ma", "ly_do", "danh_tinh", "sua", "luc")
-THEO_CUM = ("jenkins", "argo")  # PREPROD chạy trên cụm PROD cũng cần
 TIMEOUT = 10
 TTL_TOT = 60
 TTL_LOI = 15
 LY_DO_MAX = 200
 DANH_TINH_MAX = 120
+KHONG_DUNG = {"jenkins": "No Jenkins PROD address. Add it in Setup › General.",
+              "argo": "No Argo CD PROD address. Add it in Setup › General.",
+              "aws": "No AWS PROD profile or saved PROD env file.",
+              "keycloak": "No Keycloak PROD settings in API."}
 
-_dang_ky: dict = {}  # nguon -> (fn, nen, quen)
+_dang_ky: dict = {}  # nguon -> (fn, nen, quen, co)
 _cache: dict = {}  # (nguon, ws) -> dòng C-PROD-1 đã chuẩn hoá
 _dang: dict = {}  # (nguon, ws) -> (thế hệ, Event) của lượt kiểm đang chạy
 _gen: dict = {}  # (nguon, ws) -> thế hệ; forget/put tăng
@@ -46,23 +51,43 @@ def _check_nguon(nguon: str) -> None:
         raise ValueError(f"unknown PROD source: {nguon!r}")
 
 
-def register(nguon: str, fn, nen: bool = True, quen=None) -> None:
-    """fn(ws) -> C-PROD-1. nen=False (Keycloak): không kiểm ở nền, chỉ khi fresh. quen(): forget(nguon) gọi để chủ nguồn xoá đệm riêng."""
+def register(nguon: str, fn, nen: bool = True, quen=None, co=None) -> None:
+    """fn(ws) -> C-PROD-1. nen=False (Keycloak): không kiểm ở nền, chỉ khi fresh. quen(): forget(nguon) gọi để chủ nguồn xoá đệm riêng.
+    co(ws) -> bool: «đã cấu hình» (chỉ đọc tệp hay biến). Không truyền co thì về mặc định, kể cả khi đăng ký lại."""
     _check_nguon(nguon)
     with _lock:
-        _dang_ky[nguon] = (fn, bool(nen), quen)
+        _dang_ky[nguon] = (fn, bool(nen), quen, co)
 
 
-def dung(ws: str, nguon: str) -> bool:
-    """Nguồn có áp dụng cho workspace không. Có env PROD: một Project của workspace khai PROD, hay Setup đã gán profile AWS cho PROD
-    (cùng luật hasProd của Setup, _has_prod của Secrets). Jenkins, Argo (theo cụm) còn áp dụng khi có PREPROD mà PREPROD uses PROD."""
-    w = workspaces.find(ws or "")
-    if not w:
+def _mac_dinh(ws: str, nguon: str) -> bool:
+    """«Đã cấu hình» khi chủ nguồn không truyền co. Jenkins, Argo: có URL cụm prod (biến, rồi Setup, rồi devops.env; của cả máy, không theo ws).
+    AWS: workspace có profile PROD (luật tạm tới AC-416). Keycloak: False."""
+    if nguon in ("jenkins", "argo"):
+        return bool(to_chuc.cluster_url(nguon, "prod"))
+    if nguon == "aws":
+        return bool(env_profile.read().get(ws, {}).get("PROD"))
+    return False
+
+
+def cau_hinh(ws: str, nguon: str) -> bool:
+    """FR-242: nguồn đã cấu hình cho workspace chưa. Rẻ: không mạng, không tiến trình con, không đệm, không mở phép kiểm. co ném lỗi thì False."""
+    _check_nguon(nguon)
+    ws = str(ws or "")
+    with _lock:
+        reg = _dang_ky.get(nguon)
+    co = reg[3] if reg and len(reg) > 3 else None
+    try:
+        return bool(co(ws)) if co else _mac_dinh(ws, nguon)
+    except Exception:  # noqa: BLE001 — hàm co của chủ nguồn hỏng thì coi như chưa cấu hình
         return False
-    envs = {str(e).upper() for c in w.get("du_an") or [] for e in (du_an.find(c) or {}).get("envs") or []}
-    if "PROD" in envs or env_profile.read().get(ws or "", {}).get("PROD"):
-        return True
-    return nguon in THEO_CUM and "PREPROD" in envs and to_chuc.preprod_uses() == "prod"
+
+
+def cau_hinh_ds(ws: str) -> dict:
+    """{nguon: bool} theo NGUON, cho màn hỏi tab PROD mà không mở phép kiểm (khác view())."""
+    return {n: cau_hinh(ws, n) for n in NGUON}
+
+
+dung = cau_hinh  # tên cũ: cau/connections.py, nguon/aws/prod.py
 
 
 def _row(nguon: str, trang_thai: str, ly_do: str = "", ma: str | None = None, danh_tinh: str | None = None, luc: float | None = None) -> dict:
@@ -124,8 +149,13 @@ def _bat_dau(nguon: str, ws: str) -> threading.Event:
 
 
 def _mot(ws: str, nguon: str, fresh: bool) -> tuple[dict, threading.Event | None]:
-    if not dung(ws, nguon):
-        return _row(nguon, "khong_dung", "Not used in this workspace."), None
+    """Dòng mang thêm "co" (bản sao, không vào _cache)."""
+    co = cau_hinh(ws, nguon)
+    row, ev = _mot_tho(ws, nguon, fresh) if co else (_row(nguon, "khong_dung", KHONG_DUNG[nguon]), None)
+    return {**row, "co": co}, ev
+
+
+def _mot_tho(ws: str, nguon: str, fresh: bool) -> tuple[dict, threading.Event | None]:
     k = (nguon, ws)
     with _lock:
         reg = _dang_ky.get(nguon)
@@ -146,12 +176,12 @@ def _mot(ws: str, nguon: str, fresh: bool) -> tuple[dict, threading.Event | None
 
 
 def view(ws: str, fresh: bool = False) -> dict:
-    """{ds: 4 dòng theo NGUON, san_sang, tong (số dòng khác khong_dung), dau (nguồn đầu chưa sẵn sàng, hay None)}. Không chặn."""
+    """{ds: 4 dòng theo NGUON, san_sang, tong (số dòng khác khong_dung), dau (nguồn đầu chưa sẵn sàng, hay None), co ({nguon: bool})}. Không chặn."""
     ws = str(ws or "")
     ds = [_mot(ws, n, fresh)[0] for n in NGUON]
     dung_ = [r for r in ds if r["trang_thai"] != "khong_dung"]
     return {"ds": ds, "san_sang": sum(r["trang_thai"] == "san_sang" for r in ds), "tong": len(dung_),
-            "dau": next((r["nguon"] for r in dung_ if r["trang_thai"] != "san_sang"), None)}
+            "dau": next((r["nguon"] for r in dung_ if r["trang_thai"] != "san_sang"), None), "co": {r["nguon"]: r["co"] for r in ds}}
 
 
 def one(ws: str, nguon: str, fresh: bool = False, wait: bool = False) -> dict:
@@ -163,7 +193,7 @@ def one(ws: str, nguon: str, fresh: bool = False, wait: bool = False) -> dict:
         ev.wait(TIMEOUT + 1)
         with _lock:
             c = _cache.get((nguon, ws))
-        return dict(c) if c else row
+        return {**c, "co": row["co"]} if c else row
     return row
 
 

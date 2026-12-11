@@ -3391,3 +3391,27 @@ receipt_cmd = "python3 tools/bien_lai.py AC-380 man/argo/tests/argo_prod.py man/
 falsifier = "Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai; lô có app thiếu quyền mà app đó vẫn được gửi thì sai"
 needs = ["machine"]
 after = ["AC-379", "AC-369"]
+
+[[unit]]
+id = "AC-410"
+type = "AC"
+fr = ["FR-242"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "prod_access «đã cấu hình» theo nguồn: register(co=), cau_hinh(ws, nguon), cau_hinh_ds, trường co ở hàng C-PROD-1; dung() theo co, không theo Project PROD (D-80)"
+scope = ["cau/prod_access.py", "man/setup/tests/prod_access.py", "man/setup/tests/setup_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-410 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py"
+falsifier = "cau_hinh_ds gọi tiến trình con hay mạng thì sai; xoá URL Jenkins PROD mà co còn True hay dòng không khong_dung thì sai; Project khai PROD mà không URL vẫn dung(argo) thì sai; co của aws True mà dòng aws khong_dung thì sai"
+after = []
+
+[[unit]]
+id = "AC-421"
+type = "AC"
+fr = ["FR-246"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ca AC-379 ở argo_prod.py:160-168 theo D-80: có URL Argo PROD thì dòng argo không còn khong_dung dù không Project nào khai PROD; không URL thì khong_dung, không tiến trình con"
+scope = ["man/argo/tests/argo_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-421 man/argo/tests/argo_prod.py"
+falsifier = "Có URL Argo PROD, không Project khai PROD mà dòng argo khong_dung thì sai; không URL mà prod_ready chạy tiến trình con thì sai"
+after = ["AC-410"]

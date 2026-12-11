@@ -330,6 +330,13 @@ try:
     for m, p in (("GET", "/setup/prod"), ("POST", "/setup/prod/kiem")):
         check("AC-364", f"{m} {p} thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get((m, p)) == "setup" and routes.TABLE["scope"].get((m, p)) == ("mac_get" if m == "GET" else "mac_post"))
     env_profile.write("", {"PROD": "aeh-prod-saas"})
+    # AC-410 (FR-242, D-80): nguồn áp dụng khi đã cấu hình. Jenkins/Argo theo URL cụm prod (Setup › General), Keycloak theo co của chủ (API):
+    # đặt đủ để cả 4 nguồn áp dụng; cuối khối trả URL cũ và đăng ký Keycloak cũ.
+    url_goc = {n: to_chuc.read().get(n, "") for n in ("jenkins_prod", "argo_prod")}
+    to_chuc.save({"jenkins_prod": "https://jenkins-prod.example.com", "argo_prod": "https://argo-prod.example.com"})
+    kc_goc = prod_access._dang_ky.get("keycloak")
+    prod_access.register("keycloak", lambda ws: {"trang_thai": "thieu", "ma": "chua_dat", "ly_do": "No Keycloak PROD login yet."}, nen=False, co=lambda ws: True)
+    prod_access.forget("keycloak")
     ran = []
 
     def jk(ws):
@@ -351,6 +358,8 @@ try:
     got = _H.out
     check("AC-364", "GET /setup/prod: 4 dòng theo NGUON của workspace yêu cầu, jenkins đang kiểm ở nền", [r["nguon"] for r in got.get("ds", [])] == list(prod_access.NGUON)
           and got["ds"][0]["trang_thai"] == "dang_kiem" and got["tong"] == 4, got)
+    check("AC-410", "GET /setup/prod có co theo nguồn: mỗi dòng co True, khoá co đủ 4 nguồn", all(r.get("co") is True for r in got["ds"])
+          and got.get("co") == {n: True for n in prod_access.NGUON}, got)
     r = prod_access.one("", "jenkins", wait=True)
     check("AC-364", "phép kiểm nhận workspace tường minh, xong thì san_sang", r["trang_thai"] == "san_sang" and ran == [""], (r, ran))
     v = midnight.view()
@@ -404,9 +413,19 @@ try:
         prod_access.forget("argo")
     da_chay = len(ran)
     env_profile.write("", {"PROD": ""})
+    to_chuc.save({"jenkins_prod": "", "argo_prod": ""})
+    prod_access.register("keycloak", lambda ws: {"trang_thai": "thieu"}, nen=False)
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
-    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == da_chay, (_H.out, ran))
+    check("AC-364 AC-410", "bỏ profile PROD, URL Jenkins/Argo PROD, Keycloak chưa cấu hình: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == da_chay, (_H.out, ran))
+    check("AC-410", "GET /setup/prod: chưa cấu hình thì co False, khong_dung kèm ly_do theo nguồn", _H.out["co"] == {n: False for n in prod_access.NGUON}
+          and [r["ly_do"] for r in _H.out["ds"]] == [prod_access.KHONG_DUNG[n] for n in prod_access.NGUON], _H.out)
+    to_chuc.save(url_goc)
+    if kc_goc:
+        prod_access._dang_ky["keycloak"] = kc_goc
+    else:
+        prod_access._dang_ky.pop("keycloak", None)
+    prod_access.forget("keycloak")
     if jk_goc:
         prod_access._dang_ky["jenkins"] = jk_goc
     else:

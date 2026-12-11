@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""prod_access.py — AC-364 (FR-233, PRD bỏ phiên PROD): sổ đăng ký C-PROD-1 ở cau/prod_access.py.
+"""prod_access.py — AC-364 (FR-233, PRD bỏ phiên PROD): sổ đăng ký C-PROD-1 ở cau/prod_access.py; AC-410 (FR-242, D-80): «đã cấu hình» theo nguồn
+(URL cụm prod cho Jenkins, Argo; profile PROD hay co của chủ cho AWS; co của chủ cho Keycloak), không theo Project khai PROD.
 
     python3 man/setup/tests/prod_access.py
 
@@ -20,6 +21,8 @@ G = Path(__file__).resolve().parents[3]
 T = Path(tempfile.mkdtemp(prefix="jig-prod-access-"))
 os.environ.pop("JIG_PREPROD_USES", None)
 os.environ.pop("JIG_DU_AN", None)
+for k in ("JENKINS_PROD_URL", "ARGO_PROD_URL"):
+    os.environ.pop(k, None)
 os.environ.update(HOME=str(T / "nha"), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_TO_CHUC_TEP=str(T / "cfg/to-chuc.json"), CAU_AWS_ENV_TEP=str(T / "cfg/aws-env.json"),
                   CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"), CAU_MA_TEP=str(T / "cfg/ma.json"))
 for d in ("nha", "goc", "cfg"):
@@ -31,13 +34,24 @@ WS_KHONG, WS_PP, WS_PROD, WS_AWS = "aaaaaaa1", "aaaaaaa2", "aaaaaaa3", "aaaaaaa4
 (T / "goc/workspace.json").write_text(json.dumps({"dang": WS_KHONG, "ds": [
     {"ma": WS_KHONG, "ten": "Khong", "mau": 1, "du_an": ["pay"], "cong_cu": []}, {"ma": WS_PP, "ten": "Pp", "mau": 2, "du_an": ["pp"], "cong_cu": []},
     {"ma": WS_PROD, "ten": "Prod", "mau": 3, "du_an": ["full"], "cong_cu": []}, {"ma": WS_AWS, "ten": "Aws", "mau": 4, "du_an": ["pay"], "cong_cu": []}]}))
-(T / "cfg/aws-env.json").write_text(json.dumps({WS_AWS: {"PROD": "aeh-prod-saas"}}))
+(T / "cfg/aws-env.json").write_text(json.dumps({WS_AWS: {"PROD": "aeh-prod-saas"}, WS_PROD: {"PROD": "aeh-prod-saas"}}))
+JK_URL, AR_URL = "https://jenkins-prod.example.com", "https://argo-prod.example.com"
 sys.path.insert(0, str(G))
 
 from cau import prod_access as pa  # noqa: E402
 import to_chuc  # noqa: E402
 
 bad = 0
+
+
+def url(jk: str = JK_URL, ar: str = AR_URL) -> None:
+    """Đặt (hay xoá, chuỗi rỗng) URL Jenkins/Argo PROD ở Setup › General."""
+    r = to_chuc.save({"jenkins_prod": jk, "argo_prod": ar})
+    assert r.get("ok") and to_chuc.cluster_url("jenkins", "prod") == jk and to_chuc.cluster_url("argo", "prod") == ar, r
+
+
+url()
+kc_co = [True]  # «đã cấu hình» Keycloak giả (API chưa truyền co thật)
 
 
 def check(code: str, what: str, ok: bool, extra: object = "") -> None:
@@ -98,14 +112,16 @@ try:
     except ValueError:
         check("AC-364", "nguồn lạ bị từ chối (ValueError)", True)
 
-    # chưa đăng ký: chua_kiem «Not checked yet.», không spawn
+    # chưa đăng ký: chua_kiem «Not checked yet.», không spawn; Keycloak chưa có co của chủ: khong_dung (AC-410 F6)
     v = pa.view(WS_PROD)
-    check("AC-364", "chưa nguồn nào đăng ký: 4 dòng chua_kiem, Not checked yet.", [r["trang_thai"] for r in v["ds"]] == ["chua_kiem"] * 4
-          and all(r["ly_do"] == "Not checked yet." for r in v["ds"]) and v["tong"] == 4 and v["san_sang"] == 0, v)
+    check("AC-364", "chưa nguồn nào đăng ký: 3 nguồn đã cấu hình chua_kiem, Not checked yet.", [r["trang_thai"] for r in v["ds"][:3]] == ["chua_kiem"] * 3
+          and all(r["ly_do"] == "Not checked yet." for r in v["ds"][:3]) and v["tong"] == 3 and v["san_sang"] == 0, v)
+    check("AC-410", "F6: Keycloak chưa đăng ký co: khong_dung, ly_do theo nguồn", v["ds"][3]["trang_thai"] == "khong_dung" and v["ds"][3]["co"] is False
+          and v["ds"][3]["ly_do"] == "No Keycloak PROD settings in API.", v["ds"][3])
 
     quen_goi = []
     for n in pa.NGUON:
-        pa.register(n, fake(n), nen=n != "keycloak", quen=(lambda n=n: quen_goi.append(n)))
+        pa.register(n, fake(n), nen=n != "keycloak", quen=(lambda n=n: quen_goi.append(n)), co=(lambda ws: kc_co[0]) if n == "keycloak" else None)
     reset()
 
     # 1. bốn phép kiểm giả: Jenkins 401, Argo 200, sts rc≠0, Keycloak thiếu cấu hình
@@ -122,32 +138,39 @@ try:
     check("AC-364", "ca 1: Keycloak thieu, ma chua_dat", by["keycloak"]["trang_thai"] == "thieu" and by["keycloak"]["ma"] == "chua_dat", by["keycloak"])
     check("AC-364", "ca 1: sua = setup:prod:<nguon>, luc là epoch", all(r["sua"] == "setup:prod:" + r["nguon"] and abs(r["luc"] - time.time()) < 5 for r in v["ds"]), v)
     # 10. chỉ khoá C-PROD-1
-    check("AC-364", "ca 10: fn trả thêm khoá token: view() lọc đi, chỉ khoá C-PROD-1", all(set(r) == set(pa.KHOA) for r in v["ds"]) and "eyJ" not in json.dumps(v), v)
+    check("AC-364", "ca 10: fn trả thêm khoá token: view() lọc đi, chỉ khoá C-PROD-1 (cộng co của AC-410)", all(set(r) - {"co"} == set(pa.KHOA) and r["co"] is True for r in v["ds"])
+          and "eyJ" not in json.dumps(v), v)
 
-    # 2. workspace không có PROD: không gọi phép kiểm nào
+    # 2. (AC-410) chưa cấu hình nguồn nào (không URL, không profile, Keycloak chưa có): không gọi phép kiểm nào
     reset()
+    url("", "")
+    kc_co[0] = False
     v = pa.view(WS_KHONG, fresh=True)
     time.sleep(0.2)
-    check("AC-364", "ca 2: workspace không PROD: 4 dòng khong_dung, tong 0, dau None", [r["trang_thai"] for r in v["ds"]] == ["khong_dung"] * 4 and v["tong"] == 0 and v["dau"] is None, v)
+    check("AC-364", "ca 2: chưa cấu hình nguồn nào: 4 dòng khong_dung, tong 0, dau None", [r["trang_thai"] for r in v["ds"]] == ["khong_dung"] * 4 and v["tong"] == 0 and v["dau"] is None, v)
     check("AC-364", "ca 2: không phép kiểm nào được gọi (cả fresh)", sum(calls.values()) == 0, calls)
     r = pa.one(WS_KHONG, "jenkins", fresh=True, wait=True)
-    check("AC-364", "ca 2: one(fresh, wait) ở workspace không PROD cũng không gọi", r["trang_thai"] == "khong_dung" and sum(calls.values()) == 0, (r, calls))
+    check("AC-364", "ca 2: one(fresh, wait) ở nguồn chưa cấu hình cũng không gọi", r["trang_thai"] == "khong_dung" and sum(calls.values()) == 0, (r, calls))
 
-    # 2b. PROD chỉ đến từ profile AWS đã gán (aws-env)
+    # 2b. chỉ profile AWS PROD đã gán (aws-env): chỉ AWS áp dụng
     v = settle(WS_AWS)
-    check("AC-364", "ca 2b: workspace có profile AWS cho PROD: cả 4 nguồn áp dụng", v["tong"] == 4, v)
+    by = {r["nguon"]: r for r in v["ds"]}
+    check("AC-410", "ca 2b: chỉ có profile AWS PROD: chỉ dòng aws áp dụng, ba nguồn kia khong_dung kèm ly_do theo nguồn", v["tong"] == 1 and by["aws"]["trang_thai"] != "khong_dung"
+          and [by[n]["ly_do"] for n in ("jenkins", "argo", "keycloak")] == [pa.KHONG_DUNG[n] for n in ("jenkins", "argo", "keycloak")], v)
 
-    # 3. chỉ PREPROD: theo PREPROD uses
+    # 3. (AC-410) PREPROD uses PROD không còn làm Jenkins/Argo áp dụng; URL mới làm
     reset()
-    v = settle(WS_PP)
-    check("AC-364", "ca 3: PREPROD trên cụm NON-PROD: 4 dòng khong_dung, không gọi", v["tong"] == 0 and sum(calls.values()) == 0, (v, calls))
     os.environ["JIG_PREPROD_USES"] = "prod"
-    check("AC-364", "ca 3: tiền đề PREPROD uses PROD", to_chuc.preprod_uses() == "prod")
+    check("AC-410", "ca 3: tiền đề PREPROD uses PROD", to_chuc.preprod_uses() == "prod")
+    v = settle(WS_PP)
+    check("AC-410", "ca 3: PREPROD uses PROD mà chưa có URL PROD: 4 dòng khong_dung, không gọi", v["tong"] == 0 and sum(calls.values()) == 0, (v, calls))
+    os.environ.pop("JIG_PREPROD_USES")
+    url()
     v = settle(WS_PP)
     by = {r["nguon"]: r["trang_thai"] for r in v["ds"]}
-    check("AC-364", "ca 3: PREPROD uses PROD: jenkins, argo kiểm; aws, keycloak khong_dung", calls["jenkins"] == 1 and calls["argo"] == 1 and calls["aws"] == 0 and calls["keycloak"] == 0
-          and by["aws"] == by["keycloak"] == "khong_dung" and v["tong"] == 2, (by, calls))
-    os.environ.pop("JIG_PREPROD_USES")
+    check("AC-410", "ca 3: có URL PROD, PREPROD trên NON-PROD: jenkins, argo vẫn kiểm; aws, keycloak khong_dung", calls["jenkins"] == 1 and calls["argo"] == 1 and calls["aws"] == 0
+          and calls["keycloak"] == 0 and by["aws"] == by["keycloak"] == "khong_dung" and v["tong"] == 2, (by, calls))
+    kc_co[0] = True
 
     # 4. hai GET liền nhau: sts chỉ chạy một lần
     reset()
@@ -269,6 +292,121 @@ try:
     check("AC-364", "peek(): sau forget là {nguon: None}, không gọi phép kiểm", p == {n: None for n in pa.NGUON} and sum(calls.values()) == n0, p)
     settle(WS_PROD)
     check("AC-364", "peek(argo) không nêu workspace: dòng mới nhất", (pa.peek("argo") or {}).get("danh_tinh") == "lan")
+    # ── AC-410 (FR-242, D-80): «đã cấu hình» theo nguồn ──
+    import socket
+    import subprocess
+    import urllib.request
+    reset()
+    settle(WS_PROD)
+    goi_cam: list = []
+
+    def cam(ten):
+        def f(*a, **k):
+            goi_cam.append(ten)
+            raise RuntimeError("cấm: " + ten)
+        return f
+    giu = (subprocess.run, subprocess.Popen, socket.socket, urllib.request.urlopen, pa.owner.spawn)
+    subprocess.run, subprocess.Popen, socket.socket, urllib.request.urlopen, pa.owner.spawn = (cam("subprocess.run"), cam("subprocess.Popen"), cam("socket"),
+                                                                                             cam("urlopen"), cam("owner.spawn"))
+    try:
+        ds = {w: pa.cau_hinh_ds(w) for w in (WS_KHONG, WS_PP, WS_PROD, WS_AWS, "")}
+    except Exception as e:  # noqa: BLE001 — lời gọi bị cấm ném ra: ca này đỏ, các ca sau vẫn chạy
+        ds = {WS_PROD: repr(e), WS_KHONG: None}
+    finally:
+        subprocess.run, subprocess.Popen, socket.socket, urllib.request.urlopen, pa.owner.spawn = giu
+    check("AC-410", "F1: cau_hinh_ds không gọi tiến trình con, socket, urlopen, owner.spawn", goi_cam == [], goi_cam)
+    check("AC-410", "F1: cau_hinh_ds đúng theo URL/profile/co (không bị nuốt thành False)", ds[WS_PROD] == {"jenkins": True, "argo": True, "aws": True, "keycloak": True}
+          and ds[WS_KHONG] == {"jenkins": True, "argo": True, "aws": False, "keycloak": True}, ds)
+
+    url()
+    a = pa.cau_hinh(WS_KHONG, "jenkins")
+    url("", AR_URL)
+    b = pa.cau_hinh(WS_KHONG, "jenkins")
+    r = pa.one(WS_KHONG, "jenkins")
+    check("AC-410", "F2: xoá URL Jenkins PROD thì co False ngay (không đệm), dòng khong_dung kèm ly_do Jenkins", a is True and b is False and r["trang_thai"] == "khong_dung"
+          and r["co"] is False and r["ly_do"] == "No Jenkins PROD address. Add it in Setup › General.", (a, b, r))
+    dev = T / "goc/devops.env"
+    dev.write_text("JENKINS_PROD_URL=https://jk-devops.example.com\n")
+    c = pa.cau_hinh(WS_KHONG, "jenkins")
+    dev.unlink()
+    check("AC-410", "F2b: URL chỉ có trong devops.env (Q1-P7) cũng tính là đã cấu hình", c is True and pa.cau_hinh(WS_KHONG, "jenkins") is False, c)
+    url()
+
+    # F3: Project khai PROD không còn làm nguồn áp dụng; URL thì có
+    reset()
+    url(JK_URL, "")
+    r = pa.one(WS_PROD, "argo", fresh=True, wait=True)
+    check("AC-410", "F3: Project có PROD (envs), không URL Argo PROD: argo khong_dung, không gọi phép kiểm", r["trang_thai"] == "khong_dung" and calls["argo"] == 0, (r, calls))
+    url()
+    r0 = pa.view(WS_KHONG)["ds"][1]
+    r = pa.one(WS_KHONG, "argo", wait=True)
+    check("AC-410", "F3: Project không PROD, có URL Argo PROD: argo kiểm (dang_kiem rồi kết quả phép kiểm)", r0["trang_thai"] == "dang_kiem" and r["trang_thai"] == "san_sang"
+          and calls["argo"] == 1, (r0, r, calls))
+
+    # F4: co của AWS (chủ nguồn: profile hay tệp env PROD đã lưu)
+    reset()
+    pa.register("aws", fake("aws"), co=lambda ws: True)
+    r = pa.one(WS_KHONG, "aws", wait=True)
+    check("AC-410", "F4: aws có co True (chỉ tệp env PROD), không profile: dòng aws khác khong_dung, fn aws được gọi", r["trang_thai"] != "khong_dung" and r["co"] is True
+          and calls["aws"] == 1, (r, calls))
+
+    def hong(ws):
+        raise OSError("/Users/lan/khong-doc-duoc")
+    pa.register("aws", fake("aws"), co=hong)
+    pa.forget("aws")
+    r = pa.one(WS_PROD, "aws", wait=True)
+    check("AC-410", "F4: co ném lỗi thì False: khong_dung, không lộ thông điệp", r["trang_thai"] == "khong_dung" and r["co"] is False and "Users" not in json.dumps(r), r)
+    pa.register("aws", fake("aws"), quen=lambda: quen_goi.append("aws"))
+    pa.forget("aws")
+
+    # F5: cau_hinh_ds không chạm bộ đệm, không gọi phép kiểm
+    reset()
+    snap = (dict(pa._cache), dict(pa._dang), dict(pa._gen))
+    n0 = dict(calls)
+    for w in (WS_KHONG, WS_PROD, WS_AWS):
+        pa.cau_hinh_ds(w)
+    time.sleep(0.1)
+    check("AC-410", "F5: cau_hinh_ds không đổi _cache/_dang/_gen, không gọi fn", (dict(pa._cache), dict(pa._dang), dict(pa._gen)) == snap and calls == n0,
+          (pa._cache, pa._dang, calls))
+
+    # F6: Keycloak theo co của chủ (API)
+    reset()
+    kc = pa._dang_ky.pop("keycloak")
+    r1 = pa.one(WS_PROD, "keycloak")
+    pa.register("keycloak", fake("keycloak"), nen=False, co=lambda ws: True)
+    r2 = pa.view(WS_PROD)["ds"][3]
+    pa._dang_ky["keycloak"] = kc
+    check("AC-410", "F6: keycloak không đăng ký co: khong_dung; đăng ký co=True: chua_kiem (nen=False), không gọi", r1["trang_thai"] == "khong_dung" and r1["co"] is False
+          and r2["trang_thai"] == "chua_kiem" and r2["co"] is True and calls["keycloak"] == 0, (r1, r2, calls))
+
+    # F7: co có ở mọi dòng view/one và view()["co"], không vào bộ đệm
+    reset()
+    url(JK_URL, "")
+    v = settle(WS_KHONG)
+    o = pa.one(WS_KHONG, "jenkins", fresh=True, wait=True)
+    check("AC-410", "F7: mọi dòng view có co (bool), view()['co'] đủ 4 nguồn khớp dòng", all(isinstance(r.get("co"), bool) for r in v["ds"])
+          and list(v["co"]) == list(pa.NGUON) and all(v["co"][r["nguon"]] == r["co"] for r in v["ds"]) and v["co"]["argo"] is False and v["co"]["jenkins"] is True, v)
+    check("AC-410", "F7: co False ⇔ khong_dung", all((r["co"] is False) == (r["trang_thai"] == "khong_dung") for r in v["ds"]), v)
+    check("AC-410", "F7: one(wait) có co; co không vào _cache; peek không có co", o.get("co") is True and pa._cache
+          and all("co" not in r for r in pa._cache.values()) and "co" not in (pa.peek("jenkins", WS_KHONG) or {"co": 1}), (o, pa._cache))
+    url()
+
+    # F8: đăng ký lại không co thì co về mặc định
+    pa.register("jenkins", fake("jenkins"), co=lambda ws: False)
+    a = pa.cau_hinh(WS_PROD, "jenkins")
+    pa.register("jenkins", fake("jenkins"), quen=lambda: quen_goi.append("jenkins"))
+    b = pa.cau_hinh(WS_PROD, "jenkins")
+    check("AC-410", "F8: register lại không truyền co: co về mặc định (URL)", a is False and b is True, (a, b))
+
+    # F9: mặc định Jenkins/Argo cùng luật URL của to_chuc (chờ prod_configured của chủ nguồn: AC-412/413)
+    ok9 = []
+    for jk, ar in ((JK_URL, AR_URL), ("", ""), (JK_URL, ""), ("", AR_URL)):
+        url(jk, ar)
+        for w in (WS_KHONG, WS_PROD, ""):
+            ok9 += [pa.cau_hinh(w, n) == bool(to_chuc.cluster_url(n, "prod")) for n in ("jenkins", "argo")]
+    url()
+    check("AC-410", "F9: cau_hinh(ws, jenkins|argo) == bool(to_chuc.cluster_url(.., 'prod')) ở mọi trạng thái URL, mọi ws", all(ok9) and len(ok9) == 24, ok9)
+    check("AC-410", "dung giữ tên cũ = cau_hinh", pa.dung is pa.cau_hinh)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print(("✓" if not bad else "✗") + f" prod_access: {bad} sai")

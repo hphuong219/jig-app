@@ -163,9 +163,32 @@ try:
     r, n_con, n_goi, _ = ready("200")
     check("AC-379", "Project chỉ có SIT/PT/UAT và PREPROD không dùng cụm prod: khong_dung, 0 tiến trình con, 0 lời gọi Argo",
           r["trang_thai"] == "khong_dung" and n_con == 0 and n_goi == 0, [r, n_con, n_goi])
-    prod_access.forget("argo")
-    v = prod_access.one(WS, "argo")
-    check("AC-379", "prod_access: workspace không dùng cụm prod thì dòng argo khong_dung", v["trang_thai"] == "khong_dung", v)
+    # ── AC-421 (FR-246, D-80): prod_access áp dụng argo theo URL Argo PROD, không theo «Project khai PROD» ──
+    # prod_ready giả đếm lượt gọi (cum.prod_ready thật còn trả khong_dung theo Project tới AC-413); trả lại đăng ký thật ngay sau khối.
+    GIA = []
+
+    def ready_gia(ws):
+        GIA.append(ws)
+        return cum._ready_row("het_phien")
+
+    try:
+        prod_access.register("argo", ready_gia)
+        prod_access.forget("argo")
+        c0 = len(CON)
+        v = prod_access.one(WS, "argo", fresh=True, wait=True)
+        check("AC-421", "Project không khai PROD, có URL Argo PROD: dòng argo khác khong_dung, co True, prod_ready được gọi đúng 1 lần, 0 tiến trình con thật",
+              v["trang_thai"] != "khong_dung" and v.get("co") is True and len(GIA) == 1 and len(CON) == c0 and prod_access.cau_hinh(WS, "argo") is True, [v, GIA])
+        os.environ.pop("ARGO_PROD_URL")
+        prod_access.forget("argo")
+        GIA.clear()
+        c0 = len(CON)
+        v = prod_access.one(WS, "argo", fresh=True, wait=True)
+        check("AC-421", "không URL Argo PROD (biến, Setup, devops.env rỗng): dòng argo khong_dung, co False, prod_ready không được gọi, 0 tiến trình con",
+              v["trang_thai"] == "khong_dung" and v.get("co") is False and not GIA and len(CON) == c0 and prod_access.cau_hinh(WS, "argo") is False, [v, GIA])
+    finally:
+        os.environ["ARGO_PROD_URL"] = URL_P
+        prod_access.forget("argo")
+        prod_access.register("argo", cum.prod_ready)
 
     os.environ["JIG_PREPROD_USES"] = "prod"
     # ── thiếu địa chỉ ──
