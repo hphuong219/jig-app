@@ -4,7 +4,7 @@
 Job có thể sâu hơn 3 cấp `findjobs` của skill quét được, tên job (notification, conversation…) có thể trùng product line khác,
 nên repo của project trỏ đúng URL đã lưu, không quét rộng hơn. GitLab cũng vậy: `glproj` của skill tìm theo tên ngắn rồi trượt khi
 hai nhóm có repo cùng tên, nên repo của project luôn dùng đường đầy đủ đã lưu (FR-45). Không sửa skill: chỉ thay hai hàm trong tiến trình này.
-`tim-du-an` đi ngược lại: từ link GitLab dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
+`tim-du-an` đi ngược lại: từ link GitLab hoặc tên repo dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
 """
 import json
 import os
@@ -678,6 +678,21 @@ def repo_from_link(gl, path: str) -> list:
     return found
 
 
+def repo_by_name(gl, ten: str) -> list:
+    """Tên repo trần (FR-291) → các project có `path` trùng tên, không phân biệt hoa thường (tên ảnh Docker luôn thường), bỏ repo đã archive.
+    Search của GitLab khớp một phần nên đọc tối đa 3 trang 100 rồi lọc; không khớp theo `name` hay theo đuôi. Xếp theo đường đầy đủ."""
+    found: dict = {}
+    for page in range(1, 4):
+        lo = gl.get(f"projects?search={J.enc(ten)}&simple=true&archived=false&per_page=100&page={page}") or []
+        found.update({p["path_with_namespace"]: p for p in lo if str(p.get("path") or "").lower() == ten.lower()})
+        if len(lo) < 100:
+            break
+    return [found[k] for k in sorted(found)]
+
+
+UNG_VIEN_MAX = 10  # tên trùng nhiều project: trả tối đa bấy nhiêu ứng viên, cờ `con` khi còn nữa
+
+
 def job_tree(depth: int) -> str:
     return "jobs[name,url" + ("," + job_tree(depth - 1) if depth else "") + "]"
 
@@ -807,12 +822,28 @@ def find_project(link: str) -> None:
     """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng. Tiến độ ở các dòng JIG_TIEN (say), dòng cuối là kết quả.
     Xem chỗ quy ước trước (guess_pattern: vài thư mục mỗi env, song song); repo không có ở đó mới quét rộng."""
     base = J.cfg_url("GITLAB_URL").rstrip("/")
-    if not link.strip().startswith(base + "/"):
+    s = link.strip()
+    by_name = not s.startswith(base + "/") and bool(P.REPO_NAME.fullmatch(s)) and ".." not in s  # tên trần (FR-291): CLI tự kiểm, không tin cầu
+    if not by_name and not s.startswith(base + "/"):
         print(json.dumps({"loi": "link"}))
         return
-    path = re.sub(r"\.git$", "", urllib.parse.urlparse(link.strip()).path.strip("/").split("/-/")[0])
+    token = getattr(J, "token", None)
+    if by_name and token and not token("GITLAB_PAT"):  # không gọi need(): nó in hướng dẫn rồi thoát 2, dòng cuối không còn là JSON
+        print(json.dumps({"loi": "token"}))
+        return
+    path = "" if by_name else re.sub(r"\.git$", "", urllib.parse.urlparse(s).path.strip("/").split("/-/")[0])
     try:
-        items = repo_from_link(J.GitLab(), path)
+        gl = J.GitLab()
+        if by_name:
+            items = repo_by_name(gl, s)
+            if len(items) != 1:  # không đúng một project: trả ngay, không dò Jenkins
+                print(json.dumps({"loi": "khong-ten"} if not items else {
+                    "loi": "nhieu", "con": len(items) > UNG_VIEN_MAX,
+                    "ung_vien": [{"gitlab": p["path_with_namespace"], "link": p.get("web_url") or f"{base}/{p['path_with_namespace']}"} for p in items[:UNG_VIEN_MAX]]}))
+                return
+            path = items[0]["path_with_namespace"]
+        else:
+            items = repo_from_link(gl, path)
         group = path.rsplit("/", 1)[0] if len(items) == 1 and items[0]["path_with_namespace"] == path else path  # link repo thì lấy nhóm chứa repo
         name = {p["path"]: p["path_with_namespace"] for p in items}
         say(buoc="gitlab", repos=name)
