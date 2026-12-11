@@ -3,6 +3,7 @@
 man/argo/tests/argo_midnight.test.cjs
 man/argo/tests/argo_lo.test.cjs
 man/argo/tests/argo_cau_midnight.py
+man/argo/tests/argo_prod.py
 tests/argo_commit.py
 tests/argo_why.py
 tests/argo_log.py

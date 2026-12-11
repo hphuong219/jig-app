@@ -91,6 +91,51 @@ def run(params_of: list[str]) -> None:
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
 
 
+READY_LIMIT = 7  # giây: một GET userinfo; cầu cắt cứng tiến trình này ở 8 s (nguon/argo/cum.py)
+
+
+def _ready(trang_thai: str, ma: str | None = None, danh_tinh: str | None = None) -> dict:
+    return {"trang_thai": trang_thai, "ma": ma, "danh_tinh": danh_tinh}
+
+
+def ready_of(which: str = "prod") -> dict:
+    """AC-379 (FR-237, C-PROD-1): Argo của cụm này có nhận token đang giữ không. Không token: thieu/thieu_token; không tách được JWT: thieu/sai_dang;
+    exp đã qua: het_phien, KHÔNG gọi mạng. Còn hạn: một GET /api/v1/session/userinfo (Bearer, ≤ READY_LIMIT giây).
+    200 + loggedIn: san_sang, danh_tinh = username (rỗng thì email, sub); 200 + !loggedIn hay 401: het_phien; 403: tu_choi; HTTP khác: loi/<mã>;
+    quá giờ: loi/qua_gio; DNS, từ chối kết nối, VPN tắt: loi/khong_toi. Không bao giờ trả token; ly_do do cầu đặt."""
+    url = to_chuc.cluster_url("argo", which)
+    if not url:
+        return _ready("thieu", "chua_dat")
+    t = read_token(which)
+    if not t:
+        return _ready("thieu", "thieu_token")
+    try:
+        part = t.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        exp = float(claims["exp"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return _ready("thieu", "sai_dang")
+    if exp <= time.time():
+        return _ready("het_phien", "401")
+    ask = urllib.request.Request(url.rstrip("/") + "/api/v1/session/userinfo", headers={"Authorization": "Bearer " + t, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(ask, timeout=READY_LIMIT) as r:
+            d = json.loads(r.read(65536) or b"{}")
+    except urllib.error.HTTPError as e:
+        code = str(e.code)
+        return _ready("het_phien" if code == "401" else "tu_choi" if code == "403" else "loi", code)
+    except TimeoutError:
+        return _ready("loi", "qua_gio")
+    except urllib.error.URLError as e:
+        return _ready("loi", "qua_gio" if isinstance(e.reason, TimeoutError) else "khong_toi")
+    except (OSError, ValueError):
+        return _ready("loi", "khong_toi")
+    if not isinstance(d, dict) or not d.get("loggedIn"):
+        return _ready("het_phien", "401")
+    who = next((str(d[k]) for k in ("username", "email", "sub") if isinstance(d.get(k), str) and d[k].strip()), None)
+    return _ready("san_sang", None, who)
+
+
 TEXT_RAW = 4000  # câu của Argo chưa che: cầu che (cau/ssh/ask.py) rồi mới cắt cho trang, nên ở đây chỉ chặn chuỗi quá dài
 
 
@@ -725,6 +770,9 @@ def sync_app(env: str, app: str, rev: str) -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["san-sang"]:  # AC-379: trước export_env (không cần biến của skill, không đọc thêm Keychain); một dòng JSON, không token
+        print(json.dumps(ready_of(to_chuc.cluster(sys.argv[2]) if sys.argv[2:3] else "prod")))
+        sys.exit(0)
     to_chuc.export_env()  # Argo của Setup (FR-84): skill đọc ARGO_NONPROD_URL từ biến trước devops.env; cầu nhập tệp này thì không đổi biến của cầu
     if sys.argv[1:2] == ["chay"]:
         run(sys.argv[2:])

@@ -58,11 +58,13 @@ const REPOS = ['order', 'ledger', 'cart', 'web', 'auth', 'mail', 'report'];
 const SIT = REPOS.slice(0, 6).map((r, i) => app('SIT', r, i, i === 2 || i === 5 ? { health: 'Degraded' } : {})); // 2 dòng Degraded: cart, mail
 const PROD = REPOS.map((r, i) => app('PROD', r, i));
 const tok = (cum) => ({ cum, co: true, con_phut: 300, not_set: false });
+// AC-379: env cụm PROD mang C-PROD-1 của Argo PROD (prod_access); lô chạy khi san_sang
+const SRC_OK = { nguon: 'argo', trang_thai: 'san_sang', ma: null, ly_do: '', danh_tinh: 'lan@cfm', sua: 'setup:prod:argo', luc: 0 };
 const bang = {
   SIT: { env: 'SIT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: tok('nonprod'), luc: '10:42', apps: SIT, trung: {}, khong: [] },
   PT: { env: 'PT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: tok('nonprod'), luc: '10:43', apps: [], trung: {}, khong: [] },
-  PREPROD: { env: 'PREPROD', cum: 'prod', url: 'https://argo-prod.gia', not_set: false, token: tok('prod'), luc: '10:44', apps: REPOS.map((r, i) => app('PREPROD', r, i)), trung: {}, khong: [] }, // «PREPROD uses PROD»: cụm PROD
-  PROD: { env: 'PROD', cum: 'prod', url: 'https://argo-prod.gia', not_set: false, token: tok('prod'), luc: '10:44', apps: PROD, trung: {}, khong: [] },
+  PREPROD: { env: 'PREPROD', cum: 'prod', url: 'https://argo-prod.gia', not_set: false, token: tok('prod'), src: SRC_OK, luc: '10:44', apps: REPOS.map((r, i) => app('PREPROD', r, i)), trung: {}, khong: [] }, // «PREPROD uses PROD»: cụm PROD
+  PROD: { env: 'PROD', cum: 'prod', url: 'https://argo-prod.gia', not_set: false, token: tok('prod'), src: SRC_OK, luc: '10:44', apps: PROD, trung: {}, khong: [] },
 };
 const goi = []; // [phương thức, đường, thân, header X-Jig-Project]
 const treo = {}; // đường -> true: yêu cầu POST của đường đó chờ tới khi test thả (tha(đường))

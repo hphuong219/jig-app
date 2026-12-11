@@ -341,6 +341,11 @@ try:
     jk_goc = prod_access._dang_ky.get("jenkins")
     prod_access.register("jenkins", jk)
     prod_access.forget("jenkins")
+    # Cách ly argo như jenkins: nguon/argo/cum đăng ký phép kiểm thật (AC-379), phép thật tự báo khong_dung theo cụm. Thay bằng phép giả
+    # không kiểm ở nền (nen=False) để dòng argo giữ chua_kiem khi chưa ai bấm kiểm; cuối khối trả đăng ký gốc lại.
+    argo_goc = prod_access._dang_ky.get("argo")
+    prod_access.register("argo", lambda ws: {"trang_thai": "san_sang", "danh_tinh": "gia"}, nen=False)
+    prod_access.forget("argo")
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
     got = _H.out
@@ -407,6 +412,11 @@ try:
     else:
         prod_access._dang_ky.pop("jenkins", None)
     prod_access.forget("jenkins")
+    if argo_goc:
+        prod_access._dang_ky["argo"] = argo_goc
+    else:
+        prod_access._dang_ky.pop("argo", None)
+    prod_access.forget("argo")
 
     # ── AC-396 (FR-228): «Session ends HH:MM» của AWS chỉ khi biết hạn phiên; cache có refreshToken thì CLI tự làm mới → không hiện giờ ──
     import cai_dat

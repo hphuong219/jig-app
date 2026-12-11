@@ -3365,3 +3365,16 @@ scope = ["cau/codes.py", "man/setup/trang/setup.js", "man/setup/tests/setup_midn
 receipt_cmd = "python3 tools/bien_lai.py AC-463 man/setup/tests/setup_midnight.test.cjs tests/cai_dat.py"
 falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi hai ô đều là \"1\" và có mã cũ; mã \"\" hoặc 201 ký tự lưu được (Setup hay dat-ma); đặt \"12\" xong mà check_code(\"12\") không qua; trang còn chữ «10 or more» hay «more characters»"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-379"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "C-PROD-1 Argo PROD: prod_ready() ở nguon/argo/cum.py đọc ARGO_PROD_TOKEN, đăng ký vào prod_access; nút ghi Argo PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369)"
+scope = ["nguon/argo/cum.py", "argo_token.py", "man/argo/**", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/proto/mien_tru.json", "man/setup/tests/setup_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "man/argo/tests/argo_lo.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-379 man/argo/tests/argo_prod.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Argo giả: thiếu token, JWT hết hạn, 401, 403, treo — ca nào có nút ghi bật thì sai; JWT hết hạn mà trạng thái khác het_phien thì sai; Project không có env cụm prod mà prod_ready gọi Argo thì sai"
+needs = ["machine"]
+after = ["AC-381", "AC-364", "AC-369"]

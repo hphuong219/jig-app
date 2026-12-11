@@ -511,3 +511,89 @@ test('FR-192 (L2) workspace nhiều Project: mỗi Project một lời gọi kè
   JIG.closePop();
   globalThis.gopDs = undefined;
 });
+
+// AC-379 (FR-237, C-PROD-1): env cụm PROD đọc dòng Argo PROD của prod_access ở src của /argo/bang. Chưa san_sang (thiếu token, JWT hết hạn, 401, 403, treo,
+// đang kiểm, không có src) thì mọi nút ghi tắt kèm lý do (hàng, menu ⋯, Why?, thanh chọn), gỡ disabled bằng tay cũng không POST; callout kèm Open Setup; đọc thì vẫn được.
+test('AC-379 Argo PROD chưa sẵn sàng: nút ghi tắt kèm lý do, callout Open Setup tới setup:prod:argo, không POST ghi; san_sang thì bật; dang_kiem đọc lại src', async () => {
+  const goc = bang.PROD;
+  const apps = SIT.map((a) => ({ ...a, ten: a.ten.replace(/^sit-/, 'prod-'), ns: 'pay-prod' }));
+  const row = (ly) => ({ nguon: 'argo', trang_thai: ly[0], ma: ly[1], ly_do: ly[2], danh_tinh: null, sua: 'setup:prod:argo', luc: 0 });
+  const CA = [
+    ['thieu', 'thieu_token', 'No Argo PROD token. Sign in to Argo PROD in Setup.'],
+    ['het_phien', '401', 'Your Argo PROD sign-in has ended. Sign in to Argo PROD in Setup.'], // JWT hết hạn và 401 cùng het_phien (cầu)
+    ['tu_choi', '403', 'Argo PROD refused this token.'],
+    ['loi', 'qua_gio', 'Cannot reach Argo PROD. Check your VPN or network.'], // treo
+  ];
+  const datBang = (src) => { bang.PROD = { env: 'PROD', cum: 'prod', url: 'https://argo-prod.gia', not_set: false, token: { cum: 'prod', co: true, con_phut: 30, not_set: false }, luc: '10:44', apps, trung: {}, khong: [], ...(src === undefined ? {} : { src }) }; };
+  const R = '[data-app="|prod-pay-order-svc"]';
+  const ghiPost = () => goi.filter(([m, p]) => m === 'POST' && /^\/argo\/(sync|xoa)/.test(p));
+  const kiemTat = async (ly, nhan) => {
+    // hàng: Sync, Reload secrets, Restart pods, Delete pod (chi tiết dòng) tắt, mang data-pg-tat và lý do; Logs, Links, More vẫn bật
+    for (const k of ['sync', 'secret', 'restart']) {
+      const b = $(`${R} [data-a=${k}]`); assert.equal(b.disabled, true, `${nhan}: hàng ${k}`); assert.ok(b.hasAttribute('data-pg-tat'), `${nhan}: ${k} data-pg-tat`);
+      assert.equal(b.getAttribute('aria-describedby'), 'pg-argo'); assert.equal(b.dataset.tip, ly);
+    }
+    for (const k of ['logs', 'links', 'more']) assert.equal($(`${R} [data-a=${k}]`).disabled, false, `${nhan}: ${k} là đọc`);
+    // callout: lý do và Open Setup tới dòng Argo của hộp PROD access
+    const pg = $('[data-pg]'); assert.equal(pg.hidden, false, nhan); assert.ok(txt(pg).includes(ly === 'Checking access…' ? 'Checking access to Argo CD PROD…' : ly), `${nhan}: callout có lý do`);
+    if (nhan !== 'dang_kiem' && nhan !== 'không src') { const f = pg.querySelector('[data-pg-fix]'); assert.equal(f.getAttribute('data-pg-fix'), 'setup:prod:argo'); assert.equal(txt(f), 'Open Setup'); }
+    // menu ⋯: Sync…, Reload secrets…, Restart pods… tắt; Hard refresh, Why?, Ask Claude, Pod logs, Open in Argo bật
+    bam($(`${R} [data-a=more]`)); await ngat(2);
+    const p = doc.querySelector('.ag-pop');
+    assert.deepEqual(p.querySelectorAll('button').map((b) => [b.dataset.act, b.disabled]),
+      [['sync', true], ['hard', false], ['why', false], ['ask', false], ['secret', true], ['restart', true], ['logs', false], ['argo', false]], nhan);
+    phim('Escape'); doc.querySelectorAll('.ag-pop').forEach((x) => x.remove()); await ngat(2);
+    // thanh chọn: Sync, Restart pods, Reload secrets tắt kèm lý do; Hard refresh bật
+    bam($(`${R} [data-pick]`)); await ngat(2);
+    const lo = (k) => $(`[data-selbar] [data-lo=${k}]`);
+    for (const k of ['sync', 'rs', 'nap']) { assert.equal(lo(k).disabled, true, `${nhan}: lô ${k}`); assert.equal(lo(k).parentNode.dataset.tip, ly); }
+    assert.equal(lo('hard').disabled, false, `${nhan}: Hard refresh lô là đọc`);
+    bam($('[data-selbar] [data-a=unpick]')); await ngat(2);
+    // Why?: đọc được; Sync…, Delete pod…, Delete Secret…, Restart one by one tắt kèm lý do
+    bam($(`${R} .ag-why`)); await ngat(12);
+    const d = await cho('.drawer');
+    for (const w of ['sync', 'secret', 'restart1', 'delpod']) { const b = d.querySelector(`[data-w=${w}]`); assert.ok(b, `${nhan}: Why có ${w}`); assert.equal(b.disabled, true, `${nhan}: Why ${w}`); }
+    assert.equal(d.querySelector('[data-w=restart1]').dataset.tip, ly);
+    bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+    // gỡ disabled bằng tay rồi bấm (và phím tắt đi qua cùng hàm): không mở kế hoạch nào, toast lý do
+    goi.length = 0;
+    for (const k of ['sync', 'restart', 'secret']) { const b = $(`${R} [data-a=${k}]`); b.removeAttribute('disabled'); b.disabled = false; b.click(); await ngat(4); }
+    assert.deepEqual(ghiPost(), [], `${nhan}: không POST ghi`);
+    assert.equal(doc.querySelector('.backdrop [data-gate]'), null, `${nhan}: không hộp gõ env`);
+  };
+  try {
+    for (const c of CA) {
+      datBang(row(c)); await moiEnv('PROD'); await ngat(10);
+      await kiemTat(c[2], c[0]);
+    }
+    // Open Setup của callout: tới dòng Argo của hộp PROD access
+    datBang(row(CA[0])); await moiEnv('SIT'); await moiEnv('PROD'); await ngat(10);
+    window.location.hash = '#argo';
+    const fix = $('[data-pg] [data-pg-fix]'); fix.click(); // DOM giả không nổi bọt tới document: chuyển sự kiện cho bộ nghe chung của AC-369 như trình duyệt
+    if (window.location.hash === '#argo') { const ev = Object.assign(suKien('click'), { target: fix }); (doc.nghe.click || []).forEach((f) => f(ev)); }
+    assert.equal(window.location.hash, '#setup/prod-argo');
+    // không có src (cầu cũ) hay dang_kiem: «Checking access…», nút ghi tắt; dang_kiem đọc lại src sau 1,5 s, thành san_sang thì nút bật, callout ẩn
+    datBang(undefined); await moiEnv('SIT'); await moiEnv('PROD'); await ngat(10);
+    await kiemTat('Checking access…', 'không src');
+    datBang({ nguon: 'argo', trang_thai: 'dang_kiem', ma: null, ly_do: 'Checking access…', danh_tinh: null, sua: 'setup:prod:argo', luc: 0 });
+    await moiEnv('SIT'); await moiEnv('PROD'); await ngat(10);
+    await kiemTat('Checking access…', 'dang_kiem');
+    assert.match(txt($('[data-pg]')), /Checking access to Argo CD PROD…/);
+    bang.PROD = { ...bang.PROD, src: { nguon: 'argo', trang_thai: 'san_sang', ma: null, ly_do: '', danh_tinh: 'lan@cfm', sua: 'setup:prod:argo', luc: 0 } };
+    const truoc = goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.env === 'PROD').length;
+    for (let i = 0; i < 40 && $(`${R} [data-a=sync]`).hasAttribute('data-pg-tat'); i++) await new Promise((r) => setTimeout(r, 100)); // nút vừa bị gỡ disabled bằng tay ở trên
+    assert.ok(goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.env === 'PROD').length > truoc, 'đọc lại src');
+    assert.equal($(`${R} [data-a=sync]`).disabled, false); assert.equal($('[data-pg]').hidden, true);
+    // san_sang: nút ghi bật, không data-pg-tat; Sync mở kế hoạch thật
+    datBang({ nguon: 'argo', trang_thai: 'san_sang', ma: null, ly_do: '', danh_tinh: 'lan@cfm', sua: 'setup:prod:argo', luc: 0 }); await moiEnv('SIT'); await moiEnv('PROD'); await ngat(10);
+    for (const k of ['sync', 'secret', 'restart']) { const b = $(`${R} [data-a=${k}]`); assert.equal(b.disabled, false, `san_sang: ${k}`); assert.equal(b.hasAttribute('data-pg-tat'), false); }
+    goi.length = 0; bam($(`${R} [data-a=sync]`)); await ngat(6);
+    assert.deepEqual(ghiPost().map(([m, p]) => p), ['/argo/sync/mo'], 'san_sang: mở kế hoạch Sync');
+    const bd = await cho('.backdrop'); if (bd) { const hb = bd.querySelector('[data-i="0"]') || bd.querySelector('.btn'); if (hb) hb.click(); phim('Escape'); await ngat(4); }
+    // env cụm nonprod: không đọc src, không callout
+    await moiEnv('PT'); assert.equal($('[data-pg]').hidden, true);
+  } finally {
+    bang.PROD = goc; doc.querySelectorAll('.backdrop').forEach((x) => x.remove());
+    await moiEnv('SIT');
+  }
+});

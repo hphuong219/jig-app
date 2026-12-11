@@ -38,8 +38,17 @@ const noReload = (a) => (!a.pods.length || a.cay_loi || a.es ? '' : a.secret ? `
 // Đang chạy việc (JOBS chưa xong) loại khỏi mọi nút; Reload: app nhiều Secret do ExternalSecret sinh để Why? chọn từng Secret.
 const MULTI_ES = 'multiple ExternalSecret Secrets, use Why? on this app';
 const SEL_KIND = [['sync', 'Sync'], ['rs', 'Restart pods'], ['nap', 'Reload secrets'], ['hard', 'Hard refresh']];
+// AC-379 (FR-237, C-PROD-1): env đi cụm PROD (PROD, PREPROD uses PROD) thì mọi ghi (Sync, Restart, Reload, Delete pod, Delete Secret, Restart one by one)
+// theo dòng Argo PROD của cau/prod_access mà /argo/bang trả ở src; chưa san_sang thì tắt kèm lý do (JIG.prodGate). Hard refresh, Why?, logs, Ask Claude là đọc.
+const PG = { on: false, src: null }; // on: env đang xem đi cụm prod
+const PG_DK = { nguon: 'argo', trang_thai: 'dang_kiem' };
+const pgGate = () => (PG.on ? JIG.prodGate(PG.src || PG_DK, undefined, 'write') : { on: true, why: '' });
+const writeOff = () => { const g = pgGate(); return g.on ? '' : g.why; };
+// Thuộc tính của nút ghi khi Argo PROD chưa sẵn sàng: tắt, bộ chặn click của AC-369 (data-pg-tat), lý do ở callout pg-argo và ở tooltip
+const pgOff = () => { const w = writeOff(); return w ? ` disabled aria-disabled="true" data-pg-tat aria-describedby="pg-argo" data-tip="${esc(w)}"` : ''; };
 function eligible(kind, a, job) {
   if (job && !job.done) return BUSY;
+  if (kind !== 'hard' && writeOff()) return writeOff();
   if (kind === 'sync') return a.sync === 'Synced' ? 'Already Synced.' : '';
   if (kind === 'rs') return a.pods.length ? '' : NOPOD;
   if (kind === 'nap') return a.so_secret > 1 ? MULTI_ES : !a.pods.length ? NOPOD : noReload(a);
@@ -149,6 +158,7 @@ JIG.screen('argo', {
           <div class="grow"></div>
           <span class="faint ag-count" data-count></span>
         </div>
+        <div class="ag-pg" data-pg hidden></div>
         <div class="callout ag-note" data-note hidden></div>
         <div class="selbar ag-selbar" data-selbar hidden></div>
         <div class="card ag-card" data-card><div class="row head ag-row" data-head></div><div class="list" data-list></div></div>
@@ -298,9 +308,9 @@ JIG.screen('argo', {
             <div class="ag-pods ${r < n ? 'short' : ''}" data-tip="${a.cay_loi ? esc(why_({ loi: a.cay_loi })) : `${r} of ${n} pods Ready`}"><span class="mono">${a.cay_loi ? '?' : `${r}/${n}`}</span><span class="ag-pip">${a.pods.map((p) => `<i class="${p.ready ? 'on' : BAD_POD.test(p.tt) ? 'bad' : 'wait'}"></i>`).join('')}</span></div>
             <div class="faint ag-ago" data-tip="${a.ai ? `by ${esc(a.ai)}` : 'Argo did not record who synced'}">${ago == null ? '—' : JIG.ago(ago)}</div>
             <div class="ag-acts">
-              ${a.sync !== 'Synced' && !syncing ? `<button class="btn sm ag-sync" data-a="sync" ${busy ? 'disabled' : ''}>${icon('refresh')}Sync</button>` : ''}
-              <button class="btn ghost icon sm" data-a="secret" data-tip="${busy || nopod ? 'Reload secrets' : esc(noReload(a) || 'Reload secrets')}" aria-label="Reload secrets" ${busy || nopod || noReload(a) ? 'disabled' : ''}>${icon('key')}</button>
-              <button class="btn ghost icon sm" data-a="restart" data-tip="Restart pods (delete ReplicaSet)" aria-label="Restart pods" ${busy || nopod ? 'disabled' : ''}>${icon('replay')}</button>
+              ${a.sync !== 'Synced' && !syncing ? `<button class="btn sm ag-sync" data-a="sync" ${pgOff() || (busy ? 'disabled' : '')}>${icon('refresh')}Sync</button>` : ''}
+              <button class="btn ghost icon sm" data-a="secret" ${pgOff() || `data-tip="${busy || nopod ? 'Reload secrets' : esc(noReload(a) || 'Reload secrets')}"`} aria-label="Reload secrets" ${busy || nopod || noReload(a) ? 'disabled' : ''}>${icon('key')}</button>
+              <button class="btn ghost icon sm" data-a="restart" ${pgOff() || 'data-tip="Restart pods (delete ReplicaSet)"'} aria-label="Restart pods" ${busy || nopod ? 'disabled' : ''}>${icon('replay')}</button>
               <button class="btn ghost icon sm" data-a="links" data-tip="Service links" aria-label="Service links">${icon('link')}</button>
               <button class="btn ghost icon sm" data-a="logs" data-tip="Pod logs" aria-label="Pod logs" ${nopod ? 'disabled' : ''}>${icon('log')}</button>
               <button class="btn ghost icon sm" data-a="more" aria-label="More actions" aria-haspopup="menu">${icon('more-fill')}</button>
@@ -329,7 +339,7 @@ JIG.screen('argo', {
             <span class="${p.tt === 'Running' ? 'muted' : BAD_POD.test(p.tt) ? 'ag-bad' : 'ag-wait'}">${esc(p.tt)}</span>
             <span class="mono faint" data-tip="Restarts">${icon('replay')}${p.khoi_dong}</span>
             <span class="faint">${minsAgo(p.luc) == null ? '' : JIG.ago(minsAgo(p.luc)).replace(' ago', '')}</span>
-            <span class="ag-r"><button class="btn ghost sm" data-a="podlog" data-pod="${esc(p.ten)}">${icon('log')}Logs</button><button class="btn ghost sm" data-a="delpod" data-pod="${esc(p.ten)}" ${busy ? 'disabled' : ''}>${icon('trash')}Delete</button></span>
+            <span class="ag-r"><button class="btn ghost sm" data-a="podlog" data-pod="${esc(p.ten)}">${icon('log')}Logs</button><button class="btn ghost sm" data-a="delpod" data-pod="${esc(p.ten)}" ${pgOff() || (busy ? 'disabled' : '')}>${icon('trash')}Delete</button></span>
           </div>`).join('') : `<div class="empty">${icon('pod')}${a.cay_loi ? esc(why_({ loi: a.cay_loi })) : 'No pods for this app right now.'}</div>`;
       const ago = minsAgo(a.luc), rev = REV.get(revKey(a));
       return `<div class="ag-detail">
@@ -386,7 +396,7 @@ JIG.screen('argo', {
       if (t.co) { put('ok', 'Signed in'); c.dataset.tip = `Argo token for ${cl} · expires in ${tokenLeft(t.con_phut)}`; delete c.dataset.go; return; }
       put('err', 'Not signed in'); c.dataset.tip = `No Argo ${cl} token. Sign in to Argo in Setup › Connections.`; c.dataset.go = (t && t.cum) === 'prod' ? 'connections' : 'signin';
     }
-    $('[data-token]').addEventListener('click', () => { const g = $('[data-token]').dataset.go; if (g === 'signin') signIn(); else if (g) openSetup(g); });
+    $('[data-token]').addEventListener('click', () => { const g = $('[data-token]').dataset.go; if (g === 'signin') signIn(); else if (g === 'connections') JIG.openSetup('setup:prod:argo'); else if (g) openSetup(g); }); // AC-379: cụm PROD về dòng Argo của hộp PROD access
     function openSetup(tab) { try { (W.top || W).location.hash = '#setup/' + tab; } catch { JIG.toast(`Open Setup › ${tab === 'general' ? 'General' : 'Connections'}.`, 'info'); } }
     // Đăng nhập Argo nonprod như 1.22: app Mac mở tab Chrome (argoDangNhap), không có app thì cầu mở trình duyệt; đăng nhập xong thì đọc lại
     async function signIn() {
@@ -427,6 +437,7 @@ JIG.screen('argo', {
       const first = (good[0] || parts[0] || {}).k || {};
       const prod = E === 'PROD', pc = !prod && parts.some((x) => x.k && x.k.cum === 'prod'); // FR-237: PREPROD uses PROD: mọi ghi gõ «PROD»
       drawToken(first.token, first);
+      setPg(parts);
       const luc = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); // như prototype: giờ của máy lúc đọc xong (cầu đệm tối đa 20 giây)
       $('[data-read]').innerHTML = `${prod ? `<span class="badge err">${icon('shield')}PROD · every write needs the env name</span>` : pc ? `<span class="badge err">${icon('shield')}PROD cluster · every write needs PROD</span>` : ''}<span>Read ${esc(luc)}</span>`;
       // L2: env không đọc được ở vài Project, app trùng tên, repo không có app
@@ -441,6 +452,33 @@ JIG.screen('argo', {
       $('[data-none]').textContent = none.length ? `${none.length} ${none.length > 1 ? 'repos have' : 'repo has'} no app on ${E}: ${none.join(', ')}.` : '';
       drawHead(); drawSum(); draw();
       readLatestBuilds();
+    }
+
+    // AC-379: dòng C-PROD-1 của Argo PROD (src của /argo/bang) khi env đi cụm prod; callout [data-pg] kèm Open Setup; dang_kiem thì đọc lại src sau 1,5 s, tối đa 6 lần
+    let pgTurn = 0;
+    function setPg(parts, n = 0) {
+      const on = parts.some((x) => x.k && x.k.cum === 'prod');
+      PG.on = on; PG.src = on ? ((parts.find((x) => x.k && x.k.src) || {}).k || {}).src || null : null;
+      drawPg();
+      const my = ++pgTurn, E = JIG.env, p = (parts[0] || {}).p;
+      if (on && (!PG.src || PG.src.trang_thai === 'dang_kiem') && n < 6) {
+        setTimeout(async () => {
+          if (!el.isConnected || my !== pgTurn || E !== JIG.env) return;
+          const k = await get(p && p.ma, `/argo/bang?env=${q(E)}`);
+          if (!el.isConnected || my !== pgTurn || E !== JIG.env || !k || !k.src) return;
+          setPg([{ p, k }], n + 1); draw();
+        }, 1500);
+      }
+    }
+    function drawPg() {
+      const box = $('[data-pg]'), h = PG.on ? String(JIG.prodNote(PG.src || PG_DK)) : '';
+      box.innerHTML = h; box.hidden = !h;
+    }
+    // Đường ghi bị chặn ngay ở hàm (phím tắt, nút đã gỡ disabled bằng tay): toast lý do kèm Open Setup
+    function stopWrite() {
+      const g = pgGate(); if (g.on) return false;
+      JIG.toast(esc(g.why), g.tt === 'dang_kiem' ? 'info' : 'err', g.fix ? { action: { label: g.fixLabel || 'Open Setup', onClick: () => JIG.openSetup(g.fix) } } : undefined);
+      return true;
     }
 
     // ── M-A8: commit của service (GET /argo/commit theo lô 40 cặp repo=tag), revision manifest (GET /argo/ban), build Jenkins mới nhất (/bang) ──
@@ -582,6 +620,7 @@ JIG.screen('argo', {
 
     // Kế hoạch của cầu (POST /argo/xoa/mo): tên thật của Secret, ExternalSecret, khoá AWS, pod, ReplicaSet; can-i của token (1.22, FR-166)
     async function plan(a, viec, pod, secret) {
+      if (stopWrite()) return null;
       const k = await post(a.p && a.p.ma, '/argo/xoa/mo', { app: a.ten, viec, ...(pod ? { pod } : {}), ...(secret ? { secret } : {}) });
       if (k && k.loi === 'chon-secret' && Array.isArray(k.secrets) && k.secrets.length) {
         // 1.22: app có nhiều Secret do ExternalSecret sinh: chọn một
@@ -685,6 +724,7 @@ JIG.screen('argo', {
     }
     // FR-197: Sync. Mở hộp chỉ đọc (Argo so lại với Git), gõ tên env ở mọi env, theo dõi operation tới khi xong (tối đa 5 phút, 1.22)
     async function sync(a) {
+      if (stopWrite()) return;
       const k = await post(a.p && a.p.ma, '/argo/sync/mo', { app: a.ten });
       if (!k || k.loi) { if (signedOut(k)) endedToast(); else JIG.toast(esc(why_(k)), 'err'); return; }
       const warn = [];
@@ -784,7 +824,7 @@ JIG.screen('argo', {
       return `<li>${name} · ${podLabel(n)}${n === 1 ? ' <span class="badge err">1 pod: down until Ready</span>' : ''}</li>`;
     }
     async function batch(kind, xs, out = []) {
-      if (LO.dang) return null;
+      if (LO.dang || stopWrite()) return null; // AC-379: Argo PROD chưa sẵn sàng thì không mở kế hoạch nào
       LO.dang = true; // trước POST /mo đầu: đổi env bị chặn ngay cả lúc mở kế hoạch
       let ok = false;
       try {
@@ -935,13 +975,13 @@ JIG.screen('argo', {
     function more(a, btn) {
       const busy = rowBusy(a), np = !a.pods.length;
       popover(btn, `<div class="ag-menu" role="menu">
-            <button role="menuitem" data-act="sync" ${a.sync === 'Synced' || busy ? 'disabled' : ''}>${icon('refresh')}Sync…<span class="faint">${a.sync === 'Synced' ? 'Synced' : ''}</span></button>
+            <button role="menuitem" data-act="sync" ${pgOff()} ${a.sync === 'Synced' || busy ? 'disabled' : ''}>${icon('refresh')}Sync…<span class="faint">${a.sync === 'Synced' ? 'Synced' : ''}</span></button>
             <button role="menuitem" data-act="hard" ${busy ? 'disabled' : ''}>${icon('refresh')}Hard refresh<span class="faint">Git & cluster</span></button>
             <button role="menuitem" data-act="why">${icon('info')}Why?<span class="faint">health & events</span></button>
             <button role="menuitem" data-act="ask">${icon('sparkle')}Ask Claude</button>
             <hr>
-            <button role="menuitem" data-act="secret" ${busy || np || noReload(a) ? 'disabled' : ''}>${icon('key')}Reload secrets…</button>
-            <button role="menuitem" data-act="restart" ${busy || np ? 'disabled' : ''}>${icon('replay')}Restart pods…<span class="faint">ReplicaSet</span></button>
+            <button role="menuitem" data-act="secret" ${pgOff()} ${busy || np || noReload(a) ? 'disabled' : ''}>${icon('key')}Reload secrets…</button>
+            <button role="menuitem" data-act="restart" ${pgOff()} ${busy || np ? 'disabled' : ''}>${icon('replay')}Restart pods…<span class="faint">ReplicaSet</span></button>
             <button role="menuitem" data-act="logs" ${np ? 'disabled' : ''}>${icon('log')}Pod logs</button>
             <hr>
             <button role="menuitem" data-act="argo">${brand('argo', 15)}Open in Argo${icon('external', 'ag-ext')}</button>
@@ -978,7 +1018,7 @@ JIG.screen('argo', {
         const lastSync = op.pha ? `<dl class="ag-why-dl"><dt>Phase</dt><dd><span class="badge ${op.pha === 'Succeeded' ? 'ok' : op.pha === 'Running' ? 'run' : 'err'}">${esc(op.pha)}</span></dd>${op.bat_dau ? `<dt>Started</dt><dd>${esc(when(op.bat_dau))}</dd>` : ''}${op.xong ? `<dt>Finished</dt><dd>${esc(when(op.xong))}</dd>` : ''}<dt>Synced by</dt><dd>${esc(op.ai || 'not recorded by Argo')}</dd>${op.ban || k.ban ? `<dt>Revision</dt><dd><code>${esc(short(op.ban || k.ban))}</code></code>${k.tin && k.tin.chu ? ' · ' + esc(k.tin.chu) + (k.tin.ai ? ' — ' + esc(k.tin.ai) : '') : ''}</dd>` : ''}${op.chu ? `<dt>Message</dt><dd>${esc(op.chu)}</dd>` : ''}</dl>
             ${(op.hong || []).length ? `<div class="list card">${op.hong.map((y) => `<div class="row ag-res"><span class="badge err">${esc(y.kind)}</span><span class="mono">${esc(y.ten)}</span><span class="muted">${esc(y.chu)}</span></div>`).join('')}</div>` : ''}`
           : `<div class="empty">${icon('info')}Argo has no sync operation recorded for this app.</div>`;
-        const noWrite = k.quyen_xoa !== true ? (k.quyen_xoa_cau || 'Your Argo token cannot delete resources of this app.') : '';
+        const noWrite = writeOff() || (k.quyen_xoa !== true ? (k.quyen_xoa_cau || 'Your Argo token cannot delete resources of this app.') : ''); // AC-379: Argo PROD chưa sẵn sàng trước
         const noDel = noWrite || (!a.es ? 'This app has no Secret that ExternalSecret makes.' : '');
         // D-19, D-37: Delete pod ở Unhealthy resources (1.22), Restart pods one by one ở Actions; khoá khi token không xoá được, app đang chạy việc, không có pod
         const job = JOBS.get(keyOf(a)), busyW = job && !job.done ? BUSY : '';
@@ -1000,7 +1040,7 @@ JIG.screen('argo', {
           <div class="ag-why-acts">
             <button class="btn primary" data-w="ask">${icon('sparkle')}Ask Claude</button>
             ${crash ? `<button class="btn" data-w="log">${icon('log')}Logs of ${esc(crash.ten.slice(-5))}</button>` : ''}
-            ${sync === 'OutOfSync' ? `<button class="btn" data-w="sync">${icon('refresh')}Sync…</button>` : ''}
+            ${sync === 'OutOfSync' ? `<button class="btn" data-w="sync"${pgOff()}>${icon('refresh')}Sync…</button>` : ''}
             <span class="grow"></span><button class="btn ghost" data-w="argo">${icon('external')}Open in Argo</button>
           </div>
           <h4>Actions</h4><div class="list card"><div class="row ag-res ag-act"><span class="badge">Secret</span><span class="muted">Delete Secret only. ExternalSecret makes it again within seconds; running pods keep the old values until they restart.</span><button class="btn sm" data-w="secret" ${noDel ? `disabled data-tip="${esc(noDel)}"` : ''}>${icon('trash')}Delete Secret…</button></div>
