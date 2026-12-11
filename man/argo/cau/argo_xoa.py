@@ -61,6 +61,7 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
     if k.get("loi"):
         return refusal(str(k["loi"]))
     if k.get("co_xoa") is not True:
+        argo.can_i_put(env, app, "delete", k.get("co_xoa"))  # AC-380: can-i «no» vào đệm chung, màn tắt nút của app này
         return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
     info = {s["ten"]: s for s in w.get("secrets") or []}
     names, chosen = [argo.clean(x, 253) for x in k.get("secret") or []], None
@@ -147,6 +148,7 @@ def run(code: str, confirm_text: str, confirm_code: str) -> dict:
         if k.get("loi"):
             return refusal(str(k["loi"]))
         if k.get("co_xoa") is not True:
+            argo.can_i_put(p["env"], p["app"], "delete", k.get("co_xoa"))  # AC-380
             return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
         job_id = secrets.token_hex(8)
         steps = ([{"ten": f"Delete Secret {p['secret']}", "tt": "cho", "giay": None, "chu": ""}, {"ten": f"Secret {p['secret']} is back", "tt": "cho", "giay": None, "chu": ""}]
@@ -215,7 +217,10 @@ def work(job_id: str, p: dict, key: tuple) -> None:
     def delete(kind: str, name: str):
         def go(s):
             k = argo.child("xoa", env, app, kind, name, limit=90)
-            if k.get("loi") == "quyen":
+            if k.get("loi") == "quyen":  # AC-380: 403 lúc xoá (can-i «yes» chưa chắc với RBAC chi tiết): học delete=False 5 phút, trang tắt nút ngay
+                argo.can_i_put(p["env"], app, "delete", False, hoc=True)
+                with jobs_lock:
+                    j["thieu_quyen"] = True
                 raise Stop("dung", "Argo refused the delete: your token cannot delete this (HTTP 403).", True)
             if k.get("loi") == "doi":
                 raise Stop("dung", f"{kind} {name} is no longer in this app, so Jig did not delete it.")

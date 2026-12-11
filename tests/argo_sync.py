@@ -184,6 +184,10 @@ try:
         SUA["POST"] = (ma_http, than)
         k, r, post = lam()
         check(ten, r.get("loi") == can and "127.0.0.1" not in r["loi"], r)
+        if ma_http == 403:  # AC-380: 403 lúc sync được học 5 phút: mở hộp Sync lại bị cầu từ chối; bỏ điều đã học cho các ca sau
+            k2 = argo.sync_plan("sit-cfm-order-svc")
+            check("AC-380 sau 403: mở hộp Sync lại bị từ chối (kieu quyen), không cần đọc lại", k2.get("kieu") == "quyen" and "ma" not in k2, k2)
+            argo.can_i_forget()
     SUA["POST"] = (503, {"message": "upstream"})
     k, r, post = lam()
     check("Argo lỗi 5xx sau khi đã gửi: không rõ kết quả, kèm đường mở app", r.get("kieu") == "khong_ro" and "does not know if the sync started" in r["loi"] and r["url"].endswith("/applications/sit-cfm-order-svc"), r)

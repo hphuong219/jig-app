@@ -8,6 +8,9 @@ Argo PROD giả trên 127.0.0.1 (/api/v1/session/userinfo điều khiển đư�
 Không mạng ngoài 127.0.0.1, không Keychain thật: HOME, CAU_TO_CHUC_TEP, JIG_SECURITY_BIN trỏ vào thư mục tạm (xoá khi xong).
 Falsifier: thiếu token, JWT hết hạn, 401, 403, treo mà trạng thái là san_sang thì sai; JWT hết hạn mà khác het_phien, hay có lời gọi userinfo, thì sai;
 Project không có env cụm prod mà prod_ready chạy tiến trình con hay gọi Argo thì sai.
+AC-380 (C-PROD-2 theo app): GET /argo/quyen hỏi can-i sync, delete từng app của bảng cầu (argo_token.py quyen, tiến trình con thật, Argo giả).
+Falsifier: app sync được mà delete không lại ra delete true; can-i 500 ra true/false; hai lần trong 5 phút hỏi lại Argo; > 6 hay chỉ 1 lời gọi cùng lúc;
+403 lúc Sync mà lần sau vẫn sync true hay sync_plan vẫn mở; env nonprod hay app ngoài bảng có lời gọi can-i.
 """
 import base64
 import json
@@ -27,6 +30,12 @@ sys.path.insert(0, str(G))
 T = Path(tempfile.mkdtemp(prefix="jig-argo-prod-"))
 GOI = []  # (đường, header Authorization)
 MODE = {"m": "200", "ten": {"username": "lan@cfm", "loggedIn": True}}
+CAN: dict = {}  # AC-380: app -> {act: "yes"|"no"|"500"}
+CAN_GOI: list = []  # (act, project, app) mỗi lời gọi can-i
+CAN_DANG = [0, 0]  # đang chạy, cao nhất
+CAN_CHAM = [0.0]
+CAN_MODE = [""]
+CAN_LOCK = threading.Lock()
 
 
 class Argo(BaseHTTPRequestHandler):
@@ -36,6 +45,8 @@ class Argo(BaseHTTPRequestHandler):
     def do_GET(self):
         GOI.append((self.path, self.headers.get("Authorization") or ""))
         m = MODE["m"]
+        if self.path.startswith("/api/v1/account/can-i/"):  # AC-380: …/can-i/applications/<act>/<project>/<app>
+            return self._can_i(self.path.split("/")[6:])
         if self.path != "/api/v1/session/userinfo":
             return self._send(404, {})
         if m == "treo":
@@ -46,6 +57,24 @@ class Argo(BaseHTTPRequestHandler):
         if m == "200-false":
             return self._send(200, {"loggedIn": False})
         return self._send(int(m), {"error": "x", "message": "token Bearer " + "secret"})
+
+    def _can_i(self, part):
+        act, proj, app = (part + ["", "", ""])[:3]
+        with CAN_LOCK:
+            CAN_GOI.append((act, proj, app))
+            CAN_DANG[0] += 1
+            CAN_DANG[1] = max(CAN_DANG[1], CAN_DANG[0])
+        try:
+            time.sleep(CAN_CHAM[0])
+            v = CAN.get(app, {}).get(act)
+            if CAN_MODE[0] == "401":
+                return self._send(401, {"message": "expired"})
+            if v is None or v == "500":
+                return self._send(500, {"message": "boom"})
+            return self._send(200, {"value": v})
+        finally:
+            with CAN_LOCK:
+                CAN_DANG[0] -= 1
 
     def _send(self, code, body):
         b = json.dumps(body).encode()
@@ -235,6 +264,115 @@ try:
         check("AC-379", "dang-nhap ở cụm nonprod không đụng dòng Argo PROD", (prod_access.peek("argo", ws) or {}).get("trang_thai") == "san_sang", prod_access.peek("argo", ws))
     finally:
         argo.subprocess.run = _sub
+
+    # ── AC-380 (C-PROD-2 theo app): GET /argo/quyen qua argo_token.py quyen (tiến trình con thật), đệm argo-cani 5 phút, học 403 ──
+    import du_an  # noqa: E402
+    from cau import runner  # noqa: E402
+    from man.argo import cau as man_argo  # noqa: E402
+
+    shutil.copytree(G / "bo-skill/argo", T / "goc/.skills/argo")  # skill thật (req, die) cho tiến trình con argo_token.py quyen
+    tok(T_OK)
+    MODE["m"] = "200"
+    ws = str(workspaces.active().get("ma") or "")
+    E = "PREPROD"  # Project ClassForMe; PREPROD uses PROD (JIG_PREPROD_USES=prod) → cụm prod
+    PA, PB, PC, PD, PE = (f"preprod-cfm-{x}-svc" for x in ("a", "b", "c", "d", "e"))
+    CAN.clear()
+    CAN.update({PA: {"sync": "yes", "delete": "no"}, PB: {"sync": "yes", "delete": "yes"}, PC: {"sync": "500", "delete": "500"},
+                PD: {"sync": "no", "delete": "yes"}, PE: {"sync": "yes", "delete": "yes"}})
+    row = lambda ten, proj: {"ten": ten, "repo": ten[12:], "sync": "OutOfSync", "health": "Healthy", "du_an_argo": proj, "pods": []}
+    bang = {"apps": [row(PA, "cfm"), row(PB, "cfm"), row(PC, "cfm-x"), row(PD, "cfm"), row(PE, "cfm")], "khong": []}
+    _sub = argo.subprocess.run
+    argo.subprocess.run = lambda *a, **k: (subprocess.CompletedProcess(a[0], 0, json.dumps(bang), "") if "app-bang" in a[0] else _sub(*a, **k))
+    try:
+        one = argo_token.one_app(None, {"metadata": {"name": PA}, "spec": {"project": "cfm"}, "status": {}}, "a-svc")
+        check("AC-380", "argo_token.one_app có du_an_argo = spec.project (đã có trong GET /applications)", one.get("du_an_argo") == "cfm", one)
+        t = argo.table(E, True)
+        check("AC-380", "GET /argo/bang chép du_an_argo của từng app vào dòng", [a.get("du_an_argo") for a in t.get("apps") or []] == ["cfm", "cfm", "cfm-x", "cfm", "cfm"], t)
+        check("AC-380", "route GET /argo/quyen, SCOPE project_get", ("GET", "/argo/quyen") in man_argo.ROUTES and man_argo.SCOPE.get(("GET", "/argo/quyen")) == "project_get")
+
+        # src chưa san_sang: không hỏi Argo, mọi quyền rỗng, ly_do của nguồn
+        prod_access.put(ws, "argo", {"trang_thai": "het_phien", "ma": "401", "ly_do": "Argo CD PROD sign-in has expired."})
+        n0 = len(CAN_GOI)
+        r = argo.quyen(E)
+        check("AC-380", "Argo PROD chưa san_sang: 0 can-i, quyen rỗng, ly_do của C-PROD-1", len(CAN_GOI) == n0 and r.get("quyen") == {} and "expired" in r.get("ly_do", "")
+              and (r.get("src") or {}).get("trang_thai") == "het_phien", r)
+
+        prod_access.put(ws, "argo", {"trang_thai": "san_sang", "danh_tinh": "lan@cfm"})
+        argo.can_i_forget()
+        CAN_CHAM[0] = 0.25
+        n0 = len(CAN_GOI)
+        r = argo.quyen(E)
+        CAN_CHAM[0] = 0.0
+        qa = lambda r, app: ((r.get("quyen") or {}).get(app) or {}).get("quyen")
+        ly = lambda r, app: ((r.get("quyen") or {}).get(app) or {}).get("ly_do")
+        check("AC-380", "A sync yes, delete no → {sync:true, delete:false}, lý do DELETE_NO", qa(r, PA) == {"sync": True, "delete": False} and ly(r, PA)["delete"] == argo.DELETE_NO
+              and ly(r, PA)["sync"] == "", r)
+        check("AC-380", "B cả hai yes → {true, true}; D sync no → lý do «cannot sync»", qa(r, PB) == {"sync": True, "delete": True} and qa(r, PD) == {"sync": False, "delete": True}
+              and ly(r, PD)["sync"] == "Your Argo account cannot sync this app.", r)
+        check("AC-380", "C can-i 500 → {null, null}, lý do «Permission not checked» (không đoán true/false)", qa(r, PC) == {"sync": None, "delete": None}
+              and ly(r, PC) == {"sync": "Permission not checked", "delete": "Permission not checked"}, r)
+        moi = CAN_GOI[n0:]
+        check("AC-380", "đúng 10 can-i (5 app × sync, delete) theo project của từng app", len(moi) == 10 and ("sync", "cfm-x", PC) in moi and ("delete", "cfm", PA) in moi, moi)
+        check("AC-380", f"song song: cao nhất {CAN_DANG[1]} lời gọi cùng lúc, > 1 và ≤ 6 (pool TREE_PAR)", 1 < CAN_DANG[1] <= 6, CAN_DANG)
+        check("AC-380", "không token trong kết quả", T_OK not in json.dumps(r) and "sig-bi-mat" not in json.dumps(r))
+
+        n0 = len(CAN_GOI)
+        r2 = argo.quyen(E)
+        check("AC-380", "lần hai trong 5 phút: 0 can-i cho app đã có câu chắc (chỉ C lỗi được hỏi lại), cùng kết quả",
+              all(x[2] == PC for x in CAN_GOI[n0:]) and qa(r2, PA) == qa(r, PA) and qa(r2, PB) == qa(r, PB), CAN_GOI[n0:])
+        CAN[PA]["delete"] = "yes"
+        n0 = len(CAN_GOI)
+        r3 = argo.quyen(E, True)
+        check("AC-380", "Refresh (moi): bỏ đệm của env, hỏi lại cả 5 app, thấy quyền mới", len(CAN_GOI) - n0 == 10 and qa(r3, PA) == {"sync": True, "delete": True}, CAN_GOI[n0:])
+        CAN[PA]["delete"] = "no"
+        prod_access.put(ws, "argo", {"trang_thai": "san_sang", "danh_tinh": "khac@cfm"})
+        n0 = len(CAN_GOI)
+        r4 = argo.quyen(E)
+        check("AC-380", "danh tính Argo đổi (token người khác): khoá đệm đổi, hỏi lại", len(CAN_GOI) - n0 == 10 and qa(r4, PA) == {"sync": True, "delete": False}, CAN_GOI[n0:])
+        prod_access.put(ws, "argo", {"trang_thai": "san_sang", "danh_tinh": "lan@cfm"})
+
+        # App trang nêu mà không có trong bảng của cầu: không hỏi (trang chỉ gửi env)
+        n0 = len(CAN_GOI)
+        r5 = man_argo.ROUTES[("GET", "/argo/quyen")]
+        got = {}
+        r5(type("H", (), {"_json": lambda self, d: got.update(d)})(), {"env": [E], "app": ["preprod-cfm-la-svc"], "moi": ["1"]})
+        check("AC-380", "route: app lạ trong query không được hỏi, chỉ app của bảng", "preprod-cfm-la-svc" not in {x[2] for x in CAN_GOI[n0:]} and "preprod-cfm-la-svc" not in got.get("quyen", {})
+              and set(got.get("quyen", {})) == {PA, PB, PC, PD, PE}, [CAN_GOI[n0:], got])
+
+        # env nonprod: không có lời gọi can-i
+        n0 = len(CAN_GOI)
+        r6 = argo.quyen("SIT", True)
+        check("AC-380", "env nonprod: không hỏi can-i, cum nonprod, src null", len(CAN_GOI) == n0 and r6 == {"env": "SIT", "cum": "nonprod", "src": None, "quyen": {}}, r6)
+        check("AC-380", "env lạ: từ chối", argo.quyen("XYZ").get("loi") == "env")
+
+        # 403 lúc Sync (can-i nói yes): lần sau quyen A sync false, sync_plan(A) từ chối ở cầu
+        argo.subprocess.run = lambda *a, **k: (subprocess.CompletedProcess(a[0], 0, json.dumps(bang), "") if "app-bang" in a[0]
+                                               else subprocess.CompletedProcess(a[0], 0, '{"loi": "quyen"}', "") if "sync" in a[0] or "app-ds" in a[0] else _sub(*a, **k))
+        argo.table(E, True)
+        argo.sync_plans["ma-thu-380"] = {"app": PB, "repo": "b-svc", "env": E, "go": "PROD", "ban": "abc", "luc": time.time()}
+        du_an.pin()  # đường ghi đòi phạm vi Project (owner.need_scope) như request có header
+        k = argo.sync_run("ma-thu-380", "PROD", "")
+        n0 = len(CAN_GOI)
+        r7 = argo.quyen(E)
+        check("AC-380", "Sync bị 403 (can-i nói yes): lần sau quyen B sync false, không hỏi lại Argo mới biết", k.get("kieu") == "quyen" and qa(r7, PB) == {"sync": False, "delete": True}
+              and not [x for x in CAN_GOI[n0:] if x[2] == PB], [k, qa(r7, PB)])
+        r8 = argo.quyen(E, True)
+        check("AC-380", "Refresh không xoá điều học từ 403 (giữ 5 phút)", qa(r8, PB)["sync"] is False, qa(r8, PB))
+        sp = argo.sync_plan(PB)
+        check("AC-380", "sync_plan(B) sau 403: cầu từ chối kieu quyen (POST thẳng không qua), không mở kế hoạch", sp.get("kieu") == "quyen" and "ma" not in sp, sp)
+        sp = argo.sync_plan(PD)
+        check("AC-380", "sync_plan(D) can-i sync «no» trong đệm: từ chối", sp.get("kieu") == "quyen", sp)
+
+        # can-i 401: cả lệnh dang-nhap, prod_access quên dòng argo, quyền null
+        argo.can_i_forget()
+        CAN_MODE[0] = "401"
+        r9 = argo.quyen(E)
+        CAN_MODE[0] = ""
+        check("AC-380", "can-i 401: loi_quyen dang-nhap, mọi quyền null, prod_access quên dòng argo", r9.get("loi_quyen") == "dang-nhap" and qa(r9, PA) == {"sync": None, "delete": None}
+              and prod_access.peek("argo", ws) is None, [r9.get("loi_quyen"), qa(r9, PA)])
+    finally:
+        argo.subprocess.run = _sub
+        argo.can_i_forget()
 finally:
     cum.subprocess.run = _run
     prod_access.forget("argo")
