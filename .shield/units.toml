@@ -3170,3 +3170,14 @@ title = "Màn /ssh Midnight mở .md/.markdown ở Preview qua mọi lối của
 scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.test.cjs"
 falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"
+
+[[unit]]
+id = "AC-500"
+type = "AC"
+fr = ["FR-270"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Cầu đặt hàng chờ kết nối 128: nhiều request cùng lúc không bị rớt SYN rồi chờ 1 s"
+scope = ["cau/main.py", "tests/hang_cho.py", "tests/LOI", "tools/do_hang_cho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-500 tests/hang_cho.py"
+falsifier = "cầu thật, 20 GET /phien-ban đồng thời × 5 vòng: có request > 500 ms; hoặc cau/main.py không đặt request_queue_size ≥ 128 trước ThreadingHTTPServer("
