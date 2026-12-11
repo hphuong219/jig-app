@@ -51,3 +51,5 @@ tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
 tests/tac_vu.py  # D-102, AC-474: sổ tác vụ X-Jig-Task, POST /tac-vu/huy, child_run
 tests/tac_vu_http.py  # D-102, AC-475: runner.open_url ngắt được theo id tác vụ
+tests/khung_prod.test.cjs  # AC-369, AC-372: nút ghi PROD dùng chung, về env thấp khi rảnh
+tests/nhat_ky_prod.py  # AC-371

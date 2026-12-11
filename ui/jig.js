@@ -173,6 +173,43 @@ const taskId = () => {
   return s;
 };
 
+// ── AC-369 (FR-234): nút ghi PROD dùng chung. Đọc C-PROD-1 (cau/prod_access.py) của nguồn và C-PROD-2 (quyen theo mục) của màn, không phiên PROD.
+// Lý do tắt luôn là chữ thấy được (callout của prodNote hay .pg-why cạnh nút), không chỉ ở title. Bộ chặn click gắn muộn, một lần mỗi document.
+const PG_TEN = { jenkins: 'Jenkins PROD', argo: 'Argo CD PROD', aws: 'AWS PROD', keycloak: 'Keycloak PROD' };
+const pgTen = (n) => PG_TEN[n] || (n ? String(n) + ' PROD' : 'PROD');
+const PG_CAU = {
+  chua_kiem: (t) => `${t} has not been checked yet.`, thieu: (t) => `${t} is not set up.`, tu_choi: (t) => `${t} rejected the sign-in.`,
+  het_phien: (t) => `${t} sign-in has expired.`, loi: (t) => `Jig could not check ${t}.`,
+};
+const pgFixLabel = (n) => (n === 'aws' ? 'Sign in AWS' : n === 'keycloak' ? 'Edit login' : 'Open Setup');
+/** 'setup:prod:jenkins' → 'prod-jenkins' (Setup moO nhận dạng này, plan §1.4); 'setup:c-gd' → 'c-gd'; id cũ ('c-jenkins', 'c-gd') giữ nguyên. */
+const setupSub = (d) => { const s = String(d || ''); return s.startsWith('setup:prod:') ? 'prod-' + s.slice(11) : s.replace(/^setup:/, ''); };
+const pgDocs = new WeakSet();
+const pgRetry = {};
+let pgSo = 0;
+const pgNghe = () => {
+  const d = D(); if (!d || pgDocs.has(d) || typeof d.addEventListener !== 'function') return; pgDocs.add(d);
+  const chan = (ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation(); };
+  d.addEventListener('click', (ev) => {
+    const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
+    if (t.closest('[data-pg-tat]')) return chan(ev);  // gỡ disabled bằng tay vẫn không tới handler của màn
+    const f = t.closest('[data-pg-fix]'); if (f) { chan(ev); JIG.openSetup(f.getAttribute('data-pg-fix')); return; }
+    const r = t.closest('[data-pg-retry]');
+    if (r) { chan(ev); const n = r.getAttribute('data-pg-retry'); try { pgRetry[n] && pgRetry[n](n); } catch { /* lỗi của màn */ } W.dispatchEvent(new W.CustomEvent('jig:pg-retry', { detail: n })); }
+  }, true);
+  d.addEventListener('submit', (ev) => { const s = ev.submitter; if (s && s.closest && s.closest('[data-pg-tat]')) chan(ev); }, true);
+};
+// attrs: { tên: giá trị } (escape) hay chuỗi HTML tin được của màn
+const pgAttrs = (a) => (!a ? '' : typeof a === 'string' || a instanceof SafeHTML ? ' ' + String(a) : Object.entries(a).filter(([, v]) => v != null && v !== false).map(([k, v]) => ` ${esc(k)}${v === true ? '' : `="${esc(v)}"`}`).join(''));
+// Phần tắt chung của prodBtn, prodCheck: thuộc tính và .pg-why
+const pgVe = (g, id) => {
+  const nut = g.on ? '' : ' disabled aria-disabled="true" data-pg-tat';
+  if (g.tt === 'chua_ro') return { a: ` aria-describedby="${esc(id)}-why"`, sau: `<small class="pg-why pg-chua" id="${esc(id)}-why">Permission not checked</small>` };
+  if (g.on) return { a: '', sau: '' };
+  if (g.of === 'src' && g.nguon) return { a: nut + ` aria-describedby="pg-${esc(g.nguon)}"`, sau: '' };  // lý do của nguồn nằm ở callout prodNote
+  return { a: nut + ` aria-describedby="${esc(id)}-why"`, sau: `<small class="pg-why${g.tt === 'dang_kiem' ? ' pg-chua' : ''}" id="${esc(id)}-why">${esc(g.why)}</small>` };
+};
+
 const screens = {};
 let current = null;
 let pop = null;
@@ -274,6 +311,86 @@ export const JIG = {
   TOAST_MS: 3200,
 
   copy(text, label = 'Copied') { W.navigator?.clipboard?.writeText(text).catch(() => {}); JIG.toast(`${esc(label)}: <code>${esc(text)}</code>`, 'ok'); },
+
+  /** AC-369 (FR-234): hàm thuần, không DOM. src = C-PROD-1 của nguồn (null: chưa có), quyen = C-PROD-2 của mục ({ quyen: {act: true|false|null}, ly_do: {act} };
+   *  nhận cả { act: … } trần); undefined/null = màn không có C-PROD-2 (API). → { on, tt, why, fix, fixLabel, of, nguon }.
+   *  tt: dang_kiem (tắt, «Checking access…»), na (khong_dung), tat, chua_ro (bật, «Permission not checked», Q-A), bat. of: 'src' lý do của nguồn, 'item' của mục.
+   *  kiem_lai (Q-S2) không đổi gì: trạng thái cũ vẫn dùng. */
+  prodGate(src, quyen, act) {
+    const nguon = (src && src.nguon) || '';
+    const tt = src && src.trang_thai;
+    if (!src || !tt || tt === 'dang_kiem') return { on: false, tt: 'dang_kiem', why: 'Checking access…', fix: null, fixLabel: '', of: 'src', nguon };
+    if (tt === 'khong_dung') return { on: true, tt: 'na', why: '', fix: null, fixLabel: '', of: '', nguon };
+    if (tt !== 'san_sang') {
+      const why = String(src.ly_do || '').trim() || (PG_CAU[tt] || PG_CAU.loi)(pgTen(nguon));
+      return { on: false, tt: 'tat', why, fix: src.sua || (nguon ? 'setup:prod:' + nguon : 'setup:'), fixLabel: pgFixLabel(nguon), of: 'src', nguon };
+    }
+    if (quyen == null) return { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon };
+    const q = quyen.quyen && typeof quyen.quyen === 'object' ? quyen.quyen : quyen;
+    const ly = quyen.ly_do && typeof quyen.ly_do === 'object' ? quyen.ly_do : {};
+    const v = q[act];
+    if (v === false) return { on: false, tt: 'tat', why: String(ly[act] || '').trim() || `Your ${pgTen(nguon).replace(/ PROD$/, '')} account cannot ${act} this item.`, fix: null, fixLabel: '', of: 'item', nguon };
+    if (v == null) return { on: true, tt: 'chua_ro', why: 'Permission not checked', fix: null, fixLabel: '', of: 'item', nguon };
+    return { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon };
+  },
+
+  /** Nút thanh lô (Waiting, lô Argo): list [{ src, quyen, act }] → một kết quả như prodGate. Một mục tắt là tắt cả nút,
+   *  why «n of m selected cannot <act>: <lý do đầu>»; fix lấy của mục đầu tắt vì nguồn. Rỗng: tắt, «Nothing selected.» */
+  prodGateAll(list) {
+    const ds = (list || []).map((x) => ({ x, g: JIG.prodGate(x.src, x.quyen, x.act) }));
+    if (!ds.length) return { on: false, tt: 'rong', why: 'Nothing selected.', fix: null, fixLabel: '', of: 'item', nguon: '' };
+    const tat = ds.filter((d) => !d.g.on);
+    if (!tat.length) {
+      const cr = ds.filter((d) => d.g.tt === 'chua_ro').length;
+      return cr ? { on: true, tt: 'chua_ro', why: 'Permission not checked', fix: null, fixLabel: '', of: 'item', nguon: ds[0].g.nguon } : { on: true, tt: 'bat', why: '', fix: null, fixLabel: '', of: '', nguon: ds[0].g.nguon };
+    }
+    const dk = tat.find((d) => d.g.tt === 'dang_kiem');
+    if (dk) return { ...dk.g };
+    const dau = tat[0], nguonTat = tat.find((d) => d.g.of === 'src');
+    return { on: false, tt: 'tat', why: `${tat.length} of ${ds.length} selected cannot ${dau.x.act}: ${dau.g.why}`, fix: nguonTat ? nguonTat.g.fix : null,
+      fixLabel: nguonTat ? nguonTat.g.fixLabel : '', of: 'item', nguon: dau.g.nguon };
+  },
+
+  /** Callout lý do của nguồn, id="pg-<nguon>" (prodBtn tắt vì nguồn trỏ aria-describedby vào đây). dang_kiem: .callout.info «Checking access to …»;
+   *  chưa sẵn sàng: .callout.err, ly_do, nút [data-pg-fix="setup:prod:<nguon>"], Retry [data-pg-retry] khi có retry (hàm, hay true: chỉ phát jig:pg-retry);
+   *  san_sang: rỗng, hay «as <danh_tinh>» khi who. khong_dung: rỗng. */
+  prodNote(src, { retry, who } = {}) {
+    pgNghe();
+    const g = JIG.prodGate(src, undefined, ''), n = g.nguon, id = `pg-${n || 'prod'}`;
+    if (typeof retry === 'function' && n) pgRetry[n] = retry;
+    if (g.tt === 'dang_kiem') return raw(`<div class="callout info pg-note" id="${esc(id)}" role="status">${icon('info')}<div>Checking access to ${esc(pgTen(n))}…</div></div>`);
+    if (g.tt === 'na') return raw('');
+    if (g.on) return raw(who && src.danh_tinh ? `<small class="pg-who" id="${esc(id)}">as ${esc(src.danh_tinh)}</small>` : '');
+    return raw(`<div class="callout err pg-note" id="${esc(id)}" role="status">${icon('alert')}<div class="grow"><b>${esc(pgTen(n))}</b>: ${esc(g.why)}</div>`
+      + `<div class="pg-act"><button class="btn sm" type="button" data-pg-fix="${esc(g.fix)}">${esc(g.fixLabel)}</button>`
+      + (retry && n ? `<button class="btn ghost sm" type="button" data-pg-retry="${esc(n)}">Retry</button>` : '') + '</div></div>');
+  },
+
+  /** Nút ghi PROD. Bật: nút thường. Tắt: disabled aria-disabled data-pg-tat; lý do nguồn → aria-describedby="pg-<nguon>" (callout prodNote);
+   *  lý do mục → <small class="pg-why" id="<id>-why"> ngay sau nút. chua_ro: nút bật kèm «Permission not checked». gate: kết quả có sẵn (prodGateAll). */
+  prodBtn({ label = '', icon: ic, kind = '', act, src, quyen, id, attrs, gate } = {}) {
+    pgNghe();
+    const g = gate || JIG.prodGate(src, quyen, act), i = id || `pg-b${++pgSo}`, v = pgVe(g, i);
+    const ico = ic instanceof SafeHTML ? ic : ic ? icon(ic) : '';
+    return raw(`<button class="btn${kind ? ' ' + esc(kind) : ''}" type="button" id="${esc(i)}"${v.a}${pgAttrs(attrs)}>${ico}${label instanceof SafeHTML ? label : esc(label)}</button>${v.sau}`);
+  },
+
+  /** Ô chọn dòng (Waiting, lô Argo) cùng luật prodBtn: tắt thì disabled data-pg-tat, .pg-why sau ô. */
+  prodCheck({ act, src, quyen, id, attrs, checked = false, gate } = {}) {
+    pgNghe();
+    const g = gate || JIG.prodGate(src, quyen, act), i = id || `pg-c${++pgSo}`, v = pgVe(g, i);
+    return raw(`<input type="checkbox" class="check" id="${esc(i)}"${checked && g.on ? ' checked' : ''}${v.a}${pgAttrs(attrs)}>${v.sau}`);
+  },
+
+  /** Đường duy nhất mở Setup tại một mục: shell window.jigMoSetup(dich) (chờ khung Setup nạp, moO); không có shell thì hash #setup/<sub>.
+   *  dich: 'setup:prod:<nguon>' (→ prod-<nguon>), id cũ của moO ('c-jenkins', 'c-gd'), hay '' (đầu Setup). */
+  openSetup(dich = '') {
+    const t = top_() || W;
+    try { if (typeof t.jigMoSetup === 'function') { t.jigMoSetup(String(dich || '')); return true; } } catch { /* khác origin */ }
+    const sub = setupSub(dich);
+    try { t.location.hash = '#setup' + (sub ? '/' + sub : ''); } catch { /* bỏ qua */ }
+    return false;
+  },
 
   /** Hộp thoại chung. body là HTML. actions: [{label, kind, value}] → Promise<value|null>. Esc, bấm nền (cả nền phủ rail của shell): null. */
   modal({ title, body = '', actions = [{ label: 'Close', value: null }], danger = false, width, onMount }) {

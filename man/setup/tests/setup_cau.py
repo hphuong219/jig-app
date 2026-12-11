@@ -129,9 +129,6 @@ try:
     check("AC-304", "Forget xoá khỏi Keychain, trạng thái về Not set up, ghi nhật ký", r.get("ok") and not keychain.has("JENKINS_PROD_TOKEN") and r["conn"]["jenkins"]["prod"]["ok"] is None
           and "jenkins_prod" not in connections.state and "quen-token" in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8"), r.get("loi"))
     check("AC-304", "Forget không đụng token NON-PROD", keychain.has("JENKINS_NONPROD_TOKEN"))
-    if not midnight.argo_prod_kept():
-        check("AC-304 Q-M10", "Argo PROD chưa có khoá Keychain: thêm token và Forget báo đi phiên PROD", "PROD session" in midnight.save_token("argo:prod", "a.b.c").get("loi", "")
-              and midnight.forget("argo:prod").get("loi") == "Unknown connection.")
     had = keychain.get("JENKINS_NONPROD_TOKEN")
     state = dict(connections.state.get("jenkins") or {})
     seen = []
@@ -177,7 +174,7 @@ try:
 
     os.environ["CAU_ARGO_SSO_PY"] = str(sso)
     try:
-        check("AC-304 D-18", "keychain có khoá ARGO_PROD_TOKEN: Argo PROD bền (Q-M10)", midnight.argo_prod_kept() and "ARGO_PROD_TOKEN" in keychain.NAMES)
+        check("AC-304 D-18 AC-365", "keychain có khoá ARGO_PROD_TOKEN: Argo PROD bền (Q-M10), không còn nhánh phiên PROD", "ARGO_PROD_TOKEN" in keychain.NAMES and not hasattr(midnight, "argo_prod_kept"))
         check("AC-304 FR-211", "chưa có địa chỉ Argo PROD: Sign in to Argo báo về General, không mở gì", midnight.argo_prod_login().get("loi") == "No Argo PROD address yet. Set it in General.")
         os.environ["ARGO_PROD_URL"] = f"http://127.0.0.1:{asrv.server_address[1]}"
         sso_says("JIG_ARGO_PROD_TOKEN " + good)
@@ -209,14 +206,52 @@ try:
         os.environ.pop("CAU_ARGO_SSO_PY", None)
         asrv.shutdown()
 
+    # ── AC-393 (FR-233, Q-G, Q-S1 a): cờ về env thấp ở setup.json, GET /setup/nghi; tạm ghi kép sang prod_session tới AC-367 ──
+    class _N:  # handler giả: lấy JSON mà route trả
+        def _json(self, d):
+            self.out = d
+
+    def nghi() -> dict:
+        h = _N()
+        routes.ROUTES[("GET", "/setup/nghi")](h, {})
+        return h.out
+
+    legacy = config.CODE_FILE.parent / midnight.LEGACY_IDLE
+    check("AC-393", "GET /setup/nghi thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get(("GET", "/setup/nghi")) == "setup" and routes.TABLE["scope"].get(("GET", "/setup/nghi")) == "mac_get")
+    keep, prod_session.IDLE_MIN = prod_session.IDLE_MIN, 30
+    fresh = nghi()
+    prod_session.IDLE_MIN = keep
+    check("AC-393", "máy mới (không khoá ve_thap, không tệp cũ): bật, 15 phút, chưa lưu; không đọc prod_session.IDLE_MIN",
+          not legacy.exists() and fresh == {"ve_thap": True, "nghi_phut": 15, "da_luu": False} and midnight.view()["idle"] == {"on": True, "min": "15"}, fresh)
+    legacy.write_text(json.dumps({"ve_thap": False}), encoding="utf-8")
+    got = nghi()
+    check("AC-393 Q-G", "tệp cũ ve_thap=false, setup.json chưa có khoá: giữ tắt", got["ve_thap"] is False and got["da_luu"] is False, got)
+    midnight.apply()
+    check("AC-393 Q-S1", "cầu mở (apply): chuyển cờ cũ vào setup.json một lần", midnight.read().get("ve_thap") is False and nghi()["da_luu"] is True, midnight.read())
+    legacy.write_text(json.dumps({"ve_thap": True}), encoding="utf-8")
+    midnight.apply()
+    check("AC-393 Q-S1", "đã chuyển thì setup.json thắng tệp cũ", nghi()["ve_thap"] is False and midnight.read().get("ve_thap") is False)
+    legacy.unlink()
+    r = midnight.save("security", {"security.idle": False, "security.idleMin": "5"})
+    got = nghi()
+    check("AC-393", "Save idle=false, 5 phút: /setup/nghi {false, 5}, setup.json có ve_thap false", r.get("ok") and got == {"ve_thap": False, "nghi_phut": 5, "da_luu": True}
+          and json.loads(midnight.SETTINGS.read_text(encoding="utf-8")).get("ve_thap") is False and r["idle"] == {"on": False, "min": "5"}, (got, r.get("loi")))
+    midnight.apply()
+    check("AC-393", "mở lại cầu (apply): vẫn {false, 5}", nghi() == {"ve_thap": False, "nghi_phut": 5, "da_luu": True})
+    # ghi kép tới AC-367 (xoá ca này ở AC-367)
+    prod_session.IDLE_MIN = 1
+    midnight.apply()
+    check("AC-393 ghi kép", "sau Save và apply: prod_session.idle_return() và IDLE_MIN khớp setup.json", prod_session.idle_return() is False and prod_session.IDLE_MIN == 5,
+          (prod_session.idle_return(), prod_session.IDLE_MIN))
+
     # ── AC-305 (FR-212): nhớ mã, nghỉ PROD ──
     midnight.apply()
     check("AC-305", "chưa chọn: nhớ mã 15 phút như prototype (SAVED_DEF), select chỉ có tập của prototype", codes.REMEMBER_SECONDS == 15 * 60 and midnight.view()["code"]["remember"] == "15"
           and midnight.REMEMBER == ("0", "5", "15", "60"))
     check("AC-305", "4 giờ của 1.22 không còn là lựa chọn (FR-212)", midnight.save("security", {"security.remember": "240"}).get("hang") == {"security.remember": "Pick one of the times."})
     r = midnight.save("security", {"security.remember": "0", "security.idleMin": "5", "security.idle": True})
-    check("AC-305", "Save Security: nhớ mã Ask every time, Idle time 5 min, Return to the lowest env", r.get("ok") and codes.REMEMBER_SECONDS == 0 and prod_session.IDLE_MIN == 5
-          and prod_session.view()["nghi_phut"] == 5 and prod_session.idle_return() is True and r["idle"] == {"on": True, "min": "5"}, r.get("loi"))
+    check("AC-305 AC-393", "Save Security: nhớ mã Ask every time, Idle time 5 min, Return to the lowest env", r.get("ok") and codes.REMEMBER_SECONDS == 0
+          and nghi() == {"ve_thap": True, "nghi_phut": 5, "da_luu": True} and r["idle"] == {"on": True, "min": "5"}, r.get("loi"))
     codes.save_code("ma-thu-dai-hon-10")
     codes.request.needed, codes.request.verified = None, False
     first = codes.check_code("ma-thu-dai-hon-10")
@@ -225,10 +260,9 @@ try:
     codes.check_code("ma-thu-dai-hon-10")
     check("AC-305", "1 hour: nhớ 60 phút", codes.REMEMBER_SECONDS == 3600 and codes.code_memory_view()["nho"] is True)
     check("AC-305", "giá trị lạ bị từ chối", midnight.save("security", {"security.remember": "7"}).get("hang") == {"security.remember": "Pick one of the times."})
-    old = (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN)
-    codes.REMEMBER_SECONDS, prod_session.IDLE_MIN = 1, 1
+    codes.REMEMBER_SECONDS = 1
     midnight.apply()
-    check("AC-305", "cầu mở lại: áp lại theo tệp Setup", (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN) == old == (3600, 5))
+    check("AC-305 AC-393", "cầu mở lại: áp lại theo tệp Setup", codes.REMEMBER_SECONDS == 3600 and nghi() == {"ve_thap": True, "nghi_phut": 5, "da_luu": True})
     check("AC-305 M-ST12", "câu Confirmation code lấy từ confirm.CODE_PLACES", "Waiting (Approve, Reject)" in midnight.view()["code"]["places"])
 
     # ── AC-306 (FR-213): 10 công cụ, đường riêng, công tắc rail ──
@@ -302,7 +336,11 @@ try:
         ran.append(ws)
         time.sleep(0.3)
         return {"trang_thai": "san_sang", "danh_tinh": "lan"}
+    # Cách ly: man/jenkins/cau đăng ký phép kiểm thật lúc nạp route (AC-373), và các ca trước (check/save_token jenkins:prod) có thể
+    # đã để dòng của phép thật trong đệm. Giữ đăng ký gốc, thay bằng phép giả, xoá đệm jenkins; cuối khối trả đăng ký gốc lại.
+    jk_goc = prod_access._dang_ky.get("jenkins")
     prod_access.register("jenkins", jk)
+    prod_access.forget("jenkins")
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
     got = _H.out
@@ -329,10 +367,80 @@ try:
     check("AC-364", "POST /setup/prod/kiem: nguồn lạ bị từ chối; nguồn đúng thì nguồn đó kiểm lại", bad_src.get("loi") == "Unknown PROD source." and _H.out["ds"][0]["trang_thai"] == "dang_kiem"
           and _H.out["ds"][1]["trang_thai"] == "chua_kiem", (bad_src, _H.out))
     prod_access.one("", "jenkins", wait=True)
+
+    # ── AC-365 (FR-233): thẻ PROD kiểm qua phép kiểm đã đăng ký của prod_access (một đường với hộp PROD access), không userinfo riêng; ảnh không còn phiên PROD ──
+    argo_ran, userinfo = [], []
+    keep_fetch = midnight.argo_sso.fetch_json
+    midnight.argo_sso.fetch_json = lambda *a, **k: (userinfo.append(a), {"loggedIn": True, "username": "riêng"})[1]
+    say = {"trang_thai": "san_sang", "danh_tinh": "ops@argo"}
+    prod_access.register("argo", lambda ws: (argo_ran.append(ws), dict(say))[1])
+    try:
+        with workspaces.asked(""):
+            k = midnight.check("argo:prod")
+            u = midnight.units()["argo"]["prod"]
+            check("AC-365", "Test connection Argo PROD gọi phép kiểm đã đăng ký (prod_access), không gọi userinfo riêng", k == {"ok": True, "ten": "ops@argo"} and argo_ran == [""] and userinfo == [], (k, argo_ran, userinfo))
+            check("AC-365", "thẻ Argo PROD không còn khoá kept, session (phiên PROD)", "kept" not in u and "session" not in u, u)
+            say = {"trang_thai": "het_phien", "ma": "401", "ly_do": "Argo PROD token expired. Sign in to Argo again."}
+            k = midnight.check("argo:prod")
+            check("AC-365", "phép kiểm báo het_phien: Test connection trả lý do của chủ nguồn", k == {"loi": "Argo PROD token expired. Sign in to Argo again."} and userinfo == [], k)
+            v = midnight.view()
+            check("AC-365", "ảnh /setup/m: không còn khoá prod (phiên PROD), chỉ prod_access", "prod" not in v and v["prod_access"]["ds"][1]["trang_thai"] == "het_phien", sorted(v))
+            argo_ran.clear()
+            named, keep_ws = [], midnight._ws
+            midnight._ws = lambda: (named.append(workspaces.named()), keep_ws())[1]
+            try:
+                midnight.check_all()
+            finally:
+                midnight._ws = keep_ws
+            check("AC-365", "Check everything: luồng của pool mang workspace của yêu cầu tới phép kiểm (copy_context)", argo_ran == [""] and named and all(named), (argo_ran, named))
+    finally:
+        midnight.argo_sso.fetch_json = keep_fetch
+        prod_access._dang_ky.pop("argo", None)
+        prod_access.forget("argo")
+    da_chay = len(ran)
     env_profile.write("", {"PROD": ""})
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
-    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == 4, (_H.out, ran))
+    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == da_chay, (_H.out, ran))
+    if jk_goc:
+        prod_access._dang_ky["jenkins"] = jk_goc
+    else:
+        prod_access._dang_ky.pop("jenkins", None)
+    prod_access.forget("jenkins")
+
+    # ── AC-396 (FR-228): «Session ends HH:MM» của AWS chỉ khi biết hạn phiên; cache có refreshToken thì CLI tự làm mới → không hiện giờ ──
+    import cai_dat
+    from nguon.aws import sso
+    cfg_before = (T / "aws/config").read_text() if (T / "aws/config").is_file() else None
+    (T / "aws/config").parent.mkdir(parents=True, exist_ok=True)
+    (T / "aws/config").write_text("[sso-session aeh396]\nsso_start_url = https://aeh.awsapps.com/start\nsso_region = ap-southeast-1\n\n"
+                                  "[profile ac396]\nsso_session = aeh396\nsso_account_id = 111122223333\nsso_role_name = Dev\nregion = ap-southeast-1\n")
+    cache = T / "aws/sso/cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    os.environ["CAU_AWS_SSO_CACHE"] = str(cache)
+    cache_file = cache / (__import__("hashlib").sha1(b"aeh396").hexdigest() + ".json")
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 59 * 60))
+    old_status, old_sts = cai_dat.status, sso.sts
+    sts_calls: list = []
+    sso.sts = lambda name, *a, **k: sts_calls.append(name) or {"rc": 0}
+    cai_dat.status = lambda: {**old_status(), "aws_cli": True, "boto3": True, "aws_phien": "aeh396", "aws_profile": ["ac396"]}
+    try:
+        cache_file.write_text(json.dumps({"accessToken": "x", "expiresAt": at, "refreshToken": "r", "clientId": "c"}))
+        a = midnight.units()["aws"]
+        check("AC-396", "có refreshToken, access token còn 59 phút: AWS Connected mà không hiện «Session ends»", a["ok"] is True and "Session ends" not in a["exp"] and a["exp"] == "", a)
+        cache_file.write_text(json.dumps({"accessToken": "x", "expiresAt": at}))
+        a = midnight.units()["aws"]
+        want = {"Session ends " + time.strftime("%H:%M", time.localtime(time.time() + 59 * 60 - d)) for d in (0, 60)}  # phút có thể vừa sang
+        check("AC-396", "không có refreshToken: vẫn hiện «Session ends HH:MM» theo expiresAt", a["ok"] is True and a["exp"] in want, (a, want))
+        check("AC-396", "chỉ đọc cache: không chạy sts khi cache còn hạn", sts_calls == [], sts_calls)
+    finally:
+        cai_dat.status, sso.sts = old_status, old_sts
+        os.environ.pop("CAU_AWS_SSO_CACHE", None)
+        shutil.rmtree(cache, ignore_errors=True)
+        if cfg_before is None:
+            (T / "aws/config").unlink(missing_ok=True)
+        else:
+            (T / "aws/config").write_text(cfg_before)
 
     # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
     r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})

@@ -3216,3 +3216,186 @@ title = "JIG.task(nhan, fn, opts): t.id/get/post/fetch/tien/huy, jigTasks, jigDa
 scope = ["ui/jig.js", "ui/chung.js", "ui/README.md", "shell.html", "tests/khung_tac_vu.test.cjs", "tests/tac_vu_gia.cjs", "tests/ws_khung.test.cjs", "tests/ws_trang.test.cjs", "tests/ws_cua_so.test.cjs", "tests/LOI"]
 receipt_cmd = "python3 tools/bien_lai.py AC-470 tests/khung_tac_vu.test.cjs"
 falsifier = "fn ném lỗi mà jigTasks() còn phần tử; t.id sai khuôn lõi; t.post {du_an} thiếu X-Jig-Project hay X-Jig-Task; abort làm t.fetch reject hay JIG.post trả «Jig cannot be reached.»; hộp xác nhận mở mà tác vụ vẫn đếm giây"
+
+[[unit]]
+id = "AC-393"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "AC-367a: cờ về env thấp sang setup.json (idle_on, chuyển cờ cũ một lần theo Q-S1 a), thêm GET /setup/nghi {ve_thap, nghi_phut, da_luu}; tạm ghi kép sang prod_session tới AC-367"
+scope = ["man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/tests/setup_cau.py", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-393 man/setup/tests/setup_cau.py"
+falsifier = "Máy mới (không setup.json, không tệp phiên): /setup/nghi khác {ve_thap: true, nghi_phut: 15} thì sai. Tệp phiên cũ ve_thap=false mà setup.json chưa có khoá: ve_thap khác false thì sai. Save idle=false, idleMin=5 rồi apply(): /setup/nghi khác {false, 5} hoặc setup.json thiếu ve_thap:false thì sai. Sau Save mà prod_session.idle_return() hay IDLE_MIN lệch thì sai (ghi kép tới AC-367). rg 'phien-prod' trong man/setup/cau/midnight.py ra kết quả ngoài hằng LEGACY_IDLE thì sai"
+after = ["AC-364"]
+
+[[unit]]
+id = "AC-371"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Activity: ngừng ghi prod-sign-in/out (dòng cũ vẫn đọc), log_action(nguon=) tự điền danh_tinh từ cache C-PROD-1, write_res trả tu_choi cho 401/403, lọc thêm chuỗi dạng token hex"
+scope = ["cau/activity.py", "shell.html", "tests/nhat_ky_prod.py", "tests/hoat_dong.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-371 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs"
+falsifier = "ghi dòng PROD nguon=jenkins mà thiếu danh_tinh; token Jenkins 34 hex trong thông điệp lọt vào Activity; 403 ra loi thay vì tu_choi"
+after = ["AC-364"]
+
+[[unit]]
+id = "AC-356"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Chỉ báo Connections AWS dùng cùng phép kiểm sts với AC-355 (gọi chung hàm, không chép lại)"
+scope = ["cau/connections.py", "tests/ket_noi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-356 tests/ket_noi.py"
+falsifier = "cache quá hạn, sts rc=0 mà dòng AWS đỏ hoặc ghi expired; connections tự chạy aws sts thay vì gọi hàm của AC-355"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-357"
+type = "AC"
+fr = ["FR-229"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Sign in AWS bằng PKCE khi CLI >= 2.22, device code khi CLI < 2.22 (sso._cli_version, start/_run/view trả pkce; sm.js không vẽ mã khi pkce)"
+scope = ["nguon/aws/sso.py", "man/secret/trang/sm.js", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_do.test.cjs", "docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-357 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả --version 2.43.3: argv có --use-device-code hoặc trang còn thẻ mã thì sai; aws giả 2.15: argv thiếu --use-device-code thì sai; ca Cancel/300 s của AC-294 (sm_midnight.py) đỏ thì sai"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-397"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Theo AC-371: test close-mr bị 403 (AC-282) đòi ket_qua tu_choi thay vì loi; mã Git không đổi"
+scope = ["man/git/tests/mr_dong.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-397 man/git/tests/mr_dong.py"
+falsifier = "close-mr bị 403 mà Activity ghi ket_qua khác tu_choi thì test phải đỏ; mr_dong.py còn đòi loi thì sai"
+after = ["AC-371"]
+
+[[unit]]
+id = "AC-395"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Connections AWS: sso_expiry đọc cache từ sso.cache_dir(); aws_row gọi sso.session_ok cả khi access token còn hạn (chỉ đọc cache, không sts), có refreshToken thì xanh «Working · SSO signed in»"
+scope = ["cau/connections.py", "tests/ket_noi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-395 tests/ket_noi.py"
+falsifier = "token +59 phút có refreshToken mà dòng AWS vàng hoặc có gọi sts thì sai; token +59 phút không refreshToken mà không còn vàng «SSO expires in 59 min» thì sai; AWS_CONFIG_FILE và CAU_AWS_SSO_CACHE ở hai thư mục khác mà dòng báo «Not signed in» thì sai; token lọt vào trạng thái thì sai"
+after = ["AC-356"]
+
+[[unit]]
+id = "AC-396"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Setup: không hiện «Session ends HH:MM» theo hạn access token khi sso.session_ok trả mins=None (có refreshToken)"
+scope = ["man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-396 man/setup/tests/setup_cau.py"
+falsifier = "cache có refreshToken, access token +59 phút: Setup còn hiện «Session ends HH:MM» thì sai; không refreshToken: Setup không còn hiện giờ hết phiên thì sai"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-369"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Thành phần nút ghi PROD dùng chung (JIG.prod…): đọc trạng thái C-PROD-1, tắt nút kèm lý do thấy được và Open Setup (data-pg-fix setup:prod:*), không phụ thuộc phiên PROD"
+scope = ["ui/jig.js", "ui/ui.css", "ui/README.md", "ui/cong-cu.js", "ui/chung.js", "shell.html", "tests/khung_prod.test.cjs", "tests/e2e_khung_prod_wk.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-369 tests/khung_prod.test.cjs"
+falsifier = "dang_kiem bật; san_sang+quyen null tắt hoặc thiếu «Permission not checked»; tu_choi thiếu lý do thấy được hoặc thiếu data-pg-fix setup:prod:*; quyen false bật; API san_sang tắt; gỡ disabled bằng tay mà click tới handler"
+needs = ["machine"]
+after = []
+
+[[unit]]
+id = "AC-370"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Connections thay dòng PROD session bằng «PROD n/m ready» từ prod_access (view khi trang hiện, peek khi không); Open Setup tới nguồn đầu tiên chưa sẵn sàng"
+scope = ["cau/connections.py", "shell.html", "tests/ket_noi.py", "tests/ket_noi.test.cjs", "tests/cum_prod.py", "tests/phien_prod.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-370 tests/ket_noi.py tests/cum_prod.py tests/ket_noi.test.cjs"
+falsifier = "2/4 sẵn sàng mà dòng khác «PROD 2/4 ready»; connections gọi setup_check(jenkins_prod) hay sts riêng; view không check mà gọi prod_access.view"
+after = ["AC-364", "AC-356", "AC-395"]
+
+[[unit]]
+id = "AC-359"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Thiếu hay sai dạng token Jenkins PROD: nonprod và GitLab vẫn hiện (token_state, prod_state C-PROD-1, không need()/sys.exit)"
+scope = ["nguon/jenkins/waiting_read.py", "jenkins_cfm.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-359 man/jenkins/tests/waiting_cum.py"
+falsifier = "Project có env PROD, có địa chỉ Jenkins PROD, không có JENKINS_PROD_TOKEN, có token nonprod và GitLab, 1 build nonprod đang chờ và 1 MR: /cho/doc trả lỗi cho GitLab, hoặc build hay MR rỗng, hoặc không có lỗi riêng nhắc PROD thì sai"
+after = []
+
+[[unit]]
+id = "AC-360"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Một nguồn chết không kéo nguồn kia: waiting_read.read bọc từng nguồn (run_part), bắt SystemExit/Exception"
+scope = ["nguon/jenkins/waiting_read.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-360 man/jenkins/tests/waiting_cum.py"
+falsifier = "Skill GitLab thoát vì thiếu PAT trong khi token Jenkins tốt mà build Jenkins không hiện thì sai; ngược lại cũng vậy; read_jenkins ném KeyError mà không in JSON với loi.jenkins == JIG_LOI loi 0 thì sai"
+after = ["AC-359"]
+
+[[unit]]
+id = "AC-373"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-1 Jenkins: kiem san_sang (GET /me), đăng ký vào prod_access, nút ghi PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369)"
+scope = ["jenkins_cfm.py", "nguon/jenkins/client.py", "nguon/jenkins/__init__.py", "man/jenkins/cau/__init__.py", "man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/tests/**", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-373 man/jenkins/tests/jenkins_san_sang.py man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_prod_tu_choi.py"
+falsifier = "Jenkins giả: thiếu địa chỉ, thiếu token, token sai dạng, 401, 403, treo 15 s — ca nào có nút bật thì sai; ca treo mà sau 10 s chưa ra loi thì sai; trả 200 mà nút còn tắt vì lý do token thì sai"
+needs = ["machine"]
+after = ["AC-359", "AC-360", "AC-364", "AC-369"]
+
+[[unit]]
+id = "AC-365"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Hộp «PROD access» đầu tab Connections của Setup đọc prod_access; gỡ khối Production và «Sign in to PROD»; moO nhận setup:prod:<nguon>; bỏ _check_argo prod"
+scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/trang/setup.html", "man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/README.md", "man/setup/tests/*", "tests/proto/mien_tru.json", "tests/e2e_setup_prod_wk.sh", "tests/wk_prod_gia.js", "tests/phien_prod.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-365 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "Mở #setup/prod-jenkins mà không gọi scrollIntoView trên [data-prod-row=jenkins] thì sai; còn chuỗi «Sign in to PROD» ở man/setup/ thì sai; lưu token Jenkins PROD mà dòng Jenkins không chuyển sang dang_kiem thì sai; e2e WK trên Mac: dòng nằm ngoài khung nhìn thì sai"
+needs = ["machine"]
+after = ["AC-364", "AC-369"]
+
+[[unit]]
+id = "AC-463"
+type = "AC"
+fr = ["FR-88"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Mã xác nhận 1..200 ký tự (Authority 2026-12-11 «bỏ require chiều dài», «tối thiểu 1 ký tự»): Setup POST /cai-dat/ma và lệnh dat-ma nhận mã từ 1 ký tự, rỗng và >200 vẫn bị từ chối; hai ô phải khớp, đổi mã vẫn gõ mã cũ; mã ngắn mở được cổng xác nhận; bỏ nhãn «10 or more characters», thước màu và «{k} more characters»"
+scope = ["cau/codes.py", "man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs", "tests/cai_dat.py", "docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/setup.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-463 man/setup/tests/setup_midnight.test.cjs tests/cai_dat.py"
+falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi hai ô đều là \"1\" và có mã cũ; mã \"\" hoặc 201 ký tự lưu được (Setup hay dat-ma); đặt \"12\" xong mà check_code(\"12\") không qua; trang còn chữ «10 or more» hay «more characters»"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-464"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bản --fork mang id vn.jig.fork (người dùng 2026-12-11 «đổi cả hai sang vn.jig.fork»): CFBundleIdentifier và LSEnvironment JIG_KEYCHAIN_SERVICE của jig-fork.app là vn.jig.fork, Info.plist fork không còn chữ classforme; bản thường giữ vn.classforme.jig; token không chuyển, CHANGELOG [Unreleased] ghi người dùng fork dán lại token"
+scope = ["build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "CHANGELOG.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-464 tests/bat_bien.py"
+falsifier = "PlistBuddy đọc CFBundleIdentifier hay LSEnvironment:JIG_KEYCHAIN_SERVICE của jig-fork.app khác vn.jig.fork; grep classforme trong Info.plist fork còn khớp; hoặc CFBundleIdentifier của Jig.app thường khác vn.classforme.jig"
+needs = ["machine"]

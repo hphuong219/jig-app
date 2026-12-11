@@ -167,17 +167,35 @@ html:has(.st-wrap) #view{height:100%}
 .st-shake{animation:stShake .42s var(--ease)}
 @keyframes stShake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 
+/* ── AC-365 (FR-233): hộp PROD access đầu tab Connections (prototype-bo-phien-prod: #prod-access, .dong-ss). Màu theo token sẵn có, lý do lỗi bằng chữ ── */
+.st-pa{display:flex;flex-direction:column;gap:var(--s-4);padding:var(--s-6);margin-bottom:var(--s-6);border-color:color-mix(in srgb,var(--env-prod) 30%,var(--line))}
+.st-pa-head{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
+.st-pa-head h3{display:flex;align-items:center;gap:var(--s-3);font-size:var(--fs-lg)}
+.st-pa-head h3 svg{width:16px;height:16px;color:var(--err-ink)}
+.st-pa-head .grow,.st-pa-row .grow{flex:1}
+.st-pa-list{display:flex;flex-direction:column;gap:var(--s-2)}
+.st-pa-row{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap;min-height:40px;padding:var(--s-3) var(--s-5);border-radius:var(--r-4);border:1px solid var(--line);background:var(--surface-2);scroll-margin:var(--s-8)}
+.st-pa-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.st-pa-ico{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--surface-3);color:var(--ink-3)}
+.st-pa-ico svg{width:12px;height:12px}.st-pa-ico .spin{width:11px;height:11px}
+.st-pa-row.ok .st-pa-ico{background:var(--ok-soft);color:var(--ok-ink)}
+.st-pa-row.bad{border-color:color-mix(in srgb,var(--err) 45%,var(--line))}
+.st-pa-row.bad .st-pa-ico{background:var(--err-soft);color:var(--err-ink)}
+.st-pa-row.run .st-pa-ico{color:var(--run-ink)}
+.st-pa-msg{font-size:var(--fs-sm);color:var(--ink-3);min-width:0}
+.st-pa-row.ok .st-pa-msg{color:var(--ink-2)}
+.st-pa-row.bad .st-pa-msg{color:var(--err-ink)}
+.st-pa-row [data-pa-again]{display:inline-flex;align-items:center;gap:var(--s-2)}
+.st-pa-row [data-pa-again] .spin{width:10px;height:10px}
+
 /* ── Security ── */
-.st-code,.st-prod{display:flex;align-items:center;gap:var(--s-5);padding:var(--s-5);border-radius:var(--r-4);background:var(--surface-2);border:1px solid var(--line)}
-.st-code .grow,.st-prod .grow{flex:1;min-width:0}
+.st-code{display:flex;align-items:center;gap:var(--s-5);padding:var(--s-5);border-radius:var(--r-4);background:var(--surface-2);border:1px solid var(--line)}
+.st-code .grow{flex:1;min-width:0}
 .st-code-ico{width:40px;height:40px;border-radius:var(--r-3);display:grid;place-items:center;background:var(--ok-soft);color:var(--ok-ink)}
 .st-code-ico svg{width:20px;height:20px}
 /* L2, Q-M4 (FR-88 của 1.22): «Code confirmed until HH:MM.» khi cầu đang nhớ mã; rỗng thì không chiếm chỗ */
 .st-card-body>[role=status]:empty{display:none}
 .st-card-body>[role=status]{margin-top:calc(var(--s-3) - var(--s-6));font-size:var(--fs-xs);color:var(--ok-ink)}
-.st-prod{transition:border-color var(--d-3),background var(--d-3)}
-.st-prod.off{opacity:.55}
-.st-prod.live{border-color:var(--env-prod);background:linear-gradient(90deg,var(--err-soft),transparent 60%),var(--surface-2);box-shadow:var(--glow-err)}
 .st-meter{height:4px;margin-top:var(--s-3);border-radius:var(--r-full);background:var(--surface-3);overflow:hidden}
 .st-meter i{display:block;height:100%;width:0;border-radius:inherit;background:var(--err);transition:width var(--d-3) var(--ease),background var(--d-2)}
 .st-meter i[data-lv=warn]{background:var(--warn)}.st-meter i[data-lv=ok]{background:var(--ok)}

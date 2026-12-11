@@ -101,3 +101,25 @@ test('FR-106 ⌘⇧A là lệnh Activity của Bảng lệnh, phím được app
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'phim.js'), 'utf8'), /'cmd\+shift\+a'/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'main.swift'), 'utf8'), /\("Activity", "A", \[\.command, \.shift\], "cmd\+shift\+a"\)/);
 });
+
+test('AC-371 dòng bị từ chối hiện «Refused» (nặng) kèm «as <danh tính>»; lọc được theo danh tính; dòng prod-sign-in cũ vẫn hiện', async () => {
+  const t = mo([
+    dong(HOM + ' 11:00:00', 'trigger', { env: 'PROD', repo: 'cfm-api', ket_qua: 'tu_choi', nguon: 'jenkins', danh_tinh: 'ops@jenkins' }),
+    dong(HOM + ' 10:00:00', 'push', { env: 'uat', doi_tuong: 'acc' }),
+    dong(HOM + ' 09:00:00', 'prod-sign-in', { env: 'PROD' }),
+  ]);
+  t.moHoatDong(); await ngat();
+  const r = t.$('#hd-ds').querySelectorAll('.hd-dong');
+  assert.equal(r.length, 3);
+  assert.match(r[0].textContent, /TriggerPRODRefusedas ops@jenkins/);
+  assert.ok(r[0].querySelector('.kq').classList.contains('nang'));
+  assert.equal(r[0].querySelector('.hd-ai b').textContent, 'ops@jenkins');
+  assert.equal(r[1].querySelector('.hd-ai'), null);
+  assert.match(r[2].textContent, /PROD sign-in \(old\)/);
+  const o = t.$('#hd-o');
+  o.value = 'OPS@JENKINS'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  o.value = 'refused'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  assert.doesNotMatch(shell.slice(shell.indexOf('const HD_TT'), shell.indexOf('const HD_KQ')), /Sign in to PROD/);  // AC-368 gỡ nốt phần còn lại của shell
+});

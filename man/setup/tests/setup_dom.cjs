@@ -32,6 +32,14 @@ const click = (el) => { if (!el || el.disabled) return null; return fire(el, 'cl
 const ngat = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 
 // ── Ảnh /setup/m giả (cùng khoá với man/setup/cau/midnight.view) ──
+// prod_access (cau/prod_access.view): paFx({ jenkins: 'het_phien', ... }) đặt trạng thái từng nguồn; nguồn không nêu là khong_dung
+const PA_NGUON = ['jenkins', 'argo', 'aws', 'keycloak'];
+const PA_LY = { khong_dung: 'Not used in this workspace.', chua_kiem: 'Not checked yet.', dang_kiem: 'Checking access…', thieu: 'No Jenkins PROD token yet.', tu_choi: 'Jenkins PROD refused this token (HTTP 403).', het_phien: 'Token rejected (HTTP 401). Paste a new one.', loi: 'Cannot reach Jenkins PROD. Check your VPN.', san_sang: '' };
+function paFx(tt = {}, them = {}) {
+  const ds = PA_NGUON.map((n) => ({ nguon: n, trang_thai: tt[n] || 'khong_dung', ma: null, ly_do: PA_LY[tt[n] || 'khong_dung'], danh_tinh: tt[n] === 'san_sang' ? `${n}-ops` : null, sua: `setup:prod:${n}`, luc: 1, ...(them[n] || {}) }));
+  const dung = ds.filter((r) => r.trang_thai !== 'khong_dung');
+  return { ds, san_sang: dung.filter((r) => r.trang_thai === 'san_sang').length, tong: dung.length, dau: (dung.find((r) => r.trang_thai !== 'san_sang') || {}).nguon || null };
+}
 const ENVS = ['SIT', 'PT', 'UAT', 'PREPROD'];
 function fx(over = {}) {
   const base = {
@@ -45,11 +53,11 @@ function fx(over = {}) {
       gitlab: { url: 'https://gitlab.corp.example', token: true, ok: true, err: '', who: '@lantt', scope: 'api, read_repository', last: 4, label: 'Personal access token' },
       jenkins: { np: { url: 'https://jenkins.nonprod.corp.example', token: true, ok: true, err: '', who: 'lantt', last: 4 }, prod: { url: 'https://jenkins.prod.corp.example', token: false, ok: null, err: '', who: '', last: null } },
       argo: { np: { url: 'https://argocd.nonprod.corp.example', token: true, ok: false, err: 'Token expired. Sign in again.', who: '', exp: '', last: 2, dang: false, bao: '', nhac: '', kieu: '', cach: '' },
-        prod: { url: '', kept: false, token: false, ok: null, err: '', who: '', exp: '', last: null, session: true } },
+        prod: { url: '', token: false, ok: null, err: '', who: '', exp: '', last: null, dang: false, bao: '' } },
       aws: { url: 'https://aeh.awsapps.com/start', ok: true, err: '', tools: true, brew: true, who: 'SSO · aeh', exp: 'Session ends 18:40', profiles: 4, dang: false, cai_dang: false, loi: '', chu: 'Working' },
     },
     code: { set: true, changed: 12 * 1440, remember: '15', places: 'Jenkins (Replay, Retrigger Helm, Rebuild, Trigger builds), Waiting (Approve, Reject) and API write requests outside PREPROD' },
-    idle: { on: true, min: '15' }, prod: { co: false, da: false, luc: '', con_phut: 0, dang: false, loi: '', profile: '', profiles: 1 },
+    idle: { on: true, min: '15' }, prod_access: paFx(), // AC-365 (FR-233): C-PROD-1 của prod_access.view; EduAI không có PROD nên cả bốn khong_dung
     tools: { ds: [['python3', '/opt/homebrew/bin/python3', 'Python 3.12.7'], ['git', '/usr/bin/git', 'git version 2.45.1'], ['ssh', '/usr/bin/ssh', 'OpenSSH_9.8p1'], ['tmux', '/opt/homebrew/bin/tmux', 'tmux 3.5a'], ['aws', '', ''], ['kubectl', '/opt/homebrew/bin/kubectl', 'Client v1.31.2'], ['node', '/opt/homebrew/bin/node', 'v22.11.0'], ['brew', '/opt/homebrew/bin/brew', 'Homebrew 4.4.6'], ['claude', '', ''], ['ttyd', '', '']]
       .map(([n, p, v]) => ({ n, path: p, src: p ? 'path' : '', env: '', v, optional: n === 'ttyd', own: ['git', 'kubectl', 'claude'].includes(n),
         for: { python3: 'Starting Jig', git: 'Tags, push, merge requests', ssh: 'SSH', tmux: 'SSH terminals that survive restarts', aws: 'Fetch Secrets, AWS SSO', kubectl: 'Pod logs from Argo CD', node: 'Argo sign-in window', brew: 'Installing the tools above', claude: 'Ask Claude on a host (SSH)', ttyd: 'Only with CAU_TERM=ttyd' }[n],
@@ -158,4 +166,4 @@ const iconsOf = (root) => {
   walk(root, null);
   return out;
 };
-module.exports = { G, PROTO, fx, ENVS, fire, click, ngat, mountJig, mountProto, anatomy, labels, iconsOf, keyOf, suKien };
+module.exports = { G, PROTO, fx, paFx, ENVS, fire, click, ngat, mountJig, mountProto, anatomy, labels, iconsOf, keyOf, suKien };

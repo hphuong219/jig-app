@@ -43,8 +43,8 @@ function reply(u, method) {
   if (p === '/sm/profile') return { profile: S.profile, ws: { ten: 'CFM', tag: 'classforme', du_an: 'classforme' }, envs: S.envs || ['SIT', 'PT', 'UAT', 'PREPROD'], dang_do: S.dang_do, loi_do: S.loi_do, ...(S.cmpOff ? { doi_chieu: false } : {}) };
   if (p === '/sm/truong') return S.tr ? S.tr(new URLSearchParams(u.split('?')[1]).get('env')) : { loi: 'not mocked ' + u }; // AC-392: Fill secrets
   if (p === '/sm/ds') return S.ds || { own: [], hidden: 0, envs: ['PREPROD'] };
-  if (p === '/sm/dang-nhap' && method === 'POST') return { ok: true, lenh: 'aws sso login --use-device-code' };
-  if (p === '/sm/dang-nhap') return { pha: S.pha, ma: 'WXKD-PLQM' };
+  if (p === '/sm/dang-nhap' && method === 'POST') return S.pkce ? { ok: true, lenh: 'aws sso login --sso-session aeh', pkce: true } : { ok: true, lenh: 'aws sso login --use-device-code', pkce: false }; // AC-357
+  if (p === '/sm/dang-nhap') return S.pkce ? { pha: S.pha, pkce: true } : { pha: S.pha, ma: 'WXKD-PLQM', pkce: false };
   if (p === '/sm/ma-tran') return S.mx || { hang: [] };
   if (p === '/sm/doi-chieu' && method === 'POST') return { ok: true };
   if (p === '/sm/doi-chieu') return { dang: false };
@@ -573,4 +573,31 @@ test('AC-392 ← ma_tran_trang: Jenkins «View in Secrets» (sessionStorage jig-
     assert.match(doc.querySelector('[data-det] .sm-det-h').textContent, /notification.*PT/);
     assert.ok(!ses.has('jig-secret-o'), 'khoá đã xoá: mở lại màn không nhảy ô nữa');
   } finally { globalThis.sessionStorage = goc; P.click = click; Object.assign(S, { mx: null }); }
+});
+
+test('AC-357: CLI ≥ 2.22 (pkce) thì thẻ Sign in không có .sm-code, chỉ «Finish sign-in in your browser»; CLI cũ vẫn hiện mã như AC-294', async (t) => {
+  S.loi_do = {}; S.dang_do = false;
+  const xem = async (pkce) => {
+    S.pkce = pkce; S.pha = 'wait';
+    S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT'], status: 'expired', left: 0, shared: false }];
+    await dung();
+    JIG.secret.go('list'); await ngat(60); // test trước để màn ở tab Matrix (ui.tab nhớ giữa các lần dựng)
+    bam($('[data-signin]'));
+    await ngat(60);
+    const mo = { code: !!$('.sm-code'), h: $('.sm-signin h3').textContent };
+    await cho(40); await ngat(60);
+    const cho_ = { code: $('.sm-code') && $('.sm-code').textContent, h: $('.sm-signin h3').textContent, card: $('.sm-signin').textContent, sess: $('[data-sess]').textContent };
+    bam($('[data-cancel]')); await ngat(60);
+    return { mo, cho: cho_ };
+  };
+  t.after(() => { S.pkce = false; S.pha = 'wait'; });
+  const a = await xem(true);
+  assert.strictEqual(a.mo.code, false, 'pkce: thẻ mở không có .sm-code');
+  assert.strictEqual(a.cho.code, null, 'pkce: lúc chờ không có .sm-code');
+  assert.strictEqual(a.cho.h, 'Finish sign-in in your browser');
+  assert.doesNotMatch(a.cho.card, /WXKD|····/);
+  assert.match(a.cho.sess, /Finish sign-in in your browser/);
+  const b = await xem(false);
+  assert.strictEqual(b.cho.code, 'WXKD-PLQM', 'CLI cũ: mã thiết bị hiện như AC-294');
+  assert.strictEqual(b.cho.h, 'Approve the request in your browser');
 });

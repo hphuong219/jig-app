@@ -68,11 +68,14 @@ if co_ca 400; then
   # Bản phát hành và bản --fork: chỉ đọc Info.plist, không mở.
   (cd "$D" && zsh build-app.sh) >/dev/null || exit 3; I="$D/build/Jig.app/Contents/Info.plist"
   kiem AC-400 'bản phát hành: SUFeedURL đúng D-90' "$([ "$($PB -c 'Print SUFeedURL' "$I" 2>/dev/null)" = "$FEED_THAT" ] && echo 1)" "$($PB -c 'Print SUFeedURL' "$I" 2>&1)"
+  kiem AC-464 'bản phát hành: CFBundleIdentifier giữ vn.classforme.jig' "$([ "$($PB -c 'Print CFBundleIdentifier' "$I" 2>/dev/null)" = vn.classforme.jig ] && echo 1)" "$($PB -c 'Print CFBundleIdentifier' "$I" 2>&1)"
   kiem AC-400 'bản phát hành: không tự kiểm, không tự cài' "$([ "$($PB -c 'Print SUAllowsAutomaticUpdates' "$I" 2>/dev/null)" = false ] && [ "$($PB -c 'Print SUEnableAutomaticChecks' "$I" 2>/dev/null)" = false ] && echo 1)"
   kiem AC-400 'bản phát hành: JIG_FEED không đổi được feed' "$(rm -rf "$D/build/Jig.app"; (cd "$D" && JIG_FEED=http://127.0.0.1:1/x.xml zsh build-app.sh) >/dev/null && [ "$($PB -c 'Print SUFeedURL' "$I" 2>/dev/null)" = "$FEED_THAT" ] && echo 1)"
   rm -rf "$D/build/Jig.app"
   (cd "$D" && zsh build-app.sh --fork) >/dev/null || exit 3
   kiem AC-400 'bản --fork: không có SUFeedURL' "$($PB -c 'Print SUFeedURL' "$D/build/jig-fork.app/Contents/Info.plist" >/dev/null 2>&1 || echo 1)"
+  IF="$D/build/jig-fork.app/Contents/Info.plist"
+  kiem AC-464 'bản --fork: CFBundleIdentifier và JIG_KEYCHAIN_SERVICE là vn.jig.fork, Info.plist không còn classforme' "$([ "$($PB -c 'Print CFBundleIdentifier' "$IF" 2>/dev/null)" = vn.jig.fork ] && [ "$($PB -c 'Print LSEnvironment:JIG_KEYCHAIN_SERVICE' "$IF" 2>/dev/null)" = vn.jig.fork ] && ! grep -q classforme "$IF" && echo 1)" "$($PB -c 'Print CFBundleIdentifier' "$IF" 2>&1) $($PB -c 'Print LSEnvironment:JIG_KEYCHAIN_SERVICE' "$IF" 2>&1)"
   rm -rf "$D/build/jig-fork.app"
 fi
 
