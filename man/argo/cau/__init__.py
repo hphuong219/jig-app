@@ -48,4 +48,20 @@ SCOPE = {
 }
 NEW: dict = {}
 PLANS = {"/argo/sync": lambda: argo.sync_plans, "/argo/xoa": lambda: argo_xoa.delete_plans}
-PLAN_ENV = PLANS  # FR-171, FR-199: server chốt phiên PROD và gõ tên env theo env của kế hoạch (Sync gõ ở mọi env: confirm.TYPE_ALWAYS)
+
+
+class TypedEnv:
+    """FR-171, FR-237 (AC-381): server đòi gõ env theo kế hoạch (cau/server._plan_env đọc .get(ma)["env"]). Env của kế hoạch là env sẽ gõ (trường go:
+    «PROD» khi env đi cụm PROD, kể cả PREPROD uses PROD), không phải env thật: confirm.refusal của lõi từ chối «PREPROD» mà không sửa lõi. PLANS giữ kế hoạch gốc cho 409."""
+
+    def __init__(self, store):
+        self.store = store
+
+    def get(self, code, default=None):
+        p = self.store.get(code)
+        if not isinstance(p, dict):
+            return default
+        return {"env": p.get("go") or argo.type_env(p.get("env") or "")}
+
+
+PLAN_ENV = {"/argo/sync": lambda: TypedEnv(argo.sync_plans), "/argo/xoa": lambda: TypedEnv(argo_xoa.delete_plans)}  # Sync, xoá gõ ở mọi env: confirm.TYPE_ALWAYS

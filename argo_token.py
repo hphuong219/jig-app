@@ -36,8 +36,8 @@ TOKEN_VAR = {"nonprod": "ARGO_NONPROD_TOKEN", "prod": "ARGO_PROD_TOKEN"}  # FR-1
 
 def read_token(which: str = "nonprod") -> str:
     """FR-100: Keychain trước; tệp của bản cũ chỉ còn khi chưa chuyển được (Keychain từ chối), vẫn dùng để không mất phiên.
-    Cụm prod: token chỉ có trong phiên PROD của cầu, cầu đưa qua biến ARGO_PROD_TOKEN cho tiến trình này; không Keychain, không tệp."""
-    if which == "prod":  # FR-199, Q-M10: biến của phiên PROD trước, rồi Keychain ARGO_PROD_TOKEN (Setup › Connections lưu bền)
+    Cụm prod (FR-237): Keychain ARGO_PROD_TOKEN (Setup › Connections lưu bền); biến ARGO_PROD_TOKEN chỉ còn cho scope() của chính tiến trình này. Không tệp."""
+    if which == "prod":  # FR-199, Q-M10: biến đã đặt (scope) trước, rồi Keychain ARGO_PROD_TOKEN
         t = os.environ.get("ARGO_PROD_TOKEN", "")
         if not t:
             try:
@@ -82,7 +82,7 @@ def status(which: str = "nonprod") -> dict:
 def run(params_of: list[str]) -> None:
     which = to_chuc.cluster(params_of[1]) if len(params_of) > 1 else "nonprod"  # health-check sit repo:tag: env ở tham số thứ hai
     if not status(which)["con_phut"]:
-        sys.exit("Argo PROD needs the PROD session. Sign in to PROD." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
+        sys.exit("Argo PROD token expired or missing. Sign in to Argo PROD in Setup." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
     py = ROOT / ".venv/bin/python"
     py = str(py) if py.exists() else sys.executable
     scope(which)

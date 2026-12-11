@@ -98,7 +98,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
                   CAU_ARGO_TOKEN=str(T / "argo.token"), ARGO_NONPROD_URL=URL, JIG_SECURITY_BIN=str(T / "bin/security"), CAU_VAI_MAC_DINH="ops", PATH=str(T / "bin") + ":" + os.environ["PATH"])
 
 import du_an  # noqa: E402
-from cau import codes, config, prod_session, runner  # noqa: E402
+from cau import codes, config, runner  # noqa: E402
 from man.argo.cau import argo
 
 sai = 0
@@ -201,7 +201,13 @@ try:
     ENVX = {**os.environ, "PATH": config.PATH_ENV}
     out = subprocess.run([sys.executable, str(G / "argo_token.py"), "sync", "prod", "prod-cfm-order-svc", R], capture_output=True, text=True, env=ENVX).stdout
     check("FR-199: tiến trình con tới PROD chỉ qua cụm PROD; Setup chưa có địa chỉ Argo PROD thì Not set (chua-dat), không gọi Argo nào", json.loads(out.strip().splitlines()[-1]).get("loi") == "chua-dat" and not GOI, [out, GOI])
-    check("cầu: env PROD bị chặn ở prod_session.gate (chưa có phiên PROD) dù bảng có lọt app PROD", prod_session.gate("PROD") is not None)
+    goc_find = argo.find_app
+    argo.find_app = lambda a: ("order-svc", "PROD")
+    try:
+        kp = argo.sync_plan("prod-cfm-order-svc")
+    finally:
+        argo.find_app = goc_find
+    check("AC-381 cầu: env PROD không còn chốt phiên PROD: sync_plan đi thẳng tới bước đọc Argo PROD (Not set ở đây)", kp.get("kieu") == "chua-dat", kp)
     # AC-322 (FR-217): lô mở 4 kế hoạch cùng lúc lúc đệm argo-app lạnh → một tiến trình app-ds đọc Argo, ba lời gọi kia chờ rồi trúng đệm
     import contextvars
     runner.delete_buffer("argo-app")
