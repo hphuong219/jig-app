@@ -30,15 +30,17 @@ Một nguồn cho màu, chữ, khoảng cách, component và helper của mọi 
 
 ## API `ui/jig.js`
 
-Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV`, `ENVS`, `ENV_C`, `HIGH`, `APPROVAL`, `store`, `SafeHTML`. `window.JIG` là chính `JIG`.
+Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV`, `ENVS`, `ENV_C`, `HIGH`, `APPROVAL`, `store`, `sstore`, `SafeHTML`. `window.JIG` là chính `JIG`.
 
 | Hàm | Ghi chú |
 |---|---|
-| `JIG.screen(id, { render(el, ctx), show?(), busy?() })` | `ctx = { ws, project, envs, sub }`; `show` khi shell mở lại màn; `busy()` trả câu việc dở (shell hỏi trước khi đổi workspace) |
+| `JIG.screen(id, { render(el, ctx), show?(), busy?() })` | `ctx = { ws, project, envs, sub }` (`envs` = `JIG_ENVS`; rỗng là rỗng; còn PROD của Project tới AC-422, màn theo nguồn đưa qua `withProd`; PROD nhớ của cửa sổ giữ ở `JIG.env`, danh sách của màn quyết); `show` khi shell mở lại màn; `busy()` trả câu việc dở (shell hỏi trước khi đổi workspace) |
 | `icon(name, cls?)` → SafeHTML | 51 icon của `LINE` (42 của `app.js` + 9 của `screens/ssh.js`: up, back, jump, more, file, upload, hide, pencil, edit), viewBox 24, stroke 1.8, currentColor |
 | `brand(name, size=22, { mono, tile })` → SafeHTML | jenkins thường: huy hiệu tròn `--brand-tile`, glyph 78 %; helm dùng `tile` |
 | `html\`…${x}…\`` → SafeHTML; `raw(s)` | giá trị chèn được escape; SafeHTML và mảng giữ nguyên |
-| `JIG.envTabs({ envs, onChange, busy })` → `.seg` | pill trượt, `aria-label=Environment`; `busy()` trả lý do thì giữ env, toast; nối shell (`envDang`, `nhanEnv`, viền PROD), nhớ env theo workspace qua `chung.js`; sự kiện `jig:env` |
+| `JIG.envTabs({ envs, prod, onChange, busy })` → `.seg` | pill trượt, `aria-label=Environment`; `busy()` trả lý do thì giữ env, toast; nối shell (`envDang`, `nhanEnv`, `envDs`, viền PROD), nhớ env theo workspace qua `chung.js`; sự kiện `jig:env`. AC-411 (D-80): có khoá `prod` (kể cả `undefined` = chưa biết) thì danh sách = `withProd(envs, prod)`; không có khoá `prod` thì vẽ đúng `envs` như cũ. `seg.setProd(co)` thêm, bớt tab PROD khi hàng C-PROD-1 về muộn; `seg.envs()` danh sách đang vẽ. **Chỉ bấm của người dùng và `nhanEnv`/`chonEnvTay` của shell mới ghi nhớ env**; tab PROD chưa có hay bị bớt thì về env thấp đầu im lặng (phát `jig:env`, không ghi nhớ) nên PROD nhớ của cửa sổ còn cho màn khác; tab PROD về sau mà người dùng chưa bấm tab nào thì chọn lại PROD. Env thấp rỗng, không nhớ PROD: `JIG.env === ''`, màn vẽ trạng thái trống |
+| `JIG.withProd(envs, co)` → `string[]` | AC-411, hàm thuần: `envs` bỏ PROD, thêm đúng một `'PROD'` cuối nếu `co`. `co`: `true`/`false`, hàng C-PROD-1 (`co === true`), mảng hàng (một hàng `co === true` là đủ), `null`/`undefined` = không. Không đổi mảng vào |
+| `JIG.envMem(key)` → `{ get(ws), set(ws, e) }` | AC-411: nhớ env của thanh riêng (Waiting). `get`: sessionStorage `jig-m-<key>-<ws>` trước, rồi localStorage cùng khoá (bỏ nếu PROD). `set`: luôn sessionStorage; localStorage chỉ khi không phải PROD |
 | `JIG.env`, `JIG.setEnv(e)` | env của trang |
 | `JIG.tabs(items, { active, onChange })` → `{ el, select }` | items `{ id, label, icon? }`; label là chuỗi (escape) hay `html\`\`` |
 | `JIG.modal({ title, body, actions, danger, width, onMount })` → Promise | Esc, bấm nền (kể cả nền phủ rail của shell) → `null` |
@@ -55,7 +57,7 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.sub()`, `JIG.setSub(s)` | đoạn sau `/` của hash shell (`#setup/tools`) |
 | `JIG.get(path, o?)`, `JIG.post(path, body, o?)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }`. `o = { signal, task, du_an }` (AC-470): `task` → `X-Jig-Task`, `du_an` → `X-Jig-Project`; bị abort → kết quả huỷ, không phải «Jig cannot be reached.» |
 | `JIG.task(nhan, fn, opts)` → kết quả của `fn` | tác vụ hiện trên rail và dải của shell; xem «Tác vụ» dưới đây |
-| `JIG.ws()`, `JIG.fullView(on)`, `JIG.store.get/set`, `JIG.sleep` | `store` khoá `jig-m-*` |
+| `JIG.ws()`, `JIG.fullView(on)`, `JIG.store.get/set`, `JIG.sstore.get/set`, `JIG.sleep` | `store` khoá `jig-m-*` ở localStorage; `sstore` cùng khoá ở sessionStorage (của riêng cửa sổ), `set(k, null)` xoá |
 | `JIG.prodGate(src, quyen, act)` → `{ on, tt, why, fix, fixLabel, of, nguon }` | AC-369 (FR-234), hàm thuần. `src` = C-PROD-1 của nguồn (`cau/prod_access.py`), `quyen` = C-PROD-2 của mục `{ quyen: {act}, ly_do: {act} }` (hay `{ act }` trần), không có (API) = không áp dụng. `dang_kiem`/`null` → tắt «Checking access…»; `khong_dung` → bật (`na`); trạng thái khác `san_sang` → tắt, `why` = `ly_do`, `fix` = `sua` (`setup:prod:<nguon>`), `of: 'src'`; `quyen[act] === false` → tắt, `of: 'item'`; `null` → bật, `tt: 'chua_ro'` «Permission not checked» (Q-A). `kiem_lai` không đổi gì |
 | `JIG.prodGateAll([{ src, quyen, act }])` | nút thanh lô (Waiting, lô Argo): một mục tắt thì tắt, «n of m selected cannot <act>: <lý do>»; rỗng → tắt «Nothing selected.» |
 | `JIG.prodNote(src, { retry, who })` → SafeHTML | callout `id="pg-<nguon>"`: `.callout.info` «Checking access to …» khi đang kiểm; `.callout.err` lý do + nút `[data-pg-fix]` (Open Setup / Sign in AWS / Edit login) + Retry `[data-pg-retry]` khi có `retry` (hàm gọi lại; mọi Retry phát `jig:pg-retry`); sẵn sàng: rỗng hay «as <danh_tinh>» khi `who`. **Màn dùng `prodBtn` phải vẽ `prodNote` của nguồn**: nút tắt vì nguồn chỉ trỏ `aria-describedby` vào callout này |

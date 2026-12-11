@@ -175,7 +175,7 @@ def ac67():
     D.plans["x"] = {}
     add = D.du_an.add(new)
     D.after_project_switch()
-    ok_new = (list(D.SERVICES) == ["api-one"] and D.ENV_ORDER == ["SIT", "UAT"] and D.SM_ENV == ["sit", "uat", "prod"] and D.AUTO_APPROVE == {"UAT"} and D.ENV_JENKINS["prod"] == "UAT" and "x" in D.plans and D.begin("x", "SIT", "").get("sai_du_an")
+    ok_new = (list(D.SERVICES) == ["api-one"] and D.ENV_ORDER == ["SIT", "UAT"] and D.SM_ENV == ["sit", "uat", "prod"] and D.AUTO_APPROVE == {"UAT", "PROD"} and D.ENV_JENKINS["prod"] == "PROD" and "x" in D.plans and D.begin("x", "SIT", "").get("sai_du_an")
               and P.url_job(base, "SIT", "api-one") == base + "/job/AEH/job/line/job/SIT/job/team/job/svc/job/api-one/" and P.tag() == "team")
     no_compare = "No secret file for sit" in D.start_compare("sit", "main")["loi"] and not P.compare_on({**new, "khuon": {"repos": {"api-one": {"muc": "chua_ho_tro"}}}})  # M-ST15: chưa quét mã thì Compare tự quét; quét rồi mà không so được mới tắt
     other_attempt = subprocess.run([sys.executable, "-c", "import du_an;print(du_an.code())"], cwd=G, capture_output=True, text=True).stdout.strip()
