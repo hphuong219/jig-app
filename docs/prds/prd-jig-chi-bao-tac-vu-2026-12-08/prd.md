@@ -1,6 +1,6 @@
 ---
 title: "Jig: chỉ báo tác vụ đang chạy trên rail và topbar, kèm Cancel"
-status: Q1 duyệt (2026-12-11); Plan, Stack chờ Q2
+status: Q1, Q2 duyệt (2026-12-11); chờ PR #16, #17 vào main rồi LÀM. Q2-c: đóng hộp khi tác vụ trong hộp còn chạy thì huỷ tác vụ
 created: 2026-12-10
 ---
 # PRD: chỉ báo tác vụ đang chạy, kèm Cancel

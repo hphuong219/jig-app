@@ -1,6 +1,6 @@
 # Plan — Chỉ báo tác vụ đang chạy, có Cancel (2026-12-11)
 
-Trạng thái: chờ Q2 (Plan, Stack, và các câu Q2-a..c ở §8). Gộp từ `plan/<chủ>.md` của 10 chủ. Chi tiết `tệp:dòng`, falsifier và khối `units.toml` nằm trong từng plan con; bảng dưới chỉ là chỉ mục.
+Trạng thái: Q2 duyệt (2026-12-11, Authority: «duyệt cả ba Q2-a Q2-b Q2-c»). LÀM sau khi PR #16 và #17 vào main. Gộp từ `plan/<chủ>.md` của 10 chủ. Chi tiết `tệp:dòng`, falsifier và khối `units.toml` nằm trong từng plan con; bảng dưới chỉ là chỉ mục.
 
 Số dòng trong plan con lấy theo nhánh PR #17 (3ffdc3c, đã chứa PR #16). Mọi AC làm sau khi PR #16 và #17 vào main, rồi rebase. Phiên LÀM dò lại theo tên hàm.
 
@@ -117,7 +117,7 @@ Chỉ sửa chữ mô tả và thêm dòng; không mở luồng, bộ nhớ hay 
 - **vo:** nhận `tests/tac_vu_gia.cjs`, `tests/khung_tac_vu.test.cjs`, `tests/hoat_dong.test.cjs`, `tests/khung_huy.py`. Sửa `chu.toml` lúc khai từng đơn vị tạo ra tệp đó, vì tệp chưa có thì `chu.py sinh` báo MẪU RỖNG.
 - Tệp e2e mồ côi khác mà api và secret nêu: gán cho đúng màn lúc khai AC-482, AC-481a.
 
-## 8. Câu hỏi Q2 cho Authority
+## 8. Câu hỏi Q2 cho Authority — CHỐT 2026-12-11: duyệt cả ba
 - **Q2-a:** duyệt Plan (21 đơn vị, đường găng ở §2) và Stack (không đổi).
 - **Q2-b:** duyệt phần sửa `chu.toml` ở §7.
 - **Q2-c:** đóng hộp thoại (modal hay drawer) khi tác vụ trong hộp còn chạy thì huỷ tác vụ đó. Nếu không đồng ý: đóng hộp chỉ ẩn hộp, tác vụ vẫn chạy và vẫn hiện trên rail.
