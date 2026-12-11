@@ -13,7 +13,6 @@ import time
 from pathlib import Path
 
 import argo_token
-import du_an
 import to_chuc
 from argo_token import status as argo_status
 from cau import owner, prod_access, workspaces
@@ -44,17 +43,21 @@ READY_TEXT = {  # (trang_thai, ma) → ly_do; bảng §4 của xet/jig-svc-argo.
 
 
 def _ready_row(trang_thai: str, ma: str | None = None, danh_tinh: str | None = None) -> dict:
-    ly = "" if trang_thai in ("san_sang", "khong_dung") else READY_TEXT.get((trang_thai, ma)) or READY_TEXT.get(trang_thai) or READY_TEXT["loi"]
-    if trang_thai == "khong_dung":
-        ly = "No project in this workspace uses Argo PROD."
+    ly = "" if trang_thai == "san_sang" else READY_TEXT.get((trang_thai, ma)) or READY_TEXT.get(trang_thai) or READY_TEXT["loi"]
     return {"nguon": "argo", "trang_thai": trang_thai, "ma": ma, "ly_do": ly, "danh_tinh": danh_tinh, "sua": SETUP_FIX, "luc": int(time.time())}
 
 
+def prod_configured(ws: str = "") -> bool:
+    """AC-413 (D-80, FR-242, FR-246): Argo PROD «đã cấu hình» = có URL Argo PROD (biến ARGO_PROD_URL, Setup, devops.env; của cả máy, ws không tính).
+    Một luật cho tab PROD của màn (argo.envs) và «co» của C-PROD-1 (prod_access). Chỉ đọc tệp, biến: không mạng, không tiến trình con."""
+    return bool(to_chuc.cluster_url("argo", "prod"))
+
+
 def _prod_project(ws: str) -> str:
-    """Project đầu tiên của workspace có env ở cụm prod (PROD, hay PREPROD khi PREPROD uses PROD); không có thì rỗng."""
+    """Project đầu tiên của workspace (chỉ để đặt JIG_DU_AN cho tiến trình con; địa chỉ, token Argo PROD là của cả máy); không có thì rỗng."""
     for c in (workspaces.find(ws or "") or {}).get("du_an") or []:
-        if any(to_chuc.cluster(e) == "prod" for e in (du_an.find(c) or {}).get("envs") or []):
-            return c
+        if c:
+            return str(c)
     return ""
 
 
@@ -64,13 +67,12 @@ def _child_env(project: str) -> dict:
 
 
 def prod_ready(ws: str) -> dict:
-    """C-PROD-1 của Argo PROD. Không Project nào của workspace đi cụm prod: khong_dung, không gọi gì. Chưa có địa chỉ Argo PROD: thieu/chua_dat, không gọi gì.
-    Còn lại: một tiến trình con argo_token.py san-sang prod (≤ READY_LIMIT giây; quá thì loi/qua_gio). Trả đúng khoá C-PROD-1, không token."""
-    code = _prod_project(ws)
-    if not code:
-        return _ready_row("khong_dung")
-    if not to_chuc.cluster_url("argo", "prod"):
+    """C-PROD-1 của Argo PROD. AC-413 (D-80): Project khai PROD hay không không tính; khong_dung do prod_access sinh khi co (prod_configured) sai.
+    Chưa có địa chỉ Argo PROD: thieu/chua_dat, không gọi gì (phòng hờ). Có địa chỉ: một tiến trình con argo_token.py san-sang prod (≤ READY_LIMIT giây;
+    quá thì loi/qua_gio). Trả đúng khoá C-PROD-1, không token."""
+    if not prod_configured(ws):
         return _ready_row("thieu", "chua_dat")
+    code = _prod_project(ws)
     try:
         r = subprocess.run([sys.executable, str(Path(argo_token.__file__).resolve()), "san-sang", "prod"], capture_output=True, text=True,
                            timeout=READY_LIMIT, env=_child_env(code))
@@ -86,4 +88,4 @@ def prod_ready(ws: str) -> dict:
     return _ready_row(k["trang_thai"], ma, who if k["trang_thai"] == "san_sang" else None)
 
 
-prod_access.register("argo", prod_ready)
+prod_access.register("argo", prod_ready, co=prod_configured)  # AC-413: một luật «đã cấu hình» với argo.envs()

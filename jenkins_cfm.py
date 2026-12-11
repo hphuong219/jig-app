@@ -138,6 +138,12 @@ def live(which: str) -> bool:
     return which != "prod" or bool(to_chuc.cluster_url("jenkins", "prod"))
 
 
+def envs() -> list:
+    """AC-412 (D-80, FR-243): env của màn Jenkins = env thấp của Project + PROD khi có URL Jenkins PROD (cùng luật du_an.envs_man, client.envs).
+    Đọc ENV_ORDER của module này (= du_an.ENV_ORDER; test bơm danh sách env qua K.ENV_ORDER) nên lọc PROD tại chỗ như du_an.envs_low."""
+    return [e for e in ENV_ORDER if e != P.PROD] + ([P.PROD] if live("prod") else [])
+
+
 def jenkins_of(which: str):
     """FR-122: client Jenkins của một cụm. Client PROD của skill phải trỏ đúng địa chỉ PROD (to_chuc.cluster_url, chưa đặt riêng thì là địa chỉ
     nonprod); client nonprod không được trỏ vào địa chỉ PROD riêng. Sai thì dừng trước mọi lời gọi."""
@@ -279,7 +285,7 @@ def started_by(b: dict) -> dict:
 def me() -> None:
     """FR-161: người dùng của token Jenkins ở từng cụm Project dùng (id để so với ai_id của build). Không in token."""
     out = {}
-    for which in sorted({to_chuc.cluster(f) for f in ENV_ORDER}):
+    for which in sorted({to_chuc.cluster(f) for f in envs()}):  # AC-412: cụm prod theo URL, không theo Project
         if not live(which):
             continue
         jk = jenkins_of(which)
@@ -301,7 +307,7 @@ def table(only: str = "") -> None:
             "actions[parameters[name,value],causes[_class,userId,userName]]]]")
     plan, stop = [], None  # plan: (env, client, thư mục) theo thứ tự tuần tự; stop: lỗi lúc lập (NotSet, thiếu token…), nêu sau các thư mục đứng trước
     try:
-        for f in ENV_ORDER:
+        for f in envs():  # AC-412 (D-80): PROD theo URL Jenkins PROD, không theo Project
             if only and str(f).upper() != only.upper():  # tab Status chỉ đọc env đang xem: PROD bị từ chối không làm hỏng env khác
                 continue
             which = to_chuc.cluster(f)  # FR-122: mỗi env đọc ở cụm của nó, với token của cụm đó
@@ -595,7 +601,7 @@ def build_view(url: str) -> None:
 def pending() -> None:
     """Build của project đang pause chờ duyệt, dạng JSON cho trang Status. Chỉ đọc."""
     found, seen = [], set()
-    for which in sorted({to_chuc.cluster(e) for e in ENV_ORDER} or {"nonprod"}):  # FR-122: build chờ của từng cụm, đọc bằng token của cụm đó
+    for which in sorted({to_chuc.cluster(e) for e in envs()} or {"nonprod"}):  # AC-412  # FR-122: build chờ của từng cụm, đọc bằng token của cụm đó
         if not live(which):  # FR-172: Not set
             continue
         jk = jenkins_of(which)
@@ -642,7 +648,8 @@ def check(item: str) -> None:
         jk = jenkins_of("nonprod")
         name = (jk.get(jk.url.rstrip("/") + "/me/api/json", "id") or {}).get("id")
         try:
-            stdin_data = bool(jk.get(sorted(P.parent_url(jk.url, ENV_ORDER[0]))[0] + "api/json", "name"))
+            low = P.envs_low()  # AC-412: env thấp nhất (không PROD); Project cũ chỉ có PROD thì env thấp rỗng → không thử thư mục
+            stdin_data = bool(jk.get(sorted(P.parent_url(jk.url, low[0]))[0] + "api/json", "name")) if low else False
         except J.HttpError:
             stdin_data = False
         print(json.dumps({"ok": True, "ten": name, "vao": stdin_data}))

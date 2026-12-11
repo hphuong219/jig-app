@@ -2,7 +2,8 @@
 Mọi lời gọi đi qua jenkins_cfm.py (runner.run): token chỉ ở tiến trình con. Không có luật giao diện; câu lỗi là câu chung của nguồn (runner.classify, gate).
 
 Hàm công khai: status_table(new), clusters(), me(new), pending(new), check_gate(b, new), gate_result(rc, log, ref);
-prod_ready(ws, fresh), forget_prod() (AC-373: C-PROD-1 của Jenkins PROD, màn Jenkins đăng ký vào cau/prod_access).
+prod_ready(ws, fresh), forget_prod() (AC-373: C-PROD-1 của Jenkins PROD, màn Jenkins đăng ký vào cau/prod_access);
+prod_configured(ws), envs() (AC-412, D-80: tab PROD của Jenkins theo URL Jenkins PROD, không theo Project).
 Hằng: END, GATE_PASS, GATE_FAIL, GATE_LINE. Màn Jenkins, Waiting, GitLab gọi qua đây, không gọi mã của nhau."""
 
 from __future__ import annotations
@@ -31,10 +32,21 @@ GATE_FAIL = re.compile(r"\|\s*(\w+): FAIL \S+ #(\d+) \S+ ([A-Z]+)")  # dòng ❌
 GATE_LINE = re.compile(r"^✅ (\S+)\s+ref=.*?\s+sha=\S+\s+→\s+(.*?)\s+\|", re.M)
 
 
+def prod_configured(ws: str = "") -> bool:
+    """AC-412 (D-80, FR-242): Jenkins PROD «đã cấu hình» = có URL cụm prod (biến, Setup › General, devops.env kể cả mẫu skill; Q1-P7).
+    Của cả máy nên bỏ qua ws. Chỉ đọc tệp: không mạng, không tiến trình con, không đệm (gỡ URL là thấy ngay)."""
+    return bool(to_chuc.cluster_url("jenkins", "prod"))
+
+
+def envs() -> list:
+    """AC-412 (FR-243): env của màn Jenkins = env thấp của Project + PROD cuối khi Jenkins PROD đã cấu hình (du_an.envs_man, luật một chỗ)."""
+    return du_an.envs_man(prod_configured())
+
+
 def clusters() -> list[dict]:
-    """FR-122: env của Project đọc ở cụm nào, để màn Builds ghi đang đọc từ đâu (địa chỉ, không token)."""
+    """FR-122: env của màn Jenkins đọc ở cụm nào, để màn Builds ghi đang đọc từ đâu (địa chỉ, không token). AC-412: theo envs(), không theo Project."""
     by: dict[str, list] = {}
-    for e in config.ENV_ORDER:
+    for e in envs():
         by.setdefault(to_chuc.cluster(e), []).append(e)
     # FR-172: cụm prod chưa có địa chỉ: url rỗng, not_set, chu nói đường về Setup › General (trang hiện Not set)
     return [{"cum": c, "url": to_chuc.cluster_url("jenkins", c), "env": envs, "not_set": not to_chuc.cluster_url("jenkins", c),
@@ -81,12 +93,16 @@ def _row(tt: str, ly_do: str, ma: str | None = None) -> dict:
 
 
 def _prod_project(ws: str) -> str:
-    """Project đầu tiên của workspace có env ở cụm prod (PROD, hay PREPROD khi PREPROD uses PROD): tiến trình con chạy ở Project đó."""
+    """Project để tiến trình con chạy `kiem san_sang` (chỉ GET /me, không cần job của Project): Project đầu của workspace, không có thì Project
+    đang dùng. AC-412 (D-80): không còn lọc theo Project.envs — Project không khai PROD vẫn kiểm Jenkins PROD khi có URL."""
     w = workspaces.find(ws or "")
     for c in (w or {}).get("du_an") or []:
-        if any(to_chuc.cluster(e) == "prod" for e in (du_an.find(c) or {}).get("envs") or []):
+        if du_an.find(c):
             return c
-    return ""
+    try:
+        return str(du_an.current().get("ma") or "")
+    except Exception:  # noqa: BLE001 — chưa có Project nào: tiến trình con không chạy được
+        return ""
 
 
 def ready_row(rc: int, out: str) -> dict:
@@ -108,10 +124,13 @@ def ready_row(rc: int, out: str) -> dict:
 
 def prod_ready(ws: str, fresh: bool = False) -> dict:
     """AC-373 (FR-235): phép kiểm C-PROD-1 của Jenkins PROD, đăng ký vào cau/prod_access. Một GET /me ở tiến trình con (token không qua đây).
-    Không Project nào của workspace dùng cụm prod: khong_dung, không gọi gì. Đệm theo địa chỉ PROD: tốt 5 phút, lỗi 30 giây; fresh bỏ đệm."""
+    AC-412 (D-80): chưa có URL Jenkins PROD → khong_dung, không gọi gì; có URL thì kiểm dù Project không khai PROD.
+    Đệm theo địa chỉ PROD: tốt 5 phút, lỗi 30 giây; fresh bỏ đệm."""
+    if not prod_configured(ws):
+        return _row("khong_dung", "Jenkins PROD: Not set. Add its address in Setup › General.")
     code = _prod_project(ws)
     if not code:
-        return _row("khong_dung", "No project in this workspace uses Jenkins PROD.")
+        return _row("khong_dung", "No project is open, so Jig cannot check Jenkins PROD.")
     key, now = to_chuc.cluster_url("jenkins", "prod"), time.time()
     with _prod_lock:
         hit = _prod.get(key)

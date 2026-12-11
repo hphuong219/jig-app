@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """waiting_cum.py — AC-359 (FR-231): thiếu hay sai dạng token Jenkins PROD thì build nonprod và MR GitLab vẫn đọc và hiện;
 lỗi của cụm PROD đi khoá riêng `cum_loi.prod` theo khuôn C-PROD-1, không vào `loi.jenkins`, không có `loi.gitlab`.
+AC-412 (D-80): env phía Jenkins theo URL Jenkins PROD (approval_envs, handled_one), không theo Project; không URL thì không PROD, không gọi PROD.
 AC-360 (FR-231): một nguồn chết (SystemExit hay ngoại lệ lạ) không kéo nguồn kia, cả hai chiều Jenkins ↔ GitLab; xu-ly không thoát.
 
     python3 man/jenkins/tests/waiting_cum.py
@@ -138,11 +139,45 @@ for err, tt, ma in ((J.HttpError(401, "https://jk-prod.example/me/api/json"), "h
     check("AC-359", f"Jenkins PROD {ma}: cum_loi.prod {tt}/{ma}, nonprod và MR vẫn có, loi.jenkins không nhận lỗi PROD",
           c.get("trang_thai") == tt and c.get("ma") == ma and c.get("ly_do") and nonprod_ok(d), d)
 
-# FR-172 giữ nguyên: PROD chưa đặt địa chỉ vẫn vào chua_dat, không thành cum_loi.
+# AC-412 (D-80, FR-243): env của Waiting phía Jenkins theo URL Jenkins PROD, không theo Project (Project.envs không còn PROD sau AC-411).
+EO, PEO = K.ENV_ORDER, P.ENV_ORDER
+K.ENV_ORDER = P.ENV_ORDER = ["SIT", "UAT"]  # Project không khai PROD (jenkins_cfm.envs đọc ENV_ORDER của module; du_an.ENV_ORDER cho đường cũ)
+check("AC-412", "có URL Jenkins PROD: approval_envs có PROD cuối, không dựa AUTO_APPROVE", W.approval_envs() == ["UAT", "PROD"], W.approval_envs())
+d, so, w = run("u:t")
+check("AC-412", "có URL, Project không khai PROD: waiting_read đọc cụm PROD (build PROD vào hàng chờ)",
+      "prod" in w and ("PROD", "prod") in [(b["env"], b["cum"]) for b in d.get("build", [])] and d.get("envs") == ["UAT", "PROD"], {"w": w, "d": d})
+ip = J.inputs
+J.inputs = lambda jk, b: []  # build đã rời hàng chờ
+u7 = P.url_job("https://jk-prod.example", "PROD", "svc") + "7/"
+calls.clear()
+h = W.handled_one(u7)
+check("AC-412", "có URL: handled_one nhận URL build PROD của Project không khai PROD (đọc kết quả ở cụm prod)",
+      h.get("kq") == "approved" and [x for x in calls if x[0] == "prod" and x[1].startswith(u7)], {"h": h, "calls": calls})
+
+# Không URL Jenkins PROD (biến, to-chuc.json, devops.env đều trống): không PROD, không Not set PROD, không gọi Jenkins PROD.
 os.environ["JENKINS_PROD_URL"] = ""
-d, so, w = run(None)
-check("AC-359", "PROD chưa đặt địa chỉ: vẫn chua_dat như FR-172, không thêm cum_loi (một ca chỉ một dòng lỗi PROD)",
-      d.get("chua_dat") == ["PROD"] and d.get("cum_loi") == {} and nonprod_ok(d), d)
+calls.clear()
+h = W.handled_one(u7)
+check("AC-412", "không URL: handled_one không nhận build PROD, không gọi gì", h == {"kq": "", "ai": ""} and not calls, {"h": h, "calls": calls})
+J.inputs = ip
+check("AC-412", "không URL: approval_envs không có PROD", W.approval_envs() == ["UAT"], W.approval_envs())
+d, so, w = run("u:t")
+check("AC-412", "không URL: chua_dat không có PROD, không cum_loi, không lời gọi Jenkins PROD, nonprod và MR vẫn có",
+      d.get("chua_dat") == [] and d.get("cum_loi") == {} and "prod" not in w and d.get("envs") == ["UAT"] and nonprod_ok(d), {"w": w, "d": d})
+os.environ["JIG_PREPROD_USES"] = "prod"
+DA2 = {**DA, "envs": ["SIT", "UAT", "PREPROD"]}
+(T / "goc/du-an.json").write_text(json.dumps({"dang": "cum", "ds": [DA2], "ghi_de": {}}), encoding="utf-8")
+env2 = {**os.environ, "JENKINS_NONPROD_URL": "http://127.0.0.1:9", "JENKINS_NONPROD_TOKEN": "u:t"}
+p = subprocess.run([sys.executable, str(G / "nguon/jenkins/waiting_read.py"), "doc", "jenkins"], cwd=G, capture_output=True, text=True, timeout=60, env=env2)
+try:
+    d = json.loads(p.stdout.strip().splitlines()[-1])
+except (IndexError, ValueError):
+    d = {"_rc": p.returncode, "_out": p.stdout[-600:], "_err": p.stderr[-600:]}
+check("AC-412", "không URL, PREPROD dùng cụm PROD (tiến trình con thật): PREPROD giữ Not set (chua_dat), không có PROD",
+      d.get("chua_dat") == ["PREPROD"] and d.get("envs") == ["UAT", "PREPROD"], d)
+(T / "goc/du-an.json").write_text(json.dumps({"dang": "cum", "ds": [DA], "ghi_de": {}}), encoding="utf-8")
+os.environ["JIG_PREPROD_USES"] = "nonprod"
+K.ENV_ORDER, P.ENV_ORDER = EO, PEO
 os.environ["JENKINS_PROD_URL"] = "https://jk-prod.example"
 
 # 4. Tiến trình con thật: skill thật, không token PROD. Nonprod trỏ vào cổng đóng ở máy này (lỗi nonprod là việc khác).

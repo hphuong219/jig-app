@@ -21,18 +21,23 @@ q1 = lambda q, k: q.get(k, [""])[0]
 
 # AC-373 (FR-235): phép kiểm C-PROD-1 của Jenkins PROD. Đăng ký lúc nạp màn (cau/, nguon/ không nạp man/): Setup, Connections, Waiting đọc qua
 # prod_access.view() mà không cần mở màn Jenkins. quen: prod_access.forget("jenkins") xoá luôn đệm riêng của client.
-prod_access.register("jenkins", jk.prod_ready, quen=jk.forget_prod)
+# AC-412 (D-80, FR-242): co = Jenkins PROD đã cấu hình (có URL), tab PROD của màn theo cờ này.
+prod_access.register("jenkins", jk.prod_ready, quen=jk.forget_prod, co=jk.prod_configured)
 
 
 def ready(q) -> dict:
-    """GET /jenkins/quyen?env=<ENV>[&moi=1]: C-PROD-1 của Jenkins PROD cho nút ghi của env. Env ở cụm nonprod: ap_dung false, không kiểm gì.
-    moi (Refresh): bỏ đệm rồi kiểm lại ở nền; trang hỏi lại mỗi 1,5 giây khi còn dang_kiem. Không chặn (prod_access)."""
-    if to_chuc.cluster(q1(q, "env")) != "prod":
-        return {"san_sang": None, "ap_dung": False}
+    """GET /jenkins/quyen[?env=<ENV>[&moi=1]]: C-PROD-1 của Jenkins PROD cho nút ghi của env. Env ở cụm nonprod: ap_dung false, không kiểm gì.
+    moi (Refresh): bỏ đệm rồi kiểm lại ở nền; trang hỏi lại mỗi 1,5 giây khi còn dang_kiem. Không chặn (prod_access).
+    AC-412: mọi câu trả có co (Jenkins PROD đã cấu hình); không env → chỉ {co}: không one(), không kiểm nền, không mạng (trang đọc lúc mở)."""
     ws = str(workspaces.active().get("ma") or "")
+    co = prod_access.cau_hinh(ws, "jenkins")
+    if "env" not in q:
+        return {"co": co}
+    if to_chuc.cluster(q1(q, "env")) != "prod":
+        return {"san_sang": None, "ap_dung": False, "co": co}
     if "moi" in q:
         prod_access.forget("jenkins", ws)
-    return {"san_sang": prod_access.one(ws, "jenkins", fresh="moi" in q), "ap_dung": True}
+    return {"san_sang": prod_access.one(ws, "jenkins", fresh="moi" in q), "ap_dung": True, "co": co}
 
 ROUTES = {
     ("GET", "/jenkins"): lambda h, q: h._send(pages.tool_page(PAGE, h.shared_js()), "text/html; charset=utf-8"),

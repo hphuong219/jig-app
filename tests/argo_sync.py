@@ -275,6 +275,25 @@ try:
         check("AC-325 mã quá hạn: «expired», 0 POST; mở lại → mã mới, cùng ban, han 600, gửi mã mới đúng một POST",
               "expired" in cu.get("loi", "") and k2.get("ma") and k2["ma"] != k["ma"] and k2.get("ban") == k.get("ban") and k2.get("han") == 600 and r4.get("ok")
               and [g[1] for g in GOI if g[0] == "POST"] == [f"/api/v1/applications/{LO[1]}/sync"], [cu, k2.get("ma"), r4, GOI])
+    # AC-413 (D-80, FR-246): Project pa không khai PROD (SIT, PT). Có URL Argo PROD thì Sync PROD tìm được app PROD (đệm argo-bang:PROD mà trang
+    # vừa đọc), không «not in the Argo list»; không URL thì từ chối như cũ. Không gửi gì tới Argo nonprod.
+    with du_an.scope("pa"):
+        dem = (time.time() + 20, {"apps": [{"ten": "prod-pa-lo-a-svc", "repo": "lo-a-svc"}]})
+        os.environ["ARGO_PROD_URL"] = "http://127.0.0.1:9"  # cổng đóng: Argo PROD giả không có, chỉ cần cầu nhận PROD là env của màn
+        try:
+            runner.delete_buffer("argo-app")
+            runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+            GOI.clear()
+            co = argo.sync_plan("prod-pa-lo-a-svc")
+            post_co = [g for g in GOI if g[0] == "POST"]
+        finally:
+            os.environ.pop("ARGO_PROD_URL", None)
+        runner.delete_buffer("argo-app")
+        runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+        khong = argo.sync_plan("prod-pa-lo-a-svc")
+        runner.delete_buffer("argo-bang:PROD")
+    check("AC-413 F2: Project không khai PROD, có URL Argo PROD: Sync PROD không «not in the Argo list» (tới bước đọc Argo PROD), 0 POST; không URL: «not in the Argo list»",
+          "not in the Argo list" not in str(co.get("loi") or co.get("cau") or "") and co.get("loi") and not post_co and "not in the Argo list" in str(khong.get("loi") or ""), [co, khong])
     (T / "argo.token").write_text("x.e30.y")
     runner.delete_buffer("argo-app")
     k = argo.sync_plan("sit-cfm-order-svc")

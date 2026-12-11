@@ -70,9 +70,12 @@ const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'O
     { ten: 'order-svc-7f9c-q8r2m', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app', 'istio-proxy'], hong: false }],
   secrets: [{ ten: 'order-svc-env', ns: 'pay-sit', es: 'order-svc', aws: 'sit/pay/order-svc' }], quyen_xoa: true, quyen_xoa_cau: '' };
 const json = (d) => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(d)) });
+let coArgo = true; const coGoi = []; // AC-413: co của hàng argo ở GET /setup/prod (true: có URL Argo PROD); coGoi: mỗi lần trang đọc
 window.fetch = async (u, o = {}) => {
   const [p, qs] = String(u).split('?'); const q = new URLSearchParams(qs || '');
   const body = o.body ? JSON.parse(o.body) : null;
+  // AC-413 (D-80): GET /setup/prod (C-PROD-1, trường co của AC-410) quyết tab PROD của màn; ngoài goi để các đếm cũ giữ nguyên
+  if (p === '/setup/prod') { coGoi.push(coArgo); return json({ ds: [{ nguon: 'argo', trang_thai: coArgo ? 'san_sang' : 'khong_dung', co: coArgo, sua: 'setup:prod:argo' }], co: { argo: coArgo } }); }
   goi.push([o.method || 'GET', p, body || Object.fromEntries(q), (o.headers || {})['X-Jig-Project'] || '']);
   const da = (o.headers || {})['X-Jig-Project'];
   if (p === '/argo/bang' && da) return json(da === 'pay' ? { ...bang.SIT, luc: '10:40', apps: [{ ...SIT[1], ten: 'sit-pay-ledger' }] } : { loi: 'qua-gio', cau: 'Argo did not answer in time.' });
@@ -98,6 +101,7 @@ window.fetch = async (u, o = {}) => {
   }
   if (p === '/argo/log') return json({ dong: ['panic: missing DB_URL'], gio: ['2026-11-30T02:59:59Z'], tong: null, cat: false, pod: q.get('pod'), c: q.get('c'), prev: true, full: false });
   if (p === '/argo/hoi') return json({ ok: true, cau: 'Claude Code is open in Terminal with your question (12 lines) typed in. Read it, then press Return to send.' });
+  if (p === '/argo/app') return json({ bang: { 'order-svc': { SIT: [SIT[0]] } }, khong_doc: [], luc: '10:45' }); // AC-413: Compare environments
   return json({ loi: 'Not found' });
 };
 
@@ -596,4 +600,72 @@ test('AC-379 Argo PROD chưa sẵn sàng: nút ghi tắt kèm lý do, callout Op
     bang.PROD = goc; doc.querySelectorAll('.backdrop').forEach((x) => x.remove());
     await moiEnv('SIT');
   }
+});
+
+// ── AC-413 (D-80, FR-243, FR-246): tab PROD của Argo theo URL Argo PROD (co của hàng argo ở GET /setup/prod), không theo Project khai PROD ──
+// Fixture JIG_ENVS vẫn có PROD (Project cũ khai PROD): màn bỏ PROD đó, chỉ thêm PROD khi co. Mỗi test tự dựng màn (bien_lai chạy theo tên).
+const tabs = () => doc.querySelectorAll('#env-chung [data-env]').map((b) => b.getAttribute('data-env'));
+const chon = () => (doc.querySelector('#env-chung [aria-selected=true]') || { getAttribute: () => '' }).getAttribute('data-env');
+async function moLai(co, env) {
+  coArgo = co; if (env !== undefined) JIG.env = env;
+  const h = doc.createElement('div'); view.replaceChildren(h); JIG.screens.argo.render(h, { envs: window.JIG_ENVS }); await ngat(20);
+}
+const docBang = (e) => goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.env === e).length;
+
+test('AC-413 F1/F2: không URL Argo PROD (co false) thì không có tab PROD dù Project khai PROD, Compare không cột PROD; có URL thì tab PROD đứng cuối, cột PROD có', async () => {
+  try {
+    await moLai(false, 'SIT');
+    assert.deepEqual(tabs(), ['SIT', 'PT'], 'co false: không tab PROD');
+    assert.equal(doc.querySelector('[data-env="PROD"]'), null);
+    bam($('[data-m=cmp]')); await ngat(10);
+    assert.deepEqual($$('.ag-cmp .row.head > span').map(txt), ['Repo', 'SIT', 'PT'], 'co false: Compare không cột PROD');
+    assert.match($('.ag-cmp .row.head').getAttribute('style'), /repeat\(2,/);
+    bam($('[data-m=latest]')); await ngat(4);
+    await moLai(true, 'SIT');
+    assert.deepEqual(tabs(), ['SIT', 'PT', 'PROD'], 'co true: tab PROD cuối');
+    bam($('[data-m=cmp]')); await ngat(10);
+    assert.deepEqual($$('.ag-cmp .row.head > span').map(txt), ['Repo', 'SIT', 'PT', 'PROD'], 'co true: Compare có cột PROD');
+    bam($('[data-m=latest]')); await ngat(4);
+  } finally { coArgo = true; }
+});
+
+test('AC-413 F4: mở màn khi env nhớ là SIT (có URL) thì vẫn SIT, không thành PROD; env nhớ là PROD của cửa sổ thì chờ co rồi chọn lại PROD, không đọc SIT trước', async () => {
+  try {
+    goi.length = 0;
+    await moLai(true, 'SIT');
+    assert.equal(JIG.env, 'SIT'); assert.equal(chon(), 'SIT');
+    assert.equal(docBang('PROD'), 0, 'không đọc PROD'); assert.equal(docBang('SIT'), 1);
+    goi.length = 0;
+    await moLai(true, 'PROD');
+    assert.equal(JIG.env, 'PROD'); assert.equal(chon(), 'PROD');
+    assert.equal(docBang('SIT'), 0, 'PROD nhớ: không đọc SIT trước khi co về'); assert.equal(docBang('PROD'), 1);
+    goi.length = 0;
+    await moLai(false, 'PROD');
+    assert.equal(JIG.env, 'SIT', 'co false: về env thấp'); assert.deepEqual(tabs(), ['SIT', 'PT']);
+    assert.equal(docBang('SIT'), 1, 'đọc bảng env thấp đúng một lần'); assert.equal(docBang('PROD'), 0);
+  } finally { coArgo = true; await moLai(true, 'SIT'); }
+});
+
+test('AC-413 F7: đang ở PROD mà cầu trả loi env (URL vừa xoá) hay src.co false thì tab PROD rút, về env thấp và đọc lại; quay lại màn (show) thì tab theo co mới', async () => {
+  const goc = bang.PROD;
+  try {
+    await moLai(true, 'SIT');
+    await moiEnv('PROD'); assert.equal(JIG.env, 'PROD');
+    delete bang.PROD; // cầu: PROD không còn là env của màn
+    goi.length = 0; bam($('[data-a=refresh]')); await ngat(20);
+    assert.deepEqual(tabs(), ['SIT', 'PT'], 'loi env: tab PROD rút');
+    assert.equal(JIG.env, 'SIT'); assert.equal(docBang('SIT'), 1, 'đọc lại bảng env thấp');
+    bang.PROD = { ...goc, src: { nguon: 'argo', trang_thai: 'khong_dung', co: false, ma: null, ly_do: 'No Argo CD PROD address. Add it in Setup › General.', danh_tinh: null, sua: 'setup:prod:argo', luc: 0 } };
+    await moLai(true, 'SIT'); await moiEnv('PROD'); await ngat(10);
+    assert.deepEqual(tabs(), ['SIT', 'PT'], 'src.co false: tab PROD rút'); assert.equal(JIG.env, 'SIT');
+    bang.PROD = goc;
+    // shell mở lại màn (khiMo → show): đọc lại co
+    await moLai(true, 'SIT');
+    const n0 = coGoi.length;
+    coArgo = false; JIG.screens.argo.show(); await ngat(10);
+    assert.ok(coGoi.length > n0, 'show đọc lại /setup/prod'); assert.deepEqual(tabs(), ['SIT', 'PT'], 'xoá URL rồi quay lại: không tab PROD');
+    coArgo = true; JIG.screens.argo.show(); await ngat(10);
+    assert.deepEqual(tabs(), ['SIT', 'PT', 'PROD'], 'thêm URL rồi quay lại: có tab PROD');
+    assert.equal(JIG.env, 'SIT', 'thêm tab không tự chọn PROD');
+  } finally { bang.PROD = goc; coArgo = true; await moLai(true, 'SIT'); }
 });

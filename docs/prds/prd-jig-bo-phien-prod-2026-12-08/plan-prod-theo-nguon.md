@@ -19,6 +19,8 @@ Nhánh: `feat/bo-phien-prod-2026-12-08` (PR vào v2.2.0). Unit khai trong `.shie
 | 3 ∥ | AC-416 | secret | M | 410, 411, 382–386 (cùng tệp) | `man/secret/tests/sm_midnight.py sm_do.test.cjs` | e2e_sm_prod_wk pha «chỉ tệp» |
 | 3 ∥ | AC-423 | ssh | S | 411 | Add host `man/ssh/cau/__init__.py:68` → `envs_man(True)` | — |
 | 3 ∥ | AC-424 | git | S | 411 | `man/git/cau/mr.py:229` ENV_ORDER[0] khi Project chỉ có PROD | — |
+| 3 ∥ | AC-425 | cho | S | 412 | `man/cho/tests/cho_duyet.py:103` kỳ vọng envs theo D-80 (có URL Jenkins PROD → có PROD); hệ quả AC-412 | — |
+| 3 ∥ | AC-426 | setup | S | 412 | `man/setup/tests/setup_cau.py:113-127` ca AC-304 sai_cum đi qua `kiem san_sang`; giữ câu `PROD_WHY["sai_cum"]`; hệ quả AC-412 | — |
 | 4 | AC-415 | api | M | 410, 411, 362, 387, 388 | `man/api/tests/api_cau.py api_trang.test.cjs` | e2e_api_midnight (Project không cờ PROD) |
 | 4 | AC-414 | cho | S (test M) | 410–413, 376–378 | `man/cho/tests/cho_midnight.test.cjs cho_duyet.py` | e2e_cho_midnight_wk +3 ca |
 | 5 | AC-417 | setup | S–M | 411; gộp origin/v2.2.0 (AC-465) trước | plan setup §AC-417; xoá `tim_du_an.py:141-147`; miễn trừ M-ST18 (lead thêm §9 PRD Midnight) | — |

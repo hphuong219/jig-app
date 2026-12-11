@@ -22,8 +22,8 @@ def argo_list(new: bool = False) -> dict:
     """App Argo của repo trong project đang chọn. Chỉ đọc; ghi duy nhất là sync_run ở dưới, Jig không xoá."""
     def fetch():
         try:
-            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in config.ENV_ORDER), *config.SERVICES],
-                               capture_output=True, text=True, timeout=90, env=child_env(config.ENV_ORDER))
+            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in envs()), *config.SERVICES],
+                               capture_output=True, text=True, timeout=90, env=child_env(envs()))
             k = json.loads(r.stdout.strip().splitlines()[-1])
         except subprocess.TimeoutExpired:
             k = {"loi": "qua-gio"}
@@ -65,6 +65,13 @@ def child_env(envs) -> dict:
     env = {k: v for k, v in owner.child_env().items() if k not in ("ARGO_PROD_TOKEN", "ARGO_NONPROD_TOKEN")}
     env["PATH"] = config.PATH_ENV
     return env
+
+
+def envs() -> list[str]:
+    """AC-413 (D-80, FR-243, FR-246): env Argo của Project đang chọn = env thấp của Project (bỏ PROD) + PROD khi có URL Argo PROD (biến, Setup,
+    devops.env: cum.prod_configured, cùng luật với «co» của C-PROD-1). Project khai hay không khai PROD không tính. Không mạng, không tiến trình con.
+    Mọi phép kiểm env của cầu Argo (bảng, quyền, danh sách app, tìm app) đi qua đây, không đọc config.ENV_ORDER."""
+    return du_an.envs_man(cum.prod_configured())
 
 
 def type_env(env: str) -> str:
@@ -125,7 +132,7 @@ def find_app(app: str) -> tuple[str, str] | None:
         for env, items in by_env.items():
             if any(a["ten"] == app for a in items):
                 return repo, env
-    for e in config.ENV_ORDER:  # env chưa đọc được ở bảng mọi env (cụm PROD chưa có token Argo PROD, đệm cũ): bảng riêng của env theo tiền tố tên app
+    for e in envs():  # env chưa đọc được ở bảng mọi env (cụm PROD chưa có token Argo PROD, đệm cũ): bảng riêng của env theo tiền tố tên app
         if app.startswith(str(e).lower() + "-"):
             got = runner.memory.get(runner.counter_lock("argo-bang:" + str(e).upper()))  # chỉ đệm còn hạn, không gọi Argo cho tên lạ
             hit = next((a for a in (got[1] if got and got[0] > time.time() else {}).get("apps") or [] if a.get("ten") == app), None)
@@ -380,7 +387,7 @@ def quyen(env: str, new: bool = False) -> dict:
     quyen[app] = {"quyen": {sync, delete}, "ly_do": {sync, delete}}; null là «Permission not checked» (nút vẫn bật, Q-A). Đệm QUYEN_TTL theo
     Project, env, danh tính (argo-cani); new (Refresh) bỏ đệm của env này trừ mục học từ 403."""
     e = str(env or "").strip().upper()
-    if e not in [str(x).upper() for x in config.ENV_ORDER]:
+    if e not in [str(x).upper() for x in envs()]:
         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
     if to_chuc.cluster(e) != "prod":
         return {"env": e, "cum": "nonprod", "src": None, "quyen": {}}
@@ -463,7 +470,7 @@ TABLE_TTL = 20
 def table(env: str, new: bool = False, only: str = "") -> dict:
     """only: chỉ dòng của một repo (trang đọc lại một dòng đang chạy việc ghi để hiện pod và health thật giữa các bước, FR-193), không đụng đệm của cả bảng."""
     e = str(env or "").strip().upper()
-    if e not in [str(x).upper() for x in config.ENV_ORDER]:
+    if e not in [str(x).upper() for x in envs()]:
         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
     if only and only not in config.SERVICES:
         return {"loi": "repo", "cau": "This project has no such repo.", "env": e}
