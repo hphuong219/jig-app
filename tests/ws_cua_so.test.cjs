@@ -139,7 +139,7 @@ test('AC-205 jigDoiDa bị từ chối: ngoài workspace, cầu báo lỗi, mấ
   assert.equal(await t.ctx.jigDoiDa('cfm'), false); assert.match(t.bao().at(-1), /^This project is not in the workspace you are using\. Switch workspace first\. You are still in Pay Core\.$/); assert.deepEqual(t.post('/du-an/doi'), []); nguyen();
   t.cau.job = true; assert.equal(await t.ctx.jigDoiDa('tool'), false); assert.equal(t.bao().at(-1), 'Busy. You are still in Pay Core.'); nguyen(); t.cau.job = false;
   t.S.hong['/du-an/doi'] = 'mat'; assert.equal(await t.ctx.jigDoiDa('tool'), false); assert.equal(t.bao().at(-1), 'Jig cannot be reached. You are still in Pay Core.'); nguyen(); t.S.hong = {};
-  t.f('ap').doi = 'a request in API'; tra = false; assert.equal(await t.ctx.jigDoiDa('tool'), false); assert.deepEqual(t.S.hoi, ['Switching project discards what you have not saved: a request in API. Switch anyway?']); nguyen();
+  t.f('ap').doi = 'a request in API'; tra = false; assert.equal(await t.ctx.jigDoiDa('tool'), false); assert.deepEqual(t.S.hoi, ['Switching project discards unsaved or running work: a request in API. Switch anyway?']); nguyen();
   assert.equal(await t.ctx.jigDoiDa(''), false); assert.equal(await t.ctx.jigDoiDa('pay'), true); nguyen();
 });
 test('AC-205 jigDoiDa: cầu đã đổi mà mất câu trả lời thì hỏi lại; bấm hai lần một lời gọi; đang đổi workspace thì từ chối', async () => {

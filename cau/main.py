@@ -7,11 +7,21 @@ import os
 import signal
 import sys
 import threading
-from http.server import ThreadingHTTPServer
+from http.server import ThreadingHTTPServer as _HTTPServer
 
 import cai_dat
 
 from cau import codes, config, routes, server, tools
+
+
+class ThreadingHTTPServer(_HTTPServer):
+    """Server của cầu: trang đóng kết nối trước khi cầu trả lời (Cancel, đóng màn) thì không in traceback (D-104, AC-474).
+    Lớp con trong module này, không vá lớp của thư viện; giữ tên để dòng nghe loopback của AD-1 (tests/bat_bien.py) không đổi."""
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def main() -> None:

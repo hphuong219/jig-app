@@ -329,7 +329,7 @@ test('AC-197 API có việc gõ dở thì đổi Project ở trang khác hỏi t
   a.$('#ap-duong').value = '/orders';
   const j = await mo('jenkins', { tt: TT(ALL), phien: DANG(ALL), khung: { api: a.ctx }, xacNhan: false });
   j.ctx.jigDoiDuAn('pay'); await ngat();
-  assert.deepEqual(j.hoi, ['Switching project discards what you have not saved: changes to a request in API. Switch anyway?']);
+  assert.deepEqual(j.hoi, ['Switching project discards unsaved or running work: changes to a request in API. Switch anyway?']);
   assert.equal(j.goi.filter(([u]) => u === '/du-an/doi').length, 0);
   assert.equal(j.ctx.taiLai, undefined); assert.equal(a.ctx.taiLai, undefined);
 });

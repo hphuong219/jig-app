@@ -3172,6 +3172,52 @@ receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.tes
 falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"
 
 [[unit]]
+id = "AC-474"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Sổ tác vụ theo X-Jig-Task ở cau/runner.py; POST /tac-vu/huy giết cả nhóm tiến trình, trả {huy:true}; child_run, submit/pmap, task(\"\"), kill_group an toàn"
+scope = ["cau/runner.py", "cau/routes.py", "cau/core.py", "cau/main.py", "tests/tac_vu.py", "tests/LOI", "tests/pham_vi.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-474 tests/tac_vu.py"
+falsifier = "sh -c 'sleep 60 & sleep 60 & wait' trong tác vụ, huỷ sau 0,3 s: sau 2 s nhóm còn tiến trình, lời gọi chưa trả, hay classify không ra kieu huy; /tac-vu/huy trả khoá loi hay > 200 ms; huỷ trước mà runner.run vẫn mở con hay route vẫn chạy; tác vụ khác, luồng task(\"\"), _refresh bị giết; kill_group trên Popen không nhóm riêng không giết con hay giết cầu"
+after = []
+
+[[unit]]
+id = "AC-485"
+type = "AC"
+fr = ["FR-262"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Prototype M-K13: rail hai màn chạy, dải, warn, rail warn (Q1-a), Cancel, reduced-motion; SSH chỉ rail (Q-V1 a)"
+scope = ["docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.src.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/dung_prototype.py", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/anh/*", "tests/proto_chi_bao.py"]
+receipt_cmd = "python3 tests/proto_chi_bao.py"
+falsifier = "prototype không có khung rail warn (.chay.tre) hay còn dải nổi SSH (.tv-noi); Authority chưa duyệt khung rail warn"
+
+[[unit]]
+id = "AC-475"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "runner.open_url: HTTP trong cầu ngắt được theo id tác vụ; mọi ca huỷ (RemoteDisconnected, IncompleteRead, thân cụt) thành Cancelled"
+scope = ["cau/runner.py", "tests/tac_vu_http.py", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-475 tests/tac_vu_http.py"
+falsifier = "server giả treo 60 s: huỷ sau 0,3 s mà 2 s sau chưa trả; huỷ giữa thân (Content-Length, chunked, không Content-Length) mà nhận IncompleteRead hay bytes cụt; đọc trọn rồi huỷ mà nhận Cancelled; tác vụ khác bị ngắt; huỷ trước mà server có accept; Cancelled là OSError"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-470"
+type = "AC"
+fr = ["FR-260"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "JIG.task(nhan, fn, opts): t.id/get/post/fetch/tien/huy, jigTasks, jigDangDo gộp tác vụ (chan), dừng đồng hồ khi có hộp; tests/tac_vu_gia.cjs cho màn"
+scope = ["ui/jig.js", "ui/chung.js", "ui/README.md", "shell.html", "tests/khung_tac_vu.test.cjs", "tests/tac_vu_gia.cjs", "tests/ws_khung.test.cjs", "tests/ws_trang.test.cjs", "tests/ws_cua_so.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-470 tests/khung_tac_vu.test.cjs"
+falsifier = "fn ném lỗi mà jigTasks() còn phần tử; t.id sai khuôn lõi; t.post {du_an} thiếu X-Jig-Project hay X-Jig-Task; abort làm t.fetch reject hay JIG.post trả «Jig cannot be reached.»; hộp xác nhận mở mà tác vụ vẫn đếm giây"
+
+[[unit]]
 id = "AC-393"
 type = "AC"
 fr = ["FR-233"]
@@ -3533,3 +3579,27 @@ scope = ["man/git/cau/**", "man/git/tests/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-508 man/git/tests/tag.py"
 falsifier = "hai GET /tags?repo=svc trong 60 s chạy > 1 tiến trình con tags; tags rc≠0 mà trả không có loi hoặc lần sau trả từ đệm; /tag/chay ok mà /tags cùng repo trả bản cũ; hai Project trùng tên repo dùng chung đệm"
 after = ["AC-505"]
+
+[[unit]]
+id = "AC-486"
+type = "AC"
+fr = ["FR-266"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Cầu của Khung: Activity rc 130→huy, 131→khong_ro (Cancelled trung tính); connections không note khi huỷ, người chờ ké kiểm lại; rescan, sm_done, Find không ghi khi huỷ"
+scope = ["cau/activity.py", "cau/connections.py", "cau/project.py", "shell.html", "tests/khung_huy.py", "tests/hoat_dong.test.cjs", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-486 tests/khung_huy.py tests/hoat_dong.test.cjs"
+falsifier = "write_res(131)=='loi' hay write_res(130)!='huy'; dòng huy có lớp nang; setup_check bị huỷ mà note False; rescan bị huỷ mà store_khuon; sm_done bị huỷ mà measured đổi; Find bị huỷ mà ghi kết quả cụt"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-484"
+type = "AC"
+fr = ["FR-265"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: 11 thao tác dài khai JIG.task (huyDuoc:false, chan:false, nguon là Host); poll, SSE, pty, đọc lại cây, saveWs không khai; đóng ⌘P/⌘⇧F gọi /ssh/huy-tim"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs", "man/ssh/tests/TESTS", "man/ssh/tests/sh_nap.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-484 man/ssh/tests/ssh_tac_vu.test.cjs"
+falsifier = "/ssh/luu chờ 5 s mà jigTasks() không có phần tử man ssh nhãn chứa tên tệp, huyDuoc false; xong mà còn phần tử; 3 nhịp đọc lại cây mà jigTasks() có phần tử; upload 3 tệp mà nhãn không có «3 files»; đóng hộp ⌘P khi /ssh/tim còn chờ mà jigTasks() còn tác vụ hoặc không có POST /ssh/huy-tim"
+after = ["AC-470"]

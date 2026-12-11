@@ -39,7 +39,7 @@ duong = ["/du-an", "/workspace"]
 mo_ta = "shell.html, chuyển Project và Workspace, chỉ báo kết nối, nhật ký thao tác, bộ thành phần giao diện dùng chung."
 tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
        "cau/activity.py", "ui/**",
-       "tests/ws_nap.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs"]
+       "tests/ws_nap.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs", "tests/tac_vu_gia.cjs", "tests/khung_tac_vu.test.cjs"]
 
 [[chu]]
 ten = "jig-svc-setup"

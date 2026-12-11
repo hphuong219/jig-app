@@ -602,7 +602,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   const post = async (d, t) => (await fetchGoc(d, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) })).json();  // mặc định của app, không phải việc của một Project
   // o: tên chỗ đang đứng, rỗng là không biết thì thôi. noi: hàm báo của nơi gọi (trang vẽ #du-an-loi như 1.17), hỏng hay không có thì báo nhỏ
   const bao = (l, o, noi) => { const c = l + (!o || /You are still in/.test(l) ? '' : ' You are still in ' + o + '.'); try { if (typeof noi === 'function') return noi(c); } catch {} window.baoNho(c); };
-  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards what you have not saved: ' + ds.join('; ') + '. Switch anyway?'); };
+  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards unsaved or running work: ' + ds.join('; ') + '. Switch anyway?'); };
   // Một lần đổi mỗi lúc: bấm hai lần cùng đích thì cùng kết quả, đích khác thì từ chối
   const khoa = (dich, lam, hong, noi) => {
     if (wsDoi) { if (wsDoi.ma === dich) return wsDoi.p; bao('Still switching ' + (wsDoi.ma.startsWith('da:') ? 'project' : 'workspace') + '. Try again in a moment.', '', noi); return Promise.resolve(false); }
@@ -1289,7 +1289,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
 })();
 // ── FR-106: Bảng hoạt động (⌘⇧A, lệnh Activity). Chỉ đọc /nhat-ky, tức Nhật ký thao tác của FR-38, lấy dòng hôm nay: không có nguồn ghi thứ hai ──
 const HD_TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', 'prod-sign-in': 'PROD sign-in (old)', 'prod-sign-out': 'PROD sign-out (old)' };  // AC-371: không ai ghi mới; dòng cũ vẫn đọc được
-const HD_KQ = { ok: 'Done', loi: 'Failed', khong_ro: 'Unknown result', tu_choi: 'Refused' };  // AC-371: tu_choi = nguồn trả 401/403 cho danh tính này
+const HD_KQ = { ok: 'Done', loi: 'Failed', khong_ro: 'Unknown result', tu_choi: 'Refused', huy: 'Cancelled' };  // AC-486: huy = Cancel trước khi gửi gì (trung tính)  // AC-371: tu_choi = nguồn trả 401/403 cho danh tính này
 // Tên ngắn của đích: build Jenkins là «job #số», MR là «repo !số»; đích không phải URL giữ nguyên
 const hdTen = (u) => { let m = /\/([^/]+)\/-\/merge_requests\/(\d+)/.exec(u); if (m) return m[1] + ' !' + m[2]; m = /\/job\/([^/]+)\/(\d+)\/?$/.exec(u); if (m) return m[1] + ' #' + m[2]; return u; };
 const hdLaBuild = (u) => /^https?:\/\/.+\/job\/[^/]+\/\d+\/?$/.test(u);
@@ -1318,7 +1318,7 @@ function hdLoc(dong, q, ngay) {
       const r = tao(build ? 'button' : 'div', null, 'hd-dong'); r.setAttribute('role', 'listitem');
       const h1 = tao('div', null, 'hd-h1'); h1.append(tao('span', d.luc.slice(11, 16), 'hd-luc')); if (d.nguoi) h1.append(tao('span', d.nguoi + ':')); h1.append(tao('span', HD_TT[d.thao_tac] || d.thao_tac, 'hd-tt'));  // P:311: tên người khi nhật ký có trường nguoi
       if (d.env) h1.append(tao('span', d.env, 'hd-env' + (/^prod/i.test(d.env) ? ' prod' : '')));
-      h1.append(tao('span', HD_KQ[d.ket_qua] || d.ket_qua, 'kq j-hieu ' + (d.ket_qua === 'ok' ? 'ok' : d.ket_qua === 'khong_ro' ? 'vua' : 'nang')));
+      h1.append(tao('span', HD_KQ[d.ket_qua] || d.ket_qua, 'kq j-hieu' + (d.ket_qua === 'ok' ? ' ok' : d.ket_qua === 'khong_ro' ? ' vua' : d.ket_qua === 'huy' ? '' : ' nang')));
       if (d.danh_tinh) { const ai = tao('span', 'as ', 'hd-ai'); ai.append(tao('b', d.danh_tinh)); h1.append(ai); }  // AC-371: danh tính nguồn PROD đã dùng
       const ten = url.length ? url.map(hdTen) : [d.doi_tuong], dich = [ten.some((t) => d.repo && t.startsWith(d.repo + ' ')) ? '' : d.repo, ...ten, d.ref].filter(Boolean).join(' · ');  // build và MR đã mang tên repo
       const h2 = tao('div', [dich, d.ghi_chu].filter(Boolean).join(' — ') || '—', 'hd-h2');

@@ -229,7 +229,7 @@ test('FR-130 có việc dở ở khung nào cũng hỏi trước, gồm API và 
   for (const k of ['ct', 'jk', 'gt', 'ar', 'sm', 'ap', 'cd']) {
     let tra = false; const t = await mo({ ds: [W1, W2], dang: W1.ma, hash: '#git', confirm: () => tra }); t.moKhung(k); t.f(k).doi = 'a draft in ' + k; const phien = { ...t.phien }, kho = { ...t.kho };
     assert.equal(await t.ctx.jigDoiWs(W2.ma), false, k);
-    assert.deepEqual(t.S.hoi, ['Switching workspace discards what you have not saved: a draft in ' + k + '. Switch anyway?']);
+    assert.deepEqual(t.S.hoi, ['Switching workspace discards unsaved or running work: a draft in ' + k + '. Switch anyway?']);
     assert.deepEqual([t.post('/workspace/doi'), t.man(), t.nap(), t.phien, t.kho, t.bao()], [[], 'git', '', phien, kho, []]);
     tra = true; assert.equal(await t.ctx.jigDoiWs(W2.ma), true);
   }
