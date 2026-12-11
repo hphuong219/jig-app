@@ -37,6 +37,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `connections.check_due()` (AC-460) | cả Mac | `owner.spawn` mỗi dịch vụ quá hạn rồi join; token của cả Mac, không đọc Project | `tests/ket_noi.py` |
 | `gl_cmd.mr_list()` (PRD Jig Midnight FR-186: `nguon/gitlab/gl_cmd.py`) | Project | pool trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 | `gl_cmd.mr_view()` (AC-347 FR-225: `nguon/gitlab/gl_cmd.py`) | Project | pool 4 luồng trong tiến trình con đọc chi tiết, approvals, tệp đổi, discussions song song rồi job pipeline: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
+| `prod_access._bat_dau()`, `prod_access._giam()` (PRD bỏ phiên PROD FR-233: `cau/prod_access.py`) | cả Mac, theo workspace truyền tường minh | `owner.spawn(_giam)` một lượt mỗi khoá (nguon, ws) (`_dang`); `_giam` `owner.spawn(_goi)` chạy phép kiểm của chủ nguồn rồi `join(TIMEOUT=10)`, quá giờ thì ghi loi/qua_gio, kết quả về muộn bị bỏ (thế hệ `_gen`); không đọc Project | quét mã; `man/setup/tests/prod_access.py` |
 
 ## 2. Tiến trình con
 | Chỗ | Thuộc | Xử lý | Phép thử giữ |
@@ -67,6 +68,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
 | `cai_dat._run_install()`, `cai_dat._run_login()`, `cai_dat.aws_list()`, `do_may.check()`, `do_may.chrome_app()`, `do_may.has_clt()`, `do_may.shell_path()`, `keychain._run()`, `argo_sso.open_chrome()`, `jig_check.head_sha()`, `jig_check.remote_name()` | cả Mac | công cụ hệ thống, không đọc Project | quét mã |
 | `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login --use-device-code`) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
+| `sso.sts()` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`, `aws sts get-caller-identity --profile P`, timeout 8 s) | cả Mac | phiên SSO là của máy, không đọc Project; chỉ giữ Arn, Account; bỏ stderr | quét mã |
 
 ## 3. Bộ nhớ của tiến trình cầu
 | Chỗ | Thuộc | Xử lý | Phép thử giữ |
@@ -118,6 +120,8 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `goi_api.kc_card`, `goi_api.run_vars`, `goi_api.lock` | Project | khoá `(mã, env)` sẵn có; mã lấy từ phạm vi | 1 000 yêu cầu |
 | `cai_dat.env_lock`, `cai_dat.settings_lock`, `cai_dat.aws_lock`, `cai_dat.install_report`, `cai_dat.aws_report`, `cai_dat.aws_children`, `cai_dat.migration_report`, `cai_dat.last_items`, `to_chuc._lock`, `do_may._lock`, `do_may._shell_path`, `do_may._clt` | cả Mac | công cụ, AWS, địa chỉ của máy | quét mã |
 | `sso.login`, `sso._child`, `sso._lock` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`) | cả Mac | một lượt đăng nhập SSO mỗi lúc; chỉ giữ pha và mã thiết bị trong bộ nhớ, không token, không output | quét mã |
+| `sso._sts_memo`, `sso._sts_lock` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`) | cả Mac | nhớ kết quả sts 60 giây theo profile (rc, arn, account, luc), không token | quét mã |
+| `prod_access._dang_ky`, `prod_access._cache`, `prod_access._dang`, `prod_access._gen`, `prod_access._lock` (PRD bỏ phiên PROD FR-233: `cau/prod_access.py`) | cả Mac, khoá theo (nguon, workspace) | sổ phép kiểm C-PROD-1 của 4 chủ nguồn; bộ đệm dòng C-PROD-1 (60 s khi tốt, 15 s khi lỗi), chỉ giữ khoá C-PROD-1, không token, không value; forget() xoá và tăng thế hệ | quét mã; `man/setup/tests/prod_access.py` |
 
 ## 4. Tệp trên đĩa hai Project có thể cùng ghi
 | Tệp | Trước | Nay | Phép thử giữ |

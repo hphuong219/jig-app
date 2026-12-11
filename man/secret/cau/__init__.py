@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from cau import config, pages
+from cau import pages
 from man.secret.cau import matrix, midnight, sm
 from nguon.aws import sso
 
 PAGE_DIR = Path(__file__).resolve().parent.parent / "trang"
-PAGE_SM = pages.page_file(PAGE_DIR, "secret", PAGE_DIR / "secret.css")  # trang 1.22: Fill secrets, Compare with code (build, main), Paste JSON (Q-M6) mở trong ngăn kéo
 PAGE_MIDNIGHT = pages.page_file(PAGE_DIR, "sm", PAGE_DIR / "sm.css")  # PRD Jig Midnight §4.6: màn dựng theo prototype
 PREFIX = ("/sm", "/secret")
 
@@ -18,14 +16,8 @@ q1 = lambda q, k: q.get(k, [""])[0]
 
 
 def page(h, q):
-    """/secret là màn Midnight; /secret?cu=1 là trang 1.22 (Fill secrets, Compare with code, Paste JSON) mở trong ngăn kéo — cùng đường, không thêm đường trang mới."""
-    if "cu" in q:
-        return page_1_22(h, q)
+    """/secret là màn Midnight. Lối vào cũ của trang 1.22 (tham số «cu», gỡ ở AC-392, FR-238) cũng ra màn Midnight: không còn nhánh theo tham số."""
     return h._send(pages.tool_page(PAGE_MIDNIGHT, h.shared_js()), "text/html; charset=utf-8")
-
-
-def page_1_22(h, q):
-    return h._send(PAGE_SM.replace("__CSS__", pages.CSS).replace("__CHUNG__", h.shared_js()).replace("__ENV__", json.dumps(config.SM_ENV)).encode("utf-8"), "text/html; charset=utf-8")
 
 
 ROUTES = {

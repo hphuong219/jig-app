@@ -38,7 +38,18 @@ test('FR-200 (AC-293): nhãn phiên và thời gian còn lại đúng khuôn pro
 
 test('FR-201 (AC-294): Sign in hai pha, mã thiết bị, Cancel gọi cầu huỷ', () => {
   for (const s of ['Opening browser…', 'Waiting for approval in the browser', 'Opening the AWS sign-in page…', 'Approve the request in your browser', 'Sign-in cancelled', '/sm/dang-nhap/huy', "s.pha === 'wait'"]) assert.ok(JS.includes(s), s);
-  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b> · session valid for ${validFor(cur.left)}'), 'toast với thời gian thật của phiên (M-SM1)');
+  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b>${cur.status === \'ok\' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : \'\'}'), 'toast với thời gian thật của phiên (M-SM1)');
+});
+
+test('FR-228 (AC-355): left null (sts rc=0, CLI tự làm mới token) thì «Signed in» không kèm số, không đếm lùi, toast không «valid for»', () => {
+  const S = load();
+  assert.strictEqual(S.leftLabel(null), '');
+  assert.strictEqual(S.leftLabel(undefined), '');
+  assert.strictEqual(S.leftLabel(0), '0m left', 'số 0 vẫn là số, không lẫn với null');
+  assert.deepStrictEqual(S.sess({ status: 'ok', left: null }), ['ok', 'Signed in', '']);
+  assert.match(JS, /if \(p\.status === 'ok' && p\.left != null\) \{ p\.left -= 1;/, 'đếm lùi bỏ qua left null: không tự chuyển Session expired');
+  assert.ok(JS.includes("${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}"), 'toast Sign in xong không ghi valid for khi không biết hạn');
+  assert.ok(JS.includes("is signed in${cur.left == null ? '' : ` · ${leftLabel(cur.left)}`}"), 'toast Check the session again không kèm « · » rỗng');
 });
 
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
@@ -197,4 +208,34 @@ test('AC-350 (DOM): chạy các test AC-350 của sm_do.test.cjs (JIG.modal th�
   const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-350', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
   const ok = (r.stdout.match(/^ok \d+ - AC-350/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-350: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
+});
+
+// AC-392 (FR-238): trang Secrets 1.22 gỡ. Lối vào cũ (tham số «cu» của /secret) ra màn Midnight; không còn tệp secret.{js,html,css}; man/secret không còn
+// chữ của trang đó (câu khoá PROD, tham số «cu» bằng 1). Phần quét ui/ và shell.html chờ jig-svc-vo AC-368 nên test này chỉ quét man/secret.
+// Mẫu quét ghép từ mảnh để chính tệp này không khớp falsifier của AC-392 (rg trên man/secret).
+const quet = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['node_modules', '__pycache__'].includes(e.name) ? [] : quet(path.join(d, e.name))) : [path.join(d, e.name)]));
+test('AC-392 (FR-238): /secret với tham số cũ của trang 1.22 trả màn Midnight, giống /secret; secret.js không còn; man/secret không còn chữ của trang 1.22', () => {
+  const py = `import json, sys
+sys.path.insert(0, sys.argv[1])
+from man.secret.cau import page
+class H:
+    def shared_js(self): return "/*CHUNG*/"
+    def _send(self, b, t): self.b, self.t = b, t
+a, b = H(), H()
+page(a, {"cu": ["1"]}); page(b, {})
+s = a.b.decode("utf-8")
+print(json.dumps({"giong": a.b == b.b, "kieu": a.t, "module": '<script type="module">' in s, "man": "JIG.screen('secret'" in s, "cu": "__ENV__" in s or "dn-nut" in s}))`;
+  const r = require('node:child_process').spawnSync('python3', ['-c', py, G], { encoding: 'utf8', timeout: 60000, cwd: G, env: { ...process.env, HOME: fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jig-ac392-')) } });
+  assert.strictEqual(r.status, 0, r.stderr.slice(-1500));
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), { giong: true, kieu: 'text/html; charset=utf-8', module: true, man: true, cu: false }, 'page(q={"cu":["1"]}) là màn Midnight');
+  for (const f of ['secret.js', 'secret.html', 'secret.css']) assert.ok(!fs.existsSync(path.join(G, 'man/secret/trang', f)), `man/secret/trang/${f} phải gỡ`);
+  const mau = new RegExp(['PROD', 'KHOA'].join('_') + '|' + ['c', 'u=1'].join(''));
+  const ca = quet(path.join(G, 'man/secret')).flatMap((f) => (mau.test(fs.readFileSync(f, 'latin1')) ? [path.relative(G, f)] : []));
+  assert.deepStrictEqual(ca, [], `rg '${mau.source}' man/secret`);
+});
+
+test('AC-392 (DOM): chạy các test AC-392 của sm_do.test.cjs (ca của trang 1.22 chép sang màn Midnight)', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-392', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
+  const ok = (r.stdout.match(/^ok \d+ - AC-392/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
+  assert.ok(r.status === 0 && ok === 6 && bad === 0, `sm_do AC-392: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });

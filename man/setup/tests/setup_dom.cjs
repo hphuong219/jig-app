@@ -48,7 +48,7 @@ function fx(over = {}) {
         prod: { url: '', kept: false, token: false, ok: null, err: '', who: '', exp: '', last: null, session: true } },
       aws: { url: 'https://aeh.awsapps.com/start', ok: true, err: '', tools: true, brew: true, who: 'SSO · aeh', exp: 'Session ends 18:40', profiles: 4, dang: false, cai_dang: false, loi: '', chu: 'Working' },
     },
-    code: { set: true, changed: 12 * 1440, remember: '15', places: 'Jenkins (Replay, Retrigger Helm, Rebuild, Trigger builds), Waiting (Approve, Reject) and API write requests outside PREPROD and PROD' },
+    code: { set: true, changed: 12 * 1440, remember: '15', places: 'Jenkins (Replay, Retrigger Helm, Rebuild, Trigger builds), Waiting (Approve, Reject) and API write requests outside PREPROD' },
     idle: { on: true, min: '15' }, prod: { co: false, da: false, luc: '', con_phut: 0, dang: false, loi: '', profile: '', profiles: 1 },
     tools: { ds: [['python3', '/opt/homebrew/bin/python3', 'Python 3.12.7'], ['git', '/usr/bin/git', 'git version 2.45.1'], ['ssh', '/usr/bin/ssh', 'OpenSSH_9.8p1'], ['tmux', '/opt/homebrew/bin/tmux', 'tmux 3.5a'], ['aws', '', ''], ['kubectl', '/opt/homebrew/bin/kubectl', 'Client v1.31.2'], ['node', '/opt/homebrew/bin/node', 'v22.11.0'], ['brew', '/opt/homebrew/bin/brew', 'Homebrew 4.4.6'], ['claude', '', ''], ['ttyd', '', '']]
       .map(([n, p, v]) => ({ n, path: p, src: p ? 'path' : '', env: '', v, optional: n === 'ttyd', own: ['git', 'kubectl', 'claude'].includes(n),

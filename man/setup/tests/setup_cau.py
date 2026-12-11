@@ -291,6 +291,49 @@ try:
     r = midnight.save("workspaces", {"workspaces.all.PROD": ""})
     check("AC-334", "bỏ chọn PROD (—): Secrets không còn PROD", r.get("ok") and "PROD" not in sm_envs(), sm_envs())
 
+    # ── AC-364 (FR-233): hộp PROD access đọc cau/prod_access; route GET /setup/prod, POST /setup/prod/kiem; lưu token PROD thì nguồn đó kiểm lại ──
+    from cau import prod_access, workspaces
+    for m, p in (("GET", "/setup/prod"), ("POST", "/setup/prod/kiem")):
+        check("AC-364", f"{m} {p} thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get((m, p)) == "setup" and routes.TABLE["scope"].get((m, p)) == ("mac_get" if m == "GET" else "mac_post"))
+    env_profile.write("", {"PROD": "aeh-prod-saas"})
+    ran = []
+
+    def jk(ws):
+        ran.append(ws)
+        time.sleep(0.3)
+        return {"trang_thai": "san_sang", "danh_tinh": "lan"}
+    prod_access.register("jenkins", jk)
+    with workspaces.asked(""):
+        routes.ROUTES[("GET", "/setup/prod")](_H(), {})
+    got = _H.out
+    check("AC-364", "GET /setup/prod: 4 dòng theo NGUON của workspace yêu cầu, jenkins đang kiểm ở nền", [r["nguon"] for r in got.get("ds", [])] == list(prod_access.NGUON)
+          and got["ds"][0]["trang_thai"] == "dang_kiem" and got["tong"] == 4, got)
+    r = prod_access.one("", "jenkins", wait=True)
+    check("AC-364", "phép kiểm nhận workspace tường minh, xong thì san_sang", r["trang_thai"] == "san_sang" and ran == [""], (r, ran))
+    v = midnight.view()
+    check("AC-364", "ảnh /setup/m có khoá prod_access (4 dòng, không token)", [x["nguon"] for x in v["prod_access"]["ds"]] == list(prod_access.NGUON)
+          and v["prod_access"]["ds"][0]["trang_thai"] == "san_sang", v.get("prod_access"))
+    old_run = runner.run
+    runner.run = lambda *a, **k: (0, json.dumps({"ok": True, "ten": "lan", "vao": True}))
+    r = midnight.save_token("jenkins:prod", "0123456789abcdef7777", "lan")
+    runner.run = old_run
+    check("AC-364", "Test and save token Jenkins PROD: dòng jenkins của prod_access thành dang_kiem", r.get("ok") and prod_access.view("")["ds"][0]["trang_thai"] == "dang_kiem", r)
+    prod_access.one("", "jenkins", wait=True)
+    r = midnight.forget("jenkins:prod")
+    check("AC-364", "Forget token Jenkins PROD: dòng jenkins kiểm lại (dang_kiem)", r.get("ok") and r["prod_access"]["ds"][0]["trang_thai"] == "dang_kiem", r.get("prod_access"))
+    prod_access.one("", "jenkins", wait=True)
+    with workspaces.asked(""):
+        routes.ROUTES[("POST", "/setup/prod/kiem")](_H(), {"nguon": "gitlab"})
+        bad_src = _H.out
+        routes.ROUTES[("POST", "/setup/prod/kiem")](_H(), {"nguon": "jenkins"})
+    check("AC-364", "POST /setup/prod/kiem: nguồn lạ bị từ chối; nguồn đúng thì nguồn đó kiểm lại", bad_src.get("loi") == "Unknown PROD source." and _H.out["ds"][0]["trang_thai"] == "dang_kiem"
+          and _H.out["ds"][1]["trang_thai"] == "chua_kiem", (bad_src, _H.out))
+    prod_access.one("", "jenkins", wait=True)
+    env_profile.write("", {"PROD": ""})
+    with workspaces.asked(""):
+        routes.ROUTES[("GET", "/setup/prod")](_H(), {})
+    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == 4, (_H.out, ran))
+
     # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
     r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})
     check("FR-213", "Sharing: Save bật và ghi Project đã tick", r.get("ok") and r["xuat"]["bat"] is True and r["xuat"]["du_an"] == ["classforme"], r.get("loi"))

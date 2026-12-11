@@ -177,8 +177,8 @@ test.before(async () => {
   cau = spawn('python3', [path.join(__dirname, 'duong_ghi_cau.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, JIG_GOC: G } });
   let loi = ''; cau.stderr.on('data', (d) => { loi += d; });
   dap = await new Promise((ok, sai) => { let s = ''; cau.stdout.on('data', (d) => { s += d; if (s.includes('\n')) ok(JSON.parse(s.split('\n')[0])); }); cau.on('exit', () => sai(new Error('cầu không mở được: ' + loi.slice(-800)))); });
-  for (const p of [...dap.trang, '/secret?cu=1', '/', '/cai-dat', '/ssh', '/ssh/tach']) {  // /secret?cu=1: trang Secrets 1.22 trong ngăn kéo Fill secrets của màn Midnight
-    const r = await gui1(p === '/secret?cu=1' ? p + '&du_an=pay&ws=' : dap.trang.includes(p) ? p + '?du_an=pay&ws=' : p, {}, { method: 'GET' });
+  for (const p of [...dap.trang, '/', '/cai-dat', '/ssh', '/ssh/tach']) {  // AC-392: trang Secrets 1.22 (lối vào cũ của /secret) đã gỡ
+    const r = await gui1(dap.trang.includes(p) ? p + '?du_an=pay&ws=' : p, {}, { method: 'GET' });
     assert.equal(r.ma, 200, p); TRANG[p] = r.s;
     if (/<script type="module">/.test(r.s)) { MOD.add(p); MA[p] = thuong(r.s); KQ[p] = docTrang(MA[p]); KQ[p].goi.push(...goiModule(r.s)); } else { MA[p] = script(r.s); KQ[p] = docTrang(MA[p]); }
   }
@@ -203,9 +203,9 @@ test('AC-202 bảng đường: hai bảng không chồng nhau, cầu thật đan
 test('AC-202 đọc được mọi lời gọi ghi của mọi trang: không đường nào nằm trong biến, không lối gửi lạ', () => {
   for (const [p, k] of Object.entries(KQ)) assert.deepEqual(k.loi, [], 'trang ' + p);
   // Midnight: trang module chỉ còn hàm gửi của chung.js (guiDa); lời gọi của màn đi qua fetch đã bọc (JIG.post) hay gắn header của dòng
-  assert.deepEqual(Object.fromEntries(Object.entries(KQ).map(([p, k]) => [p, Object.keys(k.ham).sort().join()])), { '/cho': 'guiDa', '/jenkins': 'guiDa', '/git': 'guiDa', '/argo': 'guiDa', '/secret': 'guiDa', '/secret?cu=1': 'gui,guiDa', '/api': 'guiDa', '/': 'post,postTim', '/cai-dat': 'guiDa', '/ssh': 'guiDa', '/ssh/tach': 'gui,guiDa' });
+  assert.deepEqual(Object.fromEntries(Object.entries(KQ).map(([p, k]) => [p, Object.keys(k.ham).sort().join()])), { '/cho': 'guiDa', '/jenkins': 'guiDa', '/git': 'guiDa', '/argo': 'guiDa', '/secret': 'guiDa', '/api': 'guiDa', '/': 'post,postTim', '/cai-dat': 'guiDa', '/ssh': 'guiDa', '/ssh/tach': 'gui,guiDa' });
   const so = Object.values(KQ).reduce((a, k) => a + k.goi.length, 0);
-  assert.ok(so > 150 && KQ['/cai-dat'].goi.length > 25 && KQ['/secret'].goi.length > 8 && KQ['/secret?cu=1'].goi.length > 18 && KQ['/ssh'].goi.length > 25, 'số lời gọi đọc được: ' + JSON.stringify(Object.fromEntries(Object.entries(KQ).map(([p, k]) => [p, k.goi.length]))));
+  assert.ok(so > 150 && KQ['/cai-dat'].goi.length > 25 && KQ['/secret'].goi.length > 8 && KQ['/ssh'].goi.length > 25, 'số lời gọi đọc được: ' + JSON.stringify(Object.fromEntries(Object.entries(KQ).map(([p, k]) => [p, k.goi.length]))));
 });
 test('AC-202 ngoài thẻ script không có lối gửi nào: không form tự gửi, không onclick gọi cầu, không script kèm thuộc tính mà có mã', () => {
   for (const [p, h] of Object.entries(TRANG)) {
@@ -219,7 +219,8 @@ const NO_VAI = new Set();  // FR-209: màn Setup dựng lại không còn khối
 // Đường gắn Project mà sau khi dựng lại theo Midnight không trang nào gọi nữa (nợ, chỉ được bớt; báo cáo đợt 1):
 //  /duyet, /duyet/tu-choi: duyệt, từ chối một build của trang Jenkins 1.22 (FR-185 dời duyệt sang Waiting, Waiting dùng /duyet/nhieu kèm hanh_dong);
 //  (/du-an/sm: Setup Midnight đã gọi lại khi thêm Project, D-19, D-42, nên không còn ở đây.)
-const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi']);
+//  /sm/do, /sm/lap, /sm/day-lap, /sm/fetch: chỉ trang Secrets 1.22 gọi (gỡ ở AC-392); route giữ vì tests/pham_vi.py, tests/e2e_prod_kho.py còn dùng, gỡ ở AC sau cùng jig-svc-loi.
+const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi', '/sm/do', '/sm/lap', '/sm/day-lap', '/sm/fetch']);
 test('AC-202 mọi đường trang gửi đều có trong cầu, không kèm ?… (cầu so nguyên đường POST)', () => {
   const co = new Set([...dap.du_an, ...dap.mac]), thieu = [];
   for (const [p, k] of Object.entries(KQ)) for (const g of k.goi) if (!co.has(g.duong) && !(p === '/cai-dat' && NO_VAI.has(g.duong))) thieu.push(`${p}: ${g.duong} · ${g.chu}`);
@@ -295,7 +296,7 @@ const deu = async (ds, f, n = 8) => { const c = [...ds]; await Promise.all(Array
 test('AC-202 từng trang: header mà lớp thật của trang gắn vào từng đường ghi được cầu thật nhận, đúng Project', async () => {
   const s = new Set(dap.du_an), xau = []; let so = 0;
   const ca = dap.trang.map((p) => [p, {}, 'pay']);
-  ca.push(['/secret?cu=1', {}, 'pay'], ['/cai-dat', { coWs: false }, 'pay'], ['/', { da: 'pay', ws: '' }, ''], ['/', { da: '', ws: null }, ''], ['/ssh', {}, ''], ['/ssh/tach', {}, '']);
+  ca.push(['/cai-dat', { coWs: false }, 'pay'], ['/', { da: 'pay', ws: '' }, ''], ['/', { da: '', ws: null }, ''], ['/ssh', {}, ''], ['/ssh/tach', {}, '']);
   ca.push(['/cai-dat', { da: 'tool', ws: '' }, 'tool']);  // Setup gửi theo Project của Khung (1.22 wsDau; Midnight: dauSetup của chung.js)
   for (const [p, o, da] of ca) {
     const g1 = lop(p, o), bo = ssh(p) ? new Set(docTrang(CHUNG).goi.map((g) => g.duong)) : new Set();

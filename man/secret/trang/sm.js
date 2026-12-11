@@ -8,8 +8,9 @@ const H = 60; // phút
 
 // ── Hằng và hàm chung của prototype ──
 const kindOf = (k) => (/URL|DSN|ORIGINS|BROKERS/.test(k) ? 'URL' : /MS$|PORT/.test(k) ? 'number' : /KEY|SECRET|PASSWORD/.test(k) ? 'secret' : /FLAGS/.test(k) ? 'JSON' : 'text');
-const leftLabel = (m) => (m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`);
-const validFor = (m) => (m >= H ? `${Math.floor(m / H)}h${m % H ? ` ${m % H}m` : ''}` : `${m}m`);
+// FR-228: left null = phiên dùng được mà không biết hạn (sts rc=0, hay CLI tự làm mới token): «Signed in» không kèm số, không đếm lùi
+const leftLabel = (m) => (m == null ? '' : m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`);
+const validFor = (m) => (m == null ? '' : m >= H ? `${Math.floor(m / H)}h${m % H ? ` ${m % H}m` : ''}` : `${m}m`);
 const sess = (p) => (p.status === 'ok' ? ['ok', 'Signed in', leftLabel(p.left)] : p.status === 'expired' ? ['warn', 'Session expired', 'Sign in again'] : ['err', 'Not signed in', 'Sign in to read secrets']);
 const envDot = (e) => `<span class="env-dot" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}"></span>`;
 const leaf = (n) => n.split('/').pop(); // sit/saas/agentic/eaw-notification → eaw-notification (M-SM14)
@@ -139,7 +140,7 @@ function drawList(body) {
   const tick = setInterval(() => {
     if (!profEl.isConnected) { clearInterval(tick); return; }
     let changed = false;
-    PROFILES.forEach((p) => { if (p.status === 'ok') { p.left -= 1; changed = true; if (p.left <= 0) { p.status = 'expired'; p.left = 0; } } });
+    PROFILES.forEach((p) => { if (p.status === 'ok' && p.left != null) { p.left -= 1; changed = true; if (p.left <= 0) { p.status = 'expired'; p.left = 0; } } });
     if (changed && !signing && !profEl.querySelector('.sm-menu')) { drawProf(); if (cur.status !== 'ok') load(); } // menu đang mở: vẽ ở phút sau
   }, 60000);
 
@@ -166,7 +167,7 @@ function drawList(body) {
       try { await readProfiles(true); watchDo(); } catch { /* giữ ảnh cũ */ } // D-76 S2: kiểm lại phiên thì dò lại account của env (bỏ đệm locate)
       b.querySelector('svg')?.classList.remove('sm-rot');
       cur = PROFILES.find((p) => p.id === cur.id) || cur;
-      if (cur.status === 'ok') JIG.toast(`<b>${esc(cur.id)}</b> is signed in · ${leftLabel(cur.left)}`);
+      if (cur.status === 'ok') JIG.toast(`<b>${esc(cur.id)}</b> is signed in${cur.left == null ? '' : ` · ${leftLabel(cur.left)}`}`);
       else { drawProf(); load(); }
     });
   }
@@ -226,7 +227,7 @@ function drawList(body) {
     try { await readProfiles(true); watchDo(); } catch { /* đọc lại ở lần sau */ } // D-76 S2: vừa đăng nhập thì `locate` mới thấy profile này, dò lại
     cur = PROFILES.find((x) => x.id === p.id) || cur;
     drawProf(); profEl.querySelector('[data-sess]').classList.add('sm-sess-done');
-    JIG.toast(`Signed in to <b>${esc(cur.id)}</b> · session valid for ${validFor(cur.left)}`);
+    JIG.toast(`Signed in to <b>${esc(cur.id)}</b>${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}`);
     load(true);
   }
   function showSigning(p, code, phase) {

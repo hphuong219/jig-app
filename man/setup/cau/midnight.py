@@ -29,7 +29,7 @@ import du_an
 import keychain
 import to_chuc
 
-from cau import activity, codes, config, confirm, connections, export, owner, prod_session, runner, tools, workspaces
+from cau import activity, codes, config, confirm, connections, export, owner, prod_access, prod_session, runner, tools, workspaces
 from man.setup.cau import setup
 from nguon.argo import login
 from nguon.aws import env_profile  # profile theo env của workspace: Setup ghi, Secrets đọc (M-SM5)
@@ -275,6 +275,8 @@ def check_all(stale_only: bool = False) -> dict:
         todo.append("argo:np")
     if argo_prod_kept() and not stale_only:
         todo.append("argo:prod")
+    if not stale_only:
+        prod_access.forget()  # AC-364: Check everything kiểm lại cả hộp PROD access
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
         list(ex.map(check, todo))
     if not stale_only:
@@ -298,6 +300,8 @@ def save_token(u: str, value: str, user: str = "") -> dict:
         k = setup.setup_token("JENKINS_NONPROD_TOKEN" if u == "jenkins:np" else "JENKINS_PROD_TOKEN", user + ":" + value)
         if not k.get("loi"):
             _memo["jenkins" if u == "jenkins:np" else "jenkins_prod"] = {x: k[x] for x in ("ten", "vao") if x in k}
+            if u == "jenkins:prod":
+                prod_access.forget("jenkins")  # AC-364: token PROD mới, hộp PROD access kiểm lại
         return k
     if u == "argo:np":
         k = setup.setup_argo(value)
@@ -306,7 +310,10 @@ def save_token(u: str, value: str, user: str = "") -> dict:
         if not argo_prod_kept():
             return {"loi": "Argo PROD signs in with the PROD session. Use Security › Sign in to PROD…"}
         k = _keep_argo_prod(re.sub(r"^\d+:", "", value))
-        return k if k.get("loi") else _check_argo("prod")
+        if k.get("loi"):
+            return k
+        prod_access.forget("argo")  # AC-364
+        return _check_argo("prod")
     return {"loi": "Unknown connection."}
 
 
@@ -358,6 +365,7 @@ def _run_argo_prod() -> None:
         if rc == 0 and m:
             said = _keep_argo_prod(m.group(1)).get("loi", "")
             if not said:
+                prod_access.forget("argo")  # AC-364: Sign in Argo PROD xong
                 _check_argo("prod")
         elif not _argo_prod["huy"]:
             rest = ARGO_LINE.sub("", out).strip().splitlines()
@@ -415,6 +423,8 @@ def forget(u: str) -> dict:
         connections.state.pop(svc, None)
         connections.checked_at.pop(svc, None)
     _memo.pop(svc, None)
+    if u in ("jenkins:prod", "argo:prod"):
+        prod_access.forget(u.split(":")[0])  # AC-364
     runner.memory.clear()
     activity.log_event("CAI-DAT", "quen-token", name)
     return {"ok": True, **view()}
@@ -703,6 +713,7 @@ def view() -> dict:
         "preprod_env": bool(os.environ.get("JIG_PREPROD_USES")),
         "conn": units(), "code": _code(), "idle": {"on": pp["ve_thap"], "min": idle_min()},
         "prod": {k: pp[k] for k in ("co", "da", "luc", "con_phut", "dang", "loi", "profile")} | {"profiles": len(pp["profiles"])},
+        "prod_access": prod_access.view(str(workspaces.active().get("ma") or "")),  # AC-364 (FR-233): hộp PROD access đọc khoá này (AC-365)
         "tools": tool_rows(), "term_ttyd": config.TERM_MODE == "ttyd", "rail_an": rail_hidden(),
         "ws": ws, "du_an": {"ma": p["ma"], "ten": p["ten"]},
         "du_an_ds": [{"ma": i["ma"], "ten": i["ten"], "mau": i.get("mau", 0), "so_repo": len(i["repos"]), "envs": i.get("envs", []), "co_san": bool(i.get("co_san")),

@@ -4,13 +4,13 @@ Màn Secrets (FR-215): fetch, so env, Fill secrets, push, ma trận. Gọi AWS q
 
 - **Trang** (`trang/`): `sm.html`, `sm.js` (ES module, `import { JIG } from '/ui/jig.js'`), `sm.css` — màn Midnight dựng theo `prototype/screens/secret.{js,css}` (PRD Jig Midnight §4.6), phục vụ ở `/secret`.
   Fill secrets, Paste JSON, Compare with code (build, main), Set value and push dựng lại bằng component Midnight trong ngăn kéo của `sm.js` (D-23, D-46, D-47, D-48): nút `Fill in Secrets` ở chi tiết ô ma trận mở ngăn kéo đúng env, service, field; không còn ô Confirmation code (Q-M2).
-  Trang 1.22 (`secret.html`, `secret.js`, `secret.css`) còn phục vụ ở `/secret?cu=1` nhưng màn Midnight không mở nó nữa; test chung (`tests/gop.py`, `tests/duong_ghi.test.cjs`, `jig_check.py`…) còn trỏ vào trang này nên chưa gỡ (đề nghị gỡ ở bước Chốt).
+  Trang 1.22 (`secret.html`, `secret.js`, `secret.css`) đã gỡ (AC-392, FR-238); lối vào cũ của nó ra màn Midnight. Các đường cầu chỉ trang đó gọi (`/sm/sso`, `/sm/tep`, `/sm/do`, `/sm/lap`, `/sm/day-lap`, `/sm/fetch`) còn giữ vì test lõi còn dùng; gỡ ở một AC sau cùng jig-svc-loi.
 - **Cầu** (`cau/`): `__init__.py`, `matrix.py`, `sm.py`, `tep_tay.py`, `midnight.py` (FR-200 đến FR-204: profile, danh sách SM, reveal, Fetch gộp, dry-run Push theo profile của Setup). `cau/__init__.py` khai `ROUTES`, `SCOPE`, `NEW`, `PREFIX` = `/sm`, `/secret`.
 - **Nguồn**: `nguon/aws`, `nguon/jenkins`.
-- **Test**: `make test-man MAN=secret` chạy `tests/TESTS` (13 tệp 1.22 ở `tests/` gốc, cùng `man/secret/tests/sm_midnight.py`, `sm_trang.test.cjs`, `sm_dung.test.cjs`, `sm_dien.test.cjs`) và `TESTS` của các nguồn trên.
+- **Test**: `make test-man MAN=secret` chạy `tests/TESTS` (tệp cầu ở `tests/` gốc, cùng `man/secret/tests/sm_midnight.py`, `sm_trang.test.cjs`, `sm_dung.test.cjs`, `sm_dien.test.cjs`, `sm_do.test.cjs`) và `TESTS` của các nguồn trên.
 - **E2E trên Mac** (WebKit thật, `CONG=<cổng> CHUP=<ảnh> /bin/bash tests/e2e_thu.sh tests/<script>.sh`; `e2e_prod_wk.sh` chạy thẳng): `e2e_secret_midnight_wk` (luồng chính: profile, danh sách, Keys, Hold to reveal, Fill, Compare with code), `e2e_mt_wk` (Config matrix, Ignore), `e2e_sinh_wk` (Generate), `e2e_eduai_wk` (Project không Compare, Fetch rồi Fill), `e2e_cmp_wk` (Compare with code của Project khác, Lượt A là Setup), `e2e_prod_wk` (PROD). AWS giả: `tests/e2e_secret_midnight_gia.py` (AWS_CONFIG_FILE, CAU_AWS_SSO_CACHE, CAU_AWS_BOTO_PY trỏ thư mục thử; không đọc ~/.aws của Mac, không gọi AWS).
 - **Đo 1:1**: `make do-1-1 MAN=secret TRANG_THAI=<ok|flat|search|menu|expired|none|signin-open|signin-wait|keys-ok|keys-miss|keys-none|hold|fetch|cmp|cmp-bar|matrix|matrix-cell|push|push-lock|files>` (`tests/trang_thai.cjs`: bên app trả `/sm/*` bằng dữ liệu sao của prototype).
-- **Nợ ranh giới của 1.22** (`tests/ranh_gioi_no.json`): 87 selector CSS chưa có tiền tố `.sm-`, 142 tên toàn cục ngoài `JIG.secret`. Chỉ được giảm; màn dựng lại theo prototype thì gỡ hết.
+- **Nợ ranh giới** (`tests/ranh_gioi_no.json`): 0 selector CSS, 0 tên toàn cục (nợ của trang 1.22 gỡ cùng trang ở AC-392). Chỉ được giảm.
 
 ## Đường
 
@@ -18,7 +18,7 @@ Màn Secrets (FR-215): fetch, so env, Fill secrets, push, ma trận. Gọi AWS q
 
 | Phương thức | Đường | Tên mới | Phạm vi |
 |---|---|---|---|
-| GET | `/secret` | – | page (`?cu=1`: trang 1.22 trong ngăn kéo) |
+| GET | `/secret` | – | page (màn Midnight, mọi tham số) |
 | GET | `/sm/sso` | – | mac_get |
 | GET | `/sm/tep` | – | project_get |
 | GET | `/sm/doi-chieu` | – | project_get |

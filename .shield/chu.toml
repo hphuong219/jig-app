@@ -41,11 +41,11 @@ tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/own
 
 [[chu]]
 ten = "jig-svc-setup"
-tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, phiên PROD, công cụ AWS, SSO AWS"
+tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, PROD access, trạng thái sẵn sàng PROD, công cụ AWS, SSO AWS"
 man = "Setup"
 duong = ["/setup", "/cai-dat"]
-mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, phiên PROD, công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
-tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_session.py",
+mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, hộp PROD access (cau/prod_access.py gom trạng thái PROD của mọi nguồn), công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
+tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py", "cau/prod_session.py",
        "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
 
 [[chu]]
@@ -95,7 +95,7 @@ tu_khoa = "màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy t
 man = "API"
 duong = ["/api"]
 mo_ta = "Màn API: gọi thử endpoint theo env, request lưu sẵn, nhập Postman, chạy theo luồng."
-tep = ["man/api/**"]
+tep = ["man/api/**", "nguon/api/**"]
 
 [[chu]]
 ten = "jig-svc-ssh"

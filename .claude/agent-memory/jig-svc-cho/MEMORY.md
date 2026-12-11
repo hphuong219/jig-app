@@ -1,0 +1,11 @@
+# Trí nhớ jig-svc-cho (Waiting on me)
+- 2026-12-08 [AC-373..375] Đọc Jenkins của Waiting nằm ở nguon/jenkins/waiting_read.py, waiting_src.py, client.py: chủ là jig-svc-jenkins, không phải cho. Mọi đọc quyền hay token PROD phải xin jenkins.
+- 2026-12-08 [AC-374] Jenkins input: không có submitter thì cần Job/Build trên job; có submitter thì so tên/nhóm (admin luôn được); abort cũng kiểm như proceed. wfapi/pendingInputActions KHÔNG trả submitter; chưa xác minh API nào trên Jenkins CFM lộ nó (Q-W1).
+- 2026-12-08 [AC-373] Waiting không có nút Approve theo dòng: dòng có checkbox, nút Approve/Reject nằm trên thanh lô (cho.js ~341-354). PRD hay viết «Approve của dòng», cần dịch sang checkbox.
+- 2026-12-08 [AC-378] Đường 1.22 (/duyet, /duyet/tu-choi, /duyet/nhieu không hanh_dong) không gõ env; bỏ gate phiên ở đó thì PROD chỉ còn mã. Q-F chốt: route cũ /duyet* từ chối build env PROD, nonprod như cũ.
+- 2026-12-08 [AC-376] PRD bỏ phiên PROD đã ĐÁNH SỐ LẠI sau Q1: của cho là AC-376 (gộp AC-361), AC-377 (submit), AC-378 (bỏ gate), phần AC-389/390. Số AC trong xet/jig-svc-cho.md là số CŨ (373/374/375). Plan: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-cho.md
+- 2026-12-08 [AC-387] tests/prod_session.py (mồ côi) khẳng định gate của approve.answer_build ở :74, :123, :152, :171, :263.
+- 2026-12-08 [AC-377] Q-A chốt: quyen null = BẬT kèm «Permission not checked», học từ 403. waiting_read là tiến trình con không nhớ gì, nên Waiting phải tự giữ phần đã học (board.learned) nếu jenkins không có đệm chung.
+- 2026-12-08 [AC-376] «Dòng PROD» ở Waiting = b.cum=='prod' (gồm PREPROD uses=prod), theo chốt lead «kiểm theo cụm». Test DOM cho_midnight.test.cjs dùng ui/jig.js thật, nên JIG.prodGate (vo AC-369) phải có trước.
+- 2026-12-08 [AC-376] trang_thai.cjs (đo 1:1 jk-prod) phải thêm prod san_sang + quyen.submit, không thì hàng PROD tắt và lệch prototype.
+- 2026-12-08 Authority: phiên plan/implement không chạy test/app/e2e; Authority tự chạy ở TEST phiên khác.

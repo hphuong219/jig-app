@@ -93,6 +93,19 @@ import os, sys, time, hashlib, json, datetime
 a = sys.argv[1:]
 if a == ['--version']: print('aws-cli/2.15.0 Python/3.11'); sys.exit(0)
 open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
+if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi lại cache +60 phút, như CLI làm mới bằng refreshToken) | ok-giu | het | treo
+    m = os.environ.get('AWS_STS', 'het')
+    if m == 'treo': time.sleep(30)
+    if m not in ('ok', 'ok-giu'):
+        sys.stderr.write('Error when retrieving token from sso: Token has expired and refresh failed STDERR-STS-KHONG-GHI\\n'); sys.exit(255)
+    if m == 'ok':
+        import configparser
+        c = configparser.RawConfigParser(); c.read(os.environ['AWS_CONFIG_FILE'])
+        s = c.get('profile ' + a[a.index('--profile') + 1], 'sso_session')
+        d = os.path.expanduser('~/.aws/sso/cache'); os.makedirs(d, exist_ok=True)
+        exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=60)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        json.dump({{'expiresAt': exp, 'accessToken': 'AT-GIA-TOKEN-9K', 'refreshToken': 'RT-GIA-TOKEN-9K'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
+    print(json.dumps({{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}})); sys.exit(0)
 print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
 print('Then enter the code:', flush=True)
 print('', flush=True)
@@ -316,7 +329,7 @@ try:
     lbl = subprocess.run(["node", "-e", "const m=s=>s>=60?`${Math.floor(s/60)}h ${s%60}m left`:`${s}m left`;console.log(m(130)+'|'+m(59))"], capture_output=True, text=True).stdout.strip()
     src = (G / "man/secret/trang/sm.js").read_text(encoding="utf-8")
     check("AC-293", "trang: khuôn «<h>h <m>m left» / «<m>m left» như prototype, đếm lùi mỗi phút (setInterval 60000) rồi Session expired",
-          lbl == "2h 10m left|59m left" and "const leftLabel = (m) => (m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`)" in src and "60000" in src and "p.status = 'expired'" in src, lbl)
+          lbl == "2h 10m left|59m left" and "m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`)" in src and "60000" in src and "p.status = 'expired'" in src, lbl)
 
     # ── AC-294 (FR-201): mã thiết bị hiện trên trang; output không ra đĩa hay nhật ký; Cancel; hết 300 giây ──
     r = sso.start("cfm-preprod")
@@ -364,6 +377,125 @@ try:
     os.environ.pop("AWS_GIA")
     sso.LOGIN_LIMIT = 300
     put_cache("other", -5)
+
+    # ── AC-355 (FR-228): cache SSO quá hạn (access token ~1 giờ) mà phiên còn: sts rc=0 thì ok, không «Session expired», Sign in không mở sso login ──
+    LOG = T / "aws_cli.log"
+
+    def dong(cmd: str) -> int:
+        return sum(1 for x in (LOG.read_text().splitlines() if LOG.exists() else []) if x.startswith(cmd))
+
+    def cho_login() -> dict:
+        for _ in range(80):
+            if sso.view().get("pha") in ("xong", "loi", "huy"):
+                break
+            time.sleep(0.1)
+        return sso.view()
+
+    luu355 = dict(env_profile.read().get(WS, {}))
+    gan({"SIT": "cfm-nonprod", "UAT": "cfm-preprod", "PREPROD": "cfm-preprod"})  # cfm-preprod (session other, cache quá hạn) có secret UAT để /sm/ds ra danh sách
+    phan_hoi = []
+    try:
+        sso.forget()
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "ok"
+        k = midnight.profiles()
+        phan_hoi.append(k)
+        p = next(x for x in k["profile"] if x["id"] == "cfm-preprod")
+        check("AC-355", "cache quá hạn + sts rc=0: profile ok, left None (không «Session expired», không số)", p["status"] == "ok" and p["left"] is None, p)
+        d355 = midnight.secrets("cfm-preprod", True)
+        phan_hoi.append(d355)
+        check("AC-355", "/sm/ds trả danh sách (không dang_nhap)", not d355.get("loi") and [x["name"] for x in d355.get("own", [])] == ["uat/classforme/order"], d355)
+        check("AC-355", "không chạy sso login; sts đúng lệnh --profile --output json", dong("sso login") == 0 and "sts get-caller-identity --profile cfm-preprod --output json" in LOG.read_text(), LOG.read_text())
+        check("AC-355", "cfm-nonprod (cache còn hạn) không hỏi sts", "--profile cfm-nonprod" not in LOG.read_text(), LOG.read_text())
+
+        # memo 60 giây theo profile; Refresh (moi) bỏ nhớ
+        put_cache("other", -5)
+        sso.forget()
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "ok-giu"  # ok mà không ghi lại cache: lần hai chỉ còn memo giữ «ok»
+        a1, a2 = midnight.profiles(), midnight.profiles()
+        st2 = [next(x for x in v["profile"] if x["id"] == "cfm-preprod")["status"] for v in (a1, a2)]
+        check("AC-355", "hai lần profiles() trong 60 giây: một dòng sts (memo), cả hai ok", dong("sts get-caller-identity") == 1 and st2 == ["ok", "ok"], [LOG.read_text(), st2])
+        midnight.profiles(True)
+        check("AC-355", "Refresh (moi): hỏi sts lại → hai dòng", dong("sts get-caller-identity") == 2, LOG.read_text())
+        os.environ["AWS_STS"] = "het"
+        sso.forget()
+        LOG.write_text("")
+        b1, b2 = midnight.profiles(), midnight.profiles()
+        check("AC-355", "sts rc≠0 cũng nhớ 60 giây (không chạy lại mỗi lần mở trang)", dong("sts get-caller-identity") == 1, LOG.read_text())
+
+        # sts rc≠0: «Session expired»; Sign in chạy sso login
+        p = next(x for x in b2["profile"] if x["id"] == "cfm-preprod")
+        check("AC-355", "sts rc≠0: profile expired (trang «Session expired»)", p["status"] == "expired" and p["left"] == 0, p)
+        d355 = midnight.secrets("cfm-preprod", True)
+        phan_hoi.append(d355)
+        check("AC-355", "sts rc≠0: /sm/ds báo đăng nhập", d355.get("dang_nhap") is True, d355)
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-355", "sts rc≠0: Sign in hỏi sts (fresh) rồi chạy sso login", v.get("pha") == "xong" and dong("sso login") == 1 and dong("sts get-caller-identity") == 2, [v, LOG.read_text()])
+
+        # Sign in khi sts rc=0: không mở sso login, pha xong
+        put_cache("other", -5)
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "ok"
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-355", "Sign in: sts rc=0 thì xong ngay, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("sts get-caller-identity") == 1, [v, LOG.read_text()])
+        check("AC-355", "Sign in xong do sts: left None (không biết hạn phiên, trang không ghi «valid for»)", "left" in v and v["left"] is None, v)
+
+        # cache có refreshToken: mốc expiresAt (~1 giờ) không phải hạn phiên → left None, không đếm lùi
+        p = next(x for x in sso.profiles() if x["id"] == "cfm-preprod")
+        check("AC-355", "cache còn hạn có refreshToken: ok, left None", p["status"] == "ok" and p["left"] is None, p)
+
+        # chỉ profile của workspace mới hỏi sts
+        put_cache("other", -5)
+        sso.forget()
+        LOG.write_text("")
+        gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod"})
+        midnight.profiles()
+        check("AC-355", "profile ngoài workspace (cfm-preprod) cache quá hạn: không hỏi sts", dong("sts get-caller-identity") == 0, LOG.read_text())
+        gan({"SIT": "cfm-nonprod", "UAT": "cfm-preprod", "PREPROD": "cfm-preprod"})
+
+        # lệnh AWS báo hết phiên (rc=3) → quên memo của profile đó
+        os.environ["AWS_STS"] = "ok-giu"
+        midnight.profiles()
+        had = "cfm-preprod" in sso._sts_memo
+        os.environ["BOTO_GIA_HET"] = "cfm-preprod"
+        d355 = midnight.secrets("cfm-preprod", True)
+        os.environ.pop("BOTO_GIA_HET")
+        check("AC-355", "/sm/ds rc=3 (dang_nhap): sso.forget(profile) xoá nhớ sts", had and d355.get("dang_nhap") is True and "cfm-preprod" not in sso._sts_memo, [had, d355, list(sso._sts_memo)])
+
+        # session_ok (cho Connections, AC-356)
+        sso.forget()
+        check("AC-355", "session_ok: session còn hạn → (True, phút)", sso.session_ok("aeh")[0] is True and 128 <= (sso.session_ok("aeh")[1] or 0) <= 130, sso.session_ok("aeh"))
+        check("AC-355", "session_ok: cache quá hạn, sts rc=0 → (True, None)", sso.session_ok("other") == (True, None), sso.session_ok("other"))
+        os.environ["AWS_STS"] = "het"
+        sso.forget()
+        check("AC-355", "session_ok: sts rc≠0 → (False, None); session lạ → (False, None)", sso.session_ok("other") == (False, None) and sso.session_ok("khong-co") == (False, None))
+
+        # sts treo: hết trần → rc=124, không treo cầu
+        os.environ["AWS_STS"] = "treo"
+        sso.STS_LIMIT = 1
+        t0 = time.time()
+        r = sso.sts("cfm-preprod", fresh=True)
+        check("AC-355", "ca biên sts treo: hết trần thời gian → rc=124, arn rỗng", r["rc"] == 124 and r["arn"] == "" and time.time() - t0 < 5, [r, time.time() - t0])
+        os.environ["AWS_STS"] = "ok-giu"
+        r = sso.sts("cfm-preprod", fresh=True)
+        check("AC-355", "sts chỉ giữ Arn, Account (không UserId, không stderr)", r["rc"] == 0 and r["arn"].endswith("/u@x") and r["account"] == "111" and set(r) == {"rc", "arn", "account", "luc"}, r)
+
+        # không lộ token: nhật ký, Activity, phản hồi cầu, bộ nhớ của sso
+        lo = [str(x) for x in T.rglob("*") if x.is_file() and x.name != "aws" and x.suffix != ".py" and CACHE not in x.parents
+              and any(m in x.read_text(encoding="utf-8", errors="ignore") for m in ("AT-GIA-TOKEN-9K", "RT-GIA-TOKEN-9K", "STDERR-STS-KHONG-GHI"))]
+        blob = json.dumps(phan_hoi, default=str) + json.dumps(sso._sts_memo) + json.dumps(sso.login, default=str)
+        check("AC-355", "không lộ token hay stderr của sts ở nhật ký, Activity, phản hồi cầu", not lo and not any(m in blob for m in ("AT-GIA", "RT-GIA", "STDERR-STS", "refreshToken")), lo)
+    finally:
+        sso.STS_LIMIT = 8
+        os.environ.pop("AWS_STS", None)
+        sso.forget()
+        gan(luu355)
+        put_cache("other", -5)
 
     # ── AC-295 (FR-202): chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value ──
     k = midnight.secrets("cfm-nonprod", True)
