@@ -1052,9 +1052,60 @@ JIG.screen('argo', {
 
       const shown = () => L.lines.filter((l) => LV[l.lv] >= MIN[L.st.level]);
       const rx = () => (L.st.q ? new RegExp(L.st.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig') : null);
-      function paint(keepScroll) {
+      // AC-515 (Q1-10 a): quá VWIN dòng (Show full) thì chỉ dựng một cửa sổ ≤ VW dòng quanh chỗ đang cuộn, hai phần đệm giữ tổng chiều cao.
+      // ≤ VWIN dòng (Live CAP 600, 200 dòng cuối) đi đường cũ, chữ và HTML không đổi.
+      const VWIN = 2000, VW = 600, VOVER = 200, VEDGE = 60, VH0 = 18;
+      const V = { on: false, v: [], mk: null, idx: [], s: 0, e: 0, h: VH0, raf: 0 };
+      const rowHtml = (l, mk, n) => `<span class="ag-ln lv-${l.lv} ${n >= 0 ? 'hit' : ''}" ${n >= 0 ? `data-hit="${n}"` : ''}><span class="l-ts">${esc(clock(l.ts))}</span><span class="ag-lvl">${l.lv.toUpperCase()}</span><span class="ag-msg">${mk ? esc(l.msg).replace(mk, (x) => `<mark>${x}</mark>`) : esc(l.msg)}</span></span>`;
+      const pad = (px) => `<span class="ag-pad" style="display:block;height:${Math.max(0, Math.round(px))}px"></span>`;
+      // Vẽ dòng [s, e) của V.v, đặt scrollTop về dòng `at` (null thì giữ chỗ đang cuộn); chiều cao dòng đo lại từ các dòng vừa dựng
+      function vDraw(at) {
+        const n = V.v.length, vis = Math.ceil((box.clientHeight || 0) / V.h) || 40;
+        const top = at == null ? Math.floor((box.scrollTop || 0) / V.h) : at, off = at == null ? (box.scrollTop || 0) - top * V.h : 0;
+        let s = Math.max(0, top - VOVER); const e = Math.min(n, s + Math.max(VW, vis + 2 * VOVER)); s = Math.max(0, Math.min(s, e - VW));
+        V.s = s; V.e = e;
+        const mk = V.mk, hitAt = (i) => { if (!mk) return -1; let lo = 0, hi = V.idx.length; while (lo < hi) { const m = (lo + hi) >> 1; if (V.idx[m] < i) lo = m + 1; else hi = m; } return V.idx[lo] === i ? lo : -1; };
+        let html = pad(s * V.h);
+        for (let i = s; i < e; i++) html += rowHtml(V.v[i], mk, hitAt(i));
+        box.innerHTML = html + pad((n - e) * V.h);
+        const k = box.children, a = k[1], b = k[k.length - 2];
+        const h = a && b && a.offsetHeight > 0 && e > s ? (b.offsetTop + b.offsetHeight - a.offsetTop) / (e - s) : 0;
+        if (h > 0 && Math.abs(h - V.h) > 0.5) { V.h = h; k[0].style.height = `${Math.round(s * h)}px`; k[k.length - 1].style.height = `${Math.round((n - e) * h)}px`; }
+        box.scrollTop = top * V.h + off;
+      }
+      // Cuộn trong cửa sổ đã dựng thì không dựng lại; gần mép cửa sổ (còn dòng ở phía đó) thì dời cửa sổ
+      box.addEventListener('scroll', () => {
+        if (!V.on || V.raf) return;
+        V.raf = 1;
+        (W.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => {
+          V.raf = 0; if (!V.on) return;
+          const top = Math.floor((box.scrollTop || 0) / V.h), vis = Math.ceil((box.clientHeight || 0) / V.h) || 40;
+          if ((top < V.s + VEDGE && V.s > 0) || (top + vis > V.e - VEDGE && V.e < V.v.length)) { vDraw(null); markCur(false); }
+        });
+      }, { passive: true });
+      function paintBig(v, toEnd, toHit) {
+        const q = L.st.q, t = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+        V.on = true; V.v = v; V.mk = q ? new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig') : null;
+        V.idx = []; if (t) for (let i = 0; i < v.length; i++) if (t.test(v[i].msg)) V.idx.push(i);
+        const hits = V.idx.length;
+        box.classList.toggle('ag-nowrap', !L.st.wrap);
+        // Ô tìm đổi: dòng khớp đầu (L.st.cur) ngoài màn thì dựng ngay cửa sổ quanh nó, markCur sau đó chỉ cuộn (một lần dựng mỗi lần tìm)
+        const vis = Math.ceil((box.clientHeight || 0) / V.h) || 40, top = Math.floor((box.scrollTop || 0) / V.h), hi = V.idx[Math.min(L.st.cur, hits - 1)];
+        vDraw(toEnd ? Math.max(0, v.length - vis) : toHit && hits && (hi < top || hi >= top + vis) ? Math.max(0, hi - Math.floor(vis / 2)) : null);
+        if (L.err) box.insertAdjacentHTML('beforeend', `<span class="callout err">${icon('alert')}<span>${esc(L.err)}</span></span>`);
+        L.hits = hits; if (L.st.cur >= hits) L.st.cur = Math.max(0, hits - 1);
+        g('[data-hits]').innerHTML = q ? (hits ? `<b>${L.st.cur + 1}</b> of ${hits} lines` : '<span class="ag-bad">No line matches</span>') : '';
+        g('[data-l=up]').disabled = g('[data-l=down]').disabled = !hits;
+        markCur(false);
+        g('[data-stat]').textContent = `${v.length} lines${L.st.level !== 'all' ? ` at ${L.st.level}+` : ''} · ${pod.ten}`;
+        if (toEnd) box.scrollTop = box.scrollHeight;
+      }
+      function paint(keepScroll, toEnd, toHit) {
+        const big = !(L.err && !L.lines.length) && shown();
+        if (big && big.length > VWIN) return paintBig(big, toEnd, toHit);
+        V.on = false; V.v = [];
         const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
-        const r = rx(), v = shown(); let hits = 0;
+        const r = rx(), v = big || shown(); let hits = 0;
         box.classList.toggle('ag-nowrap', !L.st.wrap);
         if (L.err && !L.lines.length) box.innerHTML = `<span class="callout err">${icon('alert')}<span>${esc(L.err)}</span></span>`;
         else {
@@ -1074,6 +1125,8 @@ JIG.screen('argo', {
       }
       function markCur(scroll = true) {
         box.querySelectorAll('.cur').forEach((x) => x.classList.remove('cur'));
+        // AC-515: dòng khớp hiện tại nằm ngoài cửa sổ ảo thì dời cửa sổ tới nó trước
+        if (V.on && scroll && L.hits) { const i = V.idx[L.st.cur]; if (i < V.s || i >= V.e) vDraw(Math.max(0, i - Math.floor((Math.ceil((box.clientHeight || 0) / V.h) || 40) / 2))); }
         const c = box.querySelector(`[data-hit="${L.st.cur}"]`); if (!c) return;
         c.classList.add('cur'); if (scroll) c.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
@@ -1083,7 +1136,7 @@ JIG.screen('argo', {
         g('[data-live-t]').textContent = on ? 'Live' : 'Paused';
         if (on) { box.scrollTop = box.scrollHeight; g('[data-l=jump]').hidden = true; }
       };
-      const skel = () => { box.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="skel" style="width:${40 + (i * 23) % 55}%;margin:6px 0"></div>`).join(''); };
+      const skel = () => { V.on = false; box.innerHTML = Array.from({ length: 10 }, (_, i) => `<div class="skel" style="width:${40 + (i * 23) % 55}%;margin:6px 0"></div>`).join(''); };
       const footer = (r) => {
         const f = g('[data-full]');
         if (L.st.full && r) f.textContent = `Showing the whole run · ${r.tong != null ? r.tong : r.dong.length} lines${r.cat ? ` (the last ${r.dong.length} are shown; Download has every line)` : ''}`;
@@ -1134,7 +1187,7 @@ JIG.screen('argo', {
         if (!d.root.isConnected) return;
         if (!r || r.loi) { L.lines = []; L.err = why_(r); paint(false); return; }
         L.lines = r.dong.map((x, i) => ({ lv: LEVEL(x), ts: (r.gio || [])[i] || '', msg: x }));
-        footer(r); paint(false);
+        footer(r); paint(false, true);
         box.scrollTop = box.scrollHeight;
       }
       const reload = () => { footer(null); if (L.st.live && !L.st.prev && !L.st.full) startLive(); else readOnce(); };
@@ -1156,8 +1209,8 @@ JIG.screen('argo', {
           if (on) { L.st.prev = false; L.st.full = false; g('[data-l=prev]').checked = false; footer(null); if (!L.ctl) startLive(); else paint(false); }
         }
         if (k === 'jump') { setLive(true); if (!L.ctl) startLive(); else paint(false); }
-        if (k === 'up') jumpTo(-1);
-        if (k === 'down') jumpTo(1);
+        if (k === 'up') { qNow(); jumpTo(-1); }
+        if (k === 'down') { qNow(); jumpTo(1); }
         if (k === 'dl') {
           b.disabled = true; b.innerHTML = '<span class="spin"></span>Downloading…';
           const r = await post(a.p && a.p.ma, '/argo/log/tai', { app: a.ten, pod: pod.ten, c: L.c, prev: L.st.prev });
@@ -1174,7 +1227,7 @@ JIG.screen('argo', {
           try { await W.navigator.clipboard.writeText(lines.map((l) => l.msg).join('\n')); JIG.toast(`Copied ${lines.length} lines. Hidden values stay hidden.`, 'ok'); }
           catch { JIG.toast('Jig could not copy. Select the lines and press ⌘C.', 'err'); }
         }
-        if (k === 'wrap') { L.st.wrap = !L.st.wrap; b.setAttribute('aria-pressed', String(L.st.wrap)); box.classList.toggle('ag-nowrap', !L.st.wrap); }
+        if (k === 'wrap') { L.st.wrap = !L.st.wrap; b.setAttribute('aria-pressed', String(L.st.wrap)); box.classList.toggle('ag-nowrap', !L.st.wrap); if (V.on) { vDraw(null); markCur(false); } }
         if (k === 're') reload();
       });
       d.el.addEventListener('change', async (e) => {
@@ -1187,8 +1240,13 @@ JIG.screen('argo', {
         if (k === 'prev') { L.st.prev = e.target.checked; L.st.full = false; if (L.st.prev) setLive(false); reload(); }
       });
       const qi = g('[data-l=q]');
-      qi.addEventListener('input', () => { L.st.q = qi.value.trim(); L.st.cur = 0; paint(true); if (L.hits) markCur(); });
+      // AC-515: log lớn (> VWIN dòng) thì ô tìm chờ 120 ms sau phím cuối; Enter, ↑, ↓ chạy ngay phần đang chờ rồi mới nhảy
+      let qT = 0;
+      const qRun = () => { qT = 0; L.st.q = qi.value.trim(); L.st.cur = 0; paint(true, false, true); if (L.hits) markCur(); };
+      const qNow = () => { if (qT) { clearTimeout(qT); qRun(); } };
+      qi.addEventListener('input', () => { clearTimeout(qT); qT = 0; if (L.lines.length > VWIN) qT = setTimeout(qRun, 120); else qRun(); });
       qi.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowDown') qNow();
         if (e.key === 'Enter') { e.preventDefault(); jumpTo(e.shiftKey ? -1 : 1); }
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); jumpTo(e.key === 'ArrowUp' ? -1 : 1); }
       });

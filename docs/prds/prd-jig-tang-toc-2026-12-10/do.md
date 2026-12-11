@@ -92,3 +92,15 @@ Số «trước» 4,97–5,00 s ở mục AC-504 đo khi lời gọi ghi chưa c
 | trước: Why? đầy đủ rồi log | 26 | 2 | 1558 ms |
 | sau, đệm lạnh: `/argo/log/c` rồi `/argo/log` | 2 + 1 | 2 | 371 + 209 ms |
 | sau, đệm nóng: đổi container hay Previous run | 1 | 1 | — |
+
+## AC-515 (FR-275): Show full — tìm có debounce, cuộn ảo
+
+Đo 2026-12-11 trên .203, `node man/argo/tests/do_log_tim.cjs` (50 000 dòng, DOM giả, chỉ dựng chuỗi, không gồm layout WebKit).
+
+| lúc | trước | sau |
+|---|---|---|
+| mở Show full | 9,05 MB, 50 000 `.ag-ln`, 75 ms | 0,11 MB, 600 `.ag-ln`, 19 ms |
+| mỗi phím | 10,1–11,0 MB, 50 000 `.ag-ln`, 74–102 ms | 0,12–0,13 MB, 600 `.ag-ln`, 4–15 ms |
+| 5 phím liền | 5 lần dựng, 47,9 MB, 290 ms | 1 lần dựng, 0,11 MB, 15 ms |
+
+Số khớp trước và sau giống hệt. Log ≤ 2 000 dòng giữ đường cũ (không debounce). Còn đo 1:1 (log, log-tim, log-muc) và e2e KB.log515 trên Mac.

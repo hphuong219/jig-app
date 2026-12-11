@@ -433,4 +433,30 @@
     await dongDrawer();
     await ngu(500);
   });
+
+  // ── FR-275 (AC-515, Q1-10 a): Show full của log 20 000 dòng (cờ log-dai-sit-pay-ledger của Argo giả, .sh đặt trước khối này) dựng một cửa sổ ≤ 2 000 dòng
+  // trong WKWebView thật; gõ ô tìm vẫn ≤ 2 000 dòng, số khớp đúng; cuộn scrollTop = 0 thì thấy dòng 1; ↑ tới dòng khớp đầu ──
+  KB.log515 = buoc('AC-515', async () => {
+    bam(q('[data-a=more]', row('sit-pay-ledger')), '⋯ của ledger');
+    const mm = await cho(() => q('.ag-menu'), 5);
+    bam(mm && q('[data-act=logs]', mm), 'Pod logs trong menu ⋯');
+    const d = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    bam(d && q('[data-l=full]', d), 'Show full');
+    const st = await cho(() => d && /^20000 lines/.test(chu(q('[data-stat]', d))) && q('[data-stat]', d), 30);
+    const box = d && q('[data-log]', d), n0 = d ? qa('.ag-ln', d).length : -1, cuoi = d ? qa('.ag-ln .ag-msg', d).pop() : null;
+    kiem('AC-515', 'Show full 20 000 dòng: dựng ≤ 2 000 .ag-ln, ở cuối log (seq=20000), chữ Showing the whole run · 20000 lines', !!st && n0 > 0 && n0 <= 2000 && /seq=20000\b/.test(chu(cuoi))
+      && /Showing the whole run · 20000 lines/.test(chu(q('[data-full]', d))), [st && chu(st), n0, cuoi && chu(cuoi), d && chu(q('[data-full]', d))]);
+    go(q('[data-l=q]', d), 'seq=0001 ');
+    const h = await cho(() => /of 1 lines/.test(chu(q('[data-hits]', d))) && q('[data-hits]', d), 5);
+    const n1 = qa('.ag-ln', d).length, cur = q('.ag-ln.cur .ag-msg', d);
+    kiem('AC-515', 'gõ ô tìm: ≤ 2 000 .ag-ln, «1 of 1 lines», dòng seq=0001 mang .cur (ngoài cửa sổ cuối)', !!h && n1 <= 2000 && /seq=0001 /.test(chu(cur)), [h && chu(h), n1, cur && chu(cur)]);
+    go(q('[data-l=q]', d), '');
+    await ngu(400);
+    box.scrollTop = box.scrollHeight; await ngu(400);
+    box.scrollTop = 0;
+    const dau = await cho(() => { const x = q('.ag-ln .ag-msg', d); return x && /seq=0001 /.test(chu(x)) && x; }, 5);
+    kiem('AC-515', 'cuộn scrollTop = 0 thấy dòng 1 (seq=0001), vẫn ≤ 2 000 .ag-ln', !!dau && qa('.ag-ln', d).length <= 2000, [chu(q('.ag-ln .ag-msg', d)), qa('.ag-ln', d).length]);
+    await dongDrawer();
+    await ngu(500);
+  });
 })();

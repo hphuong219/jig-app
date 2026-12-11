@@ -3251,3 +3251,15 @@ scope = ["argo_token.py", "man/argo/cau/argo_log.py", "man/argo/cau/argo_xoa.py"
 receipt_cmd = "python3 tools/bien_lai.py AC-512 tests/argo_log.py man/argo/tests/argo_midnight.test.cjs"
 falsifier = "> 2 request Argo trước log; đệm nóng mà > 0 request; > 2 tiến trình con mỗi lần mở log; pod hay container lạ vẫn có /logs?; trang mở log mà gọi /argo/vi-sao"
 after = ["AC-511"]
+
+[[unit]]
+id = "AC-515"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Show full: tìm có debounce, cuộn ảo, chữ không đổi (Q1-10 a)"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_log_tim.cjs", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-515 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "một phím hoặc lần mở Show full dựng > 2 000 dòng DOM; số khớp khác bản cũ; không cuộn hay ↑/↓ tới được dòng đầu; Copy thiếu dòng"
+after = ["AC-512"]
