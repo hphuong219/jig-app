@@ -948,3 +948,29 @@ test('AC-365 mã trang không còn phiên PROD: không câu nút đăng nhập P
   const trang = fs.readdirSync(path.join(G, 'trang')).filter((f) => /\.(js|html)$/.test(f)).map((f) => fs.readFileSync(path.join(G, 'trang', f), 'utf8')).join('\n');
   for (const s of ['ppDangNhap', 'argoSess', 'vePhien', 'st-prod', 'data-argo-prod', 'Separate sign-in', 'still need a PROD sign-in']) assert.ok(!trang.includes(s), s);
 });
+
+test('AC-463: Change code nhận mã 1..200 ký tự: không ngưỡng 10, không thước, Save mở khi hai ô khớp và có mã cũ; rỗng, lệch, >200, thiếu mã cũ thì khoá', async () => {
+  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/security', routes: { 'POST /cai-dat/ma': () => ({ ok: true }) } });
+  click($(root, '[data-code-change]')); await ngat();
+  const md = modal(doc), save = [...$$(md, '.modal-foot .btn')].pop();
+  const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => $(md, s));
+  assert.equal(txt(save), 'Save code');
+  assert.deepEqual([...$$(md, '.st-field label')].map(txt), ['Current code', 'New code', 'Repeat']);
+  assert.ok(!$(md, '.st-meter'), 'không còn thước độ mạnh');
+  assert.ok(!/10 or more|more characters/.test(md.innerHTML));
+  assert.ok(save.disabled, 'ô rỗng: khoá');
+  await type(c1, '1'); await type(c2, '1');
+  assert.ok(save.disabled, 'thiếu mã cũ: khoá');
+  await type(c0, 'old');
+  assert.ok(!save.disabled, 'mã 1 ký tự, hai ô khớp, có mã cũ: mở');
+  assert.equal(txt($(md, '[data-cmsg]')), '');
+  await type(c2, '2');
+  assert.ok(save.disabled); assert.equal(txt($(md, '[data-cmsg]')), 'Codes do not match.');
+  const big = 'x'.repeat(201); await type(c1, big); await type(c2, big);
+  assert.ok(save.disabled, '201 ký tự: khoá'); assert.equal(txt($(md, '[data-cmsg]')), 'Use 1 to 200 characters.');
+  const top = 'x'.repeat(200); await type(c1, top); await type(c2, top);
+  assert.ok(!save.disabled, '200 ký tự: mở');
+  await type(c1, '1'); await type(c2, '1');
+  click(save); await ngat(10);
+  assert.deepEqual(posts(w, '/cai-dat/ma').map((c) => c.body), [{ moi: '1', cu: 'old' }]);
+});

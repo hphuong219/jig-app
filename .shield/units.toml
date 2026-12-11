@@ -3330,3 +3330,14 @@ falsifier = "Mở #setup/prod-jenkins mà không gọi scrollIntoView trên [dat
 needs = ["machine"]
 after = ["AC-364", "AC-369"]
 
+[[unit]]
+id = "AC-463"
+type = "AC"
+fr = ["FR-88"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Mã xác nhận 1..200 ký tự (Authority 2026-12-11 «bỏ require chiều dài», «tối thiểu 1 ký tự»): Setup POST /cai-dat/ma và lệnh dat-ma nhận mã từ 1 ký tự, rỗng và >200 vẫn bị từ chối; hai ô phải khớp, đổi mã vẫn gõ mã cũ; mã ngắn mở được cổng xác nhận; bỏ nhãn «10 or more characters», thước màu và «{k} more characters»"
+scope = ["cau/codes.py", "man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs", "tests/cai_dat.py", "docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/setup.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-463 man/setup/tests/setup_midnight.test.cjs tests/cai_dat.py"
+falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi hai ô đều là \"1\" và có mã cũ; mã \"\" hoặc 201 ký tự lưu được (Setup hay dat-ma); đặt \"12\" xong mà check_code(\"12\") không qua; trang còn chữ «10 or more» hay «more characters»"
+needs = ["machine"]

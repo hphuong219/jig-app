@@ -1088,14 +1088,14 @@ function codeModal(reset) {
   const cd = M.code;
   JIG.modal({
     title: reset ? 'Set a new confirmation code' : cd.set ? 'Change confirmation code' : 'Set a confirmation code', width: 460,
-    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code, 10 or more characters</label><input class="input" type="password" data-c1 autocomplete="off"><div class="st-meter"><i></i></div></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
+    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code</label><input class="input" type="password" data-c1 autocomplete="off"></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Save code', kind: 'primary', value: 1 }],
     onMount(m, done) {
-      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]'), bar = m.querySelector('.st-meter i');
+      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]');
       const chk = () => {
-        const a = c1.value, good = a.length >= 10 && a === c2.value && (!c0 || c0.value.length);
-        bar.style.width = Math.min(100, a.length * 8) + '%'; bar.dataset.lv = a.length >= 14 ? 'ok' : a.length >= 10 ? 'warn' : 'err';
-        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a && a.length < 10 ? `${10 - a.length} more characters.` : '';
+        // AC-463 (Authority 11/12): mã 1..200 ký tự, không ngưỡng 10, không thước; cầu cũng chặn rỗng và >200
+        const a = c1.value, good = a.length >= 1 && a.length <= 200 && a === c2.value && (!c0 || c0.value.length);
+        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a.length > 200 ? 'Use 1 to 200 characters.' : '';
         ok.disabled = !good;
       };
       m.addEventListener('input', chk); chk(); setTimeout(() => (c0 || c1).focus(), 40);
