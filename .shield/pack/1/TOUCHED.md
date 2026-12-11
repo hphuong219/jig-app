@@ -74,3 +74,8 @@
 - ui/jig.js
 - tests/khung_prod.test.cjs
 - tests/e2e_khung_prod_wk.sh
+- jenkins_cfm.py
+- man/jenkins/tests/waiting_cum.py
+- nguon/jenkins/waiting_read.py
+- /tmp/claude-1005/s/774504533134/scratchpad/ac373_midnight.cjs
+- man/jenkins/tests/jenkins_san_sang.py

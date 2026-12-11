@@ -4,6 +4,7 @@
 AC1: tab Status chỉ đọc env đang xem; đứng ở SIT thì không gọi Jenkins PROD, PROD 403 chỉ báo ở tab PROD.
 AC2: lệnh đọc nền bị từ chối (401, 403) thì tạm ngừng cụm đó 15 phút, cùng câu lỗi; Refresh (JIG_KIEM_LAI) gọi lại ngay;
      gọi được thì bỏ tạm ngừng; lệnh ghi không bị tạm ngừng chặn.
+AC-373: `kiem san_sang` (C-PROD-1 của Jenkins PROD) nằm ngoài tạm ngừng: cụm PROD đang tạm ngừng vẫn gọi /me, ra đúng trạng thái.
 
     python3 man/jenkins/tests/jenkins_prod_tu_choi.py
 
@@ -53,6 +54,8 @@ class Fake:
         calls.append(u)
         if self.which == 'prod' and os.environ.get('PROD_DONG'):
             raise K.J.HttpError(403, u)
+        if u.endswith('/me/api/json'):
+            return {'id': 'ops', 'fullName': 'Ops'}
         return {'jobs': [{'name': 'api', 'lastBuild': {'number': 7, 'result': 'SUCCESS', 'url': u + 'job/api/7/', 'actions': []}}]}
     def post(self, u, form=None):
         calls.append('POST ' + u)
@@ -112,6 +115,29 @@ check("AC2", "sau khi bỏ tạm ngừng: lượt đọc thường gọi PROD nh
 pause_file.write_text(json.dumps({PROD: {"den": 0, "ma": 403}}), encoding="utf-8")
 k = step("K.table('PROD')", prod_closed=True)
 check("AC2", "hết 15 phút: lượt đọc kế tiếp gọi lại PROD đúng một lần", len(on_prod(k)) == 1, k)
+
+# AC-373: kiem san_sang qua main_entry (PAUSE do lệnh quyết, không theo LENH_DOC): cụm PROD đang tạm ngừng vẫn gọi /me
+READY = '''import io, contextlib
+buf = io.StringIO()
+K.sys.argv = ['jenkins_cfm.py', 'kiem', 'san_sang']
+try:
+    with contextlib.redirect_stdout(buf):
+        K.main_entry()
+except SystemExit:
+    pass
+calls.append(json.loads(buf.getvalue().strip().splitlines()[-1]))
+'''
+os.environ["JENKINS_PROD_TOKEN"] = "ops:tok"
+pause_file.write_text(json.dumps({PROD: {"den": time.time() + 900, "ma": 403}}), encoding="utf-8")
+k = step(READY, prod_closed=True)
+row = next((x for x in k["calls"] if isinstance(x, dict)), {})
+check("AC-373", "PROD đang tạm ngừng 403, Jenkins vẫn từ chối: kiem san_sang gọi /me (không «paused» im lặng), ra tu_choi/403",
+      [u for u in k["calls"] if isinstance(u, str)] == [PROD + "/me/api/json"] and row.get("trang_thai") == "tu_choi" and row.get("ma") == "403", k)
+k = step(READY, prod_closed=False)
+row = next((x for x in k["calls"] if isinstance(x, dict)), {})
+gone = PROD not in json.loads(pause_file.read_text(encoding="utf-8"))
+check("AC-373", "PROD mở lại khi còn tạm ngừng: kiem san_sang ra san_sang «ops (Ops)» và bỏ tạm ngừng", row.get("trang_thai") == "san_sang" and row.get("danh_tinh") == "ops (Ops)" and gone, (k, gone))
+os.environ.pop("JENKINS_PROD_TOKEN", None)
 
 # Cầu: tab Status đệm riêng mỗi env, Refresh bỏ đệm của đúng env đó và báo tiến trình con gọi lại
 from cau import runner  # noqa: E402

@@ -3256,3 +3256,54 @@ scope = ["cau/connections.py", "shell.html", "tests/ket_noi.py", "tests/ket_noi.
 receipt_cmd = "python3 tools/bien_lai.py AC-370 tests/ket_noi.py tests/cum_prod.py tests/ket_noi.test.cjs"
 falsifier = "2/4 sẵn sàng mà dòng khác «PROD 2/4 ready»; connections gọi setup_check(jenkins_prod) hay sts riêng; view không check mà gọi prod_access.view"
 after = ["AC-364", "AC-356", "AC-395"]
+
+[[unit]]
+id = "AC-359"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Thiếu hay sai dạng token Jenkins PROD: nonprod và GitLab vẫn hiện (token_state, prod_state C-PROD-1, không need()/sys.exit)"
+scope = ["nguon/jenkins/waiting_read.py", "jenkins_cfm.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-359 man/jenkins/tests/waiting_cum.py"
+falsifier = "Project có env PROD, có địa chỉ Jenkins PROD, không có JENKINS_PROD_TOKEN, có token nonprod và GitLab, 1 build nonprod đang chờ và 1 MR: /cho/doc trả lỗi cho GitLab, hoặc build hay MR rỗng, hoặc không có lỗi riêng nhắc PROD thì sai"
+after = []
+
+[[unit]]
+id = "AC-360"
+type = "AC"
+fr = ["FR-231"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Một nguồn chết không kéo nguồn kia: waiting_read.read bọc từng nguồn (run_part), bắt SystemExit/Exception"
+scope = ["nguon/jenkins/waiting_read.py", "man/jenkins/tests/waiting_cum.py", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-360 man/jenkins/tests/waiting_cum.py"
+falsifier = "Skill GitLab thoát vì thiếu PAT trong khi token Jenkins tốt mà build Jenkins không hiện thì sai; ngược lại cũng vậy; read_jenkins ném KeyError mà không in JSON với loi.jenkins == JIG_LOI loi 0 thì sai"
+after = ["AC-359"]
+
+[[unit]]
+id = "AC-373"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-1 Jenkins: kiem san_sang (GET /me), đăng ký vào prod_access, nút ghi PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369)"
+scope = ["jenkins_cfm.py", "nguon/jenkins/client.py", "nguon/jenkins/__init__.py", "man/jenkins/cau/__init__.py", "man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "man/jenkins/tests/**", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-373 man/jenkins/tests/jenkins_san_sang.py man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_prod_tu_choi.py"
+falsifier = "Jenkins giả: thiếu địa chỉ, thiếu token, token sai dạng, 401, 403, treo 15 s — ca nào có nút bật thì sai; ca treo mà sau 10 s chưa ra loi thì sai; trả 200 mà nút còn tắt vì lý do token thì sai"
+needs = ["machine"]
+after = ["AC-359", "AC-360", "AC-364", "AC-369"]
+
+[[unit]]
+id = "AC-365"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Hộp «PROD access» đầu tab Connections của Setup đọc prod_access; gỡ khối Production và «Sign in to PROD»; moO nhận setup:prod:<nguon>; bỏ _check_argo prod"
+scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/trang/setup.html", "man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/README.md", "man/setup/tests/*", "tests/proto/mien_tru.json", "tests/e2e_setup_prod_wk.sh", "tests/wk_prod_gia.js", "tests/phien_prod.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-365 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py"
+falsifier = "Mở #setup/prod-jenkins mà không gọi scrollIntoView trên [data-prod-row=jenkins] thì sai; còn chuỗi «Sign in to PROD» ở man/setup/ thì sai; lưu token Jenkins PROD mà dòng Jenkins không chuyển sang dang_kiem thì sai; e2e WK trên Mac: dòng nằm ngoài khung nhìn thì sai"
+needs = ["machine"]
+after = ["AC-364", "AC-369"]
+

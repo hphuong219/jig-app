@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-11T01:19:33+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-11T03:26:58+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 
@@ -165,6 +165,30 @@
 - AC-392 [AC] Bỏ trang Secrets cũ 1.22 (/secret?cu=1, secret.js và route chỉ trang này dùng — route /sm/* hoãn sang AC sau cùng jig-svc-loi); lối vào cũ chuyển sang màn Secrets Midnight — chưa có; lệnh: `python3 tools/bien_lai.py AC-392 man/secret/tests/sm_trang.test.cjs`
 - AC-355 [AC] Status SSO hết hạn thì chạy sts một lần (memo); rc=0 thì Secrets không báo Session expired, Sign in thử sts trước — chưa có; lệnh: `python3 tools/bien_lai.py AC-355 man/secret/tests/sm_midnight.py`
 - AC-364 [AC] Tạo cau/prod_access.py (NGUON, register, view, forget) theo C-PROD-1 và bảng cache; thêm GET /setup/prod, POST /setup/prod/kiem — chưa có; lệnh: `python3 tools/bien_lai.py AC-364 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py`
+- AC-400 [AC] Check for Updates…: mục menu sau Install Update from File…, Info.plist có SUFeedURL GitHub, không kiểm nền, bản --fork không có feed — chưa có; lệnh: `python3 tests/bat_bien.py AC-400 AC-37`
+- AC-404 [AC] Phát hành: một zip ký một lần, hai appcast — trong .jigupdate dùng URL tương đối, bản GitHub dùng URL tuyệt đối tới release v$V, ghi ra ~/Downloads/Jig-X.Y.Z-github/ — chưa có; lệnh: `python3 tools/bien_lai.py AC-404 tests/capnhat_appcast.py`
+- AC-406 [AC] Cầu cũ mồ côi khác bản: /phien-ban báo so (JIG_SO); app mới thấy so khác CFBundleVersion thì hỏi gỡ rồi SIGTERM đúng tiến trình devops_cau.py; cầu chạy từ repo (so rỗng) không hỏi — chưa có; lệnh: `python3 tools/bien_lai.py AC-406 tests/phien_ban.py && python3 tests/bat_bien.py AC-406`
+- AC-401 [AC] Check for Updates… cài bản mới từ feed và tự mở lại, giữ nguyên dữ liệu người dùng (tệp đã gieo trong ~/.config/fa-cau, mục Keychain thử) — chưa có; lệnh: `python3 tests/bat_bien.py AC-401`
+- AC-402 [AC] Check for Updates… từ chối zip bị sửa hoặc ký bằng khoá khác: báo lỗi, app giữ bản cũ còn chạy được — chưa có; lệnh: `python3 tests/bat_bien.py AC-402`
+- AC-403 [AC] Check for Updates… khi lỗi mạng (cổng đóng, 404, server treo): báo một câu lỗi chuẩn của Sparkle, cầu và app vẫn trả lời — chưa có; lệnh: `python3 tests/bat_bien.py AC-403`
+- AC-405 [AC] Tài liệu: CONTRIBUTING, Read-first, SECURITY, CHANGELOG và release.yml mô tả Check for Updates qua GitHub Releases và các bước tải appcast lên release — chưa có; lệnh: `python3 tests/bat_bien.py AC-405`
+- AC-393 [AC] AC-367a: cờ về env thấp sang setup.json (idle_on, chuyển cờ cũ một lần theo Q-S1 a), thêm GET /setup/nghi {ve_thap, nghi_phut, da_luu}; tạm ghi kép sang prod_session tới AC-367 — chưa có; lệnh: `python3 tools/bien_lai.py AC-393 man/setup/tests/setup_cau.py`
+- AC-371 [AC] Activity: ngừng ghi prod-sign-in/out (dòng cũ vẫn đọc), log_action(nguon=) tự điền danh_tinh từ cache C-PROD-1, write_res trả tu_choi cho 401/403, lọc thêm chuỗi dạng token hex — chưa có; lệnh: `python3 tools/bien_lai.py AC-371 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs`
+- AC-356 [AC] Chỉ báo Connections AWS dùng cùng phép kiểm sts với AC-355 (gọi chung hàm, không chép lại) — chưa có; lệnh: `python3 tools/bien_lai.py AC-356 tests/ket_noi.py`
+- AC-357 [AC] Sign in AWS bằng PKCE khi CLI >= 2.22, device code khi CLI < 2.22 (sso._cli_version, start/_run/view trả pkce; sm.js không vẽ mã khi pkce) — chưa có; lệnh: `python3 tools/bien_lai.py AC-357 man/secret/tests/sm_midnight.py`
+- AC-397 [AC] Theo AC-371: test close-mr bị 403 (AC-282) đòi ket_qua tu_choi thay vì loi; mã Git không đổi — chưa có; lệnh: `python3 tools/bien_lai.py AC-397 man/git/tests/mr_dong.py`
+- AC-395 [AC] Connections AWS: sso_expiry đọc cache từ sso.cache_dir(); aws_row gọi sso.session_ok cả khi access token còn hạn (chỉ đọc cache, không sts), có refreshToken thì xanh «Working · SSO signed in» — chưa có; lệnh: `python3 tools/bien_lai.py AC-395 tests/ket_noi.py`
+- AC-396 [AC] Setup: không hiện «Session ends HH:MM» theo hạn access token khi sso.session_ok trả mins=None (có refreshToken) — chưa có; lệnh: `python3 tools/bien_lai.py AC-396 man/setup/tests/setup_cau.py`
+- AC-369 [AC] Thành phần nút ghi PROD dùng chung (JIG.prod…): đọc trạng thái C-PROD-1, tắt nút kèm lý do thấy được và Open Setup (data-pg-fix setup:prod:*), không phụ thuộc phiên PROD — chưa có; lệnh: `python3 tools/bien_lai.py AC-369 tests/khung_prod.test.cjs`
+- AC-370 [AC] Connections thay dòng PROD session bằng «PROD n/m ready» từ prod_access (view khi trang hiện, peek khi không); Open Setup tới nguồn đầu tiên chưa sẵn sàng — chưa có; lệnh: `python3 tools/bien_lai.py AC-370 tests/ket_noi.py tests/cum_prod.py tests/ket_noi.test.cjs`
+- AC-359 [AC] Thiếu hay sai dạng token Jenkins PROD: nonprod và GitLab vẫn hiện (token_state, prod_state C-PROD-1, không need()/sys.exit) — chưa có; lệnh: `python3 tools/bien_lai.py AC-359 man/jenkins/tests/waiting_cum.py`
+- AC-360 [AC] Một nguồn chết không kéo nguồn kia: waiting_read.read bọc từng nguồn (run_part), bắt SystemExit/Exception — chưa có; lệnh: `python3 tools/bien_lai.py AC-360 man/jenkins/tests/waiting_cum.py`
+- AC-373 [AC] C-PROD-1 Jenkins: kiem san_sang (GET /me), đăng ký vào prod_access, nút ghi PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369) — chưa có; lệnh: `python3 tools/bien_lai.py AC-373 man/jenkins/tests/jenkins_san_sang.py man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_prod_tu_choi.py`
+- AC-365 [AC] Hộp «PROD access» đầu tab Connections của Setup đọc prod_access; gỡ khối Production và «Sign in to PROD»; moO nhận setup:prod:<nguon>; bỏ _check_argo prod — chưa có; lệnh: `python3 tools/bien_lai.py AC-365 man/setup/tests/setup_midnight.test.cjs man/setup/tests/setup_cau.py`
+- AC-381 [AC] Argo bỏ gate_cluster (argo.py, argo_xoa.py, nguon/argo/cum.py); Hard refresh luôn bật; PREPROD trên cụm PROD gõ «PROD» kèm callout; lô PROD trần 5 app, PREPROD-cụm-PROD không trần; Activity nguon=argo (phần Argo của AC-389) — chưa có; lệnh: `python3 tools/bien_lai.py AC-381 man/argo/tests/argo_cau_midnight.py tests/argo_xoa.py man/argo/tests/argo_lo.test.cjs`
+- AC-379 [AC] C-PROD-1 Argo PROD: prod_ready() ở nguon/argo/cum.py đọc ARGO_PROD_TOKEN, đăng ký vào prod_access; nút ghi Argo PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369) — chưa có; lệnh: `python3 tools/bien_lai.py AC-379 man/argo/tests/argo_prod.py man/argo/tests/argo_midnight.test.cjs`
+- AC-380 [AC] C-PROD-2 Argo theo app: GET /argo/quyen (can-i sync/delete), nút Restart/Delete và thanh lô tắt theo quyền từng app — chưa có; lệnh: `python3 tools/bien_lai.py AC-380 man/argo/tests/argo_prod.py man/argo/tests/argo_quyen.test.cjs`
+- AC-382 [AC] C-PROD-1 cho AWS PROD: nguon/aws/prod.py đăng ký vào prod_access, dùng sts của AC-355; Fetch PROD tắt kèm lý do khi chưa sẵn sàng; bỏ chữ «Sign in to PROD» ở sm.js — chưa có; lệnh: `python3 tools/bien_lai.py AC-382 man/secret/tests/sm_midnight.py`
 
 ## Nợ mở
 - D-make-check-chap-chon → AC-129 · sinh vòng 1 · đích 2 · dời 0 lần
