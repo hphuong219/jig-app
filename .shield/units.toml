@@ -3640,3 +3640,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-411 tests/du_an_prod.py tests/khung_
 falsifier = "withProd ra hai PROD hay withProd(x,false) còn PROD; envs_man gọi mạng; chọn PROD ở API, sang Jenkins (tab muộn hoặc không URL) rồi về API cùng cửa sổ mà mất PROD; cửa sổ mới đứng ở PROD; setProd(false) lúc ở PROD mà JIG.env vẫn PROD; JIG_ENVS=[] mà ctx.envs là ENVS; Project không khai PROD có URL Jenkins PROD mà of_build(build PROD) None, ENV_JENKINS prod khác PROD, hay build PROD chờ mà duoc false"
 after = ["AC-410"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-555"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "jenkins_cfm tim-du-an nhận tên repo trần (REPO_NAME, không ..): GitLab projects?search= ≤3×100, archived=false, so path không phân biệt hoa thường; 1 → như link repo, ≥2 → nhieu + ung_vien ≤10 + con, 0 → khong-ten; không gọi Jenkins khi không đúng 1"
+scope = ["jenkins_cfm.py", "man/jenkins/tests/tim_ten.py", "man/jenkins/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-555 man/jenkins/tests/tim_ten.py"
+falsifier = "Tên order-api mà nhận project order-api-v2 thì sai; ≥2 project trùng mà gọi Clusters()/Jenkins thì sai; tên có /, .., khoảng trắng hay dài hơn 100 mà gọi GitLab thì sai; bản trùng ở trang 2 của search mà trả khong-ten thì sai; link GitLab cũ (repo hay nhóm) cho JSON khác trước thì sai; GitLab 401 hay thiếu GITLAB_PAT mà in thứ khác {\"loi\":\"token\"} thì sai; ung_vien quá 10 phần tử hay thiếu link thì sai; path Order-API mà tên order-api không khớp thì sai"
+after = []
+needs = ["machine"]
