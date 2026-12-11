@@ -468,7 +468,7 @@ def req(m, env, path, body=None):
         D.memory.clear()
     line = trace.read_text().splitlines()
     b = k["bang"]
-    return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False}]  # FR-192: thêm người sync, namespace, đang chạy and b["notification"]["PT"] == []
+    return (b["notification"]["SIT"] == [{"ten": "sit-classforme-notification", "sync": "Synced", "health": "Healthy", "luc": "", "tag": "v2", "chu": "", "ban": "", "ai": "", "ns": "", "dang": False, "du_an_argo": ""}]  # FR-192: thêm người sync, namespace, đang chạy; AC-380: project Argo (Argo giả không có spec.project) and b["notification"]["PT"] == []
             and [a["ten"] for a in b["conversation"]["PT"]] == ["pt-chi-khac-conversation"] and k["trung"] == {} and k["khong_doc"] == []
             and set(b) == set(D.SERVICES) and set(b["notification"]) == set(D.ENV_ORDER)
             and perms["loi"] == "quyen" and expire["loi"] == "dang-nhap" and not_yet["loi"] == "dang-nhap" and len(line) == 3 and all(x == "GET /api/v1/applications bi." for x in line)

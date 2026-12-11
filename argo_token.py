@@ -150,7 +150,8 @@ def one_app(A, i: dict, repo: str) -> dict:
             "luc": op.get("finishedAt") or "", "tag": (A.extract_image_tag(image.split("@", 1)[0]) or "") if image else "",  # repo:v1.0.2@sha256:… → v1.0.2, không lấy digest
             "chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),  # FR-163, FR-164: câu health (cầu che), revision của manifest
             "ai": str(by.get("username") or ("automated" if by.get("automated") else ""))[:80],  # FR-192: Last sync «by …»
-            "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating")}
+            "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating"),
+            "du_an_argo": str((i.get("spec") or {}).get("project") or "")}  # AC-380: project Argo của app (đường can-i), có sẵn trong GET /applications
 
 
 def revision_of(sync: dict) -> str:
@@ -574,17 +575,58 @@ def secret_rows(A, env: str, app: str, nodes: list) -> list:
     return rows
 
 
-def can_delete(A, env: str, i: dict, app: str):
-    """FR-166: GET account/can-i/applications/delete/<project>/<app> bằng token Jig đang dùng. True, False; None khi không hỏi được."""
-    project = (i.get("spec") or {}).get("project") or ""
+def can_i(A, env: str, action: str, project: str, app: str):
+    """FR-166, AC-380: GET account/can-i/applications/<action>/<project>/<app> bằng token Jig đang dùng. «yes» True, «no» False; lỗi hay lạ None.
+    401 (token hết phiên) không nuốt: SystemExit(3) đi ra để người gọi báo dang-nhap cho cả lệnh."""
     if not project:
         return None
     try:
-        d = A.req("GET", env, "/api/v1/account/can-i/applications/delete/" + urllib.parse.quote(project, safe="") + "/" + urllib.parse.quote(app, safe=""))[1] or {}
-    except (SystemExit, OSError, TypeError, AttributeError, ValueError):
+        d = A.req("GET", env, "/api/v1/account/can-i/applications/" + action + "/" + urllib.parse.quote(project, safe="") + "/" + urllib.parse.quote(app, safe=""))[1] or {}
+    except SystemExit as e:
+        if e.code == 3:
+            raise
         return None
-    v = str(d.get("value") or "").lower()
+    except (OSError, TypeError, AttributeError, ValueError, http.client.HTTPException):
+        return None
+    v = str(d.get("value") or "").lower() if isinstance(d, dict) else ""
     return True if v == "yes" else False if v == "no" else None
+
+
+def can_delete(A, env: str, i: dict, app: str):
+    """FR-166: can-i delete của app theo project trong spec. True, False; None khi không hỏi được (cả 401: đường xoá tự báo phiên ở bước sau)."""
+    try:
+        return can_i(A, env, "delete", (i.get("spec") or {}).get("project") or "", app)
+    except SystemExit:
+        return None
+
+
+RIGHT_ACTS = ("sync", "delete")  # AC-380 (C-PROD-2): Sync cần sync; Restart, Reload, Delete pod, Delete Secret là xoá resource con (cần delete)
+
+
+def rights_view(env: str, pairs: list[str]) -> None:
+    """AC-380 GET /argo/quyen: can-i sync và delete của từng app «<project Argo>/<app>», song song tối đa TREE_PAR lời gọi. Chỉ đọc. In một dòng JSON
+    {"quyen": {app: {"sync": true|false|null, "delete": …}}}; can-i trả 401 thì {"loi": "dang-nhap"} cho cả lệnh. Không token trong kết quả."""
+    from concurrent.futures import ThreadPoolExecutor
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            apps = []
+            for x in pairs:
+                project, _, app = str(x).partition("/")
+                if project and app and (project, app) not in apps:
+                    apps.append((project, app))
+            jobs = [(p, a, act) for p, a in apps for act in RIGHT_ACTS]
+            with ThreadPoolExecutor(TREE_PAR) as ex:
+                got = list(ex.map(lambda j: can_i(A, env, j[2], j[0], j[1]), jobs))
+            out: dict = {}
+            for (p, a, act), v in zip(jobs, got):
+                out.setdefault(a, {})[act] = v
+        print(json.dumps({"quyen": out}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, ImportError):
+        print(json.dumps({"loi": "argo"}))
 
 
 def log_stream(env: str, app: str, ns: str, pod: str, container: str, previous: bool, tail: int, follow: bool = False) -> None:
@@ -799,6 +841,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if sys.argv[1:2] and sys.argv[1] in ("xoa-ke-hoach", "xoa-kiem", "xoa", "xoa-xem"):  # FR-166
         delete_job(sys.argv[1], *sys.argv[2:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["quyen"]:  # AC-380: env project/app…
+        rights_view(sys.argv[2], sys.argv[3:])
         sys.exit(0)
     if sys.argv[1:2] == ["sync"]:
         sync_app(sys.argv[2], sys.argv[3], sys.argv[4])

@@ -3402,3 +3402,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-379 man/argo/tests/argo_prod.py man/
 falsifier = "Argo giả: thiếu token, JWT hết hạn, 401, 403, treo — ca nào có nút ghi bật thì sai; JWT hết hạn mà trạng thái khác het_phien thì sai; Project không có env cụm prod mà prod_ready gọi Argo thì sai"
 needs = ["machine"]
 after = ["AC-381", "AC-364", "AC-369"]
+
+[[unit]]
+id = "AC-380"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "C-PROD-2 Argo theo app: GET /argo/quyen (can-i sync/delete), nút Restart/Delete và thanh lô tắt theo quyền từng app"
+scope = ["nguon/argo/cum.py", "argo_token.py", "man/argo/**", "tests/argo_xoa.py", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/proto/mien_tru.json", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "tests/cai_dat.py", "tests/argo_sync.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-380 man/argo/tests/argo_prod.py man/argo/tests/argo_quyen.test.cjs"
+falsifier = "Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai; lô có app thiếu quyền mà app đó vẫn được gửi thì sai"
+needs = ["machine"]
+after = ["AC-379", "AC-369"]

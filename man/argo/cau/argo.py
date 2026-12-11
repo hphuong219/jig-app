@@ -140,6 +140,8 @@ def sync_plan(app: str) -> dict:
     if not at:
         return {"loi": "This app is not in the Argo list of this project. Refresh the list."}
     repo, env = at
+    if can_i_get(env, app, "sync", QUYEN_TTL) is False:  # AC-380: can-i «no» hay 403 đã học (5 phút); POST thẳng không qua được, không chỉ trang tắt nút
+        return {"loi": SYNC_NO, "kieu": "quyen"}
     k = child("app-xem", env.lower(), app, "moi")
     if k.get("loi"):
         return {"loi": SYNC_TEXT.get(k["loi"], SYNC_TEXT["argo"]).replace(" Nothing was synced.", ""), "kieu": k["loi"]}
@@ -200,6 +202,8 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     activity.log_action("argo-sync", res, env=p["env"], repo=p["repo"], doi_tuong=p["app"], ref=p["ban"][:40], **write_source(p["env"]))
     runner.delete_buffer("argo-app")
     runner.delete_buffer("argo-bang:" + p["env"])
+    if kind == "quyen":  # AC-380: Argo trả 403 cho sync: nút Sync của app tắt 5 phút, sync_plan từ chối
+        can_i_put(p["env"], p["app"], "sync", False, hoc=True)
     if kind:
         text = SYNC_TEXT.get(kind) or ("Argo refused the sync" + (": " + k["chu"] if k.get("chu") else "") + ". Nothing was synced.")
         return {"loi": text, "kieu": kind.replace("-", "_"), "url": to_chuc.url("argo") + "/applications/" + p["app"]}
@@ -311,6 +315,101 @@ def revision(app: str, rev: str) -> dict:
 
 
 DELETE_NO = "Your Argo token cannot delete resources of this app."
+SYNC_NO = "Your Argo account cannot sync this app."
+UNCHECKED = "Permission not checked"
+
+
+# AC-380 (C-PROD-2 theo app): đệm can-i chung của màn và đường ghi, khoá runner "argo-cani" (counter_lock: theo Project) giữ
+# {(ENV, app, act, danh tính): (lúc, True|False, học)}. Danh tính là danh_tinh của C-PROD-1 ở cụm prod, "" ở nonprod: token đổi người thì khoá đổi.
+# Chỉ đệm câu trả lời chắc (yes/no), lỗi không đệm. học=True: Argo vừa trả 403 lúc ghi; giữ QUYEN_TTL dù Refresh, can-i «yes» không đè.
+# AC-514 (tăng tốc) đọc chung: đường ghi dùng mục ≤ 60 s. Không token trong khoá hay giá trị.
+QUYEN_TTL = 300
+QUYEN_ACTS = ("sync", "delete")
+
+
+def _who(env: str) -> str:
+    if to_chuc.cluster(env) != "prod":
+        return ""
+    return str((prod_src(env) or {}).get("danh_tinh") or "")
+
+
+def _cani() -> dict:
+    k = runner.counter_lock("argo-cani")
+    hit = runner.memory.get(k)
+    if not hit or not isinstance(hit[1], dict):
+        hit = runner.memory[k] = (float("inf"), {})
+    return hit[1]
+
+
+def can_i_get(env: str, app: str, act: str, toi_da: int = 60, ai: str | None = None):
+    """True, False theo đệm; None khi chưa có hay đã quá toi_da giây (mục học từ 403 sống QUYEN_TTL)."""
+    ai = _who(env) if ai is None else ai
+    with du_an.guard:
+        x = _cani().get((str(env).upper(), app, act, ai))
+    if not x or time.time() - x[0] > (QUYEN_TTL if x[2] else toi_da):
+        return None
+    return x[1]
+
+
+def can_i_put(env: str, app: str, act: str, val: bool, hoc: bool = False, ai: str | None = None) -> None:
+    """Ghi một câu trả lời chắc. Mục học từ 403 còn hạn thì can-i thường không đè."""
+    if val not in (True, False):
+        return
+    ai = _who(env) if ai is None else ai
+    k = (str(env).upper(), app, act, ai)
+    with du_an.guard:
+        d = _cani()
+        old = d.get(k)
+        if not hoc and old and old[2] and time.time() - old[0] <= QUYEN_TTL:
+            return
+        d[k] = (time.time(), val, hoc)
+
+
+def can_i_forget(env: str = "", keep_hoc: bool = False) -> None:
+    """Bỏ đệm can-i của một env (Refresh: giữ mục học từ 403), hay của mọi env."""
+    e = str(env).upper()
+    with du_an.guard:
+        d = _cani()
+        for k in [k for k, v in d.items() if (not e or k[0] == e) and not (keep_hoc and v[2])]:
+            d.pop(k, None)
+
+
+def quyen(env: str, new: bool = False) -> dict:
+    """AC-380 GET /argo/quyen?env=: can-i sync và delete của mọi app trong bảng env này (bảng của cầu, không tin trang) khi env đi cụm prod và
+    Argo PROD san_sang (C-PROD-1). Cụm nonprod: không hỏi gì (Why? và hộp vẫn hỏi can-i delete lúc mở). Kết quả theo khuôn JIG.prodGate:
+    quyen[app] = {"quyen": {sync, delete}, "ly_do": {sync, delete}}; null là «Permission not checked» (nút vẫn bật, Q-A). Đệm QUYEN_TTL theo
+    Project, env, danh tính (argo-cani); new (Refresh) bỏ đệm của env này trừ mục học từ 403."""
+    e = str(env or "").strip().upper()
+    if e not in [str(x).upper() for x in config.ENV_ORDER]:
+        return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+    if to_chuc.cluster(e) != "prod":
+        return {"env": e, "cum": "nonprod", "src": None, "quyen": {}}
+    src = prod_src(e)
+    out = {"env": e, "cum": "prod", "src": src, "quyen": {}}
+    if not src or src.get("trang_thai") != "san_sang":
+        return {**out, "ly_do": str((src or {}).get("ly_do") or "")}
+    ai = str(src.get("danh_tinh") or "")
+    if new:
+        can_i_forget(e, keep_hoc=True)
+    got = runner.memory.get(runner.counter_lock("argo-bang:" + e))  # bảng trang vừa đọc (20 s); hết hạn thì đọc lại
+    t = got[1] if got and got[0] > time.time() and isinstance(got[1], dict) else table(e)
+    apps = {str(a["ten"]): str(a.get("du_an_argo") or "") for a in t.get("apps") or [] if isinstance(a, dict) and a.get("ten")}
+    need = [(p, a) for a, p in apps.items() if p and any(can_i_get(e, a, act, QUYEN_TTL, ai) is None for act in QUYEN_ACTS)]
+    if need:
+        k = runner.single_flight(runner.counter_lock("argo-quyen:" + e + ":" + ai), du_an.state().version,
+                                 lambda: child("quyen", e.lower(), *[p + "/" + a for p, a in need], limit=30, env=e))
+        if not isinstance(k, dict) or k.get("loi"):
+            out["loi_quyen"] = str((k or {}).get("loi") or "argo") if isinstance(k, dict) else "argo"
+        else:
+            for a, v in (k.get("quyen") or {}).items():
+                if a in apps and isinstance(v, dict):
+                    for act in QUYEN_ACTS:
+                        can_i_put(e, a, act, v.get(act), ai=ai)
+    no = {"sync": SYNC_NO, "delete": DELETE_NO}
+    for a in apps:
+        v = {act: can_i_get(e, a, act, QUYEN_TTL, ai) for act in QUYEN_ACTS}
+        out["quyen"][a] = {"quyen": v, "ly_do": {act: no[act] if v[act] is False else UNCHECKED if v[act] is None else "" for act in QUYEN_ACTS}}
+    return out
 DELETE_UNKNOWN = "Jig could not ask Argo whether your token can delete resources of this app."
 
 
@@ -383,7 +482,7 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
             if not isinstance(a, dict):
                 continue
             repo = str(a.get("repo") or "")
-            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es")},
+            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es", "du_an_argo")},
                          "repo": repo, "nhom": str(config.SERVICES.get(repo) or ""),  # SERVICES: repo -> nhóm (boundaries, experiences)
                           "chu": clean(a.get("chu"), 300), "dang": bool(a.get("dang")),
                          "so_secret": int(a.get("so_secret") or 0), "cay_loi": str(a.get("cay_loi") or ""),
