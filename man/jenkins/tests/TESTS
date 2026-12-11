@@ -13,3 +13,4 @@ man/jenkins/tests/khong_tu_duyet.py  # UAT, PREPROD, PROD không tự approve
 man/jenkins/tests/jenkins_san_sang.py  # AC-373 C-PROD-1 Jenkins PROD: kiem san_sang (GET /me, ngoài PAUSE), client.prod_ready (đệm, quá giờ, khong_dung), đăng ký prod_access, /jenkins/quyen
 man/jenkins/tests/jenkins_prod_nguon.py  # AC-412 (D-80) tab PROD, bảng, kế hoạch theo URL Jenkins PROD, không theo Project
 man/jenkins/tests/tim_ten.py  # AC-555 tim-du-an nhận tên repo trần (FR-291)
+man/jenkins/tests/mr_ngoai_nhom.py  # AC-557 MR của repo ngoài nhóm GitLab của Project (FR-291)

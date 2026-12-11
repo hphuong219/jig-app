@@ -451,12 +451,23 @@ def mr_one(gl, base: str, m: dict, r: str) -> dict:
             "gop": ct.get("detailed_merge_status") or ct.get("merge_status") or "", "quyen_gop": bool((ct.get("user") or {}).get("can_merge"))}
 
 
-def mr_read() -> dict:
-    """MR đang mở của cả nhóm GitLab của project, gồm repo không có job Jenkins. Project cũ chưa có nhóm thì đọc từng repo. Chỉ đọc.
-    Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR."""
-    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), P.current().get("gitlab_nhom") or ""
+def mr_sources(flt: str) -> list:
+    """Nguồn đọc MR của Project, dùng chung với màn Git (gl_cmd): list[(tên, repo, đường)], `flt` gắn nguyên sau dấu «?».
+    Có nhóm GitLab: cả nhóm, cộng mỗi repo có link nằm ngoài nhóm một nguồn (AC-557, FR-291). So «trong nhóm» không phân biệt hoa thường.
+    Chưa có nhóm: từng repo có link."""
+    group = (P.current().get("gitlab_nhom") or "").strip("/")
     has_link = [r for r in SERVICES if P.gitlab(r)]
-    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{MR_FILTER}")] if group else [(r, r, f"projects/{du_an(r)}/merge_requests?{MR_FILTER}") for r in has_link]
+    one = [(r, r, f"projects/{du_an(r)}/merge_requests?{flt}") for r in has_link
+           if not group or not P.gitlab(r).strip("/").lower().startswith(group.lower() + "/")]
+    return ([(group, "", f"groups/{J.enc(group)}/merge_requests?{flt}")] if group else []) + one
+
+
+def mr_read() -> dict:
+    """MR đang mở của cả nhóm GitLab của project (gồm repo không có job Jenkins), cộng repo có link nằm ngoài nhóm. Project cũ chưa có nhóm
+    thì đọc từng repo. Chỉ đọc. Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR. MR trùng (project_id, iid) chỉ giữ một."""
+    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), (P.current().get("gitlab_nhom") or "").strip("/")
+    has_link = [r for r in SERVICES if P.gitlab(r)]
+    source = mr_sources(MR_FILTER)
 
     def read(item):
         name, r, path = item
@@ -467,7 +478,14 @@ def mr_read() -> dict:
 
     with ThreadPoolExecutor(6) as tp:
         res = list(tp.map(read, source))
-        mr = list(tp.map(lambda x: mr_one(gl, base, *x), [(m, r) for _, r, items, _ in res for m in items]))
+        seen, pairs = set(), []
+        for _, r, items, _ in res:
+            for m in items:
+                k = (m.get("project_id"), m.get("iid"))
+                if k not in seen:
+                    seen.add(k)
+                    pairs.append((m, r))
+        mr = list(tp.map(lambda x: mr_one(gl, base, *x), pairs))
     return {"mr": sorted(mr, key=lambda m: m["luc"], reverse=True), "nhom": group, "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in mr if "loi" in m}},
             "khong_link": [] if group else [r for r in SERVICES if r not in has_link], "day": [t for t, _, items, _ in res if len(items) >= MR_MAX]}
 

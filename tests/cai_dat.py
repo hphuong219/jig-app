@@ -366,7 +366,7 @@ def http(m, u, h, data=None, timeout=60):
     (T / "goc3/.skills").symlink_to(T / "sk3")
     code = """import json, jenkins_cfm as K
 K.SERVICES = {'a': 1, 'hong': 1, 'khong': 1}
-K.P.gitlab = lambda r: '' if r == 'khong' else 'g/' + r
+K.P.gitlab = lambda r: '' if r == 'khong' else (K.P.current().get('gitlab_nhom') or 'g') + '/' + r  # AC-557: repo nằm trong nhóm, không đọc riêng
 K.P.current = lambda: {'gitlab_nhom': 'g/nhom'}
 K.mr_ds()
 print(json.dumps(K.J.goi[0]))

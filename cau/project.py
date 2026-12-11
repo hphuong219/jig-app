@@ -241,6 +241,8 @@ finds: dict[str, Find] = {}  # mã lượt do trang đặt -> Find
 finds_lock = threading.Lock()
 FIND_ID = re.compile(r"^[a-z0-9]{8,40}$")
 FIND_MAX = 8
+LINK_BAD = "Paste a link from your GitLab, for a repo or a group."
+UNG_VIEN_MAX = 10  # như jenkins_cfm.UNG_VIEN_MAX: trang không nhận quá bấy nhiêu ứng viên
 
 
 def find_of(code: str, new: bool = False) -> Find | None:
@@ -280,7 +282,11 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
     f = find_of(find_code, True) if find_code else Find()
     if f.stopped:
         return {"loi": "Cancelled.", "huy": True}
-    rc, out, err = runner.run_live("tim-du-an", link.strip(), limit=240, line=f.line, started=f.started)
+    link = link.strip()
+    if not link.startswith(("http://", "https://")) and (not du_an.REPO_NAME.match(link) or ".." in link):  # AC-554: tên trần, kiểm trước khi chạy tiến trình
+        f.stop()
+        return {"loi": LINK_BAD}
+    rc, out, err = runner.run_live("tim-du-an", link, limit=240, line=f.line, started=f.started)
     f.end = time.time()
     activity.log_event("TIM", "jenkins", "repo=%d" % f.repos, "giay=%.1f" % (f.end - f.start), "rc=%s" % rc)
     if f.stopped:
@@ -296,12 +302,23 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
     except (IndexError, ValueError):
         f.stop()
         return {"loi": "GitLab or Jenkins token is missing. Set them below first."}
+    if k.get("loi") == "nhieu":  # AC-554: tên trùng nhiều repo, trang chọn một rồi Find lại bằng link của nó
+        f.stop()
+        raw = k.get("ung_vien") if isinstance(k.get("ung_vien"), list) else []
+        cand = [{"gitlab": c["gitlab"], "link": c["link"]} for c in raw if isinstance(c, dict) and isinstance(c.get("gitlab"), str) and 0 < len(c["gitlab"]) <= 255
+                and isinstance(c.get("link"), str) and c["link"].startswith("https://") and len(c["link"]) <= 500]
+        return {"loi": f"More than one GitLab repo is named {link}. Pick one.", "nhieu": True, "ung_vien": cand[:UNG_VIEN_MAX], "con": bool(k.get("con")) or len(cand) > UNG_VIEN_MAX}
+    if k.get("loi") == "khong-ten":
+        f.stop()
+        return {"loi": f"GitLab has no repo named {link}, or your token cannot see it."}
     if k.get("loi"):
         f.stop()
-        return {"loi": {"link": "Paste a link from your GitLab, for a repo or a group.", "khong-thay": "GitLab cannot find this link, or your token cannot see it.", "mang": "Cannot reach the server. Check your VPN or network.", "token": "Token was rejected."}.get(k["loi"], "Could not read this link.")}
+        return {"loi": {"link": LINK_BAD, "khong-thay": "GitLab cannot find this link, or your token cannot see it.", "mang": "Cannot reach the server. Check your VPN or network.", "token": "Token was rejected."}.get(k["loi"], "Could not read this link.")}
     own = (du_an.find(target) or {"repos": {}})["repos"] if target else config.SERVICES
+    have = set(((du_an.find(target) if target else du_an.current()) or {}).get("envs") or [])
     for h in k["hang"]:
         h["trong"], h["kha_nang"] = h["repo"] in own, None
+        h["env_moi"] = [e for e in h.get("envs") or [] if e != "PROD" and e not in have]  # AC-554: env Project đích sẽ nhận thêm khi Add
     last_scan.clear()
     last_scan.update({h["repo"]: h for h in k["hang"]})
     last_group.update(nhom=k.get("gitlab_nhom") or "", du_an=du_an.code(), tim=f)  # kết quả quét chỉ dùng cho Project lúc quét (FR-39)
@@ -381,12 +398,19 @@ def _updated(selected: set, last_scan: dict, last_group: dict) -> dict:
     old = du_an.current()["repos"]
     new = {r: m for r, m in old.items() if r not in last_scan or r in selected}
     new.update({r: {"nhom": last_scan[r]["nhom"], "jenkins": last_scan[r]["jenkins"], "gitlab": last_scan[r]["gitlab"]} for r in selected if r not in old})
-    if not du_an.set_repos(new, last_group.get("nhom", ""), [e for r in selected for e in last_scan[r]["envs"]]):
+    if not du_an.set_repos(new, group_of(new, last_group.get("nhom", "")), [e for r in selected for e in last_scan[r]["envs"]]):
         return {"loi": "A project needs at least one repo."}
     after_save(du_an.code(), {r: last_scan[r] for r in selected}, last_group.get("tim"))
     runner.after_project_switch()
     activity.log_event("DU-AN", "cap-nhat", du_an.code(), "repo=%d" % len(new))
     return {"ok": True, "so": len(new)}
+
+
+def group_of(repos: dict, group: str) -> str:
+    """Q1-9 (AC-554): Project chưa có nhóm GitLab chỉ nhận nhóm của lượt quét khi mọi repo có link đều nằm dưới nhóm đó.
+    Thêm repo nhóm khác thì giữ nhóm rỗng, MR đọc theo từng repo. Project đã có nhóm thì du_an.set_repos giữ nhóm cũ."""
+    pre = group.strip("/").lower() + "/"
+    return group if group and all(str(m.get("gitlab") or "").lower().startswith(pre) for m in repos.values() if m.get("gitlab")) else ""
 
 
 def after_save(code: str, picked: dict, f: Find | None) -> None:

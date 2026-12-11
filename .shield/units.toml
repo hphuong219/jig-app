@@ -3744,3 +3744,29 @@ receipt_cmd = "python3 tools/bien_lai.py AC-555 man/jenkins/tests/tim_ten.py"
 falsifier = "Tên order-api mà nhận project order-api-v2 thì sai; ≥2 project trùng mà gọi Clusters()/Jenkins thì sai; tên có /, .., khoảng trắng hay dài hơn 100 mà gọi GitLab thì sai; bản trùng ở trang 2 của search mà trả khong-ten thì sai; link GitLab cũ (repo hay nhóm) cho JSON khác trước thì sai; GitLab 401 hay thiếu GITLAB_PAT mà in thứ khác {\"loi\":\"token\"} thì sai; ung_vien quá 10 phần tử hay thiếu link thì sai; path Order-API mà tên order-api không khớp thì sai"
 after = []
 needs = ["machine"]
+
+[[unit]]
+id = "AC-554"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "POST /du-an/tim nhận tên repo trần (REPO_NAME, không ..), chuyển nhieu/ung_vien/con và khong-ten ra trang, thêm env_moi; /du-an/cap-nhat thêm repo nhóm GitLab khác mà không đổi gitlab_nhom của Project (Q1-9)"
+scope = ["cau/project.py", "tests/du_an_tim_ten.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-554 tests/du_an_tim_ten.py"
+falsifier = "tên có /, .., khoảng trắng hay dài hơn 100 mà tiến trình tim-du-an vẫn chạy; nhieu mà trả loi không kèm ung_vien, hay ung_vien quá 10 hoặc có link không phải https://; link URL của Setup đổi hành vi; Project gitlab_nhom rỗng thêm repo nhóm khác mà gitlab_nhom thành nhóm đó; Project có nhóm thêm repo nhóm khác mà gitlab_nhom đổi hay mất repo cũ"
+after = ["AC-555"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-557"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "jenkins_cfm.mr_read (Waiting, kiểm lại trước khi ghi MR) đọc thêm MR của repo có link nằm ngoài gitlab_nhom của Project: mr_sources(flt) dùng chung, mỗi repo ngoài nhóm một lời gọi, lỗi ghi loi_repo riêng"
+scope = ["jenkins_cfm.py", "man/jenkins/tests/mr_ngoai_nhom.py", "man/jenkins/tests/TESTS", "tests/cai_dat.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-557 man/jenkins/tests/mr_ngoai_nhom.py"
+falsifier = "Project g/pay có repo g/other/y có MR mở mà mr_read (và Waiting) không liệt kê thì sai; repo trong nhóm bị đọc riêng (gọi projects/<repo>/merge_requests) hay MR xuất hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; repo ngoài nhóm lỗi 403 mà mất MR của nhóm hay không có loi_repo[<repo>] thì sai; Project chưa có nhóm cho kết quả khác trước thì sai"
+after = []
+needs = ["machine"]
