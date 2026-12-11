@@ -99,8 +99,10 @@ let tracked = []; // URL build của lô đang theo (shell theo tiếp khi rời
 JIG.screen('jenkins', {
   busy() { return busyWhy; },
   render(host, ctx) {
-    const envs = ctx.envs && ctx.envs.length ? ctx.envs : ['SIT'];
-    if (!envs.includes(JIG.env)) JIG.setEnv(envs.find((x) => x !== 'PROD') || envs[0]);
+    // AC-412 (D-80, FR-243): env của màn = env thấp của Project + PROD khi Jenkins PROD đã cấu hình (có URL). Cờ co đọc ở lần load đầu
+    // (/jenkins/quyen không env); trước đó chưa có tab PROD. Không JIG.setEnv ở đây: envTabs tự chọn env thấp mà không xoá PROD đã nhớ của cửa sổ (D-71).
+    const envGoc = ctx.envs && ctx.envs.length ? ctx.envs : ['SIT'];
+    let envs = JIG.withProd(envGoc, false), coRead = false, coSet = false;
     const S = { mode: JIG.store.get('jk-mode', 'builds'), filter: 'all', mine: JIG.store.get('jk-mine', false), q: '', sort: JIG.store.get('jk-sort', { k: 'at', dir: -1 }), open: new Set(), diffOnly: false, rsel: new Set(), snap: new Map() };
     if (!['builds', 'compare', 'history'].includes(S.mode)) S.mode = 'builds';
     if (!S.sort || !['svc', 'at', 'dur'].includes(S.sort.k)) S.sort = { k: 'at', dir: -1 };
@@ -117,7 +119,8 @@ JIG.screen('jenkins', {
           <button class="btn" data-refresh>${icon('refresh')}Refresh</button><button class="btn primary" data-trigger>${icon('play')}Trigger builds</button>`,
     })) + '<div class="toolbar jk-bar-top"><div data-env></div><div class="grow"></div><div data-mode></div></div><div data-body></div><div data-batch></div>';
     const body = host.querySelector('[data-body]');
-    host.querySelector('[data-env]').append(JIG.envTabs({ envs, onChange: () => load(true), busy: () => busyWhy }));
+    const seg = JIG.envTabs({ envs, prod: false, onChange: () => { if (!coSet) load(true); }, busy: () => busyWhy });
+    host.querySelector('[data-env]').append(seg);
     const mode = D().createElement('div'); mode.className = 'seg';
     // M-J10: History là mục thứ ba của seg chế độ (Activity log, Trigger batches của 1.22)
     mode.innerHTML = '<span class="pill"></span>' + [['builds', 'Latest builds'], ['compare', 'Compare environments'], ['history', 'History']].map(([k, l]) => `<button data-m="${k}" aria-selected="${S.mode === k}">${l}</button>`).join('');
@@ -148,6 +151,16 @@ JIG.screen('jenkins', {
     }
     let wantNew = false; // vừa ghi (Replay, Helm, Rebuild, Trigger): lượt đọc sau bỏ đệm 8 giây của bảng để hàng mới hiện ngay
 
+    // AC-412: Jenkins PROD đã cấu hình chưa (cầu chỉ đọc tệp, không mạng). Lỗi → coi như chưa (không tab PROD). setProd có thể khôi phục PROD
+    // đã chọn trong cửa sổ này: onChange khi đó không load lần nữa, load đang chạy đọc tiếp JIG.env mới.
+    async function readCo() {
+      const k = await call('/jenkins/quyen').catch(() => null);
+      const co = !!(k && k.co === true);
+      envs = JIG.withProd(envGoc, co);
+      coSet = true;
+      try { seg.setProd(co); } finally { coSet = false; }
+      d.env = JIG.env;
+    }
     async function readEnv(env, moi) {
       if (wantNew) { moi = true; wantNew = false; }
       const res = await Promise.all(P.list.map((da) => call(`/jenkins/hang?env=${encodeURIComponent(env)}${moi ? '&moi=1' : ''}`, null, multi() ? da : '').then((k) => [da, k])));
@@ -178,6 +191,7 @@ JIG.screen('jenkins', {
 
     // Lần đầu và đổi env: skeleton khi đang đọc thật (M-J3), rồi vẽ có stagger
     async function load(skel) {
+      if (!coRead) { coRead = true; await readCo(); if (!host.isConnected) return; } // AC-412: tab PROD theo URL Jenkins PROD, trước lần đọc đầu
       S.open.clear(); whyCache.clear();
       if (S.mode === 'history') { d.stale = true; draw(true); return; }
       if (skel) body.innerHTML = S.mode === 'builds' ? skeleton() : body.innerHTML;

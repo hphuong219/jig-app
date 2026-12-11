@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """jenkins_san_sang.py — AC-373 (FR-235): C-PROD-1 của Jenkins PROD. `kiem san_sang` của jenkins_cfm.py (một GET /me, ngoài PAUSE 15 phút),
-client.prod_ready (đệm 5 phút tốt, 30 giây lỗi; khong_dung khi workspace không có Project dùng cụm prod), đăng ký vào cau/prod_access, GET /jenkins/quyen.
+client.prod_ready (đệm 5 phút tốt, 30 giây lỗi; AC-412: khong_dung chỉ khi chưa có URL Jenkins PROD, không theo Project), đăng ký vào cau/prod_access, GET /jenkins/quyen.
 Skill jenkins THẬT của repo, tiến trình con thật (runner.run); hai Jenkins giả trên loopback (gia_jenkins.py): nonprod và PROD. Không mạng ngoài 127.0.0.1.
 
     python3 man/jenkins/tests/jenkins_san_sang.py
@@ -104,21 +104,37 @@ dt = time.time() - t0
 check("AC-373", f"Jenkins PROD treo 15 s: loi/qua_gio trước 10 s (đo {dt:.1f} s)", a.get("trang_thai") == "loi" and a.get("ma") == "qua_gio" and dt < 10, a)
 prod.me = 200
 
+# AC-412 (D-80): khong_dung chỉ khi chưa có URL Jenkins PROD; có URL thì kiểm dù workspace lạ hay Project không khai env cụm prod
 prod.calls.clear()
 C.forget_prod()
-check("AC-373", "workspace lạ (không có Project): khong_dung, không gọi Jenkins PROD", C.prod_ready("khong-co").get("trang_thai") == "khong_dung" and not prod.calls)
+r = C.prod_ready("khong-co")
+check("AC-412", "có URL, workspace lạ: vẫn kiểm (Project đang dùng), không khong_dung", r.get("trang_thai") == "san_sang" and len(me_calls()) == 1, r)
 find0 = C.du_an.find
 C.du_an.find = lambda c: {**(find0(c) or {}), "envs": ["SIT", "UAT"]}
+C.forget_prod()
 r = C.prod_ready("")
 C.du_an.find = find0
-check("AC-373", "Project không có env ở cụm prod: khong_dung, không gọi", r.get("trang_thai") == "khong_dung" and not prod.calls, r)
+check("AC-412", "có URL, Project không có env ở cụm prod: vẫn kiểm Jenkins PROD (san_sang), không khong_dung", r.get("trang_thai") == "san_sang" and len(me_calls()) == 2, r)
+u0 = os.environ.pop("JENKINS_PROD_URL", None)
+prod.calls.clear()
+C.forget_prod()
+ran, run0 = [], runner.run
+runner.run = lambda *a, **k: ran.append(a) or run0(*a, **k)
+r = C.prod_ready("", fresh=True)
+runner.run = run0
+check("AC-412", "không URL: khong_dung «Not set», không chạy kiem san_sang, 0 lời gọi", r.get("trang_thai") == "khong_dung" and "Not set" in (r.get("ly_do") or "")
+      and not ran and not prod.calls, (r, ran))
+os.environ["JENKINS_PROD_URL"] = u0 or PROD
+C.forget_prod()
 
 # Đăng ký vào prod_access lúc nạp màn Jenkins; GET /jenkins/quyen
 import man.jenkins.cau as MJ  # noqa: E402
 reg = prod_access._dang_ky.get("jenkins")
 check("AC-373", "màn Jenkins đăng ký prod_access.register('jenkins', client.prod_ready, quen=client.forget_prod)", bool(reg) and reg[0] is C.prod_ready and reg[2] is C.forget_prod, reg)
+check("AC-412", "đăng ký có co=client.prod_configured", len(reg) > 3 and reg[3] is C.prod_configured, reg)
+prod.calls.clear()
 k = MJ.ready({"env": ["SIT"]})
-check("AC-373", "/jenkins/quyen env nonprod: ap_dung false, không kiểm", k == {"san_sang": None, "ap_dung": False} and not prod.calls, k)
+check("AC-373", "/jenkins/quyen env nonprod: ap_dung false, không kiểm (AC-412: kèm co)", k == {"san_sang": None, "ap_dung": False, "co": True} and not prod.calls, k)
 prod_access.forget("jenkins")
 k = MJ.ready({"env": ["PROD"]})
 check("AC-373", "/jenkins/quyen env PROD: không chặn (dang_kiem), kiểm ở nền", k.get("ap_dung") is True and (k.get("san_sang") or {}).get("trang_thai") == "dang_kiem", k)

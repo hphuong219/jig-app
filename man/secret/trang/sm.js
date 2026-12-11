@@ -1098,6 +1098,12 @@ function drawPush(body) {
     const k = await JIG.post('/sm/day-thu', { env: E });
     if (E !== env) return;
     if (k.prod) setProd(k.prod); // AC-382: Push PROD kèm C-PROD-1 của AWS PROD
+    // AC-416 (FR-244): PROD khoá thì lý do là C-PROD-1 của AWS PROD (prodNote: «No AWS profile is set for PROD…», nút mở Setup), không «Go to Secrets»:
+    // Secrets không đăng nhập PROD, profile PROD chỉ đặt ở Setup › Workspaces
+    if (k.khoa && E === 'PROD') {
+      const paintNote = () => { const n = String(prodNote()); res.innerHTML = `<div class="card sm-gate sm-gate-prod"><span class="sm-gate-ico warn">${icon('lock')}</span><div class="grow"><h3>Push to PROD is off</h3>${n || `<p class="muted">PROD has no signed-in AWS profile.</p><button class="btn sm" type="button" data-pg-fix="setup:prod:aws">Open Setup</button>`}</div></div>`; };
+      paintNote(); ui.onProd = () => { if (res.isConnected && E === env) paintNote(); }; return;
+    }
     if (k.khoa) { const id = k.khoa.profile || '?'; res.innerHTML = `<div class="card sm-gate"><span class="sm-gate-ico warn">${icon('lock')}</span><div><h3>${esc(E)} needs profile ${esc(id)}</h3><p class="muted">Sign in to <code>${esc(id)}</code> on the Secrets tab first.</p></div><button class="btn" data-go>${icon('key')}Go to Secrets</button></div>`; res.querySelector('[data-go]').onclick = () => JIG.secret.go('list'); return; }
     if (k.loi) { res.innerHTML = errCard(k.loi, true); res.querySelector('[data-retry]').onclick = run; return; }
     const ch = (k.muc || []).filter((m) => m.ghi);

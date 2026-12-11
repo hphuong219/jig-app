@@ -116,15 +116,23 @@ try:
         calls.append(a)
         if a[:2] == ("kiem", "jenkins_prod"):
             return 0, json.dumps({"ok": False, "sai_cum": True, "url": "https://jenkins.nonprod.corp.example"})
+        if a[:2] == ("kiem", "san_sang"):  # AC-426: có URL PROD (AC-412) thì Test đi qua prod_access → kiem san_sang
+            return 0, json.dumps({"nguon": "jenkins", "trang_thai": "loi", "ma": "sai_cum", "ly_do": jenkins_why["sai_cum"], "danh_tinh": None})
         return 0, json.dumps({"ok": True, "ten": "lan", "vao": True})
 
+    from cau import prod_access as _pa  # noqa: E402
+    # câu PROD_WHY["sai_cum"] của jenkins_cfm.py (không import: jenkins_cfm cần skill jenkins)
+    jenkins_why = {"sai_cum": "Jenkins PROD: the client points at the wrong address. Check Setup › General."}
     runner.run = fake_run
     k = midnight.check("jenkins:np")
     check("AC-304", "Test NON-PROD gọi kiểm jenkins, nhớ tên người", k.get("ok") and calls[-1][:2] == ("kiem", "jenkins") and midnight.units()["jenkins"]["np"]["who"] == "lan", k)
     keychain.put("JENKINS_PROD_TOKEN", "lan:0123456789abcdef9999")
+    _pa.forget("jenkins")  # AC-426: bỏ lượt kiểm nền units()/view() mở bằng runner thật trước khi thay runner.run
     k = midnight.check("jenkins:prod")
     up = midnight.units()["jenkins"]["prod"]
-    check("AC-304", "token PROD trỏ sai cụm (sai_cum): dừng trước khi gửi, Needs attention kèm câu", "stopped before sending the PROD token" in k.get("loi", "") and up["ok"] is False and "PROD token" in up["err"], (k, up))
+    check("AC-304", "token PROD trỏ sai cụm (sai_cum): dừng trước khi gửi, Needs attention kèm câu", k.get("loi") == jenkins_why["sai_cum"] and up["ok"] is False and up["err"] == jenkins_why["sai_cum"], (k, up))
+    check("AC-426", "Test Jenkins PROD đi qua prod_access (kiem san_sang), câu sai_cum của Jenkins, không chạy kiem jenkins_prod",
+          ("kiem", "san_sang") in [c[:2] for c in calls] and ("kiem", "jenkins_prod") not in [c[:2] for c in calls] and "wrong address" in k.get("loi", ""), (k, [c[:2] for c in calls]))
     r = midnight.forget("jenkins:prod")
     check("AC-304", "Forget xoá khỏi Keychain, trạng thái về Not set up, ghi nhật ký", r.get("ok") and not keychain.has("JENKINS_PROD_TOKEN") and r["conn"]["jenkins"]["prod"]["ok"] is None
           and "jenkins_prod" not in connections.state and "quen-token" in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8"), r.get("loi"))

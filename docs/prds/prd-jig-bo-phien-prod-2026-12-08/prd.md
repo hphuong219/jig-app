@@ -177,6 +177,24 @@ Cache bị xoá khi: bấm Refresh hay Check (riêng mục đã học từ 403 t
 | AC-390 | theo bảng §5 | Mọi test của phiên PROD được viết lại theo D-78, hoặc xoá. Mỗi tệp còn giữ nằm trong danh sách `TESTS` của chủ theo §5 (hoặc `tests/LOI`) | `rg 'can_phien_prod\|prod_session\|phien-prod\|PROD_WRITE\|gate_cluster\|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh` còn kết quả thì sai. `make check` trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong `TESTS` hay `tests/LOI` nào thì sai |
 | AC-391 | jig-svc-loi | Quét lại bằng chứng e2e toàn app sau đợt, vì commit của AC-362 làm lệch e2e của mọi đơn vị. Làm trước khi phát hành | `sj_dau.py phat-hanh` báo đơn vị nào lệch e2e thì sai |
 
+### FR-242..FR-246 — PROD theo nguồn (D-80, Q1 và Q2 đã duyệt 2026-12-11)
+Phát biểu đầy đủ, AC-410..426 và falsifier: `prod-theo-nguon.md` cùng thư mục; plan gộp: `plan-prod-theo-nguon.md`.
+
+### FR-242 Cầu cho biết mỗi nguồn PROD đã được cấu hình chưa
+Xem `prod-theo-nguon.md` §FR (AC-410, AC-426).
+
+### FR-243 Thanh env của từng màn theo nguồn
+Xem `prod-theo-nguon.md` §FR (AC-411, AC-412, AC-413, AC-423, AC-424, AC-425).
+
+### FR-244 Secrets: PROD theo profile hoặc tệp env PROD
+Xem `prod-theo-nguon.md` §FR (AC-416).
+
+### FR-245 Bỏ cờ PROD của Project
+Xem `prod-theo-nguon.md` §FR.
+
+### FR-246 Có cấu hình mà token hỏng: tab hiện, nút ghi khoá
+Xem `prod-theo-nguon.md` §FR (AC-412, AC-413).
+
 ## 5. Test phải viết lại hay xoá (đề xuất giao chủ, chốt ở Q-G)
 | Chủ | Tệp |
 |---|---|

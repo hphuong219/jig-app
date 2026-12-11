@@ -78,9 +78,12 @@ function tra(p, body, o) {
   if (p === '/argo/vi-sao') return { ten: body.app, env: 'PROD', health: 'Healthy', sync: 'OutOfSync', ban: 'e'.repeat(40), op: {}, hong: [], canh: [], lech: [], pods: [], secrets: [], quyen_xoa: true, quyen_xoa_cau: '' };
   return { loi: 'Not found' };
 }
+let coArgo = true; const coGoi = []; // AC-413: co của hàng argo ở GET /setup/prod (true: có URL Argo PROD); coGoi: mỗi lần trang đọc
 window.fetch = async (u, o = {}) => {
   const [p, qs] = String(u).split('?'); const q = new URLSearchParams(qs || '');
   const body = o.body ? JSON.parse(o.body) : null;
+  // AC-413 (D-80): GET /setup/prod (C-PROD-1, trường co của AC-410) quyết tab PROD của màn; ngoài goi để các đếm cũ giữ nguyên
+  if (p === '/setup/prod') { coGoi.push(coArgo); return json({ ds: [{ nguon: 'argo', trang_thai: coArgo ? 'san_sang' : 'khong_dung', co: coArgo, sua: 'setup:prod:argo' }], co: { argo: coArgo } }); }
   goi.push([o.method || 'GET', p, body || Object.fromEntries(q)]);
   if (p === '/argo/bang') return json(bang[q.get('env')] || { loi: 'env', cau: 'This project has no such environment.' });
   if (p === '/argo/commit') return json({ commit: {} });

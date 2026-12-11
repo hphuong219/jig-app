@@ -3642,6 +3642,97 @@ after = ["AC-410"]
 needs = ["machine"]
 
 [[unit]]
+id = "AC-412"
+type = "AC"
+fr = ["FR-243", "FR-246"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Jenkins: tab PROD, quyền và prod_ready theo URL Jenkins PROD (client.prod_configured, đăng ký co=), không theo Project.envs; GET /jenkins/quyen không env trả {co}; waiting_read theo envs của nguồn"
+scope = ["jenkins_cfm.py", "nguon/jenkins/client.py", "nguon/jenkins/waiting_read.py", "man/jenkins/cau/__init__.py", "man/jenkins/cau/bang.py", "man/jenkins/cau/jenkins.py", "man/jenkins/trang/jenkins.js", "man/jenkins/tests/**", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-412 man/jenkins/tests/jenkins_prod_nguon.py man/jenkins/tests/jenkins_san_sang.py man/jenkins/tests/waiting_cum.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Không URL Jenkins PROD mà có tab PROD, prod_ready sinh tiến trình con hay waiting đọc PROD thì sai; có URL, Project không khai PROD mà không có tab PROD, prod_ready trả khong_dung, hay build PROD chờ không hiện thì sai; ENV_ORDER[0] còn quyết env mặc định thì sai"
+needs = ["machine"]
+after = ["AC-410", "AC-411"]
+
+[[unit]]
+id = "AC-413"
+type = "AC"
+fr = ["FR-243", "FR-246"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Argo: tab PROD và mọi route Argo của cầu theo URL Argo PROD (argo.envs()), không theo Project.envs; prod_ready bỏ khong_dung khi có URL; PREPROD cụm PROD giữ"
+scope = ["man/argo/**", "nguon/argo/cum.py", "tests/argo_sync.py", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-413 man/argo/tests/argo_prod.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Không URL Argo PROD (du-an.json cũ prod:true) mà có tab PROD, cột PROD, /argo/bang?env=PROD khác loi env, hay prod_ready sinh tiến trình con thì sai; có URL, Project không PROD mà Sync PROD «not in the Argo list» hay lý do khong_dung thì sai"
+needs = ["machine"]
+after = ["AC-410", "AC-411", "AC-379", "AC-380", "AC-381"]
+
+[[unit]]
+id = "AC-425"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: ca cho_duyet theo D-80 — có URL Jenkins PROD thì approval_envs có PROD (hệ quả AC-412)"
+scope = ["man/cho/tests/cho_duyet.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-425 man/cho/tests/cho_duyet.py"
+falsifier = "Có JENKINS_PROD_URL mà approval_envs không có PROD thì test phải đỏ; không URL mà có PROD thì test phải đỏ"
+needs = ["machine"]
+after = ["AC-412"]
+
+[[unit]]
+id = "AC-426"
+type = "AC"
+fr = ["FR-242"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Setup: ca AC-304 sai_cum theo D-80 — jenkins:prod đi qua prod_access (kiem san_sang), không còn kiem jenkins_prod (hệ quả AC-412)"
+scope = ["man/setup/tests/setup_cau.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-426 man/setup/tests/setup_cau.py"
+falsifier = "fake san_sang trả sai_cum mà check jenkins:prod không ra Needs attention kèm câu sai_cum thì test phải đỏ; còn đáp kiem jenkins_prod mà xanh thì sai"
+needs = ["machine"]
+after = ["AC-412"]
+
+[[unit]]
+id = "AC-416"
+type = "AC"
+fr = ["FR-244"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Secrets: PROD có mặt khi Setup gán profile PROD hoặc có tệp resources/<tag>/prod/aws_secrets_*.json (aws_prod.co_tep, cau_hinh; register co=), không theo Project.envs; PROD không qua locate/đoán tên"
+scope = ["nguon/aws/prod.py", "man/secret/cau/midnight.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-416 man/secret/tests/sm_midnight.py man/secret/tests/sm_do.test.cjs"
+falsifier = "Có tệp prod/aws_secrets_*.json, không profile mà envs thiếu PROD thì sai; không tệp, không profile mà du-an.json prod:true cho PROD thì sai; chỉ có tệp mà Fetch/Push PROD bật hay Save to file bị chặn thì sai; PROD đi qua locate/đoán tên thì sai"
+needs = ["machine"]
+after = ["AC-410", "AC-411", "AC-382"]
+
+[[unit]]
+id = "AC-423"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: hộp Add host luôn có PROD — page_m đưa JIG_ENVS = du_an.envs_man(True), không theo config.ENV_ORDER"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-423 man/ssh/tests/ssh_env.py"
+falsifier = "Project không khai PROD (hay chỉ có PROD) mà JIG_ENVS của /ssh thiếu PROD hoặc PROD hai lần thì sai; env thấp mất thứ tự thì sai"
+needs = ["machine"]
+after = ["AC-411"]
+
+[[unit]]
+id = "AC-424"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Git: tag đề xuất lấy env thấp đầu (du_an.envs_low()[0]) thay config.ENV_ORDER[0]; danh sách rỗng (Project chỉ có PROD) không IndexError"
+scope = ["man/git/cau/mr.py", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-424 man/git/tests/tag.py"
+falsifier = "Project chỉ có PROD mà gọi tag ném IndexError hay 500 thì sai; Project có SIT mà sha lấy từ env khác SIT thì sai; PROD đứng đầu ENV_ORDER mà sha lấy từ PROD thì sai"
+needs = ["machine"]
+after = ["AC-411"]
+
+[[unit]]
 id = "AC-555"
 type = "AC"
 fr = ["FR-291"]

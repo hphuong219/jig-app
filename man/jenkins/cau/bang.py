@@ -124,7 +124,7 @@ def make_row(repo: str, env: str, b: dict, d: dict | None, names: list[str]) -> 
 def rows(env: str, new: bool = False) -> dict:
     """{"hang": [...], "env", "luc", "cum", "thieu": [repo không có build ở env]} hay {"loi"} (lỗi đọc bảng; trang giữ bảng cũ và nói)."""
     env = str(env or "").upper()
-    if env not in [str(e).upper() for e in du_an.ENV_ORDER]:
+    if env not in [str(e).upper() for e in jk.envs()]:  # AC-412 (D-80): env của màn Jenkins (PROD theo URL), không theo Project
         return {"loi": f"Environment {env} is not in this project."}
     t = jk.status_table(new, env)
     if not isinstance(t, dict) or t.get("loi"):
@@ -170,7 +170,7 @@ def why(url: str) -> dict:
 def owner_of(url: str) -> tuple[str, str] | None:
     """(env, repo) của URL build thuộc Project đang chọn, ở địa chỉ của cụm của env đó (FR-172: PROD có địa chỉ riêng)."""
     u = str(url or "")
-    for e in du_an.ENV_ORDER:
+    for e in jk.envs():  # AC-412: build PROD nhận được khi có URL, dù Project không khai PROD
         base = to_chuc.cluster_url("jenkins", to_chuc.cluster(e)) or ""
         if not base:
             continue

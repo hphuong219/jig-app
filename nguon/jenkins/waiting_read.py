@@ -34,8 +34,9 @@ ODD = "JIG_LOI loi 0"  # ngoại lệ lạ: runner.classify «returned an unexpe
 
 
 def approval_envs() -> list:
-    """Env có bước Approval của Project (Q-M14: chỉ DEV, SIT không có), theo thứ tự của Project."""
-    return [e for e in P.ENV_ORDER if e in P.AUTO_APPROVE]
+    """Env có bước Approval (Q-M14: chỉ DEV, SIT không có), theo thứ tự của màn Jenkins. AC-412 (D-80): env thấp của Project + PROD khi có URL
+    Jenkins PROD (K.envs); không dựa P.AUTO_APPROVE. Không URL → không PROD: không chua_dat PROD, không gọi Jenkins PROD."""
+    return [e for e in K.envs() if e not in P.NOT_APPROVABLE]
 
 
 def owner_of(url: str, base: str, envs: list) -> tuple | None:
@@ -171,7 +172,8 @@ def read(which: str) -> dict:
 
 def handled_one(u: str) -> dict:
     """Build đã rời hàng chờ: approved khi có ApproverAction hay build chạy tiếp; rejected khi bị huỷ ở input. ai rỗng khi Jenkins không ghi tên."""
-    k = owner_of(u, to_chuc.cluster_url("jenkins", "nonprod"), list(P.ENV_ORDER)) or owner_of(u, to_chuc.cluster_url("jenkins", "prod"), list(P.ENV_ORDER))
+    envs = K.envs()  # AC-412: build PROD nhận được khi có URL Jenkins PROD, dù Project không khai PROD
+    k = owner_of(u, to_chuc.cluster_url("jenkins", "nonprod"), envs) or owner_of(u, to_chuc.cluster_url("jenkins", "prod"), envs)
     if not k:
         return {"kq": "", "ai": ""}
     jk = K.jenkins_of(to_chuc.cluster(k[0]))

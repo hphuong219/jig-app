@@ -636,11 +636,12 @@ try:
         r = aws_prod.prod_ready(WS, nen=False)
         cai_dat.aws_cli = cli_that
         check("AC-382", "chưa có AWS CLI → thieu «Install the AWS tools in Setup»", r["trang_thai"] == "thieu" and "Install the AWS tools" in r["ly_do"], r)
-        if "PROD" not in [str(e).upper() for e in du_an.current().get("envs") or []]:
-            gan_them("PROD", None)
-            r = aws_prod.prod_ready(WS, nen=False)
-            check("AC-382", "Project không khai PROD, Setup không gán PROD → khong_dung", r["trang_thai"] == "khong_dung", r)
-            gan_them("PROD", "cfm-prod")
+        # AC-416 (D-80): «dùng PROD» theo nguồn (Setup gán profile PROD hoặc có tệp PROD đã lưu), không theo Project khai PROD
+        shutil.rmtree(config.ROOT / "resources" / TAG / "prod", ignore_errors=True)
+        gan_them("PROD", None)
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-382", "không tệp PROD, Setup không gán PROD → khong_dung (AC-416)", r["trang_thai"] == "khong_dung", r)
+        gan_them("PROD", "cfm-prod")
         # qua prod_access (đường của /sm/prod): moi xoá đệm + forget_prod → lượt kiểm hỏi sts thật (aws giả) → het_phien
         sso.forget()
         LOG.write_text("")
@@ -679,6 +680,155 @@ try:
         prod_access.forget("aws")
         nocache.unlink(missing_ok=True)
         gan(luu382)
+
+    # ── AC-416 (FR-244, D-80): PROD ở Secrets theo nguồn — Setup gán profile PROD, HOẶC resources/<tag>/prod có tệp PROD đã lưu (trừ .moi.json);
+    #    không theo Project khai PROD; PROD không `locate`, không đoán tên. cau_hinh(ws) = hàm co= của prod_access, xét mọi Project của workspace ──
+    from cau import codes  # noqa: E402
+    from nguon.aws import sm_ds  # noqa: E402
+    luu416, measure416, ls416 = dict(env_profile.read().get(WS, {})), sm.sm_measure, sm_ds.list_secrets
+    DUAN, WSF = config.ROOT / "du-an.json", config.ROOT / "workspace.json"
+    duan_cu = DUAN.read_text(encoding="utf-8") if DUAN.is_file() else None
+    wsf_cu = WSF.read_text(encoding="utf-8") if WSF.is_file() else None
+    PD = config.ROOT / "resources" / TAG / "prod"
+    measured_cu = set(sm.aws.measured.get("prod") or ())
+
+    def tep(*names: str, thu_muc: Path = PD) -> None:
+        shutil.rmtree(thu_muc, ignore_errors=True)
+        thu_muc.mkdir(parents=True)
+        for n in names:
+            (thu_muc / n).write_text(json.dumps([{"secret_key": "prod/classforme/order", "secret_value": {"PORT": "80"}}]), encoding="utf-8")
+
+    def envs416() -> list:
+        return midnight.profiles()["envs"]
+
+    try:
+        reg = prod_access._dang_ky.get("aws")
+        check("AC-416", "nạp man/secret/cau đăng ký aws với co = aws_prod.cau_hinh (Connections, Setup, prodGate theo nguồn)", bool(reg) and len(reg) > 3 and reg[3] is aws_prod.cau_hinh, reg)
+        gan({k: v for k, v in luu416.items() if k != "PROD"})  # Setup gán env thấp, không gán PROD
+        tep()
+        e0 = envs416()
+        check("AC-416", "không tệp PROD, không profile PROD: không PROD, cau_hinh False", "PROD" not in e0 and aws_prod.cau_hinh(WS) is False and prod_access.cau_hinh(WS, "aws") is False, e0)
+        # F1: có tệp aws_secrets_prod.json, aws-env.json không PROD, du-an.json không cờ → PROD có, cau_hinh True
+        tep("aws_secrets_prod.json")
+        e1 = envs416()
+        check("AC-416", "F1 có tệp prod/aws_secrets_prod.json, Setup không gán PROD: envs của /sm/profile có PROD (cuối), cau_hinh(ws) True",
+              e1[-1:] == ["PROD"] and e1.count("PROD") == 1 and aws_prod.cau_hinh(WS) is True and prod_access.cau_hinh(WS, "aws") is True, e1)
+        prod_access.forget("aws")
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-416", "F1 chỉ có tệp: C-PROD-1 aws là thieu chua_dat «No AWS profile is set for PROD» (không khong_dung: nút ghi PROD tắt có lý do)",
+              r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and "No AWS profile is set for PROD" in r["ly_do"], r)
+        # F2: chỉ tệp đang ghi (.moi.json) và tệp ẩn → không PROD; còn .backup- → có PROD (Q-S1)
+        tep("aws_secrets_prod.moi.json")
+        (PD / ".aws_secrets_prod.jig").write_text("x", encoding="utf-8")
+        e2 = envs416()
+        check("AC-416", "F2 prod/ chỉ còn aws_secrets_prod.moi.json và .aws_secrets_prod.jig: không PROD, cau_hinh False", "PROD" not in e2 and aws_prod.cau_hinh(WS) is False, e2)
+        tep("aws_secrets_prod.backup-1.json")
+        e2 = envs416()
+        check("AC-416", "F2 chỉ còn aws_secrets_prod.backup-1.json: có PROD, cau_hinh True (Q-S1)", "PROD" in e2 and aws_prod.cau_hinh(WS) is True, e2)
+        # F3: Project khai PROD (du-an.json «prod»: true → envs có PROD), không tệp, không profile → không PROD
+        tep()
+        DUAN.write_text(json.dumps({**json.loads(duan_cu or "{}"), "prod": True}), encoding="utf-8")
+        with du_an.scope(du_an.code()):
+            khai, e3 = du_an.current()["envs"], midnight.project_envs()
+            e3p = midnight.profiles()["envs"]
+        check("AC-416", "F3 du-an.json prod:true (envs của Project có PROD), không tệp, không profile: Secrets không có PROD",
+              "PROD" in khai and "PROD" not in e3 and "PROD" not in e3p, [khai, e3, e3p])
+        if duan_cu is None:
+            DUAN.unlink(missing_ok=True)
+        else:
+            DUAN.write_text(duan_cu, encoding="utf-8")
+        # F4 (phần cầu): chỉ có tệp, không profile, không token → Fill «Save to file» (/sm/luu) ghi được tệp PROD; Push PROD khoá kèm C-PROD-1
+        tep("aws_secrets_prod.json")
+        codes.request.needed = False  # như server với /sm/luu (FR-171: đường Secrets không hỏi mã)
+        try:
+            r = sm.sm_save("prod", {"prod/classforme/order": {"PORT": "81"}}, "")
+        finally:
+            del codes.request.needed
+        luu = json.loads((PD / "aws_secrets_prod.json").read_text(encoding="utf-8"))
+        check("AC-416", "F4 chỉ có tệp: /sm/luu env prod ghi tệp (không loi, không cần profile hay phiên PROD)", not r.get("loi") and luu[0]["secret_value"]["PORT"] == "81", r)
+        prod_access.forget("aws")
+        k = midnight.push_plan("PROD")
+        check("AC-416", "F4 push_plan PROD: khoa (không profile mang PROD) kèm prod thieu chua_dat để trang tắt Push có lý do",
+              bool(k.get("khoa")) and (k.get("prod") or {}).get("trang_thai") in ("thieu", "dang_kiem"), k)
+        # F5: Setup trống, có tệp PROD, aeh-prod đăng nhập, aws.measured["prod"] có sẵn → không locate PROD, không đoán tên, profile_of rỗng
+        gan({})
+        put_cache("nocache", 30)
+        sm.aws.measured["prod"] = {"cfm-prod"}
+        goi5 = []
+        sm.sm_measure = lambda env: (goi5.append(env), {"profile": []})[1]
+        midnight._loc_at.clear()
+        midnight._loc_run.clear()
+        k5 = midnight.profiles(True)
+        for _ in range(100):
+            if not any(midnight._loc_run.get(e) for e in ("SIT", "PT", "UAT", "PREPROD", "PROD")):
+                break
+            time.sleep(0.02)
+        k5 = midnight.profiles()
+        check("AC-416", "F5 Setup trống + tệp PROD: sm_measure (locate) không chạy cho prod; env thấp vẫn dò", "prod" not in goi5 and len(goi5) > 0, goi5)
+        check("AC-416", "F5 không profile nào mang PROD (không locate, không đoán theo tên cfm-prod); PROD vẫn trên thanh env",
+              not any("PROD" in p["envs"] for p in k5["profile"]) and "PROD" in k5["envs"], k5)
+        check("AC-416", "F5 profile_of(ws) rỗng dù aws.measured['prod'] có cfm-prod (Q-S3)", aws_prod.profile_of(WS) == "", aws_prod.profile_of(WS))
+        envs_ds = []
+        gan({"SIT": "khong-co-profile"})  # không profile nào khớp env: màn liệt kê mọi profile, env rỗng → secrets() dùng fallback env của Project
+        sm_ds.list_secrets = lambda pid, region, tag, envs, *a, **kw: (envs_ds.append(list(envs)), {"own": [], "hidden": 0})[1]
+        d5 = midnight.secrets("cfm-prod", True)
+        check("AC-416", "F5 secrets() của profile chưa gán env: fallback không kéo PROD (không liệt kê SM PROD bằng profile chưa gán)",
+              envs_ds and "prod" not in envs_ds[-1] and "prod" not in [e.lower() for e in d5.get("envs") or []], [envs_ds, d5])
+        sm_ds.list_secrets = ls416
+        sm.sm_measure = measure416
+        # F6: tệp chỉ trong repo code (ngoài resources/<tag>/prod) hay ở resources/<tag của Project ngoài ws> → không PROD, cau_hinh(ws) False
+        gan({k: v for k, v in luu416.items() if k != "PROD"})
+        tep()
+        tep("aws_secrets_prod.json", thu_muc=T / "code" / "classforme-order" / "resources" / TAG / "prod")
+        tep("aws_secrets_prod.json", thu_muc=config.ROOT / "code" / TAG / "prod")
+        e6 = envs416()
+        check("AC-416", "F6 tệp aws_secrets_prod.json chỉ có trong repo code: không PROD, cau_hinh False", "PROD" not in e6 and aws_prod.cau_hinh(WS) is False, e6)
+        RP = {"svc": {"nhom": "nhom-khac", "jenkins": "khac/{env}/svc", "gitlab": "g/khac/svc"}}
+        DUAN.write_text(json.dumps({**json.loads(duan_cu or "{}"), "ds": [*json.loads(duan_cu or "{}").get("ds", []),
+                                    {"ma": "khac", "ten": "Khac", "sm_tag": "tag-khac", "envs": ["SIT"], "gitlab_nhom": "g/khac", "repos": RP}]}), encoding="utf-8")
+        WSF.write_text(json.dumps({"dang": "", "ds": [{"ma": "aaaaaaaa", "ten": "Chi CFM", "mau": 1, "du_an": [du_an.code()], "cong_cu": ["secret"]},
+                                                     {"ma": "bbbbbbbb", "ten": "Chi Khac", "mau": 2, "du_an": ["khac"], "cong_cu": ["secret"]},
+                                                     {"ma": "cccccccc", "ten": "Ca hai", "mau": 3, "du_an": [du_an.code(), "khac"], "cong_cu": ["secret"]}]}), encoding="utf-8")
+        tep("aws_secrets_prod.json", thu_muc=config.ROOT / "resources" / "tag-khac" / "prod")
+        check("AC-416", "F6 tệp PROD ở resources/<tag của Project ngoài ws>: cau_hinh(ws) False; ws lạ False",
+              aws_prod.cau_hinh("aaaaaaaa") is False and aws_prod.cau_hinh("ffffffff") is False, [workspaces.find("aaaaaaaa"), aws_prod.cau_hinh("aaaaaaaa")])
+        check("AC-416", "Kèm: ws có Project KHÔNG mở mang tệp PROD → cau_hinh True (Q-S4); tab Secrets của Project đang mở vẫn không PROD",
+              aws_prod.cau_hinh("bbbbbbbb") is True and aws_prod.cau_hinh("cccccccc") is True and "PROD" not in envs416(), [aws_prod.cau_hinh("cccccccc"), envs416()])
+        # Kèm: cau_hinh không tiến trình con, không mạng
+        import socket  # noqa: E402
+
+        def cam(*a, **k):
+            raise AssertionError("cau_hinh không được gọi tiến trình con hay mạng")
+
+        goc = (subprocess.run, subprocess.Popen, socket.socket)
+        subprocess.run, subprocess.Popen, socket.socket = cam, cam, cam
+        try:
+            kq = (aws_prod.cau_hinh("cccccccc"), aws_prod.cau_hinh("aaaaaaaa"))
+            loi = None
+        except AssertionError as e:
+            kq, loi = None, str(e)
+        finally:
+            subprocess.run, subprocess.Popen, socket.socket = goc
+        check("AC-416", "Kèm: cau_hinh chạy được khi subprocess/socket bị cấm, vẫn đúng (True, False)", kq == (True, False) and not loi, [kq, loi])
+    finally:
+        sm.sm_measure, sm_ds.list_secrets = measure416, ls416
+        if measured_cu:
+            sm.aws.measured["prod"] = measured_cu
+        else:
+            sm.aws.measured.pop("prod", None)
+        for f, cu in ((DUAN, duan_cu), (WSF, wsf_cu)):
+            if cu is None:
+                f.unlink(missing_ok=True)
+            else:
+                f.write_text(cu, encoding="utf-8")
+        shutil.rmtree(config.ROOT / "resources" / "tag-khac", ignore_errors=True)
+        shutil.rmtree(config.ROOT / "code", ignore_errors=True)
+        shutil.rmtree(PD, ignore_errors=True)
+        nocache.unlink(missing_ok=True)
+        midnight._loc_at.clear()
+        midnight._loc_run.clear()
+        prod_access.forget("aws")
+        gan(luu416)
 
     # ── AC-295 (FR-202): chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value ──
     k = midnight.secrets("cfm-nonprod", True)

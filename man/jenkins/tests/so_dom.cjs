@@ -122,6 +122,7 @@ async function appSide() {
     if (p === '/ma/nho') return json({ nho: false });
     if (p === '/jenkins/helm/ke-hoach') { const u = JSON.parse(o.body || '{}').url || ''; const m = /job\/([^/]+)\/(\d+)\/$/.exec(u) || []; return json({ ma: 'h', env: 'SIT', kieu: 'helm', co_ma: true, muc: [{ url: u, repo: m[1], so: +m[2], bo: ['Checkout'], tiep: +m[2] + 1, diff: [] }] }); }
     if (p === '/jenkins/log-tu') return json({ chu: D.log(q.get('url')), tiep: 10, con: false });
+    if (p === '/jenkins/quyen') return json({ co: false, san_sang: null, ap_dung: false }); // AC-412: Jenkins PROD chưa cấu hình → không tab PROD (prototype SIT PT UAT PREPROD)
     if (p === '/jenkins/rebuild/tham-so') return json({ params: [], khac: [], giong: true }); // FR-224: prototype không có danh sách param → câu y prototype
     if (p === '/ke-hoach') { const d = JSON.parse(o.body || '{}'); return json({ ma: 'p', env: d.env, co_ma: true, muc: (d.repo || []).map((s) => { const [ten, t] = s.split(':'); return { ten, params: ['IMAGE_TAG=' + (t || 'abcdef01')], trung: !!t && curTag(d.env, ten) === t }; }) }); }
     return json({ loi: 'fake: ' + p });

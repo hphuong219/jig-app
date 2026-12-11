@@ -156,12 +156,18 @@ function planSame(kind, k, k2, E) {
   return '';
 }
 
+const CO = { lai: null }; // AC-413: đọc lại co của màn đang hiện (show)
 JIG.argo = { JOBS, LEVEL, clock, stepAt, STEPS, pool, LO, planOld, planSame, planExpired };
 
 JIG.screen('argo', {
   busy() { return LO.dang ? LO_BUSY : [...JOBS.values()].some((b) => !b.done) ? 'an Argo action that is still running' : ''; },
+  show() { if (CO.lai) CO.lai(); }, // AC-413 (F7): quay lại màn (shell khiMo) thì đọc lại «co» của Argo PROD: thêm, xoá URL ở Setup có hiệu lực không cần mở lại Jig
   render(el, { envs }) {
-    if (!envs.includes(JIG.env)) JIG.setEnv(envs[0]);
+    // AC-413 (D-80, FR-243, FR-246): tab của màn = env thấp của Project + PROD khi có URL Argo PROD («co» của hàng argo ở C-PROD-1, GET /setup/prod),
+    // không theo Project khai PROD. Chưa biết co thì chưa có tab PROD; envTabs giữ PROD đã nhớ của cửa sổ và chọn lại khi co về (không gọi JIG.setEnv
+    // ở đây: nó xoá PROD đã nhớ). Cầu là bên quyết: /argo/bang?env=PROD trả loi env, hay src.co false, thì tab PROD rút.
+    let envsMan = JIG.withProd(envs, false);
+    const nhoProd = JIG.env === 'PROD';
     const st = { q: '', health: '', group: '', open: new Set(), sort: null, mode: 'latest', sel: -1, pick: new Set() };
     const D = { rows: [], parts: [], ok: false, err: null, multi: false };
     const projectName = (W.JIG_DU_AN && projName(W.JIG_DU_AN)) || JIG.ws().ten || '';
@@ -205,7 +211,20 @@ JIG.screen('argo', {
     // Việc dừng giữa chừng giữ khung (câu 1.22) tới lần người dùng đọc lại (Refresh, đổi env)
     const dropFailed = () => { JOBS.forEach((b, k) => { if (b.done && b.fail) JOBS.delete(k); }); if (!LO.dang) LO.ds = []; };
     // AC-324: lô đang chạy thì không đổi env bằng tay (W.nhanEnv của shell vẫn đổi: lô dùng env E chụp lúc bấm)
-    $('[data-env]').append(JIG.envTabs({ envs, busy: () => (LO.dang ? LO_BUSY : ''), onChange: () => { st.sel = -1; st.pick.clear(); drawSel(); dropFailed(); load(); } }));
+    const seg = JIG.envTabs({ envs, prod: false, busy: () => (LO.dang ? LO_BUSY : ''), onChange: () => { st.sel = -1; st.pick.clear(); drawSel(); dropFailed(); load(); } });
+    $('[data-env]').append(seg);
+    // AC-413: đổi danh sách tab theo co; envTabs (setProd) lo chuyển env thấp và onChange khi tab PROD đang chọn bị rút
+    function setCo(c) {
+      const truoc = envsMan.join();
+      seg.setProd(c); envsMan = seg.envs();
+      if (envsMan.join() !== truoc && st.mode === 'cmp' && el.isConnected) drawCmp();
+    }
+    async function readCo() {
+      const v = await JIG.get('/setup/prod');
+      if (!el.isConnected) return;
+      setCo(((v && v.ds) || []).find((r) => r && r.nguon === 'argo') || false);
+      if (!turn) load(); // mở màn khi env nhớ là PROD: lượt đọc đầu chờ co (co đúng thì setProd đã chọn lại PROD và đọc rồi)
+    }
 
     // ── Đầu cột: Service và Last sync bấm để xếp (M-A9), mũi tên và aria-sort; không xếp là thứ tự repo của workspace như prototype ──
     function drawHead() {
@@ -452,6 +471,11 @@ JIG.screen('argo', {
       const targets = ps ? ps.map((p) => ({ ma: p.ma, ten: p.ten })) : [null];
       const parts = await Promise.all(targets.map(async (p) => ({ p, k: await get(p && p.ma, `/argo/bang?env=${q(E)}${fresh ? '&moi=1' : ''}`) })));
       if (!el.isConnected || my !== turn) return;
+      // AC-413 (F7): cầu quyết PROD theo URL Argo PROD. PROD trả loi env (URL vừa bị xoá) thì rút tab; hàng C-PROD-1 (src) mang co thì tab theo co
+      const coSrc = parts.map((x) => x.k && x.k.src && x.k.src.co).find((c) => typeof c === 'boolean');
+      if (E === 'PROD' && parts.every((x) => x.k && x.k.loi === 'env')) setCo(false);
+      else if (coSrc !== undefined) setCo(coSrc);
+      if (my !== turn) return; // setProd đã đổi env và đọc lại
       D.multi = !!ps; D.parts = parts;
       const good = parts.filter((x) => x.k && !x.k.loi);
       D.ok = good.length > 0;
@@ -584,6 +608,7 @@ JIG.screen('argo', {
       if (!el.isConnected || st.mode !== 'cmp') return;
       const ok = parts.filter((x) => x.k && !x.k.loi);
       if (!ok.length) { box.innerHTML = `<div class="empty">${icon('alert')}<div>${esc(why_(parts[0] && parts[0].k))}</div><button class="btn sm" data-a="retry">${icon('refresh')}Try again</button></div>`; return; }
+      const envs = envsMan; // AC-413: cột theo tab của màn (không có URL Argo PROD thì không có cột PROD)
       const tpl = `style="grid-template-columns:${ps ? '110px ' : ''}minmax(160px,1.2fr) repeat(${envs.length},minmax(0,1fr))"`;
       const cell = (a) => `<div class="ag-cmp-a" title="${esc(a.ten)}"><span class="dot ${(HEALTH[a.health] || HEALTH.Missing).dot}"></span><span class="tag">${esc(a.tag || 'tag unknown')}</span>${a.sync !== 'Synced' ? `<span class="badge warn">${esc(a.sync || 'Unknown')}</span>` : ''}</div>`;
       const rows = ok.flatMap((x) => Object.entries(x.k.bang || {}).map(([repo, by]) => `<div class="row ag-cmp-row" ${tpl}>${ps ? `<span class="faint">${esc(x.p.ten)}</span>` : ''}<span class="mono">${esc(repo)}</span>${envs.map((e) => `<div>${(x.k.khong_doc || []).includes(e) ? `<span class="faint" title="${esc(why_({ loi: (x.k.ly_do || {})[e] || 'argo' }))}">not read</span>` : (by[e] || []).length ? by[e].map(cell).join('') : '<span class="faint">—</span>'}</div>`).join('')}</div>`));
@@ -1443,6 +1468,8 @@ JIG.screen('argo', {
     };
 
     drawHead();
-    load();
+    if (!nhoProd) load();
+    CO.lai = () => { if (el.isConnected) readCo(); };
+    readCo();
   },
 });

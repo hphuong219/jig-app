@@ -7,3 +7,4 @@ man/jenkins/tests/jenkins_replay.py  # wf_cfm.py replay-xem, replay-chay, tim-re
 man/jenkins/tests/jenkins_hang.py  # wf_cfm.py buoc, log-tu, tham-so (FR-224); đệm build đã xong (SM-M3)
 man/jenkins/tests/waiting_cum.py  # waiting_read.py doc: lỗi cụm PROD vào cum_loi.prod (C-PROD-1), token_state, prod_state; một nguồn chết không kéo nguồn kia, xu-ly không thoát (FR-231)
 man/jenkins/tests/jenkins_san_sang.py  # AC-373 jenkins_cfm kiem san_sang, client.prod_ready, forget_prod
+man/jenkins/tests/jenkins_prod_nguon.py  # AC-412 (D-80) env PROD theo URL Jenkins PROD: client.prod_configured/envs, /jenkins/quyen {co}, rows, build_plan, owner_of, table, /toi
