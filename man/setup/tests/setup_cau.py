@@ -129,9 +129,6 @@ try:
     check("AC-304", "Forget xoá khỏi Keychain, trạng thái về Not set up, ghi nhật ký", r.get("ok") and not keychain.has("JENKINS_PROD_TOKEN") and r["conn"]["jenkins"]["prod"]["ok"] is None
           and "jenkins_prod" not in connections.state and "quen-token" in Path(os.environ["CAU_NHAT_KY"]).read_text(encoding="utf-8"), r.get("loi"))
     check("AC-304", "Forget không đụng token NON-PROD", keychain.has("JENKINS_NONPROD_TOKEN"))
-    if not midnight.argo_prod_kept():
-        check("AC-304 Q-M10", "Argo PROD chưa có khoá Keychain: thêm token và Forget báo đi phiên PROD", "PROD session" in midnight.save_token("argo:prod", "a.b.c").get("loi", "")
-              and midnight.forget("argo:prod").get("loi") == "Unknown connection.")
     had = keychain.get("JENKINS_NONPROD_TOKEN")
     state = dict(connections.state.get("jenkins") or {})
     seen = []
@@ -177,7 +174,7 @@ try:
 
     os.environ["CAU_ARGO_SSO_PY"] = str(sso)
     try:
-        check("AC-304 D-18", "keychain có khoá ARGO_PROD_TOKEN: Argo PROD bền (Q-M10)", midnight.argo_prod_kept() and "ARGO_PROD_TOKEN" in keychain.NAMES)
+        check("AC-304 D-18 AC-365", "keychain có khoá ARGO_PROD_TOKEN: Argo PROD bền (Q-M10), không còn nhánh phiên PROD", "ARGO_PROD_TOKEN" in keychain.NAMES and not hasattr(midnight, "argo_prod_kept"))
         check("AC-304 FR-211", "chưa có địa chỉ Argo PROD: Sign in to Argo báo về General, không mở gì", midnight.argo_prod_login().get("loi") == "No Argo PROD address yet. Set it in General.")
         os.environ["ARGO_PROD_URL"] = f"http://127.0.0.1:{asrv.server_address[1]}"
         sso_says("JIG_ARGO_PROD_TOKEN " + good)
@@ -339,7 +336,11 @@ try:
         ran.append(ws)
         time.sleep(0.3)
         return {"trang_thai": "san_sang", "danh_tinh": "lan"}
+    # Cách ly: man/jenkins/cau đăng ký phép kiểm thật lúc nạp route (AC-373), và các ca trước (check/save_token jenkins:prod) có thể
+    # đã để dòng của phép thật trong đệm. Giữ đăng ký gốc, thay bằng phép giả, xoá đệm jenkins; cuối khối trả đăng ký gốc lại.
+    jk_goc = prod_access._dang_ky.get("jenkins")
     prod_access.register("jenkins", jk)
+    prod_access.forget("jenkins")
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
     got = _H.out
@@ -366,10 +367,46 @@ try:
     check("AC-364", "POST /setup/prod/kiem: nguồn lạ bị từ chối; nguồn đúng thì nguồn đó kiểm lại", bad_src.get("loi") == "Unknown PROD source." and _H.out["ds"][0]["trang_thai"] == "dang_kiem"
           and _H.out["ds"][1]["trang_thai"] == "chua_kiem", (bad_src, _H.out))
     prod_access.one("", "jenkins", wait=True)
+
+    # ── AC-365 (FR-233): thẻ PROD kiểm qua phép kiểm đã đăng ký của prod_access (một đường với hộp PROD access), không userinfo riêng; ảnh không còn phiên PROD ──
+    argo_ran, userinfo = [], []
+    keep_fetch = midnight.argo_sso.fetch_json
+    midnight.argo_sso.fetch_json = lambda *a, **k: (userinfo.append(a), {"loggedIn": True, "username": "riêng"})[1]
+    say = {"trang_thai": "san_sang", "danh_tinh": "ops@argo"}
+    prod_access.register("argo", lambda ws: (argo_ran.append(ws), dict(say))[1])
+    try:
+        with workspaces.asked(""):
+            k = midnight.check("argo:prod")
+            u = midnight.units()["argo"]["prod"]
+            check("AC-365", "Test connection Argo PROD gọi phép kiểm đã đăng ký (prod_access), không gọi userinfo riêng", k == {"ok": True, "ten": "ops@argo"} and argo_ran == [""] and userinfo == [], (k, argo_ran, userinfo))
+            check("AC-365", "thẻ Argo PROD không còn khoá kept, session (phiên PROD)", "kept" not in u and "session" not in u, u)
+            say = {"trang_thai": "het_phien", "ma": "401", "ly_do": "Argo PROD token expired. Sign in to Argo again."}
+            k = midnight.check("argo:prod")
+            check("AC-365", "phép kiểm báo het_phien: Test connection trả lý do của chủ nguồn", k == {"loi": "Argo PROD token expired. Sign in to Argo again."} and userinfo == [], k)
+            v = midnight.view()
+            check("AC-365", "ảnh /setup/m: không còn khoá prod (phiên PROD), chỉ prod_access", "prod" not in v and v["prod_access"]["ds"][1]["trang_thai"] == "het_phien", sorted(v))
+            argo_ran.clear()
+            named, keep_ws = [], midnight._ws
+            midnight._ws = lambda: (named.append(workspaces.named()), keep_ws())[1]
+            try:
+                midnight.check_all()
+            finally:
+                midnight._ws = keep_ws
+            check("AC-365", "Check everything: luồng của pool mang workspace của yêu cầu tới phép kiểm (copy_context)", argo_ran == [""] and named and all(named), (argo_ran, named))
+    finally:
+        midnight.argo_sso.fetch_json = keep_fetch
+        prod_access._dang_ky.pop("argo", None)
+        prod_access.forget("argo")
+    da_chay = len(ran)
     env_profile.write("", {"PROD": ""})
     with workspaces.asked(""):
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
-    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == 4, (_H.out, ran))
+    check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == da_chay, (_H.out, ran))
+    if jk_goc:
+        prod_access._dang_ky["jenkins"] = jk_goc
+    else:
+        prod_access._dang_ky.pop("jenkins", None)
+    prod_access.forget("jenkins")
 
     # ── AC-396 (FR-228): «Session ends HH:MM» của AWS chỉ khi biết hạn phiên; cache có refreshToken thì CLI tự làm mới → không hiện giờ ──
     import cai_dat

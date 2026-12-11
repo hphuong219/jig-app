@@ -36,7 +36,7 @@ function protoM(real) {
       gitlab: { url: ADDR['general.gitlab'], token: true, ok: true, err: '', who: '@' + ME.handle, scope: 'api, read_repository', last: 4, label: 'Personal access token' },
       jenkins: { np: { url: ADDR['general.ep.jenkins.np'], token: true, ok: true, err: '', who: ME.handle, last: 4 }, prod: { url: ADDR['general.ep.jenkins.prod'], token: false, ok: null, err: '', who: '', last: null } },
       argo: { np: { url: ADDR['general.ep.argo.np'], token: true, ok: false, err: 'Token expired 2 h ago. Sign in again.', who: 'SSO · ' + ME.handle, exp: '2 h ago', last: 4, dang: false, bao: '', nhac: '', kieu: '', cach: '' },
-        prod: { url: '', kept: true, token: false, ok: null, err: '', who: '', exp: '', last: null, dang: false, bao: '' } }, // D-18: Argo PROD bền trong Keychain
+        prod: { url: '', token: false, ok: null, err: '', who: '', exp: '', last: null, dang: false, bao: '' } }, // D-18: Argo PROD bền trong Keychain
       aws: { url: ADDR['general.sso'], ok: true, err: '', tools: true, brew: true, who: 'SSO · AdministratorAccess', exp: 'Session ends 18:40', profiles: 4, dang: false, cai_dang: false, loi: '', chu: '' },
     },
     code: { ...real.code, set: true, changed: 12 * 1440, remember: '15' }, // Code is set, Last changed 12 d ago
