@@ -265,6 +265,19 @@ try:
         check("AC-325 mã quá hạn: «expired», 0 POST; mở lại → mã mới, cùng ban, han 600, gửi mã mới đúng một POST",
               "expired" in cu.get("loi", "") and k2.get("ma") and k2["ma"] != k["ma"] and k2.get("ban") == k.get("ban") and k2.get("han") == 600 and r4.get("ok")
               and [g[1] for g in GOI if g[0] == "POST"] == [f"/api/v1/applications/{LO[1]}/sync"], [cu, k2.get("ma"), r4, GOI])
+        # AC-511 (FR-275): lô Sync 3 app sau khi bảng đã đọc: ánh xạ app -> (repo, env) «argo-tv» thay app-ds. Đệm bảng qua 20 s, Sync app 1 xoá đệm argo-app,
+        # vậy mà mở kế hoạch app 1, 2, 3 không GET danh sách app nào (app 2 gọi app-ds là sai). Mỗi kế hoạch vẫn đọc lại app (refresh=normal) ngay khi mở.
+        argo.argo_list(True)
+        got = runner.memory.get(runner.counter_lock("argo-app"))
+        runner.memory[runner.counter_lock("argo-app")] = (time.time() - 1, got[1])  # đồng hồ giả: đệm 20 s đã hết
+        GOI.clear()
+        k1 = argo.sync_plan(LO[0])
+        r1 = argo.sync_run(k1.get("ma", ""), "SIT", "")
+        k23 = [argo.sync_plan(a) for a in LO[1:]]
+        ds = [g for g in GOI if g[0] == "GET" and g[1].split("?")[0] == "/api/v1/applications"]
+        check("AC-511 lô 3 app sau khi có bảng: mở app 1, gửi app 1 (xoá đệm argo-app), mở app 2, app 3 — 0 GET danh sách app; mỗi kế hoạch (và lần gửi app 1) vẫn đọc lại app của nó",
+              not ds and k1.get("ma") and r1.get("ok") and all(k.get("ma") and k.get("env") == "SIT" for k in k23)
+              and [g[1].split("?")[0] for g in GOI if g[0] == "GET" and "refresh=normal" in g[1]] == [f"/api/v1/applications/{a}" for a in (LO[0], *LO)], [ds, r1, [k.get("loi") for k in [k1, *k23]], GOI])
     (T / "argo.token").write_text("x.e30.y")
     runner.delete_buffer("argo-app")
     k = argo.sync_plan("sit-cfm-order-svc")

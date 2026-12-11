@@ -391,4 +391,28 @@
     if (m) { bam(qa('.modal-foot .btn', m).pop(), 'Close'); await cho(() => !modal(), 5); }
     kiem('AC-326', 'sau lô: order-svc, web đọc lại là Synced', await cho(() => /Synced/.test(chu(row('sit-pay-web'))) && !/OutOfSync/.test(chu(row('sit-pay-web'))), 15) && /Synced/.test(chu(row('sit-pay-order-svc'))) && !/OutOfSync/.test(chu(row('sit-pay-order-svc'))), [chu(row('sit-pay-web')), chu(row('sit-pay-order-svc'))]);
   });
+
+  // ── FR-275 (AC-511): ánh xạ app -> (repo, env) ở cầu sống 10 phút. tv511moc: Service links của web (mốc cho .sh: GET …/sit-pay-web/managed-resources đầu tiên
+  // sau lần POST /sync cuối); .sh chờ 21 s (đệm bảng 20 s hết); tv511: Why? rồi Logs của web. Script .sh đọc argo.jsonl: từ mốc tới hết không có GET /api/v1/applications ──
+  KB.tv511moc = buoc('AC-511', async () => {
+    await cho(() => !q('.ag-prog', row('sit-pay-order-svc')) && !q('.ag-prog', row('sit-pay-web')) && !modal(), 15);
+    bam(q('[data-a=links]', row('sit-pay-web')), 'Service links của web (mốc)');
+    const p = await cho(() => q('.ag-links') && qa('.ag-lk', q('.ag-links')).length > 0 && q('.ag-links'), 15);
+    kiem('AC-511', 'mốc: Service links của web đọc được', !!p, p && chu(p));
+    phim(D().body, 'Escape'); D().body.click(); await ngu(300);
+  });
+  KB.tv511 = buoc('AC-511', async () => {
+    bam(q('.ag-why', row('sit-pay-web')), 'Why? của web');
+    const d = await cho(() => { const x = drawer(); return x && q('.ag-why-d', x) && x; }, 25);
+    kiem('AC-511', 'qua 21 s sau bảng: Why? của web đọc xong, không «not in the Argo list»', !!d && chu(q('h2', d)) === 'Why? · sit-pay-web' && !/not in the Argo list/.test(chu(d)),
+      d ? chu(q('h2', d)) : chu(drawer()));
+    await dongDrawer();
+    if (!q('.ag-detail', row('sit-pay-web'))) { bam(q('.ag-exp', row('sit-pay-web')), '› của web'); await cho(() => q('.ag-detail', row('sit-pay-web'))); }
+    const pr = qa('.ag-pod', row('sit-pay-web')).find((x) => /web-3c1d-aaaa1/.test(chu(x)));
+    bam(pr && q('[data-a=podlog]', pr), 'Logs của web-3c1d-aaaa1');
+    const l = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    kiem('AC-511', 'Logs của web-3c1d-aaaa1 có dòng', !!l, chu(drawer()));
+    await dongDrawer();
+    await ngu(500);
+  });
 })();
