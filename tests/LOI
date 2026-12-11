@@ -40,6 +40,7 @@ tests/ws_app.test.cjs
 tests/ws_cua_so.test.cjs
 tests/ws_ghep.test.cjs
 tests/ws_khung.test.cjs
+tests/khung_tac_vu.test.cjs
 tests/ws_trang.test.cjs
 tests/khung_proto.test.cjs
 tests/giao_dien.test.cjs
@@ -49,3 +50,4 @@ tests/kiem_icon.py  # FR-168, FR-169: bộ icon của prototype
 tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
 tests/tac_vu.py  # D-102, AC-474: sổ tác vụ X-Jig-Task, POST /tac-vu/huy, child_run
+tests/tac_vu_http.py  # D-102, AC-475: runner.open_url ngắt được theo id tác vụ

@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import http.client
 import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import cai_dat
@@ -42,7 +46,7 @@ class Cancelled(Exception):
 
 
 _task: contextvars.ContextVar = contextvars.ContextVar("jig_task", default="")  # id tác vụ của yêu cầu (routes.open_scope); owner.spawn mang theo
-_live: dict[str, set] = {}  # id → Popen đang chạy cho tác vụ đó (cả Mac: Cancel dừng được tác vụ của Project đã đổi đi)
+_live: dict[str, set] = {}  # id → Popen, socket HTTP của open_url (AC-475) đang mở cho tác vụ đó (cả Mac: Cancel dừng được tác vụ của Project đã đổi đi)
 _huy: dict[str, float] = {}  # bia mộ: id → lúc huỷ (đồng hồ đơn điệu), theo thứ tự huỷ
 _tasks_lock = threading.Lock()
 _now = time.monotonic  # test thay bằng đồng hồ giả
@@ -85,7 +89,7 @@ def cancelled(id: str | None = None) -> bool:
 
 
 def cancel(id) -> dict:
-    """Cancel: đặt bia mộ rồi giết cả nhóm của mọi tiến trình con đang chạy cho `id`. Không chờ con chết."""
+    """Cancel: đặt bia mộ rồi giết cả nhóm của mọi tiến trình con và ngắt mọi socket HTTP (open_url) đang mở cho `id`. Không chờ con chết."""
     if not isinstance(id, str) or not TASK_ID.fullmatch(id):
         raise ValueError(BAD_TASK)
     with _tasks_lock:
@@ -94,9 +98,9 @@ def cancel(id) -> dict:
         _huy[id] = _now()
         while len(_huy) > HUY_TOI_DA:
             del _huy[next(iter(_huy))]
-        items = [x for x in _live.get(id, ()) if x.returncode is None]
-        for p in items:
-            kill_group(p)
+        items = [x for x in _live.get(id, ()) if _alive(x)]
+        for x in items:
+            _stop(x)
     from cau import activity  # activity nạp runner lúc nạp module
     activity.log_event("TAC-VU", "huy", f"dung={len(items)}")
     return {"huy": True, "id": id, "dung": len(items)}
@@ -109,7 +113,7 @@ def _register(p: subprocess.Popen) -> str:
         return ""
     with _tasks_lock:
         bag = _live.setdefault(id, set())
-        bag.difference_update([x for x in bag if x.returncode is not None])
+        bag.difference_update([x for x in bag if not _alive(x)])
         bag.add(p)
         dead = _dead(id)
     if dead:
@@ -265,6 +269,204 @@ def run_live(*params_of: str, limit: int, line, started=None) -> tuple[int, str,
         return 127, config.MISSING_SKILL, ""
     return live([sys.executable, JK, *params_of], limit, line, started, cwd=str(config.ROOT), env=owner.child_env())
 
+
+
+# ── HTTP trong cầu ngắt được theo id (AC-475): socket của open_url vào _live như Popen; Cancel = shutdown, mọi lỗi sau đó thành Cancelled.
+def _alive(x) -> bool:
+    return x.fileno() != -1 if isinstance(x, socket.socket) else x.returncode is None
+
+
+def _stop(x) -> None:
+    """Ngắt một mục của sổ: socket thì shutdown (hàm của lớp gốc, không SSLSocket.shutdown: nó bỏ _sslobj dưới chân luồng đang đọc), Popen thì giết nhóm."""
+    if isinstance(x, socket.socket):
+        try:
+            socket.socket.shutdown(x, socket.SHUT_RDWR)
+        except OSError:
+            pass
+    else:
+        kill_group(x)
+
+
+def _hold(id: str, sock) -> None:
+    """Ghi socket vào sổ của tác vụ; tác vụ đã bị huỷ thì ngắt ngay và ném Cancelled."""
+    with _tasks_lock:
+        bag = _live.setdefault(id, set())
+        bag.difference_update([x for x in bag if not _alive(x)])
+        bag.add(sock)
+        dead = _dead(id)
+    if dead:
+        _stop(sock)
+        raise Cancelled()
+
+
+def _drop(id: str, *socks) -> None:
+    with _tasks_lock:
+        bag = _live.get(id)
+        if bag is not None:
+            bag.difference_update(socks)
+            if not bag:
+                del _live[id]
+
+
+class _Response(http.client.HTTPResponse):
+    """Thân trả lời của open_url: tác vụ đã huỷ thì mọi lỗi và EOF sớm (IncompleteRead, bytes cụt) thành Cancelled; đọc trọn trước khi huỷ thì giữ kết quả thật."""
+    _jig_id = ""
+    _jig_socks: tuple = ()
+
+    def _jig(self, f, *a):
+        if self.isclosed():
+            return f(*a)
+        id = self._jig_id
+        if cancelled(id):
+            self.close()
+            raise Cancelled()
+        try:
+            v = f(*a)
+        except Cancelled:
+            raise
+        except Exception as e:
+            if cancelled(id):
+                self.close()
+                raise Cancelled() from e
+            raise
+        if cancelled(id) and not self._jig_full():
+            self.close()
+            raise Cancelled()
+        return v
+
+    def _jig_full(self) -> bool:
+        """Thân đã đọc trọn, biết chắc: chunked đã tới khúc 0 (EOF sớm thì thư viện ném IncompleteRead), Content-Length đã đủ.
+        Không Content-Length thì EOF do shutdown không phân biệt được với server đóng: không bao giờ chắc. read1 EOF sớm vẫn đóng mà length > 0."""
+        return self.isclosed() and (self.chunked or self.length == 0)
+
+    def read(self, *a):
+        return self._jig(super().read, *a)
+
+    def read1(self, *a):
+        return self._jig(super().read1, *a)
+
+    def readinto(self, *a):
+        return self._jig(super().readinto, *a)
+
+    def readline(self, *a):
+        return self._jig(super().readline, *a)
+
+    def peek(self, *a):
+        return self._jig(super().peek, *a)
+
+    def _close_conn(self):
+        super()._close_conn()
+        _drop(self._jig_id, *self._jig_socks)
+
+    def close(self):
+        super().close()
+        _drop(self._jig_id, *self._jig_socks)
+
+
+class _Conn:
+    """Trộn vào HTTPConnection/HTTPSConnection: kiểm huỷ trước khi nối, ghi socket vào sổ ngay khi có, trả lời là _Response."""
+    def _jig_init(self, id: str) -> None:
+        self._jig_id = id
+        self._jig_socks = []
+        self._create_connection = self._jig_create
+
+    def _jig_create(self, *a, **kw):
+        if cancelled(self._jig_id):
+            raise Cancelled()
+        s = socket.create_connection(*a, **kw)
+        self._jig_socks.append(s)
+        try:
+            _hold(self._jig_id, s)
+        except Cancelled:
+            s.close()
+            raise
+        return s
+
+    def getresponse(self):
+        r = super().getresponse()
+        r._jig_id, r._jig_socks = self._jig_id, tuple(self._jig_socks)
+        if r.isclosed():
+            _drop(self._jig_id, *self._jig_socks)
+        return r
+
+
+class _HTTPConnection(_Conn, http.client.HTTPConnection):
+    response_class = _Response
+
+    def __init__(self, *a, jig_id: str, **kw):
+        super().__init__(*a, **kw)
+        self._jig_init(jig_id)
+
+
+class _HTTPSConnection(_Conn, http.client.HTTPSConnection):
+    response_class = _Response
+
+    def __init__(self, *a, jig_id: str, **kw):
+        super().__init__(*a, **kw)
+        self._jig_init(jig_id)
+
+    def connect(self):
+        """Như HTTPSConnection.connect, nhưng bắt tay TLS sau khi SSLSocket đã vào sổ: Cancel ngắt được cả lúc bắt tay."""
+        http.client.HTTPConnection.connect(self)
+        s = self._context.wrap_socket(self.sock, server_hostname=self._tunnel_host or self.host, do_handshake_on_connect=False)
+        self.sock = s
+        self._jig_socks.append(s)
+        _hold(self._jig_id, s)
+        s.do_handshake()
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, id: str, made: list):
+        super().__init__()
+        self._jig = (id, made)
+
+    def http_open(self, req):
+        return self.do_open(self._conn, req)
+
+    def _conn(self, *a, **kw):
+        c = _HTTPConnection(*a, jig_id=self._jig[0], **kw)
+        self._jig[1].append(c)
+        return c
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, id: str, made: list, context=None):
+        super().__init__(context=context)
+        self._jig = (id, made)
+
+    def https_open(self, req):
+        return self.do_open(self._conn, req, context=self._context)
+
+    def _conn(self, *a, **kw):
+        c = _HTTPSConnection(*a, jig_id=self._jig[0], **kw)
+        self._jig[1].append(c)
+        return c
+
+
+def open_url(req, timeout: float, context=None):
+    """urllib.request.urlopen ngắt được theo tác vụ (AC-475). Ngoài tác vụ: y như urlopen. Trong tác vụ: Cancel shutdown socket; huỷ trước thì không nối;
+    mọi lỗi khi tác vụ đã huỷ (URLError, RemoteDisconnected, IncompleteRead, SSL, thân cụt) thành Cancelled (gốc ở __cause__). Cancelled không phải OSError."""
+    id = _task.get()
+    if not id:
+        return urllib.request.urlopen(req, timeout=timeout, context=context)
+    if cancelled(id):
+        raise Cancelled()
+    made: list = []
+    opener = urllib.request.build_opener(_HTTPHandler(id, made), _HTTPSHandler(id, made, context))
+    try:
+        return opener.open(req, timeout=timeout)
+    except Cancelled:
+        for c in made:
+            c.close()
+        _drop(id, *[s for c in made for s in c._jig_socks])
+        raise
+    except (OSError, http.client.HTTPException) as e:
+        if isinstance(e, urllib.error.HTTPError) and not cancelled(id):
+            raise  # thân lỗi còn đọc được qua e.read(): gỡ khỏi sổ khi đóng
+        _drop(id, *[s for c in made for s in c._jig_socks])
+        if cancelled(id):
+            raise Cancelled() from e
+        raise
 
 JIG_ERROR = re.compile(r"^JIG_LOI (\w+) (\d+)\s*$", re.M)  # jenkins_cfm.py in dòng này khi lệnh đọc lỗi
 HTTP_NUM = re.compile(r"(?:HTTP|GitLab) (\d{3}|-|0)(?=[\s:]|$)")

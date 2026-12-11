@@ -3193,3 +3193,26 @@ title = "Prototype M-K13: rail hai màn chạy, dải, warn, rail warn (Q1-a), C
 scope = ["docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.src.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/dung_prototype.py", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/anh/*", "tests/proto_chi_bao.py"]
 receipt_cmd = "python3 tests/proto_chi_bao.py"
 falsifier = "prototype không có khung rail warn (.chay.tre) hay còn dải nổi SSH (.tv-noi); Authority chưa duyệt khung rail warn"
+
+[[unit]]
+id = "AC-475"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "runner.open_url: HTTP trong cầu ngắt được theo id tác vụ; mọi ca huỷ (RemoteDisconnected, IncompleteRead, thân cụt) thành Cancelled"
+scope = ["cau/runner.py", "tests/tac_vu_http.py", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-475 tests/tac_vu_http.py"
+falsifier = "server giả treo 60 s: huỷ sau 0,3 s mà 2 s sau chưa trả; huỷ giữa thân (Content-Length, chunked, không Content-Length) mà nhận IncompleteRead hay bytes cụt; đọc trọn rồi huỷ mà nhận Cancelled; tác vụ khác bị ngắt; huỷ trước mà server có accept; Cancelled là OSError"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-470"
+type = "AC"
+fr = ["FR-260"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "JIG.task(nhan, fn, opts): t.id/get/post/fetch/tien/huy, jigTasks, jigDangDo gộp tác vụ (chan), dừng đồng hồ khi có hộp; tests/tac_vu_gia.cjs cho màn"
+scope = ["ui/jig.js", "ui/chung.js", "ui/README.md", "shell.html", "tests/khung_tac_vu.test.cjs", "tests/tac_vu_gia.cjs", "tests/ws_khung.test.cjs", "tests/ws_trang.test.cjs", "tests/ws_cua_so.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-470 tests/khung_tac_vu.test.cjs"
+falsifier = "fn ném lỗi mà jigTasks() còn phần tử; t.id sai khuôn lõi; t.post {du_an} thiếu X-Jig-Project hay X-Jig-Task; abort làm t.fetch reject hay JIG.post trả «Jig cannot be reached.»; hộp xác nhận mở mà tác vụ vẫn đếm giây"

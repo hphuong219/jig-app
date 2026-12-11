@@ -20,6 +20,8 @@ Claude Code tự nạp `MEMORY.md` của thư mục này vào đầu phiên. Tê
 - `cau/connections.py`
 - `cau/activity.py`
 - `ui/**`
+- `tests/tac_vu_gia.cjs`
+- `tests/khung_tac_vu.test.cjs`
 
 - Chỉ sửa những tệp này, cùng test của đơn vị được giao (test thuộc đơn vị, không thuộc tệp).
 - Cần đổi tệp của chủ khác thì dừng ở đó. Nêu trong báo cáo: tệp nào, đổi gì, vì sao. jig-lead sẽ giao cho chủ đó.
