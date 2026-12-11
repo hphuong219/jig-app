@@ -589,7 +589,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   const post = async (d, t) => (await fetchGoc(d, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) })).json();  // mặc định của app, không phải việc của một Project
   // o: tên chỗ đang đứng, rỗng là không biết thì thôi. noi: hàm báo của nơi gọi (trang vẽ #du-an-loi như 1.17), hỏng hay không có thì báo nhỏ
   const bao = (l, o, noi) => { const c = l + (!o || /You are still in/.test(l) ? '' : ' You are still in ' + o + '.'); try { if (typeof noi === 'function') return noi(c); } catch {} window.baoNho(c); };
-  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards what you have not saved: ' + ds.join('; ') + '. Switch anyway?'); };
+  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards unsaved or running work: ' + ds.join('; ') + '. Switch anyway?'); };
   // Một lần đổi mỗi lúc: bấm hai lần cùng đích thì cùng kết quả, đích khác thì từ chối
   const khoa = (dich, lam, hong, noi) => {
     if (wsDoi) { if (wsDoi.ma === dich) return wsDoi.p; bao('Still switching ' + (wsDoi.ma.startsWith('da:') ? 'project' : 'workspace') + '. Try again in a moment.', '', noi); return Promise.resolve(false); }

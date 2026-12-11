@@ -131,12 +131,47 @@ const top_ = () => { try { return W.top && W.top !== W ? W.top : null; } catch {
 const shellCall = (name, ...a) => { try { const t = top_(); return t && typeof t[name] === 'function' ? t[name](...a) : undefined; } catch { return undefined; } };
 const legacy = () => W.JIG_CU || null; // ui/chung.js (phần nền 1.22 nạp cùng trang): nhớ env theo workspace, header Project
 
+// FR-260 (AC-470): sổ tác vụ của trang (JIG.task), id → bản ghi. muc = số hộp đang mở lúc khai. Hộp mở ĐÈ lên tác vụ (shade > muc: hộp mã, Touch ID)
+// thì tác vụ ẩn khỏi jigTasks() và đồng hồ dừng; đóng hộp thì luc dời đúng bằng thời gian hộp mở (V8). Tác vụ khai trong modal (muc ≥ 1) vẫn hiện, vẫn đếm (Q-S7).
+const TASKS = new Map();
+const taskBao = () => shellCall('jigTaskDoi', W);
+const taskPhu = (x) => shade > x.muc;
+const taskDung = () => {
+  const n = Date.now(); let doi = false;
+  for (const x of TASKS.values()) {
+    const phu = taskPhu(x);
+    if (phu && x.dung == null) { x.dung = n; doi = true; } else if (!phu && x.dung != null) { x.luc += n - x.dung; x.dung = null; doi = true; }
+  }
+  if (doi) taskBao();
+};
+const taskDo = () => [...TASKS.values()].filter((x) => x.chan).map((x) => x.nhan + ' (still running)');
+
 // Nền tối của hộp, ngăn kéo phủ cả rail và topbar của shell như prototype (backdrop của prototype phủ cả cửa sổ)
 let shade = 0;
-const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); };
-const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); };
-// Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi
-if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } });
+const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); taskDung(); };
+const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); taskDung(); };
+// Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi.
+// Tác vụ của trang cũng mất theo trang: xoá sổ và báo shell sổ rỗng (AC-470), không thì rail giữ vòng chạy của trang đã đi.
+if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } TASKS.clear(); taskBao(); });
+
+// Kết quả huỷ phía trang, cùng khuôn với cầu (xet/jig-svc-loi.md §5.1): giữ khoá loi để trang rẽ theo loi không coi huỷ là thành công; màn xét huy trước loi.
+// GET: chưa ghi gì. Ghi bị abort ở trang (cầu chưa trả): khong_ro, câu Q-L2 có tên nguồn.
+const HUY_DOC = () => ({ huy: true, kieu: 'huy', loi: 'Cancelled.' });
+const HUY_GHI = (nguon) => ({ huy: true, kieu: 'huy', khong_ro: true, loi: nguon ? `Cancelled. Jig stopped waiting, but ${nguon} may already have done it. Check ${nguon} before trying again.` : 'Cancelled. Jig stopped waiting, but it may already have been done. Check before trying again.' });
+const laHuy = (e, sig) => (e && e.name === 'AbortError') || !!(sig && sig.aborted);
+const dauTv = (o) => ({ ...(o && o.du_an ? { 'X-Jig-Project': String(o.du_an) } : {}), ...(o && o.task ? { 'X-Jig-Task': String(o.task) } : {}) });
+const traJson = (kq) => {
+  const R = W.Response || globalThis.Response;
+  return typeof R === 'function' ? new R(JSON.stringify(kq), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    : { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => kq, text: async () => JSON.stringify(kq) };
+};
+// id: 16 ký tự [a-z0-9], khớp khuôn lõi ^[a-z0-9][a-z0-9-]{7,63}$ (TASK_ID) và ^[a-z0-9]{8,40}$; không mang tên màn (V7)
+const taskId = () => {
+  const c = W.crypto || globalThis.crypto; let s = '';
+  if (c && typeof c.getRandomValues === 'function') for (const b of c.getRandomValues(new Uint8Array(16))) s += (b % 36).toString(36);
+  else for (let i = 0; i < 16; i++) s += Math.floor(Math.random() * 36).toString(36);
+  return s;
+};
 
 const screens = {};
 let current = null;
@@ -403,6 +438,41 @@ export const JIG = {
   ago(min) { if (min < 1) return 'just now'; if (min < 60) return Math.round(min) + ' min ago'; const h = min / 60; if (h < 24) return Math.round(h) + ' h ago'; return Math.round(h / 24) + ' d ago'; },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 
+  /** FR-260 (AC-470): một lượt chờ cầu hay hệ ngoài mà người dùng thấy (rail, dải của shell). Bọc TỪNG lượt gọi cầu, không bọc hộp xác nhận.
+   *  JIG.task('Approving 3 MRs', async (t) => …, { han: 300, nguon: 'GitLab', lo: { one, many, done }, baoHuy: true, huyDuoc: true, chan: true })
+   *  t = { id, signal, huy, get(path, {du_an}), post(path, body, {du_an}), fetch(url, opts), tien(n, tong) }: mọi lời gọi mang X-Jig-Task;
+   *  bị huỷ thì trả kết quả huỷ, không ném. fn trả gì thì task trả nấy; fn ném thì tác vụ vẫn rời sổ rồi lỗi được ném lại.
+   *  chan:false (chỉ cho chờ trình duyệt đăng nhập, Q1-b): vẫn lên rail, không vào jigDangDo. */
+  async task(nhan, fn, o = {}) {
+    const { han = 300, nguon = '', lo = null, baoHuy = true, huyDuoc = true, chan = true } = o || {};
+    const A = W.AbortController || globalThis.AbortController, ctrl = typeof A === 'function' ? new A() : null, sig = ctrl ? ctrl.signal : undefined;
+    let id = taskId(); while (TASKS.has(id)) id = taskId();
+    const x = { id, nhan: String(nhan ?? ''), nguon: String(nguon || ''), luc: Date.now(), han: Number(han) > 0 ? Number(han) : 300, huyDuoc: huyDuoc !== false, chan: chan !== false,
+      n: 0, tong: 0, ctrl, muc: shade, dung: null, lo, baoHuy: baoHuy !== false };
+    const t = x.t = {
+      id, signal: sig, huy: false,
+      get: (path, k = {}) => JIG.get(path, { du_an: k && k.du_an, signal: sig, task: id }),
+      post: (path, body = {}, k = {}) => JIG.post(path, body, { du_an: k && k.du_an, signal: sig, task: id, nguon: x.nguon }),
+      // Giữ mọi header người gọi đặt (object hay Headers), thêm X-Jig-Task và signal. Bị abort (cả lúc đọc thân) thì Response 200 JSON kết quả huỷ, không reject.
+      async fetch(url, op = {}) {
+        const k = { ...(op || {}) }, h = k.headers, H = W.Headers || globalThis.Headers;
+        if (h && (typeof h.has === 'function' || Array.isArray(h)) && typeof H === 'function') { const m = new H(h); m.set('X-Jig-Task', id); k.headers = m; }
+        else k.headers = { ...(h || {}), 'X-Jig-Task': id };
+        if (sig) k.signal = sig;
+        const kq = () => (String(k.method || 'GET').toUpperCase() === 'GET' ? HUY_DOC() : HUY_GHI(x.nguon));
+        let r;
+        try { r = await W.fetch(url, k); } catch (e) { if (laHuy(e, sig)) return traJson(kq()); throw e; }
+        for (const f of ['json', 'text']) {
+          try { const g = r[f].bind(r); r[f] = () => g().catch((e) => { if (!laHuy(e, sig)) throw e; return f === 'json' ? kq() : JSON.stringify(kq()); }); } catch { /* Response không sửa được: để nguyên */ }
+        }
+        return r;
+      },
+      tien(n, tong) { x.n = Number(n) || 0; if (tong != null) x.tong = Number(tong) || 0; taskBao(); },
+    };
+    TASKS.set(id, x); taskBao();
+    try { return await fn(t); } finally { TASKS.delete(id); taskBao(); }
+  },
+
   /** SSH: tràn màn hình, shell ẩn topbar (prototype fullView). */
   fullView(on = true) { $('#view')?.classList.toggle('full', on); D().body.classList.toggle('full-view', on); shellCall('jigFull', on, W); },
 
@@ -416,10 +486,19 @@ export const JIG = {
   sub() { let h = ''; try { h = (top_() || W).location.hash; } catch { h = W.location.hash; } return String(h || '').slice(1).split('/')[1] || ''; },
   setSub(s) { try { const w = top_() || W, base = String(w.location.hash || '').slice(1).split('/')[0] || current || ''; w.history.replaceState(null, '', '#' + base + (s ? '/' + s : '')); } catch { /* bỏ qua */ } },
 
-  /** Gọi cầu: JSON vào, JSON ra; header Project, workspace do ui/chung.js thêm (FR-133). Lỗi mạng → { loi }. */
-  async get(path) { try { return await (await W.fetch(path, { cache: 'no-store' })).json(); } catch { return { loi: 'Jig cannot be reached.' }; } },
-  async post(path, body = {}) {
-    try { return await (await W.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch { return { loi: 'Jig cannot be reached.' }; }
+  /** Gọi cầu: JSON vào, JSON ra; header Project, workspace do ui/chung.js thêm (FR-133). Lỗi mạng → { loi }.
+   *  Tham số cuối không bắt buộc { signal, task, du_an } (AC-470, t.get/t.post dùng): task → X-Jig-Task, du_an → X-Jig-Project (thắng header của trang);
+   *  bị abort → kết quả huỷ ({ huy, kieu, loi }; POST thêm khong_ro), không phải «Jig cannot be reached.». */
+  async get(path, o) {
+    const k = { cache: 'no-store' }, h = dauTv(o), sig = o && o.signal;
+    if (Object.keys(h).length) k.headers = h;
+    if (sig) k.signal = sig;
+    try { return await (await W.fetch(path, k)).json(); } catch (e) { return laHuy(e, sig) ? HUY_DOC() : { loi: 'Jig cannot be reached.' }; }
+  },
+  async post(path, body = {}, o) {
+    const sig = o && o.signal, k = { method: 'POST', headers: { 'Content-Type': 'application/json', ...dauTv(o) }, body: JSON.stringify(body) };
+    if (sig) k.signal = sig;
+    try { return await (await W.fetch(path, k)).json(); } catch (e) { return laHuy(e, sig) ? HUY_GHI(o && o.nguon) : { loi: 'Jig cannot be reached.' }; }
   },
 
   /** Workspace của trang (ảnh /workspace shell đang giữ; chưa có workspace nào là All projects). */
@@ -491,7 +570,8 @@ function mount(id) {
   if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || 'SIT';
   const ctx = { ws: JIG.ws(), project: W.JIG_DU_AN || '', envs, sub: JIG.sub() };
   W.khiMo = () => { try { def.show && def.show(); } catch (e) { errorCard(view, id, e); } };
-  W.jigDangDo = () => { try { return (def.busy && def.busy()) || ''; } catch { return ''; } };
+  // Việc dở của màn và tác vụ đang chạy có chan (Q-V2): shell hỏi trước khi đổi Project, Workspace
+  W.jigDangDo = () => { let b = ''; try { b = (def.busy && def.busy()) || ''; } catch { b = ''; } return [b, ...taskDo()].filter(Boolean).join('; '); };
   W.jigArgoBao = (t) => { if (t) JIG.toast(esc(String(t)), 'err'); }; // AC-127 (1.22): app Mac báo lỗi đăng nhập Argo lên trang đang mở (main.swift evaluateJavaScript); câu là chữ, được escape
   // Calm (Setup › Appearance › Motion): bỏ stagger và viewIn, giữ chuyển trạng thái (FR-170)
   try { const g = JSON.parse(W.localStorage.getItem('jig-giao-dien') || '{}') || {}; D().body.classList.toggle('st-calm', g.motion === 'calm'); } catch { /* kho bị chặn */ }
@@ -500,6 +580,12 @@ function mount(id) {
     if (r && typeof r.then === 'function') r.catch((e) => errorCard(view, id, e));
   } catch (e) { errorCard(view, id, e); }
 }
+
+// AC-470: sổ tác vụ đọc được cả khi trang chưa mount hay chạy không có shell (DOM test của màn). jigTasks() bỏ tác vụ bị hộp đè lên (V8).
+// jigTaskHuy(id): AC-470 chỉ đặt t.huy và abort; thứ tự POST /tac-vu/huy rồi mới abort là việc của AC-476.
+W.jigTasks = () => [...TASKS.values()].filter((x) => !taskPhu(x)).map(({ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }) => ({ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }));
+W.jigTaskHuy = (id) => { const x = TASKS.get(id); if (!x || !x.huyDuoc) return false; x.t.huy = true; try { if (x.ctrl) x.ctrl.abort(); } catch { /* đã abort */ } taskBao(); return true; };
+if (typeof W.jigDangDo !== 'function') W.jigDangDo = () => taskDo().join('; ');
 
 // window.JIG là chính đối tượng của module (màn thêm JIG.<màn> vào đây); phần đã có trên window trước khi nạp thì gộp vào
 if (typeof window !== 'undefined') { if (window.JIG && window.JIG !== JIG) Object.assign(JIG, window.JIG); window.JIG = JIG; }

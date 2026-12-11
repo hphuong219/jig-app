@@ -53,8 +53,31 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.pageHead({ brandName \| iconName, title, sub, actions })` | huy hiệu 40×40, logo 24 |
 | `JIG.ago(phút)` | just now, N min ago, N h ago, N d ago |
 | `JIG.sub()`, `JIG.setSub(s)` | đoạn sau `/` của hash shell (`#setup/tools`) |
-| `JIG.get(path)`, `JIG.post(path, body)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }` |
+| `JIG.get(path, o?)`, `JIG.post(path, body, o?)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }`. `o = { signal, task, du_an }` (AC-470): `task` → `X-Jig-Task`, `du_an` → `X-Jig-Project`; bị abort → kết quả huỷ, không phải «Jig cannot be reached.» |
+| `JIG.task(nhan, fn, opts)` → kết quả của `fn` | tác vụ hiện trên rail và dải của shell; xem «Tác vụ» dưới đây |
 | `JIG.ws()`, `JIG.fullView(on)`, `JIG.store.get/set`, `JIG.sleep` | `store` khoá `jig-m-*` |
+
+## Tác vụ (`JIG.task`, FR-260, AC-470)
+
+```js
+const r = await JIG.task('Approving 3 MRs', async (t) => {
+  const k = await t.post('/git/duyet', { iid }, { du_an: 'pay' });   // header X-Jig-Task (+ X-Jig-Project khi có du_an)
+  return k;                                                           // task trả đúng thứ fn trả
+}, { han: 90, nguon: 'GitLab', lo: { one: 'MR', many: 'MRs', done: 'approved' }, baoHuy: true, huyDuoc: true, chan: true });
+if (r.huy) … else if (r.loi) … else …                                // xét huy TRƯỚC loi: kết quả huỷ vẫn có loi
+```
+
+- `t = { id, signal, huy, get(path, {du_an}), post(path, body, {du_an}), fetch(url, opts), tien(n, tong) }`. `id` 16 ký tự `[a-z0-9]` (khuôn lõi `runner.TASK_ID`), không mang tên màn.
+- `t.fetch` giữ mọi header người gọi đặt (object hay `Headers`), thêm `X-Jig-Task` và `signal`; bị abort (cả lúc đọc thân) thì trả `Response` 200 JSON kết quả huỷ, không reject. Lỗi mạng khác ném như `fetch`.
+- `layDa(ma, duong, t)`, `guiDa(ma, duong, than, t)` của `chung.js`: có `t` thì đi qua `t.fetch`.
+- Kết quả huỷ phía trang (cùng khuôn với cầu, `xet/jig-svc-loi.md` §5.1): GET `{huy:true, kieu:'huy', loi:'Cancelled.'}`; ghi bị abort khi cầu chưa trả thêm `khong_ro:true` và câu Q-L2 «Cancelled. Jig stopped waiting, but <nguon> may already have done it. Check <nguon> before trying again.».
+- `fn` trả hay ném thì tác vụ rời sổ (lỗi được ném lại). Shell được báo qua `top.jigTaskDoi(window)` mỗi lần sổ đổi (khai, `tien`, hộp mở hay đóng, xong, `pagehide`).
+- `window.jigTasks()` → `[{ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }]`, `window.jigTaskHuy(id)`: có cả khi trang chạy không có shell (DOM test). Test của màn dùng cầu giả `tests/tac_vu_gia.cjs` (`cauGia({ tre, tra, khongTra, huyKq })`).
+- `window.jigDangDo()` = `busy()` của màn rồi `«<nhãn> (still running)»` của mỗi tác vụ có `chan`, nối `'; '`. Màn không tự viết thêm câu «request still running» trong `busy()`.
+- **Bọc từng lượt gọi cầu, không bọc hộp.** Hộp mở **đè lên** tác vụ (hộp mã, Touch ID: mức hộp lớn hơn lúc khai) thì tác vụ ẩn khỏi `jigTasks()` và đồng hồ dừng; tác vụ khai bên trong `JIG.modal`/`drawer` vẫn hiện và đếm.
+- **Không khai:** poll (`JIG.poller`), đọc `?nen=1`, SSE, pty, nút Sign in AWS, dò profile, ngăn kéo MR.
+- `chan:false` chỉ cho chờ trình duyệt đăng nhập (Q1-b): vẫn lên rail, không vào `jigDangDo` (đổi Project không hỏi, khung bị nạp lại thì tác vụ mất khỏi rail).
+- `huyDuoc:false`: không có Cancel (SSH). Thứ tự Cancel (POST `/tac-vu/huy` trước, abort sau 1,5 s) và toast «Cancelled…» theo `lo`: AC-476.
 
 ## Kiểm
 `make check` chạy: `tests/ui_kiem.py` (AC-56, AC-116, AC-260: token Midnight đúng prototype, tương phản, sàn của trang 1.22), `tests/kiem_mau.py` (`make kiem-mau`), `tests/kiem_icon.py` (trong `make ranh-gioi`: chỉ bộ icon prototype, không SVG tay, không emoji trong `man/*/trang`, nợ 1.22 ở `tests/kiem_icon_no.json` chỉ được giảm), `tests/khung_midnight.test.cjs` (AC-262). Đo 1:1 với prototype: `make do-1-1 MAN=<màn> [TRANG_THAI=…]` (`tests/proto/`).

@@ -11,7 +11,8 @@ const dauSetup=ghi=>{const k=khungApp();let co=false;try{co=!!sessionStorage.get
   return goc?{'X-Jig-Project':goc}:{}};
 const jigDauYeuCau=ghi=>{try{if(String(location.pathname)==='/cai-dat')return dauSetup(ghi)}catch(e){}const da=window.JIG_DU_AN,w=window.JIG_WS;
   return{...(typeof da==='string'&&da?{'X-Jig-Project':da}:{}),...(typeof w==='string'?{'X-Jig-Workspace':w}:{})}};
-{const goc=window.fetch;if(goc)window.fetch=(u,o)=>{if(typeof u!=='string'||!/^\/(?![\/\\])/.test(u))return goc(u,o);const them=jigDauYeuCau(!!(o&&o.method&&o.method!=='GET')),h=(o&&o.headers)||{},dat=Object.keys(them);if(!dat.length)return goc(u,o);
+// AC-470: lời gọi mang tac_vu (tác vụ của JIG.task, layDa/guiDa) đi qua t.fetch của tác vụ (X-Jig-Task, signal, kết quả huỷ); t.fetch gọi lại lớp này để gắn header.
+{const goc=window.fetch;if(goc)window.fetch=(u,o)=>{if(o&&o.tac_vu&&typeof o.tac_vu.fetch==='function'){const{tac_vu:tv,...r}=o;return tv.fetch(u,r)}if(typeof u!=='string'||!/^\/(?![\/\\])/.test(u))return goc(u,o);const them=jigDauYeuCau(!!(o&&o.method&&o.method!=='GET')),h=(o&&o.headers)||{},dat=Object.keys(them);if(!dat.length)return goc(u,o);
   if(typeof h.has==='function'){const n=new Headers(h);dat.forEach(k=>{if(!n.has(k))n.set(k,them[k])});return goc(u,{...o,headers:n})}
   const co=Object.keys(h).map(x=>x.toLowerCase());return goc(u,{...o,headers:{...Object.fromEntries(dat.filter(k=>!co.includes(k.toLowerCase())).map(k=>[k,them[k]])),...h}})}}
 const lay=async d=>(await fetch(d,{cache:'no-store'})).json();
@@ -52,7 +53,7 @@ document.querySelectorAll('.nav button').forEach(b=>{b.onclick=()=>moMan(b.datas
 const manCu=mac=>{let m=null;try{m=wsMa()?manNho()[CC_TRANG]:sessionStorage.getItem(document.title)}catch(e){}moMan(manMac=m&&$('#m-'+m)?m:mac);manDoi=false};
 const coGo=ids=>ids.some(i=>{const o=document.getElementById(i);return o&&o.value.trim()});
 const viecDo=()=>[...top.document.querySelectorAll('#ct-khung iframe,#jk-khung iframe,#gt-khung iframe,#ar-khung iframe,#sm-khung iframe,#ap-khung iframe,#cd-khung iframe')].map(f=>f.contentWindow).concat(window).filter((w,i,a)=>a.indexOf(w)===i).flatMap(w=>{try{const x=w.jigDangDo&&w.jigDangDo();return x?[x]:[]}catch(e){return[]}});
-window.hoiBoDo=()=>{const ds=viecDo();return !ds.length||confirm('Switching project discards what you have not saved: '+ds.join('; ')+'. Switch anyway?')};
+window.hoiBoDo=()=>{const ds=viecDo();return !ds.length||confirm('Switching project discards unsaved or running work: '+ds.join('; ')+'. Switch anyway?')};
 // FR-132: Project vừa đổi được nhớ theo workspace, PROD thì bỏ: Project mới mở ở env thấp nhất. Chưa có workspace nào thì không ghi gì.
 const duAnNho=ma=>{if(!wsCo())return;wsGhi('du_an',ma);prodBo()};
 // Có Khung thì Khung đổi (FR-133: hỏi việc dở, POST hay chỉ sessionStorage ở cửa sổ phụ, nhớ Project, bỏ PROD, nạp lại khung của cửa sổ này). Không có Khung thì như cũ.
@@ -248,8 +249,9 @@ const daTen=ma=>(gopDa().find(p=>p.ma===ma)||{ten:ma}).ten;
 // Project of a row in a list that is not merged: the project of the page once workspaces exist, else empty (the fetch wrapper of chung.js adds its header).
 const daDong=()=>gopWs()?daTrang():'';
 const daDau=ma=>(ma?{'X-Jig-Project':ma}:{});
-const layDa=async(ma,duong)=>(await fetch(duong,{cache:'no-store',...(ma?{headers:daDau(ma)}:{})})).json();
-const guiDa=async(ma,duong,than)=>(await fetch(duong,{method:'POST',headers:{'Content-Type':'application/json',...daDau(ma)},body:JSON.stringify(than)})).json();
+// t (AC-470): a task of JIG.task; when given, the call carries tac_vu and the fetch wrapper above hands it to t.fetch (X-Jig-Task, signal, cancel result).
+const layDa=async(ma,duong,t)=>(await fetch(duong,{cache:'no-store',...(ma?{headers:daDau(ma)}:{}),...(t?{tac_vu:t}:{})})).json();
+const guiDa=async(ma,duong,than,t)=>(await fetch(duong,{method:'POST',headers:{'Content-Type':'application/json',...daDau(ma)},body:JSON.stringify(than),...(t?{tac_vu:t}:{})})).json();
 // Reads `duong` (text, or (ma)=>text) once per project, at most four at a time. A newer call with the same khoa makes this one return null.
 const gopDoc=async(duong,{du_an,khoa})=>{const k=khoa||String(duong),luot=GOP_LUOT[k]=(GOP_LUOT[k]||0)+1,con=()=>GOP_LUOT[k]===luot,cho=[...du_an],ra={};
   const tho=async()=>{while(cho.length&&con()){const ma=cho.shift();let d=null,l='';try{d=await layDa(ma,typeof duong==='function'?duong(ma):duong)}catch(e){l='Jig cannot be reached.'}
