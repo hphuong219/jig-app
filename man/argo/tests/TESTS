@@ -2,6 +2,7 @@
 # Jig Midnight (FR-192 đến FR-199): trang dựng lại theo prototype; test trang 1.22 (argo_env, argo_log_xoa, argo_sync .test.cjs) đã thay bằng argo_midnight.test.cjs.
 man/argo/tests/argo_midnight.test.cjs
 man/argo/tests/argo_lo.test.cjs
+man/argo/tests/argo_tim.test.cjs
 man/argo/tests/argo_cau_midnight.py
 man/argo/tests/argo_prod.py
 man/argo/tests/argo_tim.py

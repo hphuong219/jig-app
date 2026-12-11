@@ -4,7 +4,7 @@
 // M-A5 (Why? đọc khi mở), M-A6 (dòng phụ bỏ «on each environment»), M-A7 (chip token thật), M-A8 đến M-A11 (giữ tính năng 1.22, Q-M4), M-A12 (FR-217: menu ⋯ có 8 mục,
 // «Hard refresh» sau «Sync…»; FR-216: cột ô chọn .check cùng ô với nút mở rộng, ô chọn tất cả ở đầu bảng, thanh .selbar khi có app chọn, nút lô đếm app đủ điều kiện). Nhánh lỗi của cầu
 // (đọc hỏng, 403, hết phiên, Not set, nhiều Project) dùng câu 1.22 trong component prototype (L2).
-// Đường của cầu: GET /argo/bang, /argo/vi-sao, /argo/log, /argo/log/c, /argo/log/song, /argo/links, /argo/commit, /argo/ban, /argo/app, /argo/sync, /argo/xoa/tien-do, /argo/trang-thai;
+// Đường của cầu: GET /argo/bang, /argo/vi-sao, /argo/log, /argo/log/c, /argo/log/song, /argo/links, /argo/commit, /argo/ban, /argo/app, /argo/sync, /argo/xoa/tien-do, /argo/trang-thai, /argo/tim (AC-551, M-A13: khối «Other apps»);
 // POST /argo/sync/mo, /argo/sync, /argo/lam-moi, /argo/xoa/mo, /argo/xoa, /argo/hoi, /argo/log/tai, /argo/log/finder, /argo/dang-nhap.
 import { JIG, esc, icon, brand } from '/ui/jig.js';
 
@@ -27,6 +27,13 @@ const signedOut = (r) => !!r && (r.loi === 'dang-nhap' || r.kieu === 'dang_nhap'
 const PP_TEXT = 'This PREPROD writes to the PROD cluster. Same checks as PROD.';
 const TRUNG = 'Jig matches Argo apps by repo name. Where several apps share a name, some may belong to another project: check the app name before acting.';
 const BUSY = 'Another action is still running for this app.';
+// FR-291 (AC-551, M-A13): khối «Other apps» dưới bảng: app của cụm ngoài Project khớp ô tìm (GET /argo/tim, chỉ đọc). Gọi khi ô tìm ≥ OTH_MIN ký tự,
+// sau OTH_MS từ phím cuối; chữ cầu nhận ([a-z0-9._-], ≤ 64) mới gọi. Dòng không có nút ghi, không ô chọn; Why? chỉ đọc, Logs, Open in Argo.
+const OTH = {
+  title: 'Other apps', doc: 'Searching Argo for other apps…', none: (E, s) => `No other app on ${E} matches “${s}”.`,
+  con: 'Only the first 50 apps are shown. Type more to narrow.', note: 'Read only. Sync and Restart stay on apps of this project.', sub: 'read only, outside this project',
+};
+const OTH_MIN = 3, OTH_MS = 300, OTH_Q = /^[a-z0-9._-]{3,64}$/;
 const NOPOD = 'This app has no pods right now.';
 // FR-216 (AC-320, Q2-a 02/12): trần một lô chỉ khi env đúng chữ PROD; PREPROD dù dùng cụm PROD không trần, non-PROD không trần
 const LO_MAX = 5;
@@ -170,6 +177,7 @@ JIG.screen('argo', {
     const nhoProd = JIG.env === 'PROD';
     const st = { q: '', health: '', group: '', open: new Set(), sort: null, mode: 'latest', sel: -1, pick: new Set() };
     const D = { rows: [], parts: [], ok: false, err: null, multi: false };
+    const T = { turn: 0, k: null, ma: '', E: '', q: '', dang: false, hen: 0 }; // AC-551: lượt tìm, kết quả /argo/tim gần nhất (Project, env, chữ đã tìm)
     const projectName = (W.JIG_DU_AN && projName(W.JIG_DU_AN)) || JIG.ws().ten || '';
 
     el.innerHTML = JIG.pageHead({
@@ -190,6 +198,7 @@ JIG.screen('argo', {
         <div class="callout ag-note" data-note hidden></div>
         <div class="selbar ag-selbar" data-selbar hidden></div>
         <div class="card ag-card" data-card><div class="row head ag-row" data-head></div><div class="list" data-list></div></div>
+        <div class="card ag-oth" data-oth hidden></div>
         <div class="card ag-cmp" data-cmp hidden></div>
         <p class="faint ag-foot">${icon('info')} Sync applies what is in Git to the cluster. Reload secrets and Restart write to the cluster and cannot be undone.</p>
         <p class="faint ag-foot ag-none" data-none hidden></p>`;
@@ -211,7 +220,7 @@ JIG.screen('argo', {
     // Việc dừng giữa chừng giữ khung (câu 1.22) tới lần người dùng đọc lại (Refresh, đổi env)
     const dropFailed = () => { JOBS.forEach((b, k) => { if (b.done && b.fail) JOBS.delete(k); }); if (!LO.dang) LO.ds = []; };
     // AC-324: lô đang chạy thì không đổi env bằng tay (W.nhanEnv của shell vẫn đổi: lô dùng env E chụp lúc bấm)
-    const seg = JIG.envTabs({ envs, prod: false, busy: () => (LO.dang ? LO_BUSY : ''), onChange: () => { st.sel = -1; st.pick.clear(); drawSel(); dropFailed(); load(); } });
+    const seg = JIG.envTabs({ envs, prod: false, busy: () => (LO.dang ? LO_BUSY : ''), onChange: () => { st.sel = -1; st.pick.clear(); drawSel(); dropFailed(); othOff(); load(); findOther(); } });
     $('[data-env]').append(seg);
     // AC-413: đổi danh sách tab theo co; envTabs (setProd) lo chuyển env thấp và onChange khi tab PROD đang chọn bị rút
     function setCo(c) {
@@ -499,8 +508,63 @@ JIG.screen('argo', {
       $('[data-none]').textContent = none.length ? `${none.length} ${none.length > 1 ? 'repos have' : 'repo has'} no app on ${E}: ${none.join(', ')}.` : '';
       readQuyen(parts, E, st.qMoi); st.qMoi = false; // trước khi vẽ: app chưa có quyền vẽ «Checking access…» ngay lượt đầu
       drawHead(); drawSum(); draw();
+      drawOther(); // AC-551: vẽ lại khối từ kết quả đã có (loại app vừa vào bảng), không gọi /argo/tim
       readLatestBuilds();
     }
+
+    // ── AC-551 (FR-291): khối «Other apps». Một GET /argo/tim mỗi chữ (Project của cửa sổ, kể cả workspace nhiều Project); kết quả về muộn
+    // (chữ khác, env khác, rời màn) bỏ; load() không gọi. Dòng không có .ag-item, data-app, .check nên phím ↑↓ Enter x và ô chọn chỉ chạy trên bảng ──
+    function othOff() { ++T.turn; clearTimeout(T.hen); T.hen = 0; T.k = null; T.dang = false; drawOther(); }
+    const othWant = () => st.mode !== 'cmp' && st.q.length >= OTH_MIN && OTH_Q.test(st.q) && !!JIG.env && envsMan.includes(JIG.env);
+    // Ô tìm: bỏ lượt đang bay ngay (chữ cũ không đè chữ mới), gọi sau OTH_MS từ phím cuối
+    function findSoon() {
+      ++T.turn; clearTimeout(T.hen); T.hen = 0;
+      if (!othWant()) { othOff(); return; }
+      T.hen = setTimeout(() => { T.hen = 0; findOther(); }, OTH_MS);
+    }
+    async function findOther(fresh) {
+      clearTimeout(T.hen); T.hen = 0;
+      if (!othWant()) { othOff(); return; }
+      const my = ++T.turn, E = JIG.env, s = st.q, ma = W.JIG_DU_AN || ((many() || [])[0] || {}).ma || '';
+      T.dang = true; T.E = E; T.q = s; drawOther();
+      const k = await get(ma, `/argo/tim?env=${q(E)}&q=${q(s)}${fresh ? '&moi=1' : ''}`);
+      if (my !== T.turn || JIG.env !== E || st.q !== s || !el.isConnected) return;
+      T.dang = false; T.k = k || { loi: 'mang' }; T.ma = ma; drawOther();
+    }
+    function othRow(x) {
+      const health = x.health || 'Unknown', H = HEALTH[health] || HEALTH.Missing;
+      return `<div class="row ag-oth-row" data-oth-app="${esc(x.ten)}">
+            <div class="ag-name"><div><b>${esc(x.ten)}</b><small class="faint mono">${esc(x.ns || '')}</small></div></div>
+            <div class="ag-health h-${esc(health)}"><span class="dot ${H.dot}"></span><span>${esc(health)}</span></div>
+            <div>${x.sync === 'Synced' ? `<span class="badge ok">${icon('check')}Synced</span>` : `<span class="badge warn">${esc(x.sync || 'Unknown')}</span>`}</div>
+            <div class="mono faint" title="Git revision Argo deployed">${esc(short(x.ban) || '—')}</div>
+            <div class="mono faint ag-ell" title="${esc(x.khop === 'anh' ? x.anh_khop : '')}">${x.khop === 'anh' ? esc(x.anh_khop) : ''}</div>
+            <div class="ag-r"><button class="btn ghost sm" data-o="why">Why?</button><a class="btn ghost sm" data-o="argo" href="${esc(appUrl(T.k && T.k.url, x.ten))}" target="_blank" rel="noopener">${icon('external')}Open in Argo</a></div>
+          </div>`;
+    }
+    function drawOther() {
+      const box = $('[data-oth]');
+      if (!othWant() || (!T.k && !T.dang)) { box.hidden = true; box.innerHTML = ''; return; }
+      const k = T.k || {}, have = new Set(D.rows.map((a) => a.ten)); // app của bảng (mọi Project) không lặp ở khối
+      const xs = (k.apps || []).filter((x) => x && !have.has(x.ten));
+      const body = T.dang ? `<div class="empty" role="status"><span class="spin"></span><div>${esc(OTH.doc)}</div></div>`
+        : k.loi ? `<div class="empty">${icon('alert')}<div>${esc(why_(k))}</div>${k.loi === 'dang-nhap' ? `<button class="btn sm" data-o="signin">${icon('signin')}Sign in to Argo</button>` : ''}</div>`
+          : xs.length ? xs.map(othRow).join('') + (k.con ? `<p class="faint ag-oth-con">${esc(OTH.con)}</p>` : '')
+            : `<div class="empty">${icon('search')}<div>${esc(OTH.none(T.E, T.q))}</div></div>`;
+      box.innerHTML = `<div class="ag-oth-head"><b>${esc(OTH.title)}</b><span class="faint">${esc(OTH.note)}</span></div><div class="list" data-oth-list>${body}</div>`;
+      box.hidden = false;
+    }
+    // App tìm thấy dưới dạng app của trang cho Why?, logs, Ask Claude, Open in Argo: ngoai (không nút ghi), Project đã tìm (header X-Jig-Project)
+    const otherApp = (x) => ({ ten: x.ten, ns: x.ns || '', health: x.health || '', sync: x.sync || '', ban: x.ban || '', tag: '', env: T.E, ngoai: true,
+      p: T.ma ? { ma: T.ma, ten: projName(T.ma) } : null, url: (T.k && T.k.url) || '', pods: [], es: '', secret: '', so_secret: 0 });
+    $('[data-oth]').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-o]'); if (!b) return;
+      if (b.dataset.o === 'signin') { signIn(); return; }
+      const r = b.closest('[data-oth-app]'), x = r && ((T.k && T.k.apps) || []).find((y) => y && y.ten === r.dataset.othApp);
+      if (!x) return;
+      if (b.dataset.o === 'why') why(otherApp(x));
+      if (b.dataset.o === 'argo') { e.preventDefault(); openArgo(otherApp(x)); }
+    });
 
     // AC-380: quyền từng app của mỗi Project có env đi cụm prod, song song, không chặn vẽ bảng. Lúc hỏi: Q_DK cho app chưa có mục (giữ mục cũ khi đọc lại).
     // moi chỉ khi người dùng bấm Refresh (đọc lại sau việc ghi không bỏ đệm quyền của cầu)
@@ -620,7 +684,7 @@ JIG.screen('argo', {
       const cmp = st.mode === 'cmp';
       ['[data-sum]', '[data-tools]', '[data-card]'].forEach((s) => { $(s).hidden = cmp; });
       $('[data-cmp]').hidden = !cmp;
-      if (cmp) drawCmp(); else draw();
+      if (cmp) { drawCmp(); othOff(); } else { draw(); findOther(); } // AC-551: Compare ẩn khối; về Latest thì tìm lại (q ≥ 3)
       drawSel();
     });
     $('[data-cmp]').addEventListener('click', (e) => { if (e.target.closest('[data-a=retry]')) drawCmp(); });
@@ -1075,7 +1139,7 @@ JIG.screen('argo', {
 
     // ── Why? (FR-197): đọc khi mở (M-A5), có đang đọc và lỗi của 1.22 (L2); thêm Last sync, Unhealthy resources, Delete Secret only (M-A10) ──
     function why(a) {
-      const d = JIG.drawer({ title: `Why? · ${esc(a.ten)}`, sub: `${esc(a.ns)} · read now. Nothing here changes the app.`, width: 640 });
+      const d = JIG.drawer({ title: `Why? · ${esc(a.ten)}`, sub: a.ngoai ? `${esc(a.ns)} · ${OTH.sub}. Nothing here changes the app.` : `${esc(a.ns)} · read now. Nothing here changes the app.`, width: 640 });
       let crash = null;
       const when = (s) => { const m = minsAgo(s); return m == null ? '' : JIG.ago(m); };
       const read = async (fresh) => {
@@ -1090,6 +1154,8 @@ JIG.screen('argo', {
       };
       const paint = (k) => {
         const pods = k.pods || [];
+        // AC-551: app ngoài Project không có dòng bảng: pod của Why? là pod cho Pod logs
+        if (a.ngoai) { a.pods = pods.map((p) => ({ ten: p.ten, ready: p.health === 'Healthy', tt: p.chu || p.health || '', khoi_dong: p.khoi_dong || 0, luc: p.luc || '', containers: p.containers || [] })); if (!a.ns) a.ns = (pods[0] || {}).ns || ''; }
         crash = pods.find((p) => /CrashLoopBackOff/i.test(p.chu || '') || (p.hong && p.khoi_dong > 0)) || null;
         const health = k.health || a.health || 'Unknown', H = HEALTH[health] || {}, sync = k.sync || a.sync;
         const op = k.op || {}, lech = k.lech || [], ev = k.canh || [];
@@ -1100,7 +1166,7 @@ JIG.screen('argo', {
         const noDel = noWrite || (!a.es ? 'This app has no Secret that ExternalSecret makes.' : '');
         // D-19, D-37: Delete pod ở Unhealthy resources (1.22), Restart pods one by one ở Actions; khoá khi token không xoá được, app đang chạy việc, không có pod
         const job = JOBS.get(keyOf(a)), busyW = job && !job.done ? BUSY : '';
-        const delPodBtn = (name) => { const t = noWrite || busyW; return `<button class="btn sm" data-w="delpod" data-pod="${esc(name)}" ${t ? `disabled data-tip="${esc(t)}"` : ''}>${icon('trash')}Delete pod…</button>`; };
+        const delPodBtn = (name) => { if (a.ngoai) return ''; const t = noWrite || busyW; return `<button class="btn sm" data-w="delpod" data-pod="${esc(name)}" ${t ? `disabled data-tip="${esc(t)}"` : ''}>${icon('trash')}Delete pod…</button>`; };
         const noRestart = noWrite || busyW || (!pods.length ? NOPOD : '');
         const unhealthy = k.loi_hong ? `<div class="callout">${icon('alert')}<span>${esc(k.loi_hong)}</span></div>`
           : (k.hong || []).length ? `<div class="list card">${k.hong.map((y) => `<div class="row ag-res" data-hong><span class="badge ${(HEALTH[y.health] || {}).badge || ''}">${esc(y.kind)}</span><code title="${esc(y.ten)}">${esc(y.ten)}</code><span class="muted" title="${esc(y.chu)}">${esc(y.health)}${y.chu ? ' · ' + esc(y.chu) : ''}</span>${y.kind === 'Pod' ? delPodBtn(y.ten) : ''}</div>`).join('')}</div>`
@@ -1118,11 +1184,12 @@ JIG.screen('argo', {
           <div class="ag-why-acts">
             <button class="btn primary" data-w="ask">${icon('sparkle')}Ask Claude</button>
             ${crash ? `<button class="btn" data-w="log">${icon('log')}Logs of ${esc(crash.ten.slice(-5))}</button>` : ''}
-            ${sync === 'OutOfSync' ? `<button class="btn" data-w="sync"${pgOffA(a, 'sync')}>${icon('refresh')}Sync…</button>${pgNote(a, 'sync')}` : ''}
+            ${a.ngoai && pods.length ? `<button class="btn" data-w="logs">${icon('log')}Logs</button>` : ''}
+            ${sync === 'OutOfSync' && !a.ngoai ? `<button class="btn" data-w="sync"${pgOffA(a, 'sync')}>${icon('refresh')}Sync…</button>${pgNote(a, 'sync')}` : ''}
             <span class="grow"></span><button class="btn ghost" data-w="argo">${icon('external')}Open in Argo</button>
           </div>
-          <h4>Actions</h4><div class="list card"><div class="row ag-res ag-act"><span class="badge">Secret</span><span class="muted">Delete Secret only. ExternalSecret makes it again within seconds; running pods keep the old values until they restart.</span><button class="btn sm" data-w="secret" ${noDel ? `disabled data-tip="${esc(noDel)}"` : ''}>${icon('trash')}Delete Secret…</button></div>
-            <div class="row ag-res ag-act"><span class="badge">Pods</span><span class="muted">Restart pods one by one. Jig deletes one pod at a time and waits until its new pod is Ready, so the app keeps serving.</span><button class="btn sm" data-w="restart1" ${noRestart ? `disabled data-tip="${esc(noRestart)}"` : ''}>${icon('replay')}Restart one by one…</button>${noRestart ? '' : pgNote(a, 'delete')}</div></div>
+          ${a.ngoai ? '' : `<h4>Actions</h4><div class="list card"><div class="row ag-res ag-act"><span class="badge">Secret</span><span class="muted">Delete Secret only. ExternalSecret makes it again within seconds; running pods keep the old values until they restart.</span><button class="btn sm" data-w="secret" ${noDel ? `disabled data-tip="${esc(noDel)}"` : ''}>${icon('trash')}Delete Secret…</button></div>
+            <div class="row ag-res ag-act"><span class="badge">Pods</span><span class="muted">Restart pods one by one. Jig deletes one pod at a time and waits until its new pod is Ready, so the app keeps serving.</span><button class="btn sm" data-w="restart1" ${noRestart ? `disabled data-tip="${esc(noRestart)}"` : ''}>${icon('replay')}Restart one by one…</button>${noRestart ? '' : pgNote(a, 'delete')}</div></div>`}
         </div>`;
         if (crash) lastLine(crash);
       };
@@ -1139,6 +1206,8 @@ JIG.screen('argo', {
         if (w === 'signin') signIn();
         if (w === 'ask') ask(a, crash ? crash.ten : '', crash ? (crash.containers || [])[0] : '', true);
         if (w === 'log') { d.close(); logs(a, crash && crash.ten); }
+        if (w === 'logs') { d.close(); logs(a); }
+        if (a.ngoai && /^(sync|secret|restart1|delpod)$/.test(w)) return; // AC-551: app ngoài Project chỉ đọc (cầu cũng chặn, FR-165)
         if (w === 'sync') { d.close(); sync(a); }
         if (w === 'argo') openArgo(a);
         if (w === 'secret') { d.close(); deleteSecretOnly(a); }
@@ -1421,7 +1490,7 @@ JIG.screen('argo', {
     }
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]');
-      if (b?.dataset.a === 'clear') { st.q = ''; st.health = ''; st.group = ''; $('[data-q]').value = ''; $('[data-grp]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(!x.dataset.g))); drawSum(); draw(); return; }
+      if (b?.dataset.a === 'clear') { st.q = ''; st.health = ''; st.group = ''; $('[data-q]').value = ''; $('[data-grp]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(!x.dataset.g))); drawSum(); draw(); othOff(); return; }
       const pk = e.target.closest('[data-pick]');
       if (pk) { const it = pk.closest('[data-app]'), a = it && findApp(it.dataset.app); if (a) togglePick(a); return; }
       if (b?.dataset.a === 'retry') { load(true); return; }
@@ -1434,9 +1503,9 @@ JIG.screen('argo', {
       if (e.target.closest('.ag-row') && !e.target.closest('button,a,input,[data-pk]')) doAct('toggle', a); // [data-pk]: bấm vào ô chọn đang khoá (AC-320) không mở chi tiết
     });
 
-    el.querySelector('[data-a=refresh]').onclick = () => { dropFailed(); if (st.mode === 'cmp') drawCmp(); else { st.qMoi = true; load(true); } };
+    el.querySelector('[data-a=refresh]').onclick = () => { dropFailed(); if (st.mode === 'cmp') drawCmp(); else { st.qMoi = true; load(true); if (st.q.length >= OTH_MIN && !LO.dang) findOther(true); } };
     const qi = $('[data-q]');
-    qi.addEventListener('input', () => { st.q = qi.value.trim().toLowerCase(); st.sel = -1; refilter(); });
+    qi.addEventListener('input', () => { st.q = qi.value.trim().toLowerCase(); st.sel = -1; refilter(); findSoon(); });
     $('[data-grp]').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; st.group = b.dataset.g; $('[data-grp]').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); st.sel = -1; refilter(); });
     // Phím: / tìm (prototype); ↑↓ chọn hàng, Enter mở Why?, s xếp theo Last sync (M-A9, 1.22), x chọn dòng đang trỏ (FR-216). Không ăn phím khi đang gõ hay có hộp,
     // ngăn kéo, popover; ô chọn .check đang focus không phải đang gõ

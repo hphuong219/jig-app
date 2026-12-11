@@ -3822,3 +3822,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-552 man/argo/tests/argo_tim.py"
 falsifier = "App chỉ thấy qua /argo/tim mà POST /argo/sync/mo, /argo/lam-moi, /argo/xoa/mo (secret, pod, rs) trả ok hay kế hoạch, hay có POST/PUT/PATCH/DELETE tới Argo; /argo/vi-sao của app đó trong 10 phút trả khong-app; quyen_xoa khác null hay day_luc có; quá 10 phút vẫn đọc được; Project khác đọc được; argo-tv có app đó; why lệnh con doc gửi can-i"
 needs = ["machine"]
 after = ["AC-550"]
+
+[[unit]]
+id = "AC-551"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Trang Argo: khối «Other apps» dưới bảng khi ô tìm ≥ 3 ký tự (debounce 300 ms, một /argo/tim mỗi chữ dù nhiều Project, bỏ kết quả về muộn, ẩn ở Compare, đổi env bỏ khối cũ); dòng chỉ có Sync/Health/revision/ảnh khớp, Why? chỉ đọc, Logs, Open in Argo; load() không gọi /argo/tim"
+scope = ["man/argo/trang/argo.js", "man/argo/trang/argo.css", "man/argo/tests/argo_tim.test.cjs", "man/argo/tests/TESTS", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-551 man/argo/tests/argo_tim.test.cjs"
+falsifier = "Dòng Other apps có Sync, Restart, Hard refresh, Delete, ô chọn lô hay data-app; Why? của app tìm thấy có Sync…, Delete pod…, Delete Secret… hay Actions; gõ 2 ký tự mà gọi /argo/tim; kết quả chữ cũ đè chữ mới; Workspace nhiều Project gọi /argo/tim hơn một lần mỗi chữ; load()/Refresh khi q<3 gọi /argo/tim; đổi env còn khối env cũ; Compare mà hiện khối; ↑↓/Enter/x trúng dòng Other apps; Why?/log gửi header Project khác Project đã tìm"
+needs = ["machine"]
+after = ["AC-552"]

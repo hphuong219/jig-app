@@ -478,4 +478,36 @@
       ten5(anh).includes('sit-kho-stock-svc') && anh.apps.every((a) => a.khop === 'anh') && !ten5(anh).some((t) => /^sit-pay-/.test(t))
       && !ten5(tag).length && !ten5(host).length && !ten5(bang).length && ten5(uat).join() === 'uat-kho-stock-svc', [ten5(anh), ten5(tag), ten5(host), ten5(bang), ten5(uat)]);
   });
+
+  // ── FR-291 (AC-551, M-A13): khối «Other apps» dưới bảng qua ô tìm thật. «st» không hiện khối; «stock» ra sit-kho-stock-svc (repo ngoài Project) không nút ghi,
+  // không ô chọn; Why? chỉ đọc (không Actions, Sync…, Delete pod…, Delete Secret…) có Logs, Logs có dòng; đổi UAT ra uat-kho-stock-svc, không còn sit-…;
+  // Compare ẩn khối. Không POST/DELETE nào tới kho-stock: khối .sh đếm ở argo.jsonl sau WK ──
+  KB.tim551 = buoc('AC-551', async () => {
+    const qi = q('[data-q]'), box = () => q('[data-oth]');
+    go(qi, 'st'); await ngu(800);
+    kiem('AC-551', 'gõ «st» (2 ký tự): khối Other apps ẩn', !hien(box()), chu(box()));
+    go(qi, 'stock');
+    const r = await cho(() => q('[data-oth] [data-oth-app="sit-kho-stock-svc"]'), 30);
+    const ghi = qa('[data-a], .check, [data-pick], [data-app], .ag-item', box());
+    kiem('AC-551', 'gõ «stock»: khối Other apps dưới bảng có sit-kho-stock-svc, có Why? và Open in Argo, không nút ghi, ô chọn, data-app',
+      !!r && hien(box()) && !ghi.length && !!q('[data-o=why]', r) && /\/applications\/sit-kho-stock-svc$/.test((q('a[data-o=argo]', r) || { getAttribute: () => '' }).getAttribute('href') || '')
+      && !q('[data-list] [data-oth-app]'), [chu(box()).slice(0, 300), ghi.length]);
+    bam(r && q('[data-o=why]', r), 'Why? của sit-kho-stock-svc');
+    const d = await cho(() => { const x = drawer(); return x && q('.ag-why-sum', x) && x; }, 30);
+    kiem('AC-551', 'Why? của app tìm thấy: đọc được, «read only, outside this project», không Actions, Sync…, Delete pod…, Delete Secret…, Restart one by one; có Logs',
+      !!d && /read only, outside this project/.test(chu(q('.drawer-head', d))) && !qa('h4', d).some((h) => chu(h) === 'Actions')
+      && !q('[data-w=sync], [data-w=delpod], [data-w=secret], [data-w=restart1]', d) && !!q('[data-w=logs]', d), d ? chu(d).slice(0, 400) : 'không mở Why?');
+    bam(d && q('[data-w=logs]', d), 'Logs trong Why?');
+    const l = await cho(() => { const x = drawer(); return x && x.closest('.ag-log-drawer, .drawer-wrap') && qa('.ag-ln', x).length > 0 && x; }, 30);
+    kiem('AC-551', 'Logs của app tìm thấy có dòng log', !!l, l ? chu(l).slice(0, 300) : 'không có dòng log');
+    await dongDrawer();
+    bam(q('#env-chung [data-env="UAT"]'), 'env UAT');
+    const u = await cho(() => q('[data-oth] [data-oth-app="uat-kho-stock-svc"]'), 30);
+    kiem('AC-551', 'đổi UAT: khối có uat-kho-stock-svc, không còn sit-kho-stock-svc', !!u && !q('[data-oth] [data-oth-app^="sit-"]'), chu(box()).slice(0, 300));
+    bam(q('[data-mode] [data-m=cmp]'), 'Compare environments'); await ngu(600);
+    kiem('AC-551', 'Compare environments: khối Other apps ẩn', !hien(box()), chu(box()).slice(0, 200));
+    bam(q('[data-mode] [data-m=latest]'), 'Latest'); await ngu(300);
+    bam(q('#env-chung [data-env="SIT"]'), 'env SIT');
+    go(qi, ''); await cho(() => !hien(box()), 5); await cho(KB.san, 20);
+  });
 })();
