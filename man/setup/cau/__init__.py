@@ -81,6 +81,7 @@ ROUTES = {**ROUTES, **{
     ("POST", "/setup/argo-prod/huy"): lambda h, d: h._json(midnight.argo_prod_cancel()),
     ("GET", "/setup/prod"): lambda h, q: h._json(prod_access.view(_ws())),  # AC-364 (FR-233): C-PROD-1 của bốn nguồn, không chặn
     ("POST", "/setup/prod/kiem"): lambda h, d: h._json(prod_check(d)),
+    ("GET", "/setup/nghi"): lambda h, q: h._json(midnight.nghi()),  # AC-393: {ve_thap, nghi_phut, da_luu}, cả Mac (vo AC-372 đọc)
 }}
-SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", ("GET", "/setup/cho"): "mac_get", ("GET", "/setup/prod"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
+SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", ("GET", "/setup/cho"): "mac_get", ("GET", "/setup/prod"): "mac_get", ("GET", "/setup/nghi"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
 STARTUP = (midnight.apply,)  # nhớ mã, thời gian nghỉ PROD theo Setup › Security (tệp chưa có thì giữ mặc định 1.22)

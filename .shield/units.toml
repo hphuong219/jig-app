@@ -3147,3 +3147,15 @@ title = "Tài liệu: CONTRIBUTING, Read-first, SECURITY, CHANGELOG và release.
 scope = ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "app/Read-first.txt", ".github/workflows/release.yml", "tests/bat_bien.py"]
 receipt_cmd = "python3 tests/bat_bien.py AC-405"
 falsifier = "tài liệu còn nói app không bao giờ gọi mạng tìm bản mới, thiếu bước tải appcast.xml và zip lên GitHub Release, hoặc CHANGELOG [Unreleased] không nhắc Check for Updates"
+
+[[unit]]
+id = "AC-393"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "AC-367a: cờ về env thấp sang setup.json (idle_on, chuyển cờ cũ một lần theo Q-S1 a), thêm GET /setup/nghi {ve_thap, nghi_phut, da_luu}; tạm ghi kép sang prod_session tới AC-367"
+scope = ["man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/tests/setup_cau.py", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-393 man/setup/tests/setup_cau.py"
+falsifier = "Máy mới (không setup.json, không tệp phiên): /setup/nghi khác {ve_thap: true, nghi_phut: 15} thì sai. Tệp phiên cũ ve_thap=false mà setup.json chưa có khoá: ve_thap khác false thì sai. Save idle=false, idleMin=5 rồi apply(): /setup/nghi khác {false, 5} hoặc setup.json thiếu ve_thap:false thì sai. Sau Save mà prod_session.idle_return() hay IDLE_MIN lệch thì sai (ghi kép tới AC-367). rg 'phien-prod' trong man/setup/cau/midnight.py ra kết quả ngoài hằng LEGACY_IDLE thì sai"
+after = ["AC-364"]

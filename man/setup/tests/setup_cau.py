@@ -209,14 +209,52 @@ try:
         os.environ.pop("CAU_ARGO_SSO_PY", None)
         asrv.shutdown()
 
+    # ── AC-393 (FR-233, Q-G, Q-S1 a): cờ về env thấp ở setup.json, GET /setup/nghi; tạm ghi kép sang prod_session tới AC-367 ──
+    class _N:  # handler giả: lấy JSON mà route trả
+        def _json(self, d):
+            self.out = d
+
+    def nghi() -> dict:
+        h = _N()
+        routes.ROUTES[("GET", "/setup/nghi")](h, {})
+        return h.out
+
+    legacy = config.CODE_FILE.parent / midnight.LEGACY_IDLE
+    check("AC-393", "GET /setup/nghi thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get(("GET", "/setup/nghi")) == "setup" and routes.TABLE["scope"].get(("GET", "/setup/nghi")) == "mac_get")
+    keep, prod_session.IDLE_MIN = prod_session.IDLE_MIN, 30
+    fresh = nghi()
+    prod_session.IDLE_MIN = keep
+    check("AC-393", "máy mới (không khoá ve_thap, không tệp cũ): bật, 15 phút, chưa lưu; không đọc prod_session.IDLE_MIN",
+          not legacy.exists() and fresh == {"ve_thap": True, "nghi_phut": 15, "da_luu": False} and midnight.view()["idle"] == {"on": True, "min": "15"}, fresh)
+    legacy.write_text(json.dumps({"ve_thap": False}), encoding="utf-8")
+    got = nghi()
+    check("AC-393 Q-G", "tệp cũ ve_thap=false, setup.json chưa có khoá: giữ tắt", got["ve_thap"] is False and got["da_luu"] is False, got)
+    midnight.apply()
+    check("AC-393 Q-S1", "cầu mở (apply): chuyển cờ cũ vào setup.json một lần", midnight.read().get("ve_thap") is False and nghi()["da_luu"] is True, midnight.read())
+    legacy.write_text(json.dumps({"ve_thap": True}), encoding="utf-8")
+    midnight.apply()
+    check("AC-393 Q-S1", "đã chuyển thì setup.json thắng tệp cũ", nghi()["ve_thap"] is False and midnight.read().get("ve_thap") is False)
+    legacy.unlink()
+    r = midnight.save("security", {"security.idle": False, "security.idleMin": "5"})
+    got = nghi()
+    check("AC-393", "Save idle=false, 5 phút: /setup/nghi {false, 5}, setup.json có ve_thap false", r.get("ok") and got == {"ve_thap": False, "nghi_phut": 5, "da_luu": True}
+          and json.loads(midnight.SETTINGS.read_text(encoding="utf-8")).get("ve_thap") is False and r["idle"] == {"on": False, "min": "5"}, (got, r.get("loi")))
+    midnight.apply()
+    check("AC-393", "mở lại cầu (apply): vẫn {false, 5}", nghi() == {"ve_thap": False, "nghi_phut": 5, "da_luu": True})
+    # ghi kép tới AC-367 (xoá ca này ở AC-367)
+    prod_session.IDLE_MIN = 1
+    midnight.apply()
+    check("AC-393 ghi kép", "sau Save và apply: prod_session.idle_return() và IDLE_MIN khớp setup.json", prod_session.idle_return() is False and prod_session.IDLE_MIN == 5,
+          (prod_session.idle_return(), prod_session.IDLE_MIN))
+
     # ── AC-305 (FR-212): nhớ mã, nghỉ PROD ──
     midnight.apply()
     check("AC-305", "chưa chọn: nhớ mã 15 phút như prototype (SAVED_DEF), select chỉ có tập của prototype", codes.REMEMBER_SECONDS == 15 * 60 and midnight.view()["code"]["remember"] == "15"
           and midnight.REMEMBER == ("0", "5", "15", "60"))
     check("AC-305", "4 giờ của 1.22 không còn là lựa chọn (FR-212)", midnight.save("security", {"security.remember": "240"}).get("hang") == {"security.remember": "Pick one of the times."})
     r = midnight.save("security", {"security.remember": "0", "security.idleMin": "5", "security.idle": True})
-    check("AC-305", "Save Security: nhớ mã Ask every time, Idle time 5 min, Return to the lowest env", r.get("ok") and codes.REMEMBER_SECONDS == 0 and prod_session.IDLE_MIN == 5
-          and prod_session.view()["nghi_phut"] == 5 and prod_session.idle_return() is True and r["idle"] == {"on": True, "min": "5"}, r.get("loi"))
+    check("AC-305 AC-393", "Save Security: nhớ mã Ask every time, Idle time 5 min, Return to the lowest env", r.get("ok") and codes.REMEMBER_SECONDS == 0
+          and nghi() == {"ve_thap": True, "nghi_phut": 5, "da_luu": True} and r["idle"] == {"on": True, "min": "5"}, r.get("loi"))
     codes.save_code("ma-thu-dai-hon-10")
     codes.request.needed, codes.request.verified = None, False
     first = codes.check_code("ma-thu-dai-hon-10")
@@ -225,10 +263,9 @@ try:
     codes.check_code("ma-thu-dai-hon-10")
     check("AC-305", "1 hour: nhớ 60 phút", codes.REMEMBER_SECONDS == 3600 and codes.code_memory_view()["nho"] is True)
     check("AC-305", "giá trị lạ bị từ chối", midnight.save("security", {"security.remember": "7"}).get("hang") == {"security.remember": "Pick one of the times."})
-    old = (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN)
-    codes.REMEMBER_SECONDS, prod_session.IDLE_MIN = 1, 1
+    codes.REMEMBER_SECONDS = 1
     midnight.apply()
-    check("AC-305", "cầu mở lại: áp lại theo tệp Setup", (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN) == old == (3600, 5))
+    check("AC-305 AC-393", "cầu mở lại: áp lại theo tệp Setup", codes.REMEMBER_SECONDS == 3600 and nghi() == {"ve_thap": True, "nghi_phut": 5, "da_luu": True})
     check("AC-305 M-ST12", "câu Confirmation code lấy từ confirm.CODE_PLACES", "Waiting (Approve, Reject)" in midnight.view()["code"]["places"])
 
     # ── AC-306 (FR-213): 10 công cụ, đường riêng, công tắc rail ──

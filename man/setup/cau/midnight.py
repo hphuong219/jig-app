@@ -3,9 +3,10 @@
 Check everything (/setup/kiem-het), công cụ trên máy (10 công cụ, FR-213), chia sẻ.
 
 Chỉ có cờ, tên, giờ: không bao giờ trả value token. Cài đặt riêng của Setup (tên hiển thị, tên tổ chức, nhớ mã, thời gian nghỉ PROD, công cụ trên rail,
-đường công cụ thêm) ở CAU_SETUP_TEP (mặc định cạnh tệp mã xác nhận). Hai giá trị lõi đọc ở lúc gọi (codes.REMEMBER_SECONDS, prod_session.IDLE_MIN)
-được đặt theo tệp này lúc cầu mở và khi Save. Nhớ mã theo tập của prototype (FR-212: Ask every time, 5, 15 min, 1 hour); chưa chọn là 15 phút như
-prototype (SAVED_DEF security.remember), không còn 4 giờ cố định của 1.22. Idle time chưa chọn giữ 15 phút."""
+đường công cụ thêm) ở CAU_SETUP_TEP (mặc định cạnh tệp mã xác nhận). Nhớ mã (codes.REMEMBER_SECONDS) được đặt theo tệp này
+lúc cầu mở và khi Save. Nhớ mã theo tập của prototype (FR-212: Ask every time, 5, 15 min, 1 hour); chưa chọn là 15 phút như prototype (SAVED_DEF
+security.remember), không còn 4 giờ cố định của 1.22. Về env thấp khi rảnh (AC-393, FR-233): cờ ve_thap và Idle time ở tệp này, chưa chọn thì bật,
+15 phút (Q-G); trang đọc GET /setup/nghi."""
 
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ SETTINGS = Path(os.environ.get("CAU_SETUP_TEP") or config.CODE_FILE.parent / "se
 REMEMBER = ("0", "5", "15", "60")  # phút, đúng tập của prototype (setup.js:235, FR-212)
 REMEMBER_DEFAULT = "15"  # prototype SAVED_DEF security.remember
 IDLE = ("5", "15", "30")
+IDLE_DEFAULT = "15"
+LEGACY_IDLE = "phien-prod.json"  # AC-393 (Q-S1 a): tệp cũ giữ cờ ve_thap; chỉ đọc để chuyển một lần (ai đã tắt thì giữ tắt), xoá ở AC-367
 RAIL = ("cho", "jenkins", "git", "argo", "secret", "ssh", "api")
 UNITS = ("gitlab", "jenkins:np", "jenkins:prod", "argo:np", "argo:prod", "aws")
 CHECK_EVERY = connections.CHECK_EVERY
@@ -93,15 +96,43 @@ def remember() -> str:
 
 def idle_min() -> str:
     v = str(read().get("idle_min") or "")
-    return v if v in IDLE else str(prod_session.IDLE_MIN if str(prod_session.IDLE_MIN) in IDLE else 15)
+    return v if v in IDLE else IDLE_DEFAULT
+
+
+def _legacy_idle() -> bool | None:
+    """Cờ ve_thap của tệp cũ (chỉ có khi người dùng đã bấm công tắc), None khi không có hay hỏng."""
+    try:
+        k = json.loads((config.CODE_FILE.parent / LEGACY_IDLE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    v = k.get("ve_thap") if isinstance(k, dict) else None
+    return v if isinstance(v, bool) else None
+
+
+def idle_on() -> bool:
+    """AC-393: về env thấp khi rảnh. setup.json thắng; chưa có thì cờ của tệp cũ; chưa chọn bao giờ thì bật (Q-G)."""
+    v = read().get("ve_thap")
+    if isinstance(v, bool):
+        return v
+    old = _legacy_idle()
+    return True if old is None else old
+
+
+def nghi() -> dict:
+    """GET /setup/nghi (AC-393, hợp đồng với vo AC-372): cả Mac, không theo workspace."""
+    return {"ve_thap": idle_on(), "nghi_phut": int(idle_min()), "da_luu": isinstance(read().get("ve_thap"), bool)}
 
 
 def apply() -> None:
-    """Đặt hai giá trị lõi theo tệp (lúc cầu mở và sau Save). Nhớ mã luôn theo Setup (chưa chọn: 15 phút); Idle time chưa chọn thì lõi giữ 15 phút."""
-    d = read()
+    """Lúc cầu mở và sau Save: nhớ mã theo Setup (chưa chọn: 15 phút); chuyển cờ ve_thap của tệp cũ vào setup.json một lần (Q-S1 a).
+    Tạm ghi kép Idle time sang prod_session tới AC-367 (ui/chung.js còn đọc phiên cũ tới AC-372)."""
     codes.REMEMBER_SECONDS = int(remember()) * 60
-    if str(d.get("idle_min") or "") in IDLE:
-        prod_session.IDLE_MIN = int(d["idle_min"])
+    with _lock:
+        d = read()
+        if not isinstance(d.get("ve_thap"), bool) and (old := _legacy_idle()) is not None:
+            d["ve_thap"] = old
+            _write(d)
+    prod_session.IDLE_MIN = int(idle_min())
 
 
 def rail_hidden() -> list[str]:
@@ -637,9 +668,11 @@ def save(tab: str, values: dict) -> dict:
                 d["remember"] = str(vals["security.remember"])
             if "security.idleMin" in vals:
                 d["idle_min"] = str(vals["security.idleMin"])
+            if "security.idle" in vals:
+                d["ve_thap"] = vals["security.idle"] is True
             _write(d)
         if "security.idle" in vals:
-            prod_session.set_idle_return(vals["security.idle"] is True)
+            prod_session.set_idle_return(vals["security.idle"] is True)  # ghi kép tới AC-367
         apply()
         if "security.remember" in vals:
             codes.forget_code("doi-thoi-gian")
@@ -711,7 +744,7 @@ def view() -> dict:
     return {
         "ten": d.get("ten") or "", "to_chuc": d.get("to_chuc") or "", "addr": addr, "preprod": "prod" if to_chuc.preprod_uses() == "prod" else "np",
         "preprod_env": bool(os.environ.get("JIG_PREPROD_USES")),
-        "conn": units(), "code": _code(), "idle": {"on": pp["ve_thap"], "min": idle_min()},
+        "conn": units(), "code": _code(), "idle": {"on": idle_on(), "min": idle_min()},
         "prod": {k: pp[k] for k in ("co", "da", "luc", "con_phut", "dang", "loi", "profile")} | {"profiles": len(pp["profiles"])},
         "prod_access": prod_access.view(str(workspaces.active().get("ma") or "")),  # AC-364 (FR-233): hộp PROD access đọc khoá này (AC-365)
         "tools": tool_rows(), "term_ttyd": config.TERM_MODE == "ttyd", "rail_an": rail_hidden(),

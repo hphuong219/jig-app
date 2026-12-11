@@ -457,7 +457,7 @@ GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
 MAC_GET = {"/", "/ui/mau", "/ui/", "/phien-ban", "/secret", "/cai-dat", "/phien-prod", "/cai-dat/trang-thai", "/ma/nho", "/ssh", "/ssh/tach", "/ssh/cm.js", "/ssh/pty", "/ssh/pty/cookie", "/ssh/trang-thai", "/ssh/su-kien", "/ssh/khong-gian",
            "/ssh/lenh-luu", "/ssh/cong", "/ssh/cong/nghe", "/ssh/tai", "/workspace", "/cho-toi", "/nhat-ky", "/nhat-ky/xuat", "/ket-noi", "/sm/sso", "/argo/trang-thai", "/api", "/api/mau",
            "/cho", "/jenkins", "/git", "/argo", "/ssh/vendor/xterm.js", "/ssh/vendor/addon-fit.js", "/ssh/vendor/addon-unicode11.js", "/ssh/terminal_ime.js",
-           "/setup/m", "/setup/cho", "/setup/prod", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
+           "/setup/m", "/setup/cho", "/setup/prod", "/setup/nghi", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
 check("AC-202", f"bảng đường: {len(GET)} đường GET đều được xếp loại", GET == routes.PROJECT_GET | MAC_GET and not routes.PROJECT_GET & MAC_GET, sorted(GET ^ (routes.PROJECT_GET | MAC_GET)))
 check("AC-202", "đường POST lạ coi là gắn Project", routes.bound("POST", "/duong-moi") and not routes.bound("POST", "/ssh/mo") and routes.bound("GET", "/viec/abc"))
 
