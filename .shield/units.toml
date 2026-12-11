@@ -3341,3 +3341,15 @@ scope = ["cau/codes.py", "man/setup/trang/setup.js", "man/setup/tests/setup_midn
 receipt_cmd = "python3 tools/bien_lai.py AC-463 man/setup/tests/setup_midnight.test.cjs tests/cai_dat.py"
 falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi hai ô đều là \"1\" và có mã cũ; mã \"\" hoặc 201 ký tự lưu được (Setup hay dat-ma); đặt \"12\" xong mà check_code(\"12\") không qua; trang còn chữ «10 or more» hay «more characters»"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-464"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bản --fork mang id vn.jig.fork (người dùng 2026-12-11 «đổi cả hai sang vn.jig.fork»): CFBundleIdentifier và LSEnvironment JIG_KEYCHAIN_SERVICE của jig-fork.app là vn.jig.fork, Info.plist fork không còn chữ classforme; bản thường giữ vn.classforme.jig; token không chuyển, CHANGELOG [Unreleased] ghi người dùng fork dán lại token"
+scope = ["build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "CHANGELOG.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-464 tests/bat_bien.py"
+falsifier = "PlistBuddy đọc CFBundleIdentifier hay LSEnvironment:JIG_KEYCHAIN_SERVICE của jig-fork.app khác vn.jig.fork; grep classforme trong Info.plist fork còn khớp; hoặc CFBundleIdentifier của Jig.app thường khác vn.classforme.jig"
+needs = ["machine"]
