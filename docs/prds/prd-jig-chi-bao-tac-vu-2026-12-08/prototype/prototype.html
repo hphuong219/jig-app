@@ -1,0 +1,645 @@
+<!doctype html><html lang="en" data-theme="midnight"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig: running-task indicator (prototype AC-485, 2026-12-10)</title>
+<style>/* Theme Midnight — nguồn DUY NHẤT của màu (FR-167). Theme mới = chép tệp này thành theme/<tên>.css, */
+/* đổi selector thành html[data-theme="<tên>"] và đổi giá trị; không màn nào được viết mã màu thô. */
+/* Chép nguyên prototype/theme/midnight.css (sha 1466dea18ee067f2), lệch có chủ đích: */
+/* - M-K8 (Q-M12): --ink-3 #6E7896 → #828BA5; token mới --line-control cho viền .input, .select, .check. */
+/* - M-K5: thêm màu terminal --tm-* (21 khoá theme xterm) và tô mã --t-* (9), đạt 4.5:1 trên --bg và --surface. */
+:root,
+html[data-theme="midnight"] {
+  color-scheme: dark;
+
+  /* Bề mặt: từ sâu nhất → nổi nhất */
+  --bg: #070B17;
+  --bg-grad: radial-gradient(1200px 600px at 85% -10%, #1B2350 0%, transparent 60%),
+             radial-gradient(900px 500px at -10% 110%, #12203F 0%, transparent 55%), #070B17;
+  --rail: #0A0F1F;
+  --surface: #0F1528;
+  --surface-2: #141B33;
+  --surface-3: #1A2340;
+  --overlay: #050812CC;
+  --glass: #121A33E6;
+
+  /* Đường viền */
+  --line: #1E2847;
+  --line-strong: #2C3A63;
+  --line-focus: #7C8CFF;
+  --line-control: #636D8C; /* M-K8: viền ô nhập, select, ô tích; 3,02:1 trên --surface-3 */
+
+  /* Chữ */
+  --ink: #E8ECF8;
+  --ink-2: #A4AECB;
+  --ink-3: #828BA5; /* M-K8: 4,55:1 trên --surface-3 (prototype #6E7896) */
+  --ink-inv: #0A0F1F;
+
+  /* Nhấn */
+  --accent: #7C8CFF;
+  --accent-2: #5EEAD4;
+  --accent-hover: #95A2FF;
+  --accent-soft: #7C8CFF1F;
+  --accent-ink: #B4BDFF;
+  --on-accent: #0A0F1F;
+  --accent-grad: linear-gradient(135deg, #7C8CFF 0%, #A78BFA 55%, #5EEAD4 130%);
+
+  /* Ý nghĩa */
+  --ok: #34D399;     --ok-soft: #34D3991F;     --ok-ink: #6EE7B7;
+  --warn: #FBBF24;   --warn-soft: #FBBF241F;   --warn-ink: #FCD34D;
+  --err: #F87171;    --err-soft: #F871711F;    --err-ink: #FCA5A5;
+  --info: #60A5FA;   --info-soft: #60A5FA1F;   --info-ink: #93C5FD;
+  --run: #A78BFA;    --run-soft: #A78BFA24;    --run-ink: #C4B5FD;
+  --idle: #6E7896;   --idle-soft: #6E78961F;
+
+  /* Môi trường: PROD luôn đỏ */
+  --env-sit: #60A5FA;
+  --env-pt: #A78BFA;
+  --env-uat: #34D399;
+  --env-preprod: #FBBF24;
+  --env-prod: #F87171;
+
+  /* Màu workspace */
+  --ws-1: #7C8CFF; --ws-2: #34D399; --ws-3: #FBBF24; --ws-4: #F472B6; --ws-5: #22D3EE;
+
+  /* Logo trên nền tối: logo màu quá tối (Helm) dùng nền sáng */
+  --brand-tile: #E8ECF8;
+
+  /* Bóng, phát sáng */
+  --shadow-1: 0 1px 2px #00000066;
+  --shadow-2: 0 8px 24px #00000080;
+  --shadow-3: 0 24px 64px #000000A6;
+  --glow: 0 0 0 1px #7C8CFF40, 0 8px 32px #7C8CFF33;
+  --glow-ok: 0 0 12px #34D39980;
+  --glow-run: 0 0 12px #A78BFAAA;
+  --glow-err: 0 0 12px #F8717180;
+
+  --scroll: #2C3A63;
+  --skeleton-a: #141B33;
+  --skeleton-b: #1E2847;
+  --selection: #7C8CFF55;
+
+  /* M-K5: tô mã (editor SSH, xem tệp), trên --surface */
+  --t-kw: #C4A7FF; --t-str: #7EE0A8; --t-num: #F2B25C; --t-cmt: #8E9AA7; --t-fn: #9DB8FF; --t-type: #67D3E8; --t-prop: #F5A97F;
+  --t-dong: #7C8CFF14; --t-chon: #7C8CFF47;
+
+  /* M-K5: terminal. Tên sau --tm- đúng tên khoá theme của xterm (21 khoá, AC-58); chữ màu ≥ 4.5:1 trên --tm-background */
+  --tm-background: #070B17; --tm-foreground: #E8ECF8; --tm-cursor: #E8ECF8; --tm-cursorAccent: #070B17; --tm-selectionBackground: #34466F;
+  --tm-black: #2C3A63; --tm-red: #FF8A7A; --tm-green: #7BD3A0; --tm-yellow: #F2C66D; --tm-blue: #7DA2FF; --tm-magenta: #C3AEFF; --tm-cyan: #67D3E8; --tm-white: #DDE1E6;
+  --tm-brightBlack: #8A95A1; --tm-brightRed: #FFA99D; --tm-brightGreen: #A0E5BC; --tm-brightYellow: #F8DA94; --tm-brightBlue: #A3BEFF; --tm-brightMagenta: #D8C9FF; --tm-brightCyan: #95E3F2; --tm-brightWhite: #F5F7F9;
+
+  /* Không phải màu: chung mọi theme, theme khác có thể đè */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --fs-xs: 11.5px; --fs-sm: 12.5px; --fs-md: 13.5px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 22px;
+  --s-1: 2px; --s-2: 4px; --s-3: 6px; --s-4: 8px; --s-5: 12px; --s-6: 16px; --s-7: 20px; --s-8: 24px; --s-9: 32px;
+  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 12px; --r-5: 16px; --r-full: 999px;
+  --h-row: 40px; --h-btn: 32px; --h-btn-sm: 26px; --h-input: 34px;
+  --rail-w: 72px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --d-1: 120ms; --d-2: 200ms; --d-3: 320ms;
+}
+</style>
+<style>
+/* ui.css (FR-169): component dùng chung, chép nguyên prototype/ui.css (sha 6af200919dffa28f) vào @layer ui.
+   Lệch có chủ đích: M-K8 viền .input, .select, .check dùng --line-control; M-K9 .callout>svg 16px; M-K10 .empty>svg (nút trong .empty giữ .btn svg 15px);
+   AC-331 .toast>span>svg thay .toast svg (nút action, đóng trong toast giữ .btn svg 15px);
+   M-K11 .check:disabled mờ 0.45, không bấm được; .selbar thanh chọn nhiều chung, chép token .ch-bar của Waiting (PRD argo-lo, FR-218, AC-332);
+   body>.view cao 100% để trang màn trong iframe tự cuộn (AC-316). Chỉ var(--…) của theme; không mã màu thô.
+   Thứ tự lớp khai ở đầu trang: @layer ui, man; nên CSS của màn (@layer man) luôn thắng phần chung.
+   Cuối tệp: component prototype đặt trong màn nhưng nhiều màn dùng (FR-169, PRD §4.0), đưa lên đây NGUYÊN tên lớp để phép đo P1 so thẳng:
+   chip đọc tự động .jk-live (jenkins.css:2-9, Waiting và Jenkins dùng), stepper .jk-steps (jenkins.css:66-84), ô của hộp guard .jk-f, .jk-prod,
+   popover .ag-pop, .ag-menu (argo.css:110-120); bước Ghép thêm avatar .jk-av (jenkins.css:90), log .jk-log (jenkins.css:116), avatar .gl-av và badge pipeline
+   .gl-pipe (git.css:33-34), vì Waiting dùng chung với Jenkins, GitLab. Màn không khai lại các lớp này. */
+@layer ui, man;
+@layer ui {
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg-grad);color:var(--ink);font:400 var(--fs-md)/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+::selection{background:var(--selection)}
+*{scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent-ink);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--line-focus);outline-offset:2px;border-radius:var(--r-2)}
+code,.mono{font-family:var(--mono);font-size:.92em}
+h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.01em}
+.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+
+/* ── Khung app ── */
+.app{display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);height:100vh}
+.rail{display:flex;flex-direction:column;align-items:center;gap:var(--s-2);padding:var(--s-5) 0;background:var(--rail);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
+.rail-ws{width:44px;height:44px;border-radius:var(--r-4);display:grid;place-items:center;font-weight:700;font-size:var(--fs-lg);color:var(--ink-inv);background:var(--ws,var(--ws-1));border:0;cursor:pointer;margin-bottom:var(--s-4);box-shadow:var(--shadow-1);transition:transform var(--d-2) var(--ease-spring)}
+.rail-ws:hover{transform:scale(1.06)}
+.rail-item{position:relative;width:60px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:var(--r-4);color:var(--ink-2);font-size:10.5px;font-weight:500;text-decoration:none!important;transition:background var(--d-1),color var(--d-1)}
+.rail-item:hover{background:var(--surface-2);color:var(--ink)}
+.rail-item.on{background:var(--surface-3);color:var(--ink)}
+.rail-item.on::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent-grad);box-shadow:var(--glow)}
+.rail-item .ico{width:22px;height:22px;transition:transform var(--d-2) var(--ease-spring),filter var(--d-2)}
+.rail-item:not(.on) .ico.brand{filter:saturate(.75) brightness(.92)}
+.rail-item:hover .ico{transform:translateY(-1px) scale(1.08)}
+.rail-item .count{position:absolute;top:4px;right:8px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--r-full);background:var(--accent);color:var(--on-accent);font-size:10px;font-weight:700;line-height:16px;text-align:center}
+.rail-sep{flex:1}
+.main{min-width:0;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{flex:none;display:flex;align-items:center;gap:var(--s-5);height:48px;padding:0 var(--s-7);border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px)}
+.crumb{display:flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-2)}.crumb b{color:var(--ink);font-weight:600}
+.topbar .grow{flex:1}
+.view{flex:1;min-height:0;overflow:auto;padding:var(--s-7) var(--s-8) var(--s-9)}
+.view>*{animation:viewIn var(--d-3) var(--ease) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body>.view{height:100%}
+/* Tràn màn hình (SSH): không topbar, không lề, màn tự lấp đầy */
+body.full-view .topbar{display:none}
+.view.full{padding:0;overflow:hidden}
+.view.full>*{height:100%;animation:none}
+body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
+
+/* ── Đầu trang ── */
+.page-head{display:flex;align-items:center;gap:var(--s-5);margin-bottom:var(--s-6)}
+.page-head .brand-badge{width:40px;height:40px;border-radius:var(--r-4);display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line)}
+.page-head h1{font-size:var(--fs-2xl)}
+.page-head p{margin:2px 0 0;color:var(--ink-2);font-size:var(--fs-sm)}
+.page-head .actions{margin-left:auto;display:flex;gap:var(--s-4);align-items:center}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-4);margin-bottom:var(--s-5)}
+.toolbar .grow{flex:1}
+
+/* ── Nút ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-3);height:var(--h-btn);padding:0 var(--s-5);border-radius:var(--r-3);border:1px solid var(--line-strong);background:var(--surface-2);color:var(--ink);font-size:var(--fs-sm);font-weight:500;white-space:nowrap;cursor:pointer;transition:background var(--d-1),border-color var(--d-1),transform var(--d-1),box-shadow var(--d-2)}
+.btn:hover{background:var(--surface-3);border-color:var(--accent)}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn svg{width:15px;height:15px;flex:none}
+.btn.primary{background:var(--accent-grad);border-color:transparent;color:var(--on-accent);font-weight:600}
+.btn.primary:hover{box-shadow:var(--glow);filter:brightness(1.06)}
+.btn.danger{background:var(--err-soft);border-color:var(--err);color:var(--err-ink)}
+.btn.danger:hover{background:var(--err);color:var(--ink-inv)}
+.btn.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok-ink)}
+.btn.ok:hover{background:var(--ok);color:var(--ink-inv)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+.btn.sm{height:var(--h-btn-sm);padding:0 var(--s-4);font-size:var(--fs-xs);border-radius:var(--r-2)}
+.btn.icon{width:var(--h-btn);padding:0}.btn.icon.sm{width:var(--h-btn-sm)}
+.btn-group{display:inline-flex;gap:var(--s-2)}
+
+/* ── Badge / chip / chấm ── */
+.badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 var(--s-4);border-radius:var(--r-full);font-size:var(--fs-xs);font-weight:600;background:var(--idle-soft);color:var(--ink-2);white-space:nowrap}
+.badge.ok{background:var(--ok-soft);color:var(--ok-ink)}.badge.warn{background:var(--warn-soft);color:var(--warn-ink)}
+.badge.err{background:var(--err-soft);color:var(--err-ink)}.badge.info{background:var(--info-soft);color:var(--info-ink)}
+.badge.run{background:var(--run-soft);color:var(--run-ink)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 var(--s-3);border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line);font:500 var(--fs-xs)/1 var(--mono);color:var(--ink);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--idle);flex:none}
+.dot.ok{background:var(--ok);box-shadow:var(--glow-ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err);box-shadow:var(--glow-err)}
+.dot.run{background:var(--run);box-shadow:var(--glow-run);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+.kbd,kbd{display:inline-block;padding:0 5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:var(--r-1);font:500 10.5px/16px var(--mono);color:var(--ink-2);background:var(--surface-2)}
+
+/* ── Tab: gạch chân trượt (data-tabs) và dạng phân đoạn (.seg) ── */
+.tabs{position:relative;display:flex;gap:var(--s-2);border-bottom:1px solid var(--line);margin-bottom:var(--s-6)}
+.tabs button{position:relative;height:40px;padding:0 var(--s-5);background:none;border:0;color:var(--ink-2);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:var(--s-3);transition:color var(--d-1)}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink)}
+.tabs .ink{position:absolute;bottom:-1px;height:2px;border-radius:2px;background:var(--accent-grad);box-shadow:var(--glow);transition:left var(--d-3) var(--ease),width var(--d-3) var(--ease)}
+.seg{position:relative;display:inline-flex;padding:3px;gap:2px;border-radius:var(--r-4);background:var(--surface);border:1px solid var(--line)}
+.seg button{position:relative;z-index:1;height:30px;padding:0 var(--s-5);border:0;border-radius:var(--r-3);background:none;color:var(--ink-2);font-weight:600;font-size:var(--fs-sm);cursor:pointer;display:inline-flex;align-items:center;gap:var(--s-3);transition:color var(--d-2)}
+.seg button:hover{color:var(--ink)}.seg button[aria-selected=true]{color:var(--ink)}
+.seg .pill{position:absolute;top:3px;bottom:3px;border-radius:var(--r-3);background:var(--surface-3);border:1px solid var(--line-strong);box-shadow:var(--shadow-1);transition:left var(--d-3) var(--ease),width var(--d-3) var(--ease)}
+.env-dot{width:7px;height:7px;border-radius:50%;background:var(--c,var(--idle))}
+
+/* ── Thẻ, bảng, hàng ── */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-5);box-shadow:var(--shadow-1)}
+.card-pad{padding:var(--s-6) var(--s-7)}
+.card-head{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-5) var(--s-6);border-bottom:1px solid var(--line)}
+.card-head h3{font-size:var(--fs-lg)}
+.grid{display:grid;gap:var(--s-5)}
+.list{display:flex;flex-direction:column}
+.row{display:grid;align-items:center;gap:var(--s-5);min-height:var(--h-row);padding:var(--s-4) var(--s-6);border-bottom:1px solid var(--line);transition:background var(--d-1)}
+.row:last-child{border-bottom:0}.row:hover{background:var(--surface-2)}
+.row.sel{background:var(--accent-soft)}
+.row.head{min-height:34px;background:transparent;color:var(--ink-3);font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.row.head:hover{background:transparent}
+.stagger>*{animation:rowIn var(--d-3) var(--ease) both;animation-delay:calc(var(--i,0) * 28ms)}
+@keyframes rowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.flash{animation:flash 1.2s var(--ease)}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
+
+/* ── Ô nhập ── */
+.input,.select{height:var(--h-input);padding:0 var(--s-5);border-radius:var(--r-3);border:1px solid var(--line-control);background:var(--surface);color:var(--ink);outline:none;transition:border-color var(--d-1),box-shadow var(--d-2)}
+.input:focus,.select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.input::placeholder{color:var(--ink-3)}
+.search{position:relative;display:inline-flex;align-items:center}.search svg{position:absolute;left:10px;width:15px;height:15px;color:var(--ink-3)}.search .input{padding-left:32px;width:260px}
+.field{display:flex;flex-direction:column;gap:var(--s-3)}.field label{font-size:var(--fs-sm);font-weight:500}.field small{color:var(--ink-3);font-size:var(--fs-xs)}
+.check{appearance:none;width:17px;height:17px;margin:0;border-radius:5px;border:1.5px solid var(--line-control);background:var(--surface);display:grid;place-items:center;cursor:pointer;transition:all var(--d-1)}
+.check:checked{background:var(--accent);border-color:var(--accent)}
+.check:checked::after{content:"";width:9px;height:5px;border:2px solid var(--on-accent);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.check:indeterminate{background:var(--accent);border-color:var(--accent)}.check:indeterminate::after{content:"";width:8px;height:2px;background:var(--on-accent)}
+.check:disabled{opacity:.45;cursor:not-allowed}
+.switch{appearance:none;width:34px;height:20px;margin:0;border-radius:var(--r-full);background:var(--surface-3);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background var(--d-2)}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ink-2);transition:transform var(--d-2) var(--ease-spring),background var(--d-2)}
+.switch:checked{background:var(--accent);border-color:var(--accent)}.switch:checked::after{transform:translateX(14px);background:var(--on-accent)}
+
+/* ── Thanh chọn nhiều (M-K11): token của .ch-bar (Waiting) ── */
+.selbar{position:sticky;top:calc(-1 * var(--s-7));z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-4) var(--s-5);margin-bottom:var(--s-5);padding:var(--s-4) var(--s-6);border-radius:var(--r-4);border:1px solid var(--line-strong);background:var(--glass);backdrop-filter:blur(12px);box-shadow:var(--shadow-2);font-size:var(--fs-sm);color:var(--ink-2)}
+.selbar b{color:var(--ink)}
+.selbar .grow{flex:1}
+
+/* ── Hộp thoại, ngăn kéo, toast ── */
+.backdrop{position:fixed;inset:0;z-index:80;background:var(--overlay);backdrop-filter:blur(4px);display:grid;place-items:center;animation:fade var(--d-2) var(--ease)}
+.backdrop.out{animation:fade var(--d-2) var(--ease) reverse forwards}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{width:min(520px,92vw);max-height:86vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-5);box-shadow:var(--shadow-3);animation:pop var(--d-3) var(--ease-spring)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.modal-head{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-6) var(--s-7) var(--s-3)}
+.modal-head h2{font-size:var(--fs-xl)}
+.modal-body{padding:var(--s-3) var(--s-7) var(--s-6);color:var(--ink-2)}
+.modal-body b,.modal-body strong{color:var(--ink)}
+.modal-foot{display:flex;justify-content:flex-end;gap:var(--s-4);padding:var(--s-5) var(--s-7);border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 var(--r-5) var(--r-5)}
+.modal.danger .modal-head h2{color:var(--err-ink)}
+.callout{display:flex;gap:var(--s-4);padding:var(--s-5);border-radius:var(--r-3);background:var(--warn-soft);color:var(--warn-ink);font-size:var(--fs-sm)}
+.callout.err{background:var(--err-soft);color:var(--err-ink)}.callout.info{background:var(--info-soft);color:var(--info-ink)}
+.callout>svg{width:16px;height:16px;flex:none;margin-top:1px}
+.drawer-wrap{position:fixed;inset:0;z-index:75;background:var(--overlay);animation:fade var(--d-2) var(--ease)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(var(--w,720px),96vw);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--shadow-3);animation:slideIn var(--d-3) var(--ease)}
+.drawer-wrap.out{animation:fade var(--d-2) reverse forwards}.drawer-wrap.out .drawer{animation:slideIn var(--d-2) var(--ease) reverse forwards}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer-head{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-5) var(--s-6);border-bottom:1px solid var(--line)}
+.drawer-head h2{font-size:var(--fs-lg)}.drawer-head .grow{flex:1}
+.drawer-body{flex:1;min-height:0;overflow:auto;padding:var(--s-6)}
+.toasts{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;flex-direction:column;gap:var(--s-4)}
+.toast{display:flex;align-items:center;gap:var(--s-4);min-width:260px;max-width:420px;padding:var(--s-5) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);backdrop-filter:blur(12px);font-size:var(--fs-sm);animation:toastIn var(--d-3) var(--ease-spring)}
+.toast>span>svg{width:16px;height:16px;flex:none}.toast>.grow{flex:1}.toast .btn{flex:none}
+.toast.out{animation:toastIn var(--d-2) var(--ease) reverse forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ── Log / mã ── */
+.log{margin:0;padding:var(--s-5);border-radius:var(--r-3);background:var(--bg);border:1px solid var(--line);font:var(--fs-xs)/1.65 var(--mono);color:var(--ink-2);white-space:pre-wrap;overflow:auto}
+.log mark{background:var(--warn-soft);color:var(--warn-ink);border-radius:2px}
+.log .l-err{color:var(--err-ink)}.log .l-warn{color:var(--warn-ink)}.log .l-info{color:var(--info-ink)}.log .l-ts{color:var(--ink-3)}
+
+/* ── Trạng thái chờ / rỗng ── */
+.skel{border-radius:var(--r-2);background:linear-gradient(90deg,var(--skeleton-a) 0%,var(--skeleton-b) 50%,var(--skeleton-a) 100%);background-size:200% 100%;animation:shimmer 1.3s linear infinite;min-height:12px}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--run-soft);border-top-color:var(--run);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{display:flex;flex-direction:column;align-items:center;gap:var(--s-4);padding:var(--s-9);color:var(--ink-3);text-align:center}
+.empty>svg{width:40px;height:40px;opacity:.6}
+
+/* ── Gợi ý rê chuột ── */
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:95;padding:4px 8px;border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-2);animation:fade var(--d-1)}
+
+/* ── Calm (Setup › Appearance › Motion, FR-170): bỏ chuyển động trang trí, giữ chuyển trạng thái (prototype setup.css:13) ── */
+body.st-calm .stagger>*,body.st-calm .view>*,body.st-calm .stagger-child{animation:none!important}
+
+/* ── Chip đọc tự động: vòng đếm ngược (JIG.poller, JIG.liveChip) ── */
+.jk-live{display:inline-flex;align-items:center;gap:var(--s-3);height:28px;padding:0 var(--s-4) 0 var(--s-3);border-radius:var(--r-full);background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;transition:border-color var(--d-2),color var(--d-2)}
+.jk-ring{width:16px;height:16px;transform:rotate(-90deg);flex:none}
+.jk-ring circle{fill:none;stroke-width:2.6}
+.jk-ring .bg{stroke:var(--line-strong)}
+.jk-ring .fg{stroke:var(--accent);stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.jk-live.busy{color:var(--run-ink);border-color:color-mix(in srgb,var(--run) 45%,var(--line))}
+.jk-live.busy .jk-ring{animation:spin .8s linear infinite}.jk-live.busy .fg{stroke:var(--run);stroke-dasharray:30 70;transition:none}
+.jk-live.held{color:var(--warn-ink)}.jk-live.held .fg{stroke:var(--warn)}
+
+/* ── Stepper pipeline (JIG.stepper) ── */
+.jk-bar-top{margin-bottom:var(--s-6)}
+.jk-pipe{display:flex;flex-direction:column;gap:6px;min-width:0}
+.jk-steps{display:flex;align-items:center}
+.jk-step{position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);border:1.5px solid var(--line-strong);color:var(--ink-3);transition:border-color var(--d-3),background var(--d-3),box-shadow var(--d-3),transform var(--d-3) var(--ease-spring)}
+.jk-step svg{width:11px;height:11px}
+.jk-step.s-todo>*{opacity:.45;filter:grayscale(1)}
+.jk-step.s-done{border-color:var(--ok);background:var(--ok-soft);color:var(--ok-ink)}
+.jk-step.s-reuse{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:transparent;color:var(--ok-ink);opacity:.6}
+.jk-step.s-skip{border-style:dashed;background:transparent;opacity:.5}
+.jk-step.s-skip::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:1.5px;background:var(--ink-3);transform:rotate(-40deg)}
+.jk-step.s-run{border-color:var(--run);background:var(--run-soft);color:var(--run-ink);box-shadow:var(--glow-run);transform:scale(1.12)}
+.jk-step.s-run::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--run);animation:spin 1s linear infinite}
+.jk-step.s-wait{border-color:var(--warn);background:var(--warn-soft);color:var(--warn-ink);animation:jkBeat 1.6s ease-in-out infinite}
+.jk-step.s-fail{border-color:var(--err);background:var(--err-soft);color:var(--err-ink);box-shadow:var(--glow-err)}
+.jk-step.s-rej{border-color:var(--ink-3);background:var(--idle-soft);color:var(--ink-3)}
+@keyframes jkBeat{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 50%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
+.jk-bar{flex:1 1 8px;min-width:6px;max-width:26px;height:2px;background:var(--line-strong);transition:background var(--d-3)}
+.jk-bar.on{background:var(--ok)}
+.jk-bar.flow{background:linear-gradient(90deg,var(--ok),var(--run),var(--ok));background-size:200% 100%;animation:shimmer 1s linear infinite}
+.jk-note{font-size:var(--fs-xs);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jk-note.run{color:var(--run-ink)}.jk-note.run b{color:var(--ink)}.jk-note.warn{color:var(--warn-ink)}.jk-note.err{color:var(--err-ink)}.jk-note.ok{color:var(--ok-ink)}
+.jk-note .mono{font-variant-numeric:tabular-nums}
+
+/* ── Hộp guard (JIG.guard): ô lý do, gõ env, mã xác nhận; callout PRODUCTION ── */
+.jk-prod{margin:var(--s-5) 0}.jk-prod svg{width:16px;height:16px}
+.jk-f{margin-top:var(--s-5)}
+.jk-f .input{width:100%}
+
+/* ── Popover (JIG.popover): menu ⋯, Links, menu workspace (M-K2) ── */
+.ag-pop{position:fixed;z-index:85;padding:var(--s-3);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-3);backdrop-filter:blur(14px);animation:agPopIn var(--d-2) var(--ease) both;transform-origin:top right}
+.ag-pop[data-up=true]{transform-origin:bottom right}
+@keyframes agPopIn{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+.ag-menu{display:flex;flex-direction:column}
+.ag-menu button{display:flex;align-items:center;gap:var(--s-4);height:32px;padding:0 var(--s-4);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font-size:var(--fs-sm);cursor:pointer;text-align:left}
+.ag-menu button svg{width:15px;height:15px;color:var(--ink-2);flex:none}
+.ag-menu button .faint{margin-left:auto;font-size:var(--fs-xs)}
+.ag-menu button .ag-ext{margin-left:auto;width:12px;height:12px}
+.ag-menu button:hover:not(:disabled),.ag-menu button:focus-visible{background:var(--surface-3);outline:none}
+.ag-menu button:disabled{opacity:.4;cursor:not-allowed}
+.ag-menu hr{border:0;border-top:1px solid var(--line);margin:var(--s-2) var(--s-2)}
+/* Bước Ghép: avatar, log, badge pipeline dùng chung Waiting · Jenkins · GitLab (chép nguyên prototype jenkins.css:90,116; git.css:33-34) */
+.jk-av{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--ink-inv);font-size:10.5px;font-weight:700;box-shadow:0 0 0 2px var(--surface)}
+.jk-log{min-height:100%;margin:0}
+.gl-av{flex:none;width:var(--sz);height:var(--sz);border-radius:50%;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,var(--surface-2));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-size:calc(var(--sz) * .4);font-weight:700;letter-spacing:.02em}
+.gl-pipe{height:22px}.gl-pipe .spin{width:10px;height:10px;border-width:1.5px}
+}
+
+</style>
+<style>
+/* ───── CSS khung của shell.html (rail, topbar, Connections, Activity), nhúng nguyên lúc dựng ───── */
+/* ── Khung Midnight (FR-168): 1:1 với prototype index.html, ui.css:18-43. ui/ui.css (@layer ui) dựng .app .rail .rail-item .topbar .view;
+   ở đây chỉ phần riêng của shell Jig: các màn là iframe lấp đầy #view (lề, cuộn nằm trong trang của màn), cột Explorer SSH của 1.22,
+   các biến thể Setup › Appearance (FR-125: rail-icon, rail-phai, ben-phai trên <html>, như st-rail-icon, st-rail-right của prototype). ── */
+html,body{height:100%}
+body{margin:0;background:var(--bg-grad);color:var(--ink);font:400 var(--fs-md)/1.5 var(--font);overflow:hidden}
+:focus-visible{outline:2px solid var(--line-focus);outline-offset:2px}
+a{color:var(--accent-ink);text-decoration:none}
+aside:not(.hd){display:contents}
+.dau-menu,aside .logo,.ssh-mui{display:none}
+.rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
+.rail-item[hidden]{display:none}
+html.rail-icon{--rail-w:58px}html.rail-icon .rail-item{width:44px;min-height:44px}html.rail-icon .rail-item>span.chu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html.rail-icon .rail-item .count{right:2px;top:2px}html.rail-icon .rail-ws{width:40px;height:40px}
+html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-phai .rail{order:2;border-right:0;border-left:1px solid var(--line)}html.rail-phai .rail-item.on::before{left:auto;right:-6px}
+.app,.rail,.rail-item{transition:grid-template-columns var(--d-3) var(--ease),width var(--d-3) var(--ease),min-height var(--d-3) var(--ease),background var(--d-1),color var(--d-1)}
+/* FR-130: ô workspace (hình prototype: ô màu 44 px, một chữ cái). Chỉ có khi đã tạo workspace (SM-WC1); bấm mở menu workspace của 1.22 trong popover (M-K2) */
+.rail-ws{position:relative}.rail-ws .ws-chay{position:absolute;right:-3px;top:-3px;width:10px;height:10px;border:2px solid var(--rail);border-radius:50%;background:var(--warn)}.rail-ws[aria-expanded=true]{box-shadow:var(--glow)}
+.ws-menu{position:fixed;z-index:85;box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column}
+.ws-menu .ws-muc{display:flex;align-items:center;justify-content:flex-start;gap:var(--s-4);width:100%;min-height:44px;height:auto;padding:var(--s-2) var(--s-4);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font-size:var(--fs-sm);text-align:left;line-height:1.3;cursor:pointer}
+.ws-menu>button:not(.ws-muc){display:flex;align-items:center;gap:var(--s-4);height:32px;padding:0 var(--s-4);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font-size:var(--fs-sm);text-align:left;cursor:pointer}
+.ws-menu>button:hover,.ws-menu>button:focus-visible{background:var(--surface-3);outline:none}
+.ws-menu .ws-o{flex:none;width:24px;height:24px;border-radius:var(--r-2);display:grid;place-items:center;background:var(--ws,var(--idle));color:var(--ink-inv);font-weight:700;font-size:var(--fs-xs)}
+.ws-menu .ws-chu{flex:0 1 auto;min-width:0}.ws-menu .ws-ten,.ws-menu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws-menu .ws-ten{font-weight:600}
+.ws-menu small,.ws-menu .ws-so{color:var(--ink-2);font-size:var(--fs-xs)}.ws-menu .ws-so{flex:none;margin-left:auto}.ws-menu .ws-dang{flex:none;color:var(--warn-ink);font-size:var(--fs-xs)}
+.ws-menu button[aria-current=true]{background:var(--accent-soft)}.ws-menu button[aria-disabled=true]{color:var(--ink-3);cursor:default}.ws-menu hr{margin:var(--s-2);border:0;border-top:1px solid var(--line)}
+body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 0;padding:0 var(--s-6)}.ws-mat-hop h2{margin:0 0 var(--s-3);font-size:var(--fs-xl)}.ws-mat-hop p{margin:0 0 var(--s-5);color:var(--ink-2)}
+/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: chip phiên PROD, Connections, Activity của 1.22 (M-K1) ── */
+.tb-phai{display:flex;align-items:center;gap:var(--s-4)}
+.topbar .j-kn{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;max-width:320px;margin:0;padding:0 var(--s-4);border:0;border-radius:var(--r-full);background:var(--idle-soft);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.topbar .j-kn::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--idle)}.topbar .j-kn.ok::before{background:var(--ok)}.topbar .j-kn.vua::before{background:var(--warn)}.topbar .j-kn.loi::before{background:var(--err)}
+.topbar .j-kn.ok{background:var(--ok-soft);color:var(--ok-ink)}.topbar .j-kn.vua{background:var(--warn-soft);color:var(--warn-ink)}.topbar .j-kn.loi{background:var(--err-soft);color:var(--err-ink)}.topbar .j-kn[aria-expanded=true]{box-shadow:0 0 0 1px var(--accent)}
+.topbar .hd-nut{display:inline-flex;align-items:center;gap:var(--s-3);height:var(--h-btn-sm);margin:0;padding:0 var(--s-4);border:1px solid transparent;border-radius:var(--r-2);background:transparent;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;cursor:pointer}
+.topbar .hd-nut:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}.topbar .hd-nut kbd{font:500 10.5px/16px var(--mono);color:var(--ink-3)}
+.topbar .tb-prod{cursor:pointer;border:0}
+</style>
+<style>
+@layer ui {
+/* M-K13 đề xuất: chép vào ui.css khi LÀM */
+/* PRD chỉ báo tác vụ (FR-261..FR-264, D-101). Chỉ var(--…) của theme. .chay là lớp riêng của rail: không đụng .on/.dang (màn đang xem). */
+/* Rail: tác vụ của màn chạy quá 1 s. Vòng nhỏ ở góc trên trái icon, không đè .count (góc trên phải) và vạch .on (mép trái). */
+.rail-item>.tv-vong{position:absolute;top:4px;left:8px;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--run) 30%,transparent);border-top-color:var(--run);box-shadow:0 0 0 2px var(--rail);animation:spin .8s linear infinite;pointer-events:none}
+html.rail-icon .rail-item>.tv-vong{top:0;left:0}
+/* Tip của rail: .rail cuộn (overflow-y:auto) nên tip ::after của [data-tip] bị cắt ở mép rail (đo: «Triggering 4 l…»). Tip có nhãn và giây của tác vụ
+   phải đọc được, nên shell vẽ một .rail-tip cố định cạnh mục đang rê/focus, và tắt ::after trong rail. */
+.rail [data-tip]:hover::after{content:none}
+.rail-tip{position:fixed;z-index:95;padding:4px 8px;border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-2);transform:translateY(-50%);animation:fade var(--d-1);font-variant-numeric:tabular-nums}
+/* Dải topbar: màn đang xem có tác vụ từ 8 s. Đứng đầu .tb-phai, trước Connections. */
+.tv-dai{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;gap:var(--s-3);height:26px;max-width:480px;padding:0 var(--s-1) 0 var(--s-4);border-radius:var(--r-full);border:1px solid color-mix(in srgb,var(--run) 35%,transparent);background:var(--run-soft);color:var(--run-ink);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;animation:fade var(--d-2) var(--ease)}
+.tv-dai>.tv-vong{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--run-soft);border-top-color:var(--run);animation:spin .8s linear infinite}
+.tv-dai>.tv-chu{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tv-dai>.btn{flex:none;height:20px;padding:0 var(--s-4);border-radius:var(--r-full);font-weight:600}
+/* Quá han + 15 s: warn, Cancel vẫn còn */
+.tv-dai.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:var(--warn-soft);color:var(--warn-ink)}
+.tv-dai.warn>.tv-vong{border-color:color-mix(in srgb,var(--warn) 30%,transparent);border-top-color:var(--warn)}
+/* Màn tràn không topbar (SSH, Q-V1 phương án b): dải nổi ở góc dưới trái của màn; toast giữ góc dưới phải */
+.tv-dai.tv-noi{position:absolute;left:var(--s-7);bottom:var(--s-7);z-index:20;height:32px;max-width:min(520px,calc(100% - 2 * var(--s-7)));padding-right:var(--s-2);background:var(--glass);border-color:var(--line-strong);backdrop-filter:blur(12px);box-shadow:var(--shadow-2)}
+.tv-dai.tv-noi>.btn{height:24px}
+/* Reduced-motion và Calm (FR-264): chấm tĩnh thay vòng quay. animation:none, không chỉ 1 ms như luật chung ở đầu ui.css; số giây vẫn đếm (JS). */
+@media (prefers-reduced-motion:reduce){
+  .rail-item>.tv-vong,.tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
+  .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon .rail-item>.tv-vong{top:2px;left:2px}
+  .tv-dai.warn>.tv-vong{background:var(--warn)}
+}
+.st-calm .rail-item>.tv-vong,.st-calm .tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
+.st-calm .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon.st-calm .rail-item>.tv-vong{top:2px;left:2px}
+.st-calm .tv-dai.warn>.tv-vong{background:var(--warn)}
+.st-calm .tv-dai{animation:none}
+/* hết M-K13 */
+}
+</style>
+<style>
+/* ───── Chỉ của prototype (không chép vào app): thanh chọn khung, khung đôi Q-V1, nội dung giả của màn ───── */
+body{display:flex;flex-direction:column}
+.pt{flex:none;display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4) var(--s-6);background:var(--surface-2);border-bottom:2px dashed var(--line-strong);font-size:var(--fs-sm)}
+.pt-h{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap}
+.pt-h .ten{font-weight:700;margin-right:var(--s-4)}
+.pt-h .btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.pt-h label{display:inline-flex;align-items:center;gap:var(--s-3);color:var(--ink-2);cursor:pointer}
+.pt-h .grow{flex:1}
+.pt-ghi{color:var(--ink-2);min-height:19px}.pt-ghi b{color:var(--ink)}.pt-ghi code{color:var(--accent-ink)}
+.stage{flex:1;min-height:0;display:flex}
+.stage>.pane{flex:1;min-width:0;display:flex;flex-direction:column}
+.stage.hai{gap:2px;background:var(--line-strong)}
+.pane-ten{flex:none;padding:var(--s-3) var(--s-6);background:var(--surface-2);color:var(--ink);font-size:var(--fs-sm);font-weight:600}.pane-ten span{color:var(--ink-2);font-weight:400}
+.stage .app{flex:1;min-height:0;height:auto}
+.stage .main{height:100%}
+.view{position:relative}
+.mr{grid-template-columns:22px minmax(0,1fr) 110px 150px}
+.app-r{grid-template-columns:22px minmax(0,1fr) 70px 150px}
+.row .ttl{display:flex;flex-direction:column;min-width:0}.row .ttl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .ttl small{color:var(--ink-3);font-size:var(--fs-xs)}
+.mr>.tag,.mr>.badge,.app-r>.tag,.app-r>.badge{justify-self:start}
+.row .badge .spin{width:10px;height:10px;border-width:1.5px}
+.term{height:100%;margin:0;padding:var(--s-6) var(--s-7);background:var(--tm-background);color:var(--tm-foreground);font:var(--fs-sm)/1.6 var(--mono);white-space:pre-wrap;overflow:hidden}
+.term .p{color:var(--tm-green)}.term .d{color:var(--tm-blue)}.term .f{color:var(--tm-brightBlack)}
+.term-tab{display:flex;gap:2px;padding:var(--s-3) var(--s-5) 0;background:var(--surface)}.term-tab span{padding:var(--s-2) var(--s-5);border-radius:var(--r-2) var(--r-2) 0 0;background:var(--tm-background);color:var(--ink);font-size:var(--fs-xs)}.term-tab span+span{background:transparent;color:var(--ink-3)}
+.ssh-wrap{height:100%;display:flex;flex-direction:column}.ssh-wrap>.term{flex:1}
+.mr-head{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-5)}
+</style>
+</head>
+<body>
+<div class="pt" id="pt">
+  <div class="pt-h" id="pt-khung"><span class="ten">Jig · chỉ báo tác vụ (prototype AC-485)</span></div>
+  <div class="pt-h">
+    <label><input type="checkbox" class="check" id="o-calm"> Reduced motion / Calm (<code>.st-calm</code>)</label>
+    <label><input type="checkbox" class="check" id="o-icon"> Rail icons only</label>
+    <label><input type="checkbox" class="check" id="o-dung"> Pause clock</label>
+    <button type="button" class="btn sm ghost" id="o-lai">Replay frame</button>
+    <span class="grow"></span>
+    <span class="faint">Khung xám gạch đứt là của prototype, không thuộc app.</span>
+  </div>
+  <div class="pt-ghi" id="pt-ghi"></div>
+</div>
+<div class="stage" id="stage"></div>
+<script>
+const LINE={"hourglass": "<path d=\"M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4\"/>", "terminal": "<path d=\"m4 17 6-6-6-6M12 19h8\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/>", "gear": "<path d=\"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/>", "x": "<path d=\"M18 6 6 18M6 6l12 12\"/>", "alert": "<path d=\"M12 3 2 21h20z\"/><path d=\"M12 10v5M12 18h.01\"/>", "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v6M12 7.5h.01\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "merge": "<circle cx=\"6\" cy=\"6\" r=\"2.5\"/><circle cx=\"6\" cy=\"18\" r=\"2.5\"/><circle cx=\"18\" cy=\"12\" r=\"2.5\"/><path d=\"M6 8.5v7M8 7.5c4 1 7 2 8 3.5\"/>", "refresh": "<path d=\"M21 12a9 9 0 1 1-2.6-6.4L21 8\"/><path d=\"M21 3v5h-5\"/>", "upload": "<path d=\"M12 20V8M7 13l5-5 5 5M4 4h16\"/>", "play": "<path d=\"m6 4 14 8-14 8z\"/>", "activity": "<path d=\"M3 12h4l3-8 4 16 3-8h4\"/>"};
+const BRAND={"jenkins": {"c": "#D24939", "d": "M2.872 24h-.975a3.866 3.866 0 01-.07-.197c-.215-.666-.594-1.49-.692-2.154-.146-.984.78-1.039 1.374-1.465.915-.66 1.635-1.025 2.627-1.62.295-.179 1.182-.624 1.281-.829.201-.408-.345-.982-.49-1.3-.225-.507-.345-.937-.376-1.435-.824-.13-1.455-.627-1.844-1.185-.63-.925-1.066-2.635-.525-3.936.045-.103.254-.305.285-.463.06-.308-.105-.72-.12-1.048-.06-1.692.284-3.15 1.425-3.66.463-1.84 2.113-2.453 3.673-3.367.58-.342 1.224-.562 1.89-.807 2.372-.877 6.027-.712 7.994.783.836.633 2.176 1.97 2.656 2.939 1.262 2.555 1.17 6.825.287 9.934-.12.421-.29 1.032-.533 1.533-.168.35-.689 1.05-.625 1.36.064.314 1.19 1.17 1.432 1.395.434.422 1.26.975 1.324 1.5.07.557-.248 1.336-.41 1.875-.217.721-.436 1.441-.654 2.131H2.87zm11.104-3.54c-.545-.3-1.361-.622-2.065-.757-.87-.164-.78 1.188-.75 1.994.03.643.36 1.316.51 1.744.076.197.09.41.256.449.3.068 1.29-.326 1.575-.479.6-.328 1.064-.844 1.574-1.189.016-.17.016-.34.03-.508a2.648 2.648 0 00-1.095-.277c.314-.15.75-.15 1.035-.332l.016-.193c-.496-.03-.69-.254-1.021-.436zm7.454 2.935a17.78 17.78 0 00.465-1.752c.06-.287.215-.918.178-1.176-.059-.459-.684-.799-1.004-1.086-.584-.525-.95-.975-1.56-1.469-.249.375-.78.615-.983.914 1.447-.689 1.71 2.625 1.141 3.69.09.329.391.45.514.735l-.086.166h1.29c.013 0 .03 0 .044.014zm-6.634-.012c-.05-.074-.1-.135-.15-.209l-.301.195h.45zm2.77 0c.008-.209.018-.404.03-.598-.53.029-.825-.48-1.196-.527-.324-.045-.6.361-1.02.195-.095.105-.183.227-.284.316.154.18.295.375.424.584h.815c.014-.164.135-.285.3-.285.165 0 .284.121.284.27h.66zm2.116 0c-.314-.479-.947-.898-1.68-.555l-.03.541h1.71zm-8.51 0l-.104-.344c-.225-.72-.36-1.26-.405-1.68-.914-.436-1.875-.87-2.654-1.426-.15-.105-1.109-1.35-1.23-1.305-1.739.676-3.359 1.86-4.814 2.984.256.557.48 1.141.69 1.74h8.505zm8.265-2.113c-.029-.512-.164-1.56-.48-1.74-.66-.39-1.846.78-2.34.943.045.15.135.271.15.48.285-.074.645-.029.898.092-.299.03-.629.03-.824.164-.074.195.016.48-.029.764.69.197 1.5.303 2.385.332.164-.227.225-.645.211-1.082zm-4.08-.36c-.044.375.046.51.12.943 1.26.391 1.034-1.74-.135-.959zM8.76 19.5c-.45.457 1.27 1.082 1.814 1.115 0-.29.165-.564.135-.77-.65-.118-1.502-.042-1.945-.347zm5.565.215c0 .043-.061.03-.068.064.58.451 1.014.545 1.802.51.354-.262.67-.563 1.043-.807-.855.074-1.931.607-2.774.23zm3.42-17.726c-1.606-.906-4.35-1.591-6.076-.731-1.38.692-3.27 1.84-3.899 3.292.6 1.402-.166 2.686-.226 4.109-.018.757.36 1.42.391 2.242-.2.338-.825.38-1.26.356-.146-.729-.4-1.549-1.155-1.63-1.064-.116-1.845.764-1.89 1.683-.06 1.08.833 2.864 2.085 2.745.488-.046.608-.54 1.139-.54.285.57-.445.75-.523 1.154-.016.105.06.511.104.705.233.944.744 2.16 1.245 2.88.635.9 1.884 1.051 3.229 1.141.24-.525 1.125-.48 1.706-.346-.691-.27-1.336-.945-1.875-1.529-.615-.676-1.23-1.41-1.261-2.28 1.155 1.604 2.1 3 4.2 3.704 1.59.525 3.45-.254 4.664-1.109.51-.359.811-.93 1.17-1.439 1.35-1.936 1.98-4.71 1.846-7.394-.06-1.111-.06-2.221-.436-2.955-.389-.781-1.695-1.471-2.475-.781-.15-.764.63-1.23 1.545-.96-.66-.854-1.336-1.858-2.266-2.384zM13.58 14.896c.615 1.544 2.724 1.363 4.505 1.323-.084.194-.256.435-.465.515-.57.232-2.145.408-2.937-.012-.506-.27-.824-.873-1.102-1.227-.137-.172-.795-.608-.012-.609zm.164-.87c.893.464 2.52.517 3.731.48.066.267.066.593.068.913-1.55.08-3.386-.304-3.794-1.395h-.005zm6.675-.586c-.473.9-1.145 1.897-2.539 1.928-.023-.284-.045-.735 0-.904 1.064-.103 1.727-.646 2.543-1.017zm-.649-.667c-1.02.66-2.154 1.375-3.824 1.21-.351-.31-.485-1-.14-1.458.181.313.06.885.57.97.944.165 2.038-.579 2.73-.84.42-.713-.046-.976-.42-1.433-.782-.93-1.83-2.1-1.802-3.51.314-.224.346.346.391.45.404.96 1.424 2.175 2.174 3 .18.21.48.39.51.524.092.39-.254.854-.209 1.11zm-13.439-.675c-.314-.184-.393-.99-.768-1.01-.535-.03-.438 1.05-.436 1.68-.37-.33-.435-1.365-.164-1.89-.308-.15-.445.164-.618.284.22-1.59 2.34-.734 1.99.96zM4.713 5.995c-.685.756-.54 2.174-.459 3.188 1.244-.785 2.898.06 2.883 1.394.595-.016.223-.744.115-1.215-.353-1.528.592-3.187.041-4.59-1.064.084-1.939.52-2.578 1.215zm9.12 1.113c.307.562.404 1.148.84 1.57.195.19.574.424.387.95-.045.121-.365.391-.551.45-.674.195-2.254.03-1.721-.81.563.015 1.314.36 1.732-.045-.314-.524-.885-1.53-.674-2.13zm6.198-.013h.068c.33.668.6 1.375 1.004 1.965-.27.628-2.053 1.19-2.023.057.39-.17 1.05-.035 1.395-.25-.193-.556-.48-1.006-.434-1.771zm-6.927-1.617c-1.422-.33-2.131.592-2.56 1.553-.384-.094-.231-.615-.135-.883.255-.701 1.28-1.633 2.119-1.506.359.057.848.386.576.834zM9.642 1.593c-1.56.44-3.56 1.574-4.2 2.974.495-.07.84-.321 1.33-.351.186-.016.428.074.641.015.424-.104.78-1.065 1.102-1.41.31-.345.685-.496.94-.81.167-.09.409-.074.42-.33-.073-.075-.15-.135-.232-.105v.017z"}, "gitlab": {"c": "#FC6D26", "d": "m23.6004 9.5927-.0337-.0862L20.3.9814a.851.851 0 0 0-.3362-.405.8748.8748 0 0 0-.9997.0539.8748.8748 0 0 0-.29.4399l-2.2055 6.748H7.5375l-2.2057-6.748a.8573.8573 0 0 0-.29-.4412.8748.8748 0 0 0-.9997-.0537.8585.8585 0 0 0-.3362.4049L.4332 9.5015l-.0325.0862a6.0657 6.0657 0 0 0 2.0119 7.0105l.0113.0087.03.0213 4.976 3.7264 2.462 1.8633 1.4995 1.1321a1.0085 1.0085 0 0 0 1.2197 0l1.4995-1.1321 2.4619-1.8633 5.006-3.7489.0125-.01a6.0682 6.0682 0 0 0 2.0094-7.003z"}, "argo": {"c": "#EF7B4D", "d": "M12.581 0c.436.037.871.1 1.299.186 1.679.383 3.121 1.213 4.382 2.365 1.161 1.06 1.917 2.372 2.335 3.881.089.321.216.56.586.624.205.035.238.245.239.43.003.646.002 1.294.002 1.94l-.002 1.21c-.001.356-.116.479-.466.474-.211-.003-.293.119-.344.291-.146.489-.33.966-.552 1.426-.818 1.682-2.084 2.938-3.688 3.87-.077.045-.155.088-.233.131-.252.137-.258.146-.155.415.114.299.358.529.664.625.269.096.553.134.827.21a.672.672 0 0 1 .236.094c-.066.082-.156.067-.231.082-.36.073-.713.184-1.086.17a1.275 1.275 0 0 1-.438-.064c-.114-.045-.152-.006-.176.109a5.354 5.354 0 0 0-.084.92c-.015.617-.071 1.23-.112 1.844-.042.598-.018.651.558.842.281.094.563.187.842.286.069.024.15.038.192.117-.04.057-.098.035-.146.035-.493.003-.985.005-1.478.001-.524-.005-.806-.282-.845-.803-.055-.762-.12-1.524-.182-2.286a.947.947 0 0 0-.026-.12c-.079.455-.065.879-.084 1.298-.023.528-.008 1.057-.007 1.584 0 .27.086.388.335.483.359.135.711.295 1.114.262.141-.012.276.062.402.129.032.017.073.033.069.073-.004.043-.049.047-.084.045-.657-.019-1.317.065-1.972-.028-.323-.046-.533-.236-.631-.552-.094-.303-.114-.617-.137-.93-.046-.626-.078-1.253-.116-1.88a.222.222 0 0 0-.061-.171.282.282 0 0 0-.031.193c-.002.956-.002 1.911-.001 2.866 0 .388.123.575.494.708.481.172.976.298 1.47.423.11.028.225.047.242.192h-1.852c-.051-.01-.103-.022-.155-.03-.701-.1-1.001-.372-1.143-1.042l-.067-.331-.226-1.103c-.069.12-.118.25-.144.386-.083.399-.151.802-.243 1.2-.113.493-.444.763-.932.857l-.33.063H8.558c.057-.171.216-.185.355-.221.476-.127.96-.223 1.417-.409a.603.603 0 0 0 .397-.521c.058-.435.002-.865-.013-1.296a1.528 1.528 0 0 0-.078-.315.405.405 0 0 0-.071.207c-.026.296-.049.591-.075.886-.038.432-.273.716-.679.81a1.702 1.702 0 0 1-.37.045c-.557.003-1.115-.001-1.673-.005-.048 0-.109.019-.148-.065.178-.103.377-.168.582-.187a5.67 5.67 0 0 0 .939-.193c.42-.114.522-.249.512-.687-.023-.931-.091-1.86-.069-2.791.004-.184.001-.368.001-.551a2.387 2.387 0 0 0-.05.385 40.299 40.299 0 0 1-.186 2.623c-.052.513-.296.748-.804.805-.446.051-.889.002-1.332-.02-.108-.006-.234.012-.339-.064.043-.066.106-.07.16-.087.362-.115.725-.224 1.086-.344.246-.081.35-.235.355-.492a2.241 2.241 0 0 0-.003-.232 45.315 45.315 0 0 1-.105-2.149 5.487 5.487 0 0 0-.035-.478c-.024-.188-.131-.287-.295-.258-.505.092-.99-.006-1.473-.139-.059-.016-.134-.007-.178-.088a.986.986 0 0 1 .285-.09c.255-.052.507-.121.753-.208.312-.112.564-.347.695-.651.089-.203.056-.317-.112-.398-1.418-.683-2.512-1.73-3.391-3.017a8.152 8.152 0 0 1-1.123-2.447c-.067-.246-.156-.3-.383-.26-.306.053-.401.006-.535-.273v-3.49c.144-.303.205-.341.534-.329.235.01.247-.004.309-.242.396-1.508 1.082-2.861 2.171-3.988C6.9 1.42 8.523.631 10.34.203c.456-.108.922-.15 1.387-.203h.854Zm7.974 8.948a7.34 7.34 0 0 0-.048-.938 8.353 8.353 0 0 0-.099-.65c-.598-2.964-2.344-5.02-5.051-6.268-1.553-.715-3.21-.835-4.878-.511-3.248.633-5.396 2.583-6.539 5.652-.436 1.173-.495 2.406-.37 3.65.087.935.339 1.846.745 2.694.585 1.213 1.444 2.207 2.477 3.058.343.286.719.528 1.121.719.235.111.247.105.245-.146.006-.16.003-.32-.009-.48-.125-1.02-.142-2.045-.169-3.069a.392.392 0 0 0-.184-.353c-.385-.268-.713-.592-.921-1.019-.474-.97-.372-2.361.813-3.215.136-.097.217-.19.198-.373a1.724 1.724 0 0 1 .031-.442c.177-1.187.748-2.138 1.722-2.84.68-.492 1.442-.772 2.286-.782.483-.007.953.11 1.414.244 1.609.467 2.846 2.07 2.845 3.697a.64.64 0 0 0 .268.565c.463.371.821.83.943 1.426.22 1.077-.083 1.982-.979 2.634-.266.194-.347.406-.333.698.002.047 0 .095-.002.142l-.062 1.439c-.025.586-.138 1.165-.117 1.754.008.223.006.226.201.128a7.46 7.46 0 0 0 2.393-1.903c1.32-1.577 2.074-3.372 2.059-5.511ZM9.117 12.102c1.489.021 2.443-1.578 1.716-2.879a1.937 1.937 0 0 0-1.699-.991c-1.094-.004-1.954.822-1.958 1.881-.005 1.148.813 1.985 1.941 1.989Zm5.794 0c1.101.002 1.935-.823 1.935-1.917 0-1.091-.846-1.949-1.92-1.947-1.064.003-1.94.866-1.943 1.915-.003 1.105.831 1.948 1.928 1.949Zm-1.472 1.937c-.208.128-.407.277-.63.384-.536.257-1.063.257-1.579-.048-.158-.094-.308-.201-.464-.298-.047-.028-.092-.103-.15-.062-.044.03-.01.1-.001.151.037.179.064.362.082.544.027.565.293.992.742 1.31a.984.984 0 0 0 .791.186c.565-.119 1.025-.614 1.124-1.218.043-.266.005-.544.109-.803a.133.133 0 0 0-.024-.146Zm-8.78-4.92c-.012-1.102.143-2.055.54-2.961.633-1.443 1.642-2.553 2.98-3.374a.378.378 0 0 1 .459.067c.06.06.036.118.01.178a1.09 1.09 0 0 1-.48.51c-1.079.639-1.829 1.571-2.357 2.688a6.325 6.325 0 0 0-.618 2.986c.055 1.309.439 2.516 1.213 3.588.088.104.148.23.173.365.01.08.059.168-.031.228a.312.312 0 0 1-.288.041.502.502 0 0 1-.234-.185c-.72-.979-1.193-2.056-1.331-3.273-.036-.326-.004-.653-.036-.858ZM8.94 2.34a.373.373 0 0 1 .378-.382c.211.001.409.226.416.473.004.138-.309.39-.476.386-.189-.005-.318-.2-.318-.477Zm-.465 7.48a.609.609 0 0 1 .586-.631c.38-.003.671.271.675.633.004.356-.27.622-.639.621-.38-.002-.621-.241-.622-.623Zm6.496.623c-.381-.002-.625-.255-.621-.646a.635.635 0 0 1 .596-.613.656.656 0 0 1 .669.643c.001.354-.275.618-.644.616Z"}, "amazonaws": {"c": "#FF9900", "d": "M6.763 10.036c0 .296.032.535.088.71.064.176.144.368.256.576.04.063.056.127.056.183 0 .08-.048.16-.152.24l-.503.335a.383.383 0 0 1-.208.072c-.08 0-.16-.04-.239-.112a2.47 2.47 0 0 1-.287-.375 6.18 6.18 0 0 1-.248-.471c-.622.734-1.405 1.101-2.347 1.101-.67 0-1.205-.191-1.596-.574-.391-.384-.59-.894-.59-1.533 0-.678.239-1.23.726-1.644.487-.415 1.133-.623 1.955-.623.272 0 .551.024.846.064.296.04.6.104.918.176v-.583c0-.607-.127-1.03-.375-1.277-.255-.248-.686-.367-1.3-.367-.28 0-.568.031-.863.103-.295.072-.583.16-.862.272a2.287 2.287 0 0 1-.28.104.488.488 0 0 1-.127.023c-.112 0-.168-.08-.168-.247v-.391c0-.128.016-.224.056-.28a.597.597 0 0 1 .224-.167c.279-.144.614-.264 1.005-.36a4.84 4.84 0 0 1 1.246-.151c.95 0 1.644.216 2.091.647.439.43.662 1.085.662 1.963v2.586zm-3.24 1.214c.263 0 .534-.048.822-.144.287-.096.543-.271.758-.51.128-.152.224-.32.272-.512.047-.191.08-.423.08-.694v-.335a6.66 6.66 0 0 0-.735-.136 6.02 6.02 0 0 0-.75-.048c-.535 0-.926.104-1.19.32-.263.215-.39.518-.39.917 0 .375.095.655.295.846.191.2.47.296.838.296zm6.41.862c-.144 0-.24-.024-.304-.08-.064-.048-.12-.16-.168-.311L7.586 5.55a1.398 1.398 0 0 1-.072-.32c0-.128.064-.2.191-.2h.783c.151 0 .255.025.31.08.065.048.113.16.16.312l1.342 5.284 1.245-5.284c.04-.16.088-.264.151-.312a.549.549 0 0 1 .32-.08h.638c.152 0 .256.025.32.08.063.048.12.16.151.312l1.261 5.348 1.381-5.348c.048-.16.104-.264.16-.312a.52.52 0 0 1 .311-.08h.743c.127 0 .2.065.2.2 0 .04-.009.08-.017.128a1.137 1.137 0 0 1-.056.2l-1.923 6.17c-.048.16-.104.263-.168.311a.51.51 0 0 1-.303.08h-.687c-.151 0-.255-.024-.32-.08-.063-.056-.119-.16-.15-.32l-1.238-5.148-1.23 5.14c-.04.16-.087.264-.15.32-.065.056-.177.08-.32.08zm10.256.215c-.415 0-.83-.048-1.229-.143-.399-.096-.71-.2-.918-.32-.128-.071-.215-.151-.247-.223a.563.563 0 0 1-.048-.224v-.407c0-.167.064-.247.183-.247.048 0 .096.008.144.024.048.016.12.048.2.08.271.12.566.215.878.279.319.064.63.096.95.096.502 0 .894-.088 1.165-.264a.86.86 0 0 0 .415-.758.777.777 0 0 0-.215-.559c-.144-.151-.416-.287-.807-.415l-1.157-.36c-.583-.183-1.014-.454-1.277-.813a1.902 1.902 0 0 1-.4-1.158c0-.335.073-.63.216-.886.144-.255.335-.479.575-.654.24-.184.51-.32.83-.415.32-.096.655-.136 1.006-.136.175 0 .359.008.535.032.183.024.35.056.518.088.16.04.312.08.455.127.144.048.256.096.336.144a.69.69 0 0 1 .24.2.43.43 0 0 1 .071.263v.375c0 .168-.064.256-.184.256a.83.83 0 0 1-.303-.096 3.652 3.652 0 0 0-1.532-.311c-.455 0-.815.071-1.062.223-.248.152-.375.383-.375.71 0 .224.08.416.24.567.159.152.454.304.877.44l1.134.358c.574.184.99.44 1.237.767.247.327.367.702.367 1.117 0 .343-.072.655-.207.926-.144.272-.336.511-.583.703-.248.2-.543.343-.886.447-.36.111-.734.167-1.142.167zM21.698 16.207c-2.626 1.94-6.442 2.969-9.722 2.969-4.598 0-8.74-1.7-11.87-4.526-.247-.223-.024-.527.272-.351 3.384 1.963 7.559 3.153 11.877 3.153 2.914 0 6.114-.607 9.06-1.852.439-.2.814.287.383.607zM22.792 14.961c-.336-.43-2.22-.207-3.074-.103-.255.032-.295-.192-.063-.36 1.5-1.053 3.967-.75 4.254-.399.287.36-.08 2.826-1.485 4.007-.215.184-.423.088-.327-.151.32-.79 1.03-2.57.695-2.994z"}, "postman": {"c": "#FF6C37", "d": "M13.527.099C6.955-.744.942 3.9.099 10.473c-.843 6.572 3.8 12.584 10.373 13.428 6.573.843 12.587-3.801 13.428-10.374C24.744 6.955 20.101.943 13.527.099zm2.471 7.485a.855.855 0 0 0-.593.25l-4.453 4.453-.307-.307-.643-.643c4.389-4.376 5.18-4.418 5.996-3.753zm-4.863 4.861l4.44-4.44a.62.62 0 1 1 .847.903l-4.699 4.125-.588-.588zm.33.694l-1.1.238a.06.06 0 0 1-.067-.032.06.06 0 0 1 .01-.073l.645-.645.512.512zm-2.803-.459l1.172-1.172.879.878-1.979.426a.074.074 0 0 1-.085-.039.072.072 0 0 1 .013-.093zm-3.646 6.058a.076.076 0 0 1-.069-.083.077.077 0 0 1 .022-.046h.002l.946-.946 1.222 1.222-2.123-.147zm2.425-1.256a.228.228 0 0 0-.117.256l.203.865a.125.125 0 0 1-.211.117h-.003l-.934-.934-.294-.295 3.762-3.758 1.82-.393.874.874c-1.255 1.102-2.971 2.201-5.1 3.268zm5.279-3.428h-.002l-.839-.839 4.699-4.125a.952.952 0 0 0 .119-.127c-.148 1.345-2.029 3.245-3.977 5.091zm3.657-6.46l-.003-.002a1.822 1.822 0 0 1 2.459-2.684l-1.61 1.613a.119.119 0 0 0 0 .169l1.247 1.247a1.817 1.817 0 0 1-2.093-.343zm2.578 0a1.714 1.714 0 0 1-.271.218h-.001l-1.207-1.207 1.533-1.533c.661.72.637 1.832-.054 2.522zM18.855 6.05a.143.143 0 0 0-.053.157.416.416 0 0 1-.053.45.14.14 0 0 0 .023.197.141.141 0 0 0 .084.03.14.14 0 0 0 .106-.05.691.691 0 0 0 .087-.751.138.138 0 0 0-.194-.033z"}};
+// icon(), brand(): chép logic ui/jig.js:94-104
+const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE[n] || ''}</svg>`;
+const brand = (n, size = 22) => { const b = BRAND[n];
+  if (n === 'jenkins') return `<span class="ico brand-disc" style="display:inline-grid;place-items:center;width:${size}px;height:${size}px;border-radius:50%;background:var(--brand-tile)"><svg width="${Math.round(size * 0.78)}" height="${Math.round(size * 0.78)}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${b.c}" d="${b.d}"/></svg></span>`;
+  return `<svg class="ico brand" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${b.c}" d="${b.d}"/></svg>`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = (s, r = document) => r.querySelector(s);
+
+// ── Đồng hồ: 1 Hz, dừng được để chụp ──
+let dung = false, dungLuc = 0;
+const now = () => (dung ? dungLuc : Date.now());
+
+// ── Rail: đúng thứ tự, nhãn, tip của shell.html:135-144 ──
+const RAIL = [
+  { man: 'cho', ten: 'Waiting', ico: 'hourglass', tip: 'Waiting', count: 'cho-n' },
+  { man: 'jenkins', ten: 'Jenkins', brand: 'jenkins', tip: 'Jenkins ⌘1' },
+  { man: 'git', ten: 'GitLab', brand: 'gitlab', tip: 'GitLab ⌘4' },
+  { man: 'argo', ten: 'Argo CD', brand: 'argo', tip: 'Argo CD ⌘6' },
+  { man: 'secret', ten: 'Secrets', brand: 'amazonaws', tip: 'Secrets ⌘2' },
+  { man: 'ssh', ten: 'SSH', ico: 'terminal', tip: 'SSH ⌘3', count: 'n-ssh' },
+  { man: 'api', ten: 'API', brand: 'postman', tip: 'API ⌘5' },
+];
+const TEN = Object.fromEntries(RAIL.map((r) => [r.man, r.ten]));
+const railHtml = (cur, so) => `<nav class="rail" aria-label="Tools"><button type="button" class="rail-ws" style="--ws:var(--ws-1)" aria-label="Workspace: Payments">P</button>`
+  + RAIL.map((r) => `<a class="rail-item muc${r.man === cur ? ' on dang' : ''}" href="#${r.man}" data-man="${r.man}" data-tip="${esc(r.tip)}" data-tip-goc="${esc(r.tip)}">${r.ico ? icon(r.ico) : brand(r.brand)}<span class="chu">${r.ten}</span>${r.count ? `<span class="count ${r.count}">${so[r.man] || ''}</span>` : ''}</a>`).join('')
+  + `<div class="rail-sep"></div><a class="rail-item" href="#find" data-tip="Find any action ⌘⇧P">${icon('search')}<span class="chu">Find</span></a><a class="rail-item muc muc-duoi" href="#setup" data-tip="Setup ⌘,">${icon('gear')}<span class="chu">Setup</span></a></nav>`;
+
+const topbarHtml = (cur) => `<header class="topbar"><div class="crumb"><span class="dot" style="background:var(--ws-1)"></span><b>Payments team</b><span class="faint">/</span>payments<span class="faint">/</span><b>${TEN[cur]}</b></div><div class="grow"></div>`
+  + `<div class="tb-phai"><button type="button" class="j-kn ok" aria-label="Connections: All connected">All connected</button><button type="button" class="j-nut j-nut--phu hd-nut">Activity <kbd class="j-phim">⌘⇧A</kbd></button></div></header>`;
+
+// ── Màn giả (chỉ để có bối cảnh) ──
+const MRS = [
+  ['!412', 'Fix refund rounding on partial captures', 'hanh.n'], ['!415', 'Add retry to settlement webhook', 'minh.t'],
+  ['!418', 'Bump payment-gateway to 3.8.2', 'lan.p'], ['!419', 'Remove legacy PSP adapter', 'quang.d'], ['!421', 'Rate-limit /refunds per merchant', 'thu.v']];
+const badge = (k) => ({ cho: '<span class="badge">Needs approval</span>', run: '<span class="badge run"><span class="spin"></span>Approving…</span>', hang: '<span class="badge">Queued</span>',
+  ok: `<span class="badge ok">Approved</span>` })[k];
+const viewGit = (st, nut) => `<div class="page-head"><span class="brand-badge">${brand('gitlab')}</span><div><h1>GitLab</h1><p>Merge requests waiting for your approval · payments</p></div></div>`
+  + `<div class="selbar"><b>${st.length} selected</b><span class="grow"></span>${nut}</div>`
+  + `<div class="card"><div class="list">` + MRS.slice(0, st.length).map((m, i) => `<div class="row mr"><input type="checkbox" class="check" checked aria-label="Select ${m[0]}"><div class="ttl"><b>${m[0]} ${esc(m[1])}</b><small>${m[2]} · payments-api → main</small></div><span class="tag">SIT</span>${badge(st[i])}</div>`).join('') + `</div></div>`;
+const nutSpin = (chu) => `<button type="button" class="btn sm" disabled><span class="spin"></span>${chu}</button>`;
+const viewMr = (tt) => `<div class="page-head"><span class="brand-badge">${brand('gitlab')}</span><div><h1>!418 Bump payment-gateway to 3.8.2</h1><p>lan.p · payments-api → main · 2 approvals</p></div>`
+  + `<div class="actions">${tt === 'run' ? nutSpin('Merging…') : `<button type="button" class="btn primary sm">${icon('merge')}Merge</button>`}</div></div>`
+  + `<div class="card card-pad"><div class="mr-head"><b>Status</b>${tt === 'run' ? '<span class="badge run"><span class="spin"></span>Merging…</span>' : tt === 'unk' ? '<span class="badge warn">Result unknown</span>' : ''}</div><p class="muted">Pipeline #88213 passed · no conflicts · squash on merge.</p></div>`;
+const APPS = [['payments-api', 'Synced'], ['payments-worker', 'Synced'], ['refunds-api', 'OutOfSync'], ['settlement-cron', 'OutOfSync'], ['merchant-portal', 'Synced']];
+const viewArgo = (kieu) => `<div class="page-head"><span class="brand-badge">${brand('argo')}</span><div><h1>Argo CD</h1><p>Applications · payments · SIT</p></div>`
+  + (kieu === 'sync' ? `<div class="actions">${nutSpin('Syncing 4 apps…')}</div>` : `<div class="actions"><button type="button" class="btn primary sm">${icon('refresh')}Sync</button></div>`) + `</div>`
+  + `<div class="card"><div class="list">` + APPS.map((a, i) => { let b = a[1] === 'Synced' ? '<span class="badge ok">Synced</span>' : '<span class="badge warn">OutOfSync</span>';
+    if (kieu === 'sync' && i < 4) b = '<span class="badge run"><span class="spin"></span>Syncing…</span>';
+    if (kieu === 'hong' && i === 2) b = `<span class="badge err">Sync failed</span>`;
+    return `<div class="row app-r"><input type="checkbox" class="check"${kieu === 'sync' && i < 4 ? ' checked' : ''} aria-label="Select ${a[0]}"><div class="ttl"><b>${a[0]}</b><small>payments/${a[0]} · rev 4f2c91a</small></div><span class="tag">SIT</span>${b}</div>`; }).join('') + `</div></div>`;
+const viewSsh = () => `<div class="ssh-wrap"><div class="term-tab"><span>app-sit-01</span><span>app-sit-02</span></div><pre class="term"><span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ ls -lh
+<span class="f">total 412M</span>
+-rw-r--r-- 1 deploy deploy 198M Dec  9 17:02 payments-api-3.8.1.tar.gz
+-rw-r--r-- 1 deploy deploy  41K Dec  9 17:02 payments-api-3.8.1.env
+<span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ <span class="f"># release.tar.gz is being uploaded from the Explorer…</span>
+<span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ █</pre></div>`;
+
+// ── Toast: cùng khuôn JIG.toast (ui/jig.js:216) ──
+const toast = (msg, type = 'info') => { let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.append(box); }
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span style="color:var(--${type === 'ok' ? 'ok' : type})">${icon({ ok: 'check', err: 'alert', warn: 'alert', info: 'info' }[type])}</span><span>${msg}</span>`; box.append(t); return t; };
+
+// ── Bộ vẽ chỉ báo: đúng logic shell sẽ làm (FR-261, FR-262, D-101) ──
+const tuoi = (t) => Math.floor((now() - t.t0) / 1000);
+const PANES = [];
+function veChiBao(p) {
+  const chay = p.tasks.filter((t) => now() - t.t0 >= 1000);
+  p.el.querySelectorAll('.rail-item[data-man]').forEach((a) => {
+    const ds = chay.filter((t) => t.man === a.dataset.man).sort((x, y) => x.t0 - y.t0), co = ds.length > 0;
+    a.classList.toggle('chay', co);
+    let v = a.querySelector(':scope>.tv-vong');
+    if (co && !v) { v = document.createElement('span'); v.className = 'tv-vong'; v.setAttribute('aria-hidden', 'true'); a.prepend(v); }
+    if (!co && v) v.remove();
+    if (co) { const t = ds[0]; a.dataset.tip = `${TEN[a.dataset.man]} — ${t.nhan} · ${tuoi(t)} s${ds.length > 1 ? ' +' + (ds.length - 1) : ''}`; a.setAttribute('aria-label', `${TEN[a.dataset.man]}, running: ${t.nhan}`); }
+    else { a.dataset.tip = a.dataset.tipGoc; a.removeAttribute('aria-label'); }
+  });
+  // Dải: chỉ tác vụ của màn đang xem, từ 8 s
+  const cua = p.tasks.filter((t) => t.man === p.cur && now() - t.t0 >= 8000).sort((x, y) => x.t0 - y.t0)[0];
+  let d = p.el.querySelector('.tv-dai');
+  if (!cua || !p.dai) { if (d) d.remove(); return; }
+  if (!d) {
+    d = document.createElement('div'); d.className = 'tv-dai' + (p.dai === 'noi' ? ' tv-noi' : ''); d.setAttribute('role', 'status');
+    d.innerHTML = `<span class="tv-vong" aria-hidden="true"></span><span class="tv-chu"></span>` + (cua.huyDuoc === false ? '' : `<button type="button" class="btn ghost sm">Cancel</button>`);
+    const b = d.querySelector('button'); if (b) b.onclick = () => huy(p, cua, b);
+    if (p.dai === 'noi') p.el.querySelector('.view').append(d); else p.el.querySelector('.tb-phai').prepend(d);
+  }
+  const s = tuoi(cua), warn = s > cua.han + 15;
+  d.classList.toggle('warn', warn);
+  d.querySelector('.tv-chu').textContent = warn ? `${cua.nhan} · No answer after ${s} s — Jig is still waiting`
+    : `${cua.nhan}${cua.lo ? ` · ${cua.lo.n} of ${cua.lo.tong}` : ''} · waiting for ${cua.nguon || 'an answer'} · ${s} s`;
+}
+function huy(p, t, b) {
+  if (b.disabled) return; b.disabled = true; b.textContent = 'Cancelling…';
+  setTimeout(() => { p.tasks = p.tasks.filter((x) => x !== t); veChiBao(p); t.khiHuy && t.khiHuy(p); }, 600);
+}
+
+// ── Tip rail cố định (M-K13): shell vẽ một .rail-tip cạnh mục đang rê hay focus; cập nhật mỗi nhịp vì giây đổi ──
+let tipEl = null, tipCua = null;
+function veTip() { if (!tipCua || !tipCua.isConnected) { if (tipEl) tipEl.hidden = true; return; }
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'rail-tip'; tipEl.setAttribute('role', 'tooltip'); document.body.append(tipEl); }
+  const r = tipCua.getBoundingClientRect(), phai = document.documentElement.classList.contains('rail-phai');
+  tipEl.hidden = false; tipEl.textContent = tipCua.dataset.tip; tipEl.style.top = (r.top + r.height / 2) + 'px';
+  if (phai) { tipEl.style.left = ''; tipEl.style.right = (innerWidth - r.left + 10) + 'px'; } else { tipEl.style.right = ''; tipEl.style.left = (r.right + 10) + 'px'; } }
+let tipGhim = null;
+document.addEventListener('mouseover', (e) => { const a = e.target.closest && e.target.closest('.rail [data-tip]'); tipCua = a || tipGhim; veTip(); });
+document.addEventListener('focusin', (e) => { const a = e.target.closest && e.target.closest('.rail [data-tip]'); if (a) { tipCua = a; veTip(); } });
+
+// ── Khung ──
+const S = (giay) => now() - giay * 1000;
+const FRAMES = [
+  { ten: '1 · Two screens running', ghi: 'Đang xem <b>Argo CD</b> (không có tác vụ nên không có dải). Rail: <b>GitLab</b> có vòng (tip «GitLab — Approving 3 MRs · 14 s»), <b>Jenkins</b> có vòng, tip đang hiện: tác vụ lâu nhất kèm «+1». Vòng ở góc trên trái, không đè số <b>3</b> của Waiting. Rê chuột lên GitLab để xem tip.',
+    panes: [{ cur: 'argo', so: { cho: '3', ssh: '2' }, dai: 'top', tip: 'jenkins', view: () => viewArgo(),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 14, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }, { man: 'jenkins', nhan: 'Reading the build plan', nguon: 'Jenkins', giay: 9, han: 60 }] }] },
+  { ten: '2 · 1–8 s', ghi: 'Đang xem <b>GitLab</b>, tác vụ bắt đầu từ 4 s: chỉ vòng ở rail và <code>.spin</code> trên nút của màn, <b>chưa có dải</b>. Để đồng hồ chạy: tới 8 s dải hiện ở topbar. (0–1 s: không có gì, kể cả vòng.)',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 4, han: 90 }] }] },
+  { ten: '3 · Strip at 12 s', ghi: 'Đang xem <b>GitLab</b> ở 12 s: dải <b>«Approving 3 MRs · waiting for GitLab · N s»</b> + <b>Cancel</b> đứng đầu mép phải topbar, trước Connections. Giây tăng 1 Hz. Jenkins vẫn chạy ở màn khác: chỉ rail báo.',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 12, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }] }] },
+  { ten: '4 · Warn', ghi: 'Đang xem <b>Argo CD</b>, <code>han</code> = 90 s, đã 106 s (quá han + 15): dải chuyển <b>warn</b> «Syncing 4 apps · No answer after N s — Jig is still waiting». Không tự huỷ; <b>Cancel vẫn còn</b>.',
+    panes: [{ cur: 'argo', so: { cho: '3' }, dai: 'top', view: () => viewArgo('sync'),
+      tasks: [{ man: 'argo', nhan: 'Syncing 4 apps', nguon: 'Argo CD', giay: 106, han: 90 }] }] },
+  { ten: '5 · Cancel a batch', ghi: 'Lô 5 MR, đã duyệt 2 (dải có «2 of 5»). Bấm <b>Cancel</b>: nút thành «Cancelling…» ~600 ms, dải và vòng rail mất, toast <b>info</b> (không phải lỗi đỏ) «Cancelled. 2 of 5 MRs were already approved.». MR 3–5 không đổi. Bấm «Replay frame» để xem lại.',
+    panes: [{ cur: 'git', so: { cho: '5' }, dai: 'top', view: () => viewGit(['ok', 'ok', 'run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 5 MRs', nguon: 'GitLab', giay: 19, han: 150, lo: { n: 2, tong: 5 },
+        khiHuy: (p) => { p.el.querySelector('.view').innerHTML = viewGit(['ok', 'ok', 'cho', 'cho', 'cho'], `<button type="button" class="btn primary sm">${icon('check')}Approve 3</button>`); toast('Cancelled. 2 of 5 MRs were already approved.', 'info'); } }] }] },
+  { ten: '6 · Cancel a sent write (Q-L2)', ghi: 'Một lệnh ghi đơn đã gửi đi (Merge một MR), chưa có trả lời. Q-L2 (Authority đồng ý 2026-12-10): vẫn cho Cancel, thôi chờ, <b>không tự thử lại</b>. Bấm <b>Cancel</b>: toast info «Cancelled. The merge request was sent; Jig did not get an answer. Check GitLab.», trạng thái MR «Result unknown».',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewMr('run'),
+      tasks: [{ man: 'git', nhan: 'Merging !418', nguon: 'GitLab', giay: 47, han: 120,
+        khiHuy: (p) => { p.el.querySelector('.view').innerHTML = viewMr('unk'); toast('Cancelled. The merge request was sent; Jig did not get an answer. Check GitLab.', 'info'); } }] }] },
+  { ten: '7 · Failed', ghi: 'So ba trạng thái: <b>đang chờ</b> (tím, khung 3), <b>chờ lâu</b> (vàng, khung 4), <b>hỏng</b> (đây). Lỗi thật vẫn là toast <b>err</b> của màn «Not finished after 90 s: argo sync»; tác vụ đã gỡ nên không còn dải, không còn vòng rail.',
+    panes: [{ cur: 'argo', so: { cho: '3' }, dai: 'top', view: () => viewArgo('hong'), tasks: [], toast: ['Not finished after 90 s: argo sync', 'err'] }] },
+  { ten: '8 · Reduced motion / Calm', calm: true, ghi: 'Bật <code>.st-calm</code> (cùng luật với <code>@media (prefers-reduced-motion:reduce)</code> có trong tệp; bật Reduce motion ở macOS cũng thấy). Vòng ở rail và dải thành <b>chấm tĩnh</b> (<code>animation:none</code>), <b>số giây vẫn đếm</b>. Spinner trên nút của màn (<code>.spin</code>) ngoài phạm vi M-K13.',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 12, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }] }] },
+  { ten: '9 · SSH: Q-V1 (a) | (b)', ghi: 'Màn SSH ẩn topbar (full-view), nên dải topbar không bao giờ hiện ở đây. <b>(a)</b> SSH chỉ báo trên rail (tip có nhãn và giây), không có Cancel ở khung. <b>(b)</b> dải nổi ở góc dưới trái màn SSH, có Cancel; toast vẫn ở góc dưới phải. Authority chọn một.',
+    panes: [
+      { nhan: '(a) Rail only', phu: ' · no Cancel from the shell', cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: null, tip: 'ssh', view: viewSsh,
+        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300 }] },
+      { nhan: '(b) Floating strip with Cancel', phu: ' · bottom-left of the SSH screen', cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: 'noi', view: viewSsh,
+        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300, khiHuy: () => toast('Cancelled.', 'info') }] }] },
+];
+
+let hien = 0;
+function moKhung(i) {
+  hien = i; const f = FRAMES[i];
+  document.querySelectorAll('#pt-khung .btn').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+  $('#pt-ghi').innerHTML = f.ghi;
+  document.querySelectorAll('.toasts').forEach((n) => n.remove());
+  if (f.calm) $('#o-calm').checked = true;
+  document.documentElement.classList.toggle('st-calm', $('#o-calm').checked);
+  tipGhim = null; tipCua = null;
+  const st = $('#stage'); st.className = 'stage' + (f.panes.length > 1 ? ' hai' : ''); st.innerHTML = ''; PANES.length = 0;
+  f.panes.forEach((c) => {
+    const el = document.createElement('div'); el.className = 'pane';
+    el.innerHTML = (c.nhan ? `<div class="pane-ten">${c.nhan}<span>${c.phu || ''}</span></div>` : '')
+      + `<div class="app">${railHtml(c.cur, c.so)}<div class="main">${c.full ? '' : topbarHtml(c.cur)}<main class="view${c.full ? ' full' : ''}">${c.view()}</main></div></div>`;
+    st.append(el);
+    const p = { el, cur: c.cur, dai: c.dai, tasks: c.tasks.map((t) => ({ ...t, t0: S(t.giay) })) };
+    PANES.push(p); veChiBao(p);
+    if (c.tip && !tipGhim) tipGhim = el.querySelector(`.rail-item[data-man=${c.tip}]`);
+    if (c.toast) toast(...c.toast);
+  });
+  tipCua = tipGhim; veTip();
+}
+$('#pt-khung').insertAdjacentHTML('beforeend', FRAMES.map((f, i) => `<button type="button" class="btn sm" data-i="${i}">${f.ten}</button>`).join(''));
+$('#pt-khung').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b) moKhung(+b.dataset.i); };
+$('#o-calm').onchange = (e) => document.documentElement.classList.toggle('st-calm', e.target.checked);
+$('#o-icon').onchange = (e) => document.documentElement.classList.toggle('rail-icon', e.target.checked);
+$('#o-dung').onchange = (e) => { if (e.target.checked) { dungLuc = Date.now(); dung = true; } else { const lech = Date.now() - dungLuc; dung = false; PANES.forEach((p) => p.tasks.forEach((t) => { t.t0 += lech; })); } };
+$('#o-lai').onclick = () => moKhung(hien);
+// Mở thẳng khung qua #k=<số> (để chụp ảnh): #k=5, #k=8&icon
+const q = new URLSearchParams(location.hash.slice(1));
+if (q.has('icon')) { $('#o-icon').checked = true; document.documentElement.classList.add('rail-icon'); }
+if (q.has('calm')) $('#o-calm').checked = true;
+moKhung(Math.max(0, Math.min(FRAMES.length - 1, (+q.get('k') || 1) - 1)));
+setInterval(() => { PANES.forEach(veChiBao); veTip(); }, 1000);
+</script>
+</body></html>
