@@ -3147,3 +3147,26 @@ title = "Tài liệu: CONTRIBUTING, Read-first, SECURITY, CHANGELOG và release.
 scope = ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "app/Read-first.txt", ".github/workflows/release.yml", "tests/bat_bien.py"]
 receipt_cmd = "python3 tests/bat_bien.py AC-405"
 falsifier = "tài liệu còn nói app không bao giờ gọi mạng tìm bản mới, thiếu bước tải appcast.xml và zip lên GitHub Release, hoặc CHANGELOG [Unreleased] không nhắc Check for Updates"
+
+[[unit]]
+id = "AC-461"
+type = "AC"
+fr = ["FR-219"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Form Workspace ở Setup: Save đồng bộ PROD của Project (POST /du-an/prod) với ô tick PROD kể cả khi không chạm ô; workspace 2.0.1 đã gán profile PROD mà Project chưa có PROD thì Save bật PROD cho Jenkins, Argo, API, Waiting"
+scope = ["man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-461 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "workspace có aws-env PROD=aeh-prod-saas mà du-an.json của Project chưa có PROD: Edit rồi Save không chạm gì mà không có POST /du-an/prod {bat:true}, hoặc JIG_ENVS của /jenkins vẫn thiếu PROD; ngược lại Project không có PROD, workspace không có profile PROD, Save mà có POST bật PROD"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-462"
+type = "AC"
+fr = ["FR-91"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Màn /ssh Midnight mở .md/.markdown ở Preview qua mọi lối của openFile() (cây, tạo/đổi tên, Go to file, mo-tep, mở lại workspace) như 1.22; mở kèm số dòng thì Code và nhảy dòng; tab đã mở giữ chế độ đã chọn; .html và tệp khác vẫn mở Code"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.test.cjs"
+falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"

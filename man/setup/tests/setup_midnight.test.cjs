@@ -778,6 +778,40 @@ test('AC-334 FR-219: Project không khai PROD mà workspace đã có profile PRO
   assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w2.PROD': '' } }]);
 });
 
+// ── AC-461: ô PROD đồng bộ p["envs"] khi Save, kể cả không chạm ô (workspace 2.0.1 đã gán profile PROD mà Project chưa có PROD) ──
+test('AC-461: profile PROD đã lưu mà Project chưa có PROD: Edit rồi Save không chạm gì vẫn gửi /du-an/prod bật và nạp lại các màn', async () => {
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
+  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'], aws_env: { w2: { PROD: 'aeh-prod-saas' } } });
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
+  assert.ok($(m, '[data-ws-prod]').checked, 'workspace có profile PROD: ô PROD tick');
+  const nap = []; w.jigNapLai = (ds) => nap.push(ds);
+  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
+  assert.ok(nap.length, 'PROD của Project đổi: nạp lại các màn để JIG_ENVS có PROD');
+  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }], 'ô tick mà Project chưa có PROD: phải bật PROD ở Project');
+  assert.deepEqual(posts(w, '/setup/luu'), [], 'không chạm profile: không ghi lại');
+});
+
+test('AC-461: Project không có PROD, workspace không có profile PROD: Save không chạm gì không gửi /du-an/prod', async () => {
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
+  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
+  assert.ok(!$(m, '[data-ws-prod]').checked);
+  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
+  assert.deepEqual(posts(w, '/du-an/prod'), []);
+});
+
+test('AC-461: Project đã có PROD: Save không chạm gì không gửi /du-an/prod', async () => {
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'] } : p));
+  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM } });
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
+  assert.ok($(m, '[data-ws-prod]').checked);
+  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
+  assert.deepEqual(posts(w, '/du-an/prod'), []);
+});
+
 // ── AC-456: vòng chờ đọc /setup/cho (cầu không đọc Keychain); hết chờ thì /setup/m đúng một lần, trang hiện trạng thái mới ──
 const fastTimers = async (f) => { const st = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => st(fn, Math.min(ms || 0, 1), ...a); try { return await f(); } finally { globalThis.setTimeout = st; } };
 const until = async (ok, n = 400) => { for (let i = 0; i < n && !ok(); i++) { await new Promise((r) => setImmediate(r)); await new Promise((r) => globalThis.setTimeout(r, 1)); } };
