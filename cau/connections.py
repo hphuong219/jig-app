@@ -13,7 +13,7 @@ import time
 import argo_token
 import cai_dat
 
-from cau import runner
+from cau import owner, runner
 
 CHECK_EVERY = 300  # FR-104: mỗi dịch vụ tối đa một lần mỗi 5 phút
 WARN_SSO = 24 * 3600  # token hay phiên SSO còn ≤ 24 giờ thì vàng
@@ -21,6 +21,8 @@ WARN_ARGO = 30  # phút: phiên Argo chỉ dài 24 giờ nên lấy ngưỡng 24
 state: dict[str, dict] = {}
 checked_at: dict[str, float] = {}
 lock = threading.Lock()
+busy: dict[str, dict] = {}  # AC-460: lượt kiểm đang chạy theo dịch vụ
+busy_lock = threading.Lock()
 
 
 def note(svc: str, ok: bool, reason: str = "") -> None:
@@ -110,25 +112,36 @@ def headline(rows: list[dict]) -> dict:
 def view(check: bool, now: bool = False) -> dict:
     """check: trang đang hiện nên được gọi kiểm dịch vụ đã quá 5 phút (không gọi khi app ẩn). now: người dùng bấm Check now."""
     s = cai_dat.status()
+    prod = prod_rows(s)
+    lone_prod = bool(s.get("jenkins_prod") and not prod)  # FR-122: vai không có phiên PROD (đọc PROD) vẫn thấy dòng Jenkins PROD khi máy có token PROD
+    if check:
+        check_due([svc for svc, has in (("jenkins", s["jenkins"]), ("gitlab", s["gitlab"]), ("jenkins_prod", lone_prod))
+                   if has and (now or time.time() - checked_at.get(svc, 0) >= CHECK_EVERY)])
     rows = []
     for svc, name, has in (("jenkins", "Jenkins", s["jenkins"]), ("gitlab", "GitLab", s["gitlab"])):
         if not has:
             rows.append({"ma": svc, "ten": name, "tt": "loi", "chu": "Not set up", "sua": "c-" + svc})
             continue
-        if check and (now or time.time() - checked_at.get(svc, 0) >= CHECK_EVERY):
-            setup_check(svc)
         st = state.get(svc)
         rows.append({"ma": svc, "ten": name, "sua": "c-" + svc, **(st if st else {"tt": "cho", "chu": "Not checked yet"})})
-    prod = prod_rows(s)
-    if s.get("jenkins_prod") and not prod:  # FR-122: vai không có phiên PROD (đọc PROD) vẫn thấy dòng Jenkins PROD khi máy có token PROD
-        if check and (now or time.time() - checked_at.get("jenkins_prod", 0) >= CHECK_EVERY):
-            setup_check("jenkins_prod")
+    if lone_prod:
         st = state.get("jenkins_prod")
         rows.append({"ma": "jenkins_prod", "ten": "Jenkins PROD", "sua": "c-jenkins", **(st if st else {"tt": "cho", "chu": "Not checked yet"})})
     rows.append({"ma": "aws", "ten": "AWS", "sua": "c-aws", **aws_row(s)})
     rows.append({"ma": "argo", "ten": "Argo", "sua": "c-argo", **argo_row()})
     rows += prod
     return {"tieu_de": headline(rows), "ds": rows}
+
+
+def check_due(items: list[str]) -> None:
+    """AC-460: kiểm các dịch vụ quá hạn SONG SONG (mỗi cái tới 30 s; tuần tự thì mất VPN kéo «Checking…» thành 60-90 s)."""
+    if len(items) <= 1:
+        for svc in items:
+            setup_check(svc)
+        return
+    runs = [owner.spawn(setup_check, svc) for svc in items]  # AC-201: luồng chỉ qua owner.spawn; token kiểm là của cả Mac, không đọc Project
+    for t in runs:
+        t.join()
 
 
 # FR-104: kiểm dịch vụ của Setup và phiên PROD; kết quả ghi vào trạng thái chung (note). Ở lõi vì Setup, Connections, phiên PROD cùng gọi (FR-215).
@@ -138,9 +151,23 @@ def setup_check(item: str) -> dict:
     FR-104: kết quả ghi vào trạng thái chung, để chỉ báo Connections và Setup nói cùng một điều."""
     if item not in ("gitlab", "jenkins", "jenkins_prod"):
         return {"loi": "Unknown check."}
-    k = _check(item)
-    note(item, not k.get("loi"), k.get("loi", ""))
-    return k
+    with busy_lock:  # AC-460: đang có lượt kiểm dịch vụ này thì chờ và dùng chung kết quả, không spawn lượt thứ hai
+        job = busy.get(item)
+        mine = job is None
+        if mine:
+            job = busy[item] = {"xong": threading.Event(), "kq": {"loi": "Check did not finish."}}
+    if not mine:
+        job["xong"].wait()
+        return dict(job["kq"])
+    try:
+        k = _check(item)
+        note(item, not k.get("loi"), k.get("loi", ""))
+        job["kq"] = k
+    finally:
+        with busy_lock:
+            busy.pop(item, None)
+        job["xong"].set()
+    return dict(k)
 
 
 def try_token(item: str, name: str, value: str) -> dict:

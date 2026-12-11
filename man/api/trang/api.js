@@ -23,6 +23,8 @@ const VAR = /\{\{\s*(\$?[A-Za-z0-9_.-]{1,130})\s*\}\}/g;
 const DYNAMIC = ['$guid', '$randomUUID', '$timestamp', '$isoTimestamp', '$randomInt'];
 const REASON = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 410: 'Gone', 415: 'Unsupported Media Type', 422: 'Unprocessable Entity', 429: 'Too Many Requests', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
 const FILE_MAX = 8 * 1024 * 1024;
+// AC-457: response lớn hơn mức này mặc định hiện Raw (đặt bằng textContent); chỉ tô màu khi người dùng bấm Pretty, và tô một lần cho mỗi response
+const PRETTY_MAX = 256 * 1024;
 // F1 #28: câu hướng dẫn dài của 1.22 dưới nút Send, rút gọn thành data-tip của nút Run flow to here (kiem-ke cột «Đặt ở đâu»)
 const FLOW_TIP = 'Run flow to here: runs the requests above this one in the same folder, in order, then this one';
 const KC_FIELDS = [['server', 'Server', 'https://keycloak.example.com', false], ['client', 'Client', 'client id', false], ['client_secret', 'Client secret', 'optional, or {{service.FIELD}}', true], ['user', 'User', '{{service.FIELD}}', false], ['pass', 'Password', '{{service.FIELD}}', true]];
@@ -499,7 +501,7 @@ async function send() {
   }
   const pass = (k.kiem_kq || []).every((x) => x.dat);
   if (id) setSt(id, k.ma_http < 300 && pass ? 'ok' : k.ma_http < 500 && pass ? 'warn' : 'err');
-  if (here) { S.last = { k, w: clone(w) }; drawRes(); }
+  if (here) { S.last = { k, w: clone(w), raw: String(k.than || '').length > PRETTY_MAX, html: null }; drawRes(); }
   loadVars();
 }
 
@@ -512,11 +514,15 @@ function drawRes(loading) {
   if (!S.last) { box.innerHTML = `<div class="ap-res-h"><b>Response</b></div><div class="empty ap-empty">${brand('postman', 36)}<b>Send the request to see the response</b><span><kbd>⌘</kbd> <kbd>↵</kbd> sends from anywhere in the request</span></div>`; return; }
   const k = S.last.k, code = k.ma_http, tier = code < 300 ? 'ok' : code < 500 ? 'warn' : 'err', size = k.co || 0;
   const text = k.nhi_phan ? `Binary response, ${size} bytes.` : k.than ? null : '(empty body)';
-  const view = S.rtab === 'headers' ? (k.dau || []).map(([a, b]) => `<span class="j-key">${esc(a)}</span>: ${esc(b)}`).join('\n') : text != null ? esc(text) : S.rtab === 'raw' ? esc(k.than) : pretty(k.than);
-  box.innerHTML = `<div class="ap-res-h"><b>Response</b><span class="badge ${tier} ap-code-b">${code}${REASON[code] ? ' ' + REASON[code] : ''}</span><span class="faint">${k.ms} ms</span><span class="faint">${size < 1024 ? size + ' B' : (size / 1024).toFixed(1) + ' KB'}${k.cat ? ' · cut at 2 MB' : ''}</span><span class="grow"></span><div class="seg ap-rseg"><button data-v="pretty" class="${S.rtab === 'pretty' ? 'on' : ''}">Pretty</button><button data-v="raw" class="${S.rtab === 'raw' ? 'on' : ''}">Raw</button><button data-v="headers" class="${S.rtab === 'headers' ? 'on' : ''}">Headers</button></div><button class="btn sm ghost icon" data-copy data-tip="Copy response" aria-label="Copy response">${icon('copy')}</button><button class="btn sm ghost" data-curl data-tip="Template: variables are not filled in">${icon('terminal')}cURL</button></div>
+  // AC-457: tab hiện thật (response lớn chưa bấm Pretty thì Raw); Raw đặt bằng textContent, không dựng chuỗi HTML; HTML đã tô giữ trong S.last
+  const tab = S.rtab === 'pretty' && S.last.raw ? 'raw' : S.rtab, rawText = tab === 'raw' && text == null;
+  if (tab === 'pretty' && text == null && S.last.html == null) S.last.html = pretty(k.than);
+  const view = tab === 'headers' ? (k.dau || []).map(([a, b]) => `<span class="j-key">${esc(a)}</span>: ${esc(b)}`).join('\n') : text != null ? esc(text) : rawText ? '' : S.last.html;
+  box.innerHTML = `<div class="ap-res-h"><b>Response</b><span class="badge ${tier} ap-code-b">${code}${REASON[code] ? ' ' + REASON[code] : ''}</span><span class="faint">${k.ms} ms</span><span class="faint">${size < 1024 ? size + ' B' : (size / 1024).toFixed(1) + ' KB'}${k.cat ? ' · cut at 2 MB' : ''}</span><span class="grow"></span><div class="seg ap-rseg"><button data-v="pretty" class="${tab === 'pretty' ? 'on' : ''}">Pretty</button><button data-v="raw" class="${tab === 'raw' ? 'on' : ''}">Raw</button><button data-v="headers" class="${tab === 'headers' ? 'on' : ''}">Headers</button></div><button class="btn sm ghost icon" data-copy data-tip="Copy response" aria-label="Copy response">${icon('copy')}</button><button class="btn sm ghost" data-curl data-tip="Template: variables are not filled in">${icon('terminal')}cURL</button></div>
       ${code === 401 ? `<div class="callout err ap-err">${icon('alert')}<span>${esc(E())} answered 401. If the request needs a sign-in token, run the flow: Jig runs the request that saves the token first.</span>${saved() ? '<button class="btn sm" data-fix>Run flow to here</button>' : ''}</div>` : ''}
       ${checksHtml(k.kiem_kq, k.da_lay)}<div class="ap-res-body"><pre class="ap-json">${view}</pre></div>`;
-  box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { S.rtab = b.dataset.v; drawRes(); });
+  if (rawText) box.querySelector('.ap-json').textContent = k.than;
+  box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { S.rtab = b.dataset.v; if (b.dataset.v === 'pretty') S.last.raw = false; drawRes(); });
   box.querySelector('[data-copy]').onclick = () => { const o = parsed(k.than); window.navigator?.clipboard?.writeText(o === undefined ? (text ?? k.than) : JSON.stringify(o, null, 2)).catch(() => {}); JIG.toast('Response copied'); };
   box.querySelector('[data-curl]').onclick = () => JIG.copy(curl(S.last.w), 'cURL copied');
   box.querySelector('[data-fix]')?.addEventListener('click', flowToHere);

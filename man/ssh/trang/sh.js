@@ -58,7 +58,11 @@ function render(host, c) {
     e.preventDefault(); drag.setPointerCapture?.(e.pointerId); grid.classList.add('resizing');
     const x0 = e.clientX, w0 = grid.querySelector('.sh-side').offsetWidth, dir = grid.classList.contains('flip') ? -1 : 1;
     drag.onpointermove = (m) => { const w = Math.max(L.W_MIN, Math.min(L.W_MAX, w0 + (m.clientX - x0) * dir)); grid.style.setProperty('--sh-w', w + 'px'); };
-    drag.onpointerup = () => { drag.onpointermove = null; grid.classList.remove('resizing'); JIG.store.set('sh-w', grid.querySelector('.sh-side').offsetWidth); };
+    // AC-458: lúc kéo terminal không refit (sh-term.js bỏ ResizeObserver khi .resizing); thả ra thì refit một lần, một {t:'r'} mỗi terminal
+    drag.onpointerup = drag.onpointercancel = () => {
+      drag.onpointermove = drag.onpointerup = drag.onpointercancel = null; grid.classList.remove('resizing'); JIG.store.set('sh-w', grid.querySelector('.sh-side').offsetWidth);
+      Object.values(XT).forEach((y) => y.refit());
+    };
   };
   drag.ondblclick = () => { grid.style.setProperty('--sh-w', L.W_DEF + 'px'); JIG.store.set('sh-w', L.W_DEF); };
   JIG.ssh.toggle = () => { const h = grid.classList.toggle('hide'); JIG.store.set('sh-hide', h); drawTabs(); };
@@ -88,22 +92,45 @@ function render(host, c) {
 }
 
 // ── Trạng thái Phiên: /ssh/trang-thai và luồng SSE /ssh/su-kien (FR-75); lỗi thì hỏi định kỳ ──
-let sse = null, pollT = 0;
+// AC-458: cầu đóng mỗi luồng sau STATUS_STREAM_LIFE (600 s) hay khi khởi động lại → nối lại sau SSE_WAIT × 2^(lỗi liền − 1), trần SSE_WAIT_MAX
+// (như 1.22 js/su-kien.js). Chừng nào luồng chưa có sự kiện thì hỏi mỗi POLL_MS; khung SSH ẩn (màn khác đang mở) thì không hỏi.
+const SSE_WAIT = 1000, SSE_WAIT_MAX = 30000, POLL_MS = 3000;
+let sse = null, pollT = 0, sseT = 0, sseFails = 0;
 async function start() {
   const [info, s] = await Promise.all([JIG.get('/ssh/them-host'), JIG.get('/ssh/trang-thai')]);
   if (info && !info.loi) INFO = info;
   if (s && !s.loi) onStatus(s);
   else { ST = { may: [], phien: {}, giu: [] }; drawHosts(); }
   loadWs();
-  try {
-    sse = new W.EventSource('/ssh/su-kien');
-    sse.addEventListener('trang-thai', (e) => { try { onStatus(JSON.parse(e.data)); } catch { /* ảnh hỏng: chờ ảnh sau */ } });
-    sse.onerror = () => { sse.close(); sse = null; poll(); };
-  } catch { poll(); }
+  if (sse) { sse.close(); sse = null; }
+  clearTimeout(sseT); sseFails = 0; listen();
+}
+function listen() {
+  sseT = 0;
+  if (sse || !el || !el.isConnected) return;
+  let es;
+  try { es = new W.EventSource('/ssh/su-kien'); } catch { poll(); return; }
+  sse = es;
+  es.addEventListener('trang-thai', (e) => {
+    if (sse !== es) return;
+    sseFails = 0; clearTimeout(pollT); pollT = 0; // luồng sống: thôi hỏi định kỳ
+    try { onStatus(JSON.parse(e.data)); } catch { /* ảnh hỏng: chờ ảnh sau */ }
+  });
+  es.onerror = () => {
+    if (sse !== es) return;
+    es.close(); sse = null; sseFails++;
+    if (!pollT) poll(); // đang chờ lượt hỏi thì không dời lượt đó
+    clearTimeout(sseT); sseT = setTimeout(listen, Math.min(SSE_WAIT_MAX, SSE_WAIT * 2 ** (sseFails - 1)));
+  };
 }
 function poll() {
   clearTimeout(pollT);
-  pollT = setTimeout(async () => { if (!el || !el.isConnected) return; const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); poll(); }, 3000);
+  pollT = setTimeout(async () => {
+    pollT = 0;
+    if (!el || !el.isConnected) return;
+    if (!frameHidden()) { const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); }
+    if (!sse || sseFails) poll(); // luồng mới đã có sự kiện thì handler trên đã dừng; chưa có thì hỏi tiếp
+  }, POLL_MS);
 }
 const statusNow = async () => { const s = await JIG.get('/ssh/trang-thai'); if (s && !s.loi) onStatus(s); };
 
@@ -656,6 +683,11 @@ async function setRoot(p, fromBack) {
   el.querySelector('.sh-tree')?.classList.add('sh-rooted');
 }
 
+// AC-458: một DateTimeFormat dựng sẵn, cùng chữ với Date.toLocaleString('en-GB') (dựng formatter mỗi hàng mỗi lần vẽ cây)
+const WHEN = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+// AC-458: dữ liệu một thư mục như lượt trước thì lượt 10 s không vẽ lại cây (không mất hover, không dựng lại innerHTML)
+const dirSig = (d) => (d ? JSON.stringify([d.mat || false, d.loi || '', d.cat || false, d.that || '', d.ds || []]) : '');
+
 function drawTree() {
   const x = X(), tree = el && el.querySelector('[data-tree]'); if (!x || !tree) return;
   const hadFocus = tree.contains(document.activeElement) && !document.activeElement.matches('input');
@@ -668,7 +700,7 @@ function drawTree() {
     if (r.input) { const e = x.edit; return `<div class="sh-inrow" ${pad}><span class="sh-car"></span>${e.kind === 'dir' || (e.kind === 'rename' && e.dir) ? icon('folder') : ic('file')}<input class="input mono sh-name" data-name value="${esc(e.value || '')}" aria-label="${e.kind === 'rename' ? 'New name' : e.kind === 'dir' ? 'Folder name' : 'File name'}" aria-invalid="${!!e.err}" spellcheck="false" autocomplete="off">${e.err ? `<p class="sh-inerr" role="alert">${esc(e.err)}</p>` : ''}</div>`; }
     const n = r.node, fresh = x.fresh.has(r.p) && t - x.fresh.get(r.p) < L.FRESH_MS, grew = x.grew.has(r.p) && t - x.grew.get(r.p) < L.GREW_MS;
     const sub = r.dir && x.dirs.get(r.p), kids = !r.dir ? null : typeof n.so === 'number' ? n.so : sub && !sub.mat && !sub.loi ? sub.ds.length : null; // số mục: cầu đếm cùng lượt ls (n.so), không thì thư mục đã đọc
-    const when = typeof n.luc === 'number' ? new Date(n.luc * 1000).toLocaleString('en-GB') : n.luc || '';
+    const when = typeof n.luc === 'number' ? WHEN.format(n.luc * 1000) : n.luc || '';
     const title = [n.ten, r.dir ? (kids == null ? '' : `${kids} item${kids === 1 ? '' : 's'}`) : sizeTxt(n.co), when].filter(Boolean).join(' · ');
     const lock = L.isLock(n.ten);
     return `<div class="sh-row ${r.dir ? 'dir' : ''} ${x.open.has(r.p) ? 'open' : ''} ${x.sel === r.p ? 'sel' : ''} ${fresh ? 'fresh' : ''} ${lock ? 'lock' : ''} ${n.ten.startsWith('.') ? 'dotf' : ''} ${isOpenFile(x, r.p) ? 'shown' : ''}" role="treeitem" ${r.dir ? `aria-expanded="${x.open.has(r.p)}"` : ''} aria-selected="${x.sel === r.p}" tabindex="${x.sel === r.p ? 0 : -1}" data-p="${esc(r.p)}" ${pad} title="${esc(title)}">
@@ -1303,6 +1335,7 @@ function tick() {
   const x = X(); if (!x) return;
   const t = now();
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });
+  el.querySelectorAll('.sh-row .sh-sz.grew').forEach((z) => { const p = z.closest('.sh-row').dataset.p; if (t - (x.grew.get(p) || 0) > L.GREW_MS) z.classList.remove('grew'); }); // AC-458: cây không còn vẽ lại mỗi 10 s
   if (frameHidden()) return; // màn khác đang mở trong shell: không đếm, không đọc lại (FR-208 «màn SSH đang mở»)
   if (!pausedOf(x) && x.root && !x.busy) { x.age++; if (x.age >= REFRESH) refresh(); }
   paintUpd();
@@ -1318,19 +1351,21 @@ async function refresh(manual) {
   btn?.classList.remove('spinning');
   if (r.loi) { if (manual) toast(esc(r.loi), 'err'); return; }
   const gone = [];
+  let same = true;
   for (const d of r.ds) {
     const old = before.get(d.duong), nd = d.mat ? { ds: [], mat: true } : d, diff = L.diffDir(old && !old.mat ? old.ds : null, nd.ds);
     diff.fresh.forEach((n) => x.fresh.set(join(d.duong, n), now()));
     diff.grew.forEach((n) => x.grew.set(join(d.duong, n), now()));
     diff.gone.forEach((n) => gone.push(join(d.duong, n)));
     d.next = nd;
+    if (same && dirSig(before.get(d.duong)) !== dirSig(nd)) same = false;
   }
   if (gone.length && X() === x) { gone.forEach((p) => el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone')); await JIG.sleep(L.GONE_MS); }
   for (const d of r.ds) x.dirs.set(d.duong, d.next);
   gone.forEach((p) => { if (x.sel === p) x.sel = ''; });
   checkOpenFiles(x);
   if (!el.isConnected || X() !== x || x.edit) return; // đang gõ tên: không vẽ lại, lượt sau sẽ cập nhật
-  drawTree();
+  if (!same || manual) drawTree();
   if (curTab()?.kind === 'file') drawEditorBanner();
   if (manual) toast('Explorer refreshed', 'ok');
 }

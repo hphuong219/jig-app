@@ -85,6 +85,13 @@ function savedFrom() {
 }
 function take(m) { if (!m || m.loi || !m.conn) return false; M = m; W = wsNow(); S.saved = savedFrom(); return true; }
 async function load() { const m = await JIG.get('/setup/m'); if (!take(m)) { loadErr = (m && m.loi) || 'Jig cannot be reached.'; return false; } loadErr = ''; return true; }
+// AC-456: vòng chờ chỉ đọc /setup/cho (dang, bao, loi của AWS, Argo, Argo PROD và v_cho; cầu không đọc Keychain) rồi vá vào M; hết chờ mới load() một lần
+async function peek() {
+  const c = await JIG.get('/setup/cho');
+  if (!M || !c || c.loi || !c.aws || !c.argo) return false;
+  Object.assign(M.conn.aws, c.aws); Object.assign(M.conn.argo.np, c.argo.np); Object.assign(M.conn.argo.prod, c.argo.prod); M.tools.v_cho = !!c.v_cho;
+  return true;
+}
 
 // Công cụ trên rail (FR-213): công tắc toàn cục, nguồn chính của rail (thay vai). Shell đọc qua top.jigRailAn và jig-m-rail-an (storage)
 function applyRail() {
@@ -659,7 +666,11 @@ function tick() {
   poll = setTimeout(async () => {
     if (!root || !root.isConnected) return;
     if (ver) verTry++;
-    if (await load()) { if (tab === 'connections' && wait) redrawConns(); else if (tab === 'tools' && WIRE._redrawTools && !toolBusy) WIRE._redrawTools(); badges(); }
+    if (await peek()) {
+      const c2 = M.conn, still = c2.argo.np.dang || c2.argo.prod.dang || c2.aws.dang || argoWait > Date.now() || (M.tools.v_cho && verTry < 3);
+      if (!still && !(await load())) { tick(); return; }
+      if (tab === 'connections' && wait) redrawConns(); else if (!still && tab === 'tools' && WIRE._redrawTools && !toolBusy) WIRE._redrawTools(); badges();
+    }
     tick();
   }, wait ? 1500 : 2500);
 }
@@ -682,9 +693,10 @@ async function awsSignIn() {
   if (t.dang) { await JIG.post('/cai-dat/aws/huy', {}); await refresh(); return; }
   const k = await JIG.post('/cai-dat/aws/dang-nhap', {});
   if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
+  await peek(); redrawConns();
+  const wait = async () => { for (let n = 0; n < 240 && M.conn.aws.dang; n++) { await new Promise((r) => setTimeout(r, 1500)); if (!root.isConnected) return false; await peek(); } return true; };
+  if (!(await wait())) return;
   await load(); redrawConns();
-  const wait = async () => { for (let n = 0; n < 240 && M.conn.aws.dang; n++) { await new Promise((r) => setTimeout(r, 1500)); if (!root.isConnected) return; await load(); } };
-  await wait(); redrawConns();
   if (M.conn.aws.ok) JIG.toast('AWS SSO: signed in'); else if (M.conn.aws.loi) JIG.toast(esc(M.conn.aws.loi), 'err');
 }
 // Profiles…: profile theo env của workspace, và đường 1.22 thêm profile từ danh sách account (List accounts, tick, Add profiles)

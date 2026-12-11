@@ -276,11 +276,12 @@ function render(host, { ws }) {
   }
   const poll = C.poll = JIG.poller(host, POLL_S, refreshJk, { source: 'Jenkins', paused: () => C.sending.size > 0 });
   // Đang ở màn khác (Waiting không hiện) mà cửa sổ còn hiện: vẫn đọc mỗi 60 giây cho số trên rail và Dock như 1.22 (FR-50), không vẽ, không toast.
-  // Cửa sổ ẩn thì không đọc (FR-177). Mở lại Waiting thì show() đọc ngay và vẽ lại.
+  // Cửa sổ ẩn thì không đọc (FR-177). Mở lại Waiting thì show() đọc ngay và vẽ lại. ?nen=1: cầu chỉ đọc nguồn đã hết hạn của workspace,
+  // không kéo Project ngoài workspace (AC-459); phần ngoài của lượt này là đệm cũ, show() đọc lại đầy đủ.
   const quiet = setInterval(async () => {
     if (!host.isConnected) { clearInterval(quiet); return; }
     if (W.document.hidden || host.getClientRects().length) return;
-    const k = await JIG.get('/cho/doc');
+    const k = await JIG.get('/cho/doc?nen=1');
     if (!host.isConnected || !k || !Array.isArray(k.build) || C.first) return;
     apply(k); take(ws); pickEnv(); C.counts();
   }, BG_S * 1000);

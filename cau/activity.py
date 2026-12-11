@@ -35,6 +35,7 @@ ACTIONS_FILE = Path(os.environ.get("CAU_THAO_TAC", str(LOG_FILE.with_name("jig-t
 STATUS_FIELDS = ("env", "repo", "doi_tuong", "ref", "gate", "ghi_chu")
 STATUS_KIND = ("approve", "reject", "approve-mr", "merge-mr", "trigger", "auto-approve", "tag", "argo-sync", "fetch", "push", "save", "add-missing", "delete-file", "ignore", "request", "prod-sign-in", "prod-sign-out", "argo-delete", "argo-log-download", "api-call")
 LOG_SHOWN = 500
+STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")  # AC-460: dòng có giờ của log_event
 OLD_LINES = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (DUYET|DUYET-MR|TRIGGER|AUTOAPPROVE|TAG|FETCH|UPLOAD|LUU|XOA) (.*)$")
 
 
@@ -89,36 +90,60 @@ def old_line(at: str, kind_of: str, part: list[str]) -> dict | None:
     return d
 
 
-def read_actions(filter_by: dict) -> list:
-    """Mới nhất trước. Dòng chữ cũ chỉ lấy phần trước dòng JSON đầu tiên, để không đếm hai lần một thao tác."""
+def all_actions() -> list:
+    """AC-460: đọc mỗi tệp MỘT lần, cũ nhất trước, chưa lọc. Dòng chữ cũ chỉ lấy phần trước dòng JSON đầu tiên, để không đếm hai lần một thao tác.
+    Nhật ký cầu ghi nối tiếp theo giờ nên đọc theo dòng và dừng ở dòng đầu tiên có giờ ≥ dòng JSON đầu: phần sau (lớn dần theo tuổi máy) không cần đọc."""
     new = []
     if ACTIONS_FILE.is_file():
-        for s in ACTIONS_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                d = json.loads(s)
-            except ValueError:
-                continue
-            if isinstance(d, dict) and d.get("thao_tac") in STATUS_KIND:
-                new.append({k: str(d.get(k) or "") for k in ("luc", "du_an", "thao_tac", "ket_qua", "nguoi", *STATUS_FIELDS)})
+        keys = ("luc", "du_an", "thao_tac", "ket_qua", "nguoi", *STATUS_FIELDS)
+        kinds = set(STATUS_KIND)
+        lines = [s for s in ACTIONS_FILE.read_text(encoding="utf-8", errors="replace").splitlines() if s.strip()]
+        try:  # một lần parse cả tệp; có dòng hỏng (ghi dở) thì parse từng dòng và bỏ dòng hỏng
+            rows = json.loads("[" + ",".join(lines) + "]")
+            if len(rows) != len(lines):  # có dòng không phải một giá trị JSON trọn: đi đường từng dòng như cũ
+                raise ValueError
+        except ValueError:
+            rows = []
+            for s in lines:
+                try:
+                    rows.append(json.loads(s))
+                except ValueError:
+                    continue
+        for d in rows:
+            if isinstance(d, dict) and d.get("thao_tac") in kinds:
+                get = d.get
+                new.append({k: v if type(v) is str else str(v or "") for k in keys for v in (get(k),)})
     head = new[0]["luc"] if new else "9999"
     old = []
     if LOG_FILE.is_file():
-        for s in LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
-            m = OLD_LINES.match(s)
-            if m and m.group(1) < head:
-                d = old_line(m.group(1), m.group(2), m.group(3).split(" "))
-                if d:
-                    old.append(d)
-    items = old + new
+        with LOG_FILE.open(encoding="utf-8", errors="replace") as f:
+            for s in f:
+                if s[:19] >= head and STAMP.match(s):
+                    break
+                m = OLD_LINES.match(s.rstrip("\r\n"))
+                if m and m.group(1) < head:
+                    d = old_line(m.group(1), m.group(2), m.group(3).split(" "))
+                    if d:
+                        old.append(d)
+    return old + new
+
+
+def pick(items: list, filter_by: dict) -> list:
+    """Lọc theo Project, env, repo, thao tác; mới nhất trước."""
     for k in ("du_an", "env", "repo", "thao_tac"):
         if filter_by.get(k):
             items = [d for d in items if d.get(k) == filter_by[k]]
     return items[::-1]
 
 
+def read_actions(filter_by: dict) -> list:
+    """Mới nhất trước, đã lọc."""
+    return pick(all_actions(), filter_by)
+
+
 def log_view(filter_by: dict) -> dict:
-    off = read_actions({})
-    items = read_actions(filter_by)
+    off = all_actions()
+    items = pick(off, filter_by)
     return {"dong": items[:LOG_SHOWN], "tong": len(items), "du_an": [{"ma": p["ma"], "ten": p["ten"]} for p in du_an.all_items()],
             "env": sorted({d["env"] for d in off if d["env"]}), "repo": sorted({d["repo"] for d in off if d["repo"]})}
 

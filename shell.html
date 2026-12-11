@@ -526,7 +526,9 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   };
   const nhipBuild = () => { clearTimeout(henBuild); if (theoBuild.size) henBuild = setTimeout(() => docBuild().finally(nhipBuild), 8000); };
   // Có workspace, hay còn việc phải theo, thì hỏi cầu: dấu running tự bật tắt, workspace đổi ở cửa sổ khác tự tới. Chưa có workspace nào thì không hỏi (SM-WC1)
-  const nhip = () => { clearTimeout(henChay); if (coWs() || theoViec.size) henChay = setTimeout(() => docXa().finally(nhip), chayDs().length || theoViec.size ? 5000 : 15000); };
+  // AC-460: app ẩn thì thôi hỏi (trừ khi còn việc phải báo Mac lúc xong: theoViec), hiện lại thì hỏi ngay một lần
+  const nhip = () => { clearTimeout(henChay); if (theoViec.size || (coWs() && !document.hidden)) henChay = setTimeout(() => docXa().finally(nhip), chayDs().length || theoViec.size ? 5000 : 15000); };
+  document.addEventListener('visibilitychange', () => { if (theoViec.size) return; if (document.hidden) clearTimeout(henChay); else if (coWs()) docXa().finally(nhip); });
   const docXa = () => doc('/workspace', (x) => x, true).catch(() => {});
   addEventListener('storage', (e) => { if (e.key === 'jig-ws-tin' && e.newValue) docXa(); });
   // ── Workspace của cửa sổ phụ không còn: che màn, không về All projects (trang ở All mà người dùng tưởng còn ở workspace cũ là ghi nhầm chỗ) ──

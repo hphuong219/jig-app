@@ -30,3 +30,5 @@ man/ssh/tests/ssh_d19.test.cjs
 man/ssh/tests/ssh_md_rong.test.cjs
 # FR-171 (AC-264) phần cầu: gõ env khi ghi trên Host PREPROD, PROD
 man/ssh/tests/ssh_xac_nhan.py
+# AC-458: SSE nối lại, không hỏi khi khung ẩn; kéo thanh chia không bão {t:'r'}; cây sắp xếp nhanh, không vẽ lại khi dữ liệu không đổi
+man/ssh/tests/ssh_tang_toc.test.cjs
