@@ -510,4 +510,28 @@
     bam(q('#env-chung [data-env="SIT"]'), 'env SIT');
     go(qi, ''); await cho(() => !hien(box()), 5); await cho(KB.san, 20);
   });
+
+  // ── FR-291 (AC-556): nút «Add this repo to Project…» trên dòng Other apps. «stock» → nút có trên sit-kho-stock-svc (goi_y stock-svc, vao_bang); bấm mở hộp
+  // JIG.addRepo của vo với ô tên stock-svc; Cancel → không đọc lại bảng hay tìm lại (0 request moi=1 từ trang), hộp đóng, không POST /du-an/*.
+  // Luồng Find + Add đủ dựa vào Find giả của vo (tests/e2e_ws_kho.py) nên không ở đây ──
+  KB.tim556 = buoc('AC-556', async () => {
+    const qi = q('[data-q]'), W = Wn(), goc = W.fetch, ds = [];
+    W.fetch = function (u, o) { ds.push([String((o && o.method) || 'GET'), String(u)]); return goc.apply(this, arguments); };
+    try {
+      go(qi, 'stock');
+      const r = await cho(() => q('[data-oth] [data-oth-app="sit-kho-stock-svc"]'), 30);
+      const b = r && q('[data-o=add]', r);
+      kiem('AC-556', 'gõ «stock»: dòng sit-kho-stock-svc có nút «Add this repo to Project…» đang bật', !!b && chu(b) === 'Add this repo to Project…' && !b.disabled, r ? chu(r).slice(0, 300) : 'không có dòng');
+      const n0 = ds.length;
+      bam(b, 'Add this repo to Project…');
+      const m = await cho(() => q('[data-ar-repo]'), 10);
+      kiem('AC-556', 'bấm: hộp JIG.addRepo mở, ô tên repo là stock-svc', !!m && m.value === 'stock-svc', m ? m.value : 'không mở hộp');
+      bam(q('[data-ar-huy]'), 'Cancel của hộp');
+      const dong = await cho(() => !q('[data-ar-repo]'), 10); await ngu(1500);
+      const sau = ds.slice(n0);
+      kiem('AC-556', 'Cancel: hộp đóng, trang không đọc lại bảng hay tìm lại (0 request moi=1), không POST /du-an/*',
+        !!dong && !sau.some(([, u]) => /moi=1/.test(u)) && !sau.some(([mm, u]) => mm !== 'GET' && /\/du-an\//.test(u)), sau);
+    } finally { W.fetch = goc; }
+    go(qi, ''); await cho(() => !hien(q('[data-oth]')), 5); await cho(KB.san, 20);
+  });
 })();

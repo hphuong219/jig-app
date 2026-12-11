@@ -3835,3 +3835,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-551 man/argo/tests/argo_tim.test.cjs
 falsifier = "Dòng Other apps có Sync, Restart, Hard refresh, Delete, ô chọn lô hay data-app; Why? của app tìm thấy có Sync…, Delete pod…, Delete Secret… hay Actions; gõ 2 ký tự mà gọi /argo/tim; kết quả chữ cũ đè chữ mới; Workspace nhiều Project gọi /argo/tim hơn một lần mỗi chữ; load()/Refresh khi q<3 gọi /argo/tim; đổi env còn khối env cũ; Compare mà hiện khối; ↑↓/Enter/x trúng dòng Other apps; Why?/log gửi header Project khác Project đã tìm"
 needs = ["machine"]
 after = ["AC-552"]
+
+[[unit]]
+id = "AC-556"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Nút «Add this repo to Project…» trên dòng Other apps: goi_y = đoạn cuối ảnh mà tên app kết thúc bằng nó (không sidecar, không đoán), vao_bang theo luật bảng; gọi JIG.addRepo (vo), ok thì load(true) một lần rồi tìm lại; app vẫn không vào bảng thì nói lý do; Argo không POST /du-an/*"
+scope = ["argo_token.py", "man/argo/cau/argo.py", "man/argo/trang/argo.js", "man/argo/trang/argo.css", "man/argo/tests/argo_tim.py", "man/argo/tests/argo_tim.test.cjs", "man/argo/tests/TESTS", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-556 man/argo/tests/argo_tim.py man/argo/tests/argo_tim.test.cjs"
+falsifier = "goi_y khác order-svc với app sit-pay-order-svc ảnh reg.x/cfm/order-svc:v1; sidecar istio/proxyv2 thành goi_y; app không ảnh khớp đuôi mà goi_y khác rỗng; app khác cùng đuôi mang tag Project mà vao_bang true; nút hiện khi goi_y rỗng; Argo gửi POST /du-an/*; ma gửi JIG.addRepo khác Project đã tìm; sau ok gọi /argo/bang hơn một lần mỗi Project hay không gọi lại /argo/tim; huy mà đọc lại bảng; sau ok app không vào bảng mà trang im lặng"
+after = ["AC-551", "AC-553", "AC-554", "AC-555"]
+needs = ["machine"]

@@ -291,6 +291,16 @@ def image_path(image: str) -> str:
     return "/".join(p for p in parts if p)
 
 
+def repo_hint(short: str, paths: list[str]) -> str:
+    """AC-556 (FR-291): tên repo gợi ý cho app ngoài bảng = đoạn cuối của đường ảnh ĐẦU TIÊN (theo thứ tự summary.images) mà tên app bỏ «<env>-»
+    kết thúc bằng nó. Không ảnh nào khớp thì rỗng: không lấy ảnh đầu bừa (sidecar istio/proxyv2 có thể đứng trước), không đoán từ tên app."""
+    for p in paths:
+        t = p.rsplit("/", 1)[-1]
+        if t and short.endswith(t):
+            return t
+    return ""
+
+
 def app_find(tag: str, envs: list[str], repos: list[str]) -> None:
     """AC-550 (FR-290) GET /argo/tim: danh sách gọn mọi app của cụm (envs: env của Project cùng cụm, env đầu chọn cụm) có tên mở đầu «<env>-».
     Một GET /api/v1/applications đọc đủ (không ?fields, như app_table); không resource-tree. Mỗi app: tên, namespace, project Argo, sync, health,
@@ -315,10 +325,15 @@ def app_find(tag: str, envs: list[str], repos: list[str]) -> None:
                     p = image_path(x)
                     if p and p not in anh:
                         anh.append(p)
+                e = max((x for x in envs if n.startswith(x.lower() + "-")), key=len)
+                goi_y = repo_hint(n[len(e) + 1:], anh)
+                # AC-556: luật bảng (rows_of) với repo = goi_y; chỉ app đuôi goi_y mới có thể khớp ^env-.*goi_y$ nên lọc trước cho nhanh
+                vao_bang = bool(goi_y) and n in {a for _, a in rows_of(A, {k: 1 for k in items if k.endswith(goi_y)}, e, tag, [goi_y])[0]}
                 out.append({"ten": n, "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""),
                             "du_an_argo": str((i.get("spec") or {}).get("project") or ""), "sync": str((st.get("sync") or {}).get("status") or ""),
                             "health": str((st.get("health") or {}).get("status") or ""), "ban": revision_of(st.get("sync") or {}),
-                            "chu": str((st.get("health") or {}).get("message") or "")[:TEXT_RAW], "anh": anh[:IMAGE_MAX], "cua_du_an": n in own})
+                            "chu": str((st.get("health") or {}).get("message") or "")[:TEXT_RAW], "anh": anh[:IMAGE_MAX], "cua_du_an": n in own,
+                            "goi_y": goi_y, "vao_bang": vao_bang})
         print(json.dumps({"apps": out[:FIND_MAX], "con_cum": len(out) > FIND_MAX}))
     except SystemExit as e:
         print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))

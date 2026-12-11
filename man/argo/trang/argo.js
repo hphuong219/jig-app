@@ -34,6 +34,13 @@ const OTH = {
   con: 'Only the first 50 apps are shown. Type more to narrow.', note: 'Read only. Sync and Restart stay on apps of this project.', sub: 'read only, outside this project',
 };
 const OTH_MIN = 3, OTH_MS = 300, OTH_Q = /^[a-z0-9._-]{3,64}$/;
+// FR-291 (AC-556): nút «Add this repo to Project…» trên dòng Other apps. Cầu đưa goi_y (đoạn cuối ảnh mà tên app kết thúc bằng nó) và vao_bang (luật
+// bảng FR-35 với repo = goi_y). Hộp là JIG.addRepo của vo (AC-553); Argo không POST /du-an/*, ok thì tự đọc lại bảng một lần rồi tìm lại.
+const ADD = {
+  label: 'Add this repo to Project…',
+  never: (r) => `Jig would still not list this app: its name does not end with ${r}, or another app has the project tag.`,
+  still: (r, p, a) => `<b>${esc(r)}</b> is in ${esc(p)} now, but Jig still does not list <b>${esc(a)}</b>: its name does not end with ${esc(r)}, or another app has the project tag.`,
+};
 const NOPOD = 'This app has no pods right now.';
 // FR-216 (AC-320, Q2-a 02/12): trần một lô chỉ khi env đúng chữ PROD; PREPROD dù dùng cụm PROD không trần, non-PROD không trần
 const LO_MAX = 5;
@@ -539,8 +546,26 @@ JIG.screen('argo', {
             <div>${x.sync === 'Synced' ? `<span class="badge ok">${icon('check')}Synced</span>` : `<span class="badge warn">${esc(x.sync || 'Unknown')}</span>`}</div>
             <div class="mono faint" title="Git revision Argo deployed">${esc(short(x.ban) || '—')}</div>
             <div class="mono faint ag-ell" title="${esc(x.khop === 'anh' ? x.anh_khop : '')}">${x.khop === 'anh' ? esc(x.anh_khop) : ''}</div>
-            <div class="ag-r"><button class="btn ghost sm" data-o="why">Why?</button><a class="btn ghost sm" data-o="argo" href="${esc(appUrl(T.k && T.k.url, x.ten))}" target="_blank" rel="noopener">${icon('external')}Open in Argo</a></div>
+            <div class="ag-r">${addBtn(x)}<button class="btn ghost sm" data-o="why">Why?</button><a class="btn ghost sm" data-o="argo" href="${esc(appUrl(T.k && T.k.url, x.ten))}" target="_blank" rel="noopener">${icon('external')}Open in Argo</a></div>
           </div>`;
+    }
+    // AC-556: không goi_y, hay shell chưa có hộp của vo → không nút. vao_bang false hay lô đang chạy → nút tắt, lời ở span bọc (nút tắt không nhận hover)
+    function addBtn(x) {
+      if (!x.goi_y || typeof JIG.addRepo !== 'function') return '';
+      const off = !x.vao_bang ? ADD.never(x.goi_y) : LO.dang ? `Wait for ${LO_BUSY}.` : '';
+      return `<span${off ? ` data-tip="${esc(off)}"` : ''}><button class="btn ghost sm" data-o="add"${off ? ' disabled aria-disabled="true"' : ''}>${esc(ADD.label)}</button></span>`;
+    }
+    // AC-556: hộp của vo (không reject). ok: cầu đã bỏ đệm bảng và tìm của Project; đọc lại bảng MỘT lần (mọi Project của cửa sổ) rồi tìm lại.
+    // App vẫn không vào bảng thì nói lý do. huy, loi: hộp đã tự nói, không làm gì
+    async function addRepo(x) {
+      if (LO.dang || !x.goi_y || !x.vao_bang || typeof JIG.addRepo !== 'function') return;
+      const tails = [...new Set((x.anh || []).map((p) => String(p).split('/').pop()).filter(Boolean))].filter((t) => t !== x.goi_y).slice(0, 5);
+      const r = await JIG.addRepo({ repo: x.goi_y, ung_vien: tails, ma: T.ma, app: x.ten, env: T.E, anh: x.anh || [] });
+      if (!r || !r.ok || !el.isConnected) return;
+      await load(true);
+      if (!el.isConnected) return;
+      findOther(true);
+      if (!D.rows.some((a) => a.ten === x.ten)) JIG.toast(ADD.still(r.repo || x.goi_y, projName(r.ma || T.ma) || r.ma || T.ma, x.ten), 'warn');
     }
     function drawOther() {
       const box = $('[data-oth]');
@@ -563,6 +588,7 @@ JIG.screen('argo', {
       const r = b.closest('[data-oth-app]'), x = r && ((T.k && T.k.apps) || []).find((y) => y && y.ten === r.dataset.othApp);
       if (!x) return;
       if (b.dataset.o === 'why') why(otherApp(x));
+      if (b.dataset.o === 'add') addRepo(x);
       if (b.dataset.o === 'argo') { e.preventDefault(); openArgo(otherApp(x)); }
     });
 
@@ -967,6 +993,7 @@ JIG.screen('argo', {
     async function batch(kind, xs, out = []) {
       if (LO.dang || stopWrite()) return null; // AC-379: Argo PROD chưa sẵn sàng thì không mở kế hoạch nào
       LO.dang = true; // trước POST /mo đầu: đổi env bị chặn ngay cả lúc mở kế hoạch
+      drawOther(); // AC-556: nút Add tắt suốt lô
       let ok = false;
       try {
         const E = JIG.env, part = D.parts.find((x) => x.k && !x.k.loi), prod = !!part && part.k.cum === 'prod';
@@ -995,7 +1022,7 @@ JIG.screen('argo', {
         const luc = Date.now(); vao.forEach((x) => { x.k._luc = x.k._luc || luc; }); // AC-325: tuổi kế hoạch tính từ lúc cầu trả (trước khi người dùng gõ env)
         LO.ds = vao; ok = true;
         return runBatch(kind, vao, E, go);
-      } finally { if (!ok) LO.dang = false; }
+      } finally { if (!ok) { LO.dang = false; drawOther(); } }
     }
     // Chạy lô đã duyệt. Restart/Reload (AC-324): TUẦN TỰ, app sau chỉ bắt đầu khi app trước Ready; một app hỏng (lỗi, quá hạn chờ Ready, token Argo hết phiên)
     // thì dừng lô, app còn lại Not started. Sync (AC-326): SONG SONG tối đa 3 app (pool), một app lỗi không dừng app khác; trừ token Argo hết phiên
@@ -1038,7 +1065,7 @@ JIG.screen('argo', {
         if (kq.some((r) => r.kq === 'phien')) endedToast();
         batchDone(kind, kq, E);
         return { kind, E, kq };
-      } finally { LO.dang = false; plans.forEach((x) => ve(x.key)); }
+      } finally { LO.dang = false; plans.forEach((x) => ve(x.key)); drawOther(); }
     }
     // Một app của lô Sync (AC-326): kế hoạch gần hết hạn thì mở lại (AC-325), gửi mã với xac_nhan E trong Project của app; cầu báo hết hạn thì mở lại
     // MỘT lần rồi gửi mã mới (mã cũ không gửi lần hai); gửi được thì theo operation như Sync một app. Trả {kq: ok | loi | bo | phien, note}, không toast.

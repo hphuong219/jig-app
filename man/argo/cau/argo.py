@@ -613,6 +613,12 @@ def _seen(rows: list, env: str, at=None) -> None:
         runner.memory[key] = (now + OUT_TTL, old)  # dict mới mỗi lần ghi: người đọc không thấy dict đang sửa
 
 
+def _hint(v) -> str:
+    """AC-556 (FR-291): goi_y của lệnh con chỉ qua khi là tên repo hợp lệ (du_an.REPO_NAME, không «..»); khác thì rỗng (trang không hiện nút Add)."""
+    t = clean(v, 101)  # REPO_NAME ≤ 100: cắt ở 101 để tên quá dài bị từ chối, không bị cắt thành một tên khác
+    return t if du_an.REPO_NAME.fullmatch(t) and ".." not in t else ""
+
+
 def tim(env: str, q: str, new: bool = False) -> dict:
     """GET /argo/tim?env=&q=: app có tên mở đầu «<env>-» khớp q (tên bỏ tiền tố env, hay đoạn cuối một đường ảnh), bỏ app đã có trong bảng của Project.
     q chữ thường 3..64 ký tự [a-z0-9._-], sai thì không gọi Argo (ngan). Xếp: khớp đầu tên, khớp tên, khớp ảnh, rồi theo tên; trần TIM_MAX (con)."""
@@ -634,7 +640,8 @@ def tim(env: str, q: str, new: bool = False) -> dict:
         if k.get("loi"):
             return refusal(str(k["loi"]))
         apps = [{**{f: clean(a.get(f), 253) for f in ("ten", "ns", "du_an_argo", "sync", "health", "ban")}, "chu": clean(a.get("chu"), 300),
-                 "anh": [clean(x, 253) for x in (a.get("anh") or [])[:5]], "cua_du_an": bool(a.get("cua_du_an"))}
+                 "anh": [clean(x, 253) for x in (a.get("anh") or [])[:5]], "cua_du_an": bool(a.get("cua_du_an")),
+                 "goi_y": _hint(a.get("goi_y")), "vao_bang": bool(a.get("vao_bang"))}
                 for a in k.get("apps") or [] if isinstance(a, dict)]
         return {"apps": apps, "con_cum": bool(k.get("con_cum")), "envs": same, "luc": time.strftime("%H:%M")}
     lock = "argo-tim:" + st["cum"]

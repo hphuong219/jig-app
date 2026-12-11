@@ -7,6 +7,8 @@ man/argo/cau/argo.py và argo_token.py (tiến trình con app-tim) chạy thật
 
 - AC-552: cổng đọc argo-ngoai: chỉ dòng vừa trả, 10 phút, trần 200, theo Project; vi-sao, log, log/c, log/song, log/tai, hoi đọc được; Why? không can-i;
   sync/mo, sync, lam-moi, xoa/mo, xoa, ban, links từ chối, 0 ghi tới Argo.
+- AC-556: mỗi app tìm thấy mang goi_y (đoạn cuối ảnh ĐẦU TIÊN mà tên app bỏ «<env>-» kết thúc bằng nó; không sidecar, không đoán) và vao_bang
+  (luật bảng FR-35 với repo = goi_y: app khác cùng đuôi mang tag Project thì false); cầu chỉ cho goi_y khớp du_an.REPO_NAME.
 - AC-550: tìm app của cụm theo tên (bỏ tiền tố env) và đoạn cuối ảnh; q là tag, host registry, nhóm ảnh, tên env thì không ra; app env khác không ra;
   q sai khuôn không gọi Argo; trần 50 + con; đệm 20 s theo Project và cụm (nhiều chữ một GET); app đã trong bảng Project không ra; ≤ 5 ảnh rút gọn;
   PROD Not set không gọi; token PROD chỉ tới cụm PROD; 401 không đệm; không Activity; route trong SCOPE project_get, ngoài kế hoạch và gõ env.
@@ -47,6 +49,8 @@ NP = {a["metadata"]["name"]: a for a in [
     app("sit-kho-ledger-x", ["registry.example.io/cfm/kho/stockcore:v1"]),
     app("uat-kho-stock-svc", ["registry.example.io/cfm/kho/stock-svc:v1.2"], ns="uat"),
     app("sit-kho-multi", [f"localhost:5000/cfm/kho/multi-{i}:v{i}@sha256:{'c' * 64}" for i in range(7)]),
+    app("sit-pay-order-svc", ["docker.io/istio/proxyv2:1.20", "reg.x/cfm/order-svc:v1"]),  # AC-556: sidecar đứng TRƯỚC ảnh của app
+    app("sit-pay-mystery", ["reg.x/cfm/other-thing:v1", "docker.io/istio/proxyv2:1.20"]),  # AC-556: không ảnh nào khớp đuôi tên
     *[app(f"sit-zz-many-{i:02d}", [f"reg/many-{i:02d}:v1"]) for i in range(60)],
 ]}
 PR = {"prod-kho-stock-svc": app("prod-kho-stock-svc", ["registry.example.io/cfm/kho/stock-svc:v1.1"], ns="prod")}
@@ -251,6 +255,26 @@ try:
           raw.get("apps") and all(a["ten"].startswith("sit-") for a in raw["apps"]) and max(len(a["anh"]) for a in raw["apps"]) == 5
           and [a["ten"] for a in raw["apps"] if a["cua_du_an"]] == ["sit-cfm-bff-portal"] and raw.get("con_cum") is False and J_NP not in json.dumps(raw),
           {k_: v for k_, v in raw.items() if k_ != "apps"} | {"n": len(raw.get("apps") or [])})
+
+    # ── AC-556: goi_y, vao_bang (nút «Add this repo to Project…») ──
+    fresh()
+    by = lambda q, ten: next((a for a in argo.tim("SIT", q).get("apps") or [] if a["ten"] == ten), {})  # noqa: E731
+    o = by("order", "sit-pay-order-svc")
+    check("AC-556", "sit-pay-order-svc ảnh reg.x/cfm/order-svc:v1 (sidecar istio/proxyv2 đứng trước): goi_y order-svc, vao_bang true",
+          o.get("goi_y") == "order-svc" and o.get("vao_bang") is True, o)
+    hint = {a["ten"]: a.get("goi_y") for a in raw0["apps"]} if (raw0 := argo.child("app-tim", du_an.tag(), "sit", *argo.config.SERVICES, env="SIT")).get("apps") else {}
+    check("AC-556", "sidecar istio/proxyv2 không bao giờ là goi_y (lệnh con, mọi app)", hint and "proxyv2" not in hint.values() and hint.get("sit-kho-stock-svc") == "stock-svc", hint)
+    m = by("mystery", "sit-pay-mystery")
+    check("AC-556", "app không ảnh nào khớp đuôi tên (sit-pay-mystery, ảnh other-thing + proxyv2): goi_y rỗng, vao_bang false (không lấy ảnh đầu, không đoán từ tên)",
+          m and m.get("goi_y") == "" and m.get("vao_bang") is False, m)
+    c = by("conversation", "sit-other-conversation")
+    check("AC-556", "hai app cùng đuôi conversation, app khác (sit-classforme-conversation) mang tag Project: goi_y conversation, vao_bang false",
+          c.get("goi_y") == "conversation" and c.get("vao_bang") is False, c)
+    s_ = by("stock", "sit-kho-stock-svc")
+    check("AC-556", "app ngoài bảng thường (sit-kho-stock-svc): goi_y stock-svc, vao_bang true", s_.get("goi_y") == "stock-svc" and s_.get("vao_bang") is True, s_)
+    check("AC-556", "cầu: goi_y không khớp du_an.REPO_NAME (có «..», khoảng trắng, «/», quá 100 ký tự, rỗng) thành rỗng; tên hợp lệ giữ",
+          [argo._hint(v) for v in ("a..b", "a b", "x/y", "-x", "a" * 101, "", None)] == [""] * 7 and argo._hint("order-svc") == "order-svc",
+          [argo._hint(v) for v in ("a..b", "a b", "x/y", "-x", "a" * 101, "", None)])
 
     # ── 12: 401 không đệm ──
     fresh()
