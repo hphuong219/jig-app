@@ -68,6 +68,7 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
   async fetch(u, o = {}) {
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
+    if (u.startsWith('/sm/luu')) S.luu = JSON.parse(o.body); // AC-416: thân POST /sm/luu (Fill › Save to file)
     const cham = S.cham && S.cham(u); if (cham) await cham; // AC-392: giữ một lượt đọc lại để lượt sau về trước
     const d = reply(u, o.method || 'GET');
     return { json: async () => JSON.parse(JSON.stringify(d)) };
@@ -659,3 +660,49 @@ test('AC-382: Push PROD — het_phien thì nút Push tắt kèm callout lý do; 
   b = doc.querySelector('[data-push]');
   assert.ok(b && !tat(b), 'Push PROD bật');
 });
+
+// ══ AC-416 (FR-244, D-80): PROD hiện nhờ tệp PROD đã lưu, chưa có profile PROD ở Setup (C-PROD-1 aws thieu chua_dat). Ghi AWS PROD tắt kèm lý do
+// (callout #pg-aws, nút mở Setup), không còn «Go to Secrets»; Fill PROD «Save to file» vẫn dùng được (sửa tệp trên Mac không cần AWS).
+const AWS_THIEU = { nguon: 'aws', trang_thai: 'thieu', ma: 'chua_dat', ly_do: 'No AWS profile is set for PROD. Choose one in Setup › Workspaces.', danh_tinh: null, sua: 'setup:prod:aws', luc: 1 };
+
+test('AC-416: chỉ có tệp PROD, không profile — thẻ Push PROD là lý do C-PROD-1 + mở Setup (không «Go to Secrets»); Fetch PROD tắt', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.day = null; window.localStorage.m.clear(); });
+  S.day = { khoa: { profile: '', env: 'PROD' }, prod: AWS_THIEU }; // midnight.push_plan: không profile nào mang PROD
+  await nen382(AWS_THIEU);
+  S.profile = [{ id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT'], status: 'ok', left: null, shared: false }];
+  assert.ok(fetchBtns('PROD').every(tat), 'Fetch PROD tắt');
+  assert.ok(/No AWS profile is set for PROD/.test((doc.querySelector('#pg-aws') || {}).textContent || ''), 'lý do Fetch PROD trong DOM');
+  JIG.secret.go('push'); await ngat(60);
+  const b = doc.querySelectorAll('[data-env]').find((x) => x.dataset.env === 'PROD');
+  assert.ok(b, 'tab Push có PROD'); bam(b); await ngat(60);
+  const gate = doc.querySelector('.sm-gate-prod');
+  assert.ok(gate, 'thẻ khoá Push PROD');
+  assert.ok(!/Go to Secrets|Sign in to/.test(gate.textContent), 'không còn «Go to Secrets», không «Sign in to <profile>»: ' + gate.textContent);
+  assert.ok(!gate.querySelector('[data-go]'), 'không có nút sang tab Secrets');
+  const note = gate.querySelector('#pg-aws');
+  assert.ok(note && /No AWS profile is set for PROD/.test(note.textContent), 'lý do C-PROD-1 trong DOM');
+  assert.ok(note.querySelector('[data-pg-fix="setup:prod:aws"]'), 'nút mở Setup › AWS PROD');
+  assert.ok(!doc.querySelector('[data-push]'), 'không có nút Push PROD');
+});
+
+test('AC-416: chỉ có tệp PROD, không profile — Fill PROD «Save to file» bật, gõ PROD rồi POST /sm/luu env prod', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.tr = null; S.luu = null; window.localStorage.m.clear(); });
+  await nen392({ envs: ['SIT', 'PT', 'UAT', 'PROD'], prod: AWS_THIEU, tr: (e) => FL(e) });
+  await moFill('PROD');
+  assert.strictEqual(q('.seg [aria-selected=true]').dataset.env, 'PROD');
+  await loc('het');
+  goO(fIn('PORT'), '81'); await ngat();
+  const sv = q('[data-fsave]');
+  assert.ok(sv && !sv.disabled, 'Save to file bật dù AWS PROD chưa cấu hình');
+  bam(sv); await ngat(60);
+  const m = hop();
+  assert.ok(m, 'hộp xác nhận mở');
+  const g = m.querySelector('[data-gate]');
+  assert.ok(g, 'PROD phải gõ tên env');
+  goO(g, 'PROD'); await ngat();
+  bam([...m.querySelectorAll('.modal-foot .btn')].pop()); await ngat(60);
+  assert.ok(S.luu, 'đã POST /sm/luu: ' + goi.join(' | '));
+  assert.strictEqual(S.luu.env, 'prod'); assert.strictEqual(S.luu.xac_nhan, 'PROD');
+  assert.deepStrictEqual(S.luu.thay, { 'prod/classforme/order': { PORT: '81' } });
+});
+

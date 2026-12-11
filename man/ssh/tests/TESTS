@@ -34,3 +34,5 @@ man/ssh/tests/ssh_xac_nhan.py
 man/ssh/tests/ssh_tang_toc.test.cjs
 # AC-462 (FR-91): .md/.markdown mở ở Preview qua openFile(); có số dòng thì Code; tab giữ chế độ; .html vẫn Code
 man/ssh/tests/ssh_md_preview.test.cjs
+# AC-423 (FR-243, D-80): hộp Add host luôn có PROD — JIG_ENVS = du_an.envs_man(True)
+man/ssh/tests/ssh_env.py

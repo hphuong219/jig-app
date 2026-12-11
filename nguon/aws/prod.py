@@ -6,6 +6,9 @@
   Cache không nói được gì (access token quá hạn nhưng còn refreshToken) mà chưa có sts: giữ dòng đã biết (prod_access.peek), chưa có thì chua_kiem.
 - who(arn): tên ngắn «người (role)» từ ARN assumed-role (chép từ cau/prod_session._who, AC-367 xoá tệp đó).
 - forget_prod(): quen của prod_access.forget("aws"): bỏ nhớ sts; lượt kiểm kế tiếp (trong MOI_TTL giây) hỏi sts.
+- AC-416 (FR-244, D-80): AWS PROD «đã cấu hình» theo nguồn, không theo Project khai PROD. co_tep(tag): resources/<tag>/prod có tệp PROD đã lưu
+  (aws_secrets_*.json trừ *.moi.json); cau_hinh(ws) = Setup gán profile PROD hoặc co_tep của một Project trong workspace (hàm co= của prod_access).
+  profile PROD chỉ từ Setup › Workspaces: không lấy profile `locate` đã đo, không đoán tên (Q-S3).
 """
 
 from __future__ import annotations
@@ -14,9 +17,9 @@ import re
 import time
 
 import cai_dat
+import du_an
 
-from cau import prod_access
-from nguon.aws import client as aws
+from cau import config, prod_access, workspaces
 from nguon.aws import env_profile, sso
 
 NGUON = "aws"
@@ -42,17 +45,44 @@ def _danh_tinh(profile: str, arn: str = "") -> str:
     return f"{profile} · {w}" if w else profile
 
 
-def profile_of(ws: str) -> str:
-    """Profile PROD của workspace: Setup › Workspaces (env_profile, khoá ws; chưa có khoá thì bảng ''), rồi profile `locate` đã chứng minh."""
+def _setup_prod(ws: str) -> str:
+    """Profile mà Setup › Workspaces gán cho PROD của workspace (env_profile, khoá ws; chưa có khoá thì bảng '' của All projects, Q-S2)."""
     d = env_profile.read()
-    p = (d[ws] if ws in d else d.get("", {})).get("PROD", "")
-    if p:
-        return p
+    m = d[ws] if ws in d else d.get("", {})
+    p = m.get("PROD", "") if isinstance(m, dict) else ""
+    return p if isinstance(p, str) else ""
+
+
+def profile_of(ws: str) -> str:
+    """Profile PROD của workspace: chỉ Setup › Workspaces (AC-416, Q-S3: PROD không đi qua `locate` hay đoán tên)."""
+    return _setup_prod(str(ws or ""))
+
+
+def co_tep(tag: str) -> bool:
+    """AC-416 (Q-S1): resources/<tag>/prod có tệp PROD đã lưu: aws_secrets_*.json (gồm .backup-, .fetch-, .tay-), trừ *.moi.json (tệp đang ghi).
+    Chỉ glob, không tiến trình con, không mạng (cùng luật sm.secret_files). Tệp trong repo code không tính."""
+    if not tag:
+        return False
     try:
-        found = sorted(aws.measured.get("prod") or ())
-    except Exception:  # noqa: BLE001 — luồng nền không có Project ghim: coi như chưa dò
-        found = []
-    return found[0] if found else ""
+        return any(not p.name.endswith(".moi.json") for p in (config.ROOT / "resources" / str(tag) / "prod").glob("aws_secrets_*.json"))
+    except OSError:
+        return False
+
+
+def cau_hinh(ws: str) -> bool:
+    """AC-416 (FR-244): co(ws) của prod_access cho AWS: Setup gán profile PROD, hoặc một Project của workspace có tệp PROD đã lưu (Q-S4: mọi Project
+    trong ws, không riêng Project đang mở). Workspace lạ → False. Rẻ: đọc JSON và glob."""
+    ws = str(ws or "")
+    if _setup_prod(ws):
+        return True
+    w = workspaces.find(ws)
+    if not w:
+        return False
+    for c in w.get("du_an") or []:
+        p = du_an.find(c)
+        if p and co_tep(p.get("sm_tag") or ""):
+            return True
+    return False
 
 
 def forget_prod() -> None:

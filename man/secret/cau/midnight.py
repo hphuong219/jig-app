@@ -25,7 +25,7 @@ import du_an
 from cau import activity, config, confirm, export, owner, prod_access, prod_session, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
-from nguon.aws import prod as aws_prod  # noqa: F401 — AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký)
+from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
 from man.secret.cau import goi_y, sm
 
 LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
@@ -34,13 +34,14 @@ HIGH = ("PREPROD", "PROD")
 
 
 def project_envs() -> list[str]:
-    return [e.upper() for e in config.SM_ENV if e != "prod"] + (["PROD"] if "prod" in config.SM_ENV and _has_prod() else [])
+    """Env của màn Secrets: env thấp của Project + PROD khi nguồn AWS có cấu hình PROD cho Project đang mở (D-80, du_an.envs_man)."""
+    return [str(e).upper() for e in du_an.envs_man("prod" in config.SM_ENV and _has_prod())]
 
 
 def _has_prod() -> bool:
-    """PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD."""
-    p = du_an.current()
-    return "PROD" in [str(e).upper() for e in p.get("envs") or []] or bool(setup_map().get("PROD"))
+    """AC-416 (FR-244): PROD có ở Secrets khi Setup đã gán profile cho PROD hay Project đang mở có tệp PROD đã lưu (resources/<tag>/prod).
+    Không theo Project khai PROD (du-an.json «prod», envs cũ)."""
+    return bool(setup_map().get("PROD")) or aws_prod.co_tep(du_an.tag())
 
 
 def _ws() -> str:
@@ -136,6 +137,7 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
             if isinstance(p, str) and p in names:
                 out.setdefault(p, []).append(e)
         return out, False
+    envs = [e for e in envs if e != "PROD"]  # AC-416 (Q-S3): PROD chỉ theo Setup, không `locate`, không đoán tên
     running = _locate(envs, new)
     for e in envs:
         for x in [x for x in sorted(aws.measured.get(e.lower(), ()) or ()) if x in names] or _by_name(e, items):
@@ -226,7 +228,7 @@ def secrets(pid: str, new: bool = False) -> dict:
         return {"loi": f"Profile {pid} is not in ~/.aws/config."}
     if p["status"] != "ok":
         return {"loi": sm_ds.SIGNED_OUT, "dang_nhap": True}
-    envs = [e.lower() for e in (p["envs"] or project_envs())]
+    envs = [e.lower() for e in (p["envs"] or [e for e in project_envs() if e != "PROD"])]  # AC-416: profile chưa gán không liệt kê secret PROD
     d = runner.memo("sm-ds:" + pid, LIST_TTL, lambda: sm_ds.list_secrets(pid, p["region"], du_an.tag(), envs, sorted(du_an.USED), du_an.secret_repos() is not None), new,
                     cu_toi_da=600)  # AC-451: đệm cũ ≤ 10 phút trả ngay, làm mới nền (AC-349)
     if d.get("loi"):

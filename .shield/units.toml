@@ -3480,3 +3480,42 @@ receipt_cmd = "python3 tools/bien_lai.py AC-426 man/setup/tests/setup_cau.py"
 falsifier = "fake san_sang trả sai_cum mà check jenkins:prod không ra Needs attention kèm câu sai_cum thì test phải đỏ; còn đáp kiem jenkins_prod mà xanh thì sai"
 needs = ["machine"]
 after = ["AC-412"]
+
+[[unit]]
+id = "AC-416"
+type = "AC"
+fr = ["FR-244"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Secrets: PROD có mặt khi Setup gán profile PROD hoặc có tệp resources/<tag>/prod/aws_secrets_*.json (aws_prod.co_tep, cau_hinh; register co=), không theo Project.envs; PROD không qua locate/đoán tên"
+scope = ["nguon/aws/prod.py", "man/secret/cau/midnight.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-416 man/secret/tests/sm_midnight.py man/secret/tests/sm_do.test.cjs"
+falsifier = "Có tệp prod/aws_secrets_*.json, không profile mà envs thiếu PROD thì sai; không tệp, không profile mà du-an.json prod:true cho PROD thì sai; chỉ có tệp mà Fetch/Push PROD bật hay Save to file bị chặn thì sai; PROD đi qua locate/đoán tên thì sai"
+needs = ["machine"]
+after = ["AC-410", "AC-411", "AC-382"]
+
+[[unit]]
+id = "AC-423"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: hộp Add host luôn có PROD — page_m đưa JIG_ENVS = du_an.envs_man(True), không theo config.ENV_ORDER"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-423 man/ssh/tests/ssh_env.py"
+falsifier = "Project không khai PROD (hay chỉ có PROD) mà JIG_ENVS của /ssh thiếu PROD hoặc PROD hai lần thì sai; env thấp mất thứ tự thì sai"
+needs = ["machine"]
+after = ["AC-411"]
+
+[[unit]]
+id = "AC-424"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Git: tag đề xuất lấy env thấp đầu (du_an.envs_low()[0]) thay config.ENV_ORDER[0]; danh sách rỗng (Project chỉ có PROD) không IndexError"
+scope = ["man/git/cau/mr.py", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-424 man/git/tests/tag.py"
+falsifier = "Project chỉ có PROD mà gọi tag ném IndexError hay 500 thì sai; Project có SIT mà sha lấy từ env khác SIT thì sai; PROD đứng đầu ENV_ORDER mà sha lấy từ PROD thì sai"
+needs = ["machine"]
+after = ["AC-411"]

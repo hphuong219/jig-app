@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gia_gitlab import kiem, mo_cau, moi_truong, sai  # noqa: E402
+from gia_gitlab import OLD, PAY, kiem, mo_cau, moi_truong, sai  # noqa: E402
 
 T = moi_truong("tag")
 GOI = T / "goi.log"
@@ -20,7 +20,7 @@ C1 = "c" * 40
 import json, os, sys
 with open({str(GOI)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")
 C = sys.argv[1]
-if C == "bang": print(json.dumps({{"svc": {{"SIT": {{"so": 3, "kq": "SUCCESS", "sha": "cccccccc"}}}}, "web": {{"SIT": {{"so": 2, "kq": "FAILURE", "sha": "dddddddd"}}}}}}))
+if C == "bang": print(json.dumps({{"svc": {{"SIT": {{"so": 3, "kq": "SUCCESS", "sha": "cccccccc"}}, "PROD": {{"so": 9, "kq": "SUCCESS", "sha": "99999999"}}}}, "web": {{"SIT": {{"so": 2, "kq": "FAILURE", "sha": "dddddddd"}}}}}}))
 elif C == "tag-xem":
     want = json.loads(sys.argv[2]); out = {{}}
     for w in want:
@@ -35,6 +35,10 @@ elif C == "tao-tag":
     print("OK")
 else: print("OK")
 ''')
+# AC-424 (D-80): Project chỉ có PROD (env thấp rỗng) và Project cũ có PROD đứng đầu ENV_ORDER
+CHI = {**PAY, "ma": "chi", "ten": "Chi", "sm_tag": "tag-chi", "envs": ["PROD"], "gitlab_nhom": ""}
+DAU = {**PAY, "ma": "dau", "ten": "Dau", "sm_tag": "tag-dau", "envs": ["PROD", "SIT"], "gitlab_nhom": ""}
+(T / "goc/du-an.json").write_text(json.dumps({"dang": "pay", "ds": [PAY, OLD, CHI, DAU], "ghi_de": {}}), encoding="utf-8")
 os.environ["CAU_JENKINS_PY"] = str(T / "gia/jk.py")
 http, srv = mo_cau(T)
 goi = lambda: [json.loads(x) for x in GOI.read_text().splitlines()] if GOI.exists() else []
@@ -73,5 +77,14 @@ os.environ["TAG_HONG"] = "svc"
 c, d4 = http("/tag/ke-hoach", {"phien_ban": "v3.0.0", "dong": [{"repo": "svc"}]})
 c, r = http("/tag/chay", {"ma": d4["ma"], "xac_nhan": "TAG"})
 kiem("AC-284", "GitLab từ chối tag (400): lỗi hàng «It may already exist.»", (r.get("dong") or [{}])[0].get("loi") == "GitLab refused this tag (HTTP 400). It may already exist.", r)
+os.environ.pop("TAG_HONG")
+for ma, ten, ref in (("chi", "Project chỉ có PROD: không ném, ref rơi về «main», trả kế hoạch hợp lệ", "main"),
+                     ("pay", "Project có SIT: sha lấy từ cột SIT", "cccccccc"),
+                     ("dau", "ENV_ORDER cũ có PROD đứng đầu: không lấy sha từ cột PROD, lấy từ env thấp đầu (SIT)", "cccccccc")):
+    GOI.unlink(missing_ok=True)
+    c, d5 = http("/tag/ke-hoach", {"phien_ban": "v4.0.0", "dong": [{"repo": "svc", "ref": ""}]}, du_an=ma)
+    xem = [json.loads(g[1]) for g in goi() if g[0] == "tag-xem"]
+    kiem("AC-424", ten, c == 200 and "loi" not in d5 and d5.get("ma") and (d5.get("dong") or [{}])[0].get("ten") == "v4.0.0-rc-1"
+         and xem == [[{"repo": "svc", "ref": ref}]], [c, d5, xem])
 srv.shutdown()
 sys.exit(1 if sai() else 0)
