@@ -3207,3 +3207,27 @@ scope = ["man/git/tests/mr_dong.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-397 man/git/tests/mr_dong.py"
 falsifier = "close-mr bị 403 mà Activity ghi ket_qua khác tu_choi thì test phải đỏ; mr_dong.py còn đòi loi thì sai"
 after = ["AC-371"]
+
+[[unit]]
+id = "AC-395"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Connections AWS: sso_expiry đọc cache từ sso.cache_dir(); aws_row gọi sso.session_ok cả khi access token còn hạn (chỉ đọc cache, không sts), có refreshToken thì xanh «Working · SSO signed in»"
+scope = ["cau/connections.py", "tests/ket_noi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-395 tests/ket_noi.py"
+falsifier = "token +59 phút có refreshToken mà dòng AWS vàng hoặc có gọi sts thì sai; token +59 phút không refreshToken mà không còn vàng «SSO expires in 59 min» thì sai; AWS_CONFIG_FILE và CAU_AWS_SSO_CACHE ở hai thư mục khác mà dòng báo «Not signed in» thì sai; token lọt vào trạng thái thì sai"
+after = ["AC-356"]
+
+[[unit]]
+id = "AC-396"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Setup: không hiện «Session ends HH:MM» theo hạn access token khi sso.session_ok trả mins=None (có refreshToken)"
+scope = ["man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-396 man/setup/tests/setup_cau.py"
+falsifier = "cache có refreshToken, access token +59 phút: Setup còn hiện «Session ends HH:MM» thì sai; không refreshToken: Setup không còn hiện giờ hết phiên thì sai"
+after = ["AC-355"]

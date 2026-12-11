@@ -15,6 +15,7 @@ T = Path(tempfile.mkdtemp(prefix="jig-kn-"))
 os.environ.update(JIG_SECURITY_BIN=str(G / "tests/fake_security.py"), JIG_KEYCHAIN=str(T / "jig.keychain"))  # FR-100: security giả, không chạm Keychain thật
 (T / "goc").mkdir()
 os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), AWS_CONFIG_FILE=str(T / "aws/config"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"))
+os.environ["CAU_AWS_SSO_CACHE"] = str(T / "aws/sso/cache")  # AC-395: connections và sso.py cùng đọc sso.cache_dir()
 import cai_dat  # noqa: E402
 from cau import connections as K, runner  # noqa: E402
 setup = K  # FR-215: kiểm dịch vụ (setup_check) ở lõi, cùng module với Connections
@@ -37,7 +38,7 @@ K.argo_token.status = lambda: {"co": False, "con_phut": 0}
 
 
 def sso(con_giay, them=None):
-    d = T / "aws/sso/cache"
+    d = Path(os.environ["CAU_AWS_SSO_CACHE"])
     d.mkdir(parents=True, exist_ok=True)
     at = datetime.datetime.fromtimestamp(time.time() + con_giay, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     (d / (hashlib.sha1(b"aeh").hexdigest() + ".json")).write_text(json.dumps({"accessToken": "KHONG-DUOC-LO", "expiresAt": at, **(them or {})}))
@@ -143,7 +144,6 @@ def aws():
     return {x["ma"]: x for x in K.view(False)["ds"]}["aws"]
 
 
-os.environ["CAU_AWS_SSO_CACHE"] = str(T / "aws/sso/cache")  # sso.py đọc ~/.aws/sso/cache như AWS CLI; connections đọc cạnh AWS_CONFIG_FILE: trỏ cùng chỗ
 S.forget()
 sso(-60)
 r = aws()
@@ -165,5 +165,33 @@ kiem("cache còn hạn: không gọi sts", aws()["tt"] == "ok" and sts_goi == []
 nguon = (G / "cau/connections.py").read_text(encoding="utf-8")
 kiem("connections.py không tự chạy aws sts: chỉ gọi sso.session_ok", "subprocess" not in nguon and "get-caller-identity" not in nguon and "sso.session_ok(" in nguon, "", "AC-356")
 kiem("không token nào lọt vào trạng thái", "KHONG-DUOC-LO" not in json.dumps(K.view(False)), "", "AC-356")
+
+# ── AC-395 (FR-228): cache còn hạn có refreshToken thì xanh; cache đọc ở sso.cache_dir(), không cạnh AWS_CONFIG_FILE ──
+sts_rc["rc"] = 255
+S.forget()
+sts_goi.clear()
+sso(59 * 60, {"refreshToken": "KHONG-DUOC-LO-3"})
+r = aws()
+kiem("token +59 phút, có refreshToken: xanh «Working · SSO signed in», không «expires in»", r["tt"] == "ok" and r["chu"] == "Working · SSO signed in", r, "AC-395")
+kiem("token +59 phút, có refreshToken: không gọi sts", sts_goi == [], sts_goi, "AC-395")
+kiem("Setup đọc cùng dòng xanh qua aws_row", K.aws_row(cai_dat.status()) == {"tt": "ok", "chu": "Working · SSO signed in"}, K.aws_row(cai_dat.status()), "AC-395")
+kiem("token có refreshToken không lọt vào trạng thái", "KHONG-DUOC-LO" not in json.dumps(K.view(False)), "", "AC-395")
+sso(59 * 60 + 30)  # giây lẻ: strftime cắt về giây
+r = aws()
+kiem("token +59 phút, không có refreshToken: vẫn vàng «SSO expires in 59 min»", r["tt"] == "vua" and r["chu"] == "SSO expires in 59 min", r, "AC-395")
+kiem("không refreshToken: cũng không gọi sts", sts_goi == [], sts_goi, "AC-395")
+B = T / "khac/sso-cache"  # AWS_CONFIG_FILE ở T/aws, cache ở thư mục khác hẳn (như CLI luôn ghi ~/.aws/sso/cache)
+os.environ["CAU_AWS_SSO_CACHE"] = str(B)
+kiem("hai thư mục khác nhau thật", B.parent != Path(os.environ["AWS_CONFIG_FILE"]).parent and not B.exists(), B, "AC-395")
+r = aws()
+kiem("cache chưa có ở thư mục CLI: Not signed in (không đọc cạnh AWS_CONFIG_FILE)", r["chu"] == "Not signed in", r, "AC-395")
+sso(3 * 86400)
+r = aws()
+kiem("AWS_CONFIG_FILE và CAU_AWS_SSO_CACHE ở hai thư mục: dòng không báo «Not signed in»", r["tt"] == "ok" and r["chu"] != "Not signed in", r, "AC-395")
+sso(59 * 60, {"refreshToken": "KHONG-DUOC-LO-4"})
+r = aws()
+kiem("hai thư mục, có refreshToken: xanh, không sts", r == {**r, "tt": "ok", "chu": "Working · SSO signed in"} and sts_goi == [], (r, sts_goi), "AC-395")
+kiem("connections.py dựng đường cache từ sso.cache_dir(), không aws_file()", "sso.cache_dir()" in (G / "cau/connections.py").read_text(encoding="utf-8") and "aws_file()" not in (G / "cau/connections.py").read_text(encoding="utf-8"), "", "AC-395")
+kiem("không token nào lọt vào trạng thái (hai thư mục)", "KHONG-DUOC-LO" not in json.dumps(K.view(False)), "", "AC-395")
 print("XANH" if not hong else f"HONG {hong}")
 sys.exit(1 if hong else 0)

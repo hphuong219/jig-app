@@ -1,7 +1,8 @@
 """FR-104: một trạng thái kết nối dùng chung cho chỉ báo Connections, Setup và màn lỗi.
 Setup kiểm GitLab, Jenkins thì ghi kết quả vào đây (note); chỉ báo đọc lại, chỉ tự kiểm khi kết quả cũ hơn 5 phút và trang đang hiện.
 Chỉ có cờ, câu và giờ: không token, không value. Hạn SSO của AWS đọc trường expiresAt trong cache SSO, token không ra khỏi hàm.
-AC-356 (FR-228): expiresAt quá hạn thì hỏi cùng phép kiểm sts của Secrets (nguon.aws.sso.session_ok, nhớ 60 giây); không tự chạy aws."""
+AC-356 (FR-228): expiresAt quá hạn thì hỏi cùng phép kiểm sts của Secrets (nguon.aws.sso.session_ok, nhớ 60 giây); không tự chạy aws.
+AC-395 (FR-228): cache đọc ở sso.cache_dir() như AWS CLI (không cạnh AWS_CONFIG_FILE); còn hạn mà có refreshToken thì xanh, không số phút."""
 
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ def note(svc: str, ok: bool, reason: str = "") -> None:
 
 def sso_expiry(session: str) -> float | None:
     """Mốc hết hạn (epoch) của phiên SSO trong cache của AWS CLI, hay None khi chưa đăng nhập."""
-    file = cai_dat.aws_file().parent / "sso" / "cache" / (hashlib.sha1(session.encode("utf-8")).hexdigest() + ".json")
+    file = sso.cache_dir() / (hashlib.sha1(session.encode("utf-8")).hexdigest() + ".json")
     try:
         at = json.loads(file.read_text(encoding="utf-8"))["expiresAt"].replace("UTC", "Z").replace("Z", "+00:00")
         return datetime.datetime.fromisoformat(at).timestamp()
@@ -65,7 +66,12 @@ def aws_row(s: dict) -> dict:
     if end is None:
         return {"tt": "loi", "chu": "Not signed in"}
     left = end - time.time()
-    if left <= 0:
+    if left > 0:
+        # AC-395: expiresAt là hạn access token (~1 giờ); cache có refreshToken thì CLI tự làm mới. Cache còn hạn: session_ok chỉ đọc cache, không chạy sts
+        ok, mins = sso.session_ok(s["aws_phien"])
+        if ok and mins is None:
+            return {"tt": "ok", "chu": "Working · SSO signed in"}
+    else:
         # AC-356: access token (~1 giờ) quá hạn chưa phải hết phiên SSO; sts rc=0 (botocore đã làm mới) là còn đăng nhập
         ok, mins = sso.session_ok(s["aws_phien"])
         if not ok:
