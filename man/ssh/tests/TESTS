@@ -34,3 +34,5 @@ man/ssh/tests/ssh_xac_nhan.py
 man/ssh/tests/ssh_tang_toc.test.cjs
 # AC-462 (FR-91): .md/.markdown mở ở Preview qua openFile(); có số dòng thì Code; tab giữ chế độ; .html vẫn Code
 man/ssh/tests/ssh_md_preview.test.cjs
+# AC-484 (FR-265, Q-V1): thao tác dài khai JIG.task, huyDuoc:false; đóng hộp tìm gọi /ssh/huy-tim
+man/ssh/tests/ssh_tac_vu.test.cjs
