@@ -125,6 +125,14 @@ export const store = {
   get(k, d) { try { const v = W.localStorage.getItem('jig-m-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { W.localStorage.setItem('jig-m-' + k, JSON.stringify(v)); } catch { /* kho bị chặn: bỏ qua */ } },
 };
+// AC-411 (D-80): như store nhưng sessionStorage (của riêng cửa sổ); v null hay undefined thì xoá khoá
+export const sstore = {
+  get(k, d) { try { const v = W.sessionStorage.getItem('jig-m-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { if (v == null) W.sessionStorage.removeItem('jig-m-' + k); else W.sessionStorage.setItem('jig-m-' + k, JSON.stringify(v)); } catch { /* kho bị chặn: bỏ qua */ } },
+};
+// AC-411 (D-80, FR-243): PROD theo nguồn. co: boolean | hàng C-PROD-1 ({nguon, co, …}) | mảng hàng (đúng khi có một hàng co === true) | null/undefined = không
+const laProd = (e) => envUp(e) === 'PROD';
+const coOf = (co) => (Array.isArray(co) ? co.some((h) => h === true || !!(h && h.co === true)) : co === true || !!(co && typeof co === 'object' && co.co === true));
 
 // ── Nối với shell (trang của màn nằm trong iframe của shell.html) ──
 const top_ = () => { try { return W.top && W.top !== W ? W.top : null; } catch { return null; } };
@@ -181,7 +189,7 @@ let pop = null;
 const popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); JIG.closePop(); } };
 
 export const JIG = {
-  $, esc, html, raw, icon, brand, store, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
+  $, esc, html, raw, icon, brand, store, sstore, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
   env: 'SIT',
 
   /** Đăng ký màn: JIG.screen('jenkins', { render(el, ctx), show?(), busy?() }). Trang của màn chỉ đăng ký một màn; dựng vào main.view#view.
@@ -207,26 +215,67 @@ export const JIG = {
     shellCall('veProd');
   },
 
-  /** Thanh env .seg có pill trượt (FR-169). busy(): lý do không đổi env lúc này (việc đang chạy), rỗng là được; có lý do thì không đổi và báo. */
-  envTabs({ envs = ENVS, onChange, busy } = {}) {
-    if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0];
+  /** AC-411 (D-80): danh sách env của màn = envs bỏ PROD, thêm một PROD cuối nếu co (dạng co: xem coOf). Thuần, không đổi mảng vào. */
+  withProd(envs, co) {
+    const low = (Array.isArray(envs) ? envs : []).filter((e) => !laProd(e));
+    return coOf(co) ? [...low, 'PROD'] : low;
+  },
+
+  /** AC-411: nhớ env của thanh riêng (Waiting). get(ws): sessionStorage 'jig-m-<key>-<ws>' trước, rồi localStorage cùng khoá (bỏ nếu là PROD).
+   *  set(ws, e): luôn ghi sessionStorage; localStorage chỉ khi e không phải PROD (giữ env thấp gần nhất cho lần mở app sau). */
+  envMem(key) {
+    const k = (ws) => `${key}-${ws == null ? '' : ws}`;
+    return {
+      get(ws) { const s = sstore.get(k(ws)); if (s) return s; const l = store.get(k(ws)); return l && !laProd(l) ? l : undefined; },
+      set(ws, e) { sstore.set(k(ws), e); if (e && !laProd(e)) store.set(k(ws), e); },
+    };
+  },
+
+  /** Thanh env .seg có pill trượt (FR-169). busy(): lý do không đổi env lúc này (việc đang chạy), rỗng là được; có lý do thì không đổi và báo.
+   *  AC-411 (D-80): có khoá prod (kể cả undefined = chưa biết) thì danh sách = withProd(envs, prod); seg.setProd(co) thêm, bớt tab PROD khi hàng
+   *  C-PROD-1 về muộn; seg.envs() là danh sách đang vẽ. Không có khoá prod: vẽ đúng envs như cũ (màn chưa chuyển sang PROD theo nguồn).
+   *  Chỉ bấm của người dùng và nhanEnv, chonEnvTay của shell mới ghi nhớ env (envGhi); đổi env vì danh sách đổi là im lặng, nhớ PROD của cửa sổ giữ nguyên. */
+  envTabs(opts = {}) {
+    const { onChange, busy } = opts;
+    const goc = Array.isArray(opts.envs) ? opts.envs : ENVS;
+    let theoNguon = Object.prototype.hasOwnProperty.call(opts, 'prod'), co = coOf(opts.prod);
+    const tinh = () => (theoNguon ? JIG.withProd(goc, co) : goc.slice());
+    let envs = tinh(), muonProd = false, daBam = false;
+    if (!envs.includes(JIG.env)) { muonProd = laProd(JIG.env); JIG.env = envs.find((x) => x !== 'PROD') || (theoNguon ? '' : envs[0]); }
     const seg = D().createElement('div');
     seg.className = 'seg'; seg.id = 'env-chung'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'Environment');
-    seg.innerHTML = '<span class="pill"></span>' + envs.map((e) => `<button role="tab" data-env="${esc(e)}" aria-selected="${e === JIG.env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</button>`).join('');
-    const move = () => { const on = seg.querySelector('[aria-selected=true]') || seg.querySelector('button'); const p = seg.querySelector('.pill'); if (on && p) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } };
+    const ve = () => { seg.innerHTML = '<span class="pill"></span>' + envs.map((e) => `<button role="tab" data-env="${esc(e)}" aria-selected="${e === JIG.env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</button>`).join(''); };
+    ve();
+    const move = () => { const on = seg.querySelector('[aria-selected=true]') || (JIG.env ? seg.querySelector('button') : null); const p = seg.querySelector('.pill'); if (p) { p.style.left = on ? on.offsetLeft + 'px' : '0px'; p.style.width = on ? on.offsetWidth + 'px' : '0px'; } };
+    const danh = (e) => { seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === e))); move(); };
     const pick = (e, user) => {
       if (!envs.includes(e)) return false;
       if (e !== JIG.env && user) { const why = busy && busy(); if (why) { JIG.toast(`${esc(why)}. The environment stays ${esc(JIG.env)}.`, 'warn'); return false; } }
-      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === e)));
-      move();
+      if (user) daBam = true;
+      muonProd = false;
+      danh(e);
       if (e !== JIG.env || user) { JIG.setEnv(e); onChange && onChange(e); }
       return true;
     };
+    // Đổi env vì danh sách đổi (tab PROD bớt): không ghi nhớ, nhớ PROD của cửa sổ còn để màn khác (API) vẫn ở PROD
+    const datEnvIm = (e) => { JIG.env = e; W.dispatchEvent(new W.CustomEvent('jig:env', { detail: e })); shellCall('veProd'); };
     seg.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-env]'); if (b) pick(b.getAttribute('data-env'), true); });
+    seg.envs = () => envs.slice();
+    seg.setProd = (c) => {
+      theoNguon = true; co = coOf(c);
+      const moi = tinh(); if (moi.join() === envs.join()) return;
+      envs = moi; ve();
+      if (!envs.includes(JIG.env)) {
+        if (laProd(JIG.env)) muonProd = true;
+        const low = envs.find((x) => x !== 'PROD') || '';
+        danh(low); datEnvIm(low); onChange && onChange(low);
+      } else if (muonProd && !daBam && envs.includes('PROD')) pick('PROD', false);  // khôi phục lựa chọn PROD đã có trong cửa sổ, không phải tự chọn
+      else danh(JIG.env);
+    };
     // Shell hỏi env đang xem (viền PROD) và đưa env chung khi mở màn (1.22: envDang, nhanEnv, envDs, chonEnvTay)
     W.envDang = () => JIG.env;
     W.envDs = () => (seg.hidden ? [] : envs.slice());
-    W.nhanEnv = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); if (k && k !== JIG.env) pick(k, false); };
+    W.nhanEnv = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); if (k) { if (k !== JIG.env) pick(k, false); } else if (laProd(e) && theoNguon) muonProd = true; };
     W.chonEnvTay = (e) => { const k = envs.find((x) => envUp(x) === envUp(e)); return k ? pick(k, true) : false; };
     W.requestAnimationFrame?.(move);
     if (W.ResizeObserver) new W.ResizeObserver(move).observe(seg);
@@ -603,9 +652,12 @@ function mount(id) {
   let view = D().getElementById('view');
   if (!view) { view = D().createElement('main'); view.className = 'view'; view.id = 'view'; D().body.append(view); }
   const host = D().createElement('div'); view.replaceChildren(host);
-  const envs = (Array.isArray(W.JIG_ENVS) && W.JIG_ENVS.length ? W.JIG_ENVS : ENVS).map(envUp);
+  // AC-411 (D-80): JIG_ENVS rỗng (Project chỉ có PROD) là rỗng, không rơi về ENVS. ctx.envs còn giữ PROD của Project tới AC-422 (màn chưa dùng
+  // envTabs({prod}) vẫn có tab PROD như cũ); màn đã chuyển đưa ctx.envs qua withProd nên PROD trong đó không tính.
+  const envs = (Array.isArray(W.JIG_ENVS) ? W.JIG_ENVS : ENVS).map(envUp);
   try { const e = legacy()?.envNho?.(); if (e) JIG.env = envUp(e); } catch { /* không nhớ env */ }
-  if (!envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || 'SIT';
+  // PROD nhớ của cửa sổ (sessionStorage jig-env-prod qua chung.js) giữ nguyên dù Project không khai PROD: danh sách của màn quyết, không phải mount
+  if (JIG.env !== 'PROD' && !envs.includes(JIG.env)) JIG.env = envs.find((x) => x !== 'PROD') || envs[0] || '';
   const ctx = { ws: JIG.ws(), project: W.JIG_DU_AN || '', envs, sub: JIG.sub() };
   W.khiMo = () => { try { def.show && def.show(); } catch (e) { errorCard(view, id, e); } };
   W.jigDangDo = () => { try { return (def.busy && def.busy()) || ''; } catch { return ''; } };

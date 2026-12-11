@@ -192,3 +192,122 @@ test('AC-369 nguồn: các đường cũ mở Setup (hash cai-dat, setTimeout r�
   assert.ok(/\['Appearance', '', \(\) => window\.jigMoSetup\('c-gd'\)/.test(shell), 'Appearance qua jigMoSetup');
   assert.ok(/moSetupD=d=>\{try\{if\(window\.JIG&&window\.JIG\.openSetup\)/.test(fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8')));
 });
+
+// ── AC-411 (D-80, FR-243): PROD theo nguồn. withProd, envTabs({prod}) + seg.setProd, sstore, envMem; mount giữ PROD nhớ theo cửa sổ.
+// Nhớ env là mã thật của ui/chung.js (laProdEnv … envGhi), chạy với workspace 'w1' đã có (wsCo đúng như app có workspace).
+const kho = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const cuaSo = () => {  // cửa sổ mới: sessionStorage trống; localStorage giữ qua các lần mở app
+  window.sessionStorage = kho();
+  const s = fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8'), i = s.indexOf('const laProdEnv='), j = s.indexOf('\n', s.indexOf('const envGhi='));
+  assert.ok(i > 0 && j > i, 'chung.js có laProdEnv … envGhi');
+  const c = { JSON, sessionStorage: window.sessionStorage, localStorage: window.localStorage, ra: null };
+  vm.runInNewContext(`const wsMa=()=>'w1',wsCo=()=>true,wsCu=()=>false;const wsNho=()=>{try{return JSON.parse(localStorage.getItem('jig-ws-w1')||'null')||{}}catch(e){return{}}};
+    const wsGhi=(t,v)=>{const k=wsNho();if(v==null)delete k[t];else k[t]=v;localStorage.setItem('jig-ws-w1',JSON.stringify(k))};${s.slice(i, j)};ra={envNho,envGhi};`, c);
+  window.JIG_CU = c.ra; J.env = 'SIT';  // JIG.env của module mới nạp
+  return c.ra;
+};
+const prodNhoCua = () => { try { return JSON.parse(window.sessionStorage.getItem('jig-env-prod') || 'null'); } catch { return null; } };
+// Mở một màn như Khung: JIG_ENVS của trang, rồi JIG.screen → mount → render(host, ctx)
+const moMan = (id, envs, ve) => { window.JIG_ENVS = envs; let ctx = null, seg = null; J.screen(id, { render(h, c) { ctx = c; seg = ve(c); if (seg) h.append(seg); } }); return { ctx, seg }; };
+const chon = (seg) => seg.querySelectorAll('[aria-selected=true]').map((b) => b.getAttribute('data-env'));
+const tabs = (seg) => seg.querySelectorAll('button[data-env]').map((b) => b.getAttribute('data-env'));
+const bamTab = (seg, e) => seg.dispatchEvent(suKien('click', { target: seg.querySelector(`[data-env=${e}]`) }));
+
+test('AC-411 (a) withProd: đúng một PROD cuối khi co, không PROD khi không co; dạng co: bool, hàng, mảng hàng, null; không đổi mảng vào', () => {
+  assert.deepEqual(J.withProd(['SIT'], false), ['SIT']);
+  assert.deepEqual(J.withProd(['SIT', 'PROD'], true), ['SIT', 'PROD']);
+  assert.deepEqual(J.withProd(['SIT', 'PROD', 'UAT'], false), ['SIT', 'UAT']);
+  assert.deepEqual(J.withProd(['PROD', 'SIT', 'PROD'], true), ['SIT', 'PROD'], 'hai PROD vào → một PROD cuối');
+  assert.deepEqual(J.withProd(['SIT'], [{ nguon: 'jenkins', co: false }, { nguon: 'argo', co: true }]), ['SIT', 'PROD']);
+  assert.deepEqual(J.withProd(['SIT'], [{ co: false }, null]), ['SIT']);
+  assert.deepEqual(J.withProd(['SIT'], { nguon: 'jenkins', co: true }), ['SIT', 'PROD']);
+  assert.deepEqual(J.withProd(['SIT'], { nguon: 'jenkins', co: false, trang_thai: 'san_sang' }), ['SIT']);
+  for (const x of [null, undefined, 'PROD', 1, {}]) assert.deepEqual(J.withProd(['SIT', 'PROD'], x), ['SIT'], String(x));
+  assert.deepEqual(J.withProd([], true), ['PROD']); assert.deepEqual(J.withProd(undefined, false), []);
+  const vao = ['SIT', 'PROD']; J.withProd(vao, false); assert.deepEqual(vao, ['SIT', 'PROD']);
+});
+
+test('AC-411 (f) mount: JIG_ENVS=[] → ctx.envs=[] (không rơi về ENVS); JIG_ENVS có PROD: ctx.envs giữ PROD tới AC-422, màn chưa chuyển vẫn có tab PROD', () => {
+  window.localStorage = kho(); cuaSo();
+  const a = moMan('x1', [], () => null);
+  assert.deepEqual(a.ctx.envs, []);
+  const b = moMan('x2', ['SIT', 'PROD'], (c) => J.envTabs({ envs: c.envs }));
+  assert.deepEqual(b.ctx.envs, ['SIT', 'PROD']); assert.deepEqual(tabs(b.seg), ['SIT', 'PROD'], 'màn chưa dùng prod: tab như cũ');
+  assert.deepEqual(J.withProd(b.ctx.envs, false), ['SIT'], 'màn đã chuyển: PROD của Project không tính');
+  const c = moMan('x3', ['SIT', 'PROD'], (x) => J.envTabs({ envs: x.envs, prod: false }));
+  assert.deepEqual(tabs(c.seg), ['SIT']); assert.deepEqual(c.seg.envs(), ['SIT']); assert.deepEqual(window.envDs(), ['SIT']);
+});
+
+test('AC-411 (d) cửa sổ mới: sessionStorage trống, PROD trong localStorage (jig-env, jig-ws-w1) → mount, envTabs({prod:true}) không ở PROD', () => {
+  window.localStorage = kho(); window.localStorage.setItem('jig-env', 'PROD'); window.localStorage.setItem('jig-ws-w1', JSON.stringify({ env: 'PROD' }));
+  cuaSo();
+  for (const envs of [['SIT', 'UAT'], ['SIT', 'UAT', 'PROD']]) {
+    const { seg } = moMan('api', envs, (c) => J.envTabs({ envs: c.envs, prod: true }));
+    assert.notEqual(J.env, 'PROD', envs.join()); assert.deepEqual(chon(seg), ['SIT']); assert.deepEqual(tabs(seg), ['SIT', 'UAT', 'PROD']);
+  }
+});
+
+test('AC-411 (c) PROD ở API → Jenkins (tab PROD về muộn, hay không có URL PROD) → API trong cùng cửa sổ: vẫn PROD', () => {
+  for (const envs of [['SIT', 'UAT'], ['SIT', 'UAT', 'PROD']]) {  // Project sau AC-422 và Project hôm nay còn PROD
+    window.localStorage = kho(); const cu = cuaSo();
+    let api = moMan('api', envs, (c) => J.envTabs({ envs: c.envs, prod: true }));
+    bamTab(api.seg, 'PROD'); assert.equal(J.env, 'PROD'); assert.equal(cu.envNho(), 'PROD');
+    // Jenkins có URL PROD: hàng C-PROD-1 về sau khi vẽ
+    const doi = [];
+    const jk = moMan('jenkins', envs, (c) => J.envTabs({ envs: c.envs, prod: undefined, onChange: (e) => doi.push(e) }));
+    assert.equal(J.env, 'SIT', 'chưa có tab PROD: env thấp, im lặng'); assert.deepEqual(tabs(jk.seg), ['SIT', 'UAT']);
+    assert.deepEqual(prodNhoCua(), { ma: 'w1', env: 'PROD' }, 'nhớ PROD của cửa sổ còn');
+    jk.seg.setProd({ nguon: 'jenkins', co: true, trang_thai: 'san_sang' });
+    assert.equal(J.env, 'PROD', 'tab PROD về: khôi phục PROD'); assert.deepEqual(chon(jk.seg), ['PROD']); assert.deepEqual(doi, ['PROD']);
+    api = moMan('api', envs, (c) => J.envTabs({ envs: c.envs, prod: true }));
+    assert.equal(J.env, 'PROD', envs.join()); assert.deepEqual(chon(api.seg), ['PROD']);
+    // Jenkins không có URL PROD: setProd(false), quay lại API vẫn PROD
+    const jk2 = moMan('jenkins', envs, (c) => J.envTabs({ envs: c.envs, prod: undefined }));
+    jk2.seg.setProd({ nguon: 'jenkins', co: false }); assert.equal(J.env, 'SIT'); assert.deepEqual(tabs(jk2.seg), ['SIT', 'UAT']);
+    api = moMan('api', envs, (c) => J.envTabs({ envs: c.envs, prod: true }));
+    assert.equal(J.env, 'PROD', 'Jenkins không URL rồi về API: ' + envs.join()); assert.equal(cu.envNho(), 'PROD');
+  }
+});
+
+test('AC-411 (e) setProd(false) khi đang PROD → env thấp đầu, onChange một lần, phát jig:env, nhớ PROD của cửa sổ còn', () => {
+  window.localStorage = kho(); const cu = cuaSo(); cu.envGhi('PROD');
+  const doi = [], ev = []; window.addEventListener('jig:env', (e) => ev.push(e.detail));
+  const { seg } = moMan('argo', ['SIT', 'PT'], (c) => J.envTabs({ envs: c.envs, prod: true, onChange: (e) => doi.push(e) }));
+  assert.equal(J.env, 'PROD'); ev.length = 0;
+  seg.setProd(false);
+  assert.equal(J.env, 'SIT'); assert.deepEqual(doi, ['SIT']); assert.deepEqual(ev, ['SIT']); assert.deepEqual(chon(seg), ['SIT']); assert.deepEqual(tabs(seg), ['SIT', 'PT']);
+  assert.equal(cu.envNho(), 'PROD');
+  seg.setProd(false); assert.deepEqual(doi, ['SIT'], 'không đổi gì thì không gọi lại');
+  seg.setProd(true); assert.equal(J.env, 'PROD', 'tab về lại, người dùng chưa bấm: khôi phục'); assert.deepEqual(doi, ['SIT', 'PROD']);
+});
+
+test('AC-411 setProd(true) sau khi người dùng đã bấm env thấp: không tự sang PROD; nhanEnv(PROD) của shell lúc chưa có tab thì tab về sẽ chọn PROD', () => {
+  window.localStorage = kho(); const cu = cuaSo(); cu.envGhi('PROD');
+  const a = moMan('jenkins', ['SIT', 'UAT'], (c) => J.envTabs({ envs: c.envs, prod: undefined }));
+  assert.equal(J.env, 'SIT'); bamTab(a.seg, 'UAT'); assert.equal(J.env, 'UAT');
+  a.seg.setProd(true); assert.equal(J.env, 'UAT'); assert.deepEqual(tabs(a.seg), ['SIT', 'UAT', 'PROD']); assert.deepEqual(chon(a.seg), ['UAT']);
+  cuaSo();
+  const b = moMan('jenkins', ['SIT', 'UAT'], (c) => J.envTabs({ envs: c.envs, prod: undefined }));
+  assert.equal(J.env, 'UAT', 'cửa sổ mới: env thấp nhớ của workspace'); window.nhanEnv('PROD'); assert.equal(J.env, 'UAT');
+  b.seg.setProd(true); assert.equal(J.env, 'PROD');
+});
+
+test('AC-411 env thấp rỗng (Project chỉ có PROD) + prod:true, không nhớ PROD → JIG.env rỗng, không tab nào được chọn', () => {
+  window.localStorage = kho(); cuaSo();
+  const { ctx, seg } = moMan('api', [], (c) => J.envTabs({ envs: c.envs, prod: true }));
+  assert.deepEqual(ctx.envs, []); assert.equal(J.env, ''); assert.deepEqual(tabs(seg), ['PROD']); assert.deepEqual(chon(seg), []);
+  bamTab(seg, 'PROD'); assert.equal(J.env, 'PROD');
+});
+
+test('AC-411 sstore, envMem: PROD chỉ ở sessionStorage; localStorage giữ env thấp gần nhất; cửa sổ mới không ra PROD', () => {
+  window.localStorage = kho(); cuaSo();
+  J.sstore.set('a', { x: 1 }); assert.deepEqual(J.sstore.get('a'), { x: 1 }); assert.equal(window.sessionStorage.getItem('jig-m-a'), '{"x":1}');
+  J.sstore.set('a', null); assert.equal(J.sstore.get('a', 'd'), 'd');
+  const m = J.envMem('cho-env');
+  m.set('w1', 'UAT'); assert.equal(m.get('w1'), 'UAT');
+  m.set('w1', 'PROD');
+  assert.equal(m.get('w1'), 'PROD'); assert.equal(window.sessionStorage.getItem('jig-m-cho-env-w1'), '"PROD"'); assert.equal(window.localStorage.getItem('jig-m-cho-env-w1'), '"UAT"');
+  assert.equal(m.get('w2'), undefined, 'workspace khác: riêng');
+  cuaSo(); assert.equal(m.get('w1'), 'UAT', 'cửa sổ mới: env thấp gần nhất');
+  window.localStorage.setItem('jig-m-cho-env-w1', '"PROD"'); assert.equal(m.get('w1'), undefined, 'PROD lọt vào localStorage cũng bỏ');
+});

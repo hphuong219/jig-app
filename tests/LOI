@@ -48,5 +48,6 @@ tests/ranh_gioi_loi.py  # FR-215, AC-313 (make loi-ranh-gioi)
 tests/kiem_icon.py  # FR-168, FR-169: bộ icon của prototype
 tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
-tests/khung_prod.test.cjs  # AC-369, AC-372: nút ghi PROD dùng chung, về env thấp khi rảnh
+tests/khung_prod.test.cjs  # AC-369, AC-372, AC-411: nút ghi PROD dùng chung, về env thấp khi rảnh, env theo màn (withProd, envTabs prod)
 tests/nhat_ky_prod.py  # AC-371
+tests/du_an_prod.py  # AC-411, AC-422, AC-418

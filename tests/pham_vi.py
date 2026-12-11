@@ -69,9 +69,10 @@ def loi(f, kieu=Exception) -> str:
 
 
 # ── AC-201 (W19-1): scope và proxy
-NAY = {"services": {"svc": "nhom-pay", "pay-rieng": "nhom-pay"}, "env": ["SIT", "UAT"], "sm": ["sit", "uat", "prod"], "jk": {"sit": "SIT", "uat": "UAT", "prod": "UAT"}, "tu": {"UAT"}}
+# AC-411 (D-80): ENV_JENKINS["prod"] luôn là PROD (không trượt sang env cao nhất), AUTO_APPROVE luôn có PROD
+NAY = {"services": {"svc": "nhom-pay", "pay-rieng": "nhom-pay"}, "env": ["SIT", "UAT"], "sm": ["sit", "uat", "prod"], "jk": {"sit": "SIT", "uat": "UAT", "prod": "PROD"}, "tu": {"UAT", "PROD"}}
 KIA = {"services": {"svc": "nhom-tool", "tool-rieng": "nhom-tool"}, "env": ["DEV", "QA", "PREPROD"], "sm": ["dev", "qa", "preprod", "prod"],
-       "jk": {"dev": "DEV", "qa": "QA", "preprod": "PREPROD", "prod": "PREPROD"}, "tu": {"QA", "PREPROD"}}
+       "jk": {"dev": "DEV", "qa": "QA", "preprod": "PREPROD", "prod": "PROD"}, "tu": {"QA", "PREPROD", "PROD"}}
 S, E, SM, J, A = du_an.SERVICES, du_an.ENV_ORDER, du_an.SM_ENV, du_an.ENV_JENKINS, du_an.AUTO_APPROVE
 
 

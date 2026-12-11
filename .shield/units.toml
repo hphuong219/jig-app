@@ -3415,3 +3415,16 @@ scope = ["man/argo/tests/argo_prod.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-421 man/argo/tests/argo_prod.py"
 falsifier = "Có URL Argo PROD, không Project khai PROD mà dòng argo khong_dung thì sai; không URL mà prod_ready chạy tiến trình con thì sai"
 after = ["AC-410"]
+
+[[unit]]
+id = "AC-411"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Hợp đồng env theo màn: du_an.envs_low/envs_man(co), JIG.withProd, envTabs({prod}) + seg.setProd, JIG.sstore/envMem; mount giữ PROD nhớ theo cửa sổ"
+scope = ["du_an.py", "ui/jig.js", "ui/README.md", "tests/du_an_prod.py", "tests/khung_prod.test.cjs", "tests/pham_vi.py", "tests/cai_dat.py", "tests/e2e_khung_prod_wk.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-411 tests/du_an_prod.py tests/khung_prod.test.cjs tests/pham_vi.py"
+falsifier = "withProd ra hai PROD hay withProd(x,false) còn PROD; envs_man gọi mạng; chọn PROD ở API, sang Jenkins (tab muộn hoặc không URL) rồi về API cùng cửa sổ mà mất PROD; cửa sổ mới đứng ở PROD; setProd(false) lúc ở PROD mà JIG.env vẫn PROD; JIG_ENVS=[] mà ctx.envs là ENVS; Project không khai PROD có URL Jenkins PROD mà of_build(build PROD) None, ENV_JENKINS prod khác PROD, hay build PROD chờ mà duoc false"
+after = ["AC-410"]
+needs = ["machine"]
