@@ -5,6 +5,8 @@ Không câu chữ giao diện: lỗi in một dòng `JIG_LOI <kiểu> <mã>` (đ
 
 Đọc:  mr-ds <opened|merged|closed>   danh sách MR của nhóm (hay từng repo) kèm pipeline, người duyệt, thread chưa xong, note jig check (MARK)
       mr-mot <pid> <iid>             một MR (cùng khuôn hàng), chỉ khi MR thuộc Project
+      mr-mot [--kiem] <pid:iid> …    AC-504: đúng các MR đã tick, đọc song song; {"mr": [hàng], "loi_repo": {}} như mr-ds. MR 404, ngoài Project hay không còn mở
+                                     thì không có hàng; đọc chi tiết lỗi khác thì hàng rút gọn {pid, iid, repo: "", loi}. --kiem: kiểm trước khi ghi, không đọc discussions
       mr-xem <pid> <iid>             chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
 Ghi:  mr-bo-duyet <pid> <iid>        POST …/unapprove (FR-187)
       mr-dong <pid> <iid>            PUT …/merge_requests/:iid state_event=close (FR-189)
@@ -75,10 +77,11 @@ def repo_of(m: dict, r: str) -> str:
     return r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m.get("project_id"))
 
 
-def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None) -> dict:
+def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None, threads: bool = True) -> dict:
     """Một hàng của bảng MR. Chi tiết (pipeline, trạng thái merge, quyền) và /approvals đọc riêng; MR đang mở đọc thêm discussions (thread, note MARK).
     Đọc chi tiết lỗi thì vẫn có hàng nhưng không cho duyệt, không cho merge (như jenkins_cfm.mr_one).
-    pre (AC-347): kết quả đã đọc song song ở ngăn kéo, khoá "approvals", "discussions" → giá trị hay J.HttpError; có thì không đọc lại."""
+    pre (AC-347): kết quả đã đọc song song ở ngăn kéo, khoá "approvals", "discussions" → giá trị hay J.HttpError; có thì không đọc lại.
+    threads False (AC-504, kiểm trước khi ghi): không đọc discussions; thread 0, env None không dùng để kiểm."""
     pre = pre or {}
 
     def got(k: str, path: str):
@@ -103,7 +106,7 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None =
                  nguoi_duyet_user=[u.get("username") or "" for u in by], can=ap.get("approvals_required") or 0, da_duyet=bool(ap.get("user_has_approved")),
                  duoc=ap.get("user_can_approve"), gop=ct.get("detailed_merge_status") or ct.get("merge_status") or "", quyen_gop=bool((ct.get("user") or {}).get("can_merge")),
                  squash=bool(ct.get("squash", m.get("squash"))), xoa_nhanh=bool(ct.get("force_remove_source_branch", m.get("force_remove_source_branch"))))
-    if found["trang_thai"] == "opened":
+    if threads and found["trang_thai"] == "opened":
         try:
             ds = got("discussions", path + "/discussions?per_page=100") or []
             found.update(thread=open_threads(ds), env=mark(ds))
@@ -250,6 +253,39 @@ def mr_one(pid: int, iid: int) -> dict:
     return {"mr": row(gl, ct, "", ct)}
 
 
+def mr_rows(pairs: list, check: bool) -> dict:
+    """AC-504 (FR-272): Approve, Merge, Merge nhiều kiểm trước và đọc lại đúng các MR đã tick, không đọc cả nhóm.
+    Mọi MR và mọi phần của một MR (chi tiết, approvals, discussions khi không check) đọc song song trên một pool. in_project kiểm sau khi có chi tiết;
+    approvals, discussions đã đọc của MR ngoài Project bị bỏ (như mr_view). 401 (token bị từ chối) làm cả lệnh lỗi: cầu nói lỗi đọc, không ghi gì."""
+    gl = J.GitLab()
+
+    def take(path: str, empty):
+        try:
+            return gl.get(path) or empty
+        except J.HttpError as e:
+            return e
+    with ThreadPoolExecutor(POOL) as tp:
+        jobs = []
+        for pid, iid in pairs:
+            path = f"projects/{int(pid)}/merge_requests/{int(iid)}"
+            jobs.append((int(pid), int(iid), tp.submit(take, path, {}), tp.submit(take, path + "/approvals", {}),
+                         None if check else tp.submit(take, path + "/discussions?per_page=100", [])))
+        out = []
+        for pid, iid, f_ct, f_ap, f_ds in jobs:
+            ct = f_ct.result()
+            if isinstance(ct, J.HttpError):
+                if ct.code == 401:
+                    raise ct
+                if ct.code != 404:
+                    out.append({"pid": pid, "iid": iid, "repo": "", "loi": ct.code})
+                continue
+            if not in_project((ct.get("references") or {}).get("full") or "") or ct.get("state") != "opened":
+                continue
+            pre = {"approvals": f_ap.result(), **({} if f_ds is None else {"discussions": f_ds.result()})}
+            out.append(row(gl, ct, "", ct, pre, threads=not check))
+    return {"mr": out, "loi_repo": {}}  # lỗi theo từng MR nằm ở hàng (loi); loi_repo giữ khuôn mr-ds cho man/git/cau/mr.py
+
+
 def diff_count(diff: str) -> tuple[int, int]:
     add = sum(1 for x in diff.splitlines() if x.startswith("+") and not x.startswith("+++"))
     rem = sum(1 for x in diff.splitlines() if x.startswith("-") and not x.startswith("---"))
@@ -367,6 +403,9 @@ def main() -> None:
         phien.giu(J)  # AC-346: đọc dùng lại kết nối; lệnh ghi đi J.http của skill như cũ
     if cmd == "mr-ds":
         print(json.dumps(mr_list(a[1] if len(a) > 1 else "opened")))
+    elif cmd == "mr-mot" and len(a) > 1 and (a[1] == "--kiem" or ":" in a[1]):
+        pairs = [tuple(int(x) for x in v.split(":", 1)) for v in a[1:] if v != "--kiem"]
+        print(json.dumps(mr_rows(pairs, "--kiem" in a[1:2])))
     elif cmd == "mr-mot":
         print(json.dumps(mr_one(int(a[1]), int(a[2]))))
     elif cmd == "mr-xem":

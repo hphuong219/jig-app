@@ -28,6 +28,7 @@ import cai_dat as C  # noqa: E402
 import devops_cau as D  # noqa: E402
 
 ROOT_TABLE = D.status_table  # AC-66 thay hàm này cho cả tiến trình
+ROOT_ROWS = D.mr_rows  # AC-504: Approve, Merge kiểm trước và đọc lại qua nguon/gitlab mr_rows (chỉ MR đã tick); test giả hàm này, xong trả lại
 
 read = lambda t: (G / t).read_text(encoding="utf8")
 FAKE_TOKEN = "glpat-KHONG-DUOC-LO-1234"
@@ -395,9 +396,8 @@ def ac73():
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps(read or {"mr": mr}))  # AC-504: kiểm trước, đọc lại qua gl.mr_rows
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps(read or {"mr": mr}))
             send.append(a)
             return (rc, out)
         D.run = fake
@@ -417,7 +417,7 @@ def ac73():
         res.append("api scope" in trial([mr_fake()], rc=1, out='GitLab 403: {"error":"insufficient_scope"}')["loi"])
         res.append("New commits" in trial([mr_fake()], rc=1, out="GitLab 409: x")["loi"])
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     return all(res)
 
@@ -477,12 +477,12 @@ def req(m, env, path, body=None):
 
 def ac75():
     """Duyệt nhiều: gõ mã một lần, mỗi mục kiểm riêng, mục trượt không kéo mục khác, sai mã không gửi gì, trùng chỉ gửi một, quá giới hạn từ chối, không có Reject hàng loạt"""
-    root = D.run, D.check_code, D.pending, D.mr_list
+    root = D.run, D.check_code, D.pending, D.mr_rows
     send, code_ = [], []
     b = lambda r, ok=True, allowed=True: {"url": "u/" + r, "id": "i", "repo": r, "so": 7, "env": "UAT", "duoc": allowed, "gate": {"ok": ok}}
     D.check_code = lambda t: code_.append(t) or (None if t == "ok" else "Wrong")
     D.pending = lambda new=False: {"build": [b("a"), b("b", ok=False), b("c", allowed=False), b("d")]}
-    D.mr_list = lambda new=False: {"mr": [mr_fake(iid=3), mr_fake(iid=4, sha="moi"), mr_fake(iid=5, nhap=True), mr_fake(iid=6, sha="x6")]}
+    D.mr_rows = lambda pairs, check=True: {"mr": [mr_fake(iid=3), mr_fake(iid=4, sha="moi"), mr_fake(iid=5, nhap=True), mr_fake(iid=6, sha="x6")]}  # AC-504
     D.run = lambda *a, limit=0: send.append(a) or (0, "OK")
     u = lambda *rs: [{"url": "u/" + r, "id": "i"} for r in rs]
     try:
@@ -503,7 +503,7 @@ def ac75():
         mr_code = code_ == ["ok"]
         mr_pass = D.approved_mr([{"pid": 7, "iid": i, "sha": "a"} for i in range(21)], "ok")
     finally:
-        D.run, D.check_code, D.pending, D.mr_list = root
+        D.run, D.check_code, D.pending, D.mr_rows = root
         D.memory.clear()
     return (wrong_code.get("giu") and not_sent and one_code and build == ["u/a", "u/d"] and each["a #7"] and each["d #7"] and not each["b #7"] and not each["c #7"] and not each["u/mat"] and len(k) == 5 and disable_proceed
             and passed.get("loi") and empty.get("loi") and mr == ["3", "6"] and mr_code and len(m) == 4 and sum(bool(x.get("ok")) for x in m) == 2 and mr_pass.get("loi") and "Reject selected" not in D.PAGE)
@@ -747,13 +747,14 @@ def ac89():
         reply["answer"] = (4, "[LỖI] HTTP 401 https://jk: token sai")
         assert "Nothing was approved" in D.approved(u, "A", "proceed", "ok")["loi"]
         mr = {"pid": 7, "iid": 3, "sha": "abc", "repo": "r", "url": "https://gl/r/-/merge_requests/3", "nhap": False, "da_duyet": False, "duoc": True}
-        reply["mr-ds"] = (0, json.dumps({"mr": [mr]}))
+        D.mr_rows = lambda pairs, check=True: {"mr": [dict(mr)]}  # AC-504: kiểm trước qua gl.mr_rows
         reply["mr-duyet"] = (1, "GitLab 0: <urlopen error timed out>")
         k = D.approved_mr([{"pid": 7, "iid": 3, "sha": "abc"}], "ok")["kq"][0]
         assert k["kieu"] == "khong_ro" and k["url"] == mr["url"], "MR hết giờ: Không rõ kết quả, có link"
         assert D.tag_error(1, "GitLab 401: x").endswith("The tag was not created.") and "may have gone through" in D.tag_error(124, "x")
     finally:
         D.run, D.check_code, D.log_event = root
+        D.mr_rows = ROOT_ROWS
         D.memory.clear()
     skill_dir = T / "sk9/jenkins/scripts"
     skill_dir.mkdir(parents=True)
@@ -1180,9 +1181,8 @@ print(json.dumps(K.J.gui))
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps(read or {"mr": mr}))  # AC-504: kiểm trước, đọc lại qua gl.mr_rows
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps(read or {"mr": mr}))
             send_bridge.append(a)
             return (rc, out)
         D.run = fake
@@ -1204,7 +1204,7 @@ print(json.dumps(K.J.gui))
         assert "refused to merge" in trial([good()], rc=1, out="GitLab 405: Method Not Allowed")["loi"]
         assert "api scope" in trial([good()], rc=1, out='GitLab 403: {"error":"insufficient_scope"}')["loi"]
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     log = [x for x in D.read_actions({}) if x.get("thao_tac") == "merge-mr"]
     assert log and log[0]["repo"] == "api" and log[0]["ghi_chu"] == "f -> main", log[:1]
@@ -1226,9 +1226,8 @@ def ac112():
         D.memory.clear()
         D.check_code = lambda t: None if t == "ok" else "Wrong"
 
+        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps({"mr": mr}))  # AC-504
         def fake(*a, limit=0):
-            if a[0] == "mr-ds":
-                return (0, json.dumps({"mr": mr}))
             send_bridge.append(a)
             return (1, "GitLab 405: Method Not Allowed") if a[2] in broken_set else (0, "OK {}")
         D.run = fake
@@ -1251,7 +1250,7 @@ def ac112():
         assert len(k["kq"]) == 1 and len(send_bridge) == 1, "trùng MR chỉ gửi một lần"
         assert "Tick between" in trial(items3, [])["loi"] and "Tick between" in trial(items3, item(*[(i, "x") for i in range(100, 100 + D.MERGE_MAX + 1)]))["loi"] and not send_bridge
     finally:
-        D.run, D.check_code = orig_run, orig_code
+        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
         D.memory.clear()
     page = read("man/git/trang/git.js")  # Jig Midnight (FR-188): Merge nhiều MR một hộp, gõ nhánh đích một lần, dừng ở MR hỏng (hàng sau «Not sent…»)
     assert "'/mr/gop-nhieu'" in page and "Merge ${ds.length} merge requests" in page and "Not sent, because an earlier merge failed." in page

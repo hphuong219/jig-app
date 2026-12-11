@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gia_gitlab import SHA, bang_gl, dat_gitlab, ghi, kiem, mo_cau, moi_truong, mr, sai  # noqa: E402
+from gia_gitlab import SHA, bang_gl, dat_gitlab, ghi, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
 
 T = moi_truong("mr-gop")
 http, srv = mo_cau(T)
@@ -50,5 +50,32 @@ kiem("AC-281", "tài khoản không có quyền merge: câu 1.22, không gửi",
 dat_gitlab(T, bang_gl([mr(1, detailed_merge_status="ci_still_running", head_pipeline={"status": "running"})]))
 c, d = http("/mr/gop", {"pid": 5, "iid": 1, "sha": SHA, "dich": "develop", "squash": False, "xoa_nhanh": True})
 kiem("AC-281", "pipeline đang chạy: GitLab chưa cho merge, câu theo detailed_merge_status, không gửi", "pipeline is still running" in d.get("loi", "") and not ghi(T), [d, ghi(T)])
+# AC-504 (FR-272): Merge, Merge nhiều kiểm trước chỉ các MR đã tick (gl_cmd.py mr-mot --kiem), không đọc danh sách nhóm, không đọc lại sau merge
+NHOM = "groups/g%2Fpay/merge_requests"
+dat_gitlab(T, bang_gl([mr(i) for i in range(1, 31)]))
+c, d = http("/mr/gop", {"pid": 5, "iid": 1, "sha": SHA, "dich": "develop", "squash": False, "xoa_nhanh": False})
+g = loi_goi(T)
+kiem("AC-504", f"merge 1 (30 MR mở): {len(g)} lời gọi ≤ 4 (chi tiết, approvals, PUT merge); không danh sách nhóm, không discussions",
+     d.get("ok") is True and len(g) <= 4 and not [x for x in g if x.get("get", "").startswith(NHOM) or "discussions" in x.get("get", "")], [d, g])
+dat_gitlab(T, bang_gl([mr(i) for i in range(1, 31)]))
+c, d = http("/mr/gop-nhieu", {"muc": [{"pid": 5, "iid": i, "sha": SHA, "squash": False, "xoa_nhanh": False} for i in (1, 2, 3)], "dich": "develop"})
+g = loi_goi(T)
+kiem("AC-504", "merge nhiều 3 MR: một lượt kiểm trước (2 lời gọi mỗi MR) rồi 3 PUT, không danh sách nhóm",
+     [x.get("ok") for x in d.get("kq", [])] == [True, True, True] and len(g) == 9 and not [x for x in g if x.get("get", "").startswith(NHOM)], [d, g])
+dat_gitlab(T, bang_gl([mr(1), mr(2, draft=True, detailed_merge_status="draft_status"), mr(3)]))
+c, d = http("/mr/gop-nhieu", {"muc": [{"pid": 5, "iid": i, "sha": SHA, "squash": False, "xoa_nhanh": False} for i in (1, 2, 3)], "dich": "develop"})
+kq = d.get("kq", [])
+kiem("AC-504", "merge nhiều, MR thứ 2 nháp: dừng ở MR 2, MR 3 không gửi «Not sent, because an earlier merge failed.»",
+     [bool(x.get("ok")) for x in kq] == [True, False, False] and "draft" in kq[1].get("loi", "") and kq[2].get("loi") == "Not sent, because an earlier merge failed."
+     and ghi(T) == [MERGE(1, squash="false", should_remove_source_branch="false")], [d, ghi(T)])
+dat_gitlab(T, bang_gl([], merged=[mr(1, state="merged")]))
+c, d = http("/mr/gop", {"pid": 5, "iid": 1, "sha": SHA, "dich": "develop", "squash": False, "xoa_nhanh": False})
+kiem("AC-504", "MR đã merge giữa lúc xem và lúc bấm: «This merge request is no longer open.», không gửi", d.get("loi") == "This merge request is no longer open." and not ghi(T), [d, ghi(T)])
+b500 = bang_gl([mr(1)])
+b500["projects/5/merge_requests/1"] = [500, None]
+dat_gitlab(T, b500)
+c, d = http("/mr/gop", {"pid": 5, "iid": 1, "sha": SHA, "dich": "develop", "squash": False, "xoa_nhanh": False})
+kiem("AC-504", "đọc chi tiết 500: «Jig could not read … nothing was merged.», không gửi",
+     d.get("loi") == "Jig could not read this merge request from GitLab, so nothing was merged." and not ghi(T), [d, ghi(T)])
 srv.shutdown()
 sys.exit(1 if sai() else 0)

@@ -68,15 +68,17 @@ def approved_mr(item: list, confirm_code: str) -> dict:
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
-    k = gl.mr_list(True)
+    k = gl.mr_rows(list(item_list))  # AC-504: chỉ các MR đã tick, không đọc cả nhóm
     if read_error(k, "approved"):
         return read_error(k, "approved")
-    name = {(x["pid"], x["iid"]): f"{x['repo']} !{x['iid']}" for x in k.get("mr", [])}
+    name = {(x["pid"], x["iid"]): f"{x['repo']} !{x['iid']}" for x in k.get("mr", []) if x.get("repo")}
     res = [{"ten": name.get(c, "!%s" % c[1]), "pid": c[0], "iid": c[1], **approve_one_mr(k, c[0], c[1], sha)} for c, sha in item_list.items()]
     gl.drop_pages()
+    ok = [(x["pid"], x["iid"]) for x in res if x.get("ok")]
+    again = {(m["pid"], m["iid"]): m for m in gl.mr_rows(ok, check=False).get("mr", []) if "sha" in m} if ok else {}  # AC-504: một lượt đọc lại cho mọi MR đã approve
     for x in res:  # FR-187: trang thay hàng tại chỗ bằng MR đọc lại (người duyệt, trạng thái merge do GitLab tính lại); pipeline theo D-06
         if x.get("ok"):
-            x["mr"] = label_row(gl.mr_row(x["pid"], x["iid"]).get("mr"))
+            x["mr"] = label_row(again.get((x["pid"], x["iid"])))
     return {"kq": res}
 
 
@@ -100,7 +102,7 @@ def merge_mr(pid: int, iid: int, sha: str, type_target: str, confirm_code: str, 
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
-    k = gl.mr_list(True)
+    k = gl.mr_rows([(pid, iid)])  # AC-504
     if read_error(k, "merged"):
         return read_error(k, "merged")
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
@@ -127,7 +129,7 @@ def merge_many(item: list, type_target: str, confirm_code: str) -> dict:
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
-    k = gl.mr_list(True)
+    k = gl.mr_rows([(p, i) for p, i, _ in items])  # AC-504
     if read_error(k, "merged"):
         return read_error(k, "merged")
     by_key = {(x["pid"], x["iid"]): x for x in k.get("mr", []) if not x.get("loi")}

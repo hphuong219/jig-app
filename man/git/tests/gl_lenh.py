@@ -238,6 +238,38 @@ kiem("AC-280", "mr-mot: đọc lại một MR theo cùng khuôn hàng", rc == 0 
 other = {**GL, P + "1": [200, {**GL[P + "1"][1], "references": {"full": "g/khac/svc!1"}}]}
 rc, out, err, _ = chay_gl(T, "mr-mot", "5", "1", gl=other)
 kiem("AC-280", "MR ngoài nhóm của Project: từ chối (JIG_LOI tu_choi 404), không trả dữ liệu", rc == 1 and "JIG_LOI tu_choi 404" in err, [rc, out, err])
+kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr, unapprove_mr, close_mr)",
+     isinstance(json.loads(chay_gl(T, "mr-mot", "5", "1", gl=GL)[1].strip().splitlines()[-1]).get("mr"), dict))
+
+# ── AC-504 (FR-272): mr-mot nhiều cặp pid:iid, chỉ các MR đã tick ──
+rc, out, err, calls = chay_gl(T, "mr-mot", "--kiem", "5:1", "5:2", "5:3", "5:99", gl=GL)
+k = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+rows = {m["iid"]: m for m in k.get("mr", [])}
+gets = [c.get("get", "") for c in calls]
+kiem("AC-504", "mr-mot --kiem 5:1 5:2 5:3 5:99: khuôn {mr, loi_repo} như mr-ds, theo thứ tự đã tick; 404 (5:99) không có hàng",
+     rc == 0 and set(k) == {"mr", "loi_repo"} and [m["iid"] for m in k["mr"]] == [1, 2, 3] and 99 not in rows, [rc, err, k])
+kiem("AC-504", "hàng đủ trường để kiểm trước khi ghi (sha, nháp, đã duyệt, được duyệt, quyền merge, trạng thái merge, nhánh đích)",
+     rows.get(1, {}).get("duoc") is True and rows.get(1, {}).get("gop") == "mergeable" and rows.get(2, {}).get("nhap") is True and rows.get(1, {}).get("dich") == "develop"
+     and rows.get(1, {}).get("sha") == "a" * 40 and rows.get(1, {}).get("nguoi_duyet_user") == ["thutt"], rows)
+kiem("AC-504", "đọc chi tiết lỗi khác 404 (403): hàng rút gọn {pid, iid, repo: \"\", loi}", rows.get(3) == {"pid": 5, "iid": 3, "repo": "", "loi": 403}, rows.get(3))
+kiem("AC-504", "--kiem: không đọc discussions, không đọc danh sách nhóm, không /user, không ghi; 2 lời gọi mỗi MR",
+     not [g for g in gets if "discussions" in g or "groups/" in g or g == "user"] and not [c for c in calls if "m" in c] and len(gets) == 8, gets)
+rc, out, err, calls = chay_gl(T, "mr-mot", "5:1", gl=GL)
+k = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-504", "đọc lại (không --kiem): có thread, note MARK như hàng của mr-ds; 3 lời gọi",
+     rc == 0 and k["mr"][0].get("thread") == 1 and (k["mr"][0].get("env") or {}).get("bien") == ["PAY_SECRET", "PAY_URL"] and len(calls) == 3, [rc, err, k, calls])
+gone = {**GL, P + "1": [200, {**GL[P + "1"][1], "state": "merged"}], P + "2": [200, {**GL[P + "2"][1], "references": {"full": "g/khac/svc!2"}}]}
+rc, out, err, _ = chay_gl(T, "mr-mot", "--kiem", "5:1", "5:2", gl=gone)
+kiem("AC-504", "MR đã merge, MR ngoài nhóm của Project: không có hàng (cầu nói «no longer open»)", rc == 0 and json.loads(out.strip().splitlines()[-1]) == {"mr": [], "loi_repo": {}}, [rc, out, err])
+rc, out, err, _ = chay_gl(T, "mr-mot", "--kiem", "5:1", gl={k_: [401, None] for k_ in GL})
+kiem("AC-504", "token bị từ chối (401): cả lệnh lỗi (JIG_LOI, thoát 1), không có hàng", rc == 1 and "JIG_LOI" in err and not out.strip(), [rc, out, err])
+os.environ["GL_TRE"] = "0.4"
+t0 = time.monotonic()
+rc, out, err, calls = chay_gl(T, "mr-mot", "5:1", "5:2", "5:9", gl={**GL, P + "9": [200, {**GL[P + "9"][1], "state": "opened"}], P + "9/discussions?per_page=100": [200, []]})
+dt = time.monotonic() - t0
+os.environ.pop("GL_TRE")
+kiem("AC-504", f"song song: 3 MR × 3 lời gọi ở GL_TRE 0,4 s mất {dt:.2f} s < 4 × 0,4 s (nối tiếp là 3,6 s)",
+     rc == 0 and len(json.loads(out.strip().splitlines()[-1])["mr"]) == 3 and len(calls) == 9 and dt < 1.6, [rc, err, dt])
 DIFF = "@@ -1 +1,2 @@\n-a\n+b\n+c\n"
 XEM = {**GL, P + "1/diffs?per_page=100": [200, [{"new_path": "src/a.ts", "diff": DIFF}, {"new_path": "b.md", "diff": "+x\n"}]],
        "projects/5/pipelines/77/jobs?per_page=100": [200, [{"id": 3, "stage": "test", "status": "failed"}, {"id": 1, "stage": "build", "status": "success"}, {"id": 4, "stage": "test", "status": "success"},

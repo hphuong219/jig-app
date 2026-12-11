@@ -1,10 +1,11 @@
 """Đọc và ghi GitLab từ cầu (FR-215, nguon/gitlab). Token chỉ ở tiến trình con.
-- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; Waiting và kiểm lại trước khi ghi dùng hàm này.
+- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; Waiting dùng hàm này.
+- mr_rows(pairs, check) (AC-504): kiểm trước khi ghi và đọc lại sau ghi của màn GitLab, chỉ các MR đã tick, một tiến trình gl_cmd.py `mr-mot` đọc song song.
 - Màn GitLab Midnight (FR-186 đến FR-190) qua nguon/gitlab/gl_cmd.py (run): mr_page(state, new) cho Open, Merged, Closed; mr_row(pid, iid); mr_detail(pid, iid);
   unapprove, close, merge (squash, xoá nhánh nguồn). Ghi approve, merge cũ, tag vẫn qua runner.run (mr-duyet, mr-gop, tao-tag của jenkins_cfm.py).
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_detail(pid, iid, new), drop_pages(), drop_details(), unapprove(pid, iid), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), unapprove(pid, iid), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -78,6 +79,12 @@ def mr_page(state: str, new: bool = False) -> dict:
 def mr_row(pid: int, iid: int) -> dict:
     """Một MR đọc lại ngay (sau ghi, hay kiểm trước ghi). {"mr": hàng} hay {"loi", "kieu"}; MR ngoài Project là tu_choi 404."""
     return _read("mr-mot", str(int(pid)), str(int(iid)), limit=60)
+
+
+def mr_rows(pairs: list, check: bool = True) -> dict:
+    """AC-504 (FR-272): các MR đã tick [(pid, iid)] trong một tiến trình con, đọc song song. {"mr": [hàng], "loi_repo": {}} (khuôn của mr_list) hay {"loi", "kieu"}.
+    MR 404, ngoài Project, không còn mở: không có hàng. Đọc chi tiết lỗi: hàng {pid, iid, repo: "", loi}. check: kiểm trước khi ghi, không đọc discussions."""
+    return _read("mr-mot", *(["--kiem"] if check else []), *[f"{int(p)}:{int(i)}" for p, i in pairs], limit=90)
 
 
 DETAIL_S = 60  # AC-347 (FR-225): ngăn kéo mở lại cùng MR trong 60 giây đọc từ đệm

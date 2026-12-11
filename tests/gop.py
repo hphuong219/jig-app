@@ -28,7 +28,8 @@ T = Path(tempfile.mkdtemp(prefix="jig-gop-"))
 atexit.register(shutil.rmtree, T, True)
 os.environ.update(JIG_SECURITY_BIN=str(G / "tests/fake_security.py"), JIG_KEYCHAIN=str(T / "jig.keychain"))
 os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
-                  CAU_KHOA_APP_TEP=str(T / "cfg/app.khoa"), CAU_VAI_MAC_DINH="ops", CAU_JENKINS_PY=str(T / "gia/jk.py"))
+                  CAU_KHOA_APP_TEP=str(T / "cfg/app.khoa"), CAU_VAI_MAC_DINH="ops", CAU_JENKINS_PY=str(T / "gia/jk.py"),
+                  CAU_GITLAB_PY=str(T / "gia/gl.py"))  # AC-504: Approve, Merge của màn Git kiểm trước qua gl_cmd.py mr-mot (bản giả bên dưới)
 os.environ.pop("JIG_DU_AN", None)
 with socket.socket() as sk:
     sk.bind(("127.0.0.1", 0))
@@ -60,6 +61,18 @@ elif C == "gate":
 elif C == "state": print("NEW")
 else: print("OK")
 """ % (str(GOI), str(T / "hong-")))
+(T / "gia/gl.py").write_text("""
+import json, os, sys
+fd = os.open(%r, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+M, C = os.environ.get("JIG_DU_AN", "-"), sys.argv[1]
+os.write(fd, ("\\x1f".join([M, *sys.argv[1:]]) + "\\n").encode())
+if C == "mr-mot":  # AC-504: chỉ MR của Project trong tiến trình con (JIG_DU_AN) mới có hàng, như in_project của gl_cmd.py
+    iid = {"pay": 1, "tool": 2, "ba": 3}.get(M, 9)
+    want = {tuple(int(x) for x in v.split(":")) for v in sys.argv[2:] if ":" in v}
+    print(json.dumps({"mr": [{"pid": 5, "repo": "svc", "iid": iid, "tieu_de": M, "url": "", "sha": "sha-" + M, "nguon": "f", "dich": "main", "tac_gia": "x", "luc": "1", "nhap": False,
+                              "xung_dot": False, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": True}] if (5, iid) in want else [], "loi_repo": {}}))
+else: print("OK")
+""" % str(GOI))
 (T / "gia/argo_token.py").write_text("""
 import json, os, sys
 A = sys.argv[1:]
