@@ -21,10 +21,12 @@ const ngheGoc = Phan.prototype.addEventListener;
 Phan.prototype.addEventListener = function (t, f, o) { if (!(o && o.once)) return ngheGoc.call(this, t, f); const g = (e) => { this.removeEventListener(t, g); f(e); }; return ngheGoc.call(this, t, g); };
 Object.defineProperty(Phan.prototype, 'offsetWidth', { get() { return this.className.includes('ws-menu') ? 340 : 0; } });
 Object.defineProperty(Phan.prototype, 'offsetHeight', { get() { return this.className.includes('ws-menu') ? 300 : 0; } });
+// AC-510: gán src là tài liệu mới: bỏ địa chỉ replace cũ, việc dở của tài liệu cũ mất; gán trang thật thì đếm mo (nạp từ data-src), about:blank thì không
+Object.defineProperty(Phan.prototype, 'src', { configurable: true, get() { return this._src; }, set(v) { this._src = v; if (this.tagName !== 'IFRAME') return; const w = this.contentWindow; delete w.den; w.doi = null; if (v && v !== 'about:blank') w.mo++; } });
 // Địa chỉ khung đang nạp: replace của Khung, rồi src, rồi about:blank
 const khungUrl = (n) => (n._cw && n._cw.den) || n.src || n.getAttribute('src') || 'blank';
 Object.defineProperty(Phan.prototype, 'contentWindow', { get() { const n = this; return this.tagName === 'IFRAME' ? (this._cw ||= {
-  nap: 0, goi: [], doi: null, env: null, location: { get pathname() { return khungUrl(n).split('?')[0]; }, get search() { const q = khungUrl(n).split('?')[1]; return q ? '?' + q : ''; }, reload: () => { this._cw.nap++; }, replace: (u) => { this._cw.nap++; this._cw.den = u; } }, document: { getElementById: () => null }, postMessage: (m) => this._cw.goi.push(m),
+  nap: 0, mo: 0, goi: [], doi: null, env: null, location: { get pathname() { return khungUrl(n).split('?')[0]; }, get search() { const q = khungUrl(n).split('?')[1]; return q ? '?' + q : ''; }, reload: () => { this._cw.nap++; }, replace: (u) => { this._cw.nap++; this._cw.den = u; } }, document: { getElementById: () => null }, postMessage: (m) => this._cw.goi.push(m),
   veThieu: () => this._cw.goi.push('veThieu'), khiMo: () => this._cw.goi.push('khiMo'), nhanEnv: (e) => this._cw.goi.push('env ' + e), jigDangDo: () => this._cw.doi }) : undefined; } });
 
 const DU_AN = [{ ma: 'cfm', ten: 'ClassForMe' }, { ma: 'pay', ten: 'Pay Core' }, { ma: 'tool', ten: 'Tooling' }];

@@ -75,6 +75,58 @@ test('AC-509 đổi Project khi Secrets chưa mở: data-src mang Project mới,
   assert.deepEqual(t.dauCua('/secret'), [], 'shell không tự hỏi Secrets');
 });
 
+// ── AC-510 (FR-274, FR-133): đổi Project, Workspace chỉ nạp lại màn đang hiện (màn đích), Waiting, Jenkins; khung ẩn khác trả về chưa nạp ──
+const KS = ['ct', 'jk', 'gt', 'ar', 'sm', 'ap', 'cd', 'ssh'];
+const chup = (t) => Object.fromEntries(KS.map((k) => [k, t.f(k).nap + t.f(k).mo]));  // nạp = reload, replace, hay gán src từ data-src
+const napTu = (t, s) => KS.filter((k) => t.f(k).nap + t.f(k).mo > s[k]).join(' ');
+const WA = { ...W2, ma: 'dddddddd', cong_cu: CC }, WC = { ...W1, ma: 'eeeeeeee', cong_cu: CC }, P2 = { 'jig-ws-dang': JSON.stringify(WA), 'jig-du-an': 'pay' };
+const moHet = (t, ...ms) => ms.forEach((m) => { t.$('aside a.muc[data-man=' + m + ']').click(); assert.equal(t.man(), m); });
+test('AC-510 đứng ở Secrets (đã mở Git, API, Setup) đổi Project: nạp lại đúng ct jk sm; gt ap cd về data-src mang Project mới; mở API nạp một lần với Project mới', async () => {
+  const t = await chinh({ ds: [WA, WC], dang: WA.ma, du_an: 'pay', hash: '#jenkins', phien: { ...P2 } }), B = WA.ma;
+  moHet(t, 'git', 'api', 'cai-dat', 'secret'); assert.equal(['gt', 'ap', 'cd', 'sm'].map(t.url).join(' '), ['/git', '/api', '/cai-dat', '/secret'].map((d) => U(d, 'pay', B)).join(' ')); const s = chup(t);
+  assert.equal(await t.ctx.jigDoiDa('tool'), true); await ngat();
+  assert.equal(napTu(t, s), 'ct jk sm'); assert.equal(t.url('sm'), U('/secret', 'tool', B));
+  assert.deepEqual(['gt', 'ap', 'cd'].map(t.url), ['/git', '/api', '/cai-dat'].map((d) => 'cho ' + U(d, 'tool', B)), 'khung ẩn không còn tài liệu của pay');
+  assert.equal(t.url('ar'), 'cho ' + U('/argo', 'tool', B), 'Argo chưa mở: chỉ đổi data-src');
+  assert.deepEqual(['gt', 'ap', 'cd'].map((k) => t.f(k).location.pathname), ['about:blank', 'about:blank', 'about:blank'], 'tài liệu cũ bị gỡ thật: không còn trang nào gửi được X-Jig-Project: pay');
+  const s2 = chup(t); t.$('aside a.muc[data-man=api]').click(); await ngat();
+  assert.equal(napTu(t, s2), 'ap'); assert.equal(t.f('ap').mo - s.ap, 1); assert.equal(t.url('ap'), U('/api', 'tool', B), 'mở API: Project mới');
+  t.f('ap').JIG_DU_AN = 'tool'; t.f('ap').JIG_WS = B; t.taiXong('ap'); assert.equal(napTu(t, s2), 'ap'); assert.equal(t.f('ap').nap, 0, 'nạp xong không replace lần hai');
+  t.taiXong('gt'); assert.equal(t.url('gt'), 'cho ' + U('/git', 'tool', B), 'load của about:blank không nạp lại Git');
+});
+test('AC-510 chưa có workspace, đổi Project rồi mở API: không còn tài liệu cũ, data-src mang địa chỉ mới', async () => {
+  const t = await mo({ app: APP, hash: '#jenkins' }); t.$('aside a.muc[data-man=api]').click(); t.$('aside a.muc[data-man=jenkins]').click(); assert.equal(t.url('ap'), '/api');
+  const s = chup(t); assert.equal(await t.ctx.jigDoiDa('pay'), true); await ngat();
+  assert.equal(napTu(t, s), 'ct jk', 'chưa có workspace: lech() không thấy đổi Project, Waiting, Jenkins vẫn nạp (buoc)');
+  assert.equal(t.url('ap'), 'cho /api', 'API ẩn bỏ tài liệu của cfm'); assert.equal(t.f('ap').location.pathname, 'about:blank');
+  t.$('aside a.muc[data-man=api]').click(); assert.equal(napTu(t, s), 'ct jk ap'); assert.equal(t.f('ap').mo, 2); assert.equal(t.url('ap'), '/api');
+});
+test('AC-510 đổi Workspace từ Secrets sang màn nhớ Git: ≤ 3 khung nạp, Git nạp đúng một lần', async () => {
+  const t = await chinh({ ds: [WA, WC], dang: WA.ma, du_an: 'pay', hash: '#jenkins', phien: { ...P2 }, kho: { ['jig-ws-' + WC.ma]: '{"cong_cu":"git"}' } }), A = WC.ma;
+  moHet(t, 'git', 'api', 'secret'); assert.ok(!t.url('gt').startsWith('cho ')); const s = chup(t);
+  assert.equal(await t.ctx.jigDoiWs(A), true); await ngat();
+  assert.equal(t.man(), 'git'); assert.equal(napTu(t, s), 'ct jk gt'); assert.equal(t.f('gt').nap + t.f('gt').mo - s.gt, 1, 'Git nạp một lần, không trả về rồi nạp lại');
+  assert.equal(t.url('gt'), U('/git', 'cfm', A)); assert.deepEqual(['sm', 'ap'].map(t.url), ['/secret', '/api'].map((d) => 'cho ' + U(d, 'cfm', A)));
+});
+test('AC-510 khung ẩn có việc dở (doi khác rỗng) được giữ và báo như nay; khung ẩn không việc dở trả về', async () => {
+  const t = await chinh({ dang: B, du_an: 'tool', hash: '#jenkins', phien: { 'jig-ws-dang': JSON.stringify(W2), 'jig-du-an': 'tool' } });
+  for (const m of ['api', 'secret', 'jenkins']) t.$('aside a.muc[data-man=' + m + ']').click();
+  t.f('sm').doi = 'a secret draft'; const s = chup(t);
+  t.cau.ds[1].du_an = ['pay']; await t.chayHen(15000);  // Project đang dùng bị bỏ ra ở nơi khác: capKhung
+  assert.deepEqual(t.bao(), ['Tooling is no longer in Pay and Tools. This window is now on Pay Core.', 'Your unsaved work is kept on screen. It belongs to the workspace or project you were in and cannot be sent from here.']);
+  assert.equal(t.url('sm'), U('/secret', 'tool', B), 'Secrets có việc dở: giữ tài liệu cũ'); assert.equal(t.f('sm').doi, 'a secret draft');
+  assert.equal(t.url('ap'), 'cho ' + U('/api', 'pay', B), 'API không việc dở: trả về'); assert.equal(napTu(t, s), 'ct jk');
+  t.$('aside a.muc[data-man=secret]').click(); assert.equal(t.url('sm'), U('/secret', 'tool', B), 'mở lại vẫn giữ'); t.f('sm').doi = null; t.$('aside a.muc[data-man=jenkins]').click(); t.$('aside a.muc[data-man=secret]').click(); assert.equal(t.url('sm'), U('/secret', 'pay', B), 'hết dở thì theo lúc mở');
+});
+test('AC-510 hai lần đổi Project: SSH nạp 0 lần', async () => {
+  for (const o of [{ app: APP, hash: '#secret' }, { ds: [WA, WC], dang: WA.ma, du_an: 'pay', hash: '#secret', phien: { ...P2 } }]) {
+    const t = o.dang ? await chinh(o) : await mo(o), s = chup(t), ssh = t.url('ssh');
+    assert.equal(await t.ctx.jigDoiDa('tool'), true); await ngat(); assert.equal(await t.ctx.jigDoiDa(o.dang ? 'pay' : 'cfm'), true); await ngat();
+    assert.equal(t.f('ssh').nap + t.f('ssh').mo, s.ssh); assert.equal(t.url('ssh'), ssh);
+    assert.ok(!napTu(t, s).split(' ').some((k) => !['ct', 'jk', 'sm'].includes(k)), napTu(t, s));
+  }
+});
+
 // ── Đổi Project ──
 test('AC-205 jigDoiDa ở cửa sổ chính: POST, nhớ du_an của workspace, bỏ env PROD, khung sang địa chỉ mới, không đổi màn', async () => {
   const t = await chinh({ dang: B, du_an: 'pay', hash: '#secret', phien: { 'jig-ws-dang': JSON.stringify(W2), 'jig-du-an': 'pay' }, kho: { ['jig-ws-' + B]: '{"env":"prod","man":{"a":"b"}}' } });
@@ -207,8 +259,8 @@ test('AC-208 cửa sổ phụ không đọc được cầu lúc mở: nói và c
 });
 test('AC-208 cửa sổ chính: workspace đang dùng bị xoá ở cửa sổ phụ thì về All projects, có câu báo, khung và Setup theo', async () => {
   const c = await chinh({ phien: { ...P1 }, hash: '#jenkins' }), p = await phu(c, B); c.moKhung('cd'); c.cau.ds = [W2]; c.cau.dang = ''; await p.ctx.jigWsLai(); await ngat();
-  assert.equal(c.ctx.jigWs().ma, ''); assert.deepEqual(c.bao(), ['CFM was deleted. You are in All projects now.']); assert.equal(c.url('jk'), U('/jenkins', 'cfm', '')); assert.equal(c.url('cd'), U('/cai-dat', 'cfm', ''), 'Setup cũng theo: header cũ thì cầu từ chối');
-  const d = await chinh({ phien: { ...P1 } }); d.moKhung('cd'); d.cau.ds = [W2]; d.cau.dang = ''; await d.ctx.jigWsLai(); assert.deepEqual(d.bao(), ['CFM was deleted. You are in All projects now.']); assert.equal(d.url('jk'), U('/jenkins', 'cfm', '')); assert.equal(d.url('cd'), U('/cai-dat', 'cfm', ''));
+  assert.equal(c.ctx.jigWs().ma, ''); assert.deepEqual(c.bao(), ['CFM was deleted. You are in All projects now.']); assert.equal(c.url('jk'), U('/jenkins', 'cfm', '')); assert.equal(c.url('cd'), 'cho ' + U('/cai-dat', 'cfm', ''), 'Setup cũng theo: header cũ thì cầu từ chối (AC-510: Setup ẩn, không việc dở, trả về chưa nạp với địa chỉ mới)');
+  const d = await chinh({ phien: { ...P1 } }); d.moKhung('cd'); d.cau.ds = [W2]; d.cau.dang = ''; await d.ctx.jigWsLai(); assert.deepEqual(d.bao(), ['CFM was deleted. You are in All projects now.']); assert.equal(d.url('jk'), U('/jenkins', 'cfm', '')); assert.equal(d.url('cd'), 'cho ' + U('/cai-dat', 'cfm', ''));
   const e = await chinh({ phien: { ...P1 } }); e.moKhung('cd'); e.f('cd').doi = 'a token in Setup'; e.cau.ds = [W2]; e.cau.dang = ''; await e.ctx.jigWsLai(); assert.equal(e.f('cd').nap, 0, 'Setup có việc dở thì giữ'); assert.equal(e.dang().ma, '');
 });
 test('AC-208 hai cửa sổ cùng workspace: phần nhớ của cửa sổ phụ không đè của cửa sổ chính, trường của trang còn nguyên', async () => {
@@ -245,7 +297,7 @@ test('AC-205 jigDoiDa, jigDoiWs với hoi:false: không hỏi lần hai, theo wo
   const t = await chinh(o()); t.f('jk').doi = 'a plan'; t.cau.ds[1].du_an = ['cfm', 'pay']; t.cau.du_an = 'cfm';  // Setup vừa sửa workspace: cầu đã đổi Project
   assert.equal(await t.ctx.jigDoiDa('cfm', { hoi: false }), true); assert.deepEqual([t.S.hoi, t.bao()], [[], []]); assert.deepEqual([t.url('jk'), t.f('cd').nap, t.ctx.jigDuAn()], [U('/jenkins', 'cfm', B), 0, 'cfm']);
   const g = await chinh(o()); g.f('jk').doi = 'a plan'; g.cau.ds[1].du_an = ['pay']; g.cau.du_an = 'pay'; await g.ctx.jigWsLai(); assert.equal(g.url('jk'), U('/jenkins', 'tool', B), 'jigWsLai giữ khung có việc dở'); assert.equal(await g.ctx.jigDoiDa('pay', { hoi: false }), true); assert.equal(g.url('jk'), U('/jenkins', 'pay', B)); assert.equal(g.f('cd').nap, 0);
-  const w = await chinh(o()); w.moKhung('ap'); w.f('ap').doi = 'x'; assert.equal(await w.ctx.jigDoiWs('', { du_an: 'cfm', hoi: false }), true); assert.deepEqual([w.S.hoi, w.url('ap'), w.f('cd').nap], [[], U('/api', 'cfm', ''), 0]);
+  const w = await chinh(o()); w.moKhung('ap'); w.f('ap').doi = 'x'; assert.equal(await w.ctx.jigDoiWs('', { du_an: 'cfm', hoi: false }), true); assert.deepEqual([w.S.hoi, w.url('ap'), w.f('cd').nap], [[], 'cho ' + U('/api', 'cfm', ''), 0], 'AC-510: API ẩn bỏ tài liệu cũ (đã đồng ý bỏ việc dở), mở lại theo địa chỉ mới');
   const n = await chinh(o()); n.f('jk').doi = 'x'; assert.equal(await n.ctx.jigDoiDa('pay', {}), false); assert.equal(n.S.hoi.length, 1, 'không nêu hoi thì vẫn hỏi');
   const p = await phu(await chinh({ phien: { ...P1 } }), B); p.cau.ds = p.cau.ds.filter((x) => x.ma !== B); assert.equal(await p.ctx.jigDoiDa('cfm', { hoi: false }), false); assert.ok(p.$('#ws-mat')); assert.equal(p.ctx.jigWs().ma, B);
   const k = await mo({ app: APP }); assert.equal(await k.ctx.jigDoiDa('pay', { hoi: false }), true); assert.equal(k.f('jk').nap, 1); assert.deepEqual(Object.keys(k.phien), []);

@@ -213,7 +213,8 @@ test('AC-198 đổi được: cầu nhận Project đã nhớ, ghi jig-ws-dang t
   t.f('gt').nap = 0; t.$('aside a.muc[data-man=git]').click();
   assert.equal(await t.ctx.jigDoiWs(W2.ma), true);
   assert.deepEqual(t.post('/workspace/doi'), [{ ma: W2.ma, du_an: 'tool' }]); assert.equal(luc, W2.ma); assert.deepEqual(t.dang().du_an, ['pay', 'tool']); assert.equal(t.ctx.jigWs().ten, 'Pay and Tools');
-  assert.equal(t.nap(), 'ct jk gt', 'Argo, Secrets, API, Setup chưa mở lần nào thì chưa có trang để nạp lại (AC-509)');
+  assert.equal(t.nap(), 'ct jk', 'Argo, Secrets, API, Setup chưa mở lần nào thì chưa có trang để nạp lại (AC-509); Git ẩn không việc dở thì trả về, không nạp (AC-510)');
+  assert.ok(t.url('gt').startsWith('cho /git?'), 'AC-510: Git về data-src'); assert.equal(t.f('ap').mo, 1, 'AC-510: API (màn đích) nạp đúng một lần');
   assert.equal(t.man(), 'api'); assert.equal(t.ctx.location.hash, '#api'); assert.equal(JSON.parse(t.kho['jig-ws-cuoi']).ma, W2.ma);
   assert.deepEqual(t.nho(W2.ma), { cong_cu: 'api', du_an: 'tool', env: 'uat', man: { jenkins: 'm-x' } }, 'chỉ sửa trường của Khung');
   assert.equal(t.nho(W1.ma).cong_cu, 'git');
