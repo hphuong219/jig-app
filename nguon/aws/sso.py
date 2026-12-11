@@ -141,6 +141,18 @@ def sts(profile: str, fresh: bool = False) -> dict:
     return dict(r)
 
 
+def sts_peek(profile: str) -> dict | None:
+    """AC-382: kết quả sts() đã nhớ còn trong STS_TTL giây, hay None. Chỉ đọc bộ nhớ, không chạy lệnh (phép kiểm AWS PROD ở nền)."""
+    with _sts_lock:
+        m = _sts_memo.get(profile)
+        return dict(m) if m and time.time() - m["luc"] < STS_TTL else None
+
+
+def refreshable(session: str) -> bool:
+    """AC-382: cache SSO của sso-session có refreshToken (CLI tự làm mới access token). Chỉ xét khoá có mặt, không trả value."""
+    return _refreshable(session)
+
+
 def forget(profile: str | None = None) -> None:
     """Xoá nhớ sts của một profile (None: mọi profile): sau Sign in, Refresh, hay khi lệnh AWS báo hết phiên."""
     with _sts_lock:

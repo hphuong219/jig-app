@@ -200,9 +200,11 @@ def make(store, port_name):
                     SONG["dong"] += 1
             return None
 
-        def do_POST(self):  # AC-323: POST /applications/<app>/sync nhận ngay, không đổi gì
+        def do_POST(self):  # AC-323: POST /applications/<app>/sync nhận ngay, không đổi gì; AC-389: MODE sync403 thì 403
             self.seen()
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if MODE.get("sync403"):
+                return self.tra(403, {"message": "permission denied"})
             return self.tra(200, {})
 
         def do_DELETE(self):
@@ -213,6 +215,8 @@ def make(store, port_name):
             kind, name = q.get("kind"), q.get("resourceName")
             if q.get("force") != "false" or q.get("orphan") != "false":
                 return self.tra(400, {"message": "bad"})
+            if MODE.get("del403"):  # AC-389: RBAC chi tiết của Argo 3.x từ chối xoá resource con dù can-i yes
+                return self.tra(403, {"message": "permission denied"})
             with LOCK:
                 old = next((x for x in NODES[n[0]] if isinstance(x, dict) and x["kind"] == kind and x["name"] == name), None)
                 if not old:
@@ -252,7 +256,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
 
 import du_an  # noqa: E402
 import to_chuc  # noqa: E402
-from cau import confirm, prod_session, routes, runner  # noqa: E402
+from cau import activity, confirm, routes, runner  # noqa: E402
 from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
 from nguon.argo import cum  # noqa: E402
 
@@ -418,7 +422,7 @@ try:
     check("AC-288", "RS của kế hoạch không còn: không xoá gì, có kế hoạch mới", r.get("loi") == "doi" and len([g for g in GOI if g[1] == "DELETE"]) == n_del, r)
 
     # ── FR-171: luật xác nhận của các đường ghi Argo ──
-    check("FR-171", "server chốt phiên PROD và gõ env theo kế hoạch của /argo/sync, /argo/xoa (PLAN_ENV); Sync gõ ở mọi env (TYPE_ALWAYS); không đường Argo nào cần mã",
+    check("FR-171", "server chốt gõ env theo kế hoạch của /argo/sync, /argo/xoa (PLAN_ENV); Sync gõ ở mọi env (TYPE_ALWAYS); không đường Argo nào cần mã",
           "/argo/sync" in routes.PLAN_ENV and "/argo/xoa" in routes.PLAN_ENV and "/argo/sync" in confirm.TYPE_ALWAYS
           and not any(p.startswith("/argo") for p in confirm.CODE))
     k = argo.sync_plan("sit-cfm-bff-portal")
@@ -448,53 +452,64 @@ try:
     n0 = len(GOI)
     check("AC-328", "app ngoài bảng của Project: khong-app, không gọi Argo", argo.hard_refresh("sit-khac-x").get("loi") == "khong-app" and len(GOI) == n0)
 
-    # ── AC-292: PREPROD uses PROD → cụm PROD, token PROD ──
+    # ── AC-292, AC-381 (FR-237): PREPROD uses PROD → cụm PROD, token Argo PROD của Keychain (không còn phiên PROD) ──
     os.environ["JIG_PREPROD_USES"] = "prod"
     t = argo.table("PREPROD")
     check("FR-172", "PROD chưa có địa chỉ: env của cụm PROD báo Not set, không gọi Argo nào, không đệm", t.get("loi") == "chua-dat" and t.get("not_set") and "Not set" in t.get("cau", "")
           and not [g for g in GOI if g[0] == "pr"], t)
     os.environ["ARGO_PROD_URL"] = URL_P
     t = argo.table("PREPROD")
-    check("AC-292", "chưa có token PROD (chưa có phiên PROD): dang-nhap, chip Not signed in, không gửi token nào tới cụm PROD", t.get("loi") == "dang-nhap" and t["token"]["co"] is False and t["token"]["cum"] == "prod"
+    check("AC-292", "chưa có token Argo PROD trong Keychain: dang-nhap, chip Not signed in, không gửi token nào tới cụm PROD", t.get("loi") == "dang-nhap" and t["token"]["co"] is False and t["token"]["cum"] == "prod"
           and not TOK.get("pr"), t)
-    with prod_session._lock:
-        prod_session._session.update(bat_dau=time.time(), het=time.time() + 600, ai="test")
-        prod_session._secret["argo"] = J_PR
+
+    def kc(tok):
+        """security giả: Keychain có ARGO_PROD_TOKEN = tok (cầu và tiến trình con đều đọc qua JIG_SECURITY_BIN)."""
+        (T / "bin/security").write_text('#!/bin/sh\ncase "$*" in *ARGO_PROD_TOKEN*) printf "%s\\n" "' + tok + '"; exit 0;; esac\nexit 44\n')
+    kc(J_PR)
     t = argo.table("PREPROD", True)
     a = (t.get("apps") or [{}])[0]
-    check("AC-292", "có phiên PROD: đọc cụm PROD bằng token PROD; pod của app", not t.get("loi") and a.get("ten") == "preprod-cfm-bff-portal" and a.get("rs") == "bff-portal-pp" and len(a.get("pods") or []) == 1
-          and t["token"] == {"cum": "prod", "co": True, "con_phut": t["token"]["con_phut"], "not_set": False}, t)
+    check("AC-292", "Keychain có token Argo PROD: đọc cụm PROD bằng token đó; pod của app", not t.get("loi") and a.get("ten") == "preprod-cfm-bff-portal" and a.get("rs") == "bff-portal-pp" and len(a.get("pods") or []) == 1
+          and t["token"] == {"cum": "prod", "co": True, "con_phut": t["token"]["con_phut"], "not_set": False} and J_PR not in json.dumps(t), t)
     k = argo.links("preprod-cfm-bff-portal")
     check("AC-292", "đường đọc khác (links) của env cụm PROD cũng đi cụm PROD", "svc" in k and not k.get("loi"), k)
     check("AC-292", "token không lẫn: cổng NON-PROD chỉ thấy token NON-PROD, cổng PROD chỉ thấy token PROD", TOK.get("np") == {J_NP} and TOK.get("pr") == {J_PR}, {x: [y[-8:] for y in v] for x, v in TOK.items()})
     het = "x." + base64.urlsafe_b64encode(json.dumps({"exp": time.time() - 60}).encode()).decode().rstrip("=") + ".y"
-    with prod_session._lock:
-        prod_session._secret["argo"] = het
+    kc(het)
     n_pr = len([g for g in GOI if g[0] == "pr"])
     t = argo.table("PREPROD", True)
-    check("AC-292", "token PROD hết hạn: dang-nhap, chip Not signed in, không gọi cụm PROD", t.get("loi") == "dang-nhap" and t["token"]["co"] is False and len([g for g in GOI if g[0] == "pr"]) == n_pr, t)
-    with prod_session._lock:
-        prod_session._session.clear()
-        prod_session._secret.clear()
-    check("AC-292", "ghi PROD cần phiên PROD: hết phiên thì chốt PROD từ chối", bool(prod_session.gate("PROD")) and prod_session.gate("SIT") is None)
-    # D-18 (Q-M10): token Argo PROD lưu bền trong Keychain (ARGO_PROD_TOKEN): không có phiên PROD vẫn ĐỌC được cụm PROD bằng token đó (chip Signed in);
-    # GHI vẫn cần phiên PROD (các check mở hộp ghi ngay dưới chạy khi Keychain có token này)
+    check("AC-292", "token Argo PROD hết hạn: dang-nhap, chip Not signed in, không gọi cụm PROD", t.get("loi") == "dang-nhap" and t["token"]["co"] is False and len([g for g in GOI if g[0] == "pr"]) == n_pr, t)
+    goc = argo.find_app
+    argo.find_app = lambda a: ("bff-portal", "PREPROD")
+    try:
+        k_het = argo.sync_plan("preprod-cfm-bff-portal")
+    finally:
+        argo.find_app = goc
+    check("AC-381", "token Argo PROD hết hạn lúc mở Sync: kieu dang-nhap (trang bật toast hết phiên), không gọi cụm PROD",
+          k_het.get("kieu") == "dang-nhap" and len([g for g in GOI if g[0] == "pr"]) == n_pr, k_het)
     J_KC = jwt("kc")
-    (T / "bin/security").write_text('#!/bin/sh\ncase "$*" in *ARGO_PROD_TOKEN*) printf "%s\\n" "' + J_KC + '"; exit 0;; esac\nexit 44\n')
+    kc(J_KC)
     n_pr = len([g for g in GOI if g[0] == "pr"])
     t = argo.table("PREPROD", True)
-    check("D-18", "Keychain có ARGO_PROD_TOKEN, chưa có phiên PROD: đọc cụm PROD bằng token của Keychain, chip Signed in theo hạn token",
+    check("D-18", "Keychain có ARGO_PROD_TOKEN: đọc cụm PROD bằng token của Keychain, chip Signed in theo hạn token",
           not t.get("loi") and t["token"]["co"] is True and t["token"]["cum"] == "prod" and t["token"]["con_phut"] > 60 and J_KC in TOK.get("pr", set())
           and len([g for g in GOI if g[0] == "pr"]) > n_pr and J_KC not in json.dumps(t), t)
+
+    # ── AC-381 (FR-237): không còn chốt phiên PROD; PREPROD trên cụm PROD gõ «PROD» ──
+    with LOCK:
+        PR["prod-cfm-bff-portal"] = app("prod-cfm-bff-portal", "Healthy", "OutOfSync", "rc-1.0.0", ns="pr")
+        NODES["prod-cfm-bff-portal"] = [rs("bff-portal-pr", "pr"), pod("bff-portal-pr-ddddd", "bff-portal-pr", ns="pr")]
     goc, n_pr = argo.find_app, len([g for g in GOI if g[0] == "pr"])
     argo.find_app = lambda a: ("bff-portal", "PROD")
     try:
-        k = argo_xoa.open_plan("prod-cfm-bff-portal", "rs")
+        kp = argo_xoa.open_plan("prod-cfm-bff-portal", "rs")
+        kps = argo.sync_plan("prod-cfm-bff-portal")
+        kph = argo.hard_refresh("prod-cfm-bff-portal")
     finally:
         argo.find_app = goc
-    check("AC-292", "mở hộp ghi (Reload, Restart, Delete pod) ở PROD khi chưa có phiên PROD: từ chối ngay (can_phien_prod) như Sync, không gọi cụm PROD",
-          k.get("can_phien_prod") is True and not k.get("ma") and len([g for g in GOI if g[0] == "pr"]) == n_pr, k)
-    # D-18: PREPROD đi cụm PROD (PREPROD uses PROD) thì ghi cũng cần phiên PROD, như env PROD
+    check("AC-381", "PROD, token Keychain: mở được kế hoạch Restart và Sync (go PROD, cum prod), Hard refresh chạy; có lời gọi tới cụm PROD",
+          kp.get("ma") and kp.get("go") == "PROD" and kp.get("cum") == "prod" and kps.get("ma") and kps.get("go") == "PROD" and kph.get("ok") is True
+          and len([g for g in GOI if g[0] == "pr"]) > n_pr, [kp, kps, kph])
+    n_pr = len([g for g in GOI if g[0] == "pr"])
     argo.find_app = lambda a: ("bff-portal", "PREPROD")
     try:
         k = argo_xoa.open_plan("preprod-cfm-bff-portal", "rs")
@@ -502,10 +517,70 @@ try:
         kh = argo.hard_refresh("preprod-cfm-bff-portal")
     finally:
         argo.find_app = goc
-    check("D-18", "PREPROD đi cụm PROD, chưa có phiên PROD: mở hộp Restart và Sync đều bị từ chối ngay (can_phien_prod), không gọi cụm PROD",
-          k.get("can_phien_prod") is True and ks.get("can_phien_prod") is True and len([g for g in GOI if g[0] == "pr"]) == n_pr, [k, ks])
-    check("AC-328", "Hard refresh cụm PROD khi chưa có phiên PROD: can_phien_prod, 0 lời gọi tới cụm PROD (token PROD chỉ trong phiên)",
-          kh.get("can_phien_prod") is True and not kh.get("ok") and len([g for g in GOI if g[0] == "pr"]) == n_pr, kh)
+    check("AC-381", "PREPROD đi cụm PROD: mở được kế hoạch Restart, Sync và Hard refresh chạy (không còn chốt phiên), có lời gọi tới cụm PROD",
+          k.get("ma") and ks.get("ma") and kh.get("ok") is True and len([g for g in GOI if g[0] == "pr"]) > n_pr, [k, ks, kh])
+    check("AC-381", "kế hoạch PREPROD đi cụm PROD: env PREPROD, go PROD, cum prod (cả Sync và xoá)",
+          ks.get("env") == "PREPROD" and ks.get("go") == "PROD" and ks.get("cum") == "prod" and k.get("env") == "PREPROD" and k.get("go") == "PROD", [ks, k])
+    pe_s, pe_x = routes.PLAN_ENV["/argo/sync"](), routes.PLAN_ENV["/argo/xoa"]()
+    check("AC-381", "confirm.refusal của lõi với PLAN_ENV: gõ «PREPROD» bị từ chối (can_go_env PROD), gõ «PROD» thì qua — cả /argo/sync và /argo/xoa",
+          (confirm.refusal("/argo/sync", {"ma": ks["ma"], "xac_nhan": "PREPROD"}, (pe_s.get(ks["ma"]) or {}).get("env")) or {}).get("can_go_env") == "PROD"
+          and confirm.refusal("/argo/sync", {"ma": ks["ma"], "xac_nhan": "PROD"}, (pe_s.get(ks["ma"]) or {}).get("env")) is None
+          and (confirm.refusal("/argo/xoa", {"ma": k["ma"], "xac_nhan": "PREPROD"}, (pe_x.get(k["ma"]) or {}).get("env")) or {}).get("can_go_env") == "PROD"
+          and confirm.refusal("/argo/xoa", {"ma": k["ma"], "xac_nhan": "PROD"}, (pe_x.get(k["ma"]) or {}).get("env")) is None, [pe_s.get(ks["ma"]), pe_x.get(k["ma"])])
+    check("AC-381", "routes.PLANS vẫn trả kế hoạch gốc (env PREPROD) cho chốt 409; PLAN_ENV mã lạ thì None",
+          routes.PLANS["/argo/sync"]().get(ks["ma"], {}).get("env") == "PREPROD" and routes.PLANS["/argo/sync"]().refusal(ks["ma"]) is None and pe_s.get("khong-co") is None)
+    n_post = len([g for g in GOI if g[1] == "POST"])
+    r_pp = argo.sync_run(ks["ma"], "PREPROD", "")
+    rx_pp = argo_xoa.run(k["ma"], "PREPROD", "")
+    check("AC-381", "sync_run và xoá với «PREPROD» ở PREPROD đi cụm PROD: từ chối, giu (sửa ngay trong hộp), câu Type PROD; không POST, không DELETE",
+          r_pp.get("giu") and "Type PROD" in r_pp.get("loi", "") and rx_pp.get("giu") and "Type PROD" in rx_pp.get("cau", "")
+          and len([g for g in GOI if g[1] == "POST"]) == n_post and not [g for g in GOI if g[1] == "DELETE" and g[0] == "pr"], [r_pp, rx_pp])
+    from cau import prod_access  # noqa: E402 — AC-389: danh tính lấy từ đệm C-PROD-1 (AC-371 tự điền)
+    with prod_access._lock:
+        prod_access._cache[("argo", activity.workspaces_code())] = prod_access._row("argo", "san_sang", danh_tinh="lan@cfm.example", luc=time.time())
+    tt = T / "tt.jsonl"
+    nk0 = len(tt.read_text().splitlines()) if tt.is_file() else 0
+    argo.find_app = lambda a: ("bff-portal", "PREPROD")
+    try:
+        with du_an.scope(du_an.code()):
+            r_ok = argo.sync_run(ks["ma"], "PROD", "")
+        MODE["sync403"] = 1
+        ks2 = argo.sync_plan("preprod-cfm-bff-portal")
+        with du_an.scope(du_an.code()):
+            r_403 = argo.sync_run(ks2.get("ma", ""), "PROD", "")
+    finally:
+        MODE.pop("sync403", None)
+        argo.find_app = goc
+    nk = [json.loads(x) for x in tt.read_text().splitlines()[nk0:]] if tt.is_file() else []
+    check("AC-381", "gõ «PROD»: Sync PREPROD đi cụm PROD gửi POST sync tới cụm PROD", r_ok.get("ok") is True
+          and ("pr", "POST", "/api/v1/applications/preprod-cfm-bff-portal/sync") in [g[:3] for g in GOI], r_ok)
+    check("AC-389", "Activity: Sync cụm PROD ghi nguon argo kèm danh tính; Argo trả 403 lúc ghi thì vẫn một dòng argo-sync ket_qua tu_choi kèm danh tính",
+          [(x["thao_tac"], x["ket_qua"], x.get("nguon"), x.get("danh_tinh")) for x in nk] == [("argo-sync", "ok", "argo", "lan@cfm.example"), ("argo-sync", "tu_choi", "argo", "lan@cfm.example")]
+          and r_403.get("kieu") == "quyen", [nk, r_403])
+    nk0 = len(tt.read_text().splitlines())
+    argo.find_app = lambda a: ("bff-portal", "PREPROD")
+    try:
+        MODE["del403"] = 1
+        kx = argo_xoa.open_plan("preprod-cfm-bff-portal", "rs")
+        with du_an.scope(du_an.code()):
+            rx = argo_xoa.run(kx.get("ma", ""), "PROD", "")
+        jx = wait_job(rx.get("id", ""))
+    finally:
+        MODE.pop("del403", None)
+        argo.find_app = goc
+    nk = [json.loads(x) for x in tt.read_text().splitlines()[nk0:]]
+    check("AC-389", "xoá ReplicaSet ở cụm PROD bị 403: việc dừng (dung) và Activity một dòng argo-delete ket_qua tu_choi, nguon argo, kèm danh tính",
+          rx.get("ok") and jx.get("ket_qua") == "dung" and "403" in jx.get("cau", "")
+          and [(x["thao_tac"], x["ket_qua"], x.get("nguon"), x.get("danh_tinh")) for x in nk] == [("argo-delete", "tu_choi", "argo", "lan@cfm.example")], [rx, jx, nk])
+    with prod_access._lock:
+        prod_access._cache.pop(("argo", activity.workspaces_code()), None)
+    nk0 = len(tt.read_text().splitlines())
+    k = argo.sync_plan("sit-cfm-conversation")
+    with du_an.scope(du_an.code()):
+        r = argo.sync_run(k.get("ma", ""), "SIT", "")
+    nk = [json.loads(x) for x in tt.read_text().splitlines()[nk0:]]
+    check("AC-389", "cụm nonprod: kế hoạch go là env của nó, dòng Activity không mang nguon", k.get("go") == "SIT" and k.get("cum") == "nonprod" and r.get("ok")
+          and len(nk) == 1 and "nguon" not in nk[0], [k.get("go"), r, nk])
     check("FR-199", "cầu không còn chặn đọc Argo PROD theo cụm (read_target không có nhánh nonprod only)", 'refusal("prod")' not in (G / "man/argo/cau/argo.py").read_text()
           and 'scope("nonprod")  # tab Argo' not in (G / "argo_token.py").read_text())
     os.environ.pop("JIG_PREPROD_USES", None)

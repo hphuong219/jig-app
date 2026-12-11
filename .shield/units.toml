@@ -3331,6 +3331,30 @@ needs = ["machine"]
 after = ["AC-364", "AC-369"]
 
 [[unit]]
+id = "AC-381"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Argo bỏ gate_cluster (argo.py, argo_xoa.py, nguon/argo/cum.py); Hard refresh luôn bật; PREPROD trên cụm PROD gõ «PROD» kèm callout; lô PROD trần 5 app, PREPROD-cụm-PROD không trần; Activity nguon=argo (phần Argo của AC-389)"
+scope = ["man/argo/**", "nguon/argo/cum.py", "argo_token.py", "argo_sso.py", "tests/argo_xoa.py", "tests/argo_sync.py", "tests/jk_argo_loi.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "tests/proto/mien_tru.json"]
+receipt_cmd = "python3 tools/bien_lai.py AC-381 man/argo/tests/argo_cau_midnight.py tests/argo_xoa.py man/argo/tests/argo_lo.test.cjs"
+falsifier = "Hard refresh ở PROD bị chặn thì sai; PREPROD trên cụm PROD mà gõ «PREPROD» vẫn đi qua thì sai; lô PROD 6 app đi qua thì sai; lô PREPROD trên cụm PROD 6 app bị chặn vì trần thì sai; còn can_phien_prod|prod_session|gate_cluster|Sign in to PROD trong man/argo nguon/argo argo_token.py argo_sso.py thì sai"
+after = ["AC-362", "AC-371"]
+
+[[unit]]
+id = "AC-382"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "C-PROD-1 cho AWS PROD: nguon/aws/prod.py đăng ký vào prod_access, dùng sts của AC-355; Fetch PROD tắt kèm lý do khi chưa sẵn sàng; bỏ chữ «Sign in to PROD» ở sm.js"
+scope = ["nguon/aws/prod.py", "nguon/aws/sso.py", "man/secret/cau/midnight.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-382 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả, sts rc≠0: Fetch bật thì sai; sts rc=0: Fetch tắt vì phiên thì sai; còn chữ «Sign in to PROD» thì sai; phép kiểm gọi sts bằng đường khác hàm của AC-355 thì sai"
+after = ["AC-355", "AC-364", "AC-369", "AC-392"]
+
+[[unit]]
 id = "AC-463"
 type = "AC"
 fr = ["FR-88"]

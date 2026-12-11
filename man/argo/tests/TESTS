@@ -10,3 +10,5 @@ tests/argo_xoa.py
 tests/argo_hoi.py
 tests/argo_sync.py
 tests/jk_argo_loi.py
+# e2e WK trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); FR-237 (AC-381): khối PREPROD «uses PROD» gõ PROD ở cuối
+tests/e2e_argo_midnight_wk.sh

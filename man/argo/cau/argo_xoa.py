@@ -15,7 +15,7 @@ import time
 import du_an
 import to_chuc
 
-from cau import activity, config, owner, prod_session, runner
+from cau import activity, config, owner, runner
 
 from man.argo.cau import argo, argo_log
 KINDS = {"nap": "Reload secrets", "secret": "Delete Secret only", "pod": "Delete a pod", "restart": "Restart pods one by one", "rs": "Restart pods"}  # rs: FR-195 xoá ReplicaSet
@@ -49,9 +49,6 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
     if kind not in KINDS:
         return refusal("viec")
     env, refuse = argo.read_target(app)
-    if refuse:
-        return refuse
-    refuse = prod_session.gate_cluster(env)  # FR-173, FR-199: như Sync, ghi PROD cần phiên PROD; báo ngay lúc mở hộp, không để gõ PROD xong mới bị từ chối
     if refuse:
         return refuse
     repo = (argo.find_app(app) or ("", ""))[0]
@@ -110,9 +107,10 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
     for c in [c for c, p in list(delete_plans.items()) if now - p["luc"] > PLAN_TTL]:
         delete_plans.pop(c, None)
     code = secrets.token_hex(8)
-    delete_plans[code] = {"app": app, "repo": repo, "env": env, "viec": kind, "secret": chosen, "pods": pods, "tat_ca": live, "rs": rs, "luc": now}
+    go = argo.type_env(env)  # FR-237: cụm PROD gõ «PROD», kể cả PREPROD uses PROD
+    delete_plans[code] = {"app": app, "repo": repo, "env": env, "go": go, "viec": kind, "secret": chosen, "pods": pods, "tat_ca": live, "rs": rs, "luc": now}
     s = info.get(chosen) if chosen else None
-    return {"ma": code, "env": env, "app": app, "repo": repo, "viec": kind, "secret": {f: s.get(f, "") for f in ("ten", "ns", "es", "aws")} if s else None, "pods": pods,
+    return {"ma": code, "env": env, "go": go, "cum": to_chuc.cluster(env), "app": app, "repo": repo, "viec": kind, "secret": {f: s.get(f, "") for f in ("ten", "ns", "es", "aws")} if s else None, "pods": pods,
             "rs": rs, "so_pod": len(live), "canh": warn, "co_ma": True, "day_luc": w.get("day_luc"),  # co_ma: Argo không hỏi mã (Q-M2), trang 1.22 cũ đọc trường này
             "han": PLAN_TTL}  # AC-325 (FR-217): thời hạn kế hoạch (giây), trang mở lại kế hoạch giữa lô trước khi hết hạn
 
@@ -125,11 +123,9 @@ def run(code: str, confirm_text: str, confirm_code: str) -> dict:
     p = delete_plans.get(code)
     if not p or time.time() - p["luc"] > PLAN_TTL:
         return refusal("het-han")
-    if confirm_text != p["env"]:  # FR-171: Reload, Restart, Delete pod gõ đúng tên env ở mọi env (prototype, JIG.confirm phân biệt hoa thường)
-        return {"loi": "sai-env", "cau": f"Type {p['env']} to confirm.", "giu": True}
-    refuse = prod_session.gate_cluster(p["env"])  # FR-199: PROD ghi được, cần phiên PROD (FR-173)
-    if refuse:
-        return refuse
+    go = p.get("go") or argo.type_env(p["env"])
+    if confirm_text != go:  # FR-171, FR-237: Reload, Restart, Delete pod gõ đúng env của kế hoạch ở mọi env; cụm PROD gõ «PROD» (JIG.confirm phân biệt hoa thường)
+        return {"loi": "sai-env", "cau": f"Type {go} to confirm.", "giu": True}
     if to_chuc.cluster_state("argo", p["env"])["not_set"]:
         return refusal("chua-dat")
     # Q-M2, FR-171: Argo không hỏi mã xác nhận (confirm_code bỏ qua)
@@ -184,11 +180,12 @@ def progress(job_id: str) -> dict:
 
 
 class Stop(Exception):
-    """Dừng trước bước kế: ket_qua là dung (trần, 403, pod mới cũng crash) hay loi (Argo hỏng)."""
+    """Dừng trước bước kế: ket_qua là dung (trần, 403, pod mới cũng crash) hay loi (Argo hỏng).
+    AC-389: refused=True khi Argo từ chối danh tính này (403, phiên hết): Activity ghi tu_choi, khung tiến độ giữ ket_qua cũ."""
 
-    def __init__(self, result: str, text: str):
+    def __init__(self, result: str, text: str, refused: bool = False):
         super().__init__(text)
-        self.result, self.text = result, text
+        self.result, self.text, self.refused = result, text, refused
 
 
 def work(job_id: str, p: dict, key: tuple) -> None:
@@ -212,18 +209,18 @@ def work(job_id: str, p: dict, key: tuple) -> None:
     def look() -> dict:
         k = argo.child("xoa-xem", env, app)
         if k.get("loi") == "quyen":
-            raise Stop("dung", "Argo refused to show this app (HTTP 403).")
+            raise Stop("dung", "Argo refused to show this app (HTTP 403).", True)
         return k
 
     def delete(kind: str, name: str):
         def go(s):
             k = argo.child("xoa", env, app, kind, name, limit=90)
             if k.get("loi") == "quyen":
-                raise Stop("dung", "Argo refused the delete: your token cannot delete this (HTTP 403).")
+                raise Stop("dung", "Argo refused the delete: your token cannot delete this (HTTP 403).", True)
             if k.get("loi") == "doi":
                 raise Stop("dung", f"{kind} {name} is no longer in this app, so Jig did not delete it.")
             if k.get("loi"):
-                raise Stop("loi", "Argo did not answer, so Jig does not know if it was deleted." if k["loi"] == "qua-gio" else "Argo did not delete it.")
+                raise Stop("loi", "Argo did not answer, so Jig does not know if it was deleted." if k["loi"] == "qua-gio" else "Argo did not delete it.", k["loi"] == "dang-nhap")
             return ""
         return go
 
@@ -287,7 +284,7 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             raise Stop("dung", f"Pod {i} was not Ready within {POD_WAIT} s.")
         return go
 
-    result, text = "ok", ""
+    result, text, refused = "ok", "", False
     try:
         i = 0
         state = look()
@@ -311,7 +308,7 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             i += 2
         text = {"secret": f"Secret {p['secret']} is back. Pods keep the old values until they restart."}.get(p["viec"], "Done.")
     except Stop as e:
-        result, text = e.result, e.text
+        result, text, refused = e.result, e.text, e.refused
     except Exception:  # noqa: BLE001 — luồng nền không được chết im: báo lỗi trên khung, ghi Activity
         result, text = "loi", "Jig stopped because of an unexpected error."
     finally:
@@ -322,8 +319,8 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             far = ("Done so far: " + "; ".join(done) + ".") if done else "Nothing was deleted."
         # Activity và bỏ đệm TRƯỚC khi báo xong: trang thấy xong thì đọc lại bảng, Why? ngay (đệm cũ còn thì Why? vẽ pod đã xoá), Activity đã có dòng của việc
         try:
-            activity.log_action("argo-delete", result, env=p["env"], repo=p["repo"], doi_tuong=app, ref=", ".join(([p["secret"]] if p["secret"] else []) + p["pods"] + ([p["rs"]] if p.get("rs") else [])),
-                                ghi_chu=KINDS[p["viec"]])
+            activity.log_action("argo-delete", "tu_choi" if refused else result, env=p["env"], repo=p["repo"], doi_tuong=app, ref=", ".join(([p["secret"]] if p["secret"] else []) + p["pods"] + ([p["rs"]] if p.get("rs") else [])),
+                                ghi_chu=KINDS[p["viec"]], **argo.write_source(p["env"]))
             runner.delete_buffer("argo-app")
             runner.delete_buffer("argo-bang:" + p["env"])
             runner.delete_buffer("argo-why:" + app)

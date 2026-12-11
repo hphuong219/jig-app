@@ -22,6 +22,9 @@ const q = encodeURIComponent;
 // Câu 1.22 của các lỗi đọc (L2): cầu trả {loi: kiểu, cau: câu}; kiểu không có câu thì lấy ở đây
 const LOI = { 'dang-nhap': 'Sign in to Argo to see apps.', quyen: 'Your Argo account cannot read apps.', argo: 'Argo cannot be reached.', 'qua-gio': 'Argo did not answer in time.', mang: 'Jig cannot be reached.' };
 const why_ = (k) => (k && typeof k.cau === 'string' && k.cau) || LOI[k && k.loi] || (k && k.loi && /\s/.test(k.loi) ? k.loi : 'Jig could not read Argo.');
+// FR-237 (AC-381): token Argo hết phiên hay thiếu lúc ghi (cầu trả loi dang-nhap, hay kieu dang-nhap/dang_nhap của Sync)
+const signedOut = (r) => !!r && (r.loi === 'dang-nhap' || r.kieu === 'dang_nhap' || r.kieu === 'dang-nhap');
+const PP_TEXT = 'This PREPROD writes to the PROD cluster. Same checks as PROD.';
 const TRUNG = 'Jig matches Argo apps by repo name. Where several apps share a name, some may belong to another project: check the app name before acting.';
 const BUSY = 'Another action is still running for this app.';
 const NOPOD = 'This app has no pods right now.';
@@ -114,6 +117,7 @@ const SKIP = 'skipped: plan changed';
 function planSame(kind, k, k2, E) {
   const env = String(k2.env || '').toUpperCase();
   if (env !== String(E || '').toUpperCase() || env !== String(k.env || E).toUpperCase()) return `${SKIP}. The app is now on ${k2.env || 'another environment'}.`;
+  if (k.go && k2.go && k2.go !== k.go) return `${SKIP}. The cluster of ${k2.env || E} changed.`; // FR-237: PREPROD uses đổi giữa lô: env phải gõ đã khác
   if (kind === 'sync') return k2.ban !== k.ban ? `${SKIP}. Git revision changed.` : k2.dang ? `${SKIP}. A sync is already running for this app.` : '';
   if ((k2.so_pod ?? (k2.pods || []).length) !== (k.so_pod ?? (k.pods || []).length)) return `${SKIP}. The number of pods changed.`;
   if (kind === 'rs' && k2.rs !== k.rs) return `${SKIP}. The ReplicaSet changed.`;
@@ -405,7 +409,7 @@ JIG.screen('argo', {
     let turn = 0;
     async function load(fresh) {
       closePop();
-      const my = ++turn, E = JIG.env, prod = E === 'PROD';
+      const my = ++turn, E = JIG.env;
       $('[data-read]').innerHTML = '<span class="spin"></span>Reading Argo…';
       if (st.mode !== 'cmp') {
         list.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="row ag-row ag-skel"><span></span><div class="skel" style="width:${50 + (i * 37) % 40}%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:55%"></div><div class="skel" style="width:28px"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:70%;margin-left:auto"></div></div>`).join('');
@@ -421,9 +425,10 @@ JIG.screen('argo', {
       D.err = D.ok ? null : (parts[0] && parts[0].k) || { loi: 'argo' };
       D.rows = good.flatMap((x) => (x.k.apps || []).map((a) => ({ ...a, env: E, p: x.p, url: x.k.url, aws: AWS.get((x.p ? x.p.ma : '') + '|' + a.ten) || '' })));
       const first = (good[0] || parts[0] || {}).k || {};
+      const prod = E === 'PROD', pc = !prod && parts.some((x) => x.k && x.k.cum === 'prod'); // FR-237: PREPROD uses PROD: mọi ghi gõ «PROD»
       drawToken(first.token, first);
       const luc = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); // như prototype: giờ của máy lúc đọc xong (cầu đệm tối đa 20 giây)
-      $('[data-read]').innerHTML = `${prod ? `<span class="badge err">${icon('shield')}PROD · every write needs the env name</span>` : ''}<span>Read ${esc(luc)}</span>`;
+      $('[data-read]').innerHTML = `${prod ? `<span class="badge err">${icon('shield')}PROD · every write needs the env name</span>` : pc ? `<span class="badge err">${icon('shield')}PROD cluster · every write needs PROD</span>` : ''}<span>Read ${esc(luc)}</span>`;
       // L2: env không đọc được ở vài Project, app trùng tên, repo không có app
       const bad = parts.filter((x) => x.k && x.k.loi);
       const notes = [];
@@ -563,7 +568,17 @@ JIG.screen('argo', {
     }
 
     const onePodWarn = (n) => (n === 1 ? `<div class="callout err" style="margin-top:10px">${icon('alert')}<span>This app has one pod, so it is down until the new pod is Ready.</span></div>` : '');
-    const prodWarn = () => (JIG.env === 'PROD' ? `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>This is <b>PROD</b>. Users see the restart.</span></div>` : '');
+    // FR-237: callout theo cụm của kế hoạch (k.cum), không theo tên env: env PROD giữ câu cũ; PREPROD chạy trên cụm PROD thì câu PP_TEXT (gõ «PROD»)
+    const onProd = (k) => (k && k.cum ? k.cum === 'prod' : JIG.env === 'PROD');
+    const ppWarn = (k) => (onProd(k) && String((k && k.env) || JIG.env).toUpperCase() !== 'PROD' ? `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>${PP_TEXT}</span></div>` : '');
+    const prodWarn = (k) => (!onProd(k) ? '' : ppWarn(k) || `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>This is <b>PROD</b>. Users see the restart.</span></div>`);
+    const typeOf = (k) => (k && k.go) || JIG.env;
+    // Toast hết phiên Argo do trang bật (không dựa vào bọc fetch của ui/chung.js); lô gọi một lần mỗi lô. Cụm PROD: Open Setup tới dòng Argo của hộp PROD access
+    function endedToast() {
+      const prod = (D.parts || []).some((x) => x.k && x.k.cum === 'prod');
+      JIG.toast(esc(prod ? 'Your Argo sign-in has ended. Sign in to Argo PROD in Setup.' : 'Your Argo sign-in has ended. Sign in to Argo again.'), 'err',
+        { action: prod ? { label: 'Open Setup', onClick: () => JIG.openSetup('setup:prod:argo') } : { label: 'Sign in to Argo', onClick: () => signIn() } });
+    }
 
     // Kế hoạch của cầu (POST /argo/xoa/mo): tên thật của Secret, ExternalSecret, khoá AWS, pod, ReplicaSet; can-i của token (1.22, FR-166)
     async function plan(a, viec, pod, secret) {
@@ -578,16 +593,16 @@ JIG.screen('argo', {
         });
         return go ? plan(a, viec, pod, pick) : null;
       }
-      if (!k || k.loi || !k.ma) { if (!(k && k.can_phien_prod)) JIG.toast(esc(why_(k)), 'err'); return null; }
+      if (!k || k.loi || !k.ma) { if (signedOut(k)) endedToast(); else JIG.toast(esc(why_(k)), 'err'); return null; }
       return k;
     }
     // Gửi kế hoạch đã duyệt rồi theo tiến độ. opt.E: env gõ lúc duyệt (lô: chụp lúc bấm, không đọc JIG.env giữa lô); opt.quiet: lô, không toast từng app.
     // Trả {kq: ok | dung | loi | phien, note}; đường một app không await, hành vi như cũ
     async function runJob(a, k, viec, opt = {}) {
       const quiet = !!opt.quiet;
-      const r = await post(a.p && a.p.ma, '/argo/xoa', { ma: k.ma, xac_nhan: opt.E || JIG.env });
+      const r = await post(a.p && a.p.ma, '/argo/xoa', { ma: k.ma, xac_nhan: opt.E || typeOf(k) }); // opt.E: env gõ của lô (go), chụp lúc bấm
       if (r && r.loi === 'doi') { const note = r.cau || 'The pods or the Secret changed since you opened this. Nothing was deleted.'; if (!quiet) { JIG.toast(esc(note), 'warn'); load(true); } return { kq: 'loi', note }; }
-      if (!r || !r.ok || !r.id) { if (r && r.can_phien_prod) return { kq: 'phien', note: why_(r) }; if (!quiet) JIG.toast(esc(why_(r)), 'err'); return { kq: 'loi', note: why_(r), het: planExpired(r) }; }
+      if (!r || !r.ok || !r.id) { if (signedOut(r)) { if (!quiet) endedToast(); return { kq: 'phien', note: why_(r) }; } if (!quiet) JIG.toast(esc(why_(r)), 'err'); return { kq: 'loi', note: why_(r), het: planExpired(r) }; }
       const n = viec === 'pod' ? 1 : viec === 'restart' ? (k.pods.length || 1) : (k.so_pod || a.pods.length);
       const b = { kind: viec, title: TITLE[viec], steps: STEPS[viec](n), at: 0, id: r.id, done: false };
       JOBS.set(keyOf(a), b); ve(keyOf(a));
@@ -600,13 +615,13 @@ JIG.screen('argo', {
       const k = await plan(a, 'nap'); if (!k) return;
       const n = k.pods.length, s = k.secret || {};
       const ok = await JIG.confirm({
-        title: `Reload secrets of ${esc(a.ten)}?`, danger: true, confirm: 'Reload secrets & restart pods', typeToConfirm: JIG.env,
+        title: `Reload secrets of ${esc(a.ten)}?`, danger: true, confirm: 'Reload secrets & restart pods', typeToConfirm: typeOf(k),
         body: `<p>Pods get the values that are on AWS now. Jig will:</p>
             <ol class="ag-plan">
               <li>Delete Secret <code>${esc(s.ten)}</code> (made by ExternalSecret <code>${esc(s.es)}</code>)</li>
               <li>Wait until ExternalSecret makes it again from <code>${esc(s.aws || 'AWS Secrets Manager')}</code></li>
               <li><b>Restart ${podLabel(n)} one at a time</b>, waiting for each new pod to be Ready</li>
-            </ol>${onePodWarn(n)}${prodWarn()}${lastPush(k)}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+            </ol>${onePodWarn(n)}${prodWarn(k)}${lastPush(k)}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
       });
       if (ok) runJob(a, k, 'nap');
     }
@@ -615,9 +630,9 @@ JIG.screen('argo', {
       const k = await plan(a, 'rs'); if (!k) return;
       const n = k.so_pod || a.pods.length;
       const ok = await JIG.confirm({
-        title: `Restart pods of ${esc(a.ten)}?`, danger: true, confirm: 'Delete ReplicaSet', typeToConfirm: JIG.env,
+        title: `Restart pods of ${esc(a.ten)}?`, danger: true, confirm: 'Delete ReplicaSet', typeToConfirm: typeOf(k),
         body: `<p>Jig deletes ReplicaSet <code>${esc(k.rs)}</code>. Its <b>${podLabel(n)} ${n === 1 ? 'stops' : 'stop'} at once</b>; Deployment <code>${esc(a.deploy || a.ten)}</code> makes a new ReplicaSet with the same tag <code>${esc(a.tag)}</code> and new pods.</p>
-            <div class="callout" style="margin-top:10px">${icon('alert')}<span>The service is unavailable until the new pods are Ready (usually 20–60 s). To restart without downtime, open the row and delete pods one by one.</span></div>${prodWarn()}`,
+            <div class="callout" style="margin-top:10px">${icon('alert')}<span>The service is unavailable until the new pods are Ready (usually 20–60 s). To restart without downtime, open the row and delete pods one by one.</span></div>${prodWarn(k)}`,
       });
       if (ok) runJob(a, k, 'rs');
     }
@@ -625,8 +640,8 @@ JIG.screen('argo', {
     async function deletePod(a, podName) {
       const k = await plan(a, 'pod', podName); if (!k) return;
       const ok = await JIG.confirm({
-        title: 'Delete pod?', danger: true, confirm: 'Delete pod', typeToConfirm: JIG.env,
-        body: `<p>Jig deletes pod <code>${esc(podName)}</code>. Kubernetes makes a new pod in its place.</p>${onePodWarn(k.so_pod || a.pods.length)}${prodWarn()}`,
+        title: 'Delete pod?', danger: true, confirm: 'Delete pod', typeToConfirm: typeOf(k),
+        body: `<p>Jig deletes pod <code>${esc(podName)}</code>. Kubernetes makes a new pod in its place.</p>${onePodWarn(k.so_pod || a.pods.length)}${prodWarn(k)}`,
       });
       if (ok) runJob(a, k, 'pod');
     }
@@ -636,8 +651,8 @@ JIG.screen('argo', {
       const k = await plan(a, 'secret'); if (!k) return;
       const s = k.secret || {};
       const ok = await JIG.confirm({
-        title: `Delete Secret of ${esc(a.ten)}?`, danger: true, confirm: 'Delete Secret', typeToConfirm: JIG.env,
-        body: `<p class="ag-mb">Jig deletes Secret <code>${esc(s.ten)}</code>. ExternalSecret <code>${esc(s.es)}</code> makes it again within seconds. Running pods keep the old values until they restart.</p>${prodWarn()}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+        title: `Delete Secret of ${esc(a.ten)}?`, danger: true, confirm: 'Delete Secret', typeToConfirm: typeOf(k),
+        body: `<p class="ag-mb">Jig deletes Secret <code>${esc(s.ten)}</code>. ExternalSecret <code>${esc(s.es)}</code> makes it again within seconds. Running pods keep the old values until they restart.</p>${prodWarn(k)}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
       });
       if (ok) runJob(a, k, 'secret');
     }
@@ -648,9 +663,9 @@ JIG.screen('argo', {
       const k = await plan(a, 'restart'); if (!k) return;
       const n = k.pods.length;
       const ok = await JIG.confirm({
-        title: `Restart pods of ${esc(a.ten)} one by one?`, danger: true, confirm: 'Restart pods one by one', typeToConfirm: JIG.env,
+        title: `Restart pods of ${esc(a.ten)} one by one?`, danger: true, confirm: 'Restart pods one by one', typeToConfirm: typeOf(k),
         body: `<p>Jig deletes the <b>${podLabel(n)}</b> one at a time. Kubernetes makes a new pod for each; Jig waits until it is Ready before the next.</p>
-            <ol class="ag-plan">${k.pods.map((p) => `<li>Delete pod <code>${esc(p)}</code>, wait for its new pod</li>`).join('')}</ol>${onePodWarn(k.so_pod || n)}${prodWarn()}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
+            <ol class="ag-plan">${k.pods.map((p) => `<li>Delete pod <code>${esc(p)}</code>, wait for its new pod</li>`).join('')}</ol>${onePodWarn(k.so_pod || n)}${prodWarn(k)}<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>`,
       });
       if (ok) runJob(a, k, 'restart');
     }
@@ -671,7 +686,7 @@ JIG.screen('argo', {
     // FR-197: Sync. Mở hộp chỉ đọc (Argo so lại với Git), gõ tên env ở mọi env, theo dõi operation tới khi xong (tối đa 5 phút, 1.22)
     async function sync(a) {
       const k = await post(a.p && a.p.ma, '/argo/sync/mo', { app: a.ten });
-      if (!k || k.loi) { if (!(k && k.can_phien_prod)) JIG.toast(esc(why_(k)), 'err'); return; }
+      if (!k || k.loi) { if (signedOut(k)) endedToast(); else JIG.toast(esc(why_(k)), 'err'); return; }
       const warn = [];
       if (k.dang) warn.push('A sync is already running for this app' + (k.op && k.op.ai ? ', started by ' + k.op.ai : '') + '. Wait for it to finish.');
       if (!k.ban) warn.push('Argo could not read the Git revision of this app, so Jig cannot sync it here.');
@@ -680,12 +695,12 @@ JIG.screen('argo', {
       if (k.tu_dong) warn.push('This app also syncs by itself when Git changes.');
       if (k.dang || !k.ban) { JIG.toast(esc(warn.join(' ')), 'warn'); return; }
       const ok = await JIG.confirm({
-        title: `Sync ${esc(a.ten)}?`, confirm: 'Sync', danger: JIG.env === 'PROD', typeToConfirm: JIG.env,
-        body: `<p>Argo applies Git to <b>${esc(JIG.env)}</b>.</p><div class="ag-diff"><span class="tag">${esc(a.tag || 'tag unknown')}</span>${icon('right')}<span class="tag ag-new" title="${esc(k.tin && k.tin.chu ? k.tin.chu + (k.tin.ai ? ' — ' + k.tin.ai : '') : 'Git revision of ' + (k.dich || 'HEAD'))}">${esc(short(k.ban))}</span></div>${warn.length ? `<div class="callout" style="margin-top:10px">${icon('alert')}<span>${esc(warn.join(' '))}</span></div>` : ''}<p class="faint" style="margin:10px 0 0">Jig never prunes or deletes resources on Sync.</p>`,
+        title: `Sync ${esc(a.ten)}?`, confirm: 'Sync', danger: onProd(k), typeToConfirm: typeOf(k),
+        body: `<p>Argo applies Git to <b>${esc(JIG.env)}</b>.</p><div class="ag-diff"><span class="tag">${esc(a.tag || 'tag unknown')}</span>${icon('right')}<span class="tag ag-new" title="${esc(k.tin && k.tin.chu ? k.tin.chu + (k.tin.ai ? ' — ' + k.tin.ai : '') : 'Git revision of ' + (k.dich || 'HEAD'))}">${esc(short(k.ban))}</span></div>${warn.length ? `<div class="callout" style="margin-top:10px">${icon('alert')}<span>${esc(warn.join(' '))}</span></div>` : ''}${ppWarn(k)}<p class="faint" style="margin:10px 0 0">Jig never prunes or deletes resources on Sync.</p>`,
       });
       if (!ok) return;
-      const r = await post(a.p && a.p.ma, '/argo/sync', { ma: k.ma, xac_nhan: JIG.env });
-      if (!r || !r.ok) { if (!(r && r.can_phien_prod)) JIG.toast(esc(why_(r)), r && r.kieu === 'khong_ro' ? 'warn' : 'err'); load(true); return; }
+      const r = await post(a.p && a.p.ma, '/argo/sync', { ma: k.ma, xac_nhan: typeOf(k) });
+      if (!r || !r.ok) { if (signedOut(r)) endedToast(); else JIG.toast(esc(why_(r)), r && r.kieu === 'khong_ro' ? 'warn' : 'err'); load(true); return; }
       const key = keyOf(a), b = { kind: 'sync', done: false };
       JOBS.set(key, b); redrawRow(a);
       const { end, op, t0 } = await syncWatch(a, k);
@@ -700,7 +715,7 @@ JIG.screen('argo', {
     }
 
     // FR-217 (AC-328): Hard refresh = Argo đọc lại Git và cụm (GET ?refresh=hard ở cầu). Không hộp, không gõ env, không Activity (Q-5).
-    // Cụm PROD chưa có phiên PROD: cầu trả can_phien_prod, phần chung lo (AC-329). Lô: hardRefreshMany, tối đa 3 app cùng lúc, đọc lại bảng một lần.
+    // FR-237: luôn bật, cả cụm PROD (đọc bằng token Argo PROD của Keychain). Token hết: endedToast. Lô: hardRefreshMany, tối đa 3 app cùng lúc, đọc lại bảng một lần.
     async function refreshOne(a) {
       const key = keyOf(a), cur = JOBS.get(key);
       if (cur && !cur.done) return { loi: 'ban', cau: BUSY };
@@ -713,7 +728,7 @@ JIG.screen('argo', {
     async function hardRefresh(a) {
       const r = await refreshOne(a);
       if (el.isConnected) await load(true);
-      if (!r || !r.ok) { if (!(r && r.can_phien_prod)) JIG.toast(esc(why_(r)), 'err'); return; }
+      if (!r || !r.ok) { if (signedOut(r)) endedToast(); else JIG.toast(esc(why_(r)), 'err'); return; }
       JIG.toast(`Hard refresh of <b>${esc(a.ten)}</b> finished.`, 'ok');
     }
     async function hardRefreshMany(xs) {
@@ -723,12 +738,14 @@ JIG.screen('argo', {
     }
     JIG.argo.hardRefreshMany = hardRefreshMany;
     JIG.argo.freshPlan = freshPlan; // AC-325: AC-326 gọi trước mỗi POST /argo/sync của lô
-    // AC-321: nút Hard refresh của thanh chọn: lô rồi một toast tổng (can_phien_prod: toast Sign in to PROD do phần chung lo, AC-329)
+    JIG.argo.restartPods = restartPods; JIG.argo.hardRefresh = hardRefresh; // AC-381: test hộp một app (gõ env theo cụm) gọi thẳng
+    // AC-321: nút Hard refresh của thanh chọn: lô rồi một toast tổng (token hết phiên: một endedToast cho cả lô)
     async function hardRefreshSel(xs) {
       const r = await hardRefreshMany(xs);
       const nm = xs.length === 1 ? `<b>${esc(xs[0].ten)}</b>` : `${xs.length} apps`;
       if (!r.loi) JIG.toast(`Hard refresh of ${nm} finished.`, 'ok');
-      else if (r.kq.some((x) => !(x && x.ok) && !(x && x.can_phien_prod))) JIG.toast(`Hard refresh of ${nm}: ${r.ok} ok, ${r.loi} failed.`, r.ok ? 'warn' : 'err');
+      if (r.kq.some(signedOut)) endedToast();
+      if (r.loi && r.kq.some((x) => !(x && x.ok) && !signedOut(x))) JIG.toast(`Hard refresh of ${nm}: ${r.ok} ok, ${r.loi} failed.`, r.ok ? 'warn' : 'err');
     }
     // ── FR-217 (AC-322): Sync, Restart pods, Reload secrets theo lô: mở kế hoạch từng app (chỉ đọc), MỘT hộp xác nhận, gõ env một lần (Q-2) ──
     // Env E chụp lúc bấm; mọi bước sau gửi xac_nhan: E, không đọc JIG.env giữa lô (W.nhanEnv của shell đổi env không qua busy()).
@@ -737,13 +754,13 @@ JIG.screen('argo', {
     const openPlan = (kind, a) => (kind === 'sync' ? post(a.p && a.p.ma, '/argo/sync/mo', { app: a.ten }) : post(a.p && a.p.ma, '/argo/xoa/mo', { app: a.ten, viec: kind }));
     const stamp = (k) => { if (k && k.ma && !k.loi) k._luc = Date.now(); return k; };
     // FR-217 (AC-325): kế hoạch của x trước khi gửi. Còn hạn (và không ép) thì dùng nguyên; gần hết hạn hay cầu vừa báo hết hạn (force) thì mở lại kế hoạch
-    // của riêng app đó: khớp hộp đã duyệt (planSame) thì trả kế hoạch mới (mã mới), lệch thì {kq: 'bo'} (bỏ qua, lô đi tiếp), cần phiên PROD {kq: 'phien'},
+    // của riêng app đó: khớp hộp đã duyệt (planSame) thì trả kế hoạch mới (mã mới), lệch thì {kq: 'bo'} (bỏ qua, lô đi tiếp), token Argo hết phiên {kq: 'phien'},
     // mở lại lỗi {kq: 'loi'}. Không gửi mã cũ, không hỏi lại. Dùng chung cho Restart/Reload (runBatch) và Sync (AC-326).
     async function freshPlan(kind, x, E, force = false) {
       if (!force && !planOld(x.k)) return { k: x.k };
       let k2;
       try { k2 = stamp(await openPlan(kind, x.a)); } catch { k2 = { loi: 'mang', cau: 'Jig cannot be reached.' }; }
-      if (k2 && k2.can_phien_prod) return { kq: 'phien', note: why_(k2) };
+      if (signedOut(k2)) return { kq: 'phien', note: why_(k2) };
       if (k2 && k2.loi === 'chon-secret') return { kq: 'bo', note: `${SKIP}. The app now has ${MULTI_ES}.` };
       if (!k2 || k2.loi || !k2.ma) return { kq: 'loi', note: why_(k2) };
       const w = planSame(kind, x.k, k2, E);
@@ -774,47 +791,50 @@ JIG.screen('argo', {
         const E = JIG.env, part = D.parts.find((x) => x.k && !x.k.loi), prod = !!part && part.k.cum === 'prod';
         const first = stamp(await openPlan(kind, xs[0]));
         const ks = [first, ...(await pool(4, xs.slice(1), async (a) => stamp(await openPlan(kind, a))))];
-        if (ks.some((k) => k && k.can_phien_prod)) return null; // toast Sign in to PROD là của phần chung (AC-329)
+        if (ks.some(signedOut)) { endedToast(); return null; } // FR-237: một toast hết phiên cho cả lô, không mở hộp
         const vao = [], bo = [...out];
         xs.forEach((a, i) => { const w = planWhy(kind, ks[i], E); if (w) bo.push({ a, why: w }); else vao.push({ key: keyOf(a), a, k: ks[i] }); });
         if (!vao.length) { JIG.toast(esc(bo.map((x) => `${x.a.ten}: ${x.why}`).join(' ')), 'warn'); return null; }
         const n = vao.length, nm = `${n} ${n === 1 ? 'app' : 'apps'}`;
+        const go = (vao[0].k && vao[0].k.go) || (prod ? 'PROD' : E); // FR-237: env phải gõ (PREPROD trên cụm PROD gõ «PROD»), chụp một lần như E (AC-324)
         const ok2 = await JIG.confirm({
-          title: `${LO_VERB[kind]} ${nm} on ${esc(E)}?`, danger: kind !== 'sync' || prod, confirm: `${LO_VERB[kind]} ${nm}`, typeToConfirm: E,
+          title: `${LO_VERB[kind]} ${nm} on ${esc(E)}?`, danger: kind !== 'sync' || prod, confirm: `${LO_VERB[kind]} ${nm}`, typeToConfirm: go,
           body: `<p>${kind === 'sync' ? `Argo applies Git to <b>${esc(E)}</b> for each app. Jig never prunes or deletes resources on Sync.`
             : kind === 'rs' ? 'Jig deletes the ReplicaSet of each app, one app at a time; Deployment makes new pods with the same tag.'
               : 'Jig deletes the Secret of each app, waits until ExternalSecret makes it again from AWS, then restarts its pods one at a time.'}</p>
             <ol class="ag-plan ag-lo-list">${vao.map((x) => planLine(kind, x.a, x.k)).join('')}</ol>
             ${kind === 'rs' ? `<div class="callout" style="margin-top:10px">${icon('alert')}<span>The service is unavailable until the new pods are Ready (usually 20–60 s). To restart without downtime, open the row and delete pods one by one.</span></div>` : ''}
             ${bo.length ? `<div class="callout" style="margin-top:10px">${icon('alert')}<div><b>Not included</b><ul class="ag-lo-list">${bo.map((x) => `<li><b>${esc(x.a.ten)}</b>: ${esc(x.why)}</li>`).join('')}</ul></div></div>` : ''}
+            ${prod && E !== 'PROD' ? `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>${PP_TEXT}</span></div>` : ''}
             ${prod ? `<div class="callout err" style="margin-top:10px">${icon('shield')}<span>This is the <b>PROD</b> cluster. Users see ${kind === 'sync' ? 'the sync' : 'the restart'}.</span></div>` : ''}
             ${kind === 'sync' ? '' : '<p class="faint" style="margin:10px 0 0">Jig cannot undo this.</p>'}`,
         });
         if (!ok2) return null; // Cancel: không POST ghi; kế hoạch tự hết hạn ở cầu
         const luc = Date.now(); vao.forEach((x) => { x.k._luc = x.k._luc || luc; }); // AC-325: tuổi kế hoạch tính từ lúc cầu trả (trước khi người dùng gõ env)
         LO.ds = vao; ok = true;
-        return runBatch(kind, vao, E);
+        return runBatch(kind, vao, E, go);
       } finally { if (!ok) LO.dang = false; }
     }
-    // Chạy lô đã duyệt. Restart/Reload (AC-324): TUẦN TỰ, app sau chỉ bắt đầu khi app trước Ready; một app hỏng (lỗi, quá hạn chờ Ready, cần phiên PROD)
-    // thì dừng lô, app còn lại Not started. Sync (AC-326): SONG SONG tối đa 3 app (pool), một app lỗi không dừng app khác; trừ cần phiên PROD
-    // (AC-327): app chưa gửi thành Not started, app đã gửi theo tới xong. Toast Sign in to PROD là của phần chung (ui/chung.js, AC-329), trang không tự toast.
-    // LO.dang bật suốt lô kể cả lúc chuyển app, tắt sau toast tổng; mọi POST gửi xac_nhan: E. Không dựa vào el: rời màn lô vẫn chạy.
-    async function runBatch(kind, plans, E) {
+    // Chạy lô đã duyệt. Restart/Reload (AC-324): TUẦN TỰ, app sau chỉ bắt đầu khi app trước Ready; một app hỏng (lỗi, quá hạn chờ Ready, token Argo hết phiên)
+    // thì dừng lô, app còn lại Not started. Sync (AC-326): SONG SONG tối đa 3 app (pool), một app lỗi không dừng app khác; trừ token Argo hết phiên
+    // (AC-327, FR-237): app chưa gửi thành Not started, app đã gửi theo tới xong; trang bật MỘT endedToast mỗi lô.
+    // LO.dang bật suốt lô kể cả lúc chuyển app, tắt sau toast tổng; mọi POST gửi xac_nhan: go (env phải gõ, chụp lúc bấm). Không dựa vào el: rời màn lô vẫn chạy.
+    async function runBatch(kind, plans, E, go = E) {
       const kq = [];
       try {
         plans.forEach((x) => { x.tt = 'cho'; ve(x.key); });
         if (kind === 'sync') {
-          const het = { co: false }; // AC-327: cầu báo cần phiên PROD (POST ghi hay mở lại) → app CHƯA gửi không gửi nữa (Not started); app đã gửi theo tới xong
+          const het = { co: false }; // AC-327: cầu báo token Argo hết phiên (POST ghi hay mở lại) → app CHƯA gửi không gửi nữa (Not started); app đã gửi theo tới xong
           const rs = await pool(3, plans, async (x) => {
             if (het.co) { x.tt = 'khong'; x.note = ''; ve(x.key); return { kq: 'khong', note: '' }; }
             let r;
-            try { r = await syncOne(x, E, het); } catch { r = { kq: 'loi', note: 'Jig cannot be reached.' }; }
+            try { r = await syncOne(x, E, het, go); } catch { r = { kq: 'loi', note: 'Jig cannot be reached.' }; }
             x.tt = r.kq === 'ok' || r.kq === 'bo' || r.kq === 'khong' ? r.kq : 'loi'; x.note = r.note || ''; ve(x.key);
             return r;
           });
           plans.forEach((x, i) => kq.push({ x, kq: (rs[i] && rs[i].kq) || 'loi', note: x.note || (rs[i] && rs[i].note) || '' }));
           if (el.isConnected) await load(true); // cầu đã xoá đệm argo-app sau mỗi Sync: đọc lại bảng một lần cho cả lô
+          if (kq.some((r) => r.kq === 'phien')) endedToast();
           batchDone(kind, kq, E);
           return { kind, E, kq };
         }
@@ -825,22 +845,23 @@ JIG.screen('argo', {
           let r;
           try {
             let f = await freshPlan(kind, x, E); // AC-325: kế hoạch gần hết hạn thì mở lại trước khi gửi
-            r = f.kq ? f : await runJob(x.a, x.k, kind, { E, quiet: true });
-            if (!f.kq && r && r.het) { f = await freshPlan(kind, x, E, true); r = f.kq ? f : await runJob(x.a, x.k, kind, { E, quiet: true }); } // cầu báo hết hạn: mở lại MỘT lần
+            r = f.kq ? f : await runJob(x.a, x.k, kind, { E: go, quiet: true });
+            if (!f.kq && r && r.het) { f = await freshPlan(kind, x, E, true); r = f.kq ? f : await runJob(x.a, x.k, kind, { E: go, quiet: true }); } // cầu báo hết hạn: mở lại MỘT lần
           } catch { r = { kq: 'loi', note: 'Jig cannot be reached.' }; }
           if (r && r.kq === 'bo') { x.tt = 'bo'; x.note = r.note; ve(x.key); kq.push({ x, kq: 'bo', note: r.note }); continue; } // lệch không phải hỏng: không dừng lô
           x.tt = r && r.kq === 'ok' ? 'ok' : 'loi'; x.note = (r && r.note) || '';
           kq.push({ x, kq: (r && r.kq) || 'loi', note: x.note });
           if (x.tt !== 'ok') stop = x;
         }
+        if (kq.some((r) => r.kq === 'phien')) endedToast();
         batchDone(kind, kq, E);
         return { kind, E, kq };
       } finally { LO.dang = false; plans.forEach((x) => ve(x.key)); }
     }
     // Một app của lô Sync (AC-326): kế hoạch gần hết hạn thì mở lại (AC-325), gửi mã với xac_nhan E trong Project của app; cầu báo hết hạn thì mở lại
     // MỘT lần rồi gửi mã mới (mã cũ không gửi lần hai); gửi được thì theo operation như Sync một app. Trả {kq: ok | loi | bo | phien, note}, không toast.
-    // het (AC-327): cờ chung của lô; cần phiên PROD thì bật NGAY (trước khi trả về) và mọi app chưa gửi dừng trước POST /argo/sync → {kq: 'khong'}.
-    async function syncOne(x, E, het = { co: false }) {
+    // het (AC-327): cờ chung của lô; token Argo hết phiên thì bật NGAY (trước khi trả về) và mọi app chưa gửi dừng trước POST /argo/sync → {kq: 'khong'}.
+    async function syncOne(x, E, het = { co: false }, go = E) {
       const a = x.a, key = x.key;
       x.tt = 'chay'; ve(key);
       const phien = (f) => { if (f && f.kq === 'phien') het.co = true; return f; };
@@ -848,10 +869,10 @@ JIG.screen('argo', {
       let f = phien(await freshPlan('sync', x, E));
       if (f.kq) return f;
       if (het.co) return khong;
-      const send = () => post(a.p && a.p.ma, '/argo/sync', { ma: x.k.ma, xac_nhan: E });
+      const send = () => post(a.p && a.p.ma, '/argo/sync', { ma: x.k.ma, xac_nhan: go });
       let r = await send();
       if (!(r && r.ok) && planExpired(r)) { f = phien(await freshPlan('sync', x, E, true)); if (f.kq) return f; if (het.co) return khong; r = await send(); }
-      if (!r || !r.ok) return phien({ kq: r && r.can_phien_prod ? 'phien' : 'loi', note: why_(r) });
+      if (!r || !r.ok) return phien({ kq: signedOut(r) ? 'phien' : 'loi', note: why_(r) });
       const b = { kind: 'sync', done: false };
       JOBS.set(key, b); ve(key);
       let w;
@@ -861,7 +882,7 @@ JIG.screen('argo', {
       return { kq: 'ok', note: '' };
     }
     // FR-217 (AC-326): MỘT toast tổng cuối lô (Sync, Restart, Reload) «x ok, y failed, z skipped, w not started», giữ tới khi bấm (JIG.toast action, AC-331),
-    // nút Details mở từng app; luôn báo macOS (lô dài, người dùng có thể đã rời Jig). App bị cầu từ chối vì cần phiên PROD đếm là failed, app sau nó not started (AC-327); toast Sign in to PROD là của phần chung (AC-329).
+    // nút Details mở từng app; luôn báo macOS (lô dài, người dùng có thể đã rời Jig). App bị từ chối vì token Argo hết phiên đếm là failed, app sau nó not started (AC-327); toast hết phiên do runBatch bật một lần.
     const LO_NAME = { sync: 'Sync', rs: TITLE.rs, nap: TITLE.nap };
     const LO_TT = { ok: ['ok', 'OK'], bo: ['warn', 'Skipped'], khong: ['warn', 'Not started'] };
     function batchDone(kind, kq, E) {
