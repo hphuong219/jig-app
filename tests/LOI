@@ -10,6 +10,7 @@ tests/workspace.py
 tests/gop.py
 tests/memo_gop.py
 tests/ket_noi.py
+tests/khung_huy.py  # AC-486
 tests/bo_vai.py  # FR-173, AC-266
 tests/xac_nhan.py  # FR-171, AC-264
 tests/hoi_claude.py

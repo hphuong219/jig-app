@@ -115,6 +115,8 @@ def rescan() -> dict:
     if refuse:
         return refuse
     k = scan_code({r: m.get("gitlab") or "" for r, m in p["repos"].items()})
+    if runner.cancelled():  # AC-486: quét bị giết vẫn trả phần repo đã xong mà không có loi; không ghi khuôn cụt
+        return {"huy": True, "kieu": "huy", "loi": "Cancelled. Nothing was changed."}
     if k.get("loi"):
         return {"loi": k["loi"].rstrip(".") + ". Nothing was changed."}
     on = suggested(k["repos"])
@@ -201,7 +203,8 @@ class Find:
         def one(x):
             self.code["xong"] += 1
         try:
-            k = scan_code(paths, one, self.started)
+            with runner.task(""):  # AC-486: rời tác vụ của /du-an/tim — Cancel không giết quét; Project đã lưu chạy nốt (find_stop chay_not), chưa lưu thì f.stop() giết
+                k = scan_code(paths, one, self.started)
         except Exception:  # trang chờ `het`: hỏng thì vẫn phải báo hết
             with self.lock:
                 self.code["het"] = True
@@ -282,6 +285,9 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
     activity.log_event("TIM", "jenkins", "repo=%d" % f.repos, "giay=%.1f" % (f.end - f.start), "rc=%s" % rc)
     if f.stopped:
         return {"loi": "Cancelled.", "huy": True}
+    if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486: tác vụ bị Cancel (/tac-vu/huy)
+        f.stop()
+        return {"loi": "Cancelled.", "huy": True}
     if rc in (124, 127):
         f.stop()
         return {"loi": out.strip() if rc == 127 else "The search did not finish in 4 minutes. Check your VPN or network."}
@@ -309,12 +315,17 @@ def searched(link: str, find_code: str = "", target: str = "") -> dict:
         return {**k, "hang": [dict(h) for h in k["hang"]], "dang_quet": not f.code["het"]}
 
 
+SM_CANCELLED = {"huy": True, "kieu": "huy", "loi": "Cancelled."}
+
+
 def sm_done(env: str, profile: str, tag: str) -> dict:
     """Bước đầu `locate` chứng minh profile có secret của env. Người dùng chọn profile, bước sau `match` chỉ đếm tên key theo repo."""
     if env.upper() not in du_an.KNOWN_ENVS or not du_an.CODE_RE.match(tag) or not last_scan:
         return {"loi": "Find repos first."}
     if not profile:
         rc, log = aws.run_sm("locate", "--env", env, limit=120)
+        if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486: không xoá profile đã đo
+            return dict(SM_CANCELLED)
         m = re.search(r"RESULT=FOUND .*?: (.+)", log)
         aws.measured[env] = {p.strip() for p in m.group(1).split(",")} if m else set()
         return {"profile": sorted(aws.measured[env])} if m else {"loi": "No signed-in AWS profile has secrets for this environment. Sign in to AWS below."}
@@ -324,6 +335,8 @@ def sm_done(env: str, profile: str, tag: str) -> dict:
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
         rc, log = aws.run_sm("match", "--profile", profile, "--env", env, "--project", tag, "--services", ",".join(sorted(last_scan)), "--out", str(file))
+        if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486
+            return dict(SM_CANCELLED)
         if rc != 0 or not file.is_file():
             return {"loi": "Could not read secret names from AWS."}
         job_plan = json.loads(file.read_text(encoding="utf-8"))

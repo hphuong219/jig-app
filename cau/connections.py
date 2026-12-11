@@ -27,6 +27,7 @@ checked_at: dict[str, float] = {}
 lock = threading.Lock()
 busy: dict[str, dict] = {}  # AC-460: lượt kiểm đang chạy theo dịch vụ
 busy_lock = threading.Lock()
+CANCELLED = {"huy": True, "kieu": "huy", "loi": "Cancelled."}  # AC-486: lượt kiểm bị Cancel
 
 
 def note(svc: str, ok: bool, reason: str = "") -> None:
@@ -174,10 +175,17 @@ def setup_check(item: str) -> dict:
             job = busy[item] = {"xong": threading.Event(), "kq": {"loi": "Check did not finish."}}
     if not mine:
         job["xong"].wait()
-        return dict(job["kq"])
+        k = dict(job["kq"])
+        if not k.get("huy"):
+            return k
+        k = _check(item)  # AC-486: lượt chính bị huỷ (tác vụ của Setup) thì người chờ ké tự kiểm một lần, không vào busy lần hai
+        if not k.get("huy"):
+            note(item, not k.get("loi"), k.get("loi", ""))
+        return dict(k)
     try:
         k = _check(item)
-        note(item, not k.get("loi"), k.get("loi", ""))
+        if not k.get("huy"):  # AC-486: bị huỷ không nói gì về dịch vụ: state, checked_at giữ nguyên
+            note(item, not k.get("loi"), k.get("loi", ""))
         job["kq"] = k
     finally:
         with busy_lock:
@@ -188,12 +196,14 @@ def setup_check(item: str) -> dict:
 
 def try_token(item: str, name: str, value: str) -> dict:
     """M-ST16: thử token CHƯA lưu. Token chỉ vào biến môi trường của tiến trình con này (biến thắng Keychain, keychain.export_env), không qua argv, không ghi đâu.
-    Không ghi trạng thái chung: token hỏng ở đây không nói gì về token đang lưu."""
+    Không ghi trạng thái chung: token hỏng ở đây không nói gì về token đang lưu. Bị huỷ thì trả nguyên kết quả huỷ (AC-486)."""
     return _check(item, {name: value})
 
 
 def _check(item: str, env: dict | None = None) -> dict:
     rc, out = runner.run("kiem", item, limit=30, env=env) if env else runner.run("kiem", item, limit=30)
+    if rc in (runner.HUY_TRUOC, runner.HUY_DO) or runner.cancelled():  # AC-486: trước khi đọc JSON, kẻo thành «Token is missing…»
+        return dict(CANCELLED)
     if rc == 127:
         return {"loi": out.strip()}
     try:

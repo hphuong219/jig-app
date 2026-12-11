@@ -90,9 +90,14 @@ def log_action(action_name: str, result: str, *, nguon: str | None = None, danh_
 
 
 def write_res(rc: int, out: str, source: str = "Jenkins") -> str:
-    """Kết quả của một lệnh ghi cho nhật ký: ok, khong_ro (quá giờ), tu_choi (401/403, AC-371: nguồn từ chối danh tính này), loi."""
+    """Kết quả của một lệnh ghi cho nhật ký: ok, khong_ro (quá giờ), tu_choi (401/403, AC-371: nguồn từ chối danh tính này), loi.
+    AC-486: Cancel xét trước classify (classify trả kieu huy cho cả hai): 130 chưa gửi gì là huy; 131 giết lúc đang chạy là khong_ro."""
     if rc == 0:
         return "ok"
+    if rc == runner.HUY_TRUOC:
+        return "huy"
+    if rc == runner.HUY_DO:
+        return "khong_ro"
     kind = runner.classify(rc, out, source, write=True)["kieu"]
     return "khong_ro" if kind == "khong_ro" else "tu_choi" if kind in ("het_han", "quyen") else "loi"
 

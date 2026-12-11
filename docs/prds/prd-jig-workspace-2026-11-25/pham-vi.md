@@ -35,7 +35,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `jenkins_cfm.mr_read()`, `jenkins_cfm.tag_commit()`, `doi_chieu_env.main()`, `doi_chieu_env.main_node()` | Project | pool trong tiến trình con: cả tiến trình chỉ có một Project (JIG_DU_AN) | 1 000 yêu cầu (tiến trình con) |
 | `jenkins_cfm.table()` (AC-453) | Project | pool `TABLE_PAR` trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN); `set_pause` ghi lại rồi phát theo thứ tự env | `man/jenkins/tests/jenkins_bang_song_song.py` |
 | `sm_boto.cmd_list()`, `sm_boto.cmd_get()` (AC-450: `nguon/aws/sm_boto.py`) | Project | pool `LUONG` trong tiến trình con chạy trong venv, mang `--project` của phạm vi: cả tiến trình chỉ có một Project | `man/secret/tests/sm_boto_song_song.py` |
-| `connections.check_due()` (AC-460) | cả Mac | `owner.spawn` mỗi dịch vụ quá hạn rồi join; token của cả Mac, không đọc Project | `tests/ket_noi.py` |
+| `connections.check_due()` (AC-460) | cả Mac | `owner.spawn` mỗi dịch vụ quá hạn rồi join; token của cả Mac, không đọc Project; lượt `setup_check` bị huỷ (tác vụ của Setup) không ghi `note`; luồng chờ ké nhận `huy` thì tự kiểm lại một lần (AC-486) | `tests/ket_noi.py`, `tests/khung_huy.py` |
 | `gl_cmd.mr_list()` (PRD Jig Midnight FR-186: `nguon/gitlab/gl_cmd.py`) | Project | pool trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 | `gl_cmd.mr_view()` (AC-347 FR-225: `nguon/gitlab/gl_cmd.py`) | Project | pool 4 luồng trong tiến trình con đọc chi tiết, approvals, tệp đổi, discussions song song rồi job pipeline: cả tiến trình chỉ có một Project (JIG_DU_AN) | `man/git/tests/gl_lenh.py` |
 | `prod_access._bat_dau()`, `prod_access._giam()` (PRD bỏ phiên PROD FR-233: `cau/prod_access.py`) | cả Mac, theo workspace truyền tường minh | `owner.spawn(_giam)` một lượt mỗi khoá (nguon, ws) (`_dang`); `_giam` `owner.spawn(_goi)` chạy phép kiểm của chủ nguồn rồi `join(TIMEOUT=10)`, quá giờ thì ghi loi/qua_gio, kết quả về muộn bị bỏ (thế hệ `_gen`); không đọc Project | quét mã; `man/setup/tests/prod_access.py` |
@@ -97,9 +97,9 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `jenkins.jobs` | Project | mỗi job có `du_an`; `/lich-su` lọc, `/viec/` của Project khác là 409 khi yêu cầu nêu Project | job của A xem từ B |
 | `jenkins.job_lock`, `mr.tag_lock`, `sm.sm_lock`, `sm.compare_lock` | cả Mac | một việc mỗi lúc như cũ; `owner.JobLock` nhớ Project đang giữ, không chặn đổi Project | câu báo nêu Project; `dang_chay` |
 | `sm.plan_locks` | từng tệp | mỗi tệp kế hoạch của skill một khoá: lập (skill ghi, cầu đọc) và chạy không chen nhau | dry-run của B chen giữa lúc A đẩy |
-| `client.measured` (FR-215: `nguon/aws/client.py`, trước là `sm.measured`) | Project | `owner.PerProject` | profile chứng minh ở A không dùng ở B |
+| `client.measured` (FR-215: `nguon/aws/client.py`, trước là `sm.measured`) | Project | `owner.PerProject`; `project.sm_done` không ghi khi bị huỷ (AC-486) | profile chứng minh ở A không dùng ở B, `tests/khung_huy.py` |
 | `sm.compare_running` | cả Mac, mang `du_an` | tiến độ chỉ hiện ở Project đang so | Compare của A không hiện ở B |
-| `project.finds`, `project.finds_lock` | cả Mac | lượt Find theo mã ngẫu nhiên của trang (tối đa 8): tiến độ, tiến trình con để Cancel; không token; bảng kết quả vẫn ở `last_scan` theo Project | `man/setup/tests/tim_du_an.py` |
+| `project.finds`, `project.finds_lock` | cả Mac | lượt Find theo mã ngẫu nhiên của trang (tối đa 8): tiến độ, tiến trình con để Cancel; không token; bảng kết quả vẫn ở `last_scan` theo Project; `Find._scan` (`owner.spawn`) bọc `runner.task("")`: quét mã của Project đã lưu chạy nốt khi Cancel tác vụ; quét chưa lưu dừng qua `/du-an/tim/huy` (AC-486) | `man/setup/tests/tim_du_an.py`, `tests/khung_huy.py`, `man/setup/tests/tim_du_an.py` |
 | `project.last_scan`, `project.last_group` | Project | `owner.PerProject`; lưu repo xong vẫn giữ, xoá Project thì bỏ | bảng quét của A |
 | `argo.sync_running` | Project | `owner.PerProject` | tiến độ sync của A hỏi từ B |
 | `login.argo_lock`, `login.argo_children`, `login.argo_reports`, `login.argo_app`, `login.argo_app_lock` (FR-215: `nguon/argo/login.py`) | cả Mac | một phiên đăng nhập Argo | quét mã |
@@ -115,7 +115,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `codes.code_lock`, `codes.wrong_streak`, `codes.lock_until`, `codes.remembered_until` | cả Mac | mã xác nhận của máy | `tests/ma_nho.py` |
 | `matrix.state_lock`, `request.lock`, `workspaces.lock` | cả Mac | khoá đọc-sửa-ghi tệp | 1 000 yêu cầu |
 | `tools.slots` | cả Mac | chỗ giữ đường của từng công cụ (FR-83); màn, nguồn ghi một lần lúc nạp module (FR-215) | quét mã |
-| `connections.state`, `connections.checked_at`, `connections.lock` | cả Mac | trạng thái kết nối | quét mã |
+| `connections.state`, `connections.checked_at`, `connections.lock` | cả Mac | trạng thái kết nối; không đổi khi lượt kiểm bị huỷ (AC-486) | quét mã, `tests/khung_huy.py` |
 | `connections.busy`, `connections.busy_lock` (AC-460) | cả Mac | lượt kiểm đang chạy theo dịch vụ; người gọi sau chờ và nhận bản sao kết quả | `tests/ket_noi.py` |
 | `board.flight` (AC-459, Waiting Midnight) | từng Project | khoá single-flight theo mã Project; chỉ giữ Lock, không giữ dữ liệu | `man/cho/tests/cho_duyet.py` |
 | `prod_session._lock`, `prod_session._session`, `prod_session._secret`, `prod_session._flags`, `prod_session._job`, `prod_session._child` | cả Mac | phiên PROD của máy | `tests/prod_session.py` |

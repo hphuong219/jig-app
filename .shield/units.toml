@@ -3399,3 +3399,27 @@ scope = ["build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "CHAN
 receipt_cmd = "python3 tools/bien_lai.py AC-464 tests/bat_bien.py"
 falsifier = "PlistBuddy đọc CFBundleIdentifier hay LSEnvironment:JIG_KEYCHAIN_SERVICE của jig-fork.app khác vn.jig.fork; grep classforme trong Info.plist fork còn khớp; hoặc CFBundleIdentifier của Jig.app thường khác vn.classforme.jig"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-486"
+type = "AC"
+fr = ["FR-266"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Cầu của Khung: Activity rc 130→huy, 131→khong_ro (Cancelled trung tính); connections không note khi huỷ, người chờ ké kiểm lại; rescan, sm_done, Find không ghi khi huỷ"
+scope = ["cau/activity.py", "cau/connections.py", "cau/project.py", "shell.html", "tests/khung_huy.py", "tests/hoat_dong.test.cjs", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-486 tests/khung_huy.py tests/hoat_dong.test.cjs"
+falsifier = "write_res(131)=='loi' hay write_res(130)!='huy'; dòng huy có lớp nang; setup_check bị huỷ mà note False; rescan bị huỷ mà store_khuon; sm_done bị huỷ mà measured đổi; Find bị huỷ mà ghi kết quả cụt"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-484"
+type = "AC"
+fr = ["FR-265"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: 11 thao tác dài khai JIG.task (huyDuoc:false, chan:false, nguon là Host); poll, SSE, pty, đọc lại cây, saveWs không khai; đóng ⌘P/⌘⇧F gọi /ssh/huy-tim"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs", "man/ssh/tests/TESTS", "man/ssh/tests/sh_nap.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-484 man/ssh/tests/ssh_tac_vu.test.cjs"
+falsifier = "/ssh/luu chờ 5 s mà jigTasks() không có phần tử man ssh nhãn chứa tên tệp, huyDuoc false; xong mà còn phần tử; 3 nhịp đọc lại cây mà jigTasks() có phần tử; upload 3 tệp mà nhãn không có «3 files»; đóng hộp ⌘P khi /ssh/tim còn chờ mà jigTasks() còn tác vụ hoặc không có POST /ssh/huy-tim"
+after = ["AC-470"]
