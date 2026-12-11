@@ -3603,3 +3603,27 @@ scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs", "man/ssh/te
 receipt_cmd = "python3 tools/bien_lai.py AC-484 man/ssh/tests/ssh_tac_vu.test.cjs"
 falsifier = "/ssh/luu chờ 5 s mà jigTasks() không có phần tử man ssh nhãn chứa tên tệp, huyDuoc false; xong mà còn phần tử; 3 nhịp đọc lại cây mà jigTasks() có phần tử; upload 3 tệp mà nhãn không có «3 files»; đóng hộp ⌘P khi /ssh/tim còn chờ mà jigTasks() còn tác vụ hoặc không có POST /ssh/huy-tim"
 after = ["AC-470"]
+
+[[unit]]
+id = "AC-410"
+type = "AC"
+fr = ["FR-242"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "prod_access «đã cấu hình» theo nguồn: register(co=), cau_hinh(ws, nguon), cau_hinh_ds, trường co ở hàng C-PROD-1; dung() theo co, không theo Project PROD (D-80)"
+scope = ["cau/prod_access.py", "man/setup/tests/prod_access.py", "man/setup/tests/setup_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-410 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py"
+falsifier = "cau_hinh_ds gọi tiến trình con hay mạng thì sai; xoá URL Jenkins PROD mà co còn True hay dòng không khong_dung thì sai; Project khai PROD mà không URL vẫn dung(argo) thì sai; co của aws True mà dòng aws khong_dung thì sai"
+after = []
+
+[[unit]]
+id = "AC-421"
+type = "AC"
+fr = ["FR-246"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ca AC-379 ở argo_prod.py:160-168 theo D-80: có URL Argo PROD thì dòng argo không còn khong_dung dù không Project nào khai PROD; không URL thì khong_dung, không tiến trình con"
+scope = ["man/argo/tests/argo_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-421 man/argo/tests/argo_prod.py"
+falsifier = "Có URL Argo PROD, không Project khai PROD mà dòng argo khong_dung thì sai; không URL mà prod_ready chạy tiến trình con thì sai"
+after = ["AC-410"]
