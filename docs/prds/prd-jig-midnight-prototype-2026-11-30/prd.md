@@ -414,7 +414,7 @@ Các FR dưới đây dựng lại từng màn **bên trong thư mục của mà
 - **Cho** env của profile, **thì** lấy từ Setup › Workspaces › `AWS environment per env` (một nguồn duy nhất, §9 M-SM5).
 - Nhớ profile theo workspace.
 
-#### FR-201: Sign in bằng device code
+#### FR-201: Sign in bằng PKCE, device code khi AWS CLI < 2.22 (FR-229 của prd-jig-aws-sso-pkce-2026-12-08 thay hai gạch đầu dưới đây khi CLI ≥ 2.22: không `--use-device-code`, không thẻ mã, chỉ `Finish sign-in in your browser`)
 - **Cho** `Sign in`, **thì** ô phiên thành `Opening browser…` → `Waiting for approval in the browser`, dòng phụ lệnh đang chạy, nút `Cancel`; vùng giữa là thẻ `Approve the request in your browser` có mã thiết bị dạng `XXXX-XXXX` và câu `Check that the browser shows this code, then click Allow.`
 - **Cho** cầu, **thì** chạy `aws sso login --sso-session <tên> --use-device-code`, đọc mã thiết bị từ output, không ghi output ra đĩa hay log; trần 300 giây; Cancel huỷ tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
 - **Cho** xong, **thì** ô phiên nháy xanh, toast `Signed in to <id> · session valid for <thời gian thật>`, nạp danh sách. Lỗi hay hết giờ: câu lỗi (L2).
@@ -554,7 +554,7 @@ Mọi AC có phần 1:1 đều đo bằng §8 (P1 đến P4 kèm cặp ảnh); c
 | AC-291 | FR-198 | Live tail che từng dòng; dừng tiến trình con khi đóng; tìm, lọc mức; giờ theo Mac | luồng đứt giữa chừng; dòng 2 000 ký tự | `tests/argo_log_song.py` (đếm tiến trình con còn sống) |
 | AC-292 | FR-199 | Argo PROD đọc và ghi bằng token PROD; luôn gõ PROD | chưa có phiên PROD; token PROD hết hạn | `tests/cum_prod.py` |
 | AC-293 | FR-200 | Chỉ tên profile; thời gian còn lại đếm lùi; env từ Setup | cache SSO không có `expiresAt` | `tests/sm_sso.py` |
-| AC-294 | FR-201 | Device code hiện trên trang; output không ra đĩa hay log; Cancel | hết 300 giây | `tests/sm_dang_nhap.py` (aws giả) |
+| AC-294 | FR-201 | CLI < 2.22: device code hiện trên trang (CLI ≥ 2.22: PKCE, không mã, AC-357); output không ra đĩa hay log; Cancel | hết 300 giây (cả hai phiên bản CLI) | `man/secret/tests/sm_midnight.py` (aws giả, `AWS_VER`) |
 | AC-295 | FR-202 | Chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value | account có SM của project khác | `tests/sm_ds.py` (soi phản hồi không có value) |
 | AC-296 | FR-203 | Reveal đọc tệp, không gọi AWS; `no-store`; không ghi log; thả là xoá khỏi DOM | chưa fetch; key không có trong tệp; value về sau khi đã thả | `tests/sm_hien.py`, e2e |
 | AC-297 | FR-204 | Fetch một secret gộp vào tệp; Push cảnh báo xoá field và không tích sẵn; Push không đổi env chung | Fetch PROD | `tests/sm_fetch.py`, `tests/sm_day.py` |

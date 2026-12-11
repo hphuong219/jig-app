@@ -10,6 +10,7 @@ tests/workspace.py
 tests/gop.py
 tests/memo_gop.py
 tests/ket_noi.py
+tests/khung_huy.py  # AC-486
 tests/bo_vai.py  # FR-173, AC-266
 tests/xac_nhan.py  # FR-171, AC-264
 tests/hoi_claude.py
@@ -40,6 +41,7 @@ tests/ws_app.test.cjs
 tests/ws_cua_so.test.cjs
 tests/ws_ghep.test.cjs
 tests/ws_khung.test.cjs
+tests/khung_tac_vu.test.cjs
 tests/ws_trang.test.cjs
 tests/khung_proto.test.cjs
 tests/giao_dien.test.cjs
@@ -48,3 +50,9 @@ tests/ranh_gioi_loi.py  # FR-215, AC-313 (make loi-ranh-gioi)
 tests/kiem_icon.py  # FR-168, FR-169: bộ icon của prototype
 tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
+tests/tac_vu.py  # D-102, AC-474: sổ tác vụ X-Jig-Task, POST /tac-vu/huy, child_run
+tests/tac_vu_http.py  # D-102, AC-475: runner.open_url ngắt được theo id tác vụ
+tests/khung_prod.test.cjs  # AC-369, AC-372, AC-411: nút ghi PROD dùng chung, về env thấp khi rảnh, env theo màn (withProd, envTabs prod)
+tests/nhat_ky_prod.py  # AC-371
+tests/hang_cho.py  # FR-270, AC-500
+tests/du_an_prod.py  # AC-411, AC-422, AC-418

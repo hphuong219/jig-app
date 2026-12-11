@@ -36,8 +36,8 @@ TOKEN_VAR = {"nonprod": "ARGO_NONPROD_TOKEN", "prod": "ARGO_PROD_TOKEN"}  # FR-1
 
 def read_token(which: str = "nonprod") -> str:
     """FR-100: Keychain trước; tệp của bản cũ chỉ còn khi chưa chuyển được (Keychain từ chối), vẫn dùng để không mất phiên.
-    Cụm prod: token chỉ có trong phiên PROD của cầu, cầu đưa qua biến ARGO_PROD_TOKEN cho tiến trình này; không Keychain, không tệp."""
-    if which == "prod":  # FR-199, Q-M10: biến của phiên PROD trước, rồi Keychain ARGO_PROD_TOKEN (Setup › Connections lưu bền)
+    Cụm prod (FR-237): Keychain ARGO_PROD_TOKEN (Setup › Connections lưu bền); biến ARGO_PROD_TOKEN chỉ còn cho scope() của chính tiến trình này. Không tệp."""
+    if which == "prod":  # FR-199, Q-M10: biến đã đặt (scope) trước, rồi Keychain ARGO_PROD_TOKEN
         t = os.environ.get("ARGO_PROD_TOKEN", "")
         if not t:
             try:
@@ -82,13 +82,58 @@ def status(which: str = "nonprod") -> dict:
 def run(params_of: list[str]) -> None:
     which = to_chuc.cluster(params_of[1]) if len(params_of) > 1 else "nonprod"  # health-check sit repo:tag: env ở tham số thứ hai
     if not status(which)["con_phut"]:
-        sys.exit("Argo PROD needs the PROD session. Sign in to PROD." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
+        sys.exit("Argo PROD token expired or missing. Sign in to Argo PROD in Setup." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
     py = ROOT / ".venv/bin/python"
     py = str(py) if py.exists() else sys.executable
     scope(which)
     env = dict(os.environ)
     os.chdir(ROOT)
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
+
+
+READY_LIMIT = 7  # giây: một GET userinfo; cầu cắt cứng tiến trình này ở 8 s (nguon/argo/cum.py)
+
+
+def _ready(trang_thai: str, ma: str | None = None, danh_tinh: str | None = None) -> dict:
+    return {"trang_thai": trang_thai, "ma": ma, "danh_tinh": danh_tinh}
+
+
+def ready_of(which: str = "prod") -> dict:
+    """AC-379 (FR-237, C-PROD-1): Argo của cụm này có nhận token đang giữ không. Không token: thieu/thieu_token; không tách được JWT: thieu/sai_dang;
+    exp đã qua: het_phien, KHÔNG gọi mạng. Còn hạn: một GET /api/v1/session/userinfo (Bearer, ≤ READY_LIMIT giây).
+    200 + loggedIn: san_sang, danh_tinh = username (rỗng thì email, sub); 200 + !loggedIn hay 401: het_phien; 403: tu_choi; HTTP khác: loi/<mã>;
+    quá giờ: loi/qua_gio; DNS, từ chối kết nối, VPN tắt: loi/khong_toi. Không bao giờ trả token; ly_do do cầu đặt."""
+    url = to_chuc.cluster_url("argo", which)
+    if not url:
+        return _ready("thieu", "chua_dat")
+    t = read_token(which)
+    if not t:
+        return _ready("thieu", "thieu_token")
+    try:
+        part = t.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        exp = float(claims["exp"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return _ready("thieu", "sai_dang")
+    if exp <= time.time():
+        return _ready("het_phien", "401")
+    ask = urllib.request.Request(url.rstrip("/") + "/api/v1/session/userinfo", headers={"Authorization": "Bearer " + t, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(ask, timeout=READY_LIMIT) as r:
+            d = json.loads(r.read(65536) or b"{}")
+    except urllib.error.HTTPError as e:
+        code = str(e.code)
+        return _ready("het_phien" if code == "401" else "tu_choi" if code == "403" else "loi", code)
+    except TimeoutError:
+        return _ready("loi", "qua_gio")
+    except urllib.error.URLError as e:
+        return _ready("loi", "qua_gio" if isinstance(e.reason, TimeoutError) else "khong_toi")
+    except (OSError, ValueError):
+        return _ready("loi", "khong_toi")
+    if not isinstance(d, dict) or not d.get("loggedIn"):
+        return _ready("het_phien", "401")
+    who = next((str(d[k]) for k in ("username", "email", "sub") if isinstance(d.get(k), str) and d[k].strip()), None)
+    return _ready("san_sang", None, who)
 
 
 TEXT_RAW = 4000  # câu của Argo chưa che: cầu che (cau/ssh/ask.py) rồi mới cắt cho trang, nên ở đây chỉ chặn chuỗi quá dài
@@ -105,7 +150,8 @@ def one_app(A, i: dict, repo: str) -> dict:
             "luc": op.get("finishedAt") or "", "tag": (A.extract_image_tag(image.split("@", 1)[0]) or "") if image else "",  # repo:v1.0.2@sha256:… → v1.0.2, không lấy digest
             "chu": str(health.get("message") or "")[:TEXT_RAW], "ban": revision_of(sync),  # FR-163, FR-164: câu health (cầu che), revision của manifest
             "ai": str(by.get("username") or ("automated" if by.get("automated") else ""))[:80],  # FR-192: Last sync «by …»
-            "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating")}
+            "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""), "dang": "operation" in i or op.get("phase") in ("Running", "Terminating"),
+            "du_an_argo": str((i.get("spec") or {}).get("project") or "")}  # AC-380: project Argo của app (đường can-i), có sẵn trong GET /applications
 
 
 def revision_of(sync: dict) -> str:
@@ -529,17 +575,58 @@ def secret_rows(A, env: str, app: str, nodes: list) -> list:
     return rows
 
 
-def can_delete(A, env: str, i: dict, app: str):
-    """FR-166: GET account/can-i/applications/delete/<project>/<app> bằng token Jig đang dùng. True, False; None khi không hỏi được."""
-    project = (i.get("spec") or {}).get("project") or ""
+def can_i(A, env: str, action: str, project: str, app: str):
+    """FR-166, AC-380: GET account/can-i/applications/<action>/<project>/<app> bằng token Jig đang dùng. «yes» True, «no» False; lỗi hay lạ None.
+    401 (token hết phiên) không nuốt: SystemExit(3) đi ra để người gọi báo dang-nhap cho cả lệnh."""
     if not project:
         return None
     try:
-        d = A.req("GET", env, "/api/v1/account/can-i/applications/delete/" + urllib.parse.quote(project, safe="") + "/" + urllib.parse.quote(app, safe=""))[1] or {}
-    except (SystemExit, OSError, TypeError, AttributeError, ValueError):
+        d = A.req("GET", env, "/api/v1/account/can-i/applications/" + action + "/" + urllib.parse.quote(project, safe="") + "/" + urllib.parse.quote(app, safe=""))[1] or {}
+    except SystemExit as e:
+        if e.code == 3:
+            raise
         return None
-    v = str(d.get("value") or "").lower()
+    except (OSError, TypeError, AttributeError, ValueError, http.client.HTTPException):
+        return None
+    v = str(d.get("value") or "").lower() if isinstance(d, dict) else ""
     return True if v == "yes" else False if v == "no" else None
+
+
+def can_delete(A, env: str, i: dict, app: str):
+    """FR-166: can-i delete của app theo project trong spec. True, False; None khi không hỏi được (cả 401: đường xoá tự báo phiên ở bước sau)."""
+    try:
+        return can_i(A, env, "delete", (i.get("spec") or {}).get("project") or "", app)
+    except SystemExit:
+        return None
+
+
+RIGHT_ACTS = ("sync", "delete")  # AC-380 (C-PROD-2): Sync cần sync; Restart, Reload, Delete pod, Delete Secret là xoá resource con (cần delete)
+
+
+def rights_view(env: str, pairs: list[str]) -> None:
+    """AC-380 GET /argo/quyen: can-i sync và delete của từng app «<project Argo>/<app>», song song tối đa TREE_PAR lời gọi. Chỉ đọc. In một dòng JSON
+    {"quyen": {app: {"sync": true|false|null, "delete": …}}}; can-i trả 401 thì {"loi": "dang-nhap"} cho cả lệnh. Không token trong kết quả."""
+    from concurrent.futures import ThreadPoolExecutor
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            apps = []
+            for x in pairs:
+                project, _, app = str(x).partition("/")
+                if project and app and (project, app) not in apps:
+                    apps.append((project, app))
+            jobs = [(p, a, act) for p, a in apps for act in RIGHT_ACTS]
+            with ThreadPoolExecutor(TREE_PAR) as ex:
+                got = list(ex.map(lambda j: can_i(A, env, j[2], j[0], j[1]), jobs))
+            out: dict = {}
+            for (p, a, act), v in zip(jobs, got):
+                out.setdefault(a, {})[act] = v
+        print(json.dumps({"quyen": out}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, ImportError):
+        print(json.dumps({"loi": "argo"}))
 
 
 def log_stream(env: str, app: str, ns: str, pod: str, container: str, previous: bool, tail: int, follow: bool = False) -> None:
@@ -587,6 +674,33 @@ def log_stream(env: str, app: str, ns: str, pod: str, container: str, previous: 
     except (OSError, ValueError, AttributeError, http.client.HTTPException):  # luồng đứt giữa chừng: không có dòng end, cầu coi là hỏng
         return stop("argo")
     print(json.dumps({"end": True}), flush=True)
+
+
+def log_target(env: str, app: str, pod: str) -> None:
+    """AC-512 (FR-275): đích của Pod logs mà không chạy Why? đầy đủ. Hai request: resource-tree của app (pod phải là node Pod của app, lấy namespace),
+    rồi manifest của đúng pod đó để rút tên container. Không in manifest (xem manifest_of). In một dòng JSON {ns, containers, pod} hay {"loi": kiểu}."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            nodes = (A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or []
+            n = next((x for x in nodes if isinstance(x, dict) and x.get("kind") == "Pod" and x.get("name") == pod), None)
+            if n is None:
+                print(json.dumps({"loi": "khong-pod"}))
+                return
+            mark = len(err.getvalue())
+            try:
+                m = manifest_of(A, env, app, n, "Pod")
+            except SystemExit as e:  # pod vừa biến mất giữa hai request: Argo 404 ở resource
+                kind = error_kind(e.code, err.getvalue()[mark:])
+                print(json.dumps({"loi": "khong-pod" if kind == "khong-app" else kind}))
+                return
+            cs = [str(c.get("name")) for c in (m.get("spec") or {}).get("containers") or [] if isinstance(c, dict) and c.get("name")]
+        print(json.dumps({"ns": str(n.get("namespace") or ""), "containers": cs, "pod": pod}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
 
 
 def delete_client(env: str, app: str):
@@ -725,6 +839,9 @@ def sync_app(env: str, app: str, rev: str) -> None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["san-sang"]:  # AC-379: trước export_env (không cần biến của skill, không đọc thêm Keychain); một dòng JSON, không token
+        print(json.dumps(ready_of(to_chuc.cluster(sys.argv[2]) if sys.argv[2:3] else "prod")))
+        sys.exit(0)
     to_chuc.export_env()  # Argo của Setup (FR-84): skill đọc ARGO_NONPROD_URL từ biến trước devops.env; cầu nhập tệp này thì không đổi biến của cầu
     if sys.argv[1:2] == ["chay"]:
         run(sys.argv[2:])
@@ -743,6 +860,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
         sys.exit(0)
+    if sys.argv[1:2] == ["log-dich"]:  # AC-512: env app pod -> {ns, containers}
+        log_target(sys.argv[2], sys.argv[3], sys.argv[4])
+        sys.exit(0)
     if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
         app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
         sys.exit(0)
@@ -751,6 +871,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if sys.argv[1:2] and sys.argv[1] in ("xoa-ke-hoach", "xoa-kiem", "xoa", "xoa-xem"):  # FR-166
         delete_job(sys.argv[1], *sys.argv[2:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["quyen"]:  # AC-380: env project/app…
+        rights_view(sys.argv[2], sys.argv[3:])
         sys.exit(0)
     if sys.argv[1:2] == ["sync"]:
         sync_app(sys.argv[2], sys.argv[3], sys.argv[4])

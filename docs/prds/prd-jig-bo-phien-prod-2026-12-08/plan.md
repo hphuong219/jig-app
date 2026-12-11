@@ -178,3 +178,6 @@ Việc rủi ro nhất, nên thử trước:
   - `dung(ws, nguon) -> bool`.
   - Mỗi dòng chỉ có các khoá `KHOA = nguon, trang_thai, ma, ly_do, danh_tinh, sua, luc`.
   - `POST /setup/prod/kiem {nguon}` chỉ kiểm lại nguồn đó.
+
+## Sửa sau Q1-11 của PRD tăng tốc Nhóm 2 (2026-12-10)
+- Authority chọn «b, lưu ở cầu 10 phút»: AC-374 **không** đọc quyền submit PROD trong lượt đọc 25 s của Waiting. Quyền submit PROD đệm ở cầu 10 phút, khoá là id user Jenkins (không phải token, D-111 của PRD tăng tốc); POST Approve/Reject kiểm lại lúc gửi. Xem `../prd-jig-tang-toc-2026-12-10/prd.md` (worktree jig-app-tang-toc-2) D-112, Q1-11. Plan jig-svc-jenkins cho AC-374 lập lại theo điểm này khi giao LÀM.

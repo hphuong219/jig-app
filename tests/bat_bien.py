@@ -216,8 +216,30 @@ def ac405():
         and "Check for Updates" in un and any("2.1.1" in l and "2.1.2" in l for l in un.splitlines())
     )
 
+def ac464():
+    """Bản --fork mang id vn.jig.fork (AC-464): build-app.sh đặt CFBundleIdentifier và LSEnvironment JIG_KEYCHAIN_SERVICE của fork là vn.jig.fork; Info.plist fork (heredoc với $ID của fork, bỏ các khoá nhánh --fork Delete) không còn chữ classforme; bản thường giữ vn.classforme.jig."""
+    b = read("build-app.sh")
+    thuong = re.search(r"(?m)^CO=\(\);.*?\bID=([a-z.]+);", b)
+    fork = re.search(r"(?m)^\(\( FORK \)\) && ID=(\S+)(?:\s+#.*)?$", b)
+    kc = re.findall(r"JIG_KEYCHAIN_SERVICE=(\S+)", b)
+    nhanh = b.split("if (( FORK )); then", 1)[-1].split("\nfi", 1)[0]
+    xoa = re.findall(r'-c "Delete :(\w+)"', nhanh)
+    hd = re.search(r"<<X\n(.*?)\nX\n", b, re.S)
+    if not (thuong and fork and hd and xoa):
+        return False
+    pl = hd.group(1).replace("$ID", fork.group(1))
+    pl = "\n".join(l for l in pl.splitlines() if not any(f"<key>{k}</key>" in l for k in xoa))
+    return (
+        thuong.group(1) == "vn.classforme.jig"
+        and fork.group(1) == "vn.jig.fork"
+        and kc == ["vn.jig.fork"]
+        and "classforme" not in pl and "classforme" not in nhanh
+        and "<key>CFBundleIdentifier</key><string>$ID</string>" in hd.group(1)
+        and re.fullmatch(r"[a-z][a-z.]{2,60}", fork.group(1)) is not None  # keychain.py:24-25 nhận tên dịch vụ này
+    )
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

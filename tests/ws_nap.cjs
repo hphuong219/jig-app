@@ -16,12 +16,17 @@ Object.defineProperty(Phan.prototype, 'dataset', { set() {}, get() {
   const n = this, k = (c) => 'data-' + c.replace(/[A-Z]/g, (x) => '-' + x.toLowerCase());
   return new Proxy({}, { get: (_, c) => (typeof c === 'string' && n.hasAttribute(k(c)) ? n.getAttribute(k(c)) : undefined), set: (_, c, v) => { n.setAttribute(k(c), v); return true; }, deleteProperty: (_, c) => { n.removeAttribute(k(c)); return true; } });
 } });
+// AC-509: jigSetup chờ load bằng { once: true } (khung Setup nạp lười); dom_gia bỏ qua tuỳ chọn, ở đây giữ đúng luật trình duyệt
+const ngheGoc = Phan.prototype.addEventListener;
+Phan.prototype.addEventListener = function (t, f, o) { if (!(o && o.once)) return ngheGoc.call(this, t, f); const g = (e) => { this.removeEventListener(t, g); f(e); }; return ngheGoc.call(this, t, g); };
 Object.defineProperty(Phan.prototype, 'offsetWidth', { get() { return this.className.includes('ws-menu') ? 340 : 0; } });
 Object.defineProperty(Phan.prototype, 'offsetHeight', { get() { return this.className.includes('ws-menu') ? 300 : 0; } });
+// AC-510: gán src là tài liệu mới: bỏ địa chỉ replace cũ, việc dở của tài liệu cũ mất; gán trang thật thì đếm mo (nạp từ data-src), about:blank thì không
+Object.defineProperty(Phan.prototype, 'src', { configurable: true, get() { return this._src; }, set(v) { this._src = v; if (this.tagName !== 'IFRAME') return; const w = this.contentWindow; delete w.den; w.doi = null; if (v && v !== 'about:blank') w.mo++; } });
 // Địa chỉ khung đang nạp: replace của Khung, rồi src, rồi about:blank
 const khungUrl = (n) => (n._cw && n._cw.den) || n.src || n.getAttribute('src') || 'blank';
 Object.defineProperty(Phan.prototype, 'contentWindow', { get() { const n = this; return this.tagName === 'IFRAME' ? (this._cw ||= {
-  nap: 0, goi: [], doi: null, env: null, location: { get pathname() { return khungUrl(n).split('?')[0]; }, get search() { const q = khungUrl(n).split('?')[1]; return q ? '?' + q : ''; }, reload: () => { this._cw.nap++; }, replace: (u) => { this._cw.nap++; this._cw.den = u; } }, document: { getElementById: () => null }, postMessage: (m) => this._cw.goi.push(m),
+  nap: 0, mo: 0, goi: [], doi: null, env: null, location: { get pathname() { return khungUrl(n).split('?')[0]; }, get search() { const q = khungUrl(n).split('?')[1]; return q ? '?' + q : ''; }, reload: () => { this._cw.nap++; }, replace: (u) => { this._cw.nap++; this._cw.den = u; } }, document: { getElementById: () => null }, postMessage: (m) => this._cw.goi.push(m),
   veThieu: () => this._cw.goi.push('veThieu'), khiMo: () => this._cw.goi.push('khiMo'), nhanEnv: (e) => this._cw.goi.push('env ' + e), jigDangDo: () => this._cw.doi }) : undefined; } });
 
 const DU_AN = [{ ma: 'cfm', ten: 'ClassForMe' }, { ma: 'pay', ten: 'Pay Core' }, { ma: 'tool', ten: 'Tooling' }];
@@ -77,7 +82,9 @@ async function mo({ ds = [], dang = '', du_an = 'cfm', vai = {}, hash = '', phie
   if (!cho_dap || !cho_dap.ngung) await ngat();
   const $ = (q) => doc.querySelector(q), $$ = (q) => doc.querySelectorAll(q);
   const f = (k) => $('#' + k + '-khung iframe').contentWindow;
-  return { S, ctx, cau, url: (k) => { const n = $('#' + k + '-khung iframe'); return n.hasAttribute('data-src') ? 'cho ' + n.getAttribute('data-src') : khungUrl(n); }, taiXong: (k) => $('#' + k + '-khung iframe').dispatchEvent(suKien('load')), chuaHen: (t) => S.hen.filter((x) => x.t === t).length,
+  // AC-509: Git, Argo, Secrets, API, Setup nạp lười; mo(k) cho khung k nạp như khi người dùng đã mở màn đó
+  const MAN = { ct: 'cho', jk: 'jenkins', gt: 'git', ar: 'argo', sm: 'secret', ap: 'api', cd: 'cai-dat' };
+  return { S, ctx, cau, moKhung: (...ks) => ks.forEach((k) => ctx.napKhung(MAN[k])), url: (k) => { const n = $('#' + k + '-khung iframe'); return n.hasAttribute('data-src') ? 'cho ' + n.getAttribute('data-src') : khungUrl(n); }, taiXong: (k) => $('#' + k + '-khung iframe').dispatchEvent(suKien('load')), chuaHen: (t) => S.hen.filter((x) => x.t === t).length,
     chayHen: async (t) => { const l = S.hen.filter((x) => x.t === t); S.hen = S.hen.filter((x) => x.t !== t); l.forEach((x) => x.f()); await ngat(); }, dauCua: (u) => S.dau.filter((x) => x[0] === u).map((x) => x[1]), doc, $, $$, f, phien, kho, nghe, ban: (t, o) => (nghe[t] || []).forEach((g) => g(suKien(t, o))),
     man: () => doc.body.getAttribute('data-man'), hien: () => $$('aside a.muc').filter((a) => !a.hidden).map((a) => a.dataset.man),
     bao: () => $$('.bao-nho').map((b) => b.textContent), dang: () => JSON.parse(phien['jig-ws-dang'] || 'null'), nho: (m) => JSON.parse(kho['jig-ws-' + m] || '{}'),

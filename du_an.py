@@ -22,8 +22,9 @@ import to_chuc
 from jig_cfg import ROOT
 
 JENKINS_DEFAULT = to_chuc.FIELDS["jenkins"]["mac_dinh"]  # địa chỉ đang dùng: to_chuc.url("jenkins"), Setup đổi được (FR-84)
-# thứ tự đi từ thấp lên cao. D-17: PROD như thanh env của prototype (Waiting, Jenkins); env PROD luôn đi cụm prod (to_chuc.cluster), cụm chưa có
-# địa chỉ thì màn hiện Not set (FR-172) và không gửi gì.
+# thứ tự đi từ thấp lên cao. D-80 (FR-243): PROD theo nguồn, không theo Project: mỗi màn có danh sách env riêng = env thấp + PROD nếu nguồn của
+# màn có cấu hình PROD (envs_man(co)). Env PROD luôn đi cụm prod (to_chuc.cluster), cụm chưa có địa chỉ thì màn hiện Not set (FR-172), không gửi gì.
+PROD = "PROD"
 KNOWN_ENVS = ["DEV", "SIT", "PT", "QA", "UAT", "STAGING", "PREPROD", "PROD"]
 NOT_APPROVABLE = {"DEV", "SIT"}  # pipeline của hai env này không dừng ở bước duyệt
 MANUAL_APPROVE = {"UAT", "PREPROD", "PROD"}  # Khoa 02/12: trigger xong Jig không tự approve; leader có quyền trên Jenkins duyệt (Waiting hay Jenkins)
@@ -89,8 +90,8 @@ class State:
         self.used = {r: m["nhom"] for r, m in p["repos"].items() if not m.get("tat")}  # Setup › Workspaces bỏ tick «Used»: repo vẫn thuộc Project, Secrets không đọc
         self.env_order = list(p["envs"])
         self.sm_env = [e.lower() for e in p["envs"] if e != "PROD"] + ["prod"]
-        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": p["envs"][-1]}  # Project chưa khai PROD thì lấy theo env cao nhất
-        self.auto_approve = set(p["envs"]) - NOT_APPROVABLE
+        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": PROD}  # D-80: thư mục SM prod luôn là build PROD, không trượt sang env cao nhất
+        self.auto_approve = (set(p["envs"]) - NOT_APPROVABLE) | {PROD}  # duyệt build PROD như Project có PROD; tự approve sau Trigger vẫn chặn ở MANUAL_APPROVE
 
     def outdated(self) -> bool:
         """Project bị xoá hay đổi repo sau khi phạm vi này mở."""
@@ -200,6 +201,17 @@ ENV_ORDER: Sequence = _LiveSeq("env_order")
 SM_ENV: Sequence = _LiveSeq("sm_env")
 ENV_JENKINS: Mapping = _LiveMap("env_jenkins")
 AUTO_APPROVE: Set = _LiveSet("auto_approve")
+
+
+def envs_low() -> list:
+    """D-80 (FR-243): env thấp của Project trong phạm vi (ENV_ORDER bỏ PROD). Có thể rỗng: Project cũ chỉ có PROD."""
+    return [e for e in ENV_ORDER if e != PROD]
+
+
+def envs_man(co: bool) -> list:
+    """Danh sách env của một màn: env thấp + PROD nếu nguồn của màn có cấu hình PROD (co). Đúng một PROD, ở cuối.
+    co do màn tính (prod_access.cau_hinh, to_chuc.cluster_url); hàm này không gọi mạng, không đọc prod_access (prod_access import du_an)."""
+    return envs_low() + ([PROD] if co else [])
 
 
 @contextmanager
@@ -511,7 +523,7 @@ def gitlab(repo: str) -> str:
 
 def _bases() -> list:
     """(env, địa chỉ Jenkins của cụm env đó). Cụm PROD chưa đặt địa chỉ thì bỏ env đó, không dùng địa chỉ nonprod (FR-172)."""
-    return [(e, b) for e in ENV_ORDER if (b := to_chuc.cluster_url("jenkins", to_chuc.cluster(e)))]
+    return [(e, b) for e in envs_man(True) if (b := to_chuc.cluster_url("jenkins", to_chuc.cluster(e)))]  # D-80: build PROD nhận được dù Project không khai PROD
 
 
 def of_build(url: str) -> tuple | None:

@@ -1,6 +1,6 @@
 ---
 name: jig-svc-argo
-description: Chủ màn Argo của Jig (cfm-devops-console). DÙNG NGAY, trước khi tự đọc mã, cho mọi yêu cầu sửa, thêm hay báo lỗi về: Argo CD, đăng nhập Argo, danh sách app, Sync. Chủ màn tự dò mã và có trí nhớ của màn; phiên gọi chỉ cần chuyển nguyên lời người dùng. Tệp: man/argo/**, nguon/argo/**, argo_sso.py, argo_token.py, argo_login.cjs, bo-skill/argo/**.
+description: Chủ màn Argo của Jig (cfm-devops-console). DÙNG NGAY, trước khi tự đọc mã, cho mọi yêu cầu sửa, thêm hay báo lỗi về: Argo CD, đăng nhập Argo, danh sách app, Sync. Chủ màn tự dò mã và có trí nhớ của màn; phiên gọi chỉ cần chuyển nguyên lời người dùng. Tệp: man/argo/**, nguon/argo/**, argo_sso.py, argo_token.py, argo_login.cjs, bo-skill/argo/** ….
 tools: Read, Grep, Glob, Bash, Edit, Write
 memory: project
 ---
@@ -18,6 +18,8 @@ Claude Code tự nạp `MEMORY.md` của thư mục này vào đầu phiên. Tê
 - `argo_token.py`
 - `argo_login.cjs`
 - `bo-skill/argo/**`
+- `tests/argo_*.py`
+- `tests/cum_prod.py`
 
 - Chỉ sửa những tệp này, cùng test của đơn vị được giao (test thuộc đơn vị, không thuộc tệp).
 - Cần đổi tệp của chủ khác thì dừng ở đó. Nêu trong báo cáo: tệp nào, đổi gì, vì sao. jig-lead sẽ giao cho chủ đó.

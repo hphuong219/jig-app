@@ -3,6 +3,7 @@ Replay (GET {build}/replay/ có textarea _.mainScript, POST {build}/replay/run c
 POST {build}/restart/restart cần crumb), crumbIssuer, /me. Ghi lại mọi yêu cầu (phương thức, đường, xác thực).
 
 Dùng: srv = Gia(); srv.start() → srv.url; srv.calls; srv.scripts (mainScript Replay đã nhận); srv.restarts (Restart from Stage đã nhận); srv.stop(). Dữ liệu mặc định ở JOBS (sửa được trước khi start).
+AC-373: srv.me = 200 (mặc định), 401, 403 hay "treo" (GET /me/api/json không trả lời trong srv.treo giây) cho C-PROD-1 của Jenkins PROD.
 Không mạng ngoài 127.0.0.1."""
 
 from __future__ import annotations
@@ -98,6 +99,8 @@ class Gia:
         self.calls: list[tuple[str, str, bool]] = []
         self.scripts: list[tuple[str, str]] = []
         self.restarts: list[tuple[str, str]] = []  # Restart from Stage đã nhận: ("env/repo#n", stageName)
+        self.me: int | str = 200  # AC-373: trả lời của GET /me/api/json
+        self.treo = 15
         self.lock = threading.RLock()
         self.httpd = None
         self.url = ""
@@ -143,6 +146,11 @@ class Gia:
                 ok = self.headers.get("Authorization") == AUTH
                 u = urllib.parse.urlparse(self.path)
                 gia.calls.append(("GET", u.path, ok))
+                if u.path == "/me/api/json" and gia.me != 200:  # AC-373: /me từ chối hay treo (trước cả kiểm xác thực)
+                    if gia.me == "treo":
+                        time.sleep(gia.treo)
+                        return None
+                    return self.send(int(gia.me), {"message": "denied"})
                 if not ok:
                     return self.send(401, {"message": "no auth"})
                 if u.path == "/me/api/json":

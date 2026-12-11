@@ -30,6 +30,9 @@ const isDirty = (s) => s.kind === 'file' && (s.ed ? s.ed.doi() : s.text != null 
 const envOf = (h) => L.envOfHost(h, { ...(INFO.env_host || {}), ...(INFO.env || {}) }, (ctx && ctx.envs) || []); // cầu tính (add_host.host_env); thiếu thì đoán như cầu
 const toast = (m, t) => JIG.toast(m, t);
 const post = (p, b) => JIG.post(p, b);
+// AC-484 (FR-265, Q-V1, Q1-b): thao tác dài lên rail của shell. SSH không có Cancel (huyDuoc:false); chan:false vì đổi Project không nạp lại khung SSH.
+// nguon là Host. Hộp xác nhận (askWrite, JIG.confirm, JIG.modal) luôn ở ngoài job; poll, SSE, pty, đọc lại cây, saveWs không khai.
+const job = (h, nhan, han, fn) => JIG.task(nhan, fn, { han, nguon: h || '', huyDuoc: false, chan: false });
 /** FR-171: lệnh ghi lên Host. Host PREPROD, PROD: hộp gõ tên env (cầu kiểm lại trường xac_nhan: man/ssh/cau typed_write). always: có hộp cả ở env
  *  thấp (lưu, xoá tệp: FR-171 kể tên). → null khi huỷ; '' hay tên env đã gõ (gửi ở xac_nhan) khi được ghi. */
 async function askWrite(h, { title, body, confirm, always = false }) {
@@ -367,7 +370,7 @@ async function close(i, quiet) {
     if (!ok) { XT[s.host]?.focus(); return; }
   }
   // Tab cuối của host: đóng cửa sổ tmux cuối là kết thúc Phiên trên Host (End on Host của 1.22)
-  const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await post('/ssh/tat', { host: s.host, tren_host: true });
+  const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await job(s.host, `Ending session on ${s.host}`, 20, () => post('/ssh/tat', { host: s.host, tren_host: true }));
   if (r.loi) return toast(esc(r.loi), 'err');
   statusNow();
 }
@@ -440,12 +443,12 @@ async function reconnect(h) {
   statusNow();
 }
 async function copyTerm(s) {
-  const r = await post('/ssh/chep-term', { host: s.host, tab: s.id });
+  const r = await job(s.host, 'Copying terminal text', 15, () => post('/ssh/chep-term', { host: s.host, tab: s.id }));
   toast(r.loi ? esc(r.loi) : 'Copied', r.loi ? 'err' : 'ok');
 }
 async function endOnHost(h) {
   if (!await JIG.confirm({ title: `End everything on ${esc(h)}?`, body: '<p>Close the connection and stop what runs in its terminals on the Host.</p>', confirm: 'End on Host', danger: true })) return;
-  const r = await post('/ssh/tat', { host: h, tren_host: true });
+  const r = await job(h, `Ending session on ${h}`, 20, () => post('/ssh/tat', { host: h, tren_host: true }));
   if (r.loi) toast(esc(r.loi), 'err');
   statusNow();
 }
@@ -511,13 +514,13 @@ async function ports(h) {
       const listen = async () => {
         const so = ++soNghe;
         if (!nl.children.length) nl.innerHTML = dongNghe('<span class="spin"></span> Looking for ports…');
-        const k = await JIG.get('/ssh/cong/nghe?host=' + encodeURIComponent(h)), ds = (k && k.nghe) || [];
+        const k = await job(h, `Looking for ports on ${h}`, 15, () => JIG.get('/ssh/cong/nghe?host=' + encodeURIComponent(h))), ds = (k && k.nghe) || [];
         if (!nl.isConnected || so !== soNghe) return;
         nl.innerHTML = ds.map((x, i) => `<tr data-xa="${esc(String(x.xa))}"><td class="mono">${esc(String(x.xa) + (x.dich !== 'localhost' ? ' on ' + x.dich : ''))}</td><td>${esc(x.ten || '')}</td><td class="sh-pt-nut">${x.da ? `<span class="faint mono">Mac ${esc(String(x.mac))}</span>` : `<button class="btn sm" data-fw="${i}" ${x.mac ? '' : 'disabled'} ${x.mac ? '' : `data-tip="No free port near ${esc(String(x.xa))} on this Mac. Use Add port below."`} aria-label="Forward Host port ${esc(String(x.xa))} to Mac port ${esc(String(x.mac || ''))}">${x.mac && x.mac !== x.xa ? 'Forward to Mac ' + esc(String(x.mac)) : 'Forward'}</button>`}</td></tr>`).join('')
           + (k && k.loi ? dongNghe(esc(k.loi), 'sh-goerr') : ds.length ? '' : dongNghe('Nothing is listening on the Host that Jig can see.'));
         nl.onclick = async (e) => {
           const b = e.target.closest('[data-fw]'); if (!b) return; const x = ds[+b.dataset.fw]; b.disabled = true;
-          const r = await post('/ssh/cong', { host: h, kieu: 'L', mac: x.mac, xa: x.xa, dich: x.dich });
+          const r = await job(h, `Opening port ${x.mac}`, 15, () => post('/ssh/cong', { host: h, kieu: 'L', mac: x.mac, xa: x.xa, dich: x.dich }));
           take(r); if (!r.loi) toast(`Forwarded. localhost:${esc(String(x.mac))} on this Mac now reaches port ${esc(String(x.xa))} on the Host.`, 'ok');
           listen();
         };
@@ -528,14 +531,14 @@ async function ports(h) {
         const sv = e.target.closest('[data-luu]');
         if (sv) {
           const c = ((v && v.luu) || [])[+sv.dataset.luu]; if (!c) return;
-          if (e.target.closest('[data-mo]')) { take(await post('/ssh/cong', { host: h, kieu: c.kieu, mac: c.mac, xa: c.xa, dich: c.dich })); statusNow(); }
+          if (e.target.closest('[data-mo]')) { take(await job(h, `Opening port ${c.mac}`, 15, () => post('/ssh/cong', { host: h, kieu: c.kieu, mac: c.mac, xa: c.xa, dich: c.dich }))); statusNow(); }
           if (e.target.closest('[data-quen]')) take(await post('/ssh/cong/luu', { host: h, spec: [c.kieu, c.mac, c.xa, c.dich].join(':'), luu: false }));
           return;
         }
         const row = e.target.closest('[data-id]'); if (!row) return;
         const t = (v.cong || []).find((c) => String(c.id) === row.dataset.id);
-        if (e.target.closest('[data-close]')) { take(await post('/ssh/cong/dong', { host: h, id: row.dataset.id })); statusNow(); }
-        if (e.target.closest('[data-again]')) { take(await post('/ssh/cong/lai', { host: h, id: row.dataset.id })); statusNow(); }
+        if (e.target.closest('[data-close]')) { take(await job(h, `Closing port ${t ? t.mac : row.dataset.id}`, 15, () => post('/ssh/cong/dong', { host: h, id: row.dataset.id }))); statusNow(); }
+        if (e.target.closest('[data-again]')) { take(await job(h, `Reopening port ${t ? t.mac : row.dataset.id}`, 15, () => post('/ssh/cong/lai', { host: h, id: row.dataset.id }))); statusNow(); }
         if (e.target.closest('[data-keep]')) take(await post('/ssh/cong/luu', { host: h, id: row.dataset.id, luu: !(t && t.luu) }));
       };
       // AC-337 (FR-221): ô thêm cổng có nhãn như 1.22 cong.js; câu giải thích và nhãn đích đổi theo chiều; ô Open every time lưu tunnel vừa mở.
@@ -552,7 +555,7 @@ async function ports(h) {
         const nut = q('add'), k = q('k').value, mac = +q('m').value, xa = +q('x').value;
         nut.disabled = true;
         try {
-          let r = await post('/ssh/cong', { host: h, kieu: k, mac: mac || xa, xa: xa || mac, dich: q('d').value.trim() || 'localhost' });
+          let r = await job(h, `Opening port ${mac || xa}`, 15, () => post('/ssh/cong', { host: h, kieu: k, mac: mac || xa, xa: xa || mac, dich: q('d').value.trim() || 'localhost' }));
           if (r.loi) {
             if (r.goi_y && k === 'L') { if (!q('x').value) q('x').value = q('m').value; q('m').value = r.goi_y; congGoi(); }
             return take(r);
@@ -874,7 +877,7 @@ async function del(p) {
   delOpen = false;
   if (!ok || !code) return;
   el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone');
-  const [r] = await Promise.all([post('/ssh/xoa', { host: x.host, ma: code, xac_nhan: high ? env : '' }), JIG.sleep(L.DEL_GONE_MS)]);
+  const [r] = await Promise.all([job(x.host, `Deleting ${n.ten}`, 120, () => post('/ssh/xoa', { host: x.host, ma: code, xac_nhan: high ? env : '' })), JIG.sleep(L.DEL_GONE_MS)]);
   if (r.loi) { toast(esc(r.loi), 'err'); await reread(x, [parent(p)]); return drawTree(); }
   // M-S6: tab tệp dưới đường đã xoá giữ chữ, đánh dấu không còn trên Host (1.22), không đóng mất bản Unsaved
   tabs.forEach((s) => { if (s.kind === 'file' && s.host === x.host && (s.path === p || s.path.startsWith(p + '/'))) s.mat = true; });
@@ -936,10 +939,18 @@ function wireGo(box, x) {
 
 // ── Go to File (⌘P) và Find in Folder (⌘⇧F): cầu chạy find/grep trên Host (/ssh/tim), trang lọc ──
 // Go to File (⌘P) của prototype; dir: Find Folder… của 1.22 (FR-206: bảng tìm thư mục theo tên chuyển vào Bảng lệnh), cùng hộp, chọn là đặt gốc cây
+// AC-484: lượt tìm đang chờ lên rail; đóng hộp lúc còn chờ thì rail tắt ngay và cầu dừng find/grep trên Host (/ssh/huy-tim)
+const timDong = (x) => {
+  let dang = 0, het, dong = new Promise((r) => { het = r; });
+  return {
+    chay: (nhan, than) => { dang++; return job(x.host, nhan, 40, () => Promise.race([post('/ssh/tim', than), dong])).finally(() => { dang--; }); },
+    dong: () => { if (dang) post('/ssh/huy-tim', { host: x.host }); het(null); },
+  };
+};
 function goToFile(dir) {
   const x = X(); if (!x) return;
   let all = null;
-  const what = dir ? 'folder' : 'file';
+  const what = dir ? 'folder' : 'file', tim = timDong(x);
   JIG.modal({
     title: dir ? 'Find Folder' : 'Go to File', width: 560, actions: [],
     body: `<input class="input mono" style="width:100%" placeholder="${dir ? 'Folder' : 'File'} name under ${esc(L.tilde(x.root, x.home))}" data-q><div class="sh-pick" data-l><p class="faint"><span class="spin"></span> Listing ${what}s…</p></div>`,
@@ -951,17 +962,18 @@ function goToFile(dir) {
         const v = q.value.toLowerCase(); hit = all.ds.filter((p) => p !== '.' && p.toLowerCase().includes(v)).slice(0, L.GOTO_FILE_MAX); k = Math.max(0, Math.min(k, hit.length - 1));
         l.innerHTML = all.loi ? `<p class="faint">${esc(all.loi)}</p>` : hit.map((p, j) => `<button class="${j === k ? 'on' : ''}" data-j="${j}">${dir ? icon('folder') : ic('file')}<b>${esc(base(p))}</b><span class="faint mono">${esc(L.tilde(parent(join(x.root, p)), x.home))}</span></button>`).join('') || `<p class="faint">No ${what} matches.</p>`;
       };
-      post('/ssh/tim', { host: x.host, duong: x.root, kieu: dir ? 'thu_muc' : 'ten' }).then((r) => { all = r.loi ? { ds: [], loi: r.loi } : { ...r, ds: (r.ds || []).map((p) => String(p).replace(/^\.\//, '')) }; draw(); });
+      tim.chay(`Listing ${what}s in ${L.tilde(x.root, x.home)}`, { host: x.host, duong: x.root, kieu: dir ? 'thu_muc' : 'ten' }).then((r) => { if (!r || r.huy) return; all = r.loi ? { ds: [], loi: r.loi } : { ...r, ds: (r.ds || []).map((p) => String(p).replace(/^\.\//, '')) }; draw(); });
       const pick = (p) => { done(null); if (dir) setRoot(join(x.root, p)); else reveal(join(x.root, p)); };
       l.onclick = (e) => { const b = e.target.closest('[data-j]'); if (b) pick(hit[+b.dataset.j]); };
       q.oninput = () => { k = 0; draw(); };
       q.onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); k = Math.min(hit.length - 1, k + 1); draw(); } if (e.key === 'ArrowUp') { e.preventDefault(); k = Math.max(0, k - 1); draw(); } if (e.key === 'Enter' && hit[k]) pick(hit[k]); };
       setTimeout(() => q.focus(), 30);
     },
-  });
+  }).then(tim.dong);
 }
 function findIn(dir) {
   const x = X(); if (!x) return;
+  const tim = timDong(x); let so = 0;
   JIG.modal({
     title: `Find in ${esc(L.tilde(dir, x.home))}`, width: 640, actions: [],
     body: `<input class="input mono" style="width:100%" placeholder="Text to find, e.g. ERROR" data-q><div class="sh-pick sh-hits" data-l><p class="faint">Type and press Enter. Jig runs grep on ${esc(x.host)}.</p></div>`,
@@ -971,7 +983,8 @@ function findIn(dir) {
       q.onkeydown = async (e) => {
         if (e.key !== 'Enter' || !q.value.trim()) return;
         l.innerHTML = '<p class="faint"><span class="spin"></span> Searching…</p>';
-        const v = q.value.trim(), r = await post('/ssh/tim', { host: x.host, duong: dir, kieu: 'chu', q: v });
+        const v = q.value.trim(), lan = ++so, r = await tim.chay(`Searching “${v}” in ${L.tilde(dir, x.home)}`, { host: x.host, duong: dir, kieu: 'chu', q: v });
+        if (!r || r.huy || lan !== so) return; // hộp đã đóng, hay Enter mới huỷ lượt này (cầu trả {huy:true}): không vẽ «No match.»
         if (r.loi) { l.innerHTML = `<p class="faint">${esc(r.loi)}</p>`; return; }
         const hits = (r.ds || []).slice(0, L.FIND_MAX);
         l.innerHTML = hits.length ? `<p class="faint">${hits.length} match${hits.length > 1 ? 'es' : ''}${r.het ? ' · Stopped after 30 seconds. Results are partial.' : r.cat ? ' · Too many results. Showing the first ' + hits.length + '.' : ''}</p>` + hits.map((h, k) => `<button data-k="${k}"><span class="mono sh-hit-f">${esc(L.tilde(join(dir, h.tep), x.home))}:${h.dong}</span><span class="mono sh-hit-l">${L.markHit(h.chu.trim().slice(0, L.FIND_CUT), v)}</span></button>`).join('') : '<p class="faint">No match.</p>';
@@ -979,7 +992,7 @@ function findIn(dir) {
       };
       setTimeout(() => q.focus(), 30);
     },
-  });
+  }).then(tim.dong);
 }
 // Mở mọi thư mục cha để thấy tệp trong cây, rồi mở tệp
 async function reveal(p, line) {
@@ -1002,7 +1015,7 @@ async function openFile(p, line) {
   if (curTab() === s) drawEditor(s);
 }
 async function loadFile(s, last) {
-  const r = await post('/ssh/tep', { host: s.host, duong: s.path, cuoi: !!last });
+  const r = await job(s.host, `Opening ${base(s.path)}`, 30, () => post('/ssh/tep', { host: s.host, duong: s.path, cuoi: !!last }));
   s.loading = false; s.err = ''; s.note = ''; s.img = '';
   if (r.loi) { s.err = r.loi; return; }
   if (r.kieu === 'anh') { s.img = r.anh; return; }
@@ -1119,7 +1132,7 @@ async function saveFile(s, overwrite, create, confirmed, batch) {
   }
   const b = curTab() === s ? bodyEl().querySelector('[data-save]') : null; if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Saving…'; }
   const text = s.ed ? s.ed.lay() : s.text, mark = s.ed && s.ed.moc ? s.ed.moc() : null;
-  const r = await post('/ssh/luu', { host: s.host, duong: s.path, chu: text, ban: s.ban || '', crlf: !!s.crlf, de: !!overwrite, tao: !!create, xac_nhan: s.xn || '' });
+  const r = await job(s.host, `Saving ${base(s.path)}`, 30, () => post('/ssh/luu', { host: s.host, duong: s.path, chu: text, ban: s.ban || '', crlf: !!s.crlf, de: !!overwrite, tao: !!create, xac_nhan: s.xn || '' }));
   s.saving = false;
   if (r.doi && batch) { s.conflict = true; return; } // lô (FR-138): tệp xung đột ở lại, không hỏi từng tệp
   if (r.mat && batch) { s.mat = true; return; }
@@ -1217,7 +1230,7 @@ async function reloadFile(s) {
 function downloadFile(s) { const x = HS[s.host]; if (x && X() === x) download(s.path); }
 // Show diff (1.22 soan.js xemKhac): bản trên Host với chữ đang sửa, theo dòng (L.lineDiff)
 async function showDiff(s) {
-  const r = await post('/ssh/tep', { host: s.host, duong: s.path });
+  const r = await job(s.host, `Opening ${base(s.path)}`, 30, () => post('/ssh/tep', { host: s.host, duong: s.path }));
   if (r.loi || r.kieu !== 'chu' || r.cat) return toast(esc(r.loi || 'Cannot compare: the file on the Host is over 1 MB or is not text.'), 'warn');
   const mine = s.ed ? s.ed.lay() : s.text, d = L.lineDiff(String(r.chu).replace(/\r\n/g, '\n').split('\n'), String(mine || '').split('\n'));
   return JIG.modal({
@@ -1248,7 +1261,7 @@ async function reopenWs() {
   });
   if (v === 'no') { await post('/ssh/khong-gian/bo', {}); WS = []; return drawMain(); }
   if (v !== 'yes' || !pick.length) return;
-  const r = await post('/ssh/khoi-phuc', { hosts: pick });
+  const r = await job(pick.join(', '), 'Reopening workspace', 60, () => post('/ssh/khoi-phuc', { hosts: pick }));
   WS = [];
   Object.entries(r.mo || {}).forEach(([h, o]) => { if (o.cay) lsSet('sh-root:' + h, o.cay); if ((o.tep || []).length) pendFiles[h] = o.tep.slice(); });
   Object.entries(r.loi_host || {}).forEach(([h, e]) => toast(`${esc(h)}: ${esc(e)}`, 'err'));
@@ -1277,8 +1290,15 @@ async function enqueue(files, dir) {
   files.forEach((f) => x.queue.push({ id: Math.random().toString(36).slice(2), f, name: f.name, size: f.size, dir, st: names.has(f.name) ? 'ask' : 'up', pct: 0, de: false, xn }));
   drawQueue(); paintUpd(); pump(x);
 }
+// AC-484: một tác vụ cho cả lượt bơm (rail «Uploading 3 files to h»), tiến độ theo số tệp xong; không Cancel trên rail (Cancel ở hàng đợi)
 async function pump(x) {
-  if (x.pumping) return; x.pumping = true;
+  if (x.pumping) return;
+  const n = x.queue.filter((q) => q.st === 'up').length; if (!n) return;
+  x.pumping = true;
+  try { await job(x.host, `Uploading ${n} file${n === 1 ? '' : 's'} to ${x.host}`, 3600, (t) => pumpRun(x, t, n)); } finally { x.pumping = false; }
+}
+async function pumpRun(x, t, n) {
+  let xong = 0; t.tien(0, n);
   for (;;) {
     const it = x.queue.find((q) => q.st === 'up'); if (!it || !el || !el.isConnected) break;
     const r = await new Promise((res) => {
@@ -1298,12 +1318,11 @@ async function pump(x) {
     const p = join(it.dir, it.name), had = ((x.dirs.get(it.dir) || {}).ds || []).some((k) => k.ten === it.name);
     if (had) x.grew.set(p, now()); else x.fresh.set(p, now());
     x.open.add(it.dir);
-    it.st = 'done';
+    it.st = 'done'; xong++; t.tien(xong, Math.max(n, xong + x.queue.filter((q) => q.st === 'up').length));
     await reread(x, [it.dir]);
     if (X() === x) { drawQueue(); drawTree(); }
     setTimeout(() => { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } }, L.DONE_MS);
   }
-  x.pumping = false;
 }
 function drawQueue() {
   const x = X(), box = el && el.querySelector('[data-q]'); if (!x || !box) return;
@@ -1487,7 +1506,7 @@ async function hoiClaude(chu) {
   if (!PHIEN()[h]) { toast(`The Session on ${esc(h)} closed. Nothing was sent to Claude.`, 'err'); return 'loi'; }
   toast(`Opening Claude on ${esc(h)}. Jig types your question when Claude is ready…`, 'info');
   expectNew = h;
-  const r = await post('/ssh/hoi-claude', { host: h, chu: String(chu || ''), thu_muc: tm });
+  const r = await job(h, `Asking Claude on ${h}`, 40, () => post('/ssh/hoi-claude', { host: h, chu: String(chu || ''), thu_muc: tm }));
   await statusNow();
   toast(r.loi ? esc(r.loi) : `Your question is typed into Claude on ${esc(h)}. Read it, then press Return to send.`, r.loi ? 'err' : 'ok');
   if (r.loi) expectNew = '';

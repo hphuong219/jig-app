@@ -37,7 +37,7 @@ MUTANTS = [
     # Cầu, Actions (FR-166)
     ("C15 can-i lỗi hay lạ coi như được xoá", "argo_token.py", 'return True if v == "yes" else False if v == "no" else None', "return v != \"no\""),
     ("C16 bỏ kiểm tên đã duyệt (mã 5) trước khi ghi", "argo_token.py", '            A._write_targets(Namespace(env=env, kind=kind, repos=[app], yes=True, names=",".join(names)), "DELETE")', "            pass"),
-    ("C17 gửi xoá không kiểm tên env", "man/argo/cau/argo_xoa.py", "    if confirm_text != p[\"env\"]:", "    if False:"),
+    ("C17 gửi xoá không kiểm tên env", "man/argo/cau/argo_xoa.py", "    if confirm_text != go:", "    if False:"),
     ("C18 Secret làm tay vẫn cho Reload secrets", "man/argo/cau/argo_xoa.py", '        if not (info.get(chosen) or {}).get("es"):\n            return refusal("tay", chosen)\n', ""),
     ("C19 xoá pod kế không chờ pod mới Ready", "man/argo/cau/argo_xoa.py", "                ready = next((x for x in new if x.get(\"health\") == \"Healthy\"), None)", "                ready = {\"ten\": \"?\"}"),
     ("C20 pod mới ngoài kế hoạch không làm kế hoạch đổi", "man/argo/cau/argo_xoa.py", ' or p["viec"] in ("nap", "restart") and set(k.get("pod") or []) != set(p["tat_ca"]))', ")"),
@@ -61,7 +61,7 @@ MUTANTS = [
     ("T11 build vừa xong không nháy", "man/jenkins/trang/jenkins.js", "changed.forEach((j) => { j.flash = true; });", ""),
     ("T12 việc ghi đang chạy không đọc lại dòng giữa các bước (FR-193)", "man/argo/trang/argo.js", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; }"),
     ("T13 ⋯ của dòng Argo là icon nét, không phải icon tô của prototype (D-07)", "man/argo/trang/argo.js", "aria-haspopup=\"menu\">${icon('more-fill')}</button>", "aria-haspopup=\"menu\">${icon('more')}</button>"),
-    ("C27 PREPROD đi cụm PROD mà ghi Argo không cần phiên PROD (D-18)", "cau/prod_session.py", 'return refusal() if is_prod(env) or to_chuc.cluster(str(env or "")) == "prod" else None', "return refusal() if is_prod(env) else None"),
+    ("C27 PREPROD đi cụm PROD mà gõ «PREPROD» vẫn ghi được (FR-237, AC-381)", "man/argo/cau/argo.py", 'return "PROD" if to_chuc.cluster(env) == "prod" else str(env or "").upper()', 'return str(env or "").upper()'),
     ("T10 giờ log theo UTC (M-A3)", "man/argo/trang/argo.js", "${p(d.getHours())}:${p(d.getMinutes())}", "${p(d.getUTCHours())}:${p(d.getUTCMinutes())}"),
     ("C24 Live tail không che từng dòng", "man/argo/cau/argo_log.py", "                text, _ = shown(x)", "                text = str(x)"),
     ("C25 trang huỷ mà cầu không giết tiến trình con của Live tail", "man/argo/cau/argo_log.py", "            streams.pop(win, None)\n        _stop(p)", "            streams.pop(win, None)"),

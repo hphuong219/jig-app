@@ -85,13 +85,13 @@ open({str(T / "goi.log")!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')
 sys.argv = [{str(G / "nguon/aws/sm_boto.py")!r}] + sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name='__main__')
 """, encoding="utf-8")
-# aws CLI giả: --version; sso login --use-device-code in mã thiết bị rồi chờ (AWS_GIA: ok | treo)
+# aws CLI giả: --version theo AWS_VER (mặc định 2.15.0, AC-357); sso login --use-device-code in mã thiết bị, không cờ (PKCE) thì không có mã; rồi chờ (AWS_GIA: ok | treo)
 AWSCLI = T / "bin" / "aws"
 AWSCLI.parent.mkdir()
 AWSCLI.write_text(f"""#!{sys.executable}
 import os, sys, time, hashlib, json, datetime
 a = sys.argv[1:]
-if a == ['--version']: print('aws-cli/2.15.0 Python/3.11'); sys.exit(0)
+if a == ['--version']: print('aws-cli/' + os.environ.get('AWS_VER', '2.15.0') + ' Python/3.11'); sys.exit(0)
 open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
 if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi lại cache +60 phút, như CLI làm mới bằng refreshToken) | ok-giu | het | treo
     m = os.environ.get('AWS_STS', 'het')
@@ -107,9 +107,12 @@ if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi 
         json.dump({{'expiresAt': exp, 'accessToken': 'AT-GIA-TOKEN-9K', 'refreshToken': 'RT-GIA-TOKEN-9K'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
     print(json.dumps({{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}})); sys.exit(0)
 print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
-print('Then enter the code:', flush=True)
-print('', flush=True)
-print('WXKD-PLQM', flush=True)
+if '--use-device-code' in a:
+    print('Then enter the code:', flush=True)
+    print('', flush=True)
+    print('WXKD-PLQM', flush=True)
+else:  # PKCE (AC-357): CLI mở trình duyệt, in URL có state ngẫu nhiên, không có mã thiết bị
+    print('https://oidc.ap-southeast-1.amazonaws.com/authorize?response_type=code&code_challenge_method=S256&state=ABCD-EFGH', flush=True)
 print('OUTPUT-KHONG-DUOC-GHI-LAI', flush=True)
 if os.environ.get('AWS_GIA') == 'treo': time.sleep(60)
 time.sleep(1.2)
@@ -378,6 +381,75 @@ try:
     sso.LOGIN_LIMIT = 300
     put_cache("other", -5)
 
+    # ── AC-357 (FR-229): CLI ≥ 2.22 đăng nhập PKCE (không --use-device-code, trang không có mã); CLI < 2.22 giữ device code; Cancel và trần 300 giây ở cả hai ──
+    LOG357 = T / "aws_cli.log"
+
+    def lan_login() -> list[str]:
+        return [x for x in (LOG357.read_text().splitlines() if LOG357.exists() else []) if x.startswith("sso login")]
+
+    def cho357(pha: tuple) -> dict:
+        for _ in range(80):
+            if sso.view().get("pha") in pha:
+                break
+            time.sleep(0.1)
+        return sso.view()
+
+    try:
+        check("AC-357", "đọc phiên bản: 2.43.3 → (2, 43); 2.22.0 ≥ 2.22; 2.21.9 < 2.22; dòng lạ → (0, 0) (coi là cũ)",
+              sso._cli_version("aws-cli/2.43.3 Python/3.13.7 Darwin/24 exe/arm64") == (2, 43) and sso._cli_version("aws-cli/2.22.0 P") >= sso.PKCE_FROM
+              and sso._cli_version("aws-cli/2.21.9 P") < sso.PKCE_FROM and sso._cli_version("garbage") == (0, 0) and sso._cli_version("") == (0, 0))
+        for ver, pkce in (("2.43.3", True), ("2.22.0", True), ("2.21.9", False), ("garbage", False)):
+            os.environ["AWS_VER"] = ver
+            put_cache("other", -5)
+            sso.forget()
+            LOG357.write_text("")
+            r = sso.start("cfm-preprod")
+            v = cho357(("wait", "xong", "loi"))
+            ma_luc_cho = v.get("ma")
+            xong = cho357(("xong", "loi"))
+            argv = lan_login()
+            if pkce:
+                check("AC-357", f"CLI {ver}: argv không có --use-device-code; lenh cũng không; view có pkce", r.get("ok") and argv == ["sso login --sso-session other"]
+                      and "--use-device-code" not in r.get("lenh", "") and r.get("pkce") is True and v.get("pkce") is True, [ver, r, argv])
+                check("AC-357", f"CLI {ver}: pha wait không có mã (output PKCE có chuỗi giống mã cũng không lấy), xong bình thường",
+                      v.get("pha") == "wait" and "ma" not in v and not sso.login.get("ma") and xong.get("pha") == "xong" and "ma" not in xong, [v, xong])
+            else:
+                check("AC-357", f"CLI {ver}: argv có --use-device-code, view pkce False", argv == ["sso login --sso-session other --use-device-code"]
+                      and r.get("lenh", "").endswith("--use-device-code") and r.get("pkce") is False and v.get("pkce") is False, [ver, r, argv])
+                check("AC-357", f"CLI {ver}: pha wait có mã thiết bị như AC-294", v.get("pha") == "wait" and ma_luc_cho == "WXKD-PLQM" and xong.get("pha") == "xong", [v, xong])
+        leak = [str(p) for p in T.rglob("*") if p.is_file() and p.name != "aws" and p.suffix != ".py"
+                and any(m in p.read_text(encoding="utf-8", errors="ignore") for m in ("OUTPUT-KHONG-DUOC-GHI-LAI", "code_challenge_method"))]
+        check("AC-357", "PKCE: output của aws sso login (URL, dòng khác) không ghi ra đĩa hay nhật ký", not leak and "code_challenge" not in json.dumps(sso.login), leak)
+        for ver in ("2.43.3", "2.15.0"):
+            os.environ["AWS_VER"] = ver
+            os.environ["AWS_GIA"] = "treo"
+            put_cache("other", -5)
+            sso.start("cfm-preprod")
+            cho357(("wait",))
+            sso.cancel()
+            for _ in range(50):
+                if not sso._child.get("p") and not sso._lock.locked():
+                    break
+                time.sleep(0.1)
+            check("AC-357", f"CLI {ver}: Cancel giết tiến trình con, pha huy, không câu lỗi, khoá nhả",
+                  not sso._child.get("p") and not sso._lock.locked() and sso.view().get("pha") == "huy" and not sso.view().get("loi"), sso.view())
+            sso.LOGIN_LIMIT = 1
+            sso.start("cfm-preprod")
+            v = cho357(("loi",))
+            for _ in range(30):
+                if not sso._lock.locked():
+                    break
+                time.sleep(0.1)
+            check("AC-357", f"CLI {ver}: hết trần thời gian → tiến trình bị giết, «did not finish in … minutes»",
+                  v.get("pha") == "loi" and "did not finish" in v.get("loi", "") and not sso._child.get("p"), v)
+            sso.LOGIN_LIMIT = 300
+    finally:
+        os.environ.pop("AWS_VER", None)
+        os.environ.pop("AWS_GIA", None)
+        sso.LOGIN_LIMIT = 300
+        sso.forget()
+        put_cache("other", -5)
+
     # ── AC-355 (FR-228): cache SSO quá hạn (access token ~1 giờ) mà phiên còn: sts rc=0 thì ok, không «Session expired», Sign in không mở sso login ──
     LOG = T / "aws_cli.log"
 
@@ -496,6 +568,117 @@ try:
         sso.forget()
         gan(luu355)
         put_cache("other", -5)
+
+    # ── AC-382 (FR-238): C-PROD-1 của AWS PROD (nguon/aws/prod.py) qua sso.sts của AC-355; nền chỉ đọc cache SSO; đăng ký vào cau/prod_access ──
+    import cai_dat  # noqa: E402
+    from cau import prod_access  # noqa: E402
+    from nguon.aws import prod as aws_prod  # noqa: E402
+    luu382, sts_that, cli_that = dict(env_profile.read().get(WS, {})), sso.sts, cai_dat.aws_cli
+    nocache = CACHE / (hashlib.sha1(b"nocache").hexdigest() + ".json")
+    try:
+        sso.forget()
+        aws_prod._moi["luc"] = 0.0
+        LOG.write_text("")
+        gan_them("PROD", "cfm-prod")
+        reg = prod_access._dang_ky.get("aws")
+        check("AC-382", "nạp man/secret/cau là đăng ký aws vào prod_access, quen = forget_prod", bool(reg) and reg[0] is aws_prod.prod_ready and reg[2] is aws_prod.forget_prod, reg)
+        os.environ["AWS_STS"] = "ok-giu"
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-382", "sts rc=0 → san_sang, danh_tinh «profile · người (role)», sua setup:prod:aws", r["trang_thai"] == "san_sang" and r["danh_tinh"].startswith("cfm-prod · u@x (")
+              and r["sua"] == "setup:prod:aws" and r["ly_do"] == "" and r["nguon"] == "aws", r)
+        sso.forget()
+        os.environ["AWS_STS"] = "het"
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-382", "sts rc≠0 → het_phien «AWS sign-in has expired for cfm-prod»", r["trang_thai"] == "het_phien" and "expired for cfm-prod" in r["ly_do"], r)
+        put_cache("nocache", 30)
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "nền: sts rc≠0 còn nhớ (60 s) thắng cache còn hạn → het_phien, không chạy sts lần nữa", r["trang_thai"] == "het_phien" and dong("sts get-caller-identity") == 2, [r, LOG.read_text()])
+        sso.forget()
+        os.environ["AWS_STS"] = "treo"
+        sso.STS_LIMIT = 1
+        r = aws_prod.prod_ready(WS, nen=False)
+        sso.STS_LIMIT = 8
+        check("AC-382", "ca biên sts treo (rc 124) → loi qua_gio «AWS did not answer»", r["trang_thai"] == "loi" and r["ma"] == "qua_gio" and "did not answer" in r["ly_do"], r)
+        # Falsifier: phép kiểm gọi sts bằng đường khác hàm của AC-355; chế độ nền gọi sts
+        dem = []
+        sso.sts = lambda prof, fresh=False: (dem.append(prof), {"rc": 0, "arn": "arn:aws:sts::1:assumed-role/AWSReservedSSO_Ops_0123456789ab/v@y", "account": "1", "luc": time.time()})[1]
+        sso.forget()
+        LOG.write_text("")
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-382", "kiểm đầy đủ chỉ qua sso.sts (hàm AC-355): một lời gọi, aws CLI không thấy sts nào khác", dem == ["cfm-prod"] and dong("sts get-caller-identity") == 0
+              and r["trang_thai"] == "san_sang" and r["danh_tinh"] == "cfm-prod · v@y (Ops)", [dem, r, LOG.read_text()])
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "nền + cache còn hạn: san_sang, KHÔNG gọi sts", r["trang_thai"] == "san_sang" and dem == ["cfm-prod"], [dem, r])
+        nocache.unlink()
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "nền + không có cache (aws sso logout): het_phien, KHÔNG gọi sts", r["trang_thai"] == "het_phien" and dem == ["cfm-prod"], [dem, r])
+        aws_prod.forget_prod()
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "sau forget_prod (Check, Retry, mở PROD ở Secrets) lượt nền kế tiếp hỏi sts", len(dem) == 2 and r["trang_thai"] == "san_sang", [dem, r])
+        aws_prod._moi["luc"] = 0.0
+        nocache.write_text(json.dumps({"expiresAt": "2020-01-01T00:00:00Z", "accessToken": "x", "refreshToken": "RT-GIA-TOKEN-9K"}), encoding="utf-8")
+        prod_access.forget("aws", WS)
+        aws_prod._moi["luc"] = 0.0
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "nền + access token quá hạn còn refreshToken, chưa sts: chua_kiem (không đoán het_phien), không gọi sts", r["trang_thai"] == "chua_kiem" and len(dem) == 2, [dem, r])
+        prod_access.put(WS, "aws", {"trang_thai": "san_sang", "danh_tinh": "cfm-prod · v@y (Ops)"})
+        r = aws_prod.prod_ready(WS, nen=True)
+        check("AC-382", "nền + refreshToken: giữ dòng đã biết (san_sang từ sts trước), không tắt Fetch vì phiên", r["trang_thai"] == "san_sang" and r["danh_tinh"] == "cfm-prod · v@y (Ops)" and len(dem) == 2, r)
+        check("AC-382", "dòng không có token hay khoá ngoài C-PROD-1", set(r) <= set(prod_access.KHOA) and "RT-GIA" not in json.dumps(r), r)
+        sso.sts = sts_that
+        nocache.unlink()
+        # thiếu: profile không có trong ~/.aws/config; chưa cài AWS CLI; không dùng PROD
+        gan_them("PROD", "khong-co-profile")
+        r = aws_prod.prod_ready(WS, nen=False)
+        check("AC-382", "profile PROD không có trong ~/.aws/config → thieu chua_dat", r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and "khong-co-profile" in r["ly_do"], r)
+        gan_them("PROD", "cfm-prod")
+        cai_dat.aws_cli = lambda: None
+        r = aws_prod.prod_ready(WS, nen=False)
+        cai_dat.aws_cli = cli_that
+        check("AC-382", "chưa có AWS CLI → thieu «Install the AWS tools in Setup»", r["trang_thai"] == "thieu" and "Install the AWS tools" in r["ly_do"], r)
+        if "PROD" not in [str(e).upper() for e in du_an.current().get("envs") or []]:
+            gan_them("PROD", None)
+            r = aws_prod.prod_ready(WS, nen=False)
+            check("AC-382", "Project không khai PROD, Setup không gán PROD → khong_dung", r["trang_thai"] == "khong_dung", r)
+            gan_them("PROD", "cfm-prod")
+        # qua prod_access (đường của /sm/prod): moi xoá đệm + forget_prod → lượt kiểm hỏi sts thật (aws giả) → het_phien
+        sso.forget()
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "het"
+        r0 = midnight.prod_row(True)
+        r = r0
+        for _ in range(100):
+            r = prod_access.peek("aws", WS)
+            if r and r["trang_thai"] != "dang_kiem":
+                break
+            time.sleep(0.05)
+        check("AC-382", "/sm/prod?moi: không chặn (dang_kiem), lượt kiểm chạy sts qua sso.sts → het_phien", r0["trang_thai"] == "dang_kiem" and r and r["trang_thai"] == "het_phien"
+              and dong("sts get-caller-identity --profile cfm-prod") == 1, [r0, r, LOG.read_text()])
+        os.environ["AWS_STS"] = "ok-giu"  # đăng nhập ở Terminal: Retry (moi) không được kẹt ở nhớ sts het 60 s
+        midnight.prod_row(True)
+        for _ in range(100):
+            r = prod_access.peek("aws", WS)
+            if r and r["trang_thai"] != "dang_kiem":
+                break
+            time.sleep(0.05)
+        check("AC-382", "Retry (moi) sau khi phiên đã có lại: bỏ nhớ sts het → san_sang ngay", bool(r) and r["trang_thai"] == "san_sang" and dong("sts get-caller-identity --profile cfm-prod") == 2, [r, LOG.read_text()])
+        os.environ["AWS_STS"] = "het"
+        sso.forget()
+        prod_access.put(WS, "aws", {"trang_thai": "het_phien", "ly_do": "AWS sign-in has expired for cfm-prod."})
+        k = midnight.push_plan("PROD")
+        check("AC-382", "push_plan PROD kèm prod (C-PROD-1 aws) để trang tắt Push có lý do", (k.get("prod") or {}).get("nguon") == "aws" and (k.get("prod") or {}).get("trang_thai") == "het_phien", k)
+        k = midnight.push_plan("SIT")
+        check("AC-382", "push_plan env khác PROD không kèm prod", "prod" not in k, k)
+    finally:
+        sso.sts = sts_that
+        cai_dat.aws_cli = cli_that
+        sso.STS_LIMIT = 8
+        os.environ.pop("AWS_STS", None)
+        sso.forget()
+        aws_prod._moi["luc"] = 0.0
+        prod_access.forget("aws")
+        nocache.unlink(missing_ok=True)
+        gan(luu382)
 
     # ── AC-295 (FR-202): chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value ──
     k = midnight.secrets("cfm-nonprod", True)

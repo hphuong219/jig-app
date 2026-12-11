@@ -251,6 +251,59 @@ try:
     k = argo_log.view("sit-cfm-order-svc", "order-svc-7f9c", "app", False, False)
     check("FR-165", "pod vừa biến mất (Argo 404): khong-pod", k.get("loi") == "khong-pod", k)
 
+    # AC-512 (FR-275): mở log không chạy Why? đầy đủ. Đệm Why? lạnh: GET /argo/log/c rồi /argo/log = log-dich (resource-tree + manifest pod) và log, không hơn.
+    import subprocess
+    from man.argo.cau import argo_xoa
+    A512 = "sit-cfm-order-svc"
+    NODES[A512] = [pod("order-svc-new"), pod("order-svc-7f9c", "Degraded", message="CrashLoopBackOff")]
+    LOGS[("order-svc-7f9c", "app", False)] = ["moi 1"]
+    LOGS[("order-svc-7f9c", "istio-proxy", False)] = ["proxy 1"]
+    argo.read_target(A512)  # ánh xạ app -> env (AC-511) ấm như khi trang vừa đọc bảng
+    for b in ("argo-why:", "argo-logdich:"):
+        runner.delete_buffer(b + A512)
+    CON: list = []
+    goc_popen = subprocess.Popen
+
+    class Dem(goc_popen):
+        def __init__(self, args, *a, **k):
+            CON.append(list(args)[2:3])
+            super().__init__(args, *a, **k)
+    subprocess.Popen = Dem
+    try:
+        GOI.clear()
+        c = argo_log.containers(A512, "order-svc-7f9c")
+        k = argo_log.view(A512, "order-svc-7f9c", "app", False, False)
+        dau = next((i for i, g in enumerate(GOI) if "/logs?" in g), len(GOI))
+        check("AC-512", "đệm lạnh: /argo/log/c + /argo/log = 2 request Argo trước /logs? (resource-tree, manifest pod), 2 tiến trình con (log-dich, log); container đúng",
+              c == {"ns": "sit", "containers": ["app", "istio-proxy"]} and k.get("dong") == ["moi 1"] and dau == 2 and "/resource-tree" in GOI[0] and "kind=Pod" in GOI[1]
+              and "order-svc-7f9c" in GOI[1] and CON == [["log-dich"], ["log"]] and not [g for g in GOI if g.endswith("/events") or "can-i" in g], [c, GOI, CON])
+        GOI.clear()
+        CON.clear()
+        k2 = argo_log.view(A512, "order-svc-7f9c", "istio-proxy", False, False)
+        k3 = argo_log.view(A512, "order-svc-7f9c", "app", True, False)
+        k4 = argo_log.containers(A512, "order-svc-7f9c")
+        check("AC-512", "trong 60 giây: container khác, Previous run, /argo/log/c lại = 0 request ngoài /logs?, chỉ tiến trình con log",
+              k2.get("dong") == ["proxy 1"] and k3.get("prev") is True and k4 == c and not [g for g in GOI if "/logs?" not in g] and CON == [["log"], ["log"]], [GOI, CON])
+        GOI.clear()
+        CON.clear()
+        lo = [argo_log.view(A512, "order-svc-7f9c", "sidecar-la", False, False), argo_log.view(A512, "order-svc-khong-co", "app", False, False),
+              argo_log.containers(A512, "order-svc-khong-co"), argo_log.containers(A512, "../x"), argo_log.containers("sit-cfm-khac-svc", "khac-1")]
+        check("AC-512", "đệm nóng: container lạ, pod lạ (log-dich: khong-pod), tên lạ, app ngoài Project: từ chối, không /logs?",
+              [x.get("loi") for x in lo] == ["khong-pod", "khong-pod", "khong-pod", "khong-pod", "khong-app"] and not [g for g in GOI if "/logs?" in g], [lo, GOI])
+        runner.delete_buffer("argo-logdich:" + A512)
+        argo.why(A512)
+        GOI.clear()
+        CON.clear()
+        k5 = argo_log.view(A512, "order-svc-new", "app", False, False)
+        check("AC-512", "Why? vừa đọc (đệm còn hạn): 0 request trước /logs?, không log-dich; chép sang argo-logdich",
+              not [g for g in GOI if "/logs?" not in g] and CON == [["log"]] and "order-svc-new" in (runner.memory.get(runner.counter_lock("argo-logdich:" + A512)) or (0, {}))[1], [k5, GOI, CON])
+    finally:
+        subprocess.Popen = goc_popen
+    argo_xoa.jobs["j512"] = {"buoc": [], "xong": False}
+    argo_xoa.work("j512", {"env": "SIT", "app": A512, "viec": "pod", "secret": "", "pods": [], "rs": "", "repo": "order-svc"}, ("j512",))
+    check("AC-512", "argo_xoa.work bỏ đệm argo-logdich của app (pod đã xoá không còn là đích)", runner.counter_lock("argo-logdich:" + A512) not in runner.memory
+          and argo_xoa.jobs["j512"].get("xong") is True, argo_xoa.jobs["j512"])
+
     MO: list = []
     argo_log.reveal = lambda path: (MO.append(str(path)), True)[1]
     f1 = argo_log.show_in_finder(tai[0]["ref"])
@@ -258,7 +311,7 @@ try:
     lo = [argo_log.show_in_finder(x) for x in ("la.log", "../tt.jsonl", "", tai[0]["ref"] + "/x")]
     check("FR-165", "Show in Finder: chỉ tệp cầu vừa ghi trong phiên, tên không có /", f1 == {"ok": True} and MO == [str(DL / tai[0]["ref"])] and all(x.get("loi") for x in lo), [f1, MO, lo])
     check("FR-165", "đường mới: /argo/log là đường đọc của Project, /argo/log/tai và /argo/log/finder là đường ghi gắn Project",
-          "/argo/log" in routes.PROJECT_GET and {"/argo/log/tai", "/argo/log/finder"} <= routes.PROJECT_POST)
+          "/argo/log" in routes.PROJECT_GET and "/argo/log/c" in routes.PROJECT_GET and {"/argo/log/tai", "/argo/log/finder"} <= routes.PROJECT_POST)
 finally:
     sv.shutdown()
     shutil.rmtree(T, ignore_errors=True)

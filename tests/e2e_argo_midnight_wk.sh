@@ -30,6 +30,9 @@ cat > "$W/t/goc/du-an.json" <<'J'
 {"dang": "pay", "ds": [
  {"ma": "pay", "ten": "Pay Core", "sm_tag": "pay", "doi_chieu": false, "gitlab_nhom": "aeh/pay", "envs": ["SIT", "PT", "UAT"], "repos": {"order-svc": {"nhom": "boundaries", "jenkins": "AEH/pay/{env}/order-svc", "gitlab": "aeh/pay/order-svc"}, "ledger": {"nhom": "boundaries", "jenkins": "AEH/pay/{env}/ledger", "gitlab": "aeh/pay/ledger"}, "web": {"nhom": "experiences", "jenkins": "AEH/pay/{env}/web", "gitlab": ""}}}]}
 J
+# FR-237 (AC-381): Argo PROD = cùng Argo giả; token Argo PROD trong kho Keychain thử (keychain.test_store, cạnh CAU_MA_TEP), không phiên PROD
+"$PY" -c 'import base64, json, sys, time; t = "x." + base64.urlsafe_b64encode(json.dumps({"exp": int(time.time()) + 3600, "sub": "lan@pay.gia"}).encode()).decode().rstrip("=") + ".y"; json.dump({"ARGO_PROD_TOKEN": t}, open(sys.argv[1], "w"))' "$W/t/keychain-thu.json"
+JKA_ARGO_PROD="http://127.0.0.1:$AG"
 jka_argo_mo "$AG" || exit 5; jka_mo "$W/src" "$CONG" "$W/t" "$AG" || exit 5
 if [ -n "$KHO" ]; then
   B=$(curl -s --max-time 60 -H 'X-Jig-Project: pay' "${URL}argo/bang?env=SIT")
@@ -47,7 +50,7 @@ kb "chay KB.loc()"; kb "chay KB.chiTiet()"; kb "chup $C/ag-chi-tiet.png"
 kb "chay KB.links()"
 kb "chay KB.why()"; kb "chay KB.log()"; kb "ngu 2500"; kb "chay KB.logTruoc()"
 kb "chay KB.xoaPod()"; kb "chup $C/ag-xoa-pod.png"
-kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "het"
+kb "chay KB.restartRs()"; kb "chay KB.motMot()"; kb "chay KB.nap()"; kb "chup $C/ag-nap.png"; kb "chay KB.lamMoi()"; kb "chay KB.lo321()"; kb "chup $C/ag-lo-thanh.png"; kb "chay KB.lo322()"; kb "co khong-ready-sit-pay-order-svc"; kb "chay KB.lo324()"; kb "chup $C/ag-lo-dung.png"; kb "co lech-sit-pay-web"; kb "chay KB.lo326()"; kb "chup $C/ag-lo-sync.png"; kb "chay KB.tv511moc()"; kb "ngu 21000"; kb "chay KB.tv511()"; kb "ngu 11000"; kb "chay KB.log512()"; kb "co log-dai-sit-pay-ledger"; kb "chay KB.log515()"; kb "chup $C/ag-log-dai.png"; kb "het"
 "$W/wk" "$URL" "$D" "$D/tests/e2e_argo_midnight_wk.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
 grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RAF"; [ $m = 0 ] || { noi "HONG E2E bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
 # AC-291: mỗi luồng Live mở tới Argo đều đóng (đóng drawer, đổi sang Previous run → cầu giết tiến trình con, kết nối tới Argo đứt)
@@ -87,8 +90,74 @@ import json, sys
 print(";".join(sorted(d["p"] + " " + str(d["ma"]) for d in map(json.loads, open(sys.argv[1])) if d["m"] == "POST" and d["p"].endswith("/sync"))))
 P
 [ "$(cat "$W/sync.txt")" = "/api/v1/applications/sit-pay-order-svc/sync 200;/api/v1/applications/sit-pay-web/sync 200" ] && noi "ok   AC-326 AC-323 lô Sync 2 app: Argo giả nhận đúng 2 POST /sync, order-svc một lần, web một lần" || noi "HONG AC-326 AC-323 POST /sync tới Argo giả: $(cat "$W/sync.txt")"
+# FR-275 (AC-511): mốc = GET …/sit-pay-web/managed-resources đầu tiên sau POST /sync cuối (KB.tv511moc); qua 21 s rồi Why? và Logs của web (KB.tv511):
+# từ mốc tới hết Argo giả không nhận GET /api/v1/applications nào (cầu tìm app bằng ánh xạ argo-tv, không app-ds), và có đủ events (Why?) lẫn logs
+"$PY" - "$W/argo.jsonl" > "$W/tv511.txt" <<'P'
+import json, sys
+ds = [json.loads(l) for l in open(sys.argv[1])]
+cuoi = max((k for k, d in enumerate(ds) if d["m"] == "POST" and d["p"].endswith("/sync")), default=-1)
+i = next((k for k, d in enumerate(ds) if k > cuoi and d["m"] == "GET" and d["p"] == "/api/v1/applications/sit-pay-web/managed-resources"), None)
+sau = ds[i:] if i is not None else []
+why = any(d["p"] == "/api/v1/applications/sit-pay-web/events" for d in sau)
+log = any(d["p"] in ("logs-follow", "/api/v1/applications/sit-pay-web/logs") for d in sau)
+n = sum(1 for d in sau if d["m"] == "GET" and d["p"] == "/api/v1/applications")
+print("ok" if i is not None and why and log and not n else "HONG moc=%s why=%s log=%s ds=%d" % (i, why, log, n))
+P
+grep -q '^ok$' "$W/tv511.txt" && noi "ok   AC-511 qua 21 s sau bảng: Why? và Logs của web, Argo giả không nhận GET danh sách app nào" || noi "HONG AC-511 thao tác một app vẫn đọc danh sách app: $(cat "$W/tv511.txt")"
+# FR-275 (AC-512): mốc = GET …/sit-pay-ledger/managed-resources cuối (KB.log512, Why? của ledger nguội 11 s); tới GET logs đầu tiên của ledger-5d8b-q9wzt
+# (Live: logs-follow, hay …/sit-pay-ledger/logs) Argo giả nhận ≤ 2 request của ledger (resource-tree, resource Pod) và không /events (trang không chạy Why?)
+"$PY" - "$W/argo.jsonl" > "$W/log512.txt" <<'P'
+import json, sys
+ds = [json.loads(l) for l in open(sys.argv[1])]
+L = "/api/v1/applications/sit-pay-ledger"
+i = max((k for k, d in enumerate(ds) if d["m"] == "GET" and d["p"] == L + "/managed-resources"), default=None)
+j = next((k for k, d in enumerate(ds) if i is not None and k > i and (d["p"] == L + "/logs" or d["p"] == "logs-follow" and d["q"].get("podName") == "ledger-5d8b-q9wzt")), None)
+giua = [d["p"] for d in ds[i + 1:j]] if i is not None and j is not None else []
+cua = [p for p in giua if p.startswith(L)]
+print("ok" if j is not None and len(cua) <= 2 and L + "/events" not in giua else "HONG moc=%s log=%s ledger=%s" % (i, j, cua))
+P
+grep -q '^ok$' "$W/log512.txt" && noi "ok   AC-512 Pod logs từ menu ⋯ (Why? nguội): ≤ 2 request Argo của ledger trước logs, không Why?" || noi "HONG AC-512 mở log kéo thêm request: $(cat "$W/log512.txt")"
 # SM-JA6: app hai pod không lúc nào 0 pod Ready khi Delete pod, Restart one by one, Reload secrets (dòng thời gian của Argo giả)
 MIN=$(awk 'NR > 1 { if (m == "" || $2 < m) m = $2 } END { print (m == "" ? "-" : m) }' "$W/pods.log" 2>/dev/null); NP=$(wc -l < "$W/pods.log" 2>/dev/null | tr -d ' ')
 [ "${NP:-0}" -ge 9 ] && [ "$MIN" != - ] && [ "$MIN" -ge 1 ] && noi "ok   SM-JA6 app hai pod: ít nhất $MIN pod Ready suốt các việc xoá pod ($NP lần đổi)" || noi "HONG SM-JA6 app hai pod có lúc $MIN pod Ready ($NP dòng)"
+# FR-237 (AC-381, PRD §5 T2, T6): PREPROD «uses PROD» qua cầu thật + argo_token.py thật: kế hoạch Sync go PROD, gõ PREPROD bị lõi từ chối (can_go_env PROD,
+# không POST tới Argo), gõ PROD thì Argo giả nhận POST …/preprod-pay-order-svc/sync; Hard refresh chạy không hộp; Activity argo-sync mang nguon argo.
+# Làm SAU kịch bản WK (thêm PREPROD vào Project và PREPROD uses PROD lúc này để không đổi thanh env của các khối trên).
+"$PY" - "$W/t/goc/du-an.json" "$W/t/to-chuc.json" <<'P'
+import json, sys
+d = json.load(open(sys.argv[1])); d["ds"][0]["envs"] = d["ds"][0]["envs"] + ["PREPROD"]; json.dump(d, open(sys.argv[1], "w"))
+try:
+    t = json.load(open(sys.argv[2]))
+except (OSError, ValueError):
+    t = {}
+t["preprod_uses"] = {"cum": "prod"}; json.dump(t, open(sys.argv[2], "w"))
+P
+"$PY" - "$URL" "$W/argo.jsonl" "$W/t/tt.jsonl" > "$W/pp.txt" <<'P'
+import json, sys, urllib.request
+U, AJ, TT = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3]
+H = {"X-Jig-Project": "pay", "Origin": U, "Content-Type": "application/json"}
+def get(p):
+    return json.load(urllib.request.urlopen(urllib.request.Request(U + p, headers=H), timeout=90))
+def post(p, d):
+    return json.load(urllib.request.urlopen(urllib.request.Request(U + p, data=json.dumps(d).encode(), headers=H, method="POST"), timeout=90))
+ra = lambda ok, ten, x="": print(("ok   " if ok else "HONG ") + "AC-381 " + ten + ("" if ok else " " + json.dumps(x, ensure_ascii=False)[:400]))
+A = "preprod-pay-order-svc"
+b = get("/argo/bang?env=PREPROD&moi=1")
+ra(not b.get("loi") and b.get("cum") == "prod" and any(x["ten"] == A for x in b.get("apps") or []), "PREPROD uses PROD: bảng đọc cụm PROD bằng token Argo PROD của Keychain, không phiên PROD", b)
+k = post("/argo/sync/mo", {"app": A})
+ra(k.get("ma") and k.get("go") == "PROD" and k.get("cum") == "prod" and k.get("env") == "PREPROD", "kế hoạch Sync PREPROD: go PROD, cum prod", k)
+n0 = sum(1 for l in open(AJ) if '"POST"' in l)
+r1 = post("/argo/sync", {"ma": k.get("ma", ""), "xac_nhan": "PREPROD"})
+ra(r1.get("can_go_env") == "PROD" and sum(1 for l in open(AJ) if '"POST"' in l) == n0, "gõ «PREPROD»: lõi từ chối (can_go_env PROD), không POST nào tới Argo", r1)
+r2 = post("/argo/sync", {"ma": k.get("ma", ""), "xac_nhan": "PROD"})
+gui = [json.loads(l) for l in open(AJ)][-3:]
+ra(r2.get("ok") is True and any(d["m"] == "POST" and d["p"] == "/api/v1/applications/%s/sync" % A for d in gui), "gõ «PROD»: Argo giả nhận POST sync của app PREPROD", [r2, gui])
+tt = [json.loads(l) for l in open(TT)]
+s = [x for x in tt if x.get("thao_tac") == "argo-sync" and x.get("doi_tuong") == A]
+ra(len(s) == 1 and s[0].get("ket_qua") == "ok" and s[0].get("nguon") == "argo", "Activity: một dòng argo-sync của app PREPROD, nguon argo (AC-389)", s)
+h = post("/argo/lam-moi", {"app": A})
+ra(h.get("ok") is True, "Hard refresh cụm PROD chạy, không hộp, không chốt phiên", h)
+P
+cat "$W/pp.txt" | tee -a "$RAF" >/dev/null; cat "$W/pp.txt"; grep -q '^ok   AC-381' "$W/pp.txt" || noi "HONG AC-381 khối PREPROD gõ PROD không chạy được"
 cp "$W/chinh.log" "$C/chinh.log" 2>/dev/null; cp "$W/argo.jsonl" "$C/" 2>/dev/null; cp "$W/t/cau.out" "$C/cau.out" 2>/dev/null
 H=$(grep -c '^HONG' "$RAF"); O=$(grep -c '^ok ' "$RAF"); echo "ok $O · HONG $H"; [ "$H" = 0 ] && echo XANH || echo "HONG $H"; [ "$H" = 0 ]

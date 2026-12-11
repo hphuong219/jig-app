@@ -61,14 +61,17 @@ def app(ten, sync, tag, giay=900):
 
 
 APP = {"sit-pay-order-svc": app("sit-pay-order-svc", "OutOfSync", "rc-1.2.0", 300), "sit-pay-ledger": app("sit-pay-ledger", "Synced", "1234abcd", 7200),
-       "sit-pay-web": app("sit-pay-web", "Synced", "feed0001", 3600), "pt-pay-order-svc": app("pt-pay-order-svc", "Synced", "rc-1.1.0", 86400)}
-RS = {"sit-pay-order-svc": ("order-svc-7f9c", "order-svc"), "sit-pay-ledger": ("ledger-5d8b", "ledger"), "sit-pay-web": ("web-3c1d", "web"), "pt-pay-order-svc": ("order-svc-pt", "order-svc")}
+       "sit-pay-web": app("sit-pay-web", "Synced", "feed0001", 3600), "pt-pay-order-svc": app("pt-pay-order-svc", "Synced", "rc-1.1.0", 86400),
+       "preprod-pay-order-svc": app("preprod-pay-order-svc", "OutOfSync", "rc-1.0.0", 172800)}  # FR-237 (AC-381): PREPROD «uses PROD» (cùng cổng giả cho cả hai cụm)
+RS = {"sit-pay-order-svc": ("order-svc-7f9c", "order-svc"), "sit-pay-ledger": ("ledger-5d8b", "ledger"), "sit-pay-web": ("web-3c1d", "web"), "pt-pay-order-svc": ("order-svc-pt", "order-svc"),
+      "preprod-pay-order-svc": ("order-svc-pp", "order-svc")}
 NODES = {
     "sit-pay-order-svc": [pod("order-svc-7f9c-xk2lp", "order-svc-7f9c", "Degraded", "CrashLoopBackOff", 14, 600), pod("order-svc-7f9c-q8r2m", "order-svc-7f9c"),
                           rs_node("order-svc-7f9c", "order-svc"), dep_node("order-svc")] + es_nodes("order-svc"),
     "sit-pay-ledger": [pod("ledger-5d8b-q9wzt", "ledger-5d8b"), rs_node("ledger-5d8b", "ledger"), dep_node("ledger")] + es_nodes("ledger"),
     "sit-pay-web": [pod("web-3c1d-aaaa1", "web-3c1d"), pod("web-3c1d-bbbb2", "web-3c1d"), rs_node("web-3c1d", "web"), dep_node("web")],
     "pt-pay-order-svc": [pod("order-svc-pt-1", "order-svc-pt"), rs_node("order-svc-pt", "order-svc"), dep_node("order-svc")] + es_nodes("order-svc"),
+    "preprod-pay-order-svc": [pod("order-svc-pp-1", "order-svc-pp"), rs_node("order-svc-pp", "order-svc"), dep_node("order-svc")],
 }
 CHO = []  # (lúc, hàm): đổi trạng thái sau một quãng (pod mới Ready, Secret có lại, RS dựng lại)
 
@@ -116,12 +119,13 @@ def lv(i):
     return "ERROR" if i % 41 == 7 else "WARN " if i % 13 == 5 else "INFO "
 
 
-def tail_rows(pod_name, prev):
-    """Log của lần chạy: 400 dòng có giờ cố định; dòng lỗi mang secret (cầu phải che). Lần chạy trước của pod crash: hai dòng lỗi."""
+def tail_rows(pod_name, prev, app=""):
+    """Log của lần chạy: 400 dòng có giờ cố định; dòng lỗi mang secret (cầu phải che). Lần chạy trước của pod crash: hai dòng lỗi.
+    Cờ $W/co/log-dai-<app> (bộ lái «co», AC-515): lần chạy của app đó có 20 000 dòng (Show full đi đường cuộn ảo)."""
     if prev:
         return [(T0 - 2, "panic: missing DB_URL"), (T0 - 1, "AWS key AKIAABCDEFGHIJKLMNOP rejected")]
     out = []
-    for i in range(1, 401):
+    for i in range(1, 20001 if app and os.path.exists(os.path.join(W, "co", "log-dai-" + app)) else 401):
         msg = "cannot connect password=hunter2" if lv(i) == "ERROR" else "slow query took 900ms" if lv(i) == "WARN " else "GET /orders/%d 200 12ms" % i
         out.append((T0 + i, "%s c.p.Order seq=%04d - %s" % (lv(i), i, msg)))
     return out
@@ -149,8 +153,8 @@ class H(BaseHTTPRequestHandler):
         x = urllib.parse.urlparse(self.path)
         return x, {k: v[0] for k, v in urllib.parse.parse_qs(x.query).items()}, x.path.removeprefix("/api/v1/applications/").split("/")
 
-    def logs(self, q):
-        rows = tail_rows(q.get("podName"), q.get("previous") == "true")
+    def logs(self, q, app=""):
+        rows = tail_rows(q.get("podName"), q.get("previous") == "true", app)
         if q.get("tailLines"):
             rows = rows[-int(q["tailLines"]):]
         line = lambda t, c: (json.dumps({"result": {"content": c, "timeStampStr": ts(t), "podName": q.get("podName")}}) + "\n").encode()
@@ -215,7 +219,7 @@ class H(BaseHTTPRequestHandler):
                 return self.tra(200, {"manifest": json.dumps({"spec": {"dataFrom": [{"extract": {"key": "sit/pay/" + q["resourceName"]}}]}})})
             return self.tra(404, {"message": "no"})
         if t == "logs":
-            return self.logs(q)
+            return self.logs(q, n[0])
         with LOCK:
             return self.tra(200, {**APP[n[0]], "status": {**APP[n[0]]["status"], "sync": sync_of(n[0]), "health": {"status": health_of(n[0])}}}, q)  # q: refresh=hard của Hard refresh (FR-217)
 

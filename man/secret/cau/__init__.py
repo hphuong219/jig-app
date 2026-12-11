@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cau import pages
+from cau import pages, prod_access
 from man.secret.cau import matrix, midnight, sm
+from nguon.aws import prod as aws_prod
 from nguon.aws import sso
+
+# AC-382 (FR-238): phép kiểm C-PROD-1 của AWS PROD đăng ký lúc cầu nạp màn (không chờ trang nạp, AC-509), để Setup và Connections đọc qua
+# prod_access.view(). fn(ws) chạy ở chế độ nền (chỉ cache SSO); quen: forget("aws") làm lượt kiểm kế tiếp hỏi sts.
+prod_access.register("aws", aws_prod.prod_ready, quen=aws_prod.forget_prod)
 
 PAGE_DIR = Path(__file__).resolve().parent.parent / "trang"
 PAGE_MIDNIGHT = pages.page_file(PAGE_DIR, "sm", PAGE_DIR / "sm.css")  # PRD Jig Midnight §4.6: màn dựng theo prototype
@@ -27,6 +32,7 @@ ROUTES = {
     ("GET", "/sm/dang-nhap"): lambda h, q: h._json(sso.view()),
     ("POST", "/sm/dang-nhap"): lambda h, d: h._json(sso.start(str(d.get("profile") or ""))),
     ("POST", "/sm/dang-nhap/huy"): lambda h, d: h._json(sso.cancel()),
+    ("GET", "/sm/prod"): lambda h, q: h._json({"prod": midnight.prod_row("moi" in q)}),  # AC-382: C-PROD-1 của AWS PROD; moi: kiểm lại (sts)
     ("GET", "/sm/ds"): lambda h, q: h._json(midnight.secrets(q1(q, "profile"), "moi" in q)),
     ("GET", "/sm/gia-tri"): lambda h, q: h._json(midnight.reveal(q1(q, "env"), q1(q, "secret"))),
     ("POST", "/sm/fetch-mot"): lambda h, d: h._json(midnight.fetch(d)),
@@ -55,7 +61,7 @@ ROUTES = {
 }
 SCOPE = {
     ("GET", "/secret"): "page", ("GET", "/sm/sso"): "mac_get",
-    **{("GET", p): "project_get" for p in ("/sm/tep", "/sm/doi-chieu", "/sm/ma-tran", "/sm/vi-tri", "/sm/truong", "/sm/profile", "/sm/ds", "/sm/gia-tri", "/sm/tep2", "/sm/dang-nhap")},
+    **{("GET", p): "project_get" for p in ("/sm/tep", "/sm/doi-chieu", "/sm/ma-tran", "/sm/vi-tri", "/sm/truong", "/sm/profile", "/sm/ds", "/sm/gia-tri", "/sm/tep2", "/sm/dang-nhap", "/sm/prod")},
     **{k: "project_post" for k in ROUTES if k[0] == "POST"},  # gồm /sm/dang-nhap, /sm/dang-nhap/huy: phiên SSO là của cả Mac nhưng mở từ màn Secrets của một Project
 }
 NEW: dict = {}

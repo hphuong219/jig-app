@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from cau import activity, config, owner
+from cau import activity, config, owner, runner
 
 from man.argo.cau import argo
 LINE_MAX = 2000
@@ -48,17 +48,79 @@ def hide(text: str) -> tuple[str, int]:
     return text, n
 
 
+DICH_TTL = 60  # AC-512: giây một mục pod -> (ns, container) sống trong đệm argo-logdich:<app>
+
+
+def _why_pod(app: str, pod: str) -> dict | None:
+    """Pod trong đệm Why? còn hạn của app (chỉ đọc runner.memory, không gọi why): trang vừa mở Why? thì không cần hỏi Argo nữa."""
+    got = runner.memory.get(runner.counter_lock("argo-why:" + app))
+    if not got or got[0] <= time.time() or not isinstance(got[1], dict) or got[1].get("loi"):
+        return None
+    p = next((x for x in got[1].get("pods") or [] if isinstance(x, dict) and x.get("ten") == pod), None)
+    return {"ns": p["ns"], "containers": list(p["containers"])} if p and p.get("containers") else None
+
+
+def pod_of(env: str, app: str, pod: str) -> dict:
+    """AC-512 (FR-275): {ns, containers} của một pod của app, hay {"loi": kiểu}. Đệm argo-logdich:<app> ({pod: (hạn, {ns, containers})}, 60 giây,
+    runner.memo theo Project); pod chưa có thì lấy từ đệm Why? còn hạn, không thì một tiến trình con `argo_token.py log-dich` (resource-tree + manifest pod,
+    hai request). Tên đã che (argo.clean) trước khi đệm. argo_xoa.work bỏ đệm này cùng argo-why."""
+    lock = "argo-logdich:" + app
+    for _ in range(2):  # lượt gộp (single_flight) của pod khác cùng app không có pod này: đọc thêm một lượt
+        now = time.time()
+        got = runner.memory.get(runner.counter_lock(lock))
+        pods = {k: v for k, v in (got[1] if got and got[0] > now and isinstance(got[1], dict) else {}).items() if v[0] > now}
+        if pod in pods:
+            return pods[pod][1]
+        seen = _why_pod(app, pod)  # Why? vừa đọc: chép sang đệm 60 giây, không request nào
+
+        def fetch(pods=pods, seen=seen):
+            v = seen
+            if v is None:
+                k = argo.child("log-dich", env.lower(), app, pod)
+                if k.get("loi"):
+                    return {"loi": str(k["loi"])}
+                v = {"ns": argo.clean(k.get("ns"), 253), "containers": [argo.clean(c, 253) for c in k.get("containers") or [] if isinstance(c, str)]}
+            return {**pods, pod: (time.time() + DICH_TTL, v)}
+        k = runner.memo(lock, DICH_TTL, fetch, True)
+        if k.get("doi_du_an"):
+            return k
+        if k.get("loi"):
+            return {"loi": str(k["loi"])}
+        if pod in k:
+            return k[pod][1]
+    return {"loi": "argo"}
+
+
 def target(app: str, pod: str, container: str) -> tuple[dict | None, dict | None]:
-    """Pod phải nằm trong resource-tree của app (đọc qua Why?, đệm 10 giây), container phải thuộc pod; env từ bảng Argo của Project."""
+    """Pod phải nằm trong resource-tree của app, container phải thuộc pod; env từ ánh xạ app của Project (AC-511). AC-512: không chạy Why? đầy đủ (pod_of)."""
     if not NAME_RE.fullmatch(pod or "") or not NAME_RE.fullmatch(container or ""):
         return None, refusal("khong-pod")
-    w = argo.why(app)
-    if w.get("loi"):
-        return None, w
-    p = next((x for x in w.get("pods") or [] if x["ten"] == pod), None)
-    if not p or container not in p["containers"]:
+    env, refuse = argo.read_target(app)
+    if refuse:
+        return None, refuse
+    p = pod_of(env, app, pod)
+    if p.get("doi_du_an"):
+        return None, p
+    if p.get("loi"):
+        return None, refusal(p["loi"])
+    if container not in p["containers"] or not NAME_RE.fullmatch(p["ns"] or ""):
         return None, refusal("khong-pod")
-    return {"env": w["env"], "app": app, "pod": pod, "ns": p["ns"], "c": container}, None
+    return {"env": env, "app": app, "pod": pod, "ns": p["ns"], "c": container}, None
+
+
+def containers(app: str, pod: str) -> dict:
+    """GET /argo/log/c (AC-512): container của một pod để trang chọn, cùng đường với target (không Why?). {ns, containers} hay câu lỗi."""
+    if not NAME_RE.fullmatch(pod or ""):
+        return refusal("khong-pod")
+    env, refuse = argo.read_target(app)
+    if refuse:
+        return refuse
+    p = pod_of(env, app, pod)
+    if p.get("doi_du_an"):
+        return p
+    if p.get("loi"):
+        return refusal(p["loi"])
+    return {"ns": p["ns"], "containers": p["containers"]}
 
 
 class Line(str):

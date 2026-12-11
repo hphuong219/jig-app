@@ -18,10 +18,17 @@ from cau import runner
 LOG_FILE = Path(os.environ.get("CAU_NHAT_KY", "~/Library/Logs/fa-cau-jenkins.log")).expanduser()
 memory_mark = threading.local()  # FR-88: thao tác ghi của luồng này qua bằng mã nhớ (codes.check_code đặt), Nhật ký thao tác ghi cờ ma_nho
 LOOKS_LIKE_TOKEN = re.compile(r"[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}")  # phòng hờ: chuỗi dạng JWT không bao giờ vào nhật ký
+# AC-371: token API Jenkins là 34 hex (cả dạng user:<hex>); chỉ lọc 32-36 hex liền, nên sha git 40 hex và sha ngắn ở trường ref vẫn giữ
+LOOKS_LIKE_HEX = re.compile(r"(?:[\w.@-]+:)?(?<![0-9A-Fa-f])[0-9A-Fa-f]{32,36}(?![0-9A-Fa-f])")
+
+
+def scrub(t: object) -> str:
+    """Bỏ chuỗi dạng token (JWT, hex 32-36) khỏi một trường của nhật ký."""
+    return LOOKS_LIKE_HEX.sub("[removed]", LOOKS_LIKE_TOKEN.sub("[removed]", str(t or "")))
 
 
 def log_text(t: object, n: int = 160) -> str:
-    return LOOKS_LIKE_TOKEN.sub("[removed]", re.sub(r"[\x00-\x1f\x7f]+", " ", str(t or "")))[:n]
+    return scrub(re.sub(r"[\x00-\x1f\x7f]+", " ", str(t or "")))[:n]
 
 
 def log_event(*part) -> None:
@@ -33,17 +40,42 @@ def log_event(*part) -> None:
 
 ACTIONS_FILE = Path(os.environ.get("CAU_THAO_TAC", str(LOG_FILE.with_name("jig-thao-tac.jsonl")))).expanduser()
 STATUS_FIELDS = ("env", "repo", "doi_tuong", "ref", "gate", "ghi_chu")
+SOURCES = ("jenkins", "argo", "aws", "keycloak")  # AC-371: nguồn PROD của C-PROD-1 (cau/prod_access.NGUON)
+IDENTITY_MAX = 120
 STATUS_KIND = ("approve", "reject", "approve-mr", "merge-mr", "trigger", "auto-approve", "tag", "argo-sync", "fetch", "push", "save", "add-missing", "delete-file", "ignore", "request", "prod-sign-in", "prod-sign-out", "argo-delete", "argo-log-download", "api-call")
 LOG_SHOWN = 500
 STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ")  # AC-460: dòng có giờ của log_event
 OLD_LINES = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (DUYET|DUYET-MR|TRIGGER|AUTOAPPROVE|TAG|FETCH|UPLOAD|LUU|XOA) (.*)$")
 
 
-def log_action(action_name: str, result: str, **f) -> None:
+def identity(source: str) -> str:
+    """AC-371: danh tính của nguồn PROD lấy từ bộ đệm C-PROD-1 của workspace đang dùng (peek: không kiểm, không gọi mạng, không chặn)."""
+    try:
+        from cau import prod_access  # nạp muộn như connections: activity được nạp sớm hơn
+        row = prod_access.peek(source, str(workspaces_code()))
+    except Exception:  # noqa: BLE001 — thiếu danh tính không được làm mất dòng nhật ký
+        return ""
+    return str((row or {}).get("danh_tinh") or "")
+
+
+def workspaces_code() -> str:
+    from cau import workspaces
+    return workspaces.active().get("ma") or ""
+
+
+def log_action(action_name: str, result: str, *, nguon: str | None = None, danh_tinh: str | None = None, **f) -> None:
     """Nhật ký thao tác (FR-38): mỗi Đường ghi một dòng JSON, chỉ ghi nối tiếp, không có đường sửa hay xoá.
-    Chỉ nhận các trường đã định, toàn là tên, mã, tag, URL: không bao giờ có value secret, token hay mã xác nhận."""
+    Chỉ nhận các trường đã định, toàn là tên, mã, tag, URL: không bao giờ có value secret, token hay mã xác nhận.
+    AC-371: nguon (jenkins|argo|aws|keycloak) mà chưa có danh_tinh thì lấy danh tính từ bộ đệm C-PROD-1; mọi trường qua bộ lọc token."""
     line = {"luc": time.strftime("%Y-%m-%d %H:%M:%S"), "du_an": du_an.code(), "thao_tac": action_name, "ket_qua": result,
-            **{k: str(f.get(k) or "")[:300] for k in STATUS_FIELDS}}
+            **{k: scrub(f.get(k))[:300] for k in STATUS_FIELDS}}
+    if nguon in SOURCES:
+        line["nguon"] = nguon
+        if not danh_tinh:
+            danh_tinh = identity(nguon)
+    who = log_text(danh_tinh, IDENTITY_MAX).strip()
+    if who:
+        line["danh_tinh"] = who
     try:
         line["nguoi"] = getpass.getuser()[:64]  # prototype Activity: «giờ · env · người: việc»; người là tài khoản macOS chạy Jig
     except (KeyError, OSError):
@@ -58,7 +90,16 @@ def log_action(action_name: str, result: str, **f) -> None:
 
 
 def write_res(rc: int, out: str, source: str = "Jenkins") -> str:
-    return "ok" if rc == 0 else "khong_ro" if runner.classify(rc, out, source, write=True)["kieu"] == "khong_ro" else "loi"
+    """Kết quả của một lệnh ghi cho nhật ký: ok, khong_ro (quá giờ), tu_choi (401/403, AC-371: nguồn từ chối danh tính này), loi.
+    AC-486: Cancel xét trước classify (classify trả kieu huy cho cả hai): 130 chưa gửi gì là huy; 131 giết lúc đang chạy là khong_ro."""
+    if rc == 0:
+        return "ok"
+    if rc == runner.HUY_TRUOC:
+        return "huy"
+    if rc == runner.HUY_DO:
+        return "khong_ro"
+    kind = runner.classify(rc, out, source, write=True)["kieu"]
+    return "khong_ro" if kind == "khong_ro" else "tu_choi" if kind in ("het_han", "quyen") else "loi"
 
 
 def old_line(at: str, kind_of: str, part: list[str]) -> dict | None:
@@ -112,7 +153,10 @@ def all_actions() -> list:
         for d in rows:
             if isinstance(d, dict) and d.get("thao_tac") in kinds:
                 get = d.get
-                new.append({k: v if type(v) is str else str(v or "") for k in keys for v in (get(k),)})
+                row = {k: v if type(v) is str else str(v or "") for k in keys for v in (get(k),)}
+                if "danh_tinh" in d or "nguon" in d:  # AC-371: chỉ dòng mới có; dòng không có giữ đúng khuôn cũ
+                    row.update({k: str(get(k) or "") for k in ("nguon", "danh_tinh")})
+                new.append(row)
     head = new[0]["luc"] if new else "9999"
     old = []
     if LOG_FILE.is_file():
@@ -154,8 +198,8 @@ def log_csv(filter_by: dict) -> bytes:
     import io
     found = io.StringIO()
     w = csv.writer(found)
-    column = ("luc", "du_an", "thao_tac", "env", "repo", "doi_tuong", "ref", "gate", "ket_qua", "ghi_chu")
-    w.writerow(["Time", "Project", "Action", "Env", "Repo", "Target", "Tag or sha", "Gate", "Result", "Note"])
+    column = ("luc", "du_an", "thao_tac", "env", "repo", "doi_tuong", "ref", "gate", "ket_qua", "ghi_chu", "danh_tinh")  # AC-371: Identity cuối, cột cũ giữ chỗ
+    w.writerow(["Time", "Project", "Action", "Env", "Repo", "Target", "Tag or sha", "Gate", "Result", "Note", "Identity"])
     for d in read_actions(filter_by):
         w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in (str(d.get(c, "")) for c in column)])
     return found.getvalue().encode("utf-8")
