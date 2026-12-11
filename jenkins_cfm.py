@@ -150,6 +150,82 @@ def jenkins_of(which: str):
     return Guarded(jk, which, got)
 
 
+def token_state(which: str) -> str:
+    """FR-231: token của cụm đọc được chưa, xét như jenkins_creds của skill nhưng không gọi need() (need in hướng dẫn rồi sys.exit(2)).
+    Trả "" khi có token đúng dạng userId:apiToken, "thieu_token" khi trống, "sai_dang" khi thiếu dấu «:».
+    Skill không có token() (skill giả của test màn khác) thì không xét ở đây: client của skill tự đọc token."""
+    if not callable(getattr(J, "token", None)):
+        return ""
+    cred = re.sub(r"\s", "", J.token(f"JENKINS_{which.upper()}_TOKEN"))
+    if not cred:
+        return "thieu_token"
+    return "" if ":" in cred else "sai_dang"
+
+
+PROD_WHY = {"chua_dat": "Jenkins PROD: no address. Set it in Setup › General.",
+            "thieu_token": "Jenkins PROD: no token. Add it in Setup › Connections.",
+            "sai_dang": "Jenkins PROD: the token must be userId:apiToken. Fix it in Setup › Connections.",
+            "401": "Jenkins PROD: the token was rejected or has expired (401). Renew it in Setup › Connections.",
+            "403": "Jenkins PROD: this user has no access (403). Check the token in Setup › Connections.",
+            "qua_gio": "Jenkins PROD did not answer in time. Check VPN or the network.",
+            "khong_toi": "Jenkins PROD cannot be reached. Check VPN or the network.",
+            "sai_cum": "Jenkins PROD: the client points at the wrong address. Check Setup › General."}
+
+
+def prod_state(e) -> dict:
+    """C-PROD-1 (PRD bỏ phiên PROD §3) của Jenkins PROD khi chưa sẵn sàng. `e` là ngoại lệ lúc gọi, hay mã của token_state.
+    Chưa đặt địa chỉ, thiếu hay sai dạng token → thieu; 401 → het_phien; 403 → tu_choi; quá giờ, mạng, 5xx, sai cụm → loi."""
+    if isinstance(e, str):
+        tt, ma = "thieu", e
+    elif isinstance(e, NotSet):
+        tt, ma = "thieu", "chua_dat"
+    elif isinstance(e, WrongCluster):
+        tt, ma = "loi", "sai_cum"
+    elif isinstance(e, J.HttpError) and e.code in (401, 403):
+        tt, ma = ("het_phien" if e.code == 401 else "tu_choi"), str(e.code)
+    elif isinstance(e, J.HttpError) and e.code:
+        tt, ma = "loi", str(e.code)
+    else:
+        body = str(getattr(e, "body", "") or e)
+        tt, ma = "loi", "qua_gio" if isinstance(e, TimeoutError) or "timed out" in body else "khong_toi"
+    why = PROD_WHY.get(ma) or f"Jenkins PROD answered HTTP {ma}."
+    return {"nguon": "jenkins", "trang_thai": tt, "ma": ma, "ly_do": why, "danh_tinh": None, "sua": "setup:prod:jenkins", "luc": int(time.time())}
+
+
+ME_TIMEOUT = 7  # AC-373: GET /me của C-PROD-1 dừng trước limit=8 của cầu, nên câu quá giờ là của tiến trình con
+
+
+def ready() -> dict:
+    """AC-373 (FR-235): C-PROD-1 của Jenkins PROD (`kiem san_sang`). Chỉ một GET /me/api/json?tree=id,fullName, hạn ME_TIMEOUT giây.
+    Ngoài PAUSE 15 phút (lệnh kiem): luôn gọi Jenkins. Thứ tự: chưa đặt địa chỉ, token thiếu hay sai dạng (không gọi need(): không in hướng dẫn,
+    không thoát), rồi mới gọi. Không in token, không in thông điệp thô của Jenkins."""
+    try:
+        if not to_chuc.cluster_url("jenkins", "prod"):
+            raise NotSet("jenkins_prod")
+        bad = token_state("prod")
+        if bad:
+            return prod_state(bad)
+        jk = jenkins_of("prod")
+        u = jk.url.rstrip("/") + "/me/api/json"
+        auth = getattr(jk, "_auth", None)
+        if isinstance(auth, str) and callable(getattr(J, "http", None)):
+            if jk.wrong(u):
+                raise WrongCluster(u)
+            _, _, body = J.http("GET", J.with_tree(u, "id,fullName"), {"Authorization": auth}, timeout=ME_TIMEOUT)
+            d = json.loads(body or b"null") or {}
+            set_pause(jk._base, 0)  # đọc được: bỏ tạm ngừng của cụm như mọi lời gọi thành công
+        else:  # client giả của test màn khác: không có _auth
+            d = jk.get(u, "id,fullName") or {}
+    except (WrongCluster, J.HttpError, OSError) as e:
+        return prod_state(e)
+    if not isinstance(d, dict) or not d.get("id"):
+        return {"nguon": "jenkins", "trang_thai": "loi", "ma": None, "ly_do": "Jenkins PROD did not say which user this token belongs to.", "danh_tinh": None,
+                "sua": "setup:prod:jenkins", "luc": int(time.time())}
+    who, name = str(d["id"]), str(d.get("fullName") or "")
+    return {"nguon": "jenkins", "trang_thai": "san_sang", "ma": None, "ly_do": "", "danh_tinh": f"{who} ({name})" if name and name != who else who,
+            "sua": "setup:prod:jenkins", "luc": int(time.time())}
+
+
 def cluster_of_url(u: str) -> str:
     """Cụm của một URL build: env của build trong Project (to_chuc.cluster); không khớp Project thì theo địa chỉ (dưới địa chỉ PROD riêng là prod)."""
     k = P.of_build(u) if SERVICES else None
@@ -544,7 +620,11 @@ def pending_one(jk, b: str) -> dict | None:
 
 
 def check(item: str) -> None:
-    """Màn Setup gọi: token dùng được không, được gì. Token thiếu thì `need` của skill thoát trước khi in JSON."""
+    """Màn Setup gọi: token dùng được không, được gì. Token thiếu thì `need` của skill thoát trước khi in JSON.
+    `san_sang` (AC-373): một dòng C-PROD-1 (ma là chuỗi), khuôn riêng; `jenkins_prod` giữ khuôn cũ (ok, ten, ma số HTTP) cho Connections, Setup."""
+    if item == "san_sang":
+        print(json.dumps(ready(), ensure_ascii=False))
+        return
     try:
         if item == "gitlab":
             gl = J.GitLab()

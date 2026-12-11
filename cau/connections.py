@@ -1,6 +1,9 @@
 """FR-104: một trạng thái kết nối dùng chung cho chỉ báo Connections, Setup và màn lỗi.
 Setup kiểm GitLab, Jenkins thì ghi kết quả vào đây (note); chỉ báo đọc lại, chỉ tự kiểm khi kết quả cũ hơn 5 phút và trang đang hiện.
-Chỉ có cờ, câu và giờ: không token, không value. Hạn SSO của AWS đọc trường expiresAt trong cache SSO, token không ra khỏi hàm."""
+Chỉ có cờ, câu và giờ: không token, không value. Hạn SSO của AWS đọc trường expiresAt trong cache SSO, token không ra khỏi hàm.
+AC-356 (FR-228): expiresAt quá hạn thì hỏi cùng phép kiểm sts của Secrets (nguon.aws.sso.session_ok, nhớ 60 giây); không tự chạy aws.
+AC-395 (FR-228): cache đọc ở sso.cache_dir() như AWS CLI (không cạnh AWS_CONFIG_FILE); còn hạn mà có refreshToken thì xanh, không số phút.
+AC-370 (FR-234): PROD là một dòng «PROD n/m ready» đọc từ cau/prod_access (C-PROD-1); không còn phiên PROD, không tự kiểm Jenkins PROD."""
 
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import argo_token
 import cai_dat
 
 from cau import owner, runner
+from nguon.aws import sso
 
 CHECK_EVERY = 300  # FR-104: mỗi dịch vụ tối đa một lần mỗi 5 phút
 WARN_SSO = 24 * 3600  # token hay phiên SSO còn ≤ 24 giờ thì vàng
@@ -40,7 +44,7 @@ def note(svc: str, ok: bool, reason: str = "") -> None:
 
 def sso_expiry(session: str) -> float | None:
     """Mốc hết hạn (epoch) của phiên SSO trong cache của AWS CLI, hay None khi chưa đăng nhập."""
-    file = cai_dat.aws_file().parent / "sso" / "cache" / (hashlib.sha1(session.encode("utf-8")).hexdigest() + ".json")
+    file = sso.cache_dir() / (hashlib.sha1(session.encode("utf-8")).hexdigest() + ".json")
     try:
         at = json.loads(file.read_text(encoding="utf-8"))["expiresAt"].replace("UTC", "Z").replace("Z", "+00:00")
         return datetime.datetime.fromisoformat(at).timestamp()
@@ -54,6 +58,7 @@ def left_text(seconds: float) -> str:
 
 
 def aws_row(s: dict) -> dict:
+    """Dòng AWS của Connections; Setup (midnight.py) và AC-370 gọi lại. s: cai_dat.status() (aws_cli, boto3, aws_phien)."""
     if not (s["aws_cli"] and s["boto3"]):
         return {"tt": "loi", "chu": "AWS tools are not installed"}
     if not s["aws_phien"]:
@@ -62,8 +67,19 @@ def aws_row(s: dict) -> dict:
     if end is None:
         return {"tt": "loi", "chu": "Not signed in"}
     left = end - time.time()
-    if left <= 0:
-        return {"tt": "loi", "chu": "SSO sign-in expired"}
+    if left > 0:
+        # AC-395: expiresAt là hạn access token (~1 giờ); cache có refreshToken thì CLI tự làm mới. Cache còn hạn: session_ok chỉ đọc cache, không chạy sts
+        ok, mins = sso.session_ok(s["aws_phien"])
+        if ok and mins is None:
+            return {"tt": "ok", "chu": "Working · SSO signed in"}
+    else:
+        # AC-356: access token (~1 giờ) quá hạn chưa phải hết phiên SSO; sts rc=0 (botocore đã làm mới) là còn đăng nhập
+        ok, mins = sso.session_ok(s["aws_phien"])
+        if not ok:
+            return {"tt": "loi", "chu": "SSO sign-in expired"}
+        if mins is None:  # không biết hạn phiên SSO: không hiện số (như Secrets, AC-355)
+            return {"tt": "ok", "chu": "Working · SSO signed in"}
+        left, end = mins * 60, time.time() + mins * 60
     if left <= WARN_SSO:
         return {"tt": "vua", "chu": "SSO expires in " + left_text(left)}
     return {"tt": "ok", "chu": "Working · SSO until " + time.strftime("%a %H:%M", time.localtime(end))}
@@ -76,24 +92,27 @@ def argo_row() -> dict:
     return {"tt": "vua" if m <= WARN_ARGO else "ok", "chu": f"Signed in · {left_text(m * 60)} left"}
 
 
-def prod_rows(s: dict) -> list[dict]:
-    """FR-101, FR-122: dòng PROD session của DevOps, Jenkins PROD và Argo PROD gắn với phiên đó. Không tính vào dòng chính (prototype P:417)."""
-    from cau import prod_session  # nạp muộn như setup
+def prod_row(check: bool) -> dict | None:
+    """AC-370 (FR-234): một dòng «PROD n/m ready» từ sổ C-PROD-1 của Setup (cau/prod_access), không tự kiểm PROD.
+    check (trang đang hiện): view(ws) không fresh, tôn trọng bộ đệm 60 s/15 s và luật Keycloak (chua_kiem) của Setup.
+    Không check: peek() chỉ đọc bộ đệm; nguồn chưa có trong bộ đệm là chua_kiem. m = số nguồn khác khong_dung; không còn nguồn nào thì không có dòng."""
+    from cau import prod_access, workspaces  # nạp muộn như setup
 
-    p = prod_session.view()
-    rows = [{"ma": "phien_prod", "ten": "PROD session", "sua": "c-prod", "rieng": True,
-             **({"tt": "vua" if p["sap_het"] else "ok", "chu": f"Signed in to PROD until {p['luc']} · {p['con_phut']} min left"} if p["co"]
-                else {"tt": "chua", "chu": "PROD session ended. Sign in again to continue." if p["da"] else "Not signed in (separate sign-in, 1 h)"})}]
-    for ma, name, part, url in (("jenkins_prod", "Jenkins PROD", p["jenkins"], p["jenkins_url"]), ("argo_prod", "Argo PROD", p["argo"], p["argo_url"])):
-        if ma == "jenkins_prod" and not s.get("jenkins_prod") or ma == "argo_prod" and not url:
-            continue
-        if p["co"] and part and part.get("tt") == "ok":
-            rows.append({"ma": ma, "ten": name, "sua": "c-prod", "rieng": True, "tt": "ok", "chu": url.replace("https://", "") + " · in PROD session"})
-        elif p["co"] and part and part.get("tt") == "loi":
-            rows.append({"ma": ma, "ten": name, "sua": "c-prod", "rieng": True, "tt": "loi", "chu": part["chu"]})
-        else:
-            rows.append({"ma": ma, "ten": name, "sua": "c-prod", "rieng": True, "tt": "chua", "chu": "Signs in with the PROD session"})
-    return rows
+    ws = str(workspaces.active().get("ma") or "")
+    if check:
+        ds = prod_access.view(ws)["ds"]
+    else:
+        seen = prod_access.peek(ws=ws)
+        ds = [seen.get(n) or {"nguon": n, "trang_thai": "chua_kiem", "sua": f"setup:prod:{n}"} for n in prod_access.NGUON if prod_access.dung(ws, n)]
+    ds = [r for r in ds if r.get("trang_thai") != "khong_dung"]
+    if not ds:
+        return None
+    n, m = sum(r["trang_thai"] == "san_sang" for r in ds), len(ds)
+    k = sum(r["trang_thai"] == "chua_kiem" for r in ds)
+    first = next((r for r in ds if r["trang_thai"] != "san_sang"), None)
+    tt = "ok" if n == m else "cho" if any(r["trang_thai"] == "dang_kiem" for r in ds) else "vua"
+    return {"ma": "prod", "ten": "PROD", "rieng": True, "tt": tt, "chu": f"PROD {n}/{m} ready" + (f" · {k} not checked" if k else ""),
+            "sua": first["sua"] if first else "setup:prod:" + ds[0]["nguon"]}
 
 
 def headline(rows: list[dict]) -> dict:
@@ -112,10 +131,8 @@ def headline(rows: list[dict]) -> dict:
 def view(check: bool, now: bool = False) -> dict:
     """check: trang đang hiện nên được gọi kiểm dịch vụ đã quá 5 phút (không gọi khi app ẩn). now: người dùng bấm Check now."""
     s = cai_dat.status()
-    prod = prod_rows(s)
-    lone_prod = bool(s.get("jenkins_prod") and not prod)  # FR-122: vai không có phiên PROD (đọc PROD) vẫn thấy dòng Jenkins PROD khi máy có token PROD
-    if check:
-        check_due([svc for svc, has in (("jenkins", s["jenkins"]), ("gitlab", s["gitlab"]), ("jenkins_prod", lone_prod))
+    if check:  # AC-370: Jenkins PROD không còn kiểm ở đây; trạng thái PROD đọc từ prod_access (prod_row)
+        check_due([svc for svc, has in (("jenkins", s["jenkins"]), ("gitlab", s["gitlab"]))
                    if has and (now or time.time() - checked_at.get(svc, 0) >= CHECK_EVERY)])
     rows = []
     for svc, name, has in (("jenkins", "Jenkins", s["jenkins"]), ("gitlab", "GitLab", s["gitlab"])):
@@ -124,12 +141,11 @@ def view(check: bool, now: bool = False) -> dict:
             continue
         st = state.get(svc)
         rows.append({"ma": svc, "ten": name, "sua": "c-" + svc, **(st if st else {"tt": "cho", "chu": "Not checked yet"})})
-    if lone_prod:
-        st = state.get("jenkins_prod")
-        rows.append({"ma": "jenkins_prod", "ten": "Jenkins PROD", "sua": "c-jenkins", **(st if st else {"tt": "cho", "chu": "Not checked yet"})})
     rows.append({"ma": "aws", "ten": "AWS", "sua": "c-aws", **aws_row(s)})
     rows.append({"ma": "argo", "ten": "Argo", "sua": "c-argo", **argo_row()})
-    rows += prod
+    prod = prod_row(check)
+    if prod:
+        rows.append(prod)
     return {"tieu_de": headline(rows), "ds": rows}
 
 
@@ -144,7 +160,7 @@ def check_due(items: list[str]) -> None:
         t.join()
 
 
-# FR-104: kiểm dịch vụ của Setup và phiên PROD; kết quả ghi vào trạng thái chung (note). Ở lõi vì Setup, Connections, phiên PROD cùng gọi (FR-215).
+# FR-104: kiểm dịch vụ của Setup (jenkins_prod chỉ Setup gọi, AC-370); kết quả ghi vào trạng thái chung (note). Ở lõi vì Setup và Connections cùng gọi (FR-215).
 
 def setup_check(item: str) -> dict:
     """Gọi thử đúng dịch vụ. Lỗi được đổi thành một câu, không trả nguyên output của skill.

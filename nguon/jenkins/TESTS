@@ -5,3 +5,5 @@ tests/cum_prod.py
 tests/cho_toi.py
 man/jenkins/tests/jenkins_replay.py  # wf_cfm.py replay-xem, replay-chay, tim-replay, restart-xem, restart-chay, tim-restart; replay.py (sửa mainScript)
 man/jenkins/tests/jenkins_hang.py  # wf_cfm.py buoc, log-tu, tham-so (FR-224); đệm build đã xong (SM-M3)
+man/jenkins/tests/waiting_cum.py  # waiting_read.py doc: lỗi cụm PROD vào cum_loi.prod (C-PROD-1), token_state, prod_state; một nguồn chết không kéo nguồn kia, xu-ly không thoát (FR-231)
+man/jenkins/tests/jenkins_san_sang.py  # AC-373 jenkins_cfm kiem san_sang, client.prod_ready, forget_prod

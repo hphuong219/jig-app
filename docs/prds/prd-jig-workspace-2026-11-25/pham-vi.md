@@ -67,7 +67,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `project.scan_code()` | Project | `owner.child_env`: `quet_kha_nang.py --gitlab` chỉ nhận đường GitLab của các repo, không đọc Project (FR-141, 1.21) | quét mã |
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
 | `cai_dat._run_install()`, `cai_dat._run_login()`, `cai_dat.aws_list()`, `do_may.check()`, `do_may.chrome_app()`, `do_may.has_clt()`, `do_may.shell_path()`, `keychain._run()`, `argo_sso.open_chrome()`, `jig_check.head_sha()`, `jig_check.remote_name()` | cả Mac | công cụ hệ thống, không đọc Project | quét mã |
-| `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login --use-device-code`) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
+| `sso.start()`, `sso._run()` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`, `aws sso login`, PKCE khi CLI ≥ 2.22, `--use-device-code` khi CLI cũ hơn — FR-229, AC-357; `start()` chạy thêm `aws --version` trần 5 s) | cả Mac | phiên SSO là của máy, không đọc Project; `Timer` chỉ giết tiến trình con khi quá 300 giây | quét mã |
 | `sso.sts()` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`, `aws sts get-caller-identity --profile P`, timeout 8 s) | cả Mac | phiên SSO là của máy, không đọc Project; chỉ giữ Arn, Account; bỏ stderr | quét mã |
 
 ## 3. Bộ nhớ của tiến trình cầu
@@ -75,6 +75,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 |---|---|---|---|
 | `jenkins.replay_plans` (Midnight: Replay, Retrigger Helm, Rebuild) | Project | `owner.Plans`: kế hoạch mang Project, gửi từ Project khác là 409; bỏ khi đặt lại mã | `tests/pham_vi.py` AC-203; `man/jenkins/tests/jenkins_replay.py` |
 | `wf._done`, `wf._names`, `wf._tried`, `wf._lock` (`nguon/jenkins/wf.py`) | từng Project | khoá có tiền tố mã Project (`_k`: «Project\|url», «Project\|job»): chi tiết build đã xong, tên stage của job, hạn hỏi lại; khoá chỉ bọc đọc/ghi dict | `man/jenkins/tests/jenkins_hang.py` |
+| `client._prod`, `client._prod_lock` (`nguon/jenkins/client.py`, AC-373) | cả Mac | dòng C-PROD-1 gần nhất của Jenkins PROD theo địa chỉ máy (san_sang 5 phút, lỗi 30 s; không token); `forget_prod` xoá hết; khoá chỉ bọc đọc/ghi dict | `man/jenkins/tests/jenkins_san_sang.py` |
 | `midnight._memo`, `midnight._lock`, `midnight._versions`, `midnight._ver_busy` (Setup Midnight) | cả Mac | kết quả kiểm gần nhất theo đơn vị kết nối (tên người, phạm vi; không token) và phiên bản công cụ theo đường; một lượt hỏi phiên bản mỗi lúc | `man/setup/tests/setup_cau.py` |
 | `midnight._argo_prod`, `midnight._argo_prod_child`, `midnight._argo_prod_lock` (Setup Midnight, D-43) | cả Mac | trạng thái đăng nhập Argo PROD đang chờ (cờ đang chờ, câu báo, cờ huỷ; không token) và tiến trình con đang mở để Cancel giết được; một lượt mỗi lúc | `man/setup/tests/setup_cau.py` |
 | `env_profile._lock` (`nguon/aws/env_profile.py`) | cả Mac | bọc đọc-gộp-ghi tệp `aws-env.json` (profile AWS theo env của từng workspace); không token | `man/secret/tests/sm_midnight.py` |

@@ -15,7 +15,7 @@ const KN = { tieu_de: { tt: 'loi', chu: 'GitLab not working' }, ds: [
   { ma: 'aws', ten: 'AWS', tt: 'vua', chu: 'SSO expires in 23 h', sua: 'c-aws' },
   { ma: 'argo', ten: 'Argo', tt: 'chua', chu: 'Not signed in', sua: 'c-argo' }] };
 
-function mo({ an = false } = {}) {
+function mo({ an = false, kn = KN } = {}) {
   const d = taoDom({ tuTao: false });
   d.body.innerHTML = THAN;
   d.visibilityState = an ? 'hidden' : 'visible';
@@ -23,7 +23,7 @@ function mo({ an = false } = {}) {
   const trang = taoDom({ tuTao: false }); trang.defaultView = { frameElement: null };
   const cd = { contentWindow: { moO: (id) => S.moO.push(id) } };
   const q = d.querySelector.bind(d); d.querySelector = (s) => (s === '#cd-khung iframe' ? cd : q(s));
-  const fetch = async (u) => { S.goi.push(u); return { json: async () => KN }; };
+  const fetch = async (u) => { S.goi.push(u); return { json: async () => kn }; };
   global.window = {};
   new Function('document', 'fetch', 'chuyen', 'innerWidth', 'setInterval', MA)(d, fetch, (m) => S.den.push(m), 1280, () => 0);
   return { d, S, trang, w: global.window, $: (s) => d.querySelector(s) };
@@ -75,4 +75,36 @@ test('FR-104 mọi màn có đúng một nút Connections ở hàng trên cùng 
   assert.doesNotMatch(doc('man/setup/trang/setup.js'), /ketNoiNut/);
   assert.match(doc('man/ssh/trang/js/ket-noi.js'), /if \(cum\) cum\.append\(tao\(document\)\);/);
   assert.match(doc('man/ssh/trang/js/THU_TU'), /^ket-noi\.js$/m);
+});
+
+// AC-370 (FR-234): dòng «PROD n/m ready» của cầu thay dòng PROD session; Open Setup tới nguồn đầu tiên chưa sẵn sàng
+test('AC-370 dòng PROD vẽ chữ của cầu; chưa đủ thì Open Setup gọi jigMoSetup(setup:prod:<nguồn>); không còn Sign in to PROD', async () => {
+  const kn = { tieu_de: { tt: 'ok', chu: 'All connected' }, ds: [
+    { ma: 'prod', ten: 'PROD', tt: 'vua', rieng: true, chu: 'PROD 2/4 ready · 1 not checked', sua: 'setup:prod:argo' }] };
+  const t = mo({ kn }); const den = []; t.w.jigMoSetup = (x) => den.push(x);
+  const b = t.w.ketNoiNut(t.trang); t.trang.body.append(b); await ngat(); await ngat();
+  b.click();
+  const r = t.$('#kn-ds').querySelectorAll('.kn-dong');
+  assert.equal(r.length, 1);
+  assert.match(r[0].textContent, /^PRODPROD 2\/4 ready · 1 not checkedOpen Setup$/);
+  assert.doesNotMatch(r[0].textContent, /Sign in to PROD|Sign out of PROD|Renew/);
+  r[0].querySelector('button').click();
+  assert.deepEqual(den, ['setup:prod:argo']);
+  assert.equal(t.$('#kn-hop').hidden, true);
+  const ok = mo({ kn: { ...kn, ds: [{ ...kn.ds[0], tt: 'ok', chu: 'PROD 2/2 ready' }] } });
+  const b2 = ok.w.ketNoiNut(ok.trang); ok.trang.body.append(b2); await ngat(); await ngat(); b2.click();
+  assert.equal(ok.$('#kn-ds').querySelectorAll('button').length, 0);
+  assert.doesNotMatch(MA, /phien_prod|phienProd\(r\.tt/);
+});
+
+test('AC-370 Fix in Setup và Renew đi qua jigMoSetup (chờ khung Setup nạp lười), không gọi moO thẳng', async () => {
+  const t = mo(); const den = []; t.w.jigMoSetup = (x) => den.push(x);
+  const b = t.w.ketNoiNut(t.trang); t.trang.body.append(b); await ngat(); await ngat();
+  b.click(); let r = t.$('#kn-ds').querySelectorAll('.kn-dong');
+  r[1].querySelector('button').click();
+  assert.deepEqual(den, ['c-gitlab']); assert.deepEqual(t.S.moO, []); assert.deepEqual(t.S.den, []);
+  assert.equal(t.$('#kn-hop').hidden, true);
+  b.click(); r = t.$('#kn-ds').querySelectorAll('.kn-dong');
+  r[2].querySelector('button').click();
+  assert.deepEqual(den, ['c-gitlab', 'c-aws']); assert.deepEqual(t.S.moO, []);
 });

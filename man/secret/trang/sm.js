@@ -201,7 +201,7 @@ function drawList(body) {
     load();
   }
 
-  // FR-201: đăng nhập SSO bằng mã thiết bị: cầu chạy aws sso login --use-device-code, trang đọc pha và mã
+  // FR-201, FR-229: đăng nhập SSO. CLI ≥ 2.22 thì PKCE (r.pkce: không có mã, chỉ «Finish sign-in in your browser»); CLI cũ thì mã thiết bị như AC-294
   let signing = null;
   async function signIn() {
     const p = cur, token = signing = {};
@@ -212,14 +212,15 @@ function drawList(body) {
     sessEl.className = 'sm-sess sm-sess-run';
     sessEl.innerHTML = `<span class="spin"></span><span class="sm-sess-txt"><b>Opening browser…</b><span>${esc(r.lenh || 'aws sso login')}</span></span><button class="btn ghost sm" data-cancel>Cancel</button>`;
     sessEl.querySelector('[data-cancel]').onclick = async () => { signing = null; await JIG.post('/sm/dang-nhap/huy'); cur = PROFILES.find((x) => x.id === cur.id) || cur; drawProf(); load(); JIG.toast('Sign-in cancelled', 'info'); };
-    showSigning(p, '', 'open');
+    const pkce = !!r.pkce;
+    showSigning(p, '', 'open', pkce);
     let phase = 'open';
     for (;;) {
       await JIG.sleep(1000);
       if (signing !== token || !profEl.isConnected) return; // rời tab Secrets: thôi hỏi (cầu vẫn giữ lượt, trần 300 giây)
       const s = await JIG.get('/sm/dang-nhap');
       if (signing !== token) return;
-      if (s.pha === 'wait' && phase !== 'wait') { phase = 'wait'; sessEl.querySelector('b').textContent = 'Waiting for approval in the browser'; showSigning(p, s.ma || '', 'wait'); }
+      if (s.pha === 'wait' && phase !== 'wait') { phase = 'wait'; sessEl.querySelector('b').textContent = pkce ? 'Finish sign-in in your browser' : 'Waiting for approval in the browser'; showSigning(p, s.ma || '', 'wait', pkce); }
       if (s.pha === 'xong') break;
       if (s.pha === 'loi' || s.pha === 'huy' || !s.pha || s.loi) { signing = null; cur = PROFILES.find((x) => x.id === cur.id) || cur; drawProf(); load(); if (s.loi) JIG.toast(esc(s.loi), 'err'); return; }
     }
@@ -230,13 +231,14 @@ function drawList(body) {
     JIG.toast(`Signed in to <b>${esc(cur.id)}</b>${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}`);
     load(true);
   }
-  function showSigning(p, code, phase) {
+  function showSigning(p, code, phase, pkce) {
     const c = code || '····-····';
     out.innerHTML = `<div class="card sm-signin">
       <div class="sm-signin-art">${brand('amazonaws', 40)}<span class="sm-signin-ring ${phase}"></span></div>
-      <h3>${phase === 'open' ? 'Opening the AWS sign-in page…' : 'Approve the request in your browser'}</h3>
-      <p class="muted">Check that the browser shows this code, then click <b>Allow</b>.</p>
-      <div class="sm-code">${c.split('').map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('')}</div>
+      <h3>${phase === 'open' ? 'Opening the AWS sign-in page…' : pkce ? 'Finish sign-in in your browser' : 'Approve the request in your browser'}</h3>
+      ${pkce ? '<p class="muted">Sign in there and click <b>Allow</b>. Jig continues on its own when AWS confirms.</p>'
+    : `<p class="muted">Check that the browser shows this code, then click <b>Allow</b>.</p>
+      <div class="sm-code">${c.split('').map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('')}</div>`}
       <p class="faint" style="font-size:var(--fs-xs)">Profile <b>${esc(p.id)}</b> · role ${esc(p.role)}</p>
     </div>`;
   }
