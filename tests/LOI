@@ -1,5 +1,7 @@
 # FR-215: test của phần chung (cau/ lõi, ui/, shell, app Mac, tệp gốc). make test-doi chạy khi phần chung bị chạm; make check chạy hết.
 tests/bat_bien.py
+tests/capnhat_appcast.py
+tests/phien_ban.py
 tests/ui_kiem.py
 tests/do_may.py
 tests/pham_vi.py --khong-bat-buoc

@@ -345,10 +345,10 @@ needs = ["machine"]
 id = "AC-37"
 type = "AC"
 round_born = 1
-title = "Cập nhật từ tệp .jigupdate nhận tay: đúng chữ ký thì cài và tự mở lại, sai thì giữ nguyên, không tự gọi mạng"
+title = "Cập nhật từ tệp .jigupdate nhận tay: đúng chữ ký thì cài và tự mở lại, sai thì giữ nguyên, không tự gọi mạng khi chưa bấm Check for Updates"
 scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh"]
 receipt_cmd = "python3 tests/bat_bien.py AC-37"
-falsifier = "gói sai chữ ký được cài, hoặc app tự gọi mạng tìm bản mới, hoặc khoá riêng nằm trong repo"
+falsifier = "gói sai chữ ký được cài, hoặc app gọi mạng tìm bản mới khi người dùng chưa bấm, hoặc khoá riêng nằm trong repo"
 needs = ["machine"]
 
 [[unit]]
@@ -3064,3 +3064,86 @@ scope = ["cau/prod_access.py", "man/setup/cau/__init__.py", "man/setup/cau/midni
 receipt_cmd = "python3 tools/bien_lai.py AC-364 man/setup/tests/prod_access.py man/setup/tests/setup_cau.py"
 falsifier = "4 phép kiểm giả (Jenkins 401, Argo 200, sts rc≠0, Keycloak thiếu cấu hình): view() trả khác đúng 1 san_sang hoặc sai ly_do thì sai. Workspace không có PROD mà có phép kiểm nào được gọi thì sai. Hai GET liền nhau chạy hai lần sts thì sai. Phép kiểm treo 20 s mà quá 10 s chưa ra loi thì sai"
 after = []
+
+[[unit]]
+id = "AC-400"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates…: mục menu sau Install Update from File…, Info.plist có SUFeedURL GitHub, không kiểm nền, bản --fork không có feed"
+scope = ["app/main.swift", "build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh"]
+receipt_cmd = "python3 tests/bat_bien.py AC-400 AC-37"
+falsifier = "app gọi appcast khi chưa bấm (server đếm >0 request trong 300 s), hoặc Info.plist thiếu SUFeedURL/SUAllowsAutomaticUpdates=false, hoặc bản --fork còn SUFeedURL, hoặc JIG_FEED đổi được feed ngoài --kiem"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-404"
+type = "AC"
+fr = ["FR-253"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Phát hành: một zip ký một lần, hai appcast — trong .jigupdate dùng URL tương đối, bản GitHub dùng URL tuyệt đối tới release v$V, ghi ra ~/Downloads/Jig-X.Y.Z-github/"
+scope = ["phat-hanh.sh", "tests/capnhat_appcast.py", "tests/e2e_capnhat_mang.sh", "Makefile", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-404 tests/capnhat_appcast.py"
+falsifier = "appcast GitHub có URL tương đối hay sai tag, hai appcast khác chữ ký, sparkle:version khác CFBundleVersion trong zip, hoặc ghi chú có ký tự đặc biệt làm vỡ XML"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-406"
+type = "AC"
+fr = ["FR-251"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Cầu cũ mồ côi khác bản: /phien-ban báo so (JIG_SO); app mới thấy so khác CFBundleVersion thì hỏi gỡ rồi SIGTERM đúng tiến trình devops_cau.py; cầu chạy từ repo (so rỗng) không hỏi"
+scope = ["cau/core.py", "app/main.swift", "tests/phien_ban.py", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "Makefile", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-406 tests/phien_ban.py && python3 tests/bat_bien.py AC-406"
+falsifier = "mở bản mới khi cầu bản cũ còn sống mà không hỏi gỡ, sau 15 s /phien-ban vẫn trả so cũ, PID cầu cũ còn sống, hoặc hỏi gỡ cầu chạy từ repo"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-401"
+type = "AC"
+fr = ["FR-250", "FR-251"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… cài bản mới từ feed và tự mở lại, giữ nguyên dữ liệu người dùng (tệp đã gieo trong ~/.config/fa-cau, mục Keychain thử)"
+scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-401"
+falsifier = "sau khi cài qua feed, CFBundleVersion không đổi, app không tự mở lại, hoặc một tệp đã gieo (CAU_MA_TEP, CAU_TO_CHUC_TEP, CAU_SETUP_TEP, CAU_API_TEP) hay mục Keychain thử bị mất hoặc đổi nội dung"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-402"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… từ chối zip bị sửa hoặc ký bằng khoá khác: báo lỗi, app giữ bản cũ còn chạy được"
+scope = ["build-app.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-402"
+falsifier = "zip sửa một byte (length đúng) hoặc ký bằng khoá k2 mà app vẫn cài, không có LOI trong 25 s, so khác 100, hoặc codesign --verify của bản cũ hỏng"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-403"
+type = "AC"
+fr = ["FR-252"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates… khi lỗi mạng (cổng đóng, 404, server treo): báo một câu lỗi chuẩn của Sparkle, cầu và app vẫn trả lời"
+scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-403"
+falsifier = "cổng đóng hoặc 404 mà không có LOI trong 30 s, server treo mà không có LOI trong 120 s, hoặc trong lúc chờ / hay /phien-ban của cầu không trả 200"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-405"
+type = "AC"
+fr = ["FR-253"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Tài liệu: CONTRIBUTING, Read-first, SECURITY, CHANGELOG và release.yml mô tả Check for Updates qua GitHub Releases và các bước tải appcast lên release"
+scope = ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "app/Read-first.txt", ".github/workflows/release.yml", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-405"
+falsifier = "tài liệu còn nói app không bao giờ gọi mạng tìm bản mới, thiếu bước tải appcast.xml và zip lên GitHub Release, hoặc CHANGELOG [Unreleased] không nhắc Check for Updates"

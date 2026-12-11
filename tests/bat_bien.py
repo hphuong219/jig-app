@@ -37,13 +37,13 @@ def ad3():
 
 
 def ac37():
-    """Cập nhật chỉ từ tệp do người dùng mở: có chữ ký, Sparkle ghim bản, không tự gọi mạng, khoá riêng không nằm trong repo."""
+    """Cập nhật có chữ ký, Sparkle ghim bản, không tự gọi mạng khi chưa bấm, feed chỉ nằm trong Info.plist (mã không tự đặt), khoá riêng không nằm trong repo."""
     s, b, p = read("app/main.swift"), read("build-app.sh"), read("phat-hanh.sh")
     lock = read("app/capnhat.pub").strip()
     return (
         len(base64.b64decode(lock)) == 32
         and "SUPublicEDKey" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b and "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
-        and "SUFeedURL" not in b and "SUFeedURL" not in s
+        and "SUFeedURL" not in s
         and 'SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27' in b and "shasum -a 256" in b
         and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and "checkForUpdatesInBackground" not in s
         and not (G / "app" / "capnhat-ed25519.key").exists() and "$HOME/.config/jig/capnhat-ed25519.key" in p
@@ -83,7 +83,141 @@ def fr215_goi():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-128": ac128, "FR-215": fr215_goi}
+FEED = "https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml"  # D-90
+
+
+def ac400():
+    """Check for Updates… (FR-250, D-91): feed GitHub viết cứng trong Info.plist, JIG_FEED chỉ ở --kiem, không kiểm nền, fork bỏ feed, menu liền sau Install Update from File…, SIGUSR2 bấm đúng hàm của menu."""
+    s, b = read("app/main.swift"), read("build-app.sh")
+    feed = [d for d in b.splitlines() if "JIG_FEED" in d]
+    fork = [d for d in b.splitlines() if "Delete :CFBundleDocumentTypes" in d]
+    don = re.search(r"func don\(\) \{(.*?)\n    \}", s, re.S)
+    sig = re.search(r"makeSignalSource\(signal: SIGUSR2.*?\n(.*?)\n", s, re.S)
+    return (
+        f"FEED={FEED}\n" in b and "<key>SUFeedURL</key><string>$FEED</string>" in b
+        and "<key>SUAllowsAutomaticUpdates</key><false/>" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b
+        and bool(feed) and all("--kiem" in d for d in feed)
+        and len(fork) == 1 and "Delete :SUFeedURL" in fork[0]
+        and "startingUpdater: false" in s
+        and not any(x in s for x in ("checkForUpdatesInBackground", "automaticallyChecksForUpdates = true", "automaticallyDownloadsUpdates = true"))
+        and bool(don) and "feed = nil" in don.group(1)
+        and '("Install Update from File…", #selector(App.chonCapNhat(_:)), ""), ("Check for Updates…", #selector(App.kiemCapNhat(_:)), "")' in s
+        and "@objc func kiemCapNhat(_ s: Any?) { capNhat.kiemMang() }" in s
+        and bool(sig) and "kiemCapNhat" in sig.group(1)
+    )
+
+
+def ac401():
+    """Check for Updates… cài bản mới, giữ dữ liệu (FR-250, FR-251): tests/e2e_capnhat_mang.sh ca 401 gói bằng phat-hanh.sh --goi kèm url gốc là feed cục bộ, bấm bằng SIGUSR2, gieo CAU_MA_TEP, CAU_TO_CHUC_TEP, CAU_SETUP_TEP, CAU_API_TEP, JIG_KEYCHAIN_SERVICE, so từng tệp đã gieo và mục Keychain thử, không so cả cây ~/.config/fa-cau."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s = f.read_text(encoding="utf8")
+    ca = re.search(r"\nif co_ca 401; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ma = [d for d in s.splitlines() if not d.lstrip().startswith("#")]
+    return (
+        bool(ca) and re.search(r"CA=\$\{CA:-[0-9,]*\b401\b", s) is not None
+        and re.search(r'"\$D/phat-hanh\.sh" --goi "\$X/b200/Jig\.app" \S+ \S+ "http://127\.0\.0\.1:\$FEED_CONG"', ca) is not None
+        and "Jig-2.0.0-github/appcast.xml" in ca and 'kill -USR2 "$P"' in ca and "^CHAY so=200" in ca
+        and all(v in s for v in ("CAU_MA_TEP=", "JIG_KEYCHAIN_SERVICE=")) and all(v + "=$X/" in ca for v in ("CAU_TO_CHUC_TEP", "CAU_SETUP_TEP", "CAU_API_TEP"))
+        and 'for f in "${GIEO[@]}"' in ca and "shasum -a 256 -c" in ca
+        and "security add-generic-password -s $ID" in ca and "security find-generic-password -s $ID -a THU -w" in ca and "exit 3" in ca
+        and "codesign --verify --deep run/Jig.app" in ca and "CFBundleShortVersionString" in ca
+        and not any("fa-cau" in d for d in ma)
+    )
+
+
+def ac406():
+    """Cầu mồ côi khác bản (FR-251): chayCau đặt JIG_SO, kiemCau so so với CFBundleVersion, so rỗng chỉ hỏi gỡ cầu trong *.app/Contents/Resources/cau/, gỡ bằng SIGTERM sau khi kiểm devops_cau.py."""
+    s = read("app/main.swift")
+    ham = lambda ten: next((m.group(0) for m in [re.search(r"\n    func " + ten + r"\(.*?\n    \}\n", s, re.S)] if m), "")
+    chay, kiem, hoi, go = ham("chayCau"), ham("kiemCau"), ham("hoiGoCauCu"), ham("goCauCu")
+    tim = re.search(r"\nfunc cauNgheCong\(.*?\n\}\n", s, re.S)
+    tim = tim.group(0) if tim else ""
+    sig = go.find("kill(c.pid, SIGTERM)")
+    return (
+        'let SO_APP = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""' in s
+        and 'env["JIG_SO"] = SO_APP' in chay
+        and '["so"]' in kiem and "so != SO_APP" in kiem and "self.hoiGoCauCu(so)" in kiem
+        and ".app/Contents/Resources/cau/devops_cau.py" in kiem and "!so.isEmpty ||" in kiem and "baoQuenMa(" in kiem
+        and '"/usr/sbin/lsof"' in tim and '"-sTCP:LISTEN"' in tim and '"/bin/ps"' in tim and 'lenh.contains("devops_cau.py")' in tim
+        and 'ghiKiem("HOI-GO-CAU so=\\(so)")' in hoi and "goCauCu()" in hoi and "launchctl" not in hoi + go
+        and sig > 0 and 'c.lenh.contains("devops_cau.py")' in go[:sig] and "cauNgheCong()" in go[:sig]
+        and "choNhaCong(Date().addingTimeInterval(5))" in go
+    )
+
+
+def ac402():
+    """Zip bị sửa hay ký sai thì từ chối (FR-250): build-app.sh giữ SUVerifyUpdateBeforeExtraction true; tests/e2e_capnhat_mang.sh ca 402 có SUA (sửa một byte zip -github, ghi lại length) và KHAC (ký bằng k2), mỗi ca qua feed mạng, SIGUSR2, chờ ^LOI 25 s, so còn 100, codesign --verify."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s, b = f.read_text(encoding="utf8"), read("build-app.sh")
+    ca = re.search(r"\nif co_ca 402; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ham = re.search(r"\n  ca402\(\) \{(.*?)\n  \}\n", ca, re.S)
+    ham = ham.group(1) if ham else ""
+    goi = [d.split() for d in ca.splitlines() if d.strip().startswith("ca402 ")]
+    return (
+        "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
+        and bool(ham) and re.search(r"CA=\$\{CA:-[0-9,]*\b402\b", s) is not None
+        and re.search(r'"\$D/phat-hanh\.sh" --goi "\$X/b200/Jig\.app" \S+ "\$X/\$2" "http://127\.0\.0\.1:\$FEED_CONG"', ham) is not None
+        and "Jig-2.0.0-github" in ham and "sua_byte $G/Jig-2.0.0.zip" in ham and "length=" in ham and "stat -f %z $G/Jig-2.0.0.zip" in ham
+        and "cp $G/appcast.xml $G/Jig-2.0.0.zip feed/" in ham and "chay_feed" in ham and "chay 100" in ham
+        and 'kill -USR2 "$P"' in ham and "cho '^LOI ' 25" in ham and "grep -q '^/Jig-2.0.0.zip' feed-log.txt" in ham
+        and '= 100 ]' in ham and "codesign --verify --deep run/Jig.app" in ham
+        and "> k2" in ca and ["ca402", "SUA", "k1", "1"] in goi and ["ca402", "KHAC", "k2", "0"] in goi
+    )
+
+
+def ac403():
+    """Lỗi mạng khi Check for Updates… (FR-252): tests/e2e_capnhat_mang.sh ca 403 có DONG (cổng feed đóng), 404 (feed thư mục rỗng), TREO (nhận kết nối không trả lời); DONG, 404 chờ ^LOI 30 s, TREO 120 s; trong lúc chờ thăm / và /phien-ban mỗi giây; app main.swift dùng SPUStandardUpdaterController ở nhánh không KIEM."""
+    f = G / "tests/e2e_capnhat_mang.sh"
+    if not f.is_file():
+        return False
+    s, m = f.read_text(encoding="utf8"), read("app/main.swift")
+    ca = re.search(r"\nif co_ca 403; then\n(.*?)\nfi\n", s, re.S)
+    ca = ca.group(1) if ca else ""
+    ham = re.search(r"\n  ca403\(\) \{(.*?)\n  \}\n", ca, re.S)
+    ham = ham.group(1) if ham else ""
+    goi = [d.split() for d in ca.splitlines() if d.strip().startswith("ca403 ")]
+    cho = re.search(r"\n    while \[ (.*?)\n    done;", ham, re.S)
+    cho = cho.group(1) if cho else ""
+    lop = re.search(r"final class CapNhat\b.*?\n    #if KIEM\n(.*?)\n    #else\n(.*?)\n    #endif", m, re.S)
+    return (
+        bool(ham) and re.search(r"CA=\$\{CA:-[0-9,]*\b403\b", s) is not None
+        and ["ca403", "DONG", "30"] in goi and ["ca403", "404", "30"] in goi and ["ca403", "TREO", "120"] in goi
+        and re.search(r"\n      DONG\) curl [^\n]*\$FEED_CONG[^\n]*\[ \$\? = 7 \]", ham) is not None
+        and re.search(r"\n      404\) chay_feed", ham) is not None and "rm -rf feed/*" in ham
+        and re.search(r"\n      TREO\) python3 -I treo\.py \$FEED_CONG", ham) is not None and "s.accept()" in ca and "send" not in ca.split("cat > treo.py", 1)[-1].split("\nP\n", 1)[0]
+        and "chay 100" in ham and 'kill -USR2 "$P"' in ham
+        and "sleep 1" in cho and "for d in / /phien-ban" in cho and "127.0.0.1:$CONG$d" in cho and "= 200 ]" in cho and "grep -q '^LOI ' run/kiem-log.txt && break" in cho
+        and '[ -z "$sai" ]' in ham and "LOI sau ${GIAY} s" in ham and "grep -q '^/appcast.xml' feed-log.txt" in ham
+        and lop is not None and "SPUStandardUpdaterController(" in lop.group(2) and "SPUStandardUpdaterController" not in lop.group(1)
+        and re.search(r'func showUpdaterError\([^\n]*ghiKiem\("LOI ', m) is not None
+    )
+
+
+def ac405():
+    """Tài liệu Check for Updates (FR-253): CONTRIBUTING §5 nhắc Jig-X.Y.Z.zip, appcast.xml, -github, latest cho hotfix, câu 2.1.1 và 2.1.2; Read-first hết 'does not check for updates by itself' và có Check for Updates; SECURITY nhắc Check for Updates; CHANGELOG [Unreleased] có câu 2.1.1 / 2.1.2."""
+    c = read("CONTRIBUTING.md")
+    p5 = c.split("## 5. Phát hành", 1)[-1]
+    p5 = re.split(r"\n## ", p5, maxsplit=1)[0]
+    rf, sc, cl = read("app/Read-first.txt"), read("SECURITY.md"), read("CHANGELOG.md")
+    un = re.search(r"## \[Unreleased\](.*?)\n## \[", cl, re.S)
+    un = un.group(1) if un else ""
+    return (
+        all(x in p5 for x in ("Jig-X.Y.Z.zip", "appcast.xml", "-github"))
+        and re.search(r"hotfix[^\n]*latest|latest[^\n]*hotfix|Hotfix[^\n]*latest", p5, re.I) is not None
+        and any("2.1.1" in l and "2.1.2" in l for l in p5.splitlines())
+        and "does not check for updates by itself" not in rf and "Check for Updates" in rf
+        and "Check for Updates" in sc
+        and "Check for Updates" in un and any("2.1.1" in l and "2.1.2" in l for l in un.splitlines())
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

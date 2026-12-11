@@ -43,6 +43,10 @@ Claude Code tự nạp `MEMORY.md` của thư mục này vào đầu phiên. Tê
 - `man/__init__.py`
 - `nguon/__init__.py`
 - `xoa-cu.sh`
+- `CONTRIBUTING.md`
+- `CHANGELOG.md`
+- `SECURITY.md`
+- `.github/**`
 
 - Chỉ sửa những tệp này, cùng test của đơn vị được giao (test thuộc đơn vị, không thuộc tệp).
 - Cần đổi tệp của chủ khác thì dừng ở đó. Nêu trong báo cáo: tệp nào, đổi gì, vì sao. jig-lead sẽ giao cho chủ đó.

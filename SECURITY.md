@@ -12,7 +12,7 @@ Người giữ repo phản hồi trong 3 ngày làm việc, sửa trên branch r
 
 - Cầu HTTP ở `127.0.0.1:8301`: kiểm Origin, Content-Type, cookie phiên, WebSocket `/ssh/pty`.
 - Lưu và hiển thị secret, token, mã xác nhận, Touch ID, Keychain.
-- Cập nhật tự động (Sparkle, chữ ký ed25519, tệp `.jigupdate`).
+- Cập nhật (Sparkle): Check for Updates… qua GitHub Releases (appcast và zip ký EdDSA/ed25519, chỉ hỏi mạng khi người dùng bấm) và tệp `.jigupdate`.
 - Lệnh chạy trên Host qua SSH và tmux.
 
 ## Phiên bản được hỗ trợ

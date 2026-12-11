@@ -4,6 +4,7 @@ Khai như một màn (ROUTES, SCOPE) để cau/routes.py gom cùng các màn; ca
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -54,7 +55,7 @@ ROUTES = {
     ("GET", "/"): shell,
     ("GET", "/ui/mau"): ui_sample,
     ("GET", "/ui/*"): ui_module,
-    ("GET", "/phien-ban"): lambda h, q: h._json({"ung_dung": "cfm-devops"}),  # app nhận ra cầu của mình, phân biệt với dịch vụ cũ
+    ("GET", "/phien-ban"): lambda h, q: h._json({"ung_dung": "cfm-devops", "so": os.environ.get("JIG_SO", "")}),  # app nhận ra cầu của mình; so = CFBundleVersion của app đã chạy cầu (FR-251, AC-406), rỗng khi chạy từ repo
     ("GET", "/phien-prod"): lambda h, q: h._json(prod_session.view()),  # FR-101: phiên PROD riêng, chỉ trạng thái, không token
     ("GET", "/ma/nho"): lambda h, q: h._json(codes.code_memory_view()),  # FR-88: trang chỉ hiển thị, cầu quyết
     ("GET", "/workspace"): lambda h, q: h._json(workspaces.view()),  # FR-129

@@ -4,7 +4,9 @@
 set -eu
 # Dựng ở build/tam rồi tráo: app đang chạy có thể đọc tệp trong build/, không được để thư mục đó trống lúc biên dịch.
 D=${0:A:h}; cd "$D"; TEN="Jig"; FORK=0; [[ " $* " == *" --fork "* ]] && { FORK=1; TEN="jig-fork" }; A="build/tam/$TEN.app"; C="$A/Contents"
-CO=(); PUB=$(<app/capnhat.pub); ID=vn.classforme.jig; [[ " $* " == *" --kiem "* ]] && { CO=(-D KIEM); PUB=${JIG_PUB:-$PUB}; ID=${JIG_ID:-$ID}; }
+# D-90, FR-250: feed viết cứng. Chỉ bản --kiem đổi được feed bằng JIG_FEED (e2e trỏ server cục bộ); bản phát hành không có đường nào đổi bằng biến môi trường.
+FEED=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml
+CO=(); PUB=$(<app/capnhat.pub); ID=vn.classforme.jig; [[ " $* " == *" --kiem "* ]] && { CO=(-D KIEM); PUB=${JIG_PUB:-$PUB}; ID=${JIG_ID:-$ID}; FEED=${JIG_FEED:-$FEED}; }
 (( FORK )) && ID=vn.classforme.jig.fork
 PB=${JIG_PHIEN_BAN:-$(<VERSION)}; SO=${JIG_SO:-$(date +%Y%m%d%H%M%S)}  # có giây: Sparkle so bằng số này, hai bản cùng phút sẽ bị coi là một
 # Sparkle không nằm trong repo: tải đúng bản đã ghim, sai SHA-256 thì dừng.
@@ -55,6 +57,7 @@ cat > "$C/Info.plist" <<X
   <key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$PB</string><key>CFBundleVersion</key><string>$SO</string>
   <key>SUPublicEDKey</key><string>$PUB</string><key>SUEnableAutomaticChecks</key><false/><key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SUFeedURL</key><string>$FEED</string><key>SUAllowsAutomaticUpdates</key><false/>
   <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Jig Update</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array><string>vn.classforme.jig.update</string></array></dict></array>
   <key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>vn.classforme.jig.update</string><key>UTTypeDescription</key><string>Jig Update</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>jigupdate</string></array></dict></dict></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string><key>NSHighResolutionCapable</key><true/>
@@ -65,7 +68,7 @@ cat > "$C/Info.plist" <<X
 X
 if (( FORK )); then
   P="$C/Info.plist"; PB=/usr/libexec/PlistBuddy; F="$HOME/.config/jig-fork"; mkdir -p "$F/tmux"; chmod 700 "$F" "$F/tmux"
-  $PB -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" -c "Add :LSEnvironment dict" "$P"  # tệp .jigupdate vẫn mở bằng Jig thật
+  $PB -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" -c "Delete :SUFeedURL" -c "Add :LSEnvironment dict" "$P"  # tệp .jigupdate vẫn mở bằng Jig thật; fork không đọc appcast của Jig thật
   for kv in CAU_PORT=8311 CAU_SSH_CONG=8313 JIG_KEYCHAIN_SERVICE=vn.classforme.jig.fork "DEVOPS_TOOL_HOME=$HOME/Library/Application Support/jig-fork/devops" \
     CAU_MA_TEP=$F/ma.json CAU_TO_CHUC_TEP=$F/to-chuc.json CAU_AWS_ENV_TEP=$F/aws-env.json CAU_CONG_CU_TEP=$F/cong-cu.json CAU_KHOA_APP_TEP=$F/cau-app.khoa \
     CAU_PHIEN_PROD_TEP=$F/phien-prod.json CAU_SETUP_TEP=$F/setup.json CAU_API_TEP=$F/api.json CAU_XUAT_TEP=$F/xuat.json CAU_DEVOPS_RA=$F/devops.json CAU_SSH_DK=$F/ssh \
