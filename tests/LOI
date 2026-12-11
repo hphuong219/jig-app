@@ -50,3 +50,4 @@ tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
 tests/khung_prod.test.cjs  # AC-369, AC-372: nút ghi PROD dùng chung, về env thấp khi rảnh
 tests/nhat_ky_prod.py  # AC-371
+tests/hang_cho.py  # FR-270, AC-500

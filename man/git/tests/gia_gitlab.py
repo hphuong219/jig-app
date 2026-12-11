@@ -4,6 +4,7 @@
 - KY_GIA: skill jenkins giả cho tiến trình con (gl_cmd.py, jenkins_cfm.py): GitLab.get trả theo bảng GL_GIA (khoá là đường, bỏ updated_after),
   GL_TRE (giây) làm mỗi lời gọi đọc chậm như mạng thật; http() ghi mọi lời gọi ghi vào tệp HTTP_LOG và trả theo bảng HTTP_GIA (đường → mã);
   POST …/api/graphql (AC-346) trả từ chính bảng GL_GIA, ghi {"gql": biến} vào HTTP_LOG, GL_GQL=0 thì trả 404, quá GL_GQL_MAX project một lời gọi thì trả lỗi complexity.
+  AC-505: GL_GQL_BO="iid,iid" thì GraphQL bỏ các MR đó khỏi nodes; lời gọi đọc và GraphQL ghi thêm t0 (lúc bắt đầu, time.time()); chay_gl bỏ t0, t1, loi_goi giữ.
 - chay_gl(T, *lệnh, gl=…, http=…): chạy nguon/gitlab/gl_cmd.py thật với skill giả → (mã, stdout, stderr, các lời gọi ghi).
 - kiem(ma, ten, ok, them): in một dòng ok/HONG; sai() trả số dòng hỏng.
 """
@@ -53,7 +54,7 @@ class GitLab:
     def __init__(self): self._tok = "khong-that"
     def get(self, path):
         k = path.split("&updated_after=")[0]
-        _log({"get": k})
+        _log({"get": k, "t0": time.time()})  # AC-505: t0 lúc bắt đầu (chay_gl bỏ; loi_goi giữ)
         time.sleep(float(os.environ.get("GL_TRE") or 0))  # AC-347: mỗi lời gọi GitLab giả chậm GL_TRE giây, để đo đọc song song
         code, body = GL.get(k, [404, None])
         if code != 200: raise HttpError(code, path, "")
@@ -61,7 +62,7 @@ class GitLab:
 def _gql(data):
     """GraphQL giả (AC-346): trả pipeline, người duyệt, quyền của MR từ chính bảng GL (chi tiết, /approvals); GL_GQL=0 là GitLab không trả được."""
     v = json.loads(data)["variables"]
-    _log({"gql": v})
+    _log({"gql": v, "t0": time.time()})
     time.sleep(float(os.environ.get("GL_TRE") or 0))
     if os.environ.get("GL_GQL") == "0":
         raise HttpError(404, "graphql", "")
@@ -71,6 +72,8 @@ def _gql(data):
     for k in [k for k in v if k.startswith("p")]:
         nodes = []
         for iid in v["i" + k[1:]]:
+            if iid in (os.environ.get("GL_GQL_BO") or "").split(","):  # AC-505: GraphQL không trả các iid này (như MR GitLab bỏ khỏi nodes)
+                continue
             ct = next((b for key, (c, b) in GL.items() if c == 200 and isinstance(b, dict) and (b.get("references") or {}).get("full") == f"{v[k]}!{iid}"
                        and key.endswith("/merge_requests/" + iid)), None)
             if ct is None:
@@ -86,7 +89,9 @@ def http(method, url, headers, data=None, timeout=60):
     if url.endswith("/api/graphql"):
         return _gql(data)
     path = url.split("/api/v4/", 1)[-1]
-    _log({"m": method, "path": path, "data": urllib.parse.parse_qs((data or b"").decode())})
+    t0 = time.time()
+    time.sleep(float(os.environ.get("GL_TRE") or 0))  # AC-519: lời gọi ghi cũng chậm GL_TRE, để đo ghi song song; t0, t1: lúc bắt đầu, lúc trả
+    _log({"m": method, "path": path, "data": urllib.parse.parse_qs((data or b"").decode()), "t0": t0, "t1": time.time()})
     code, body = HTTP.get(method + " " + path, [200, {"state": "closed"}])
     if code >= 400: raise HttpError(code, url, json.dumps(body))
     return code, {}, json.dumps(body).encode()
@@ -190,8 +195,23 @@ def loi_goi(T: Path) -> list:
 
 
 def ghi(T: Path) -> list:
-    """Chỉ các lời gọi ghi (POST, PUT) tới GitLab giả."""
-    return [c for c in loi_goi(T) if "m" in c]
+    """Chỉ các lời gọi ghi (POST, PUT) tới GitLab giả, bỏ lúc gọi (t0, t1; xem ghi_luc)."""
+    return [{k: v for k, v in c.items() if k not in ("t0", "t1")} for c in loi_goi(T) if "m" in c]
+
+
+def ghi_luc(T: Path) -> list:
+    """AC-519: lời gọi ghi kèm t0 (bắt đầu), t1 (trả), xếp theo t0."""
+    return sorted([c for c in loi_goi(T) if "m" in c], key=lambda c: c["t0"])
+
+
+def chong_nhau(calls: list) -> int:
+    """AC-519: số lời gọi ghi chạy cùng lúc nhiều nhất (theo t0, t1)."""
+    ev = sorted([(c["t0"], 1) for c in calls] + [(c["t1"], -1) for c in calls], key=lambda e: (e[0], e[1]))
+    n = top = 0
+    for _, d in ev:
+        n += d
+        top = max(top, n)
+    return top
 
 
 def chay_gl(T: Path, *lenh: str, gl: dict | None = None, http: dict | None = None, du_an: str = "pay") -> tuple[int, str, str, list]:
@@ -199,5 +219,5 @@ def chay_gl(T: Path, *lenh: str, gl: dict | None = None, http: dict | None = Non
     log.unlink(missing_ok=True)
     env = {**os.environ, "GL_GIA": json.dumps(gl or {}), "HTTP_GIA": json.dumps(http or {}), "HTTP_LOG": str(log), "JIG_DU_AN": du_an}
     p = subprocess.run([sys.executable, str(GL_PY), *lenh], capture_output=True, text=True, timeout=60, cwd=str(G), env=env)
-    calls = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+    calls = [{k: v for k, v in json.loads(x).items() if k not in ("t0", "t1")} for x in log.read_text().splitlines()] if log.exists() else []  # lúc gọi: ghi_luc(T)
     return p.returncode, p.stdout, p.stderr, calls

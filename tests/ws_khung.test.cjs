@@ -184,6 +184,28 @@ test('AC-198 Waiting bị ẩn: lý do của Review… hiện ở câu báo, kh�
   assert.equal(await t.ctx.jigDenMuc({ loai: 'mr' }), 'GitLab is not in Pay and Tools. Add it in Setup › Workspaces.');
 });
 
+// ── AC-509 (FR-274, FR-126): mở app chỉ nạp Waiting, Jenkins, SSH; Git, Argo, Secrets, API, Setup nạp khi mở lần đầu ──
+const KHUNG = ['ct', 'jk', 'gt', 'ar', 'sm', 'ap', 'cd', 'ssh'];
+const coSrc = (t) => KHUNG.filter((k) => !/^(cho |blank$)/.test(t.url(k))).join(' ');  // khung có tài liệu: có src (thuộc tính hay gán lúc nạp), không còn data-src
+test('AC-509 mở app ở #jenkins: chỉ ct, jk, ssh có src; gt ar sm ap cd còn data-src', async () => {
+  for (const o of [{ hash: '#jenkins' }, { ds: [W1, W2], dang: W2.ma, du_an: 'pay', hash: '#jenkins' }]) {
+    const t = await mo(o), ten = o.ds ? 'có workspace' : 'chưa có workspace';
+    assert.equal(coSrc(t), 'ct jk ssh', ten);
+    for (const k of ['gt', 'ar', 'sm', 'ap', 'cd']) assert.ok(t.$('#' + k + '-khung iframe').hasAttribute('data-src'), ten + ': ' + k + ' chưa nạp');
+    assert.deepEqual(t.S.goi.filter(([u]) => /^\/(setup|api|secret|sm)\b/.test(u)), [], ten + ': shell không tự hỏi Setup, API, Secrets');
+    t.$('aside a.muc[data-man=secret]').click(); await ngat();
+    assert.equal(coSrc(t), 'ct jk sm ssh', ten + ': mở Secrets thì chỉ Secrets nạp thêm');
+  }
+});
+test('AC-509 ⌘, khi Setup chưa nạp: moDau gọi sau load, đúng một lần; Setup đã nạp thì gọi ngay', async () => {
+  const t = await mo({ hash: '#jenkins' }), cd = t.f('cd'); let n = 0;
+  await t.chayLenh('Open Setup');
+  assert.equal(t.man(), 'cai-dat'); assert.equal(t.url('cd'), '/cai-dat', 'mở Setup thì khung nạp'); assert.equal(n, 0);
+  cd.moDau = () => { n++; }; t.taiXong('cd'); assert.equal(n, 1, 'trang Setup nạp xong thì vào phần tử đầu');
+  t.taiXong('cd'); assert.equal(n, 1, 'lần nạp sau không gọi lại');
+  await t.chayLenh('Open Setup'); assert.equal(n, 2, 'Setup đã nạp: gọi ngay, không chờ load');
+});
+
 // ── Đổi workspace ──
 test('AC-198 đổi được: cầu nhận Project đã nhớ, ghi jig-ws-dang trước khi nạp lại, nạp lại đủ khung, SSH không bị nạp lại, về Công cụ đã nhớ', async () => {
   const t = await mo({ ds: [W1, W2], dang: W1.ma, kho: { ['jig-ws-' + W2.ma]: JSON.stringify({ cong_cu: 'api', du_an: 'tool', env: 'uat', man: { jenkins: 'm-x' } }) } });
@@ -191,7 +213,8 @@ test('AC-198 đổi được: cầu nhận Project đã nhớ, ghi jig-ws-dang t
   t.f('gt').nap = 0; t.$('aside a.muc[data-man=git]').click();
   assert.equal(await t.ctx.jigDoiWs(W2.ma), true);
   assert.deepEqual(t.post('/workspace/doi'), [{ ma: W2.ma, du_an: 'tool' }]); assert.equal(luc, W2.ma); assert.deepEqual(t.dang().du_an, ['pay', 'tool']); assert.equal(t.ctx.jigWs().ten, 'Pay and Tools');
-  assert.equal(t.nap(), 'ct jk gt sm ap cd', 'Argo chưa mở lần nào thì chưa có trang để nạp lại');
+  assert.equal(t.nap(), 'ct jk', 'Argo, Secrets, API, Setup chưa mở lần nào thì chưa có trang để nạp lại (AC-509); Git ẩn không việc dở thì trả về, không nạp (AC-510)');
+  assert.ok(t.url('gt').startsWith('cho /git?'), 'AC-510: Git về data-src'); assert.equal(t.f('ap').mo, 1, 'AC-510: API (màn đích) nạp đúng một lần');
   assert.equal(t.man(), 'api'); assert.equal(t.ctx.location.hash, '#api'); assert.equal(JSON.parse(t.kho['jig-ws-cuoi']).ma, W2.ma);
   assert.deepEqual(t.nho(W2.ma), { cong_cu: 'api', du_an: 'tool', env: 'uat', man: { jenkins: 'm-x' } }, 'chỉ sửa trường của Khung');
   assert.equal(t.nho(W1.ma).cong_cu, 'git');
@@ -204,7 +227,7 @@ test('AC-198 không có Công cụ đã nhớ, hay Công cụ đã nhớ bị �
 });
 test('FR-130 có việc dở ở khung nào cũng hỏi trước, gồm API và Setup; Cancel thì nguyên trạng, không gọi cầu', async () => {
   for (const k of ['ct', 'jk', 'gt', 'ar', 'sm', 'ap', 'cd']) {
-    let tra = false; const t = await mo({ ds: [W1, W2], dang: W1.ma, hash: '#git', confirm: () => tra }); t.f(k).doi = 'a draft in ' + k; const phien = { ...t.phien }, kho = { ...t.kho };
+    let tra = false; const t = await mo({ ds: [W1, W2], dang: W1.ma, hash: '#git', confirm: () => tra }); t.moKhung(k); t.f(k).doi = 'a draft in ' + k; const phien = { ...t.phien }, kho = { ...t.kho };
     assert.equal(await t.ctx.jigDoiWs(W2.ma), false, k);
     assert.deepEqual(t.S.hoi, ['Switching workspace discards what you have not saved: a draft in ' + k + '. Switch anyway?']);
     assert.deepEqual([t.post('/workspace/doi'), t.man(), t.nap(), t.phien, t.kho, t.bao()], [[], 'git', '', phien, kho, []]);

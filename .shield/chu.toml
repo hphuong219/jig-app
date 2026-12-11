@@ -38,7 +38,8 @@ man = "Khung app: thanh điều hướng, Project, Workspace"
 duong = ["/du-an", "/workspace"]
 mo_ta = "shell.html, chuyển Project và Workspace, chỉ báo kết nối, nhật ký thao tác, bộ thành phần giao diện dùng chung."
 tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
-       "cau/activity.py", "ui/**"]
+       "cau/activity.py", "ui/**",
+       "tests/ws_nap.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs"]
 
 [[chu]]
 ten = "jig-svc-setup"
@@ -79,7 +80,7 @@ tu_khoa = "Argo CD, đăng nhập Argo, danh sách app, Sync"
 man = "Argo"
 duong = ["/argo"]
 mo_ta = "Màn Argo: đăng nhập SSO, danh sách app, Sync."
-tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**"]
+tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**", "tests/argo_*.py", "tests/cum_prod.py"]
 
 [[chu]]
 ten = "jig-svc-secret"

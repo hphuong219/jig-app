@@ -62,6 +62,7 @@ const goi = []; // [phương thức, đường, thân]
 let bang = { SIT: { env: 'SIT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:42', apps: SIT, trung: {}, khong: [] },
   PT: { env: 'PT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:43', apps: [], trung: {}, khong: ['order-svc'] },
   PROD: { env: 'PROD', cum: 'prod', url: '', not_set: true, token: { cum: 'prod', co: false, con_phut: 0, not_set: true }, loi: 'chua-dat', cau: 'Argo PROD: Not set. Add its address in Setup › General.', luc: '10:44' } };
+let logDai = null; // AC-515: Show full trả log này ({dong, gio})
 let tienDo = []; let live = null; let giuaBang = null; // giuaBang: Argo giữa các bước của việc ghi, trả cho GET /argo/bang?repo=
 const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'OutOfSync', ban: 'a'.repeat(40), chu: 'progress deadline', op: { pha: 'Failed', chu: 'one or more objects failed', bat_dau: '', xong: '', ai: 'lan', hong: [] },
   hong: [{ kind: 'Pod', ten: 'order-svc-7f9c-xk2lp', health: 'Degraded', chu: 'CrashLoopBackOff' }], loi_hong: '', canh: [], loi_canh: 'Your Argo account cannot read events of this app.',
@@ -81,6 +82,10 @@ window.fetch = async (u, o = {}) => {
   if (p === '/argo/commit') return json({ commit: Object.fromEntries(q.getAll('c').map((c) => { const [r, t] = c.split('='); return [`${r}|${t}`, { id: 'abcdef1234567890', tieu_de: 'Fix ' + r, tac_gia: 'Lan' }]; })) });
   if (p === '/bang') return json({ bang: { 'order-svc': { SIT: { kq: 'SUCCESS', rc: 'rc-1.2.1', so: 9 } } } });
   if (p === '/argo/vi-sao') return json(q.get('app') === 'sit-pay-ledger' ? { ...WHY, ten: 'sit-pay-ledger', health: 'Healthy', sync: 'Synced', lech: [], hong: [], loi_canh: '', pods: [{ ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app'], hong: false }] } : WHY);
+  if (p === '/argo/log/c') { // AC-512: container của một pod, không Why?
+    const x = [...WHY.pods, { ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', containers: ['app'] }].find((y) => y.ten === q.get('pod'));
+    return json(x ? { ns: x.ns, containers: x.containers } : { loi: 'khong-pod', cau: 'This pod is no longer in this app. Refresh Why?.' });
+  }
   if (p === '/argo/ban') return json({ chu: 'Bump', ai: 'Lan', luc: '' });
   if (p === '/argo/links') return json({ env: 'SIT', app: q.get('app'), svc: [{ ten: 'order-svc', ns: 'pay-sit', kieu: 'ClusterIP', port: 80, url: 'http://order-svc.pay-sit.svc.cluster.local:80/order' }], route: [] });
   if (p === '/argo/xoa/mo') return json({ ma: 'ke-' + body.viec, env: 'SIT', app: body.app, viec: body.viec, secret: { ten: 'order-svc-env', ns: 'pay-sit', es: 'order-svc', aws: 'sit/pay/order-svc' }, pods: body.viec === 'pod' ? [body.pod] : body.viec === 'rs' ? [] : ['order-svc-7f9c-xk2lp', 'order-svc-7f9c-q8r2m'], rs: 'order-svc-7f9c', so_pod: 2, canh: [], co_ma: true, ...(body.viec === 'nap' ? { day_luc: { luc: new Date(Date.now() - 3 * 3600e3).toISOString().replace(/\.\d+Z$/, '+0000'), ai: 'lan', pham_vi: 'env' } } : {}) });
@@ -96,12 +101,13 @@ window.fetch = async (u, o = {}) => {
     o.signal.addEventListener('abort', () => { live.aborted = true; try { ctl.error(new Error('abort')); } catch { /* đã đóng */ } });
     return new Response(s, { headers: { 'Content-Type': 'application/x-ndjson' } });
   }
+  if (p === '/argo/log' && logDai && q.get('full')) return json({ dong: logDai.dong, gio: logDai.gio, tong: logDai.dong.length, cat: false, pod: q.get('pod'), c: q.get('c'), prev: false, full: true }); // AC-515
   if (p === '/argo/log') return json({ dong: ['panic: missing DB_URL'], gio: ['2026-11-30T02:59:59Z'], tong: null, cat: false, pod: q.get('pod'), c: q.get('c'), prev: true, full: false });
   if (p === '/argo/hoi') return json({ ok: true, cau: 'Claude Code is open in Terminal with your question (12 lines) typed in. Read it, then press Return to send.' });
   return json({ loi: 'Not found' });
 };
 
-let JIG;
+let JIG, JIG_esc;
 let giu = null; // khoá 2,2 giây giữ khung tiến độ sau khi xong
 const khoa = () => { let r; const p = new Promise((x) => { r = x; }); giu = { p, mo: () => { giu = null; r(); } }; };
 const el = () => view.firstElementChild;
@@ -116,7 +122,7 @@ async function moiEnv(e) { bam(doc.querySelector(`#env-chung [data-env=${e}]`));
 
 test.before(async () => {
   const M = await import(pathToFileURL(path.join(G, 'ui/jig.js')).href);
-  JIG = M.JIG;
+  JIG = M.JIG; JIG_esc = M.esc;
   JIG.sleep = (ms) => (ms === 2200 && giu ? giu.p : ngat(2)); // đồng hồ giả; 2,2 giây giữ khung tiến độ thì chờ test thả
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jig-argo-trang-'));
   const f = path.join(tmp, 'argo.mjs');
@@ -390,9 +396,13 @@ test('FR-196 (AC-289 phần trang) Service links: popover 420 từ /argo/links, 
   JIG.closePop();
 });
 
-test('FR-198 (AC-291 phần trang) Pod logs: drawer 980, Live mặc định qua /argo/log/song (pod khoẻ), giờ của máy (M-A3), mức đoán từ chữ, tìm đếm dòng, lọc mức; đóng thì huỷ luồng', async () => {
+test('FR-198 (AC-291 phần trang), AC-512 Pod logs: container qua /argo/log/c, không /argo/vi-sao; drawer 980, Live mặc định qua /argo/log/song (pod khoẻ), giờ của máy (M-A3), mức đoán từ chữ, tìm đếm dòng, lọc mức; đóng thì huỷ luồng', async () => {
+  goi.length = 0;
   bam($('[data-app="|sit-pay-ledger"] [data-a=logs]')); await ngat(12);
-  const d = await cho('.drawer'); assert.equal(d.getAttribute('style'), '--w:980px'); assert.ok(d.classList.contains('ag-log-drawer'));
+  const d = await cho('.drawer');
+  // AC-512: container đọc qua GET /argo/log/c của đúng pod; mở log từ menu dòng không chạy Why? (/argo/vi-sao)
+  assert.deepEqual(goi.filter(([, p]) => p === '/argo/log/c').map(([, , b]) => b), [{ app: 'sit-pay-ledger', pod: 'ledger-5d8b-q9wzt' }]);
+  assert.ok(!goi.some(([, p]) => p === '/argo/vi-sao'), 'mở log mà gọi /argo/vi-sao'); assert.equal(d.getAttribute('style'), '--w:980px'); assert.ok(d.classList.contains('ag-log-drawer'));
   assert.match(txt(d.querySelector('.drawer-head')), /Pod logs · sit-pay-ledger.*values that look like passwords or tokens are replaced with \[hidden by Jig\]/);
   assert.ok(live && !live.aborted); assert.equal(live.q.get('pod'), 'ledger-5d8b-q9wzt'); assert.equal(live.q.get('c'), 'app'); assert.match(live.q.get('w'), /^w[a-z0-9]+$/);
   assert.equal(txt(d.querySelector('[data-live-t]')), 'Live');
@@ -432,14 +442,101 @@ test('FR-198 Live tail: Argo đóng luồng ngay sau mấy dòng cuối thì cá
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
 });
 
-test('M-A4 Pod logs của pod có restart mà chưa Ready: Previous run bật sẵn, đọc /argo/log?prev=1 một lần, không Live', async () => {
+test('M-A4, AC-512 Pod logs của pod có restart mà chưa Ready: Previous run bật sẵn, đọc /argo/log?prev=1 một lần, không Live, không /argo/vi-sao', async () => {
   live = null; goi.length = 0;
   bam($('[data-app="|sit-pay-order-svc"] [data-a=logs]')); await ngat(14);
   const d = await cho('.drawer');
   assert.ok(d.querySelector('[data-l=prev]').checked); assert.equal(txt(d.querySelector('[data-live-t]')), 'Paused'); assert.equal(live, null);
   assert.ok(goi.some(([, p, b]) => p === '/argo/log' && b.prev === '1' && b.pod === 'order-svc-7f9c-xk2lp'));
   assert.equal(txt(d.querySelector('.ag-ln .ag-msg')), 'panic: missing DB_URL');
+  assert.ok(!goi.some(([, p]) => p === '/argo/vi-sao'), 'AC-512: mở log mà gọi /argo/vi-sao');
+  assert.equal(d.querySelectorAll('[data-l=ctr] option').map(txt).join(','), 'app,istio-proxy', 'AC-512: container từ /argo/log/c');
   bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230));
+});
+
+// AC-515 (Q1-10 a): Show full của log lớn dựng một cửa sổ ≤ 2 000 dòng, ô tìm chờ 120 ms, đếm khớp một lượt; log ≤ 2 000 dòng đi đường cũ, HTML không đổi
+const logGia = (n, dac = {}) => {
+  const dong = Array.from({ length: n }, (_, i) => dac[i + 1] || `${i % 37 === 0 ? 'ERROR' : i % 11 === 0 ? 'WARN' : 'INFO'} served GET /${i % 3 ? 'orders' : 'carts'}/${i + 1} in ${i % 300}ms`);
+  return { dong, gio: dong.map((_, i) => new Date(Date.UTC(2026, 11, 10, 2, 0, 0) + i * 10).toISOString()) };
+};
+async function moFull(n, dac) {
+  logDai = logGia(n, dac); live = null;
+  bam($('[data-app="|sit-pay-ledger"] [data-a=logs]')); await ngat(12);
+  const d = await cho('.drawer'); const box = d.querySelector('[data-log]');
+  const pd = Object.getOwnPropertyDescriptor(Phan.prototype, 'innerHTML'); const dem = { n: 0 };
+  Object.defineProperty(box, 'innerHTML', { configurable: true, get() { return pd.get.call(this); }, set(v) { dem.n++; pd.set.call(this, v); } });
+  bam(d.querySelector('[data-l=full]')); await ngat(16);
+  return { d, box, dem };
+}
+const dongCur = (d) => txt(d.querySelector('.ag-ln.cur .ag-msg'));
+const dongDau = (d) => txt(d.querySelector('.ag-ln .ag-msg'));
+const dongVe = (d) => d.querySelectorAll('.ag-ln').length;
+
+test('AC-515 Show full 50 000 dòng: mở và mỗi phím dựng ≤ 2 000 .ag-ln; 5 phím trong 100 ms một lần vẽ; 2 dòng khớp (10, 49 990), ↑/↓ tới cả hai; cuộn về đầu thấy dòng 1; Copy đủ 50 000 dòng', async () => {
+  const K = 'zebra';
+  const { d, box, dem } = await moFull(50000, { 10: 'INFO zebra crossing at line 10', 49990: 'WARN zebra crossing at line 49990' });
+  assert.ok(live && live.aborted, 'Show full dừng Live');
+  assert.ok(dongVe(d) > 0 && dongVe(d) <= 2000, `mở Show full dựng ${dongVe(d)} dòng`);
+  assert.equal(txt(d.querySelector('[data-stat]')), '50000 lines · ledger-5d8b-q9wzt');
+  assert.equal(txt(d.querySelector('[data-full]')), 'Showing the whole run · 50000 lines');
+  assert.equal(txt([...d.querySelectorAll('.ag-ln .ag-msg')].pop()), logDai.dong[49999], 'mở Show full ở cuối log như cũ');
+  // 5 phím liền: chưa vẽ ngay, chờ 120 ms sau phím cuối rồi vẽ một lần
+  const qi = d.querySelector('[data-l=q]'); const n0 = dem.n;
+  for (let i = 1; i <= 5; i++) { qi.value = K.slice(0, i); qi.dispatchEvent(suKien('input')); }
+  assert.equal(dem.n, n0, 'phím đầu vẽ ngay, không chờ');
+  await new Promise((r) => setTimeout(r, 160)); await ngat(4);
+  assert.equal(dem.n - n0, 1, `5 phím trong 100 ms mà vẽ ${dem.n - n0} lần`);
+  assert.ok(dongVe(d) <= 2000, `một phím dựng ${dongVe(d)} dòng`);
+  assert.equal(txt(d.querySelector('[data-hits]')), '1 of 2 lines');
+  assert.equal(dongCur(d), 'INFO zebra crossing at line 10', 'dòng khớp đầu là dòng 10');
+  assert.equal(d.querySelectorAll('.ag-ln.cur mark').map(txt).join(), 'zebra');
+  // ↑ về dòng khớp cuối (dòng 49 990, ngoài cửa sổ), ↑ nữa về dòng 10; ↓ đi tiếp
+  qi.dispatchEvent(suKien('keydown', { key: 'ArrowUp' }));
+  assert.equal(dongCur(d), 'WARN zebra crossing at line 49990'); assert.equal(d.querySelector('.ag-ln.cur').getAttribute('data-hit'), '1');
+  assert.equal(txt(d.querySelector('[data-hits]')), '2 of 2 lines'); assert.ok(dongVe(d) <= 2000);
+  qi.dispatchEvent(suKien('keydown', { key: 'ArrowUp' }));
+  assert.equal(dongCur(d), 'INFO zebra crossing at line 10'); assert.equal(d.querySelector('.ag-ln.cur').getAttribute('data-hit'), '0');
+  bam(d.querySelector('[data-l=down]')); assert.equal(dongCur(d), 'WARN zebra crossing at line 49990');
+  // Enter chạy ngay phần ô tìm đang chờ rồi mới nhảy
+  qi.value = 'zebra crossing at line'; qi.dispatchEvent(suKien('input')); const n1 = dem.n;
+  qi.dispatchEvent(suKien('keydown', { key: 'Enter' }));
+  assert.ok(dem.n > n1, 'Enter không chạy phần đang chờ'); assert.equal(txt(d.querySelector('[data-hits]')), '2 of 2 lines');
+  await new Promise((r) => setTimeout(r, 160)); assert.equal(txt(d.querySelector('[data-hits]')), '2 of 2 lines', 'phần chờ không chạy lại sau Enter');
+  // Đếm khớp bằng cách cũ (filter + RegExp 'ig' mỗi dòng) trên cùng dữ liệu
+  for (const k of ['orders/1', 'ERROR', 'GET /carts/4', '(x', 'zebra']) {
+    qi.value = k; qi.dispatchEvent(suKien('input')); await new Promise((r) => setTimeout(r, 140));
+    const cu = logDai.dong.filter((x) => new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig').test(x)).length;
+    assert.equal(txt(d.querySelector('[data-hits]')), cu ? `1 of ${cu} lines` : 'No line matches', `«${k}»`);
+    assert.ok(dongVe(d) <= 2000);
+  }
+  // Cuộn: xuống gần cuối thì cửa sổ dời theo, về scrollTop 0 thì thấy dòng 1
+  box.scrollTop = 45000 * 18; box.dispatchEvent(suKien('scroll')); await new Promise((r) => setTimeout(r, 40));
+  assert.ok(Number((dongDau(d).match(/\/(\d+) in/) || [])[1]) > 40000, `cuộn xuống mà cửa sổ ở «${dongDau(d)}»`);
+  box.scrollTop = 0; box.dispatchEvent(suKien('scroll')); await new Promise((r) => setTimeout(r, 40));
+  assert.equal(dongDau(d), logDai.dong[0], 'cuộn về đầu không thấy dòng 1'); assert.ok(dongVe(d) <= 2000);
+  const pad = d.querySelectorAll('.ag-pad'); assert.equal(pad.length, 2); assert.match(pad[1].getAttribute('style'), /^display:block;height:\d+px$/);
+  // Copy lấy mọi dòng đang lọc, không chỉ cửa sổ
+  qi.value = ''; qi.dispatchEvent(suKien('input')); await new Promise((r) => setTimeout(r, 140));
+  bam(d.querySelector('[data-l=copy]')); await ngat(4);
+  assert.equal(window.clip.split('\n').length, 50000); assert.equal(window.clip, logDai.dong.join('\n'));
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230)); logDai = null;
+});
+
+test('AC-515 log ≤ 2 000 dòng: Show full 300 dòng vẽ đúng HTML của bản cũ (cả khi tìm), ô tìm không chờ, không phần đệm', async () => {
+  const { d, box } = await moFull(300, { 7: 'ERROR panic: zebra' });
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  const cu = (q) => logDai.dong.map((x, i) => { // map của paint trước AC-515
+    const lv = /\berror\b|\bpanic\b/i.test(x) ? 'error' : /\bwarn\b/i.test(x) ? 'warn' : 'info', t = new Date(logDai.gio[i]);
+    const hit = q && x.toLowerCase().includes(q.toLowerCase()); let m = JIG_esc(x); if (hit) m = m.replace(new RegExp(JIG_esc(q), 'ig'), (y) => `<mark>${y}</mark>`);
+    return `<span class="ag-ln lv-${lv} ${hit ? 'hit' : ''}" ${hit ? 'data-hit="0"' : ''}><span class="l-ts">${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}.${p(t.getMilliseconds(), 3)}</span><span class="ag-lvl">${lv.toUpperCase()}</span><span class="ag-msg">${m}</span></span>`;
+  }).join('');
+  const chuan = (h) => { const x = doc.createElement('pre'); x.innerHTML = h; return x.innerHTML; };
+  assert.equal(dongVe(d), 300); assert.equal(d.querySelectorAll('.ag-pad').length, 0);
+  assert.equal(box.innerHTML, chuan(cu('')));
+  const qi = d.querySelector('[data-l=q]'); qi.value = 'zebra'; qi.dispatchEvent(suKien('input'));
+  assert.equal(txt(d.querySelector('[data-hits]')), '1 of 1 lines', 'log nhỏ: ô tìm vẽ ngay như cũ');
+  assert.equal(box.innerHTML.replace(' cur', ''), chuan(cu('zebra')));
+  bam(d.querySelector('[data-close]')); await new Promise((r) => setTimeout(r, 230)); logDai = null;
 });
 
 test('FR-192, FR-194 (AC-287), M-A12 menu ⋯: 8 mục đúng thứ tự (Hard refresh sau Sync…), Sync… khoá khi Synced kèm chữ Synced; Open in Argo mở URL của cụm', async () => {

@@ -32,4 +32,5 @@ def main() -> None:
     for start in routes.STARTUP:  # Jenkins: nạp job đã lưu; SSH: dọn khung xem mồ côi, nhớ thư mục, luồng cwd và mạng
         start()
     sys.stderr.write(f"Jenkins bridge · 127.0.0.1:{config.PORT} · env {' '.join(config.ENV_ORDER)}\n")
+    ThreadingHTTPServer.request_queue_size = 128  # FR-270, AC-500: hàng chờ 5 làm rớt SYN khi trang gọi dồn, gửi lại sau 1 s
     ThreadingHTTPServer(("127.0.0.1", config.PORT), server.Handler).serve_forever()

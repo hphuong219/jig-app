@@ -3415,3 +3415,121 @@ receipt_cmd = "python3 tools/bien_lai.py AC-380 man/argo/tests/argo_prod.py man/
 falsifier = "Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai; lô có app thiếu quyền mà app đó vẫn được gửi thì sai"
 needs = ["machine"]
 after = ["AC-379", "AC-369"]
+
+[[unit]]
+id = "AC-500"
+type = "AC"
+fr = ["FR-270"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Cầu đặt hàng chờ kết nối 128: nhiều request cùng lúc không bị rớt SYN rồi chờ 1 s"
+scope = ["cau/main.py", "tests/hang_cho.py", "tests/LOI", "tools/do_hang_cho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-500 tests/hang_cho.py"
+falsifier = "cầu thật, 20 GET /phien-ban đồng thời × 5 vòng: có request > 500 ms; hoặc cau/main.py không đặt request_queue_size ≥ 128 trước ThreadingHTTPServer("
+
+[[unit]]
+id = "AC-504"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Approve, Merge, Merge nhiều chỉ kiểm và đọc lại đúng các MR đã tick (pool trong gl_cmd.mr_rows)"
+scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "tests/e2e_gop_kho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-504 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "30 MR mở, GL_TRE 0,15 (.203): approve 1 > 7 lời gọi hoặc > 1,2 s; approve 20 > 125 lời gọi hoặc > 12 s; merge 1 > 4 lời gọi; MR đã merge/404/đọc 500 mà có lời gọi ghi hay câu khác bản cũ; mr_duyet.py, mr_gop.py đỏ"
+
+[[unit]]
+id = "AC-509"
+type = "AC"
+fr = ["FR-274", "FR-126"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Secrets, API, Setup nạp khi mở lần đầu; mở app chỉ nạp Waiting, Jenkins, SSH"
+scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs", "tests/ws_nap.cjs", "tests/do_khung_nap.cjs", "tests/e2e_khung_nap_wk.sh", "docs/prds/prd-jig-tang-toc-2026-12-10/prd.md", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-509 tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs"
+falsifier = "mở app ở Jenkins mà khung nào ngoài Waiting, Jenkins, SSH có tài liệu, hay có request /setup/* (trừ /cai-dat/trang-thai) hoặc /api/*; ⌘, hay Fix in Setup lúc Setup chưa nạp mà không tới đúng mục; đổi Project trước khi mở Secrets mà Secrets nạp Project cũ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-519"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Approve lô ở Git gửi song song tối đa 4, trong gl_cmd (Q1-4a)"
+scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-519 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "approve 20 (30 MR mở, GL_TRE 0,15) > 5 s; > 4 lời gọi ghi chồng nhau; kết quả/Activity khác thứ tự tick; Merge nhiều có hai PUT …/merge chồng nhau"
+after = ["AC-504"]
+
+[[unit]]
+id = "AC-510"
+type = "AC"
+fr = ["FR-274", "FR-133"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Đổi Project/Workspace chỉ nạp lại màn đang hiện, Waiting, Jenkins"
+scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "tests/ws_nap.cjs", "tests/do_khung_nap.cjs", "tests/e2e_khung_nap_wk.sh", "docs/prds/prd-jig-tang-toc-2026-12-10/prd.md"]
+receipt_cmd = "node --test tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs && node tests/do_khung_nap.cjs"
+falsifier = "đổi Project hay Workspace mà > 3 khung nạp lại; khung ẩn không việc dở còn tài liệu của Project cũ (gửi được request mang X-Jig-Project cũ); mở Secrets hay API sau đó thấy Project cũ; SSH nạp lại hay mất tab sau hai lần đổi; khung có việc dở không được giữ"
+after = ["AC-509"]
+
+[[unit]]
+id = "AC-511"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ánh xạ app → (repo, env) sống 10 phút; thao tác một app không gọi app-ds"
+scope = ["man/argo/cau/argo.py", "man/argo/tests/argo_cau_midnight.py", "tests/argo_sync.py", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-511 man/argo/tests/argo_cau_midnight.py tests/argo_sync.py"
+falsifier = "sau khi bảng đã đọc và qua 20 s, Why?, Links, Sync mở, Hard refresh hay Restart mở có GET danh sách app > 0; lô 3 app mà app thứ 2 gọi app-ds; đổi Project mà ánh xạ cũ vẫn dùng; mục quá 10 phút vẫn dùng"
+
+[[unit]]
+id = "AC-512"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Mở log không kéo Why? đầy đủ: lệnh con log-dich, đệm argo-logdich 60 s"
+scope = ["argo_token.py", "man/argo/cau/argo_log.py", "man/argo/cau/argo_xoa.py", "man/argo/cau/__init__.py", "man/argo/trang/argo.js", "tests/argo_log.py", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "man/argo/tests/trang_thai.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-512 tests/argo_log.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "> 2 request Argo trước log; đệm nóng mà > 0 request; > 2 tiến trình con mỗi lần mở log; pod hay container lạ vẫn có /logs?; trang mở log mà gọi /argo/vi-sao"
+after = ["AC-511"]
+
+[[unit]]
+id = "AC-515"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Show full: tìm có debounce, cuộn ảo, chữ không đổi (Q1-10 a)"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_log_tim.cjs", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-515 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "một phím hoặc lần mở Show full dựng > 2 000 dòng DOM; số khớp khác bản cũ; không cuộn hay ↑/↓ tới được dòng đầu; Copy thiếu dòng"
+after = ["AC-512"]
+
+[[unit]]
+id = "AC-505"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Open qua lô GraphQL, discussions song song với GraphQL"
+scope = ["nguon/gitlab/**", "man/git/tests/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-505 man/git/tests/gl_lenh.py"
+falsifier = "mr-ds opened n=60 (GL_TRE 0,15) > 65 lời gọi hoặc > 1,8 s; bảng khác bản GL_GQL=0 trên cùng dữ liệu giả; MR danh sách báo checking mà gop không lấy từ chi tiết REST; gl_lenh.py đỏ"
+after = ["AC-519"]
+
+
+[[unit]]
+id = "AC-508"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "/tags đệm 60 s theo (Project, repo) ở cầu"
+scope = ["man/git/cau/**", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-508 man/git/tests/tag.py"
+falsifier = "hai GET /tags?repo=svc trong 60 s chạy > 1 tiến trình con tags; tags rc≠0 mà trả không có loi hoặc lần sau trả từ đệm; /tag/chay ok mà /tags cùng repo trả bản cũ; hai Project trùng tên repo dùng chung đệm"
+after = ["AC-505"]
