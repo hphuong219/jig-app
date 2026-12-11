@@ -6,6 +6,11 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+
+## [2.1.2] - 2026-12-07
+### Đổi
+- Khoá ký cập nhật (Sparkle) đã đổi. Máy đang chạy Jig 2.1.1 trở về trước KHÔNG cài được `Jig-2.1.2.jigupdate` (Sparkle từ chối chữ ký): cài `Jig-2.1.2.dmg` bằng tay một lần. Từ 2.1.3, `.jigupdate` cài lại bình thường theo khoá mới.
+
 ### Sửa
 - Jenkins: tab Status chỉ đọc env đang xem. Jenkins PROD từ chối token (ngoài đợt golive) thì chỉ tab PROD báo lỗi, SIT, PT, UAT, PREPROD vẫn hiện bảng.
 - Jenkins, Waiting on me: Jenkins từ chối token (401, 403) thì Jig tạm ngừng hỏi cụm đó 15 phút, giữ nguyên câu lỗi; Refresh kiểm tra lại ngay. Approve, Reject, Trigger không bị chặn.
