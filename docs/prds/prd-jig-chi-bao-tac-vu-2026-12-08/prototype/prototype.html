@@ -402,18 +402,17 @@ html.rail-icon .rail-item>.tv-vong{top:0;left:0}
 /* Quá han + 15 s: warn, Cancel vẫn còn */
 .tv-dai.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:var(--warn-soft);color:var(--warn-ink)}
 .tv-dai.warn>.tv-vong{border-color:color-mix(in srgb,var(--warn) 30%,transparent);border-top-color:var(--warn)}
-/* Màn tràn không topbar (SSH, Q-V1 phương án b): dải nổi ở góc dưới trái của màn; toast giữ góc dưới phải */
-.tv-dai.tv-noi{position:absolute;left:var(--s-7);bottom:var(--s-7);z-index:20;height:32px;max-width:min(520px,calc(100% - 2 * var(--s-7)));padding-right:var(--s-2);background:var(--glass);border-color:var(--line-strong);backdrop-filter:blur(12px);box-shadow:var(--shadow-2)}
-.tv-dai.tv-noi>.btn{height:24px}
+/* Rail warn: tác vụ của màn quá han + 15 s (kể cả màn không có dải: SSH, hay màn khác đang xem). Cùng ngưỡng với .tv-dai.warn */
+.rail-item.chay.tre>.tv-vong{border-color:color-mix(in srgb,var(--warn) 30%,transparent);border-top-color:var(--warn)}
 /* Reduced-motion và Calm (FR-264): chấm tĩnh thay vòng quay. animation:none, không chỉ 1 ms như luật chung ở đầu ui.css; số giây vẫn đếm (JS). */
 @media (prefers-reduced-motion:reduce){
   .rail-item>.tv-vong,.tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
   .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon .rail-item>.tv-vong{top:2px;left:2px}
-  .tv-dai.warn>.tv-vong{background:var(--warn)}
+  .tv-dai.warn>.tv-vong,.rail-item.chay.tre>.tv-vong{background:var(--warn)}
 }
 .st-calm .rail-item>.tv-vong,.st-calm .tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
 .st-calm .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon.st-calm .rail-item>.tv-vong{top:2px;left:2px}
-.st-calm .tv-dai.warn>.tv-vong{background:var(--warn)}
+.st-calm .tv-dai.warn>.tv-vong,.st-calm .rail-item.chay.tre>.tv-vong{background:var(--warn)}
 .st-calm .tv-dai{animation:none}
 /* hết M-K13 */
 }
@@ -533,11 +532,14 @@ function veChiBao(p) {
   const chay = p.tasks.filter((t) => now() - t.t0 >= 1000);
   p.el.querySelectorAll('.rail-item[data-man]').forEach((a) => {
     const ds = chay.filter((t) => t.man === a.dataset.man).sort((x, y) => x.t0 - y.t0), co = ds.length > 0;
-    a.classList.toggle('chay', co);
+    const tre = ds.find((t) => tuoi(t) > t.han + 15);
+    a.classList.toggle('chay', co); a.classList.toggle('tre', !!tre);
     let v = a.querySelector(':scope>.tv-vong');
     if (co && !v) { v = document.createElement('span'); v.className = 'tv-vong'; v.setAttribute('aria-hidden', 'true'); a.prepend(v); }
     if (!co && v) v.remove();
-    if (co) { const t = ds[0]; a.dataset.tip = `${TEN[a.dataset.man]} — ${t.nhan} · ${tuoi(t)} s${ds.length > 1 ? ' +' + (ds.length - 1) : ''}`; a.setAttribute('aria-label', `${TEN[a.dataset.man]}, running: ${t.nhan}`); }
+    if (co) { const t = tre || ds[0], hau = ds.length > 1 ? ' +' + (ds.length - 1) : '';
+      a.dataset.tip = tre ? `${TEN[a.dataset.man]} — ${t.nhan} · No answer after ${tuoi(t)} s${hau}` : `${TEN[a.dataset.man]} — ${t.nhan} · ${tuoi(t)} s${hau}`;
+      a.setAttribute('aria-label', tre ? `${TEN[a.dataset.man]}, no answer yet: ${t.nhan}` : `${TEN[a.dataset.man]}, running: ${t.nhan}`); }
     else { a.dataset.tip = a.dataset.tipGoc; a.removeAttribute('aria-label'); }
   });
   // Dải: chỉ tác vụ của màn đang xem, từ 8 s
@@ -545,10 +547,10 @@ function veChiBao(p) {
   let d = p.el.querySelector('.tv-dai');
   if (!cua || !p.dai) { if (d) d.remove(); return; }
   if (!d) {
-    d = document.createElement('div'); d.className = 'tv-dai' + (p.dai === 'noi' ? ' tv-noi' : ''); d.setAttribute('role', 'status');
+    d = document.createElement('div'); d.className = 'tv-dai'; d.setAttribute('role', 'status');
     d.innerHTML = `<span class="tv-vong" aria-hidden="true"></span><span class="tv-chu"></span>` + (cua.huyDuoc === false ? '' : `<button type="button" class="btn ghost sm">Cancel</button>`);
     const b = d.querySelector('button'); if (b) b.onclick = () => huy(p, cua, b);
-    if (p.dai === 'noi') p.el.querySelector('.view').append(d); else p.el.querySelector('.tb-phai').prepend(d);
+    p.el.querySelector('.tb-phai').prepend(d);
   }
   const s = tuoi(cua), warn = s > cua.han + 15;
   d.classList.toggle('warn', warn);
@@ -586,6 +588,9 @@ const FRAMES = [
   { ten: '4 · Warn', ghi: 'Đang xem <b>Argo CD</b>, <code>han</code> = 90 s, đã 106 s (quá han + 15): dải chuyển <b>warn</b> «Syncing 4 apps · No answer after N s — Jig is still waiting». Không tự huỷ; <b>Cancel vẫn còn</b>.',
     panes: [{ cur: 'argo', so: { cho: '3' }, dai: 'top', view: () => viewArgo('sync'),
       tasks: [{ man: 'argo', nhan: 'Syncing 4 apps', nguon: 'Argo CD', giay: 106, han: 90 }] }] },
+  { ten: '4c · Rail warn', ghi: 'Đang xem <b>Argo CD</b>: không có dải. <b>Jenkins</b> có <code>han</code> 120 s, đã 140 s (quá han + 15): vòng rail chuyển <b>warn</b> (<code>.chay.tre</code>), tip cố định «Jenkins — Triggering 4 builds · No answer after N s». <b>SSH</b> có tác vụ không huỷ được (<code>huyDuoc:false</code>, han 300 s, đã 330 s) cũng <code>.tre</code>: warn hiện ở màn không có dải. Bật <b>Calm</b> (hay mở <code>#k=5&amp;calm</code>) thì thành chấm vàng tĩnh.',
+    panes: [{ cur: 'argo', so: { cho: '3', ssh: '2' }, dai: 'top', tip: 'jenkins', view: () => viewArgo(),
+      tasks: [{ man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 140, han: 120 }, { man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 330, han: 300, huyDuoc: false }] }] },
   { ten: '5 · Cancel a batch', ghi: 'Lô 5 MR, đã duyệt 2 (dải có «2 of 5»). Bấm <b>Cancel</b>: nút thành «Cancelling…» ~600 ms, dải và vòng rail mất, toast <b>info</b> (không phải lỗi đỏ) «Cancelled. 2 of 5 MRs were already approved.». MR 3–5 không đổi. Bấm «Replay frame» để xem lại.',
     panes: [{ cur: 'git', so: { cho: '5' }, dai: 'top', view: () => viewGit(['ok', 'ok', 'run', 'hang', 'hang'], nutSpin('Approving…')),
       tasks: [{ man: 'git', nhan: 'Approving 5 MRs', nguon: 'GitLab', giay: 19, han: 150, lo: { n: 2, tong: 5 },
@@ -599,12 +604,10 @@ const FRAMES = [
   { ten: '8 · Reduced motion / Calm', calm: true, ghi: 'Bật <code>.st-calm</code> (cùng luật với <code>@media (prefers-reduced-motion:reduce)</code> có trong tệp; bật Reduce motion ở macOS cũng thấy). Vòng ở rail và dải thành <b>chấm tĩnh</b> (<code>animation:none</code>), <b>số giây vẫn đếm</b>. Spinner trên nút của màn (<code>.spin</code>) ngoài phạm vi M-K13.',
     panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
       tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 12, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }] }] },
-  { ten: '9 · SSH: Q-V1 (a) | (b)', ghi: 'Màn SSH ẩn topbar (full-view), nên dải topbar không bao giờ hiện ở đây. <b>(a)</b> SSH chỉ báo trên rail (tip có nhãn và giây), không có Cancel ở khung. <b>(b)</b> dải nổi ở góc dưới trái màn SSH, có Cancel; toast vẫn ở góc dưới phải. Authority chọn một.',
+  { ten: '9 · SSH: rail only (Q-V1 a)', ghi: 'Màn SSH ẩn topbar (full-view), nên dải topbar không bao giờ hiện ở đây. Q-V1 chốt <b>(a)</b>: SSH chỉ báo trên rail (tip có nhãn và giây), không có Cancel từ shell.',
     panes: [
-      { nhan: '(a) Rail only', phu: ' · no Cancel from the shell', cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: null, tip: 'ssh', view: viewSsh,
-        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300 }] },
-      { nhan: '(b) Floating strip with Cancel', phu: ' · bottom-left of the SSH screen', cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: 'noi', view: viewSsh,
-        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300, khiHuy: () => toast('Cancelled.', 'info') }] }] },
+      { cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: null, tip: 'ssh', view: viewSsh,
+        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300 }] }] },
 ];
 
 let hien = 0;

@@ -3170,3 +3170,26 @@ title = "Màn /ssh Midnight mở .md/.markdown ở Preview qua mọi lối của
 scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.test.cjs"
 falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"
+
+[[unit]]
+id = "AC-474"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Sổ tác vụ theo X-Jig-Task ở cau/runner.py; POST /tac-vu/huy giết cả nhóm tiến trình, trả {huy:true}; child_run, submit/pmap, task(\"\"), kill_group an toàn"
+scope = ["cau/runner.py", "cau/routes.py", "cau/core.py", "cau/main.py", "tests/tac_vu.py", "tests/LOI", "tests/pham_vi.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-474 tests/tac_vu.py"
+falsifier = "sh -c 'sleep 60 & sleep 60 & wait' trong tác vụ, huỷ sau 0,3 s: sau 2 s nhóm còn tiến trình, lời gọi chưa trả, hay classify không ra kieu huy; /tac-vu/huy trả khoá loi hay > 200 ms; huỷ trước mà runner.run vẫn mở con hay route vẫn chạy; tác vụ khác, luồng task(\"\"), _refresh bị giết; kill_group trên Popen không nhóm riêng không giết con hay giết cầu"
+after = []
+
+[[unit]]
+id = "AC-485"
+type = "AC"
+fr = ["FR-262"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Prototype M-K13: rail hai màn chạy, dải, warn, rail warn (Q1-a), Cancel, reduced-motion; SSH chỉ rail (Q-V1 a)"
+scope = ["docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.src.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/dung_prototype.py", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/anh/*", "tests/proto_chi_bao.py"]
+receipt_cmd = "python3 tests/proto_chi_bao.py"
+falsifier = "prototype không có khung rail warn (.chay.tre) hay còn dải nổi SSH (.tv-noi); Authority chưa duyệt khung rail warn"

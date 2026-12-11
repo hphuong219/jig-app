@@ -121,3 +121,5 @@ Chỉ sửa chữ mô tả và thêm dòng; không mở luồng, bộ nhớ hay 
 - **Q2-a:** duyệt Plan (21 đơn vị, đường găng ở §2) và Stack (không đổi).
 - **Q2-b:** duyệt phần sửa `chu.toml` ở §7.
 - **Q2-c:** đóng hộp thoại (modal hay drawer) khi tác vụ trong hộp còn chạy thì huỷ tác vụ đó. Nếu không đồng ý: đóng hộp chỉ ẩn hộp, tác vụ vẫn chạy và vẫn hiện trên rail.
+
+- 2026-12-11: Authority duyệt prototype AC-485 (khung 4c rail warn, khung 9 chỉ Rail only): «duyệt prototype».
