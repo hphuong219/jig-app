@@ -282,8 +282,10 @@ window.phienProd = async (lam) => { const w = document.querySelector('section.ma
   try { if (w && w.ppDangNhap) return lam === 'dang-xuat' ? w.ppDangXuat() : w.ppDangNhap(null); } catch {}
   try { const k = await (await fetch('/phien-prod/' + (lam === 'dang-xuat' ? 'dang-xuat' : 'dang-nhap'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); window.baoNho(k.loi || (lam === 'dang-xuat' ? 'Signed out of PROD.' : 'Signing in to PROD… Approve it in your browser.')); } catch { window.baoNho('Jig cannot be reached.'); } };
 document.querySelectorAll('aside a.muc').forEach(a => a.addEventListener('click', () => chuyen(a.dataset.man)));
-// FR-126: Git và Argo chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi GitLab, Argo. Waiting và Jenkins nạp ngay: số trên rail, Dock và báo build xong cần chúng.
-const LUOI = ['/git', '/argo'];
+// FR-126, FR-274 (AC-509): Git, Argo, Secrets, API, Setup chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi cầu, GitLab, Argo, AWS.
+// Waiting, Jenkins, SSH nạp ngay (Q1-7): số trên rail, Dock và báo build xong cần Waiting, Jenkins; SSH giữ phiên terminal.
+// Gọi vào trang lười phải qua window.jigSetup (chờ load), không gọi thẳng contentWindow: khung chưa nạp là about:blank.
+const LUOI = ['/git', '/argo', '/secret', '/api', '/cai-dat'];
 let wsSan = false;  // cửa sổ phụ: khung chỉ nạp khi đã biết chắc workspace và Project
 window.napKhung = (man) => { if (PHU && !wsSan) return; const f = document.querySelector('#man-' + man + ' iframe[data-src]'); if (f) { f.src = f.dataset.src; f.removeAttribute('data-src'); } };
 const khungTrang = (man) => { try { return document.querySelector('#man-' + man + ' iframe').contentWindow; } catch { return null; } };
@@ -459,7 +461,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   // ── Khung: mỗi trang nhớ nó đã nạp cho Project, workspace nào (KH). Đổi thì chỉ trang nào lệch mới nạp lại (FR-133) ──
   const TRANG = { ct: '/cho', jk: '/jenkins', gt: '/git', ar: '/argo', sm: '/secret', ap: '/api', cd: '/cai-dat' }, KH = new Map();
   const khungDs = () => Object.keys(TRANG).map((k) => [k, document.querySelector('#' + k + '-khung iframe')]).filter((x) => x[1]);
-  const doCua = (f) => { try { return (f.contentWindow.jigDangDo && f.contentWindow.jigDangDo()) || ''; } catch { return ''; } };
+  const doCua = (f) => { if (f.hasAttribute('data-src')) return ''; try { return (f.contentWindow.jigDangDo && f.contentWindow.jigDangDo()) || ''; } catch { return ''; } };  // AC-509: khung chưa nạp (about:blank) không có việc dở
   const viecDo = () => khungDs().map(([, f]) => doCua(f)).filter(Boolean);
   const chuaNap = (f) => f.hasAttribute('data-src');
   const nap = (k, f, buoc) => {
@@ -1036,7 +1038,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     const f = document.querySelector('section.man.dang iframe'); if (!f) return;
     try { const w = f.contentWindow; if (w.jigLamMoi) return w.jigLamMoi(); const d = w.jigDangDo && w.jigDangDo(); if (d && !confirm('Refresh discards ' + d + '. Refresh anyway?')) return; w.location.reload(); } catch {}
   };
-  const moSetup = () => { denCongCu('cai-dat'); try { document.querySelector('#cd-khung iframe').contentWindow.moDau?.(); } catch {} };
+  const moSetup = () => { denCongCu('cai-dat'); window.jigSetup((w) => w.moDau && (w.moDau(), true)); };  // AC-509: Setup chưa nạp thì chờ load
   // Switch project to … và Environment: … (prototype P:807-808): Project đọc lúc mở Bảng lệnh; env chỉ khi màn đang xem có thanh env
   let DA = null;
   const docDa = () => window.jigDocTT().then((k) => { DA = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
@@ -1340,7 +1342,7 @@ function hdLoc(dong, q, ngay) {
     try { KN = await (await fetch('/ket-noi?kiem=1' + (moi ? '&moi=1' : ''), { cache: 'no-store' })).json(); } catch { KN = { tieu_de: { tt: 'loi', chu: 'Jig cannot be reached' }, ds: [] }; }
     dang = false; phat();
   };
-  const sua = (r) => { dong(false); chuyen('cai-dat'); const f = document.querySelector('#cd-khung iframe'); try { f.contentWindow.moO?.(r.sua); } catch {} };
+  const sua = (r) => { dong(false); chuyen('cai-dat'); window.jigSetup((w) => w.moO && (w.moO(r.sua), true)); };  // AC-509: Setup chưa nạp thì chờ load
   function veHop() {
     ds.replaceChildren();
     for (const r of (KN && KN.ds) || []) {

@@ -6,7 +6,9 @@ const path = require('node:path');
 const { taoDom, suKien } = require('./dom_gia.cjs');
 const doc = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const shell = doc('shell.html');
-const MA = shell.slice(shell.indexOf('// ── FR-104'), shell.lastIndexOf('</script>'));
+// AC-509: Fix in Setup đi qua window.jigSetup (khai ở khối workspace, ngoài đoạn FR-104): chạy kèm đúng dòng thật của nó
+const JIG_SETUP = shell.match(/^  window\.jigSetup = .*$/m)[0];
+const MA = JIG_SETUP + '\n' + shell.slice(shell.indexOf('// ── FR-104'), shell.lastIndexOf('</script>'));
 const THAN = shell.slice(shell.indexOf('<div class="kn-hop"'), shell.indexOf('<aside class="hd"'));
 const ngat = () => new Promise((r) => setImmediate(r));
 const KN = { tieu_de: { tt: 'loi', chu: 'GitLab not working' }, ds: [
@@ -15,13 +17,16 @@ const KN = { tieu_de: { tt: 'loi', chu: 'GitLab not working' }, ds: [
   { ma: 'aws', ten: 'AWS', tt: 'vua', chu: 'SSO expires in 23 h', sua: 'c-aws' },
   { ma: 'argo', ten: 'Argo', tt: 'chua', chu: 'Not signed in', sua: 'c-argo' }] };
 
-function mo({ an = false } = {}) {
+function mo({ an = false, chuaNap = false } = {}) {
   const d = taoDom({ tuTao: false });
   d.body.innerHTML = THAN;
   d.visibilityState = an ? 'hidden' : 'visible';
-  const S = { goi: [], den: [], moO: [] };
+  const S = { goi: [], den: [], moO: [], nghe: [] };
   const trang = taoDom({ tuTao: false }); trang.defaultView = { frameElement: null };
-  const cd = { contentWindow: { moO: (id) => S.moO.push(id) } };
+  // chuaNap: khung Setup còn about:blank (AC-509), chưa có moO; tai() là lúc trang Setup nạp xong
+  const cw = chuaNap ? {} : { moO: (id) => S.moO.push(id) };
+  const cd = { contentWindow: cw, addEventListener: (t, f, o) => S.nghe.push({ t, f, o }) };
+  S.tai = () => { cw.moO = (id) => S.moO.push(id); const l = S.nghe.filter((x) => x.t === 'load'); S.nghe = S.nghe.filter((x) => x.t !== 'load' || !(x.o && x.o.once)); l.forEach((x) => x.f()); };
   const q = d.querySelector.bind(d); d.querySelector = (s) => (s === '#cd-khung iframe' ? cd : q(s));
   const fetch = async (u) => { S.goi.push(u); return { json: async () => KN }; };
   global.window = {};
@@ -56,6 +61,15 @@ test('FR-104 bấm nút: danh sách từng dịch vụ; vàng có Renew, đỏ c
   r[1].querySelector('button').click();
   assert.deepEqual(t.S.den, ['cai-dat']); assert.deepEqual(t.S.moO, ['c-gitlab']);
   assert.equal(t.$('#kn-hop').hidden, true); assert.equal(b.getAttribute('aria-expanded'), 'false');
+});
+
+test('AC-509 Fix in Setup khi Setup chưa nạp: moO(<mục>) gọi sau load, đúng một lần', async () => {
+  const t = mo({ chuaNap: true }); const b = t.w.ketNoiNut(t.trang); t.trang.body.append(b); await ngat(); await ngat();
+  b.click(); t.$('#kn-ds').querySelectorAll('.kn-dong')[1].querySelector('button').click();
+  assert.deepEqual(t.S.den, ['cai-dat']); assert.deepEqual(t.S.moO, [], 'trang Setup chưa có: chưa gọi được');
+  assert.equal(t.$('#kn-hop').hidden, true);
+  t.S.tai(); assert.deepEqual(t.S.moO, ['c-gitlab'], 'nạp xong thì tới đúng mục');
+  t.S.tai(); assert.deepEqual(t.S.moO, ['c-gitlab'], 'lần nạp sau không gọi lại');
 });
 
 test('FR-104 Esc đóng hộp, trả focus về nút; Check now đòi kiểm lại ngay', async () => {
