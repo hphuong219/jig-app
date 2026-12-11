@@ -69,3 +69,4 @@
 - /home/aeh-cfm/projects/phuonglh/jig-app-chi-bao/docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/plan/jig-svc-vo.md
 - /home/aeh-cfm/projects/phuonglh/jig-app-chi-bao/docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/plan.md
 - /home/aeh-cfm/projects/phuonglh/jig-app-chi-bao/docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/stack.md
+- man/git/tests/mr_dong.py

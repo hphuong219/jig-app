@@ -1,6 +1,7 @@
 """FR-104: một trạng thái kết nối dùng chung cho chỉ báo Connections, Setup và màn lỗi.
 Setup kiểm GitLab, Jenkins thì ghi kết quả vào đây (note); chỉ báo đọc lại, chỉ tự kiểm khi kết quả cũ hơn 5 phút và trang đang hiện.
-Chỉ có cờ, câu và giờ: không token, không value. Hạn SSO của AWS đọc trường expiresAt trong cache SSO, token không ra khỏi hàm."""
+Chỉ có cờ, câu và giờ: không token, không value. Hạn SSO của AWS đọc trường expiresAt trong cache SSO, token không ra khỏi hàm.
+AC-356 (FR-228): expiresAt quá hạn thì hỏi cùng phép kiểm sts của Secrets (nguon.aws.sso.session_ok, nhớ 60 giây); không tự chạy aws."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import argo_token
 import cai_dat
 
 from cau import owner, runner
+from nguon.aws import sso
 
 CHECK_EVERY = 300  # FR-104: mỗi dịch vụ tối đa một lần mỗi 5 phút
 WARN_SSO = 24 * 3600  # token hay phiên SSO còn ≤ 24 giờ thì vàng
@@ -54,6 +56,7 @@ def left_text(seconds: float) -> str:
 
 
 def aws_row(s: dict) -> dict:
+    """Dòng AWS của Connections; Setup (midnight.py) và AC-370 gọi lại. s: cai_dat.status() (aws_cli, boto3, aws_phien)."""
     if not (s["aws_cli"] and s["boto3"]):
         return {"tt": "loi", "chu": "AWS tools are not installed"}
     if not s["aws_phien"]:
@@ -63,7 +66,13 @@ def aws_row(s: dict) -> dict:
         return {"tt": "loi", "chu": "Not signed in"}
     left = end - time.time()
     if left <= 0:
-        return {"tt": "loi", "chu": "SSO sign-in expired"}
+        # AC-356: access token (~1 giờ) quá hạn chưa phải hết phiên SSO; sts rc=0 (botocore đã làm mới) là còn đăng nhập
+        ok, mins = sso.session_ok(s["aws_phien"])
+        if not ok:
+            return {"tt": "loi", "chu": "SSO sign-in expired"}
+        if mins is None:  # không biết hạn phiên SSO: không hiện số (như Secrets, AC-355)
+            return {"tt": "ok", "chu": "Working · SSO signed in"}
+        left, end = mins * 60, time.time() + mins * 60
     if left <= WARN_SSO:
         return {"tt": "vua", "chu": "SSO expires in " + left_text(left)}
     return {"tt": "ok", "chu": "Working · SSO until " + time.strftime("%a %H:%M", time.localtime(end))}

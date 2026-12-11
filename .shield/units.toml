@@ -3159,3 +3159,51 @@ scope = ["man/setup/cau/midnight.py", "man/setup/cau/__init__.py", "man/setup/te
 receipt_cmd = "python3 tools/bien_lai.py AC-393 man/setup/tests/setup_cau.py"
 falsifier = "Máy mới (không setup.json, không tệp phiên): /setup/nghi khác {ve_thap: true, nghi_phut: 15} thì sai. Tệp phiên cũ ve_thap=false mà setup.json chưa có khoá: ve_thap khác false thì sai. Save idle=false, idleMin=5 rồi apply(): /setup/nghi khác {false, 5} hoặc setup.json thiếu ve_thap:false thì sai. Sau Save mà prod_session.idle_return() hay IDLE_MIN lệch thì sai (ghi kép tới AC-367). rg 'phien-prod' trong man/setup/cau/midnight.py ra kết quả ngoài hằng LEGACY_IDLE thì sai"
 after = ["AC-364"]
+
+[[unit]]
+id = "AC-371"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Activity: ngừng ghi prod-sign-in/out (dòng cũ vẫn đọc), log_action(nguon=) tự điền danh_tinh từ cache C-PROD-1, write_res trả tu_choi cho 401/403, lọc thêm chuỗi dạng token hex"
+scope = ["cau/activity.py", "shell.html", "tests/nhat_ky_prod.py", "tests/hoat_dong.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-371 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs"
+falsifier = "ghi dòng PROD nguon=jenkins mà thiếu danh_tinh; token Jenkins 34 hex trong thông điệp lọt vào Activity; 403 ra loi thay vì tu_choi"
+after = ["AC-364"]
+
+[[unit]]
+id = "AC-356"
+type = "AC"
+fr = ["FR-228"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Chỉ báo Connections AWS dùng cùng phép kiểm sts với AC-355 (gọi chung hàm, không chép lại)"
+scope = ["cau/connections.py", "tests/ket_noi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-356 tests/ket_noi.py"
+falsifier = "cache quá hạn, sts rc=0 mà dòng AWS đỏ hoặc ghi expired; connections tự chạy aws sts thay vì gọi hàm của AC-355"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-357"
+type = "AC"
+fr = ["FR-229"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Sign in AWS bằng PKCE khi CLI >= 2.22, device code khi CLI < 2.22 (sso._cli_version, start/_run/view trả pkce; sm.js không vẽ mã khi pkce)"
+scope = ["nguon/aws/sso.py", "man/secret/trang/sm.js", "man/secret/tests/sm_midnight.py", "man/secret/tests/sm_do.test.cjs", "docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-357 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả --version 2.43.3: argv có --use-device-code hoặc trang còn thẻ mã thì sai; aws giả 2.15: argv thiếu --use-device-code thì sai; ca Cancel/300 s của AC-294 (sm_midnight.py) đỏ thì sai"
+after = ["AC-355"]
+
+[[unit]]
+id = "AC-397"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Theo AC-371: test close-mr bị 403 (AC-282) đòi ket_qua tu_choi thay vì loi; mã Git không đổi"
+scope = ["man/git/tests/mr_dong.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-397 man/git/tests/mr_dong.py"
+falsifier = "close-mr bị 403 mà Activity ghi ket_qua khác tu_choi thì test phải đỏ; mr_dong.py còn đòi loi thì sai"
+after = ["AC-371"]

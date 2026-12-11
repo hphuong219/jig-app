@@ -22,9 +22,9 @@ setup = K  # FR-215: kiểm dịch vụ (setup_check) ở lõi, cùng module v�
 hong = 0
 
 
-def kiem(ten, dung, chi=""):
+def kiem(ten, dung, chi="", ma="FR-104"):
     global hong
-    print(("ok   " if dung else "HONG ") + "FR-104 " + ten + ("" if dung else f"  {chi}"))
+    print(("ok   " if dung else "HONG ") + ma + " " + ten + ("" if dung else f"  {chi}"))
     hong += 0 if dung else 1
 
 
@@ -36,11 +36,11 @@ cai_dat.status = lambda: {**co}
 K.argo_token.status = lambda: {"co": False, "con_phut": 0}
 
 
-def sso(con_giay):
+def sso(con_giay, them=None):
     d = T / "aws/sso/cache"
     d.mkdir(parents=True, exist_ok=True)
     at = datetime.datetime.fromtimestamp(time.time() + con_giay, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    (d / (hashlib.sha1(b"aeh").hexdigest() + ".json")).write_text(json.dumps({"accessToken": "KHONG-DUOC-LO", "expiresAt": at}))
+    (d / (hashlib.sha1(b"aeh").hexdigest() + ".json")).write_text(json.dumps({"accessToken": "KHONG-DUOC-LO", "expiresAt": at, **(them or {})}))
 
 
 sso(3 * 86400)
@@ -114,5 +114,56 @@ try:
 except RuntimeError:
     pass
 kiem("AC-460 lượt ném lỗi vẫn nhả khoá", not K.busy, K.busy)
+
+# ── AC-356 (FR-228): cache SSO quá hạn thì Connections hỏi cùng phép kiểm sts của AC-355 (nguon.aws.sso), không tự chạy aws ──
+import types  # noqa: E402
+
+from nguon.aws import sso as S  # noqa: E402
+
+(T / "aws").mkdir(exist_ok=True)
+(T / "aws/config").write_text("[sso-session aeh]\nsso_start_url = https://x.awsapps.com/start\nsso_region = ap-southeast-1\n\n"
+                              "[profile aeh-dev]\nsso_session = aeh\nsso_account_id = 111111111111\nsso_role_name = Dev\nregion = ap-southeast-1\n")
+sts_goi = []
+sts_rc = {"rc": 0}
+
+
+def sts_gia(lenh, **k):
+    sts_goi.append(lenh[1:])
+    if sts_rc["rc"] == 0:
+        sso(3600, {"refreshToken": "KHONG-DUOC-LO-2"})  # botocore làm mới access token và ghi lại cache +60 phút
+        return types.SimpleNamespace(returncode=0, stdout='{"Arn": "arn:aws:sts::111111111111:assumed-role/Dev/x", "Account": "111111111111"}')
+    return types.SimpleNamespace(returncode=sts_rc["rc"], stdout="")
+
+
+S.subprocess = types.SimpleNamespace(run=sts_gia, DEVNULL=-3, PIPE=-1, TimeoutExpired=TimeoutError)  # chỉ sso.py thấy aws giả, subprocess thật không đổi
+cai_dat.aws_cli = lambda: str(T / "aws-gia")
+
+
+def aws():
+    return {x["ma"]: x for x in K.view(False)["ds"]}["aws"]
+
+
+os.environ["CAU_AWS_SSO_CACHE"] = str(T / "aws/sso/cache")  # sso.py đọc ~/.aws/sso/cache như AWS CLI; connections đọc cạnh AWS_CONFIG_FILE: trỏ cùng chỗ
+S.forget()
+sso(-60)
+r = aws()
+kiem("cache quá hạn, sts rc=0: dòng AWS không đỏ, không «expired»", r["tt"] != "loi" and "xpired" not in r["chu"], r, "AC-356")
+kiem("sts gọi đúng profile của sso-session, một lần", [x[:3] for x in sts_goi] == [["sts", "get-caller-identity", "--profile"]] and sts_goi[0][3] == "aeh-dev", sts_goi, "AC-356")
+kiem("phiên còn dùng được mà không biết hạn phiên: không hiện số phút của access token", r["tt"] == "ok" and r["chu"] == "Working · SSO signed in", r, "AC-356")
+sts_goi.clear()
+sts_rc["rc"] = 255
+S.forget()
+sso(-60)
+r1 = aws()
+r2 = aws()
+kiem("cache quá hạn, sts rc≠0: đỏ, SSO sign-in expired", r1["tt"] == "loi" and r1["chu"] == "SSO sign-in expired", r1, "AC-356")
+kiem("hai view() liền nhau: sts chạy một lần (nhớ 60 giây của AC-355)", len(sts_goi) == 1, sts_goi, "AC-356")
+kiem("Setup đọc cùng dòng (midnight.py so chữ «SSO sign-in expired»)", K.aws_row(cai_dat.status()) == {"tt": "loi", "chu": "SSO sign-in expired"}, K.aws_row(cai_dat.status()), "AC-356")
+sts_goi.clear()
+sso(3 * 86400)
+kiem("cache còn hạn: không gọi sts", aws()["tt"] == "ok" and sts_goi == [], sts_goi, "AC-356")
+nguon = (G / "cau/connections.py").read_text(encoding="utf-8")
+kiem("connections.py không tự chạy aws sts: chỉ gọi sso.session_ok", "subprocess" not in nguon and "get-caller-identity" not in nguon and "sso.session_ok(" in nguon, "", "AC-356")
+kiem("không token nào lọt vào trạng thái", "KHONG-DUOC-LO" not in json.dumps(K.view(False)), "", "AC-356")
 print("XANH" if not hong else f"HONG {hong}")
 sys.exit(1 if hong else 0)
