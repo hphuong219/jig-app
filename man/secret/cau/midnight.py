@@ -22,9 +22,10 @@ from pathlib import Path
 
 import du_an
 
-from cau import activity, config, confirm, export, owner, prod_session, runner, workspaces
+from cau import activity, config, confirm, export, owner, prod_access, prod_session, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
+from nguon.aws import prod as aws_prod  # noqa: F401 — AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký)
 from man.secret.cau import goi_y, sm
 
 LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
@@ -44,6 +45,15 @@ def _has_prod() -> bool:
 
 def _ws() -> str:
     return str(workspaces.active().get("ma") or "")
+
+
+def prod_row(fresh: bool = False) -> dict:
+    """AC-382 (FR-238): C-PROD-1 của AWS PROD cho workspace đang mở, từ cau/prod_access (không chặn: dang_kiem thì trang hỏi lại).
+    fresh: xoá đệm rồi kiểm lại; quen của nguồn (aws_prod.forget_prod) làm lượt kiểm này hỏi sts (mở PROD ở Secrets, Retry)."""
+    ws = _ws()
+    if fresh:
+        prod_access.forget("aws", ws)
+    return prod_access.one(ws, "aws", fresh=fresh)
 
 
 def setup_map() -> dict[str, str]:
@@ -230,7 +240,10 @@ def secrets(pid: str, new: bool = False) -> dict:
         have, age = local.get(e, ({}, 0))
         f = {"phut": age, "keys": have[x["name"]]} if x["name"] in have else None
         own.append({**x, "upd": max(0, int((now - x["changed"]) // 60)) if x.get("changed") else None, "fetched": f, "path": file_path(e)})
-    return {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+    out = {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+    if "prod" in envs:
+        out["prod"] = prod_row()  # AC-382: trang vẽ lý do tắt Fetch PROD mà không gọi riêng
+    return out
 
 
 def reveal(env: str, secret: str) -> dict:
@@ -330,16 +343,17 @@ def push_plan(env: str) -> dict:
     E = env.upper()
     if E.lower() not in config.SM_ENV:
         return {"loi": "Invalid environment."}
+    pr = {"prod": prod_row()} if E == "PROD" else {}  # AC-382: C-PROD-1 của AWS PROD, trang tắt Push kèm lý do
     p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
     if not p or p["status"] != "ok":
-        return {"khoa": {"profile": p["id"] if p else "", "env": E}}
+        return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
     refuse = prod_session.gate(E)  # như /sm/day-lap của 1.22 (PROD_WRITE): kế hoạch Push PROD đọc AWS PROD, cần phiên PROD
     if refuse:
-        return refuse
+        return {**refuse, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
     r = sm.sm_push_plan(E.lower(), p["id"], known=True)
-    return {**r, "profile": p["id"], "env": E}
+    return {**r, "profile": p["id"], "env": E, **pr}
 
 
 def files() -> dict:

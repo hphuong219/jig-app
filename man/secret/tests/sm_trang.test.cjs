@@ -72,10 +72,10 @@ test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở c�
   assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
 });
 
-test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối có nút «Sign in to PROD…» gọi ppDangNhap rồi đọc lại', () => {
+test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ báo lỗi (AC-382: không còn nút đăng nhập phiên PROD trong ngăn kéo)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
   assert.ok(!/holdReveal|pointerdown|MASK|AM_SONG/.test(JS), 'không còn Hold to reveal, hàng đợi đọc field');
-  assert.ok(k.includes('res.can_phien_prod') && k.includes("'Sign in to PROD…'") && k.includes('window.ppDangNhap(b)') && /ve\.innerHTML = ''; read\(\);/.test(k), 'nút Sign in to PROD… trong ngăn kéo, đăng nhập xong đọc lại');
+  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes('ppDangNhap'), 'lời từ chối hiện trong ngăn kéo, không gọi ppDangNhap');
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -238,4 +238,18 @@ test('AC-392 (DOM): chạy các test AC-392 của sm_do.test.cjs (ca của trang
   const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-392', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
   const ok = (r.stdout.match(/^ok \d+ - AC-392/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
   assert.ok(r.status === 0 && ok === 6 && bad === 0, `sm_do AC-392: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
+});
+
+test('AC-382 (FR-238): sm.js không còn chữ «Sign in to PROD», không ppDangNhap; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
+  assert.ok(!JS.includes('Sign in to PROD') && !JS.includes('ppDangNhap') && !JS.includes('can_phien_prod'), 'không còn nút/đường phiên PROD');
+  assert.ok(JS.includes('JIG.prodBtn(') && JS.includes('JIG.prodNote(') && JS.includes('JIG.prodGate('), 'dùng thành phần chung AC-369');
+  assert.ok(JS.includes("'/sm/prod' + (fresh ? '?moi=1' : '')") && JS.includes('retry: () => readProd(true)'), 'đọc /sm/prod, Retry kiểm lại');
+  const fill = JS.slice(JS.indexOf('async function setPush'), JS.indexOf('// ── Compare with code'));
+  assert.ok(fill.includes('!prodOk(E)') && fill.includes('prodNote()'), 'Save and push của Fill theo prodGate ở PROD, có lý do');
+});
+
+test('AC-382 (DOM): chạy các test AC-382 của sm_do.test.cjs (cầu giả /sm/prod)', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-382', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
+  const ok = (r.stdout.match(/^ok \d+ - AC-382/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
+  assert.ok(r.status === 0 && ok === 3 && bad === 0, `sm_do AC-382: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
