@@ -32,3 +32,5 @@ man/ssh/tests/ssh_md_rong.test.cjs
 man/ssh/tests/ssh_xac_nhan.py
 # AC-458: SSE nối lại, không hỏi khi khung ẩn; kéo thanh chia không bão {t:'r'}; cây sắp xếp nhanh, không vẽ lại khi dữ liệu không đổi
 man/ssh/tests/ssh_tang_toc.test.cjs
+# AC-462 (FR-91): .md/.markdown mở ở Preview qua openFile(); có số dòng thì Code; tab giữ chế độ; .html vẫn Code
+man/ssh/tests/ssh_md_preview.test.cjs
