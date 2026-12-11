@@ -768,6 +768,77 @@ test('AC-461: Project đã có PROD: Save không chạm gì không gửi /du-an/
   assert.deepEqual(posts(w, '/du-an/prod'), []);
 });
 
+// ── AC-465: form All projects có ô PROD riêng cho mỗi Project; Save gửi /du-an/prod chỉ cho Project đã chạm ô ──
+const ALLR = { 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } };
+const allJig = async (over = {}, envsOf = {}) => {
+  const base = fx(), du_an_ds = (over.du_an_ds || base.du_an_ds).map((p) => (p.ma in envsOf ? { ...p, envs: envsOf[p.ma] } : p));
+  const m0 = fx({ ...over, du_an_ds, ws: { ...base.ws, dang: { ma: '', ten: 'All projects', mau: 0, du_an: du_an_ds.map((p) => p.ma), cong_cu: [] } }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
+  const j = await mountJig(m0, { hash: '#setup/workspaces', routes: ALLR });
+  click($(j.root, '[data-ws-edit=""]')); await ngat(); const m = modal(j.doc);
+  const box = (ma) => $(m, `[data-proj="${ma}"] [data-proj-prod]`), nap = []; j.w.jigNapLai = (ds) => nap.push(ds);
+  const tick = async (ma, on) => { const b = box(ma); b.checked = on; fire(b, 'change'); await ngat(); };
+  const save = async () => { click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20); };
+  return { ...j, m, box, tick, save, nap };
+};
+const NOP = ['SIT', 'PT', 'UAT', 'PREPROD'];
+
+test('AC-465: All projects: mỗi Project một ô PROD, dấu theo envs của Project; tick ClassForMe rồi Save gửi /du-an/prod {ds:[classforme],bat:true}, có hàng profile PROD, nạp lại các màn', async () => {
+  const t = await allJig({}, { classforme: NOP });
+  assert.equal($$(t.m, '[data-proj-prod]').length, 2, 'mỗi Project ở Projects in Jig một ô PROD');
+  assert.ok(!t.box('eduai').checked && !t.box('classforme').checked, 'chưa Project nào có PROD');
+  assert.ok(!$(t.m, '[data-aws="PROD"]'), 'chưa có PROD: không có hàng profile PROD');
+  await t.tick('classforme', true);
+  const sel = $(t.m, '[data-aws="PROD"]'); assert.ok(sel, 'một Project tick PROD: có hàng chọn profile PROD');
+  await pick(sel, 'aeh-prod-saas');
+  await t.save();
+  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }], 'chỉ Project đã chạm ô');
+  assert.deepEqual(posts(t.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.all.PROD': 'aeh-prod-saas' } }]);
+  assert.ok(t.nap.length, 'PROD của Project đổi: nạp lại các màn để JIG_ENVS có PROD');
+});
+
+test('AC-465: All projects: Save không chạm ô nào không gửi /du-an/prod (Project có và không có PROD)', async () => {
+  const t = await allJig();
+  assert.ok(!t.box('eduai').checked && t.box('classforme').checked, 'dấu tick theo envs: classforme có PROD');
+  assert.ok($(t.m, '[data-aws="PROD"]'), 'có Project có PROD: có hàng profile PROD');
+  await t.save();
+  assert.deepEqual(posts(t.w, '/du-an/prod'), []);
+  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'không chạm gì: không ghi gì');
+});
+
+test('AC-465: All projects: bỏ tick Project cuối có PROD thì gửi bat:false cho đúng Project đó và xoá workspaces.all.PROD; Project khác không bị gỡ', async () => {
+  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } });
+  await t.tick('classforme', false);
+  assert.ok(!$(t.m, '[data-aws="PROD"]'), 'không còn Project có PROD: không còn hàng profile PROD');
+  await t.save();
+  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: false }]);
+  assert.deepEqual(posts(t.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.all.PROD': '' } }]);
+});
+
+test('AC-465: All projects: tick thêm EduAI khi ClassForMe đã có PROD chỉ gửi eduai; bỏ tick EduAI không chạm ClassForMe và giữ all.PROD', async () => {
+  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } });
+  await t.tick('eduai', true); await t.save();
+  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: true }]);
+  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'còn Project có PROD: giữ profile PROD đã lưu');
+  const u = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { eduai: [...NOP, 'PROD'] });
+  await u.tick('eduai', false); await u.save();
+  assert.deepEqual(posts(u.w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: false }], 'không có ô chung: không gỡ PROD của ClassForMe');
+  assert.deepEqual(posts(u.w, '/setup/luu'), []);
+});
+
+test('AC-465: All projects đã lưu all.PROD mà chưa Project nào có PROD: nhiều Project thì Save không chạm gì; đúng một Project thì tự bật như AC-461', async () => {
+  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { classforme: NOP });
+  assert.ok(!t.box('eduai').checked && !t.box('classforme').checked, 'nhiều Project: không đoán Project nào');
+  await t.save();
+  assert.deepEqual(posts(t.w, '/du-an/prod'), [], 'nhiều Project: không tự bật');
+  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'không chạm gì: giữ all.PROD');
+  const one = [fx().du_an_ds[1]];
+  const u = await allJig({ du_an_ds: one, aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { classforme: NOP });
+  assert.ok(u.box('classforme').checked, 'một Project: ô PROD tick theo profile PROD đã lưu');
+  await u.save();
+  assert.deepEqual(posts(u.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }]);
+  assert.ok(u.nap.length);
+});
+
 // ── AC-456: vòng chờ đọc /setup/cho (cầu không đọc Keychain); hết chờ thì /setup/m đúng một lần, trang hiện trạng thái mới ──
 const fastTimers = async (f) => { const st = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => st(fn, Math.min(ms || 0, 1), ...a); try { return await f(); } finally { globalThis.setTimeout = st; } };
 const until = async (ok, n = 400) => { for (let i = 0; i < n && !ok(); i++) { await new Promise((r) => setImmediate(r)); await new Promise((r) => globalThis.setTimeout(r, 1)); } };

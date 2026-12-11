@@ -116,6 +116,7 @@ html:has(.st-wrap) #view{height:100%}
 .st-wsp-t{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .st-wsf-envs{align-items:center}
 .st-wsf-prod{display:inline-flex;align-items:center;gap:var(--s-3);margin-left:var(--s-4);cursor:pointer}
+.st-wsp>.st-wsf-prod{flex:none;margin-left:0} /* AC-465: ô PROD của từng Project ở All projects, không giãn như nhãn chọn */
 .st-scan{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-5);border-radius:var(--r-4);border:1px solid var(--line);background:var(--surface-2);animation:stIn var(--d-2) var(--ease)}
 .st-scan-row{display:grid;grid-template-columns:16px 16px 88px minmax(0,1fr);align-items:center;gap:var(--s-4);min-height:24px;font-size:var(--fs-sm)}
 .st-scan-st{display:grid;place-items:center}

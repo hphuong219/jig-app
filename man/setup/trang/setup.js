@@ -955,10 +955,15 @@ async function wsForm(w, atAws = false) {
   const projects = () => (all ? M.du_an_ds : [target(), ...rest.map(projOf)].filter(Boolean));
   const savedMap = () => ((f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {});
   // AC-334: profile PROD đã lưu cũng tính là có PROD (cùng luật hasProd); env không khai thì không đoán theo tag
-  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')) || !!savedMap().PROD, prodOn = () => (prod === null ? hasP() : prod), swapped = () => !!first && (target() || {}).ma !== first;
+  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')) || !!savedMap().PROD, swapped = () => !!first && (target() || {}).ma !== first;
+  // AC-465: All projects có ô PROD riêng cho mỗi Project (pp: chỉ ô người dùng đã chạm), không có ô chung. Đã lưu all.PROD mà chưa Project nào có PROD:
+  // chỉ đoán khi All projects có đúng một Project (như AC-461); chưa chạm ô nào thì giữ hàng profile PROD đã lưu
+  const pp = {}, ownP = (p) => (p.envs || []).includes('PROD'), lone = () => M.du_an_ds.length === 1 && !!savedMap().PROD && !M.du_an_ds.some(ownP);
+  const tickOf = (p) => (p.ma in pp ? pp[p.ma] : ownP(p) || lone()), flips = () => M.du_an_ds.filter((p) => tickOf(p) !== ownP(p));
+  const prodOn = () => (all ? M.du_an_ds.some(tickOf) || (!Object.keys(pp).length && !!savedMap().PROD) : prod === null ? hasP() : prod);
   const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length && prodOn() ? ['PROD'] : [])];
   const savedAws = (e) => { const x = savedMap(); return e in x ? x[e] : awsGuess(e, projects()); };
-  const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
+  const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span><label class="st-wsf-prod"><input type="checkbox" class="check" data-proj-prod ${tickOf(p) ? 'checked' : ''} aria-label="PROD for ${esc(p.ten)}">${chip('PROD')}</label>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
   const v = await JIG.modal({
     title: all ? 'All projects' : w ? 'Edit workspace' : 'New workspace', width: 760,
     body: `<div class="st-wsf">${all ? '<p class="st-small faint">All projects is built in. You can choose its AWS profiles; a workspace without its own choice uses them.</p><div class="st-field"><label>Projects in Jig</label><div class="st-wsf-proj" data-wsf-proj></div></div>' : `<div class="st-field"><label for="st-wsf-ten">Name</label><input class="input" id="st-wsf-ten" data-nw placeholder="e.g. Payments" maxlength="${M.ws.ten_dai}" value="${esc(f.ten)}" autocomplete="off" spellcheck="false"></div>
@@ -1013,7 +1018,8 @@ async function wsForm(w, atAws = false) {
         if (!projBox) return;
         projBox.innerHTML = M.du_an_ds.map(projRow).join('');
         projBox.querySelectorAll('[data-proj]').forEach((row) => {
-          const p = projOf(row.dataset.proj), rs = row.querySelector('[data-proj-rescan]'), del = row.querySelector('[data-proj-del]');
+          const p = projOf(row.dataset.proj), rs = row.querySelector('[data-proj-rescan]'), del = row.querySelector('[data-proj-del]'), pb = row.querySelector('[data-proj-prod]');
+          pb.onchange = () => { pp[p.ma] = pb.checked; drawEnv(); chk(); };
           if (rs) rs.onclick = async () => { // FR-141: quét lại mã của Project (1.22 Scan code again)
             rs.disabled = true; rs.innerHTML = '<span class="spin"></span>Rescanning…';
             const k = await projPost('/du-an/quet-ma', { ma: p.ma }, M.du_an.ma);
@@ -1054,6 +1060,13 @@ async function wsForm(w, atAws = false) {
           // AC-461: ô PROD lấy dấu cả từ profile PROD đã lưu (AC-334); Project chưa có PROD thì Save bật ở Project dù không chạm ô, kẻo Jenkins, Argo, API, Waiting thiếu PROD
           const want = prod !== null ? prod : wantProd && !hadProd;
           if (prod !== null || want) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: want }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } prodSent = true; }
+        } else {
+          // AC-465: chỉ Project có ô khác PROD đang có (đã chạm ô, hoặc một Project đoán từ all.PROD); bỏ tick không gỡ PROD của Project khác
+          const on = flips().filter(tickOf).map((p) => p.ma), off = flips().filter((p) => !tickOf(p)).map((p) => p.ma);
+          for (const [ds, bat] of [[on, true], [off, false]]) {
+            if (!ds.length) continue;
+            const x = await JIG.post('/du-an/prod', { ds, bat }); if (x.loi) { fail('PROD did not change: ' + x.loi); return; } prodSent = true;
+          }
         }
         const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
         const gia = Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]]));
