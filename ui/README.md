@@ -65,6 +65,24 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.prodCheck({ act, src, quyen, id, attrs, checked, gate })` → SafeHTML | ô `.check` chọn dòng cùng luật `prodBtn` |
 | `JIG.openSetup(dich)` | đường duy nhất mở Setup tại một mục: shell `jigMoSetup(dich)` (chờ khung Setup nạp lười rồi `moO`); `setup:prod:<n>` → `#setup/prod-<n>`; id cũ (`c-gd`, `c-jenkins`) giữ; không có shell thì đặt hash |
 | `[data-pg-tat]`, `[data-pg-fix]`, `[data-pg-retry]` | bộ chặn pha capture gắn muộn một lần mỗi document (lần đầu gọi `prodBtn`/`prodNote`/`prodCheck`): click trúng `[data-pg-tat]` bị chặn kể cả khi ai gỡ `disabled` hay màn vẽ lại; `[data-pg-fix]` gọi `openSetup` |
+| `JIG.addRepo({ repo, ung_vien, ma, app, env, anh })` → Promise | AC-553 (FR-291): hộp thêm một repo vào Project; xem «Thêm repo» dưới đây |
+
+## Thêm repo (`JIG.addRepo`, FR-291, AC-553)
+
+```js
+const r = await JIG.addRepo({ repo: 'order-api', ung_vien: ['order'], ma: 'pay', app: 'pay-order-sit', env: 'SIT', anh: ['reg/aeh/order-api:1.2'] });
+if (r.ok) { await load(true); … } else if (r.huy) … else /* r.loi, r.cau */ …   // không bao giờ reject
+```
+
+- Kết quả: `{ ok: true, ma, repo, gitlab, so }` (`repo` là tên thật GitLab trả, có thể khác hoa thường gợi ý; `so` số repo của Project) | `{ huy: true }` (Cancel, Esc, bấm nền; không ghi gì) | `{ loi, cau }` (cầu từ chối lần Add cuối, câu đã hiện trong hộp; `cau` là nguyên trả lời của cầu).
+- Đầu vào: `repo` gợi ý (sửa được); `ung_vien` ≤ 5 tên khác, hiện thành nút; `ma` Project đích chọn sẵn (thiếu: `jigDuAn()` của shell, rồi `JIG_DU_AN`); `app`, `env`, `anh` chỉ để hiện dòng ngữ cảnh. Không mã xác nhận, không Touch ID (Q1-7).
+- Project đích chỉ trong `JIG.ws().du_an` của cửa sổ (All projects: chỉ `ma`). Đổi Project đích hay sửa tên thì kết quả cũ bỏ, phải Find lại.
+- Find: `POST /du-an/tim { link, luot, ma }` với `X-Jig-Project` = Project đích, bọc `JIG.task('Finding a repo in GitLab')`; tiến độ thật từ `GET /du-an/tim/tien-do?luot=` mỗi 1 s. Cancel, Esc, đổi tên, đổi Project lúc đang Find → `POST /du-an/tim/huy { luot }` rồi abort; `pagehide` gửi bằng `fetch(keepalive)`.
+- `nhieu`: danh sách `ung_vien` (đường GitLab), bấm một thì Find lại bằng `link` của nó. `khong-ten` và lỗi khác: câu của cầu, hộp vẫn mở.
+- Add tắt (lý do ở chân hộp) khi: đang Find, chưa có kết quả, dòng không có job Jenkins, đã trong Project, một dòng đã trong Project mà không có job (gửi sẽ gỡ nó), nhiều dòng mà chưa chọn.
+- Add: `POST /du-an/cap-nhat { repos, ma }`, `X-Jig-Project` = Project đích; `repos` = repo chọn ∪ mọi dòng `trong` của lượt (cầu gỡ repo trong lượt quét mà không được chọn). Đang ghi: Cancel, ô tên, Project khoá; đóng hộp lúc đang ghi thì kết quả là của lần ghi.
+- Xong: toast «<repo> added to <Project>», `top.jigNapLai(ds)` với `ds` = khung đã nạp trong `ct jk gt ar sm ap` trừ khung gọi và khung có `jigDangDo()`; ngoài shell thì bỏ. Activity do cầu ghi (`DU-AN cap-nhat`).
+- Gọi lần hai lúc hộp mở: cùng promise. CSS `.addrepo*` (M-K14). Test: `tests/them_repo.test.cjs`; e2e `tests/e2e_them_repo_wk.sh` (Mac).
 
 ## Tác vụ (`JIG.task`, FR-260, AC-470)
 
