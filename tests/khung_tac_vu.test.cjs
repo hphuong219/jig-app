@@ -162,7 +162,7 @@ test('AC-470 V5: khung SSH có jigDangDo() khác rỗng thì đổi Project khô
   const vao = () => mo({ ds: [W1, W2], dang: W2.ma, du_an: 'pay', phien: { 'jig-ws-dang': JSON.stringify(W2), 'jig-du-an': 'pay' }, app: ['cuaSoWs', 'baoMac'], confirm: () => false });
   const s = await vao(); s.f('ssh').doi = 'Running a command (still running)';
   assert.equal(await s.ctx.jigDoiDa('tool'), true); assert.deepEqual(s.S.hoi, [], 'SSH không nằm trong khungDs(): không hỏi');
-  const a = await vao(); a.f('ap').doi = 'Sending request (still running)';
+  const a = await vao(); a.moKhung('ap'); a.f('ap').doi = 'Sending request (still running)';
   assert.equal(await a.ctx.jigDoiDa('tool'), false);
   assert.deepEqual(a.S.hoi, ['Switching project discards unsaved or running work: Sending request (still running). Switch anyway?']);
   assert.match(fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8'), /confirm\('Switching project discards unsaved or running work: '/);
