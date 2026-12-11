@@ -55,6 +55,8 @@ def _why_pod(app: str, pod: str) -> dict | None:
     """Pod trong đệm Why? còn hạn của app (chỉ đọc runner.memory, không gọi why): trang vừa mở Why? thì không cần hỏi Argo nữa."""
     got = runner.memory.get(runner.counter_lock("argo-why:" + app))
     if not got or got[0] <= time.time() or not isinstance(got[1], dict) or got[1].get("loi"):
+        got = runner.memory.get(runner.counter_lock("argo-why-ngoai:" + app))  # AC-552: Why? chỉ đọc của app ngoài Project
+    if not got or got[0] <= time.time() or not isinstance(got[1], dict) or got[1].get("loi"):
         return None
     p = next((x for x in got[1].get("pods") or [] if isinstance(x, dict) and x.get("ten") == pod), None)
     return {"ns": p["ns"], "containers": list(p["containers"])} if p and p.get("containers") else None
@@ -91,11 +93,12 @@ def pod_of(env: str, app: str, pod: str) -> dict:
     return {"loi": "argo"}
 
 
-def target(app: str, pod: str, container: str) -> tuple[dict | None, dict | None]:
-    """Pod phải nằm trong resource-tree của app, container phải thuộc pod; env từ ánh xạ app của Project (AC-511). AC-512: không chạy Why? đầy đủ (pod_of)."""
+def target(app: str, pod: str, container: str, doc: bool = False) -> tuple[dict | None, dict | None]:
+    """Pod phải nằm trong resource-tree của app, container phải thuộc pod; env từ ánh xạ app của Project (AC-511). AC-512: không chạy Why? đầy đủ (pod_of).
+    doc (AC-552): đường chỉ đọc nhận cả app vừa tìm thấy ngoài Project (argo.read_target_doc)."""
     if not NAME_RE.fullmatch(pod or "") or not NAME_RE.fullmatch(container or ""):
         return None, refusal("khong-pod")
-    env, refuse = argo.read_target(app)
+    env, refuse = argo.read_target_doc(app)[:2] if doc else argo.read_target(app)
     if refuse:
         return None, refuse
     p = pod_of(env, app, pod)
@@ -108,11 +111,11 @@ def target(app: str, pod: str, container: str) -> tuple[dict | None, dict | None
     return {"env": env, "app": app, "pod": pod, "ns": p["ns"], "c": container}, None
 
 
-def containers(app: str, pod: str) -> dict:
-    """GET /argo/log/c (AC-512): container của một pod để trang chọn, cùng đường với target (không Why?). {ns, containers} hay câu lỗi."""
+def containers(app: str, pod: str, doc: bool = False) -> dict:
+    """GET /argo/log/c (AC-512): container của một pod để trang chọn, cùng đường với target (không Why?). {ns, containers} hay câu lỗi. doc: như target."""
     if not NAME_RE.fullmatch(pod or ""):
         return refusal("khong-pod")
-    env, refuse = argo.read_target(app)
+    env, refuse = argo.read_target_doc(app)[:2] if doc else argo.read_target(app)
     if refuse:
         return refuse
     p = pod_of(env, app, pod)
@@ -183,10 +186,10 @@ def shown(text: str) -> tuple[str, int]:
     return (text[:LINE_MAX] + "…" if len(text) > LINE_MAX else text), n
 
 
-def view(app: str, pod: str, container: str, previous: bool, full: bool) -> dict:
+def view(app: str, pod: str, container: str, previous: bool, full: bool, doc: bool = False) -> dict:
     """GET /argo/log: 200 dòng cuối; full: cả log của lần chạy, trần 50 000 dòng hay 10 MB, giữ phần cuối. Mỗi dòng che rồi mới cắt 2 000 ký tự.
     Dòng chưa che chỉ nằm trong bộ nhớ của lượt đọc này."""
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return refuse
     keep, raw_size, total, end = collections.deque(), 0, 0, "argo"
@@ -233,10 +236,10 @@ def place(tmp: Path, folder: Path, base: str) -> str:
     raise OSError("no free name")
 
 
-def download(app: str, pod: str, container: str, previous: bool) -> dict:
+def download(app: str, pod: str, container: str, previous: bool, doc: bool = False) -> dict:
     """POST /argo/log/tai: cả log của lần chạy đang chọn vào ~/Downloads. Cầu che từng dòng rồi ghi thẳng vào tệp tạm cạnh đích, xong mới đổi tên:
     hỏng giữa chừng thì xoá tệp tạm, Downloads không có tệp dở. Vượt 200 MB thì giữ phần cuối, dòng đầu tệp ghi đã cắt. Activity chỉ có tên và số đếm."""
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return refuse
     folder = Path.home() / "Downloads"
@@ -334,13 +337,13 @@ def alive() -> int:
         return sum(1 for p in streams.values() if p.poll() is None)
 
 
-def follow(h, app: str, pod: str, container: str, previous: bool, win: str) -> None:
+def follow(h, app: str, pod: str, container: str, previous: bool, win: str, doc: bool = False) -> None:
     """GET /argo/log/song: dòng đầu là 200 dòng cuối (tail), rồi dòng mới tới đâu đẩy tới đó. Mỗi dòng {"l": chữ đã che, cắt 2 000 ký tự, "t": giờ Argo};
     hết luồng {"het": ""} hay {"het": kiểu lỗi, "cau": câu}. Dòng rỗng là nhịp giữ kết nối."""
     import queue
     if not WIN_RE.fullmatch(win or ""):
         return h._json({"loi": "argo", "cau": "Bad request."}, 400)
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return h._json(refuse)
     p = subprocess.Popen(command(t, previous, TAIL, True), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",

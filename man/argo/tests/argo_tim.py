@@ -5,6 +5,8 @@ man/argo/cau/argo.py và argo_token.py (tiến trình con app-tim) chạy thật
 
     python3 man/argo/tests/argo_tim.py
 
+- AC-552: cổng đọc argo-ngoai: chỉ dòng vừa trả, 10 phút, trần 200, theo Project; vi-sao, log, log/c, log/song, log/tai, hoi đọc được; Why? không can-i;
+  sync/mo, sync, lam-moi, xoa/mo, xoa, ban, links từ chối, 0 ghi tới Argo.
 - AC-550: tìm app của cụm theo tên (bỏ tiền tố env) và đoạn cuối ảnh; q là tag, host registry, nhóm ảnh, tên env thì không ra; app env khác không ra;
   q sai khuôn không gọi Argo; trần 50 + con; đệm 20 s theo Project và cụm (nhiều chữ một GET); app đã trong bảng Project không ra; ≤ 5 ảnh rút gọn;
   PROD Not set không gọi; token PROD chỉ tới cụm PROD; 401 không đệm; không Activity; route trong SCOPE project_get, ngoài kế hoạch và gõ env.
@@ -73,9 +75,40 @@ def make(store, port_name):
             self.seen()
             if MODE.get("401") == port_name:
                 return self.tra(401, {"message": "token expired"})
-            if urllib.parse.urlparse(self.path).path == "/api/v1/applications":
+            u = urllib.parse.urlparse(self.path)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+            if u.path == "/api/v1/applications":
                 return self.tra(200, {"items": list(store.values())})
-            return self.tra(404, {"message": "not found"})
+            if u.path.startswith("/api/v1/account/can-i/"):  # AC-552: why … doc không được hỏi
+                return self.tra(200, {"value": "yes"})
+            n = u.path.removeprefix("/api/v1/applications/").split("/")
+            if not u.path.startswith("/api/v1/applications/") or n[0] not in store:
+                return self.tra(404, {"message": "not found"})
+            tail = n[1] if len(n) > 1 else ""
+            pod_ = {"kind": "Pod", "version": "v1", "group": "", "name": n[0] + "-7d9f-abcde", "namespace": "sit", "uid": "u-" + n[0], "health": {"status": "Healthy"},
+                    "createdAt": "2026-12-11T09:00:00Z"}
+            if tail == "resource-tree":
+                return self.tra(200, {"nodes": [pod_]})
+            if tail == "events":
+                return self.tra(200, {"items": []})
+            if tail == "resource" and q.get("kind") == "Pod" and q.get("resourceName") == pod_["name"]:
+                return self.tra(200, {"manifest": json.dumps({"metadata": {"name": pod_["name"], "creationTimestamp": "2026-12-11T09:00:00Z"},
+                                                                "spec": {"containers": [{"name": "app"}]}, "status": {"containerStatuses": [{"name": "app", "restartCount": 1}]}})})
+            if tail == "logs" and q.get("podName") == pod_["name"] and q.get("container") == "app":
+                rows = [json.dumps({"result": {"content": x, "timeStamp": "2026-12-11T09:00:00Z", "podName": pod_["name"]}})
+                        for x in ("started stock-svc", "DB_PASSWORD=khong-duoc-lot", "ready")] + [json.dumps({"result": {"content": "", "last": True}})]
+                return self.tra_ndjson(rows)
+            if tail:
+                return self.tra(404, {"message": "not found"})
+            return self.tra(200, store[n[0]])
+
+        def tra_ndjson(self, rows):
+            b = ("\n".join(rows) + "\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
 
         def do_POST(self):
             self.seen()
@@ -255,6 +288,166 @@ try:
           ("GET", "/argo/tim") in argo_man.ROUTES and argo_man.SCOPE.get(("GET", "/argo/tim")) == "project_get" and "/argo/tim" not in argo_man.PLANS
           and "/argo/tim" not in argo_man.PLAN_ENV and "/argo/tim" not in confirm.TYPE_ALWAYS and routes.ROUTES.get(("GET", "/argo/tim")) is not None)
     check("AC-550", "q không đi vào argv của tiến trình con: lệnh app-tim chỉ nhận tag, env, repo", "q" not in __import__("inspect").signature(__import__("argo_token").app_find).parameters)
+    # ══ AC-552 (FR-292, Q1-8): cổng đọc riêng argo-ngoai — Why?, Pod logs, Live, Download, Ask Claude đọc được app vừa tìm thấy; mọi đường ghi giữ chặn (FR-165) ══
+    from man.argo.cau import argo_hoi, argo_log, argo_xoa  # noqa: E402
+
+    class FakeH:
+        def __init__(self):
+            self.out, self.code, self.close_connection, self.headers_sent = b"", None, False, []
+            self.wfile = self
+
+        def send_response(self, c):
+            self.code = c
+
+        def send_header(self, k, v):
+            self.headers_sent.append((k, v))
+
+        def end_headers(self):
+            pass
+
+        def write(self, b):
+            self.out += b
+
+        def flush(self):
+            pass
+
+        def _json(self, d, code=200):
+            self.code, self.out = code, json.dumps(d).encode()
+
+    def route(method, path, arg):
+        h = FakeH()
+        argo_man.ROUTES[(method, path)](h, arg)
+        return h
+
+    def body(h):
+        try:
+            return json.loads(h.out)
+        except ValueError:
+            return {}
+
+    def cani():
+        return len([g for g in GOI if "/can-i/" in g[2]])
+
+    def writes():
+        return [g for g in GOI if g[1] != "GET"]
+
+    X, POD = "sit-kho-stock-svc", "sit-kho-stock-svc-7d9f-abcde"
+    NGOAI = lambda: (runner.memory.get(runner.counter_lock("argo-ngoai")) or (0, {}))[1]  # noqa: E731
+
+    fresh()
+    runner.delete_buffer("argo-ngoai")
+    check("AC-552", "chưa tìm: why(X, doc) như app lạ (khong-app), argo-ngoai rỗng", argo.why(X, doc=True).get("loi") == "khong-app" and not NGOAI(), NGOAI())
+    k = argo.tim("SIT", "stock")
+    ng = NGOAI()
+    check("AC-552", "tim() nạp argo-ngoai đúng các dòng vừa trả (app -> (SIT, lúc)), không app khác của cụm",
+          sorted(ng) == sorted(names(k)) == ["sit-kho-ledger-x", X] and ng[X][0] == "SIT" and time.time() - ng[X][1] < 30, ng)
+    check("AC-552", "app Argo có mà chưa trả cho trang (sit-other-conversation, uat-kho-stock-svc): Why? chỉ đọc vẫn khong-app",
+          argo.why("sit-other-conversation", doc=True).get("loi") == "khong-app" and argo.why("uat-kho-stock-svc", doc=True).get("loi") == "khong-app")
+    check("AC-552", "argo-tv (AC-511) không có app tìm thấy", X not in ((runner.memory.get(runner.counter_lock("argo-tv")) or (0, {}))[1]),
+          list((runner.memory.get(runner.counter_lock("argo-tv")) or (0, {}))[1]))
+
+    # ── 1, 2: đọc được: Why? (không can-i), log, log/c, Live, Download, Ask Claude ──
+    c0 = cani()
+    w = argo.why(X, doc=True)
+    check("AC-552", "why(X, doc): đọc được, ngoai true, quyen_xoa null, quyen_xoa_cau rỗng, không day_luc, có pod và container",
+          not w.get("loi") and w.get("ngoai") is True and w.get("quyen_xoa") is None and w.get("quyen_xoa_cau") == "" and w.get("day_luc") is None
+          and [(p_["ten"], p_["containers"]) for p_ in w.get("pods") or []] == [(POD, ["app"])] and w.get("env") == "SIT", w)
+    check("AC-552", "why(X, doc): 0 GET can-i; đệm riêng argo-why-ngoai:<app>, không đụng argo-why:<app>",
+          cani() == c0 and runner.counter_lock("argo-why-ngoai:" + X) in runner.memory and runner.counter_lock("argo-why:" + X) not in runner.memory, cani() - c0)
+    raw = argo.child("why", "sit", X, "doc")
+    check("AC-552", "lệnh con «why sit <app> doc»: quyen_xoa null, 0 can-i; không doc thì có hỏi can-i (đếm được)",
+          not raw.get("loi") and raw.get("quyen_xoa") is None and cani() == c0 and argo.child("why", "sit", X).get("quyen_xoa") is True and cani() > c0, [raw.get("quyen_xoa"), cani() - c0])
+    v = argo_log.view(X, POD, "app", False, False, doc=True)
+    check("AC-552", "argo_log.view(X, doc): ra dòng log, secret đã che", v.get("dong") and "started stock-svc" in v["dong"][0]
+          and "khong-duoc-lot" not in json.dumps(v) and v.get("an") == 1, v)
+    h = route("GET", "/argo/log", {"app": [X], "pod": [POD], "c": ["app"]})
+    hc = route("GET", "/argo/log/c", {"app": [X], "pod": [POD]})
+    hs = route("GET", "/argo/log/song", {"app": [X], "pod": [POD], "c": ["app"], "w": ["w552"]})
+    song = [json.loads(x) for x in hs.out.decode().splitlines() if x.strip()]
+    check("AC-552", "route /argo/log, /argo/log/c, /argo/log/song (NDJSON) đọc được X",
+          body(h).get("dong") and body(hc).get("containers") == ["app"] and hs.code == 200 and [x.get("l") for x in song[:1]] == ["started stock-svc"]
+          and song[-1] == {"het": ""} and "khong-duoc-lot" not in hs.out.decode(), [body(h), body(hc), song])
+    hv = route("GET", "/argo/vi-sao", {"app": [X]})
+    check("AC-552", "route /argo/vi-sao đọc được X trong 10 phút (ngoai, quyen_xoa null)", body(hv).get("ngoai") is True and body(hv).get("quyen_xoa") is None, body(hv))
+    ht = route("POST", "/argo/log/tai", {"app": X, "pod": POD, "c": "app"})
+    f = T / "Downloads" / (body(ht).get("ten") or "-")
+    check("AC-552", "route /argo/log/tai: tệp trong ~/Downloads (HOME tạm), đã che (Q1-8)", body(ht).get("ok") and f.is_file() and "khong-duoc-lot" not in f.read_text()
+          and "started stock-svc" in f.read_text(), body(ht))
+    CLIP = []
+    goc_cp, goc_tc = argo_hoi.claude_path, argo_hoi.to_clipboard
+    argo_hoi.claude_path, argo_hoi.to_clipboard = (lambda: ""), (lambda text: CLIP.append(text) or True)
+    try:
+        hh = route("POST", "/argo/hoi", {"app": X, "pod": POD, "c": "app"})
+    finally:
+        argo_hoi.claude_path, argo_hoi.to_clipboard = goc_cp, goc_tc
+    check("AC-552", "route /argo/hoi (Ask Claude) được với X: câu hỏi có app và log đã che", body(hh).get("ok") and CLIP and X in CLIP[0] and "started stock-svc" in CLIP[0]
+          and "khong-duoc-lot" not in CLIP[0], [body(hh), CLIP[:1]])
+
+    # ── 3, 4: từ chối mọi đường ghi và đường đọc ngoài danh sách (ban, links); 0 POST/PUT/PATCH/DELETE ──
+    w0, n_plan = len(writes()), (len(argo.sync_plans), len(argo_xoa.delete_plans))
+    tu = {"sync_plan": argo.sync_plan(X), "sync_state": argo.sync_state(X), "hard_refresh": argo.hard_refresh(X), "revision": argo.revision(X, "a" * 40), "links": argo.links(X),
+          "why": argo.why(X), "xoa secret": argo_xoa.open_plan(X, "secret", secret="kho-secret"), "xoa pod": argo_xoa.open_plan(X, "pod", pod=POD),
+          "xoa rs": argo_xoa.open_plan(X, "rs")}
+    check("AC-552", "sync_plan, sync_state, hard_refresh, revision, links, why (không doc), argo_xoa.open_plan secret/pod/rs với X: đều từ chối, không mã kế hoạch",
+          all(x.get("loi") and not x.get("ok") and not x.get("ma") for x in tu.values()) and tu["why"].get("loi") == "khong-app" and tu["links"].get("loi") == "khong-app"
+          and tu["revision"].get("loi") == "khong-app", tu)
+    hr = {"POST /argo/sync/mo": route("POST", "/argo/sync/mo", {"app": X}), "POST /argo/lam-moi": route("POST", "/argo/lam-moi", {"app": X}),
+          **{f"POST /argo/xoa/mo {v_}": route("POST", "/argo/xoa/mo", {"app": X, "viec": v_, "pod": POD, "secret": "kho-secret"}) for v_ in ("secret", "pod", "rs")},
+          "POST /argo/sync": route("POST", "/argo/sync", {"ma": "khong-co", "xac_nhan": "SIT"}), "POST /argo/xoa": route("POST", "/argo/xoa", {"ma": "khong-co", "xac_nhan": "SIT"}),
+          "GET /argo/sync": route("GET", "/argo/sync", {"app": [X]}), "GET /argo/ban": route("GET", "/argo/ban", {"app": [X], "rev": ["a" * 40]}),
+          "GET /argo/links": route("GET", "/argo/links", {"app": [X]})}
+    check("AC-552", "qua route: sync/mo, lam-moi, xoa/mo (secret, pod, rs), sync, xoa, GET sync, ban, links với X: không ok, không kế hoạch",
+          all(body(x).get("loi") and not body(x).get("ok") and not body(x).get("ma") for x in hr.values())
+          and (len(argo.sync_plans), len(argo_xoa.delete_plans)) == n_plan, {k_: body(x) for k_, x in hr.items()})
+    check("AC-552", "không POST/PUT/PATCH/DELETE nào tới Argo (cả hai cụm) trong suốt AC-552", len(writes()) == w0 == 0, writes())
+
+    # ── 8: quét mã: đường ghi và find_app/read_target không biết cổng đọc ──
+    import inspect  # noqa: E402
+    ghi = {"argo_xoa.py": (G / "man/argo/cau/argo_xoa.py").read_text(), **{f: inspect.getsource(getattr(argo, f)) for f in
+           ("sync_plan", "sync_state", "hard_refresh", "sync_run", "revision", "links", "find_app", "read_target", "_member", "quyen")}}
+    check("AC-552", "argo_xoa.py, sync_plan, sync_state, hard_refresh, sync_run, revision, links, find_app, read_target không chứa read_target_doc, doc=True hay argo-ngoai",
+          not [f for f, src in ghi.items() if "read_target_doc" in src or "doc=True" in src or "argo-ngoai" in src],
+          [f for f, src in ghi.items() if "read_target_doc" in src or "doc=True" in src or "argo-ngoai" in src])
+    sc = {r_[1] for r_ in argo_man.ROUTES if r_[0] == "POST" and r_[1] not in ("/argo/log/tai", "/argo/log/finder", "/argo/hoi", "/argo/dang-nhap", "/argo/huy", "/argo/app")}
+    check("AC-552", "dòng route ghi (sync/mo, sync, lam-moi, xoa/mo, xoa) không truyền doc", sc == {"/argo/sync/mo", "/argo/sync", "/argo/lam-moi", "/argo/xoa/mo", "/argo/xoa"}
+          and not [r_ for r_ in sc if "doc=True" in inspect.getsource(argo_man.ROUTES[("POST", r_)])], sc)
+
+    # ── 5: quá 10 phút: khong-app kèm câu tìm lại, không request nào ──
+    runner.delete_buffer("argo-why-ngoai:" + X)
+    g0 = len(GOI)
+    goc_t = time.time
+    time.time = lambda: goc_t() + argo.OUT_TTL + 1
+    try:
+        het = [argo.why(X, doc=True), argo_log.view(X, POD, "app", False, False, doc=True), argo_log.containers(X, POD, doc=True)]
+    finally:
+        time.time = goc_t
+    check("AC-552", "quá 10 phút: why, log, log/c (doc) trả khong-app «Search again to read this app.», 0 request tới Argo",
+          all(x.get("loi") == "khong-app" and x.get("cau") == "Search again to read this app." for x in het) and len(GOI) == g0, [het, GOI[g0:]])
+    k = argo.tim("SIT", "stock")
+    check("AC-552", "tìm lại: đọc được lại", not argo.why(X, doc=True).get("loi"))
+
+    # ── 9: trần 200, bỏ mục cũ nhất ──
+    for i in range(5):
+        argo._seen([{"ten": f"sit-cap-{i}-{j:02d}"} for j in range(50)], "SIT")
+    ng = NGOAI()
+    check("AC-552", "5 lượt 50 dòng: argo-ngoai giữ 200 mục mới nhất, mục cũ nhất (X, lượt đầu) bị bỏ",
+          len(ng) == 200 and X not in ng and "sit-cap-0-00" not in ng and "sit-cap-4-49" in ng and "sit-cap-1-00" in ng, [len(ng), list(ng)[:3]])
+    check("AC-552", "mục bị bỏ vì trần: why(X, doc) khong-app", argo.why(X, doc=True, new=True).get("loi") == "khong-app")
+    argo.tim("SIT", "stock")
+
+    # ── 6: Project khác không đọc được; Project đổi repo thì bỏ argo-ngoai ──
+    CF = du_an.CFM["ma"]
+    du_an.write({"dang": CF, "ds": [{"ma": "pb", "ten": "Pay Core", "sm_tag": "pb", "envs": ["SIT"], "repos": {"lo-pb": {"nhom": "boundaries", "jenkins": "X/{env}/lo-pb"}}}], "ghi_de": {}})
+    with du_an.scope(CF):
+        cf_ok = argo.why(X, doc=True)
+    with du_an.scope("pb"):
+        pb = [argo.why(X, doc=True), argo_log.view(X, POD, "app", False, False, doc=True)]
+    check("AC-552", "Project khác (pb): why, log (doc) của app CFM vừa tìm thấy trả khong-app; Project CFM vẫn đọc được",
+          not cf_ok.get("loi") and all(x.get("loi") == "khong-app" for x in pb), [cf_ok.get("loi"), pb])
+    with du_an.scope(CF):
+        runner.after_project_switch(CF)
+        gone = runner.counter_lock("argo-ngoai") not in runner.memory
+    check("AC-552", "Project đổi repo (after_project_switch → drop_memory): argo-ngoai bị bỏ", gone)
 finally:
     svN.shutdown()
     svP.shutdown()

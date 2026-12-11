@@ -3809,3 +3809,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-553 tests/them_repo.test.cjs"
 falsifier = "Add gửi repos khác repo đã chọn (cộng dòng trong) hay header X-Jig-Project khác Project đích; danh sách Project đích có Project ngoài workspace cửa sổ; Add bấm được khi dòng không có job Jenkins, đã trong Project hay Find chưa xong; đóng hộp, Esc hay Cancel lúc Find mà không gửi /du-an/tim/huy; Add xong mà khung gọi hay khung đang bận bị nạp lại, hoặc khung khác không bận không được nạp lại; cầu từ chối (FR-134) mà hộp không hiện câu của cầu; sau Add Project mất repo cũ"
 after = ["AC-554"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-552"
+type = "AC"
+fr = ["FR-292"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Cổng đọc riêng cho app tìm thấy: argo-ngoai (chỉ tim() nạp dòng vừa trả, 10 phút, trần 200, theo Project), read_target_doc, why(doc=True) không can-i/không day_luc; vi-sao, log, log/song, log/tai, hoi đọc được; sync/mo, sync, lam-moi, xoa/mo, xoa, ban, links giữ từ chối (FR-165)"
+scope = ["man/argo/cau/argo.py", "man/argo/cau/argo_log.py", "man/argo/cau/argo_hoi.py", "man/argo/cau/__init__.py", "argo_token.py", "man/argo/tests/argo_tim.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-552 man/argo/tests/argo_tim.py"
+falsifier = "App chỉ thấy qua /argo/tim mà POST /argo/sync/mo, /argo/lam-moi, /argo/xoa/mo (secret, pod, rs) trả ok hay kế hoạch, hay có POST/PUT/PATCH/DELETE tới Argo; /argo/vi-sao của app đó trong 10 phút trả khong-app; quyen_xoa khác null hay day_luc có; quá 10 phút vẫn đọc được; Project khác đọc được; argo-tv có app đó; why lệnh con doc gửi can-i"
+needs = ["machine"]
+after = ["AC-550"]

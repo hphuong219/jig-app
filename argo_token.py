@@ -533,10 +533,10 @@ WHY_TEXT = {"quyen": "Your Argo account cannot read {0} of this app.", "dang-nha
             "argo": "Argo did not return the {0} of this app."}
 
 
-def why_view(env: str, app: str) -> None:
+def why_view(env: str, app: str, doc: bool = False) -> None:
     """FR-165, ba phần đầu của Why?: lần sync cuối (detail), resource không khoẻ (resource-tree), Warning 1 giờ (events). Chỉ đọc, chỉ tên, trạng thái và câu,
     không manifest hay value. Đọc app hỏng thì cả khung lỗi; resource-tree hay events hỏng (403…) thì chỉ phần đó ghi câu riêng, phần khác vẫn trả.
-    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON."""
+    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null."""
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
@@ -569,7 +569,7 @@ def why_view(env: str, app: str) -> None:
                     out["loi_" + part] = WHY_TEXT["argo"].format(word)
             if out["loi_hong"]:
                 out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
-            out["quyen_xoa"] = can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig
+            out["quyen_xoa"] = None if doc else can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
         print(json.dumps(out))
     except SystemExit as e:
         print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
@@ -913,7 +913,7 @@ if __name__ == "__main__":
         revision_view(sys.argv[2], sys.argv[3], sys.argv[4])
         sys.exit(0)
     if sys.argv[1:2] == ["why"]:  # FR-165
-        why_view(sys.argv[2], sys.argv[3])
+        why_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["doc"])  # doc: AC-552, không can-i
         sys.exit(0)
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
