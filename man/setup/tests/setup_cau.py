@@ -371,6 +371,40 @@ try:
         routes.ROUTES[("GET", "/setup/prod")](_H(), {})
     check("AC-364", "bỏ PROD khỏi workspace: không phép kiểm nào được gọi thêm", _H.out["tong"] == 0 and len(ran) == 4, (_H.out, ran))
 
+    # ── AC-396 (FR-228): «Session ends HH:MM» của AWS chỉ khi biết hạn phiên; cache có refreshToken thì CLI tự làm mới → không hiện giờ ──
+    import cai_dat
+    from nguon.aws import sso
+    cfg_before = (T / "aws/config").read_text() if (T / "aws/config").is_file() else None
+    (T / "aws/config").parent.mkdir(parents=True, exist_ok=True)
+    (T / "aws/config").write_text("[sso-session aeh396]\nsso_start_url = https://aeh.awsapps.com/start\nsso_region = ap-southeast-1\n\n"
+                                  "[profile ac396]\nsso_session = aeh396\nsso_account_id = 111122223333\nsso_role_name = Dev\nregion = ap-southeast-1\n")
+    cache = T / "aws/sso/cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    os.environ["CAU_AWS_SSO_CACHE"] = str(cache)
+    cache_file = cache / (__import__("hashlib").sha1(b"aeh396").hexdigest() + ".json")
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 59 * 60))
+    old_status, old_sts = cai_dat.status, sso.sts
+    sts_calls: list = []
+    sso.sts = lambda name, *a, **k: sts_calls.append(name) or {"rc": 0}
+    cai_dat.status = lambda: {**old_status(), "aws_cli": True, "boto3": True, "aws_phien": "aeh396", "aws_profile": ["ac396"]}
+    try:
+        cache_file.write_text(json.dumps({"accessToken": "x", "expiresAt": at, "refreshToken": "r", "clientId": "c"}))
+        a = midnight.units()["aws"]
+        check("AC-396", "có refreshToken, access token còn 59 phút: AWS Connected mà không hiện «Session ends»", a["ok"] is True and "Session ends" not in a["exp"] and a["exp"] == "", a)
+        cache_file.write_text(json.dumps({"accessToken": "x", "expiresAt": at}))
+        a = midnight.units()["aws"]
+        want = {"Session ends " + time.strftime("%H:%M", time.localtime(time.time() + 59 * 60 - d)) for d in (0, 60)}  # phút có thể vừa sang
+        check("AC-396", "không có refreshToken: vẫn hiện «Session ends HH:MM» theo expiresAt", a["ok"] is True and a["exp"] in want, (a, want))
+        check("AC-396", "chỉ đọc cache: không chạy sts khi cache còn hạn", sts_calls == [], sts_calls)
+    finally:
+        cai_dat.status, sso.sts = old_status, old_sts
+        os.environ.pop("CAU_AWS_SSO_CACHE", None)
+        shutil.rmtree(cache, ignore_errors=True)
+        if cfg_before is None:
+            (T / "aws/config").unlink(missing_ok=True)
+        else:
+            (T / "aws/config").write_text(cfg_before)
+
     # ── Sharing (FR-213, M-ST11): bật, chọn Project qua Save; Turn off and remove the file của 1.22 ──
     r = midnight.save("sharing", {"sharing.on": True, "sharing.p.classforme": True})
     check("FR-213", "Sharing: Save bật và ghi Project đã tick", r.get("ok") and r["xuat"]["bat"] is True and r["xuat"]["du_an"] == ["classforme"], r.get("loi"))

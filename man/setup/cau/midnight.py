@@ -33,6 +33,7 @@ import to_chuc
 from cau import activity, codes, config, confirm, connections, export, owner, prod_access, prod_session, runner, tools, workspaces
 from man.setup.cau import setup
 from nguon.argo import login
+from nguon.aws import sso  # AC-396: session_ok (đọc cache) cho giờ hết phiên AWS
 from nguon.aws import env_profile  # profile theo env của workspace: Setup ghi, Secrets đọc (M-SM5)
 
 SETTINGS = Path(os.environ.get("CAU_SETUP_TEP") or config.CODE_FILE.parent / "setup.json").expanduser()
@@ -232,6 +233,8 @@ def units() -> dict:
     tools_ok = bool(s["aws_cli"] and s["boto3"])
     end = connections.sso_expiry(s["aws_phien"]) if s["aws_phien"] else None
     aws_ok = True if row["tt"] in ("ok", "vua") else (False if row["chu"] == "SSO sign-in expired" else None)
+    if aws_ok and end and (end <= time.time() or sso.session_ok(s["aws_phien"])[1] is None):
+        end = None  # AC-396 (FR-228): expiresAt là hạn access token (~1 giờ); có refreshToken hay đã quá mốc mà sts còn nhận thì không biết hạn phiên → không hiện giờ
     out["aws"] = {"url": to_chuc.url("aws"), "ok": aws_ok, "err": row["chu"] if aws_ok is False else "", "tools": tools_ok, "brew": s["brew"],
                   "who": ("SSO · " + s["aws_phien"]) if aws_ok else "", "exp": ("Session ends " + time.strftime("%H:%M", time.localtime(end))) if aws_ok and end else "",
                   "profiles": len(s["aws_profile"]), "dang": s["aws"]["dang"] or s["cai"]["dang"], "cai_dang": s["cai"]["dang"], "loi": s["aws"]["loi"] or s["cai"]["loi"],
