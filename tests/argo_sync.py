@@ -288,6 +288,25 @@ try:
         check("AC-511 lô 3 app sau khi có bảng: mở app 1, gửi app 1 (xoá đệm argo-app), mở app 2, app 3 — 0 GET danh sách app; mỗi kế hoạch (và lần gửi app 1) vẫn đọc lại app của nó",
               not ds and k1.get("ma") and r1.get("ok") and all(k.get("ma") and k.get("env") == "SIT" for k in k23)
               and [g[1].split("?")[0] for g in GOI if g[0] == "GET" and "refresh=normal" in g[1]] == [f"/api/v1/applications/{a}" for a in (LO[0], *LO)], [ds, r1, [k.get("loi") for k in [k1, *k23]], GOI])
+    # AC-413 (D-80, FR-246): Project pa không khai PROD (SIT, PT). Có URL Argo PROD thì Sync PROD tìm được app PROD (đệm argo-bang:PROD mà trang
+    # vừa đọc), không «not in the Argo list»; không URL thì từ chối như cũ. Không gửi gì tới Argo nonprod.
+    with du_an.scope("pa"):
+        dem = (time.time() + 20, {"apps": [{"ten": "prod-pa-lo-a-svc", "repo": "lo-a-svc"}]})
+        os.environ["ARGO_PROD_URL"] = "http://127.0.0.1:9"  # cổng đóng: Argo PROD giả không có, chỉ cần cầu nhận PROD là env của màn
+        try:
+            runner.delete_buffer("argo-app")
+            runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+            GOI.clear()
+            co = argo.sync_plan("prod-pa-lo-a-svc")
+            post_co = [g for g in GOI if g[0] == "POST"]
+        finally:
+            os.environ.pop("ARGO_PROD_URL", None)
+        runner.delete_buffer("argo-app")
+        runner.memory[runner.counter_lock("argo-bang:PROD")] = dem
+        khong = argo.sync_plan("prod-pa-lo-a-svc")
+        runner.delete_buffer("argo-bang:PROD")
+    check("AC-413 F2: Project không khai PROD, có URL Argo PROD: Sync PROD không «not in the Argo list» (tới bước đọc Argo PROD), 0 POST; không URL: «not in the Argo list»",
+          "not in the Argo list" not in str(co.get("loi") or co.get("cau") or "") and co.get("loi") and not post_co and "not in the Argo list" in str(khong.get("loi") or ""), [co, khong])
     (T / "argo.token").write_text("x.e30.y")
     runner.delete_buffer("argo-app")
     k = argo.sync_plan("sit-cfm-order-svc")

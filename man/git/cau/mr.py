@@ -7,6 +7,7 @@ import re
 import secrets
 import time
 
+import du_an
 from cau import activity, codes, config, owner, runner
 from nguon.gitlab import client as gl
 from nguon.jenkins import client as jk
@@ -243,7 +244,8 @@ def build_tag(version_str: str, line: list[dict]) -> dict:
     k = jk.status_table(True)
     if "bang" not in k:
         return {"loi": "Could not read builds from Jenkins: " + str(k.get("loi"))[:200]}
-    sit = {d["repo"]: k["bang"].get(d["repo"], {}).get(config.ENV_ORDER[0]) or {} for d in items}
+    low = du_an.envs_low()  # AC-424 (D-80): env thấp đầu, không bao giờ PROD; Project chỉ có PROD → không có build thấp, ref rơi về "main"
+    sit = {d["repo"]: (k["bang"].get(d["repo"], {}).get(low[0]) if low else None) or {} for d in items}
     ask = [{"repo": d["repo"], "ref": d["ref"] or sit[d["repo"]].get("sha") or "main"} for d in items]
     rc, out = runner.run("tag-xem", json.dumps(ask), limit=120)
     if rc != 0:

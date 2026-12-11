@@ -96,8 +96,10 @@ def wr(*a, **env):
 
 k = wr("doc", "jenkins")
 envs = [(b["env"], b["so"], b["cum"]) for b in k.get("build", [])]
+check("AC-425", "D-80: nguồn có URL Jenkins PROD thì danh sách env có PROD (sau PREPROD), theo nguồn không theo Project.envs; SIT không có",
+      k.get("envs") == ["PT", "UAT", "PREPROD", "PROD"], k.get("envs"))
 check("AC-268", "env có Approval của Project: PT, UAT, PREPROD (không SIT, M-W7: PT có); build SIT và build ngoài Project không vào",
-      k.get("envs") == ["PT", "UAT", "PREPROD"] and sorted(e for e, _, _ in envs) == ["PREPROD", "PT", "UAT", "UAT", "UAT"] and all(s != 1 for _, s, _ in envs), k)
+      k.get("envs", [])[:3] == ["PT", "UAT", "PREPROD"] and sorted(e for e, _, _ in envs) == ["PREPROD", "PT", "UAT", "UAT", "UAT"] and all(s != 1 for _, s, _ in envs), k)
 check("AC-268", "PREPROD theo PREPROD uses = prod: đọc ở cụm PROD (địa chỉ PROD), env khác ở NON-PROD", ("PREPROD", 7, "prod") in envs and ("UAT", 3, "nonprod") in envs, envs)
 b3 = next((b for b in k.get("build", []) if b["so"] == 3), {})
 check("AC-269", "thời gian chờ tính từ lúc dừng ở Approval (wfapi: đầu stage + phần chạy trước khi dừng), không từ lúc build bắt đầu",
@@ -109,6 +111,7 @@ check("AC-269", "build có ô tham số: duoc false (trang ghi Answer in Jenkins
 k2 = wr("doc", "jenkins", JENKINS_PROD_URL="")
 check("AC-268", "Jenkins PROD chưa đặt địa chỉ: PREPROD vào chua_dat (Not set), không đọc PREPROD bằng địa chỉ nonprod; NON-PROD vẫn đọc",
       k2.get("chua_dat") == ["PREPROD"] and all(b["env"] != "PREPROD" for b in k2.get("build", [])) and len(k2.get("build", [])) == 4 and not k2.get("loi"), k2)
+check("AC-425", "D-80: không URL Jenkins PROD thì danh sách env không có PROD", "PROD" not in k2.get("envs", ["PROD"]), k2.get("envs"))
 k3 = wr("doc", "jenkins", JIG_PREPROD_USES="nonprod")
 check("AC-268", "PREPROD uses = nonprod: không đọc cụm PROD", all(b["cum"] == "nonprod" for b in k3.get("build", [])) and not k3.get("chua_dat"), k3)
 x = wr("xu-ly", "https://jk/job/O/job/UAT/job/svc/30/", "https://jk/job/O/job/UAT/job/svc/31/", "https://jk/job/O/job/UAT/job/svc/32/", "https://jk/job/O/job/UAT/job/svc/3/", "https://khac/1/").get("xu_ly", {})

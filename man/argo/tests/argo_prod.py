@@ -7,7 +7,10 @@ argo_token.py san-sang; src của GET /argo/bang; dang-nhap ở cụm prod làm 
 Argo PROD giả trên 127.0.0.1 (/api/v1/session/userinfo điều khiển được, đếm lời gọi, ghi header Authorization); `security` giả đọc token ở tệp tạm.
 Không mạng ngoài 127.0.0.1, không Keychain thật: HOME, CAU_TO_CHUC_TEP, JIG_SECURITY_BIN trỏ vào thư mục tạm (xoá khi xong).
 Falsifier: thiếu token, JWT hết hạn, 401, 403, treo mà trạng thái là san_sang thì sai; JWT hết hạn mà khác het_phien, hay có lời gọi userinfo, thì sai;
-Project không có env cụm prod mà prod_ready chạy tiến trình con hay gọi Argo thì sai.
+không URL Argo PROD mà prod_ready chạy tiến trình con hay gọi Argo thì sai.
+AC-413 (D-80, FR-243, FR-246): env Argo của cầu = env thấp của Project + PROD theo URL Argo PROD (argo.envs(), cum.prod_configured = co của prod_access).
+Falsifier: không URL (du-an.json cũ prod:true) mà /argo/bang, /argo/quyen ?env=PROD khác loi env, app-ds nhận prod, find_app thấy app PROD hay prod_ready
+sinh tiến trình con thì sai; có URL, Project không khai PROD (một hay hai Project) mà loi env, hay prod_ready ra khong_dung thì sai.
 AC-380 (C-PROD-2 theo app): GET /argo/quyen hỏi can-i sync, delete từng app của bảng cầu (argo_token.py quyen, tiến trình con thật, Argo giả).
 Falsifier: app sync được mà delete không lại ra delete true; can-i 500 ra true/false; hai lần trong 5 phút hỏi lại Argo; > 6 hay chỉ 1 lời gọi cùng lúc;
 403 lúc Sync mà lần sau vẫn sync true hay sync_plan vẫn mở; env nonprod hay app ngoài bảng có lời gọi can-i.
@@ -156,15 +159,26 @@ try:
     # ── đăng ký ──
     reg = prod_access._dang_ky.get("argo")
     check("AC-379", "nạp nguon.argo.cum là đăng ký argo vào prod_access, fn = cum.prod_ready, kiểm ở nền", bool(reg) and reg[0] is cum.prod_ready and reg[1] is True, reg)
+    check("AC-413", "đăng ký argo mang co = cum.prod_configured (một luật «đã cấu hình» với argo.envs())", bool(reg) and len(reg) > 3 and reg[3] is cum.prod_configured, reg)
 
-    # ── Project không có env cụm prod: khong_dung, không tiến trình con, không gọi Argo ──
+    # ── AC-413 (D-80, FR-246): Project không khai PROD (SIT/PT/UAT, PREPROD trên NON-PROD) mà có URL Argo PROD: prod_ready kiểm thật ──
     os.environ["ARGO_PROD_URL"] = URL_P
     tok(jwt(time.time() + 3600))
     r, n_con, n_goi, _ = ready("200")
-    check("AC-379", "Project chỉ có SIT/PT/UAT và PREPROD không dùng cụm prod: khong_dung, 0 tiến trình con, 0 lời gọi Argo",
-          r["trang_thai"] == "khong_dung" and n_con == 0 and n_goi == 0, [r, n_con, n_goi])
+    check("AC-413", "F2/F3: Project không khai PROD, có URL Argo PROD: prod_ready chạy đúng 1 tiến trình con san-sang, 1 userinfo, kết quả khác khong_dung (san_sang)",
+          r["trang_thai"] == "san_sang" and n_con == 1 and n_goi == 1, [r, n_con, n_goi])
+    tok("")
+    r, n_con, n_goi, _ = ready("200")
+    check("AC-413", "F3: có URL, thiếu token: thieu/thieu_token kèm Sign in ở Setup (không khong_dung)", r["trang_thai"] == "thieu" and r["ma"] == "thieu_token"
+          and "Sign in to Argo PROD in Setup" in r["ly_do"] and r["sua"] == "setup:prod:argo", r)
+    tok(jwt(time.time() + 3600))
+    os.environ.pop("ARGO_PROD_URL")
+    r, n_con, n_goi, _ = ready("200")
+    check("AC-413", "F1: không URL Argo PROD (biến, Setup, devops.env rỗng), PREPROD trên NON-PROD: thieu/chua_dat, 0 tiến trình con, 0 lời gọi Argo",
+          r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and n_con == 0 and n_goi == 0, [r, n_con, n_goi])
+    os.environ["ARGO_PROD_URL"] = URL_P
     # ── AC-421 (FR-246, D-80): prod_access áp dụng argo theo URL Argo PROD, không theo «Project khai PROD» ──
-    # prod_ready giả đếm lượt gọi (cum.prod_ready thật còn trả khong_dung theo Project tới AC-413); trả lại đăng ký thật ngay sau khối.
+    # prod_ready giả đếm lượt gọi (cầu áp dụng theo co, không gọi fn khi co sai); trả lại đăng ký thật (kèm co) ngay sau khối.
     GIA = []
 
     def ready_gia(ws):
@@ -172,7 +186,7 @@ try:
         return cum._ready_row("het_phien")
 
     try:
-        prod_access.register("argo", ready_gia)
+        prod_access.register("argo", ready_gia, co=cum.prod_configured)
         prod_access.forget("argo")
         c0 = len(CON)
         v = prod_access.one(WS, "argo", fresh=True, wait=True)
@@ -188,7 +202,7 @@ try:
     finally:
         os.environ["ARGO_PROD_URL"] = URL_P
         prod_access.forget("argo")
-        prod_access.register("argo", cum.prod_ready)
+        prod_access.register("argo", cum.prod_ready, co=cum.prod_configured)
 
     os.environ["JIG_PREPROD_USES"] = "prod"
     # ── thiếu địa chỉ ──
@@ -396,10 +410,115 @@ try:
     finally:
         argo.subprocess.run = _sub
         argo.can_i_forget()
+
+    # ── AC-413 (D-80, FR-243, FR-246): env Argo của cầu = env thấp của Project + PROD theo URL Argo PROD (argo.envs()), không theo Project.envs ──
+    CF = du_an.CFM["ma"]
+    REPO = lambda ma, r: {r: {"nhom": "boundaries", "jenkins": f"X/{{env}}/{r}"}}  # noqa: E731
+    # du-an.json cũ: ClassForMe có "prod": true (Project khai PROD); pa, pb không khai PROD (workspace nhiều Project, F6)
+    du_an.write({"dang": CF, "ds": [{"ma": "pa", "ten": "Pay A", "sm_tag": "pa", "envs": ["SIT", "UAT"], "repos": REPO("pa", "pa-svc")},
+                                    {"ma": "pb", "ten": "Pay B", "sm_tag": "pb", "envs": ["SIT", "PT"], "repos": REPO("pb", "pb-svc")}], "ghi_de": {}, "prod": True})
+    ARGV: list = []  # argv của mỗi tiến trình con app-ds, app-bang
+    PROD_APP = {"pa": "prod-pa-pa-svc", "pb": "prod-pb-pb-svc", CF: "prod-cfm-x-svc"}
+    _sub = argo.subprocess.run
+
+    def gia(*a, **k):
+        cmd = a[0] if a else k.get("args")
+        if "app-ds" in cmd:
+            ARGV.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, '{"bang": {}}', "")
+        if "app-bang" in cmd:
+            ARGV.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"apps": [{"ten": PROD_APP[du_an.code()], "repo": du_an.code() + "-svc", "sync": "Synced", "health": "Healthy"}]}), "")
+        return _sub(*a, **k)
+
+    argo.subprocess.run = gia
+    os.environ.pop("JIG_PREPROD_USES", None)
+    try:
+        ws = str(workspaces.active().get("ma") or "")
+        prod_access.put(ws, "argo", {"trang_thai": "tu_choi", "ma": "403", "ly_do": "Argo PROD refused this token."})  # quyen("PROD") không hỏi can-i
+        # bốn tổ hợp: URL có/không × Project khai/không khai PROD
+        os.environ["ARGO_PROD_URL"] = URL_P
+        with du_an.scope(CF):
+            e1 = argo.envs()
+        with du_an.scope("pa"):
+            e2 = argo.envs()
+        os.environ.pop("ARGO_PROD_URL")
+        with du_an.scope(CF):
+            e3 = argo.envs()
+            cfm_khai = "PROD" in [str(x) for x in du_an.ENV_ORDER]
+        with du_an.scope("pa"):
+            e4 = argo.envs()
+        check("AC-413", "argo.envs(): có URL → env thấp + một PROD cuối (Project khai PROD hay không); không URL → không PROD (kể cả du-an.json cũ prod:true)",
+              cfm_khai and e1 == ["SIT", "PT", "UAT", "PREPROD", "PROD"] and e2 == ["SIT", "UAT", "PROD"] and e3 == ["SIT", "PT", "UAT", "PREPROD"] and e4 == ["SIT", "UAT"],
+              [cfm_khai, e1, e2, e3, e4])
+
+        # F1: không URL, Project khai PROD (prod:true) → mọi route PROD của cầu từ chối env, không gọi Argo; app-ds không nhận prod; prod_ready 0 tiến trình con
+        with du_an.scope(CF):
+            del ARGV[:]
+            g0, c0 = len(GOI), len(CON)
+            tb = argo.table("PROD", True)
+            qy = argo.quyen("PROD")
+            runner.memory[runner.counter_lock("argo-bang:PROD")] = (time.time() + 20, {"apps": [{"ten": PROD_APP[CF], "repo": "x-svc"}]})  # đệm cũ còn hạn
+            fa = argo.find_app(PROD_APP[CF])
+            argo.argo_list(True)
+            r = cum.prod_ready(ws)
+            check("AC-413", "F1: không URL Argo PROD, du-an.json cũ prod:true: /argo/bang?env=PROD và /argo/quyen?env=PROD trả loi env, 0 tiến trình con app-bang, 0 lời gọi Argo",
+                  tb.get("loi") == "env" and qy.get("loi") == "env" and not [x for x in ARGV if "app-bang" in x] and len(GOI) == g0, [tb, qy, ARGV])
+            check("AC-413", "F1: app-ds không nhận prod (chỉ env thấp), find_app không tìm app PROD dù đệm argo-bang:PROD còn hạn",
+                  {x[4] for x in ARGV if "app-ds" in x} == {"sit,pt,uat,preprod"} and fa is None, [ARGV, fa])
+            check("AC-413", "F1: prod_ready không URL: thieu/chua_dat, 0 tiến trình con", r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and len(CON) == c0, [r, len(CON) - c0])
+        # F5: PREPROD uses PROD mà chưa có URL: PREPROD vẫn là env của màn, đọc ra chua-dat (Not set), không gọi Argo
+        os.environ["JIG_PREPROD_USES"] = "prod"
+        with du_an.scope(CF):
+            del ARGV[:]
+            tp = argo.table("PREPROD", True)
+            check("AC-413", "F5: PREPROD trên cụm PROD, không URL: PREPROD còn trong argo.envs(), bảng chua-dat (Not set), 0 app-bang",
+                  "PREPROD" in argo.envs() and tp.get("loi") == "chua-dat" and tp.get("not_set") is True and not ARGV, [tp, ARGV])
+        os.environ.pop("JIG_PREPROD_USES", None)
+
+        # F2 + F6: có URL, hai Project không khai PROD: cả hai nhận PROD ở bảng, quyền, app-ds, find_app
+        os.environ["ARGO_PROD_URL"] = URL_P
+        for ma in ("pa", "pb"):
+            with du_an.scope(ma):
+                del ARGV[:]
+                runner.delete_buffer("argo-bang:PROD")
+                tb = argo.table("PROD", True)
+                qy = argo.quyen("PROD")
+                fa = argo.find_app(PROD_APP[ma])
+                argo.argo_list(True)
+                ds = [x[4] for x in ARGV if "app-ds" in x]
+                check("AC-413", f"F2/F6: Project {ma} không khai PROD, có URL: /argo/bang?env=PROD đọc Argo (không loi env), /argo/quyen?env=PROD không loi env, find_app thấy app PROD, app-ds có prod",
+                      tb.get("loi") != "env" and [a.get("ten") for a in tb.get("apps") or []] == [PROD_APP[ma]] and qy.get("loi") != "env" and qy.get("cum") == "prod"
+                      and fa == (ma + "-svc", "PROD") and ds and ds[-1].endswith(",prod") and ds[-1].count("prod") == 1, [ma, tb, qy, fa, ds])
+
+        # Một luật: cum.prod_configured() == prod_access.cau_hinh(ws, "argo") ở cả ba nguồn URL (biến, Setup, devops.env) và khi không có
+        import to_chuc  # noqa: E402
+        os.environ.pop("ARGO_PROD_URL")
+        kq = [("khong", cum.prod_configured(), prod_access.cau_hinh(ws, "argo"))]
+        os.environ["ARGO_PROD_URL"] = URL_P
+        kq.append(("bien", cum.prod_configured(), prod_access.cau_hinh(ws, "argo")))
+        os.environ.pop("ARGO_PROD_URL")
+        sv_ = to_chuc.save({"argo_prod": "https://argo-prod.example.invalid"})
+        kq.append(("setup", cum.prod_configured(), prod_access.cau_hinh(ws, "argo")))
+        to_chuc.save({"argo_prod": ""})
+        (T / "goc/devops.env").write_text("export ARGO_PROD_URL=https://argo-prod-dev.example.invalid\n")
+        kq.append(("devops", cum.prod_configured(), prod_access.cau_hinh(ws, "argo")))
+        with du_an.scope("pa"):
+            kq.append(("devops-envs", "PROD" in argo.envs(), True))
+        (T / "goc/devops.env").write_text("")
+        kq.append(("xoa", cum.prod_configured(), prod_access.cau_hinh(ws, "argo")))
+        check("AC-413", "một luật: prod_configured() == prod_access.cau_hinh(ws,'argo'); đúng khi URL ở biến, Setup hay devops.env; sai khi không có, và khi xoá (không đệm)",
+              not sv_.get("loi") and [(n, a, b) for n, a, b in kq] == [("khong", False, False), ("bien", True, True), ("setup", True, True), ("devops", True, True),
+                                                                        ("devops-envs", True, True), ("xoa", False, False)], [sv_, kq])
+    finally:
+        argo.subprocess.run = _sub
+        os.environ["ARGO_PROD_URL"] = URL_P
+        runner.delete_buffer("argo-bang:PROD")
+        du_an.file().unlink(missing_ok=True)
 finally:
     cum.subprocess.run = _run
     prod_access.forget("argo")
-    prod_access.register("argo", cum.prod_ready)  # trả lại đăng ký thật (bẫy setup_cau.py: _cache 60 s, fn giả sống sót sang test khác)
+    prod_access.register("argo", cum.prod_ready, co=cum.prod_configured)  # trả lại đăng ký thật (bẫy setup_cau.py: _cache 60 s, fn giả sống sót sang test khác)
     sv.shutdown()
     shutil.rmtree(T, ignore_errors=True)
 

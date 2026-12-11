@@ -11,7 +11,8 @@ from nguon.aws import sso
 
 # AC-382 (FR-238): phép kiểm C-PROD-1 của AWS PROD đăng ký lúc cầu nạp màn (không chờ trang nạp, AC-509), để Setup và Connections đọc qua
 # prod_access.view(). fn(ws) chạy ở chế độ nền (chỉ cache SSO); quen: forget("aws") làm lượt kiểm kế tiếp hỏi sts.
-prod_access.register("aws", aws_prod.prod_ready, quen=aws_prod.forget_prod)
+# AC-416 (FR-244): co = «đã cấu hình» theo nguồn (Setup gán profile PROD hoặc có tệp PROD đã lưu), không theo Project khai PROD.
+prod_access.register("aws", aws_prod.prod_ready, quen=aws_prod.forget_prod, co=aws_prod.cau_hinh)
 
 PAGE_DIR = Path(__file__).resolve().parent.parent / "trang"
 PAGE_MIDNIGHT = pages.page_file(PAGE_DIR, "sm", PAGE_DIR / "sm.css")  # PRD Jig Midnight §4.6: màn dựng theo prototype

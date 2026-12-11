@@ -185,6 +185,7 @@ async function appData(page) {
   const curTag = (e, repo) => (D.hang(e).find((r) => r.repo === repo) || {}).tag;
   await page.route(at('/ke-hoach', '/jenkins/ke-hoach'), (route) => { const d = JSON.parse(route.request().postData() || '{}'); json(route, { ma: 'p', env: d.env, co_ma: true, muc: (d.repo || []).map((s) => { const [ten, t] = s.split(':'); return { ten, params: ['IMAGE_TAG=' + (t || 'abcdef01')], trung: !!t && curTag(d.env, ten) === t }; }) }); });
   await page.route(at('/ma/nho'), (route) => json(route, { nho: false }));
+  await page.route(at('/jenkins/quyen'), (route) => json(route, { co: false, san_sang: null, ap_dung: false })); // AC-412: không tab PROD, giữ 1:1 với prototype
   await page.route(at('/jenkins/rebuild/tham-so'), (route) => json(route, { params: [], khac: [], giong: true })); // FR-224: hộp Rebuild đọc param gốc trước khi mở; rỗng → câu y prototype
   // D-02: Retrigger Helm dựng kế hoạch ngầm (chỉ đọc ở cầu) rồi mở guard của prototype; ở đây trả kế hoạch dựng từ dữ liệu mẫu
   await page.route(at('/jenkins/helm/ke-hoach'), (route) => { const u = JSON.parse(route.request().postData() || '{}').url || ''; const m = /job\/([^/]+)\/(\d+)\/$/.exec(u) || []; json(route, { ma: 'plan-probe-helm', env: qsEnv(u), kieu: 'helm', co_ma: true, muc: [{ url: u, repo: m[1], so: +m[2], bo: ['Checkout', 'Build', 'Unit Test', 'Security Scans', 'Docker Push', 'Approval'], tiep: +m[2] + 1, diff: [] }] }); });
