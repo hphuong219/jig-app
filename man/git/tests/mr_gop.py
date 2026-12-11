@@ -10,7 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gia_gitlab import SHA, bang_gl, dat_gitlab, ghi, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
+import os  # noqa: E402
+
+from gia_gitlab import SHA, bang_gl, chong_nhau, dat_gitlab, ghi, ghi_luc, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
 
 T = moi_truong("mr-gop")
 http, srv = mo_cau(T)
@@ -77,5 +79,16 @@ dat_gitlab(T, b500)
 c, d = http("/mr/gop", {"pid": 5, "iid": 1, "sha": SHA, "dich": "develop", "squash": False, "xoa_nhanh": False})
 kiem("AC-504", "đọc chi tiết 500: «Jig could not read … nothing was merged.», không gửi",
      d.get("loi") == "Jig could not read this merge request from GitLab, so nothing was merged." and not ghi(T), [d, ghi(T)])
+# AC-519: Approve gửi song song, Merge nhiều vẫn lần lượt (Q1-4b): PUT …/merge sau bắt đầu khi PUT trước đã trả
+for cong_tac in ({"squash": False, "xoa_nhanh": False}, {}):
+    dat_gitlab(T, bang_gl([mr(i) for i in range(1, 4)]))
+    os.environ["GL_TRE"] = "0.2"
+    c, d = http("/mr/gop-nhieu", {"muc": [{"pid": 5, "iid": i, "sha": SHA, **cong_tac} for i in (1, 2, 3)], "dich": "develop"})
+    os.environ.pop("GL_TRE")
+    w = ghi_luc(T)
+    kiem("AC-519", f"merge nhiều 3 MR ({'gl_cmd mr-gop' if cong_tac else 'jenkins_cfm mr-gop'}): 3 PUT …/merge nối tiếp, không hai PUT chồng nhau, đúng thứ tự trang",
+         [x.get("ok") for x in d.get("kq", [])] == [True, True, True] and len(w) == 3 and chong_nhau(w) == 1 and all(w[n + 1]["t0"] >= w[n]["t1"] for n in range(2))
+         and [x["path"].split("/")[-2] for x in w] == ["1", "2", "3"], [d, w])
 srv.shutdown()
-sys.exit(1 if sai() else 0)
+sys.exit
+(1 if sai() else 0)

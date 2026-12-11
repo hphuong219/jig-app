@@ -9,9 +9,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gia_gitlab import SHA, bang_gl, dat_gitlab, ghi, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
+from gia_gitlab import G, SHA, bang_gl, chong_nhau, dat_gitlab, ghi, ghi_luc, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
 
 T = moi_truong("mr-duyet")
+# AC-519: jenkins_cfm.py bọc để ghi lại lệnh cầu gọi (Approve của Git không còn đi jenkins_cfm mr-duyet); đặt trước khi nạp cầu (runner.JK đọc lúc nạp)
+(T / "jk_boc.py").write_text("import os, runpy, sys\nwith open(os.environ['JK_LOG'], 'a') as f: f.write(' '.join(sys.argv[1:3]) + '\\n')\n"
+                             f"sys.path.insert(0, {str(G)!r})\nsys.argv[0] = {str(G / 'jenkins_cfm.py')!r}\nrunpy.run_path(sys.argv[0], run_name='__main__')\n")
+import os  # noqa: E402
+os.environ.update(CAU_JENKINS_PY=str(T / "jk_boc.py"), JK_LOG=str(T / "jk.log"))
 http, srv = mo_cau(T)
 DUYET = {"approved_by": [{"user": {"name": "Khoa Le Van", "username": "khoalv"}}], "approvals_required": 1, "user_has_approved": True, "user_can_approve": False}
 CHUA = {"approved_by": [], "approvals_required": 1, "user_has_approved": False, "user_can_approve": True}
@@ -112,7 +117,63 @@ c, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in (3, 
 kq = d.get("kq") or []
 kiem("AC-504", "lô 3 MR, MR 2 đọc lỗi: MR 3 và MR 1 vẫn approve, kết quả theo thứ tự tick, MR lỗi tên «!2»",
      [(x.get("iid"), bool(x.get("ok"))) for x in kq] == [(3, True), (2, False), (1, True)] and kq[1].get("loi") == DOC and kq[1].get("ten") == "!2"
-     and [w["path"] for w in ghi(T)] == ["projects/5/merge_requests/3/approve", "projects/5/merge_requests/1/approve"], [d, ghi(T)])
+     and sorted(w["path"] for w in ghi(T)) == ["projects/5/merge_requests/1/approve", "projects/5/merge_requests/3/approve"], [d, ghi(T)])  # AC-519: gửi song song, thứ tự gửi tuỳ luồng
+
+# AC-519 (FR-272): Approve lô gửi song song tối đa 4 lời gọi ghi (gl_cmd.py mr-duyet); kiểm mọi MR trước; kết quả, Activity theo thứ tự tick
+TICK = (7, 2, 8, 4, 1, 6, 3, 5)
+tt0 = len((T / "tt.jsonl").read_text().splitlines())
+(T / "jk.log").unlink(missing_ok=True)
+dat_gitlab(T, bang_gl([mr(i) for i in range(1, 9)]))
+os.environ["GL_TRE"] = "0.4"
+c, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in TICK]})
+os.environ.pop("GL_TRE")
+w = ghi_luc(T)
+kq = d.get("kq") or []
+span = w[-1]["t1"] - w[0]["t0"] if w else 99
+kiem("AC-519", f"approve 8 MR, GL_TRE 0,4: từ lời gọi ghi đầu tới cuối {span:.2f} s < 1,2 s (nối tiếp là 3,2 s)", len(w) == 8 and span < 1.2 and all(x.get("ok") for x in kq), [d, span])
+kiem("AC-519", f"không quá 4 lời gọi ghi chồng nhau (có {chong_nhau(w)}), mỗi lời gọi kèm sha đã xem",
+     2 <= chong_nhau(w) <= 4 and all(x["data"] == {"sha": [SHA]} for x in w), w)
+tt = [json.loads(x) for x in (T / "tt.jsonl").read_text().splitlines()[tt0:]]
+kiem("AC-519", "kết quả và dòng Activity approve-mr theo đúng thứ tự tick",
+     [x.get("iid") for x in kq] == list(TICK) and [x["mr"]["iid"] for x in kq] == list(TICK)
+     and [x["doi_tuong"].rsplit("/", 1)[-1] for x in tt if x["thao_tac"] == "approve-mr"] == [str(i) for i in TICK], [kq, tt])
+kiem("AC-519", "Approve của Git không gọi jenkins_cfm.py mr-duyet", not [x for x in ((T / "jk.log").read_text().splitlines() if (T / "jk.log").exists() else []) if x.startswith("mr-duyet")],
+     (T / "jk.log").read_text() if (T / "jk.log").exists() else "")
+tt0 = len((T / "tt.jsonl").read_text().splitlines())
+dat_gitlab(T, bang_gl([mr(i) for i in range(1, 6)]), http={"POST projects/5/merge_requests/3/approve": [409, {"message": "SHA does not match HEAD"}]})
+c, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in (1, 2, 3, 4, 5)]})
+kq = d.get("kq") or []
+tt = [json.loads(x) for x in (T / "tt.jsonl").read_text().splitlines()[tt0:] if json.loads(x)["thao_tac"] == "approve-mr"]
+kiem("AC-519", "lô 5, MR thứ 3 bị GitLab trả 409: «New commits arrived…», 4 MR khác ok; Activity MR 3 là loi",
+     [bool(x.get("ok")) for x in kq] == [True, True, False, True, True] and kq[2].get("loi") == "New commits arrived, so nothing was approved. Review it again."
+     and len(ghi(T)) == 5 and [x["ket_qua"] for x in tt] == ["ok", "ok", "loi", "ok", "ok"], [kq, tt])
+dat_gitlab(T, bang_gl([mr(1), mr(2, sha="b" * 40), mr(3)]), http={"POST projects/5/merge_requests/3/approve": [403, {"error": "insufficient_scope"}]})
+c, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in (1, 2, 3)]})
+kq = d.get("kq") or []
+kiem("AC-519", "kiểm trước khi gửi: MR 2 đổi sha không gửi; MR 3 403 insufficient_scope ra câu token; chỉ 2 lời gọi ghi",
+     [bool(x.get("ok")) for x in kq] == [True, False, False] and "New commits arrived" in kq[1].get("loi", "") and "cannot approve" in kq[2].get("loi", "")
+     and sorted(x["path"] for x in ghi(T)) == ["projects/5/merge_requests/1/approve", "projects/5/merge_requests/3/approve"], [kq, ghi(T)])
+dat_gitlab(T, bang_gl([mr(1)]))
+c, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": 1, "sha": SHA}]}, du_an=None)
+kiem("AC-519", "Approve không header Project: cầu từ chối, 0 lời gọi ghi", (c >= 400 or d.get("loi")) and not ghi(T), [c, d, ghi(T)])
+from nguon.gitlab import client as glc  # noqa: E402
+try:
+    glc.run("mr-duyet", f"5:1:{SHA}")
+    ra = "chạy"
+except Exception as e:  # noqa: BLE001
+    ra = type(e).__name__
+kiem("AC-519", "client.run mr-duyet ngoài phạm vi Project: dừng (owner.need_scope), không gửi", ra == "ProjectError" and not ghi(T), [ra, ghi(T)])
+from man.git.cau import mr as mr_cau  # noqa: E402
+goc_run, goi_run = glc.run, []
+glc.run = lambda *a, limit=0: goi_run.append(a) or (124, "Not finished after 90 s: mr-duyet 5:1:x 5:2:x\n")
+try:
+    het = glc.approve_many([(5, 1, SHA), (5, 2, SHA)])
+finally:
+    glc.run = goc_run
+cau_het = mr_cau.approve_result({"repo": "svc", "url": "https://gitlab.gia.invalid/g/pay/svc/-/merge_requests/1"}, 1, SHA, *het[(5, 1)])
+kiem("AC-519", "hết giờ cả lượt mr-duyet: mọi MR cùng (124, …), một tiến trình; câu «may have gone through» kèm link, kieu khong_ro",
+     len(goi_run) == 1 and set(het) == {(5, 1), (5, 2)} and all(v[0] == 124 for v in het.values()) and cau_het.get("kieu") == "khong_ro"
+     and "may have gone through" in cau_het.get("loi", "") and cau_het.get("url", "").endswith("/1"), [goi_run, het, cau_het])
 srv.shutdown()
 print("gọi GitLab giả:", len(loi_goi(T)))
 sys.exit(1 if sai() else 0)

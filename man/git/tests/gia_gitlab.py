@@ -86,7 +86,9 @@ def http(method, url, headers, data=None, timeout=60):
     if url.endswith("/api/graphql"):
         return _gql(data)
     path = url.split("/api/v4/", 1)[-1]
-    _log({"m": method, "path": path, "data": urllib.parse.parse_qs((data or b"").decode())})
+    t0 = time.time()
+    time.sleep(float(os.environ.get("GL_TRE") or 0))  # AC-519: lời gọi ghi cũng chậm GL_TRE, để đo ghi song song; t0, t1: lúc bắt đầu, lúc trả
+    _log({"m": method, "path": path, "data": urllib.parse.parse_qs((data or b"").decode()), "t0": t0, "t1": time.time()})
     code, body = HTTP.get(method + " " + path, [200, {"state": "closed"}])
     if code >= 400: raise HttpError(code, url, json.dumps(body))
     return code, {}, json.dumps(body).encode()
@@ -190,8 +192,23 @@ def loi_goi(T: Path) -> list:
 
 
 def ghi(T: Path) -> list:
-    """Chỉ các lời gọi ghi (POST, PUT) tới GitLab giả."""
-    return [c for c in loi_goi(T) if "m" in c]
+    """Chỉ các lời gọi ghi (POST, PUT) tới GitLab giả, bỏ lúc gọi (t0, t1; xem ghi_luc)."""
+    return [{k: v for k, v in c.items() if k not in ("t0", "t1")} for c in loi_goi(T) if "m" in c]
+
+
+def ghi_luc(T: Path) -> list:
+    """AC-519: lời gọi ghi kèm t0 (bắt đầu), t1 (trả), xếp theo t0."""
+    return sorted([c for c in loi_goi(T) if "m" in c], key=lambda c: c["t0"])
+
+
+def chong_nhau(calls: list) -> int:
+    """AC-519: số lời gọi ghi chạy cùng lúc nhiều nhất (theo t0, t1)."""
+    ev = sorted([(c["t0"], 1) for c in calls] + [(c["t1"], -1) for c in calls], key=lambda e: (e[0], e[1]))
+    n = top = 0
+    for _, d in ev:
+        n += d
+        top = max(top, n)
+    return top
 
 
 def chay_gl(T: Path, *lenh: str, gl: dict | None = None, http: dict | None = None, du_an: str = "pay") -> tuple[int, str, str, list]:
@@ -199,5 +216,5 @@ def chay_gl(T: Path, *lenh: str, gl: dict | None = None, http: dict | None = Non
     log.unlink(missing_ok=True)
     env = {**os.environ, "GL_GIA": json.dumps(gl or {}), "HTTP_GIA": json.dumps(http or {}), "HTTP_LOG": str(log), "JIG_DU_AN": du_an}
     p = subprocess.run([sys.executable, str(GL_PY), *lenh], capture_output=True, text=True, timeout=60, cwd=str(G), env=env)
-    calls = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+    calls = [{k: v for k, v in json.loads(x).items() if k not in ("t0", "t1")} for x in log.read_text().splitlines()] if log.exists() else []  # lúc gọi: ghi_luc(T)
     return p.returncode, p.stdout, p.stderr, calls

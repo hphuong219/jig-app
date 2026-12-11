@@ -31,23 +31,28 @@ def read_error(k: dict, write_jobs: str) -> dict | None:
     return {"loi": f"{k['loi']} Nothing was {write_jobs}.", "kieu": k.get("kieu", "loi")} if k.get("loi") else None
 
 
-def approve_one_mr(k: dict, pid: int, iid: int, sha: str) -> dict:
+def approve_check(k: dict, pid: int, iid: int, sha: str) -> tuple[dict | None, dict | None]:
+    """AC-519: kiểm một MR trước khi gửi approve → (hàng MR, None) nếu gửi được, (None, lỗi) nếu không."""
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
     if k.get("loi"):
-        return read_error(k, "approved")
+        return None, read_error(k, "approved")
     if m.get("loi") if m else k.get("loi_repo"):
-        return {"loi": "Jig could not read this merge request from GitLab, so nothing was approved."}
+        return None, {"loi": "Jig could not read this merge request from GitLab, so nothing was approved."}
     if not m:
-        return {"loi": "This merge request is no longer open."}
+        return None, {"loi": "This merge request is no longer open."}
     if m["sha"] != sha:
-        return {"loi": "New commits arrived, so nothing was approved. Review it again."}
+        return None, {"loi": "New commits arrived, so nothing was approved. Review it again."}
     if m["nhap"]:
-        return {"loi": "This merge request is a draft."}
+        return None, {"loi": "This merge request is a draft."}
     if m["da_duyet"]:
-        return {"loi": "You already approved this merge request."}
+        return None, {"loi": "You already approved this merge request."}
     if m["duoc"] is False:
-        return {"loi": "GitLab does not let you approve this merge request."}
-    rc, out = runner.run("mr-duyet", str(pid), str(iid), sha, limit=60)
+        return None, {"loi": "GitLab does not let you approve this merge request."}
+    return m, None
+
+
+def approve_result(m: dict, iid: int, sha: str, rc: int, out: str) -> dict:
+    """AC-519: kết quả gửi approve một MR → Activity (gọi ở luồng chính, theo thứ tự tick) và câu cho trang."""
     activity.log_event("DUYET-MR", m["repo"], "!%s" % iid, sha[:8], "rc=%s" % rc)
     activity.log_action("approve-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=sha[:8])
     if rc == 0:
@@ -61,7 +66,8 @@ def approve_one_mr(k: dict, pid: int, iid: int, sha: str) -> dict:
 
 
 def approved_mr(item: list, confirm_code: str) -> dict:
-    """GHI: Approve các MR người dùng đã tick, gõ mã một lần, mỗi MR đúng commit đã xem. Chỉ MR trong danh sách của project đang chọn, chỉ approve."""
+    """GHI: Approve các MR người dùng đã tick, gõ mã một lần, mỗi MR đúng commit đã xem. Chỉ MR trong danh sách của project đang chọn, chỉ approve.
+    AC-519 (FR-272): kiểm mọi MR trước, gửi các MR qua kiểm trong một lượt (gl.approve_many, tối đa 4 cùng lúc), rồi ghi Activity và kết quả theo thứ tự tick."""
     item_list = {(int(x["pid"]), int(x["iid"])): str(x["sha"]) for x in item}
     if not 1 <= len(item_list) <= APPROVE_MAX:
         return {"loi": f"Tick between 1 and {APPROVE_MAX} merge requests."}
@@ -72,7 +78,12 @@ def approved_mr(item: list, confirm_code: str) -> dict:
     if read_error(k, "approved"):
         return read_error(k, "approved")
     name = {(x["pid"], x["iid"]): f"{x['repo']} !{x['iid']}" for x in k.get("mr", []) if x.get("repo")}
-    res = [{"ten": name.get(c, "!%s" % c[1]), "pid": c[0], "iid": c[1], **approve_one_mr(k, c[0], c[1], sha)} for c, sha in item_list.items()]
+    checked = {c: approve_check(k, c[0], c[1], sha) for c, sha in item_list.items()}
+    sent = gl.approve_many([(*c, item_list[c]) for c, (m, _) in checked.items() if m])
+    res = []
+    for c, sha in item_list.items():  # thứ tự tick
+        m, refused = checked[c]
+        res.append({"ten": name.get(c, "!%s" % c[1]), "pid": c[0], "iid": c[1], **(refused or approve_result(m, c[1], sha, *sent[c]))})
     gl.drop_pages()
     ok = [(x["pid"], x["iid"]) for x in res if x.get("ok")]
     again = {(m["pid"], m["iid"]): m for m in gl.mr_rows(ok, check=False).get("mr", []) if "sha" in m} if ok else {}  # AC-504: một lượt đọc lại cho mọi MR đã approve

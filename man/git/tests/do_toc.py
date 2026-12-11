@@ -27,8 +27,8 @@ def dong(ca: str, goi: int, giay: float, max_goi: int, max_giay: float, dung: bo
 
 
 def approve(http, T, gl) -> None:
-    """AC-504: approve 1 ≤ 7 lời gọi, ≤ 1,2 s; approve 20 ≤ 125 lời gọi, ≤ 12 s (ghi nối tiếp)."""
-    for n, max_goi, max_giay in ((1, 7, 1.2), (20, 125, 12.0)):
+    """AC-504: approve 1 ≤ 7 lời gọi, ≤ 1,2 s. AC-519: approve 20 ≤ 125 lời gọi, ≤ 5 s (ghi song song tối đa 4; lời gọi ghi cũng chậm GL_TRE)."""
+    for n, max_goi, max_giay in ((1, 7, 1.2), (20, 125, 5.0)):
         dat_gitlab(T, gl)
         t = time.monotonic()
         _, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in range(1, n + 1)]})

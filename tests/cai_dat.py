@@ -29,6 +29,9 @@ import devops_cau as D  # noqa: E402
 
 ROOT_TABLE = D.status_table  # AC-66 thay hàm này cho cả tiến trình
 ROOT_ROWS = D.mr_rows  # AC-504: Approve, Merge kiểm trước và đọc lại qua nguon/gitlab mr_rows (chỉ MR đã tick); test giả hàm này, xong trả lại
+# AC-519: Approve của Git gửi qua gl.approve_many (một tiến trình gl_cmd mr-duyet). Test ở đây giả runner.run, nên approve_many đi qua D.run lúc gọi,
+# mỗi MR một lệnh ("mr-duyet", pid, iid, sha) như trước; hợp đồng thật của approve_many: man/git/tests/mr_duyet.py, gl_lenh.py
+D.approve_many = lambda items: {(int(p), int(i)): D.run("mr-duyet", str(p), str(i), sha, limit=60) for p, i, sha in items}
 
 read = lambda t: (G / t).read_text(encoding="utf8")
 FAKE_TOKEN = "glpat-KHONG-DUOC-LO-1234"

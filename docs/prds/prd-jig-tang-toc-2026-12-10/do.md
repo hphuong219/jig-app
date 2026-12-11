@@ -40,3 +40,45 @@ Byte HTML và số request lúc mở app trên WebKit: chưa đo, `tests/e2e_khu
 Trước: kiểm trước đọc cả nhóm (`jenkins_cfm mr-ds`, 2n+1 lời gọi với n = 30 MR mở), đọc lại mỗi MR một tiến trình `mr-mot` nối tiếp.
 Sau: kiểm trước một tiến trình `gl_cmd mr-mot --kiem p:i …` (chi tiết + approvals mỗi MR, song song); đọc lại một tiến trình `mr-mot p:i …` cho mọi MR đã approve.
 approve 20 nhanh hơn ước của plan (≈ 11 s) vì ghi qua `jenkins_cfm mr-duyet` trên .203 chỉ ≈ 0,15–0,2 s/tiến trình.
+
+## AC-510 (FR-274): đổi Project/Workspace chỉ nạp lại màn đang hiện, Waiting, Jenkins
+
+Đo 2026-12-11 trên .203, `node tests/do_khung_nap.cjs`: đứng ở Secrets, đã mở Git, API, Setup; trước = shell.html của 201662d (AC-509).
+
+| đo | trước | sau |
+|---|---|---|
+| đổi Project: khung nạp lại | `ct jk gt sm ap cd` (6) | `ct jk sm` (3) |
+| đổi Workspace (đích Git): khung nạp lại | `ct jk gt sm ap cd` (6) | `ct jk gt` (3) |
+| khung ẩn còn tài liệu Project cũ | `gt ap cd sm ap cd` | (không) |
+| mở API sau khi đổi | — | `ap` nạp một lần, Project mới |
+| SSH nạp lại | 0 | 0 |
+
+Khung có việc dở chỉ được giữ khi đổi từ Setup hay cửa sổ khác (`capKhung`); đổi bằng `doi`/`doiDa` thì người dùng đã đồng ý bỏ việc dở ở hộp «Switch anyway?» (lead chấp nhận 2026-12-11).
+
+## AC-519 (FR-272): Approve lô gửi song song tối đa 4 trong gl_cmd
+
+Đo 2026-12-11 trên .203, `python3 man/git/tests/do_toc.py approve`: GitLab giả, GL_TRE = 0,15 s cho cả lời gọi đọc lẫn ghi, 30 MR mở.
+
+| ca | trước (1d3da3a) | sau |
+|---|---|---|
+| approve 20 | 8,04 s, 120 lời gọi | 3,12–3,13 s, 120 lời gọi |
+| approve 1 | 0,86 s | 0,87–0,89 s |
+| merge 1 | — | 0,57 s, 3 lời gọi |
+
+Số «trước» 4,97–5,00 s ở mục AC-504 đo khi lời gọi ghi chưa chịu GL_TRE; so với 8,04 s mới cùng điều kiện. Còn đo trên Mac với GitLab thật (approve 2–4 MR).
+
+## AC-511 (FR-275): ánh xạ app → (repo, env) sống 10 phút; thao tác một app không gọi app-ds
+
+Đo 2026-12-11 trên .203, `python3 man/argo/tests/do_tang_toc.py AC-511` (ĐẾM, Argo giả 0,15 s/request, đệm bảng đã nguội). Mỗi ô: trước → sau.
+
+| thao tác | GET danh sách app | app-ds | tiến trình con | security | ms |
+|---|---|---|---|---|---|
+| Why? | 1→0 | 1→0 | 2→1 | 12→6 | 1223→1029 |
+| Links | 1→0 | 1→0 | 2→1 | 12→6 | 445→234 |
+| Sync mở | 1→0 | 1→0 | 2→1 | 12→6 | 615→378 |
+| Hard refresh | 1→0 | 1→0 | 2→1 | 12→6 | 431→215 |
+| Restart mở | 1→0 | 1→0 | 4→3 | 24→18 | 2082→1932 |
+| lô Sync: mở app 1 | 1→0 | 1→0 | 2→1 | — | 593→367 |
+| lô Sync: mở app 2 | 1→0 | 1→0 | 2→1 | — | 581→372 |
+
+`luc` của mục ánh xạ = lúc Argo trả bảng (hạn đệm trừ ttl), làm mới mỗi khi bảng thấy lại app.

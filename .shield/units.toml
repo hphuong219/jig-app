@@ -3204,3 +3204,38 @@ scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "t
 receipt_cmd = "python3 tools/bien_lai.py AC-509 tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs"
 falsifier = "mở app ở Jenkins mà khung nào ngoài Waiting, Jenkins, SSH có tài liệu, hay có request /setup/* (trừ /cai-dat/trang-thai) hoặc /api/*; ⌘, hay Fix in Setup lúc Setup chưa nạp mà không tới đúng mục; đổi Project trước khi mở Secrets mà Secrets nạp Project cũ"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-519"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Approve lô ở Git gửi song song tối đa 4, trong gl_cmd (Q1-4a)"
+scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-519 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "approve 20 (30 MR mở, GL_TRE 0,15) > 5 s; > 4 lời gọi ghi chồng nhau; kết quả/Activity khác thứ tự tick; Merge nhiều có hai PUT …/merge chồng nhau"
+after = ["AC-504"]
+
+[[unit]]
+id = "AC-510"
+type = "AC"
+fr = ["FR-274", "FR-133"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Đổi Project/Workspace chỉ nạp lại màn đang hiện, Waiting, Jenkins"
+scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "tests/ws_nap.cjs", "tests/do_khung_nap.cjs", "tests/e2e_khung_nap_wk.sh", "docs/prds/prd-jig-tang-toc-2026-12-10/prd.md"]
+receipt_cmd = "node --test tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs && node tests/do_khung_nap.cjs"
+falsifier = "đổi Project hay Workspace mà > 3 khung nạp lại; khung ẩn không việc dở còn tài liệu của Project cũ (gửi được request mang X-Jig-Project cũ); mở Secrets hay API sau đó thấy Project cũ; SSH nạp lại hay mất tab sau hai lần đổi; khung có việc dở không được giữ"
+after = ["AC-509"]
+
+[[unit]]
+id = "AC-511"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ánh xạ app → (repo, env) sống 10 phút; thao tác một app không gọi app-ds"
+scope = ["man/argo/cau/argo.py", "man/argo/tests/argo_cau_midnight.py", "tests/argo_sync.py", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-511 man/argo/tests/argo_cau_midnight.py tests/argo_sync.py"
+falsifier = "sau khi bảng đã đọc và qua 20 s, Why?, Links, Sync mở, Hard refresh hay Restart mở có GET danh sách app > 0; lô 3 app mà app thứ 2 gọi app-ds; đổi Project mà ánh xạ cũ vẫn dùng; mục quá 10 phút vẫn dùng"

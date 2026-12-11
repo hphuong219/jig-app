@@ -71,6 +71,8 @@ if C == "mr-mot":  # AC-504: chỉ MR của Project trong tiến trình con (JIG
     want = {tuple(int(x) for x in v.split(":")) for v in sys.argv[2:] if ":" in v}
     print(json.dumps({"mr": [{"pid": 5, "repo": "svc", "iid": iid, "tieu_de": M, "url": "", "sha": "sha-" + M, "nguon": "f", "dich": "main", "tac_gia": "x", "luc": "1", "nhap": False,
                               "xung_dot": False, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": True}] if (5, iid) in want else [], "loi_repo": {}}))
+elif C == "mr-duyet":  # AC-519: Approve của màn Git gửi qua gl_cmd.py mr-duyet pid:iid:sha …
+    print(json.dumps({"kq": {v.rsplit(":", 1)[0]: [0, "OK"] for v in sys.argv[2:]}}))
 else: print("OK")
 """ % str(GOI))
 (T / "gia/argo_token.py").write_text("""

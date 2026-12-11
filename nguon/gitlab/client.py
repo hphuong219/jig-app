@@ -1,11 +1,12 @@
 """Đọc và ghi GitLab từ cầu (FR-215, nguon/gitlab). Token chỉ ở tiến trình con.
 - mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; Waiting dùng hàm này.
+- approve_many(items) (AC-519): approve các MR đã kiểm trong một tiến trình gl_cmd.py `mr-duyet`, tối đa 4 lời gọi ghi cùng lúc.
 - mr_rows(pairs, check) (AC-504): kiểm trước khi ghi và đọc lại sau ghi của màn GitLab, chỉ các MR đã tick, một tiến trình gl_cmd.py `mr-mot` đọc song song.
 - Màn GitLab Midnight (FR-186 đến FR-190) qua nguon/gitlab/gl_cmd.py (run): mr_page(state, new) cho Open, Merged, Closed; mr_row(pid, iid); mr_detail(pid, iid);
-  unapprove, close, merge (squash, xoá nhánh nguồn). Ghi approve, merge cũ, tag vẫn qua runner.run (mr-duyet, mr-gop, tao-tag của jenkins_cfm.py).
+  unapprove, close, merge (squash, xoá nhánh nguồn), approve_many. Ghi approve của Waiting, merge cũ, tag vẫn qua runner.run (mr-duyet, mr-gop, tao-tag của jenkins_cfm.py).
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), unapprove(pid, iid), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_rows(pairs, check), approve_many(items), mr_detail(pid, iid, new), drop_pages(), drop_details(), unapprove(pid, iid), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import cai_dat
 from cau import config, owner, runner
 
 GL_PY = os.environ.get("CAU_GITLAB_PY", str(Path(__file__).resolve().parent / "gl_cmd.py"))
-WRITES = frozenset({"mr-bo-duyet", "mr-dong", "mr-gop"})  # lệnh ghi của gl_cmd.py
+WRITES = frozenset({"mr-bo-duyet", "mr-dong", "mr-gop", "mr-duyet"})  # lệnh ghi của gl_cmd.py
 STATES = ("opened", "merged", "closed")
 MEMO_S = {"opened": 20, "merged": 60, "closed": 60}
 
@@ -117,6 +118,22 @@ def unapprove(pid: int, iid: int) -> tuple[int, str]:
 
 def close(pid: int, iid: int) -> tuple[int, str]:
     return run("mr-dong", str(int(pid)), str(int(iid)), limit=60)
+
+
+def approve_many(items: list) -> dict:
+    """AC-519 (FR-272) GHI: approve các MR [(pid, iid, sha)] đã kiểm, một tiến trình gl_cmd.py `mr-duyet`, tối đa 4 lời gọi cùng lúc.
+    {(pid, iid): (rc, out)}; out như lệnh ghi một MR (`OK …`, `GitLab <mã>: …`). Hết giờ hay cả tiến trình lỗi: mọi mục cùng (rc, out)."""
+    keys = [(int(p), int(i)) for p, i, _ in items]
+    if not keys:
+        return {}
+    rc, out = run("mr-duyet", *[f"{p}:{i}:{x[2]}" for (p, i), x in zip(keys, items)], limit=90)
+    try:
+        kq = json.loads(out.strip().splitlines()[-1]).get("kq") if rc == 0 else None
+    except (IndexError, ValueError, AttributeError):
+        kq = None
+    if not isinstance(kq, dict):
+        return {c: (rc or 1, out) for c in keys}
+    return {c: tuple(kq.get(f"{c[0]}:{c[1]}") or (1, "GitLab 0: no result")) for c in keys}
 
 
 def accept_mr(pid: int, iid: int, sha: str, squash: bool | None, delete: bool | None) -> tuple[int, str]:
