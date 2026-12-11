@@ -89,7 +89,7 @@ def ac62():
 
 def ac63():
     """Đặt mã trong app: lần đầu không cần mã cũ, đổi mã phải đúng mã cũ, sai nhiều lần thì khoá, không ghi mã vào nhật ký."""
-    short = D.setup_set_code("ngan", "")
+    short = D.setup_set_code("", "")  # AC-463: mã rỗng vẫn bị từ chối (ngưỡng 10 ký tự đã bỏ)
     head = D.setup_set_code("ma-dau-tien-123", "")
     wrong = D.setup_set_code("ma-khac-99999", "sai-roi")
     still_old = D.check_code("ma-dau-tien-123") is None
@@ -1392,7 +1392,45 @@ def ac127():
     return True
 
 
-AC = {"AC-60": ac60, "AC-61": ac61, "AC-62": ac62, "AC-63": ac63, "AC-64": ac64, "AC-65": ac65, "AC-66": ac66, "AC-67": ac67, "AC-68": ac68, "AC-69": ac69, "AC-70": ac70, "AC-71": ac71, "AC-72": ac72, "AC-73": ac73, "AC-74": ac74, "AC-75": ac75, "AC-76": ac76, "AC-80": ac80, "AC-82": ac82, "AC-86": ac86, "AC-87": ac87, "AC-88": ac88, "AC-89": ac89, "AC-90": ac90, "AC-91": ac91, "AC-92": ac92, "AC-98": ac98, "AC-99": ac99, "AC-104": ac104, "AC-105": ac105, "AC-106": ac106, "AC-107": ac107, "AC-110": ac110, "AC-111": ac111, "AC-112": ac112, "AC-127": ac127}
+def ac463():
+    """AC-463: mã xác nhận 1..200 ký tự ở Setup (/cai-dat/ma) và dat-ma; rỗng, dài hơn 200, hai ô lệch, đổi không có mã cũ vẫn bị từ chối; mã ngắn mở cổng."""
+    import io
+    from cau import codes
+    D.CODE_FILE.unlink(missing_ok=True)
+    codes.lock_until, codes.wrong_streak = 0, 0
+    empty, long_ = D.setup_set_code("", ""), D.setup_set_code("x" * 201, "")
+    none_saved = not D.CODE_FILE.exists()
+    one = D.setup_set_code("1", "")
+    gate_one = D.check_code("1") is None
+    no_old = D.setup_set_code("12", "")
+    two = D.setup_set_code("12", "1")
+    gate_two = D.check_code("12") is None and D.check_code("1") is not None
+    top = D.setup_set_code("y" * 200, "12")
+    gate_top = D.check_code("y" * 200) is None
+    codes.lock_until, codes.wrong_streak = 0, 0
+
+    def cli(*answers):  # dat-ma: getpass giả, trả (đã lưu?, câu in ra)
+        it, old_gp, out = iter(answers), codes.getpass.getpass, io.StringIO()
+        codes.getpass.getpass = lambda _p="": next(it)
+        try:
+            with contextlib.redirect_stdout(out):
+                codes.set_code()
+            return True, out.getvalue()
+        except SystemExit as e:
+            return False, str(e)
+        finally:
+            codes.getpass.getpass = old_gp
+    c_empty, c_long, c_diff = cli("", ""), cli("z" * 201, "z" * 201), cli("ab", "ac")
+    c_one = cli("7", "7")
+    gate_cli = D.check_code("7") is None
+    page = read("man/setup/trang/setup.js")
+    codes.lock_until, codes.wrong_streak = 0, 0
+    return (empty.get("loi") and long_.get("loi") and none_saved and one == {"ok": True} and gate_one and no_old.get("loi") and two == {"ok": True} and gate_two
+            and top == {"ok": True} and gate_top and not c_empty[0] and not c_long[0] and not c_diff[0] and c_one[0] and gate_cli
+            and "1 to 200" in empty["loi"] and "10 or more" not in page and "more characters" not in page and "at least 10" not in read("cau/codes.py"))
+
+
+AC = {"AC-60": ac60, "AC-61": ac61, "AC-62": ac62, "AC-63": ac63, "AC-64": ac64, "AC-65": ac65, "AC-66": ac66, "AC-67": ac67, "AC-68": ac68, "AC-69": ac69, "AC-70": ac70, "AC-71": ac71, "AC-72": ac72, "AC-73": ac73, "AC-74": ac74, "AC-75": ac75, "AC-76": ac76, "AC-80": ac80, "AC-82": ac82, "AC-86": ac86, "AC-87": ac87, "AC-88": ac88, "AC-89": ac89, "AC-90": ac90, "AC-91": ac91, "AC-92": ac92, "AC-98": ac98, "AC-99": ac99, "AC-104": ac104, "AC-105": ac105, "AC-106": ac106, "AC-107": ac107, "AC-110": ac110, "AC-111": ac111, "AC-112": ac112, "AC-127": ac127, "AC-463": ac463}
 if __name__ == "__main__":
     selected = [a for a in sys.argv[1:] if a in AC] or list(AC)
     wrong = 0

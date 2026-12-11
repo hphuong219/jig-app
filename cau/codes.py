@@ -47,6 +47,9 @@ code_clock = time.time  # test thay bằng đồng hồ giả để thử mốc 
 request = threading.local()
 
 
+CODE_MAX = 200  # check_typed cắt mã gõ ở 200 ký tự; mã dài hơn không bao giờ khớp
+
+
 def route_begin(needed: bool, verified: bool) -> None:
     request.needed, request.verified = needed, verified
 
@@ -60,9 +63,9 @@ def hash_code(code: str, salt: bytes) -> bytes:
 
 
 def set_code() -> None:
-    code = getpass.getpass("New confirmation code (at least 10 characters): ")
-    if len(code) < 10 or code != getpass.getpass("Repeat the code: "):
-        sys.exit("Code too short, or the two entries do not match. Nothing changed.")
+    code = getpass.getpass("New confirmation code (1 to 200 characters): ")
+    if not 1 <= len(code) <= CODE_MAX or code != getpass.getpass("Repeat the code: "):  # AC-463: bỏ ngưỡng 10 (Authority 11/12)
+        sys.exit("Code empty or longer than 200 characters, or the two entries do not match. Nothing changed.")
     save_code(code)
     print(f"Saved the code hash to {config.CODE_FILE}. No restart needed.")
 
@@ -167,8 +170,8 @@ def code_memory_view() -> dict:
 
 def setup_set_code(new: str, old: str) -> dict:
     """Đổi mã phải qua mã cũ, cùng khoá sai 5 lần như lúc trigger. Mã không vào nhật ký."""
-    if not 10 <= len(new) <= 200:
-        return {"loi": "Use 10 to 200 characters."}
+    if not 1 <= len(new) <= CODE_MAX:  # AC-463: tối thiểu 1 ký tự (Authority 11/12)
+        return {"loi": "Use 1 to 200 characters."}
     if config.CODE_FILE.is_file():
         with code_lock:  # FR-88: đổi mã luôn phải gõ mã cũ, không dùng mã nhớ, và gõ đúng ở đây không bắt đầu nhớ
             now = code_clock()

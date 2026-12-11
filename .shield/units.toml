@@ -3149,6 +3149,29 @@ receipt_cmd = "python3 tests/bat_bien.py AC-405"
 falsifier = "tài liệu còn nói app không bao giờ gọi mạng tìm bản mới, thiếu bước tải appcast.xml và zip lên GitHub Release, hoặc CHANGELOG [Unreleased] không nhắc Check for Updates"
 
 [[unit]]
+id = "AC-461"
+type = "AC"
+fr = ["FR-219"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Form Workspace ở Setup: Save đồng bộ PROD của Project (POST /du-an/prod) với ô tick PROD kể cả khi không chạm ô; workspace 2.0.1 đã gán profile PROD mà Project chưa có PROD thì Save bật PROD cho Jenkins, Argo, API, Waiting"
+scope = ["man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-461 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "workspace có aws-env PROD=aeh-prod-saas mà du-an.json của Project chưa có PROD: Edit rồi Save không chạm gì mà không có POST /du-an/prod {bat:true}, hoặc JIG_ENVS của /jenkins vẫn thiếu PROD; ngược lại Project không có PROD, workspace không có profile PROD, Save mà có POST bật PROD"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-462"
+type = "AC"
+fr = ["FR-91"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Màn /ssh Midnight mở .md/.markdown ở Preview qua mọi lối của openFile() (cây, tạo/đổi tên, Go to file, mo-tep, mở lại workspace) như 1.22; mở kèm số dòng thì Code và nhảy dòng; tab đã mở giữ chế độ đã chọn; .html và tệp khác vẫn mở Code"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.test.cjs"
+falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"
+
+[[unit]]
 id = "AC-393"
 type = "AC"
 fr = ["FR-233"]
@@ -3330,3 +3353,15 @@ scope = ["nguon/aws/prod.py", "nguon/aws/sso.py", "man/secret/cau/midnight.py", 
 receipt_cmd = "python3 tools/bien_lai.py AC-382 man/secret/tests/sm_midnight.py"
 falsifier = "aws giả, sts rc≠0: Fetch bật thì sai; sts rc=0: Fetch tắt vì phiên thì sai; còn chữ «Sign in to PROD» thì sai; phép kiểm gọi sts bằng đường khác hàm của AC-355 thì sai"
 after = ["AC-355", "AC-364", "AC-369", "AC-392"]
+
+[[unit]]
+id = "AC-463"
+type = "AC"
+fr = ["FR-88"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Mã xác nhận 1..200 ký tự (Authority 2026-12-11 «bỏ require chiều dài», «tối thiểu 1 ký tự»): Setup POST /cai-dat/ma và lệnh dat-ma nhận mã từ 1 ký tự, rỗng và >200 vẫn bị từ chối; hai ô phải khớp, đổi mã vẫn gõ mã cũ; mã ngắn mở được cổng xác nhận; bỏ nhãn «10 or more characters», thước màu và «{k} more characters»"
+scope = ["cau/codes.py", "man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs", "tests/cai_dat.py", "docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/setup.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-463 man/setup/tests/setup_midnight.test.cjs tests/cai_dat.py"
+falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi hai ô đều là \"1\" và có mã cũ; mã \"\" hoặc 201 ký tự lưu được (Setup hay dat-ma); đặt \"12\" xong mà check_code(\"12\") không qua; trang còn chữ «10 or more» hay «more characters»"
+needs = ["machine"]

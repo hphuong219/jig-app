@@ -151,7 +151,7 @@ export function nameError(v, names, self) {
 // ── Tệp ──
 export const isLock = (name) => /^\.env(\..*)?$/.test(name); // Q-M13: .env trên host không mở, không tải
 export const isLog = (p) => /\.log(\.\d+)?$|syslog/.test(p);
-export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.md$/.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
+export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.(md|markdown)$/i.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
 export const canPreview = (p) => ['md', 'html'].includes(langOf(p));
 export const iconOf = (r) => (r.dir ? 'folder' : isLock(r.node.ten) ? 'lock' : isLog(r.p) ? 'log' : 'file');
 

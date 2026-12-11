@@ -945,7 +945,7 @@ function projFinder(m, o) {
 async function wsForm(w, atAws = false) {
   const all = !!w && !w.ma;
   const f = w ? { ma: w.ma, ten: w.ten, mau: w.mau, du_an: [...w.du_an], cong_cu: [...w.cong_cu] } : { ma: '', ten: '', mau: [1, 2, 3, 4, 5, 6, 7].slice(0, M.ws.so_mau).find((i) => !M.ws.ds.some((x) => x.mau === i)) || 1, du_an: [], cong_cu: [...RAIL] };
-  const aws = {}; let prod = null, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
+  const aws = {}; let prod = null, prodSent = false, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
   // aws, prod: chỉ phần người dùng đã chạm
   const projOf = (ma) => M.du_an_ds.find((p) => p.ma === ma), first = w && !all ? w.du_an[0] : '', rest = all ? [] : f.du_an.slice(1); // rest: workspace cũ có nhiều Project, giữ nguyên
   const gl = () => (M.addr['general.gitlab'].url || '').replace(/\/+$/, ''), linkOf = (p) => (p && p.nhom && gl() ? `${gl()}/${p.nhom}` : '');
@@ -1040,7 +1040,7 @@ async function wsForm(w, atAws = false) {
         // đổi repo của Project đang dùng, hay sửa workspace đang dùng làm đổi Project: hỏi việc dở
         if ((r && r.own && r.own.ma === M.du_an.ma || f.ma && M.ws.dang.ma === f.ma && !next.includes(M.du_an.ma)) && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return;
         saving = true; ok.disabled = true; msg.textContent = 'Saving…';
-        const swap = swapped(), es = envs(), shown = Object.fromEntries(es.map((e) => [e, e in aws ? aws[e] : savedAws(e)]));
+        const wantProd = prodOn(), hadProd = projects().some((p) => (p.envs || []).includes('PROD')), swap = swapped(), es = envs(), shown = Object.fromEntries(es.map((e) => [e, e in aws ? aws[e] : savedAws(e)]));
         if (!all) {
           if (r) {
             const k = r.own ? await projPost('/du-an/cap-nhat', { repos: r.repos(), ma: r.own.ma }, r.scope) : await projPost('/du-an/them', { ten: f.ten, ma: r.id, tag: r.tag(), repos: r.repos(), chon: false }, r.scope);
@@ -1051,7 +1051,9 @@ async function wsForm(w, atAws = false) {
           const k = await JIG.post('/workspace/luu', { ...(f.ma ? { ma: f.ma } : {}), ten: f.ten, mau: f.mau, du_an: f.du_an, cong_cu: f.cong_cu });
           if (k.loi) { fail(k.loi); return; }
           f.ma = k.ma || f.ma; changed = true; // bước sau hỏng thì Save lại là sửa workspace này, không tạo thêm
-          if (prod !== null) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: prod }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } }
+          // AC-461: ô PROD lấy dấu cả từ profile PROD đã lưu (AC-334); Project chưa có PROD thì Save bật ở Project dù không chạm ô, kẻo Jenkins, Argo, API, Waiting thiếu PROD
+          const want = prod !== null ? prod : wantProd && !hadProd;
+          if (prod !== null || want) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: want }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } prodSent = true; }
         }
         const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
         const gia = Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]]));
@@ -1078,7 +1080,7 @@ async function wsForm(w, atAws = false) {
   }
   if (v !== 'luu') { if (changed) { await load(); shellRead(); draw(); } return; }
   const before = M.du_an.ma;
-  await load(); shellRead(); if (M.du_an.ma !== before || prod !== null || later !== null) reloadTools(TOOL_FRAMES);
+  await load(); shellRead(); if (M.du_an.ma !== before || prodSent || later !== null) reloadTools(TOOL_FRAMES);
   draw(); JIG.toast(`${esc(all ? 'All projects' : f.ten)} saved.${later ? ' Code check continues in the background.' : ''}`);
 }
 
@@ -1086,14 +1088,14 @@ function codeModal(reset) {
   const cd = M.code;
   JIG.modal({
     title: reset ? 'Set a new confirmation code' : cd.set ? 'Change confirmation code' : 'Set a confirmation code', width: 460,
-    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code, 10 or more characters</label><input class="input" type="password" data-c1 autocomplete="off"><div class="st-meter"><i></i></div></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
+    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code</label><input class="input" type="password" data-c1 autocomplete="off"></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Save code', kind: 'primary', value: 1 }],
     onMount(m, done) {
-      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]'), bar = m.querySelector('.st-meter i');
+      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]');
       const chk = () => {
-        const a = c1.value, good = a.length >= 10 && a === c2.value && (!c0 || c0.value.length);
-        bar.style.width = Math.min(100, a.length * 8) + '%'; bar.dataset.lv = a.length >= 14 ? 'ok' : a.length >= 10 ? 'warn' : 'err';
-        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a && a.length < 10 ? `${10 - a.length} more characters.` : '';
+        // AC-463 (Authority 11/12): mã 1..200 ký tự, không ngưỡng 10, không thước; cầu cũng chặn rỗng và >200
+        const a = c1.value, good = a.length >= 1 && a.length <= 200 && a === c2.value && (!c0 || c0.value.length);
+        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a.length > 200 ? 'Use 1 to 200 characters.' : '';
         ok.disabled = !good;
       };
       m.addEventListener('input', chk); chk(); setTimeout(() => (c0 || c1).focus(), 40);

@@ -996,8 +996,8 @@ async function openFile(p, line) {
   const x = X(); if (!x) return;
   if (L.isLock(base(p))) { toast('Jig hides .env on hosts. Use Secrets to read config.', 'warn'); return; } // Q-M13
   let i = tabs.findIndex((s) => s.kind === 'file' && s.host === x.host && s.path === p);
-  if (i < 0) { const n = nodeOf(x, p); tabs.push({ kind: 'file', host: x.host, path: p, mode: 'code', loading: true, at: n && typeof n.luc === 'number' ? n.luc : null, }); i = tabs.length - 1; }
-  const s = tabs[i]; cur = i; s.line = line; drawTabs(); drawHosts(); drawTree(); saveWs(x.host);
+  if (i < 0) { const n = nodeOf(x, p); tabs.push({ kind: 'file', host: x.host, path: p, mode: line == null && L.langOf(p) === 'md' ? 'preview' : 'code', loading: true, at: n && typeof n.luc === 'number' ? n.luc : null, }); i = tabs.length - 1; }
+  const s = tabs[i]; cur = i; s.line = line; if (line != null) s.mode = 'code'; drawTabs(); drawHosts(); drawTree(); saveWs(x.host);
   if (s.loading) { drawEditor(s); await loadFile(s); }
   if (curTab() === s) drawEditor(s);
 }

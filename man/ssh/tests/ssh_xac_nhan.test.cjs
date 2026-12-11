@@ -21,6 +21,7 @@ async function mo(h) {
 }
 const sua = async (S) => {
   await S.bam(`.sh-row[data-p="${HOME}/notes.md"]`); await S.ngat(10);
+  await S.bam('[data-mode="code"]'); await S.ngat(10); // AC-462: .md mở ở Preview
   const ta = S.$('.sh-ed-ta'); ta.value = 'abcd'; ta.oninput(); await S.ngat();
 };
 
