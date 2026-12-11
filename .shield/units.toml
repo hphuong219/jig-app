@@ -3770,3 +3770,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-557 man/jenkins/tests/mr_ngoai_nhom.
 falsifier = "Project g/pay có repo g/other/y có MR mở mà mr_read (và Waiting) không liệt kê thì sai; repo trong nhóm bị đọc riêng (gọi projects/<repo>/merge_requests) hay MR xuất hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; repo ngoài nhóm lỗi 403 mà mất MR của nhóm hay không có loi_repo[<repo>] thì sai; Project chưa có nhóm cho kết quả khác trước thì sai"
 after = []
 needs = ["machine"]
+
+[[unit]]
+id = "AC-558"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Màn Git: gl_cmd.mr_list (Open, Merged, Closed) đọc nguồn từ JC.mr_sources(flt) — nhóm GitLab của Project cộng mỗi repo có link ngoài nhóm một lời gọi; lỗi ghi loi_repo[<repo>]; in_project không đổi nên MR đó xem, approve, merge, close được như MR trong nhóm"
+scope = ["nguon/gitlab/gl_cmd.py", "man/git/tests/mr_ngoai_nhom.py", "man/git/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-558 man/git/tests/mr_ngoai_nhom.py"
+falsifier = "Project g/pay có repo g/other/y có MR mở mà Open của màn Git không có, hay MR merged trong 30 ngày của y không có ở Merged thì sai; projects/<repo trong nhóm>/merge_requests bị gọi hay MR hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; nguồn y 403 mà mất MR của nhóm hay thiếu loi_repo[y] thì sai; mr-mot/mr-xem MR của y trả 404, hay MR của project ngoài Project trả hàng thì sai; Project chưa có nhóm đổi lời gọi hay khong_link thì sai"
+after = ["AC-557"]
+needs = ["machine"]

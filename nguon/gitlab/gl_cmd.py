@@ -53,10 +53,12 @@ def allowed_paths() -> tuple[str, set]:
 
 
 def in_project(full_ref: str) -> bool:
-    """MR thuộc Project: đường project nằm trong nhóm GitLab của Project, hay là repo có link của Project."""
-    path = full_ref.split("!")[0]
+    """MR thuộc Project: đường project nằm trong nhóm GitLab của Project, hay là repo có link của Project (kể cả repo nằm ngoài nhóm).
+    AC-558 (FR-291): so không phân biệt hoa thường, cùng luật «trong nhóm» với JC.mr_sources."""
+    path = full_ref.split("!")[0].strip("/").lower()
     group, repos = allowed_paths()
-    return bool(path) and (path in repos or bool(group) and path.startswith(group + "/"))
+    group = group.lower()
+    return bool(path) and (path in {x.strip("/").lower() for x in repos} or bool(group) and path.startswith(group + "/"))
 
 
 def mark(discussions) -> dict | None:
@@ -215,7 +217,8 @@ def gql_ok(m: dict) -> bool:
 
 
 def mr_list(state: str) -> dict:
-    """MR theo trạng thái của cả nhóm GitLab của Project (Project cũ chưa có nhóm: từng repo có link). Mỗi nguồn lỗi ghi riêng.
+    """MR theo trạng thái của cả nhóm GitLab của Project, cộng mỗi repo có link nằm ngoài nhóm một nguồn (FR-291, AC-558: nguồn từ JC.mr_sources);
+    Project cũ chưa có nhóm: từng repo có link. Mỗi nguồn lỗi ghi riêng. MR trùng (project_id, iid) giữa các nguồn chỉ giữ một.
     AC-346: /user đọc song song với danh sách; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch).
     AC-505: Open cũng qua GraphQL (trừ MR danh sách báo trạng thái merge chưa tính xong: chi tiết, approvals REST); GraphQL trên pool GQL_POOL riêng,
     gửi ngay khi danh sách về, cùng lúc discussions từng MR mở trên pool POOL."""
@@ -225,7 +228,7 @@ def mr_list(state: str) -> dict:
     group, repos = allowed_paths()
     flt = f"state={state}&scope=all&order_by=updated_at&sort=desc&per_page={LIST_MAX[state]}" + ("" if state == "opened" else f"&updated_after={since(DAYS)}")
     with_link = [r for r in JC.SERVICES if P.gitlab(r)]
-    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{flt}")] if group else [(r, r, f"projects/{JC.du_an(r)}/merge_requests?{flt}") for r in with_link]
+    source = JC.mr_sources(flt)
 
     def read(item):
         name, r, path = item
@@ -250,7 +253,12 @@ def mr_list(state: str) -> dict:
         f_me = tp.submit(who)
         t1 = time.monotonic()
         res = list(tp.map(read, source))
-        items = [(m, r) for _, r, its, _ in res for m in its]
+        seen, items = set(), []
+        for _, r, its, _ in res:
+            for m in its:
+                if (m.get("project_id"), m.get("iid")) not in seen:  # AC-558: mr_sources không khử trùng (hai repo cùng link một project ngoài nhóm)
+                    seen.add((m.get("project_id"), m.get("iid")))
+                    items.append((m, r))
         t2 = time.monotonic()
         got_gql = batch_go(gl, [m for m, _ in items if gql_ok(m)], gq)
         ds = {(m["project_id"], m["iid"]): tp.submit(take, f"projects/{int(m['project_id'])}/merge_requests/{int(m['iid'])}/discussions?per_page=100", [])

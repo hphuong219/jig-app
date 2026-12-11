@@ -161,6 +161,18 @@ body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
 .pg-who{font-size:var(--fs-sm);color:var(--ink-2)}
 .pg-note>.grow{flex:1;min-width:0}.pg-note>.pg-act{display:flex;gap:var(--s-3);flex:none;align-self:center}
 [data-pg-tat]{cursor:not-allowed}
+/* AC-553 (FR-291), M-K14: hộp JIG.addRepo dựng từ .modal, .field, .input, .select, .callout, .tag, .spin sẵn có (prototype không có hộp này); không svg mới */
+.addrepo{display:flex;flex-direction:column;gap:var(--s-5)}
+.addrepo-ctx{font-size:var(--fs-sm);color:var(--ink-2);margin:0}
+.addrepo-find{display:flex;gap:var(--s-3)}.addrepo-find>.input{flex:1;min-width:0}
+.addrepo-sug{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2)}
+.addrepo-prog{display:flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-2)}.addrepo-prog>.mono{margin-left:auto;color:var(--ink-3)}
+.addrepo-cand{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-2);margin-top:var(--s-3)}.addrepo-cand>small{color:var(--ink-3);font-size:var(--fs-xs)}
+.addrepo-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-3);padding:var(--s-4);margin-top:var(--s-3);border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface-2)}
+.addrepo-row>input{accent-color:var(--accent);margin:3px 0 0}
+.addrepo-v{display:flex;flex-direction:column;gap:var(--s-2);min-width:0;font-size:var(--fs-sm);overflow-wrap:anywhere}.addrepo-v small{color:var(--ink-3);font-size:var(--fs-xs)}
+.addrepo-env{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.addrepo-why{margin-right:auto;align-self:center;font-size:var(--fs-xs);color:var(--ink-3)}
 .drawer-wrap{position:fixed;inset:0;z-index:75;background:var(--overlay);animation:fade var(--d-2) var(--ease)}
 .drawer{position:absolute;top:0;right:0;bottom:0;width:min(var(--w,720px),96vw);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--shadow-3);animation:slideIn var(--d-3) var(--ease)}
 .drawer-wrap.out{animation:fade var(--d-2) reverse forwards}.drawer-wrap.out .drawer{animation:slideIn var(--d-2) var(--ease) reverse forwards}
