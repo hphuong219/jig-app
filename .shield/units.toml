@@ -3389,3 +3389,16 @@ scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/tes
 receipt_cmd = "python3 tools/bien_lai.py AC-465 man/setup/tests/setup_midnight.test.cjs"
 falsifier = "tick ClassForMe ở All projects rồi Save mà không có POST /du-an/prod {ds:['classforme'],bat:true}; Save không chạm ô mà vẫn có POST /du-an/prod (trừ ca một Project + all.PROD đã lưu); bỏ tick Project cuối có PROD mà workspaces.all.PROD vẫn còn; bỏ tick một Project mà POST gỡ PROD của Project khác; sau Save bật PROD mà không nạp lại các màn (jigNapLai) nên JIG_ENVS thiếu PROD"
 needs = ["machine"]
+
+[[unit]]
+id = "AC-379"
+type = "AC"
+fr = ["FR-237"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "C-PROD-1 Argo PROD: prod_ready() ở nguon/argo/cum.py đọc ARGO_PROD_TOKEN, đăng ký vào prod_access; nút ghi Argo PROD tắt kèm lý do khi chưa sẵn sàng (thành phần AC-369)"
+scope = ["nguon/argo/cum.py", "argo_token.py", "man/argo/**", "tests/e2e_argo_midnight_gia.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/proto/mien_tru.json", "man/setup/tests/setup_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "man/argo/tests/argo_lo.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-379 man/argo/tests/argo_prod.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Argo giả: thiếu token, JWT hết hạn, 401, 403, treo — ca nào có nút ghi bật thì sai; JWT hết hạn mà trạng thái khác het_phien thì sai; Project không có env cụm prod mà prod_ready gọi Argo thì sai"
+needs = ["machine"]
+after = ["AC-381", "AC-364", "AC-369"]

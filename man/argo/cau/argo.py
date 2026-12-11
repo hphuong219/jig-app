@@ -14,7 +14,7 @@ from pathlib import Path
 import du_an
 import to_chuc
 
-from cau import activity, config, owner, runner
+from cau import activity, config, owner, prod_access, runner, workspaces
 from nguon.argo import cum
 
 
@@ -98,11 +98,23 @@ def child(*params: str, limit: int = 60, env: str = "") -> dict:
         r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), *params], capture_output=True, text=True, timeout=limit,
                            env=child_env([e] if e else []))
         k = json.loads(r.stdout.strip().splitlines()[-1])
-        return k if isinstance(k, dict) else {"loi": "argo"}
     except subprocess.TimeoutExpired:
         return {"loi": "qua-gio"}
     except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         return {"loi": "argo"}
+    if not isinstance(k, dict):
+        return {"loi": "argo"}
+    if e and to_chuc.cluster(e) == "prod" and (k.get("loi") == "dang-nhap" or k.get("kieu") in ("dang-nhap", "dang_nhap")):
+        prod_access.forget("argo")  # AC-379: Argo PROD từ chối token giữa chừng: C-PROD-1 kiểm lại (thành het_phien), nút ghi tắt theo
+    return k
+
+
+def prod_src(env: str) -> dict | None:
+    """AC-379 (C-PROD-1): dòng Argo PROD của workspace đang mở cho trang, khi env đi cụm prod; cụm nonprod thì None. Đọc qua prod_access.view (không chặn)."""
+    if to_chuc.cluster(env) != "prod":
+        return None
+    ws = str(workspaces.active().get("ma") or "")
+    return next((r for r in prod_access.view(ws)["ds"] if r["nguon"] == "argo"), None)
 
 
 def find_app(app: str) -> tuple[str, str] | None:
@@ -358,8 +370,9 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
         return {"loi": "repo", "cau": "This project has no such repo.", "env": e}
     st = to_chuc.cluster_state("argo", e)
     head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
+    src = {"src": prod_src(e)} if st["cum"] == "prod" else {}  # AC-379: ngoài đệm của bảng, mỗi lần đọc lấy C-PROD-1 mới của prod_access
     if st["not_set"]:
-        return {**head, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
+        return {**head, **src, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
 
     def fetch():
         k = child("app-bang", du_an.tag(), e.lower(), *([only] if only else config.SERVICES), limit=120, env=e)
@@ -377,7 +390,7 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
                          "pods": [{"ten": clean(x.get("ten"), 253), "tt": clean(x.get("tt"), 60), "ready": bool(x.get("ready")), "khoi_dong": int(x.get("khoi_dong") or 0),
                                    "luc": clean(x.get("luc"), 40), "rs": clean(x.get("rs"), 253)} for x in a.get("pods") or [] if isinstance(x, dict)]})
         return {**head, "apps": apps, "trung": k.get("trung") or {}, "khong": k.get("khong") or [], "luc": time.strftime("%H:%M"), "tag": du_an.tag()}
-    return runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new)
+    return {**runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new), **src}
 
 
 LINK_TTL = 30
