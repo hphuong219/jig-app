@@ -3847,3 +3847,29 @@ receipt_cmd = "python3 tools/bien_lai.py AC-420 tests/pham_vi.py"
 falsifier = "POST /du-an/prod (Origin cầu, JSON, header Project hợp lệ) còn ra 200 hay thân ok; routes.ROUTES hay SCOPE còn khoá /du-an/prod; envs của Project đổi sau lời gọi"
 after = ["AC-417"]
 needs = []
+
+[[unit]]
+id = "AC-427"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-api"
+title = "e2e API: KCSEED thôi gọi POST /du-an/prod (route gỡ ở AC-420); Project thử không cờ PROD vẫn có PROD (AC-415)"
+scope = ["tests/e2e_api_midnight_wk.sh"]
+receipt_cmd = "bash -n tests/e2e_api_midnight_wk.sh"
+falsifier = "tests/e2e_api_midnight_wk.sh còn chuỗi du-an/prod; KCSEED bỏ bước /api/cai hay /api/req/luu"
+after = ["AC-420"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-428"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "tim_du_an.py thôi gọi project.prod_set (cờ PROD của Project bị gỡ ở AC-418); giữ các phép không phụ thuộc cờ"
+scope = ["man/setup/tests/tim_du_an.py"]
+receipt_cmd = "python3 man/setup/tests/tim_du_an.py"
+falsifier = "man/setup/tests/tim_du_an.py còn prod_set; tim_du_an.py đỏ"
+after = ["AC-420"]
+needs = []
