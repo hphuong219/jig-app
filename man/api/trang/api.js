@@ -166,12 +166,12 @@ async function loadVars() {
 
 // ── Dựng màn ──
 function render(host, ctx) {
-  el = host; ctxEnvs = ctx.envs || [];
+  el = host; ctxEnvs = JIG.withProd(ctx.envs || [], true); // AC-415 (D-80): màn API luôn có PROD, đúng một lần, ở cuối
   S.cur = JIG.store.get('api-bo-' + project(), '');
   const side = gd().ben === 'phai' ? 'right' : 'left';
   host.innerHTML = String(JIG.pageHead({ brandName: 'postman', title: 'API', sub: esc(subLine()), actions: html`<button class="btn" data-import>${icon('download')}Import collection</button>` }))
     + `<div class="toolbar" data-envbar></div><div class="ap-grid ${side === 'right' ? 'flip' : ''}"><aside class="card ap-coll"><div class="ap-coll-h" data-collh></div><div class="ap-search"><input class="input" placeholder="Filter requests" data-q></div><div class="ap-tree" data-tree></div></aside><section class="ap-main"><div class="card ap-req" data-req></div><div class="card ap-res" data-res></div></section></div>`;
-  host.querySelector('[data-envbar]').append(JIG.envTabs({ envs: ctx.envs, onChange: () => { S.last = null; S.err = ''; S.flow = null; S.kc = null; drawReq(); drawRes(); loadVars(); kcLoad(); }, busy: envBusy }));
+  host.querySelector('[data-envbar]').append(JIG.envTabs({ envs: ctxEnvs, prod: true, onChange: () => { S.last = null; S.err = ''; S.flow = null; S.kc = null; drawReq(); drawRes(); loadVars(); kcLoad(); }, busy: envBusy }));
   projectBar(host.querySelector('[data-envbar]'));
   const q = host.querySelector('[data-q]');
   q.oninput = drawTree;

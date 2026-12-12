@@ -270,12 +270,13 @@ try:
     check("workspace hai Project, một san_sang một tu_choi: gộp tu_choi, ly_do có «Project ClassForMe:», danh tính bob",
           r["trang_thai"] == "tu_choi" and r["ly_do"].startswith("Project ClassForMe:") and r["danh_tinh"] == "bob", r)
 
-    # Project không có PROD, Project không dùng Keycloak: khong_dung, không grant
+    # AC-415 (D-80): Project không khai PROD vẫn được kiểm (màn API luôn có PROD). Project không dùng Keycloak: khong_dung, không grant
     GRANT.clear()
     du_an.set_prod("classforme", False)
     r = kc_prod.project_status(CODE, fresh=True)
-    check("Project không có env PROD: khong_dung, không grant", r["trang_thai"] == "khong_dung" and not GRANT, (r, GRANT))
+    check("AC-415 Project không cờ PROD, có request Keycloak: được kiểm (không khong_dung), có grant", r["trang_thai"] != "khong_dung" and bool(GRANT), (r, GRANT))
     du_an.set_prod("classforme", True)
+    GRANT.clear()
     for x in ("Me", "Create"):
         post("/api/req/xoa", {"id": BY[x]["id"]})
     goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {}}, list(du_an.ENV_ORDER))

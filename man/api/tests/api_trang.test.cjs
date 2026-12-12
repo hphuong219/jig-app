@@ -943,3 +943,79 @@ test('AC-388 luồng PROD: hộp liệt kê đủ 5 bước (kể cả bước a
     } finally { window.JIG.modal = od; }
   } finally { window.JIG.setEnv('SIT'); }
 });
+
+// ── AC-415 (D-80, FR-243): màn API luôn có PROD, không theo cờ PROD của Project (JIG_ENVS chỉ có env thấp) ──
+const LOW = ['SIT', 'UAT', 'PREPROD'];
+const KC_KD = { nguon: 'keycloak', trang_thai: 'khong_dung', ma: null, ly_do: 'No Keycloak PROD settings in API.', sua: 'setup:prod:keycloak', danh_tinh: null };
+async function moLow(envNho, them = {}, jigEnvs = LOW) {
+  const cu = window.JIG_ENVS;
+  window.JIG_ENVS = jigEnvs.slice();
+  window.JIG_CU = { envNho: () => envNho };
+  return { cu, k: await mo({ '/api/prod': KC_KD, '/api/prod/kiem': KC_KD, ...them }) };
+}
+const xongLow = (cu) => { window.JIG_ENVS = cu; delete window.JIG_CU; window.JIG.setEnv('SIT'); };
+
+test('AC-415 JIG_ENVS không có PROD: thanh env có PROD ở cuối; ngăn kéo có Base URL, Variables, Realm PROD; hộp Import có đích PROD', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: [...LOW, 'PROD'] } });
+  try {
+    assert.deepStrictEqual([...$$('#env-chung button')].map(chu), ['SIT', 'UAT', 'PREPROD', 'PROD']);
+    chonMenu('settings');
+    const dr = $('.drawer');
+    assert.ok(dr.querySelector('[data-goc="PROD"]') && dr.querySelector('[data-bien="PROD"]') && dr.querySelector('[data-realm="PROD"]'), 'ô PROD trong ngăn kéo');
+    bam(dr.querySelector('[data-close]')); await ngat();
+    bam($('[data-import]')); await ngat();
+    const m = modal();
+    assert.deepStrictEqual([...m.querySelectorAll('#ap-imp-env option')].map(chu), ['SIT', 'UAT', 'PREPROD', 'PROD'], 'Q-415-3: Import env cho chọn PROD');
+    bam(m.querySelector('.modal-foot .btn')); await ngat();
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 cầu chưa trả envs (trang dùng env của khung): ngăn kéo vẫn có Base URL, Realm PROD, đúng một lần', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: [] } });
+  try {
+    chonMenu('settings');
+    const dr = $('.drawer');
+    assert.equal(dr.querySelectorAll('[data-goc="PROD"]').length, 1, 'Base URL PROD');
+    assert.ok(dr.querySelector('[data-realm="PROD"]'), 'Realm PROD');
+    bam(dr.querySelector('[data-close]')); await ngat();
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 Project cũ còn PROD trong JIG_ENVS và envs của cầu: PROD đúng một lần, ở cuối', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: ['SIT', 'PROD', 'UAT'] } }, ['SIT', 'PROD', 'UAT']);
+  try {
+    assert.deepStrictEqual([...$$('#env-chung button')].map(chu), ['SIT', 'UAT', 'PROD']);
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 mở app mới (sessionStorage trống, env nhớ lâu dài không phải PROD): API không mở ở PROD', async () => {
+  if (!window.JIG) await mo();
+  for (const nho of [null, 'UAT']) {
+    window.JIG.env = '';
+    const { cu } = await moLow(nho);
+    try {
+      assert.notEqual(window.JIG.env, 'PROD', 'env nhớ ' + nho);
+      assert.equal(window.JIG.env, nho || 'SIT');
+      assert.equal($('#env-chung [aria-selected="true"]').getAttribute('data-env'), nho || 'SIT');
+    } finally { xongLow(cu); }
+  }
+});
+
+test('AC-415 đã chọn PROD trong cửa sổ (Q-415-2), Project không cờ PROD: mở API vẫn ở PROD, không toast «No PROD here»', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('PROD');
+  try {
+    const n0 = toasts().length;
+    window.khiMo(); window.nhanEnv('PROD'); await ngat();
+    assert.equal(window.JIG.env, 'PROD');
+    assert.equal($('#env-chung [aria-selected="true"]').getAttribute('data-env'), 'PROD');
+    assert.ok(!toasts().slice(n0).some((t) => /No PROD here/.test(t)), 'không báo No PROD here');
+  } finally { xongLow(cu); }
+});

@@ -12,6 +12,8 @@
 - Env của trang khớp env của Project (ClassForMe có sẵn: SIT, PT, UAT, PREPROD) không phân biệt hoa thường.
 - AC-387 (PRD bỏ phiên PROD): đọc ở PROD đi qua, không phiên PROD; Keycloak PROD trả 401 invalid_grant thì request dùng Keycloak ở PROD trả {loi, kc: tu_choi},
   không gửi gì; request không đăng nhập vẫn tới (ca đầy đủ ở api_kc_prod.py).
+- AC-415 (D-80, FR-243): ClassForMe không cờ PROD mà màn API vẫn có PROD (envs, Settings giữ PROD khi Save, biến, /api/doc); Project cũ còn PROD không
+  hiện PROD hai lần; kc_prod.co (nguồn keycloak «đã cấu hình») = kc.server + realm.PROD, chỉ đọc tệp.
 Server giả ở 127.0.0.1, HOME và mã ở thư mục tạm; không mạng ngoài loopback.
 """
 import io
@@ -126,7 +128,7 @@ try:
     by = {r["ten"]: r for r in k["req"]}
     check("FR-214", "lưu request: câu trả lời mang cờ ghi, gql từng request và env của Project",
           [(r["ten"], r["ghi"], r["gql"]) for r in k["req"]] == [("Health", False, False), ("Who am I", False, True), ("Approve", True, True), ("Create", True, False)]
-          and k["envs"] == ["SIT", "PT", "UAT", "PREPROD"], k.get("req"))
+          and k["envs"] == ["SIT", "PT", "UAT", "PREPROD", "PROD"], k.get("req"))
     t = get("/api/trang")
     check("FR-214", "/api/trang cũng mang cờ ghi, gql, envs", [r["ghi"] for r in t["req"]] == [False, False, True, True] and t["envs"][0] == "SIT", t)
 
@@ -141,6 +143,64 @@ try:
     check("AC-307", "mutation qua /api/doc: từ chối can_xn, ghi; không gửi gì", k.get("can_xn") and k.get("ghi") and len(NHAN) == n, k)
     k = post("/api/doc", {"env": "SIT", "req": {**by["Health"], "pp": "DELETE"}})
     check("AC-307", "request sửa thành DELETE (chưa lưu) qua /api/doc: cầu quyết là ghi, không gửi", k.get("can_xn") and len(NHAN) == n, k)
+    # AC-415 (D-80, FR-243): ClassForMe không cờ PROD (envs SIT, PT, UAT, PREPROD) mà màn API vẫn có PROD: trang, Settings, biến, gửi
+    import socket  # noqa: E402
+    import subprocess  # noqa: E402
+    import du_an  # noqa: E402
+    from man.api.cau import kc_prod  # noqa: E402
+    check("AC-415", "Project thử không cờ PROD (điều kiện của các phép dưới)", "PROD" not in [str(e) for e in du_an.ENV_ORDER], list(du_an.ENV_ORDER))
+    t = get("/api/trang")
+    check("AC-415", "/api/trang envs có PROD ở cuối, đúng một lần, dù Project không cờ PROD", t["envs"] == ["SIT", "PT", "UAT", "PREPROD", "PROD"], t.get("envs"))
+    s415 = {"goc": {"SIT": GOC, "UAT": GOC, "PREPROD": GOC, "PROD": GOC}, "bien": {"SIT": {"user": "an"}, "PROD": {"tok415": "v"}},
+            "kc": {"server": GOC, "client": "jig", "user": "an", "pass": "p415", "realm": {"PROD": "r415"}}}
+    k = post("/api/cai", s415)
+    check("AC-415", "/api/cai có goc.PROD, bien.PROD, kc.realm.PROD: ok, lưu cả PROD",
+          k.get("ok") and k["goc"].get("PROD") == GOC and goi_api.config(du_an.code())["kc"]["realm"].get("PROD") == "r415", k)
+    k = post("/api/cai", {**s415, "goc": {**s415["goc"], "SIT": GOC + "/v2"}})
+    c = goi_api.config(du_an.code())
+    check("AC-415", "Save Settings lần hai như trang gửi (chỉ đổi goc.SIT): bien.PROD, realm.PROD, goc.PROD còn nguyên",
+          k.get("ok") and c["goc"].get("SIT") == GOC + "/v2" and c["bien"].get("PROD") == {"tok415": "v"} and c["kc"]["realm"].get("PROD") == "r415" and c["goc"].get("PROD") == GOC, c)
+    post("/api/cai", s415)
+    v = get("/api/bien?env=PROD")
+    check("AC-415", "/api/bien?env=PROD trả tên biến của PROD", v.get("ten") == ["tok415"], v)
+    n = len(NHAN)
+    k = post("/api/doc", {"env": "PROD", "req": by["Health"]})
+    check("AC-415", "/api/doc env PROD (Project không cờ PROD): tới server giả, không «Choose an environment of this project.»",
+          k.get("ok") and len(NHAN) == n + 1 and NHAN[-1][:2] == ("GET", "/health") and "Choose an environment" not in json.dumps(k), k)
+    k = post("/api/doc", {"env": "prod", "req": by["Health"]})
+    check("AC-415", "env 'prod' của trang khớp PROD của màn (không phân biệt hoa thường)", k.get("ok") and len(NHAN) == n + 2, k)
+
+    def kc_co_cam() -> tuple:
+        """kc_prod.co("") với mạng, thread, tiến trình con bị cấm: (kết quả, lỗi nếu nó đụng tới chúng)."""
+        def cam(*a, **kw):
+            raise AssertionError("kc_prod.co không được gọi mạng, thread hay tiến trình con")
+        goc = (socket.socket, socket.create_connection, threading.Thread.start, subprocess.Popen)
+        socket.socket, socket.create_connection, threading.Thread.start, subprocess.Popen = cam, cam, cam, cam
+        try:
+            return kc_prod.co(""), None
+        except AssertionError as e:
+            return None, str(e)
+        finally:
+            socket.socket, socket.create_connection, threading.Thread.start, subprocess.Popen = goc
+    g = len(GRANT)
+    r1 = kc_co_cam()
+    goi_api.save_settings(du_an.code(), {**s415, "kc": {**s415["kc"], "realm": {}}}, api.envs())
+    r2 = kc_co_cam()
+    goi_api.save_settings(du_an.code(), {**s415, "kc": {**s415["kc"], "server": ""}}, api.envs())
+    r3 = kc_co_cam()
+    check("AC-415", "kc_prod.co: server + realm.PROD → True; xoá realm.PROD → False; chỉ realm (không server) → False; không mạng, thread, tiến trình con, không grant",
+          r1 == (True, None) and r2 == (False, None) and r3 == (False, None) and len(GRANT) == g, (r1, r2, r3))
+    from cau import prod_access  # noqa: E402
+    check("AC-415", "prod_access: nguồn keycloak đã cấu hình theo kc_prod.co (không theo cờ PROD của Project)",
+          prod_access.cau_hinh("", "keycloak") is False, prod_access.cau_hinh("", "keycloak"))
+    post("/api/cai", s415)
+    check("AC-415", "prod_access.cau_hinh keycloak True khi có server + realm.PROD", prod_access.cau_hinh("", "keycloak") is True, prod_access.cau_hinh("", "keycloak"))
+    KC_OK[0] = True
+    r = kc_prod.project_status(du_an.code(), fresh=True)
+    KC_OK[0] = False
+    check("AC-415", "kc_prod.project_status Project không cờ PROD, Keycloak giả cấp token: san_sang (không khong_dung)", r["trang_thai"] == "san_sang", r)
+    GRANT.clear()  # các phép AC-387 dưới đếm grant từ 0
+
     import du_an  # noqa: E402
     du_an.set_prod("classforme", True)
     post("/api/cai", {"goc": {"SIT": GOC, "UAT": GOC, "PREPROD": GOC, "PROD": GOC}, "bien": {"SIT": {"user": "an"}, "PROD": {"kc_pass": "mk-cau-387"}},
@@ -289,6 +349,9 @@ try:
     k = goi_api.send(du_an.code(), "SIT", by["Create"], list(config.ENV_ORDER), lambda e: {})
     check("FR-171", "goi_api.send ghi ở SIT không có chốt mã: không gửi gì", k.get("can_ma") and len(NHAN) == n, k)
     check("FR-214", "api.view thêm cờ cả khi nhập, xoá (mọi câu trả lời có req)", api.view({"req": [{"pp": "GET", "than": ""}]})["req"][0]["ghi"] is False)
+    # AC-415: Project cũ còn PROD (du-an.json "prod": true sau set_prod, ENV_ORDER có PROD): PROD đúng một lần, ở cuối
+    t = get("/api/trang")
+    check("AC-415", "Project cũ còn PROD trong envs: /api/trang có PROD đúng một lần, ở cuối", "PROD" in list(du_an.ENV_ORDER) and t["envs"].count("PROD") == 1 and t["envs"][-1] == "PROD", t.get("envs"))
 finally:
     srv.shutdown()
     shutil.rmtree(T, ignore_errors=True)

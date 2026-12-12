@@ -3545,3 +3545,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-388 man/api/tests/api_cau.py tests/c
 falsifier = "Luồng 5 bước: hộp liệt kê dưới 5 bước, hoặc hỏi xác nhận từng bước, thì sai. Chưa có mã và cầu không đang nhớ mã mà vẫn chạy thì sai. Danh sách bước đổi giữa lúc xem và lúc chạy mà vẫn chạy thì sai. PREPROD bị đòi mã thì sai. Luồng toàn GET ở PROD chạy không hỏi xác nhận thì sai. Mã đang nhớ hay Touch ID vừa qua mà vẫn bắt gõ mã thì sai"
 after = ["AC-366", "AC-387", "AC-371", "AC-362"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-415"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Màn API luôn có PROD, không theo cờ Project (D-80): api.envs() = du_an.envs_man(True) thay mọi ENV_ORDER; trang JIG.withProd(ctx.envs, true); giữ bien.PROD/realm.PROD khi Save; kc_prod.co(ws) chỉ đọc api.json, đăng ký co= cho keycloak"
+scope = ["man/api/", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-415 man/api/tests/api_cau.py man/api/tests/api_trang.test.cjs"
+falsifier = "Project không cờ PROD: #env-chung màn API không có PROD hoặc /api/trang envs thiếu PROD; POST /api/cai có goc.PROD trả lỗi; /api/doc env PROD trả «Choose an environment of this project.»; /api/bien?env=PROD rỗng khi bien.PROD có biến; Save Settings không sửa PROD mà mất bien.PROD hay realm.PROD; PROD hiện hai lần với Project cũ còn PROD; app mới mở API với JIG.env PROD; đã chọn PROD trong cửa sổ mà API về env khác; kc_prod.co gọi mạng/subprocess/thread hoặc còn True khi xoá realm.PROD; Jenkins/Argo/Secrets có tab PROD vì API"
+after = ["AC-411", "AC-410", "AC-362", "AC-387", "AC-388"]
+needs = ["machine"]

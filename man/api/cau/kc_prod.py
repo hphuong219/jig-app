@@ -6,33 +6,41 @@ gọi lại Keycloak), memo 10 phút khi sẵn sàng. Không có token, mật kh
 - project_status(code, fresh, check): C-PROD-1 của một Project. check=False, fresh=False: không gọi mạng (chưa kiểm thì chua_kiem).
 - status(ws, fresh): hàm đăng ký với prod_access, gộp mọi Project của workspace (ca xấu nhất). prod_access chỉ gọi nó khi fresh (nen=False):
   mở app không gọi Keycloak (AC-370).
+- co(ws) (AC-415, FR-243, Q-415-1): «đã cấu hình» của nguồn keycloak trong prod_access = có Project của workspace với kc.server và kc.realm.PROD.
+  Chỉ đọc api.json: không mạng, không thread, không tiến trình con, không tệp secret.
 """
 
 from __future__ import annotations
 
 import du_an
 
-from cau import config, workspaces
+from cau import workspaces
 from man.api.cau import goi_api
 
 XAU = ("tu_choi", "thieu", "loi", "chua_kiem", "san_sang")  # thứ tự gộp: đầu là xấu nhất
 KHONG_DUNG = "No Keycloak PROD settings in API."
 
 
-def _prod_env() -> str | None:
-    """Env PROD của Project trong phạm vi (so chữ hoa), hay None."""
-    return next((str(e) for e in config.ENV_ORDER if str(e).upper() == "PROD"), None)
+def co(ws: str) -> bool:
+    """AC-415 (Q-415-1): Keycloak PROD đã cấu hình cho workspace khi một Project của nó có kc.server và kc.realm.PROD khác rỗng. Chỉ đọc api.json."""
+    w = workspaces.find(str(ws or "")) or {}
+    for code in w.get("du_an") or []:
+        kc = goi_api.config(str(code))["kc"]
+        if str(kc.get("server") or "").strip() and str((kc.get("realm") or {}).get(du_an.PROD) or "").strip():
+            return True
+    return False
 
 
 def project_status(code: str, fresh: bool = False, check: bool = True) -> dict:
-    """C-PROD-1 Keycloak PROD của một Project. khong_dung: Project không có PROD, hay không dùng Keycloak (không request kc, không server, không realm PROD).
+    """C-PROD-1 Keycloak PROD của một Project. khong_dung: Project không dùng Keycloak (không request kc, không server, không realm PROD).
+    AC-415 (D-80): màn API luôn có PROD, nên Project không khai PROD vẫn được kiểm như mọi Project.
     fresh: bỏ kết quả cũ rồi gọi Keycloak (Check again). check: gọi Keycloak khi chưa có kết quả (mở PROD ở API). Cả hai False: chỉ đọc kết quả."""
     from man.api.cau import api  # api nạp module này: nạp muộn để tránh vòng
 
     with du_an.scope(code):
-        env = _prod_env()
+        env = du_an.PROD
         c = goi_api.config(code)
-        if env is None or not (goi_api.kc_uses(c, env=env) or c["kc"]["server"] or c["kc"]["realm"].get(env)):
+        if not (goi_api.kc_uses(c, env=env) or c["kc"]["server"] or c["kc"]["realm"].get(env)):
             return goi_api.kc_row("khong_dung", KHONG_DUNG)
         if fresh:
             goi_api.kc_forget(code, env)

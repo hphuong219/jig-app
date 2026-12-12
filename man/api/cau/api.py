@@ -38,10 +38,16 @@ def env_secrets(env: str) -> dict:
     return {aws.key_of(x["secret_key"]): x["secret_value"] for x in items if isinstance(x, dict) and isinstance(x.get("secret_value"), dict) and x.get("secret_key")}
 
 
+def envs() -> list[str]:
+    """AC-415 (D-80, FR-243): env của màn API = env thấp của Project + một PROD cuối, luôn có (không theo cờ PROD của Project hay nguồn).
+    Một nguồn cho mọi chỗ cần danh sách env (view, biến, gửi, luồng, Settings, Import); du_an.envs_man khử PROD cũ trong envs của Project."""
+    return [str(e) for e in du_an.envs_man(True)]
+
+
 def env_name(env: object) -> str:
     """Env của Project khớp không phân biệt hoa thường (trang Midnight gửi chữ hoa, JIG_ENVS); lạ thì giữ nguyên để goi_api báo."""
     e = str(env or "")
-    return next((str(x) for x in config.ENV_ORDER if str(x).upper() == e.upper()), e)
+    return next((str(x) for x in envs() if str(x).upper() == e.upper()), e)
 
 
 def is_gql(r: dict) -> bool:
@@ -57,14 +63,14 @@ def view(k: dict) -> dict:
     """Câu trả lời có danh sách request (trang, lưu, xoá, nhập) mang thêm cờ ghi, gql của từng request và env của Project."""
     if isinstance(k, dict) and isinstance(k.get("req"), list):
         k["req"] = [{**r, "ghi": not goi_api.is_read(r), "gql": is_gql(r)} for r in k["req"]]
-        k["envs"] = [str(e) for e in config.ENV_ORDER]
+        k["envs"] = envs()
     return k
 
 
 def api_vars(env: str) -> dict:
     """Tên biến dùng được cho env. Chỉ tên: giá trị secret không bao giờ ra trang."""
     env = env_name(env)
-    if env not in config.ENV_ORDER:
+    if env not in envs():
         return {"ten": [], "secret": []}
     c = goi_api.config(du_an.code())
     return {"ten": sorted((c["bien"].get(env) or {}).keys()), "secret": sorted(f"{svc}.{t}" for svc, d in env_secrets(env).items() for t in d)[:800],
@@ -130,7 +136,7 @@ def api_flow(env: str, ids: list, confirm: str, confirm_code: str, stop_on_error
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    k = goi_api.run_flow(du_an.code(), env, ids, list(config.ENV_ORDER), env_secrets, confirm, lambda: codes.check_code(confirm_code), write_api, stop_on_error,
+    k = goi_api.run_flow(du_an.code(), env, ids, envs(), env_secrets, confirm, lambda: codes.check_code(confirm_code), write_api, stop_on_error,
                          seen=seen)
     return kc_after(env, uses, k)
 
@@ -142,7 +148,7 @@ def api_send(env: str, x: dict, confirm: str, confirm_code: str) -> dict:
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    k = goi_api.send(du_an.code(), env, x, list(config.ENV_ORDER), env_secrets, confirm, lambda: codes.check_code(confirm_code))
+    k = goi_api.send(du_an.code(), env, x, envs(), env_secrets, confirm, lambda: codes.check_code(confirm_code))
     write_api(k, env)
     return kc_after(env, uses, _page(k))
 
@@ -155,7 +161,7 @@ def api_read(env: str, x: dict) -> dict:
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    return kc_after(env, uses, _page(goi_api.send(du_an.code(), env, x, list(config.ENV_ORDER), env_secrets, read_only=True)))
+    return kc_after(env, uses, _page(goi_api.send(du_an.code(), env, x, envs(), env_secrets, read_only=True)))
 
 
 def api_flow_read(env: str, ids: list, stop_on_error: bool) -> dict:
@@ -165,5 +171,5 @@ def api_flow_read(env: str, ids: list, stop_on_error: bool) -> dict:
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    k = goi_api.run_flow(du_an.code(), env, ids, list(config.ENV_ORDER), env_secrets, stop_on_error=stop_on_error, read_only=True)
+    k = goi_api.run_flow(du_an.code(), env, ids, envs(), env_secrets, stop_on_error=stop_on_error, read_only=True)
     return kc_after(env, uses, k)
