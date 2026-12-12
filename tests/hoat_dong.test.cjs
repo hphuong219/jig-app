@@ -123,3 +123,25 @@ test('AC-371 dòng bị từ chối hiện «Refused» (nặng) kèm «as <danh 
   assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
   assert.doesNotMatch(shell.slice(shell.indexOf('const HD_TT'), shell.indexOf('const HD_KQ')), /Sign in to PROD/);  // AC-368 gỡ nốt phần còn lại của shell
 });
+
+test('AC-486 dòng huỷ trước khi gửi hiện «Cancelled» trung tính (không nặng); dòng 131 là Unknown result (vừa); lọc được theo «cancelled»', async () => {
+  const t = mo([
+    dong(HOM + ' 11:00:00', 'trigger', { env: 'sit', repo: 'cfm-api', ket_qua: 'huy' }),
+    dong(HOM + ' 10:00:00', 'push', { env: 'uat', doi_tuong: 'acc', ket_qua: 'khong_ro' }),
+    dong(HOM + ' 09:00:00', 'fetch', { env: 'uat', doi_tuong: 'acc', ket_qua: 'loi' }),
+  ]);
+  t.moHoatDong(); await ngat();
+  const r = t.$('#hd-ds').querySelectorAll('.hd-dong');
+  assert.equal(r.length, 3);
+  const kq = (i) => r[i].querySelector('.kq');
+  assert.equal(kq(0).textContent, 'Cancelled');
+  assert.ok(!kq(0).classList.contains('nang') && !kq(0).classList.contains('vua') && !kq(0).classList.contains('ok'));
+  assert.ok(kq(0).classList.contains('j-hieu'));
+  assert.equal(kq(1).textContent, 'Unknown result');
+  assert.ok(kq(1).classList.contains('vua'));
+  assert.ok(kq(2).classList.contains('nang'));
+  const o = t.$('#hd-o');
+  o.value = 'cancelled'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  assert.match(shell.slice(shell.indexOf('const HD_KQ'), shell.indexOf('const HD_KQ') + 200), /huy: 'Cancelled'/);
+});

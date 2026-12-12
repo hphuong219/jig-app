@@ -676,6 +676,33 @@ def log_stream(env: str, app: str, ns: str, pod: str, container: str, previous: 
     print(json.dumps({"end": True}), flush=True)
 
 
+def log_target(env: str, app: str, pod: str) -> None:
+    """AC-512 (FR-275): đích của Pod logs mà không chạy Why? đầy đủ. Hai request: resource-tree của app (pod phải là node Pod của app, lấy namespace),
+    rồi manifest của đúng pod đó để rút tên container. Không in manifest (xem manifest_of). In một dòng JSON {ns, containers, pod} hay {"loi": kiểu}."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            nodes = (A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or []
+            n = next((x for x in nodes if isinstance(x, dict) and x.get("kind") == "Pod" and x.get("name") == pod), None)
+            if n is None:
+                print(json.dumps({"loi": "khong-pod"}))
+                return
+            mark = len(err.getvalue())
+            try:
+                m = manifest_of(A, env, app, n, "Pod")
+            except SystemExit as e:  # pod vừa biến mất giữa hai request: Argo 404 ở resource
+                kind = error_kind(e.code, err.getvalue()[mark:])
+                print(json.dumps({"loi": "khong-pod" if kind == "khong-app" else kind}))
+                return
+            cs = [str(c.get("name")) for c in (m.get("spec") or {}).get("containers") or [] if isinstance(c, dict) and c.get("name")]
+        print(json.dumps({"ns": str(n.get("namespace") or ""), "containers": cs, "pod": pod}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
+
+
 def delete_client(env: str, app: str):
     """Skill argo của đúng cụm nonprod, chỉ nhắm đúng app của bảng Jig: skill tìm app theo tên repo, ở đây tên app là app (cầu đã chốt nó thuộc Project)."""
     A = sync_client(env)
@@ -832,6 +859,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
+        sys.exit(0)
+    if sys.argv[1:2] == ["log-dich"]:  # AC-512: env app pod -> {ns, containers}
+        log_target(sys.argv[2], sys.argv[3], sys.argv[4])
         sys.exit(0)
     if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
         app_table(sys.argv[2], sys.argv[3], sys.argv[4:])

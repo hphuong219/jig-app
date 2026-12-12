@@ -183,5 +183,5 @@ test('FB:124 ⌘, vào phần tử đầu của Setup đang hiện, không về 
   const s = await setup({ vai: 'dev' });
   s.w.moDau();
   assert.ok(s.doc.activeElement.classList.contains('vai'), 'phần tử đầu là thẻ vai đầu tiên');
-  assert.match(shell, /const moSetup = \(\) => \{ denCongCu\('cai-dat'\); try \{ document\.querySelector\('#cd-khung iframe'\)\.contentWindow\.moDau\?\.\(\); \} catch \{\} \};/);
+  assert.match(shell, /const moSetup = \(\) => \{ denCongCu\('cai-dat'\); window\.jigSetup\(\(w\) => w\.moDau && \(w\.moDau\(\), true\)\); \};/);  // AC-509: Setup nạp lười, chờ load qua jigSetup
 });

@@ -3172,6 +3172,52 @@ receipt_cmd = "python3 tools/bien_lai.py AC-462 man/ssh/tests/ssh_md_preview.tes
 falsifier = "bấm notes.md trong cây mà ra textarea.sh-ed-ta thay vì article.sh-md; chọn Code, rời tab rồi quay lại mà tab về Preview; mở từ kết quả Find in Folder (có dòng) mà ra Preview; mở page.html mà ra Preview"
 
 [[unit]]
+id = "AC-474"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Sổ tác vụ theo X-Jig-Task ở cau/runner.py; POST /tac-vu/huy giết cả nhóm tiến trình, trả {huy:true}; child_run, submit/pmap, task(\"\"), kill_group an toàn"
+scope = ["cau/runner.py", "cau/routes.py", "cau/core.py", "cau/main.py", "tests/tac_vu.py", "tests/LOI", "tests/pham_vi.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-474 tests/tac_vu.py"
+falsifier = "sh -c 'sleep 60 & sleep 60 & wait' trong tác vụ, huỷ sau 0,3 s: sau 2 s nhóm còn tiến trình, lời gọi chưa trả, hay classify không ra kieu huy; /tac-vu/huy trả khoá loi hay > 200 ms; huỷ trước mà runner.run vẫn mở con hay route vẫn chạy; tác vụ khác, luồng task(\"\"), _refresh bị giết; kill_group trên Popen không nhóm riêng không giết con hay giết cầu"
+after = []
+
+[[unit]]
+id = "AC-485"
+type = "AC"
+fr = ["FR-262"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Prototype M-K13: rail hai màn chạy, dải, warn, rail warn (Q1-a), Cancel, reduced-motion; SSH chỉ rail (Q-V1 a)"
+scope = ["docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.src.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/dung_prototype.py", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/prototype.html", "docs/prds/prd-jig-chi-bao-tac-vu-2026-12-08/prototype/anh/*", "tests/proto_chi_bao.py"]
+receipt_cmd = "python3 tests/proto_chi_bao.py"
+falsifier = "prototype không có khung rail warn (.chay.tre) hay còn dải nổi SSH (.tv-noi); Authority chưa duyệt khung rail warn"
+
+[[unit]]
+id = "AC-475"
+type = "AC"
+fr = ["D-102", "D-104"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "runner.open_url: HTTP trong cầu ngắt được theo id tác vụ; mọi ca huỷ (RemoteDisconnected, IncompleteRead, thân cụt) thành Cancelled"
+scope = ["cau/runner.py", "tests/tac_vu_http.py", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-475 tests/tac_vu_http.py"
+falsifier = "server giả treo 60 s: huỷ sau 0,3 s mà 2 s sau chưa trả; huỷ giữa thân (Content-Length, chunked, không Content-Length) mà nhận IncompleteRead hay bytes cụt; đọc trọn rồi huỷ mà nhận Cancelled; tác vụ khác bị ngắt; huỷ trước mà server có accept; Cancelled là OSError"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-470"
+type = "AC"
+fr = ["FR-260"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "JIG.task(nhan, fn, opts): t.id/get/post/fetch/tien/huy, jigTasks, jigDangDo gộp tác vụ (chan), dừng đồng hồ khi có hộp; tests/tac_vu_gia.cjs cho màn"
+scope = ["ui/jig.js", "ui/chung.js", "ui/README.md", "shell.html", "tests/khung_tac_vu.test.cjs", "tests/tac_vu_gia.cjs", "tests/ws_khung.test.cjs", "tests/ws_trang.test.cjs", "tests/ws_cua_so.test.cjs", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-470 tests/khung_tac_vu.test.cjs"
+falsifier = "fn ném lỗi mà jigTasks() còn phần tử; t.id sai khuôn lõi; t.post {du_an} thiếu X-Jig-Project hay X-Jig-Task; abort làm t.fetch reject hay JIG.post trả «Jig cannot be reached.»; hộp xác nhận mở mà tác vụ vẫn đếm giây"
+
+[[unit]]
 id = "AC-393"
 type = "AC"
 fr = ["FR-233"]
@@ -3367,6 +3413,30 @@ falsifier = "setup_set_code(\"1\", \"\") trả lỗi; Save code bị khoá khi h
 needs = ["machine"]
 
 [[unit]]
+id = "AC-464"
+type = "AC"
+fr = ["FR-250"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bản --fork mang id vn.jig.fork (người dùng 2026-12-11 «đổi cả hai sang vn.jig.fork»): CFBundleIdentifier và LSEnvironment JIG_KEYCHAIN_SERVICE của jig-fork.app là vn.jig.fork, Info.plist fork không còn chữ classforme; bản thường giữ vn.classforme.jig; token không chuyển, CHANGELOG [Unreleased] ghi người dùng fork dán lại token"
+scope = ["build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh", "CHANGELOG.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-464 tests/bat_bien.py"
+falsifier = "PlistBuddy đọc CFBundleIdentifier hay LSEnvironment:JIG_KEYCHAIN_SERVICE của jig-fork.app khác vn.jig.fork; grep classforme trong Info.plist fork còn khớp; hoặc CFBundleIdentifier của Jig.app thường khác vn.classforme.jig"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-465"
+type = "AC"
+fr = ["FR-219"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Form All projects ở Setup có ô PROD riêng cho mỗi Project ở Projects in Jig (dấu theo envs của Project, không có ô chung); Save gửi POST /du-an/prod chỉ cho Project đã chạm ô, lưu hay xoá workspaces.all.PROD, nạp lại các màn; đã lưu all.PROD mà chưa Project nào có PROD thì chỉ tự bật khi All projects có đúng một Project (như AC-461); lệch có chủ ý với prototype M-ST15"
+scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/tests/setup_midnight.test.cjs", "docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/setup.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-465 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "tick ClassForMe ở All projects rồi Save mà không có POST /du-an/prod {ds:['classforme'],bat:true}; Save không chạm ô mà vẫn có POST /du-an/prod (trừ ca một Project + all.PROD đã lưu); bỏ tick Project cuối có PROD mà workspaces.all.PROD vẫn còn; bỏ tick một Project mà POST gỡ PROD của Project khác; sau Save bật PROD mà không nạp lại các màn (jigNapLai) nên JIG_ENVS thiếu PROD"
+needs = ["machine"]
+
+[[unit]]
 id = "AC-379"
 type = "AC"
 fr = ["FR-237"]
@@ -3391,6 +3461,148 @@ receipt_cmd = "python3 tools/bien_lai.py AC-380 man/argo/tests/argo_prod.py man/
 falsifier = "Argo giả, app A sync được mà delete không: Restart hay Delete của A bật thì sai; lô có app thiếu quyền mà app đó vẫn được gửi thì sai"
 needs = ["machine"]
 after = ["AC-379", "AC-369"]
+
+[[unit]]
+id = "AC-500"
+type = "AC"
+fr = ["FR-270"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Cầu đặt hàng chờ kết nối 128: nhiều request cùng lúc không bị rớt SYN rồi chờ 1 s"
+scope = ["cau/main.py", "tests/hang_cho.py", "tests/LOI", "tools/do_hang_cho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-500 tests/hang_cho.py"
+falsifier = "cầu thật, 20 GET /phien-ban đồng thời × 5 vòng: có request > 500 ms; hoặc cau/main.py không đặt request_queue_size ≥ 128 trước ThreadingHTTPServer("
+
+[[unit]]
+id = "AC-504"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Approve, Merge, Merge nhiều chỉ kiểm và đọc lại đúng các MR đã tick (pool trong gl_cmd.mr_rows)"
+scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "tests/e2e_gop_kho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-504 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "30 MR mở, GL_TRE 0,15 (.203): approve 1 > 7 lời gọi hoặc > 1,2 s; approve 20 > 125 lời gọi hoặc > 12 s; merge 1 > 4 lời gọi; MR đã merge/404/đọc 500 mà có lời gọi ghi hay câu khác bản cũ; mr_duyet.py, mr_gop.py đỏ"
+
+[[unit]]
+id = "AC-509"
+type = "AC"
+fr = ["FR-274", "FR-126"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Secrets, API, Setup nạp khi mở lần đầu; mở app chỉ nạp Waiting, Jenkins, SSH"
+scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs", "tests/ws_nap.cjs", "tests/do_khung_nap.cjs", "tests/e2e_khung_nap_wk.sh", "docs/prds/prd-jig-tang-toc-2026-12-10/prd.md", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-509 tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs"
+falsifier = "mở app ở Jenkins mà khung nào ngoài Waiting, Jenkins, SSH có tài liệu, hay có request /setup/* (trừ /cai-dat/trang-thai) hoặc /api/*; ⌘, hay Fix in Setup lúc Setup chưa nạp mà không tới đúng mục; đổi Project trước khi mở Secrets mà Secrets nạp Project cũ"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-519"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Approve lô ở Git gửi song song tối đa 4, trong gl_cmd (Q1-4a)"
+scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-519 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "approve 20 (30 MR mở, GL_TRE 0,15) > 5 s; > 4 lời gọi ghi chồng nhau; kết quả/Activity khác thứ tự tick; Merge nhiều có hai PUT …/merge chồng nhau"
+after = ["AC-504"]
+
+[[unit]]
+id = "AC-510"
+type = "AC"
+fr = ["FR-274", "FR-133"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Đổi Project/Workspace chỉ nạp lại màn đang hiện, Waiting, Jenkins"
+scope = ["shell.html", "tests/ws_khung.test.cjs", "tests/ws_cua_so.test.cjs", "tests/ws_nap.cjs", "tests/do_khung_nap.cjs", "tests/e2e_khung_nap_wk.sh", "docs/prds/prd-jig-tang-toc-2026-12-10/prd.md"]
+receipt_cmd = "node --test tests/ws_khung.test.cjs tests/ws_cua_so.test.cjs && node tests/do_khung_nap.cjs"
+falsifier = "đổi Project hay Workspace mà > 3 khung nạp lại; khung ẩn không việc dở còn tài liệu của Project cũ (gửi được request mang X-Jig-Project cũ); mở Secrets hay API sau đó thấy Project cũ; SSH nạp lại hay mất tab sau hai lần đổi; khung có việc dở không được giữ"
+after = ["AC-509"]
+
+[[unit]]
+id = "AC-511"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Ánh xạ app → (repo, env) sống 10 phút; thao tác một app không gọi app-ds"
+scope = ["man/argo/cau/argo.py", "man/argo/tests/argo_cau_midnight.py", "tests/argo_sync.py", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-511 man/argo/tests/argo_cau_midnight.py tests/argo_sync.py"
+falsifier = "sau khi bảng đã đọc và qua 20 s, Why?, Links, Sync mở, Hard refresh hay Restart mở có GET danh sách app > 0; lô 3 app mà app thứ 2 gọi app-ds; đổi Project mà ánh xạ cũ vẫn dùng; mục quá 10 phút vẫn dùng"
+
+[[unit]]
+id = "AC-512"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Mở log không kéo Why? đầy đủ: lệnh con log-dich, đệm argo-logdich 60 s"
+scope = ["argo_token.py", "man/argo/cau/argo_log.py", "man/argo/cau/argo_xoa.py", "man/argo/cau/__init__.py", "man/argo/trang/argo.js", "tests/argo_log.py", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_tang_toc.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "man/argo/tests/trang_thai.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-512 tests/argo_log.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "> 2 request Argo trước log; đệm nóng mà > 0 request; > 2 tiến trình con mỗi lần mở log; pod hay container lạ vẫn có /logs?; trang mở log mà gọi /argo/vi-sao"
+after = ["AC-511"]
+
+[[unit]]
+id = "AC-515"
+type = "AC"
+fr = ["FR-275"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Show full: tìm có debounce, cuộn ảo, chữ không đổi (Q1-10 a)"
+scope = ["man/argo/trang/argo.js", "man/argo/tests/argo_midnight.test.cjs", "man/argo/tests/do_log_tim.cjs", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-515 man/argo/tests/argo_midnight.test.cjs"
+falsifier = "một phím hoặc lần mở Show full dựng > 2 000 dòng DOM; số khớp khác bản cũ; không cuộn hay ↑/↓ tới được dòng đầu; Copy thiếu dòng"
+after = ["AC-512"]
+
+[[unit]]
+id = "AC-505"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Open qua lô GraphQL, discussions song song với GraphQL"
+scope = ["nguon/gitlab/**", "man/git/tests/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-505 man/git/tests/gl_lenh.py"
+falsifier = "mr-ds opened n=60 (GL_TRE 0,15) > 65 lời gọi hoặc > 1,8 s; bảng khác bản GL_GQL=0 trên cùng dữ liệu giả; MR danh sách báo checking mà gop không lấy từ chi tiết REST; gl_lenh.py đỏ"
+after = ["AC-519"]
+
+
+[[unit]]
+id = "AC-508"
+type = "AC"
+fr = ["FR-272"]
+round_born = 1
+chu = "jig-svc-git"
+title = "/tags đệm 60 s theo (Project, repo) ở cầu"
+scope = ["man/git/cau/**", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-508 man/git/tests/tag.py"
+falsifier = "hai GET /tags?repo=svc trong 60 s chạy > 1 tiến trình con tags; tags rc≠0 mà trả không có loi hoặc lần sau trả từ đệm; /tag/chay ok mà /tags cùng repo trả bản cũ; hai Project trùng tên repo dùng chung đệm"
+after = ["AC-505"]
+
+[[unit]]
+id = "AC-486"
+type = "AC"
+fr = ["FR-266"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Cầu của Khung: Activity rc 130→huy, 131→khong_ro (Cancelled trung tính); connections không note khi huỷ, người chờ ké kiểm lại; rescan, sm_done, Find không ghi khi huỷ"
+scope = ["cau/activity.py", "cau/connections.py", "cau/project.py", "shell.html", "tests/khung_huy.py", "tests/hoat_dong.test.cjs", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-486 tests/khung_huy.py tests/hoat_dong.test.cjs"
+falsifier = "write_res(131)=='loi' hay write_res(130)!='huy'; dòng huy có lớp nang; setup_check bị huỷ mà note False; rescan bị huỷ mà store_khuon; sm_done bị huỷ mà measured đổi; Find bị huỷ mà ghi kết quả cụt"
+after = ["AC-474"]
+
+[[unit]]
+id = "AC-484"
+type = "AC"
+fr = ["FR-265"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: 11 thao tác dài khai JIG.task (huyDuoc:false, chan:false, nguon là Host); poll, SSE, pty, đọc lại cây, saveWs không khai; đóng ⌘P/⌘⇧F gọi /ssh/huy-tim"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs", "man/ssh/tests/TESTS", "man/ssh/tests/sh_nap.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-484 man/ssh/tests/ssh_tac_vu.test.cjs"
+falsifier = "/ssh/luu chờ 5 s mà jigTasks() không có phần tử man ssh nhãn chứa tên tệp, huyDuoc false; xong mà còn phần tử; 3 nhịp đọc lại cây mà jigTasks() có phần tử; upload 3 tệp mà nhãn không có «3 files»; đóng hộp ⌘P khi /ssh/tim còn chờ mà jigTasks() còn tác vụ hoặc không có POST /ssh/huy-tim"
+after = ["AC-470"]
 
 [[unit]]
 id = "AC-410"
@@ -3557,4 +3769,55 @@ scope = ["man/api/", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv
 receipt_cmd = "python3 tools/bien_lai.py AC-415 man/api/tests/api_cau.py man/api/tests/api_trang.test.cjs"
 falsifier = "Project không cờ PROD: #env-chung màn API không có PROD hoặc /api/trang envs thiếu PROD; POST /api/cai có goc.PROD trả lỗi; /api/doc env PROD trả «Choose an environment of this project.»; /api/bien?env=PROD rỗng khi bien.PROD có biến; Save Settings không sửa PROD mà mất bien.PROD hay realm.PROD; PROD hiện hai lần với Project cũ còn PROD; app mới mở API với JIG.env PROD; đã chọn PROD trong cửa sổ mà API về env khác; kc_prod.co gọi mạng/subprocess/thread hoặc còn True khi xoá realm.PROD; Jenkins/Argo/Secrets có tab PROD vì API"
 after = ["AC-411", "AC-410", "AC-362", "AC-387", "AC-388"]
+
+[[unit]]
+id = "AC-555"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "jenkins_cfm tim-du-an nhận tên repo trần (REPO_NAME, không ..): GitLab projects?search= ≤3×100, archived=false, so path không phân biệt hoa thường; 1 → như link repo, ≥2 → nhieu + ung_vien ≤10 + con, 0 → khong-ten; không gọi Jenkins khi không đúng 1"
+scope = ["jenkins_cfm.py", "man/jenkins/tests/tim_ten.py", "man/jenkins/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-555 man/jenkins/tests/tim_ten.py"
+falsifier = "Tên order-api mà nhận project order-api-v2 thì sai; ≥2 project trùng mà gọi Clusters()/Jenkins thì sai; tên có /, .., khoảng trắng hay dài hơn 100 mà gọi GitLab thì sai; bản trùng ở trang 2 của search mà trả khong-ten thì sai; link GitLab cũ (repo hay nhóm) cho JSON khác trước thì sai; GitLab 401 hay thiếu GITLAB_PAT mà in thứ khác {\"loi\":\"token\"} thì sai; ung_vien quá 10 phần tử hay thiếu link thì sai; path Order-API mà tên order-api không khớp thì sai"
+after = []
+needs = ["machine"]
+
+[[unit]]
+id = "AC-554"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "POST /du-an/tim nhận tên repo trần (REPO_NAME, không ..), chuyển nhieu/ung_vien/con và khong-ten ra trang, thêm env_moi; /du-an/cap-nhat thêm repo nhóm GitLab khác mà không đổi gitlab_nhom của Project (Q1-9)"
+scope = ["cau/project.py", "tests/du_an_tim_ten.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-554 tests/du_an_tim_ten.py"
+falsifier = "tên có /, .., khoảng trắng hay dài hơn 100 mà tiến trình tim-du-an vẫn chạy; nhieu mà trả loi không kèm ung_vien, hay ung_vien quá 10 hoặc có link không phải https://; link URL của Setup đổi hành vi; Project gitlab_nhom rỗng thêm repo nhóm khác mà gitlab_nhom thành nhóm đó; Project có nhóm thêm repo nhóm khác mà gitlab_nhom đổi hay mất repo cũ"
+after = ["AC-555"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-557"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "jenkins_cfm.mr_read (Waiting, kiểm lại trước khi ghi MR) đọc thêm MR của repo có link nằm ngoài gitlab_nhom của Project: mr_sources(flt) dùng chung, mỗi repo ngoài nhóm một lời gọi, lỗi ghi loi_repo riêng"
+scope = ["jenkins_cfm.py", "man/jenkins/tests/mr_ngoai_nhom.py", "man/jenkins/tests/TESTS", "tests/cai_dat.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-557 man/jenkins/tests/mr_ngoai_nhom.py"
+falsifier = "Project g/pay có repo g/other/y có MR mở mà mr_read (và Waiting) không liệt kê thì sai; repo trong nhóm bị đọc riêng (gọi projects/<repo>/merge_requests) hay MR xuất hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; repo ngoài nhóm lỗi 403 mà mất MR của nhóm hay không có loi_repo[<repo>] thì sai; Project chưa có nhóm cho kết quả khác trước thì sai"
+after = []
+needs = ["machine"]
+
+[[unit]]
+id = "AC-558"
+type = "AC"
+fr = ["FR-291"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Màn Git: gl_cmd.mr_list (Open, Merged, Closed) đọc nguồn từ JC.mr_sources(flt) — nhóm GitLab của Project cộng mỗi repo có link ngoài nhóm một lời gọi; lỗi ghi loi_repo[<repo>]; in_project không đổi nên MR đó xem, approve, merge, close được như MR trong nhóm"
+scope = ["nguon/gitlab/gl_cmd.py", "man/git/tests/mr_ngoai_nhom.py", "man/git/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-558 man/git/tests/mr_ngoai_nhom.py"
+falsifier = "Project g/pay có repo g/other/y có MR mở mà Open của màn Git không có, hay MR merged trong 30 ngày của y không có ở Merged thì sai; projects/<repo trong nhóm>/merge_requests bị gọi hay MR hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; nguồn y 403 mà mất MR của nhóm hay thiếu loi_repo[y] thì sai; mr-mot/mr-xem MR của y trả 404, hay MR của project ngoài Project trả hàng thì sai; Project chưa có nhóm đổi lời gọi hay khong_link thì sai"
+after = ["AC-557"]
 needs = ["machine"]

@@ -55,7 +55,8 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.pageHead({ brandName \| iconName, title, sub, actions })` | huy hiệu 40×40, logo 24 |
 | `JIG.ago(phút)` | just now, N min ago, N h ago, N d ago |
 | `JIG.sub()`, `JIG.setSub(s)` | đoạn sau `/` của hash shell (`#setup/tools`) |
-| `JIG.get(path)`, `JIG.post(path, body)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }` |
+| `JIG.get(path, o?)`, `JIG.post(path, body, o?)` | JSON; header Project, workspace do `chung.js` gắn; lỗi mạng → `{ loi }`. `o = { signal, task, du_an }` (AC-470): `task` → `X-Jig-Task`, `du_an` → `X-Jig-Project`; bị abort → kết quả huỷ, không phải «Jig cannot be reached.» |
+| `JIG.task(nhan, fn, opts)` → kết quả của `fn` | tác vụ hiện trên rail và dải của shell; xem «Tác vụ» dưới đây |
 | `JIG.ws()`, `JIG.fullView(on)`, `JIG.store.get/set`, `JIG.sstore.get/set`, `JIG.sleep` | `store` khoá `jig-m-*` ở localStorage; `sstore` cùng khoá ở sessionStorage (của riêng cửa sổ), `set(k, null)` xoá |
 | `JIG.prodGate(src, quyen, act)` → `{ on, tt, why, fix, fixLabel, of, nguon }` | AC-369 (FR-234), hàm thuần. `src` = C-PROD-1 của nguồn (`cau/prod_access.py`), `quyen` = C-PROD-2 của mục `{ quyen: {act}, ly_do: {act} }` (hay `{ act }` trần), không có (API) = không áp dụng. `dang_kiem`/`null` → tắt «Checking access…»; `khong_dung` → bật (`na`); trạng thái khác `san_sang` → tắt, `why` = `ly_do`, `fix` = `sua` (`setup:prod:<nguon>`), `of: 'src'`; `quyen[act] === false` → tắt, `of: 'item'`; `null` → bật, `tt: 'chua_ro'` «Permission not checked» (Q-A). `kiem_lai` không đổi gì |
 | `JIG.prodGateAll([{ src, quyen, act }])` | nút thanh lô (Waiting, lô Argo): một mục tắt thì tắt, «n of m selected cannot <act>: <lý do>»; rỗng → tắt «Nothing selected.» |
@@ -64,6 +65,46 @@ Xuất: `JIG`, `html`, `raw`, `esc`, `$`, `icon`, `brand`, `LINE`, `BRAND`, `NAV
 | `JIG.prodCheck({ act, src, quyen, id, attrs, checked, gate })` → SafeHTML | ô `.check` chọn dòng cùng luật `prodBtn` |
 | `JIG.openSetup(dich)` | đường duy nhất mở Setup tại một mục: shell `jigMoSetup(dich)` (chờ khung Setup nạp lười rồi `moO`); `setup:prod:<n>` → `#setup/prod-<n>`; id cũ (`c-gd`, `c-jenkins`) giữ; không có shell thì đặt hash |
 | `[data-pg-tat]`, `[data-pg-fix]`, `[data-pg-retry]` | bộ chặn pha capture gắn muộn một lần mỗi document (lần đầu gọi `prodBtn`/`prodNote`/`prodCheck`): click trúng `[data-pg-tat]` bị chặn kể cả khi ai gỡ `disabled` hay màn vẽ lại; `[data-pg-fix]` gọi `openSetup` |
+| `JIG.addRepo({ repo, ung_vien, ma, app, env, anh })` → Promise | AC-553 (FR-291): hộp thêm một repo vào Project; xem «Thêm repo» dưới đây |
+
+## Thêm repo (`JIG.addRepo`, FR-291, AC-553)
+
+```js
+const r = await JIG.addRepo({ repo: 'order-api', ung_vien: ['order'], ma: 'pay', app: 'pay-order-sit', env: 'SIT', anh: ['reg/aeh/order-api:1.2'] });
+if (r.ok) { await load(true); … } else if (r.huy) … else /* r.loi, r.cau */ …   // không bao giờ reject
+```
+
+- Kết quả: `{ ok: true, ma, repo, gitlab, so }` (`repo` là tên thật GitLab trả, có thể khác hoa thường gợi ý; `so` số repo của Project) | `{ huy: true }` (Cancel, Esc, bấm nền; không ghi gì) | `{ loi, cau }` (cầu từ chối lần Add cuối, câu đã hiện trong hộp; `cau` là nguyên trả lời của cầu).
+- Đầu vào: `repo` gợi ý (sửa được); `ung_vien` ≤ 5 tên khác, hiện thành nút; `ma` Project đích chọn sẵn (thiếu: `jigDuAn()` của shell, rồi `JIG_DU_AN`); `app`, `env`, `anh` chỉ để hiện dòng ngữ cảnh. Không mã xác nhận, không Touch ID (Q1-7).
+- Project đích chỉ trong `JIG.ws().du_an` của cửa sổ (All projects: chỉ `ma`). Đổi Project đích hay sửa tên thì kết quả cũ bỏ, phải Find lại.
+- Find: `POST /du-an/tim { link, luot, ma }` với `X-Jig-Project` = Project đích, bọc `JIG.task('Finding a repo in GitLab')`; tiến độ thật từ `GET /du-an/tim/tien-do?luot=` mỗi 1 s. Cancel, Esc, đổi tên, đổi Project lúc đang Find → `POST /du-an/tim/huy { luot }` rồi abort; `pagehide` gửi bằng `fetch(keepalive)`.
+- `nhieu`: danh sách `ung_vien` (đường GitLab), bấm một thì Find lại bằng `link` của nó. `khong-ten` và lỗi khác: câu của cầu, hộp vẫn mở.
+- Add tắt (lý do ở chân hộp) khi: đang Find, chưa có kết quả, dòng không có job Jenkins, đã trong Project, một dòng đã trong Project mà không có job (gửi sẽ gỡ nó), nhiều dòng mà chưa chọn.
+- Add: `POST /du-an/cap-nhat { repos, ma }`, `X-Jig-Project` = Project đích; `repos` = repo chọn ∪ mọi dòng `trong` của lượt (cầu gỡ repo trong lượt quét mà không được chọn). Đang ghi: Cancel, ô tên, Project khoá; đóng hộp lúc đang ghi thì kết quả là của lần ghi.
+- Xong: toast «<repo> added to <Project>», `top.jigNapLai(ds)` với `ds` = khung đã nạp trong `ct jk gt ar sm ap` trừ khung gọi và khung có `jigDangDo()`; ngoài shell thì bỏ. Activity do cầu ghi (`DU-AN cap-nhat`).
+- Gọi lần hai lúc hộp mở: cùng promise. CSS `.addrepo*` (M-K14). Test: `tests/them_repo.test.cjs`; e2e `tests/e2e_them_repo_wk.sh` (Mac).
+
+## Tác vụ (`JIG.task`, FR-260, AC-470)
+
+```js
+const r = await JIG.task('Approving 3 MRs', async (t) => {
+  const k = await t.post('/git/duyet', { iid }, { du_an: 'pay' });   // header X-Jig-Task (+ X-Jig-Project khi có du_an)
+  return k;                                                           // task trả đúng thứ fn trả
+}, { han: 90, nguon: 'GitLab', lo: { one: 'MR', many: 'MRs', done: 'approved' }, baoHuy: true, huyDuoc: true, chan: true });
+if (r.huy) … else if (r.loi) … else …                                // xét huy TRƯỚC loi: kết quả huỷ vẫn có loi
+```
+
+- `t = { id, signal, huy, get(path, {du_an}), post(path, body, {du_an}), fetch(url, opts), tien(n, tong) }`. `id` 16 ký tự `[a-z0-9]` (khuôn lõi `runner.TASK_ID`), không mang tên màn.
+- `t.fetch` giữ mọi header người gọi đặt (object hay `Headers`), thêm `X-Jig-Task` và `signal`; bị abort (cả lúc đọc thân) thì trả `Response` 200 JSON kết quả huỷ, không reject. Lỗi mạng khác ném như `fetch`.
+- `layDa(ma, duong, t)`, `guiDa(ma, duong, than, t)` của `chung.js`: có `t` thì đi qua `t.fetch`.
+- Kết quả huỷ phía trang (cùng khuôn với cầu, `xet/jig-svc-loi.md` §5.1): GET `{huy:true, kieu:'huy', loi:'Cancelled.'}`; ghi bị abort khi cầu chưa trả thêm `khong_ro:true` và câu Q-L2 «Cancelled. Jig stopped waiting, but <nguon> may already have done it. Check <nguon> before trying again.».
+- `fn` trả hay ném thì tác vụ rời sổ (lỗi được ném lại). Shell được báo qua `top.jigTaskDoi(window)` mỗi lần sổ đổi (khai, `tien`, hộp mở hay đóng, xong, `pagehide`).
+- `window.jigTasks()` → `[{ id, nhan, nguon, luc, han, huyDuoc, chan, n, tong }]`, `window.jigTaskHuy(id)`: có cả khi trang chạy không có shell (DOM test). Test của màn dùng cầu giả `tests/tac_vu_gia.cjs` (`cauGia({ tre, tra, khongTra, huyKq })`).
+- `window.jigDangDo()` = `busy()` của màn rồi `«<nhãn> (still running)»` của mỗi tác vụ có `chan`, nối `'; '`. Màn không tự viết thêm câu «request still running» trong `busy()`.
+- **Bọc từng lượt gọi cầu, không bọc hộp.** Hộp mở **đè lên** tác vụ (hộp mã, Touch ID: mức hộp lớn hơn lúc khai) thì tác vụ ẩn khỏi `jigTasks()` và đồng hồ dừng; tác vụ khai bên trong `JIG.modal`/`drawer` vẫn hiện và đếm.
+- **Không khai:** poll (`JIG.poller`), đọc `?nen=1`, SSE, pty, nút Sign in AWS, dò profile, ngăn kéo MR.
+- `chan:false` chỉ cho chờ trình duyệt đăng nhập (Q1-b): vẫn lên rail, không vào `jigDangDo` (đổi Project không hỏi, khung bị nạp lại thì tác vụ mất khỏi rail).
+- `huyDuoc:false`: không có Cancel (SSH). Thứ tự Cancel (POST `/tac-vu/huy` trước, abort sau 1,5 s) và toast «Cancelled…» theo `lo`: AC-476.
 
 ## Kiểm
 `make check` chạy: `tests/ui_kiem.py` (AC-56, AC-116, AC-260: token Midnight đúng prototype, tương phản, sàn của trang 1.22), `tests/kiem_mau.py` (`make kiem-mau`), `tests/kiem_icon.py` (trong `make ranh-gioi`: chỉ bộ icon prototype, không SVG tay, không emoji trong `man/*/trang`, nợ 1.22 ở `tests/kiem_icon_no.json` chỉ được giảm), `tests/khung_midnight.test.cjs` (AC-262). Đo 1:1 với prototype: `make do-1-1 MAN=<màn> [TRANG_THAI=…]` (`tests/proto/`).

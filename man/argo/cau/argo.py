@@ -38,12 +38,58 @@ def argo_list(new: bool = False) -> dict:
     # lời gọi sau chờ rồi trúng đệm. Khoá theo Project (runner.counter_lock), không sửa cau/runner.py.
     with _list_guard:
         lock = _list_locks.setdefault(runner.counter_lock("argo-app"), threading.Lock())
+    at = du_an.state()
     with lock:
-        return runner.memo("argo-app", 20, fetch, new)
+        k = runner.memo("argo-app", 20, fetch, new)
+    bang = k.get("bang") if isinstance(k.get("bang"), dict) else {}
+    _remember([(repo, env, a.get("ten")) for repo, by_env in bang.items() if isinstance(by_env, dict)
+               for env, items in by_env.items() for a in items or [] if isinstance(a, dict)], k, at, "argo-app", 20)  # AC-511
+    return k
 
 
 _list_guard = threading.Lock()
 _list_locks: dict[str, threading.Lock] = {}
+
+# AC-511 (FR-275, Q1-3): ánh xạ app -> (repo, env, lúc thấy) theo Project, trong runner.memory khoá «argo-tv». Bảng (argo_list, table) nạp vào; find_app đọc trước
+# khi phải gọi app-ds. Mỗi mục sống MEMBER_TTL tính từ lần Argo trả nó gần nhất (lúc đọc của đệm bảng, không phải lúc trả đệm). Việc ghi không xoá khoá này (delete_buffer
+# argo-app, argo-bang:… khác tên); Project đổi hay đổi repo thì runner.drop_memory bỏ (after_project_switch). App đã xoá khỏi Argo trong 10 phút: tiến trình con
+# trả khong-app như cũ. Mọi việc ghi vẫn đọc lại app ngay trước khi gửi.
+MEMBER_TTL = 600
+
+
+def _remember(rows, k: dict, at, lock: str, ttl: int) -> None:
+    """rows: (repo, ENV, app) của một kết quả bảng `k` mà runner.memo trả ở khoá `lock` (đệm `ttl` giây). Không ghi khi kết quả lỗi, Project đổi giữa lúc đọc
+    (doi_du_an), hay Project của phạm vi đã đổi repo từ lúc bắt đầu. Lúc của mục = lúc Argo trả bảng: k lấy từ đệm thì là hạn của đệm trừ ttl."""
+    if not isinstance(k, dict) or k.get("loi") or k.get("doi_du_an"):
+        return
+    now = time.time()
+    with du_an.guard:
+        if at.outdated() or at.moved():
+            return
+        cached = runner.memory.get(runner.counter_lock(lock))
+        luc = min(now, cached[0] - ttl) if cached and cached[1] is k else now
+        key = runner.counter_lock("argo-tv")
+        got = runner.memory.get(key)
+        old = dict(got[1]) if got and isinstance(got[1], dict) else {}
+        for repo, env, app in rows:
+            if not app:
+                continue
+            seen = old.get(app)
+            if not seen or luc >= seen[2]:  # bảng mới hơn mục đang có thì thay (kể cả app đổi env, đổi repo)
+                old[app] = (str(repo or ""), str(env or "").upper(), luc)
+        old = {a: v for a, v in old.items() if now - v[2] <= MEMBER_TTL}
+        runner.memory[key] = (now + MEMBER_TTL, old)  # dict mới mỗi lần ghi: người đọc không thấy dict đang sửa
+
+
+def _member(app: str) -> tuple[str, str] | None:
+    """(repo, env) của app từ ánh xạ của Project đang chọn: mục chưa quá MEMBER_TTL, repo còn trong Project, env còn trong Project. Không thì None."""
+    got = runner.memory.get(runner.counter_lock("argo-tv"))
+    hit = got[1].get(app) if got and isinstance(got[1], dict) else None
+    if not hit or time.time() - hit[2] > MEMBER_TTL:
+        return None
+    if hit[0] not in config.SERVICES or hit[1] not in [str(e).upper() for e in config.ENV_ORDER]:
+        return None
+    return hit[0], hit[1]
 
 
 HIDDEN = "[hidden by Jig]"  # Argo: câu health, events, tin commit, log, tệp Download và câu hỏi Ask Claude cùng một chữ
@@ -125,19 +171,22 @@ def prod_src(env: str) -> dict | None:
 
 
 def find_app(app: str) -> tuple[str, str] | None:
-    """(repo, env) của app trong bảng Argo của Project đang chọn; không có thì None. Bảng mọi env (/argo/app, đệm 20 giây) trước; không thấy thì
-    bảng đệm của riêng env mà tên app mở đầu (GET /argo/bang trang vừa đọc; không đệm thì không gọi Argo). FR-199: env cụm PROD có khi có token PROD."""
-    k = argo_list()
-    for repo, by_env in (k.get("bang") or {}).items():
-        for env, items in by_env.items():
-            if any(a["ten"] == app for a in items):
-                return repo, env
-    for e in envs():  # env chưa đọc được ở bảng mọi env (cụm PROD chưa có token Argo PROD, đệm cũ): bảng riêng của env theo tiền tố tên app
+    """(repo, env) của app trong bảng Argo của Project đang chọn; không có thì None. AC-511: ánh xạ app -> (repo, env) còn hạn (10 phút) trước;
+    rồi bảng đệm của riêng env mà tên app mở đầu (GET /argo/bang trang vừa đọc; không đệm thì không gọi Argo); cuối cùng bảng mọi env (/argo/app, đệm 20 giây, một app-ds). FR-199: env cụm PROD có khi có token PROD."""
+    hit = _member(app)
+    if hit:
+        return hit
+    for e in envs():  # bảng riêng của env theo tiền tố tên app (cụm PROD, bảng mọi env đã nguội)
         if app.startswith(str(e).lower() + "-"):
             got = runner.memory.get(runner.counter_lock("argo-bang:" + str(e).upper()))  # chỉ đệm còn hạn, không gọi Argo cho tên lạ
             hit = next((a for a in (got[1] if got and got[0] > time.time() else {}).get("apps") or [] if a.get("ten") == app), None)
             if hit:
                 return hit.get("repo") or "", str(e).upper()
+    k = argo_list()
+    for repo, by_env in (k.get("bang") or {}).items():
+        for env, items in by_env.items():
+            if any(a["ten"] == app for a in items):
+                return repo, env
     return None
 
 
@@ -496,7 +545,11 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
                          "pods": [{"ten": clean(x.get("ten"), 253), "tt": clean(x.get("tt"), 60), "ready": bool(x.get("ready")), "khoi_dong": int(x.get("khoi_dong") or 0),
                                    "luc": clean(x.get("luc"), 40), "rs": clean(x.get("rs"), 253)} for x in a.get("pods") or [] if isinstance(x, dict)]})
         return {**head, "apps": apps, "trung": k.get("trung") or {}, "khong": k.get("khong") or [], "luc": time.strftime("%H:%M"), "tag": du_an.tag()}
-    return {**runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new), **src}
+    at = du_an.state()
+    k = runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new)
+    _remember([(a.get("repo"), e, a.get("ten")) for a in k.get("apps") or [] if isinstance(a, dict)], k, at,
+              "argo-bang:" + e + (":" + only if only else ""), TABLE_TTL)  # AC-511, kể cả khi chỉ một repo (only)
+    return {**k, **src}
 
 
 LINK_TTL = 30

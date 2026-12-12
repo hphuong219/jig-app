@@ -4,7 +4,7 @@
 Job có thể sâu hơn 3 cấp `findjobs` của skill quét được, tên job (notification, conversation…) có thể trùng product line khác,
 nên repo của project trỏ đúng URL đã lưu, không quét rộng hơn. GitLab cũng vậy: `glproj` của skill tìm theo tên ngắn rồi trượt khi
 hai nhóm có repo cùng tên, nên repo của project luôn dùng đường đầy đủ đã lưu (FR-45). Không sửa skill: chỉ thay hai hàm trong tiến trình này.
-`tim-du-an` đi ngược lại: từ link GitLab dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
+`tim-du-an` đi ngược lại: từ link GitLab hoặc tên repo dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
 """
 import json
 import os
@@ -451,12 +451,23 @@ def mr_one(gl, base: str, m: dict, r: str) -> dict:
             "gop": ct.get("detailed_merge_status") or ct.get("merge_status") or "", "quyen_gop": bool((ct.get("user") or {}).get("can_merge"))}
 
 
-def mr_read() -> dict:
-    """MR đang mở của cả nhóm GitLab của project, gồm repo không có job Jenkins. Project cũ chưa có nhóm thì đọc từng repo. Chỉ đọc.
-    Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR."""
-    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), P.current().get("gitlab_nhom") or ""
+def mr_sources(flt: str) -> list:
+    """Nguồn đọc MR của Project, dùng chung với màn Git (gl_cmd): list[(tên, repo, đường)], `flt` gắn nguyên sau dấu «?».
+    Có nhóm GitLab: cả nhóm, cộng mỗi repo có link nằm ngoài nhóm một nguồn (AC-557, FR-291). So «trong nhóm» không phân biệt hoa thường.
+    Chưa có nhóm: từng repo có link."""
+    group = (P.current().get("gitlab_nhom") or "").strip("/")
     has_link = [r for r in SERVICES if P.gitlab(r)]
-    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{MR_FILTER}")] if group else [(r, r, f"projects/{du_an(r)}/merge_requests?{MR_FILTER}") for r in has_link]
+    one = [(r, r, f"projects/{du_an(r)}/merge_requests?{flt}") for r in has_link
+           if not group or not P.gitlab(r).strip("/").lower().startswith(group.lower() + "/")]
+    return ([(group, "", f"groups/{J.enc(group)}/merge_requests?{flt}")] if group else []) + one
+
+
+def mr_read() -> dict:
+    """MR đang mở của cả nhóm GitLab của project (gồm repo không có job Jenkins), cộng repo có link nằm ngoài nhóm. Project cũ chưa có nhóm
+    thì đọc từng repo. Chỉ đọc. Nguồn đọc lỗi được ghi riêng, để danh sách thiếu không bị hiểu là không có MR. MR trùng (project_id, iid) chỉ giữ một."""
+    gl, base, group = J.GitLab(), J.cfg_url("GITLAB_URL").rstrip("/"), (P.current().get("gitlab_nhom") or "").strip("/")
+    has_link = [r for r in SERVICES if P.gitlab(r)]
+    source = mr_sources(MR_FILTER)
 
     def read(item):
         name, r, path = item
@@ -467,7 +478,14 @@ def mr_read() -> dict:
 
     with ThreadPoolExecutor(6) as tp:
         res = list(tp.map(read, source))
-        mr = list(tp.map(lambda x: mr_one(gl, base, *x), [(m, r) for _, r, items, _ in res for m in items]))
+        seen, pairs = set(), []
+        for _, r, items, _ in res:
+            for m in items:
+                k = (m.get("project_id"), m.get("iid"))
+                if k not in seen:
+                    seen.add(k)
+                    pairs.append((m, r))
+        mr = list(tp.map(lambda x: mr_one(gl, base, *x), pairs))
     return {"mr": sorted(mr, key=lambda m: m["luc"], reverse=True), "nhom": group, "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in mr if "loi" in m}},
             "khong_link": [] if group else [r for r in SERVICES if r not in has_link], "day": [t for t, _, items, _ in res if len(items) >= MR_MAX]}
 
@@ -678,6 +696,21 @@ def repo_from_link(gl, path: str) -> list:
     return found
 
 
+def repo_by_name(gl, ten: str) -> list:
+    """Tên repo trần (FR-291) → các project có `path` trùng tên, không phân biệt hoa thường (tên ảnh Docker luôn thường), bỏ repo đã archive.
+    Search của GitLab khớp một phần nên đọc tối đa 3 trang 100 rồi lọc; không khớp theo `name` hay theo đuôi. Xếp theo đường đầy đủ."""
+    found: dict = {}
+    for page in range(1, 4):
+        lo = gl.get(f"projects?search={J.enc(ten)}&simple=true&archived=false&per_page=100&page={page}") or []
+        found.update({p["path_with_namespace"]: p for p in lo if str(p.get("path") or "").lower() == ten.lower()})
+        if len(lo) < 100:
+            break
+    return [found[k] for k in sorted(found)]
+
+
+UNG_VIEN_MAX = 10  # tên trùng nhiều project: trả tối đa bấy nhiêu ứng viên, cờ `con` khi còn nữa
+
+
 def job_tree(depth: int) -> str:
     return "jobs[name,url" + ("," + job_tree(depth - 1) if depth else "") + "]"
 
@@ -807,12 +840,28 @@ def find_project(link: str) -> None:
     """Chỉ đọc. In đề xuất, không lưu gì: mỗi repo kèm job tìm được và bằng chứng. Tiến độ ở các dòng JIG_TIEN (say), dòng cuối là kết quả.
     Xem chỗ quy ước trước (guess_pattern: vài thư mục mỗi env, song song); repo không có ở đó mới quét rộng."""
     base = J.cfg_url("GITLAB_URL").rstrip("/")
-    if not link.strip().startswith(base + "/"):
+    s = link.strip()
+    by_name = not s.startswith(base + "/") and bool(P.REPO_NAME.fullmatch(s)) and ".." not in s  # tên trần (FR-291): CLI tự kiểm, không tin cầu
+    if not by_name and not s.startswith(base + "/"):
         print(json.dumps({"loi": "link"}))
         return
-    path = re.sub(r"\.git$", "", urllib.parse.urlparse(link.strip()).path.strip("/").split("/-/")[0])
+    token = getattr(J, "token", None)
+    if by_name and token and not token("GITLAB_PAT"):  # không gọi need(): nó in hướng dẫn rồi thoát 2, dòng cuối không còn là JSON
+        print(json.dumps({"loi": "token"}))
+        return
+    path = "" if by_name else re.sub(r"\.git$", "", urllib.parse.urlparse(s).path.strip("/").split("/-/")[0])
     try:
-        items = repo_from_link(J.GitLab(), path)
+        gl = J.GitLab()
+        if by_name:
+            items = repo_by_name(gl, s)
+            if len(items) != 1:  # không đúng một project: trả ngay, không dò Jenkins
+                print(json.dumps({"loi": "khong-ten"} if not items else {
+                    "loi": "nhieu", "con": len(items) > UNG_VIEN_MAX,
+                    "ung_vien": [{"gitlab": p["path_with_namespace"], "link": p.get("web_url") or f"{base}/{p['path_with_namespace']}"} for p in items[:UNG_VIEN_MAX]]}))
+                return
+            path = items[0]["path_with_namespace"]
+        else:
+            items = repo_from_link(gl, path)
         group = path.rsplit("/", 1)[0] if len(items) == 1 and items[0]["path_with_namespace"] == path else path  # link repo thì lấy nhóm chứa repo
         name = {p["path"]: p["path_with_namespace"] for p in items}
         say(buoc="gitlab", repos=name)

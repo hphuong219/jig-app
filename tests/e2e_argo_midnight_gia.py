@@ -119,12 +119,13 @@ def lv(i):
     return "ERROR" if i % 41 == 7 else "WARN " if i % 13 == 5 else "INFO "
 
 
-def tail_rows(pod_name, prev):
-    """Log của lần chạy: 400 dòng có giờ cố định; dòng lỗi mang secret (cầu phải che). Lần chạy trước của pod crash: hai dòng lỗi."""
+def tail_rows(pod_name, prev, app=""):
+    """Log của lần chạy: 400 dòng có giờ cố định; dòng lỗi mang secret (cầu phải che). Lần chạy trước của pod crash: hai dòng lỗi.
+    Cờ $W/co/log-dai-<app> (bộ lái «co», AC-515): lần chạy của app đó có 20 000 dòng (Show full đi đường cuộn ảo)."""
     if prev:
         return [(T0 - 2, "panic: missing DB_URL"), (T0 - 1, "AWS key AKIAABCDEFGHIJKLMNOP rejected")]
     out = []
-    for i in range(1, 401):
+    for i in range(1, 20001 if app and os.path.exists(os.path.join(W, "co", "log-dai-" + app)) else 401):
         msg = "cannot connect password=hunter2" if lv(i) == "ERROR" else "slow query took 900ms" if lv(i) == "WARN " else "GET /orders/%d 200 12ms" % i
         out.append((T0 + i, "%s c.p.Order seq=%04d - %s" % (lv(i), i, msg)))
     return out
@@ -152,8 +153,8 @@ class H(BaseHTTPRequestHandler):
         x = urllib.parse.urlparse(self.path)
         return x, {k: v[0] for k, v in urllib.parse.parse_qs(x.query).items()}, x.path.removeprefix("/api/v1/applications/").split("/")
 
-    def logs(self, q):
-        rows = tail_rows(q.get("podName"), q.get("previous") == "true")
+    def logs(self, q, app=""):
+        rows = tail_rows(q.get("podName"), q.get("previous") == "true", app)
         if q.get("tailLines"):
             rows = rows[-int(q["tailLines"]):]
         line = lambda t, c: (json.dumps({"result": {"content": c, "timeStampStr": ts(t), "podName": q.get("podName")}}) + "\n").encode()
@@ -218,7 +219,7 @@ class H(BaseHTTPRequestHandler):
                 return self.tra(200, {"manifest": json.dumps({"spec": {"dataFrom": [{"extract": {"key": "sit/pay/" + q["resourceName"]}}]}})})
             return self.tra(404, {"message": "no"})
         if t == "logs":
-            return self.logs(q)
+            return self.logs(q, n[0])
         with LOCK:
             return self.tra(200, {**APP[n[0]], "status": {**APP[n[0]]["status"], "sync": sync_of(n[0]), "health": {"status": health_of(n[0])}}}, q)  # q: refresh=hard của Hard refresh (FR-217)
 

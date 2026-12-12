@@ -11,6 +11,8 @@ chạy thật với skill argo thật của repo (bo-skill/argo) và HAI Argo gi
 - AC-291: Live tail: mỗi dòng che rồi mới đẩy, dòng 2 000 ký tự cắt, giờ của Argo đi kèm; trang huỷ thì tiến trình con chết (đếm); luồng đứt giữa chừng báo lỗi.
 - AC-292: PREPROD theo PREPROD uses = PROD đi cụm PROD bằng token PROD; cổng NON-PROD không bao giờ thấy token PROD và ngược lại; PROD không có địa chỉ: Not set, không gọi.
 - FR-171: Sync, Reload, Restart, Delete pod gõ đúng tên env ở mọi env, không hỏi mã; server chốt theo env của kế hoạch (PLAN_ENV).
+- AC-511 (FR-275): ánh xạ app -> (repo, env) «argo-tv» sống 10 phút; bảng đã đọc thì Why?, Links, Sync mở, Hard refresh, Restart mở không GET danh sách app;
+  mục quá 10 phút, Project khác, repo bỏ khỏi Project, after_project_switch thì không dùng mục.
 Không mạng ngoài 127.0.0.1, không Keychain thật: HOME, DEVOPS_TOOL_HOME, PATH trỏ vào thư mục tạm (xoá khi xong).
 """
 import base64
@@ -450,7 +452,9 @@ try:
     check("AC-328", "403: loi quyen kèm câu READ_TEXT, log cầu ghi quyen", k.get("loi") == "quyen" and "cannot read this app" in k.get("cau", "")
           and "ARGO-REFRESH SIT sit-cfm-conversation quyen" in (T / "nk.log").read_text(), k)
     n0 = len(GOI)
-    check("AC-328", "app ngoài bảng của Project: khong-app, không gọi Argo", argo.hard_refresh("sit-khac-x").get("loi") == "khong-app" and len(GOI) == n0)
+    kx = argo.hard_refresh("sit-khac-x")
+    check("AC-328", "app ngoài bảng của Project: khong-app, không gọi Argo cho app đó (AC-511: tên lạ không có trong ánh xạ thì chỉ đọc lại danh sách, đường cũ)",
+          kx.get("loi") == "khong-app" and all(g[2] == "/api/v1/applications" for g in GOI[n0:]), [kx, GOI[n0:]])
 
     # ── AC-292, AC-381 (FR-237): PREPROD uses PROD → cụm PROD, token Argo PROD của Keychain (không còn phiên PROD) ──
     os.environ["JIG_PREPROD_USES"] = "prod"
@@ -624,6 +628,62 @@ try:
     nk = [json.loads(x) for x in tt.read_text().splitlines()[nk0:]]
     check("AC-323", "Activity: mỗi app một dòng, ghi đúng Project của kế hoạch", sorted((x["du_an"], x["thao_tac"], x["doi_tuong"]) for x in nk)
           == sorted([(CF, "argo-sync", "sit-cfm-conversation"), ("pb", "argo-sync", PB), ("pb", "argo-delete", PB)]), nk)
+
+    # ── AC-511 (FR-275, Q1-3): ánh xạ app -> (repo, env) «argo-tv» sống 10 phút; thao tác một app không gọi app-ds (không GET danh sách app) ──
+    def ds(n):  # GET danh sách app (app-ds, app-bang đều mở bằng nó) từ chỉ số n của GOI
+        return [g for g in GOI[n:] if g[1] == "GET" and g[2] == "/api/v1/applications"]
+
+    def qua_20s():  # đồng hồ giả: đệm bảng mọi env và bảng SIT đã hết hạn 20 giây (đặt lại hạn trong runner.memory), đệm theo app (Why?, links) nguội
+        for x in ("argo-app", "argo-bang:SIT"):
+            got = runner.memory.get(runner.counter_lock(x))
+            if got:
+                runner.memory[runner.counter_lock(x)] = (time.time() - 1, got[1])
+        for x in [x for x in list(runner.memory) if "|argo-why:" in x or "|argo-links:" in x]:
+            runner.memory.pop(x, None)
+
+    A5 = "sit-cfm-marketplace-web"
+    with du_an.scope(CF):
+        argo.table("SIT", True)
+        runner.delete_buffer("argo-app")
+        runner.delete_buffer("argo-bang:SIT")
+        kq = {}
+        n0 = len(GOI)
+        for ten, f in (("why", lambda: argo.why(A5)), ("links", lambda: argo.links(A5)), ("sync", lambda: argo.sync_plan(A5)), ("hard", lambda: argo.hard_refresh(A5)),
+                       ("rs", lambda: argo_xoa.open_plan(A5, "rs"))):
+            qua_20s()
+            kq[ten] = f()
+        check("AC-511", "bảng đã đọc, đệm bảng đã xoá và qua 20 s: Why?, Links, Sync mở, Hard refresh, Restart mở tìm thấy app (không khong-app) mà 0 GET danh sách app",
+              not ds(n0) and all(x.get("loi") not in ("khong-app",) and "not in the Argo list" not in str(x.get("loi")) for x in kq.values()) and kq["sync"].get("ma"),
+              [ds(n0), {x: y.get("loi") for x, y in kq.items()}])
+        check("AC-511", "ánh xạ nằm trong runner.memory khoá <Project>|argo-tv, mục (repo, env, lúc)", (runner.memory.get(CF + "|argo-tv") or (0, {}))[1].get(A5, ("",))[:2] == ("marketplace-web", "SIT"),
+              (runner.memory.get(CF + "|argo-tv") or (0, {}))[1])
+        tv = runner.memory[CF + "|argo-tv"]
+        runner.memory[CF + "|argo-tv"] = (tv[0], {**tv[1], A5: (*tv[1][A5][:2], time.time() - argo.MEMBER_TTL - 1)})  # mục quá 10 phút
+        qua_20s()
+        n0 = len(GOI)
+        w = argo.why(A5)
+        check("AC-511", "mục quá 10 phút không dùng: đọc lại danh sách đúng 1 lần (đường cũ), rồi mục mới", len(ds(n0)) == 1 and not w.get("loi")
+              and time.time() - runner.memory[CF + "|argo-tv"][1][A5][2] < 60, [ds(n0), w.get("loi")])
+    with du_an.scope("pb"):
+        runner.delete_buffer("argo-app")
+        wb = argo.why(A5)  # app của Project CFM, hỏi trong Project pb
+        check("AC-511", "đổi sang Project khác: ánh xạ của Project cũ không dùng (app của CFM trong pb là khong-app)", wb.get("loi") == "khong-app", wb)
+        check("AC-511", "app của pb vào ánh xạ của pb, không vào của CFM", argo._member(PB) == ("lo-pb", "SIT") and PB not in runner.memory[CF + "|argo-tv"][1], argo._member(PB))
+        du_an.write({"dang": CF, "ds": [{"ma": "pb", "ten": "Pay Core", "sm_tag": "pb", "envs": ["SIT"], "repos": {"lo-pc": {"nhom": "boundaries", "jenkins": "X/{env}/lo-pc"}}}], "ghi_de": {}})
+    with du_an.scope("pb"):
+        runner.delete_buffer("argo-app")
+        n0 = len(GOI)
+        wb = argo.why(PB)
+        check("AC-511", "repo của app không còn trong Project (SERVICES): không dùng mục đó, khong-app", argo._member(PB) is None and wb.get("loi") == "khong-app"
+              and not [g for g in GOI[n0:] if g[2].startswith("/api/v1/applications/")], wb)
+    with du_an.scope(CF):
+        runner.after_project_switch()
+        check("AC-511", "Project đổi repo (after_project_switch): drop_memory bỏ ánh xạ argo-tv", CF + "|argo-tv" not in runner.memory, [x for x in runner.memory if "argo-tv" in x])
+        runner.delete_buffer("argo-app")
+        runner.delete_buffer("argo-bang:SIT")
+        n0 = len(GOI)
+        argo.why(A5, True)
+        check("AC-511", "sau khi bỏ ánh xạ: thao tác một app đọc lại danh sách (1 app-ds), không dùng ánh xạ cũ", len(ds(n0)) == 1, ds(n0))
 finally:
     svN.shutdown()
     svP.shutdown()
