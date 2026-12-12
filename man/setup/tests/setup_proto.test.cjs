@@ -34,7 +34,12 @@ const MIEN = {
 MIEN['AC-365'] = [/^anatomy \| .*>section\.card\.st-pa(>|$)/,
   /^nhan \| (Code and production|Code and PROD idle|Production|Production uses a separate sign-in: .*|Not signed in to PROD|Sign in to \x50ROD…|Reads still work\. Writes ask for a PROD sign-in\.|Leaves PROD and signs out after the time below without activity\.|PROD idle|PROD writes use your own PROD tokens\. See PROD access in Connections\.|Leaves PROD after the time below without activity\.|PROD access|Status only\. Jig does not hold a PROD session\.|\d+\/\d+ ready|Check|Edit token|Sign in AWS|Open API settings|Checking access…|Not checked yet\.|Not used in .+|No PROD env in .+\.|(Jenkins|Argo) PROD token|Keycloak PROD \(API\)|AWS (PROD profile|profile \S+))$/,
   /^icon \| .*@section\.card\.st-pa$/, /^icon \| brand:M6\.763 10\.036c0 \.296@$/, /^icon \| <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 @button\.btn\.danger$/]; // icon của hộp; bỏ icon AWS của khối Production và icon nút Sign in của nó
-const prdBp = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-bo-phien-prod-2026-12-08/prd.md'), 'utf8');
+// AC-419 (FR-243, D-80): PROD theo nguồn, không theo «workspace có PROD». Phần PROD của thẻ Jenkins/Argo theo URL (prototype mờ «Not used in <ws>»
+// và hiện chip theo env của workspace), x/y ready đếm phần PROD có URL (prototype đếm theo workspace), câu none mới của hộp PROD access.
+MIEN['AC-419'] = [/^nhan \| \/\d+ ready$/, /^anatomy \| .*div\.st-part-h>span\.st-part-envs>span\.(faint\.st-small|st-env)$/,
+  /^nhan \| No PROD source is set up\. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces\.$/];
+// Bảng AC của PRD bỏ phiên PROD: prd.md và phần bổ sung prod-theo-nguon.md (AC-410..AC-429)
+const prdBp = ['prd.md', 'prod-theo-nguon.md'].map((f) => fs.readFileSync(path.join(G, 'docs/prds/prd-jig-bo-phien-prod-2026-12-08', f), 'utf8')).join('\n');
 const prd = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md'), 'utf8');
 const sec9 = prd.slice(prd.indexOf('## 9. Miễn trừ'), prd.indexOf('## 10.'));
 

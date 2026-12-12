@@ -66,11 +66,10 @@ function wsNow() {
   const envs = envSort(ps.flatMap((p) => p.envs || []).map((e) => String(e).toUpperCase()));
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
-// D-80 (FR-245, AC-417): Project không còn cờ PROD; PROD theo nguồn. hasProd còn dùng cho phần PROD của thẻ Jenkins, Argo (W.envs cũ có PROD,
-// hay workspace đã gán profile AWS PROD); AC-419 đổi phần đó sang theo URL. Hàng profile AWS PROD luôn có (mapEnvs, form workspace).
+// D-80 (FR-245, AC-417, AC-419): Project không còn cờ PROD; PROD theo nguồn. Phần PROD của thẻ Jenkins, Argo theo URL PROD ở General
+// (counted, off), không theo «workspace có PROD». Hàng profile AWS PROD luôn có (mapEnvs, form workspace).
 // Env không Project nào khai thì không đoán profile theo tag (tài khoản PROD thường không mang tag, như aeh-prod-saas của ClassForMe).
 const awsMap = () => (M.aws_env || {})[W.id] || {};
-const hasProd = () => W.envs.includes('PROD') || !!awsMap().PROD;
 const mapEnvs = () => (W.envs.includes('PROD') ? W.envs : [...W.envs, 'PROD']);
 const declares = (projects, e) => projects.some((p) => (p.envs || []).some((x) => String(x).toUpperCase() === e));
 const awsGuess = (e, projects = W.projects) => { if (!declares(projects, e)) return ''; const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
@@ -224,7 +223,7 @@ const PART = { np: 'NON-PROD', prod: 'PROD' };
 const CONN = [{ id: 'gitlab', name: 'GitLab', b: 'gitlab', tokenLabel: 'Personal access token' }, { id: 'jenkins', name: 'Jenkins', b: 'jenkins', tokenLabel: 'API token', user: true, parts: true },
   { id: 'argo', name: 'Argo CD', b: 'argo', tokenLabel: 'argocd.token', parts: true }, { id: 'aws', name: 'AWS', b: 'amazonaws', sso: true }];
 const unitT = (id, k) => (k ? M.conn[id][k] : M.conn[id]);
-const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || hasProd() })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
+const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || !!S.saved[`general.ep.${c.id}.${k}`] })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
 const unitOk = (u) => !!u.t.ok && !!u.url;
 // Lỗi của địa chỉ endpoint; rỗng là hợp lệ (Not set). Câu của prototype (S:167); luật 1.22 của cầu chạy thêm khi Save (M-ST2)
 const epErr = (v) => (!v ? '' : /\s/.test(v) ? 'No spaces in an address.' : !/^https:\/\//.test(v) ? 'Use https:// at the start.' : !/^https:\/\/[^/\s]+\.[^/\s]+/.test(v) ? 'Add a host name, like https://jenkins.example.com' : '');
@@ -269,10 +268,10 @@ const lockedBy = (a) => (a && a.var ? `Set by ${a.var}` : ''); // L2 (1.22): bi�
 const EP = [['jenkins', 'Jenkins'], ['argo', 'Argo CD']];
 const epCell = (id, k, n) => { const key = `general.ep.${id}.${k}`, a = M.addr[key]; return `<div class="st-ep-cell st-field" data-ep="${key}" role="cell"><input class="input mono" data-k="${key}" aria-label="${n} ${PART[k]} address" placeholder="https://${id === 'argo' ? 'argocd' : 'jenkins'}.${k === 'np' ? 'nonprod' : 'prod'}.example.com" spellcheck="false" autocomplete="off" ${a.var ? 'disabled' : ''}><div class="st-ep-act"><span class="st-ep-st" data-ep-st aria-live="polite"></span><span class="grow"></span><span data-tipw><button class="btn sm ghost" data-ep-test>${icon('activity')}Test</button></span><button class="btn sm ghost icon" data-ep-open data-tip="Open in browser" aria-label="Open ${n} ${PART[k]}">${icon('external')}</button></div><small class="st-ep-err" data-ep-err role="alert" hidden></small></div>`; };
 const npEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e !== 'PROD' && !(pp && e === 'PREPROD')); };
-const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e === 'PROD' || (pp && e === 'PREPROD')); };
-const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().length ? prEnvs().map(chip).join('') : `<span class="faint">No PROD env in ${esc(W.name)}. You can still fill it in for other workspaces.</span>`}</div>`;
+const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return [...(pp && W.envs.includes('PREPROD') ? ['PREPROD'] : []), 'PROD']; }; // AC-419: địa chỉ PROD luôn dùng cho PROD
+const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().map(chip).join('')}</div>`;
 const epTable = () => `<div class="st-ep"><div class="st-ep-h">${brand('jenkins', 16)}${brand('argo', 16)}<b>Jenkins &amp; Argo CD endpoints</b><span class="faint st-small">One address for NON-PROD envs, one for PROD.</span></div>
-    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD ${hasProd() ? '' : '<small>No PROD env in this workspace</small>'}</span></div>
+    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD</span></div>
     ${EP.map(([id, n]) => `<div class="st-ep-row" role="row"><span class="st-ep-tool" role="rowheader">${brand(id, 20)}<b>${n}</b></span>${['np', 'prod'].map((k) => epCell(id, k, n)).join('')}</div>`).join('')}</div>
     <div class="st-ep-note"><div data-ep-chips>${epChips()}</div>${W.envs.includes('PREPROD') ? `<label class="st-ep-pp st-field">PREPROD uses<select class="select" data-k="general.ep.preprod" ${M.preprod_env ? 'disabled title="Set by JIG_PREPROD_USES"' : ''}><option value="np">NON-PROD</option><option value="prod">PROD</option></select></label>` : ''}</div></div>`;
 
@@ -394,8 +393,8 @@ function splitCard(c, i) {
   return `<div class="card st-conn st-split st-c-${worst}" data-conn="${c.id}" style="--i:${i}">
       <div class="st-conn-head"><span class="st-conn-logo">${brand(c.b, 26)}</span><div class="grow"><h3>${c.name}</h3><a class="st-small" href="#setup/general" data-edit-ep>${icon('link')}Edit endpoints in General</a></div></div>
       ${all.map(({ k, t, url }) => {
-        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !hasProd(), argoNp = c.id === 'argo' && k === 'np', argoPr = c.id === 'argo' && k === 'prod';
-        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${off ? `<span class="faint st-small">Not used in ${esc(W.name)}</span>` : (k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
+        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !url, argoNp = c.id === 'argo' && k === 'np', argoPr = c.id === 'argo' && k === 'prod';
+        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${(k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
           ${!url ? `<div class="st-part-empty"><span>${icon('info')}No ${PART[k]} address for ${c.name} yet.</span><button class="btn sm" data-goto-ep="${c.id}.${k}">Set in General ${icon('right')}</button></div>` : `
           <a class="st-small mono st-part-url" href="${esc(url)}" target="_blank" rel="noopener" data-open title="${esc(url)}">${esc(url.replace(/^https?:\/\//, ''))} ${icon('external')}</a>
           ${t.err && !t.ok && !b ? `<div class="callout err st-small">${icon('alert')}<span>${esc(t.err)}</span></div>` : ''}
@@ -657,15 +656,15 @@ const paName = (n) => (n === 'aws' ? (awsMap().PROD || awsOf('PROD') ? `AWS prof
 function paLine(n) {
   const r = paRow(n), tt = r.trang_thai, bad = PA_BAD.includes(tt), name = esc(paName(n));
   const ico = tt === 'san_sang' ? icon('check') : tt === 'dang_kiem' ? '<span class="spin"></span>' : bad ? icon('alert') : '<span class="dot"></span>';
-  const msg = tt === 'san_sang' ? esc(r.danh_tinh || 'Ready') : tt === 'dang_kiem' ? 'Checking access…' : tt === 'khong_dung' ? `Not used in ${esc(W.name)}` : esc(r.ly_do || 'Not checked yet.');
+  const msg = tt === 'san_sang' ? esc(r.danh_tinh || 'Ready') : tt === 'dang_kiem' ? 'Checking access…' : tt === 'khong_dung' ? esc(r.ly_do || 'Not set up for PROD.') : esc(r.ly_do || 'Not checked yet.');
   const again = r.kiem_lai && tt !== 'dang_kiem' ? '<span class="faint st-small" data-pa-again><span class="spin"></span>Checking again…</span>' : '';
   const btns = tt === 'khong_dung' ? '' : `${bad ? `<button class="btn sm primary" data-prod-fix="${n}">${PA_FIX[n]}</button>` : ''}<button class="btn sm ghost" data-prod-check="${n}" ${tt === 'dang_kiem' ? 'disabled' : ''}>Check</button>`;
   return `<div class="st-pa-row ${tt === 'san_sang' ? 'ok' : bad ? 'bad' : tt === 'dang_kiem' ? 'run' : 'idle'}" data-prod-row="${n}" data-tt="${tt}" tabindex="-1"><span class="st-pa-ico">${ico}</span><b>${name}</b><span class="st-pa-msg" data-pa-msg>${msg}</span>${again}<span class="grow"></span>${btns}</div>`;
 }
 function prodBox() {
-  const v = (M && M.prod_access) || { ds: [], san_sang: 0, tong: 0 }, none = PA.every((n) => paRow(n).trang_thai === 'khong_dung');
+  const v = (M && M.prod_access) || { ds: [], san_sang: 0, tong: 0 }, none = PA.every((n) => paRow(n).co === false); // AC-419: không nguồn PROD nào được cấu hình (co của prod_access.view)
   return `<section class="card st-pa" data-prod-box aria-label="PROD access"><div class="st-pa-head"><h3>${icon('shield')}PROD access</h3><span class="faint st-small">Status only. Jig does not hold a PROD session.</span><span class="grow"></span>${none ? '' : `<span class="badge ${v.tong && v.san_sang === v.tong ? 'ok' : 'warn'}" data-pa-sum>${v.san_sang}/${v.tong} ready</span>`}</div>
-    ${none ? `<p class="faint st-small" data-pa-none>No PROD env in ${esc(W.name)}.</p>` : `<div class="st-pa-list">${PA.map(paLine).join('')}</div>`}</section>`;
+    ${none ? `<p class="faint st-small" data-pa-none>No PROD source is set up. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces.</p>` : `<div class="st-pa-list">${PA.map(paLine).join('')}</div>`}</section>`;
 }
 function wireProd(box) {
   box.querySelectorAll('[data-prod-check]').forEach((x) => { x.onclick = () => paCheck(x.dataset.prodCheck); });

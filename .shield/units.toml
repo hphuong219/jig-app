@@ -3899,3 +3899,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-429 man/api/tests/api_cau.py man/api
 falsifier = "man/api/tests còn set_prod; api_cau.py hay api_kc_prod.py đỏ hoặc mất phép AC-387/AC-415"
 after = ["AC-418"]
 needs = []
+
+[[unit]]
+id = "AC-419"
+type = "AC"
+fr = ["FR-243", "FR-246"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Setup: Connections và General theo URL PROD, không theo «Project có PROD» — hasProd chỉ còn nghĩa AWS (awsProd), phần PROD của thẻ Jenkins/Argo bật khi có URL, prEnvs luôn có PROD, khong_dung hiện ly_do theo nguồn, câu «No PROD source is set up…»"
+scope = ["man/setup/trang/setup.js", "man/setup/tests/setup_midnight.test.cjs", "man/setup/tests/setup_dom.cjs", "man/setup/tests/setup_proto.test.cjs", "tests/e2e_setup_prod_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-419 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Có URL Jenkins/Argo PROD mà phần PROD của thẻ mờ (.off) hay không vào tổng connected; chip PROD thiếu ở «PROD address is used by»; không nguồn nào mà hộp PROD access không có câu mới; dòng khong_dung còn «Not used in <ws>»"
+after = ["AC-410", "AC-411", "AC-417"]
+needs = ["machine"]

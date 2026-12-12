@@ -13,6 +13,7 @@ const tabTo = async (root, id) => { click($(root, `[data-tab="${id}"]`)); await 
 const modal = (doc) => [...$$(doc.body, '.backdrop')].filter((b) => !b.classList.contains('out')).pop();
 const toasts = (doc) => [...$$(doc.body, '.toast')].map(txt);
 const posts = (w, m) => w.calls.filter((c) => c.m === 'POST ' + m);
+const PA_NONE = 'No PROD source is set up. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces.'; // AC-419
 const CFM = { ma: 'w2', ten: 'CFM', mau: 2, du_an: ['classforme'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] };
 
 // ── AC-302 (FR-209) ──
@@ -26,19 +27,20 @@ test('AC-302 FR-209: page-head, x/y ready, 7 tab dọc đúng thứ tự, nhãn,
   assert.deepEqual(tabs.map((b) => txt($(b, 'b'))), ['General', 'Workspaces', 'Connections', 'Security', 'Appearance', 'Tools', 'Sharing']);
   assert.deepEqual(tabs.map((b) => txt($(b, 'small'))), ['Profile and organization', 'Projects and AWS envs', 'GitLab, Jenkins, Argo, AWS', 'Code and PROD idle', 'Theme, size, layout', 'Programs on this Mac', 'DevOps page']);
   assert.equal($(root, '.st-nav').getAttribute('aria-orientation'), 'vertical'); assert.equal($(root, '.st-nav').getAttribute('aria-label'), 'Setup sections');
-  // x/y ready (prototype S:181): GitLab ok, Jenkins NON-PROD ok, Argo NON-PROD hết hạn, AWS ok; PROD không tính (EduAI không có PROD); 9 công cụ bắt buộc, thiếu aws, claude
-  assert.equal(txt($(root, '[data-health]')), '10/13 ready');
-  assert.match($(root, '.st-ring').getAttribute('style'), /--p:77/);
-  assert.equal(txt($(root, '[data-badge="connections"]')), '1'); assert.equal($(root, '[data-badge="connections"]').title, '1 need attention');
+  // x/y ready (prototype S:181): GitLab ok, Jenkins NON-PROD ok, Argo NON-PROD hết hạn, AWS ok; 9 công cụ bắt buộc, thiếu aws, claude.
+  // AC-419 (D-80): phần PROD tính khi có URL PROD ở General: Jenkins PROD có URL (chưa token) tính, Argo PROD không URL không tính
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready');
+  assert.match($(root, '.st-ring').getAttribute('style'), /--p:71/);
+  assert.equal(txt($(root, '[data-badge="connections"]')), '2'); assert.equal($(root, '[data-badge="connections"]').title, '2 need attention');
   assert.equal(txt($(root, '[data-badge="tools"]')), '2');
   const m2 = await mountJig(fx({ xuat: { co_noi: false, bat: false, du_an: [], tep: '/x/devops.json', luc: null } }));
   assert.ok(!$(m2.root, '[data-tab="sharing"]'), 'Sharing ẩn khi không có trang DevOps');
   void doc;
 });
 
-test('AC-302 FR-209: PROD chỉ tính khi workspace có PROD (CFM: thêm Jenkins PROD, Argo PROD)', async () => {
+test('AC-302 FR-209, AC-419: PROD tính theo URL, không theo workspace (CFM như EduAI: Jenkins PROD có URL, Argo PROD không)', async () => {
   const { root } = await mountJig(fx({ ws: { ...fx().ws, dang: CFM } }));
-  assert.equal(txt($(root, '[data-health]')), '10/15 ready');
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready');
 });
 
 test('AC-302 FR-209: hash #setup/<tab>, nhớ tab, mở thẳng theo hash; ↑ ↓ Home End đổi tab và quay vòng', async () => {
@@ -96,7 +98,7 @@ test('AC-302 FR-209: Check everything gọi kiểm thật (/setup/kiem-het, khô
   assert.deepEqual(posts(w, '/setup/kiem-het').map((c) => c.body), [{ nhe: true }], 'mở Setup: chỉ kiểm đơn vị đã quá 5 phút');
   click($(root, '[data-checkall]')); await ngat(10);
   assert.deepEqual(posts(w, '/setup/kiem-het').map((c) => c.body), [{ nhe: true }, {}]);
-  assert.ok(toasts(doc).includes('3 items need attention'));
+  assert.ok(toasts(doc).includes('4 items need attention'));
   assert.equal($(root, '.st-nav [aria-selected=true]').dataset.tab, 'connections');
   assert.equal(txt($(root, '[data-checkall]')), 'Check everything');
 });
@@ -107,7 +109,7 @@ test('AC-303 AC-171 FR-210: thẻ You và Organization; bảng endpoint 2×2 NON
   assert.deepEqual([...$$(root, '.st-card-head h3')].map(txt), ['You', 'Organization']);
   assert.deepEqual([...$(root, '.st-ro').children].map(txt), ['@lantt', 'from GitLab']);
   assert.equal(txt($(root, '[data-import]')), 'Import from file…');
-  assert.deepEqual([...$$(root, '.st-ep-head .st-ep-col')].map(txt), ['NON-PROD SIT, PT, UAT…', 'PROD No PROD env in this workspace']);
+  assert.deepEqual([...$$(root, '.st-ep-head .st-ep-col')].map(txt), ['NON-PROD SIT, PT, UAT…', 'PROD']);
   assert.deepEqual([...$$(root, '.st-ep-tool b')].map(txt), ['Jenkins', 'Argo CD']);
   assert.deepEqual([...$$(root, '[data-ep]')].map((c) => c.dataset.ep), ['general.ep.jenkins.np', 'general.ep.jenkins.prod', 'general.ep.argo.np', 'general.ep.argo.prod']);
   const ap = $(root, '[data-ep="general.ep.argo.prod"]');
@@ -153,9 +155,9 @@ test('AC-303 FR-210, L2: lỗi của cầu (luật 1.22: có path) hiện dướ
 test('AC-303 FR-210, FR-172: chip env dùng mỗi địa chỉ; PREPROD uses đổi chip ngay và đi qua Save; không có PREPROD thì không có select', async () => {
   const { root } = await mountJig();
   const use = () => [...$$(root, '.st-ep-use')].map((u) => [...u.children].map(txt).join(' '));
-  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT PREPROD', 'PROD address is used by No PROD env in EduAI. You can still fill it in for other workspaces.']);
+  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT PREPROD', 'PROD address is used by PROD']);
   await pick($(root, '[data-k="general.ep.preprod"]'), 'prod');
-  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT', 'PROD address is used by PREPROD']);
+  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT', 'PROD address is used by PREPROD PROD']);
   assert.equal(txt($(root, '[data-dcount]')), '1 unsaved change');
   const m2 = await mountJig(fx({ du_an_ds: [{ ...fx().du_an_ds[0], envs: ['SIT', 'PT', 'UAT'] }] }));
   assert.ok(!$(m2.root, '[data-k="general.ep.preprod"]'));
@@ -192,7 +194,7 @@ test('AC-304 FR-211: lưới GitLab, Jenkins, Argo CD, AWS; Jenkins, Argo tách 
   const badge = (u) => txt($(root, `[data-u="${u}"] .st-part-h .badge`));
   assert.equal(badge('jenkins:np'), 'Connected'); assert.equal(badge('jenkins:prod'), 'Not set up'); assert.equal(badge('argo:np'), 'Needs attention'); assert.equal(badge('argo:prod'), 'Not set');
   assert.equal(txt($(root, '[data-u="argo:np"] .callout')), 'Token expired. Sign in again.');
-  assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-part-envs')), 'Not used in EduAI');
+  assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-part-envs')), 'PROD', 'AC-419: địa chỉ PROD luôn dùng cho PROD');
   assert.equal(txt($(root, '[data-u="jenkins:np"] .st-token label')), 'API token'); assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-token label')), 'API token (PROD, kept apart)');
   assert.ok($(root, '[data-u="jenkins:prod"] [data-test]').disabled, 'chưa có token thì Test khoá');
   assert.ok(!$(root, '[data-u="jenkins:prod"] [data-forget]'));
@@ -700,8 +702,8 @@ test('AC-334 FR-219: ClassForMe không khai PROD: hàng PROD có sẵn, không �
   const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
   const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
   const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /setup/luu': { ok: true } } });
-  assert.ok($(root, '[data-u="jenkins:prod"]').classList.contains('off'), 'chưa gán PROD: phần PROD của thẻ không dùng (hasProd, AC-419 đổi)');
-  assert.equal(txt($(root, '[data-pa-none]')), 'No PROD env in CFM.', 'AC-365: hộp PROD access khi cả bốn nguồn khong_dung');
+  assert.ok(!$(root, '[data-u="jenkins:prod"]').classList.contains('off') && $(root, '[data-u="argo:prod"]').classList.contains('off'), 'AC-419: phần PROD theo URL, không theo profile PROD');
+  assert.equal(txt($(root, '[data-pa-none]')), PA_NONE, 'AC-365, AC-419: hộp PROD access khi không nguồn nào cấu hình (co false)');
   await tabTo(root, 'workspaces');
   click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
   const sel = $(m, '[data-aws="PROD"]');
@@ -918,9 +920,9 @@ test('AC-365 dòng lỗi: ! + ly_do bằng chữ (không chỉ tooltip), nút s�
   assert.equal(doc.activeElement, $(root, '[data-u="jenkins:prod"] [data-uid]'), 'Jenkins chưa có User ID: focus ô User ID');
   click($(row('keycloak'), '[data-prod-fix]')); await ngat();
   assert.equal(w.location.hash, 'api/keycloak', 'Keycloak: mở ngăn kéo Keycloak của màn API (AC-387)');
-  // khong_dung: chữ mờ Not used in <ws>, không nút
+  // khong_dung: chữ mờ ly_do theo nguồn (AC-419), không nút
   const { root: r2 } = await mountJig(PA_CFM({ jenkins: 'san_sang', argo: 'san_sang', aws: 'san_sang' }), { hash: '#setup/connections' });
-  assert.equal(txt($(r2, '[data-prod-row="keycloak"] [data-pa-msg]')), 'Not used in CFM'); assert.ok(!$(r2, '[data-prod-row="keycloak"] button'));
+  assert.equal(txt($(r2, '[data-prod-row="keycloak"] [data-pa-msg]')), 'No Keycloak PROD settings in API.'); assert.ok(!$(r2, '[data-prod-row="keycloak"] button'));
   assert.equal(txt($(r2, '[data-prod-row="jenkins"] [data-pa-msg]')), 'jenkins-ops', 'dòng tốt: ✓ + danh tính');
 });
 
@@ -1007,4 +1009,31 @@ test('AC-463: Change code nhận mã 1..200 ký tự: không ngưỡng 10, khôn
   await type(c1, '1'); await type(c2, '1');
   click(save); await ngat(10);
   assert.deepEqual(posts(w, '/cai-dat/ma').map((c) => c.body), [{ moi: '1', cu: 'old' }]);
+});
+
+// ── AC-419 (FR-243, FR-246, D-80): Connections và General theo URL PROD, không theo «workspace có PROD» ──
+// EduAI (fx mặc định): Project không khai PROD, aws_env không có PROD; Jenkins PROD có URL, Argo PROD không
+test('AC-419 H1–H4: phần PROD theo URL (không mờ, ô token bật, tính vào x/y); hộp PROD access câu none mới; chip PROD ở General; khong_dung hiện ly_do', async () => {
+  const base = fx(), noUrl = (m) => ({ ...m, addr: { ...m.addr, 'general.ep.jenkins.prod': { ...m.addr['general.ep.jenkins.prod'], url: '' } } });
+  // H1
+  const { root } = await mountJig(fx({ prod_access: paFx({ jenkins: 'thieu' }) }), { hash: '#setup/connections' });
+  assert.deepEqual(base.du_an_ds.filter((p) => base.ws.dang.du_an.includes(p.ma)).flatMap((p) => p.envs).filter((e) => e === 'PROD'), [], 'tiền đề: Project của workspace không khai PROD');
+  const jp = $(root, '[data-u="jenkins:prod"]');
+  assert.ok(!jp.classList.contains('off'), 'H1: có URL Jenkins PROD thì phần PROD không mờ');
+  assert.ok(!$(jp, '[data-t]').disabled, 'H1: ô token PROD bật');
+  assert.ok($(root, '[data-u="argo:prod"]').classList.contains('off'), 'H1: Argo PROD không URL thì mờ');
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready', 'H1: Jenkins PROD có URL được tính');
+  // H4: dòng khong_dung hiện ly_do theo nguồn
+  assert.equal(txt($(root, '[data-prod-row="argo"] [data-pa-msg]')), 'No Argo CD PROD address. Add it in Setup › General.');
+  assert.ok(!/Not used in/.test(txt($(root, '[data-prod-box]'))), 'H4: không còn «Not used in <ws>»');
+  assert.ok(!$(root, '[data-pa-none]'));
+  // mỗi lần mountJig dựng lại cùng #view: đo xong root cũ rồi mới dựng tiếp
+  const m0 = await mountJig(noUrl(fx()));
+  assert.equal(txt($(m0.root, '[data-health]')), '10/13 ready', 'H1: không URL PROD thì không tính');
+  // H2: không URL, không profile: cả bốn co false
+  const m2 = await mountJig(noUrl(fx({ prod_access: paFx() })), { hash: '#setup/connections' });
+  assert.equal(txt($(m2.root, '[data-pa-none]')), PA_NONE, 'H2');
+  // H3: chip PROD ở «PROD address is used by» (General)
+  const g = await mountJig(fx());
+  assert.deepEqual([...$$(g.root, '.st-ep-use')].map((u) => [...u.children].map(txt).join(' ')).pop(), 'PROD address is used by PROD', 'H3');
 });

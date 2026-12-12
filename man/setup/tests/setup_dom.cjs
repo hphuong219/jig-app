@@ -32,13 +32,15 @@ const click = (el) => { if (!el || el.disabled) return null; return fire(el, 'cl
 const ngat = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 
 // ── Ảnh /setup/m giả (cùng khoá với man/setup/cau/midnight.view) ──
-// prod_access (cau/prod_access.view): paFx({ jenkins: 'het_phien', ... }) đặt trạng thái từng nguồn; nguồn không nêu là khong_dung
+// prod_access (cau/prod_access.view): paFx({ jenkins: 'het_phien', ... }) đặt trạng thái từng nguồn; nguồn không nêu là khong_dung, co: false
+// (AC-419: co = nguồn đã cấu hình; câu khong_dung theo nguồn, chép từ cau/prod_access.py:KHONG_DUNG)
 const PA_NGUON = ['jenkins', 'argo', 'aws', 'keycloak'];
-const PA_LY = { khong_dung: 'Not used in this workspace.', chua_kiem: 'Not checked yet.', dang_kiem: 'Checking access…', thieu: 'No Jenkins PROD token yet.', tu_choi: 'Jenkins PROD refused this token (HTTP 403).', het_phien: 'Token rejected (HTTP 401). Paste a new one.', loi: 'Cannot reach Jenkins PROD. Check your VPN.', san_sang: '' };
+const PA_KD = { jenkins: 'No Jenkins PROD address. Add it in Setup › General.', argo: 'No Argo CD PROD address. Add it in Setup › General.', aws: 'No AWS PROD profile or saved PROD env file.', keycloak: 'No Keycloak PROD settings in API.' };
+const PA_LY = { chua_kiem: 'Not checked yet.', dang_kiem: 'Checking access…', thieu: 'No Jenkins PROD token yet.', tu_choi: 'Jenkins PROD refused this token (HTTP 403).', het_phien: 'Token rejected (HTTP 401). Paste a new one.', loi: 'Cannot reach Jenkins PROD. Check your VPN.', san_sang: '' };
 function paFx(tt = {}, them = {}) {
-  const ds = PA_NGUON.map((n) => ({ nguon: n, trang_thai: tt[n] || 'khong_dung', ma: null, ly_do: PA_LY[tt[n] || 'khong_dung'], danh_tinh: tt[n] === 'san_sang' ? `${n}-ops` : null, sua: `setup:prod:${n}`, luc: 1, ...(them[n] || {}) }));
+  const ds = PA_NGUON.map((n) => ({ nguon: n, trang_thai: tt[n] || 'khong_dung', co: !!tt[n] && tt[n] !== 'khong_dung', ma: null, ly_do: tt[n] && tt[n] !== 'khong_dung' ? PA_LY[tt[n]] : PA_KD[n], danh_tinh: tt[n] === 'san_sang' ? `${n}-ops` : null, sua: `setup:prod:${n}`, luc: 1, ...(them[n] || {}) }));
   const dung = ds.filter((r) => r.trang_thai !== 'khong_dung');
-  return { ds, san_sang: dung.filter((r) => r.trang_thai === 'san_sang').length, tong: dung.length, dau: (dung.find((r) => r.trang_thai !== 'san_sang') || {}).nguon || null };
+  return { co: Object.fromEntries(ds.map((r) => [r.nguon, r.co])), ds, san_sang: dung.filter((r) => r.trang_thai === 'san_sang').length, tong: dung.length, dau: (dung.find((r) => r.trang_thai !== 'san_sang') || {}).nguon || null };
 }
 const ENVS = ['SIT', 'PT', 'UAT', 'PREPROD'];
 function fx(over = {}) {

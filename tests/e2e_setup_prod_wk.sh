@@ -1,5 +1,5 @@
 #!/bin/bash
-# AC-365 (FR-233) trên WebKit thật qua khung app: đích #setup/prod-<nguon> (shell jigMoSetup, hash) đưa dòng của hộp «PROD access» vào khung nhìn và focus nút sửa,
+# AC-365 (FR-233), AC-419 (D-80) trên WebKit thật qua khung app: đích #setup/prod-<nguon> (shell jigMoSetup, hash) đưa dòng của hộp «PROD access» vào khung nhìn và focus nút sửa,
 # kể cả khi đang đứng ở Setup › Connections và đã cuộn xa khỏi hộp.
 # Chạy trong cầu thử (Authority, trên Mac): CHUP=<thư mục ảnh> /bin/bash tests/e2e_thu.sh tests/e2e_setup_prod_wk.sh
 # tests/wk_prod_gia.js giả /setup/m, /setup/prod: Jenkins het_phien, Argo san_sang, AWS thieu, Keycloak chua_kiem. Khung Setup thu thấp 560 px để có chỗ cuộn
@@ -26,6 +26,8 @@ HAM="window.F=()=>document.querySelector('#cd-khung iframe').contentDocument;win
   echo "js F().activeElement.click();'ok'"; echo "ngu 700"
   echo "js (()=>{const a=F().activeElement,r=a.getBoundingClientRect();return [!!a.closest('[data-u=\"jenkins:prod\"]'),a.matches('[data-uid],[data-t],[data-goto-ep]'),r.top>=0&&r.bottom<=F().defaultView.innerHeight?1:0].join('|')})()"
   echo "chup $C/prod-edit-token.png"
+  # 4 (AC-419, D-80): phần PROD của thẻ Jenkins mờ (.off) đúng khi không có URL PROD, chip PROD luôn có (không theo «workspace có PROD»)
+  echo "js (()=>{const u=Q('[data-u=\"jenkins:prod\"]');return [u.classList.contains('off')===!u.querySelector('.st-part-url'),/(^| )PROD( |$)/.test(T(u.querySelector('.st-part-envs'))),!/Not used in/.test(T(Q('[data-prod-box]')))].join('|')})()"
   echo "het"; } > "$W/kb.txt"
 env WK_FKA=app WK_GIA_KHUNG=1 "$W/wk" "$E2E_URL" "$D" "$D/tests/wk_prod_gia.js" < "$W/kb.txt" > "$W/ra.txt" 2>&1
 sed 's/^/     /' "$W/ra.txt"
@@ -34,4 +36,5 @@ kiem 'đang ở Connections, đã cuộn xa: hộp PROD access ra ngoài khung n
 kiem 'jigMoSetup(setup:prod:keycloak): dòng Keycloak trong khung nhìn, focus nút Check của dòng, hash #setup/prod-keycloak' "$([ "$(J 5)" = '1|true|Check|#setup/prod-keycloak' ] && echo 1)" "$(J 5)"
 kiem 'cuộn đi rồi đổi hash #setup/prod-jenkins: dòng Jenkins trong khung nhìn, focus Edit token, lý do bằng chữ' "$(echo "$(J 8)" | awk -F'|' '{exit !($1=="1" && $2=="true" && $3=="Edit token" && $4 ~ /HTTP 401/)}' && echo 1)" "$(J 8)"
 kiem 'Edit token: focus ô User ID hay token của phần Jenkins PROD (chưa có địa chỉ thì nút Set in General), trong khung nhìn' "$([ "$(J 10)" = 'true|true|1' ] && echo 1)" "$(J 10)"
+if [ "$(J 11)" = 'true|true|true' ]; then echo "ok   AC-419 phần PROD của thẻ Jenkins theo URL, chip PROD, hộp PROD access không «Not used in»"; else echo "HONG AC-419 phần PROD theo URL $(J 11)"; hong=$((hong+1)); fi
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong
