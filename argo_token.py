@@ -261,6 +261,86 @@ def tree_summary(nodes: list) -> dict:
             "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]])}
 
 
+def rows_of(A, items: dict, env: str, tag: str, repos: list[str]) -> tuple[list, dict, list]:
+    """Luật chọn dòng của bảng Argo một env (FR-35, FR-192): app khớp tên repo theo skill (match_apps); app có tag của Project thì chỉ giữ các app đó.
+    Trả ([(repo, app)], {repo: số app chỉ khớp tên}, [repo không app]). app_table và app_find (AC-550: app đã trong bảng) dùng chung."""
+    names, duplicate, none = [], {}, []
+    for r in repos:
+        name = A.match_apps(list(items), env, r)
+        is_match = [n for n in name if tag and tag in n] or name
+        if len(is_match) > 1 and not any(tag and tag in n for n in is_match):
+            duplicate[r] = len(is_match)
+        if not is_match:
+            none.append(r)
+        names += [(r, n) for n in is_match]
+    return names, duplicate, none
+
+
+FIND_MAX = 3000  # AC-550: trần app của một cụm trong một lần trả (con_cum khi bị cắt)
+IMAGE_MAX = 5  # AC-550: số ảnh giữ mỗi app (summary.images; sidecar có thể đứng trước)
+
+
+def image_path(image: str) -> str:
+    """AC-550: đường repo của một ảnh: bỏ @digest, bỏ :tag ở đoạn cuối, bỏ host registry (đoạn đầu có «.», «:» hay là localhost).
+    registry.example.io/cfm/kho/stock-svc:v2.1@sha256:… → cfm/kho/stock-svc."""
+    parts = [p for p in str(image or "").split("@", 1)[0].split("/") if p]
+    if len(parts) > 1 and ("." in parts[0] or ":" in parts[0] or parts[0] == "localhost"):
+        parts = parts[1:]
+    if parts:
+        parts[-1] = parts[-1].split(":", 1)[0]
+    return "/".join(p for p in parts if p)
+
+
+def repo_hint(short: str, paths: list[str]) -> str:
+    """AC-556 (FR-291): tên repo gợi ý cho app ngoài bảng = đoạn cuối của đường ảnh ĐẦU TIÊN (theo thứ tự summary.images) mà tên app bỏ «<env>-»
+    kết thúc bằng nó. Không ảnh nào khớp thì rỗng: không lấy ảnh đầu bừa (sidecar istio/proxyv2 có thể đứng trước), không đoán từ tên app."""
+    for p in paths:
+        t = p.rsplit("/", 1)[-1]
+        if t and short.endswith(t):
+            return t
+    return ""
+
+
+def app_find(tag: str, envs: list[str], repos: list[str]) -> None:
+    """AC-550 (FR-290) GET /argo/tim: danh sách gọn mọi app của cụm (envs: env của Project cùng cụm, env đầu chọn cụm) có tên mở đầu «<env>-».
+    Một GET /api/v1/applications đọc đủ (không ?fields, như app_table); không resource-tree. Mỗi app: tên, namespace, project Argo, sync, health,
+    revision, câu health (cầu che), ≤ IMAGE_MAX đường ảnh rút gọn, cua_du_an (app nằm trong bảng của Project ở env của nó, luật rows_of).
+    Chữ tìm (q) không bao giờ vào đây: cầu lọc. In một dòng JSON."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = client(envs[0])
+            d = A.req("GET", envs[0], "/api/v1/applications")[1] or {}
+            items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
+            own = {n for e in envs for _, n in rows_of(A, items, e, tag, repos)[0]}
+            pre = tuple(e.lower() + "-" for e in envs)
+            out = []
+            for n in sorted(items):
+                if not n.startswith(pre):
+                    continue
+                i = items[n]
+                st = i.get("status") or {}
+                anh = []
+                for x in (st.get("summary") or {}).get("images") or []:
+                    p = image_path(x)
+                    if p and p not in anh:
+                        anh.append(p)
+                e = max((x for x in envs if n.startswith(x.lower() + "-")), key=len)
+                goi_y = repo_hint(n[len(e) + 1:], anh)
+                # AC-556: luật bảng (rows_of) với repo = goi_y; chỉ app đuôi goi_y mới có thể khớp ^env-.*goi_y$ nên lọc trước cho nhanh
+                vao_bang = bool(goi_y) and n in {a for _, a in rows_of(A, {k: 1 for k in items if k.endswith(goi_y)}, e, tag, [goi_y])[0]}
+                out.append({"ten": n, "ns": str(((i.get("spec") or {}).get("destination") or {}).get("namespace") or ""),
+                            "du_an_argo": str((i.get("spec") or {}).get("project") or ""), "sync": str((st.get("sync") or {}).get("status") or ""),
+                            "health": str((st.get("health") or {}).get("status") or ""), "ban": revision_of(st.get("sync") or {}),
+                            "chu": str((st.get("health") or {}).get("message") or "")[:TEXT_RAW], "anh": anh[:IMAGE_MAX], "cua_du_an": n in own,
+                            "goi_y": goi_y, "vao_bang": vao_bang})
+        print(json.dumps({"apps": out[:FIND_MAX], "con_cum": len(out) > FIND_MAX}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
+        print(json.dumps({"loi": "argo"}))
+
+
 def app_table(tag: str, env: str, repos: list[str]) -> None:
     """FR-192 GET /argo/bang: app của một env kèm tóm tắt resource-tree (pod, ReplicaSet, Secret). Chỉ đọc. In một dòng JSON.
     Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod."""
@@ -271,15 +351,8 @@ def app_table(tag: str, env: str, repos: list[str]) -> None:
             A = client(env)
             d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
             items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
-            rows, duplicate, none = [], {}, []
-            for r in repos:
-                name = A.match_apps(list(items), env, r)
-                is_match = [n for n in name if tag and tag in n] or name
-                if len(is_match) > 1 and not any(tag and tag in n for n in is_match):
-                    duplicate[r] = len(is_match)
-                if not is_match:
-                    none.append(r)
-                rows += [{**one_app(A, items[n], r), "repo": r} for n in is_match]
+            names, duplicate, none = rows_of(A, items, env, tag, repos)
+            rows = [{**one_app(A, items[n], r), "repo": r} for r, n in names]
 
             def tree(row):
                 try:
@@ -475,10 +548,10 @@ WHY_TEXT = {"quyen": "Your Argo account cannot read {0} of this app.", "dang-nha
             "argo": "Argo did not return the {0} of this app."}
 
 
-def why_view(env: str, app: str) -> None:
+def why_view(env: str, app: str, doc: bool = False) -> None:
     """FR-165, ba phần đầu của Why?: lần sync cuối (detail), resource không khoẻ (resource-tree), Warning 1 giờ (events). Chỉ đọc, chỉ tên, trạng thái và câu,
     không manifest hay value. Đọc app hỏng thì cả khung lỗi; resource-tree hay events hỏng (403…) thì chỉ phần đó ghi câu riêng, phần khác vẫn trả.
-    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON."""
+    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null."""
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
@@ -511,7 +584,7 @@ def why_view(env: str, app: str) -> None:
                     out["loi_" + part] = WHY_TEXT["argo"].format(word)
             if out["loi_hong"]:
                 out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
-            out["quyen_xoa"] = can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig
+            out["quyen_xoa"] = None if doc else can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
         print(json.dumps(out))
     except SystemExit as e:
         print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
@@ -855,7 +928,7 @@ if __name__ == "__main__":
         revision_view(sys.argv[2], sys.argv[3], sys.argv[4])
         sys.exit(0)
     if sys.argv[1:2] == ["why"]:  # FR-165
-        why_view(sys.argv[2], sys.argv[3])
+        why_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["doc"])  # doc: AC-552, không can-i
         sys.exit(0)
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
@@ -865,6 +938,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
         app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
+        sys.exit(0)
+    if sys.argv[1:2] == ["app-tim"]:  # AC-550 (FR-290): tag env,env… repo… (env cùng một cụm); q không vào argv
+        app_find(sys.argv[2], [e for e in sys.argv[3].split(",") if e], sys.argv[4:])
         sys.exit(0)
     if sys.argv[1:2] == ["links"]:  # FR-196: env app
         routes_view(sys.argv[2], sys.argv[3])

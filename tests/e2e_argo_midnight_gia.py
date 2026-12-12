@@ -63,6 +63,11 @@ def app(ten, sync, tag, giay=900):
 APP = {"sit-pay-order-svc": app("sit-pay-order-svc", "OutOfSync", "rc-1.2.0", 300), "sit-pay-ledger": app("sit-pay-ledger", "Synced", "1234abcd", 7200),
        "sit-pay-web": app("sit-pay-web", "Synced", "feed0001", 3600), "pt-pay-order-svc": app("pt-pay-order-svc", "Synced", "rc-1.1.0", 86400),
        "preprod-pay-order-svc": app("preprod-pay-order-svc", "OutOfSync", "rc-1.0.0", 172800)}  # FR-237 (AC-381): PREPROD «uses PROD» (cùng cổng giả cho cả hai cụm)
+# AC-550 (FR-290): app của repo ngoài Project pay (GET /argo/tim): ảnh có host registry, tag, digest và sidecar; bản uat- cùng tên không ra trên SIT
+for _t, _anh in (("sit-kho-stock-svc", ["registry.example.io/cfm/kho/stock-svc:v2.1@sha256:" + "d" * 64, "docker.io/istio/proxyv2:1.20"]),
+                 ("uat-kho-stock-svc", ["registry.example.io/cfm/kho/stock-svc:v2.0"])):
+    APP[_t] = app(_t, "Synced", "v2.1")
+    APP[_t]["spec"]["project"], APP[_t]["status"]["summary"]["images"] = "kho", _anh
 RS = {"sit-pay-order-svc": ("order-svc-7f9c", "order-svc"), "sit-pay-ledger": ("ledger-5d8b", "ledger"), "sit-pay-web": ("web-3c1d", "web"), "pt-pay-order-svc": ("order-svc-pt", "order-svc"),
       "preprod-pay-order-svc": ("order-svc-pp", "order-svc")}
 NODES = {
@@ -72,6 +77,8 @@ NODES = {
     "sit-pay-web": [pod("web-3c1d-aaaa1", "web-3c1d"), pod("web-3c1d-bbbb2", "web-3c1d"), rs_node("web-3c1d", "web"), dep_node("web")],
     "pt-pay-order-svc": [pod("order-svc-pt-1", "order-svc-pt"), rs_node("order-svc-pt", "order-svc"), dep_node("order-svc")] + es_nodes("order-svc"),
     "preprod-pay-order-svc": [pod("order-svc-pp-1", "order-svc-pp"), rs_node("order-svc-pp", "order-svc"), dep_node("order-svc")],
+    "sit-kho-stock-svc": [pod("stock-svc-1a2b-aaaaa", "stock-svc-1a2b"), rs_node("stock-svc-1a2b", "stock-svc"), dep_node("stock-svc")],
+    "uat-kho-stock-svc": [pod("stock-svc-uat-1", "stock-svc-uat"), rs_node("stock-svc-uat", "stock-svc"), dep_node("stock-svc")],
 }
 CHO = []  # (lúc, hàm): đổi trạng thái sau một quãng (pod mới Ready, Secret có lại, RS dựng lại)
 

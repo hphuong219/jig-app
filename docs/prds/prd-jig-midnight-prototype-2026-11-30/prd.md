@@ -732,6 +732,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-A10 | Argo | Why? không có Last sync, Unhealthy resources, `Delete Secret only` | có | Q-M4 |
 | M-A11 | Argo | thanh log không có Copy, Wrap, Refresh | ba nút icon cuối thanh 1 | Q-M4 |
 | M-A12 | Argo | bảng không có ô chọn, thanh chọn nhiều; menu More 7 mục | cột ô chọn, ô chọn tất cả, thanh `.selbar` khi có app chọn, hộp xác nhận lô, toast tổng; More thêm `Hard refresh` (8 mục) | Authority 02/12 (PRD argo-lo Q-4), theo design system |
+| M-A13 | Argo | ô tìm chỉ lọc bảng; không có khối app ngoài Project | khối «Other apps» dưới bảng khi ô tìm ≥ 3 ký tự: tên, Sync, Health, revision, ảnh khớp, Why? chỉ đọc, Open in Argo, Add this repo to Project…; câu đang tìm, rỗng, cắt 50, lỗi; Why? của app ngoài không có Actions | Authority 11/12 (PRD argo-tim Q1-6 a), theo design system |
 | M-SM1 | Secrets | value, mã thiết bị, phiên 8h, thời gian đứng yên đều giả | thật, đếm lùi | L3 |
 | M-SM5 | Secrets | env của profile lấy từ profile; Push lấy profile đầu | từ Setup › Workspaces | L4 |
 | M-SM6 | Secrets | `It reads names only, never values` | `It reads key names only, never shows values.` | L4 |

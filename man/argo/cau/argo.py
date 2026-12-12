@@ -342,6 +342,32 @@ def read_target(app: str) -> tuple[str, dict | None]:
     return at[1], None
 
 
+# AC-552 (FR-292, Q1-8): cổng đọc riêng cho app chỉ thấy qua /argo/tim. runner.memory khoá «argo-ngoai» (counter_lock: theo Project, ghi dưới du_an.guard)
+# giữ {app: (ENV, lúc)}: chỉ tim() nạp đúng dòng vừa trả cho trang; mỗi mục sống OUT_TTL, trần OUT_MAX (bỏ mục cũ nhất); owner.on_change → runner.drop_memory
+# bỏ khi Project đổi hay sửa repo. Chỉ read_target_doc đọc (vi-sao, log, log/c, log/song, log/tai, hoi); find_app, read_target và mọi đường ghi không đọc (FR-165).
+OUT_TTL = 600
+OUT_MAX = 200
+OUT_AGAIN = "Search again to read this app."
+
+
+def read_target_doc(app: str) -> tuple[str, dict | None, bool]:
+    """Đích của đường CHỈ ĐỌC: app của bảng như read_target; app vừa tìm thấy (argo-ngoai) thì env của mục đó khi còn hạn, env còn của Project,
+    tên mở đầu «<env>-», cụm không Not set. Trả (env, từ chối, ngoài Project). Mục quá OUT_TTL: khong-app kèm câu tìm lại, không gọi Argo.
+    App có trong ánh xạ bảng (argo-tv) hay không có trong argo-ngoai đi đúng read_target (tim() không bao giờ trả app của bảng: cua_du_an)."""
+    got = runner.memory.get(runner.counter_lock("argo-ngoai")) if app else None
+    hit = got[1].get(app) if got and isinstance(got[1], dict) else None
+    if not hit or _member(app):
+        return (*read_target(app), False)
+    e, luc = hit
+    if time.time() - luc > OUT_TTL:
+        return "", {**refusal("khong-app"), "cau": OUT_AGAIN}, False
+    if e not in [str(x).upper() for x in envs()] or not app.startswith(e.lower() + "-"):
+        return "", refusal("khong-app"), False
+    if to_chuc.cluster_state("argo", e)["not_set"]:
+        return "", refusal("chua-dat"), False
+    return e, None, True
+
+
 def refusal(kind: str) -> dict:
     """Lỗi của đường đọc trong tab Argo: kiểu (dang-nhap, quyen, argo, qua-gio, khong-app, prod) và câu cho người đọc."""
     return {"loi": kind if kind in READ_TEXT else "argo", "cau": READ_TEXT.get(kind, READ_TEXT["argo"])}
@@ -481,15 +507,19 @@ def last_push(env: str) -> dict | None:
     return None
 
 
-def why(app: str, new: bool = False) -> dict:
+def why(app: str, new: bool = False, doc: bool = False) -> dict:
     """GET /argo/vi-sao (FR-165, ba phần đầu): lần sync cuối, resource không khoẻ, Warning 1 giờ. Đọc khi mở, đệm 10 giây theo app.
-    Mọi câu che secret ở đây, trước khi đệm và trước khi tới trang (AC-252)."""
-    env, refuse = read_target(app)
+    Mọi câu che secret ở đây, trước khi đệm và trước khi tới trang (AC-252). doc (AC-552, chỉ đường đọc): app vừa tìm thấy ngoài Project cũng đọc được,
+    đệm riêng argo-why-ngoai, lệnh con «why … doc» không hỏi can-i; quyen_xoa null, không day_luc, ngoai true. Đường ghi (argo_xoa) gọi không doc."""
+    if doc:
+        env, refuse, out_app = read_target_doc(app)
+    else:
+        (env, refuse), out_app = read_target(app), False
     if refuse:
         return refuse
 
     def fetch():
-        k = child("why", env.lower(), app)
+        k = child("why", env.lower(), app, *(["doc"] if out_app else []))
         if k.get("loi"):
             return refusal(str(k["loi"]))
         op = k.get("op") or {}
@@ -507,8 +537,10 @@ def why(app: str, new: bool = False) -> dict:
                    loi_pods=str(k.get("loi_pods") or ""),
                    secrets=[{f: clean(x.get(f), 300 if f == "aws" else 253) for f in ("ten", "ns", "es", "aws")} for x in k.get("secrets") or []],
                    quyen_xoa=yes, quyen_xoa_cau="" if yes else DELETE_NO if yes is False else DELETE_UNKNOWN, day_luc=last_push(env))
+        if out_app:
+            out.update(quyen_xoa=None, quyen_xoa_cau="", day_luc=None, ngoai=True)
         return out
-    return runner.memo("argo-why:" + app, 10, fetch, new)
+    return runner.memo(("argo-why-ngoai:" if out_app else "argo-why:") + app, 10, fetch, new)
 
 
 # FR-192: bảng của một env (GET /argo/bang?env=). Cầu đọc app của env đó và resource-tree từng app (song song tối đa 6 ở tiến trình con), đệm 20 giây.
@@ -550,6 +582,90 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
     _remember([(a.get("repo"), e, a.get("ten")) for a in k.get("apps") or [] if isinstance(a, dict)], k, at,
               "argo-bang:" + e + (":" + only if only else ""), TABLE_TTL)  # AC-511, kể cả khi chỉ một repo (only)
     return {**k, **src}
+
+
+# AC-550 (FR-290): tìm app của cụm ứng với env theo chữ, kể cả app thuộc repo ngoài Project. Một tiến trình con app-tim đọc danh sách gọn của cả cụm
+# (một GET /api/v1/applications), đệm 20 giây theo Project và cụm (runner.memo «argo-tim:<cụm>», pham-vi.md); chữ tìm lọc ở cầu, không đi vào argv,
+# không làm khoá đệm (runner.memory không dọn khoá hết hạn). Chỉ đọc, không Activity (Q1-5), không ghi argo-tv (AC-511): app tìm thấy không thành app của bảng;
+# dòng vừa trả vào argo-ngoai (AC-552) để chỉ đường đọc mở được.
+TIM_TTL = 20
+TIM_MAX = 50
+TIM_Q = re.compile(r"[a-z0-9._-]{3,64}")
+
+
+def _seen(rows: list, env: str, at=None) -> None:
+    """AC-552: nạp đúng các dòng vừa trả cho trang vào argo-ngoai (app -> (ENV, lúc)). Bỏ mục quá OUT_TTL, giữ OUT_MAX mục mới nhất.
+    Project đổi hay sửa repo từ lúc tim() bắt đầu thì không ghi."""
+    now = time.time()
+    with du_an.guard:
+        if at is not None and (at.outdated() or at.moved()):
+            return
+        key = runner.counter_lock("argo-ngoai")
+        got = runner.memory.get(key)
+        old = {a: v for a, v in (got[1] if got and isinstance(got[1], dict) else {}).items() if now - v[1] <= OUT_TTL}
+        for r in rows:
+            ten = r.get("ten") if isinstance(r, dict) else ""
+            if ten:
+                old.pop(ten, None)  # thứ tự của dict là thứ tự thấy: mục vừa thấy về cuối
+                old[ten] = (env, now)
+        while len(old) > OUT_MAX:
+            old.pop(next(iter(old)))
+        runner.memory[key] = (now + OUT_TTL, old)  # dict mới mỗi lần ghi: người đọc không thấy dict đang sửa
+
+
+def _hint(v) -> str:
+    """AC-556 (FR-291): goi_y của lệnh con chỉ qua khi là tên repo hợp lệ (du_an.REPO_NAME, không «..»); khác thì rỗng (trang không hiện nút Add)."""
+    t = clean(v, 101)  # REPO_NAME ≤ 100: cắt ở 101 để tên quá dài bị từ chối, không bị cắt thành một tên khác
+    return t if du_an.REPO_NAME.fullmatch(t) and ".." not in t else ""
+
+
+def tim(env: str, q: str, new: bool = False) -> dict:
+    """GET /argo/tim?env=&q=: app có tên mở đầu «<env>-» khớp q (tên bỏ tiền tố env, hay đoạn cuối một đường ảnh), bỏ app đã có trong bảng của Project.
+    q chữ thường 3..64 ký tự [a-z0-9._-], sai thì không gọi Argo (ngan). Xếp: khớp đầu tên, khớp tên, khớp ảnh, rồi theo tên; trần TIM_MAX (con)."""
+    e = str(env or "").strip().upper()
+    if e not in [str(x).upper() for x in envs()]:
+        return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+    q = str(q or "").strip().lower()
+    if not TIM_Q.fullmatch(q):
+        return {"env": e, "apps": [], "ngan": True}
+    st = to_chuc.cluster_state("argo", e)
+    head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
+    if st["not_set"]:
+        return {**head, "apps": [], "loi": "chua-dat", "cau": cum.NOT_SET_TEXT}
+    same = [str(x).upper() for x in envs() if to_chuc.cluster(x) == st["cum"]]
+    at = du_an.state()
+
+    def fetch():
+        k = child("app-tim", du_an.tag(), ",".join(x.lower() for x in same), *config.SERVICES, limit=120, env=e)
+        if k.get("loi"):
+            return refusal(str(k["loi"]))
+        apps = [{**{f: clean(a.get(f), 253) for f in ("ten", "ns", "du_an_argo", "sync", "health", "ban")}, "chu": clean(a.get("chu"), 300),
+                 "anh": [clean(x, 253) for x in (a.get("anh") or [])[:5]], "cua_du_an": bool(a.get("cua_du_an")),
+                 "goi_y": _hint(a.get("goi_y")), "vao_bang": bool(a.get("vao_bang"))}
+                for a in k.get("apps") or [] if isinstance(a, dict)]
+        return {"apps": apps, "con_cum": bool(k.get("con_cum")), "envs": same, "luc": time.strftime("%H:%M")}
+    lock = "argo-tim:" + st["cum"]
+    k = runner.memo(lock, TIM_TTL, fetch, new)
+    if not k.get("loi") and k.get("envs") != same:  # env của cụm đổi (PREPROD uses) trong lúc đệm còn hạn: đọc lại
+        k = runner.memo(lock, TIM_TTL, fetch, True)
+    if k.get("loi"):
+        return {**head, **k, "apps": []}
+    pre, rows = e.lower() + "-", []
+    for a in k.get("apps") or []:
+        ten = a["ten"]
+        if not ten.startswith(pre) or a["cua_du_an"]:
+            continue
+        short = ten[len(pre):].lower()
+        if q in short:
+            rows.append((0 if short.startswith(q) else 1, ten, {**a, "khop": "ten"}))
+            continue
+        hit = next((x for x in a["anh"] if q in x.rsplit("/", 1)[-1].lower()), "")
+        if hit:
+            rows.append((2, ten, {**a, "khop": "anh", "anh_khop": hit}))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = [{f: v for f, v in r[2].items() if f != "cua_du_an"} for r in rows[:TIM_MAX]]
+    _seen(out, e, at)
+    return {**head, "q": q, "apps": out, "con": len(rows) > TIM_MAX, "con_cum": bool(k.get("con_cum")), "luc": k.get("luc") or ""}
 
 
 LINK_TTL = 30
