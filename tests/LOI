@@ -42,6 +42,7 @@ tests/ws_cua_so.test.cjs
 tests/ws_ghep.test.cjs
 tests/ws_khung.test.cjs
 tests/khung_tac_vu.test.cjs
+tests/them_repo.test.cjs  # FR-291, AC-553: hộp dùng chung JIG.addRepo (M-K14)
 tests/ws_trang.test.cjs
 tests/khung_proto.test.cjs
 tests/giao_dien.test.cjs

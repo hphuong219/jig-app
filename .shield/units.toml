@@ -3873,3 +3873,29 @@ receipt_cmd = "python3 man/setup/tests/tim_du_an.py"
 falsifier = "man/setup/tests/tim_du_an.py còn prod_set; tim_du_an.py đỏ"
 after = ["AC-420"]
 needs = []
+
+[[unit]]
+id = "AC-418"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Gỡ du_an.set_prod và project.prod_set (cờ PROD của Project); du-an.json cũ có prod vẫn đọc được. Kèm: khai tests/them_repo.test.cjs vào tests/LOI (ranh_gioi)"
+scope = ["du_an.py", "cau/project.py", "tests/du_an_prod.py", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-418 tests/du_an_prod.py"
+falsifier = "du_an.set_prod hay project.prod_set còn; cau/core.py còn tham chiếu prod_set (POST /du-an/prod ra 500); du-an.json cũ có prod:true mà đọc lỗi; Project chỉ có job PROD thêm được; ranh_gioi.py còn báo them_repo.test.cjs không thuộc danh sách"
+after = ["AC-415", "AC-417", "AC-420", "AC-421", "AC-428"]
+needs = []
+
+[[unit]]
+id = "AC-429"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Test API thôi gọi du_an.set_prod (gỡ ở AC-418): api_cau.py, api_kc_prod.py; màn API luôn có PROD (AC-415) nên bỏ bước bật cờ"
+scope = ["man/api/tests/api_cau.py", "man/api/tests/api_kc_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-429 man/api/tests/api_cau.py man/api/tests/api_kc_prod.py"
+falsifier = "man/api/tests còn set_prod; api_cau.py hay api_kc_prod.py đỏ hoặc mất phép AC-387/AC-415"
+after = ["AC-418"]
+needs = []

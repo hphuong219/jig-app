@@ -326,29 +326,6 @@ def set_unused(ma: str, off: list) -> bool:
     return True
 
 
-def set_prod(ma: str, on: bool) -> bool:
-    """Bật hay tắt env PROD của một Project (form workspace). Không đổi env khác. Project chỉ có PROD thì không tắt được."""
-    with guard:
-        p = find(ma)
-        if not p or not on and p["envs"] == ["PROD"]:
-            return False
-        if ("PROD" in p["envs"]) == on:
-            return True
-        d = read()
-        if p.get("co_san"):
-            d.pop("prod", None)
-            if on:
-                d["prod"] = True
-        else:
-            envs = [e for e in p["envs"] if e != "PROD"] + (["PROD"] if on else [])
-            d["ds"] = [{**x, "envs": envs} if x["ma"] == ma else x for x in d["ds"]]
-        write(d)
-        touch(ma)
-        if _base.code == ma:
-            apply(find(ma))
-    return True
-
-
 def set_repos(repos: dict, group: str = "", envs: list | None = None) -> bool:
     """Người dùng chọn lại repo của Project trong phạm vi. ClassForMe có sẵn trong mã nên phần đổi lưu riêng ở ghi_de. Project chưa có nhóm GitLab thì nhận nhóm của lượt quét."""
     if not valid_repos(repos):
@@ -359,7 +336,7 @@ def set_repos(repos: dict, group: str = "", envs: list | None = None) -> bool:
         if p.get("co_san"):
             d["ghi_de"][m] = repos
         else:
-            if envs:  # env mới của lượt Find; env đang có không bị bỏ, PROD chỉ bật ở form workspace (set_prod)
+            if envs:  # env mới của lượt Find; env đang có không bị bỏ, PROD theo nguồn (D-80), không theo Project
                 add["envs"] = sorted({*p["envs"], *(e for e in envs if e != "PROD")}, key=KNOWN_ENVS.index)
             d["ds"] = [{**x, **add} if x["ma"] == m else x for x in d["ds"]]
         write(d)
