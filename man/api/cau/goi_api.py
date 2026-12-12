@@ -10,6 +10,8 @@ cùng collection lưu được (token đăng nhập, id) thì request đó đư�
 không quay về trang sau khi lưu. Script của Postman không được chạy: chỉ các mẫu đặt biến và kiểm
 quen thuộc được chuyển thành quy tắc khai báo, phần còn lại giữ nguyên văn để người dùng đọc.
 """
+import base64
+import hashlib
 import json
 import os
 import random
@@ -26,6 +28,9 @@ from pathlib import Path
 
 FILE = Path(os.environ.get("CAU_API_TEP", "~/.config/fa-cau/api.json")).expanduser()
 TIMEOUT = 30
+KC_TIMEOUT = 8  # AC-387 (FR-239): mọi lần gọi grant Keycloak; endpoint của Project giữ TIMEOUT
+KC_TTL_OK = 600  # AC-387: kết quả kiểm Keycloak PROD san_sang giữ 10 phút
+KC_TTL_LOI = 60  # loi, thieu (404): 60 s; tu_choi giữ tới khi lưu Settings, Check again, hay thông tin đăng nhập đổi
 READ_MAX = 2 * 1024 * 1024
 REQUEST_MAX = 500
 BODY_MAX = 256 * 1024
@@ -49,8 +54,12 @@ HIDDEN = "(hidden)"  # giá trị biến bí mật gửi về trang; lưu lại 
 HIDDEN_VARS = re.compile(r"pass|secret|token", re.I)
 SAMPLE_DIR = Path(os.environ.get("CAU_BO_MAU", str(Path(__file__).resolve().parents[3] / "bo-mau")))  # bo-mau/ ở gốc (FR-215: tệp này ở man/api/cau/)
 
+KC_WHO = re.compile(r"[\w.@-]{1,64}")
+KC_SALT = secrets.token_bytes(16)  # dấu vân tay thông tin đăng nhập chỉ sống trong bộ nhớ, không so được giữa hai lần chạy
+
 lock = threading.Lock()
-kc_card: dict[tuple, tuple] = {}  # (project, env) -> (token, hết hạn)
+kc_card: dict[tuple, tuple] = {}  # (project, env) -> (token, hết hạn, danh tính, dấu vân tay)
+kc_state: dict[tuple, tuple] = {}  # AC-387: (project, env PROD) -> (C-PROD-1, hết hạn, dấu vân tay): chốt chống khoá tài khoản
 run_vars: dict[tuple, dict] = {}  # (project, env) -> {tên: (giá trị, request đặt)}
 
 
@@ -196,6 +205,8 @@ def save_settings(code: str, settings: dict, envs: list[str]) -> dict:
         write_file(d)
         for job_plan in [job_plan for job_plan in kc_card if job_plan[0] == code]:
             kc_card.pop(job_plan)
+        for k in [k for k in kc_state if k[0] == code]:  # AC-387: lưu Settings là «lưu lại»: lần kiểm kế tiếp được gọi Keycloak
+            kc_state.pop(k)
     return {"ok": True, **page(code)}
 
 
@@ -290,36 +301,148 @@ def replace(text: str, var: dict, secret_env, missing: set, after: int = 0) -> s
     return VARS.sub(one, text)
 
 
-def get_kc_card(code: str, env: str, c: dict, var: dict, secret_env) -> tuple[str, str]:
-    """Token Keycloak bằng password grant, giữ tới gần hết hạn. Trả (token, lỗi)."""
+def is_prod(env: object) -> bool:
+    return bool(PROD.match(str(env or "").strip()))
+
+
+def kc_row(trang_thai: str, ly_do: str = "", ma: str | None = None, danh_tinh: str | None = None) -> dict:
+    """C-PROD-1 của Keycloak (cau/prod_access KHOA). Không token, không giá trị đã thay, không thông điệp thô của Keycloak."""
+    return {"nguon": "keycloak", "trang_thai": trang_thai, "ma": ma, "ly_do": "" if trang_thai == "san_sang" else ly_do, "danh_tinh": danh_tinh,
+            "sua": "setup:prod:keycloak", "luc": int(time.time())}
+
+
+def kc_forget(code: str | None = None, env: str | None = None) -> None:
+    """Check again: xoá kết quả kiểm Keycloak và token đang giữ, để lần kiểm sau hỏi Keycloak thật (mật khẩu có thể đã đổi phía Keycloak)."""
+    hit = lambda k: (code is None or k[0] == code) and (env is None or k[1] == env)  # noqa: E731
     with lock:
-        t = kc_card.get((code, env))
-    if t and t[1] > time.time() + 30:
-        return t[0], ""
+        for d in (kc_state, kc_card):
+            for k in [k for k in d if hit(k)]:
+                d.pop(k)
+
+
+def kc_who(tok: str) -> str | None:
+    """preferred_username trong phần payload của JWT (base64url), lọc [\\w.@-]{1,64}. Không lấy chuỗi user đã thay."""
+    try:
+        part = tok.split(".")[1]
+        d = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        who = d.get("preferred_username") if isinstance(d, dict) else None
+    except (IndexError, ValueError, TypeError):
+        return None
+    return who if isinstance(who, str) and KC_WHO.fullmatch(who) else None
+
+
+def kc_form(c: dict, env: str, var: dict, secret_env) -> tuple[str, dict, dict | None]:
+    """(url, form, lỗi C-PROD-1). Thiếu cấu hình: thieu/chua_dat; thiếu giá trị {{…}}: thieu/thieu_token, chỉ nêu tên. Không gọi mạng."""
     kc, realm = c["kc"], c["kc"]["realm"].get(env)
     if not kc["server"] or not realm or not kc["client"]:
-        return "", f"Set the Keycloak server, client and the realm for {env} in API settings."
+        return "", {}, kc_row("thieu", f"Set the Keycloak server, client and the realm for {env} in API settings.", "chua_dat")
     missing: set = set()
+    if not kc["user"] or not kc["pass"]:
+        return "", {}, kc_row("thieu", "Set the Keycloak user and password in API settings.", "thieu_token")
     form = {"grant_type": "password", "client_id": kc["client"], "username": replace(kc["user"], var, secret_env, missing), "password": replace(kc["pass"], var, secret_env, missing)}
     if kc["client_secret"]:
         form["client_secret"] = replace(kc["client_secret"], var, secret_env, missing)
     if missing:
-        return "", "Missing values for the Keycloak sign-in: " + ", ".join(sorted(missing)) + "."
-    url = f"{kc['server']}/realms/{urllib.parse.quote(realm, safe='')}/protocol/openid-connect/token"
+        names = sorted(missing)
+        why = "Missing values for the Keycloak sign-in: " + ", ".join("{{" + t + "}}" for t in names) + "."
+        if any("." in t for t in names):
+            why += f" Fetch the {env} secret file in Secrets."
+        if any("." not in t for t in names):
+            why += " Add the other names in API settings."
+        return "", {}, kc_row("thieu", why, "thieu_token")
+    return f"{kc['server']}/realms/{urllib.parse.quote(realm, safe='')}/protocol/openid-connect/token", form, None
+
+
+def kc_fp(url: str, form: dict) -> str:
+    """Dấu vân tay của server, realm, client, user, mật khẩu, client secret ĐÃ THAY (đổi tệp secret đã Fetch cũng đổi dấu vân tay)."""
+    raw = "\x00".join([url, form.get("client_id", ""), form.get("username", ""), form.get("password", ""), form.get("client_secret", "")])
+    return hashlib.sha256(KC_SALT + raw.encode("utf-8")).hexdigest()
+
+
+def kc_grant(url: str, form: dict, env: str) -> tuple[str, dict, int]:
+    """Một lần password grant (KC_TIMEOUT). Trả (token, C-PROD-1, giây còn hạn của token). Lỗi: tu_choi (sai user, mật khẩu, client), thieu (404 realm), loi (5xx, mạng, TLS,
+    thân lạ). error_description của Keycloak không ra trang."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data=urllib.parse.urlencode(form).encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}),
-                                    timeout=TIMEOUT, context=ssl.create_default_context()) as r:
+                                    timeout=KC_TIMEOUT, context=ssl.create_default_context()) as r:
             d = json.loads(r.read(READ_MAX))
     except urllib.error.HTTPError as e:
-        return "", f"Keycloak refused the sign-in (HTTP {e.code}). Check the realm, client and user."
-    except (urllib.error.URLError, OSError, ValueError):
-        return "", "Could not reach Keycloak."
-    tok = str(d.get("access_token") or "")
+        try:
+            err = str((json.loads(e.read(64 * 1024)) or {}).get("error") or "")
+        except (ValueError, AttributeError, OSError):
+            err = ""
+        if e.code == 404:
+            return "", kc_row("thieu", f"Keycloak has no such realm for {env}. Check the realm for {env} in API settings.", "404"), 0
+        if err == "invalid_grant":
+            return "", kc_row("tu_choi", f"Keycloak {env} rejected the user or password. Check the user and password in API settings.", str(e.code)), 0
+        if err in ("invalid_client", "unauthorized_client"):
+            return "", kc_row("tu_choi", f"Keycloak {env} rejected the client. Check the client and client secret in API settings.", str(e.code)), 0
+        if 400 <= e.code < 500:  # lỗi 4xx khác: coi như từ chối, không tự thử lại (tránh khoá tài khoản)
+            return "", kc_row("tu_choi", f"Keycloak {env} refused the sign-in (HTTP {e.code}). Check the realm, client and user in API settings.", str(e.code)), 0
+        return "", kc_row("loi", f"Keycloak {env} answered HTTP {e.code}. Try again later.", str(e.code)), 0
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ssl.SSLError):
+            return "", kc_row("loi", f"TLS certificate problem with Keycloak {env}.", "khong_toi"), 0
+        if isinstance(e.reason, TimeoutError):
+            return "", kc_row("loi", f"Keycloak {env} did not answer in {KC_TIMEOUT} seconds.", "qua_gio"), 0
+        return "", kc_row("loi", f"Could not reach Keycloak {env}.", "khong_toi"), 0
+    except TimeoutError:
+        return "", kc_row("loi", f"Keycloak {env} did not answer in {KC_TIMEOUT} seconds.", "qua_gio"), 0
+    except (OSError, ValueError):
+        return "", kc_row("loi", f"Could not reach Keycloak {env}.", "khong_toi"), 0
+    tok = str(d.get("access_token") or "") if isinstance(d, dict) else ""
     if not tok:
-        return "", "Keycloak returned no token."
+        return "", kc_row("loi", f"Keycloak {env} returned no token."), 0
+    try:
+        ttl = int(d.get("expires_in") or 60)
+    except (TypeError, ValueError):
+        ttl = 60
+    return tok, kc_row("san_sang", danh_tinh=kc_who(tok)), ttl
+
+
+def kc_login(code: str, env: str, c: dict, var: dict, secret_env, mode: str = "token") -> tuple[str, dict]:
+    """AC-387 (FR-239): (token, C-PROD-1). mode: "token" (gửi request: cần token), "check" (phép kiểm: gọi Keycloak chỉ khi chưa có kết quả),
+    "peek" (không gọi mạng: chưa có kết quả thì chua_kiem). Ở PROD có chốt chống khoá tài khoản: kết quả tu_choi của cùng dấu vân tay giữ tới khi
+    lưu Settings hay Check again (không gọi lại Keycloak), loi giữ 60 s, san_sang 10 phút."""
+    url, form, bad = kc_form(c, env, var, secret_env)
+    if bad:
+        return "", bad
+    fp, k, now = kc_fp(url, form), (code, env), time.time()
     with lock:
-        kc_card[(code, env)] = (tok, time.time() + int(d.get("expires_in") or 60))
-    return tok, ""
+        t = kc_card.get(k)
+        st = kc_state.get(k) if is_prod(env) else None
+    if t and t[3] == fp and t[1] > now + 30:
+        return t[0], kc_row("san_sang", danh_tinh=t[2])
+    if st and st[2] == fp and st[1] > now and (mode != "token" or st[0]["trang_thai"] != "san_sang"):
+        return "", dict(st[0])
+    if mode == "peek":
+        return "", kc_row("chua_kiem", f"Keycloak {env} has not been checked yet.")
+    tok, row, ttl = kc_grant(url, form, env)
+    with lock:
+        if tok:
+            kc_card[k] = (tok, now + ttl, row["danh_tinh"], fp)
+        if is_prod(env):
+            ttl = KC_TTL_OK if row["trang_thai"] == "san_sang" else float("inf") if row["trang_thai"] == "tu_choi" else KC_TTL_LOI
+            kc_state[k] = (dict(row), now + ttl, fp)
+    return tok, row
+
+
+def get_kc_card(code: str, env: str, c: dict, var: dict, secret_env) -> tuple[str, str]:
+    """Token Keycloak bằng password grant, giữ tới gần hết hạn. Trả (token, lỗi)."""
+    tok, row = kc_login(code, env, c, var, secret_env, "token")
+    return (tok, "") if tok else ("", row["ly_do"] or "Keycloak sign-in failed.")
+
+
+def kc_uses(c: dict, ids: list | None = None, env: str = "PROD") -> bool:
+    """AC-387: có request nào dùng Keycloak (xac_thuc kc). ids: chỉ các request của luồng, kể cả bước extra() tự thêm trước luồng."""
+    if ids is None:
+        return any(q.get("xac_thuc") == "kc" for q in c["req"])
+    by_id = {q["id"]: q for q in c["req"]}
+    items = [by_id[i] for i in ids if isinstance(i, str) and i in by_id][:FLOW_MAX]
+    if not items:
+        return False
+    items, _ = extra(c, items, env)
+    return any(q.get("xac_thuc") == "kc" for q in items[:FLOW_MAX])
 
 
 def go_through(d, path_: str):

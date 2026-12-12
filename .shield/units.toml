@@ -3519,3 +3519,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-424 man/git/tests/tag.py"
 falsifier = "Project chỉ có PROD mà gọi tag ném IndexError hay 500 thì sai; Project có SIT mà sha lấy từ env khác SIT thì sai; PROD đứng đầu ENV_ORDER mà sha lấy từ PROD thì sai"
 needs = ["machine"]
 after = ["AC-411"]
+
+[[unit]]
+id = "AC-387"
+type = "AC"
+fr = ["FR-239"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Phép kiểm C-PROD-1 cho Keycloak PROD (password grant, memo kc_card, timeout 8 s); chưa san_sang thì Send và Run flow dùng Keycloak tắt; bỏ chặn phiên khi đọc"
+scope = ["man/api/", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-387 man/api/tests/api_kc_prod.py man/api/tests/api_cau.py man/api/tests/api_trang.test.cjs"
+falsifier = "Keycloak giả trả 401 invalid_grant: Send của request dùng Keycloak bật thì sai; Send của request không đăng nhập tắt thì sai; có lần grant thứ hai trong 10 phút mà người dùng chưa lưu lại thì sai. Đọc request lưu sẵn ở PROD bị chặn thì sai. client_secret hay token lọt ra log hoặc phản hồi thì sai"
+after = ["AC-364", "AC-369"]
+needs = ["machine"]

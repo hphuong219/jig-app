@@ -749,3 +749,86 @@ test('AC-457 (AC-P1): response 2 MB mặc định Raw, không tô; Pretty tô đ
     assert.ok($('[data-v="pretty"]').classList.contains('on') && $('.ap-json .j-key'), 'response nhỏ: Pretty tô màu');
   } finally { Object.defineProperty(Phan.prototype, 'innerHTML', ds); }
 });
+
+// ── AC-387 (FR-239, PRD bỏ phiên PROD): cổng Keycloak PROD ──
+const KCP = () => {
+  const C = C0(); C.goc.PROD = 'https://prod.eduai.test'; C.kc = { server: 'https://kc.test', client: 'jig', user: '{{svc.USER}}', realm: { PROD: 'prod-realm' }, co_pass: true };
+  C.req.push(R({ id: 'k1', ten: 'My profile', pp: 'GET', duong: '/identity/v1/me', thu_muc: 'identity-workspace', xac_thuc: 'kc' })); return C;
+};
+const TU_CHOI = { nguon: 'keycloak', trang_thai: 'tu_choi', ma: '401', ly_do: 'Keycloak PROD rejected the user or password. Check the user and password in API settings.', sua: 'setup:prod:keycloak', danh_tinh: null };
+const SAN_SANG = { nguon: 'keycloak', trang_thai: 'san_sang', ma: null, ly_do: '', sua: 'setup:prod:keycloak', danh_tinh: 'alice' };
+
+test('AC-387 PROD, Keycloak PROD tu_choi: Send của request dùng Keycloak tắt, lý do bằng chữ, aria-describedby; request không đăng nhập vẫn gửi; Run collection, Run folder tắt; Check again gửi lai:true', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': (d) => (d.lai ? SAN_SANG : TU_CHOI), '/api/doc': OK() });
+    assert.equal(window.JIG.env, 'PROD');
+    assert.ok(goi.some((x) => x[0] === '/api/prod/kiem' && x[1].lai === false), 'mở PROD: hỏi cầu lai:false');
+    bam($('[data-r="k1"]')); await ngat();
+    const s = $('[data-send]');
+    assert.ok(s.disabled && s.getAttribute('aria-disabled') === 'true' && s.getAttribute('aria-describedby') === 'pg-keycloak', 'Send của request Keycloak tắt, trỏ lý do');
+    const note = $('#pg-keycloak');
+    assert.ok(note && /rejected the user or password/.test(chu(note)) && note.classList.contains('callout'), 'lý do là chữ trong callout: ' + chu(note));
+    assert.ok(note.querySelector('[data-kc-edit]') && note.querySelector('[data-kc-again]'), 'Edit login, Check again ngay trong callout');
+    goi.length = 0;
+    $('[data-req]').onkeydown({ metaKey: true, key: 'Enter', preventDefault() {} }); await ngat();
+    assert.ok(!goi.some((x) => x[0] === '/api/doc' || x[0] === '/api/gui'), '⌘↵ không gửi khi nút tắt');
+    // Run folder: thư mục có request Keycloak tắt, thư mục khác bật; Run collection (có request Keycloak) tắt kèm lý do trong mục
+    const runs = [...$$('[data-run]')], idr = runs.find((b) => /identity-workspace/.test(b.getAttribute('aria-label'))), bff = runs.find((b) => /bff-workshop/.test(b.getAttribute('aria-label')));
+    assert.ok(idr.disabled && idr.getAttribute('aria-describedby') === 'pg-keycloak' && !bff.disabled, 'Run folder theo request trong thư mục');
+    const pop = menuMo();
+    assert.ok(pop.querySelector('[data-act="run"]').disabled && /rejected the user or password/.test(chu(pop.querySelector('.pg-why'))), 'Run collection tắt, lý do bằng chữ trong mục');
+    assert.ok(pop.querySelector('[data-act="flow"]').disabled, 'Run flow to here của request Keycloak tắt');
+    window.JIG.closePop();
+    // request không đăng nhập: Send bật, gửi được
+    bam($('[data-r="h1"]')); await ngat();
+    assert.ok(!$('[data-send]').disabled && !$('[data-send]').hasAttribute('aria-describedby'), 'request không đăng nhập: Send bật');
+    goi.length = 0; bam($('[data-send]')); await ngat();
+    assert.ok(goi.some((x) => x[0] === '/api/doc' && x[1].env === 'PROD'), 'request không đăng nhập ở PROD gửi được');
+    // Check again: lai:true, cầu trả san_sang thì Send của request Keycloak bật
+    bam($('[data-r="k1"]')); await ngat();
+    goi.length = 0; bam($('#pg-keycloak [data-kc-again]')); await ngat();
+    assert.ok(goi.some((x) => x[0] === '/api/prod/kiem' && x[1].lai === true), 'Check again gửi lai:true');
+    assert.ok(!$('[data-send]').disabled && !$('#pg-keycloak'), 'san_sang: Send bật, không còn callout');
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-387 dang_kiem: Send của request Keycloak tắt, có chữ «Checking access…»; cầu trả kc tu_choi giữa luồng thì Run again tắt', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': () => new Promise(() => {}) });
+    bam($('[data-r="k1"]')); await ngat();
+    assert.ok($('[data-send]').disabled && /Checking access…/.test(chu($('#pg-keycloak'))), chu($('#pg-keycloak')));
+    bam($('[data-r="h1"]')); await ngat();
+    assert.ok(!$('[data-send]').disabled, 'request không đăng nhập không chờ Keycloak');
+    // san_sang, chạy thư mục có request Keycloak; cầu báo Keycloak từ chối (k.kc) thì nút tắt ngay
+    const buoc = [{ id: 'k1', ten: 'My profile', pp: 'GET', loi: TU_CHOI.ly_do, kiem_kq: [], da_lay: [], than: '', them: [] }];
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': SAN_SANG, '/api/luong/doc': { ok: true, dat: false, buoc, tong: 2, ids: ['d1', 'k1'], them: {}, bien_chay: [], kc: TU_CHOI } });
+    const idr = [...$$('[data-run]')].find((b) => /identity-workspace/.test(b.getAttribute('aria-label')));
+    assert.ok(!idr.disabled, 'san_sang: Run folder bật');
+    bam(idr); await ngat();
+    const again = $('[data-again]');
+    assert.ok(again && again.disabled && again.getAttribute('aria-describedby') === 'pg-keycloak', 'Run again tắt theo kc cầu trả');
+    assert.ok(/rejected the user or password/.test(chu($('#pg-keycloak'))));
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-387 #api/keycloak (Setup › Edit login): ngăn kéo mở, cuộn tới Keycloak, focus Realm PROD; Server rỗng thì focus Server; không đổi env', async () => {
+  window.location.hash = '#api/keycloak';
+  try {
+    await mo({ '/api/trang': KCP() });
+    const dr = $('.drawer');
+    assert.ok(dr && chu(dr.querySelector('.drawer-head h2')) === 'API settings', 'ngăn kéo mở');
+    assert.equal(dr.querySelector('[data-kc-sec]').cuon, 1, 'scrollIntoView trên mục Keycloak');
+    assert.equal(doc.activeElement, dr.querySelector('[data-realm="PROD"]'), 'focus Realm PROD');
+    assert.equal(window.JIG.env, 'SIT', 'không đổi env');
+    bam(dr.querySelector('[data-close]'));
+    window.location.hash = '#api/keycloak';
+    const C = KCP(); C.kc.server = '';
+    await mo({ '/api/trang': C });
+    assert.equal(doc.activeElement, $('.drawer [data-kc="server"]'), 'Server rỗng: focus Server');
+    bam($('.drawer [data-close]'));
+  } finally { window.location.hash = '#api'; }
+});

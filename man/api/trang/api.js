@@ -15,6 +15,10 @@
 // Luật xác nhận ghi theo prototype (Q-M2, FR-171): env không phải PREPROD, PROD nhập mã (hộp Confirmation code); PREPROD, PROD gõ tên env.
 // Request đọc gửi qua /api/doc (không hỏi gì, như prototype); request ghi qua /api/gui sau hộp. Cầu là nơi quyết request nào là ghi.
 // Lệch có mã §9: M-P2 mã 3 bậc, chữ chuẩn HTTP; M-P3 chỉ tên biến; M-P4 Run folder chạy cả ghi; M-P5 cURL từ mẫu; M-P6 401 gợi ý Run flow to here; M-P7 khoá env.
+// AC-387 (FR-239, PRD bỏ phiên PROD): ở PROD, C-PROD-1 Keycloak PROD (S.kc, POST /api/prod/kiem khi mở PROD) chưa san_sang thì Send, Run collection,
+// Run folder, Run flow to here, Run again của request dùng Keycloak tắt (JIG.prodGate), lý do bằng chữ ở callout #pg-keycloak đầu card request
+// (nút trỏ aria-describedby vào đó) kèm Edit login (ngăn kéo API settings tại Keycloak) và Check again (lai:true). Request không đăng nhập vẫn gửi được.
+// #api/keycloak (Setup › Edit login): mở ngăn kéo, cuộn tới Keycloak, focus Realm PROD (Server khi còn rỗng), rồi setSub('').
 import { JIG, html, esc, icon, brand, HIGH } from '/ui/jig.js';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
@@ -37,6 +41,7 @@ const S = {
   C: { goc: {}, bien: {}, kc: { realm: {} }, req: [], bo: {}, envs: [] }, loaded: false, loi: '',
   V: { ten: [], secret: [], chay: [] }, cur: '', sel: null, work: null, base: '', tab: 'body', rtab: 'pretty',
   last: null, err: '', flow: null, sending: false, stt: {}, stop: true, gq: null, setOpen: null, impOpen: null, tests: false,
+  kc: null, // AC-387: C-PROD-1 Keycloak PROD của Project (chỉ dùng ở PROD); null: chưa có
 };
 const project = () => String(window.JIG_DU_AN || '');
 const gd = () => { try { return JSON.parse(window.localStorage.getItem('jig-giao-dien') || '{}') || {}; } catch { return {}; } };
@@ -103,6 +108,55 @@ const hlJson = (o) => esc(JSON.stringify(o, null, 2)).replace(/(&quot;(?:[^&]|&(
 const parsed = (t) => { if (!/^\s*[[{]/.test(t || '')) return undefined; try { return JSON.parse(t); } catch { return undefined; } };
 const pretty = (t) => { const o = parsed(t); return o === undefined ? esc(t) : hlJson(o); };
 
+// ── AC-387: cổng Keycloak PROD ──
+const isProd = () => String(E() || '').toUpperCase() === 'PROD';
+const usesKc = (rs) => (rs || []).some((r) => r && r.xac_thuc === 'kc');
+const reqsById = (ids) => (ids || []).map((id) => S.C.req.find((r) => r.id === id)).filter(Boolean);
+/** {on:true} khi env không phải PROD hay không request nào dùng Keycloak; ngược lại JIG.prodGate(S.kc). rs: mảng request (hay bản đang soạn). */
+const kcGate = (rs) => (!isProd() || !usesKc(rs) ? { on: true } : JIG.prodGate({ nguon: 'keycloak', ...(S.kc || { trang_thai: 'dang_kiem' }) }, undefined, 'send'));
+const kcOff = () => isProd() && !kcGate([{ xac_thuc: 'kc' }]).on;
+// thuộc tính tắt (như JIG.prodBtn: disabled, aria-disabled, data-pg-tat, aria-describedby trỏ callout #pg-keycloak)
+const kcAttr = (g) => (g.on ? '' : ' disabled aria-disabled="true" data-pg-tat aria-describedby="pg-keycloak"');
+const kcSet = (b, g) => { if (!b) return; ['aria-disabled', 'data-pg-tat', 'aria-describedby'].forEach((a) => b.removeAttribute(a)); if (!g.on) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-pg-tat', ''); b.setAttribute('aria-describedby', 'pg-keycloak'); } };
+/** Callout lý do (chữ thấy được) ở đầu card request khi PROD và Keycloak PROD chưa sẵn sàng mà Project (hay bản đang soạn) có request dùng Keycloak. */
+function kcNoteHtml() {
+  if (!kcOff() || !(usesKc(S.C.req) || usesKc([S.work]))) return '';
+  const g = kcGate([{ xac_thuc: 'kc' }]);
+  if (g.tt === 'dang_kiem') return `<div class="callout info pg-note ap-kc" id="pg-keycloak" role="status">${icon('info')}<div>Checking access… Requests that sign in with Keycloak wait for Keycloak PROD.</div></div>`;
+  return `<div class="callout err pg-note ap-kc" id="pg-keycloak" role="status">${icon('alert')}<div class="grow"><b>Keycloak PROD</b>: ${esc(g.why)} Requests that sign in with Keycloak are off on PROD; other requests still send.</div>`
+    + `<div class="pg-act"><button class="btn sm" type="button" data-kc-edit>Edit login</button><button class="btn ghost sm" type="button" data-kc-again>Check again</button></div></div>`;
+}
+/** Vẽ lại callout, nút Send, Run folder theo S.kc mà không dựng lại card (không mất con trỏ khi đang gõ). */
+function kcPaint() {
+  if (!el) return;
+  const box = el.querySelector('[data-kcnote]');
+  if (box) {
+    box.innerHTML = kcNoteHtml();
+    box.querySelector('[data-kc-edit]')?.addEventListener('click', () => openSettings({ to: 'keycloak' }));
+    box.querySelector('[data-kc-again]')?.addEventListener('click', () => kcLoad(true));
+  }
+  sendBtn(S.sending);
+  drawTree();
+}
+/** Hỏi cầu C-PROD-1 Keycloak PROD (chỉ ở PROD). lai: Check again (bỏ kết quả cũ). Cầu chỉ gọi Keycloak khi chưa có kết quả hay lai. */
+async function kcLoad(lai = false) {
+  if (!isProd()) { S.kc = null; return; }
+  if (!S.kc || lai) { S.kc = { nguon: 'keycloak', trang_thai: 'dang_kiem' }; kcPaint(); }
+  const k = await JIG.post('/api/prod/kiem', { lai: !!lai });
+  if (!isProd()) return;
+  S.kc = k && k.trang_thai ? k : { nguon: 'keycloak', trang_thai: 'loi', ly_do: (k && k.loi) || 'Jig cannot be reached.' };
+  kcPaint();
+}
+const kcTake = (k) => { if (k && k.kc && k.kc.trang_thai && isProd()) { S.kc = k.kc; kcPaint(); } };
+/** #api/keycloak (Setup › Edit login): mở ngăn kéo tại Keycloak một lần, rồi bỏ đoạn sau / để mở lại màn không bật ngăn kéo nữa. */
+function kcHash() {
+  let base = '';
+  try { base = String((window.top || window).location.hash || '').slice(1).split('/')[0]; } catch { return; }
+  if (base !== 'api' || JIG.sub() !== 'keycloak') return;
+  JIG.setSub('');
+  openSettings({ to: 'keycloak' });
+}
+
 async function loadVars() {
   const e = E(), k = await JIG.get('/api/bien?env=' + encodeURIComponent(ek(e)));
   if (e !== E() || !k || k.loi) return;
@@ -117,7 +171,7 @@ function render(host, ctx) {
   const side = gd().ben === 'phai' ? 'right' : 'left';
   host.innerHTML = String(JIG.pageHead({ brandName: 'postman', title: 'API', sub: esc(subLine()), actions: html`<button class="btn" data-import>${icon('download')}Import collection</button>` }))
     + `<div class="toolbar" data-envbar></div><div class="ap-grid ${side === 'right' ? 'flip' : ''}"><aside class="card ap-coll"><div class="ap-coll-h" data-collh></div><div class="ap-search"><input class="input" placeholder="Filter requests" data-q></div><div class="ap-tree" data-tree></div></aside><section class="ap-main"><div class="card ap-req" data-req></div><div class="card ap-res" data-res></div></section></div>`;
-  host.querySelector('[data-envbar]').append(JIG.envTabs({ envs: ctx.envs, onChange: () => { S.last = null; S.err = ''; S.flow = null; drawReq(); drawRes(); loadVars(); }, busy: envBusy }));
+  host.querySelector('[data-envbar]').append(JIG.envTabs({ envs: ctx.envs, onChange: () => { S.last = null; S.err = ''; S.flow = null; S.kc = null; drawReq(); drawRes(); loadVars(); kcLoad(); }, busy: envBusy }));
   projectBar(host.querySelector('[data-envbar]'));
   const q = host.querySelector('[data-q]');
   q.oninput = drawTree;
@@ -125,7 +179,17 @@ function render(host, ctx) {
   host.querySelector('[data-import]').onclick = openImport;
   S.work = blank(); S.base = keyOf(S.work);
   drawColl(); drawTree(); drawReq(); drawRes();
-  return load();
+  hashListen();
+  return load().then(kcHash);
+}
+// AC-387: shell không dựng lại màn khi chỉ đổi đoạn sau / của hash: nghe hashchange của top lúc màn đang sống, gỡ khi trang rời
+let hashOn = null;
+function hashListen() {
+  const t = window.top || window;
+  if (hashOn || !t || typeof t.addEventListener !== 'function') return;
+  hashOn = () => kcHash();
+  try { t.addEventListener('hashchange', hashOn); } catch { hashOn = null; return; }
+  if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => { try { t.removeEventListener('hashchange', hashOn); } catch { /* bỏ qua */ } hashOn = null; }, { once: true });
 }
 
 // D-61 (FR-101 1.22, Q-M4): mở màn (shell gọi khiMo → show) khi env chung không có ở Project này (PROD chọn ở cửa sổ này, env của Project
@@ -148,6 +212,7 @@ async function load(keep) {
   S.loi = ''; S.C = k;
   const cs = collections();
   if (!cs.includes(S.cur)) S.cur = cs[0] || '';
+  if (isProd()) kcLoad();
   if (keep && S.sel && saved()) { refresh(); return loadVars(); }
   const want = S.C.req.find((r) => r.id === JIG.store.get('api-' + project())) || reqsOf(S.cur)[0] || null;
   select(want);
@@ -176,10 +241,11 @@ function drawColl() {
 
 /** Menu của màn (popover `.ag-menu` của prototype argo.js): collection, request đang chọn, API settings. */
 function menu(anchor) {
-  const cs = collections(), n = reqsOf(S.cur).length, r = saved(), item = (act, ic, label, on = true, tip = '') => `<button data-act="${act}" ${on ? '' : 'disabled'} ${tip ? `data-tip="${esc(tip)}"` : ''}>${icon(ic)}<span>${esc(label)}</span></button>`;
+  const cs = collections(), n = reqsOf(S.cur).length, r = saved(), item = (act, ic, label, on = true, tip = '', g = { on: true }) => `<button data-act="${act}" ${on && g.on ? '' : 'disabled'}${kcAttr(g)} ${tip ? `data-tip="${esc(tip)}"` : ''}>${icon(ic)}<span>${esc(label)}</span></button>${g.on ? '' : `<small class="pg-why ap-why">${esc(g.why)}</small>`}`;
+  const gRun = kcGate(reqsOf(S.cur)), gFlow = r ? kcGate(sameFlow(r).slice(0, sameFlow(r).findIndex((q) => q.id === r.id) + 1)) : { on: true }; // AC-387
   const body = `<div class="ag-menu">${cs.map((b, i) => `<button data-act="bo:${i}">${icon(b === S.cur ? 'check' : 'folder')}<span>${esc(collLabel(b))}</span><span class="faint">${reqsOf(b).length}</span></button>`).join('')}${cs.length ? '<hr>' : ''}`
-    + item('run', 'play', 'Run collection', !!n) + item('new', 'plus', 'New request') + item('import', 'download', 'Import collection') + item('del', 'trash', 'Delete collection…', !!(S.cur && n)) + '<hr>'
-    + item('save', 'check', 'Save request', dirty()) + item('rename', 'pencil', 'Rename or move…', !!r) + item('flow', 'activity', 'Run flow to here', !!r, FLOW_TIP)
+    + item('run', 'play', 'Run collection', !!n, '', gRun) + item('new', 'plus', 'New request') + item('import', 'download', 'Import collection') + item('del', 'trash', 'Delete collection…', !!(S.cur && n)) + '<hr>'
+    + item('save', 'check', 'Save request', dirty()) + item('rename', 'pencil', 'Rename or move…', !!r) + item('flow', 'activity', 'Run flow to here', !!r, FLOW_TIP, gFlow)
     + item('tests', 'log', 'Checks and saved values') + item('del-req', 'trash', 'Delete request…', !!r) + '<hr>'
     + item('settings', 'gear', 'API settings…') + '</div>';
   JIG.popover(anchor, body, { width: 260, onClick: (act) => {
@@ -229,8 +295,8 @@ function drawTree() {
   box.innerHTML = groups.map((g) => {
     const label = (g.b !== S.cur ? collLabel(g.b) + (g.t ? ' / ' : '') : '') + folderLabel(g.t);
     if (!g.t && g.b === S.cur) return `<div>${g.r.map(row).join('')}</div>`; // request ngay trong collection (1.22), không có thư mục
-    const o = !!q || !shut.has(g.k);
-    return `<div class="ap-folder"><button class="ap-f ${o ? 'open' : ''}" data-f="${esc(g.k)}"><span class="ap-car">${icon('right')}</span>${icon('folder')}<span>${esc(label)}</span></button><button class="ap-run" data-run="${esc(g.k)}" data-tip="Run folder" aria-label="Run folder ${esc(label)}">${icon('play')}</button><div class="ap-kids ${o ? 'open' : ''}"><div>${g.r.map(row).join('')}</div></div></div>`;
+    const o = !!q || !shut.has(g.k), gr = kcGate(S.C.req.filter((r) => fKey(r.bo || '', r.thu_muc || '') === g.k)); // AC-387: cả thư mục, như lúc chạy
+    return `<div class="ap-folder"><button class="ap-f ${o ? 'open' : ''}" data-f="${esc(g.k)}"><span class="ap-car">${icon('right')}</span>${icon('folder')}<span>${esc(label)}</span></button><button class="ap-run" data-run="${esc(g.k)}" data-tip="Run folder" aria-label="Run folder ${esc(label)}"${kcAttr(gr)}>${icon('play')}</button><div class="ap-kids ${o ? 'open' : ''}"><div>${g.r.map(row).join('')}</div></div></div>`;
   }).join('') || `<div class="empty">${icon('search')}<span>No request matches</span><button class="btn sm" data-clear-q>Clear search</button></div>`; // F1 #26: nút Clear search của 1.22 (FR-110)
   box.querySelector('[data-clear-q]')?.addEventListener('click', () => { const i = el.querySelector('[data-q]'); i.value = ''; drawTree(); i.focus(); });
   box.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => {
@@ -266,7 +332,7 @@ const resolvedHtml = () => {
 function drawReq() {
   const box = el.querySelector('[data-req]'), r = S.work, gql = isGql(r);
   const heads = r.dau.filter(([k]) => String(k).trim()).length, rules = r.kiem.length + r.lay.length;
-  box.innerHTML = `<div class="ap-urlbar"><span class="ap-m big ${mCls(r.pp)}" data-mbox>${esc(r.pp)}<select data-m aria-label="Method">${METHODS.map((m) => `<option${m === r.pp ? ' selected' : ''}>${m}</option>`).join('')}</select></span><div class="ap-url mono"><span>${hlVars(`{{${baseVar()}}}`)}</span><span data-path contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-labelledby="ap-path-l" data-ph="/path?query={{NAME}}">${hlVars(r.duong)}</span></div><span id="ap-path-l" hidden>Path</span><button class="btn primary ap-send" data-send>${icon('play')}Send<kbd>⌘↵</kbd></button>`
+  box.innerHTML = `<div data-kcnote>${kcNoteHtml()}</div><div class="ap-urlbar"><span class="ap-m big ${mCls(r.pp)}" data-mbox>${esc(r.pp)}<select data-m aria-label="Method">${METHODS.map((m) => `<option${m === r.pp ? ' selected' : ''}>${m}</option>`).join('')}</select></span><div class="ap-url mono"><span>${hlVars(`{{${baseVar()}}}`)}</span><span data-path contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-labelledby="ap-path-l" data-ph="/path?query={{NAME}}">${hlVars(r.duong)}</span></div><span id="ap-path-l" hidden>Path</span><button class="btn primary ap-send" data-send>${icon('play')}Send<kbd>⌘↵</kbd></button>`
     + `<button class="btn ap-save" data-save ${showSave() ? '' : 'hidden'}>Save</button></div>
       <div class="ap-resolved mono faint">${resolvedHtml()}</div>
       <div class="ap-rtabs"></div><div class="ap-rbody" data-rbody></div>`;
@@ -285,10 +351,12 @@ function drawReq() {
   path.onkeydown = (e) => { if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) e.preventDefault(); }; // F1 #29
   box.querySelector('[data-send]').onclick = () => send();
   box.querySelector('[data-save]').onclick = () => saveReq();
+  box.querySelector('[data-kc-edit]')?.addEventListener('click', () => openSettings({ to: 'keycloak' }));
+  box.querySelector('[data-kc-again]')?.addEventListener('click', () => kcLoad(true));
   setLink(box);
   box.onkeydown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (!S.sending) send(); } };
   // vẽ lại card khi đang gửi (biến của env về sau khi đã bấm Send, loadVars): nút giữ Sending… và khoá như prototype (e2e_api_midnight_wk bắt được)
-  if (S.sending) sendBtn(true);
+  sendBtn(S.sending); // AC-387: cũng tắt Send khi Keycloak PROD chưa sẵn sàng
 }
 // F1 #13: thiếu base URL thì câu 1.22 ở dòng resolved; chữ Settings mở ngăn kéo API settings
 const setLink = (box) => { const b = box.querySelector('[data-open-set]'); if (b) b.onclick = openSettings; };
@@ -342,7 +410,7 @@ function drawTab(b) {
       tabCount('headers', S.work.dau.filter(([k]) => k.trim()).length);
     };
     kv.onkeydown = (e) => { if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) e.preventDefault(); };
-    b.querySelector('[data-auth]').onchange = (e) => { S.work.xac_thuc = e.target.value; touched(); };
+    b.querySelector('[data-auth]').onchange = (e) => { S.work.xac_thuc = e.target.value; touched(); kcPaint(); };
     return;
   }
   if (tab === 'vars') { drawVars(b); return; }
@@ -474,10 +542,12 @@ async function guard(name) {
 // ── Gửi ──
 function sendBtn(busy) {
   const b = el.querySelector('[data-send]'); if (!b) return;
-  b.disabled = busy; b.innerHTML = busy ? '<span class="spin"></span>Sending…' : `${icon('play')}Send<kbd>⌘↵</kbd>`;
+  const g = busy ? { on: true } : kcGate([S.work]); // AC-387
+  b.disabled = busy || !g.on; kcSet(b, g); b.innerHTML = busy ? '<span class="spin"></span>Sending…' : `${icon('play')}Send<kbd>⌘↵</kbd>`;
 }
 async function send() {
   if (S.sending) return;
+  if (!kcGate([S.work]).on) return; // AC-387: ⌘↵ cũng không gửi khi nút tắt
   if (S.gq && S.gq.bad) { JIG.toast('The GraphQL variables are not valid JSON.', 'err'); return; }
   const w = S.work, name = w.ten.trim() || 'This request', env = E(), id = S.sel;
   let conf = null;
@@ -493,6 +563,7 @@ async function send() {
     k = await JIG.post('/api/gui', { ...body, xac_nhan: conf.env, ma_xn: conf.code });
   }
   S.sending = false; sendBtn(false);
+  kcTake(k); // AC-387: cầu trả C-PROD-1 mới (từ chối, lỗi) thì nút tắt ngay
   const here = env === E() && w === S.work; // prototype: chấm trong cây luôn cập nhật; response chỉ vẽ khi vẫn là request, env đó
   if (!k || k.loi || !k.ok) {
     const msg = (k && k.loi) || 'Jig cannot be reached.';
@@ -519,7 +590,7 @@ function drawRes(loading) {
   if (tab === 'pretty' && text == null && S.last.html == null) S.last.html = pretty(k.than);
   const view = tab === 'headers' ? (k.dau || []).map(([a, b]) => `<span class="j-key">${esc(a)}</span>: ${esc(b)}`).join('\n') : text != null ? esc(text) : rawText ? '' : S.last.html;
   box.innerHTML = `<div class="ap-res-h"><b>Response</b><span class="badge ${tier} ap-code-b">${code}${REASON[code] ? ' ' + REASON[code] : ''}</span><span class="faint">${k.ms} ms</span><span class="faint">${size < 1024 ? size + ' B' : (size / 1024).toFixed(1) + ' KB'}${k.cat ? ' · cut at 2 MB' : ''}</span><span class="grow"></span><div class="seg ap-rseg"><button data-v="pretty" class="${tab === 'pretty' ? 'on' : ''}">Pretty</button><button data-v="raw" class="${tab === 'raw' ? 'on' : ''}">Raw</button><button data-v="headers" class="${tab === 'headers' ? 'on' : ''}">Headers</button></div><button class="btn sm ghost icon" data-copy data-tip="Copy response" aria-label="Copy response">${icon('copy')}</button><button class="btn sm ghost" data-curl data-tip="Template: variables are not filled in">${icon('terminal')}cURL</button></div>
-      ${code === 401 ? `<div class="callout err ap-err">${icon('alert')}<span>${esc(E())} answered 401. If the request needs a sign-in token, run the flow: Jig runs the request that saves the token first.</span>${saved() ? '<button class="btn sm" data-fix>Run flow to here</button>' : ''}</div>` : ''}
+      ${code === 401 ? `<div class="callout err ap-err">${icon('alert')}<span>${esc(E())} answered 401. If the request needs a sign-in token, run the flow: Jig runs the request that saves the token first.</span>${saved() ? `<button class="btn sm" data-fix${kcAttr(flowGate())}>Run flow to here</button>` : ''}</div>` : ''}
       ${checksHtml(k.kiem_kq, k.da_lay)}<div class="ap-res-body"><pre class="ap-json">${view}</pre></div>`;
   if (rawText) box.querySelector('.ap-json').textContent = k.than;
   box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { S.rtab = b.dataset.v; if (b.dataset.v === 'pretty') S.last.raw = false; drawRes(); });
@@ -542,6 +613,7 @@ function curl(w) {
 }
 
 // ── Luồng: Run folder (M-P4: chạy cả ghi, một lần xác nhận), Run collection, Run flow to here (F1 #15, #16) ──
+const flowGate = () => { const r = saved(); if (!r) return { on: true }; const ds = sameFlow(r); return kcGate(ds.slice(0, ds.findIndex((q) => q.id === r.id) + 1)); };
 function flowToHere() {
   const r = saved(); if (!r) return;
   const ds = sameFlow(r), i = ds.findIndex((q) => q.id === r.id);
@@ -549,6 +621,7 @@ function flowToHere() {
 }
 async function runFlow(ids, name, folder) {
   if (S.sending || (S.flow && S.flow.running) || !ids.length) return;
+  if (!kcGate(reqsById(ids)).on) return; // AC-387
   const env = E(), body = { env: ek(env), ids, dung_khi_sai: S.stop };
   S.flow = { name, ids, env, folder, running: true, k: null }; S.last = null; S.err = '';
   if (folder) JIG.toast(`Running ${plural(ids.length, 'request')} in ${esc(name)}`, 'info');
@@ -560,6 +633,7 @@ async function runFlow(ids, name, folder) {
     k = await JIG.post('/api/luong', { ...body, xac_nhan: conf.env, ma_xn: conf.code });
   }
   S.flow.running = false; S.flow.k = k;
+  kcTake(k); // AC-387
   ids.forEach((id) => { if (S.stt[id] === 'spin') setSt(id, ''); });
   if (k && k.ok) {
     (k.buoc || []).forEach((b) => setSt(b.id, !b.loi && b.kiem_kq.every((x) => x.dat) && b.ma_http < 300 ? 'ok' : 'err'));
@@ -583,7 +657,7 @@ function drawFlow(box) {
       + (b ? `<div class="ap-step-b">${checksHtml(b.kiem_kq, b.da_lay)}${b.than ? `<pre class="ap-json">${pretty(b.than)}${b.cat ? '\n…' : ''}</pre>` : ''}<div><button class="btn sm" data-open="${esc(id)}">Open request</button></div></div>` : '') + '</details>';
   };
   box.innerHTML = `<div class="ap-res-h">${title}<span class="badge ${k.dat ? 'ok' : 'err'} ap-code-b">${k.dat ? 'passed' : 'failed'}</span><span class="faint">${x} of ${k.tong} passed${bt.length < k.tong ? `, ${k.tong - bt.length} not run` : ''}.</span><span class="grow"></span>`
-    + `<label class="ap-stop"><input type="checkbox" class="check" data-stop ${S.stop ? 'checked' : ''}>Stop at the first failed check</label><button class="btn sm" data-again>${icon('refresh')}Run again</button></div>`
+    + `<label class="ap-stop"><input type="checkbox" class="check" data-stop ${S.stop ? 'checked' : ''}>Stop at the first failed check</label><button class="btn sm" data-again${kcAttr(kcGate(reqsById(f.ids)))}>${icon('refresh')}Run again</button></div>`
     + `<div class="ap-res-body"><div class="ap-steps">${(k.ids || f.ids).map(step).join('')}</div></div>`;
   box.querySelector('[data-stop]').onchange = (e) => { S.stop = e.target.checked; };
   box.querySelector('[data-again]').onclick = () => runFlow(f.ids, f.name, f.folder);
@@ -607,13 +681,14 @@ async function projectBar(bar) {
 }
 
 // ── Ngăn kéo API settings (F1 #1–#3) ──
-function openSettings() {
+function openSettings(opt) {
+  const to = opt && typeof opt === 'object' && !opt.type ? opt.to : ''; // gọi từ onclick: đối số là sự kiện
   const envs = S.C.envs.length ? S.C.envs : ctxEnvs;
   const d = JIG.drawer({ title: 'API settings', width: 760, actions: '<button class="btn primary" data-save-set>Save settings</button>', onClose: () => { S.setOpen = null; } });
   const kc = S.C.kc || {};
   d.el.innerHTML = `<div class="ap-set"><h3>Environments</h3><p>Base URL of each environment, for example https://api.sit.example.com. Variables are NAME=value, one per line, kept on this Mac in a file only you can read. A variable whose name has pass, secret or token shows as (hidden) after you save: leave (hidden) to keep the value, or type a new one. {{service.FIELD}} reads the secret file you fetched in Secrets instead.</p>`
     + envs.map((e) => `<div class="ap-set-env"><b>${esc(e)}</b><input class="input" data-goc="${esc(e)}" placeholder="https://… base URL of ${esc(e)}" aria-label="Base URL of ${esc(e)}" spellcheck="false" autocomplete="off"><span></span><textarea class="input ap-ta" data-bien="${esc(e)}" placeholder="NAME=value" aria-label="Variables of ${esc(e)}" spellcheck="false"></textarea></div>`).join('')
-    + `<h3>Keycloak</h3><p>Used by requests whose sign-in is Keycloak. Jig signs in with the password grant and keeps the token until it expires. User and password can be {{service.FIELD}}.</p><div class="ap-set-kc">`
+    + `<h3 data-kc-sec>Keycloak</h3><p>Used by requests whose sign-in is Keycloak. Jig signs in with the password grant and keeps the token until it expires. User and password can be {{service.FIELD}}.</p><div class="ap-set-kc">`
     + KC_FIELDS.map(([k, t, ph, secret]) => `<label for="ap-kc-${k}">${t}</label><input class="input" id="ap-kc-${k}" data-kc="${k}" ${secret ? 'type="password"' : 'spellcheck="false"'} placeholder="${esc(secret && kc['co_' + (k === 'pass' ? 'pass' : 'secret')] ? 'saved, type to replace' : ph)}" autocomplete="off">`).join('')
     + envs.map((e) => `<label>Realm ${esc(e)}</label><input class="input" data-realm="${esc(e)}" placeholder="realm for ${esc(e)}" aria-label="Keycloak realm for ${esc(e)}" spellcheck="false" autocomplete="off">`).join('') + '</div></div>';
   d.el.querySelectorAll('[data-goc]').forEach((i) => { i.value = S.C.goc[i.dataset.goc] || ''; });
@@ -622,6 +697,13 @@ function openSettings() {
   d.el.querySelectorAll('[data-realm]').forEach((i) => { i.value = (kc.realm || {})[i.dataset.realm] || ''; });
   const snap = () => JSON.stringify([...d.el.querySelectorAll('input,textarea')].map((x) => x.value));
   S.setOpen = { snap: snap(), now: snap };
+  if (to === 'keycloak') { // AC-387 (Setup › Edit login, callout): cuộn tới Keycloak, focus Realm PROD; Server còn rỗng thì focus Server
+    const sec = d.el.querySelector('[data-kc-sec]'), srv = d.el.querySelector('[data-kc="server"]');
+    const realm = [...d.el.querySelectorAll('[data-realm]')].find((i) => String(i.dataset.realm).toUpperCase() === 'PROD');
+    try { sec && sec.scrollIntoView && sec.scrollIntoView({ block: 'start' }); } catch { /* bỏ qua */ }
+    const f = srv && !srv.value ? srv : realm || srv;
+    if (f && f.focus) f.focus();
+  }
   d.root.querySelector('[data-save-set]').onclick = async () => {
     const bien = {};
     d.el.querySelectorAll('[data-bien]').forEach((t) => { const o = {}; t.value.split('\n').forEach((l) => { const i = l.indexOf('='); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1); }); bien[t.dataset.bien] = o; });
@@ -636,6 +718,7 @@ function openSettings() {
     d.el.querySelectorAll('[data-bien]').forEach((t) => { t.value = Object.entries((S.C.bien || {})[t.dataset.bien] || {}).map(([a, v]) => a + '=' + v).join('\n'); });
     S.setOpen.snap = snap();
     drawReq(); loadVars();
+    if (isProd()) kcLoad(); // AC-387: cầu đã bỏ kết quả kiểm cũ khi lưu
   };
 }
 
@@ -703,5 +786,5 @@ function busy() {
     S.sending || (S.flow && S.flow.running) ? 'a request still running in API' : ''].filter(Boolean).join(', ');
 }
 
-JIG.api = { S, writes, curl, hlVars, guard, busy };
-JIG.screen('api', { render, busy, show() { noEnvNote(); if (!dirty() && !S.sending && !(S.flow && S.flow.running)) load(true); } });
+JIG.api = { S, writes, curl, hlVars, guard, busy, kcGate, kcLoad, openSettings };
+JIG.screen('api', { render, busy, show() { noEnvNote(); if (!dirty() && !S.sending && !(S.flow && S.flow.running)) load(true).then(kcHash); else { if (isProd()) kcLoad(); kcHash(); } } });

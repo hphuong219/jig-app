@@ -37,10 +37,12 @@ Luật xác nhận ghi (FR-171, Q-M2): request đọc đi `/api/doc` không hỏ
 | GET | `/api/mau` | mac_get | bộ có sẵn |
 | GET | `/api/bien` | project_get | chỉ tên biến |
 | POST | `/api/cai` | project_post | Settings |
+| GET | `/api/prod` | project_get | AC-387: C-PROD-1 Keycloak PROD của Project, chỉ đọc kết quả (không gọi Keycloak) |
+| POST | `/api/prod/kiem` | project_post | AC-387: `{lai}`; mở PROD ở API (`lai=false`) kiểm khi chưa có kết quả; Check again (`lai=true`) bỏ kết quả rồi kiểm |
 | POST | `/api/req/luu`, `/api/req/xoa` | project_post | |
 | POST | `/api/nhap`, `/api/nhap-mau` | project_post | |
 | POST | `/api/doc` | project_post | FR-214: gửi request ĐỌC, không mã; request ghi → `can_xn`, `ghi` |
-| POST | `/api/gui` | project_post | gửi request ghi (server: mã ở env thấp, gõ env ở PREPROD, PROD; PROD cần phiên PROD) |
+| POST | `/api/gui` | project_post | gửi request ghi (server: mã ở env thấp, gõ env ở PREPROD, PROD). AC-387: ở PROD, request dùng Keycloak mà Keycloak PROD chưa sẵn sàng → `{loi, kc}`, không gửi |
 | POST | `/api/luong/doc` | project_post | FR-214: luồng chỉ đọc; có ghi → `can_xn`, `ghi` = số |
 | POST | `/api/luong` | project_post | luồng có ghi, một lần xác nhận (M-P4) |
 | POST | `/api/bo/xoa`, `/api/chay/xoa` | project_post | |

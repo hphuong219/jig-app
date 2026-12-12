@@ -7,7 +7,9 @@
 - Request ĐỌC gửi qua /api/doc không cần mã ở env thấp, không cần gõ env ở PREPROD (prototype: request đọc không có hộp); request GHI ở /api/doc bị từ chối
   với can_xn, không gửi gì. /api/gui (ghi): env thấp cần mã (AC-307: SIT có hộp), PREPROD, PROD gõ tên env không cần mã (FR-171, Q-M2).
 - Luồng: /api/luong/doc chạy luồng chỉ đọc; luồng có request ghi (kể cả bước Jig tự thêm) thì can_xn, ghi = số, không gửi gì; /api/luong hỏi một lần (M-P4).
-- Env của trang khớp env của Project (ClassForMe có sẵn: SIT, PT, UAT, PREPROD) không phân biệt hoa thường. PROD cần phiên PROD cả ở đường đọc.
+- Env của trang khớp env của Project (ClassForMe có sẵn: SIT, PT, UAT, PREPROD) không phân biệt hoa thường.
+- AC-387 (PRD bỏ phiên PROD): đọc ở PROD đi qua, không phiên PROD; Keycloak PROD trả 401 invalid_grant thì request dùng Keycloak ở PROD trả {loi, kc: tu_choi},
+  không gửi gì; request không đăng nhập vẫn tới (ca đầy đủ ở api_kc_prod.py).
 Server giả ở 127.0.0.1, HOME và mã ở thư mục tạm; không mạng ngoài loopback.
 """
 import io
@@ -29,6 +31,7 @@ os.environ.pop("JIG_DU_AN", None)
 (T / "goc").mkdir()
 sai = 0
 NHAN: list = []
+GRANT: list = []  # AC-387: password grant Keycloak giả nhận được
 
 
 def check(ma: str, ten: str, ok: bool, them="") -> None:
@@ -43,6 +46,16 @@ class Gia(BaseHTTPRequestHandler):
 
     def _tra(self):
         n = int(self.headers.get("Content-Length") or 0)
+        if "/protocol/openid-connect/token" in self.path:  # AC-387: Keycloak giả luôn từ chối user, mật khẩu
+            GRANT.append(self.path)
+            self.rfile.read(n)
+            b = json.dumps({"error": "invalid_grant", "error_description": "Invalid user credentials"}).encode()
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+            return
         NHAN.append((self.command, self.path, self.rfile.read(n).decode() if n else ""))
         b = json.dumps({"ok": True, "path": self.path}).encode()
         self.send_response(201 if self.command == "POST" and "graphql" not in self.path else 200)
@@ -117,8 +130,23 @@ try:
     check("AC-307", "mutation qua /api/doc: từ chối can_xn, ghi; không gửi gì", k.get("can_xn") and k.get("ghi") and len(NHAN) == n, k)
     k = post("/api/doc", {"env": "SIT", "req": {**by["Health"], "pp": "DELETE"}})
     check("AC-307", "request sửa thành DELETE (chưa lưu) qua /api/doc: cầu quyết là ghi, không gửi", k.get("can_xn") and len(NHAN) == n, k)
+    import du_an  # noqa: E402
+    du_an.set_prod("classforme", True)
+    post("/api/cai", {"goc": {"SIT": GOC, "UAT": GOC, "PREPROD": GOC, "PROD": GOC}, "bien": {"SIT": {"user": "an"}, "PROD": {"kc_pass": "mk-cau-387"}},
+                      "kc": {"server": GOC, "client": "jig", "user": "an", "pass": "{{kc_pass}}", "realm": {"PROD": "prod-realm"}}})
+    me = post("/api/req/luu", {"req": {"ten": "Me", "pp": "GET", "duong": "/me", "xac_thuc": "kc", "bo": "Shop", "thu_muc": "Svc"}})["vua_luu"]
     k = post("/api/doc", {"env": "PROD", "req": by["Health"]})
-    check("FR-214", "đọc PROD vẫn cần phiên PROD (1.22)", k.get("can_phien_prod") and len(NHAN) == n, k)
+    check("AC-387", "đọc PROD đi qua: GET không đăng nhập ở PROD qua /api/doc gửi ngay, không phiên PROD", k.get("ok") and NHAN[-1][:2] == ("GET", "/health") and not k.get("can_phien_prod"), k)
+    n = len(NHAN)
+    k1 = post("/api/doc", {"env": "PROD", "req": me})
+    k2 = post("/api/doc", {"env": "PROD", "req": me})
+    k3 = api.api_send("PROD", {**me, "pp": "DELETE"}, "PROD", "")
+    check("AC-387", "Keycloak PROD 401 invalid_grant: request dùng Keycloak ở PROD (đọc, ghi) trả kc.trang_thai tu_choi, không gì tới endpoint, chỉ một lần grant",
+          all((x.get("kc") or {}).get("trang_thai") == "tu_choi" and not x.get("ok") for x in (k1, k2, k3)) and len(NHAN) == n and len(GRANT) == 1, (k1, k2, k3, GRANT))
+    k = post("/api/doc", {"env": "PROD", "req": by["Health"]})
+    check("AC-387", "cùng lúc đó request không đăng nhập ở PROD vẫn tới", k.get("ok") and len(NHAN) == n + 1, k)
+    check("AC-387", "phản hồi không có mật khẩu Keycloak", "mk-cau-387" not in json.dumps([k1, k2, k3, k]), k1)
+    n = len(NHAN)
 
     # Ghi: /api/gui — SIT cần mã (AC-307 ca biên), PREPROD gõ env không mã
     k = post("/api/gui", {"env": "SIT", "req": by["Create"]})
