@@ -218,7 +218,7 @@ test('D-21 (FR-102): hộp Confirmation code của API có Use Touch ID khi app 
     assert.ok(![...m2.querySelectorAll('.modal-foot .btn')].pop().disabled, 'đang nhớ mã: Send mở');
     bam(m2.querySelector('.modal-foot .btn')); await ngat();
     cau['/ma/nho'] = { nho: false };
-    // PREPROD, PROD gõ tên env, không hỏi mã: không có Touch ID
+    // PREPROD gõ tên env, không hỏi mã: không có Touch ID (PROD hỏi mã: test AC-388)
     window.chonEnvTay('PREPROD'); await ngat();
     bam($('[data-send]')); await ngat(10);
     assert.ok(/Send a write request to PREPROD\?/.test(chu(modal())) && !modal().querySelector('[data-tid]'));
@@ -272,7 +272,7 @@ test('AC-307 hủy hộp thì không gửi gì; cầu nói request đọc là gh
   assert.ok(goi.some((x) => x[0] === '/api/gui' && x[1].ma_xn === 'ma-12345'));
 });
 
-test('FR-171 (Q-M2): request ghi ở PREPROD, PROD gõ tên env (Send a write request to ENV?), không hỏi mã; nút danger', async () => {
+test('FR-171 (Q-M2): request ghi ở PREPROD gõ tên env (Send a write request to PREPROD?), không hỏi mã; nút danger', async () => {
   await mo({ '/api/gui': OK() });
   window.JIG.setEnv('PREPROD');
   await mo({ '/api/gui': OK() });
@@ -831,4 +831,115 @@ test('AC-387 #api/keycloak (Setup › Edit login): ngăn kéo mở, cuộn tới
     assert.equal(doc.activeElement, $('.drawer [data-kc="server"]'), 'Server rỗng: focus Server');
     bam($('.drawer [data-close]'));
   } finally { window.location.hash = '#api'; }
+});
+
+// ── AC-388 (FR-239, PRD bỏ phiên PROD): ghi ở PROD gõ PROD kèm mã (mã nhớ, Touch ID thay gõ mã); luồng PROD liệt kê đủ bước, xác nhận một lần ──
+const PRODC = () => { const C = C0(); C.goc.PROD = 'https://prod.eduai.test'; return C; };
+const goVao = (el, v) => { el.value = v; const e = suKien('input', { target: el }); for (let p = el; p; p = p.parentNode) p.dispatchEvent(e); };
+const KE5 = [{ id: 's0', ten: 'Sign in', pp: 'POST', mau: '/auth/login', kc: false, ghi: true, them: true },
+  { id: 'h1', ten: 'Health', pp: 'GET', mau: '/bff-workshop/health', kc: false, ghi: false, them: false },
+  { id: 'c1', ten: 'Create session', pp: 'POST', mau: '/bff-workshop/v1/sessions', kc: false, ghi: true, them: false },
+  { id: 'q1', ten: 'Who am I', pp: 'POST', mau: '/bff-portal/graphql', kc: false, ghi: false, them: false },
+  { id: 'd1', ten: 'Remove member', pp: 'DELETE', mau: '/identity/v1/members/{{memberId}}', kc: false, ghi: true, them: false }];
+const RUN_OK = { ok: true, dat: true, buoc: [], tong: 5, ids: KE5.map((b) => b.id), them: {}, bien_chay: [] };
+
+test('AC-388 PROD: hộp ghi có ô PROD, ô mã, callout PRODUCTION; gửi xac_nhan PROD kèm ma_xn; cầu nhớ mã thì ô mã không bắt buộc; Touch ID khi app có; badge PROD', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': PRODC(), '/api/gui': OK({ ma_http: 201, ghi: true }) });
+    assert.equal(window.JIG.env, 'PROD');
+    bam($('[data-r="c1"]')); await ngat();
+    assert.equal(chu($('.ap-resolved .badge.warn')), 'Writes data · asks you to type PROD and your code');
+    bam($('[data-send]')); await ngat(10);
+    let m = modal();
+    assert.equal(chu(m.querySelector('.modal-head h2')), 'Send a write request to PROD?');
+    assert.ok(m.querySelector('[data-e]') && m.querySelector('[data-c]'), 'ô gõ PROD và ô mã');
+    assert.match(chu(m.querySelector('.jk-prod')), /PRODUCTION · API PROD/);
+    assert.ok(!m.querySelector('[data-tid]'), 'không có app: không có Touch ID');
+    const b = [...m.querySelectorAll('.modal-foot .btn')].pop();
+    goVao(m.querySelector('[data-e]'), 'PROD');
+    assert.ok(b.disabled, 'gõ PROD mà chưa có mã (cầu không nhớ): Send khoá');
+    goVao(m.querySelector('[data-c]'), 'ma-12345');
+    assert.ok(!b.disabled);
+    bam(b); await ngat();
+    let g = goi.find((x) => x[0] === '/api/gui');
+    assert.ok(g && g[1].xac_nhan === 'PROD' && g[1].ma_xn === 'ma-12345' && g[1].env === 'PROD', JSON.stringify(g));
+    // cầu đang nhớ mã: ô mã không bắt buộc, chỉ gõ PROD
+    cau['/ma/nho'] = { nho: true, luc: '13:00' }; goi.length = 0;
+    bam($('[data-send]')); await ngat(10);
+    m = modal();
+    const b2 = [...m.querySelectorAll('.modal-foot .btn')].pop();
+    assert.ok(m.querySelector('[data-e]') && b2.disabled, 'vẫn phải gõ PROD');
+    goVao(m.querySelector('[data-e]'), 'PROD');
+    assert.ok(!b2.disabled, 'mã nhớ thay việc gõ mã');
+    bam(b2); await ngat();
+    g = goi.find((x) => x[0] === '/api/gui');
+    assert.ok(g && g[1].xac_nhan === 'PROD' && g[1].ma_xn === '', JSON.stringify(g));
+    cau['/ma/nho'] = { nho: false };
+    // app có Touch ID: nút dưới ô mã; qua thì chỉ cần gõ PROD
+    window.touchIdGia = { postMessage: async (q) => (q.hoi === 'co' ? { co: true } : { ok: true, luc: '13:00' }) };
+    try {
+      bam($('[data-send]')); await ngat(10);
+      m = modal();
+      const t = m.querySelector('[data-tid]'), b3 = [...m.querySelectorAll('.modal-foot .btn')].pop();
+      assert.ok(t, 'có Use Touch ID');
+      bam(t); await ngat();
+      goVao(m.querySelector('[data-e]'), 'PROD');
+      assert.ok(!b3.disabled, 'Touch ID vừa qua: không bắt gõ mã');
+      bam(m.querySelector('.modal-foot .btn')); await ngat();
+    } finally { delete window.touchIdGia; }
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-388 luồng PROD: hộp liệt kê đủ 5 bước (kể cả bước added by Jig), nút Run 5 steps, chỉ một hộp, gửi ke_ma; danh sách đổi thì mở lại một lần; luồng toàn GET vẫn hỏi', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    let hop = 0;
+    const doc5 = { loi: 'This flow has 3 write requests. Confirm once to run it on PROD.', can_xn: true, ghi: 3, ids: KE5.map((b) => b.id), them: { s0: ['token'] }, buoc_ke: KE5, ke_ma: 'm1' };
+    await mo({ '/api/trang': PRODC(), '/api/luong/doc': doc5, '/api/luong': RUN_OK });
+    const od = window.JIG.modal; window.JIG.modal = (o) => { hop++; return od.call(window.JIG, o); };
+    try {
+      bam($('[data-run]')); await ngat(10);
+      let m = modal();
+      assert.equal(chu(m.querySelector('.modal-head h2')), 'Run a flow on PROD?');
+      const li = [...m.querySelectorAll('.ap-flow-ke li')];
+      assert.equal(li.length, 5, 'đủ 5 bước');
+      assert.match(chu(li[0]), /Sign in.*added by Jig/);
+      assert.match(chu(li[4]), /DELETE.*\{\{memberId\}\}/);
+      const b = [...m.querySelectorAll('.modal-foot .btn')].pop();
+      assert.equal(chu(b), 'Run 5 steps');
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam(b); await ngat(10);
+      const runs = goi.filter((x) => x[0] === '/api/luong');
+      assert.equal(runs.length, 1);
+      assert.ok(runs[0][1].ke_ma === 'm1' && runs[0][1].xac_nhan === 'PROD' && runs[0][1].ma_xn === 'ma-12345', JSON.stringify(runs[0][1]));
+      assert.equal(hop, 1, 'chỉ một hộp cho cả luồng');
+      assert.ok(!modal());
+      // danh sách đổi giữa lúc xem và lúc chạy: cầu trả buoc_ke mới, trang mở lại hộp một lần với danh sách mới, gửi ke_ma mới
+      let lan = 0; hop = 0;
+      cau['/api/luong'] = () => (lan++ ? RUN_OK : { loi: 'The flow changed. Confirm again.', can_xn: true, ghi: 3, buoc_ke: KE5.slice(1), ke_ma: 'm2' });
+      goi.length = 0;
+      bam($('[data-run]')); await ngat(10);
+      m = modal();
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam([...m.querySelectorAll('.modal-foot .btn')].pop()); await ngat(10);
+      m = modal();
+      assert.ok(m && m.querySelectorAll('.ap-flow-ke li').length === 4, 'mở lại với danh sách mới');
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam([...m.querySelectorAll('.modal-foot .btn')].pop()); await ngat(10);
+      assert.deepStrictEqual(goi.filter((x) => x[0] === '/api/luong').map((x) => x[1].ke_ma), ['m1', 'm2']);
+      assert.equal(hop, 2);
+      // luồng toàn GET ở PROD: cầu báo can_xn, ghi 0: vẫn có hộp, không có «(0 write requests)»
+      cau['/api/luong/doc'] = { loi: 'This flow has 1 request. Confirm once to run it on PROD.', can_xn: true, ghi: 0, ids: ['h1'], them: {}, buoc_ke: [KE5[1]], ke_ma: 'g1' };
+      cau['/api/luong'] = RUN_OK; goi.length = 0; hop = 0;
+      bam($('[data-r="h1"]')); bam(mucMenu('flow')); await ngat(10);
+      m = modal();
+      assert.ok(m && m.querySelectorAll('.ap-flow-ke li').length === 1 && !/write request/.test(chu(m)), 'luồng toàn GET ở PROD vẫn hỏi');
+      assert.equal(chu([...m.querySelectorAll('.modal-foot .btn')].pop()), 'Run 1 step');
+      bam(m.querySelector('.modal-foot .btn')); await ngat();
+      assert.ok(!goi.some((x) => x[0] === '/api/luong'), 'Cancel: không chạy');
+    } finally { window.JIG.modal = od; }
+  } finally { window.JIG.setEnv('SIT'); }
 });

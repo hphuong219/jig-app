@@ -327,7 +327,7 @@ const touched = () => { const b = el && el.querySelector('[data-save]'); if (!b)
 const resolvedHtml = () => {
   const base = S.C.goc[ek()], w = writes(S.work);
   return `${icon('right')}${base ? esc(base + S.work.duong) : `No base URL for ${esc(E())}. Set it in <button type="button" data-open-set>Settings</button>.`}`
-    + (w ? `<span class="badge warn">${icon('lock')}${HIGH.has(E()) ? `Writes data · asks you to type ${esc(E())}` : 'Writes data · asks for your code'}</span>` : '');
+    + (w ? `<span class="badge warn">${icon('lock')}${isProd() ? 'Writes data · asks you to type PROD and your code' : HIGH.has(E()) ? `Writes data · asks you to type ${esc(E())}` : 'Writes data · asks for your code'}</span>` : '');
 };
 function drawReq() {
   const box = el.querySelector('[data-req]'), r = S.work, gql = isGql(r);
@@ -510,11 +510,25 @@ async function deleteReq() {
   select(reqsOf(S.cur)[0] || null);
 }
 
-// ── Xác nhận ghi (Q-M2, FR-171): PREPROD, PROD gõ tên env; env khác nhập mã ──
+// ── Xác nhận ghi (Q-M2, FR-171): PREPROD gõ tên env; env khác nhập mã. AC-388 (FR-239): PROD gõ PROD kèm mã (JIG.guard: ô env, ô mã, Touch ID,
+// callout PRODUCTION); cầu đang nhớ mã thì ô mã không bắt buộc. Luồng ở PROD: hộp liệt kê đủ bước (opts.steps), nút «Run n steps». ──
 // F1 #23 (L2): dòng Project chỉ khi workspace có hơn một Project (gopDs); workspace một Project như prototype thì hộp không có dòng này
 const projLine = () => { const ds = shared('gopDs'), t = shared('daTen'), d = shared('daTrang'); try { return ds && ds() && t && d ? html`<p class="ap-proj-l">Project: <b>${t(d())}</b></p>` : ''; } catch { return ''; } };
-async function guard(name) {
+/** AC-388: danh sách bước của luồng cho hộp xác nhận ở PROD (chỉ mẫu, cầu trả buoc_ke). */
+const stepsHtml = (ke) => `<ol class="ap-flow-ke">${(ke || []).map((b) => `<li><span class="ap-m ${mCls(b.pp)}">${esc(b.pp)}</span><span class="ap-step-n">${esc(b.ten)}</span>`
+  + `<span class="mono faint">${esc(b.mau)}</span>${b.ghi ? '<span class="ap-w" data-tip="Writes data">W</span>' : ''}${b.them ? '<span class="faint">added by Jig</span>' : ''}</li>`).join('')}</ol>`;
+async function guard(name, opts = {}) {
   const e = E();
+  if (String(e).toUpperCase() === 'PROD') {
+    const mem = await JIG.get('/ma/nho'), nho = !!(mem && mem.nho), flow = !!opts.steps;
+    const what = flow ? html`<p><b>${name}</b> runs these steps on <b>PROD</b>, in order. Type PROD and your code to run them.</p>`
+      : html`<p><b>${name}</b> changes data on <b>PROD</b>. Type PROD and your code to send.</p>`;
+    const out = await JIG.guard({
+      title: flow ? 'Run a flow on PROD?' : 'Send a write request to PROD?', env: 'PROD', code: nho ? 'optional' : true, prod: 'API PROD', confirm: opts.confirm || 'Send',
+      body: String(projLine()) + String(what) + (opts.steps || '') + (nho ? `<p class="faint">Code remembered until ${esc(mem.luc || '')}. Leave it empty to use it.</p>` : ''),
+    });
+    return out ? { env: out.env, code: out.code } : null;
+  }
   if (HIGH.has(e)) {
     const ok = await JIG.confirm({ title: `Send a write request to ${e}?`, danger: true, body: html`${projLine()}<p><b>${name}</b> changes data on <b>${e}</b>. Type the env name to send.</p>`, confirm: 'Send', typeToConfirm: e });
     return ok ? { env: e, code: '' } : null;
@@ -627,10 +641,17 @@ async function runFlow(ids, name, folder) {
   if (folder) JIG.toast(`Running ${plural(ids.length, 'request')} in ${esc(name)}`, 'info');
   ids.forEach((id) => setSt(id, 'spin')); drawRes();
   let k = await JIG.post('/api/luong/doc', body);
-  if (k && k.can_xn && k.ghi) {
-    const conf = await guard(`Flow: ${name}${typeof k.ghi === 'number' ? ` (${plural(k.ghi, 'write request')})` : ''}`); // FR-105 1.22: hộp nói số request ghi
+  // AC-388: ở PROD cầu báo can_xn cả khi luồng toàn GET (ghi 0); hộp liệt kê đủ bước, gửi ke_ma; cầu báo danh sách đã đổi thì mở lại hộp một lần
+  for (let lan = 0; k && k.can_xn && lan < 2; lan++) {
+    const prod = isProd() && Array.isArray(k.buoc_ke);
+    const label = `Flow: ${name}${typeof k.ghi === 'number' && k.ghi ? ` (${plural(k.ghi, 'write request')})` : ''}`; // FR-105 1.22: hộp nói số request ghi
+    const conf = await guard(label, prod ? { steps: stepsHtml(k.buoc_ke), confirm: `Run ${plural(k.buoc_ke.length, 'step')}` } : {});
     if (!conf) { ids.forEach((id) => setSt(id, '')); S.flow = null; drawRes(); return; }
-    k = await JIG.post('/api/luong', { ...body, xac_nhan: conf.env, ma_xn: conf.code });
+    const k2 = await JIG.post('/api/luong', { ...body, xac_nhan: conf.env, ma_xn: conf.code, ...(k.ke_ma ? { ke_ma: k.ke_ma } : {}) });
+    const changed = k2 && !k2.ok && k2.can_xn && k2.ke_ma && k2.ke_ma !== k.ke_ma && Array.isArray(k2.buoc_ke);
+    k = k2;
+    if (!changed || lan) break;
+    JIG.toast(esc(k2.loi || 'The flow changed. Confirm again.'), 'warn');
   }
   S.flow.running = false; S.flow.k = k;
   kcTake(k); // AC-387

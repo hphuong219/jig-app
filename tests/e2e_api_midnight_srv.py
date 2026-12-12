@@ -11,6 +11,7 @@
 - AC-387: Keycloak giả ở /kc/realms/<realm>/protocol/openid-connect/token (server Keycloak trong API settings là http://127.0.0.1:<cổng>/kc).
   Lần grant đầu trả 401 invalid_grant, từ lần thứ hai trả 200 với JWT preferred_username=e2e-user (kịch bản: tắt, rồi Check again thì bật).
   Dòng nhật ký của grant có env "kc", KHÔNG có thân (thân là user, mật khẩu thử).
+- AC-388: /identity/v1/forbidden trả 403 (Activity của request Keycloak ghi ở PROD: tu_choi kèm danh tính e2e-user).
 """
 from __future__ import annotations
 
@@ -61,6 +62,8 @@ class H(BaseHTTPRequestHandler):
             time.sleep(3)
         if env == "uat" and p.startswith("/bff-workshop/v1/sessions/active"):
             code, d = 401, {"errors": [{"message": "Token expired", "extensions": {"code": "UNAUTHENTICATED"}}]}
+        elif p == "/identity/v1/forbidden":  # AC-388: request Keycloak ghi ở PROD bị endpoint từ chối (Activity tu_choi kèm danh tính)
+            code, d = 403, {"error": "forbidden"}
         else:
             code, d = (201 if self.command == "POST" else 200), DATA.get(p, {"ok": True})
         b = json.dumps(d).encode()

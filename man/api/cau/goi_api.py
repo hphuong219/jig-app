@@ -4,7 +4,7 @@ Biến {{TEN}} lấy theo thứ tự: biến của lượt chạy (request trư�
 {{dich-vu.TRUONG}} lấy từ tệp secret đã Fetch trên Mac. {{$guid}}, {{$timestamp}}… sinh mới mỗi lần thay.
 Giá trị đã thay không bao giờ quay về trang: trang chỉ thấy mẫu và tên biến. URL luôn là địa chỉ gốc của env cộng
 đường dẫn, nên request không thể đi sang env khác hay host lạ. Request ghi (không phải GET, HEAD, hay query GraphQL
-gửi bằng POST) theo FR-171 (Q-M2, chốt 30/11 theo prototype): ở PREPROD, PROD gõ tên env; ở env khác cần mã xác nhận (cầu kiểm ở
+gửi bằng POST) theo FR-171 (Q-M2, chốt 30/11 theo prototype): ở PREPROD gõ tên env; ở PROD gõ tên env kèm mã (AC-388); ở env khác cần mã xác nhận (cầu kiểm ở
 server.py qua cau/confirm.py trước khi gọi; ở đây correct_code() là chốt thứ hai). Đường chỉ đọc (read_only) từ chối request ghi. Luồng thiếu biến mà một request
 cùng collection lưu được (token đăng nhập, id) thì request đó được chạy trước. Biến có tên chứa pass, secret hay token
 không quay về trang sau khi lưu. Script của Postman không được chạy: chỉ các mẫu đặt biến và kiểm
@@ -47,6 +47,7 @@ JSON_PATH = re.compile(r"[A-Za-z0-9_$\-]+(\[\d+\])*(\.[A-Za-z0-9_$\-]+(\[\d+\])*
 FORBIDDEN_SIGNS = {"host", "content-length", "transfer-encoding", "connection"}
 PROD = re.compile(r"^prod(uction)?$", re.I)
 HIGH = ("PREPROD", "PROD")  # FR-171: env gõ tên thay mã (cau/confirm.HIGH)
+CODE_TOO = ("PROD",)  # AC-388 (FR-239, AC-366 low+prod): PROD gõ tên env KÈM mã (mã nhớ hay Touch ID thay việc gõ mã); PREPROD chỉ gõ tên env
 TAKE_FROM = ("json", "header", "status")
 TYPE_CHECK = ("status", "json", "header", "than")
 CHECK_COMPARE = ("bang", "khac", "co", "chua", "vang")
@@ -542,10 +543,12 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
     url = root + path_
     if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(root).netloc or "\n" in url or "\r" in url or " " in url:
         return {"loi": "The path changed the host or has spaces. Use a path that starts with /."}
+    who = None
     if r["xac_thuc"] == "kc":
-        tok, error = get_kc_card(code, env, c, var, sec)
-        if error:
-            return {"loi": error}
+        tok, row = kc_login(code, env, c, var, sec, "token")
+        if not tok:  # AC-388: kc_tu_choi để cầu ghi Activity khi Keycloak từ chối đăng nhập cho request ghi ở PROD
+            return {"loi": row["ly_do"] or "Keycloak sign-in failed.", "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kc_dung": True, "kc_tu_choi": row["trang_thai"] == "tu_choi"}
+        who = row.get("danh_tinh")
         head = [d for d in head if d[0].lower() != "authorization"] + [["Authorization", "Bearer " + tok]]
     if body and not any(k.lower() == "content-type" for k, _ in head):
         head.append(["Content-Type", "application/json" if body.lstrip()[:1] in "{[" else "text/plain; charset=utf-8"])
@@ -558,9 +561,11 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
     except urllib.error.HTTPError as e:
         http_code, output, connect = e.code, list(e.headers.items()), e.read(READ_MAX + 1)
     except urllib.error.URLError as e:
-        return {"loi": "TLS certificate problem." if isinstance(e.reason, ssl.SSLError) else "Could not connect: " + str(e.reason)[:120], "mau": f"{r['pp']} {r['duong']}", "da_gui": not read}
+        return {"loi": "TLS certificate problem." if isinstance(e.reason, ssl.SSLError) else "Could not connect: " + str(e.reason)[:120], "mau": f"{r['pp']} {r['duong']}", "da_gui": not read,
+                "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
     except (TimeoutError, OSError) as e:
-        return {"loi": "Timed out after 30 seconds." if isinstance(e, TimeoutError) else "Could not connect.", "mau": f"{r['pp']} {r['duong']}", "da_gui": not read}
+        return {"loi": "Timed out after 30 seconds." if isinstance(e, TimeoutError) else "Could not connect.", "mau": f"{r['pp']} {r['duong']}", "da_gui": not read,
+                "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
     ms = int((time.monotonic() - begin) * 1000)
     cut = len(connect) > READ_MAX
     connect = connect[:READ_MAX]
@@ -574,7 +579,7 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
             kc_card.pop((code, env), None)
     check_result, fetched = judge(r, http_code, output, text, code, env)
     return {"ok": True, "ma_http": http_code, "ms": ms, "dau": output[:100], "than": text, "nhi_phan": binary, "co": len(connect), "cat": cut, "loai": kind_of,
-            "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kiem_kq": check_result, "da_lay": fetched}
+            "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kiem_kq": check_result, "da_lay": fetched, "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
 
 
 def is_read(r: dict) -> bool:
@@ -608,22 +613,37 @@ def is_read(r: dict) -> bool:
 
 
 def need_confirm(env: str, confirm: str, correct_code, method: str = "") -> dict | None:
-    """FR-171 (Q-M2): PREPROD, PROD gõ đúng tên env (so chữ hoa, không hỏi mã); env khác cần mã: correct_code() trả None khi đúng
-    (ở cầu: codes.check_code, đã được server.py kiểm trước). Không có correct_code thì từ chối (đóng khi thiếu chốt): bước của luồng đã hỏi đi qua confirmed=True."""
+    """FR-171 (Q-M2): PREPROD gõ đúng tên env (so chữ hoa, không hỏi mã); AC-388 (FR-239): PROD gõ đúng tên env VÀ có mã; env khác cần mã.
+    correct_code() trả None khi đúng (ở cầu: codes.check_code; server.py đã kiểm mã trước, mã cầu đang nhớ hay Touch ID vừa qua cũng là None).
+    Không có correct_code thì từ chối (đóng khi thiếu chốt): bước của luồng đã hỏi đi qua confirmed=True."""
     e = str(env).strip().upper()
     if e in HIGH:
         if str(confirm or "").strip().upper() != e:
             return {"loi": f"Type {e} to send {method + ' requests' if method else 'write requests'} to {e}.", "can_xn": True, "can_go_env": e}
-        return None
+        if e not in CODE_TOO:
+            return None
     refuse = correct_code() if correct_code else "Type the confirmation code."
     if refuse:
         return {"loi": refuse, "can_xn": True, "can_ma": True}
     return None
 
 
+def buoc_ke(items: list[dict], add: dict) -> list[dict]:
+    """AC-388: danh sách bước cho hộp xác nhận của luồng: chỉ mẫu (phương thức, đường chưa thay), không có giá trị đã thay."""
+    return [{"id": q["id"], "ten": q["ten"], "pp": q["pp"], "mau": q["duong"], "kc": q.get("xac_thuc") == "kc", "ghi": not is_read(q), "them": q["id"] in add} for q in items]
+
+
+def ke_ma(items: list[dict]) -> str:
+    """AC-388: dấu của danh sách bước (id, phương thức, đường, đăng nhập) mà người dùng đã xem trong hộp; khác lúc chạy thì không chạy."""
+    raw = json.dumps([[q["id"], q["pp"], q["duong"], q.get("xac_thuc") or ""] for q in items], ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 def run_flow(code: str, env: str, ids: list, envs: list[str], secret_env, confirm: str = "", correct_code=None, after_each=None, stop_on_error: bool = True,
-             read_only: bool = False) -> dict:
+             read_only: bool = False, seen: str = "") -> dict:
     """Chạy các request theo đúng thứ tự, request sau dùng biến request trước lưu lại. Hỏi xác nhận một lần nếu luồng có request ghi.
+    AC-388 (FR-239): ở PROD mọi luồng (kể cả toàn GET) hỏi một lần: đường đọc trả buoc_ke, ke_ma và không gửi gì; đường ghi đòi gõ PROD kèm mã
+    và seen (ke_ma trang đã xem) khớp danh sách bước tính lại, khác thì không gửi gì. Env khác chỉ hỏi khi có request ghi.
     Dừng ở bước không gửi được, và ở bước kiểm không đạt nếu dung_khi_sai. sau_moi(bước): để cầu ghi nhật ký request ghi."""
     c = config(code)
     by_id = {q["id"]: q for q in c["req"]}
@@ -635,10 +655,15 @@ def run_flow(code: str, env: str, ids: list, envs: list[str], secret_env, confir
     items, add = extra(c, items, env)
     items = items[:FLOW_MAX]
     write = [q["pp"] for q in items if not is_read(q)]
-    many = f"{len(write)} write request{'s' if len(write) > 1 else ''}"
-    if write and read_only:  # FR-214 (M-P4): luồng có request ghi (kể cả bước Jig tự thêm) chạy qua đường ghi, một lần xác nhận
-        return {"loi": f"This flow has {many}. Confirm once to run it on {env}.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add}
-    if write:
+    prod = str(env).strip().upper() in CODE_TOO
+    many = f"{len(write)} write request{'s' if len(write) > 1 else ''}" if write else f"{len(items)} request{'s' if len(items) > 1 else ''}"
+    listed, mark = buoc_ke(items, add), ke_ma(items)
+    if (write or prod) and read_only:  # FR-214 (M-P4): luồng có request ghi (kể cả bước Jig tự thêm) chạy qua đường ghi, một lần xác nhận; AC-388: PROD luôn hỏi
+        return {"loi": f"This flow has {many}. Confirm once to run it on {env}.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add,
+                "buoc_ke": listed, "ke_ma": mark}
+    if prod and seen != mark:  # AC-388: danh sách bước đổi giữa lúc xem và lúc chạy (hay trang không gửi dấu): không gửi gì
+        return {"loi": "The flow changed. Confirm again.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add, "buoc_ke": listed, "ke_ma": mark}
+    if write or prod:
         refuse = need_confirm(env, confirm, correct_code)
         if refuse:
             refuse["loi"] = (f"This flow has {many}. Type {str(env).upper()} to run it on {str(env).upper()}." if refuse.get("can_go_env")

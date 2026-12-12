@@ -5,7 +5,9 @@
 
 - /api/trang và mọi câu trả lời có danh sách request mang cờ ghi, gql, env của Project (cây vẽ `W`, `GQL` như prototype).
 - Request ĐỌC gửi qua /api/doc không cần mã ở env thấp, không cần gõ env ở PREPROD (prototype: request đọc không có hộp); request GHI ở /api/doc bị từ chối
-  với can_xn, không gửi gì. /api/gui (ghi): env thấp cần mã (AC-307: SIT có hộp), PREPROD, PROD gõ tên env không cần mã (FR-171, Q-M2).
+  với can_xn, không gửi gì. /api/gui (ghi): env thấp cần mã (AC-307: SIT có hộp), PREPROD gõ tên env không cần mã (FR-171, Q-M2).
+- AC-388 (FR-239): ghi ở PROD gõ PROD kèm mã (mã cầu đang nhớ thay việc gõ mã); luồng ở PROD (kể cả toàn GET) hỏi một lần với buoc_ke đủ bước, ke_ma phải
+  khớp lúc chạy; Activity của request Keycloak ghi ở PROD kèm danh tính Keycloak, 401/403 và Keycloak từ chối là tu_choi.
 - Luồng: /api/luong/doc chạy luồng chỉ đọc; luồng có request ghi (kể cả bước Jig tự thêm) thì can_xn, ghi = số, không gửi gì; /api/luong hỏi một lần (M-P4).
 - Env của trang khớp env của Project (ClassForMe có sẵn: SIT, PT, UAT, PREPROD) không phân biệt hoa thường.
 - AC-387 (PRD bỏ phiên PROD): đọc ở PROD đi qua, không phiên PROD; Keycloak PROD trả 401 invalid_grant thì request dùng Keycloak ở PROD trả {loi, kc: tu_choi},
@@ -32,6 +34,13 @@ os.environ.pop("JIG_DU_AN", None)
 sai = 0
 NHAN: list = []
 GRANT: list = []  # AC-387: password grant Keycloak giả nhận được
+KC_OK = [False]  # AC-388: True thì Keycloak giả cấp token có preferred_username alice
+
+
+def jwt(claims: dict) -> str:
+    import base64
+    part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()  # noqa: E731
+    return part({"alg": "none"}) + "." + part(claims) + ".x"
 
 
 def check(ma: str, ten: str, ok: bool, them="") -> None:
@@ -46,11 +55,13 @@ class Gia(BaseHTTPRequestHandler):
 
     def _tra(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if "/protocol/openid-connect/token" in self.path:  # AC-387: Keycloak giả luôn từ chối user, mật khẩu
+        if "/protocol/openid-connect/token" in self.path:  # AC-387: Keycloak giả từ chối user, mật khẩu (AC-388: KC_OK thì cấp token)
             GRANT.append(self.path)
             self.rfile.read(n)
-            b = json.dumps({"error": "invalid_grant", "error_description": "Invalid user credentials"}).encode()
-            self.send_response(401)
+            ok = KC_OK[0]
+            b = json.dumps({"access_token": jwt({"preferred_username": "alice"}), "expires_in": 300} if ok
+                           else {"error": "invalid_grant", "error_description": "Invalid user credentials"}).encode()
+            self.send_response(200 if ok else 401)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
@@ -58,7 +69,7 @@ class Gia(BaseHTTPRequestHandler):
             return
         NHAN.append((self.command, self.path, self.rfile.read(n).decode() if n else ""))
         b = json.dumps({"ok": True, "path": self.path}).encode()
-        self.send_response(201 if self.command == "POST" and "graphql" not in self.path else 200)
+        self.send_response(403 if self.path.startswith("/cam") else 201 if self.command == "POST" and "graphql" not in self.path else 200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
@@ -136,7 +147,7 @@ try:
                       "kc": {"server": GOC, "client": "jig", "user": "an", "pass": "{{kc_pass}}", "realm": {"PROD": "prod-realm"}}})
     me = post("/api/req/luu", {"req": {"ten": "Me", "pp": "GET", "duong": "/me", "xac_thuc": "kc", "bo": "Shop", "thu_muc": "Svc"}})["vua_luu"]
     k = post("/api/doc", {"env": "PROD", "req": by["Health"]})
-    check("AC-387", "đọc PROD đi qua: GET không đăng nhập ở PROD qua /api/doc gửi ngay, không phiên PROD", k.get("ok") and NHAN[-1][:2] == ("GET", "/health") and not k.get("can_phien_prod"), k)
+    check("AC-387", "đọc PROD đi qua: GET không đăng nhập ở PROD qua /api/doc gửi ngay, không phiên PROD", k.get("ok") and NHAN[-1][:2] == ("GET", "/health") and not k.get("can_xn"), k)
     n = len(NHAN)
     k1 = post("/api/doc", {"env": "PROD", "req": me})
     k2 = post("/api/doc", {"env": "PROD", "req": me})
@@ -165,6 +176,87 @@ try:
     k = post("/api/gui", {"env": "PREPROD", "req": by["Create"], "xac_nhan": "PREPROD"})
     check("FR-171", "ghi ở PREPROD gõ đúng tên env: gửi, không đòi mã", k.get("ok") and len(NHAN) == n + 1, k)
 
+    # AC-388 (FR-239, AC-366 low+prod): ghi ở PROD gõ «PROD» kèm mã; mã cầu đang nhớ (hay Touch ID vừa qua) thay việc gõ mã; PREPROD vẫn không đòi mã
+    codes.forget_code("test")
+    n = len(NHAN)
+    k = post("/api/gui", {"env": "PROD", "req": by["Create"], "xac_nhan": "PROD"})
+    check("AC-388", "ghi ở PROD gõ PROD mà không mã, cầu không nhớ mã: can_ma, không gửi", k.get("can_ma") and len(NHAN) == n, k)
+    k = post("/api/gui", {"env": "PROD", "req": by["Create"], "ma_xn": MA})
+    check("AC-388", "ghi ở PROD có mã mà không gõ PROD: can_go_env, không gửi", k.get("can_go_env") == "PROD" and len(NHAN) == n, k)
+    k = post("/api/gui", {"env": "PROD", "req": by["Create"], "xac_nhan": "PROD", "ma_xn": MA})
+    check("AC-388", "ghi ở PROD gõ PROD kèm mã đúng: gửi", k.get("ok") and len(NHAN) == n + 1 and NHAN[-1][:2] == ("POST", "/items"), k)
+    k = post("/api/gui", {"env": "PROD", "req": by["Create"], "xac_nhan": "PROD"})
+    check("AC-388", "cầu đang nhớ mã (vừa gõ đúng, hay Touch ID): ghi ở PROD chỉ gõ PROD, mã rỗng vẫn gửi", k.get("ok") and len(NHAN) == n + 2, k)
+    codes.forget_code("test")
+    k = post("/api/gui", {"env": "PREPROD", "req": by["Create"], "xac_nhan": "PREPROD"})
+    check("AC-388", "PREPROD gõ tên env, không mã, cầu không nhớ mã: vẫn gửi (không bị đòi mã)", k.get("ok") and len(NHAN) == n + 3, k)
+
+    # AC-388: luồng 5 bước ở PROD (4 bước + 1 bước Jig tự thêm), hộp liệt kê đủ, xác nhận một lần, danh sách đổi thì không chạy
+    flow_reqs = [{"ten": "Sign in", "pp": "POST", "duong": "/login", "than": "{}", "bo": "Flow", "lay": [{"bien": "tok", "tu": "json", "duong": "path"}]},
+                 {"ten": "List", "pp": "GET", "duong": "/list?t={{tok}}", "bo": "Flow"},
+                 {"ten": "Add", "pp": "POST", "duong": "/add?t={{tok}}", "than": "{}", "bo": "Flow"},
+                 {"ten": "Edit", "pp": "PUT", "duong": "/edit?t={{tok}}", "than": "{}", "bo": "Flow"},
+                 {"ten": "Drop", "pp": "DELETE", "duong": "/drop?t={{tok}}", "bo": "Flow"},
+                 {"ten": "Ping", "pp": "GET", "duong": "/ping", "bo": "Flow"}]
+    for r in flow_reqs:
+        k = post("/api/req/luu", {"req": r})
+    fb = {r["ten"]: r for r in k["req"]}
+    fids = [fb[t]["id"] for t in ("List", "Add", "Edit", "Drop")]
+    n = len(NHAN)
+    look = post("/api/luong/doc", {"env": "PROD", "ids": fids})
+    check("AC-388", "luồng 5 bước ở PROD qua /api/luong/doc: can_xn, buoc_ke đủ 5 (có bước Jig thêm), ke_ma; không gửi gì",
+          look.get("can_xn") and len(look.get("buoc_ke") or []) == 5 and look["buoc_ke"][0]["ten"] == "Sign in" and look["buoc_ke"][0]["them"]
+          and look.get("ke_ma") and len(NHAN) == n, look)
+    check("AC-388", "buoc_ke chỉ có mẫu, không có giá trị đã thay", all("{{tok}}" in b["mau"] for b in look["buoc_ke"][1:]), look.get("buoc_ke"))
+    post("/api/req/luu", {"req": {**fb["Edit"], "duong": "/edit2?t={{tok}}"}})
+    k = post("/api/luong", {"env": "PROD", "ids": fids, "xac_nhan": "PROD", "ma_xn": MA, "ke_ma": look["ke_ma"]})
+    check("AC-388", "danh sách bước đổi sau lúc xem: /api/luong với ke_ma cũ từ chối, trả buoc_ke mới, không gửi gì",
+          not k.get("ok") and "changed" in k.get("loi", "") and k.get("ke_ma") and k["ke_ma"] != look["ke_ma"] and len(NHAN) == n, k)
+    k = post("/api/luong", {"env": "PROD", "ids": fids, "xac_nhan": "PROD", "ma_xn": MA})
+    check("AC-388", "/api/luong ở PROD không gửi ke_ma: từ chối, không gửi gì", not k.get("ok") and len(NHAN) == n, k)
+    asked, real_nc = [], goi_api.need_confirm
+    goi_api.need_confirm = lambda *a, **kw: asked.append(a) or real_nc(*a, **kw)
+    try:
+        k = post("/api/luong", {"env": "PROD", "ids": fids, "xac_nhan": "PROD", "ma_xn": MA, "ke_ma": k.get("ke_ma") or look["ke_ma"]})
+    finally:
+        goi_api.need_confirm = real_nc
+    check("AC-388", "đúng ke_ma, gõ PROD kèm mã: chạy đủ 5 bước, chỉ hỏi xác nhận một lần cho cả luồng",
+          k.get("ok") and [b["ten"] for b in k["buoc"]] == ["Sign in", "List", "Add", "Edit", "Drop"] and len(NHAN) == n + 5 and len(asked) == 1, (k, asked))
+    codes.forget_code("test")
+    n = len(NHAN)
+    k = post("/api/luong/doc", {"env": "PROD", "ids": [fb["Ping"]["id"]]})
+    check("AC-388", "luồng toàn GET ở PROD qua /api/luong/doc: vẫn can_xn (ghi 0), có buoc_ke, không gửi gì",
+          k.get("can_xn") and k.get("ghi") == 0 and len(k.get("buoc_ke") or []) == 1 and len(NHAN) == n, k)
+    k = post("/api/luong/doc", {"env": "UAT", "ids": [fb["Ping"]["id"]]})
+    check("AC-388", "luồng toàn GET ở UAT vẫn chạy không hỏi (env khác giữ như cũ)", k.get("ok") and len(NHAN) == n + 1, k)
+
+    # AC-388 (phần API của AC-389): Activity của request ghi ở PROD kèm danh tính Keycloak của chính lần gửi
+    def acts():
+        return [json.loads(x) for x in (T / "tt.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    plain = [x for x in acts() if x.get("env") == "PROD" and x.get("doi_tuong") == "POST /items"]
+    check("AC-388", "request ghi không đăng nhập ở PROD: dòng Activity không có nguon, danh tính", plain and all("nguon" not in x and "danh_tinh" not in x for x in plain), plain)
+    kc_set = {"goc": {"SIT": GOC, "UAT": GOC, "PREPROD": GOC, "PROD": GOC}, "bien": {"SIT": {"user": "an"}, "PROD": {"kc_pass": "mk-cau-387"}},
+              "kc": {"server": GOC, "client": "jig", "user": "an", "pass": "{{kc_pass}}", "realm": {"PROD": "prod-realm"}}}
+    KC_OK[0] = True
+    post("/api/cai", kc_set)  # lưu Settings bỏ kết quả kiểm tu_choi của AC-387
+    cam = post("/api/req/luu", {"req": {"ten": "Ban", "pp": "POST", "duong": "/cam", "than": "{}", "xac_thuc": "kc", "bo": "Shop"}})["vua_luu"]
+    n = len(NHAN)
+    k = post("/api/gui", {"env": "PROD", "req": cam, "xac_nhan": "PROD", "ma_xn": MA})
+    last = acts()[-1]
+    check("AC-388", "request Keycloak ghi ở PROD, endpoint trả 403: Activity tu_choi, nguon keycloak, danh tính alice; trang không nhận danh tính",
+          k.get("ok") and k["ma_http"] == 403 and len(NHAN) == n + 1 and last["ket_qua"] == "tu_choi" and last.get("nguon") == "keycloak" and last.get("danh_tinh") == "alice"
+          and "danh_tinh" not in k and "kc_dung" not in k, (k, last))
+    KC_OK[0] = False
+    post("/api/cai", kc_set)
+    g = len(GRANT)
+    k = post("/api/gui", {"env": "PROD", "req": cam, "xac_nhan": "PROD", "ma_xn": MA})
+    last = acts()[-1]
+    check("AC-388", "Keycloak từ chối đăng nhập cho request ghi ở PROD: một dòng Activity tu_choi, nguon keycloak; không gì tới endpoint",
+          not k.get("ok") and len(GRANT) == g + 1 and len(NHAN) == n + 1 and last["ket_qua"] == "tu_choi" and last.get("nguon") == "keycloak"
+          and last.get("doi_tuong") == "POST /cam" and "Keycloak refused" in json.dumps(last), (k, last))
+    check("AC-388", "Activity không có mật khẩu Keycloak, token", "mk-cau-387" not in (T / "tt.jsonl").read_text(encoding="utf-8") and "eyJ" not in (T / "tt.jsonl").read_text(encoding="utf-8"))
+    codes.forget_code("test")
+
     # Luồng
     ids = [by["Health"]["id"], by["Who am I"]["id"]]
     k = post("/api/luong/doc", {"env": "UAT", "ids": ids})
@@ -181,7 +273,12 @@ try:
     v = get("/api/bien?env=sit")
     check("M-P3", "/api/bien?env=sit khớp env SIT: chỉ tên biến", v.get("ten") == ["user"], v)
     k = goi_api.need_confirm("PROD", "prod", lambda: "Wrong code.")
-    check("FR-171", "need_confirm: PROD gõ đúng (so chữ hoa) thì qua, không hỏi mã", k is None, k)
+    check("AC-388", "need_confirm: PROD gõ đúng (so chữ hoa) mà sai mã thì can_ma", k and k.get("can_ma") and not k.get("can_go_env"), k)
+    k = goi_api.need_confirm("PROD", "prod", lambda: None)
+    k2 = goi_api.need_confirm("PROD", "", lambda: None)
+    k3 = goi_api.need_confirm("PREPROD", "preprod", lambda: "Wrong code.")
+    check("AC-388", "need_confirm: PROD gõ đúng kèm mã đúng (hay mã nhớ) thì qua; thiếu tên env thì can_go_env; PREPROD không đòi mã",
+          k is None and k2 and k2.get("can_go_env") == "PROD" and k3 is None, (k, k2, k3))
     k = goi_api.need_confirm("UAT", "UAT", lambda: "Type the confirmation code.")
     check("FR-171", "need_confirm: UAT cần mã dù đã gõ env", k and k.get("can_ma"), k)
     k = goi_api.need_confirm("SIT", "SIT", None)

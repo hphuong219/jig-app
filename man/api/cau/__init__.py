@@ -66,7 +66,8 @@ ROUTES = {
     ("POST", "/api/req/xoa"): lambda h, d: h._json(api.view(goi_api.delete_request(du_an.code(), str(d.get("id") or "")))),
     ("POST", "/api/nhap"): lambda h, d: h._json(api.view(goi_api.import_postman(du_an.code(), d.get("du_lieu"), list(config.ENV_ORDER), env_of(d) if d.get("env") else ""))),
     ("POST", "/api/nhap-mau"): lambda h, d: h._json(api.view(goi_api.import_sample(du_an.code(), str(d.get("ma") or ""), list(config.ENV_ORDER)))),
-    ("POST", "/api/luong"): lambda h, d: h._json(api.api_flow(str(d.get("env") or ""), list(d.get("ids") or []), str(d.get("xac_nhan") or ""), str(d.get("ma_xn") or ""), d.get("dung_khi_sai") is not False)),
+    ("POST", "/api/luong"): lambda h, d: h._json(api.api_flow(str(d.get("env") or ""), list(d.get("ids") or []), str(d.get("xac_nhan") or ""), str(d.get("ma_xn") or ""), d.get("dung_khi_sai") is not False,
+                                                                str(d.get("ke_ma") or ""))),  # AC-388: ke_ma, dấu danh sách bước trang đã xem
     ("POST", "/api/luong/doc"): lambda h, d: h._json(api.api_flow_read(str(d.get("env") or ""), list(d.get("ids") or []), d.get("dung_khi_sai") is not False)),
     ("POST", "/api/bo/xoa"): lambda h, d: h._json(api.view(goi_api.delete_set(du_an.code(), str(d.get("bo") or "")))),
     ("POST", "/api/chay/xoa"): lambda h, d: h._json(goi_api.delete_running(du_an.code(), env_of(d))),

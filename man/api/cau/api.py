@@ -4,7 +4,8 @@ FR-214 (PRD Jig Midnight §4.8): trang dựng theo prototype (man/api/trang/api.
 - view(): mỗi request mang cờ ghi (not is_read) và gql (thân JSON có "query"), cùng danh sách env của Project, để cây vẽ `W`, `GQL` như prototype;
 - đường chỉ đọc /api/doc, /api/luong/doc: request đọc (GET, HEAD, query GraphQL) gửi thẳng như prototype và 1.22, không qua luật mã của
   /api/gui, /api/luong (cau/confirm.CODE áp cho cả đường, không biết request là đọc hay ghi). Request ghi gặp đường đọc thì bị từ chối với can_xn,
-  trang hỏi xác nhận (FR-171: mã ở env thấp, gõ tên env ở PREPROD, PROD) rồi gửi lại qua /api/gui, /api/luong.
+  trang hỏi xác nhận (FR-171: mã ở env thấp, gõ tên env ở PREPROD; AC-388: PROD gõ tên env kèm mã) rồi gửi lại qua /api/gui, /api/luong.
+  AC-388: luồng ở PROD (kể cả toàn GET) luôn hỏi một lần, /api/luong/doc trả buoc_ke và ke_ma; /api/luong đòi ke_ma khớp.
 AC-387 (FR-239, PRD bỏ phiên PROD): không còn phiên PROD, đọc ở PROD đi qua. Ở PROD, request hay luồng dùng Keycloak mà C-PROD-1 Keycloak PROD
 (kc_prod) đã biết là chưa sẵn sàng thì trả {loi, kc} và không gửi gì (chốt thứ hai sau nút tắt trên trang); chưa kiểm thì để get_kc_card kiểm.
 """
@@ -71,11 +72,27 @@ def api_vars(env: str) -> dict:
 
 
 def write_api(k: dict, env: str) -> None:
-    """Request ghi đã rời Mac thì vào Nhật ký thao tác: phương thức và đường mẫu, mã HTTP, không có giá trị đã thay."""
+    """Request ghi đã rời Mac thì vào Nhật ký thao tác: phương thức và đường mẫu, mã HTTP, không có giá trị đã thay.
+    AC-388 (phần API của AC-389, FR-239): ở PROD, request dùng Keycloak ghi kèm nguon=keycloak và danh tính Keycloak của chính lần gửi (preferred_username
+    trong token, không lấy bộ đệm C-PROD-1 gộp theo workspace); 401, 403 là tu_choi; Keycloak từ chối đăng nhập cho request ghi cũng có một dòng tu_choi.
+    Request đọc không vào nhật ký."""
+    who = {"nguon": "keycloak", "danh_tinh": k.get("danh_tinh")} if k.get("kc_dung") and goi_api.is_prod(env) else {}
     if k.get("ok") and k.get("ghi"):
-        activity.log_action("api-call", "ok" if k["ma_http"] < 400 else "loi", env=env, doi_tuong=k["mau"], ghi_chu=f"HTTP {k['ma_http']}")
+        res = "tu_choi" if k["ma_http"] in (401, 403) else "ok" if k["ma_http"] < 400 else "loi"
+        activity.log_action("api-call", res, env=env, doi_tuong=k["mau"], ghi_chu=f"HTTP {k['ma_http']}", **who)
     elif k.get("da_gui"):
-        activity.log_action("api-call", "khong_ro", env=env, doi_tuong=k.get("mau", ""), ghi_chu=k.get("loi", "")[:120])
+        activity.log_action("api-call", "khong_ro", env=env, doi_tuong=k.get("mau", ""), ghi_chu=k.get("loi", "")[:120], **who)
+    elif k.get("kc_tu_choi") and k.get("ghi") and who:
+        activity.log_action("api-call", "tu_choi", env=env, doi_tuong=k.get("mau", ""), ghi_chu="Keycloak refused the sign-in", nguon="keycloak")
+
+
+def _page(k: dict) -> dict:
+    """Bỏ trường chỉ dành cho nhật ký (danh tính Keycloak) khỏi câu trả lời cho trang."""
+    if isinstance(k, dict):
+        k.pop("danh_tinh", None)
+        k.pop("kc_tu_choi", None)
+        k.pop("kc_dung", None)
+    return k
 
 
 def kc_refuse(env: str, uses: bool) -> dict | None:
@@ -106,13 +123,15 @@ def _uses_flow(env: str, ids: list) -> bool:
     return goi_api.kc_uses(goi_api.config(du_an.code()), [i for i in ids if isinstance(i, str)], env)
 
 
-def api_flow(env: str, ids: list, confirm: str, confirm_code: str, stop_on_error: bool) -> dict:
+def api_flow(env: str, ids: list, confirm: str, confirm_code: str, stop_on_error: bool, seen: str = "") -> dict:
+    """AC-388: seen là ke_ma của danh sách bước trang đã cho người dùng xem (bắt buộc ở PROD)."""
     env = env_name(env)
     uses = _uses_flow(env, ids)
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    k = goi_api.run_flow(du_an.code(), env, ids, list(config.ENV_ORDER), env_secrets, confirm, lambda: codes.check_code(confirm_code), write_api, stop_on_error)
+    k = goi_api.run_flow(du_an.code(), env, ids, list(config.ENV_ORDER), env_secrets, confirm, lambda: codes.check_code(confirm_code), write_api, stop_on_error,
+                         seen=seen)
     return kc_after(env, uses, k)
 
 
@@ -125,7 +144,7 @@ def api_send(env: str, x: dict, confirm: str, confirm_code: str) -> dict:
         return refuse
     k = goi_api.send(du_an.code(), env, x, list(config.ENV_ORDER), env_secrets, confirm, lambda: codes.check_code(confirm_code))
     write_api(k, env)
-    return kc_after(env, uses, k)
+    return kc_after(env, uses, _page(k))
 
 
 def api_read(env: str, x: dict) -> dict:
@@ -136,7 +155,7 @@ def api_read(env: str, x: dict) -> dict:
     refuse = kc_refuse(env, uses)
     if refuse:
         return refuse
-    return kc_after(env, uses, goi_api.send(du_an.code(), env, x, list(config.ENV_ORDER), env_secrets, read_only=True))
+    return kc_after(env, uses, _page(goi_api.send(du_an.code(), env, x, list(config.ENV_ORDER), env_secrets, read_only=True)))
 
 
 def api_flow_read(env: str, ids: list, stop_on_error: bool) -> dict:

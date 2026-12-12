@@ -3532,3 +3532,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-387 man/api/tests/api_kc_prod.py man
 falsifier = "Keycloak giả trả 401 invalid_grant: Send của request dùng Keycloak bật thì sai; Send của request không đăng nhập tắt thì sai; có lần grant thứ hai trong 10 phút mà người dùng chưa lưu lại thì sai. Đọc request lưu sẵn ở PROD bị chặn thì sai. client_secret hay token lọt ra log hoặc phản hồi thì sai"
 after = ["AC-364", "AC-369"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-388"
+type = "AC"
+fr = ["FR-239"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Gửi API ở PROD dùng mức low+prod (gõ PROD kèm mã hoặc Touch ID); Run flow liệt kê đủ bước, xác nhận một lần (kèm phần API của AC-389)"
+scope = ["man/api/", "tests/cong_cu_moi.py", "tests/e2e_api_midnight_wk.sh", "tests/e2e_api_midnight_srv.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-388 man/api/tests/api_cau.py tests/cong_cu_moi.py man/api/tests/api_trang.test.cjs"
+falsifier = "Luồng 5 bước: hộp liệt kê dưới 5 bước, hoặc hỏi xác nhận từng bước, thì sai. Chưa có mã và cầu không đang nhớ mã mà vẫn chạy thì sai. Danh sách bước đổi giữa lúc xem và lúc chạy mà vẫn chạy thì sai. PREPROD bị đòi mã thì sai. Luồng toàn GET ở PROD chạy không hỏi xác nhận thì sai. Mã đang nhớ hay Touch ID vừa qua mà vẫn bắt gõ mã thì sai"
+after = ["AC-366", "AC-387", "AC-371", "AC-362"]
+needs = ["machine"]
