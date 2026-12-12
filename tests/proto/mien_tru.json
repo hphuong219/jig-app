@@ -105,6 +105,9 @@
  "M-ST13": [
   "^chi_app \\| nhãn \\|  \\| Extra large$"
  ],
+ "M-ST18": [
+  "^chi_app \\| lớp phủ \\S+ nhãn \\|  \\| (PROD|Separate profile)$"
+ ],
  "M-S1": [
   "^(chi_proto|chi_app) \\| anatomy \\| [^|]*\\|?[^|]*(sh-out|sh-line|sh-in-wrap|sh-typed|sh-cursor|sh-in\\.|sh-motd|sh-p-user|sh-p-cwd|sh-xts|sh-xt\\b|sh-xt-o|xterm|cm-|sh-gut|sh-ed-in|sh-ed-hl|sh-ed-ta|sh-img)",
   "^chi_proto \\| nhãn \\| [^|]*(Connecting to .* via bastion…|Attached to tmux session|Last login:|tmux: new window|be kind to this machine|Terminal input|Disk 86%|Unreachable|is not simulated)",

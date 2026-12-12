@@ -3821,3 +3821,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-558 man/git/tests/mr_ngoai_nhom.py"
 falsifier = "Project g/pay có repo g/other/y có MR mở mà Open của màn Git không có, hay MR merged trong 30 ngày của y không có ở Merged thì sai; projects/<repo trong nhóm>/merge_requests bị gọi hay MR hiện hai lần thì sai; Project mọi repo trong nhóm mà số lời gọi danh sách khác 1 thì sai; nguồn y 403 mà mất MR của nhóm hay thiếu loi_repo[y] thì sai; mr-mot/mr-xem MR của y trả 404, hay MR của project ngoài Project trả hàng thì sai; Project chưa có nhóm đổi lời gọi hay khong_link thì sai"
 after = ["AC-557"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-417"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Bỏ ô tick PROD ở form Workspace và All projects (gỡ AC-461, AC-465), Save không POST /du-an/prod; hàng profile AWS PROD luôn có, chọn «—» gửi PROD rỗng, đổi profile PROD nạp lại màn; miễn trừ M-ST18. Kèm: chú thích setup.js:69, PA_FIX Keycloak → 'api/keycloak'"
+scope = ["man/setup/trang/setup.js", "man/setup/trang/setup.css", "man/setup/tests/setup_midnight.test.cjs", "man/setup/tests/setup_proto.test.cjs", "tests/proto/mien_tru.json", "docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/setup.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-417 man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Form New, Edit hay All projects còn [data-ws-prod] hoặc [data-proj-prod]; Save (không chạm, chọn profile PROD, chọn «—») gửi POST /du-an/prod; setup.js còn chuỗi du-an/prod; Project không khai PROD mà không có hàng [data-aws=PROD]; chọn «—» không gửi workspaces.<id>.PROD rỗng; đổi profile PROD mà không nạp lại màn; nút sửa Keycloak không mở api/keycloak"
+after = ["AC-411"]
+needs = ["machine"]
