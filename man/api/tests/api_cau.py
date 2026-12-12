@@ -202,7 +202,8 @@ try:
     GRANT.clear()  # các phép AC-387 dưới đếm grant từ 0
 
     import du_an  # noqa: E402
-    du_an.set_prod("classforme", True)
+    check("AC-429", "du_an.set_prod đã gỡ (AC-418); màn API có PROD không cần bật cờ Project (AC-415)",
+          not hasattr(du_an, "set_prod") and "PROD" not in [str(e) for e in du_an.ENV_ORDER] and "PROD" in api.envs(), (list(du_an.ENV_ORDER), api.envs()))
     post("/api/cai", {"goc": {"SIT": GOC, "UAT": GOC, "PREPROD": GOC, "PROD": GOC}, "bien": {"SIT": {"user": "an"}, "PROD": {"kc_pass": "mk-cau-387"}},
                       "kc": {"server": GOC, "client": "jig", "user": "an", "pass": "{{kc_pass}}", "realm": {"PROD": "prod-realm"}}})
     me = post("/api/req/luu", {"req": {"ten": "Me", "pp": "GET", "duong": "/me", "xac_thuc": "kc", "bo": "Shop", "thu_muc": "Svc"}})["vua_luu"]
@@ -349,7 +350,12 @@ try:
     k = goi_api.send(du_an.code(), "SIT", by["Create"], list(config.ENV_ORDER), lambda e: {})
     check("FR-171", "goi_api.send ghi ở SIT không có chốt mã: không gửi gì", k.get("can_ma") and len(NHAN) == n, k)
     check("FR-214", "api.view thêm cờ cả khi nhập, xoá (mọi câu trả lời có req)", api.view({"req": [{"pp": "GET", "than": ""}]})["req"][0]["ghi"] is False)
-    # AC-415: Project cũ còn PROD (du-an.json "prod": true sau set_prod, ENV_ORDER có PROD): PROD đúng một lần, ở cuối
+    # AC-415: Project cũ còn PROD (du-an.json "prod": true viết trước AC-418, ENV_ORDER có PROD): PROD đúng một lần, ở cuối.
+    # AC-429: dựng bằng cách ghi thẳng du-an.json của thư mục thử (set_prod đã gỡ), rồi nạp lại Project đang dùng.
+    d = du_an.read()
+    du_an.write({**d, "prod": True})
+    du_an.touch(du_an.code())
+    du_an.apply(du_an.find(du_an.code()))
     t = get("/api/trang")
     check("AC-415", "Project cũ còn PROD trong envs: /api/trang có PROD đúng một lần, ở cuối", "PROD" in list(du_an.ENV_ORDER) and t["envs"].count("PROD") == 1 and t["envs"][-1] == "PROD", t.get("envs"))
 finally:

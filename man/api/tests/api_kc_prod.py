@@ -131,8 +131,10 @@ try:
         OUT.append(k)
         return k
 
-    du_an.set_prod("classforme", True)
     CODE = du_an.code()
+    # AC-429: không bật cờ PROD (set_prod gỡ ở AC-418); màn API luôn có PROD (AC-415), mọi phép dưới chạy trên Project không cờ PROD
+    check("AC-429 du_an.set_prod đã gỡ; Project thử không cờ PROD mà api.envs() vẫn có PROD",
+          not hasattr(du_an, "set_prod") and "PROD" not in [str(e) for e in du_an.ENV_ORDER] and "PROD" in api.envs(), (list(du_an.ENV_ORDER), api.envs()))
     KC = {"server": GOC, "client": "jig", "user": "{{svc.USER}}", "pass": "{{svc.PASS}}", "client_secret": CS, "realm": {"PROD": "prod-realm", "SIT": "sit-realm"}}
     k = post("/api/cai", {"goc": {"SIT": GOC, "PROD": GOC}, "kc": KC})
     check("lưu Settings có PROD và Keycloak; trang không nhận lại mật khẩu, client secret", k.get("ok") and "PROD" in k["envs"] and "pass" not in k["kc"] and "client_secret" not in k["kc"], k)
@@ -244,13 +246,13 @@ try:
 
     # thiếu cấu hình, thiếu giá trị: không gọi mạng
     GRANT.clear()
-    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {**KC, "realm": {"SIT": "sit-realm"}}}, list(du_an.ENV_ORDER))
+    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {**KC, "realm": {"SIT": "sit-realm"}}}, api.envs())
     r = post("/api/prod/kiem", {"lai": True})
     check("thiếu realm PROD: thieu, ma chua_dat, không grant", r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and not GRANT, (r, GRANT))
-    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {**KC, "server": ""}}, list(du_an.ENV_ORDER))
+    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {**KC, "server": ""}}, api.envs())
     r = post("/api/prod/kiem", {"lai": True})
     check("thiếu server (còn request Keycloak): thieu, chua_dat, không grant", r["trang_thai"] == "thieu" and r["ma"] == "chua_dat" and not GRANT, (r, GRANT))
-    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": KC}, list(du_an.ENV_ORDER))
+    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": KC}, api.envs())
     SECRETS["PROD"] = {}
     r = post("/api/prod/kiem", {"lai": True})
     check("{{svc.PASS}} chưa Fetch: thieu_token, ly_do nêu tên biến và Fetch the PROD secret file, không có giá trị, không grant",
@@ -272,14 +274,12 @@ try:
 
     # AC-415 (D-80): Project không khai PROD vẫn được kiểm (màn API luôn có PROD). Project không dùng Keycloak: khong_dung, không grant
     GRANT.clear()
-    du_an.set_prod("classforme", False)
     r = kc_prod.project_status(CODE, fresh=True)
     check("AC-415 Project không cờ PROD, có request Keycloak: được kiểm (không khong_dung), có grant", r["trang_thai"] != "khong_dung" and bool(GRANT), (r, GRANT))
-    du_an.set_prod("classforme", True)
     GRANT.clear()
     for x in ("Me", "Create"):
         post("/api/req/xoa", {"id": BY[x]["id"]})
-    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {}}, list(du_an.ENV_ORDER))
+    goi_api.save_settings(CODE, {"goc": {"SIT": GOC, "PROD": GOC}, "kc": {}}, api.envs())
     r = kc_prod.project_status(CODE, fresh=True)
     check("Project không dùng Keycloak (không request kc, không server, không realm PROD): khong_dung, không grant", r["trang_thai"] == "khong_dung" and not GRANT, (r, GRANT))
 
