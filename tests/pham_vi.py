@@ -454,8 +454,15 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
       "/tac-vu/huy") for x in routes.MAC_POST))
+# AC-420 (FR-245, D-80): PROD có hay không theo nguồn, không còn cờ PROD của Project: gỡ POST /du-an/prod
+check("AC-420", "FR-245: ROUTES và SCOPE (mac_post, project_post) không còn POST /du-an/prod", ("POST", "/du-an/prod") not in routes.ROUTES and "/du-an/prod" not in routes.MAC_POST | routes.PROJECT_POST)
+_ma = du_an.selected()["ma"]
+_truoc, _envs = DS.read_bytes(), list(du_an.find(_ma)["envs"])
+for _bat in (True, False):
+    _r = http("/du-an/prod", {"ds": [_ma], "bat": _bat}, da=_ma)
+    check("AC-420", f"FR-245: POST /du-an/prod (header Project hợp lệ, bat={_bat}) ra 404, không ok, không ghi du-an.json", _r[0] == 404 and not _r[1].get("ok") and DS.read_bytes() == _truoc and du_an.find(_ma)["envs"] == _envs, [_r, du_an.find(_ma)["envs"]])
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}

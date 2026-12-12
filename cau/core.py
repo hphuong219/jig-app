@@ -75,7 +75,6 @@ ROUTES = {
     ("POST", "/du-an/tim/huy"): lambda h, d: h._json(project.find_stop(str(d["luot"]))),  # Cancel: giết mọi tiến trình con của lượt Find
     ("POST", "/tac-vu/huy"): lambda h, d: h._json(runner.cancel(d.get("id"))),  # D-102, AC-474: Cancel của tác vụ X-Jig-Task; id sai khuôn là 400
     ("GET", "/du-an/tim/tien-do"): lambda h, q: h._json(project.find_view((q.get("luot") or [""])[0])),
-    ("POST", "/du-an/prod"): lambda h, d: h._json(project.prod_set(list(d["ds"]), d.get("bat") is True)),
     ("POST", "/du-an/repo-dung"): lambda h, d: h._json(project.repos_used(str(d.get("ma") or ""), list(d.get("tat") or []))),
     ("POST", "/du-an/sm"): lambda h, d: h._json(project.sm_done(str(d["env"]), str(d.get("profile") or ""), str(d["tag"]))),
     ("POST", "/du-an/them"): lambda h, d: h._json(project.added(str(d["ten"]), str(d["ma"]), str(d["tag"]), list(d["repos"]), d.get("chon") is not False, d.get("vao_ws") is True)),
@@ -86,7 +85,7 @@ ROUTES = {
 SCOPE = {
     **{k: "mac_get" for k in ROUTES if k[0] == "GET"},
     **{("POST", p): "project_post" for p in ("/du-an/cap-nhat", "/du-an/tim", "/du-an/sm", "/du-an/them", "/du-an/quet-ma", "/du-an/repo-dung")},
-    **{("POST", p): "mac_post" for p in ("/ma/quen", "/ma/touch-id", "/workspace/luu", "/workspace/xoa", "/workspace/doi", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
+    **{("POST", p): "mac_post" for p in ("/ma/quen", "/ma/touch-id", "/workspace/luu", "/workspace/xoa", "/workspace/doi", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
                                          "/phien-prod/dang-nhap", "/phien-prod/dang-xuat", "/phien-prod/ve-thap",
                                          "/tac-vu/huy")},
 }

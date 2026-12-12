@@ -3834,3 +3834,16 @@ receipt_cmd = "python3 tools/bien_lai.py AC-417 man/setup/tests/setup_midnight.t
 falsifier = "Form New, Edit hay All projects còn [data-ws-prod] hoặc [data-proj-prod]; Save (không chạm, chọn profile PROD, chọn «—») gửi POST /du-an/prod; setup.js còn chuỗi du-an/prod; Project không khai PROD mà không có hàng [data-aws=PROD]; chọn «—» không gửi workspaces.<id>.PROD rỗng; đổi profile PROD mà không nạp lại màn; nút sửa Keycloak không mở api/keycloak"
 after = ["AC-411"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-420"
+type = "AC"
+fr = ["FR-245"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Gỡ route POST /du-an/prod khỏi cau/core.py (ROUTES và SCOPE mac_post); pham_vi.py kiểm route ra 404 và không ghi du-an.json"
+scope = ["cau/core.py", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-420 tests/pham_vi.py"
+falsifier = "POST /du-an/prod (Origin cầu, JSON, header Project hợp lệ) còn ra 200 hay thân ok; routes.ROUTES hay SCOPE còn khoá /du-an/prod; envs của Project đổi sau lời gọi"
+after = ["AC-417"]
+needs = []
