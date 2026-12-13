@@ -165,6 +165,7 @@ def fake_read(project, which="all", new=False):
     return {**k, "rc": 0}
 
 
+read_real = waiting_src.read  # AC-606: ca 403 dùng read thật (gắn quyền từ đệm của client) với waiting_src.run giả
 waiting_src.read = fake_read
 
 
@@ -419,45 +420,86 @@ _act.identity = _id_real
 check("AC-389", "Approve PROD bị 403: Activity có danh tính, nguồn jenkins, kết quả tu_choi; PREPROD trên cụm PROD cũng kèm danh tính; build UAT không có nguồn",
       s403.get("loi") and dong_prod.get("danh_tinh") == "ops-bot (jenkins-prod)" and dong_prod.get("nguon") == "jenkins" and dong_prod.get("ket_qua") == "tu_choi"
       and dong_pp.get("danh_tinh") == "ops-bot (jenkins-prod)" and "nguon" not in dong_uat and "danh_tinh" not in dong_uat, [s403, dong_prod, s403_pp, dong_pp, dong_uat])
-# AC-377 (FR-236): quyen.submit theo build cụm PROD. X true, Y false (không gửi, cả abort), Z null (gửi, Q-A). 403 thì học: lượt đọc sau Z false, POST lần hai không gửi
+# AC-377, AC-606 (FR-236, D-112): lúc POST, build cụm PROD đã tick đọc MỚI quyền submit (waiting_src.check_submit), không tin quyền của lần đọc trang.
+# X true, Y false (không gửi, cả abort), Z null (gửi, Q-A). 403 lúc gửi: client.learn_denied, lượt đọc sau Z false, POST lần hai không gửi
+from nguon.jenkins import client as _jk  # noqa: E402
 YW = "Only release-approvers can approve this step."
+NR = "Permission not checked: Jenkins PROD did not report who can approve."
 P3 = [B(81, "PROD", cum="prod", quyen={"submit": True}, ly_do={"submit": ""}), B(82, "PROD", cum="prod", quyen={"submit": False}, ly_do={"submit": YW}),
       B(83, "PROD", cum="prod", quyen={"submit": None}, ly_do={"submit": "Permission not checked."})]
+pr = lambda n: (f"https://jk/job/O/job/PROD/job/svc/{n}/", f"Ap{n}")
 DAP["khac"] = {**DAP["khac"], "build": DAP["khac"]["build"] + P3}
+CHK, chk_goi = {}, []
+chk_real = waiting_src.check_submit
+
+
+def fake_check(project, pairs, limit=20):
+    chk_goi.append((project, list(pairs)))
+    return {p: CHK.get(p, {"submit": None, "ly_do": NR, "luc": 0}) for p in pairs}
+
+
+waiting_src.check_submit = fake_check
+CHK.update({pr(81): {"submit": True, "ly_do": "", "luc": 5}, pr(82): {"submit": False, "ly_do": YW, "luc": 5}, pr(83): {"submit": None, "ly_do": NR, "luc": 0}})
 lam.clear()
 approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
 with du_an.scope("khac"):
     q_ok = approve.answer_waiting(u(81, 82, 83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
     q_rej = approve.answer_waiting(u(82, 83, env="PROD"), "abort", "PROD", "wrong tag", {"xac_nhan": "PROD"})
-approve.send_answer = send_real
-check("AC-377", "POST X, Y, Z: X và Z (null) gửi, Y (false) không gửi, lỗi nêu lý do của build + «Nothing was sent.», kieu quyen; abort cũng vậy",
+check("AC-606", "POST X, Y, Z: check_submit đọc mới đúng các cặp PROD đã tick; X và Z (null) gửi, Y (false) không gửi, lỗi nêu lý do + «Nothing was sent.», kieu quyen; abort cũng vậy",
       sorted(x[0] for x in lam if x[1] == "proceed") == [81, 83] and [x[0] for x in lam if x[1] == "abort"] == [83]
+      and chk_goi == [("khac", [pr(81), pr(82), pr(83)]), ("khac", [pr(82), pr(83)])]
       and q_ok["kq"][1] == {"url": P3[1]["url"], "id": "Ap82", "ten": "svc #82", "loi": f"{YW} Nothing was sent.", "kieu": "quyen"}
-      and q_rej["kq"][0].get("kieu") == "quyen" and q_rej["kq"][1].get("ok"), [q_ok, q_rej, lam])
-board.learned.clear()
+      and q_rej["kq"][0].get("kieu") == "quyen" and q_rej["kq"][1].get("ok"), [q_ok, q_rej, lam, chk_goi])
+# Lần đọc trang nói X true, Y false (đệm cũ); đọc mới lúc POST nói X false, Y null: X không gửi (câu của lần đọc mới), Y gửi
+NA = "You are not an approver of this step (submitter: release)."
+CHK.update({pr(81): {"submit": False, "ly_do": NA, "luc": 9}, pr(82): {"submit": None, "ly_do": NR, "luc": 0}})
+lam.clear()
+chk_goi.clear()
+with du_an.scope("khac"):
+    q_moi = approve.answer_waiting(u(81, 82, env="PROD") + u(3), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+    q_uat = approve.answer_waiting(u(3), "proceed", "UAT", "", {})
+check("AC-606", "đọc mới lúc POST thắng lần đọc trang: X (trang true, mới false) không gửi «<ly_do> Nothing was sent.»; Y (trang false, mới null) vẫn gửi; mục UAT không vào check_submit",
+      [x[0] for x in lam] == [82, 3] and q_moi["kq"][0] == {"url": P3[0]["url"], "id": "Ap81", "ten": "svc #81", "loi": f"{NA} Nothing was sent.", "kieu": "quyen"}
+      and q_moi["kq"][1].get("ok") and "not PROD" in q_moi["kq"][2]["loi"] and q_uat["kq"][0].get("ok")
+      and chk_goi == [("khac", [pr(81), pr(82)]), ("khac", [])], [q_moi, q_uat, lam, chk_goi])
+approve.send_answer = send_real
+waiting_src.check_submit = chk_real
+# 403 lúc gửi: đệm của client học (client.learn_denied), board bỏ đệm Jenkins; read thật (client.submit_overlays) cho Z false; POST lại với check_submit thật: không gửi
+read_fake, run_wsrc = waiting_src.read, waiting_src.run
+waiting_src.read = read_real
+waiting_src.run = lambda *a, limit=0, project="", new=False: (0, json.dumps(DAP.get(project) or {}))
 board.cache.clear()
+with du_an.scope("khac"):
+    board.view()
 runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI quyen 403")
 with du_an.scope("khac"):
     z403 = approve.send_answer(P3[2], "proceed", "")
+    bo_dem = "jenkins" not in (board.cache.get("khac") or {})
     v = board.view()
 runner.run = fake_run
 zv = next(b for b in v["build"] if b["so"] == 83)
 xv = next(b for b in v["build"] if b["so"] == 81)
-check("AC-377", "Z bị 403: cầu học (board.learned), lượt view() sau Z quyen.submit false kèm lý do 403 dù waiting_read vẫn trả null; X không đổi",
-      z403.get("kieu") == "quyen" and ("https://jk/job/O/job/PROD/job/svc/83/", "Ap83") in board.learned.get("khac", {}) and zv["quyen"]["submit"] is False
-      and "403" in zv["ly_do"]["submit"] and xv["quyen"]["submit"] is True and P3[2]["quyen"]["submit"] is None, [z403, zv, board.learned])
+check("AC-606", "Z bị 403: client.learn_denied, board bỏ đệm Jenkins; lượt view() sau Z quyen.submit false kèm câu 403 của client; X không bị đè false",
+      z403.get("kieu") == "quyen" and bo_dem and zv["quyen"]["submit"] is False and zv["ly_do"]["submit"] == _jk.DENIED and xv["quyen"]["submit"] is not False
+      and P3[2]["quyen"]["submit"] is None, [z403, bo_dem, zv, xv])
 lam.clear()
 approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
 with du_an.scope("khac"):
     q2 = approve.answer_waiting(u(83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
 approve.send_answer = send_real
-check("AC-377", "POST Z lần hai sau 403: không gửi, «… (403). Nothing was sent.»", lam == [] and q2["kq"][0].get("kieu") == "quyen" and "403" in q2["kq"][0]["loi"], [q2, lam])
-board.learned.setdefault("khac", {})[("https://jk/job/O/job/PROD/job/svc/83/", "Ap83")] = (board.time.time() - board.LEARN_TTL - 1, board.DENIED)
-check("AC-377", "phần học quá 10 phút thì thôi đè", board.overlay("khac", P3[2])["quyen"]["submit"] is None)
-from cau import owner as _owner  # noqa: E402
-board.learn_denied("khac", "https://jk/job/O/job/PROD/job/svc/83/", "Ap83")
-_owner.forget("khac")
-check("AC-377", "board.drop (Project đổi) xoá phần đã học", "khac" not in board.learned)
+check("AC-606", "POST Z lần hai sau 403 (check_submit thật, đọc mới không ra): mục đã học đè false, không gửi, «… (403). Nothing was sent.»",
+      lam == [] and q2["kq"][0].get("kieu") == "quyen" and q2["kq"][0]["loi"] == f"{_jk.DENIED} Nothing was sent.", [q2, lam])
+now_real = _jk._now
+_jk._now = lambda: now_real() + _jk.LEARN_TTL + 1
+het = _jk.submit_overlays("khac", [P3[2]])[0]
+_jk._now = now_real
+check("AC-606", "phần học quá 10 phút thì thôi đè (đệm của client)", het["quyen"]["submit"] is None, het)
+check("AC-606", "Waiting không còn đệm 403 riêng: board không có learned, learn_denied, overlay; approve gọi check_submit và client.learn_denied",
+      not any(hasattr(board, n) for n in ("learned", "learn_denied", "overlay", "LEARN_TTL"))
+      and not any(w in (G / f).read_text(encoding="utf-8") for f in ("man/cho/cau/board.py", "man/cho/cau/approve.py") for w in ("board.learned", "board.overlay", "board.learn_denied"))
+      and "waiting_src.check_submit(" in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8") and "jk.learn_denied(" in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8"))
+waiting_src.read, waiting_src.run = read_fake, run_wsrc
+hoc0 = dict(_jk._hoc)
 quen = []
 pa_real = approve.prod_access
 approve.prod_access = types.SimpleNamespace(forget=lambda nguon=None, ws=None: quen.append(nguon))
@@ -467,7 +509,7 @@ with du_an.scope("khac"):
     approve.send_answer(B(3), "proceed", "")
 runner.run = fake_run
 approve.prod_access = pa_real
-check("AC-377", "401 ở build cụm PROD: prod_access.forget(jenkins) để C-PROD-1 kiểm lại; build UAT không", quen == ["jenkins"] and not board.learned.get("khac"), quen)
+check("AC-377", "401 ở build cụm PROD: prod_access.forget(jenkins) để C-PROD-1 kiểm lại; build UAT không; 401 không học như 403", quen == ["jenkins"] and _jk._hoc == hoc0, quen)
 DAP["khac"] = {**DAP["khac"], "build": [x for x in DAP["khac"]["build"] if x not in P3]}
 board.cache.clear()
 goi.clear()

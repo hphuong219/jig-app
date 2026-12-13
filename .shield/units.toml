@@ -4127,3 +4127,15 @@ scope = ["man/jenkins/cau/__init__.py", "man/jenkins/cau/jenkins.py", "man/jenki
 receipt_cmd = "python3 tools/bien_lai.py AC-605 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/jenkins_1_1_dom.test.cjs"
 falsifier = "Ghi job A bị 403 mà lần sau A vẫn bật thì sai; lý do chỉ nằm trong title thì sai; nút của job có quyền null bị tắt thì sai"
 after = ["AC-602", "AC-603"]
+
+[[unit]]
+id = "AC-606"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting bỏ đệm 403 tạm (board.learned/learn_denied/overlay), dùng đệm quyền submit của Jenkins (client.learn_denied) và waiting_src.check_submit lúc POST Approve/Reject PROD"
+scope = ["man/cho/"]
+receipt_cmd = "python3 tools/bien_lai.py AC-606 man/cho/tests/cho_duyet.py"
+falsifier = "Còn board.learned hay board.overlay trong man/cho thì sai; POST lô PROD có build mà check_submit đọc mới trả false mà vẫn gửi build đó thì sai; 403 lúc gửi mà lần đọc sau build đó vẫn chọn được thì sai; check_submit trả null mà không gửi thì sai"
+after = ["AC-377", "AC-603", "AC-604"]

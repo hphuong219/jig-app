@@ -6,8 +6,8 @@ giao với env của Project, Q-M14), đọc cả cụm PROD (FR-172, FR-175), k
 Nguồn lỗi: dòng lỗi kèm lần đọc được gần nhất, số đếm là «?» (FR-174, như 1.22). Việc ở Project ngoài workspace lấy từ waiting.py (FR-131, 1.22).
 AC-376 (FR-236, gộp AC-361): cụm Jenkins PROD theo phép kiểm C-PROD-1 (cau.prod_access, nguồn jenkins) trong `prod`; chưa sẵn sàng thì `prod_loi`
 một dòng mỗi Project, không vào `loi`, không làm số thành «?». `prod_envs`: env của thanh thuộc cụm PROD (PROD, PREPROD khi uses = prod).
-AC-377 (FR-236): build cụm PROD mang quyen.submit (true/false/null, jenkins AC-374); Jenkins PROD trả 403 khi gửi thì Waiting học (learned) và đè
-submit = false lên các lượt đọc sau (waiting_read là tiến trình con, không nhớ gì), 10 phút hay tới khi Project đổi.
+AC-377, AC-606 (FR-236, D-112): build cụm PROD mang quyen.submit (true/false/null), ly_do.submit, quyen_luc do waiting_src.read gắn từ đệm quyền
+của cầu (nguon/jenkins/client.submit_overlays, kể cả mục đã học 403 qua client.learn_denied). Waiting không giữ đệm quyền hay đệm 403 riêng.
 AC-414 (FR-243, D-80): tab PROD khi và chỉ khi Jenkins PROD hoặc Argo PROD đã cấu hình cho workspace (prod_access.cau_hinh), không theo Project;
 chỉ Argo thì PROD rỗng kèm Not set (chua_dat), `prod_co` nói lý do.
 GET /cho-toi (waiting.py) giữ nguyên cho shell (số theo workspace trong menu) và bản 1.22."""
@@ -35,9 +35,6 @@ ORDER = ("PT", "UAT", "PREPROD", "PROD")  # thứ tự env có Approval trên th
 QUIET = ("san_sang", "khong_dung", "dang_kiem")  # C-PROD-1 không thành dòng lỗi (dang_kiem: thanh lô ghi «Checking access…»)
 cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả)
 board_lock = threading.Lock()
-learned: dict[str, dict[tuple[str, str], tuple[float, str]]] = {}  # AC-377: mã Project -> (url, id input) -> (lúc học, lý do 403)
-LEARN_TTL = 600
-DENIED = "Jenkins PROD refused this step for your account (403)."
 flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
 
 
@@ -45,26 +42,6 @@ flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đ�
 def drop(code: str) -> None:
     with board_lock:
         cache.pop(code, None)
-        learned.pop(code, None)
-
-
-def learn_denied(code: str, url: str, id_input: str, ly_do: str = DENIED) -> None:
-    """AC-377: Jenkins PROD trả 403 cho bước này: lượt đọc sau dòng đó tắt với lý do đã học (không đợi đọc quyền lại)."""
-    with board_lock:
-        learned.setdefault(code, {})[(str(url), str(id_input))] = (time.time(), ly_do)
-        (cache.get(code) or {}).pop("jenkins", None)
-
-
-def overlay(code: str, b: dict) -> dict:
-    """AC-377: đè quyen.submit = false (kèm lý do đã học) lên build cụm PROD đã bị 403 trong LEARN_TTL giây."""
-    if b.get("cum") != "prod":
-        return b
-    with board_lock:
-        hit = (learned.get(code) or {}).get((str(b.get("url")), str(b.get("id"))))
-    if not hit or time.time() - hit[0] > LEARN_TTL:
-        return b
-    ly = b.get("ly_do") if isinstance(b.get("ly_do"), dict) else {}
-    return {**b, "quyen": {**(b.get("quyen") or {}), "submit": False}, "ly_do": {**ly, "submit": hit[1]}}
 
 
 def forget(code: str, source: str) -> None:
@@ -143,7 +120,7 @@ def view(new: bool = False, quiet: bool = False) -> dict:
     have = {e for x in jk for e in x["envs"] if e != "PROD"} | ({"PROD"} if co else set())  # tab PROD chỉ theo nguồn, không theo Project
     unset = {e for x in jk for e in x["chua_dat"] if e != "PROD"} | ({"PROD"} if co and not jk_co else set())  # chỉ Argo: PROD rỗng + Not set
     errors = [x["loi"] for x in jk + gl if x["loi"]]
-    builds = sorted((overlay(b["du_an"], b) for x in jk for b in x["build"]), key=lambda b: b.get("cho_tu") or 0)
+    builds = sorted((b for x in jk for b in x["build"]), key=lambda b: b.get("cho_tu") or 0)
     mrs = sorted((m for x in gl for m in x["mr"]), key=lambda m: m.get("luc") or "")
     envs = [e for e in ORDER if e in have]
     prod_envs = [e for e in envs if to_chuc.cluster(e) == "prod"]

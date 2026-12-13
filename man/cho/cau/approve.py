@@ -127,7 +127,8 @@ def approved_many(item: list, confirm_code: str) -> dict:
 # Khác đường 1.22: không chặn theo gate (Q-M3, chốt 30/11 theo prototype), Reject theo lô có lý do ≥ 3 ký tự (M-W2), gõ tên env ở PREPROD, PROD
 # (confirm.typed: env chỉ biết sau khi tra build), mọi mục cùng env đang chọn, tối đa 20 mục của một Project (M-W4: Project của header).
 # AC-378 (D-77): không còn phiên PROD; PROD chỉ cần gõ env, mã (server), token và quyền của Jenkins PROD.
-# AC-377: build cụm PROD có quyen.submit false (lần đọc mới lúc POST, đè phần đã học từ 403) thì không gửi; null vẫn gửi (Q-A), Jenkins tự từ chối.
+# AC-377, AC-606 (D-112): build cụm PROD đã tick đọc MỚI quyền submit lúc POST (waiting_src.check_submit, mục đã học 403 đè false); false thì không
+# gửi build đó; null (đọc lỗi, quá giờ, Jenkins không trả) vẫn gửi (Q-A), Jenkins là chốt cuối. 403 lúc gửi: client.learn_denied, đọc lại trang.
 WAITING_MAX = 20
 NO_RIGHT = "Your Jenkins PROD account cannot approve this step."
 
@@ -160,7 +161,12 @@ def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> d
         k = runner.classify(read.get("rc") or 1, str(read["loi"]["jenkins"]))
         return {"loi": f"{k['loi']} Nothing was {'approved' if action == 'proceed' else 'rejected'}.", "kieu": k["kieu"]}
     code = du_an.code()
-    builds = {(b["url"], b["id"]): board.overlay(code, b) for b in read.get("build") or []}
+    builds = {(b["url"], b["id"]): b for b in read.get("build") or []}
+    fresh = waiting_src.check_submit(code, [p for p in pairs if (builds.get(p) or {}).get("cum") == "prod" and builds[p].get("duoc")
+                                            and confirm.norm(builds[p]["env"]) == env])
+    for p, r in fresh.items():
+        if p in builds:
+            builds[p] = {**builds[p], "quyen": {"submit": r.get("submit")}, "ly_do": {"submit": str(r.get("ly_do") or "")}, "quyen_luc": r.get("luc") or 0}
     res = []
     for url, id_input in pairs:
         b = builds.get((url, id_input))
@@ -190,8 +196,9 @@ def send_answer(b: dict, action: str, reason: str) -> dict:
     if "không có input" in out:
         return {"loi": "This build is no longer waiting for approval."}
     k = runner.classify(rc, out, write=True)
-    if prod_source(b) and k["kieu"] == "quyen":  # AC-377: 403 của Jenkins PROD: lượt đọc sau dòng này tắt, không đợi đọc quyền lại
-        board.learn_denied(du_an.code(), b["url"], b["id"])
+    if prod_source(b) and k["kieu"] == "quyen":  # AC-606: 403 của Jenkins PROD: đệm quyền của cầu học 10 phút, lượt đọc sau dòng này tắt
+        jk.learn_denied(b["url"], b["id"])
+        board.forget(du_an.code(), "jenkins")
     elif prod_source(b) and k["kieu"] == "het_han":  # 401: C-PROD-1 kiểm lại (ra het_phien), thanh lô tắt theo nguồn
         prod_access.forget("jenkins")
     done = "approved" if action == "proceed" else "rejected"

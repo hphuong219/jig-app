@@ -129,7 +129,6 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `connections.state`, `connections.checked_at`, `connections.lock` | cả Mac | trạng thái kết nối; không đổi khi lượt kiểm bị huỷ (AC-486) | quét mã, `tests/khung_huy.py` |
 | `connections.busy`, `connections.busy_lock` (AC-460) | cả Mac | lượt kiểm đang chạy theo dịch vụ; người gọi sau chờ và nhận bản sao kết quả | `tests/ket_noi.py` |
 | `board.flight` (AC-459, Waiting Midnight) | từng Project | khoá single-flight theo mã Project; chỉ giữ Lock, không giữ dữ liệu | `man/cho/tests/cho_duyet.py` |
-| `board.learned` (AC-377, Waiting Midnight) | từng Project | khoá mã Project → (url, id input) → (lúc học, lý do 403) của build PROD; hết hạn 10 phút, xoá khi đổi Project (`drop`) | `man/cho/tests/cho_duyet.py` |
 | `prod_session._lock`, `prod_session._session`, `prod_session._secret`, `prod_session._flags`, `prod_session._job`, `prod_session._child` | cả Mac | phiên PROD của máy | `tests/prod_session.py` |
 | `codes.APP_KEY` (FR-215: trước là `setup.APP_KEY`) | cả Mac | khoá của app | `tests/cai_dat.py` |
 | `jenkins_cfm.PAUSE` (tiến trình con) | cả Mac | bật ở lệnh đọc nền (`bang`, `toi`, `cho-duyet`, `cho-toi`, Waiting) lúc khởi động: cụm Jenkins vừa từ chối token (401, 403) thì không gọi lại trong 15 phút; trạng thái ở `jenkins-tam-ngung.json` theo địa chỉ cụm, không thuộc Project | `man/jenkins/tests/jenkins_prod_tu_choi.py` |
