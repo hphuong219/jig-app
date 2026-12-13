@@ -78,6 +78,10 @@
   "^chi_app \\| lớp phủ div\\.ag-pop nhãn \\| +\\| (Hard refresh|Git & cluster)$",
   "^chi_app \\| lớp phủ div\\.danger\\.modal \\| +\\| (Restart pods of|Reload secrets of|Sync) \\d+ apps? on [A-Z]+\\?$"
  ],
+ "M-A13": [
+  "^chi_app \\| anatomy \\| +\\| [^|]*>div\\.ag-oth\\.card(>.*)?$",
+  "^chi_app \\| nhãn \\| +\\| (Other apps|Searching Argo for other apps…|No other app on [A-Z]+ matches “[^|]*”\\.|Only the first 50 apps are shown\\. Type more to narrow\\.|Read only\\. Sync and Restart stay on apps of this project\\.|Why\\?|Open in Argo|Add this repo to Project…|Sign in to Argo|Sign in to Argo to see apps\\.|Your Argo account cannot read apps\\.|Argo cannot be reached\\.|Argo did not answer in time\\.|Jig cannot be reached\\.|Jig could not read Argo\\.)$"
+ ],
  "M-A5": [
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Reading [^|]* from Argo…$"
  ],
