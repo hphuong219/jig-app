@@ -4,7 +4,7 @@ Màn Secrets (FR-215): fetch, so env, Fill secrets, push, ma trận. Gọi AWS q
 
 - **Trang** (`trang/`): `sm.html`, `sm.js` (ES module, `import { JIG } from '/ui/jig.js'`), `sm.css` — màn Midnight dựng theo `prototype/screens/secret.{js,css}` (PRD Jig Midnight §4.6), phục vụ ở `/secret`.
   Fill secrets, Paste JSON, Compare with code (build, main), Set value and push dựng lại bằng component Midnight trong ngăn kéo của `sm.js` (D-23, D-46, D-47, D-48): nút `Fill in Secrets` ở chi tiết ô ma trận mở ngăn kéo đúng env, service, field; không còn ô Confirmation code (Q-M2).
-  Trang 1.22 (`secret.html`, `secret.js`, `secret.css`) đã gỡ (AC-392, FR-238); lối vào cũ của nó ra màn Midnight. Các đường cầu chỉ trang đó gọi (`/sm/sso`, `/sm/tep`, `/sm/do`, `/sm/lap`, `/sm/day-lap`, `/sm/fetch`) còn giữ vì test lõi còn dùng; gỡ ở một AC sau cùng jig-svc-loi.
+  Trang 1.22 (`secret.html`, `secret.js`, `secret.css`) đã gỡ (AC-392, FR-238); lối vào cũ của nó ra màn Midnight. Fetch cũ của trang đó (`/sm/lap`, `/sm/fetch`, `sm_plan`, `sm_fetch`, `sm_plans`, `matrix.note_fetched`) đã gỡ (AC-619, FR-238); Fetch là `/sm/fetch-mot` (`midnight.fetch`). Các đường còn lại chỉ trang đó gọi (`/sm/sso`, `/sm/tep`, `/sm/do`, `/sm/day-lap`) còn giữ vì test lõi còn dùng; gỡ ở một AC sau cùng jig-svc-loi.
 - **Cầu** (`cau/`): `__init__.py`, `matrix.py`, `sm.py`, `tep_tay.py`, `midnight.py` (FR-200 đến FR-204: profile, danh sách SM, reveal, Fetch gộp, dry-run Push theo profile của Setup). `cau/__init__.py` khai `ROUTES`, `SCOPE`, `NEW`, `PREFIX` = `/sm`, `/secret`.
 - **Nguồn**: `nguon/aws`, `nguon/jenkins`.
 - **Test**: `make test-man MAN=secret` chạy `tests/TESTS` (tệp cầu ở `tests/` gốc, cùng `man/secret/tests/sm_midnight.py`, `sm_trang.test.cjs`, `sm_dung.test.cjs`, `sm_dien.test.cjs`, `sm_do.test.cjs`) và `TESTS` của các nguồn trên.
@@ -29,7 +29,6 @@ Màn Secrets (FR-215): fetch, so env, Fill secrets, push, ma trận. Gọi AWS q
 | POST | `/sm/so-env` | – | project_post |
 | POST | `/sm/xoa` | – | project_post |
 | POST | `/sm/do` | – | project_post |
-| POST | `/sm/lap` | – | project_post |
 | POST | `/sm/day-lap` | – | project_post |
 | POST | `/sm/day` | – | project_post |
 | POST | `/sm/them-thieu` | – | project_post |
@@ -37,7 +36,6 @@ Màn Secrets (FR-215): fetch, so env, Fill secrets, push, ma trận. Gọi AWS q
 | POST | `/sm/luu` | – | project_post |
 | POST | `/sm/bo-qua` | – | project_post |
 | POST | `/sm/doi-chieu` | – | project_post |
-| POST | `/sm/fetch` | – | project_post |
 | GET | `/sm/profile` | – | project_get (FR-200) |
 | GET, POST | `/sm/dang-nhap` | – | project_get, project_post (FR-201) |
 | POST | `/sm/dang-nhap/huy` | – | project_post |
