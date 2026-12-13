@@ -4158,3 +4158,27 @@ scope = ["man/secret/cau/midnight.py", "man/secret/cau/goi_y.py", "man/secret/ca
 receipt_cmd = "python3 tools/bien_lai.py AC-386 tests/sm_prod.py"
 falsifier = "Phiên AWS và quyền đủ, gõ đúng: Fetch PROD bị từ chối vì phiên thì sai. Push PROD không gõ «PROD» mà đi qua thì sai"
 after = ["AC-384", "AC-385", "AC-394", "AC-371"]
+
+[[unit]]
+id = "AC-363"
+type = "AC"
+fr = ["FR-232"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bỏ route /phien-prod (GET, dang-nhap, dang-xuat, ve-thap) và CAU_PHIEN_PROD_TEP ở build-app.sh"
+scope = ["cau/core.py", "build-app.sh", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-363 tests/pham_vi.py && ! grep -rq -e '/phien-prod' -e CAU_PHIEN_PROD_TEP cau/core.py ui/ shell.html build-app.sh man/*/trang/"
+falsifier = "GET /phien-prod còn trả 200; rg 'phien-prod' cau/ ui/ man/*/trang shell.html còn kết quả thì sai"
+after = ["AC-365", "AC-368", "AC-382", "AC-386", "AC-390"]
+
+[[unit]]
+id = "AC-390"
+type = "AC"
+fr = ["FR-241"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Viết lại hoặc xoá mọi test của phiên PROD theo D-78 (phần lõi: pham_vi, e2e_prod_cau, e2e_prod_kho, e2e_yc_wk, wk_yc_gia)"
+scope = ["tests/e2e_prod_cau.sh", "tests/e2e_prod_kho.py", "tests/e2e_bo_phien_kho.sh", "tests/e2e_yc_wk.sh", "tests/wk_yc_gia.js", "tests/pham_vi.py", "tests/xac_nhan.py", "tests/LOI"]
+receipt_cmd = "python3 tests/e2e_prod_kho.py && python3 tests/ranh_gioi.py && ! grep -rqE 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|Sign in to PROD' tests/e2e_prod_cau.sh tests/e2e_prod_kho.py tests/e2e_bo_phien_kho.sh tests/pham_vi.py tests/xac_nhan.py && test ! -e tests/e2e_yc_wk.sh && test ! -e tests/wk_yc_gia.js"
+falsifier = "rg 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|gate_cluster|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh còn kết quả thì sai. make check trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong TESTS hay tests/LOI nào thì sai"
+after = ["AC-364", "AC-382", "AC-386", "AC-368"]

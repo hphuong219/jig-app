@@ -71,7 +71,7 @@ if (( FORK )); then
   $PB -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" -c "Delete :SUFeedURL" -c "Add :LSEnvironment dict" "$P"  # tệp .jigupdate vẫn mở bằng Jig thật; fork không đọc appcast của Jig thật
   for kv in CAU_PORT=8311 CAU_SSH_CONG=8313 JIG_KEYCHAIN_SERVICE=vn.jig.fork "DEVOPS_TOOL_HOME=$HOME/Library/Application Support/jig-fork/devops" \
     CAU_MA_TEP=$F/ma.json CAU_TO_CHUC_TEP=$F/to-chuc.json CAU_AWS_ENV_TEP=$F/aws-env.json CAU_CONG_CU_TEP=$F/cong-cu.json CAU_KHOA_APP_TEP=$F/cau-app.khoa \
-    CAU_PHIEN_PROD_TEP=$F/phien-prod.json CAU_SETUP_TEP=$F/setup.json CAU_API_TEP=$F/api.json CAU_XUAT_TEP=$F/xuat.json CAU_DEVOPS_RA=$F/devops.json CAU_SSH_DK=$F/ssh \
+    CAU_SETUP_TEP=$F/setup.json CAU_API_TEP=$F/api.json CAU_XUAT_TEP=$F/xuat.json CAU_DEVOPS_RA=$F/devops.json CAU_SSH_DK=$F/ssh \
     CAU_ARGO_TOKEN=$F/argo-nonprod.token CAU_HOI_THU_MUC=$F/ask-claude CAU_NGUON=$HOME/.cache/jig-fork/nguon CAU_NHAT_KY=$HOME/Library/Logs/jig-fork.log \
     CAU_THAO_TAC=$HOME/Library/Logs/jig-fork-thao-tac.jsonl CAU_LOI_TEP=$HOME/Library/Logs/jig-fork.err TMUX_TMPDIR=$F/tmux; do
     $PB -c "Add :LSEnvironment:${kv%%=*} string ${kv#*=}" "$P"

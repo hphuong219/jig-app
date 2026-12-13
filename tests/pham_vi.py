@@ -463,7 +463,7 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
       "/tac-vu/huy") for x in routes.MAC_POST))
 # AC-420 (FR-245, D-80): PROD có hay không theo nguồn, không còn cờ PROD của Project: gỡ POST /du-an/prod
 check("AC-420", "FR-245: ROUTES và SCOPE (mac_post, project_post) không còn POST /du-an/prod", ("POST", "/du-an/prod") not in routes.ROUTES and "/du-an/prod" not in routes.MAC_POST | routes.PROJECT_POST)
@@ -475,11 +475,16 @@ for _bat in (True, False):
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
-MAC_GET = {"/", "/ui/mau", "/ui/", "/phien-ban", "/secret", "/cai-dat", "/phien-prod", "/cai-dat/trang-thai", "/ma/nho", "/ssh", "/ssh/tach", "/ssh/cm.js", "/ssh/pty", "/ssh/pty/cookie", "/ssh/trang-thai", "/ssh/su-kien", "/ssh/khong-gian",
+MAC_GET = {"/", "/ui/mau", "/ui/", "/phien-ban", "/secret", "/cai-dat", "/cai-dat/trang-thai", "/ma/nho", "/ssh", "/ssh/tach", "/ssh/cm.js", "/ssh/pty", "/ssh/pty/cookie", "/ssh/trang-thai", "/ssh/su-kien", "/ssh/khong-gian",
            "/ssh/lenh-luu", "/ssh/cong", "/ssh/cong/nghe", "/ssh/tai", "/workspace", "/cho-toi", "/nhat-ky", "/nhat-ky/xuat", "/ket-noi", "/sm/sso", "/argo/trang-thai", "/api", "/api/mau",
            "/cho", "/jenkins", "/git", "/argo", "/ssh/vendor/xterm.js", "/ssh/vendor/addon-fit.js", "/ssh/vendor/addon-unicode11.js", "/ssh/terminal_ime.js",
            "/setup/m", "/setup/cho", "/setup/prod", "/setup/nghi", "/du-an/tim/tien-do", "/ssh/cu", "/ssh/sh-lib.js", "/ssh/sh-term.js", "/ssh/them-host"}  # Jig Midnight: dữ liệu trang Setup (cả Mac), trang SSH 1.22 và module của màn SSH mới, danh sách Host  # bốn trang Công cụ và tệp tĩnh pty: 1.22 tra bảng, nay là đường
 check("AC-202", f"bảng đường: {len(GET)} đường GET đều được xếp loại", GET == routes.PROJECT_GET | MAC_GET and not routes.PROJECT_GET & MAC_GET, sorted(GET ^ (routes.PROJECT_GET | MAC_GET)))
+from cau import core as _khung  # noqa: E402
+check("AC-363", "FR-232: khung không còn đường nào ngoài bảng xếp loại (GET, POST của cả Mac); cau/core.py không còn đường PROD nào",
+      GET == routes.PROJECT_GET | MAC_GET and all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi",
+      "/du-an/xoa", "/du-an/tim/huy", "/tac-vu/huy") for x in routes.MAC_POST) and not [p for _m, p in _khung.ROUTES if "prod" in p.lower()],
+      [sorted(GET ^ (routes.PROJECT_GET | MAC_GET)), [p for _m, p in _khung.ROUTES if "prod" in p.lower()]])
 check("AC-202", "đường POST lạ coi là gắn Project", routes.bound("POST", "/duong-moi") and not routes.bound("POST", "/ssh/mo") and routes.bound("GET", "/viec/abc"))
 
 MO_SCOPE = lambda m, p, *ma: routes.open_scope(m, p, dau(*ma))
@@ -633,7 +638,7 @@ check("AC-203", "kế hoạch không ghi Project (chèn vòng qua kho): từ ch�
 jenkins.plans.pop("khong-chu")
 jenkins.plans["prod"] = {"env": "PROD", "muc": [], "specs": [], "het": time.time() + 60, "du_an": "tool"}
 c, d = http("/chay", {"ma": "prod", "xac_nhan": "PROD"}, "pay")
-check("AC-203", "kế hoạch PROD của Project khác: 409 trước cả chốt phiên PROD, không lộ gì", c == 409 and "PROD" not in d["loi"], d)
+check("AC-203", "kế hoạch PROD của Project khác: 409 trước mọi chốt khác (gõ env, mã), không lộ gì", c == 409 and "PROD" not in d["loi"], d)
 jenkins.plans.pop("prod")
 for kieu in KHO_KH:
     lap(kieu, "pay"), lap(kieu, "tool")
