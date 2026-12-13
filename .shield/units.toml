@@ -4002,3 +4002,15 @@ scope = ["man/secret/tests/sm_midnight.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-601 man/secret/tests/sm_midnight.py"
 falsifier = "Tệp có prod:true mà envs ClassForMe có PROD thì sai; khẳng định chính của AC-416 F3 về Secrets không còn thì sai"
 after = ["AC-422", "AC-416"]
+
+[[unit]]
+id = "AC-375"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Bỏ gate phiên ở man/jenkins/cau/jenkins.py; nút bật thì bấm, gõ PROD và mã là chạy (kèm phần Jenkins của AC-389)"
+scope = ["man/jenkins/cau/jenkins.py", "man/jenkins/cau/__init__.py", "man/jenkins/trang/jenkins.js", "man/jenkins/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-375 man/jenkins/tests/jenkins_hang.py man/jenkins/tests/jenkins_ghi_prod.py man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Token và quyền giả đều đủ: /ke-hoach, /chay, /jenkins/replay hay Rebuild ở PROD bị từ chối vì lý do khác gõ env hay mã thì sai; rg 'prod_session|Sign in to PROD' man/jenkins nguon/jenkins jenkins_cfm.py còn kết quả thì sai"
+after = ["AC-362", "AC-371"]

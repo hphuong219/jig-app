@@ -71,5 +71,5 @@ SCOPE = {
 }
 NEW = {"/jenkins/" + p.lstrip("/"): p for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*", "/ke-hoach", "/chay")}
 PLANS = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # AD-W5: kế hoạch của Project khác thì 409 trước mọi chốt
-PLAN_ENV = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # chốt PROD, gõ env (PREPROD, PROD) theo env của kế hoạch
+PLAN_ENV = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # gõ env (PREPROD, PROD) và mã theo env của kế hoạch (D-77: không chốt phiên PROD)
 STARTUP = (jenkins.load_jobs,)

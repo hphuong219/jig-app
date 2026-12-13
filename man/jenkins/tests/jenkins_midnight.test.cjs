@@ -767,3 +767,37 @@ test('AC-412 có URL, cửa sổ đã chọn PROD: giữ PROD (một lần đọ
   for (const b of bs) assert.ok(b.disabled && b.hasAttribute('data-pg-tat') && b.getAttribute('aria-describedby') === 'pg-jenkins', `${txt(b)} phải tắt`);
   assert.match(txt($('#pg-jenkins')), /rejected or has expired \(401\)/);
 });
+
+// ── AC-375 (FR-235, D-77): không còn phiên PROD ở màn Jenkins. Nút bật (C-PROD-1 san_sang) thì bấm, gõ PROD và mã là gửi; nhãn Activity cũ ──
+test('AC-375 PROD sẵn sàng: Rebuild bấm được, gõ PROD và mã là POST /jenkins/rebuild; không có «Sign in to PROD» ở đâu trên màn', async () => {
+  await openProd(C1('san_sang', null, ''));
+  answers['/jenkins/rebuild/tham-so'] = () => ({ params: ['IMAGE_TAG=', 'RC_TAG=v1-pay', 'GIT_TAG='], khac: [], giong: true, env: 'PROD', repo: 'pay' });
+  answers['/jenkins/rebuild'] = () => ({ viec: 'V7', env: 'PROD', repo: 'pay' });
+  answers['/viec/V7'] = () => ({ trang_thai: 'cho_duyet', log: '', build: ['https://jk/job/PROD/job/pay/4/'], env: 'PROD', repo: ['pay'] });
+  const rb = $('.jk-row[data-k="|pay"] [data-a=rebuild]') || $$('.jk-act [data-a=rebuild]').find((b) => /pay/.test(b.closest('.jk-row')?.getAttribute('data-k') || ''));
+  assert.ok(rb && !rb.disabled && !rb.hasAttribute('data-pg-tat'), 'Rebuild ở PROD bật khi Jenkins PROD sẵn sàng');
+  await click(rb); await ngat(12);
+  const g = modal();
+  assert.ok(g, 'mở hộp guard, không hộp đăng nhập PROD');
+  const b = $$('.modal-foot .btn', g)[1], e = $('[data-e]', g), c = $('[data-c]', g);
+  assert.ok(e && c, 'PROD: gõ tên env và mã');
+  typeIn(g, c, 'abc');
+  assert.equal(b.disabled, true, 'chưa gõ PROD thì khoá');
+  typeIn(g, e, 'PROD');
+  assert.equal(b.disabled, false);
+  await click(b); await ngat(12);
+  assert.deepEqual(posts('/jenkins/rebuild')[0]?.body, { url: 'https://jk/job/PROD/job/pay/3/', xac_nhan: 'PROD', ma_xn: 'abc' });
+  assert.ok(!calls.some((c) => /phien-prod/.test(c.u)), 'không gọi đường phiên PROD');
+  assert.ok(!/Sign in to PROD/.test(txt(doc.body)), 'không còn chữ Sign in to PROD');
+});
+
+test('AC-375 (AC-389 phần Jenkins) Activity: dòng cũ prod-sign-in, prod-sign-out ghi «PROD sign-in (old)», «PROD sign-out (old)»; bộ lọc Action cùng nhãn', async () => {
+  await open('SIT', { 'jig-m-jk-mode': '"history"' });
+  answers['/nhat-ky'] = () => ({ dong: [{ luc: '2026-12-01 09:00:00', du_an: 'pay', thao_tac: 'prod-sign-in', ket_qua: 'ok', env: 'PROD', repo: '', doi_tuong: '', ref: '', gate: '' },
+    { luc: '2026-12-01 10:00:00', du_an: 'pay', thao_tac: 'prod-sign-out', ket_qua: 'ok', env: 'PROD', repo: '', doi_tuong: '', ref: '', gate: '' }], tong: 2, du_an: [{ ma: 'pay', ten: 'Pay Core' }], env: ['PROD'], repo: [] });
+  await $('[data-nk-moi]').onclick(); await ngat(12);
+  const rows = $$('.jk-hist-g').filter((r) => !r.classList.contains('head'));
+  assert.deepEqual(rows.slice(0, 2).map((r) => txt(r.children[2])), ['PROD sign-in (old)', 'PROD sign-out (old)']);
+  const opts = $$('[data-h="thao_tac"] option').map(txt);
+  assert.ok(opts.includes('PROD sign-in (old)') && !opts.some((t) => /Sign in to PROD|Sign out of PROD/.test(t)), opts);
+});
