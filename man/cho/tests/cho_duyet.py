@@ -384,6 +384,57 @@ _act.identity = _id_real
 check("AC-389", "Approve PROD bị 403: Activity có danh tính, nguồn jenkins, kết quả tu_choi; PREPROD trên cụm PROD cũng kèm danh tính; build UAT không có nguồn",
       s403.get("loi") and dong_prod.get("danh_tinh") == "ops-bot (jenkins-prod)" and dong_prod.get("nguon") == "jenkins" and dong_prod.get("ket_qua") == "tu_choi"
       and dong_pp.get("danh_tinh") == "ops-bot (jenkins-prod)" and "nguon" not in dong_uat and "danh_tinh" not in dong_uat, [s403, dong_prod, s403_pp, dong_pp, dong_uat])
+# AC-377 (FR-236): quyen.submit theo build cụm PROD. X true, Y false (không gửi, cả abort), Z null (gửi, Q-A). 403 thì học: lượt đọc sau Z false, POST lần hai không gửi
+YW = "Only release-approvers can approve this step."
+P3 = [B(81, "PROD", cum="prod", quyen={"submit": True}, ly_do={"submit": ""}), B(82, "PROD", cum="prod", quyen={"submit": False}, ly_do={"submit": YW}),
+      B(83, "PROD", cum="prod", quyen={"submit": None}, ly_do={"submit": "Permission not checked."})]
+DAP["khac"] = {**DAP["khac"], "build": DAP["khac"]["build"] + P3}
+lam.clear()
+approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
+with du_an.scope("khac"):
+    q_ok = approve.answer_waiting(u(81, 82, 83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+    q_rej = approve.answer_waiting(u(82, 83, env="PROD"), "abort", "PROD", "wrong tag", {"xac_nhan": "PROD"})
+approve.send_answer = send_real
+check("AC-377", "POST X, Y, Z: X và Z (null) gửi, Y (false) không gửi, lỗi nêu lý do của build + «Nothing was sent.», kieu quyen; abort cũng vậy",
+      sorted(x[0] for x in lam if x[1] == "proceed") == [81, 83] and [x[0] for x in lam if x[1] == "abort"] == [83]
+      and q_ok["kq"][1] == {"url": P3[1]["url"], "id": "Ap82", "ten": "svc #82", "loi": f"{YW} Nothing was sent.", "kieu": "quyen"}
+      and q_rej["kq"][0].get("kieu") == "quyen" and q_rej["kq"][1].get("ok"), [q_ok, q_rej, lam])
+board.learned.clear()
+board.cache.clear()
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI quyen 403")
+with du_an.scope("khac"):
+    z403 = approve.send_answer(P3[2], "proceed", "")
+    v = board.view()
+runner.run = fake_run
+zv = next(b for b in v["build"] if b["so"] == 83)
+xv = next(b for b in v["build"] if b["so"] == 81)
+check("AC-377", "Z bị 403: cầu học (board.learned), lượt view() sau Z quyen.submit false kèm lý do 403 dù waiting_read vẫn trả null; X không đổi",
+      z403.get("kieu") == "quyen" and ("https://jk/job/O/job/PROD/job/svc/83/", "Ap83") in board.learned.get("khac", {}) and zv["quyen"]["submit"] is False
+      and "403" in zv["ly_do"]["submit"] and xv["quyen"]["submit"] is True and P3[2]["quyen"]["submit"] is None, [z403, zv, board.learned])
+lam.clear()
+approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
+with du_an.scope("khac"):
+    q2 = approve.answer_waiting(u(83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+approve.send_answer = send_real
+check("AC-377", "POST Z lần hai sau 403: không gửi, «… (403). Nothing was sent.»", lam == [] and q2["kq"][0].get("kieu") == "quyen" and "403" in q2["kq"][0]["loi"], [q2, lam])
+board.learned.setdefault("khac", {})[("https://jk/job/O/job/PROD/job/svc/83/", "Ap83")] = (board.time.time() - board.LEARN_TTL - 1, board.DENIED)
+check("AC-377", "phần học quá 10 phút thì thôi đè", board.overlay("khac", P3[2])["quyen"]["submit"] is None)
+from cau import owner as _owner  # noqa: E402
+board.learn_denied("khac", "https://jk/job/O/job/PROD/job/svc/83/", "Ap83")
+_owner.forget("khac")
+check("AC-377", "board.drop (Project đổi) xoá phần đã học", "khac" not in board.learned)
+quen = []
+pa_real = approve.prod_access
+approve.prod_access = types.SimpleNamespace(forget=lambda nguon=None, ws=None: quen.append(nguon))
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI het_han 401")
+with du_an.scope("khac"):
+    approve.send_answer(P3[0], "proceed", "")
+    approve.send_answer(B(3), "proceed", "")
+runner.run = fake_run
+approve.prod_access = pa_real
+check("AC-377", "401 ở build cụm PROD: prod_access.forget(jenkins) để C-PROD-1 kiểm lại; build UAT không", quen == ["jenkins"] and not board.learned.get("khac"), quen)
+DAP["khac"] = {**DAP["khac"], "build": [x for x in DAP["khac"]["build"] if x not in P3]}
+board.cache.clear()
 goi.clear()
 with du_an.scope("khac"):
     s = approve.send_answer(B(3), "abort", "wrong tag")

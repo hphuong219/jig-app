@@ -76,8 +76,10 @@ let SNAP = {}; // ảnh chụp lần đọc gần nhất: env → khoá build đ
 
 const envsOf = () => (DATA && DATA.envs) || [];
 // AC-376 (FR-236): dòng cụm PROD (PROD, PREPROD uses = prod) theo phép kiểm Jenkins PROD (C-PROD-1 ở DATA.prod). Chưa sẵn sàng thì không chọn được.
-const gateOf = () => JIG.prodGate((DATA && DATA.prod) || null, undefined, 'submit');
-const pick = (j) => !!j.duoc && (!j.prodSide || gateOf().on);
+// AC-377: theo từng build thì thêm quyen.submit (jenkins AC-374): false tắt kèm ly_do.submit, null (hay chưa có khoá) bật kèm «Permission not checked».
+const qOf = (j) => ({ quyen: { submit: j.quyen && j.quyen.submit !== undefined ? j.quyen.submit : null }, ly_do: j.ly_do && typeof j.ly_do === 'object' ? j.ly_do : {} });
+const gateOf = (j) => JIG.prodGate((DATA && DATA.prod) || null, j && j.prodSide ? qOf(j) : undefined, 'submit');
+const pick = (j) => !!j.duoc && (!j.prodSide || gateOf(j).on);
 const whyCls = (g) => 'pg-why ch-why' + (g && g.tt === 'dang_kiem' ? ' pg-chua' : '');
 const prodEnv = (e) => ((DATA && DATA.prod_envs) || []).includes(e);
 const take = (ws) => {
@@ -384,11 +386,11 @@ function render(host, { ws }) {
   }
   const projName = (x) => (DATA && DATA.du_an && DATA.du_an.length > 1 && x.ten ? `<span class="faint">${esc(x.ten)}</span>` : ''); // workspace nhiều Project (L2)
   // AC-376: dòng PROD tắt vì Jenkins PROD chưa sẵn sàng: ô chọn disabled, lý do ngắn bằng chữ trong .ch-pnote (aria-describedby)
-  const rowWhy = (j) => { if (!j.duoc || !j.prodSide) return ''; const g = gateOf(); return g.on ? '' : g.why; };
-  const jkRow = (j, i) => { const why = rowWhy(j); return `<label class="row ch-jrow ${st.jk.has(j.key) ? 'sel' : ''} ${C.fresh.has(j.key) ? 'ch-new' : ''}" style="--i:${i}" data-id="${j.n}">
-      ${j.duoc ? `<input type="checkbox" class="check" data-c ${why ? `disabled aria-describedby="ch-why-${j.n}"` : st.jk.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.so)}">` : '<span></span>'}
+  // AC-377: build không có quyền duyệt cũng tắt như vậy, lý do của build; quyền chưa rõ (null) thì bật, chữ «Permission not checked» cạnh hàng
+  const jkRow = (j, i) => { const g = j.duoc && j.prodSide ? gateOf(j) : null, why = g && !g.on ? g.why : '', note = g && g.on && g.tt === 'chua_ro' ? g.why : ''; return `<label class="row ch-jrow ${st.jk.has(j.key) ? 'sel' : ''} ${C.fresh.has(j.key) ? 'ch-new' : ''}" style="--i:${i}" data-id="${j.n}">
+      ${j.duoc ? `<input type="checkbox" class="check" data-c ${why ? `disabled aria-describedby="ch-why-${j.n}"` : (note ? `aria-describedby="ch-why-${j.n}" ` : '') + (st.jk.has(j.key) ? 'checked' : '')} aria-label="Select ${esc(j.svc)} #${esc(j.so)}">` : '<span></span>'}
       <div class="ch-main"><div class="ch-title">${esc(j.svc)}${C.fresh.has(j.key) ? '<span class="badge warn ch-newb">new</span>' : ''}</div><div class="ch-meta"><span class="tag">${esc(j.tag)}</span><span class="ch-id mono">#${esc(j.so)}</span>${projName(j)}</div></div>
-      <div class="ch-pipe">${stepper(j)}<span class="ch-pnote">${why ? `Paused at <b>Approval</b> · <small class="${whyCls(gateOf())}" id="ch-why-${j.n}">${esc(why)}</small>` : j.duoc ? 'Paused at <b>Approval</b> · next: Helm Deploy' : `Paused at <b>Approval</b> · <a href="${esc(j.url)}" target="_blank" rel="noopener">Answer in Jenkins</a>`}</span></div>
+      <div class="ch-pipe">${stepper(j)}<span class="ch-pnote">${why || note ? `Paused at <b>Approval</b> · <small class="${whyCls(g)}" id="ch-why-${j.n}">${esc(why || note)}</small>` : j.duoc ? 'Paused at <b>Approval</b> · next: Helm Deploy' : `Paused at <b>Approval</b> · <a href="${esc(j.url)}" target="_blank" rel="noopener">Answer in Jenkins</a>`}</span></div>
       <span class="ch-who">${avatar(j.by.name)}<span class="muted">${esc(j.by.name)}</span></span>
       <span class="ch-age ${(Date.now() - j.since) / 6e4 >= WARN_BUILD_MIN ? 'warn' : ''}">${icon('clock')}${JIG.ago((Date.now() - j.since) / 6e4)}</span>
       <span class="ch-act"><button class="btn ghost icon sm" data-act="log" data-tip="Log" aria-label="Log">${icon('log')}</button><button class="btn ghost icon sm" data-act="open" data-tip="Open in Jenkins" aria-label="Open in Jenkins">${icon('external')}</button></span></label>`; };
@@ -436,6 +438,7 @@ function render(host, { ws }) {
     drawList(false); C.counts();
     if (done.length) JIG.toast(approve ? `Approved ${done.length} on ${esc(env)} — deploying with Helm. <a href="#jenkins">View in Jenkins</a>` : `Rejected ${done.length} on ${esc(env)}`, approve ? 'ok' : 'warn');
     if (bad.length) JIG.toast(bad.map((x) => `${esc(x.ten)}: ${esc(x.loi)}`).join('<br>'), 'err');
+    if (bad.some((x) => x.kieu === 'quyen') && C.poll) C.poll.now(); // AC-377: cầu đã học 403: đọc lại một lần, hàng đó tắt ngay
   }
 
   // ── Tab GitLab: MR cần tôi approve (+ MR vừa approve trong phiên, để Merge ngay) ──

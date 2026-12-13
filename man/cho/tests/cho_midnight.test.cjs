@@ -519,3 +519,40 @@ test('AC-376 Jenkins PROD sẵn sàng: dòng PROD chọn được, tích sẵn, 
   assert.ok(cs.length === 2 && cs.every((c) => !c.hasAttribute('disabled') && c.hasAttribute('checked')), 'chọn được, tích sẵn');
   assert.ok(!s2.$('[data-apv]').hasAttribute('disabled')); assert.equal(s2.$('#ch-bar-why'), null);
 });
+
+// AC-377 (FR-236): quyen.submit theo build. X true chọn được; Y false tắt kèm lý do của build cạnh hàng; Z null chọn được, tích sẵn (Q-P1), chữ «Permission not checked»
+test('AC-377 quyền theo build: X chọn được, Y không (lý do cạnh hàng, aria-describedby), Z «Permission not checked» vẫn tích sẵn; chọn tất cả và Reject không gồm Y; 403 thì đọc lại', async (t) => {
+  const Y_WHY = 'Only release-approvers can approve this step.';
+  let tra = PDOC('san_sang', { build: [B('cfm-x', 301, 'PROD', { cum: 'prod', quyen: { submit: true }, ly_do: { submit: '' } }),
+    B('cfm-y', 302, 'PROD', { cum: 'prod', quyen: { submit: false }, ly_do: { submit: Y_WHY } }), B('cfm-z', 303, 'PROD', { cum: 'prod', quyen: { submit: null }, ly_do: { submit: 'Permission not checked: Jenkins PROD did not report who can approve.' } })] });
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': () => tra, '/cho/xu-ly': { xu_ly: {} },
+    '/cho/duyet/nhieu': (u, o) => ({ kq: JSON.parse(o.body).muc.map((x) => (x.url.includes('cfm-z') ? { ...x, ten: 'cfm-z #303', loi: 'Jenkins PROD refused this step for your account (403). Nothing was rejected.', kieu: 'quyen' } : { ...x, ten: 'x', ok: true })) }) } });
+  const row = (n) => s.$$('.ch-jrow').find((r) => r.querySelector('.ch-title').textContent.startsWith(n));
+  const [x, y, z] = ['cfm-x', 'cfm-y', 'cfm-z'].map((n) => row(n).querySelector('[data-c]'));
+  assert.ok(!x.hasAttribute('disabled') && x.hasAttribute('checked'), 'X chọn được, tích sẵn');
+  assert.ok(y.hasAttribute('disabled') && !y.hasAttribute('checked'), 'Y không chọn được, không tích sẵn');
+  assert.equal(s.$('#' + y.getAttribute('aria-describedby')).textContent, Y_WHY, 'lý do của Y bằng chữ cạnh hàng');
+  assert.ok(row('cfm-y').querySelector('.ch-pnote').textContent.includes(Y_WHY));
+  assert.ok(!z.hasAttribute('disabled') && z.hasAttribute('checked'), 'Z (null) chọn được và tích sẵn (Q-P1)');
+  assert.equal(s.$('#' + z.getAttribute('aria-describedby')).textContent, 'Permission not checked');
+  assert.ok(!row('cfm-x').querySelector('.ch-pnote').textContent.includes('Permission'), 'X không có chữ quyền');
+  assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected on PROD', 'Y không tính vào số chọn được');
+  assert.ok(!s.$('[data-apv]').hasAttribute('disabled'), 'Approve bật: Y chỉ tắt hàng của nó');
+  s.$('.ch-bar [data-all]').checked = false; s.$('.ch-bar [data-all]').onchange();
+  assert.equal(s.txt('.ch-bar>span'), '0 of 2 selected on PROD');
+  s.$('.ch-bar [data-all]').checked = true; s.$('.ch-bar [data-all]').onchange();
+  assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected on PROD', 'chọn tất cả chỉ chọn X, Z');
+  bam(s.$('[data-rej]')); await ngat();
+  const m = s.$('.modal'); const ok = m.querySelectorAll('.modal-foot .btn').at(-1);
+  go(m.querySelector('[data-e]'), 'PROD'); go(m.querySelector('[data-c]'), 'ma'); go(m.querySelector('[data-r]'), 'wrong tag');
+  const n0 = posts('/cho/doc').length;
+  tra = PDOC('san_sang', { build: [B('cfm-y', 302, 'PROD', { cum: 'prod', quyen: { submit: false }, ly_do: { submit: Y_WHY } }),
+    B('cfm-z', 303, 'PROD', { cum: 'prod', quyen: { submit: false }, ly_do: { submit: 'Jenkins PROD refused this step for your account (403).' } })] });
+  bam(ok); await ngat(); t.mock.timers.tick(420); await ngat(); await ngat();
+  const b = posts('/cho/duyet/nhieu')[0].body;
+  assert.deepEqual(b.muc.map((q) => q.id).sort(), ['in301', 'in303'], 'Reject không gồm Y');
+  assert.ok(posts('/cho/doc').length > n0, '403 (kieu quyen): đọc lại ngay một lần');
+  const z2 = row('cfm-z').querySelector('[data-c]');
+  assert.ok(z2.hasAttribute('disabled'), 'Z tắt sau khi cầu học 403');
+  assert.equal(s.$('#' + z2.getAttribute('aria-describedby')).textContent, 'Jenkins PROD refused this step for your account (403).');
+});

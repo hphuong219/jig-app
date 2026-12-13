@@ -3940,3 +3940,41 @@ receipt_cmd = "python3 tools/bien_lai.py AC-376 man/cho/tests/cho_midnight.test.
 falsifier = "Thiếu token PROD: chọn được dòng PROD thì sai; có hai dòng lỗi PROD cho cùng Project thì sai; thiếu Open Setup thì sai; còn dòng «The GitLab token is missing…» thì sai; số đếm là «?» thì sai"
 after = ["AC-359", "AC-360", "AC-373", "AC-364", "AC-369", "AC-378"]
 needs = ["machine"]
+
+[[unit]]
+id = "AC-377"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: quyen.submit theo build (false không chọn được, null chọn được kèm Permission not checked), POST kiểm lại, 403 thì học"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh", "tests/e2e_cho_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-377 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "Build X có quyền, Y không: chọn được Y, hoặc không chọn được X, thì sai. POST thẳng Y mà đi qua thì sai"
+after = ["AC-376", "AC-374", "AC-369"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-414"
+type = "AC"
+fr = ["FR-243"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: tab PROD theo nguồn (cau_hinh jenkins hoặc argo của workspace đang dùng), chỉ Argo thì PROD rỗng kèm Jenkins PROD Not set; PROD chỉ nhớ theo cửa sổ, không tự chọn PROD"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh", "tests/e2e_cho_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-414 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "Không có URL Jenkins PROD lẫn Argo PROD mà có tab PROD thì sai; chỉ Argo PROD mà gọi Jenkins PROD hoặc thiếu câu Not set thì sai; localStorage giữ PROD thì sai; mở cửa sổ mới tự chọn PROD thì sai"
+after = ["AC-410", "AC-411", "AC-412", "AC-413", "AC-376", "AC-377", "AC-378"]
+needs = ["machine"]
+
+[[unit]]
+id = "AC-422"
+type = "AC"
+fr = ["FR-243", "FR-245"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Env Project bỏ PROD: du_an.read bỏ khoá prod và PROD trong envs, valid() cho envs rỗng, all_items ClassForMe không đọc prod, State env_order lọc PROD; Project cũ chỉ PROD giữ với env thấp rỗng"
+scope = ["du_an.py", "tests/du_an_prod.py", "tests/pham_vi.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-422 tests/du_an_prod.py tests/pham_vi.py"
+falsifier = "prod:true hay envs có PROD mà ENV_ORDER/JIG_ENVS có PROD thì sai; Project envs [PROD] mất khỏi danh sách trước hay sau một lần ghi thì sai; sau lần ghi tệp còn khoá prod thì sai"
+after = ["AC-411", "AC-412", "AC-413", "AC-414", "AC-415", "AC-418", "AC-419"]
