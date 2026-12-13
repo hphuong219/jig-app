@@ -283,7 +283,7 @@ board.cache.clear()
 # AC-376 (FR-236, gộp AC-361): Jenkins PROD chưa sẵn sàng theo C-PROD-1 (prod_access.one, nguồn jenkins): một dòng mỗi Project, không «?», không vào loi
 pa_goi, PA = [], [{"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "Add the Jenkins PROD token in Setup.", "sua": "setup:prod:jenkins"}]
 pa_real, ws_real = board.prod_access, board.workspaces
-board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or dict(PA[0]))
+board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or dict(PA[0]), cau_hinh=lambda ws, nguon: nguon == "jenkins")
 CUM = {"prod": {"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "No Jenkins PROD token."}}
 DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD", "PROD"], "build": [B(3), B(7, "PREPROD")], "cum_loi": CUM}
 with du_an.scope("khac"):
@@ -316,8 +316,43 @@ board.cache.clear()
 with du_an.scope("khac"):
     v = board.view()
 check("AC-376", "C-PROD-1 san_sang, cụm PROD đọc được: không dòng PROD", v["prod_loi"] == [] and v["prod"]["trang_thai"] == "san_sang", v["prod_loi"])
-DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD"], "build": [B(3), B(4, duoc=False), B(7, "PREPROD")]}
+
+# AC-414 (FR-243, D-80): tab PROD theo nguồn (prod_access.cau_hinh jenkins/argo của workspace đang dùng), không theo Project.envs
+CH, ch_goi = [{"jenkins": False, "argo": True}], []
+board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or {"nguon": nguon, "trang_thai": "khong_dung", "ly_do": "", "co": False},
+                                          cau_hinh=lambda ws, nguon: ch_goi.append((ws, nguon)) or CH[0][nguon])
+board.workspaces = types.SimpleNamespace(active=lambda: {"ma": "w3", "ten": "W3", "du_an": ["khac"]})
 DAP.pop("classforme")
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD"], "build": [B(3)], "chua_dat": [], "cum_loi": {}}
+board.cache.clear()
+ch_goi.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "chỉ Argo PROD: tab PROD (cuối), PROD vào chua_dat (Jenkins PROD: Not set), prod_co nói lý do, không dòng prod_loi",
+      v["envs"] == ["UAT", "PREPROD", "PROD"] and v["chua_dat"] == ["PROD"] and v["prod_co"] == {"co": True, "jenkins": False, "argo": True} and v["prod_loi"] == [], v)
+check("AC-414", "cau_hinh gọi đúng mã workspace đang dùng, một lần mỗi nguồn trong một view()", sorted(ch_goi) == [("w3", "argo"), ("w3", "jenkins")], ch_goi)
+CH[0] = {"jenkins": False, "argo": False}
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD", "PROD"], "chua_dat": ["PROD"]}  # waiting_read cũ còn theo du-an.json "prod": true
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "không nguồn nào: không tab PROD, không Not set PROD dù waiting_read còn trả PROD", "PROD" not in v["envs"] and "PROD" not in v["chua_dat"]
+      and v["prod_co"]["co"] is False and v["envs"] == ["UAT", "PREPROD"], v)
+CH[0] = {"jenkins": True, "argo": False}
+board.prod_access.one = lambda ws, nguon: {"nguon": nguon, "trang_thai": "loi", "ma": "het_han", "ly_do": "The Jenkins PROD token was rejected.", "co": True, "sua": "setup:prod:jenkins"}
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD", "PROD"], "chua_dat": []}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "URL Jenkins PROD, token hỏng: tab PROD vẫn có, không Not set; dòng PROD khoá theo C-PROD-1 (AC-376)",
+      "PROD" in v["envs"] and "PROD" not in v["chua_dat"] and [x["ly_do"] for x in v["prod_loi"]] == ["The Jenkins PROD token was rejected."], v)
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD"], "chua_dat": []}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "URL Jenkins PROD, Project không có env PROD (Q-414-3): tab PROD vẫn có (rỗng), không Not set", v["envs"] == ["UAT", "PREPROD", "PROD"] and v["chua_dat"] == [], v)
+
+DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD"], "build": [B(3), B(4, duoc=False), B(7, "PREPROD")], "chua_dat": []}
 board.prod_access, board.workspaces = pa_real, ws_real
 board.cache.clear()
 

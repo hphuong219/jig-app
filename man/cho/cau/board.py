@@ -8,6 +8,8 @@ AC-376 (FR-236, gộp AC-361): cụm Jenkins PROD theo phép kiểm C-PROD-1 (ca
 một dòng mỗi Project, không vào `loi`, không làm số thành «?». `prod_envs`: env của thanh thuộc cụm PROD (PROD, PREPROD khi uses = prod).
 AC-377 (FR-236): build cụm PROD mang quyen.submit (true/false/null, jenkins AC-374); Jenkins PROD trả 403 khi gửi thì Waiting học (learned) và đè
 submit = false lên các lượt đọc sau (waiting_read là tiến trình con, không nhớ gì), 10 phút hay tới khi Project đổi.
+AC-414 (FR-243, D-80): tab PROD khi và chỉ khi Jenkins PROD hoặc Argo PROD đã cấu hình cho workspace (prod_access.cau_hinh), không theo Project;
+chỉ Argo thì PROD rỗng kèm Not set (chua_dat), `prod_co` nói lý do.
 GET /cho-toi (waiting.py) giữ nguyên cho shell (số theo workspace trong menu) và bản 1.22."""
 
 from __future__ import annotations
@@ -136,7 +138,10 @@ def view(new: bool = False, quiet: bool = False) -> dict:
     with ThreadPoolExecutor(max(1, min(4, len(items)))) as tp:
         each = [f.result() for f in [tp.submit(contextvars.copy_context().run, read_project, p, new) for p in items]]
     jk, gl = [e["jenkins"] for e in each], [e["gitlab"] for e in each]
-    have = {e for x in jk for e in x["envs"]}
+    jk_co, ar_co = prod_access.cau_hinh(ws["ma"], "jenkins"), prod_access.cau_hinh(ws["ma"], "argo")  # AC-414 (D-80): rẻ, không mạng
+    co = jk_co or ar_co
+    have = {e for x in jk for e in x["envs"] if e != "PROD"} | ({"PROD"} if co else set())  # tab PROD chỉ theo nguồn, không theo Project
+    unset = {e for x in jk for e in x["chua_dat"] if e != "PROD"} | ({"PROD"} if co and not jk_co else set())  # chỉ Argo: PROD rỗng + Not set
     errors = [x["loi"] for x in jk + gl if x["loi"]]
     builds = sorted((overlay(b["du_an"], b) for x in jk for b in x["build"]), key=lambda b: b.get("cho_tu") or 0)
     mrs = sorted((m for x in gl for m in x["mr"]), key=lambda m: m.get("luc") or "")
@@ -145,7 +150,7 @@ def view(new: bool = False, quiet: bool = False) -> dict:
     src = prod_access.one(ws["ma"], "jenkins") if prod_envs else None  # một lần mỗi view(), không chặn (lần đầu dang_kiem)
     return {"prod": src, "prod_envs": prod_envs, "prod_loi": prod_lines(items, jk, src, prod_envs),
             "ws": {"ma": ws["ma"], "ten": ws["ten"]}, "du_an": [{"ma": p["ma"], "ten": p["ten"]} for p in items], "dang": du_an.code(),
-            "envs": envs, "chua_dat": sorted({e for x in jk for e in x["chua_dat"]}, key=ORDER.index),
+            "envs": envs, "chua_dat": sorted(unset, key=ORDER.index), "prod_co": {"co": co, "jenkins": jk_co, "argo": ar_co},
             "build": builds, "mr": mrs, "mr_da": [m for x in gl for m in x["mr_da"]], "nhom": sorted({x["nhom"] for x in gl if x["nhom"]}),
             "loi": errors, "mot_phan": [m for x in gl for m in x["mot_phan"]], "dem": "?" if errors else len(builds) + len(mrs),
             "luc": time.strftime("%H:%M"), "doc": [e["doc"] for e in each], "ngoai": outside}

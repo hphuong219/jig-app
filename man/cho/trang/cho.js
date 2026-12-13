@@ -17,6 +17,8 @@ const GONE_MS = 1500;
 const SKEL_MS = 420;
 const LOT_MAX = 20; // M-W4: tối đa 20 mục, một Project mỗi lô
 const BG_S = 60; // màn không hiện: đọc nền cho số rail, Dock (chu kỳ trang 1.22)
+// AC-414 (D-80, D-71): env đã chọn nhớ theo workspace; PROD chỉ nhớ theo cửa sổ (sessionStorage), localStorage không bao giờ giữ PROD
+const ENV_MEM = JIG.envMem('cho-env');
 
 // ── Nối shell (trang nằm trong iframe của shell.html) ──
 const topWin = () => { try { return W.top && W.top !== W ? W.top : null; } catch { return null; } };
@@ -140,8 +142,9 @@ function render(host, { ws }) {
   const pickEnv = () => {
     const envs = envsOf();
     if (envs.includes(env)) return;
-    const k = JIG.store.get('cho-env-' + (ws.ma || ''), null);
-    env = envs.includes(k) ? k : envs.find((e) => shown(e).length) || envs[0] || null;
+    // AC-414: chưa chọn trong cửa sổ này thì không tự chọn PROD (chỉ có PROD: không chọn tab nào, «Pick an environment», Q-414-4)
+    const k = ENV_MEM.get(ws.ma || ''), low = envs.filter((e) => e !== 'PROD');
+    env = envs.includes(k) ? k : low.find((e) => shown(e).length) || low[0] || null;
   };
   // sending: khoá build đang gửi Approve, Reject. Trong lúc gửi không đọc lại (poller paused), và build đó không bao giờ bị coi là «người khác xử lý».
   const C = cur = { el: host, ws, tab, fresh: new Set(), first: true, moi: false, last: 0, sending: new Set() };
@@ -215,7 +218,7 @@ function render(host, { ws }) {
   // Đổi workspace (shell) rồi ở lại Waiting của workspace đó; goTo: tab, env của việc vừa bấm (nhớ theo workspace đích như lựa chọn của người dùng)
   const switchWs = async (b, ma, x) => {
     b.disabled = true;
-    if (x) { JIG.store.set('cho-tab', x.loai === 'build' ? 'jenkins' : 'gitlab'); if (x.loai === 'build' && x.env) JIG.store.set('cho-env-' + ma, x.env); }
+    if (x) { JIG.store.set('cho-tab', x.loai === 'build' ? 'jenkins' : 'gitlab'); if (x.loai === 'build' && x.env) ENV_MEM.set(ma, x.env); }
     const ok = await shell('jigDoiWs', ma, x ? { du_an: x.du_an } : undefined);
     if (ok === true) goShell(x ? '#cho/' + (x.loai === 'build' ? 'jenkins' : 'gitlab') : '#cho');
     if (b.isConnected) b.disabled = false;
@@ -341,7 +344,7 @@ function render(host, { ws }) {
     W.requestAnimationFrame?.(movePill);
     C.selectEnv = (v) => {
       if (!v || v === env || !envs.includes(v)) return;
-      env = v; JIG.store.set('cho-env-' + (ws.ma || ''), env);
+      env = v; ENV_MEM.set(ws.ma || '', env);
       seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.getAttribute('data-env') === v))); movePill(); prodFrame(); drawList(true);
     };
     seg.onclick = (e) => { const b = e.target.closest('[data-env]'); if (b) C.selectEnv(b.getAttribute('data-env')); };
@@ -355,7 +358,7 @@ function render(host, { ws }) {
       const rest = envsOf().filter((e) => e !== env && shown(e).length);
       box.innerHTML = head + (env ? `<div class="card ch-jempty" style="--c:${ENV_C[env] || 'var(--idle)'}"><div class="empty"><span class="ch-okring">${icon('check')}</span><b>No builds waiting for approval on ${esc(env)}</b><span>Builds paused at Approval on ${esc(env)} show up here. Jig checks again every 30 s.</span>
         ${rest.length ? `<div class="btn-group">${rest.map((e) => `<button class="btn sm" data-goenv="${esc(e)}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${shown(e).length} waiting on ${esc(e)}${icon('right')}</button>`).join('')}</div>` : ''}</div></div>`
-        : empty('jenkins'));
+        : envsOf().length ? pickOne() : empty('jenkins'));
       box.querySelectorAll('[data-goenv]').forEach((b) => { b.onclick = () => C.selectEnv(b.getAttribute('data-goenv')); });
       wire(box);
       return;
@@ -515,6 +518,7 @@ function render(host, { ws }) {
         <a class="btn ghost icon sm" href="#git" data-tip="Open in GitLab screen" aria-label="Open in GitLab screen">${icon('external')}</a></span></label>`;
   };
 
+  const pickOne = () => '<div class="card ch-jpick"><div class="empty ch-empty"><b>Pick an environment</b><span>Choose an environment above to see builds waiting for approval.</span></div></div>';
   const empty = (t) => `<div class="card"><div class="empty ch-empty">${brand(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No merge request needs your approval.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
 
   // ⌘A (FR-121 của 1.22, giữ theo Q-M4, D-30): focus ở trong danh sách hay thanh chọn (không ở ô chữ, không trong hộp) thì làm như ô chọn tất cả

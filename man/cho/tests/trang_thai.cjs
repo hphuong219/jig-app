@@ -30,7 +30,7 @@ async function protoData(page, ws, mut) {
         threads: x.threads || 0, du_an: 'pay', ten: 'Pay Core' });
       // AC-376: Jenkins PROD sẵn sàng (C-PROD-1) để hàng PROD của jk-prod chọn được như prototype
       return { ws: { ma: '', ten: ws.name }, du_an: [{ ma: 'pay', ten: 'Pay Core' }], dang: 'pay', envs, chua_dat: [], build, mr: open.filter(G.needsMe).map(row), mr_da: open.filter(G.approvedByMe).map(row),
-        nhom: [ws.gitlabGroup], loi: [], mot_phan: [], prod: { nguon: 'jenkins', trang_thai: 'san_sang', ma: null, ly_do: '', sua: 'setup:prod:jenkins' }, prod_envs: envs.filter((e) => e === 'PROD'), prod_loi: [], dem: build.length + open.filter(G.needsMe).length, luc: '', doc: [], ngoai: { ds: [], dem: 0, loi: [], dang_doc: [] } };
+        nhom: [ws.gitlabGroup], loi: [], mot_phan: [], prod: { nguon: 'jenkins', trang_thai: 'san_sang', ma: null, ly_do: '', sua: 'setup:prod:jenkins' }, prod_envs: envs.filter((e) => e === 'PROD'), prod_loi: [], prod_co: { co: envs.includes('PROD'), jenkins: envs.includes('PROD'), argo: false }, dem: build.length + open.filter(G.needsMe).length, luc: '', doc: [], ngoai: { ds: [], dem: 0, loi: [], dang_doc: [] } };
     }, mut || '');
   } finally {
     await p.close();

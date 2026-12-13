@@ -7,7 +7,10 @@
 #   1. JENKINS_PROD_URL có, PREPROD uses = prod: thanh env PT, UAT, PREPROD, PROD (không SIT) có số; build PREPROD, PROD đọc ở cụm PROD; build có tham số
 #      «Answer in Jenkins»; PROD: card .prod, viền, hộp PRODUCTION; Approve PROD (gõ PROD, mã) đi qua không cần phiên nào (AC-378),
 #      gửi bằng client cụm PROD, không có Sign in to PROD; Approve PREPROD (gõ PREPROD, mã) gửi bằng client cụm PROD; Approve UAT gửi bằng client NON-PROD; số rail giảm.
-#   2. JENKINS_PROD_URL trống: PREPROD, PROD báo Not set (FR-172), không lời gọi nào tới cụm PROD, NON-PROD vẫn đọc.
+#   2. JENKINS_PROD_URL và ARGO_PROD_URL trống (AC-414, D-80: không nguồn PROD nào): không có tab PROD; PREPROD báo Not set (FR-172), không lời gọi nào
+#      tới cụm PROD, NON-PROD vẫn đọc.
+#   2B. AC-414: chỉ ARGO_PROD_URL: tab PROD có (rỗng) kèm «Jenkins PROD: Not set», không lời gọi nào tới Jenkins PROD. Lượt 1 là ca «URL Jenkins PROD,
+#      Project không cờ prod» (du-an.json không có "prod": true): build PROD hiện trên tab PROD.
 #   3. AC-376 (FR-236): JENKINS_PROD_URL có, token Jenkins PROD trống (E2E_CHO_THIEU_PROD=1): PROD, PREPROD có đúng một dòng «Jenkins PROD: …» kèm Open Setup
 #      (Setup › PROD access), không dòng PROD nào chọn được, số rail là số (không «?»), không câu «The GitLab token is missing…»; NON-PROD vẫn đọc.
 # Không đụng cầu 8301, Keychain thật (security giả), Jenkins, GitLab thật. Mỗi ca một dòng ok/HONG; thoát 0 khi không có HONG.
@@ -27,11 +30,11 @@ printf '{"ds":[{"ma":"a1b2c3d4","ten":"Orbit","mau":1,"du_an":["o1"],"cong_cu":[
   || { echo "HONG không đặt được mã thử"; exit 4; }
 LOG=$W/jk.jsonl; ST=$W/xong.json; : > "$LOG"; echo '[]' > "$ST"
 CONG=$(echo "$E2E_URL" | sed -E 's#.*:([0-9]+)/?$#\1#')
-dung_lai() {  # $1: địa chỉ Jenkins PROD (rỗng = Not set); $2: 1 = token Jenkins PROD trống (AC-376)
+dung_lai() {  # $1: địa chỉ Jenkins PROD (rỗng = Not set); $2: 1 = token Jenkins PROD trống (AC-376); $3: địa chỉ Argo PROD (AC-414, rỗng = không)
   local pid; pid=$(/usr/sbin/lsof -ti "tcp:$CONG" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
   for i in $(seq 1 40); do curl -s -o /dev/null --max-time 1 "$E2E_URL" || break; sleep 0.25; done
-  (env E2E_TOOL_HOME="$G" E2E_CHO_LOG="$LOG" E2E_CHO_ST="$ST" JENKINS_NONPROD_URL=https://jk JENKINS_URL=https://jk JENKINS_PROD_URL="$1" JIG_PREPROD_USES=prod GITLAB_URL=https://gl E2E_CHO_THIEU_PROD="${2:-}" \
+  (env E2E_TOOL_HOME="$G" E2E_CHO_LOG="$LOG" E2E_CHO_ST="$ST" JENKINS_NONPROD_URL=https://jk JENKINS_URL=https://jk JENKINS_PROD_URL="$1" ARGO_PROD_URL="${3:-}" JIG_PREPROD_USES=prod GITLAB_URL=https://gl E2E_CHO_THIEU_PROD="${2:-}" \
     JIG_SECURITY_BIN="$D/tests/fake_security.py" JIG_KEYCHAIN="$W/jig.keychain" /bin/bash "$KHOI" > /dev/null 2>&1 &)
   for i in $(seq 1 60); do curl -s -o /dev/null --max-time 1 "$E2E_URL" && return 0; sleep 0.25; done
   return 1
@@ -91,15 +94,27 @@ cp "$LOG" "$W/jk-1.jsonl"
 dung_lai '' || { echo "HONG cầu thử không dựng lại được (lượt 2)"; exit 4; }
 { echo "ngu 3500"; echo "js document.querySelector('#rail-cho').click();'ok'"; echo "ngu 4500"
   echo "js ['K8',$NCHO,$ENVS,$ROWS].join('|')"
-  ENV PROD
-  echo "js ['K9',$(q '.ch-loi').textContent.replace(/\\s+/g,' ').trim(),($(q '.ch-jempty b')||{textContent:''}).textContent,!!$(q '.ch-loi [data-setup=general]')].join('|')"
-  echo "chup $C/cum-not-set.png"
+  echo "js ['K9',!!$(q '.ch-envseg [data-env=PROD]')].join('|')"
   ENV PREPROD
+  echo "chup $C/cum-not-set.png"
   echo "js ['K10',($(q '.ch-loi')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim(),($(q '.ch-jempty b')||{textContent:''}).textContent].join('|')"
   echo "het"; } > "$W/kb-2.txt"
 env WK_GIA_KHUNG=1 WK_FKA=app "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb-2.txt" > "$W/ra-2.txt" 2>&1
 sed 's/^/     /' "$W/ra-2.txt"
 cp "$LOG" "$W/jk-2.jsonl"
+
+# ── Lượt 2B (AC-414): chỉ Argo PROD có địa chỉ; Jenkins PROD trống ──
+: > "$LOG"; echo '[]' > "$ST"
+dung_lai '' '' https://argo-prod.e2e || { echo "HONG cầu thử không dựng lại được (lượt 2B)"; exit 4; }
+{ echo "ngu 3500"; echo "js document.querySelector('#rail-cho').click();'ok'"; echo "ngu 4500"
+  echo "js ['K13',$ENVS,$(q '.ch-envseg [aria-selected=true]').dataset.env].join('|')"
+  ENV PROD
+  echo "js ['K14',$(q '.ch-loi').textContent.replace(/\\s+/g,' ').trim(),($(q '.ch-jempty b')||{textContent:''}).textContent,!!$(q '.ch-loi [data-setup=general]'),$(qa '.ch-jrow').length].join('|')"
+  echo "chup $C/cum-chi-argo.png"
+  echo "het"; } > "$W/kb-2b.txt"
+env WK_GIA_KHUNG=1 WK_FKA=app "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb-2b.txt" > "$W/ra-2b.txt" 2>&1
+sed 's/^/     /' "$W/ra-2b.txt"
+cp "$LOG" "$W/jk-2b.jsonl"
 
 # ── Lượt 3 (AC-376): Jenkins PROD có địa chỉ, token PROD trống; hàng chờ đặt lại ──
 : > "$LOG"; echo '[]' > "$ST"
@@ -120,7 +135,7 @@ env WK_GIA_KHUNG=1 WK_FKA=app "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb-3.txt
 sed 's/^/     /' "$W/ra-3.txt"
 cp "$LOG" "$W/jk-3.jsonl"
 
-K() { cat "$W/ra-1.txt" "$W/ra-2.txt" "$W/ra-3.txt" | grep "^js = $1|" | head -1 | sed "s/^js = $1|//; s/ *\$//"; }
+K() { cat "$W/ra-1.txt" "$W/ra-2.txt" "$W/ra-2b.txt" "$W/ra-3.txt" | grep "^js = $1|" | head -1 | sed "s/^js = $1|//; s/ *\$//"; }
 co() { echo "$1" | grep -qF -- "$2"; }
 # Lời gọi Jenkins theo cụm: client NON-PROD chỉ gọi dưới https://jk/, client PROD chỉ dưới https://jkp/ (FR-172: token một cụm không tới cụm kia)
 CUM() { "$PY" - "$1" <<'P'
@@ -147,9 +162,13 @@ kiem 'AC-269 FR-172' 'Approve PREPROD (gõ PREPROD, mã) gửi answer bằng cli
   "$(co "$(K K6)" 'Approved 1 on PREPROD — deploying with Helm. View in Jenkins' && co "$(K K6)" '|0|No builds waiting for approval on PREPROD|4' && [ "$(K K7A)" = '1 of 2 selected on UAT|Approve 1 on UAT' ] \
     && co "$(K K7B)" 'Approved 1 on UAT — deploying with Helm. View in Jenkins' && co "$(K K7B)" '|#4 v2.4.0' && co "$(K K7B)" '#5 v2.5.0' && ! co "$(K K7B)" '#3 v2.3.0' && co "$(K K7B)" '|3' \
     && co "$C1" 'sai=0 answer=[["https://jkp", "8", "proceed", "Ap8"], ["https://jkp", "7", "proceed", "Ap7"], ["https://jk", "3", "proceed", "Ap3"]]' && echo 1)" "$(K K6) ## $(K K7A) ## $(K K7B) ## $C1"
-kiem 'AC-268 FR-172' 'Jenkins PROD trống: PREPROD, PROD báo «Jenkins PROD: Not set» kèm Open Setup (General), khuôn rỗng; NON-PROD vẫn đọc (PT 1, UAT 2, số rail 3); không lời gọi nào tới cụm PROD' \
-  "$(echo "$(K K8)" | awk -F'|' '{exit !($1=="3" && $2=="PT:1,UAT:2,PREPROD:0,PROD:0")}' && co "$(K K9)" 'Jenkins PROD: Not set. Add its address in Setup › General.' && co "$(K K9)" '|No builds waiting for approval on PROD|true' \
+kiem 'AC-268 FR-172 AC-414' 'Không URL Jenkins PROD lẫn Argo PROD: không tab PROD (D-80); PREPROD báo «Jenkins PROD: Not set», khuôn rỗng; NON-PROD vẫn đọc (PT 1, UAT 2, số rail 3); không lời gọi nào tới cụm PROD' \
+  "$(echo "$(K K8)" | awk -F'|' '{exit !($1=="3" && $2=="PT:1,UAT:2,PREPROD:0")}' && [ "$(K K9)" = 'false' ] \
     && co "$(K K10)" 'Jenkins PROD: Not set.' && co "$(K K10)" '|No builds waiting for approval on PREPROD' && co "$C2" 'prod=0 sai=0 answer=[]' && ! co "$C2" 'get=0 ' && echo 1)" "$(K K8) ## $(K K9) ## $(K K10) ## $C2"
+C2B=$(CUM "$W/jk-2b.jsonl")
+kiem AC-414 'chỉ Argo PROD: tab PROD cuối thanh, rỗng (PROD:0), không tự chọn PROD; bấm PROD: «Jenkins PROD: Not set. Add its address in Setup › General.» kèm Open Setup, khuôn rỗng; không lời gọi nào tới Jenkins PROD' \
+  "$(echo "$(K K13)" | awk -F'|' '{exit !($1 ~ /,PROD:0$/ && $2!="PROD")}' && co "$(K K14)" 'Jenkins PROD: Not set. Add its address in Setup › General.' && co "$(K K14)" '|No builds waiting for approval on PROD|true|0' \
+    && co "$C2B" 'prod=0 sai=0 answer=[]' && echo 1)" "$(K K13) ## $(K K14) ## $C2B"
 C3=$(CUM "$W/jk-3.jsonl")
 kiem AC-376 'token Jenkins PROD trống: ở PROD đúng một dòng «Jenkins PROD: …» kèm Open Setup (prod-jenkins), không dòng PROD chọn được, Approve không bật, số rail là số (PT 1 + UAT 3 = 4, không «?»), không «The GitLab token is missing…»; không lời gọi nào tới cụm PROD' \
   "$(echo "$(K K11)" | awk -F'|' '{exit !($1=="1" && $2 ~ /^Jenkins PROD: / && $3=="true" && $4=="0" && $5=="false" && $6=="4" && $7=="false")}' && [ "$(K K11B)" = '1|0' ] && co "$C3" 'prod=0 sai=0' && echo 1)" "$(K K11) ## $(K K11B) ## $C3"
