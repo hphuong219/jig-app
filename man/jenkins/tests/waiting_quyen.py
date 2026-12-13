@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""waiting_quyen.py — AC-603 (FR-235, FR-236, D-112, C-PROD-2 phần 374b): quyền submit của build PROD đệm ở cầu.
+"""waiting_quyen.py — AC-603, AC-604 (FR-235, FR-236, D-112, C-PROD-2 phần 374b): quyền submit của build PROD đệm ở cầu.
 waiting_src.read gắn quyen/ly_do/quyen_luc từ đệm (client.submit_overlays), không gọi Jenkins trong lượt poll; thiếu hay quá 60 s thì một lượt
 nền `quyen-duyet` (single-flight theo địa chỉ PROD và id user Jenkins); quá 10 phút chưa kiểm lại → null; mục học 403 đè, Refresh không xoá.
 Trong tiến trình: waiting_src.run (lệnh doc) và runner.run (quyen-duyet) là giả, đồng hồ giả (client._now). Không mạng, không tiến trình con.
+
+AC-604 (374c): waiting_src.check_submit đọc mới quyền submit lúc POST (đúng các cặp truyền vào, một lệnh), ghi đệm, đè mục học 403; lỗi hay
+quá giờ thì null, không ném.
 
     python3 man/jenkins/tests/waiting_quyen.py
 """
@@ -219,5 +222,76 @@ with C._rights_lock:
 check("AC-603", "đệm quyền không chứa chuỗi token Jenkins PROD; khoá theo id user", "SECRET-TOK-603" not in dump and TOKEN not in dump and users <= {"u1", "u2"} and users, [users, dump[:300]])
 check("AC-603", "luồng nền là daemon, không còn luồng quyen-duyet sau khi xong", wait_bg() and not [t for t in threading.enumerate() if t.name == "jig-quyen-duyet"],
       [t.name for t in threading.enumerate()])
+
+# ── AC-604 (374c): check_submit lúc POST ──
+wait_bg()
+set_user("u2")
+TOI["v"] = "u2"
+FAIL["v"] = False
+BUILDS["v"] = [B(1), B(2), B(3), B(5)]
+NOW["t"] += 2000
+RESP.update({f"{url(n)}#Ap{n}": {"submit": True, "ly_do": ""} for n in (1, 2, 3, 5)})
+read()
+wait_bg()
+d = read()
+check("AC-604", "mốc: đệm nói true cho build 1, 2, 3, 5 (u2)", all(q(d, n)[0] is True for n in (1, 2, 3, 5)), [q(d, n) for n in (1, 2, 3, 5)])
+
+# 9. Đệm true, đọc mới false → check_submit false, đệm đổi theo
+RESP[f"{url(1)}#Ap1"] = {"submit": False, "ly_do": "You are not an approver of this step (submitter: ops)."}
+NOW["t"] += 5
+n0 = len(RUNS)
+r = WS.check_submit("pay", [(url(1), "Ap1"), (url(2), "Ap2")])
+check("AC-604", "đệm true, đọc mới false: check_submit trả false kèm câu submitter (không dùng đệm cũ)",
+      r.get((url(1), "Ap1")) == {"submit": False, "ly_do": "You are not an approver of this step (submitter: ops).", "luc": int(NOW["t"])}, repr(r))
+check("AC-604", "cặp còn true: submit true, ly_do rỗng, luc là lần đọc mới", r.get((url(2), "Ap2")) == {"submit": True, "ly_do": "", "luc": int(NOW["t"])}, repr(r))
+d = read()
+check("AC-604", "đệm đổi theo lần đọc mới: lượt poll sau thấy false cho build 1, quyen_luc mới, không xếp nền (đệm tươi)",
+      q(d, 1) == (False, "You are not an approver of this step (submitter: ops).", int(NOW["t"])) and q(d, 2)[0] is True and len(RUNS) == n0 + 1,
+      [q(d, 1), q(d, 2), RUNS[n0:]])
+
+# 10. Chỉ cặp đã truyền, một tiến trình con, đồng bộ ở luồng gọi, mang Project
+check("AC-604", "check_submit: đúng một lệnh quyen-duyet, chỉ 2 cặp truyền vào (không build 3, 5), ở luồng gọi, mang Project, giới hạn 20 s",
+      len(RUNS) == n0 + 1 and RUNS[n0][0] == ("quyen-duyet", f"{url(1)}#Ap1", f"{url(2)}#Ap2") and RUNS[n0][1] == "pay" and RUNS[n0][2] == main, RUNS[n0:])
+n0 = len(RUNS)
+check("AC-604", "không cặp nào: không gọi gì, trả {}", WS.check_submit("pay", []) == {} and len(RUNS) == n0, RUNS[n0:])
+r = WS.check_submit("pay", [(url(2), "Ap2"), (url(2), "Ap2")])
+check("AC-604", "cặp trùng gộp một", len(RUNS) == n0 + 1 and RUNS[n0][0] == ("quyen-duyet", f"{url(2)}#Ap2") and list(r) == [(url(2), "Ap2")], RUNS[n0:])
+
+# Mục đã học 403 đè kết quả đọc mới
+C.learn_denied(url(5), "Ap5")
+r = WS.check_submit("pay", [(url(5), "Ap5")])
+check("AC-604", "đã học 403, đọc mới trả true: check_submit vẫn false kèm câu 403", (r.get((url(5), "Ap5")) or {}).get("submit") is False
+      and r[(url(5), "Ap5")]["ly_do"] == C.DENIED, repr(r))
+
+# 11. Con quá giờ, lỗi, ném: null, không ném; đệm cũ không bị ghi
+_real = runner.run
+LIMITS = []
+
+
+def run_timeout(*params, limit=300, project="", env=None):
+    LIMITS.append(limit)
+    return 124, f"Not finished after {limit} s: {' '.join(params[:3])}\n"
+
+
+def run_raise(*params, limit=300, project="", env=None):
+    raise OSError("boom")
+
+
+def run_notready(*params, limit=300, project="", env=None):
+    return 0, json.dumps({"toi": "", "san_sang": {"trang_thai": "het_han", "ly_do": "Jenkins PROD token expired. Open Setup."}, "duyet": {}})
+
+
+for name, fake in (("quá giờ (124)", run_timeout), ("tiến trình con ném lỗi", run_raise), ("chưa san_sang", run_notready)):
+    runner.run = fake
+    try:
+        r, err = WS.check_submit("pay", [(url(2), "Ap2"), (url(3), "Ap3")]), None
+    except Exception as e:  # noqa: BLE001
+        r, err = {}, e
+    check("AC-604", f"{name}: không ném, mọi cặp submit null kèm lý do, luc 0",
+          err is None and set(r) == {(url(2), "Ap2"), (url(3), "Ap3")} and all(v["submit"] is None and v["ly_do"] and v["luc"] == 0 for v in r.values()), [repr(err), repr(r)])
+runner.run = _real
+check("AC-604", "quá giờ: lệnh đồng bộ chạy với limit 20 s", LIMITS == [WS.CHECK_LIMIT] and WS.CHECK_LIMIT == 20, LIMITS)
+d = read()
+check("AC-604", "lỗi lúc POST không xoá đệm cũ: build 2 vẫn true ở lượt poll", q(d, 2)[0] is True, q(d, 2))
 
 M.ket()

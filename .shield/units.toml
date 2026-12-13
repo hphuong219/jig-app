@@ -4038,3 +4038,27 @@ scope = ["nguon/jenkins/client.py", "nguon/jenkins/waiting_src.py", "nguon/jenki
 receipt_cmd = "python3 tools/bien_lai.py AC-603 man/jenkins/tests/waiting_quyen.py man/jenkins/tests/waiting_cum.py"
 falsifier = "Lượt poll (waiting_src.read) chờ hay gọi quyen-duyet đồng bộ thì sai; đệm quá 60 s mà không có kiểm nền thì sai; hai lượt nền cùng user chạy chồng thì sai; khoá đệm theo token thì sai; mục đã học 403 bị Refresh xoá thì sai"
 after = ["AC-602"]
+
+[[unit]]
+id = "AC-604"
+type = "AC"
+fr = ["FR-235", "FR-236"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-2 Jenkins (374c): waiting_src.check_submit đọc mới quyền submit lúc POST Approve/Reject, ghi đệm, đè mục đã học 403; lỗi hay quá giờ thì null"
+scope = ["nguon/jenkins/waiting_src.py", "man/jenkins/tests/waiting_quyen.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-604 man/jenkins/tests/waiting_quyen.py"
+falsifier = "POST dùng đệm cũ khi đọc mới trả false thì sai; check_submit đọc lại cả hàng chờ thì sai; tiến trình con quá giờ mà ném lỗi thì sai"
+after = ["AC-603"]
+
+[[unit]]
+id = "AC-605"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-2 Jenkins (374d): màn Jenkins bật nút, ô Replay và drawer theo quyền từng job (đệm và kiểm nền theo D-112), học 403 ở run_batch và replay_begin"
+scope = ["man/jenkins/cau/__init__.py", "man/jenkins/cau/jenkins.py", "man/jenkins/trang/jenkins.js", "man/jenkins/trang/jenkins.css", "nguon/jenkins/client.py", "man/jenkins/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-605 man/jenkins/tests/jenkins_midnight.test.cjs man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/jenkins_1_1_dom.test.cjs"
+falsifier = "Ghi job A bị 403 mà lần sau A vẫn bật thì sai; lý do chỉ nằm trong title thì sai; nút của job có quyền null bị tắt thì sai"
+after = ["AC-602", "AC-603"]
