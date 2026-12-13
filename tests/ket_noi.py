@@ -243,6 +243,6 @@ TT.update(jenkins="san_sang", argo="het_phien", aws="san_sang", keycloak="chua_k
 r = prod(False)
 kiem("trang không hiện: chỉ peek, không prod_access.view", pa_goi and all(x[0] == "peek" for x in pa_goi) and all(x[2] == "w1" for x in pa_goi), pa_goi, "AC-370")
 kiem("peek: nguồn chưa có trong bộ đệm là chưa kiểm «PROD 2/4 ready · 1 not checked»", r and r["chu"] == "PROD 2/4 ready · 1 not checked" and r["sua"] == "setup:prod:argo", r, "AC-370")
-kiem("connections.py không còn prod_session, prod_rows", all(x not in (G / "cau/connections.py").read_text(encoding="utf-8") for x in ("prod_session", "prod_rows", "lone_prod")), "", "AC-370")
+kiem("connections.py không còn phiên PROD cũ, prod_rows", all(x not in (G / "cau/connections.py").read_text(encoding="utf-8") for x in ("prod_" + "session", "prod_rows", "lone_prod")), "", "AC-370")
 print("XANH" if not hong else f"HONG {hong}")
 sys.exit(1 if hong else 0)

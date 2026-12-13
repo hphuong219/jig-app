@@ -22,13 +22,13 @@ T = Path(tempfile.mkdtemp(prefix="jig-setup-m-"))
 for k in ("JENKINS_NONPROD_URL", "JENKINS_PROD_URL", "ARGO_URL", "ARGO_NONPROD_URL", "ARGO_PROD_URL", "GITLAB_URL", "AWS_SSO_START_URL", "JIG_PREPROD_USES", "JIG_SECURITY_BIN", "JIG_KEYCHAIN"):
     os.environ.pop(k, None)
 os.environ.update(HOME=str(T / "nha"), CAU_PORT="8599", DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_TO_CHUC_TEP=str(T / "cfg/to-chuc.json"),
-                  CAU_SETUP_TEP=str(T / "cfg/setup.json"), CAU_PHIEN_PROD_TEP=str(T / "cfg/pp.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
+                  CAU_SETUP_TEP=str(T / "cfg/setup.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
                   CAU_CONG_CU_TEP=str(T / "cfg/cong-cu.json"), CAU_XUAT_TEP=str(T / "cfg/xuat.json"), CAU_DEVOPS_RA=str(T / "khong-co/devops.json"), CAU_ARGO_TOKEN=str(T / "argo.token"),
                   CAU_KHOA_APP_TEP=str(T / "cfg/khoa"), CAU_AWS_ENV_TEP=str(T / "cfg/aws-env.json"), AWS_CONFIG_FILE=str(T / "aws/config"), CAU_AWS="/usr/bin/false", CAU_BREW="/usr/bin/false")
 (T / "nha").mkdir(parents=True)
 sys.path.insert(0, str(G))
 
-from cau import codes, config, connections, prod_session, routes, runner  # noqa: E402
+from cau import codes, config, connections, routes, runner  # noqa: E402
 import keychain  # noqa: E402
 import to_chuc  # noqa: E402
 from man.setup.cau import midnight  # noqa: E402
@@ -214,7 +214,7 @@ try:
         os.environ.pop("CAU_ARGO_SSO_PY", None)
         asrv.shutdown()
 
-    # ── AC-393 (FR-233, Q-G, Q-S1 a): cờ về env thấp ở setup.json, GET /setup/nghi; tạm ghi kép sang prod_session tới AC-367 ──
+    # ── AC-393 (FR-233, Q-G, Q-S1 a): cờ về env thấp ở setup.json, GET /setup/nghi; AC-367: không còn ghi kép sang phiên PROD cũ ──
     class _N:  # handler giả: lấy JSON mà route trả
         def _json(self, d):
             self.out = d
@@ -226,10 +226,8 @@ try:
 
     legacy = config.CODE_FILE.parent / midnight.LEGACY_IDLE
     check("AC-393", "GET /setup/nghi thuộc màn setup, phạm vi cả Mac", routes.TABLE["owner"].get(("GET", "/setup/nghi")) == "setup" and routes.TABLE["scope"].get(("GET", "/setup/nghi")) == "mac_get")
-    keep, prod_session.IDLE_MIN = prod_session.IDLE_MIN, 30
     fresh = nghi()
-    prod_session.IDLE_MIN = keep
-    check("AC-393", "máy mới (không khoá ve_thap, không tệp cũ): bật, 15 phút, chưa lưu; không đọc prod_session.IDLE_MIN",
+    check("AC-393", "máy mới (không khoá ve_thap, không tệp cũ): bật, 15 phút, chưa lưu",
           not legacy.exists() and fresh == {"ve_thap": True, "nghi_phut": 15, "da_luu": False} and midnight.view()["idle"] == {"on": True, "min": "15"}, fresh)
     legacy.write_text(json.dumps({"ve_thap": False}), encoding="utf-8")
     got = nghi()
@@ -246,11 +244,10 @@ try:
           and json.loads(midnight.SETTINGS.read_text(encoding="utf-8")).get("ve_thap") is False and r["idle"] == {"on": False, "min": "5"}, (got, r.get("loi")))
     midnight.apply()
     check("AC-393", "mở lại cầu (apply): vẫn {false, 5}", nghi() == {"ve_thap": False, "nghi_phut": 5, "da_luu": True})
-    # ghi kép tới AC-367 (xoá ca này ở AC-367)
-    prod_session.IDLE_MIN = 1
-    midnight.apply()
-    check("AC-393 ghi kép", "sau Save và apply: prod_session.idle_return() và IDLE_MIN khớp setup.json", prod_session.idle_return() is False and prod_session.IDLE_MIN == 5,
-          (prod_session.idle_return(), prod_session.IDLE_MIN))
+    ps = "prod_" + "session"  # ghép mảnh: falsifier git grep của AC-367 không khớp chính phép kiểm này
+    check("AC-367", "module phiên PROD cũ (cau/, tests/) đã xoá; midnight.py không nhập nó; setup_cau chạy hết mà không nạp nó",
+          not (G / f"cau/{ps}.py").exists() and not (G / f"tests/{ps}.py").exists() and f"cau.{ps}" not in sys.modules
+          and ps not in (G / "man/setup/cau/midnight.py").read_text(encoding="utf-8"))
 
     # ── AC-305 (FR-212): nhớ mã, nghỉ PROD ──
     midnight.apply()

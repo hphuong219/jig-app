@@ -4182,3 +4182,51 @@ scope = ["tests/e2e_prod_cau.sh", "tests/e2e_prod_kho.py", "tests/e2e_bo_phien_k
 receipt_cmd = "python3 tests/e2e_prod_kho.py && python3 tests/ranh_gioi.py && ! grep -rqE 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|Sign in to PROD' tests/e2e_prod_cau.sh tests/e2e_prod_kho.py tests/e2e_bo_phien_kho.sh tests/pham_vi.py tests/xac_nhan.py && test ! -e tests/e2e_yc_wk.sh && test ! -e tests/wk_yc_gia.js"
 falsifier = "rg 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|gate_cluster|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh còn kết quả thì sai. make check trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong TESTS hay tests/LOI nào thì sai"
 after = ["AC-364", "AC-382", "AC-386", "AC-368"]
+
+[[unit]]
+id = "AC-367"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "Bước cuối của PRD: xoá cau/prod_session.py và tests/prod_session.py; _who() chuyển sang Secrets (AC-382). Phần cờ về env thấp tách sang AC-393"
+scope = ["cau/prod_session.py", "tests/prod_session.py", "tests/bo_vai.py", "man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py", "man/setup/README.md", "man/setup/tests/setup_cho.py", "tests/ket_noi.py", "tests/e2e_chuyen_wk.sh", "tests/e2e_jk_argo_cau.sh", "tests/e2e_ws_cau.sh", "tests/LOI", "cau/prod_access.py"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-367 man/setup/tests/setup_cau.py && python3 tests/bo_vai.py && python3 tests/xac_nhan.py && ! git grep -q -e prod_session -- . \":!docs\" \":!CHANGELOG.md\" \":!.*\"'"
+falsifier = "rg 'prod_session' --glob '!docs/**' --glob '!CHANGELOG.md' còn kết quả thì sai. Jenkins hay Waiting ở PREPROD không còn hỏi mã, hoặc ghi PREPROD không còn đòi gõ «PREPROD», thì sai"
+after = ["AC-362", "AC-363", "AC-365", "AC-368", "AC-370", "AC-371", "AC-372", "AC-375", "AC-378", "AC-381", "AC-382", "AC-386", "AC-387", "AC-388", "AC-392", "AC-393"]
+
+[[unit]]
+id = "AC-608"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Test Jenkins theo AC-367: jenkins_ghi_prod.py và moi_truong.py thôi import hay nhắc tên module phiên PROD cũ, không còn CAU_PHIEN_PROD_TEP"
+scope = ["man/jenkins/tests/jenkins_ghi_prod.py", "man/jenkins/tests/moi_truong.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-608 man/jenkins/tests/jenkins_ghi_prod.py"
+falsifier = "git grep prod_session hay CAU_PHIEN_PROD_TEP trong man/jenkins còn kết quả thì sai; jenkins_ghi_prod.py đỏ khi cau/prod_session.py không còn thì sai"
+after = ["AC-375"]
+
+[[unit]]
+id = "AC-609"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Test Waiting theo AC-367: cho_duyet.py ca AC-378 thôi viết nguyên tên module phiên PROD cũ"
+scope = ["man/cho/tests/cho_duyet.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-609 man/cho/tests/cho_duyet.py"
+falsifier = "git grep prod_session trong man/cho còn kết quả thì sai; ca kiểm approve.py không còn phiên PROD bị bỏ thì sai"
+after = ["AC-378"]
+
+[[unit]]
+id = "AC-610"
+type = "AC"
+fr = ["FR-233"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "nguon/aws/prod.py: chú thích thôi nhắc tên module phiên PROD cũ (AC-367 xoá tệp)"
+scope = ["nguon/aws/prod.py"]
+receipt_cmd = "sh -c '! git grep -q prod_session -- nguon/aws'"
+falsifier = "git grep prod_session trong nguon/aws còn kết quả thì sai"
+after = ["AC-382"]
