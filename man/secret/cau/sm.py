@@ -583,7 +583,8 @@ def write_current_file(env: str, items: list) -> Path:
 
 def sm_add_missing(d: dict, confirm_code: str) -> dict:
     """Thêm vào env đích các field env kia có mà đích chưa có. Chép value thì đọc thẳng từ tệp nguồn; value sửa trên trang giữ kiểu của nguồn.
-    Chỉ thêm field mới vào secret đã có ở cả hai env; không ghi đè field đang có, không tạo secret mới, không gửi lên AWS."""
+    Chỉ thêm field mới vào secret đã có ở cả hai env; không ghi đè field đang có, không tạo secret mới, không gửi lên AWS.
+    AC-385 (Q2-4 b2): nguồn PROD chép như mọi env, cả field bí mật; value đi thẳng tệp sang tệp, không ra trang (che chỉ là che hiển thị, AC-384)."""
     env_a, env_b, target, items = str(d.get("env_a")), str(d.get("env_b")), str(d.get("dich")), d.get("them")
     if env_a not in config.SM_ENV or env_b not in config.SM_ENV or env_a == env_b or target not in (env_a, env_b) or not isinstance(items, list) or not 0 < len(items) <= 300:
         return {"loi": "Invalid request."}
@@ -598,8 +599,6 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
     for x in items:
         if not isinstance(x, dict) or not FIELD_NAME.match(str(x.get("field") or "")) or x.get("cach") not in ("chep", "moi") or not isinstance(x.get("gt", ""), str) or len(x.get("gt", "")) > 8192:
             return {"loi": "Invalid request."}
-        if x["cach"] == "chep" and (is_secret(x["field"]) or SECRET_NAME.search(x["field"])) and (refuse := prod_session.gate(source)):  # M-SM13: field bí mật chép được; từ PROD thì cần phiên PROD
-            return {**refuse, "giu": True}
         if x["cach"] == "moi" and not x.get("gt", "").strip():
             return {"loi": f"Type a value for {x['field']} or copy it from {source.upper()}.", "giu": True}
         item.append((str(x.get("secret") or ""), x["field"], x["cach"], x.get("gt", "")))

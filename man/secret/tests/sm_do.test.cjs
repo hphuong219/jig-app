@@ -419,7 +419,7 @@ test('AC-350: value SIT hiện thẳng, ô PT điền sẵn goi_y; không sửa 
     { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'HOST goi_y khác → moi; PORT để nguyên → chep (cầu giữ số 5); TOKEN sửa → moi');
 });
 
-test('AC-350, AC-384: nguồn PROD — không value trong DOM tới khi Show, field bí mật phải nhập; field thường để trống thì gửi chep', async () => {
+test('AC-350, AC-384, AC-385: nguồn PROD — không value trong DOM tới khi Show; field thường hay bí mật để trống đều gửi chep (Q2-4 b2)', async () => {
   S.gui = null;
   const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [{ ...mkH('HOST', false, null), an_a: true }, { ...mkH('TOKEN', true, null), an_a: true }] };
   const m = await moHop('pt', so); await ngat(60);
@@ -427,13 +427,10 @@ test('AC-350, AC-384: nguồn PROD — không value trong DOM tới khi Show, fi
   assert.ok(rows.every((r) => /Hidden/.test(r.querySelector('.sm-cval').textContent) && r.querySelector('.sm-cval [data-show]')), 'cột PROD: Hidden + Show');
   assert.ok(!/Sign in to PROD/.test(m.textContent), 'không còn chữ đăng nhập phiên PROD');
   assert.deepStrictEqual(v.map((x) => x.value || x.textContent), ['', ''], 'không điền');
-  assert.ok(nut(m).disabled, 'TOKEN bí mật chưa nhập → Add tắt');
-  bam(nut(m)); await ngat();
-  assert.ok(hop() && !S.gui, 'bấm nút tắt không gửi');
-  doi(v[1], 'input', 's3cret'); await ngat();
-  assert.ok(!nut(m).disabled);
+  assert.ok(!nut(m).disabled, 'AC-385: TOKEN bí mật PROD chưa Show, ô trống → Add vẫn bật (chép ở cầu)');
+  assert.strictEqual(v[1].getAttribute('placeholder'), 'Empty: copy from PROD', 'AC-385: ô TOKEN nói chép từ PROD như field thường');
   bam(nut(m)); await ngat(60);
-  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'chep', gt: '' }, { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }]);
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'chep', gt: '' }, { secret: 'svc-a', field: 'TOKEN', cach: 'chep', gt: '' }]);
   S.ds = null; S.so = null; window.localStorage.m.clear();
 });
 
@@ -510,6 +507,45 @@ test('AC-384: Add missing nguồn PROD — Show hàng 0 chỉ hiện value hàng
   assert.deepStrictEqual(coPV(m), [PV.HOST], 'chỉ value hàng 0');
   bam(nut(m)); await ngat(60);
   assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'moi', gt: 'PT-VAL-host.prod' }, { secret: 'svc-a', field: 'PORT', cach: 'chep', gt: '' }]);
+  S.ds = null; S.so = null; window.localStorage.m.clear();
+});
+
+// AC-385 (FR-238, D-79, Q2-4 b2): value PROD, kể cả field bí mật, Copy, gợi ý, chép như field thường; chỉ còn che mặc định + Show.
+test('AC-385: Keys PROD — field bí mật (TOKEN) sau Show có Copy value, chép đúng value; chưa Show thì Copy ẩn, DOM không value', async () => {
+  S.gt = { ...PV }; S.tuChoi = null;
+  const p = { id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['PROD'], status: 'ok', left: 300 };
+  const s = { name: 'prod/classforme/pay', env: 'PROD', keys: ['TOKEN', 'PORT'], upd: 5, arn: 'arn:x', path: '/thu/x.json', fetched: { keys: ['TOKEN', 'PORT'], phut: 1 } };
+  const cp = [], c0 = JIG.copy; JIG.copy = (v) => { cp.push(v); };
+  try {
+    JIG.secret.keysDrawer(s, p, () => {}); await ngat(60);
+    const d = nk(), row = (k) => d.querySelectorAll('[data-k]').find((r) => r.dataset.k === k);
+    assert.deepStrictEqual(coPV(d), [], 'chưa Show: không value PROD trong ngăn kéo');
+    assert.ok(row('TOKEN').querySelector('[data-cv]').hidden, 'chưa Show: Copy value ẩn');
+    bam(row('TOKEN').querySelector('[data-show]')); await ngat(60);
+    const cv = row('TOKEN').querySelector('[data-cv]');
+    assert.ok(!cv.hidden && !cv.disabled, 'TOKEN bí mật đã Show: Copy value bật');
+    bam(cv); await ngat();
+    assert.deepStrictEqual(cp, [PV.TOKEN], 'Copy value chép đúng value TOKEN');
+    assert.deepStrictEqual(coPV(d), [PV.TOKEN], 'PORT vẫn che');
+  } finally { JIG.copy = c0; }
+});
+
+test('AC-385: Add missing UAT nguồn PROD — Show field bí mật (TOKEN) điền goi_y của cầu vào ô UAT; giữ nguyên thì gửi chep, sửa thì gửi moi', async () => {
+  S.gui = null; S.gt = { ...PV };
+  const so = { env_a: 'prod', env_b: 'uat', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [{ ...mkH('TOKEN', true, null), an_a: true }, { ...mkH('PORT', false, null), an_a: true }] };
+  const m = await moHop('uat', so); await ngat(60);
+  const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
+  assert.deepStrictEqual(coPV(m), [], 'chưa Show: không value PROD trong hộp');
+  assert.ok(rows[0].querySelector('[data-show]'), 'field bí mật PROD có nút Show');
+  goi.length = 0;
+  bam(rows[0].querySelector('[data-show]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=svc-a&field=TOKEN&dich=uat']);
+  assert.strictEqual(rows[0].querySelector('.sm-cval').textContent, PV.TOKEN, 'TOKEN hiện sau Show');
+  assert.strictEqual(v[0].value, 'UAT-VAL-tk', 'ô UAT điền goi_y của field bí mật');
+  assert.ok(!nut(m).disabled, 'Add bật');
+  assert.deepStrictEqual(coPV(m), [PV.TOKEN], 'PORT vẫn che');
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 'UAT-VAL-tk' }, { secret: 'svc-a', field: 'PORT', cach: 'chep', gt: '' }]);
   S.ds = null; S.so = null; window.localStorage.m.clear();
 });
 

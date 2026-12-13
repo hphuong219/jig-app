@@ -68,10 +68,10 @@ test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một chỗ gọi 
   assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-pshow|data-sshow/.test(JS) && !/text-security/.test(CSS));
 });
 
-test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa xem được thì field bí mật phải nhập', () => {
+test('M-SM13, AC-385: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa Show vẫn chép được, cả field bí mật (Q2-4 b2)', () => {
   const S = load(), x = (goc, gt, bi_mat = false) => ({ goc, gt, h: { bi_mat } });
   assert.deepStrictEqual([S.addHow(x('a', 'a')), S.addHow(x('sit-db', 'uat-db')), S.addHow(x('', '')), S.addHow(x(null, '')), S.addHow(x(null, 'v'))], ['chep', 'moi', 'chep', 'chep', 'moi']);
-  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
+  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, true, true], 'AC-385: field bí mật PROD chưa Show (goc null, ô trống) vẫn Add được');
 });
 
 test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ báo lỗi (AC-382: không còn nút đăng nhập phiên PROD trong ngăn kéo)', () => {

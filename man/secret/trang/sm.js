@@ -492,7 +492,7 @@ function showCompare(res, k, again) {
 // Add missing fields (1.22 FR-105, Q-M6 giữ; M-SM13): thêm field env kia có mà env đích chưa có. Thấy đủ key và value nguồn; ô đích điền sẵn value đã đổi tên env nguồn sang env đích.
 // Để nguyên value nguồn thì cầu chép thẳng từ tệp (giữ kiểu, xuống dòng); value khác thì gửi chữ trong ô.
 const addHow = (x) => (x.goc === null ? (x.gt ? 'moi' : 'chep') : x.gt === x.goc ? 'chep' : 'moi');
-const addReady = (x) => (addHow(x) === 'chep' ? x.goc !== null || !x.h.bi_mat : !!x.gt.trim()); // goc null: value PROD chưa xem được, field bí mật phải nhập
+const addReady = (x) => (addHow(x) === 'chep' || !!x.gt.trim()); // AC-385 (Q2-4 b2): value PROD chưa Show (goc null) vẫn chép ở cầu như field thường, kể cả field bí mật
 // AC-351: hàng mang data-r, không data-i — JIG.modal (ui/jig.js) bắt click theo closest('[data-i]') = nút chân hộp; data-i trong thân là bấm hàng 0 = Cancel, hàng 1 = Add to file.
 async function addMissing(k, dich, items, again) {
   const src = dich === k.env_b ? k.env_a : k.env_b, S = src.toUpperCase(), D = dich.toUpperCase(), side = src === k.env_a ? 'a' : 'b';
@@ -503,7 +503,7 @@ async function addMissing(k, dich, items, again) {
       <div class="card"><div class="row head sm-arow"><span></span><span>Field</span><span>${esc(S)} value</span><span>${esc(D)} value</span></div><div class="list">${rows.map((x, i) => `<div class="row sm-arow" data-r="${i}"><input type="checkbox" class="check" checked aria-label="Add ${esc(x.h.field)} of ${esc(x.h.secret)}">
         <span class="sm-akey"><code>${esc(x.h.field)}</code><span class="faint" title="${esc(x.h.secret)}">${esc(leaf(x.h.secret))}</span><span>${x.h.bi_mat ? '<span class="badge warn">secret</span>' : ''}<span class="badge info" data-sw ${x.goc !== null && x.gt !== x.goc ? '' : 'hidden'}>${esc(S)} → ${esc(D)}</span></span></span>
         <span class="sm-cval">${x.goc === null ? `<span class="faint">Hidden</span> <button class="btn ghost sm" data-show>${icon('eye')}Show</button>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
-        <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null && !x.h.bi_mat ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
+        <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
       ${JIG.HIGH.has(D) ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(D)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : ''}</div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Add to file', kind: D === 'PROD' ? 'danger' : 'primary', value: true }],
     onMount(m) {

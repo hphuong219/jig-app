@@ -231,6 +231,33 @@ def ca_tay():
     check("Save vào tệp làm việc vừa bị sửa tay ngoài Jig: bản sửa tay giữ ở .tay-, tệp làm việc có field mới", "loi" not in r and len(tay2) == 1 and gia(D("prod") / tay2[0])["KEY"] == "x" and gia(LAM) == {"DB_URL": "sua-tay", "KEY": "y"}, [r, tep()])
 
 
+def ca_chep():
+    """AC-385 (FR-238, D-79, Q2-4 b2): Add missing UAT nguồn PROD chép như env khác, cả field bí mật, không phiên PROD; value đi tệp sang tệp, không ra
+    trả lời hay Activity; Show (dich) có goi_y cho field bí mật. prod_session.gate trước reveal còn tới AC-386 nên chỉ thay tạm ở bước Show."""
+    from man.secret.cau import midnight
+    LAM.write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "PROD-VAL-db", "KEY": "PROD-VAL-k", "PROD_TOKEN": "PROD-VAL-tok", "MUC_LOG": "PROD-VAL-lvl"}}]))
+    uat = D("uat") / "aws_secrets_uat.json"
+    nk = (T / "tt.jsonl").read_text() if (T / "tt.jsonl").exists() else ""
+    k = sm.sm_compare_env("uat", "prod")
+    thieu = sorted(h["field"] for h in k.get("hang") or [] if h.get("ket") == ["chi_b"])
+    check("AC-385 so UAT↔PROD: PROD_TOKEN (bí mật), MUC_LOG chỉ ở PROD, không value PROD", thieu == ["MUC_LOG", "PROD_TOKEN"] and "PROD-VAL" not in json.dumps(k), k)
+    r = sm.sm_add_missing({"env_a": "uat", "env_b": "prod", "dich": "uat", "dau": {"uat": k["tep_a"]["dau"], "prod": k["tep_b"]["dau"]},
+                           "them": [{"secret": "api", "field": "PROD_TOKEN", "cach": "chep"}, {"secret": "api", "field": "MUC_LOG", "cach": "moi", "gt": "UAT-lvl"}]}, MA)
+    cho_so()
+    v = gia(uat)
+    check("AC-385 Add missing UAT nguồn PROD: cầu nhận, field bí mật PROD chép đúng value, không đòi phiên PROD", "loi" not in r and not r.get("can_phien_prod")
+          and v.get("PROD_TOKEN") == "PROD-VAL-tok" and v.get("MUC_LOG") == "UAT-lvl", [r, v])
+    them = (T / "tt.jsonl").read_text()[len(nk):]
+    check("AC-385 Add missing nguồn PROD: value không ở trả lời, Activity", "PROD-VAL" not in json.dumps(r) and "PROD-VAL" not in them, [r, them[-400:]])
+    goc = prod_session.gate
+    prod_session.gate = lambda env: None  # AC-386 mới gỡ chốt phiên ở reveal
+    try:
+        g = midnight.reveal("prod", "aeh-prod-api", "KEY", "uat")
+    finally:
+        prod_session.gate = goc
+    check("AC-385 Show field bí mật PROD (KEY) với dich=uat: value + goi_y đổi tên env, như field thường", g == {"gt": {"KEY": "PROD-VAL-k"}, "goi_y": "UAT-VAL-k"}, g)
+
+
 def ca_vai():
     # FR-173 (Midnight): không còn vai Developer, Release approver (khoá PROD, Secrets chỉ đọc); ghi PROD cần phiên PROD, như DevOps của 1.22
     ke = {"env": "prod", "het": time.time() + 60, "khoa": {"aeh-prod-api"}, "account": "acc"}
@@ -241,7 +268,7 @@ def ca_vai():
     sm.push_plans.pop("kh-dev", None)
 
 
-for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("che value PROD", ca_che), ("Fill PROD che", ca_fill_che), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
+for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("che value PROD", ca_che), ("Fill PROD che", ca_fill_che), ("chép từ PROD", ca_chep), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
     thu(ten, f)
 shutil.rmtree(T, ignore_errors=True)
 print(("XANH" if not sai else f"HONG {sai}") + f" · {so} phép thử")

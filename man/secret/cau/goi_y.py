@@ -37,7 +37,7 @@ def same_kind(new: str, old):
 
 def show(row: dict, sides: dict) -> dict:
     """Thêm value hai bên vào một hàng so env. sides: {"a": (env, có field không, value), "b": ...}.
-    AC-384 (D-79): value PROD không đi cùng hàng (`an_a`/`an_b`), trang bấm Show từng field qua /sm/gia-tri; nguồn PROD nên không có gợi ý."""
+    AC-384 (D-79): value PROD không đi cùng hàng (`an_a`/`an_b`), trang bấm Show từng field qua /sm/gia-tri; gợi ý của nguồn PROD đến cùng Show (`dich`, AC-385), mọi field."""
     for side, (env, has, v) in sides.items():
         if has and is_prod(env):
             row["an_" + side] = True
