@@ -4230,3 +4230,15 @@ scope = ["nguon/aws/prod.py"]
 receipt_cmd = "sh -c '! git grep -q prod_session -- nguon/aws'"
 falsifier = "git grep prod_session trong nguon/aws còn kết quả thì sai"
 after = ["AC-382"]
+
+[[unit]]
+id = "AC-383"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "C-PROD-2 theo secret: doc lấy từ AccessDenied của list, ghi từ iam simulate-principal-policy, AccessDenied thật ghi đè cache"
+scope = ["nguon/aws/sm_boto.py", "nguon/aws/sm_ds.py", "man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-383 man/secret/tests/sm_midnight.py"
+falsifier = "aws giả, secret S1 đọc được mà không ghi được: Push của S1 bật thì sai. Gọi thử bằng PutSecretValue thì sai. Push bị AccessDenied mà lần sau nút vẫn bật thì sai"
+after = ["AC-382"]

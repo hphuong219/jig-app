@@ -21,6 +21,7 @@ from cau import activity, codes, config, export, owner, project, runner
 
 
 from nguon.aws import client as aws
+from nguon.aws import sm_ds
 from nguon.jenkins import client as jk
 from man.secret.cau import goi_y, matrix, tep_tay
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
@@ -477,7 +478,7 @@ def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
             warnings.append("Will overwrite with empty on AWS: " + ", ".join(empty))
         item.append({"key": i["secret_key"], "trang_thai": i["status"], **d, "canh_bao": warnings, "ghi": i["status"] == "UPDATE", "chon": i["status"] == "UPDATE" and not warnings})
     code = secrets.token_urlsafe(16)
-    push_plans[code] = {"env": env, "account": job_plan.get("account"), "chu": text, "khoa": {m["key"] for m in item if m["ghi"]}, "het": time.time() + config.PLAN_TTL}
+    push_plans[code] = {"env": env, "profile": profile, "account": job_plan.get("account"), "chu": text, "khoa": {m["key"] for m in item if m["ghi"]}, "het": time.time() + config.PLAN_TTL}
     return {"ma": code, "env": env, "profile": profile, "account": job_plan.get("account"), "tep": file.name, "luc": time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime)), "muc": item, "log": log}
 
 
@@ -494,6 +495,9 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
         return {"loi": "Environment name does not match.", "giu": True}
     if not selected or not set(selected) <= job_plan["khoa"]:
         return {"loi": "Invalid key list.", "giu": True}
+    blocked = _write_denied(job_plan, selected)
+    if blocked:  # AC-383 (C-PROD-2): quyền ghi theo secret đã biết là không — không gửi lên AWS
+        return {"loi": "Writing " + ", ".join(blocked) + " is not allowed for your role. Unselect it and push again.", "giu": True, "tu_choi": blocked}
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
@@ -511,6 +515,7 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
             file.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
             rc, log = aws.run_sm("upload", "--execute", "--plan", str(file))
         ok = re.findall(r"\[OK\] (\S+)", log)
+        _learn_push(job_plan, selected, ok, log)
         matrix.note_pushed(job_plan["env"], [aws.key_of(k) for k in ok if k in selected])
         activity.log_event("UPLOAD", job_plan["env"], "account=%s" % job_plan["account"], "ok=%d/%d" % (len(ok), len(selected)), "rc=%s" % rc, ",".join(ok)[:1200])
         activity.log_action("push", "ok" if rc == 0 and len(ok) == len(selected) else aws_result(rc or 1, log), env=job_plan["env"], doi_tuong=job_plan["account"],
@@ -518,6 +523,29 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
         return {"ok": ok, "hong": [k for k in selected if k not in ok], "log": log, "rc": rc}
     finally:
         sm_lock.release()
+
+
+PUSH_FAIL = re.compile(r"\[LỖI\] (\S+): (.*)")
+
+
+def _write_denied(job_plan: dict, selected: list[str]) -> list[str]:
+    """AC-383: tên trong `selected` mà quyền ghi đã biết là False: theo kế hoạch (simulate lúc lập, `chan`) rồi điều AWS vừa trả lời thật (sm_ds.learn)."""
+    if not goi_y.is_prod(job_plan["env"]) or not job_plan.get("profile"):
+        return []
+    hoc, chan = sm_ds.learned(job_plan["profile"]), job_plan.get("chan") or {}
+    return [k for k in selected if (hoc[k]["ghi"] if "ghi" in hoc.get(k, {}) else (False if k in chan else None)) is False]
+
+
+def _learn_push(job_plan: dict, selected: list[str], ok: list[str], log: str) -> None:
+    """AC-383: AccessDenied thật khi Push ghi đè quyền ghi (lần sau nút tắt); [OK] thì ghi True. Chỉ PROD."""
+    if not goi_y.is_prod(job_plan["env"]) or not job_plan.get("profile"):
+        return
+    for k in ok:
+        if k in selected:
+            sm_ds.learn(job_plan["profile"], k, "ghi", True)
+    for k, why in PUSH_FAIL.findall(log or ""):
+        if k in selected and AWS_DENIED.search(why):
+            sm_ds.learn(job_plan["profile"], k, "ghi", False, "AWS denied writing this secret (AccessDenied) on the last push.")
 
 
 def sm_fields(env: str) -> dict:

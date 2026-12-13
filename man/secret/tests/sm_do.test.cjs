@@ -43,7 +43,8 @@ function reply(u, method) {
   const p = u.split('?')[0];
   if (p === '/sm/profile') return { profile: S.profile, ws: { ten: 'CFM', tag: 'classforme', du_an: 'classforme' }, envs: S.envs || ['SIT', 'PT', 'UAT', 'PREPROD'], dang_do: S.dang_do, loi_do: S.loi_do, ...(S.cmpOff ? { doi_chieu: false } : {}) };
   if (p === '/sm/truong') return S.tr ? S.tr(new URLSearchParams(u.split('?')[1]).get('env')) : { loi: 'not mocked ' + u }; // AC-392: Fill secrets
-  if (p === '/sm/ds') return S.ds || { own: [], hidden: 0, envs: ['PREPROD'] };
+  if (p === '/sm/ds') return (typeof S.ds === 'function' ? S.ds() : S.ds) || { own: [], hidden: 0, envs: ['PREPROD'] }; // AC-383: hàm để đổi theo lượt đọc
+  if (p === '/sm/fetch-mot' && method === 'POST') return S.fmR || { loi: 'not mocked fetch-mot' }; // AC-383
   if (p === '/sm/prod') { S.prodGoi = (S.prodGoi || 0) + 1; return { prod: typeof S.prod === 'function' ? S.prod() : S.prod || { nguon: 'aws', trang_thai: 'khong_dung', sua: 'setup:prod:aws' } }; } // AC-382
   if (p === '/sm/day-thu' && method === 'POST') return S.day || { loi: 'not mocked day-thu' }; // AC-382: kế hoạch Push
   if (p === '/sm/dang-nhap' && method === 'POST') return S.pkce ? { ok: true, lenh: 'aws sso login --sso-session aeh', pkce: true } : { ok: true, lenh: 'aws sso login --use-device-code', pkce: false }; // AC-357
@@ -73,6 +74,8 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
     if (u.startsWith('/sm/luu')) S.luu = JSON.parse(o.body); // AC-416: thân POST /sm/luu (Fill › Save to file)
+    if (u.startsWith('/sm/fetch-mot')) S.fm = JSON.parse(o.body); // AC-383: tên gửi đi của Fetch
+    if (u.split('?')[0] === '/sm/day') S.dayB = JSON.parse(o.body); // AC-383: tên gửi đi của Push
     if (u.startsWith('/sm/so-truong')) S.soT = JSON.parse(o.body); // AC-394: thân POST /sm/so-truong (Paste JSON ở PROD)
     const cham = S.cham && S.cham(u); if (cham) await cham; // AC-392: giữ một lượt đọc lại để lượt sau về trước
     const d = reply(u, o.method || 'GET');
@@ -760,6 +763,90 @@ test('AC-382: Push PROD — het_phien thì nút Push tắt kèm callout lý do; 
   b = doc.querySelector('[data-push]');
   assert.ok(b && !tat(b), 'Push PROD bật');
 });
+
+// ══ AC-383 (FR-238, C-PROD-2 theo secret): S1 đọc được mà không ghi được, S2 AWS từ chối đọc. Lý do là chữ cạnh hàng (data-qnote) ══
+const sec383 = (svc, quyen) => ({ name: `prod/classforme/${svc}`, env: 'PROD', svc, keys: ['HOST'], upd: 5, arn: 'arn:x:' + svc, path: '/thu/PROD.json', fetched: null, quyen });
+const Q_S1 = { doc: true, ghi: false, ly_do_doc: '', ly_do_ghi: 'Role ProdOps cannot write this secret (PutSecretValue denied by IAM policy).' };
+const Q_S2 = { doc: false, ghi: true, ly_do_doc: 'Your role cannot read this secret (AccessDenied).', ly_do_ghi: '' };
+const nen383 = async (ds) => {
+  window.localStorage.m.clear();
+  Object.assign(S, { mx: null, loi_do: {}, dang_do: false, cmpOff: false, cham: null, tr: null, envs: ['SIT', 'PROD'], prod: AWS_OK, prodGoi: 0, ds, fm: null, fmR: null, dayB: null });
+  S.profile = [{ id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT', 'PROD'], status: 'ok', left: null, shared: false }];
+  await dung();
+  JIG.secret.go('list'); await ngat(60);
+};
+const row383 = (svc) => doc.querySelector(`[data-n="prod/classforme/${svc}"]`);
+const off383 = (b) => !!b && b.getAttribute('disabled') !== null;
+
+test('AC-383: S2 doc=false → Fetch của hàng tắt, lý do cạnh hàng; S1 vẫn Fetch được; Fetch PROD (cả nhóm) chỉ gửi S1 và nói rõ 1 secret bị bỏ', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.fm = null; window.localStorage.m.clear(); });
+  await nen383({ own: [sec383('order', Q_S1), sec383('notification', Q_S2)], hidden: 0, envs: ['PROD'] });
+  const f1 = row383('order').querySelector('[data-a="fetch"]'), f2 = row383('notification').querySelector('[data-a="fetch"]');
+  assert.ok(off383(f2) && f2.getAttribute('data-q-tat') !== null, 'Fetch S2 tắt');
+  assert.match(row383('notification').querySelector('[data-qnote]').textContent, /cannot read this secret/, 'lý do là chữ trong DOM');
+  assert.ok(!off383(f1), 'Fetch S1 bật (đọc được)');
+  assert.ok(!row383('order').querySelector('[data-qnote]'), 'S1 không có ghi chú quyền đọc');
+  bam(doc.querySelector('[data-fetchall="PROD"]')); await ngat();
+  const m = hop();
+  assert.ok(m, 'hộp Fetch mở');
+  assert.match(m.querySelector('[data-qskip]').textContent, /1 secret is skipped/);
+  goO(m.querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(S.fm && S.fm.ten, ['prod/classforme/order'], 'Fetch all không gửi S2');
+});
+
+test('AC-383: Fetch bị AWS từ chối (tu_choi) → trang đọc lại /sm/ds, hàng đó tắt Fetch', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.fm = null; S.fmR = null; window.localStorage.m.clear(); });
+  let lan = 0; // lượt đọc /sm/ds sau khi đã POST /sm/fetch-mot (cầu đã học doc=false)
+  await nen383(() => ({ own: [sec383('order', S.fm && ++lan ? { ...Q_S1, doc: false, ly_do_doc: 'Your role cannot read this secret (AccessDenied).' } : Q_S1)], hidden: 0, envs: ['PROD'] }));
+  S.fmR = { loi: 'Your role cannot read prod/classforme/order (AccessDenied). The file is unchanged.', tu_choi: ['prod/classforme/order'] };
+  bam(row383('order').querySelector('[data-a="fetch"]')); await ngat();
+  goO(hop().querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(hop())); await ngat(60);
+  assert.ok(lan >= 1, 'đọc lại /sm/ds sau tu_choi');
+  assert.ok(off383(row383('order').querySelector('[data-a="fetch"]')), 'lần sau Fetch S1 tắt');
+});
+
+test('AC-383: dang_kiem_quyen → trang hỏi lại /sm/ds tới khi cầu có quyền, rồi thôi hỏi', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; window.localStorage.m.clear(); });
+  let n = 0;
+  const cho1 = { doc: null, ghi: null, ly_do_doc: '', ly_do_ghi: 'Checking permission…' };
+  await nen383(() => (++n < 3 ? { own: [sec383('notification', cho1)], hidden: 0, envs: ['PROD'], dang_kiem_quyen: true } : { own: [sec383('notification', Q_S2)], hidden: 0, envs: ['PROD'] }));
+  assert.ok(!off383(row383('notification').querySelector('[data-a="fetch"]')), 'chưa biết quyền đọc: chưa tắt');
+  await cho(100); await ngat(60);
+  assert.ok(n >= 3, 'hỏi lại khi còn dang_kiem_quyen');
+  assert.ok(off383(row383('notification').querySelector('[data-a="fetch"]')), 'có kết quả: vẽ lại hàng, không cần mở lại màn');
+  const da = n; await cho(80); await ngat(30);
+  assert.strictEqual(n, da, 'hết dang_kiem_quyen thì thôi hỏi');
+});
+
+test('AC-383: Push PROD — S1 ghi=false: ô tắt, không tích, lý do cạnh hàng; Select all không tích S1; ghi null «Permission not checked» vẫn chọn được; POST chỉ gửi ô bật', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.day = null; S.dayB = null; window.localStorage.m.clear(); });
+  S.day = { ma: 'm1', profile: 'aeh-prod', env: 'PROD', prod: AWS_OK, muc: [
+    { key: 'prod/classforme/order', ghi: true, chon: false, them: [], doi: ['HOST'], bot: [], canh_bao: [], quyen: { ghi: false, ly_do: Q_S1.ly_do_ghi } },
+    { key: 'prod/classforme/notification', ghi: true, chon: true, them: [], doi: ['A'], bot: [], canh_bao: [], quyen: { ghi: null, ly_do: 'Permission not checked: Jig could not read the IAM policy of this role.' } }] };
+  await nen383({ own: [], hidden: 0, envs: ['PROD'] });
+  JIG.secret.go('push'); await ngat(60);
+  const b = doc.querySelectorAll('[data-env]').find((x) => x.dataset.env === 'PROD'); if (b) { bam(b); await ngat(60); }
+  const r1 = row383('order'), r2 = row383('notification'), c1 = r1.querySelector('.check'), c2 = r2.querySelector('.check');
+  assert.ok(c1.disabled && !c1.checked, 'S1 ô tắt, không tích (falsifier PRD: Push của S1 không bật)');
+  assert.match(r1.querySelector('[data-qnote]').textContent, /PutSecretValue denied by IAM policy/, 'lý do cạnh hàng');
+  assert.ok(!c2.disabled && c2.checked, 'ghi null vẫn chọn được');
+  assert.match(r2.querySelector('[data-qnote]').textContent, /Permission not checked/);
+  const all = doc.querySelector('[data-all]');
+  doi(all, 'change', false); assert.ok(!c2.checked && !c1.checked);
+  doi(all, 'change', true); assert.ok(c2.checked && !c1.checked, 'Select all không tích S1');
+  bam(doc.querySelector('[data-push]')); await ngat();
+  goO(hop().querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(hop())); await ngat(60);
+  assert.deepStrictEqual(S.dayB && S.dayB.chon, ['prod/classforme/notification'], 'POST /sm/day chỉ có ô bật');
+});
+
+test('AC-383: Fill «Save and push» PROD — mục ghi=false thì lưu tệp, không gọi /sm/day, nêu lý do', () => {
+  const fill = JS383.slice(JS383.indexOf('async function setPush'), JS383.indexOf('// ── Compare with code'));
+  assert.ok(/if \(noWrite\(mm\)\) \{ stop\('Saved to the file, not pushed: '/.test(fill) && fill.indexOf('noWrite(mm)') < fill.indexOf("JIG.post('/sm/day',"), 'chặn trước POST /sm/day');
+});
+const JS383 = fs.readFileSync(path.join(G, 'man/secret/trang/sm.js'), 'utf8');
 
 // ══ AC-416 (FR-244, D-80): PROD hiện nhờ tệp PROD đã lưu, chưa có profile PROD ở Setup (C-PROD-1 aws thieu chua_dat). Ghi AWS PROD tắt kèm lý do
 // (callout #pg-aws, nút mở Setup), không còn «Go to Secrets»; Fill PROD «Save to file» vẫn dùng được (sửa tệp trên Mac không cần AWS).

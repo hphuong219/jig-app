@@ -276,7 +276,7 @@ def ca_vai():
         goi.append(names)
         aws = json.loads(AWS.read_text())
         out.write_text(json.dumps([{"secret_key": n, "secret_value": aws[n]} for n in names]))
-        return 0, ""
+        return 0, "", []  # AC-383: get_values trả thêm tên AWS từ chối
     midnight.secrets = lambda pid, new=False: {"own": [{"name": "aeh-prod-api", "env": "PROD"}]}
     midnight._profile = lambda pid: {"id": pid, "region": "ap-southeast-1", "status": "ok", "envs": ["PROD"]}
     midnight.sm_ds.get_values = lay

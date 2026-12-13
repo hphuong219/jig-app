@@ -47,6 +47,12 @@ function envBtn(E, { label, icon: ic, kind = '', attrs = {} }) {
   return `<button class="btn${kind ? ' ' + kind : ''}"${at}>${ic ? icon(ic) : ''}${esc(label)}</button>`;
 }
 
+// AC-383 (FR-238, C-PROD-2 theo secret): cầu gắn `quyen` {doc, ghi, ly_do_doc, ly_do_ghi} vào hàng PROD. doc=false: AWS từ chối đọc (Fetch tắt);
+// ghi=false: role không ghi được (Push bỏ tích, ô tắt); null: chưa biết («Permission not checked», vẫn bật). Lý do là chữ trong DOM, không chỉ title.
+const noRead = (s) => !!(s && s.quyen && s.quyen.doc === false);
+const noWrite = (c) => !!(c && c.quyen && c.quyen.ghi === false);
+const qNote = (t, kind = 'err') => `<span class="sm-qnote ${kind}" data-qnote>${icon(kind === 'err' ? 'lock' : 'alert')}${esc(t)}</span>`;
+
 // D-76: cầu còn dò account của env (dang_do) thì đọc lại sau 4 giây, tới khi dò xong. S4: chỉ vẽ lại câu báo lỗi dò và thẻ profile
 // (ui.onProfiles của tab Secrets), không dựng lại cả màn: dựng lại huỷ luồng Sign in đang chạy, mất focus, cuộn và ngăn kéo đang mở.
 function watchDo() {
@@ -289,6 +295,7 @@ function drawList(body) {
     if (k.loi) { out.innerHTML = errCard(k.loi, true); out.querySelector('[data-retry]').onclick = () => load(true); return; }
     listed = k;
     if (k.prod) setProd(k.prod); // AC-382: /sm/ds có PROD thì kèm C-PROD-1 của AWS PROD
+    clearTimeout(ui.qT);
     // M-SM14: chip env của thẻ profile theo env tìm thấy secret thật
     const chips = profEl.querySelector('.sm-envs'), found = foundEnvs();
     if (chips && found.length) chips.innerHTML = found.map((e) => `<span class="sm-envchip">${envDot(e)}${esc(e)}</span>`).join('');
@@ -333,19 +340,26 @@ function drawList(body) {
         <div class="list stagger">${l.map((s, i) => rowHtml(s, i)).join('')}</div></section>`).join('');
     }
     ui.onProd = () => { if (groups.isConnected && own.some((s) => s.env === 'PROD')) list(); }; // AC-382: AWS PROD đổi trạng thái thì vẽ lại nút Fetch PROD
+    // AC-383: cầu còn kiểm quyền ghi ở nền (dang_kiem_quyen) thì đọc lại /sm/ds sau 1,5 giây, chỉ vẽ lại danh sách
+    const reread = async () => {
+      const k = await JIG.get('/sm/ds?profile=' + encodeURIComponent(cur.id));
+      if (!groups.isConnected || k.loi || k.dang_nhap) return;
+      listed = k; own.splice(0, own.length, ...k.own); list(); watchRights(k);
+    };
+    const watchRights = (k) => { clearTimeout(ui.qT); if (k && k.dang_kiem_quyen) ui.qT = setTimeout(() => { if (groups.isConnected) reread(); }, 1500); };
     function missOf(s) { const f = s.fetched; return f && s.keys ? s.keys.filter((k) => !f.keys.includes(k)).length : 0; }
     function rowHtml(s, i) {
       const f = s.fetched, miss = missOf(s);
       return `<div class="row sm-row" data-n="${esc(s.name)}" style="--i:${i}">
-        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}</div>
+        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}${noRead(s) ? qNote(s.quyen.ly_do_doc || 'Your role cannot read this secret.') : ''}</div>
         <button class="sm-keys" data-a="keys" data-tip="See key names">${icon('key')}${s.keys ? s.keys.length : '?'}</button>
         <span class="faint sm-upd">${ago(s.upd)}</span>
-        <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button>${envBtn(s.env, { label: 'Fetch', icon: 'download', kind: 'sm', attrs: { 'data-a': 'fetch' } })}</div>
+        <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button>${noRead(s) ? `<button class="btn sm" data-a="fetch" data-q-tat disabled aria-label="Fetch ${esc(s.name)}: your role cannot read it">${icon('download')}Fetch</button>` : envBtn(s.env, { label: 'Fetch', icon: 'download', kind: 'sm', attrs: { 'data-a': 'fetch' } })}</div>
         <span class="sm-prog"><i></i></span></div>`;
     }
     groups.onclick = (e) => {
       const ca = e.target.closest('[data-cmp]'); if (ca) { ui.cmpFrom = ca.dataset.cmp; JIG.secret.go('env'); return; }
-      const fa = e.target.closest('[data-fetchall]'); if (fa) return fetchFlow(own.filter((s) => s.env === fa.dataset.fetchall));
+      const fa = e.target.closest('[data-fetchall]'); if (fa) { const all = own.filter((s) => s.env === fa.dataset.fetchall); return fetchFlow(all.filter((s) => !noRead(s)), all.filter(noRead).length); } // AC-383: Fetch all bỏ secret AWS từ chối đọc
       const row = e.target.closest('[data-n]'), a = e.target.closest('[data-a]'); if (!row || !a) return;
       const s = own.find((x) => x.name === row.dataset.n);
       if (a.dataset.a === 'path') JIG.copy(s.name, 'Full path copied');
@@ -353,19 +367,20 @@ function drawList(body) {
       if (a.dataset.a === 'fetch') fetchFlow([s]);
     };
     // Fetch về file: luôn gõ tên env (FR-171, chữ hoa M-SM7); value đi thẳng vào file, không qua trang. Một secret thì GỘP vào tệp (FR-204).
-    async function fetchFlow(ds) {
-      if (!ds.length) return;
+    async function fetchFlow(ds, skip = 0) {
+      const no = ds.filter(noRead); ds = ds.filter((s) => !noRead(s)); skip += no.length; // AC-383: cả lối Fetch từ ngăn kéo Keys
+      if (!ds.length) { if (skip) JIG.toast(esc(no.length === 1 ? no[0].quyen.ly_do_doc || 'Your role cannot read this secret.' : `Your role cannot read ${skip} of these secrets.`), 'err'); return; }
       const env = ds[0].env, one = ds.length === 1;
       if (!prodOk(env)) { JIG.toast(esc(JIG.prodGate(PRODA, undefined, 'write').why), 'err'); return; } // AC-382: cả lối Fetch từ ngăn kéo Keys
       const ok = await JIG.confirm({
         title: one ? `Fetch ${esc(ds[0].svc)} (${esc(env)}) to file` : `Fetch ${ds.length} ${esc(env)} secrets to file`, danger: env === 'PROD' || env === 'PREPROD', confirm: 'Fetch', typeToConfirm: env,
-        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Open <b>Keys</b> to see the values after that.</p>`,
+        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Open <b>Keys</b> to see the values after that.</p>${skip ? `<p class="sm-qskip" data-qskip>${icon('lock')}${skip} ${skip === 1 ? 'secret is' : 'secrets are'} skipped: your role cannot read ${skip === 1 ? 'it' : 'them'}.</p>` : ''}`,
       });
       if (!ok) return;
       const rows = ds.map((s) => groups.querySelector(`[data-n="${CSS.escape(s.name)}"]`)).filter(Boolean);
       rows.forEach((r) => r.classList.add('sm-busy')); rows[0]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       const r = await JIG.post('/sm/fetch-mot', { profile: cur.id, env, ten: ds.map((s) => s.name), xac_nhan: env });
-      if (r.loi) { rows.forEach((x) => x.classList.remove('sm-busy')); JIG.toast(esc(r.loi), 'err'); if (r.dang_nhap) { cur.status = 'expired'; drawProf(); load(); } return; }
+      if (r.loi) { rows.forEach((x) => x.classList.remove('sm-busy')); JIG.toast(esc(r.loi), 'err'); if (r.dang_nhap) { cur.status = 'expired'; drawProf(); load(); } else if (r.tu_choi) reread(); return; } // AC-383: AWS vừa từ chối đọc → vẽ lại hàng (Fetch tắt)
       const k = await JIG.get('/sm/ds?profile=' + encodeURIComponent(cur.id));
       if (!k.loi) { listed = k; own.splice(0, own.length, ...k.own); }
       for (const s of ds) {
@@ -375,7 +390,7 @@ function drawList(body) {
       }
       JIG.toast(`Fetched ${one ? esc(ds[0].svc) : ds.length + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>`);
     }
-    list();
+    list(); watchRights(listed);
   }
 
   drawProf(); load();
@@ -1014,6 +1029,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     if (k.loi) return stop('Saved to the file, not pushed: ' + k.loi);
     const mm = (k.muc || []).find((y) => y.key === s.key);
     if (!mm || !mm.ghi) { msg('info', 'Saved to the file. AWS already has this value: nothing to push.'); return readFill(true); }
+    if (noWrite(mm)) { stop('Saved to the file, not pushed: ' + (mm.quyen.ly_do || 'your role cannot write this secret.')); return readFill(true); } // AC-383: C-PROD-2 theo secret
     const other = [...mm.them, ...mm.doi, ...mm.bot].filter((x) => x !== f.ten);
     if (other.length || mm.bot.length || mm.canh_bao.length) { stop(`Saved to the file, not pushed: other fields of ${s.ten} also differ from AWS (${other.join(', ') || mm.canh_bao.join(' ')}). Review them in Push to AWS.`); return readFill(true); }
     const r = await JIG.post('/sm/day', { ma: k.ma, xac_nhan: E, chon: [s.key] });
@@ -1155,10 +1171,10 @@ function drawPush(body) {
     const ch = (k.muc || []).filter((m) => m.ghi);
     if (!ch.length) { res.innerHTML = `<div class="card"><div class="empty">${icon('check')}<b>The file matches AWS</b><span>Nothing to push for ${esc(E)}.</span></div></div>`; return; }
     res.innerHTML = `${E === 'PROD' ? '<div class="sm-pgnote" data-pgnote></div>' : ''}<div class="card"><div class="card-head"><h3>Changes to write</h3><span class="badge info">${ch.length}</span><span class="faint" style="font-size:var(--fs-sm)">profile ${esc(k.profile)}</span></div>
-      <div class="row head sm-prow"><input type="checkbox" class="check" ${ch.every((c) => c.chon) ? 'checked' : ''} data-all aria-label="Select all"><span>Secret</span><span>Changes</span></div>
-      <div class="list stagger">${ch.map((c, i) => `<label class="row sm-prow" style="--i:${i}" data-n="${esc(c.key)}"><input type="checkbox" class="check" ${c.chon ? 'checked' : ''}><code>${esc(c.key)}</code><span class="sm-chg">${c.them.length ? `<span class="badge ok">+${c.them.length} added</span>` : ''}${c.doi.length ? `<span class="badge warn">~${c.doi.length} changed</span>` : ''}${c.bot.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">−${c.bot.length} removed</span>` : ''}${!c.bot.length && c.canh_bao.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">${icon('alert')}empty</span>` : ''}</span></label>`).join('')}</div>
+      <div class="row head sm-prow"><input type="checkbox" class="check" ${ch.every((c) => c.chon || noWrite(c)) ? 'checked' : ''} data-all aria-label="Select all"><span>Secret</span><span>Changes</span></div>
+      <div class="list stagger">${ch.map((c, i) => `<label class="row sm-prow${noWrite(c) ? ' sm-qoff' : ''}" style="--i:${i}" data-n="${esc(c.key)}"><input type="checkbox" class="check" ${c.chon ? 'checked' : ''}${noWrite(c) ? ' disabled data-q-tat' : ''}><span class="sm-pname"><code>${esc(c.key)}</code>${noWrite(c) ? qNote(c.quyen.ly_do || 'Your role cannot write this secret.') : c.quyen && c.quyen.ghi === null && c.quyen.ly_do ? qNote(c.quyen.ly_do, 'warn') : ''}</span><span class="sm-chg">${c.them.length ? `<span class="badge ok">+${c.them.length} added</span>` : ''}${c.doi.length ? `<span class="badge warn">~${c.doi.length} changed</span>` : ''}${c.bot.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">−${c.bot.length} removed</span>` : ''}${!c.bot.length && c.canh_bao.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">${icon('alert')}empty</span>` : ''}</span></label>`).join('')}</div>
       <div class="card-pad sm-pfoot"><span class="faint">Field names only; values are not shown.</span><span class="sm-pushslot" data-pushslot></span></div></div>`;
-    const boxes = () => [...res.querySelectorAll('.list .check')];
+    const boxes = () => [...res.querySelectorAll('.list .check')].filter((b) => !b.disabled); // AC-383: ô của secret không ghi được không chọn được
     res.querySelector('[data-all]').onchange = (e) => boxes().forEach((b) => { b.checked = e.target.checked; });
     // AC-382: nút Push (và callout lý do khi PROD) vẽ riêng để trạng thái AWS PROD đổi thì chỉ vẽ lại phần này, không mất các ô đã chọn
     const paint = () => {
