@@ -145,3 +145,25 @@ test('AC-486 dòng huỷ trước khi gửi hiện «Cancelled» trung tính (kh
   assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
   assert.match(shell.slice(shell.indexOf('const HD_KQ'), shell.indexOf('const HD_KQ') + 200), /huy: 'Cancelled'/);
 });
+
+test('AC-389 dòng từ chối của năm màn (Jenkins, Waiting, Argo, Secrets, API) đều hiện «Refused» nặng kèm «as <danh tính>»; lọc «refused» ra đủ', async () => {
+  const ds = [
+    ['trigger', 'jenkins', 'ops@jenkins'], ['approve', 'jenkins', 'ops@jenkins'], ['argo-sync', 'argo', 'ops@argo'],
+    ['fetch', 'aws', 'u@x (ProdRole)'], ['push', 'aws', 'u@x (ProdRole)'], ['api-call', 'keycloak', 'alice'],
+  ];
+  const t = mo([...ds.map(([tt, nguon, danh_tinh], i) => dong(`${HOM} 1${i}:00:00`, tt, { env: 'PROD', ket_qua: 'tu_choi', nguon, danh_tinh })).reverse(),
+    dong(HOM + ' 08:00:00', 'push', { env: 'uat', doi_tuong: 'acc' })]);
+  t.moHoatDong(); await ngat();
+  const r = [...t.$('#hd-ds').querySelectorAll('.hd-dong')];
+  assert.equal(r.length, 7);
+  ds.slice().reverse().forEach(([tt, , ai], i) => {
+    assert.equal(r[i].querySelector('.kq').textContent, 'Refused', tt);
+    assert.ok(r[i].querySelector('.kq').classList.contains('nang'), tt);
+    assert.equal(r[i].querySelector('.hd-ai b').textContent, ai, tt);
+    assert.match(r[i].textContent, new RegExp('as ' + ai.replace(/[()]/g, '\\$&')), tt);
+  });
+  assert.equal(r[6].querySelector('.hd-ai'), null);
+  const o = t.$('#hd-o');
+  o.value = 'refused'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 6);
+});

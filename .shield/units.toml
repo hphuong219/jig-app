@@ -4242,3 +4242,27 @@ scope = ["nguon/aws/sm_boto.py", "nguon/aws/sm_ds.py", "man/secret/cau/midnight.
 receipt_cmd = "python3 tools/bien_lai.py AC-383 man/secret/tests/sm_midnight.py"
 falsifier = "aws giả, secret S1 đọc được mà không ghi được: Push của S1 bật thì sai. Gọi thử bằng PutSecretValue thì sai. Push bị AccessDenied mà lần sau nút vẫn bật thì sai"
 after = ["AC-382"]
+
+[[unit]]
+id = "AC-389"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Activity ghi danh tính theo màn: mỗi thao tác ghi ở PROD (kể cả bị 401/403) gọi log_action(nguon=...)"
+scope = ["cau/activity.py", "tests/nhat_ky_prod.py", "tests/hoat_dong.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-389 tests/nhat_ky_prod.py tests/hoat_dong.test.cjs"
+falsifier = "Mỗi màn: ghi PROD với nguồn giả trả 403 mà Activity không có dòng 403 kèm danh tính thì sai"
+after = ["AC-371", "AC-375", "AC-378", "AC-381", "AC-386", "AC-388"]
+
+[[unit]]
+id = "AC-391"
+type = "AC"
+fr = ["FR-241"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Quét lại bằng chứng e2e toàn app sau đợt (commit AC-362 làm lệch e2e mọi đơn vị); làm trước khi phát hành"
+scope = [".shield/sas-jig/bien-ban/**"]
+receipt_cmd = "python3 .sas-jig/sword/sj_dau.py phat-hanh --khong-chay --tu e5c279c"
+falsifier = "sj_dau.py phat-hanh báo đơn vị nào lệch e2e thì sai"
+after = ["AC-362", "AC-363", "AC-364", "AC-365", "AC-366", "AC-367", "AC-368", "AC-369", "AC-370", "AC-371", "AC-372", "AC-373", "AC-374", "AC-375", "AC-376", "AC-377", "AC-378", "AC-379", "AC-380", "AC-381", "AC-382", "AC-383", "AC-384", "AC-385", "AC-386", "AC-387", "AC-388", "AC-389", "AC-390", "AC-392", "AC-393", "AC-394"]
