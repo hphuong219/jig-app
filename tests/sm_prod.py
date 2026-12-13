@@ -180,6 +180,30 @@ def ca_che():
     check("AC-384 Activity compare-env: «values shown» không kể PROD", "values shown: UAT" in them and "PROD-VAL" not in them, them[-400:])
 
 
+def ca_fill_che():
+    """AC-394 (FR-238, D-79, Q2-5 a): /sm/truong PROD không có value (gt null, an, ngan do cầu tính); /sm/so-truong chỉ trả tên field trùng."""
+    LAM.write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "PROD-VAL-db", "KEY": "PROD-VAL-k", "RONG": " "}}]))
+    goc = sm.matrix.byte_rules
+    sm.matrix.byte_rules = lambda: {"KEY": (32, "≥ 32 bytes"), "DB_URL": (5, "≥ 5 bytes"), "RONG": (32, "≥ 32 bytes")}
+    try:
+        f, u = sm.sm_fields("prod"), sm.sm_fields("uat")
+    finally:
+        sm.matrix.byte_rules = goc
+    tr = {t["ten"]: t for s in f.get("service", []) for t in s["truong"]}
+    check("AC-394 /sm/truong PROD: không value nào (gt null, an), co giữ; ngan = số byte khi ngắn hơn min_byte, value rỗng hay đủ dài thì 0",
+          not f.get("loi") and "PROD-VAL" not in json.dumps(f) and all(t["gt"] is None and t["an"] is True for t in tr.values())
+          and [tr[k]["co"] for k in ("DB_URL", "KEY", "RONG")] == [True, True, False] and [tr[k]["ngan"] for k in ("DB_URL", "KEY", "RONG")] == [0, 10, 0], f)
+    ut = [t for s in u.get("service", []) for t in s["truong"]]
+    check("AC-394 /sm/truong env khác PROD giữ value, không cờ an", not u.get("loi") and ut and all(isinstance(t["gt"], str) and "an" not in t for t in ut) and any(t["gt"] for t in ut), u)
+    r = sm.sm_same_values("prod", "aeh-prod-api", {"DB_URL": "PROD-VAL-db", "KEY": "khac", "MOI": "x", "RONG": " "})
+    check("AC-394 /sm/so-truong: chỉ tên field trùng (DB_URL; RONG trùng chữ trống), không value", r == {"trung": ["DB_URL", "RONG"]}, r)
+    bad = [sm.sm_same_values("prod", "aeh-prod-api", {}), sm.sm_same_values("prd", "aeh-prod-api", {"KEY": "x"}), sm.sm_same_values("prod", "aeh-prod-api", {"bad name": "x"}),
+           sm.sm_same_values("prod", "aeh-prod-api", {"KEY": 1}), sm.sm_same_values("prod", "khong-co", {"KEY": "x"}), sm.sm_same_values("prod", "aeh-prod-api", ["KEY"])]
+    check("AC-394 /sm/so-truong: yêu cầu lạ, secret không có trong tệp thì loi, không value", all(set(x) == {"loi"} for x in bad) and "PROD-VAL" not in json.dumps(bad), bad)
+    from man.secret.cau import ROUTES, SCOPE
+    check("AC-394 route POST /sm/so-truong khai owner project_post", ("POST", "/sm/so-truong") in ROUTES and SCOPE.get(("POST", "/sm/so-truong")) == "project_post")
+
+
 def ca_tay():
     shutil.rmtree(D("prod"))
     D("prod").mkdir(parents=True)
@@ -217,7 +241,7 @@ def ca_vai():
     sm.push_plans.pop("kh-dev", None)
 
 
-for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("che value PROD", ca_che), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
+for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("che value PROD", ca_che), ("Fill PROD che", ca_fill_che), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
     thu(ten, f)
 shutil.rmtree(T, ignore_errors=True)
 print(("XANH" if not sai else f"HONG {sai}") + f" · {so} phép thử")

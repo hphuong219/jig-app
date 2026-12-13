@@ -507,13 +507,15 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
 
 
 def sm_fields(env: str) -> dict:
-    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, không ghi nhật ký."""
+    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, không ghi nhật ký.
+    AC-394 (FR-238, D-79): PROD che mặc định — mỗi field `gt: null`, `an: true`, `ngan` = số byte của value đang có khi ngắn hơn `min_byte` (cầu tính thay trang);
+    trang xem một field bằng /sm/gia-tri?field=, so value định dán bằng /sm/so-truong (không trả value)."""
     if env not in config.SM_ENV:
         return {"loi": "Invalid environment."}
     file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
     if not file.is_file():
         return {"loi": f"No secret file for {env} yet."}
-    used, rules = fill_compare(env), matrix.byte_rules()
+    used, rules, hidden = fill_compare(env), matrix.byte_rules(), goi_y.is_prod(env)
     target = (used or {}).get("dich") or {}
     found, skipped = [], []  # skipped: secret không phải tập field (một giá trị) nên Fill không sửa được; chỉ tên và lý do, không bao giờ có giá trị
     for e in json.loads(file.read_text(encoding="utf-8")):
@@ -544,7 +546,12 @@ def sm_fields(env: str) -> dict:
         def o(f, g, new):
             has, rule = str(g if g is not None else "").strip() != "", rules.get(f) or (0, "")
             no_def = f in no_default and f not in default and not has  # chưa có hay rỗng mà mã không có mặc định: phải điền
-            return {"ten": f, "gt": "" if g is None else str(g), "co": has, "bi_mat": is_secret(f), "can": f in need or no_def, "khong_md": no_def and f not in need, "canh_bao": f in warn,
+            if hidden:  # AC-394: value PROD không rời cầu; chỉ cờ có value và số byte khi phạm luật độ dài (như tooShort của trang)
+                size = len(str(g).encode("utf-8")) if has else 0
+                shown = {"gt": None, "an": True, "ngan": size if rule[0] and size < rule[0] else 0}
+            else:
+                shown = {"gt": "" if g is None else str(g)}
+            return {"ten": f, **shown, "co": has, "bi_mat": is_secret(f), "can": f in need or no_def, "khong_md": no_def and f not in need, "canh_bao": f in warn,
                     "moi": new, "the": card.get(f, []), "mac_dinh": default.get(f, ""), "goi": call.get(f, ""), "min_byte": rule[0], "luat": rule[1]}
         items = sorted((o(f, g, False) for f, g in v.items()), key=lambda d: (d["co"], not d["can"], d["khong_md"], d["ten"]))  # bắt buộc trước, không mặc định sau
         items += sorted((o(f, None, True) for f in (need | read) - set(v)), key=lambda d: (not d["can"], d["khong_md"], d["ten"] in default, d["ten"]))
@@ -638,6 +645,24 @@ def sm_paste_log(env: str, service: str, count) -> dict:
         return {"loi": "Invalid request."}
     activity.log_action("paste-fill", "ok", env=env, doi_tuong=service, ghi_chu="%d fields filled from a paste, not saved yet" % count)
     return {"ok": True}
+
+
+def sm_same_values(env: str, secret_key: str, values) -> dict:
+    """AC-394 (Q2-5 a): Paste JSON ở PROD giữ «skipped: same value already» mà value không về trang. Trang gửi value định dán của một secret,
+    cầu so với tệp làm việc và chỉ trả TÊN field trùng; không trả value, không ghi nhật ký (paste-fill ghi ở /sm/dan)."""
+    if env not in config.SM_ENV or not isinstance(secret_key, str) or not isinstance(values, dict) or not 0 < len(values) <= 500 \
+            or any(not isinstance(f, str) or not FIELD_NAME.match(f) or not isinstance(v, str) or len(v) > 8192 for f, v in values.items()):
+        return {"loi": "Invalid request."}
+    file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
+    try:
+        entry = next((e for e in json.loads(file.read_text(encoding="utf-8")) if isinstance(e, dict) and e.get("secret_key") == secret_key), None)
+    except (OSError, ValueError):
+        return {"loi": f"No secret file for {env} yet."}
+    current = entry.get("secret_value") if entry else None
+    if not isinstance(current, dict):
+        return {"loi": "Some keys are not in this file. Reload the file."}
+    same = lambda a, b: secrets.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+    return {"trung": sorted(f for f, v in values.items() if f in current and current[f] is not None and same(str(current[f]), v))}
 
 
 def sm_save(env: str, replace: dict, confirm_code: str) -> dict:

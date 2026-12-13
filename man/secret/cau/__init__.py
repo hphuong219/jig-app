@@ -54,6 +54,7 @@ ROUTES = {
     ("POST", "/sm/day-lap"): lambda h, d: h._json(sm.sm_push_plan(str(d["env"]), str(d["profile"]))),
     ("POST", "/sm/day"): lambda h, d: h._json(sm.sm_push(str(d["ma"]), str(d["xac_nhan"]), str(d.get("ma_xn") or ""), [str(x) for x in d.get("chon") or []])),
     ("POST", "/sm/them-thieu"): lambda h, d: h._json(sm.sm_add_missing(d, str(d.get("ma_xn") or ""))),
+    ("POST", "/sm/so-truong"): lambda h, d: h._json(sm.sm_same_values(str(d.get("env") or ""), d.get("secret"), d.get("gt"))),  # AC-394: chỉ tên field trùng, không value
     ("POST", "/sm/dan"): lambda h, d: h._json(sm.sm_paste_log(str(d["env"]), str(d["service"]), d.get("so"))),
     ("POST", "/sm/luu"): lambda h, d: h._json(sm.sm_save(str(d["env"]), d["thay"], str(d.get("ma_xn") or ""))),
     ("POST", "/sm/bo-qua"): lambda h, d: h._json(matrix.ignore_add(d)),

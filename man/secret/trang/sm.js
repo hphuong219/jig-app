@@ -647,7 +647,8 @@ async function ignoreFlow(svc, env, ds, after) {
 }
 
 // ══ Fill secrets, Compare with code, Paste JSON (D-23, D-46, D-47): ngăn kéo dựng bằng component Midnight (drawer, .tabs, .row, .input, .btn, .badge, .callout),
-// thay trang 1.22 trong iframe. Không ô Confirmation code (Q-M2); ghi ở PREPROD, PROD gõ tên env (FR-171). Value đi qua trang ở đây như 1.22 (ngoại lệ thứ nhất của FR-18).
+// thay trang 1.22 trong iframe. Không ô Confirmation code (Q-M2); ghi ở PREPROD, PROD gõ tên env (FR-171). Value đi qua trang ở đây như 1.22 (ngoại lệ thứ nhất của FR-18),
+// trừ PROD (AC-394, FR-238, D-79): cầu trả gt null, an, ngan; Show đọc một field qua /sm/gia-tri; Paste JSON hỏi /sm/so-truong field nào trùng (không value).
 const FILTERS = [['can', 'Fields the code needs'], ['het', 'All fields'], ['trong', 'Empty fields only'], ['chua', 'Read by code, not in the file'], ['md', 'Has a code default']];
 const REPO_TAG = { mot_phan: ['partial', 'warn', 'Browser app: Jig compares variable names only. Required and defaults are not read.'], repo_trong: ['empty repo', '', 'The repo has no code yet. Nothing to compare.'], khong_so: ['not compared', '', 'Jig cannot read env variables in this code yet.'] };
 const repoTag = (n, why) => { const x = REPO_TAG[n]; return x ? `<span class="badge ${x[1]} sm-rtag" data-tip="${esc(why || x[2])}">${x[0]}</span>` : ''; };
@@ -655,6 +656,8 @@ const LAYER = { nang: 'err', vua: 'warn', ok: 'ok' };
 const NAME_OK = /^[A-Z][A-Z0-9_]{0,99}$/;
 const bytesOf = (v) => new TextEncoder().encode(String(v)).length;
 const tooShort = (d, v) => { v = String(v || ''); return d && d.min_byte && v.trim() && bytesOf(v) < d.min_byte ? bytesOf(v) : 0; };
+const fileShort = (d) => (d.an ? d.ngan || 0 : tooShort(d, d.gt)); // AC-394: value PROD che thì cầu tính số byte thiếu
+const hiddenIn = (d, k, draft) => !!d.an && !(k in draft); // value của tệp chưa ở trang: PROD chưa Show, chưa gõ
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Generate (1.22, yêu cầu 23/11): giá trị sinh trên Mac bằng crypto.getRandomValues, điền vào ô như khi gõ; chưa gửi đi đâu cho tới Save to file
@@ -698,15 +701,16 @@ function parsePaste(t) {
   }
   return Object.keys(gt).length ? { gt } : { loi: 'Nothing to fill.' };
 }
-function planPaste(s, gt, overwrite, draft) {
+// same: field mà cầu báo value trong tệp trùng value dán (/sm/so-truong, AC-394) — chỉ dùng cho field PROD còn che
+function planPaste(s, gt, overwrite, draft, same = []) {
   return Object.entries(gt).map(([ten, v]) => {
     const d = s.truong.find((x) => x.ten === ten), k = s.key + '|' + ten, r = (ok, why) => ({ ten, ok, why });
     if (!v.trim()) return r(false, 'skipped: empty value');
     if (!d) return r(false, s.co_doi_chieu ? 'skipped: not read by the code' : 'skipped: not in the file, and no Compare with code yet to tell whether the code reads it');
-    const cur = String(k in draft ? draft[k] : d.gt);
+    const hid = hiddenIn(d, k, draft), cur = hid ? '' : String(k in draft ? draft[k] : d.gt);
     if (tooShort(d, v)) return { ...r(false, `breaks a rule: ${bytesOf(v)} of ${d.min_byte} bytes`), block: true };
-    if (!cur.trim()) return r(true, d.moi ? 'fill a missing field' : 'fill an empty field');
-    if (cur === v) return r(false, 'skipped: same value already');
+    if (hid ? !d.co : !cur.trim()) return r(true, d.moi ? 'fill a missing field' : 'fill an empty field');
+    if (hid ? same.includes(ten) : cur === v) return r(false, 'skipped: same value already');
     if (!(k in draft) && (d.the || []).some(([, t]) => /^invalid value/.test(t))) return r(true, 'replace a value that breaks a rule');
     return overwrite ? r(true, 'replace the current value') : r(false, 'skipped: already has a value');
   }).sort((a, b) => b.ok - a.ok);
@@ -800,7 +804,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     }
     note();
     const loc = st.loc, find = st.q.trim().toUpperCase();
-    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!tooShort(f, f.gt) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft)) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
+    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!fileShort(f) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft)) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
     const cards = (K.service || []).map((s) => {
       const repo = !!find && (String(s.ten).toUpperCase().includes(find) || String(s.key).toUpperCase().includes(find));
       const fs = s.truong.filter((f) => match(s, f) && (!find || repo || f.ten.includes(find))), add = dr.added[s.key] || [];
@@ -838,10 +842,11 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     return t.join('');
   }
   function rowHtml(s, f) {
-    const k = s.key + '|' + f.ten, dr = draftOf(st.env), v = k in dr.draft ? dr.draft[k] : f.gt, fix = f.can && (!f.co || tooShort(f, f.gt)) || (f.the || []).some(([, t]) => /^invalid value/.test(t));
+    const k = s.key + '|' + f.ten, dr = draftOf(st.env), v = k in dr.draft ? dr.draft[k] : f.an ? '' : f.gt, fix = f.can && (!f.co || fileShort(f)) || (f.the || []).some(([, t]) => /^invalid value/.test(t));
+    const ph = f.moi ? (f.goi || 'not in the file') : f.an && f.co ? 'hidden · Show' : ''; // AC-394: PROD ô rỗng, value chỉ tới khi Show
     return `<div class="row sm-fl-row ${f.moi ? 'sm-fl-moi' : ''}" data-f="${esc(f.ten)}"><code class="sm-fl-name">${esc(f.ten)}</code><span class="sm-fl-tags" data-ftags>${tagsHtml(f)}</span>
-      <input class="input sm-fl-in" data-fin value="${esc(v)}" ${f.moi ? `placeholder="${esc(f.goi || 'not in the file')}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
-      <span class="sm-fl-act"><button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
+      <input class="input sm-fl-in" data-fin value="${esc(v)}" ${ph ? `placeholder="${esc(ph)}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
+      <span class="sm-fl-act">${f.an && f.co ? `<button class="btn ghost sm" data-fshow aria-label="Show ${esc(f.ten)} in ${esc(s.ten)}">${icon('eye')}Show</button>` : ''}<button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
   }
   const newErr = (s, x, dr) => (!x.ten ? '' : !NAME_OK.test(x.ten) ? 'Use capital letters, digits and _' : s.truong.some((f) => f.ten === x.ten) || (dr.added[s.key] || []).some((y) => y !== x && y.ten === x.ten) ? 'This field already exists' : '');
   const newHtml = (s, x, i) => `<div class="row sm-fl-row sm-fl-new" data-fnew-i="${i}"><input class="input sm-fl-in" data-fnn placeholder="NEW_FIELD" value="${esc(x.ten)}" aria-label="New field name in ${esc(s.ten)}" spellcheck="false" autocomplete="off"><span class="sm-fl-tags" data-fnt></span>
@@ -859,9 +864,17 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     };
     c.querySelectorAll('[data-f]').forEach((r) => {
       const f = s.truong.find((x) => x.ten === r.dataset.f), k = s.key + '|' + f.ten, i = r.querySelector('[data-fin]'), tags = r.querySelector('[data-ftags]');
-      const shortTag = () => { const b = tooShort(f, i.value); tags.querySelector('.sm-fl-short')?.remove(); if (b) tags.insertAdjacentHTML('afterbegin', `<span class="badge err sm-fl-short">too short: ${b} of ${f.min_byte} bytes</span>`); };
-      i.oninput = () => { if (i.value === f.gt) delete dr.draft[k]; else dr.draft[k] = i.value; shortTag(); count(); };
+      const shortTag = () => { const b = f.an && i.value === '' ? f.ngan || 0 : tooShort(f, i.value); tags.querySelector('.sm-fl-short')?.remove(); if (b) tags.insertAdjacentHTML('afterbegin', `<span class="badge err sm-fl-short">too short: ${b} of ${f.min_byte} bytes</span>`); };
+      i.oninput = () => { if (f.an ? i.value === '' : i.value === f.gt) delete dr.draft[k]; else dr.draft[k] = i.value; shortTag(); count(); }; // PROD che: ô rỗng = không đổi
       shortTag();
+      r.querySelector('[data-fshow]')?.addEventListener('click', async (e) => { // AC-394: Show đúng một field (Activity reveal ghi secret:field)
+        const b = e.currentTarget; b.disabled = true;
+        const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(st.env.toLowerCase())}&secret=${encodeURIComponent(s.key)}&field=${encodeURIComponent(f.ten)}`);
+        if (!g.gt || typeof g.gt[f.ten] !== 'string') { b.disabled = false; msg('err', esc(g.loi || `Could not read ${f.ten}.`)); return; }
+        f.gt = g.gt[f.ten]; f.an = false; delete f.ngan;
+        if (!(k in dr.draft)) i.value = f.gt; else if (dr.draft[k] === f.gt) delete dr.draft[k];
+        i.removeAttribute('placeholder'); b.remove(); shortTag(); count();
+      });
       r.querySelector('[data-fgen]').onclick = (e) => genMenu(e.currentTarget, i, `${f.ten} in ${s.ten}`);
       r.querySelector('[data-fsp]')?.addEventListener('click', (e) => setPush(s, f, e.currentTarget));
     });
@@ -942,10 +955,19 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
         m.querySelector('[data-pfile]').onclick = () => fin.click();
         fin.onchange = async () => { const f = fin.files && fin.files[0]; fin.value = ''; if (!f) return; if (f.size > 262144) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>The file is larger than 256 KB.</span></div>`; return; } tx.value = await f.text(); reset(); };
         m.querySelector('[data-pfetch]')?.addEventListener('click', () => { done(false); d.close(); JIG.secret.go('list'); });
-        m.querySelector('[data-pprev]').onclick = () => {
+        m.querySelector('[data-pprev]').onclick = async () => {
           reset(); const p = parsePaste(tx.value); if (p.loi) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>${esc(p.loi)}</span></div>`; return; }
           const s = K.service.find((x) => x.key === sv.value); if (!s) return;
-          const rows = planPaste(s, p.gt, ov.checked, dr.draft), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
+          // AC-394 (Q2-5 a): field PROD còn che có value — cầu so value dán với tệp, chỉ trả tên field trùng
+          const ask = Object.fromEntries(Object.entries(p.gt).filter(([t, v]) => { const f = s.truong.find((x) => x.ten === t); return f && f.co && v.trim() && hiddenIn(f, s.key + '|' + t, dr.draft); }));
+          let same = [];
+          if (Object.keys(ask).length) {
+            const tx0 = tx.value, ov0 = ov.checked, sv0 = sv.value, c = await JIG.post('/sm/so-truong', { env: E.toLowerCase(), secret: s.key, gt: ask });
+            if (tx.value !== tx0 || ov.checked !== ov0 || sv.value !== sv0) return; // ô đổi trong lúc chờ cầu: bấm Preview lại
+            if (c.loi || !Array.isArray(c.trung)) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>${esc(c.loi || 'Could not compare with the file.')}</span></div>`; return; }
+            same = c.trung;
+          }
+          const rows = planPaste(s, p.gt, ov.checked, dr.draft, same), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
           plan = { s, gt: p.gt, rows };
           res.innerHTML = `<div class="card sm-pj-card"><div class="row head sm-pj-row"><span>Field</span><span>Result</span><span>Value</span></div><div class="list">${rows.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span><span class="sm-cval">${esc(p.gt[r.ten])}</span></div>`).join('')}</div></div>
             <p class="faint sm-pj-sum">${n} to fill, ${rows.length - n - blocked} skipped${blocked ? `, ${blocked} blocked` : ''}. Only these keys of ${esc(s.ten)} can change; every other key stays as it is.</p>`;

@@ -53,6 +53,7 @@ function reply(u, method) {
   if (p === '/sm/tep2') return S.tep || { tep: [] };
   if (p === '/sm/so-env' && method === 'POST') return S.so || { loi: 'not mocked' };
   if (p === '/sm/them-thieu' && method === 'POST') return { ket_qua: 'Added' };
+  if (p === '/sm/so-truong' && method === 'POST') return { trung: Object.keys(S.soT.gt).filter((f) => (S.gt || {})[f] === S.soT.gt[f]) }; // AC-394: chỉ tên field trùng
   if (p === '/sm/gia-tri') { // M-SM12: mọi value của một secret (ngăn kéo Keys). AC-384: PROD không field → chỉ tên field; có field → đúng field đó (+ goi_y khi có dich)
     const q = new URLSearchParams(u.split('?')[1]), e = q.get('env').toLowerCase(), fd = q.get('field'), dich = q.get('dich'), gt = S.gt || {};
     if (e === 'prod' && S.tuChoi) return { loi: S.tuChoi };
@@ -71,6 +72,7 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
     if (u.startsWith('/sm/luu')) S.luu = JSON.parse(o.body); // AC-416: thân POST /sm/luu (Fill › Save to file)
+    if (u.startsWith('/sm/so-truong')) S.soT = JSON.parse(o.body); // AC-394: thân POST /sm/so-truong (Paste JSON ở PROD)
     const cham = S.cham && S.cham(u); if (cham) await cham; // AC-392: giữ một lượt đọc lại để lượt sau về trước
     const d = reply(u, o.method || 'GET');
     return { json: async () => JSON.parse(JSON.stringify(d)) };
@@ -767,3 +769,52 @@ test('AC-416: chỉ có tệp PROD, không profile — Fill PROD «Save to file�
   assert.deepStrictEqual(S.luu.thay, { 'prod/classforme/order': { PORT: '81' } });
 });
 
+
+// ══ AC-394 (FR-238, D-79, Q2-5 a): Fill secrets ở PROD — cầu trả gt null, an, ngan; Show một field; Paste JSON giữ «skipped: same value already» qua /sm/so-truong.
+const FLP = () => { const f = (ten, x) => ({ ten, gt: null, an: true, ngan: 0, co: true, bi_mat: false, can: false, khong_md: false, canh_bao: false, moi: false, the: [], mac_dinh: '', goi: '', min_byte: 0, ...x });
+  return { tep: 'aws_secrets_prod.json', sua_luc: 7, co_doi_chieu: true, bo_qua: [], ghi_chu: [], service: [{ key: 'prod/classforme/billing', ten: 'billing', co_doi_chieu: true, nhan: '', truong: [
+    f('HOST', { can: true }), f('PORT', { can: true }), f('TOKEN', { can: true, bi_mat: true, min_byte: 32, ngan: 11 }), f('EMPTY', { co: false, can: true }),
+  ] }] }; };
+
+test('AC-394: Fill PROD — ô rỗng, không value trong DOM, không gọi /sm/gia-tri trước Show; ngan của cầu ra «too short»; Show HOST chỉ hiện HOST', async () => {
+  S.gt = { ...PV }; S.tuChoi = null; S.soT = null;
+  await nen392({ tr: (e) => (e === 'prod' ? FLP() : FL(e)), envs: ['SIT', 'PT', 'UAT', 'PROD'] });
+  goi.length = 0;
+  await moFill('PROD');
+  if (q('[data-freload]')) { bam(q('[data-freload]')); await ngat(60); } // bản nháp PROD test AC-392 trước để lại (DRAFT sống suốt trang): bỏ
+  assert.ok(goi.includes('GET /sm/truong?env=prod'), goi.join(' | '));
+  assert.deepStrictEqual(coPV(nk()), [], 'value PROD không vào DOM trước Show');
+  assert.strictEqual(giaTri().length, 0, 'mở Fill không đọc value PROD');
+  assert.deepStrictEqual(['HOST', 'PORT', 'TOKEN'].map((t) => [fIn(t).value, fIn(t).getAttribute('placeholder')]), [['', 'hidden · Show'], ['', 'hidden · Show'], ['', 'hidden · Show']]);
+  assert.ok(!q('[data-f="EMPTY"] [data-fshow]') && ['HOST', 'PORT', 'TOKEN'].every((t) => q(`[data-f="${t}"] [data-fshow]`)), 'Show chỉ ở field có value');
+  assert.match(q('[data-f="TOKEN"] [data-ftags]').textContent, /too short: 11 of 32 bytes/, 'ngan do cầu tính');
+  assert.strictEqual(q('[data-fcount]').textContent, 'No fields edited', 'ô rỗng ở PROD = không đổi, không phải xoá value');
+  bam(q('[data-f="HOST"] [data-fshow]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=prod%2Fclassforme%2Fbilling&field=HOST'], 'Show gọi đúng một field');
+  assert.strictEqual(fIn('HOST').value, PV.HOST);
+  assert.ok(!q('[data-f="HOST"] [data-fshow]') && q('[data-f="PORT"] [data-fshow]'), 'HOST hết nút Show, PORT còn');
+  assert.deepStrictEqual([fIn('PORT').value, fIn('TOKEN').value], ['', ''], 'PORT, TOKEN vẫn che');
+  assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'chỉ value HOST vào DOM');
+  assert.strictEqual(q('[data-fcount]').textContent, 'No fields edited', 'Show không thành bản nháp');
+  S.tuChoi = 'PROD refused'; bam(q('[data-f="PORT"] [data-fshow]')); await ngat(60);
+  assert.match(q('[data-fmsg]').textContent, /PROD refused/); assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'cầu từ chối: PORT không hiện');
+  S.tuChoi = null;
+});
+
+test('AC-394 (Q2-5 a): Paste JSON ở PROD — cầu so field còn che, chỉ trả tên trùng: PORT «skipped: same value already», TOKEN khác thì theo Overwrite; field đã Show so ở trang', async () => {
+  goi.length = 0;
+  bam(q('[data-fpaste]')); await ngat(30);
+  const m = hop(), tx = m.querySelector('[data-ptxt]');
+  doi(tx, 'input', JSON.stringify({ HOST: PV.HOST, PORT: PV.PORT, TOKEN: 'PROD-NEW-0123456789abcdef0123456789abcdef', EMPTY: 'e1' }));
+  bam(m.querySelector('[data-pprev]')); await ngat(60);
+  assert.deepStrictEqual(S.soT, { env: 'prod', secret: 'prod/classforme/billing', gt: { PORT: PV.PORT, TOKEN: 'PROD-NEW-0123456789abcdef0123456789abcdef' } }, 'chỉ hỏi cầu field còn che và có value');
+  const why = () => Object.fromEntries(m.querySelectorAll('.sm-pj-row').slice(1).map((r) => [r.querySelector('code').textContent, r.querySelectorAll('.badge')[0].textContent]));
+  assert.deepStrictEqual(why(), { HOST: 'skipped: same value already', PORT: 'skipped: same value already', TOKEN: 'skipped: already has a value', EMPTY: 'fill an empty field' });
+  doi(m.querySelector('[data-pover]'), 'change', true); bam(m.querySelector('[data-pprev]')); await ngat(60);
+  assert.strictEqual(why().TOKEN, 'replace the current value'); assert.strictEqual(why().PORT, 'skipped: same value already');
+  assert.strictEqual(nut(m).textContent, 'Fill 2 fields');
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual([fIn('TOKEN').value, fIn('PORT').value, fIn('EMPTY').value], ['PROD-NEW-0123456789abcdef0123456789abcdef', '', 'e1']);
+  assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'Paste không đưa value PORT, TOKEN của tệp vào DOM');
+  Object.assign(S, { envs: null, tr: null, soT: null });
+});
