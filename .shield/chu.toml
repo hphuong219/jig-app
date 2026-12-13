@@ -48,7 +48,7 @@ tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer
 man = "Setup"
 duong = ["/setup", "/cai-dat"]
 mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, hộp PROD access (cau/prod_access.py gom trạng thái PROD của mọi nguồn), công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
-tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py", "cau/prod_session.py",
+tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py",
        "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
 
 [[chu]]
