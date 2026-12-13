@@ -411,7 +411,8 @@ def sm_fetch(code: str, confirm: str, drop: list[str], confirm_code: str = "") -
                 plan.write_text(job_plan["chu"], encoding="utf-8")
             rc, log = aws.run_sm("fetch", "--plan", str(plan), "--out", str(tmp), *(["--exclude", ",".join(drop)] if drop else []))
         activity.log_event("FETCH", env, "account=%s" % job_plan["account"], "key=%d" % (len(job_plan["khoa"]) - len(drop)), "rc=%s" % rc)
-        activity.log_action("fetch", "ok" if rc == 0 and tmp.is_file() else "loi", env=env, doi_tuong=job_plan["account"], ghi_chu="%d keys" % (len(job_plan["khoa"]) - len(drop)))
+        activity.log_action("fetch", "ok" if rc == 0 and tmp.is_file() else aws_result(rc or 1, log), env=env, doi_tuong=job_plan["account"],
+                            ghi_chu="%d keys" % (len(job_plan["khoa"]) - len(drop)), nguon=aws_source(env))  # AC-617: như Push
         if rc != 0 or not tmp.is_file():
             tmp.unlink(missing_ok=True)
             return {"loi": "Fetch failed. The old file is unchanged.", "log": log}

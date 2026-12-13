@@ -166,8 +166,10 @@ r = goi_api.need_confirm("prod", "", lambda: codes.check_code(""))
 check("API PROD khi đang nhớ: chưa gõ tên env thì vẫn hỏi tên env", bool(r) and "Type PROD" in r["loi"] and r.get("can_go_env") == "PROD", r)
 check("API PROD khi đang nhớ: gõ đúng tên env, mã rỗng thì qua", goi_api.need_confirm("prod", "prod", lambda: codes.check_code("")) is None)
 codes.remembered_until = 0.0
-# FR-171 (Q-M2): PREPROD, PROD chỉ gõ tên env, không hỏi mã (nhớ mã không đổi luật này); env thấp thì mã rỗng khi chưa nhớ bị từ chối
-check("API PROD khi chưa nhớ: tên env đúng là đủ (FR-171: env cao gõ tên env, không hỏi mã)", goi_api.need_confirm("prod", "prod", lambda: codes.check_code("")) is None)
+# FR-239 / AC-388: PROD gõ tên env KÈM mã (mã nhớ thay việc gõ mã); PREPROD chỉ gõ tên env; env thấp cần mã. AC-616 sửa ca cũ (FR-171) đã lỗi thời.
+r = goi_api.need_confirm("prod", "prod", lambda: codes.check_code(""))
+check("AC-616 API PROD khi chưa nhớ: gõ đúng tên env mà mã rỗng thì từ chối, đòi mã (AC-388, FR-239)", bool(r) and r.get("can_ma") is True and r["loi"] == REFUSE_EMPTY, r)
+check("AC-616 API PREPROD khi chưa nhớ: gõ đúng tên env, mã rỗng thì qua (chỉ PROD đòi mã)", goi_api.need_confirm("preprod", "preprod", lambda: codes.check_code("")) is None)
 r = goi_api.need_confirm("sit", "", lambda: codes.check_code(""))
 check("API SIT khi chưa nhớ: mã rỗng thì từ chối, đòi mã", bool(r) and r["loi"] == REFUSE_EMPTY and r.get("can_ma") is True, r)
 D.check_code(CODE_TEXT)

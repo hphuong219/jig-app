@@ -4391,3 +4391,27 @@ scope = ["tests/e2e_setup_prod_mac.sh", "man/setup/tests/TESTS"]
 receipt_cmd = "sh -c 'bash -n tests/e2e_setup_prod_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_setup_prod_wk.sh\" tests/e2e_setup_prod_mac.sh && grep -q \"^tests/e2e_setup_prod_mac.sh\" man/setup/tests/TESTS && python3 tests/ranh_gioi.py'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_setup_prod_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/setup/tests/TESTS thì sai"
 after = ["AC-391"]
+
+[[unit]]
+id = "AC-616"
+type = "AC"
+fr = ["FR-239"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "tests/ma_nho.py ca AC-184 theo AC-388: API PROD chưa nhớ mã, gõ env mà mã rỗng bị từ chối (REFUSE_EMPTY); PREPROD gõ env mã rỗng vẫn qua"
+scope = ["tests/ma_nho.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-616 tests/ma_nho.py"
+falsifier = "CODE_TOO=() ở man/api/cau/goi_api.py mà ca PROD vẫn xanh thì sai; CODE_TOO gồm PREPROD mà ca PREPROD vẫn xanh thì sai"
+after = ["AC-388"]
+
+[[unit]]
+id = "AC-617"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Fetch cũ POST /sm/fetch (sm.sm_fetch) ghi Activity fetch kèm nguon=aws_source(env) và ket_qua=aws_result(rc, log): AccessDenied ở PROD là tu_choi, lỗi khác là loi, env thấp không có nguon"
+scope = ["man/secret/cau/sm.py", "tests/ma_tran.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-617 tests/ma_tran.py"
+falsifier = "aws.run_sm giả trả AccessDenied ở PROD mà Activity ghi loi hay thiếu nguon thì sai; lỗi khác mà ra tu_choi thì sai; SIT mà có nguon thì sai"
+after = ["AC-389"]

@@ -10,6 +10,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent.parent
@@ -133,6 +134,39 @@ try:
     r = sm.sm_fetch("P1", "uat", [], "")
     ok3("gõ sai tên env thì danh sách hết hạn như cũ", "does not match" in r.get("loi", "") and "P1" not in sm.sm_plans, json.dumps(r))
     ok3("tên back-up .backup-; .truoc- cũ vẫn nhận ra để dọn", all(sm.DELETABLE_FILE.match(f"aws_secrets_uat.{x}-2026-11-23-1015.json") for x in ("backup", "truoc", "fetch")))
+    # AC-617 (FR-240): Fetch cũ ghi Activity kèm nguon và kết quả theo aws_result (AccessDenied PROD = tu_choi, lỗi khác = loi, env thấp không nguon)
+    import du_an
+    from cau import activity, codes
+    from nguon.aws import client as aws617
+    run617 = aws617.run_sm
+    codes.save_code("ma-thu-617")
+
+    def fetch617(env: str, rc: int, text: str) -> dict:
+        def fake(*a, **kw):
+            if a[0] == "match":
+                Path(a[a.index("--out") + 1] if "--out" in a else "x").parent.mkdir(parents=True, exist_ok=True)
+                return 0, ""
+            return rc, text
+        aws617.run_sm = fake
+        pf = T / "plans617" / env / "fetch_plan.json"
+        pf.parent.mkdir(parents=True, exist_ok=True)
+        txt = json.dumps({"env": env, "profile": "p", "account": "1", "items": [{"secret_key": "a/k1", "service": "s"}, {"secret_key": "a/k2", "service": "s"}]})
+        pf.write_text(txt, encoding="utf-8")
+        sm.sm_plans["Q617"] = {"env": env, "tep": str(pf), "chu": txt, "khoa": {"a/k1", "a/k2"}, "account": "1", "het": time.time() + 60}
+        n = len(activity.read_actions({}))
+        with du_an.scope_selected():
+            sm.sm_fetch("Q617", env, ["a/k2"], "ma-thu-617")
+        ds = activity.read_actions({})
+        return ds[0] if len(ds) > n else {}
+    try:
+        a = fetch617("prod", 1, "An error occurred (AccessDenied) when calling GetSecretValue")
+        check("AC-617 PROD AccessDenied: ket_qua tu_choi, nguon aws", a.get("thao_tac") == "fetch" and a.get("ket_qua") == "tu_choi" and a.get("nguon") == "aws", json.dumps(a))
+        b = fetch617("prod", 1, "Timeout talking to AWS")
+        check("AC-617 PROD lỗi khác: ket_qua loi (không tu_choi), nguon aws", b.get("ket_qua") == "loi" and b.get("nguon") == "aws", json.dumps(b))
+        c = fetch617(config.SM_ENV[0], 1, "An error occurred (AccessDenied)")
+        check("AC-617 env thấp: không có nguon", c.get("thao_tac") == "fetch" and not c.get("nguon"), json.dumps(c))
+    finally:
+        aws617.run_sm = run617
 finally:
     shutil.rmtree(T, ignore_errors=True)
 sys.exit(1 if sai else 0)

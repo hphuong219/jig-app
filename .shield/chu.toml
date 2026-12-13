@@ -29,7 +29,7 @@ tep = ["devops_cau.py", "cau/__init__.py", "cau/main.py", "cau/server.py", "cau/
        "build-app.sh", "deploy.sh", "phat-hanh.sh", "cai-dat.sh", "Makefile", "VERSION", "README.md",
        "biome.json", "bin/**", "tools/**", "bo-skill/README.md",
        "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh",
-       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**"]
+       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**", "tests/ma_nho.py"]
 
 [[chu]]
 ten = "jig-svc-vo"
