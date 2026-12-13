@@ -63,7 +63,7 @@ check("AC-411", "Project không khai PROD: envs_man(False) = env thấp, envs_ma
 check("AC-411", "envs_man trả list mới mỗi lần (màn sửa không đổi Project)", du_an.envs_man(True) is not du_an.envs_man(True) and isinstance(du_an.envs_man(True), list))
 with du_an.scope("tool"):
     m = du_an.envs_man(True)
-    check("AC-411", "Project còn PROD trong envs (trước AC-422): envs_man(True) có đúng một PROD, envs_man(False) không có PROD",
+    check("AC-411", "Project có PROD trong envs của tệp (lọc lúc đọc, AC-422): envs_man(True) có đúng một PROD, envs_man(False) không có PROD",
           m == ["DEV", "QA", "PREPROD", "PROD"] and m.count("PROD") == 1 and du_an.envs_low() == ["DEV", "QA", "PREPROD"] and "PROD" not in du_an.envs_man(False), m)
 with du_an.scope("cu"):
     check("AC-411", "Project cũ chỉ có PROD: envs_low() rỗng, envs_man(True) = [PROD], envs_man(False) = []",
@@ -105,6 +105,66 @@ check("AC-411", "(i) build PROD chờ một input không tham số: env nhận �
 with du_an.scope("tool"):
     check("AC-411", "Project có PROD trong envs: _bases không lặp PROD hai lần", [e for e, _ in du_an._bases()].count("PROD") == 1, du_an._bases())
 del os.environ["JENKINS_PROD_URL"]
+
+# AC-418 (FR-245): cờ PROD của Project đã gỡ; du-an.json cũ có "prod": true vẫn đọc được; Project chỉ có job PROD vẫn không thêm được
+from cau import project  # noqa: E402
+
+check("AC-418", "du_an.set_prod và project.prod_set không còn", not hasattr(du_an, "set_prod") and not hasattr(project, "prod_set"))
+con = [t for t in ("du_an.py", "cau/project.py", "cau/core.py") if any(x in (G / t).read_text(encoding="utf-8") for x in ("set_prod", "prod_set", "/du-an/prod"))]
+check("AC-418", "du_an.py, cau/project.py, cau/core.py không còn nhắc set_prod, prod_set hay /du-an/prod", not con, con)
+goc = du_an.file().read_text(encoding="utf-8")
+cu = json.loads(goc)
+du_an.file().write_text(json.dumps({**cu, "prod": True}), encoding="utf-8")
+try:
+    d, ds = du_an.read(), du_an.all_items()
+    ok = "prod" not in d and [p["ma"] for p in ds] == ["classforme", "pay", "tool", "cu"] and du_an.find("pay")["envs"] == ["SIT", "UAT"]
+    check("AC-418", "du-an.json cũ có prod:true: đọc không lỗi, đủ Project, env Project khác không đổi", ok, [d, [(p["ma"], p["envs"]) for p in ds]])
+finally:
+    du_an.file().write_text(goc, encoding="utf-8")
+(T / "Library/Logs").mkdir(parents=True, exist_ok=True)  # activity.log_event khi added() lỡ nhận (falsifier) thì ra HONG, không ném
+project.last_scan.clear()
+project.last_scan["chi-prod"] = {"repo": "chi-prod", **RP("moi", "chi-prod")["chi-prod"], "envs": ["PROD"]}
+project.last_group["du_an"] = du_an.code()
+r = project.added("Moi", "moi", "tag-moi", ["chi-prod"], select=False)
+check("AC-418", "Project chỉ có job PROD: added() vẫn từ chối «only have a PROD job», du-an.json không có Project mới",
+      "only have a PROD job" in str(r.get("loi")) and du_an.find("moi") is None, r)
+project.last_scan.clear()
+
+# AC-422 (FR-243, FR-245, D-80): env Project bỏ PROD. Khoá prod và PROD trong envs bỏ lúc đọc; Project cũ chỉ PROD còn với envs rỗng
+du_an.file().write_text(json.dumps({**cu, "prod": True}), encoding="utf-8")
+try:
+    d, ds = du_an.read(), du_an.all_items()
+    check("AC-422", "prod:true + envs có PROD: read() bỏ khoá prod, không Project nào (kể cả ClassForMe) có PROD trong envs",
+          "prod" not in d and all("PROD" not in p["envs"] for p in ds) and du_an.find("classforme")["envs"] == du_an.CFM["envs"], [(p["ma"], p["envs"]) for p in ds])
+    check("AC-422", "Project cũ envs [PROD] còn trong danh sách, envs == [] (trước lần ghi)", (du_an.find("cu") or {}).get("envs") == [], du_an.find("cu"))
+    check("AC-422", "Project tool (envs tệp có PROD): envs == env thấp", du_an.find("tool")["envs"] == ["DEV", "QA", "PREPROD"], du_an.find("tool"))
+    ghi = du_an.set_unused("tool", [])
+    tep = json.loads(du_an.file().read_text(encoding="utf-8"))
+    check("AC-422", "sau một lần ghi (set_unused): tệp không còn khoá prod, không còn PROD trong envs nào",
+          ghi and "prod" not in tep and all("PROD" not in p["envs"] for p in tep["ds"]), tep)
+    check("AC-422", "sau một lần ghi: Project cu vẫn đọc được, envs [], đủ bốn Project",
+          [p["ma"] for p in du_an.all_items()] == ["classforme", "pay", "tool", "cu"] and (du_an.find("cu") or {}).get("envs") == [],
+          [(p["ma"], p["envs"]) for p in du_an.all_items()])
+    with du_an.scope("cu"):
+        check("AC-422", "Project cu trong scope: ENV_ORDER rỗng, envs_man(True) = [PROD]", list(du_an.ENV_ORDER) == [] and du_an.envs_man(True) == ["PROD"], list(du_an.ENV_ORDER))
+    with du_an.scope("tool"):
+        check("AC-422", "Project tool trong scope: ENV_ORDER (nguồn JIG_ENVS, cau/routes.py) không có PROD", list(du_an.ENV_ORDER) == ["DEV", "QA", "PREPROD"], list(du_an.ENV_ORDER))
+    try:
+        du_an.apply({**PAY, "envs": ["SIT", "UAT", "PROD"]})
+        eo, jp = list(du_an.ENV_ORDER), du_an.ENV_JENKINS["prod"]
+    finally:
+        du_an.apply(du_an.find("pay"))
+    check("AC-422", "apply() với envs có PROD: ENV_ORDER không có PROD, ENV_JENKINS prod vẫn = PROD", eo == ["SIT", "UAT"] and jp == "PROD", [eo, jp])
+    os.environ["JENKINS_PROD_URL"] = PR
+    with du_an.scope("tool"):
+        check("AC-422", "sau lật: of_build(build PROD) vẫn ra ('PROD', repo)", du_an.of_build(build(PR, "PROD")) == ("PROD", "svc"), du_an._bases())
+    del os.environ["JENKINS_PROD_URL"]
+    them = du_an.add({"ma": "moi2", "ten": "Moi2", "sm_tag": "tag-moi2", "envs": ["SIT", "PROD"], "gitlab_nhom": "g/moi2", "repos": RP("moi2", "svc")}, select=False)
+    tep = json.loads(du_an.file().read_text(encoding="utf-8"))
+    check("AC-422", "add() với envs có PROD: tệp ghi envs không PROD", them and next((p for p in tep["ds"] if p["ma"] == "moi2"), {}).get("envs") == ["SIT"], tep["ds"])
+finally:
+    du_an.file().write_text(goc, encoding="utf-8")
+    du_an.apply(du_an.find("pay"))
 
 print(f"{'XANH' if not sai else 'HONG ' + str(sai)} · {so} phép thử")
 sys.exit(1 if sai else 0)

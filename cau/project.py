@@ -441,22 +441,6 @@ def repos_used(code: str, off: list) -> dict:
     return {"ok": True}
 
 
-def prod_set(codes: list, on: bool) -> dict:
-    """Bật hay tắt env PROD cho các Project của form workspace. Project đang có việc chạy thì từ chối, không đổi Project nào."""
-    with du_an.guard:
-        change = [p for c in codes if (p := du_an.find(str(c))) and ("PROD" in p["envs"]) != on]
-        for p in change:
-            refuse = busy(p["ma"])
-            if refuse:
-                return refuse
-        for p in change:
-            if not du_an.set_prod(p["ma"], on):
-                return {"loi": f"{p['ten']} needs at least one environment."}
-            runner.after_project_switch(p["ma"])
-            activity.log_event("DU-AN", "prod", p["ma"], "bat" if on else "tat")
-    return {"ok": True, "doi": [p["ma"] for p in change]}
-
-
 def added(name: str, code: str, tag: str, repos: list, select: bool = True, join: bool = False) -> dict:
     """Đường job lấy từ lần dò trên cầu, không nhận từ trang. select=False (FR-129): thêm từ form workspace, không đổi Project đang dùng,
     không tự vào workspace đang dùng, trừ khi join (cửa sổ phụ, FR-137: không đổi Project của app mà Project mới vẫn vào workspace của cửa sổ). Job đang chạy không chặn (FR-134), kế hoạch của Project khác không bị đụng."""
@@ -466,7 +450,7 @@ def added(name: str, code: str, tag: str, repos: list, select: bool = True, join
     selected = [last_scan[str(r)] for r in repos if str(r) in last_scan and last_scan[str(r)]["jenkins"]]
     if not selected or len(selected) != len(repos):
         return {"loi": "Tick at least one repo that has a Jenkins job."}
-    envs = sorted({e for h in selected for e in h["envs"] if e != "PROD"}, key=du_an.KNOWN_ENVS.index)  # PROD chỉ bật khi người dùng tick ở form workspace (set_prod)
+    envs = sorted({e for h in selected for e in h["envs"] if e != "PROD"}, key=du_an.KNOWN_ENVS.index)  # PROD theo nguồn (D-80), không theo Project
     if not envs:
         return {"loi": "These repos only have a PROD job. Jig needs at least one lower environment."}
     p = {"ma": code, "ten": name.strip()[:60], "sm_tag": tag, "doi_chieu": False, "gitlab_nhom": last_group.get("nhom", ""), "envs": envs,

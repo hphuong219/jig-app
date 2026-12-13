@@ -52,6 +52,7 @@ Refresh xoá đệm đọc quyền nhưng **giữ** mục đã học từ 403 tr
   - Luồng toàn GET ở PROD vẫn hỏi.
   - Chỉ PROD mới liệt kê từng bước trong hộp xác nhận.
 - **Route cũ `/duyet*` (Q-F):** chỉ từ chối env PROD, đúng như đã chốt.
+- **Waiting, dòng PROD chưa rõ quyền (Q-P1, AC-377):** `quyen.submit = null` vẫn tích sẵn như dòng khác; Jenkins từ chối nếu thật không có quyền. Authority 13/12.
 - **Test và receipt:**
   - Receipt của **AC-266** đổi thành `python3 tests/bo_vai.py`. Phần phiên của AC-266 thôi hiệu lực theo D-77.
   - Ba tệp `tests/e2e_argo_midnight_*` vào `man/argo/tests/TESTS`.
@@ -181,3 +182,8 @@ Việc rủi ro nhất, nên thử trước:
 
 ## Sửa sau Q1-11 của PRD tăng tốc Nhóm 2 (2026-12-10)
 - Authority chọn «b, lưu ở cầu 10 phút»: AC-374 **không** đọc quyền submit PROD trong lượt đọc 25 s của Waiting. Quyền submit PROD đệm ở cầu 10 phút, khoá là id user Jenkins (không phải token, D-111 của PRD tăng tốc); POST Approve/Reject kiểm lại lúc gửi. Xem `../prd-jig-tang-toc-2026-12-10/prd.md` (worktree jig-app-tang-toc-2) D-112, Q1-11. Plan jig-svc-jenkins cho AC-374 lập lại theo điểm này khi giao LÀM.
+
+## Duyệt plan AC-374 theo D-112 (2026-12-13)
+- Authority duyệt `plan/jig-svc-jenkins-ac374-d112.md` cùng 5 mặc định: Q-374-1 bỏ ràng buộc AC-506 trước AC-374; Q-374-2 build PROD chưa có quyền trong đệm hiện null «not checked» và tích sẵn (Q-P1); Q-374-3 quyền theo job ở màn Jenkins cũng đệm, kiểm nền theo D-112; Q-374-4 làm 374c ngay, không đợi AC-507; Q-374-5 quá 10 phút chưa kiểm lại được thì về null.
+- AC-375 bỏ AC-374 khỏi `after`, test riêng `man/jenkins/tests/jenkins_ghi_prod.py`; làm trước. Thứ tự: AC-375 → 374a → 374b → 374c ∥ 374d → AC cho bỏ `board.learned`.
+- Đánh mã: 374a = **AC-602**, 374b = **AC-603**, 374c = **AC-604**, 374d = **AC-605**, AC của cho bỏ `board.learned` (§2.3) = **AC-606**. Mọi AC này kế thừa `after` AC-374 cũ; AC-374 thành mục cha, đóng khi AC-602..606 xong.

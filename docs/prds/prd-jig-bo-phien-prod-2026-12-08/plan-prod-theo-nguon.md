@@ -40,3 +40,4 @@ Lõi: chỉ AC-420 (S, không làm mất e2e màn nào — plan loi).
 - `AUTO_APPROVE` luôn có PROD; `ENV_JENKINS["prod"]` luôn "PROD"; `_bases()` lặp `envs_man(True)` — trong AC-411.
 - Lead thêm: M-ST18 (§9 PRD Midnight) khi giao AC-417; dòng pham-vi :54 `cum.prod_ready` đổi lời khi giao AC-413.
 - Gộp vào AC-417 (setup): sửa chú thích luật cũ «Project khai PROD» ở `man/setup/trang/setup.js:69` (AC-416 báo, không đổi hành vi).
+- Gộp vào AC-417 (setup): nút sửa Keycloak `PA_FIX` ở `man/setup/trang/setup.js:696` đổi `'api'` → `'api/keycloak'` (mở ngăn kéo Keycloak của API, AC-387), kèm khẳng định ở `man/setup/tests/setup_midnight.test.cjs:898`.

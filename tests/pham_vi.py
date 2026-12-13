@@ -101,6 +101,15 @@ with du_an.scope("tool") as p:
     b = du_an.to_chuc.url("jenkins").rstrip("/")
     check("AC-201", "build của Project kia, cùng tên repo, không được nhận là của mình", du_an.of_build(b + "/job/tool/job/QA/job/svc/7/") == ("QA", "svc") and du_an.of_build(b + "/job/pay/job/UAT/job/svc/7/") is None)
 check("AC-201", "ra khỏi scope là về Project đang dùng", nhu_cu(NAY) == [])
+# AC-422 (D-80): du-an.json cũ có prod:true và PROD trong envs: năm tên của scope vẫn như Project không khai PROD (ENV_ORDER không có PROD)
+_goc = DS.read_text(encoding="utf-8")
+DS.write_text(json.dumps({"dang": "pay", "prod": True, "ds": [PAY, {**TOOL, "envs": [*TOOL["envs"], "PROD"]}], "ghi_de": {}}), encoding="utf-8")
+try:
+    with du_an.scope("tool"):
+        _sai = nhu_cu(KIA)
+finally:
+    DS.write_text(_goc, encoding="utf-8")
+check("AC-422", "tệp cũ prod:true, envs tool có PROD: trong scope tool năm tên như KIA (ENV_ORDER không PROD, ENV_JENKINS prod = PROD)", _sai == [], _sai)
 try:
     with du_an.scope("tool"):
         raise KeyError("x")
@@ -454,8 +463,15 @@ SV = ast.parse((G / "cau/server.py").read_text(encoding="utf-8"))
 POST = {p for m, p in routes.ROUTES if m == "POST"} | set(routes.RAW_POST)
 check("AC-202", f"bảng đường: {len(POST)} đường POST, mỗi đường ở đúng một bảng, bảng không thừa đường nào", POST == routes.PROJECT_POST | routes.MAC_POST and not routes.PROJECT_POST & routes.MAC_POST and len(POST) > 90,
       [sorted(POST ^ (routes.PROJECT_POST | routes.MAC_POST)), sorted(routes.PROJECT_POST & routes.MAC_POST)])
-check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy", "/du-an/prod",
+check("AC-202", "bảng đường: đường của cả Mac chỉ là SSH, Setup (1.22 /cai-dat/, Midnight /setup/), mã, phiên PROD, đăng nhập Argo, đổi Project và workspace (FR-173: không còn /vai)", all(x.startswith(("/ssh/", "/cai-dat/", "/setup/", "/ma/", "/phien-prod/", "/workspace/")) or x in ("/argo/dang-nhap", "/argo/huy", "/argo/app", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
       "/tac-vu/huy") for x in routes.MAC_POST))
+# AC-420 (FR-245, D-80): PROD có hay không theo nguồn, không còn cờ PROD của Project: gỡ POST /du-an/prod
+check("AC-420", "FR-245: ROUTES và SCOPE (mac_post, project_post) không còn POST /du-an/prod", ("POST", "/du-an/prod") not in routes.ROUTES and "/du-an/prod" not in routes.MAC_POST | routes.PROJECT_POST)
+_ma = du_an.selected()["ma"]
+_truoc, _envs = DS.read_bytes(), list(du_an.find(_ma)["envs"])
+for _bat in (True, False):
+    _r = http("/du-an/prod", {"ds": [_ma], "bat": _bat}, da=_ma)
+    check("AC-420", f"FR-245: POST /du-an/prod (header Project hợp lệ, bat={_bat}) ra 404, không ok, không ghi du-an.json", _r[0] == 404 and not _r[1].get("ok") and DS.read_bytes() == _truoc and du_an.find(_ma)["envs"] == _envs, [_r, du_an.find(_ma)["envs"]])
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}

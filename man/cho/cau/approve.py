@@ -1,5 +1,6 @@
 """Màn Waiting (FR-215, man/cho): duyệt build đang chờ (Approve, Reject kèm lý do, Approve nhiều) và thay đổi sắp duyệt (FR-53).
-Build chờ duyệt và gate đọc qua nguon/jenkins; không gọi mã của màn Jenkins. Trang Jenkins 1.22 vẫn gọi các đường này cho tới FR-176."""
+Build chờ duyệt và gate đọc qua nguon/jenkins; không gọi mã của màn Jenkins. Đường 1.22 (/duyet, /duyet/tu-choi, /duyet/nhieu không hanh_dong)
+còn giữ cho nonprod; build PROD chỉ duyệt trên Waiting (AC-378, Q-F). Không còn phiên PROD (D-77): ghi PROD là gõ env, mã, token và quyền của nguồn."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import json
 
 import du_an
 
-from cau import activity, codes, confirm, prod_session, runner
+from cau import activity, codes, confirm, prod_access, runner
 from man.cho.cau import board
 from nguon.jenkins import client as jk
 from nguon.jenkins import waiting_src
@@ -36,6 +37,12 @@ def changes(url: str, new: bool = False) -> dict:
 
 
 APPROVE_MAX = 20  # một lần gõ mã, mỗi mục vẫn do người dùng tick và vẫn kiểm riêng
+OLD_ROUTE_PROD = "Approve PROD builds on Waiting on me. Nothing was sent."
+
+
+def prod_source(b: dict) -> str | None:
+    """AC-389: build ở cụm Jenkins PROD (PROD, PREPROD uses = prod) ghi Activity kèm nguồn để activity điền danh tính C-PROD-1."""
+    return "jenkins" if b.get("cum") == "prod" or confirm.norm(b.get("env")) == "PROD" else None
 
 
 def answer_build(items: list, url: str, id_input: str, action: str, reason: str = "") -> dict:
@@ -45,14 +52,13 @@ def answer_build(items: list, url: str, id_input: str, action: str, reason: str 
         return {"loi": "This build is no longer waiting for approval."}
     if not b["duoc"]:
         return {"loi": "This build cannot be answered here. Open it in Jenkins."}
-    refuse = prod_session.gate(b.get("env"))  # FR-101, FR-173: ghi PROD cần phiên PROD còn hạn (không còn vai). Cầu từ chối, không chỉ trang khoá nút
-    if refuse:
-        return refuse
+    if confirm.norm(b.get("env")) == "PROD":  # AC-378, Q-F: đường 1.22 không gõ env, nên build PROD chỉ duyệt trên Waiting; nonprod như cũ
+        return {"loi": OLD_ROUTE_PROD, "url": url}
     if action == "proceed" and not b["gate"]["ok"]:
         return {"loi": ("Gate not passed, so nothing was approved." if not b["gate"].get("loi") else b["gate"]["ly_do"] + " Nothing was approved."), "url": url}
     rc, out = runner.run("answer", url, action, "--input-id", id_input, "--yes", limit=60)
     activity.log_event("DUYET", b["env"], b["repo"], action, url, "rc=%s" % rc)
-    activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), env=b["env"], repo=b["repo"], doi_tuong=url,
+    activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), nguon=prod_source(b), env=b["env"], repo=b["repo"], doi_tuong=url,
                  ref=b.get("rc_tag") or b.get("image_tag"), gate=("passed" if b["gate"]["ok"] else "") if action == "proceed" else "", ghi_chu=reason[:200])
     if rc == 0:
         return {"ok": True}
@@ -120,12 +126,23 @@ def approved_many(item: list, confirm_code: str) -> dict:
 # Đi qua POST /duyet/nhieu (bí danh /cho/duyet/nhieu) với trường hanh_dong, nên server kiểm mã trước khi gọi (cau/confirm.CODE, AC-264).
 # Khác đường 1.22: không chặn theo gate (Q-M3, chốt 30/11 theo prototype), Reject theo lô có lý do ≥ 3 ký tự (M-W2), gõ tên env ở PREPROD, PROD
 # (confirm.typed: env chỉ biết sau khi tra build), mọi mục cùng env đang chọn, tối đa 20 mục của một Project (M-W4: Project của header).
+# AC-378 (D-77): không còn phiên PROD; PROD chỉ cần gõ env, mã (server), token và quyền của Jenkins PROD.
+# AC-377: build cụm PROD có quyen.submit false (lần đọc mới lúc POST, đè phần đã học từ 403) thì không gửi; null vẫn gửi (Q-A), Jenkins tự từ chối.
 WAITING_MAX = 20
+NO_RIGHT = "Your Jenkins PROD account cannot approve this step."
+
+
+def denied(b: dict) -> str:
+    """AC-377: lý do không gửi vì quyền (rỗng: được gửi). Chỉ build cụm PROD; build không có khoá quyen là chưa rõ, như null."""
+    if b.get("cum") != "prod" or (b.get("quyen") or {}).get("submit") is not False:
+        return ""
+    ly = b.get("ly_do") if isinstance(b.get("ly_do"), dict) else {}
+    return str(ly.get("submit") or "").strip() or NO_RIGHT
 
 
 def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> dict:
     """GHI: Approve (proceed) hay Reject (abort) các build người dùng đã tick ở env đang chọn. Mỗi mục kiểm lại tại lúc POST trên lần đọc mới;
-    mục trượt không kéo mục khác. Trả {kq: [{url, id, ten, ok|loi}]} hay {loi, giu?, can_go_env?, can_phien_prod?} khi không gửi gì."""
+    mục trượt không kéo mục khác. Trả {kq: [{url, id, ten, ok|loi}]} hay {loi, giu?, can_go_env?} khi không gửi gì."""
     if action not in ("proceed", "abort"):
         return {"loi": "Invalid action."}
     pairs = list(dict.fromkeys((str(x["url"]), str(x["id"])) for x in item))
@@ -138,14 +155,12 @@ def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> d
     typed = confirm.typed(env, d)
     if typed:
         return {**typed, "giu": True}
-    refuse = prod_session.gate(env)  # FR-101, FR-173: ghi PROD cần phiên PROD còn hạn
-    if refuse:
-        return refuse
     read = waiting_src.read(du_an.code(), "jenkins")
     if "jenkins" in (read.get("loi") or {}):
         k = runner.classify(read.get("rc") or 1, str(read["loi"]["jenkins"]))
         return {"loi": f"{k['loi']} Nothing was {'approved' if action == 'proceed' else 'rejected'}.", "kieu": k["kieu"]}
-    builds = {(b["url"], b["id"]): b for b in read.get("build") or []}
+    code = du_an.code()
+    builds = {(b["url"], b["id"]): board.overlay(code, b) for b in read.get("build") or []}
     res = []
     for url, id_input in pairs:
         b = builds.get((url, id_input))
@@ -156,6 +171,8 @@ def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> d
             res.append({"url": url, "id": id_input, "ten": name, "loi": f"This build is on {b['env']}, not {env}. Nothing was sent."})
         elif not b.get("duoc"):
             res.append({"url": url, "id": id_input, "ten": name, "loi": "This build cannot be answered here. Open it in Jenkins."})
+        elif denied(b):
+            res.append({"url": url, "id": id_input, "ten": name, "loi": f"{denied(b)} Nothing was sent.", "kieu": "quyen"})
         else:
             res.append({"url": url, "id": id_input, "ten": name, **send_answer(b, action, reason)})
     runner.delete_buffer("cho-duyet")
@@ -166,13 +183,17 @@ def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> d
 def send_answer(b: dict, action: str, reason: str) -> dict:
     rc, out = runner.run("answer", b["url"], action, "--input-id", b["id"], "--yes", limit=60)
     activity.log_event("DUYET", b["env"], b["repo"], action, b["url"], "rc=%s" % rc)
-    activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), env=b["env"], repo=b["repo"], doi_tuong=b["url"],
-                        ref=b.get("rc_tag") or b.get("image_tag"), ghi_chu=reason)
+    activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), nguon=prod_source(b), env=b["env"], repo=b["repo"],
+                        doi_tuong=b["url"], ref=b.get("rc_tag") or b.get("image_tag"), ghi_chu=reason)
     if rc == 0:
         return {"ok": True}
     if "không có input" in out:
         return {"loi": "This build is no longer waiting for approval."}
     k = runner.classify(rc, out, write=True)
+    if prod_source(b) and k["kieu"] == "quyen":  # AC-377: 403 của Jenkins PROD: lượt đọc sau dòng này tắt, không đợi đọc quyền lại
+        board.learn_denied(du_an.code(), b["url"], b["id"])
+    elif prod_source(b) and k["kieu"] == "het_han":  # 401: C-PROD-1 kiểm lại (ra het_phien), thanh lô tắt theo nguồn
+        prod_access.forget("jenkins")
     done = "approved" if action == "proceed" else "rejected"
     return {"loi": k["loi"] if k["kieu"] == "khong_ro" else f"{k['loi']} Nothing was {done}.", "kieu": k["kieu"]}
 

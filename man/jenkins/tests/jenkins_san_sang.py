@@ -66,6 +66,7 @@ check("AC-373", "/me 403: tu_choi/403", r.get("trang_thai") == "tu_choi" and r.g
 prod.me = 200
 r, out = kiem(token="tester:tok-123")
 check("AC-373", "/me 200: san_sang, danh_tinh «id (fullName)», ly_do rỗng", r.get("trang_thai") == "san_sang" and r.get("danh_tinh") == "tester (Tester)" and r.get("ly_do") == "" and r.get("ma") is None, (r, out[-300:]))
+check("AC-602", "san_sang mang id của /me (khoá đệm quyền ở cầu); dòng lỗi không có id", r.get("id") == "tester", r)
 check("AC-373", "chỉ GET /me (tree=id,fullName), không POST", all(c[0] == "GET" and c[1] == "/me/api/json" for c in prod.calls), prod.calls)
 
 # Ngoài PAUSE 15 phút: cụm PROD đang tạm ngừng (lệnh đọc nền vừa bị 403) mà kiem san_sang vẫn gọi /me và bỏ tạm ngừng khi đọc được
@@ -140,6 +141,13 @@ k = MJ.ready({"env": ["PROD"]})
 check("AC-373", "/jenkins/quyen env PROD: không chặn (dang_kiem), kiểm ở nền", k.get("ap_dung") is True and (k.get("san_sang") or {}).get("trang_thai") == "dang_kiem", k)
 r = prod_access.one("", "jenkins", wait=True)
 check("AC-373", "prod_access.one: san_sang với danh tính", r.get("trang_thai") == "san_sang" and r.get("danh_tinh") == "tester (Tester)", r)
+# AC-605: lần đầu san_sang, /jenkins/quyen xếp một lượt nền `quyen PROD` (tiến trình con cũng GET /me); chờ nó xong rồi mới đếm /me của C-PROD-1
+MJ.ready({"env": ["PROD"]})
+for _ in range(300):
+    with C._rights_lock:
+        if not any(len(x) == 5 and x[2] == "job" for x in C._bay):
+            break
+    time.sleep(0.05)
 n0 = len(me_calls())
 k = MJ.ready({"env": ["PROD"]})
 check("AC-373", "đọc lại không moi: dùng đệm, không gọi Jenkins", (k.get("san_sang") or {}).get("trang_thai") == "san_sang" and len(me_calls()) == n0, k)

@@ -6,6 +6,9 @@ Không mạng: mọi lời gọi trả dữ liệu trong bộ nhớ.
 - PROD https://jkp: PREPROD #7 (PREPROD uses = prod), PROD #8.
 - Mỗi lời gọi Jenkins ghi một dòng JSON vào E2E_CHO_LOG (cụm của client, URL), để kịch bản khẳng định token NON-PROD không gọi cụm PROD và ngược lại.
 - Lệnh `answer` của skill (cầu gọi qua jenkins_cfm.py sau pin() cụm) ghi dòng {cmd, url, act, id, client}; build đã trả lời rời hàng chờ (E2E_CHO_ST).
+- token(): token đúng dạng cho mọi cụm; E2E_CHO_THIEU_PROD=1 thì token Jenkins PROD trống (AC-376, lượt 3 của kịch bản).
+- AC-377: quyền duyệt của build cụm PROD (jenkins AC-374, đường A Blue Ocean): whoAmI là phuong (nhóm release-approvers), không admin; mọi job Build/Configure
+  được; bước Approval của build PROD có submitter «phuong,release-approvers» (E2E_CHO_SUBMITTER đổi được), nên quyen.submit = true và K5 giữ nguyên.
 - GitLab giả: không có MR (nhóm g/o1 rỗng), để số trên rail chỉ là build.
 """
 import json
@@ -38,6 +41,13 @@ def xong():
         return set()
 
 
+def token(k):
+    """AC-376: token của cụm như J.token của skill thật (jenkins_cfm.token_state đọc). E2E_CHO_THIEU_PROD=1: token Jenkins PROD trống (lượt 3)."""
+    if k == "JENKINS_PROD_TOKEN" and os.environ.get("E2E_CHO_THIEU_PROD"):
+        return ""
+    return os.environ.get(k) or "e2e:token"
+
+
 def findjobs(*a):
     return []
 
@@ -67,8 +77,10 @@ class Jenkins:
         self.kind = kind
         self.url = PR if kind == "prod" else NP
 
-    def get(self, u, tree=None):
+    def get(self, u, tree=None, raw=False):
         ghi({"k": "get", "client": self.url, "u": u})
+        if "/blue/rest/" in u or "/whoAmI/" in u:
+            return blue(u)
         if u.endswith("/me/api/json"):
             return {"id": "phuong", "fullName": "Phuong L"}
         so = int(u.rstrip("/").split("/")[-3]) if "/job/" in u else 0  # …/svc/<so>/api/json, …/svc/<so>/wfapi/describe
@@ -79,6 +91,26 @@ class Jenkins:
                                 "pauseDurationMillis": CHO.get(so, 5) * 60000},
                                {"name": "Helm Deploy", "status": "NOT_EXECUTED"}]}
         return {"number": so, "timestamp": NOW - 3 * 3600000, "actions": [{"parameters": [{"name": "RC_TAG", "value": "v2.%d.0" % so}]}, {"causes": [{"userId": "lan", "userName": "Lan Nguyen"}]}]}
+
+
+SUBMITTER = os.environ.get("E2E_CHO_SUBMITTER", "phuong,release-approvers")
+
+
+def blue(u):
+    """AC-377: phần Blue Ocean và whoAmI mà quyen_doc (jenkins AC-374) đọc. Chỉ GET."""
+    p = u.split("?")[0].rstrip("/")
+    if "/whoAmI/" in u:
+        return {"name": "phuong", "authorities": ["authenticated", "release-approvers"]}
+    if p.endswith("/blue/rest/organizations/jenkins"):
+        return {"_class": "io.jenkins.blueocean.service.embedded.rest.OrganizationImpl blueocean", "name": "jenkins"}
+    if p.endswith("/organizations/jenkins/user"):
+        return {"id": "phuong", "permission": {"administrator": False}}
+    if p.endswith("/steps"):
+        so = p.split("/")[-2]
+        return [{"id": "9", "state": "PAUSED", "input": {"id": "Ap" + so, "message": "Deploy?", "submitter": SUBMITTER}}]
+    if p.endswith("/pipelines"):
+        return [{"name": "svc", "permissions": {"start": True, "configure": True, "read": True}}]
+    return {}
 
 
 class GitLab:

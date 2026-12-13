@@ -137,14 +137,12 @@ with du_an.scope("classforme"):
     check("khuôn theo repo mới của Project đích", set(du_an.find("pay")["khuon"]["repos"]) == {"api", "odd"}, du_an.find("pay"))
     check("Project đích lạ thì từ chối", project.updated(["api"], "khong-co").get("loi") and project.rescan_of("khong-co").get("loi"))
 
-# PROD theo Project
-check("bật PROD cho Project thêm và ClassForMe", project.prod_set(["pay", "classforme"], True).get("ok") and du_an.find("pay")["envs"][-1] == "PROD" and du_an.find("classforme")["envs"] == ["SIT", "PT", "UAT", "PREPROD", "PROD"])
+# PROD: không còn cờ theo Project (D-80), các check dưới không cần bật cờ
 with du_an.scope("pay"):
     check("sm_env không lặp prod", list(du_an.SM_ENV) == ["sit", "uat", "prod"], list(du_an.SM_ENV))
     up = du_an.url_job("https://jk.prod.x", "PROD", "api") + "7/"
     check("build PROD nhận ra ở địa chỉ PROD, không nhận ở địa chỉ NON-PROD", du_an.of_build(up) == ("PROD", "api") and du_an.of_build(up.replace("jk.prod", "jk.np")) is None)
     check("UAT, PREPROD, PROD duyệt được ở Waiting nhưng không tự approve", {"UAT", "PROD"} <= set(du_an.AUTO_APPROVE) and du_an.MANUAL_APPROVE == {"UAT", "PREPROD", "PROD"})
-check("tắt PROD trả về như cũ", project.prod_set(["pay", "classforme"], False).get("ok") and du_an.find("pay")["envs"] == ["SIT", "UAT"] and "PROD" not in du_an.find("classforme")["envs"])
 ws = workspaces.store({"ten": "W", "mau": 1, "du_an": ["pay"], "cong_cu": ["git"]})["ma"]
 env_profile.write(ws, {"SIT": "p"})
 workspaces.delete(ws)

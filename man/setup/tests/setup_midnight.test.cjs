@@ -13,6 +13,7 @@ const tabTo = async (root, id) => { click($(root, `[data-tab="${id}"]`)); await 
 const modal = (doc) => [...$$(doc.body, '.backdrop')].filter((b) => !b.classList.contains('out')).pop();
 const toasts = (doc) => [...$$(doc.body, '.toast')].map(txt);
 const posts = (w, m) => w.calls.filter((c) => c.m === 'POST ' + m);
+const PA_NONE = 'No PROD source is set up. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces.'; // AC-419
 const CFM = { ma: 'w2', ten: 'CFM', mau: 2, du_an: ['classforme'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] };
 
 // ── AC-302 (FR-209) ──
@@ -26,19 +27,20 @@ test('AC-302 FR-209: page-head, x/y ready, 7 tab dọc đúng thứ tự, nhãn,
   assert.deepEqual(tabs.map((b) => txt($(b, 'b'))), ['General', 'Workspaces', 'Connections', 'Security', 'Appearance', 'Tools', 'Sharing']);
   assert.deepEqual(tabs.map((b) => txt($(b, 'small'))), ['Profile and organization', 'Projects and AWS envs', 'GitLab, Jenkins, Argo, AWS', 'Code and PROD idle', 'Theme, size, layout', 'Programs on this Mac', 'DevOps page']);
   assert.equal($(root, '.st-nav').getAttribute('aria-orientation'), 'vertical'); assert.equal($(root, '.st-nav').getAttribute('aria-label'), 'Setup sections');
-  // x/y ready (prototype S:181): GitLab ok, Jenkins NON-PROD ok, Argo NON-PROD hết hạn, AWS ok; PROD không tính (EduAI không có PROD); 9 công cụ bắt buộc, thiếu aws, claude
-  assert.equal(txt($(root, '[data-health]')), '10/13 ready');
-  assert.match($(root, '.st-ring').getAttribute('style'), /--p:77/);
-  assert.equal(txt($(root, '[data-badge="connections"]')), '1'); assert.equal($(root, '[data-badge="connections"]').title, '1 need attention');
+  // x/y ready (prototype S:181): GitLab ok, Jenkins NON-PROD ok, Argo NON-PROD hết hạn, AWS ok; 9 công cụ bắt buộc, thiếu aws, claude.
+  // AC-419 (D-80): phần PROD tính khi có URL PROD ở General: Jenkins PROD có URL (chưa token) tính, Argo PROD không URL không tính
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready');
+  assert.match($(root, '.st-ring').getAttribute('style'), /--p:71/);
+  assert.equal(txt($(root, '[data-badge="connections"]')), '2'); assert.equal($(root, '[data-badge="connections"]').title, '2 need attention');
   assert.equal(txt($(root, '[data-badge="tools"]')), '2');
   const m2 = await mountJig(fx({ xuat: { co_noi: false, bat: false, du_an: [], tep: '/x/devops.json', luc: null } }));
   assert.ok(!$(m2.root, '[data-tab="sharing"]'), 'Sharing ẩn khi không có trang DevOps');
   void doc;
 });
 
-test('AC-302 FR-209: PROD chỉ tính khi workspace có PROD (CFM: thêm Jenkins PROD, Argo PROD)', async () => {
+test('AC-302 FR-209, AC-419: PROD tính theo URL, không theo workspace (CFM như EduAI: Jenkins PROD có URL, Argo PROD không)', async () => {
   const { root } = await mountJig(fx({ ws: { ...fx().ws, dang: CFM } }));
-  assert.equal(txt($(root, '[data-health]')), '10/15 ready');
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready');
 });
 
 test('AC-302 FR-209: hash #setup/<tab>, nhớ tab, mở thẳng theo hash; ↑ ↓ Home End đổi tab và quay vòng', async () => {
@@ -96,7 +98,7 @@ test('AC-302 FR-209: Check everything gọi kiểm thật (/setup/kiem-het, khô
   assert.deepEqual(posts(w, '/setup/kiem-het').map((c) => c.body), [{ nhe: true }], 'mở Setup: chỉ kiểm đơn vị đã quá 5 phút');
   click($(root, '[data-checkall]')); await ngat(10);
   assert.deepEqual(posts(w, '/setup/kiem-het').map((c) => c.body), [{ nhe: true }, {}]);
-  assert.ok(toasts(doc).includes('3 items need attention'));
+  assert.ok(toasts(doc).includes('4 items need attention'));
   assert.equal($(root, '.st-nav [aria-selected=true]').dataset.tab, 'connections');
   assert.equal(txt($(root, '[data-checkall]')), 'Check everything');
 });
@@ -107,7 +109,7 @@ test('AC-303 AC-171 FR-210: thẻ You và Organization; bảng endpoint 2×2 NON
   assert.deepEqual([...$$(root, '.st-card-head h3')].map(txt), ['You', 'Organization']);
   assert.deepEqual([...$(root, '.st-ro').children].map(txt), ['@lantt', 'from GitLab']);
   assert.equal(txt($(root, '[data-import]')), 'Import from file…');
-  assert.deepEqual([...$$(root, '.st-ep-head .st-ep-col')].map(txt), ['NON-PROD SIT, PT, UAT…', 'PROD No PROD env in this workspace']);
+  assert.deepEqual([...$$(root, '.st-ep-head .st-ep-col')].map(txt), ['NON-PROD SIT, PT, UAT…', 'PROD']);
   assert.deepEqual([...$$(root, '.st-ep-tool b')].map(txt), ['Jenkins', 'Argo CD']);
   assert.deepEqual([...$$(root, '[data-ep]')].map((c) => c.dataset.ep), ['general.ep.jenkins.np', 'general.ep.jenkins.prod', 'general.ep.argo.np', 'general.ep.argo.prod']);
   const ap = $(root, '[data-ep="general.ep.argo.prod"]');
@@ -153,9 +155,9 @@ test('AC-303 FR-210, L2: lỗi của cầu (luật 1.22: có path) hiện dướ
 test('AC-303 FR-210, FR-172: chip env dùng mỗi địa chỉ; PREPROD uses đổi chip ngay và đi qua Save; không có PREPROD thì không có select', async () => {
   const { root } = await mountJig();
   const use = () => [...$$(root, '.st-ep-use')].map((u) => [...u.children].map(txt).join(' '));
-  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT PREPROD', 'PROD address is used by No PROD env in EduAI. You can still fill it in for other workspaces.']);
+  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT PREPROD', 'PROD address is used by PROD']);
   await pick($(root, '[data-k="general.ep.preprod"]'), 'prod');
-  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT', 'PROD address is used by PREPROD']);
+  assert.deepEqual(use(), ['NON-PROD address is used by SIT PT UAT', 'PROD address is used by PREPROD PROD']);
   assert.equal(txt($(root, '[data-dcount]')), '1 unsaved change');
   const m2 = await mountJig(fx({ du_an_ds: [{ ...fx().du_an_ds[0], envs: ['SIT', 'PT', 'UAT'] }] }));
   assert.ok(!$(m2.root, '[data-k="general.ep.preprod"]'));
@@ -192,7 +194,7 @@ test('AC-304 FR-211: lưới GitLab, Jenkins, Argo CD, AWS; Jenkins, Argo tách 
   const badge = (u) => txt($(root, `[data-u="${u}"] .st-part-h .badge`));
   assert.equal(badge('jenkins:np'), 'Connected'); assert.equal(badge('jenkins:prod'), 'Not set up'); assert.equal(badge('argo:np'), 'Needs attention'); assert.equal(badge('argo:prod'), 'Not set');
   assert.equal(txt($(root, '[data-u="argo:np"] .callout')), 'Token expired. Sign in again.');
-  assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-part-envs')), 'Not used in EduAI');
+  assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-part-envs')), 'PROD', 'AC-419: địa chỉ PROD luôn dùng cho PROD');
   assert.equal(txt($(root, '[data-u="jenkins:np"] .st-token label')), 'API token'); assert.equal(txt($(root, '[data-u="jenkins:prod"] .st-token label')), 'API token (PROD, kept apart)');
   assert.ok($(root, '[data-u="jenkins:prod"] [data-test]').disabled, 'chưa có token thì Test khoá');
   assert.ok(!$(root, '[data-u="jenkins:prod"] [data-forget]'));
@@ -591,35 +593,33 @@ test('FR-129 AC-199 (L5) Workspaces: danh sách workspace thật, Current, chip 
   assert.ok(ok.disabled); assert.equal(txt($(m, '[data-wsf-msg]')), 'Name the workspace.');
   await type($(m, '[data-nw]'), 'Payments'); assert.equal(txt($(m, '[data-wsf-msg]')), 'Paste the GitLab link of the project, then press Find.'); assert.ok(!$(m, '[data-p]'), 'không còn danh sách chọn Project');
   await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay/-/tree/main'); click($(m, '[data-proj-find]')); await ngat(12);
-  assert.match(txt($(m, '[data-wsf-env]')), /This project has PROD jobs: tick PROD/);
+  assert.ok($(m, '[data-aws="PROD"]') && !/tick PROD/.test(txt($(m, '[data-wsf-env]'))), 'AC-417: hàng profile PROD có sẵn, không còn câu mời tick PROD');
   assert.ok(!ok.disabled); click(ok); await ngat(12);
   assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body), [{ ten: 'Payments', mau: 3, du_an: ['pay'], cong_cu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] }]);
   assert.deepEqual(posts(w, '/du-an/them').map((c) => c.body), [{ ten: 'Payments', ma: 'pay', tag: 'pay', repos: ['a', 'b'], chon: false }]);
 });
 
-test('M-ST15: tab chỉ còn danh sách; form Edit có env, PROD, profile AWS của workspace (M-ST10); Save một lần, chỉ gửi phần đã chạm', async () => {
-  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w1' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+test('M-ST15: tab chỉ còn danh sách; form Edit có env, profile AWS của workspace (M-ST10), hàng PROD luôn có (AC-417); Save một lần, chỉ gửi phần đã chạm', async () => {
+  const { root, doc, w } = await mountJig(fx(), { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w1' }, 'POST /setup/luu': { ok: true } } });
   assert.ok(!$(root, '#st-gl') && !$(root, '.st-envmap') && !$(root, '[data-proj]'));
-  click($(root, '[data-ws-edit="w1"]')); await ngat(); let m = modal(doc);
+  click($(root, '[data-ws-edit="w1"]')); await ngat(); const m = modal(doc);
   const uat = $(m, '[data-aws="UAT"]');
   assert.deepEqual([...$$(uat, 'option')].map((o) => o.getAttribute('value')), ['', 'eduai-sit', 'eduai-pt', 'eduai-uat', 'eduai-preprod']);
   assert.equal(uat.value, 'eduai-uat', 'đoán theo tag của Project khi chưa chọn');
-  assert.ok(!$(m, '[data-aws="PROD"]') && !$(m, '[data-ws-prod]').checked);
+  assert.ok($(m, '[data-aws="PROD"]') && !$(m, '[data-ws-prod]'), 'hàng profile PROD luôn có, không còn ô tick PROD');
   uat.value = 'eduai-pt'; fire(uat, 'change');
-  const pr = $(m, '[data-ws-prod]'); pr.checked = true; fire(pr, 'change'); await ngat();
-  assert.ok($(m, '[data-aws="PROD"]'), 'bật PROD thì có ô profile PROD'); assert.equal($(m, '[data-aws="UAT"]').value, 'eduai-pt', 'lựa chọn còn nguyên');
   click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: true }]);
+  assert.deepEqual(posts(w, '/du-an/prod'), []);
   assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w1.UAT': 'eduai-pt' } }]);
 });
 
 test('M-ST15: bước sau hỏng thì form ở lại, nói rõ; Save lại sửa đúng workspace vừa tạo, không tạo thêm', async () => {
-  const m0 = fx(), { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w3' }, 'POST /du-an/prod': { loi: 'Busy.' }, 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }, { repo: 'lib', jenkins: '', envs: [], bang_chung: 'khong' }] }, 'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: 'pay/pay', tag: b.tag, doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
+  const m0 = fx(), { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w3' }, 'POST /setup/luu': { loi: 'Busy.' }, 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }, { repo: 'b', jenkins: 'j/b', envs: ['SIT'], bang_chung: 'link' }, { repo: 'lib', jenkins: '', envs: [], bang_chung: 'khong' }] }, 'POST /du-an/them': (b) => { m0.du_an_ds.push({ ma: b.ma, ten: b.ten, mau: 3, so_repo: 2, envs: ['SIT'], co_san: false, nhom: 'pay/pay', tag: b.tag, doi_chieu: false }); return { ok: true, ma: b.ma }; } } });
   click($(root, '[data-ws-add]')); await ngat(); const m = modal(doc), ok = [...$$(m, '.modal-foot .btn')].pop();
   await type($(m, '[data-nw]'), 'Pay'); await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay'); click($(m, '[data-proj-find]')); await ngat(12);
-  const pr = $(m, '[data-ws-prod]'); pr.checked = true; fire(pr, 'change'); await ngat();
+  await pick($(m, '[data-aws="PROD"]'), 'cfm-prod');
   click(ok); await ngat(20);
-  assert.equal(modal(doc), m); assert.match(txt($(m, '[data-wsf-msg]')), /PROD did not change: Busy\./); assert.ok(!ok.disabled);
+  assert.equal(modal(doc), m); assert.match(txt($(m, '[data-wsf-msg]')), /AWS profiles were not saved: Busy\./); assert.ok(!ok.disabled);
   click(ok); await ngat(20);
   assert.deepEqual(posts(w, '/workspace/luu').map((c) => c.body.ma), [undefined, 'w3']); assert.equal(posts(w, '/du-an/them').length, 1, 'không thêm Project lần hai');
 });
@@ -697,146 +697,99 @@ test('FR-209 L2: cầu không trả lời thì pane nói không đọc được 
 });
 
 // ── AC-334 (FR-219) trên form workspace (M-ST15): Project không khai PROD vẫn gán được profile PROD; profile PROD đã lưu cũng là có PROD ──
-test('AC-334 FR-219: ClassForMe không khai PROD: tick PROD trong form, hàng PROD không đoán profile, liệt kê mọi profile; Save gửi /du-an/prod và khoá PROD', async () => {
+// AC-417 (FR-245, D-80): không còn ô PROD; hàng profile PROD luôn có, Save không gửi /du-an/prod
+test('AC-334 FR-219: ClassForMe không khai PROD: hàng PROD có sẵn, không đoán profile, liệt kê mọi profile; Save chỉ ghi khoá PROD', async () => {
   const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
   const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
-  const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
-  assert.ok($(root, '[data-u="jenkins:prod"]').classList.contains('off'), 'chưa gán PROD: phần PROD của thẻ không dùng (hasProd)');
-  assert.equal(txt($(root, '[data-pa-none]')), 'No PROD env in CFM.', 'AC-365: hộp PROD access khi cả bốn nguồn khong_dung');
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /setup/luu': { ok: true } } });
+  assert.ok(!$(root, '[data-u="jenkins:prod"]').classList.contains('off') && $(root, '[data-u="argo:prod"]').classList.contains('off'), 'AC-419: phần PROD theo URL, không theo profile PROD');
+  assert.equal(txt($(root, '[data-pa-none]')), PA_NONE, 'AC-365, AC-419: hộp PROD access khi không nguồn nào cấu hình (co false)');
   await tabTo(root, 'workspaces');
   click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
-  assert.ok(!$(m, '[data-ws-prod]').checked && !$(m, '[data-aws="PROD"]'));
-  const pr = $(m, '[data-ws-prod]'); pr.checked = true; fire(pr, 'change'); await ngat();
   const sel = $(m, '[data-aws="PROD"]');
   assert.equal(sel.value, '', 'không đoán cfm-prod theo tag cho env Project không khai');
   assert.ok([...sel.options].some((o) => o.value === 'aeh-prod-saas'), 'hàng PROD: mọi profile, kể cả không mang tag cfm');
   assert.ok(![...$(m, '[data-aws="SIT"]').options].some((o) => o.value === 'aeh-prod-saas'), 'env Project khai vẫn lọc theo tag (M-ST10)');
   await pick(sel, 'aeh-prod-saas');
   click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }]);
+  assert.deepEqual(posts(w, '/du-an/prod'), []);
   assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w2.PROD': 'aeh-prod-saas' } }]);
 });
 
-test('AC-334 FR-219: Project không khai PROD mà workspace đã có profile PROD: phần PROD của thẻ dùng, form tick sẵn PROD; bỏ tick thì xoá khoá PROD', async () => {
+test('AC-334 FR-219: Project không khai PROD mà workspace đã có profile PROD: phần PROD của thẻ dùng, hàng PROD giữ profile; chọn «—» thì xoá khoá PROD', async () => {
   const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
   const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'], aws_env: { w2: { PROD: 'aeh-prod-saas' } } });
   m0.prod_access = paFx({ jenkins: 'thieu', argo: 'thieu', aws: 'san_sang', keycloak: 'chua_kiem' });
-  const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
+  const { root, doc, w } = await mountJig(m0, { hash: '#setup/connections', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /setup/luu': { ok: true } } });
   assert.ok(!$(root, '[data-u="jenkins:prod"]').classList.contains('off'), 'profile PROD đã lưu: phần PROD của thẻ dùng (cùng luật _has_prod của Secrets)');
   assert.equal($$(root, '[data-prod-row]').length, 4); assert.equal(txt($(root, '[data-prod-row="aws"] b')), 'AWS profile aeh-prod-saas', 'AC-365: dòng AWS ghi profile PROD của workspace');
   await tabTo(root, 'workspaces');
   click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
-  assert.ok($(m, '[data-ws-prod]').checked, 'tick sẵn PROD');
   assert.equal($(m, '[data-aws="PROD"]').value, 'aeh-prod-saas');
-  const pr = $(m, '[data-ws-prod]'); pr.checked = false; fire(pr, 'change'); await ngat();
+  await pick($(m, '[data-aws="PROD"]'), '');
   click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: false }]);
+  assert.deepEqual(posts(w, '/du-an/prod'), []);
   assert.deepEqual(posts(w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.w2.PROD': '' } }]);
 });
 
-// ── AC-461: ô PROD đồng bộ p["envs"] khi Save, kể cả không chạm ô (workspace 2.0.1 đã gán profile PROD mà Project chưa có PROD) ──
-test('AC-461: profile PROD đã lưu mà Project chưa có PROD: Edit rồi Save không chạm gì vẫn gửi /du-an/prod bật và nạp lại các màn', async () => {
-  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
-  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'], aws_env: { w2: { PROD: 'aeh-prod-saas' } } });
-  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
-  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
-  assert.ok($(m, '[data-ws-prod]').checked, 'workspace có profile PROD: ô PROD tick');
-  const nap = []; w.jigNapLai = (ds) => nap.push(ds);
-  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.ok(nap.length, 'PROD của Project đổi: nạp lại các màn để JIG_ENVS có PROD');
-  assert.deepEqual(posts(w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }], 'ô tick mà Project chưa có PROD: phải bật PROD ở Project');
-  assert.deepEqual(posts(w, '/setup/luu'), [], 'không chạm profile: không ghi lại');
-});
-
-test('AC-461: Project không có PROD, workspace không có profile PROD: Save không chạm gì không gửi /du-an/prod', async () => {
-  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD'] } : p));
-  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
-  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
-  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
-  assert.ok(!$(m, '[data-ws-prod]').checked);
-  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.deepEqual(posts(w, '/du-an/prod'), []);
-});
-
-test('AC-461: Project đã có PROD: Save không chạm gì không gửi /du-an/prod', async () => {
-  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: ['SIT', 'PT', 'UAT', 'PREPROD', 'PROD'] } : p));
-  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang: CFM } });
-  const { root, doc, w } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } } });
-  click($(root, '[data-ws-edit="w2"]')); await ngat(); const m = modal(doc);
-  assert.ok($(m, '[data-ws-prod]').checked);
-  click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20);
-  assert.deepEqual(posts(w, '/du-an/prod'), []);
-});
-
-// ── AC-465: form All projects có ô PROD riêng cho mỗi Project; Save gửi /du-an/prod chỉ cho Project đã chạm ô ──
-const ALLR = { 'POST /du-an/prod': { ok: true }, 'POST /setup/luu': { ok: true } };
-const allJig = async (over = {}, envsOf = {}) => {
-  const base = fx(), du_an_ds = (over.du_an_ds || base.du_an_ds).map((p) => (p.ma in envsOf ? { ...p, envs: envsOf[p.ma] } : p));
-  const m0 = fx({ ...over, du_an_ds, ws: { ...base.ws, dang: { ma: '', ten: 'All projects', mau: 0, du_an: du_an_ds.map((p) => p.ma), cong_cu: [] } }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'] });
-  const j = await mountJig(m0, { hash: '#setup/workspaces', routes: ALLR });
-  click($(j.root, '[data-ws-edit=""]')); await ngat(); const m = modal(j.doc);
-  const box = (ma) => $(m, `[data-proj="${ma}"] [data-proj-prod]`), nap = []; j.w.jigNapLai = (ds) => nap.push(ds);
-  const tick = async (ma, on) => { const b = box(ma); b.checked = on; fire(b, 'change'); await ngat(); };
-  const save = async () => { click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20); };
-  return { ...j, m, box, tick, save, nap };
-};
+// ── AC-417 (FR-245, D-80, M-ST18): form Workspace và All projects không còn ô PROD (gỡ AC-461, AC-465); PROD theo nguồn ──
+const R417 = { 'POST /workspace/luu': { ok: true, ma: 'w2' }, 'POST /setup/luu': { ok: true }, 'POST /du-an/prod': { ok: true } };
 const NOP = ['SIT', 'PT', 'UAT', 'PREPROD'];
+// mở form: 'w2' Edit CFM (ClassForMe không khai PROD), '' All projects; nap: các lần nạp lại màn (reloadTools → jigNapLai)
+const form417 = async (ma, over = {}) => {
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: NOP } : p));
+  const dang = ma ? CFM : { ma: '', ten: 'All projects', mau: 0, du_an: du_an_ds.map((p) => p.ma), cong_cu: [] };
+  const m0 = fx({ du_an_ds, ws: { ...base.ws, dang }, aws_profiles: [...base.aws_profiles, 'aeh-prod-saas'], ...over });
+  const j = await mountJig(m0, { hash: '#setup/workspaces', routes: R417 });
+  click($(j.root, `[data-ws-edit="${ma}"]`)); await ngat(); const m = modal(j.doc), nap = []; j.w.jigNapLai = (ds) => nap.push(ds);
+  const save = async () => { click([...$$(m, '.modal-foot .btn')].pop()); await ngat(20); };
+  return { ...j, m, nap, save };
+};
 
-test('AC-465: All projects: mỗi Project một ô PROD, dấu theo envs của Project; tick ClassForMe rồi Save gửi /du-an/prod {ds:[classforme],bat:true}, có hàng profile PROD, nạp lại các màn', async () => {
-  const t = await allJig({}, { classforme: NOP });
-  assert.equal($$(t.m, '[data-proj-prod]').length, 2, 'mỗi Project ở Projects in Jig một ô PROD');
-  assert.ok(!t.box('eduai').checked && !t.box('classforme').checked, 'chưa Project nào có PROD');
-  assert.ok(!$(t.m, '[data-aws="PROD"]'), 'chưa có PROD: không có hàng profile PROD');
-  await t.tick('classforme', true);
-  const sel = $(t.m, '[data-aws="PROD"]'); assert.ok(sel, 'một Project tick PROD: có hàng chọn profile PROD');
-  await pick(sel, 'aeh-prod-saas');
-  await t.save();
-  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }], 'chỉ Project đã chạm ô');
-  assert.deepEqual(posts(t.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.all.PROD': 'aeh-prod-saas' } }]);
-  assert.ok(t.nap.length, 'PROD của Project đổi: nạp lại các màn để JIG_ENVS có PROD');
+test('AC-417 G1: New (cả sau Find có job PROD), Edit, All projects không có ô [data-ws-prod], [data-proj-prod] và câu «tick PROD»', async () => {
+  const m0 = fx(), { root, doc } = await mountJig(m0, { hash: '#setup/workspaces', routes: { 'POST /du-an/tim': { goi_y: 'pay', hang: [{ repo: 'a', jenkins: 'j/a', envs: ['SIT', 'PROD'], bang_chung: 'duong' }] } } });
+  click($(root, '[data-ws-add]')); await ngat(); let m = modal(doc);
+  await type($(m, '[data-nw]'), 'Pay'); await type($(m, '#st-gl'), 'https://gitlab.corp.example/pay/pay'); click($(m, '[data-proj-find]')); await ngat(12);
+  assert.ok($(m, '[data-aws="PROD"]'), 'New sau Find: có hàng profile PROD');
+  assert.ok(!$(m, '[data-ws-prod]') && !$(m, '[data-proj-prod]') && !/tick PROD/.test(txt(m)), 'New: không ô PROD');
+  click([...$$(m, '.modal-foot .btn')][0]); await ngat(20);
+  for (const ma of ['w2', '']) {
+    const t = await form417(ma);
+    assert.ok(!$(t.m, '[data-ws-prod]') && !$(t.m, '[data-proj-prod]') && !/tick PROD/.test(txt(t.m)), `${ma || 'All projects'}: không ô PROD`);
+    assert.ok(!$$(t.m, '.st-wsf-envs .st-env').length || ![...$$(t.m, '.st-wsf-envs .st-env')].some((x) => txt(x) === 'PROD'), 'chip Environments không có PROD');
+  }
 });
 
-test('AC-465: All projects: Save không chạm ô nào không gửi /du-an/prod (Project có và không có PROD)', async () => {
-  const t = await allJig();
-  assert.ok(!t.box('eduai').checked && t.box('classforme').checked, 'dấu tick theo envs: classforme có PROD');
-  assert.ok($(t.m, '[data-aws="PROD"]'), 'có Project có PROD: có hàng profile PROD');
-  await t.save();
-  assert.deepEqual(posts(t.w, '/du-an/prod'), []);
-  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'không chạm gì: không ghi gì');
+test('AC-417 G2, G4: Save không chạm gì, chọn profile PROD, chọn «—» đều không gửi /du-an/prod; «—» gửi workspaces.<id>.PROD rỗng; profile PROD đổi (đặt hay xoá) thì nạp lại các màn, không đổi thì không', async () => {
+  const kho = { w2: { PROD: 'aeh-prod-saas' }, all: { PROD: 'aeh-prod-saas' } };
+  for (const ma of ['w2', '']) {
+    const k = `workspaces.${ma || 'all'}.PROD`;
+    const t0 = await form417(ma, { aws_env: kho }); await t0.save();
+    assert.deepEqual(posts(t0.w, '/du-an/prod'), [], 'không chạm gì (profile PROD đã lưu, Project chưa có PROD: AC-461 cũ gửi bật)');
+    assert.deepEqual(posts(t0.w, '/setup/luu'), [], 'không chạm gì: không ghi gì');
+    assert.deepEqual(t0.nap, [], 'không đổi profile PROD: không nạp lại');
+    const t1 = await form417(ma); await pick($(t1.m, '[data-aws="PROD"]'), 'aeh-prod-saas'); await t1.save();
+    assert.deepEqual(posts(t1.w, '/du-an/prod'), []);
+    assert.deepEqual(posts(t1.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { [k]: 'aeh-prod-saas' } }]);
+    assert.ok(t1.nap.length, 'đặt profile PROD: nạp lại các màn');
+    const t2 = await form417(ma, { aws_env: kho }); await pick($(t2.m, '[data-aws="PROD"]'), ''); await t2.save();
+    assert.deepEqual(posts(t2.w, '/du-an/prod'), []);
+    assert.deepEqual(posts(t2.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { [k]: '' } }], 'chọn «—»: PROD rỗng');
+    assert.ok(t2.nap.length, 'xoá profile PROD: nạp lại các màn');
+  }
 });
 
-test('AC-465: All projects: bỏ tick Project cuối có PROD thì gửi bat:false cho đúng Project đó và xoá workspaces.all.PROD; Project khác không bị gỡ', async () => {
-  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } });
-  await t.tick('classforme', false);
-  assert.ok(!$(t.m, '[data-aws="PROD"]'), 'không còn Project có PROD: không còn hàng profile PROD');
-  await t.save();
-  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: false }]);
-  assert.deepEqual(posts(t.w, '/setup/luu').map((c) => c.body), [{ tab: 'workspaces', gia_tri: { 'workspaces.all.PROD': '' } }]);
-});
-
-test('AC-465: All projects: tick thêm EduAI khi ClassForMe đã có PROD chỉ gửi eduai; bỏ tick EduAI không chạm ClassForMe và giữ all.PROD', async () => {
-  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } });
-  await t.tick('eduai', true); await t.save();
-  assert.deepEqual(posts(t.w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: true }]);
-  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'còn Project có PROD: giữ profile PROD đã lưu');
-  const u = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { eduai: [...NOP, 'PROD'] });
-  await u.tick('eduai', false); await u.save();
-  assert.deepEqual(posts(u.w, '/du-an/prod').map((c) => c.body), [{ ds: ['eduai'], bat: false }], 'không có ô chung: không gỡ PROD của ClassForMe');
-  assert.deepEqual(posts(u.w, '/setup/luu'), []);
-});
-
-test('AC-465: All projects đã lưu all.PROD mà chưa Project nào có PROD: nhiều Project thì Save không chạm gì; đúng một Project thì tự bật như AC-461', async () => {
-  const t = await allJig({ aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { classforme: NOP });
-  assert.ok(!t.box('eduai').checked && !t.box('classforme').checked, 'nhiều Project: không đoán Project nào');
-  await t.save();
-  assert.deepEqual(posts(t.w, '/du-an/prod'), [], 'nhiều Project: không tự bật');
-  assert.deepEqual(posts(t.w, '/setup/luu'), [], 'không chạm gì: giữ all.PROD');
-  const one = [fx().du_an_ds[1]];
-  const u = await allJig({ du_an_ds: one, aws_env: { all: { PROD: 'aeh-prod-saas' } } }, { classforme: NOP });
-  assert.ok(u.box('classforme').checked, 'một Project: ô PROD tick theo profile PROD đã lưu');
-  await u.save();
-  assert.deepEqual(posts(u.w, '/du-an/prod').map((c) => c.body), [{ ds: ['classforme'], bat: true }]);
-  assert.ok(u.nap.length);
+test('AC-417 G3: Project không khai PROD vẫn có hàng [data-aws=PROD] (form và hộp Profiles…), liệt kê mọi profile, không đoán', async () => {
+  for (const ma of ['w2', '']) {
+    const t = await form417(ma), sel = $(t.m, '[data-aws="PROD"]');
+    assert.ok(sel, `${ma || 'All projects'}: có hàng PROD dù không Project nào khai PROD`);
+    assert.equal(sel.value, '', 'không đoán theo tag');
+    assert.deepEqual([...sel.options].map((o) => o.value), ['', ...fx().aws_profiles, 'aeh-prod-saas'], 'mọi profile');
+  }
+  const base = fx(), du_an_ds = base.du_an_ds.map((p) => (p.ma === 'classforme' ? { ...p, envs: NOP } : p));
+  const { root, doc } = await mountJig(fx({ du_an_ds, ws: { ...base.ws, dang: CFM } }), { hash: '#setup/connections' });
+  click($(root, '[data-conn="aws"] [data-profiles]')); await ngat();
+  assert.ok([...$$(modal(doc), '.list .row')].some((r) => /Separate profile/.test(txt(r)) && /PROD/.test(txt(r))), 'hộp Profiles…: hàng PROD luôn có');
 });
 
 // ── AC-456: vòng chờ đọc /setup/cho (cầu không đọc Keychain); hết chờ thì /setup/m đúng một lần, trang hiện trạng thái mới ──
@@ -951,7 +904,7 @@ test('AC-365 #setup/prod-jenkins mở Connections, cuộn tới [data-prod-row=j
   assert.equal(doc.activeElement, $(r2, '[data-prod-row="jenkins"] [data-prod-fix]'));
 });
 
-test('AC-365 dòng lỗi: ! + ly_do bằng chữ (không chỉ tooltip), nút sửa đúng nguồn: Edit token, Sign in AWS, Open API settings; Edit token focus ô của phần PROD', async () => {
+test('AC-365 dòng lỗi: ! + ly_do bằng chữ (không chỉ tooltip), nút sửa đúng nguồn: Edit token, Sign in AWS, Edit login; Edit token focus ô của phần PROD', async () => {
   await settle();
   const m = PA_CFM({ jenkins: 'het_phien', argo: 'thieu', aws: 'het_phien', keycloak: 'loi' }, { aws: { ly_do: 'AWS SSO session for aeh-prod-saas expired.' }, keycloak: { ly_do: 'Keycloak PROD login failed.' } });
   const { root, doc, w } = await mountJig(m, { hash: '#setup/connections' });
@@ -959,18 +912,30 @@ test('AC-365 dòng lỗi: ! + ly_do bằng chữ (không chỉ tooltip), nút s�
   assert.equal(txt($(row('jenkins'), '[data-pa-msg]')), 'Token rejected (HTTP 401). Paste a new one.');
   assert.ok(!$(row('jenkins'), '[data-pa-msg]').getAttribute('title') && !$(row('jenkins'), '[data-pa-msg]').getAttribute('data-tip'), 'lý do là chữ trên dòng');
   assert.equal(txt($(row('aws'), '[data-pa-msg]')), 'AWS SSO session for aeh-prod-saas expired.');
-  assert.deepEqual(['jenkins', 'argo', 'aws', 'keycloak'].map((n) => txt($(row(n), '[data-prod-fix]'))), ['Edit token', 'Edit token', 'Sign in AWS', 'Open API settings']);
+  assert.deepEqual(['jenkins', 'argo', 'aws', 'keycloak'].map((n) => txt($(row(n), '[data-prod-fix]'))), ['Edit token', 'Edit token', 'Sign in AWS', 'Edit login']);
   assert.ok(row('jenkins').classList.contains('bad'));
   assert.equal(txt($(row('jenkins'), 'b')), 'Jenkins PROD token');
   assert.match(txt($(root, '[data-prod-box] .st-pa-head')), /PROD access.*Status only\. Jig does not hold a PROD session\..*0\/4 ready/);
   click($(row('jenkins'), '[data-prod-fix]')); await ngat();
   assert.equal(doc.activeElement, $(root, '[data-u="jenkins:prod"] [data-uid]'), 'Jenkins chưa có User ID: focus ô User ID');
   click($(row('keycloak'), '[data-prod-fix]')); await ngat();
-  assert.equal(w.location.hash, 'api', 'Keycloak: mở màn API (AC-387 chưa có #api/keycloak)');
-  // khong_dung: chữ mờ Not used in <ws>, không nút
+  assert.equal(w.location.hash, 'api/keycloak', 'Keycloak: mở ngăn kéo Keycloak của màn API (AC-387)');
+  // khong_dung: chữ mờ ly_do theo nguồn (AC-419), không nút
   const { root: r2 } = await mountJig(PA_CFM({ jenkins: 'san_sang', argo: 'san_sang', aws: 'san_sang' }), { hash: '#setup/connections' });
-  assert.equal(txt($(r2, '[data-prod-row="keycloak"] [data-pa-msg]')), 'Not used in CFM'); assert.ok(!$(r2, '[data-prod-row="keycloak"] button'));
+  assert.equal(txt($(r2, '[data-prod-row="keycloak"] [data-pa-msg]')), 'No Keycloak PROD settings in API.'); assert.ok(!$(r2, '[data-prod-row="keycloak"] button'));
   assert.equal(txt($(r2, '[data-prod-row="jenkins"] [data-pa-msg]')), 'jenkins-ops', 'dòng tốt: ✓ + danh tính');
+});
+
+// AC-417 (FR-245): G5 đặt sau khối AC-365 (dùng PA_CFM, settle); hộp PROD access dựng ở đây không chen vào nhịp giả của AC-456
+test('AC-417 G5: mã trang Setup không còn gọi du-an/prod; nút sửa Keycloak «Edit login» mở #api/keycloak', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../trang/setup.js'), 'utf8');
+  assert.ok(!src.includes('du-an/prod'), 'setup.js còn chuỗi du-an/prod');
+  await settle();
+  const { root, w } = await mountJig(PA_CFM({ jenkins: 'san_sang', argo: 'san_sang', aws: 'san_sang', keycloak: 'loi' }, { keycloak: { ly_do: 'Keycloak PROD login failed.' } }), { hash: '#setup/connections' });
+  const fix = $(root, '[data-prod-row="keycloak"] [data-prod-fix]');
+  assert.equal(txt(fix), 'Edit login');
+  click(fix); await ngat();
+  assert.equal(w.location.hash, 'api/keycloak');
 });
 
 test('AC-365 Test and save token Jenkins PROD: dòng jenkins chuyển «Checking access…» ngay; chữ đang gõ ở ô token NON-PROD còn nguyên', async () => {
@@ -1044,4 +1009,31 @@ test('AC-463: Change code nhận mã 1..200 ký tự: không ngưỡng 10, khôn
   await type(c1, '1'); await type(c2, '1');
   click(save); await ngat(10);
   assert.deepEqual(posts(w, '/cai-dat/ma').map((c) => c.body), [{ moi: '1', cu: 'old' }]);
+});
+
+// ── AC-419 (FR-243, FR-246, D-80): Connections và General theo URL PROD, không theo «workspace có PROD» ──
+// EduAI (fx mặc định): Project không khai PROD, aws_env không có PROD; Jenkins PROD có URL, Argo PROD không
+test('AC-419 H1–H4: phần PROD theo URL (không mờ, ô token bật, tính vào x/y); hộp PROD access câu none mới; chip PROD ở General; khong_dung hiện ly_do', async () => {
+  const base = fx(), noUrl = (m) => ({ ...m, addr: { ...m.addr, 'general.ep.jenkins.prod': { ...m.addr['general.ep.jenkins.prod'], url: '' } } });
+  // H1
+  const { root } = await mountJig(fx({ prod_access: paFx({ jenkins: 'thieu' }) }), { hash: '#setup/connections' });
+  assert.deepEqual(base.du_an_ds.filter((p) => base.ws.dang.du_an.includes(p.ma)).flatMap((p) => p.envs).filter((e) => e === 'PROD'), [], 'tiền đề: Project của workspace không khai PROD');
+  const jp = $(root, '[data-u="jenkins:prod"]');
+  assert.ok(!jp.classList.contains('off'), 'H1: có URL Jenkins PROD thì phần PROD không mờ');
+  assert.ok(!$(jp, '[data-t]').disabled, 'H1: ô token PROD bật');
+  assert.ok($(root, '[data-u="argo:prod"]').classList.contains('off'), 'H1: Argo PROD không URL thì mờ');
+  assert.equal(txt($(root, '[data-health]')), '10/14 ready', 'H1: Jenkins PROD có URL được tính');
+  // H4: dòng khong_dung hiện ly_do theo nguồn
+  assert.equal(txt($(root, '[data-prod-row="argo"] [data-pa-msg]')), 'No Argo CD PROD address. Add it in Setup › General.');
+  assert.ok(!/Not used in/.test(txt($(root, '[data-prod-box]'))), 'H4: không còn «Not used in <ws>»');
+  assert.ok(!$(root, '[data-pa-none]'));
+  // mỗi lần mountJig dựng lại cùng #view: đo xong root cũ rồi mới dựng tiếp
+  const m0 = await mountJig(noUrl(fx()));
+  assert.equal(txt($(m0.root, '[data-health]')), '10/13 ready', 'H1: không URL PROD thì không tính');
+  // H2: không URL, không profile: cả bốn co false
+  const m2 = await mountJig(noUrl(fx({ prod_access: paFx() })), { hash: '#setup/connections' });
+  assert.equal(txt($(m2.root, '[data-pa-none]')), PA_NONE, 'H2');
+  // H3: chip PROD ở «PROD address is used by» (General)
+  const g = await mountJig(fx());
+  assert.deepEqual([...$$(g.root, '.st-ep-use')].map((u) => [...u.children].map(txt).join(' ')).pop(), 'PROD address is used by PROD', 'H3');
 });

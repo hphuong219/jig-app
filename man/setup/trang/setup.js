@@ -66,11 +66,11 @@ function wsNow() {
   const envs = envSort(ps.flatMap((p) => p.envs || []).map((e) => String(e).toUpperCase()));
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
-// AC-334 (FR-219): PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD (cùng luật _has_prod của Secrets, man/secret/cau/midnight.py).
+// D-80 (FR-245, AC-417, AC-419): Project không còn cờ PROD; PROD theo nguồn. Phần PROD của thẻ Jenkins, Argo theo URL PROD ở General
+// (counted, off), không theo «workspace có PROD». Hàng profile AWS PROD luôn có (mapEnvs, form workspace).
 // Env không Project nào khai thì không đoán profile theo tag (tài khoản PROD thường không mang tag, như aeh-prod-saas của ClassForMe).
 const awsMap = () => (M.aws_env || {})[W.id] || {};
-const hasProd = () => W.envs.includes('PROD') || !!awsMap().PROD;
-const mapEnvs = () => (hasProd() && !W.envs.includes('PROD') ? [...W.envs, 'PROD'] : W.envs);
+const mapEnvs = () => (W.envs.includes('PROD') ? W.envs : [...W.envs, 'PROD']);
 const declares = (projects, e) => projects.some((p) => (p.envs || []).some((x) => String(x).toUpperCase() === e));
 const awsGuess = (e, projects = W.projects) => { if (!declares(projects, e)) return ''; const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
 const awsOf = (e) => { const m = awsMap(); return e in m ? m[e] : awsGuess(e); };
@@ -223,7 +223,7 @@ const PART = { np: 'NON-PROD', prod: 'PROD' };
 const CONN = [{ id: 'gitlab', name: 'GitLab', b: 'gitlab', tokenLabel: 'Personal access token' }, { id: 'jenkins', name: 'Jenkins', b: 'jenkins', tokenLabel: 'API token', user: true, parts: true },
   { id: 'argo', name: 'Argo CD', b: 'argo', tokenLabel: 'argocd.token', parts: true }, { id: 'aws', name: 'AWS', b: 'amazonaws', sso: true }];
 const unitT = (id, k) => (k ? M.conn[id][k] : M.conn[id]);
-const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || hasProd() })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
+const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || !!S.saved[`general.ep.${c.id}.${k}`] })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
 const unitOk = (u) => !!u.t.ok && !!u.url;
 // Lỗi của địa chỉ endpoint; rỗng là hợp lệ (Not set). Câu của prototype (S:167); luật 1.22 của cầu chạy thêm khi Save (M-ST2)
 const epErr = (v) => (!v ? '' : /\s/.test(v) ? 'No spaces in an address.' : !/^https:\/\//.test(v) ? 'Use https:// at the start.' : !/^https:\/\/[^/\s]+\.[^/\s]+/.test(v) ? 'Add a host name, like https://jenkins.example.com' : '');
@@ -268,10 +268,10 @@ const lockedBy = (a) => (a && a.var ? `Set by ${a.var}` : ''); // L2 (1.22): bi�
 const EP = [['jenkins', 'Jenkins'], ['argo', 'Argo CD']];
 const epCell = (id, k, n) => { const key = `general.ep.${id}.${k}`, a = M.addr[key]; return `<div class="st-ep-cell st-field" data-ep="${key}" role="cell"><input class="input mono" data-k="${key}" aria-label="${n} ${PART[k]} address" placeholder="https://${id === 'argo' ? 'argocd' : 'jenkins'}.${k === 'np' ? 'nonprod' : 'prod'}.example.com" spellcheck="false" autocomplete="off" ${a.var ? 'disabled' : ''}><div class="st-ep-act"><span class="st-ep-st" data-ep-st aria-live="polite"></span><span class="grow"></span><span data-tipw><button class="btn sm ghost" data-ep-test>${icon('activity')}Test</button></span><button class="btn sm ghost icon" data-ep-open data-tip="Open in browser" aria-label="Open ${n} ${PART[k]}">${icon('external')}</button></div><small class="st-ep-err" data-ep-err role="alert" hidden></small></div>`; };
 const npEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e !== 'PROD' && !(pp && e === 'PREPROD')); };
-const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e === 'PROD' || (pp && e === 'PREPROD')); };
-const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().length ? prEnvs().map(chip).join('') : `<span class="faint">No PROD env in ${esc(W.name)}. You can still fill it in for other workspaces.</span>`}</div>`;
+const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return [...(pp && W.envs.includes('PREPROD') ? ['PREPROD'] : []), 'PROD']; }; // AC-419: địa chỉ PROD luôn dùng cho PROD
+const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().map(chip).join('')}</div>`;
 const epTable = () => `<div class="st-ep"><div class="st-ep-h">${brand('jenkins', 16)}${brand('argo', 16)}<b>Jenkins &amp; Argo CD endpoints</b><span class="faint st-small">One address for NON-PROD envs, one for PROD.</span></div>
-    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD ${hasProd() ? '' : '<small>No PROD env in this workspace</small>'}</span></div>
+    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD</span></div>
     ${EP.map(([id, n]) => `<div class="st-ep-row" role="row"><span class="st-ep-tool" role="rowheader">${brand(id, 20)}<b>${n}</b></span>${['np', 'prod'].map((k) => epCell(id, k, n)).join('')}</div>`).join('')}</div>
     <div class="st-ep-note"><div data-ep-chips>${epChips()}</div>${W.envs.includes('PREPROD') ? `<label class="st-ep-pp st-field">PREPROD uses<select class="select" data-k="general.ep.preprod" ${M.preprod_env ? 'disabled title="Set by JIG_PREPROD_USES"' : ''}><option value="np">NON-PROD</option><option value="prod">PROD</option></select></label>` : ''}</div></div>`;
 
@@ -393,8 +393,8 @@ function splitCard(c, i) {
   return `<div class="card st-conn st-split st-c-${worst}" data-conn="${c.id}" style="--i:${i}">
       <div class="st-conn-head"><span class="st-conn-logo">${brand(c.b, 26)}</span><div class="grow"><h3>${c.name}</h3><a class="st-small" href="#setup/general" data-edit-ep>${icon('link')}Edit endpoints in General</a></div></div>
       ${all.map(({ k, t, url }) => {
-        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !hasProd(), argoNp = c.id === 'argo' && k === 'np', argoPr = c.id === 'argo' && k === 'prod';
-        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${off ? `<span class="faint st-small">Not used in ${esc(W.name)}</span>` : (k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
+        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !url, argoNp = c.id === 'argo' && k === 'np', argoPr = c.id === 'argo' && k === 'prod';
+        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${(k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
           ${!url ? `<div class="st-part-empty"><span>${icon('info')}No ${PART[k]} address for ${c.name} yet.</span><button class="btn sm" data-goto-ep="${c.id}.${k}">Set in General ${icon('right')}</button></div>` : `
           <a class="st-small mono st-part-url" href="${esc(url)}" target="_blank" rel="noopener" data-open title="${esc(url)}">${esc(url.replace(/^https?:\/\//, ''))} ${icon('external')}</a>
           ${t.err && !t.ok && !b ? `<div class="callout err st-small">${icon('alert')}<span>${esc(t.err)}</span></div>` : ''}
@@ -648,7 +648,7 @@ function redrawConns() { if (tab !== 'connections') { badges(); return; } const 
 // Jig không giữ phiên PROD. Mỗi dòng: ✓ + danh tính, hay ! + lý do bằng chữ + nút sửa tại chỗ; Check kiểm lại một nguồn (POST /setup/prod/kiem).
 // Hộp vẽ lại riêng ([data-prod-box]) để chữ đang gõ trong ô token không mất. Đích #setup/prod-<nguon> (shell jigMoSetup → moO) cuộn tới dòng và focus nút sửa.
 const PA = ['jenkins', 'argo', 'aws', 'keycloak'];
-const PA_FIX = { jenkins: 'Edit token', argo: 'Edit token', aws: 'Sign in AWS', keycloak: 'Open API settings' }; // Keycloak: «Edit login» mở #api/keycloak khi AC-387 có; tới đó mở màn API (plan.md §1.4)
+const PA_FIX = { jenkins: 'Edit token', argo: 'Edit token', aws: 'Sign in AWS', keycloak: 'Edit login' }; // Keycloak: «Edit login» mở ngăn kéo Keycloak của màn API (#api/keycloak, AC-387)
 const PA_BAD = ['thieu', 'tu_choi', 'het_phien', 'loi'];
 const prodOf = (id) => { const x = /^(?:setup:)?prod[-:](jenkins|argo|aws|keycloak)$/.exec(String(id || '')); return x ? x[1] : ''; };
 const paRow = (n) => ((M && M.prod_access && M.prod_access.ds) || []).find((r) => r.nguon === n) || { nguon: n, trang_thai: 'chua_kiem', ly_do: 'Not checked yet.' };
@@ -656,15 +656,15 @@ const paName = (n) => (n === 'aws' ? (awsMap().PROD || awsOf('PROD') ? `AWS prof
 function paLine(n) {
   const r = paRow(n), tt = r.trang_thai, bad = PA_BAD.includes(tt), name = esc(paName(n));
   const ico = tt === 'san_sang' ? icon('check') : tt === 'dang_kiem' ? '<span class="spin"></span>' : bad ? icon('alert') : '<span class="dot"></span>';
-  const msg = tt === 'san_sang' ? esc(r.danh_tinh || 'Ready') : tt === 'dang_kiem' ? 'Checking access…' : tt === 'khong_dung' ? `Not used in ${esc(W.name)}` : esc(r.ly_do || 'Not checked yet.');
+  const msg = tt === 'san_sang' ? esc(r.danh_tinh || 'Ready') : tt === 'dang_kiem' ? 'Checking access…' : tt === 'khong_dung' ? esc(r.ly_do || 'Not set up for PROD.') : esc(r.ly_do || 'Not checked yet.');
   const again = r.kiem_lai && tt !== 'dang_kiem' ? '<span class="faint st-small" data-pa-again><span class="spin"></span>Checking again…</span>' : '';
   const btns = tt === 'khong_dung' ? '' : `${bad ? `<button class="btn sm primary" data-prod-fix="${n}">${PA_FIX[n]}</button>` : ''}<button class="btn sm ghost" data-prod-check="${n}" ${tt === 'dang_kiem' ? 'disabled' : ''}>Check</button>`;
   return `<div class="st-pa-row ${tt === 'san_sang' ? 'ok' : bad ? 'bad' : tt === 'dang_kiem' ? 'run' : 'idle'}" data-prod-row="${n}" data-tt="${tt}" tabindex="-1"><span class="st-pa-ico">${ico}</span><b>${name}</b><span class="st-pa-msg" data-pa-msg>${msg}</span>${again}<span class="grow"></span>${btns}</div>`;
 }
 function prodBox() {
-  const v = (M && M.prod_access) || { ds: [], san_sang: 0, tong: 0 }, none = PA.every((n) => paRow(n).trang_thai === 'khong_dung');
+  const v = (M && M.prod_access) || { ds: [], san_sang: 0, tong: 0 }, none = PA.every((n) => paRow(n).co === false); // AC-419: không nguồn PROD nào được cấu hình (co của prod_access.view)
   return `<section class="card st-pa" data-prod-box aria-label="PROD access"><div class="st-pa-head"><h3>${icon('shield')}PROD access</h3><span class="faint st-small">Status only. Jig does not hold a PROD session.</span><span class="grow"></span>${none ? '' : `<span class="badge ${v.tong && v.san_sang === v.tong ? 'ok' : 'warn'}" data-pa-sum>${v.san_sang}/${v.tong} ready</span>`}</div>
-    ${none ? `<p class="faint st-small" data-pa-none>No PROD env in ${esc(W.name)}.</p>` : `<div class="st-pa-list">${PA.map(paLine).join('')}</div>`}</section>`;
+    ${none ? `<p class="faint st-small" data-pa-none>No PROD source is set up. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces.</p>` : `<div class="st-pa-list">${PA.map(paLine).join('')}</div>`}</section>`;
 }
 function wireProd(box) {
   box.querySelectorAll('[data-prod-check]').forEach((x) => { x.onclick = () => paCheck(x.dataset.prodCheck); });
@@ -693,7 +693,7 @@ async function paCheck(n) {
 }
 function paFix(n) {
   if (n === 'aws') { (async () => { await awsSignIn(); if (M.conn.aws.ok) await paCheck('aws'); })(); return; }
-  if (n === 'keycloak') { try { W_.top.location.hash = 'api'; } catch { W_.location.hash = 'api'; } return; }
+  if (n === 'keycloak') { try { W_.top.location.hash = 'api/keycloak'; } catch { W_.location.hash = 'api/keycloak'; } return; }
   // Jenkins, Argo: phần PROD của thẻ, focus ô token (Jenkins chưa có User ID thì ô User ID); chưa có địa chỉ thì nút Set in General
   const part = root.querySelector(`[data-u="${n}:prod"]`); if (!part) return;
   const uid = part.querySelector('[data-uid]'), on = (sel) => [...part.querySelectorAll(sel)].find((x) => !x.disabled), f = (uid && !uid.disabled && !String(uid.value || '').trim() ? uid : null) || on('[data-t]') || part.querySelector('[data-goto-ep]') || on('button');
@@ -940,13 +940,14 @@ function projFinder(m, o) {
   return F;
 }
 
-// Form workspace (FR-129, M-ST15): một workspace là một Project. Tên, màu, link GitLab (New: Find; Edit: sửa link hay quét lại), env có PROD hay không, profile AWS theo env, công cụ. Lưu một lần.
+// Form workspace (FR-129, M-ST15): một workspace là một Project. Tên, màu, link GitLab (New: Find; Edit: sửa link hay quét lại), profile AWS theo env, công cụ. Lưu một lần.
+// D-80 (FR-245, AC-417, M-ST18): không còn ô PROD; hàng profile AWS PROD luôn có, chọn «—» là bỏ profile PROD.
 // All projects là có sẵn: đổi profile AWS, quét lại mã và xoá Project khỏi Jig. atAws: mở form rồi đứng ở ô profile đầu (Connections › Profiles… › Choose per env).
 async function wsForm(w, atAws = false) {
   const all = !!w && !w.ma;
   const f = w ? { ma: w.ma, ten: w.ten, mau: w.mau, du_an: [...w.du_an], cong_cu: [...w.cong_cu] } : { ma: '', ten: '', mau: [1, 2, 3, 4, 5, 6, 7].slice(0, M.ws.so_mau).find((i) => !M.ws.ds.some((x) => x.mau === i)) || 1, du_an: [], cong_cu: [...RAIL] };
-  const aws = {}; let prod = null, prodSent = false, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
-  // aws, prod: chỉ phần người dùng đã chạm
+  const aws = {}; let prodSent = false, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
+  // aws: chỉ phần người dùng đã chạm; prodSent: profile PROD đã đổi (đặt hay xoá) thì nạp lại các màn
   const projOf = (ma) => M.du_an_ds.find((p) => p.ma === ma), first = w && !all ? w.du_an[0] : '', rest = all ? [] : f.du_an.slice(1); // rest: workspace cũ có nhiều Project, giữ nguyên
   const gl = () => (M.addr['general.gitlab'].url || '').replace(/\/+$/, ''), linkOf = (p) => (p && p.nhom && gl() ? `${gl()}/${p.nhom}` : '');
   let link0 = all ? '' : linkOf(projOf(f.du_an[0]));
@@ -954,16 +955,11 @@ async function wsForm(w, atAws = false) {
   const target = () => { const r = finder && finder.result; if (!r) return projOf(f.du_an[0]); return { ...(r.own || {}), ma: r.own ? r.own.ma : r.id, tag: r.tag(), envs: [...((r.own && r.own.envs) || []), ...r.envs().filter((e) => e !== 'PROD')] }; };
   const projects = () => (all ? M.du_an_ds : [target(), ...rest.map(projOf)].filter(Boolean));
   const savedMap = () => ((f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {});
-  // AC-334: profile PROD đã lưu cũng tính là có PROD (cùng luật hasProd); env không khai thì không đoán theo tag
-  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')) || !!savedMap().PROD, swapped = () => !!first && (target() || {}).ma !== first;
-  // AC-465: All projects có ô PROD riêng cho mỗi Project (pp: chỉ ô người dùng đã chạm), không có ô chung. Đã lưu all.PROD mà chưa Project nào có PROD:
-  // chỉ đoán khi All projects có đúng một Project (như AC-461); chưa chạm ô nào thì giữ hàng profile PROD đã lưu
-  const pp = {}, ownP = (p) => (p.envs || []).includes('PROD'), lone = () => M.du_an_ds.length === 1 && !!savedMap().PROD && !M.du_an_ds.some(ownP);
-  const tickOf = (p) => (p.ma in pp ? pp[p.ma] : ownP(p) || lone()), flips = () => M.du_an_ds.filter((p) => tickOf(p) !== ownP(p));
-  const prodOn = () => (all ? M.du_an_ds.some(tickOf) || (!Object.keys(pp).length && !!savedMap().PROD) : prod === null ? hasP() : prod);
-  const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length && prodOn() ? ['PROD'] : [])];
+  const swapped = () => !!first && (target() || {}).ma !== first;
+  // env thấp của Project, rồi hàng PROD luôn có (AC-417); env không khai thì không đoán profile theo tag
+  const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length ? ['PROD'] : [])];
   const savedAws = (e) => { const x = savedMap(); return e in x ? x[e] : awsGuess(e, projects()); };
-  const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span><label class="st-wsf-prod"><input type="checkbox" class="check" data-proj-prod ${tickOf(p) ? 'checked' : ''} aria-label="PROD for ${esc(p.ten)}">${chip('PROD')}</label>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
+  const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
   const v = await JIG.modal({
     title: all ? 'All projects' : w ? 'Edit workspace' : 'New workspace', width: 760,
     body: `<div class="st-wsf">${all ? '<p class="st-small faint">All projects is built in. You can choose its AWS profiles; a workspace without its own choice uses them.</p><div class="st-field"><label>Projects in Jig</label><div class="st-wsf-proj" data-wsf-proj></div></div>' : `<div class="st-field"><label for="st-wsf-ten">Name</label><input class="input" id="st-wsf-ten" data-nw placeholder="e.g. Payments" maxlength="${M.ws.ten_dai}" value="${esc(f.ten)}" autocomplete="off" spellcheck="false"></div>
@@ -992,11 +988,10 @@ async function wsForm(w, atAws = false) {
         });
       }
       const drawEnv = () => {
-        const es = envs(), ps = projects(), opts = profilesOf(ps), seen = finder && finder.result && finder.result.envs().includes('PROD') && !prodOn();
-        envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}${all ? (es.includes('PROD') ? chip('PROD') : '') : `<label class="st-wsf-prod"><input type="checkbox" class="check" data-ws-prod ${prodOn() ? 'checked' : ''}>${chip('PROD')}</label>`}</div>${all || !seen ? '' : '<small class="faint">This project has PROD jobs: tick PROD to use them.</small>'}</div>
+        const es = envs(), ps = projects(), opts = profilesOf(ps);
+        envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}</div></div>
           <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...(e === 'PROD' ? M.aws_profiles : opts), cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate profile</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
         envBox.querySelectorAll('[data-aws]').forEach((x) => { const e = x.dataset.aws; x.value = e in aws ? aws[e] : savedAws(e); x.onchange = () => { aws[e] = x.value; }; });
-        const pb = envBox.querySelector('[data-ws-prod]'); if (pb) pb.onchange = () => { prod = pb.checked; drawEnv(); envBox.querySelector('[data-ws-prod]').focus(); };
         drawn = key();
       };
       const key = () => JSON.stringify([projects().map((p) => [p.ma, p.tag]), envs(), finder && finder.result ? finder.result.envs() : 0]);
@@ -1018,8 +1013,7 @@ async function wsForm(w, atAws = false) {
         if (!projBox) return;
         projBox.innerHTML = M.du_an_ds.map(projRow).join('');
         projBox.querySelectorAll('[data-proj]').forEach((row) => {
-          const p = projOf(row.dataset.proj), rs = row.querySelector('[data-proj-rescan]'), del = row.querySelector('[data-proj-del]'), pb = row.querySelector('[data-proj-prod]');
-          pb.onchange = () => { pp[p.ma] = pb.checked; drawEnv(); chk(); };
+          const p = projOf(row.dataset.proj), rs = row.querySelector('[data-proj-rescan]'), del = row.querySelector('[data-proj-del]');
           if (rs) rs.onclick = async () => { // FR-141: quét lại mã của Project (1.22 Scan code again)
             rs.disabled = true; rs.innerHTML = '<span class="spin"></span>Rescanning…';
             const k = await projPost('/du-an/quet-ma', { ma: p.ma }, M.du_an.ma);
@@ -1046,7 +1040,7 @@ async function wsForm(w, atAws = false) {
         // đổi repo của Project đang dùng, hay sửa workspace đang dùng làm đổi Project: hỏi việc dở
         if ((r && r.own && r.own.ma === M.du_an.ma || f.ma && M.ws.dang.ma === f.ma && !next.includes(M.du_an.ma)) && typeof W_.hoiBoDo === 'function' && !W_.hoiBoDo()) return;
         saving = true; ok.disabled = true; msg.textContent = 'Saving…';
-        const wantProd = prodOn(), hadProd = projects().some((p) => (p.envs || []).includes('PROD')), swap = swapped(), es = envs(), shown = Object.fromEntries(es.map((e) => [e, e in aws ? aws[e] : savedAws(e)]));
+        const swap = swapped(), es = envs(), shown = Object.fromEntries(es.map((e) => [e, e in aws ? aws[e] : savedAws(e)]));
         if (!all) {
           if (r) {
             const k = r.own ? await projPost('/du-an/cap-nhat', { repos: r.repos(), ma: r.own.ma }, r.scope) : await projPost('/du-an/them', { ten: f.ten, ma: r.id, tag: r.tag(), repos: r.repos(), chon: false }, r.scope);
@@ -1057,21 +1051,12 @@ async function wsForm(w, atAws = false) {
           const k = await JIG.post('/workspace/luu', { ...(f.ma ? { ma: f.ma } : {}), ten: f.ten, mau: f.mau, du_an: f.du_an, cong_cu: f.cong_cu });
           if (k.loi) { fail(k.loi); return; }
           f.ma = k.ma || f.ma; changed = true; // bước sau hỏng thì Save lại là sửa workspace này, không tạo thêm
-          // AC-461: ô PROD lấy dấu cả từ profile PROD đã lưu (AC-334); Project chưa có PROD thì Save bật ở Project dù không chạm ô, kẻo Jenkins, Argo, API, Waiting thiếu PROD
-          const want = prod !== null ? prod : wantProd && !hadProd;
-          if (prod !== null || want) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: want }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } prodSent = true; }
-        } else {
-          // AC-465: chỉ Project có ô khác PROD đang có (đã chạm ô, hoặc một Project đoán từ all.PROD); bỏ tick không gỡ PROD của Project khác
-          const on = flips().filter(tickOf).map((p) => p.ma), off = flips().filter((p) => !tickOf(p)).map((p) => p.ma);
-          for (const [ds, bat] of [[on, true], [off, false]]) {
-            if (!ds.length) continue;
-            const x = await JIG.post('/du-an/prod', { ds, bat }); if (x.loi) { fail('PROD did not change: ' + x.loi); return; } prodSent = true;
-          }
         }
         const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
         const gia = Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]]));
-        if (!es.includes('PROD') && savedMap().PROD) gia[`workspaces.${f.ma || 'all'}.PROD`] = ''; // AC-334: bỏ tick PROD thì bỏ cả profile PROD đã lưu, không thì workspace vẫn có PROD
+        const kP = `workspaces.${f.ma || 'all'}.PROD`, oldP = ((M.aws_env || {})[f.ma || 'all'] || {}).PROD || ''; // chọn «—» gửi PROD rỗng (đường aws)
         if (Object.keys(gia).length) { const x = await JIG.post('/setup/luu', { tab: 'workspaces', gia_tri: gia }); if (x.loi) { fail('AWS profiles were not saved: ' + x.loi); return; } }
+        if (kP in gia && (gia[kP] || '') !== oldP) prodSent = true; // profile PROD đổi: các màn đọc lại PROD của nguồn AWS
         done('luu');
       };
       ok.addEventListener('click', (e) => { e.stopPropagation(); save(); }); // form ở lại tới khi lưu xong

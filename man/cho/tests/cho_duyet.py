@@ -4,7 +4,7 @@
   client PROD, Not set khi chưa có địa chỉ PROD, stage và lúc dừng ở Approval (wfapi), ai đã duyệt hay từ chối (xu-ly);
 - man/cho/cau/board.py: gom Project, đệm theo nguồn (Jenkins 25 giây, GitLab theo chu kỳ, Refresh đọc lại), lỗi thành «?» kèm lần đọc được;
 - man/cho/cau/approve.answer_waiting: Approve, Reject theo lô qua /duyet/nhieu (server kiểm mã), lý do ≥ 3 ký tự, gõ env ở PREPROD/PROD, 1 đến 20 mục,
-  mục cùng env, build rời hàng chờ giữa lúc mở hộp, build có tham số, phiên PROD, không chặn theo gate;
+  mục cùng env, build rời hàng chờ giữa lúc mở hộp, build có tham số, PROD không còn phiên (AC-378), không chặn theo gate;
 - man/cho/cau/mr.py: Approve MR không hỏi mã, đúng sha; Merge không gõ nhánh (D-16), nhánh đích đổi thì không gửi (D-32), lý do khoá.
 
     python3 man/cho/tests/cho_duyet.py
@@ -280,6 +280,82 @@ check("AC-267", "nguồn lỗi: số là «?», dòng lỗi nêu nguồn và Pro
 DAP["khac"] = {**DAP["khac"], "loi": {}}
 board.cache.clear()
 
+# AC-376 (FR-236, gộp AC-361): Jenkins PROD chưa sẵn sàng theo C-PROD-1 (prod_access.one, nguồn jenkins): một dòng mỗi Project, không «?», không vào loi
+pa_goi, PA = [], [{"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "Add the Jenkins PROD token in Setup.", "sua": "setup:prod:jenkins"}]
+pa_real, ws_real = board.prod_access, board.workspaces
+board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or dict(PA[0]), cau_hinh=lambda ws, nguon: nguon == "jenkins")
+CUM = {"prod": {"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "No Jenkins PROD token."}}
+DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD", "PROD"], "build": [B(3), B(7, "PREPROD")], "cum_loi": CUM}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "thiếu token PROD: số là số (không «?»), loi rỗng (không dòng GitLab), đúng một prod_loi cho Project với câu của C-PROD-1, env PROD, Open Setup tới setup:prod:jenkins",
+      v["dem"] == 3 and v["loi"] == [] and [(x["du_an"], x["ly_do"], x["envs"], x["sua"]) for x in v["prod_loi"]] == [("khac", "Add the Jenkins PROD token in Setup.", ["PROD"], "setup:prod:jenkins")]
+      and v["prod"]["trang_thai"] == "thieu" and v["prod_envs"] == ["PROD"] and pa_goi == [(board.workspaces.active()["ma"], "jenkins")], v)
+board.workspaces = types.SimpleNamespace(active=lambda: {"ma": "w2", "ten": "W2", "du_an": ["khac", "classforme"]})
+DAP["classforme"] = {"du_an": "classforme", "envs": ["UAT", "PROD"], "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {}, "chua_dat": [], "cum_loi": CUM}
+board.cache.clear()
+pa_goi.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "workspace hai Project dùng cụm PROD: hai dòng, mỗi Project một (không trùng); prod_access.one gọi một lần mỗi view()",
+      sorted(x["du_an"] for x in v["prod_loi"]) == ["classforme", "khac"] and pa_goi == [("w2", "jenkins")] and v["dem"] != "?", [v["prod_loi"], pa_goi])
+PA[0] = {"nguon": "jenkins", "trang_thai": "thieu", "ma": "chua_dat", "ly_do": "Not set.", "sua": "setup:prod:jenkins"}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 chua_dat: không thêm dòng PROD (chỉ dòng Not set của chua_dat)", v["prod_loi"] == [], v["prod_loi"])
+PA[0] = {"nguon": "jenkins", "trang_thai": "dang_kiem", "ly_do": "Checking access…", "sua": "setup:prod:jenkins"}
+DAP["classforme"] = {**DAP["classforme"], "cum_loi": {}}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 đang kiểm: không dòng lỗi từ C-PROD-1; lỗi cụm PROD của lần đọc vẫn thành dòng của đúng Project đó",
+      [(x["du_an"], x["ly_do"]) for x in v["prod_loi"]] == [("khac", "No Jenkins PROD token.")] and v["prod"]["trang_thai"] == "dang_kiem", v["prod_loi"])
+PA[0] = {"nguon": "jenkins", "trang_thai": "san_sang", "ly_do": "", "sua": "setup:prod:jenkins"}
+DAP["khac"] = {**DAP["khac"], "cum_loi": {}}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 san_sang, cụm PROD đọc được: không dòng PROD", v["prod_loi"] == [] and v["prod"]["trang_thai"] == "san_sang", v["prod_loi"])
+
+# AC-414 (FR-243, D-80): tab PROD theo nguồn (prod_access.cau_hinh jenkins/argo của workspace đang dùng), không theo Project.envs
+CH, ch_goi = [{"jenkins": False, "argo": True}], []
+board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or {"nguon": nguon, "trang_thai": "khong_dung", "ly_do": "", "co": False},
+                                          cau_hinh=lambda ws, nguon: ch_goi.append((ws, nguon)) or CH[0][nguon])
+board.workspaces = types.SimpleNamespace(active=lambda: {"ma": "w3", "ten": "W3", "du_an": ["khac"]})
+DAP.pop("classforme")
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD"], "build": [B(3)], "chua_dat": [], "cum_loi": {}}
+board.cache.clear()
+ch_goi.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "chỉ Argo PROD: tab PROD (cuối), PROD vào chua_dat (Jenkins PROD: Not set), prod_co nói lý do, không dòng prod_loi",
+      v["envs"] == ["UAT", "PREPROD", "PROD"] and v["chua_dat"] == ["PROD"] and v["prod_co"] == {"co": True, "jenkins": False, "argo": True} and v["prod_loi"] == [], v)
+check("AC-414", "cau_hinh gọi đúng mã workspace đang dùng, một lần mỗi nguồn trong một view()", sorted(ch_goi) == [("w3", "argo"), ("w3", "jenkins")], ch_goi)
+CH[0] = {"jenkins": False, "argo": False}
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD", "PROD"], "chua_dat": ["PROD"]}  # waiting_read cũ còn theo du-an.json "prod": true
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "không nguồn nào: không tab PROD, không Not set PROD dù waiting_read còn trả PROD", "PROD" not in v["envs"] and "PROD" not in v["chua_dat"]
+      and v["prod_co"]["co"] is False and v["envs"] == ["UAT", "PREPROD"], v)
+CH[0] = {"jenkins": True, "argo": False}
+board.prod_access.one = lambda ws, nguon: {"nguon": nguon, "trang_thai": "loi", "ma": "het_han", "ly_do": "The Jenkins PROD token was rejected.", "co": True, "sua": "setup:prod:jenkins"}
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD", "PROD"], "chua_dat": []}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "URL Jenkins PROD, token hỏng: tab PROD vẫn có, không Not set; dòng PROD khoá theo C-PROD-1 (AC-376)",
+      "PROD" in v["envs"] and "PROD" not in v["chua_dat"] and [x["ly_do"] for x in v["prod_loi"]] == ["The Jenkins PROD token was rejected."], v)
+DAP["khac"] = {**DAP["khac"], "envs": ["UAT", "PREPROD"], "chua_dat": []}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-414", "URL Jenkins PROD, Project không có env PROD (Q-414-3): tab PROD vẫn có (rỗng), không Not set", v["envs"] == ["UAT", "PREPROD", "PROD"] and v["chua_dat"] == [], v)
+
+DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD"], "build": [B(3), B(4, duoc=False), B(7, "PREPROD")], "chua_dat": []}
+board.prod_access, board.workspaces = pa_real, ws_real
+board.cache.clear()
+
 # answer_waiting (AC-269): đi qua /duyet/nhieu (server kiểm mã), tham số theo hanh_dong
 check("AC-269", "POST /duyet/nhieu và bí danh /cho/duyet/nhieu: server kiểm mã (confirm.CODE); thân có hanh_dong thì vào answer_waiting, không thì approved_many 1.22",
       confirm.CODE.get("/duyet/nhieu") == "always" and routes.canonical("/cho/duyet/nhieu") == "/duyet/nhieu" and "approve.answer_waiting(" in (G / "man/cho/cau/__init__.py").read_text()
@@ -307,12 +383,93 @@ check("AC-269", "PREPROD: phải gõ đúng tên env (so chữ hoa, cầu kiểm
 check("AC-269", "mục khác env đang chọn: không gửi; build rời hàng chờ giữa lúc mở hộp: báo riêng, mục khác vẫn đi; build có tham số: Open it in Jenkins",
       "not UAT" in r_env["kq"][0]["loi"] and [x.get("ok") for x in r_gone["kq"]] == [True, None] and "no longer waiting" in r_gone["kq"][1]["loi"] and "Open it in Jenkins" in r_param["kq"][0]["loi"],
       [r_env, r_gone, r_param])
-approve.prod_session.gate = lambda env: {"loi": "PROD needs a PROD session.", "can_phien_prod": True} if env == "PROD" else None
-n_lam = len(lam)
+# AC-378 (D-77): không còn phiên PROD. Lô PROD gõ «PROD» đi qua; mục UAT lẫn trong lô PROD không gửi; gõ sai thì không gửi gì
+DAP["khac"] = {**DAP["khac"], "build": DAP["khac"]["build"] + [B(8, "PROD", cum="prod")]}
+lam.clear()
 with du_an.scope("khac"):
-    r_prod = approve.answer_waiting(u(8, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
-check("AC-269", "PROD cần phiên PROD: từ chối trước khi đọc hay gửi", r_prod.get("can_phien_prod") and len(lam) == n_lam, r_prod)
+    r_prod = approve.answer_waiting(u(8, env="PROD") + u(3), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+    lam_prod = list(lam)
+    r_prod_sai = approve.answer_waiting(u(8, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PRD"})
+check("AC-378", "PROD gõ đúng, không phiên nào: mục PROD được gửi, không có can_phien_prod", lam_prod[:1] == [(8, "proceed", "")] and r_prod["kq"][0].get("ok")
+      and "can_phien_prod" not in r_prod, [r_prod, lam_prod])
+check("AC-378", "lô PROD lẫn một mục UAT: mục UAT không gửi, báo «on UAT, not PROD»", "This build is on UAT, not PROD. Nothing was sent." == r_prod["kq"][1].get("loi")
+      and all(x[0] != 3 for x in lam_prod), [r_prod, lam_prod])
+check("AC-378", "PROD gõ sai env: can_go_env PROD, không gửi", r_prod_sai.get("can_go_env") == "PROD" and len(lam) == len(lam_prod), [r_prod_sai, lam])
 approve.send_answer = send_real
+goi.clear()
+r_cu_prod = approve.answer_build([B(8, "PROD", cum="prod", gate={"ok": True})], B(8, "PROD")["url"], "Ap8", "proceed")
+goi_cu_prod = list(goi)
+r_cu_uat = approve.answer_build([B(3, gate={"ok": True})], B(3)["url"], "Ap3", "proceed")
+check("AC-378", "route cũ /duyet* (answer_build): build PROD bị từ chối, dẫn sang Waiting, không gọi Jenkins; build UAT vẫn gửi answer",
+      "Approve PROD builds on Waiting on me" in r_cu_prod.get("loi", "") and not goi_cu_prod and r_cu_uat == {"ok": True} and [x[0] for x in goi] == ["answer"], [r_cu_prod, r_cu_uat, goi])
+check("AC-378", "approve.py không còn phiên PROD", "prod_session" not in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8"))
+# AC-389: build cụm PROD ghi Activity kèm nguồn jenkins (activity điền danh tính C-PROD-1); 403 ra tu_choi; build UAT không có nguồn
+from cau import activity as _act  # noqa: E402
+_id_real = _act.identity
+_act.identity = lambda src: "ops-bot (jenkins-prod)" if src == "jenkins" else ""
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI quyen 403")
+s403 = approve.send_answer(B(8, "PROD", cum="prod"), "proceed", "")
+dong_prod = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+s403_pp = approve.send_answer(B(9, "PREPROD", cum="prod"), "proceed", "")
+dong_pp = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+runner.run = fake_run
+approve.send_answer(B(3), "proceed", "")
+dong_uat = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+_act.identity = _id_real
+check("AC-389", "Approve PROD bị 403: Activity có danh tính, nguồn jenkins, kết quả tu_choi; PREPROD trên cụm PROD cũng kèm danh tính; build UAT không có nguồn",
+      s403.get("loi") and dong_prod.get("danh_tinh") == "ops-bot (jenkins-prod)" and dong_prod.get("nguon") == "jenkins" and dong_prod.get("ket_qua") == "tu_choi"
+      and dong_pp.get("danh_tinh") == "ops-bot (jenkins-prod)" and "nguon" not in dong_uat and "danh_tinh" not in dong_uat, [s403, dong_prod, s403_pp, dong_pp, dong_uat])
+# AC-377 (FR-236): quyen.submit theo build cụm PROD. X true, Y false (không gửi, cả abort), Z null (gửi, Q-A). 403 thì học: lượt đọc sau Z false, POST lần hai không gửi
+YW = "Only release-approvers can approve this step."
+P3 = [B(81, "PROD", cum="prod", quyen={"submit": True}, ly_do={"submit": ""}), B(82, "PROD", cum="prod", quyen={"submit": False}, ly_do={"submit": YW}),
+      B(83, "PROD", cum="prod", quyen={"submit": None}, ly_do={"submit": "Permission not checked."})]
+DAP["khac"] = {**DAP["khac"], "build": DAP["khac"]["build"] + P3}
+lam.clear()
+approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
+with du_an.scope("khac"):
+    q_ok = approve.answer_waiting(u(81, 82, 83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+    q_rej = approve.answer_waiting(u(82, 83, env="PROD"), "abort", "PROD", "wrong tag", {"xac_nhan": "PROD"})
+approve.send_answer = send_real
+check("AC-377", "POST X, Y, Z: X và Z (null) gửi, Y (false) không gửi, lỗi nêu lý do của build + «Nothing was sent.», kieu quyen; abort cũng vậy",
+      sorted(x[0] for x in lam if x[1] == "proceed") == [81, 83] and [x[0] for x in lam if x[1] == "abort"] == [83]
+      and q_ok["kq"][1] == {"url": P3[1]["url"], "id": "Ap82", "ten": "svc #82", "loi": f"{YW} Nothing was sent.", "kieu": "quyen"}
+      and q_rej["kq"][0].get("kieu") == "quyen" and q_rej["kq"][1].get("ok"), [q_ok, q_rej, lam])
+board.learned.clear()
+board.cache.clear()
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI quyen 403")
+with du_an.scope("khac"):
+    z403 = approve.send_answer(P3[2], "proceed", "")
+    v = board.view()
+runner.run = fake_run
+zv = next(b for b in v["build"] if b["so"] == 83)
+xv = next(b for b in v["build"] if b["so"] == 81)
+check("AC-377", "Z bị 403: cầu học (board.learned), lượt view() sau Z quyen.submit false kèm lý do 403 dù waiting_read vẫn trả null; X không đổi",
+      z403.get("kieu") == "quyen" and ("https://jk/job/O/job/PROD/job/svc/83/", "Ap83") in board.learned.get("khac", {}) and zv["quyen"]["submit"] is False
+      and "403" in zv["ly_do"]["submit"] and xv["quyen"]["submit"] is True and P3[2]["quyen"]["submit"] is None, [z403, zv, board.learned])
+lam.clear()
+approve.send_answer = lambda b, action, reason: lam.append((b["so"], action, reason)) or {"ok": True}
+with du_an.scope("khac"):
+    q2 = approve.answer_waiting(u(83, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+approve.send_answer = send_real
+check("AC-377", "POST Z lần hai sau 403: không gửi, «… (403). Nothing was sent.»", lam == [] and q2["kq"][0].get("kieu") == "quyen" and "403" in q2["kq"][0]["loi"], [q2, lam])
+board.learned.setdefault("khac", {})[("https://jk/job/O/job/PROD/job/svc/83/", "Ap83")] = (board.time.time() - board.LEARN_TTL - 1, board.DENIED)
+check("AC-377", "phần học quá 10 phút thì thôi đè", board.overlay("khac", P3[2])["quyen"]["submit"] is None)
+from cau import owner as _owner  # noqa: E402
+board.learn_denied("khac", "https://jk/job/O/job/PROD/job/svc/83/", "Ap83")
+_owner.forget("khac")
+check("AC-377", "board.drop (Project đổi) xoá phần đã học", "khac" not in board.learned)
+quen = []
+pa_real = approve.prod_access
+approve.prod_access = types.SimpleNamespace(forget=lambda nguon=None, ws=None: quen.append(nguon))
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI het_han 401")
+with du_an.scope("khac"):
+    approve.send_answer(P3[0], "proceed", "")
+    approve.send_answer(B(3), "proceed", "")
+runner.run = fake_run
+approve.prod_access = pa_real
+check("AC-377", "401 ở build cụm PROD: prod_access.forget(jenkins) để C-PROD-1 kiểm lại; build UAT không", quen == ["jenkins"] and not board.learned.get("khac"), quen)
+DAP["khac"] = {**DAP["khac"], "build": [x for x in DAP["khac"]["build"] if x not in P3]}
+board.cache.clear()
 goi.clear()
 with du_an.scope("khac"):
     s = approve.send_answer(B(3), "abort", "wrong tag")

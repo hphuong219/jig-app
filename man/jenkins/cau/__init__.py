@@ -28,7 +28,9 @@ prod_access.register("jenkins", jk.prod_ready, quen=jk.forget_prod, co=jk.prod_c
 def ready(q) -> dict:
     """GET /jenkins/quyen[?env=<ENV>[&moi=1]]: C-PROD-1 của Jenkins PROD cho nút ghi của env. Env ở cụm nonprod: ap_dung false, không kiểm gì.
     moi (Refresh): bỏ đệm rồi kiểm lại ở nền; trang hỏi lại mỗi 1,5 giây khi còn dang_kiem. Không chặn (prod_access).
-    AC-412: mọi câu trả có co (Jenkins PROD đã cấu hình); không env → chỉ {co}: không one(), không kiểm nền, không mạng (trang đọc lúc mở)."""
+    AC-412: mọi câu trả có co (Jenkins PROD đã cấu hình); không env → chỉ {co}: không one(), không kiểm nền, không mạng (trang đọc lúc mở).
+    AC-605 (C-PROD-2, D-112): san_sang thì thêm job (quyền Build, Replay theo repo của Project), duong, quyen_luc, kiem_quyen — đọc đệm của
+    client.job_rights, thiếu hay cũ thì kiểm nền; không chờ Jenkins."""
     ws = str(workspaces.active().get("ma") or "")
     co = prod_access.cau_hinh(ws, "jenkins")
     if "env" not in q:
@@ -37,7 +39,9 @@ def ready(q) -> dict:
         return {"san_sang": None, "ap_dung": False, "co": co}
     if "moi" in q:
         prod_access.forget("jenkins", ws)
-    return {"san_sang": prod_access.one(ws, "jenkins", fresh="moi" in q), "ap_dung": True, "co": co}
+    ss = prod_access.one(ws, "jenkins", fresh="moi" in q)
+    job = jk.job_rights(ws, q1(q, "env"), fresh="moi" in q) if (ss or {}).get("trang_thai") == "san_sang" else {}
+    return {"san_sang": ss, "ap_dung": True, "co": co, **job}
 
 ROUTES = {
     ("GET", "/jenkins"): lambda h, q: h._send(pages.tool_page(PAGE, h.shared_js()), "text/html; charset=utf-8"),
@@ -71,5 +75,5 @@ SCOPE = {
 }
 NEW = {"/jenkins/" + p.lstrip("/"): p for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*", "/ke-hoach", "/chay")}
 PLANS = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # AD-W5: kế hoạch của Project khác thì 409 trước mọi chốt
-PLAN_ENV = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # chốt PROD, gõ env (PREPROD, PROD) theo env của kế hoạch
+PLAN_ENV = {"/chay": lambda: jenkins.plans, "/jenkins/replay": lambda: jenkins.replay_plans, "/jenkins/helm": lambda: jenkins.replay_plans}  # gõ env (PREPROD, PROD) và mã theo env của kế hoạch (D-77: không chốt phiên PROD)
 STARTUP = (jenkins.load_jobs,)

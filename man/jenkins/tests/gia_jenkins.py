@@ -4,6 +4,9 @@ POST {build}/restart/restart cần crumb), crumbIssuer, /me. Ghi lại mọi yê
 
 Dùng: srv = Gia(); srv.start() → srv.url; srv.calls; srv.scripts (mainScript Replay đã nhận); srv.restarts (Restart from Stage đã nhận); srv.stop(). Dữ liệu mặc định ở JOBS (sửa được trước khi start).
 AC-373: srv.me = 200 (mặc định), 401, 403 hay "treo" (GET /me/api/json không trả lời trong srv.treo giây) cho C-PROD-1 của Jenkins PROD.
+AC-602 (C-PROD-2): srv.blue (Blue Ocean có hay không), srv.perm {repo: {start, configure}} (thiếu = cả hai true), srv.an (repo bị ẩn: thiếu Job/Read),
+srv.cat_tree (tree cắt mất permissions), srv.sidebar "cu" | "moi" | "la" (trang HTML của job, build), srv.whoami {name, authorities}, srv.admin,
+srv.steps {"env/repo#n": {id, submitter}} (bước input đang PAUSED), srv.x_jenkins (header mọi phản hồi), srv.cam (env có thư mục Blue Ocean 403).
 Không mạng ngoài 127.0.0.1."""
 
 from __future__ import annotations
@@ -101,6 +104,16 @@ class Gia:
         self.restarts: list[tuple[str, str]] = []  # Restart from Stage đã nhận: ("env/repo#n", stageName)
         self.me: int | str = 200  # AC-373: trả lời của GET /me/api/json
         self.treo = 15
+        self.blue = True  # AC-602
+        self.perm: dict = {}
+        self.an: set = set()
+        self.cat_tree = False
+        self.sidebar = "cu"
+        self.whoami = {"name": "tester", "authorities": ["authenticated"]}
+        self.admin = False
+        self.steps: dict = {}
+        self.x_jenkins = "2.440.3"
+        self.cam: set = set()  # env có thư mục Blue Ocean trả 403
         self.lock = threading.RLock()
         self.httpd = None
         self.url = ""
@@ -113,6 +126,53 @@ class Gia:
                 "estimatedDuration": b["estimatedDuration"], "displayName": f"#{b['number']} {b['tag']}", "url": self.url + self.job_path(env, repo) + f"{b['number']}/",
                 "actions": [{"parameters": [{"name": "IMAGE_TAG", "value": b["tag"]}, {"name": "RC_TAG", "value": ""}]},
                             {"_class": "hudson.model.CauseAction", "causes": [{"_class": "hudson.model.Cause$UserIdCause", "userId": "tester", "userName": "Tester"}]}]}
+
+    def can(self, repo: str, k: str) -> bool:
+        return bool((self.perm.get(repo) or {}).get(k, True))
+
+    def page(self, href: list[tuple[str, str]]) -> str:
+        """Trang HTML có thanh bên theo srv.sidebar; href: [(đường, chữ)]."""
+        links = "".join(f'<a href="{h}" class="task-link">{t}</a>' for h, t in href)
+        if self.sidebar == "cu":
+            return f'<html><body><div id="side-panel"><div id="tasks">{links}</div></div><div id="main-panel">x</div></body></html>'
+        if self.sidebar == "moi":
+            return f'<html><body><div class="jenkins-app-bar">x</div><div class="app-sidebar">{links.replace("task-link", "task-link task-link--active")}</div></body></html>'
+        return '<html><body><p>Welcome</p><a href="/">home</a></body></html>'
+
+    def blue_get(self, path: str, q: dict):
+        """(mã, thân) cho /blue/rest/organizations/jenkins/…; None khi không phải đường Blue Ocean."""
+        pre = "/blue/rest/organizations/jenkins/"
+        if not path.startswith(pre):
+            return None
+        if not self.blue:
+            return 404, {"message": "not found"}
+        rest = path[len(pre):].strip("/").split("/") if path != pre else []
+        if not rest:
+            return 200, {"_class": "io.jenkins.blueocean.service.embedded.rest.OrganizationImpl", "name": "jenkins"}
+        if rest == ["user"]:
+            return 200, {"id": self.whoami.get("name"), "permission": {"administrator": bool(self.admin)}}
+        # pipelines/AEH/pipelines/pay/pipelines/<env>/pipelines/ → job trong thư mục env
+        names = rest[1::2] if rest[0] == "pipelines" else []
+        if len(rest) == 7 and rest[:6:2] == ["pipelines"] * 3 and rest[6] == "pipelines" and names[:2] == ["AEH", "pay"]:
+            env = names[2]
+            if env not in self.jobs:
+                return 404, {}
+            if env in self.cam:
+                return 403, {"message": "forbidden"}
+            cut = self.cat_tree and "permissions" in (q.get("tree") or "")
+            return 200, [{"name": r, **({} if cut else {"permissions": {"start": self.can(r, "start"), "configure": self.can(r, "configure"), "read": True}})}
+                         for r in self.jobs[env] if r not in self.an]
+        # pipelines/AEH/pipelines/pay/pipelines/<env>/pipelines/<repo>/runs/<n>/steps
+        if len(rest) == 11 and rest[8] == "runs" and rest[10] == "steps":
+            env, repo, n = rest[5], rest[7], rest[9]
+            if repo in self.an or repo not in (self.jobs.get(env) or {}):
+                return 404, {}
+            st = self.steps.get(f"{env}/{repo}#{n}")
+            out = [{"id": "6", "state": "FINISHED"}]
+            if st:
+                out.append({"id": "9", "state": "PAUSED", "input": {"id": st["id"], "submitter": st.get("submitter")}})
+            return 200, out
+        return 404, {}
 
     def start(self) -> str:
         gia = self
@@ -128,7 +188,7 @@ class Gia:
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(b)))
-                for k, v in (headers or {}).items():
+                for k, v in {"X-Jenkins": gia.x_jenkins, **(headers or {})}.items():
                     self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(b)
@@ -155,6 +215,11 @@ class Gia:
                     return self.send(401, {"message": "no auth"})
                 if u.path == "/me/api/json":
                     return self.send(200, {"id": "tester", "fullName": "Tester"})
+                if u.path == "/whoAmI/api/json":  # AC-602
+                    return self.send(200, gia.whoami)
+                bl = gia.blue_get(u.path, dict(urllib.parse.parse_qsl(u.query)))
+                if bl is not None:
+                    return self.send(*bl)
                 if u.path == "/crumbIssuer/api/json":
                     return self.send(200, {"crumbRequestField": "Jenkins-Crumb", "crumb": CRUMB})
                 pp = u.path.split("/")
@@ -166,8 +231,11 @@ class Gia:
                     return self.send(404, {})
                 env, repo, rest = f
                 bs = (gia.jobs.get(env) or {}).get(repo)
-                if bs is None:
+                if bs is None or repo in gia.an:
                     return self.send(404, {})
+                jp = gia.job_path(env, repo)
+                if rest == [""]:  # AC-602: trang HTML của job (đường B); Build with Parameters khi có quyền start
+                    return self.send(200, gia.page([(jp, "Status")] + ([(jp + "build?delay=0sec", "Build with Parameters")] if gia.can(repo, "start") else [])), "text/html")
                 if rest[:2] == ["api", "json"]:
                     return self.send(200, {"nextBuildNumber": bs[-1]["number"] + 1, "lastBuild": {"number": bs[-1]["number"]}, "inQueue": False,
                                            "builds": [{"number": b["number"], "url": gia.url + gia.job_path(env, repo) + f"{b['number']}/",
@@ -179,6 +247,9 @@ class Gia:
                 if not b:
                     return self.send(404, {})
                 sub = rest[1:]
+                if sub == [""]:  # AC-602: trang HTML của build; Replay khi có Configure
+                    bp = jp + f"{b['number']}/"
+                    return self.send(200, gia.page([(bp, "Status")] + ([(bp + "replay", "Replay")] if gia.can(repo, "configure") else [])), "text/html")
                 if sub[:2] == ["api", "json"]:
                     acts = [{"_class": "hudson.model.CauseAction", "causes": [{"_class": "x", "shortDescription": b["cause"], "userId": "tester", "userName": "Tester"}]}]
                     if b["ngat"]:

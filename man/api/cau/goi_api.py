@@ -4,12 +4,14 @@ Biến {{TEN}} lấy theo thứ tự: biến của lượt chạy (request trư�
 {{dich-vu.TRUONG}} lấy từ tệp secret đã Fetch trên Mac. {{$guid}}, {{$timestamp}}… sinh mới mỗi lần thay.
 Giá trị đã thay không bao giờ quay về trang: trang chỉ thấy mẫu và tên biến. URL luôn là địa chỉ gốc của env cộng
 đường dẫn, nên request không thể đi sang env khác hay host lạ. Request ghi (không phải GET, HEAD, hay query GraphQL
-gửi bằng POST) theo FR-171 (Q-M2, chốt 30/11 theo prototype): ở PREPROD, PROD gõ tên env; ở env khác cần mã xác nhận (cầu kiểm ở
+gửi bằng POST) theo FR-171 (Q-M2, chốt 30/11 theo prototype): ở PREPROD gõ tên env; ở PROD gõ tên env kèm mã (AC-388); ở env khác cần mã xác nhận (cầu kiểm ở
 server.py qua cau/confirm.py trước khi gọi; ở đây correct_code() là chốt thứ hai). Đường chỉ đọc (read_only) từ chối request ghi. Luồng thiếu biến mà một request
 cùng collection lưu được (token đăng nhập, id) thì request đó được chạy trước. Biến có tên chứa pass, secret hay token
 không quay về trang sau khi lưu. Script của Postman không được chạy: chỉ các mẫu đặt biến và kiểm
 quen thuộc được chuyển thành quy tắc khai báo, phần còn lại giữ nguyên văn để người dùng đọc.
 """
+import base64
+import hashlib
 import json
 import os
 import random
@@ -26,6 +28,9 @@ from pathlib import Path
 
 FILE = Path(os.environ.get("CAU_API_TEP", "~/.config/fa-cau/api.json")).expanduser()
 TIMEOUT = 30
+KC_TIMEOUT = 8  # AC-387 (FR-239): mọi lần gọi grant Keycloak; endpoint của Project giữ TIMEOUT
+KC_TTL_OK = 600  # AC-387: kết quả kiểm Keycloak PROD san_sang giữ 10 phút
+KC_TTL_LOI = 60  # loi, thieu (404): 60 s; tu_choi giữ tới khi lưu Settings, Check again, hay thông tin đăng nhập đổi
 READ_MAX = 2 * 1024 * 1024
 REQUEST_MAX = 500
 BODY_MAX = 256 * 1024
@@ -42,6 +47,7 @@ JSON_PATH = re.compile(r"[A-Za-z0-9_$\-]+(\[\d+\])*(\.[A-Za-z0-9_$\-]+(\[\d+\])*
 FORBIDDEN_SIGNS = {"host", "content-length", "transfer-encoding", "connection"}
 PROD = re.compile(r"^prod(uction)?$", re.I)
 HIGH = ("PREPROD", "PROD")  # FR-171: env gõ tên thay mã (cau/confirm.HIGH)
+CODE_TOO = ("PROD",)  # AC-388 (FR-239, AC-366 low+prod): PROD gõ tên env KÈM mã (mã nhớ hay Touch ID thay việc gõ mã); PREPROD chỉ gõ tên env
 TAKE_FROM = ("json", "header", "status")
 TYPE_CHECK = ("status", "json", "header", "than")
 CHECK_COMPARE = ("bang", "khac", "co", "chua", "vang")
@@ -49,8 +55,12 @@ HIDDEN = "(hidden)"  # giá trị biến bí mật gửi về trang; lưu lại 
 HIDDEN_VARS = re.compile(r"pass|secret|token", re.I)
 SAMPLE_DIR = Path(os.environ.get("CAU_BO_MAU", str(Path(__file__).resolve().parents[3] / "bo-mau")))  # bo-mau/ ở gốc (FR-215: tệp này ở man/api/cau/)
 
+KC_WHO = re.compile(r"[\w.@-]{1,64}")
+KC_SALT = secrets.token_bytes(16)  # dấu vân tay thông tin đăng nhập chỉ sống trong bộ nhớ, không so được giữa hai lần chạy
+
 lock = threading.Lock()
-kc_card: dict[tuple, tuple] = {}  # (project, env) -> (token, hết hạn)
+kc_card: dict[tuple, tuple] = {}  # (project, env) -> (token, hết hạn, danh tính, dấu vân tay)
+kc_state: dict[tuple, tuple] = {}  # AC-387: (project, env PROD) -> (C-PROD-1, hết hạn, dấu vân tay): chốt chống khoá tài khoản
 run_vars: dict[tuple, dict] = {}  # (project, env) -> {tên: (giá trị, request đặt)}
 
 
@@ -196,6 +206,8 @@ def save_settings(code: str, settings: dict, envs: list[str]) -> dict:
         write_file(d)
         for job_plan in [job_plan for job_plan in kc_card if job_plan[0] == code]:
             kc_card.pop(job_plan)
+        for k in [k for k in kc_state if k[0] == code]:  # AC-387: lưu Settings là «lưu lại»: lần kiểm kế tiếp được gọi Keycloak
+            kc_state.pop(k)
     return {"ok": True, **page(code)}
 
 
@@ -290,36 +302,148 @@ def replace(text: str, var: dict, secret_env, missing: set, after: int = 0) -> s
     return VARS.sub(one, text)
 
 
-def get_kc_card(code: str, env: str, c: dict, var: dict, secret_env) -> tuple[str, str]:
-    """Token Keycloak bằng password grant, giữ tới gần hết hạn. Trả (token, lỗi)."""
+def is_prod(env: object) -> bool:
+    return bool(PROD.match(str(env or "").strip()))
+
+
+def kc_row(trang_thai: str, ly_do: str = "", ma: str | None = None, danh_tinh: str | None = None) -> dict:
+    """C-PROD-1 của Keycloak (cau/prod_access KHOA). Không token, không giá trị đã thay, không thông điệp thô của Keycloak."""
+    return {"nguon": "keycloak", "trang_thai": trang_thai, "ma": ma, "ly_do": "" if trang_thai == "san_sang" else ly_do, "danh_tinh": danh_tinh,
+            "sua": "setup:prod:keycloak", "luc": int(time.time())}
+
+
+def kc_forget(code: str | None = None, env: str | None = None) -> None:
+    """Check again: xoá kết quả kiểm Keycloak và token đang giữ, để lần kiểm sau hỏi Keycloak thật (mật khẩu có thể đã đổi phía Keycloak)."""
+    hit = lambda k: (code is None or k[0] == code) and (env is None or k[1] == env)  # noqa: E731
     with lock:
-        t = kc_card.get((code, env))
-    if t and t[1] > time.time() + 30:
-        return t[0], ""
+        for d in (kc_state, kc_card):
+            for k in [k for k in d if hit(k)]:
+                d.pop(k)
+
+
+def kc_who(tok: str) -> str | None:
+    """preferred_username trong phần payload của JWT (base64url), lọc [\\w.@-]{1,64}. Không lấy chuỗi user đã thay."""
+    try:
+        part = tok.split(".")[1]
+        d = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        who = d.get("preferred_username") if isinstance(d, dict) else None
+    except (IndexError, ValueError, TypeError):
+        return None
+    return who if isinstance(who, str) and KC_WHO.fullmatch(who) else None
+
+
+def kc_form(c: dict, env: str, var: dict, secret_env) -> tuple[str, dict, dict | None]:
+    """(url, form, lỗi C-PROD-1). Thiếu cấu hình: thieu/chua_dat; thiếu giá trị {{…}}: thieu/thieu_token, chỉ nêu tên. Không gọi mạng."""
     kc, realm = c["kc"], c["kc"]["realm"].get(env)
     if not kc["server"] or not realm or not kc["client"]:
-        return "", f"Set the Keycloak server, client and the realm for {env} in API settings."
+        return "", {}, kc_row("thieu", f"Set the Keycloak server, client and the realm for {env} in API settings.", "chua_dat")
     missing: set = set()
+    if not kc["user"] or not kc["pass"]:
+        return "", {}, kc_row("thieu", "Set the Keycloak user and password in API settings.", "thieu_token")
     form = {"grant_type": "password", "client_id": kc["client"], "username": replace(kc["user"], var, secret_env, missing), "password": replace(kc["pass"], var, secret_env, missing)}
     if kc["client_secret"]:
         form["client_secret"] = replace(kc["client_secret"], var, secret_env, missing)
     if missing:
-        return "", "Missing values for the Keycloak sign-in: " + ", ".join(sorted(missing)) + "."
-    url = f"{kc['server']}/realms/{urllib.parse.quote(realm, safe='')}/protocol/openid-connect/token"
+        names = sorted(missing)
+        why = "Missing values for the Keycloak sign-in: " + ", ".join("{{" + t + "}}" for t in names) + "."
+        if any("." in t for t in names):
+            why += f" Fetch the {env} secret file in Secrets."
+        if any("." not in t for t in names):
+            why += " Add the other names in API settings."
+        return "", {}, kc_row("thieu", why, "thieu_token")
+    return f"{kc['server']}/realms/{urllib.parse.quote(realm, safe='')}/protocol/openid-connect/token", form, None
+
+
+def kc_fp(url: str, form: dict) -> str:
+    """Dấu vân tay của server, realm, client, user, mật khẩu, client secret ĐÃ THAY (đổi tệp secret đã Fetch cũng đổi dấu vân tay)."""
+    raw = "\x00".join([url, form.get("client_id", ""), form.get("username", ""), form.get("password", ""), form.get("client_secret", "")])
+    return hashlib.sha256(KC_SALT + raw.encode("utf-8")).hexdigest()
+
+
+def kc_grant(url: str, form: dict, env: str) -> tuple[str, dict, int]:
+    """Một lần password grant (KC_TIMEOUT). Trả (token, C-PROD-1, giây còn hạn của token). Lỗi: tu_choi (sai user, mật khẩu, client), thieu (404 realm), loi (5xx, mạng, TLS,
+    thân lạ). error_description của Keycloak không ra trang."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data=urllib.parse.urlencode(form).encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}),
-                                    timeout=TIMEOUT, context=ssl.create_default_context()) as r:
+                                    timeout=KC_TIMEOUT, context=ssl.create_default_context()) as r:
             d = json.loads(r.read(READ_MAX))
     except urllib.error.HTTPError as e:
-        return "", f"Keycloak refused the sign-in (HTTP {e.code}). Check the realm, client and user."
-    except (urllib.error.URLError, OSError, ValueError):
-        return "", "Could not reach Keycloak."
-    tok = str(d.get("access_token") or "")
+        try:
+            err = str((json.loads(e.read(64 * 1024)) or {}).get("error") or "")
+        except (ValueError, AttributeError, OSError):
+            err = ""
+        if e.code == 404:
+            return "", kc_row("thieu", f"Keycloak has no such realm for {env}. Check the realm for {env} in API settings.", "404"), 0
+        if err == "invalid_grant":
+            return "", kc_row("tu_choi", f"Keycloak {env} rejected the user or password. Check the user and password in API settings.", str(e.code)), 0
+        if err in ("invalid_client", "unauthorized_client"):
+            return "", kc_row("tu_choi", f"Keycloak {env} rejected the client. Check the client and client secret in API settings.", str(e.code)), 0
+        if 400 <= e.code < 500:  # lỗi 4xx khác: coi như từ chối, không tự thử lại (tránh khoá tài khoản)
+            return "", kc_row("tu_choi", f"Keycloak {env} refused the sign-in (HTTP {e.code}). Check the realm, client and user in API settings.", str(e.code)), 0
+        return "", kc_row("loi", f"Keycloak {env} answered HTTP {e.code}. Try again later.", str(e.code)), 0
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ssl.SSLError):
+            return "", kc_row("loi", f"TLS certificate problem with Keycloak {env}.", "khong_toi"), 0
+        if isinstance(e.reason, TimeoutError):
+            return "", kc_row("loi", f"Keycloak {env} did not answer in {KC_TIMEOUT} seconds.", "qua_gio"), 0
+        return "", kc_row("loi", f"Could not reach Keycloak {env}.", "khong_toi"), 0
+    except TimeoutError:
+        return "", kc_row("loi", f"Keycloak {env} did not answer in {KC_TIMEOUT} seconds.", "qua_gio"), 0
+    except (OSError, ValueError):
+        return "", kc_row("loi", f"Could not reach Keycloak {env}.", "khong_toi"), 0
+    tok = str(d.get("access_token") or "") if isinstance(d, dict) else ""
     if not tok:
-        return "", "Keycloak returned no token."
+        return "", kc_row("loi", f"Keycloak {env} returned no token."), 0
+    try:
+        ttl = int(d.get("expires_in") or 60)
+    except (TypeError, ValueError):
+        ttl = 60
+    return tok, kc_row("san_sang", danh_tinh=kc_who(tok)), ttl
+
+
+def kc_login(code: str, env: str, c: dict, var: dict, secret_env, mode: str = "token") -> tuple[str, dict]:
+    """AC-387 (FR-239): (token, C-PROD-1). mode: "token" (gửi request: cần token), "check" (phép kiểm: gọi Keycloak chỉ khi chưa có kết quả),
+    "peek" (không gọi mạng: chưa có kết quả thì chua_kiem). Ở PROD có chốt chống khoá tài khoản: kết quả tu_choi của cùng dấu vân tay giữ tới khi
+    lưu Settings hay Check again (không gọi lại Keycloak), loi giữ 60 s, san_sang 10 phút."""
+    url, form, bad = kc_form(c, env, var, secret_env)
+    if bad:
+        return "", bad
+    fp, k, now = kc_fp(url, form), (code, env), time.time()
     with lock:
-        kc_card[(code, env)] = (tok, time.time() + int(d.get("expires_in") or 60))
-    return tok, ""
+        t = kc_card.get(k)
+        st = kc_state.get(k) if is_prod(env) else None
+    if t and t[3] == fp and t[1] > now + 30:
+        return t[0], kc_row("san_sang", danh_tinh=t[2])
+    if st and st[2] == fp and st[1] > now and (mode != "token" or st[0]["trang_thai"] != "san_sang"):
+        return "", dict(st[0])
+    if mode == "peek":
+        return "", kc_row("chua_kiem", f"Keycloak {env} has not been checked yet.")
+    tok, row, ttl = kc_grant(url, form, env)
+    with lock:
+        if tok:
+            kc_card[k] = (tok, now + ttl, row["danh_tinh"], fp)
+        if is_prod(env):
+            ttl = KC_TTL_OK if row["trang_thai"] == "san_sang" else float("inf") if row["trang_thai"] == "tu_choi" else KC_TTL_LOI
+            kc_state[k] = (dict(row), now + ttl, fp)
+    return tok, row
+
+
+def get_kc_card(code: str, env: str, c: dict, var: dict, secret_env) -> tuple[str, str]:
+    """Token Keycloak bằng password grant, giữ tới gần hết hạn. Trả (token, lỗi)."""
+    tok, row = kc_login(code, env, c, var, secret_env, "token")
+    return (tok, "") if tok else ("", row["ly_do"] or "Keycloak sign-in failed.")
+
+
+def kc_uses(c: dict, ids: list | None = None, env: str = "PROD") -> bool:
+    """AC-387: có request nào dùng Keycloak (xac_thuc kc). ids: chỉ các request của luồng, kể cả bước extra() tự thêm trước luồng."""
+    if ids is None:
+        return any(q.get("xac_thuc") == "kc" for q in c["req"])
+    by_id = {q["id"]: q for q in c["req"]}
+    items = [by_id[i] for i in ids if isinstance(i, str) and i in by_id][:FLOW_MAX]
+    if not items:
+        return False
+    items, _ = extra(c, items, env)
+    return any(q.get("xac_thuc") == "kc" for q in items[:FLOW_MAX])
 
 
 def go_through(d, path_: str):
@@ -419,10 +543,12 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
     url = root + path_
     if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(root).netloc or "\n" in url or "\r" in url or " " in url:
         return {"loi": "The path changed the host or has spaces. Use a path that starts with /."}
+    who = None
     if r["xac_thuc"] == "kc":
-        tok, error = get_kc_card(code, env, c, var, sec)
-        if error:
-            return {"loi": error}
+        tok, row = kc_login(code, env, c, var, sec, "token")
+        if not tok:  # AC-388: kc_tu_choi để cầu ghi Activity khi Keycloak từ chối đăng nhập cho request ghi ở PROD
+            return {"loi": row["ly_do"] or "Keycloak sign-in failed.", "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kc_dung": True, "kc_tu_choi": row["trang_thai"] == "tu_choi"}
+        who = row.get("danh_tinh")
         head = [d for d in head if d[0].lower() != "authorization"] + [["Authorization", "Bearer " + tok]]
     if body and not any(k.lower() == "content-type" for k, _ in head):
         head.append(["Content-Type", "application/json" if body.lstrip()[:1] in "{[" else "text/plain; charset=utf-8"])
@@ -435,9 +561,11 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
     except urllib.error.HTTPError as e:
         http_code, output, connect = e.code, list(e.headers.items()), e.read(READ_MAX + 1)
     except urllib.error.URLError as e:
-        return {"loi": "TLS certificate problem." if isinstance(e.reason, ssl.SSLError) else "Could not connect: " + str(e.reason)[:120], "mau": f"{r['pp']} {r['duong']}", "da_gui": not read}
+        return {"loi": "TLS certificate problem." if isinstance(e.reason, ssl.SSLError) else "Could not connect: " + str(e.reason)[:120], "mau": f"{r['pp']} {r['duong']}", "da_gui": not read,
+                "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
     except (TimeoutError, OSError) as e:
-        return {"loi": "Timed out after 30 seconds." if isinstance(e, TimeoutError) else "Could not connect.", "mau": f"{r['pp']} {r['duong']}", "da_gui": not read}
+        return {"loi": "Timed out after 30 seconds." if isinstance(e, TimeoutError) else "Could not connect.", "mau": f"{r['pp']} {r['duong']}", "da_gui": not read,
+                "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
     ms = int((time.monotonic() - begin) * 1000)
     cut = len(connect) > READ_MAX
     connect = connect[:READ_MAX]
@@ -451,7 +579,7 @@ def send(code: str, env: str, x: dict, envs: list[str], secret_env, confirm: str
             kc_card.pop((code, env), None)
     check_result, fetched = judge(r, http_code, output, text, code, env)
     return {"ok": True, "ma_http": http_code, "ms": ms, "dau": output[:100], "than": text, "nhi_phan": binary, "co": len(connect), "cat": cut, "loai": kind_of,
-            "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kiem_kq": check_result, "da_lay": fetched}
+            "mau": f"{r['pp']} {r['duong']}", "ghi": not read, "kiem_kq": check_result, "da_lay": fetched, "kc_dung": r["xac_thuc"] == "kc", "danh_tinh": who}
 
 
 def is_read(r: dict) -> bool:
@@ -485,22 +613,37 @@ def is_read(r: dict) -> bool:
 
 
 def need_confirm(env: str, confirm: str, correct_code, method: str = "") -> dict | None:
-    """FR-171 (Q-M2): PREPROD, PROD gõ đúng tên env (so chữ hoa, không hỏi mã); env khác cần mã: correct_code() trả None khi đúng
-    (ở cầu: codes.check_code, đã được server.py kiểm trước). Không có correct_code thì từ chối (đóng khi thiếu chốt): bước của luồng đã hỏi đi qua confirmed=True."""
+    """FR-171 (Q-M2): PREPROD gõ đúng tên env (so chữ hoa, không hỏi mã); AC-388 (FR-239): PROD gõ đúng tên env VÀ có mã; env khác cần mã.
+    correct_code() trả None khi đúng (ở cầu: codes.check_code; server.py đã kiểm mã trước, mã cầu đang nhớ hay Touch ID vừa qua cũng là None).
+    Không có correct_code thì từ chối (đóng khi thiếu chốt): bước của luồng đã hỏi đi qua confirmed=True."""
     e = str(env).strip().upper()
     if e in HIGH:
         if str(confirm or "").strip().upper() != e:
             return {"loi": f"Type {e} to send {method + ' requests' if method else 'write requests'} to {e}.", "can_xn": True, "can_go_env": e}
-        return None
+        if e not in CODE_TOO:
+            return None
     refuse = correct_code() if correct_code else "Type the confirmation code."
     if refuse:
         return {"loi": refuse, "can_xn": True, "can_ma": True}
     return None
 
 
+def buoc_ke(items: list[dict], add: dict) -> list[dict]:
+    """AC-388: danh sách bước cho hộp xác nhận của luồng: chỉ mẫu (phương thức, đường chưa thay), không có giá trị đã thay."""
+    return [{"id": q["id"], "ten": q["ten"], "pp": q["pp"], "mau": q["duong"], "kc": q.get("xac_thuc") == "kc", "ghi": not is_read(q), "them": q["id"] in add} for q in items]
+
+
+def ke_ma(items: list[dict]) -> str:
+    """AC-388: dấu của danh sách bước (id, phương thức, đường, đăng nhập) mà người dùng đã xem trong hộp; khác lúc chạy thì không chạy."""
+    raw = json.dumps([[q["id"], q["pp"], q["duong"], q.get("xac_thuc") or ""] for q in items], ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 def run_flow(code: str, env: str, ids: list, envs: list[str], secret_env, confirm: str = "", correct_code=None, after_each=None, stop_on_error: bool = True,
-             read_only: bool = False) -> dict:
+             read_only: bool = False, seen: str = "") -> dict:
     """Chạy các request theo đúng thứ tự, request sau dùng biến request trước lưu lại. Hỏi xác nhận một lần nếu luồng có request ghi.
+    AC-388 (FR-239): ở PROD mọi luồng (kể cả toàn GET) hỏi một lần: đường đọc trả buoc_ke, ke_ma và không gửi gì; đường ghi đòi gõ PROD kèm mã
+    và seen (ke_ma trang đã xem) khớp danh sách bước tính lại, khác thì không gửi gì. Env khác chỉ hỏi khi có request ghi.
     Dừng ở bước không gửi được, và ở bước kiểm không đạt nếu dung_khi_sai. sau_moi(bước): để cầu ghi nhật ký request ghi."""
     c = config(code)
     by_id = {q["id"]: q for q in c["req"]}
@@ -512,10 +655,15 @@ def run_flow(code: str, env: str, ids: list, envs: list[str], secret_env, confir
     items, add = extra(c, items, env)
     items = items[:FLOW_MAX]
     write = [q["pp"] for q in items if not is_read(q)]
-    many = f"{len(write)} write request{'s' if len(write) > 1 else ''}"
-    if write and read_only:  # FR-214 (M-P4): luồng có request ghi (kể cả bước Jig tự thêm) chạy qua đường ghi, một lần xác nhận
-        return {"loi": f"This flow has {many}. Confirm once to run it on {env}.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add}
-    if write:
+    prod = str(env).strip().upper() in CODE_TOO
+    many = f"{len(write)} write request{'s' if len(write) > 1 else ''}" if write else f"{len(items)} request{'s' if len(items) > 1 else ''}"
+    listed, mark = buoc_ke(items, add), ke_ma(items)
+    if (write or prod) and read_only:  # FR-214 (M-P4): luồng có request ghi (kể cả bước Jig tự thêm) chạy qua đường ghi, một lần xác nhận; AC-388: PROD luôn hỏi
+        return {"loi": f"This flow has {many}. Confirm once to run it on {env}.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add,
+                "buoc_ke": listed, "ke_ma": mark}
+    if prod and seen != mark:  # AC-388: danh sách bước đổi giữa lúc xem và lúc chạy (hay trang không gửi dấu): không gửi gì
+        return {"loi": "The flow changed. Confirm again.", "can_xn": True, "ghi": len(write), "ids": [q["id"] for q in items], "them": add, "buoc_ke": listed, "ke_ma": mark}
+    if write or prod:
         refuse = need_confirm(env, confirm, correct_code)
         if refuse:
             refuse["loi"] = (f"This flow has {many}. Type {str(env).upper()} to run it on {str(env).upper()}." if refuse.get("can_go_env")
