@@ -3978,3 +3978,27 @@ scope = ["du_an.py", "tests/du_an_prod.py", "tests/pham_vi.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-422 tests/du_an_prod.py tests/pham_vi.py"
 falsifier = "prod:true hay envs có PROD mà ENV_ORDER/JIG_ENVS có PROD thì sai; Project envs [PROD] mất khỏi danh sách trước hay sau một lần ghi thì sai; sau lần ghi tệp còn khoá prod thì sai"
 after = ["AC-411", "AC-412", "AC-413", "AC-414", "AC-415", "AC-418", "AC-419"]
+
+[[unit]]
+id = "AC-600"
+type = "AC"
+fr = ["FR-243", "FR-245"]
+round_born = 1
+chu = "jig-svc-api"
+title = "Test API theo AC-422: ca AC-415 Project cũ prod:true — /api/trang có PROD đúng một lần nhờ nguồn, ENV_ORDER không có PROD"
+scope = ["man/api/tests/api_cau.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-600 man/api/tests/api_cau.py"
+falsifier = "du-an.json có prod:true mà ENV_ORDER có PROD thì sai; /api/trang thiếu PROD hoặc có PROD hai lần thì sai"
+after = ["AC-422", "AC-415"]
+
+[[unit]]
+id = "AC-601"
+type = "AC"
+fr = ["FR-243", "FR-245"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Test Secrets theo AC-422: ca AC-416 F3 bỏ tiền đề envs ClassForMe có PROD khi tệp có prod:true"
+scope = ["man/secret/tests/sm_midnight.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-601 man/secret/tests/sm_midnight.py"
+falsifier = "Tệp có prod:true mà envs ClassForMe có PROD thì sai; khẳng định chính của AC-416 F3 về Secrets không còn thì sai"
+after = ["AC-422", "AC-416"]

@@ -350,14 +350,14 @@ try:
     k = goi_api.send(du_an.code(), "SIT", by["Create"], list(config.ENV_ORDER), lambda e: {})
     check("FR-171", "goi_api.send ghi ở SIT không có chốt mã: không gửi gì", k.get("can_ma") and len(NHAN) == n, k)
     check("FR-214", "api.view thêm cờ cả khi nhập, xoá (mọi câu trả lời có req)", api.view({"req": [{"pp": "GET", "than": ""}]})["req"][0]["ghi"] is False)
-    # AC-415: Project cũ còn PROD (du-an.json "prod": true viết trước AC-418, ENV_ORDER có PROD): PROD đúng một lần, ở cuối.
+    # AC-415/AC-600: Project cũ còn du-an.json "prod": true (viết trước AC-418): sau AC-422 ENV_ORDER KHÔNG có PROD, còn /api/trang vẫn có PROD đúng một lần, ở cuối (api.envs() = envs_man(True)).
     # AC-429: dựng bằng cách ghi thẳng du-an.json của thư mục thử (set_prod đã gỡ), rồi nạp lại Project đang dùng.
     d = du_an.read()
     du_an.write({**d, "prod": True})
     du_an.touch(du_an.code())
     du_an.apply(du_an.find(du_an.code()))
     t = get("/api/trang")
-    check("AC-415", "Project cũ còn PROD trong envs: /api/trang có PROD đúng một lần, ở cuối", "PROD" in list(du_an.ENV_ORDER) and t["envs"].count("PROD") == 1 and t["envs"][-1] == "PROD", t.get("envs"))
+    check("AC-600", "Project cũ có prod:true: ENV_ORDER không có PROD, /api/trang có PROD đúng một lần, ở cuối", "PROD" not in list(du_an.ENV_ORDER) and t["envs"].count("PROD") == 1 and t["envs"][-1] == "PROD", t.get("envs"))
 finally:
     srv.shutdown()
     shutil.rmtree(T, ignore_errors=True)
