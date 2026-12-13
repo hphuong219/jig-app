@@ -42,7 +42,7 @@ GHI="(env)=>$SM.fetch('/sm/luu',{method:'POST',headers:{'Content-Type':'applicat
   # 16..18: bật lại API: rail hiện API ngay
   echo "js chuyen('cai-dat');F().defaultView.JIG.setup.moO('tools');'ok'"; echo "ngu 900"
   echo "js SW('api',true)&&(Q('[data-save]').click(),'ok')"; echo "ngu 1500"; echo "js $RAIL"
-  # 19..22: ghi không còn khoá theo vai: Secrets ở env thường không bị chốt phiên PROD; PROD thì cầu từ chối, chỉ Sign in to PROD…
+  # 19..22: ghi không còn khoá theo vai; AC-386 (FR-238, D-78): không còn phiên PROD, PROD chỉ đòi gõ «PROD» (cau/confirm ở server)
   echo "js window.__a=window.__b=null;($GHI)('sit').then(k=>window.__a=JSON.stringify(k));($GHI)('prod').then(k=>window.__b=JSON.stringify(k));'ok'"; echo "ngu 1200"
   echo "js window.__a"; echo "js window.__b"
   echo "het"; } > "$W/kb.txt"
@@ -57,6 +57,6 @@ kiem FR-213 'Công cụ đang ẩn: ⌘5 không mở API, báo bật lại ở S
 kiem FR-213 'tải lại cửa sổ: rail vẫn ẩn ba Công cụ đã tắt' "$([ "$(J 15)" = 'jenkins,git,secret,ssh,cai-dat' ] && echo 1)" "$(J 15)"
 kiem FR-213 'tải lại khi địa chỉ là Công cụ đang ẩn (#api): app vẫn dựng đủ 8 màn, về Jenkins, rail vẫn ẩn' "$([ "$(J 18)" = '8|jenkins|jenkins,git,secret,ssh,cai-dat' ] && echo 1)" "$(J 18)"
 kiem FR-213 'bật lại API: rail hiện API ngay' "$([ "$(J 21)" = 'jenkins,git,secret,ssh,api,cai-dat' ] && echo 1)" "$(J 21)"
-kiem FR-173 'Secrets ở env thường: không có chốt vai, không đòi phiên PROD' "$(echo "$(J 23)" | grep -vq 'Read only\|your role\|Production needs its own sign-in' && echo 1)" "$(J 23)"
-kiem FR-173 'Secrets ở PROD khi chưa có phiên: cầu từ chối, chỉ Sign in to PROD…' "$(echo "$(J 24)" | grep -q '"loi":"Production needs its own sign-in. Use Sign in to PROD…"' && echo "$(J 24)" | grep -q '"can_phien_prod":true' && echo 1)" "$(J 24)"
+kiem FR-173 'Secrets ở env thường: không có chốt vai, không đòi gõ env' "$(echo "$(J 23)" | grep -vq 'Read only\|your role\|sign-in\|can_go_env' && echo 1)" "$(J 23)"
+kiem AC-386 'Secrets ghi ở PROD không gõ «PROD»: cầu từ chối vì gõ env, không vì phiên hay vai' "$(echo "$(J 24)" | grep -q '"can_go_env":"PROD"' && echo "$(J 24)" | grep -vq 'sign-in\|your role' && echo 1)" "$(J 24)"
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong

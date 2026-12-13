@@ -28,12 +28,6 @@ td.ct{padding:var(--k-4) var(--k-5);background:var(--bg);font:var(--co-phu) var(
 .truong{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,6fr) 168px;gap:var(--k-4);align-items:center;padding:var(--k-1) 0;border-bottom:1px solid var(--line)}.truong:last-child{border-bottom:0}.truong>span:first-child{font:var(--co-phu) var(--mono);overflow-wrap:anywhere}.truong input{font:var(--co-phu) var(--mono)}.truong input.an{-webkit-text-security:disc}.truong .nhan-t{display:flex;gap:var(--k-2);flex-wrap:wrap}
 .chan-luu{position:sticky;bottom:0;z-index:4;box-shadow:var(--bong-1)}
 @media (max-width:640px){.truong{grid-template-columns:minmax(0,1fr)}}
-/* FR-120: hộp Request for DevOps (chung.js hoiYeuCau) */
-.yc-nen{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:var(--k-5);background:color-mix(in srgb,var(--ink) 35%,transparent)}
-.yc{display:flex;flex-direction:column;gap:var(--k-4);width:min(620px,100%);max-height:calc(100vh - 2*var(--k-5));overflow:auto;padding:var(--k-6);box-shadow:var(--bong-2)}.yc h2{margin:0}
-.yc-ds{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--k-2) var(--k-5);margin:0}.yc-ds dt{color:var(--muted);font-size:var(--co-phu)}.yc-ds dd{margin:0;overflow-wrap:anywhere}.yc-ds ul{margin:0;padding-left:var(--k-5)}
-.yc label{display:flex;flex-direction:column;gap:var(--k-2);color:var(--muted);font-size:var(--co-phu)}.yc-tt:empty{display:none}.yc-tt{font-weight:600;color:var(--ink)}
-.khoa-prod{display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-3) var(--k-5)}
 /* FR-131: workspace một Project. Hàng mục mang thêm Connections, Activity; hẹp quá thì xuống dòng chứ không trôi khuất. Waiting, Argo, API có một hàng ghi workspace và Project */
 /* L-24: thanh chọn Project (chonDa của chung.js) như prototype P:253: đệm 8 12 0, sát dưới hàng mục, rộng hết màn. Trigger, Tags đặt nó đầu .man nên bù đệm của .man */
 .thanh-da{padding:var(--k-4) var(--k-5) 0}.man>.thanh-da{margin:calc(-1 * var(--k-4)) calc(-1 * var(--k-5)) 0}

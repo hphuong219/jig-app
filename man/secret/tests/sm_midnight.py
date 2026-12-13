@@ -72,10 +72,31 @@ class _C:
         open(LOG, 'a').write('get ' + SecretId + '\\n')
         a = json.load(open(AWS))
         if SecretId not in a: raise ClientError('ResourceNotFoundException', 'nope')
+        if SecretId in os.environ.get('BOTO_GIA_CAM_DOC', '').split(','): raise ClientError('AccessDeniedException', 'User is not authorized to perform: secretsmanager:GetSecretValue')
         return {{'SecretString': json.dumps(a[SecretId]['value'])}}
+    def put_secret_value(self, **k):  # AC-383: không đường nào của Jig được gọi tới đây để thử quyền
+        open(LOG, 'a').write('put ' + str(k.get('SecretId')) + '\\n')
+        return {{}}
+class _STS:  # AC-383: sts giả cho lệnh quyen
+    def __init__(self, prof): self.p = prof
+    def get_caller_identity(self):
+        open(LOG, 'a').write('sts\\n')
+        return {{'Arn': 'arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ProdOps_abc123/u@x'}}
+class _IAM:  # AC-383: BOTO_GIA_IAM=cam → GetRole AccessDenied; BOTO_GIA_CAM_GHI: tên bị implicitDeny, BOTO_GIA_CAM_ORG: tên bị SCP chặn
+    def get_role(self, RoleName):
+        open(LOG, 'a').write('get_role ' + RoleName + '\\n')
+        if os.environ.get('BOTO_GIA_IAM') == 'cam': raise ClientError('AccessDenied', 'not authorized to perform: iam:GetRole')
+        return {{'Role': {{'Arn': 'arn:aws:iam::111122223333:role/aws-reserved/sso.amazonaws.com/' + RoleName}}}}
+    def simulate_principal_policy(self, PolicySourceArn, ActionNames, ResourceArns, Marker=None):
+        open(LOG, 'a').write('simulate ' + str(len(ResourceArns)) + ' ' + ','.join(ActionNames) + (' marker' if Marker else '') + '\\n')
+        cam, org = os.environ.get('BOTO_GIA_CAM_GHI', '').split(','), os.environ.get('BOTO_GIA_CAM_ORG', '').split(',')
+        half = ResourceArns[1:] if Marker else ResourceArns[:1]  # trang 1 một ARN, trang 2 phần còn lại: đo phân trang
+        res = [{{'EvalActionName': ActionNames[0], 'EvalResourceName': r, 'EvalDecision': 'implicitDeny' if r.split(':secret:')[-1] in cam + org else 'allowed',
+                 **({{'OrganizationsDecisionDetail': {{'AllowedByOrganizations': False}}}} if r.split(':secret:')[-1] in org else {{}})}} for r in half]
+        return {{'EvaluationResults': res, 'IsTruncated': not Marker and len(ResourceArns) > 1, **({{}} if Marker else {{'Marker': 'm2'}})}}
 class Session:
     def __init__(self, profile_name=None, region_name=None): self.p = profile_name
-    def client(self, n): return _C(self.p)
+    def client(self, n): return _STS(self.p) if n == 'sts' else _IAM() if n == 'iam' else _C(self.p)
 """, encoding="utf-8")
 WRAP = T / "boto_wrap.py"  # cầu gọi tệp này; nó chạy nguon/aws/sm_boto.py thật với boto3 giả
 WRAP.write_text(f"""
@@ -972,7 +993,32 @@ try:
     r = midnight.reveal("SIT", "sit/classforme/not-there")
     check("AC-296", "ca biên secret không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
     r = midnight.reveal("PROD", "prod/x")
-    check("AC-296", "PROD: cần phiên PROD như mọi việc chạm PROD", bool(r.get("loi")) and "gt" not in r, r)
+    check("AC-296", "PROD chưa fetch: từ chối «Fetch first», không value (AC-386: không còn chốt phiên)", r.get("chua_fetch") and "gt" not in r, r)
+    # ── AC-384 (FR-238, D-79): value PROD che mặc định; ?field= trả đúng một field, nhật ký ghi <secret>:<field> ──
+    dp = config.ROOT / "resources" / TAG / "prod"
+    dp.mkdir(parents=True, exist_ok=True)
+    pv = {"HOST": "PROD-VAL-host.prod.x", "PORT": 5432, "TOKEN": "PROD-VAL-tk"}
+    (dp / "aws_secrets_prod.json").write_text(json.dumps([{"secret_key": "prod/classforme/order", "secret_value": pv},
+                                                         {"secret_key": "prod/classforme/chuoi", "secret_value": "A=PROD-VAL-a\nB=PROD-VAL-b"}]), encoding="utf-8")
+    # AC-386: không còn chốt phiên PROD trước reveal; Show PROD chạy thật theo luật che
+    r = midnight.reveal("PROD", "prod/classforme/order")
+    check("AC-384", "PROD không field: chỉ tên field, không value", r == {"an": True, "keys": ["HOST", "PORT", "TOKEN"]} and "PROD-VAL" not in json.dumps(r), r)
+    r = midnight.reveal("PROD", "order", "HOST")
+    check("AC-384", "PROD field=HOST (tên ngắn): đúng một field", r == {"gt": {"HOST": pv["HOST"]}}, r)
+    r = midnight.reveal("prod", "prod/classforme/order", "PORT", "uat")
+    check("AC-384", "PROD field số + dich: value dạng chuỗi, goi_y đổi env", r == {"gt": {"PORT": "5432"}, "goi_y": "5432"}, r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "uat")
+    check("AC-384", "goi_y đổi tên env PROD sang env đích", r.get("goi_y") == "UAT-VAL-host.uat.x", r)
+    r = midnight.reveal("PROD", "prod/classforme/chuoi", "B")
+    check("AC-384", "secret dạng chuỗi KEY=VALUE: Show từng field như Compare envs", r == {"gt": {"B": "PROD-VAL-b"}}, r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "NOPE")
+    check("AC-384", "field không có: Not in local file, không value", r.get("khong_co") and "PROD-VAL" not in json.dumps(r), r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "xyz")
+    check("AC-384", "dich lạ bị từ chối", r.get("loi") == "Invalid request.", r)
+    logs = (T / "tt.jsonl").read_text(encoding="utf-8", errors="ignore") if (T / "tt.jsonl").exists() else ""
+    check("AC-384", "Activity reveal ghi <secret>:<field>, không value", "order:HOST" in logs and "order:PORT" in logs and "PROD-VAL" not in logs, logs[-400:])
+    r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
+    check("AC-384", "env khác PROD: vẫn mọi field (field bị bỏ qua)", len(r.get("gt") or {}) > 1, r)
     r = midnight.reveal("SIT", "../../etc/passwd")
     check("AC-296", "tên secret lạ bị từ chối", r.get("loi") == "Invalid request.", r)
 
@@ -1020,7 +1066,9 @@ try:
     row = goi_y.show({"nhac_chep": ["sit"]}, {"a": ("sit", True, "sit-1"), "b": ("uat", False, None)})
     check("M-SM13", "hàng so env có value nguồn và gợi ý", row == {"nhac_chep": ["sit"], "va": "sit-1", "goi_y": "uat-1"}, row)
     row = goi_y.show({"nhac_chep": []}, {"a": ("uat", False, None), "b": ("prod", True, "bi-mat")})
-    check("M-SM12", "PROD chưa đăng nhập: không có value, không có gợi ý", row == {"nhac_chep": []}, row)
+    check("AC-384", "so env bên PROD: không value, không gợi ý, chỉ cờ an_b (Show từng field)", row == {"nhac_chep": [], "an_b": True}, row)
+    row = goi_y.show({}, {"a": ("uat", True, "u-1"), "b": ("PROD", True, "p-1")})
+    check("AC-384", "PROD viết hoa cũng che; bên UAT vẫn có value", row == {"va": "u-1", "an_b": True}, row)
 
     # ── Soát chéo: các ca biên thêm ──
     import importlib.util  # noqa: E402
@@ -1038,11 +1086,16 @@ try:
           r.get("ok") and data.get("uat/classforme/khac") == {"A": "giu"} and data.get("uat/classforme/order") == {"DB_URL": DAU + "-uat"}, [r, list(data)])
     gan_them("PROD", "cfm-nonprod")
     plan.unlink(missing_ok=True)
-    k = midnight.push_plan("PROD")
-    check("AC-297", "ca biên Push PROD: chưa có phiên PROD thì từ chối trước khi lập kế hoạch (như /sm/day-lap của 1.22)", bool(k.get("loi")) and "muc" not in k and not plan.exists(), k)
+    goi_lap, lap_cu = [], midnight.sm.sm_push_plan
+    midnight.sm.sm_push_plan = lambda *a, **kw: goi_lap.append(a) or {"loi": "gia"}
+    try:
+        k = midnight.push_plan("PROD")
+    finally:
+        midnight.sm.sm_push_plan = lap_cu
+    check("AC-386", "Push PROD có profile đã đăng nhập: lập kế hoạch thật, không chốt phiên PROD (FR-238)", goi_lap == [("prod", "cfm-nonprod")] and not k.get("can_phien_" + "prod"), [goi_lap, k])
     gan_them("PROD", None)
 
-    # ── D-22: Delete backup ở PROD cần phiên PROD; env khác xoá được (gõ env ở PREPROD, PROD do cau/confirm.py chặn ở server) ──
+    # ── D-22, AC-386: Delete backup không chốt phiên PROD; gõ env ở PREPROD, PROD do cau/confirm.py chặn ở server ──
     for e in ("prod", "sit"):
         d0 = config.ROOT / "resources" / TAG / e
         d0.mkdir(parents=True, exist_ok=True)
@@ -1050,10 +1103,142 @@ try:
     from cau import codes as _codes  # noqa: E402 — server đặt request.needed = False cho đường Secrets (FR-171), ở đây đặt như server
     _codes.request.needed = False
     r = sm.sm_delete("prod", "aws_secrets_prod.backup-2026-11-20-0900.json", "")
-    check("D-22", "Delete backup PROD: chưa có phiên PROD thì từ chối (câu của phiên PROD, không phải mã), tệp còn", bool(r.get("loi")) and "confirmation code" not in r["loi"].lower() and (config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.backup-2026-11-20-0900.json").exists(), r)
+    from cau import confirm as _confirm  # noqa: E402
+    go = _confirm.refusal("/sm/xoa", {"env": "prod", "ten": "x"})
+    check("AC-386", "Delete backup PROD: không chốt phiên (FR-238), xoá được; thiếu gõ «PROD» thì server (confirm.refusal) từ chối",
+          r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.backup-2026-11-20-0900.json").exists()
+          and (go or {}).get("can_go_env") == "PROD", [r, go])
     r = sm.sm_delete("sit", "aws_secrets_sit.backup-2026-11-20-0900.json", "")
     _codes.request.needed = None
-    check("D-22", "Delete backup SIT: không cần phiên PROD, không hỏi mã (Q-M2)", r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.backup-2026-11-20-0900.json").exists(), r)
+    check("D-22", "Delete backup SIT: không hỏi mã (Q-M2)", r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.backup-2026-11-20-0900.json").exists(), r)
+
+    # ── AC-383 (FR-238): C-PROD-2 theo secret. S1 = prod/classforme/order đọc được mà không ghi được (simulate implicitDeny); S2 = prod/classforme/notification
+    #    AWS từ chối đọc (AccessDenied của list). doc từ list/get, ghi từ iam simulate-principal-policy; AccessDenied thật ghi đè; không bao giờ PutSecretValue ──
+    S1, S2 = "prod/classforme/order", "prod/classforme/notification"
+    aws383, row383, run383 = AWS.read_text(), midnight.prod_row, sm.aws.run_sm
+    a383 = json.loads(aws383)
+    a383[S1] = {"tags": {"ProvisionedBy": "infra/classforme/order"}, "value": {"HOST": DAU + "-p1"}}
+    a383[S2] = {"tags": {"ProvisionedBy": "infra/classforme-core/notification"}, "value": {"SMTP_PASSWORD": DAU + "-p2"}}
+    AWS.write_text(json.dumps(a383))
+    BL, GL, TT = T / "boto.log", T / "goi.log", T / "tt.jsonl"
+    ok383 = {"nguon": "aws", "trang_thai": "san_sang", "ly_do": "", "danh_tinh": "cfm-nonprod · u@x (ProdOps)", "sua": "setup:prod:aws"}
+    midnight.prod_row = lambda fresh=False: dict(ok383)
+    os.environ.update(BOTO_GIA_CAM_DOC=S2, BOTO_GIA_CAM_GHI=S1)
+    gan_them("PROD", "cfm-nonprod")
+    pf = config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.json"
+    pf.parent.mkdir(parents=True, exist_ok=True)
+    if not pf.is_file():
+        pf.write_text(json.dumps([{"secret_key": S1, "secret_value": {"HOST": "cu"}}]), encoding="utf-8")
+
+    def cho_quyen():
+        for _ in range(300):
+            if not sm_ds._quyen_chay:
+                return
+            time.sleep(0.05)
+
+    def hang(k):
+        return {x["name"]: x for x in k.get("own", []) if x["env"] == "PROD"}
+
+    def moi(f):
+        return f.read_text(encoding="utf-8") if f.exists() else ""
+    try:
+        sm_ds.forget()
+        BL.write_text("")
+        k = midnight.secrets("cfm-nonprod", True)
+        h = hang(k)
+        check("AC-383", "lượt đầu: quyền ghi kiểm ở nền (dang_kiem_quyen; ghi null «Checking permission…»), không chặn danh sách",
+              k.get("dang_kiem_quyen") is True and S1 in h and h[S1]["quyen"]["ghi"] is None and "Checking" in h[S1]["quyen"]["ly_do_ghi"], [k.get("dang_kiem_quyen"), h])
+        check("AC-383", "doc từ list: S1 đọc được; S2 AccessDenied → doc false kèm lý do", S2 in h and h[S1]["quyen"]["doc"] is True and h[S2]["quyen"]["doc"] is False
+              and "cannot read" in h[S2]["quyen"]["ly_do_doc"], h)
+        cho_quyen()
+        h = hang(midnight.secrets("cfm-nonprod"))
+        check("AC-383", "S1 đọc được mà không ghi được: quyen.ghi false, lý do IAM policy (falsifier PRD)", h[S1]["quyen"]["ghi"] is False
+              and "PutSecretValue denied by IAM policy" in h[S1]["quyen"]["ly_do_ghi"] and "ProdOps" in h[S1]["quyen"]["ly_do_ghi"], h[S1])
+        check("AC-383", "S2 ghi được theo simulate; hết dang_kiem_quyen", h[S2]["quyen"]["ghi"] is True and h[S2]["quyen"]["ly_do_ghi"] == "", h[S2])
+        midnight.secrets("cfm-nonprod")
+        bl = BL.read_text()
+        check("AC-383", "ba lần mở trong 10 phút: một lượt simulate (2 trang, phân trang), get_role một lần, chỉ action PutSecretValue",
+              bl.count("get_role ") == 1 and bl.count("simulate ") == 2 and bl.count(" marker") == 1 and "simulate 2 secretsmanager:PutSecretValue" in bl, bl)
+        check("AC-383", "role theo ARN IAM có path SSO (get_role), tên role từ sts", "get_role AWSReservedSSO_ProdOps_abc123" in bl, bl)
+
+        g0 = len(moi(GL))
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "PROD", "ten": [S2], "xac_nhan": "PROD"})
+        check("AC-383", "Fetch S2 (doc false): cầu từ chối trước, không chạy lệnh get", r.get("tu_choi") == [S2] and "cannot read" in r.get("loi", "")
+              and "--out" not in moi(GL)[g0:], [r, moi(GL)[g0:]])
+        # get bị AccessDenied (list cũ còn nói đọc được): rc=5, không ghi tệp, Activity tu_choi kèm tên, lần sau từ chối trước
+        os.environ["BOTO_GIA_CAM_DOC"] = S2 + "," + S1
+        truoc, n_tt = pf.read_text(encoding="utf-8"), len(moi(TT))
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "PROD", "ten": [S1], "xac_nhan": "PROD"})
+        check("AC-383", "get AccessDenied (rc=5): lỗi kèm tên, «The file is unchanged», tệp PROD không đổi, không còn tệp tạm",
+              r.get("tu_choi") == [S1] and r.get("loi", "").endswith("The file is unchanged.") and S1 in r["loi"] and pf.read_text(encoding="utf-8") == truoc
+              and not list(pf.parent.glob(".jig-lay-*")), r)
+        dong = [json.loads(x) for x in moi(TT)[n_tt:].splitlines() if x.strip()]
+        check("AC-383", "AC-389: Fetch PROD bị từ chối ghi Activity ket_qua tu_choi, nguon aws, kèm tên, không value",
+              any(x.get("thao_tac") == "fetch" and x.get("ket_qua") == "tu_choi" and x.get("nguon") == "aws" and S1 in str(x.get("ghi_chu")) for x in dong)
+              and DAU not in json.dumps(dong), dong)
+        h = hang(midnight.secrets("cfm-nonprod"))
+        check("AC-383", "AccessDenied thật ghi đè: S1 doc false dù list (đệm) nói đọc được", h[S1]["quyen"]["doc"] is False, h[S1])
+        g0 = len(moi(GL))
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "PROD", "ten": [S1], "xac_nhan": "PROD"})
+        check("AC-383", "Fetch S1 lần sau: từ chối trước, không gọi AWS", r.get("tu_choi") == [S1] and "--out" not in moi(GL)[g0:], r)
+        os.environ["BOTO_GIA_CAM_DOC"] = S2
+        sm_ds.forget("cfm-nonprod")
+
+        # Push: mục ghi=false bỏ tích, cầu từ chối; AccessDenied thật khi Push → lần sau ghi=false
+        ex = []
+
+        def up(*a, **kw):
+            if a[0] == "upload" and "--execute" not in a:
+                plan.write_text(json.dumps({"file": str(pf), "profile": a[a.index("--profile") + 1], "account": "p", "items": [
+                    {"secret_key": S1, "status": "UPDATE", "detail": "~HOST"}, {"secret_key": S2, "status": "UPDATE", "detail": "~SMTP_PASSWORD"}]}), encoding="utf-8")
+                return 0, ""
+            ex.append(a)
+            return 1, f"  [LỖI] {S2}: User: arn:aws:sts::1:assumed-role/X/u is not authorized to perform: secretsmanager:PutSecretValue on resource: {S2}\n"
+        sm.aws.run_sm = up
+        k = midnight.push_plan("PROD")
+        m = {x["key"]: x for x in k.get("muc", [])}
+        check("AC-383", "push_plan PROD: S1 quyen.ghi false kèm lý do, không tích sẵn; S2 ghi true",
+              m.get(S1, {}).get("quyen", {}).get("ghi") is False and m[S1]["chon"] is False and "IAM policy" in m[S1]["quyen"]["ly_do"]
+              and m.get(S2, {}).get("quyen", {}).get("ghi") is True, m)
+        _codes.request.needed = False
+        r = sm.sm_push(k["ma"], "PROD", "", [S1])
+        check("AC-383", "Push S1 (ghi false): cầu từ chối «not allowed», không chạy upload --execute", "not allowed" in r.get("loi", "") and r.get("tu_choi") == [S1] and not ex, [r, ex])
+        k = midnight.push_plan("PROD")
+        r = sm.sm_push(k["ma"], "PROD", "", [S2])
+        check("AC-383", "Push S2: chạy, AWS AccessDenied → hỏng", len(ex) == 1 and r.get("hong") == [S2], [r, ex])
+        k = midnight.push_plan("PROD")
+        m = {x["key"]: x for x in k.get("muc", [])}
+        check("AC-383", "Push bị AccessDenied: lần push_plan sau S2 ghi false (ghi đè simulate), không tích sẵn",
+              m.get(S2, {}).get("quyen", {}).get("ghi") is False and m[S2]["chon"] is False and "AccessDenied" in m[S2]["quyen"]["ly_do"], m.get(S2))
+        r = sm.sm_push(k["ma"], "PROD", "", [S2])
+        check("AC-383", "Push S2 lần sau: cầu từ chối, không chạy lại", "not allowed" in r.get("loi", "") and len(ex) == 1, [r, ex])
+        _codes.request.needed = None
+        check("AC-383", "falsifier: cả lượt PROD không có lời gọi PutSecretValue nào để thử quyền; sm_boto không có put_secret_value",
+              "put " not in BL.read_text() and "put_secret_value" not in (G / "nguon/aws/sm_boto.py").read_text(encoding="utf-8"), BL.read_text()[-300:])
+
+        # iam:GetRole bị từ chối → ghi null, «Permission not checked» (Q-A: nút vẫn bật)
+        os.environ["BOTO_GIA_IAM"] = "cam"
+        midnight.secrets("cfm-nonprod", True)
+        cho_quyen()
+        h = hang(midnight.secrets("cfm-nonprod"))
+        check("AC-383", "iam.get_role AccessDenied → ghi null, «Permission not checked»", h[S1]["quyen"]["ghi"] is None and "Permission not checked" in h[S1]["quyen"]["ly_do_ghi"], h[S1])
+        os.environ.pop("BOTO_GIA_IAM")
+        # C-PROD-1 khác san_sang: không simulate, ghi null, lý do từ C-PROD-1
+        midnight.prod_row = lambda fresh=False: {"nguon": "aws", "trang_thai": "het_phien", "ly_do": "AWS sign-in has expired for cfm-nonprod.", "sua": "setup:prod:aws"}
+        BL.write_text("")
+        h = hang(midnight.secrets("cfm-nonprod", True))
+        check("AC-383", "C-PROD-1 het_phien: không simulate, ghi null, lý do từ C-PROD-1", "simulate" not in BL.read_text() and h[S1]["quyen"]["ghi"] is None
+              and "expired" in h[S1]["quyen"]["ly_do_ghi"], [h[S1], BL.read_text()])
+        check("AC-383", "lý do SCP: «organization policy» khi OrganizationsDecisionDetail.AllowedByOrganizations false",
+              "organization policy" in sb._why_denied("R", {"OrganizationsDecisionDetail": {"AllowedByOrganizations": False}}) and "IAM policy" in sb._why_denied("R", {}))
+    finally:
+        _codes.request.needed = None
+        AWS.write_text(aws383)
+        midnight.prod_row, sm.aws.run_sm = row383, run383
+        for v in ("BOTO_GIA_CAM_DOC", "BOTO_GIA_CAM_GHI", "BOTO_GIA_IAM"):
+            os.environ.pop(v, None)
+        sm_ds.forget()
+        gan_them("PROD", None)
 
     # ── D-23: /sm/profile báo Compare with code của Project để Fill secrets nói đúng lý do khi chưa so ──
     cur["doi_chieu"] = False

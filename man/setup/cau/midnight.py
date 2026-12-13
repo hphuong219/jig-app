@@ -31,7 +31,7 @@ import du_an
 import keychain
 import to_chuc
 
-from cau import activity, codes, config, confirm, connections, export, owner, prod_access, prod_session, runner, tools, workspaces
+from cau import activity, codes, config, confirm, connections, export, owner, prod_access, runner, tools, workspaces
 from man.setup.cau import setup
 from nguon.argo import login
 from nguon.aws import sso  # AC-396: session_ok (đọc cache) cho giờ hết phiên AWS
@@ -42,7 +42,7 @@ REMEMBER = ("0", "5", "15", "60")  # phút, đúng tập của prototype (setup.
 REMEMBER_DEFAULT = "15"  # prototype SAVED_DEF security.remember
 IDLE = ("5", "15", "30")
 IDLE_DEFAULT = "15"
-LEGACY_IDLE = "phien-prod.json"  # AC-393 (Q-S1 a): tệp cũ giữ cờ ve_thap; chỉ đọc để chuyển một lần (ai đã tắt thì giữ tắt), xoá ở AC-367
+LEGACY_IDLE = "phien-prod.json"  # AC-393 (Q-S1 a): tệp cũ giữ cờ ve_thap; chỉ đọc để chuyển một lần (ai đã tắt thì giữ tắt). Giữ sau AC-367: máy cũ chưa mở cầu từ AC-393 vẫn chuyển được
 RAIL = ("cho", "jenkins", "git", "argo", "secret", "ssh", "api")
 UNITS = ("gitlab", "jenkins:np", "jenkins:prod", "argo:np", "argo:prod", "aws")
 CHECK_EVERY = connections.CHECK_EVERY
@@ -127,14 +127,13 @@ def nghi() -> dict:
 
 def apply() -> None:
     """Lúc cầu mở và sau Save: nhớ mã theo Setup (chưa chọn: 15 phút); chuyển cờ ve_thap của tệp cũ vào setup.json một lần (Q-S1 a).
-    Tạm ghi kép Idle time sang prod_session tới AC-367 (ui/chung.js còn đọc phiên cũ tới AC-372)."""
+    AC-367: không còn ghi kép sang phiên PROD cũ; setup.json là nguồn duy nhất (GET /setup/nghi)."""
     codes.REMEMBER_SECONDS = int(remember()) * 60
     with _lock:
         d = read()
         if not isinstance(d.get("ve_thap"), bool) and (old := _legacy_idle()) is not None:
             d["ve_thap"] = old
             _write(d)
-    prod_session.IDLE_MIN = int(idle_min())
 
 
 def rail_hidden() -> list[str]:
@@ -689,8 +688,6 @@ def save(tab: str, values: dict) -> dict:
             if "security.idle" in vals:
                 d["ve_thap"] = vals["security.idle"] is True
             _write(d)
-        if "security.idle" in vals:
-            prod_session.set_idle_return(vals["security.idle"] is True)  # ghi kép tới AC-367
         apply()
         if "security.remember" in vals:
             codes.forget_code("doi-thoi-gian")

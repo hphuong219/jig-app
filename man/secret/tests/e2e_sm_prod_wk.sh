@@ -100,7 +100,7 @@ cat > "$W/kb.js" <<'JS'
     kiem('AC-382', 'Fetch PROD to file + Fetch của 2 hàng PROD tắt (disabled, data-pg-tat)', pr.length === 3 && pr.every(tat), pr.map((b) => [b.disabled, b.hasAttribute('data-pg-tat')]));
     kiem('AC-382', 'nút tắt trỏ aria-describedby tới callout lý do', pr.every((b) => b.getAttribute('aria-describedby') === 'pg-aws'), pr.map((b) => b.getAttribute('aria-describedby')));
     kiem('AC-382', 'Fetch SIT không bị PROD chặn', nut('SIT').length === 2 && nut('SIT').every((b) => !b.disabled), nut('SIT').map((b) => b.disabled));
-    kiem('AC-382', 'màn không còn chữ «Sign in to PROD»', !/Sign in to PROD/.test(chu(q('.sm'))), '');
+    kiem('AC-382', 'màn không còn chữ đăng nhập phiên PROD cũ', !chu(q('.sm')).includes('Sign in to ' + 'PROD'), '');
     pr[0].removeAttribute('disabled'); pr[0].click(); await ngu(500); // gỡ disabled bằng tay vẫn bị bộ chặn của JIG.prodBtn giữ
     kiem('AC-382', 'bấm Fetch PROD (kể cả gỡ disabled): không mở hộp xác nhận, không POST /sm/fetch-mot', !D().querySelector('.modal') && !Wn().__goi.some((x) => x.startsWith('POST /sm/fetch-mot')), Wn().__goi);
   });

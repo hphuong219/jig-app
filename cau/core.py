@@ -1,5 +1,5 @@
-"""Đường của khung (FR-215): không thuộc màn nào. Shell, module ui/, phiên bản, Project và workspace, mã xác nhận, phiên PROD, Activity, Connections.
-FR-173: không còn vai (/vai, /vai/cong-cu, /vai/xong) và Copy request for DevOps (/yeu-cau).
+"""Đường của khung (FR-215): không thuộc màn nào. Shell, module ui/, phiên bản, Project và workspace, mã xác nhận, Activity, Connections.
+FR-173: không còn vai (/vai, /vai/cong-cu, /vai/xong) và Copy request for DevOps (/yeu-cau). AC-363 (FR-232, D-77): không còn đường phiên PROD.
 Khai như một màn (ROUTES, SCOPE) để cau/routes.py gom cùng các màn; cau/server.py không khai đường nào."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from cau import activity, codes, config, connections, pages, project, prod_session, runner, workspaces
+from cau import activity, codes, config, connections, pages, project, runner, workspaces
 
 SHELL = Path(config.BRIDGE_FILE).resolve().parent / "shell.html"  # khung: rail, topbar, Bảng lệnh, nhúng các màn
 PREFIX: tuple = ()
@@ -56,7 +56,6 @@ ROUTES = {
     ("GET", "/ui/mau"): ui_sample,
     ("GET", "/ui/*"): ui_module,
     ("GET", "/phien-ban"): lambda h, q: h._json({"ung_dung": "cfm-devops", "so": os.environ.get("JIG_SO", "")}),  # app nhận ra cầu của mình; so = CFBundleVersion của app đã chạy cầu (FR-251, AC-406), rỗng khi chạy từ repo
-    ("GET", "/phien-prod"): lambda h, q: h._json(prod_session.view()),  # FR-101: phiên PROD riêng, chỉ trạng thái, không token
     ("GET", "/ma/nho"): lambda h, q: h._json(codes.code_memory_view()),  # FR-88: trang chỉ hiển thị, cầu quyết
     ("GET", "/workspace"): lambda h, q: h._json(workspaces.view()),  # FR-129
     ("GET", "/nhat-ky"): log_view,
@@ -78,15 +77,11 @@ ROUTES = {
     ("POST", "/du-an/repo-dung"): lambda h, d: h._json(project.repos_used(str(d.get("ma") or ""), list(d.get("tat") or []))),
     ("POST", "/du-an/sm"): lambda h, d: h._json(project.sm_done(str(d["env"]), str(d.get("profile") or ""), str(d["tag"]))),
     ("POST", "/du-an/them"): lambda h, d: h._json(project.added(str(d["ten"]), str(d["ma"]), str(d["tag"]), list(d["repos"]), d.get("chon") is not False, d.get("vao_ws") is True)),
-    ("POST", "/phien-prod/dang-nhap"): lambda h, d: h._json(prod_session.sign_in(str(d.get("profile") or ""))),
-    ("POST", "/phien-prod/dang-xuat"): lambda h, d: h._json(prod_session.sign_out()),
-    ("POST", "/phien-prod/ve-thap"): lambda h, d: h._json(prod_session.set_idle_return(d.get("bat") is True)),
 }
 SCOPE = {
     **{k: "mac_get" for k in ROUTES if k[0] == "GET"},
     **{("POST", p): "project_post" for p in ("/du-an/cap-nhat", "/du-an/tim", "/du-an/sm", "/du-an/them", "/du-an/quet-ma", "/du-an/repo-dung")},
     **{("POST", p): "mac_post" for p in ("/ma/quen", "/ma/touch-id", "/workspace/luu", "/workspace/xoa", "/workspace/doi", "/du-an/doi", "/du-an/xoa", "/du-an/tim/huy",
-                                         "/phien-prod/dang-nhap", "/phien-prod/dang-xuat", "/phien-prod/ve-thap",
                                          "/tac-vu/huy")},
 }
 NEW: dict = {}

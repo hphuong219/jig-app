@@ -108,10 +108,10 @@ test('AC-331 (FR-218) toast có action không tự tắt sau TOAST_MS; bấm nú
   const cu = M.JIG.TOAST_MS; M.JIG.TOAST_MS = 5;
   try {
     let dem = 0;
-    const x = M.JIG.toast('PROD session needed', 'warn', { action: { label: 'Sign in <b>', onClick: () => { dem++; } } });
+    const x = M.JIG.toast('Build needs a look', 'warn', { action: { label: 'Open <b>', onClick: () => { dem++; } } });
     assert.equal(x.getAttribute('role'), 'status');
     const nut = x.querySelector('[data-toast-act]'), dong = x.querySelector('[data-toast-close]');
-    assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm')); assert.equal(nut.textContent, 'Sign in <b>', 'label qua esc');
+    assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm')); assert.equal(nut.textContent, 'Open <b>', 'label qua esc');
     assert.equal(dong.getAttribute('aria-label'), 'Dismiss'); assert.ok(dong.querySelector('svg.ico'));
     t.mock.timers.tick(60000); assert.ok(!x.classList.contains('out') && x.isConnected, 'có action: giữ tới khi bấm');
     x.dispatchEvent(suKien('click', { target: nut })); x.dispatchEvent(suKien('click', { target: nut }));

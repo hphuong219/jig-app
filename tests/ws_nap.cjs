@@ -53,7 +53,7 @@ async function mo({ ds = [], dang = '', du_an = 'cfm', vai = {}, hash = '', phie
   };
   const doiDa = (b, h) => { if ('ws' in h && h.ws && !cau.ds.some((w) => w.ma === h.ws)) return { loi: 'Unknown workspace.' }; if (!xem(h).dang.du_an.includes(b.ma)) return { loi: 'This project is not in the workspace you are using. Switch workspace first.' }; if (cau.job) return { loi: 'Busy.' }; cau.du_an = b.ma; return { ok: true }; };
   const dap = (u, b, h) => (u === '/workspace' ? la || xem(h) : u === '/workspace/doi' ? doi(b) : u === '/du-an/doi' ? doiDa(b, h) : u === '/vai' ? { vai: 'ops', xong: true, an: [], cong_cu: CC, ...vai }
-    : u === '/cai-dat/trang-thai' ? { du_an: { ma: 'da' in h && moi.includes(h.da) ? h.da : cau.du_an }, du_an_ds: ds_da, ws: la || xem(h) } : u === '/cho-toi' ? S.cho : u.startsWith('/build?') ? cau.build[decodeURIComponent(u.split('url=')[1])] || {} : u === '/phien-prod' ? { co: false } : u.startsWith('/ket-noi') ? { tieu_de: { tt: 'ok', chu: '' }, ds: [] } : {});
+    : u === '/cai-dat/trang-thai' ? { du_an: { ma: 'da' in h && moi.includes(h.da) ? h.da : cau.du_an }, du_an_ds: ds_da, ws: la || xem(h) } : u === '/cho-toi' ? S.cho : u.startsWith('/build?') ? cau.build[decodeURIComponent(u.split('url=')[1])] || {} : u.startsWith('/ket-noi') ? { tieu_de: { tt: 'ok', chu: '' }, ds: [] } : {});
   const fetch = async (u, o = {}) => {
     const b = o.body ? JSON.parse(o.body) : undefined, dau = new Headers(o.headers || {}), h = {}; S.goi.push(b ? [u, b] : [u]);
     if (dau.has('X-Jig-Workspace')) h.ws = dau.get('X-Jig-Workspace'); if (dau.has('X-Jig-Project')) h.da = dau.get('X-Jig-Project'); S.dau.push([u, h]);

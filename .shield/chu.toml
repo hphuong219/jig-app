@@ -37,7 +37,7 @@ tu_khoa = "thanh điều hướng, chuyển Project, Workspace, chỉ báo Conne
 man = "Khung app: thanh điều hướng, Project, Workspace"
 duong = ["/du-an", "/workspace"]
 mo_ta = "shell.html, chuyển Project và Workspace, chỉ báo kết nối, nhật ký thao tác, bộ thành phần giao diện dùng chung."
-tep = ["shell.html", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
+tep = ["shell.html", "tests/nhat_ky_prod.py", "tests/hoat_dong.test.cjs", "du_an.py", "cau/project.py", "cau/workspaces.py", "cau/owner.py", "cau/connections.py",
        "cau/activity.py", "ui/**",
        "tests/ws_nap.cjs", "tests/ket_noi.test.cjs", "tests/khung_proto.test.cjs", "tests/tac_vu_gia.cjs", "tests/khung_tac_vu.test.cjs",
        "tests/du_an_tim_ten.py", "tests/them_repo.test.cjs", "tests/e2e_them_repo_wk.sh"]
@@ -48,7 +48,7 @@ tu_khoa = "màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer
 man = "Setup"
 duong = ["/setup", "/cai-dat"]
 mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, hộp PROD access (cau/prod_access.py gom trạng thái PROD của mọi nguồn), công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
-tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py", "cau/prod_session.py",
+tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py",
        "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
 
 [[chu]]

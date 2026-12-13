@@ -17,10 +17,11 @@ import du_an
 from devops_xuat import is_secret
 from du_an import ENV_JENKINS
 
-from cau import activity, codes, config, export, owner, prod_session, project, runner
+from cau import activity, codes, config, export, owner, project, runner
 
 
 from nguon.aws import client as aws
+from nguon.aws import sm_ds
 from nguon.jenkins import client as jk
 from man.secret.cau import goi_y, matrix, tep_tay
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
@@ -236,7 +237,7 @@ def env_new_file(env: str) -> Path | None:
 
 
 def env_count(a: Path, b: Path, env_a: str, env_b: str) -> dict:
-    """So hai env theo từng field: tên, loại giá trị, nhận xét và value hai bên (M-SM12; PROD cần phiên PROD, goi_y.show). Không băm."""
+    """So hai env theo từng field: tên, loại giá trị, nhận xét và value hai bên (M-SM12; PROD che, goi_y.show, AC-384). Không băm."""
     shape = {}  # (secret, "a"|"b") -> dạng chuỗi đã tách
     def read(p, side):
         found = {}
@@ -310,16 +311,29 @@ def sm_compare_env(env_a: str, env_b: str) -> dict:
     return res
 
 
+AWS_DENIED = re.compile(r"AccessDenied|not authorized to perform")
+
+
+def aws_source(env: str) -> str | None:
+    """AC-389 (FR-238): việc chạm PROD ghi Activity kèm nguồn «aws»; cau/activity điền danh tính AWS PROD từ C-PROD-1. Env khác không mang danh tính PROD."""
+    return "aws" if goi_y.is_prod(env) else None
+
+
+def aws_result(rc: int, text: str) -> str:
+    """AC-389: kết quả cho Activity của lệnh AWS. AWS từ chối danh tính (AccessDenied) là «tu_choi», lỗi khác «loi»; chỉ đọc chữ, không ghi chữ đó."""
+    return "ok" if rc == 0 else "tu_choi" if AWS_DENIED.search(text or "") else "loi"
+
+
 def sm_delete(env: str, name: str, confirm_code: str) -> dict:
     p = file_path(env, name)
     if not p or not (DELETABLE_FILE.match(name) or name in extra_version(env)):
         return {"loi": "Only .backup- and .fetch- files made by this page, or extra back-ups, can be deleted."}
-    refuse = codes.check_code(confirm_code) or (prod_session.gate(env) or {}).get("loi")  # D-22: xoá tệp PROD cần phiên PROD như mọi việc chạm PROD
+    refuse = codes.check_code(confirm_code)  # AC-386 (FR-238): xoá tệp PROD chỉ còn gõ «PROD» (cau/server confirm.refusal) và mã; không phiên PROD
     if refuse:
         return {"loi": refuse}
     p.unlink()
     activity.log_event("XOA", env, name)
-    activity.log_action("delete-file", "ok", env=env, doi_tuong=name)
+    activity.log_action("delete-file", "ok", env=env, doi_tuong=name, nguon=aws_source(env))
     return {"ket_qua": f"Deleted {name}."}
 
 
@@ -464,7 +478,7 @@ def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
             warnings.append("Will overwrite with empty on AWS: " + ", ".join(empty))
         item.append({"key": i["secret_key"], "trang_thai": i["status"], **d, "canh_bao": warnings, "ghi": i["status"] == "UPDATE", "chon": i["status"] == "UPDATE" and not warnings})
     code = secrets.token_urlsafe(16)
-    push_plans[code] = {"env": env, "account": job_plan.get("account"), "chu": text, "khoa": {m["key"] for m in item if m["ghi"]}, "het": time.time() + config.PLAN_TTL}
+    push_plans[code] = {"env": env, "profile": profile, "account": job_plan.get("account"), "chu": text, "khoa": {m["key"] for m in item if m["ghi"]}, "het": time.time() + config.PLAN_TTL}
     return {"ma": code, "env": env, "profile": profile, "account": job_plan.get("account"), "tep": file.name, "luc": time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime)), "muc": item, "log": log}
 
 
@@ -481,6 +495,9 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
         return {"loi": "Environment name does not match.", "giu": True}
     if not selected or not set(selected) <= job_plan["khoa"]:
         return {"loi": "Invalid key list.", "giu": True}
+    blocked = _write_denied(job_plan, selected)
+    if blocked:  # AC-383 (C-PROD-2): quyền ghi theo secret đã biết là không — không gửi lên AWS
+        return {"loi": "Writing " + ", ".join(blocked) + " is not allowed for your role. Unselect it and push again.", "giu": True, "tu_choi": blocked}
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
@@ -498,22 +515,49 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
             file.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
             rc, log = aws.run_sm("upload", "--execute", "--plan", str(file))
         ok = re.findall(r"\[OK\] (\S+)", log)
+        _learn_push(job_plan, selected, ok, log)
         matrix.note_pushed(job_plan["env"], [aws.key_of(k) for k in ok if k in selected])
         activity.log_event("UPLOAD", job_plan["env"], "account=%s" % job_plan["account"], "ok=%d/%d" % (len(ok), len(selected)), "rc=%s" % rc, ",".join(ok)[:1200])
-        activity.log_action("push", "ok" if rc == 0 and len(ok) == len(selected) else "loi", env=job_plan["env"], doi_tuong=job_plan["account"], ghi_chu="%d/%d pushed" % (len(ok), len(selected)))
+        activity.log_action("push", "ok" if rc == 0 and len(ok) == len(selected) else aws_result(rc or 1, log), env=job_plan["env"], doi_tuong=job_plan["account"],
+                            ghi_chu="%d/%d pushed" % (len(ok), len(selected)), nguon=aws_source(job_plan["env"]))
         return {"ok": ok, "hong": [k for k in selected if k not in ok], "log": log, "rc": rc}
     finally:
         sm_lock.release()
 
 
+PUSH_FAIL = re.compile(r"\[LỖI\] (\S+): (.*)")
+
+
+def _write_denied(job_plan: dict, selected: list[str]) -> list[str]:
+    """AC-383: tên trong `selected` mà quyền ghi đã biết là False: theo kế hoạch (simulate lúc lập, `chan`) rồi điều AWS vừa trả lời thật (sm_ds.learn)."""
+    if not goi_y.is_prod(job_plan["env"]) or not job_plan.get("profile"):
+        return []
+    hoc, chan = sm_ds.learned(job_plan["profile"]), job_plan.get("chan") or {}
+    return [k for k in selected if (hoc[k]["ghi"] if "ghi" in hoc.get(k, {}) else (False if k in chan else None)) is False]
+
+
+def _learn_push(job_plan: dict, selected: list[str], ok: list[str], log: str) -> None:
+    """AC-383: AccessDenied thật khi Push ghi đè quyền ghi (lần sau nút tắt); [OK] thì ghi True. Chỉ PROD."""
+    if not goi_y.is_prod(job_plan["env"]) or not job_plan.get("profile"):
+        return
+    for k in ok:
+        if k in selected:
+            sm_ds.learn(job_plan["profile"], k, "ghi", True)
+    for k, why in PUSH_FAIL.findall(log or ""):
+        if k in selected and AWS_DENIED.search(why):
+            sm_ds.learn(job_plan["profile"], k, "ghi", False, "AWS denied writing this secret (AccessDenied) on the last push.")
+
+
 def sm_fields(env: str) -> dict:
-    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, không ghi nhật ký."""
+    """Field và value hiện tại của tệp để sửa tay. Có value thật: chỉ cầu nối 127.0.0.1 phục vụ, không ghi nhật ký.
+    AC-394 (FR-238, D-79): PROD che mặc định — mỗi field `gt: null`, `an: true`, `ngan` = số byte của value đang có khi ngắn hơn `min_byte` (cầu tính thay trang);
+    trang xem một field bằng /sm/gia-tri?field=, so value định dán bằng /sm/so-truong (không trả value)."""
     if env not in config.SM_ENV:
         return {"loi": "Invalid environment."}
     file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
     if not file.is_file():
         return {"loi": f"No secret file for {env} yet."}
-    used, rules = fill_compare(env), matrix.byte_rules()
+    used, rules, hidden = fill_compare(env), matrix.byte_rules(), goi_y.is_prod(env)
     target = (used or {}).get("dich") or {}
     found, skipped = [], []  # skipped: secret không phải tập field (một giá trị) nên Fill không sửa được; chỉ tên và lý do, không bao giờ có giá trị
     for e in json.loads(file.read_text(encoding="utf-8")):
@@ -544,7 +588,12 @@ def sm_fields(env: str) -> dict:
         def o(f, g, new):
             has, rule = str(g if g is not None else "").strip() != "", rules.get(f) or (0, "")
             no_def = f in no_default and f not in default and not has  # chưa có hay rỗng mà mã không có mặc định: phải điền
-            return {"ten": f, "gt": "" if g is None else str(g), "co": has, "bi_mat": is_secret(f), "can": f in need or no_def, "khong_md": no_def and f not in need, "canh_bao": f in warn,
+            if hidden:  # AC-394: value PROD không rời cầu; chỉ cờ có value và số byte khi phạm luật độ dài (như tooShort của trang)
+                size = len(str(g).encode("utf-8")) if has else 0
+                shown = {"gt": None, "an": True, "ngan": size if rule[0] and size < rule[0] else 0}
+            else:
+                shown = {"gt": "" if g is None else str(g)}
+            return {"ten": f, **shown, "co": has, "bi_mat": is_secret(f), "can": f in need or no_def, "khong_md": no_def and f not in need, "canh_bao": f in warn,
                     "moi": new, "the": card.get(f, []), "mac_dinh": default.get(f, ""), "goi": call.get(f, ""), "min_byte": rule[0], "luat": rule[1]}
         items = sorted((o(f, g, False) for f, g in v.items()), key=lambda d: (d["co"], not d["can"], d["khong_md"], d["ten"]))  # bắt buộc trước, không mặc định sau
         items += sorted((o(f, None, True) for f in (need | read) - set(v)), key=lambda d: (not d["can"], d["khong_md"], d["ten"] in default, d["ten"]))
@@ -576,7 +625,8 @@ def write_current_file(env: str, items: list) -> Path:
 
 def sm_add_missing(d: dict, confirm_code: str) -> dict:
     """Thêm vào env đích các field env kia có mà đích chưa có. Chép value thì đọc thẳng từ tệp nguồn; value sửa trên trang giữ kiểu của nguồn.
-    Chỉ thêm field mới vào secret đã có ở cả hai env; không ghi đè field đang có, không tạo secret mới, không gửi lên AWS."""
+    Chỉ thêm field mới vào secret đã có ở cả hai env; không ghi đè field đang có, không tạo secret mới, không gửi lên AWS.
+    AC-385 (Q2-4 b2): nguồn PROD chép như mọi env, cả field bí mật; value đi thẳng tệp sang tệp, không ra trang (che chỉ là che hiển thị, AC-384)."""
     env_a, env_b, target, items = str(d.get("env_a")), str(d.get("env_b")), str(d.get("dich")), d.get("them")
     if env_a not in config.SM_ENV or env_b not in config.SM_ENV or env_a == env_b or target not in (env_a, env_b) or not isinstance(items, list) or not 0 < len(items) <= 300:
         return {"loi": "Invalid request."}
@@ -591,8 +641,6 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
     for x in items:
         if not isinstance(x, dict) or not FIELD_NAME.match(str(x.get("field") or "")) or x.get("cach") not in ("chep", "moi") or not isinstance(x.get("gt", ""), str) or len(x.get("gt", "")) > 8192:
             return {"loi": "Invalid request."}
-        if x["cach"] == "chep" and (is_secret(x["field"]) or SECRET_NAME.search(x["field"])) and (refuse := prod_session.gate(source)):  # M-SM13: field bí mật chép được; từ PROD thì cần phiên PROD
-            return {**refuse, "giu": True}
         if x["cach"] == "moi" and not x.get("gt", "").strip():
             return {"loi": f"Type a value for {x['field']} or copy it from {source.upper()}.", "giu": True}
         item.append((str(x.get("secret") or ""), x["field"], x["cach"], x.get("gt", "")))
@@ -624,7 +672,8 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
         matrix.note_saved(target, {s: [f for s2, f, _, _ in item if s2 == s] for s, _, _, _ in item})
         copy = sum(c == "chep" for _, _, c, _ in item)
         activity.log_event("THEM-THIEU", target, "tu=" + source, "field=%d" % len(item), "chep=%d" % copy, ",".join(sorted(f"{s}:{f}" for s, f, _, _ in item))[:1500])
-        activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy))
+        activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy),
+                            nguon=aws_source(target))
         export.run_export()
         return {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
                 "doi_chieu": start_compare(target, "build")}
@@ -638,6 +687,24 @@ def sm_paste_log(env: str, service: str, count) -> dict:
         return {"loi": "Invalid request."}
     activity.log_action("paste-fill", "ok", env=env, doi_tuong=service, ghi_chu="%d fields filled from a paste, not saved yet" % count)
     return {"ok": True}
+
+
+def sm_same_values(env: str, secret_key: str, values) -> dict:
+    """AC-394 (Q2-5 a): Paste JSON ở PROD giữ «skipped: same value already» mà value không về trang. Trang gửi value định dán của một secret,
+    cầu so với tệp làm việc và chỉ trả TÊN field trùng; không trả value, không ghi nhật ký (paste-fill ghi ở /sm/dan)."""
+    if env not in config.SM_ENV or not isinstance(secret_key, str) or not isinstance(values, dict) or not 0 < len(values) <= 500 \
+            or any(not isinstance(f, str) or not FIELD_NAME.match(f) or not isinstance(v, str) or len(v) > 8192 for f, v in values.items()):
+        return {"loi": "Invalid request."}
+    file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
+    try:
+        entry = next((e for e in json.loads(file.read_text(encoding="utf-8")) if isinstance(e, dict) and e.get("secret_key") == secret_key), None)
+    except (OSError, ValueError):
+        return {"loi": f"No secret file for {env} yet."}
+    current = entry.get("secret_value") if entry else None
+    if not isinstance(current, dict):
+        return {"loi": "Some keys are not in this file. Reload the file."}
+    same = lambda a, b: secrets.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+    return {"trung": sorted(f for f, v in values.items() if f in current and current[f] is not None and same(str(current[f]), v))}
 
 
 def sm_save(env: str, replace: dict, confirm_code: str) -> dict:
@@ -667,7 +734,7 @@ def sm_save(env: str, replace: dict, confirm_code: str) -> dict:
         old = write_current_file(env, items)
         matrix.note_saved(env, {aws.key_of(k): [f for k2, f in new if k2 == k] for k, _ in new})
         activity.log_event("LUU", env, "field=%d" % len(new), ",".join(sorted(f"{aws.key_of(k)}:{f}" for k, f in new))[:1500])
-        activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new))
+        activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new), nguon=aws_source(env))
         export.run_export()
         return {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
     finally:

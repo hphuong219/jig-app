@@ -45,7 +45,7 @@ def dung(jobs: dict | None = None, prefix: str = "jig-jk-") -> tuple[Path, gia_j
         os.environ.pop(k, None)
     os.environ.update(HOME=str(t), DEVOPS_TOOL_HOME=str(goc), JENKINS_NONPROD_URL=url, JENKINS_NONPROD_TOKEN="tester:tok-123", GITLAB_URL="http://127.0.0.1:9",
                       JIG_SECURITY_BIN=str(G / "tests/fake_security.py"), JIG_KEYCHAIN=str(t / "jig.keychain"), CAU_TO_CHUC_TEP=str(t / "cfg/to-chuc.json"),
-                      CAU_MA_TEP=str(t / "cfg/ma.json"), CAU_NHAT_KY=str(t / "nk.log"), CAU_THAO_TAC=str(t / "tt.jsonl"), CAU_PHIEN_PROD_TEP=str(t / "pp.json"),
+                      CAU_MA_TEP=str(t / "cfg/ma.json"), CAU_NHAT_KY=str(t / "nk.log"), CAU_THAO_TAC=str(t / "tt.jsonl"),
                       CAU_NHIP="1", NO_PROXY="127.0.0.1")
     return t, srv
 

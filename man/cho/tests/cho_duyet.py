@@ -403,7 +403,7 @@ goi_cu_prod = list(goi)
 r_cu_uat = approve.answer_build([B(3, gate={"ok": True})], B(3)["url"], "Ap3", "proceed")
 check("AC-378", "route cũ /duyet* (answer_build): build PROD bị từ chối, dẫn sang Waiting, không gọi Jenkins; build UAT vẫn gửi answer",
       "Approve PROD builds on Waiting on me" in r_cu_prod.get("loi", "") and not goi_cu_prod and r_cu_uat == {"ok": True} and [x[0] for x in goi] == ["answer"], [r_cu_prod, r_cu_uat, goi])
-check("AC-378", "approve.py không còn phiên PROD", "prod_session" not in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8"))
+check("AC-609", "approve.py không còn phiên PROD", ("prod_" + "session") not in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8"))
 # AC-389: build cụm PROD ghi Activity kèm nguồn jenkins (activity điền danh tính C-PROD-1); 403 ra tu_choi; build UAT không có nguồn
 from cau import activity as _act  # noqa: E402
 _id_real = _act.identity

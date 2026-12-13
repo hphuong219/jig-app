@@ -311,3 +311,212 @@ test('AC-411 sstore, envMem: PROD chỉ ở sessionStorage; localStorage giữ e
   cuaSo(); assert.equal(m.get('w1'), 'UAT', 'cửa sổ mới: env thấp gần nhất');
   window.localStorage.setItem('jig-m-cho-env-w1', '"PROD"'); assert.equal(m.get('w1'), undefined, 'PROD lọt vào localStorage cũng bỏ');
 });
+
+// ── AC-372 (FR-234): về env thấp khi rảnh ở PROD, theo cửa sổ. ui/chung.js thật trên DOM giả trong vm (mỗi khung một vm),
+// và khối AC-372 thật của shell.html (cắt từ chú thích tới «})();») làm window.top. Đồng hồ giả chung cho cả cửa sổ. ──
+const ngat372 = async (n = 4) => { for (let i = 0; i < n; i++) { for (let j = 0; j < 10; j++) await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 1)); } };
+const SHELL372 = (() => { const s = fs.readFileSync(path.join(G, 'shell.html'), 'utf8'), i = s.indexOf('// AC-372 (FR-234): idle on PROD'); return s.slice(i, s.indexOf('})();', i) + 5); })();
+const PHUT = 60 * 1000;
+// Cửa sổ giả: shell (top) + các khung. nghi: câu trả lời của GET /setup/nghi; 'loi' thì ném. shell:false = trang mở lẻ (top === window).
+function cuaSo372({ nghi = { ve_thap: true, nghi_phut: 15, da_luu: true }, shell = true } = {}) {
+  const now = { t: Date.UTC(2026, 11, 13, 2) };
+  class D extends Date { static now() { return now.t; } }
+  const S = { nghi, goi: [], bao: [], khung: [], dang: null, prod: false, nghe: {}, nhip: [] };
+  const tra = (u) => { S.goi.push(u); if (u === '/setup/nghi') { if (S.nghi === 'loi') throw new Error('mạng'); return S.nghi; } if (u === '/sm/luu') return { loi: 'Production needs its own sign-in.', can_phien_prod: true }; return {}; };
+  const top = shell ? {
+    Date: D, Promise, Number, Array, JSON, console, setInterval: (f, ms) => { S.nhip.push([ms, f]); return 0; },
+    fetch: async (u) => { const k = tra(u); return { json: async () => k }; },
+    baoNho: (t) => S.bao.push(t),
+    document: {
+      visibilityState: 'visible', body: { classList: { contains: (c) => c === 'prod' && S.prod } },
+      addEventListener: (t, f) => { (S.nghe[t] ||= []).push(f); },
+      querySelectorAll: (s) => (s === 'section.man iframe' ? S.khung.map((w) => ({ contentWindow: w })) : []),
+      querySelector: (s) => (s === 'section.man.dang iframe' && S.dang ? { contentWindow: S.dang } : null),
+    },
+  } : null;
+  if (top) { top.window = top; vm.createContext(top); vm.runInContext(SHELL372, top); }
+  // Một khung chạy ui/chung.js thật, thanh env sit/uat/prod; toast: JIG.toast giả cùng hợp đồng ui/jig.js (action, ms, dong)
+  const khung = async (env, { midnight = true } = {}) => {
+    const doc = taoDom({ tuTao: false });
+    doc.body.innerHTML = '<nav class="nav"><button data-man="a">A</button></nav><select id="env"><option value="sit">sit</option><option value="uat">uat</option><option value="prod">prod</option></select>';
+    const toasts = [];
+    const ctx = {
+      document: doc, console, Date: D, JSON, Math, Promise, Object, Array, String, Number, Set, Map, RegExp, Error, encodeURIComponent, decodeURIComponent, URLSearchParams,
+      fetch: async (u) => { const k = tra(u); return { ok: true, status: 200, json: async () => k, clone() { return this; } }; },
+      setTimeout: (f, t) => (t <= 10 ? setTimeout(f, 0) : 0), clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+      sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: () => env, setItem() {} }, location: { hash: '', reload() {} }, confirm: () => true, alert() {},
+      Event: class { constructor(t) { this.type = t; } }, addEventListener: () => {},
+    };
+    ctx.window = ctx; ctx.self = ctx; ctx.top = top || ctx; if (!top) ctx.baoNho = (t) => S.bao.push(t);
+    if (midnight) ctx.JIG = { toast: (msg, type, o) => { const t = { msg, type, o, mo: true, dong() { t.mo = false; } }; toasts.push(t); return t; } };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8') + "\nlamThanhEnv([$('#env')],[],null);", ctx);
+    await ngat372();
+    if (ctx.envDang() !== env) ctx.chonEnvTay(env);
+    // window bên trong vm là proxy toàn cục, không phải ctx: khung giả trỏ đúng cái trang thấy (contentWindow === window ở ngDangXem)
+    const me = vm.runInContext('window', ctx); S.khung.push(me); if (!S.dang) S.dang = me;
+    const go = () => (doc.nghe.keydown || []).forEach((f) => f({ type: 'keydown' }));
+    return { ctx, me, doc, toasts, go, env: () => ctx.envDang(), mo: () => toasts.filter((t) => t.mo) };
+  };
+  // Nhịp 30 s của khung đang hiện: chạy tới `phut` phút; trả phút (tính từ lúc gọi) lần đầu nghiKiem về env thấp, hay null
+  const chay = (k, phut, moiPhut) => { const dau = now.t; let ve = null;
+    for (let i = 1; i <= phut * 2; i++) { now.t = dau + i * 30000; if (moiPhut && i % 2 === 0) moiPhut(i / 2); if (k.ctx.nghiKiem() && ve === null) ve = i / 2; }
+    return ve; };
+  return { S, top, now, khung, chay };
+}
+
+test('AC-372 bật 15 phút: 16 phút không thao tác ở PROD → về env thấp nhất, câu «Back to SIT after 15 min idle on PROD.»; trước 15 phút vẫn PROD', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  assert.equal(a.env(), 'prod');
+  assert.equal(w.chay(a, 14.5), null); assert.equal(a.env(), 'prod', '14,5 phút: còn PROD');
+  assert.equal(w.chay(a, 1.5), 0.5); assert.equal(a.env(), 'sit');
+  assert.match(w.S.bao.join(' '), /Back to SIT after 15 min idle on PROD\./);
+  assert.ok(w.S.goi.includes('/setup/nghi'), 'shell đọc GET /setup/nghi lúc mở');
+});
+
+test('AC-372 /setup/nghi lỗi, chưa đọc được lần nào → mặc định bật 15 phút; lỗi sau khi đã đọc thì giữ giá trị đã biết', async () => {
+  const w = cuaSo372({ nghi: 'loi' }); await ngat372(); const a = await w.khung('prod');
+  assert.deepEqual(w.top.jigNghiCfg(), { bat: true, phut: 15 });
+  assert.equal(w.chay(a, 16), 15); assert.equal(a.env(), 'sit');
+  const v = cuaSo372({ nghi: { ve_thap: true, nghi_phut: 5 } }); await ngat372();
+  v.S.nghi = 'loi'; await v.top.jigNghiLai(); assert.deepEqual(v.top.jigNghiCfg(), { bat: true, phut: 5 }, 'lỗi đọc: giữ đã biết');
+  v.S.nghi = { ve_thap: 'x', nghi_phut: 5 }; await v.top.jigNghiLai(); assert.deepEqual(v.top.jigNghiCfg(), { bat: true, phut: 5 }, 'khuôn lạ: giữ đã biết');
+});
+
+test('AC-372 ve_thap:false → 20 phút vẫn PROD, không toast; Setup lưu bật rồi jigNghiLai → về', async () => {
+  const w = cuaSo372({ nghi: { ve_thap: false, nghi_phut: 15 } }); await ngat372(); const a = await w.khung('prod');
+  assert.equal(w.chay(a, 20), null); assert.equal(a.env(), 'prod'); assert.equal(a.toasts.length, 0); assert.equal(w.S.bao.length, 0);
+  w.S.nghi = { ve_thap: true, nghi_phut: 15 }; await w.top.jigNghiLai();
+  assert.equal(w.chay(a, 0.5), 0.5, 'đã rảnh hơn 15 phút: nhịp kế về'); assert.equal(a.env(), 'sit');
+});
+
+test('AC-372 hai khung: B (UAT) gõ phím mỗi phút suốt 20 phút, A đang hiện ở PROD → không bị đẩy về; B thôi gõ thì 15 phút sau về', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod'), b = await w.khung('uat');
+  assert.equal(w.S.dang, a.me); assert.equal(b.env(), 'uat');
+  assert.equal(w.chay(a, 20, () => b.go()), null); assert.equal(a.env(), 'prod'); assert.equal(a.mo().length, 0, 'không cảnh báo');
+  assert.equal(w.chay(a, 15), 15); assert.equal(a.env(), 'sit');
+});
+
+test('AC-372 gõ trong shell (thanh bên, topbar) cũng là thao tác của cửa sổ', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  assert.equal(w.chay(a, 20, () => (w.S.nghe.keydown || []).forEach((f) => f({ type: 'keydown' }))), null); assert.equal(a.env(), 'prod');
+});
+
+test('AC-330 bận 16 phút ở PROD: env giữ, không câu báo, không toast; hết bận đủ 15 phút thì về', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  a.ctx.jigDangDo = () => 'Sync running';
+  assert.equal(w.chay(a, 16), null); assert.equal(a.env(), 'prod'); assert.equal(w.S.bao.length, 0); assert.equal(a.toasts.length, 0);
+  a.ctx.jigDangDo = () => '';
+  assert.equal(w.chay(a, 14.5), null); assert.equal(a.env(), 'prod');
+  assert.equal(w.chay(a, 1), 0.5); assert.equal(a.env(), 'sit'); assert.match(w.S.bao.join(' '), /Back to SIT after 15 min idle on PROD/);
+});
+
+test('AC-330 jigDangDo ném lỗi = không bận', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  a.ctx.jigDangDo = () => { throw new Error('x'); };
+  assert.equal(w.chay(a, 16), 15); assert.equal(a.env(), 'sit');
+});
+
+test('AC-372 khung khác (không phải khung đang hiện) bận → khung đang hiện ở PROD không bị đẩy về', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod'), b = await w.khung('uat');
+  b.ctx.jigDangDo = () => 'Trigger build (still running)';
+  assert.equal(w.top.jigBan(), true);
+  assert.equal(w.chay(a, 20), null); assert.equal(a.env(), 'prod');
+  b.ctx.jigDangDo = () => ''; assert.equal(w.top.jigBan(), false);
+});
+
+test('AC-372 khung không hiện không tự đổi env, kể cả khi đang PROD', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('uat'), b = await w.khung('prod');
+  assert.equal(w.S.dang, a.me);
+  assert.equal(w.chay(b, 20), null); assert.equal(b.env(), 'prod');
+});
+
+test('AC-372 phút 14,5: toast warn «Stay on PROD» (ms 0); bấm → 2 phút sau vẫn PROD, đủ 15 phút từ lúc bấm mới về', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  assert.equal(w.chay(a, 13.5), null); assert.equal(a.toasts.length, 0, 'chưa tới phút cảnh báo (phut − 1)');
+  assert.equal(w.chay(a, 1), null);
+  assert.equal(a.mo().length, 1); const t = a.mo()[0];
+  assert.equal(t.type, 'warn'); assert.equal(t.o.ms, 0); assert.equal(t.o.action.label, 'Stay on PROD');
+  assert.equal(t.msg, 'No activity on PROD for 14 min. Jig switches back to SIT in 1 min.');
+  w.now.t += 10000; a.ctx.nghiKiem(); assert.equal(a.toasts.length, 1, 'nhịp sau không thêm toast');
+  t.o.action.onClick(); t.dong();
+  assert.equal(w.chay(a, 2), null); assert.equal(a.env(), 'prod', '2 phút sau khi bấm: vẫn PROD');
+  assert.equal(w.chay(a, 12.5), null); assert.equal(a.env(), 'prod', '14,5 phút sau khi bấm: vẫn PROD');
+  assert.equal(a.mo().length, 1, 'cảnh báo lại trước phút cuối');
+  assert.equal(w.chay(a, 0.5), 0.5); assert.equal(a.env(), 'sit'); assert.equal(a.mo().length, 0, 'về thì tắt toast');
+});
+
+test('AC-372 có thao tác sau cảnh báo → nhịp sau tắt toast', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  w.chay(a, 14.5); assert.equal(a.mo().length, 1);
+  a.go(); w.chay(a, 0.5); assert.equal(a.mo().length, 0); assert.equal(a.env(), 'prod');
+});
+
+test('AC-372 trang không có JIG: cảnh báo qua top.baoNho', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod', { midnight: false });
+  w.chay(a, 14.5); assert.match(w.S.bao.join(' '), /No activity on PROD for 14 min\. Jig switches back to SIT in 1 min\./);
+});
+
+test('AC-372 nghi_phut 5 → về sau 5 phút, 4,5 phút còn PROD', async () => {
+  const w = cuaSo372({ nghi: { ve_thap: true, nghi_phut: 5, da_luu: true } }); await ngat372(); const a = await w.khung('prod');
+  assert.equal(w.chay(a, 4.5), null); assert.equal(a.env(), 'prod'); assert.match(a.mo()[0].msg, /for 4 min/);
+  assert.equal(w.chay(a, 0.5), 0.5); assert.equal(a.env(), 'sit'); assert.match(w.S.bao.join(' '), /after 5 min idle/);
+});
+
+test('AC-372 shell: đọc lại /setup/nghi khi cửa sổ hiện lại; jigThaoTac đặt lại mốc', async () => {
+  const w = cuaSo372(); await ngat372();
+  const n = () => w.S.goi.filter((u) => u === '/setup/nghi').length, truoc = n();
+  w.S.nghi = { ve_thap: false, nghi_phut: 30 }; (w.S.nghe.visibilitychange || []).forEach((f) => f({})); await ngat372();
+  assert.equal(n(), truoc + 1); assert.deepEqual(w.top.jigNghiCfg(), { bat: false, phut: 30 });
+  const m = w.top.jigNghiMoc(); w.now.t += 5 * PHUT; assert.equal(w.top.jigNghiMoc(), m); w.top.jigThaoTac(); assert.equal(w.top.jigNghiMoc(), m + 5 * PHUT);
+});
+
+test('AC-372 trang mở lẻ (không shell): mốc tại trang, tự đọc /setup/nghi khi ở PROD', async () => {
+  const w = cuaSo372({ shell: false, nghi: { ve_thap: true, nghi_phut: 5 } }); const a = await w.khung('prod');
+  assert.equal(w.chay(a, 0.5), null); await ngat372(); assert.ok(w.S.goi.includes('/setup/nghi'));
+  assert.equal(w.chay(a, 4), null); assert.equal(a.env(), 'prod');
+  a.go(); assert.equal(w.chay(a, 4.5), null, 'gõ phím: mốc mới');
+  assert.equal(w.chay(a, 0.5), 0.5); assert.equal(a.env(), 'sit');
+});
+
+test('AC-372 nhịp 30 s ở shell: gọi nghiKiem của khung đang hiện; khung không có nghiKiem (SSH, Setup) thì không lỗi', async () => {
+  const w = cuaSo372(); await ngat372(); const a = await w.khung('prod');
+  const n = w.S.nhip.filter(([ms]) => ms === 30000); assert.equal(n.length, 1);
+  w.now.t += 16 * PHUT; n[0][1](); assert.equal(a.env(), 'sit');
+  w.S.dang = {}; n[0][1](); w.S.dang = { get nghiKiem() { throw new Error('x'); } }; n[0][1]();
+  const l = w.S.nhip.filter(([ms]) => ms === 60000); assert.equal(l.length, 1);
+  const t = w.S.goi.length; l[0][1](); await ngat372(); assert.equal(w.S.goi.length, t, 'không ở PROD: không đọc lại');
+  w.S.prod = true; l[0][1](); await ngat372(); assert.equal(w.S.goi.length, t + 1, 'ở PROD: đọc lại mỗi 60 s');
+});
+
+// ── AC-368 (FR-234, D-77): không còn phiên PROD ở Khung: chip #tb-prod, lệnh Sign in/Renew/Sign out trong Bảng lệnh, toast và nút
+// Sign in to PROD… khi cầu trả can_phien_prod, mã chết PROD_KHOA, PP, ppVe, ppKhung, ppLay. ──
+const CAM368 = /tb-prod|PROD_KHOA|ppVe|ppKhung|ppToast|ppTuChoi|ppDangNhap|ppDangXuat|ppLay|window\.PP\b|phienProd|dsYeuCau|can_phien_prod|Sign in to PROD|phien-prod|pp-chip|pp-nut|pp-bao/;
+const tepUi = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tepUi(path.join(d, e.name)) : [path.join(d, e.name)]));
+test('AC-368 nguồn: ui/** và shell.html không còn chip, lệnh, toast, bộ bọc can_phien_prod hay mã chết của phiên PROD', () => {
+  const sai = [];
+  for (const f of [path.join(G, 'shell.html'), ...tepUi(path.join(G, 'ui'))]) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((d, i) => { if (CAM368.test(d)) sai.push(path.relative(G, f) + ':' + (i + 1) + ' ' + d.trim().slice(0, 80)); });
+  }
+  assert.deepEqual(sai, []);
+  const ch = fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8');
+  assert.doesNotMatch(ch, /hoiYeuCau|\bPP\b|\bpp[A-Z]\w*/, 'chung.js không còn khối PP, hoiYeuCau');
+});
+
+test('AC-368 chung.js chạy thật: nạp, POST bị cầu từ chối kèm can_phien_prod → không gọi /phien-prod, không toast, không nút Sign in to PROD…', async () => {
+  const w = cuaSo372(); const a = await w.khung('prod');
+  for (const k of ['PP', 'ppLay', 'ppVe', 'ppDangNhap', 'ppDangXuat', 'hoiYeuCau', 'dsYeuCau']) assert.equal(a.me[k], undefined, k);
+  a.doc.body.innerHTML += '<form id="f"><p id="loi">Production needs its own sign-in.</p><input data-ma=""><button class="j-nut j-nut--chinh">Save</button></form>';
+  w.S.goi.length = 0;
+  const r = await a.me.fetch('/sm/luu', { method: 'POST', body: '{}' }); await r.json(); await ngat372();
+  assert.deepEqual(w.S.goi.filter((u) => String(u).startsWith('/phien-prod')), []);
+  assert.equal(a.toasts.length, 0, 'không toast');
+  assert.equal(a.doc.querySelectorAll('.pp-nut,.pp-bao,#pp-chip').length, 0);
+  assert.equal(a.doc.querySelector('#f button').disabled, false, 'nút ghi không bị khoá theo phiên');
+});
+
+test('AC-368 shell: Bảng lệnh không đọc /phien-prod, không có lệnh Sign in/Renew/Sign out of PROD; topbar chỉ Connections, Activity', () => {
+  const sh = fs.readFileSync(path.join(G, 'shell.html'), 'utf8');
+  for (const s of ['Renew PROD session', 'Sign out of PROD', 'PROD session ·', 'docPP', 'PPS']) assert.ok(!sh.includes(s), s);
+  assert.match(sh, /phai\.append\(window\.ketNoiNut\(document\), window\.hoatDongNut\(document\)\)/);
+});

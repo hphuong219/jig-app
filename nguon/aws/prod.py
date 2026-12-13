@@ -4,7 +4,7 @@
   nen=True (prod_access gọi fn(ws) ở nền, như lúc mở app): chỉ đọc hạn trong cache SSO và kết quả sts đã nhớ (sso.sts_peek), KHÔNG chạy sts —
   trừ khi vừa có forget_prod() (Check của Setup, Retry hay mở PROD ở Secrets) trong MOI_TTL giây. nen=False: luôn hỏi sso.sts() (hàm của AC-355).
   Cache không nói được gì (access token quá hạn nhưng còn refreshToken) mà chưa có sts: giữ dòng đã biết (prod_access.peek), chưa có thì chua_kiem.
-- who(arn): tên ngắn «người (role)» từ ARN assumed-role (chép từ cau/prod_session._who, AC-367 xoá tệp đó).
+- who(arn): tên ngắn «người (role)» từ ARN assumed-role (chép từ hàm _who của module phiên PROD cũ, đã xoá ở AC-367).
 - forget_prod(): quen của prod_access.forget("aws"): bỏ nhớ sts; lượt kiểm kế tiếp (trong MOI_TTL giây) hỏi sts.
 - AC-416 (FR-244, D-80): AWS PROD «đã cấu hình» theo nguồn, không theo Project khai PROD. co_tep(tag): resources/<tag>/prod có tệp PROD đã lưu
   (aws_secrets_*.json trừ *.moi.json); cau_hinh(ws) = Setup gán profile PROD hoặc co_tep của một Project trong workspace (hàm co= của prod_access).

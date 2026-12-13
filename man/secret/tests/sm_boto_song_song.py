@@ -125,6 +125,8 @@ own = {x["name"]: x for x in json.loads(o8)["own"]}
 check("AC-450", "list: AccessDenied của một secret ra keys=None cho đúng secret đó, secret khác vẫn có keys",
       own[NAMES[5]]["keys"] is None and own[NAMES[41]]["keys"] == [] and own[NAMES[6]]["keys"] == ["K6_A", "K6_B", "Z"]
       and sum(x["keys"] is None for x in own.values()) == 1, {k: own[k]["keys"] for k in (NAMES[5], NAMES[41], NAMES[6])})
+check("AC-383", "list: doc false cho secret AccessDenied, true cho secret đọc được (cả NotFound), không lời gọi thêm",
+      own[NAMES[5]]["doc"] is False and own[NAMES[41]]["doc"] is True and own[NAMES[6]]["doc"] is True and c8.goi == 60, {k: own[k]["doc"] for k in (NAMES[5], NAMES[41], NAMES[6])})
 check("AC-450", "list: thứ tự theo env (sit, uat, pt) rồi tên", [x["env"] for x in json.loads(o8)["own"]] == ["SIT"] * 20 + ["UAT"] * 20 + ["PT"] * 20)
 
 # ── get 40 secret ──
@@ -148,8 +150,9 @@ LOI = {G40[2]: SSOTokenLoadError, G40[30]: lambda: ClientError("AccessDeniedExce
 for luong in (8, 1):
     rc, o, _ = run("get", C(G40, LOI), luong, out=str(T / f"loi{luong}.json"), name=G40)
     check("AC-450", f"get LUONG={luong}: lỗi đầu theo thứ tự (SSO) → mã 3, không ghi tệp", rc == 3 and o == "" and not (T / f"loi{luong}.json").exists(), [rc, o])
-rc, _, _ = run("get", C(G40, {G40[30]: lambda: ClientError("AccessDeniedException")}), 8, out=str(T / "d.json"), name=G40)
-check("AC-450", "get: AccessDenied → mã 4 như cũ", rc == 4, rc)
+rc, o, _ = run("get", C(G40, {G40[30]: lambda: ClientError("AccessDeniedException")}), 8, out=str(T / "d.json"), name=G40)
+check("AC-383", "get: AccessDenied một tên → mã 5, stdout {tu_choi: [tên]}, không ghi tệp (thay mã 4 của AC-450)",
+      rc == 5 and json.loads(o or "{}") == {"tu_choi": [G40[30]]} and not (T / "d.json").exists(), [rc, o])
 
 for p in T.iterdir():
     p.unlink()

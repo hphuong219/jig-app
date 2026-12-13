@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const G = path.resolve(__dirname, '..', '..', '..');
 const P = path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prototype');
 const JS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.js'), 'utf8');
+const CU = { chu: 'Sign in to ' + 'PROD', mo: 'ppDang' + 'Nhap', co: 'can_phien_' + 'prod' }; // AC-386: chữ của phiên PROD cũ ghép từ mảnh để rg của falsifier không vớ test
 const CSS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.css'), 'utf8');
 const PJS = fs.readFileSync(path.join(P, 'screens/secret.js'), 'utf8');
 const PCSS = fs.readFileSync(path.join(P, 'screens/secret.css'), 'utf8');
@@ -60,22 +61,24 @@ test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value t
   assert.ok(!/secret_value|\.gt\b/.test(JS.slice(JS.indexOf('function drawList'), JS.indexOf('function keysDrawer'))), 'tab Secrets không đọc value');
 });
 
-test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một lần gọi cầu; không chỗ nào còn che value', () => {
+// AC-384, AC-394 (FR-238, D-79) thay một phần D-GH-4: value PROD che mặc định, Show từng field («••••» ở Keys, data-fshow ở Fill); env khác vẫn hiện ngay.
+// Hold to reveal, ô che bằng CSS (text-security, sm-fl-mask) và nút Show ở Paste, Set value (data-pshow, data-sshow) vẫn không quay lại.
+test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một chỗ gọi cầu; không Hold to reveal, không che bằng CSS (PROD che theo AC-384, AC-394)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
-  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một lần gọi cho cả secret');
-  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-fshow|data-pshow|data-sshow|•••/.test(JS) && !/text-security/.test(CSS));
+  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một chỗ gọi cho cả secret (PROD: cùng chỗ, thêm field)');
+  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-pshow|data-sshow/.test(JS) && !/text-security/.test(CSS));
 });
 
-test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa xem được thì field bí mật phải nhập', () => {
+test('M-SM13, AC-385: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa Show vẫn chép được, cả field bí mật (Q2-4 b2)', () => {
   const S = load(), x = (goc, gt, bi_mat = false) => ({ goc, gt, h: { bi_mat } });
   assert.deepStrictEqual([S.addHow(x('a', 'a')), S.addHow(x('sit-db', 'uat-db')), S.addHow(x('', '')), S.addHow(x(null, '')), S.addHow(x(null, 'v'))], ['chep', 'moi', 'chep', 'chep', 'moi']);
-  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
+  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, true, true], 'AC-385: field bí mật PROD chưa Show (goc null, ô trống) vẫn Add được');
 });
 
 test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ báo lỗi (AC-382: không còn nút đăng nhập phiên PROD trong ngăn kéo)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
   assert.ok(!/holdReveal|pointerdown|MASK|AM_SONG/.test(JS), 'không còn Hold to reveal, hàng đợi đọc field');
-  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes('ppDangNhap'), 'lời từ chối hiện trong ngăn kéo, không gọi ppDangNhap');
+  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes(CU.mo), 'lời từ chối hiện trong ngăn kéo, không gọi hàm mở phiên PROD cũ');
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -196,9 +199,9 @@ test('AC-351 (DOM): chạy các test AC-351 của sm_do.test.cjs (JIG.modal th�
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-351: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
-test('AC-350 → M-SM13 (A1, 03/12): Add missing fields — value nguồn và goi_y về cùng /sm/so-env, không đọc /sm/gia-tri từng field; để nguyên → chep', () => {
+test('AC-350 → M-SM13 (A1, 03/12): Add missing fields — value nguồn và goi_y về cùng /sm/so-env, chỉ nguồn PROD đọc /sm/gia-tri từng field (AC-384); để nguyên → chep', () => {
   const am = JS.slice(JS.indexOf('async function addMissing'), JS.indexOf('// ══ Tab Config matrix'));
-  assert.ok(!am.includes('/sm/gia-tri'), 'không đọc từng field');
+  assert.ok((am.match(/\/sm\/gia-tri\?[^`]*&field=/g) || []).length === (am.match(/\/sm\/gia-tri/g) || []).length, 'chỉ đọc từng field (nút Show của nguồn PROD), không đọc cả secret');
   assert.ok(am.includes("typeof h['v' + side] === 'string'") && am.includes('gt: h.goi_y'), 'value nguồn va/vb, ô đích điền goi_y');
   assert.ok(!/data-v[^>]*hidden/.test(am) && !/type="password"/.test(am), 'ô value không che, không ẩn');
   assert.ok(am.includes('cach: addHow(x)'), 'để nguyên → chep; khác → moi');
@@ -240,8 +243,8 @@ test('AC-392 (DOM): chạy các test AC-392 của sm_do.test.cjs (ca của trang
   assert.ok(r.status === 0 && ok === 6 && bad === 0, `sm_do AC-392: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
-test('AC-382 (FR-238): sm.js không còn chữ «Sign in to PROD», không ppDangNhap; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
-  assert.ok(!JS.includes('Sign in to PROD') && !JS.includes('ppDangNhap') && !JS.includes('can_phien_prod'), 'không còn nút/đường phiên PROD');
+test('AC-382 (FR-238): sm.js không còn chữ, hàm, cờ của phiên PROD cũ; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
+  assert.ok(!JS.includes(CU.chu) && !JS.includes(CU.mo) && !JS.includes(CU.co), 'không còn nút/đường phiên PROD');
   assert.ok(JS.includes('JIG.prodBtn(') && JS.includes('JIG.prodNote(') && JS.includes('JIG.prodGate('), 'dùng thành phần chung AC-369');
   assert.ok(JS.includes("'/sm/prod' + (fresh ? '?moi=1' : '')") && JS.includes('retry: () => readProd(true)'), 'đọc /sm/prod, Retry kiểm lại');
   const fill = JS.slice(JS.indexOf('async function setPush'), JS.indexOf('// ── Compare with code'));

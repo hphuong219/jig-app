@@ -1,4 +1,4 @@
-"""FR-233 (PRD bỏ phiên PROD, AC-364): sổ đăng ký trạng thái sẵn sàng PROD theo nguồn (C-PROD-1), thay chỗ phiên PROD của cau/prod_session.py.
+"""FR-233 (PRD bỏ phiên PROD, AC-364): sổ đăng ký trạng thái sẵn sàng PROD theo nguồn (C-PROD-1), thay chỗ phiên PROD cũ (module phiên đã gỡ ở AC-367).
 
 Chủ nguồn viết phép kiểm và đăng ký lúc nạp màn: register("<nguon>", fn) với fn(ws) -> C-PROD-1, tự dừng trong ≤ 8 s; ở đây cắt cứng sau TIMEOUT.
 Setup, Connections và màn của nguồn chỉ đọc qua view() / one() / peek(), không tự kiểm riêng (cau/ và nguon/ không nạp man/, nên dùng sổ đăng ký).

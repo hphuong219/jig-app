@@ -4,9 +4,12 @@ hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; valu
 - profiles(): profile AWS của workspace (Project đang dùng), env của từng profile theo một nguồn (M-SM5): Setup › Workspaces › `AWS environment per env`
   (nguon/aws/env_profile, khoá theo mã workspace đang mở, D-76 S6), chưa đặt thì profile mà `locate` đã chứng minh, rồi đoán theo tên profile.
 - secrets(): SM của Project trên account của profile (nguon/aws/sm_ds), đệm 60 giây; kèm trạng thái tệp đã fetch trên Mac (tên key, không value).
-- reveal(): mọi field của một secret từ tệp đã fetch mới nhất của env, không gọi AWS; PROD cần phiên PROD. Không ghi value vào nhật ký (ghi tên secret).
+- reveal(): mọi field của một secret từ tệp đã fetch mới nhất của env, không gọi AWS; PROD che, Show từng field (AC-384), không phiên (AC-386). Không ghi value vào nhật ký (ghi tên secret).
 - fetch(): Fetch một hay nhiều secret của một env, GỘP vào tệp hiện có (giữ .backup-), gõ tên env ở mọi env (FR-171, M-SM7 chữ hoa).
 - push_plan(): dry-run Push của env theo profile của Setup (M-SM5), dùng sm.sm_push_plan (hàng xoá field không tích sẵn, M-SM8).
+- AC-383 (FR-238, C-PROD-2 theo secret): hàng PROD của secrets() và mục của push_plan("PROD") có `quyen` {doc, ghi, ly_do_doc, ly_do_ghi}.
+  doc từ AccessDenied của list (sm_boto), ghi từ iam simulate-principal-policy (sm_ds.permissions, nhớ 10 phút; secrets() chạy nền, push_plan chờ);
+  AccessDenied thật (Fetch rc=5, Push) ghi đè qua sm_ds.learn. C-PROD-1 chưa san_sang thì ghi null, lý do từ C-PROD-1.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from pathlib import Path
 
 import du_an
 
-from cau import activity, config, confirm, export, owner, prod_access, prod_session, runner, workspaces
+from cau import activity, config, confirm, export, owner, prod_access, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
 from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
@@ -221,8 +224,38 @@ def file_path(env: str) -> str:
     return str(config.ROOT / "resources" / du_an.tag() / env.lower() / f"aws_secrets_{env.lower()}.json")
 
 
+CANNOT_READ = "Your role cannot read this secret (AccessDenied)."
+
+
+def _rights(pid: str, region: str, rows: list[dict], prod: dict | None, wait: bool) -> bool:
+    """AC-383: gắn `quyen` vào từng hàng PROD (tên, arn, doc của list). wait=False: chưa có bản nhớ quyền ghi thì kiểm ở nền, trả True (trang hỏi lại).
+    Không bao giờ thử ghi để biết quyền."""
+    ready = (prod or {}).get("trang_thai") == "san_sang"
+    role = (sso.sts_peek(pid) or {}).get("arn", "") if ready else ""
+    arns = sorted({x["arn"] for x in rows if x.get("arn")})
+    g = (sm_ds.permissions(pid, region, arns, role) if wait else sm_ds.peek(pid, role, arns)) if ready and arns else None
+    pending = ready and bool(arns) and g is None
+    if pending:
+        sm_ds.check_later(pid, region, arns, role)
+    hoc = sm_ds.learned(pid)
+    for x in rows:
+        h, w = hoc.get(x["name"], {}), (g or {}).get(x.get("arn"), {})
+        doc = h["doc"] if "doc" in h else x.get("doc")
+        ghi = (h["ghi"] if "ghi" in h else w.get("ghi")) if ready else None
+        if not ready:
+            why = (prod or {}).get("ly_do") or "AWS PROD is not ready."
+        elif ghi is None:
+            why = "Checking permission…" if pending else w.get("ly_do") or "Permission not checked."
+        else:
+            why = "" if ghi else (h.get("ly_do_ghi") if "ghi" in h else w.get("ly_do")) or "Your role cannot write this secret."
+        x["quyen"] = {"doc": doc, "ghi": ghi, "ly_do_doc": "" if doc is not False else h.get("ly_do_doc") or CANNOT_READ, "ly_do_ghi": why}
+    return pending
+
+
 def secrets(pid: str, new: bool = False) -> dict:
     """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
+    if new:
+        sm_ds.forget(pid)  # AC-383: Refresh hỏi lại quyền theo secret, bỏ điều đã học
     p = _profile(pid)
     if not p:
         return {"loi": f"Profile {pid} is not in ~/.aws/config."}
@@ -245,17 +278,18 @@ def secrets(pid: str, new: bool = False) -> dict:
     out = {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
     if "prod" in envs:
         out["prod"] = prod_row()  # AC-382: trang vẽ lý do tắt Fetch PROD mà không gọi riêng
+        if _rights(pid, p["region"], [x for x in own if x["env"] == "PROD"], out["prod"], wait=False):
+            out["dang_kiem_quyen"] = True  # AC-383: trang đọc lại /sm/ds tới khi có quyền ghi
     return out
 
 
-def reveal(env: str, secret: str) -> dict:
-    """FR-203, M-SM12: mọi value của MỘT secret từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên secret. PROD cần phiên PROD."""
+def reveal(env: str, secret: str, field: str = "", dich: str = "") -> dict:
+    """FR-203, M-SM12: mọi value của MỘT secret từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên secret. AC-386 (FR-238): không chốt phiên PROD.
+    AC-384 (D-79): PROD che mặc định — không có `field` thì chỉ trả tên field (`an`); có `field` thì đúng một value, nhật ký ghi `<secret>:<field>`,
+    `dich` là env đích của Add missing: kèm `goi_y` (tên env PROD đổi sang env đích)."""
     e = env.lower()
-    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret:
+    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret or len(field) > 300 or (dich and dich.lower() not in config.SM_ENV):
         return {"loi": "Invalid request."}
-    refuse = prod_session.gate(e)
-    if refuse:
-        return refuse
     p = sm.env_new_file(e)
     if not p:
         return {"loi": "Fetch first — values are read from the local file", "chua_fetch": True}
@@ -268,10 +302,31 @@ def reveal(env: str, secret: str) -> dict:
         same = [x for x in data if isinstance(x, dict) and isinstance(x.get("secret_key"), str) and sm.aws.key_of(x["secret_key"]) == secret]
         entry = same[0] if len(same) == 1 else None
     v = entry.get("secret_value") if entry else None
+    if goi_y.is_prod(e):
+        return _reveal_one(e, entry, v, field, dich)
     if not isinstance(v, dict):
         return {"loi": "Not in local file — fetch again", "khong_co": True}
     activity.log_action("reveal", "ok", env=e, doi_tuong=sm.aws.key_of(secret))
     return {"gt": {k: goi_y.text(x) for k, x in v.items()}}
+
+
+def _reveal_one(e: str, entry: dict | None, v, field: str, dich: str) -> dict:
+    """AC-384: PROD — một field mỗi lần. Secret dạng chuỗi tách field như Compare envs (sm.as_fields); không tách được thì field là «(value)»."""
+    if entry is None:
+        return {"loi": "Not in local file — fetch again", "khong_co": True}
+    fields, _ = sm.as_fields(v)
+    if fields is None:
+        fields = {"(value)": v}
+    if not field:
+        return {"an": True, "keys": sorted(fields)}
+    if field not in fields:
+        return {"loi": "Not in local file — fetch again", "khong_co": True}
+    shown = goi_y.text(fields[field])
+    activity.log_action("reveal", "ok", env=e, doi_tuong=f"{sm.aws.key_of(entry['secret_key'])}:{field}", nguon="aws")  # AC-389: danh tính AWS PROD
+    out = {"gt": {field: shown}}
+    if dich and dich.lower() != e:
+        out["goi_y"] = goi_y.swap_env(shown, e, dich.lower())
+    return out
 
 
 def fetch(d: dict) -> dict:
@@ -281,16 +336,17 @@ def fetch(d: dict) -> dict:
         return {"loi": "Invalid request."}
     typed = confirm.typed(env, d, always=True)  # FR-171: Fetch gõ tên env ở mọi env, chữ hoa (M-SM7)
     if typed:
-        return typed
-    refuse = prod_session.gate(env)
-    if refuse:
-        return refuse
+        return typed  # AC-386 (FR-238): gõ env là chốt của Fetch PROD; không còn phiên PROD, quyền do AWS (C-PROD-1) quyết
     listed = secrets(pid)
     if listed.get("loi"):
         return listed
     known = {x["name"] for x in listed["own"] if x["env"] == env}
     if not set(names) <= known:
         return {"loi": "Some secrets are not in the list of this workspace any more. Refresh and try again.", "giu": True}
+    if env == "PROD":  # AC-383: secret AWS đã từ chối đọc (list hay Fetch trước) thì từ chối ở đây, không gọi AWS
+        no = [x["name"] for x in listed["own"] if x["env"] == env and x["name"] in names and (x.get("quyen") or {}).get("doc", x.get("doc")) is False]
+        if no:
+            return {"loi": "Your role cannot read " + ", ".join(no) + ". The file is unchanged.", "tu_choi": no}
     p = _profile(pid)
     if not sm.sm_lock.acquire(blocking=False):
         return {"loi": sm.sm_lock.busy("A fetch or save is already running"), "giu": True}
@@ -302,9 +358,14 @@ def fetch(d: dict) -> dict:
         fd, name = tempfile.mkstemp(prefix=".jig-lay-", suffix=".json", dir=directory)
         os.close(fd)
         tmp = Path(name)
-        rc, why = sm_ds.get_values(pid, p["region"], names, tmp)
+        rc, why, denied = sm_ds.get_values(pid, p["region"], names, tmp)
+        if rc == 5:  # AC-383 (+AC-389): AWS từ chối đọc tên này — học doc=False, Activity tu_choi kèm tên
+            for n in denied:
+                sm_ds.learn(pid, n, "doc", False, CANNOT_READ)
+            activity.log_action("fetch", "tu_choi", env=e, doi_tuong=pid, ghi_chu="denied: " + ", ".join(denied), nguon=sm.aws_source(e))
+            return {"loi": why + " The file is unchanged.", "tu_choi": denied}
         if rc or not tmp.is_file():
-            activity.log_action("fetch", "loi", env=e, doi_tuong=pid, ghi_chu="%d secrets" % len(names))
+            activity.log_action("fetch", sm.aws_result(rc, why), env=e, doi_tuong=pid, ghi_chu="%d secrets" % len(names), nguon=sm.aws_source(e))
             return {"loi": (why or "Fetch failed.") + " The file is unchanged.", **({"dang_nhap": True} if rc == 3 else {})}
         new = {x["secret_key"]: x for x in json.loads(tmp.read_text(encoding="utf-8"))}
         root = directory / f"aws_secrets_{e}.json"
@@ -329,7 +390,7 @@ def fetch(d: dict) -> dict:
             t2.replace(root)
             kept = ""
         activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
-        activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name))
+        activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name), nguon=sm.aws_source(e))
         export.run_export()
     except (OSError, ValueError, KeyError, TypeError):
         return {"loi": "Fetch failed. The file is unchanged."}
@@ -349,13 +410,29 @@ def push_plan(env: str) -> dict:
     p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
     if not p or p["status"] != "ok":
         return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
-    refuse = prod_session.gate(E)  # như /sm/day-lap của 1.22 (PROD_WRITE): kế hoạch Push PROD đọc AWS PROD, cần phiên PROD
-    if refuse:
-        return {**refuse, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
     r = sm.sm_push_plan(E.lower(), p["id"], known=True)
+    if E == "PROD" and r.get("muc"):
+        _push_rights(p, r, pr["prod"])
     return {**r, "profile": p["id"], "env": E, **pr}
+
+
+def _push_rights(p: dict, r: dict, prod: dict) -> None:
+    """AC-383: quyen.ghi của từng mục Push PROD (tên → ARN từ danh sách secret đã đệm); mục ghi=false thì cầu từ chối ở sm_push (push_plans[ma]["chan"])."""
+    listed = secrets(p["id"])
+    rows = {x["name"]: dict(x) for x in listed.get("own") or [] if x.get("env") == "PROD"}
+    _rights(p["id"], p["region"], list(rows.values()), prod, wait=True)
+    chan = {}
+    for m in r["muc"]:
+        q = rows[m["key"]]["quyen"] if m["key"] in rows else {"ghi": None, "ly_do_ghi": "Permission not checked: not in the secret list."}
+        m["quyen"] = {"ghi": q["ghi"], "ly_do": q["ly_do_ghi"]}
+        if q["ghi"] is False:
+            m["chon"] = False
+            chan[m["key"]] = q["ly_do_ghi"]
+    job = sm.push_plans.get(r.get("ma"))
+    if job is not None:
+        job["chan"] = chan
 
 
 def files() -> dict:

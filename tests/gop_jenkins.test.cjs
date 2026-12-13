@@ -95,7 +95,7 @@ async function mo(cc, { tt = TT(), jig = 'cfm', jigWs, dap = {}, phien = {}, kho
     if (d === '/thay-doi') return { env: 'UAT', repo: 'order-svc', tu: 'v0', den: 'v1', so_commit: 1, commit: [{ sha: ma || 'khong', tieu_de: 't', tac_gia: 'An' }], link: '' };
     if (d === '/build') return { url: decodeURIComponent(u.split('url=')[1]), dang: false, kq: 'FAILURE', repo: 'order-svc', so: 1, env: 'UAT', ms: 1000, vi_sao: { stage: 'Test', dong: [{ chu: 'x' }] } };
     if (d.startsWith('/viec/')) return { trang_thai: 'xong', log: 'log của ' + ma, build: [] };
-    if (d === '/phien-prod') return { co: false, vai_ops: false }; if (d === '/sm/truong') return { service: [], tep: 'x.json' }; if (d === '/sm/tep') return { tep: [] }; if (d === '/sm/sso') return { profile: [], phien: [] };
+    if (d === '/sm/truong') return { service: [], tep: 'x.json' }; if (d === '/sm/tep') return { tep: [] }; if (d === '/sm/sso') return { profile: [], phien: [] };
     if (d === '/api/trang') return { goc: {}, bien: {}, kc: { realm: {} }, req: [], bo: {} }; if (d === '/du-an/doi') return { ok: true };
     return {};
   };

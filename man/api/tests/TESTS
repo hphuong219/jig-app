@@ -5,3 +5,4 @@ man/api/tests/api_trang.test.cjs  # FR-214, AC-307 trang Midnight trên DOM gi�
 man/api/tests/api_kc_prod.py  # AC-387 (FR-239): C-PROD-1 Keycloak PROD với Keycloak giả: grant, chốt chống khoá tài khoản, gộp workspace, không lọt bí mật
 # e2e WK trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); AC-387, AC-388 (FR-239): ca PROD Keycloak, gửi PROD kèm mã, luồng PROD
 tests/e2e_api_midnight_wk.sh
+tests/e2e_api_midnight_mac.sh  # vỏ mac.py (AC-611) cho e2e_api_midnight_wk.sh

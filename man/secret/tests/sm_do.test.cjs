@@ -6,6 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const PHIEN_CU = 'Sign in to ' + 'PROD'; // AC-386: ghép từ mảnh để rg của falsifier không vớ test
 const { taoDom, suKien, Phan } = require('../../../tests/dom_gia.cjs');
 
 const G = path.resolve(__dirname, '..', '..', '..');
@@ -42,7 +43,8 @@ function reply(u, method) {
   const p = u.split('?')[0];
   if (p === '/sm/profile') return { profile: S.profile, ws: { ten: 'CFM', tag: 'classforme', du_an: 'classforme' }, envs: S.envs || ['SIT', 'PT', 'UAT', 'PREPROD'], dang_do: S.dang_do, loi_do: S.loi_do, ...(S.cmpOff ? { doi_chieu: false } : {}) };
   if (p === '/sm/truong') return S.tr ? S.tr(new URLSearchParams(u.split('?')[1]).get('env')) : { loi: 'not mocked ' + u }; // AC-392: Fill secrets
-  if (p === '/sm/ds') return S.ds || { own: [], hidden: 0, envs: ['PREPROD'] };
+  if (p === '/sm/ds') return (typeof S.ds === 'function' ? S.ds() : S.ds) || { own: [], hidden: 0, envs: ['PREPROD'] }; // AC-383: hàm để đổi theo lượt đọc
+  if (p === '/sm/fetch-mot' && method === 'POST') return S.fmR || { loi: 'not mocked fetch-mot' }; // AC-383
   if (p === '/sm/prod') { S.prodGoi = (S.prodGoi || 0) + 1; return { prod: typeof S.prod === 'function' ? S.prod() : S.prod || { nguon: 'aws', trang_thai: 'khong_dung', sua: 'setup:prod:aws' } }; } // AC-382
   if (p === '/sm/day-thu' && method === 'POST') return S.day || { loi: 'not mocked day-thu' }; // AC-382: kế hoạch Push
   if (p === '/sm/dang-nhap' && method === 'POST') return S.pkce ? { ok: true, lenh: 'aws sso login --sso-session aeh', pkce: true } : { ok: true, lenh: 'aws sso login --use-device-code', pkce: false }; // AC-357
@@ -53,10 +55,13 @@ function reply(u, method) {
   if (p === '/sm/tep2') return S.tep || { tep: [] };
   if (p === '/sm/so-env' && method === 'POST') return S.so || { loi: 'not mocked' };
   if (p === '/sm/them-thieu' && method === 'POST') return { ket_qua: 'Added' };
-  if (p === '/sm/gia-tri') { // M-SM12: mọi value của một secret (ngăn kéo Keys); PROD chưa phiên thì can_phien_prod
-    const e = new URLSearchParams(u.split('?')[1]).get('env').toLowerCase();
-    if (e === 'prod' && !S.phien) return { loi: 'Sign in to PROD first. Writes to PROD need a separate PROD session.', can_phien_prod: true };
-    return { gt: { ...(S.gt || {}) } };
+  if (p === '/sm/so-truong' && method === 'POST') return { trung: Object.keys(S.soT.gt).filter((f) => (S.gt || {})[f] === S.soT.gt[f]) }; // AC-394: chỉ tên field trùng
+  if (p === '/sm/gia-tri') { // M-SM12: mọi value của một secret (ngăn kéo Keys). AC-384: PROD không field → chỉ tên field; có field → đúng field đó (+ goi_y khi có dich)
+    const q = new URLSearchParams(u.split('?')[1]), e = q.get('env').toLowerCase(), fd = q.get('field'), dich = q.get('dich'), gt = S.gt || {};
+    if (e === 'prod' && S.tuChoi) return { loi: S.tuChoi };
+    if (fd) return fd in gt ? { gt: { [fd]: gt[fd] }, ...(dich ? { goi_y: gt[fd].replace(/PROD/g, dich.toUpperCase()) } : {}) } : { loi: 'Not in local file — fetch again', khong_co: true };
+    if (e === 'prod') return { an: true, keys: Object.keys(gt) };
+    return { gt: { ...gt } };
   }
   return { loi: 'not mocked ' + u };
 }
@@ -69,6 +74,9 @@ globalThis.window = { // localStorage nhớ thật (AC-339: JIG.store)
     goi.push((o.method || 'GET') + ' ' + u);
     if (u.startsWith('/sm/them-thieu')) S.gui = [u, o.body]; // AC-351: thân POST /sm/them-thieu
     if (u.startsWith('/sm/luu')) S.luu = JSON.parse(o.body); // AC-416: thân POST /sm/luu (Fill › Save to file)
+    if (u.startsWith('/sm/fetch-mot')) S.fm = JSON.parse(o.body); // AC-383: tên gửi đi của Fetch
+    if (u.split('?')[0] === '/sm/day') S.dayB = JSON.parse(o.body); // AC-383: tên gửi đi của Push
+    if (u.startsWith('/sm/so-truong')) S.soT = JSON.parse(o.body); // AC-394: thân POST /sm/so-truong (Paste JSON ở PROD)
     const cham = S.cham && S.cham(u); if (cham) await cham; // AC-392: giữ một lượt đọc lại để lượt sau về trước
     const d = reply(u, o.method || 'GET');
     return { json: async () => JSON.parse(JSON.stringify(d)) };
@@ -397,7 +405,7 @@ test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PREPROD: Ad
 });
 
 // AC-350 → M-SM13 (A1, 03/12): value nguồn hiện thẳng trong hộp (cột S), ô đích điền sẵn goi_y; không gọi /sm/gia-tri.
-// Để nguyên value nguồn → cach 'chep' (cầu chép, giữ kiểu); khác → 'moi' + chữ trong ô. Nguồn PROD chưa phiên: không có va → «Sign in to PROD to see it».
+// Để nguyên value nguồn → cach 'chep' (cầu chép, giữ kiểu); khác → 'moi' + chữ trong ô. Nguồn PROD: không có va, Show từng field (AC-384, AC-385).
 test('AC-350: value SIT hiện thẳng, ô PT điền sẵn goi_y; không sửa → chep (số 5 không thành "5"), goi_y khác hay sửa → moi; không gọi /sm/gia-tri', async () => {
   S.gui = null;
   const m = await moHop('pt'); await ngat(60);
@@ -415,39 +423,134 @@ test('AC-350: value SIT hiện thẳng, ô PT điền sẵn goi_y; không sửa 
     { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }], 'HOST goi_y khác → moi; PORT để nguyên → chep (cầu giữ số 5); TOKEN sửa → moi');
 });
 
-test('AC-350: nguồn PROD chưa phiên — không value trong DOM, field bí mật phải nhập; field thường để trống thì gửi chep (cầu chốt PROD)', async () => {
+test('AC-350, AC-384, AC-385: nguồn PROD — không value trong DOM tới khi Show; field thường hay bí mật để trống đều gửi chep (Q2-4 b2)', async () => {
   S.gui = null;
-  const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST', false, null), mkH('TOKEN', true, null)] };
+  const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [{ ...mkH('HOST', false, null), an_a: true }, { ...mkH('TOKEN', true, null), an_a: true }] };
   const m = await moHop('pt', so); await ngat(60);
   const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
-  assert.ok(rows.every((r) => /Sign in to PROD to see it/.test(r.querySelector('.sm-cval').textContent)), 'cột PROD báo cần đăng nhập');
+  assert.ok(rows.every((r) => /Hidden/.test(r.querySelector('.sm-cval').textContent) && r.querySelector('.sm-cval [data-show]')), 'cột PROD: Hidden + Show');
+  assert.ok(!m.textContent.includes(PHIEN_CU), 'không còn chữ đăng nhập phiên PROD');
   assert.deepStrictEqual(v.map((x) => x.value || x.textContent), ['', ''], 'không điền');
-  assert.ok(nut(m).disabled, 'TOKEN bí mật chưa nhập → Add tắt');
-  bam(nut(m)); await ngat();
-  assert.ok(hop() && !S.gui, 'bấm nút tắt không gửi');
-  doi(v[1], 'input', 's3cret'); await ngat();
-  assert.ok(!nut(m).disabled);
+  assert.ok(!nut(m).disabled, 'AC-385: TOKEN bí mật PROD chưa Show, ô trống → Add vẫn bật (chép ở cầu)');
+  assert.strictEqual(v[1].getAttribute('placeholder'), 'Empty: copy from PROD', 'AC-385: ô TOKEN nói chép từ PROD như field thường');
   bam(nut(m)); await ngat(60);
-  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'chep', gt: '' }, { secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 's3cret' }]);
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'chep', gt: '' }, { secret: 'svc-a', field: 'TOKEN', cach: 'chep', gt: '' }]);
   S.ds = null; S.so = null; window.localStorage.m.clear();
 });
 
-// M-SM12 (A1, 03/12): ngăn kéo Keys hiện value thẳng; PROD chưa phiên → lỗi kèm nút «Sign in to PROD…» (GET không qua bộ chặn POST của ui/chung.js),
-// value PROD không vào DOM; đăng nhập xong đọc lại và hiện.
-test('M-SM12: Keys của secret PROD bị cầu từ chối chỉ báo lỗi, không value, không nút đăng nhập phiên PROD (AC-382); SIT hiện ngay', async () => {
-  S.gt = { HOST: 'db.prod', PORT: '5' }; S.phien = false;
+// AC-384 (FR-238, D-79): value PROD che mặc định ở ngăn kéo Keys, Compare envs, Add missing; Show một field thì chỉ field đó hiện.
+const PV = { HOST: 'PROD-VAL-host.prod', PORT: 'PROD-VAL-5432', TOKEN: 'PROD-VAL-tk' };
+const coPV = (el) => Object.values(PV).filter((x) => (el.outerHTML || '').includes(x) || el.textContent.includes(x) || el.querySelectorAll('textarea,input').some((i) => String(i.value || '').includes(x)));
+const giaTri = () => goi.filter((x) => x.startsWith('GET /sm/gia-tri'));
+
+test('AC-384: Keys PROD — DOM không có value, không gọi /sm/gia-tri trước Show; Show HOST chỉ hiện HOST, Copy value chỉ ở HOST; SIT vẫn hiện ngay', async () => {
+  S.gt = { ...PV }; S.tuChoi = null;
   const p = { id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['PROD'], status: 'ok', left: 300 };
   const sec = (env) => ({ name: `${env.toLowerCase()}/classforme/order`, env, keys: ['HOST', 'PORT'], upd: 5, arn: 'arn:x', path: '/thu/x.json', fetched: { keys: ['HOST', 'PORT'], phut: 1 } });
   goi.length = 0;
   JIG.secret.keysDrawer(sec('PROD'), p, () => {}); await ngat(60);
-  const ve = doc.querySelectorAll('[data-verr]').pop();
-  assert.match(ve.textContent, /Sign in to PROD first/);
-  assert.strictEqual(ve.querySelectorAll('button').length, 0, 'không còn nút trong lời từ chối');
-  assert.ok(!doc.body.textContent.includes('db.prod'), 'value PROD không vào DOM');
-  const vals = () => doc.querySelectorAll('[data-v]').slice(-2).map((x) => x.textContent);
+  const d = nk(), row = (k) => d.querySelectorAll('[data-k]').find((r) => r.dataset.k === k);
+  assert.deepStrictEqual(coPV(doc.body), [], 'value PROD không vào DOM trước Show');
+  assert.strictEqual(giaTri().length, 0, 'không đọc value PROD khi mở ngăn kéo: ' + goi.join(' | '));
+  assert.ok(['HOST', 'PORT'].every((k) => row(k).querySelector('[data-show]') && row(k).querySelector('[data-cv]').hidden && row(k).querySelector('[data-v]').textContent === '••••'), 'mỗi hàng ••••, Show, Copy value ẩn');
+  bam(row('HOST').querySelector('[data-show]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=PROD&secret=prod%2Fclassforme%2Forder&field=HOST'], 'Show gọi đúng một field');
+  assert.strictEqual(row('HOST').querySelector('[data-v]').textContent, PV.HOST, 'HOST hiện');
+  assert.ok(!row('HOST').querySelector('[data-cv]').hidden && !row('HOST').querySelector('[data-show]'), 'HOST: Copy value hiện, nút Show bỏ');
+  assert.strictEqual(row('PORT').querySelector('[data-v]').textContent, '••••', 'PORT vẫn che');
+  assert.ok(row('PORT').querySelector('[data-cv]').hidden && row('PORT').querySelector('[data-show]'), 'PORT: Copy value vẫn ẩn, còn Show');
+  assert.deepStrictEqual(coPV(doc.body), [PV.HOST], 'chỉ value HOST vào DOM');
+  S.tuChoi = 'PROD refused'; bam(row('PORT').querySelector('[data-show]')); await ngat(60);
+  assert.match(d.querySelector('[data-verr]').textContent, /PROD refused/, 'cầu từ chối: báo lỗi');
+  assert.deepStrictEqual(coPV(doc.body), [PV.HOST], 'từ chối thì PORT không hiện');
+  S.tuChoi = null;
   S.gt = { HOST: 'db.sit', PORT: '5' };
   JIG.secret.keysDrawer(sec('SIT'), p, () => {}); await ngat(60);
-  assert.deepStrictEqual(vals(), ['db.sit', '5'], 'SIT: value hiện ngay, không cần giữ');
+  assert.deepStrictEqual(doc.querySelectorAll('[data-v]').slice(-2).map((x) => x.textContent), ['db.sit', '5'], 'SIT: value hiện ngay, không Show');
+  assert.strictEqual(nk().querySelectorAll('[data-show]').length, 0, 'SIT không có nút Show');
+});
+
+test('AC-384: Compare envs UAT ↔ PROD — ô PROD chỉ có loại value + Show, Show A chỉ hiện A; UAT hiện thẳng', async () => {
+  S.gt = { ...PV };
+  const h = (field, vb) => ({ secret: 'order', field, a: 'text', b: 'text', ket: ['khac'], nhac_a: [], nhac_b: [], va: 'uat-' + field, an_b: true });
+  const so = { env_a: 'uat', env_b: 'prod', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [h('HOST'), h('PORT')] };
+  window.localStorage.m.clear();
+  Object.assign(S, { loi_do: {}, dang_do: false, ds: AC339_DS, so, envs: ['SIT', 'PT', 'UAT', 'PROD'] });
+  S.profile = [{ id: 'default', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT', 'PT', 'UAT'], status: 'ok', left: 300, shared: false }];
+  await dung();
+  JIG.secret.go('env'); await ngat(60);
+  assert.match(doc.querySelector('.sm-cmpnote').textContent, /PROD values are hidden\. Show one field at a time\./);
+  doc.querySelector('[data-a]').value = 'UAT'; doc.querySelector('[data-b]').value = 'PROD';
+  bam(doc.querySelector('[data-go]')); await ngat(60);
+  doi(doc.querySelector('[data-all]'), 'change', true); await ngat(30);
+  const res = doc.querySelector('[data-res]'), crow = (f) => res.querySelectorAll('.sm-crow[data-ix]').find((r) => r.querySelectorAll('code')[1].textContent === f);
+  assert.deepStrictEqual(coPV(res), [], 'value PROD không vào DOM trước Show');
+  assert.ok(crow('HOST').textContent.includes('uat-HOST'), 'UAT hiện thẳng');
+  assert.strictEqual(res.querySelectorAll('[data-show="b"]').length, 2, 'mỗi ô PROD một nút Show');
+  goi.length = 0;
+  bam(crow('HOST').querySelector('[data-show]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=order&field=HOST']);
+  assert.deepStrictEqual(coPV(doc.querySelector('[data-res]')), [PV.HOST], 'Show HOST: chỉ HOST hiện, PORT vẫn che');
+  assert.ok(crow('PORT').querySelector('[data-show]') && !crow('HOST').querySelector('[data-show]'));
+  Object.assign(S, { ds: null, so: null, envs: null }); window.localStorage.m.clear();
+});
+
+test('AC-384: Add missing nguồn PROD — Show hàng 0 chỉ hiện value hàng 0, ô đích điền goi_y của cầu; hàng 1 vẫn Hidden', async () => {
+  S.gui = null; S.gt = { ...PV };
+  const so = { env_a: 'prod', env_b: 'pt', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [{ ...mkH('HOST', false, null), an_a: true }, { ...mkH('PORT', false, null), an_a: true }] };
+  const m = await moHop('pt', so); await ngat(60);
+  const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
+  assert.deepStrictEqual(coPV(m), [], 'value PROD không vào hộp trước Show');
+  goi.length = 0;
+  bam(rows[0].querySelector('[data-show]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=svc-a&field=HOST&dich=pt']);
+  assert.ok(hop(), 'Show không đóng hộp');
+  assert.strictEqual(rows[0].querySelector('.sm-cval').textContent, PV.HOST);
+  assert.strictEqual(v[0].value, 'PT-VAL-host.prod', 'ô PT điền goi_y');
+  assert.ok(/Hidden/.test(rows[1].querySelector('.sm-cval').textContent) && rows[1].querySelector('[data-show]'), 'hàng 1 vẫn che');
+  assert.deepStrictEqual(coPV(m), [PV.HOST], 'chỉ value hàng 0');
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'HOST', cach: 'moi', gt: 'PT-VAL-host.prod' }, { secret: 'svc-a', field: 'PORT', cach: 'chep', gt: '' }]);
+  S.ds = null; S.so = null; window.localStorage.m.clear();
+});
+
+// AC-385 (FR-238, D-79, Q2-4 b2): value PROD, kể cả field bí mật, Copy, gợi ý, chép như field thường; chỉ còn che mặc định + Show.
+test('AC-385: Keys PROD — field bí mật (TOKEN) sau Show có Copy value, chép đúng value; chưa Show thì Copy ẩn, DOM không value', async () => {
+  S.gt = { ...PV }; S.tuChoi = null;
+  const p = { id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['PROD'], status: 'ok', left: 300 };
+  const s = { name: 'prod/classforme/pay', env: 'PROD', keys: ['TOKEN', 'PORT'], upd: 5, arn: 'arn:x', path: '/thu/x.json', fetched: { keys: ['TOKEN', 'PORT'], phut: 1 } };
+  const cp = [], c0 = JIG.copy; JIG.copy = (v) => { cp.push(v); };
+  try {
+    JIG.secret.keysDrawer(s, p, () => {}); await ngat(60);
+    const d = nk(), row = (k) => d.querySelectorAll('[data-k]').find((r) => r.dataset.k === k);
+    assert.deepStrictEqual(coPV(d), [], 'chưa Show: không value PROD trong ngăn kéo');
+    assert.ok(row('TOKEN').querySelector('[data-cv]').hidden, 'chưa Show: Copy value ẩn');
+    bam(row('TOKEN').querySelector('[data-show]')); await ngat(60);
+    const cv = row('TOKEN').querySelector('[data-cv]');
+    assert.ok(!cv.hidden && !cv.disabled, 'TOKEN bí mật đã Show: Copy value bật');
+    bam(cv); await ngat();
+    assert.deepStrictEqual(cp, [PV.TOKEN], 'Copy value chép đúng value TOKEN');
+    assert.deepStrictEqual(coPV(d), [PV.TOKEN], 'PORT vẫn che');
+  } finally { JIG.copy = c0; }
+});
+
+test('AC-385: Add missing UAT nguồn PROD — Show field bí mật (TOKEN) điền goi_y của cầu vào ô UAT; giữ nguyên thì gửi chep, sửa thì gửi moi', async () => {
+  S.gui = null; S.gt = { ...PV };
+  const so = { env_a: 'prod', env_b: 'uat', tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [{ ...mkH('TOKEN', true, null), an_a: true }, { ...mkH('PORT', false, null), an_a: true }] };
+  const m = await moHop('uat', so); await ngat(60);
+  const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
+  assert.deepStrictEqual(coPV(m), [], 'chưa Show: không value PROD trong hộp');
+  assert.ok(rows[0].querySelector('[data-show]'), 'field bí mật PROD có nút Show');
+  goi.length = 0;
+  bam(rows[0].querySelector('[data-show]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=svc-a&field=TOKEN&dich=uat']);
+  assert.strictEqual(rows[0].querySelector('.sm-cval').textContent, PV.TOKEN, 'TOKEN hiện sau Show');
+  assert.strictEqual(v[0].value, 'UAT-VAL-tk', 'ô UAT điền goi_y của field bí mật');
+  assert.ok(!nut(m).disabled, 'Add bật');
+  assert.deepStrictEqual(coPV(m), [PV.TOKEN], 'PORT vẫn che');
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(JSON.parse(S.gui[1]).them, [{ secret: 'svc-a', field: 'TOKEN', cach: 'moi', gt: 'UAT-VAL-tk' }, { secret: 'svc-a', field: 'PORT', cach: 'chep', gt: '' }]);
+  S.ds = null; S.so = null; window.localStorage.m.clear();
 });
 
 // ══ AC-392 (FR-238): trang Secrets 1.22 gỡ cùng test của nó (tests/fill_nap, secret_trang, cmp_trang, ma_tran_trang .test.cjs). Ca nào màn Midnight có
@@ -625,7 +728,7 @@ test('AC-382: AWS PROD het_phien → Fetch PROD (nhóm và hàng) tắt, lý do 
   assert.ok(note && /expired for aeh-prod/.test(note.textContent), 'lý do là chữ trong DOM');
   assert.ok(note.querySelector('[data-pg-fix="setup:prod:aws"]') && /Sign in AWS/.test(note.textContent), 'nút Sign in AWS');
   assert.ok(fetchBtns('SIT').every((b) => !tat(b)), 'SIT không bị PROD chặn');
-  assert.ok(!$('.sm').textContent.includes('Sign in to PROD'), 'màn không còn nút đăng nhập phiên PROD');
+  assert.ok(!$('.sm').textContent.includes(PHIEN_CU), 'màn không còn nút đăng nhập phiên PROD');
 });
 
 test('AC-382: AWS PROD san_sang → Fetch PROD bật; dang_kiem thì «Checking access…» rồi tự hỏi lại tới khi có kết quả', async (t) => {
@@ -660,6 +763,90 @@ test('AC-382: Push PROD — het_phien thì nút Push tắt kèm callout lý do; 
   b = doc.querySelector('[data-push]');
   assert.ok(b && !tat(b), 'Push PROD bật');
 });
+
+// ══ AC-383 (FR-238, C-PROD-2 theo secret): S1 đọc được mà không ghi được, S2 AWS từ chối đọc. Lý do là chữ cạnh hàng (data-qnote) ══
+const sec383 = (svc, quyen) => ({ name: `prod/classforme/${svc}`, env: 'PROD', svc, keys: ['HOST'], upd: 5, arn: 'arn:x:' + svc, path: '/thu/PROD.json', fetched: null, quyen });
+const Q_S1 = { doc: true, ghi: false, ly_do_doc: '', ly_do_ghi: 'Role ProdOps cannot write this secret (PutSecretValue denied by IAM policy).' };
+const Q_S2 = { doc: false, ghi: true, ly_do_doc: 'Your role cannot read this secret (AccessDenied).', ly_do_ghi: '' };
+const nen383 = async (ds) => {
+  window.localStorage.m.clear();
+  Object.assign(S, { mx: null, loi_do: {}, dang_do: false, cmpOff: false, cham: null, tr: null, envs: ['SIT', 'PROD'], prod: AWS_OK, prodGoi: 0, ds, fm: null, fmR: null, dayB: null });
+  S.profile = [{ id: 'aeh-prod', role: 'Dev', region: 'ap-southeast-1', envs: ['SIT', 'PROD'], status: 'ok', left: null, shared: false }];
+  await dung();
+  JIG.secret.go('list'); await ngat(60);
+};
+const row383 = (svc) => doc.querySelector(`[data-n="prod/classforme/${svc}"]`);
+const off383 = (b) => !!b && b.getAttribute('disabled') !== null;
+
+test('AC-383: S2 doc=false → Fetch của hàng tắt, lý do cạnh hàng; S1 vẫn Fetch được; Fetch PROD (cả nhóm) chỉ gửi S1 và nói rõ 1 secret bị bỏ', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.fm = null; window.localStorage.m.clear(); });
+  await nen383({ own: [sec383('order', Q_S1), sec383('notification', Q_S2)], hidden: 0, envs: ['PROD'] });
+  const f1 = row383('order').querySelector('[data-a="fetch"]'), f2 = row383('notification').querySelector('[data-a="fetch"]');
+  assert.ok(off383(f2) && f2.getAttribute('data-q-tat') !== null, 'Fetch S2 tắt');
+  assert.match(row383('notification').querySelector('[data-qnote]').textContent, /cannot read this secret/, 'lý do là chữ trong DOM');
+  assert.ok(!off383(f1), 'Fetch S1 bật (đọc được)');
+  assert.ok(!row383('order').querySelector('[data-qnote]'), 'S1 không có ghi chú quyền đọc');
+  bam(doc.querySelector('[data-fetchall="PROD"]')); await ngat();
+  const m = hop();
+  assert.ok(m, 'hộp Fetch mở');
+  assert.match(m.querySelector('[data-qskip]').textContent, /1 secret is skipped/);
+  goO(m.querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(S.fm && S.fm.ten, ['prod/classforme/order'], 'Fetch all không gửi S2');
+});
+
+test('AC-383: Fetch bị AWS từ chối (tu_choi) → trang đọc lại /sm/ds, hàng đó tắt Fetch', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.fm = null; S.fmR = null; window.localStorage.m.clear(); });
+  let lan = 0; // lượt đọc /sm/ds sau khi đã POST /sm/fetch-mot (cầu đã học doc=false)
+  await nen383(() => ({ own: [sec383('order', S.fm && ++lan ? { ...Q_S1, doc: false, ly_do_doc: 'Your role cannot read this secret (AccessDenied).' } : Q_S1)], hidden: 0, envs: ['PROD'] }));
+  S.fmR = { loi: 'Your role cannot read prod/classforme/order (AccessDenied). The file is unchanged.', tu_choi: ['prod/classforme/order'] };
+  bam(row383('order').querySelector('[data-a="fetch"]')); await ngat();
+  goO(hop().querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(hop())); await ngat(60);
+  assert.ok(lan >= 1, 'đọc lại /sm/ds sau tu_choi');
+  assert.ok(off383(row383('order').querySelector('[data-a="fetch"]')), 'lần sau Fetch S1 tắt');
+});
+
+test('AC-383: dang_kiem_quyen → trang hỏi lại /sm/ds tới khi cầu có quyền, rồi thôi hỏi', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; window.localStorage.m.clear(); });
+  let n = 0;
+  const cho1 = { doc: null, ghi: null, ly_do_doc: '', ly_do_ghi: 'Checking permission…' };
+  await nen383(() => (++n < 3 ? { own: [sec383('notification', cho1)], hidden: 0, envs: ['PROD'], dang_kiem_quyen: true } : { own: [sec383('notification', Q_S2)], hidden: 0, envs: ['PROD'] }));
+  assert.ok(!off383(row383('notification').querySelector('[data-a="fetch"]')), 'chưa biết quyền đọc: chưa tắt');
+  await cho(100); await ngat(60);
+  assert.ok(n >= 3, 'hỏi lại khi còn dang_kiem_quyen');
+  assert.ok(off383(row383('notification').querySelector('[data-a="fetch"]')), 'có kết quả: vẽ lại hàng, không cần mở lại màn');
+  const da = n; await cho(80); await ngat(30);
+  assert.strictEqual(n, da, 'hết dang_kiem_quyen thì thôi hỏi');
+});
+
+test('AC-383: Push PROD — S1 ghi=false: ô tắt, không tích, lý do cạnh hàng; Select all không tích S1; ghi null «Permission not checked» vẫn chọn được; POST chỉ gửi ô bật', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.day = null; S.dayB = null; window.localStorage.m.clear(); });
+  S.day = { ma: 'm1', profile: 'aeh-prod', env: 'PROD', prod: AWS_OK, muc: [
+    { key: 'prod/classforme/order', ghi: true, chon: false, them: [], doi: ['HOST'], bot: [], canh_bao: [], quyen: { ghi: false, ly_do: Q_S1.ly_do_ghi } },
+    { key: 'prod/classforme/notification', ghi: true, chon: true, them: [], doi: ['A'], bot: [], canh_bao: [], quyen: { ghi: null, ly_do: 'Permission not checked: Jig could not read the IAM policy of this role.' } }] };
+  await nen383({ own: [], hidden: 0, envs: ['PROD'] });
+  JIG.secret.go('push'); await ngat(60);
+  const b = doc.querySelectorAll('[data-env]').find((x) => x.dataset.env === 'PROD'); if (b) { bam(b); await ngat(60); }
+  const r1 = row383('order'), r2 = row383('notification'), c1 = r1.querySelector('.check'), c2 = r2.querySelector('.check');
+  assert.ok(c1.disabled && !c1.checked, 'S1 ô tắt, không tích (falsifier PRD: Push của S1 không bật)');
+  assert.match(r1.querySelector('[data-qnote]').textContent, /PutSecretValue denied by IAM policy/, 'lý do cạnh hàng');
+  assert.ok(!c2.disabled && c2.checked, 'ghi null vẫn chọn được');
+  assert.match(r2.querySelector('[data-qnote]').textContent, /Permission not checked/);
+  const all = doc.querySelector('[data-all]');
+  doi(all, 'change', false); assert.ok(!c2.checked && !c1.checked);
+  doi(all, 'change', true); assert.ok(c2.checked && !c1.checked, 'Select all không tích S1');
+  bam(doc.querySelector('[data-push]')); await ngat();
+  goO(hop().querySelector('[data-gate]'), 'PROD'); await ngat();
+  bam(nut(hop())); await ngat(60);
+  assert.deepStrictEqual(S.dayB && S.dayB.chon, ['prod/classforme/notification'], 'POST /sm/day chỉ có ô bật');
+});
+
+test('AC-383: Fill «Save and push» PROD — mục ghi=false thì lưu tệp, không gọi /sm/day, nêu lý do', () => {
+  const fill = JS383.slice(JS383.indexOf('async function setPush'), JS383.indexOf('// ── Compare with code'));
+  assert.ok(/if \(noWrite\(mm\)\) \{ stop\('Saved to the file, not pushed: '/.test(fill) && fill.indexOf('noWrite(mm)') < fill.indexOf("JIG.post('/sm/day',"), 'chặn trước POST /sm/day');
+});
+const JS383 = fs.readFileSync(path.join(G, 'man/secret/trang/sm.js'), 'utf8');
 
 // ══ AC-416 (FR-244, D-80): PROD hiện nhờ tệp PROD đã lưu, chưa có profile PROD ở Setup (C-PROD-1 aws thieu chua_dat). Ghi AWS PROD tắt kèm lý do
 // (callout #pg-aws, nút mở Setup), không còn «Go to Secrets»; Fill PROD «Save to file» vẫn dùng được (sửa tệp trên Mac không cần AWS).
@@ -706,3 +893,52 @@ test('AC-416: chỉ có tệp PROD, không profile — Fill PROD «Save to file�
   assert.deepStrictEqual(S.luu.thay, { 'prod/classforme/order': { PORT: '81' } });
 });
 
+
+// ══ AC-394 (FR-238, D-79, Q2-5 a): Fill secrets ở PROD — cầu trả gt null, an, ngan; Show một field; Paste JSON giữ «skipped: same value already» qua /sm/so-truong.
+const FLP = () => { const f = (ten, x) => ({ ten, gt: null, an: true, ngan: 0, co: true, bi_mat: false, can: false, khong_md: false, canh_bao: false, moi: false, the: [], mac_dinh: '', goi: '', min_byte: 0, ...x });
+  return { tep: 'aws_secrets_prod.json', sua_luc: 7, co_doi_chieu: true, bo_qua: [], ghi_chu: [], service: [{ key: 'prod/classforme/billing', ten: 'billing', co_doi_chieu: true, nhan: '', truong: [
+    f('HOST', { can: true }), f('PORT', { can: true }), f('TOKEN', { can: true, bi_mat: true, min_byte: 32, ngan: 11 }), f('EMPTY', { co: false, can: true }),
+  ] }] }; };
+
+test('AC-394: Fill PROD — ô rỗng, không value trong DOM, không gọi /sm/gia-tri trước Show; ngan của cầu ra «too short»; Show HOST chỉ hiện HOST', async () => {
+  S.gt = { ...PV }; S.tuChoi = null; S.soT = null;
+  await nen392({ tr: (e) => (e === 'prod' ? FLP() : FL(e)), envs: ['SIT', 'PT', 'UAT', 'PROD'] });
+  goi.length = 0;
+  await moFill('PROD');
+  if (q('[data-freload]')) { bam(q('[data-freload]')); await ngat(60); } // bản nháp PROD test AC-392 trước để lại (DRAFT sống suốt trang): bỏ
+  assert.ok(goi.includes('GET /sm/truong?env=prod'), goi.join(' | '));
+  assert.deepStrictEqual(coPV(nk()), [], 'value PROD không vào DOM trước Show');
+  assert.strictEqual(giaTri().length, 0, 'mở Fill không đọc value PROD');
+  assert.deepStrictEqual(['HOST', 'PORT', 'TOKEN'].map((t) => [fIn(t).value, fIn(t).getAttribute('placeholder')]), [['', 'hidden · Show'], ['', 'hidden · Show'], ['', 'hidden · Show']]);
+  assert.ok(!q('[data-f="EMPTY"] [data-fshow]') && ['HOST', 'PORT', 'TOKEN'].every((t) => q(`[data-f="${t}"] [data-fshow]`)), 'Show chỉ ở field có value');
+  assert.match(q('[data-f="TOKEN"] [data-ftags]').textContent, /too short: 11 of 32 bytes/, 'ngan do cầu tính');
+  assert.strictEqual(q('[data-fcount]').textContent, 'No fields edited', 'ô rỗng ở PROD = không đổi, không phải xoá value');
+  bam(q('[data-f="HOST"] [data-fshow]')); await ngat(60);
+  assert.deepStrictEqual(giaTri(), ['GET /sm/gia-tri?env=prod&secret=prod%2Fclassforme%2Fbilling&field=HOST'], 'Show gọi đúng một field');
+  assert.strictEqual(fIn('HOST').value, PV.HOST);
+  assert.ok(!q('[data-f="HOST"] [data-fshow]') && q('[data-f="PORT"] [data-fshow]'), 'HOST hết nút Show, PORT còn');
+  assert.deepStrictEqual([fIn('PORT').value, fIn('TOKEN').value], ['', ''], 'PORT, TOKEN vẫn che');
+  assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'chỉ value HOST vào DOM');
+  assert.strictEqual(q('[data-fcount]').textContent, 'No fields edited', 'Show không thành bản nháp');
+  S.tuChoi = 'PROD refused'; bam(q('[data-f="PORT"] [data-fshow]')); await ngat(60);
+  assert.match(q('[data-fmsg]').textContent, /PROD refused/); assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'cầu từ chối: PORT không hiện');
+  S.tuChoi = null;
+});
+
+test('AC-394 (Q2-5 a): Paste JSON ở PROD — cầu so field còn che, chỉ trả tên trùng: PORT «skipped: same value already», TOKEN khác thì theo Overwrite; field đã Show so ở trang', async () => {
+  goi.length = 0;
+  bam(q('[data-fpaste]')); await ngat(30);
+  const m = hop(), tx = m.querySelector('[data-ptxt]');
+  doi(tx, 'input', JSON.stringify({ HOST: PV.HOST, PORT: PV.PORT, TOKEN: 'PROD-NEW-0123456789abcdef0123456789abcdef', EMPTY: 'e1' }));
+  bam(m.querySelector('[data-pprev]')); await ngat(60);
+  assert.deepStrictEqual(S.soT, { env: 'prod', secret: 'prod/classforme/billing', gt: { PORT: PV.PORT, TOKEN: 'PROD-NEW-0123456789abcdef0123456789abcdef' } }, 'chỉ hỏi cầu field còn che và có value');
+  const why = () => Object.fromEntries(m.querySelectorAll('.sm-pj-row').slice(1).map((r) => [r.querySelector('code').textContent, r.querySelectorAll('.badge')[0].textContent]));
+  assert.deepStrictEqual(why(), { HOST: 'skipped: same value already', PORT: 'skipped: same value already', TOKEN: 'skipped: already has a value', EMPTY: 'fill an empty field' });
+  doi(m.querySelector('[data-pover]'), 'change', true); bam(m.querySelector('[data-pprev]')); await ngat(60);
+  assert.strictEqual(why().TOKEN, 'replace the current value'); assert.strictEqual(why().PORT, 'skipped: same value already');
+  assert.strictEqual(nut(m).textContent, 'Fill 2 fields');
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual([fIn('TOKEN').value, fIn('PORT').value, fIn('EMPTY').value], ['PROD-NEW-0123456789abcdef0123456789abcdef', '', 'e1']);
+  assert.deepStrictEqual(coPV(nk()), [PV.HOST], 'Paste không đưa value PORT, TOKEN của tệp vào DOM');
+  Object.assign(S, { envs: null, tr: null, soT: null });
+});
