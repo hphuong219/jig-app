@@ -972,35 +972,32 @@ try:
     r = midnight.reveal("SIT", "sit/classforme/not-there")
     check("AC-296", "ca biên secret không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
     r = midnight.reveal("PROD", "prod/x")
-    check("AC-296", "PROD: cần phiên PROD như mọi việc chạm PROD", bool(r.get("loi")) and "gt" not in r, r)
+    check("AC-296", "PROD chưa fetch: từ chối «Fetch first», không value (AC-386: không còn chốt phiên)", r.get("chua_fetch") and "gt" not in r, r)
     # ── AC-384 (FR-238, D-79): value PROD che mặc định; ?field= trả đúng một field, nhật ký ghi <secret>:<field> ──
     dp = config.ROOT / "resources" / TAG / "prod"
     dp.mkdir(parents=True, exist_ok=True)
     pv = {"HOST": "PROD-VAL-host.prod.x", "PORT": 5432, "TOKEN": "PROD-VAL-tk"}
     (dp / "aws_secrets_prod.json").write_text(json.dumps([{"secret_key": "prod/classforme/order", "secret_value": pv},
                                                          {"secret_key": "prod/classforme/chuoi", "secret_value": "A=PROD-VAL-a\nB=PROD-VAL-b"}]), encoding="utf-8")
-    gate_cu, midnight.prod_session.gate = midnight.prod_session.gate, lambda e: None  # chốt phiên cũ gỡ ở AC-386; ở đây thử luật che
-    try:
-        r = midnight.reveal("PROD", "prod/classforme/order")
-        check("AC-384", "PROD không field: chỉ tên field, không value", r == {"an": True, "keys": ["HOST", "PORT", "TOKEN"]} and "PROD-VAL" not in json.dumps(r), r)
-        r = midnight.reveal("PROD", "order", "HOST")
-        check("AC-384", "PROD field=HOST (tên ngắn): đúng một field", r == {"gt": {"HOST": pv["HOST"]}}, r)
-        r = midnight.reveal("prod", "prod/classforme/order", "PORT", "uat")
-        check("AC-384", "PROD field số + dich: value dạng chuỗi, goi_y đổi env", r == {"gt": {"PORT": "5432"}, "goi_y": "5432"}, r)
-        r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "uat")
-        check("AC-384", "goi_y đổi tên env PROD sang env đích", r.get("goi_y") == "UAT-VAL-host.uat.x", r)
-        r = midnight.reveal("PROD", "prod/classforme/chuoi", "B")
-        check("AC-384", "secret dạng chuỗi KEY=VALUE: Show từng field như Compare envs", r == {"gt": {"B": "PROD-VAL-b"}}, r)
-        r = midnight.reveal("PROD", "prod/classforme/order", "NOPE")
-        check("AC-384", "field không có: Not in local file, không value", r.get("khong_co") and "PROD-VAL" not in json.dumps(r), r)
-        r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "xyz")
-        check("AC-384", "dich lạ bị từ chối", r.get("loi") == "Invalid request.", r)
-        logs = (T / "tt.jsonl").read_text(encoding="utf-8", errors="ignore") if (T / "tt.jsonl").exists() else ""
-        check("AC-384", "Activity reveal ghi <secret>:<field>, không value", "order:HOST" in logs and "order:PORT" in logs and "PROD-VAL" not in logs, logs[-400:])
-        r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
-        check("AC-384", "env khác PROD: vẫn mọi field (field bị bỏ qua)", len(r.get("gt") or {}) > 1, r)
-    finally:
-        midnight.prod_session.gate = gate_cu
+    # AC-386: không còn chốt phiên PROD trước reveal; Show PROD chạy thật theo luật che
+    r = midnight.reveal("PROD", "prod/classforme/order")
+    check("AC-384", "PROD không field: chỉ tên field, không value", r == {"an": True, "keys": ["HOST", "PORT", "TOKEN"]} and "PROD-VAL" not in json.dumps(r), r)
+    r = midnight.reveal("PROD", "order", "HOST")
+    check("AC-384", "PROD field=HOST (tên ngắn): đúng một field", r == {"gt": {"HOST": pv["HOST"]}}, r)
+    r = midnight.reveal("prod", "prod/classforme/order", "PORT", "uat")
+    check("AC-384", "PROD field số + dich: value dạng chuỗi, goi_y đổi env", r == {"gt": {"PORT": "5432"}, "goi_y": "5432"}, r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "uat")
+    check("AC-384", "goi_y đổi tên env PROD sang env đích", r.get("goi_y") == "UAT-VAL-host.uat.x", r)
+    r = midnight.reveal("PROD", "prod/classforme/chuoi", "B")
+    check("AC-384", "secret dạng chuỗi KEY=VALUE: Show từng field như Compare envs", r == {"gt": {"B": "PROD-VAL-b"}}, r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "NOPE")
+    check("AC-384", "field không có: Not in local file, không value", r.get("khong_co") and "PROD-VAL" not in json.dumps(r), r)
+    r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "xyz")
+    check("AC-384", "dich lạ bị từ chối", r.get("loi") == "Invalid request.", r)
+    logs = (T / "tt.jsonl").read_text(encoding="utf-8", errors="ignore") if (T / "tt.jsonl").exists() else ""
+    check("AC-384", "Activity reveal ghi <secret>:<field>, không value", "order:HOST" in logs and "order:PORT" in logs and "PROD-VAL" not in logs, logs[-400:])
+    r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
+    check("AC-384", "env khác PROD: vẫn mọi field (field bị bỏ qua)", len(r.get("gt") or {}) > 1, r)
     r = midnight.reveal("SIT", "../../etc/passwd")
     check("AC-296", "tên secret lạ bị từ chối", r.get("loi") == "Invalid request.", r)
 
@@ -1068,11 +1065,16 @@ try:
           r.get("ok") and data.get("uat/classforme/khac") == {"A": "giu"} and data.get("uat/classforme/order") == {"DB_URL": DAU + "-uat"}, [r, list(data)])
     gan_them("PROD", "cfm-nonprod")
     plan.unlink(missing_ok=True)
-    k = midnight.push_plan("PROD")
-    check("AC-297", "ca biên Push PROD: chưa có phiên PROD thì từ chối trước khi lập kế hoạch (như /sm/day-lap của 1.22)", bool(k.get("loi")) and "muc" not in k and not plan.exists(), k)
+    goi_lap, lap_cu = [], midnight.sm.sm_push_plan
+    midnight.sm.sm_push_plan = lambda *a, **kw: goi_lap.append(a) or {"loi": "gia"}
+    try:
+        k = midnight.push_plan("PROD")
+    finally:
+        midnight.sm.sm_push_plan = lap_cu
+    check("AC-386", "Push PROD có profile đã đăng nhập: lập kế hoạch thật, không chốt phiên PROD (FR-238)", goi_lap == [("prod", "cfm-nonprod")] and not k.get("can_phien_" + "prod"), [goi_lap, k])
     gan_them("PROD", None)
 
-    # ── D-22: Delete backup ở PROD cần phiên PROD; env khác xoá được (gõ env ở PREPROD, PROD do cau/confirm.py chặn ở server) ──
+    # ── D-22, AC-386: Delete backup không chốt phiên PROD; gõ env ở PREPROD, PROD do cau/confirm.py chặn ở server ──
     for e in ("prod", "sit"):
         d0 = config.ROOT / "resources" / TAG / e
         d0.mkdir(parents=True, exist_ok=True)
@@ -1080,10 +1082,14 @@ try:
     from cau import codes as _codes  # noqa: E402 — server đặt request.needed = False cho đường Secrets (FR-171), ở đây đặt như server
     _codes.request.needed = False
     r = sm.sm_delete("prod", "aws_secrets_prod.backup-2026-11-20-0900.json", "")
-    check("D-22", "Delete backup PROD: chưa có phiên PROD thì từ chối (câu của phiên PROD, không phải mã), tệp còn", bool(r.get("loi")) and "confirmation code" not in r["loi"].lower() and (config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.backup-2026-11-20-0900.json").exists(), r)
+    from cau import confirm as _confirm  # noqa: E402
+    go = _confirm.refusal("/sm/xoa", {"env": "prod", "ten": "x"})
+    check("AC-386", "Delete backup PROD: không chốt phiên (FR-238), xoá được; thiếu gõ «PROD» thì server (confirm.refusal) từ chối",
+          r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "prod" / "aws_secrets_prod.backup-2026-11-20-0900.json").exists()
+          and (go or {}).get("can_go_env") == "PROD", [r, go])
     r = sm.sm_delete("sit", "aws_secrets_sit.backup-2026-11-20-0900.json", "")
     _codes.request.needed = None
-    check("D-22", "Delete backup SIT: không cần phiên PROD, không hỏi mã (Q-M2)", r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.backup-2026-11-20-0900.json").exists(), r)
+    check("D-22", "Delete backup SIT: không hỏi mã (Q-M2)", r.get("ket_qua", "").startswith("Deleted ") and not (config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.backup-2026-11-20-0900.json").exists(), r)
 
     # ── D-23: /sm/profile báo Compare with code của Project để Fill secrets nói đúng lý do khi chưa so ──
     cur["doi_chieu"] = False

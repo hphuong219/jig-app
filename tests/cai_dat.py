@@ -1301,10 +1301,12 @@ def ac111():
         r2 = D.sm_add_missing({"env_a": "sit", "env_b": "uat", "dich": "sit", "dau": {"sit": k2["tep_a"]["dau"], "uat": k2["tep_b"]["dau"]}, "them": [{"secret": "api", "field": "CHI_UAT", "cach": "chep"}]}, "dung")
         assert "loi" not in r2 and json.loads((g / "sit" / "aws_secrets_sit.json").read_text())[0]["secret_value"]["CHI_UAT"] == "u", "thêm theo chiều ngược lại"
         written.extend((g / "sit").glob("aws_secrets_sit.backup-*.json"))
-        write("prod", "aws_secrets_prod.fetch-2026-01-01-0000.json", [{"secret_key": "aeh-prod-api", "secret_value": {"CHUNG": "p", "PROD_TOKEN": "t"}}])
+        write("prod", "aws_secrets_prod.fetch-2026-01-01-0000.json", [{"secret_key": "aeh-prod-api", "secret_value": {"CHUNG": "p", "PROD_TOKEN": "PROD-VAL-t"}}])
         kp = D.sm_compare_env("uat", "prod")
         rp = D.sm_add_missing({"env_a": "uat", "env_b": "prod", "dich": "uat", "dau": {"uat": kp["tep_a"]["dau"], "prod": kp["tep_b"]["dau"]}, "them": [{"secret": "api", "field": "PROD_TOKEN", "cach": "chep"}]}, "dung")
-        assert rp.get("can_phien_prod") and "PROD_TOKEN" not in uat_file.read_text(), "chép field bí mật từ PROD cần phiên PROD (M-SM13)"
+        assert "loi" not in rp and "PROD-VAL" not in json.dumps(rp) and json.loads(uat_file.read_text())[0]["secret_value"].get("PROD_TOKEN") == "PROD-VAL-t", \
+            "AC-385, AC-386 (Q2-4 b2, D-78): chép field bí mật từ PROD như field thường, không phiên PROD; value đi tệp sang tệp, không ra trả lời"
+        written.extend((g / "uat").glob("aws_secrets_uat.backup-*.json"))
         assert not kp["tep_b"]["lam_viec"] and "no working file" in D.sm_add_missing({"env_a": "uat", "env_b": "prod", "dich": "prod", "dau": {"uat": kp["tep_a"]["dau"], "prod": kp["tep_b"]["dau"]},
                                                                                       "them": [{"secret": "api", "field": "LOG_LEVEL", "cach": "chep"}]}, "dung")["loi"], "PROD chỉ có bản fetch thì không thêm"
         assert "loi" in D.sm_add_missing({"env_a": "sit", "env_b": "../x", "dich": "sit", "dau": {}, "them": []}, "dung")

@@ -17,7 +17,7 @@ import du_an
 from devops_xuat import is_secret
 from du_an import ENV_JENKINS
 
-from cau import activity, codes, config, export, owner, prod_session, project, runner
+from cau import activity, codes, config, export, owner, project, runner
 
 
 from nguon.aws import client as aws
@@ -236,7 +236,7 @@ def env_new_file(env: str) -> Path | None:
 
 
 def env_count(a: Path, b: Path, env_a: str, env_b: str) -> dict:
-    """So hai env theo từng field: tên, loại giá trị, nhận xét và value hai bên (M-SM12; PROD cần phiên PROD, goi_y.show). Không băm."""
+    """So hai env theo từng field: tên, loại giá trị, nhận xét và value hai bên (M-SM12; PROD che, goi_y.show, AC-384). Không băm."""
     shape = {}  # (secret, "a"|"b") -> dạng chuỗi đã tách
     def read(p, side):
         found = {}
@@ -310,16 +310,29 @@ def sm_compare_env(env_a: str, env_b: str) -> dict:
     return res
 
 
+AWS_DENIED = re.compile(r"AccessDenied|not authorized to perform")
+
+
+def aws_source(env: str) -> str | None:
+    """AC-389 (FR-238): việc chạm PROD ghi Activity kèm nguồn «aws»; cau/activity điền danh tính AWS PROD từ C-PROD-1. Env khác không mang danh tính PROD."""
+    return "aws" if goi_y.is_prod(env) else None
+
+
+def aws_result(rc: int, text: str) -> str:
+    """AC-389: kết quả cho Activity của lệnh AWS. AWS từ chối danh tính (AccessDenied) là «tu_choi», lỗi khác «loi»; chỉ đọc chữ, không ghi chữ đó."""
+    return "ok" if rc == 0 else "tu_choi" if AWS_DENIED.search(text or "") else "loi"
+
+
 def sm_delete(env: str, name: str, confirm_code: str) -> dict:
     p = file_path(env, name)
     if not p or not (DELETABLE_FILE.match(name) or name in extra_version(env)):
         return {"loi": "Only .backup- and .fetch- files made by this page, or extra back-ups, can be deleted."}
-    refuse = codes.check_code(confirm_code) or (prod_session.gate(env) or {}).get("loi")  # D-22: xoá tệp PROD cần phiên PROD như mọi việc chạm PROD
+    refuse = codes.check_code(confirm_code)  # AC-386 (FR-238): xoá tệp PROD chỉ còn gõ «PROD» (cau/server confirm.refusal) và mã; không phiên PROD
     if refuse:
         return {"loi": refuse}
     p.unlink()
     activity.log_event("XOA", env, name)
-    activity.log_action("delete-file", "ok", env=env, doi_tuong=name)
+    activity.log_action("delete-file", "ok", env=env, doi_tuong=name, nguon=aws_source(env))
     return {"ket_qua": f"Deleted {name}."}
 
 
@@ -500,7 +513,8 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
         ok = re.findall(r"\[OK\] (\S+)", log)
         matrix.note_pushed(job_plan["env"], [aws.key_of(k) for k in ok if k in selected])
         activity.log_event("UPLOAD", job_plan["env"], "account=%s" % job_plan["account"], "ok=%d/%d" % (len(ok), len(selected)), "rc=%s" % rc, ",".join(ok)[:1200])
-        activity.log_action("push", "ok" if rc == 0 and len(ok) == len(selected) else "loi", env=job_plan["env"], doi_tuong=job_plan["account"], ghi_chu="%d/%d pushed" % (len(ok), len(selected)))
+        activity.log_action("push", "ok" if rc == 0 and len(ok) == len(selected) else aws_result(rc or 1, log), env=job_plan["env"], doi_tuong=job_plan["account"],
+                            ghi_chu="%d/%d pushed" % (len(ok), len(selected)), nguon=aws_source(job_plan["env"]))
         return {"ok": ok, "hong": [k for k in selected if k not in ok], "log": log, "rc": rc}
     finally:
         sm_lock.release()
@@ -630,7 +644,8 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
         matrix.note_saved(target, {s: [f for s2, f, _, _ in item if s2 == s] for s, _, _, _ in item})
         copy = sum(c == "chep" for _, _, c, _ in item)
         activity.log_event("THEM-THIEU", target, "tu=" + source, "field=%d" % len(item), "chep=%d" % copy, ",".join(sorted(f"{s}:{f}" for s, f, _, _ in item))[:1500])
-        activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy))
+        activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy),
+                            nguon=aws_source(target))
         export.run_export()
         return {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
                 "doi_chieu": start_compare(target, "build")}
@@ -691,7 +706,7 @@ def sm_save(env: str, replace: dict, confirm_code: str) -> dict:
         old = write_current_file(env, items)
         matrix.note_saved(env, {aws.key_of(k): [f for k2, f in new if k2 == k] for k, _ in new})
         activity.log_event("LUU", env, "field=%d" % len(new), ",".join(sorted(f"{aws.key_of(k)}:{f}" for k, f in new))[:1500])
-        activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new))
+        activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new), nguon=aws_source(env))
         export.run_export()
         return {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
     finally:

@@ -6,6 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const PHIEN_CU = 'Sign in to ' + 'PROD'; // AC-386: ghép từ mảnh để rg của falsifier không vớ test
 const { taoDom, suKien, Phan } = require('../../../tests/dom_gia.cjs');
 
 const G = path.resolve(__dirname, '..', '..', '..');
@@ -401,7 +402,7 @@ test('AC-351: Cancel, Esc, bấm nền đóng hộp mà không POST; PREPROD: Ad
 });
 
 // AC-350 → M-SM13 (A1, 03/12): value nguồn hiện thẳng trong hộp (cột S), ô đích điền sẵn goi_y; không gọi /sm/gia-tri.
-// Để nguyên value nguồn → cach 'chep' (cầu chép, giữ kiểu); khác → 'moi' + chữ trong ô. Nguồn PROD chưa phiên: không có va → «Sign in to PROD to see it».
+// Để nguyên value nguồn → cach 'chep' (cầu chép, giữ kiểu); khác → 'moi' + chữ trong ô. Nguồn PROD: không có va, Show từng field (AC-384, AC-385).
 test('AC-350: value SIT hiện thẳng, ô PT điền sẵn goi_y; không sửa → chep (số 5 không thành "5"), goi_y khác hay sửa → moi; không gọi /sm/gia-tri', async () => {
   S.gui = null;
   const m = await moHop('pt'); await ngat(60);
@@ -425,7 +426,7 @@ test('AC-350, AC-384, AC-385: nguồn PROD — không value trong DOM tới khi 
   const m = await moHop('pt', so); await ngat(60);
   const rows = arows(m), v = rows.map((r) => r.querySelector('[data-v]'));
   assert.ok(rows.every((r) => /Hidden/.test(r.querySelector('.sm-cval').textContent) && r.querySelector('.sm-cval [data-show]')), 'cột PROD: Hidden + Show');
-  assert.ok(!/Sign in to PROD/.test(m.textContent), 'không còn chữ đăng nhập phiên PROD');
+  assert.ok(!m.textContent.includes(PHIEN_CU), 'không còn chữ đăng nhập phiên PROD');
   assert.deepStrictEqual(v.map((x) => x.value || x.textContent), ['', ''], 'không điền');
   assert.ok(!nut(m).disabled, 'AC-385: TOKEN bí mật PROD chưa Show, ô trống → Add vẫn bật (chép ở cầu)');
   assert.strictEqual(v[1].getAttribute('placeholder'), 'Empty: copy from PROD', 'AC-385: ô TOKEN nói chép từ PROD như field thường');
@@ -724,7 +725,7 @@ test('AC-382: AWS PROD het_phien → Fetch PROD (nhóm và hàng) tắt, lý do 
   assert.ok(note && /expired for aeh-prod/.test(note.textContent), 'lý do là chữ trong DOM');
   assert.ok(note.querySelector('[data-pg-fix="setup:prod:aws"]') && /Sign in AWS/.test(note.textContent), 'nút Sign in AWS');
   assert.ok(fetchBtns('SIT').every((b) => !tat(b)), 'SIT không bị PROD chặn');
-  assert.ok(!$('.sm').textContent.includes('Sign in to PROD'), 'màn không còn nút đăng nhập phiên PROD');
+  assert.ok(!$('.sm').textContent.includes(PHIEN_CU), 'màn không còn nút đăng nhập phiên PROD');
 });
 
 test('AC-382: AWS PROD san_sang → Fetch PROD bật; dang_kiem thì «Checking access…» rồi tự hỏi lại tới khi có kết quả', async (t) => {

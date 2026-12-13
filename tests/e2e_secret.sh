@@ -77,7 +77,7 @@ if c == "fetch":
     print("fetch (gia)"); sys.exit(0)
 print("JIG_LOI loi 0"); sys.exit(1)
 PY
-# FR-101: ghi PROD cần phiên PROD. aws giả chỉ trả lời ba lệnh của bước Sign in to PROD, cấu hình AWS trong thư mục thử.
+# AC-386 (FR-238, D-78): không còn phiên PROD; ghi PROD chỉ đòi gõ «PROD» và mã. aws giả trả lời sts cho C-PROD-1 của AWS PROD, cấu hình AWS trong thư mục thử.
 printf '[sso-session gia]\nsso_start_url = https://sso.invalid/start\nsso_region = ap-southeast-1\n[profile gia-prod]\nsso_session = gia\nsso_account_id = 000000000000\nsso_role_name = PowerUser\nregion = ap-southeast-1\n' > "$W/aws-config"
 cat > "$W/aws-gia" <<'A'
 #!/bin/sh

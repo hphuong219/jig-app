@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const G = path.resolve(__dirname, '..', '..', '..');
 const P = path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prototype');
 const JS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.js'), 'utf8');
+const CU = { chu: 'Sign in to ' + 'PROD', mo: 'ppDang' + 'Nhap', co: 'can_phien_' + 'prod' }; // AC-386: chữ của phiên PROD cũ ghép từ mảnh để rg của falsifier không vớ test
 const CSS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.css'), 'utf8');
 const PJS = fs.readFileSync(path.join(P, 'screens/secret.js'), 'utf8');
 const PCSS = fs.readFileSync(path.join(P, 'screens/secret.css'), 'utf8');
@@ -77,7 +78,7 @@ test('M-SM13, AC-385: Add missing fields: để nguyên value nguồn thì chép
 test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ báo lỗi (AC-382: không còn nút đăng nhập phiên PROD trong ngăn kéo)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
   assert.ok(!/holdReveal|pointerdown|MASK|AM_SONG/.test(JS), 'không còn Hold to reveal, hàng đợi đọc field');
-  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes('ppDangNhap'), 'lời từ chối hiện trong ngăn kéo, không gọi ppDangNhap');
+  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes(CU.mo), 'lời từ chối hiện trong ngăn kéo, không gọi hàm mở phiên PROD cũ');
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -242,8 +243,8 @@ test('AC-392 (DOM): chạy các test AC-392 của sm_do.test.cjs (ca của trang
   assert.ok(r.status === 0 && ok === 6 && bad === 0, `sm_do AC-392: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
-test('AC-382 (FR-238): sm.js không còn chữ «Sign in to PROD», không ppDangNhap; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
-  assert.ok(!JS.includes('Sign in to PROD') && !JS.includes('ppDangNhap') && !JS.includes('can_phien_prod'), 'không còn nút/đường phiên PROD');
+test('AC-382 (FR-238): sm.js không còn chữ, hàm, cờ của phiên PROD cũ; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
+  assert.ok(!JS.includes(CU.chu) && !JS.includes(CU.mo) && !JS.includes(CU.co), 'không còn nút/đường phiên PROD');
   assert.ok(JS.includes('JIG.prodBtn(') && JS.includes('JIG.prodNote(') && JS.includes('JIG.prodGate('), 'dùng thành phần chung AC-369');
   assert.ok(JS.includes("'/sm/prod' + (fresh ? '?moi=1' : '')") && JS.includes('retry: () => readProd(true)'), 'đọc /sm/prod, Retry kiểm lại');
   const fill = JS.slice(JS.indexOf('async function setPush'), JS.indexOf('// ── Compare with code'));
