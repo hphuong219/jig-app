@@ -181,7 +181,7 @@ const taskId = () => {
   return s;
 };
 
-// ── AC-369 (FR-234): nút ghi PROD dùng chung. Đọc C-PROD-1 (cau/prod_access.py) của nguồn và C-PROD-2 (quyen theo mục) của màn, không phiên PROD.
+// ── AC-369 (FR-234): nút ghi PROD dùng chung. Đọc C-PROD-1 (cau/prod_access.py) của nguồn và C-PROD-2 (quyen theo mục) của màn, không còn phiên đăng nhập riêng.
 // Lý do tắt luôn là chữ thấy được (callout của prodNote hay .pg-why cạnh nút), không chỉ ở title. Bộ chặn click gắn muộn, một lần mỗi document.
 const PG_TEN = { jenkins: 'Jenkins PROD', argo: 'Argo CD PROD', aws: 'AWS PROD', keycloak: 'Keycloak PROD' };
 const pgTen = (n) => PG_TEN[n] || (n ? String(n) + ' PROD' : 'PROD');

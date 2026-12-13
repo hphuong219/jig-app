@@ -21,23 +21,6 @@ const ngat = async (n = 4) => { for (let i = 0; i < n; i++) { for (let j = 0; j 
 
 // AC-392: trang Secrets 1.22 (secret.html, secret.js) gỡ; bỏ test «FR-101 3b: anThanhEnv ẩn thanh (tab Overview)…» dựng trên thanh env của trang đó
 
-// ── Hộp yêu cầu REQ ──
-async function hopYeuCau(o) {
-  const doc = taoDom({ tuTao: false });
-  const goi = [];
-  const ctx = {
-    document: doc, console, Date, JSON, Math, Promise, Object, Array, String, Number, Set, Map, RegExp, Error, HTMLElement: class {},
-    fetch: async (u, x = {}) => { goi.push([u, x.body && JSON.parse(x.body)]); return { json: async () => (u === '/yeu-cau' ? { ma: 'REQ-7', tt: '' } : u === '/yeu-cau/danh-dau' ? { ma: 'REQ-7', tt: 'chep' } : {}) }; },
-    setTimeout: () => 0, clearTimeout: () => {}, alert: () => {}, navigator: { clipboard: { writeText: async () => {} } }, addEventListener: () => {},
-  };
-  ctx.window = ctx; ctx.top = ctx;
-  vm.createContext(ctx);
-  vm.runInContext(chung, ctx);
-  await ctx.hoiYeuCau(o, null); await ngat(1);
-  const h = doc.querySelector('.yc');
-  return { doc, ctx, h, goi };
-}
-
 // FR-173 (Midnight) gỡ vai và Copy request for DevOps (cau/role.py, cau/request.py, /yeu-cau): bỏ test «P:782-785 REQ ở PROD: dải PRODUCTION · applied by DevOps, Wanted by là danh sách (PROD mặc định Today), Preview đúng chữ sẽ chép»
 // FR-173 (Midnight) gỡ vai và Copy request for DevOps (cau/role.py, cau/request.py, /yeu-cau): bỏ test «P:784 REQ không phải PROD: không có dải đỏ, Wanted by mặc định This week; tham số mới không bắt buộc»
 

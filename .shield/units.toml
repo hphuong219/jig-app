@@ -4122,3 +4122,27 @@ scope = ["shell.html", "ui/chung.js", "tests/khung_prod.test.cjs", "tests/phien_
 receipt_cmd = "python3 tools/bien_lai.py AC-368 tests/khung_prod.test.cjs tests/ws_trang.test.cjs"
 falsifier = "rg 'tb-prod|PROD_KHOA|ppVe|ppKhung|ppToast|can_phien_prod|Sign in to PROD|phien-prod' ui/ shell.html còn kết quả thì sai; một trang còn gọi /phien-prod thì sai"
 after = ["AC-365", "AC-382", "AC-392", "AC-372"]
+
+[[unit]]
+id = "AC-385"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Q2-4 b2: value PROD (bí mật hay thường) Copy, gợi ý, chép sang env khác như field thường; chỉ giữ che mặc định + Show"
+scope = ["man/secret/cau/goi_y.py", "man/secret/cau/midnight.py", "man/secret/cau/sm.py", "man/secret/trang/sm.js", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-385 tests/sm_prod.py"
+falsifier = "Field PROD đã Show mà nút Copy tắt thì sai; Add missing ở UAT nguồn PROD không gợi ý value PROD hoặc cầu từ chối thì sai; value PROD hiện khi chưa Show thì sai"
+after = ["AC-384", "AC-394"]
+
+[[unit]]
+id = "AC-607"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Dọn sót sau AC-368: tests/ket_noi.test.cjs thôi đòi chip pp trong phai.append; bỏ CSS/chú thích hoiYeuCau .yc* .khoa-prod ở ui/trang.css, chú thích phiên PROD ở ui/cong-cu.js, hàm chết hopYeuCau ở tests/khung_proto.test.cjs"
+scope = ["tests/ket_noi.test.cjs", "ui/trang.css", "ui/cong-cu.js", "tests/khung_proto.test.cjs", "ui/jig.js", "ui/README.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-607 tests/ket_noi.test.cjs"
+falsifier = "tests/ket_noi.test.cjs đỏ thì sai; rg 'hoiYeuCau|khoa-prod|phiên PROD' ui/ còn kết quả thì sai"
+after = ["AC-368"]

@@ -81,9 +81,9 @@ test('FR-104 Esc đóng hộp, trả focus về nút; Check now đòi kiểm l�
 });
 
 // FR-168, M-K1 (Midnight): shell có topbar giữ Connections, Activity ở mép phải; trang trong shell đó không thêm bản thứ hai (JIG_TOPBAR)
-test('FR-104 mọi màn có đúng một nút Connections ở hàng trên cùng có sẵn, không thêm thanh', () => {
+test('AC-607 FR-104 mọi màn có đúng một nút Connections ở hàng trên cùng có sẵn, không thêm thanh', () => {
   assert.match(doc('ui/chung.js'), /const cumPhai=nh=>\{try\{if\(window\.top!==window&&window\.top\.JIG_TOPBAR\)return\}catch\(e\)\{\}const kn=window\.top&&window\.top!==window&&window\.top\.ketNoiNut\?\.\(document\);if\(kn\)nh\.append\(kn\)/);
-  assert.match(doc('shell.html'), /window\.JIG_TOPBAR = true;/); assert.match(doc('shell.html'), /phai\.append\(pp, window\.ketNoiNut\(document\), window\.hoatDongNut\(document\)\)/);  // FR-131: hàng Project, hay hàng mục khi workspace một Project (ws_trang.test.cjs)
+  assert.match(doc('shell.html'), /window\.JIG_TOPBAR = true;/); assert.match(doc('shell.html'), /phai\.append\(window\.ketNoiNut\(document\), window\.hoatDongNut\(document\)\)/);  // AC-607: không còn chip pp (AC-368). FR-131: hàng Project, hay hàng mục khi workspace một Project (ws_trang.test.cjs)
   assert.equal(doc('ui/chung.js').split('cumPhai(').length - 1, 2);
   // Jig Midnight: Setup dựng lại (FR-209) không có hàng nút riêng; Connections ở topbar của shell (M-K1) và ở Setup › Connections
   assert.doesNotMatch(doc('man/setup/trang/setup.js'), /ketNoiNut/);

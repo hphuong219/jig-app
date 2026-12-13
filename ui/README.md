@@ -8,7 +8,7 @@ Một nguồn cho màu, chữ, khoảng cách, component và helper của mọi 
 | `ui.css` | Component của `prototype/ui.css` trong `@layer ui` (`.btn` `.badge` `.seg` `.tabs` `.card` `.row` `.callout` `.skel` `.empty` `[data-tip]` `.modal` `.drawer` `.toast` `.selbar` (thanh chọn nhiều, M-K11)…), cộng component prototype đặt trong màn mà nhiều màn dùng: `.jk-live` (chip đọc tự động), `.jk-steps` (stepper), `.jk-f` `.jk-prod` (hộp guard), `.ag-pop` `.ag-menu` (popover). Màn không khai lại các lớp này |
 | `jig.js` | **ES module** helper (FR-169), API như `prototype/CONTRACT.md` cộng phần Jig cần. Cầu phục vụ ở `/ui/jig.js` |
 | `brand.js` | 9 logo simple-icons (CC0) của `prototype/icons-brand.js`; 9 màu hãng là ngoại lệ duy nhất của luật không mã màu thô |
-| `chung.js` | Phần nền 1.22 (trước là `ui/jig.js`, gốc `cau/trang/chung.js`): header Project, workspace (FR-133), nhớ env, phiên PROD, mã nhớ, Touch ID. Cầu chèn ở `__CHUNG__` của mọi trang. Màn dựng lại vẫn nạp để có các phần này; luật riêng của màn trong đó dời dần về màn |
+| `chung.js` | Phần nền 1.22 (trước là `ui/jig.js`, gốc `cau/trang/chung.js`): header Project, workspace (FR-133), nhớ env, mã nhớ, Touch ID. Cầu chèn ở `__CHUNG__` của mọi trang. Màn dựng lại vẫn nạp để có các phần này; luật riêng của màn trong đó dời dần về màn |
 | `token.css`, `thanh-phan.css`, `trang.css`, `cong-cu.css`, `cong-cu.js`, `mau.html` | Nợ 1.22 cho trang chưa dựng lại: tên token cũ là bí danh của token Midnight (không còn mã màu), component `j-*`. Màn dựng lại không dùng |
 
 ## Trang của một màn dựng theo prototype

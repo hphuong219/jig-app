@@ -18,7 +18,7 @@ const lamChonHet=(o)=>{const x=$('#'+o.ten+'-het'),cap=()=>o.ds().filter(o.duoc)
   x.onchange=bam;return{ve,bam}};
 // FR-120, FR-101: role and open requests, read by each page when it opens.
 let VAI_J=null,YC_J=[];
-// FR-173: không còn vai khoá PROD; ghi PROD cần phiên PROD (ui/chung.js PP)
+// FR-173: không còn vai khoá PROD (AC-368: ghi PROD đi qua C-PROD-1)
 const khoaPJ=()=>false;
 // Prototype 20/11 (P:714-748): Secrets on ENV in the build approve box, read from the Secrets Overview matrix (/sm/ma-tran: latest Compare with code
 // of each env). Only key names, never values. Not compared yet = not checked, never a tick. A build whose env misses a secret is picked one by one.
