@@ -4,7 +4,7 @@
   client PROD, Not set khi chưa có địa chỉ PROD, stage và lúc dừng ở Approval (wfapi), ai đã duyệt hay từ chối (xu-ly);
 - man/cho/cau/board.py: gom Project, đệm theo nguồn (Jenkins 25 giây, GitLab theo chu kỳ, Refresh đọc lại), lỗi thành «?» kèm lần đọc được;
 - man/cho/cau/approve.answer_waiting: Approve, Reject theo lô qua /duyet/nhieu (server kiểm mã), lý do ≥ 3 ký tự, gõ env ở PREPROD/PROD, 1 đến 20 mục,
-  mục cùng env, build rời hàng chờ giữa lúc mở hộp, build có tham số, phiên PROD, không chặn theo gate;
+  mục cùng env, build rời hàng chờ giữa lúc mở hộp, build có tham số, PROD không còn phiên (AC-378), không chặn theo gate;
 - man/cho/cau/mr.py: Approve MR không hỏi mã, đúng sha; Merge không gõ nhánh (D-16), nhánh đích đổi thì không gửi (D-32), lý do khoá.
 
     python3 man/cho/tests/cho_duyet.py
@@ -307,12 +307,42 @@ check("AC-269", "PREPROD: phải gõ đúng tên env (so chữ hoa, cầu kiểm
 check("AC-269", "mục khác env đang chọn: không gửi; build rời hàng chờ giữa lúc mở hộp: báo riêng, mục khác vẫn đi; build có tham số: Open it in Jenkins",
       "not UAT" in r_env["kq"][0]["loi"] and [x.get("ok") for x in r_gone["kq"]] == [True, None] and "no longer waiting" in r_gone["kq"][1]["loi"] and "Open it in Jenkins" in r_param["kq"][0]["loi"],
       [r_env, r_gone, r_param])
-approve.prod_session.gate = lambda env: {"loi": "PROD needs a PROD session.", "can_phien_prod": True} if env == "PROD" else None
-n_lam = len(lam)
+# AC-378 (D-77): không còn phiên PROD. Lô PROD gõ «PROD» đi qua; mục UAT lẫn trong lô PROD không gửi; gõ sai thì không gửi gì
+DAP["khac"] = {**DAP["khac"], "build": DAP["khac"]["build"] + [B(8, "PROD", cum="prod")]}
+lam.clear()
 with du_an.scope("khac"):
-    r_prod = approve.answer_waiting(u(8, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PROD"})
-check("AC-269", "PROD cần phiên PROD: từ chối trước khi đọc hay gửi", r_prod.get("can_phien_prod") and len(lam) == n_lam, r_prod)
+    r_prod = approve.answer_waiting(u(8, env="PROD") + u(3), "proceed", "PROD", "", {"xac_nhan": "PROD"})
+    lam_prod = list(lam)
+    r_prod_sai = approve.answer_waiting(u(8, env="PROD"), "proceed", "PROD", "", {"xac_nhan": "PRD"})
+check("AC-378", "PROD gõ đúng, không phiên nào: mục PROD được gửi, không có can_phien_prod", lam_prod[:1] == [(8, "proceed", "")] and r_prod["kq"][0].get("ok")
+      and "can_phien_prod" not in r_prod, [r_prod, lam_prod])
+check("AC-378", "lô PROD lẫn một mục UAT: mục UAT không gửi, báo «on UAT, not PROD»", "This build is on UAT, not PROD. Nothing was sent." == r_prod["kq"][1].get("loi")
+      and all(x[0] != 3 for x in lam_prod), [r_prod, lam_prod])
+check("AC-378", "PROD gõ sai env: can_go_env PROD, không gửi", r_prod_sai.get("can_go_env") == "PROD" and len(lam) == len(lam_prod), [r_prod_sai, lam])
 approve.send_answer = send_real
+goi.clear()
+r_cu_prod = approve.answer_build([B(8, "PROD", cum="prod", gate={"ok": True})], B(8, "PROD")["url"], "Ap8", "proceed")
+goi_cu_prod = list(goi)
+r_cu_uat = approve.answer_build([B(3, gate={"ok": True})], B(3)["url"], "Ap3", "proceed")
+check("AC-378", "route cũ /duyet* (answer_build): build PROD bị từ chối, dẫn sang Waiting, không gọi Jenkins; build UAT vẫn gửi answer",
+      "Approve PROD builds on Waiting on me" in r_cu_prod.get("loi", "") and not goi_cu_prod and r_cu_uat == {"ok": True} and [x[0] for x in goi] == ["answer"], [r_cu_prod, r_cu_uat, goi])
+check("AC-378", "approve.py không còn phiên PROD", "prod_session" not in (G / "man/cho/cau/approve.py").read_text(encoding="utf-8"))
+# AC-389: build cụm PROD ghi Activity kèm nguồn jenkins (activity điền danh tính C-PROD-1); 403 ra tu_choi; build UAT không có nguồn
+from cau import activity as _act  # noqa: E402
+_id_real = _act.identity
+_act.identity = lambda src: "ops-bot (jenkins-prod)" if src == "jenkins" else ""
+runner.run = lambda *a, limit=0, project="": (1, "JIG_LOI quyen 403")
+s403 = approve.send_answer(B(8, "PROD", cum="prod"), "proceed", "")
+dong_prod = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+s403_pp = approve.send_answer(B(9, "PREPROD", cum="prod"), "proceed", "")
+dong_pp = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+runner.run = fake_run
+approve.send_answer(B(3), "proceed", "")
+dong_uat = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+_act.identity = _id_real
+check("AC-389", "Approve PROD bị 403: Activity có danh tính, nguồn jenkins, kết quả tu_choi; PREPROD trên cụm PROD cũng kèm danh tính; build UAT không có nguồn",
+      s403.get("loi") and dong_prod.get("danh_tinh") == "ops-bot (jenkins-prod)" and dong_prod.get("nguon") == "jenkins" and dong_prod.get("ket_qua") == "tu_choi"
+      and dong_pp.get("danh_tinh") == "ops-bot (jenkins-prod)" and "nguon" not in dong_uat and "danh_tinh" not in dong_uat, [s403, dong_prod, s403_pp, dong_pp, dong_uat])
 goi.clear()
 with du_an.scope("khac"):
     s = approve.send_answer(B(3), "abort", "wrong tag")

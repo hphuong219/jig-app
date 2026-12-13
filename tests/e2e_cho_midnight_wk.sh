@@ -1,12 +1,12 @@
 #!/bin/bash
 # e2e_cho_midnight_wk.sh — màn Waiting Midnight qua CẦU THẬT với Jenkins giả HAI CỤM (AC-268 cột test «e2e Waiting, Jenkins giả hai cụm»; AC-269; FR-172,
-# FR-175, FR-176, FR-173 phiên PROD) trên WebKit thật, qua khung app thật. Khác tests/e2e_cho_wk.sh (giả /cho/* ở lớp fetch): ở đây trang gọi cầu thử thật,
+# FR-175, FR-176; AC-378 bỏ phiên PROD, D-77) trên WebKit thật, qua khung app thật. Khác tests/e2e_cho_wk.sh (giả /cho/* ở lớp fetch): ở đây trang gọi cầu thử thật,
 # cầu chạy nguon/jenkins/waiting_read.py và jenkins_cfm.py thật; chỉ skill Jenkins là giả (tests/e2e_cho_midnight_gia.py chép thành skill của cầu thử).
 #   TRÊN MAC: env CONG=<cổng> RA=<thư mục ảnh> /bin/bash tests/e2e_thu.sh tests/e2e_cho_midnight_wk.sh
 # Hai lượt, mỗi lượt cầu thử dựng lại với biến riêng (bộ lái tests/wk_tab.swift, trần 120 giây một lượt):
 #   1. JENKINS_PROD_URL có, PREPROD uses = prod: thanh env PT, UAT, PREPROD, PROD (không SIT) có số; build PREPROD, PROD đọc ở cụm PROD; build có tham số
-#      «Answer in Jenkins»; PROD: card .prod, viền, hộp PRODUCTION; Approve PROD khi chưa có phiên PROD thì cầu từ chối, không gửi, trang có Sign in to PROD…;
-#      Approve PREPROD (gõ PREPROD, mã) gửi bằng client cụm PROD; Approve UAT gửi bằng client NON-PROD; số rail giảm.
+#      «Answer in Jenkins»; PROD: card .prod, viền, hộp PRODUCTION; Approve PROD (gõ PROD, mã) đi qua không cần phiên nào (AC-378),
+#      gửi bằng client cụm PROD, không có Sign in to PROD; Approve PREPROD (gõ PREPROD, mã) gửi bằng client cụm PROD; Approve UAT gửi bằng client NON-PROD; số rail giảm.
 #   2. JENKINS_PROD_URL trống: PREPROD, PROD báo Not set (FR-172), không lời gọi nào tới cụm PROD, NON-PROD vẫn đọc.
 # Không đụng cầu 8301, Keychain thật (security giả), Jenkins, GitLab thật. Mỗi ca một dòng ok/HONG; thoát 0 khi không có HONG.
 set -u
@@ -69,7 +69,7 @@ echo "  cầu: $(curl -s -H 'X-Jig-Project: o1' "${E2E_URL%/}/cho/doc?moi=1" | "
   echo "chup $C/cum-prod-hop.png"
   echo "js $(go "$(q '.modal [data-e]')" PROD);$(go "$(q '.modal [data-c]')" 1234);$(qa '.modal-foot .btn').at(-1).click();'ok'"; echo "ngu 1500"
   echo "js ['K5B',$TOASTS,!!$(q '.pp-nut'),$ROWS,$NCHO].join('|')"
-  echo "chup $C/cum-prod-tu-choi.png"
+  echo "chup $C/cum-prod-duyet.png"
   ENV PREPROD
   DUYET PREPROD; echo "ngu 3500"
   echo "js ['K6',$TOASTS,$(qa .ch-jrow).length,($(q '.ch-jempty b')||{textContent:''}).textContent,$NCHO].join('|')"
@@ -119,12 +119,13 @@ kiem AC-269 'UAT: chờ lâu nhất trên cùng, vàng ≥ 60 phút (thời gian
   "$([ "$(K K2)" = '#3 v2.3.0 Lan Nguyen warn tick 5st Paused at Approval · next: Helm Deploy / #4 v2.4.0 Lan Nguyen  no-tick 5st Paused at Approval · Answer in Jenkins / #5 v2.5.0 Lan Nguyen  tick 5st Paused at Approval · next: Helm Deploy|2 of 2 selected on UAT' ] && echo 1)" "$(K K2)"
 kiem AC-268 'PREPROD (PREPROD uses = prod) và PROD đọc ở cụm PROD: build #7, #8 có trên thanh; PROD: card .ch-env.prod, viền PROD cả cửa sổ; gợi ý gõ env' \
   "$([ "$(K K3)" = '#7 v2.7.0 Lan Nguyen  tick 5st Paused at Approval · next: Helm Deploy|type PREPROD and your code to approve' ] && [ "$(K K4)" = '#8 v2.8.0 Lan Nguyen  tick 5st Paused at Approval · next: Helm Deploy|true|true|type PROD and your code to approve' ] && echo 1)" "$(K K3) ## $(K K4)"
-kiem 'AC-269 FR-173' 'PROD chưa có phiên PROD: hộp PRODUCTION · Jenkins PROD, gõ PROD, mã; cầu từ chối «Production needs its own sign-in», không gửi answer, hàng còn, số rail không đổi, có nút Sign in to PROD…' \
-  "$([ "$(K K5A)" = 'Approve 1 build on PROD|PRODUCTION · Jenkins PROD|true|true' ] && co "$(K K5B)" 'Production needs its own sign-in' && co "$(K K5B)" '|true|#8 ' && co "$(K K5B)" '|6' && ! co "$C1" '"8"' && echo 1)" "$(K K5A) ## $(K K5B) ## $C1"
-kiem 'AC-269 FR-172' 'Approve PREPROD (gõ PREPROD, mã) gửi answer bằng client cụm PROD; Approve UAT (bỏ tích #5) gửi bằng client NON-PROD; hàng rời, khuôn rỗng PREPROD, toast, số rail 6 → 5 → 4; mọi lời gọi đúng cụm' \
-  "$(co "$(K K6)" 'Approved 1 on PREPROD — deploying with Helm. View in Jenkins' && co "$(K K6)" '|0|No builds waiting for approval on PREPROD|5' && [ "$(K K7A)" = '1 of 2 selected on UAT|Approve 1 on UAT' ] \
-    && co "$(K K7B)" 'Approved 1 on UAT — deploying with Helm. View in Jenkins' && co "$(K K7B)" '|#4 v2.4.0' && co "$(K K7B)" '#5 v2.5.0' && ! co "$(K K7B)" '#3 v2.3.0' && co "$(K K7B)" '|4' \
-    && co "$C1" 'sai=0 answer=[["https://jkp", "7", "proceed", "Ap7"], ["https://jk", "3", "proceed", "Ap3"]]' && echo 1)" "$(K K6) ## $(K K7A) ## $(K K7B) ## $C1"
+kiem 'AC-378' 'PROD không còn phiên: hộp PRODUCTION · Jenkins PROD, gõ PROD, mã 1234; đi qua, answer #8 gửi bằng client cụm PROD (https://jkp), hàng rời, số rail 6 → 5, không «Production needs its own sign-in», không nút Sign in to PROD (.pp-nut)' \
+  "$([ "$(K K5A)" = 'Approve 1 build on PROD|PRODUCTION · Jenkins PROD|true|true' ] && co "$(K K5B)" 'Approved 1 on PROD' && co "$(K K5B)" '|false|' && ! co "$(K K5B)" 'Production needs its own sign-in' \
+    && ! co "$(K K5B)" '#8 ' && co "$(K K5B)" '|5' && co "$C1" '["https://jkp", "8", "proceed", "Ap8"]' && echo 1)" "$(K K5A) ## $(K K5B) ## $C1"
+kiem 'AC-269 FR-172' 'Approve PREPROD (gõ PREPROD, mã) gửi answer bằng client cụm PROD; Approve UAT (bỏ tích #5) gửi bằng client NON-PROD; hàng rời, khuôn rỗng PREPROD, toast, số rail 5 → 4 → 3 (sau PROD ở K5B); mọi lời gọi đúng cụm' \
+  "$(co "$(K K6)" 'Approved 1 on PREPROD — deploying with Helm. View in Jenkins' && co "$(K K6)" '|0|No builds waiting for approval on PREPROD|4' && [ "$(K K7A)" = '1 of 2 selected on UAT|Approve 1 on UAT' ] \
+    && co "$(K K7B)" 'Approved 1 on UAT — deploying with Helm. View in Jenkins' && co "$(K K7B)" '|#4 v2.4.0' && co "$(K K7B)" '#5 v2.5.0' && ! co "$(K K7B)" '#3 v2.3.0' && co "$(K K7B)" '|3' \
+    && co "$C1" 'sai=0 answer=[["https://jkp", "8", "proceed", "Ap8"], ["https://jkp", "7", "proceed", "Ap7"], ["https://jk", "3", "proceed", "Ap3"]]' && echo 1)" "$(K K6) ## $(K K7A) ## $(K K7B) ## $C1"
 kiem 'AC-268 FR-172' 'Jenkins PROD trống: PREPROD, PROD báo «Jenkins PROD: Not set» kèm Open Setup (General), khuôn rỗng; NON-PROD vẫn đọc (PT 1, UAT 2, số rail 3); không lời gọi nào tới cụm PROD' \
   "$(echo "$(K K8)" | awk -F'|' '{exit !($1=="3" && $2=="PT:1,UAT:2,PREPROD:0,PROD:0")}' && co "$(K K9)" 'Jenkins PROD: Not set. Add its address in Setup › General.' && co "$(K K9)" '|No builds waiting for approval on PROD|true' \
     && co "$(K K10)" 'Jenkins PROD: Not set.' && co "$(K K10)" '|No builds waiting for approval on PREPROD' && co "$C2" 'prod=0 sai=0 answer=[]' && ! co "$C2" 'get=0 ' && echo 1)" "$(K K8) ## $(K K9) ## $(K K10) ## $C2"

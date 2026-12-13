@@ -3912,3 +3912,18 @@ receipt_cmd = "python3 tools/bien_lai.py AC-419 man/setup/tests/setup_midnight.t
 falsifier = "Có URL Jenkins/Argo PROD mà phần PROD của thẻ mờ (.off) hay không vào tổng connected; chip PROD thiếu ở «PROD address is used by»; không nguồn nào mà hộp PROD access không có câu mới; dòng khong_dung còn «Not used in <ws>»"
 after = ["AC-410", "AC-411", "AC-417"]
 needs = ["machine"]
+
+
+[[unit]]
+id = "AC-378"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Bỏ gate phiên PROD ở Waiting; route cũ /duyet* từ chối build PROD (kèm phần Waiting của AC-389)"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-378 man/cho/tests/cho_duyet.py"
+falsifier = "Token và quyền đủ, gõ đúng: duyệt PROD bị từ chối vì phiên thì sai. Lô PROD có lẫn một mục UAT mà mục UAT được gửi thì sai. /duyet với build PROD mà đi qua thì sai. /duyet với build UAT bị từ chối thì sai"
+after = ["AC-362", "AC-371"]
+needs = ["machine"]
+
