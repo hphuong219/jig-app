@@ -725,14 +725,14 @@ try:
         tep("aws_secrets_prod.backup-1.json")
         e2 = envs416()
         check("AC-416", "F2 chỉ còn aws_secrets_prod.backup-1.json: có PROD, cau_hinh True (Q-S1)", "PROD" in e2 and aws_prod.cau_hinh(WS) is True, e2)
-        # F3: Project khai PROD (du-an.json «prod»: true → envs có PROD), không tệp, không profile → không PROD
+        # F3: du-an.json «prod»: true (AC-422: envs ClassForMe không còn PROD), không tệp, không profile → Secrets không có PROD
         tep()
         DUAN.write_text(json.dumps({**json.loads(duan_cu or "{}"), "prod": True}), encoding="utf-8")
         with du_an.scope(du_an.code()):
             khai, e3 = du_an.current()["envs"], midnight.project_envs()
             e3p = midnight.profiles()["envs"]
-        check("AC-416", "F3 du-an.json prod:true (envs của Project có PROD), không tệp, không profile: Secrets không có PROD",
-              "PROD" in khai and "PROD" not in e3 and "PROD" not in e3p, [khai, e3, e3p])
+        check("AC-416", "F3 du-an.json prod:true (AC-601: envs của Project không có PROD), không tệp, không profile: Secrets không có PROD",
+              "PROD" not in khai and "PROD" not in e3 and "PROD" not in e3p, [khai, e3, e3p])
         if duan_cu is None:
             DUAN.unlink(missing_ok=True)
         else:
