@@ -50,7 +50,6 @@ ROUTES = {
     ("POST", "/sm/xoa"): lambda h, d: h._json(sm.sm_delete(str(d["env"]), str(d["ten"]), str(d.get("ma_xn") or ""))),
     ("POST", "/sm/finder"): lambda h, d: h._json(midnight.show_in_finder(str(d.get("env") or ""), str(d.get("ten") or ""))),
     ("POST", "/sm/do"): lambda h, d: h._json(sm.sm_measure(str(d["env"]))),
-    ("POST", "/sm/lap"): lambda h, d: h._json(sm.sm_plan(str(d["env"]), str(d["profile"]))),
     ("POST", "/sm/day-lap"): lambda h, d: h._json(sm.sm_push_plan(str(d["env"]), str(d["profile"]))),
     ("POST", "/sm/day"): lambda h, d: h._json(sm.sm_push(str(d["ma"]), str(d["xac_nhan"]), str(d.get("ma_xn") or ""), [str(x) for x in d.get("chon") or []])),
     ("POST", "/sm/them-thieu"): lambda h, d: h._json(sm.sm_add_missing(d, str(d.get("ma_xn") or ""))),
@@ -59,7 +58,6 @@ ROUTES = {
     ("POST", "/sm/luu"): lambda h, d: h._json(sm.sm_save(str(d["env"]), d["thay"], str(d.get("ma_xn") or ""))),
     ("POST", "/sm/bo-qua"): lambda h, d: h._json(matrix.ignore_add(d)),
     ("POST", "/sm/doi-chieu"): lambda h, d: h._json(sm.start_compare(str(d["env"]), str(d["che_do"]))),
-    ("POST", "/sm/fetch"): lambda h, d: h._json(sm.sm_fetch(str(d["ma"]), str(d["xac_nhan"]), [str(x) for x in d.get("bo") or []], str(d.get("ma_xn") or ""))),
 }
 SCOPE = {
     ("GET", "/secret"): "page", ("GET", "/sm/sso"): "mac_get",
@@ -67,5 +65,5 @@ SCOPE = {
     **{k: "project_post" for k in ROUTES if k[0] == "POST"},  # gồm /sm/dang-nhap, /sm/dang-nhap/huy: phiên SSO là của cả Mac nhưng mở từ màn Secrets của một Project
 }
 NEW: dict = {}
-PLANS = {"/sm/fetch": lambda: sm.sm_plans, "/sm/day": lambda: sm.push_plans}
+PLANS = {"/sm/day": lambda: sm.push_plans}  # AC-619 (FR-238): Fetch cũ /sm/lap + /sm/fetch đã gỡ; Fetch là /sm/fetch-mot (midnight.fetch)
 PLAN_ENV = {"/sm/day": lambda: sm.push_plans}

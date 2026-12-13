@@ -24,7 +24,7 @@ CODE = {
     "/api/gui": "low+prod", "/api/luong": "low+prod",  # API gửi request ghi (AC-366)
 }
 # Đường prototype đòi gõ tên env ở MỌI env, không chỉ PREPROD, PROD
-TYPE_ALWAYS = frozenset({"/chay", "/argo/sync", "/argo/xoa", "/sm/fetch", "/sm/fetch-mot", "/sm/day"})  # /argo/xoa: Reload secrets, Restart pods, Delete pod (env của kế hoạch); /sm/fetch-mot: Fetch của Secrets Midnight
+TYPE_ALWAYS = frozenset({"/chay", "/argo/sync", "/argo/xoa", "/sm/fetch-mot", "/sm/day"})  # /argo/xoa: Reload secrets, Restart pods, Delete pod (env của kế hoạch); /sm/fetch-mot: Fetch của Secrets Midnight
 # Env của yêu cầu đọc ở trường nào của thân (đường không có kế hoạch). Đường có kế hoạch: server đưa env của kế hoạch (routes.PLAN_ENV).
 ENV_FROM = {"/sm/luu": "env", "/sm/xoa": "env", "/sm/them-thieu": "dich", "/sm/bo-qua": "env", "/sm/fetch-mot": "env", "/api/gui": "env", "/api/luong": "env"}
 

@@ -41,7 +41,7 @@ try:
         goi.append((h.path, codes.check_code(str(d.get("ma_xn") or ""))))
         return h._json({"ok": True})
 
-    for p in ("/duyet", "/duyet/nhieu", "/duyet/tu-choi", "/chay", "/api/gui", "/api/luong", "/mr/duyet", "/mr/gop", "/tag/chay", "/argo/sync", "/argo/xoa", "/sm/fetch",
+    for p in ("/duyet", "/duyet/nhieu", "/duyet/tu-choi", "/chay", "/api/gui", "/api/luong", "/mr/duyet", "/mr/gop", "/tag/chay", "/argo/sync", "/argo/xoa", "/sm/fetch-mot",
               "/sm/day", "/sm/luu", "/sm/xoa", "/jenkins/replay"):
         routes.ROUTES[("POST", p)] = ghi
 
@@ -85,11 +85,13 @@ try:
     codes.forget_code("test")  # FR-88: gõ đúng một lần thì cầu nhớ 4 giờ; quên để thử lại «thiếu mã»
     goi.clear()
     # GitLab, Argo, Secrets: không hỏi mã (Q-M2)
-    for p, d in (("/mr/duyet", {"muc": []}), ("/mr/gop", {"pid": 1, "iid": 2, "sha": "x"}), ("/tag/chay", {"ma": "t"}), ("/argo/xoa", {"ma": "a"}), ("/sm/fetch", {"ma": "f"}),
+    for p, d in (("/mr/duyet", {"muc": []}), ("/mr/gop", {"pid": 1, "iid": 2, "sha": "x"}), ("/tag/chay", {"ma": "t"}), ("/argo/xoa", {"ma": "a"}), ("/sm/fetch-mot", {"env": "uat", "xac_nhan": "UAT"}),
                  ("/sm/luu", {"env": "uat", "thay": {}}), ("/sm/xoa", {"env": "sit", "ten": "x"})):
         k = post(p, d)
         check("AC-264", f"{p}: không đòi mã; codes.check_code của màn trả None", k.get("ok") and goi[-1] == (p, None), [k, goi[-1:]])
     goi.clear()
+    k = post("/sm/fetch-mot", {"env": "uat"})
+    check("AC-618", "Fetch của Secrets Midnight (/sm/fetch-mot, thay /sm/fetch) ở env thấp không gõ env: server từ chối can_go_env UAT, hàm của màn không chạy", k.get("can_go_env") == "UAT" and not goi, [k, goi])
     # Gõ tên env ở PREPROD, PROD (đường biết env ở thân)
     k = post("/sm/luu", {"env": "preprod", "thay": {}})
     check("AC-264", "ghi PREPROD không gõ env: từ chối can_go_env, không chạy", k.get("can_go_env") == "PREPROD" and not goi, k)

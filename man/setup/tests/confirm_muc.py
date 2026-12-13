@@ -124,6 +124,14 @@ try:
     goi.clear()
     k = post("/api/gui", {"env": "SIT", "req": {}})
     check("/api/gui SIT không mã: can_ma như cũ", k.get("can_ma") is True and not goi, k)
+    # 5. AC-621 (FR-238): /sm/fetch đã gỡ khỏi TYPE_ALWAYS
+    U = "AC-621"
+    check("TYPE_ALWAYS đúng bằng {/chay, /argo/sync, /argo/xoa, /sm/fetch-mot, /sm/day}",
+          set(confirm.TYPE_ALWAYS) == {"/chay", "/argo/sync", "/argo/xoa", "/sm/fetch-mot", "/sm/day"}, sorted(confirm.TYPE_ALWAYS))
+    for e in ("SIT", "PT", "UAT"):
+        k = confirm.refusal("/sm/fetch-mot", {"env": e})
+        check(f"/sm/fetch-mot ở {e} không gõ env: đòi gõ env", bool(k) and k.get("can_go_env") == e, k)
+        check(f"/sm/fetch-mot ở {e} gõ đúng env: qua", confirm.refusal("/sm/fetch-mot", {"env": e, "xac_nhan": e}) is None)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

@@ -4415,3 +4415,63 @@ scope = ["man/secret/cau/sm.py", "tests/ma_tran.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-617 tests/ma_tran.py"
 falsifier = "aws.run_sm giả trả AccessDenied ở PROD mà Activity ghi loi hay thiếu nguon thì sai; lỗi khác mà ra tu_choi thì sai; SIT mà có nguon thì sai"
 after = ["AC-389"]
+
+[[unit]]
+id = "AC-618"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Test lõi thôi gọi /sm/fetch, /sm/lap, sm.sm_plans, sm.sm_fetch: pham_vi.py (AC-204 dời sang /sm/fetch-mot, bật lại lich_su, trọng số SM-W3 = SO), e2e_prod_kho.py (fetch-mot, day-thu), xac_nhan.py; xanh cả khi route còn lẫn khi đã gỡ"
+scope = ["tests/pham_vi.py", "tests/e2e_prod_kho.py", "tests/xac_nhan.py"]
+receipt_cmd = "sh -c 'python3 tests/pham_vi.py && python3 tests/pham_vi.py --khong-bat-buoc && python3 tests/xac_nhan.py && python3 tests/e2e_prod_kho.py && python3 tools/bien_lai.py AC-618 tests/pham_vi.py'"
+falsifier = "rg còn khớp \"/sm/(fetch|lap)\", sm.sm_fetch, sm.sm_plan ở ba tệp (trừ getattr sm_plans) thì sai; midnight.fetch ghi vào Project đang chọn thay vì phạm vi mà AC-204 vẫn xanh thì sai; bỏ fetch-mot khỏi ENV_FROM và dòng typed mà e2e_prod_kho xanh thì sai; đỏ ở cây hiện tại hay cây đã gỡ route thì sai; tổng trọng số khác SO thì sai"
+after = ["AC-617"]
+
+[[unit]]
+id = "AC-619"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Gỡ POST /sm/fetch, /sm/lap, PLANS[/sm/fetch], sm_fetch, sm_plan, sm_plans, matrix.note_fetched (Q-1); sm_prod.py viết lại trên Fetch mới (Q-2: bỏ ca không xoay AC-210); ba ca AC-617 dời sang midnight.fetch (Q-4)"
+scope = ["man/secret/cau/__init__.py", "man/secret/cau/sm.py", "man/secret/cau/matrix.py", "man/secret/README.md", "tests/sm_prod.py", "tests/ma_tran.py"]
+receipt_cmd = "sh -c \"python3 -c \\\"import man.secret.cau as m, man.secret.cau.sm as s; assert not {('POST','/sm/fetch'),('POST','/sm/lap')} & set(m.ROUTES) and '/sm/fetch' not in m.PLANS and not any(hasattr(s,x) for x in ('sm_fetch','sm_plan','sm_plans'))\\\" && python3 tests/sm_prod.py && python3 tests/ma_tran.py && python3 tools/bien_lai.py AC-617 tests/ma_tran.py && python3 tests/pham_vi.py && python3 tests/xac_nhan.py && python3 tests/e2e_prod_kho.py\""
+falsifier = "route hay hàm cũ còn thì sai; ba ca AC-617 vẫn xanh khi đổi aws_result hay aws_source ở midnight.fetch thì sai; test lõi đỏ sau khi gỡ thì sai"
+after = ["AC-618"]
+
+[[unit]]
+id = "AC-620"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Khoá việc gỡ: duong_ghi.test.cjs bỏ /sm/fetch, /sm/lap khỏi CHUA_GOI, thêm ca hai route ra 404; pham_vi.py bỏ getattr(sm, \"sm_plans\")"
+scope = ["tests/duong_ghi.test.cjs", "tests/pham_vi.py"]
+receipt_cmd = "sh -c 'node --test tests/duong_ghi.test.cjs && python3 tests/pham_vi.py && python3 tools/bien_lai.py AC-620 tests/pham_vi.py'"
+falsifier = "khôi phục một dòng ROUTES mà phép kiểm 404 vẫn xanh thì sai; CHUA_GOI còn /sm/fetch hay /sm/lap thì sai; pham_vi.py còn getattr(sm, \"sm_plans\" thì sai"
+after = ["AC-619"]
+
+[[unit]]
+id = "AC-621"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-setup"
+title = "cau/confirm.py bỏ /sm/fetch khỏi TYPE_ALWAYS; confirm_muc.py kiểm tập đúng {/chay, /argo/sync, /argo/xoa, /sm/fetch-mot, /sm/day} và fetch-mot env thấp vẫn đòi gõ env"
+scope = ["cau/confirm.py", "man/setup/tests/confirm_muc.py"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-621 man/setup/tests/confirm_muc.py && python3 tests/xac_nhan.py && python3 man/argo/tests/argo_cau_midnight.py'"
+falsifier = "/sm/fetch còn trong TYPE_ALWAYS thì sai; /sm/fetch-mot mất luật gõ env thì sai"
+after = ["AC-619"]
+
+[[unit]]
+id = "AC-622"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "midnight.fetch tạo tệp env lần đầu thì đánh dấu là của Jig (tep_tay.mine), để lần Fetch hay Save PROD sau không đổi tên nó thành .tay-"
+scope = ["man/secret/cau/midnight.py", "tests/sm_prod.py"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-622 tests/sm_prod.py && python3 tests/sm_prod.py'"
+falsifier = "Fetch PROD lần đầu tạo tệp, lần Fetch PROD sau mà tệp đó bị đổi thành .tay- thì sai; bỏ dòng tep_tay.mine mà test vẫn xanh thì sai"
+after = ["AC-619"]

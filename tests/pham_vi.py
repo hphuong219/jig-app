@@ -554,10 +554,6 @@ if A[0] == "locate": print("RESULT=FOUND 1 profile: p-" + M)
 elif A[0] == "match":
     d = os.path.join("plans", g("--project"), g("--env")); os.makedirs(d, exist_ok=True)
     json.dump({"env": g("--env"), "profile": g("--profile"), "account": "acc-" + M, "items": [{"secret_key": g("--project") + "/" + s, "service": s, "match": ["leaf==service"], "has_value": True} for s in g("--services").split(",")]}, open(os.path.join(d, "fetch_plan.json"), "w"))
-elif A[0] == "fetch":
-    cham("fetch")
-    k = json.load(open(g("--plan")))
-    json.dump([{"secret_key": i["secret_key"], "secret_value": {"CUA": k["account"]}} for i in k["items"]], open(g("--out"), "w"))
 elif A[0] == "upload" and "--execute" not in A:
     os.makedirs("plans", exist_ok=True)
     ds = json.load(open(g("--file")))
@@ -591,10 +587,10 @@ ENV_CAO = {"pay": "UAT", "tool": "QA"}
 def lap(kieu: str, m: str) -> dict:
     """Dựng một kế hoạch ở Project m qua HTTP."""
     e = ENV_CAO[m]
-    if kieu in ("fetch", "day"):
+    if kieu == "day":
         c, k = http("/sm/do", {"env": e.lower()}, m)
         assert k["profile"] == ["p-" + m], k
-    c, k = http(*{"chay": ("/ke-hoach", {"env": e, "repo": ["svc:v1"]}), "tag": ("/tag/ke-hoach", {"dong": [{"repo": "svc"}]}), "fetch": ("/sm/lap", {"env": e.lower(), "profile": "p-" + m}),
+    c, k = http(*{"chay": ("/ke-hoach", {"env": e, "repo": ["svc:v1"]}), "tag": ("/tag/ke-hoach", {"dong": [{"repo": "svc"}]}),
                   "day": ("/sm/day-lap", {"env": e.lower(), "profile": "p-" + m}), "sync": ("/argo/sync/mo", {"app": f"tag-{m}-svc"})}[kieu], m)
     assert k.get("ma"), (kieu, m, k)
     return k
@@ -603,14 +599,15 @@ def lap(kieu: str, m: str) -> dict:
 def gui(kieu: str, k: dict, m: str, da) -> tuple[int, dict]:
     """Gửi kế hoạch k của Project m, yêu cầu mang header da."""
     e = ENV_CAO[m] if kieu != "sync" else k["env"]
-    return http(*{"chay": ("/chay", {"ma": k["ma"], "xac_nhan": e}), "tag": ("/tag/chay", {"ma": k["ma"], "xac_nhan": "TAG"}), "fetch": ("/sm/fetch", {"ma": k["ma"], "xac_nhan": e.lower()}),
+    return http(*{"chay": ("/chay", {"ma": k["ma"], "xac_nhan": e}), "tag": ("/tag/chay", {"ma": k["ma"], "xac_nhan": "TAG"}),
                   "day": ("/sm/day", {"ma": k["ma"], "xac_nhan": e.lower(), "chon": [f"tag-{m}/svc"]}), "sync": ("/argo/sync", {"ma": k["ma"], "xac_nhan": e})}[kieu], da)
 
 
-KHO_KH = {"chay": jenkins.plans, "tag": mr.tag_plans, "fetch": sm.sm_plans, "day": sm.push_plans, "sync": argo.sync_plans}
-check("AC-203", "đủ bảy kho kế hoạch (Midnight thêm jenkins.replay_plans: Replay, Retrigger Helm, Rebuild), kho nào cũng là owner.Plans và được bỏ khi đặt lại mã",
+KHO_KH = {"chay": jenkins.plans, "tag": mr.tag_plans, "day": sm.push_plans, "sync": argo.sync_plans}
+# AC-618: Fetch cũ của trang 1.22 sắp gỡ cùng kho kế hoạch của nó: không tính kho đó (getattr), phép này xanh cả trước lẫn sau khi gỡ
+check("AC-203", "đủ sáu kho kế hoạch (Midnight thêm jenkins.replay_plans: Replay, Retrigger Helm, Rebuild), kho nào cũng là owner.Plans và được bỏ khi đặt lại mã",
       all(isinstance(d, owner.Plans) for d in [*KHO_KH.values(), argo_xoa.delete_plans, jenkins.replay_plans])
-      and {id(d) for d in KHO_KH.values()} | {id(argo_xoa.delete_plans), id(jenkins.replay_plans)} == {id(d) for d in owner.plan_stores})
+      and {id(d) for d in KHO_KH.values()} | {id(argo_xoa.delete_plans), id(jenkins.replay_plans)} == {id(d) for d in owner.plan_stores} - {id(getattr(sm, "sm_plans", None))})
 khong = lambda m: not jenkins.job_lock.locked()
 for kieu, kho in KHO_KH.items():
     k = lap(kieu, "tool")
@@ -618,7 +615,7 @@ for kieu, kho in KHO_KH.items():
     xong()
     kq = [gui(kieu, k, "tool", "pay"), gui(kieu, k, "tool", None)]  # header pay; không header, Project đang dùng là pay
     with du_an.scope("pay"):  # thẳng vào hàm, không qua server
-        kq.append((409, {"chay": lambda: jenkins.begin(k["ma"], "QA", ""), "tag": lambda: mr.run_tag(k["ma"], "TAG", ""), "fetch": lambda: sm.sm_fetch(k["ma"], "qa", [], ""),
+        kq.append((409, {"chay": lambda: jenkins.begin(k["ma"], "QA", ""), "tag": lambda: mr.run_tag(k["ma"], "TAG", ""),
                          "day": lambda: sm.sm_push(k["ma"], "qa", "", ["tag-tool/svc"]), "sync": lambda: argo.sync_run(k["ma"], k.get("env", ""), "")}[kieu]()))
     if BAT:  # không header: từ chối trước cả khi hỏi kế hoạch của ai
         check("AC-203", f"{kieu}: kế hoạch của tool gửi không header là 400", kq[1][0] == 400 and "did not say which project" in kq[1][1]["loi"], kq[1])
@@ -677,11 +674,6 @@ kp = lap("day", "pay")
 t.join()
 cham("execute", 0)
 check("AC-203", "pay dựng danh sách đúng lúc skill của tool sắp đọc tệp kế hoạch: tool đẩy đúng danh sách của tool, không đẩy của pay", day.read_text() == "tool acc-tool tag-tool/svc\n" and ra[0][1].get("ok") == ["tag-tool/svc"] and kp["account"] == "acc-pay", [day.read_text(), ra])
-k = lap("fetch", "tool")
-tep = T / "goc/plans/tag-tool/qa/fetch_plan.json"
-tep.write_text(tep.read_text().replace("acc-tool", "acc-la"))
-c, d = gui("fetch", k, "tool", "tool")
-check("AC-203", "tệp kế hoạch Fetch bị lượt khác đè: chạy đúng danh sách đã xem", c == 200 and json.loads((T / "goc/resources/tag-tool/qa/aws_secrets_qa.json").read_text())[0]["secret_value"]["CUA"] == "acc-tool", d)
 
 # job
 xong()
@@ -767,32 +759,50 @@ check("AC-203", "Add từ đúng Project đã quét thì được, Project đang
 http("/du-an/xoa", {"ma": "moi-quet"})
 project.last_scan.drop("tool")
 project.last_group.drop("tool")
-# Secrets
-http("/du-an/doi", {"ma": "tool"})
-k = lap("fetch", "tool")
-(T / "goc/resources/tag-tool/qa/aws_secrets_qa.json").unlink()
-kq = []
-cham("fetch", 1.2)
-t = threading.Thread(target=lambda: kq.append(gui("fetch", k, "tool", "tool" if BAT else None)))
-t.start()
-cho(sm.sm_lock.locked)
-time.sleep(0.2)
-http("/du-an/doi", {"ma": "pay"})
-kf = lap("fetch", "pay")
-r = gui("fetch", kf, "pay", "pay")[1]
-thay = chay()
-t.join()
-cham("fetch", 0)
-tep = json.loads((T / "goc/resources/tag-tool/qa/aws_secrets_qa.json").read_text())
-check("AC-204", "Fetch của tool đang chạy mà chuyển sang pay: ghi đúng tệp, đúng secret của tool; Fetch ở pay chờ, câu báo nêu Tool; dang_chay ghi Secrets",
-      kq[0][1].get("ket_qua") and tep[0]["secret_value"]["CUA"] == "acc-tool" and r.get("loi") == "A fetch is already running in Tool. Wait for it to finish." and thay == [{"du_an": "tool", "ten": "Tool", "viec": "Secrets"}]
+# Secrets — AC-618: Fetch của Midnight (POST /sm/fetch-mot, midnight.fetch) thay Fetch cũ /sm/lap + /sm/fetch
+from man.secret.cau import midnight  # noqa: E402
+from nguon.aws import sm_ds  # noqa: E402
+
+CU_MN = (midnight.secrets, midnight._profile, sm_ds.get_values)
+cho_lay = [0.0]
+
+
+def lay_gia(pid, region, names, out):
+    """sm_ds.get_values giả: value theo profile của yêu cầu (p-tool → acc-tool), không gọi AWS."""
+    time.sleep(cho_lay[0])
+    out.write_text(json.dumps([{"secret_key": n, "secret_value": {"CUA": "acc-" + pid.removeprefix("p-")}} for n in names]))
+    return 0, "", []
+
+
+fetch_mot = lambda m: {"profile": "p-" + m, "env": ENV_CAO[m], "ten": [f"tag-{m}/svc"], "xac_nhan": ENV_CAO[m]}
+tep_tool = T / "goc/resources/tag-tool/qa/aws_secrets_qa.json"
+tep_tool.unlink()
+http("/du-an/doi", {"ma": "pay"})  # Project đang chọn là pay: Fetch mang header tool phải ghi vào tool, không vào Project đang chọn
+kq, r, thay = [], {}, None
+try:
+    midnight.secrets = lambda pid, *a, **k: {"own": [{"name": du_an.tag() + "/svc", "env": e} for e in ("QA", "UAT")]}
+    midnight._profile = lambda pid: {"id": pid, "region": "ap-southeast-1"}
+    sm_ds.get_values = lay_gia
+    cho_lay[0] = 1.2
+    t = threading.Thread(target=lambda: kq.append(http("/sm/fetch-mot", fetch_mot("tool"), "tool")))
+    t.start()
+    cho(sm.sm_lock.locked)
+    time.sleep(0.2)
+    http("/du-an/doi", {"ma": "tool"})
+    http("/du-an/doi", {"ma": "pay"})
+    r = http("/sm/fetch-mot", fetch_mot("pay"), "pay" if BAT else None)[1]
+    thay = chay()
+    t.join()
+finally:
+    cho_lay[0] = 0
+    midnight.secrets, midnight._profile, sm_ds.get_values = CU_MN
+tep = json.loads(tep_tool.read_text()) if tep_tool.is_file() else None
+check("AC-204", "AC-618 Fetch (/sm/fetch-mot) của tool chạy lúc đang chọn pay, đổi Project giữa chừng: ghi đúng tệp, đúng secret của tool; Fetch ở pay chờ, câu báo nêu Tool; dang_chay ghi Secrets",
+      bool(kq) and kq[0][1].get("ok") and kq[0][1].get("tep") == "aws_secrets_qa.json" and tep and tep[0]["secret_value"]["CUA"] == "acc-tool"
+      and r.get("loi") == "A fetch or save is already running in Tool. Wait for it to finish." and thay == [{"du_an": "tool", "ten": "Tool", "viec": "Secrets"}]
       and not list((T / "goc/resources/tag-pay").glob("qa/*")), [kq, tep, r, thay])
-with du_an.scope("tool"):
-    ft = matrix.state_read()["fetch"]
-with du_an.scope("pay"):
-    fp = matrix.state_read()["fetch"]
-check("AC-204", "giờ Fetch ghi vào trạng thái của tool, không của pay", "qa" in ft and "qa" not in fp, [ft, fp])
-check("AC-204", "Activity của Fetch ghi tool", [x["du_an"] for x in tt() if x["thao_tac"] == "fetch"][-1] == "tool")
+check("AC-204", "AC-618 Activity của Fetch ghi tool", [x["du_an"] for x in tt() if x["thao_tac"] == "fetch"][-1:] == ["tool"])
+check("AC-204", "AC-618 hàm giả của Fetch đã trả về", (midnight.secrets, midnight._profile, sm_ds.get_values) == CU_MN)
 # Compare
 for m in ("ss1", "ss2"):
     du_an.add({**PAY, "ma": m, "ten": m.upper(), "sm_tag": "tag-" + m, "doi_chieu": True}, False)
@@ -942,8 +952,7 @@ VIEC = {
     "ma_tran": (70, lambda m, i, h: mot(m, i, h, "/sm/ma-tran", None, lambda x, d: d["env"] == SM_KIA[x] and [b["bien"] for b in d["hang"][0]["o"]["uat"]["ds"]] == ["CUA_" + x.upper()])),
     "doi_chieu": (40, lambda m, i, h: mot(m, i, h, "/sm/doi-chieu?env=uat&che_do=main", None, lambda x, d: d["ket_qua"]["dich"]["svc"]["bat_buoc_thieu"] == ["CUA_" + x.upper()])),
     "so_env": (40, lambda m, i, h: mot(m, i, h, "/sm/so-env", {"env_a": "sit", "env_b": "uat"}, lambda x, d: f"CHI_{x.upper()}_SIT" in chu(d))),
-    "lap": (40, lambda m, i, h: mot(m, i, True, "/sm/lap", {"env": "uat", "profile": "p-" + m}, lambda x, d: [k["key"] for k in d["muc"]] == sorted([f"tag-{x}/svc", f"tag-{x}/chi-{x}"]) and d["account"] == "acc-" + x)),
-    "profile_kia": (20, lambda m, i, h: mot(m, i, True, "/sm/lap", {"env": "uat", "profile": "p-" + KHAC[m]}, lambda x, d: "Locate has not confirmed" in d["loi"])),
+    "profile_kia": (20, lambda m, i, h: mot(m, i, True, "/sm/day-lap", {"env": "uat", "profile": "p-" + KHAC[m]}, lambda x, d: "Locate has not confirmed" in d["loi"])),
     "luu": (60, luu_secret),
     "secret_kia": (20, secret_kia),
     "ke_hoach": (40, ke_hoach),
@@ -954,7 +963,7 @@ VIEC = {
     "api": (50, lambda m, i, h: mot(m, i, True, "/api/req/luu", {"req": {"ten": f"yc-{m}-{i % 5}", "pp": "GET", "duong": "/x"}}, lambda x, d: all(q["ten"].startswith("yc-" + x) for q in d["req"]), ("Up to",)) if i % 2 else mot(
         m, i, h, "/api/trang", None, lambda x, d: all(q["ten"].startswith("yc-" + x) for q in d["req"]))),
     "bien": (30, lambda m, i, h: mot(m, i, h, "/api/bien?env=UAT", None, lambda x, d: f"svc.CHI_{x.upper()}_UAT" in d["secret"])),
-    "trang_thai": (70, trang_thai),
+    "trang_thai": (50, trang_thai),
     "lich_su": (40, lambda m, i, h: "" if all(x["id"] not in KIA_JOB[m] for x in json.loads(urllib.request.urlopen(urllib.request.Request(BASE + "/lich-su", headers={"X-Jig-Project": m}), timeout=30).read())) else "lịch sử lẫn"),
 }
 xong()
@@ -965,6 +974,7 @@ viec_nen = http("/chay", {"ma": jb, "xac_nhan": "UAT"}, "pa")[1]["viec"]  # job 
 KIA_JOB = {"pa": set(), "pb": {viec_nen}}
 rd = random.Random(20261125)
 ds = [t for t, (n, _) in VIEC.items() for _ in range(n)]
+check("SM-W3", f"AC-618 tổng trọng số VIEC bằng SO ({len(ds)} = {SO}), không cắt mất VIEC nào", len(ds) == SO and set(ds) == set(VIEC), [len(ds), sorted(set(VIEC) - set(ds))])
 ds = (ds * (SO // len(ds) + 1))[:SO]
 rd.shuffle(ds)
 viec = [(t, ("pa", "pb")[rd.randrange(2)], i, rd.random() > 0.25) for i, t in enumerate(ds)]

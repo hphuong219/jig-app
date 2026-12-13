@@ -28,7 +28,6 @@ SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
 DELETABLE_FILE = re.compile(r"^aws_secrets_[a-z]+\.(backup|truoc|fetch)-\d{4}-\d{2}-\d{2}-\d{4}\.json$")  # chỉ bản do trang này sinh; .truoc- là tên cũ (PRD 3b: .backup-)
 
 
-sm_plans = owner.Plans()
 push_plans = owner.Plans()
 plan_locks: dict[str, object] = {}  # đường tệp kế hoạch của skill -> khoá: lập và chạy không chen nhau, kể cả hai Project cùng tag
 FIELD_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,99}$")
@@ -349,96 +348,6 @@ def sm_measure(env: str) -> dict:
     items = [p.strip() for p in search.group(1).split(",")] if search else []
     aws.measured[env] = set(items)
     return {"log": log, "profile": items}
-
-
-def sm_plan(env: str, profile: str) -> dict:
-    if env not in config.SM_ENV or not config.PROFILE.match(profile) or profile not in aws.measured.get(env, ()):
-        return {"loi": "Locate has not confirmed that this profile holds secrets for this environment. Find profiles again."}
-    file = config.ROOT / "plans" / du_an.tag() / env / "fetch_plan.json"
-    with plan_file(file):
-        rc, log = aws.run_sm("match", "--profile", profile, "--env", env, "--project", du_an.tag(), "--services", ",".join(sorted(du_an.USED)))
-        if rc != 0 or not file.is_file():
-            return {"loi": "Could not build the key list. See the log. SSO has usually expired.", "log": log}
-        text = file.read_text(encoding="utf-8")
-    job_plan = json.loads(text)
-    if job_plan.get("env") != env or job_plan.get("profile") != profile:
-        return {"loi": "Plan file does not match the environment or profile. Build it again.", "log": log}
-    item = [{"key": i["secret_key"], "loai": i.get("type") or "?", "service": i.get("service") or "-", "khop": "+".join(i.get("match") or []),
-            "co_value": bool(i.get("has_value")), "chon": "leaf==service" in (i.get("match") or [])} for i in job_plan["items"]
-            if i.get("service") or du_an.secret_repos() is None]  # chỉ secret khớp repo đang dùng (ClassForMe giữ luật cũ): khớp tag mà không khớp repo (grounding…) thì bỏ
-    if not item:
-        return {"loi": "No matching keys.", "log": log}
-    code = secrets.token_urlsafe(16)
-    sm_plans[code] = {"env": env, "tep": str(file), "chu": text, "khoa": {m["key"] for m in item}, "account": job_plan.get("account"), "het": time.time() + config.PLAN_TTL}
-    root = config.ROOT / "resources" / du_an.tag() / env
-    target = root / f"aws_secrets_{env}.json"
-    note = "This is PROD: production secrets will be written to the Mac disk. " if env == "prod" else ""
-    if tep_tay.hand_made(root, env):
-        note += f"The current {target.name} was not written by Jig, so it is kept as aws_secrets_{env}.tay-<time>.json and never removed by Jig."
-    elif target.exists():
-        note += "The current file will be renamed to .backup-<time>, not lost."
-    return {"ma": code, "env": env, "profile": profile, "account": job_plan.get("account"), "muc": item, "log": log, "dich": str(target), "chu_y": note}
-
-
-def sm_fetch(code: str, confirm: str, drop: list[str], confirm_code: str = "") -> dict:
-    foreign = sm_plans.refusal(code)
-    if foreign:
-        return foreign
-    job_plan = sm_plans.get(code)
-    if not job_plan or job_plan["het"] < time.time():
-        sm_plans.pop(code, None)
-        return {"loi": "List expired or already used. Build it again."}
-    env = job_plan["env"]
-    typed = confirm.strip().upper() == env.upper()  # M-SM7: gõ chữ hoa như prototype; cầu so không phân biệt hoa thường như cau/confirm.py
-    refuse = codes.check_code(confirm_code) if env == "prod" and typed else None  # Q-M2: codes.check_code trả None ở đường Secrets
-    if refuse:
-        return {"loi": refuse, "giu": True}
-    sm_plans.pop(code, None)  # dùng một lần
-    if not typed:
-        return {"loi": "Environment name does not match. Build the list again."}
-    if not set(drop) <= job_plan["khoa"] or set(drop) == job_plan["khoa"]:
-        return {"loi": "Invalid key list. Build it again."}
-    if not sm_lock.acquire(blocking=False):
-        return {"loi": sm_lock.busy("A fetch is already running")}
-    try:
-        directory = config.ROOT / "resources" / du_an.tag() / env
-        directory.mkdir(parents=True, exist_ok=True)
-        tmp, root, at = directory / f"aws_secrets_{env}.moi.json", directory / f"aws_secrets_{env}.json", time.strftime("%Y-%m-%d-%H%M")
-        tmp.unlink(missing_ok=True)
-        plan = Path(job_plan["tep"])
-        with plan_file(plan):
-            if not plan.is_file() or plan.read_text(encoding="utf-8") != job_plan["chu"]:  # lượt lập khác đã đè: chạy đúng danh sách người dùng đã xem
-                plan.write_text(job_plan["chu"], encoding="utf-8")
-            rc, log = aws.run_sm("fetch", "--plan", str(plan), "--out", str(tmp), *(["--exclude", ",".join(drop)] if drop else []))
-        activity.log_event("FETCH", env, "account=%s" % job_plan["account"], "key=%d" % (len(job_plan["khoa"]) - len(drop)), "rc=%s" % rc)
-        activity.log_action("fetch", "ok" if rc == 0 and tmp.is_file() else aws_result(rc or 1, log), env=env, doi_tuong=job_plan["account"],
-                            ghi_chu="%d keys" % (len(job_plan["khoa"]) - len(drop)), nguon=aws_source(env))  # AC-617: như Push
-        if rc != 0 or not tmp.is_file():
-            tmp.unlink(missing_ok=True)
-            return {"loi": "Fetch failed. The old file is unchanged.", "log": log}
-        tmp.chmod(0o600)
-        if root.exists() and not file_count(root, tmp, False)["khac"]:  # không xoay, kẻo mất back-up thật
-            tmp.unlink()
-            tep_tay.mine(directory, env)  # giống AWS: bản dựng tay (nếu có) cũng chính là bản trên AWS
-            matrix.note_fetched(env)
-            return {"ket_qua": "Done. AWS matches the current file, so the file and its back-up are unchanged.", "log": log, "doi_chieu": start_compare(env, "build")}
-        hand, target = tep_tay.keep(directory, env, at), root  # PROD: bản dựng tay được giữ riêng (tep_tay.py), không xoay
-        old = directory / f"aws_secrets_{env}.backup-{at}.json" if root.exists() else None
-        if old:
-            root.rename(old)
-        tmp.rename(target)
-        tep_tay.mine(directory, env)
-        number = file_count(old or hand, target, False) if old or hand else None
-        keep = old  # back-up của lần này; bản tự đặt tên không tự xoá, chỉ đánh dấu thừa
-        for p in directory.glob("aws_secrets_*.json"):
-            if DELETABLE_FILE.match(p.name) and p != keep:
-                p.unlink()
-                activity.log_event("XOA-TU-DONG", env, p.name)
-        export.run_export()
-        matrix.note_fetched(env)
-        return {"ket_qua": f"Done. Wrote {target}." + (f" The file Jig did not write is kept as {hand.name}." if hand else "") + " The file holds real secrets, delete it when no longer needed.", "log": log, "so": number, "doi_chieu": start_compare(env, "build", target)}
-    finally:
-        sm_lock.release()
 
 
 def parse_diff(text: str) -> dict:

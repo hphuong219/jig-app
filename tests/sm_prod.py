@@ -5,7 +5,7 @@ Fill, Push, Add missing, Compare dùng được ở PROD; bản dựng tay cho g
     python3 tests/sm_prod.py
 
 Không gọi AWS: skill aws_sm.py giả giữ «AWS» ở một tệp JSON trong thư mục tạm. HOME, DEVOPS_TOOL_HOME, CAU_MA_TEP ở thư mục tạm. Value là giả.
-Chạy được trên cây 1.17 (b99a7f1) để thấy đỏ trước: chỉ gọi các hàm có từ bản đó.
+Fetch là Fetch của Midnight (midnight.fetch, /sm/fetch-mot; AC-619 gỡ Fetch cũ /sm/lap + /sm/fetch): danh sách SM, profile, get_values giả đọc cùng «AWS».
 """
 import json
 import os
@@ -59,7 +59,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
 (T / "cfg").mkdir()
 import du_an  # noqa: E402
 from cau import codes, config  # noqa: E402
-from man.secret.cau import sm
+from man.secret.cau import midnight, sm
 
 assert str(config.ROOT).startswith(str(T)) and str(config.CODE_FILE).startswith(str(T))
 if hasattr(du_an, "pin"):
@@ -94,10 +94,24 @@ def dat_aws(**k) -> None:
     AWS.write_text(json.dumps({f"aeh-{e}-api": v for e, v in k.items()}))
 
 
-def fetch(env: str, ma: str = MA) -> dict:
-    sm.sm_measure(env)
-    k = sm.sm_plan(env, "p-" + env)
-    return sm.sm_fetch(k["ma"], env, [], ma)
+def _ds(pid: str, new: bool = False) -> dict:  # danh sách SM giả: mọi secret của «AWS», env theo tên aeh-<env>-…
+    return {"own": [{"name": k, "env": k.split("-")[1].upper()} for k in json.loads(AWS.read_text())]}
+
+
+def _lay(pid, region, names, out):  # get_values giả (AC-383: trả thêm tên AWS từ chối)
+    aws = json.loads(AWS.read_text())
+    out.write_text(json.dumps([{"secret_key": n, "secret_value": aws[n]} for n in names]))
+    return 0, "", []
+
+
+def fetch(env: str, go: str | None = None) -> dict:
+    """Fetch mọi secret của env trong «AWS» qua midnight.fetch, gõ tên env (chữ hoa như trang, M-SM7)."""
+    E = env.upper()
+    return midnight.fetch({"profile": "p-" + env, "env": E, "ten": [x["name"] for x in _ds("")["own"] if x["env"] == E], "xac_nhan": E if go is None else go})
+
+
+midnight.secrets, midnight.sm_ds.get_values = _ds, _lay  # AC-619: không gọi AWS; ca_vai thay riêng rồi trả về đúng các hàm này
+midnight._profile = lambda pid: {"id": pid, "region": "ap-southeast-1", "status": "ok", "envs": []}
 
 
 def cho_so() -> None:
@@ -111,27 +125,24 @@ gia = lambda p: json.loads(p.read_text())[0]["secret_value"]
 
 
 def ca_fetch():
+    """AC-619 (Q-2): trên Fetch mới. Bỏ ca «sai mã» (Fetch không hỏi mã, Q-M2), «chu_y danh sách PROD» (không còn bước danh sách),
+    «AWS không đổi thì không xoay» (midnight.fetch luôn ghi qua write_current_file, bản trước thành .backup-)."""
     dat_aws(prod={"DB_URL": "p1", "KEY": "k"}, uat={"DB_URL": "u1", "KEY": "k", "CHI_UAT": "c"})
-    k = sm.sm_plan("prod", "p-prod") if sm.sm_measure("prod") else None
-    check("Fetch PROD: danh sách nói ghi tệp làm việc aws_secrets_prod.json, vẫn cảnh báo PROD ra đĩa", k and k["dich"].endswith("/prod/aws_secrets_prod.json") and "PROD" in k["chu_y"], k)
-    r = sm.sm_fetch(k["ma"], "prod", [], "sai-ma")
-    check("Fetch PROD sai mã: từ chối, không ghi tệp nào", r.get("giu") and "loi" in r and tep() == [], [r, tep()])
-    r = sm.sm_fetch(k["ma"], "PRD", [], MA)  # M-SM7: gõ chữ hoa «PROD» là đúng (cầu so không phân biệt hoa thường); tên sai thật thì từ chối
-    check("Fetch PROD gõ sai tên env: từ chối, không ghi", "loi" in r and tep() == [], [r, tep()])
+    r = fetch("prod", "PRD")  # M-SM7: gõ chữ hoa «PROD» là đúng (cầu so không phân biệt hoa thường); tên sai thật thì từ chối
+    check("Fetch PROD gõ sai tên env: từ chối, không ghi", r.get("can_go_env") == "PROD" and tep() == [], [r, tep()])
     r = fetch("prod")
     cho_so()
-    check("Fetch PROD đúng mã: ghi aws_secrets_prod.json, quyền 600, đúng value của AWS", "loi" not in r and tep() == ["aws_secrets_prod.json"] and stat.S_IMODE(LAM.stat().st_mode) == 0o600 and gia(LAM) == {"DB_URL": "p1", "KEY": "k"}, [r, tep()])
-    r = fetch("prod")
-    cho_so()
-    check("Fetch PROD lần nữa khi AWS không đổi: không xoay, không có back-up", "unchanged" in r.get("ket_qua", "") and tep() == ["aws_secrets_prod.json"], [r, tep()])
+    check("Fetch PROD gõ đúng tên env: ghi aws_secrets_prod.json, quyền 600, đúng value của AWS", r.get("ok") and tep() == ["aws_secrets_prod.json"] and stat.S_IMODE(LAM.stat().st_mode) == 0o600 and gia(LAM) == {"DB_URL": "p1", "KEY": "k"}, [r, tep()])
     dat_aws(prod={"DB_URL": "p2", "KEY": "k"}, uat={"DB_URL": "u1", "KEY": "k", "CHI_UAT": "c"})
     r = fetch("prod")
     cho_so()
+    check("AC-622: Fetch PROD lần đầu rồi lần hai: không sinh .tay- nào, tệp làm việc vẫn đúng tên", r.get("ok") and not [x for x in tep() if ".tay-" in x] and LAM.is_file(), [r, tep()])
     bk = [x for x in tep() if ".backup-" in x]
-    check("AWS đổi: tệp cũ thành .backup-, tệp làm việc là bản mới", len(bk) == 1 and gia(LAM)["DB_URL"] == "p2" and gia(D("prod") / bk[0])["DB_URL"] == "p1", [r, tep()])
+    check("AWS đổi: tệp cũ thành đúng một .backup-, tệp làm việc là bản mới", r.get("ok") and len(bk) == 1 and gia(LAM)["DB_URL"] == "p2" and gia(D("prod") / bk[0])["DB_URL"] == "p1", [r, tep()])
 
 
 def ca_fill_push():
+    sm.sm_measure("prod")  # /sm/day-lap còn đòi locate (Fetch mới không dò)
     f = sm.sm_fields("prod")
     ten = sorted(t["ten"] for s in f.get("service", []) for t in s["truong"])
     check("Fill secrets PROD thấy field của tệp làm việc", not f.get("loi") and ten == ["DB_URL", "KEY"], f)
@@ -209,21 +220,20 @@ def ca_tay():
     D("prod").mkdir(parents=True)
     LAM.write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "golive", "KEY": "tay"}}]))
     (D("prod") / "aws_secrets_prod.fetch-2026-11-01-0900.json").write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "cu"}}]))
-    k = sm.sm_plan("prod", "p-prod") if sm.sm_measure("prod") else None
-    check("bản dựng tay có sẵn: danh sách Fetch nói sẽ giữ nó riêng", k and "not written by Jig" in k.get("chu_y", ""), k)
     r = fetch("prod")
     cho_so()
     tay = [x for x in tep() if ".tay-" in x]
     check("Fetch PROD lần đầu sau nâng cấp: bản dựng tay giữ nguyên nội dung ở .tay-, tệp làm việc là bản của AWS, câu báo nói vậy", len(tay) == 1 and gia(D("prod") / tay[0]) == {"DB_URL": "golive", "KEY": "tay"}
           and gia(LAM)["DB_URL"] == "p2" and tay[0] in r.get("ket_qua", ""), [r, tep()])
-    check("bản .fetch- cũ theo luật dọn hiện có (bản cũ cũng dọn khi Fetch PROD), bản dựng tay không bị dọn", "aws_secrets_prod.fetch-2026-11-01-0900.json" not in tep() and len(tay) == 1, tep())
+    check("lần Fetch giữ bản dựng tay không dọn gì: bản .fetch- cũ còn tới lần Fetch sau", "aws_secrets_prod.fetch-2026-11-01-0900.json" in tep(), tep())
     dat_aws(prod={"DB_URL": "p3", "KEY": "k2", "CHI_UAT": "c"}, uat={"DB_URL": "u1", "KEY": "k", "CHI_UAT": "c"})
     for _ in range(2):
         fetch("prod")
         cho_so()
         time.sleep(0.01)
         dat_aws(prod={"DB_URL": "p4", "KEY": "k2"}, uat={"DB_URL": "u1", "KEY": "k", "CHI_UAT": "c"})
-    check("các lần Fetch sau: bản Jig ghi xoay .backup- như env khác, bản dựng tay vẫn còn", [x for x in tep() if ".tay-" in x] == tay and len([x for x in tep() if ".backup-" in x]) == 1, tep())
+    check("các lần Fetch sau: bản Jig ghi xoay .backup- như env khác, bản .fetch- cũ bị dọn, bản dựng tay vẫn còn",
+          "aws_secrets_prod.fetch-2026-11-01-0900.json" not in tep() and [x for x in tep() if ".tay-" in x] == tay and len([x for x in tep() if ".backup-" in x]) == 1, tep())
     check("Files: bản dựng tay không bị đánh dấu thừa", tay[0] not in sm.extra_version("prod"), sm.extra_version("prod"))
     LAM.write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "sua-tay", "KEY": "x"}}]))
     r = sm.sm_save("prod", {"aeh-prod-api": {"KEY": "y"}}, MA)
