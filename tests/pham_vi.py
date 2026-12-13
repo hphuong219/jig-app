@@ -101,6 +101,15 @@ with du_an.scope("tool") as p:
     b = du_an.to_chuc.url("jenkins").rstrip("/")
     check("AC-201", "build của Project kia, cùng tên repo, không được nhận là của mình", du_an.of_build(b + "/job/tool/job/QA/job/svc/7/") == ("QA", "svc") and du_an.of_build(b + "/job/pay/job/UAT/job/svc/7/") is None)
 check("AC-201", "ra khỏi scope là về Project đang dùng", nhu_cu(NAY) == [])
+# AC-422 (D-80): du-an.json cũ có prod:true và PROD trong envs: năm tên của scope vẫn như Project không khai PROD (ENV_ORDER không có PROD)
+_goc = DS.read_text(encoding="utf-8")
+DS.write_text(json.dumps({"dang": "pay", "prod": True, "ds": [PAY, {**TOOL, "envs": [*TOOL["envs"], "PROD"]}], "ghi_de": {}}), encoding="utf-8")
+try:
+    with du_an.scope("tool"):
+        _sai = nhu_cu(KIA)
+finally:
+    DS.write_text(_goc, encoding="utf-8")
+check("AC-422", "tệp cũ prod:true, envs tool có PROD: trong scope tool năm tên như KIA (ENV_ORDER không PROD, ENV_JENKINS prod = PROD)", _sai == [], _sai)
 try:
     with du_an.scope("tool"):
         raise KeyError("x")
