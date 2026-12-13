@@ -29,7 +29,7 @@ from cau import activity, config, confirm, export, owner, prod_access, runner, w
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
 from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
-from man.secret.cau import goi_y, sm
+from man.secret.cau import goi_y, sm, tep_tay
 
 LIST_TTL = 60  # giây, PRD §7 «đệm 60 giây»
 SECRET_NAME = re.compile(r"^[\w/+=.@-]{1,512}$")
@@ -388,6 +388,7 @@ def fetch(d: dict) -> dict:
             t2.write_text(json.dumps(sorted(items + list(new.values()), key=lambda x: x["secret_key"]), ensure_ascii=False, indent=2), encoding="utf-8")
             t2.chmod(0o600)
             t2.replace(root)
+            tep_tay.mine(directory, e)  # AC-622: tệp Jig vừa ghi không phải bản sửa tay, lần Fetch/Save sau không đổi tên .tay-
             kept = ""
         activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
         activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name), nguon=sm.aws_source(e))
