@@ -15,6 +15,7 @@ from du_an import AUTO_APPROVE
 from cau import activity, codes, config, owner, runner
 from nguon.jenkins.client import END, GATE_LINE
 from nguon.jenkins.client import envs as jk_envs
+from nguon.jenkins.client import learn_job_denied as jk_learn
 
 TICK = int(os.environ.get("CAU_NHIP", "60"))
 
@@ -230,6 +231,8 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             activity.log_event("TRIGGER", env, m["ten"], *m["params"], "rc=%s" % rc, search.group(1) if search else "")
             activity.log_action("trigger", "ok" if search else activity.write_res(rc or 1, out), nguon=prod_source(env), env=env, repo=m["ten"], doi_tuong=search.group(1) if search else "",
                          ref=" ".join(m["params"]), gate=" ".join(m["gate"]) if env not in du_an.NOT_APPROVABLE else "no gate")
+            if not search and prod_source(env) and runner.classify(rc or 1, out)["kieu"] == "quyen":  # AC-605: Jenkins PROD 403 → lần sau nút job này tắt
+                jk_learn(env, m["ten"], "build", project=v.get("du_an") or "")
             if rc != 0 and not search and runner.classify(rc, out, write=True)["kieu"] == "khong_ro":
                 add(f"UNKNOWN: No answer from Jenkins for {m['ten']}, so it may have been triggered. Batch stopped. Check Jenkins before running again.")
                 v["trang_thai"] = "loi"
@@ -409,6 +412,8 @@ def replay_begin(code: str, kind: str) -> dict:
         note = (f"Retrigger Helm of #{m['so']} · Approval of #{m['so']} is reused" if kind == "helm" else f"Replay of #{m['so']} · {', '.join(m['bo'])} disabled")
         if r.get("loi"):
             res = "khong_ro" if r.get("kieu") == "khong_ro" else "tu_choi" if r.get("kieu") in ("quyen", "het_han") else "loi"
+            if r.get("kieu") == "quyen" and prod_source(plan["env"]):  # AC-605: học 403 theo job (Replay cần Configure; Restart from Stage cần Build)
+                jk_learn(plan["env"], m["repo"], "replay" if kind == "replay" else "build")
             activity.log_action("trigger", res, nguon=prod_source(plan["env"]), env=plan["env"], repo=m["repo"], doi_tuong=m["url"], ref=f"#{m['so']}", ghi_chu=note)
             out.append({"repo": m["repo"], "so": m["so"], "loi": r["loi"]})
             continue

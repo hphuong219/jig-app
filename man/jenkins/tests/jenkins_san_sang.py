@@ -141,6 +141,13 @@ k = MJ.ready({"env": ["PROD"]})
 check("AC-373", "/jenkins/quyen env PROD: không chặn (dang_kiem), kiểm ở nền", k.get("ap_dung") is True and (k.get("san_sang") or {}).get("trang_thai") == "dang_kiem", k)
 r = prod_access.one("", "jenkins", wait=True)
 check("AC-373", "prod_access.one: san_sang với danh tính", r.get("trang_thai") == "san_sang" and r.get("danh_tinh") == "tester (Tester)", r)
+# AC-605: lần đầu san_sang, /jenkins/quyen xếp một lượt nền `quyen PROD` (tiến trình con cũng GET /me); chờ nó xong rồi mới đếm /me của C-PROD-1
+MJ.ready({"env": ["PROD"]})
+for _ in range(300):
+    with C._rights_lock:
+        if not any(len(x) == 5 and x[2] == "job" for x in C._bay):
+            break
+    time.sleep(0.05)
 n0 = len(me_calls())
 k = MJ.ready({"env": ["PROD"]})
 check("AC-373", "đọc lại không moi: dùng đệm, không gọi Jenkins", (k.get("san_sang") or {}).get("trang_thai") == "san_sang" and len(me_calls()) == n0, k)

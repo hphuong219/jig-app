@@ -5,6 +5,7 @@ Hàm công khai: status_table(new), clusters(), me(new), pending(new), check_gat
 prod_ready(ws, fresh), forget_prod() (AC-373: C-PROD-1 của Jenkins PROD, màn Jenkins đăng ký vào cau/prod_access);
 prod_configured(ws), envs() (AC-412, D-80: tab PROD của Jenkins theo URL Jenkins PROD, không theo Project);
 prod_user(), submit_overlays(project, builds), submit_overlay(b), learn_denied(url, id), submit_rights_forget() (AC-603, D-112: quyền submit build PROD, đệm 10 phút, kiểm nền).
+job_rights(ws, env, fresh, project), learn_job_denied(env, repo, act, project) (AC-605, D-112: quyền Build, Replay theo job của màn Jenkins, cùng đệm và kiểm nền).
 Hằng: END, GATE_PASS, GATE_FAIL, GATE_LINE. Màn Jenkins, Waiting, GitLab gọi qua đây, không gọi mã của nhau."""
 
 from __future__ import annotations
@@ -147,10 +148,14 @@ def prod_ready(ws: str, fresh: bool = False) -> dict:
 
 def forget_prod() -> None:
     """Bỏ đệm C-PROD-1 (prod_access.forget("jenkins") gọi qua quen: lưu hay quên token PROD, Refresh của màn Jenkins).
-    AC-603: bỏ luôn quyền submit đã đọc (submit_rights_forget); mục đã học 403 giữ (khoá theo id user, hết hạn sau LEARN_TTL)."""
+    AC-603: bỏ luôn quyền submit đã đọc (submit_rights_forget); mục đã học 403 giữ (khoá theo id user, hết hạn sau LEARN_TTL).
+    AC-605: bỏ cả quyền theo job đã đọc (Refresh màn Jenkins kiểm lại ở nền); mục job đã học 403 cũng giữ."""
     with _prod_lock:
         _prod.clear()
     submit_rights_forget()
+    with _rights_lock:
+        for k in [k for k in _rights if len(k) == 5 and k[2] == "job"]:
+            del _rights[k]
 
 
 # ── AC-603 (FR-235, FR-236, D-112, C-PROD-2): quyền submit của build PROD đệm ở cầu ──
@@ -166,9 +171,12 @@ NOT_YET = "Permission not checked yet."
 DENIED = "Jenkins PROD refused this step for your account (403)."  # trùng câu của Waiting (man/cho/cau/board.py DENIED)
 _now = time.time  # test thay đồng hồ
 _rights: dict = {}  # (địa chỉ PROD, id user, "duyet", url, id input) -> (lúc đọc, {"submit", "ly_do"}); (địa chỉ PROD, "toi") -> (lúc, id user)
+#                    AC-605: (địa chỉ PROD, id user, "job", Project, env) -> (lúc đọc, {"job": {repo: {quyen, ly_do}}, "duong"})
 _hoc: dict = {}  # (địa chỉ PROD, id user, "duyet", url, id input) -> (lúc học, lý do 403); Refresh không xoá
+#                 AC-605: (địa chỉ PROD, id user, "job", Project, env, repo, "build"|"replay") -> (lúc học, lý do 403)
 _bay: dict = {}  # (địa chỉ PROD, id user) -> {(url, id input): Project} chờ lượt sau của luồng nền đang chạy (single-flight)
-_hoi: dict = {}  # (địa chỉ PROD, id user, url, id input) -> lúc xếp kiểm gần nhất: không xếp lại trong RIGHTS_STALE
+#                 AC-605: (địa chỉ PROD, id user, "job", Project, env) -> {} khi lượt nền `quyen <env>` đang chạy
+_hoi: dict = {}  # (địa chỉ PROD, id user, url, id input) -> lúc xếp kiểm gần nhất: không xếp lại trong RIGHTS_STALE (AC-605: cả khoá job)
 _rights_lock = threading.Lock()
 
 
@@ -304,9 +312,103 @@ def learn_denied(url: str, id_input: str, ly_do: str = DENIED) -> None:
 def submit_rights_forget() -> None:
     """Refresh của Waiting: bỏ quyền submit đã đọc (lượt overlay sau xếp kiểm nền ngay). Không bỏ mục đã học 403, không dừng luồng đang chạy."""
     with _rights_lock:
-        for k in [k for k in _rights if len(k) == 5]:
+        for k in [k for k in _rights if len(k) == 5 and k[2] == "duyet"]:
             del _rights[k]
         _hoi.clear()
+
+
+# ── AC-605 (FR-235, D-112, Q-374-3, C-PROD-2): quyền Build, Replay theo job ở màn Jenkins, cùng luật đệm với quyền submit ──
+# /jenkins/quyen?env=PROD trả đệm ngay (không chờ Jenkins); thiếu hay quá RIGHTS_STALE → một lượt nền `quyen <env>` mỗi (địa chỉ, user, Project, env);
+# quá RIGHTS_TTL → coi như chưa đọc (null, Q-374-5). Jenkins PROD trả 403 khi trigger, replay → học LEARN_TTL giây, Refresh không xoá.
+JOB_ACTS = ("build", "replay")
+JOB_DENIED = {"build": "Jenkins PROD refused to build this job for your account (403).",
+              "replay": "Jenkins PROD refused to replay this job for your account (403)."}
+
+
+def _job_key(env: str, project: str) -> tuple:
+    return (to_chuc.cluster_url("jenkins", "prod"), prod_user(), "job", str(project or du_an.code()), str(env))
+
+
+def _job_clean(job) -> dict:
+    """Khuôn `job` của lệnh con → {repo: {"quyen": {build, replay}, "ly_do": {…}}}; giá trị lạ là null."""
+    out = {}
+    for repo, v in (job or {}).items() if isinstance(job, dict) else ():
+        if not isinstance(v, dict):
+            continue
+        q, ly = v.get("quyen") if isinstance(v.get("quyen"), dict) else {}, v.get("ly_do") if isinstance(v.get("ly_do"), dict) else {}
+        qq = {a: q.get(a) if isinstance(q.get(a), bool) else None for a in JOB_ACTS}
+        out[str(repo)] = {"quyen": qq, "ly_do": {a: "" if qq[a] is True else str(ly.get(a) or ("" if qq[a] is False else NOT_YET))[:400] for a in JOB_ACTS}}
+    return out
+
+
+def job_rights(ws: str, env: str, fresh: bool = False, project: str = "") -> dict:
+    """Quyền theo job của env cụm prod cho nút của màn Jenkins: {"job": {repo: {quyen, ly_do}}, "duong", "quyen_luc", "kiem_quyen"}.
+    Chỉ đọc đệm (không gọi Jenkins ở luồng yêu cầu); repo chưa đọc thì không có trong `job` (trang coi là null, «Permission not checked»).
+    Mục đã học 403 luôn đè thành false. fresh (Refresh): bỏ mục đọc của khoá này rồi kiểm nền ngay. kiem_quyen: lượt nền đang chạy (trang hỏi lại)."""
+    k, now = _job_key(env, project), _now()
+    with _rights_lock:
+        if fresh:
+            _rights.pop(k, None)
+            _hoi.pop(k, None)
+        hit = _rights.get(k)
+        if hit and now - hit[0] >= RIGHTS_TTL:
+            hit = None
+        job = _job_clean(hit[1].get("job")) if hit else {}
+        for hk, hv in _hoc.items():
+            if len(hk) == 7 and hk[:5] == k and now - hv[0] < LEARN_TTL:
+                m = job.setdefault(hk[5], {"quyen": {a: None for a in JOB_ACTS}, "ly_do": {a: NOT_YET for a in JOB_ACTS}})
+                m["quyen"][hk[6]], m["ly_do"][hk[6]] = False, hv[1]
+    if (not hit or now - hit[0] >= RIGHTS_STALE) and k[0] and k[3]:
+        _queue_job(k)
+    with _rights_lock:
+        kiem = k in _bay
+    return {"job": job, "duong": str(hit[1].get("duong") or "") if hit else "", "quyen_luc": int(hit[0]) if hit else 0, "kiem_quyen": kiem}
+
+
+def _queue_job(k: tuple) -> None:
+    """Một lượt nền `quyen <env>` cho khoá job: đang chạy, hay đã xếp trong RIGHTS_STALE giây (kể cả khi lượt đó lỗi), thì thôi."""
+    now = _now()
+    with _rights_lock:
+        if k in _bay or (k in _hoi and now - _hoi[k] < RIGHTS_STALE):
+            return
+        _hoi[k], _bay[k] = now, {}
+    # Ngữ cảnh rỗng như _queue_submit: không mang tác vụ của yêu cầu (Cancel không giết, không vào chỉ báo); Project nêu đích danh
+    threading.Thread(target=contextvars.Context().run, args=(_job_read, k), daemon=True, name="jig-quyen-job").start()
+
+
+def _job_read(k: tuple) -> None:
+    """Lệnh `quyen <env>` ở tiến trình con; ghi đệm theo `toi` con trả. Lỗi hay chưa san_sang: không ghi (mục cũ hết hạn tự nhiên)."""
+    base, _, _, project, env = k
+    try:
+        rc, out = runner.run("quyen", env, limit=RIGHTS_LIMIT, project=project)
+        d = None
+        for line in reversed((out or "").strip().splitlines()):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            break
+        if rc == 0 and isinstance(d, dict) and d.get("toi") and isinstance(d.get("job"), dict):
+            toi, now = str(d["toi"]), _now()
+            with _rights_lock:
+                _rights[(base, "toi")] = (now, toi)
+                _rights[(base, toi, "job", project, env)] = (now, {"job": _job_clean(d["job"]), "duong": str(d.get("duong") or "")})
+    except Exception:  # noqa: BLE001 — luồng nền không được chết vì một lượt hỏng
+        pass
+    finally:
+        with _rights_lock:
+            _bay.pop(k, None)
+
+
+def learn_job_denied(env: str, repo: str, act: str, project: str = "") -> None:
+    """Jenkins PROD trả 403 khi trigger (act build) hay replay job này: giữ LEARN_TTL giây, đè kết quả đọc; Refresh, forget_prod không xoá."""
+    if act not in JOB_ACTS:
+        return
+    k, now = _job_key(env, project), _now()
+    with _rights_lock:
+        for x in [x for x, v in _hoc.items() if now - v[0] >= LEARN_TTL]:
+            del _hoc[x]
+        _hoc[(*k, str(repo), act)] = (now, JOB_DENIED[act])
 
 
 def check_gate(b: dict, new: bool = False) -> dict:

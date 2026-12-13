@@ -219,18 +219,37 @@ JIG.screen('jenkins', {
     const pgOff = (act) => { const g = pgOf(act); return !!g && !g.on; };
     const pgAttr = (act) => (pgOff(act) ? ' disabled aria-disabled="true" data-pg-tat aria-describedby="pg-jenkins"' : '');
     const pgTat = (e) => !!(e && e.target && e.target.closest && e.target.closest('[data-pg-tat]'));
-    const paKey = () => JSON.stringify(pgSrc() && [pgSrc().trang_thai, pgSrc().ma, pgSrc().ly_do]);
-    // → true khi trạng thái đổi (người gọi vẽ lại). moi: Refresh, bỏ đệm C-PROD-1 ở cầu.
+    const paKey = () => JSON.stringify(pgSrc() && [pgSrc().trang_thai, pgSrc().ma, pgSrc().ly_do, d.pa.jobs || null]);
+    // ── AC-605 (C-PROD-2, D-112): quyền Build, Replay theo job (/jenkins/quyen → client.job_rights, đệm ở cầu, kiểm nền). Mỗi Project một bảng
+    // jobs[da][repo] = { quyen: { build, replay }, ly_do }. Repo chưa đọc: quyen {} → prodGate chua_ro (nút bật kèm «Permission not checked»).
+    // false: nút, ô chọn tắt, lý do là chữ .pg-why cạnh nút (không chỉ title). Nguồn chưa san_sang: luật C-PROD-1 cũ (callout pg-jenkins).
+    const jobQ = (da, svc) => { const t = d.pa && d.pa.jobs && d.pa.jobs[da || '']; return (t && t[svc]) || { quyen: {}, ly_do: {} }; };
+    const pgJob = (da, svc, act) => (prodSide() && !(d.pa && d.pa.ap_dung === false) ? JIG.prodGate(pgSrc(), jobQ(da, svc), act) : null);
+    const pgJobOff = (j, act) => { const g = pgJob(j.da, j.svc, act); return !!g && !g.on; };
+    const pwId = (da, svc, act) => `jk-pw-${String((da ? da + '-' : '') + svc).replace(/[^\w-]/g, '_')}-${act}`;
+    // → [thuộc tính của nút hay ô, chữ lý do đặt ngay sau]. Nguồn (dang_kiem, chưa san_sang): như pgAttr; mục: .pg-why theo id riêng
+    const pgRow = (da, svc, act) => {
+      const g = pgJob(da, svc, act); if (!g) return ['', ''];
+      if (g.of === 'src') return [g.on ? '' : ' disabled aria-disabled="true" data-pg-tat aria-describedby="pg-jenkins"', ''];
+      const id = pwId(da, svc, act);
+      if (g.tt === 'chua_ro') return [` aria-describedby="${id}"`, `<small class="pg-why pg-chua" id="${id}">Permission not checked</small>`];
+      if (g.on) return ['', ''];
+      return [` disabled aria-disabled="true" data-pg-tat aria-describedby="${id}"`, `<small class="pg-why" id="${id}">${esc(g.why)}</small>`];
+    };
+    // → true khi trạng thái đổi (người gọi vẽ lại). moi: Refresh, bỏ đệm C-PROD-1 ở cầu (và quyền theo job đã đọc, AC-605).
     async function readPa(moi) {
       clearTimeout(paTimer);
       const before = paKey();
       if (!prodSide()) { d.pa = null; return before !== paKey(); }
       const env = d.env;
-      const k = await call(`/jenkins/quyen?env=${encodeURIComponent(env)}${moi ? '&moi=1' : ''}`);
+      // AC-605: workspace nhiều Project: quyền theo job của từng Project (repo là của Project). moi chỉ đi ở lượt đầu: quên của cầu là của cả máy
+      const res = await Promise.all(P.list.map((da, i) => call(`/jenkins/quyen?env=${encodeURIComponent(env)}${moi && !i ? '&moi=1' : ''}`, null, multi() ? da : '').then((k) => [multi() ? da : '', k])));
+      const k = res[0][1];
       if (env !== d.env || !host.isConnected) return false;
       d.pa = k && !k.loi ? k : { ap_dung: true, san_sang: { nguon: 'jenkins', trang_thai: 'loi', ly_do: (k && k.loi) || 'Jig cannot be reached.', sua: 'setup:prod:jenkins' } };
+      d.pa.jobs = Object.fromEntries(res.filter(([, x]) => x && !x.loi && x.job).map(([da, x]) => [da, x.job]));
       const s = pgSrc();
-      if (d.pa.ap_dung !== false && (!s || s.trang_thai === 'dang_kiem' || s.kiem_lai)) {
+      if (d.pa.ap_dung !== false && (!s || s.trang_thai === 'dang_kiem' || s.kiem_lai || res.some(([, x]) => x && x.kiem_quyen))) {
         paTimer = setTimeout(async () => { if (host.isConnected && await readPa(false) && S.mode !== 'history' && d.loaded) draw(false); }, PA_MS);
       }
       const ch = before !== paKey();
@@ -318,21 +337,29 @@ JIG.screen('jenkins', {
       const log = `<button class="btn ghost icon sm" data-a="log" data-tip="${j.status === 'running' ? 'Live log' : 'Log'}" aria-label="Log">${icon('log')}</button>`;
       if (j.status === 'failed') {
         const k = j.fail ? j.fail.sua : 'rebuild';
-        const fix = k === 'replay' ? `<button class="btn sm jk-fix" data-a="replay"${pgAttr('replay')} data-tip="Jenkins Replay: same parameters, ${esc(j.bo[0])} stage disabled">${icon('skip')}Replay, skip ${esc(j.bo[0])}</button>`
-          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm"${pgAttr('build')} data-tip="Run only the Helm deploy job again, same image">${brand('helm', 10, { tile: true })}Retrigger Helm</button>`
-            : `<button class="btn sm" data-a="rebuild"${pgAttr('build')}>${icon('replay')}Rebuild</button>`;
+        const [a, why] = pgRow(j.da, j.svc, k === 'replay' ? 'replay' : 'build'); // AC-605: quyền theo job, lý do là chữ cạnh nút
+        const btn = k === 'replay' ? `<button class="btn sm jk-fix" data-a="replay"${a} data-tip="Jenkins Replay: same parameters, ${esc(j.bo[0])} stage disabled">${icon('skip')}Replay, skip ${esc(j.bo[0])}</button>`
+          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm"${a} data-tip="Run only the Helm deploy job again, same image">${brand('helm', 10, { tile: true })}Retrigger Helm</button>`
+            : `<button class="btn sm" data-a="rebuild"${a}>${icon('replay')}Rebuild</button>`;
+        const fix = why ? `<span class="jk-pgw">${btn}${why}</span>` : btn;
         return `<button class="btn sm jk-whyb ${S.open.has(j.key) ? 'on' : ''}" data-a="why" aria-expanded="${S.open.has(j.key)}">${icon('info')}Why failed?</button>${fix}${ext}`;
       }
-      if (j.status === 'rejected') return `<button class="btn sm" data-a="rebuild"${pgAttr('build')}>${icon('replay')}Rebuild</button>${log}${ext}`;
+      if (j.status === 'rejected') { const [a, why] = pgRow(j.da, j.svc, 'build'), btn = `<button class="btn sm" data-a="rebuild"${a}>${icon('replay')}Rebuild</button>`; return `${why ? `<span class="jk-pgw">${btn}${why}</span>` : btn}${log}${ext}`; }
       if (j.status === 'waiting') return `<a class="btn sm jk-fix" href="#cho/jenkins" data-top="cho/jenkins">${icon('hourglass')}Review in Waiting</a>${log}${ext}`;
       return log + ext;
     }
+    // AC-605: ô chọn Replay của job không có quyền Replay thì tắt (bỏ khỏi lựa chọn); lý do đã nằm cạnh nút Replay của chính hàng đó
+    const rselBox = (j) => {
+      const off = pgJobOff(j, 'replay');
+      return `<input type="checkbox" class="check jk-rck" data-rsel ${S.rsel.has(j.key) && !off ? 'checked' : ''}${off ? ` disabled aria-disabled="true" data-pg-tat aria-describedby="${pwId(j.da, j.svc, 'replay')}"` : ''} aria-label="Select ${esc(j.svc)} #${esc(j.id)} for replay" data-tip="Select to replay several">`;
+    };
+    const canPick = (j) => canReplay(j) && !pgJobOff(j, 'replay');
     function rowHTML(j, i) {
       const extra = j.mode === 'replay' ? `<span class="jk-mark" data-tip="Cause: Replayed #${esc(j.prev)} · ${esc(j.bo[0])} disabled">${icon('skip')}Replayed #${esc(j.prev)}</span>`
         : j.mode === 'helm' ? `<span class="jk-mark" data-tip="Helm job retriggered from #${esc(j.prev)}">${icon('refresh')}helm only</span>` : '';
       const who = j.by.name ? (isMe(j) ? 'You' : j.by.handle ? j.by.name.split(' ')[0] : j.by.name) : '—';
       return `<div class="row jk-grid ${multi() ? 'jk-multi' : ''} jk-row st-${j.status} ${j.flash ? 'jk-flash' : ''} ${fresh.has(j.key + '#' + j.id) ? 'jk-new' : ''}" style="--i:${i}" data-id="${esc(j.id)}" data-k="${esc(j.key)}" tabindex="-1">
-          <span class="jk-stc">${canReplay(j) ? `<input type="checkbox" class="check jk-rck" data-rsel ${S.rsel.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.id)} for replay" data-tip="Select to replay several">` : stIcon(j)}</span>
+          <span class="jk-stc">${canReplay(j) ? rselBox(j) : stIcon(j)}</span>
           ${multi() ? `<span class="jk-proj">${esc(j.daTen)}</span>` : ''}
           <div class="jk-svc"><div class="jk-name">${esc(j.svc)}<span class="faint jk-grp">${isWeb(j) ? 'web' : 'api'}</span></div>
             <div class="jk-meta"><span class="tag" data-tip="Image tag being built">${esc(j.tag)}</span><button class="jk-id" data-a="log" data-tip="Build id — open log">#${esc(j.id)}</button>${extra}</div></div>
@@ -390,10 +417,10 @@ JIG.screen('jenkins', {
     function sonarBar() {
       const bar = body.querySelector('[data-sonarbar]'); if (!bar) return;
       const fs = visible().filter(canReplay);
-      [...S.rsel].forEach((k) => { if (!fs.some((j) => j.key === k)) S.rsel.delete(k); });
+      [...S.rsel].forEach((k) => { if (!fs.some((j) => j.key === k && canPick(j))) S.rsel.delete(k); });
       const n = S.rsel.size;
       bar.innerHTML = fs.length ? `<div class="jk-sonarbar">${brand('sonarqube', 16)}<span><b>${fs.length} build${fs.length > 1 ? 's' : ''} failed at SonarQube</b> <span class="faint">· rebuilding will not help, the code is the same. Replay them with the scan stage disabled.</span></span><div class="grow"></div>
-          <button class="btn sm ghost" data-rall>${n === fs.length ? 'Clear' : 'Select all ' + fs.length}</button>
+          <button class="btn sm ghost" data-rall>${n && n === fs.filter(canPick).length ? 'Clear' : 'Select all ' + fs.filter(canPick).length}</button>
           <button class="btn sm jk-fix" data-rgo ${pgOff('replay') ? pgAttr('replay') : n ? '' : 'disabled title="Tick the builds to replay first."'}>${icon('skip')}Replay ${n || ''} selected…</button></div>` : '';
       body.querySelectorAll('[data-rsel]').forEach((c) => { const r = c.closest('.jk-row'); c.checked = S.rsel.has(r.getAttribute('data-k')); r.classList.toggle('sel', c.checked); });
     }
@@ -409,7 +436,7 @@ JIG.screen('jenkins', {
       const top = e.target.closest('[data-top]'); if (top) { e.preventDefault(); toTop(top.getAttribute('data-top')); return; }
       if (pgTat(e)) return; // AC-373: nút ghi PROD đang tắt (bộ chặn của jig.js đã chặn ở pha capture; giữ ở đây khi ai gỡ thuộc tính)
       if (e.target.closest('[data-retry]')) { poll.now(); return; }
-      if (e.target.closest('[data-rall]')) { const fs = visible().filter(canReplay); if (S.rsel.size === fs.length) S.rsel.clear(); else fs.forEach((j) => S.rsel.add(j.key)); sonarBar(); return; }
+      if (e.target.closest('[data-rall]')) { const fs = visible().filter(canPick); if (fs.length && S.rsel.size === fs.length) S.rsel.clear(); else fs.forEach((j) => S.rsel.add(j.key)); sonarBar(); return; }
       if (e.target.closest('[data-rgo]')) { replayFlow(d.jobs.filter((j) => S.rsel.has(j.key))); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
       const row = a.closest('[data-k]'); const key = row && row.getAttribute('data-k');
@@ -458,7 +485,7 @@ JIG.screen('jenkins', {
     async function busyCall(why, path, payload, da) { busyWhy = why; try { return await call(path, payload, da); } finally { busyWhy = ''; } }
     async function codeMode() { const k = await call('/ma/nho'); return k && k.nho ? 'optional' : true; } // FR-88: cầu đang nhớ mã thì ô mã không bắt buộc
     async function replayFlow(list) {
-      list = list.filter(canReplay); if (!list.length) return;
+      list = list.filter(canPick); if (!list.length) return; // AC-605: job không có quyền Replay không vào kế hoạch
       const da = list[0].da;
       if (list.some((j) => j.da !== da)) { JIG.toast('Replay builds of one project at a time.', 'warn'); return; }
       const p = await busyCall('Jig is building a plan', '/jenkins/replay/ke-hoach', { url: list.map((j) => j.url) }, da);
@@ -746,13 +773,23 @@ JIG.screen('jenkins', {
       const curOf = (s) => { const j = d.jobs.find((x) => x.svc === s && x.da === da); return j ? j.tag : '—'; };
       const dr = JIG.drawer({ title: `Trigger builds on <span class="jk-envname" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span>`, sub: from ? `Promote the tags running on ${esc(from)}` : 'Pick services and tags. Nothing is sent to Jenkins until you confirm.', width: 760 });
       let params = '';
+      // AC-605: ô của service không có quyền Build ở Jenkins PROD tắt (bỏ khỏi lựa chọn), lý do là chữ dưới tên; chưa đọc được thì bật kèm
+      // «Permission not checked». Chỉ luật theo mục: nguồn chưa sẵn sàng đã tắt nút Check gate kèm callout jk-pg-dr. Vẽ lại tại chỗ khi quyền đổi (onPa).
+      const trowGate = () => dr.el.querySelectorAll('.jk-trow').forEach((r) => {
+        const s = r.getAttribute('data-svc'), c = r.querySelector('.check'), w = r.querySelector('[data-tw]'), g = pgJob(da, s, 'build'), id = pwId(da, s, 'build').replace('jk-pw-', 'jk-pt-');
+        const off = !!g && !g.on && g.of === 'item', unk = !!g && g.tt === 'chua_ro';
+        c.disabled = off; if (off) c.checked = false;
+        pgSet(c, off, id); if (unk) c.setAttribute('aria-describedby', id);
+        r.classList.toggle('jk-toff', off);
+        if (w) w.innerHTML = off || unk ? `<small class="pg-why${unk ? ' pg-chua' : ''}" id="${id}">${unk ? 'Permission not checked' : esc(g.why)}</small>` : '';
+      });
       const step1 = () => {
         dr.el.innerHTML = `<div class="toolbar"><label class="search">${icon('search')}<input class="input" data-tq placeholder="Filter services"></label><div class="grow"></div><button class="btn sm ghost" data-tall>Select all</button><button class="btn sm ghost" data-tnone>Clear</button></div>
-            <div class="card jk-tl">${svcs.map((s) => `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}</span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span>${!noRef && chosen.has(s) && !listOf(s).includes(chosen.get(s)) ? `<input class="input jk-tsel" data-tref value="${esc(chosen.get(s))}" placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">` : `<select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : optsOf(s)}</select>`}</label>`).join('')}</div><div data-tgl></div>
+            <div class="card jk-tl">${svcs.map((s) => `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}<span data-tw></span></span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span>${!noRef && chosen.has(s) && !listOf(s).includes(chosen.get(s)) ? `<input class="input jk-tsel" data-tref value="${esc(chosen.get(s))}" placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">` : `<select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : optsOf(s)}</select>`}</label>`).join('')}</div><div data-tgl></div>
             <details class="jk-adv" ${params ? 'open' : ''}><summary>Advanced: set params instead of the gate</summary><label>One KEY=value per line. Only IMAGE_TAG, RC_TAG, GIT_TAG, SHORT_COMMIT. Values must be ones the gate checked<textarea class="input" data-tparam spellcheck="false">${esc(params)}</textarea></label></details>
             <div data-pgdr>${drNote()}</div><div class="jk-tfoot"><span class="muted" data-tn></span><label class="jk-mine"><input type="checkbox" class="switch" data-tnotify ${notifyOn() ? 'checked' : ''}>Notify me when a build finishes</label><div class="grow"></div><button class="btn primary" data-plan>${icon('shield')}Check gate and build plan</button></div>`;
         const sync = () => {
-          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('.jk-tsel').value.trim()); else picked.delete(r.getAttribute('data-svc')); });
+          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked && !r.querySelector('.check').disabled; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('.jk-tsel').value.trim()); else picked.delete(r.getAttribute('data-svc')); });
           dr.el.querySelector('[data-tn]').textContent = `${picked.size} selected`;
           const b = dr.el.querySelector('[data-plan]'), off = pgOff('build'); b.disabled = off || !picked.size || picked.size > REPO_MAX;
           b.title = !picked.size ? 'Select at least one service.' : picked.size > REPO_MAX ? `Select at most ${REPO_MAX} services.` : '';
@@ -768,13 +805,13 @@ JIG.screen('jenkins', {
           sync();
         };
         dr.el.oninput = (e) => { if (e.target.matches && e.target.matches('[data-tref]')) { chosen.set(e.target.closest('.jk-trow').getAttribute('data-svc'), e.target.value.trim()); sync(); } };
-        sync(); glNote();
+        trowGate(); sync(); glNote();
         dr.el.querySelector('[data-tq]').oninput = (e) => dr.el.querySelectorAll('.jk-trow').forEach((r) => { r.hidden = !r.getAttribute('data-svc').includes(e.target.value.toLowerCase()); });
-        dr.el.querySelector('[data-tall]').onclick = () => { dr.el.querySelectorAll('.jk-trow').forEach((r) => { if (!r.hidden) r.querySelector('.check').checked = true; }); sync(); };
+        dr.el.querySelector('[data-tall]').onclick = () => { dr.el.querySelectorAll('.jk-trow').forEach((r) => { if (!r.hidden && !r.querySelector('.check').disabled) r.querySelector('.check').checked = true; }); sync(); };
         dr.el.querySelector('[data-tnone]').onclick = () => { dr.el.querySelectorAll('.jk-trow .check').forEach((c) => { c.checked = false; }); sync(); };
         dr.el.querySelector('[data-tparam]').oninput = (e) => { params = e.target.value; };
         dr.el.querySelector('[data-plan]').onclick = () => { if (!pgOff('build')) step2(); };
-        onPa = () => { const n = dr.el.isConnected && dr.el.querySelector('[data-pgdr]'); if (!n) return; n.innerHTML = drNote(); sync(); };
+        onPa = () => { const n = dr.el.isConnected && dr.el.querySelector('[data-pgdr]'); if (!n) return; n.innerHTML = drNote(); trowGate(); sync(); };
       };
       const step2 = async () => {
         dr.el.onchange = null; dr.el.oninput = null; onPa = null;

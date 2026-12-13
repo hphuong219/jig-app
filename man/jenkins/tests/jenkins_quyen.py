@@ -198,4 +198,145 @@ check("AC-602", "ca 16: prod_access.put không giữ id (đúng tập KHOA)", "i
 prod_access.forget("jenkins")
 check("AC-602", "không lộ token ở đầu ra", "tok-123" not in out, out[-200:])
 
+# ── AC-605 (374d, D-112, Q-374-3, Q-374-5): quyền theo job đệm ở cầu (client.job_rights), kiểm nền `quyen <env>` (tiến trình con thật),
+# học 403 ở run_batch và replay_begin; Refresh (forget_prod, fresh) không xoá mục đã học ──
+import du_an  # noqa: E402
+from man.jenkins import cau as MC  # noqa: E402
+from man.jenkins.cau import jenkins as JK  # noqa: E402
+from nguon.jenkins import client as C  # noqa: E402
+from nguon.jenkins import replay as RP  # noqa: E402
+from nguon.jenkins import wf  # noqa: E402
+
+
+def bg_done(timeout: float = 30) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        with C._rights_lock:
+            if not any(len(k) == 5 and k[2] == "job" for k in C._bay):
+                return True
+        time.sleep(0.05)
+    return False
+
+
+def jq(r: dict, repo: str) -> dict:
+    return ((r.get("job") or {}).get(repo) or {}).get("quyen") or {}
+
+
+def jwhy(r: dict, repo: str, k: str) -> str:
+    return (((r.get("job") or {}).get(repo) or {}).get("ly_do") or {}).get(k) or ""
+
+
+reset()
+pause.write_text("{}", encoding="utf-8")
+prod.perm = {"order-svc": {"start": True, "configure": False}, "web": {"start": False, "configure": False}}
+C.forget_prod()
+C.prod_ready("", fresh=True)
+check("AC-605", "tiền đề: C-PROD-1 san_sang, prod_user = id của /me", C.prod_user() == "tester", C._prod)
+with du_an.scope("pay"):
+    prod.calls.clear()
+    t0 = time.time()
+    r = C.job_rights("", "PROD")
+    check("AC-605", "đệm trống: trả ngay (không chờ Jenkins), job {} (trang coi là null), kiem_quyen true", r.get("job") == {} and r.get("kiem_quyen") is True
+          and time.time() - t0 < 1, (r, time.time() - t0))
+    r2 = C.job_rights("", "PROD")
+    check("AC-605", "gọi lại trong lúc nền chạy: không xếp lượt thứ hai (single-flight)", bg_done() and len([c for c in prod.calls if c[1].endswith("/pipelines/PROD/pipelines/")]) == 1, prod.calls)
+    r = C.job_rights("", "PROD")
+    check("AC-605", "sau nền: order-svc build true replay false; web build false kèm lý do; duong A; quyen_luc > 0; kiem_quyen false",
+          jq(r, "order-svc") == {"build": True, "replay": False} and jq(r, "web").get("build") is False and "cannot build" in jwhy(r, "web", "build")
+          and r.get("duong") == "A" and r.get("quyen_luc", 0) > 0 and r.get("kiem_quyen") is False, r)
+    n = len(prod.calls)
+    C.job_rights("", "PROD")
+    time.sleep(0.3)
+    check("AC-605", "đệm còn mới (< 60 s): không gọi Jenkins", len(prod.calls) == n and bg_done(), prod.calls[n:])
+    check("AC-605", "khoá đệm không chứa token (D-111)", not any("tok-123" in json.dumps(k, default=str) for k in list(C._rights) + list(C._hoc)), list(C._rights))
+
+    # Ca 10: run_batch PROD, Jenkins PROD trả 403 lúc trigger order-svc → lần job_rights sau order-svc build false kèm câu 403; Activity tu_choi
+    RUN0 = JK.runner.run
+    GLINE = "✅ order-svc  ref=v1  sha=abc  →  IMAGE_TAG=abc RC_TAG=v1  |  PREPROD: SUCCESS #5\n"
+    trig = []
+
+    def fake_run(*a, **k):
+        if a and a[0] == "gate":
+            return 0, GLINE
+        if a and a[0] == "trigger":
+            trig.append(a)
+            return 1, f"ERROR: HTTP 403 Forbidden on POST {PROD.rstrip('/')}/job/AEH/job/pay/job/{a[1]}/job/{a[2]}/buildWithParameters\n"
+        return RUN0(*a, **k)
+
+    def batch(env: str, repo: str) -> dict:
+        code = "AC605-" + env + repo
+        JK.jobs[code] = {"du_an": "pay", "trang_thai": "dang_chay", "log": "", "build": [], "env": env, "repo": [repo], "luc": "x"}
+        JK.job_lock.acquire(blocking=False)
+        JK.runner.run = fake_run
+        try:
+            JK.run_batch(code, {"env": env, "specs": [f"{repo}:v1"], "muc": [{"ten": repo, "params": ["IMAGE_TAG=abc"], "gate": ["IMAGE_TAG=abc", "RC_TAG=v1"], "dich": ""}]})
+        finally:
+            JK.runner.run = RUN0
+        return JK.jobs[code]
+
+    v = batch("PROD", "order-svc")
+    r = C.job_rights("", "PROD")
+    check("AC-605", "ca 10: trigger PROD 403 → lô dừng, lần job_rights sau order-svc build false, lý do 403",
+          v["trang_thai"] == "loi" and trig and jq(r, "order-svc").get("build") is False and "403" in jwhy(r, "order-svc", "build"), (v, r.get("job")))
+    rows = [json.loads(x) for x in (T / "tt.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    check("AC-605", "ca 10: Activity trigger PROD tu_choi, nguon=jenkins", rows and rows[-1].get("ket_qua") == "tu_choi" and rows[-1].get("nguon") == "jenkins", rows[-1:])
+    check("AC-605", "ca 10: job khác (pay) không bị đè", jq(r, "pay") == {"build": True, "replay": True}, r.get("job"))
+    C.forget_prod()
+    C.prod_ready("", fresh=True)
+    r = C.job_rights("", "PROD", fresh=True)
+    bg_done()
+    r = C.job_rights("", "PROD")
+    check("AC-605", "Refresh (forget_prod + fresh) rồi đọc lại Jenkins (build true): mục học 403 vẫn đè → order-svc build false",
+          jq(r, "order-svc").get("build") is False and "403" in jwhy(r, "order-svc", "build") and r.get("quyen_luc", 0) > 0, r.get("job"))
+    hoc0 = dict(C._hoc)
+    v = batch("UAT", "web")
+    check("AC-605", "403 ở env nonprod: không học (không đụng quyền Jenkins PROD)", v["trang_thai"] == "loi" and C._hoc == hoc0, [k for k in C._hoc if k not in hoc0])
+
+    # replay_begin: Replay bị 403 → replay của job false; Retrigger Helm bị 403 → build false
+    U = PROD.rstrip("/") + "/job/AEH/job/pay/job/PROD/job/pay/3/"
+    RR0, RS0 = wf.replay_run, wf.restart_run
+    wf.replay_run = lambda url, script: {"loi": "Jenkins refused (403).", "kieu": "quyen"}
+    wf.restart_run = lambda url, stage: {"loi": "Jenkins refused (403).", "kieu": "quyen"}
+    try:
+        JK.replay_plans["R605"] = {"env": "PROD", "kieu": "replay", "het": time.time() + 600, "muc": [{"url": U, "repo": "pay", "so": 3, "bo": ["SonarQube"], "script": "x", "bam": RP.digest("x")}]}
+        k = JK.replay_begin("R605", "replay")
+        r = C.job_rights("", "PROD")
+        check("AC-605", "replay_begin 403 (Replay): pay replay false kèm câu 403, build giữ true", (k.get("ket_qua") or [{}])[0].get("loi") and jq(r, "pay") == {"build": True, "replay": False}
+              and "refused to replay" in jwhy(r, "pay", "replay"), [k, r.get("job")])
+        JK.replay_plans["H605"] = {"env": "PROD", "kieu": "helm", "het": time.time() + 600, "muc": [{"url": U, "repo": "ledger", "so": 3, "bo": ["Checkout"], "stage": "Helm Deploy"}]}
+        JK.replay_begin("H605", "helm")
+        r = C.job_rights("", "PROD")
+        check("AC-605", "replay_begin 403 (Retrigger Helm): ledger build false", jq(r, "ledger").get("build") is False, r.get("job"))
+    finally:
+        wf.replay_run, wf.restart_run = RR0, RS0
+
+    # Q-374-5: quá 10 phút chưa kiểm lại được → null (mục đọc và mục học đều hết hạn), xếp kiểm nền
+    real = C._now
+    C._now = lambda: time.time() + 601
+    try:
+        with C._rights_lock:
+            C._hoi.clear()
+        prod.me = 500  # kiểm nền hỏng: không ghi gì
+        r = C.job_rights("", "PROD")
+        check("AC-605", "Q-374-5: quá 600 s → job {} (null), quyen_luc 0, có kiểm nền", r.get("job") == {} and r.get("quyen_luc") == 0 and r.get("kiem_quyen") is True, r)
+        bg_done()
+    finally:
+        C._now = real
+        prod.me = 200
+
+    # Đường /jenkins/quyen?env=PROD: san_sang thì có job, duong, kiem_quyen; nonprod không có job
+    C.forget_prod()
+    prod_access.forget("jenkins")
+    end, r = time.time() + 20, {}
+    while time.time() < end:
+        r = MC.ready({"env": ["PROD"]})
+        if (r.get("san_sang") or {}).get("trang_thai") == "san_sang" and "job" in r and not r.get("kiem_quyen"):
+            break
+        time.sleep(0.2)
+    check("AC-605", "/jenkins/quyen?env=PROD san_sang: có job (order-svc build false đã học), duong, kiem_quyen",
+          jq(r, "order-svc").get("build") is False and r.get("duong") == "A" and "kiem_quyen" in r, r)
+    r = MC.ready({"env": ["UAT"]})
+    check("AC-605", "/jenkins/quyen?env=UAT: ap_dung false, không job", r.get("ap_dung") is False and "job" not in r, r)
+bg_done()
+
 M.ket()
