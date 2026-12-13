@@ -79,21 +79,25 @@ def paused() -> dict:
         return {}
 
 
+_PAUSE_LOCK = threading.Lock()  # AC-602: luồng song song trong một tiến trình (quyen đường B) không đua nhau ghi tệp tạm theo pid
+
+
 def set_pause(base: str, code: int) -> None:
     """code 401/403: tạm ngừng cụm; 0: đọc được, bỏ tạm ngừng (gọi thành công ở bất kỳ lệnh nào, kể cả Check của Setup)."""
-    d = paused()
-    if code:
-        d[base] = {"den": time.time() + PAUSE_S, "ma": code}
-    elif base in d:
-        del d[base]
-    else:
-        return
-    try:
-        t = PAUSE_FILE.with_suffix(f".{os.getpid()}.tmp")
-        t.write_text(json.dumps(d), encoding="utf-8")
-        t.replace(PAUSE_FILE)
-    except OSError:
-        pass
+    with _PAUSE_LOCK:
+        d = paused()
+        if code:
+            d[base] = {"den": time.time() + PAUSE_S, "ma": code}
+        elif base in d:
+            del d[base]
+        else:
+            return
+        try:
+            t = PAUSE_FILE.with_suffix(f".{os.getpid()}.tmp")
+            t.write_text(json.dumps(d), encoding="utf-8")
+            t.replace(PAUSE_FILE)
+        except OSError:
+            pass
 
 
 class Guarded:
@@ -229,7 +233,7 @@ def ready() -> dict:
                 "sua": "setup:prod:jenkins", "luc": int(time.time())}
     who, name = str(d["id"]), str(d.get("fullName") or "")
     return {"nguon": "jenkins", "trang_thai": "san_sang", "ma": None, "ly_do": "", "danh_tinh": f"{who} ({name})" if name and name != who else who,
-            "sua": "setup:prod:jenkins", "luc": int(time.time())}
+            "sua": "setup:prod:jenkins", "luc": int(time.time()), "id": who}  # AC-602: id cho khoá đệm quyền ở cầu; prod_access bỏ khoá này (KHOA)
 
 
 def cluster_of_url(u: str) -> str:
@@ -938,7 +942,57 @@ def error_kind(e: Exception) -> str:
     return "JIG_LOI " + ("qua_gio" if isinstance(e, TimeoutError) or "timed out" in str(e) else "khong_toi") + " 0"
 
 
-READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "build-xem", "toi"}  # lệnh đọc: lỗi in một dòng JIG_LOI rồi thoát 1
+QUYEN_LIMIT = 15  # giây mỗi lời gọi của head() (Blue Ocean gốc)
+QUYEN_MAX = 40  # quyen-duyet: số cặp url#id tối đa một lệnh (như waiting_read.URL_MAX)
+
+
+def _head(jk, url: str) -> tuple:
+    """GET JSON kèm header X-Jenkins (Authority ghi phiên bản khi thử ở TEST). Client giả không có _auth thì jk.get, phiên bản rỗng."""
+    auth = getattr(jk, "_auth", None)
+    if isinstance(auth, str) and callable(getattr(J, "http", None)):
+        if jk.wrong(url):
+            raise WrongCluster(url)
+        _, h, body = J.http("GET", url, {"Authorization": auth}, timeout=QUYEN_LIMIT)
+        return json.loads(body or b"null"), (h.get("X-Jenkins") if h is not None else "") or ""
+    return jk.get(url), ""
+
+
+def rights(kind: str, args: list) -> None:
+    """AC-602 (FR-235, C-PROD-2): `quyen <env>` quyền Build/Replay theo job của env cụm prod; `quyen-duyet <url>#<id input>…` quyền submit của
+    bước đang chờ. Chỉ GET (nguon/jenkins/quyen_doc.py), ngoài PAUSE 15 phút. Chạy ready() trước: chưa san_sang thì không gọi gì thêm."""
+    t0, key = time.time(), "job" if kind == "quyen" else "duyet"
+    if kind == "quyen":
+        env = str((args or [""])[0]).upper().replace("PRODUCTION", "PROD")
+        if not env or to_chuc.cluster(env) != "prod":
+            print(json.dumps({"toi": "", "ap_dung": False, "job": {}}))
+            return
+    else:
+        pairs = [a.rsplit("#", 1) for a in args if "#" in a][:QUYEN_MAX]
+    row = ready()
+    if row.get("trang_thai") != "san_sang":
+        print(json.dumps({"toi": "", "san_sang": row, key: {}}, ensure_ascii=False))
+        return
+    from nguon.jenkins import quyen_doc as Q  # gốc repo là sys.path[0] của tiến trình con
+    jk = jenkins_of("prod")
+    duong, ver = Q.chon_duong(jk, J, head=_head)
+    ai = Q.ai_toi(jk, J, duong, row.get("id") or "")
+    prod_envs = [e for e in envs() if to_chuc.cluster(e) == "prod"]
+    memo: dict = {}
+
+    def job_rights(e: str) -> dict:
+        if e not in memo:
+            memo[e] = (Q.quyen_job_A if duong == "A" else Q.quyen_job_B)(jk, J, P, e, sorted(SERVICES), *(() if duong == "A" else (FIND_PAR,)))
+        return memo[e]
+    out = {"toi": ai["id"], "duong": duong}
+    if kind == "quyen":
+        out["job"] = job_rights(env)
+    else:
+        out["duyet"] = {f"{u}#{i}": Q.quyen_submit(jk, J, P, u, i, ai, duong, prod_envs, job_rights) for u, i in pairs}
+    out.update(luc=int(time.time()), luc_ms=int((time.time() - t0) * 1000), x_jenkins=ver)
+    print(json.dumps(out, ensure_ascii=False))
+
+
+READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "build-xem", "toi", "quyen", "quyen-duyet"}  # lệnh đọc: lỗi in một dòng JIG_LOI rồi thoát 1
 
 
 def main_entry() -> None:
@@ -946,6 +1000,9 @@ def main_entry() -> None:
     PAUSE = sys.argv[1:2] in (["bang"], ["toi"], ["cho-duyet"], ["cho-toi"])
     if sys.argv[1:2] == ["kiem"]:
         check(sys.argv[2])
+        sys.exit(0)
+    if sys.argv[1:2] in (["quyen"], ["quyen-duyet"]):  # AC-602: ngoài PAUSE (không nằm trong danh sách trên), chỉ GET
+        rights(sys.argv[1], sys.argv[2:])
         sys.exit(0)
     if sys.argv[1:2] == ["cho-duyet"]:
         pending()

@@ -4014,3 +4014,15 @@ scope = ["man/jenkins/cau/jenkins.py", "man/jenkins/cau/__init__.py", "man/jenki
 receipt_cmd = "python3 tools/bien_lai.py AC-375 man/jenkins/tests/jenkins_hang.py man/jenkins/tests/jenkins_ghi_prod.py man/jenkins/tests/jenkins_midnight.test.cjs"
 falsifier = "Token và quyền giả đều đủ: /ke-hoach, /chay, /jenkins/replay hay Rebuild ở PROD bị từ chối vì lý do khác gõ env hay mã thì sai; rg 'prod_session|Sign in to PROD' man/jenkins nguon/jenkins jenkins_cfm.py còn kết quả thì sai"
 after = ["AC-362", "AC-371"]
+
+[[unit]]
+id = "AC-602"
+type = "AC"
+fr = ["FR-235"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-2 Jenkins (374a): đọc quyền ở tiến trình con — quyen_doc.py, lệnh quyen <env> và quyen-duyet <url#id>…, chỉ GET, ngoài PAUSE; ready() thêm id"
+scope = ["jenkins_cfm.py", "nguon/jenkins/quyen_doc.py", "man/jenkins/tests/jenkins_quyen.py", "man/jenkins/tests/gia_jenkins.py", "man/jenkins/tests/jenkins_san_sang.py", "man/jenkins/tests/TESTS", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-602 man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/jenkins_san_sang.py"
+falsifier = "Job A có Build, B không: B bật hoặc A tắt thì sai; A có Build không có Configure mà replay A khác false thì sai; submitter là nhóm G, user ngoài G, không admin mà submit khác false thì sai; gia.calls có POST, GET …/build hay …/buildWithParameters thì sai; quyen chạy khi PAUSE đang ghi 403 mà trả paused thì sai"
+after = ["AC-373", "AC-375"]
