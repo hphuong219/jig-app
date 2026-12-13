@@ -4338,3 +4338,15 @@ scope = ["tests/ma_nho.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-616 tests/ma_nho.py"
 falsifier = "CODE_TOO=() ở man/api/cau/goi_api.py mà ca PROD vẫn xanh thì sai; CODE_TOO gồm PREPROD mà ca PREPROD vẫn xanh thì sai"
 after = ["AC-388"]
+
+[[unit]]
+id = "AC-617"
+type = "AC"
+fr = ["FR-240"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Fetch cũ POST /sm/fetch (sm.sm_fetch) ghi Activity fetch kèm nguon=aws_source(env) và ket_qua=aws_result(rc, log): AccessDenied ở PROD là tu_choi, lỗi khác là loi, env thấp không có nguon"
+scope = ["man/secret/cau/sm.py", "tests/ma_tran.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-617 tests/ma_tran.py"
+falsifier = "aws.run_sm giả trả AccessDenied ở PROD mà Activity ghi loi hay thiếu nguon thì sai; lỗi khác mà ra tu_choi thì sai; SIT mà có nguon thì sai"
+after = ["AC-389"]
