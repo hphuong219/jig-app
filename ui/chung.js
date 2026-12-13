@@ -194,7 +194,7 @@ const phimBang=o=>{let khoa='';const hangs=()=>[...o.bang.querySelectorAll('tbod
 // button next to a code box (input[data-ma]) on PROD (env bar on PROD, data-env, or a visible .dai-prod band) is disabled, typed text stays,
 // and a line says why with Sign in to PROD…. The bridge refuses too (can_phien_prod): the same button goes next to its refusal text.
 // After sign-in the dialog stays open and the PROD box gets focus. Setup tick: return to the lowest env after 15 min idle on PROD.
-const PP={co:false,da:false,den:0,con_phut:0,vai_ops:false,dang:false,loi:'',ve_thap:false,nghi_phut:15,luc:''};let ppNghi=Date.now(),ppHen=0,ppT=null;window.PP=PP;
+const PP={co:false,da:false,den:0,con_phut:0,vai_ops:false,dang:false,loi:'',ve_thap:false,nghi_phut:15,luc:''};let ppHen=0,ppT=null;window.PP=PP;
 const PP_HET='PROD session ended. Sign in again to continue.',PP_CAN='Production needs its own sign-in. Use Sign in to PROD…';
 const ppCo=()=>PP.co&&PP.den*1000>Date.now();
 const ppCon=()=>ppCo()?Math.max(1,Math.ceil((PP.den*1000-Date.now())/60000)):0;
@@ -206,8 +206,8 @@ const ppChip=()=>{const nh=$('#du-an-tabs')||$('.nav.ws-cum');let c=$('#pp-chip'
   if(!c){c=el('button',null,'j-hieu');c.id='pp-chip';c.type='button';c.style.cssText='border:0;cursor:pointer;align-self:center;margin-left:auto;flex:none';if(kn){nh.insertBefore(c,kn);kn.style.marginLeft='var(--k-3)'}else nh.append(c)}
   const n=ppCon(),gan=n<=10;c.className='j-hieu '+(gan?'j-hieu--vua':'j-hieu--nang');c.textContent='PROD session · '+n+' min left'+(gan?' · renew':'');
   c.title='Separate PROD sign-in until '+PP.luc+'. Writes to PROD lock when it ends.'+(gan?' Press to renew.':'');c.onclick=()=>{if(gan)return window.ppDangNhap(c);try{window.top.chuyen('cai-dat');window.top.document.querySelector('#cd-khung iframe').contentWindow.moO('c-prod')}catch(e){}}};
-// The 30 s tick runs only while it has work: a DevOps session to count down, or the idle tick on.
-let ppTik=0;const ppNhip=()=>{const can=PP.vai_ops&&ppCo()||!!PP.ve_thap;if(can&&!ppTik)ppTik=setInterval(()=>{window.ppVe();window.ppKiemNghi()},30000);else if(!can&&ppTik){clearInterval(ppTik);ppTik=0}};
+// The 30 s tick runs only while a DevOps session counts down (the idle return has its own tick, AC-372).
+let ppTik=0;const ppNhip=()=>{const can=PP.vai_ops&&ppCo();if(can&&!ppTik)ppTik=setInterval(()=>window.ppVe(),30000);else if(!can&&ppTik){clearInterval(ppTik);ppTik=0}};
 window.ppVe=()=>{const co=ppCo();if(PP.co&&!co){PP.co=false;PP.da=true}if(co&&ppT){if(ppT.dong)ppT.dong();ppT=null}
   ppKhung().forEach(c=>{const khoa=PP.vai_ops&&!co&&ppLaProd(c);let doi=false;c.querySelectorAll('.j-nut--chinh,.j-nut--nguy').forEach(b=>{if(khoa){if(!b.dataset.ppKhoa){b.dataset.ppKhoa='1';b.dataset.ppTruoc=b.disabled?'1':''}b.disabled=true}else if(b.dataset.ppKhoa){const t=b.dataset.ppTruoc;delete b.dataset.ppKhoa;delete b.dataset.ppTruoc;b.disabled=!!t;doi=true}});
     let m=c.querySelector('.pp-bao');if(khoa){if(!m){m=ppDong();c.prepend(m)}m.firstChild.textContent=ppChu();m.lastChild.disabled=!!PP.dang}else if(m)m.remove();
@@ -231,11 +231,29 @@ const ppTuChoi=t=>{window.ppVe();if(!t)return;const n=[...document.querySelector
 {const goc=window.fetch;if(goc)window.fetch=async(u,o)=>{const r=await goc(u,o);if(o&&o.method==='POST'&&!String(u).startsWith('/phien-prod')&&r&&r.clone)r.clone().json().then(k=>{if(k&&k.can_phien_prod){PP.da=PP.da||k.loi===PP_HET;PP.co=false;setTimeout(()=>ppTuChoi(k.loi),0)}}).catch(()=>{});return r}}
 const ppChan=e=>{const t=e.type==='submit'?e.submitter||(e.target.querySelector&&e.target.querySelector('[data-pp-khoa]')):e.target&&e.target.closest&&e.target.closest('button');if(!t||!t.dataset||!t.dataset.ppKhoa)return;e.preventDefault();e.stopImmediatePropagation();window.ppVe()};
 document.addEventListener('click',ppChan,true);document.addEventListener('submit',ppChan,true);document.addEventListener('input',()=>{if(PP.vai_ops&&!ppCo())setTimeout(window.ppVe,0)},true);
-// Return to the lowest env after 15 min idle on PROD (only the tool on screen; off unless ticked in Setup › Production). Busy (jigDangDo) counts as activity (AC-330).
+// AC-372 (FR-234): back to the lowest env after N min with no input on PROD (default on, 15 min: GET /setup/nghi {ve_thap, nghi_phut}).
+// Idle is per window: the shell keeps one mark (jigThaoTac, jigNghiMoc), so typing in any tool of the window counts; busy in any tool (jigBan) counts as input (AC-330).
+// Only the tool on screen acts. One minute before, a toast with Stay on PROD. Without a shell (page opened alone) the page keeps its own mark and reads the setting itself.
 const ppDangXem=()=>{try{if(window.top===window)return true;const f=window.top.document.querySelector('section.man.dang iframe');return !f||f.contentWindow===window}catch(e){return true}};
-window.ppKiemNghi=()=>{if(!PP.ve_thap||!window.envDs||!window.chonEnvTay||!ppDangXem())return false;let e='';try{e=window.envDang()}catch(x){return false}if(!/^prod$/i.test(e))return false;let bz='';try{bz=window.jigDangDo&&window.jigDangDo()||''}catch(x){}if(bz){ppNghi=Date.now();return false}if(Date.now()-ppNghi<PP.nghi_phut*60000)return false;
-  const t=window.envDs().find(x=>!/^prod$/i.test(x));if(!t||!window.chonEnvTay(t))return false;ppNghi=Date.now();try{window.top.baoNho('Back to '+t.toUpperCase()+' after '+PP.nghi_phut+' min idle on PROD.')}catch(x){}return true};
-['keydown','pointerdown','input','wheel'].forEach(t=>document.addEventListener(t,()=>{ppNghi=Date.now()},true));
+let ngMoc=Date.now(),ngCfg=null,ngLuc=0,ngT=null,ngCanh=null;
+const ngTop=()=>{try{const t=window.top;return t&&t!==window&&typeof t.jigThaoTac==='function'?t:null}catch(e){return null}};
+const ngThao=()=>{ngMoc=Date.now();const t=ngTop();if(t)try{t.jigThaoTac()}catch(e){}};
+const ngMocDoc=()=>{const t=ngTop();if(t)try{const m=t.jigNghiMoc();if(typeof m==='number')return m}catch(e){}return ngMoc};
+const ngCfgSua=k=>k&&typeof k.ve_thap==='boolean'&&Number.isInteger(k.nghi_phut)&&k.nghi_phut>0?{bat:k.ve_thap,phut:k.nghi_phut}:null;
+const ngCfgDoc=()=>{const t=ngTop();if(t)try{const c=t.jigNghiCfg();if(c&&typeof c.bat==='boolean'&&c.phut>0)return c}catch(e){}
+  if(!t&&Date.now()-ngLuc>60000){ngLuc=Date.now();lay('/setup/nghi').then(k=>{ngCfg=ngCfgSua(k)||ngCfg}).catch(()=>{})}return ngCfg||{bat:true,phut:15}};
+const ngBan=()=>{const t=ngTop();if(t&&typeof t.jigBan==='function')try{return !!t.jigBan()}catch(e){}let b='';try{b=window.jigDangDo&&window.jigDangDo()||''}catch(e){}return !!b};
+const ngTat=()=>{if(ngT&&ngT.dong)ngT.dong();ngT=null;ngCanh=null};
+window.nghiKiem=()=>{if(!window.envDs||!window.chonEnvTay||!ppDangXem())return false;let e='';try{e=window.envDang()}catch(x){return false}
+  if(!/^prod$/i.test(e)){ngTat();return false}const c=ngCfgDoc();if(!c.bat){ngTat();return false}
+  if(ngBan()){ngThao();ngTat();return false}
+  const moc=ngMocDoc(),r=Date.now()-moc,t=window.envDs().find(x=>!/^prod$/i.test(x));if(!t){ngTat();return false}
+  if(r<c.phut*60000){if(c.phut<2||r<(c.phut-1)*60000){ngTat();return false}if(ngCanh===moc)return false;ngTat();ngCanh=moc;const m='No activity on PROD for '+(c.phut-1)+' min. Jig switches back to '+t.toUpperCase()+' in 1 min.',J=window.JIG;
+    if(J&&J.toast){const es=J.esc||(s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';'));ngT=J.toast(es(m),'warn',{action:{label:'Stay on PROD',onClick:()=>{ngThao();ngT=null;ngCanh=null}},ms:0})}
+    else try{window.top.baoNho(m+' Press any key to stay on PROD.')}catch(x){}return false}
+  if(!window.chonEnvTay(t))return false;ngTat();ngThao();try{window.top.baoNho('Back to '+t.toUpperCase()+' after '+c.phut+' min idle on PROD.')}catch(x){}return true};
+['keydown','pointerdown','input','wheel'].forEach(t=>document.addEventListener(t,ngThao,true));
+// The 30 s tick lives in the shell (shell.html AC-372): it calls nghiKiem of the tool on screen. A page opened outside the shell has no tick.
 window.ppLay();addEventListener('focus',()=>window.ppLay());
 // ── FR-135, FR-136 (hop-dong §9): read many projects into one list, write to one project at a time. Nothing here runs until a page calls it;
 // with no workspace gopDs() is null and every page works as before (SM-WC1). ──

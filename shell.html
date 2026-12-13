@@ -276,6 +276,23 @@ function chuyen(man, vua) {
   window.veFull && window.veFull();
 }
 window.veProd = () => { let e = ''; try { const f = document.querySelector('section.man.dang iframe'); e = (f && f.contentWindow.envDang && f.contentWindow.envDang()) || ''; const b = f && f.contentWindow.document.getElementById('env-chung'); if (b && b.hidden) e = ''; } catch {} if (e) envCua = e; document.body.classList.toggle('prod', /^prod$/i.test(e)); };
+// AC-372 (FR-234): idle on PROD is counted per window. One mark for the whole window: input in the shell or in any tool (ui/chung.js calls jigThaoTac)
+// moves it; busy in any tool (jigDangDo) counts as input (AC-330). Setting from Setup › Security (GET /setup/nghi {ve_thap, nghi_phut}): read on open,
+// when the window shows again, every 60 s while on PROD, and when Setup calls jigNghiLai after Save. A failed read keeps what was known; never read: on, 15 min.
+(function () {
+  let moc = Date.now(), cfg = null;
+  window.jigThaoTac = () => { moc = Date.now(); };
+  window.jigNghiMoc = () => moc;
+  window.jigBan = () => [...document.querySelectorAll('section.man iframe')].some((f) => { try { const w = f.contentWindow; return !!(w && typeof w.jigDangDo === 'function' && w.jigDangDo()); } catch { return false; } });
+  window.jigNghiCfg = () => cfg || { bat: true, phut: 15 };
+  window.jigNghiLai = async () => { try { const k = await (await fetch('/setup/nghi', { cache: 'no-store' })).json(); if (k && typeof k.ve_thap === 'boolean' && Number.isInteger(k.nghi_phut) && k.nghi_phut > 0) cfg = { bat: k.ve_thap, phut: k.nghi_phut }; } catch {} return window.jigNghiCfg(); };
+  ['keydown', 'pointerdown', 'input', 'wheel'].forEach((t) => document.addEventListener(t, window.jigThaoTac, true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') window.jigNghiLai(); });
+  setInterval(() => { if (document.body.classList.contains('prod')) window.jigNghiLai(); }, 60000);
+  // Nhịp 30 s: khung đang hiện tự xét (ui/chung.js nghiKiem: PROD, bận, cảnh báo, về env thấp)
+  setInterval(() => { try { const w = document.querySelector('section.man.dang iframe')?.contentWindow; if (w && typeof w.nghiKiem === 'function') w.nghiKiem(); } catch {} }, 30000);
+  window.jigNghiLai();
+})();
 // FR-101: Sign in to PROD, Renew PROD session, Sign out of PROD from the palette and Connections. The page on screen runs it (chung.js
 // ppDangNhap polls the bridge until the browser step is done, then every frame redraws); no page with chung.js: ask the bridge directly.
 window.phienProd = async (lam) => { const w = document.querySelector('section.man.dang iframe')?.contentWindow;

@@ -192,7 +192,8 @@ test('AC-509 mở app ở #jenkins: chỉ ct, jk, ssh có src; gt ar sm ap cd c�
     const t = await mo(o), ten = o.ds ? 'có workspace' : 'chưa có workspace';
     assert.equal(coSrc(t), 'ct jk ssh', ten);
     for (const k of ['gt', 'ar', 'sm', 'ap', 'cd']) assert.ok(t.$('#' + k + '-khung iframe').hasAttribute('data-src'), ten + ': ' + k + ' chưa nạp');
-    assert.deepEqual(t.S.goi.filter(([u]) => /^\/(setup|api|secret|sm)\b/.test(u)), [], ten + ': shell không tự hỏi Setup, API, Secrets');
+    // AC-372: GET /setup/nghi (đọc setup.json, cả Mac) là ngoại lệ duy nhất: shell giữ cấu hình về env thấp khi rảnh cho cả cửa sổ
+    assert.deepEqual(t.S.goi.filter(([u]) => /^\/(setup|api|secret|sm)\b/.test(u) && u !== '/setup/nghi'), [], ten + ': shell không tự hỏi Setup, API, Secrets');
     t.$('aside a.muc[data-man=secret]').click(); await ngat();
     assert.equal(coSrc(t), 'ct jk sm ssh', ten + ': mở Secrets thì chỉ Secrets nạp thêm');
   }
@@ -393,4 +394,16 @@ test('FR-213 công cụ tắt ở Setup › Tools: ẩn khỏi rail từ lúc m�
   assert.ok(t.hien().includes('git') && t.hien().includes('ssh'), 'bật lại: hiện lại');
   const h = await mo({ ds: [W1], dang: W1.ma, kho: { 'jig-m-rail-an': '{hỏng' } });
   assert.ok(h.hien().includes('git'), 'kho hỏng: coi như không tắt gì');
+});
+test('AC-372 shell thật: jigThaoTac/keydown của shell đặt lại mốc rảnh của cửa sổ; jigBan gom jigDangDo của mọi khung (ném = không bận); /setup/nghi khuôn lạ thì mặc định bật 15', async () => {
+  const t = await mo({ ds: [W1], dang: W1.ma, hash: '#jenkins' }), goc = Date.now;
+  try {
+    let gio = goc.call(Date) + 3600 * 1000; Date.now = () => gio;
+    const m0 = t.ctx.jigNghiMoc(); (t.doc.nghe.keydown || []).forEach((f) => f({ type: 'keydown' })); assert.equal(t.ctx.jigNghiMoc(), gio); assert.ok(gio > m0);
+    gio += 1000; t.ctx.jigThaoTac(); assert.equal(t.ctx.jigNghiMoc(), gio);
+  } finally { Date.now = goc; }
+  assert.equal(t.ctx.jigBan(), false);
+  t.f('gt').doi = 'a draft MR comment'; assert.equal(t.ctx.jigBan(), true, 'khung ẩn, chưa hiện, vẫn tính');
+  t.f('gt').doi = null; t.f('jk').jigDangDo = () => { throw new Error('x'); }; assert.equal(t.ctx.jigBan(), false);
+  assert.ok(t.S.goi.some(([u]) => u === '/setup/nghi')); assert.deepEqual(t.ctx.jigNghiCfg(), { bat: true, phut: 15 });
 });
