@@ -4026,3 +4026,15 @@ scope = ["jenkins_cfm.py", "nguon/jenkins/quyen_doc.py", "man/jenkins/tests/jenk
 receipt_cmd = "python3 tools/bien_lai.py AC-602 man/jenkins/tests/jenkins_quyen.py man/jenkins/tests/jenkins_san_sang.py"
 falsifier = "Job A có Build, B không: B bật hoặc A tắt thì sai; A có Build không có Configure mà replay A khác false thì sai; submitter là nhóm G, user ngoài G, không admin mà submit khác false thì sai; gia.calls có POST, GET …/build hay …/buildWithParameters thì sai; quyen chạy khi PAUSE đang ghi 403 mà trả paused thì sai"
 after = ["AC-373", "AC-375"]
+
+[[unit]]
+id = "AC-603"
+type = "AC"
+fr = ["FR-235", "FR-236"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "C-PROD-2 Jenkins (374b): đệm quyền ở cầu 10 phút, khoá id user Jenkins, kiểm nền khi quá 60 s; Waiting đọc quyền submit qua đệm, lượt poll không gọi Jenkins thêm"
+scope = ["nguon/jenkins/client.py", "nguon/jenkins/waiting_src.py", "nguon/jenkins/waiting_read.py", "man/jenkins/tests/waiting_quyen.py", "man/jenkins/tests/TESTS", "nguon/jenkins/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-603 man/jenkins/tests/waiting_quyen.py man/jenkins/tests/waiting_cum.py"
+falsifier = "Lượt poll (waiting_src.read) chờ hay gọi quyen-duyet đồng bộ thì sai; đệm quá 60 s mà không có kiểm nền thì sai; hai lượt nền cùng user chạy chồng thì sai; khoá đệm theo token thì sai; mục đã học 403 bị Refresh xoá thì sai"
+after = ["AC-602"]

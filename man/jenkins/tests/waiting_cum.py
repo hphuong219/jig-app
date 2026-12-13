@@ -111,6 +111,10 @@ C1_KEYS = {"nguon", "trang_thai", "ma", "ly_do", "danh_tinh", "sua", "luc"}
 d, so, w = run("u:t")
 check("AC-359", "mốc: token PROD tốt thì build UAT và PROD đều vào, cum_loi rỗng",
       sorted((b["env"], b["cum"]) for b in d.get("build", [])) == [("PROD", "prod"), ("UAT", "nonprod")] and d.get("cum_loi") == {} and not d.get("loi"), d)
+pc = [u for x, u in calls if x == "prod"]
+check("AC-603", "doc không đọc quyền (D-112, gắn ở cầu): build PROD không có quyen/ly_do/quyen_luc; Jenkins PROD chỉ 3 lời gọi /me, api/json, wfapi",
+      all(not {"quyen", "ly_do", "quyen_luc"} & set(b) for b in d.get("build", [])) and len(pc) == 3
+      and all(u.endswith(("/api/json", "/wfapi/describe")) and "/blue/" not in u and "/input/" not in u and "whoAmI" not in u for u in pc), {"calls": pc, "d": d})
 
 # 1. Không có JENKINS_PROD_TOKEN.
 d, so, w = run(None)

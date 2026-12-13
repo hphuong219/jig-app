@@ -9,6 +9,7 @@ Project theo JIG_DU_AN (du_an.py đọc biến này). Chỉ đọc, không ghi g
 In một dòng JSON ở cuối. Mỗi nguồn (Jenkins, GitLab) và mỗi cụm lỗi riêng: lỗi ghi «JIG_LOI <kiểu> <mã>» trong `loi` để cầu phân loại.
 Cụm Jenkins PROD không đọc được (thiếu hay sai dạng token, 401, 403, mạng) ghi `cum_loi.prod` theo khuôn C-PROD-1 (FR-231), không vào `loi.jenkins`;
 PROD chưa đặt địa chỉ vẫn vào `chua_dat` (FR-172).
+Quyền submit của build PROD không đọc ở đây: gắn ở cầu từ đệm (D-112, AC-603: nguon/jenkins/client.submit_overlays, kiểm nền bằng `quyen-duyet`).
 """
 import json
 import os

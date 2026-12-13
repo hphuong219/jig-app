@@ -14,6 +14,7 @@ from pathlib import Path
 import cai_dat
 
 from cau import config, owner, runner
+from nguon.jenkins import client
 
 SCRIPT = Path(__file__).resolve().with_name("waiting_read.py")
 
@@ -38,7 +39,8 @@ def last_json(out: str) -> dict | None:
 
 
 def read(project: str, which: str = "all", new: bool = False) -> dict:
-    """Một Project: build chờ duyệt (mọi env có Approval, cả cụm PROD), MR cần tôi và MR tôi đã duyệt. Lệnh hỏng thì mọi nguồn xin đọc đều lỗi."""
+    """Một Project: build chờ duyệt (mọi env có Approval, cả cụm PROD), MR cần tôi và MR tôi đã duyệt. Lệnh hỏng thì mọi nguồn xin đọc đều lỗi.
+    AC-603: build cụm prod có quyen.submit, ly_do.submit, quyen_luc từ đệm (client.submit_overlays): một tiến trình con (doc), không chờ kiểm nền."""
     rc, out = run("doc", which, project=project, new=new)
     k = last_json(out)
     if k is None or k.get("du_an") != project:
@@ -46,6 +48,8 @@ def read(project: str, which: str = "all", new: bool = False) -> dict:
         return {"du_an": project, "build": [], "mr": [], "mr_da": [], "envs": [], "nhom": "", "chua_dat": [], "mot_phan": {},
                 "nguon": ["jenkins", "gitlab"] if which == "all" else [which], "loi_lenh": err,
                 "loi": {s: out for s in (["jenkins", "gitlab"] if which == "all" else [which])}, "rc": rc}
+    if any(isinstance(b, dict) and b.get("cum") == "prod" for b in k.get("build") or []):
+        k["build"] = client.submit_overlays(project, k["build"])  # AC-603 (D-112): quyền submit từ đệm của cầu, không gọi Jenkins trong lượt này
     return {**k, "rc": rc}
 
 

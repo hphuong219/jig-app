@@ -9,3 +9,4 @@ man/jenkins/tests/waiting_cum.py  # waiting_read.py doc: lỗi cụm PROD vào c
 man/jenkins/tests/jenkins_quyen.py  # AC-602 quyen_doc.py: lệnh con quyen, quyen-duyet (chỉ GET, ngoài PAUSE)
 man/jenkins/tests/jenkins_san_sang.py  # AC-373 jenkins_cfm kiem san_sang, client.prod_ready, forget_prod
 man/jenkins/tests/jenkins_prod_nguon.py  # AC-412 (D-80) env PROD theo URL Jenkins PROD: client.prod_configured/envs, /jenkins/quyen {co}, rows, build_plan, owner_of, table, /toi
+man/jenkins/tests/waiting_quyen.py  # AC-603 (D-112) quyền submit build PROD đệm ở cầu: waiting_src.read chỉ đọc đệm, kiểm nền quyen-duyet single-flight theo id user, học 403
