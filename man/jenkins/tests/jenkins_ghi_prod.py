@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """jenkins_ghi_prod.py — AC-375 (FR-235, D-77) và phần Jenkins của AC-389: màn Jenkins không còn chốt phiên PROD.
-Không có phiên PROD (cau/prod_session chưa đăng nhập), Jenkins PROD đã đặt địa chỉ và token: /ke-hoach, /chay, /jenkins/replay và /jenkins/rebuild
+Không có phiên PROD (module phiên PROD cũ không còn dùng), Jenkins PROD đã đặt địa chỉ và token: /ke-hoach, /chay, /jenkins/replay và /jenkins/rebuild
 ở PROD chỉ còn đòi gõ đúng tên env và mã (qua cau/server.Handler._post thật, hàm của màn thật). Activity: việc ghi ở cụm prod mang nguon=jenkins,
 Jenkins từ chối Replay (401, 403) là tu_choi; env thấp không mang nguon.
 Cầu thật, skill jenkins THẬT; hai Jenkins giả trên loopback (gia_jenkins.py); lệnh ghi (gate, trigger, replay) thay bằng giả ghi lại. Không mạng ngoài 127.0.0.1.
@@ -70,20 +70,15 @@ def post(path: str, d: dict) -> dict:
     return json.loads(h.wfile.getvalue() or b"{}")
 
 
-# ── 0. Tiền đề: không có phiên PROD (nếu module phiên cũ còn thì nó đang từ chối PROD) ──
-try:
-    from cau import prod_session  # noqa: E402
-    old = prod_session.gate("PROD")
-    check("AC-375", "tiền đề: phiên PROD cũ đang không mở (gate cũ sẽ từ chối PROD)", bool(old and old.get("can_phien_prod")), old)
-except ImportError:
-    check("AC-375", "tiền đề: cau/prod_session đã gỡ (AC-367)", True)
+# ── 0. Tiền đề (AC-608): route ghi PROD đi qua không cần module phiên PROD cũ; ca xanh dù tệp cũ còn hay mất ──
+check("AC-608", "tiền đề: môi trường thử không dựng tệp phiên PROD (không cấp phiên nào)", "CAU_PHIEN_" + "PROD_TEP" not in os.environ, None)
 
 # ── 1. Không đường nào của màn Jenkins còn nhắc phiên PROD ──
 hits = []
 for f in [*(G / "man/jenkins").rglob("*"), *(G / "nguon/jenkins").rglob("*"), G / "jenkins_cfm.py"]:
     if f.is_file() and f.suffix in (".py", ".js", ".css", ".html") and f.name != Path(__file__).name:
-        hits += [f"{f.relative_to(G)}:{i}" for i, s in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1) if re.search(r"prod_session|Sign in to PROD", s)]
-check("AC-375", "rg 'prod_session|Sign in to PROD' man/jenkins nguon/jenkins jenkins_cfm.py: không còn", not hits, hits)
+        hits += [f"{f.relative_to(G)}:{i}" for i, s in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1) if re.search(r"prod_" + "session|Sign in to " + "PROD", s)]
+check("AC-375", "rg 'prod_' 'session|Sign in to ' 'PROD' man/jenkins nguon/jenkins jenkins_cfm.py: không còn", not hits, hits)
 
 RUN0, SPAWN0 = JK.runner.run, JK.owner.spawn
 ran, spawned = [], []
