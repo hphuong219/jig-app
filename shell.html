@@ -33,14 +33,13 @@ html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-
 .ws-menu small,.ws-menu .ws-so{color:var(--ink-2);font-size:var(--fs-xs)}.ws-menu .ws-so{flex:none;margin-left:auto}.ws-menu .ws-dang{flex:none;color:var(--warn-ink);font-size:var(--fs-xs)}
 .ws-menu button[aria-current=true]{background:var(--accent-soft)}.ws-menu button[aria-disabled=true]{color:var(--ink-3);cursor:default}.ws-menu hr{margin:var(--s-2);border:0;border-top:1px solid var(--line)}
 body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 0;padding:0 var(--s-6)}.ws-mat-hop h2{margin:0 0 var(--s-3);font-size:var(--fs-xl)}.ws-mat-hop p{margin:0 0 var(--s-5);color:var(--ink-2)}
-/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: chip phiên PROD, Connections, Activity của 1.22 (M-K1) ── */
+/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: Connections, Activity của 1.22 (M-K1) ── */
 .tb-phai{display:flex;align-items:center;gap:var(--s-4)}
 .topbar .j-kn{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;max-width:320px;margin:0;padding:0 var(--s-4);border:0;border-radius:var(--r-full);background:var(--idle-soft);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .topbar .j-kn::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--idle)}.topbar .j-kn.ok::before{background:var(--ok)}.topbar .j-kn.vua::before{background:var(--warn)}.topbar .j-kn.loi::before{background:var(--err)}
 .topbar .j-kn.ok{background:var(--ok-soft);color:var(--ok-ink)}.topbar .j-kn.vua{background:var(--warn-soft);color:var(--warn-ink)}.topbar .j-kn.loi{background:var(--err-soft);color:var(--err-ink)}.topbar .j-kn[aria-expanded=true]{box-shadow:0 0 0 1px var(--accent)}
 .topbar .hd-nut{display:inline-flex;align-items:center;gap:var(--s-3);height:var(--h-btn-sm);margin:0;padding:0 var(--s-4);border:1px solid transparent;border-radius:var(--r-2);background:transparent;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;cursor:pointer}
 .topbar .hd-nut:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}.topbar .hd-nut kbd{font:500 10.5px/16px var(--mono);color:var(--ink-3)}
-.topbar .tb-prod{cursor:pointer;border:0}
 /* ── Vùng làm việc: mỗi màn một iframe lấp đầy #view (.view.full của prototype) ── */
 #view>section.man{display:none;height:100%}#view>section.man.dang{display:block}#view>section.man>div{height:100%}
 #view iframe{display:block;width:100%;height:100%!important;border:0}
@@ -293,11 +292,6 @@ window.veProd = () => { let e = ''; try { const f = document.querySelector('sect
   setInterval(() => { try { const w = document.querySelector('section.man.dang iframe')?.contentWindow; if (w && typeof w.nghiKiem === 'function') w.nghiKiem(); } catch {} }, 30000);
   window.jigNghiLai();
 })();
-// FR-101: Sign in to PROD, Renew PROD session, Sign out of PROD from the palette and Connections. The page on screen runs it (chung.js
-// ppDangNhap polls the bridge until the browser step is done, then every frame redraws); no page with chung.js: ask the bridge directly.
-window.phienProd = async (lam) => { const w = document.querySelector('section.man.dang iframe')?.contentWindow;
-  try { if (w && w.ppDangNhap) return lam === 'dang-xuat' ? w.ppDangXuat() : w.ppDangNhap(null); } catch {}
-  try { const k = await (await fetch('/phien-prod/' + (lam === 'dang-xuat' ? 'dang-xuat' : 'dang-nhap'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); window.baoNho(k.loi || (lam === 'dang-xuat' ? 'Signed out of PROD.' : 'Signing in to PROD… Approve it in your browser.')); } catch { window.baoNho('Jig cannot be reached.'); } };
 document.querySelectorAll('aside a.muc').forEach(a => a.addEventListener('click', () => chuyen(a.dataset.man)));
 // FR-126, FR-274 (AC-509): Git, Argo, Secrets, API, Setup chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi cầu, GitLab, Argo, AWS.
 // Waiting, Jenkins, SSH nạp ngay (Q1-7): số trên rail, Dock và báo build xong cần Waiting, Jenkins; SSH giữ phiên terminal.
@@ -705,7 +699,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   ve();
 })();
 
-// ── FR-168: topbar của prototype. Crumb ● Workspace / project / Màn; mép phải (M-K1): chip phiên PROD (FR-101), Connections (FR-104), Activity (FR-106).
+// ── FR-168: topbar của prototype. Crumb ● Workspace / project / Màn; mép phải (M-K1): Connections (FR-104), Activity (FR-106). AC-368: không còn chip phiên PROD.
 // JIG_TOPBAR báo trang của màn (ui/chung.js cumPhai) không thêm Connections, Activity lần hai. SSH ẩn topbar (jigFull). ──
 (function () {
   window.JIG_TOPBAR = true;
@@ -718,15 +712,8 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     ds.push(tao('span', '/', 'faint'), tao('b', NHAN[man] || 'Setup'));
     crumb.replaceChildren(...ds);
   };
-  // Chip phiên PROD: chỉ khi đang có phiên (cầu giữ, chỉ trạng thái); bấm mở Setup › Security
-  const pp = tao('button', null, 'badge err tb-prod'); pp.type = 'button'; pp.hidden = true; pp.id = 'tb-prod';
-  pp.onclick = () => { chuyen('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-prod'), true)); };
-  const docPP = async () => { if (document.visibilityState === 'hidden') return; let k = null; try { k = await (await fetch('/phien-prod', { cache: 'no-store' })).json(); } catch {}
-    const co = !!(k && k.co && k.den * 1000 > Date.now()); pp.hidden = !co; if (!co) return; const n = Math.max(0, Math.ceil((k.den * 1000 - Date.now()) / 60000));
-    pp.textContent = 'PROD session · ' + n + ' min left'; pp.title = 'Separate PROD sign-in until ' + (k.luc || '') + '. Writes to PROD lock when it ends.'; };
   // Connections, Activity khai ở hai khối sau: gắn khi cả script đã chạy
-  Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(pp, window.ketNoiNut(document), window.hoatDongNut(document)); });
-  docPP(); setInterval(docPP, 30000); document.addEventListener('visibilitychange', docPP);
+  Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(window.ketNoiNut(document), window.hoatDongNut(document)); });
   // Hộp, ngăn kéo trong trang của màn: nền tối phủ cả rail và topbar; bấm nền thì đóng hộp (ui/jig.js shadeOn)
   let nen = null, dongNen = null;
   window.jigNen = (bat, dong) => {
@@ -1079,9 +1066,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   // Switch project to … và Environment: … (prototype P:807-808): Project đọc lúc mở Bảng lệnh; env chỉ khi màn đang xem có thanh env
   let DA = null;
   const docDa = () => window.jigDocTT().then((k) => { DA = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
-  let PPS = null;  // FR-101: phiên PROD lúc mở Bảng lệnh, để có Sign in to PROD / Renew PROD session / Sign out of PROD
-  const docPP = () => fetch('/phien-prod', { cache: 'no-store' }).then((r) => r.json()).then((k) => { PPS = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
-  const moLenh = () => { docDa(); docPP(); moBang('lenh'); };
+  const moLenh = () => { docDa(); moBang('lenh'); };
   const lenhThem = () => {
     const w = document.querySelector('section.man.dang iframe')?.contentWindow, ra = [];
     const ws = window.jigWs(), da = daCua || (DA && DA.du_an && DA.du_an.ma); ((DA && DA.du_an_ds) || []).filter((p) => p.ma !== da && (!ws.ma || ws.du_an.includes(p.ma))).forEach((p) => ra.push(['Switch project to ' + p.ten, '', () => { try { if (w && w.jigDoiDuAn) return void w.jigDoiDuAn(p.ma); } catch {} window.jigDoiDa(p.ma); }]));  // trang đang xem tự gọi jigDoiDa và vẽ lỗi ở chỗ của nó, như 1.17
@@ -1090,7 +1075,6 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     if (window.WS && window.WS.ds.length && cuaSoWs()) ra.push(['Open in new window', '', () => window.jigMoCua(), true]);
     let es = []; try { es = (w && w.envDs && w.envDs()) || []; } catch {}
     es.forEach((e) => ra.push(['Environment: ' + e.toUpperCase(), '', () => { try { w.chonEnvTay(e); } catch {} }]));
-    if (PPS && PPS.vai_ops) { if (PPS.co) ra.push(['Renew PROD session', '', () => window.phienProd('dang-nhap'), true], ['Sign out of PROD', '', () => window.phienProd('dang-xuat'), true]); else ra.push(['Sign in to PROD', '', () => window.phienProd('dang-nhap'), true]); }
     return ra;
   };
   const taiLai = () => { const n = window.soChuaLuu(); if (!n || confirm(n + (n === 1 ? ' unsaved file' : ' unsaved files') + ' will be lost. Reload the window?')) location.reload(); };

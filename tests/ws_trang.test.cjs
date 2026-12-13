@@ -56,7 +56,6 @@ const test = require('./go_122.cjs')(require('./go_122.cjs')(require('node:test'
   "SM-WC1 AC-200: chưa có workspace thì chỗ nhớ như 1.17 (jig-env, sessionStorage theo tên trang), không khoá jig-ws nào được ghi, kể cả khi đổi Project",
   "AC-197 workspace một Project, secret: không hàng Project; Connections rồi Activity ở cuối hàng mục, đúng một lần dù vẽ lại",
   "AC-197 secret: mở lại màn sau khi Setup sửa hay xoá workspace, không nạp lại trang: 1 → nhiều, nhiều → 1, bị xoá → All",
-  "AC-197 workspace một Project ở Secrets: phiên PROD vẫn hiện chip, ở hàng mục, ngay trước Connections",
   "AC-200 env đã nhớ không còn: lấy env đầu tiên; nhớ hỏng (JSON lạ, mảng, số) thì coi như chưa nhớ",
   "AC-200 All projects khi máy đã có workspace: Project nhớ ở jig-ws-all, env vẫn ở jig-env, không mất",
   "AC-200 jig-env-prod của workspace khác, hỏng, hay không phải PROD thì bỏ qua",
@@ -103,7 +102,6 @@ async function mo(cc, { tt = TT(ALL, []), phien = {}, kho = {}, dap = {}, jigDoi
     if (k === '/ma/nho') return { nho: false, den: 0, luc: '', gio: 4 };
     if (k === '/nhat-ky') return { dong: [], tong: 0, du_an: [], env: [], repo: [] };
     if (k === '/lich-su') return [];
-    if (k === '/phien-prod') return { co: false, vai_ops: false };
     if (k === '/sm/truong') return { service: [], tep: 'x.json' };
     if (k === '/sm/tep') return { tep: [] };
     if (k === '/sm/sso') return { profile: [], phien: [] };
@@ -300,10 +298,35 @@ for (const cc of Object.keys(TRANG)) {
   });
 }
 
-test('AC-197 workspace một Project ở Secrets: phiên PROD vẫn hiện chip, ở hàng mục, ngay trước Connections', async () => {
-  const s = await mo('secret', trongWs(W1, { dap: { '/phien-prod': { co: true, da: true, den: Math.floor(Date.now() / 1000) + 3600, luc: '15:00', vai_ops: true } } }));
-  const n = s.$('.nav').children, i = n.indexOf(s.$('#pp-chip'));
-  assert.ok(i >= 0, 'có chip'); assert.equal(n[i + 1], s.$('.j-kn'));
+// AC-368: bỏ test AC-197 «phiên PROD vẫn hiện chip … trước Connections» (trang Secrets 1.22 đã gỡ ở AC-392, không còn phiên PROD); ca âm ở tests/khung_prod.test.cjs
+// Trang 1.22 không còn để mo(): chạy ui/chung.js thật trên một trang tối thiểu (hàng mục .nav), workspace một Project, trang secret (WS_MUC).
+test('AC-368 workspace một Project ở hàng mục: không chip phiên PROD (#pp-chip), Connections rồi Activity ở cuối, đúng một lần; chung.js không hỏi /phien-prod', async () => {
+  const doc = taoDom({ tuTao: false }); doc.title = 'Secrets';
+  doc.body.innerHTML = '<nav class="nav"><button data-man="a">A</button><button data-man="b">B</button></nav><section class="man" id="m-a"></section><section class="man" id="m-b"></section>';
+  for (const n of doc.querySelectorAll('[data-man]')) n.dataset.man = n.getAttribute('data-man');
+  doc.body.dataset.can = 'secret';
+  const goi = [], nut = [], ss = new Map(Object.entries(DANG(W1)));
+  const tra = (u) => { const k = u.split('?')[0]; if (k === '/cai-dat/trang-thai') return TT(W1); if (k === '/phien-prod') return { co: true, den: Math.floor(Date.now() / 1000) + 3600, vai_ops: true, luc: '15:00' }; return {}; };
+  const kn = (lop, chu) => (d) => { const b = d.createElement('button'); b.className = lop; b.append(chu); nut.push(b); return b; };
+  const top = { location: {}, document: { querySelectorAll: () => [], querySelector: () => null }, ketNoiNut: kn('j-kn ok', 'Connected'), hoatDongNut: kn('j-nut j-nut--phu hd-nut', 'Activity'), veProd() {}, railCho() {} };
+  const ctx = {
+    document: doc, console, Date, JSON, Math, Promise, Object, Array, String, Number, Set, Map, RegExp, Error, encodeURIComponent, decodeURIComponent, URLSearchParams,
+    fetch: async (u, o = {}) => { goi.push(u); const k = tra(u); return { ok: true, status: 200, json: async () => k, clone() { return this; } }; },
+    setTimeout: (f, t) => (t <= 10 ? setTimeout(f, 0) : 0), clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    sessionStorage: { getItem: (k) => (ss.has(k) ? ss.get(k) : null), setItem: (k, v) => ss.set(k, String(v)), removeItem: (k) => ss.delete(k) },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { pathname: '/secret', hash: '', reload() {} }, confirm: () => true, alert() {},
+    Event: class { constructor(t) { this.type = t; } }, MutationObserver: class { observe() {} }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}), addEventListener: () => {}, navigator: {}, top,
+  };
+  ctx.window = ctx; ctx.self = ctx; ctx.parent = top;
+  vm.createContext(ctx); vm.runInContext(CHUNG, ctx); await ngat();
+  await ctx.veThieu(); await ngat(2);
+  const nv = doc.querySelector('.nav'), c = nv.children;
+  assert.ok(nv.classList.contains('ws-cum'), 'hàng mục mang Connections, Activity');
+  assert.equal(doc.querySelector('#pp-chip'), null, 'không chip phiên PROD');
+  assert.equal(nv.querySelectorAll('.j-kn').length, 1); assert.equal(nv.querySelectorAll('.hd-nut').length, 1);
+  assert.ok(c[c.length - 2].classList.contains('j-kn') && c[c.length - 1].classList.contains('hd-nut'), 'Connections rồi Activity ở cuối');
+  assert.deepEqual(goi.filter((u) => String(u).startsWith('/phien-prod')), [], 'không gọi /phien-prod');
+  assert.equal(ctx.ppLay, undefined); assert.equal(ctx.PP, undefined);
 });
 
 test('AC-197 không đọc được trang-thai: giữ trang như đang có, không lỗi, lần sau đọc được thì vẽ', async () => {

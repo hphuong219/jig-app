@@ -322,7 +322,7 @@ function cuaSo372({ nghi = { ve_thap: true, nghi_phut: 15, da_luu: true }, shell
   const now = { t: Date.UTC(2026, 11, 13, 2) };
   class D extends Date { static now() { return now.t; } }
   const S = { nghi, goi: [], bao: [], khung: [], dang: null, prod: false, nghe: {}, nhip: [] };
-  const tra = (u) => { S.goi.push(u); if (u === '/setup/nghi') { if (S.nghi === 'loi') throw new Error('mạng'); return S.nghi; } return {}; };
+  const tra = (u) => { S.goi.push(u); if (u === '/setup/nghi') { if (S.nghi === 'loi') throw new Error('mạng'); return S.nghi; } if (u === '/sm/luu') return { loi: 'Production needs its own sign-in.', can_phien_prod: true }; return {}; };
   const top = shell ? {
     Date: D, Promise, Number, Array, JSON, console, setInterval: (f, ms) => { S.nhip.push([ms, f]); return 0; },
     fetch: async (u) => { const k = tra(u); return { json: async () => k }; },
@@ -353,7 +353,7 @@ function cuaSo372({ nghi = { ve_thap: true, nghi_phut: 15, da_luu: true }, shell
     vm.runInContext(fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8') + "\nlamThanhEnv([$('#env')],[],null);", ctx);
     await ngat372();
     if (ctx.envDang() !== env) ctx.chonEnvTay(env);
-    // window bên trong vm là proxy toàn cục, không phải ctx: khung giả trỏ đúng cái trang thấy (contentWindow === window ở ppDangXem)
+    // window bên trong vm là proxy toàn cục, không phải ctx: khung giả trỏ đúng cái trang thấy (contentWindow === window ở ngDangXem)
     const me = vm.runInContext('window', ctx); S.khung.push(me); if (!S.dang) S.dang = me;
     const go = () => (doc.nghe.keydown || []).forEach((f) => f({ type: 'keydown' }));
     return { ctx, me, doc, toasts, go, env: () => ctx.envDang(), mo: () => toasts.filter((t) => t.mo) };
@@ -487,4 +487,36 @@ test('AC-372 nhịp 30 s ở shell: gọi nghiKiem của khung đang hiện; khu
   const l = w.S.nhip.filter(([ms]) => ms === 60000); assert.equal(l.length, 1);
   const t = w.S.goi.length; l[0][1](); await ngat372(); assert.equal(w.S.goi.length, t, 'không ở PROD: không đọc lại');
   w.S.prod = true; l[0][1](); await ngat372(); assert.equal(w.S.goi.length, t + 1, 'ở PROD: đọc lại mỗi 60 s');
+});
+
+// ── AC-368 (FR-234, D-77): không còn phiên PROD ở Khung: chip #tb-prod, lệnh Sign in/Renew/Sign out trong Bảng lệnh, toast và nút
+// Sign in to PROD… khi cầu trả can_phien_prod, mã chết PROD_KHOA, PP, ppVe, ppKhung, ppLay. ──
+const CAM368 = /tb-prod|PROD_KHOA|ppVe|ppKhung|ppToast|ppTuChoi|ppDangNhap|ppDangXuat|ppLay|window\.PP\b|phienProd|dsYeuCau|can_phien_prod|Sign in to PROD|phien-prod|pp-chip|pp-nut|pp-bao/;
+const tepUi = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tepUi(path.join(d, e.name)) : [path.join(d, e.name)]));
+test('AC-368 nguồn: ui/** và shell.html không còn chip, lệnh, toast, bộ bọc can_phien_prod hay mã chết của phiên PROD', () => {
+  const sai = [];
+  for (const f of [path.join(G, 'shell.html'), ...tepUi(path.join(G, 'ui'))]) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((d, i) => { if (CAM368.test(d)) sai.push(path.relative(G, f) + ':' + (i + 1) + ' ' + d.trim().slice(0, 80)); });
+  }
+  assert.deepEqual(sai, []);
+  const ch = fs.readFileSync(path.join(G, 'ui/chung.js'), 'utf8');
+  assert.doesNotMatch(ch, /hoiYeuCau|\bPP\b|\bpp[A-Z]\w*/, 'chung.js không còn khối PP, hoiYeuCau');
+});
+
+test('AC-368 chung.js chạy thật: nạp, POST bị cầu từ chối kèm can_phien_prod → không gọi /phien-prod, không toast, không nút Sign in to PROD…', async () => {
+  const w = cuaSo372(); const a = await w.khung('prod');
+  for (const k of ['PP', 'ppLay', 'ppVe', 'ppDangNhap', 'ppDangXuat', 'hoiYeuCau', 'dsYeuCau']) assert.equal(a.me[k], undefined, k);
+  a.doc.body.innerHTML += '<form id="f"><p id="loi">Production needs its own sign-in.</p><input data-ma=""><button class="j-nut j-nut--chinh">Save</button></form>';
+  w.S.goi.length = 0;
+  const r = await a.me.fetch('/sm/luu', { method: 'POST', body: '{}' }); await r.json(); await ngat372();
+  assert.deepEqual(w.S.goi.filter((u) => String(u).startsWith('/phien-prod')), []);
+  assert.equal(a.toasts.length, 0, 'không toast');
+  assert.equal(a.doc.querySelectorAll('.pp-nut,.pp-bao,#pp-chip').length, 0);
+  assert.equal(a.doc.querySelector('#f button').disabled, false, 'nút ghi không bị khoá theo phiên');
+});
+
+test('AC-368 shell: Bảng lệnh không đọc /phien-prod, không có lệnh Sign in/Renew/Sign out of PROD; topbar chỉ Connections, Activity', () => {
+  const sh = fs.readFileSync(path.join(G, 'shell.html'), 'utf8');
+  for (const s of ['Renew PROD session', 'Sign out of PROD', 'PROD session ·', 'docPP', 'PPS']) assert.ok(!sh.includes(s), s);
+  assert.match(sh, /phai\.append\(window\.ketNoiNut\(document\), window\.hoatDongNut\(document\)\)/);
 });

@@ -34,7 +34,6 @@ tests/bang_lenh.test.cjs
 tests/post_trang.test.cjs
 tests/duong_ghi.test.cjs
 tests/nut_ghi.test.cjs
-tests/phien_prod.test.cjs
 tests/ma_nho_trang.test.cjs
 tests/touch_id.test.cjs
 tests/ws_app.test.cjs
