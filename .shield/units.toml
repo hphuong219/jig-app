@@ -4074,3 +4074,27 @@ scope = ["man/cho/"]
 receipt_cmd = "python3 tools/bien_lai.py AC-606 man/cho/tests/cho_duyet.py"
 falsifier = "Còn board.learned hay board.overlay trong man/cho thì sai; POST lô PROD có build mà check_submit đọc mới trả false mà vẫn gửi build đó thì sai; 403 lúc gửi mà lần đọc sau build đó vẫn chọn được thì sai; check_submit trả null mà không gửi thì sai"
 after = ["AC-377", "AC-603", "AC-604"]
+
+[[unit]]
+id = "AC-384"
+type = "AC"
+fr = ["FR-238"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Value PROD che mặc định ở 4 đường (/sm/gia-tri, /sm/so-env, /sm/so, Add missing), bấm Show từng field; đường /sm/truong (Fill) tách sang AC-394"
+scope = ["man/secret/cau/midnight.py", "man/secret/cau/goi_y.py", "man/secret/cau/sm.py", "man/secret/cau/__init__.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/**", "tests/sm_prod.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-384 man/secret/tests/sm_do.test.cjs"
+falsifier = "Mở PROD: DOM hay phản hồi của 4 route chứa value thật trước khi bấm Show thì sai. Show field A mà field B cũng hiện thì sai"
+after = ["AC-392"]
+
+[[unit]]
+id = "AC-372"
+type = "AC"
+fr = ["FR-234"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Tự về env thấp sau N phút không thao tác ở PROD (theo từng cửa sổ, mặc định bật 15 phút), có hộp Stay on PROD"
+scope = ["ui/chung.js", "shell.html", "tests/khung_prod.test.cjs", "tests/ws_khung.test.cjs", "tests/ws_nap.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-372 tests/khung_prod.test.cjs"
+falsifier = "Không thao tác 16 phút mà không về env thấp (khi bật) thì sai. Gõ phím trong iframe mỗi phút suốt 20 phút mà vẫn bị đẩy về thì sai. Đang bận qua 16 phút mà bị đẩy về thì sai. Bấm «Stay on PROD» mà vẫn bị đẩy về thì sai"
+after = ["AC-393"]

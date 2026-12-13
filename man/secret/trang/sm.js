@@ -383,7 +383,7 @@ function drawList(body) {
 
 // Ngăn kéo key (FR-203, M-SM12): value của mọi key, đọc một lần từ FILE ĐÃ FETCH trên Mac qua cầu (GET /sm/gia-tri, không gọi AWS).
 function keysDrawer(s, p, onFetch) {
-  const f = s.fetched, keys = s.keys || [], path = s.path;
+  const f = s.fetched, keys = s.keys || [], path = s.path, hid = String(s.env).toUpperCase() === 'PROD'; // AC-384 (D-79): value PROD che, Show từng field
   const miss = f ? keys.filter((k) => !f.keys.includes(k)) : [];
   const d = JIG.drawer({ title: `<code>${esc(s.name)}</code>`, sub: `profile ${esc(p.id)} · ${keys.length} keys on AWS · updated ${ago(s.upd)}`, width: 900, actions: `<button class="btn sm" data-arn>${icon('copy')}Copy ARN</button>` });
   const src = f
@@ -391,24 +391,29 @@ function keysDrawer(s, p, onFetch) {
     : `<div class="callout sm-sec">${icon('lock')}<div class="sm-src"><div><b>Not fetched yet</b></div><div class="sm-src-sub">Values are read from the local file <code>${esc(path)}</code>. Fetch first to see them.</div></div><button class="btn sm primary" data-refetch>${icon('download')}Fetch</button></div>`;
   d.el.innerHTML = `${src}<div data-verr></div>
     <label class="search sm-kq">${icon('search')}<input class="input" placeholder="Filter keys" data-kq></label>
-    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : '<span class="sm-val" data-v>—</span>'}
-      <span class="sm-kact"><button class="btn ghost sm" data-cv hidden>${icon('copy')}Value</button><button class="btn ghost sm" data-ck>${icon('copy')}Key</button></span></div>`).join('')}</div>`;
+    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : `<span class="sm-val${hid && f ? ' off' : ''}" data-v>${hid && f ? '••••' : '—'}</span>`}
+      <span class="sm-kact">${hid && f && !miss.includes(k) ? `<button class="btn ghost sm" data-show>${icon('eye')}Show</button>` : ''}<button class="btn ghost sm" data-cv hidden>${icon('copy')}Value</button><button class="btn ghost sm" data-ck>${icon('copy')}Key</button></span></div>`).join('')}</div>`;
   d.root.querySelector('[data-arn]').onclick = () => JIG.copy(s.arn, 'ARN copied');
   d.el.querySelector('[data-refetch]')?.addEventListener('click', () => { d.close(); onFetch(); });
   d.el.querySelector('[data-kq]').oninput = (e) => { const v = e.target.value.toUpperCase(); d.el.querySelectorAll('[data-k]').forEach((r) => { r.hidden = !r.dataset.k.toUpperCase().includes(v); }); };
   d.el.querySelectorAll('[data-k]').forEach((r) => { r.querySelector('[data-ck]').onclick = () => JIG.copy(r.dataset.k, 'Key name copied'); });
   if (!f) return;
-  const read = () => JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}`).then((res) => {
+  // PROD: cầu trả đúng một field mỗi lần Show (?field=); env khác đọc mọi value một lần
+  const read = (one) => JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}${one ? `&field=${encodeURIComponent(one)}` : ''}`).then((res) => {
     if (res.loi) { // AC-382 (FR-238): không còn nút đăng nhập phiên PROD ở đây; ngăn kéo đọc tệp trên Mac, Sign in AWS ở thẻ profile
       d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false);
       return; }
+    d.el.querySelector('[data-verr]').innerHTML = '';
     d.el.querySelectorAll('[data-k]').forEach((r) => {
       const v = r.querySelector('[data-v]'), k = r.dataset.k, c = r.querySelector('[data-cv]');
-      if (!v || !(k in res.gt)) return;
+      if (!v || !res.gt || !(k in res.gt)) return;
       v.textContent = res.gt[k] || '(empty)'; v.classList.toggle('off', !res.gt[k]);
+      r.querySelector('[data-show]')?.remove();
       c.hidden = false; c.onclick = () => JIG.copy(res.gt[k], 'Value copied');
     });
-  });  read();
+  });
+  if (!hid) { read(); return; }
+  d.el.querySelectorAll('[data-k]').forEach((r) => { const b = r.querySelector('[data-show]'); if (b) b.onclick = () => read(r.dataset.k); });
 }
 
 // ══ Tab Compare envs: so trường giữa hai env, chỉ tên + loại value (cầu 1.22 /sm/so-env, đủ loại kết luận của 1.22) ══
@@ -436,7 +441,7 @@ function drawCompare(body) {
       <button class="btn ghost icon sm-swapbtn" data-swap data-tip="Swap" aria-label="Swap environments">⇄</button>
       <label class="field"><span class="faint sm-lab">To</span><select class="select" data-b>${envs.map((e) => `<option ${e === b0 ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
       <button class="btn primary" data-go>${icon('share')}Compare</button>
-      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. Values of PROD are shown only while you are signed in to PROD.</p>
+      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. PROD values are hidden. Show one field at a time.</p>
     </div><div data-res></div>`;
   const A = body.querySelector('[data-a]'), B = body.querySelector('[data-b]'), res = body.querySelector('[data-res]');
   body.querySelector('[data-swap]').onclick = () => { [A.value, B.value] = [B.value, A.value]; };
@@ -462,13 +467,23 @@ function showCompare(res, k, again) {
   const rows = (k.hang || []).map((r) => { const f = findings(r, A, B); return { r, f, w: worst(f), ka: r.a === 'missing' ? '—' : r.a, kb: r.b === 'missing' ? '—' : r.b }; });
   const cnt = (t) => rows.filter((x) => x.w === t).length;
   const add = [[k.env_b, 'chi_a'], [k.env_a, 'chi_b']].map(([d, m]) => [d, (k.hang || []).filter((h) => h.field && h.field !== '(value)' && !h.chuoi && (h.ket || []).includes(m))]).filter(([, l]) => l.length);
-  // Value thật (M-SM12). Không có value (PROD chưa đăng nhập, cả secret thiếu) thì còn loại value như trước.
-  const cell = (r, side, kind) => (typeof r['v' + side] === 'string' && r['v' + side] ? `<span class="sm-cval">${esc(r['v' + side])}</span>` : `<span class="tag">${esc(kind)}</span>`);
+  // Value thật (M-SM12). PROD (an_a/an_b, AC-384): loại value + Show, cầu trả đúng field đó. Không có value (cả secret thiếu) thì còn loại value như trước.
+  const cell = (r, side, kind) => (typeof r['v' + side] === 'string' && r['v' + side] ? `<span class="sm-cval">${esc(r['v' + side])}</span>`
+    : r['an_' + side] ? `<span class="sm-cval sm-hid"><span class="tag">${esc(kind)}</span><button class="btn ghost sm" data-show="${side}">${icon('eye')}Show</button></span>` : `<span class="tag">${esc(kind)}</span>`);
+  let shownAll = false;
   const draw = (all) => {
+    shownAll = all;
     const ds = rows.filter((x) => all || x.w !== 'ok');
     res.innerHTML = `<div class="sm-sum stagger"><div class="sm-stat err" style="--i:0"><b>${cnt('err')}</b><span>must fix</span></div><div class="sm-stat warn" style="--i:1"><b>${cnt('warn')}</b><span>review</span></div><div class="sm-stat ok" style="--i:2"><b>${cnt('ok')}</b><span>differ as expected</span></div><label class="sm-sw" style="margin-left:auto"><input type="checkbox" class="switch" data-all ${all ? 'checked' : ''}>Show expected differences</label>${add.map(([d, l]) => `<button class="btn sm" data-add="${esc(d)}">${icon('plus')}Add ${l.length} missing field${l.length > 1 ? 's' : ''} to ${esc(d.toUpperCase())}</button>`).join('')}</div>
-      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}"><code title="${esc(x.r.secret)}">${esc(leaf(x.r.secret))}</code><code>${esc(x.r.field || '(whole secret)')}</code>${cell(x.r, 'a', x.ka)}${cell(x.r, 'b', x.kb)}<span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
+      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}" data-ix="${i}"><code title="${esc(x.r.secret)}">${esc(leaf(x.r.secret))}</code><code>${esc(x.r.field || '(whole secret)')}</code>${cell(x.r, 'a', x.ka)}${cell(x.r, 'b', x.kb)}<span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
     res.querySelector('[data-all]').onchange = (e) => draw(e.target.checked);
+    res.querySelectorAll('[data-show]').forEach((b) => { b.onclick = async () => { // AC-384: Show một field PROD, chỉ ô đó
+      const x = ds[+b.closest('[data-ix]').dataset.ix], side = b.dataset.show, env = side === 'a' ? k.env_a : k.env_b;
+      const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(env)}&secret=${encodeURIComponent(x.r.secret)}&field=${encodeURIComponent(x.r.field || '(value)')}`);
+      const one = g.gt && Object.values(g.gt)[0];
+      if (g.loi || typeof one !== 'string') { JIG.toast(esc(g.loi || 'Could not read the value.'), 'err'); return; }
+      x.r['v' + side] = one; delete x.r['an_' + side]; draw(shownAll);
+    }; });
     res.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addMissing(k, b.dataset.add, add.find(([d]) => d === b.dataset.add)[1], again); });
   };
   draw(false);
@@ -481,13 +496,13 @@ const addReady = (x) => (addHow(x) === 'chep' ? x.goc !== null || !x.h.bi_mat : 
 // AC-351: hàng mang data-r, không data-i — JIG.modal (ui/jig.js) bắt click theo closest('[data-i]') = nút chân hộp; data-i trong thân là bấm hàng 0 = Cancel, hàng 1 = Add to file.
 async function addMissing(k, dich, items, again) {
   const src = dich === k.env_b ? k.env_a : k.env_b, S = src.toUpperCase(), D = dich.toUpperCase(), side = src === k.env_a ? 'a' : 'b';
-  const rows = items.map((h) => ({ h, on: true, goc: typeof h['v' + side] === 'string' ? h['v' + side] : null, gt: h.goi_y || '' }));
+  const rows = items.map((h) => ({ h, on: true, goc: typeof h['v' + side] === 'string' ? h['v' + side] : null, gt: h.goi_y || '' })); // nguồn PROD: goc null tới khi Show (AC-384)
   const v = await JIG.modal({
     title: `Add missing fields to ${esc(D)}`, width: 1240, danger: D === 'PROD',
     body: `<div class="sm-amod"><p class="muted">Adds the fields that are in ${esc(S)} but not in ${esc(D)}. The ${esc(D)} value starts from the ${esc(S)} value, with ${esc(S)} names changed to ${esc(D)}. Check each one before you add it. Nothing is pushed to AWS.</p>
       <div class="card"><div class="row head sm-arow"><span></span><span>Field</span><span>${esc(S)} value</span><span>${esc(D)} value</span></div><div class="list">${rows.map((x, i) => `<div class="row sm-arow" data-r="${i}"><input type="checkbox" class="check" checked aria-label="Add ${esc(x.h.field)} of ${esc(x.h.secret)}">
         <span class="sm-akey"><code>${esc(x.h.field)}</code><span class="faint" title="${esc(x.h.secret)}">${esc(leaf(x.h.secret))}</span><span>${x.h.bi_mat ? '<span class="badge warn">secret</span>' : ''}<span class="badge info" data-sw ${x.goc !== null && x.gt !== x.goc ? '' : 'hidden'}>${esc(S)} → ${esc(D)}</span></span></span>
-        <span class="sm-cval">${x.goc === null ? `<span class="faint">Sign in to ${esc(S)} to see it</span>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
+        <span class="sm-cval">${x.goc === null ? `<span class="faint">Hidden</span> <button class="btn ghost sm" data-show>${icon('eye')}Show</button>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
         <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null && !x.h.bi_mat ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
       ${JIG.HIGH.has(D) ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(D)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : ''}</div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Add to file', kind: D === 'PROD' ? 'danger' : 'primary', value: true }],
@@ -495,10 +510,19 @@ async function addMissing(k, dich, items, again) {
       const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), g = m.querySelector('[data-gate]');
       const ok = () => { const on = rows.filter((x) => x.on); b.disabled = !on.length || !on.every(addReady) || (g && g.value.trim() !== D); };
       m.querySelectorAll('.sm-arow[data-r]').forEach((r) => { // AC-351: data-r, không data-i
-        const x = rows[+r.dataset.r], i = r.querySelector('[data-v]'), was = x.gt;
+        const x = rows[+r.dataset.r], i = r.querySelector('[data-v]'); let was = x.gt;
         i.style.height = Math.min(220, i.scrollHeight + 2) + 'px'; // cao theo value, kéo được thêm
         r.querySelector('.check').onchange = (e) => { x.on = e.target.checked; ok(); };
         i.oninput = () => { x.gt = i.value; r.querySelector('[data-sw]').hidden = x.goc === null || was === x.goc || x.gt !== was; i.setAttribute('aria-invalid', String(!addReady(x))); ok(); };
+        const sh = r.querySelector('[data-show]');
+        if (sh) sh.onclick = async () => { // AC-384: Show value PROD của đúng hàng này; cầu kèm goi_y (tên env nguồn đổi sang env đích) khi ô đích còn trống
+          const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(src)}&secret=${encodeURIComponent(x.h.secret)}&field=${encodeURIComponent(x.h.field)}&dich=${encodeURIComponent(dich)}`);
+          const one = g.gt && g.gt[x.h.field];
+          if (g.loi || typeof one !== 'string') { JIG.toast(esc(g.loi || 'Could not read the value.'), 'err'); return; }
+          x.goc = one; sh.parentNode.textContent = one || '(empty)';
+          if (!x.gt && typeof g.goi_y === 'string') { x.gt = was = g.goi_y; i.value = x.gt; }
+          r.querySelector('[data-sw]').hidden = was === x.goc || x.gt !== was; ok();
+        };
       });
       g?.addEventListener('input', ok); ok();
     },

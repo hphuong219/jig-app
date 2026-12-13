@@ -973,6 +973,34 @@ try:
     check("AC-296", "ca biên secret không có trong tệp: «Not in local file — fetch again»", r.get("khong_co") and r["loi"] == "Not in local file — fetch again", r)
     r = midnight.reveal("PROD", "prod/x")
     check("AC-296", "PROD: cần phiên PROD như mọi việc chạm PROD", bool(r.get("loi")) and "gt" not in r, r)
+    # ── AC-384 (FR-238, D-79): value PROD che mặc định; ?field= trả đúng một field, nhật ký ghi <secret>:<field> ──
+    dp = config.ROOT / "resources" / TAG / "prod"
+    dp.mkdir(parents=True, exist_ok=True)
+    pv = {"HOST": "PROD-VAL-host.prod.x", "PORT": 5432, "TOKEN": "PROD-VAL-tk"}
+    (dp / "aws_secrets_prod.json").write_text(json.dumps([{"secret_key": "prod/classforme/order", "secret_value": pv},
+                                                         {"secret_key": "prod/classforme/chuoi", "secret_value": "A=PROD-VAL-a\nB=PROD-VAL-b"}]), encoding="utf-8")
+    gate_cu, midnight.prod_session.gate = midnight.prod_session.gate, lambda e: None  # chốt phiên cũ gỡ ở AC-386; ở đây thử luật che
+    try:
+        r = midnight.reveal("PROD", "prod/classforme/order")
+        check("AC-384", "PROD không field: chỉ tên field, không value", r == {"an": True, "keys": ["HOST", "PORT", "TOKEN"]} and "PROD-VAL" not in json.dumps(r), r)
+        r = midnight.reveal("PROD", "order", "HOST")
+        check("AC-384", "PROD field=HOST (tên ngắn): đúng một field", r == {"gt": {"HOST": pv["HOST"]}}, r)
+        r = midnight.reveal("prod", "prod/classforme/order", "PORT", "uat")
+        check("AC-384", "PROD field số + dich: value dạng chuỗi, goi_y đổi env", r == {"gt": {"PORT": "5432"}, "goi_y": "5432"}, r)
+        r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "uat")
+        check("AC-384", "goi_y đổi tên env PROD sang env đích", r.get("goi_y") == "UAT-VAL-host.uat.x", r)
+        r = midnight.reveal("PROD", "prod/classforme/chuoi", "B")
+        check("AC-384", "secret dạng chuỗi KEY=VALUE: Show từng field như Compare envs", r == {"gt": {"B": "PROD-VAL-b"}}, r)
+        r = midnight.reveal("PROD", "prod/classforme/order", "NOPE")
+        check("AC-384", "field không có: Not in local file, không value", r.get("khong_co") and "PROD-VAL" not in json.dumps(r), r)
+        r = midnight.reveal("PROD", "prod/classforme/order", "HOST", "xyz")
+        check("AC-384", "dich lạ bị từ chối", r.get("loi") == "Invalid request.", r)
+        logs = (T / "tt.jsonl").read_text(encoding="utf-8", errors="ignore") if (T / "tt.jsonl").exists() else ""
+        check("AC-384", "Activity reveal ghi <secret>:<field>, không value", "order:HOST" in logs and "order:PORT" in logs and "PROD-VAL" not in logs, logs[-400:])
+        r = midnight.reveal("SIT", "sit/classforme/order", "NEW_KEY")
+        check("AC-384", "env khác PROD: vẫn mọi field (field bị bỏ qua)", len(r.get("gt") or {}) > 1, r)
+    finally:
+        midnight.prod_session.gate = gate_cu
     r = midnight.reveal("SIT", "../../etc/passwd")
     check("AC-296", "tên secret lạ bị từ chối", r.get("loi") == "Invalid request.", r)
 
@@ -1020,7 +1048,9 @@ try:
     row = goi_y.show({"nhac_chep": ["sit"]}, {"a": ("sit", True, "sit-1"), "b": ("uat", False, None)})
     check("M-SM13", "hàng so env có value nguồn và gợi ý", row == {"nhac_chep": ["sit"], "va": "sit-1", "goi_y": "uat-1"}, row)
     row = goi_y.show({"nhac_chep": []}, {"a": ("uat", False, None), "b": ("prod", True, "bi-mat")})
-    check("M-SM12", "PROD chưa đăng nhập: không có value, không có gợi ý", row == {"nhac_chep": []}, row)
+    check("AC-384", "so env bên PROD: không value, không gợi ý, chỉ cờ an_b (Show từng field)", row == {"nhac_chep": [], "an_b": True}, row)
+    row = goi_y.show({}, {"a": ("uat", True, "u-1"), "b": ("PROD", True, "p-1")})
+    check("AC-384", "PROD viết hoa cũng che; bên UAT vẫn có value", row == {"va": "u-1", "an_b": True}, row)
 
     # ── Soát chéo: các ca biên thêm ──
     import importlib.util  # noqa: E402

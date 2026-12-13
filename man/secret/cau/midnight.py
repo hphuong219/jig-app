@@ -248,10 +248,12 @@ def secrets(pid: str, new: bool = False) -> dict:
     return out
 
 
-def reveal(env: str, secret: str) -> dict:
-    """FR-203, M-SM12: mọi value của MỘT secret từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên secret. PROD cần phiên PROD."""
+def reveal(env: str, secret: str, field: str = "", dich: str = "") -> dict:
+    """FR-203, M-SM12: mọi value của MỘT secret từ tệp đã fetch mới nhất của env. Không gọi AWS, không đệm; nhật ký chỉ có tên secret. PROD cần phiên PROD.
+    AC-384 (D-79): PROD che mặc định — không có `field` thì chỉ trả tên field (`an`); có `field` thì đúng một value, nhật ký ghi `<secret>:<field>`,
+    `dich` là env đích của Add missing: kèm `goi_y` (tên env PROD đổi sang env đích)."""
     e = env.lower()
-    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret:
+    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or ".." in secret or len(field) > 300 or (dich and dich.lower() not in config.SM_ENV):
         return {"loi": "Invalid request."}
     refuse = prod_session.gate(e)
     if refuse:
@@ -268,10 +270,31 @@ def reveal(env: str, secret: str) -> dict:
         same = [x for x in data if isinstance(x, dict) and isinstance(x.get("secret_key"), str) and sm.aws.key_of(x["secret_key"]) == secret]
         entry = same[0] if len(same) == 1 else None
     v = entry.get("secret_value") if entry else None
+    if goi_y.is_prod(e):
+        return _reveal_one(e, entry, v, field, dich)
     if not isinstance(v, dict):
         return {"loi": "Not in local file — fetch again", "khong_co": True}
     activity.log_action("reveal", "ok", env=e, doi_tuong=sm.aws.key_of(secret))
     return {"gt": {k: goi_y.text(x) for k, x in v.items()}}
+
+
+def _reveal_one(e: str, entry: dict | None, v, field: str, dich: str) -> dict:
+    """AC-384: PROD — một field mỗi lần. Secret dạng chuỗi tách field như Compare envs (sm.as_fields); không tách được thì field là «(value)»."""
+    if entry is None:
+        return {"loi": "Not in local file — fetch again", "khong_co": True}
+    fields, _ = sm.as_fields(v)
+    if fields is None:
+        fields = {"(value)": v}
+    if not field:
+        return {"an": True, "keys": sorted(fields)}
+    if field not in fields:
+        return {"loi": "Not in local file — fetch again", "khong_co": True}
+    shown = goi_y.text(fields[field])
+    activity.log_action("reveal", "ok", env=e, doi_tuong=f"{sm.aws.key_of(entry['secret_key'])}:{field}")
+    out = {"gt": {field: shown}}
+    if dich and dich.lower() != e:
+        out["goi_y"] = goi_y.swap_env(shown, e, dich.lower())
+    return out
 
 
 def fetch(d: dict) -> dict:

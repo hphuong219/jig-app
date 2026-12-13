@@ -79,7 +79,7 @@ MA_DV = "AC-210"  # FR-139: mỗi dòng kiểm mang mã đơn vị, biên lai c�
 def check(ten: str, ok: bool, them="") -> None:
     global sai, so
     so += 1
-    print(("ok   " if ok else "HONG ") + ("" if ten.startswith(MA_DV) else MA_DV + " ") + ten + ("" if ok else "  " + json.dumps(them, ensure_ascii=False, default=str)[:500]), flush=True)
+    print(("ok   " if ok else "HONG ") + ("" if ten.startswith("AC-") else MA_DV + " ") + ten + ("" if ok else "  " + json.dumps(them, ensure_ascii=False, default=str)[:500]), flush=True)
     sai += not ok
 
 
@@ -163,6 +163,23 @@ def ca_so_them():
     check("Compare with code ở UAT nhận tệp làm việc PROD làm tham chiếu", r.get("ok") and tc is not None and "prod" in tc, [r, tc])
 
 
+def ca_che():
+    """AC-384 (FR-238, D-79): /sm/so-env và /sm/so (khác env) không đưa value PROD ra trang; nguồn PROD không có gợi ý."""
+    LAM.write_text(json.dumps([{"secret_key": "aeh-prod-api", "secret_value": {"DB_URL": "PROD-VAL-db", "KEY": "PROD-VAL-k", "CHI_PROD": "PROD-VAL-only"}}]))
+    nk = (T / "tt.jsonl").read_text() if (T / "tt.jsonl").exists() else ""
+    for ten, r in (("/sm/so-env UAT↔PROD", sm.sm_compare_env("uat", "prod")), ("/sm/so-env PROD↔UAT", sm.sm_compare_env("prod", "uat")),
+                   ("/sm/so khác env", sm.sm_compare({"env_a": "prod", "ten_a": "aws_secrets_prod.json", "env_b": "uat", "ten_b": "aws_secrets_uat.json"}))):
+        hang = r.get("hang") or []
+        side = "a" if r.get("env_a") == "prod" else "b"
+        only = [h for h in hang if h["field"] == "CHI_PROD"]
+        check(f"AC-384 {ten}: không value PROD (v{side}), có an_{side}; field chỉ PROD không có goi_y; bên UAT vẫn có value",
+              not r.get("loi") and hang and "PROD-VAL" not in json.dumps(r) and not any("v" + side in h for h in hang)
+              and all(h.get("an_" + side) for h in hang if h[side] not in ("missing",) and h["field"])
+              and only and "goi_y" not in only[0] and any(("vb" if side == "a" else "va") in h for h in hang), r)
+    them = (T / "tt.jsonl").read_text()[len(nk):]
+    check("AC-384 Activity compare-env: «values shown» không kể PROD", "values shown: UAT" in them and "PROD-VAL" not in them, them[-400:])
+
+
 def ca_tay():
     shutil.rmtree(D("prod"))
     D("prod").mkdir(parents=True)
@@ -200,7 +217,7 @@ def ca_vai():
     sm.push_plans.pop("kh-dev", None)
 
 
-for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
+for ten, f in (("Fetch", ca_fetch), ("Fill, Push", ca_fill_push), ("Compare, Add missing", ca_so_them), ("che value PROD", ca_che), ("bản dựng tay", ca_tay), ("vai", ca_vai)):
     thu(ten, f)
 shutil.rmtree(T, ignore_errors=True)
 print(("XANH" if not sai else f"HONG {sai}") + f" · {so} phép thử")

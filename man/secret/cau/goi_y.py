@@ -6,7 +6,9 @@ from __future__ import annotations
 import json
 import re
 
-from cau import prod_session
+
+def is_prod(env) -> bool:
+    return str(env or "").lower() == "prod"
 
 
 def text(v) -> str:
@@ -34,9 +36,12 @@ def same_kind(new: str, old):
 
 
 def show(row: dict, sides: dict) -> dict:
-    """Thêm value hai bên vào một hàng so env. sides: {"a": (env, có field không, value), "b": ...}. Env PROD cần phiên PROD; chưa có thì chỉ có loại value như trước."""
+    """Thêm value hai bên vào một hàng so env. sides: {"a": (env, có field không, value), "b": ...}.
+    AC-384 (D-79): value PROD không đi cùng hàng (`an_a`/`an_b`), trang bấm Show từng field qua /sm/gia-tri; nguồn PROD nên không có gợi ý."""
     for side, (env, has, v) in sides.items():
-        if has and not prod_session.gate(env):
+        if has and is_prod(env):
+            row["an_" + side] = True
+        elif has:
             row["v" + side] = text(v)
     if "nhac_chep" in row:  # field chỉ có một bên: gợi ý value cho bên kia
         src, dst = ("a", "b") if sides["a"][1] else ("b", "a")
