@@ -5,3 +5,5 @@ man/cho/tests/cho_duyet.py
 # 1.22 còn giữ: /cho-toi (waiting.py) cho shell, Project ngoài workspace; FR-53 /thay-doi ở cầu.
 tests/cho_toi.py
 tests/thay_doi.py
+# e2e WK trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); AC-612 (FR-241): vỏ mac.py cho AC-376, AC-378, AC-414
+tests/e2e_cho_midnight_mac.sh  # vỏ mac.py (AC-612) cho e2e_cho_midnight_wk.sh
