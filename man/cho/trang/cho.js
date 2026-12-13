@@ -39,7 +39,7 @@ const hue = (n) => [...String(n || '')].reduce((a, c) => a + c.charCodeAt(0), 0)
 const initials = (n) => { const w = String(n || '?').trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
 const avatar = (name) => `<span class="jk-av" style="--c:var(--ws-${hue(name) + 1})" data-tip="${esc(name)}">${esc(initials(name))}</span>`;
 const glAvatar = (name, size = 24) => `<span class="gl-av" style="--c:var(--ws-${hue(name) + 1});--sz:${size}px" data-tip="${esc(name)}">${esc(initials(name))}</span>`;
-const jobOf = (b) => ({ ...b, key: bkey(b), n: numOf(bkey(b)), svc: b.repo || '', tag: b.tag || b.rc_tag || b.image_tag || '', by: { name: b.ai || 'unknown' }, since: b.cho_tu || b.luc || Date.now() });
+const jobOf = (b) => ({ ...b, prodSide: b.cum === 'prod', key: bkey(b), n: numOf(bkey(b)), svc: b.repo || '', tag: b.tag || b.rc_tag || b.image_tag || '', by: { name: b.ai || 'unknown' }, since: b.cho_tu || b.luc || Date.now() });
 const stepper = (j) => JIG.stepper((j.stage || []).map((s) => ({ n: s.ten, st: s.tt }))); // M-J1: stage thật từ wfapi
 
 const mrKey = (m) => `${m.repo} !${m.iid}`;
@@ -75,11 +75,17 @@ const DONE = new Set(); // build tôi vừa duyệt, từ chối: rời ngay, kh
 let SNAP = {}; // ảnh chụp lần đọc gần nhất: env → khoá build đang chờ (danh sách chỉ đổi khi đọc lại)
 
 const envsOf = () => (DATA && DATA.envs) || [];
+// AC-376 (FR-236): dòng cụm PROD (PROD, PREPROD uses = prod) theo phép kiểm Jenkins PROD (C-PROD-1 ở DATA.prod). Chưa sẵn sàng thì không chọn được.
+const gateOf = () => JIG.prodGate((DATA && DATA.prod) || null, undefined, 'submit');
+const pick = (j) => !!j.duoc && (!j.prodSide || gateOf().on);
+const whyCls = (g) => 'pg-why ch-why' + (g && g.tt === 'dang_kiem' ? ' pg-chua' : '');
+const prodEnv = (e) => ((DATA && DATA.prod_envs) || []).includes(e);
 const take = (ws) => {
   const s = selOf(ws), m = {};
   envsOf().forEach((e) => {
     m[e] = [...BY.values()].filter((j) => j.env === e && !DONE.has(j.key)).sort((a, b) => a.since - b.since).map((j) => j.key);
-    m[e].forEach((k) => { if (!s.seen.has(k)) { s.seen.add(k); if (BY.get(k).duoc) s.jk.add(k); } });
+    // AC-376: dòng PROD còn tắt (Jenkins PROD chưa sẵn sàng, đang kiểm) chưa tính là «đã thấy»: bật lên thì được tích sẵn như build mới
+    m[e].forEach((k) => { const j = BY.get(k); if (!s.seen.has(k) && !(j.duoc && !pick(j))) { s.seen.add(k); if (pick(j)) s.jk.add(k); } });
   });
   return (SNAP = m);
 };
@@ -92,6 +98,12 @@ function apply(k) {
   const prev = DATA, errs = k.loi || [];
   const jErr = errs.some((x) => x.nguon === 'Jenkins'), gErr = errs.some((x) => x.nguon === 'GitLab');
   if (prev && jErr) { k.build = prev.build; k.envs = (k.envs || []).length ? k.envs : prev.envs; }
+  // AC-376: cụm PROD của một Project không đọc được: giữ build PROD đọc được trước (tắt qua pick), không coi là «người khác đã xử lý»
+  const pBad = new Set(((k.prod_loi) || []).map((x) => x.du_an));
+  if (prev && !jErr && pBad.size) {
+    const have = new Set((k.build || []).map(bkey));
+    k.build = (k.build || []).concat((prev.build || []).filter((b) => b.cum === 'prod' && pBad.has(b.du_an) && !have.has(bkey(b))));
+  }
   if (prev && gErr) { k.mr = prev.mr; k.mr_da = prev.mr_da; }
   DATA = k;
   BY.clear();
@@ -158,6 +170,8 @@ function render(host, { ws }) {
     const errs = ((DATA && DATA.loi) || []).filter((x) => x.nguon === which);
     const out = errs.map((x) => `<div class="callout err">${icon('alert')}<span>${x.ten && many ? `<b>${esc(x.ten)}:</b> ` : ''}${esc(x.loi)} ${x.doc_luc ? `Last read at ${esc(x.doc_luc)}.` : 'Not read yet.'}${['het_han', 'quyen', 'thieu', 'tu_choi'].includes(x.kieu) ? `<button class="btn sm" data-setup="connections">${icon('gear')}Open Setup</button>` : ''}</span></div>`);
     if (which === 'GitLab') ((DATA && DATA.mot_phan) || []).forEach((x) => out.push(`<div class="callout warn">${icon('alert')}<span>${esc(x.ten)}: could not read merge requests of ${esc(x.repo)}.</span></div>`));
+    // AC-376: một dòng mỗi Project khi Jenkins PROD chưa sẵn sàng, ở env cụm PROD; Open Setup tới Setup › PROD access (JIG.openSetup)
+    if (which === 'Jenkins' && env) ((DATA && DATA.prod_loi) || []).filter((x) => (x.envs || []).includes(env)).forEach((x) => out.push(`<div class="callout err ch-ploi" role="status">${icon('alert')}<span>${x.ten && many ? `<b>${esc(x.ten)}:</b> ` : ''}${esc(/^Jenkins PROD\b/.test(String(x.ly_do || '')) ? x.ly_do : 'Jenkins PROD: ' + (x.ly_do || ''))}<button class="btn sm" data-setup="prod-jenkins">${icon('gear')}Open Setup</button></span></div>`));
     if (which === 'Jenkins' && env && ((DATA && DATA.chua_dat) || []).includes(env)) out.push(`<div class="callout warn">${icon('alert')}<span>Jenkins PROD: Not set. Add its address in Setup › General.<button class="btn sm" data-setup="general">${icon('gear')}Open Setup</button></span></div>`);
     return out.length ? `<div class="ch-loi">${out.join('')}</div>` : '';
   };
@@ -206,7 +220,10 @@ function render(host, { ws }) {
     if (ok === undefined) JIG.toast('Open this in the Jig app.', 'info');
   };
   const wire = (box) => {
-    box.querySelectorAll('[data-setup]').forEach((b) => { b.onclick = () => goShell('#setup/' + (b.getAttribute('data-setup') || 'general')); }); // FR-172: Not set → General; token → Connections
+    box.querySelectorAll('[data-setup]').forEach((b) => { // FR-172: Not set → General; token → Connections; AC-376: prod-jenkins → Setup › PROD access
+      const d = b.getAttribute('data-setup') || 'general';
+      b.onclick = () => (d.startsWith('prod-') ? JIG.openSetup('setup:prod:' + d.slice(5)) : goShell('#setup/' + d));
+    });
     box.querySelectorAll('[data-ws]').forEach((b) => { b.onclick = () => switchWs(b, b.getAttribute('data-ws')); }); // đổi xong thì ở lại Waiting của workspace đó
     box.querySelectorAll('[data-other]').forEach((b) => { b.onclick = () => { C.otherOpen = !C.otherOpen; redrawOther(); }; });
     box.querySelectorAll('[data-wsgo]').forEach((b) => { b.onclick = () => { const x = (C.otherDs || [])[+b.getAttribute('data-wsgo')], w = x && wsOf(x); if (w) switchWs(b, w.ma, x); }; });
@@ -240,6 +257,9 @@ function render(host, { ws }) {
     const before = first || !viewEnv ? [] : shown(viewEnv).map((j) => j.key);
     const old = new Map(BY);
     const jErr = apply(k);
+    // AC-376: phép kiểm Jenkins PROD còn chạy (lần đầu sau khi mở cầu): đọc lại sau 2 s, tối đa 5 lần, không đợi chu kỳ 30 s mới bật dòng PROD
+    if (k.prod && k.prod.trang_thai === 'dang_kiem' && (k.prod_envs || []).length && (C.kiem = (C.kiem || 0) + 1) <= 5) setTimeout(() => { if (host.isConnected && C.poll) C.poll.now(); }, 2000);
+    else if (!(k.prod && k.prod.trang_thai === 'dang_kiem')) C.kiem = 0;
     take(ws);
     pickEnv();
     if (first) { C.first = false; await waitSkel; if (host.isConnected) draw(true); return; }
@@ -327,7 +347,7 @@ function render(host, { ws }) {
   }
   function drawList(anim) {
     const box = body.querySelector('[data-jlist]'); if (!box) return;
-    const all = shown(env), can = all.filter((j) => j.duoc), sel = can.filter((j) => st.jk.has(j.key)), high = HIGH.has(env);
+    const all = shown(env), can = all.filter(pick), sel = can.filter((j) => st.jk.has(j.key)), high = HIGH.has(env);
     const head = problems('Jenkins');
     if (!all.length) {
       const rest = envsOf().filter((e) => e !== env && shown(e).length);
@@ -340,15 +360,17 @@ function render(host, { ws }) {
     }
     const projects = new Set(sel.map((j) => j.du_an));
     // M-K3, M-W4: nút khoá có lý do bằng chữ
-    const block = !sel.length ? 'Select builds first' : sel.length > LOT_MAX ? `Tick at most ${LOT_MAX} builds at a time` : projects.size > 1 ? 'Pick items from one project' : '';
+    // AC-376: env cụm PROD mà Jenkins PROD chưa sẵn sàng: Approve, Reject tắt với lý do bằng chữ trên thanh (không chỉ data-tip)
+    const g = prodEnv(env) || all.some((j) => j.prodSide) ? gateOf() : null, why = g && !g.on ? g.why : '';
+    const block = why || !sel.length ? why || 'Select builds first' : sel.length > LOT_MAX ? `Tick at most ${LOT_MAX} builds at a time` : projects.size > 1 ? 'Pick items from one project' : '';
     const btn = (b) => (block ? `<span data-tip="${esc(block)}">${b}</span>` : b);
     box.innerHTML = head + `<div class="ch-bar">
         <input type="checkbox" class="check" data-all aria-label="Select all builds on ${esc(env)}" ${can.length ? '' : 'disabled'}>
         <span><b>${sel.length}</b> of ${can.length} selected on <span class="ch-envtag" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span></span>
         <span class="faint ch-hint">${high ? `${icon('lock')}type <code>${esc(env)}</code> and your code to approve` : 'approved builds continue to Helm Deploy'}</span>
-        <div class="grow"></div>
-        ${btn(`<button class="btn danger" data-rej ${block ? 'disabled' : ''}>${icon('x')}Reject${sel.length ? ' ' + sel.length : ''}</button>`)}
-        ${btn(`<button class="btn ok" data-apv ${block ? 'disabled' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} on ${esc(env)}</button>`)}</div>
+        <div class="grow"></div>${why ? `<small class="${whyCls(g)}" id="ch-bar-why">${esc(why)}</small>` : ''}
+        ${btn(`<button class="btn danger" data-rej ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('x')}Reject${sel.length ? ' ' + sel.length : ''}</button>`)}
+        ${btn(`<button class="btn ok" data-apv ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} on ${esc(env)}</button>`)}</div>
       <section class="card ch-env ${env === 'PROD' ? 'prod' : ''}" style="--c:${ENV_C[env] || 'var(--idle)'}">
         <div class="${anim ? 'stagger' : ''}">${all.map((j, i) => jkRow(j, i)).join('')}</div></section>`;
     const a = box.querySelector('[data-all]'); a.checked = can.length > 0 && sel.length === can.length; a.indeterminate = sel.length > 0 && sel.length < can.length;
@@ -361,13 +383,15 @@ function render(host, { ws }) {
     C.fresh.clear();
   }
   const projName = (x) => (DATA && DATA.du_an && DATA.du_an.length > 1 && x.ten ? `<span class="faint">${esc(x.ten)}</span>` : ''); // workspace nhiều Project (L2)
-  const jkRow = (j, i) => `<label class="row ch-jrow ${st.jk.has(j.key) ? 'sel' : ''} ${C.fresh.has(j.key) ? 'ch-new' : ''}" style="--i:${i}" data-id="${j.n}">
-      ${j.duoc ? `<input type="checkbox" class="check" data-c ${st.jk.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.so)}">` : '<span></span>'}
+  // AC-376: dòng PROD tắt vì Jenkins PROD chưa sẵn sàng: ô chọn disabled, lý do ngắn bằng chữ trong .ch-pnote (aria-describedby)
+  const rowWhy = (j) => { if (!j.duoc || !j.prodSide) return ''; const g = gateOf(); return g.on ? '' : g.why; };
+  const jkRow = (j, i) => { const why = rowWhy(j); return `<label class="row ch-jrow ${st.jk.has(j.key) ? 'sel' : ''} ${C.fresh.has(j.key) ? 'ch-new' : ''}" style="--i:${i}" data-id="${j.n}">
+      ${j.duoc ? `<input type="checkbox" class="check" data-c ${why ? `disabled aria-describedby="ch-why-${j.n}"` : st.jk.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.so)}">` : '<span></span>'}
       <div class="ch-main"><div class="ch-title">${esc(j.svc)}${C.fresh.has(j.key) ? '<span class="badge warn ch-newb">new</span>' : ''}</div><div class="ch-meta"><span class="tag">${esc(j.tag)}</span><span class="ch-id mono">#${esc(j.so)}</span>${projName(j)}</div></div>
-      <div class="ch-pipe">${stepper(j)}<span class="ch-pnote">${j.duoc ? 'Paused at <b>Approval</b> · next: Helm Deploy' : `Paused at <b>Approval</b> · <a href="${esc(j.url)}" target="_blank" rel="noopener">Answer in Jenkins</a>`}</span></div>
+      <div class="ch-pipe">${stepper(j)}<span class="ch-pnote">${why ? `Paused at <b>Approval</b> · <small class="${whyCls(gateOf())}" id="ch-why-${j.n}">${esc(why)}</small>` : j.duoc ? 'Paused at <b>Approval</b> · next: Helm Deploy' : `Paused at <b>Approval</b> · <a href="${esc(j.url)}" target="_blank" rel="noopener">Answer in Jenkins</a>`}</span></div>
       <span class="ch-who">${avatar(j.by.name)}<span class="muted">${esc(j.by.name)}</span></span>
       <span class="ch-age ${(Date.now() - j.since) / 6e4 >= WARN_BUILD_MIN ? 'warn' : ''}">${icon('clock')}${JIG.ago((Date.now() - j.since) / 6e4)}</span>
-      <span class="ch-act"><button class="btn ghost icon sm" data-act="log" data-tip="Log" aria-label="Log">${icon('log')}</button><button class="btn ghost icon sm" data-act="open" data-tip="Open in Jenkins" aria-label="Open in Jenkins">${icon('external')}</button></span></label>`;
+      <span class="ch-act"><button class="btn ghost icon sm" data-act="log" data-tip="Log" aria-label="Log">${icon('log')}</button><button class="btn ghost icon sm" data-act="open" data-tip="Open in Jenkins" aria-label="Open in Jenkins">${icon('external')}</button></span></label>`; };
 
   const openJenkins = (j) => { try { W.open(j.url, '_blank', 'noopener'); } catch { JIG.toast(`Opening <code>${esc(j.url)}</code>`, 'info'); } };
   function logDrawer(j) {

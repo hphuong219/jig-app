@@ -3927,3 +3927,16 @@ falsifier = "Token và quyền đủ, gõ đúng: duyệt PROD bị từ chối 
 after = ["AC-362", "AC-371"]
 needs = ["machine"]
 
+
+[[unit]]
+id = "AC-376"
+type = "AC"
+fr = ["FR-236"]
+round_born = 1
+chu = "jig-svc-cho"
+title = "Waiting: chưa san_sang Jenkins PROD thì tắt ô chọn và nút Approve/Reject của lô PROD, mỗi Project một dòng lỗi kèm Open Setup (gộp AC-361)"
+scope = ["man/cho/", "tests/e2e_cho_midnight_wk.sh", "tests/e2e_cho_midnight_gia.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-376 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "Thiếu token PROD: chọn được dòng PROD thì sai; có hai dòng lỗi PROD cho cùng Project thì sai; thiếu Open Setup thì sai; còn dòng «The GitLab token is missing…» thì sai; số đếm là «?» thì sai"
+after = ["AC-359", "AC-360", "AC-373", "AC-364", "AC-369", "AC-378"]
+needs = ["machine"]

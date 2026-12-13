@@ -52,6 +52,7 @@ Refresh xoá đệm đọc quyền nhưng **giữ** mục đã học từ 403 tr
   - Luồng toàn GET ở PROD vẫn hỏi.
   - Chỉ PROD mới liệt kê từng bước trong hộp xác nhận.
 - **Route cũ `/duyet*` (Q-F):** chỉ từ chối env PROD, đúng như đã chốt.
+- **Waiting, dòng PROD chưa rõ quyền (Q-P1, AC-377):** `quyen.submit = null` vẫn tích sẵn như dòng khác; Jenkins từ chối nếu thật không có quyền. Authority 13/12.
 - **Test và receipt:**
   - Receipt của **AC-266** đổi thành `python3 tests/bo_vai.py`. Phần phiên của AC-266 thôi hiệu lực theo D-77.
   - Ba tệp `tests/e2e_argo_midnight_*` vào `man/argo/tests/TESTS`.

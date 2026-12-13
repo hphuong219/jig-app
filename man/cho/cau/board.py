@@ -4,6 +4,8 @@ Mỗi Project của workspace một tiến trình con nguon/jenkins/waiting_read
 giao với env của Project, Q-M14), đọc cả cụm PROD (FR-172, FR-175), kèm stage và lúc dừng ở Approval (FR-176); MR cần tôi duyệt và MR tôi đã duyệt
 (FR-178). Đệm theo Project và theo nguồn (§7 PRD): Jenkins 25 giây (trang đọc lại mỗi 30 giây), GitLab tới chu kỳ nền, Refresh đọc lại cả hai.
 Nguồn lỗi: dòng lỗi kèm lần đọc được gần nhất, số đếm là «?» (FR-174, như 1.22). Việc ở Project ngoài workspace lấy từ waiting.py (FR-131, 1.22).
+AC-376 (FR-236, gộp AC-361): cụm Jenkins PROD theo phép kiểm C-PROD-1 (cau.prod_access, nguồn jenkins) trong `prod`; chưa sẵn sàng thì `prod_loi`
+một dòng mỗi Project, không vào `loi`, không làm số thành «?». `prod_envs`: env của thanh thuộc cụm PROD (PROD, PREPROD khi uses = prod).
 GET /cho-toi (waiting.py) giữ nguyên cho shell (số theo workspace trong menu) và bản 1.22."""
 
 from __future__ import annotations
@@ -14,8 +16,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import du_an
+import to_chuc
 
-from cau import owner, runner, workspaces
+from cau import owner, prod_access, runner, workspaces
 from man.cho.cau import waiting
 from nguon.jenkins import waiting_src
 
@@ -25,6 +28,7 @@ ERROR_HOLD = 20  # nguồn lỗi: đọc lại sau 20 giây, không đợi cả 
 NEW_MIN = 5  # Refresh bấm liền tay: không gọi lại trong 5 giây
 SOURCES = (("jenkins", "Jenkins"), ("gitlab", "GitLab"))
 ORDER = ("PT", "UAT", "PREPROD", "PROD")  # thứ tự env có Approval trên thanh env
+QUIET = ("san_sang", "khong_dung", "dang_kiem")  # C-PROD-1 không thành dòng lỗi (dang_kiem: thanh lô ghi «Checking access…»)
 cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả)
 board_lock = threading.Lock()
 flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
@@ -50,8 +54,11 @@ def split(p: dict, k: dict, src: str) -> dict:
         e = runner.classify(k.get("rc") or 1, str(err), name)
         err = {"du_an": p["ma"], "ten": p["ten"], "nguon": name, **e}
     if src == "jenkins":
+        cum = (k.get("cum_loi") or {}).get("prod")  # AC-376: lỗi cụm PROD (C-PROD-1 của waiting_read), tách khỏi loi.jenkins
+        cum = {"du_an": p["ma"], "ten": p["ten"], "nguon": "Jenkins", "cum": "prod", "trang_thai": str(cum.get("trang_thai") or "loi"), "ma": cum.get("ma"),
+               "ly_do": str(cum.get("ly_do") or "")} if isinstance(cum, dict) else None
         return {"build": [{**b, "du_an": p["ma"], "ten": p["ten"]} for b in k.get("build") or []], "envs": list(k.get("envs") or []),
-                "chua_dat": list(k.get("chua_dat") or []), "loi": err}
+                "chua_dat": list(k.get("chua_dat") or []), "loi": err, "cum_loi": cum}
     return {"mr": [{**m, "du_an": p["ma"], "ten": p["ten"]} for m in k.get("mr") or []], "mr_da": [{**m, "du_an": p["ma"], "ten": p["ten"]} for m in k.get("mr_da") or []],
             "nhom": k.get("nhom") or "", "mot_phan": [{"du_an": p["ma"], "ten": p["ten"], "repo": r} for r in (k.get("mot_phan") or {}).get("gitlab") or []], "loi": err}
 
@@ -108,8 +115,31 @@ def view(new: bool = False, quiet: bool = False) -> dict:
     errors = [x["loi"] for x in jk + gl if x["loi"]]
     builds = sorted((b for x in jk for b in x["build"]), key=lambda b: b.get("cho_tu") or 0)
     mrs = sorted((m for x in gl for m in x["mr"]), key=lambda m: m.get("luc") or "")
-    return {"ws": {"ma": ws["ma"], "ten": ws["ten"]}, "du_an": [{"ma": p["ma"], "ten": p["ten"]} for p in items], "dang": du_an.code(),
-            "envs": [e for e in ORDER if e in have], "chua_dat": sorted({e for x in jk for e in x["chua_dat"]}, key=ORDER.index),
+    envs = [e for e in ORDER if e in have]
+    prod_envs = [e for e in envs if to_chuc.cluster(e) == "prod"]
+    src = prod_access.one(ws["ma"], "jenkins") if prod_envs else None  # một lần mỗi view(), không chặn (lần đầu dang_kiem)
+    return {"prod": src, "prod_envs": prod_envs, "prod_loi": prod_lines(items, jk, src, prod_envs),
+            "ws": {"ma": ws["ma"], "ten": ws["ten"]}, "du_an": [{"ma": p["ma"], "ten": p["ten"]} for p in items], "dang": du_an.code(),
+            "envs": envs, "chua_dat": sorted({e for x in jk for e in x["chua_dat"]}, key=ORDER.index),
             "build": builds, "mr": mrs, "mr_da": [m for x in gl for m in x["mr_da"]], "nhom": sorted({x["nhom"] for x in gl if x["nhom"]}),
             "loi": errors, "mot_phan": [m for x in gl for m in x["mot_phan"]], "dem": "?" if errors else len(builds) + len(mrs),
             "luc": time.strftime("%H:%M"), "doc": [e["doc"] for e in each], "ngoai": outside}
+
+
+def prod_lines(items: list, jk: list, src: dict | None, prod_envs: list) -> list:
+    """AC-376: đúng một dòng «Jenkins PROD: …» mỗi Project có env cụm PROD khi Jenkins PROD chưa sẵn sàng. Câu lấy từ C-PROD-1; C-PROD-1 sẵn sàng
+    (hay đang kiểm) mà waiting_read vẫn không đọc được cụm PROD thì lấy lỗi cụm của lần đọc. Chưa đặt địa chỉ: chỉ dòng Not set (chua_dat), không thêm."""
+    if not prod_envs or (src or {}).get("ma") == "chua_dat":
+        return []
+    bad = src if src and src.get("trang_thai") not in QUIET else None
+    out = []
+    for p, x in zip(items, jk):
+        if not any(e in prod_envs for e in x["envs"]):
+            continue
+        row = bad or x.get("cum_loi")
+        if not row or row.get("ma") == "chua_dat":
+            continue
+        out.append({"du_an": p["ma"], "ten": p["ten"], "nguon": "Jenkins", "cum": "prod", "envs": [e for e in prod_envs if e in x["envs"]],
+                    "trang_thai": row.get("trang_thai"), "ly_do": str(row.get("ly_do") or "") or "Jig could not check Jenkins PROD.",
+                    "sua": (src or {}).get("sua") or "setup:prod:jenkins"})
+    return out

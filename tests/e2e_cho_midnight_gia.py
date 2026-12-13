@@ -6,6 +6,7 @@ Không mạng: mọi lời gọi trả dữ liệu trong bộ nhớ.
 - PROD https://jkp: PREPROD #7 (PREPROD uses = prod), PROD #8.
 - Mỗi lời gọi Jenkins ghi một dòng JSON vào E2E_CHO_LOG (cụm của client, URL), để kịch bản khẳng định token NON-PROD không gọi cụm PROD và ngược lại.
 - Lệnh `answer` của skill (cầu gọi qua jenkins_cfm.py sau pin() cụm) ghi dòng {cmd, url, act, id, client}; build đã trả lời rời hàng chờ (E2E_CHO_ST).
+- token(): token đúng dạng cho mọi cụm; E2E_CHO_THIEU_PROD=1 thì token Jenkins PROD trống (AC-376, lượt 3 của kịch bản).
 - GitLab giả: không có MR (nhóm g/o1 rỗng), để số trên rail chỉ là build.
 """
 import json
@@ -36,6 +37,13 @@ def xong():
         return set(json.load(open(ST, encoding="utf-8")))
     except (OSError, ValueError):
         return set()
+
+
+def token(k):
+    """AC-376: token của cụm như J.token của skill thật (jenkins_cfm.token_state đọc). E2E_CHO_THIEU_PROD=1: token Jenkins PROD trống (lượt 3)."""
+    if k == "JENKINS_PROD_TOKEN" and os.environ.get("E2E_CHO_THIEU_PROD"):
+        return ""
+    return os.environ.get(k) or "e2e:token"
 
 
 def findjobs(*a):

@@ -463,3 +463,59 @@ test('FR-175 (AC-268, D-17) Jenkins PROD chưa đặt địa chỉ: env PROD v�
   assert.match(s2.txt('.ch-loi'), /Jenkins PROD: Not set\./);
   assert.equal(s2.txt('.ch-jempty b'), 'No builds waiting for approval on PROD');
 });
+
+// AC-376 (FR-236, gộp AC-361): Jenkins PROD chưa sẵn sàng (C-PROD-1 ở DATA.prod) thì dòng cụm PROD tắt, thanh lô tắt kèm lý do bằng chữ, một dòng lỗi mỗi Project
+const PSRC = (tt, o = {}) => ({ nguon: 'jenkins', trang_thai: tt, ma: tt === 'thieu' ? 'thieu_token' : null, ly_do: tt === 'thieu' ? 'Add the Jenkins PROD token in Setup.' : tt === 'dang_kiem' ? 'Checking access…' : '', sua: 'setup:prod:jenkins', ...o });
+const PDOC = (tt, o = {}) => DOC({ envs: ['UAT', 'PREPROD', 'PROD'], build: [B('cfm-api', 101, 'UAT', { cum: 'nonprod' }), B('cfm-web', 301, 'PROD', { cum: 'prod' }), B('cfm-pay', 302, 'PROD', { cum: 'prod' })],
+  prod: PSRC(tt), prod_envs: ['PROD'], prod_loi: tt === 'thieu' ? [{ du_an: 'cfm', ten: 'ClassForMe', nguon: 'Jenkins', cum: 'prod', envs: ['PROD'], trang_thai: 'thieu', ly_do: 'Add the Jenkins PROD token in Setup.', sua: 'setup:prod:jenkins' }] : [], dem: 5, ...o });
+
+test('AC-376 thiếu token Jenkins PROD: ô chọn dòng PROD và chọn tất cả tắt, Approve/Reject tắt kèm lý do bằng chữ, đúng một dòng «Jenkins PROD:» có Open Setup, rail không «?»', async (t) => {
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': PDOC('thieu') } });
+  assert.equal(s.$('.ch-envseg [aria-selected=true]').getAttribute('data-env'), 'PROD');
+  const cs = s.$$('.ch-jrow [data-c]');
+  assert.equal(cs.length, 2); assert.ok(cs.every((c) => c.hasAttribute('disabled') && !c.hasAttribute('checked')), 'dòng PROD không chọn được, không tích sẵn');
+  assert.ok(cs.every((c) => { const id = c.getAttribute('aria-describedby'); return id && s.$('#' + id) && s.$('#' + id).textContent === 'Add the Jenkins PROD token in Setup.'; }), 'lý do của hàng bằng chữ');
+  assert.ok(s.$('.ch-bar [data-all]').hasAttribute('disabled'), 'chọn tất cả tắt');
+  for (const q of ['[data-apv]', '[data-rej]']) { const b = s.$(q); assert.ok(b.hasAttribute('disabled')); assert.equal(s.$('#' + b.getAttribute('aria-describedby')).textContent, 'Add the Jenkins PROD token in Setup.'); }
+  assert.equal(s.txt('#ch-bar-why'), 'Add the Jenkins PROD token in Setup.', 'lý do trên thanh là chữ thấy được, không chỉ data-tip');
+  assert.equal(s.$$('.ch-loi .callout').length, 1, 'đúng một dòng lỗi');
+  assert.match(s.txt('.ch-loi'), /^Jenkins PROD: Add the Jenkins PROD token in Setup\.\s*Open Setup$/);
+  assert.doesNotMatch(s.txt('.ch'), /GitLab token is missing/);
+  assert.equal(S.rail.at(-1), '5', 'rail là số');
+  bam(s.$('.ch-loi [data-setup=prod-jenkins]'));
+  assert.equal(S.shell.location.hash, '#setup/prod-jenkins', 'Open Setup tới Setup › PROD access');
+  bam(s.$('.ch-envseg [data-env=UAT]'));
+  assert.equal(s.$$('.ch-loi .ch-ploi').length, 0, 'env nonprod không có dòng Jenkins PROD');
+  const c = s.$('.ch-jrow [data-c]'); assert.ok(!c.hasAttribute('disabled') && c.hasAttribute('checked'), 'UAT vẫn chọn được, tích sẵn');
+  assert.ok(!s.$('[data-apv]').hasAttribute('disabled'), 'Approve UAT bật');
+});
+
+test('AC-376 hai Project cùng cụm PROD: mỗi Project một dòng, tên Project in đậm', async (t) => {
+  const l = (ma, ten) => ({ du_an: ma, ten, nguon: 'Jenkins', cum: 'prod', envs: ['PROD'], trang_thai: 'thieu', ly_do: 'Add the Jenkins PROD token in Setup.' });
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': PDOC('thieu', { du_an: [{ ma: 'cfm', ten: 'ClassForMe' }, { ma: 'pay', ten: 'Pay Core' }], prod_loi: [l('cfm', 'ClassForMe'), { ...l('pay', 'Pay Core'), ly_do: 'Jenkins PROD: no token. Add it in Setup › Connections.' }] }) } });
+  assert.match(s.$$('.ch-loi .ch-ploi')[1].textContent, /Pay Core: Jenkins PROD: no token\./, 'câu đã có «Jenkins PROD:» thì không lặp');
+  assert.deepEqual(s.$$('.ch-loi .ch-ploi b').map((b) => b.textContent), ['ClassForMe:', 'Pay Core:']);
+  assert.equal(s.$$('.ch-loi [data-setup=prod-jenkins]').length, 2);
+});
+
+test('AC-376 đang kiểm Jenkins PROD: Approve tắt kèm «Checking access…», không dòng lỗi; đọc lại sau 2 s, sẵn sàng thì dòng PROD bật, tích sẵn', async (t) => {
+  let tra = PDOC('dang_kiem');
+  const s = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': () => tra } });
+  assert.ok(s.$('[data-apv]').hasAttribute('disabled'));
+  assert.equal(s.txt('#ch-bar-why'), 'Checking access…');
+  assert.equal(s.$$('.ch-loi .ch-ploi').length, 0, 'đang kiểm không phải dòng lỗi');
+  const n0 = posts('/cho/doc').length;
+  t.mock.timers.tick(2000); await ngat(); await ngat();
+  assert.ok(posts('/cho/doc').length > n0, 'đọc lại sau 2 s, không đợi chu kỳ 30 s');
+  tra = PDOC('san_sang'); t.mock.timers.tick(2000); await ngat(); await ngat();
+  const cs = s.$$('.ch-jrow [data-c]');
+  assert.ok(cs.length === 2 && cs.every((c) => !c.hasAttribute('disabled') && c.hasAttribute('checked')), 'kiểm xong: dòng PROD bật và được tích sẵn như build mới');
+  assert.equal(s.$('#ch-bar-why'), null);
+});
+
+test('AC-376 Jenkins PROD sẵn sàng: dòng PROD chọn được, tích sẵn, Approve bật, không lý do tắt', async (t) => {
+  const s2 = await mo(t, { store: { 'jig-m-cho-env-w1': '"PROD"' }, dap: { '/cho/doc': PDOC('san_sang') } });
+  const cs = s2.$$('.ch-jrow [data-c]');
+  assert.ok(cs.length === 2 && cs.every((c) => !c.hasAttribute('disabled') && c.hasAttribute('checked')), 'chọn được, tích sẵn');
+  assert.ok(!s2.$('[data-apv]').hasAttribute('disabled')); assert.equal(s2.$('#ch-bar-why'), null);
+});

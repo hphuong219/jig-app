@@ -8,6 +8,8 @@
 #      «Answer in Jenkins»; PROD: card .prod, viền, hộp PRODUCTION; Approve PROD (gõ PROD, mã) đi qua không cần phiên nào (AC-378),
 #      gửi bằng client cụm PROD, không có Sign in to PROD; Approve PREPROD (gõ PREPROD, mã) gửi bằng client cụm PROD; Approve UAT gửi bằng client NON-PROD; số rail giảm.
 #   2. JENKINS_PROD_URL trống: PREPROD, PROD báo Not set (FR-172), không lời gọi nào tới cụm PROD, NON-PROD vẫn đọc.
+#   3. AC-376 (FR-236): JENKINS_PROD_URL có, token Jenkins PROD trống (E2E_CHO_THIEU_PROD=1): PROD, PREPROD có đúng một dòng «Jenkins PROD: …» kèm Open Setup
+#      (Setup › PROD access), không dòng PROD nào chọn được, số rail là số (không «?»), không câu «The GitLab token is missing…»; NON-PROD vẫn đọc.
 # Không đụng cầu 8301, Keychain thật (security giả), Jenkins, GitLab thật. Mỗi ca một dòng ok/HONG; thoát 0 khi không có HONG.
 set -u
 D=$(cd "$(dirname "$0")/.." && pwd); W=$T/wk-cho-cum; C=${RA:-${CHUP:-$W/anh}}; G=$W/goc; mkdir -p "$W" "$C" "$G/.skills/jenkins/scripts"
@@ -25,11 +27,11 @@ printf '{"ds":[{"ma":"a1b2c3d4","ten":"Orbit","mau":1,"du_an":["o1"],"cong_cu":[
   || { echo "HONG không đặt được mã thử"; exit 4; }
 LOG=$W/jk.jsonl; ST=$W/xong.json; : > "$LOG"; echo '[]' > "$ST"
 CONG=$(echo "$E2E_URL" | sed -E 's#.*:([0-9]+)/?$#\1#')
-dung_lai() {  # $1: địa chỉ Jenkins PROD (rỗng = Not set)
+dung_lai() {  # $1: địa chỉ Jenkins PROD (rỗng = Not set); $2: 1 = token Jenkins PROD trống (AC-376)
   local pid; pid=$(/usr/sbin/lsof -ti "tcp:$CONG" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
   for i in $(seq 1 40); do curl -s -o /dev/null --max-time 1 "$E2E_URL" || break; sleep 0.25; done
-  (env E2E_TOOL_HOME="$G" E2E_CHO_LOG="$LOG" E2E_CHO_ST="$ST" JENKINS_NONPROD_URL=https://jk JENKINS_URL=https://jk JENKINS_PROD_URL="$1" JIG_PREPROD_USES=prod GITLAB_URL=https://gl \
+  (env E2E_TOOL_HOME="$G" E2E_CHO_LOG="$LOG" E2E_CHO_ST="$ST" JENKINS_NONPROD_URL=https://jk JENKINS_URL=https://jk JENKINS_PROD_URL="$1" JIG_PREPROD_USES=prod GITLAB_URL=https://gl E2E_CHO_THIEU_PROD="${2:-}" \
     JIG_SECURITY_BIN="$D/tests/fake_security.py" JIG_KEYCHAIN="$W/jig.keychain" /bin/bash "$KHOI" > /dev/null 2>&1 &)
   for i in $(seq 1 60); do curl -s -o /dev/null --max-time 1 "$E2E_URL" && return 0; sleep 0.25; done
   return 1
@@ -99,7 +101,26 @@ env WK_GIA_KHUNG=1 WK_FKA=app "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb-2.txt
 sed 's/^/     /' "$W/ra-2.txt"
 cp "$LOG" "$W/jk-2.jsonl"
 
-K() { cat "$W/ra-1.txt" "$W/ra-2.txt" | grep "^js = $1|" | head -1 | sed "s/^js = $1|//; s/ *\$//"; }
+# ── Lượt 3 (AC-376): Jenkins PROD có địa chỉ, token PROD trống; hàng chờ đặt lại ──
+: > "$LOG"; echo '[]' > "$ST"
+dung_lai https://jkp 1 || { echo "HONG cầu thử không dựng lại được (lượt 3)"; exit 4; }
+curl -s -o /dev/null -H 'X-Jig-Project: o1' "${E2E_URL%/}/cho/doc?moi=1"  # mở phép kiểm Jenkins PROD (C-PROD-1) trước khi trang đọc
+PLOI="$(qa '.ch-loi .ch-ploi').map(x=>x.textContent.replace(/\\s+/g,' ').trim()).join(' / ')"
+PTICK="$(qa '.ch-jrow [data-c]').filter(c=>!c.disabled).length"
+{ echo "ngu 3500"; echo "js document.querySelector('#rail-cho').click();'ok'"; echo "ngu 4500"
+  ENV PROD
+  echo "js ['K11',$(qa '.ch-loi .ch-ploi').length,$PLOI,!!$(q '.ch-loi [data-setup=prod-jenkins]'),$PTICK,!!$(q '[data-apv]:not([disabled])'),$NCHO,/GitLab token is missing/.test($X.body.textContent)].join('|')"
+  echo "chup $C/cum-prod-thieu-token.png"
+  ENV PREPROD
+  echo "js ['K11B',$(qa '.ch-loi .ch-ploi').length,$PTICK].join('|')"
+  echo "js $(q '.ch-loi [data-setup=prod-jenkins]').click();'ok'"; echo "ngu 1500"
+  echo "js ['K12',location.hash].join('|')"
+  echo "het"; } > "$W/kb-3.txt"
+env WK_GIA_KHUNG=1 WK_FKA=app "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb-3.txt" > "$W/ra-3.txt" 2>&1
+sed 's/^/     /' "$W/ra-3.txt"
+cp "$LOG" "$W/jk-3.jsonl"
+
+K() { cat "$W/ra-1.txt" "$W/ra-2.txt" "$W/ra-3.txt" | grep "^js = $1|" | head -1 | sed "s/^js = $1|//; s/ *\$//"; }
 co() { echo "$1" | grep -qF -- "$2"; }
 # Lời gọi Jenkins theo cụm: client NON-PROD chỉ gọi dưới https://jk/, client PROD chỉ dưới https://jkp/ (FR-172: token một cụm không tới cụm kia)
 CUM() { "$PY" - "$1" <<'P'
@@ -129,4 +150,8 @@ kiem 'AC-269 FR-172' 'Approve PREPROD (gõ PREPROD, mã) gửi answer bằng cli
 kiem 'AC-268 FR-172' 'Jenkins PROD trống: PREPROD, PROD báo «Jenkins PROD: Not set» kèm Open Setup (General), khuôn rỗng; NON-PROD vẫn đọc (PT 1, UAT 2, số rail 3); không lời gọi nào tới cụm PROD' \
   "$(echo "$(K K8)" | awk -F'|' '{exit !($1=="3" && $2=="PT:1,UAT:2,PREPROD:0,PROD:0")}' && co "$(K K9)" 'Jenkins PROD: Not set. Add its address in Setup › General.' && co "$(K K9)" '|No builds waiting for approval on PROD|true' \
     && co "$(K K10)" 'Jenkins PROD: Not set.' && co "$(K K10)" '|No builds waiting for approval on PREPROD' && co "$C2" 'prod=0 sai=0 answer=[]' && ! co "$C2" 'get=0 ' && echo 1)" "$(K K8) ## $(K K9) ## $(K K10) ## $C2"
+C3=$(CUM "$W/jk-3.jsonl")
+kiem AC-376 'token Jenkins PROD trống: ở PROD đúng một dòng «Jenkins PROD: …» kèm Open Setup (prod-jenkins), không dòng PROD chọn được, Approve không bật, số rail là số (PT 1 + UAT 3 = 4, không «?»), không «The GitLab token is missing…»; không lời gọi nào tới cụm PROD' \
+  "$(echo "$(K K11)" | awk -F'|' '{exit !($1=="1" && $2 ~ /^Jenkins PROD: / && $3=="true" && $4=="0" && $5=="false" && $6=="4" && $7=="false")}' && [ "$(K K11B)" = '1|0' ] && co "$C3" 'prod=0 sai=0' && echo 1)" "$(K K11) ## $(K K11B) ## $C3"
+kiem AC-376 'Open Setup của dòng Jenkins PROD mở Setup › PROD access (#setup/prod-jenkins)' "$(co "$(K K12)" '#setup/prod-jenkins' && echo 1)" "$(K K12)"
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong

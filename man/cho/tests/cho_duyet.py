@@ -280,6 +280,47 @@ check("AC-267", "nguồn lỗi: số là «?», dòng lỗi nêu nguồn và Pro
 DAP["khac"] = {**DAP["khac"], "loi": {}}
 board.cache.clear()
 
+# AC-376 (FR-236, gộp AC-361): Jenkins PROD chưa sẵn sàng theo C-PROD-1 (prod_access.one, nguồn jenkins): một dòng mỗi Project, không «?», không vào loi
+pa_goi, PA = [], [{"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "Add the Jenkins PROD token in Setup.", "sua": "setup:prod:jenkins"}]
+pa_real, ws_real = board.prod_access, board.workspaces
+board.prod_access = types.SimpleNamespace(one=lambda ws, nguon: pa_goi.append((ws, nguon)) or dict(PA[0]))
+CUM = {"prod": {"nguon": "jenkins", "trang_thai": "thieu", "ma": "thieu_token", "ly_do": "No Jenkins PROD token."}}
+DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD", "PROD"], "build": [B(3), B(7, "PREPROD")], "cum_loi": CUM}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "thiếu token PROD: số là số (không «?»), loi rỗng (không dòng GitLab), đúng một prod_loi cho Project với câu của C-PROD-1, env PROD, Open Setup tới setup:prod:jenkins",
+      v["dem"] == 3 and v["loi"] == [] and [(x["du_an"], x["ly_do"], x["envs"], x["sua"]) for x in v["prod_loi"]] == [("khac", "Add the Jenkins PROD token in Setup.", ["PROD"], "setup:prod:jenkins")]
+      and v["prod"]["trang_thai"] == "thieu" and v["prod_envs"] == ["PROD"] and pa_goi == [(board.workspaces.active()["ma"], "jenkins")], v)
+board.workspaces = types.SimpleNamespace(active=lambda: {"ma": "w2", "ten": "W2", "du_an": ["khac", "classforme"]})
+DAP["classforme"] = {"du_an": "classforme", "envs": ["UAT", "PROD"], "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {}, "chua_dat": [], "cum_loi": CUM}
+board.cache.clear()
+pa_goi.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "workspace hai Project dùng cụm PROD: hai dòng, mỗi Project một (không trùng); prod_access.one gọi một lần mỗi view()",
+      sorted(x["du_an"] for x in v["prod_loi"]) == ["classforme", "khac"] and pa_goi == [("w2", "jenkins")] and v["dem"] != "?", [v["prod_loi"], pa_goi])
+PA[0] = {"nguon": "jenkins", "trang_thai": "thieu", "ma": "chua_dat", "ly_do": "Not set.", "sua": "setup:prod:jenkins"}
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 chua_dat: không thêm dòng PROD (chỉ dòng Not set của chua_dat)", v["prod_loi"] == [], v["prod_loi"])
+PA[0] = {"nguon": "jenkins", "trang_thai": "dang_kiem", "ly_do": "Checking access…", "sua": "setup:prod:jenkins"}
+DAP["classforme"] = {**DAP["classforme"], "cum_loi": {}}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 đang kiểm: không dòng lỗi từ C-PROD-1; lỗi cụm PROD của lần đọc vẫn thành dòng của đúng Project đó",
+      [(x["du_an"], x["ly_do"]) for x in v["prod_loi"]] == [("khac", "No Jenkins PROD token.")] and v["prod"]["trang_thai"] == "dang_kiem", v["prod_loi"])
+PA[0] = {"nguon": "jenkins", "trang_thai": "san_sang", "ly_do": "", "sua": "setup:prod:jenkins"}
+DAP["khac"] = {**DAP["khac"], "cum_loi": {}}
+board.cache.clear()
+with du_an.scope("khac"):
+    v = board.view()
+check("AC-376", "C-PROD-1 san_sang, cụm PROD đọc được: không dòng PROD", v["prod_loi"] == [] and v["prod"]["trang_thai"] == "san_sang", v["prod_loi"])
+DAP["khac"] = {**DAP["khac"], "envs": ["PT", "UAT", "PREPROD"], "build": [B(3), B(4, duoc=False), B(7, "PREPROD")]}
+DAP.pop("classforme")
+board.prod_access, board.workspaces = pa_real, ws_real
+board.cache.clear()
+
 # answer_waiting (AC-269): đi qua /duyet/nhieu (server kiểm mã), tham số theo hanh_dong
 check("AC-269", "POST /duyet/nhieu và bí danh /cho/duyet/nhieu: server kiểm mã (confirm.CODE); thân có hanh_dong thì vào answer_waiting, không thì approved_many 1.22",
       confirm.CODE.get("/duyet/nhieu") == "always" and routes.canonical("/cho/duyet/nhieu") == "/duyet/nhieu" and "approve.answer_waiting(" in (G / "man/cho/cau/__init__.py").read_text()
