@@ -6,11 +6,14 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-14
+
 ### Cài đặt
-- Từ bản này Jig ký bằng chứng chỉ cố định «Jig Release Signing» (tự ký) thay cho ký ad-hoc. Máy chạy 2.2.x: bấm Jig > Check for Updates… như thường, cập nhật chạy bình thường; token, cấu hình và dữ liệu trang giữ nguyên.
-- Sau lần cập nhật này, cấp lại Full Disk Access (đọc đăng nhập Argo từ Chrome), Documents và Downloads một lần cuối: System Settings › Privacy & Security › Full Disk Access, chọn Jig rồi bấm − để xoá, bấm + thêm lại /Applications/Jig.app, rồi Cmd+Q Jig và mở lại. Từ các bản sau, macOS giữ các quyền này qua mỗi lần cập nhật.
-- Jig vẫn không notarize: Gatekeeper vẫn cảnh báo khi mở lần đầu sau khi cài dmg (Open Anyway ở Privacy & Security, như trước).
+- Máy chạy 2.2.0 hay 2.2.1: bấm Jig > Check for Updates… như thường, cập nhật chạy bình thường; token, cấu hình và dữ liệu trang giữ nguyên. Máy chạy bản cũ hơn xem mục Cài đặt của [2.2.0].
+- Từ bản này Jig ký bằng chứng chỉ cố định «Jig Release Signing» (tự ký) thay cho ký ad-hoc.
+- Sau khi lên 2.2.2, macOS hỏi lại Full Disk Access (đọc đăng nhập Argo từ Chrome), Documents và Downloads một lần cuối. Cách cấp lại: System Settings › Privacy & Security › Full Disk Access, chọn Jig rồi bấm − để xoá, bấm + thêm lại /Applications/Jig.app, rồi Cmd+Q Jig và mở lại. Từ 2.2.3 trở đi, macOS giữ các quyền này qua mỗi lần cập nhật.
 - Chrome Safe Storage có thể vẫn hỏi «Always Allow» sau mỗi bản cập nhật.
+- Jig vẫn không notarize: cài dmg lần đầu Gatekeeper vẫn chặn khi mở (Open Anyway ở Privacy & Security, như trước).
 
 ## [2.2.1] - 2026-12-14
 
