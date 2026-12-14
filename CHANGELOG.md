@@ -15,6 +15,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Chrome Safe Storage có thể vẫn hỏi «Always Allow» sau mỗi bản cập nhật.
 - Jig vẫn không notarize: cài dmg lần đầu Gatekeeper vẫn chặn khi mở (Open Anyway ở Privacy & Security, như trước).
 
+### Sửa
+- Secrets › Compare with code: Project thêm gồm repo ClassForMe (vd classforme-viper) so đủ các repo ClassForMe, kể cả khi trong Project có repo web; trước đây chỉ so 2 repo web. Không cần Rescan lại.
+- Secrets › Fetch all ở SIT, PT, UAT, PREPROD không còn hỏng cả lô khi AWS từ chối đọc một secret: Jig bỏ qua secret đó, ghi các secret đọc được và báo «N skipped».
+
 ## [2.2.1] - 2026-12-14
 
 ### Cài đặt
