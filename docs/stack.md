@@ -7,7 +7,7 @@ Mọi PRD đều đối chiếu với tệp này. Một yêu cầu cần ra ngo�
 
 | Lớp | Đang dùng | Bằng chứng |
 |---|---|---|
-| App | Swift 5, Cocoa và WebKit (WKWebView), arm64, macOS ≥ 13. Sparkle để cập nhật, SQLite, LocalAuthentication (Touch ID) | `build-app.sh` (lệnh swiftc), `app/main.swift` |
+| App | Swift 5, Cocoa và WebKit (WKWebView), arm64, macOS ≥ 13. Sparkle để cập nhật, SQLite, LocalAuthentication (Touch ID). Từ 2.2.2 ký bằng chứng chỉ tự ký cố định «Jig Release Signing» (codesign, keychain riêng jig-ky), không notarize, không hardened runtime; fork và `--kiem` ký ad-hoc | `build-app.sh` (lệnh swiftc, codesign), `app/main.swift`, `phat-hanh.sh` |
 | Cầu | Python 3, chỉ thư viện chuẩn (`http.server`), chạy trên Mac ngoài Docker | `devops_cau.py`, `cau/`; `do_may.py`, `to_chuc.py` ghi rõ «chỉ thư viện chuẩn» |
 | Skill đóng vào app | Python. `aws-sm` dùng boto3 | `bo-skill/` |
 | Trang | HTML, CSS và JS thuần, không framework. Cầu ghép mã nội tuyến lúc khởi động vì CSP chỉ cho nội tuyến | `cau/pages.py`, `ui/token.css` |

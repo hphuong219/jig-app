@@ -4487,3 +4487,63 @@ scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs"]
 receipt_cmd = "python3 tools/bien_lai.py AC-623 man/ssh/tests/ssh_tac_vu.test.cjs"
 falsifier = "XHR giả trong ssh_tac_vu.test.cjs nhận POST /ssh/len mà Content-Type khác application/json thì test đỏ (bỏ dòng setRequestHeader Content-Type thì đỏ); e2e: tải .png lên Host thử trên cầu thật mà 403 hoặc tệp không có trên Host thì sai"
 after = ["AC-484"]
+
+[[unit]]
+id = "AC-625"
+type = "AC"
+fr = ["FR-294"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Check for Updates từ bản ad-hoc (mã refs/tags/v2.2.0, Sparkle 2.10.1, SUVerifyUpdateBeforeExtraction) nhận bản ký chứng chỉ tự ký cùng khoá EdDSA, không cần bản chuyển tiếp"
+scope = ["tests/e2e_capnhat_mang.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-625 tests/e2e_capnhat_mang.sh"
+falsifier = "Ca A(ad-hoc v2.2.0) → B(chứng chỉ thử) trong e2e_capnhat_mang.sh ra ^LOI hay so khác 200 sau 45 s thì sai"
+after = []
+
+[[unit]]
+id = "AC-626"
+type = "AC"
+fr = ["FR-293", "FR-297"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "build-app.sh ký bằng identity cố định (JIG_KY / ~/.config/jig/ky-ten, JIG_KY_KEYCHAIN); bản phát hành thiếu identity thì dừng; --kiem/--fork ad-hoc trừ khi có JIG_KY; không hardened runtime, không entitlements; mã lồng cùng leaf, không Team ID"
+scope = ["build-app.sh", "tests/bat_bien.py"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-626 tests/bat_bien.py && python3 tests/bat_bien.py'"
+falsifier = "codesign -d -r- ra cdhash khi đặt JIG_KY; bản phát hành dựng xong khi thiếu identity; app hay Autoupdate có TeamIdentifier hoặc flags runtime; một mã lồng ký khác Authority"
+after = []
+
+[[unit]]
+id = "AC-627"
+type = "AC"
+fr = ["FR-296"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "phat-hanh.sh dừng nếu build/Jig.app không mang certificate leaf = H\"<sha1 trong app/ky-chung-chi.sha1>\", mang cdhash hay có Team ID; mở khoá keychain jig-ky bằng mật khẩu nhập tay"
+scope = ["phat-hanh.sh", "app/ky-chung-chi.sha1", "tests/bat_bien.py"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-627 tests/bat_bien.py && python3 tests/bat_bien.py'"
+falsifier = "phat-hanh.sh đi qua với app ký -s - hoặc ký bằng chứng chỉ khác vân tay ghim"
+after = ["AC-626"]
+
+[[unit]]
+id = "AC-628"
+type = "AC"
+fr = ["FR-294", "FR-295"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "e2e: A ad-hoc (refs/tags/v2.2.0) → B chứng chỉ thử → B2 cùng chứng chỉ qua feed cục bộ + SIGUSR2; zip ký EdDSA khác bị từ chối; keychain/chứng chỉ thử tạm, dọn khi thoát"
+scope = ["tests/e2e_capnhat_mang.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-628 tests/e2e_capnhat_mang.sh"
+falsifier = "A→B so khác 200; B→B2 so khác 300 hoặc codesign -v -R=<DR B> B2 hỏng; app cài bản ký k2; sau khi chạy còn keychain hay chứng chỉ thử; phần tay: FDA mất sau B→B2"
+after = ["AC-626"]
+
+[[unit]]
+id = "AC-629"
+type = "AC"
+fr = ["FR-298"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Tài liệu ký chứng chỉ: CONTRIBUTING §5 (lệnh tạo «Jig Release Signing» 20 năm không OU, keychain jig-ky, sao lưu .p12, khôi phục), CHANGELOG 2.2.2 (cấp quyền lần cuối, Gatekeeper, Chrome Safe Storage có thể hỏi mỗi bản), app/Read-first.txt"
+scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt"]
+receipt_cmd = "python3 tools/bien_lai.py AC-629 tests/bat_bien.py"
+falsifier = "Thiếu mục tạo/sao lưu/khôi phục chứng chỉ; thiếu câu «mất chứng chỉ = mất quyền một lần, không mất cập nhật»; thiếu lưu ý cấp quyền lần cuối"
+after = ["AC-627", "AC-628"]
