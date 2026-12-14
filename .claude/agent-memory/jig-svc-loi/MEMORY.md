@@ -103,3 +103,6 @@
 - 2026-12-14 [AC-627] `codesign -d -r-` của app ad-hoc in `# designated => cdhash …` (có `# ` đầu dòng) → grep 'designated =>' không neo ^. Chứng chỉ tự ký có OU vẫn ra TeamIdentifier=not set (đo trên máy này).
 - 2026-12-14 [AC-627] Thử bước kiểm ký nhanh: `./phat-hanh.sh --kiem-ky <app> [sha1]` (không dựng, không mở keychain). Bẫy: `tr A-F a-f` chỉ hạ A–F (CHUA_CO thành cHUa_cO, H" giữ nguyên).
 - 2026-12-14 [AC-627] phat-hanh.sh mở keychain bằng `security unlock-keychain` không -p (hỏi trên tty) → nhánh .203 dùng `ssh -t`; không thử được tự động phần mở khoá. Không có biến môi trường nào thay vân tay ghim (bat_bien chặn `JIG_*SHA`).
+- 2026-12-14 [AC-629] `security find-identity -v -p codesigning` in «0 valid identities» với chứng chỉ tự ký (lọc tin cậy) → tài liệu dùng không -v (thấy dòng kèm CSSMERR_TP_NOT_TRUSTED). Đừng add-trusted-cert.
+- 2026-12-14 [AC-629] e2e_capnhat_mang.sh GIU=1 giữ bản thử ở ~/.cache/pt-promote/capnhat-giu (B ở run/ có kiem-env JIG_HIEN=1, B2, feed B2, keychain thử + mat-khau-thu, don.sh có tccutil reset). Lượt không GIU để nguyên bản giữ cũ, chỉ nhắc. pkill trong don.sh không được khớp chính nó.
+- 2026-12-14 [AC-629] bat_bien AC-405 trước lấy mục ĐẦU có «Check for Updates» trong [Unreleased]/[2.2.0] → đỏ khi [Unreleased] mới nhắc Check for Updates; đã đổi sang any().
