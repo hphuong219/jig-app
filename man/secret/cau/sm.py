@@ -435,7 +435,9 @@ def sm_push(code: str, confirm: str, confirm_code: str, selected: list[str]) -> 
         sm_lock.release()
 
 
-PUSH_FAIL = re.compile(r"\[LỖI\] (\S+): (.*)")
+# Dòng lỗi của skill bo-skill/aws-sm/scripts/aws_sm.py: «[LỖI] <secret>: <lý do>».
+# Chữ Ỗ viết escape \u1ed6 (re tự hiểu) để chuỗi Python không có dấu (tests/ssh_luu.py AC-32).
+PUSH_FAIL = re.compile(r"\[L\u1ed6I\] (\S+): (.*)")
 
 
 def _write_denied(job_plan: dict, selected: list[str]) -> list[str]:
