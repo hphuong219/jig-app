@@ -239,7 +239,26 @@ def ac464():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-128": ac128, "FR-215": fr215_goi}
+def ac626():
+    """Ký bằng identity cố định (AC-626, FR-293, FR-297): build-app.sh chỉ có một lệnh codesign ký, dùng -s "${KY:--}" (không còn -s - viết cứng), --deep để mã lồng của Sparkle cùng leaf;
+    KY lấy từ JIG_KY, bản phát hành (không --kiem, không --fork) mới đọc ~/.config/jig/ky-ten và thiếu thì exit 1 TRƯỚC khi biên dịch; JIG_KY_KEYCHAIN thành --keychain;
+    không --options runtime, không entitlements (không Team ID thì library validation chặn Sparkle)."""
+    b = read("build-app.sh")
+    ma = [l.split("#", 1)[0] for l in b.splitlines() if not l.lstrip().startswith("#")]
+    ky = [l for l in ma if re.match(r"\s*codesign\b", l)]
+    cong = re.search(r'(?ms)^KY=\$\{JIG_KY:-\}; KC=\(\)\nif \[\[ -z \$KY && " \$\* " != \*" --kiem "\* \]\] && \(\( ! FORK \)\); then\n(.*?)\nfi\n', b)
+    return bool(
+        cong and len(ky) == 1
+        and re.search(r'-s "\$\{KY:--\}" "\$\{KC\[@\]\}"', ky[0]) and "--deep" in ky[0] and "--force" in ky[0]
+        and not any(re.search(r"(^|\s)-s\s+-(\s|$)", l) for l in ma)
+        and '"$HOME/.config/jig/ky-ten"' in cong.group(1) and "exit 1" in cong.group(1) and "print -u2" in cong.group(1)
+        and b.find("if [[ -z $KY") < b.find("swiftc ")
+        and re.search(r'KC=\(--keychain "\$KC"\)', b) and "JIG_KY_KEYCHAIN" in b
+        and not any(t in l for l in ma for t in ("--options", "runtime", "--entitlements", "entitlements"))
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:
