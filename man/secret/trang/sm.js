@@ -49,7 +49,9 @@ function envBtn(E, { label, icon: ic, kind = '', attrs = {} }) {
 
 // AC-383 (FR-238, C-PROD-2 theo secret): cầu gắn `quyen` {doc, ghi, ly_do_doc, ly_do_ghi} vào hàng PROD. doc=false: AWS từ chối đọc (Fetch tắt);
 // ghi=false: role không ghi được (Push bỏ tích, ô tắt); null: chưa biết («Permission not checked», vẫn bật). Lý do là chữ trong DOM, không chỉ title.
-const noRead = (s) => !!(s && s.quyen && s.quyen.doc === false);
+// AC-632: mọi env — hàng env thấp cũng có quyen.doc (ghi null); hàng chưa có quyen thì đọc doc của list.
+const noRead = (s) => !!s && (s.quyen ? s.quyen.doc === false : s.doc === false);
+const whyRead = (s) => (s && s.quyen && s.quyen.ly_do_doc) || 'Your role cannot read this secret.';
 const noWrite = (c) => !!(c && c.quyen && c.quyen.ghi === false);
 const qNote = (t, kind = 'err') => `<span class="sm-qnote ${kind}" data-qnote>${icon(kind === 'err' ? 'lock' : 'alert')}${esc(t)}</span>`;
 
@@ -351,7 +353,7 @@ function drawList(body) {
     function rowHtml(s, i) {
       const f = s.fetched, miss = missOf(s);
       return `<div class="row sm-row" data-n="${esc(s.name)}" style="--i:${i}">
-        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}${noRead(s) ? qNote(s.quyen.ly_do_doc || 'Your role cannot read this secret.') : ''}</div>
+        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}${noRead(s) ? qNote(whyRead(s)) : ''}</div>
         <button class="sm-keys" data-a="keys" data-tip="See key names">${icon('key')}${s.keys ? s.keys.length : '?'}</button>
         <span class="faint sm-upd">${ago(s.upd)}</span>
         <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button>${noRead(s) ? `<button class="btn sm" data-a="fetch" data-q-tat disabled aria-label="Fetch ${esc(s.name)}: your role cannot read it">${icon('download')}Fetch</button>` : envBtn(s.env, { label: 'Fetch', icon: 'download', kind: 'sm', attrs: { 'data-a': 'fetch' } })}</div>
@@ -369,7 +371,7 @@ function drawList(body) {
     // Fetch về file: luôn gõ tên env (FR-171, chữ hoa M-SM7); value đi thẳng vào file, không qua trang. Một secret thì GỘP vào tệp (FR-204).
     async function fetchFlow(ds, skip = 0) {
       const no = ds.filter(noRead); ds = ds.filter((s) => !noRead(s)); skip += no.length; // AC-383: cả lối Fetch từ ngăn kéo Keys
-      if (!ds.length) { if (skip) JIG.toast(esc(no.length === 1 ? no[0].quyen.ly_do_doc || 'Your role cannot read this secret.' : `Your role cannot read ${skip} of these secrets.`), 'err'); return; }
+      if (!ds.length) { if (skip) JIG.toast(esc(no.length === 1 ? whyRead(no[0]) : `Your role cannot read ${skip} of these secrets.`), 'err'); return; }
       const env = ds[0].env, one = ds.length === 1;
       if (!prodOk(env)) { JIG.toast(esc(JIG.prodGate(PRODA, undefined, 'write').why), 'err'); return; } // AC-382: cả lối Fetch từ ngăn kéo Keys
       const ok = await JIG.confirm({
@@ -388,7 +390,8 @@ function drawList(body) {
         if (!row || !n) continue;
         const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0).trim(); const nr = t.content.firstChild; nr.style.animation = 'none'; nr.classList.add('flash'); row.replaceWith(nr);
       }
-      JIG.toast(`Fetched ${one ? esc(ds[0].svc) : ds.length + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>`);
+      const got = ds.length - (r.bo_qua || []).length, sk = skip + (r.bo_qua || []).length; // AC-632: cầu có thể bỏ thêm tên AWS vừa từ chối
+      JIG.toast(`Fetched ${one ? esc(ds[0].svc) : got + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>${sk ? ` · ${sk} skipped (your role cannot read ${sk === 1 ? 'it' : 'them'})` : ''}`, sk ? 'warn' : 'ok');
     }
     list(); watchRights(listed);
   }
