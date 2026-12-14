@@ -4543,7 +4543,7 @@ fr = ["FR-298"]
 round_born = 1
 chu = "jig-svc-loi"
 title = "Tài liệu ký chứng chỉ: CONTRIBUTING §5 (lệnh tạo «Jig Release Signing» 20 năm không OU, keychain jig-ky, sao lưu .p12, khôi phục), CHANGELOG 2.2.2 (cấp quyền lần cuối, Gatekeeper, Chrome Safe Storage có thể hỏi mỗi bản), app/Read-first.txt"
-scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt", "tests/e2e_capnhat_mang.sh"]
+scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-629 tests/bat_bien.py"
 falsifier = "Thiếu mục tạo/sao lưu/khôi phục chứng chỉ; thiếu câu «mất chứng chỉ = mất quyền một lần, không mất cập nhật»; thiếu lưu ý cấp quyền lần cuối"
 after = ["AC-627", "AC-628"]
