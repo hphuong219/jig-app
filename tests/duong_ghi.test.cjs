@@ -219,8 +219,13 @@ const NO_VAI = new Set();  // FR-209: màn Setup dựng lại không còn khối
 // Đường gắn Project mà sau khi dựng lại theo Midnight không trang nào gọi nữa (nợ, chỉ được bớt; báo cáo đợt 1):
 //  /duyet, /duyet/tu-choi: duyệt, từ chối một build của trang Jenkins 1.22 (FR-185 dời duyệt sang Waiting, Waiting dùng /duyet/nhieu kèm hanh_dong);
 //  (/du-an/sm: Setup Midnight đã gọi lại khi thêm Project, D-19, D-42, nên không còn ở đây.)
-//  /sm/do, /sm/lap, /sm/day-lap, /sm/fetch: chỉ trang Secrets 1.22 gọi (gỡ ở AC-392); route giữ vì tests/pham_vi.py, tests/e2e_prod_kho.py còn dùng, gỡ ở AC sau cùng jig-svc-loi.
-const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi', '/sm/do', '/sm/lap', '/sm/day-lap', '/sm/fetch']);
+//  /sm/do, /sm/day-lap: chỉ trang Secrets 1.22 gọi (gỡ ở AC-392); route giữ vì tests/pham_vi.py, tests/e2e_prod_kho.py còn dùng, chờ Q-3.
+//  (AC-620: /sm/lap, /sm/fetch đã gỡ khỏi cầu ở AC-619, Fetch là /sm/fetch-mot; không còn ở đây.)
+const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi', '/sm/do', '/sm/day-lap']);
+test('AC-620 cầu không còn POST /sm/lap, /sm/fetch (Fetch cũ của trang 1.22), CHUA_GOI không giữ chúng', () => {
+  const co = new Set([...dap.du_an, ...dap.mac]);
+  assert.deepEqual(['/sm/lap', '/sm/fetch'].filter((x) => co.has(x) || CHUA_GOI.has(x)), []);
+});
 test('AC-202 mọi đường trang gửi đều có trong cầu, không kèm ?… (cầu so nguyên đường POST)', () => {
   const co = new Set([...dap.du_an, ...dap.mac]), thieu = [];
   for (const [p, k] of Object.entries(KQ)) for (const g of k.goi) if (!co.has(g.duong) && !(p === '/cai-dat' && NO_VAI.has(g.duong))) thieu.push(`${p}: ${g.duong} · ${g.chu}`);

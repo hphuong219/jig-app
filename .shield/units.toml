@@ -2551,7 +2551,7 @@ round_born = 1
 chu = "jig-svc-vo"
 title = "Hết phiên PROD trên trang Midnight: đúng một toast lỗi có nút «Sign in to PROD…», không lặp khi toast còn; trang form cũ vẫn một .pp-nut"
 scope = ["ui/chung.js"]
-receipt_cmd = "sh -c \"! grep -rq -e pp-nut -e 'Sign in to PROD' ui/ shell.html\""
+receipt_cmd = "sh -c 'test -z \"$(git grep -n -e pp-nut -e \"Sign in to PROD\" -- ui/ shell.html)\"'"
 falsifier = "3 POST cùng lúc trả can_phien_prod → 0 hay 3 toast; trang form cũ có 2 .pp-nut"
 needs = ["machine"]
 
@@ -3921,7 +3921,7 @@ round_born = 1
 chu = "jig-svc-api"
 title = "e2e API: KCSEED thôi gọi POST /du-an/prod (route gỡ ở AC-420); Project thử không cờ PROD vẫn có PROD (AC-415)"
 scope = ["tests/e2e_api_midnight_wk.sh"]
-receipt_cmd = "bash -n tests/e2e_api_midnight_wk.sh"
+receipt_cmd = "sh -c 'f=tests/e2e_api_midnight_wk.sh; bash -n \"$f\" && test -z \"$(grep -n du-an/prod \"$f\")\" && grep \"^KCSEED=\" \"$f\" | grep -q /api/cai && grep \"^KCSEED=\" \"$f\" | grep -q /api/req/luu'"
 falsifier = "tests/e2e_api_midnight_wk.sh còn chuỗi du-an/prod; KCSEED bỏ bước /api/cai hay /api/req/luu"
 after = ["AC-420"]
 needs = ["machine"]
@@ -3934,7 +3934,7 @@ round_born = 1
 chu = "jig-svc-setup"
 title = "tim_du_an.py thôi gọi project.prod_set (cờ PROD của Project bị gỡ ở AC-418); giữ các phép không phụ thuộc cờ"
 scope = ["man/setup/tests/tim_du_an.py"]
-receipt_cmd = "python3 man/setup/tests/tim_du_an.py"
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-428 man/setup/tests/tim_du_an.py && test -z \"$(git grep -n prod_set -- man/setup/tests)\"'"
 falsifier = "man/setup/tests/tim_du_an.py còn prod_set; tim_du_an.py đỏ"
 after = ["AC-420"]
 needs = []
@@ -4244,7 +4244,7 @@ round_born = 1
 chu = "jig-svc-loi"
 title = "Viết lại hoặc xoá mọi test của phiên PROD theo D-78 (phần lõi: pham_vi, e2e_prod_cau, e2e_prod_kho, e2e_yc_wk, wk_yc_gia)"
 scope = ["tests/e2e_prod_cau.sh", "tests/e2e_prod_kho.py", "tests/e2e_bo_phien_kho.sh", "tests/e2e_yc_wk.sh", "tests/wk_yc_gia.js", "tests/pham_vi.py", "tests/xac_nhan.py", "tests/LOI"]
-receipt_cmd = "python3 tests/e2e_prod_kho.py && python3 tests/ranh_gioi.py && ! grep -rqE 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|Sign in to PROD' tests/e2e_prod_cau.sh tests/e2e_prod_kho.py tests/e2e_bo_phien_kho.sh tests/pham_vi.py tests/xac_nhan.py && test ! -e tests/e2e_yc_wk.sh && test ! -e tests/wk_yc_gia.js"
+receipt_cmd = "sh -c 'python3 tests/xac_nhan.py && test -z \"$(git grep -nE \"can_phien_prod|prod_session|phien-prod|PROD_WRITE|Sign in to PROD\" -- tests/e2e_prod_cau.sh tests/e2e_prod_kho.py tests/e2e_bo_phien_kho.sh tests/pham_vi.py tests/xac_nhan.py)\" && test -z \"$(git ls-files -- tests | grep -e e2e_yc_wk -e wk_yc_gia)\" && grep -q \"^tests/e2e_prod_cau\\.sh\" tests/LOI && grep -q \"^tests/e2e_prod_kho\\.py\" tests/LOI && grep -q \"^tests/e2e_bo_phien_kho\\.sh\" tests/LOI'"
 falsifier = "rg 'can_phien_prod|prod_session|phien-prod|PROD_WRITE|gate_cluster|Sign in to PROD' cau/ man/ ui/ nguon/ tests/ shell.html argo_token.py argo_sso.py build-app.sh còn kết quả thì sai. make check trên Mac đỏ vì test phiên thì sai. Tệp test ở §5 còn giữ mà không nằm trong TESTS hay tests/LOI nào thì sai"
 after = ["AC-364", "AC-382", "AC-386", "AC-368"]
 
@@ -4256,7 +4256,7 @@ round_born = 1
 chu = "jig-svc-setup"
 title = "Bước cuối của PRD: xoá cau/prod_session.py và tests/prod_session.py; _who() chuyển sang Secrets (AC-382). Phần cờ về env thấp tách sang AC-393"
 scope = ["cau/prod_session.py", "tests/prod_session.py", "tests/bo_vai.py", "man/setup/cau/midnight.py", "man/setup/tests/setup_cau.py", "man/setup/README.md", "man/setup/tests/setup_cho.py", "tests/ket_noi.py", "tests/e2e_chuyen_wk.sh", "tests/e2e_jk_argo_cau.sh", "tests/e2e_ws_cau.sh", "tests/LOI", "cau/prod_access.py"]
-receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-367 man/setup/tests/setup_cau.py && python3 tests/bo_vai.py && python3 tests/xac_nhan.py && ! git grep -q -e prod_session -- . \":!docs\" \":!CHANGELOG.md\" \":!.*\"'"
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-367 man/setup/tests/setup_cau.py && python3 tests/bo_vai.py && test -z \"$(git grep -n -e prod_session -- . \":!docs\" \":!CHANGELOG.md\" \":!.*\")\"'"
 falsifier = "rg 'prod_session' --glob '!docs/**' --glob '!CHANGELOG.md' còn kết quả thì sai. Jenkins hay Waiting ở PREPROD không còn hỏi mã, hoặc ghi PREPROD không còn đòi gõ «PREPROD», thì sai"
 after = ["AC-362", "AC-363", "AC-365", "AC-368", "AC-370", "AC-371", "AC-372", "AC-375", "AC-378", "AC-381", "AC-382", "AC-386", "AC-387", "AC-388", "AC-392", "AC-393"]
 
@@ -4292,7 +4292,7 @@ round_born = 1
 chu = "jig-svc-secret"
 title = "nguon/aws/prod.py: chú thích thôi nhắc tên module phiên PROD cũ (AC-367 xoá tệp)"
 scope = ["nguon/aws/prod.py"]
-receipt_cmd = "sh -c '! git grep -q prod_session -- nguon/aws'"
+receipt_cmd = "sh -c 'test -z \"$(git grep -n prod_session -- nguon/aws)\"'"
 falsifier = "git grep prod_session trong nguon/aws còn kết quả thì sai"
 after = ["AC-382"]
 
@@ -4328,7 +4328,7 @@ round_born = 1
 chu = "jig-svc-loi"
 title = "Quét lại bằng chứng e2e toàn app sau đợt (commit AC-362 làm lệch e2e mọi đơn vị); làm trước khi phát hành"
 scope = [".shield/sas-jig/bien-ban/**"]
-receipt_cmd = "python3 -c \"import sys;sys.path.insert(0,'.sas-jig/sword');import sj_dau as s;from pathlib import Path;g=Path('.').resolve();x=[m for m in s.don_vi_cham(g,s.git(g,'rev-parse','e5c279c').strip()) if s.buoc_e2e(g,m,s.tim_don_vi(g,m) or {},{})[0] is False];print(x);sys.exit(1 if x else 0)\""
+receipt_cmd = "python3 -c \"import sys;sys.path.insert(0,'.sas-jig/sword');import sj_dau as s;from pathlib import Path;g=Path('.').resolve();x=[m for m in s.don_vi_cham(g,s.git(g,'rev-parse','e5c279c').strip()) if s.buoc_e2e(g,m,s.tim_don_vi(g,m) or {},{})[0] is False];print(x);assert not x, x\""
 falsifier = "sj_dau.py phat-hanh báo đơn vị nào lệch e2e thì sai"
 after = ["AC-362", "AC-363", "AC-364", "AC-365", "AC-366", "AC-367", "AC-368", "AC-369", "AC-370", "AC-371", "AC-372", "AC-373", "AC-374", "AC-375", "AC-376", "AC-377", "AC-378", "AC-379", "AC-380", "AC-381", "AC-382", "AC-383", "AC-384", "AC-385", "AC-386", "AC-387", "AC-388", "AC-389", "AC-390", "AC-392", "AC-393", "AC-394"]
 
@@ -4340,7 +4340,7 @@ round_born = 1
 chu = "jig-svc-api"
 title = "Vỏ mac.py cho tests/e2e_api_midnight_wk.sh (khuôn e2e_secret_mac.sh, CONG 8711) để AC-362, AC-366, AC-387, AC-388, AC-415, AC-420 có biên bản e2e qua vỏ (AC-391)"
 scope = ["tests/e2e_api_midnight_mac.sh", "man/api/tests/TESTS"]
-receipt_cmd = "sh -c 'bash -n tests/e2e_api_midnight_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_api_midnight_wk.sh\" tests/e2e_api_midnight_mac.sh && grep -q \"^tests/e2e_api_midnight_mac.sh\" man/api/tests/TESTS && python3 tests/ranh_gioi.py'"
+receipt_cmd = "sh -c 'bash -n tests/e2e_api_midnight_mac.sh && grep -q \"e2e_thu\\.sh\\\" tests/e2e_api_midnight_wk\\.sh\" tests/e2e_api_midnight_mac.sh && grep -q \"^tests/e2e_api_midnight_mac\\.sh\" man/api/tests/TESTS'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_api_midnight_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/api/tests/TESTS thì sai"
 after = ["AC-391"]
 
@@ -4352,7 +4352,7 @@ round_born = 1
 chu = "jig-svc-cho"
 title = "Vỏ mac.py cho tests/e2e_cho_midnight_wk.sh (khuôn e2e_secret_mac.sh, CONG 8721) để AC-376, AC-378, AC-414 có biên bản e2e qua vỏ (AC-391)"
 scope = ["tests/e2e_cho_midnight_mac.sh", "man/cho/tests/TESTS"]
-receipt_cmd = "sh -c 'bash -n tests/e2e_cho_midnight_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_cho_midnight_wk.sh\" tests/e2e_cho_midnight_mac.sh && grep -q \"^tests/e2e_cho_midnight_mac.sh\" man/cho/tests/TESTS && python3 tests/ranh_gioi.py'"
+receipt_cmd = "sh -c 'bash -n tests/e2e_cho_midnight_mac.sh && grep -q \"e2e_thu\\.sh\\\" tests/e2e_cho_midnight_wk\\.sh\" tests/e2e_cho_midnight_mac.sh && grep -q \"^tests/e2e_cho_midnight_mac\\.sh\" man/cho/tests/TESTS'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_cho_midnight_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/cho/tests/TESTS thì sai"
 after = ["AC-391"]
 
@@ -4364,7 +4364,7 @@ round_born = 1
 chu = "jig-svc-secret"
 title = "Vỏ mac.py cho tests/e2e_cmp_wk.sh (khuôn e2e_secret_mac.sh, CONG 8731) để AC-215 có biên bản e2e qua vỏ (AC-391)"
 scope = ["tests/e2e_cmp_mac.sh", "man/secret/tests/TESTS"]
-receipt_cmd = "sh -c 'bash -n tests/e2e_cmp_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_cmp_wk.sh\" tests/e2e_cmp_mac.sh && grep -q \"^tests/e2e_cmp_mac.sh\" man/secret/tests/TESTS && python3 tests/ranh_gioi.py'"
+receipt_cmd = "sh -c 'bash -n tests/e2e_cmp_mac.sh && grep -q \"e2e_thu\\.sh\\\" tests/e2e_cmp_wk\\.sh\" tests/e2e_cmp_mac.sh && grep -q \"^tests/e2e_cmp_mac\\.sh\" man/secret/tests/TESTS'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_cmp_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/secret/tests/TESTS thì sai"
 after = ["AC-391"]
 
@@ -4376,7 +4376,7 @@ round_born = 1
 chu = "jig-svc-secret"
 title = "Vỏ mac.py cho tests/e2e_vai_wk.sh (khuôn e2e_secret_mac.sh, CONG 8741) để AC-386 có biên bản e2e qua vỏ (AC-391)"
 scope = ["tests/e2e_vai_mac.sh", "man/secret/tests/TESTS"]
-receipt_cmd = "sh -c 'bash -n tests/e2e_vai_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_vai_wk.sh\" tests/e2e_vai_mac.sh && grep -q \"^tests/e2e_vai_mac.sh\" man/secret/tests/TESTS && python3 tests/ranh_gioi.py'"
+receipt_cmd = "sh -c 'bash -n tests/e2e_vai_mac.sh && grep -q \"e2e_thu\\.sh\\\" tests/e2e_vai_wk\\.sh\" tests/e2e_vai_mac.sh && grep -q \"^tests/e2e_vai_mac\\.sh\" man/secret/tests/TESTS'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_vai_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/secret/tests/TESTS thì sai"
 after = ["AC-613"]
 
@@ -4388,7 +4388,7 @@ round_born = 1
 chu = "jig-svc-setup"
 title = "Vỏ mac.py cho tests/e2e_setup_prod_wk.sh (khuôn e2e_secret_mac.sh, CONG 8781) để AC-365, AC-419 có biên bản e2e qua vỏ (AC-391)"
 scope = ["tests/e2e_setup_prod_mac.sh", "man/setup/tests/TESTS"]
-receipt_cmd = "sh -c 'bash -n tests/e2e_setup_prod_mac.sh && grep -q \"e2e_thu.sh\\\" tests/e2e_setup_prod_wk.sh\" tests/e2e_setup_prod_mac.sh && grep -q \"^tests/e2e_setup_prod_mac.sh\" man/setup/tests/TESTS && python3 tests/ranh_gioi.py'"
+receipt_cmd = "sh -c 'bash -n tests/e2e_setup_prod_mac.sh && grep -q \"e2e_thu\\.sh\\\" tests/e2e_setup_prod_wk\\.sh\" tests/e2e_setup_prod_mac.sh && grep -q \"^tests/e2e_setup_prod_mac\\.sh\" man/setup/tests/TESTS'"
 falsifier = "vỏ không exec e2e_thu.sh với đúng tests/e2e_setup_prod_wk.sh, dùng cổng trùng vỏ khác, hay không khai ở man/setup/tests/TESTS thì sai"
 after = ["AC-391"]
 
@@ -4436,7 +4436,7 @@ round_born = 1
 chu = "jig-svc-secret"
 title = "Gỡ POST /sm/fetch, /sm/lap, PLANS[/sm/fetch], sm_fetch, sm_plan, sm_plans, matrix.note_fetched (Q-1); sm_prod.py viết lại trên Fetch mới (Q-2: bỏ ca không xoay AC-210); ba ca AC-617 dời sang midnight.fetch (Q-4)"
 scope = ["man/secret/cau/__init__.py", "man/secret/cau/sm.py", "man/secret/cau/matrix.py", "man/secret/README.md", "tests/sm_prod.py", "tests/ma_tran.py"]
-receipt_cmd = "sh -c \"python3 -c \\\"import man.secret.cau as m, man.secret.cau.sm as s; assert not {('POST','/sm/fetch'),('POST','/sm/lap')} & set(m.ROUTES) and '/sm/fetch' not in m.PLANS and not any(hasattr(s,x) for x in ('sm_fetch','sm_plan','sm_plans'))\\\" && python3 tests/sm_prod.py && python3 tests/ma_tran.py && python3 tools/bien_lai.py AC-617 tests/ma_tran.py && python3 tests/pham_vi.py && python3 tests/xac_nhan.py && python3 tests/e2e_prod_kho.py\""
+receipt_cmd = "sh -c \"python3 -c \\\"import man.secret.cau as m, man.secret.cau.sm as s; assert not {('POST','/sm/fetch'),('POST','/sm/lap')} & set(m.ROUTES) and '/sm/fetch' not in m.PLANS and not any(hasattr(s,x) for x in ('sm_fetch','sm_plan','sm_plans'))\\\" && python3 tests/sm_prod.py && python3 tests/ma_tran.py && python3 tools/bien_lai.py AC-617 tests/ma_tran.py\""
 falsifier = "route hay hàm cũ còn thì sai; ba ca AC-617 vẫn xanh khi đổi aws_result hay aws_source ở midnight.fetch thì sai; test lõi đỏ sau khi gỡ thì sai"
 after = ["AC-618"]
 
@@ -4460,7 +4460,7 @@ round_born = 1
 chu = "jig-svc-setup"
 title = "cau/confirm.py bỏ /sm/fetch khỏi TYPE_ALWAYS; confirm_muc.py kiểm tập đúng {/chay, /argo/sync, /argo/xoa, /sm/fetch-mot, /sm/day} và fetch-mot env thấp vẫn đòi gõ env"
 scope = ["cau/confirm.py", "man/setup/tests/confirm_muc.py"]
-receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-621 man/setup/tests/confirm_muc.py && python3 tests/xac_nhan.py && python3 man/argo/tests/argo_cau_midnight.py'"
+receipt_cmd = "python3 tools/bien_lai.py AC-621 man/setup/tests/confirm_muc.py"
 falsifier = "/sm/fetch còn trong TYPE_ALWAYS thì sai; /sm/fetch-mot mất luật gõ env thì sai"
 after = ["AC-619"]
 

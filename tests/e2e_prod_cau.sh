@@ -1,6 +1,7 @@
 # Nạp bằng `.` SAU tests/e2e_ws_cau.sh và tests/e2e_gop_cau.sh. Cho e2e PROD của Secrets (quyết định 26/11; D-78: không còn đăng nhập riêng cho PROD):
 # AWS CLI giả để phép kiểm AWS PROD (nguon/aws/sso.py sts, AC-355; nguon/aws/prod.py, AC-382) ra san_sang, một profile prod trong AWS_CONFIG_FILE thử
 # và profile PROD gán ở Setup › Workspaces (aws-env.json trong HOME thử). Chỉ cài vào BẢN CHÉP của cầu.
+# AC-390 (D-78): tệp viết lại, chỉ dựng AWS PROD giả; không dựng đăng nhập riêng hay kho phiên nào cho PROD.
 prod_gia() {
 cat > "$W/gia/aws" <<P
 #!$PY

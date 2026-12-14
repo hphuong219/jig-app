@@ -472,6 +472,14 @@ _truoc, _envs = DS.read_bytes(), list(du_an.find(_ma)["envs"])
 for _bat in (True, False):
     _r = http("/du-an/prod", {"ds": [_ma], "bat": _bat}, da=_ma)
     check("AC-420", f"FR-245: POST /du-an/prod (header Project hợp lệ, bat={_bat}) ra 404, không ok, không ghi du-an.json", _r[0] == 404 and not _r[1].get("ok") and DS.read_bytes() == _truoc and du_an.find(_ma)["envs"] == _envs, [_r, du_an.find(_ma)["envs"]])
+# AC-620 (FR-238, AC-619): Fetch cũ của trang 1.22 đã gỡ: POST /sm/lap, /sm/fetch ra 404, không ghi gì, không còn kho sm_plans
+check("AC-620", "FR-238: ROUTES và SCOPE không còn POST /sm/lap, /sm/fetch; sm không còn sm_plans",
+      not {("POST", "/sm/lap"), ("POST", "/sm/fetch")} & set(routes.ROUTES) and not {"/sm/lap", "/sm/fetch"} & (routes.MAC_POST | routes.PROJECT_POST) and not hasattr(sm, "sm_plans"))
+_cay = lambda: sorted(str(x.relative_to(T)) for d in ("goc/resources", "goc/plans") if (T / d).exists() for x in (T / d).rglob("*"))
+for _duong, _than in (("/sm/lap", {"env": "uat"}), ("/sm/fetch", {"ma": "x", "xac_nhan": "uat", "chon": ["tag-x/svc"]})):
+    _truoc_cay = _cay()
+    _r = http(_duong, _than, da=_ma)
+    check("AC-620", f"FR-238: POST {_duong} (header Project hợp lệ) ra 404, không ok, không ghi dưới goc/resources, goc/plans", _r[0] == 404 and not _r[1].get("ok") and _cay() == _truoc_cay, [_r, sorted(set(_cay()) ^ set(_truoc_cay))])
 LA = sorted({c.value for c in ast.walk(SV) if isinstance(c, ast.Constant) and isinstance(c.value, str) and __import__("re").fullmatch(r"/[\w/.-]*", c.value)})
 check("AC-202", "server.py không khai đường nào, không so đường bằng chuỗi (FR-215)", not LA, LA)
 GET = {p.removesuffix("*") for m, p in routes.ROUTES if m == "GET"}
@@ -604,10 +612,9 @@ def gui(kieu: str, k: dict, m: str, da) -> tuple[int, dict]:
 
 
 KHO_KH = {"chay": jenkins.plans, "tag": mr.tag_plans, "day": sm.push_plans, "sync": argo.sync_plans}
-# AC-618: Fetch cũ của trang 1.22 sắp gỡ cùng kho kế hoạch của nó: không tính kho đó (getattr), phép này xanh cả trước lẫn sau khi gỡ
 check("AC-203", "đủ sáu kho kế hoạch (Midnight thêm jenkins.replay_plans: Replay, Retrigger Helm, Rebuild), kho nào cũng là owner.Plans và được bỏ khi đặt lại mã",
       all(isinstance(d, owner.Plans) for d in [*KHO_KH.values(), argo_xoa.delete_plans, jenkins.replay_plans])
-      and {id(d) for d in KHO_KH.values()} | {id(argo_xoa.delete_plans), id(jenkins.replay_plans)} == {id(d) for d in owner.plan_stores} - {id(getattr(sm, "sm_plans", None))})
+      and {id(d) for d in KHO_KH.values()} | {id(argo_xoa.delete_plans), id(jenkins.replay_plans)} == {id(d) for d in owner.plan_stores})
 khong = lambda m: not jenkins.job_lock.locked()
 for kieu, kho in KHO_KH.items():
     k = lap(kieu, "tool")
@@ -635,7 +642,7 @@ check("AC-203", "kế hoạch không ghi Project (chèn vòng qua kho): từ ch�
 jenkins.plans.pop("khong-chu")
 jenkins.plans["prod"] = {"env": "PROD", "muc": [], "specs": [], "het": time.time() + 60, "du_an": "tool"}
 c, d = http("/chay", {"ma": "prod", "xac_nhan": "PROD"}, "pay")
-check("AC-203", "kế hoạch PROD của Project khác: 409 trước mọi chốt khác (gõ env, mã), không lộ gì", c == 409 and "PROD" not in d["loi"], d)
+check("AC-203", "kế hoạch PROD của Project khác: 409 trước mọi chốt khác (gõ env, mã), không lộ gì; AC-390 (D-78): ghi PROD không còn chốt đăng nhập riêng nào", c == 409 and "PROD" not in d["loi"], d)
 jenkins.plans.pop("prod")
 for kieu in KHO_KH:
     lap(kieu, "pay"), lap(kieu, "tool")

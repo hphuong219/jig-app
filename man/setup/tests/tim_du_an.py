@@ -66,8 +66,8 @@ from nguon.aws import env_profile  # noqa: E402
 bad = []
 
 
-def check(name, ok, got=None):
-    print(("ok   " if ok else "HONG ") + "AC-212 " + name + ("" if ok else f"  {got!r}"))
+def check(name, ok, got=None, ma="AC-212"):
+    print(("ok   " if ok else "HONG ") + ma + " " + name + ("" if ok else f"  {got!r}"))
     if not ok:
         bad.append(name)
 
@@ -139,6 +139,8 @@ with du_an.scope("classforme"):
 
 # PROD: không còn cờ theo Project (D-80), các check dưới không cần bật cờ
 with du_an.scope("pay"):
+    check("cờ PROD của Project đã gỡ (AC-418): module project không còn hàm bật cờ, Project tìm được không cần cờ",
+          not hasattr(project, "prod_" + "set") and du_an.find("pay")["repos"] and "PROD" not in du_an.find("pay")["envs"], du_an.find("pay"), ma="AC-428")
     check("sm_env không lặp prod", list(du_an.SM_ENV) == ["sit", "uat", "prod"], list(du_an.SM_ENV))
     up = du_an.url_job("https://jk.prod.x", "PROD", "api") + "7/"
     check("build PROD nhận ra ở địa chỉ PROD, không nhận ở địa chỉ NON-PROD", du_an.of_build(up) == ("PROD", "api") and du_an.of_build(up.replace("jk.prod", "jk.np")) is None)
