@@ -4531,7 +4531,7 @@ fr = ["FR-294", "FR-295"]
 round_born = 1
 chu = "jig-svc-loi"
 title = "e2e: A ad-hoc (refs/tags/v2.2.0) → B chứng chỉ thử → B2 cùng chứng chỉ qua feed cục bộ + SIGUSR2; zip ký EdDSA khác bị từ chối; keychain/chứng chỉ thử tạm, dọn khi thoát"
-scope = ["tests/e2e_capnhat_mang.sh"]
+scope = ["tests/e2e_capnhat_mang.sh", "tools/bien_lai.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-628 tests/e2e_capnhat_mang.sh"
 falsifier = "A→B so khác 200; B→B2 so khác 300 hoặc codesign -v -R=<DR B> B2 hỏng; app cài bản ký k2; sau khi chạy còn keychain hay chứng chỉ thử; phần tay: FDA mất sau B→B2"
 after = ["AC-626"]
@@ -4543,7 +4543,7 @@ fr = ["FR-298"]
 round_born = 1
 chu = "jig-svc-loi"
 title = "Tài liệu ký chứng chỉ: CONTRIBUTING §5 (lệnh tạo «Jig Release Signing» 20 năm không OU, keychain jig-ky, sao lưu .p12, khôi phục), CHANGELOG 2.2.2 (cấp quyền lần cuối, Gatekeeper, Chrome Safe Storage có thể hỏi mỗi bản), app/Read-first.txt"
-scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt"]
+scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt", "tests/e2e_capnhat_mang.sh"]
 receipt_cmd = "python3 tools/bien_lai.py AC-629 tests/bat_bien.py"
 falsifier = "Thiếu mục tạo/sao lưu/khôi phục chứng chỉ; thiếu câu «mất chứng chỉ = mất quyền một lần, không mất cập nhật»; thiếu lưu ý cấp quyền lần cuối"
 after = ["AC-627", "AC-628"]
