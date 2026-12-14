@@ -1,7 +1,13 @@
 """Phía cầu của nguon/aws/sm_boto.py (PRD Jig Midnight FR-202, FR-204): chạy lệnh boto3 trong venv của bộ tool, đọc JSON chỉ có tên.
 
 Hàm công khai: list_secrets(profile, region, project, envs, services) → {"own": [...], "hidden": n} hay {"loi", "dang_nhap"?};
-get_values(profile, region, names, out) → (rc, câu lỗi). Value chỉ đi từ AWS vào tệp `out`, không qua cầu hay trang."""
+get_values(profile, region, names, out) → (rc, câu lỗi, [tên AWS từ chối]). Value chỉ đi từ AWS vào tệp `out`, không qua cầu hay trang.
+
+AC-383 (FR-238, C-PROD-2 theo secret): mỗi secret của list có `doc` (đọc được / AWS từ chối / chưa biết). Quyền ghi:
+- permissions(profile, region, arns, role_arn) → {arn: {"ghi", "ly_do"}}: lệnh `quyen` (iam simulate-principal-policy, không PutSecretValue),
+  nhớ QUYEN_TTL giây theo (profile, role_arn); peek(...) chỉ đọc bản nhớ (None khi chưa có / hết hạn / thiếu ARN).
+- learn(profile, name, act, val, why): AccessDenied thật (Fetch rc=5, Push «[LỖI] … not authorized») hay Push thành công ghi đè ngay, theo tên secret;
+  learned(profile) → {tên: {"doc"?, "ghi"?, "ly_do"}}; forget(profile=None): bỏ cả hai (Refresh của trang)."""
 
 from __future__ import annotations
 
@@ -9,6 +15,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import cai_dat
@@ -17,6 +25,10 @@ from cau import config, owner
 
 BOTO_PY = os.environ.get("CAU_AWS_BOTO_PY") or str(Path(__file__).resolve().parent / "sm_boto.py")
 SIGNED_OUT = "AWS sign-in has expired for this profile. Sign in again."
+QUYEN_TTL = 600  # giây: kết quả simulate theo (profile, role) — PRD bỏ phiên PROD, AC-383
+_quyen: dict[str, dict] = {}  # AC-383: profile -> {"role", "luc", "ghi": {arn: {...}}, "hoc": {tên: {...}}}; chỉ tên, ARN, cờ, lý do
+_quyen_khoa = threading.Lock()
+_quyen_chay: set[str] = set()  # AC-383: profile đang chạy `quyen` ở nền (trang hỏi lại /sm/ds mỗi 1,5 giây: không chạy chồng)
 
 
 def _run(*args: str, limit: int = 120) -> tuple[int, str, str]:
@@ -52,15 +64,113 @@ def list_secrets(profile: str, region: str, project: str, envs: list[str], servi
     own = [x for x in d.get("own") or [] if isinstance(x, dict) and isinstance(x.get("name"), str)]
     for x in own:  # chỉ giữ trường đã biết: tên, không value
         for k in list(x):
-            if k not in ("name", "env", "svc", "arn", "changed", "keys"):
+            if k not in ("name", "env", "svc", "arn", "changed", "keys", "doc"):
                 del x[k]
         x["keys"] = [str(k) for k in x["keys"]] if isinstance(x.get("keys"), list) else None
+        x["doc"] = x.get("doc") if isinstance(x.get("doc"), bool) else None  # AC-383
     return {"own": own, "hidden": int(d.get("hidden") or 0)}
 
 
-def get_values(profile: str, region: str, names: list[str], out: Path) -> tuple[int, str]:
+def get_values(profile: str, region: str, names: list[str], out: Path) -> tuple[int, str, list[str]]:
     args = ["get", "--profile", profile, "--region", region or "ap-southeast-1", "--out", str(out)]
     for n in names:
         args += ["--name", n]
-    rc, _, err = _run(*args)
-    return rc, ("" if rc == 0 else _fail(rc, err)["loi"])
+    rc, so, err = _run(*args)
+    if rc == 5:  # AC-383: AWS từ chối đọc một số tên; sm_boto không ghi tệp
+        try:
+            denied = [str(n) for n in json.loads(so).get("tu_choi") or [] if n in names]
+        except (ValueError, AttributeError):
+            denied = []
+        return 5, "Your role cannot read " + (", ".join(denied) or "some of these secrets") + " (AccessDenied).", denied
+    return rc, ("" if rc == 0 else _fail(rc, err)["loi"]), []
+
+
+def _entry(profile: str, role_arn: str) -> dict:
+    """Bản nhớ quyền của profile; role đổi (đăng nhập role khác) thì bỏ cả kết quả simulate lẫn điều đã học. Gọi khi giữ _quyen_khoa."""
+    e = _quyen.get(profile)
+    if e is None or (role_arn and e["role"] and e["role"] != role_arn):
+        e = _quyen[profile] = {"role": role_arn, "luc": 0.0, "ghi": {}, "hoc": {}}
+    elif role_arn and not e["role"]:
+        e["role"] = role_arn
+    return e
+
+
+def peek(profile: str, role_arn: str, arns: list[str]) -> dict | None:
+    """Quyền ghi đã nhớ (≤ QUYEN_TTL giây, cùng role, đủ mọi ARN); không chạy lệnh nào."""
+    with _quyen_khoa:
+        e = _quyen.get(profile)
+        if not e or (role_arn and e["role"] != role_arn) or time.time() - e["luc"] > QUYEN_TTL or not set(arns) <= set(e["ghi"]):
+            return None
+        return {a: dict(e["ghi"][a]) for a in arns}
+
+
+def permissions(profile: str, region: str, arns: list[str], role_arn: str = "") -> dict:
+    """{arn: {"ghi": True|False|None, "ly_do"}}: bản nhớ, không có thì một lượt `quyen`. Lỗi lệnh (SSO, quá giờ) → ghi None, không nhớ."""
+    arns = sorted({a for a in arns if a})
+    if not arns:
+        return {}
+    seen = peek(profile, role_arn, arns)
+    if seen is not None:
+        return seen
+    args = ["quyen", "--profile", profile, "--region", region or "ap-southeast-1"]
+    for a in arns:
+        args += ["--arn", a]
+    rc, so, err = _run(*args, limit=60)
+    try:
+        d = json.loads(so) if rc == 0 else {}
+    except ValueError:
+        d = {}
+    got = d.get("quyen") if isinstance(d.get("quyen"), dict) else None
+    if got is None:
+        why = "Permission not checked: " + _fail(rc, err)["loi"] if rc else "Permission not checked."
+        return {a: {"ghi": None, "ly_do": why} for a in arns}
+    res = {}
+    for a in arns:
+        x = got.get(a) if isinstance(got.get(a), dict) else {}
+        g = x.get("ghi") if isinstance(x.get("ghi"), bool) else None
+        res[a] = {"ghi": g, "ly_do": str(x.get("ly_do") or ("" if g else "Permission not checked."))[:300]}
+    with _quyen_khoa:
+        e = _entry(profile, role_arn)  # khoá theo danh tính người gọi đưa (sts của AC-355), không theo ARN IAM lệnh in ra
+        e["ghi"].update(res)
+        e["luc"] = time.time()
+    return {a: dict(v) for a, v in res.items()}
+
+
+def check_later(profile: str, region: str, arns: list[str], role_arn: str = "") -> None:
+    """permissions() ở luồng nền (owner.spawn); một lượt mỗi profile tại một lúc."""
+    with _quyen_khoa:
+        if profile in _quyen_chay:
+            return
+        _quyen_chay.add(profile)
+
+    def go():
+        try:
+            permissions(profile, region, arns, role_arn)
+        finally:
+            with _quyen_khoa:
+                _quyen_chay.discard(profile)
+    owner.spawn(go)
+
+
+def learn(profile: str, name: str, act: str, val: bool, why: str = "") -> None:
+    """AWS vừa trả lời thật cho một secret (act «doc» hay «ghi»): ghi đè điều simulate hay list đã nói, tới khi forget/đổi role."""
+    if act not in ("doc", "ghi") or not name:
+        return
+    with _quyen_khoa:
+        h = _entry(profile, "")["hoc"].setdefault(name, {})
+        h[act] = bool(val)
+        h["ly_do_" + act] = "" if val else str(why or "")[:300]
+
+
+def learned(profile: str) -> dict:
+    with _quyen_khoa:
+        e = _quyen.get(profile)
+        return {n: dict(v) for n, v in (e["hoc"] if e else {}).items()}
+
+
+def forget(profile: str | None = None) -> None:
+    with _quyen_khoa:
+        if profile is None:
+            _quyen.clear()
+        else:
+            _quyen.pop(profile, None)

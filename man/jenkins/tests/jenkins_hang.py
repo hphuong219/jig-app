@@ -2,7 +2,7 @@
 """jenkins_hang.py — FR-179, FR-180, FR-184, FR-185 phần cầu (AC-273, AC-277; SM-M3): /jenkins/hang trả mỗi repo một hàng của env, trạng thái
 running / waiting / failed / rejected / success, stepper từ wfapi (stage thật, M-J1; stage chưa tới là todo theo build thành công của job; Approval
 ẩn ở SIT), dấu Replayed / helm only, người từ chối, nguyên nhân hỏng và nút sửa; đệm build đã xong (đọc lại chỉ build đang chạy); log chảy trực tiếp;
-Rebuild cùng tag như kế hoạch Trigger của 1.22 (SIT: HEAD main), gõ env ở PREPROD, PROD.
+Rebuild cùng tag như kế hoạch Trigger của 1.22 (SIT: HEAD main), gõ env ở PREPROD, PROD; PROD không còn chốt phiên PROD (AC-375).
 Cầu thật + skill jenkins THẬT + Jenkins giả trên loopback (gia_jenkins.py). Không mạng ngoài 127.0.0.1.
 
     python3 man/jenkins/tests/jenkins_hang.py
@@ -35,7 +35,11 @@ from nguon.jenkins import client as CJ  # noqa: E402
 
 B = srv.url + "/job/AEH/job/pay/job/"
 with du_an.scope("pay"):
+    n0 = len(srv.calls)
     r = bang.rows("SIT")
+    logs = sorted(c[1] for c in srv.calls[n0:] if c[1].endswith("/consoleText"))
+    check("AC-452", "đệm lạnh: consoleText chỉ cho build hỏng ở stage quét (order-svc Security Scans); SonarQube, Helm Deploy, Build không tải log",
+          logs == ["/job/AEH/job/pay/job/SIT/job/order-svc/41/consoleText"], logs)
     by = {x["repo"]: x for x in r.get("hang") or []}
     check("AC-273", "một hàng mỗi repo có build ở env, kèm cụm đọc (địa chỉ, không token)", set(by) == {"order-svc", "web", "ledger", "pay"} and r["cum"][0]["url"] == srv.url and "tok" not in str(r), r)
     o = by["order-svc"]
@@ -43,7 +47,15 @@ with du_an.scope("pay"):
           o["tt"] == "failed" and o["hong"] == {"n": "Security Scans", "loai": "sonar", "sua": "replay"} and o["bo"] == ["Security Scans"]
           and [s["st"] for s in o["buoc"]] == ["done", "done", "done", "fail", "todo", "na", "todo"] and o["cur"] == 3, o)
     w = by["web"]
-    check("AC-273", "web hỏng ở SonarQube (LCOV): loại lcov, bỏ SonarQube, nhãn web", w["hong"]["loai"] == "lcov" and w["bo"] == ["SonarQube"] and w["nhom"] == "web", w)
+    check("AC-273", "web hỏng ở SonarQube: nút Replay, bỏ SonarQube, nhãn web (AC-452: hàng không tải log nên loại theo stage)", w["hong"]["n"] == "SonarQube" and w["hong"]["sua"] == "replay"
+          and w["bo"] == ["SonarQube"] and w["nhom"] == "web", w)
+    n0 = len(srv.calls)
+    k = bang.why(B + "SIT/job/web/9/")
+    check("AC-452", "Why failed? vẫn đọc log khi bấm (build đã bỏ log ở bảng): loại lcov từ log", k.get("loai") == "lcov" and k.get("sua") == "replay"
+          and any(c[1].endswith("/web/9/consoleText") for c in srv.calls[n0:]), k)
+    n0 = len(srv.calls)
+    bang.why(B + "SIT/job/web/9/")
+    check("AC-452", "Why failed? lần hai lấy log từ đệm", not [c for c in srv.calls[n0:] if c[1].endswith("consoleText")], srv.calls[n0:])
     lg = by["ledger"]
     check("AC-273", "build Retrigger Helm: dấu helm only của #17, bước trước Helm là reuse, Helm đang chạy", lg["tt"] == "running" and lg["dau"] == {"kieu": "helm", "truoc": 17}
           and [s["st"] for s in lg["buoc"]][:5] == ["reuse"] * 5 and lg["buoc"][-1]["st"] == "run" and lg["cur"] == len(lg["buoc"]) - 1, lg)
@@ -190,4 +202,17 @@ with du_an.scope("pay"):
         JK.build_plan, JK.begin = real_plan, real_begin
     else:
         check("AC-277", "dựng env PREPROD cho Project thử (du_an đọc lại du-an.json)", False, list(du_an.ENV_ORDER))
+# AC-375 (D-77): Rebuild ở PROD không còn chốt phiên PROD (không đăng nhập phiên nào): gõ PROD là chạy. Jenkins PROD = Jenkins giả (cùng máy chủ).
+srv.jobs["PROD"] = {"pay": copy.deepcopy(jobs["SIT"]["pay"])}
+(T / "goc/devops.env").write_text("", encoding="utf-8")
+import os  # noqa: E402
+os.environ.update(JENKINS_PROD_URL=srv.url, JENKINS_PROD_TOKEN="tester:tok-123")
+with du_an.scope("pay"):
+    JK.build_plan = lambda env, specs, params, gated=None: {"ma": "M3", "muc": []}
+    JK.begin = lambda code, e, c: {"viec": "V3"}
+    k = JK.rebuild(B + "PROD/job/pay/5/", {"xac_nhan": "UAT"})
+    check("AC-375", "PROD: gõ sai tên env thì can_go_env PROD (chốt duy nhất của hàm)", k.get("can_go_env") == "PROD", k)
+    k = JK.rebuild(B + "PROD/job/pay/5/", {"xac_nhan": "PROD"})
+    check("AC-375", "PROD không phiên PROD: gõ PROD thì chạy, không can_phien_prod", k.get("viec") == "V3" and "can_phien_prod" not in k, k)
+    JK.build_plan, JK.begin = real_plan, real_begin
 M.ket()

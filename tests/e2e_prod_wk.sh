@@ -1,6 +1,6 @@
 #!/bin/bash
 # e2e_prod_wk.sh — Secrets ở PROD dùng được (quyết định 26/11 của Phương) trên màn Secrets Midnight: Fetch PROD ghi tệp làm việc → Fill PROD thấy field →
-# Push PROD dry-run thấy khác biệt; không có phiên PROD thì Fetch, reveal, Push PROD bị chặn (D-22; vai Developer của 1.22 đã bỏ). WebKit thật trên Mac,
+# Push PROD dry-run thấy khác biệt; AC-386 (D-78): không phiên PROD, chốt là gõ «PROD» (Fetch không gõ bị từ chối), Show, kế hoạch Push chạy. WebKit thật trên Mac,
 # skill AWS, AWS CLI và boto giả (tests/e2e_secret_midnight_gia.py chép đè nguon/aws/sm_boto.py của BẢN CHÉP); không đọc ~/.aws của Mac, không gọi AWS.
 # TRÊN MAC: CHUP=<thư mục ảnh> /bin/bash tests/e2e_prod_wk.sh · CHẠY KHÔ phần cầu (Linux được): KHO=1 /bin/bash tests/e2e_prod_wk.sh
 # Dùng lại tests/e2e_ws_cau.sh, tests/e2e_gop_cau.sh (kho giả, nhật ký yêu cầu), tests/wk_ws.swift và phần hàm chung của tests/e2e_ws_wk.js. Cổng CONG (mặc định 8475).
@@ -41,7 +41,7 @@ kb "mo $URL"; kb "cho KB.san()"; kb "chay KB.batDau()"
 kb "chay KB.fetchProd()"; hai prod-fetch
 kb "chay KB.fillProd()"; hai prod-fill
 kb "chay KB.pushProd()"; hai prod-push
-kb "chay KB.dangXuat()"; kb "het"
+kb "chay KB.khongPhien()"; kb "het"
 "$W/wk" "$URL" "$D" "$W/kb.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
 grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RA"; [ $m = 0 ] || { noi "HONG PROD bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
 [ -z "${CHUP:-}" ] || cp "$W/chinh.log" "$W/yc.jsonl" "$W/sk.jsonl" "$C/" 2>/dev/null

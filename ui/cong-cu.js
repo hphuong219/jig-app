@@ -18,7 +18,7 @@ const lamChonHet=(o)=>{const x=$('#'+o.ten+'-het'),cap=()=>o.ds().filter(o.duoc)
   x.onchange=bam;return{ve,bam}};
 // FR-120, FR-101: role and open requests, read by each page when it opens.
 let VAI_J=null,YC_J=[];
-// FR-173: không còn vai khoá PROD; ghi PROD cần phiên PROD (ui/chung.js PP)
+// FR-173: không còn vai khoá PROD (AC-368: ghi PROD đi qua C-PROD-1)
 const khoaPJ=()=>false;
 // Prototype 20/11 (P:714-748): Secrets on ENV in the build approve box, read from the Secrets Overview matrix (/sm/ma-tran: latest Compare with code
 // of each env). Only key names, never values. Not compared yet = not checked, never a tick. A build whose env misses a secret is picked one by one.
@@ -40,8 +40,8 @@ const ycDoc=async()=>{YC_J=[]};
 const ycTim=x=>{const ds=YC_J.filter(y=>y.tt!=='moi'&&(!y.du_an||!x.du_an||y.du_an===x.du_an));return ds.find(y=>y.khoa==='build|'+x.url)||ds.find(y=>y.khoa==='sm|'+x.repo+'|'+String(x.env||'').toLowerCase())||null};
 // FR-173: không còn yêu cầu DevOps (REQ); hàm giữ tên vì trang 1.22 còn gọi, không vẽ gì
 const ycKhoi=()=>null;
-// Same path as Fix in Setup of the Connections box (FR-104): show Setup, then its moO(id) scrolls to the service and focuses the first field.
-const moSetupO=id=>{top.location.hash='cai-dat';setTimeout(()=>{try{top.document.querySelector('#cd-khung iframe').contentWindow.moO(id)}catch(e){}},0)};
+// AC-369 (FR-234): one path to open Setup at an item: JIG.openSetup → shell jigMoSetup (waits for the lazy Setup frame, then moO(id)).
+const moSetupO=id=>{try{if(window.JIG&&window.JIG.openSetup)return window.JIG.openSetup(id);if(top.jigMoSetup)return top.jigMoSetup(id)}catch(e){}};
 let TEN_DA='';(async()=>{const k=await gopTai();TEN_DA=((k&&k.du_an)||{}).ten||''})();
 const tenDaCua=b=>(gopWs()&&b.du_an?daTen(b.du_an):TEN_DA);
 // An item opened from Waiting in another project: the page is reloaded after the switch, so it picks the item up here (only if it is fresh).

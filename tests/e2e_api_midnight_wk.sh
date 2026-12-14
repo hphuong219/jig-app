@@ -7,6 +7,13 @@
 #   GET đi thẳng (Response 200 OK, JSON tô màu, Pretty · Raw · Headers, chấm trong cây); request ghi ở SIT có hộp Confirmation code (mã sai không gửi,
 #   mã đúng gửi, thân đã thay {{$timestamp}}); Cancel không gửi; PREPROD gõ tên env; 401 gợi ý Run flow to here (M-P6), 3 bậc màu (M-P2);
 #   đang gửi khoá đổi env (M-P7); Run folder chạy cả request ghi với một lần xác nhận, cầu đang nhớ mã (M-P4, FR-88); không lỗi JS.
+# AC-415 (D-80, FR-243): màn API luôn có tab PROD, không theo cờ Project (route đặt cờ PROD đã gỡ ở AC-420).
+# AC-387 (FR-239): Keycloak giả của server giả (grant đầu 401 invalid_grant, sau đó 200), request Me dùng Keycloak:
+#   ở PROD Send của Me tắt kèm lý do bằng chữ, request không đăng nhập gửi được; đổi env đi về 3 lần không grant thêm; Edit login mở API settings
+#   tại Realm PROD; Check again thì bật; mở #api/keycloak từ màn khác tới đúng ô. Tổng cộng đúng 2 grant.
+# AC-388 (FR-239, cần AC-362, AC-366): quên mã (/ma/quen); ghi ở PROD có hộp ô PROD, ô mã, callout PRODUCTION; mã sai không tới server giả, mã đúng tới;
+#   lần hai trong 15 phút ô mã không bắt buộc; Run folder 4 bước + 1 bước Jig thêm ở PROD: hộp liệt kê 5 bước, «Run 5 steps», chạy đủ 5, một hộp;
+#   luồng toàn GET ở PROD vẫn có hộp; request Keycloak ghi ở PROD bị endpoint trả 403: Activity tu_choi kèm danh tính Keycloak giả (e2e-user).
 # Server giả (tests/e2e_api_midnight_srv.py) nghe 127.0.0.1:<CONG+5>, ghi mọi yêu cầu nó nhận để kiểm request ghi có tới hay không.
 set -u
 D=$(cd "$(dirname "$0")/.." && pwd); W=$T/wk-api; C=${CHUP:-$W}; mkdir -p "$W" "$C"
@@ -30,6 +37,13 @@ echo "window.__loi=[];addEventListener('error',e=>__loi.push(e.message));addEven
 HELP="window.F=()=>document.querySelector('#ap-khung iframe').contentWindow;window.Q=s=>F().document.querySelector(s);window.QA=s=>[...F().document.querySelectorAll(s)];window.TX=n=>n?n.textContent.replace(/\\s+/g,' ').trim():'';window.MO=()=>QA('.backdrop').filter(b=>!b.classList.contains('out')).pop()||null;window.R=n=>QA('.ap-r').find(r=>TX(r.querySelector('.ap-rn'))===n);window.GO=(n)=>{R(n).click();Q('[data-send]').click();return 'ok'};window.GA=(sel,v)=>{const i=MO().querySelector(sel);i.value=v;i.dispatchEvent(new (F().Event)('input',{bubbles:true}));return 'ok'};window.TOA=()=>QA('.toast').map(TX);window.RES=()=>({badge:TX(Q('.ap-code-b')),cls:(Q('.ap-code-b')||{}).className||'',head:TX(Q('.ap-res-h')),err:TX(Q('.ap-err')),fix:TX(Q('.ap-err [data-fix]')),body:(Q('.ap-json')||{textContent:''}).textContent,keys:QA('.ap-json .j-key').length,empty:TX(Q('.ap-empty b'))});'ok'"
 COLL='{"info":{"name":"EduAI workshop","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"variable":[{"key":"baseUrl","value":"https://sit.eduai.example"}],"item":[{"name":"bff-workshop","item":[{"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/bff-workshop/health"}},{"name":"Active sessions","request":{"method":"GET","url":"{{baseUrl}}/bff-workshop/v1/sessions/active?limit=2"}},{"name":"Create session","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{baseUrl}}/bff-workshop/v1/sessions","body":{"mode":"raw","raw":"{\n  \"title\": \"Smoke test {{$timestamp}}\",\n  \"lessonId\": \"ls_204\"\n}"}}}]},{"name":"lesson-authoring","item":[{"name":"Drafts of a lesson","request":{"method":"GET","url":"{{baseUrl}}/lesson-authoring/v1/lessons/ls_204/drafts"}},{"name":"Publish lesson","request":{"method":"PUT","url":"{{baseUrl}}/lesson-authoring/v1/lessons/ls_204/publish","body":{"mode":"raw","raw":"{\n  \"rev\": 12\n}"}}}]},{"name":"identity-workspace","item":[{"name":"Me","request":{"method":"GET","url":"{{baseUrl}}/identity/v1/me"}},{"name":"Remove member","request":{"method":"DELETE","url":"{{baseUrl}}/identity/v1/workspaces/eduai/members/u_test"}}]}]}'
 SEED="(()=>{const w=F(),p=(u,b)=>w.fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());window.__seed='…';p('/api/bo/xoa',{bo:'CFM'}).then(()=>p('/api/nhap',{du_lieu:JSON.stringify($COLL),env:'SIT'})).then(k=>{if(k.loi)throw new Error('nhap: '+k.loi);const es=w.JIG_ENVS||[];return p('/api/cai',{goc:Object.fromEntries(es.map(e=>[e,'http://127.0.0.1:$SP/'+String(e).toLowerCase()])),bien:{},kc:{realm:{}}})}).then(k=>{window.__seed=k.loi?'cai: '+k.loi:'ok '+k.req.length+' '+Object.keys(k.goc).join(',')}).catch(e=>{window.__seed=String(e.message||e)});return 'ok'})()"
+KCSEED="(()=>{const w=F(),p=(u,b)=>w.fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());window.__kc='…';p('/api/cai',{goc:Object.fromEntries([...new Set([...(w.JIG_ENVS||[]),'PROD'])].map(e=>[e,'http://127.0.0.1:$SP/'+String(e).toLowerCase()])),bien:{},kc:{server:'http://127.0.0.1:$SP/kc',client:'jig',user:'e2e-user',pass:'e2e-pass',realm:{PROD:'prod-realm'}}})).then(k=>{if(k.loi)throw new Error('cai: '+k.loi);const me=k.req.find(r=>r.ten==='Me');return p('/api/req/luu',{req:{...me,xac_thuc:'kc'}})}).then(k=>{window.__kc=k.loi?'luu: '+k.loi:'ok '+(k.vua_luu||{}).xac_thuc}).catch(e=>{window.__kc=String(e.message||e)});return 'ok'})()"
+KCSEN="Q('[data-send]')"
+# AC-388: request của luồng 5 bước (Sign in ở thư mục khác lưu tok, Jig tự thêm trước), luồng toàn GET, request Keycloak ghi (endpoint giả trả 403)
+RQ="bo:'EduAI workshop'"
+ASEED="(()=>{const w=F(),p=(u,b)=>w.fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());window.__a='…';const rs=[{ten:'Sign in',pp:'POST',duong:'/auth/login',than:'{}',thu_muc:'login',lay:[{bien:'tok',tu:'json',duong:'ok'}]},{ten:'List',pp:'GET',duong:'/f/list?t={{tok}}',thu_muc:'five'},{ten:'Add',pp:'POST',duong:'/f/add?t={{tok}}',than:'{}',thu_muc:'five'},{ten:'Edit',pp:'PUT',duong:'/f/edit?t={{tok}}',than:'{}',thu_muc:'five'},{ten:'Drop',pp:'DELETE',duong:'/f/drop?t={{tok}}',thu_muc:'five'},{ten:'Ping',pp:'GET',duong:'/f/ping',thu_muc:'reads'},{ten:'Kc write',pp:'POST',duong:'/identity/v1/forbidden',than:'{}',xac_thuc:'kc',thu_muc:'kcw'}];let c=p('/ma/quen',{vi:'e2e'});rs.forEach(r=>{c=c.then(()=>p('/api/req/luu',{req:{...r,$RQ}})).then(k=>{if(k.loi)throw new Error(r.ten+': '+k.loi)})});c.then(()=>{window.__a='ok'}).catch(e=>{window.__a=String(e.message||e)});return 'ok'})()"
+RUN="(n)=>QA('.ap-run').find(b=>b.getAttribute('aria-label')==='Run folder '+n)"
+BTN="[...MO().querySelectorAll('.modal-foot .btn')].pop()"
 TREE="'S1|'+JSON.stringify({seed:window.__seed,sub:TX(Q('.page-head p')),coll:TX(Q('.ap-coll-h b'))+' '+TX(Q('.ap-coll-h .faint')),f:QA('.ap-f').map(TX),r:QA('.ap-r').map(r=>[TX(r.querySelector('.ap-m')),TX(r.querySelector('.ap-rn')),!!r.querySelector('.ap-w')].join(' ')),on:TX(Q('.ap-r.on .ap-rn')),res:RES(),env:F().JIG.env})"
 { echo "ngu 3000"; echo "js $HELP"; echo "js chuyen('api');'ok'"; echo "ngu 1500"
   echo "js $SEED"; echo "ngu 2000"; echo "js F().location.reload();'ok'"; echo "ngu 3000"
@@ -71,6 +85,40 @@ TREE="'S1|'+JSON.stringify({seed:window.__seed,sub:TX(Q('.page-head p')),coll:TX
   echo "js 'S18|'+JSON.stringify({t:TX(MO()&&MO().querySelector('.modal-head h2')),b:TX(MO()&&MO().querySelector('.modal-body')),dis:MO()&&[...MO().querySelectorAll('.modal-foot .btn')].pop().disabled})"; echo "chup $C/api-8-hop-luong.png"
   echo "js [...MO().querySelectorAll('.modal-foot .btn')].pop().click();'ok'"; echo "ngu 3000"
   echo "js 'S19|'+JSON.stringify({head:TX(Q('.ap-res-h')),badge:TX(Q('.ap-code-b')),steps:QA('.ap-step summary').map(TX),toa:TOA()})"; echo "chup $C/api-9-luong.png"
+  # 8. AC-387: Keycloak PROD (grant đầu 401) tắt Send của request dùng Keycloak; request khác gửi được; không grant lặp lại
+  echo "js $KCSEED"; echo "ngu 2500"; echo "js F().location.reload();'ok'"; echo "ngu 3000"
+  echo "js 'E415|'+JSON.stringify({jig:(F().JIG_ENVS||[]),tabs:QA('#env-chung button').map(TX)})"
+  echo "js Q('#env-chung [data-env=PROD]').click();'ok'"; echo "ngu 2500"; echo "js R('Me').click();'ok'"; echo "ngu 600"
+  echo "js 'P1|'+JSON.stringify({seed:window.__kc,env:F().JIG.env,dis:$KCSEN.disabled,desc:$KCSEN.getAttribute('aria-describedby'),note:TX(Q('#pg-keycloak')),edit:!!Q('#pg-keycloak [data-kc-edit]'),again:!!Q('#pg-keycloak [data-kc-again]')})"; echo "chup $C/api-10-kc-tat.png"
+  echo "js R('Health').click();'P2|'+JSON.stringify({dis:$KCSEN.disabled})"; echo "js GO('Health')"; echo "ngu 1500"; echo "js 'P3|'+JSON.stringify(RES())"
+  for i in 1 2 3; do echo "js Q('#env-chung [data-env=SIT]').click();'ok'"; echo "ngu 800"; echo "js Q('#env-chung [data-env=PROD]').click();'ok'"; echo "ngu 1500"; done
+  echo "js R('Me').click();'P4|'+JSON.stringify({dis:$KCSEN.disabled,env:F().JIG.env})"
+  echo "js Q('#pg-keycloak [data-kc-edit]').click();'ok'"; echo "ngu 1000"
+  echo "js const a=F().document.activeElement;'P5|'+JSON.stringify({dr:TX(Q('.drawer .drawer-head h2')),realm:a&&a.getAttribute?a.getAttribute('data-realm'):''})"; echo "chup $C/api-11-kc-sua.png"
+  echo "js Q('.drawer [data-close]').click();'ok'"; echo "ngu 800"
+  echo "js Q('#pg-keycloak [data-kc-again]').click();'ok'"; echo "ngu 2500"
+  echo "js 'P6|'+JSON.stringify({dis:$KCSEN.disabled,note:!!Q('#pg-keycloak')})"; echo "js GO('Me')"; echo "ngu 1500"; echo "js 'P7|'+JSON.stringify(RES())"; echo "chup $C/api-12-kc-bat.png"
+  echo "js chuyen('setup');'ok'"; echo "ngu 1500"; echo "js location.hash='api/keycloak';'ok'"; echo "ngu 3000"
+  echo "js const a=F().document.activeElement;'P8|'+JSON.stringify({dr:TX(Q('.drawer .drawer-head h2')),realm:a&&a.getAttribute?a.getAttribute('data-realm'):'',hash:location.hash})"; echo "chup $C/api-13-kc-hash.png"
+  # 9. AC-388: ghi ở PROD gõ PROD kèm mã; mã nhớ thay gõ mã; luồng PROD liệt kê đủ bước, một hộp; luồng toàn GET vẫn hỏi; Activity kèm danh tính Keycloak
+  echo "js chuyen('api');'ok'"; echo "ngu 1500"; echo "js $ASEED"; echo "ngu 3000"; echo "js F().location.reload();'ok'"; echo "ngu 3000"
+  echo "js Q('#env-chung [data-env=PROD]').click();'ok'"; echo "ngu 2000"; echo "js GO('Publish lesson')"; echo "ngu 1200"
+  echo "js 'A1|'+JSON.stringify({seed:window.__a,env:F().JIG.env,badge:TX(Q('.ap-resolved .badge')),t:TX(MO()&&MO().querySelector('.modal-head h2')),e:!!(MO()&&MO().querySelector('[data-e]')),c:!!(MO()&&MO().querySelector('[data-c]')),prod:TX(MO()&&MO().querySelector('.jk-prod'))})"; echo "chup $C/api-14-prod-hop.png"
+  echo "js GA('[data-e]','PROD');GA('[data-c]','sai-sai-1357');$BTN.click();'ok'"; echo "ngu 1500"
+  echo "js 'A2|'+JSON.stringify({mo:!!MO(),toa:TOA()})"
+  echo "js Q('[data-send]').click();'ok'"; echo "ngu 1200"; echo "js GA('[data-e]','PROD');GA('[data-c]','$MA');$BTN.click();'ok'"; echo "ngu 1500"
+  echo "js 'A3|'+JSON.stringify(RES())"
+  echo "js Q('[data-send]').click();'ok'"; echo "ngu 1200"
+  echo "js const d0=$BTN.disabled;GA('[data-e]','PROD');const d1=$BTN.disabled;$BTN.click();'A4|'+JSON.stringify({d0,d1})"; echo "ngu 1500"
+  echo "js ($RUN)('five').click();'ok'"; echo "ngu 1500"
+  echo "js 'A5|'+JSON.stringify({t:TX(MO()&&MO().querySelector('.modal-head h2')),li:MO()?[...MO().querySelectorAll('.ap-flow-ke li')].map(TX):[],btn:MO()?TX($BTN):''})"; echo "chup $C/api-15-prod-luong.png"
+  echo "js GA('[data-e]','PROD');$BTN.click();'ok'"; echo "ngu 3000"
+  echo "js 'A6|'+JSON.stringify({mo:!!MO(),head:TX(Q('.ap-res-h')),steps:QA('.ap-step summary').map(TX)})"
+  echo "js ($RUN)('reads').click();'ok'"; echo "ngu 1500"
+  echo "js 'A7|'+JSON.stringify({mo:!!MO(),li:MO()?MO().querySelectorAll('.ap-flow-ke li').length:0,btn:MO()?TX($BTN):''})"
+  echo "js MO()&&MO().querySelector('.modal-foot .btn').click();'ok'"; echo "ngu 800"
+  echo "js GO('Kc write')"; echo "ngu 1200"; echo "js GA('[data-e]','PROD');$BTN.click();'ok'"; echo "ngu 2000"
+  echo "js 'A8|'+JSON.stringify(RES())"; echo "chup $C/api-16-prod-403.png"
   echo "js 'S20|'+JSON.stringify({loi:(F().__loi||[]),shell:(window.__loi||[])})"
   echo "het"; } > "$W/kb.txt"
 env WK_FKA=app WK_GIA_KHUNG=1 "$W/wk" "$E2E_URL" "$D" "$W/gia.js" < "$W/kb.txt" > "$W/ra.txt" 2>&1
@@ -109,5 +157,34 @@ S19=$(J S19); kiem M-P4 'luồng chạy cả ghi: card Flow passed, 3 bước, t
 NP=$(L "x['m']=='POST' and x['env']=='sit' and x['p']=='/bff-workshop/v1/sessions'")
 kiem AC-307 'server nhận đúng 2 POST ghi ở SIT (gửi lẻ với mã đúng, Run folder); mã sai và Cancel không tới' "$([ "$NP" = 2 ] && echo 1)" "POST=$NP"
 kiem FR-214 'thân request ghi đã thay {{$timestamp}} (biến động), giữ lessonId' "$([ "$(L "x['m']=='POST' and '{{' not in x['than'] and '\"lessonId\": \"ls_204\"' in x['than'] and __import__('re').search(r'Smoke test \\d{10}', x['than']) is not None")" = 2 ] && echo 1)" "$(grep POST "$W/srv.log" | head -1 | cut -c1-300)"
+E415=$(J E415); kiem AC-415 'màn API luôn có PROD (JIG_ENVS của Project không có PROD): thanh env màn API có PROD đúng một lần, ở cuối' \
+  "$(q "$E415" "'PROD' not in d['jig'] and d['tabs'].count('PROD')==1 and d['tabs'][-1]=='PROD'")" "$E415"
+P1=$(J P1); kiem AC-387 'PROD, Keycloak giả 401 invalid_grant: Send của request Me (Keycloak) tắt, aria-describedby pg-keycloak, lý do bằng chữ, Edit login, Check again' \
+  "$(q "$P1" "d['seed']=='ok kc' and d['env']=='PROD' and d['dis'] and d['desc']=='pg-keycloak' and 'rejected the user or password' in d['note'] and d['edit'] and d['again']")" "$P1"
+P2=$(J P2); P3=$(J P3); kiem AC-387 'request không đăng nhập ở PROD: Send bật, gửi đi, 200 OK, server nhận GET /prod/bff-workshop/health một lần (đọc PROD không phiên PROD)' \
+  "$([ "$(q "$P2" "d['dis'] is False")" = 1 ] && [ "$(q "$P3" "d['badge']=='200 OK'")" = 1 ] && [ "$(L "x['env']=='prod' and x['p']=='/bff-workshop/health'")" = 1 ] && echo 1)" "$P2 $P3"
+P4=$(J P4); kiem AC-387 'đổi env đi rồi về PROD 3 lần: Send của Me vẫn tắt (lỗi đã nhớ)' "$(q "$P4" "d['dis'] and d['env']=='PROD'")" "$P4"
+P5=$(J P5); kiem AC-387 'Edit login mở API settings, focus Realm PROD' "$(q "$P5" "d['dr']=='API settings' and d['realm']=='PROD'")" "$P5"
+P6=$(J P6); P7=$(J P7); kiem AC-387 'Check again (grant 200): Send của Me bật, hết callout; gửi Me ở PROD 200 OK, server nhận GET /prod/identity/v1/me một lần' \
+  "$([ "$(q "$P6" "d['dis'] is False and not d['note']")" = 1 ] && [ "$(q "$P7" "d['badge']=='200 OK'")" = 1 ] && [ "$(L "x['env']=='prod' and x['p']=='/identity/v1/me'")" = 1 ] && echo 1)" "$P6 $P7"
+NG=$(L "x['env']=='kc'"); kiem AC-387 'Keycloak giả nhận đúng 2 grant: lần mở PROD đầu (401), Check again; đổi env, mở lại màn, #api/keycloak không grant thêm' "$([ "$NG" = 2 ] && echo 1)" "grant=$NG"
+P8=$(J P8); kiem AC-387 '#api/keycloak từ màn Setup: màn API mở ngăn kéo tại Realm PROD, bỏ đoạn sau / của hash' "$(q "$P8" "d['dr']=='API settings' and d['realm']=='PROD' and d['hash'] in ('#api','#api/')")" "$P8"
+kiem AC-387 'nhật ký server giả không có mật khẩu thử của Keycloak' "$(grep -c 'e2e-pass' "$W/srv.log" | grep -qx 0 && echo 1)" "$(grep -c e2e-pass "$W/srv.log")"
+A1=$(J A1); kiem AC-388 'ghi ở PROD: badge «type PROD and your code», hộp có ô PROD, ô mã, callout PRODUCTION · API PROD' \
+  "$(q "$A1" "d['seed']=='ok' and d['env']=='PROD' and d['badge']=='Writes data · asks you to type PROD and your code' and d['t']=='Send a write request to PROD?' and d['e'] and d['c'] and 'PRODUCTION' in d['prod']")" "$A1"
+A2=$(J A2); kiem AC-388 'mã sai ở PROD: cầu từ chối «Wrong confirmation code…»' "$(q "$A2" "not d['mo'] and any('Wrong confirmation code' in t for t in d['toa'])")" "$A2"
+A3=$(J A3); kiem AC-388 'mã đúng ở PROD: gửi, 200 OK' "$(q "$A3" "d['badge']=='200 OK'")" "$A3"
+A4=$(J A4); kiem AC-388 'lần hai trong 15 phút: vẫn phải gõ PROD, ô mã không bắt buộc' "$(q "$A4" "d['d0'] is True and d['d1'] is False")" "$A4"
+NPP=$(L "x['m']=='PUT' and x['env']=='prod' and x['p'].endswith('/publish')")
+kiem AC-388 'server giả nhận đúng 2 PUT ở PROD (mã đúng, mã nhớ); mã sai không tới' "$([ "$NPP" = 2 ] && echo 1)" "PUT=$NPP"
+A5=$(J A5); kiem AC-388 'Run folder ở PROD: hộp «Run a flow on PROD?» liệt kê đủ 5 bước (bước Sign in added by Jig), nút Run 5 steps' \
+  "$(q "$A5" "d['t']=='Run a flow on PROD?' and len(d['li'])==5 and 'Sign in' in d['li'][0] and 'added by Jig' in d['li'][0] and d['btn']=='Run 5 steps'")" "$A5"
+A6=$(J A6); NF=$(L "x['env']=='prod' and (x['p']=='/auth/login' or (x['p'].startswith('/f/') and not x['p'].startswith('/f/ping')))")
+kiem AC-388 'luồng PROD chạy đủ 5 bước sau một hộp (không hộp thứ hai), server giả nhận 5 yêu cầu' "$([ "$(q "$A6" "not d['mo'] and len(d['steps'])==5")" = 1 ] && [ "$NF" = 5 ] && echo 1)" "$A6 n=$NF"
+A7=$(J A7); NG2=$(L "x['env']=='prod' and x['p'].startswith('/f/ping')")
+kiem AC-388 'luồng toàn GET ở PROD vẫn có hộp (1 bước, Run 1 step); Cancel không gửi' "$([ "$(q "$A7" "d['mo'] and d['li']==1 and d['btn']=='Run 1 step'")" = 1 ] && [ "$NG2" = 0 ] && echo 1)" "$A7 ping=$NG2"
+A8=$(J A8); TT=$("$PY" -c "import json,sys; r=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; r=[x for x in r if x.get('thao_tac')=='api-call' and x.get('doi_tuong')=='POST /identity/v1/forbidden']; print(json.dumps(r[-1] if r else None))" "$T/tt.jsonl" 2>/dev/null)
+kiem AC-388 'request Keycloak ghi ở PROD, endpoint 403: Activity tu_choi, nguon keycloak, danh tính e2e-user' \
+  "$([ "$(q "$A8" "d['badge'].startswith('403')")" = 1 ] && [ "$(q "$TT" "d and d['env']=='PROD' and d['ket_qua']=='tu_choi' and d.get('nguon')=='keycloak' and d.get('danh_tinh')=='e2e-user'")" = 1 ] && echo 1)" "$A8 $TT"
 S20=$(J S20); kiem FR-214 'không có lỗi JS ở trang API và shell' "$(q "$S20" "d['loi']==[] and d['shell']==[]")" "$S20"
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong

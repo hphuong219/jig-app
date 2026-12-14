@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const G = path.resolve(__dirname, '..', '..', '..');
 const P = path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/prototype');
 const JS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.js'), 'utf8');
+const CU = { chu: 'Sign in to ' + 'PROD', mo: 'ppDang' + 'Nhap', co: 'can_phien_' + 'prod' }; // AC-386: chữ của phiên PROD cũ ghép từ mảnh để rg của falsifier không vớ test
 const CSS = fs.readFileSync(path.join(G, 'man/secret/trang/sm.css'), 'utf8');
 const PJS = fs.readFileSync(path.join(P, 'screens/secret.js'), 'utf8');
 const PCSS = fs.readFileSync(path.join(P, 'screens/secret.css'), 'utf8');
@@ -38,7 +39,18 @@ test('FR-200 (AC-293): nhãn phiên và thời gian còn lại đúng khuôn pro
 
 test('FR-201 (AC-294): Sign in hai pha, mã thiết bị, Cancel gọi cầu huỷ', () => {
   for (const s of ['Opening browser…', 'Waiting for approval in the browser', 'Opening the AWS sign-in page…', 'Approve the request in your browser', 'Sign-in cancelled', '/sm/dang-nhap/huy', "s.pha === 'wait'"]) assert.ok(JS.includes(s), s);
-  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b> · session valid for ${validFor(cur.left)}'), 'toast với thời gian thật của phiên (M-SM1)');
+  assert.ok(JS.includes('Signed in to <b>${esc(cur.id)}</b>${cur.status === \'ok\' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : \'\'}'), 'toast với thời gian thật của phiên (M-SM1)');
+});
+
+test('FR-228 (AC-355): left null (sts rc=0, CLI tự làm mới token) thì «Signed in» không kèm số, không đếm lùi, toast không «valid for»', () => {
+  const S = load();
+  assert.strictEqual(S.leftLabel(null), '');
+  assert.strictEqual(S.leftLabel(undefined), '');
+  assert.strictEqual(S.leftLabel(0), '0m left', 'số 0 vẫn là số, không lẫn với null');
+  assert.deepStrictEqual(S.sess({ status: 'ok', left: null }), ['ok', 'Signed in', '']);
+  assert.match(JS, /if \(p\.status === 'ok' && p\.left != null\) \{ p\.left -= 1;/, 'đếm lùi bỏ qua left null: không tự chuyển Session expired');
+  assert.ok(JS.includes("${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}"), 'toast Sign in xong không ghi valid for khi không biết hạn');
+  assert.ok(JS.includes("is signed in${cur.left == null ? '' : ` · ${leftLabel(cur.left)}`}"), 'toast Check the session again không kèm « · » rỗng');
 });
 
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
@@ -49,22 +61,24 @@ test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value t
   assert.ok(!/secret_value|\.gt\b/.test(JS.slice(JS.indexOf('function drawList'), JS.indexOf('function keysDrawer'))), 'tab Secrets không đọc value');
 });
 
-test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một lần gọi cầu; không chỗ nào còn che value', () => {
+// AC-384, AC-394 (FR-238, D-79) thay một phần D-GH-4: value PROD che mặc định, Show từng field («••••» ở Keys, data-fshow ở Fill); env khác vẫn hiện ngay.
+// Hold to reveal, ô che bằng CSS (text-security, sm-fl-mask) và nút Show ở Paste, Set value (data-pshow, data-sshow) vẫn không quay lại.
+test('FR-203 (AC-296), M-SM12: drawer Keys hiện value ngay, một chỗ gọi cầu; không Hold to reveal, không che bằng CSS (PROD che theo AC-384, AC-394)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
-  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một lần gọi cho cả secret');
-  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-fshow|data-pshow|data-sshow|•••/.test(JS) && !/text-security/.test(CSS));
+  assert.strictEqual((k.match(/\/sm\/gia-tri/g) || []).length, 1, 'một chỗ gọi cho cả secret (PROD: cùng chỗ, thêm field)');
+  assert.ok(!/data-hold|Hold to reveal|sm-fl-mask|data-pshow|data-sshow/.test(JS) && !/text-security/.test(CSS));
 });
 
-test('M-SM13: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa xem được thì field bí mật phải nhập', () => {
+test('M-SM13, AC-385: Add missing fields: để nguyên value nguồn thì chép ở cầu, sửa thì gửi chữ; PROD chưa Show vẫn chép được, cả field bí mật (Q2-4 b2)', () => {
   const S = load(), x = (goc, gt, bi_mat = false) => ({ goc, gt, h: { bi_mat } });
   assert.deepStrictEqual([S.addHow(x('a', 'a')), S.addHow(x('sit-db', 'uat-db')), S.addHow(x('', '')), S.addHow(x(null, '')), S.addHow(x(null, 'v'))], ['chep', 'moi', 'chep', 'chep', 'moi']);
-  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, false, true]);
+  assert.deepStrictEqual([S.addReady(x('a', 'a', true)), S.addReady(x('a', ' ')), S.addReady(x(null, '')), S.addReady(x(null, '', true)), S.addReady(x(null, 'v', true))], [true, false, true, true, true], 'AC-385: field bí mật PROD chưa Show (goc null, ô trống) vẫn Add được');
 });
 
-test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối có nút «Sign in to PROD…» gọi ppDangNhap rồi đọc lại', () => {
+test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ báo lỗi (AC-382: không còn nút đăng nhập phiên PROD trong ngăn kéo)', () => {
   const k = JS.slice(JS.indexOf('function keysDrawer'), JS.indexOf('// ══ Tab Compare envs'));
   assert.ok(!/holdReveal|pointerdown|MASK|AM_SONG/.test(JS), 'không còn Hold to reveal, hàng đợi đọc field');
-  assert.ok(k.includes('res.can_phien_prod') && k.includes("'Sign in to PROD…'") && k.includes('window.ppDangNhap(b)') && /ve\.innerHTML = ''; read\(\);/.test(k), 'nút Sign in to PROD… trong ngăn kéo, đăng nhập xong đọc lại');
+  assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes(CU.mo), 'lời từ chối hiện trong ngăn kéo, không gọi hàm mở phiên PROD cũ');
 });
 
 test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
@@ -185,9 +199,9 @@ test('AC-351 (DOM): chạy các test AC-351 của sm_do.test.cjs (JIG.modal th�
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-351: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
-test('AC-350 → M-SM13 (A1, 03/12): Add missing fields — value nguồn và goi_y về cùng /sm/so-env, không đọc /sm/gia-tri từng field; để nguyên → chep', () => {
+test('AC-350 → M-SM13 (A1, 03/12): Add missing fields — value nguồn và goi_y về cùng /sm/so-env, chỉ nguồn PROD đọc /sm/gia-tri từng field (AC-384); để nguyên → chep', () => {
   const am = JS.slice(JS.indexOf('async function addMissing'), JS.indexOf('// ══ Tab Config matrix'));
-  assert.ok(!am.includes('/sm/gia-tri'), 'không đọc từng field');
+  assert.ok((am.match(/\/sm\/gia-tri\?[^`]*&field=/g) || []).length === (am.match(/\/sm\/gia-tri/g) || []).length, 'chỉ đọc từng field (nút Show của nguồn PROD), không đọc cả secret');
   assert.ok(am.includes("typeof h['v' + side] === 'string'") && am.includes('gt: h.goi_y'), 'value nguồn va/vb, ô đích điền goi_y');
   assert.ok(!/data-v[^>]*hidden/.test(am) && !/type="password"/.test(am), 'ô value không che, không ẩn');
   assert.ok(am.includes('cach: addHow(x)'), 'để nguyên → chep; khác → moi');
@@ -197,4 +211,48 @@ test('AC-350 (DOM): chạy các test AC-350 của sm_do.test.cjs (JIG.modal th�
   const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-350', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
   const ok = (r.stdout.match(/^ok \d+ - AC-350/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-350: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
+});
+
+// AC-392 (FR-238): trang Secrets 1.22 gỡ. Lối vào cũ (tham số «cu» của /secret) ra màn Midnight; không còn tệp secret.{js,html,css}; man/secret không còn
+// chữ của trang đó (câu khoá PROD, tham số «cu» bằng 1). Phần quét ui/ và shell.html chờ jig-svc-vo AC-368 nên test này chỉ quét man/secret.
+// Mẫu quét ghép từ mảnh để chính tệp này không khớp falsifier của AC-392 (rg trên man/secret).
+const quet = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['node_modules', '__pycache__'].includes(e.name) ? [] : quet(path.join(d, e.name))) : [path.join(d, e.name)]));
+test('AC-392 (FR-238): /secret với tham số cũ của trang 1.22 trả màn Midnight, giống /secret; secret.js không còn; man/secret không còn chữ của trang 1.22', () => {
+  const py = `import json, sys
+sys.path.insert(0, sys.argv[1])
+from man.secret.cau import page
+class H:
+    def shared_js(self): return "/*CHUNG*/"
+    def _send(self, b, t): self.b, self.t = b, t
+a, b = H(), H()
+page(a, {"cu": ["1"]}); page(b, {})
+s = a.b.decode("utf-8")
+print(json.dumps({"giong": a.b == b.b, "kieu": a.t, "module": '<script type="module">' in s, "man": "JIG.screen('secret'" in s, "cu": "__ENV__" in s or "dn-nut" in s}))`;
+  const r = require('node:child_process').spawnSync('python3', ['-c', py, G], { encoding: 'utf8', timeout: 60000, cwd: G, env: { ...process.env, HOME: fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jig-ac392-')) } });
+  assert.strictEqual(r.status, 0, r.stderr.slice(-1500));
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), { giong: true, kieu: 'text/html; charset=utf-8', module: true, man: true, cu: false }, 'page(q={"cu":["1"]}) là màn Midnight');
+  for (const f of ['secret.js', 'secret.html', 'secret.css']) assert.ok(!fs.existsSync(path.join(G, 'man/secret/trang', f)), `man/secret/trang/${f} phải gỡ`);
+  const mau = new RegExp(['PROD', 'KHOA'].join('_') + '|' + ['c', 'u=1'].join(''));
+  const ca = quet(path.join(G, 'man/secret')).flatMap((f) => (mau.test(fs.readFileSync(f, 'latin1')) ? [path.relative(G, f)] : []));
+  assert.deepStrictEqual(ca, [], `rg '${mau.source}' man/secret`);
+});
+
+test('AC-392 (DOM): chạy các test AC-392 của sm_do.test.cjs (ca của trang 1.22 chép sang màn Midnight)', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-392', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
+  const ok = (r.stdout.match(/^ok \d+ - AC-392/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
+  assert.ok(r.status === 0 && ok === 6 && bad === 0, `sm_do AC-392: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
+});
+
+test('AC-382 (FR-238): sm.js không còn chữ, hàm, cờ của phiên PROD cũ; nút ghi/Fetch PROD qua JIG.prodBtn, vẽ JIG.prodNote; Retry gọi /sm/prod?moi=1', () => {
+  assert.ok(!JS.includes(CU.chu) && !JS.includes(CU.mo) && !JS.includes(CU.co), 'không còn nút/đường phiên PROD');
+  assert.ok(JS.includes('JIG.prodBtn(') && JS.includes('JIG.prodNote(') && JS.includes('JIG.prodGate('), 'dùng thành phần chung AC-369');
+  assert.ok(JS.includes("'/sm/prod' + (fresh ? '?moi=1' : '')") && JS.includes('retry: () => readProd(true)'), 'đọc /sm/prod, Retry kiểm lại');
+  const fill = JS.slice(JS.indexOf('async function setPush'), JS.indexOf('// ── Compare with code'));
+  assert.ok(fill.includes('!prodOk(E)') && fill.includes('prodNote()'), 'Save and push của Fill theo prodGate ở PROD, có lý do');
+});
+
+test('AC-382 (DOM): chạy các test AC-382 của sm_do.test.cjs (cầu giả /sm/prod)', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-382', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
+  const ok = (r.stdout.match(/^ok \d+ - AC-382/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
+  assert.ok(r.status === 0 && ok === 3 && bad === 0, `sm_do AC-382: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });

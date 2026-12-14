@@ -19,65 +19,7 @@ const doc_ = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const shell = doc_('shell.html'), chung = doc_('ui/chung.js'), cd = doc_('man/setup/trang/setup.html');
 const ngat = async (n = 4) => { for (let i = 0; i < n; i++) { for (let j = 0; j < 10; j++) await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 1)); } };
 
-// ── Thanh env của trang Secrets, cầu giả trả vai ──
-async function secret(vai = {}) {
-  const html = doc_('man/secret/trang/secret.html');
-  const doc = taoDom({ tuTao: false });
-  doc.body.innerHTML = html.slice(html.indexOf('<body')).replace(/^<body[^>]*>/, '').split('<script>')[0];
-  const S = { prod: 0 }, kho = {};
-  const tra = (u) => (u === '/vai' ? vai : u === '/ma/nho' ? { nho: false, den: 0, luc: '', gio: 4 } : u.startsWith('/sm/truong') ? { service: [], tep: 'x.json' } : u === '/sm/tep' ? { tep: [] } : u === '/sm/sso' ? { profile: [], phien: [] } : u === '/cai-dat/trang-thai' ? { thieu: { secret: [] } } : {});
-  const ctx = {
-    document: doc, console, Date, JSON, Math, Promise, Object, Array, String, Number, Set, Map, RegExp, Error, encodeURIComponent, decodeURIComponent, URLSearchParams,
-    fetch: async (u) => ({ ok: true, status: 200, json: async () => tra(u) }),
-    setTimeout: (f, t) => (t <= 10 ? setTimeout(f, 0) : 0), clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-    sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = v; } }, location: { hash: '', reload() {} }, confirm: () => true,
-    Event: class { constructor(t) { this.type = t; } }, MutationObserver: class { observe() {} }, Option: class { constructor(t, v) { const o = doc.createElement('option'); o.textContent = t; o.value = v; return o; } }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}),
-    addEventListener: () => {},
-  };
-  ctx.window = ctx; ctx.self = ctx;
-  const goc = doc.querySelector.bind(doc);
-  doc.querySelector = (s) => { const n = goc(s); if (n && n.tagName === 'SELECT' && /^#(env|dc-env|dn-env|dy-env)$/.test(s) && !n.value && n.querySelectorAll('option').length) n.value = n.querySelectorAll('option')[0].value || n.querySelectorAll('option')[0].textContent; return n; };
-  ctx.top = { veProd: () => S.prod++, document: { querySelectorAll: () => [] } };
-  vm.createContext(ctx);
-  vm.runInContext(doc_('man/secret/trang/secret.js').replace('__CHUNG__', chung).replace(/__ENV__/g, '["sit","uat","prod"]'), ctx);
-  await ngat();
-  const $ = (s) => doc.querySelector(s);
-  const bam = async (e) => { $('#env-chung').querySelectorAll('button').find((b) => b.dataset.env === e).click(); await ngat(); };
-  return { $, S, ctx, kho, bam, bao: () => $('#env-chung').querySelector('.j-env-bao').textContent };
-}
-
-// FR-173 (Midnight) gỡ vai và Copy request for DevOps (cau/role.py, cau/request.py, /yeu-cau): bỏ test «P:422-425 vai không ghi PROD: thanh PROD ghi Viewing PRODUCTION · read only; DevOps vẫn You are working on PRODUCTION»
-test('FR-101 3b: anThanhEnv ẩn thanh (tab Overview), báo shell tô lại viền; envDs rỗng khi ẩn để Bảng lệnh không đưa Environment', async () => {
-  const t = await secret();
-  t.ctx.anThanhEnv(false);  // trang Secrets mở ở Overview có thể đã ẩn thanh
-  assert.deepEqual([...t.ctx.envDs()], ['sit', 'uat', 'prod']);
-  const truoc = t.S.prod;
-  t.ctx.anThanhEnv(true);
-  assert.equal(t.$('#env-chung').hidden, true); assert.ok(t.S.prod > truoc);
-  assert.deepEqual([...t.ctx.envDs()], []);
-  t.ctx.anThanhEnv(false);
-  assert.equal(t.$('#env-chung').hidden, false);
-  assert.equal(t.ctx.chonEnvTay('UAT'), true); await ngat();
-  assert.equal(t.ctx.envDang(), 'uat'); assert.equal(t.kho['jig-env'], 'uat', 'chọn từ Bảng lệnh là chọn tay: nhớ cho Công cụ khác');
-  assert.match(shell, /const b = f && f\.contentWindow\.document\.getElementById\('env-chung'\); if \(b && b\.hidden\) e = '';/);
-});
-
-// ── Hộp yêu cầu REQ ──
-async function hopYeuCau(o) {
-  const doc = taoDom({ tuTao: false });
-  const goi = [];
-  const ctx = {
-    document: doc, console, Date, JSON, Math, Promise, Object, Array, String, Number, Set, Map, RegExp, Error, HTMLElement: class {},
-    fetch: async (u, x = {}) => { goi.push([u, x.body && JSON.parse(x.body)]); return { json: async () => (u === '/yeu-cau' ? { ma: 'REQ-7', tt: '' } : u === '/yeu-cau/danh-dau' ? { ma: 'REQ-7', tt: 'chep' } : {}) }; },
-    setTimeout: () => 0, clearTimeout: () => {}, alert: () => {}, navigator: { clipboard: { writeText: async () => {} } }, addEventListener: () => {},
-  };
-  ctx.window = ctx; ctx.top = ctx;
-  vm.createContext(ctx);
-  vm.runInContext(chung, ctx);
-  await ctx.hoiYeuCau(o, null); await ngat(1);
-  const h = doc.querySelector('.yc');
-  return { doc, ctx, h, goi };
-}
+// AC-392: trang Secrets 1.22 (secret.html, secret.js) gỡ; bỏ test «FR-101 3b: anThanhEnv ẩn thanh (tab Overview)…» dựng trên thanh env của trang đó
 
 // FR-173 (Midnight) gỡ vai và Copy request for DevOps (cau/role.py, cau/request.py, /yeu-cau): bỏ test «P:782-785 REQ ở PROD: dải PRODUCTION · applied by DevOps, Wanted by là danh sách (PROD mặc định Today), Preview đúng chữ sẽ chép»
 // FR-173 (Midnight) gỡ vai và Copy request for DevOps (cau/role.py, cau/request.py, /yeu-cau): bỏ test «P:784 REQ không phải PROD: không có dải đỏ, Wanted by mặc định This week; tham số mới không bắt buộc»
@@ -224,5 +166,5 @@ test('FB:124 ⌘, vào phần tử đầu của Setup đang hiện, không về 
   const s = await setup({ vai: 'dev' });
   s.w.moDau();
   assert.ok(s.doc.activeElement.classList.contains('vai'), 'phần tử đầu là thẻ vai đầu tiên');
-  assert.match(shell, /const moSetup = \(\) => \{ denCongCu\('cai-dat'\); try \{ document\.querySelector\('#cd-khung iframe'\)\.contentWindow\.moDau\?\.\(\); \} catch \{\} \};/);
+  assert.match(shell, /const moSetup = \(\) => \{ denCongCu\('cai-dat'\); window\.jigSetup\(\(w\) => w\.moDau && \(w\.moDau\(\), true\)\); \};/);  // AC-509: Setup nạp lười, chờ load qua jigSetup
 });

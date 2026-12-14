@@ -7,7 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { run } = require('./so_dom.cjs');
 
-test('AC-309 Jenkins 1:1 trên DOM giả: Latest builds SIT, UAT, Why failed, rỗng do lọc (cả Triggered by me), kế hoạch Replay, guard Replay, guard Retrigger Helm (D-02), guard Rebuild, Compare SIT và UAT, drawer Trigger hai bước, drawer log — 0 lệch ngoài §9', async () => {
+// AC-605: quyền theo job chỉ đổi nút ở env cụm prod; trạng thái đo 1:1 là env thấp (so_dom.cjs đáp /jenkins/quyen không PROD) nên phải còn 0 lệch.
+test('AC-309, AC-605 Jenkins 1:1 trên DOM giả: Latest builds SIT, UAT, Why failed, rỗng do lọc (cả Triggered by me), kế hoạch Replay, guard Replay, guard Retrigger Helm (D-02), guard Rebuild, Compare SIT và UAT, drawer Trigger hai bước, drawer log — 0 lệch ngoài §9', async () => {
   // Hẹn giờ của mã đang thử giữ tiến trình sống: thoát tay cả khi đỏ (exit 1, chờ reporter in lỗi), không treo tới timeout
   let ok = false;
   try {

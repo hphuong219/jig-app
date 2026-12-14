@@ -28,7 +28,7 @@ import do_may
 import keychain
 import to_chuc
 
-CLUSTER = "prod" if os.environ.get("JIG_ARGO_CUM") == "prod" else "nonprod"  # FR-122: phiên PROD (cau/prod_session.py) chạy tệp này với JIG_ARGO_CUM=prod
+CLUSTER = "prod" if os.environ.get("JIG_ARGO_CUM") == "prod" else "nonprod"  # FR-122: Setup › Connections (Sign in to Argo PROD) chạy tệp này với JIG_ARGO_CUM=prod
 
 
 def argo_url() -> str:
@@ -87,7 +87,7 @@ def change_code(cfg: dict, code: str, check: str, redirect_url: str) -> str:
 def save(t: str) -> None:
     """FR-100: token vào Keychain, không vào tệp. Keychain từ chối thì KeychainError (một RuntimeError) với câu nói rõ chưa lưu.
     Lưu được thì xoá tệp token của bản cũ nếu còn.
-    Cụm prod (FR-101): token Argo PROD chỉ sống trong phiên PROD của cầu, nên không vào Keychain hay tệp: in một dòng ra ống cho cầu đọc."""
+    Cụm prod: không ghi Keychain ở đây; in một dòng ra ống, Setup (_keep_argo_prod) đọc, kiểm userinfo rồi mới lưu Keychain ARGO_PROD_TOKEN (FR-237)."""
     if CLUSTER == "prod":
         sys.stdout.write("JIG_ARGO_PROD_TOKEN " + t + "\n")
         sys.stdout.flush()

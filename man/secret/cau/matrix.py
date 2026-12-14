@@ -132,14 +132,6 @@ def note_pushed(env: str, services: list) -> None:
         state_write(k)
 
 
-def note_fetched(env: str) -> None:
-    with state_lock:
-        k = state_read()
-        k["chua_day"].pop(env, None)  # tệp mới tải trùng AWS: không còn gì chưa push
-        k["fetch"][env] = time.strftime("%Y-%m-%d %H:%M")
-        state_write(k)
-
-
 def push_mark(k: dict, env: str, repo: str, compared: str) -> dict:
     out = {}
     pending = (k["chua_day"].get(env) or {}).get(repo)

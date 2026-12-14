@@ -60,8 +60,13 @@ Theo [SemVer](https://semver.org/lang/vi/): sửa lỗi tăng PATCH, thêm tính
 3. Trên Mac, dựng bản phát hành (khoá ký Sparkle chỉ nằm trên Mac):
    ```bash
    ./phat-hanh.sh
-   gh release upload vX.Y.Z ~/Downloads/Jig-X.Y.Z.dmg ~/Downloads/Jig-X.Y.Z.jigupdate
+   gh release upload vX.Y.Z ~/Downloads/Jig-X.Y.Z-github/Jig-X.Y.Z.zip ~/Downloads/Jig-X.Y.Z-github/appcast.xml ~/Downloads/Jig-X.Y.Z.dmg ~/Downloads/Jig-X.Y.Z.jigupdate
    ```
-4. Kiểm bản nháp có đủ hai tệp, bấm **Publish**. Đóng milestone `vX.Y.Z`.
+   `phat-hanh.sh` in sẵn đúng lệnh này ở dòng cuối. Thư mục `~/Downloads/Jig-X.Y.Z-github/` chứa `Jig-X.Y.Z.zip` và `appcast.xml` mà nút **Check for Updates…** đọc.
+4. Kiểm bản nháp có đủ 4 tệp (`Jig-X.Y.Z.zip`, `appcast.xml`, `.dmg`, `.jigupdate`) trước khi bấm **Publish**. Thiếu `appcast.xml` thì mọi máy bấm Check for Updates… nhận 404. Đóng milestone `vX.Y.Z`.
+
+Luật «latest»: app đọc `releases/latest/download/appcast.xml`, nên chỉ bản SemVer cao nhất được «Set as latest release». Hotfix cho dòng cũ thì bỏ tick «Set as latest release», hoặc không đính `appcast.xml`; nếu không, máy đang ở bản mới hơn bị chỉ về bản cũ.
+
+Chuyển tiếp: máy chạy 2.1.1 trở về trước cài `Jig-2.1.2.dmg` một lần; máy 2.1.2 cài một lần bằng `.jigupdate` hay DMG của bản đầu tiên có nút; từ bản đầu có nút trở đi chỉ cần bấm Check for Updates….
 
 Bản vá gấp cho bản đã phát hành: branch `hotfix/X.Y.Z+1` từ tag, đi cùng đường PR như trên.

@@ -8,10 +8,9 @@
 // Module setup.js nạp sau script thường: gọi tới trước khi màn dựng xong thì giữ lời gọi cuối ở data-setup-cho, màn đọc khi dựng.
 (() => {
   const goi = (ten, x) => { const s = window.JIG && window.JIG.setup; if (s && s.ready) return s[ten](x); document.documentElement.dataset.setupCho = JSON.stringify([ten, x === undefined ? null : x]); };
-  window.moO = (id) => goi('moO', id);  // Fix in Setup của Connections, chip phiên PROD, Bảng lệnh › Appearance
+  window.moO = (id) => goi('moO', id);  // shell jigMoSetup: prod-<nguon> (hộp PROD access, AC-365), id cũ c-*; Bảng lệnh › Appearance
   window.moWorkspaces = (kieu) => goi('moWorkspaces', kieu);  // menu workspace: New workspace…, Manage workspaces…
   window.moDau = () => goi('moDau');  // ⌘,: vào phần tử đầu của tab đang mở
-  window.jigVePhien = () => { const s = window.JIG && window.JIG.setup; if (s && s.ready) s.vePhien(); };  // ui/chung.js báo phiên PROD đổi
 })();
 </script>
 <script type="module">__PAGE_JS__</script>

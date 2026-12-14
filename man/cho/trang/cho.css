@@ -32,6 +32,8 @@ label.ch-grow{cursor:pointer}
 .ch-pipe{display:flex;flex-direction:column;gap:5px;min-width:0}
 .ch-pnote{font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}.ch-pnote b{color:var(--warn-ink);font-weight:600}
 .ch-pnote a{color:var(--accent-ink)}
+/* AC-376 (FR-236): lý do tắt của dòng PROD và của thanh lô bằng chữ (.pg-why của ui.css), nằm cùng dòng */
+.ch-pnote .ch-why{display:inline;margin:0;font-size:inherit}.ch-bar .ch-why{margin:0;max-width:40ch;text-align:right}
 .ch-who{display:flex;align-items:center;gap:var(--s-4);min-width:0;font-size:var(--fs-sm)}
 .ch-who .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch-age{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}

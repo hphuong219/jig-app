@@ -267,9 +267,11 @@ test('FR-188 (AC-281, D-04) Merge nhiều MR khác nhánh đích: danh sách đ�
   const b = s.goi.find((x) => x.p === '/mr/gop-nhieu').b;
   assert.equal(b.dich, 'develop, main');
   assert.deepEqual(b.muc.map((x) => [x.iid, x.squash, x.xoa_nhanh]), [[388, false, true], [77, false, true]], 'một bộ công tắc áp cho mọi MR trong lô (MR 77 có squash bật vẫn gửi false)');
-  await cho(520);
+  // AC-455: câu lỗi của MR hỏng báo ngay khi cầu trả, không chờ hàng merge xong trượt ra
   assert.ok(s.toast().some((t) => t === 'file-management !77: New commits arrived, so nothing was merged. Review it again.'), s.toast().join('|'));
+  await cho(520);
   assert.ok(s.row('file-management', 77), 'MR hỏng ở lại');
+  assert.equal(s.row('bff-workshop', 388), null, 'MR merge được rời danh sách');
 });
 
 test('FR-188 (AC-281, D-04) Merge nhiều MR: bấm công tắc thì giá trị đó gửi cho mọi MR trong lô', async () => {
@@ -281,7 +283,7 @@ test('FR-188 (AC-281, D-04) Merge nhiều MR: bấm công tắc thì giá trị 
   const g = m.querySelector('[data-gate]'); g.value = 'develop'; g.oninput();
   await s.chon('Merge 2');
   assert.deepEqual(s.goi.find((x) => x.p === '/mr/gop-nhieu').b.muc.map((x) => [x.iid, x.squash, x.xoa_nhanh]), [[388, true, false], [77, true, false]]);
-  await cho(1000);
+  await cho(520); // AC-455: hai hàng rời cùng lúc (460 ms), toast Merged báo ngay sau đó
   assert.ok(s.toast().some((t) => /^Merged (bff-workshop !388|file-management !77) into develop · squashed$/.test(t)), s.toast().join('|'));
 });
 
@@ -624,4 +626,71 @@ test('AC-345 (FR-225) mở màn và Review… từ Waiting không gửi moi=1; c
   assert.equal(moi(), 0, 'Review… từ Waiting không bỏ đệm');
   s.$('[data-act=refresh]').onclick(); await ngat(10);
   assert.equal(moi(), 3, 'Refresh bỏ đệm cả ba state');
+});
+
+// AC-455: 20 MR ở lọc «Needs my approval» — khi cầu trả, các hàng rời danh sách trượt ra CÙNG LÚC (không 460 ms nối tiếp từng hàng)
+// và bảng vẽ lại (list) đúng một lần. Đồng hồ giả bật đúng lúc cầu trả lời ghi; đếm list() qua innerHTML của [data-list].
+async function haiMuoi(duongGhi, traLoi) {
+  const ds = (u) => {
+    const st = new URL('http://x' + u).searchParams.get('state'), k = MAU.ds(st);
+    if (st === 'opened') k.mr = Array.from({ length: 20 }, (_, i) => ({ ...k.mr[0], pid: 900 + i, repo: `svc-${String(i).padStart(2, '0')}`, iid: 500 + i, tac_gia_user: 'congnt', tac_gia: 'Cong Nguyen', nguoi_duyet: [], nguoi_duyet_user: [], can: 0, da_duyet: false, duoc: true, nhap: false, xung_dot: false, thread: 0, pipeline: 'success', gop: 'mergeable', quyen_gop: true, dich: 'develop', luc: new Date(Date.now() - i * 60000).toISOString() }));
+    return k;
+  };
+  const dong = { t: 0, q: [], on: false };
+  const that = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+  const s = await mo({ '/git/mr/ds': ds, [duongGhi]: (u, b) => {
+    dong.on = true;
+    globalThis.setTimeout = (f, ms = 0) => { const id = Symbol('t'); dong.q.push({ id, at: dong.t + (ms || 0), f }); return id; };
+    globalThis.clearTimeout = (id) => { dong.q = dong.q.filter((x) => x.id !== id); };
+    return traLoi(b);
+  } });
+  const tra = () => { globalThis.setTimeout = that.set; globalThis.clearTimeout = that.clear; };
+  await s.loc('me');
+  assert.equal(s.hang().length, 20);
+  s.$('[data-all]').checked = true; s.$('[data-all]').onchange({ target: s.$('[data-all]') }); await ngat();
+  // gián điệp list(): mọi nhánh của list() gán innerHTML của bảng
+  const el = s.list(), goc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'innerHTML') || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Object.getPrototypeOf(el)), 'innerHTML');
+  const ve = [];
+  Object.defineProperty(el, 'innerHTML', { configurable: true, get() { return goc.get.call(this); }, set(v) { ve.push(dong.t); goc.set.call(this, v); } });
+  return { s, dong, ve, tra };
+}
+async function chay(dong, ve, xong) {
+  // chạy đồng hồ giả tới khi list() đã gọi và hàng đợi hết (trần 30 s ảo để test không treo khi mã chậm)
+  for (let vong = 0; vong < 2000; vong++) {
+    await ngat(4);
+    if (!dong.q.length) { if (xong()) break; continue; }
+    dong.q.sort((a, b) => a.at - b.at);
+    const t = dong.q.shift(); dong.t = Math.max(dong.t, t.at);
+    if (dong.t > 30000) break;
+    t.f();
+  }
+}
+
+test('AC-455 Approve 20 MR ở lọc Needs my approval: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
+  const { s, dong, ve, tra } = await haiMuoi('/mr/duyet', (b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }));
+  try {
+    s.$('[data-bulk] [data-b=approve]').onclick(); await ngat();
+    await s.chon('Approve 20');
+    assert.ok(dong.on, 'đã gửi /mr/duyet');
+    await chay(dong, ve, () => ve.length > 0);
+    assert.equal(ve.length, 1, `list() gọi ${ve.length} lần (lúc ${ve.join(', ')} ms)`);
+    assert.ok(ve[0] <= 600, `bảng vẽ lại lúc ${ve[0]} ms sau khi cầu trả (ngưỡng 600)`);
+    assert.equal(s.hang().length, 0, 'cả 20 hàng đã rời');
+    assert.equal(chu(s.$('[data-count=me]')), '0');
+  } finally { tra(); }
+});
+
+test('AC-455 Merge 20 MR ở lọc Needs my approval: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
+  const { s, dong, ve, tra } = await haiMuoi('/mr/gop-nhieu', (b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }));
+  try {
+    s.$('[data-bulk] [data-b=merge]').onclick(); await ngat();
+    const g = s.modal().querySelector('[data-gate]'); g.value = 'develop'; g.oninput();
+    await s.chon('Merge 20');
+    assert.ok(dong.on, 'đã gửi /mr/gop-nhieu');
+    await chay(dong, ve, () => ve.length > 0);
+    assert.equal(ve.length, 1, `list() gọi ${ve.length} lần (lúc ${ve.join(', ')} ms)`);
+    assert.ok(ve[0] <= 600, `bảng vẽ lại lúc ${ve[0]} ms sau khi cầu trả (ngưỡng 600)`);
+    assert.equal(s.hang().length, 0, 'cả 20 hàng đã rời');
+    assert.equal(chu(s.$('[data-count=merged]')), '22');
+  } finally { tra(); }
 });

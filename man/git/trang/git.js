@@ -365,7 +365,8 @@ function drawMr(body) {
     });
     recount(); bulk();
   }
-  async function settleApprove(m, row, on, x) {
+  // gone: lô (approveMany) gom hàng rời vào đây để trượt ra cùng lúc rồi list() một lần (AC-455); không có thì một hàng tự trượt rồi list()
+  async function settleApprove(m, row, on, x, gone) {
     if (!x || x.loi || !x.ok) {
       if (row) replace(m, row, x && x.mr);
       JIG.toast(`${esc(label(m))}: ${esc((x && x.loi) || 'GitLab did not answer.')}`, 'err');
@@ -377,9 +378,12 @@ function drawMr(body) {
     m.upd = 0;
     const leaves = ui.filter === 'me' && on;
     ui.sel.delete(key(m));
+    const say = () => JIG.toast(on ? `Approved <b>${esc(label(m))}</b> · ${m.by.length} of ${m.need}${mergeable(m) ? ' · ready to merge' : ''}. Approving does not merge.` : `Removed your approval from <b>${esc(label(m))}</b>`, on ? 'ok' : 'info');
+    // toast báo sau khi hàng đã rời như trước; trong lô thì sau khi cả lô rời
+    if (row && leaves && gone) { gone.push(row); (gone.say ||= []).push(say); return; }
     if (row && leaves) { await leave(row); list(); }
     if (row && !leaves) { const nr = replace(m, row); nr.querySelector('[data-appr]').classList.add('gl-pop'); if (mergeable(m)) nr.querySelector('[data-act=merge]').parentNode.classList.add('gl-ready'); }
-    JIG.toast(on ? `Approved <b>${esc(label(m))}</b> · ${m.by.length} of ${m.need}${mergeable(m) ? ' · ready to merge' : ''}. Approving does not merge.` : `Removed your approval from <b>${esc(label(m))}</b>`, on ? 'ok' : 'info');
+    say();
   }
   async function approveMany(ds) {
     if (!ds.length || oneProject(ds)) return;
@@ -389,10 +393,12 @@ function drawMr(body) {
       ds.forEach((m) => { const b = rowOf(m)?.querySelector('[data-act=approve]'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Approving'; } });
       const r = await C.post(ds[0].du_an, '/mr/duyet', { muc: ds.map((m) => ({ pid: m.pid, iid: m.iid, sha: m.sha })) });
       if (r.loi) { ds.forEach((m) => { const row = rowOf(m); if (row) replace(m, row); }); JIG.toast(esc(r.loi), 'err'); return; } // lỗi chung của lô: một toast
+      const gone = [];
       for (const m of ds) {
         const x = r.loi ? r : (r.kq || []).find((y) => y.pid === m.pid && y.iid === m.iid) || { loi: 'GitLab did not answer.' };
-        await settleApprove(m, rowOf(m), true, x);
+        await settleApprove(m, rowOf(m), true, x, gone);
       }
+      if (gone.length) { await leaveAll(gone); list(); (gone.say || []).forEach((f) => f()); } // AC-455: mọi hàng rời cùng lúc, vẽ lại một lần
     });
     recount(); bulk();
   }
@@ -434,6 +440,7 @@ function drawMr(body) {
     const item = (x) => ({ pid: x.pid, iid: x.iid, sha: x.sha, squash: o.squash, xoa_nhanh: o.del }); // D-04: một bộ công tắc cho cả lô
     const r = one ? await C.post(m.du_an, '/mr/gop', { ...item(m), dich: tgts }) : await C.post(m.du_an, '/mr/gop-nhieu', { muc: ds.map(item), dich: tgts });
     const res = one ? [{ ...r, pid: m.pid, iid: m.iid }] : r.loi ? ds.map((x, i) => ({ ...r, pid: x.pid, iid: x.iid, bo: i > 0 })) : r.kq || []; // lỗi chung của lô: một toast
+    const gone = [], say = [];
     for (const x of ds) {
       const row = rowOf(x), y = res.find((z) => z.pid === x.pid && z.iid === x.iid) || { loi: 'Not sent, because an earlier merge failed.', bo: true };
       if (!y.ok) {
@@ -444,10 +451,11 @@ function drawMr(body) {
       const it = item(x);
       x.state = 'merged'; x.upd = 0; x.squash = !!it.squash; x.delSrc = !!it.xoa_nhanh; ui.sel.delete(key(x));
       DATA.opened.mrs = DATA.opened.mrs.filter((z) => z !== x); (DATA.merged ||= { mrs: [], parts: [] }).mrs.unshift(x);
-      if (row) await leave(row, 'merged');
-      recount();
-      JIG.toast(`Merged <b>${esc(label(x))}</b> into <code>${esc(x.tgt)}</code>${x.squash ? ' · squashed' : ''}${x.delSrc ? ' · source branch deleted' : ''}`, 'ok');
+      if (row) gone.push(row);
+      say.push(() => JIG.toast(`Merged <b>${esc(label(x))}</b> into <code>${esc(x.tgt)}</code>${x.squash ? ' · squashed' : ''}${x.delSrc ? ' · source branch deleted' : ''}`, 'ok'));
     }
+    await leaveAll(gone, 'merged'); // AC-455: mọi hàng đã merge trượt ra cùng lúc; mergeFlow list() một lần sau đó
+    recount(); say.forEach((f) => f());
   }
   async function closeMr(m, row) {
     const ok = await JIG.confirm({ title: `Close ${esc(label(m))}?`, danger: true, confirm: 'Close merge request', body: `<p><b>${esc(m.title)}</b></p><p>The merge request is closed on GitLab, not merged. The branch <code>${esc(m.src)}</code> stays. Anyone can reopen it on GitLab.</p>` });
@@ -467,8 +475,15 @@ function drawMr(body) {
     recount(); list();
     JIG.toast(`Closed <b>${esc(label(m))}</b>`, 'info');
   }
-  // Hàng rời danh sách: trượt phải + mờ + gập chiều cao
-  function leave(row, kind = '') { return new Promise((r) => { row.style.setProperty('--h', row.offsetHeight + 'px'); row.classList.add('gl-leave'); if (kind) row.classList.add('gl-leave-' + kind); setTimeout(() => { row.remove(); r(); }, 460); }); }
+  // Hàng rời danh sách: trượt phải + mờ + gập chiều cao. Nhiều hàng chạy cùng lúc (AC-455): đọc hết chiều cao trước rồi mới đổi class
+  // (không xen đọc/ghi layout), một hẹn giờ 460 ms cho cả lô
+  function leaveAll(rows, kind = '') {
+    if (!rows.length) return Promise.resolve();
+    const hs = rows.map((row) => row.offsetHeight);
+    rows.forEach((row, i) => { row.style.setProperty('--h', hs[i] + 'px'); row.classList.add('gl-leave'); if (kind) row.classList.add('gl-leave-' + kind); });
+    return new Promise((r) => { setTimeout(() => { rows.forEach((row) => row.remove()); r(); }, 460); });
+  }
+  function leave(row, kind = '') { return leaveAll([row], kind); }
   const find = (k) => allMrs().find((m) => key(m) === k);
   const acts = (m) => ({ approve: (on) => approve(m, rowOf(m), on), merge: () => mergeFlow([m]), close: () => closeMr(m, rowOf(m)) });
 

@@ -94,7 +94,7 @@ except ValueError:
     bang, goi_bang, toi, goi_toi = {}, [], {}, []
     print(p.stdout[-800:], p.stderr[-800:])
 
-check("AC-246", "một lời gọi mỗi thư mục env, không thêm lời gọi Jenkins", [u for u, _ in goi_bang] == ["https://jk.example/job/SIT/api/json", "https://jk.example/job/PT/api/json"], goi_bang)
+check("AC-246", "một lời gọi mỗi thư mục env, không thêm lời gọi Jenkins", sorted(u for u, _ in goi_bang) == ["https://jk.example/job/PT/api/json", "https://jk.example/job/SIT/api/json"], goi_bang)  # AC-453: đọc song song, thứ tự gọi không cố định
 check("SM-JA3", "số lời gọi Jenkins mỗi lượt đọc Status không tăng: đúng một mỗi thư mục env (như trước FR-160)", len(goi_bang) == 2, goi_bang)
 tree = (goi_bang[0][1] if goi_bang else "") or ""
 check("AC-246", "tree có duration, estimatedDuration, causes[userId,userName] trong cùng lời gọi",

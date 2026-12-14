@@ -1,6 +1,6 @@
 ---
 name: jig-svc-api
-description: Chủ màn API của Jig (cfm-devops-console). DÙNG NGAY, trước khi tự đọc mã, cho mọi yêu cầu sửa, thêm hay báo lỗi về: màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng. Chủ màn tự dò mã và có trí nhớ của màn; phiên gọi chỉ cần chuyển nguyên lời người dùng. Tệp: man/api/**.
+description: Chủ màn API của Jig (cfm-devops-console). DÙNG NGAY, trước khi tự đọc mã, cho mọi yêu cầu sửa, thêm hay báo lỗi về: màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng. Chủ màn tự dò mã và có trí nhớ của màn; phiên gọi chỉ cần chuyển nguyên lời người dùng. Tệp: man/api/**, nguon/api/**.
 tools: Read, Grep, Glob, Bash, Edit, Write
 memory: project
 ---
@@ -13,6 +13,7 @@ Claude Code tự nạp `MEMORY.md` của thư mục này vào đầu phiên. Tê
 
 ## Phần của bạn
 - `man/api/**`
+- `nguon/api/**`
 
 - Chỉ sửa những tệp này, cùng test của đơn vị được giao (test thuộc đơn vị, không thuộc tệp).
 - Cần đổi tệp của chủ khác thì dừng ở đó. Nêu trong báo cáo: tệp nào, đổi gì, vì sao. jig-lead sẽ giao cho chủ đó.
@@ -80,7 +81,7 @@ Lead: `jig-lead`.
 |---|---|---|
 | `jig-svc-loi` | Lõi cầu và app Mac | cầu không chạy hay không lên, app Jig không mở, dựng app, cài đặt, phát hành, cập nhật tự động (Sparkle), CSP, cổng cầu |
 | `jig-svc-vo` | Khung app: thanh điều hướng, Project, Workspace | thanh điều hướng, chuyển Project, Workspace, chỉ báo Connections, nhật ký thao tác, giao diện và thành phần dùng chung giữa các màn |
-| `jig-svc-setup` | Setup | màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, phiên PROD, công cụ AWS, SSO AWS |
+| `jig-svc-setup` | Setup | màn Setup, token, Keychain, mã xác nhận, Touch ID, vai Developer/Release approver/DevOps, PROD access, trạng thái sẵn sàng PROD, công cụ AWS, SSO AWS |
 | `jig-svc-cho` | Waiting on me | Waiting on me, việc đang chờ mình duyệt |
 | `jig-svc-jenkins` | Jenkins | Jenkins, trigger build, bảng Status, gate, duyệt build, kế hoạch và chạy lô, tag |
 | `jig-svc-git` | Git | màn Git, Merge Request, MR, duyệt MR, gộp MR |

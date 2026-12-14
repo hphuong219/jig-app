@@ -18,7 +18,7 @@ Secrets › Sign in chạy `aws sso login --sso-session <s>` không kèm `--use-
 
 | AC | Chủ | Điều phải đúng | Falsifier |
 |---|---|---|---|
-| AC-357 | jig-svc-secret | CLI ≥ 2.22: argv không có `--use-device-code`, trang không hiện thẻ mã; CLI < 2.22: argv có `--use-device-code` và trang hiện mã như AC-294 | aws giả ghi argv và trả `--version` 2.43.3: argv có `--use-device-code` hoặc trang còn thẻ mã thì sai; aws giả trả 2.15: argv thiếu `--use-device-code` thì sai; `tests/sm_dang_nhap.py` (AC-294) đỏ ở phần Cancel/300 giây thì sai |
+| AC-357 | jig-svc-secret | CLI ≥ 2.22: argv không có `--use-device-code`, trang không hiện thẻ mã; CLI < 2.22: argv có `--use-device-code` và trang hiện mã như AC-294 | aws giả ghi argv và trả `--version` 2.43.3: argv có `--use-device-code` hoặc trang còn thẻ mã thì sai; aws giả trả 2.15: argv thiếu `--use-device-code` thì sai; test AC-294 ở `man/secret/tests/sm_midnight.py:322-364` đỏ ở phần Cancel/300 giây thì sai |
 
 ## Cần Authority quyết
 - Đổi FR-201 từ «Sign in bằng device code» thành «Sign in bằng PKCE, device code khi CLI cũ». Gật thì cập nhật dòng AC-294 trong PRD Midnight cho khớp.

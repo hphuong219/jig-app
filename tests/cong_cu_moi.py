@@ -164,7 +164,7 @@ if not only or "AC-101" in only:
     n = len(RECEIVED)
     k = A.send("p1", "SIT", {"ten": "a", "pp": "GET", "duong": "/h/{{KHONG_CO}}/{{identity.THIEU}}"}, ENV, sec)
     check("AC-101", "thiếu biến thì báo đủ tên và không gửi", "{{KHONG_CO}}" in k.get("loi", "") and "{{identity.THIEU}}" in k["loi"] and len(RECEIVED) == n)
-    # FR-171 (Q-M2, PRD Jig Midnight; thay luật 1.22 «env trên env đầu gõ tên, prod thêm mã»): env không phải PREPROD, PROD cần mã; PREPROD, PROD gõ tên env, không mã.
+    # FR-171 (Q-M2, PRD Jig Midnight): env không phải PREPROD, PROD cần mã; PREPROD gõ tên env, không mã; PROD gõ tên env kèm mã (AC-388, FR-239).
     # correct_code() là chốt thứ hai (ở cầu: codes.check_code, server.py đã kiểm trước); None khi đúng.
     no_code = lambda: "Type the confirmation code."  # noqa: E731
     k = A.send("p1", "UAT", {"ten": "a", "pp": "POST", "duong": "/tao", "than": "{\"a\":1}"}, ENV, sec, correct_code=no_code)
@@ -178,9 +178,14 @@ if not only or "AC-101" in only:
     check("AC-101", "SIT cũng cần mã cho request ghi (AC-307), đúng mã thì gửi", k.get("can_ma") and k2.get("ok") and len(RECEIVED) == n + 1 and RECEIVED[-1]["pp"] == "DELETE")
     A.save_settings("p2", {"goc": {"SIT": G, "PROD": G}}, ["SIT", "PROD"])
     n = len(RECEIVED)
-    k = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, correct_code=lambda: "Wrong code.")
-    k2 = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, confirm="prod", correct_code=lambda: "Wrong code.")
-    check("AC-101", "env PROD phải gõ tên env (so chữ hoa); gõ đúng thì gửi, không hỏi mã", k.get("can_go_env") == "PROD" and k2.get("ok") and len(RECEIVED) == n + 1)
+    # AC-388 (FR-239, AC-366 low+prod): PROD gõ tên env (so chữ hoa) KÈM mã; correct_code() None (mã đúng, cầu đang nhớ, Touch ID vừa qua) thay việc gõ mã
+    k = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, correct_code=lambda: None)
+    k2 = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, confirm="prod", correct_code=lambda: "Type the confirmation code.")
+    k3 = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, confirm="prod")
+    check("AC-388", "env PROD: thiếu tên env thì can_go_env; gõ đúng mà thiếu mã (hay nơi gọi không đưa chốt mã) thì can_ma; không gửi gì",
+          k.get("can_go_env") == "PROD" and k2.get("can_ma") and k3.get("can_ma") and len(RECEIVED) == n)
+    k = A.send("p2", "PROD", {"ten": "a", "pp": "PUT", "duong": "/x"}, ["SIT", "PROD"], sec, confirm="prod", correct_code=lambda: None)
+    check("AC-388", "env PROD gõ đúng tên env và có mã: gửi", k.get("ok") and len(RECEIVED) == n + 1)
     k = A.send("p1", "SIT", {"ten": "a", "pp": "GET", "duong": "//evil.example/x"}, ENV, sec)
     check("AC-101", "đường // không đổi được host: request vẫn tới đúng server của env", k.get("ok") and RECEIVED[-1]["duong"].endswith("evil.example/x"))  # http.server gộp // đầu thành /
     TOKEN_COUNT[0] = 0

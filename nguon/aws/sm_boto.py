@@ -7,9 +7,15 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
        Secret của project: tag ProvisionedBy khớp TAG (như skill: đoạn đường == TAG hay bắt đầu TAG-); không có tag thì đuôi tên là service (khớp lỏng như skill).
        --theo-repo (Project thêm ở Setup): đuôi tên phải là một service trong --services; tag ProvisionedBy chỉ để loại secret cùng tên của project khác.
        Còn lại có env thì đếm vào hidden. Tên key đọc bằng GetSecretValue NGAY TRONG TIẾN TRÌNH NÀY, chỉ in tên; value không ra khỏi đây.
+       AC-383 (FR-238): mỗi secret có `doc` — True đọc được, False AWS từ chối (AccessDenied của GetSecretValue), None lỗi khác. Không thêm lời gọi AWS.
   get --profile P --region R --out F --name N [--name N2 …]
        Ghi [{secret_key, secret_value}] (khuôn tệp của skill) vào F, quyền 600. stdout chỉ có số secret đã ghi.
-Mã thoát: 0 được · 3 SSO chưa đăng nhập hay hết hạn · 4 lỗi credential khác · 1 lỗi khác.
+       AC-383: AccessDenied của một tên không dừng cả lô; có tên bị từ chối thì KHÔNG ghi F, stdout {"tu_choi": [tên…]}, mã 5.
+  quyen --profile P --region R --arn A [--arn A2 …]
+       AC-383 (C-PROD-2): quyền GHI (secretsmanager:PutSecretValue) của role đang đăng nhập trên từng secret, bằng iam simulate-principal-policy
+       (sts → role → iam.get_role lấy ARN có path → một lượt simulate, có phân trang). KHÔNG BAO GIỜ gọi PutSecretValue.
+       In JSON {"role_arn": ..., "quyen": {arn: {"ghi": true|false|null, "ly_do": ...}}}; iam bị từ chối hay lỗi → mọi ARN ghi null («Permission not checked»).
+Mã thoát: 0 được · 3 SSO chưa đăng nhập hay hết hạn · 4 lỗi credential khác · 5 AWS từ chối đọc một số secret (get) · 1 lỗi khác.
 """
 
 from __future__ import annotations
@@ -19,6 +25,12 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
+
+DENIED = ("AccessDeniedException", "AccessDenied")  # AC-383: AWS từ chối danh tính trên một secret
+PUT = "secretsmanager:PutSecretValue"
+SIM_LO = 100  # AC-383: ARN mỗi lượt simulate (giới hạn ResourceArns của IAM); thường một lượt
+LUONG = 8  # AC-450: GetSecretValue song song, tối đa 8 luồng (client boto3 dùng chung giữa luồng được); thứ tự kết quả giữ như bản tuần tự
 
 
 def tag_hit(pb: str, project: str) -> bool:
@@ -49,7 +61,7 @@ def normalize(raw):
         return raw
 
 
-def client(a):
+def client(a, kind: str = "secretsmanager"):
     try:
         import boto3
         import botocore.exceptions as bexc
@@ -57,7 +69,7 @@ def client(a):
         print("install boto3", file=sys.stderr)
         sys.exit(1)
     try:
-        return boto3.Session(profile_name=a.profile, region_name=a.region).client("secretsmanager"), bexc
+        return boto3.Session(profile_name=a.profile, region_name=a.region).client(kind), bexc
     except (bexc.BotoCoreError, bexc.ClientError) as e:  # profile lạ, token SSO không nạp được ngay lúc dựng client
         return sso_error(e, bexc), bexc
 
@@ -96,17 +108,22 @@ def cmd_list(a) -> int:
                     hidden += 1
                     continue
                 when = s.get("LastChangedDate") or s.get("CreatedDate")
-                own.append({"name": name, "env": env.upper(), "svc": svc, "arn": s.get("ARN", ""), "changed": int(when.timestamp()) if when else 0, "keys": None})
+                own.append({"name": name, "env": env.upper(), "svc": svc, "arn": s.get("ARN", ""), "changed": int(when.timestamp()) if when else 0, "keys": None, "doc": None})
     except (bexc.BotoCoreError, bexc.ClientError) as e:
         return sso_error(e, bexc)
-    for x in own:  # tên key: đọc value trong tiến trình này, chỉ giữ tên
+    def keys_of(name):  # tên key: đọc value trong tiến trình này, chỉ giữ tên. AC-383: kèm doc (đọc được hay AWS từ chối), không lời gọi thêm
         try:
-            r = c.get_secret_value(SecretId=x["name"])
-            v = normalize(r.get("SecretString", ""))
-            x["keys"] = sorted(v) if isinstance(v, dict) else []
-            del v, r
-        except bexc.ClientError as e:
-            x["keys"] = [] if e.response["Error"]["Code"] == "ResourceNotFoundException" else None
+            v = normalize(c.get_secret_value(SecretId=name).get("SecretString", ""))
+            return (sorted(v) if isinstance(v, dict) else []), True
+        except bexc.ClientError as e:  # AccessDenied của một secret: keys=None, secret khác vẫn đọc
+            code = e.response["Error"]["Code"]
+            if code == "ResourceNotFoundException":
+                return [], True
+            return None, (False if code in DENIED else None)
+
+    with ThreadPoolExecutor(max_workers=LUONG) as ex:
+        for x, (k, d) in zip(own, ex.map(keys_of, [x["name"] for x in own])):
+            x["keys"], x["doc"] = k, d
     own.sort(key=lambda x: (envs.index(x["env"].lower()), x["name"]))
     print(json.dumps({"own": own, "hidden": hidden}))
     return 0
@@ -117,22 +134,31 @@ def cmd_get(a) -> int:
     c, bexc = client(a)
     if isinstance(c, int):
         return c
-    out = []
+
+    def one(n):
+        try:
+            r = c.get_secret_value(SecretId=n)
+        except bexc.ClientError as e:
+            if e.response["Error"]["Code"] == "ResourceNotFoundException" and "staging label" in e.response["Error"]["Message"]:
+                return {"secret_key": n, "secret_value": ""}
+            if e.response["Error"]["Code"] in DENIED:  # AC-383: một tên bị từ chối không dừng cả lô
+                return {"tu_choi": n}
+            raise
+        if "SecretString" in r:
+            return {"secret_key": n, "secret_value": normalize(r["SecretString"])}
+        return {"secret_key": n, "secret_value": base64.b64encode(r["SecretBinary"]).decode(), "binary": True}
+
+    ex = ThreadPoolExecutor(max_workers=LUONG)
     try:
-        for n in a.name:
-            try:
-                r = c.get_secret_value(SecretId=n)
-            except bexc.ClientError as e:
-                if e.response["Error"]["Code"] == "ResourceNotFoundException" and "staging label" in e.response["Error"]["Message"]:
-                    out.append({"secret_key": n, "secret_value": ""})
-                    continue
-                raise
-            if "SecretString" in r:
-                out.append({"secret_key": n, "secret_value": normalize(r["SecretString"])})
-            else:
-                out.append({"secret_key": n, "secret_value": base64.b64encode(r["SecretBinary"]).decode(), "binary": True})
+        out = list(ex.map(one, a.name))  # lỗi đầu tiên THEO THỨ TỰ tên quyết định mã thoát, như bản tuần tự
     except (bexc.BotoCoreError, bexc.ClientError) as e:
         return sso_error(e, bexc)
+    finally:
+        ex.shutdown(wait=True, cancel_futures=True)
+    denied = [x["tu_choi"] for x in out if "tu_choi" in x]
+    if denied:  # AC-383: không ghi tệp ra (cầu giữ «The file is unchanged»), chỉ tên bị từ chối
+        print(json.dumps({"tu_choi": denied}))
+        return 5
     fd = os.open(a.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
@@ -140,10 +166,55 @@ def cmd_get(a) -> int:
     return 0
 
 
+def _why_denied(role: str, r: dict) -> str:
+    org = r.get("OrganizationsDecisionDetail") or {}
+    if org.get("AllowedByOrganizations") is False:
+        return f"Role {role} cannot write this secret (PutSecretValue denied by an organization policy)."
+    return f"Role {role} cannot write this secret (PutSecretValue denied by IAM policy)."
+
+
+def cmd_quyen(a) -> int:
+    """AC-383: quyền ghi theo secret bằng iam simulate-principal-policy. Chỉ đọc chính sách; không gọi PutSecretValue."""
+    arns = list(dict.fromkeys(x for x in a.arn if x))
+    sts, bexc = client(a, "sts")
+    if isinstance(sts, int):
+        return sts
+    try:
+        me = sts.get_caller_identity().get("Arn", "")
+    except (bexc.BotoCoreError, bexc.ClientError) as e:
+        return sso_error(e, bexc)
+    m = re.search(r":assumed-role/([^/]+)/", me)
+    role, role_arn, out = (m.group(1) if m else ""), "", {}
+    unchecked = {x: {"ghi": None, "ly_do": "Permission not checked: Jig could not read the IAM policy of this role."} for x in arns}
+    try:
+        if not role:
+            raise ValueError("not an assumed role")
+        iam, _ = client(a, "iam")
+        if isinstance(iam, int):
+            raise ValueError("no iam client")
+        role_arn = iam.get_role(RoleName=role)["Role"]["Arn"]  # ARN đủ, có path /aws-reserved/sso.amazonaws.com/
+        for i in range(0, len(arns), SIM_LO):
+            kw = {"PolicySourceArn": role_arn, "ActionNames": [PUT], "ResourceArns": arns[i:i + SIM_LO]}
+            while True:
+                r = iam.simulate_principal_policy(**kw)
+                for x in r.get("EvaluationResults") or []:
+                    res = x.get("EvalResourceName")
+                    if res in unchecked and x.get("EvalActionName", PUT) == PUT:
+                        ok = x.get("EvalDecision") == "allowed"
+                        out[res] = {"ghi": ok, "ly_do": "" if ok else _why_denied(role, x)}
+                if not r.get("IsTruncated"):
+                    break
+                kw["Marker"] = r["Marker"]
+    except (bexc.BotoCoreError, bexc.ClientError, KeyError, ValueError):  # iam:GetRole / SimulatePrincipalPolicy bị từ chối: Q-A, bật kèm «Permission not checked»
+        out = {}
+    print(json.dumps({"role_arn": role_arn or me, "quyen": {x: out.get(x, unchecked[x]) for x in arns}}))
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
-    for n in ("list", "get"):
+    for n in ("list", "get", "quyen"):
         s = sub.add_parser(n)
         s.add_argument("--profile", required=True)
         s.add_argument("--region", default=os.environ.get("AWS_REGION") or "ap-southeast-1")
@@ -155,8 +226,9 @@ def main() -> int:
     s = sub.choices["get"]
     s.add_argument("--out", required=True)
     s.add_argument("--name", action="append", required=True)
+    sub.choices["quyen"].add_argument("--arn", action="append", required=True)
     a = p.parse_args()
-    return cmd_list(a) if a.cmd == "list" else cmd_get(a)
+    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen}[a.cmd](a)
 
 
 if __name__ == "__main__":

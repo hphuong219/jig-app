@@ -97,7 +97,8 @@ has = set(re.findall(r"\.(j-[\w-]+)", part))
 correct = set(re.findall(r"\bj-[a-z]+(?:-[a-z]+)*(?:--[a-z-]+)?", re.sub(r"--ic-[\w-]+", "", bridge + frame)))
 check("AC-56", "mọi class j-* đang dùng đều có định nghĩa", correct <= has, " ".join(sorted(correct - has)))
 check("AC-56", "mọi component có mặt ở trang tham khảo", all(c in sample for c in has), " ".join(sorted(c for c in has if c not in sample)))
-check("AC-56", "chốt FR-18 còn nguyên khi đổi hình thức: ô secret vẫn che, nút Show vẫn đổi lớp", ".truong input.an{-webkit-text-security:disc}" in page and "if(d.bi_mat)i.classList.add('an')" in bridge and "i.classList.toggle('an')" in bridge)
+# AC-392: bỏ kiểm «chốt FR-18: ô secret vẫn che, nút Show vẫn đổi lớp» — nó soi trang Secrets 1.22 (secret.js) đã gỡ; màn Midnight (sm.js) hiện value thẳng (M-SM12),
+# chưa có che + Show từng field. Trả lại ở AC-384/AC-385 (che value PROD, Show từng field).
 check("AC-56", "thanh-phan.css có hover, focus, disabled", all(t in part for t in (":hover", ":focus", ":disabled")))
 light = dark = midnight()
 GRANTS = [("--ink", "--surface", 7), ("--ink", "--bg", 7), ("--muted", "--surface", 4.5), ("--muted", "--bg", 4.5), ("--accent-ink", "--accent-soft", 4.5), ("--accent-ink", "--surface", 4.5), ("--on-accent", "--accent", 4.5), ("--on-nang", "--nang", 4.5),
@@ -156,7 +157,8 @@ check("AC-116", "ui/ không ghim cỡ chữ dưới 12px ngoài token", not lite
 check("AC-116", "ô nhập có viền điều khiển 3:1", "border:1px solid var(--vien-dk)" in rule(".j-o"))
 
 # AC-57: Khung và thanh công cụ gọn
-version = bridge[bridge.index("bar.append("):].split(";")[0]
+ssh_src = "".join(read(f) for f in ssh_files())  # AC-392: chỉ tìm trong mã SSH (thanh công cụ tệp); sm.js của Secrets cũng có bar.append(
+version = ssh_src[ssh_src.index("bar.append("):].split(";")[0]
 check("AC-57", "thanh công cụ tệp không còn Find, Wrap, cỡ chữ, Download, Reload from Host", not any(t in version for t in ("nut('", "mTim", "mNho", "mTo", "mTai", "nap2", "nutNgat")) and "b.nutThem" in version)
 for t, reason in (("'Toggle Word Wrap'", "Wrap"), ("'Decrease Editor Text Size'", "cỡ chữ nhỏ"), ("'Increase Editor Text Size'", "cỡ chữ lớn"), ("'Download File'", "tải về"), ("'Reload File from Host'", "lấy bản trên Host"), ("'Toggle Hidden Files'", "tệp ẩn")):
     check("AC-57", f"Bảng lệnh có đường cho {reason}", t in frame)

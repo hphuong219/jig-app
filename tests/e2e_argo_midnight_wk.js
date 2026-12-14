@@ -391,4 +391,147 @@
     if (m) { bam(qa('.modal-foot .btn', m).pop(), 'Close'); await cho(() => !modal(), 5); }
     kiem('AC-326', 'sau lô: order-svc, web đọc lại là Synced', await cho(() => /Synced/.test(chu(row('sit-pay-web'))) && !/OutOfSync/.test(chu(row('sit-pay-web'))), 15) && /Synced/.test(chu(row('sit-pay-order-svc'))) && !/OutOfSync/.test(chu(row('sit-pay-order-svc'))), [chu(row('sit-pay-web')), chu(row('sit-pay-order-svc'))]);
   });
+
+  // ── FR-275 (AC-511): ánh xạ app -> (repo, env) ở cầu sống 10 phút. tv511moc: Service links của web (mốc cho .sh: GET …/sit-pay-web/managed-resources đầu tiên
+  // sau lần POST /sync cuối); .sh chờ 21 s (đệm bảng 20 s hết); tv511: Why? rồi Logs của web. Script .sh đọc argo.jsonl: từ mốc tới hết không có GET /api/v1/applications ──
+  KB.tv511moc = buoc('AC-511', async () => {
+    await cho(() => !q('.ag-prog', row('sit-pay-order-svc')) && !q('.ag-prog', row('sit-pay-web')) && !modal(), 15);
+    bam(q('[data-a=links]', row('sit-pay-web')), 'Service links của web (mốc)');
+    const p = await cho(() => q('.ag-links') && qa('.ag-lk', q('.ag-links')).length > 0 && q('.ag-links'), 15);
+    kiem('AC-511', 'mốc: Service links của web đọc được', !!p, p && chu(p));
+    phim(D().body, 'Escape'); D().body.click(); await ngu(300);
+  });
+  KB.tv511 = buoc('AC-511', async () => {
+    bam(q('.ag-why', row('sit-pay-web')), 'Why? của web');
+    const d = await cho(() => { const x = drawer(); return x && q('.ag-why-d', x) && x; }, 25);
+    kiem('AC-511', 'qua 21 s sau bảng: Why? của web đọc xong, không «not in the Argo list»', !!d && chu(q('h2', d)) === 'Why? · sit-pay-web' && !/not in the Argo list/.test(chu(d)),
+      d ? chu(q('h2', d)) : chu(drawer()));
+    await dongDrawer();
+    if (!q('.ag-detail', row('sit-pay-web'))) { bam(q('.ag-exp', row('sit-pay-web')), '› của web'); await cho(() => q('.ag-detail', row('sit-pay-web'))); }
+    const pr = qa('.ag-pod', row('sit-pay-web')).find((x) => /web-3c1d-aaaa1/.test(chu(x)));
+    bam(pr && q('[data-a=podlog]', pr), 'Logs của web-3c1d-aaaa1');
+    const l = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    kiem('AC-511', 'Logs của web-3c1d-aaaa1 có dòng', !!l, chu(drawer()));
+    await dongDrawer();
+    await ngu(500);
+  });
+
+  // ── FR-275 (AC-512): Pod logs từ menu ⋯ của ledger, Why? của ledger nguội (.sh chờ 11 s trước khối này): cầu đọc container bằng log-dich (resource-tree + manifest pod),
+  // trang gọi /argo/log/c, không /argo/vi-sao. Mốc cho .sh: GET …/sit-pay-ledger/managed-resources cuối (Service links của ledger). Script .sh đọc argo.jsonl:
+  // từ mốc tới GET logs đầu tiên của ledger-5d8b-q9wzt có ≤ 2 request của ledger, không /events (Why?) ──
+  KB.log512 = buoc('AC-512', async () => {
+    bam(q('[data-a=links]', row('sit-pay-ledger')), 'Service links của ledger (mốc)');
+    const p = await cho(() => q('.ag-links') && /ledger/.test(chu(q('.ag-links'))) && q('.ag-links'), 15);
+    kiem('AC-512', 'mốc: Service links của ledger đọc được', !!p, p && chu(p));
+    phim(D().body, 'Escape'); D().body.click(); await ngu(300);
+    bam(q('[data-a=more]', row('sit-pay-ledger')), '⋯ của ledger');
+    const mm = await cho(() => q('.ag-menu'), 5);
+    bam(mm && q('[data-act=logs]', mm), 'Pod logs trong menu ⋯');
+    const d = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    kiem('AC-512', 'Pod logs của ledger từ menu ⋯: có dòng, pod ledger-5d8b-q9wzt, container app (cầu đọc qua /argo/log/c)', !!d && q('[data-l=pod]', d).value === 'ledger-5d8b-q9wzt'
+      && qa('[data-l=ctr] option', d).map(chu).join(',') === 'app,istio-proxy', d ? [q('[data-l=pod]', d).value, qa('[data-l=ctr] option', d).map(chu)] : chu(drawer()));
+    await dongDrawer();
+    await ngu(500);
+  });
+
+  // ── FR-275 (AC-515, Q1-10 a): Show full của log 20 000 dòng (cờ log-dai-sit-pay-ledger của Argo giả, .sh đặt trước khối này) dựng một cửa sổ ≤ 2 000 dòng
+  // trong WKWebView thật; gõ ô tìm vẫn ≤ 2 000 dòng, số khớp đúng; cuộn scrollTop = 0 thì thấy dòng 1; ↑ tới dòng khớp đầu ──
+  KB.log515 = buoc('AC-515', async () => {
+    bam(q('[data-a=more]', row('sit-pay-ledger')), '⋯ của ledger');
+    const mm = await cho(() => q('.ag-menu'), 5);
+    bam(mm && q('[data-act=logs]', mm), 'Pod logs trong menu ⋯');
+    const d = await cho(() => { const x = drawer(); return x && qa('.ag-ln', x).length > 0 && x; }, 25);
+    bam(d && q('[data-l=full]', d), 'Show full');
+    const st = await cho(() => d && /^20000 lines/.test(chu(q('[data-stat]', d))) && q('[data-stat]', d), 30);
+    const box = d && q('[data-log]', d), n0 = d ? qa('.ag-ln', d).length : -1, cuoi = d ? qa('.ag-ln .ag-msg', d).pop() : null;
+    kiem('AC-515', 'Show full 20 000 dòng: dựng ≤ 2 000 .ag-ln, ở cuối log (seq=20000), chữ Showing the whole run · 20000 lines', !!st && n0 > 0 && n0 <= 2000 && /seq=20000\b/.test(chu(cuoi))
+      && /Showing the whole run · 20000 lines/.test(chu(q('[data-full]', d))), [st && chu(st), n0, cuoi && chu(cuoi), d && chu(q('[data-full]', d))]);
+    go(q('[data-l=q]', d), 'seq=0001 ');
+    const h = await cho(() => /of 1 lines/.test(chu(q('[data-hits]', d))) && q('[data-hits]', d), 5);
+    const n1 = qa('.ag-ln', d).length, cur = q('.ag-ln.cur .ag-msg', d);
+    kiem('AC-515', 'gõ ô tìm: ≤ 2 000 .ag-ln, «1 of 1 lines», dòng seq=0001 mang .cur (ngoài cửa sổ cuối)', !!h && n1 <= 2000 && /seq=0001 /.test(chu(cur)), [h && chu(h), n1, cur && chu(cur)]);
+    go(q('[data-l=q]', d), '');
+    await ngu(400);
+    box.scrollTop = box.scrollHeight; await ngu(400);
+    box.scrollTop = 0;
+    const dau = await cho(() => { const x = q('.ag-ln .ag-msg', d); return x && /seq=0001 /.test(chu(x)) && x; }, 5);
+    kiem('AC-515', 'cuộn scrollTop = 0 thấy dòng 1 (seq=0001), vẫn ≤ 2 000 .ag-ln', !!dau && qa('.ag-ln', d).length <= 2000, [chu(q('.ag-ln .ag-msg', d)), qa('.ag-ln', d).length]);
+    await dongDrawer();
+    await ngu(500);
+  });
+
+  // ── FR-290 (AC-550): cầu GET /argo/tim gọi từ trang (JIG.get của iframe, đúng Project pay, như khối «Other apps» của AC-551 sẽ gọi). Gõ s, st, sto, stoc, stock:
+  // hai chữ đầu dưới 3 ký tự trả rỗng (ngan); stock ra sit-kho-stock-svc (repo ngoài Project) với ảnh rút gọn, không ra uat-kho-stock-svc, không ra app của bảng;
+  // q là đoạn cuối ảnh (proxyv2) ra theo ảnh; tag ảnh (v2.1) và host registry không ra. Số GET /api/v1/applications: khối .sh đếm qua cầu (sau WK) ──
+  KB.tim550 = buoc('AC-550', async () => {
+    const J = Wn().JIG, kq5 = [];
+    for (const x of ['s', 'st', 'sto', 'stoc', 'stock']) kq5.push(await J.get('/argo/tim?env=SIT&q=' + encodeURIComponent(x)));
+    const ten5 = (k) => (k.apps || []).map((a) => a.ten);
+    kiem('AC-550', '«s», «st» (dưới 3 ký tự): apps rỗng, ngan', kq5[0].ngan && kq5[1].ngan && !kq5[0].apps.length && !kq5[1].apps.length, kq5.slice(0, 2));
+    const s = (kq5[4].apps || []).find((a) => a.ten === 'sit-kho-stock-svc') || {};
+    kiem('AC-550', '«sto», «stoc», «stock»: ra sit-kho-stock-svc (repo ngoài Project), khop ten, ảnh cfm/kho/stock-svc và istio/proxyv2 (không host, tag, digest)',
+      [2, 3, 4].every((i) => ten5(kq5[i]).join() === 'sit-kho-stock-svc') && s.khop === 'ten' && JSON.stringify(s.anh) === '["cfm/kho/stock-svc","istio/proxyv2"]' && s.sync && s.health,
+      kq5.slice(2).map(ten5).concat([s]));
+    const anh = await J.get('/argo/tim?env=SIT&q=proxyv2'), tag = await J.get('/argo/tim?env=SIT&q=v2.1'), host = await J.get('/argo/tim?env=SIT&q=registry.example');
+    const bang = await J.get('/argo/tim?env=SIT&q=order-svc'), uat = await J.get('/argo/tim?env=UAT&q=stock');
+    kiem('AC-550', 'đoạn cuối ảnh (proxyv2) ra theo ảnh; tag ảnh, host registry không ra; app của bảng (sit-pay-order-svc) không ra; UAT chỉ ra uat-kho-stock-svc',
+      ten5(anh).includes('sit-kho-stock-svc') && anh.apps.every((a) => a.khop === 'anh') && !ten5(anh).some((t) => /^sit-pay-/.test(t))
+      && !ten5(tag).length && !ten5(host).length && !ten5(bang).length && ten5(uat).join() === 'uat-kho-stock-svc', [ten5(anh), ten5(tag), ten5(host), ten5(bang), ten5(uat)]);
+  });
+
+  // ── FR-291 (AC-551, M-A13): khối «Other apps» dưới bảng qua ô tìm thật. «st» không hiện khối; «stock» ra sit-kho-stock-svc (repo ngoài Project) không nút ghi,
+  // không ô chọn; Why? chỉ đọc (không Actions, Sync…, Delete pod…, Delete Secret…) có Logs, Logs có dòng; đổi UAT ra uat-kho-stock-svc, không còn sit-…;
+  // Compare ẩn khối. Không POST/DELETE nào tới kho-stock: khối .sh đếm ở argo.jsonl sau WK ──
+  KB.tim551 = buoc('AC-551', async () => {
+    const qi = q('[data-q]'), box = () => q('[data-oth]');
+    go(qi, 'st'); await ngu(800);
+    kiem('AC-551', 'gõ «st» (2 ký tự): khối Other apps ẩn', !hien(box()), chu(box()));
+    go(qi, 'stock');
+    const r = await cho(() => q('[data-oth] [data-oth-app="sit-kho-stock-svc"]'), 30);
+    const ghi = qa('[data-a], .check, [data-pick], [data-app], .ag-item', box());
+    kiem('AC-551', 'gõ «stock»: khối Other apps dưới bảng có sit-kho-stock-svc, có Why? và Open in Argo, không nút ghi, ô chọn, data-app',
+      !!r && hien(box()) && !ghi.length && !!q('[data-o=why]', r) && /\/applications\/sit-kho-stock-svc$/.test((q('a[data-o=argo]', r) || { getAttribute: () => '' }).getAttribute('href') || '')
+      && !q('[data-list] [data-oth-app]'), [chu(box()).slice(0, 300), ghi.length]);
+    bam(r && q('[data-o=why]', r), 'Why? của sit-kho-stock-svc');
+    const d = await cho(() => { const x = drawer(); return x && q('.ag-why-sum', x) && x; }, 30);
+    kiem('AC-551', 'Why? của app tìm thấy: đọc được, «read only, outside this project», không Actions, Sync…, Delete pod…, Delete Secret…, Restart one by one; có Logs',
+      !!d && /read only, outside this project/.test(chu(q('.drawer-head', d))) && !qa('h4', d).some((h) => chu(h) === 'Actions')
+      && !q('[data-w=sync], [data-w=delpod], [data-w=secret], [data-w=restart1]', d) && !!q('[data-w=logs]', d), d ? chu(d).slice(0, 400) : 'không mở Why?');
+    bam(d && q('[data-w=logs]', d), 'Logs trong Why?');
+    const l = await cho(() => { const x = drawer(); return x && x.closest('.ag-log-drawer, .drawer-wrap') && qa('.ag-ln', x).length > 0 && x; }, 30);
+    kiem('AC-551', 'Logs của app tìm thấy có dòng log', !!l, l ? chu(l).slice(0, 300) : 'không có dòng log');
+    await dongDrawer();
+    bam(q('#env-chung [data-env="UAT"]'), 'env UAT');
+    const u = await cho(() => q('[data-oth] [data-oth-app="uat-kho-stock-svc"]'), 30);
+    kiem('AC-551', 'đổi UAT: khối có uat-kho-stock-svc, không còn sit-kho-stock-svc', !!u && !q('[data-oth] [data-oth-app^="sit-"]'), chu(box()).slice(0, 300));
+    bam(q('[data-mode] [data-m=cmp]'), 'Compare environments'); await ngu(600);
+    kiem('AC-551', 'Compare environments: khối Other apps ẩn', !hien(box()), chu(box()).slice(0, 200));
+    bam(q('[data-mode] [data-m=latest]'), 'Latest'); await ngu(300);
+    bam(q('#env-chung [data-env="SIT"]'), 'env SIT');
+    go(qi, ''); await cho(() => !hien(box()), 5); await cho(KB.san, 20);
+  });
+
+  // ── FR-291 (AC-556): nút «Add this repo to Project…» trên dòng Other apps. «stock» → nút có trên sit-kho-stock-svc (goi_y stock-svc, vao_bang); bấm mở hộp
+  // JIG.addRepo của vo với ô tên stock-svc; Cancel → không đọc lại bảng hay tìm lại (0 request moi=1 từ trang), hộp đóng, không POST /du-an/*.
+  // Luồng Find + Add đủ dựa vào Find giả của vo (tests/e2e_ws_kho.py) nên không ở đây ──
+  KB.tim556 = buoc('AC-556', async () => {
+    const qi = q('[data-q]'), W = Wn(), goc = W.fetch, ds = [];
+    W.fetch = function (u, o) { ds.push([String((o && o.method) || 'GET'), String(u)]); return goc.apply(this, arguments); };
+    try {
+      go(qi, 'stock');
+      const r = await cho(() => q('[data-oth] [data-oth-app="sit-kho-stock-svc"]'), 30);
+      const b = r && q('[data-o=add]', r);
+      kiem('AC-556', 'gõ «stock»: dòng sit-kho-stock-svc có nút «Add this repo to Project…» đang bật', !!b && chu(b) === 'Add this repo to Project…' && !b.disabled, r ? chu(r).slice(0, 300) : 'không có dòng');
+      const n0 = ds.length;
+      bam(b, 'Add this repo to Project…');
+      const m = await cho(() => q('[data-ar-repo]'), 10);
+      kiem('AC-556', 'bấm: hộp JIG.addRepo mở, ô tên repo là stock-svc', !!m && m.value === 'stock-svc', m ? m.value : 'không mở hộp');
+      bam(q('[data-ar-huy]'), 'Cancel của hộp');
+      const dong = await cho(() => !q('[data-ar-repo]'), 10); await ngu(1500);
+      const sau = ds.slice(n0);
+      kiem('AC-556', 'Cancel: hộp đóng, trang không đọc lại bảng hay tìm lại (0 request moi=1), không POST /du-an/*',
+        !!dong && !sau.some(([, u]) => /moi=1/.test(u)) && !sau.some(([mm, u]) => mm !== 'GET' && /\/du-an\//.test(u)), sau);
+    } finally { W.fetch = goc; }
+    go(qi, ''); await cho(() => !hien(q('[data-oth]')), 5); await cho(KB.san, 20);
+  });
 })();

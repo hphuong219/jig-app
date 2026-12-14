@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""do_tang_toc.py — số đo PRD tăng tốc Nhóm 2, phần Argo (D-110). ĐẾM, không đo hệ thật.
+
+    python3 man/argo/tests/do_tang_toc.py [AC-5xx]
+
+Cầu Argo (man/argo/cau) và argo_token.py chạy thật với skill argo của repo (bo-skill/argo) và một Argo giả trên 127.0.0.1 có đếm, trễ 0,15 s mỗi request
+(khuôn của argo_cau_midnight.py). `security` giả có đếm (JIG_SECURITY_BIN). Tiến trình con: bọc subprocess.Popen (subprocess.run đi qua nó) trong tiến trình này
+(chỉ con trực tiếp của cầu; cháu do app-ds tự mở không đếm). In bảng, một dòng mỗi thao tác:
+GET danh sách app (/api/v1/applications), mọi request Argo, tiến trình con, app-ds, lời gọi security, can-i, ms.
+Không mạng ngoài 127.0.0.1, không Keychain thật: HOME, DEVOPS_TOOL_HOME, PATH trỏ vào thư mục tạm (xoá khi xong).
+"""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+G = Path(__file__).resolve().parent.parent.parent.parent
+sys.path.insert(0, str(G))
+T = Path(tempfile.mkdtemp(prefix="jig-argo-do-"))
+LOCK = threading.Lock()
+GOI = []  # (phương thức, đường)
+CON = []  # argv tiến trình con trực tiếp
+DELAY = 0.15
+uid = [0]
+
+
+def iso(s):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))
+
+
+def node(kind, ten, parent=None, health="Healthy"):
+    uid[0] += 1
+    return {"kind": kind, "version": "v1", "group": "apps" if kind == "ReplicaSet" else "", "name": ten, "namespace": "sit", "uid": f"u{uid[0]}", "health": {"status": health},
+            "createdAt": iso(600), "info": [{"name": "Restart Count", "value": "0"}], **({"parentRefs": [{"kind": "ReplicaSet", "name": parent, "namespace": "sit", "group": "apps"}]} if parent else {})}
+
+
+def app(ten):
+    return {"metadata": {"name": ten}, "spec": {"project": "cfm", "destination": {"namespace": "sit"}, "source": {"targetRevision": "main", "path": "k8s"}},
+            "status": {"sync": {"status": "OutOfSync", "revision": "f" * 40}, "health": {"status": "Healthy"}, "summary": {"images": [f"reg/{ten.split('-', 2)[2]}:rc-1.0.0"]},
+                       "resources": [{"kind": "Deployment", "name": ten, "namespace": "sit", "status": "OutOfSync"}],
+                       "operationState": {"phase": "Succeeded", "finishedAt": iso(300), "startedAt": iso(320), "operation": {"initiatedBy": {"username": "lan"}}}}}
+
+
+APPS = ["sit-cfm-bff-portal", "sit-cfm-conversation", "sit-cfm-marketplace-web"]
+STORE = {a: app(a) for a in APPS}
+TREE = {a: [node("ReplicaSet", a.split("-", 2)[2] + "-7f9c"), node("Pod", a.split("-", 2)[2] + "-7f9c-aaaaa", a.split("-", 2)[2] + "-7f9c")] for a in APPS}
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def tra(self, code, body):
+        b = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        with LOCK:
+            GOI.append(("GET", u.path))
+        time.sleep(DELAY)
+        if u.path == "/api/v1/applications":
+            return self.tra(200, {"items": list(STORE.values())})
+        if u.path.startswith("/api/v1/account/can-i/"):
+            return self.tra(200, {"value": "yes"})
+        n = u.path.removeprefix("/api/v1/applications/").split("/")
+        if n[0] not in STORE:
+            return self.tra(404, {"message": "not found"})
+        tail = n[1] if len(n) > 1 else ""
+        if tail == "resource-tree":
+            return self.tra(200, {"nodes": TREE[n[0]]})
+        if tail in ("managed-resources", "events"):
+            return self.tra(200, {"items": []})
+        if tail == "resource" and "kind=Pod" in u.query:  # AC-512: manifest pod, hai container
+            return self.tra(200, {"manifest": json.dumps({"spec": {"containers": [{"name": "app"}, {"name": "istio-proxy"}]}, "status": {"containerStatuses": []}})})
+        if tail == "logs":
+            return self.tra(200, {"result": {"content": "started", "timeStampStr": iso(1)}})
+        if tail == "revisions":
+            return self.tra(200, {"author": "Lan <lan@example.test>", "message": "m"})
+        return self.tra(200, STORE[n[0]])
+
+    def do_POST(self):
+        with LOCK:
+            GOI.append(("POST", urllib.parse.urlparse(self.path).path))
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        time.sleep(DELAY)
+        return self.tra(200, {})
+
+
+sv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+sv.daemon_threads = True
+threading.Thread(target=sv.serve_forever, daemon=True).start()
+
+shutil.copytree(G / "bo-skill/argo", T / "goc/.skills/argo")
+(T / "goc/devops.env").write_text("")
+(T / "bin").mkdir()
+(T / "bin/security").write_text(f"#!/bin/sh\necho x >> {T}/security.dem\nexit 44\n")
+(T / "bin/security").chmod(0o755)
+(T / "argo.token").write_text("x." + base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 7200, "sub": "np"}).encode()).decode().rstrip("=") + ".y")
+for k in ("ARGO_PROD_URL", "ARGO_URL", "ARGO_PROD_TOKEN", "ARGO_NONPROD_TOKEN", "HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "JIG_PREPROD_USES"):
+    os.environ.pop(k, None)
+os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"), CAU_AWS_PY=str(T / "khong-co.py"),
+                  CAU_ARGO_TOKEN=str(T / "argo.token"), ARGO_NONPROD_URL=f"http://127.0.0.1:{sv.server_port}", JIG_SECURITY_BIN=str(T / "bin/security"),
+                  CAU_TO_CHUC_TEP=str(T / "cfg/to-chuc.json"), PATH=str(T / "bin") + ":" + os.environ["PATH"], NO_PROXY="127.0.0.1")
+
+_popen = subprocess.Popen
+
+
+def _ghi(a):
+    with LOCK:
+        CON.append([str(x) for x in (a if isinstance(a, (list, tuple)) else [a])])
+
+
+class Popen(_popen):
+    def __init__(self, a, *k, **kw):
+        _ghi(a)
+        super().__init__(a, *k, **kw)
+
+
+subprocess.Popen = Popen  # subprocess.run cũng đi qua Popen: đếm một lần
+
+import du_an  # noqa: E402
+from cau import runner  # noqa: E402
+from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
+
+DONG = []
+
+
+def dem(ten, f):
+    """Một dòng bảng: chạy f rồi đếm những gì nó gây ra."""
+    sec = T / "security.dem"
+    with LOCK:
+        g0, c0 = len(GOI), len(CON)
+    s0 = len(sec.read_text().splitlines()) if sec.is_file() else 0
+    t0 = time.time()
+    kq = f()
+    ms = int((time.time() - t0) * 1000)
+    with LOCK:
+        g, c = GOI[g0:], CON[c0:]
+    DONG.append((ten, sum(1 for x in g if x == ("GET", "/api/v1/applications")), len(g), len(c), sum(1 for x in c if "app-ds" in x),
+                 (len(sec.read_text().splitlines()) if sec.is_file() else 0) - s0, sum(1 for x in g if "/can-i/" in x[1]), ms,
+                 "" if isinstance(kq, dict) and not kq.get("loi") else "LOI " + json.dumps(kq, ensure_ascii=False)[:120]))
+    return kq
+
+
+def qua_20s():
+    """Như 20 giây đã trôi: đệm bảng mọi env (argo-app) và bảng SIT (argo-bang:SIT) hết hạn; Why?, links đệm theo app nên cũng nguội."""
+    for k in ("argo-app", "argo-bang:SIT"):
+        runner.delete_buffer(k)
+    for k in [k for k in list(runner.memory) if "|argo-why:" in k or "|argo-links:" in k]:
+        runner.memory.pop(k, None)
+
+
+def ac_511():
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        A = APPS[0]
+        for ten, f in (("Why?", lambda: argo.why(A)), ("Links", lambda: argo.links(A)), ("Sync mở", lambda: argo.sync_plan(A)),
+                       ("Hard refresh", lambda: argo.hard_refresh(A)), ("Restart mở", lambda: argo_xoa.open_plan(A, "rs"))):
+            qua_20s()
+            dem(f"{ten} (đệm bảng nguội)", f)
+        qua_20s()
+        k1 = dem("lô Sync: mở app 1", lambda: argo.sync_plan(APPS[0]))
+        dem("lô Sync: gửi app 1", lambda: argo.sync_run(k1.get("ma", ""), "SIT", ""))
+        dem("lô Sync: mở app 2", lambda: argo.sync_plan(APPS[1]))
+        dem("lô Sync: mở app 3", lambda: argo.sync_plan(APPS[2]))
+
+
+def ac_512():
+    """Mở Pod logs từ menu dòng, app 20 pod. Cách cũ: trang GET /argo/vi-sao (Why? đầy đủ) rồi /argo/log trúng đệm Why?. Cách mới: /argo/log/c rồi /argo/log.
+    Cột request Argo kể cả GET /logs (1 mỗi lần đọc log)."""
+    A = APPS[0]
+    base = A.split("-", 2)[2]
+    old = TREE[A]
+    TREE[A] = [node("ReplicaSet", base + "-7f9c")] + [node("Pod", f"{base}-7f9c-{i:05d}", base + "-7f9c") for i in range(20)]
+    P = f"{base}-7f9c-00000"
+    try:
+        with du_an.scope(du_an.code()):
+            dem("bảng SIT (nạp, ánh xạ AC-511 ấm)", lambda: argo.table("SIT"))
+            qua_20s()
+            runner.delete_buffer("argo-logdich:" + A)
+            dem("cách cũ: Why? đầy đủ + log", lambda: (argo.why(A), argo_log.view(A, P, "app", False, False))[1])
+            qua_20s()
+            runner.delete_buffer("argo-logdich:" + A)
+            dem("mở log: /argo/log/c (đệm lạnh)", lambda: argo_log.containers(A, P))
+            dem("mở log: /argo/log", lambda: argo_log.view(A, P, "app", False, False))
+            dem("đổi container (đệm nóng)", lambda: argo_log.view(A, P, "istio-proxy", False, False))
+            dem("Previous run (đệm nóng)", lambda: argo_log.view(A, P, "app", True, False))
+            dem("pod khác: /argo/log/c", lambda: argo_log.containers(A, f"{base}-7f9c-00001"))
+    finally:
+        TREE[A] = old
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512}
+
+try:
+    chon = [a for a in sys.argv[1:] if a in AC] or list(AC)
+    for ma in chon:
+        DONG.append((f"== {ma}",))
+        AC[ma]()
+finally:
+    sv.shutdown()
+    shutil.rmtree(T, ignore_errors=True)
+
+print("| thao tác | GET danh sách | request Argo | tiến trình con | app-ds | security | can-i | ms | ghi chú |")
+print("|---|---|---|---|---|---|---|---|---|")
+for d in DONG:
+    print("| " + " | ".join(str(x) for x in d + ("",) * (9 - len(d))) + " |")
