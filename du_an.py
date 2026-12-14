@@ -368,7 +368,10 @@ def khuon(p: dict | None = None) -> dict | None:
             repos[r] = {"muc": x["muc"], "khuon": str(x.get("khuon") or ""), "ly_do": str(x.get("ly_do") or "")[:200], "trong": bool(x.get("trong")),
                         "bang_chung": [str(b)[:160] for b in (x.get("bang_chung") or [])[:4]]}
     ngoai = [str(t).strip() for t in k.get("nguon_ngoai") or [] if isinstance(t, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*\*?", t.strip())]
-    kieu = "cfm" if k.get("kieu") == "cfm" and cfm_repos(p) else "node"  # AC-623: Project thêm mang repo Go-ClassForMe đi đường so của ClassForMe
+    # AC-623: Project thêm mang repo Go-ClassForMe đi đường so của ClassForMe. AC-630: tính lại lúc đọc, không chờ Rescan: có repo CFM_GROUP đúng đường GitLab
+    # quét ra khuôn cfm là đủ, kể cả khi Project có repo web khuôn node/web (lượt Rescan cũ ghi "node"). Mỗi lượt so một khuôn: repo web ngoài CFM_GROUP không so.
+    cfm = cfm_repos(p)
+    kieu = "cfm" if cfm and (k.get("kieu") == "cfm" or any(repos.get(r, {}).get("khuon") == "cfm" and repos[r]["muc"] == "co_the" for r in cfm)) else "node"
     return {"kieu": kieu, "repos": repos, "nguon_ngoai": ngoai, "quet": k.get("quet") if isinstance(k.get("quet"), dict) else {}}
 
 

@@ -148,5 +148,22 @@ with du_an.scope("cfm-ren"):
 q = du_an.find("cfm-ren")
 check("Project cùng tên repo nhưng khác đường GitLab: khuon đọc ra node, không repo cfm nào vào phép so", du_an.khuon(q)["kieu"] == "node" and du_an.compared_repos(q) == ["admin-console-web"], [du_an.khuon(q)["kieu"], du_an.compared_repos(q)])
 
+# 6. AC-630: như classforme-viper trên Mac 2026-12-14 — marketplace-web quét ra co_the khuôn node nên lượt Rescan của 2.2.1 ghi kieu "node";
+# du_an.khuon tính lại lúc đọc: repo CFM_GROUP đúng đường GitLab có khuôn cfm thì đi đường cfm, so đủ repo CFM (không chỉ 2 repo web)
+VQ = {**QUET, "marketplace-web": row("co_the", "node", "Node app"), "edu-sf-payment-client": row("chua_danh_gia", "java", "Java")}
+VREPOS = {**REPOS, "edu-sf-payment-client": {"nhom": "boundaries", "jenkins": "x/{env}/edu-sf-payment-client", "gitlab": f"{GOC}/boundaries/edu-sf-payment-client"}}
+VK = {"kieu": "node", "repos": VQ, "nguon_ngoai": [], "quet": {"luc": "2026-12-14 10:00", "phien_ban": 1}}
+V2 = {**VIPER, "repos": VREPOS, "khuon": VK, "doi_chieu": True}
+k6 = du_an.khuon(V2)
+check("AC-630 du-an.json kieu node (Rescan 2.2.1) có repo web node lẫn vào: khuon đọc ra cfm", k6["kieu"] == "cfm" and set(k6["repos"]) == set(VREPOS), k6["kieu"])
+check("AC-630 compared_repos = 12 repo CFM_GROUP (mã cũ ra 2 repo web)", sorted(du_an.compared_repos(V2)) == sorted(du_an.CFM_GROUP), du_an.compared_repos(V2))
+check("AC-630 lượt Rescan mới vẫn ghi node (ghi không đổi) nhưng đọc ra cfm", project.khuon_of(VQ)["kieu"] == "node" and project.suggested(VQ)
+      and du_an.khuon({**V2, "khuon": project.khuon_of(VQ)})["kieu"] == "cfm", "")
+V3 = {**V2, "repos": {r: {**m, "gitlab": "khac/" + r} for r, m in VREPOS.items()}}
+check("AC-630 cùng bảng mức nhưng đường GitLab khác ClassForMe: vẫn node, chỉ so repo web", du_an.khuon(V3)["kieu"] == "node"
+      and sorted(du_an.compared_repos(V3)) == ["admin-console-web", "marketplace-web"], du_an.compared_repos(V3))
+V4 = {**V2, "khuon": {**VK, "repos": {**VQ, **{r: row("chua_danh_gia", "", "Repo has no code yet") for r in GO + ["mock-service"]}}}}
+check("AC-630 repo CFM chưa quét ra khuôn cfm (chưa có mã): không tự nhận cfm", du_an.khuon(V4)["kieu"] == "node", du_an.khuon(V4)["kieu"])
+
 print(f"{so - sai}/{so} ok")
 sys.exit(1 if sai else 0)
