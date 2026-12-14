@@ -258,7 +258,29 @@ def ac626():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-128": ac128, "FR-215": fr215_goi}
+def ac627():
+    """Chỉ phát hành bản ký bằng chứng chỉ ghim (AC-627, FR-296): phat-hanh.sh đọc vân tay ở app/ky-chung-chi.sha1 (giữ chỗ CHUA_CO thì dừng, không biến môi trường nào thay được),
+    kiem_ky chặn DR có cdhash, TeamIdentifier khác «not set», DR thiếu certificate leaf = H"<sha1>"; gọi kiem_ky ngay sau codesign --verify --deep, trước goi và hdiutil;
+    ghim và mở keychain jig-ky (security unlock-keychain không -p, khoá lại khi thoát) trước build-app.sh; errSecInternalComponent được giải thích; nhánh SSH cấp tty (-t)."""
+    p = read("phat-hanh.sh")
+    ma = "\n".join(l.split(" #", 1)[0] for l in p.splitlines() if not l.lstrip().startswith("#"))
+    pin = [l.strip() for l in read("app/ky-chung-chi.sha1").splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    ghim = re.search(r"(?ms)^ghim\(\) \{(.*?)^\}", p)
+    kiem = re.search(r"(?ms)^kiem_ky\(\) \{(.*?)^\}", p)
+    i = {k: ma.find(k) for k in ("SHA=$(ghim) || exit 1", "security unlock-keychain \"$KCP\"", "zsh build-app.sh", 'codesign --verify --deep "$A"', 'kiem_ky "$A" "$SHA" || exit 1', "\ngoi ", "hdiutil create")}
+    return bool(
+        len(pin) == 1 and (pin[0] == "CHUA_CO" or re.fullmatch(r"[0-9a-fA-F]{40}", pin[0]))
+        and ghim and kiem and all(v > 0 for v in i.values()) and sorted(i.values()) == list(i.values())
+        and "CHUA_CO" in ghim.group(1) and "return 1" in ghim.group(1) and "CONTRIBUTING.md §5" in ghim.group(1) and "ky-chung-chi.sha1" in ghim.group(1)
+        and not re.search(r"\$\{?JIG_\w*SHA", p)
+        and "grep -qi 'cdhash'" in kiem.group(1) and "TeamIdentifier=" in kiem.group(1) and '"not set"' in kiem.group(1)
+        and 'grep -qiF "certificate leaf = H\\"$S\\""' in kiem.group(1) and kiem.group(1).count("return 1") >= 4
+        and "unlock-keychain -p" not in p and "security lock-keychain" in p and "errSecInternalComponent" in ma
+        and "exec $E -t mac" in ma
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:
