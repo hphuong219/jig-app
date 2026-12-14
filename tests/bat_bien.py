@@ -200,13 +200,13 @@ def ac403():
 
 
 def ac405():
-    """Tài liệu Check for Updates (FR-253): CONTRIBUTING §5 nhắc Jig-X.Y.Z.zip, appcast.xml, -github, latest cho hotfix, câu 2.1.1 và 2.1.2; Read-first hết 'does not check for updates by itself' và có Check for Updates; SECURITY nhắc Check for Updates; CHANGELOG [Unreleased] có câu 2.1.1 / 2.1.2."""
+    """Tài liệu Check for Updates (FR-253): CONTRIBUTING §5 nhắc Jig-X.Y.Z.zip, appcast.xml, -github, latest cho hotfix, câu 2.1.1 và 2.1.2; Read-first hết 'does not check for updates by itself' và có Check for Updates; SECURITY nhắc Check for Updates; CHANGELOG [Unreleased] hay [2.2.0] có Check for Updates và câu 2.1.1 / 2.1.2."""
     c = read("CONTRIBUTING.md")
     p5 = c.split("## 5. Phát hành", 1)[-1]
     p5 = re.split(r"\n## ", p5, maxsplit=1)[0]
     rf, sc, cl = read("app/Read-first.txt"), read("SECURITY.md"), read("CHANGELOG.md")
-    un = re.search(r"## \[Unreleased\](.*?)\n## \[", cl, re.S)
-    un = un.group(1) if un else ""
+    # mục ghi Check for Updates: [Unreleased] trước phát hành, [2.2.0] (mục đầu có nút) sau phát hành
+    un = next((m for m in re.split(r"\n## \[", cl) if m.startswith(("Unreleased]", "2.2.0]")) and "Check for Updates" in m), "")
     return (
         all(x in p5 for x in ("Jig-X.Y.Z.zip", "appcast.xml", "-github"))
         and re.search(r"hotfix[^\n]*latest|latest[^\n]*hotfix|Hotfix[^\n]*latest", p5, re.I) is not None
