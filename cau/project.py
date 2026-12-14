@@ -88,14 +88,21 @@ def scan_code(paths: dict, line=lambda x: None, started=None) -> dict:
     return k
 
 
+def cfm_layout(rows: dict) -> bool:
+    """AC-623: mọi repo «có thể» là Go có shared/ như ClassForMe (khuôn cfm) và có ít nhất một repo ClassForMe (CFM_GROUP) trong số đó.
+    Repo cfm ngoài CFM_GROUP (vd mock-service) không làm hỏng điều kiện, chỉ không vào phép so; đường GitLab khác ClassForMe thì du_an.khuon đọc ra node."""
+    can = [r for r, x in rows.items() if x and x.get("muc") == "co_the"]
+    return bool(can) and all(rows[r].get("khuon") == "cfm" for r in can) and any(r in du_an.CFM_GROUP for r in can)
+
+
 def khuon_of(rows: dict) -> dict:
     """Khuôn lưu vào du-an.json từ kết quả quét của các repo được chọn."""
-    return {"kieu": "node", "repos": {r: x for r, x in rows.items() if x}, "quet": {"luc": time.strftime("%Y-%m-%d %H:%M"), "phien_ban": 1}}
+    return {"kieu": "cfm" if cfm_layout(rows) else "node", "repos": {r: x for r, x in rows.items() if x}, "quet": {"luc": time.strftime("%Y-%m-%d %H:%M"), "phien_ban": 1}}
 
 
 def suggested(rows: dict) -> bool:
-    """Cờ doi_chieu đề xuất: có ít nhất một repo «có thể» mà khuôn Jig so được (node)."""
-    return any(x.get("muc") == "co_the" and x.get("khuon") in du_an.KHUON_SO for x in rows.values() if x)
+    """Cờ doi_chieu đề xuất: có ít nhất một repo «có thể» mà khuôn Jig so được (node), hay Project mang khuôn cfm (AC-623)."""
+    return any(x.get("muc") == "co_the" and x.get("khuon") in du_an.KHUON_SO for x in rows.values() if x) or cfm_layout(rows)
 
 
 def rescan_of(target: str) -> dict:

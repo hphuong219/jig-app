@@ -368,7 +368,13 @@ def khuon(p: dict | None = None) -> dict | None:
             repos[r] = {"muc": x["muc"], "khuon": str(x.get("khuon") or ""), "ly_do": str(x.get("ly_do") or "")[:200], "trong": bool(x.get("trong")),
                         "bang_chung": [str(b)[:160] for b in (x.get("bang_chung") or [])[:4]]}
     ngoai = [str(t).strip() for t in k.get("nguon_ngoai") or [] if isinstance(t, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*\*?", t.strip())]
-    return {"kieu": "node", "repos": repos, "nguon_ngoai": ngoai, "quet": k.get("quet") if isinstance(k.get("quet"), dict) else {}}
+    kieu = "cfm" if k.get("kieu") == "cfm" and cfm_repos(p) else "node"  # AC-623: Project thêm mang repo Go-ClassForMe đi đường so của ClassForMe
+    return {"kieu": kieu, "repos": repos, "nguon_ngoai": ngoai, "quet": k.get("quet") if isinstance(k.get("quet"), dict) else {}}
+
+
+def cfm_repos(p: dict) -> list:
+    """AC-623: repo của Project trùng repo ClassForMe (CFM_GROUP, cùng đường GitLab hay chưa ghi đường). Đường so ClassForMe kéo mã theo đường viết sẵn."""
+    return [r for r, m in p["repos"].items() if r in CFM_GROUP and (m.get("gitlab") or CFM["repos"][r]["gitlab"]) == CFM["repos"][r]["gitlab"]]
 
 
 def compared_repos(p: dict | None = None) -> list:
@@ -378,7 +384,7 @@ def compared_repos(p: dict | None = None) -> list:
     if not k:  # Project chưa quét mã: như trước 1.21, chỉ có cờ doi_chieu (dữ liệu cũ, test) thì lấy repo trùng tên ClassForMe
         return [r for r in p["repos"] if r in CFM_GROUP] if p.get("doi_chieu") else []
     if k["kieu"] == "cfm":
-        return [r for r in p["repos"] if r in CFM_GROUP]
+        return [r for r in p["repos"] if r in CFM_GROUP] if p.get("co_san") else cfm_repos(p)
     return [r for r, x in k["repos"].items() if x["muc"] in ("co_the", "mot_phan") and x["khuon"] in KHUON_SO]
 
 
