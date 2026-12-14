@@ -6,6 +6,15 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-14
+
+### Cài đặt
+- Máy chạy 2.2.0: bấm Jig > Check for Updates… để cập nhật; token, cấu hình và dữ liệu trang giữ nguyên. Máy chạy bản cũ hơn xem mục Cài đặt của [2.2.0].
+- Jig vẫn ký ad-hoc, không notarize: sau khi cập nhật, macOS có thể hỏi lại quyền Full Disk Access (đọc đăng nhập Argo từ Chrome) và «Always Allow» cho Chrome Safe Storage. Nếu Argo không đọc được đăng nhập Chrome: mở System Settings › Privacy & Security › Full Disk Access, chọn Jig rồi bấm − để xoá, bấm + thêm lại /Applications/Jig.app, rồi Cmd+Q Jig và mở lại.
+
+### Sửa
+- SSH › Upload: tải tệp lên Host không còn bị cầu từ chối (403); Jig gửi đúng Content-Type như các thao tác SSH khác.
+
 ## [2.2.0] - 2026-12-14
 
 ### Cài đặt
