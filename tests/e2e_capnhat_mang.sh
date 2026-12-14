@@ -1,29 +1,44 @@
 #!/bin/bash
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400,401,402,403,404,406 (mặc định chạy hết). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Chọn ca: CA=400,401,402,403,404,406,628 (mặc định chạy hết; 625 chạy cùng khối với 628). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
 # Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,403,404,406}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,403,404,406,628}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
 co_ca() { [[ ",$CA," == *",$1,"* ]]; }
 dung_jig() { pkill -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; true; }
 dung_run2() { pkill -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; true; }
-dung_feed() { [ -n "${FEED_PID:-}" ] && kill "$FEED_PID" 2>/dev/null; FEED_PID=; true; }
+dung_feed() { [ -n "${FEED_PID:-}" ] && { kill "$FEED_PID" 2>/dev/null; wait "$FEED_PID" 2>/dev/null; }; FEED_PID=; true; }
 rm -rf "$X"; mkdir -p "$X/feed" "$X/tool" "$X/dk" "$X/bk"; cd "$X"
 # Khoá ed25519 thử dùng một lần: mọi bản --kiem mang k1.pub, gói ký bằng k1 (không dùng khoá phát hành thật).
 O=/opt/homebrew/opt/openssl/bin/openssl; SIGN=$HOME/.cache/jig/sparkle-2.10.1/bin/sign_update
 $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.der | base64 > k1; $O pkey -inform DER -in k.der -pubout -outform DER | tail -c 32 | base64 > k1.pub; rm -f k.der
+# AC-626, AC-628: chứng chỉ ký thử (tự ký, không OU, EKU codeSigning, chưa tin cậy) trong keychain TẠM mật khẩu ngẫu nhiên. Bản phát hành (ca 400) và B, B2 (ca 628) ký bằng nó.
+# Không đụng login keychain: build-app.sh tự thêm keychain này vào danh sách tìm kiếm rồi trả lại; ở đây giữ danh sách gốc DS0 để trả lại cả khi bị ngắt.
+ngau_az() { head -c "$1" /dev/urandom | base64 | tr -dc A-Za-z0-9; }
+DS0=(); while IFS= read -r l; do l=${l#*\"}; DS0+=("${l%\"}"); done < <(security list-keychains -d user)
+KC="$X/ky/thu.keychain-db"; CN="Jig Test Signing $(ngau_az 9)"; MKC=$(ngau_az 24); P12=$(ngau_az 18); mkdir -p "$X/ky"
+$O req -x509 -newkey rsa:2048 -nodes -keyout "$X/ky/k.pem" -out "$X/ky/c.pem" -days 2 -subj "/CN=$CN" \
+  -addext keyUsage=critical,digitalSignature -addext extendedKeyUsage=critical,codeSigning -addext basicConstraints=critical,CA:false 2>/dev/null || exit 3
+$O pkcs12 -export -legacy -inkey "$X/ky/k.pem" -in "$X/ky/c.pem" -out "$X/ky/c.p12" -passout "pass:$P12" -name "$CN" || exit 3
+security create-keychain -p "$MKC" "$KC" || exit 3; security list-keychains -d user -s "${DS0[@]}"  # create-keychain có thể tự thêm vào danh sách
+security set-keychain-settings "$KC"; security unlock-keychain -p "$MKC" "$KC" || exit 3
+security import "$X/ky/c.p12" -k "$KC" -P "$P12" -T /usr/bin/codesign >/dev/null || exit 3
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MKC" "$KC" >/dev/null || exit 3
+SHA1=$($O x509 -in "$X/ky/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr A-F a-f); rm -f "$X/ky/k.pem" "$X/ky/c.p12"; MKC=; P12=
+don_ky() { security delete-keychain "$KC" 2>/dev/null; rm -rf "$X/ky"; [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; true; }
 
 # Giữ bản đang có trong build/ của thư mục dựng (có thể là jig-fork đang dùng để nghiệm thu), trả lại khi thoát.
 for t in Jig jig-fork; do [ -d "$D/build/$t.app" ] && mv "$D/build/$t.app" "$X/bk/$t.app"; done
 don() {
   dung_jig; dung_run2; dung_feed
   for t in Jig jig-fork; do rm -rf "$D/build/$t.app"; [ -d "$X/bk/$t.app" ] && mv "$X/bk/$t.app" "$D/build/$t.app"; done
-  for b in run run2 b100 b200; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
+  for b in run run2 b100 b200 bkA bkB bkB2; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
+  don_ky
   security delete-generic-password -s $ID -a THU >/dev/null 2>&1  # mục Keychain thử của ca 401 (dịch vụ riêng, không phải vn.classforme.jig)
   rm -f "$X/k1" "$X/k2"
   defaults delete $ID 2>/dev/null; rm -rf "$HOME/Library/Caches/$ID" "$HOME/Library/WebKit/$ID" "$HOME/Library/HTTPStorages/$ID" "$HOME/Library/Application Support/$ID" 2>/dev/null
@@ -45,8 +60,10 @@ chay_feed() { dung_feed; : > feed-log.txt; python3 -I feed.py "$X/feed" "$X/feed
   for i in $(seq 1 10); do sleep 0.5; curl -s -m 1 -o /dev/null "127.0.0.1:$FEED_CONG/" && { : > feed-log.txt; return 0; }; done; return 1; }
 dem_appcast() { grep -c '^/appcast.xml' feed-log.txt 2>/dev/null || true; }
 
-dung() { (cd "$D" && JIG_PUB=$(<"$X/k1.pub") JIG_FEED=http://127.0.0.1:$FEED_CONG/appcast.xml JIG_ID=$ID JIG_PHIEN_BAN=$1 JIG_SO=$2 zsh build-app.sh --kiem) >/dev/null || exit 3
-  mkdir -p "$X/b$2"; rm -rf "$X/b$2/Jig.app"; mv "$D/build/Jig.app" "$X/b$2/Jig.app"; }
+dung() { # bản, số, [ky: ký chứng chỉ thử], [thư mục ra thay cho b<số>]
+  local K=(); [ "${3:-}" = ky ] && K=(JIG_KY="$CN" JIG_KY_KEYCHAIN="$KC")
+  (cd "$D" && env ${K[@]+"${K[@]}"} JIG_PUB=$(<"$X/k1.pub") JIG_FEED=http://127.0.0.1:$FEED_CONG/appcast.xml JIG_ID=$ID JIG_PHIEN_BAN=$1 JIG_SO=$2 zsh build-app.sh --kiem) >/dev/null || exit 3
+  local R="$X/${4:-b$2}"; mkdir -p "$R"; rm -rf "$R/Jig.app"; mv "$D/build/Jig.app" "$R/Jig.app"; }
 chay() { dung_jig; rm -rf run; mkdir run; ditto "b$1/Jig.app" run/Jig.app; : > run/kiem-log.txt
   printf 'CAU_PORT=%s\nCAU_SSH_CONG=%s\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\nJIG_KEYCHAIN_SERVICE=%s\n' \
     $CONG $SSH_CONG "$X" "$X" "$X" "$X" "$X" "$X" $ID > run/kiem-env.txt; [ -n "${THEM_ENV:-}" ] && printf '%s\n' "$THEM_ENV" >> run/kiem-env.txt; [ -s ma.json ] || echo '{}' > ma.json; : > cfg
@@ -66,11 +83,11 @@ if co_ca 400; then
   dung_jig; dung_feed
 
   # Bản phát hành và bản --fork: chỉ đọc Info.plist, không mở.
-  (cd "$D" && zsh build-app.sh) >/dev/null || exit 3; I="$D/build/Jig.app/Contents/Info.plist"
+  (cd "$D" && JIG_KY="$CN" JIG_KY_KEYCHAIN="$KC" zsh build-app.sh) >/dev/null || exit 3; I="$D/build/Jig.app/Contents/Info.plist"
   kiem AC-400 'bản phát hành: SUFeedURL đúng D-90' "$([ "$($PB -c 'Print SUFeedURL' "$I" 2>/dev/null)" = "$FEED_THAT" ] && echo 1)" "$($PB -c 'Print SUFeedURL' "$I" 2>&1)"
   kiem AC-464 'bản phát hành: CFBundleIdentifier giữ vn.classforme.jig' "$([ "$($PB -c 'Print CFBundleIdentifier' "$I" 2>/dev/null)" = vn.classforme.jig ] && echo 1)" "$($PB -c 'Print CFBundleIdentifier' "$I" 2>&1)"
   kiem AC-400 'bản phát hành: không tự kiểm, không tự cài' "$([ "$($PB -c 'Print SUAllowsAutomaticUpdates' "$I" 2>/dev/null)" = false ] && [ "$($PB -c 'Print SUEnableAutomaticChecks' "$I" 2>/dev/null)" = false ] && echo 1)"
-  kiem AC-400 'bản phát hành: JIG_FEED không đổi được feed' "$(rm -rf "$D/build/Jig.app"; (cd "$D" && JIG_FEED=http://127.0.0.1:1/x.xml zsh build-app.sh) >/dev/null && [ "$($PB -c 'Print SUFeedURL' "$I" 2>/dev/null)" = "$FEED_THAT" ] && echo 1)"
+  kiem AC-400 'bản phát hành: JIG_FEED không đổi được feed' "$(rm -rf "$D/build/Jig.app"; (cd "$D" && JIG_KY="$CN" JIG_KY_KEYCHAIN="$KC" JIG_FEED=http://127.0.0.1:1/x.xml zsh build-app.sh) >/dev/null && [ "$($PB -c 'Print SUFeedURL' "$I" 2>/dev/null)" = "$FEED_THAT" ] && echo 1)"
   rm -rf "$D/build/Jig.app"
   (cd "$D" && zsh build-app.sh --fork) >/dev/null || exit 3
   kiem AC-400 'bản --fork: không có SUFeedURL' "$($PB -c 'Print SUFeedURL' "$D/build/jig-fork.app/Contents/Info.plist" >/dev/null 2>&1 || echo 1)"
@@ -239,5 +256,55 @@ if co_ca 406; then
   kiem AC-406 'PID cầu b100 đã thoát' "$([ -n "$C1" ] && ! kill -0 "$C1" 2>/dev/null && echo 1)" "pid=$C1"
   dung_run2; dung_jig
 fi
+
+if co_ca 628 || co_ca 625; then
+  # Ký chứng chỉ (FR-294, FR-295): A ad-hoc dựng từ mã refs/tags/v2.2.0 (bản người dùng đang có) → B ký chứng chỉ thử (so 200) → B2 cùng chứng chỉ (so 300), qua feed cục bộ + SIGUSR2.
+  # AC-625: A→B qua là bằng chứng bản ad-hoc nhận bản ký chứng chỉ cùng khoá EdDSA, không cần bản chuyển tiếp. Tên v2.2.0 vừa là nhánh vừa là tag nên đọc refs/tags/.
+  # Ca âm: B2 ký đúng chứng chỉ nhưng zip ký khoá EdDSA k2 thì B từ chối. Phần tay (FDA, Chrome Safe Storage) không làm được bằng script.
+  A220="$X/a220"; rm -rf "$A220"; mkdir -p "$A220"
+  git -C "$D" archive refs/tags/v2.2.0 | tar -x -C "$A220" || { echo "HONG AC-628 môi trường: không lấy được mã refs/tags/v2.2.0"; exit 3; }
+  (cd "$A220" && JIG_PUB=$(<"$X/k1.pub") JIG_FEED=http://127.0.0.1:$FEED_CONG/appcast.xml JIG_ID=$ID JIG_PHIEN_BAN=1.0.0 JIG_SO=100 zsh build-app.sh --kiem) >/dev/null || exit 3
+  rm -rf bkA; mkdir bkA; mv "$A220/build/Jig.app" bkA/Jig.app; rm -rf "$A220"
+  dung 2.0.0 200 ky bkB; dung 3.0.0 300 ky bkB2
+  dr() { codesign -d -r- "$1" 2>&1 | sed -n 's/^#* *designated => //p'; }
+  DRA=$(dr bkA/Jig.app); DRB=$(dr bkB/Jig.app)
+  kiem AC-628 'A (v2.2.0 --kiem) ký ad-hoc: DR là cdhash' "$([[ $DRA == *cdhash* ]] && echo 1)" "$DRA"
+  kiem AC-628 'B: DR là certificate leaf của chứng chỉ thử, TeamIdentifier=not set' "$([[ $DRB == *"identifier \"$ID\""* && $DRB == *"certificate leaf = H\"$SHA1\""* ]] && codesign -dvvv bkB/Jig.app 2>&1 | grep -qx 'TeamIdentifier=not set' && echo 1)" "$DRB"
+  kiem AC-628 'B2 thoả DR của B trước khi gói' "$(codesign -v -R="$DRB" bkB2/Jig.app 2>/dev/null && echo 1)"
+  ca628() { # tên lượt, thư mục app đang chạy, thư mục app gói, khoá ký zip, số chờ
+    local G; rm -rf "ra628-$1" feed/* "$HOME/Library/Caches/$ID"; mkdir -p "ra628-$1"
+    "$D/phat-hanh.sh" --goi "$X/$3/Jig.app" "$X/ra628-$1" "$X/$4" "http://127.0.0.1:$FEED_CONG" >/dev/null || { echo "HONG AC-628 $1: phat-hanh.sh --goi lỗi"; exit 3; }
+    G=$(ls -d "ra628-$1"/Jig-*-github); cp "$G"/appcast.xml "$G"/Jig-*.zip feed/ || exit 3
+    chay_feed || { echo "HONG AC-628 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+    chay "${2#b}"
+    kiem AC-628 "$1: app đầu chạy, cầu lên" "$(grep -q "^CHAY so=$5" run/kiem-log.txt && [ "$(so_cau)" = "$5" ] && echo 1)" "$(tr '\n' ' ' < run/kiem-log.txt)"
+    : > feed-log.txt; P=$(pid_jig); [ -n "$P" ] && kill -USR2 "$P"
+  }
+  # A → B
+  ca628 A-B bkA bkB k1 100; cho '^CHAY so=200|^LOI ' 120; L=$(tr '\n' ' ' < run/kiem-log.txt)
+  for i in $(seq 1 20); do [ "$(so_cau)" = 200 ] && break; sleep 1; done; DRR=$(dr run/Jig.app)
+  kiem AC-625 'A→B: bấm Check for Updates… (SIGUSR2): thấy B, cài, tự mở lại, cầu so=200, không LOI' "$(grep -q '^THAY 200$' run/kiem-log.txt && grep -q '^CHAY so=200' run/kiem-log.txt && ! grep -q '^LOI ' run/kiem-log.txt && [ "$(so_cau)" = 200 ] && echo 1)" "so=$(so_cau) | $L"
+  kiem AC-625 'A→B: zip tải qua feed mạng' "$(grep -q '^/appcast.xml' feed-log.txt && grep -q '^/Jig-2.0.0.zip' feed-log.txt && echo 1)" "$(tr '\n' ' ' < feed-log.txt)"
+  kiem AC-625 'A→B: app đã cài mang DR certificate leaf, TeamIdentifier=not set, chữ ký hợp lệ' "$([[ $DRR == *"certificate leaf = H\"$SHA1\""* ]] && codesign -dvvv run/Jig.app 2>&1 | grep -qx 'TeamIdentifier=not set' && codesign --verify --deep --strict run/Jig.app 2>/dev/null && echo 1)" "$DRR"
+  dung_jig; dung_feed
+  # B → B2
+  ca628 B-B2 bkB bkB2 k1 200; cho '^CHAY so=300|^LOI ' 120; L=$(tr '\n' ' ' < run/kiem-log.txt)
+  for i in $(seq 1 20); do [ "$(so_cau)" = 300 ] && break; sleep 1; done
+  kiem AC-628 'B→B2: SIGUSR2 cài B2, tự mở lại, cầu so=300, không LOI' "$(grep -q '^THAY 300$' run/kiem-log.txt && grep -q '^CHAY so=300' run/kiem-log.txt && ! grep -q '^LOI ' run/kiem-log.txt && [ "$(so_cau)" = 300 ] && echo 1)" "so=$(so_cau) | $L"
+  kiem AC-628 'B→B2: app đã cài thoả codesign -v -R=<DR của B>' "$([ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 300 ] && codesign -v -R="$DRB" run/Jig.app 2>/dev/null && echo 1)" "$(dr run/Jig.app)"
+  dung_jig; dung_feed
+  # Ca âm: B2 đúng chứng chỉ, zip ký khoá EdDSA k2 (app mang k1.pub)
+  $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.der | base64 > k2; rm -f k.der
+  ca628 B-B2-k2 bkB bkB2 k2 200; cho '^LOI |^CHAY so=300' 30; L=$(tr '\n' ' ' < run/kiem-log.txt); sleep 3
+  kiem AC-628 'B→B2 zip ký k2: báo LOI, không SAN-SANG, không cài' "$(grep -q '^LOI ' run/kiem-log.txt && ! grep -q '^SAN-SANG' run/kiem-log.txt && ! grep -q '^CHAY so=300' run/kiem-log.txt && echo 1)" "$L"
+  kiem AC-628 'B→B2 zip ký k2: zip tải qua feed (lỗi là lỗi chữ ký)' "$(grep -q '^/Jig-3.0.0.zip' feed-log.txt && echo 1)" "$(tr '\n' ' ' < feed-log.txt)"
+  kiem AC-628 'B→B2 zip ký k2: app vẫn là B, cầu so=200, chữ ký B còn hợp lệ' "$([ -n "$(pid_jig)" ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 200 ] && [ "$(so_cau)" = 200 ] && codesign -v -R="$DRB" run/Jig.app 2>/dev/null && echo 1)" "so=$(so_cau)"
+  dung_jig; dung_feed; rm -f k2
+fi
+
+# Dọn ngay để chấm (trap vẫn gọi lại, vô hại): không còn keychain hay chứng chỉ thử, danh sách keychain như trước.
+don; trap - EXIT
+DS1=(); while IFS= read -r l; do l=${l#*\"}; DS1+=("${l%\"}"); done < <(security list-keychains -d user)
+kiem AC-628 'dọn: keychain thử đã xoá, danh sách keychain của user như trước, không còn chứng chỉ thử trong danh sách' "$([ ! -e "$KC" ] && [ ! -e "$X/ky" ] && [ "${DS1[*]}" = "${DS0[*]}" ] && [ -z "$(security find-certificate -a -c "$CN" 2>/dev/null)" ] && echo 1)" "${DS1[*]}"
 
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong
