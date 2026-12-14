@@ -252,6 +252,16 @@ def _rights(pid: str, region: str, rows: list[dict], prod: dict | None, wait: bo
     return pending
 
 
+def _read_rights(pid: str, rows: list[dict]) -> None:
+    """AC-632: hàng env khác PROD cũng mang `quyen.doc` (doc của list, điều AWS đã trả lời ghi đè) để trang tắt Fetch lẻ và Fetch all bỏ secret bị từ chối.
+    Quyền ghi env thấp không kiểm: ghi None, không lý do (trang không vẽ ghi chú)."""
+    hoc = sm_ds.learned(pid)
+    for x in rows:
+        h = hoc.get(x["name"], {})
+        doc = h["doc"] if "doc" in h else x.get("doc")
+        x["quyen"] = {"doc": doc, "ghi": None, "ly_do_doc": "" if doc is not False else h.get("ly_do_doc") or CANNOT_READ, "ly_do_ghi": ""}
+
+
 def secrets(pid: str, new: bool = False) -> dict:
     """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
     if new:
@@ -276,6 +286,7 @@ def secrets(pid: str, new: bool = False) -> dict:
         f = {"phut": age, "keys": have[x["name"]]} if x["name"] in have else None
         own.append({**x, "upd": max(0, int((now - x["changed"]) // 60)) if x.get("changed") else None, "fetched": f, "path": file_path(e)})
     out = {"own": own, "hidden": d["hidden"], "envs": [e.upper() for e in envs]}
+    _read_rights(pid, [x for x in own if x["env"] != "PROD"])  # AC-632: Fetch bỏ secret AWS từ chối đọc ở mọi env
     if "prod" in envs:
         out["prod"] = prod_row()  # AC-382: trang vẽ lý do tắt Fetch PROD mà không gọi riêng
         if _rights(pid, p["region"], [x for x in own if x["env"] == "PROD"], out["prod"], wait=False):
@@ -343,10 +354,10 @@ def fetch(d: dict) -> dict:
     known = {x["name"] for x in listed["own"] if x["env"] == env}
     if not set(names) <= known:
         return {"loi": "Some secrets are not in the list of this workspace any more. Refresh and try again.", "giu": True}
-    if env == "PROD":  # AC-383: secret AWS đã từ chối đọc (list hay Fetch trước) thì từ chối ở đây, không gọi AWS
-        no = [x["name"] for x in listed["own"] if x["env"] == env and x["name"] in names and (x.get("quyen") or {}).get("doc", x.get("doc")) is False]
-        if no:
-            return {"loi": "Your role cannot read " + ", ".join(no) + ". The file is unchanged.", "tu_choi": no}
+    # AC-383, AC-632: secret AWS đã từ chối đọc (list hay Fetch trước) thì từ chối ở đây, không gọi AWS — ở mọi env, không chỉ PROD
+    no = [x["name"] for x in listed["own"] if x["env"] == env and x["name"] in names and (x.get("quyen") or {}).get("doc", x.get("doc")) is False]
+    if no:
+        return {"loi": "Your role cannot read " + ", ".join(no) + ". The file is unchanged.", "tu_choi": no}
     p = _profile(pid)
     if not sm.sm_lock.acquire(blocking=False):
         return {"loi": sm.sm_lock.busy("A fetch or save is already running"), "giu": True}
@@ -359,11 +370,16 @@ def fetch(d: dict) -> dict:
         os.close(fd)
         tmp = Path(name)
         rc, why, denied = sm_ds.get_values(pid, p["region"], names, tmp)
-        if rc == 5:  # AC-383 (+AC-389): AWS từ chối đọc tên này — học doc=False, Activity tu_choi kèm tên
+        skipped: list[str] = []
+        while rc == 5:  # AC-383 (+AC-389): AWS từ chối đọc tên này — học doc=False, Activity tu_choi kèm tên
             for n in denied:
                 sm_ds.learn(pid, n, "doc", False, CANNOT_READ)
             activity.log_action("fetch", "tu_choi", env=e, doi_tuong=pid, ghi_chu="denied: " + ", ".join(denied), nguon=sm.aws_source(e))
-            return {"loi": why + " The file is unchanged.", "tu_choi": denied}
+            rest = [n for n in names if n not in denied]
+            if not denied or not rest or skipped:  # AC-632: thử lại MỘT lần với phần còn lại; lần hai vẫn bị từ chối thì dừng, tệp không đổi
+                return {"loi": why + " The file is unchanged.", "tu_choi": skipped + denied}
+            skipped, names = list(denied), rest
+            rc, why, denied = sm_ds.get_values(pid, p["region"], names, tmp)
         if rc or not tmp.is_file():
             activity.log_action("fetch", sm.aws_result(rc, why), env=e, doi_tuong=pid, ghi_chu="%d secrets" % len(names), nguon=sm.aws_source(e))
             return {"loi": (why or "Fetch failed.") + " The file is unchanged.", **({"dang_nhap": True} if rc == 3 else {})}
@@ -391,7 +407,7 @@ def fetch(d: dict) -> dict:
             tep_tay.mine(directory, e)  # AC-622: tệp Jig vừa ghi không phải bản sửa tay, lần Fetch/Save sau không đổi tên .tay-
             kept = ""
         activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
-        activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name), nguon=sm.aws_source(e))
+        activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name) + ("; skipped %d denied" % len(skipped) if skipped else ""), nguon=sm.aws_source(e))
         export.run_export()
     except (OSError, ValueError, KeyError, TypeError):
         return {"loi": "Fetch failed. The file is unchanged."}
@@ -399,7 +415,9 @@ def fetch(d: dict) -> dict:
         if tmp:
             tmp.unlink(missing_ok=True)
         sm.sm_lock.release()
-    return {"ok": True, "ket_qua": f"Fetched {len(new)} into {root.name}.{kept}", "tep": root.name, "doi_chieu": sm.start_compare(e, "build")}
+    skip = f" Skipped {len(skipped)}: your role cannot read {', '.join(skipped)}." if skipped else ""  # AC-632
+    return {"ok": True, "ket_qua": f"Fetched {len(new)} into {root.name}.{kept}{skip}", "tep": root.name, "doi_chieu": sm.start_compare(e, "build"),
+            **({"bo_qua": skipped} if skipped else {})}
 
 
 def push_plan(env: str) -> dict:

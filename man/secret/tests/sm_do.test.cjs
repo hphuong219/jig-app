@@ -807,6 +807,33 @@ test('AC-383: Fetch bị AWS từ chối (tu_choi) → trang đọc lại /sm/ds
   assert.ok(off383(row383('order').querySelector('[data-a="fetch"]')), 'lần sau Fetch S1 tắt');
 });
 
+// ══ AC-632: Fetch bỏ secret AWS từ chối đọc ở MỌI env (SIT): hàng env thấp có quyen.doc (ghi null) hoặc chỉ doc của list ══
+const sit630 = (svc, x) => ({ name: `sit/classforme/${svc}`, env: 'SIT', svc, keys: ['HOST'], upd: 5, arn: 'arn:x:' + svc, path: '/thu/SIT.json', fetched: null, ...x });
+const Q_DOC = { doc: true, ghi: null, ly_do_doc: '', ly_do_ghi: '' };
+const noRd = (x) => (x.quyen ? x.quyen.doc : x.doc) === false;
+const Q_NO = { doc: false, ghi: null, ly_do_doc: 'Your role cannot read this secret (AccessDenied).', ly_do_ghi: '' };
+test('AC-632: SIT có secret doc=false → Fetch lẻ tắt, Fetch all SIT chỉ gửi phần đọc được, hộp và toast nói N skipped', async (t) => {
+  t.after(() => { S.prod = null; S.envs = null; S.ds = null; S.fm = null; S.fmR = null; window.localStorage.m.clear(); });
+  const own = [sit630('order', { quyen: Q_DOC }), sit630('payment', { quyen: Q_NO }), sit630('notification', { doc: false }), sit630('media', { doc: true })];
+  // sau POST /sm/fetch-mot: danh sách không còn hàng vừa Fetch (dom giả không có template.content để thay hàng)
+  await nen383(() => ({ own: S.fm ? own.filter((x) => noRd(x)) : own, hidden: 0, envs: ['SIT'] }));
+  const r = (svc) => doc.querySelector(`[data-n="sit/classforme/${svc}"]`);
+  assert.ok(off383(r('payment').querySelector('[data-a="fetch"]')), 'Fetch lẻ của secret bị từ chối (quyen.doc false) tắt');
+  assert.ok(off383(r('notification').querySelector('[data-a="fetch"]')), 'chưa có quyen thì đọc doc của list');
+  assert.match(r('payment').querySelector('[data-qnote]').textContent, /cannot read this secret/);
+  assert.ok(!off383(r('order').querySelector('[data-a="fetch"]')) && !r('order').querySelector('[data-qnote]'), 'secret đọc được: Fetch bật, không ghi chú');
+  S.fmR = { ok: true, ket_qua: 'Fetched 2 into aws_secrets_sit.json.', tep: 'aws_secrets_sit.json' };
+  bam(doc.querySelector('[data-fetchall="SIT"]')); await ngat();
+  const m = hop();
+  assert.ok(m, 'hộp Fetch mở');
+  assert.match(m.querySelector('[data-qskip]').textContent, /2 secrets are skipped/);
+  goO(m.querySelector('[data-gate]'), 'SIT'); await ngat();
+  bam(nut(m)); await ngat(60);
+  assert.deepStrictEqual(S.fm && S.fm.ten, ['sit/classforme/order', 'sit/classforme/media'], 'Fetch all SIT không gửi tên bị từ chối');
+  const ts = doc.querySelectorAll('.toast').map((x) => x.textContent).join(' | ');
+  assert.match(ts, /2 skipped/, 'toast nói số bị bỏ');
+});
+
 test('AC-383: dang_kiem_quyen → trang hỏi lại /sm/ds tới khi cầu có quyền, rồi thôi hỏi', async (t) => {
   t.after(() => { S.prod = null; S.envs = null; S.ds = null; window.localStorage.m.clear(); });
   let n = 0;

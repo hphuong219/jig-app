@@ -1240,6 +1240,47 @@ try:
         sm_ds.forget()
         gan_them("PROD", None)
 
+    # ── AC-632: Fetch bỏ secret AWS từ chối đọc ở MỌI env (SIT ở đây), không chỉ PROD. N1 đọc được, N2 bị AccessDenied ──
+    N1, N2 = "sit/classforme/order", "sit/classforme/notification"
+    sf = config.ROOT / "resources" / TAG / "sit" / "aws_secrets_sit.json"
+    GL630 = T / "goi.log"
+    try:
+        sm_ds.forget()
+        os.environ["BOTO_GIA_CAM_DOC"] = N2
+        k = midnight.secrets("cfm-nonprod", True)
+        h = {x["name"]: x for x in k.get("own", []) if x["env"] == "SIT"}
+        check("AC-632", "hàng SIT có quyen.doc: N1 đọc được, N2 doc false kèm lý do; ghi null (env thấp không kiểm ghi)",
+              h.get(N1, {}).get("quyen", {}).get("doc") is True and h.get(N2, {}).get("quyen", {}).get("doc") is False
+              and "cannot read" in h[N2]["quyen"]["ly_do_doc"] and h[N2]["quyen"]["ghi"] is None, h)
+        g0 = len(GL630.read_text(encoding="utf-8"))
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": [N1, N2], "xac_nhan": "SIT"})
+        check("AC-632", "Fetch SIT có tên doc false: cầu từ chối trước (tu_choi), không chạy lệnh get", r.get("tu_choi") == [N2]
+              and "--out" not in GL630.read_text(encoding="utf-8")[g0:], [r, GL630.read_text(encoding="utf-8")[g0:]])
+        # list (đệm) nói cả hai đọc được, AWS từ chối N2 lúc get: cầu bỏ N2, thử lại một lần với N1, gộp N1, giữ N2 cũ của tệp
+        sm_ds.forget()
+        os.environ.pop("BOTO_GIA_CAM_DOC")
+        midnight.secrets("cfm-nonprod", True)
+        os.environ["BOTO_GIA_CAM_DOC"] = N2
+        truoc = {x["secret_key"]: x["secret_value"] for x in json.loads(sf.read_text(encoding="utf-8"))}
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": [N1, N2], "xac_nhan": "SIT"})
+        sau = {x["secret_key"]: x["secret_value"] for x in json.loads(sf.read_text(encoding="utf-8"))}
+        check("AC-632", "get bị từ chối một tên: vẫn ghi phần đọc được, bo_qua [N2], ket_qua nói Skipped 1",
+              r.get("ok") and r.get("bo_qua") == [N2] and "Skipped 1" in r.get("ket_qua", "") and sau.get(N1, {}).get("NEW_KEY") == DAU + "-new"
+              and sau.get(N2) == truoc.get(N2) and DAU not in json.dumps(r), [r, list(sau)])
+        h = {x["name"]: x for x in midnight.secrets("cfm-nonprod").get("own", []) if x["env"] == "SIT"}
+        check("AC-632", "sau đó N2 doc false (AWS đã từ chối, ghi đè list)", h.get(N2, {}).get("quyen", {}).get("doc") is False, h.get(N2))
+        sm_ds.forget()
+        os.environ.pop("BOTO_GIA_CAM_DOC")
+        midnight.secrets("cfm-nonprod", True)
+        os.environ["BOTO_GIA_CAM_DOC"] = N1 + "," + N2
+        truoc = sf.read_text(encoding="utf-8")
+        r = midnight.fetch({"profile": "cfm-nonprod", "env": "SIT", "ten": [N1, N2], "xac_nhan": "SIT"})
+        check("AC-632", "mọi tên bị từ chối: tu_choi đủ tên, tệp không đổi, không còn tệp tạm",
+              sorted(r.get("tu_choi") or []) == sorted([N1, N2]) and sf.read_text(encoding="utf-8") == truoc and not list(sf.parent.glob(".jig-lay-*")), r)
+    finally:
+        os.environ.pop("BOTO_GIA_CAM_DOC", None)
+        sm_ds.forget()
+
     # ── D-23: /sm/profile báo Compare with code của Project để Fill secrets nói đúng lý do khi chưa so ──
     cur["doi_chieu"] = False
     check("D-23", "profiles() có doi_chieu của Project (Fill: «Compare with code is off for this project»)", midnight.profiles().get("doi_chieu") is False)
