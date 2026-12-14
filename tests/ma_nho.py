@@ -176,7 +176,6 @@ D.check_code(CODE_TEXT)
 jenkins.plans["p1"] = {"het": time.time() + 600, "env": "PROD", "muc": [], "specs": []}
 k = D.begin("p1", "", "")
 check("Trigger khi đang nhớ: không gõ tên env thì không chạy (Environment name does not match)", "Environment name" in k.get("loi", ""), k)
-D.sm_plans.clear() if hasattr(D, "sm_plans") else None
 D.push_plans["s1"] = {"het": time.time() + 600, "env": "prod", "khoa": {"a"}, "account": "1"}
 k = D.sm_push("s1", "", "", ["a"])
 check("Đẩy secret PROD khi đang nhớ: không gõ tên env thì từ chối", "Environment name" in k.get("loi", ""), k)

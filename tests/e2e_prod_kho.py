@@ -3,6 +3,7 @@
 AC-618: đi đúng đường trang Secrets Midnight gọi — danh sách /sm/ds, Fetch /sm/fetch-mot, Push dry-run /sm/day-thu (như nhánh WebKit, KB.khongPhien);
 không còn /sm/do, /sm/lap, /sm/fetch, /sm/day-lap của trang 1.22.
 Có tham số URL: kiểm cầu thử mà kịch bản đã dựng (kho giả, AWS CLI giả của tests/e2e_prod_cau.sh).
+AC-390 (D-78): tệp viết lại, chỉ còn chốt gõ «PROD» và AWS PROD sẵn sàng; không còn đăng nhập riêng hay route riêng cho PROD.
 Không tham số: tự chạy `KHO=1 /bin/bash tests/e2e_prod_wk.sh` (cổng CONG, mặc định 8475) và thoát theo mã của nó, để tests/LOI chạy thật (D-20)."""
 import json
 import os
