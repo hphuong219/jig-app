@@ -448,8 +448,8 @@ try:
             cfm_khai = "PROD" in [str(x) for x in du_an.ENV_ORDER]
         with du_an.scope("pa"):
             e4 = argo.envs()
-        check("AC-413", "argo.envs(): có URL → env thấp + một PROD cuối (Project khai PROD hay không); không URL → không PROD (kể cả du-an.json cũ prod:true)",
-              cfm_khai and e1 == ["SIT", "PT", "UAT", "PREPROD", "PROD"] and e2 == ["SIT", "UAT", "PROD"] and e3 == ["SIT", "PT", "UAT", "PREPROD"] and e4 == ["SIT", "UAT"],
+        check("AC-413", "argo.envs(): có URL → env thấp + một PROD cuối; không URL → không PROD; du-an.json cũ prod:true đọc ra ENV_ORDER không có PROD (AC-422)",
+              not cfm_khai and e1 == ["SIT", "PT", "UAT", "PREPROD", "PROD"] and e2 == ["SIT", "UAT", "PROD"] and e3 == ["SIT", "PT", "UAT", "PREPROD"] and e4 == ["SIT", "UAT"],
               [cfm_khai, e1, e2, e3, e4])
 
         # F1: không URL, Project khai PROD (prod:true) → mọi route PROD của cầu từ chối env, không gọi Argo; app-ds không nhận prod; prod_ready 0 tiến trình con
