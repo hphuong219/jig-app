@@ -10,7 +10,7 @@ No Homebrew yet? See https://brew.sh
 ttyd is no longer needed: terminals are built into Jig.
 
 STEP 3. Open Jig for the first time.
-The app is not signed by Apple, so macOS will block it. Use one of these:
+Jig is signed with its own certificate, but not by Apple (not notarized), so macOS will block it the first time. Use one of these:
   a. Open Jig and click Done. In System Settings, Privacy & Security, scroll down and click Open Anyway.
   b. Or run this in Terminal:
     xattr -dr com.apple.quarantine /Applications/Jig.app
@@ -24,6 +24,8 @@ UPDATING
   You only install from this disk image once. For a new version you receive a .jigupdate file.
   Double-click it, or choose Jig > Install Update from File. Jig installs it and reopens.
   Jig > Check for Updates... asks the network only when you click it; a .jigupdate file still installs offline.
+  From 2.2.2 on, every version carries the same signature, so macOS keeps Full Disk Access, Documents and Downloads across updates.
+  The update to 2.2.2 asks for them one last time. Chrome Safe Storage may still ask you to click Always Allow after an update.
 
 USING JIG
   Choose a Host: Cmd+O. Hosts come from ~/.ssh/config; SSH keys are recommended.

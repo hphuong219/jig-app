@@ -206,14 +206,15 @@ def ac405():
     p5 = re.split(r"\n## ", p5, maxsplit=1)[0]
     rf, sc, cl = read("app/Read-first.txt"), read("SECURITY.md"), read("CHANGELOG.md")
     # mục ghi Check for Updates: [Unreleased] trước phát hành, [2.2.0] (mục đầu có nút) sau phát hành
-    un = next((m for m in re.split(r"\n## \[", cl) if m.startswith(("Unreleased]", "2.2.0]")) and "Check for Updates" in m), "")
+    # (mục nào trong hai mục cũng được: [Unreleased] của bản sau có thể cũng nhắc Check for Updates mà không có câu 2.1.1 / 2.1.2)
+    un = [m for m in re.split(r"\n## \[", cl) if m.startswith(("Unreleased]", "2.2.0]")) and "Check for Updates" in m]
     return (
         all(x in p5 for x in ("Jig-X.Y.Z.zip", "appcast.xml", "-github"))
         and re.search(r"hotfix[^\n]*latest|latest[^\n]*hotfix|Hotfix[^\n]*latest", p5, re.I) is not None
         and any("2.1.1" in l and "2.1.2" in l for l in p5.splitlines())
         and "does not check for updates by itself" not in rf and "Check for Updates" in rf
         and "Check for Updates" in sc
-        and "Check for Updates" in un and any("2.1.1" in l and "2.1.2" in l for l in un.splitlines())
+        and any("2.1.1" in l and "2.1.2" in l for m in un for l in m.splitlines())
     )
 
 def ac464():
@@ -280,7 +281,32 @@ def ac627():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-128": ac128, "FR-215": fr215_goi}
+def ac629():
+    """Tài liệu chứng chỉ ký (AC-629, FR-297): CONTRIBUTING §5 có lệnh tạo (CN «Jig Release Signing», không OU, codeSigning, -days 7300, -legacy), keychain jig-ky, -T /usr/bin/codesign, set-key-partition-list + errSecInternalComponent,
+    bẫy list-keychains, ky-ten, ghim SHA-1 vào app/ky-chung-chi.sha1, xoá k.pem, sao lưu .p12, khôi phục, kiểm (find-identity, --kiem-ky), câu mất chứng chỉ, kiểm tay GIU=1;
+    CHANGELOG [Unreleased] hay [2.2.2] nói chứng chỉ cố định, cấp quyền lần cuối, Gatekeeper, Chrome Safe Storage; Read-first giữ ý Gatekeeper và nhắc Full Disk Access;
+    e2e_capnhat_mang.sh: GIU mặc định 0, không GIU thì don_ky xoá keychain thử."""
+    c = read("CONTRIBUTING.md")
+    p5 = re.split(r"\n## ", c.split("## 5. Phát hành", 1)[-1], maxsplit=1)[0]
+    cl, rf, e = read("CHANGELOG.md"), read("app/Read-first.txt"), read("tests/e2e_capnhat_mang.sh")
+    muc = next((m for m in re.split(r"\n## \[", cl) if m.startswith(("Unreleased]", "2.2.2]")) and "Jig Release Signing" in m), "")
+    subj = re.findall(r'-subj "([^"]*)"', p5)
+    dk = re.search(r"(?m)^don_ky\(\) \{(.*?)\}$", e, re.S)
+    return bool(
+        subj == ["/CN=Jig Release Signing"]
+        and all(x in p5 for x in (
+            "extendedKeyUsage=critical,codeSigning", "-days 7300", "pkcs12 -export -legacy", "jig-ky.keychain-db", "-T /usr/bin/codesign",
+            "set-key-partition-list -S apple-tool:,apple:,codesign:", "errSecInternalComponent", "security list-keychains -d user", "~/.config/jig/ky-ten", "JIG_KY",
+            'security find-certificate -c "Jig Release Signing" -Z', "app/ky-chung-chi.sha1", "CHUA_CO", "rm -f k.pem", "jig-ky.p12", "capnhat-ed25519.key",
+            "**Khôi phục", "security find-identity -p codesigning", "./phat-hanh.sh --kiem-ky", "GIU=1", "don.sh",
+            "Mất chứng chỉ = mọi máy mất quyền một lần, không mất đường cập nhật (vì cập nhật dựa trên khoá EdDSA)"))
+        and all(x in muc for x in ("Check for Updates", "Full Disk Access", "Documents", "Downloads", "lần cuối", "Gatekeeper", "Chrome Safe Storage"))
+        and "not notarized" in rf and "Open Anyway" in rf and "Full Disk Access" in rf and "one last time" in rf
+        and "GIU=${GIU:-0}" in e and dk is not None and 'security delete-keychain "$KC"' in dk.group(1)
+    )
+
+
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

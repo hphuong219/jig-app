@@ -2,6 +2,8 @@
 # Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
 # Chọn ca: CA=400,401,402,403,404,406,628 (mặc định chạy hết; 625 chạy cùng khối với 628). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# GIU=1 (AC-629): giữ lại B, B2, feed B2 và keychain thử ở $HOME/.cache/pt-promote/capnhat-giu để làm tay (Full Disk Access sau B→B2, hộp hỏi Chrome Safe Storage); cuối lượt in đường dẫn, bundle id, lệnh mở và lệnh dọn (G/don.sh).
+#   Không đặt GIU thì dọn sạch như cũ; bản giữ của lượt GIU trước để nguyên tới khi chạy G/don.sh hoặc lượt GIU=1 sau (lượt đó dọn bản cũ trước).
 # Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
@@ -13,6 +15,8 @@ co_ca() { [[ ",$CA," == *",$1,"* ]]; }
 dung_jig() { pkill -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run/Jig' 2>/dev/null; true; }
 dung_run2() { pkill -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; true; }
 dung_feed() { [ -n "${FEED_PID:-}" ] && { kill "$FEED_PID" 2>/dev/null; wait "$FEED_PID" 2>/dev/null; }; FEED_PID=; true; }
+G=$HOME/.cache/pt-promote/capnhat-giu; GIU=${GIU:-0}
+if [ "$GIU" = 1 ]; then [ -f "$G/don.sh" ] && bash "$G/don.sh" >/dev/null; rm -rf "$G"; mkdir -p "$G"; KYD="$G/ky"; else KYD="$X/ky"; fi
 rm -rf "$X"; mkdir -p "$X/feed" "$X/tool" "$X/dk" "$X/bk"; cd "$X"
 # Khoá ed25519 thử dùng một lần: mọi bản --kiem mang k1.pub, gói ký bằng k1 (không dùng khoá phát hành thật).
 O=/opt/homebrew/opt/openssl/bin/openssl; SIGN=$HOME/.cache/jig/sparkle-2.10.1/bin/sign_update
@@ -21,16 +25,30 @@ $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.de
 # Không đụng login keychain: build-app.sh tự thêm keychain này vào danh sách tìm kiếm rồi trả lại; ở đây giữ danh sách gốc DS0 để trả lại cả khi bị ngắt.
 ngau_az() { head -c "$1" /dev/urandom | base64 | tr -dc A-Za-z0-9; }
 DS0=(); while IFS= read -r l; do l=${l#*\"}; DS0+=("${l%\"}"); done < <(security list-keychains -d user)
-KC="$X/ky/thu.keychain-db"; CN="Jig Test Signing $(ngau_az 9)"; MKC=$(ngau_az 24); P12=$(ngau_az 18); mkdir -p "$X/ky"
-$O req -x509 -newkey rsa:2048 -nodes -keyout "$X/ky/k.pem" -out "$X/ky/c.pem" -days 2 -subj "/CN=$CN" \
+KC="$KYD/thu.keychain-db"; CN="Jig Test Signing $(ngau_az 9)"; MKC=$(ngau_az 24); P12=$(ngau_az 18); mkdir -p "$KYD"
+$O req -x509 -newkey rsa:2048 -nodes -keyout "$KYD/k.pem" -out "$KYD/c.pem" -days 2 -subj "/CN=$CN" \
   -addext keyUsage=critical,digitalSignature -addext extendedKeyUsage=critical,codeSigning -addext basicConstraints=critical,CA:false 2>/dev/null || exit 3
-$O pkcs12 -export -legacy -inkey "$X/ky/k.pem" -in "$X/ky/c.pem" -out "$X/ky/c.p12" -passout "pass:$P12" -name "$CN" || exit 3
+$O pkcs12 -export -legacy -inkey "$KYD/k.pem" -in "$KYD/c.pem" -out "$KYD/c.p12" -passout "pass:$P12" -name "$CN" || exit 3
 security create-keychain -p "$MKC" "$KC" || exit 3; security list-keychains -d user -s "${DS0[@]}"  # create-keychain có thể tự thêm vào danh sách
 security set-keychain-settings "$KC"; security unlock-keychain -p "$MKC" "$KC" || exit 3
-security import "$X/ky/c.p12" -k "$KC" -P "$P12" -T /usr/bin/codesign >/dev/null || exit 3
+security import "$KYD/c.p12" -k "$KC" -P "$P12" -T /usr/bin/codesign >/dev/null || exit 3
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MKC" "$KC" >/dev/null || exit 3
-SHA1=$($O x509 -in "$X/ky/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr A-F a-f); rm -f "$X/ky/k.pem" "$X/ky/c.p12"; MKC=; P12=
-don_ky() { security delete-keychain "$KC" 2>/dev/null; rm -rf "$X/ky"; [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; true; }
+[ "$GIU" = 1 ] && { printf '%s\n' "$MKC" > "$KYD/mat-khau-thu"; printf '%s\n' "$CN" > "$KYD/ten"; chmod 600 "$KYD/mat-khau-thu"; }  # mật khẩu keychain thử dùng một lần, để ký lại khi làm tay
+if [ "$GIU" = 1 ]; then
+cat > "$G/don.sh" <<DON
+#!/bin/bash
+# Dọn bản giữ của tests/e2e_capnhat_mang.sh GIU=1: app thử, feed, keychain thử, quyền TCC và dữ liệu của bundle id $ID.
+P='pt-promote/capnhat-giu/(run/|B2/|feed\.py)'; pkill -f "\$P" 2>/dev/null; sleep 1; pkill -9 -f "\$P" 2>/dev/null
+$LS -u "$G/run/Jig.app" 2>/dev/null; $LS -u "$G/B2/Jig.app" 2>/dev/null
+security delete-keychain "$KC" 2>/dev/null
+tccutil reset All $ID >/dev/null 2>&1
+defaults delete $ID 2>/dev/null; rm -rf "\$HOME/Library/Caches/$ID" "\$HOME/Library/WebKit/$ID" "\$HOME/Library/HTTPStorages/$ID" "\$HOME/Library/Application Support/$ID"
+rm -rf "$G"; echo "đã dọn $G"
+DON
+fi
+SHA1=$($O x509 -in "$KYD/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr A-F a-f); rm -f "$KYD/k.pem" "$KYD/c.p12"; MKC=; P12=
+don_ky() { [ "$GIU" = 1 ] && { [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; return 0; }  # GIU: giữ keychain (ngoài danh sách tìm kiếm), chỉ trả danh sách
+  security delete-keychain "$KC" 2>/dev/null; rm -rf "$KYD"; [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; true; }
 
 # Giữ bản đang có trong build/ của thư mục dựng (có thể là jig-fork đang dùng để nghiệm thu), trả lại khi thoát.
 for t in Jig jig-fork; do [ -d "$D/build/$t.app" ] && mv "$D/build/$t.app" "$X/bk/$t.app"; done
@@ -293,6 +311,12 @@ if co_ca 628 || co_ca 625; then
   kiem AC-628 'B→B2: SIGUSR2 cài B2, tự mở lại, cầu so=300, không LOI' "$(grep -q '^THAY 300$' run/kiem-log.txt && grep -q '^CHAY so=300' run/kiem-log.txt && ! grep -q '^LOI ' run/kiem-log.txt && [ "$(so_cau)" = 300 ] && echo 1)" "so=$(so_cau) | $L"
   kiem AC-628 'B→B2: app đã cài thoả codesign -v -R=<DR của B>' "$([ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 300 ] && codesign -v -R="$DRB" run/Jig.app 2>/dev/null && echo 1)" "$(dr run/Jig.app)"
   dung_jig; dung_feed
+  if [ "$GIU" = 1 ]; then  # bản làm tay: B ở G/run (cập nhật tại chỗ), B2 trong feed riêng; cầu 8386, feed 8387 như e2e, cửa sổ hiện (JIG_HIEN=1)
+    mkdir -p "$G/run" "$G/feed" "$G/tool" "$G/dk" "$G/B2"; ditto bkB/Jig.app "$G/run/Jig.app"; ditto bkB2/Jig.app "$G/B2/Jig.app"
+    cp ra628-B-B2/Jig-*-github/appcast.xml ra628-B-B2/Jig-*-github/Jig-*.zip "$G/feed/"; cp feed.py "$G/"; echo '{}' > "$G/ma.json"; : > "$G/cfg"
+    printf 'CAU_PORT=%s\nCAU_SSH_CONG=%s\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\nJIG_KEYCHAIN_SERVICE=%s\nJIG_HIEN=1\n' \
+      $CONG $SSH_CONG "$G" "$G" "$G" "$G" "$G" "$G" $ID > "$G/run/kiem-env.txt"; : > "$G/run/kiem-log.txt"
+  fi
   # Ca âm: B2 đúng chứng chỉ, zip ký khoá EdDSA k2 (app mang k1.pub)
   $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.der | base64 > k2; rm -f k.der
   ca628 B-B2-k2 bkB bkB2 k2 200; cho '^LOI |^CHAY so=300' 30; L=$(tr '\n' ' ' < run/kiem-log.txt); sleep 3
@@ -305,6 +329,16 @@ fi
 # Dọn ngay để chấm (trap vẫn gọi lại, vô hại): không còn keychain hay chứng chỉ thử, danh sách keychain như trước.
 don; trap - EXIT
 DS1=(); while IFS= read -r l; do l=${l#*\"}; DS1+=("${l%\"}"); done < <(security list-keychains -d user)
-kiem AC-628 'dọn: keychain thử đã xoá, danh sách keychain của user như trước, không còn chứng chỉ thử trong danh sách' "$([ ! -e "$KC" ] && [ ! -e "$X/ky" ] && [ "${DS1[*]}" = "${DS0[*]}" ] && [ -z "$(security find-certificate -a -c "$CN" 2>/dev/null)" ] && echo 1)" "${DS1[*]}"
+if [ "$GIU" = 1 ]; then
+  kiem AC-629 'GIU=1: giữ keychain thử ngoài danh sách tìm kiếm, danh sách keychain của user như trước' "$([ -e "$KC" ] && [ "${DS1[*]}" = "${DS0[*]}" ] && echo 1)" "${DS1[*]}"
+  echo "GIU  thư mục: $G"
+  echo "GIU  bundle id: $ID; B (so 200, chứng chỉ \"$CN\", sha1 $SHA1) ở $G/run/Jig.app; B2 (so 300) ở $G/B2/Jig.app; keychain $KC (mật khẩu trong $KYD/mat-khau-thu)"
+  echo "GIU  mở feed:   python3 -I $G/feed.py $G/feed $G/feed-log.txt $FEED_CONG &"
+  echo "GIU  mở B:      open -n $G/run/Jig.app   (rồi Jig > Check for Updates… để lên B2)"
+  echo "GIU  dọn:       bash $G/don.sh"
+  [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong
+fi
+[ -e "$G/don.sh" ] && echo "chú ý: còn bản giữ của lượt GIU=1 trước, dọn bằng: bash $G/don.sh"
+kiem AC-628 'dọn: keychain thử đã xoá, danh sách keychain của user như trước, không còn chứng chỉ thử trong danh sách' "$([ ! -e "$KC" ] && [ ! -e "$KYD" ] && [ "${DS1[*]}" = "${DS0[*]}" ] && [ -z "$(security find-certificate -a -c "$CN" 2>/dev/null)" ] && echo 1)" "${DS1[*]}"
 
 [ $hong = 0 ] && echo XANH || echo "HONG $hong"; exit $hong
