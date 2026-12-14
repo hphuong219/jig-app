@@ -140,6 +140,7 @@ test('AC-484: Upload 3 tệp → một tác vụ «Uploading 3 files to uat-app-
     for (let i = 0; i < 3; i++) {
       assert.equal(xhr.length, i + 1, 'một XHR mỗi lần');
       assert.equal(xhr[i].u, '/ssh/len');
+      assert.equal(xhr[i].h['Content-Type'], 'application/json', 'AC-623: thiếu Content-Type application/json thì cầu trả 403');
       xhr[i].responseText = '{"ok":true}'; xhr[i].onload(); await S.ngat(12);
       if (i < 2) { const k = motTacVu(S, /Uploading 3 files/); assert.deepEqual([k.n, k.tong], [i + 1, 3], 'tiến độ sau tệp ' + (i + 1)); }
     }

@@ -1304,6 +1304,7 @@ async function pumpRun(x, t, n) {
     const r = await new Promise((res) => {
       const q = new XMLHttpRequest(); it.xhr = q;
       q.open('POST', '/ssh/len');
+      q.setRequestHeader('Content-Type', 'application/json'); // AC-623: cầu chỉ nhận POST mang Content-Type application/json (cau/server.py), thiếu là 403
       q.setRequestHeader('X-Fa-Host', x.host); q.setRequestHeader('X-Fa-Duong', encodeURIComponent(join(it.dir, it.name))); q.setRequestHeader('X-Fa-De', it.de ? '1' : '0'); q.setRequestHeader('X-Fa-Xac-Nhan', it.xn || '');
       q.upload.onprogress = (e) => { if (e.lengthComputable) { it.pct = (100 * e.loaded) / e.total; if (X() === x) drawQueue(); } };
       q.onload = () => { try { res(JSON.parse(q.responseText)); } catch { res({ loi: 'The upload did not finish.' }); } };

@@ -4475,3 +4475,15 @@ scope = ["man/secret/cau/midnight.py", "tests/sm_prod.py"]
 receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-622 tests/sm_prod.py && python3 tests/sm_prod.py'"
 falsifier = "Fetch PROD lần đầu tạo tệp, lần Fetch PROD sau mà tệp đó bị đổi thành .tay- thì sai; bỏ dòng tep_tay.mine mà test vẫn xanh thì sai"
 after = ["AC-619"]
+
+[[unit]]
+id = "AC-623"
+type = "AC"
+fr = ["FR-265"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: Upload từ Explorer gửi POST /ssh/len kèm Content-Type: application/json (như bản 1.22), để cầu không trả 403 «Accepted only from the bridge pages»; tệp tới Host, hàng đợi báo Done"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_tac_vu.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-623 man/ssh/tests/ssh_tac_vu.test.cjs"
+falsifier = "XHR giả trong ssh_tac_vu.test.cjs nhận POST /ssh/len mà Content-Type khác application/json thì test đỏ (bỏ dòng setRequestHeader Content-Type thì đỏ); e2e: tải .png lên Host thử trên cầu thật mà 403 hoặc tệp không có trên Host thì sai"
+after = ["AC-484"]
