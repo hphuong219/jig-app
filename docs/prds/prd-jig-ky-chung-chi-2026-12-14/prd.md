@@ -14,12 +14,24 @@ quyền giữ nguyên qua các bản; chuyển từ 2.2.x ad-hoc sang bản ký 
 Không thuộc phạm vi: notarize, Developer ID của Apple; đổi khoá EdDSA Sparkle; bản 2.2.1.
 
 ## 2. FR
-- FR-293 build-app.sh ký bằng identity có tên cố định (lấy từ biến/cấu hình), không còn `-s -` cho bản phát hành; thiếu identity thì dừng với thông báo rõ (không lặng lẽ rơi về ad-hoc).
-- FR-294 Đường cập nhật từ bản ad-hoc (2.2.0/2.2.1) sang bản ký chứng chỉ phải đi qua được mọi lớp kiểm của Jig (Sparkle EdDSA, .jigupdate, kiểm chữ ký riêng trong app/main.swift).
-- FR-295 Từ bản ký chứng chỉ, các bản sau cùng chứng chỉ giữ nguyên quyền TCC và Keychain ACL.
-- FR-296 Phép kiểm tự động: app dựng ra có DR chứa `certificate leaf` khớp chứng chỉ đã khai (không phải cdhash); phat-hanh.sh từ chối bản ad-hoc.
-- FR-297 Bản fork (`--fork`, vn.jig.fork): theo quyết định Authority (Q-4 (fork ad-hoc trừ khi đặt JIG_KY)).
-- FR-298 Tài liệu: docs/stack.md, CONTRIBUTING (Phát hành: tạo, sao lưu, khôi phục chứng chỉ), CHANGELOG (lưu ý cấp quyền một lần cuối, Gatekeeper).
+### FR-293
+build-app.sh ký bằng identity có tên cố định (lấy từ biến/cấu hình), không còn `-s -` cho bản phát hành; thiếu identity thì dừng với thông báo rõ (không lặng lẽ rơi về ad-hoc).
+
+### FR-294
+Đường cập nhật từ bản ad-hoc (2.2.0/2.2.1) sang bản ký chứng chỉ phải đi qua được mọi lớp kiểm của Jig (Sparkle EdDSA, .jigupdate, kiểm chữ ký riêng trong app/main.swift).
+
+### FR-295
+Từ bản ký chứng chỉ, các bản sau cùng chứng chỉ giữ nguyên quyền TCC và Keychain ACL.
+
+### FR-296
+Phép kiểm tự động: app dựng ra có DR chứa `certificate leaf` khớp chứng chỉ đã khai (không phải cdhash); phat-hanh.sh từ chối bản ad-hoc.
+
+### FR-297
+Bản fork (`--fork`, vn.jig.fork): theo quyết định Authority (Q-4 (fork ad-hoc trừ khi đặt JIG_KY)).
+
+### FR-298
+Tài liệu: docs/stack.md, CONTRIBUTING (Phát hành: tạo, sao lưu, khôi phục chứng chỉ), CHANGELOG (lưu ý cấp quyền một lần cuối, Gatekeeper).
+
 
 ## 3. AC (theo xet/jig-svc-loi.md, bảng AC dòng 103-108)
 - AC-625 (S, loi) Kết luận: bản ad-hoc 2.2.0/2.2.1 nhận bản ký chứng chỉ qua Check for Updates, không cần bản chuyển tiếp, miễn giữ khoá EdDSA. main.swift v2.2.0 không có lớp kiểm chữ ký riêng (main.swift:187-217 giao hết cho Sparkle); Sparkle 2.10.1 + SUVerifyUpdateBeforeExtraction chỉ kiểm EdDSA (AppInstaller.m:271-291, SUUpdateValidator.m:60-69, :194; SUCodeSigningVerifier.m:144-168). Falsifier: ca A→B của AC-628 thất bại.

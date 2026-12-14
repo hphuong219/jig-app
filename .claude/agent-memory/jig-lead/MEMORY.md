@@ -70,3 +70,6 @@
 - 2026-12-08 [bo-phien-prod] Authority: rebase lên perf/tang-toc-2026-12-08, PR #17 vào nhánh đó; sau lượt đó KHÔNG chạy make check nữa, test do phiên khác làm.
 - 2026-12-08 [AC-392] Gỡ một trang kéo theo receipt AC cũ trỏ tệp test đã xoá và test chung trong tests/*.test.cjs: trước khi giao, rg tên tệp/hằng bị gỡ trong .shield/units.toml và tests/ để đưa sẵn vào scope (AC-392 phải mở scope 3 lần).
 - 2026-12-08 [AC-392] Còn nợ test Midnight: AC-197/200/202 env nhớ theo workspace (cần AC trước), AC-207 khác Project, FR-107 Ask Claude DOM, FR-110 tab Files. AC-184 mã nhớ hết lý do (Q-M2).
+- 2026-12-14 [ky-chung-chi] Authority «đồng ý cả 7»: chứng chỉ tự ký «Jig Release Signing» (không OU, 20 năm) tạo tay trên Mac phát hành, keychain riêng jig-ky, fork/--kiem ad-hoc, CI không ký, bản chuyển 2.2.2 từ refs/tags/v2.2.1, Chrome Safe Storage hỏi mỗi bản thì chấp nhận. AC-625..629.
+- 2026-12-14 Mã AC/FR: kiểm cả `git log --all` và origin/main trước khi cấp (main local có thể cũ; AC-362..367 suýt trùng). Lần này: AC-625..629, FR-293..298.
+- 2026-12-14 Danh tính commit jig-app: .git/config KHÔNG còn user.email → dùng `git -c user.name="Hoàng Phương" -c user.email=77042020+hphuong219@users.noreply.github.com`. Tên `v2.2.0` vừa là tag vừa là nhánh → dùng refs/tags/.
