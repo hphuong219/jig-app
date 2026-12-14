@@ -834,8 +834,9 @@ def ac90():
     jk = read("man/jenkins/trang/jenkins.js")  # Jig Midnight: nhật ký ở chế độ History của màn Jenkins (M-J10)
     for text in ("Activity log", "data-nk-xuat", "Export CSV", "/nhat-ky/xuat?", "never edits or deletes", "<span>Project</span><span>Action</span><span>Env</span><span>Repo</span>"):
         assert text in jk, text
+    writes = page + read("man/secret/cau/midnight.py")  # AC-619: Fetch là midnight.fetch (/sm/fetch-mot); midnight.py không thuộc cau.MODULES nên bridge_source không có nó
     for kind_of in ("approve-mr", "trigger", "auto-approve", "tag", "fetch", "push", "save", "delete-file"):
-        assert f'log_action("{kind_of}"' in page, f"Đường ghi {kind_of} có ghi nhật ký"
+        assert f'log_action("{kind_of}"' in writes, f"Đường ghi {kind_of} có ghi nhật ký"
     return True
 
 
