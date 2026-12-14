@@ -658,21 +658,23 @@ def compare_ref(env: str, mode_flag: str) -> dict:
     repos = du_an.compared_repos()  # ClassForMe: 12 repo CFM_GROUP như trước; Project khác: repo khuôn node, web (FR-142)
     if mode_flag == "main":
         return {r: ["main"] for r in du_an.USED if r in repos}
-    k = jk.status_table(False)
+    je = ENV_JENKINS[env]
+    k = jk.status_table(False, je)  # chỉ env đang so: token Jenkins PROD thiếu không làm hỏng Compare của SIT (bảng mọi env gồm PROD từ AC-412)
     if "bang" not in k:
         raise RuntimeError("Could not read builds from Jenkins: " + str(k.get("loi"))[:200])
     found = {}
     for r in (x for x in du_an.USED if x in repos):  # kiem_env.py chỉ biết cấu trúc mã của 12 repo CFM; Project khác đi bộ đọc Node
-        b = k["bang"].get(r, {}).get(ENV_JENKINS[env]) or {}
+        b = k["bang"].get(r, {}).get(je) or {}
         found[r] = [x for x in (b.get("rc"), b.get("sha")) if x] + ["main"]
     return found
 
 
 def mark_builds(p: Path, env: str) -> None:
     """FR-92 vòng 3: số build và tag của build mà phép so build đã dùng (nhãn «#n · tag»). Bảng Jenkins đã đệm khi compare_ref đọc."""
-    k, found = jk.status_table(False), json.loads(p.read_text(encoding="utf-8"))
+    je = ENV_JENKINS.get(env, env)
+    k, found = jk.status_table(False, je), json.loads(p.read_text(encoding="utf-8"))  # cùng khoá đệm env với compare_ref
     for r, n in (found.get("nguon") or {}).items():
-        b = ((k.get("bang") or {}).get(r) or {}).get(ENV_JENKINS.get(env, env)) or {}
+        b = ((k.get("bang") or {}).get(r) or {}).get(je) or {}
         if b.get("so") and not n.get("loi") and n.get("ref") in (b.get("rc"), b.get("sha")):
             n.update(so=b["so"], tag=b.get("rc") or "")
     p.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
