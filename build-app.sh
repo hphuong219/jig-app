@@ -8,6 +8,15 @@ D=${0:A:h}; cd "$D"; TEN="Jig"; FORK=0; [[ " $* " == *" --fork "* ]] && { FORK=1
 FEED=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml
 CO=(); PUB=$(<app/capnhat.pub); ID=vn.classforme.jig; [[ " $* " == *" --kiem "* ]] && { CO=(-D KIEM); PUB=${JIG_PUB:-$PUB}; ID=${JIG_ID:-$ID}; FEED=${JIG_FEED:-$FEED}; }
 (( FORK )) && ID=vn.jig.fork  # AC-464: cũng là tên dịch vụ Keychain của fork (LSEnvironment bên dưới); token của tên cũ không chuyển
+# FR-293, FR-297 (AC-626): ký bằng chứng chỉ tự ký cố định để DR là `certificate leaf` (TCC giữ quyền qua các bản), không phải cdhash.
+# Bản phát hành lấy tên identity từ JIG_KY hoặc ~/.config/jig/ky-ten, thiếu thì dừng (không rơi về ad-hoc). --kiem và --fork ad-hoc trừ khi đặt JIG_KY.
+# JIG_KY_KEYCHAIN: keychain riêng chứa chứng chỉ (vd jig-ky.keychain-db). Không --options runtime, không entitlements: không Team ID thì library validation chặn Sparkle.
+KY=${JIG_KY:-}; KC=()
+if [[ -z $KY && " $* " != *" --kiem "* ]] && (( ! FORK )); then
+  [ -f "$HOME/.config/jig/ky-ten" ] && KY=$(tr -d '\n' < "$HOME/.config/jig/ky-ten")
+  [ -n "$KY" ] || { print -u2 "Error: no signing identity. Set JIG_KY or write the certificate name to ~/.config/jig/ky-ten (CONTRIBUTING.md §5). Release builds are never ad-hoc signed."; exit 1; }
+fi
+if [[ -n $KY && -n ${JIG_KY_KEYCHAIN:-} ]]; then KC=${JIG_KY_KEYCHAIN}; [[ $KC == */* ]] && KC=${KC:A} || KC=$HOME/Library/Keychains/$KC; KC=(--keychain "$KC"); fi
 PB=${JIG_PHIEN_BAN:-$(<VERSION)}; SO=${JIG_SO:-$(date +%Y%m%d%H%M%S)}  # có giây: Sparkle so bằng số này, hai bản cùng phút sẽ bị coi là một
 # Sparkle không nằm trong repo: tải đúng bản đã ghim, sai SHA-256 thì dừng.
 SP_BAN=2.10.1; SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27; SP=$HOME/.cache/jig/sparkle-$SP_BAN
@@ -77,7 +86,12 @@ if (( FORK )); then
     $PB -c "Add :LSEnvironment:${kv%%=*} string ${kv#*=}" "$P"
   done
 fi
-codesign --force --deep -s - "$A"
+# codesign chỉ tìm identity trong danh sách keychain của user, --keychain không đủ: thêm keychain riêng tạm thời, trả danh sách cũ khi thoát.
+if (( ${#KC} )); then
+  DS=("${(@f)$(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')}")
+  (( ${DS[(Ie)$KC[2]]} )) || { trap 'security list-keychains -d user -s "${DS[@]}"' EXIT; security list-keychains -d user -s "$KC[2]" "${DS[@]}"; }
+fi
+codesign --force --deep --timestamp=none -s "${KY:--}" "${KC[@]}" "$A"  # --deep ký lại Sparkle.framework, Autoupdate, Updater.app, XPCServices bằng cùng leaf, bỏ Team ID và cờ runtime của bản Sparkle tải về
 rm -rf "build/$TEN.app"; mv "$A" "build/$TEN.app"; A="build/$TEN.app"
 rm -rf build/tam
 du -sh "$A" | cut -f1 | sed 's/^/Size: /'

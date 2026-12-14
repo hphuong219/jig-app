@@ -6,10 +6,13 @@
 - Tệp `.cjs`, `.mjs`: chạy `node --test` chỉ các test có tên chứa đúng mã (`AC-279` không khớp `AC-2790`). Đỏ khi không có test nào
   khớp, khi mọi test khớp đều bị skip (test 1.22 đã gỡ ở bước Ghép, tests/go_122.cjs), hay khi có test hỏng.
 - Tệp `.py`: chạy cả tệp; đỏ khi thoát khác 0, hay khi tệp không chấm mã này ở đâu cả (check/kiem với mã, hay mã trong tên phép thử).
+- Tệp `.sh` (e2e chạy trên Mac): chạy `/bin/bash <tệp>` với `CA=<số của mã>` (tệp chọn ca theo biến này, vd tests/e2e_capnhat_mang.sh);
+  đỏ khi thoát khác 0, khi tệp không nhắc mã, hay khi không có dòng `ok` nào mang mã.
 - Mọi tệp phải xanh. In một dòng cho mỗi tệp: số test khớp đã chạy, số bị skip.
 
 Không gọi mạng; mỗi tệp tối đa 600 giây.
 """
+import os
 import re
 import subprocess
 import sys
@@ -48,6 +51,17 @@ def python(uid: str, f: str) -> tuple[bool, str]:
     return r.returncode == 0, f"{f}: thoát {r.returncode}, {n} dòng ok mang mã ({last})"
 
 
+def bash(uid: str, f: str) -> tuple[bool, str]:
+    src = (G / f).read_text(encoding="utf-8", errors="replace")
+    if not re.search(re.escape(uid) + r"(?![0-9])", src):
+        return False, f"{f}: tệp không chấm {uid}"
+    env = {**os.environ, "CA": uid.split("-")[-1]}
+    r = subprocess.run(["/bin/bash", f], cwd=str(G), capture_output=True, text=True, timeout=600, env=env)
+    n = len(re.findall(r"^ok\s+" + re.escape(uid) + r"(?![0-9])", r.stdout, re.M))
+    last = (r.stdout.strip().splitlines() or [""])[-1][:120]
+    return r.returncode == 0 and n > 0, f"{f}: thoát {r.returncode}, {n} dòng ok mang mã ({last})"
+
+
 def main() -> int:
     if len(sys.argv) < 3:
         print(__doc__)
@@ -60,7 +74,7 @@ def main() -> int:
             all_ok = False
             continue
         try:
-            ok, msg = (node if f.endswith((".cjs", ".mjs")) else python)(uid, f)
+            ok, msg = (node if f.endswith((".cjs", ".mjs")) else bash if f.endswith(".sh") else python)(uid, f)
         except subprocess.TimeoutExpired:
             ok, msg = False, f"{f}: quá 600 giây"
         print(("ok   " if ok else "HONG ") + uid + " " + msg, flush=True)
