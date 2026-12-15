@@ -111,5 +111,6 @@
 - 2026-12-15 [gitlab-login] Authority duyệt: Host không có lệnh gitlab-login (hoặc có CLAUDECODE) thì tab Claude vẫn gõ claude như cũ (AC-644, e1f4a59).
 - 2026-12-15 [gitlab-login] Authority duyệt: chỉ báo «GitLab sign-in expired» hiện cả ở tab mới (AC-643); Host không tmux thì tab chết kiểu nào cũng logout token riêng của tab (AC-647).
 - 2026-12-15 [gitlab-login] sj_dau.py AC-n tự chạy receipt nếu thiếu --khong-chay; khi Authority cấm chạy test phải dặn chủ dùng --khong-chay. Phiên 646 và 649 đều lỡ chạy một lần.
-- 2026-12-15 [gitlab-login] Authority chọn A: mở AC-663 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
-- 2026-12-15 [gitlab-login] Authority: AC-663 tạm để nợ (đã gỡ khỏi units.toml, PRD ghi NỢ); push nhánh.
+- 2026-12-15 [gitlab-login] Authority chọn A: mở AC-667 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
+- 2026-12-15 [gitlab-login] Authority: AC-667 tạm để nợ (đã gỡ khỏi units.toml, PRD ghi NỢ); push nhánh.
+- 2026-12-15 [gitlab-login] Chuyển AC-641..649 sang feat/ssh-gitlab-login-2.4.1 (từ release/2.4.1) bằng cherry-pick; mã nợ «Sign in again» đổi AC-663→AC-667 vì AC-663 là của Storm trên main.
