@@ -55,7 +55,7 @@ Nguồn: `yeu-cau.md` §Vòng 2, `xet/vong2/jig-svc-ssh.md`. Authority chọn th
 | D-G15 | Tab mới vẫn mượn im lặng token còn ≥ 10 phút của phiên anh em cùng prefix (D-G3); không có thì vào shell ngay, không login | Q2 |
 | D-G16 | Bỏ công tắc theo Host (D-G4): gỡ menu, route `POST /ssh/gitlab-login`, khoá `gitlab_tat`; tệp `gitlab-login.json` cũ bị bỏ qua | Q3 |
 | D-G17 | Tab Claude/Skip Permissions gõ `claude` ngay như AC-639 (mang token mượn nếu có); bỏ chờ token và dòng «Claude was not started» (thay D-G7) | Q4 |
-| D-G18 | «Open GitLab sign-in» mở link đã có mã: dùng dòng `verification_uri_complete` gitlab-login in ra nếu origin đúng và `user_code` trong link trùng mã; không có/lệch thì ghép `<verification_uri>?user_code=<mã>`. Cầu + trang vẫn kiểm origin (D-G5) | Q5 |
+| D-G18 | (Authority thử tay 2026-12-15: `/oauth/device?user_code=` tự điền ô mã) «Open GitLab sign-in» mở link đã có mã: dùng dòng `verification_uri_complete` gitlab-login in ra nếu origin đúng và `user_code` trong link trùng mã; không có/lệch thì ghép `<verification_uri>?user_code=<mã>`. Cầu + trang vẫn kiểm origin (D-G5) | Q5 |
 | D-G19 | Thứ tự: AC-674 trước (S, độc lập), rồi AC-672 → AC-673 → AC-675 | Q6 |
 
 ### AC vòng 2
