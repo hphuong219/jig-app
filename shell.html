@@ -53,6 +53,19 @@ html[data-theme="frost"] .main{background:var(--bg-grad)}
 html[data-theme="frost"] #view>section.man{position:relative;z-index:1}
 /* Màn SSH: terminal nền đục che tuyết z 0, nên tuyết nổi lên trên iframe (Authority 2026-12-15, đảo D-F3); pointer-events:none để bấm, gõ vẫn vào terminal */
 html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}
+/* AC-668 (FR-307, D-T1…D-T6, D-T10): tuyết đọng ở đáy #view (div.fr-dong ngay sau .fr-tuyet, veTuyet tạo khi có html.jig-tuyet-dong). z 0 dưới iframe, không bắt chuột, cao tối đa 24 px (< đệm đáy 32 px của .view).
+   Dày dần bằng transform scaleY .04→1 trong 15 phút rồi đứng yên (forwards); hai gò (::before sau mờ .5, ::after trước .82) lệch nhịp. Chỉ radial-gradient, không ảnh svg.
+   Mặt nạ hạt nới tới ~96% để hạt chìm vào lớp đọng (ghi đè --fr-snow-mask chỉ khi bật tuyết đọng; ui/theme/frost.css giữ nguyên). SSH: ẩn bằng visibility (không gỡ) để giữ độ dày */
+html.jig-tuyet-dong[data-theme="frost"] body:not([data-man=ssh]) .fr-tuyet{--fr-snow-mask:linear-gradient(180deg,transparent 0%,var(--fr-snow) 8%,var(--fr-snow) 94%,transparent 100%)}
+html[data-theme="frost"] .fr-dong{position:absolute;left:0;right:0;bottom:0;z-index:0;height:24px;max-height:24px;overflow:hidden;pointer-events:none;transform-origin:50% 100%;transform:scaleY(.04);animation:frDong 900s linear forwards;will-change:transform}
+html[data-theme="frost"] .fr-dong::before,html[data-theme="frost"] .fr-dong::after{content:"";position:absolute;inset:0;transform-origin:50% 100%;pointer-events:none}
+html[data-theme="frost"] .fr-dong::before{opacity:.5;background:radial-gradient(34% 150% at 14% 100%,var(--fr-snow) 52%,transparent 70%),radial-gradient(40% 130% at 58% 100%,var(--fr-snow) 52%,transparent 70%),radial-gradient(30% 160% at 94% 100%,var(--fr-snow) 52%,transparent 70%);animation:frDongGo 900s ease-out forwards}
+html[data-theme="frost"] .fr-dong::after{opacity:.82;background:radial-gradient(30% 100% at 34% 100%,var(--fr-snow) 50%,transparent 70%),radial-gradient(36% 90% at 80% 100%,var(--fr-snow) 50%,transparent 70%),linear-gradient(0deg,var(--fr-snow) 0 28%,transparent 46%);animation:frDongGo 900s ease-in forwards}
+html[data-theme="frost"] body[data-man=ssh] .fr-dong{visibility:hidden}
+html[data-troi] .fr-dong,html:not([data-theme="frost"]) .fr-dong,html:not(.jig-tuyet-dong) .fr-dong,html.jig-calm .fr-dong,html.jig-tuyet-tat .fr-dong{display:none}
+@media (prefers-reduced-motion:reduce){.fr-dong{display:none}}
+@keyframes frDong{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
+@keyframes frDongGo{from{transform:scaleY(.6)}to{transform:scaleY(1)}}
 html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
 html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
 html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
@@ -366,12 +379,17 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
 // Theme phái sinh (data-troi, vd Storm: data-theme frost + data-troi storm, AC-653) không có tuyết.
 // đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
 {
-  let tuyet = null;
+  let tuyet = null, lopDong = null;
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const veTuyet = () => {
     const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
     if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
     else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
+    // AC-668 (D-T1, D-T6, D-T12): tuyết đọng div.fr-dong ngay sau .fr-tuyet khi đủ điều kiện tuyết và có html.jig-tuyet-dong (khoá snow_dong). Biến riêng: bật/tắt
+    // snow_dong không đụng .fr-tuyet. Độ dày chỉ là animation CSS của phần tử, không lưu ở đâu: gỡ rồi tạo lại (tắt/bật, đổi theme, nạp lại) là về 0; đổi màn (kể cả SSH) giữ phần tử.
+    const dong = bat && h.classList.contains('jig-tuyet-dong');
+    if (dong && !lopDong) { lopDong = document.createElement('div'); lopDong.className = 'fr-dong'; lopDong.setAttribute('aria-hidden', 'true'); tuyet.after(lopDong); }
+    else if (!dong && lopDong) { lopDong.remove(); lopDong = null; }
   };
   addEventListener('jig-theme', veTuyet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
