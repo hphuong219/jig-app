@@ -88,7 +88,7 @@ const hangDuAn=k=>{const nv=$('.nav');if(!nv)return;const w=WS.ma?WS:null,ds=w?k
 // AC-369 (FR-234): mở Setup một đường: JIG.openSetup (trang Midnight) → shell jigMoSetup; trang không có shell thì hash #setup
 const moSetupD=d=>{try{if(window.JIG&&window.JIG.openSetup)return window.JIG.openSetup(d);if(top.jigMoSetup)return top.jigMoSetup(d);top.location.hash='setup'}catch(e){}};
 window.veThieu=async()=>{const can=document.body.dataset.can;if(!can)return;let k;try{k=await lay('/cai-dat/trang-thai')}catch(e){return}if(!k||k.loi)return;GOP_TT=k;wsNhan(k.ws);hangDuAn(k);const dc=$('.nav [data-man=doi-chieu]');if(dc){dc.hidden=!k.du_an.doi_chieu;if(dc.hidden&&dc.getAttribute('aria-selected')==='true')$('.nav button').click()}const t=k.thieu[can]||[];let b=$('#thieu');
-  if(!t.length){if(b)b.remove();return}if(!b){b=el('div',null,document.documentElement.dataset.theme==='midnight'?'callout warn':'j-bao j-bao--vua');b.id='thieu';document.body.prepend(b)}const a=el('a','Open Setup');a.href='#';a.onclick=e=>{e.preventDefault();moSetupD('')};b.replaceChildren('Finish setup first: '+t.join(', ')+'. ',a)};veThieu();
+  if(!t.length){if(b)b.remove();return}if(!b){b=el('div',null,document.querySelector('main.view#view')?'callout warn':'j-bao j-bao--vua');b.id='thieu';document.body.prepend(b)}const a=el('a','Open Setup');a.href='#';a.onclick=e=>{e.preventDefault();moSetupD('')};b.replaceChildren('Finish setup first: '+t.join(', ')+'. ',a)};veThieu();
 // FR-101: một thanh env dưới hàng mục của Công cụ, thay các nút env riêng của từng tab. Một env cho mọi tab và mọi Công cụ (jig-env, trong workspace có mã thì jig-ws-<mã>; cùng origin nên chung một localStorage).
 // sel: các ô chọn env, ô có thể từ chối (Fill hỏi khi bỏ bản nháp) đứng đầu; ô từ chối thì dừng, các ô sau không đổi. ban(): câu lý do khi Công cụ đang chạy việc thì không đổi.
 // PROD: thanh đỏ và dòng You are working on PRODUCTION; shell tô viền cửa sổ (veProd). Màu lấy từ token --nang, không viết mã màu.
@@ -155,8 +155,11 @@ const GD_KHOA='jig-giao-dien',GD_RAIL=['cho','jenkins','git','argo','secret','ss
 const GD_MAC={theme:'auto',co:100,font:'Menlo',tco:13,rail:'chu',rail_ben:'trai',ben:'trai',thu_tu:GD_RAIL};
 // FR-126: an order saved before a tool existed keeps its own order; the new tool goes right after the one before it in the default order.
 const gdXep=t=>{const r=t.slice();GD_RAIL.forEach((m,i)=>{if(r.includes(m))return;let j=-1;for(let k=i-1;k>=0&&j<0;k--)j=r.indexOf(GD_RAIL[k]);r.splice(j+1,0,m)});return r};
+// F-V3 (theme Frost): giữ cả ten_theme (id theme có tệp, ui/theme-dau.js đặt window.JIG_THEME.ds; thiếu thì midnight), snow (tuyết của Frost, mặc định bật), motion (full, calm)
+const gdTheme=()=>{try{const d=window.JIG_THEME&&window.JIG_THEME.ds;if(Array.isArray(d)&&d.length)return d}catch(e){}return['midnight']};
 const gdSua=k=>{const o=k&&typeof k==='object'?k:{},mot=(x,ds,m)=>ds.includes(x)?x:m,t=Array.isArray(o.thu_tu)?o.thu_tu.filter((x,i,l)=>GD_RAIL.includes(x)&&l.indexOf(x)===i):[];
-  return{theme:mot(o.theme,['auto','light','dark'],'auto'),co:mot(o.co,GD_CO,100),font:mot(o.font,GD_FONT,'Menlo'),tco:Number.isInteger(o.tco)&&o.tco>=11&&o.tco<=20?o.tco:13,rail:mot(o.rail,['chu','icon'],'chu'),rail_ben:mot(o.rail_ben,['trai','phai'],'trai'),ben:mot(o.ben,['trai','phai'],'trai'),thu_tu:gdXep(t)}};
+  return{theme:mot(o.theme,['auto','light','dark'],'auto'),co:mot(o.co,GD_CO,100),font:mot(o.font,GD_FONT,'Menlo'),tco:Number.isInteger(o.tco)&&o.tco>=11&&o.tco<=20?o.tco:13,rail:mot(o.rail,['chu','icon'],'chu'),rail_ben:mot(o.rail_ben,['trai','phai'],'trai'),ben:mot(o.ben,['trai','phai'],'trai'),thu_tu:gdXep(t),
+    ten_theme:mot(o.ten_theme,gdTheme(),'midnight'),snow:o.snow!==false,motion:mot(o.motion,['full','calm'],'full')}};
 const gdDoc=()=>{let k=null;try{k=JSON.parse(localStorage.getItem(GD_KHOA)||'null')}catch(e){}return gdSua(k)};
 const gdApp=k=>{try{window.webkit.messageHandlers.giaoDien.postMessage({theme:k.theme,co:k.co});return true}catch(e){return false}};
 const gdLuu=x=>{const k=gdSua({...gdDoc(),...x});try{localStorage.setItem(GD_KHOA,JSON.stringify(k))}catch(e){return null}gdApp(k);window.dispatchEvent(new Event('jig-gd'));return k};
