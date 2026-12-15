@@ -139,7 +139,11 @@ func thongBao(_ s: String) {
 final class DriverThu: NSObject, SPUUserDriver {
     func show(_ r: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) { reply(SUUpdatePermissionResponse(automaticUpdateChecks: false, sendSystemProfile: false)) }
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {}
-    func showUpdateFound(with i: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) { ghiKiem("THAY \(i.versionString)"); reply(.install) }
+    // AC-635: lượt nền có bản mới chỉ báo (hộp chuẩn chờ người dùng bấm Install), không tải, không cài; lượt bấm tay đi tiếp tới cài như cũ.
+    func showUpdateFound(with i: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        if !state.userInitiated { ghiKiem("BAO \(i.versionString)"); return reply(.dismiss) }
+        ghiKiem("THAY \(i.versionString)"); reply(.install)
+    }
     func showUpdateReleaseNotes(with d: SPUDownloadData) {}
     func showUpdateReleaseNotesFailedToDownloadWithError(_ e: Error) {}
     func showUpdateNotFoundWithError(_ e: Error, acknowledgement: @escaping () -> Void) { ghiKiem("KHONG-CO-BAN-MOI"); acknowledgement() }

@@ -331,24 +331,35 @@ fi
 
 if co_ca 633; then
   # Kiểm nền theo mốc (FR-299, D-121): b100 --kiem với JIG_KIEM_NEN=1, JIG_MOC đặt hai mốc +45 s và +75 s (giờ máy). Gieo JigKiemNenCuoi = bây giờ để lượt bù lúc mở
-  # không gửi (đó là ca 634). Feed không có bản nào: DriverThu còn trả .install cho mọi lượt tới AC-635, feed có bản mới thì lượt nền sẽ tự cài và làm hỏng phép đếm.
-  # Đếm /appcast.xml theo khoảng: trước mốc 1 = 0, sau mốc 1 = 1, sau mốc 2 = 2, 30 s sau đó vẫn 2 (không request ngoài mốc).
-  printf "$APPCAST_RONG" > feed/appcast.xml
-  [ -d b100/Jig.app ] || dung 1.0.0 100; chay_feed || { echo "HONG AC-633 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+  # không gửi (đó là ca 634). Feed có bản 200 (gói đúng hàm goi của phat-hanh.sh như ca 401): AC-635 lượt nền chỉ báo (DriverThu ghi «BAO 200», trả .dismiss),
+  # không tải zip, không cài; Quit Jig (SIGUSR1) rồi mở lại vẫn là bản 100. Đếm /appcast.xml theo khoảng: trước mốc 1 = 0, sau mốc 1 = 1, sau mốc 2 = 2, 30 s sau vẫn 2.
+  [ -d b100/Jig.app ] || dung 1.0.0 100; [ -d b200/Jig.app ] || dung 2.0.0 200
+  rm -rf ra633 feed/* "$HOME/Library/Caches/$ID"; mkdir -p ra633
+  "$D/phat-hanh.sh" --goi "$X/b200/Jig.app" "$X/ra633" "$X/k1" "http://127.0.0.1:$FEED_CONG" >/dev/null || { echo "HONG AC-635 phat-hanh.sh --goi lỗi"; exit 3; }
+  cp ra633/Jig-2.0.0-github/appcast.xml ra633/Jig-2.0.0-github/Jig-2.0.0.zip feed/ || exit 3
+  chay_feed || { echo "HONG AC-633 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
   gieo_cuoi "$(date '+%Y-%m-%d %H:%M:%S %z')"
   T0=$(date +%s); M1=$((T0+45)); M2=$((T0+75))
   THEM_ENV="JIG_KIEM_NEN=1
 JIG_MOC=$(date -r $M1 +%H:%M:%S),$(date -r $M2 +%H:%M:%S)"
   chay 100
   kiem AC-633 'b100 chạy với JIG_KIEM_NEN=1, cầu lên' "$(grep -q '^CHAY so=100' run/kiem-log.txt && [ "$(so_cau)" = 100 ] && echo 1)" "$(tr '\n' ' ' < run/kiem-log.txt)"
-  cho_toi $((M1-3)); A0=$(dem_appcast); cho_toi $((M1+12)); A1=$(dem_appcast); cho_toi $((M2+12)); A2=$(dem_appcast); sleep 30; A3=$(dem_appcast)
-  L=$(tr '\n' ' ' < run/kiem-log.txt)
+  cho_toi $((M1-3)); A0=$(dem_appcast); cho_toi $((M1+12)); A1=$(dem_appcast); B1=$(grep -c '^BAO 200$' run/kiem-log.txt)
+  cho_toi $((M2+12)); A2=$(dem_appcast); B2=$(grep -c '^BAO 200$' run/kiem-log.txt); sleep 60; A3=$(dem_appcast)
+  L=$(tr '\n' ' ' < run/kiem-log.txt); FL=$(tr '\n' ' ' < feed-log.txt)
   kiem AC-633 'trước mốc 1: 0 request (vừa kiểm thì lượt bù lúc mở không gửi)' "$([ "$A0" = 0 ] && echo 1)" "appcast=$A0 | $L"
   kiem AC-633 'qua mốc 1 (+45 s): đúng 1 request appcast' "$([ "$A1" = 1 ] && echo 1)" "appcast=$A1"
   kiem AC-633 'qua mốc 2 (+75 s): đúng 1 request nữa' "$([ "$A2" = 2 ] && echo 1)" "appcast=$A2"
-  kiem AC-633 '30 s sau mốc 2: không request ngoài mốc' "$([ "$A3" = 2 ] && echo 1)" "appcast=$A3 | $(tr '\n' ' ' < feed-log.txt)"
-  kiem AC-633 'kiem-log: 2 lượt «NEN moc», 2 lượt xong không có bản mới (NEN-XONG 1001), không cài' "$([ "$(grep -c '^NEN moc' run/kiem-log.txt)" = 2 ] && [ "$(grep -c '^NEN-XONG 1001' run/kiem-log.txt)" = 2 ] && ! grep -qE '^(THAY|SAN-SANG|CHAY so=200)' run/kiem-log.txt && echo 1)" "$L"
-  dung_jig; dung_feed; THEM_ENV=
+  kiem AC-633 '60 s sau mốc 2: không request ngoài mốc' "$([ "$A3" = 2 ] && echo 1)" "appcast=$A3 | $FL"
+  kiem AC-635 'mỗi mốc báo bản mới: «BAO 200» sau mốc 1, thêm một lần sau mốc 2' "$([ "$B1" = 1 ] && [ "$B2" = 2 ] && echo 1)" "BAO=$B1,$B2 | $L"
+  kiem AC-633 'kiem-log: 2 lượt «NEN moc», 2 lượt NEN-XONG' "$([ "$(grep -c '^NEN moc' run/kiem-log.txt)" = 2 ] && [ "$(grep -c '^NEN-XONG ' run/kiem-log.txt)" = 2 ] && echo 1)" "$L"
+  kiem AC-635 'lượt nền không tải zip (60 s sau BAO cuối, feed-log không có .zip)' "$(! grep -q '\.zip' feed-log.txt && echo 1)" "$FL"
+  kiem AC-635 'lượt nền không đi tiếp tới cài (không THAY, SAN-SANG, CHAY so=200)' "$(! grep -qE '^(THAY|SAN-SANG|CHAY so=200)' run/kiem-log.txt && echo 1)" "$L"
+  # Quit Jig (SIGUSR1 của bản thử) rồi mở lại đúng run/Jig.app: Sparkle không được cài lúc thoát (bản chưa tải nên không có gì để cài).
+  P=$(pid_jig); [ -n "$P" ] && kill -USR1 "$P"; for i in $(seq 1 60); do [ -z "$(pid_jig)" ] && break; sleep 0.5; done; dung_jig; sleep 5
+  THEM_ENV=; open -g -n "$X/run/Jig.app"; for i in $(seq 1 30); do sleep 1; [ "$(so_cau)" = 100 ] && break; done
+  kiem AC-635 'Quit rồi mở lại: vẫn bản 100 (Info.plist và /phien-ban), không tải zip' "$([ "$(so_cau)" = 100 ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 100 ] && ! grep -q '\.zip' feed-log.txt && echo 1)" "so=$(so_cau) | $(tr '\n' ' ' < feed-log.txt)"
+  dung_jig; dung_feed; rm -rf ra633 feed/*
 fi
 
 if co_ca 634; then

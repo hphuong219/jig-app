@@ -45,7 +45,7 @@ def ac37():
         and "SUPublicEDKey" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b and "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
         and "SUFeedURL" not in re.sub(r'infoDictionary\?\["SUFeedURL"\]|object\(forInfoDictionaryKey: "SUFeedURL"\)', "", s)  # D-121: được đọc khoá (cổng kiểm nền), không được đặt
         and 'SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27' in b and "shasum -a 256" in b
-        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and khong_tu_cai(s, b) and nen_chi_o_moc(s)
+        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and khong_tu_cai(s, b) and nen_chi_o_moc(s) and nen_chi_bao(s)
         and not (G / "app" / "capnhat-ed25519.key").exists() and "$HOME/.config/jig/capnhat-ed25519.key" in p
     )
 
@@ -69,6 +69,15 @@ def nen_chi_o_moc(s):
     k = MOC.search(s)
     ngoai = s[: k.start()] + s[k.end():] if k else s
     return "checkForUpdatesInBackground" not in ngoai
+
+
+def nen_chi_bao(s):
+    """AC-635: DriverThu (bản thử) cho lượt nền (!state.userInitiated) ghi «BAO <số>» rồi trả .dismiss trước mọi .install; lượt bấm tay vẫn .install.
+    Falsifier: lượt nền trả .install → SAI ở đây, và e2e ca 633 thấy .zip trong feed-log, so_cau thành 200."""
+    i = s.find("func showUpdateFound(")
+    h = ham_chua(s, i + 1) if i >= 0 else ""
+    nen = re.search(r'if !state\.userInitiated \{ ghiKiem\("BAO [^"]*"\); return reply\(\.dismiss\) \}', h)
+    return bool(nen) and "reply(.install)" in h[nen.end():] and h.count("reply(") == 2
 
 
 def trong_kiem(s, chu):
