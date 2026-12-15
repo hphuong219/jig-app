@@ -59,3 +59,4 @@ tests/du_an_prod.py  # AC-411, AC-422, AC-418
 tests/e2e_prod_cau.sh  # AC-390: AWS CLI giả, profile PROD cho e2e PROD của Secrets (nạp bằng .)
 tests/e2e_prod_kho.py  # AC-390: không tham số thì chạy khô tests/e2e_prod_wk.sh (KHO=1, cổng 8475)
 tests/e2e_bo_phien_kho.sh  # AC-363, AC-390: vỏ cho mac.py e2e
+tests/moc_kiem.swift  # AC-634 (FR-299): logic kiểm nền theo mốc, ghép khối moc-kiem của app/main.swift; chạy trên Mac: python3 tools/bien_lai.py AC-634 tests/moc_kiem.swift

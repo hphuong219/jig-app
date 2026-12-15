@@ -50,7 +50,7 @@ def ac37():
     )
 
 
-# D-121 (AC-637): kiểm nền theo ba mốc giờ thay D-91. Sparkle chỉ hỏi feed và hiện hộp; không tự tải, không tự cài, không lịch kiểm riêng của Sparkle.
+# D-121 (AC-637): kiểm nền theo ba mốc giờ thay D-91. Biên lai của AC-633 (bộ hẹn mốc ở app/main.swift) chạy ac637, ac37, ac400; e2e ở tests/e2e_capnhat_mang.sh ca 633. Sparkle chỉ hỏi feed và hiện hộp; không tự tải, không tự cài, không lịch kiểm riêng của Sparkle.
 MOC = re.compile(r"\n *// MARK: moc-kiem\b.*?\n *// MARK: het-moc-kiem\b", re.S)  # khối có thể nằm trong class CapNhat (thụt lề)
 
 

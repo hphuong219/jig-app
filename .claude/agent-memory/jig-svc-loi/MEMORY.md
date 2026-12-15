@@ -85,6 +85,8 @@
 - 2026-12-14 Bẫy: xoá tag có Release published → Release đó thành nháp; push tag lại thì release.yml TẠO NHÁP MỚI (verify-tag qua). `gh release upload <tag>` vào nháp mới → sửa/publish theo id qua `gh api -X PATCH releases/<id>`, đừng theo tag. Nháp cũ rỗng «Release-V2.2.0» (id 481014237) còn đó.
 - 2026-12-14 zsh không tách từ trong biến: đừng gói `git -c ...` vào $G; viết thẳng lệnh.
 
+- 2026-12-15 [D-91] XÉT «thông báo khi có bản mới»: hiện KHÔNG có báo nào (Sparkle chỉ start khi bấm menu, main.swift:171,188-192). Làm = lật D-91 (Authority chốt 2026-12-10), sửa bat_bien ac37/ac400 + falsifier AC-37 units.toml. Phương án rẻ: kiểm nền Sparkle, hộp chuẩn, không đụng shell.
+
 ## Ký chứng chỉ (XÉT 2026-12-14, prd-jig-ky-chung-chi)
 - 2026-12-14 [AC-362] Có cả nhánh lẫn tag tên v2.2.0 → dùng `refs/tags/v2.2.0`. main (7f9388d) CŨ hơn tag v2.2.0; v2.2.1 không đổi build-app/phat-hanh/app so với tag.
 - 2026-12-14 [AC-362] Sparkle 2.10.1 + SUVerifyUpdateBeforeExtraction: EdDSA đúng thì không so DR/chứng chỉ (SUUpdateValidator.m:60-69,170-235) → ad-hoc nhận bản ký chứng chỉ tự ký, không cần bản chuyển tiếp. Nguồn Sparkle đọc trên GitHub tag 2.10.1 (không vendored).
@@ -106,3 +108,13 @@
 - 2026-12-14 [AC-629] `security find-identity -v -p codesigning` in «0 valid identities» với chứng chỉ tự ký (lọc tin cậy) → tài liệu dùng không -v (thấy dòng kèm CSSMERR_TP_NOT_TRUSTED). Đừng add-trusted-cert.
 - 2026-12-14 [AC-629] e2e_capnhat_mang.sh GIU=1 giữ bản thử ở ~/.cache/pt-promote/capnhat-giu (B ở run/ có kiem-env JIG_HIEN=1, B2, feed B2, keychain thử + mat-khau-thu, don.sh có tccutil reset). Lượt không GIU để nguyên bản giữ cũ, chỉ nhắc. pkill trong don.sh không được khớp chính nó.
 - 2026-12-14 [AC-629] bat_bien AC-405 trước lấy mục ĐẦU có «Check for Updates» trong [Unreleased]/[2.2.0] → đỏ khi [Unreleased] mới nhắc Check for Updates; đã đổi sang any().
+- 2026-12-14 [AC-390] P-FIT-J-DO (bo_do.do_phep_do) chỉ cần mã đơn vị xuất hiện ở bất kỳ đâu trong mỗi tệp test của receipt (chú thích cũng được, không cần dấu nháy); khác kiểm «nhắc mã» của bien_lai.
+- 2026-12-14 [AC-405] PR #29 release/2.2.2 (74de3df, tiêu đề có «phát hành Jig 2.2.2» để squash giữ mốc). bat_bien AC-629 đã nhận [2.2.2] sẵn → chỉ sửa VERSION+CHANGELOG. f551223..02a6dd1 không có đổi người dùng thấy ngoài ký chứng chỉ.
+- 2026-12-15 [AC-633] Sparkle 2.10.1: checkForUpdatesInBackground tôn trọng Skip, không làm gì khi sessionInProgress (hộp cũ còn mở); hộp nền dùng gentle reminder, Jig không ở trước thì có thể hoãn tới khi kích hoạt. Header ở ~/.cache/jig/sparkle-2.10.1/Sparkle.framework/Headers.
+- 2026-12-15 [AC-633] Bẫy: --kiem dùng DriverThu (luôn .install), e2e không thấy hộp chuẩn; bản phát hành feed cứng GitHub → hộp thật chỉ thử tay. Fork không SUFeedURL: đừng startUpdater lúc mở (có thể hiện hộp cấu hình sai).
+- 2026-12-15 [AC-637] Hợp đồng bat_bien cho AC-633: khối `// MARK: moc-kiem` … `// MARK: het-moc-kiem` (được thụt lề) chứa `8, 0` `12, 0` `17, 30`, chữ `Timer`, và là chỗ DUY NHẤT có checkForUpdatesInBackground; mọi hàm gọi batDau() không chứa `updater.checkForUpdates()` phải có `"SUFeedURL"` trước batDau() (cần ≥1 hàm như thế); JIG_MOC, JIG_KIEM_NEN phải có và chỉ ở nhánh `#if KIEM` (không #else). ac37 cho đọc `infoDictionary?["SUFeedURL"]`/`object(forInfoDictionaryKey:)`, cấm đặt.
+- 2026-12-15 [AC-637] Bản giả main.swift đúng hợp đồng (xanh cả 3 ca) ở scratchpad f637/good.swift (có thể mất); make check đỏ tới khi AC-633 xong vì bat_bien chạy đủ ca.
+- 2026-12-15 [AC-633,AC-634] bat_bien ac637: MỌI chữ `batDau()` (kể cả trong chú thích) ngoài `func batDau()` bị coi là lối khởi động → chú thích đừng viết `batDau()`; cũng đừng viết chữ SUFeedURL/JIG_MOC/JIG_KIEM_NEN trong chú thích ngoài chỗ được phép.
+- 2026-12-15 [AC-634] tools/bien_lai.py nhận `.swift`: dòng `// GHEP: <tệp> <khối>` thay bằng khối MARK cắt từ tệp đó, swiftc rồi chạy (tests/moc_kiem.swift ghép moc-kiem vào lớp giả CapNhat). Typecheck nhanh app: `swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 [-DKIEM] -F ~/.cache/jig/sparkle-2.10.1 app/main.swift`.
+- 2026-12-15 [AC-634] bo_do TEP_DO (.sas-jig, không phải của mình) không nhận `.swift` → P-FIT-J-DO đỏ cho AC-634 (receipt chỉ có moc_kiem.swift), make check đỏ; đã báo lead.
+- 2026-12-15 [AC-633] e2e ca 633/634: gieo `defaults write $ID JigKiemNenCuoi -date "<Y-m-d H:M:S %z>"`; kiem-log có `NEN <vi> lan=n` và `NEN-XONG <mã>` (1001 = không có bản). Feed rỗng tới khi AC-635 cho DriverThu .dismiss lượt nền.

@@ -167,14 +167,131 @@ final class CapNhat: NSObject, SPUUpdaterDelegate {
     let driver = DriverThu()
     lazy var updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
     func batDau() { do { try updater.start() } catch { ghiKiem("LOI-KHOI-DONG \(error)") } }
+    // AC-633, AC-636: bản thử chỉ kiểm nền khi kiem-env.txt có JIG_KIEM_NEN=1; JIG_MOC=HH:MM:SS,… thay ba mốc để e2e không phải chờ giờ thật.
+    let nenThu = ProcessInfo.processInfo.environment["JIG_KIEM_NEN"] == "1"
+    let moc = ProcessInfo.processInfo.environment["JIG_MOC"].map(CapNhat.docMoc) ?? CapNhat.MOC
     #else
     lazy var ctl = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
     var updater: SPUUpdater { ctl.updater }
     func batDau() { ctl.startUpdater() }
+    let nenThu = true
+    let moc = CapNhat.MOC
     #endif
 
     func feedURLString(for u: SPUUpdater) -> String? { feed }
-    func updater(_ u: SPUUpdater, didFinishUpdateCycleFor c: SPUUpdateCheck, error e: Error?) { don() }
+    func updater(_ u: SPUUpdater, didFinishUpdateCycleFor c: SPUUpdateCheck, error e: Error?) {
+        if c == .updatesInBackground { xongNen(e) }
+        else if c == .updates, feed == nil, !CapNhat.laLoiMang(e) { luu.set(bayGio(), forKey: CapNhat.KHOA_CUOI) }  // Q-3: bấm tay qua mạng tính là đã kiểm; cài từ tệp (feed cục bộ) không tính
+        don()
+    }
+
+    // FR-299, D-121, AC-636: kiểm nền chỉ khi Info.plist khai feed mạng (bản --fork bỏ khoá này) và không phải bản thử mặc định. Cổng nằm trước lúc khởi động updater:
+    // updater của fork không được khởi động, không thì hộp chuẩn có thể báo cấu hình sai.
+    func batDauNen() {
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil, nenThu else { return }
+        kiemNen = true
+        if !daChay { batDau(); daChay = true }
+        henMoc()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.kiemMoc("mo") }  // bù mốc đã lỡ khi app tắt, không chen lúc khởi động
+        // Máy ngủ thì Timer không nổ; thức thì chờ mạng lên rồi mới bù, gọi ngay lúc thức thì Wi-Fi chưa có và lượt hỏng im lặng.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { self?.kiemMoc("thuc"); self?.henMoc() }
+        }
+        // Lưới an toàn rẻ: chưa tới mốc thì kiemMoc không gửi gì. Cũng là lúc thử lại mốc bị lỗi mạng (Q-1).
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.kiemMoc("kich-hoat") }
+        for n in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.henMoc() }
+        }
+    }
+
+    // MARK: moc-kiem (tests/moc_kiem.swift ghép đoạn này vào một lớp giả có updater, phucVu, daChay, moc)
+    // FR-299, D-121: kiểm appcast nền ở 08:00, 12:00, 17:30 giờ máy. Bộ hẹn của Sparkle vẫn tắt; Jig hẹn một Timer tới mốc kế rồi gọi checkForUpdatesInBackground:
+    // có bản mới thì hộp chuẩn (Skip và hộp đang mở do Sparkle lo), không có hay lỗi thì im. Lỡ nhiều mốc (app tắt, máy ngủ) thì bù một lần cho mốc gần nhất.
+    static let MOC = [(8, 0, 0), (12, 0, 0), (17, 30, 0)]
+    static let KHOA_CUOI = "JigKiemNenCuoi"  // lần kiểm cuối (Date), domain theo bundle id: fork và bản thử tự tách
+    static let THU_TOI_DA = 3  // Q-1: lỗi mạng thì thử lại ở lần thức hay kích hoạt kế, tối đa 3 lần cho một mốc
+    enum Viec { case kiem, bo, lui }
+    var kiemNen = false
+    var luu = UserDefaults.standard
+    var lich = Calendar.autoupdatingCurrent  // theo múi giờ máy, kể cả khi người dùng đổi lúc app đang chạy
+    var bayGio: () -> Date = { Date() }
+    var hen: Timer?
+    var thuMoc: Date?, soLanThu = 0, dangNenTu: Date?
+
+    static func docMoc(_ s: String) -> [(Int, Int, Int)] {
+        s.split(separator: ",").compactMap { m in
+            let p = m.split(separator: ":").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            return p.count >= 2 && p.count <= 3 ? (p[0], p[1], p.count == 3 ? p[2] : 0) : nil
+        }
+    }
+
+    static func cacMoc(_ now: Date, _ moc: [(Int, Int, Int)], _ lich: Calendar, ngay: [Int]) -> [Date] {
+        let dau = lich.startOfDay(for: now)
+        return ngay.flatMap { d in
+            moc.compactMap { h, m, g in lich.date(byAdding: .day, value: d, to: dau).flatMap { lich.date(bySettingHour: h, minute: m, second: g, of: $0) } }
+        }
+    }
+
+    // Mốc gần nhất đã qua (≤ now), tìm trong hôm qua và hôm nay.
+    static func mocGanNhat(_ now: Date, _ moc: [(Int, Int, Int)], _ lich: Calendar) -> Date? { cacMoc(now, moc, lich, ngay: [-1, 0]).filter { $0 <= now }.max() }
+
+    // Mốc kế tiếp (> now), tìm trong hôm nay và ngày mai.
+    static func mocKe(_ now: Date, _ moc: [(Int, Int, Int)], _ lich: Calendar) -> Date? { cacMoc(now, moc, lich, ngay: [0, 1]).filter { $0 > now }.min() }
+
+    // Chỉ kiểm khi lần cuối cũ hơn mốc gần nhất: lỡ bao nhiêu mốc cũng chỉ một mốc gần nhất, nên bù đúng một lần. Đồng hồ lùi (cuoi ở tương lai) thì không kiểm.
+    static func kiemNeuDen(now: Date, cuoi: Date?, moc: [(Int, Int, Int)], lich: Calendar) -> Viec {
+        guard let m = mocGanNhat(now, moc, lich) else { return .bo }
+        guard let c = cuoi else { return .kiem }
+        if c > now { return .lui }
+        return c < m ? .kiem : .bo
+    }
+
+    // Lỗi đáng thử lại: không đọc được appcast (SUAppcastError) hay lỗi URL. Không có bản mới (SUNoUpdateError), Skip, đóng hộp thì mốc đó xong.
+    static func laLoiMang(_ e: Error?) -> Bool {
+        guard let n = e as NSError? else { return false }
+        return n.domain == NSURLErrorDomain || n.code == 1002 || (n.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == NSURLErrorDomain
+    }
+
+    func kiemMoc(_ vi: String) {
+        let now = bayGio()
+        guard kiemNen else { return }
+        if let t = dangNenTu, now.timeIntervalSince(t) < 600, now >= t { return }  // lượt nền của Jig còn chạy: chờ nó xong, không ghi gì
+        dangNenTu = nil
+        switch CapNhat.kiemNeuDen(now: now, cuoi: luu.object(forKey: CapNhat.KHOA_CUOI) as? Date, moc: moc, lich: lich) {
+        case .bo: return
+        case .lui: luu.set(now, forKey: CapNhat.KHOA_CUOI)
+        case .kiem:
+            // Đang cài từ tệp, hộp cũ chưa trả lời hay lượt bấm tay đang chạy: người dùng đang ở trong lượt cập nhật rồi, mốc này coi như xong.
+            if phucVu != nil || (daChay && updater.sessionInProgress) { return luu.set(now, forKey: CapNhat.KHOA_CUOI) }
+            let m = CapNhat.mocGanNhat(now, moc, lich)
+            if m != thuMoc { thuMoc = m; soLanThu = 0 }
+            soLanThu += 1
+            dangNenTu = now
+            #if KIEM
+            ghiKiem("NEN \(vi) lan=\(soLanThu)")
+            #endif
+            updater.checkForUpdatesInBackground()
+        }
+    }
+
+    func xongNen(_ e: Error?) {
+        dangNenTu = nil
+        #if KIEM
+        ghiKiem("NEN-XONG \((e as NSError?)?.code ?? 0)")
+        #endif
+        if !CapNhat.laLoiMang(e) || soLanThu >= CapNhat.THU_TOI_DA { luu.set(bayGio(), forKey: CapNhat.KHOA_CUOI) }
+    }
+
+    // Timer một lần tới mốc kế, ở mode .common để vẫn nổ khi đang mở NSOpenPanel hay kéo menu. Nổ xong thì hẹn mốc sau.
+    func henMoc() {
+        hen?.invalidate()
+        hen = nil
+        guard kiemNen, let t = CapNhat.mocKe(bayGio(), moc, lich) else { return }
+        let h = Timer(fire: t, interval: 0, repeats: false) { [weak self] _ in self?.kiemMoc("moc"); self?.henMoc() }
+        RunLoop.main.add(h, forMode: .common)
+        hen = h
+    }
+    // MARK: het-moc-kiem
 
     func don() {
         phucVu?.terminate()
@@ -184,7 +301,7 @@ final class CapNhat: NSObject, SPUUpdaterDelegate {
         feed = nil  // FR-250: lượt sau không dùng lại cổng server tạm đã đóng
     }
 
-    // FR-250, D-91: chỉ gọi mạng khi người dùng bấm Check for Updates… feed = nil thì Sparkle đọc feed khai trong Info.plist (D-90), mã không tự đặt feed mạng.
+    // FR-250, D-121 (thay D-91): lượt bấm Check for Updates… Kiểm nền theo mốc ở khối moc-kiem. feed = nil thì Sparkle đọc feed khai trong Info.plist (D-90), mã không tự đặt feed mạng.
     func kiemMang() {
         guard phucVu == nil else { return thongBao("An update is already being installed.") }
         feed = nil
@@ -1356,6 +1473,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         #endif
         web.loadHTMLString("<!doctype html><meta charset=utf-8><style>:root{color-scheme:light dark}body{font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0;color:#778}</style>Starting…", baseURL: nil)
         kiemCau()
+        capNhat.batDauNen()  // FR-299: kiểm nền theo mốc giờ, chỉ bản có feed mạng
     }
 
     // Cầu đã chạy thì nối vào. Cổng bị bản cũ giữ thì hỏi người dùng, vì gỡ sẽ làm đứt terminal đang mở.
