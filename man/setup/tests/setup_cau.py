@@ -74,6 +74,10 @@ try:
           v["themes"][0]["id"] == "midnight" and th["midnight"]["name"] == "Midnight" and th["midnight"]["sub"] == "Pure black, indigo glow"
           and th.get("frost", {}).get("name") == "Frost" and th["frost"]["sub"] == "Obsidian winter, snowfall"
           and all({"id", "name", "sub"} <= set(t) and "navy" not in t["sub"].lower() for t in v["themes"]), v["themes"])
+    # ── AC-655 (D-S2, PRD theme Storm 2026-12-15, M-ST20): ui/theme/storm.css có thì thẻ thứ ba Storm sau Frost, câu «Obsidian rain, distant lightning» ──
+    check("AC-655", "themes: thứ tự midnight, frost, storm; Storm «Obsidian rain, distant lightning» (THEME_TEN, không câu dự phòng ui/theme/storm.css)",
+          [t["id"] for t in v["themes"]][:3] == ["midnight", "frost", "storm"] and th.get("storm", {}).get("name") == "Storm"
+          and th["storm"]["sub"] == "Obsidian rain, distant lightning", v["themes"])
 
     # ── AC-303 (FR-210): luật URL, Save, PREPROD uses, Test ──
     check("AC-303", "ô rỗng hợp lệ (Not set)", midnight.ep_error("") == "")

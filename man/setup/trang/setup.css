@@ -226,8 +226,10 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
 .st-th-prev .c1,.st-th-prev .c2{background:var(--surface-2);border:1px solid var(--line)}
 .st-th-prev .c1{box-shadow:inset 0 3px 0 var(--ok)}.st-th-prev .c2{box-shadow:inset 0 3px 0 var(--run)}
 .st-th-prev .b{background:var(--accent-grad)}
-.st-th-frost .st-th-prev .c1,.st-th-frost .st-th-prev .c2{background-image:var(--fr-card-grad,none)}
-.st-th-frost .st-th-prev .h{background:var(--fr-rim,none),var(--surface)}
+/* AC-655 (D-S2, M-ST20): thẻ Storm dùng vân thẻ, rim của Frost (biến của gốc frost, themeVars gộp) và vạch mưa xiên từ --st-rain thay chấm tuyết; không vẽ sét. */
+.st-th-frost .st-th-prev .c1,.st-th-frost .st-th-prev .c2,.st-th-storm .st-th-prev .c1,.st-th-storm .st-th-prev .c2{background-image:var(--fr-card-grad,none)}
+.st-th-frost .st-th-prev .h,.st-th-storm .st-th-prev .h{background:var(--fr-rim,none),var(--surface)}
+.st-th-storm .st-th-prev::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,transparent 0 9px,var(--st-rain,transparent) 9px 10px,transparent 10px 23px);opacity:.6}
 .st-th-frost .st-th-prev::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--fr-snow,transparent) 0 1.1px,transparent 1.8px) 11px 13px/43px 37px;opacity:.6}
 .st-opt{display:flex;align-items:center;justify-content:space-between;gap:var(--s-6)}
 .st-opt>span{display:flex;flex-direction:column}
