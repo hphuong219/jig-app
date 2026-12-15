@@ -202,15 +202,26 @@ export const glOk = (u) => {
   if (typeof u !== 'string' || u.length > 2000 || !/^[!-~]+$/.test(u) || u.includes('\\') || !u.startsWith(GL_ORIGIN + '/')) return false;
   try { const x = new URL(u); return x.origin === GL_ORIGIN && x.protocol === 'https:' && !x.username && !x.password && !x.port; } catch { return false; }
 };
-/** Nút của tab terminal t (ảnh trạng thái, gl do cầu tách từ mốc jig:gl-ma) lúc nowS giây: {uri, ma} hay null. Chỉ pha «ma» (giữa gl-bat-dau và mốc
- *  shell/tmux, cầu đã xoá gl khi có mốc host), origin đúng, mã đúng khuôn, chưa quá expires_in. */
+/** AC-674 (D-G18): link mở trang đăng nhập có sẵn mã. Lệnh Host đã chọn link (verification_uri_complete hay <uri>?user_code=<mã>); trang chỉ giữ link khi
+ *  nó có đúng một tham số user_code bằng mã trên nút, không thì ghép lại user_code=<mã> (bỏ fragment): mã GitLab hiện luôn trùng mã trên nút. */
+export const glLink = (u, ma) => {
+  try {
+    const x = new URL(u), c = x.searchParams.getAll('user_code');
+    if (c.length === 1 && c[0] === ma) return u;
+    x.searchParams.delete('user_code'); x.searchParams.append('user_code', ma); x.hash = '';
+    return x.href;
+  } catch { return ''; }
+};
+/** Nút của tab terminal t (ảnh trạng thái, gl do cầu tách từ mốc jig:gl-ma) lúc nowS giây: {uri, ma} hay null; uri là link có mã (glLink). Chỉ pha «ma»
+ *  (giữa gl-bat-dau và mốc shell/tmux, cầu đã xoá gl khi có mốc host), origin đúng (trước và sau glLink), mã đúng khuôn, chưa quá expires_in. */
 export const glNut = (t, nowS) => {
   const g = t && t.gl;
   if (!g || g.pha !== 'ma' || !glOk(g.uri) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(String(g.ma || '')) || !(nowS < +g.het)) return null;
-  return { uri: g.uri, ma: g.ma };
+  const uri = glLink(g.uri, g.ma);
+  return glOk(uri) ? { uri, ma: g.ma } : null;
 };
-/** AC-643 (FR-301): tab t có token GitLab hết hạn hay chưa đăng nhập lúc nowS giây. gh là GITLAB_LOGIN_EXPIRES của phiên trên Host (cầu tách từ mốc
- *  jig:gh-, 0 là phiên không có token); không có gh (Host không có gitlab-login, công tắc tắt, vừa bấm Sign in again) là không biết → không chỉ báo. */
+/** AC-643, AC-673 (FR-301): tab t có token GitLab hết hạn hay chưa đăng nhập lúc nowS giây (nút Sign in to GitLab / Sign in again). gh là GITLAB_LOGIN_EXPIRES của phiên trên Host (cầu tách từ mốc
+ *  jig:gh-, 0 là phiên không có token); không có gh (Host không có gitlab-login, vừa bấm nút: lệnh tab xoá @jig_gh) là không biết → không chỉ báo. */
 export const glHetHan = (t, nowS) => {
   const v = t && t.gh;
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 && nowS >= v;

@@ -37,3 +37,14 @@ Khai từng AC vào `.shield/units.toml` lúc giao LÀM (không khai trước), 
 
 ## Authority thử thật (jig-fork trên Host aeh-cfm)
 Mở tab 1 (login, nút Open GitLab sign-in), tab 2 (không hỏi lại), tab Claude (claude chỉ chạy sau login, git hoạt động), Detach rồi mở lại, End on Host (token bị thu hồi: `gitlab-login status` ở shell khác báo hết hạn sau khi revoke).
+
+## Vòng 2 (2026-12-15) — bỏ tự đăng nhập, thay bằng nút
+Một chủ: jig-svc-ssh. Chạy tuần tự (chung host_tmux.py, mac_tmux.py, sh.js, ssh_gitlab_login.py).
+| Thứ tự | AC | Cỡ | Sau | Chỗ sửa (XÉT vòng 2) | Test |
+|---|---|---|---|---|---|
+| 1 | AC-674 | S | — | host_tmux.py:52-58, :96-97 (GITLAB_CODE_AWK, h() giữ dòng uric), sh.js:384-387; kiểm origin workspace.py:324-332, sh-lib.js:201-204 | ssh_gitlab_login.py AC-674 (uric đúng/lệch mã/evil/không có) |
+| 2 | AC-672 | M | 674 | host_tmux.py:198,204 (bỏ k khi mở tab, giữ b), :168-171 công tắc, :176-184,207-216 W/Q/CLAUDE_NOT_STARTED; workspace.py:296-319; sh.js:267,271-278,484; mac_tmux.py:272,288-326 | ssh_gitlab_login.py AC-672; ssh_claude_nguy.py về khuôn AC-639; sửa nhóm AC-641/642/644 |
+| 3 | AC-673 | M | 672 | sh.js:389-408 (nút), mac_tmux.py:350-376,402 (bấm → FR-90 → chạy lại lệnh tab có pha login + respawn) | ssh_gitlab_login.py AC-673 (gộp ca AC-643); AC-647 với token từ nút |
+| 4 | AC-675 | M | 673 | man/ssh/tests/e2e_gitlab_login.sh | chính nó; đột biến tự login / bỏ mượn → đỏ |
+Đường găng: 674 → 672 → 673 → 675. Mỗi AC phải xanh `env -u CLAUDECODE make test-man MAN=ssh` với dash VÀ bash 3.2 (`~/.local/opt/bash32`) trước khi commit.
+Stack vòng 2: không đổi (`stack.md`).

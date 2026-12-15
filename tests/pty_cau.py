@@ -325,29 +325,24 @@ try:
     orig_script = C.script_host_tmux
     try:
         C.HOST_KEEP = True
-        C.script_host_tmux = lambda h, d="", claude=False: "x='" + "a" * 9900 + "'; printf 'LONG-OK %s\\n' \"${#x}\"; exec sh"
+        C.script_host_tmux = lambda h, d="", claude=False, login=False: "x='" + "a" * 9900 + "'; printf 'LONG-OK %s\\n' \"${#x}\"; exec sh"
         cmd = terminal.terminal_command(HOST)
         check("lệnh tab 10 000 byte ở đường pty: nằm ngay trong lệnh, không qua tệp lenh-", "lenh-" not in cmd and "a" * 9900 in cmd and len(cmd.encode()) <= terminal.PTY_COMMAND_MAX, str(len(cmd)))
-        C.script_host_tmux = lambda h, d="", claude=False: "x='" + "a" * 20000 + "'; exec sh"
+        C.script_host_tmux = lambda h, d="", claude=False, login=False: "x='" + "a" * 20000 + "'; exec sh"
         cmd = terminal.terminal_command(HOST)
         check("lệnh tab quá trần ~16 KB của tmux: tự qua tệp lenh-<sha>", "lenh-" in cmd and len(cmd.encode()) < 2000, str(len(cmd)))
         config.TERM_MODE = "ttyd"
         check("cờ ttyd: lệnh vẫn qua tệp như cũ", "lenh-" in terminal.terminal_command(HOST))
         config.TERM_MODE = "pty"
         C.script_host_tmux = orig_script
-        # AC-642/644: công tắc «Sign in to GitLab when a terminal opens» (AC-641) BẬT thì lệnh Host có pha đăng nhập, dài quá trần (~17 KB sau hai lớp nháy):
-        # đi qua tệp lenh-<sha> như đã thiết kế (ssh_gitlab_login.py AC-646 quét tệp này không có token). Công tắc TẮT thì lệnh như trước AC-642: thẳng trong argv.
-        gl_file = Path(os.environ["CAU_SSH_DK"]) / "gitlab-login.json"
-        gl_file.parent.mkdir(parents=True, exist_ok=True)
-        gl_file.write_text(json.dumps({HOST: False}), encoding="utf-8")
-        cmd = terminal.terminal_command(HOST, "/tmp", True)
-        check("lệnh thật của Jig (script_host_tmux, tab Claude, công tắc GitLab tắt) ở đường pty: thẳng trong argv, dưới trần", "lenh-" not in cmd and len(cmd.encode()) <= terminal.PTY_COMMAND_MAX, str(len(cmd)))
-        gl_file.unlink()
-        cmd = terminal.terminal_command(HOST, "/tmp", True)
-        f = terminal.host_command_file(HOST, "/tmp", True)
-        check("lệnh thật của Jig khi công tắc GitLab bật (mặc định): quá trần thì qua tệp lenh-<sha>, tệp là đúng lệnh Host có pha đăng nhập",
-              str(f) in cmd and len(cmd.encode()) < 2000 and f.read_text(encoding="utf-8") == terminal.host_command_text(HOST, "/tmp", True)
-              and C.GITLAB_LOGIN_COMMAND in f.read_text(encoding="utf-8"), str(len(cmd)))
+        # AC-642/672: lệnh Host thật luôn có pha mượn token GitLab (D-G15; công tắc AC-641 đã bỏ, D-G16), dài quá trần (~17 KB sau hai lớp nháy):
+        # đi qua tệp lenh-<sha> như đã thiết kế (ssh_gitlab_login.py AC-646 quét tệp này không có token). Lệnh có pha đăng nhập (login=True, nút AC-673) cũng vậy.
+        for login in (False, True):
+            cmd = terminal.terminal_command(HOST, "/tmp", True, login=login)
+            f = terminal.host_command_file(HOST, "/tmp", True, login)
+            check(f"lệnh thật của Jig (tab Claude, login={login}) ở đường pty: quá trần thì qua tệp lenh-<sha>, tệp là đúng lệnh Host",
+                  str(f) in cmd and len(cmd.encode()) < 2000 and f.read_text(encoding="utf-8") == terminal.host_command_text(HOST, "/tmp", True, login)
+                  and C.GITLAB_LOGIN_COMMAND in f.read_text(encoding="utf-8"), str(len(cmd)))
     finally:
         C.script_host_tmux = orig_script
     pad = "x='" + "a" * 9930 + "'; printf 'LONG-OK %s\\n' \"${#x}\"; sleep 30"

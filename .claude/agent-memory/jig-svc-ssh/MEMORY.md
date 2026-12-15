@@ -10,11 +10,12 @@
 - 2026-12-15 [D-F3] Frost: tuyết ĐÈ terminal ở SSH; Storm: SSH không mưa, không sét → quyet-dinh.md
 - 2026-12-15 /ssh/tach không nạp shell.html: lớp phủ trong ui/chung.js sẽ lọt vào cửa sổ tách → hop-dong.md
 - 2026-12-15 Mac /Users/phuonglh/jig-app chạy e2e tại chỗ, không có shield.py → thu.md
+- 2026-12-15 [AC-675] e2e cầu thử (e2e_thu.sh) chạy ĐƯỢC trên .203 bằng bản sửa Linux trong scratchpad; pkill -f "$G/" giết cả lệnh gọi mang đường $G → thu.md
 - 2026-12-01 guard_commit: viết `commit -q -m`, không `-qm` → thu.md
 - 2026-12-02 Harness sh_nap: W dùng chung, trả lại webkit/JIG_TERM trong finally → thu.md
 - 2026-12-14 Telex mặc định macOS + terminal_ime.js nuốt 229; mất focus chưa rõ, đừng dò lại → ime-focus.md
 - 2026-12-15 ✕ tab cuối = End on Host; Detach/Disconnect giữ phiên → bay.md
-- 2026-12-15 [AC-644] Test chạy lệnh Host thật: tự đặt gitlab= và GITLAB_LOGIN_COMMAND, đừng đọc env → ssh-gitlab-login.md
+- 2026-12-15 [AC-672] Test chạy lệnh Host thật: tự đặt GITLAB_LOGIN_COMMAND (đừng đọc env); cần pha đăng nhập thì login=True (tham số gitlab= đã bỏ) → ssh-gitlab-login.md
 - 2026-12-15 [AC-642] Lệnh Host phải chạy được bằng bash 3.2 (sh Mac): case trong $(…) viết mẫu `(a)` → ssh-gitlab-login.md
 
 ## Chỉ mục
@@ -28,4 +29,4 @@
 
 ## Đang dở
 - 2026-12-03 [AC-353] Midnight chưa có khối «This terminal is in a separate window / Bring back» (1.22 cua-so.js:103) khi mọi tab Host đã tách; e2e hai cửa sổ chưa chạy.
-- 2026-12-15 [AC-641..649] Làm ở worktree ~/projects/phuonglh/jig-app-gl-241 (nhánh feat/ssh-gitlab-login-2.4.1 từ release/2.4.1); PRD docs/prds/prd-jig-ssh-gitlab-login-2026-12-15/. Nhánh cũ jig-app-gitlab-login bỏ. AC-667 (Sign in again vào env phiên) còn nợ.
+- 2026-12-15 [AC-641..675] Làm ở worktree ~/projects/phuonglh/jig-app-gl-241 (nhánh feat/ssh-gitlab-login-2.4.1 từ release/2.4.1); PRD docs/prds/prd-jig-ssh-gitlab-login-2026-12-15/ (vòng 2: §6, plan §Vòng 2). AC-674/672/673/675 xong; e2e_gitlab_login.sh xanh trên .203 (giả Linux), chờ Authority chạy trên Mac.

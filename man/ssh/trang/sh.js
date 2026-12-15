@@ -256,26 +256,8 @@ function drawHosts(quiet) { // quiet: vẽ lại do ảnh trạng thái (SSE), k
     const note = k && k.ket_noi === 'dut' ? '<span class="sh-note-err">Connection lost.</span>' : giu.includes(h.ten) ? `<span class="sh-note-warn">${esc(String((ST.giu_so || {})[h.ten] || ''))} running on Host</span>` : '';
     return `<button class="sh-host ${live ? 'live' : ''} ${curHost() === h.ten ? 'on' : ''}" data-h="${esc(h.ten)}" style="--i:${i}${quiet ? ';animation:none' : ''}"><span class="dot ${st}"></span><span class="sh-host-t"><b class="mono">${esc(h.ten)}</b><small>${esc(h.dia_chi || h.ten)}${env ? ` · ${esc(env)}` : ''}${note ? ` · ${note}` : ''}</small></span>${live ? '<span class="badge ok">Open</span>' : `<span class="sh-go">${icon('right')}</span>`}</button>`;
   }).join('') : `<div class="empty sh-small">${icon('search')}No host matches</div>`;
-  box.querySelectorAll('[data-h]').forEach((b) => {
-    b.onclick = () => connect(b.dataset.h);
-    // AC-641: menu Host (chuột phải, Shift+F10, phím ContextMenu) có công tắc tự login GitLab của Host đó
-    b.oncontextmenu = (e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, hostMenu(b.dataset.h)); };
-    b.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); menu(b, hostMenu(b.dataset.h)); } };
-  });
-}
-function hostMenu(h) {
-  return [{ l: PHIEN()[h] ? 'Go to terminal' : 'Connect', f: () => connect(h) }, { sep: 1 }, gitlabItem(h)];
-}
-// AC-641 (FR-301, D-G4): «Sign in to GitLab when a terminal opens» theo Host, mặc định BẬT với mọi env. Cầu giữ Host đã tắt (GET /ssh/them-host gitlab_tat)
-const gitlabOn = (h) => !(INFO.gitlab_tat || []).includes(h);
-function gitlabItem(h) {
-  return { l: 'Sign in to GitLab when a terminal opens', check: gitlabOn(h), t: 'New terminals on this Host run gitlab-login first. Terminals already open are not changed.', f: () => setGitlab(h, !gitlabOn(h)) };
-}
-async function setGitlab(h, on) {
-  const r = await post('/ssh/gitlab-login', { host: h, bat: on });
-  if (r.loi) return toast(esc(r.loi), 'err');
-  INFO = { ...INFO, gitlab_tat: r.tat || [] };
-  toast(on ? `New terminals on ${esc(h)} sign in to GitLab` : `New terminals on ${esc(h)} no longer sign in to GitLab`, 'info');
+  // AC-672 (D-G16): bỏ menu Host của AC-641 (chỉ có công tắc tự login GitLab)
+  box.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => connect(b.dataset.h)));
 }
 
 async function connect(name, cwd, claude) {
@@ -375,6 +357,7 @@ function claudeMenu() {
 }
 // AC-645 (FR-301, D-G5): tab terminal đang chọn ở pha đăng nhập GitLab (mốc jig:gl-ma) → nút «Open GitLab sign-in» kèm user_code. Ẩn khi gl-xong,
 // gl-loi, mốc shell/tmux (cầu xoá gl), hay quá expires_in (tick vẽ lại khi nút đổi). Bấm: cầu kiểm lại origin rồi mở trình duyệt mặc định.
+// AC-674 (D-G18): g.uri là link đã có mã (L.glLink: user_code trong link trùng mã trên nút), POST /ssh/gitlab-mo gửi đúng link đó.
 const glNow = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? L.glNut((k.tabs || []).find((y) => y.id === s.id), now() / 1000) : null; };
 let glShown = '';
 function glBtn() {
@@ -386,15 +369,19 @@ async function openGitlab() {
   const r = await post('/ssh/gitlab-mo', { url: g.uri });
   if (r && r.loi) toast(esc(r.loi), 'err');
 }
-// AC-643 (FR-301): tab terminal đang chọn có token GitLab đã hết hạn (hay phiên không có token) → chỉ báo «GitLab sign-in expired» + nút «Sign in again».
-// Không bao giờ tự gõ: chỉ khi bấm, cầu hỏi Host (FR-90 chay): shell rảnh thì gõ eval "$(gitlab-login login)", đang chạy chương trình thì trả câu báo.
+// AC-673 (FR-301, D-G14): tab terminal đang chọn trên Host có gitlab-login (cầu có mốc jig:gh-) mà không có token còn hạn → nút «Sign in to GitLab»
+// (gh 0: phiên chưa có token) hay chỉ báo «GitLab sign-in expired» + nút «Sign in again» (gh đã qua). Không bao giờ tự đăng nhập: chỉ khi bấm, cầu hỏi Host
+// (FR-90 chay): shell rảnh thì chạy lại lệnh của tab có pha đăng nhập (link, mã, nút Open GitLab sign-in hiện sau đó), đang chạy chương trình thì trả câu báo.
 // Đang có nút Open GitLab sign-in (pha đăng nhập) thì không vẽ. Tick vẽ lại khi qua giờ hết hạn (ảnh trạng thái không đổi lúc đó).
 const ghTab = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? { s, t: (k.tabs || []).find((y) => y.id === s.id) } : null; };
 const ghNow = () => { const x = ghTab(); return !!x && !glNow() && L.glHetHan(x.t, now() / 1000); };
 let ghShown = false, ghBusy = false;
 function ghBtn() {
   ghShown = ghNow();
-  return ghShown ? `<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span><button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="Checks that the shell in this terminal is free, then types eval &quot;$(gitlab-login login)&quot;">Sign in again</button>` : '';
+  if (!ghShown) return '';
+  const never = ghTab().t.gh === 0, tip = 'Restarts the shell in this terminal and signs in to GitLab. Jig first checks that nothing is running in it.';
+  return (never ? '' : '<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span>')
+    + `<button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="${tip}">${never ? 'Sign in to GitLab' : 'Sign in again'}</button>`;
 }
 async function signInAgain() {
   const x = ghTab(); if (!x || ghBusy || !ghNow()) return drawTabs();
@@ -480,8 +467,6 @@ function termMenu(s) {
   const k = PHIEN()[s.host] || {}, why = whyNoWindow();
   return [
     { l: 'Extend session…', f: () => extendSession(s.host) }, { l: 'Saved commands…', f: () => savedCommands(s.host) }, { l: 'Ports…', f: () => ports(s.host) }, { l: 'Disconnect', f: () => disconnect(s.host) },
-    { sep: 1 },
-    gitlabItem(s.host), // AC-641
     { sep: 1 },
     { l: 'Rename terminal…', f: () => renameTerm(s) },
     ...(k.dut ? [{ l: 'Reconnect now', f: () => reconnect(s.host) }] : []),

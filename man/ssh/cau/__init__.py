@@ -111,7 +111,7 @@ ROUTES = {
     ("GET", "/ssh"): page_m,  # FR-205: màn Midnight
     **{("GET", p): module_file(p) for p in MODULES},
     ("GET", "/ssh/cu"): lambda h, q: h._send(PAGE_SSH.replace("__CSS__", pages.CSS).replace("__CHUNG__", pages.JS_SHARED).encode("utf-8"), html),  # trang 1.22, đường lui
-    ("GET", "/ssh/them-host"): lambda h, q: h._json({**add_host.ssh_hosts_info(), "gitlab_tat": workspace.gitlab_login_off()}),  # FR-205 Add host; AC-641: Host đã tắt tự login GitLab
+    ("GET", "/ssh/them-host"): lambda h, q: h._json(add_host.ssh_hosts_info()),  # FR-205 Add host (AC-672, D-G16: bỏ gitlab_tat của AC-641)
     ("GET", "/ssh/tach"): lambda h, q: h._send(PAGE_SSH_TACH.replace("__CSS__", pages.CSS).replace("__CHUNG__", pages.JS_SHARED).encode("utf-8"), html),  # FR-90
     ("GET", "/ssh/cm.js"): lambda h, q: h._send(SSH_CM.read_bytes(), js),
     ("GET", "/ssh/pty"): pty_socket,
@@ -154,7 +154,6 @@ ROUTES = {
     ("POST", "/ssh/khoi-phuc"): lambda h, d: h._json(workspace.ssh_restore([str(x) for x in d.get("hosts") or []])),
     ("POST", "/ssh/lenh-luu"): lambda h, d: h._json(workspace.ssh_command_add(str(d["host"]), str(d.get("ten") or ""), str(d.get("lenh") or ""))),
     ("POST", "/ssh/lenh-luu/xoa"): lambda h, d: h._json(workspace.ssh_command_delete(str(d["host"]), str(d.get("id") or ""))),
-    ("POST", "/ssh/gitlab-login"): lambda h, d: h._json(workspace.ssh_gitlab_login_set(str(d.get("host") or ""), d.get("bat"))),  # AC-641: công tắc theo Host; Host tắt đọc ở GET /ssh/them-host (gitlab_tat)
     ("POST", "/ssh/gitlab-mo"): lambda h, d: h._json(workspace.ssh_gitlab_open(d.get("url"))),  # AC-645: nút «Open GitLab sign-in»; cầu kiểm lại origin rồi /usr/bin/open
     ("POST", "/ssh/lenh-luu/go"): lambda h, d: h._json(workspace.ssh_command_type(str(d["host"]), str(d.get("id") or ""))),
     ("POST", "/ssh/tim"): lambda h, d: h._json(finder.ssh_search(str(d["host"]), str(d.get("duong") or ""), str(d.get("kieu") or ""), str(d.get("q") or ""))),

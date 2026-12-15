@@ -5034,3 +5034,51 @@ title = "Tuyết đọng bồi đúng chỗ bông .gan/.giua chạm đáy (đọ
 scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-678' tests/khung_tuyet_dong.test.cjs"
 falsifier = "Đống mọc ở x không có bông nào chạm (bồi lệch xa toạ độ box-shadow); bông tắt trước khi chạm đống (mặt nạ < ~96% khi bật); rAF liên tục hoặc đọc layout mỗi frame; frost.css khác 09a9a18; mất tính không đều (std lúc đầy < 1,5 px)"
+
+[[unit]]
+id = "AC-674"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-649"]
+title = "«Open GitLab sign-in» mở link đã có mã: dùng dòng verification_uri_complete khi origin đúng và user_code trùng mã; không có/lệch thì ghép <verification_uri>?user_code=<mã>; cầu + trang vẫn kiểm origin; mã vẫn hiện trên nút"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-674"
+falsifier = "giả in uric mà open giả nhận uri trần; uric có user_code KHÁC mã mà vẫn dùng; uric https://evil… mà nút hiện; không uric mà link ghép sai"
+
+[[unit]]
+id = "AC-672"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-674"]
+title = "Mở tab (thường, Claude, Host không tmux) không tự đăng nhập GitLab, vẫn mượn im lặng token ≥10 phút của phiên anh em; bỏ công tắc theo Host (menu, POST /ssh/gitlab-login, gitlab_tat); tab Claude/Skip gõ claude ngay như AC-639"
+scope = ["man/ssh/**", "tests/ssh_giu.py", "tests/pty_cau.py"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-672"
+falsifier = "mở 3 tab trên Host có giả mà giả bị gọi login; có mốc gl-bat-dau khi chưa bấm; còn menu/route công tắc; tab Claude chưa có token mà không gõ claude"
+
+[[unit]]
+id = "AC-673"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-672"]
+title = "Nút «Sign in to GitLab» (hết hạn: «GitLab sign-in expired» + «Sign in again») chỉ ở tab trên Host có gitlab-login mà không có token còn hạn; bấm: hỏi Host (FR-90), shell rảnh thì chạy lại lệnh tab có pha login (login ở sh ngoài, token vào env phiên, respawn) rồi có nút Open có mã; pane bận thì báo câu «Claude in this tab keeps the old sign-in…», không làm gì; gộp AC-643, hết nợ AC-667"
+scope = ["man/ssh/**", "tests/ssh_giu.py", "tests/pty_cau.py"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-673"
+falsifier = "Host không có gitlab-login mà nút hiện; token còn hạn mà nút hiện; gitlab-login chạy khi chưa bấm; bấm khi pane chạy claude giả mà chữ lọt vào; login bằng nút xong tab mới không mượn được; End on Host mà giả không nhận logout token mới"
+
+[[unit]]
+id = "AC-675"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-673"]
+title = "Viết lại e2e man/ssh/tests/e2e_gitlab_login.sh theo vòng 2: mở tab không login, bấm nút → login → Open có mã, tab 2 mượn, tab Claude gõ ngay, End on Host logout, argv sạch"
+scope = ["man/ssh/**"]
+receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
+falsifier = "đột biến tự login khi mở tab hoặc bỏ bước mượn mà e2e xanh"
