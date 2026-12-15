@@ -15,6 +15,7 @@
 - 2026-12-14 Telex mặc định macOS + terminal_ime.js nuốt 229; mất focus chưa rõ, đừng dò lại → ime-focus.md
 - 2026-12-15 ✕ tab cuối = End on Host; Detach/Disconnect giữ phiên → bay.md
 - 2026-12-15 [AC-644] Test chạy lệnh Host thật: tự đặt gitlab= và GITLAB_LOGIN_COMMAND, đừng đọc env → ssh-gitlab-login.md
+- 2026-12-15 [AC-642] Lệnh Host phải chạy được bằng bash 3.2 (sh Mac): case trong $(…) viết mẫu `(a)` → ssh-gitlab-login.md
 
 ## Chỉ mục
 - quyet-dinh.md — quyết định Authority còn hiệu lực (AC-188, AC-353/354, D-122, D-F3, Storm); mở trước khi đề xuất AC

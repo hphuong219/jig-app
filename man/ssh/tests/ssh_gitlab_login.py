@@ -231,6 +231,65 @@ esac
 """
 
 
+def comsub_naive(script: str) -> list:
+    """Thân các $(…) như bash 3.2 (sh của macOS) cắt: đếm ngoặc tròn, chỉ bỏ qua nháy và gạch chéo ngược. Bash 3.2 không biết `)` của mẫu case
+    trong $(…) không phải ngoặc đóng: `$(… case $v in a) …;; esac …)` bị cắt ở `a)` và cả lệnh lỗi cú pháp (dash, bash 5 thì không). Viết `(a)`."""
+    out, i, n = [], 0, len(script)
+
+    def skip_quotes(j: int, k: int) -> int:  # j ở nháy mở, trả chỉ số sau nháy đóng
+        c = script[j]
+        j += 1
+        while j < n and script[j] != c:
+            j += 2 if c == '"' and script[j] == "\\" else 1
+        return j + 1
+
+    def end_of(j: int) -> int:  # j ngay sau "$(", trả chỉ số của ")" đóng theo cách bash 3.2
+        depth = 0
+        while j < n:
+            c = script[j]
+            if c in "'\"":
+                j = skip_quotes(j, n)
+                continue
+            if c == "\\":
+                j += 2
+                continue
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                if depth == 0:
+                    return j
+                depth -= 1
+            j += 1
+        return n
+
+    in_dq = False
+    while i < n:
+        c = script[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'" and not in_dq:
+            i = skip_quotes(i, n)
+            continue
+        if c == '"':
+            in_dq = not in_dq
+        elif script.startswith("$(", i):
+            j = end_of(i + 2)
+            if not script.startswith("$((", i):
+                body = script[i + 2:j]
+                out.append(body)
+                out.extend(comsub_naive(body))
+            i = j + 1
+            continue
+        i += 1
+    return out
+
+
+def bash32_comsub_ok(script: str) -> list:
+    """Các $(…) mà bash 3.2 sẽ cắt sai: thân cắt ngây thơ không qua được `sh -n`. Rỗng là khả chuyển."""
+    return [b[:120] for b in comsub_naive(script) if subprocess.run(["/bin/sh", "-n", "-c", b], capture_output=True).returncode]
+
+
 def esc_mark(prefix: str, s: str) -> str:
     return "\x1b]2;" + prefix + s + "\x07"
 
@@ -298,6 +357,12 @@ def ac642() -> None:
     check(C, "không -g cho biến: không set-environment, không -g update-environment, không new-session -e; không gạch chéo ngược",
           "set-environment" not in on and not re.search(r"set(-option)?\s+-g\w*\s+update-environment", on) and "new-session -e" not in on
           and " -e " not in on.split("new-session", 1)[1][:40] and "\\" not in on)
+    every = {f"claude={k!r} gitlab={g}": host_tmux.script_host_tmux(H, "/srv", k, gitlab=g) for k in (False, True, "nguy") for g in (True, False)}
+    every["logout"] = shlex.split(host_tmux.script_host_gitlab_logout(H))[-1]
+    cut = {k: v for k, v in ((k, bash32_comsub_ok(s)) for k, s in every.items()) if v}
+    check(C, "lệnh Host khả chuyển sang bash 3.2 (sh của macOS): không $(…) nào bash 3.2 cắt sai (case trong $(…) viết mẫu `(a)`); cả lệnh qua sh -n",
+          not cut and all(subprocess.run(["/bin/sh", "-n", "-c", s], capture_output=True).returncode == 0 for s in every.values())
+          and bash32_comsub_ok('s=$(case $v in a) echo;; esac)') and not bash32_comsub_ok('s=$(case $v in (a) echo;; esac)'), cut)
     check(C, "mượn đúng ngưỡng 10 phút, chỉ phiên cùng prefix của Mac này + Host này", host_tmux.GITLAB_BORROW_SECONDS == 600
           and f"w=$((d + 600))" in on and f"awk -v p={shlex.quote(p)} 'index($0, p) == 1'" in on)
 

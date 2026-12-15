@@ -110,7 +110,7 @@ def script_gitlab(prefix: str) -> str:
             'b() { [ -n "$L" ] || return 1; d=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) return 1;; esac; w=$((d + ' + str(GITLAB_BORROW_SECONDS) + ')); '
             "s=$(j list-sessions -F '#{session_name}' 2>/dev/null | awk -v p=" + q(prefix) + " 'index($0, p) == 1' | while read -r x; do "
             'v=$(j show-environment -t "=$x" GITLAB_LOGIN_EXPIRES 2>/dev/null); v=${v#GITLAB_LOGIN_EXPIRES=}; '
-            'case $v in ""|*[!0-9]*) ;; *) [ "$v" -ge "$w" ] && echo "$v $x";; esac; done | sort -rn | head -n 1 | cut -d" " -f2); [ -n "$s" ] && y "$s"; }; '
+            'case $v in (""|*[!0-9]*) ;; (*) [ "$v" -ge "$w" ] && echo "$v $x";; esac; done | sort -rn | head -n 1 | cut -d" " -f2); [ -n "$s" ] && y "$s"; }; '
             # Phiên vừa tạo: update-environment đặt THEO PHIÊN (D-G2, không -g), giữ danh sách mặc định của server; attach chép env của client vào phiên rồi
             # respawn-pane dựng lại shell với env đó (shell đầu do new-session sinh khi token chưa có). Phiên nhận lại thì chỉ attach kèm env của chính nó,
             # để attach không gỡ biến khỏi phiên (XÉT §3).
