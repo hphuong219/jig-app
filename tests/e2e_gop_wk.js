@@ -54,8 +54,8 @@ KB.taoLo = buoc('AC-206', async () => {
 // ── 4. Header ở đường ghi của mọi trang ──
 KB.moiTrang = buoc('AC-202', async () => {
   await window.jigDoiDa('pay'); await cho(() => window.jigDuAn() === 'pay'); await ngu(1500);
-  // Waiting: /yeu-cau đã gỡ (FR-173), đường ghi còn lại là /cho/mr/duyet; muc rỗng thì cầu trả loi (200), không gọi GitLab
-  const VIEC = { jk: ['/ke-hoach', { env: 'UAT', repo: ['order-svc:v1.3.0-rc-1'], param: [] }], gt: ['/tag/ke-hoach', { phien_ban: '', dong: [{ repo: 'order-svc', ref: '' }] }], ar: ['/argo/sync/mo', { app: 'uat-order-svc' }], sm: ['/sm/so-env', { env_a: 'sit', env_b: 'uat' }], ap: ['/api/req/luu', { req: { ten: 'e2e', pp: 'GET', duong: '/x' } }], ct: ['/cho/mr/duyet', { muc: [] }], cd: ['/du-an/tim', { link: 'https://gitlab.invalid/aeh/x' }] };
+  // Waiting: /yeu-cau đã gỡ (FR-173), đường ghi MR là /cho/mr/dong; MR không có thì cầu trả loi (200), không gọi GitLab
+  const VIEC = { jk: ['/ke-hoach', { env: 'UAT', repo: ['order-svc:v1.3.0-rc-1'], param: [] }], gt: ['/tag/ke-hoach', { phien_ban: '', dong: [{ repo: 'order-svc', ref: '' }] }], ar: ['/argo/sync/mo', { app: 'uat-order-svc' }], sm: ['/sm/so-env', { env_a: 'sit', env_b: 'uat' }], ap: ['/api/req/luu', { req: { ten: 'e2e', pp: 'GET', duong: '/x' } }], ct: ['/cho/mr/dong', { pid: 0, iid: 0 }], cd: ['/du-an/tim', { link: 'https://gitlab.invalid/aeh/x' }] };
   for (const [k, man_] of MAN) {
     await sangMan(man_); await xong(k); await ngu(900); const m = await moc(), [duong, than] = VIEC[k]; let loi = '';
     try { await trongTrang(k, 'typeof gui==="function"?gui(' + JSON.stringify(duong) + ',' + JSON.stringify(than) + '):fetch(' + JSON.stringify(duong) + ',{method:"POST",headers:{"Content-Type":"application/json"},body:' + JSON.stringify(JSON.stringify(than)) + '})'); } catch (e) { loi = String(e); }

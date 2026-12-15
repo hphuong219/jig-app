@@ -521,14 +521,8 @@ check("AC-269", "gửi Jenkins: answer <url> abort --input-id <id> --yes; Activi
 # MR (AC-271)
 MRS = lambda **o: {"mr": [{"pid": 7, "iid": 3, "repo": "api", "sha": "abc", "nhap": False, "da_duyet": False, "duoc": True, "xung_dot": False, "quyen_gop": True, "gop": "mergeable",
                            "nguon": "f", "dich": "main", "url": "", "can": 2, "nguoi_duyet": ["Ha"], **o}]}
-mr.gl.mr_list = lambda new=False: MRS()
-goi.clear()
-with du_an.scope("khac"):
-    a1 = mr.approve([{"pid": 7, "iid": 3, "sha": "abc"}])
-    a2 = mr.approve([{"pid": 7, "iid": 3, "sha": "cu"}])
-    a3 = mr.approve([{"pid": 7, "iid": i, "sha": "a"} for i in range(21)])
-check("AC-271", "Approve MR: không hỏi mã (Q-M2), đúng sha mới gửi, tối đa 20", a1["kq"][0].get("ok") and "New commits" in a2["kq"][0]["loi"] and "between 1 and 20" in a3["loi"]
-      and goi == [("mr-duyet", "7", "3", "abc")] and "/cho/mr/duyet" not in confirm.CODE, [a1, a2, goi])
+check("CR-bo-approve", "Waiting không còn approve MR: không có đường /cho/mr/duyet, không hàm mr.approve; Merge, Close không hỏi mã (Q-M2)",
+      ("POST", "/cho/mr/duyet") not in M.ROUTES and not hasattr(mr, "approve") and "/cho/mr/gop" not in confirm.CODE and "/cho/mr/dong" not in confirm.CODE)
 mr.gl.mr_list = lambda new=False: MRS(gop="discussions_not_resolved")
 goi.clear()
 with du_an.scope("khac"):
@@ -539,6 +533,20 @@ with du_an.scope("khac"):
     m3 = mr.merge(7, 3, "abc", "main")
 check("AC-271", "Merge (D-16, không gõ nhánh): nhánh đích đổi so với hộp đã hiện thì không gửi; GitLab chưa cho merge thì nêu lý do, không gửi; đủ điều kiện thì gửi mr-gop đúng sha",
       "target branch is now main" in m1.get("loi", "") and not m1.get("giu") and "unresolved threads" in m2.get("loi", "") and m3.get("ok") and goi == [("mr-gop", "7", "3", "abc")], [m1, m2, m3, goi])
+# Close MR từ Waiting: đọc lại MR ngay trước khi gửi; MR không còn mở thì không gửi; GitLab từ chối thì câu «Nothing was closed.»
+dong, mo = [], {"st": "opened", "rc": 0}
+mr.gl.mr_row = lambda pid, iid: {"mr": {"pid": pid, "iid": iid, "repo": "svc", "sha": "abc", "url": "", "nguon": "f/x", "trang_thai": mo["st"]}}
+mr.gl.close = lambda pid, iid: (dong.append((pid, iid)), (mo["rc"], "OK" if not mo["rc"] else "GitLab 403: forbidden"))[1]
+mr.gl.drop_pages = lambda: None
+with du_an.scope("khac"):
+    c1 = mr.close(7, 3)
+    mo["st"] = "merged"
+    c2 = mr.close(7, 4)
+    mo.update(st="opened", rc=1)
+    c3 = mr.close(7, 5)
+check("CR-Waiting-Close", "Close MR: MR mở thì gửi mr-dong và ok; MR không còn mở thì không gửi; GitLab từ chối thì nêu lỗi kèm «Nothing was closed.»; không hỏi mã",
+      c1 == {"ok": True} and "no longer open" in c2.get("loi", "") and c3.get("loi", "").endswith("Nothing was closed.") and dong == [(7, 3), (7, 5)]
+      and ("POST", "/cho/mr/dong") in M.ROUTES and M.SCOPE.get(("POST", "/cho/mr/dong")) == "project_post" and "/cho/mr/dong" not in confirm.CODE, [c1, c2, c3, dong])
 shutil.rmtree(T, ignore_errors=True)
 print("XANH" if not sai else f"HONG {sai}")
 sys.exit(1 if sai else 0)

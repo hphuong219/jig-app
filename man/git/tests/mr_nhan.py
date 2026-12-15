@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """mr_nhan.py — D-06 (FR-186, AC-279) và D-19 (FR-191, AC-284) phần cầu, qua cầu thật, gl_cmd.py thật, GitLab giả:
-- nhãn pipeline: /git/mr/ds, /git/mr/xem, hàng đọc lại sau bỏ approve chỉ trả tập của prototype (success, failed, running, pending, rỗng = none);
+- nhãn pipeline: /git/mr/ds, /git/mr/xem chỉ trả tập của prototype (success, failed, running, pending, rỗng = none);
   trạng thái GitLab ngoài tập ánh xạ về nhãn gần nhất (bảng man/git/cau/mr.py PIPE_LABEL), cả khi đọc từ đệm;
   /mr của 1.22 (Waiting) giữ nguyên chuỗi của GitLab.
 - /git/repos trả nhóm repo của Project (repo → nhóm) cho nút chọn theo nhóm của Tags.
 - AC-347 (FR-225): ngăn kéo đọc song song (gl_cmd mr-xem, GitLab giả chậm GL_TRE), approvals một lần; /git/mr/xem đệm 60 giây (mở lại không gọi GitLab, ≤ 0,3 s);
-  bỏ approve, đóng, Refresh của bảng xoá đệm ngăn kéo; lỗi không đệm; MR ngoài Project vẫn bị từ chối.
+  đóng, Refresh của bảng xoá đệm ngăn kéo; lỗi không đệm; MR ngoài Project vẫn bị từ chối.
 
     python3 man/git/tests/mr_nhan.py
 """
@@ -43,10 +43,9 @@ dat_gitlab(T, bang_gl([mr(10, head_pipeline={"status": "canceled", "id": 0})]))
 c, d = http("/git/mr/xem?pid=5&iid=10")
 kiem("D-06", "/git/mr/xem: hàng của ngăn kéo có pipeline theo tập (canceled → failed)", (d.get("mr") or {}).get("pipeline") == "failed", d)
 
-ap = {11: {"approved_by": [{"user": {"username": "khoalv", "name": "Khoa Le Van"}}], "approvals_required": 1, "user_has_approved": True, "user_can_approve": False}}
-dat_gitlab(T, bang_gl([mr(11, head_pipeline={"status": "manual"})], approvals=ap))
-c, d = http("/git/mr/bo-duyet", {"pid": 5, "iid": 11})
-kiem("D-06", "bỏ approve: hàng đọc lại trả trang có pipeline theo tập (manual → pending)", d.get("ok") is True and (d.get("mr") or {}).get("pipeline") == "pending", d)
+dat_gitlab(T, bang_gl([mr(11, head_pipeline={"status": "manual"})]))
+c, d = http("/git/mr/xem?pid=5&iid=11")
+kiem("D-06", "/git/mr/xem: pipeline manual → pending", (d.get("mr") or {}).get("pipeline") == "pending", d)
 
 c, d = http("/git/repos")
 kiem("D-19", "/git/repos: repo theo thứ tự chữ kèm nhóm repo của Project", c == 200 and d == {"repo": ["svc", "web"], "nhom": {"svc": "svc", "web": "web"}}, [c, d])
@@ -90,13 +89,6 @@ c, d2 = http("/git/mr/xem?pid=5&iid=20")
 dt = time.time() - t0
 kiem("AC-347", "mở lại cùng MR trong 60 s: từ đệm, không gọi GitLab, ≤ 0,3 s", n1 == 5 and len(loi_goi(T)) == n1 and dt <= 0.3 and d2 == d1, [n1, len(loi_goi(T)), round(dt, 3)])
 kiem("AC-347", "đọc từ đệm hai lần vẫn đúng (câu lỗi phần, nhãn pipeline không bị đổi chồng)", (d2.get("mr") or {}).get("pipeline") == "running" and d2.get("loi_phan") == {}, d2)
-G20b = {**G20, P + "/approvals": [200, {"approved_by": [], "approvals_required": 1, "user_has_approved": False, "user_can_approve": True}]}
-c, d = http("/git/mr/bo-duyet", {"pid": 5, "iid": 20})
-dat_gitlab(T, G20b)  # GitLab sau lệnh ghi: không còn người duyệt
-c, d3 = http("/git/mr/xem?pid=5&iid=20")
-kiem("AC-347", "bỏ approve xong mở lại: đệm đã xoá, thấy trạng thái mới (không còn người duyệt)", d.get("ok") is True and d3.get("nguoi_duyet") == []
-     and (d3.get("mr") or {}).get("da_duyet") is False, [d, d3])
-dat_gitlab(T, G20)
 c, d = http("/git/mr/dong", {"pid": 5, "iid": 20})
 c, d4 = http("/git/mr/xem?pid=5&iid=20")
 kiem("AC-347", "đóng MR xong mở lại: đọc lại GitLab", d.get("ok") is True and len([x for x in loi_goi(T) if x.get("get", "").endswith("/approvals")]) >= 2 and d4.get("nguoi_duyet"), [d, d4])

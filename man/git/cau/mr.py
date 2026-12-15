@@ -1,4 +1,4 @@
-"""Màn GitLab (FR-215, man/git): approve và merge MR, đánh rc-tag. MR đọc qua nguon/gitlab, bảng build SIT qua nguon/jenkins; không gọi mã của màn khác."""
+"""Màn GitLab (FR-215, man/git): merge và close MR, đánh rc-tag. MR đọc qua nguon/gitlab, bảng build SIT qua nguon/jenkins; không gọi mã của màn khác."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from nguon.gitlab import client as gl
 from nguon.jenkins import client as jk
 
 REPO_MAX = 20
-APPROVE_MAX = 20  # một lần gõ mã, mỗi mục vẫn do người dùng tick và vẫn kiểm riêng
 RC_TAG = re.compile(r"^(v(\d+\.\d+\.\d+))-rc-(\d+)$")
 
 
@@ -30,68 +29,6 @@ tag_lock = owner.JobLock("Tags")
 def read_error(k: dict, write_jobs: str) -> dict | None:
     """Đọc lại lúc POST mà lỗi thì nói lỗi đọc, không nói mục đã hết chờ (FR-36)."""
     return {"loi": f"{k['loi']} Nothing was {write_jobs}.", "kieu": k.get("kieu", "loi")} if k.get("loi") else None
-
-
-def approve_check(k: dict, pid: int, iid: int, sha: str) -> tuple[dict | None, dict | None]:
-    """AC-519: kiểm một MR trước khi gửi approve → (hàng MR, None) nếu gửi được, (None, lỗi) nếu không."""
-    m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
-    if k.get("loi"):
-        return None, read_error(k, "approved")
-    if m.get("loi") if m else k.get("loi_repo"):
-        return None, {"loi": "Jig could not read this merge request from GitLab, so nothing was approved."}
-    if not m:
-        return None, {"loi": "This merge request is no longer open."}
-    if m["sha"] != sha:
-        return None, {"loi": "New commits arrived, so nothing was approved. Review it again."}
-    if m["nhap"]:
-        return None, {"loi": "This merge request is a draft."}
-    if m["da_duyet"]:
-        return None, {"loi": "You already approved this merge request."}
-    if m["duoc"] is False:
-        return None, {"loi": "GitLab does not let you approve this merge request."}
-    return m, None
-
-
-def approve_result(m: dict, iid: int, sha: str, rc: int, out: str) -> dict:
-    """AC-519: kết quả gửi approve một MR → Activity (gọi ở luồng chính, theo thứ tự tick) và câu cho trang."""
-    activity.log_event("DUYET-MR", m["repo"], "!%s" % iid, sha[:8], "rc=%s" % rc)
-    activity.log_action("approve-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=sha[:8])
-    if rc == 0:
-        return {"ok": True}
-    if "insufficient_scope" in out:
-        return {"loi": "This GitLab token cannot approve. Use a token with the api scope in Setup."}
-    if "GitLab 409" in out:
-        return {"loi": "New commits arrived, so nothing was approved. Review it again."}
-    k = runner.classify(rc, out, "GitLab", write=True)
-    return {"loi": k["loi"] if k["kieu"] == "khong_ro" else k["loi"] + " Nothing was approved.", "kieu": k["kieu"], "url": m["url"]}
-
-
-def approved_mr(item: list, confirm_code: str) -> dict:
-    """GHI: Approve các MR người dùng đã tick, gõ mã một lần, mỗi MR đúng commit đã xem. Chỉ MR trong danh sách của project đang chọn, chỉ approve.
-    AC-519 (FR-272): kiểm mọi MR trước, gửi các MR qua kiểm trong một lượt (gl.approve_many, tối đa 4 cùng lúc), rồi ghi Activity và kết quả theo thứ tự tick."""
-    item_list = {(int(x["pid"]), int(x["iid"])): str(x["sha"]) for x in item}
-    if not 1 <= len(item_list) <= APPROVE_MAX:
-        return {"loi": f"Tick between 1 and {APPROVE_MAX} merge requests."}
-    refuse = codes.check_code(confirm_code)
-    if refuse:
-        return {"loi": refuse, "giu": True}
-    k = gl.mr_rows(list(item_list))  # AC-504: chỉ các MR đã tick, không đọc cả nhóm
-    if read_error(k, "approved"):
-        return read_error(k, "approved")
-    name = {(x["pid"], x["iid"]): f"{x['repo']} !{x['iid']}" for x in k.get("mr", []) if x.get("repo")}
-    checked = {c: approve_check(k, c[0], c[1], sha) for c, sha in item_list.items()}
-    sent = gl.approve_many([(*c, item_list[c]) for c, (m, _) in checked.items() if m])
-    res = []
-    for c, sha in item_list.items():  # thứ tự tick
-        m, refused = checked[c]
-        res.append({"ten": name.get(c, "!%s" % c[1]), "pid": c[0], "iid": c[1], **(refused or approve_result(m, c[1], sha, *sent[c]))})
-    gl.drop_pages()
-    ok = [(x["pid"], x["iid"]) for x in res if x.get("ok")]
-    again = {(m["pid"], m["iid"]): m for m in gl.mr_rows(ok, check=False).get("mr", []) if "sha" in m} if ok else {}  # AC-504: một lượt đọc lại cho mọi MR đã approve
-    for x in res:  # FR-187: trang thay hàng tại chỗ bằng MR đọc lại (người duyệt, trạng thái merge do GitLab tính lại); pipeline theo D-06
-        if x.get("ok"):
-            x["mr"] = label_row(again.get((x["pid"], x["iid"])))
-    return {"kq": res}
 
 
 MERGE_REASON = {  # detailed_merge_status của GitLab → câu cho người đọc
@@ -241,10 +178,10 @@ def build_tag(version_str: str, line: list[dict]) -> dict:
         return {"loi": "Select repos of the current project."}
     if any(d["ref"] and not REF_TAG.match(d["ref"]) for d in items):
         return {"loi": "Invalid ref."}
-    k = jk.status_table(True)
+    low = du_an.envs_low()  # AC-424 (D-80): env thấp đầu, không bao giờ PROD; Project chỉ có PROD → không có build thấp, ref rơi về "main"
+    k = jk.status_table(True, low[0]) if low else {"bang": {}}  # chỉ đọc env thấp đầu: Jenkins PROD từ chối không làm hỏng Build tag list
     if "bang" not in k:
         return {"loi": "Could not read builds from Jenkins: " + str(k.get("loi"))[:200]}
-    low = du_an.envs_low()  # AC-424 (D-80): env thấp đầu, không bao giờ PROD; Project chỉ có PROD → không có build thấp, ref rơi về "main"
     sit = {d["repo"]: (k["bang"].get(d["repo"], {}).get(low[0]) if low else None) or {} for d in items}
     ask = [{"repo": d["repo"], "ref": d["ref"] or sit[d["repo"]].get("sha") or "main"} for d in items]
     rc, out = runner.run("tag-xem", json.dumps(ask), limit=120)
@@ -373,22 +310,6 @@ def write_error(rc: int, out: str, m: dict, what: str) -> dict:
         return {"loi": f"This GitLab token cannot change merge requests. Use a token with the api scope in Setup. Nothing was {what}."}
     k = runner.classify(rc, out, "GitLab", write=True)
     return {"loi": k["loi"] if k["kieu"] == "khong_ro" else f"{k['loi']} Nothing was {what}.", "kieu": k["kieu"], "url": m.get("url") or ""}
-
-
-def unapprove_mr(pid: int, iid: int) -> dict:
-    """GHI (FR-187): bỏ approve của tôi, sau hộp xác nhận trên trang (M-G1). Không hỏi mã (Q-M2)."""
-    m, err = current_mr(pid, iid, "changed")
-    if err:
-        return err
-    if not m.get("da_duyet"):
-        return {"loi": "You have not approved this merge request.", "mr": m}
-    rc, out = gl.unapprove(pid, iid)
-    activity.log_event("BO-DUYET-MR", m["repo"], "!%s" % iid, m["sha"][:8], "rc=%s" % rc)
-    activity.log_action("unapprove-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=m["sha"][:8])
-    gl.drop_pages()
-    if rc != 0:
-        return write_error(rc, out, m, "changed")
-    return {"ok": True, "mr": label_row(gl.mr_row(pid, iid).get("mr"))}
 
 
 def close_mr(pid: int, iid: int) -> dict:

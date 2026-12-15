@@ -118,7 +118,7 @@ test('FR-125 Setup: Công cụ vai đang ẩn vẫn xếp được, có ghi; m�
 });
 
 // FR-168 (Midnight): nhãn GitLab, Argo CD; Find là liên kết .rail-item sau vạch ngăn .rail-sep như prototype, không phải .muc
-test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là thứ tự Tab), chỉ biểu tượng là lớp rail-icon; Find, Setup giữ chỗ', () => {
+test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là thứ tự Tab), rail luôn chỉ biểu tượng (lớp rail-icon), kể cả khi dữ liệu cũ ghi rail chu; Find, Setup giữ chỗ', () => {
   const kho = { 'jig-giao-dien': '{"rail":"icon","thu_tu":["ssh","api","cho","jenkins","secret"],"theme":"dark","co":110}' }, d = taoDom({ tuTao: false }), gui = [], nghe = [];
   const rail = SHELL.slice(SHELL.indexOf('<aside>'), SHELL.indexOf('<div class="ssh-nav"')); d.body.innerHTML = rail + '</aside>';
   const ma = SHELL.slice(SHELL.indexOf("const RAIL_MA = ["), SHELL.indexOf('const hashMan = '));
@@ -130,7 +130,7 @@ test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là th�
   assert.deepStrictEqual(gui, [{ theme: 'dark', co: 110 }], 'lúc mở báo app');
   kho['jig-giao-dien'] = '{"rail":"chu"}'; nghe[0]({ key: 'jig-giao-dien' });
   assert.deepStrictEqual(ten(), ['Waiting', 'Jenkins', 'GitLab', 'Argo CD', 'Secrets', 'SSH', 'API', '|', 'Find', 'Setup']);
-  assert.ok(!d.documentElement.classList.contains('rail-icon'));
+  assert.ok(d.documentElement.classList.contains('rail-icon'));
   kho['jig-giao-dien'] = '{"rail_ben":"phai","ben":"phai"}'; gdRail(); assert.ok(['rail-phai', 'ben-phai'].every((c) => d.documentElement.classList.contains(c)), 'vị trí trái, phải là lớp trên html');
   kho['jig-giao-dien'] = '{{'; gdRail(); assert.ok(!d.documentElement.classList.contains('ben-phai')); assert.equal(ten().length, 10, 'dữ liệu hỏng thì về mặc định');
   assert.match(SHELL, /html\.rail-icon \.rail-item>span\.chu\{position:absolute;width:1px/, 'chữ vẫn có cho trình đọc màn hình');

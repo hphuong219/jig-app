@@ -77,13 +77,19 @@ if c == "fetch":
     print("fetch (gia)"); sys.exit(0)
 print("JIG_LOI loi 0"); sys.exit(1)
 PY
-# AC-386 (FR-238, D-78): không còn phiên PROD; ghi PROD chỉ đòi gõ «PROD» và mã. aws giả trả lời sts cho C-PROD-1 của AWS PROD, cấu hình AWS trong thư mục thử.
+# AC-386 (FR-238, D-78): không còn phiên PROD; ghi PROD chỉ đòi gõ «PROD» và mã. boto3 giả (CAU_AWS_BOTO_PY, lệnh who) trả lời sts cho C-PROD-1 của AWS PROD,
+# lệnh boto3 khác chạy sm_boto.py thật; cấu hình AWS trong thư mục thử.
 printf '[sso-session gia]\nsso_start_url = https://sso.invalid/start\nsso_region = ap-southeast-1\n[profile gia-prod]\nsso_session = gia\nsso_account_id = 000000000000\nsso_role_name = PowerUser\nregion = ap-southeast-1\n' > "$W/aws-config"
 cat > "$W/aws-gia" <<'A'
 #!/bin/sh
-case "$1 $2" in "--version "*) echo "aws-cli/2.0.0 gia" ;; "sso login") exit 0 ;; "sts get-caller-identity") echo '{"Arn": "arn:aws:sts::000000000000:assumed-role/PowerUser/gia"}' ;; "configure export-credentials") echo '{}' ;; *) exit 9 ;; esac
+case "$1 $2" in "--version "*) echo "aws-cli/2.0.0 gia" ;; "sso login") exit 0 ;; "configure export-credentials") echo '{}' ;; *) exit 9 ;; esac
 A
 chmod +x "$W/aws-gia"
+cat > "$W/boto-gia.py" <<B
+import runpy, sys
+if sys.argv[1:2] == ["who"]: print('{"Arn": "arn:aws:sts::000000000000:assumed-role/PowerUser/gia", "Account": "000000000000"}'); sys.exit(0)
+sys.argv = ["$D/nguon/aws/sm_boto.py"] + sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")
+B
 (cd "$D" && CAU_MA_TEP="$T/ma.json" DEVOPS_TOOL_HOME="$W/goc" "$PY" -c 'import sys, devops_cau as C; C.save_code(sys.argv[1])' "$MA")
 kiem "đặt mã thử vào thư mục thử" "$([ -s "$T/ma.json" ]; echo $?)"
 
@@ -92,7 +98,7 @@ dung_lai() {
   local pid; pid=$(/usr/sbin/lsof -ti "tcp:$CONG" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
   for i in $(seq 1 40); do curl -s -o /dev/null --max-time 1 "$E2E_URL" || break; sleep 0.25; done
-  (env E2E_TOOL_HOME="$W/goc" CAU_DOI_CHIEU_PY="$W/doi_chieu_gia.py" CAU_JENKINS_PY="$W/jk_gia.py" CAU_AWS_PY="$W/sm_gia.py" CAU_AWS="$W/aws-gia" AWS_CONFIG_FILE="$W/aws-config" \
+  (env E2E_TOOL_HOME="$W/goc" CAU_DOI_CHIEU_PY="$W/doi_chieu_gia.py" CAU_JENKINS_PY="$W/jk_gia.py" CAU_AWS_PY="$W/sm_gia.py" CAU_AWS="$W/aws-gia" CAU_AWS_BOTO_PY="$W/boto-gia.py" AWS_CONFIG_FILE="$W/aws-config" \
      CAU_XUAT_TEP="$W/xuat.json" CAU_DEVOPS_RA="$W/ra/devops.json" /bin/bash "$KHOI" > /dev/null 2>&1 &)
   for i in $(seq 1 60); do curl -s -o /dev/null --max-time 1 "$E2E_URL" && return 0; sleep 0.25; done
   return 1
