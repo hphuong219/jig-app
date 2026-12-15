@@ -257,8 +257,11 @@ def claude_tab_name(directory: str, nguy: bool = False) -> str:
 def claude_tab(host: str, session: str, directory: str, nguy: bool = False) -> dict:
     """AC-119: tab terminal mới ở thư mục đó, chạy claude trong shell tương tác của Host. Host có tmux thì lệnh Host tự gõ claude vào phiên mới;
     rơi về shell thường (Host không có tmux, CAU_SSH_GIU=0) thì cầu gõ vào pane ở Mac khi shell trên Host đã in dấu nhắc.
-    nguy (AC-639, D-122): gõ host_tmux.CLAUDE_SKIP thay claude, tên tab «claude ⚠ · <dir>», ghi nhật ký cầu SSH-CLAUDE-NGUY."""
+    nguy (AC-639, D-122): gõ host_tmux.CLAUDE_SKIP thay claude, tên tab «claude ⚠ · <dir>», ghi nhật ký cầu SSH-CLAUDE-NGUY.
+    AC-644: công tắc GitLab của Host BẬT (AC-641) thì claude_on_shell chờ hết pha đăng nhập và không gõ mù khi hết giờ."""
     kind = "nguy" if nguy else True
+    from man.ssh.cau import workspace  # workspace nạp terminal, terminal nạp module này: nạp lúc gọi
+    gitlab = host_tmux.HOST_KEEP and workspace.gitlab_login_on(host)  # không giữ chạy thì lệnh của tab không có pha đăng nhập
     try:
         r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "new-window", "-P", "-F", "#{window_id} #{pane_id}", "-t", f"={session}:", "-n", "t", terminal.terminal_command(host, directory, claude=kind)],
                            capture_output=True, text=True, timeout=5)
@@ -268,31 +271,42 @@ def claude_tab(host: str, session: str, directory: str, nguy: bool = False) -> d
     if r.returncode or len(p) != 2:
         return {"loi": "tmux could not do this."}
     set_tab_name(p[0], claude_tab_name(directory, nguy))
-    threading.Thread(target=claude_on_shell, args=(p[1], None, host_tmux.claude_command(kind)), daemon=True).start()
+    threading.Thread(target=claude_on_shell, args=(p[1], None, host_tmux.claude_command(kind)), kwargs={"gitlab": gitlab}, daemon=True).start()
     if nguy:
         activity.log_event("SSH-CLAUDE-NGUY", host, directory or "~")
     return {"ok": True, "pane": p[1]}  # pane: FR-107 dán câu hỏi vào đúng tab này
 
 
-def claude_on_shell(pane: str, wait: float | None = None, command: str | None = None) -> bool:
+def claude_on_shell(pane: str, wait: float | None = None, command: str | None = None, gitlab: bool = False) -> bool:
     """Gõ claude vào pane ở Mac khi tab rơi về shell thường. Giữ chạy trên Host: chờ mốc, mốc tmux thì lệnh Host đã gõ rồi, không có mốc thì thôi
-    (gõ mù thì có thể chạy claude hai lần). Shell đã in gì đó ra màn (dấu nhắc) mới gõ, hết giờ mà mốc là shell hay không giữ chạy thì vẫn gõ."""
-    end = time.time() + (host_tmux.CLAUDE_WAIT if wait is None else wait)
+    (gõ mù thì có thể chạy claude hai lần). Shell đã in gì đó ra màn (dấu nhắc) mới gõ, hết giờ mà mốc là shell hay không giữ chạy thì vẫn gõ.
+    AC-644 (gitlab: công tắc của Host BẬT): pha đăng nhập (@jig_gl_pha=2, AC-645) còn thì còn chờ, tối đa CLAUDE_GITLAB_MAX; hết giờ thì không gõ;
+    lệnh Host in host_tmux.CLAUDE_NOT_STARTED (đăng nhập hỏng) trước mốc shell thì không gõ."""
+    start = time.time()
+    end = start + (host_tmux.CLAUDE_WAIT if wait is None else wait)
     tm = lambda *a: subprocess.run([config.TMUX, "-L", config.SSH_SOCK, *a], capture_output=True, text=True, timeout=5)
     ready = not host_tmux.HOST_KEEP
+    screen = ""
     try:
         while time.time() < end:
-            v = tm("display-message", "-p", "-t", pane, "#{pane_id} #{@jig_host}")
+            v = tm("display-message", "-p", "-t", pane, "#{pane_id}|#{@jig_gl_pha}|#{@jig_host}")
             if v.returncode or not v.stdout.startswith(pane):
                 return False  # tab đã đóng
-            mark = v.stdout.split(" ", 1)[1].strip()
+            part = v.stdout.strip().split("|", 2) + ["", ""]
+            mark = part[2].strip()
             if host_tmux.HOST_KEEP and re.fullmatch(re.escape(host_tmux.HOST_MARK) + r"tmux(:[0-9a-f]*)?", mark):  # FR-114: "tmux:<hex>" cũng là tmux trên Host
                 return False
+            if gitlab and part[1].strip() == "2":  # gitlab-login đang chờ Authorize: không tính vào thời gian chờ shell
+                end = min(max(end, time.time() + host_tmux.CLAUDE_WAIT), start + host_tmux.CLAUDE_GITLAB_MAX)
             ready = ready or mark == host_tmux.HOST_MARK + "shell"
-            if ready and re.search(r"\S", tm("capture-pane", "-p", "-t", pane).stdout or ""):
+            screen = tm("capture-pane", "-p", "-J", "-S", "-200", "-t", pane).stdout or "" if ready else ""
+            if ready and re.search(r"\S", screen):
                 break
             time.sleep(0.2)
-        if not ready:
+        else:
+            if gitlab:
+                return False  # AC-644: không gõ mù
+        if not ready or host_tmux.CLAUDE_NOT_STARTED in screen:
             return False
         return tm("send-keys", "-t", pane, "-l", command or host_tmux.CLAUDE_COMMAND).returncode == 0 and tm("send-keys", "-t", pane, "Enter").returncode == 0
     except (OSError, subprocess.TimeoutExpired):
