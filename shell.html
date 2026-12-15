@@ -377,6 +377,20 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
   veTuyet();
 }
+// AC-656 (theme Storm, D-S15): mưa một chỗ ở shell, phủ #view dưới thẻ (z 0, hình ở ui/theme/storm.css). Chỉ tạo khi data-troi storm, rain bật (không có html.jig-mua-tat),
+// không Calm, không reduced-motion; mất điều kiện (jig-theme của ui/theme-dau.js, hệ thống bật giảm chuyển động) thì gỡ ngay. Màn SSH: storm.css ẩn hẳn (Q-S10), không nâng như tuyết.
+{
+  let mua = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const veMua = () => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && !h.classList.contains('jig-mua-tat') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !mua) { mua = document.createElement('div'); mua.className = 'st-mua'; mua.setAttribute('aria-hidden', 'true'); mua.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(mua); }
+    else if (!bat && mua) { mua.remove(); mua = null; }
+  };
+  addEventListener('jig-theme', veMua);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veMua); } catch {}
+  veMua();
+}
 const hashMan = () => {
   const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
   if (m === 'find') { const d = document.body.dataset.man || 'jenkins'; history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); if (window.moBangLenh) window.moBangLenh(); if (d === document.body.dataset.man) return; }

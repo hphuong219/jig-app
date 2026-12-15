@@ -167,9 +167,93 @@ test('AC-654 storm dùng token frost: data-theme frost, laFrost đúng (rail ico
     .filter((p) => /storm|data-troi|dataset\.troi/.test(doc_(p)));
   assert.deepStrictEqual(lech, [], 'falsifier: một màn/CSS chung có luật riêng cho Storm');
   assert.match(doc_('man/ssh/trang/tach/tach.css'), /html\[data-theme="frost"\] \.sh-tach-dau/, '/ssh/tach theo bảng màu Frost');
-  const khong = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const khong = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');  // khung hình 0%/100% không phải bộ chọn
   for (const m of khong.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
     const bc = m[1].trim(); if (bc.startsWith('@')) continue;
     assert.ok(bc.split(',').every((s) => /data-troi="storm"|data-theme="storm"/.test(s)), `storm.css chỉ chạm trang có data-troi: ${bc}`);
   }
+});
+
+// AC-656 (FR-304, D-S15, Q-S10, Q-S11): mưa Storm ở shell. Cắt khối script của shell.html theo chú thích đầu khối, chạy trên DOM giả, đếm .st-mua từng trường hợp.
+function khoiMua() {
+  const sh = doc_('shell.html'), a = sh.indexOf('// AC-656 (theme Storm'), b = sh.indexOf('const hashMan', a);
+  assert.ok(a >= 0 && b > a, 'mốc khối mưa trong shell.html');
+  return sh.slice(a, b);
+}
+function chayMua({ troi = null, theme = 'frost', lop = [], giam = false, man = 'jenkins' } = {}) {
+  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [];
+  view.id = 'view'; doc.body.append(view); doc.body.dataset.man = man;
+  const dat = (o) => {
+    h.dataset.theme = o.theme; if (o.troi) h.dataset.troi = o.troi; else delete h.dataset.troi;
+    for (const c of ['jig-calm', 'jig-mua-tat', 'jig-tuyet-tat']) h.classList.toggle(c, o.lop.includes(c));
+  };
+  const tt = { giam };
+  dat({ troi, theme, lop });
+  const ctx = { document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); },
+    matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (t, f) => { if (t === 'change') mm.push(f); } }) };
+  vm.runInNewContext(khoiMua(), ctx);
+  const so = () => doc.querySelectorAll('.st-mua').length;
+  const doi = (o) => { dat({ troi: null, theme: 'frost', lop: [], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail: {} })); };
+  const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
+  return { doc, view, so, doi, giamDoi };
+}
+
+test('AC-656 mưa: đúng một .st-mua (aria-hidden, ba <i> xa|giua|gan) trong #view khi storm+rain+Full+không reduced-motion; mất điều kiện gỡ ngay, không tải lại', () => {
+  const x = chayMua({ troi: 'storm' });
+  assert.equal(x.so(), 1, 'Storm + rain mặc định: có mưa');
+  const m = x.doc.querySelector('.st-mua');
+  assert.equal(m.parentNode, x.view, 'nằm trong #view');
+  assert.equal(m.getAttribute('aria-hidden'), 'true');
+  assert.deepStrictEqual(m.children.map((i) => [i.tagName, i.getAttribute('class')]), [['I', 'xa'], ['I', 'giua'], ['I', 'gan']]);
+  x.doi({ troi: 'storm', lop: ['jig-calm'] }); assert.equal(x.so(), 0, 'falsifier: Calm vẫn mưa');
+  x.doi({ troi: 'storm' }); assert.equal(x.so(), 1, 'Calm → Full: mưa lại');
+  x.doi({ troi: 'storm', lop: ['jig-mua-tat'] }); assert.equal(x.so(), 0, 'rain tắt: gỡ');
+  x.doi({ troi: 'storm', lop: ['jig-tuyet-tat'] }); assert.equal(x.so(), 1, 'snow tắt không liên quan mưa');
+  x.giamDoi(true); assert.equal(x.so(), 0, 'hệ thống bật reduced-motion (matchMedia change): gỡ');
+  x.giamDoi(false); assert.equal(x.so(), 1, 'tắt reduced-motion: mưa lại');
+  x.doi({ theme: 'frost' }); assert.equal(x.so(), 0, 'falsifier: Frost (snow:true) có .st-mua');
+  x.doi({ theme: 'midnight' }); assert.equal(x.so(), 0, 'falsifier: Midnight có .st-mua');
+  for (let i = 0; i < 10; i++) { x.doi({ troi: 'storm' }); x.doi({ troi: 'storm' }); x.doi({ troi: 'storm', lop: i % 2 ? ['jig-calm'] : ['jig-mua-tat'] }); x.doi({ troi: 'storm' }); }
+  assert.equal(x.so(), 1, 'falsifier: bật/tắt 10 lần có hơn một .st-mua');
+  // Lúc nạp: không đủ điều kiện thì không tạo
+  assert.equal(chayMua({ troi: 'storm', giam: true }).so(), 0, 'nạp khi reduced-motion');
+  assert.equal(chayMua({ troi: 'storm', lop: ['jig-calm'] }).so(), 0, 'nạp khi Calm');
+  assert.equal(chayMua({ theme: 'frost' }).so(), 0, 'nạp ở Frost');
+  assert.equal(chayMua({ theme: 'midnight' }).so(), 0, 'nạp ở Midnight');
+  assert.equal(chayMua({ troi: 'storm', man: 'ssh' }).so(), 1, 'SSH: phần tử vẫn có, CSS ẩn hẳn (đo ở dưới và ảnh QA)');
+});
+
+test('AC-656 storm.css mưa: z 0 dưới thẻ, pointer-events none, mask như tuyết, ẩn hẳn ở SSH (không nâng như tuyết), luật ẩn phòng thủ; D-S15 3 lớp 24+20+12 vạch; stMua chỉ transform', () => {
+  const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, ''), sh = doc_('shell.html');
+  const goc = /html\[data-theme="frost"\]\[data-troi="storm"\] \.st-mua \{([^}]*)\}/.exec(st);
+  assert.ok(goc, 'luật gốc .st-mua');
+  for (const k of ['position: absolute', 'inset: 0', 'z-index: 0', 'overflow: hidden', 'pointer-events: none', 'mask-image: var(--fr-snow-mask)']) assert.ok(goc[1].includes(k), 'thiếu ' + k);
+  assert.match(sh, /html\[data-theme="frost"\] #view>section\.man\{position:relative;z-index:1\}/, 'thẻ (section.man) z 1 trên mưa z 0');
+  const an = (/([^{}]*)\{ display: none; \}/.exec(st.slice(st.indexOf('.st-mua > .gan'))) || [])[1] || '';
+  for (const k of ['html[data-troi="storm"].jig-calm .st-mua', 'html[data-troi="storm"].jig-mua-tat .st-mua', 'html:not([data-troi="storm"]) .st-mua', 'html[data-troi="storm"] body[data-man=ssh] .st-mua'])
+    assert.ok(an.includes(k), 'luật ẩn: ' + k);
+  assert.match(st, /@media \(prefers-reduced-motion: reduce\) \{ html\[data-troi="storm"\] \.st-mua \{ display: none; \} \}/);
+  assert.ok(!/\.st-mua[^{]*\{[^}]*z-index:\s*[1-9]/.test(st + sh), 'falsifier: mưa nâng trên thẻ/terminal');
+  assert.ok(!/\.fr-tuyet[^{]*\.st-mua|\.st-mua[^{]*\.fr-tuyet/.test(st + sh), 'bộ chọn mưa tách khỏi .fr-tuyet');
+  const lop = { xa: [24, 10, '.48', '1.6s'], giua: [20, 14, '.72', '1.1s'], gan: [12, 20, '1', '.8s'] };
+  let tong = 0;
+  for (const [t, [n, cao, op, chu]] of Object.entries(lop)) {
+    const r = new RegExp(`\\.st-mua > \\.${t} \\{([^}]*)\\}`).exec(st); assert.ok(r, 'lớp ' + t);
+    const bong = r[1].split('box-shadow:')[1].split(',').map((s) => s.trim().replace(/;$/, '').trim());
+    assert.ok(bong.every((b) => /^-?[\d.]+vw -?[\d.]+vh var\(--st-rain\)$/.test(b)), 'vạch màu --st-rain: ' + t);
+    const x = [...new Set(bong.map((b) => b.split(' ')[0]))];
+    assert.equal(x.length, n, `${t}: ${n} vạch`); assert.equal(bong.length, 3 * n, `${t}: mỗi vạch ba bản cách 100vh`);
+    for (const v of x) {
+      const y = bong.filter((b) => b.startsWith(v + ' ')).map((b) => parseFloat(b.split(' ')[1])).sort((p, q) => p - q);
+      assert.ok(Math.abs(y[1] - y[0] - 100) < 0.11 && Math.abs(y[2] - y[1] - 100) < 0.11, `${t} ${v}: bản cách 100vh`);
+    }
+    assert.ok(r[1].includes(`height: ${cao}px`) && r[1].includes(`opacity: ${op}`) && r[1].includes(`--st-t: ${chu}`), `${t}: dài ${cao}px, opacity ${op}, chu kỳ ${chu}`);
+    tong += n;
+  }
+  assert.equal(tong, 56, 'D-S15: 56 vạch');
+  assert.match(st, /\.st-mua > i \{[^}]*width: 1px;[^}]*animation: stMua var\(--st-t\) linear infinite;/);
+  const kf = /@keyframes stMua \{([\s\S]*?)\n  \}/.exec(st); assert.ok(kf, 'keyframe stMua');
+  const kh = [...kf[1].matchAll(/\{([^}]*)\}/g)].map((m) => m[1].trim());
+  assert.ok(kh.length === 2 && kh.every((k) => /^transform: rotate\(12deg\) translate3d\(0, [\d]+v?h?, 0\);$/.test(k.replace('0vh', '0'))), 'stMua chỉ transform, xiên 12°: ' + kh);
+  assert.ok(kh[1].includes('100vh'));
 });
