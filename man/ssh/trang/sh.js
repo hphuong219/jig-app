@@ -256,26 +256,8 @@ function drawHosts(quiet) { // quiet: vẽ lại do ảnh trạng thái (SSE), k
     const note = k && k.ket_noi === 'dut' ? '<span class="sh-note-err">Connection lost.</span>' : giu.includes(h.ten) ? `<span class="sh-note-warn">${esc(String((ST.giu_so || {})[h.ten] || ''))} running on Host</span>` : '';
     return `<button class="sh-host ${live ? 'live' : ''} ${curHost() === h.ten ? 'on' : ''}" data-h="${esc(h.ten)}" style="--i:${i}${quiet ? ';animation:none' : ''}"><span class="dot ${st}"></span><span class="sh-host-t"><b class="mono">${esc(h.ten)}</b><small>${esc(h.dia_chi || h.ten)}${env ? ` · ${esc(env)}` : ''}${note ? ` · ${note}` : ''}</small></span>${live ? '<span class="badge ok">Open</span>' : `<span class="sh-go">${icon('right')}</span>`}</button>`;
   }).join('') : `<div class="empty sh-small">${icon('search')}No host matches</div>`;
-  box.querySelectorAll('[data-h]').forEach((b) => {
-    b.onclick = () => connect(b.dataset.h);
-    // AC-641: menu Host (chuột phải, Shift+F10, phím ContextMenu) có công tắc tự login GitLab của Host đó
-    b.oncontextmenu = (e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, hostMenu(b.dataset.h)); };
-    b.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); menu(b, hostMenu(b.dataset.h)); } };
-  });
-}
-function hostMenu(h) {
-  return [{ l: PHIEN()[h] ? 'Go to terminal' : 'Connect', f: () => connect(h) }, { sep: 1 }, gitlabItem(h)];
-}
-// AC-641 (FR-301, D-G4): «Sign in to GitLab when a terminal opens» theo Host, mặc định BẬT với mọi env. Cầu giữ Host đã tắt (GET /ssh/them-host gitlab_tat)
-const gitlabOn = (h) => !(INFO.gitlab_tat || []).includes(h);
-function gitlabItem(h) {
-  return { l: 'Sign in to GitLab when a terminal opens', check: gitlabOn(h), t: 'New terminals on this Host run gitlab-login first. Terminals already open are not changed.', f: () => setGitlab(h, !gitlabOn(h)) };
-}
-async function setGitlab(h, on) {
-  const r = await post('/ssh/gitlab-login', { host: h, bat: on });
-  if (r.loi) return toast(esc(r.loi), 'err');
-  INFO = { ...INFO, gitlab_tat: r.tat || [] };
-  toast(on ? `New terminals on ${esc(h)} sign in to GitLab` : `New terminals on ${esc(h)} no longer sign in to GitLab`, 'info');
+  // AC-672 (D-G16): bỏ menu Host của AC-641 (chỉ có công tắc tự login GitLab)
+  box.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => connect(b.dataset.h)));
 }
 
 async function connect(name, cwd, claude) {
@@ -481,8 +463,6 @@ function termMenu(s) {
   const k = PHIEN()[s.host] || {}, why = whyNoWindow();
   return [
     { l: 'Extend session…', f: () => extendSession(s.host) }, { l: 'Saved commands…', f: () => savedCommands(s.host) }, { l: 'Ports…', f: () => ports(s.host) }, { l: 'Disconnect', f: () => disconnect(s.host) },
-    { sep: 1 },
-    gitlabItem(s.host), // AC-641
     { sep: 1 },
     { l: 'Rename terminal…', f: () => renameTerm(s) },
     ...(k.dut ? [{ l: 'Reconnect now', f: () => reconnect(s.host) }] : []),

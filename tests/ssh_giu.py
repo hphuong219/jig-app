@@ -2,7 +2,6 @@
 """AC-114: chương trình trong terminal chạy tiếp trên Host khi kết nối đứt. tmux thật với socket trong thư mục tạm, ssh giả chạy lệnh của Host ngay trên máy này.
 Không cần Host hay Mac. Mỗi kiểm in một dòng theo mã đơn vị."""
 import atexit
-import json
 import os
 import re
 import shlex
@@ -32,10 +31,10 @@ def clean_work() -> None:
 
 atexit.register(clean_work)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # timeout gửi SIGTERM: thoát qua SystemExit để atexit và các finally chạy
-# AC-649: không bao giờ gọi gitlab-login thật. .203 có /usr/local/bin/gitlab-login: chạy ngoài phiên Claude (không có CLAUDECODE) thì lệnh Host của mọi tab
-# gọi nó và chờ Authorize tới 15 phút. Lệnh đăng nhập là một giả (CAU_GITLAB_LOGIN_LENH, đặt trước khi nạp cầu) chỉ ghi lần gọi rồi thất bại, và công tắc
-# GitLab của các Host thử TẮT (tệp của AC-641 trong CAU_SSH_DK tạm): tệp này đo AC-114/117/119/FR-114 như trước pha đăng nhập; pha đó đo ở
-# man/ssh/tests/ssh_gitlab_login.py và e2e_gitlab_login.sh. Lệnh Host có pha đăng nhập vẫn được kiểm chuỗi (AC-117) bằng gitlab=True.
+# AC-649/672: không bao giờ gọi gitlab-login thật. .203 có /usr/local/bin/gitlab-login. Lệnh GitLab là một giả (CAU_GITLAB_LOGIN_LENH, đặt trước khi nạp cầu)
+# chỉ ghi lần gọi rồi thất bại. Mở tab không bao giờ đăng nhập (AC-672, D-G13): chỉ mượn token của phiên anh em, ở đây không phiên nào có, nên tệp này đo
+# AC-114/117/119/FR-114 như trước pha đăng nhập; pha đó (login=True, nút AC-673) đo ở man/ssh/tests/ssh_gitlab_login.py. Lệnh có pha đăng nhập vẫn được
+# kiểm chuỗi (AC-117) bằng login=True.
 gl_calls = Path(work) / "gl-goi"
 fake_gl = Path(work) / "gl" / "gitlab-login"
 fake_gl.parent.mkdir()
@@ -43,7 +42,6 @@ fake_gl.write_text("#!/bin/sh\nprintf '%s\\n' \"$1\" >> " + shlex.quote(str(gl_c
 fake_gl.chmod(0o755)
 os.environ["CAU_GITLAB_LOGIN_LENH"] = str(fake_gl)
 os.makedirs(os.environ["CAU_SSH_DK"], mode=0o700, exist_ok=True)
-Path(os.environ["CAU_SSH_DK"], "gitlab-login.json").write_text(json.dumps({x: False for x in ("h", "h2", "a.b", "srv-1")}), encoding="utf-8")
 os.environ["CAU_TERM"] = "ttyd"  # FR-89: pty là mặc định; tệp này đo lệnh của tab ở đường ttyd (qua tệp lenh-<sha>). Lệnh nội tuyến của đường pty đo ở tests/pty_cau.py
 import devops_cau as C  # noqa: E402
 
@@ -96,10 +94,10 @@ check("AC-114", "vẫn giữ dấu đứt, ServerAlive và ControlPath theo tên
 check("AC-114", "tmux trên Host giữ lịch sử và chuột, đặt bộ đệm chép theo phiên, không có phím tiền tố",
       all(x in C.HOST_TMUX_SET for x in ("mouse", "history-limit", "prefix", "prefix2")) and C.HOST_TMUX_SET[C.HOST_TMUX_SET.index("prefix") + 1] == "None"
       and all(x in C.HOST_TMUX_SET for x in C.SSH_COPY_BINDINGS))
-check("AC-649", "lệnh đăng nhập GitLab là giả (không bao giờ tìm gitlab-login thật), công tắc của Host thử tắt",
-      C.GITLAB_LOGIN_COMMAND == str(fake_gl) and not C.gitlab_login_on("h") and "GITLAB_LOGIN" not in C.script_host_tmux("h", "/srv")
-      and str(fake_gl) in C.script_host_tmux("h", "/srv", gitlab=True))
-for script in (C.script_host_tmux("h", "/srv"), C.script_host_tmux("h", "/srv", gitlab=True)):  # AC-642: cả lệnh có pha đăng nhập
+check("AC-649", "lệnh GitLab là giả (không bao giờ tìm gitlab-login thật); lệnh mở tab không gọi login, chỉ login=True mới gọi (AC-672)",
+      C.GITLAB_LOGIN_COMMAND == str(fake_gl) and str(fake_gl) in C.script_host_tmux("h", "/srv") and "else b; fi;" in C.script_host_tmux("h", "/srv")
+      and "else b || k; fi;" in C.script_host_tmux("h", "/srv", login=True))
+for script in (C.script_host_tmux("h", "/srv"), C.script_host_tmux("h", "/srv", login=True)):  # AC-642: cả lệnh có pha đăng nhập
     check("AC-117", "lệnh Host báo mốc: tmux ngay trước khi nối vào, shell ở cả ba nhánh rơi về shell thường", script.count('m "tmux${x:+:$x}";') == 1 and script.count("m shell;") == 3
           and script.index('m "tmux${x:+:$x}";') < script.index('j attach -t "=$n"') and C.HOST_MARK + "%s" in script)
 check("AC-117", "mốc đi qua tiêu đề pane, không thêm lệnh dò: tmux ở Mac ghi vào @jig_host bằng móc pane-title-changed, ttyd đặt móc mỗi lần nối",
@@ -260,9 +258,13 @@ else:
             pane = C.ssh_tmux()["o"][0]["pane"]
             check("AC-117", "Host có tmux: pane ở Mac nhận mốc tmux, cầu đọc ra host=tmux", wait(lambda: mark_of(pane) == C.HOST_MARK + "tmux") and C.ssh_tmux()["o"][0]["host"] == "tmux")
             fake_sleep.write_text(f"#!/bin/sh\necho \"$1\" >> {shlex.quote(str(sleeps / 'da-goi'))}\n")
-            subprocess.run([*outer, "new-window", "-t", "=o:", f"exec env PATH={shlex.quote(str(sleeps))}:$PATH /bin/sh -c {shlex.quote(C.terminal_command('h'))}"], check=True)
+            # Host không có gitlab-login: Host có thì lệnh chờ 0,2 giây sau mốc hạn token jig:gh- (AC-643), mốc đó chỉ có ở Host có gitlab-login
+            C.GITLAB_LOGIN_COMMAND = str(Path(work) / "khong-co" / "gitlab-login")
+            no_gl = C.terminal_command('h')
+            C.GITLAB_LOGIN_COMMAND = str(fake_gl)
+            subprocess.run([*outer, "new-window", "-t", "=o:", f"exec env PATH={shlex.quote(str(sleeps))}:$PATH /bin/sh -c {shlex.quote(no_gl)}"], check=True)
             other_pane = [x for x in C.ssh_tmux()["o"] if x["pane"] != pane][0]["pane"]
-            check("AC-117", "Host có tmux: nối vào không chờ giây nào", wait(lambda: mark_of(other_pane) == C.HOST_MARK + "tmux" and sessions().get(C.host_tmux_name("h", other_pane), ("",))[0] == "1") and not (sleeps / "da-goi").exists())
+            check("AC-117", "Host có tmux (không gitlab-login): nối vào không chờ giây nào", wait(lambda: mark_of(other_pane) == C.HOST_MARK + "tmux" and sessions().get(C.host_tmux_name("h", other_pane), ("",))[0] == "1") and not (sleeps / "da-goi").exists())
             subprocess.run([*outer, "kill-pane", "-t", other_pane], check=True)
             sh(C.script_host_tmux_kill([C.host_tmux_name("h", other_pane)]))
             subprocess.run([*host, "send-keys", "-t", f"={C.host_tmux_name('h', pane)}:", "printf '\\033]2;user@host: ~\\007'; sleep 8", "Enter"])  # chương trình còn chạy: shell có tự đặt tiêu đề (oh-my-zsh) cũng chỉ đặt lại sau khi nó xong
@@ -577,7 +579,7 @@ if tmux:
         stop(outer)
         stop(host)
 
-check("AC-649", "gitlab-login giả không bị gọi lần nào (công tắc tắt): không tab nào đăng nhập", not gl_calls.exists(),
+check("AC-649", "gitlab-login giả không bị gọi lần nào: mở tab không đăng nhập (AC-672)", not gl_calls.exists(),
       gl_calls.read_text() if gl_calls.exists() else "")
 
 bridge = bridge_source()  # trang SSH (End on Host…, tren_host:true, báo lỗi): tests/ssh_hanh_vi.test.cjs

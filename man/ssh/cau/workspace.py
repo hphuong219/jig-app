@@ -20,7 +20,6 @@ from man.ssh.cau import copy_paste, files, host_tmux, mac_tmux, machines, ports,
 WORKSPACE_FILE = config.SSH_CONTROL_DIR / "khong-gian.json"
 PORTS_FILE = config.SSH_CONTROL_DIR / "cong-luu.json"
 SAVED_COMMANDS_FILE = config.SSH_CONTROL_DIR / "lenh-luu.json"
-GITLAB_LOGIN_FILE = config.SSH_CONTROL_DIR / "gitlab-login.json"  # AC-641 (FR-301, D-G4): chỉ {host: false} của Host đã tắt; jig-fork có CAU_SSH_DK riêng nên tệp riêng
 WS_MAX_FILES = 20
 COMMAND_MAX = 50
 COMMAND_LIMIT = 2000
@@ -292,32 +291,7 @@ def ssh_command_type(host: str, code: str) -> dict:
     return k
 
 
-# ---------------------------------------------------------------- AC-641 (FR-301, D-G4): công tắc «Sign in to GitLab when a terminal opens» theo Host
-def gitlab_login_off() -> list[str]:
-    """Host đã tắt tự login GitLab. Tệp chỉ giữ Host tắt (giá trị false); Host không có trong tệp là BẬT. Không đọc nhãn env."""
-    return sorted(h for h, v in read_json_locked(GITLAB_LOGIN_FILE).items() if isinstance(h, str) and config.HOST_NAME.fullmatch(h) and v is False)
-
-
-def gitlab_login_on(host: str) -> bool:
-    """Tab mới trên Host này có tự chạy gitlab-login không (AC-642 hỏi ở đây). Mặc định BẬT, mọi env như nhau; tệp hỏng hay sửa tay sai khuôn cũng là BẬT."""
-    return host not in gitlab_login_off()
-
-
-def ssh_gitlab_login_set(host: str, on) -> dict:
-    """Bật hay tắt cho một Host trong ~/.ssh/config. Tắt thì ghi {host: false}; bật lại thì xoá khoá (tệp không bao giờ chứa true)."""
-    if not isinstance(on, bool):
-        return {"loi": "Say whether to turn GitLab sign-in on or off."}
-    if host not in {m["ten"] for m in machines.ssh_machine()}:
-        return {"loi": "This Host is not in ~/.ssh/config."}
-    with ws_lock:
-        d = {h: False for h in gitlab_login_off()}
-        if on:
-            d.pop(host, None)
-        else:
-            d[host] = False
-        write_json_locked(GITLAB_LOGIN_FILE, d)
-    activity.log_event("SSH-GITLAB-CONG-TAC", host, "bat" if on else "tat")
-    return {"ok": True, "tat": sorted(d)}
+# AC-672 (D-G16): công tắc theo Host của AC-641 đã bỏ (menu, POST /ssh/gitlab-login, gitlab_tat). Tệp $CAU_SSH_DK/gitlab-login.json cũ không ai đọc.
 
 
 # ---------------------------------------------------------------- AC-645 (FR-301, D-G5): nút «Open GitLab sign-in»

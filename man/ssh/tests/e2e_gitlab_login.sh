@@ -1,5 +1,6 @@
 #!/bin/bash
 # AC-649 (FR-301): đầu-cuối tự đăng nhập GitLab ở tab SSH trên cầu thử (e2e_thu.sh, CAU_SSH_GIU=1, Host "srv" là sshd thử có tmux), với gitlab-login GIẢ.
+# LỖI THỜI từ AC-672 (D-G13: mở tab không còn tự đăng nhập): kịch bản dưới còn chờ tab 1 tự đăng nhập nên sẽ HONG; AC-675 viết lại theo nút đăng nhập.
 # Không trình duyệt, không Claude Code thật, không bao giờ gọi gitlab-login thật:
 #   - CAU_GITLAB_LOGIN_LENH (C-G1) export TRƯỚC e2e_thu.sh, trỏ $T/glbin/gitlab-login (T của e2e_thu.sh là /tmp/jig-e2e-$CONG/t); kịch bản ghi giả vào đó trước khi mở Phiên.
 #   - «Sign in again» (AC-643) gõ `gitlab-login` trần theo PATH của shell Host, nên rc của nhà thử ($T/nha) đặt $T/glbin đầu PATH.

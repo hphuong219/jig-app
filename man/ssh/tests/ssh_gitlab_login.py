@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""FR-301 (PRD ssh-gitlab-login 2026-12-15): tự login GitLab khi mở tab SSH. Mỗi AC một nhóm ca; đối số là mã AC cần chạy (không có thì chạy hết).
+"""FR-301 (PRD ssh-gitlab-login 2026-12-15): đăng nhập GitLab ở tab SSH. Mỗi AC một nhóm ca; đối số là mã AC cần chạy (không có thì chạy hết).
 
-AC-641 (D-G4): công tắc theo Host «Sign in to GitLab when a terminal opens», mặc định BẬT với mọi env.
-- Lưu ở $CAU_SSH_DK/gitlab-login.json (config.SSH_CONTROL_DIR), chỉ chứa {host: false} cho Host đã tắt; bật lại thì xoá khoá.
-- Không đọc, không ghi nhãn env (add_host.host_env, env_tags không được gọi), không Setup.
-- jig-fork có CAU_SSH_DK riêng nên tệp riêng: tắt ở Jig không tắt ở fork.
-- Route POST /ssh/gitlab-login {host, bat}; Host đã tắt đọc ở GET /ssh/them-host (gitlab_tat).
-Không cần Host hay tmux thật, không chạy gitlab-login.
+AC-672 (vòng 2: D-G13, D-G15..G17): mở tab (thường, Claude, Skip Permissions, Host không tmux) KHÔNG BAO GIỜ gọi `gitlab-login login`; chỉ mượn im lặng
+token còn ≥ 10 phút của phiên anh em. Pha đăng nhập chỉ ở lệnh của nút (script_host_tmux/terminal_command login=True, AC-673): các nhóm 642/645/646/647/
+648/674 dùng lệnh đó khi cần token từ đăng nhập.
 
-AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới tự login hoặc mượn token còn ≥ 10 phút của phiên anh em cùng prefix.
+AC-641: công tắc theo Host đã bỏ (D-G16). Nhóm AC-641 kiểm điều ngược lại: không route POST /ssh/gitlab-login, không gitlab_tat, không menu, tệp cũ bị bỏ qua.
+
+AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới mượn token còn ≥ 10 phút của phiên anh em cùng prefix; lệnh của nút mượn hoặc đăng nhập.
 - Chạy lệnh Host thật (script_host_tmux) bằng /bin/sh, với tmux thật (server riêng trong TMUX_TMPDIR tạm, qua lớp ghi argv) và gitlab-login giả
   (CAU_GITLAB_LOGIN_LENH, bám nguon/gitlab-login-mo-ta.md: stdout chỉ export, thông báo/link/mã ở stderr, đếm lần gọi, `status` thoát 1 khi chưa có token).
 - Không bao giờ gọi gitlab-login thật: CAU_GITLAB_LOGIN_LENH đặt trước khi nạp host_tmux, và lệnh Host bỏ đăng nhập khi có CLAUDECODE.
@@ -22,10 +21,11 @@ AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới tự login hoặc mượn token c
     python3 man/ssh/tests/ssh_gitlab_login.py AC-648
     python3 man/ssh/tests/ssh_gitlab_login.py AC-646
     python3 man/ssh/tests/ssh_gitlab_login.py AC-674
+    python3 man/ssh/tests/ssh_gitlab_login.py AC-672
 
-AC-644 (D-G7): tab Claude (cả Skip Permissions, cả Host không tmux) chỉ gõ claude khi shell đã có token; login hỏng thì không gõ, in CLAUDE_NOT_STARTED.
-- claude giả ghi giờ, đối số và TÊN biến GITLAB_LOGIN_* nó thấy; gitlab-login giả chờ (cham) hay thoát 1 (fail).
-- tmux thật ở «Host» (gõ sau respawn) và ở «Mac» (Host không tmux: claude_on_shell chờ hết pha đăng nhập).
+AC-644 sửa theo AC-672 (D-G17): tab Claude (cả Skip Permissions, cả Host không tmux) gõ claude ngay như AC-639; có token mượn thì gõ sau respawn, mang token.
+- claude giả ghi giờ, đối số và TÊN biến GITLAB_LOGIN_* nó thấy.
+- tmux thật ở «Host» (gõ sau respawn) và ở «Mac» (Host không tmux: claude_on_shell gõ khi có dấu nhắc).
 
 AC-643: phiên nhận lại báo hạn token (mốc jig:gh-<GITLAB_LOGIN_EXPIRES> → tab.gh); hết hạn/không token thì trang hiện «GitLab sign-in expired» + «Sign in again».
 - tmux thật ở «Mac» (móc) và «Host» (-L jig), ssh giả; phiên Host tạo sẵn: hết hạn, còn hạn, không token, đang chạy claude giả (python đọc stdin).
@@ -105,84 +105,28 @@ def route(method: str, path: str, body) -> dict:
     return h.reply
 
 
-def file_data():
-    f = workspace.GITLAB_LOGIN_FILE
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-
-
-def ac641() -> None:
-    C = "AC-641"
-    check(C, "tệp nằm đúng $CAU_SSH_DK/gitlab-login.json (config.SSH_CONTROL_DIR)",
-          workspace.GITLAB_LOGIN_FILE == config.SSH_CONTROL_DIR / "gitlab-login.json" == TMP / "dk" / "gitlab-login.json", str(workspace.GITLAB_LOGIN_FILE))
-
-    # Không đọc nhãn env: mọi đường của công tắc chạy khi host_env, env_tags nổ
-    real = add_host.host_env, add_host.env_tags
-    envs = {h: add_host.host_env(h) for h in HOSTS}
-
-    def boom(*a, **k):
-        raise AssertionError("công tắc GitLab không được đọc nhãn env")
-    add_host.host_env = add_host.env_tags = boom
-    try:
-        check(C, "mặc định BẬT cho mọi Host, kể cả Host mang nhãn PROD, DEV; đọc không tạo tệp",
-              all(workspace.gitlab_login_on(h) for h in HOSTS) and workspace.gitlab_login_off() == [] and file_data() is None, envs)
-        r = route("POST", "/ssh/gitlab-login", {"host": "prod-app-01", "bat": False})
-        check(C, "tắt Host PROD: tệp chỉ {prod-app-01: false}, chỉ Host đó tắt, phản hồi kèm danh sách tắt",
-              r == {"ok": True, "tat": ["prod-app-01"]} and file_data() == {"prod-app-01": False}
-              and not workspace.gitlab_login_on("prod-app-01") and all(workspace.gitlab_login_on(h) for h in HOSTS[1:]), [r, file_data()])
-        mode = stat.S_IMODE(workspace.GITLAB_LOGIN_FILE.stat().st_mode)
-        check(C, "tệp quyền 600, không có tệp tạm sót lại", mode == 0o600 and not workspace.GITLAB_LOGIN_FILE.with_suffix(".tmp").exists(), oct(mode))
-        route("POST", "/ssh/gitlab-login", {"host": "dev-app-01", "bat": False})
-        route("POST", "/ssh/gitlab-login", {"host": "dev-app-01", "bat": False})
-        check(C, "tắt hai lần vẫn một khoá; tệp không bao giờ có true", file_data() == {"prod-app-01": False, "dev-app-01": False}, file_data())
-        r = route("POST", "/ssh/gitlab-login", {"host": "prod-app-01", "bat": True})
-        check(C, "bật lại thì xoá khoá (không ghi true)", r == {"ok": True, "tat": ["dev-app-01"]} and file_data() == {"dev-app-01": False}
-              and workspace.gitlab_login_on("prod-app-01"), [r, file_data()])
-        route("POST", "/ssh/gitlab-login", {"host": "dev-app-01", "bat": True})
-        check(C, "bật lại Host cuối: tệp rỗng {}", file_data() == {}, file_data())
-        before = file_data()
-        bad = [route("POST", "/ssh/gitlab-login", b) for b in ({"host": "khong-co", "bat": False}, {"host": "", "bat": False},
-                                                                {"host": "plain", "bat": "false"}, {"host": "plain", "bat": 0}, {"host": "plain"})]
-        check(C, "Host ngoài ~/.ssh/config, thiếu host, bat không phải bool: từ chối, tệp không đổi", all(x.get("loi") and not x.get("ok") for x in bad) and file_data() == before, bad)
-    finally:
-        add_host.host_env, add_host.env_tags = real
-    info = route("GET", "/ssh/them-host", {})  # trang Add host vẫn đọc env như cũ; phần gitlab_tat thì không
-    check(C, "GET /ssh/them-host đọc được danh sách tắt (gitlab_tat) cho trang", info.get("gitlab_tat") == [], info.get("gitlab_tat"))
-    route("POST", "/ssh/gitlab-login", {"host": "uat-app-01", "bat": False})
+def ac641(C: str = "AC-641") -> None:
+    """AC-641 đã bỏ theo D-G16 (AC-672): không còn công tắc theo Host. Nhóm này giữ mã AC-641 để receipt cũ kiểm đúng điều ngược lại: công tắc đã gỡ."""
+    check(C, "không còn route POST /ssh/gitlab-login; GET /ssh/them-host vẫn còn", ("POST", "/ssh/gitlab-login") not in ROUTES and ("GET", "/ssh/them-host") in ROUTES)
     info = route("GET", "/ssh/them-host", {})
-    check(C, "GET /ssh/them-host sau khi tắt: gitlab_tat == [uat-app-01], các khoá cũ (env_host) giữ nguyên",
-          info.get("gitlab_tat") == ["uat-app-01"] and "env_host" in info and "bastion" in info, info.get("gitlab_tat"))
-    log = (TMP / "nk.log").read_text(encoding="utf-8") if (TMP / "nk.log").exists() else ""
-    check(C, "nhật ký cầu ghi SSH-GITLAB-CONG-TAC <host> bat|tat", "SSH-GITLAB-CONG-TAC uat-app-01 tat" in log and "SSH-GITLAB-CONG-TAC prod-app-01 bat" in log, log[-300:])
-
-    # Tệp hỏng hay sửa tay sai khuôn: không sập, coi là BẬT; chỉ false (đúng kiểu) mới là tắt
-    for text in ("{not json", "[1,2]", '{"plain": true, "uat-app-01": 0, "dev-app-01": "false", "../x": false, "prod-app-01": false}'):
-        workspace.GITLAB_LOGIN_FILE.write_text(text, encoding="utf-8")
-        on = {h: workspace.gitlab_login_on(h) for h in HOSTS}
-        want = {h: h != "prod-app-01" or not text.startswith('{"plain"') for h in HOSTS}
-        check(C, f"tệp sửa tay {text[:24]!r}: chỉ khoá false đúng tên Host mới tắt, còn lại BẬT", on == want, on)
-    r = route("POST", "/ssh/gitlab-login", {"host": "plain", "bat": False})
-    check(C, "ghi sau khi tệp bị sửa tay: dọn khoá rác, chỉ còn {host: false}", file_data() == {"prod-app-01": False, "plain": False}, file_data())
-
-    # jig-fork: CAU_SSH_DK riêng (build-app.sh) nên tệp riêng. Tắt ở Jig, fork vẫn BẬT; fork tắt Host khác, Jig không thấy
-    fork = TMP / "fork-dk"
-    code = ("import sys, json; from man.ssh.cau import workspace as w; print(json.dumps([str(w.GITLAB_LOGIN_FILE), w.gitlab_login_on('plain'), "
-            "w.gitlab_login_on('prod-app-01'), w.ssh_gitlab_login_set('dev-app-01', False)]))")
-    env = {**os.environ, "CAU_SSH_DK": str(fork), "CAU_NHAT_KY": str(TMP / "fork.log"), "PYTHONPATH": str(ROOT)}
-    p = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=ROOT, timeout=60)
+    check(C, "GET /ssh/them-host không còn khoá gitlab_tat; các khoá cũ (env_host, bastion) giữ nguyên",
+          "gitlab_tat" not in info and "env_host" in info and "bastion" in info, sorted(info))
+    check(C, "workspace không còn gitlab_login_on/off, ssh_gitlab_login_set, GITLAB_LOGIN_FILE",
+          not any(hasattr(workspace, n) for n in ("gitlab_login_on", "gitlab_login_off", "ssh_gitlab_login_set", "GITLAB_LOGIN_FILE")))
+    page = (ROOT / "man/ssh/trang/sh.js").read_text(encoding="utf-8")
+    check(C, "trang không còn mục «Sign in to GitLab when a terminal opens», không gọi /ssh/gitlab-login, không đọc gitlab_tat, không menu Host",
+          not any(w in page for w in ("Sign in to GitLab when a terminal opens", "/ssh/gitlab-login", "gitlab_tat", "hostMenu", "gitlabItem")))
+    # Tệp gitlab-login.json cũ ({host: false}) bị bỏ qua: lệnh Host của Host đó giống hệt khi không có tệp
+    before = {h: host_tmux.script_host_tmux(h, "/srv") for h in HOSTS}
+    old = config.SSH_CONTROL_DIR / "gitlab-login.json"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps({h: False for h in HOSTS}), encoding="utf-8")
     try:
-        out = json.loads(p.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        out = [p.stdout, p.stderr[-400:]]
-    check(C, "jig-fork (CAU_SSH_DK khác): tệp riêng, Host Jig đã tắt vẫn BẬT ở fork; fork tắt dev-app-01 không chạm tệp Jig",
-          out[:3] == [str(fork / "gitlab-login.json"), True, True] and json.loads((fork / "gitlab-login.json").read_text()) == {"dev-app-01": False}
-          and workspace.gitlab_login_on("dev-app-01") and file_data() == {"prod-app-01": False, "plain": False}, out)
-
-    # Không Setup, không nhãn env trong mã của công tắc
-    src = (ROOT / "man/ssh/cau/workspace.py").read_text(encoding="utf-8")
-    part = src[src.index("def gitlab_login_off"):src.index("def ssh_gitlab_login_set")]
-    part += src[src.index("def ssh_gitlab_login_set"):]
-    check(C, "mã công tắc không gọi env/Setup/Keychain (host_env, env_tags, setup, keychain)",
-          not any(w in part for w in ("host_env", "env_tags", "setup", "keychain", "du_an")))
+        after = {h: host_tmux.script_host_tmux(h, "/srv") for h in HOSTS}
+        check(C, "tệp gitlab-login.json cũ ({host: false}) bị bỏ qua: lệnh Host không đổi, vẫn có pha mượn token", before == after
+              and all(shlex.quote(str(GL)) in x for x in after.values()))
+    finally:
+        old.unlink(missing_ok=True)
 
 
 # gitlab-login giả, bám nguon/gitlab-login-mo-ta.md (stdout chỉ export; link, mã, lời nhắc ở stderr đúng các dòng của /usr/local/bin/gitlab-login §5.3).
@@ -336,35 +280,28 @@ def wait(fn, seconds: float = 8.0) -> bool:
 
 def ac642() -> None:
     C = "AC-642"
-    H = "plain"  # Host có trong ~/.ssh/config thử: công tắc (AC-641) chỉ nhận Host thật
+    H = "plain"
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
     p = host_tmux.host_tmux_prefix(H)
-    if not workspace.gitlab_login_on(H):  # AC-641 để Host này tắt
-        workspace.ssh_gitlab_login_set(H, True)
 
-    # 1. Lệnh tĩnh: công tắc, tab Claude, không -g, không argv mang biến, không gạch chéo ngược (fish)
-    on, off = host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", gitlab=False)
+    # 1. Lệnh tĩnh: mở tab chỉ mượn (AC-672), lệnh của nút (login=True) mượn rồi đăng nhập; không -g, không argv mang biến, không gạch chéo ngược (fish)
+    on, log = host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", login=True)
     check(C, "C-G1: CAU_GITLAB_LOGIN_LENH (đường tuyệt đối) thay tên lệnh; sai khuôn thì vẫn là gitlab-login",
           host_tmux.GITLAB_LOGIN_COMMAND == str(GL) and f"command -v {shlex.quote(str(GL))}" in on
           and subprocess.run([sys.executable, "-c", "from man.ssh.cau import host_tmux as h; print(h.GITLAB_LOGIN_COMMAND)"], cwd=ROOT, capture_output=True, text=True,
                              env={**os.environ, "CAU_GITLAB_LOGIN_LENH": "gia; rm -rf /", "PYTHONPATH": str(ROOT)}).stdout.strip() == "gitlab-login")
-    check(C, "công tắc BẬT (mặc định): lệnh Host có pha GitLab; gitlab=False: không có chữ gitlab, mốc gl, update-environment, respawn nào",
-          "jig:gl-" in on and "update-environment" in on and not any(w in off for w in ("gitlab", "GITLAB", "jig:gl-", "update-environment", "respawn")))
-    workspace.ssh_gitlab_login_set(H, False)
-    tat = host_tmux.script_host_tmux(H, "/srv")
-    tat_cmd = terminal.host_command_text(H, "/srv")
-    workspace.ssh_gitlab_login_set(H, True)
-    check(C, "công tắc tắt (workspace.gitlab_login_on): lệnh Host (cả lệnh terminal) đúng bằng lệnh gitlab=False, không gọi gì",
-          tat == off and "gitlab" not in tat_cmd and terminal.host_command_text(H, "/srv") != tat_cmd)
+    check(C, "lệnh mở tab có pha mượn (b, update-environment) mà không gọi k; lệnh của nút: b || k, và k trước mốc shell ở nhánh không tmux",
+          "jig:gl-" in on and "update-environment" in on and "else b; fi;" in on and "b || k" not in on and "then k; m shell" not in on
+          and "else b || k; fi;" in log and 'if [ -z "$t" ]; then k; m shell' in log)
     claude = host_tmux.script_host_tmux(H, "/srv", True)
-    check(C, "tab Claude cũng có pha GitLab khi BẬT (AC-644); tắt thì không", "jig:gl-" in claude and "gitlab" not in host_tmux.script_host_tmux(H, "/srv", True, gitlab=False))
+    check(C, "tab Claude cũng có pha mượn, không đăng nhập", "update-environment" in claude and "b || k" not in claude and "then k;" not in claude)
     check(C, "không -g cho biến: không set-environment, không -g update-environment, không new-session -e; không gạch chéo ngược",
           "set-environment" not in on and not re.search(r"set(-option)?\s+-g\w*\s+update-environment", on) and "new-session -e" not in on
           and " -e " not in on.split("new-session", 1)[1][:40] and "\\" not in on)
-    every = {f"claude={k!r} gitlab={g}": host_tmux.script_host_tmux(H, "/srv", k, gitlab=g) for k in (False, True, "nguy") for g in (True, False)}
+    every = {f"claude={k!r} login={g}": host_tmux.script_host_tmux(H, "/srv", k, login=g) for k in (False, True, "nguy") for g in (True, False)}
     every["logout"] = shlex.split(host_tmux.script_host_gitlab_logout(H))[-1]
     cut = {k: v for k, v in ((k, bash32_comsub_ok(s)) for k, s in every.items()) if v}
     check(C, "lệnh Host khả chuyển sang bash 3.2 (sh của macOS): không $(…) nào bash 3.2 cắt sai (case trong $(…) viết mẫu `(a)`); cả lệnh qua sh -n",
@@ -385,12 +322,15 @@ def ac642() -> None:
     base_env = {"PATH": str(plain), "SHELL": str(login_sh), "HOME": str(TMP)}
     sm = esc_mark(host_tmux.HOST_MARK, "shell")
 
-    def direct(mode: str, script: str = on, env=None, shell_bin: str = "/bin/sh"):
+    def direct(mode: str, script: str = log, env=None, shell_bin: str = "/bin/sh"):
         (TMP / "gl-mode").write_text(mode, encoding="utf-8")
         return subprocess.run([shell_bin, "-c", script, "jig", "5"], env=env or base_env, capture_output=True, text=True, timeout=20, cwd=str(TMP))
     n0 = len(gl_calls())
+    r = direct("ok", on)
+    check(C, "AC-672 Host không tmux, mở tab: vào shell ngay, không mốc gl, không gọi gitlab-login, không token",
+          r.stdout == sm + "/srv -l TOK= EXP= GIT=\n" and r.stderr == "" and gl_calls()[n0:] == [], [r.stdout, r.stderr[-200:], gl_calls()[n0:]])
     r = direct("ok")
-    check(C, "Host không tmux: mốc gl-bat-dau, login (stdout là ống, link + mã ở stderr), gl-xong, mốc shell; shell mang token và GIT_CONFIG_*",
+    check(C, "Host không tmux, lệnh của nút: mốc gl-bat-dau, login (stdout là ống, link + mã ở stderr), gl-xong, mốc shell; shell mang token và GIT_CONFIG_*",
           r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "xong") + sm + "/srv -l TOK=co EXP=co GIT=2\n"
           and "WXYZ-1234" in r.stderr and "gitlab.devops.systematicfunctions.com/oauth/device" in r.stderr and gl_asks(n0) == ["login"], [r.stdout, r.stderr[-200:]])
     hint = host_tmux.GITLAB_LOGIN_HINT
@@ -400,12 +340,12 @@ def ac642() -> None:
     check(C, "dòng nhắc đúng lệnh login tay", hint.endswith('eval "$(gitlab-login login)"'))
     r = direct("ok", env={**base_env, "CLAUDECODE": "1"})
     n1 = len(gl_asks())
-    r2 = direct("ok", host_tmux.script_host_tmux(H, "/srv", gitlab=False))
-    check(C, "có CLAUDECODE (test chạy trong phiên Claude): không gọi login, im như tắt công tắc", r.stdout == r2.stdout == sm + "/srv -l TOK= EXP= GIT=\n"
+    r2 = direct("ok", on)
+    check(C, "có CLAUDECODE (test chạy trong phiên Claude): lệnh của nút không gọi login, im như mở tab", r.stdout == r2.stdout == sm + "/srv -l TOK= EXP= GIT=\n"
           and gl_asks(n0) == ["login", "login"] and n1 == len(gl_asks()), [r.stdout, gl_calls()])
     real_cmd = host_tmux.GITLAB_LOGIN_COMMAND
     host_tmux.GITLAB_LOGIN_COMMAND = str(TMP / "khong-co" / "gitlab-login")
-    none = host_tmux.script_host_tmux(H, "/srv")
+    none = host_tmux.script_host_tmux(H, "/srv", login=True)
     host_tmux.GITLAB_LOGIN_COMMAND = real_cmd
     t0 = time.time()
     r = direct("ok", none)
@@ -416,7 +356,7 @@ def ac642() -> None:
     for shell_bin in ["/bin/sh"] + ([shutil.which("bash")] if shutil.which("bash") else []):
         (TMP / "gl-mode").write_text("slow", encoding="utf-8")
         before = len(gl_calls())
-        pr = subprocess.Popen([shell_bin, "-c", on, "jig", "5"], env=base_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(TMP), start_new_session=True)
+        pr = subprocess.Popen([shell_bin, "-c", log, "jig", "5"], env=base_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(TMP), start_new_session=True)
         started = wait(lambda: len(gl_calls()) > before and (TMP / "gl-n").exists(), 8)
         time.sleep(0.3)
         os.killpg(pr.pid, signal.SIGINT)
@@ -479,10 +419,16 @@ def ac642() -> None:
     try:
         tx([*outer, "new-session", "-d", "-s", "o", "-x", "120", "-y", "30", "sleep 600"], check=True)
         start = len(gl_calls())
-        script_a = host_tmux.script_host_tmux(H, str(home / "a"))
-        t1 = open_tab(11, script_a)
+        script_a = host_tmux.script_host_tmux(H, str(home / "a"))  # mở tab (AC-672: chỉ mượn)
+        login_a = host_tmux.script_host_tmux(H, str(home / "a"), login=True)  # lệnh của nút (AC-673)
+        t0 = open_tab(10, script_a)
+        st0 = status_of(t0)
+        check(C, "AC-672 tab mở khi chưa phiên nào có token: vào phiên ngay, không gọi login, shell không token (status thoát 1)",
+              sessions().get(t0) == "1" and gl_asks(start) == ["status"] and st0[0] == "1", [gl_calls()[start:], st0])
+        start = len(gl_calls())
+        t1 = open_tab(11, login_a)
         st1 = status_of(t1)
-        check(C, "tab 1: gọi login đúng 1 lần, phiên mới attach, shell trong phiên có token (status thoát 0) và GIT_CONFIG_COUNT=2",
+        check(C, "tab 1 (lệnh của nút): gọi login đúng 1 lần, phiên mới attach, shell trong phiên có token (status thoát 0) và GIT_CONFIG_COUNT=2",
               gl_asks(start) == ["login", "status"] and st1[0] == "0" and st1[2] == "2", [gl_calls()[start:], st1])
         cwd = tx([*inner, "display-message", "-p", "-t", f"={t1}:", "#{pane_current_path}"]).stdout.strip()
         check(C, "shell dựng lại (respawn-pane) vẫn ở thư mục được hỏi", os.path.realpath(cwd) == os.path.realpath(home / "a"), cwd)
@@ -491,7 +437,7 @@ def ac642() -> None:
         t3 = open_tab(13, script_a)
         st2, st3 = status_of(t2), status_of(t3)
         logins = [c for c in gl_calls()[start:] if c == "login"]
-        check(C, "3 tab liên tiếp: gitlab-login giả chỉ được gọi login 1 lần; tab 2, tab 3 status thoát 0 với đúng token của tab 1",
+        check(C, "mở thêm 2 tab: gitlab-login giả chỉ được gọi login 1 lần (của nút); tab 2, tab 3 mượn im lặng, status thoát 0 với đúng token của tab 1",
               len(logins) == 1 and st2[0] == st3[0] == "0" and st2[1] == st3[1] == n_tok and st2[2] == "2", [logins, st2, st3])
         g = tx([*inner, "show-environment", "-g"]).stdout
         gopt = tx([*inner, "show-options", "-g", "update-environment"]).stdout
@@ -503,13 +449,18 @@ def ac642() -> None:
         tx([*inner, "new-session", "-d", "-s", "jig-ffffffff-plain-9"], check=True)
         tx([*inner, "set-environment", "-t", "=jig-ffffffff-plain-9", "GITLAB_LOGIN_TOKEN", "glt-FAKE-99-zz"])
         tx([*inner, "set-environment", "-t", "=jig-ffffffff-plain-9", "GITLAB_LOGIN_EXPIRES", str(int(time.time()) + 7000)])
-        # Ngưỡng: mọi phiên anh em còn 9 phút → tab 4 phải login mới (không mượn), và không mượn phiên Mac khác
+        # Ngưỡng: mọi phiên anh em còn 9 phút → tab mở không mượn, không login (AC-672); lệnh của nút login mới
         for x in (t1, t2, t3):
             set_exp(x, 540)
-        t4 = open_tab(14, script_a)
+        t8 = open_tab(18, script_a)
+        st8 = status_of(t8)
+        logins = [c for c in gl_calls()[start:] if c == "login"]
+        check(C, "phiên anh em còn 9 phút: tab mở không mượn, không login (status thoát 1), không lấy token của phiên Mac khác",
+              len(logins) == 1 and st8[0] == "1", [logins, st8])
+        t4 = open_tab(14, login_a)
         st4 = status_of(t4)
         logins = [c for c in gl_calls()[start:] if c == "login"]
-        check(C, "phiên anh em còn 9 phút: không mượn, tab 4 login mới (lần 2); không lấy token của phiên Mac khác (prefix khác)",
+        check(C, "phiên anh em còn 9 phút: lệnh của nút login mới (lần 2), không lấy token của phiên Mac khác (prefix khác)",
               len(logins) == 2 and st4[0] == "0" and st4[1] not in (n_tok, "99"), [logins, st4])
         # 11 phút: tab 5 mượn (hạn xa nhất trước), không login
         for x in (t1, t2, t3, t4):
@@ -530,20 +481,14 @@ def ac642() -> None:
         logins = [c for c in gl_calls()[start:] if c == "login"]
         check(C, "nối lại phiên cũ: không login, shell cũ giữ nguyên (không respawn), attach không gỡ biến khỏi phiên",
               len(logins) == 2 and pid_before == pid_after != "" and env_before == env_after and "glt-FAKE-" in env_after, [logins, pid_before, pid_after, env_after[:14]])
-        # Login hỏng ở tab mới (không anh em còn hạn): vẫn vào phiên, không token, không dựng lại shell
+        # Login hỏng bằng nút (không anh em còn hạn): vẫn vào phiên, không token, không dựng lại shell
         for x in (t1, t2, t3, t4, t5):
             set_exp(x, 60)
         (TMP / "gl-mode").write_text("fail", encoding="utf-8")
-        t6 = open_tab(16, script_a)
+        t6 = open_tab(16, login_a)
         st6 = status_of(t6)
         check(C, "login hỏng (Deny): tab vẫn vào phiên tmux, shell không token (status thoát 1)", sessions().get(t6) == "1" and st6[0] == "1", st6)
         (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-        # Công tắc tắt: tab mới không gọi gì
-        workspace.ssh_gitlab_login_set(H, False)
-        before = len(gl_calls())
-        t7 = open_tab(17, host_tmux.script_host_tmux(H, str(home / "a")))
-        workspace.ssh_gitlab_login_set(H, True)
-        check(C, "tắt công tắc: tab mới không gọi gitlab-login", sessions().get(t7) == "1" and len(gl_calls()) == before, gl_calls()[before:])
         # Không token nào lên argv: mọi lệnh tmux (qua lớp ghi argv) và gitlab-login giả
         targv = (TMP / "tmux-argv").read_text(encoding="utf-8")
         tok_in_argv = [line for line in targv.splitlines() + gl_calls() if "glt-FAKE-" in line and "jig-ffffffff" not in line and "set-environment" not in line]
@@ -562,12 +507,10 @@ def ac645() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for f in ("gl-fmt", "gl-uri", "gl-code", "gl-cho"):
         (TMP / f).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-    script = host_tmux.script_host_tmux(H, "/srv")
+    script = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút (login=True)
     sm = esc_mark(host_tmux.HOST_MARK, "shell")
     bd, xong, loi = esc_mark("jig:gl-", "bat-dau"), esc_mark("jig:gl-", "xong"), esc_mark("jig:gl-", "loi")
     hint = host_tmux.GITLAB_LOGIN_HINT
@@ -695,7 +638,7 @@ def ac645() -> None:
     def tab():
         return next((t for t in (mac_tmux.ssh_tmux() or {}).get(base, []) if t["id"] == wid), None)
     try:
-        command = terminal.terminal_command(H, "/srv")
+        command = terminal.terminal_command(H, "/srv", login=True)
         check(C, "lệnh của tab mở pha (@jig_gl_pha 1) và xoá mốc gl cũ trước khi chạy ssh", "@jig_gl_pha 1" in command and command.index("@jig_gl_pha 1") < command.index(str(fake_ssh))
               and "set -pu" in command)
         (TMP / "gl-mode").write_text("cham", encoding="utf-8")
@@ -765,13 +708,13 @@ def ac645() -> None:
 
 
 def ac644() -> None:
+    """AC-644 sửa theo AC-672 (D-G17): tab Claude và Skip Permissions gõ claude ngay như AC-639, không chờ đăng nhập, không «Claude was not started».
+    Có token mượn của phiên anh em thì claude mang token (gõ vào shell dựng lại sau respawn-pane)."""
     C = "AC-644"
     H = "plain"
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for name in ("gl-fmt", "gl-uri", "gl-code"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
@@ -784,22 +727,20 @@ def ac644() -> None:
     fake_claude.chmod(0o755)
     saved_cmd = host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP
     host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP = str(fake_claude), str(fake_claude) + " --dangerously-skip-permissions"
-    msg = host_tmux.CLAUDE_NOT_STARTED
 
     def claude_lines():
         return clog.read_text(encoding="utf-8").splitlines() if clog.exists() else []
 
     try:
         # 1. Lệnh tĩnh
-        on, off = host_tmux.script_host_tmux(H, "/srv", True), host_tmux.script_host_tmux(H, "/srv", True, gitlab=False)
+        on = host_tmux.script_host_tmux(H, "/srv", True)
         nguy = host_tmux.script_host_tmux(H, "/srv", "nguy")
-        check(C, "tab Claude BẬT có pha GitLab, gõ claude ở MỘT chỗ (hàm C, một đối số); tắt: không chữ gitlab, mốc gl, respawn",
-              "jig:gl-" in on and on.count(f"-l {shlex.quote(str(fake_claude))};") == 1 and nguy.count("-l " + shlex.quote(host_tmux.CLAUDE_SKIP) + ";") == 1
-              and not any(w in off for w in ("gitlab", "GITLAB", "jig:gl-", "respawn", msg)))
-        check(C, "dòng «Claude was not started: not signed in to GitLab»; lệnh Host và lệnh phiên hỏng không có gạch chéo ngược (fish)",
-              msg == "Claude was not started: not signed in to GitLab" and "\\" not in on and "\\" not in nguy and "\\" not in host_tmux.CLAUDE_NOT_STARTED_SHELL)
+        check(C, "tab Claude: gõ claude ở MỘT chỗ (hàm C, một đối số), gõ ngay khi không có token, W gõ sau respawn khi có; không chờ đăng nhập, không dòng «Claude was not started»",
+              on.count(f"-l {shlex.quote(str(fake_claude))};") == 1 and nguy.count("-l " + shlex.quote(host_tmux.CLAUDE_SKIP) + ";") == 1
+              and '[ -n "$e" ] || C;' in on and '[ "$c" = 1 ] && [ -n "$e" ] && W;' in on and "b || k" not in on and "Claude was not started" not in on
+              and not hasattr(host_tmux, "CLAUDE_NOT_STARTED") and not hasattr(host_tmux, "CLAUDE_GITLAB_MAX") and "\\" not in on and "\\" not in nguy)
 
-        # 2. Host không tmux, chạy thẳng lệnh Host: hỏng thì in dòng trước mốc shell (claude_on_shell ở Mac đọc), thành công thì không
+        # 2. Host không tmux, chạy thẳng lệnh Host: vào shell ngay, không gọi gitlab-login (claude do cầu gõ ở Mac)
         plain = TMP / "plain-644"
         plain.mkdir(exist_ok=True)
         for x in ("sh", "awk", "sort", "head", "cut", "sleep", "date"):
@@ -810,17 +751,10 @@ def ac644() -> None:
         login_sh.chmod(0o755)
         env0 = {"PATH": str(plain), "SHELL": str(login_sh), "HOME": str(TMP), "LANG": "C.UTF-8"}
         sm = esc_mark(host_tmux.HOST_MARK, "shell")
-
-        def direct(mode: str, script: str):
-            (TMP / "gl-mode").write_text(mode, encoding="utf-8")
-            return subprocess.run(["/bin/sh", "-c", script, "jig", "5"], env=env0, capture_output=True, text=True, timeout=20, cwd=str(TMP))
-        r = direct("fail", on)
-        check(C, "không tmux, login hỏng: dòng nhắc + dòng Claude was not started TRƯỚC mốc shell, shell không token",
-              r.stdout.endswith(host_tmux.GITLAB_LOGIN_HINT + "\n" + msg + "\n" + sm + "SHELL-OK EXP=\n"), r.stdout[-300:])
-        r = direct("ok", on)
-        check(C, "không tmux, login được: không có dòng đó, shell có token", msg not in r.stdout and r.stdout.endswith(sm + "SHELL-OK EXP=co\n"), r.stdout[-200:])
-        r = direct("fail", host_tmux.script_host_tmux(H, "/srv"))
-        check(C, "tab thường (không Claude) login hỏng: không in dòng Claude", msg not in r.stdout and r.stdout.endswith(sm + "SHELL-OK EXP=\n"), r.stdout[-200:])
+        n0 = len(gl_calls())
+        r = subprocess.run(["/bin/sh", "-c", on, "jig", "5"], env=env0, capture_output=True, text=True, timeout=20, cwd=str(TMP))
+        check(C, "không tmux, tab Claude: vào shell ngay (chỉ mốc shell), không gọi gitlab-login", r.stdout == sm + "SHELL-OK EXP=\n" and gl_calls()[n0:] == [],
+              [r.stdout[-200:], gl_calls()[n0:]])
 
         real_tmux = shutil.which("tmux")
         if not real_tmux:
@@ -859,63 +793,51 @@ def ac644() -> None:
         def screen(name: str) -> str:
             return tx([*inner, "capture-pane", "-p", "-J", "-S", "-50", "-t", f"={name}:"]).stdout
 
-        def set_exp(name: str, seconds: int) -> None:
-            tx([*inner, "set-environment", "-t", f"={name}", "GITLAB_LOGIN_EXPIRES", str(int(time.time()) + seconds)])
-
         try:
             tx([*outer, "new-session", "-d", "-s", "o", "-x", "120", "-y", "30", "sleep 600"])
             script_a = host_tmux.script_host_tmux(H, str(home / "a"), True)
-            # a. login chờ 3 giây (giả chờ Authorize): claude không được chạy trước khi login trả export; sau đó chạy đúng một lần, có GITLAB_LOGIN_EXPIRES
-            (TMP / "gl-cho").write_text("3", encoding="utf-8")
-            (TMP / "gl-mode").write_text("cham", encoding="utf-8")
+            # a. Chưa phiên nào có token: claude gõ ngay, không gọi login, không token
             n0 = len(gl_calls())
             t0 = time.time()
             t1 = open_tab(21, script_a)
-            wait(lambda: len(gl_calls()) > n0, 5)
-            time.sleep(max(0.0, t0 + 2.2 - time.time()))
-            early = list(claude_lines())
-            still = (TMP / "gl-n").exists() and time.time() - t0 < 3
             wait(lambda: claude_lines(), 15)
             got = claude_lines()
-            check(C, "login chờ: claude giả KHÔNG chạy trước khi gitlab-login trả export; sau đó chạy đúng 1 lần trong phiên, thấy GITLAB_LOGIN_EXPIRES",
-                  still and early == [] and len(got) == 1 and "GITLAB_LOGIN_EXPIRES" in got[0].split("vars=")[1] and int(got[0].split()[0]) >= int(t0) + 3
-                  and gl_asks(n0) == ["login"], [early, got, gl_calls()[n0:]])
-            time.sleep(0.5)
-            sc = screen(t1)
-            cmd = tx([*inner, "display-message", "-p", "-t", f"={t1}:", "#{pane_current_command}|#{pane_current_path}"]).stdout.strip()
-            check(C, "claude chạy trong shell dựng lại (respawn), ở thư mục được hỏi; JIG-CLAUDE-GIA trên màn, đúng một lần",
-                  sc.count("JIG-CLAUDE-GIA") == 1 and cmd.startswith("sleep|") and os.path.realpath(cmd.split("|", 1)[1]) == os.path.realpath(home / "a"), [cmd, sc[-300:]])
-            # b. Skip Permissions (AC-639): cùng đường, cờ đi kèm; mượn token của tab a (còn 2 giờ) nên không login
+            check(C, "chưa có token để mượn: tab Claude gõ claude ngay (đúng 1 lần), không gọi gitlab-login, claude không thấy biến GITLAB_LOGIN_*",
+                  len(got) == 1 and got[0].endswith("vars=") and int(got[0].split()[0]) <= int(t0) + 12 and gl_calls()[n0:] == [] and wait(lambda: sessions().get(t1) == "1", 10),
+                  [got, gl_calls()[n0:]])
+            # b. Có phiên anh em đăng nhập bằng nút (lệnh login=True, tab thường): tab Claude mượn token, claude thấy GITLAB_LOGIN_EXPIRES, gõ trong shell dựng lại
+            open_tab(22, host_tmux.script_host_tmux(H, str(home / "a"), login=True))
+            wait(lambda: "login" in gl_calls()[n0:], 10)
+            wait(lambda: sessions().get(host_tmux.host_tmux_name(H, "%22")) == "1", 15)
             clog.unlink(missing_ok=True)
             n1 = len(gl_calls())
-            t2 = open_tab(22, host_tmux.script_host_tmux(H, str(home / "a"), "nguy"))
+            t3 = open_tab(23, script_a)
+            wait(lambda: claude_lines(), 15)
+            time.sleep(0.5)
+            got = claude_lines()
+            sc = screen(t3)
+            cmd = tx([*inner, "display-message", "-p", "-t", f"={t3}:", "#{pane_current_command}|#{pane_current_path}"]).stdout.strip()
+            check(C, "có token mượn: claude chạy đúng 1 lần trong shell dựng lại (respawn), ở thư mục được hỏi, thấy GITLAB_LOGIN_EXPIRES; không login",
+                  len(got) == 1 and "GITLAB_LOGIN_EXPIRES" in got[0].split("vars=")[1] and sc.count("JIG-CLAUDE-GIA") == 1 and cmd.startswith("sleep|")
+                  and os.path.realpath(cmd.split("|", 1)[1]) == os.path.realpath(home / "a") and "login" not in gl_calls()[n1:], [got, cmd, sc[-300:], gl_calls()[n1:]])
+            # c. Skip Permissions (AC-639): cùng đường, cờ đi kèm, mượn token
+            clog.unlink(missing_ok=True)
+            open_tab(24, host_tmux.script_host_tmux(H, str(home / "a"), "nguy"))
             wait(lambda: claude_lines(), 15)
             got = claude_lines()
             check(C, "Skip Permissions: mượn token (không login), claude giả nhận --dangerously-skip-permissions và thấy GITLAB_LOGIN_EXPIRES",
                   len(got) == 1 and "args=--dangerously-skip-permissions vars=" in got[0] and "GITLAB_LOGIN_EXPIRES" in got[0] and "login" not in gl_calls()[n1:],
                   [got, gl_calls()[n1:]])
-            # c. login hỏng (giả thoát 1), không anh em còn hạn: claude không chạy, phiên mở với dòng nhắc rồi login shell
-            for x in (t1, t2):
-                set_exp(x, 60)
+            # d. Host không có lệnh gitlab-login: gõ claude như trước
             clog.unlink(missing_ok=True)
-            (TMP / "gl-mode").write_text("fail", encoding="utf-8")
-            n2 = len(gl_calls())
-            t3 = open_tab(23, script_a)
-            wait(lambda: sessions().get(t3) == "1" and msg in screen(t3), 10)
-            time.sleep(2)
-            sc = screen(t3)
-            cmd = tx([*inner, "display-message", "-p", "-t", f"={t3}:", "#{pane_current_command}"]).stdout.strip()
-            check(C, "login hỏng (thoát 1): claude giả KHÔNG chạy; trong tab có dòng «Claude was not started…», shell vẫn dùng được",
-                  gl_asks(n2) == ["login"] and claude_lines() == [] and msg in sc and "JIG-CLAUDE-GIA" not in sc and cmd in ("sh", "dash", "bash"), [cmd, sc[-300:]])
-            # d. Host không có lệnh gitlab-login: không có gì để đợi, gõ claude như trước
             real_cmd = host_tmux.GITLAB_LOGIN_COMMAND
             host_tmux.GITLAB_LOGIN_COMMAND = str(TMP / "khong-co" / "gitlab-login")
             none = host_tmux.script_host_tmux(H, str(home / "a"), True)
             host_tmux.GITLAB_LOGIN_COMMAND = real_cmd
             n3 = len(gl_calls())
-            open_tab(24, none)
+            open_tab(25, none)
             wait(lambda: claude_lines(), 15)
-            check(C, "Host không có gitlab-login: claude vẫn chạy như trước (không chờ, không gọi login)", len(claude_lines()) == 1 and len(gl_calls()) == n3, claude_lines())
+            check(C, "Host không có gitlab-login: claude vẫn chạy như trước (không chờ, không gọi gì)", len(claude_lines()) == 1 and len(gl_calls()) == n3, claude_lines())
             # Token không lên argv của tmux
             av = targv.read_text(encoding="utf-8") if targv.exists() else ""
             check(C, "token không lên argv của tmux; không set-environment, không -g update-environment",
@@ -926,7 +848,7 @@ def ac644() -> None:
             tx([*inner, "kill-server"])
             (TMP / "gl-mode").write_text("ok", encoding="utf-8")
 
-        # 4. «Mac» tmux thật, Host không tmux (ssh giả chạy lệnh Host tại chỗ, PATH không có tmux): claude_on_shell gõ ở Mac
+        # 4. «Mac» tmux thật, Host không tmux (ssh giả chạy lệnh Host tại chỗ, PATH không có tmux): claude_on_shell gõ ở Mac ngay khi có dấu nhắc
         fake_ssh = TMP / "ssh-gia-644"
         sh_login = TMP / "sh-dang-nhap-644"
         sh_login.write_text("#!/bin/sh\nexec /bin/sh -i\n")
@@ -935,7 +857,7 @@ def ac644() -> None:
                             f"PATH={shlex.quote(str(plain))}; SHELL={shlex.quote(str(sh_login))}; HOME={shlex.quote(str(TMP))}; PS1='$ '; export PATH SHELL HOME PS1\n"
                             "cd /\nexec /bin/sh -c \"$*\"\n")
         fake_ssh.chmod(0o755)
-        saved = config.SSH_BIN, config.TMUX, os.environ.get("TMUX_TMPDIR"), host_tmux.CLAUDE_WAIT
+        saved = config.SSH_BIN, config.TMUX, os.environ.get("TMUX_TMPDIR")
         config.SSH_BIN, config.TMUX = str(fake_ssh), real_tmux
         os.environ["TMUX_TMPDIR"] = str(tmpdir)
         config.SSH_CONTROL_DIR.mkdir(parents=True, exist_ok=True)
@@ -944,49 +866,21 @@ def ac644() -> None:
 
         def mx(*a):
             return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**{k: v for k, v in os.environ.items() if k != "CLAUDECODE"}, "SHELL": "/bin/sh"})
-
-        def mac_tab(mode: str, secs: str = "3") -> tuple:
-            (TMP / "gl-mode").write_text(mode, encoding="utf-8")
-            (TMP / "gl-cho").write_text(secs, encoding="utf-8")
-            clog.unlink(missing_ok=True)
-            pane = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/srv", True)).stdout.strip()
-            res = []
-            import threading
-            th = threading.Thread(target=lambda: res.append(mac_tmux.claude_on_shell(pane, 1.5, str(fake_claude), gitlab=True)), daemon=True)
-            th.start()
-            return pane, th, res
         try:
             mx("new-session", "-d", "-s", base, "-n", "t", "-x", "120", "-y", "40", "sleep 600")
             mx(*host_tmux.HOST_MARK_HOOK)
-            host_tmux.CLAUDE_WAIT = 1.5
+            clog.unlink(missing_ok=True)
+            n4 = len(gl_calls())
             t0 = time.time()
-            pane, th, res = mac_tab("cham", "3")
-            time.sleep(2.2)
-            early = list(claude_lines())
-            th.join(20)
+            pane = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/srv", True)).stdout.strip()
+            ok = mac_tmux.claude_on_shell(pane, 8, str(fake_claude))
             wait(lambda: claude_lines(), 8)
             got = claude_lines()
-            check(C, "không tmux trên Host: login chờ 3 giây (quá thời gian chờ shell 1,5 giây) thì cầu vẫn đợi, gõ claude SAU login, claude thấy GITLAB_LOGIN_EXPIRES",
-                  early == [] and res == [True] and len(got) == 1 and "GITLAB_LOGIN_EXPIRES" in got[0] and int(got[0].split()[0]) >= int(t0) + 3, [early, res, got])
-            pane, th, res = mac_tab("fail")
-            th.join(20)
-            time.sleep(1)
-            sc = mx("capture-pane", "-p", "-J", "-S", "-100", "-t", pane).stdout
-            check(C, "không tmux trên Host, login hỏng: cầu không gõ claude, tab có dòng «Claude was not started…»",
-                  res == [False] and claude_lines() == [] and msg in sc and "claude-gia" not in sc, [res, sc[-300:]])
-            # Không bao giờ có mốc shell (Host treo trong lúc login): BẬT thì hết giờ không gõ mù
-            pane = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", "printf 'x'; exec sleep 60").stdout.strip()
-            mx("set", "-p", "-t", pane, "@jig_host", "jig:host-shell")
-            mx("set", "-p", "-t", pane, "@jig_gl_pha", "1")
-            ok_on = mac_tmux.claude_on_shell(pane, 1, str(fake_claude), gitlab=True)
-            blank = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", "exec sleep 60").stdout.strip()
-            mx("set", "-p", "-t", blank, "@jig_host", "jig:host-shell")
-            ok_blank = mac_tmux.claude_on_shell(blank, 1, "true", gitlab=True)
-            check(C, "BẬT: mốc shell mà màn trống tới hết giờ thì không gõ mù (tắt thì vẫn gõ như trước)", ok_on is True and ok_blank is False
-                  and mac_tmux.claude_on_shell(blank, 1, "true", gitlab=False) is True, [ok_on, ok_blank])
+            check(C, "không tmux trên Host: cầu gõ claude ngay khi shell có dấu nhắc (không chờ đăng nhập), không gọi gitlab-login",
+                  ok is True and len(got) == 1 and got[0].endswith("vars=") and time.time() - t0 < 10 and gl_calls()[n4:] == [], [ok, got, gl_calls()[n4:]])
         finally:
             mx("kill-server")
-            config.SSH_BIN, config.TMUX, host_tmux.CLAUDE_WAIT = saved[0], saved[1], saved[3]
+            config.SSH_BIN, config.TMUX = saved[0], saved[1]
             if saved[2] is None:
                 os.environ.pop("TMUX_TMPDIR", None)
             else:
@@ -1003,8 +897,6 @@ def ac643() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for name in ("gl-fmt", "gl-uri", "gl-code"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
@@ -1015,8 +907,8 @@ def ac643() -> None:
           again == 'eval "$(gitlab-login login)"' and mac_tmux.GITLAB_AGAIN_BUSY == "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again"
           and mac_tmux.GITLAB_AGAIN_UNKNOWN.endswith(" type: " + again))
     on = host_tmux.script_host_tmux(H, "/srv")
-    check(C, "lệnh Host (tab thường, BẬT): mốc hạn jig:gh- phát trước mốc tmux; không send-keys vào phiên (không tự gõ vào phiên nhận lại); không gạch chéo ngược",
-          "jig:gh-" in on and 'G; m "tmux' in on and not re.search(r'send-keys -t "=\$n|send-keys[^;]* -l ', on) and "\\" not in on and "jig:gh-" not in host_tmux.script_host_tmux(H, "/srv", gitlab=False))
+    check(C, "lệnh Host (tab thường): mốc hạn jig:gh- phát trước mốc tmux; không send-keys vào phiên (không tự gõ vào phiên nhận lại); không gạch chéo ngược",
+          "jig:gh-" in on and 'G; m "tmux' in on and not re.search(r'send-keys -t "=\$n|send-keys[^;]* -l ', on) and "\\" not in on)
     hook = " ".join(host_tmux.HOST_MARK_HOOK)
     check(C, "móc tmux Mac [3] chép jig:gh-… vào @jig_gh chỉ khi @jig_gl_pha có; lệnh tab xoá @jig_gh cũ trước ssh",
           "pane-title-changed[3]" in hook and "@jig_gh" in hook and "@jig_gl_pha" in hook.split("pane-title-changed[3]", 1)[1]
@@ -1167,8 +1059,6 @@ def ac647() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for name in ("gl-fmt", "gl-uri", "gl-code", "gl-thoat", "gl-thoat-mode"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
@@ -1179,12 +1069,12 @@ def ac647() -> None:
     check(C, "lệnh thu hồi: chạy bằng /bin/sh, chỉ phiên cùng prefix Mac này + Host này, đọc env phiên (show-environment -s), mỗi token một lần, logout không đối số token",
           out.startswith("exec /bin/sh -c ") and shlex.quote(p) in out and "show-environment -s" in out and '"$L" logout </dev/null' in out
           and 'case " $S " in' in out and "glt-" not in out and "set-environment" not in out and "\\" not in out, out[:200])
-    on = host_tmux.script_host_tmux(H, "/srv")
+    on = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: token ở tab Host không tmux chỉ có sau đăng nhập bằng nút
     head, _, rest = on.partition('if [ -z "$t" ]; then ')
     alone, _, after = rest.partition("; fi; j() {")
-    check(C, "lệnh tab: logout chỉ ở nhánh Host không tmux (sau login shell, chạy nền, bỏ qua HUP); nhánh tmux và công tắc tắt không có logout",
+    check(C, "lệnh tab: logout chỉ ở nhánh Host không tmux (sau login shell, chạy nền, bỏ qua HUP); nhánh tmux không có logout",
           '"$L" logout' in alone and 'trap "" HUP' in alone and "trap : HUP" in alone and "logout" not in head and "logout" not in after
-          and "logout" not in host_tmux.script_host_tmux(H, "/srv", gitlab=False) and "\\" not in on, alone[-300:])
+          and "\\" not in on, alone[-300:])
     src = (ROOT / "man/ssh/cau/sessions.py").read_text(encoding="utf-8")
     end = src[src.index("def ssh_end_on_host"):src.index("def ssh_close")]
     close = src[src.index("def ssh_close"):]
@@ -1234,6 +1124,11 @@ def ac647() -> None:
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
     time.sleep(1)
     check(C, "Host không tmux, login hỏng (không token): không logout", len(gl_out()) == before, gl_out()[before:])
+    before, asks = len(gl_out()), len(gl_asks())
+    r = subprocess.run(["/bin/sh", "-c", host_tmux.script_host_tmux(H, "/srv"), "jig", "5"], env={**env0, "SHELL": str(quick)}, capture_output=True, text=True, timeout=20, cwd=str(TMP))
+    time.sleep(1)
+    check(C, "Host không tmux, mở tab thường (AC-672: không đăng nhập, không token): không login, không logout", "TOK=\n" in r.stdout and len(gl_out()) == before
+          and len(gl_asks()) == asks, [r.stdout[-120:], gl_out()[before:], gl_asks()[asks:]])
 
     # 3. tmux thật ở «Mac» (hai tab) và «Host» (-L jig), ssh giả chạy lệnh Host tại chỗ. Phiên trên Host: hai tab (cùng token mượn), phiên bỏ dở
     # cùng token, phiên token khác, phiên hết hạn, phiên không token, và phiên của Mac khác (prefix khác) có token.
@@ -1409,11 +1304,11 @@ CHILD_648 = r"""
 import json, sys
 import du_an
 from cau import config, project, workspaces
-from man.ssh.cau import host_tmux, terminal, workspace
+from man.ssh.cau import host_tmux, terminal
 H, D, mode = sys.argv[1], sys.argv[2], sys.argv[3]
 def snap():
     return {"prefix": host_tmux.host_tmux_prefix(H), "ten": host_tmux.host_tmux_name(H, "%21"), "lenh": host_tmux.script_host_tmux(H, D),
-            "claude": host_tmux.script_host_tmux(H, D, True), "cmd": terminal.host_command_text(H, D), "bat": workspace.gitlab_login_on(H),
+            "claude": host_tmux.script_host_tmux(H, D, True), "cmd": terminal.host_command_text(H, D), "dn": host_tmux.script_host_tmux(H, D, login=True),
             "da": du_an.selected()["ma"], "ws": workspaces.saved()["ma"]}
 out = {"dk": str(config.SSH_CONTROL_DIR)}
 if mode == "doi":
@@ -1439,8 +1334,6 @@ def ac648() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for name in ("gl-fmt", "gl-uri", "gl-code", "gl-thoat", "gl-thoat-mode"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
@@ -1470,21 +1363,21 @@ def ac648() -> None:
         except (IndexError, ValueError):
             return {"loi": r.stderr[-400:]}
 
-    # 1. Đổi Workspace và Project thật: tên phiên, lệnh Host (tab thường, tab Claude, lệnh terminal) và công tắc GitLab không đổi
+    # 1. Đổi Workspace và Project thật: tên phiên, lệnh Host (tab thường, tab Claude, lệnh terminal, lệnh đăng nhập của nút) không đổi
     d = child("doi", TMP / "dk")
     s = d.get("s") or []
-    keys = ("prefix", "ten", "lenh", "claude", "cmd", "bat")
+    keys = ("prefix", "ten", "lenh", "claude", "cmd", "dn")
     check(C, "Workspace và Project đổi thật (A → B kèm Project tool → Project pay → All projects)",
           d.get("r") == [True] * 4 and len(s) == 5 and s[1]["ws"] == d["ma"][0] and s[2]["ws"] == d["ma"][1] and s[2]["da"] == "tool"
           and s[3]["da"] == "pay" and s[4]["ws"] == "", d.get("r") or d.get("loi"))
-    check(C, "đổi Workspace/Project: tên phiên, prefix, lệnh Host (tab thường, tab Claude, lệnh terminal), công tắc GitLab giữ nguyên từng bước",
-          len(s) == 5 and all(x[k] == s[0][k] for x in s for k in keys) and s[0]["prefix"] == p and s[0]["bat"] is True,
+    check(C, "đổi Workspace/Project: tên phiên, prefix, lệnh Host (tab thường, tab Claude, lệnh terminal, lệnh đăng nhập) giữ nguyên từng bước",
+          len(s) == 5 and all(x[k] == s[0][k] for x in s for k in keys) and s[0]["prefix"] == p,
           [k for k in keys if s and any(x[k] != s[0][k] for x in s)])
     check(C, "prefix chỉ gồm mã Mac và Host (không mã Project/Workspace)",
           re.fullmatch(rf"jig-[0-9a-f]{{8}}-{re.escape(machines.session_name(H))}-", p) is not None
           and not re.search(r"\bdu_an\b|\bworkspaces\b|import[^\n]*\bproject\b", (ROOT / "man/ssh/cau/host_tmux.py").read_text(encoding="utf-8")), p)
 
-    # 2. jig-fork: CAU_SSH_DK riêng (build-app.sh, chỉ đọc) → may-id riêng → prefix khác; công tắc của fork là tệp riêng (mặc định BẬT)
+    # 2. jig-fork: CAU_SSH_DK riêng (build-app.sh, chỉ đọc) → may-id riêng → prefix khác
     jig_default = child("duong", None).get("dk")
     f = child("fork", fork_dk) if fork_dk else {}
     fs = (f.get("s") or [{}])[0]
@@ -1493,7 +1386,7 @@ def ac648() -> None:
           and Path(jig_default).parent != fork_dk.parent and (fork_dk.parent / "may-id").is_file(), [jig_default, f.get("dk")])
     pf = fs.get("prefix", "")
     check(C, "fork: prefix khác Jig, không phải tiền tố của nhau; lệnh Host, danh sách phiên, lệnh thu hồi của fork chỉ mang prefix fork",
-          pf and pf != p and not pf.startswith(p) and not p.startswith(pf) and fs.get("bat") is True and shlex.quote(pf) in fs.get("lenh", "")
+          pf and pf != p and not pf.startswith(p) and not p.startswith(pf) and shlex.quote(pf) in fs.get("lenh", "")
           and shlex.quote(p) not in fs.get("lenh", "") and shlex.quote(pf) in f.get("ds", "") and shlex.quote(pf) in f.get("thoat", "")
           and p not in fs.get("lenh", "") + f.get("ds", "") + f.get("thoat", ""), [p, pf])
 
@@ -1537,11 +1430,12 @@ def ac648() -> None:
         return tx([*inner, "display-message", "-p", "-t", f"={name}:", "#{pane_pid}"]).stdout.strip()
 
     lenh = lambda i: s[i]["lenh"] if len(s) == 5 else host_tmux.script_host_tmux(H, str(home / "a"))
+    dn = lambda i: s[i]["dn"] if len(s) == 5 else host_tmux.script_host_tmux(H, str(home / "a"), login=True)  # AC-672: login chỉ ở lệnh của nút
     try:
         tx([*outer, "new-session", "-d", "-s", "o", "-x", "120", "-y", "30", "sleep 600"], check=True)
         start = len(gl_calls())
-        # Jig, Workspace A: tab 21 login một lần
-        t21 = open_tab(21, lenh(1), p)
+        # Jig, Workspace A: tab 21 đăng nhập một lần (lệnh có pha đăng nhập, như khi bấm nút AC-673)
+        t21 = open_tab(21, dn(1), p)
         time.sleep(1)  # respawn-pane chạy ngay sau attach: đọc pane_pid của shell đã dựng lại
         tok21, pid21 = token_of(t21), pid_of(t21)
         check(C, "Jig tab 21 (Workspace A): login 1 lần, phiên mang token", gl_asks(start) == ["login"] and tok21.startswith("glt-FAKE-"), [gl_calls()[start:], tok21[:10]])
@@ -1559,7 +1453,7 @@ def ac648() -> None:
         # jig-fork mở Host đó, cùng số pane 21 (fork có tmux Mac riêng nên số pane có thể trùng): phiên Jig 21 đang không ai nối và nhận được
         detach(t21)
         before_fork = len(gl_calls())
-        f21 = open_tab(21, fs.get("lenh", ""), pf) if pf else ""
+        f21 = open_tab(21, fs.get("dn", ""), pf) if pf else ""
         check(C, "fork cùng số pane: phiên riêng tên fork, không nối/nhận/đổi tên phiên Jig (vẫn không ai nối)",
               bool(pf) and sessions().get(f21) == "1" and sessions().get(t21) == "0" and sessions().get(t22) == "1" and len(sessions()) == 3, sorted(sessions()))
         tokf = token_of(f21)
@@ -1583,7 +1477,7 @@ def ac648() -> None:
 # AC-646 (FR-301, C-G1, C-G5): token GitLab không ra khỏi Host. Chạy cả luồng AC-642..647 qua route thật của cầu, rồi quét mọi chỗ token có thể lọt.
 # Token giả (glt-FAKE-<n>-zz) chỉ được nằm ở env của phiên trên Host và shell trong đó. Không được có ở: argv (Mac: lớp ghi argv của tmux Mac, ssh giả,
 # lệnh hỏi Host, open giả; Host: lớp ghi argv của tmux và các lệnh nhỏ awk/sort/…, gitlab-login giả, claude giả; cả máy: ps lấy mẫu mỗi 0,1 giây),
-# show-environment -g của -L jig, env của phiên có prefix khác (Mac khác tắt công tắc, Mac khác login hỏng, người khác), tệp dưới $CAU_SSH_DK (kể cả
+# show-environment -g của -L jig, env của phiên có prefix khác (Mac khác mở tab thường, Mac khác login hỏng, người khác), tệp dưới $CAU_SSH_DK (kể cả
 # tệp lenh-<hash> của tab Claude), nhật ký cầu, jig-thao-tac.jsonl, /ssh/trang-thai, màn của pane ở Mac và trên Host. keychain.py không được gọi.
 FAKE_TOKEN = "glt-FAKE-"
 
@@ -1598,8 +1492,6 @@ def ac646() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for name in ("gl-fmt", "gl-uri", "gl-code", "gl-thoat", "gl-thoat-mode"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
@@ -1763,7 +1655,7 @@ def ac646() -> None:
         tx(*host_tmux.HOST_MARK_HOOK)
         w1, p1 = tx("display-message", "-p", "-t", f"={base}:", "#{window_id} #{pane_id}").stdout.split()
         n0 = logins()
-        tx("respawn-pane", "-k", "-t", w1, terminal.terminal_command(H, ""))
+        tx("respawn-pane", "-k", "-t", w1, terminal.terminal_command(H, "", login=True))  # AC-672: tab 1 đăng nhập bằng lệnh của nút
         t1 = host_tmux.host_tmux_name(H, p1)
         ok1 = wait(lambda: token_of(t1).startswith(FAKE_TOKEN) and attached(t1), 20)
         tok = token_of(t1)
@@ -1779,15 +1671,13 @@ def ac646() -> None:
               ok1 and ok2 and ok3 and logins() - n0 == 1 and r2 == {"ok": True} and r3.get("ok") and "GITLAB_LOGIN_TOKEN" in read(clog),
               [ok1, ok2, ok3, gl_calls()[-6:], r2, r3, read(clog)[-200:]])
 
-        # Mac khác dùng chung tài khoản Host: một Mac tắt công tắc, một Mac bật nhưng login hỏng (Deny). Thêm một phiên tmux của người khác
+        # Mac khác dùng chung tài khoản Host: một tab mở thường (không đăng nhập), một tab đăng nhập hỏng (Deny). Thêm một phiên tmux của người khác
         tx("new-session", "-d", "-s", "macb", "-n", "t", "-x", "120", "-y", "40", "sleep 600")
         host_tmux.mac_id = lambda: "eeeeeeee"
         try:
             pb = host_tmux.host_tmux_prefix(H)
-            workspace.ssh_gitlab_login_set(H, False)
             cmd_off = terminal.terminal_command(H, "")
-            workspace.ssh_gitlab_login_set(H, True)
-            cmd_on = terminal.terminal_command(H, "")
+            cmd_on = terminal.terminal_command(H, "", login=True)
         finally:
             host_tmux.mac_id = saved[7]
         other = []
@@ -1799,7 +1689,7 @@ def ac646() -> None:
             wait(lambda: attached(other[-1]), 20)
         (TMP / "gl-mode").write_text("ok", encoding="utf-8")
         hx("new-session", "-d", "-s", "nguoi-khac-646", "-x", "80", "-y", "20")
-        check(C, "Mac khác: tab công tắc tắt và tab login hỏng đều vào phiên prefix của Mac đó", pb != p and all(attached(x) for x in other), [pb, other, host_names()])
+        check(C, "Mac khác: tab mở thường và tab login hỏng đều vào phiên prefix của Mac đó", pb != p and all(attached(x) for x in other), [pb, other, host_names()])
 
         # «Sign in again» ở tab 2 (shell rảnh): login chạy trong shell trên Host, token mới chỉ ở shell đó
         n1 = logins()
@@ -1825,7 +1715,7 @@ def ac646() -> None:
         foreign = {x: token_of(x) for x in names if not x.startswith(p)}
         check(C, "show-environment -g của -L jig không có GITLAB_*/GIT_CONFIG_*, update-environment -g không có GITLAB",
               "GITLAB" not in g and "GIT_CONFIG" not in g and FAKE_TOKEN not in g and "GITLAB" not in gopt, [g[-200:], gopt])
-        check(C, "phiên prefix khác (Mac công tắc tắt, Mac login hỏng, người khác) không có GITLAB_LOGIN_TOKEN; phiên Mac này có",
+        check(C, "phiên prefix khác (Mac mở thường, Mac login hỏng, người khác) không có GITLAB_LOGIN_TOKEN; phiên Mac này có",
               len(foreign) == 3 and not any(foreign.values()) and {t1, t2, t3} <= set(own) and all(token_of(x) == tok for x in (t1, t2, t3)),
               [{k: v[:12] for k, v in foreign.items()}, own])
         screens = {x: hx("capture-pane", "-p", "-J", "-S", "-200", "-t", f"={x}:").stdout for x in names}
@@ -1849,7 +1739,7 @@ def ac646() -> None:
         quick.write_text("#!/bin/sh\necho \"TOK=${GITLAB_LOGIN_TOKEN:+co}\"\n", encoding="utf-8")
         quick.chmod(0o755)
         o1 = len(gl_out())
-        rp = subprocess.run(["/bin/sh", "-c", host_tmux.script_host_tmux(H, ""), "jig", "7"], capture_output=True, text=True, timeout=30, cwd=str(TMP),
+        rp = subprocess.run(["/bin/sh", "-c", host_tmux.script_host_tmux(H, "", login=True), "jig", "7"], capture_output=True, text=True, timeout=30, cwd=str(TMP),
                             env={**henv, "PATH": str(hw), "SHELL": str(quick)})  # PATH không có tmux (/usr/bin có thể có)
         got = wait(lambda: len(gl_out()) > o1, 8)
         check(C, "Host không tmux: shell có token, logout khi thoát; token không ra stdout/stderr của tab", "TOK=co" in rp.stdout and got
@@ -1886,11 +1776,141 @@ def ac646() -> None:
     dk = [f for f in config.SSH_CONTROL_DIR.rglob("*") if f.is_file()]
     lenh = [f for f in dk if f.name.startswith("lenh-") and "gitlab" in read(f)]
     bad_files = [str(f.relative_to(config.SSH_CONTROL_DIR)) for f in dk if FAKE_TOKEN.encode() in f.read_bytes()]
-    check(C, "tệp dưới $CAU_SSH_DK (kể cả lenh-<hash> có pha GitLab, gitlab-login.json, mốc) không có token", lenh and not bad_files, [bad_files, [f.name for f in dk][:20]])
+    check(C, "tệp dưới $CAU_SSH_DK (kể cả lenh-<hash> có pha GitLab, mốc) không có token", lenh and not bad_files, [bad_files, [f.name for f in dk][:20]])
     nk, tt = read(TMP / "nk.log"), read(TMP / "tt.jsonl")
     check(C, "nhật ký cầu có SSH-GITLAB-LAI/THOAT/MO, cùng jig-thao-tac.jsonl, không token hay tên biến token",
           all(f"SSH-GITLAB-{w}" in nk for w in ("LAI", "THOAT", "MO")) and not any(w in nk + tt for w in (FAKE_TOKEN, "GITLAB_LOGIN_TOKEN")), nk[-300:])
     check(C, "keychain.py không bị gọi; security giả không chạy", not kc_calls and not sec_argv.exists(), [kc_calls, read(sec_argv)[:200]])
+
+
+def ac672() -> None:
+    """AC-672 (D-G13, D-G15..G17): mở tab không bao giờ đăng nhập GitLab. tmux thật ở «Mac» (móc HOST_MARK_HOOK + móc ghi mọi tiêu đề pane) và ở «Host»
+    (-L jig), ssh giả chạy lệnh Host tại chỗ, gitlab-login giả đếm lần gọi. Mở tab thường, tab Claude, tab Skip Permissions và tab trên Host không tmux qua đường
+    thật của cầu (terminal.terminal_command, mac_tmux.claude_tab): giả không bị gọi login, không mốc jig:gl-* nào; tab Claude gõ claude ngay. Đối chứng: lệnh của
+    nút (login=True) qua cùng đường thì có mốc gl-bat-dau và gọi login (bộ ghi nhạy)."""
+    C = "AC-672"
+    ac641(C)  # công tắc theo Host đã gỡ (D-G16)
+    H = "uat-app-01"
+    (TMP / "bin").mkdir(exist_ok=True)
+    GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
+    GL.chmod(0o755)
+    for name in ("gl-fmt", "gl-uri", "gl-code", "gl-cho"):
+        (TMP / name).unlink(missing_ok=True)
+    (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+    on = host_tmux.script_host_tmux(H, "/srv")
+    check(C, "lệnh mở tab (thường, Claude, Skip) không gọi k; chỉ lệnh login=True gọi", all("b || k" not in x and "then k;" not in x for x in
+          (on, host_tmux.script_host_tmux(H, "/srv", True), host_tmux.script_host_tmux(H, "/srv", "nguy")))
+          and "b || k" in host_tmux.script_host_tmux(H, "/srv", login=True))
+    real_tmux = shutil.which("tmux")
+    if not real_tmux:
+        check(C, "máy chạy test có tmux (ca tmux thật)", False)
+        return
+    hbin = TMP / "hbin-672"
+    hbin.mkdir(exist_ok=True)
+    for name, target in (("tmux", real_tmux), ("gitlab-login", str(GL))):
+        if not (hbin / name).exists():
+            (hbin / name).symlink_to(target)
+    nbin = TMP / "nbin-672"  # Host không tmux: chỉ lệnh nhỏ, không tmux
+    nbin.mkdir(exist_ok=True)
+    for x in ("sh", "awk", "sort", "head", "cut", "sleep", "date", "od", "tr", "grep", "cat"):
+        w = shutil.which(x, path="/usr/bin:/bin")
+        if w and not (nbin / x).exists():
+            (nbin / x).symlink_to(w)
+    hhome = TMP / "home-672"
+    hhome.mkdir(exist_ok=True)
+    tdir = TMP / "t672"
+    tdir.mkdir(exist_ok=True)
+    clog = TMP / "claude-672"
+    fake_claude = TMP / "bin" / "claude-gia-672"
+    fake_claude.write_text("#!/bin/sh\nPATH=/usr/bin:/bin\nv=$(env | awk -F= '/^GITLAB_LOGIN_/ { print $1 }' | sort | tr '\\n' ' ')\n"
+                           f"printf 'args=%s vars=%s\\n' \"$*\" \"$v\" >> {shlex.quote(str(clog))}\nexec sleep 600\n", encoding="utf-8")
+    fake_claude.chmod(0o755)
+    titles = TMP / "tieu-de-672"
+    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "TMUX", "TMUX_PANE") and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+
+    def fake_ssh(path: str) -> str:
+        f = TMP / ("ssh-gia-672-" + str(abs(hash(path)) % 10000))
+        f.write_text("#!/bin/sh\nwhile [ \"$1\" != -t ]; do shift; done; shift 2\n"
+                     f"PATH={shlex.quote(path)}; SHELL=/bin/sh; HOME={shlex.quote(str(hhome))}; ENV=; TMUX_TMPDIR={shlex.quote(str(tdir))}; export PATH SHELL HOME ENV TMUX_TMPDIR\n"
+                     "cd /\nexec /bin/sh -c \"$*\"\n")
+        f.chmod(0o755)
+        return str(f)
+    with_tmux, no_tmux = fake_ssh(f"{hbin}:/usr/bin:/bin"), fake_ssh(str(nbin))
+    saved = config.SSH_BIN, config.TMUX, os.environ.get("TMUX_TMPDIR"), host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP
+    config.SSH_BIN, config.TMUX = with_tmux, real_tmux
+    os.environ["TMUX_TMPDIR"] = str(tdir)
+    host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP = str(fake_claude), str(fake_claude) + " --dangerously-skip-permissions"
+    config.SSH_CONTROL_DIR.mkdir(parents=True, exist_ok=True)
+    base = machines.session_name(H)
+    T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
+    HX = [real_tmux, "-u", "-L", host_tmux.HOST_TMUX_SOCK, "-f", "/dev/null"]
+
+    def tx(*a):
+        return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**clean, "SHELL": "/bin/sh", "TMUX_TMPDIR": str(tdir)})
+
+    def hx(*a):
+        return subprocess.run([*HX, *a], capture_output=True, text=True, timeout=10, env={**clean, "TMUX_TMPDIR": str(tdir)})
+
+    def seen() -> list:
+        return titles.read_text(encoding="utf-8").split() if titles.exists() else []
+
+    def opt(pane: str) -> str:
+        return tx("display-message", "-p", "-t", pane, "#{@jig_host}|#{@jig_gl_pha}|#{@jig_gl}|#{@jig_gh}").stdout.strip()
+
+    def claude_lines() -> list:
+        return clog.read_text(encoding="utf-8").splitlines() if clog.exists() else []
+    try:
+        tx("new-session", "-d", "-s", base, "-n", "t", "-x", "120", "-y", "40", "sleep 600")
+        tx(*host_tmux.HOST_MARK_HOOK)
+        tx("set-hook", "-g", "pane-title-changed[9]", f"run-shell -b \"echo '#{{pane_title}}' >> {titles}\"")  # ghi mọi tiêu đề pane (kể cả mốc gl)
+        n0 = len(gl_calls())
+        # 1. Ba tab thường + tab Claude + tab Skip Permissions trên Host có tmux và có gitlab-login giả
+        panes = []
+        for _ in range(3):
+            panes.append(tx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/")).stdout.strip())
+        rc = mac_tmux.claude_tab(H, base, "/")
+        rn = mac_tmux.claude_tab(H, base, "/", nguy=True)
+        panes += [rc.get("pane", ""), rn.get("pane", "")]
+        names = [host_tmux.host_tmux_name(H, x) for x in panes]
+        ok = wait(lambda: all(opt(x).startswith(host_tmux.HOST_MARK + "tmux") for x in panes) and len(claude_lines()) >= 2, 25)
+        time.sleep(1)
+        o = {x: opt(x) for x in panes}
+        lines = claude_lines()
+        check(C, "mở 3 tab thường + tab Claude + tab Skip trên Host có gitlab-login: giả KHÔNG bị gọi login (gl-n không có), mọi tab vào tmux",
+              ok and "login" not in gl_calls()[n0:] and not (TMP / "gl-n").exists() and all(hx("has-session", "-t", f"={n}").returncode == 0 for n in names),
+              [ok, gl_calls()[n0:], o])
+        check(C, "không mốc jig:gl-* nào (không gl-bat-dau) tới tmux Mac khi chưa bấm; @jig_gl rỗng, pha không lên 2; mốc hạn là jig:gh-0 (không token)",
+              not any(t.startswith("jig:gl-") for t in seen()) and all(v.split("|")[2:] == ["", "jig:gh-0"] and v.split("|")[1] != "2" for v in o.values())
+              and any(t.startswith(host_tmux.HOST_MARK + "tmux") for t in seen()), [seen()[-12:], o])
+        check(C, "tab Claude và Skip Permissions gõ claude ngay, mỗi tab đúng 1 lần, không token (chưa có gì để mượn)",
+              rc.get("ok") and rn.get("ok") and sorted(x.split(" vars=")[0] for x in lines) == ["args=", "args=--dangerously-skip-permissions"]
+              and all(x.endswith("vars=") for x in lines), lines)
+        # 2. Host không tmux: tab thường và tab Claude qua đường thật; cầu gõ claude ở Mac
+        config.SSH_BIN = no_tmux
+        clog.unlink(missing_ok=True)
+        before = len(seen())
+        p_plain = tx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/")).stdout.strip()
+        rc2 = mac_tmux.claude_tab(H, base, "/")
+        ok = wait(lambda: opt(p_plain).startswith(host_tmux.HOST_MARK + "shell") and len(claude_lines()) >= 1, 25)
+        check(C, "Host không tmux: tab thường và tab Claude vào shell ngay (mốc shell), không mốc gl, không gọi login; cầu gõ claude 1 lần",
+              ok and rc2.get("ok") and not any(t.startswith("jig:gl-") for t in seen()[before:]) and "login" not in gl_calls()[n0:]
+              and claude_lines() == ["args= vars="], [ok, seen()[before:], gl_calls()[n0:], claude_lines()])
+        # 3. Đối chứng: lệnh của nút (login=True) qua cùng đường → mốc gl-bat-dau tới Mac và giả bị gọi login (bộ ghi không mù)
+        config.SSH_BIN = with_tmux
+        before = len(seen())
+        pl = tx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/", login=True)).stdout.strip()
+        ok = wait(lambda: opt(pl).startswith(host_tmux.HOST_MARK + "tmux"), 20)
+        check(C, "đối chứng: lệnh login=True phát jig:gl-bat-dau và gọi login đúng 1 lần (bộ ghi tiêu đề và đếm lần gọi hoạt động)",
+              ok and "jig:gl-bat-dau" in seen()[before:] and gl_calls()[n0:].count("login") == 1, [ok, seen()[before:], gl_calls()[n0:]])
+    finally:
+        tx("kill-server")
+        hx("kill-server")
+        config.SSH_BIN, config.TMUX = saved[0], saved[1]
+        host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP = saved[3], saved[4]
+        if saved[2] is None:
+            os.environ.pop("TMUX_TMPDIR", None)
+        else:
+            os.environ["TMUX_TMPDIR"] = saved[2]
 
 
 def ac674() -> None:
@@ -1901,12 +1921,10 @@ def ac674() -> None:
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
-    if not workspace.gitlab_login_on(H):
-        workspace.ssh_gitlab_login_set(H, True)
     for f in ("gl-fmt", "gl-cho"):
         (TMP / f).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-    script = host_tmux.script_host_tmux(H, "/srv")
+    script = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút
     check(C, "lệnh Host không có gạch chéo ngược (fish), $(…) khả chuyển với bash 3.2", "\\" not in script and not bash32_comsub_ok(script))
     login_sh = TMP / "dang-nhap-674"
     login_sh.write_text("#!/bin/sh\necho \"$PWD $* TOK=${GITLAB_LOGIN_TOKEN:+co}\"\n")
@@ -2004,7 +2022,7 @@ def ac674() -> None:
         check(C, "máy chạy test có node (ca trang)", False)
 
 
-GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647, "AC-648": ac648, "AC-646": ac646, "AC-674": ac674}
+GROUPS = {"AC-641": ac641, "AC-672": ac672, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647, "AC-648": ac648, "AC-646": ac646, "AC-674": ac674}
 try:
     for k, fn in GROUPS.items():
         if not WANT or k in WANT:
