@@ -1,11 +1,11 @@
 #!/bin/bash
 # FR-125 trên Jig Midnight (FR-212, Q-M9, D-26): Setup › Appearance trên WebKit thật, với đúng lớp GiaoDien của app. Chạy trong cầu thử:
 #   CHUP=<thư mục ảnh> /bin/bash tests/e2e_thu.sh tests/e2e_gd_wk.sh
-# Đo: theme (D-26: app luôn tối, mọi khung prefers-color-scheme tối; theme khác Coming soon), cỡ chữ (pageZoom: innerWidth, có Extra large M-ST13),
+# Đo: theme (D-26: app luôn tối, mọi khung prefers-color-scheme tối; D-F6 PRD theme Frost: hai thẻ Midnight, Frost, bấm thì mọi khung đổi data-theme), cỡ chữ (pageZoom: innerWidth, có Extra large M-ST13),
 # font và cỡ của terminal đang mở, rail chỉ icon, thứ tự (bàn phím D-58, kéo thả M-ST14 ở Setup › Tools), Reset chỉ terminal (M-ST6), mở lại còn nhớ,
 # vị trí rail và Side panels, cửa sổ thứ hai nhận storage. UserDefaults riêng (suite), không chạm cài đặt của Jig thật.
 # Thay đổi so với bản 1.22 (có nguồn): bỏ hai khẳng định Dark/Light đổi màu mọi khung (Q-M9, D-26: chỉ Midnight, app luôn tối) và thay bằng «mọi khung tối,
-# theme khác không đổi gì»; Reset về mặc định cả Appearance đổi thành chỉ Terminal (M-ST6); nút Move up thay bằng Option+↑ trên công tắc (D-58).
+# theme khác không đổi gì» (14/12, D-F6: thêm Frost, đổi data-theme mọi khung, app vẫn tối); Reset về mặc định cả Appearance đổi thành chỉ Terminal (M-ST6); nút Move up thay bằng Option+↑ trên công tắc (D-58).
 set -u
 D=$(cd "$(dirname "$0")/.." && pwd); W=$T/wk-gd; C=${CHUP:-$W}; mkdir -p "$W" "$C"
 hong=0; kiem() { if [ "$2" = 1 ]; then echo "ok   FR-125 $1"; else echo "HONG FR-125 $1 ${3:-}"; hong=$((hong+1)); fi; }
@@ -46,8 +46,10 @@ RAIL="[...document.querySelectorAll('aside .rail > .muc')].filter(n=>!n.hidden).
   # 5: lối vào của shell (FR-104 c-gd) mở Setup › Appearance; bốn thẻ của prototype; font có ≥ 4 phông; cỡ chữ terminal theo tập prototype (D-13)
   echo "js chuyen('cai-dat');F().defaultView.moO('c-gd');[Q('.st-nav [aria-selected=true]').dataset.tab,QA('.st-pane .st-card-head h3').map(T).join(','),QA('#st-tf option').length>=4,QA('#st-ts option').map(o=>o.value).join(','),!!Q('[data-look-reset]')].join('|')"
   echo "ngu 500"; echo "chup $C/gd.png"
-  # 6: Theme: Midnight In use; bấm Midnight thì báo app (D-26: app luôn tối) và mọi khung tối; Daylight Coming soon không đổi gì
-  echo "js Q('[data-theme-pick=midnight]').click();Q('[data-theme-pick=daylight]').click();[QA('.st-theme').map(t=>[...t.querySelector('.st-th-name').children].map(T).join(' ')).join(','),TOAST()].join('|')"; echo "ngu 900"
+  # 6: Theme (D-F6, F-ST1, M-ST19): hai thẻ; bấm Frost thì shell và mọi khung đã nạp có data-theme=frost ngay (không nạp lại), bấm Midnight thì về; báo app dark (D-26)
+  FR="[document,...[...document.querySelectorAll('main iframe, section.man iframe')].map(f=>f.contentDocument)].filter(d=>d&&d.location.href!=='about:blank').map(d=>d.documentElement.dataset.theme)"
+  THE="QA('.st-theme').map(t=>[...t.querySelector('.st-th-name').children].map(T).join(' ')).join(',')"
+  echo "js (()=>{Q('[data-theme-pick=frost]').click();const a=$THE,b=$FR.every(x=>x==='frost');Q('[data-theme-pick=midnight]').click();return [a,b,$FR.every(x=>x==='midnight'),$THE,TOAST()].join('|')})()"; echo "ngu 900"
   echo "js $TOI"                                                                                                 # 7
   # 8, 9: Extra large (M-ST13, 125 %): trang còn 1024 px, không tràn ngang
   echo "js CHON('size','xl')"; echo "ngu 900"; echo "js [innerWidth,document.documentElement.scrollWidth<=innerWidth,F().documentElement.scrollWidth<=F().defaultView.innerWidth].join('|')"; echo "chup $C/gd-125.png"
@@ -84,7 +86,7 @@ sed 's/^/     /' "$W/ra.txt"
 J() { grep '^js = ' "$W/ra.txt" | sed -n "${1}p" | sed 's/^js = //; s/ *$//'; }
 kiem 'mặc định: terminal Menlo 13, trang 1280' "$(echo "$(J 4)" | grep -Eq '^Menlo, monospace;13;[0-9]+\|1280$' && echo 1)" "$(J 4)"
 kiem 'lối vào c-gd mở Appearance: Theme, Text and motion, Layout, Terminal; ≥ 4 phông; cỡ 11, 12, 13, 14, 16 (D-13); có Reset to default' "$([ "$(J 5)" = 'appearance|Theme,Text and motion,Layout,Terminal|true|11,12,13,14,16|true' ] && echo 1)" "$(J 5)"
-kiem 'Theme: Midnight In use, Daylight và Phosphor Coming soon; bấm Daylight chỉ báo, không đổi' "$(echo "$(J 6)" | grep -q '^Midnight In use,Daylight Coming soon,Phosphor Coming soon|.*Daylight is on the way. Themes are a single CSS file.' && echo 1)" "$(J 6)"
+kiem 'Theme (D-F6): hai thẻ; bấm Frost thì mọi khung Frost, Frost In use; bấm Midnight thì mọi khung về Midnight; toast Theme applied' "$(echo "$(J 6)" | grep -q '^Midnight,Frost In use|true|true|Midnight In use,Frost|.*Theme applied' && echo 1)" "$(J 6)"
 kiem 'D-26: mọi khung (khung và tám màn) tối' "$([ "$(J 7)" = 111111111 ] && echo 1)" "$(J 7)"
 kiem 'Extra large: trang còn 1024 px, không tràn ngang' "$([ "$(J 9)" = '1024|true|true' ] && echo 1)" "$(J 9)"
 kiem 'Default: trang về 1280' "$([ "$(J 11)" = 1280 ] && echo 1)" "$(J 11)"
