@@ -27,6 +27,9 @@ const MIEN = {
   'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
   // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu
   'M-ST1': [/^nhan \| (Checked \d+ min ago|Could not reach the host \(DNS lookup failed\)\.|Last changed .* · remembered for .*|Reachable · \d+ ms|4 env profiles|.*khoalv.*)$/],
+  // D-F6, D-F2 (PRD theme Frost 2026-12-14): hai thẻ Midnight, Frost thay ba thẻ của prototype; câu Midnight không còn navy; hàng Snowfall
+  'M-ST19': [/^anatomy \| .*>div\.st-themes>button\.st-th-(daylight|terminal|frost)\.st-theme(>.*)?$/, /^anatomy \| .*>label\.st-opt\.st-snow(>.*)?$/,
+    /^nhan \| (Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first|Pure black, indigo glow|Frost|Obsidian winter, snowfall|Snowfall|Snow drifts over every screen\. Stops when Motion is Calm\.|Frost theme only)$/],
   'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
 };
 // AC-365 (FR-233, PRD bỏ phiên PROD): prototype Midnight còn khối Production (phiên PROD), Jig thay bằng hộp PROD access đầu Connections (theo
