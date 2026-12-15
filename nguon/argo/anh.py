@@ -14,7 +14,7 @@ from pathlib import Path
 import du_an
 import to_chuc
 
-from cau import config, owner, prod_session, runner
+from cau import config, owner, runner
 from nguon.argo import cum
 
 TTL = 10
@@ -23,11 +23,9 @@ POD_MAX = 40
 
 
 def child_env(env: str) -> dict:
-    """Như man/argo child_env: token PROD chỉ khi env thuộc cụm prod và có phiên PROD; không bao giờ kèm sẵn từ cầu."""
+    """Như man/argo child_env: không bao giờ mang token Argo từ cầu; argo_token.py tự đọc token của đúng cụm từ Keychain."""
     out = {k: v for k, v in owner.child_env().items() if k not in ("ARGO_PROD_TOKEN", "ARGO_NONPROD_TOKEN")}
     out["PATH"] = config.PATH_ENV
-    if to_chuc.cluster(env) == "prod":
-        out.update(prod_session.argo_env())
     return out
 
 
@@ -46,7 +44,7 @@ def rollout(env: str, repos: list[str], new: bool = False) -> dict:
     """{"env", "app": {repo: {ten, sync, health, tag, dang, pods}}, "khong": [repo không có app]} hay {"loi": dang-nhap|chua-dat|argo|qua-gio|repo|env}.
     Repo có nhiều app trùng tên (trung) thì lấy app đầu: cột chỉ cần biết image đã lên chưa."""
     e = str(env or "").strip().upper()
-    if e not in [str(x).upper() for x in du_an.ENV_ORDER]:
+    if e not in [str(x).upper() for x in du_an.envs_man(cum.prod_configured())]:  # như envs() của màn Argo: env thấp + PROD khi có URL Argo PROD
         return {"loi": "env"}
     want = sorted({str(r) for r in repos if str(r) in du_an.SERVICES})[:REPO_MAX]
     if not want:

@@ -14,7 +14,7 @@ from pathlib import Path
 import du_an
 import to_chuc
 
-from cau import activity, config, owner, prod_session, runner
+from cau import activity, config, owner, prod_access, runner, workspaces
 from nguon.argo import cum
 
 
@@ -22,8 +22,8 @@ def argo_list(new: bool = False) -> dict:
     """App Argo của repo trong project đang chọn. Chỉ đọc; ghi duy nhất là sync_run ở dưới, Jig không xoá."""
     def fetch():
         try:
-            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in config.ENV_ORDER), *sorted(du_an.USED)],
-                               capture_output=True, text=True, timeout=90, env=child_env(config.ENV_ORDER))
+            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in envs()), *sorted(du_an.USED)],
+                               capture_output=True, text=True, timeout=90, env=child_env(envs()))
             k = json.loads(r.stdout.strip().splitlines()[-1])
         except subprocess.TimeoutExpired:
             k = {"loi": "qua-gio"}
@@ -38,12 +38,58 @@ def argo_list(new: bool = False) -> dict:
     # lời gọi sau chờ rồi trúng đệm. Khoá theo Project (runner.counter_lock), không sửa cau/runner.py.
     with _list_guard:
         lock = _list_locks.setdefault(runner.counter_lock("argo-app"), threading.Lock())
+    at = du_an.state()
     with lock:
-        return runner.memo("argo-app", 20, fetch, new)
+        k = runner.memo("argo-app", 20, fetch, new)
+    bang = k.get("bang") if isinstance(k.get("bang"), dict) else {}
+    _remember([(repo, env, a.get("ten")) for repo, by_env in bang.items() if isinstance(by_env, dict)
+               for env, items in by_env.items() for a in items or [] if isinstance(a, dict)], k, at, "argo-app", 20)  # AC-511
+    return k
 
 
 _list_guard = threading.Lock()
 _list_locks: dict[str, threading.Lock] = {}
+
+# AC-511 (FR-275, Q1-3): ánh xạ app -> (repo, env, lúc thấy) theo Project, trong runner.memory khoá «argo-tv». Bảng (argo_list, table) nạp vào; find_app đọc trước
+# khi phải gọi app-ds. Mỗi mục sống MEMBER_TTL tính từ lần Argo trả nó gần nhất (lúc đọc của đệm bảng, không phải lúc trả đệm). Việc ghi không xoá khoá này (delete_buffer
+# argo-app, argo-bang:… khác tên); Project đổi hay đổi repo thì runner.drop_memory bỏ (after_project_switch). App đã xoá khỏi Argo trong 10 phút: tiến trình con
+# trả khong-app như cũ. Mọi việc ghi vẫn đọc lại app ngay trước khi gửi.
+MEMBER_TTL = 600
+
+
+def _remember(rows, k: dict, at, lock: str, ttl: int) -> None:
+    """rows: (repo, ENV, app) của một kết quả bảng `k` mà runner.memo trả ở khoá `lock` (đệm `ttl` giây). Không ghi khi kết quả lỗi, Project đổi giữa lúc đọc
+    (doi_du_an), hay Project của phạm vi đã đổi repo từ lúc bắt đầu. Lúc của mục = lúc Argo trả bảng: k lấy từ đệm thì là hạn của đệm trừ ttl."""
+    if not isinstance(k, dict) or k.get("loi") or k.get("doi_du_an"):
+        return
+    now = time.time()
+    with du_an.guard:
+        if at.outdated() or at.moved():
+            return
+        cached = runner.memory.get(runner.counter_lock(lock))
+        luc = min(now, cached[0] - ttl) if cached and cached[1] is k else now
+        key = runner.counter_lock("argo-tv")
+        got = runner.memory.get(key)
+        old = dict(got[1]) if got and isinstance(got[1], dict) else {}
+        for repo, env, app in rows:
+            if not app:
+                continue
+            seen = old.get(app)
+            if not seen or luc >= seen[2]:  # bảng mới hơn mục đang có thì thay (kể cả app đổi env, đổi repo)
+                old[app] = (str(repo or ""), str(env or "").upper(), luc)
+        old = {a: v for a, v in old.items() if now - v[2] <= MEMBER_TTL}
+        runner.memory[key] = (now + MEMBER_TTL, old)  # dict mới mỗi lần ghi: người đọc không thấy dict đang sửa
+
+
+def _member(app: str) -> tuple[str, str] | None:
+    """(repo, env) của app từ ánh xạ của Project đang chọn: mục chưa quá MEMBER_TTL, repo còn trong Project, env còn trong Project. Không thì None."""
+    got = runner.memory.get(runner.counter_lock("argo-tv"))
+    hit = got[1].get(app) if got and isinstance(got[1], dict) else None
+    if not hit or time.time() - hit[2] > MEMBER_TTL:
+        return None
+    if hit[0] not in config.SERVICES or hit[1] not in [str(e).upper() for e in config.ENV_ORDER]:
+        return None
+    return hit[0], hit[1]
 
 
 HIDDEN = "[hidden by Jig]"  # Argo: câu health, events, tin commit, log, tệp Download và câu hỏi Ask Claude cùng một chữ
@@ -60,17 +106,34 @@ def clean(text: object, n: int) -> str:
 
 
 def child_env(envs) -> dict:
-    """FR-122: tiến trình con nhận token Argo PROD (chỉ trong phiên PROD) khi và chỉ khi có env của cụm prod; không bao giờ kèm sẵn từ cầu."""
+    """FR-122, FR-237: biến của tiến trình con không bao giờ mang token Argo từ cầu; argo_token.py tự đọc token của đúng cụm từ Keychain
+    (read_token: ARGO_PROD_TOKEN cho cụm prod). envs giữ cho người gọi cũ."""
     env = {k: v for k, v in owner.child_env().items() if k not in ("ARGO_PROD_TOKEN", "ARGO_NONPROD_TOKEN")}
     env["PATH"] = config.PATH_ENV
-    if any(to_chuc.cluster(e) == "prod" for e in envs):
-        env.update(prod_session.argo_env())
     return env
 
 
+def envs() -> list[str]:
+    """AC-413 (D-80, FR-243, FR-246): env Argo của Project đang chọn = env thấp của Project (bỏ PROD) + PROD khi có URL Argo PROD (biến, Setup,
+    devops.env: cum.prod_configured, cùng luật với «co» của C-PROD-1). Project khai hay không khai PROD không tính. Không mạng, không tiến trình con.
+    Mọi phép kiểm env của cầu Argo (bảng, quyền, danh sách app, tìm app) đi qua đây, không đọc config.ENV_ORDER."""
+    return du_an.envs_man(cum.prod_configured())
+
+
+def type_env(env: str) -> str:
+    """FR-237 (AC-381): env người dùng phải gõ để ghi. Env đi cụm prod (PROD, PREPROD uses PROD) gõ «PROD»; env khác gõ đúng tên nó.
+    Nguồn duy nhất của trường go trong kế hoạch Sync và xoá (server chốt qua PLAN_ENV của màn)."""
+    return "PROD" if to_chuc.cluster(env) == "prod" else str(env or "").upper()
+
+
+def write_source(env: str) -> dict:
+    """AC-389: dòng Activity của ghi lên cụm prod mang nguồn argo (danh tính từ C-PROD-1); cụm nonprod không mang."""
+    return {"nguon": "argo"} if to_chuc.cluster(env) == "prod" else {}
+
+
 # FR-127, FR-197, FR-199: Sync một app Argo. Chốt như mọi Đường ghi: app phải thuộc bảng Argo của Project đang chọn (tên và env lấy từ bảng của cầu, không tin trang),
-# kế hoạch hết hạn 10 phút, gõ đúng tên env ở mọi env (FR-171, prototype), đọc lại ngay trước khi gửi. Không hỏi mã (Q-M2). PROD: token PROD của cụm PROD
-# và phiên PROD (prod_session.gate, server cũng chốt qua PLAN_ENV).
+# kế hoạch hết hạn 10 phút, gõ đúng tên env ở mọi env (FR-171, prototype), đọc lại ngay trước khi gửi. Không hỏi mã (Q-M2). Cụm PROD: token Argo PROD
+# của Keychain, quyền thật là RBAC của Argo; env đi cụm PROD (kể cả PREPROD uses PROD) gõ «PROD» (FR-237, type_env; server chốt qua PLAN_ENV).
 sync_plans = owner.Plans()
 sync_running = owner.PerProject()  # app vừa gửi sync -> env: hỏi tiến độ không phải đọc lại cả bảng
 SYNC_TTL = 600
@@ -88,27 +151,42 @@ def child(*params: str, limit: int = 60, env: str = "") -> dict:
         r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), *params], capture_output=True, text=True, timeout=limit,
                            env=child_env([e] if e else []))
         k = json.loads(r.stdout.strip().splitlines()[-1])
-        return k if isinstance(k, dict) else {"loi": "argo"}
     except subprocess.TimeoutExpired:
         return {"loi": "qua-gio"}
     except (OSError, subprocess.SubprocessError, IndexError, ValueError):
         return {"loi": "argo"}
+    if not isinstance(k, dict):
+        return {"loi": "argo"}
+    if e and to_chuc.cluster(e) == "prod" and (k.get("loi") == "dang-nhap" or k.get("kieu") in ("dang-nhap", "dang_nhap")):
+        prod_access.forget("argo")  # AC-379: Argo PROD từ chối token giữa chừng: C-PROD-1 kiểm lại (thành het_phien), nút ghi tắt theo
+    return k
+
+
+def prod_src(env: str) -> dict | None:
+    """AC-379 (C-PROD-1): dòng Argo PROD của workspace đang mở cho trang, khi env đi cụm prod; cụm nonprod thì None. Đọc qua prod_access.view (không chặn)."""
+    if to_chuc.cluster(env) != "prod":
+        return None
+    ws = str(workspaces.active().get("ma") or "")
+    return next((r for r in prod_access.view(ws)["ds"] if r["nguon"] == "argo"), None)
 
 
 def find_app(app: str) -> tuple[str, str] | None:
-    """(repo, env) của app trong bảng Argo của Project đang chọn; không có thì None. Bảng mọi env (/argo/app, đệm 20 giây) trước; không thấy thì
-    bảng đệm của riêng env mà tên app mở đầu (GET /argo/bang trang vừa đọc; không đệm thì không gọi Argo). FR-199: env cụm PROD có khi có token PROD."""
-    k = argo_list()
-    for repo, by_env in (k.get("bang") or {}).items():
-        for env, items in by_env.items():
-            if any(a["ten"] == app for a in items):
-                return repo, env
-    for e in config.ENV_ORDER:  # env chưa đọc được ở bảng mọi env (cụm PROD trước khi có phiên PROD, đệm cũ): bảng riêng của env theo tiền tố tên app
+    """(repo, env) của app trong bảng Argo của Project đang chọn; không có thì None. AC-511: ánh xạ app -> (repo, env) còn hạn (10 phút) trước;
+    rồi bảng đệm của riêng env mà tên app mở đầu (GET /argo/bang trang vừa đọc; không đệm thì không gọi Argo); cuối cùng bảng mọi env (/argo/app, đệm 20 giây, một app-ds). FR-199: env cụm PROD có khi có token PROD."""
+    hit = _member(app)
+    if hit:
+        return hit
+    for e in envs():  # bảng riêng của env theo tiền tố tên app (cụm PROD, bảng mọi env đã nguội)
         if app.startswith(str(e).lower() + "-"):
             got = runner.memory.get(runner.counter_lock("argo-bang:" + str(e).upper()))  # chỉ đệm còn hạn, không gọi Argo cho tên lạ
             hit = next((a for a in (got[1] if got and got[0] > time.time() else {}).get("apps") or [] if a.get("ten") == app), None)
             if hit:
                 return hit.get("repo") or "", str(e).upper()
+    k = argo_list()
+    for repo, by_env in (k.get("bang") or {}).items():
+        for env, items in by_env.items():
+            if any(a["ten"] == app for a in items):
+                return repo, env
     return None
 
 
@@ -118,9 +196,8 @@ def sync_plan(app: str) -> dict:
     if not at:
         return {"loi": "This app is not in the Argo list of this project. Refresh the list."}
     repo, env = at
-    refuse = prod_session.gate_cluster(env)  # FR-173: không còn vai; ghi PROD cần phiên PROD
-    if refuse:
-        return refuse
+    if can_i_get(env, app, "sync", QUYEN_TTL) is False:  # AC-380: can-i «no» hay 403 đã học (5 phút); POST thẳng không qua được, không chỉ trang tắt nút
+        return {"loi": SYNC_NO, "kieu": "quyen"}
     k = child("app-xem", env.lower(), app, "moi")
     if k.get("loi"):
         return {"loi": SYNC_TEXT.get(k["loi"], SYNC_TEXT["argo"]).replace(" Nothing was synced.", ""), "kieu": k["loi"]}
@@ -128,8 +205,9 @@ def sync_plan(app: str) -> dict:
     for c in [c for c, p in list(sync_plans.items()) if now - p["luc"] > SYNC_TTL]:
         sync_plans.pop(c, None)
     code = secrets.token_hex(8)
-    sync_plans[code] = {"app": app, "repo": repo, "env": env, "ban": k["ban"], "luc": now}
-    return {**k, "ma": code, "env": env, "repo": repo, "co_ma": config.CODE_FILE.is_file(), "url": to_chuc.url("argo"),
+    go = type_env(env)
+    sync_plans[code] = {"app": app, "repo": repo, "env": env, "go": go, "ban": k["ban"], "luc": now}
+    return {**k, "ma": code, "env": env, "go": go, "cum": to_chuc.cluster(env), "repo": repo, "co_ma": config.CODE_FILE.is_file(), "url": to_chuc.url("argo"),
             "han": SYNC_TTL}  # AC-325 (FR-217): thời hạn kế hoạch (giây); lô dài mở lại kế hoạch trước khi hết hạn
 
 
@@ -141,16 +219,13 @@ def sync_state(app: str) -> dict:
 
 def hard_refresh(app: str) -> dict:
     """FR-217 (AC-328): Hard refresh một app = GET app ?refresh=hard (Argo bỏ đệm manifest, đọc lại Git và cụm). Không kế hoạch, không gõ env, không ghi gì
-    lên cụm, không vào Activity (Q-5): chỉ một dòng log cầu. Cụm PROD: token PROD chỉ có trong phiên PROD, nên hỏi phiên trước khi gọi."""
+    lên cụm, không vào Activity (Q-5): chỉ một dòng log cầu. Cụm PROD dùng token Argo PROD của Keychain như mọi đường đọc (FR-237: không chặn)."""
     at = find_app(app)
     if not at:
         return refusal("khong-app")
     repo, env = at
     if to_chuc.cluster_state("argo", env)["not_set"]:
         return refusal("chua-dat")
-    refuse = prod_session.gate_cluster(env)
-    if refuse:
-        return refuse
     k = child("app-xem", env.lower(), app, "cung", limit=90)
     activity.log_event("ARGO-REFRESH", env, app, k.get("loi") or "ok")
     runner.delete_buffer("argo-bang:" + env)  # dòng của app đọc lại theo Argo vừa làm mới
@@ -169,11 +244,9 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     p = sync_plans.get(code)
     if not p or time.time() - p["luc"] > SYNC_TTL:
         return {"loi": "This sync box has expired. Open Sync again."}
-    if confirm_text != p["env"]:  # FR-171: Sync gõ đúng tên env ở mọi env như prototype (JIG.confirm phân biệt hoa thường; server đã so chữ hoa)
-        return {"loi": f"Type {p['env']} to confirm.", "giu": True}
-    refuse = prod_session.gate_cluster(p["env"])
-    if refuse:
-        return refuse
+    go = p.get("go") or type_env(p["env"])
+    if confirm_text != go:  # FR-171, FR-237: gõ đúng env của kế hoạch ở mọi env; cụm PROD gõ «PROD» (JIG.confirm phân biệt hoa thường; server đã so chữ hoa)
+        return {"loi": f"Type {go} to confirm.", "giu": True}
     # Q-M2, FR-171: Argo không hỏi mã xác nhận (confirm_code bỏ qua, giữ tham số cho trang 1.22)
     if not sync_plans.pop(code, None):  # một kế hoạch một lần gửi: bấm hai lần không sync hai lần
         return {"loi": "This sync box has expired. Open Sync again."}
@@ -181,9 +254,12 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     k = child("sync", p["env"].lower(), p["app"], p["ban"], limit=90)
     kind = "khong-ro" if k.get("loi") == "qua-gio" else k.get("loi")  # quá giờ lúc ghi: không biết đã gửi hay chưa
     activity.log_event("ARGO-SYNC", p["env"], p["app"], kind or "ok")
-    activity.log_action("argo-sync", "ok" if not kind else "khong_ro" if kind == "khong-ro" else "loi", env=p["env"], repo=p["repo"], doi_tuong=p["app"], ref=p["ban"][:40])
+    res = "ok" if not kind else "khong_ro" if kind == "khong-ro" else "tu_choi" if kind in ("quyen", "dang-nhap") else "loi"  # AC-389: 401/403 là Argo từ chối danh tính này
+    activity.log_action("argo-sync", res, env=p["env"], repo=p["repo"], doi_tuong=p["app"], ref=p["ban"][:40], **write_source(p["env"]))
     runner.delete_buffer("argo-app")
     runner.delete_buffer("argo-bang:" + p["env"])
+    if kind == "quyen":  # AC-380: Argo trả 403 cho sync: nút Sync của app tắt 5 phút, sync_plan từ chối
+        can_i_put(p["env"], p["app"], "sync", False, hoc=True)
     if kind:
         text = SYNC_TEXT.get(kind) or ("Argo refused the sync" + (": " + k["chu"] if k.get("chu") else "") + ". Nothing was synced.")
         return {"loi": text, "kieu": kind.replace("-", "_"), "url": to_chuc.url("argo") + "/applications/" + p["app"]}
@@ -266,6 +342,32 @@ def read_target(app: str) -> tuple[str, dict | None]:
     return at[1], None
 
 
+# AC-552 (FR-292, Q1-8): cổng đọc riêng cho app chỉ thấy qua /argo/tim. runner.memory khoá «argo-ngoai» (counter_lock: theo Project, ghi dưới du_an.guard)
+# giữ {app: (ENV, lúc)}: chỉ tim() nạp đúng dòng vừa trả cho trang; mỗi mục sống OUT_TTL, trần OUT_MAX (bỏ mục cũ nhất); owner.on_change → runner.drop_memory
+# bỏ khi Project đổi hay sửa repo. Chỉ read_target_doc đọc (vi-sao, log, log/c, log/song, log/tai, hoi); find_app, read_target và mọi đường ghi không đọc (FR-165).
+OUT_TTL = 600
+OUT_MAX = 200
+OUT_AGAIN = "Search again to read this app."
+
+
+def read_target_doc(app: str) -> tuple[str, dict | None, bool]:
+    """Đích của đường CHỈ ĐỌC: app của bảng như read_target; app vừa tìm thấy (argo-ngoai) thì env của mục đó khi còn hạn, env còn của Project,
+    tên mở đầu «<env>-», cụm không Not set. Trả (env, từ chối, ngoài Project). Mục quá OUT_TTL: khong-app kèm câu tìm lại, không gọi Argo.
+    App có trong ánh xạ bảng (argo-tv) hay không có trong argo-ngoai đi đúng read_target (tim() không bao giờ trả app của bảng: cua_du_an)."""
+    got = runner.memory.get(runner.counter_lock("argo-ngoai")) if app else None
+    hit = got[1].get(app) if got and isinstance(got[1], dict) else None
+    if not hit or _member(app):
+        return (*read_target(app), False)
+    e, luc = hit
+    if time.time() - luc > OUT_TTL:
+        return "", {**refusal("khong-app"), "cau": OUT_AGAIN}, False
+    if e not in [str(x).upper() for x in envs()] or not app.startswith(e.lower() + "-"):
+        return "", refusal("khong-app"), False
+    if to_chuc.cluster_state("argo", e)["not_set"]:
+        return "", refusal("chua-dat"), False
+    return e, None, True
+
+
 def refusal(kind: str) -> dict:
     """Lỗi của đường đọc trong tab Argo: kiểu (dang-nhap, quyen, argo, qua-gio, khong-app, prod) và câu cho người đọc."""
     return {"loi": kind if kind in READ_TEXT else "argo", "cau": READ_TEXT.get(kind, READ_TEXT["argo"])}
@@ -295,6 +397,101 @@ def revision(app: str, rev: str) -> dict:
 
 
 DELETE_NO = "Your Argo token cannot delete resources of this app."
+SYNC_NO = "Your Argo account cannot sync this app."
+UNCHECKED = "Permission not checked"
+
+
+# AC-380 (C-PROD-2 theo app): đệm can-i chung của màn và đường ghi, khoá runner "argo-cani" (counter_lock: theo Project) giữ
+# {(ENV, app, act, danh tính): (lúc, True|False, học)}. Danh tính là danh_tinh của C-PROD-1 ở cụm prod, "" ở nonprod: token đổi người thì khoá đổi.
+# Chỉ đệm câu trả lời chắc (yes/no), lỗi không đệm. học=True: Argo vừa trả 403 lúc ghi; giữ QUYEN_TTL dù Refresh, can-i «yes» không đè.
+# AC-514 (tăng tốc) đọc chung: đường ghi dùng mục ≤ 60 s. Không token trong khoá hay giá trị.
+QUYEN_TTL = 300
+QUYEN_ACTS = ("sync", "delete")
+
+
+def _who(env: str) -> str:
+    if to_chuc.cluster(env) != "prod":
+        return ""
+    return str((prod_src(env) or {}).get("danh_tinh") or "")
+
+
+def _cani() -> dict:
+    k = runner.counter_lock("argo-cani")
+    hit = runner.memory.get(k)
+    if not hit or not isinstance(hit[1], dict):
+        hit = runner.memory[k] = (float("inf"), {})
+    return hit[1]
+
+
+def can_i_get(env: str, app: str, act: str, toi_da: int = 60, ai: str | None = None):
+    """True, False theo đệm; None khi chưa có hay đã quá toi_da giây (mục học từ 403 sống QUYEN_TTL)."""
+    ai = _who(env) if ai is None else ai
+    with du_an.guard:
+        x = _cani().get((str(env).upper(), app, act, ai))
+    if not x or time.time() - x[0] > (QUYEN_TTL if x[2] else toi_da):
+        return None
+    return x[1]
+
+
+def can_i_put(env: str, app: str, act: str, val: bool, hoc: bool = False, ai: str | None = None) -> None:
+    """Ghi một câu trả lời chắc. Mục học từ 403 còn hạn thì can-i thường không đè."""
+    if val not in (True, False):
+        return
+    ai = _who(env) if ai is None else ai
+    k = (str(env).upper(), app, act, ai)
+    with du_an.guard:
+        d = _cani()
+        old = d.get(k)
+        if not hoc and old and old[2] and time.time() - old[0] <= QUYEN_TTL:
+            return
+        d[k] = (time.time(), val, hoc)
+
+
+def can_i_forget(env: str = "", keep_hoc: bool = False) -> None:
+    """Bỏ đệm can-i của một env (Refresh: giữ mục học từ 403), hay của mọi env."""
+    e = str(env).upper()
+    with du_an.guard:
+        d = _cani()
+        for k in [k for k, v in d.items() if (not e or k[0] == e) and not (keep_hoc and v[2])]:
+            d.pop(k, None)
+
+
+def quyen(env: str, new: bool = False) -> dict:
+    """AC-380 GET /argo/quyen?env=: can-i sync và delete của mọi app trong bảng env này (bảng của cầu, không tin trang) khi env đi cụm prod và
+    Argo PROD san_sang (C-PROD-1). Cụm nonprod: không hỏi gì (Why? và hộp vẫn hỏi can-i delete lúc mở). Kết quả theo khuôn JIG.prodGate:
+    quyen[app] = {"quyen": {sync, delete}, "ly_do": {sync, delete}}; null là «Permission not checked» (nút vẫn bật, Q-A). Đệm QUYEN_TTL theo
+    Project, env, danh tính (argo-cani); new (Refresh) bỏ đệm của env này trừ mục học từ 403."""
+    e = str(env or "").strip().upper()
+    if e not in [str(x).upper() for x in envs()]:
+        return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+    if to_chuc.cluster(e) != "prod":
+        return {"env": e, "cum": "nonprod", "src": None, "quyen": {}}
+    src = prod_src(e)
+    out = {"env": e, "cum": "prod", "src": src, "quyen": {}}
+    if not src or src.get("trang_thai") != "san_sang":
+        return {**out, "ly_do": str((src or {}).get("ly_do") or "")}
+    ai = str(src.get("danh_tinh") or "")
+    if new:
+        can_i_forget(e, keep_hoc=True)
+    got = runner.memory.get(runner.counter_lock("argo-bang:" + e))  # bảng trang vừa đọc (20 s); hết hạn thì đọc lại
+    t = got[1] if got and got[0] > time.time() and isinstance(got[1], dict) else table(e)
+    apps = {str(a["ten"]): str(a.get("du_an_argo") or "") for a in t.get("apps") or [] if isinstance(a, dict) and a.get("ten")}
+    need = [(p, a) for a, p in apps.items() if p and any(can_i_get(e, a, act, QUYEN_TTL, ai) is None for act in QUYEN_ACTS)]
+    if need:
+        k = runner.single_flight(runner.counter_lock("argo-quyen:" + e + ":" + ai), du_an.state().version,
+                                 lambda: child("quyen", e.lower(), *[p + "/" + a for p, a in need], limit=30, env=e))
+        if not isinstance(k, dict) or k.get("loi"):
+            out["loi_quyen"] = str((k or {}).get("loi") or "argo") if isinstance(k, dict) else "argo"
+        else:
+            for a, v in (k.get("quyen") or {}).items():
+                if a in apps and isinstance(v, dict):
+                    for act in QUYEN_ACTS:
+                        can_i_put(e, a, act, v.get(act), ai=ai)
+    no = {"sync": SYNC_NO, "delete": DELETE_NO}
+    for a in apps:
+        v = {act: can_i_get(e, a, act, QUYEN_TTL, ai) for act in QUYEN_ACTS}
+        out["quyen"][a] = {"quyen": v, "ly_do": {act: no[act] if v[act] is False else UNCHECKED if v[act] is None else "" for act in QUYEN_ACTS}}
+    return out
 DELETE_UNKNOWN = "Jig could not ask Argo whether your token can delete resources of this app."
 
 
@@ -310,15 +507,19 @@ def last_push(env: str) -> dict | None:
     return None
 
 
-def why(app: str, new: bool = False) -> dict:
+def why(app: str, new: bool = False, doc: bool = False) -> dict:
     """GET /argo/vi-sao (FR-165, ba phần đầu): lần sync cuối, resource không khoẻ, Warning 1 giờ. Đọc khi mở, đệm 10 giây theo app.
-    Mọi câu che secret ở đây, trước khi đệm và trước khi tới trang (AC-252)."""
-    env, refuse = read_target(app)
+    Mọi câu che secret ở đây, trước khi đệm và trước khi tới trang (AC-252). doc (AC-552, chỉ đường đọc): app vừa tìm thấy ngoài Project cũng đọc được,
+    đệm riêng argo-why-ngoai, lệnh con «why … doc» không hỏi can-i; quyen_xoa null, không day_luc, ngoai true. Đường ghi (argo_xoa) gọi không doc."""
+    if doc:
+        env, refuse, out_app = read_target_doc(app)
+    else:
+        (env, refuse), out_app = read_target(app), False
     if refuse:
         return refuse
 
     def fetch():
-        k = child("why", env.lower(), app)
+        k = child("why", env.lower(), app, *(["doc"] if out_app else []))
         if k.get("loi"):
             return refusal(str(k["loi"]))
         op = k.get("op") or {}
@@ -336,8 +537,10 @@ def why(app: str, new: bool = False) -> dict:
                    loi_pods=str(k.get("loi_pods") or ""),
                    secrets=[{f: clean(x.get(f), 300 if f == "aws" else 253) for f in ("ten", "ns", "es", "aws")} for x in k.get("secrets") or []],
                    quyen_xoa=yes, quyen_xoa_cau="" if yes else DELETE_NO if yes is False else DELETE_UNKNOWN, day_luc=last_push(env))
+        if out_app:
+            out.update(quyen_xoa=None, quyen_xoa_cau="", day_luc=None, ngoai=True)
         return out
-    return runner.memo("argo-why:" + app, 10, fetch, new)
+    return runner.memo(("argo-why-ngoai:" if out_app else "argo-why:") + app, 10, fetch, new)
 
 
 # FR-192: bảng của một env (GET /argo/bang?env=). Cầu đọc app của env đó và resource-tree từng app (song song tối đa 6 ở tiến trình con), đệm 20 giây.
@@ -348,14 +551,15 @@ TABLE_TTL = 20
 def table(env: str, new: bool = False, only: str = "") -> dict:
     """only: chỉ dòng của một repo (trang đọc lại một dòng đang chạy việc ghi để hiện pod và health thật giữa các bước, FR-193), không đụng đệm của cả bảng."""
     e = str(env or "").strip().upper()
-    if e not in [str(x).upper() for x in config.ENV_ORDER]:
+    if e not in [str(x).upper() for x in envs()]:
         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
     if only and only not in du_an.USED:
         return {"loi": "repo", "cau": "This project has no such repo.", "env": e}
     st = to_chuc.cluster_state("argo", e)
     head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
+    src = {"src": prod_src(e)} if st["cum"] == "prod" else {}  # AC-379: ngoài đệm của bảng, mỗi lần đọc lấy C-PROD-1 mới của prod_access
     if st["not_set"]:
-        return {**head, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
+        return {**head, **src, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
 
     def fetch():
         k = child("app-bang", du_an.tag(), e.lower(), *([only] if only else sorted(du_an.USED)), limit=120, env=e)
@@ -366,14 +570,102 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
             if not isinstance(a, dict):
                 continue
             repo = str(a.get("repo") or "")
-            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es")},
+            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es", "du_an_argo")},
                          "repo": repo, "nhom": str(config.SERVICES.get(repo) or ""),  # SERVICES: repo -> nhóm (boundaries, experiences)
                           "chu": clean(a.get("chu"), 300), "dang": bool(a.get("dang")),
                          "so_secret": int(a.get("so_secret") or 0), "cay_loi": str(a.get("cay_loi") or ""),
                          "pods": [{"ten": clean(x.get("ten"), 253), "tt": clean(x.get("tt"), 60), "ready": bool(x.get("ready")), "khoi_dong": int(x.get("khoi_dong") or 0),
                                    "luc": clean(x.get("luc"), 40), "rs": clean(x.get("rs"), 253)} for x in a.get("pods") or [] if isinstance(x, dict)]})
         return {**head, "apps": apps, "trung": k.get("trung") or {}, "khong": k.get("khong") or [], "luc": time.strftime("%H:%M"), "tag": du_an.tag()}
-    return runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new)
+    at = du_an.state()
+    k = runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new)
+    _remember([(a.get("repo"), e, a.get("ten")) for a in k.get("apps") or [] if isinstance(a, dict)], k, at,
+              "argo-bang:" + e + (":" + only if only else ""), TABLE_TTL)  # AC-511, kể cả khi chỉ một repo (only)
+    return {**k, **src}
+
+
+# AC-550 (FR-290): tìm app của cụm ứng với env theo chữ, kể cả app thuộc repo ngoài Project. Một tiến trình con app-tim đọc danh sách gọn của cả cụm
+# (một GET /api/v1/applications), đệm 20 giây theo Project và cụm (runner.memo «argo-tim:<cụm>», pham-vi.md); chữ tìm lọc ở cầu, không đi vào argv,
+# không làm khoá đệm (runner.memory không dọn khoá hết hạn). Chỉ đọc, không Activity (Q1-5), không ghi argo-tv (AC-511): app tìm thấy không thành app của bảng;
+# dòng vừa trả vào argo-ngoai (AC-552) để chỉ đường đọc mở được.
+TIM_TTL = 20
+TIM_MAX = 50
+TIM_Q = re.compile(r"[a-z0-9._-]{3,64}")
+
+
+def _seen(rows: list, env: str, at=None) -> None:
+    """AC-552: nạp đúng các dòng vừa trả cho trang vào argo-ngoai (app -> (ENV, lúc)). Bỏ mục quá OUT_TTL, giữ OUT_MAX mục mới nhất.
+    Project đổi hay sửa repo từ lúc tim() bắt đầu thì không ghi."""
+    now = time.time()
+    with du_an.guard:
+        if at is not None and (at.outdated() or at.moved()):
+            return
+        key = runner.counter_lock("argo-ngoai")
+        got = runner.memory.get(key)
+        old = {a: v for a, v in (got[1] if got and isinstance(got[1], dict) else {}).items() if now - v[1] <= OUT_TTL}
+        for r in rows:
+            ten = r.get("ten") if isinstance(r, dict) else ""
+            if ten:
+                old.pop(ten, None)  # thứ tự của dict là thứ tự thấy: mục vừa thấy về cuối
+                old[ten] = (env, now)
+        while len(old) > OUT_MAX:
+            old.pop(next(iter(old)))
+        runner.memory[key] = (now + OUT_TTL, old)  # dict mới mỗi lần ghi: người đọc không thấy dict đang sửa
+
+
+def _hint(v) -> str:
+    """AC-556 (FR-291): goi_y của lệnh con chỉ qua khi là tên repo hợp lệ (du_an.REPO_NAME, không «..»); khác thì rỗng (trang không hiện nút Add)."""
+    t = clean(v, 101)  # REPO_NAME ≤ 100: cắt ở 101 để tên quá dài bị từ chối, không bị cắt thành một tên khác
+    return t if du_an.REPO_NAME.fullmatch(t) and ".." not in t else ""
+
+
+def tim(env: str, q: str, new: bool = False) -> dict:
+    """GET /argo/tim?env=&q=: app có tên mở đầu «<env>-» khớp q (tên bỏ tiền tố env, hay đoạn cuối một đường ảnh), bỏ app đã có trong bảng của Project.
+    q chữ thường 3..64 ký tự [a-z0-9._-], sai thì không gọi Argo (ngan). Xếp: khớp đầu tên, khớp tên, khớp ảnh, rồi theo tên; trần TIM_MAX (con)."""
+    e = str(env or "").strip().upper()
+    if e not in [str(x).upper() for x in envs()]:
+        return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+    q = str(q or "").strip().lower()
+    if not TIM_Q.fullmatch(q):
+        return {"env": e, "apps": [], "ngan": True}
+    st = to_chuc.cluster_state("argo", e)
+    head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
+    if st["not_set"]:
+        return {**head, "apps": [], "loi": "chua-dat", "cau": cum.NOT_SET_TEXT}
+    same = [str(x).upper() for x in envs() if to_chuc.cluster(x) == st["cum"]]
+    at = du_an.state()
+
+    def fetch():
+        k = child("app-tim", du_an.tag(), ",".join(x.lower() for x in same), *config.SERVICES, limit=120, env=e)
+        if k.get("loi"):
+            return refusal(str(k["loi"]))
+        apps = [{**{f: clean(a.get(f), 253) for f in ("ten", "ns", "du_an_argo", "sync", "health", "ban")}, "chu": clean(a.get("chu"), 300),
+                 "anh": [clean(x, 253) for x in (a.get("anh") or [])[:5]], "cua_du_an": bool(a.get("cua_du_an")),
+                 "goi_y": _hint(a.get("goi_y")), "vao_bang": bool(a.get("vao_bang"))}
+                for a in k.get("apps") or [] if isinstance(a, dict)]
+        return {"apps": apps, "con_cum": bool(k.get("con_cum")), "envs": same, "luc": time.strftime("%H:%M")}
+    lock = "argo-tim:" + st["cum"]
+    k = runner.memo(lock, TIM_TTL, fetch, new)
+    if not k.get("loi") and k.get("envs") != same:  # env của cụm đổi (PREPROD uses) trong lúc đệm còn hạn: đọc lại
+        k = runner.memo(lock, TIM_TTL, fetch, True)
+    if k.get("loi"):
+        return {**head, **k, "apps": []}
+    pre, rows = e.lower() + "-", []
+    for a in k.get("apps") or []:
+        ten = a["ten"]
+        if not ten.startswith(pre) or a["cua_du_an"]:
+            continue
+        short = ten[len(pre):].lower()
+        if q in short:
+            rows.append((0 if short.startswith(q) else 1, ten, {**a, "khop": "ten"}))
+            continue
+        hit = next((x for x in a["anh"] if q in x.rsplit("/", 1)[-1].lower()), "")
+        if hit:
+            rows.append((2, ten, {**a, "khop": "anh", "anh_khop": hit}))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = [{f: v for f, v in r[2].items() if f != "cua_du_an"} for r in rows[:TIM_MAX]]
+    _seen(out, e, at)
+    return {**head, "q": q, "apps": out, "con": len(rows) > TIM_MAX, "con_cum": bool(k.get("con_cum")), "luc": k.get("luc") or ""}
 
 
 LINK_TTL = 30

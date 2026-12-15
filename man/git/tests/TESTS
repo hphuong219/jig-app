@@ -7,5 +7,6 @@ man/git/tests/mr_gop.py  # AC-281: merge một, nhiều; squash, xoá nhánh; g�
 man/git/tests/mr_dong.py  # AC-282: close MR, Activity, 403
 man/git/tests/tag.py  # AC-284: Tags, kiểm tra và câu lỗi 1.22, gõ TAG
 man/git/tests/mr_nhan.py  # AC-279 (D-06): nhãn pipeline theo tập của prototype; AC-284 (D-19): /git/repos kèm nhóm repo
+man/git/tests/mr_ngoai_nhom.py  # AC-558 MR của repo ngoài nhóm GitLab của Project (FR-291)
 # tests/gop_git_argo.test.cjs: chạy git.js 1.22 như script thường; trang Midnight là ES module. Phần Git (FR-135, FR-136, FR-50) thay bằng git_midnight.test.cjs; phần Argo thuộc màn argo.
 tests/gop.py

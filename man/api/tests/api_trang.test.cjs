@@ -74,12 +74,12 @@ const C0 = () => ({
 const OK = (o = {}) => ({ ok: true, ma_http: 200, ms: 182, dau: [['Content-Type', 'application/json'], ['X-Request-Id', 'rq-1']], than: '{"status":"ok","n":3,"up":true,"x":null}', nhi_phan: false, co: 40, cat: false, loai: 'application/json', mau: 'GET /x', ghi: false, kiem_kq: [{ mo_ta: 'Status = 200', dat: true, thuc: '200' }], da_lay: [], ...o });
 
 let n = 0;
-async function mo(them = {}) {
+async function mo(them = {}, doiNguon = (x) => x) {
   goi.length = 0; chep.length = 0;
   cau = { '/api/trang': C0(), '/api/bien': { ten: ['user_name', 'api_token'], secret: ['identity.API_KEY'], chay: [{ ten: 'token', tu: 'Sign in' }] }, '/api/mau': { mau: [{ ma: 'cfm', ten: 'CFM', mo_ta: 'Portal and marketplace.', so: 55 }] }, '/ma/nho': { nho: false }, ...them };
   doc.body.replaceChildren();
   const f = path.join(TMP, `api${++n}.mjs`);
-  fs.writeFileSync(f, SRC.replace("'/ui/jig.js'", JSON.stringify(pathToFileURL(path.join(G, 'ui/jig.js')).href)));
+  fs.writeFileSync(f, doiNguon(SRC).replace("'/ui/jig.js'", JSON.stringify(pathToFileURL(path.join(G, 'ui/jig.js')).href)));
   await import(pathToFileURL(f).href);
   await ngat(10);
   return window.JIG.api;
@@ -218,7 +218,7 @@ test('D-21 (FR-102): hộp Confirmation code của API có Use Touch ID khi app 
     assert.ok(![...m2.querySelectorAll('.modal-foot .btn')].pop().disabled, 'đang nhớ mã: Send mở');
     bam(m2.querySelector('.modal-foot .btn')); await ngat();
     cau['/ma/nho'] = { nho: false };
-    // PREPROD, PROD gõ tên env, không hỏi mã: không có Touch ID
+    // PREPROD gõ tên env, không hỏi mã: không có Touch ID (PROD hỏi mã: test AC-388)
     window.chonEnvTay('PREPROD'); await ngat();
     bam($('[data-send]')); await ngat(10);
     assert.ok(/Send a write request to PREPROD\?/.test(chu(modal())) && !modal().querySelector('[data-tid]'));
@@ -272,7 +272,7 @@ test('AC-307 hủy hộp thì không gửi gì; cầu nói request đọc là gh
   assert.ok(goi.some((x) => x[0] === '/api/gui' && x[1].ma_xn === 'ma-12345'));
 });
 
-test('FR-171 (Q-M2): request ghi ở PREPROD, PROD gõ tên env (Send a write request to ENV?), không hỏi mã; nút danger', async () => {
+test('FR-171 (Q-M2): request ghi ở PREPROD gõ tên env (Send a write request to PREPROD?), không hỏi mã; nút danger', async () => {
   await mo({ '/api/gui': OK() });
   window.JIG.setEnv('PREPROD');
   await mo({ '/api/gui': OK() });
@@ -707,4 +707,315 @@ test('P2 (kiem-ke/api.md mục B): nhãn tĩnh của prototype có nguyên văn 
     "Send requests from the ${collLabel(S.cur)} Postman collection with the env's own variables."]) assert.ok(src.includes(s), s);
   const ma = SRC.replace(/^\s*\/\/.*$/gm, '');
   for (const s of ['token expired', 'Run Sign in', 'Prototype: import is not simulated', 'X-Jig-Env', 'MOCK', 'JIG.sleep']) assert.ok(!ma.includes(s), 'phần mô phỏng (L3) hay M-P6 không có: ' + s);
+});
+
+test('AC-457 (AC-P1): response 2 MB mặc định Raw, không tô; Pretty tô đúng một lần, Headers, Pretty, Save dùng lại HTML đã tô', async () => {
+  window.JIG && (window.JIG.env = 'SIT');
+  // response giả ~2 MB, nhiều dấu nháy (esc thành &quot; làm chuỗi phình nếu dựng Raw bằng innerHTML)
+  const rows = []; let len = 0;
+  for (let i = 0; len < 2 * 1024 * 1024; i++) { const r = `{"id":${i},"name":"item ${i}","ok":true,"x":null}`; rows.push(r); len += r.length + 1; }
+  const big = '[' + rows.join(',') + ']';
+  const h1 = C0().req[0];
+  // đếm số lần hlJson chạy: bọc thân hàm trong nguồn nạp cho test (mã thật không đổi)
+  globalThis.__hlN = 0;
+  const dem = (src) => { const a = 'const hlJson = (o) => '; assert.ok(src.includes(a), 'tìm thấy hlJson'); return src.replace(a, a + '(globalThis.__hlN = (globalThis.__hlN || 0) + 1) && '); };
+  await mo({ '/api/doc': OK({ than: big, co: big.length }), '/api/req/luu': (d) => { const c = C0(); const r = { ...h1, ...d.req, id: 'h1' }; c.req[0] = r; return { ok: true, ...c, vua_luu: r }; } }, dem);
+  // chuỗi lớn nhất gán vào innerHTML
+  const ds = Object.getOwnPropertyDescriptor(Phan.prototype, 'innerHTML');
+  let max = 0;
+  Object.defineProperty(Phan.prototype, 'innerHTML', { configurable: true, get: ds.get, set(v) { max = Math.max(max, String(v).length); ds.set.call(this, v); } });
+  try {
+    bam($('[data-send]'));
+    await ngat();
+    const t0 = Date.now();
+    assert.equal(chu($('.ap-code-b')), '200 OK');
+    console.log(`# AC-457 lần vẽ đầu: chuỗi innerHTML lớn nhất ${max} ký tự, hlJson ${globalThis.__hlN} lần`);
+    assert.ok(max <= 3 * 1024 * 1024, `lần vẽ đầu sinh chuỗi ${max} > 3 MB`);
+    assert.equal(globalThis.__hlN, 0, 'response > 256 KB: lần vẽ đầu không tô');
+    assert.ok($('[data-v="raw"]').classList.contains('on') && !$('[data-v="pretty"]').classList.contains('on'), 'mặc định Raw');
+    assert.equal($('.ap-json').textContent, big, 'Raw đúng nguyên văn');
+    bam($('[data-v="pretty"]'));
+    assert.ok($('.ap-json .j-key'), 'Pretty có tô màu');
+    bam($('[data-v="headers"]'));
+    bam($('[data-v="pretty"]'));
+    const p = $('[data-path]'); p.textContent = '/bff-workshop/health2'; p.oninput();
+    bam($('.ap-urlbar [data-save]')); await ngat();
+    assert.ok(toasts().some((t) => t === 'Saved.'), 'đã lưu');
+    assert.ok($('[data-v="pretty"]').classList.contains('on') && $('.ap-json .j-key'), 'sau Save vẫn Pretty');
+    console.log(`# AC-457 sau Pretty → Headers → Pretty → Save: hlJson ${globalThis.__hlN} lần (${Date.now() - t0} ms)`);
+    assert.ok(globalThis.__hlN <= 1, `hlJson gọi ${globalThis.__hlN} lần`);
+    // response nhỏ sau đó vẫn mặc định Pretty (không đổi lựa chọn của người dùng)
+    cau['/api/doc'] = OK(); bam($('[data-send]')); await ngat();
+    assert.ok($('[data-v="pretty"]').classList.contains('on') && $('.ap-json .j-key'), 'response nhỏ: Pretty tô màu');
+  } finally { Object.defineProperty(Phan.prototype, 'innerHTML', ds); }
+});
+
+// ── AC-387 (FR-239, PRD bỏ phiên PROD): cổng Keycloak PROD ──
+const KCP = () => {
+  const C = C0(); C.goc.PROD = 'https://prod.eduai.test'; C.kc = { server: 'https://kc.test', client: 'jig', user: '{{svc.USER}}', realm: { PROD: 'prod-realm' }, co_pass: true };
+  C.req.push(R({ id: 'k1', ten: 'My profile', pp: 'GET', duong: '/identity/v1/me', thu_muc: 'identity-workspace', xac_thuc: 'kc' })); return C;
+};
+const TU_CHOI = { nguon: 'keycloak', trang_thai: 'tu_choi', ma: '401', ly_do: 'Keycloak PROD rejected the user or password. Check the user and password in API settings.', sua: 'setup:prod:keycloak', danh_tinh: null };
+const SAN_SANG = { nguon: 'keycloak', trang_thai: 'san_sang', ma: null, ly_do: '', sua: 'setup:prod:keycloak', danh_tinh: 'alice' };
+
+test('AC-387 PROD, Keycloak PROD tu_choi: Send của request dùng Keycloak tắt, lý do bằng chữ, aria-describedby; request không đăng nhập vẫn gửi; Run collection, Run folder tắt; Check again gửi lai:true', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': (d) => (d.lai ? SAN_SANG : TU_CHOI), '/api/doc': OK() });
+    assert.equal(window.JIG.env, 'PROD');
+    assert.ok(goi.some((x) => x[0] === '/api/prod/kiem' && x[1].lai === false), 'mở PROD: hỏi cầu lai:false');
+    bam($('[data-r="k1"]')); await ngat();
+    const s = $('[data-send]');
+    assert.ok(s.disabled && s.getAttribute('aria-disabled') === 'true' && s.getAttribute('aria-describedby') === 'pg-keycloak', 'Send của request Keycloak tắt, trỏ lý do');
+    const note = $('#pg-keycloak');
+    assert.ok(note && /rejected the user or password/.test(chu(note)) && note.classList.contains('callout'), 'lý do là chữ trong callout: ' + chu(note));
+    assert.ok(note.querySelector('[data-kc-edit]') && note.querySelector('[data-kc-again]'), 'Edit login, Check again ngay trong callout');
+    goi.length = 0;
+    $('[data-req]').onkeydown({ metaKey: true, key: 'Enter', preventDefault() {} }); await ngat();
+    assert.ok(!goi.some((x) => x[0] === '/api/doc' || x[0] === '/api/gui'), '⌘↵ không gửi khi nút tắt');
+    // Run folder: thư mục có request Keycloak tắt, thư mục khác bật; Run collection (có request Keycloak) tắt kèm lý do trong mục
+    const runs = [...$$('[data-run]')], idr = runs.find((b) => /identity-workspace/.test(b.getAttribute('aria-label'))), bff = runs.find((b) => /bff-workshop/.test(b.getAttribute('aria-label')));
+    assert.ok(idr.disabled && idr.getAttribute('aria-describedby') === 'pg-keycloak' && !bff.disabled, 'Run folder theo request trong thư mục');
+    const pop = menuMo();
+    assert.ok(pop.querySelector('[data-act="run"]').disabled && /rejected the user or password/.test(chu(pop.querySelector('.pg-why'))), 'Run collection tắt, lý do bằng chữ trong mục');
+    assert.ok(pop.querySelector('[data-act="flow"]').disabled, 'Run flow to here của request Keycloak tắt');
+    window.JIG.closePop();
+    // request không đăng nhập: Send bật, gửi được
+    bam($('[data-r="h1"]')); await ngat();
+    assert.ok(!$('[data-send]').disabled && !$('[data-send]').hasAttribute('aria-describedby'), 'request không đăng nhập: Send bật');
+    goi.length = 0; bam($('[data-send]')); await ngat();
+    assert.ok(goi.some((x) => x[0] === '/api/doc' && x[1].env === 'PROD'), 'request không đăng nhập ở PROD gửi được');
+    // Check again: lai:true, cầu trả san_sang thì Send của request Keycloak bật
+    bam($('[data-r="k1"]')); await ngat();
+    goi.length = 0; bam($('#pg-keycloak [data-kc-again]')); await ngat();
+    assert.ok(goi.some((x) => x[0] === '/api/prod/kiem' && x[1].lai === true), 'Check again gửi lai:true');
+    assert.ok(!$('[data-send]').disabled && !$('#pg-keycloak'), 'san_sang: Send bật, không còn callout');
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-387 dang_kiem: Send của request Keycloak tắt, có chữ «Checking access…»; cầu trả kc tu_choi giữa luồng thì Run again tắt', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': () => new Promise(() => {}) });
+    bam($('[data-r="k1"]')); await ngat();
+    assert.ok($('[data-send]').disabled && /Checking access…/.test(chu($('#pg-keycloak'))), chu($('#pg-keycloak')));
+    bam($('[data-r="h1"]')); await ngat();
+    assert.ok(!$('[data-send]').disabled, 'request không đăng nhập không chờ Keycloak');
+    // san_sang, chạy thư mục có request Keycloak; cầu báo Keycloak từ chối (k.kc) thì nút tắt ngay
+    const buoc = [{ id: 'k1', ten: 'My profile', pp: 'GET', loi: TU_CHOI.ly_do, kiem_kq: [], da_lay: [], than: '', them: [] }];
+    await mo({ '/api/trang': KCP(), '/api/prod/kiem': SAN_SANG, '/api/luong/doc': { ok: true, dat: false, buoc, tong: 2, ids: ['d1', 'k1'], them: {}, bien_chay: [], kc: TU_CHOI } });
+    const idr = [...$$('[data-run]')].find((b) => /identity-workspace/.test(b.getAttribute('aria-label')));
+    assert.ok(!idr.disabled, 'san_sang: Run folder bật');
+    bam(idr); await ngat();
+    const again = $('[data-again]');
+    assert.ok(again && again.disabled && again.getAttribute('aria-describedby') === 'pg-keycloak', 'Run again tắt theo kc cầu trả');
+    assert.ok(/rejected the user or password/.test(chu($('#pg-keycloak'))));
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-387 #api/keycloak (Setup › Edit login): ngăn kéo mở, cuộn tới Keycloak, focus Realm PROD; Server rỗng thì focus Server; không đổi env', async () => {
+  window.location.hash = '#api/keycloak';
+  try {
+    await mo({ '/api/trang': KCP() });
+    const dr = $('.drawer');
+    assert.ok(dr && chu(dr.querySelector('.drawer-head h2')) === 'API settings', 'ngăn kéo mở');
+    assert.equal(dr.querySelector('[data-kc-sec]').cuon, 1, 'scrollIntoView trên mục Keycloak');
+    assert.equal(doc.activeElement, dr.querySelector('[data-realm="PROD"]'), 'focus Realm PROD');
+    assert.equal(window.JIG.env, 'SIT', 'không đổi env');
+    bam(dr.querySelector('[data-close]'));
+    window.location.hash = '#api/keycloak';
+    const C = KCP(); C.kc.server = '';
+    await mo({ '/api/trang': C });
+    assert.equal(doc.activeElement, $('.drawer [data-kc="server"]'), 'Server rỗng: focus Server');
+    bam($('.drawer [data-close]'));
+  } finally { window.location.hash = '#api'; }
+});
+
+// ── AC-388 (FR-239, PRD bỏ phiên PROD): ghi ở PROD gõ PROD kèm mã (mã nhớ, Touch ID thay gõ mã); luồng PROD liệt kê đủ bước, xác nhận một lần ──
+const PRODC = () => { const C = C0(); C.goc.PROD = 'https://prod.eduai.test'; return C; };
+const goVao = (el, v) => { el.value = v; const e = suKien('input', { target: el }); for (let p = el; p; p = p.parentNode) p.dispatchEvent(e); };
+const KE5 = [{ id: 's0', ten: 'Sign in', pp: 'POST', mau: '/auth/login', kc: false, ghi: true, them: true },
+  { id: 'h1', ten: 'Health', pp: 'GET', mau: '/bff-workshop/health', kc: false, ghi: false, them: false },
+  { id: 'c1', ten: 'Create session', pp: 'POST', mau: '/bff-workshop/v1/sessions', kc: false, ghi: true, them: false },
+  { id: 'q1', ten: 'Who am I', pp: 'POST', mau: '/bff-portal/graphql', kc: false, ghi: false, them: false },
+  { id: 'd1', ten: 'Remove member', pp: 'DELETE', mau: '/identity/v1/members/{{memberId}}', kc: false, ghi: true, them: false }];
+const RUN_OK = { ok: true, dat: true, buoc: [], tong: 5, ids: KE5.map((b) => b.id), them: {}, bien_chay: [] };
+
+test('AC-388 PROD: hộp ghi có ô PROD, ô mã, callout PRODUCTION; gửi xac_nhan PROD kèm ma_xn; cầu nhớ mã thì ô mã không bắt buộc; Touch ID khi app có; badge PROD', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    await mo({ '/api/trang': PRODC(), '/api/gui': OK({ ma_http: 201, ghi: true }) });
+    assert.equal(window.JIG.env, 'PROD');
+    bam($('[data-r="c1"]')); await ngat();
+    assert.equal(chu($('.ap-resolved .badge.warn')), 'Writes data · asks you to type PROD and your code');
+    bam($('[data-send]')); await ngat(10);
+    let m = modal();
+    assert.equal(chu(m.querySelector('.modal-head h2')), 'Send a write request to PROD?');
+    assert.ok(m.querySelector('[data-e]') && m.querySelector('[data-c]'), 'ô gõ PROD và ô mã');
+    assert.match(chu(m.querySelector('.jk-prod')), /PRODUCTION · API PROD/);
+    assert.ok(!m.querySelector('[data-tid]'), 'không có app: không có Touch ID');
+    const b = [...m.querySelectorAll('.modal-foot .btn')].pop();
+    goVao(m.querySelector('[data-e]'), 'PROD');
+    assert.ok(b.disabled, 'gõ PROD mà chưa có mã (cầu không nhớ): Send khoá');
+    goVao(m.querySelector('[data-c]'), 'ma-12345');
+    assert.ok(!b.disabled);
+    bam(b); await ngat();
+    let g = goi.find((x) => x[0] === '/api/gui');
+    assert.ok(g && g[1].xac_nhan === 'PROD' && g[1].ma_xn === 'ma-12345' && g[1].env === 'PROD', JSON.stringify(g));
+    // cầu đang nhớ mã: ô mã không bắt buộc, chỉ gõ PROD
+    cau['/ma/nho'] = { nho: true, luc: '13:00' }; goi.length = 0;
+    bam($('[data-send]')); await ngat(10);
+    m = modal();
+    const b2 = [...m.querySelectorAll('.modal-foot .btn')].pop();
+    assert.ok(m.querySelector('[data-e]') && b2.disabled, 'vẫn phải gõ PROD');
+    goVao(m.querySelector('[data-e]'), 'PROD');
+    assert.ok(!b2.disabled, 'mã nhớ thay việc gõ mã');
+    bam(b2); await ngat();
+    g = goi.find((x) => x[0] === '/api/gui');
+    assert.ok(g && g[1].xac_nhan === 'PROD' && g[1].ma_xn === '', JSON.stringify(g));
+    cau['/ma/nho'] = { nho: false };
+    // app có Touch ID: nút dưới ô mã; qua thì chỉ cần gõ PROD
+    window.touchIdGia = { postMessage: async (q) => (q.hoi === 'co' ? { co: true } : { ok: true, luc: '13:00' }) };
+    try {
+      bam($('[data-send]')); await ngat(10);
+      m = modal();
+      const t = m.querySelector('[data-tid]'), b3 = [...m.querySelectorAll('.modal-foot .btn')].pop();
+      assert.ok(t, 'có Use Touch ID');
+      bam(t); await ngat();
+      goVao(m.querySelector('[data-e]'), 'PROD');
+      assert.ok(!b3.disabled, 'Touch ID vừa qua: không bắt gõ mã');
+      bam(m.querySelector('.modal-foot .btn')); await ngat();
+    } finally { delete window.touchIdGia; }
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+test('AC-388 luồng PROD: hộp liệt kê đủ 5 bước (kể cả bước added by Jig), nút Run 5 steps, chỉ một hộp, gửi ke_ma; danh sách đổi thì mở lại một lần; luồng toàn GET vẫn hỏi', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.setEnv('PROD');
+  try {
+    let hop = 0;
+    const doc5 = { loi: 'This flow has 3 write requests. Confirm once to run it on PROD.', can_xn: true, ghi: 3, ids: KE5.map((b) => b.id), them: { s0: ['token'] }, buoc_ke: KE5, ke_ma: 'm1' };
+    await mo({ '/api/trang': PRODC(), '/api/luong/doc': doc5, '/api/luong': RUN_OK });
+    const od = window.JIG.modal; window.JIG.modal = (o) => { hop++; return od.call(window.JIG, o); };
+    try {
+      bam($('[data-run]')); await ngat(10);
+      let m = modal();
+      assert.equal(chu(m.querySelector('.modal-head h2')), 'Run a flow on PROD?');
+      const li = [...m.querySelectorAll('.ap-flow-ke li')];
+      assert.equal(li.length, 5, 'đủ 5 bước');
+      assert.match(chu(li[0]), /Sign in.*added by Jig/);
+      assert.match(chu(li[4]), /DELETE.*\{\{memberId\}\}/);
+      const b = [...m.querySelectorAll('.modal-foot .btn')].pop();
+      assert.equal(chu(b), 'Run 5 steps');
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam(b); await ngat(10);
+      const runs = goi.filter((x) => x[0] === '/api/luong');
+      assert.equal(runs.length, 1);
+      assert.ok(runs[0][1].ke_ma === 'm1' && runs[0][1].xac_nhan === 'PROD' && runs[0][1].ma_xn === 'ma-12345', JSON.stringify(runs[0][1]));
+      assert.equal(hop, 1, 'chỉ một hộp cho cả luồng');
+      assert.ok(!modal());
+      // danh sách đổi giữa lúc xem và lúc chạy: cầu trả buoc_ke mới, trang mở lại hộp một lần với danh sách mới, gửi ke_ma mới
+      let lan = 0; hop = 0;
+      cau['/api/luong'] = () => (lan++ ? RUN_OK : { loi: 'The flow changed. Confirm again.', can_xn: true, ghi: 3, buoc_ke: KE5.slice(1), ke_ma: 'm2' });
+      goi.length = 0;
+      bam($('[data-run]')); await ngat(10);
+      m = modal();
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam([...m.querySelectorAll('.modal-foot .btn')].pop()); await ngat(10);
+      m = modal();
+      assert.ok(m && m.querySelectorAll('.ap-flow-ke li').length === 4, 'mở lại với danh sách mới');
+      goVao(m.querySelector('[data-e]'), 'PROD'); goVao(m.querySelector('[data-c]'), 'ma-12345');
+      bam([...m.querySelectorAll('.modal-foot .btn')].pop()); await ngat(10);
+      assert.deepStrictEqual(goi.filter((x) => x[0] === '/api/luong').map((x) => x[1].ke_ma), ['m1', 'm2']);
+      assert.equal(hop, 2);
+      // luồng toàn GET ở PROD: cầu báo can_xn, ghi 0: vẫn có hộp, không có «(0 write requests)»
+      cau['/api/luong/doc'] = { loi: 'This flow has 1 request. Confirm once to run it on PROD.', can_xn: true, ghi: 0, ids: ['h1'], them: {}, buoc_ke: [KE5[1]], ke_ma: 'g1' };
+      cau['/api/luong'] = RUN_OK; goi.length = 0; hop = 0;
+      bam($('[data-r="h1"]')); bam(mucMenu('flow')); await ngat(10);
+      m = modal();
+      assert.ok(m && m.querySelectorAll('.ap-flow-ke li').length === 1 && !/write request/.test(chu(m)), 'luồng toàn GET ở PROD vẫn hỏi');
+      assert.equal(chu([...m.querySelectorAll('.modal-foot .btn')].pop()), 'Run 1 step');
+      bam(m.querySelector('.modal-foot .btn')); await ngat();
+      assert.ok(!goi.some((x) => x[0] === '/api/luong'), 'Cancel: không chạy');
+    } finally { window.JIG.modal = od; }
+  } finally { window.JIG.setEnv('SIT'); }
+});
+
+// ── AC-415 (D-80, FR-243): màn API luôn có PROD, không theo cờ PROD của Project (JIG_ENVS chỉ có env thấp) ──
+const LOW = ['SIT', 'UAT', 'PREPROD'];
+const KC_KD = { nguon: 'keycloak', trang_thai: 'khong_dung', ma: null, ly_do: 'No Keycloak PROD settings in API.', sua: 'setup:prod:keycloak', danh_tinh: null };
+async function moLow(envNho, them = {}, jigEnvs = LOW) {
+  const cu = window.JIG_ENVS;
+  window.JIG_ENVS = jigEnvs.slice();
+  window.JIG_CU = { envNho: () => envNho };
+  return { cu, k: await mo({ '/api/prod': KC_KD, '/api/prod/kiem': KC_KD, ...them }) };
+}
+const xongLow = (cu) => { window.JIG_ENVS = cu; delete window.JIG_CU; window.JIG.setEnv('SIT'); };
+
+test('AC-415 JIG_ENVS không có PROD: thanh env có PROD ở cuối; ngăn kéo có Base URL, Variables, Realm PROD; hộp Import có đích PROD', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: [...LOW, 'PROD'] } });
+  try {
+    assert.deepStrictEqual([...$$('#env-chung button')].map(chu), ['SIT', 'UAT', 'PREPROD', 'PROD']);
+    chonMenu('settings');
+    const dr = $('.drawer');
+    assert.ok(dr.querySelector('[data-goc="PROD"]') && dr.querySelector('[data-bien="PROD"]') && dr.querySelector('[data-realm="PROD"]'), 'ô PROD trong ngăn kéo');
+    bam(dr.querySelector('[data-close]')); await ngat();
+    bam($('[data-import]')); await ngat();
+    const m = modal();
+    assert.deepStrictEqual([...m.querySelectorAll('#ap-imp-env option')].map(chu), ['SIT', 'UAT', 'PREPROD', 'PROD'], 'Q-415-3: Import env cho chọn PROD');
+    bam(m.querySelector('.modal-foot .btn')); await ngat();
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 cầu chưa trả envs (trang dùng env của khung): ngăn kéo vẫn có Base URL, Realm PROD, đúng một lần', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: [] } });
+  try {
+    chonMenu('settings');
+    const dr = $('.drawer');
+    assert.equal(dr.querySelectorAll('[data-goc="PROD"]').length, 1, 'Base URL PROD');
+    assert.ok(dr.querySelector('[data-realm="PROD"]'), 'Realm PROD');
+    bam(dr.querySelector('[data-close]')); await ngat();
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 Project cũ còn PROD trong JIG_ENVS và envs của cầu: PROD đúng một lần, ở cuối', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('SIT', { '/api/trang': { ...C0(), envs: ['SIT', 'PROD', 'UAT'] } }, ['SIT', 'PROD', 'UAT']);
+  try {
+    assert.deepStrictEqual([...$$('#env-chung button')].map(chu), ['SIT', 'UAT', 'PROD']);
+  } finally { xongLow(cu); }
+});
+
+test('AC-415 mở app mới (sessionStorage trống, env nhớ lâu dài không phải PROD): API không mở ở PROD', async () => {
+  if (!window.JIG) await mo();
+  for (const nho of [null, 'UAT']) {
+    window.JIG.env = '';
+    const { cu } = await moLow(nho);
+    try {
+      assert.notEqual(window.JIG.env, 'PROD', 'env nhớ ' + nho);
+      assert.equal(window.JIG.env, nho || 'SIT');
+      assert.equal($('#env-chung [aria-selected="true"]').getAttribute('data-env'), nho || 'SIT');
+    } finally { xongLow(cu); }
+  }
+});
+
+test('AC-415 đã chọn PROD trong cửa sổ (Q-415-2), Project không cờ PROD: mở API vẫn ở PROD, không toast «No PROD here»', async () => {
+  if (!window.JIG) await mo();
+  window.JIG.env = 'SIT';
+  const { cu } = await moLow('PROD');
+  try {
+    const n0 = toasts().length;
+    window.khiMo(); window.nhanEnv('PROD'); await ngat();
+    assert.equal(window.JIG.env, 'PROD');
+    assert.equal($('#env-chung [aria-selected="true"]').getAttribute('data-env'), 'PROD');
+    assert.ok(!toasts().slice(n0).some((t) => /No PROD here/.test(t)), 'không báo No PROD here');
+  } finally { xongLow(cu); }
 });

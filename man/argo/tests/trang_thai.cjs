@@ -112,6 +112,10 @@ async function dung(page) {
       return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only) } : k);
     }
     if (p === '/argo/vi-sao' && a) return json(rt, viSao(a, now));
+    if (p === '/argo/log/c' && a) { // AC-512: container của pod (cầu: argo_log.containers)
+      const x = (viSao(a, now).pods || []).find((y) => y.ten === u.searchParams.get('pod'));
+      return json(rt, x ? { ns: x.ns, containers: x.containers } : { loi: 'khong-pod', cau: 'This pod is no longer in this app. Refresh Why?.' });
+    }
     if (p === '/argo/ban' && a) return json(rt, { chu: `Release ${a.tag}`, ai: a.syncedBy });
     if (p === '/argo/commit') {
       const c = Object.fromEntries(u.searchParams.getAll('c').map((x) => { const [r, t] = x.split('='); return [`${r}|${t}`, { id: (t.split('-').pop() + '000').slice(0, 8), tieu_de: `Release ${t}`, tac_gia: 'khoalv' }]; }));

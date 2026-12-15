@@ -4,8 +4,8 @@
 //   - Fetch PROD ghi tệp làm việc aws_secrets_prod.json (không bản .fetch-): nút Fetch của nhóm PROD, hộp gõ PROD (thay ô mã xác nhận của 1.22, Q-M2);
 //   - Fill secrets PROD thấy field của tệp làm việc: ngăn kéo Fill (D-23, D-56), env PROD;
 //   - Push to AWS PROD: dry-run so tệp làm việc PROD với AWS, chưa ghi gì; hộp đẩy PROD danger, gõ PROD, không mã; viền PROD theo env của tab (M-SM9);
-//   - «vai Developer bị chặn ở PROD» của 1.22: vai đã bỏ (Khung Midnight, GOP-Y §7); chốt của PROD nay là phiên PROD (D-22): đăng xuất PROD thì Fetch,
-//     reveal, kế hoạch Push ở PROD đều bị cầu từ chối, liệt kê tên vẫn được.
+//   - AC-386 (FR-238, D-78): không còn phiên PROD. Quyền là của AWS (C-PROD-1, aws giả trả sts); ở Jig chốt PROD là gõ «PROD»: Fetch không gõ bị cầu
+//     từ chối, gõ đúng thì chạy; Show một field, kế hoạch Push chạy thật; liệt kê tên không có value.
 const q = (s) => cd('sm').querySelector(s), qq = (s) => [...cd('sm').querySelectorAll(s)];
 const nk = async () => (await fetch('/__e2e/nk', { cache: 'no-store' })).json();
 const post = async (duong, than) => (await fetch(duong, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(than) })).json();
@@ -15,8 +15,8 @@ const hopMo = () => [...cd('sm').querySelectorAll('.backdrop')].filter((b) => !b
 const nutCuoi = () => [...hopMo().querySelectorAll('.modal-foot .btn')].pop();
 
 KB.batDau = buoc('PROD', async () => {
-  await post('/phien-prod/dang-nhap', {}); const p = await cho(async () => { const k = await (await fetch('/phien-prod')).json(); return !k.dang && k; }, 15);
-  kiem('PROD', 'đăng nhập PROD riêng (AWS CLI giả) xong, có hạn', p && p.co, p);
+  const p = await cho(async () => { const k = await (await fetch('/sm/prod?moi=1', { cache: 'no-store' })).json(); return k.trang_thai !== 'dang_kiem' && k; }, 15);
+  kiem('AC-386', 'C-PROD-1 của AWS PROD (aws giả sts) sẵn sàng, không bước đăng nhập PROD riêng', p && p.trang_thai === 'san_sang', p);
   await sangMan('secret'); await xong('sm'); window.jigNapLai(['sm']); await ngu(800); await xong('sm'); await cho(() => q('.sm-pick-acct'), 15); await ngu(1500);
 });
 KB.fetchProd = buoc('PROD', async () => {
@@ -55,12 +55,18 @@ KB.pushProd = buoc('PROD', async () => {
   bam(hopMo().querySelector('.modal-foot .btn')); await ngu(400);
   kiem('PROD', 'Cancel: không gửi /sm/day', !(await nk()).sk.slice(m).some((x) => x[0] === 'sm' && x.includes('--execute')));
 });
-KB.dangXuat = buoc('PROD', async () => {
-  await post('/phien-prod/dang-xuat', {}); await ngu(500);
-  const f = await post('/sm/fetch-mot', { profile: 'prod-admin', env: 'PROD', ten: ['pay/prod/order-svc'], xac_nhan: 'PROD' });
+KB.khongPhien = buoc('AC-386', async () => {
+  const ten = ['pay/prod/order-svc'];
+  const f0 = await post('/sm/fetch-mot', { profile: 'prod-admin', env: 'PROD', ten });
+  const f1 = await post('/sm/fetch-mot', { profile: 'prod-admin', env: 'PROD', ten, xac_nhan: 'UAT' });
+  kiem('AC-386', 'Fetch PROD không gõ hay gõ sai «PROD»: cầu từ chối (can_go_env), không vì phiên', f0.can_go_env === 'PROD' && f1.can_go_env === 'PROD' && !f0.ok && !f1.ok, [f0, f1]);
+  const f = await post('/sm/fetch-mot', { profile: 'prod-admin', env: 'PROD', ten, xac_nhan: 'PROD' });
+  kiem('AC-386', 'Fetch PROD gõ «PROD», AWS (giả) đủ quyền: chạy', !!f.ok && !f.loi, f);
+  const a = await (await fetch('/sm/gia-tri?env=PROD&secret=pay%2Fprod%2Forder-svc', { cache: 'no-store' })).json();
   const r = await (await fetch('/sm/gia-tri?env=PROD&secret=pay%2Fprod%2Forder-svc&field=CUA', { cache: 'no-store' })).json();
+  kiem('AC-386', 'reveal PROD: không field thì chỉ tên (che, AC-384); Show một field chạy thật', a.an === true && !JSON.stringify(a).includes('acc-pay') && r.gt && r.gt.CUA === 'acc-pay-gia', [a, r]);
   const p = await post('/sm/day-thu', { env: 'PROD' });
+  kiem('AC-386', 'kế hoạch Push PROD chạy (không chốt phiên)', !p.loi && Array.isArray(p.muc), p);
   const l = await (await fetch('/sm/ds?profile=prod-admin', { cache: 'no-store' })).json();
-  kiem('PROD', 'không có phiên PROD: Fetch, reveal, kế hoạch Push ở PROD đều bị từ chối, không lộ value (D-22)', !!f.loi && !f.ok && !!r.loi && !('gt' in r) && !!p.loi && !p.muc, [f, r, p]);
-  kiem('PROD', 'không có phiên PROD: vẫn liệt kê tên secret PROD (D-22), không value', Array.isArray(l.own) && l.own.some((x) => x.name === 'pay/prod/order-svc') && !JSON.stringify(l).includes('acc-pay'), l);
+  kiem('PROD', 'liệt kê tên secret PROD, không value', Array.isArray(l.own) && l.own.some((x) => x.name === 'pay/prod/order-svc') && !JSON.stringify(l).includes('acc-pay'), l);
 });

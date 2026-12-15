@@ -1,7 +1,7 @@
 // FR-133, FR-135, FR-136 (AC-202, AC-205, AC-206, AC-207) phần trang: header Project và workspace ở mọi yêu cầu, Khung đổi Project, Jenkins gộp nhiều Project, ghi từng Project,
 // thanh chọn Project ở Trigger, Secrets, API, Waiting mở mục không đổi Project. Mã thật của các trang trên DOM giả; cầu giả trả theo X-Jig-Project.
 // Hai Project trùng tên repo, trùng số build, cố ý trùng cả một URL Jenkins.
-const test = require('./go_122.cjs')(require('node:test'), [
+const test = require('./go_122.cjs')(require('./go_122.cjs')(require('node:test'), [
   "AC-202 mọi yêu cầu của mọi trang mang X-Jig-Project và X-Jig-Workspace của trang, ngay từ lượt đầu",
   "AC-202 All projects: header workspace rỗng nhưng có mặt; thiếu cả hai thì không gửi, yêu cầu như cũ",
   "AC-202 nơi gọi tự đặt header thì giữ, cả khi viết khác hoa thường hay dùng Headers; không đụng phần còn lại của yêu cầu",
@@ -46,7 +46,10 @@ const test = require('./go_122.cjs')(require('node:test'), [
   "AC-207 Waiting chưa có workspace: mục của Project khác đổi Project qua Khung như cũ; không đổi được thì bỏ ý định",
   "AC-208 cửa sổ phụ không đặt số Dock, số trên thanh bên vẫn báo; cửa sổ chính thì cả hai",
   "SM-WC1 Export CSV của Activity log: chưa có workspace thì nút không có thuộc tính title; workspace nhiều Project thì nói xuất mọi Project, chọn một Project thì bỏ",
-], "trang Waiting, Jenkins, GitLab, Argo, API 1.22; xem gộp nhiều Project nay ở test Midnight của từng màn (jenkins_midnight M-J11, git_midnight, argo_midnight, cho_midnight, api_trang)");
+], "trang Waiting, Jenkins, GitLab, Argo, API 1.22; xem gộp nhiều Project nay ở test Midnight của từng màn (jenkins_midnight M-J11, git_midnight, argo_midnight, cho_midnight, api_trang)"), [  // AC-392: trang Secrets 1.22 (secret.js) gỡ
+  "AC-202 workspace của trang theo JIG_WS: nhớ env đúng chỗ dù jig-ws-dang chưa có; trang-thai báo workspace khác (đã xoá) thì trang không tự sang",
+  "AC-207 Secrets mở ô từ Jenkins: ô của Project khác thì để nguyên cho trang sắp nạp; đúng Project thì mở và xoá khoá",
+], 'trang Secrets 1.22 gỡ ở AC-392');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -92,7 +95,7 @@ async function mo(cc, { tt = TT(), jig = 'cfm', jigWs, dap = {}, phien = {}, kho
     if (d === '/thay-doi') return { env: 'UAT', repo: 'order-svc', tu: 'v0', den: 'v1', so_commit: 1, commit: [{ sha: ma || 'khong', tieu_de: 't', tac_gia: 'An' }], link: '' };
     if (d === '/build') return { url: decodeURIComponent(u.split('url=')[1]), dang: false, kq: 'FAILURE', repo: 'order-svc', so: 1, env: 'UAT', ms: 1000, vi_sao: { stage: 'Test', dong: [{ chu: 'x' }] } };
     if (d.startsWith('/viec/')) return { trang_thai: 'xong', log: 'log của ' + ma, build: [] };
-    if (d === '/phien-prod') return { co: false, vai_ops: false }; if (d === '/sm/truong') return { service: [], tep: 'x.json' }; if (d === '/sm/tep') return { tep: [] }; if (d === '/sm/sso') return { profile: [], phien: [] };
+    if (d === '/sm/truong') return { service: [], tep: 'x.json' }; if (d === '/sm/tep') return { tep: [] }; if (d === '/sm/sso') return { profile: [], phien: [] };
     if (d === '/api/trang') return { goc: {}, bien: {}, kc: { realm: {} }, req: [], bo: {} }; if (d === '/du-an/doi') return { ok: true };
     return {};
   };

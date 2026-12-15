@@ -13,7 +13,10 @@ const { taoDom } = require('./dom_gia.cjs');
 const { napSsh, napTrang, ngat } = require('./nap_ssh.cjs');
 const doc_ = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const thuong = (x) => JSON.parse(JSON.stringify(x));
-const CHUNG = doc_('ui/chung.js'), GD = CHUNG.slice(CHUNG.indexOf('const GD_KHOA='), CHUNG.indexOf('// FR-101 (decision 23/11)'));
+// Khối GD của chung.js: từ khai báo GD_KHOA tới chú thích ngay sau gdFont. Mốc mất thì báo rõ, không để vm ném ReferenceError.
+const CHUNG = doc_('ui/chung.js');
+const moc = (chu, tu = 0) => { const i = CHUNG.indexOf(chu, tu); assert.ok(i >= 0, `không tìm thấy mốc ${JSON.stringify(chu)} trong ui/chung.js — sửa mốc ở tests/giao_dien.test.cjs`); return i; };
+const GD_DAU = moc('const GD_KHOA='), GD = CHUNG.slice(GD_DAU, moc('// FR-55, PRD §6', GD_DAU));
 const CD = doc_('man/setup/trang/setup.html'), SHELL = doc_('shell.html'), SWIFT = doc_('app/main.swift');
 
 // Trang giả: localStorage, sự kiện storage và jig-gd, app nhận giaoDien

@@ -124,7 +124,15 @@ export function createTerm(host, parentEl, opts = {}) {
   term.onBinary((s) => send(Uint8Array.from(s, (c) => c.charCodeAt(0) & 255)));
   term.onResize(({ cols, rows }) => cmd({ t: 'r', c: cols, r: rows }));
   const refit = () => { try { if (el.getClientRects().length && fit) fit.fit(); } catch { /* đang ẩn */ } };
-  x.ro = W.ResizeObserver ? new W.ResizeObserver(refit) : null;
+  // AC-458: mỗi lần đổi cỡ là một {t:'r'} → SIGWINCH, tmux và TUI trên Host vẽ lại. Đang kéo thanh chia (.sh-grid.resizing) thì bỏ,
+  // sh.js refit một lần khi thả; ngoài lúc kéo thì gộp các lần đổi trong một khung hình.
+  let fitRaf = 0;
+  const onRo = () => {
+    if (el.closest('.sh-grid.resizing')) return;
+    if (typeof W.requestAnimationFrame !== 'function') return refit();
+    if (!fitRaf) fitRaf = W.requestAnimationFrame(() => { fitRaf = 0; if (!x.gone) refit(); });
+  };
+  x.ro = W.ResizeObserver ? new W.ResizeObserver(onRo) : null;
   if (x.ro) x.ro.observe(el);
   refit();
   return Object.assign(x, {
@@ -144,6 +152,7 @@ export function createTerm(host, parentEl, opts = {}) {
       if (x.ws) x.ws.close();
       if (x.ime) x.ime.dispose();
       if (x.ro) x.ro.disconnect();
+      if (fitRaf && W.cancelAnimationFrame) W.cancelAnimationFrame(fitRaf);
       term.dispose(); el.remove();
     },
   });

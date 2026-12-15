@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from cau import activity, config, owner
+from cau import activity, config, owner, runner
 
 from man.argo.cau import argo
 LINE_MAX = 2000
@@ -48,17 +48,82 @@ def hide(text: str) -> tuple[str, int]:
     return text, n
 
 
-def target(app: str, pod: str, container: str) -> tuple[dict | None, dict | None]:
-    """Pod phải nằm trong resource-tree của app (đọc qua Why?, đệm 10 giây), container phải thuộc pod; env từ bảng Argo của Project."""
+DICH_TTL = 60  # AC-512: giây một mục pod -> (ns, container) sống trong đệm argo-logdich:<app>
+
+
+def _why_pod(app: str, pod: str) -> dict | None:
+    """Pod trong đệm Why? còn hạn của app (chỉ đọc runner.memory, không gọi why): trang vừa mở Why? thì không cần hỏi Argo nữa."""
+    got = runner.memory.get(runner.counter_lock("argo-why:" + app))
+    if not got or got[0] <= time.time() or not isinstance(got[1], dict) or got[1].get("loi"):
+        got = runner.memory.get(runner.counter_lock("argo-why-ngoai:" + app))  # AC-552: Why? chỉ đọc của app ngoài Project
+    if not got or got[0] <= time.time() or not isinstance(got[1], dict) or got[1].get("loi"):
+        return None
+    p = next((x for x in got[1].get("pods") or [] if isinstance(x, dict) and x.get("ten") == pod), None)
+    return {"ns": p["ns"], "containers": list(p["containers"])} if p and p.get("containers") else None
+
+
+def pod_of(env: str, app: str, pod: str) -> dict:
+    """AC-512 (FR-275): {ns, containers} của một pod của app, hay {"loi": kiểu}. Đệm argo-logdich:<app> ({pod: (hạn, {ns, containers})}, 60 giây,
+    runner.memo theo Project); pod chưa có thì lấy từ đệm Why? còn hạn, không thì một tiến trình con `argo_token.py log-dich` (resource-tree + manifest pod,
+    hai request). Tên đã che (argo.clean) trước khi đệm. argo_xoa.work bỏ đệm này cùng argo-why."""
+    lock = "argo-logdich:" + app
+    for _ in range(2):  # lượt gộp (single_flight) của pod khác cùng app không có pod này: đọc thêm một lượt
+        now = time.time()
+        got = runner.memory.get(runner.counter_lock(lock))
+        pods = {k: v for k, v in (got[1] if got and got[0] > now and isinstance(got[1], dict) else {}).items() if v[0] > now}
+        if pod in pods:
+            return pods[pod][1]
+        seen = _why_pod(app, pod)  # Why? vừa đọc: chép sang đệm 60 giây, không request nào
+
+        def fetch(pods=pods, seen=seen):
+            v = seen
+            if v is None:
+                k = argo.child("log-dich", env.lower(), app, pod)
+                if k.get("loi"):
+                    return {"loi": str(k["loi"])}
+                v = {"ns": argo.clean(k.get("ns"), 253), "containers": [argo.clean(c, 253) for c in k.get("containers") or [] if isinstance(c, str)]}
+            return {**pods, pod: (time.time() + DICH_TTL, v)}
+        k = runner.memo(lock, DICH_TTL, fetch, True)
+        if k.get("doi_du_an"):
+            return k
+        if k.get("loi"):
+            return {"loi": str(k["loi"])}
+        if pod in k:
+            return k[pod][1]
+    return {"loi": "argo"}
+
+
+def target(app: str, pod: str, container: str, doc: bool = False) -> tuple[dict | None, dict | None]:
+    """Pod phải nằm trong resource-tree của app, container phải thuộc pod; env từ ánh xạ app của Project (AC-511). AC-512: không chạy Why? đầy đủ (pod_of).
+    doc (AC-552): đường chỉ đọc nhận cả app vừa tìm thấy ngoài Project (argo.read_target_doc)."""
     if not NAME_RE.fullmatch(pod or "") or not NAME_RE.fullmatch(container or ""):
         return None, refusal("khong-pod")
-    w = argo.why(app)
-    if w.get("loi"):
-        return None, w
-    p = next((x for x in w.get("pods") or [] if x["ten"] == pod), None)
-    if not p or container not in p["containers"]:
+    env, refuse = argo.read_target_doc(app)[:2] if doc else argo.read_target(app)
+    if refuse:
+        return None, refuse
+    p = pod_of(env, app, pod)
+    if p.get("doi_du_an"):
+        return None, p
+    if p.get("loi"):
+        return None, refusal(p["loi"])
+    if container not in p["containers"] or not NAME_RE.fullmatch(p["ns"] or ""):
         return None, refusal("khong-pod")
-    return {"env": w["env"], "app": app, "pod": pod, "ns": p["ns"], "c": container}, None
+    return {"env": env, "app": app, "pod": pod, "ns": p["ns"], "c": container}, None
+
+
+def containers(app: str, pod: str, doc: bool = False) -> dict:
+    """GET /argo/log/c (AC-512): container của một pod để trang chọn, cùng đường với target (không Why?). {ns, containers} hay câu lỗi. doc: như target."""
+    if not NAME_RE.fullmatch(pod or ""):
+        return refusal("khong-pod")
+    env, refuse = argo.read_target_doc(app)[:2] if doc else argo.read_target(app)
+    if refuse:
+        return refuse
+    p = pod_of(env, app, pod)
+    if p.get("doi_du_an"):
+        return p
+    if p.get("loi"):
+        return refusal(p["loi"])
+    return {"ns": p["ns"], "containers": p["containers"]}
 
 
 class Line(str):
@@ -121,10 +186,10 @@ def shown(text: str) -> tuple[str, int]:
     return (text[:LINE_MAX] + "…" if len(text) > LINE_MAX else text), n
 
 
-def view(app: str, pod: str, container: str, previous: bool, full: bool) -> dict:
+def view(app: str, pod: str, container: str, previous: bool, full: bool, doc: bool = False) -> dict:
     """GET /argo/log: 200 dòng cuối; full: cả log của lần chạy, trần 50 000 dòng hay 10 MB, giữ phần cuối. Mỗi dòng che rồi mới cắt 2 000 ký tự.
     Dòng chưa che chỉ nằm trong bộ nhớ của lượt đọc này."""
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return refuse
     keep, raw_size, total, end = collections.deque(), 0, 0, "argo"
@@ -171,10 +236,10 @@ def place(tmp: Path, folder: Path, base: str) -> str:
     raise OSError("no free name")
 
 
-def download(app: str, pod: str, container: str, previous: bool) -> dict:
+def download(app: str, pod: str, container: str, previous: bool, doc: bool = False) -> dict:
     """POST /argo/log/tai: cả log của lần chạy đang chọn vào ~/Downloads. Cầu che từng dòng rồi ghi thẳng vào tệp tạm cạnh đích, xong mới đổi tên:
     hỏng giữa chừng thì xoá tệp tạm, Downloads không có tệp dở. Vượt 200 MB thì giữ phần cuối, dòng đầu tệp ghi đã cắt. Activity chỉ có tên và số đếm."""
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return refuse
     folder = Path.home() / "Downloads"
@@ -272,13 +337,13 @@ def alive() -> int:
         return sum(1 for p in streams.values() if p.poll() is None)
 
 
-def follow(h, app: str, pod: str, container: str, previous: bool, win: str) -> None:
+def follow(h, app: str, pod: str, container: str, previous: bool, win: str, doc: bool = False) -> None:
     """GET /argo/log/song: dòng đầu là 200 dòng cuối (tail), rồi dòng mới tới đâu đẩy tới đó. Mỗi dòng {"l": chữ đã che, cắt 2 000 ký tự, "t": giờ Argo};
     hết luồng {"het": ""} hay {"het": kiểu lỗi, "cau": câu}. Dòng rỗng là nhịp giữ kết nối."""
     import queue
     if not WIN_RE.fullmatch(win or ""):
         return h._json({"loi": "argo", "cau": "Bad request."}, 400)
-    t, refuse = target(app, pod, container)
+    t, refuse = target(app, pod, container, doc)
     if refuse:
         return h._json(refuse)
     p = subprocess.Popen(command(t, previous, TAIL, True), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",

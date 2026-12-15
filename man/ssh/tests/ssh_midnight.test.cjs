@@ -433,6 +433,7 @@ test('FR-205, FR-206 (AC-298): tab tệp cùng hàng với terminal; Unsaved cha
   assert.deepEqual(S.$$('[data-mode]').map((b) => b.textContent.trim()), ['Code', 'Preview']);
   assert.ok(S.$('[data-save]').disabled);
   assert.equal(S.$('[data-claude]'), null, 'cụm terminal chỉ hiện khi tab terminal');
+  await S.bam('[data-mode="code"]'); await S.ngat(10); // AC-462: .md mở ở Preview, chuyển Code để gõ
   const ta = S.$('.sh-ed-ta'); ta.value = 'abcd'; ta.oninput(); await S.ngat();
   assert.equal(S.chu('[data-fstate]'), 'Unsaved changes');
   assert.ok(S.$('.sh-tab.file .sh-dirty') && S.$('.sh-row[data-p="/home/u/notes.md"] .sh-dirty'));

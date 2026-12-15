@@ -32,7 +32,7 @@ LOI = [
     ("trang màn Git nạp tệp của màn Argo", append("man/git/trang/git.html", '\n<script src="/man/argo/trang/argo.js"></script>\n'), "màn git nạp tệp của màn argo"),
     ("nguon/ import man/", append("nguon/jenkins/client.py", "\nimport man.cho.cau  # lỗi cố ý\n"), "nguon/ không được nạp mã của man/"),
     ("ui/ nạp tệp của man/", append("ui/chung.js", "\nfetch('/man/ssh/trang/ssh.css');\n"), "ui/ không được nạp tệp của man/"),
-    ("CSS màn Secrets không tiền tố", append("man/secret/trang/secret.css", "\n.nut-moi { color: red; }\n"), "selector CSS không mang tiền tố .sm-: .nut-moi"),
+    ("CSS màn Secrets không tiền tố", append("man/secret/trang/sm.css", "\n.nut-moi { color: red; }\n"), "selector CSS không mang tiền tố .sm-: .nut-moi"),
     ("CSS trong <style> của Setup không tiền tố", after("man/setup/trang/setup.html", "<style>", "\nh9 { margin: 0; }\n"), "selector CSS không mang tiền tố .st-: h9"),
     ("JS màn Argo thêm tên toàn cục", append("man/argo/trang/argo.js", "\nglobalThis.hamMoiCoY = () => {};\n"), "tên toàn cục khác JIG: hamMoiCoY"),  # argo.js là ES module (FR-169): khai ở cột 0 không toàn cục
     ("JS màn Waiting gắn window.X", append("man/cho/trang/cho.js", "\nwindow.choMoi = 1;\n"), "tên toàn cục khác JIG: choMoi"),

@@ -58,6 +58,8 @@
 .jk-act .btn>span{transform:scale(.8);margin:-4px}
 .jk-whyb{border-color:color-mix(in srgb,var(--err) 50%,var(--line-strong));color:var(--err-ink)}
 .jk-whyb.on{background:var(--err-soft);border-color:var(--err)}
+/* AC-605 (C-PROD-2): nút ghi PROD theo quyền job, lý do .pg-why (ui.css) ngay dưới nút, căn phải trong cột thao tác */
+.jk-pgw{display:inline-flex;flex-direction:column;align-items:flex-end;max-width:240px;text-align:right}
 .jk-fix{border-color:color-mix(in srgb,var(--accent) 55%,var(--line-strong));color:var(--accent-ink)}
 .jk-fix:hover{box-shadow:var(--glow)}
 
@@ -103,6 +105,7 @@
 .jk-tl{max-height:calc(100vh - 230px);overflow:auto}
 .jk-trow{grid-template-columns:20px minmax(0,1fr) 150px 190px;cursor:pointer}
 .jk-trow .faint{font-size:var(--fs-xs)}
+.jk-trow.jk-toff{cursor:default}.jk-trow.jk-toff .jk-name{color:var(--ink-2)}
 .jk-tsel{height:28px;font-size:var(--fs-xs);font-family:var(--mono)}
 .jk-tfoot{display:flex;align-items:center;gap:var(--s-4);margin-top:var(--s-5)}
 .jk-tfoot .grow{flex:1}

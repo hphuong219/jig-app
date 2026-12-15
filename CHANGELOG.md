@@ -6,8 +6,61 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-14
+
+### Cài đặt
+- Máy chạy 2.2.0 hay 2.2.1: bấm Jig > Check for Updates… như thường, cập nhật chạy bình thường; token, cấu hình và dữ liệu trang giữ nguyên. Máy chạy bản cũ hơn xem mục Cài đặt của [2.2.0].
+- Từ bản này Jig ký bằng chứng chỉ cố định «Jig Release Signing» (tự ký) thay cho ký ad-hoc.
+- Sau khi lên 2.2.2, macOS hỏi lại Full Disk Access (đọc đăng nhập Argo từ Chrome), Documents và Downloads một lần cuối. Cách cấp lại: System Settings › Privacy & Security › Full Disk Access, chọn Jig rồi bấm − để xoá, bấm + thêm lại /Applications/Jig.app, rồi Cmd+Q Jig và mở lại. Từ 2.2.3 trở đi, macOS giữ các quyền này qua mỗi lần cập nhật.
+- Chrome Safe Storage có thể vẫn hỏi «Always Allow» sau mỗi bản cập nhật.
+- Jig vẫn không notarize: cài dmg lần đầu Gatekeeper vẫn chặn khi mở (Open Anyway ở Privacy & Security, như trước).
+
+### Sửa
+- Secrets › Compare with code: Project thêm gồm repo ClassForMe (vd classforme-viper) so đủ các repo ClassForMe, kể cả khi trong Project có repo web; trước đây chỉ so 2 repo web. Không cần Rescan lại.
+- Secrets › Fetch all ở SIT, PT, UAT, PREPROD không còn hỏng cả lô khi AWS từ chối đọc một secret: Jig bỏ qua secret đó, ghi các secret đọc được và báo «N skipped».
+
+## [2.2.1] - 2026-12-14
+
+### Cài đặt
+- Máy chạy 2.2.0: bấm Jig > Check for Updates… để cập nhật; token, cấu hình và dữ liệu trang giữ nguyên. Máy chạy bản cũ hơn xem mục Cài đặt của [2.2.0].
+- Jig vẫn ký ad-hoc, không notarize: sau khi cập nhật, macOS có thể hỏi lại quyền Full Disk Access (đọc đăng nhập Argo từ Chrome) và «Always Allow» cho Chrome Safe Storage. Nếu Argo không đọc được đăng nhập Chrome: mở System Settings › Privacy & Security › Full Disk Access, chọn Jig rồi bấm − để xoá, bấm + thêm lại /Applications/Jig.app, rồi Cmd+Q Jig và mở lại.
+
+### Sửa
+- SSH › Upload: tải tệp lên Host không còn bị cầu từ chối (403); Jig gửi đúng Content-Type như các thao tác SSH khác.
+
+## [2.2.0] - 2026-12-14
+
+### Cài đặt
+- Máy chạy 2.1.2: bản 2.1.2 chưa có nút Check for Updates…, nên cài 2.2.0 bằng tay một lần (`Jig-2.2.0.jigupdate` qua Install Update from File…, hay `Jig-2.2.0.dmg`). Từ 2.2.0 trở đi bấm Jig > Check for Updates…. Máy chạy 2.1.1 trở về trước cài `Jig-2.2.0.dmg` (khoá ký đổi ở 2.1.2).
+- Jig vẫn ký ad-hoc, không notarize: sau khi cài bản mới, macOS có thể hỏi lại quyền Full Disk Access (đọc đăng nhập Argo từ Chrome), Documents, Downloads và «Always Allow» cho Chrome Safe Storage. Token, cấu hình và dữ liệu trang giữ nguyên.
+
+### Thêm
+- Jig > Check for Updates…: hỏi GitHub Releases (appcast và zip ký EdDSA) và cài bản mới, giữ dữ liệu. Chỉ hỏi mạng khi bấm; `.jigupdate` vẫn cài được.
+- Setup › Connections: hộp «PROD access» ở đầu, cho biết từng nguồn PROD (Jenkins, Argo, AWS, Keycloak) đã sẵn sàng chưa; chỉ báo Connections trên thanh trên ghi «PROD n/m ready», Fix in Setup tới nguồn đầu tiên chưa sẵn sàng.
+- Tự về env thấp nhất sau 15 phút không thao tác ở PROD, theo từng cửa sổ; phút cuối có toast Stay on PROD. Bật sẵn; tắt hay đổi 5, 15, 30 phút ở Setup › Security.
+- Argo: khối «Other apps» dưới bảng tìm app ngoài Project (gõ từ 3 ký tự), chỉ đọc (log, Why?); nút «Add this repo to Project…» thêm repo của app đó vào Project.
+- Màn Git đọc được MR của repo thuộc nhóm GitLab khác khi repo đó đã thêm vào Project.
+- Thao tác dài (Find, Rescan, lệnh SSH, gọi HTTP) có chỉ báo đang chạy và Cancel được.
+- Sign in AWS dùng PKCE khi AWS CLI từ 2.22, không còn phải chép mã thiết bị; CLI cũ vẫn dùng device code.
+
+### Đổi
+- Bỏ phiên PROD («Sign in to PROD», chip PROD, Renew/Sign out of PROD). Ghi lên PROD nay theo quyền của chính token PROD của bạn ở từng nguồn: Jenkins (Trigger, Replay, Rebuild, Helm theo quyền từng job; Waiting on me chỉ chọn được build PROD bạn có quyền duyệt), Argo (Sync, Restart, Delete theo quyền từng app), AWS (Fetch, Push từng secret), Keycloak (API). Nút chưa đủ quyền tắt kèm lý do; chưa kiểm được quyền thì vẫn bấm được, ghi «Permission not checked». Ghi PROD vẫn phải gõ «PROD» (kèm mã ở API).
+- Secrets ở PROD: value che mặc định ở Keys, Fill secrets, Compare envs, Add missing fields; Show từng field. Quyền đọc, ghi xét theo từng secret (đọc theo AccessDenied, ghi theo chính sách IAM), nhớ 10 phút.
+- Secrets: gỡ đường Fetch cũ; Fetch dùng một lối mới, tệp env tạo lần đầu không còn bị đổi tên thành `.tay-` ở lần Fetch hay Save PROD sau.
+- Activity: thao tác PROD bị nguồn từ chối (401, 403, AccessDenied) ghi «Refused» kèm danh tính (user Jenkins, Argo, AWS, Keycloak) và nguồn; CSV thêm cột Identity; token không lọt vào nhật ký.
+- Project không còn ô PROD. Sửa Project thì PROD bỏ khỏi danh sách env của Project; tab PROD của từng màn hiện theo URL PROD đã khai ở Setup (Jenkins, Argo, AWS profile PROD), màn API luôn có PROD.
+- Mã xác nhận ở Setup dài 1 đến 200 ký tự, bỏ ngưỡng 10 ký tự.
+- Nhanh hơn: Secrets đọc song song và dùng bản đệm cũ khi mở; Jenkins đọc các env song song, chỉ tải log build hỏng khi cần; Argo Why? đọc pod song song, log mở không kéo Why?; Git đọc MR qua lô GraphQL, Approve lô song song; đổi Project chỉ nạp lại màn đang hiện; mở app không nạp Secrets, API, Setup tới khi mở; cầu chịu nhiều request đồng thời.
+- `build-app.sh --fork`: jig-fork.app đổi bundle id và dịch vụ Keychain từ `vn.classforme.jig.fork` sang `vn.jig.fork`. Token KHÔNG chuyển: người dùng bản fork dán lại token trong Setup của jig-fork (mục Keychain cũ vẫn nằm lại, xoá tay nếu muốn). Cỡ chữ, giao diện, khung cửa sổ, dữ liệu trang (WebKit) của fork về mặc định; macOS hỏi lại quyền Thông báo, Downloads một lần. Dữ liệu ở `~/.config/jig-fork` giữ nguyên. Bản Jig thường giữ `vn.classforme.jig`, không đổi gì.
+
+### Sửa
+- Secrets › Compare with code: Project thêm ở Setup có repo Go-ClassForMe so được sau Rescan (trước đây Compare tắt).
+- Secrets › Compare with code (chế độ build): chỉ đọc bảng Jenkins của env đang so; token Jenkins PROD trống hay bị từ chối không làm hỏng Compare SIT, UAT….
+- Setup › Connections: AWS đã đăng nhập SSO (có refresh token) hiện xanh «Working · SSO signed in», không báo hết phiên khi cache SSO quá hạn mà vẫn dùng được; bỏ «Session ends HH:MM» khi không còn đúng.
+- SSH: tệp `.md` mở ở Preview như trước; tab giữ chế độ xem đã chọn.
 
 ## [2.1.2] - 2026-12-07
+
 ### Đổi
 - Khoá ký cập nhật (Sparkle) đã đổi. Máy đang chạy Jig 2.1.1 trở về trước KHÔNG cài được `Jig-2.1.2.jigupdate` (Sparkle từ chối chữ ký): cài `Jig-2.1.2.dmg` bằng tay một lần. Từ 2.1.3, `.jigupdate` cài lại bình thường theo khoá mới.
 

@@ -30,3 +30,11 @@ man/ssh/tests/ssh_d19.test.cjs
 man/ssh/tests/ssh_md_rong.test.cjs
 # FR-171 (AC-264) phần cầu: gõ env khi ghi trên Host PREPROD, PROD
 man/ssh/tests/ssh_xac_nhan.py
+# AC-458: SSE nối lại, không hỏi khi khung ẩn; kéo thanh chia không bão {t:'r'}; cây sắp xếp nhanh, không vẽ lại khi dữ liệu không đổi
+man/ssh/tests/ssh_tang_toc.test.cjs
+# AC-462 (FR-91): .md/.markdown mở ở Preview qua openFile(); có số dòng thì Code; tab giữ chế độ; .html vẫn Code
+man/ssh/tests/ssh_md_preview.test.cjs
+# AC-484 (FR-265, Q-V1): thao tác dài khai JIG.task, huyDuoc:false; đóng hộp tìm gọi /ssh/huy-tim
+man/ssh/tests/ssh_tac_vu.test.cjs
+# AC-423 (FR-243, D-80): hộp Add host luôn có PROD — JIG_ENVS = du_an.envs_man(True)
+man/ssh/tests/ssh_env.py

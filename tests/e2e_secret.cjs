@@ -72,9 +72,8 @@ const dongDc = (r) => { const th = [...document.querySelectorAll('#dc thead th')
   await sm.click('.nav [data-man=dien]'); await ngu(300);
   await sm.fill('[aria-label="ORD_PII_ENCRYPTION_KEY in order-fulfilment"]', 'gia-khoa-e2e-190');
   await sm.fill('#dn-ma', MA); await ngu(200);
-  kiem('FR-101: chưa đăng nhập PROD thì Save to file khoá', await sm.evaluate(() => document.querySelector('#dn-nut').disabled));
-  await sm.evaluate(() => window.ppDangNhap(null));
-  await cho(sm, () => !document.querySelector('#dn-nut').disabled, 15000, 'FR-101: đăng nhập PROD xong thì Save mở lại');
+  // AC-386 (FR-238, D-78): không còn phiên PROD; có mã là Save to file mở, không cần bước đăng nhập riêng
+  await cho(sm, () => !document.querySelector('#dn-nut').disabled, 15000, 'AC-386: Save to file PROD mở khi có mã, không chờ phiên PROD');
   await sm.click('#dn-nut');
   await cho(sm, () => /Fields saved to aws_secrets_prod\.json: 1/.test(document.querySelector('#dn-bao').textContent), 10000, 'Save xong');
   const baoLuu = await sm.evaluate(() => document.querySelector('#dn-bao').textContent);

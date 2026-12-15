@@ -28,7 +28,8 @@ c, d = http("/git/mr/dong", {"pid": 5, "iid": 1})
 kiem("AC-282", "ca biên: GitLab trả 403: câu quyền 1.22 (ai cấp quyền) và «Nothing was closed.»",
      d.get("loi") == "GitLab refused: your account does not have permission for this. Ask a Maintainer of the project to give you the right role. Nothing was closed." and d.get("kieu") == "quyen", d)
 tt = [json.loads(x) for x in (T / "tt.jsonl").read_text().splitlines()]
-kiem("AC-282", "Activity ghi cả lần bị từ chối (ket_qua loi)", tt[-1]["thao_tac"] == "close-mr" and tt[-1]["ket_qua"] == "loi", tt[-1])
+kiem("AC-282", "Activity ghi cả lần bị từ chối (ket_qua tu_choi, AC-371)", tt[-1]["thao_tac"] == "close-mr" and tt[-1]["ket_qua"] == "tu_choi", tt[-1])
+kiem("AC-397", "close-mr bị 403: Activity ghi ket_qua tu_choi, không phải loi (AC-371)", tt[-1]["ket_qua"] == "tu_choi" and tt[-1]["ket_qua"] != "loi", tt[-1])
 dat_gitlab(T, bang_gl([], closed=[mr(1, state="closed")]))
 c, d = http("/git/mr/dong", {"pid": 5, "iid": 1})
 kiem("AC-282", "MR đã đóng: «no longer open», không gọi GitLab ghi", d.get("loi") == "This merge request is no longer open." and not ghi(T), [d, ghi(T)])

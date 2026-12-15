@@ -1,6 +1,7 @@
 // Màn Secrets (AWS Secrets Manager), PRD Jig Midnight §4.6 (FR-200 đến FR-204). Khung render chép prototype/screens/secret.js (Phụ lục A):
 // cùng thứ tự vùng, tên lớp, data-*, nhãn, hằng; MOCK và JIG.sleep thay bằng lời gọi cầu (L3). Value đọc từ tệp đã fetch và hiện thẳng (M-SM12): ai
-// fetch được là có quyền xem. Env PROD vẫn cần phiên PROD, cầu chốt. Ngăn kéo Fill secrets dựng bằng component Midnight (D-23).
+// fetch được là có quyền xem. Ghi và Fetch ở PROD đi qua JIG.prodGate theo C-PROD-1 của AWS PROD (AC-382, FR-238: /sm/prod, không phiên PROD).
+// Ngăn kéo Fill secrets dựng bằng component Midnight (D-23).
 // Lệch prototype chỉ theo §9: M-SM1 (thật, đếm lùi), M-SM5 (env của profile từ Setup), M-SM6, M-SM7, M-SM8, M-SM9 (env riêng của tab Push), M-SM10, M-SM11, M-SM12 (value hiện thẳng), M-SM13 (Add missing có value), M-SM14 (tên repo, env có secret), M-SM15 (bộ chọn env chung, FR-222).
 import { JIG, html, icon, brand, esc } from '/ui/jig.js';
 
@@ -8,8 +9,9 @@ const H = 60; // phút
 
 // ── Hằng và hàm chung của prototype ──
 const kindOf = (k) => (/URL|DSN|ORIGINS|BROKERS/.test(k) ? 'URL' : /MS$|PORT/.test(k) ? 'number' : /KEY|SECRET|PASSWORD/.test(k) ? 'secret' : /FLAGS/.test(k) ? 'JSON' : 'text');
-const leftLabel = (m) => (m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`);
-const validFor = (m) => (m >= H ? `${Math.floor(m / H)}h${m % H ? ` ${m % H}m` : ''}` : `${m}m`);
+// FR-228: left null = phiên dùng được mà không biết hạn (sts rc=0, hay CLI tự làm mới token): «Signed in» không kèm số, không đếm lùi
+const leftLabel = (m) => (m == null ? '' : m >= H ? `${Math.floor(m / H)}h ${m % H}m left` : `${m}m left`);
+const validFor = (m) => (m == null ? '' : m >= H ? `${Math.floor(m / H)}h${m % H ? ` ${m % H}m` : ''}` : `${m}m`);
 const sess = (p) => (p.status === 'ok' ? ['ok', 'Signed in', leftLabel(p.left)] : p.status === 'expired' ? ['warn', 'Session expired', 'Sign in again'] : ['err', 'Not signed in', 'Sign in to read secrets']);
 const envDot = (e) => `<span class="env-dot" style="--c:${JIG.ENV_C[e] || 'var(--idle)'}"></span>`;
 const leaf = (n) => n.split('/').pop(); // sit/saas/agentic/eaw-notification → eaw-notification (M-SM14)
@@ -21,6 +23,37 @@ let ui = { tab: 'list', q: '', open: {} };
 let W = { ten: '', tag: '', du_an: '' }, ENVS = [], PROFILES = [], CO_SETUP = false, CMP_OFF = false, DANG_DO = false, LOI_DO = {};
 const wsKey = () => JIG.ws().ma || W.du_an || 'all';
 let SCR = null; // phần tử của màn (render)
+
+// ── AC-382 (FR-238): C-PROD-1 của AWS PROD (cầu /sm/prod, cau/prod_access). Mở màn có PROD thì kiểm lại (moi: cầu hỏi sts); dang_kiem thì hỏi lại
+// mỗi 1,5 giây. Fetch PROD, Push PROD, Save and push PROD dùng JIG.prodBtn/prodGate; lý do là chữ thấy được (prodNote), không chỉ title.
+let PRODA = null;
+const hasProd = () => ENVS.includes('PROD');
+const prodOk = (E) => E !== 'PROD' || JIG.prodGate(PRODA, undefined, 'write').on;
+const prodNote = () => JIG.prodNote(PRODA, { retry: () => readProd(true) });
+function setProd(r) {
+  if (!r || typeof r !== 'object') return;
+  PRODA = r;
+  clearTimeout(ui.pgT);
+  if (r.trang_thai === 'dang_kiem') ui.pgT = setTimeout(() => { if (SCR && SCR.isConnected) readProd(false); }, 1500);
+  if (ui.onProd) ui.onProd();
+}
+async function readProd(fresh = false) {
+  try { const k = await JIG.get('/sm/prod' + (fresh ? '?moi=1' : '')); if (k && k.prod) setProd(k.prod); } catch { /* cầu không trả lời: giữ trạng thái cũ */ }
+}
+// Nút ghi theo env: PROD thì JIG.prodBtn (tắt kèm lý do khi AWS PROD chưa sẵn sàng), env khác là nút thường cùng thuộc tính
+function envBtn(E, { label, icon: ic, kind = '', attrs = {} }) {
+  if (E === 'PROD') return String(JIG.prodBtn({ label, icon: ic, kind, act: 'write', src: PRODA, attrs }));
+  const at = Object.entries(attrs).map(([k, v]) => ` ${esc(k)}${v === true || v === '' ? '' : `="${esc(v)}"`}`).join('');
+  return `<button class="btn${kind ? ' ' + kind : ''}"${at}>${ic ? icon(ic) : ''}${esc(label)}</button>`;
+}
+
+// AC-383 (FR-238, C-PROD-2 theo secret): cầu gắn `quyen` {doc, ghi, ly_do_doc, ly_do_ghi} vào hàng PROD. doc=false: AWS từ chối đọc (Fetch tắt);
+// ghi=false: role không ghi được (Push bỏ tích, ô tắt); null: chưa biết («Permission not checked», vẫn bật). Lý do là chữ trong DOM, không chỉ title.
+// AC-632: mọi env — hàng env thấp cũng có quyen.doc (ghi null); hàng chưa có quyen thì đọc doc của list.
+const noRead = (s) => !!s && (s.quyen ? s.quyen.doc === false : s.doc === false);
+const whyRead = (s) => (s && s.quyen && s.quyen.ly_do_doc) || 'Your role cannot read this secret.';
+const noWrite = (c) => !!(c && c.quyen && c.quyen.ghi === false);
+const qNote = (t, kind = 'err') => `<span class="sm-qnote ${kind}" data-qnote>${icon(kind === 'err' ? 'lock' : 'alert')}${esc(t)}</span>`;
 
 // D-76: cầu còn dò account của env (dang_do) thì đọc lại sau 4 giây, tới khi dò xong. S4: chỉ vẽ lại câu báo lỗi dò và thẻ profile
 // (ui.onProfiles của tab Secrets), không dựng lại cả màn: dựng lại huỷ luồng Sign in đang chạy, mất focus, cuộn và ngăn kéo đang mở.
@@ -62,11 +95,13 @@ JIG.screen('secret', {
     try { const o = JSON.parse(sessionStorage.getItem('jig-secret-o') || 'null'); if (o && o.service && o.env && (!o.du_an || !window.JIG_DU_AN || o.du_an === window.JIG_DU_AN)) { sessionStorage.removeItem('jig-secret-o'); ui.tab = 'matrix'; ui.cell = { s: String(o.service), e: String(o.env).toUpperCase() }; } } catch { /* kho bị chặn */ }
     try { await readProfiles(); } catch (e) { el.innerHTML = errCard(String(e.message || e), true); el.querySelector('[data-retry]').onclick = () => JIG.screens.secret.render(el); return; }
     watchDo(); // D-76: dò xong thì vẽ lại với đủ env (profile của SIT/PT/UAT có thể chỉ hiện sau lần dò đầu)
+    ui.onProd = null;
+    if (hasProd()) readProd(true); // AC-382: mở màn có PROD thì kiểm AWS PROD (sts); không chờ, nút PROD «Checking access…» tới khi có kết quả
     el.innerHTML = JIG.pageHead({ brandName: 'amazonaws', title: 'Secrets', sub: `AWS Secrets Manager · project tag <code>project=${esc(W.tag)}</code>`, actions: `<button class="btn ghost" data-act="console">${icon('external')}AWS console</button>` }) + '<div data-tabs></div><div data-locerr></div><div data-body></div>';
     el.querySelector('[data-act=console]').onclick = openConsole;
     const body = el.querySelector('[data-body]');
     if (JIG.frameEnv) JIG.frameEnv(() => envNow()); // FR-171, M-SM9: viền PROD theo env của tab Push hay ngăn kéo Fill; tab khác không có env
-    const draw = () => { envNow = () => ''; ({ list: drawList, env: drawCompare, matrix: drawMatrix, push: drawPush, files: drawFiles })[ui.tab](body); JIG.frameEnv && JIG.frameEnv(); };
+    const draw = () => { envNow = () => ''; ui.onProd = null; ({ list: drawList, env: drawCompare, matrix: drawMatrix, push: drawPush, files: drawFiles })[ui.tab](body); JIG.frameEnv && JIG.frameEnv(); };
     const tabs = JIG.tabs([
       { id: 'list', label: 'Secrets', icon: icon('key', 'sm-ti') }, { id: 'env', label: 'Compare envs', icon: icon('share', 'sm-ti') },
       { id: 'matrix', label: 'Config matrix', icon: icon('activity', 'sm-ti') }, { id: 'push', label: 'Push to AWS', icon: icon('download', 'sm-ti') }, { id: 'files', label: 'Files on Mac', icon: icon('folder', 'sm-ti') },
@@ -90,7 +125,7 @@ function openConsole() {
 
 // ══ FR-222 (AC-339, M-SM15): MỘT bộ chọn env chung cho ba tab Secrets, Config matrix (AC-340), Files (AC-341) ══
 // '' là All (mặc định). Nhớ theo Project bằng JIG.store (khoá jig-m-sm-env-<dự án>). Env đã nhớ không còn trong Project thì về All; không xoá
-// khoá, vì lúc cầu còn dò account (dang_do) ENVS có thể thiếu env tạm thời. Chỉ ẩn/hiện: không đổi luật PROD (Fetch vẫn gõ env, phiên PROD như cũ).
+// khoá, vì lúc cầu còn dò account (dang_do) ENVS có thể thiếu env tạm thời. Chỉ ẩn/hiện: không đổi luật PROD (Fetch vẫn gõ env, nút PROD theo prodGate).
 const envKey = () => 'sm-env-' + (W.du_an || wsKey());
 const envOpts = () => (ENVS.length ? ENVS : [...new Set(PROFILES.flatMap((p) => p.envs || []))]);
 const pickEnv = (saved, opts) => (saved && opts.includes(saved) ? saved : '');
@@ -139,7 +174,7 @@ function drawList(body) {
   const tick = setInterval(() => {
     if (!profEl.isConnected) { clearInterval(tick); return; }
     let changed = false;
-    PROFILES.forEach((p) => { if (p.status === 'ok') { p.left -= 1; changed = true; if (p.left <= 0) { p.status = 'expired'; p.left = 0; } } });
+    PROFILES.forEach((p) => { if (p.status === 'ok' && p.left != null) { p.left -= 1; changed = true; if (p.left <= 0) { p.status = 'expired'; p.left = 0; } } });
     if (changed && !signing && !profEl.querySelector('.sm-menu')) { drawProf(); if (cur.status !== 'ok') load(); } // menu đang mở: vẽ ở phút sau
   }, 60000);
 
@@ -166,7 +201,7 @@ function drawList(body) {
       try { await readProfiles(true); watchDo(); } catch { /* giữ ảnh cũ */ } // D-76 S2: kiểm lại phiên thì dò lại account của env (bỏ đệm locate)
       b.querySelector('svg')?.classList.remove('sm-rot');
       cur = PROFILES.find((p) => p.id === cur.id) || cur;
-      if (cur.status === 'ok') JIG.toast(`<b>${esc(cur.id)}</b> is signed in · ${leftLabel(cur.left)}`);
+      if (cur.status === 'ok') JIG.toast(`<b>${esc(cur.id)}</b> is signed in${cur.left == null ? '' : ` · ${leftLabel(cur.left)}`}`);
       else { drawProf(); load(); }
     });
   }
@@ -200,7 +235,7 @@ function drawList(body) {
     load();
   }
 
-  // FR-201: đăng nhập SSO bằng mã thiết bị: cầu chạy aws sso login --use-device-code, trang đọc pha và mã
+  // FR-201, FR-229: đăng nhập SSO. CLI ≥ 2.22 thì PKCE (r.pkce: không có mã, chỉ «Finish sign-in in your browser»); CLI cũ thì mã thiết bị như AC-294
   let signing = null;
   async function signIn() {
     const p = cur, token = signing = {};
@@ -211,31 +246,34 @@ function drawList(body) {
     sessEl.className = 'sm-sess sm-sess-run';
     sessEl.innerHTML = `<span class="spin"></span><span class="sm-sess-txt"><b>Opening browser…</b><span>${esc(r.lenh || 'aws sso login')}</span></span><button class="btn ghost sm" data-cancel>Cancel</button>`;
     sessEl.querySelector('[data-cancel]').onclick = async () => { signing = null; await JIG.post('/sm/dang-nhap/huy'); cur = PROFILES.find((x) => x.id === cur.id) || cur; drawProf(); load(); JIG.toast('Sign-in cancelled', 'info'); };
-    showSigning(p, '', 'open');
+    const pkce = !!r.pkce;
+    showSigning(p, '', 'open', pkce);
     let phase = 'open';
     for (;;) {
       await JIG.sleep(1000);
       if (signing !== token || !profEl.isConnected) return; // rời tab Secrets: thôi hỏi (cầu vẫn giữ lượt, trần 300 giây)
       const s = await JIG.get('/sm/dang-nhap');
       if (signing !== token) return;
-      if (s.pha === 'wait' && phase !== 'wait') { phase = 'wait'; sessEl.querySelector('b').textContent = 'Waiting for approval in the browser'; showSigning(p, s.ma || '', 'wait'); }
+      if (s.pha === 'wait' && phase !== 'wait') { phase = 'wait'; sessEl.querySelector('b').textContent = pkce ? 'Finish sign-in in your browser' : 'Waiting for approval in the browser'; showSigning(p, s.ma || '', 'wait', pkce); }
       if (s.pha === 'xong') break;
       if (s.pha === 'loi' || s.pha === 'huy' || !s.pha || s.loi) { signing = null; cur = PROFILES.find((x) => x.id === cur.id) || cur; drawProf(); load(); if (s.loi) JIG.toast(esc(s.loi), 'err'); return; }
     }
     signing = null;
+    if (hasProd()) readProd(true); // AC-382: đăng nhập SSO xong thì AWS PROD kiểm lại (sts), nút PROD bật không cần mở lại app
     try { await readProfiles(true); watchDo(); } catch { /* đọc lại ở lần sau */ } // D-76 S2: vừa đăng nhập thì `locate` mới thấy profile này, dò lại
     cur = PROFILES.find((x) => x.id === p.id) || cur;
     drawProf(); profEl.querySelector('[data-sess]').classList.add('sm-sess-done');
-    JIG.toast(`Signed in to <b>${esc(cur.id)}</b> · session valid for ${validFor(cur.left)}`);
+    JIG.toast(`Signed in to <b>${esc(cur.id)}</b>${cur.status === 'ok' && cur.left != null ? ` · session valid for ${validFor(cur.left)}` : ''}`);
     load(true);
   }
-  function showSigning(p, code, phase) {
+  function showSigning(p, code, phase, pkce) {
     const c = code || '····-····';
     out.innerHTML = `<div class="card sm-signin">
       <div class="sm-signin-art">${brand('amazonaws', 40)}<span class="sm-signin-ring ${phase}"></span></div>
-      <h3>${phase === 'open' ? 'Opening the AWS sign-in page…' : 'Approve the request in your browser'}</h3>
-      <p class="muted">Check that the browser shows this code, then click <b>Allow</b>.</p>
-      <div class="sm-code">${c.split('').map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('')}</div>
+      <h3>${phase === 'open' ? 'Opening the AWS sign-in page…' : pkce ? 'Finish sign-in in your browser' : 'Approve the request in your browser'}</h3>
+      ${pkce ? '<p class="muted">Sign in there and click <b>Allow</b>. Jig continues on its own when AWS confirms.</p>'
+    : `<p class="muted">Check that the browser shows this code, then click <b>Allow</b>.</p>
+      <div class="sm-code">${c.split('').map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('')}</div>`}
       <p class="faint" style="font-size:var(--fs-xs)">Profile <b>${esc(p.id)}</b> · role ${esc(p.role)}</p>
     </div>`;
   }
@@ -258,6 +296,8 @@ function drawList(body) {
     if (k.dang_nhap) { p.status = 'expired'; p.left = 0; drawProf(); return load(); }
     if (k.loi) { out.innerHTML = errCard(k.loi, true); out.querySelector('[data-retry]').onclick = () => load(true); return; }
     listed = k;
+    if (k.prod) setProd(k.prod); // AC-382: /sm/ds có PROD thì kèm C-PROD-1 của AWS PROD
+    clearTimeout(ui.qT);
     // M-SM14: chip env của thẻ profile theo env tìm thấy secret thật
     const chips = profEl.querySelector('.sm-envs'), found = foundEnvs();
     if (chips && found.length) chips.innerHTML = found.map((e) => `<span class="sm-envchip">${envDot(e)}${esc(e)}</span>`).join('');
@@ -296,23 +336,32 @@ function drawList(body) {
       const by = foundEnvs().filter((e) => envOn(sel, e)).map((e) => [e, ds.filter((s) => s.env === e)]).filter(([, l]) => l.length);
       groups.innerHTML = by.map(([env, l]) => `<section class="card sm-group">
         <div class="sm-ghead">${envDot(env)}<b>${esc(env)}</b><span class="badge">${l.length}</span><span class="faint sm-gpath">${esc(l[0].path)}</span><div class="grow"></div>
-          <button class="btn sm" data-cmp="${esc(env)}">${icon('share')}Compare</button><button class="btn sm primary" data-fetchall="${esc(env)}">${icon('download')}Fetch ${esc(env)} to file</button></div>
+          <button class="btn sm" data-cmp="${esc(env)}">${icon('share')}Compare</button>${envBtn(env, { label: `Fetch ${env} to file`, icon: 'download', kind: 'sm primary', attrs: { 'data-fetchall': env } })}</div>
+        ${env === 'PROD' ? prodNote() : ''}
         <div class="row head sm-row"><span>Secret</span><span>Keys</span><span>Updated</span><span class="sm-r">Actions</span></div>
         <div class="list stagger">${l.map((s, i) => rowHtml(s, i)).join('')}</div></section>`).join('');
     }
+    ui.onProd = () => { if (groups.isConnected && own.some((s) => s.env === 'PROD')) list(); }; // AC-382: AWS PROD đổi trạng thái thì vẽ lại nút Fetch PROD
+    // AC-383: cầu còn kiểm quyền ghi ở nền (dang_kiem_quyen) thì đọc lại /sm/ds sau 1,5 giây, chỉ vẽ lại danh sách
+    const reread = async () => {
+      const k = await JIG.get('/sm/ds?profile=' + encodeURIComponent(cur.id));
+      if (!groups.isConnected || k.loi || k.dang_nhap) return;
+      listed = k; own.splice(0, own.length, ...k.own); list(); watchRights(k);
+    };
+    const watchRights = (k) => { clearTimeout(ui.qT); if (k && k.dang_kiem_quyen) ui.qT = setTimeout(() => { if (groups.isConnected) reread(); }, 1500); };
     function missOf(s) { const f = s.fetched; return f && s.keys ? s.keys.filter((k) => !f.keys.includes(k)).length : 0; }
     function rowHtml(s, i) {
       const f = s.fetched, miss = missOf(s);
       return `<div class="row sm-row" data-n="${esc(s.name)}" style="--i:${i}">
-        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}</div>
+        <div class="sm-name"><code title="${esc(s.name)}">${esc(leaf(s.name))}</code>${f ? `<span class="badge ${miss ? 'warn' : 'ok'} sm-fetched" data-tip="${miss ? `Local file misses ${miss} key(s) — fetch again` : 'Local file is up to date'}">${icon(miss ? 'alert' : 'check')}fetched ${JIG.ago(f.phut)}</span>` : ''}${noRead(s) ? qNote(whyRead(s)) : ''}</div>
         <button class="sm-keys" data-a="keys" data-tip="See key names">${icon('key')}${s.keys ? s.keys.length : '?'}</button>
         <span class="faint sm-upd">${ago(s.upd)}</span>
-        <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button><button class="btn sm" data-a="fetch">${icon('download')}Fetch</button></div>
+        <div class="sm-acts"><button class="btn ghost sm icon" data-a="path" data-tip="Copy full path" aria-label="Copy full path of ${esc(s.name)}">${icon('copy')}</button><button class="btn ghost sm" data-a="keys">${icon('eye')}Keys</button>${noRead(s) ? `<button class="btn sm" data-a="fetch" data-q-tat disabled aria-label="Fetch ${esc(s.name)}: your role cannot read it">${icon('download')}Fetch</button>` : envBtn(s.env, { label: 'Fetch', icon: 'download', kind: 'sm', attrs: { 'data-a': 'fetch' } })}</div>
         <span class="sm-prog"><i></i></span></div>`;
     }
     groups.onclick = (e) => {
       const ca = e.target.closest('[data-cmp]'); if (ca) { ui.cmpFrom = ca.dataset.cmp; JIG.secret.go('env'); return; }
-      const fa = e.target.closest('[data-fetchall]'); if (fa) return fetchFlow(own.filter((s) => s.env === fa.dataset.fetchall));
+      const fa = e.target.closest('[data-fetchall]'); if (fa) { const all = own.filter((s) => s.env === fa.dataset.fetchall); return fetchFlow(all.filter((s) => !noRead(s)), all.filter(noRead).length); } // AC-383: Fetch all bỏ secret AWS từ chối đọc
       const row = e.target.closest('[data-n]'), a = e.target.closest('[data-a]'); if (!row || !a) return;
       const s = own.find((x) => x.name === row.dataset.n);
       if (a.dataset.a === 'path') JIG.copy(s.name, 'Full path copied');
@@ -320,18 +369,20 @@ function drawList(body) {
       if (a.dataset.a === 'fetch') fetchFlow([s]);
     };
     // Fetch về file: luôn gõ tên env (FR-171, chữ hoa M-SM7); value đi thẳng vào file, không qua trang. Một secret thì GỘP vào tệp (FR-204).
-    async function fetchFlow(ds) {
-      if (!ds.length) return;
+    async function fetchFlow(ds, skip = 0) {
+      const no = ds.filter(noRead); ds = ds.filter((s) => !noRead(s)); skip += no.length; // AC-383: cả lối Fetch từ ngăn kéo Keys
+      if (!ds.length) { if (skip) JIG.toast(esc(no.length === 1 ? whyRead(no[0]) : `Your role cannot read ${skip} of these secrets.`), 'err'); return; }
       const env = ds[0].env, one = ds.length === 1;
+      if (!prodOk(env)) { JIG.toast(esc(JIG.prodGate(PRODA, undefined, 'write').why), 'err'); return; } // AC-382: cả lối Fetch từ ngăn kéo Keys
       const ok = await JIG.confirm({
         title: one ? `Fetch ${esc(ds[0].svc)} (${esc(env)}) to file` : `Fetch ${ds.length} ${esc(env)} secrets to file`, danger: env === 'PROD' || env === 'PREPROD', confirm: 'Fetch', typeToConfirm: env,
-        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Open <b>Keys</b> to see the values after that.</p>`,
+        body: `<p>Jig reads ${one ? `<b>${esc(ds[0].name)}</b>` : `<b>${ds.length}</b> secrets`} from <b>${esc(cur.id)}</b> and writes the values to</p><p><code class="sm-path">${esc(ds[0].path)}</code></p><p>The current file is kept as a <code>.backup-</code> copy. Open <b>Keys</b> to see the values after that.</p>${skip ? `<p class="sm-qskip" data-qskip>${icon('lock')}${skip} ${skip === 1 ? 'secret is' : 'secrets are'} skipped: your role cannot read ${skip === 1 ? 'it' : 'them'}.</p>` : ''}`,
       });
       if (!ok) return;
       const rows = ds.map((s) => groups.querySelector(`[data-n="${CSS.escape(s.name)}"]`)).filter(Boolean);
       rows.forEach((r) => r.classList.add('sm-busy')); rows[0]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       const r = await JIG.post('/sm/fetch-mot', { profile: cur.id, env, ten: ds.map((s) => s.name), xac_nhan: env });
-      if (r.loi) { rows.forEach((x) => x.classList.remove('sm-busy')); JIG.toast(esc(r.loi), 'err'); if (r.dang_nhap) { cur.status = 'expired'; drawProf(); load(); } return; }
+      if (r.loi) { rows.forEach((x) => x.classList.remove('sm-busy')); JIG.toast(esc(r.loi), 'err'); if (r.dang_nhap) { cur.status = 'expired'; drawProf(); load(); } else if (r.tu_choi) reread(); return; } // AC-383: AWS vừa từ chối đọc → vẽ lại hàng (Fetch tắt)
       const k = await JIG.get('/sm/ds?profile=' + encodeURIComponent(cur.id));
       if (!k.loi) { listed = k; own.splice(0, own.length, ...k.own); }
       for (const s of ds) {
@@ -339,9 +390,10 @@ function drawList(body) {
         if (!row || !n) continue;
         const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0).trim(); const nr = t.content.firstChild; nr.style.animation = 'none'; nr.classList.add('flash'); row.replaceWith(nr);
       }
-      JIG.toast(`Fetched ${one ? esc(ds[0].svc) : ds.length + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>`);
+      const got = ds.length - (r.bo_qua || []).length, sk = skip + (r.bo_qua || []).length; // AC-632: cầu có thể bỏ thêm tên AWS vừa từ chối
+      JIG.toast(`Fetched ${one ? esc(ds[0].svc) : got + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>${sk ? ` · ${sk} skipped (your role cannot read ${sk === 1 ? 'it' : 'them'})` : ''}`, sk ? 'warn' : 'ok');
     }
-    list();
+    list(); watchRights(listed);
   }
 
   drawProf(); load();
@@ -349,7 +401,7 @@ function drawList(body) {
 
 // Ngăn kéo key (FR-203, M-SM12): value của mọi key, đọc một lần từ FILE ĐÃ FETCH trên Mac qua cầu (GET /sm/gia-tri, không gọi AWS).
 function keysDrawer(s, p, onFetch) {
-  const f = s.fetched, keys = s.keys || [], path = s.path;
+  const f = s.fetched, keys = s.keys || [], path = s.path, hid = String(s.env).toUpperCase() === 'PROD'; // AC-384 (D-79): value PROD che, Show từng field
   const miss = f ? keys.filter((k) => !f.keys.includes(k)) : [];
   const d = JIG.drawer({ title: `<code>${esc(s.name)}</code>`, sub: `profile ${esc(p.id)} · ${keys.length} keys on AWS · updated ${ago(s.upd)}`, width: 900, actions: `<button class="btn sm" data-arn>${icon('copy')}Copy ARN</button>` });
   const src = f
@@ -357,26 +409,29 @@ function keysDrawer(s, p, onFetch) {
     : `<div class="callout sm-sec">${icon('lock')}<div class="sm-src"><div><b>Not fetched yet</b></div><div class="sm-src-sub">Values are read from the local file <code>${esc(path)}</code>. Fetch first to see them.</div></div><button class="btn sm primary" data-refetch>${icon('download')}Fetch</button></div>`;
   d.el.innerHTML = `${src}<div data-verr></div>
     <label class="search sm-kq">${icon('search')}<input class="input" placeholder="Filter keys" data-kq></label>
-    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : '<span class="sm-val" data-v>—</span>'}
-      <span class="sm-kact"><button class="btn ghost sm" data-cv hidden>${icon('copy')}Value</button><button class="btn ghost sm" data-ck>${icon('copy')}Key</button></span></div>`).join('')}</div>`;
+    <div class="card stagger" data-keys>${keys.map((k, i) => `<div class="row sm-krow" style="--i:${i}" data-k="${esc(k)}"><code class="sm-kname">${esc(k)}</code><span class="tag sm-kind">${kindOf(k)}</span>${f && miss.includes(k) ? '<span class="badge warn sm-notlocal">not in local file</span>' : `<span class="sm-val${hid && f ? ' off' : ''}" data-v>${hid && f ? '••••' : '—'}</span>`}
+      <span class="sm-kact">${hid && f && !miss.includes(k) ? `<button class="btn ghost sm" data-show>${icon('eye')}Show</button>` : ''}<button class="btn ghost sm" data-cv hidden>${icon('copy')}Value</button><button class="btn ghost sm" data-ck>${icon('copy')}Key</button></span></div>`).join('')}</div>`;
   d.root.querySelector('[data-arn]').onclick = () => JIG.copy(s.arn, 'ARN copied');
   d.el.querySelector('[data-refetch]')?.addEventListener('click', () => { d.close(); onFetch(); });
   d.el.querySelector('[data-kq]').oninput = (e) => { const v = e.target.value.toUpperCase(); d.el.querySelectorAll('[data-k]').forEach((r) => { r.hidden = !r.dataset.k.toUpperCase().includes(v); }); };
   d.el.querySelectorAll('[data-k]').forEach((r) => { r.querySelector('[data-ck]').onclick = () => JIG.copy(r.dataset.k, 'Key name copied'); });
   if (!f) return;
-  const read = () => JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}`).then((res) => {
-    if (res.loi) { // PROD chưa có phiên: GET không qua bộ chặn POST của ui/chung.js, nên tự gắn nút Sign in to PROD… (A1, 03/12)
-      const ve = d.el.querySelector('[data-verr]'); ve.innerHTML = errCard(res.loi, false);
-      if (res.can_phien_prod) { const b = document.createElement('button'); b.className = 'btn sm'; b.dataset.pp = ''; b.textContent = 'Sign in to PROD…'; (ve.querySelector('.callout') || ve).append(b);
-        b.onclick = async () => { if (window.ppDangNhap && await window.ppDangNhap(b)) { ve.innerHTML = ''; read(); } }; }
+  // PROD: cầu trả đúng một field mỗi lần Show (?field=); env khác đọc mọi value một lần
+  const read = (one) => JIG.get(`/sm/gia-tri?env=${encodeURIComponent(s.env)}&secret=${encodeURIComponent(s.name)}${one ? `&field=${encodeURIComponent(one)}` : ''}`).then((res) => {
+    if (res.loi) { // AC-382 (FR-238): không còn nút đăng nhập phiên PROD ở đây; ngăn kéo đọc tệp trên Mac, Sign in AWS ở thẻ profile
+      d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false);
       return; }
+    d.el.querySelector('[data-verr]').innerHTML = '';
     d.el.querySelectorAll('[data-k]').forEach((r) => {
       const v = r.querySelector('[data-v]'), k = r.dataset.k, c = r.querySelector('[data-cv]');
-      if (!v || !(k in res.gt)) return;
+      if (!v || !res.gt || !(k in res.gt)) return;
       v.textContent = res.gt[k] || '(empty)'; v.classList.toggle('off', !res.gt[k]);
+      r.querySelector('[data-show]')?.remove();
       c.hidden = false; c.onclick = () => JIG.copy(res.gt[k], 'Value copied');
     });
-  });  read();
+  });
+  if (!hid) { read(); return; }
+  d.el.querySelectorAll('[data-k]').forEach((r) => { const b = r.querySelector('[data-show]'); if (b) b.onclick = () => read(r.dataset.k); });
 }
 
 // ══ Tab Compare envs: so trường giữa hai env, chỉ tên + loại value (cầu 1.22 /sm/so-env, đủ loại kết luận của 1.22) ══
@@ -404,7 +459,7 @@ function drawCompare(body) {
       <button class="btn ghost icon sm-swapbtn" data-swap data-tip="Swap" aria-label="Swap environments">⇄</button>
       <label class="field"><span class="faint sm-lab">To</span><select class="select" data-b>${envs.map((e) => `<option ${e === b0 ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
       <button class="btn primary" data-go>${icon('share')}Compare</button>
-      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. Values of PROD are shown only while you are signed in to PROD.</p>
+      <p class="faint sm-cmpnote">Compares the newest secret file of each environment on this Mac, field by field. PROD values are hidden. Show one field at a time.</p>
     </div><div data-res></div>`;
   const A = body.querySelector('[data-a]'), B = body.querySelector('[data-b]'), res = body.querySelector('[data-res]');
   body.querySelector('[data-swap]').onclick = () => { [A.value, B.value] = [B.value, A.value]; };
@@ -430,13 +485,23 @@ function showCompare(res, k, again) {
   const rows = (k.hang || []).map((r) => { const f = findings(r, A, B); return { r, f, w: worst(f), ka: r.a === 'missing' ? '—' : r.a, kb: r.b === 'missing' ? '—' : r.b }; });
   const cnt = (t) => rows.filter((x) => x.w === t).length;
   const add = [[k.env_b, 'chi_a'], [k.env_a, 'chi_b']].map(([d, m]) => [d, (k.hang || []).filter((h) => h.field && h.field !== '(value)' && !h.chuoi && (h.ket || []).includes(m))]).filter(([, l]) => l.length);
-  // Value thật (M-SM12). Không có value (PROD chưa đăng nhập, cả secret thiếu) thì còn loại value như trước.
-  const cell = (r, side, kind) => (typeof r['v' + side] === 'string' && r['v' + side] ? `<span class="sm-cval">${esc(r['v' + side])}</span>` : `<span class="tag">${esc(kind)}</span>`);
+  // Value thật (M-SM12). PROD (an_a/an_b, AC-384): loại value + Show, cầu trả đúng field đó. Không có value (cả secret thiếu) thì còn loại value như trước.
+  const cell = (r, side, kind) => (typeof r['v' + side] === 'string' && r['v' + side] ? `<span class="sm-cval">${esc(r['v' + side])}</span>`
+    : r['an_' + side] ? `<span class="sm-cval sm-hid"><span class="tag">${esc(kind)}</span><button class="btn ghost sm" data-show="${side}">${icon('eye')}Show</button></span>` : `<span class="tag">${esc(kind)}</span>`);
+  let shownAll = false;
   const draw = (all) => {
+    shownAll = all;
     const ds = rows.filter((x) => all || x.w !== 'ok');
     res.innerHTML = `<div class="sm-sum stagger"><div class="sm-stat err" style="--i:0"><b>${cnt('err')}</b><span>must fix</span></div><div class="sm-stat warn" style="--i:1"><b>${cnt('warn')}</b><span>review</span></div><div class="sm-stat ok" style="--i:2"><b>${cnt('ok')}</b><span>differ as expected</span></div><label class="sm-sw" style="margin-left:auto"><input type="checkbox" class="switch" data-all ${all ? 'checked' : ''}>Show expected differences</label>${add.map(([d, l]) => `<button class="btn sm" data-add="${esc(d)}">${icon('plus')}Add ${l.length} missing field${l.length > 1 ? 's' : ''} to ${esc(d.toUpperCase())}</button>`).join('')}</div>
-      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}"><code title="${esc(x.r.secret)}">${esc(leaf(x.r.secret))}</code><code>${esc(x.r.field || '(whole secret)')}</code>${cell(x.r, 'a', x.ka)}${cell(x.r, 'b', x.kb)}<span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
+      <div class="card"><div class="row head sm-crow"><span>Secret</span><span>Field</span><span>${esc(A)}</span><span>${esc(B)}</span><span>Finding</span></div><div class="list stagger">${ds.map((x, i) => `<div class="row sm-crow" style="--i:${Math.min(i, 20)}" data-ix="${i}"><code title="${esc(x.r.secret)}">${esc(leaf(x.r.secret))}</code><code>${esc(x.r.field || '(whole secret)')}</code>${cell(x.r, 'a', x.ka)}${cell(x.r, 'b', x.kb)}<span>${x.f.map((f) => `<span class="badge ${f[0]}">${esc(f[1])}</span>`).join(' ')}${x.r.chuoi ? ` <span class="faint">not key–value, read as ${esc(x.r.chuoi.join(' · '))}</span>` : ''}</span></div>`).join('')}</div></div>`;
     res.querySelector('[data-all]').onchange = (e) => draw(e.target.checked);
+    res.querySelectorAll('[data-show]').forEach((b) => { b.onclick = async () => { // AC-384: Show một field PROD, chỉ ô đó
+      const x = ds[+b.closest('[data-ix]').dataset.ix], side = b.dataset.show, env = side === 'a' ? k.env_a : k.env_b;
+      const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(env)}&secret=${encodeURIComponent(x.r.secret)}&field=${encodeURIComponent(x.r.field || '(value)')}`);
+      const one = g.gt && Object.values(g.gt)[0];
+      if (g.loi || typeof one !== 'string') { JIG.toast(esc(g.loi || 'Could not read the value.'), 'err'); return; }
+      x.r['v' + side] = one; delete x.r['an_' + side]; draw(shownAll);
+    }; });
     res.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addMissing(k, b.dataset.add, add.find(([d]) => d === b.dataset.add)[1], again); });
   };
   draw(false);
@@ -445,28 +510,37 @@ function showCompare(res, k, again) {
 // Add missing fields (1.22 FR-105, Q-M6 giữ; M-SM13): thêm field env kia có mà env đích chưa có. Thấy đủ key và value nguồn; ô đích điền sẵn value đã đổi tên env nguồn sang env đích.
 // Để nguyên value nguồn thì cầu chép thẳng từ tệp (giữ kiểu, xuống dòng); value khác thì gửi chữ trong ô.
 const addHow = (x) => (x.goc === null ? (x.gt ? 'moi' : 'chep') : x.gt === x.goc ? 'chep' : 'moi');
-const addReady = (x) => (addHow(x) === 'chep' ? x.goc !== null || !x.h.bi_mat : !!x.gt.trim()); // goc null: value PROD chưa xem được, field bí mật phải nhập
+const addReady = (x) => (addHow(x) === 'chep' || !!x.gt.trim()); // AC-385 (Q2-4 b2): value PROD chưa Show (goc null) vẫn chép ở cầu như field thường, kể cả field bí mật
 // AC-351: hàng mang data-r, không data-i — JIG.modal (ui/jig.js) bắt click theo closest('[data-i]') = nút chân hộp; data-i trong thân là bấm hàng 0 = Cancel, hàng 1 = Add to file.
 async function addMissing(k, dich, items, again) {
   const src = dich === k.env_b ? k.env_a : k.env_b, S = src.toUpperCase(), D = dich.toUpperCase(), side = src === k.env_a ? 'a' : 'b';
-  const rows = items.map((h) => ({ h, on: true, goc: typeof h['v' + side] === 'string' ? h['v' + side] : null, gt: h.goi_y || '' }));
+  const rows = items.map((h) => ({ h, on: true, goc: typeof h['v' + side] === 'string' ? h['v' + side] : null, gt: h.goi_y || '' })); // nguồn PROD: goc null tới khi Show (AC-384)
   const v = await JIG.modal({
     title: `Add missing fields to ${esc(D)}`, width: 1240, danger: D === 'PROD',
     body: `<div class="sm-amod"><p class="muted">Adds the fields that are in ${esc(S)} but not in ${esc(D)}. The ${esc(D)} value starts from the ${esc(S)} value, with ${esc(S)} names changed to ${esc(D)}. Check each one before you add it. Nothing is pushed to AWS.</p>
       <div class="card"><div class="row head sm-arow"><span></span><span>Field</span><span>${esc(S)} value</span><span>${esc(D)} value</span></div><div class="list">${rows.map((x, i) => `<div class="row sm-arow" data-r="${i}"><input type="checkbox" class="check" checked aria-label="Add ${esc(x.h.field)} of ${esc(x.h.secret)}">
         <span class="sm-akey"><code>${esc(x.h.field)}</code><span class="faint" title="${esc(x.h.secret)}">${esc(leaf(x.h.secret))}</span><span>${x.h.bi_mat ? '<span class="badge warn">secret</span>' : ''}<span class="badge info" data-sw ${x.goc !== null && x.gt !== x.goc ? '' : 'hidden'}>${esc(S)} → ${esc(D)}</span></span></span>
-        <span class="sm-cval">${x.goc === null ? `<span class="faint">Sign in to ${esc(S)} to see it</span>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
-        <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null && !x.h.bi_mat ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
+        <span class="sm-cval">${x.goc === null ? `<span class="faint">Hidden</span> <button class="btn ghost sm" data-show>${icon('eye')}Show</button>` : x.goc ? esc(x.goc) : '<span class="faint">(empty)</span>'}</span>
+        <textarea class="input" data-v rows="${Math.min(8, Math.max(2, Math.ceil(x.gt.length / 44), x.gt.split('\n').length))}" placeholder="${x.goc === null ? `Empty: copy from ${esc(S)}` : `value for ${esc(D)}`}" autocomplete="off" spellcheck="false" aria-label="${esc(D)} value of ${esc(x.h.field)} in ${esc(x.h.secret)}">${esc(x.gt)}</textarea></div>`).join('')}</div></div>
       ${JIG.HIGH.has(D) ? `<div class="field" style="margin-top:14px"><label>Type <code>${esc(D)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>` : ''}</div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: 'Add to file', kind: D === 'PROD' ? 'danger' : 'primary', value: true }],
     onMount(m) {
       const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), g = m.querySelector('[data-gate]');
       const ok = () => { const on = rows.filter((x) => x.on); b.disabled = !on.length || !on.every(addReady) || (g && g.value.trim() !== D); };
       m.querySelectorAll('.sm-arow[data-r]').forEach((r) => { // AC-351: data-r, không data-i
-        const x = rows[+r.dataset.r], i = r.querySelector('[data-v]'), was = x.gt;
+        const x = rows[+r.dataset.r], i = r.querySelector('[data-v]'); let was = x.gt;
         i.style.height = Math.min(220, i.scrollHeight + 2) + 'px'; // cao theo value, kéo được thêm
         r.querySelector('.check').onchange = (e) => { x.on = e.target.checked; ok(); };
         i.oninput = () => { x.gt = i.value; r.querySelector('[data-sw]').hidden = x.goc === null || was === x.goc || x.gt !== was; i.setAttribute('aria-invalid', String(!addReady(x))); ok(); };
+        const sh = r.querySelector('[data-show]');
+        if (sh) sh.onclick = async () => { // AC-384: Show value PROD của đúng hàng này; cầu kèm goi_y (tên env nguồn đổi sang env đích) khi ô đích còn trống
+          const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(src)}&secret=${encodeURIComponent(x.h.secret)}&field=${encodeURIComponent(x.h.field)}&dich=${encodeURIComponent(dich)}`);
+          const one = g.gt && g.gt[x.h.field];
+          if (g.loi || typeof one !== 'string') { JIG.toast(esc(g.loi || 'Could not read the value.'), 'err'); return; }
+          x.goc = one; sh.parentNode.textContent = one || '(empty)';
+          if (!x.gt && typeof g.goi_y === 'string') { x.gt = was = g.goi_y; i.value = x.gt; }
+          r.querySelector('[data-sw]').hidden = was === x.goc || x.gt !== was; ok();
+        };
       });
       g?.addEventListener('input', ok); ok();
     },
@@ -591,7 +665,8 @@ async function ignoreFlow(svc, env, ds, after) {
 }
 
 // ══ Fill secrets, Compare with code, Paste JSON (D-23, D-46, D-47): ngăn kéo dựng bằng component Midnight (drawer, .tabs, .row, .input, .btn, .badge, .callout),
-// thay trang 1.22 trong iframe. Không ô Confirmation code (Q-M2); ghi ở PREPROD, PROD gõ tên env (FR-171). Value đi qua trang ở đây như 1.22 (ngoại lệ thứ nhất của FR-18).
+// thay trang 1.22 trong iframe. Không ô Confirmation code (Q-M2); ghi ở PREPROD, PROD gõ tên env (FR-171). Value đi qua trang ở đây như 1.22 (ngoại lệ thứ nhất của FR-18),
+// trừ PROD (AC-394, FR-238, D-79): cầu trả gt null, an, ngan; Show đọc một field qua /sm/gia-tri; Paste JSON hỏi /sm/so-truong field nào trùng (không value).
 const FILTERS = [['can', 'Fields the code needs'], ['het', 'All fields'], ['trong', 'Empty fields only'], ['chua', 'Read by code, not in the file'], ['md', 'Has a code default']];
 const REPO_TAG = { mot_phan: ['partial', 'warn', 'Browser app: Jig compares variable names only. Required and defaults are not read.'], repo_trong: ['empty repo', '', 'The repo has no code yet. Nothing to compare.'], khong_so: ['not compared', '', 'Jig cannot read env variables in this code yet.'] };
 const repoTag = (n, why) => { const x = REPO_TAG[n]; return x ? `<span class="badge ${x[1]} sm-rtag" data-tip="${esc(why || x[2])}">${x[0]}</span>` : ''; };
@@ -599,6 +674,8 @@ const LAYER = { nang: 'err', vua: 'warn', ok: 'ok' };
 const NAME_OK = /^[A-Z][A-Z0-9_]{0,99}$/;
 const bytesOf = (v) => new TextEncoder().encode(String(v)).length;
 const tooShort = (d, v) => { v = String(v || ''); return d && d.min_byte && v.trim() && bytesOf(v) < d.min_byte ? bytesOf(v) : 0; };
+const fileShort = (d) => (d.an ? d.ngan || 0 : tooShort(d, d.gt)); // AC-394: value PROD che thì cầu tính số byte thiếu
+const hiddenIn = (d, k, draft) => !!d.an && !(k in draft); // value của tệp chưa ở trang: PROD chưa Show, chưa gõ
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Generate (1.22, yêu cầu 23/11): giá trị sinh trên Mac bằng crypto.getRandomValues, điền vào ô như khi gõ; chưa gửi đi đâu cho tới Save to file
@@ -642,15 +719,16 @@ function parsePaste(t) {
   }
   return Object.keys(gt).length ? { gt } : { loi: 'Nothing to fill.' };
 }
-function planPaste(s, gt, overwrite, draft) {
+// same: field mà cầu báo value trong tệp trùng value dán (/sm/so-truong, AC-394) — chỉ dùng cho field PROD còn che
+function planPaste(s, gt, overwrite, draft, same = []) {
   return Object.entries(gt).map(([ten, v]) => {
     const d = s.truong.find((x) => x.ten === ten), k = s.key + '|' + ten, r = (ok, why) => ({ ten, ok, why });
     if (!v.trim()) return r(false, 'skipped: empty value');
     if (!d) return r(false, s.co_doi_chieu ? 'skipped: not read by the code' : 'skipped: not in the file, and no Compare with code yet to tell whether the code reads it');
-    const cur = String(k in draft ? draft[k] : d.gt);
+    const hid = hiddenIn(d, k, draft), cur = hid ? '' : String(k in draft ? draft[k] : d.gt);
     if (tooShort(d, v)) return { ...r(false, `breaks a rule: ${bytesOf(v)} of ${d.min_byte} bytes`), block: true };
-    if (!cur.trim()) return r(true, d.moi ? 'fill a missing field' : 'fill an empty field');
-    if (cur === v) return r(false, 'skipped: same value already');
+    if (hid ? !d.co : !cur.trim()) return r(true, d.moi ? 'fill a missing field' : 'fill an empty field');
+    if (hid ? same.includes(ten) : cur === v) return r(false, 'skipped: same value already');
     if (!(k in draft) && (d.the || []).some(([, t]) => /^invalid value/.test(t))) return r(true, 'replace a value that breaks a rule');
     return overwrite ? r(true, 'replace the current value') : r(false, 'skipped: already has a value');
   }).sort((a, b) => b.ok - a.ok);
@@ -744,7 +822,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     }
     note();
     const loc = st.loc, find = st.q.trim().toUpperCase();
-    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!tooShort(f, f.gt) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft)) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
+    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!fileShort(f) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft)) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
     const cards = (K.service || []).map((s) => {
       const repo = !!find && (String(s.ten).toUpperCase().includes(find) || String(s.key).toUpperCase().includes(find));
       const fs = s.truong.filter((f) => match(s, f) && (!find || repo || f.ten.includes(find))), add = dr.added[s.key] || [];
@@ -782,10 +860,11 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     return t.join('');
   }
   function rowHtml(s, f) {
-    const k = s.key + '|' + f.ten, dr = draftOf(st.env), v = k in dr.draft ? dr.draft[k] : f.gt, fix = f.can && (!f.co || tooShort(f, f.gt)) || (f.the || []).some(([, t]) => /^invalid value/.test(t));
+    const k = s.key + '|' + f.ten, dr = draftOf(st.env), v = k in dr.draft ? dr.draft[k] : f.an ? '' : f.gt, fix = f.can && (!f.co || fileShort(f)) || (f.the || []).some(([, t]) => /^invalid value/.test(t));
+    const ph = f.moi ? (f.goi || 'not in the file') : f.an && f.co ? 'hidden · Show' : ''; // AC-394: PROD ô rỗng, value chỉ tới khi Show
     return `<div class="row sm-fl-row ${f.moi ? 'sm-fl-moi' : ''}" data-f="${esc(f.ten)}"><code class="sm-fl-name">${esc(f.ten)}</code><span class="sm-fl-tags" data-ftags>${tagsHtml(f)}</span>
-      <input class="input sm-fl-in" data-fin value="${esc(v)}" ${f.moi ? `placeholder="${esc(f.goi || 'not in the file')}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
-      <span class="sm-fl-act"><button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
+      <input class="input sm-fl-in" data-fin value="${esc(v)}" ${ph ? `placeholder="${esc(ph)}"` : ''} aria-label="${esc(f.ten)} in ${esc(s.ten)}" spellcheck="false" autocomplete="off">
+      <span class="sm-fl-act">${f.an && f.co ? `<button class="btn ghost sm" data-fshow aria-label="Show ${esc(f.ten)} in ${esc(s.ten)}">${icon('eye')}Show</button>` : ''}<button class="btn ghost sm" data-fgen aria-haspopup="menu" aria-expanded="false" aria-label="Generate a value for ${esc(f.ten)} in ${esc(s.ten)}" data-tip="Generate a random value on this Mac">${icon('sparkle')}Generate</button>${fix ? `<button class="btn ghost sm" data-fsp aria-label="Set ${esc(f.ten)} and push to ${esc(st.env)}">${icon('upload')}Set value and push to ${esc(st.env)}…</button>` : ''}</span></div>`;
   }
   const newErr = (s, x, dr) => (!x.ten ? '' : !NAME_OK.test(x.ten) ? 'Use capital letters, digits and _' : s.truong.some((f) => f.ten === x.ten) || (dr.added[s.key] || []).some((y) => y !== x && y.ten === x.ten) ? 'This field already exists' : '');
   const newHtml = (s, x, i) => `<div class="row sm-fl-row sm-fl-new" data-fnew-i="${i}"><input class="input sm-fl-in" data-fnn placeholder="NEW_FIELD" value="${esc(x.ten)}" aria-label="New field name in ${esc(s.ten)}" spellcheck="false" autocomplete="off"><span class="sm-fl-tags" data-fnt></span>
@@ -803,9 +882,17 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     };
     c.querySelectorAll('[data-f]').forEach((r) => {
       const f = s.truong.find((x) => x.ten === r.dataset.f), k = s.key + '|' + f.ten, i = r.querySelector('[data-fin]'), tags = r.querySelector('[data-ftags]');
-      const shortTag = () => { const b = tooShort(f, i.value); tags.querySelector('.sm-fl-short')?.remove(); if (b) tags.insertAdjacentHTML('afterbegin', `<span class="badge err sm-fl-short">too short: ${b} of ${f.min_byte} bytes</span>`); };
-      i.oninput = () => { if (i.value === f.gt) delete dr.draft[k]; else dr.draft[k] = i.value; shortTag(); count(); };
+      const shortTag = () => { const b = f.an && i.value === '' ? f.ngan || 0 : tooShort(f, i.value); tags.querySelector('.sm-fl-short')?.remove(); if (b) tags.insertAdjacentHTML('afterbegin', `<span class="badge err sm-fl-short">too short: ${b} of ${f.min_byte} bytes</span>`); };
+      i.oninput = () => { if (f.an ? i.value === '' : i.value === f.gt) delete dr.draft[k]; else dr.draft[k] = i.value; shortTag(); count(); }; // PROD che: ô rỗng = không đổi
       shortTag();
+      r.querySelector('[data-fshow]')?.addEventListener('click', async (e) => { // AC-394: Show đúng một field (Activity reveal ghi secret:field)
+        const b = e.currentTarget; b.disabled = true;
+        const g = await JIG.get(`/sm/gia-tri?env=${encodeURIComponent(st.env.toLowerCase())}&secret=${encodeURIComponent(s.key)}&field=${encodeURIComponent(f.ten)}`);
+        if (!g.gt || typeof g.gt[f.ten] !== 'string') { b.disabled = false; msg('err', esc(g.loi || `Could not read ${f.ten}.`)); return; }
+        f.gt = g.gt[f.ten]; f.an = false; delete f.ngan;
+        if (!(k in dr.draft)) i.value = f.gt; else if (dr.draft[k] === f.gt) delete dr.draft[k];
+        i.removeAttribute('placeholder'); b.remove(); shortTag(); count();
+      });
       r.querySelector('[data-fgen]').onclick = (e) => genMenu(e.currentTarget, i, `${f.ten} in ${s.ten}`);
       r.querySelector('[data-fsp]')?.addEventListener('click', (e) => setPush(s, f, e.currentTarget));
     });
@@ -886,10 +973,19 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
         m.querySelector('[data-pfile]').onclick = () => fin.click();
         fin.onchange = async () => { const f = fin.files && fin.files[0]; fin.value = ''; if (!f) return; if (f.size > 262144) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>The file is larger than 256 KB.</span></div>`; return; } tx.value = await f.text(); reset(); };
         m.querySelector('[data-pfetch]')?.addEventListener('click', () => { done(false); d.close(); JIG.secret.go('list'); });
-        m.querySelector('[data-pprev]').onclick = () => {
+        m.querySelector('[data-pprev]').onclick = async () => {
           reset(); const p = parsePaste(tx.value); if (p.loi) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>${esc(p.loi)}</span></div>`; return; }
           const s = K.service.find((x) => x.key === sv.value); if (!s) return;
-          const rows = planPaste(s, p.gt, ov.checked, dr.draft), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
+          // AC-394 (Q2-5 a): field PROD còn che có value — cầu so value dán với tệp, chỉ trả tên field trùng
+          const ask = Object.fromEntries(Object.entries(p.gt).filter(([t, v]) => { const f = s.truong.find((x) => x.ten === t); return f && f.co && v.trim() && hiddenIn(f, s.key + '|' + t, dr.draft); }));
+          let same = [];
+          if (Object.keys(ask).length) {
+            const tx0 = tx.value, ov0 = ov.checked, sv0 = sv.value, c = await JIG.post('/sm/so-truong', { env: E.toLowerCase(), secret: s.key, gt: ask });
+            if (tx.value !== tx0 || ov.checked !== ov0 || sv.value !== sv0) return; // ô đổi trong lúc chờ cầu: bấm Preview lại
+            if (c.loi || !Array.isArray(c.trung)) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>${esc(c.loi || 'Could not compare with the file.')}</span></div>`; return; }
+            same = c.trung;
+          }
+          const rows = planPaste(s, p.gt, ov.checked, dr.draft, same), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
           plan = { s, gt: p.gt, rows };
           res.innerHTML = `<div class="card sm-pj-card"><div class="row head sm-pj-row"><span>Field</span><span>Result</span><span>Value</span></div><div class="list">${rows.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span><span class="sm-cval">${esc(p.gt[r.ten])}</span></div>`).join('')}</div></div>
             <p class="faint sm-pj-sum">${n} to fill, ${rows.length - n - blocked} skipped${blocked ? `, ${blocked} blocked` : ''}. Only these keys of ${esc(s.ten)} can change; every other key stays as it is.</p>`;
@@ -913,14 +1009,14 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     let val = '';
     const ok = await JIG.modal({
       title: `Set ${esc(f.ten)} on ${esc(E)}`, width: 600, danger: true,
-      body: `${E === 'PROD' ? `<div class="callout err sm-fl-prod">${icon('alert')}<span><b>PRODUCTION</b> · AWS ${esc(E)}</span></div>` : ''}
+      body: `${E === 'PROD' ? `<div class="callout err sm-fl-prod">${icon('alert')}<span><b>PRODUCTION</b> · AWS ${esc(E)}</span></div>${prodNote()}` : ''}
         <p class="muted">Saves to <code>${esc(K.tep)}</code> on this Mac and pushes this one field to AWS ${esc(E)} (<code>${esc(s.key)}</code>). Other keys are not touched: if other fields of ${esc(s.ten)} also differ from AWS, Jig saves to the file and does not push. Secret values are never copied from another environment.</p>
         <div class="field"><label>Value</label><div class="sm-pj-bar"><input class="input mono sm-sp-in" data-sv autocomplete="off" spellcheck="false" aria-label="Value of ${esc(f.ten)}"><button class="btn ghost sm" data-sgen>${icon('sparkle')}Generate 32 random bytes</button></div>${f.min_byte ? `<small data-srule>${rule(0)}</small>` : ''}</div>
         <div class="field" style="margin-top:14px"><label>Type <code>${esc(E)}</code> to confirm</label><input class="input" data-gate autocomplete="off" spellcheck="false"></div>`,
       actions: [{ label: 'Cancel', kind: 'ghost', value: false }, { label: `Save and push to AWS ${esc(E)}`, kind: 'danger', value: true }],
       onMount(m) {
         const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), i = m.querySelector('[data-sv]'), g = m.querySelector('[data-gate]'), rl = m.querySelector('[data-srule]');
-        const chk = () => { val = i.value; const t = tooShort(f, val); if (rl) rl.textContent = rule(t); b.disabled = !val.trim() || !!t || g.value.trim() !== E; };
+        const chk = () => { val = i.value; const t = tooShort(f, val); if (rl) rl.textContent = rule(t); b.disabled = !val.trim() || !!t || g.value.trim() !== E || !prodOk(E); }; // AC-382: PROD theo prodGate của AWS PROD
         i.oninput = chk; g.oninput = chk;
         m.querySelector('[data-sgen]').onclick = () => { i.value = GEN[0][2](); chk(); i.focus(); };
         chk(); setTimeout(() => i.focus(), 50);
@@ -928,6 +1024,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     });
     if (!ok) { opener && opener.focus(); return; }
     const stop = (t) => { msg('err', esc(t)); JIG.toast(esc(t), 'err'); };
+    if (!prodOk(E)) return stop(JIG.prodGate(PRODA, undefined, 'write').why); // AC-382: trạng thái AWS PROD đổi lúc hộp đang mở
     const r1 = await JIG.post('/sm/luu', { env: E.toLowerCase(), thay: { [s.key]: { [f.ten]: val } }, xac_nhan: E }); val = '';
     if (r1.loi) return stop(r1.loi);
     const k = await JIG.post('/sm/day-thu', { env: E });
@@ -935,6 +1032,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     if (k.loi) return stop('Saved to the file, not pushed: ' + k.loi);
     const mm = (k.muc || []).find((y) => y.key === s.key);
     if (!mm || !mm.ghi) { msg('info', 'Saved to the file. AWS already has this value: nothing to push.'); return readFill(true); }
+    if (noWrite(mm)) { stop('Saved to the file, not pushed: ' + (mm.quyen.ly_do || 'your role cannot write this secret.')); return readFill(true); } // AC-383: C-PROD-2 theo secret
     const other = [...mm.them, ...mm.doi, ...mm.bot].filter((x) => x !== f.ten);
     if (other.length || mm.bot.length || mm.canh_bao.length) { stop(`Saved to the file, not pushed: other fields of ${s.ten} also differ from AWS (${other.join(', ') || mm.canh_bao.join(' ')}). Review them in Push to AWS.`); return readFill(true); }
     const r = await JIG.post('/sm/day', { ma: k.ma, xac_nhan: E, chon: [s.key] });
@@ -1064,17 +1162,33 @@ function drawPush(body) {
     res.innerHTML = `<div class="card">${'<div class="row"><span class="skel" style="width:60%"></span></div>'.repeat(5)}</div>`;
     const k = await JIG.post('/sm/day-thu', { env: E });
     if (E !== env) return;
+    if (k.prod) setProd(k.prod); // AC-382: Push PROD kèm C-PROD-1 của AWS PROD
+    // AC-416 (FR-244): PROD khoá thì lý do là C-PROD-1 của AWS PROD (prodNote: «No AWS profile is set for PROD…», nút mở Setup), không «Go to Secrets»:
+    // Secrets không đăng nhập PROD, profile PROD chỉ đặt ở Setup › Workspaces
+    if (k.khoa && E === 'PROD') {
+      const paintNote = () => { const n = String(prodNote()); res.innerHTML = `<div class="card sm-gate sm-gate-prod"><span class="sm-gate-ico warn">${icon('lock')}</span><div class="grow"><h3>Push to PROD is off</h3>${n || `<p class="muted">PROD has no signed-in AWS profile.</p><button class="btn sm" type="button" data-pg-fix="setup:prod:aws">Open Setup</button>`}</div></div>`; };
+      paintNote(); ui.onProd = () => { if (res.isConnected && E === env) paintNote(); }; return;
+    }
     if (k.khoa) { const id = k.khoa.profile || '?'; res.innerHTML = `<div class="card sm-gate"><span class="sm-gate-ico warn">${icon('lock')}</span><div><h3>${esc(E)} needs profile ${esc(id)}</h3><p class="muted">Sign in to <code>${esc(id)}</code> on the Secrets tab first.</p></div><button class="btn" data-go>${icon('key')}Go to Secrets</button></div>`; res.querySelector('[data-go]').onclick = () => JIG.secret.go('list'); return; }
     if (k.loi) { res.innerHTML = errCard(k.loi, true); res.querySelector('[data-retry]').onclick = run; return; }
     const ch = (k.muc || []).filter((m) => m.ghi);
     if (!ch.length) { res.innerHTML = `<div class="card"><div class="empty">${icon('check')}<b>The file matches AWS</b><span>Nothing to push for ${esc(E)}.</span></div></div>`; return; }
-    res.innerHTML = `<div class="card"><div class="card-head"><h3>Changes to write</h3><span class="badge info">${ch.length}</span><span class="faint" style="font-size:var(--fs-sm)">profile ${esc(k.profile)}</span></div>
-      <div class="row head sm-prow"><input type="checkbox" class="check" ${ch.every((c) => c.chon) ? 'checked' : ''} data-all aria-label="Select all"><span>Secret</span><span>Changes</span></div>
-      <div class="list stagger">${ch.map((c, i) => `<label class="row sm-prow" style="--i:${i}" data-n="${esc(c.key)}"><input type="checkbox" class="check" ${c.chon ? 'checked' : ''}><code>${esc(c.key)}</code><span class="sm-chg">${c.them.length ? `<span class="badge ok">+${c.them.length} added</span>` : ''}${c.doi.length ? `<span class="badge warn">~${c.doi.length} changed</span>` : ''}${c.bot.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">−${c.bot.length} removed</span>` : ''}${!c.bot.length && c.canh_bao.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">${icon('alert')}empty</span>` : ''}</span></label>`).join('')}</div>
-      <div class="card-pad sm-pfoot"><span class="faint">Field names only; values are not shown.</span><button class="btn danger" data-push>${icon('download')}Push to AWS</button></div></div>`;
-    const boxes = () => [...res.querySelectorAll('.list .check')];
+    res.innerHTML = `${E === 'PROD' ? '<div class="sm-pgnote" data-pgnote></div>' : ''}<div class="card"><div class="card-head"><h3>Changes to write</h3><span class="badge info">${ch.length}</span><span class="faint" style="font-size:var(--fs-sm)">profile ${esc(k.profile)}</span></div>
+      <div class="row head sm-prow"><input type="checkbox" class="check" ${ch.every((c) => c.chon || noWrite(c)) ? 'checked' : ''} data-all aria-label="Select all"><span>Secret</span><span>Changes</span></div>
+      <div class="list stagger">${ch.map((c, i) => `<label class="row sm-prow${noWrite(c) ? ' sm-qoff' : ''}" style="--i:${i}" data-n="${esc(c.key)}"><input type="checkbox" class="check" ${c.chon ? 'checked' : ''}${noWrite(c) ? ' disabled data-q-tat' : ''}><span class="sm-pname"><code>${esc(c.key)}</code>${noWrite(c) ? qNote(c.quyen.ly_do || 'Your role cannot write this secret.') : c.quyen && c.quyen.ghi === null && c.quyen.ly_do ? qNote(c.quyen.ly_do, 'warn') : ''}</span><span class="sm-chg">${c.them.length ? `<span class="badge ok">+${c.them.length} added</span>` : ''}${c.doi.length ? `<span class="badge warn">~${c.doi.length} changed</span>` : ''}${c.bot.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">−${c.bot.length} removed</span>` : ''}${!c.bot.length && c.canh_bao.length ? `<span class="badge err" data-tip="${esc(c.canh_bao.join(' · '))}">${icon('alert')}empty</span>` : ''}</span></label>`).join('')}</div>
+      <div class="card-pad sm-pfoot"><span class="faint">Field names only; values are not shown.</span><span class="sm-pushslot" data-pushslot></span></div></div>`;
+    const boxes = () => [...res.querySelectorAll('.list .check')].filter((b) => !b.disabled); // AC-383: ô của secret không ghi được không chọn được
     res.querySelector('[data-all]').onchange = (e) => boxes().forEach((b) => { b.checked = e.target.checked; });
-    res.querySelector('[data-push]').onclick = async () => {
+    // AC-382: nút Push (và callout lý do khi PROD) vẽ riêng để trạng thái AWS PROD đổi thì chỉ vẽ lại phần này, không mất các ô đã chọn
+    const paint = () => {
+      const slot = res.querySelector('[data-pushslot]'); if (!slot) return;
+      slot.innerHTML = envBtn(E, { label: 'Push to AWS', icon: 'download', kind: 'danger', attrs: { 'data-push': '' } });
+      const note = res.querySelector('[data-pgnote]'); if (note) note.innerHTML = String(prodNote());
+      slot.querySelector('[data-push]').onclick = push;
+    };
+    ui.onProd = () => { if (res.isConnected && E === env) paint(); };
+    const push = async () => {
+      if (!prodOk(E)) return JIG.toast(esc(JIG.prodGate(PRODA, undefined, 'write').why), 'err');
       const pick = boxes().filter((b) => b.checked).map((b) => b.closest('[data-n]'));
       if (!pick.length) return JIG.toast('Select at least one secret', 'warn');
       if (!await JIG.confirm({ title: `Push ${pick.length} secrets to ${esc(E)}`, danger: true, confirm: 'Push to AWS', typeToConfirm: E, body: `<p>Writes the selected changes with profile <b>${esc(k.profile)}</b>. Services load new values on their next deploy.</p>` })) return;
@@ -1086,6 +1200,7 @@ function drawPush(body) {
       if (n === pick.length) JIG.toast(`Pushed ${n} secrets to ${esc(E)} · deploy to load`);
       else JIG.toast(`Pushed ${n} of ${pick.length} secrets to ${esc(E)}. Compare again before retrying.`, 'warn');
     };
+    paint();
   }
   run();
 }

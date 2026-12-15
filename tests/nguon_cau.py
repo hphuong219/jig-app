@@ -9,8 +9,8 @@ from pathlib import Path
 
 GOC = Path(__file__).resolve().parent.parent
 TRANG = ("ui/chung.js", "ui/cong-cu.js", "man/cho/trang/cho.html", "man/cho/trang/cho.js", "man/jenkins/trang/jenkins.html", "ui/cong-cu.css", "man/jenkins/trang/jenkins.js",
-         "man/git/trang/git.html", "man/git/trang/git.js", "man/argo/trang/argo.html", "man/argo/trang/argo.js", "man/secret/trang/secret.html", "man/secret/trang/secret.css",
-         "man/secret/trang/secret.js")  # thứ tự như cau/trang/ của 1.22
+         "man/git/trang/git.html", "man/git/trang/git.js", "man/argo/trang/argo.html", "man/argo/trang/argo.js", "man/secret/trang/sm.html", "man/secret/trang/sm.css",
+         "man/secret/trang/sm.js")  # thứ tự như cau/trang/ của 1.22; Secrets 1.22 (secret.*) gỡ ở AC-392, nay là màn Midnight sm.*
 
 
 def modules(root: Path = GOC) -> list[str]:

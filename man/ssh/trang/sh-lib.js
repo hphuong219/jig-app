@@ -38,7 +38,9 @@ export const resolve = (from, p, home) => {
   return '/' + out.join('/');
 };
 /** Thư mục trước, rồi tên theo số tự nhiên (prototype natural; cầu cũng xếp như vậy). */
-export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || String(a.ten).localeCompare(String(b.ten), 'en', { numeric: true });
+// AC-458: một Intl.Collator dựng sẵn (localeCompare có options dựng collator mỗi phép so: rows() 2000 mục 26,7 ms → ~1 ms), cùng thứ tự.
+const COLL = new Intl.Collator('en', { numeric: true });
+export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || COLL.compare(String(a.ten), String(b.ten));
 
 // ── Breadcrumb: dưới home thì từ ~; hơn 4 đoạn thì giữ đoạn đầu, …, hai đoạn cuối (prototype drawEx) ──
 export function crumbs(root, home) {
@@ -149,7 +151,7 @@ export function nameError(v, names, self) {
 // ── Tệp ──
 export const isLock = (name) => /^\.env(\..*)?$/.test(name); // Q-M13: .env trên host không mở, không tải
 export const isLog = (p) => /\.log(\.\d+)?$|syslog/.test(p);
-export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.md$/.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
+export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.(md|markdown)$/i.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
 export const canPreview = (p) => ['md', 'html'].includes(langOf(p));
 export const iconOf = (r) => (r.dir ? 'folder' : isLock(r.node.ten) ? 'lock' : isLog(r.p) ? 'log' : 'file');
 
