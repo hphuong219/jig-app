@@ -89,3 +89,13 @@
 - docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-ssh.md
 - docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-setup.md
 - docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-vo.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/plan.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/stack.md
+- tests/khung_storm.test.cjs
+- /tmp/claude-1005/s/941214640561/scratchpad/ac661.cjs
+- docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-656.md
+- /tmp/claude-1005/s/941214640561/scratchpad/t662.cjs
+- docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-659.md
+- /tmp/claude-1005/s/941214640561/scratchpad/sua660.py
+- /tmp/claude-1005/s/941214640561/scratchpad/chup660.py
+- docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-660.md
