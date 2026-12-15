@@ -4740,3 +4740,15 @@ title = "Setup › Appearance: công tắc Rain (mặc định bật) và Lightn
 scope = ["man/setup/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-661' man/setup/tests/setup_midnight.test.cjs"
 falsifier = "Bật Lightning → đổi Text size → bật/tắt Rain → mount lại thì Lightning về tắt; ở Frost bấm được Rain/Lightning; kho {} mà Lightning bật hoặc Rain tắt; có POST /setup/luu; chọn Storm mà hai hàng vẫn khoá"
+
+[[unit]]
+id = "AC-657"
+type = "AC"
+fr = ["FR-305"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-656"]
+title = "Sét Storm hiện/gỡ: đúng một .st-set khi storm+lightning+Full+không reduced-motion; mất điều kiện gỡ + huỷ hẹn giờ ngay; cửa sổ khác nhận qua storage; hẹn lại khi set_min/set_max đổi; chỉ cửa sổ chính (không /ssh/tach)"
+scope = ["shell.html", "ui/theme/storm.css", "ui/theme-dau.js", "tests/khung_storm.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-657' tests/khung_storm.test.cjs"
+falsifier = "Chuyển Calm mà vẫn chớp; hai .st-set sau bật/tắt nhiều lần; Frost có .st-set; sau khi gỡ còn timer chờ; đổi set_max 600→6 mà cú kế theo hẹn cũ"
