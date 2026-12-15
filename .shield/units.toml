@@ -4634,3 +4634,16 @@ receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
 falsifier = "SUSkippedVersion 200 mà mốc sau vẫn BAO 200; hai hộp chồng nhau / request khi sessionInProgress"
 needs = ["machine"]
 after = ["AC-635"]
+
+[[unit]]
+id = "AC-636"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bản --fork không khởi động lượt nền nào (cổng SUFeedURL trước batDau); bản --kiem chỉ kiểm nền khi kiem-env có JIG_KIEM_NEN=1"
+scope = ["app/main.swift", "build-app.sh", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400 AC-636"
+falsifier = "Bắt được request appcast từ --fork, hoặc từ --kiem không JIG_KIEM_NEN=1 khi qua mốc JIG_MOC"
+needs = ["machine"]
+after = ["AC-638"]
