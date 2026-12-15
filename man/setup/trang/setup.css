@@ -244,6 +244,10 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
 .st-seg input:disabled+span{opacity:.55;cursor:not-allowed}
 /* D-F2: hàng Snowfall (công tắc khoá khi theme khác Frost, như .st-seg input:disabled) */
 .st-snow .switch:disabled,.st-rain .switch:disabled,.st-set .switch:disabled{opacity:.45;cursor:not-allowed}
+/* AC-662: hàng «Time between strikes» — hai ô số ≈ 72 px, khoá như công tắc (theme ≠ Storm hoặc Lightning tắt) */
+.st-opt>.st-gap{display:inline-flex;flex-direction:row;align-items:center;gap:var(--s-3);flex:none;color:var(--ink-2);font-size:var(--fs-sm)}
+.st-gap .input{width:72px;text-align:right}
+.st-gap .input:disabled{opacity:.45;cursor:not-allowed}
 .st-preview{display:flex;align-items:center;gap:var(--s-5);flex-wrap:wrap;padding:var(--s-5);border-radius:var(--r-3);background:var(--bg);border:1px dashed var(--line-strong);color:var(--ink-2)}
 .st-term{margin:0;padding:var(--s-5) var(--s-6);border-radius:var(--r-3);background:var(--bg);border:1px solid var(--line);color:var(--ink);line-height:1.6;overflow:hidden;white-space:pre-wrap}
 .st-term .ok{color:var(--ok-ink)}.st-term .info{color:var(--info-ink)}
