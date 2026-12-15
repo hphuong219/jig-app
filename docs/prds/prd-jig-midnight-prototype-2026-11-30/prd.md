@@ -780,6 +780,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-ST17 | Setup | Sign in to Argo chờ cookie trong Chrome tới hết 5 phút | macOS chặn Jig đọc dữ liệu của Chrome thì báo ngay (không mở tab), mở System Settings và chỉ mục cấp quyền; lỗi đăng nhập Argo hiện thành khung lỗi trên thẻ | Khoa 02/12 |
 | M-ST18 | Setup | form Workspace và All projects có ô tick PROD theo từng Project | không còn ô PROD; PROD theo nguồn (D-80): màn nào có nguồn PROD cấu hình thì có PROD; hàng profile AWS PROD luôn có | Authority 08/12 (D-80, AC-417) |
 | M-ST19 | Setup | Appearance › Theme: ba thẻ Midnight «Deep navy, indigo glow», Daylight, Phosphor (Coming soon); không có tuyết | hai thẻ Midnight «Pure black, indigo glow» và Frost «Obsidian winter, snowfall» (bỏ Daylight, Phosphor), xem trước vẽ bằng token của chính theme; hàng Snowfall (`label.st-opt.st-snow`, chỉ bật ở Frost) trong Text and motion | Authority 14/12 (PRD theme Frost, D-F2, D-F6) |
+| M-ST20 | Setup | Appearance: không có Storm, mưa, sét | thẻ Storm «Obsidian rain, distant lightning» (xem trước token frost + `--st-rain`), hàng Rain, Lightning (`label.st-opt.st-rain`/`.st-set`), hàng «Time between strikes» (`div.st-opt.st-set-gap`), chỉ bật ở Storm | Authority 15/12 (PRD theme Storm, D-S2..S5, D-S17) |
 | M-ST11 | Setup | Sharing ghi `~/factory-agent/devops/jig.json`, luôn hiện | đường thật; ẩn khi máy không có trang DevOps; nút `Turn off and remove the file` | L2, L3 |
 
 ## 10. Câu cần Phương chốt

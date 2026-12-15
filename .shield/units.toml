@@ -4681,3 +4681,38 @@ scope = ["man/jenkins/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-652' man/jenkins/tests/jenkins_cot_pipeline.test.cjs"
 falsifier = "Frost giữ 224px cố định; đặt --jk-nst theo từng hàng; bỏ flex-wrap; đổi lưới khi ≤6 stage; Midnight giữ lưới cũ hoặc bỏ basis 6 — mỗi cái làm test AC-652 đỏ"
 after = ["AC-650"]
+
+[[unit]]
+id = "AC-653"
+type = "AC"
+fr = ["FR-303", "FR-304", "FR-305"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Nền tảng theme Storm: lưu ten_theme storm, html data-theme=frost + data-troi=storm (GOC, JIG_THEME.goc); gdSua giữ rain/lightning/set_min/set_max (kẹp 5–600, đổi chỗ); jig-theme phát khi các khoá đổi, detail đủ khoá; storm.css token --st-* (C-ST1); Storm không có tuyết"
+scope = ["ui/chung.js", "ui/theme-dau.js", "ui/jig.js", "ui/theme/storm.css", "shell.html", "ui/README.md", "tests/khung_storm.test.cjs", "tests/LOI", "tests/giao_dien.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='AC-653' tests/khung_storm.test.cjs"
+falsifier = "Lưu {lightning:true,rain:false,set_min:7} rồi gdLuu({co:110}) mất khoá; gdSua({set_min:1}) lưu 1; chọn storm mà html không có data-troi=storm hoặc data-theme khác frost; frost/midnight còn data-troi; đổi rain ở cửa sổ khác không phát jig-theme"
+
+[[unit]]
+id = "AC-654"
+type = "AC"
+fr = ["FR-303"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-653"]
+title = "Mọi màn ở Storm (tắt Rain + Lightning) giống Frost 0 px: dataset.theme = frost, laFrost đúng, /ssh/tach bảng màu Frost; không màn nào phải sửa"
+scope = ["tests/khung_storm.test.cjs"]
+receipt_cmd = "node --test --test-name-pattern='AC-654' tests/khung_storm.test.cjs"
+falsifier = "Ở Storm --bg của shell hoặc iframe một màn khác Frost; rail vẽ logo hãng thay icon nét; ảnh Storm (tắt hiệu ứng) vs Frost khác > 0 px"
+
+[[unit]]
+id = "AC-655"
+type = "AC"
+fr = ["FR-303"]
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-653"]
+title = "Setup › Appearance: thẻ Storm thứ ba «Obsidian rain, distant lightning» (THEME_TEN, THEME_CARD + mảng ids), preview gộp biến theo JIG_THEME.goc + vạch mưa --st-rain; miễn trừ M-ST20"
+scope = ["man/setup/**", "tests/proto/mien_tru.json"]
+receipt_cmd = "node --test --test-name-pattern='AC-655' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Thêm storm vào THEME_CARD mà thẻ biến mất; preview Storm lấy màu Midnight khi đang ở Midnight; thứ tự khác midnight, frost, storm; thiếu storm.css mà vẫn chọn được"

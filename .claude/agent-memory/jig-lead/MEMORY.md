@@ -87,3 +87,4 @@
 - 2026-12-15 [frost-set] Q1: S7 min 5 s; S3 ok (tia ≤.35, chớp ≤.12); S4 ẩn hẳn ở SSH; S6 Calm không khoá; S1+S5 «tạo zip mới có mưa và sấm sét», tách khỏi Frost → đang hỏi lại phạm vi.
 - 2026-12-15 [storm] Sét đổi thành theme thứ ba Storm (prd-jig-theme-storm-2026-12-15, AC-653..662, FR-303..306). D-S13: lưu storm, html data-theme=frost + data-troi=storm (frost có 507 chỗ/12 tệp CSS/9 chủ) → chỉ vo + setup sửa. Q1 vòng 2 chờ.
 - 2026-12-15 [storm] Q1 DUYỆT «theo đề xuất» (chữ Q-S8, mưa ẩn ở SSH, ~56 vạch, hàng Setup mờ khi ≠ Storm).
+- 2026-12-15 [storm] Q2 DUYỆT «duyệt, làm đi». Mốc ảnh AC-660 = 09a9a18. mien_tru.json không thuộc lead (lead chỉ docs/prds, units, chu) → giao setup trong scope AC-655.
