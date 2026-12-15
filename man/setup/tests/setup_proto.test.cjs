@@ -33,6 +33,9 @@ const MIEN = {
   // AC-655, AC-661, AC-662 (PRD theme Storm 2026-12-15, D-S2..S5, D-S17): thẻ Storm thứ ba, hàng Rain, Lightning, «Time between strikes» (phủ trước cho 661/662)
   'M-ST20': [/^anatomy \| .*>div\.st-themes>button\.st-th-storm\.st-theme(>.*)?$/, /^anatomy \| .*>label\.st-opt\.st-(rain|set)(>.*)?$/, /^anatomy \| .*>div\.st-opt\.st-set-gap(>.*)?$/,
     /^nhan \| (Storm|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\. Stops when Motion is Calm\.|Lightning|Lightning flickers behind the cards now and then\. Stops when Motion is Calm\.|Storm theme only|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \d+–\d+ s)$/],
+  // AC-671 (PRD Frost tuyết đọng 2026-12-15, D-T12): hàng «Settled snow» dưới Snowfall
+  'M-ST21': [/^anatomy \| .*>label\.st-opt\.st-dong(>.*)?$/,
+    /^nhan \| (Settled snow|Snow builds up along the bottom edge over 15 minutes\. Stops when Motion is Calm\.|Turn on Snowfall first|Settled snow on|Settled snow off)$/],
   'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
 };
 // AC-365 (FR-233, PRD bỏ phiên PROD): prototype Midnight còn khối Production (phiên PROD), Jig thay bằng hộp PROD access đầu Connections (theo
