@@ -348,7 +348,9 @@ def tab_running(host: str, tab: dict, last: bool) -> dict:
 
 
 GITLAB_AGAIN_BUSY = "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again"
-GITLAB_AGAIN_UNKNOWN = 'Jig could not tell whether this terminal is free, so it typed nothing. When the shell is free, type: ' + host_tmux.GITLAB_LOGIN_AGAIN
+# Chữ lệnh viết thẳng, không ghép host_tmux.GITLAB_LOGIN_AGAIN lúc nạp: host_tmux nạp mac_tmux khi chính nó chưa nạp xong (vòng __init__ → ask → copy_paste
+# → host_tmux → mac_tmux), đọc hằng của nó ở đây là AttributeError, cả màn SSH không nạp được. ssh_gitlab_login.py AC-643 kiểm hai chữ khớp nhau.
+GITLAB_AGAIN_UNKNOWN = 'Jig could not tell whether this terminal is free, so it typed nothing. When the shell is free, type: eval "$(gitlab-login login)"'
 
 
 def gitlab_again(host: str, tab: dict, last: bool) -> dict:

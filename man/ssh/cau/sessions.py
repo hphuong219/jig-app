@@ -134,15 +134,19 @@ def reconnect_tabs(host: str, tree: str, auto: bool) -> dict:
 
 def ssh_end_on_host(host: str) -> dict:
     """End on Host: tắt mọi phiên tmux của Mac này trên Host (cả phiên bỏ dở từ lần trước), rồi mới ngắt. Host không trả lời thì không ngắt,
-    để người dùng biết chương trình vẫn đang chạy trên đó."""
+    để người dùng biết chương trình vẫn đang chạy trên đó. ✕ tab cuối cũng đi đường này (trang gửi cùng POST /ssh/tat tren_host).
+    AC-647 (FR-301): trước khi tắt, thu hồi mỗi token GitLab khác nhau còn hạn của các phiên đó (host_tmux.host_gitlab_logout). Phản hồi có
+    `gitlab`: "ok" (đã thu hồi hết, trang mới được báo đã đăng xuất) hay "loi" (GitLab không nhận, Host không trả lời); không có gì để thu hồi thì không có trường."""
     with ssh_lock:
         if host not in ssh_sessions:
             return {"loi": "The Session has closed."}
+    gitlab = host_tmux.host_gitlab_logout(host)
     _, error = remote_run.ssh_remote(host, host_tmux.script_host_tmux_kill(None, host), limit=15)
     if error:
         return {"loi": "Could not end the programs on the Host, so Jig did not disconnect. " + error}
     activity.log_event("SSH-TAT-TREN-HOST", host)
-    return ssh_close(host)
+    r = ssh_close(host)
+    return {**r, "gitlab": gitlab} if gitlab and r.get("ok") else r
 
 
 def ssh_close(host: str, code: str = "", reason: str = "ngắt") -> dict:

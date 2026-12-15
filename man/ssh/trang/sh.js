@@ -445,7 +445,14 @@ async function close(i, quiet) {
   // Tab cuối của host: đóng cửa sổ tmux cuối là kết thúc Phiên trên Host (End on Host của 1.22)
   const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await job(s.host, `Ending session on ${s.host}`, 20, () => post('/ssh/tat', { host: s.host, tren_host: true }));
   if (r.loi) return toast(esc(r.loi), 'err');
+  gitlabOut(s.host, r);
   statusNow();
+}
+// AC-647 (FR-301): End on Host và ✕ tab cuối — cầu thu hồi token GitLab của các phiên trước khi tắt. Chỉ nói «Signed out» khi cầu báo ok;
+// loi (GitLab không nhận, Host không trả lời) thì nói token còn sống tới hạn; không có trường gitlab (không có gì để thu hồi) thì im.
+function gitlabOut(h, r) {
+  if (r && r.gitlab === 'ok') toast(`Signed out of GitLab on ${esc(h)}.`, 'ok');
+  else if (r && r.gitlab === 'loi') toast(`Jig could not sign out of GitLab on ${esc(h)}. The sign-in stops working by itself within 2 hours.`, 'err');
 }
 // Detach (D-10): đóng một tab, tmux của tab đó trên Host chạy tiếp (tab mới + hay lần mở Host sau nhận lại). Tab cuối của Host: ngắt Phiên, giữ tmux
 // (Disconnect của 1.22). Host không có tmux thì nói rõ là chương trình sẽ dừng.
@@ -525,6 +532,7 @@ async function endOnHost(h) {
   if (!await JIG.confirm({ title: `End everything on ${esc(h)}?`, body: '<p>Close the connection and stop what runs in its terminals on the Host.</p>', confirm: 'End on Host', danger: true })) return;
   const r = await job(h, `Ending session on ${h}`, 20, () => post('/ssh/tat', { host: h, tren_host: true }));
   if (r.loi) toast(esc(r.loi), 'err');
+  else gitlabOut(h, r);
   statusNow();
 }
 // Lệnh lưu sẵn của host (1.22 lenh.js): Insert gõ lệnh vào terminal mà không bấm Enter

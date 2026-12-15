@@ -183,6 +183,11 @@ def script_host_tmux(host: str, directory: str = "", claude: bool | str = False,
                   + q(CLAUDE_NOT_STARTED_SHELL) + ' >/dev/null 2>&1; else o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; fi; }; ')
     not_started = f'[ "$f" != 1 ] || echo {q(CLAUDE_NOT_STARTED)}; ' if claude and gl else ''  # trước mốc shell: claude_on_shell ở Mac đọc dòng này
     shell = ('eval "$e"; ' if gl else '') + 'exec "${SHELL:-/bin/sh}" -l'  # rơi về shell thường vẫn mang token đã có
+    # AC-647: Host không có tmux thì tab chết thật khi ssh đóng (Disconnect, ✕, hết giờ, rớt mạng) hay khi thoát shell, token đăng nhập ở tab này
+    # (không mượn được: mượn cần tmux) chỉ còn trong sh này. Không exec: chờ login shell thoát (đứt kết nối thì nó nhận HUP; sh này bắt HUP bằng
+    # trap : để sống tiếp), rồi gitlab-login logout chạy nền bỏ qua HUP, vào ra là /dev/null, để tab đóng ngay. Không token thì exec như cũ.
+    alone = ('eval "$e"; if [ -n "$e" ]; then trap : HUP; "${SHELL:-/bin/sh}" -l; '
+             '( trap "" HUP; "$L" logout </dev/null >/dev/null 2>&1 ) & exit 0; fi; exec "${SHELL:-/bin/sh}" -l') if gl else shell
     cd = f"cd {q(directory)} 2>/dev/null || echo 'Jig could not open this folder.'; " if directory else ""
     opts = " ".join(q(x) for x in HOST_TMUX_SET)
     # Không có gạch chéo ngược (fish đọc khác sh): ký tự ESC và BEL do awk in theo mã số.
@@ -190,7 +195,7 @@ def script_host_tmux(host: str, directory: str = "", claude: bool | str = False,
     # ngay sau mốc là hai tiêu đề về cùng một lần đọc, mốc mất hẳn (AC-117). Đường nối vào tmux không chờ.
     mark = f"m() {{ awk -v s=\"$1\" 'BEGIN {{ printf \"%c]2;{HOST_MARK}%s%c\", 27, s, 7 }}' 2>/dev/null; [ \"$1\" != shell ] || sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }}; "
     return (f'n={q(p)}"$1"; t=$(command -v tmux 2>/dev/null); {mark}' + (script_gitlab(p) if gl else '')
-            + f'if [ -z "$t" ]; then {"k; " if gl else ""}{not_started}m shell; {cd}{shell}; fi; '
+            + f'if [ -z "$t" ]; then {"k; " if gl else ""}{not_started}m shell; {cd}{alone}; fi; '
             f'j() {{ "$t" -u -L {HOST_TMUX_SOCK} -f /dev/null "$@"; }}; '
             f"o() {{ j start-server ';' {opts} ';' \"$@\"; }}; " + typer
             + ('' if claude else 'if ! j has-session -t "=$n" 2>/dev/null; then '
@@ -256,6 +261,43 @@ def script_host_tmux_kill(names: list | None, host: str = "") -> str:
         return f"{pick} | while read -r s; do \"$t\" -L {HOST_TMUX_SOCK} kill-session -t \"=$s\" 2>/dev/null; done; exit 0"
     return ("t=$(command -v tmux 2>/dev/null) || exit 0; "
             + "".join(f"\"$t\" -L {HOST_TMUX_SOCK} kill-session -t {zq('=' + n)} 2>/dev/null; " for n in names) + "exit 0")
+
+
+# AC-647 (FR-301, C-G5): End on Host (và ✕ tab cuối, cùng đường) thu hồi token GitLab của các phiên Mac này trên Host TRƯỚC khi tắt phiên.
+# Mỗi token khác nhau một lần (phiên mượn token của anh em giữ cùng token), chỉ token còn hạn. Token đi từ env của phiên (show-environment) vào biến
+# của sh rồi vào env của gitlab-login logout trong một subshell: không lên argv, không vào tệp; stdout của logout (lệnh unset) bỏ đi.
+# gitlab-login thoát 0 cả khi GitLab từ chối thu hồi, chỉ in «(HTTP <mã>)» ra stderr: có chữ đó là loi.
+GITLAB_LOGOUT_LIMIT = 45  # giây: mỗi lần thu hồi curl chờ tối đa 15 giây
+
+
+def script_host_gitlab_logout(host: str) -> str:
+    """Mỗi token thu hồi một dòng gl-ok hoặc gl-loi. Host không có gitlab-login hay tmux, hoặc không phiên nào có token còn hạn: không in gì.
+    Chạy bằng /bin/sh (lệnh gửi Host đi qua shell đăng nhập của người dùng, có thể là fish hay zsh)."""
+    q = shlex.quote
+    body = ("L=$(command -v " + q(GITLAB_LOGIN_COMMAND) + " 2>/dev/null); t=$(command -v tmux 2>/dev/null); [ -n \"$L\" ] && [ -n \"$t\" ] || exit 0; "
+            'd=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) exit 0;; esac; S=; '
+            f"for x in $(\"$t\" -L {HOST_TMUX_SOCK} list-sessions -F '#{{session_name}}' 2>/dev/null | awk -v p={q(host_tmux_prefix(host))} 'index($0, p) == 1'); do "
+            f'e=$("$t" -L {HOST_TMUX_SOCK} show-environment -s -t "=$x" 2>/dev/null | {GITLAB_ENV_LINES}); [ -n "$e" ] || continue; '
+            'k=$(eval "$e" >/dev/null 2>&1 && printf %s "$GITLAB_LOGIN_TOKEN"); v=$(eval "$e" >/dev/null 2>&1 && printf %s "$GITLAB_LOGIN_EXPIRES"); '
+            '[ -n "$k" ] || continue; case $v in ""|*[!0-9]*) continue;; esac; [ "$v" -gt "$d" ] || continue; '
+            'case " $S " in *" $k "*) continue;; esac; S="$S $k"; '
+            'o=$( (eval "$e" >/dev/null 2>&1; "$L" logout </dev/null 2>&1 >/dev/null) ); r=$?; case $o in *HTTP*) r=1;; esac; '
+            'if [ "$r" = 0 ]; then echo gl-ok; else echo gl-loi; fi; done; exit 0')
+    return "exec /bin/sh -c " + q(body)
+
+
+def host_gitlab_logout(host: str) -> str:
+    """AC-647: thu hồi rồi mới trả về (ssh_end_on_host tắt phiên sau đó). "ok" khi mọi token đã thu hồi, "loi" khi có token GitLab không nhận
+    hay Host không trả lời, "" khi không có gì để thu hồi. Nhật ký SSH-GITLAB-THOAT <host> ok|loi, không bao giờ có token."""
+    body, error = remote_run.ssh_remote(host, script_host_gitlab_logout(host), limit=GITLAB_LOGOUT_LIMIT)
+    if error:
+        result = "loi"
+    else:
+        lines = body.decode("utf-8", "replace").split()
+        result = "loi" if "gl-loi" in lines else "ok" if "gl-ok" in lines else ""
+    if result:
+        activity.log_event("SSH-GITLAB-THOAT", host, result)
+    return result
 
 
 def script_host_tmux_cwd(names: list) -> str:

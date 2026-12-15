@@ -231,3 +231,42 @@ test('AC-643: bấm Sign in again → POST /ssh/tab {host, lam: gitlab-lai, id};
   await S.bam('.sh-tabs [data-gh]'); await S.ngat();
   assert.equal(lai(S).length, 3, 'mỗi lần bấm một POST');
 });
+
+// AC-647 (FR-301): End on Host và ✕ tab cuối gửi cùng POST /ssh/tat {tren_host}; cầu thu hồi token GitLab của các phiên trước khi tắt và trả gitlab ok|loi
+// (ssh_gitlab_login.py AC-647 đo phần cầu). Trang chỉ nói «Signed out of GitLab» khi ok; loi (Host không trả lời, GitLab không nhận) nói là không đăng xuất được.
+const SIGNED = /Signed out of GitLab on uat-app-01\./;
+const NOT_OUT = /Jig could not sign out of GitLab on uat-app-01\./;
+const toasts = (S) => S.chu('.toasts') || '';
+
+test('AC-647: End on Host → POST /ssh/tat tren_host; gitlab ok → «Signed out of GitLab»; loi → không đăng xuất được; không trường → im; Host không trả lời → chỉ lỗi', async () => {
+  const cases = [[{ ok: true, gitlab: 'ok' }, 'ok'], [{ ok: true, gitlab: 'loi' }, 'loi'], [{ ok: true }, 'im'],
+    [{ loi: 'Could not end the programs on the Host, so Jig did not disconnect. The Host did not respond.' }, 'host']];
+  for (const [reply, want] of cases) {
+    const S = await napGh(undefined, (u) => (u === '/ssh/tat' ? reply : undefined));
+    await S.bamPhai('.sh-tab.on');
+    await S.bam(S.$$('.sh-menu button').find((b) => b.textContent.trim() === 'End on Host'));
+    await S.nutHop('End on Host'); await S.ngat();
+    assert.deepEqual(S.post('/ssh/tat').pop()[1], { host: 'uat-app-01', tren_host: true }, want);
+    const t = toasts(S);
+    assert.equal(SIGNED.test(t), want === 'ok', want + ': ' + t);
+    assert.equal(NOT_OUT.test(t), want === 'loi', want + ': ' + t);
+    if (want === 'host') assert.match(t, /did not disconnect/);
+  }
+});
+
+test('AC-647: ✕ tab không cuối → POST /ssh/tab dong, không báo GitLab; ✕ tab cuối → POST /ssh/tat tren_host, cùng báo; Detach tab cuối → không tren_host, không báo', async () => {
+  const S = await napGh(undefined, (u) => (u === '/ssh/tat' ? { ok: true, gitlab: 'ok' } : u === '/ssh/tab' ? { ok: true } : undefined), [{ id: '@2', dang: false, ten: '', host: 'tmux' }]);
+  await S.bam('.sh-tab.on [data-x]'); await S.nutHop('Close window'); await S.ngat();
+  assert.deepEqual(S.post('/ssh/tab').pop()[1], { host: 'uat-app-01', lam: 'dong', id: '@1' });
+  assert.equal(S.post('/ssh/tat').length, 0, 'tab không cuối không gửi /ssh/tat');
+  assert.doesNotMatch(toasts(S), /GitLab/);
+  await S.trangThai(ghSt(undefined));
+  await S.bam('.sh-tab.on [data-x]'); await S.nutHop('Close window'); await S.ngat();
+  assert.deepEqual(S.post('/ssh/tat').pop()[1], { host: 'uat-app-01', tren_host: true });
+  assert.match(toasts(S), SIGNED);
+
+  const D = await napGh(undefined, (u) => (u === '/ssh/tat' ? { ok: true } : undefined));
+  await D.bam('[data-detach]'); await D.ngat();
+  assert.deepEqual(D.post('/ssh/tat').pop()[1], { host: 'uat-app-01' }, 'Detach tab cuối: không tren_host');
+  assert.doesNotMatch(toasts(D), /GitLab/);
+});
