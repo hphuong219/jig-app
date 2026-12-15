@@ -4728,3 +4728,15 @@ title = "Tab Claude (kể cả Skip Permissions AC-639 và đường không tmux
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-644"
 falsifier = "gitlab-login giả chờ 30 s mà JIG-CLAUDE-GIA hiện trước export; giả thoát 1 mà claude giả vẫn chạy; trong claude giả không thấy tên biến GITLAB_LOGIN_EXPIRES"
+
+[[unit]]
+id = "AC-643"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-644"]
+title = "Phiên nhận lại: còn hạn giữ nguyên; hết hạn/chưa login thì chỉ báo «GitLab sign-in expired» + «Sign in again»; bấm thì hỏi Host: shell rảnh gõ đúng eval \"$(gitlab-login login)\", đang chạy chương trình thì báo «Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again», không gõ; không bao giờ tự gõ khi chưa bấm"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-643"
+falsifier = "EXPIRES quá khứ mà không có chỉ báo; còn hạn vẫn có chỉ báo; bấm khi pane chạy claude giả mà chữ lọt vào; tự gõ khi chưa bấm"
