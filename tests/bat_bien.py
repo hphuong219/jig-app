@@ -45,7 +45,7 @@ def ac37():
         and "SUPublicEDKey" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b and "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
         and "SUFeedURL" not in re.sub(r'infoDictionary\?\["SUFeedURL"\]|object\(forInfoDictionaryKey: "SUFeedURL"\)', "", s)  # D-121: được đọc khoá (cổng kiểm nền), không được đặt
         and 'SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27' in b and "shasum -a 256" in b
-        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and khong_tu_cai(s, b) and nen_chi_o_moc(s) and nen_chi_bao(s)
+        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and khong_tu_cai(s, b) and nen_chi_o_moc(s) and nen_chi_bao(s) and nen_nhuong(s)
         and not (G / "app" / "capnhat-ed25519.key").exists() and "$HOME/.config/jig/capnhat-ed25519.key" in p
     )
 
@@ -78,6 +78,27 @@ def nen_chi_bao(s):
     h = ham_chua(s, i + 1) if i >= 0 else ""
     nen = re.search(r'if !state\.userInitiated \{ ghiKiem\("BAO [^"]*"\); return reply\(\.dismiss\) \}', h)
     return bool(nen) and "reply(.install)" in h[nen.end():] and h.count("reply(") == 2
+
+
+def nen_nhuong(s):
+    """AC-638: lượt nền nhường Sparkle và người dùng. Khối moc-kiem: chặn bận (phucVu != nil hoặc sessionInProgress) đứng trước checkForUpdatesInBackground
+    và ghi KHOA_CUOI (mốc đó coi như xong, không gửi); khối không gọi lượt bấm tay (checkForUpdates() bỏ qua Skip); mã không đụng khoá Skip của Sparkle.
+    Falsifier: bỏ chặn bận, hay mốc gọi checkForUpdates()/xoá SUSkippedVersion → SAI ở đây; e2e ca 638 thấy BAO 200 khi đã Skip, hay request khi hộp đang mở."""
+    k = MOC.search(s)
+    khoi = k.group(0) if k else ""
+    ban = re.search(r"if phucVu != nil \|\| \(daChay && updater\.sessionInProgress\) \{(.*?)\n *\}", khoi, re.S)
+    nen = khoi.find("updater.checkForUpdatesInBackground()")
+    return bool(
+        ban and 0 <= ban.end() < nen and re.search(r"return luu\.set\(now, forKey: CapNhat\.KHOA_CUOI\)", ban.group(1))
+        and re.search(r"\.checkForUpdates\(\)|checkForUpdateInformation|resetUpdateCycle", khoi) is None
+        and re.search(r"SUSkipped|skippedVersion|ignoreSkipped", s) is None
+    )
+
+
+def ac638():
+    """Ngoại lệ Sparkle của kiểm nền (AC-638, FR-299): nen_nhuong, và móc giữ hộp JIG_GIU_HOP của e2e chỉ trong #if KIEM, không trả lời hộp bấm tay."""
+    s = read("app/main.swift")
+    return nen_nhuong(s) and trong_kiem(s, ("JIG_GIU_HOP", "hopCho")) and nen_chi_bao(s)
 
 
 def trong_kiem(s, chu):
@@ -382,7 +403,7 @@ def ac629():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-637": ac637, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-637": ac637, "AC-638": ac638, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

@@ -140,8 +140,12 @@ final class DriverThu: NSObject, SPUUserDriver {
     func show(_ r: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) { reply(SUUpdatePermissionResponse(automaticUpdateChecks: false, sendSystemProfile: false)) }
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {}
     // AC-635: lượt nền có bản mới chỉ báo (hộp chuẩn chờ người dùng bấm Install), không tải, không cài; lượt bấm tay đi tiếp tới cài như cũ.
+    // AC-638: JIG_GIU_HOP=1 giữ hộp của lượt bấm tay mở (không trả lời) để e2e đo mốc rơi vào lúc người dùng còn đang ở hộp Sparkle.
+    let giuHop = ProcessInfo.processInfo.environment["JIG_GIU_HOP"] == "1"
+    var hopCho: ((SPUUserUpdateChoice) -> Void)?
     func showUpdateFound(with i: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         if !state.userInitiated { ghiKiem("BAO \(i.versionString)"); return reply(.dismiss) }
+        if giuHop { ghiKiem("HOP \(i.versionString)"); hopCho = reply; return }
         ghiKiem("THAY \(i.versionString)"); reply(.install)
     }
     func showUpdateReleaseNotes(with d: SPUDownloadData) {}
@@ -266,7 +270,12 @@ final class CapNhat: NSObject, SPUUpdaterDelegate {
         case .lui: luu.set(now, forKey: CapNhat.KHOA_CUOI)
         case .kiem:
             // Đang cài từ tệp, hộp cũ chưa trả lời hay lượt bấm tay đang chạy: người dùng đang ở trong lượt cập nhật rồi, mốc này coi như xong.
-            if phucVu != nil || (daChay && updater.sessionInProgress) { return luu.set(now, forKey: CapNhat.KHOA_CUOI) }
+            if phucVu != nil || (daChay && updater.sessionInProgress) {
+                #if KIEM
+                ghiKiem("NEN-BAN \(vi)")
+                #endif
+                return luu.set(now, forKey: CapNhat.KHOA_CUOI)
+            }
             let m = CapNhat.mocGanNhat(now, moc, lich)
             if m != thuMoc { thuMoc = m; soLanThu = 0 }
             soLanThu += 1
