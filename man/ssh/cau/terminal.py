@@ -69,8 +69,9 @@ def terminal_command(host: str, directory: str = "", claude: bool | str = False,
         target = "-t " + target + " " + shlex.quote(f"cd {shlex.quote(directory)} || echo 'Jig could not open this folder.'; exec $SHELL -l")
     # Đặt lại tiêu đề pane để lần báo sau của Host (cùng chữ) vẫn kích móc. Giữ @jig_host cũ: đang đứt hay đang tự nối lại vẫn biết Host có tmux.
     # AC-645 (C-G2): mở pha đăng nhập GitLab của pane (@jig_gl_pha=1) và xoá mốc gl cũ: móc HOST_MARK_HOOK chỉ nhận mốc jig:gl-… từ lúc này tới mốc host.
+    # AC-643: xoá cả mốc hạn token cũ (@jig_gh): Reconnect hay công tắc tắt thì không còn chỉ báo của lần nối trước.
     clear = (f"{shlex.quote(config.TMUX)} select-pane -t \"$TMUX_PANE\" -T jig 2>/dev/null; "
-             f"{shlex.quote(config.TMUX)} set -p -t \"$TMUX_PANE\" @jig_gl_pha 1 ';' set -pu -t \"$TMUX_PANE\" @jig_gl 2>/dev/null; ") if host_tmux.HOST_KEEP else ""
+             f"{shlex.quote(config.TMUX)} set -p -t \"$TMUX_PANE\" @jig_gl_pha 1 ';' set -pu -t \"$TMUX_PANE\" @jig_gl ';' set -pu -t \"$TMUX_PANE\" @jig_gh 2>/dev/null; ") if host_tmux.HOST_KEEP else ""
     command = (f'rm -f {head}; : > {hook}; {clear}{shlex.quote(config.SSH_BIN)} -o ControlMaster=auto -o {shlex.quote(config.SSH_CTL)} -o ControlPersist={SSH_MASTER_KEEP} '
             f'-o ServerAliveInterval=5 -o ServerAliveCountMax={SSH_IDLE_TICK} -o ConnectTimeout={SSH_CONNECT_TIMEOUT} {target}; '
             f'if [ $? = 255 ]; then : > {head}; echo; echo "Lost connection to {host}. Jig reconnects when the network is back, or click Reconnect. Press Enter to close this terminal."; read x; fi')

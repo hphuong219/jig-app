@@ -337,7 +337,7 @@ function drawTabs() {
       const lab = win > 1 ? `${s.host}:${win}` : s.host; // AC-354: nhãn là tên đã đặt (Rename), rỗng thì host:win; title giữ host:win
       return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}${t && t.ten ? ` title="${esc(lab)}"` : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span>${t && t.ten ? `<span class="mono">${esc(t.ten)}</span>` : `<span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}`}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
-    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + glBtn() + portBtn()
+    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + glBtn() + ghBtn() + portBtn()
     + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
   tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
   box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -367,6 +367,7 @@ function drawTabs() {
   }
   box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
   box.querySelector('[data-gl]')?.addEventListener('click', openGitlab);
+  box.querySelector('[data-gh]')?.addEventListener('click', signInAgain);
 }
 function claudeMenu() {
   const h = curHost(), d = X() ? X().root : '/';
@@ -384,6 +385,25 @@ async function openGitlab() {
   const g = glNow(); if (!g) return drawTabs();
   const r = await post('/ssh/gitlab-mo', { url: g.uri });
   if (r && r.loi) toast(esc(r.loi), 'err');
+}
+// AC-643 (FR-301): tab terminal đang chọn có token GitLab đã hết hạn (hay phiên không có token) → chỉ báo «GitLab sign-in expired» + nút «Sign in again».
+// Không bao giờ tự gõ: chỉ khi bấm, cầu hỏi Host (FR-90 chay): shell rảnh thì gõ eval "$(gitlab-login login)", đang chạy chương trình thì trả câu báo.
+// Đang có nút Open GitLab sign-in (pha đăng nhập) thì không vẽ. Tick vẽ lại khi qua giờ hết hạn (ảnh trạng thái không đổi lúc đó).
+const ghTab = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? { s, t: (k.tabs || []).find((y) => y.id === s.id) } : null; };
+const ghNow = () => { const x = ghTab(); return !!x && !glNow() && L.glHetHan(x.t, now() / 1000); };
+let ghShown = false, ghBusy = false;
+function ghBtn() {
+  ghShown = ghNow();
+  return ghShown ? `<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span><button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="Checks that the shell in this terminal is free, then types eval &quot;$(gitlab-login login)&quot;">Sign in again</button>` : '';
+}
+async function signInAgain() {
+  const x = ghTab(); if (!x || ghBusy || !ghNow()) return drawTabs();
+  ghBusy = true; drawTabs();
+  let r;
+  try { r = await post('/ssh/tab', { host: x.s.host, lam: 'gitlab-lai', id: x.s.id }); } finally { ghBusy = false; }
+  if (r && r.loi) toast(esc(r.loi), 'err');
+  else if (r && r.ban) toast(esc(r.bao || ''), 'warn');
+  statusNow();
 }
 // AC-338 (M-S14): nút số tunnel đang sống của Host đang chọn; không có tunnel thì không vẽ gì
 function portBtn() {
@@ -1408,6 +1428,7 @@ function tick() {
   if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
   if (++portTick >= PORT_EVERY && !frameHidden()) { portTick = 0; watchPorts(true); } // AC-338: chỉ Host có tunnel mới được hỏi
   if (glShown) { const g = glNow(); if (!g || g.uri + ' ' + g.ma !== glShown) drawTabs(); } // AC-645: quá expires_in thì gỡ nút
+  if (ghNow() !== ghShown) drawTabs(); // AC-643: token vừa qua giờ hết hạn thì hiện chỉ báo
   const x = X(); if (!x) return;
   const t = now();
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });
