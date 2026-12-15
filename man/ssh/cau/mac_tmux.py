@@ -35,16 +35,19 @@ def set_tab_name(window_id: str, name: str) -> bool:
 def ssh_tmux() -> dict | None:
     """Phiên tmux và các tab của nó, tab cũ trước. None là không hỏi được: khác với không còn phiên, không được coi là các phiên đã thoát."""
     try:
-        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{?@jig_gl,#{@jig_gl},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode:
         return {} if "no server running" in r.stderr or "error connecting" in r.stderr else None
     found: dict = {}
     for line in r.stdout.splitlines():
-        p = line.split(" ", 5)  # tên tab ở cuối, có thể có dấu cách
-        if len(p) >= 5 and all(p[:5]):
-            found.setdefault(p[0], []).append({"id": p[1], "dang": p[2] == "1", "pane": p[3], "host": host_mark(p[4]), "ten_host": host_tab_name(p[4]), "ten": tab_name(p[5] if len(p) > 5 else "")})
+        p = line.split(" ", 6)  # tên tab ở cuối, có thể có dấu cách; mốc gl (AC-645) không có dấu cách (móc chỉ nhận a-z 0-9 : -)
+        if len(p) >= 6 and all(p[:6]):
+            found.setdefault(p[0], []).append({"id": p[1], "dang": p[2] == "1", "pane": p[3], "host": host_mark(p[4]), "ten_host": host_tab_name(p[4]),
+                                               "gl": gitlab_mark(p[3], p[5]), "ten": tab_name(p[6] if len(p) > 6 else "")})
+    for pane in set(gitlab_seen) - {t["pane"] for items in found.values() for t in items}:
+        gitlab_seen.pop(pane, None)
     for items in found.values():
         items.sort(key=lambda t: int(t["id"].lstrip("@")))
     return found
@@ -55,6 +58,33 @@ def host_mark(s: str) -> str:
     FR-114: "tmux:<hex>" là tmux kèm tên tab đã lưu ở phiên trên Host (host_tab_name)."""
     v = s[len(host_tmux.HOST_MARK):] if s.startswith(host_tmux.HOST_MARK) else ""
     return "tmux" if re.fullmatch(r"tmux(:[0-9a-f]{0,400})?", v) else v if v == "shell" else ""
+
+
+# AC-645: pane → (mốc gl-ma, lúc cầu thấy nó lần đầu). Hạn của nút = lúc thấy + expires_in, để ảnh trạng thái giữ nguyên giữa các nhịp hỏi.
+gitlab_seen: dict = {}
+
+
+def gitlab_mark(pane: str, s: str) -> dict:
+    """AC-645 (C-G2): mốc pha đăng nhập GitLab của pane (@jig_gl, móc HOST_MARK_HOOK chỉ ghi trong pha đăng nhập). {} là không ở pha đăng nhập.
+    bat-dau, xong, loi → {"pha": …}; ma:<hex uri>:<hex user_code>:<giây> → {"pha": "ma", "uri", "ma", "het"}. Hỏng khuôn thì như bat-dau (không nút).
+    Cầu không lọc origin ở đây: trang lọc trước khi vẽ nút, cầu lọc lại ở POST /ssh/gitlab-mo."""
+    v = s[len(host_tmux.GITLAB_MARK):] if s.startswith(host_tmux.GITLAB_MARK) else ""
+    if v in ("bat-dau", "xong", "loi"):
+        return {"pha": v}
+    m = re.fullmatch(r"ma:((?:[0-9a-f]{2}){1,1000}):((?:[0-9a-f]{2}){1,32}):([0-9]{1,4})", v)
+    if not m:
+        return {"pha": "bat-dau"} if v.startswith("ma:") else {}
+    try:
+        uri, code = bytes.fromhex(m.group(1)).decode("ascii"), bytes.fromhex(m.group(2)).decode("ascii")
+    except ValueError:
+        return {"pha": "bat-dau"}
+    seconds = int(m.group(3))
+    if not (re.fullmatch(r"https?://[!-~]+", uri) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", code) and 0 < seconds <= 3600):
+        return {"pha": "bat-dau"}
+    seen = gitlab_seen.get(pane)
+    if not seen or seen[0] != s:
+        seen = gitlab_seen[pane] = (s, int(time.time()))
+    return {"pha": "ma", "uri": uri, "ma": code, "het": seen[1] + seconds}
 
 
 def host_tab_name(s: str) -> str:
@@ -126,7 +156,7 @@ def ssh_view() -> dict:
         for h, k in sessions.ssh_sessions.items():
             if host_tmux.HOST_KEEP:
                 sync_tab_names(h, (current or {}).get(k["phien"], []))
-            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", "")} for t in (current or {}).get(k["phien"], [])]
+            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", ""), **({"gl": t["gl"]} if t.get("gl") else {})} for t in (current or {}).get(k["phien"], [])]
             session[h] = {"url": f"http://127.0.0.1:{k['cong']}/{k['ma']}/", "con_phut": max(0, int((k["het"] - time.time()) // 60)), "han_phut": k["han"] // 60, "tabs": tabs, "dut": any(t["dut"] for t in tabs), "cong": len(ports.ssh_ports.get(h, [])),
                         "tu_noi": any(t["dut"] for t in tabs) and not (network.ssh_auto_reconnect.get(h) or {}).get("dung", False)}
             unknown.append(h)

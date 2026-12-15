@@ -15,6 +15,12 @@ AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới tự login hoặc mượn token c
 
     python3 man/ssh/tests/ssh_gitlab_login.py AC-641
     python3 man/ssh/tests/ssh_gitlab_login.py AC-642
+    python3 man/ssh/tests/ssh_gitlab_login.py AC-645
+
+AC-645 (D-G5, D-G8, C-G2, C-G4): nút «Open GitLab sign-in» kèm user_code.
+- Lệnh Host thật bằng sh thật (dash, bash) và awk thật (gawk, mawk): stderr của gitlab-login giả in lại nguyên; dòng link + mã cho mốc jig:gl-ma.
+- tmux thật ở «Mac» với ssh giả: móc HOST_MARK_HOOK chỉ nhận mốc gl trong pha đăng nhập (lệnh tab mở pha, mốc host đóng pha).
+- POST /ssh/gitlab-mo với open giả (CAU_GITLAB_MO): cầu kiểm lại origin.
 """
 import json
 import os
@@ -43,7 +49,7 @@ os.environ["CAU_GITLAB_LOGIN_LENH"] = str(GL)
 (TMP / "ssh" / "config").write_text("# jig env=PROD\nHost prod-app-01\n  HostName 10.0.0.1\n# jig env=DEV\nHost dev-app-01\n  HostName 10.0.0.2\n"
                                     "Host uat-app-01\n  HostName 10.0.0.3\nHost plain\n  HostName 10.0.0.4\n")
 from cau import config  # noqa: E402
-from man.ssh.cau import ROUTES, add_host, host_tmux, terminal, workspace  # noqa: E402
+from man.ssh.cau import ROUTES, add_host, host_tmux, mac_tmux, machines, terminal, workspace  # noqa: E402
 
 WANT = set(sys.argv[1:])
 HOSTS = ["prod-app-01", "dev-app-01", "uat-app-01", "plain"]
@@ -150,7 +156,9 @@ def ac641() -> None:
           not any(w in part for w in ("host_env", "env_tags", "setup", "keychain", "du_an")))
 
 
-# gitlab-login giả, bám nguon/gitlab-login-mo-ta.md. Chế độ đọc từ tệp gl-mode: ok (mặc định), fail (Deny, thoát 1), slow (chờ 30 giây, để thử Ctrl+C).
+# gitlab-login giả, bám nguon/gitlab-login-mo-ta.md (stdout chỉ export; link, mã, lời nhắc ở stderr đúng các dòng của /usr/local/bin/gitlab-login §5.3).
+# Chế độ đọc từ tệp gl-mode: ok (mặc định), fail (Deny, thoát 1), slow (chờ 30 giây, để thử Ctrl+C), cham (chờ gl-cho giây rồi ok, AC-645).
+# gl-uri, gl-code: verification_uri và user_code in ra; gl-fmt: khac (dòng khác khuôn), khong-phut (thiếu dòng thời hạn) (AC-645).
 # Token giả mang số lần gọi (glt-FAKE-<n>-zz) để biết tab nào có token nào. gl-argv ghi argv mỗi lần gọi.
 FAKE_GL = r"""#!/bin/sh
 PATH=/usr/bin:/bin
@@ -161,11 +169,20 @@ login)
   [ -t 1 ] && { echo "chạy trong eval để biến vào terminal này" >&2; exit 2; }
   [ -n "$CLAUDECODE" ] && { echo "Claude không tự đăng nhập GitLab được" >&2; exit 2; }
   n=$(( $(cat "$D/gl-n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$D/gl-n"
-  echo "Mở link trên máy của bạn: https://gitlab.devops.systematicfunctions.com/oauth/device" >&2
-  echo "Mã: WXYZ-1234 — chỉ nhập mã do CHÍNH terminal này vừa in ra" >&2
+  u=$(cat "$D/gl-uri" 2>/dev/null || echo https://gitlab.devops.systematicfunctions.com/oauth/device); c=$(cat "$D/gl-code" 2>/dev/null || echo WXYZ-1234)
+  case "$(cat "$D/gl-fmt" 2>/dev/null)" in
+  khac) echo "Open $u and enter $c" >&2;;
+  khong-phut) echo "  hoặc mở $u và nhập mã:  $c" >&2;;
+  *) echo "→ Đăng nhập GitLab: mở link dưới đây trên máy của BẠN, kiểm mã khớp rồi bấm Authorize:" >&2
+     echo "    $u?user_code=$c" >&2
+     echo "  hoặc mở $u và nhập mã:  $c" >&2
+     echo "  Chỉ nhập mã do CHÍNH terminal này vừa in ra. Không bấm link/mã người khác gửi qua chat." >&2
+     echo "  (chờ tối đa 15 phút; Ctrl-C để huỷ)" >&2;;
+  esac
   case "$(cat "$D/gl-mode" 2>/dev/null)" in
-  fail) echo "✗ đã bấm Deny" >&2; exit 1;;
+  fail) echo "✗ đăng nhập GitLab không thành: access_denied" >&2; exit 1;;
   slow) sleep 30; exit 1;;
+  cham) sleep "$(cat "$D/gl-cho" 2>/dev/null || echo 2)";;
   esac
   ex=$(( $(date +%s) + 7200 ))
   printf 'export GITLAB_LOGIN_TOKEN=glt-FAKE-%s-zz GITLAB_LOGIN_EXPIRES=%s GITLAB_LOGIN_SLOT=0\n' "$n" "$ex"
@@ -184,6 +201,15 @@ esac
 
 def esc_mark(prefix: str, s: str) -> str:
     return "\x1b]2;" + prefix + s + "\x07"
+
+
+GL_URI, GL_CODE = "https://gitlab.devops.systematicfunctions.com/oauth/device", "WXYZ-1234"  # mặc định của gitlab-login giả
+
+
+def gl_ma(uri: str = GL_URI, code: str = GL_CODE, seconds: int = 900) -> str:
+    """AC-645: các mốc jig:gl-ma mà lệnh Host phải phát khi gitlab-login giả in link + mã (15 phút → 900 giây)."""
+    m = lambda n: esc_mark("jig:gl-", f"ma:{uri.encode().hex()}:{code.encode().hex()}:{n}")
+    return m(300) + ("" if seconds == 300 else m(seconds))  # phát ngay ở dòng mã với 300 giây, rồi phát lại khi đọc được dòng «chờ tối đa N phút»
 
 
 def gl_calls() -> list:
@@ -251,12 +277,12 @@ def ac642() -> None:
     n0 = len(gl_calls())
     r = direct("ok")
     check(C, "Host không tmux: mốc gl-bat-dau, login (stdout là ống, link + mã ở stderr), gl-xong, mốc shell; shell mang token và GIT_CONFIG_*",
-          r.stdout == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "xong") + sm + "/srv -l TOK=co EXP=co GIT=2\n"
+          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "xong") + sm + "/srv -l TOK=co EXP=co GIT=2\n"
           and "WXYZ-1234" in r.stderr and "gitlab.devops.systematicfunctions.com/oauth/device" in r.stderr and gl_calls()[n0:] == ["login"], [r.stdout, r.stderr[-200:]])
     hint = host_tmux.GITLAB_LOGIN_HINT
     r = direct("fail")
     check(C, "login hỏng (Deny, thoát 1): mốc gl-loi, một dòng nhắc lệnh login tay, vẫn vào shell, không token",
-          r.stdout == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and r.returncode == 0, r.stdout)
+          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and r.returncode == 0, r.stdout)
     check(C, "dòng nhắc đúng lệnh login tay", hint.endswith('eval "$(gitlab-login login)"'))
     r = direct("ok", env={**base_env, "CLAUDECODE": "1"})
     n1 = len(gl_calls())
@@ -286,7 +312,7 @@ def ac642() -> None:
             pr.kill()
             out, err = pr.communicate()
         check(C, f"Ctrl+C khi chờ ({os.path.basename(shell_bin)}): vẫn vào shell, có dòng nhắc, không token, thoát 0",
-              started and out == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and pr.returncode == 0, [out, err[-200:], pr.returncode])
+              started and re.sub("\x1b]2;jig:gl-ma:[0-9a-f:]*\x07", "", out) == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and pr.returncode == 0, [out, err[-200:], pr.returncode])
 
     # 3. tmux thật trên «Host»: server riêng trong TMUX_TMPDIR tạm. Lớp tmux trên PATH ghi argv rồi chạy tmux thật
     real_tmux = shutil.which("tmux")
@@ -416,7 +442,215 @@ def ac642() -> None:
         tx([*inner, "kill-server"])
 
 
-GROUPS = {"AC-641": ac641, "AC-642": ac642}
+def ac645() -> None:
+    C = "AC-645"
+    H = "plain"
+    (TMP / "bin").mkdir(exist_ok=True)
+    GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
+    GL.chmod(0o755)
+    if not workspace.gitlab_login_on(H):
+        workspace.ssh_gitlab_login_set(H, True)
+    for f in ("gl-fmt", "gl-uri", "gl-code", "gl-cho"):
+        (TMP / f).unlink(missing_ok=True)
+    (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+    script = host_tmux.script_host_tmux(H, "/srv")
+    sm = esc_mark(host_tmux.HOST_MARK, "shell")
+    bd, xong, loi = esc_mark("jig:gl-", "bat-dau"), esc_mark("jig:gl-", "xong"), esc_mark("jig:gl-", "loi")
+    hint = host_tmux.GITLAB_LOGIN_HINT
+    check(C, "lệnh Host không có gạch chéo ngược (fish), không ghi stderr ra tệp", "\\" not in script and "tee" not in script and "> /tmp" not in script and ">/tmp" not in script)
+    err_ok = ("→ Đăng nhập GitLab: mở link dưới đây trên máy của BẠN, kiểm mã khớp rồi bấm Authorize:\n"
+              f"    {GL_URI}?user_code={GL_CODE}\n  hoặc mở {GL_URI} và nhập mã:  {GL_CODE}\n"
+              "  Chỉ nhập mã do CHÍNH terminal này vừa in ra. Không bấm link/mã người khác gửi qua chat.\n  (chờ tối đa 15 phút; Ctrl-C để huỷ)\n✓ đã đăng nhập\n")
+
+    # 1. Lọc stderr bằng sh thật (dash, bash), awk thật (gawk, mawk: mawk đọc ống theo khối nên lọc phải đọc từng dòng bằng read)
+    login_sh = TMP / "dang-nhap-645"
+    login_sh.write_text("#!/bin/sh\necho \"$PWD $* TOK=${GITLAB_LOGIN_TOKEN:+co}\"\n")
+    login_sh.chmod(0o755)
+    combos = []
+    for awk in ("gawk", "mawk", "awk"):
+        if not shutil.which(awk):
+            continue
+        d = TMP / f"plain-{awk}"
+        d.mkdir(exist_ok=True)
+        for x in ("sh", "sort", "head", "cut", "sleep", "date"):
+            if shutil.which(x) and not (d / x).exists():
+                (d / x).symlink_to(shutil.which(x))
+        if not (d / "awk").exists():
+            (d / "awk").symlink_to(shutil.which(awk))
+        for sh in ["/bin/sh"] + ([shutil.which("bash")] if shutil.which("bash") else []):
+            combos.append((awk, sh, d))
+
+    def run(sh, d, mode="ok", fmt=None, uri=None, code=None):
+        (TMP / "gl-mode").write_text(mode, encoding="utf-8")
+        for name, v in (("gl-fmt", fmt), ("gl-uri", uri), ("gl-code", code)):
+            if v is None:
+                (TMP / name).unlink(missing_ok=True)
+            else:
+                (TMP / name).write_text(v + "\n", encoding="utf-8")
+        env = {"PATH": str(d), "SHELL": str(login_sh), "HOME": str(TMP), "LANG": "C.UTF-8"}
+        return subprocess.run([sh, "-c", script, "jig", "5"], env=env, capture_output=True, text=True, timeout=20, cwd=str(TMP))
+
+    shell_line = "/srv -l TOK=co\n"
+    for awk, sh, d in combos:
+        tag = f"({os.path.basename(sh)}, {awk})"
+        r = run(sh, d)
+        check(C, f"{tag} stderr của gitlab-login in lại NGUYÊN ra terminal; mốc gl-ma (hex uri, hex user_code, 300 giây rồi 15 phút = 900 giây) giữa gl-bat-dau và gl-xong",
+              r.stdout == bd + gl_ma() + xong + sm + shell_line and r.stderr == err_ok, [r.stdout, r.stderr[-300:]])
+    awk, sh, d = combos[0]
+    r = run(sh, d, fmt="khong-phut")
+    check(C, "thiếu dòng «chờ tối đa N phút»: vẫn có mốc ngay ở dòng mã, thời hạn 300 giây (mặc định của gitlab-login)", r.stdout == bd + gl_ma(seconds=300) + xong + sm + shell_line, r.stdout)
+    r = run(sh, d, fmt="khac")
+    check(C, "stderr khác khuôn: không mốc gl-ma (không nút), link + mã vẫn hiện nguyên trong terminal, login vẫn chạy tiếp",
+          r.stdout == bd + xong + sm + shell_line and f"Open {GL_URI} and enter {GL_CODE}\n" in r.stderr, [r.stdout, r.stderr])
+    for name, uri, code in (("mã có ký tự lạ", GL_URI, "WX;YZ"), ("mã dài quá 32", GL_URI, "A" * 33), ("hai link trên dòng mã", GL_URI + " https://evil.io/x", GL_CODE),
+                            ("link không phải http(s)", "javascript://gitlab.devops.systematicfunctions.com/x", GL_CODE)):
+        r = run(sh, d, uri=uri, code=code)
+        check(C, f"{name}: không mốc gl-ma, chữ vẫn hiện nguyên", "jig:gl-ma" not in r.stdout and code in r.stderr and r.stdout.endswith(shell_line), [r.stdout, r.stderr[-200:]])
+    r = run(sh, d, mode="fail")
+    check(C, "login hỏng: mã thoát của gitlab-login (không phải của bộ lọc) quyết định: gl-loi, không token",
+          r.stdout == bd + gl_ma() + loi + hint + "\n" + sm + "/srv -l TOK=\n", r.stdout)
+    # Mốc phải tới terminal LÚC gitlab-login còn chờ Authorize (nút dùng được), không phải sau khi nó thoát
+    (TMP / "gl-cho").write_text("3", encoding="utf-8")
+    (TMP / "gl-mode").write_text("cham", encoding="utf-8")
+    for name in ("gl-fmt", "gl-uri", "gl-code"):
+        (TMP / name).unlink(missing_ok=True)
+    t0 = time.time()
+    pr = subprocess.Popen([sh, "-c", script, "jig", "5"], env={"PATH": str(d), "SHELL": str(login_sh), "HOME": str(TMP)}, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, cwd=str(TMP))
+    got = b""
+    os.set_blocking(pr.stdout.fileno(), False)
+    while time.time() - t0 < 6 and gl_ma().encode() not in got:
+        try:
+            got += pr.stdout.read() or b""
+        except (BlockingIOError, TypeError):
+            pass
+        time.sleep(0.05)
+    seen_at = time.time() - t0
+    alive = pr.poll() is None
+    pr.communicate(timeout=15)
+    check(C, "mốc gl-ma tới terminal khi gitlab-login còn đang chờ (trước khi nó thoát)", gl_ma().encode() in got and alive and seen_at < 2.5, [seen_at, alive, got[:120]])
+    (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+
+    # 2. Cầu đọc mốc (mac_tmux.gitlab_mark): khuôn, hạn tính từ lúc cầu thấy lần đầu, giữ nguyên giữa các nhịp
+    gm = mac_tmux.gitlab_mark
+    mark = "jig:gl-" + f"ma:{GL_URI.encode().hex()}:{GL_CODE.encode().hex()}:900"
+    mac_tmux.gitlab_seen.clear()
+    now = int(time.time())
+    a = gm("%7", mark)
+    time.sleep(1.1)
+    b = gm("%7", mark)
+    check(C, "gl-ma → {pha: ma, uri, ma, het = lúc thấy đầu + 900}; nhịp sau giữ nguyên het", a == b == {"pha": "ma", "uri": GL_URI, "ma": GL_CODE, "het": a.get("het")}
+          and now <= a["het"] - 900 <= now + 1, [a, b])
+    c = gm("%7", mark.replace(":900", ":600"))
+    check(C, "mốc gl-ma mới (đăng nhập lại) thì tính hạn lại", c.get("het", 0) - 600 >= now + 1, c)
+    cases = {"jig:gl-bat-dau": {"pha": "bat-dau"}, "jig:gl-xong": {"pha": "xong"}, "jig:gl-loi": {"pha": "loi"}, "-": {}, "": {}, "jig:host-shell": {},
+             "jig:gl-ma:zz:41:300": {"pha": "bat-dau"}, "jig:gl-ma:" + "6a617661736372697074".rjust(10, "0") + ":41:300": {"pha": "bat-dau"},
+             "jig:gl-ma:" + GL_URI.encode().hex() + ":" + "WX;YZ".encode().hex() + ":300": {"pha": "bat-dau"},
+             "jig:gl-ma:" + GL_URI.encode().hex() + ":" + GL_CODE.encode().hex() + ":0": {"pha": "bat-dau"},
+             "jig:gl-ma:" + GL_URI.encode().hex() + ":" + GL_CODE.encode().hex() + ":99999": {"pha": "bat-dau"}}
+    got = {k: gm("%8", k) for k in cases}
+    check(C, "mốc hỏng khuôn (hex lẻ, mã lạ, thời hạn 0 hay quá 1 giờ, link không http): không có uri/mã", got == cases, got)
+
+    # 3. tmux thật ở «Mac»: lệnh của tab (terminal.terminal_command) mở pha, móc HOST_MARK_HOOK chỉ nhận mốc gl trong pha. ssh giả chạy lệnh Host ngay tại chỗ
+    # (Host không tmux); login shell giả in mốc gl SAU mốc shell (printf OSC 2 trong tab không tmux): không được nhận.
+    real_tmux = shutil.which("tmux")
+    if not real_tmux:
+        check(C, "máy chạy test có tmux (ca tmux thật)", False)
+        return
+    awk, sh, d = combos[0]
+    check(C, "lệnh Host trong ca tmux chỉ gọi gitlab-login giả", host_tmux.GITLAB_LOGIN_COMMAND == str(GL))
+    late = TMP / "dang-nhap-muon"
+    late.write_text("#!/bin/sh\nprintf '\\033]2;jig:gl-bat-dau\\007'; sleep 0.4; printf '\\033]2;" + mark[:-4] + ":300" + "\\007'; sleep 0.4; echo LATE-DONE; exec sleep 60\n")
+    late.chmod(0o755)
+    fake_ssh = TMP / "ssh-gia"
+    fake_ssh.write_text("#!/bin/sh\nwhile [ \"$1\" != -t ]; do shift; done; shift 2\n"
+                        f"PATH={shlex.quote(str(d))}; SHELL={shlex.quote(str(late))}; HOME={shlex.quote(str(TMP))}; export PATH SHELL HOME\n"
+                        "cd /\nexec /bin/sh -c \"$*\"\n")
+    fake_ssh.chmod(0o755)
+    saved = config.SSH_BIN, config.TMUX, os.environ.get("TMUX_TMPDIR")
+    config.SSH_BIN, config.TMUX = str(fake_ssh), real_tmux
+    os.environ["TMUX_TMPDIR"] = str(TMP)
+    config.SSH_CONTROL_DIR.mkdir(parents=True, exist_ok=True)
+    base = machines.session_name(H)
+    T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
+
+    def tx(*a):
+        # Server tmux không mang CLAUDECODE của phiên chạy test: lệnh Host chỉ gọi được gitlab-login GIẢ (GITLAB_LOGIN_COMMAND là đường tuyệt đối tới GL)
+        return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**{k: v for k, v in os.environ.items() if k != "CLAUDECODE"}, "SHELL": "/bin/sh"})
+
+    def tab():
+        return next((t for t in (mac_tmux.ssh_tmux() or {}).get(base, []) if t["id"] == wid), None)
+    try:
+        command = terminal.terminal_command(H, "/srv")
+        check(C, "lệnh của tab mở pha (@jig_gl_pha 1) và xoá mốc gl cũ trước khi chạy ssh", "@jig_gl_pha 1" in command and command.index("@jig_gl_pha 1") < command.index(str(fake_ssh))
+              and "set -pu" in command)
+        (TMP / "gl-mode").write_text("cham", encoding="utf-8")
+        (TMP / "gl-cho").write_text("2.5", encoding="utf-8")
+        mac_tmux.gitlab_seen.clear()
+        tx("new-session", "-d", "-s", base, "-n", "t", "-x", "120", "-y", "40", "sleep 600")
+        r = tx(*host_tmux.HOST_MARK_HOOK)
+        wid = tx("new-window", "-P", "-F", "#{window_id}", "-t", f"={base}:", "-n", "t", command).stdout.strip()
+        seen = []
+        wait(lambda: seen.append(tab()) or (seen[-1] or {}).get("gl", {}).get("het", 0) > time.time() + 600, 8)  # mốc 300 giây trước, rồi 900
+        g = (seen[-1] or {}).get("gl", {})
+        t_now = int(time.time())
+        check(C, "trong pha đăng nhập: ảnh tab có gl {pha: ma, uri, ma, het ≈ nay + 900}", r.returncode == 0 and g.get("uri") == GL_URI and g.get("ma") == GL_CODE
+              and t_now + 890 <= g.get("het", 0) <= t_now + 901, [r.stderr, g, seen[-1]])
+        cap = []
+        wait(lambda: cap.append(tx("capture-pane", "-p", "-t", wid).stdout) or "LATE-DONE" in cap[-1], 12)
+        time.sleep(0.5)
+        t = tab() or {}
+        pha = tx("display-message", "-p", "-t", wid, "#{@jig_gl_pha}|#{@jig_gl}").stdout.strip()
+        check(C, "sau mốc shell: gl rỗng; mốc gl-bat-dau + gl-ma in SAU khi vào shell không được nhận (không nút)",
+              "LATE-DONE" in cap[-1] and t.get("host") == "shell" and t.get("gl") == {} and pha == "|", [t, pha, cap[-1][-300:]])
+        # Mở lại (Reconnect chạy lại lệnh của pane): pha mở lại từ đầu, mốc cũ không sót
+        tx("set", "-p", "-t", wid, "@jig_gl", "jig:gl-ma:aa:bb:300")
+        (TMP / "gl-mode").write_text("fail", encoding="utf-8")
+        tx("respawn-pane", "-k", "-t", wid, command)
+        wait(lambda: (tab() or {}).get("host") == "shell" and "LATE-DONE" in tx("capture-pane", "-p", "-t", wid).stdout, 12)
+        time.sleep(0.5)
+        check(C, "Reconnect: mốc gl cũ bị xoá; login hỏng rồi vào shell: gl rỗng", (tab() or {}).get("gl") == {}, tab())
+    finally:
+        tx("kill-server")
+        config.SSH_BIN, config.TMUX = saved[0], saved[1]
+        if saved[2] is None:
+            os.environ.pop("TMUX_TMPDIR", None)
+        else:
+            os.environ["TMUX_TMPDIR"] = saved[2]
+        (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+
+    # 4. POST /ssh/gitlab-mo: cầu kiểm lại origin rồi mới gọi /usr/bin/open (giả: CAU_GITLAB_MO ghi argv)
+    opener = TMP / "open-gia"
+    opener.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(TMP / 'open-argv'))}\nexit $(cat {shlex.quote(str(TMP / 'open-rc'))} 2>/dev/null || echo 0)\n")
+    opener.chmod(0o755)
+    os.environ["CAU_GITLAB_MO"] = str(opener)
+
+    def opened():
+        f = TMP / "open-argv"
+        return f.read_text(encoding="utf-8").splitlines() if f.exists() else []
+    try:
+        bad = ["http://gitlab.devops.systematicfunctions.com/oauth/device", "https://gitlab.devops.systematicfunctions.com.evil.io/oauth/device",
+               "https://x@gitlab.devops.systematicfunctions.com/oauth/device", "https://gitlab.devops.systematicfunctions.com:8443/oauth/device",
+               "https://gitlab.devops.systematicfunctions.com:443/oauth/device", "https://evil.io/oauth/device", "https://gitlab.devops.systematicfunctions.com",
+               "https://gitlab.devops.systematicfunctions.com/a b", "-a /Applications/Calculator.app", "", None, 5, ["https://gitlab.devops.systematicfunctions.com/x"]]
+        rs = [route("POST", "/ssh/gitlab-mo", {"url": u}) for u in bad] + [route("POST", "/ssh/gitlab-mo", {})]
+        check(C, "POST thẳng tới cầu với host lạ, http, userinfo, cổng, không phải chuỗi: từ chối, /usr/bin/open giả không bị gọi",
+              all(x.get("loi") and not x.get("ok") for x in rs) and opened() == [], [rs[:2], opened()])
+        r = route("POST", "/ssh/gitlab-mo", {"url": GL_URI})
+        check(C, "đúng origin: mở bằng lệnh open (một đối số là URL), trả ok", r == {"ok": True} and opened() == [GL_URI], [r, opened()])
+        (TMP / "open-rc").write_text("1", encoding="utf-8")
+        r = route("POST", "/ssh/gitlab-mo", {"url": GL_URI + "?x=1"})
+        check(C, "open thất bại: báo lỗi cho trang", bool(r.get("loi")) and not r.get("ok"), r)
+        log = (TMP / "nk.log").read_text(encoding="utf-8") if (TMP / "nk.log").exists() else ""
+        check(C, "nhật ký cầu ghi SSH-GITLAB-MO ok|tu-choi|loi, không ghi URL hay mã", all(f"SSH-GITLAB-MO {w}" in log for w in ("ok", "tu-choi", "loi"))
+              and "oauth/device" not in log and GL_CODE not in log, log[-300:])
+        src = (ROOT / "man/ssh/cau/workspace.py").read_text(encoding="utf-8")
+        check(C, "mặc định mở bằng /usr/bin/open (lối argo_sso.open_chrome)", '"/usr/bin/open"' in src[src.index("def ssh_gitlab_open"):])
+    finally:
+        os.environ.pop("CAU_GITLAB_MO", None)
+
+
+GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-645": ac645}
 try:
     for k, fn in GROUPS.items():
         if not WANT or k in WANT:

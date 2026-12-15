@@ -337,7 +337,7 @@ function drawTabs() {
       const lab = win > 1 ? `${s.host}:${win}` : s.host; // AC-354: nhãn là tên đã đặt (Rename), rỗng thì host:win; title giữ host:win
       return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}${t && t.ten ? ` title="${esc(lab)}"` : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span>${t && t.ten ? `<span class="mono">${esc(t.ten)}</span>` : `<span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}`}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
-    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + portBtn()
+    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + glBtn() + portBtn()
     + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
   tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
   box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -366,10 +366,24 @@ function drawTabs() {
     cl.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); menu(cl, claudeMenu()); } };
   }
   box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
+  box.querySelector('[data-gl]')?.addEventListener('click', openGitlab);
 }
 function claudeMenu() {
   const h = curHost(), d = X() ? X().root : '/';
   return [{ l: 'Open Claude in Folder', f: () => connect(h, d, true) }, { l: 'Open Claude in Folder (Skip Permissions)…', f: () => connect(h, d, 'nguy') }];
+}
+// AC-645 (FR-301, D-G5): tab terminal đang chọn ở pha đăng nhập GitLab (mốc jig:gl-ma) → nút «Open GitLab sign-in» kèm user_code. Ẩn khi gl-xong,
+// gl-loi, mốc shell/tmux (cầu xoá gl), hay quá expires_in (tick vẽ lại khi nút đổi). Bấm: cầu kiểm lại origin rồi mở trình duyệt mặc định.
+const glNow = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? L.glNut((k.tabs || []).find((y) => y.id === s.id), now() / 1000) : null; };
+let glShown = '';
+function glBtn() {
+  const g = glNow(); glShown = g ? g.uri + ' ' + g.ma : '';
+  return g ? `<button class="btn sm sh-gl" data-gl data-tip="Opens ${esc(g.uri)} in your browser. Check that GitLab shows this code." aria-label="Open GitLab sign-in, code ${esc(g.ma)}">Open GitLab sign-in<span class="badge mono">${esc(g.ma)}</span></button>` : '';
+}
+async function openGitlab() {
+  const g = glNow(); if (!g) return drawTabs();
+  const r = await post('/ssh/gitlab-mo', { url: g.uri });
+  if (r && r.loi) toast(esc(r.loi), 'err');
 }
 // AC-338 (M-S14): nút số tunnel đang sống của Host đang chọn; không có tunnel thì không vẽ gì
 function portBtn() {
@@ -1393,6 +1407,7 @@ function paintUpd() {
 function tick() {
   if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
   if (++portTick >= PORT_EVERY && !frameHidden()) { portTick = 0; watchPorts(true); } // AC-338: chỉ Host có tunnel mới được hỏi
+  if (glShown) { const g = glNow(); if (!g || g.uri + ' ' + g.ma !== glShown) drawTabs(); } // AC-645: quá expires_in thì gỡ nút
   const x = X(); if (!x) return;
   const t = now();
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });
