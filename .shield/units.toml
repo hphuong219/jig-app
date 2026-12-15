@@ -4916,3 +4916,15 @@ title = "✕ tab cuối / End on Host: revoke mỗi token khác nhau của các 
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-647"
 falsifier = "End on Host mà gitlab-login giả không nhận logout; Detach tab cuối có logout; ✕ tab không cuối có logout; Host không trả lời mà báo «signed out»"
+
+[[unit]]
+id = "AC-648"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-647"]
+title = "Đổi Project/Workspace không đổi tên phiên, không login lại; jig-fork login riêng, không mượn token của Jig"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-648"
+falsifier = "Sau đổi Workspace list-sessions có tên mới; fork đọc được phiên jig-<mac_id Jig>-…"
