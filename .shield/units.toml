@@ -4915,3 +4915,15 @@ title = "Shell ẩn lớp tuyết đọng (visibility, giữ mảng) khi có ng�
 scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-677' tests/khung_tuyet_dong.test.cjs"
 falsifier = "Mở ngăn kéo/hộp thoại (body.co-nen) mà lớp đọng vẫn visible; đóng mà mảng về 0 hoặc lớp không hiện lại; khoảng cách thanh dính đáy < 25 px khi lớp hiện; timer chạy tiếp khi ẩn vì co-nen mà không dừng hoặc không tiếp lại"
+
+[[unit]]
+id = "AC-678"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-677"]
+title = "Tuyết đọng bồi đúng chỗ bông .gan/.giua chạm đáy (đọc box-shadow px + currentTime animation), nới mặt nạ hạt ~98% để bông chạm đống trước khi tắt"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-678' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Đống mọc ở x không có bông nào chạm (bồi lệch xa toạ độ box-shadow); bông tắt trước khi chạm đống (mặt nạ < ~96% khi bật); rAF liên tục hoặc đọc layout mỗi frame; frost.css khác 09a9a18; mất tính không đều (std lúc đầy < 1,5 px)"
