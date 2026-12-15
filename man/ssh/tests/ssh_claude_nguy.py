@@ -27,6 +27,9 @@ os.environ["CAU_SSH_CONFIG"] = str(TMP / "ssh" / "config")
 os.environ["CAU_NHAT_KY"] = str(TMP / "nk.log")
 os.environ["CAU_THAO_TAC"] = str(TMP / "tt.jsonl")
 os.environ.pop("CAU_CLAUDE_LENH", None)
+# AC-644: lệnh Host của tab Claude khi công tắc GitLab bật chỉ gõ claude sau khi có token. Biến này lọt từ shell (vd sau e2e_gitlab_login.sh) thì
+# lệnh Host tìm thấy một gitlab-login và hai phép chạy thật của AC-639 đỏ: tệp tự đặt lệnh đăng nhập ở từng phép (GITLAB_LOGIN_COMMAND), không đọc môi trường.
+os.environ.pop("CAU_GITLAB_LOGIN_LENH", None)
 from cau import config  # noqa: E402
 from man.ssh.cau import ROUTES, ask, host_tmux, mac_tmux, sessions, terminal  # noqa: E402
 
@@ -45,7 +48,7 @@ def log_lines() -> list[str]:
     return f.read_text(encoding="utf-8").splitlines() if f.exists() else []
 
 
-def run_host_script(script: str) -> list[list[str]]:
+def run_host_script(script: str, claudecode: bool = False) -> list[list[str]]:
     """Chạy lệnh Host bằng /bin/sh như ssh chạy trên Host, tmux giả ghi argv mỗi lần gọi (một đối số một dòng, lần gọi cách nhau bằng ---)."""
     fb = TMP / "fb"
     fb.mkdir(exist_ok=True)
@@ -58,7 +61,7 @@ def run_host_script(script: str) -> list[list[str]]:
     (fb / "tmux").chmod(0o755)
     home = TMP / "nha"
     home.mkdir(exist_ok=True)
-    env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(home), "SHELL": "/bin/sh"}
+    env = {"PATH": f"{fb}:/usr/bin:/bin", "HOME": str(home), "SHELL": "/bin/sh", **({"CLAUDECODE": "1"} if claudecode else {})}
     subprocess.run(["/bin/sh", "-c", script, "jig", "7"], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
     calls, cur = [], []
     for line in rec.read_text().splitlines():
@@ -93,14 +96,29 @@ try:
     check("AC-639", "lệnh Host nguy gõ `-l 'claude --dangerously-skip-permissions';` đúng một lần; tab Claude thường không có cờ",
           nguy.count(f"-l 'claude {SKIP}'; j send-keys -t \"=$n:\" Enter;") == 1 and SKIP not in thuong.replace(shlex.quote(odd_dir), "")
           and nguy == thuong.replace("-l claude;", f"-l 'claude {SKIP}';"))
-    calls = run_host_script(nguy)
-    keys = sent_keys(calls)
-    check("AC-639", "chạy lệnh Host thật bằng /bin/sh: send-keys -l nhận MỘT đối số `claude --dangerously-skip-permissions` rồi Enter, trước attach",
-          keys == [["send-keys", "-t", "=jig-" + host_tmux.mac_id() + "-" + host_tmux.machines.session_name("h") + "-7:", "-l", "claude " + SKIP],
-                   ["send-keys", "-t", "=jig-" + host_tmux.mac_id() + "-" + host_tmux.machines.session_name("h") + "-7:", "Enter"]]
-          and any("attach" in c for c in calls))
-    keys_thuong = sent_keys(run_host_script(thuong))
-    check("AC-639", "tab Claude thường (lam:'claude') vẫn gõ đúng `claude`, không cờ", [k[-1] for k in keys_thuong] == ["claude", "Enter"])
+    pane_t = "=jig-" + host_tmux.mac_id() + "-" + host_tmux.machines.session_name("h") + "-7:"
+    want_nguy = [["send-keys", "-t", pane_t, "-l", "claude " + SKIP], ["send-keys", "-t", pane_t, "Enter"]]
+    gl_fail = TMP / "gl-hong"  # gitlab-login giả: đăng nhập hỏng (thoát 1), không bao giờ gọi lệnh thật
+    gl_fail.write_text("#!/bin/sh\nexit 1\n")
+    gl_fail.chmod(0o755)
+    orig_gl = host_tmux.GITLAB_LOGIN_COMMAND
+    try:
+        # Công tắc GitLab TẮT: lệnh như trước AC-642. BẬT mà Host không có gitlab-login, hay có CLAUDECODE: ngoại lệ AC-644 Authority duyệt, vẫn gõ ngay.
+        for label, gl, login, cc in (("công tắc GitLab tắt", False, orig_gl, False), ("công tắc bật, Host không có gitlab-login", True, "/khong-co/gitlab-login", False),
+                                     ("công tắc bật, có CLAUDECODE", True, str(gl_fail), True)):
+            host_tmux.GITLAB_LOGIN_COMMAND = login
+            calls = run_host_script(host_tmux.script_host_tmux("h", odd_dir, "nguy", gitlab=gl), cc)
+            check("AC-639", f"chạy lệnh Host thật bằng /bin/sh ({label}): send-keys -l nhận MỘT đối số `claude --dangerously-skip-permissions` rồi Enter, trước attach",
+                  sent_keys(calls) == want_nguy and any("attach" in c for c in calls))
+            keys_thuong = sent_keys(run_host_script(host_tmux.script_host_tmux("h", odd_dir, True, gitlab=gl), cc))
+            check("AC-639", f"tab Claude thường (lam:'claude') vẫn gõ đúng `claude`, không cờ ({label})", [k[-1] for k in keys_thuong] == ["claude", "Enter"])
+        # AC-644: Host có gitlab-login, đăng nhập hỏng: không gõ claude ở cả hai kiểu tab (phần đăng nhập thành công đo ở ssh_gitlab_login.py với tmux thật)
+        host_tmux.GITLAB_LOGIN_COMMAND = str(gl_fail)
+        hong = [run_host_script(host_tmux.script_host_tmux("h", odd_dir, k, gitlab=True)) for k in ("nguy", True)]
+        check("AC-644", "công tắc bật, gitlab-login có mà đăng nhập hỏng: tab Skip Permissions và tab Claude thường đều không gõ gì, vẫn vào phiên",
+              all(sent_keys(c) == [] and any("attach" in x for x in c) for c in hong))
+    finally:
+        host_tmux.GITLAB_LOGIN_COMMAND = orig_gl
     check("AC-639", "tệp lệnh Host của tab nguy khác tab claude thường (tên theo hash nội dung)",
           terminal.host_command_file("h", "/srv", "nguy") != terminal.host_command_file("h", "/srv", True))
     keep = host_tmux.HOST_KEEP
