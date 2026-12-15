@@ -1139,3 +1139,64 @@ test('AC-419 H1–H4: phần PROD theo URL (không mờ, ô token bật, tính v
   const g = await mountJig(fx());
   assert.deepEqual([...$$(g.root, '.st-ep-use')].map((u) => [...u.children].map(txt).join(' ')).pop(), 'PROD address is used by PROD', 'H3');
 });
+
+// ── AC-661 (PRD theme Storm 2026-12-15, D-S12, M-ST20): công tắc Rain, Lightning ──
+test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc định tắt) dưới Snowfall, khoá «Storm theme only» khi theme khác Storm, mở tại chỗ khi chọn Storm; ghi rain/lightning qua lookSet, giữ khoá khác, không gửi app, không qua Save', async () => {
+  const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
+  const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
+  JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
+  w.kho['jig-giao-dien'] = '{}';
+  const posted = []; w.webkit = { messageHandlers: { giaoDien: { postMessage: (x) => posted.push(x) } } };
+  let r = (await mountJig(m, { hash: '#setup/appearance' })).root;
+  const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), rain = () => $(r, '[data-rain]'), set = () => $(r, '[data-set]'), snow = () => $(r, '[data-snow]');
+  // thứ tự: Snowfall, Rain, Lightning; lớp và câu khớp M-ST20
+  const rows = [...$$(r, 'label.st-opt')].map((x) => txt($(x, 'b')));
+  const iS = rows.indexOf('Snowfall'); assert.deepEqual(rows.slice(iS, iS + 3), ['Snowfall', 'Rain', 'Lightning']);
+  assert.ok($(r, 'label.st-opt.st-rain[data-rain-row] input.switch[data-rain]')); assert.ok($(r, 'label.st-opt.st-set[data-set-row] input.switch[data-set]'));
+  assert.equal(txt($(r, '[data-rain-row] small')), 'Rain falls behind the cards. Stops when Motion is Calm.');
+  assert.equal(txt($(r, '[data-set-row] small')), 'Lightning flickers behind the cards now and then. Stops when Motion is Calm.');
+  // kho {}: Rain bật, Lightning tắt; Midnight khoá cả hai kèm tip
+  assert.equal(rain().checked, true, 'rain mặc định bật'); assert.equal(set().checked, false, 'lightning mặc định tắt');
+  assert.ok(rain().disabled && set().disabled, 'Midnight: khoá');
+  assert.ok($(r, '[data-rain-row] [data-tip="Storm theme only"]')); assert.ok($(r, '[data-set-row] [data-tip="Storm theme only"]'));
+  // Frost: Rain/Lightning vẫn khoá, Snowfall mở
+  click($(r, '[data-theme-pick="frost"]')); await ngat();
+  assert.ok(rain().disabled && set().disabled, 'Frost: Rain/Lightning khoá'); assert.equal(snow().disabled, false);
+  assert.ok($(r, '[data-set-row] [data-tip="Storm theme only"]'));
+  // Storm: mở tại chỗ (không vẽ lại pane), Snowfall khoá «Frost theme only»
+  const pane = $(r, '.st-pane');
+  click($(r, '[data-theme-pick="storm"]')); await ngat();
+  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
+  assert.equal(rain().disabled, false); assert.equal(set().disabled, false, 'Storm: mở');
+  assert.equal($(r, '[data-rain-row] [data-tip]'), null); assert.equal($(r, '[data-set-row] [data-tip]'), null);
+  assert.ok(snow().disabled); assert.ok($(r, '[data-snow-row] [data-tip="Frost theme only"]'));
+  // Calm không khoá
+  const calm = $(r, 'input[name="motion"][value="calm"]'); calm.checked = true; calm.onchange(); await ngat();
+  assert.equal(rain().disabled, false); assert.equal(set().disabled, false, 'Calm không khoá');
+  // falsifier: bật Lightning → đổi Text size → tắt Rain → mount lại
+  const n0 = posted.length, s0 = gd().snow;
+  set().checked = true; set().onchange(); await ngat();
+  assert.equal(gd().lightning, true); assert.ok(toasts(doc).includes('Lightning on'));
+  const lg = $(r, 'input[name="size"][value="lg"]'); lg.checked = true; lg.onchange(); await ngat();
+  const nSize = posted.length - n0; // Text size gửi app (co); rain/lightning thì không
+  rain().checked = false; rain().onchange(); await ngat();
+  assert.equal(gd().rain, false); assert.ok(toasts(doc).includes('Rain off'));
+  assert.equal(gd().lightning, true, 'đổi khoá khác giữ lightning'); assert.equal(gd().snow, s0, 'snow không đổi theo'); assert.equal(gd().ten_theme, 'storm'); assert.equal(gd().motion, 'calm');
+  rain().checked = true; rain().onchange(); set().checked = false; set().onchange(); set().checked = true; set().onchange(); await ngat();
+  assert.equal(posted.length - n0, nSize, 'rain/lightning không gửi app');
+  assert.ok(toasts(doc).includes('Rain on') && toasts(doc).includes('Lightning off'));
+  assert.equal(w.calls.filter((c) => c.m === 'POST /setup/luu').length, 0, 'không qua Save');
+  w.kho['jig-giao-dien'] = JSON.stringify({ ...gd(), rain: false });
+  r = (await mountJig(m, { hash: '#setup/appearance' })).root;
+  assert.equal(set().checked, true, 'mount lại: Lightning giữ bật'); assert.equal(rain().checked, false, 'mount lại: Rain giữ tắt'); assert.equal(set().disabled, false);
+  // cửa sổ khác: jig-theme với rain/lightning không liệt kê được → cập nhật tại chỗ
+  const det = { theme: 'storm', snow: true, motion: 'full', doi: false };
+  Object.defineProperties(det, { rain: { value: true }, lightning: { value: false } });
+  const ev = new w.CustomEvent('jig-theme', { detail: det }); // listener của các lần mount trước (ca khác) có thể ném trong DOM giả: gọi từng cái
+  (w.nghe['jig-theme'] || []).slice().forEach((f) => { try { f(ev); } catch { /* mount cũ */ } }); await ngat();
+  assert.equal(rain().checked, true); assert.equal(set().checked, false, 'đọc thẳng e.detail.lightning');
+  // về Midnight: khoá lại
+  click($(r, '[data-theme-pick="midnight"]')); await ngat();
+  assert.ok(rain().disabled && set().disabled); assert.ok($(r, '[data-rain-row] [data-tip="Storm theme only"]'));
+  JIG.setTheme = undefined; w.webkit = undefined; w.kho['jig-giao-dien'] = '{}';
+});
