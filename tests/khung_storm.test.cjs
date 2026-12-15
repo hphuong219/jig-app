@@ -116,3 +116,60 @@ test('AC-653 storm.css (C-ST1) và shell: token --st-* dưới bộ chọn phẩ
   assert.match(khong, /html\[data-troi="storm"\] \.fr-tuyet \{ display: none; \}/, 'phòng thủ tuyết');
   assert.ok(doc_('shell.html').includes("h.dataset.theme === 'frost' && !h.dataset.troi &&"), 'shell không tạo .fr-tuyet ở theme phái sinh');
 });
+
+// AC-654 (FR-303): Storm dùng lại nguyên bảng màu và hình học Frost — mọi màn chỉ thấy data-theme="frost", không màn nào phải sửa.
+// Đo: theme-dau thật cho ten_theme storm → data-theme frost; laFrost của ui/jig.js (qua brandTheo) đúng như Frost; không tệp màn nào rẽ nhánh theo 'storm'.
+function cayTep(goc, loc) {
+  const ra = [];
+  for (const e of fs.readdirSync(path.join(G, goc), { withFileTypes: true })) {
+    const p = path.join(goc, e.name);
+    if (e.isDirectory()) { if (!['node_modules', 'tests', 'vendor'].includes(e.name)) ra.push(...cayTep(p, loc)); } else if (loc(p)) ra.push(p);
+  }
+  return ra;
+}
+
+test('AC-654 storm dùng token frost: data-theme frost, laFrost đúng (rail icon nét như Frost), /ssh/tach và mọi màn chỉ khoá theo frost', async () => {
+  // 1. theme-dau (chèn mọi trang: shell, iframe màn, /ssh/tach, cửa sổ phụ — cau/pages.py HEAD_JS) với rain/lightning tắt
+  const x = chayDau({ ten_theme: 'storm', rain: false, lightning: false });
+  assert.equal(x.attr['data-theme'], 'frost', 'falsifier: Storm đặt data-theme khác frost → --bg của shell/iframe khác Frost');
+  assert.ok(x.lop.has('jig-mua-tat') && !x.lop.has('jig-set'), 'rain/lightning tắt');
+  assert.match(doc_('cau/pages.py'), /HEAD_JS = "<script>" \+ \(config\.UI_DEV \/ "theme-dau\.js"\)/, 'theme-dau chèn mọi trang (gồm /ssh/tach)');
+
+  // 2. ui/jig.js: laFrost (đọc dataset.theme) → brandTheo ra icon nét, giống hệt Frost
+  const doc = taoDom({ tuTao: false }), kho = {};
+  doc.readyState = 'complete'; doc.hidden = false;
+  if (!globalThis.window) {
+    const nghe = {};
+    globalThis.window = { addEventListener: (t, f) => { (nghe[t] ||= []).push(f); }, removeEventListener() {}, dispatchEvent: (e) => { (nghe[e.type] || []).slice().forEach((f) => f(e)); return true; },
+      CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } }, innerWidth: 1180, innerHeight: 760, location: { hash: '#jenkins', reload() {} },
+      history: { replaceState() {} }, navigator: {}, console: { error() {} } };
+    window.top = window;
+  }
+  window.document = doc;
+  window.localStorage = { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = String(v); } };
+  const h = doc.documentElement, dat = h.setAttribute.bind(h);
+  h.setAttribute = (k, v) => { dat(k, v); if (k.startsWith('data-')) h.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = String(v); };  // như trình duyệt
+  h.removeAttribute = (k) => { h.attrs.delete(k); if (k.startsWith('data-')) delete h.dataset[k.slice(5)]; };
+  const M = await import(path.join(G, 'ui/jig.js'));
+  window.JIG_THEME = { ds: THEMES, goc: (id) => (id === 'storm' ? 'frost' : id) };
+  const ten = Object.keys(M.FROST_ICO), ve = () => ten.map((n) => String(M.brandTheo(n, 22)));
+  assert.equal(M.JIG.setTheme('frost'), true); const fr = ve();
+  assert.equal(M.JIG.setTheme('storm'), true);
+  assert.deepStrictEqual([h.dataset.theme, h.dataset.troi], ['frost', 'storm']);
+  const st = ve();
+  assert.deepStrictEqual(st, fr, 'falsifier: rail/huy hiệu ở Storm khác Frost');
+  assert.ok(st.every((s) => !/class="ico brand/.test(s)), 'falsifier: rail vẽ logo hãng thay icon nét (laFrost sai ở Storm)');
+  assert.equal(M.JIG.setTheme('midnight'), true); assert.ok(ve().some((s) => /brand/.test(s)), 'đối chứng: Midnight vẽ logo hãng');
+
+  // 3. Không màn nào phải sửa: tệp màn (trừ thẻ chọn theme ở Setup) và CSS chung không rẽ nhánh theo storm/data-troi; /ssh/tach khoá theo frost
+  const lech = cayTep('man', (p) => /\.(css|js|html)$/.test(p) && !p.startsWith(path.join('man', 'setup')))
+    .concat(cayTep('ui', (p) => /\.css$/.test(p) && !p.endsWith(path.join('theme', 'storm.css'))))
+    .filter((p) => /storm|data-troi|dataset\.troi/.test(doc_(p)));
+  assert.deepStrictEqual(lech, [], 'falsifier: một màn/CSS chung có luật riêng cho Storm');
+  assert.match(doc_('man/ssh/trang/tach/tach.css'), /html\[data-theme="frost"\] \.sh-tach-dau/, '/ssh/tach theo bảng màu Frost');
+  const khong = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of khong.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+    const bc = m[1].trim(); if (bc.startsWith('@')) continue;
+    assert.ok(bc.split(',').every((s) => /data-troi="storm"|data-theme="storm"/.test(s)), `storm.css chỉ chạm trang có data-troi: ${bc}`);
+  }
+});
