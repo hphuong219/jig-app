@@ -61,11 +61,12 @@ def host_tmux_name(host: str, pane: str) -> str:
     return host_tmux_prefix(host) + pane.lstrip("%")
 
 
-def script_host_tmux(host: str, directory: str = "", claude: bool = False) -> str:
+def script_host_tmux(host: str, directory: str = "", claude: bool | str = False) -> str:
     """Chạy trên Host bằng /bin/sh, $1 là số pane ở Mac. Phiên của tab còn thì nối vào. Chưa có thì nhận một phiên của Mac này đang không ai nối,
     cũ nhất trước (sau Disconnect hay hết giờ), đổi sang tên của tab. Không có nữa thì tạo mới ở thư mục được hỏi.
     Chỉ nhận phiên đã từng có người nối (ADOPTABLE): phiên tab khác vừa tạo mà chưa kịp nối cũng không ai nối, nhận nó là hai tab chung một phiên.
-    `claude` (AC-119): không nhận phiên cũ, tạo phiên mới rồi gõ sẵn `claude` Enter vào shell của phiên trước khi nối vào."""
+    `claude` (AC-119): không nhận phiên cũ, tạo phiên mới rồi gõ sẵn `claude` Enter vào shell của phiên trước khi nối vào.
+    `claude="nguy"` (AC-639): như trên nhưng gõ CLAUDE_SKIP, một đối số của send-keys -l (q()), không ghép gì của người dùng."""
     q = shlex.quote
     p = host_tmux_prefix(host)
     shell = 'exec "${SHELL:-/bin/sh}" -l'
@@ -88,7 +89,7 @@ def script_host_tmux(host: str, directory: str = "", claude: bool = False) -> st
                # claude tìm được theo PATH của shell tương tác, tty không vọng chữ hai lần, thoát claude thì còn shell
                f'{cd}if o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; then '
                'w=0; while [ $w -lt 100 ] && ! j capture-pane -p -t "=$n:" 2>/dev/null | grep -q "[^ ]"; do sleep 0.1 2>/dev/null || sleep 1; w=$((w + 1)); done; '
-               f'j send-keys -t "=$n:" -l {CLAUDE_COMMAND}; j send-keys -t "=$n:" Enter; '
+               f'j send-keys -t "=$n:" -l {q(claude_command(claude))}; j send-keys -t "=$n:" Enter; '
                f'else m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; fi; fi; ')
             + 'o list-sessions >/dev/null 2>&1; '  # phiên của bản cũ hay vừa nhận cũng có cùng cách cuộn và chép
             # FR-114: tên tab đặt ở Jig nằm trong tuỳ chọn @jig_ten của phiên trên Host, nên đi theo phiên khi nhận lại. Báo về Mac kèm mốc, dạng hex để không có dấu cách.
@@ -105,6 +106,16 @@ def script_host_tmux_name(name: str, tab: str) -> str:
 # AC-119: lệnh cố định, không bao giờ ghép chuỗi người dùng nhập. CAU_CLAUDE_LENH (AC-182) chỉ để cầu thử của e2e gõ một claude giả thay Claude Code thật:
 # phải là đường tuyệt đối chỉ gồm chữ, số, . _ - /, sai khuôn thì vẫn là claude. Tên tab vẫn ghi claude (mac_tmux.claude_tab_name).
 CLAUDE_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) else "claude")(os.environ.get("CAU_CLAUDE_LENH", ""))
+# AC-639 (D-122): tab Claude Skip Permissions. Hằng ghép sau CLAUDE_COMMAND (claude giả của e2e cũng nhận cờ), không bao giờ ghép thư mục hay tên.
+# send-keys -l a b nối liền không dấu cách: lệnh này phải đi thành MỘT đối số (q()), tách hai là Host gõ claude--dangerously-skip-permissions.
+CLAUDE_SKIP = CLAUDE_COMMAND + " --dangerously-skip-permissions"
+
+
+def claude_command(claude: bool | str) -> str:
+    """Lệnh gõ cho tab Claude: "nguy" là CLAUDE_SKIP, còn lại (True, "claude") là CLAUDE_COMMAND. Ask Claude (FR-107) luôn đi đường thường."""
+    return CLAUDE_SKIP if claude == "nguy" else CLAUDE_COMMAND
+
+
 CLAUDE_WAIT = 20  # giây chờ shell trên Host in ra màn trước khi gõ claude ở pane bên Mac
 
 

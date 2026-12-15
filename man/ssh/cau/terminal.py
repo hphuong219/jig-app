@@ -29,12 +29,12 @@ TTYD_COMMAND_MAX = 2000  # ttyd 1.7.7 sập (SIGTRAP) khi lệnh dài cỡ 6000 
 PTY_COMMAND_MAX = 15000
 
 
-def host_command_text(host: str, directory: str = "", claude: bool = False) -> str:
+def host_command_text(host: str, directory: str = "", claude: bool | str = False) -> str:
     """Lệnh chạy trên Host khi giữ chạy bằng tmux (AC-114): Host nhận số pane của Mac làm $1."""
     return "exec /bin/sh -c " + shlex.quote(host_tmux.script_host_tmux(host, directory, claude)) + " jig"
 
 
-def host_command_file(host: str, directory: str = "", claude: bool = False) -> Path:
+def host_command_file(host: str, directory: str = "", claude: bool | str = False) -> Path:
     """Lệnh cho Host ghi ra tệp trên Mac, tên theo nội dung nên ghi lại bao nhiêu lần cũng vậy. Ghi ngay lúc dựng lệnh: Reconnect và tab mới luôn có tệp."""
     text = host_command_text(host, directory, claude)
     f = config.SSH_CONTROL_DIR / ("lenh-" + hashlib.sha256(text.encode()).hexdigest()[:16])
@@ -51,7 +51,7 @@ def host_command_file(host: str, directory: str = "", claude: bool = False) -> P
     return f
 
 
-def terminal_command(host: str, directory: str = "", claude: bool = False, via_file: bool = False) -> str:
+def terminal_command(host: str, directory: str = "", claude: bool | str = False, via_file: bool = False) -> str:
     # Bọc ssh: lỗi kết nối thì tmux đóng ngay, người dùng không kịp đọc lý do. Mã 255 là lỗi của chính ssh.
     # ServerAlive: mạng im lặng thì ssh chờ khoảng 2 phút rồi mới thoát. Shell trên Host chỉ sống khi ssh còn, cắt sớm thì mất cả những lần rớt mạng ngắn mà TCP tự nối lại được.
     # Chỉ đúng khi IP của Mac giữ nguyên. Wi-Fi chuyển AP sang mạng con khác là IP đổi, kết nối chết hẳn: nhip_mang tắt master đó và tự nối lại.
