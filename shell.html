@@ -391,6 +391,50 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veMua); } catch {}
   veMua();
 }
+// AC-657 (theme Storm, FR-305, D-S5): sét một chỗ ở shell cửa sổ chính, phủ #view dưới thẻ (z 0, hình và keyframe stSet ở ui/theme/storm.css). Chỉ tạo div.st-set khi
+// data-troi storm, lightning bật (html.jig-set), không Calm, không reduced-motion; mất điều kiện thì gỡ + huỷ hẹn ngay. Một cú hẹn sau set_min + random·(set_max − set_min) giây
+// (detail của jig-theme hoặc gdDoc, đã kẹp 5–600); set_* đổi thì hẹn lại theo giá trị mới. Trang ẩn: huỷ hẹn; hiện lại: hẹn lại, không đánh bù. Không dùng chung bộ chọn với lớp tuyết (luật z 2 ở SSH).
+{
+  let set = null, hen = null, khoang = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const giay = (d) => {
+    let g = d && typeof d.set_min === 'number' && typeof d.set_max === 'number' ? d : null;
+    if (!g) try { g = typeof gdDoc === 'function' ? gdDoc() : null; } catch { g = null; }
+    const a = g && typeof g.set_min === 'number' ? g.set_min : 25, b = g && typeof g.set_max === 'number' ? g.set_max : 60;
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const huy = () => { if (hen !== null) clearTimeout(hen); hen = null; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const tia = () => {  // tia trang trí (không phải icon): đường gấp khúc ngẫu nhiên từ đỉnh xuống ~60% chiều cao, toạ độ viewBox 0–100
+    let x = 12 + Math.random() * 76, y = 0, d = 'M' + x.toFixed(1) + ' 0';
+    while (y < 60) { y += 7 + Math.random() * 6; x += (Math.random() - .5) * 9; d += 'L' + x.toFixed(1) + ' ' + y.toFixed(1); }
+    const v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('focusable', 'false'); v.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d); v.append(p);
+    return v;
+  };
+  const danh = () => {  // một cú: thay lớp con để animation stSet chạy lại từ đầu (không hẹn giờ phụ)
+    hen = null;
+    if (!set) return;
+    set.innerHTML = '<b class="cu"><i class="chop"></i></b>'; set.firstChild.append(tia());
+    henCu();
+  };
+  const henCu = () => {
+    huy();
+    if (!set || !khoang || document.hidden) return;
+    hen = setTimeout(danh, (khoang[0] + Math.random() * (khoang[1] - khoang[0])) * 1000);
+  };
+  const veSet = (e) => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && h.classList.contains('jig-set') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !set) { set = document.createElement('div'); set.className = 'st-set'; set.setAttribute('aria-hidden', 'true'); document.getElementById('view').append(set); khoang = giay(e && e.detail); henCu(); }
+    else if (!bat && set) { huy(); set.remove(); set = null; khoang = null; }
+    else if (bat) { const k = giay(e && e.detail); if (k[0] !== khoang[0] || k[1] !== khoang[1]) { khoang = k; henCu(); } }
+  };
+  addEventListener('jig-theme', veSet);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => veSet()); } catch {}
+  document.addEventListener('visibilitychange', () => { if (document.hidden) huy(); else if (set && hen === null) henCu(); });
+  veSet();
+}
 const hashMan = () => {
   const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
   if (m === 'find') { const d = document.body.dataset.man || 'jenkins'; history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); if (window.moBangLenh) window.moBangLenh(); if (d === document.body.dataset.man) return; }

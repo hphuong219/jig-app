@@ -32,3 +32,24 @@ html[data-theme="frost"][data-troi="storm"], html[data-theme="storm"] {
     100% { transform: rotate(12deg) translate3d(0, 100vh, 0); }
   }
 }
+
+/* AC-657 (FR-305, D-S5): lớp sét của shell. shell.html tạo div.st-set (aria-hidden, không tabindex) trong #view chỉ khi data-troi storm, html.jig-set (lightning bật),
+   không Calm, không reduced-motion; mỗi cú thay con <b class="cu"> gồm <i class="chop"> (chớp nền --st-flash, opacity .12) và <svg focusable="false"> (tia --st-bolt,
+   stroke-opacity .35, nét 1.5 px). Keyframe stSet chạy trên .cu một lần .9 s, hai đỉnh (≤ 2 nhịp trong ≤ 1 s): độ sáng hiệu dụng = opacity khung × hằng của lớp,
+   nên chớp ≤ .12, tia ≤ .35. z-index 0 dưới thẻ (section.man z 1), pointer-events none. Màn SSH: ẩn hẳn, không nâng như tuyết (luật z 2 ở shell.html chỉ cho .fr-tuyet). */
+@layer theme {
+  html[data-theme="frost"][data-troi="storm"] .st-set { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  html[data-theme="frost"][data-troi="storm"] .st-set > .cu { position: absolute; inset: 0; opacity: 0; animation: stSet .9s ease-out 1 both; }
+  html[data-theme="frost"][data-troi="storm"] .st-set .chop { position: absolute; inset: 0; background: var(--st-flash); opacity: .12; }
+  html[data-theme="frost"][data-troi="storm"] .st-set svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--st-bolt); stroke-opacity: .35; stroke-width: 1.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  html[data-troi="storm"].jig-calm .st-set, html[data-troi="storm"]:not(.jig-set) .st-set, html:not([data-troi="storm"]) .st-set, html[data-troi="storm"] body[data-man=ssh] .st-set { display: none; }
+  @media (prefers-reduced-motion: reduce) { html[data-troi="storm"] .st-set { display: none; } }
+  @keyframes stSet {
+    0% { opacity: 0; }
+    6% { opacity: 1; }
+    16% { opacity: .15; }
+    28% { opacity: .8; }
+    42% { opacity: 0; }
+    100% { opacity: 0; }
+  }
+}
