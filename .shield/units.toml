@@ -4940,3 +4940,15 @@ title = "Token không có trong argv (Mac, Host), show-environment -g của -L j
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-646"
 falsifier = "grep token giả thấy trong argv/tệp/JSON; phiên prefix khác có GITLAB_LOGIN_TOKEN; keychain.py bị gọi"
+
+[[unit]]
+id = "AC-649"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-646"]
+title = "e2e man/ssh/tests/e2e_gitlab_login.sh với gitlab-login giả: tab 1 login, tab 2 mượn, tab Claude chờ token, Detach mở lại còn hạn, EXPIRES quá khứ có chỉ báo, End on Host logout, argv sạch; tests/ssh_giu.py dùng gitlab-login giả"
+scope = ["man/ssh/**", "tests/ssh_giu.py"]
+receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
+falsifier = "Đột biến bỏ bước mượn mà e2e xanh (giả bị gọi login 2 lần); tests/ssh_giu.py ngoài Claude vẫn gọi /usr/local/bin/gitlab-login thật"
