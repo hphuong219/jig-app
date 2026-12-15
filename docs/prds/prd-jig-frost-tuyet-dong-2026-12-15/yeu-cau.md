@@ -6,3 +6,9 @@ Bản XÉT chép vào `xet/jig-svc-vo.md`. Nhánh: feat/frost-tuyet-set.
 
 ## Bổ sung (2026-12-15)
 > nhớ thêm button để bật tính năng này
+
+## Vòng 2 (2026-12-15)
+> nghiên cứu thêm về các hiệu ứng đọng tuyết có trên các extension khác . hiệu ứng này hơi xấu
+> không thấy hiệu ứng rõ ràng
+> thấy nhưng nó mọc lên đều tăm tắp hiệu ứng xấu
+> (Q-T7..T9) duyệt, theo đề xuất

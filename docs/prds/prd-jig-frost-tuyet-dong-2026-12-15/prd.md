@@ -49,3 +49,36 @@ Phụ thuộc: AC-670 → AC-668 → AC-669 (cùng shell.html, tuần tự); AC-
 
 ## 6. Câu hỏi (đã đóng)
 Q1 DUYỆT 2026-12-15, Authority «duyệt, theo đề xuất» cho Q-T1…Q-T6: Q-T1 ràng buộc 0 px của AC-660 chỉ cho đợt Storm; Q-T2 `sparkle`; Q-T3 nút hiện ngay; Q-T4 mặc định TẮT; Q-T5 câu phụ như D-T12; Q-T6 không thêm lệnh bật/tắt.
+
+---
+## Vòng 2 — tuyết đọng tích không đều, thấy rõ (2026-12-15)
+Lý do: Authority chê AC-668 «mọc lên đều tăm tắp», «không thấy rõ». Nghiên cứu: `nghien-cuu/tuyet-dong-tham-khao.md`.
+
+### Quyết định (Authority «duyệt, theo đề xuất»)
+| Mã | Quyết định | Thay |
+|---|---|---|
+| D-T13 (Q-T7) | Lớp đọng vẽ bằng **canvas 2D heightmap** ở đáy `#view`: mảng độ cao theo cột ~2 px; bồi bump nhỏ ở x ngẫu nhiên (trọng số noise tần thấp, hoặc theo chỗ bông `.gan`/`.giua` chạm đáy); lở theo góc nghỉ (cột kề chênh > ~1.2 px chuyển một phần); cao ban đầu ~4 px, tăng nhanh rồi chậm dần tới trần 24 px; mép cong, thân gradient trắng xanh → xanh xám lạnh, viền sáng 1 px, vài điểm lấp lánh. Vẽ lại thưa (~2 Hz) chỉ khi có bồi, dừng hẳn timer khi đầy hoặc trang ẩn; không rAF liên tục; không thư viện, không SVG, không đổi CSP | D-T3 (scaleY một khối) |
+| D-T14 (Q-T8) | Lớp đọng nằm **TRÊN** nội dung (z 2, `pointer-events:none`, aria-hidden), cao ≤ 24 px. Màn có thanh dính đáy (Setup `.st-savebar`, Git `.gl-bulk`, Argo `.ag-jump`) không bị che — cách làm chờ XÉT | D-T1/D-T2 (z 0 dưới iframe, «không che gì») |
+| D-T15 (Q-T9) | Giữ «Settled snow» mặc định TẮT (Q-T4) | — |
+Giữ nguyên: SSH ẩn nhưng giữ độ dày (D-T5, Authority chốt lại); không lưu độ dày (D-T6); nút xoá + lệnh (D-T7..T9) — bấm xoá thì heightmap về 0; tắt ở Midnight/Storm/Calm/reduced-motion.
+
+### FR-310
+Tuyết đọng tích không đều trên canvas heightmap và thấy rõ trên nội dung, theo D-T13, D-T14.
+
+### Sau XÉT vòng 2 (xet/*-vong2.md)
+- vo: AC-676 cỡ M, chỉ shell.html + test. Canvas theo `#view` (DPR ≤ 2, ResizeObserver nội suy mảng), tick `setTimeout` 500 ms theo khuôn khối sét, dừng khi đầy/ẩn trang/SSH/gỡ; hook `globalThis.jigDongThu(n)` cho QA; màu canvas đọc từ token (kiem_mau cấm rgba/#hex cả trong JS). Trần riêng từng cột 14–24 px để lúc đầy không thành dải phẳng.
+- setup, git, argo: thanh dính đáy (`.st-savebar`, `.gl-bulk`) dừng cách đáy iframe 32 px (đệm `.view`) → dải ≤ 24 px không che (đo Chromium; **chưa đo WKWebView**). `.ag-jump` nằm trong ngăn kéo, cách đáy ~54 px. Chỗ bị che thật: chân ngăn kéo/hộp thoại (Argo `.ag-lg-foot`, Git thân ngăn kéo, Secrets `.sm-fl-foot`).
+- Không chủ màn nào phải sửa tệp: shell ẩn lớp đọng khi có ngăn kéo/hộp thoại (`body.co-nen`). Dự phòng của Argo: argo.css tăng đệm chân ngăn kéo log khi `html.jig-tuyet-dong`. Dự phòng Git: `git.css:67` `bottom:var(--s-8)` nếu Mac đặt thanh sát đáy.
+- Toast (ui/ui.css:185, bottom 20) lấn 4 px vào dải, chữ không bị che — không làm.
+
+### AC
+| AC | Đo được | Falsifier | Chủ |
+|---|---|---|---|
+| AC-676 | Canvas `.fr-dong` z 2, pointer-events none, aria-hidden ở đáy `#view`; lúc bật trung bình 3–5 px; heightmap không đều (bồi bump Gauss ở x ngẫu nhiên, lở khi hai cột kề chênh > ngưỡng); hai cột kề chênh ≤ 1,5 px sau lở; mỗi cột ≤ trần riêng (14–24 px), không cột nào > 24 px; lúc đầy độ lệch chuẩn ≥ 1,5 px; tick ≤ 2 Hz bằng setTimeout, dừng khi đầy/trang ẩn/SSH/tắt; SSH ẩn giữ mảng; nút xoá/lệnh (AC-669) → mảng về 0 rồi tích lại; resize giữ hình (nội suy); màu từ token; tắt ở Midnight/Storm/Calm/reduced-motion/snow_dong tắt | Mọi cột bằng nhau ở một thời điểm (dâng đều); lúc đầy std < 1,5 px; rAF liên tục hoặc timer còn sau khi đầy/ẩn/SSH; cột > 24 px; bắt chuột; xoá mà còn cột > 0; resize về 0; thấy ở SSH; có ở chế độ bị tắt; rgba/#hex thô, `<svg`, thư viện; frost.css khác 09a9a18; chuỗi `bat` khung_storm:118 đổi | vo |
+| AC-677 | Shell ẩn lớp đọng (visibility, giữ mảng) khi có ngăn kéo/hộp thoại (`body.co-nen`); thanh dính đáy Setup/Git và chân ngăn kéo Argo/Secrets không bị che: đo hình học `rect(#view).bottom − (rect(iframe).top + rect(thanh).bottom) ≥ 25 px` hoặc lớp ẩn | Mở ngăn kéo/hộp thoại mà lớp đọng vẫn hiện; khoảng cách < 25 px khi lớp hiện; đóng ngăn kéo mà mảng về 0 | vo |
+| AC-678 | Bồi theo chỗ bông `.gan`/`.giua` chạm đáy (đọc box-shadow px + currentTime animation), kèm nới mặt nạ hạt ~98% | Đống mọc ở x không có bông nào chạm; bông tắt trước khi chạm đống | vo (tuỳ chọn, chờ Q-T10) |
+
+### Câu hỏi Q1 vòng 2 — DUYỆT 2026-12-15 «duyệt, theo đề xuất»: Q-T10 làm AC-678; Q-T11 xoá về 0 rồi tích; Q-T12 không sửa git.css, Authority thử tay Mac
+- Q-T10: làm AC-678 (đống mọc đúng chỗ bông chạm, +S) không? Đề xuất: CÓ.
+- Q-T11 (Q-V1): bấm xoá → về 0 rồi tích lại (đề xuất) hay về nền 4 px?
+- Q-T12: thanh Git `.gl-bulk` trên WKWebView chưa đo. Đề xuất: không sửa git.css; Authority thử tay trên Mac (tick 1 MR, cuộn hết, tuyết đầy) — nếu bị che thì mở AC cho jig-svc-git.
