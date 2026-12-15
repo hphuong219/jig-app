@@ -4716,3 +4716,15 @@ title = "Nút «Open GitLab sign-in» kèm user_code chỉ hiện ở pha login 
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-645"
 falsifier = "Nút hiện với http://gitlab.devops…, …systematicfunctions.com.evil.io, https://x@gitlab.devops…, :8443, hoặc mốc jig:gl- in sau khi vào shell; POST thẳng host lạ mà /usr/bin/open giả bị gọi; nút còn sau gl-xong/gl-loi/quá expires_in"
+
+[[unit]]
+id = "AC-644"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-645"]
+title = "Tab Claude (kể cả Skip Permissions AC-639 và đường không tmux): gõ claude chỉ sau mốc login thành công hoặc đã mượn token; thất bại thì không gõ, in «Claude was not started: not signed in to GitLab»"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-644"
+falsifier = "gitlab-login giả chờ 30 s mà JIG-CLAUDE-GIA hiện trước export; giả thoát 1 mà claude giả vẫn chạy; trong claude giả không thấy tên biến GITLAB_LOGIN_EXPIRES"
