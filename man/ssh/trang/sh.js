@@ -1526,6 +1526,12 @@ if (typeof gdNghe === 'function') { // eslint-disable-line no-undef
     el?.querySelector('.sh-grid')?.classList.toggle('flip', !!k && k.ben === 'phai');
   });
 }
+// F-SH1 (PRD theme Frost): đổi theme lúc chạy (JIG.setTheme ở khung khác, storage của jig-giao-dien) thì MỌI terminal lấy lại --tm-* tại chỗ:
+// không nối lại, không reset, không tạo lại Terminal. Nghe sự kiện jig-theme (ui/theme-dau.js) và data-theme của <html> (MutationObserver có thì dùng:
+// DOM giả của test không có); setTheme() bỏ qua khi bảng màu không đổi nên hai đường cùng kích chỉ đổi một lần. CodeMirror đi theo var(--t-*) tự nhiên (F-SH5).
+const theoTheme = () => { for (const x of Object.values(XT)) x?.setTheme?.(); };
+W.addEventListener?.('jig-theme', theoTheme);
+if (typeof W.MutationObserver === 'function' && W.document?.documentElement) new W.MutationObserver(theoTheme).observe(W.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 JIG.ssh = {
   toggle: () => {}, connect, hoiClaude, refresh,

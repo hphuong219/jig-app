@@ -51,14 +51,15 @@ export function createTerm(host, parentEl, opts = {}) {
   inner.className = 'sh-xt-o';
   el.append(inner);
   parentEl.append(el);
-  const term = new W.Terminal({ ...font(), scrollback: 0, macOptionClickForcesSelection: true, altClickMovesCursor: false, minimumContrastRatio: 4.5, theme: theme(), allowProposedApi: true });
+  const mau = theme();
+  const term = new W.Terminal({ ...font(), scrollback: 0, macOptionClickForcesSelection: true, altClickMovesCursor: false, minimumContrastRatio: 4.5, theme: mau, allowProposedApi: true });
   if (W.Unicode11Addon) { term.loadAddon(new W.Unicode11Addon.Unicode11Addon()); term.unicode.activeVersion = '11'; } // AC-192
   const fit = W.FitAddon ? new W.FitAddon.FitAddon() : null;
   if (fit) term.loadAddon(fit);
   term.attachCustomKeyEventHandler((e) => !appKey(e));
   term.open(inner);
   const enc = new TextEncoder();
-  const x = { host, el, term, fit, tab: '', ws: null, open: false, tries: 0, fails: 0, pending: 0, paused: false, gone: false, timer: 0, mouse: { cell: '' } };
+  const x = { host, el, term, fit, tab: '', ws: null, open: false, tries: 0, fails: 0, pending: 0, paused: false, gone: false, timer: 0, mouse: { cell: '' }, mau: JSON.stringify(mau) };
   x.ime = W.JigIme ? W.JigIme.gan(term) : null;
   const cmd = (o) => { if (x.ws && x.ws.readyState === 1) x.ws.send(JSON.stringify(o)); };
   const send = (b) => { if (x.ws && x.ws.readyState === 1) x.ws.send(b); };
@@ -145,7 +146,13 @@ export function createTerm(host, parentEl, opts = {}) {
     write: (s) => send(enc.encode(s)),
     focus: () => term.focus(),
     refit,
-    setTheme() { term.options.theme = theme(); },
+    /** F-SH1 (PRD theme Frost): đọc lại --tm-* của theme đang áp, đổi màu tại chỗ (không nối lại, không reset). Bảng màu không đổi thì thôi. */
+    setTheme() {
+      const t = theme(), k = JSON.stringify(t);
+      if (k === x.mau) return false;
+      x.mau = k; term.options.theme = t;
+      return true;
+    },
     setFont() { Object.assign(term.options, font()); refit(); },
     dispose() {
       x.gone = true; clearTimeout(x.timer);
