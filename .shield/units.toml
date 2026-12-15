@@ -4608,3 +4608,16 @@ scope = ["man/ssh/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-640' man/ssh/tests/ssh_midnight.test.cjs"
 falsifier = "Bỏ hộp mà POST claude-nguy đi ngay; Huỷ vẫn POST; bấm trái nút Claude/✻ gửi claude-nguy; không Phiên mà gọi /ssh/mo"
 after = ["AC-639"]
+
+[[unit]]
+id = "AC-635"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Lượt kiểm nền có bản mới: hiện hộp (DriverThu ghi BAO <số>, trả .dismiss), không tải zip, không cài khi chưa bấm Install; SUAllowsAutomaticUpdates=false giữ"
+scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
+falsifier = "feed-log có .zip sau BAO trong 60 s khi chưa bấm Install; app tự thay sau khi thoát (so_cau đổi)"
+needs = ["machine"]
+after = ["AC-633"]
