@@ -472,7 +472,7 @@ def sm_fields(env: str) -> dict:
     used, rules, hidden = fill_compare(env), matrix.byte_rules(), goi_y.is_prod(env)
     target = (used or {}).get("dich") or {}
     found, skipped = [], []  # skipped: secret không phải tập field (một giá trị) nên Fill không sửa được; chỉ tên và lý do, không bao giờ có giá trị
-    for e in json.loads(file.read_text(encoding="utf-8")):
+    for e in (x for x in json.loads(file.read_text(encoding="utf-8")) if aws.own(x["secret_key"], du_an.secret_repos())):  # chỉ secret của repo đang dùng
         v, name = e.get("secret_value"), aws.key_of(e["secret_key"])
         if not isinstance(v, dict):
             skipped.append({"ten": name, "ly_do": "not a set of fields"})
@@ -700,7 +700,7 @@ def read_compare(env: str, mode_flag: str) -> dict | None:
         except ValueError:
             continue
         if own or (k.get("che_do") or "build") == mode_flag:
-            return k
+            return matrix.only_used(k)
     return None
 
 

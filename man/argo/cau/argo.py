@@ -22,7 +22,7 @@ def argo_list(new: bool = False) -> dict:
     """App Argo của repo trong project đang chọn. Chỉ đọc; ghi duy nhất là sync_run ở dưới, Jig không xoá."""
     def fetch():
         try:
-            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in envs()), *config.SERVICES],
+            r = subprocess.run([sys.executable, str(Path(config.BRIDGE_FILE).resolve().parent / "argo_token.py"), "app-ds", du_an.tag(), ",".join(e.lower() for e in envs()), *sorted(du_an.USED)],
                                capture_output=True, text=True, timeout=90, env=child_env(envs()))
             k = json.loads(r.stdout.strip().splitlines()[-1])
         except subprocess.TimeoutExpired:
@@ -553,7 +553,7 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
     e = str(env or "").strip().upper()
     if e not in [str(x).upper() for x in envs()]:
         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
-    if only and only not in config.SERVICES:
+    if only and only not in du_an.USED:
         return {"loi": "repo", "cau": "This project has no such repo.", "env": e}
     st = to_chuc.cluster_state("argo", e)
     head = {"env": e, "cum": st["cum"], "url": st["url"], "not_set": st["not_set"], "token": cum.token_state(e)}
@@ -562,7 +562,7 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
         return {**head, **src, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
 
     def fetch():
-        k = child("app-bang", du_an.tag(), e.lower(), *([only] if only else config.SERVICES), limit=120, env=e)
+        k = child("app-bang", du_an.tag(), e.lower(), *([only] if only else sorted(du_an.USED)), limit=120, env=e)
         if k.get("loi"):
             return {**head, **refusal(str(k["loi"])), "luc": time.strftime("%H:%M")}
         apps = []
