@@ -132,8 +132,10 @@ def ac637():
     """Kiểm nền theo mốc (D-121, FR-299): khối // MARK: moc-kiem … het-moc-kiem có ba mốc 8,0 12,0 17,30 và bộ hẹn (Timer), gọi checkForUpdatesInBackground,
     và đó là chỗ duy nhất gọi nó; mọi lối batDau() ngoài lượt bấm tay (hàm có updater.checkForUpdates()) phải đọc SUFeedURL trong Info.plist trước batDau,
     và có ít nhất một lối như thế (fork bỏ SUFeedURL thì không kiểm nền); JIG_MOC/JIG_KIEM_NEN chỉ trong #if KIEM (--kiem mặc định không kiểm nền);
-    không tự tải/tự cài (khong_tu_cai)."""
+    không tự tải/tự cài (khong_tu_cai). Tài liệu theo D-121: SECURITY.md và app/Read-first.txt hết câu «chỉ hỏi mạng khi bấm» và nêu ba mốc."""
     s, b = read("app/main.swift"), read("build-app.sh")
+    tl = read("SECURITY.md") + read("app/Read-first.txt")
+    tai_lieu = not re.search(r"only when you click|chỉ hỏi mạng khi", tl) and all(tl.count(x) >= 2 for x in ("08:00", "12:00", "17:30"))
     k = MOC.search(s)
     khoi = k.group(0) if k else ""
     moc = all(re.search(r"\b" + h + r"\s*,\s*" + m + r"\b", khoi) for h, m in (("8", "0"), ("12", "0"), ("17", "30")))
@@ -144,7 +146,7 @@ def ac637():
         k and moc and "Timer" in khoi and "checkForUpdatesInBackground" in khoi and nen_chi_o_moc(s)
         and nen and cong
         and trong_kiem(s, ("JIG_MOC",)) and trong_kiem(s, ("JIG_KIEM_NEN",))
-        and khong_tu_cai(s, b) and "Delete :SUFeedURL" in b
+        and khong_tu_cai(s, b) and "Delete :SUFeedURL" in b and tai_lieu
     )
 
 

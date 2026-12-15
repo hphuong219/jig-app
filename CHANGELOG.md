@@ -6,6 +6,23 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
+### Cài đặt
+- Máy chạy 2.2.x: bấm Jig > Check for Updates… một lần để lên 2.3.0 (2.2.x chưa tự kiểm bản mới). Token, cấu hình và dữ liệu trang giữ nguyên. Máy chạy bản cũ hơn 2.2.0 xem mục Cài đặt của [2.2.0].
+- Đây là lần cập nhật đầu tiên giữa hai bản cùng chứng chỉ «Jig Release Signing», nên macOS giữ Full Disk Access, Documents và Downloads. Chrome Safe Storage có thể vẫn hỏi «Always Allow».
+
+### Thêm
+- Jig tự kiểm bản mới lúc 08:00, 12:00 và 17:30 theo giờ máy; lỡ mốc (máy ngủ, app tắt) thì bù một lần khi mở lại. Có bản mới thì chỉ báo bằng hộp cập nhật chuẩn, không tự tải, không tự cài, và tôn trọng Skip This Version. Bấm Check for Updates… vẫn kiểm ngay như trước. Bản `--fork` không tự kiểm (FR-299, AC-633..638).
+- SSH: «Open Claude in Folder (Skip Permissions)…» ở menu cây thư mục và menu chuột phải nút Claude; có hộp cảnh báo trước khi mở tab (FR-300, AC-639, AC-640).
+- Theme Frost (#31).
+- Jenkins: cột Argo sau build success, cho biết bản đã lên Argo chưa (#30, M-J14).
+
+### Đổi
+- Argo và Secrets chỉ đọc các repo đang «Used» của Project (#30).
+- Icon trạng thái ở Jenkins và Waiting on me theo Frost: vẽ như ô stepper, cỡ đều; Midnight giữ nguyên (AC-650, AC-651).
+- Jenkins: cột Pipeline co theo số stage, không còn đè lên cột Argo và Triggered (AC-652).
+
 ## [2.2.2] - 2026-12-14
 
 ### Cài đặt
