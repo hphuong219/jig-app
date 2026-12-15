@@ -4716,3 +4716,27 @@ title = "Setup › Appearance: thẻ Storm thứ ba «Obsidian rain, distant lig
 scope = ["man/setup/**", "tests/proto/mien_tru.json"]
 receipt_cmd = "node --test --test-name-pattern='AC-655' man/setup/tests/setup_midnight.test.cjs"
 falsifier = "Thêm storm vào THEME_CARD mà thẻ biến mất; preview Storm lấy màu Midnight khi đang ở Midnight; thứ tự khác midnight, frost, storm; thiếu storm.css mà vẫn chọn được"
+
+[[unit]]
+id = "AC-656"
+type = "AC"
+fr = ["FR-304"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-653"]
+title = "Mưa Storm: đúng một .st-mua khi storm+rain+Full+không reduced-motion; tắt/Calm/reduced-motion/theme khác gỡ ngay; ẩn hẳn ở SSH; pointer-events:none, aria-hidden; 3 lớp ~56 vạch opacity .12/.18/.25"
+scope = ["shell.html", "ui/theme/storm.css", "ui/theme-dau.js", "tests/khung_storm.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-656' tests/khung_storm.test.cjs"
+falsifier = "Calm vẫn mưa; Frost (snow:true) hoặc Midnight có .st-mua; bật/tắt 10 lần có hơn một .st-mua; elementFromPoint giữa một nút trả .st-mua; ở SSH .st-mua display khác none"
+
+[[unit]]
+id = "AC-661"
+type = "AC"
+fr = ["FR-306"]
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-655"]
+title = "Setup › Appearance: công tắc Rain (mặc định bật) và Lightning (mặc định tắt) dưới Snowfall, luôn hiện, mờ + tip «Storm theme only» khi theme ≠ storm; ghi qua lookSet; giữ sau tải lại và sau đổi Text size; cập nhật tại chỗ qua jig-theme"
+scope = ["man/setup/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-661' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Bật Lightning → đổi Text size → bật/tắt Rain → mount lại thì Lightning về tắt; ở Frost bấm được Rain/Lightning; kho {} mà Lightning bật hoặc Rain tắt; có POST /setup/luu; chọn Storm mà hai hàng vẫn khoá"
