@@ -48,7 +48,8 @@
 - 2026-12-15 [AC-643] tab_running thật: giả remote_run.ssh_remote + ports.pid_master; ssh_sessions[H]={"phien": base}. Claude bận giả = python đọc stdin (sh có thể ra pane_current_command «sh»).
 - 2026-12-15 [AC-646] ssh giả `env -i`; SHELL Host = script exec /bin/sh (không đọc /etc/profile, tránh gitlab-login thật). ps -A -ww lấy mẫu 0,1 giây.
 - 2026-12-15 [AC-648] Đổi Workspace thật phải ở tiến trình con có DEVOPS_TOOL_HOME tạm (CHILD_648), không thì ghi workspace.json THẬT. Đường fork lấy regex từ build-app.sh (lõi).
-- 2026-12-15 [AC-672] ssh_giu.py: gitlab-login giả có mặt nên G() chờ 0,2 s sau mốc jig:gh-; phép AC-117 «nối không chờ» dùng lệnh Host KHÔNG có gitlab-login. e2e_gitlab_login.sh (Darwin) lỗi thời tới AC-675.
+- 2026-12-15 [AC-672] ssh_giu.py: gitlab-login giả có mặt nên G() chờ 0,2 s sau mốc jig:gh-; phép AC-117 «nối không chờ» dùng lệnh Host KHÔNG có gitlab-login.
+- 2026-12-15 [AC-675] e2e_gitlab_login.sh: đột biến ở host_tmux.py dòng `+ '; else b' + (' || k' if login else '')` (tự login: `else b || k`; bỏ mượn: `else :`) — cả hai đỏ trên .203. Nút Open đo bằng tab.gl trong /ssh/trang-thai lúc giả ngủ gl-cho 4 s (mốc host xoá gl ngay sau login).
 - 2026-12-15 `sj_dau.py AC-n` TỰ CHẠY receipt_cmd; khi bị cấm chạy test thì thêm --khong-chay hoặc đừng gọi.
 - 2026-12-15 Node test: napGh(gh, tra, more, gl) — gọi sai thứ tự đối số (mảng vào tra) cho lỗi khó hiểu «không thấy [data-h=…]» / «more is not iterable».
 - 2026-12-15 [AC-672] Test gõ claude trước attach: tmux giả attach chậm 1 s nên session_attached chưa 1 lúc claude log có — chờ (wait), đừng đọc một lần.

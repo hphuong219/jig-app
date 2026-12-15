@@ -21,3 +21,5 @@
 - 2026-12-14 App giành front: `/usr/bin/log show --last 100m --style compact --predicate 'subsystem == "com.apple.processmanager"'` (zsh: `log` là builtin).
 - 2026-12-14 (tiếp) Lọc thêm eventMessage CONTAINS "SetFrontProcess" hoặc "BringForward:". /setup/nghi + /ket-noi đi cặp = cửa sổ vừa hiện lại.
 - 2026-12-15 Hook guard_commit chặn `commit -F -` (heredoc): dùng nhiều `-m`.
+- 2026-12-15 [AC-675] e2e_thu.sh trên .203: chép sang scratchpad, bỏ dòng Darwin, NGUON/G0 từ env, tmux/python3 ở /usr/bin, `sed -i` (không ''), PATH Host bỏ homebrew; truyền E2E_TMUX/E2E_PY cho kịch bản (e2e_gitlab_login.sh đọc). sshd không root chạy được (UsePAM no). e2e_gitlab_login ~12 giây.
+- 2026-12-15 [AC-675] (tiếp) Đặt biến (vd CAU_GITLAB_LOGIN_LENH=$G/…) trong một tệp chay.sh, không trên dòng lệnh: don() của e2e_thu `pkill -f "$G/"` giết luôn timeout/env mang đường đó (Terminated, mất log vì rm -rf $G). Đột biến: git ls-files | tar sang scratchpad/mN, NGUON=mN, CONG khác.
