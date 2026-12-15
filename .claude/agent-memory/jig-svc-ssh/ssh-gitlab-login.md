@@ -6,6 +6,8 @@
 - 2026-12-15 [AC-667] «Sign in again» ghi token vào env phiên: NỢ theo Authority (từng mang mã AC-663, trùng Storm, lead đổi).
 - 2026-12-15 Loạt 641..649 viết lúc Authority cấm agent chạy test; lần sửa test đỏ trên nhánh 2.4.1 thì Authority yêu cầu chạy. Theo đề bài lead từng lần.
 
+- 2026-12-15 [FR-301] Authority muốn BỎ tự login khi mở tab, thay bằng nút; XÉT /tmp/jig-svc-ssh-xet.md (AC tạm 672-674, Q1-Q6), chưa duyệt.
+
 ## Hợp đồng
 - 2026-12-15 [AC-641] workspace.gitlab_login_on(host)/gitlab_login_off(); $CAU_SSH_DK/gitlab-login.json chỉ {host:false}; GET /ssh/them-host có gitlab_tat (không thêm GET: tests/pham_vi.py MAC_GET cứng); POST /ssh/gitlab-login {host,bat}→{ok,tat}; nhật ký SSH-GITLAB-CONG-TAC.
 - 2026-12-15 [AC-641] Menu Host: chuột phải/Shift+F10 trên .sh-host. termMenu: công tắc là nhóm riêng SAU Disconnect (AC-298 khoá slice(0,4), [3]=Disconnect).
@@ -30,6 +32,9 @@
 - 2026-12-15 [AC-647] Vòng nạp __init__→ask→copy_paste→host_tmux→mac_tmux: mac_tmux KHÔNG đọc hằng host_tmux ở mức module (ImportError cả màn).
 - 2026-12-15 [AC-647] gitlab-login logout thật thoát 0 cả khi revoke lỗi, chỉ in «(HTTP n)» ra stderr: lệnh Host so chữ HTTP. logout cần stdout không phải tty.
 - 2026-12-15 [AC-646] Lỗ đã báo lead, chưa sửa: token từ «Sign in again» chỉ nằm trong shell, End on Host (đọc show-environment) không thu hồi được (= AC-667 nợ).
+
+- 2026-12-15 [AC-645] Nút Open mở verification_uri TRẦN (không mã): GITLAB_CODE_AWK cố ý bỏ dòng uric (gitlab-login:340). Cầu/trang đã cho ?user_code= qua.
+- 2026-12-15 Login gõ trong tmux Host (Sign in again): không mốc gl tới Mac → không nút Open; terminal không có addon web-links nên link không bấm được.
 
 ## Thử
 - 2026-12-15 [AC-642] bash 3.2 (sh macOS) cắt $(…) ở `)` của mẫu case: case trong $(…) phải viết `(a)`. ssh_gitlab_login.py có lint comsub_naive. Bash 3.2 dựng sẵn ~/.local/opt/bash32/bin/{sh,bash}; mô phỏng Mac: chép cây, sed /bin/sh→bash32 sh, PATH bash32 đầu (byacc cần để dựng: y.tab.c gốc cũ).

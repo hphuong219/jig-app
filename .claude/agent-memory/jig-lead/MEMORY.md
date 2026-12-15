@@ -114,3 +114,4 @@
 - 2026-12-15 [gitlab-login] Authority chọn A: mở AC-667 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
 - 2026-12-15 [gitlab-login] Authority: AC-667 tạm để nợ (đã gỡ khỏi units.toml, PRD ghi NỢ); push nhánh.
 - 2026-12-15 [gitlab-login] Chuyển AC-641..649 sang feat/ssh-gitlab-login-2.4.1 (từ release/2.4.1) bằng cherry-pick; mã nợ «Sign in again» đổi AC-663→AC-667 vì AC-663 là của Storm trên main.
+- 2026-12-15 [gitlab-login] Vòng 2: Authority bỏ tự login khi mở tab, thay bằng nút; chọn theo đề xuất Q1–Q6 (Q1=A chạy lại lệnh tab có pha login; mượn im lặng giữ; bỏ công tắc; tab Claude gõ ngay; ghép ?user_code=; AC-674 trước). AC-672..675.

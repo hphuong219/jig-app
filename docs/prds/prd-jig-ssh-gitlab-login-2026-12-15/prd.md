@@ -43,3 +43,28 @@ Màn SSH tự đăng nhập GitLab cho mỗi tab trên Host có `gitlab-login` (
 ## 5. Màn bị chạm
 - **ssh** (chủ duy nhất): man/ssh/cau/{host_tmux.py, mac_tmux.py, sessions.py, workspace.py, __init__.py}, pty (móc mốc gl), man/ssh/trang/sh.js (+css), test py/cjs, e2e mới.
 - Không lõi, không vo, không Setup, không đổi stack. Tổng cỡ **L**.
+
+## 6. Vòng 2 — bỏ tự đăng nhập, thay bằng nút (2026-12-15)
+Nguồn: `yeu-cau.md` §Vòng 2, `xet/vong2/jig-svc-ssh.md`. Authority chọn theo đề xuất cả Q1–Q6.
+
+### Quyết định vòng 2 (thay D-G1, D-G4, D-G7, D-G10 ở chỗ mâu thuẫn)
+| Mã | Quyết định | Nguồn |
+|---|---|---|
+| D-G13 | Mở tab (thường, Claude, Host không tmux) KHÔNG BAO GIỜ gọi `gitlab-login login` khi người dùng chưa bấm nút | yêu cầu vòng 2 |
+| D-G14 | Nút «Sign in to GitLab» (hết hạn: «GitLab sign-in expired» + «Sign in again») chỉ hiện ở tab trên Host có `gitlab-login` mà tab không có token còn hạn. Bấm: cầu hỏi Host (FR-90); shell rảnh → chạy lại lệnh của tab có pha đăng nhập (login ở sh ngoài như D-G1, token vào env **phiên** theo D-G2, respawn); pane bận → câu «Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again», không làm gì. Giá: shell của tab khởi động lại | Q1 = A |
+| D-G15 | Tab mới vẫn mượn im lặng token còn ≥ 10 phút của phiên anh em cùng prefix (D-G3); không có thì vào shell ngay, không login | Q2 |
+| D-G16 | Bỏ công tắc theo Host (D-G4): gỡ menu, route `POST /ssh/gitlab-login`, khoá `gitlab_tat`; tệp `gitlab-login.json` cũ bị bỏ qua | Q3 |
+| D-G17 | Tab Claude/Skip Permissions gõ `claude` ngay như AC-639 (mang token mượn nếu có); bỏ chờ token và dòng «Claude was not started» (thay D-G7) | Q4 |
+| D-G18 | «Open GitLab sign-in» mở link đã có mã: dùng dòng `verification_uri_complete` gitlab-login in ra nếu origin đúng và `user_code` trong link trùng mã; không có/lệch thì ghép `<verification_uri>?user_code=<mã>`. Cầu + trang vẫn kiểm origin (D-G5) | Q5 |
+| D-G19 | Thứ tự: AC-674 trước (S, độc lập), rồi AC-672 → AC-673 → AC-675 | Q6 |
+
+### AC vòng 2
+| AC | Nội dung | Falsifier chính | Cỡ |
+|---|---|---|---|
+| AC-674 | «Open GitLab sign-in» mở link có mã theo D-G18; mã vẫn hiện trên nút | giả in uric mà open giả nhận uri trần; uric có user_code KHÁC mã mà vẫn dùng; uric `https://evil…` mà nút hiện; không uric mà link ghép sai | S |
+| AC-672 | Mở tab không tự đăng nhập (D-G13), vẫn mượn im lặng (D-G15); bỏ công tắc (D-G16); tab Claude gõ ngay (D-G17). Test AC-641/642/644 và ssh_claude_nguy.py sửa theo | mở 3 tab trên Host có giả mà giả bị gọi login; có mốc gl-bat-dau khi chưa bấm; còn menu/route công tắc; tab Claude chưa có token mà không gõ `claude` | M |
+| AC-673 | Nút «Sign in to GitLab»/«Sign in again» theo D-G14; gộp AC-643; sau login có nút Open (AC-645/674); token vào env phiên nên tab sau mượn được và End on Host thu hồi được (AC-667 hết nợ) | Host không có gitlab-login mà nút hiện; token còn hạn mà nút hiện; gitlab-login chạy khi chưa bấm; bấm khi pane chạy claude giả mà chữ lọt vào; login bằng nút xong tab mới không mượn; End on Host mà giả không nhận logout token mới | M |
+| AC-675 | Viết lại e2e `e2e_gitlab_login.sh` theo vòng 2: mở tab không login, bấm nút → login → Open có mã, tab 2 mượn, tab Claude gõ ngay, End on Host logout, argv sạch | đột biến bỏ bước mượn hoặc tự login khi mở tab mà e2e xanh | M |
+
+AC cũ: AC-641 bỏ (D-G16); AC-642, AC-644 sửa theo AC-672; AC-643 gộp vào AC-673; AC-645/646/647/648 giữ; AC-649 thay bằng AC-675; AC-667 tan (D-G14 đưa token vào phiên).
+Màn bị chạm: chỉ ssh. Không lõi, không chủ khác, không đổi stack. Tổng **L**.
