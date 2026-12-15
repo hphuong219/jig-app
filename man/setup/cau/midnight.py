@@ -723,8 +723,10 @@ def sharing_off() -> dict:
 
 # ---------------------------------------------------------------- ảnh của trang
 
-# D-F6 (PRD theme Frost 2026-12-14, M-ST19): tên và câu của thẻ ở Setup › Appearance. Theme khác có tệp ui/theme/<id>.css: tên tệp, câu là đường tệp.
-THEME_TEN = {"midnight": ("Midnight", "Pure black, indigo glow"), "frost": ("Frost", "Obsidian winter, snowfall")}
+# D-F6 (PRD theme Frost 2026-12-14, M-ST19), D-S2 (PRD theme Storm 2026-12-15, AC-655, M-ST20): tên và câu của thẻ ở Setup › Appearance.
+# Theme khác có tệp ui/theme/<id>.css: tên tệp, câu là đường tệp.
+THEME_TEN = {"midnight": ("Midnight", "Pure black, indigo glow"), "frost": ("Frost", "Obsidian winter, snowfall"),
+             "storm": ("Storm", "Obsidian rain, distant lightning")}
 
 
 def _themes() -> list[dict]:

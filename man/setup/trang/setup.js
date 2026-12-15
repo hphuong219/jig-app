@@ -128,7 +128,7 @@ async function render(el, ctx) {
   body.addEventListener('change', (e) => { const i = e.target.closest('select[data-k]'); if (i) { S.draft[i.dataset.k] = i.value; refreshDirty(); } });
   if (W_.ResizeObserver) new W_.ResizeObserver(moveInk).observe(el.querySelector('.st-nav'));
   try { W_.top.addEventListener('hashchange', onHash); } catch { W_.addEventListener('hashchange', onHash); }
-  W_.addEventListener('jig-theme', () => { logoLai(); if (tab === 'appearance' && root && root.isConnected) themeMark(root.querySelector('.st-body')); }); // đổi ở Bảng lệnh, cửa sổ khác
+  W_.addEventListener('jig-theme', (e) => { if (tab === 'appearance' && root && root.isConnected) themeMark(root.querySelector('.st-body'), e && e.detail); logoLai(); }); // đổi ở Bảng lệnh, cửa sổ khác
   if (!(await load())) { paneError(); return; }
   ready();
   if (pn) focusProd(pn); // AC-365: #setup/prod-<nguon> lúc mở Setup
@@ -341,7 +341,7 @@ const PANES = {
       + sec('Text and motion', 'Applies at once to the whole app.',
         `<div class="st-opt"><span><b>Text size</b><small>Scales every label and table.</small></span>${segRadio('size', [['sm', 'Small'], ['md', 'Default'], ['lg', 'Large'], ['xl', 'Extra large']], l.size, off)}</div>
           <div class="st-opt"><span><b>Motion</b><small>Calm keeps state changes, drops decorative movement.</small></span>${segRadio('motion', [['full', 'Full'], ['calm', 'Calm']], l.motion)}</div>
-          ${snowRow()}
+          ${snowRow()}${rainRow()}${setRow()}${gapRow()}
           <div class="st-preview"><span class="badge run"><span class="dot run"></span>Running</span><span class="tag">v1.9.2-a0daa5e</span><span>The quick brown fox approves build #412.</span></div>`)
       + sec('Layout', 'Where the tool rail and side panels sit.',
         `<div class="st-opt"><span><b>Rail labels</b><small>Icon-only gives the screen more room.</small></span>${segRadio('railIcon', [['0', 'Icon and label'], ['1', 'Icon only']], l.railIcon ? '1' : '0')}</div>
@@ -368,21 +368,68 @@ const PANES = {
       x.bat ? '<button class="btn sm ghost" data-share-off>Turn off and remove the file</button>' : '') + `</div>`;
   },
 };
-// ── Theme (PRD theme Frost 2026-12-14: D-F2, D-F6, M-ST19). Tên, mô tả từ cầu (_themes của man/setup/cau/midnight.py), dự phòng khi cầu cũ ──
-const THEME_CARD = { midnight: { name: 'Midnight', sub: 'Pure black, indigo glow' }, frost: { name: 'Frost', sub: 'Obsidian winter, snowfall' } };
+// ── Theme (PRD theme Frost 2026-12-14: D-F2, D-F6, M-ST19; PRD theme Storm 2026-12-15: D-S2, AC-655, M-ST20). Tên, mô tả từ cầu (_themes của
+// man/setup/cau/midnight.py), dự phòng khi cầu cũ. THEME_ORDER: thứ tự thẻ; hai thẻ đầu luôn hiện (thiếu tệp thì Coming soon), storm (phái sinh của frost) chỉ
+// hiện khi cầu liệt kê ui/theme/storm.css. Theme lạ xếp sau, lọc theo THEME_ORDER (không theo THEME_CARD: lọc theo THEME_CARD mà quên thứ tự thì thẻ mất) ──
+const THEME_ORDER = ['midnight', 'frost', 'storm'];
+const THEME_CARD = { midnight: { name: 'Midnight', sub: 'Pure black, indigo glow' }, frost: { name: 'Frost', sub: 'Obsidian winter, snowfall' }, storm: { name: 'Storm', sub: 'Obsidian rain, distant lightning' } };
 function themeCards() {
   const cur = themeNow(), can = (id) => id === 'midnight' || (typeof JIG.setTheme === 'function' && M.themes.some((t) => t.id === id));
-  const ids = ['midnight', 'frost', ...M.themes.map((t) => t.id).filter((id) => !(id in THEME_CARD))];
+  const has = (id) => M.themes.some((t) => t.id === id), ids = [...THEME_ORDER.filter((id, i) => i < 2 || has(id)), ...M.themes.map((t) => t.id).filter((id) => !THEME_ORDER.includes(id))];
   return ids.map((id) => { const m = M.themes.find((t) => t.id === id) || {}, d = THEME_CARD[id] || {}; return { id, name: m.name || d.name || id, sub: m.sub || d.sub || `ui/theme/${id}.css`, on: id === cur, soon: !can(id) }; });
 }
 const themeName = (t) => `<b>${esc(t.name)}</b>${t.soon ? '<span class="badge">Coming soon</span>' : t.on ? `<span class="badge ok">${icon('check')}In use</span>` : ''}`;
 // D-F2: tuyết chỉ ở Frost; khoá snow (mặc định bật) trong jig-giao-dien, shell đọc qua sự kiện jig-theme của ui/theme-dau.js. Calm, reduced-motion: shell không vẽ tuyết.
 const snowOn = () => lookRaw().snow !== false;
 const snowRow = () => { const off = themeNow() !== 'frost'; return `<label class="st-opt st-snow" data-snow-row><span><b>Snowfall</b><small>Snow drifts over every screen. Stops when Motion is Calm.</small></span><span data-tipw ${off ? 'data-tip="Frost theme only"' : ''}><input type="checkbox" class="switch" data-snow aria-label="Snowfall" ${snowOn() ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+// AC-661 (PRD theme Storm, D-S12, M-ST20): mưa (rain, mặc định bật) và sét (lightning, mặc định tắt) chỉ ở Storm; luôn hiện, khoá kèm «Storm theme only» ở theme khác.
+// Calm không khoá (shell tự dừng). Ghi qua lookSet như snow, không qua Save, không gửi app. Khoá rain/lightning của detail jig-theme không liệt kê được: đọc thẳng.
+const rainOn = (d) => (d && typeof d.rain === 'boolean' ? d.rain : lookRaw().rain !== false);
+const setOn = (d) => (d && typeof d.lightning === 'boolean' ? d.lightning : lookRaw().lightning === true);
+const stormRow = (cls, row, key, name, small, on) => { const off = themeNow() !== 'storm'; return `<label class="st-opt ${cls}" ${row}><span><b>${name}</b><small>${small}</small></span><span data-tipw ${off ? 'data-tip="Storm theme only"' : ''}><input type="checkbox" class="switch" ${key} aria-label="${name}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+const rainRow = () => stormRow('st-rain', 'data-rain-row', 'data-rain', 'Rain', 'Rain falls behind the cards. Stops when Motion is Calm.', rainOn());
+const setRow = () => stormRow('st-lightning', 'data-set-row', 'data-set', 'Lightning', 'Lightning flickers behind the cards now and then. Stops when Motion is Calm.', setOn());
+// AC-662 (D-S5, D-S16, M-ST20): giây giữa hai cú sét, set_min/set_max (thiếu thì 25/60). Ô hiện giá trị đã kẹp 5–600 và đổi chỗ như gdSua (ui/chung.js), không ghi lại khi chỉ đọc.
+// Ghi khi change (blur, Enter), không theo phím: rỗng hay không phải số thì trả ô về giá trị cũ; làm tròn, kẹp, min > max thì ghi đổi chỗ. Khoá khi theme ≠ storm hoặc Lightning tắt.
+const GAP_DEF = { set_min: 25, set_max: 60 };
+const gapSec = (x, m) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m);
+function gapNow(d) {
+  const k = lookRaw(), pick = (n) => gapSec(d && typeof d[n] === 'number' ? d[n] : k[n], GAP_DEF[n]);
+  const a = pick('set_min'), b = pick('set_max');
+  return a > b ? { set_min: b, set_max: a } : { set_min: a, set_max: b };
+}
+const gapTip = (d) => (themeNow() !== 'storm' ? 'Storm theme only' : !setOn(d) ? 'Turn on Lightning first' : '');
+const gapRow = () => {
+  const g = gapNow(), tip = gapTip(), box = (n, by) => `<input class="input" type="number" min="5" max="600" step="1" inputmode="numeric" data-gap="${n}" aria-labelledby="st-gap-t ${by}" value="${g[n]}" ${tip ? 'disabled' : ''}>`;
+  return `<div class="st-opt st-set-gap" data-set-gap><span><b id="st-gap-t">Time between strikes</b><small>A random gap between the two values, 5 to 600 seconds.</small></span><span class="st-gap" data-tipw ${tip ? `data-tip="${tip}"` : ''}><span id="st-gap-a">Every</span>${box('set_min', 'st-gap-a')}<span id="st-gap-b">to</span>${box('set_max', 'st-gap-b')}<span>seconds</span></span></div>`;
+};
+function gapMark(b, d) {
+  const r = b && b.querySelector('[data-set-gap]'); if (!r) return;
+  const g = gapNow(d), tip = gapTip(d), w = r.querySelector('[data-tipw]');
+  r.querySelectorAll('[data-gap]').forEach((i) => { i.value = String(g[i.dataset.gap]); i.disabled = !!tip; });
+  if (w) { if (tip) w.setAttribute('data-tip', tip); else w.removeAttribute('data-tip'); }
+}
+function wireGap(b) {
+  const r = b && b.querySelector('[data-set-gap]'); if (!r) return;
+  r.querySelectorAll('[data-gap]').forEach((i) => { i.onchange = () => {
+    const v = String(i.value == null ? '' : i.value).trim(), n = Number(v);
+    if (!v || !Number.isFinite(n)) { gapMark(b); return; } // rỗng, «abc»: không ghi
+    const g = { ...gapNow(), [i.dataset.gap]: gapSec(n, GAP_DEF[i.dataset.gap]) };
+    const out = g.set_min > g.set_max ? { set_min: g.set_max, set_max: g.set_min } : g;
+    lookSet(out); gapMark(b);
+    const s = gapNow(); JIG.toast(`Lightning every ${s.set_min}–${s.set_max} s`, 'ok');
+  }; });
+}
 // F-ST2: xem trước của thẻ vẽ bằng token của CHÍNH theme đó, không của theme đang áp: chép mọi biến --* của luật html[data-theme="<id>"]
 // (tệp ui/theme/<id>.css cầu ghép vào trang) lên .st-th-prev của thẻ. Không viết màu ở đây; tệp theme chỉ khớp html[data-theme] nên không đặt data-theme lên span được.
+// C-ST2 (AC-655): theme phái sinh (storm) không có khối màu riêng: gộp biến của gốc JIG_THEME.goc(id) (storm → frost) rồi của chính id (--st-*).
 const themeVarsSeen = {};
+const themeGoc = (id) => { try { const g = window.JIG_THEME && typeof window.JIG_THEME.goc === 'function' ? window.JIG_THEME.goc(id) : id; return typeof g === 'string' && g ? g : id; } catch { return id; } };
 function themeVars(id) {
+  const g = themeGoc(id);
+  return g === id ? themeVarsOf(id) : [...themeVarsOf(g), ...themeVarsOf(id)];
+}
+function themeVarsOf(id) {
   if (id in themeVarsSeen) return themeVarsSeen[id];
   const out = [], sel = `html[data-theme="${id}"]`;
   const walk = (rules) => { for (const r of rules || []) {
@@ -396,16 +443,24 @@ function themePaint(b) {
   b.querySelectorAll('[data-theme-pick]').forEach((x) => { const p = x.querySelector('.st-th-prev'); if (!p || !p.style || !p.style.setProperty) return; for (const [k, v] of themeVars(x.dataset.themePick)) p.style.setProperty(k, v); });
 }
 // Đổi theme, snow, motion (thẻ này, Bảng lệnh, cửa sổ khác): sửa tại chỗ, không vẽ lại pane (stIn, stagger không chạy lại, cuộn và nháp giữ)
-function themeMark(b) {
+// d: detail của sự kiện jig-theme (cửa sổ khác, Bảng lệnh) nếu có
+function themeMark(b, d) {
   const by = Object.fromEntries(themeCards().map((t) => [t.id, t]));
   b.querySelectorAll('[data-theme-pick]').forEach((x) => { const t = by[x.dataset.themePick]; if (!t) return; x.classList.toggle('on', t.on); const n = x.querySelector('.st-th-name'), h = themeName(t); if (n.innerHTML !== h) n.innerHTML = h; });
-  const i = b.querySelector('[data-snow]'); if (!i) return; // sửa tại chỗ: phím Space trên công tắc giữ focus
-  const off = themeNow() !== 'frost', w = i.closest('[data-tipw]');
-  i.checked = snowOn(); i.disabled = off; if (w) { if (off) w.setAttribute('data-tip', 'Frost theme only'); else w.removeAttribute('data-tip'); }
+  const th = themeNow(); // sửa tại chỗ: phím Space trên công tắc giữ focus
+  lockRow(b.querySelector('[data-snow]'), snowOn(), th !== 'frost', 'Frost theme only');
+  lockRow(b.querySelector('[data-rain]'), rainOn(d), th !== 'storm', 'Storm theme only');
+  lockRow(b.querySelector('[data-set]'), setOn(d), th !== 'storm', 'Storm theme only');
+  gapMark(b, d);
 }
-function wireSnow(r) {
-  const i = r && r.querySelector('[data-snow]'); if (!i) return;
-  i.onchange = () => { lookSet({ snow: i.checked }); JIG.toast(i.checked ? 'Snowfall on' : 'Snowfall off', 'ok'); };
+function lockRow(i, on, off, tip) {
+  if (!i) return;
+  const w = i.closest('[data-tipw]');
+  i.checked = on; i.disabled = off; if (w) { if (off) w.setAttribute('data-tip', tip); else w.removeAttribute('data-tip'); }
+}
+function wireSwitch(b, sel, key, name, then) {
+  const i = b && b.querySelector(sel); if (!i) return;
+  i.onchange = () => { lookSet({ [key]: i.checked }); if (then) then(); JIG.toast(i.checked ? `${name} on` : `${name} off`, 'ok'); };
 }
 // D-13: tập cỡ chữ terminal của prototype (11, 12, 13, 14, 16); cỡ đang dùng ngoài tập (1.22 cho 11–20) vẫn hiện để không đổi ngầm
 const TERM_SIZES = [11, 12, 13, 14, 16];
@@ -601,7 +656,7 @@ const WIRE = {
       lookSet({ theme: 'dark', ten_theme: id }); try { if (typeof JIG.setTheme === 'function') JIG.setTheme(id); } catch { /* lõi chưa có */ }
       themeMark(b); JIG.toast('Theme applied'); // F-ST1: không vẽ lại pane, màu chuyển mượt (html.jig-doi-theme của ui/theme-dau.js)
     }; });
-    themePaint(b); wireSnow(b.querySelector('[data-snow-row]'));
+    themePaint(b); wireSwitch(b, '[data-snow]', 'snow', 'Snowfall'); wireSwitch(b, '[data-rain]', 'rain', 'Rain'); wireSwitch(b, '[data-set]', 'lightning', 'Lightning', () => gapMark(b)); wireGap(b);
     b.querySelectorAll('.st-seg input').forEach((r) => { r.onchange = () => {
       const v = r.value, n = r.getAttribute('name');
       if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v }); else if (n === 'railIcon') lookSet({ rail: v === '1' ? 'icon' : 'chu' });

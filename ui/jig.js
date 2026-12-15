@@ -7,6 +7,9 @@ import { BRAND } from './brand.js';
 
 const W = typeof window !== 'undefined' ? window : globalThis;
 const D = () => W.document;
+// AC-653: bảng gốc dự phòng của theme phái sinh (bản chính: GOC trong ui/theme-dau.js, JIG_THEME.goc) và kẹp giây sét như gdSua (ui/chung.js)
+const GOC_DU = { storm: 'frost' };
+const gdGiayJ = (x, m) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m);
 // D-21 (FR-102): Touch ID của app Mac (app/main.swift TouchIdNhan: {hoi:'co'} có Touch ID không; {hoi:'xac-nhan'} hỏi rồi báo cầu nhớ mã).
 // touchIdGia chỉ cho test. Trình duyệt thường không có handler: không có nút.
 const touchIdH = () => { try { return W.touchIdGia || (W.webkit && W.webkit.messageHandlers && W.webkit.messageHandlers.touchId) || null; } catch { return null; } };
@@ -280,7 +283,17 @@ export const JIG = {
     const ap = (w) => {
       try {
         if (w.JIG_THEME && typeof w.JIG_THEME.ap === 'function') { w.JIG_THEME.ap({ ...g }, true); return; }
-        if (w === W) { D().documentElement.setAttribute('data-theme', id); W.dispatchEvent(new W.CustomEvent('jig-theme', { detail: { theme: id, snow: g.snow !== false, motion: g.motion === 'calm' ? 'calm' : 'full', doi: true } })); }
+        if (w === W) {
+          // AC-653 (D-S13): theme phái sinh đặt data-theme theo gốc + data-troi (như ui/theme-dau.js); JIG_THEME không có goc thì dùng bảng dự phòng
+          const goc = typeof W.JIG_THEME?.goc === 'function' ? W.JIG_THEME.goc(id) : (GOC_DU[id] || id), h = D().documentElement;
+          h.setAttribute('data-theme', goc);
+          if (goc !== id) h.setAttribute('data-troi', id); else h.removeAttribute?.('data-troi');
+          const smin = gdGiayJ(g.set_min, 25), smax = gdGiayJ(g.set_max, 60);
+          // AC-660: mọi khoá liệt kê được (cùng khuôn với ui/theme-dau.js)
+          const det = { theme: id, goc, snow: g.snow !== false, rain: g.rain !== false, lightning: g.lightning === true, set_min: Math.min(smin, smax), set_max: Math.max(smin, smax),
+            motion: g.motion === 'calm' ? 'calm' : 'full', doi: true };
+          W.dispatchEvent(new W.CustomEvent('jig-theme', { detail: det }));
+        }
       } catch { /* khung khác origin, đã đóng */ }
     };
     const da = new Set();

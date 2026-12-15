@@ -83,3 +83,12 @@
 - 2026-12-15 Authority (qua jig-app-ad): gộp feat/bao-ban-moi-ssh-claude-nguy vào release/2.3.0 khi xong rồi build jig-fork; nhắn jig-app-ad «sẵn sàng gộp» + commit cuối. Xung đột duy nhất man/ssh/tests/TESTS (giữ cả hai).
 - 2026-12-15 Authority chọn (a): bo_do TEP_DO nhận đuôi .swift (test Swift cắt khối như tests/moc_kiem.swift).
 - 2026-12-15 [đóng] AC-633..640 xong trên feat/bao-ban-moi-ssh-claude-nguy, shield check xanh; e2e chạy thẳng trên Mac (không biên bản mac.py). Fork chỉ bat_bien + Authority thử tay.
+- 2026-12-15 [frost-set] PRD sấm sét Frost ở docs/prds/prd-jig-frost-set-2026-12-15 (AC-653..658, FR-303..305), nhánh feat/frost-tuyet-set; chờ Q1. Bẫy: khung_midnight.test.cjs:451 deepStrictEqual detail jig-theme — thêm khoá vào detail là đỏ (lead chốt D-S10 sửa đúng dòng đó).
+- 2026-12-15 [frost-set] Q1: S7 min 5 s; S3 ok (tia ≤.35, chớp ≤.12); S4 ẩn hẳn ở SSH; S6 Calm không khoá; S1+S5 «tạo zip mới có mưa và sấm sét», tách khỏi Frost → đang hỏi lại phạm vi.
+- 2026-12-15 [storm] Sét đổi thành theme thứ ba Storm (prd-jig-theme-storm-2026-12-15, AC-653..662, FR-303..306). D-S13: lưu storm, html data-theme=frost + data-troi=storm (frost có 507 chỗ/12 tệp CSS/9 chủ) → chỉ vo + setup sửa. Q1 vòng 2 chờ.
+- 2026-12-15 [storm] Q1 DUYỆT «theo đề xuất» (chữ Q-S8, mưa ẩn ở SSH, ~56 vạch, hàng Setup mờ khi ≠ Storm).
+- 2026-12-15 [storm] Q2 DUYỆT «duyệt, làm đi». Mốc ảnh AC-660 = 09a9a18. mien_tru.json không thuộc lead (lead chỉ docs/prds, units, chu) → giao setup trong scope AC-655.
+- 2026-12-15 [storm] Authority: «không cần chạy shield check tôi tự chạy»; «xong thì commit để tôi push» (lead không push, PR mở sau khi Authority push nếu được yêu cầu).
+- 2026-12-15 [storm][đóng] AC-653..662 xong trên feat/frost-tuyet-set (a106232), chưa push; ảnh AC-660 Authority bỏ (14/18 ca 0 px trước khi dừng). Chưa kiểm: WKWebView, xterm có phiên thật, preview Setup trên Mac. Nợ nhỏ: chú thích cũ setup.js:386 (detail «không liệt kê») — của setup.
+- 2026-12-15 chu kiem có sẵn trên main (không do Storm): mồ côi app/ky-chung-chi.sha1, mẫu rỗng nguon/api/**, LỆCH AGENT loi/vo/setup (cần chu.py sinh, hỏi Authority).
+- 2026-12-15 Bài học: yêu cầu «thêm hiệu ứng vào theme» có thể nở thành theme mới — hỏi «gắn vào theme cũ hay tách» ngay ở Q1.

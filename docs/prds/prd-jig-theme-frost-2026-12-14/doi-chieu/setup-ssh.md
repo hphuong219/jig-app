@@ -47,7 +47,7 @@ Lời người dùng: «đối chiếu lại tất cả các màn với ui đã 
 | Vùng terminal | Phẳng: `rgba(9,9,11,.9)`, padding 24 | `.sh-xt`: `--tm-background` `rgb(11,11,13)` đặc, padding 8/16 | SH-12 |
 | Thanh prompt có tuyết | `.stitch-glow-violet`: `background-image: linear-gradient(165deg, rgba(46,46,52,.92) 0%, rgba(20,20,23,.96) 100%)`; `box-shadow: rgba(255,255,255,.12) 0 16px 38px -12px, rgba(0,0,0,.84) 0 22px 48px -14px, rgba(255,255,255,.14) 0 1px 0 0 inset`; `border 1px rgb(46,43,74)` (glow-violet); radius 24; có rim và vân (h-24) | Không có. Đây là chữ TUI của Claude Code trong xterm | C (SH-C1). Jig dùng cùng bộ bóng `--fr-hi-*` cho `.sh-hp-menu`, `.sh-menu` (khớp số), và `.sh-empty-ico` (kèm `--glow`) |
 | Khối output đầu | Phẳng `rgb(22,23,27)`, radius 16, viền | Không có (xterm) | C |
-| Tuyết | 3 hạt ở dải 224 px cuối màn SSH | Ẩn trên SSH (D-F3) | C (quyết định có sẵn) |
+| Tuyết | 3 hạt ở dải 224 px cuối màn SSH | ~~Ẩn trên SSH (D-F3)~~ 2026-12-15: rơi đè terminal (D-F3 đảo) | C |
 
 ---
 
@@ -100,7 +100,7 @@ Sửa đều ở khối Frost cuối `man/ssh/trang/sh.css` (dòng 306–317). L
 | SH-12 | Lề terminal | Padding 24, nền `rgba(9,9,11,.9)` | `.sh-xt` padding 8/16, nền `#0B0B0D` | `.sh-xt{padding:var(--s-8)}` (sh.css:244). FitAddon đo phần trong lề nên số cột tự tính lại. Màu nền giữ (xterm vẽ nền inline) | A | S |
 | SH-13 | Cửa sổ tách `/ssh/tach` | Zip không có. Theo từ vựng zip là `.stitch-header` | `.dau` cao 28, nền `--surface`; `#khung>.xt` padding 12/16 | Thêm khối Frost cuối `man/ssh/trang/tach/tach.css`: `html[data-theme="frost"] .dau{background:var(--glass);box-shadow:var(--fr-header-shadow)}` và `html[data-theme="frost"] #khung>.xt{padding:24px}` (tach.css:3,10; token `--fr-*` đã có vì trang nạp CSS chung) | A | S |
 | SH-C1 | Thanh prompt có rim, vân và bóng glow-violet; khối output bo 16 | Có | Đây là chữ TUI trong xterm, không phải khung app | Không chép | C | – |
-| SH-C2 | Tuyết trên màn SSH | 3 hạt ở dải đáy | Ẩn trên SSH | D-F3 (không rơi đè terminal) | C | – |
+| SH-C2 | Tuyết trên màn SSH | 3 hạt ở dải đáy | ~~Ẩn trên SSH~~ 2026-12-15: rơi đè terminal, không bắt chuột | D-F3 đảo (phương án B, người dùng gật) | C | – |
 | SH-C3 | Bề ngang Explorer | 256 | 300, kéo được (`--sh-w`) | Người dùng tự chỉnh | C | – |
 | SH-C4 | Nút ở Explorer (Find, ẩn dotfile, ⋯, back/up, bút chì, vòng đếm), nút ẩn Explorer trên hàng tab, nút Clear, số Ports | Zip chỉ có kính lúp và refresh | Có | Tính năng Jig | C | – |
 | SH-C5 | Editor CodeMirror, hàng đầu tệp, menu Host, menu chuột phải, màn trống «No terminal open» | Zip không có | `.sh-ed`/`.sh-fh` nền `#16171B`, lề số dòng `#0B0B0D`. Menu dùng `--fr-hi-*` (cùng số với stitch-glow-violet). `.sh-empty-ico` có `--glow` | Giữ. Tuỳ chọn để hợp với terminal: `.sh-ed{background:var(--bg)}`, `.sh-fh{background:var(--glass)}` | C | – |

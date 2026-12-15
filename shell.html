@@ -51,6 +51,10 @@ body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 
 html[data-theme="frost"] body{background:var(--fr-dots),var(--bg)}
 html[data-theme="frost"] .main{background:var(--bg-grad)}
 html[data-theme="frost"] #view>section.man{position:relative;z-index:1}
+/* Màn SSH: terminal nền đục che tuyết z 0, nên tuyết nổi lên trên iframe (Authority 2026-12-15, đảo D-F3); pointer-events:none để bấm, gõ vẫn vào terminal.
+   Mưa, sét Storm cũng nổi như tuyết (người dùng 2026-12-15, đảo D-S7, D-S14): cùng z 2 + pointer-events:none, gồm cả lớp chớp nền của sét (dòng dưới) */
+html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}
+html[data-theme="frost"] body[data-man=ssh] .st-mua,html[data-theme="frost"] body[data-man=ssh] .st-set{z-index:2;pointer-events:none}
 html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
 html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
 html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
@@ -361,18 +365,85 @@ const gdRail = () => {
 { const k = gdRail(); if (k.theme || k.co) try { webkit.messageHandlers.giaoDien.postMessage({ theme: k.theme || 'auto', co: k.co || 100 }); } catch {} }
 addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === null) gdRail(); });
 // D-F2, D-F3 (theme Frost): tuyết rơi một chỗ ở shell, phủ #view. Chỉ tạo khi theme frost, snow bật, không Calm, không reduced-motion (Midnight không có phần tử nào);
-// đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ẩn ở màn SSH bằng CSS (body[data-man=ssh]).
+// Theme phái sinh (data-troi, vd Storm: data-theme frost + data-troi storm, AC-653) không có tuyết.
+// đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
 {
   let tuyet = null;
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const veTuyet = () => {
-    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
+    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
     if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
     else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
   };
   addEventListener('jig-theme', veTuyet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
   veTuyet();
+}
+// AC-656 (theme Storm, D-S15): mưa một chỗ ở shell, phủ #view dưới thẻ (z 0, hình ở ui/theme/storm.css). Chỉ tạo khi data-troi storm, rain bật (không có html.jig-mua-tat),
+// không Calm, không reduced-motion; mất điều kiện (jig-theme của ui/theme-dau.js, hệ thống bật giảm chuyển động) thì gỡ ngay. Màn SSH: storm.css ẩn hẳn (Q-S10), không nâng như tuyết.
+{
+  let mua = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const veMua = () => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && !h.classList.contains('jig-mua-tat') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !mua) { mua = document.createElement('div'); mua.className = 'st-mua'; mua.setAttribute('aria-hidden', 'true'); mua.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(mua); }
+    else if (!bat && mua) { mua.remove(); mua = null; }
+  };
+  addEventListener('jig-theme', veMua);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veMua); } catch {}
+  veMua();
+}
+// AC-657 (theme Storm, FR-305, D-S5): sét một chỗ ở shell cửa sổ chính, phủ #view dưới thẻ (z 0, hình và keyframe stSet ở ui/theme/storm.css). Chỉ tạo div.st-set khi
+// data-troi storm, lightning bật (html.jig-set), không Calm, không reduced-motion; mất điều kiện thì gỡ + huỷ hẹn ngay. Một cú hẹn sau set_min + random·(set_max − set_min) giây
+// (detail của jig-theme hoặc gdDoc, đã kẹp 5–600); set_* đổi thì hẹn lại theo giá trị mới. Trang ẩn: huỷ hẹn; hiện lại: hẹn lại, không đánh bù. Màn SSH: sét vẫn đánh theo hẹn, lớp nổi z 2
+// trên terminal như tuyết (luật CSS đầu tệp; người dùng 2026-12-15, đảo D-S7).
+{
+  let set = null, hen = null, khoang = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const giay = (d) => {
+    let g = d && typeof d.set_min === 'number' && typeof d.set_max === 'number' ? d : null;
+    // shell không nạp ui/chung.js (không có gdDoc): đọc localStorage qua JIG_THEME.doc() của ui/theme-dau.js (chưa kẹp, kẹp ngay dưới)
+    if (!g) try { g = typeof gdDoc === 'function' ? gdDoc() : globalThis.JIG_THEME && typeof globalThis.JIG_THEME.doc === 'function' ? globalThis.JIG_THEME.doc() : null; } catch { g = null; }
+    const kep = (x, m) => typeof x === 'number' && isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m;  // AC-658: kẹp cả ở đây (localStorage sửa tay)
+    const a = kep(g && g.set_min, 25), b = kep(g && g.set_max, 60);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const huy = () => { if (hen !== null) clearTimeout(hen); hen = null; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const tia = () => {  // tia trang trí (không phải icon): đường gấp khúc ngẫu nhiên từ đỉnh xuống ≥ 88% chiều cao (trước ~60%; dài ra theo người dùng 2026-12-15), toạ độ viewBox 0–100
+    let x = 12 + Math.random() * 76, y = 0, d = 'M' + x.toFixed(1) + ' 0';
+    while (y < 88) { y += 7 + Math.random() * 6; x += (Math.random() - .5) * 9; d += 'L' + x.toFixed(1) + ' ' + y.toFixed(1); }
+    const v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('focusable', 'false'); v.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d); v.append(p);
+    return v;
+  };
+  let lan = -1e9;  // lúc cú gần nhất (ms)
+  const danh = () => {  // một cú: thay lớp con để animation stSet chạy lại từ đầu (không hẹn giờ phụ)
+    hen = null;
+    if (!set) return;
+    lan = Date.now();
+    set.innerHTML = '<b class="cu"><i class="chop"></i></b>'; set.firstChild.append(tia());
+    henCu();
+  };
+  const henCu = () => {
+    huy();
+    if (!set || !khoang || document.hidden) return;
+    hen = setTimeout(danh, (khoang[0] + Math.random() * (khoang[1] - khoang[0])) * 1000);
+  };
+  const veSet = (e) => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && h.classList.contains('jig-set') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !set) { set = document.createElement('div'); set.className = 'st-set'; set.setAttribute('aria-hidden', 'true'); document.getElementById('view').append(set); khoang = giay(e && e.detail); henCu(); }
+    else if (!bat && set) { huy(); set.remove(); set = null; khoang = null; }
+    else if (bat) { const k = giay(e && e.detail); if (k[0] !== khoang[0] || k[1] !== khoang[1]) { khoang = k; henCu(); } }
+  };
+  // AC-658: hook thử (QA) ép một cú ngay khi .st-set đang có (kể cả ở SSH, người dùng 2026-12-15), cách cú trước ≥ 2,2 s = trọn một cú stSet (cú không chồng nhau:
+  // ≤ 2 chớp/giây, WCAG 2.3.1; số này đi cùng animation stSet ở ui/theme/storm.css), huỷ hẹn cũ rồi hẹn cú kế.
+  globalThis.jigSetThu = () => { if (!set || Date.now() - lan < 2200) return false; huy(); danh(); return true; };
+  addEventListener('jig-theme', veSet);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => veSet()); } catch {}
+  document.addEventListener('visibilitychange', () => { if (document.hidden) huy(); else if (set && hen === null) henCu(); });
+  veSet();
 }
 const hashMan = () => {
   const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
