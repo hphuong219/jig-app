@@ -195,6 +195,20 @@ export const winOf = (phien, host, id) => {
   return i < 0 ? 1 : i + 1;
 };
 export const isClaudeTab = (t) => /^claude\b/.test(String((t && t.ten) || ''));
+// AC-645 (FR-301, D-G5): nút «Open GitLab sign-in». Chỉ trang trên đúng máy GitLab của công ty: https, không userinfo, không cổng (kể cả :443),
+// chữ in được không dấu cách. Cầu kiểm lại y hệt (workspace.gitlab_url_ok) trước khi /usr/bin/open.
+export const GL_ORIGIN = 'https://gitlab.devops.systematicfunctions.com';
+export const glOk = (u) => {
+  if (typeof u !== 'string' || u.length > 2000 || !/^[!-~]+$/.test(u) || u.includes('\\') || !u.startsWith(GL_ORIGIN + '/')) return false;
+  try { const x = new URL(u); return x.origin === GL_ORIGIN && x.protocol === 'https:' && !x.username && !x.password && !x.port; } catch { return false; }
+};
+/** Nút của tab terminal t (ảnh trạng thái, gl do cầu tách từ mốc jig:gl-ma) lúc nowS giây: {uri, ma} hay null. Chỉ pha «ma» (giữa gl-bat-dau và mốc
+ *  shell/tmux, cầu đã xoá gl khi có mốc host), origin đúng, mã đúng khuôn, chưa quá expires_in. */
+export const glNut = (t, nowS) => {
+  const g = t && t.gl;
+  if (!g || g.pha !== 'ma' || !glOk(g.uri) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(String(g.ma || '')) || !(nowS < +g.het)) return null;
+  return { uri: g.uri, ma: g.ma };
+};
 
 // ── Tô màu (prototype LANG, hl): dùng khi không có CodeMirror (test, trang không nạp được /ssh/cm.js) ──
 export const LANG = {

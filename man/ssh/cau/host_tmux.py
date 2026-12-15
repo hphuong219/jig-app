@@ -31,18 +31,40 @@ HOST_MARK = "jig:host-"
 # Phiên trên Host mà tab mở ra được nhận: đã từng có client nối. Phiên tab khác vừa tạo (new-session -d, rồi đọc tên FR-114, rồi mới attach; tab Claude
 # còn chờ shell tới 10 giây) chưa bao giờ được nối nên không nhận. tmux mới để trống session_last_attached khi chưa nối, tmux cũ ghi 0: cả hai là 0.
 ADOPTABLE = "#{?session_last_attached,1,0}"
-HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MARK}*,#{{pane_title}}}}' 'set -pF @jig_host \"#{{pane_title}}\"'"]
+
 # AC-642 (FR-301, D-G1..G3, D-G8, C-G1..C-G3): tab mới tự đăng nhập GitLab trên Host có lệnh gitlab-login (nguon/gitlab-login-mo-ta.md), khi công tắc
 # của Host BẬT (workspace.gitlab_login_on, AC-641). Đăng nhập chạy trong /bin/sh bọc ngoài, trước khi tạo phiên: link và mã (stderr của lệnh) hiện thẳng trong tab.
 # CAU_GITLAB_LOGIN_LENH (C-G1) chỉ để test/e2e chạy một gitlab-login giả thay lệnh thật, cùng khuôn với CAU_CLAUDE_LENH.
 GITLAB_LOGIN_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) else "gitlab-login")(os.environ.get("CAU_GITLAB_LOGIN_LENH", ""))
 GITLAB_BORROW_SECONDS = 600  # Q3: chỉ mượn token của phiên anh em còn ít nhất 10 phút
 GITLAB_MARK = "jig:gl-"  # C-G2: mốc OSC 2 của pha đăng nhập (bat-dau, xong, loi); khác HOST_MARK nên móc @jig_host ở Mac không giữ nó
+GITLAB_ORIGIN = "https://gitlab.devops.systematicfunctions.com"  # D-G5: nút «Open GitLab sign-in» chỉ mở trang của đúng máy này (trang và cầu cùng kiểm)
 GITLAB_LOGIN_HINT = 'Not signed in to GitLab. To sign in: eval "$(gitlab-login login)"'
+# AC-645: tách dòng «hoặc mở <uri> và nhập mã:  <user_code>» của gitlab-login (một trường https://… in được, không dấu cách; trường cuối là mã chữ số và -,
+# đứng sau một trường kết thúc bằng «:»), in «<hex uri>:<hex mã>». Dòng link đầy đủ (một trường) không khớp. Không gạch chéo ngược (fish đọc lệnh Host).
+GITLAB_CODE_AWK = ('BEGIN { for (i = 33; i < 127; i++) H[sprintf("%c", i)] = sprintf("%02x", i) } '
+                   'function x(s,  i, o) { o = ""; for (i = 1; i <= length(s); i++) o = o H[substr(s, i, 1)]; return o } '
+                   '{ u = ""; for (i = 1; i < NF - 1; i++) if ($i ~ "^https?://[!-~]+$" && length($i) <= 1000) { if (u != "") exit; u = $i } '
+                   'c = $NF; if (u == "" || $(NF - 1) !~ ":$" || length(c) > 32 || c !~ "^[A-Za-z0-9][A-Za-z0-9-]*$") exit; '
+                   'a = x(u); b = x(c); if (length(a) == 2 * length(u) && length(b) == 2 * length(c)) print a ":" b; exit }')
+# AC-645: dòng thời hạn «(chờ tối đa N phút; Ctrl-C …)»: dòng mở bằng «(», số nguyên đầu tiên có chữ đơn vị theo sau → N × 60 giây (1..60).
+# Chỉ chữ ASCII trong mã (AC-32), nên không so chữ «phút».
+GITLAB_MINUTES_AWK = '$1 ~ "^[(]" { for (i = 1; i < NF; i++) if ($i ~ "^[0-9]+$") { if ($i + 0 >= 1 && $i + 0 <= 60) print $i * 60; exit } }'
 # C-G3: tên biến mang theo phiên. GIT_CONFIG_KEY_i/VALUE_i thêm theo GIT_CONFIG_COUNT lúc chạy (tối đa 64 cặp).
 GITLAB_ENV = "GITLAB_LOGIN_TOKEN GITLAB_LOGIN_EXPIRES GITLAB_LOGIN_SLOT GIT_CONFIG_COUNT"
 # Chỉ các dòng export của nhóm biến này trong show-environment -s mới được eval (dòng unset, tên lạ, giá trị nhiều dòng bị bỏ).
 GITLAB_ENV_LINES = "awk '/^(GITLAB_LOGIN|GIT_CONFIG)_[A-Z0-9_]*=/'"
+
+
+# FR-63 + AC-645 (C-G2): móc ở tmux của Mac, chạy mỗi lần nối. [0] mốc host (tmux/shell) ghi vào @jig_host và đóng pha đăng nhập của pane.
+# [1][2] mốc jig:gl-… chỉ được nhận trong pha đăng nhập: lệnh của tab (terminal.terminal_command) đặt @jig_gl_pha=1 trước khi chạy ssh; gl-bat-dau
+# đưa pha lên 2 ([1]); chỉ khi pha=2 mới chép mốc gl (bat-dau, ma, xong, loi) vào @jig_gl ([2]). Mốc host xoá cả pha lẫn @jig_gl, nên chương trình chạy sau đó (shell, claude, tmux Host)
+# in mốc gl gì cũng không ai nhận. Chữ của mốc chỉ gồm a-z 0-9 : - (hex), nên @jig_gl không có dấu cách.
+HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MARK}*,#{{pane_title}}}}' 'set -pF @jig_host \"#{{pane_title}}\" ; set -pu @jig_gl_pha ; set -pu @jig_gl'",
+                  ";", "set-hook", "-g", "pane-title-changed[1]",
+                  f"if -F '#{{&&:#{{==:#{{pane_title}},{GITLAB_MARK}bat-dau}},#{{==:#{{@jig_gl_pha}},1}}}}' 'set -p @jig_gl_pha 2'",
+                  ";", "set-hook", "-g", "pane-title-changed[2]",
+                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{==:#{{@jig_gl_pha}},2}}}}' 'set -pF @jig_gl \"#{{pane_title}}\"'"]
 
 
 def script_gitlab(prefix: str) -> str:
@@ -55,7 +77,17 @@ def script_gitlab(prefix: str) -> str:
     q = shlex.quote
     return ("L=$(command -v " + q(GITLAB_LOGIN_COMMAND) + " 2>/dev/null); e=; c=; "
             "g() { awk -v s=\"$1\" 'BEGIN { printf \"%c]2;" + GITLAB_MARK + "%s%c\", 27, s, 7 }' 2>/dev/null; }; "
-            'k() { [ -n "$L" ] && [ -z "$CLAUDECODE" ] || return 0; g bat-dau; trap : INT; e=$("$L" login); r=$?; trap - INT; '
+            # AC-645 (D-G8): stderr của gitlab-login đi qua h: mỗi dòng in lại nguyên ra terminal; dòng «… mở <uri> và nhập mã:  <user_code>» và dòng
+            # «(chờ tối đa N phút…)» (nguon/gitlab-login-mo-ta.md §5.2–5.3) cho mốc jig:gl-ma:<hex uri>:<hex user_code>:<giây>. Không tách được thì không mốc
+            # (link vẫn hiện). Mốc phát ngay ở dòng mã với 300 giây (mặc định của script); dòng thời hạn trong 3 dòng sau khác 300 thì phát lại với số đó.
+            # Chờ 0,2 giây sau mỗi mốc để móc ở Mac kịp đọc (AC-117). Đọc từng dòng bằng read: mawk đọc ống theo khối.
+            'h() { p=; w=0; N=$(awk \'BEGIN { printf "%c.", 10 }\'); N=${N%.}; while IFS= read -r l || [ -n "$l" ]; do printf "%s$N" "$l" >&2; '
+            'if [ -z "$p" ]; then case $l in *://*) p=$(printf "%s$N" "$l" | awk ' + q(GITLAB_CODE_AWK) + ' 2>/dev/null); [ -z "$p" ] || { g "ma:$p:300"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; };; esac; '
+            'elif [ "$w" -lt 3 ]; then w=$((w + 1)); x=$(printf "%s$N" "$l" | awk ' + q(GITLAB_MINUTES_AWK) + ' 2>/dev/null); '
+            'if [ -n "$x" ]; then w=3; [ "$x" = 300 ] || { g "ma:$p:$x"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; fi; fi; l=; done; }; '
+            'k() { [ -n "$L" ] && [ -z "$CLAUDECODE" ] || return 0; g bat-dau; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; trap : INT; '
+            '{ e=$( { { "$L" login 3>&- 4>&-; printf ":%s" "$?"; } 2>&1 1>&3 3>&- | h >&4 3>&-; } 3>&1 ); } 4>&1; '
+            'r=${e##*:}; e=${e%:*}; case $r in ""|*[!0-9]*) r=1;; esac; trap - INT; '
             'if [ $r = 0 ] && [ -n "$e" ] && (eval "$e") >/dev/null 2>&1; then g xong; else e=; g loi; echo ' + q(GITLAB_LOGIN_HINT) + '; fi; }; '
             'y() { e=$(j show-environment -s -t "=$1" 2>/dev/null | ' + GITLAB_ENV_LINES + '); [ -n "$e" ] && (eval "$e") >/dev/null 2>&1 || { e=; return 1; }; }; '
             'b() { [ -n "$L" ] || return 1; d=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) return 1;; esac; w=$((d + ' + str(GITLAB_BORROW_SECONDS) + ')); '
