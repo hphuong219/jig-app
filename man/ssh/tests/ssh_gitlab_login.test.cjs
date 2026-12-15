@@ -197,9 +197,9 @@ test('AC-643: còn hạn hay không có mốc → không chỉ báo; tab khác c
     assert.equal(S.$('[data-gh-het]'), null, String(gh));
     assert.equal(S.$('[data-gh]'), null, String(gh));
   }
-  const S = await napGh(nowS() + 3600, [{ id: '@2', dang: false, ten: '', host: 'tmux', gh: 0 }]);
+  const S = await napGh(nowS() + 3600, undefined, [{ id: '@2', dang: false, ten: '', host: 'tmux', gh: 0 }]);
   assert.equal(S.$('[data-gh]'), null, 'tab @1 còn hạn');
-  const S2 = await napGh(0, [], ma());
+  const S2 = await napGh(0, undefined, [], ma());
   assert.ok(S2.$('[data-gl]'), 'nút Open GitLab sign-in');
   assert.equal(S2.$('[data-gh]'), null, 'không chồng chỉ báo hết hạn lên pha đăng nhập');
 });
@@ -220,7 +220,7 @@ test('AC-643: còn hạn rồi qua giờ hết hạn → nhịp tick hiện ch�
 
 test('AC-643: bấm Sign in again → POST /ssh/tab {host, lam: gitlab-lai, id}; cầu báo đang chạy chương trình → hiện đúng câu; lỗi → báo lỗi', async () => {
   let reply = { ok: true, ban: true, bao: BUSY };
-  const S = await napGh(nowS() - 10, undefined, (u, b) => (u === '/ssh/tab' && b.lam === 'gitlab-lai' ? reply : undefined));
+  const S = await napGh(nowS() - 10, (u, b) => (u === '/ssh/tab' && b.lam === 'gitlab-lai' ? reply : undefined));
   await S.bam('.sh-tabs [data-gh]'); await S.ngat();
   assert.deepEqual(lai(S), [{ host: 'uat-app-01', lam: 'gitlab-lai', id: '@1' }]);
   assert.ok(S.doc.body.textContent.includes(BUSY), 'câu khi pane đang chạy claude');
