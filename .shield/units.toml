@@ -4752,3 +4752,15 @@ title = "Sét Storm hiện/gỡ: đúng một .st-set khi storm+lightning+Full+k
 scope = ["shell.html", "ui/theme/storm.css", "ui/theme-dau.js", "tests/khung_storm.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-657' tests/khung_storm.test.cjs"
 falsifier = "Chuyển Calm mà vẫn chớp; hai .st-set sau bật/tắt nhiều lần; Frost có .st-set; sau khi gỡ còn timer chờ; đổi set_max 600→6 mà cú kế theo hẹn cũ"
+
+[[unit]]
+id = "AC-662"
+type = "AC"
+fr = ["FR-306"]
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-661"]
+title = "Setup › Appearance: hàng «Time between strikes», ô «Every [25] to [60] seconds»; ghi khi change, làm tròn, kẹp 5–600, min>max đổi chỗ, rỗng không ghi; khoá khi Lightning tắt («Turn on Lightning first») hoặc theme ≠ storm"
+scope = ["man/setup/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-662' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Nhập 3 mà lưu 3; nhập 700 mà lưu 700; min 90 max 30 mà lưu 90/30 hoặc ô không đổi theo; Lightning tắt mà ô sửa được; nhập «abc» ghi NaN/null; đổi ô làm mất lightning"
