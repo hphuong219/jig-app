@@ -689,6 +689,7 @@ JIG.screen('argo', {
       if (b.aws) redrawRow(b); else if (n) n.textContent = k && k.loi ? why_(k) : '—';
     }
 
+    const envDot = (e) => (document.documentElement.dataset.theme === 'frost' ? `<span class="dot ag-cmp-env" style="background:var(--env-${String(e).toLowerCase().replace(/[^a-z0-9-]/g, '')},var(--ink-3))"></span>` : '');
     // ── Compare environments (M-A9, 1.22 FR-163): ma trận repo × env từ /argo/app (mọi env một lượt) ──
     async function drawCmp() {
       const box = $('[data-cmp]');
@@ -702,7 +703,9 @@ JIG.screen('argo', {
       const tpl = `style="grid-template-columns:${ps ? '110px ' : ''}minmax(160px,1.2fr) repeat(${envs.length},minmax(0,1fr))"`;
       const cell = (a) => `<div class="ag-cmp-a" title="${esc(a.ten)}"><span class="dot ${(HEALTH[a.health] || HEALTH.Missing).dot}"></span><span class="tag">${esc(a.tag || 'tag unknown')}</span>${a.sync !== 'Synced' ? `<span class="badge warn">${esc(a.sync || 'Unknown')}</span>` : ''}</div>`;
       const rows = ok.flatMap((x) => Object.entries(x.k.bang || {}).map(([repo, by]) => `<div class="row ag-cmp-row" ${tpl}>${ps ? `<span class="faint">${esc(x.p.ten)}</span>` : ''}<span class="mono">${esc(repo)}</span>${envs.map((e) => `<div>${(x.k.khong_doc || []).includes(e) ? `<span class="faint" title="${esc(why_({ loi: (x.k.ly_do || {})[e] || 'argo' }))}">not read</span>` : (by[e] || []).length ? by[e].map(cell).join('') : '<span class="faint">—</span>'}</div>`).join('')}</div>`));
-      box.innerHTML = `<div class="row head ag-cmp-row" ${tpl}>${ps ? '<span>Project</span>' : ''}<span>Repo</span>${envs.map((e) => `<span>${esc(e)}</span>`).join('')}</div><div class="list">${rows.join('') || `<div class="empty">${icon('search')}<div>No Argo apps.</div></div>`}</div>`;
+      // R17 (V2-AG, Frost như zip): chấm màu env trước tên cột env chỉ ở Frost; Midnight giữ nguyên DOM prototype. Đổi theme: vẽ lại riêng hàng đầu (jig-theme)
+      st.cmpHead = () => `<div class="row head ag-cmp-row" ${tpl}>${ps ? '<span>Project</span>' : ''}<span>Repo</span>${envs.map((e) => `<span>${envDot(e)}${esc(e)}</span>`).join('')}</div>`;
+      box.innerHTML = `${st.cmpHead()}<div class="list">${rows.join('') || `<div class="empty">${icon('search')}<div>No Argo apps.</div></div>`}</div>`;
     }
     $('[data-mode]').addEventListener('click', (e) => {
       const b = e.target.closest('[data-m]'); if (!b) return;
@@ -1554,6 +1557,12 @@ JIG.screen('argo', {
       if (e.key === 's') { st.sort = st.sort && st.sort.k === 'sync' ? { k: 'sync', c: -st.sort.c } : { k: 'sync', c: -1 }; drawHead(); draw(); }
     };
     W.addEventListener('keydown', keys);
+    const onTheme = () => {
+      if (!el.isConnected) { W.removeEventListener('jig-theme', onTheme); return; }
+      const h = st.mode === 'cmp' && st.cmpHead && $('[data-cmp] .ag-cmp-row.head');
+      if (h) h.outerHTML = st.cmpHead();
+    };
+    W.addEventListener('jig-theme', onTheme);
     // Shell báo workspace (1.22 khiWs; gọi cả lúc mới mở trang): chỉ đọc lại khi bộ Project của workspace đổi, như 1.22, để mở màn không đọc Argo hai lần bỏ đệm
     const projSig = () => JSON.stringify((many() || []).map((p) => p.ma));
     let sig = projSig();

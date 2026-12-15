@@ -15,6 +15,8 @@ html,body{height:100%}
 body{margin:0;background:var(--bg-grad);color:var(--ink);font:400 var(--fs-md)/1.5 var(--font);overflow:hidden}
 :focus-visible{outline:2px solid var(--line-focus);outline-offset:2px}
 a{color:var(--accent-ink);text-decoration:none}
+/* V2-6: nhãn rail theo prototype (ui.css .rail-item --ink-2; chọn, rê --ink). Luật a{} ở trên không layer nên thắng @layer ui: viết lại ở đây (sửa cả Midnight) */
+.rail-item{color:var(--ink-2)}.rail-item:hover,.rail-item.on{color:var(--ink)}
 aside:not(.hd){display:contents}
 .dau-menu,aside .logo,.ssh-mui{display:none}
 .rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
@@ -43,6 +45,16 @@ body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 
 /* ── Vùng làm việc: mỗi màn một iframe lấp đầy #view (.view.full của prototype) ── */
 #view>section.man{display:none;height:100%}#view>section.man.dang{display:block}#view>section.man>div{height:100%}
 #view iframe{display:block;width:100%;height:100%!important;border:0}
+/* Lớp tuyết của Frost (div.fr-tuyet, hình ở ui/theme/frost.css) phủ đúng vùng #view; V2-3: tuyết rơi SAU thẻ (dưới iframe của màn, trang màn nền trong suốt) */
+#view{position:relative}
+/* ── Frost (V2-3…V2-7, zip: nền chấm 18 px dưới rail /90, snowy-panel-gradient phủ chung đầu trang và vùng màn; đầu trang /80 nổi trên vùng màn) ── */
+html[data-theme="frost"] body{background:var(--fr-dots),var(--bg)}
+html[data-theme="frost"] .main{background:var(--bg-grad)}
+html[data-theme="frost"] #view>section.man{position:relative;z-index:1}
+html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
+html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
+html[data-theme="frost"] .tb-phai{gap:16px}html[data-theme="frost"] .topbar .hd-nut{font-size:var(--fs-xs)}html[data-theme="frost"] .topbar .hd-nut kbd{font-size:var(--fs-xs);line-height:18px;color:var(--ink-2)}
 /* Nền tối phủ rail và topbar khi trang của màn mở hộp, ngăn kéo (backdrop của prototype phủ cả cửa sổ): ui/jig.js gọi jigNen */
 .jig-nen{position:fixed;inset:0;z-index:60;background:var(--overlay);backdrop-filter:blur(4px);animation:fade var(--d-2) var(--ease)}body.co-nen #view{position:relative;z-index:61}
 .bao-nho{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;align-items:center;gap:var(--s-4);min-width:260px;max-width:420px;padding:var(--s-5) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);backdrop-filter:blur(12px);color:var(--ink);font-size:var(--fs-sm);animation:toastIn var(--d-3) var(--ease-spring)}
@@ -123,8 +135,10 @@ body.prod .main{box-shadow:none}
 </style>
 <script type="module">
 // FR-168: biểu tượng rail lấy từ bộ icon của prototype (ui/jig.js: icon() nét, brand() logo chính chủ). Không SVG viết tay ở shell.
-import { icon, brand } from '/ui/jig.js';
-document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brand(n.dataset.brand)); });
+import { icon, brandTheo } from '/ui/jig.js';
+// Theme Frost: logo hãng trên rail thành icon nét đơn sắc như design (brandTheo); Midnight giữ logo. Đổi theme lúc chạy thì vẽ lại tại chỗ.
+document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { if (n.dataset.brand) n.parentElement.dataset.brandTheo = n.dataset.brand; n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brandTheo(n.dataset.brand)); });
+addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand-theo]').forEach((a) => { const o = a.querySelector(':scope > .ico'); if (o) o.outerHTML = String(brandTheo(a.dataset.brandTheo)); }));
 </script>
 </head>
 <body>
@@ -346,6 +360,20 @@ const gdRail = () => {
 // Lúc mở: báo app theme và cỡ đã chọn (app cũng tự nhớ để áp trước khi trang nạp)
 { const k = gdRail(); if (k.theme || k.co) try { webkit.messageHandlers.giaoDien.postMessage({ theme: k.theme || 'auto', co: k.co || 100 }); } catch {} }
 addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === null) gdRail(); });
+// D-F2, D-F3 (theme Frost): tuyết rơi một chỗ ở shell, phủ #view. Chỉ tạo khi theme frost, snow bật, không Calm, không reduced-motion (Midnight không có phần tử nào);
+// đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ẩn ở màn SSH bằng CSS (body[data-man=ssh]).
+{
+  let tuyet = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const veTuyet = () => {
+    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
+    else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
+  };
+  addEventListener('jig-theme', veTuyet);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
+  veTuyet();
+}
 const hashMan = () => {
   const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
   if (m === 'find') { const d = document.body.dataset.man || 'jenkins'; history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); if (window.moBangLenh) window.moBangLenh(); if (d === document.body.dataset.man) return; }

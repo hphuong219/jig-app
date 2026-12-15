@@ -617,3 +617,40 @@ test('AC-414 Open in <WS> một build PROD: env đích nhớ trong sessionStorag
   assert.equal(phienKho['jig-m-cho-env-w2'], '"PROD"', 'PROD của việc vừa bấm nhớ theo cửa sổ');
   assert.equal(kho['jig-m-cho-env-w2'], '"UAT"', 'localStorage của workspace đích giữ env thấp');
 });
+
+test('Theme Frost (W-F1 đến W-F4, PRD theme Frost 2026-12-14): luật frost chỉ dưới html[data-theme="frost"], không đổi animation C1–C8, hàng chọn có vạch nhấn, không phần tử mới', () => {
+  const css = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // animation của màn giữ tên và thời lượng (W-F1); .ch-new.ch-leave: hàng mới rời ngay ở lượt sau vẫn trượt ra (chLeave thắng chNew)
+  for (const k of ['.ch-bump{animation:chBump .45s', '.ch-leave{animation:chLeave .42s', '.ch-new{animation:chNew 1.4s', '.ch-new.ch-leave{animation:chLeave .42s']) assert.ok(css.includes(k), k);
+  assert.match(SRC, /const LEAVE_MS = 420;/); assert.match(SRC, /const GONE_MS = 1500;/);
+  const frost = css.split('\n').filter((l) => l.includes('data-theme'));
+  assert.ok(frost.length >= 5, 'có khối frost');
+  for (const l of frost) {
+    const sel = l.slice(0, l.indexOf('{'));
+    for (const s of sel.split(/,(?![^(]*\))/)) assert.match(s.trim(), /^html\[data-theme="frost"\] /, 'chỉ dưới frost: ' + s);
+    assert.ok(!/animation|@keyframes|content:/.test(l), 'frost không đổi animation, không thêm pseudo-element: ' + l);
+  }
+  // W-F2: hàng chọn khác hàng rê chuột (vạch nhấn trái + nền đậm hơn), kể cả khi rê lên chính hàng chọn
+  assert.ok(frost.some((l) => /\.row\.sel:is\(\.ch-jrow,\.ch-grow\)\{[^}]*box-shadow:inset 2px 0 0 var\(--accent\)/.test(l)));
+  assert.ok(frost.some((l) => /\.row\.sel:is\(\.ch-jrow,\.ch-grow\):hover\{background:color-mix/.test(l)));
+  // W-F4: thẻ env, thẻ rỗng kiểu nổi bật bằng token --fr-* (không mã màu, không SVG)
+  assert.ok(frost.some((l) => l.includes('.ch-env,html[data-theme="frost"] .ch-jempty{') && l.includes('var(--fr-hi-grad)') && l.includes('var(--fr-hi-shadow)')));
+  assert.ok(!/<svg|data:image\/svg/.test(css));
+});
+
+test('V2-CH (Frost giống zip, Authority 2026-12-15): thẻ nổi viền --fr-hi-border, vòng OK 48 không quầng, Approve build trắng, Merge tím, icon theo theme (brandTheo)', () => {
+  const css = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const frost = css.split('\n').filter((l) => l.includes('data-theme'));
+  const co = (re, m) => assert.ok(frost.some((l) => re.test(l)), m);
+  co(/\.ch-jempty\{border:1px solid var\(--fr-hi-border\)\}/, 'W1 thẻ rỗng viền tím đều 4 cạnh, không vạch đỉnh');
+  co(/\.ch-env\{[^}]*border-top-color:var\(--fr-hi-border\)/, 'W8 thẻ env viền tím, giữ vạch trái env');
+  assert.ok(!frost.some((l) => /\.ch-env\{[^}]*border-left/.test(l)), 'W8 vạch trái màu env giữ nguyên (màu mang nghĩa)');
+  co(/\.ch-okring\{width:48px;height:48px;background:var\(--fr-ok-bg\);[^}]*box-shadow:none\}/, 'W2');
+  co(/\.ch-bar:has\(\.ch-envtag\) \.btn\.ok\[data-apv\]\{background:var\(--accent\)[^}]*color:var\(--on-accent\)/, 'W10 Approve build trắng như zip');
+  co(/\.btn\.primary\[data-act="merge"\]\{background:var\(--fr-merge\)/, 'Merge tím --fr-merge');
+  co(/\.ch-pips i\.on\{box-shadow:none\}/, 'bỏ quầng chấm duyệt');
+  // W6: logo hãng qua brandTheo (Midnight ra đúng brand() cũ), vẽ lại khi đổi theme
+  for (const k of ["brandTheo('gitlab', 16)", "brandTheo('jenkins', 16)", "brandTheo('gitlab', 15)", 'brandTheo(t, 36)']) assert.ok(SRC.includes(k), k);
+  assert.ok(!/[^.\w]brand\(/.test(SRC.replace(/\/\/.*$/gm, '')), 'không gọi brand() trực tiếp');
+  assert.match(SRC, /addEventListener\?\.\('jig-theme'/);
+});

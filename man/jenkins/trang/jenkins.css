@@ -86,6 +86,8 @@
 @keyframes jkNew{0%{opacity:0;transform:translateY(-10px);background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}35%{opacity:1;transform:none;background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}100%{box-shadow:inset 3px 0 0 transparent}}
 .jk-flash{animation:jkFlash 1.4s var(--ease)}
 @keyframes jkFlash{0%{background-color:var(--accent-soft)}100%{background-color:transparent}}
+/* Hàng mới do Replay/Helm tạo cũng là «đổi trạng thái» ở lượt đọc ngay sau (khoá service có số build khác): .jk-flash khai sau nên đè jkNew, hàng mới không rơi xuống, không có vạch. Thử tay theme Frost 2026-12-14. */
+.jk-new.jk-flash{animation:jkNew 1.4s var(--ease) both}
 
 /* So môi trường */
 .jk-cmp .card-head{flex-wrap:wrap}
@@ -205,3 +207,71 @@
 .jk-agpop-d>span:nth-child(odd){color:var(--ink-3)}
 .jk-agpop-d>span:nth-child(even){word-break:break-all}
 .jk-agcopy{justify-self:start}
+
+/* ── Frost (PRD theme Frost 2026-12-14, J-F1, J-F3, J-F4; đợt 2 V2-JK theo zip, doi-chieu/cho-jenkins.md J1–J15): chỉ dưới html[data-theme="frost"], chỉ token
+   (--fr-* của ui/theme/frost.css), không thêm phần tử. Thẻ .jk-list, .jk-cmp, .jk-hist, .jk-batch là .card: rim, vân, gradient, bóng sâu có từ ui/ui.css
+   (không overflow:hidden, popover pod .jk-agpop tràn được). Stepper, chip đọc là lớp chung: bản Frost ở ui/ui.css.
+   Ô đếm (.stitch-kpi): cao 82, ô icon 40, số 24/600, viền theo trạng thái (All tím --fr-hi-border, Running trung tính, Failed/Success 25 %), ô đang lọc
+   viền 55 % (All: tím) + vạch đáy; trừ ô khung xương (để shimmer tách khỏi nền). Bảng vừa cột 1088 (cột cố định, Actions 292: nút chữ không icon như zip), hàng ~64,
+   thanh SonarQube nằm trên hàng tiêu đề cột (order, như zip), hàng hỏng tô cả hàng --fr-err-bg 20 % (hàng chạy/chờ giữ dải màu: màu mang nghĩa), icon trạng thái là vòng nét không quầng, chip #id trung tính,
+   pod Argo là vòng tròn 20 nền container viền màu trạng thái, popover bo 24 kính mờ; hàng có popover nổi trên hàng sau
+   (rowIn fill both tạo stacking context nên hàng sau đè popover: lỗi có cả ở Midnight, chưa sửa vì Midnight không đổi). Bỏ quầng thừa (icon lỗi, nút sửa khi rê).
+   jkPop đổi chữ sang --accent-ink gần trùng --ink ở Frost: thêm jkPopFr chạy cùng (màu của ô + quầng), giữ lớp .jk-pop và .45s. ── */
+html[data-theme="frost"] .jk-stats{gap:var(--s-6);margin-bottom:var(--s-8)}
+html[data-theme="frost"] .jk-stat{padding:var(--s-6);border-radius:var(--r-5);column-gap:var(--s-6)}
+html[data-theme="frost"] .jk-stat:not(:has(.skel)){background-image:var(--fr-kpi-grad);box-shadow:var(--fr-kpi-shadow)}
+html[data-theme="frost"] .jk-stat:where(:not(.run,.warn,.err,.ok)){border-color:var(--fr-hi-border)}
+html[data-theme="frost"] .jk-stat.run{border-color:var(--line)}
+html[data-theme="frost"] .jk-stat:is(.warn,.err,.ok){border-color:color-mix(in srgb,var(--c) 25%,transparent)}
+html[data-theme="frost"] .jk-stat:hover:not(.on){border-color:color-mix(in srgb,var(--c,var(--ink-2)) 45%,transparent)}
+html[data-theme="frost"] .jk-stat.on{border-color:color-mix(in srgb,var(--c,var(--run)) 55%,transparent)}
+html[data-theme="frost"] .jk-stat.on:not(:has(.skel)){box-shadow:var(--fr-kpi-shadow)}
+html[data-theme="frost"] .jk-stat b{font-weight:600;line-height:32px}
+html[data-theme="frost"] .jk-stat>span:last-child{line-height:16px}
+html[data-theme="frost"] .jk-stat-ic{width:40px;height:40px;border-radius:var(--r-4)}
+html[data-theme="frost"] .jk-stat:not(:has(.skel)) .jk-stat-ic{background:var(--surface-3)}
+html[data-theme="frost"] .jk-stat-ic svg{width:20px;height:20px}
+html[data-theme="frost"] .jk-stat:where(:not(.run,.warn,.err,.ok)) .jk-stat-ic{color:var(--run)}
+html[data-theme="frost"] .jk-stat.err:not(:has(.skel)) .jk-stat-ic{background:var(--fr-err-bg)}
+html[data-theme="frost"] .jk-stat.ok:not(:has(.skel)) .jk-stat-ic{background:var(--fr-ok-bg)}
+html[data-theme="frost"] .jk-stat.warn:not(:has(.skel)) .jk-stat-ic{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+html[data-theme="frost"] .jk-pop{animation:jkPop .45s var(--ease-spring),jkPopFr .45s var(--ease-spring)}
+@keyframes jkPopFr{40%{color:var(--c,var(--accent));text-shadow:0 0 14px color-mix(in srgb,var(--c,var(--accent)) 75%,transparent)}}
+html[data-theme="frost"] .jk-sub{font-size:var(--fs-md);color:var(--ink-2)}
+html[data-theme="frost"] .jk-list .search .input{width:236px}
+html[data-theme="frost"] .jk-grid{grid-template-columns:20px minmax(0,1fr) 224px 150px 104px 292px}
+html[data-theme="frost"] .jk-grid.jk-multi{grid-template-columns:20px 72px minmax(0,1fr) 224px 150px 96px 292px}
+html[data-theme="frost"] .jk-row{padding-top:var(--s-4);padding-bottom:var(--s-4)}
+html[data-theme="frost"] .jk-row.st-failed{background-image:linear-gradient(color-mix(in srgb,var(--fr-err-bg) 20%,transparent),color-mix(in srgb,var(--fr-err-bg) 20%,transparent))}
+html[data-theme="frost"] .jk-si:is(.ok,.err){background:none;border:1.5px solid currentColor;box-shadow:none}
+html[data-theme="frost"] .jk-si:is(.ok,.err) svg{width:10px;height:10px}
+html[data-theme="frost"] .jk-id{height:20px;border-radius:var(--r-2);background:var(--surface-3);color:var(--ink);font:500 var(--fs-xs)/1 var(--font)}
+html[data-theme="frost"] .jk-act .btn.sm:not(.icon)>:is(svg,span:first-child){display:none}
+html[data-theme="frost"] .jk-whyb{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err-ink)}
+html[data-theme="frost"] .jk-whyb.on{border-color:var(--err)}
+html[data-theme="frost"] .jk-fix{background:var(--surface-3);border-color:var(--surface-3);color:var(--ink)}
+html[data-theme="frost"] .jk-fix:hover{box-shadow:none;background:var(--line-strong);border-color:var(--line-strong)}
+html[data-theme="frost"] .jk-sonarbar{flex-wrap:nowrap;padding:var(--s-5) var(--s-8)}
+html[data-theme="frost"] .jk-sonarbar>span{flex:0 1 auto;min-width:0}
+html[data-theme="frost"] .jk-sonarbar>.btn{flex:none}
+html[data-theme="frost"] .jk-sonarbar>svg{flex:none;width:16px;height:16px;color:var(--err)}
+html[data-theme="frost"] .jk-sonarbar b{font-size:var(--fs-xs);font-weight:500;color:var(--err-ink)}
+html[data-theme="frost"] .jk-sonarbar .faint{color:var(--ink-2)}
+html[data-theme="frost"] .jk-list{display:flex;flex-direction:column}
+html[data-theme="frost"] .jk-list>.card-head{order:-2}
+html[data-theme="frost"] .jk-list>[data-sonarbar]{order:-1}
+html[data-theme="frost"] .jk-agbar{padding:0;gap:var(--s-3);background:none;border:0}
+html[data-theme="frost"] .jk-ab{width:20px;height:20px;border-radius:50%;border-color:color-mix(in srgb,currentColor 60%,transparent);background:var(--surface-2)}
+html[data-theme="frost"] .jk-ab:is(.r-run,.r-ready){background:var(--fr-ok-bg)}
+html[data-theme="frost"] .jk-ab.r-start{background:var(--fr-hi-bg)}
+html[data-theme="frost"] .jk-ab.r-stop{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+html[data-theme="frost"] .jk-ab:is(:hover,.pin){border-color:currentColor}
+html[data-theme="frost"] .jk-ab>svg{width:12px;height:12px}
+html[data-theme="frost"] .jk-ab.r-start>svg{width:10px;height:10px}
+html[data-theme="frost"] .jk-ab.r-start::before{inset:-1px}
+/* Popover pod bị hàng sau đè (rowIn tạo lớp xếp chồng riêng mỗi hàng): lỗi có ở cả hai theme */
+.jk-row:has(.jk-ab:is(:hover,.pin)){position:relative;z-index:3}
+html[data-theme="frost"] .jk-agpop{top:26px;width:288px;padding:var(--s-6);border-radius:24px;border-color:var(--line);background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(12px);box-shadow:var(--fr-toast-shadow)}
+html[data-theme="frost"] .jk-agpop-t{font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink-2)}
+html[data-theme="frost"] .jk-agpop-m{font-size:var(--fs-xl);line-height:28px}
+html[data-theme="frost"] .jk-mx-r.head{font-weight:500;letter-spacing:.2px;text-transform:none;color:var(--ink-2)}

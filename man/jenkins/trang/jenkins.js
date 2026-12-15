@@ -4,8 +4,8 @@
 // /jenkins/replay*, /jenkins/helm*, /jenkins/rebuild, /ke-hoach, /chay, /viec/*, /lich-su, /nhat-ky.
 // Phần giữ của 1.22 (Q-M4, §9 M-J8 đến M-J11): ~N min left, xếp theo thời gian chạy, BUILDING trên cùng, History, Advanced params, Notify me,
 // khối theo dõi lô, dòng repo không có build, cột Project; lỗi đọc, Not set, nhiều Project (L2). Duyệt build ở Waiting (FR-185).
-// ES module: chỉ thêm JIG.jenkins vào window (FR-215). Icon chỉ qua icon(), brand() của ui/jig.js.
-import { JIG, esc, icon, brand, APPROVAL, ENV_C } from '/ui/jig.js';
+// ES module: chỉ thêm JIG.jenkins vào window (FR-215). Icon chỉ qua icon(), brandTheo() của ui/jig.js (Midnight: brand() như prototype; Frost: icon nét, V2-JK J7).
+import { JIG, esc, icon, brandTheo, APPROVAL, ENV_C } from '/ui/jig.js';
 
 const W = window;
 const D = () => W.document;
@@ -430,7 +430,7 @@ JIG.screen('jenkins', {
         const k = j.fail ? j.fail.sua : 'rebuild';
         const [a, why] = pgRow(j.da, j.svc, k === 'replay' ? 'replay' : 'build'); // AC-605: quyền theo job, lý do là chữ cạnh nút
         const btn = k === 'replay' ? `<button class="btn sm jk-fix" data-a="replay"${a} data-tip="Jenkins Replay: same parameters, ${esc(j.bo[0])} stage disabled">${icon('skip')}Replay, skip ${esc(j.bo[0])}</button>`
-          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm"${a} data-tip="Run only the Helm deploy job again, same image">${brand('helm', 10, { tile: true })}Retrigger Helm</button>`
+          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm"${a} data-tip="Run only the Helm deploy job again, same image">${brandTheo('helm', 10, { tile: true })}Retrigger Helm</button>`
             : `<button class="btn sm" data-a="rebuild"${a}>${icon('replay')}Rebuild</button>`;
         const fix = why ? `<span class="jk-pgw">${btn}${why}</span>` : btn;
         return `<button class="btn sm jk-whyb ${S.open.has(j.key) ? 'on' : ''}" data-a="why" aria-expanded="${S.open.has(j.key)}">${icon('info')}Why failed?</button>${fix}${ext}`;
@@ -514,7 +514,7 @@ JIG.screen('jenkins', {
       const fs = visible().filter(canReplay);
       [...S.rsel].forEach((k) => { if (!fs.some((j) => j.key === k && canPick(j))) S.rsel.delete(k); });
       const n = S.rsel.size;
-      bar.innerHTML = fs.length ? `<div class="jk-sonarbar">${brand('sonarqube', 16)}<span><b>${fs.length} build${fs.length > 1 ? 's' : ''} failed at SonarQube</b> <span class="faint">· rebuilding will not help, the code is the same. Replay them with the scan stage disabled.</span></span><div class="grow"></div>
+      bar.innerHTML = fs.length ? `<div class="jk-sonarbar">${brandTheo('sonarqube', 16)}<span><b>${fs.length} build${fs.length > 1 ? 's' : ''} failed at SonarQube</b> <span class="faint">· rebuilding will not help, the code is the same. Replay them with the scan stage disabled.</span></span><div class="grow"></div>
           <button class="btn sm ghost" data-rall>${n && n === fs.filter(canPick).length ? 'Clear' : 'Select all ' + fs.filter(canPick).length}</button>
           <button class="btn sm jk-fix" data-rgo ${pgOff('replay') ? pgAttr('replay') : n ? '' : 'disabled title="Tick the builds to replay first."'}>${icon('skip')}Replay ${n || ''} selected…</button></div>` : '';
       body.querySelectorAll('[data-rsel]').forEach((c) => { const r = c.closest('.jk-row'); c.checked = S.rsel.has(r.getAttribute('data-k')); r.classList.toggle('sel', c.checked); });
@@ -999,4 +999,10 @@ JIG.screen('jenkins', {
 });
 
 // API của màn cho test và cho shell (không thêm tên toàn cục nào khác JIG.jenkins; jigBuildDo là nợ 1.22 có sẵn). keys(k) do render đặt.
+// V2-JK J7 (Frost như zip): logo Sonar trên thanh SonarQube, Helm trên nút Retrigger Helm theo theme (brandTheo); đổi theme lúc chạy thì thay tại chỗ, không dựng lại bảng.
+// Midnight ra đúng chuỗi brand() cũ nên DOM đo 1:1 không đổi.
+window.addEventListener?.('jig-theme', () => {
+  document.querySelectorAll('.jk-sonarbar').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('sonarqube', 16)); });
+  document.querySelectorAll('.jk-fix[data-a="helm"]').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('helm', 10, { tile: true })); });
+});
 Object.assign(API, { adapt, note, stIcon, mmss, question, canReplay, tagHit, podRoles, argoLive, argoCell, POLL, AGO_MS, LOG_MS, ARGO_MS, ARGO_MAX_MS });

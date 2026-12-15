@@ -3,7 +3,7 @@
 // fetch được là có quyền xem. Ghi và Fetch ở PROD đi qua JIG.prodGate theo C-PROD-1 của AWS PROD (AC-382, FR-238: /sm/prod, không phiên PROD).
 // Ngăn kéo Fill secrets dựng bằng component Midnight (D-23).
 // Lệch prototype chỉ theo §9: M-SM1 (thật, đếm lùi), M-SM5 (env của profile từ Setup), M-SM6, M-SM7, M-SM8, M-SM9 (env riêng của tab Push), M-SM10, M-SM11, M-SM12 (value hiện thẳng), M-SM13 (Add missing có value), M-SM14 (tên repo, env có secret), M-SM15 (bộ chọn env chung, FR-222).
-import { JIG, html, icon, brand, esc } from '/ui/jig.js';
+import { JIG, html, icon, brandTheo, esc } from '/ui/jig.js';
 
 const H = 60; // phút
 
@@ -23,6 +23,13 @@ let ui = { tab: 'list', q: '', open: {} };
 let W = { ten: '', tag: '', du_an: '' }, ENVS = [], PROFILES = [], CO_SETUP = false, CMP_OFF = false, DANG_DO = false, LOI_DO = {};
 const wsKey = () => JIG.ws().ma || W.du_an || 'all';
 let SCR = null; // phần tử của màn (render)
+// Frost (V2-SM): logo AWS trong màn dựng theo theme (brandTheo: Frost icon nét đơn sắc, Midnight đúng brand() cũ). Đổi theme lúc chạy: vẽ lại tại chỗ, không dựng lại màn
+let themeOn = false;
+const relogo = () => {
+  if (!SCR) return;
+  SCR.querySelectorAll('.sm-awstile').forEach((x) => { x.innerHTML = String(brandTheo('amazonaws', 22)); });
+  SCR.querySelectorAll('.sm-signin-art > svg').forEach((x) => { const t = document.createElement('template'); t.innerHTML = String(brandTheo('amazonaws', 40)); x.replaceWith(t.content.firstChild); });
+};
 
 // ── AC-382 (FR-238): C-PROD-1 của AWS PROD (cầu /sm/prod, cau/prod_access). Mở màn có PROD thì kiểm lại (moi: cầu hỏi sts); dang_kiem thì hỏi lại
 // mỗi 1,5 giây. Fetch PROD, Push PROD, Save and push PROD dùng JIG.prodBtn/prodGate; lý do là chữ thấy được (prodNote), không chỉ title.
@@ -91,13 +98,14 @@ function drawLocErr(el) {
 JIG.screen('secret', {
   async render(el) {
     el.className = 'sm'; SCR = el;
+    if (!themeOn) { themeOn = true; window.addEventListener('jig-theme', relogo); }
     // Jenkins «View in Secrets» (1.22, L5): sessionStorage jig-secret-o = {service, env, du_an} mở Config matrix đúng ô, rồi xoá khoá
     try { const o = JSON.parse(sessionStorage.getItem('jig-secret-o') || 'null'); if (o && o.service && o.env && (!o.du_an || !window.JIG_DU_AN || o.du_an === window.JIG_DU_AN)) { sessionStorage.removeItem('jig-secret-o'); ui.tab = 'matrix'; ui.cell = { s: String(o.service), e: String(o.env).toUpperCase() }; } } catch { /* kho bị chặn */ }
     try { await readProfiles(); } catch (e) { el.innerHTML = errCard(String(e.message || e), true); el.querySelector('[data-retry]').onclick = () => JIG.screens.secret.render(el); return; }
     watchDo(); // D-76: dò xong thì vẽ lại với đủ env (profile của SIT/PT/UAT có thể chỉ hiện sau lần dò đầu)
     ui.onProd = null;
     if (hasProd()) readProd(true); // AC-382: mở màn có PROD thì kiểm AWS PROD (sts); không chờ, nút PROD «Checking access…» tới khi có kết quả
-    el.innerHTML = JIG.pageHead({ brandName: 'amazonaws', title: 'Secrets', sub: `AWS Secrets Manager · project tag <code>project=${esc(W.tag)}</code>`, actions: `<button class="btn ghost" data-act="console">${icon('external')}AWS console</button>` }) + '<div data-tabs></div><div data-locerr></div><div data-body></div>';
+    el.innerHTML = JIG.pageHead({ brandName: 'amazonaws', title: 'Secrets', sub: `AWS Secrets Manager · project tag <code>project=${esc(W.tag)}</code>`, actions: `<button class="btn ghost sm-aws" data-act="console">${icon('external')}AWS console</button>` }) + '<div data-tabs></div><div data-locerr></div><div data-body></div>';
     el.querySelector('[data-act=console]').onclick = openConsole;
     const body = el.querySelector('[data-body]');
     if (JIG.frameEnv) JIG.frameEnv(() => envNow()); // FR-171, M-SM9: viền PROD theo env của tab Push hay ngăn kéo Fill; tab khác không có env
@@ -182,7 +190,7 @@ function drawList(body) {
     const [k, l1, l2] = sess(cur);
     profEl.innerHTML = `
       <button class="sm-pick" data-pick aria-haspopup="listbox" aria-expanded="false">
-        <span class="sm-awstile">${brand('amazonaws', 22)}</span>
+        <span class="sm-awstile">${brandTheo('amazonaws', 22)}</span>
         <span class="sm-pick-txt"><span class="sm-pick-sub">AWS profile</span><span class="sm-pick-acct">${esc(cur.id)}</span></span>
         <span class="sm-chev">${icon('chevron')}</span>
       </button>
@@ -269,7 +277,7 @@ function drawList(body) {
   function showSigning(p, code, phase, pkce) {
     const c = code || '····-····';
     out.innerHTML = `<div class="card sm-signin">
-      <div class="sm-signin-art">${brand('amazonaws', 40)}<span class="sm-signin-ring ${phase}"></span></div>
+      <div class="sm-signin-art">${brandTheo('amazonaws', 40)}<span class="sm-signin-ring ${phase}"></span></div>
       <h3>${phase === 'open' ? 'Opening the AWS sign-in page…' : pkce ? 'Finish sign-in in your browser' : 'Approve the request in your browser'}</h3>
       ${pkce ? '<p class="muted">Sign in there and click <b>Allow</b>. Jig continues on its own when AWS confirms.</p>'
     : `<p class="muted">Check that the browser shows this code, then click <b>Allow</b>.</p>
@@ -388,7 +396,7 @@ function drawList(body) {
       for (const s of ds) {
         const row = groups.querySelector(`[data-n="${CSS.escape(s.name)}"]`), n = own.find((x) => x.name === s.name);
         if (!row || !n) continue;
-        const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0).trim(); const nr = t.content.firstChild; nr.style.animation = 'none'; nr.classList.add('flash'); row.replaceWith(nr);
+        const t = document.createElement('template'); t.innerHTML = rowHtml(n, 0).trim(); const nr = t.content.firstChild; nr.style.animation = 'flash 1.2s var(--ease)'; nr.classList.add('flash'); row.replaceWith(nr);
       }
       const got = ds.length - (r.bo_qua || []).length, sk = skip + (r.bo_qua || []).length; // AC-632: cầu có thể bỏ thêm tên AWS vừa từ chối
       JIG.toast(`Fetched ${one ? esc(ds[0].svc) : got + ' secrets'} · ${esc(env)} → <code>aws_secrets_${esc(env.toLowerCase())}.json</code>${sk ? ` · ${sk} skipped (your role cannot read ${sk === 1 ? 'it' : 'them'})` : ''}`, sk ? 'warn' : 'ok');
@@ -594,7 +602,7 @@ async function drawMatrix(body) {
     }
     rowsEl.innerHTML = M.hang.map((h) => h.service).filter((s) => !errOnly || envs.some((e) => cell(s, e)[0] === 'err')).map((s, i) => `<div class="sm-mx-row" style="--i:${i}"><span class="sm-mx-svc">${esc(s)}</span>${envs.map((e) => { const [k, g, l] = cell(s, e); return `<button class="sm-mx-c ${k}" data-s="${esc(s)}" data-e="${esc(e)}" data-tip="${esc(l)}">${g}</button>`; }).join('')}</div>`).join('');
   };
-  const read = async () => { const k = await JIG.get('/sm/ma-tran'); if (k.loi) { rowsEl.innerHTML = errCard(k.loi, false); return false; } M = k; draw(body.querySelector('[data-err]').checked); return true; };
+  const read = async () => { const k = await JIG.get('/sm/ma-tran'); if (k.loi) { rowsEl.innerHTML = errCard(k.loi, false); return false; } M = k; const ce = body.querySelector('[data-err]'); if (!ce) return false; draw(ce.checked); return true; };
   await read();
   // FR-222: đổi env ở đây là đổi lựa chọn chung (tab Secrets, Files theo); chỉ vẽ lại cột, không đọc lại /sm/ma-tran
   const fseg = ENVS.length > 1 ? envFilter(() => { envs = mxEnvs(); head(); det.innerHTML = det0; draw(body.querySelector('[data-err]').checked); }) : null;

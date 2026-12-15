@@ -1354,7 +1354,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         #endif
-        web.loadHTMLString("<!doctype html><meta charset=utf-8><style>:root{color-scheme:light dark}body{font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0;color:#778}</style>Starting…", baseURL: nil)
+        web.loadHTMLString("<!doctype html><meta charset=utf-8><style>:root{color-scheme:light dark}body{font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0;color:#888}</style>Starting…", baseURL: nil)
         kiemCau()
     }
 
