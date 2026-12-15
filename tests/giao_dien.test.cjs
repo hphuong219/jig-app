@@ -55,7 +55,7 @@ test('F-V3 (theme Frost): gdSua giữ ten_theme hợp lệ (danh sách window.JI
 
 test('FR-125 giá trị lạ, hỏng, thiếu thì về mặc định; thứ tự luôn đủ bảy mục, không trùng', () => {
   const s = nen();
-  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'], ten_theme: 'midnight', snow: true, motion: 'full', rain: true, lightning: false, set_min: 25, set_max: 60 };  // AC-653: khoá Storm
+  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'], ten_theme: 'midnight', snow: true, snow_dong: false, motion: 'full', rain: true, lightning: false, set_min: 25, set_max: 60 };  // AC-653: khoá Storm; AC-670: snow_dong
   for (const v of [undefined, 'null', '{', '[]', '5', '{"theme":"x","co":99,"font":"url(x)","tco":40,"rail":1,"thu_tu":"a"}', '{"tco":13.5}']) { if (v === undefined) delete s.kho['jig-giao-dien']; else s.kho['jig-giao-dien'] = v; assert.deepStrictEqual(thuong(s.x('gdDoc()')), MAC, String(v)); }
   s.kho['jig-giao-dien'] = '{"thu_tu":["ssh","x","ssh","api"]}';
   assert.deepStrictEqual(thuong(s.x('gdDoc().thu_tu')), ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api']);
