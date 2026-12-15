@@ -355,7 +355,9 @@ try:
     check("AC-114", "End on Host: Host không trả lời thì báo và không ngắt", "loi" in k and "did not disconnect" in k["loi"] and not closed)
     reply["loi"] = ""
     sent.clear()
-    check("AC-114", "End on Host: tắt phiên trên Host rồi mới ngắt", C.ssh_end_on_host("h") == {"ok": True} and closed == ["h"] and sent == [C.script_host_tmux_kill(None, "h")])
+    # AC-647 (Authority duyệt): trước lệnh tắt, End on Host gửi một lệnh thu hồi token GitLab (không có token thì Host không in gì, phản hồi không có trường gitlab)
+    check("AC-114", "End on Host: tắt phiên trên Host rồi mới ngắt", C.ssh_end_on_host("h") == {"ok": True} and closed == ["h"]
+          and sent == [C.script_host_gitlab_logout("h"), C.script_host_tmux_kill(None, "h")])
     check("AC-114", "End on Host khi Phiên đã tắt thì báo", "loi" in C.ssh_end_on_host("khong-co"))
 
     items = [{"id": "@0", "dang": True, "pane": "%0"}, {"id": "@1", "dang": False, "pane": "%4"}]
