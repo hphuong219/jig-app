@@ -303,6 +303,9 @@ html:has(.sh-grid) .view.full{height:100%}
 /* AC-338 (FR-221, M-S14): số tunnel đang sống của Host trên hàng tab, bấm mở Ports */
 .sh-pc{gap:var(--s-2)}
 .sh-pc .badge{height:16px;padding:0 var(--s-3);font-variant-numeric:tabular-nums}
+.sh-gl{gap:var(--s-2)}
+.sh-gl .badge{height:16px;padding:0 var(--s-3);letter-spacing:.04em}
+.sh-gh-het{align-self:center;white-space:nowrap} /* AC-643, AC-673: chỉ báo token GitLab hết hạn cạnh nút Sign in again */
 /* ── Theme Frost (PRD theme Frost 2026-12-14, W6, xet/man-b §4.3): chỉ THÊM luật dưới html[data-theme="frost"], phẳng (ssh_md_rong.test tách luật bằng regex),
    chỉ token (--fr-* của ui/theme/frost.css), không thêm phần tử, không đụng animation (shFloat, shFresh, shGrow, shRoot giữ tên, thời lượng). Terminal và editor
    không trang trí (đọc chữ là chính); Midnight không có luật nào ở đây.

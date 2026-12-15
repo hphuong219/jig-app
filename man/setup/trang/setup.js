@@ -341,7 +341,7 @@ const PANES = {
       + sec('Text and motion', 'Applies at once to the whole app.',
         `<div class="st-opt"><span><b>Text size</b><small>Scales every label and table.</small></span>${segRadio('size', [['sm', 'Small'], ['md', 'Default'], ['lg', 'Large'], ['xl', 'Extra large']], l.size, off)}</div>
           <div class="st-opt"><span><b>Motion</b><small>Calm keeps state changes, drops decorative movement.</small></span>${segRadio('motion', [['full', 'Full'], ['calm', 'Calm']], l.motion)}</div>
-          ${snowRow()}${rainRow()}${setRow()}${gapRow()}
+          ${snowRow()}${dongRow()}${rainRow()}${setRow()}${gapRow()}
           <div class="st-preview"><span class="badge run"><span class="dot run"></span>Running</span><span class="tag">v1.9.2-a0daa5e</span><span>The quick brown fox approves build #412.</span></div>`)
       + sec('Layout', 'Where the tool rail and side panels sit.',
         `<div class="st-opt"><span><b>Rail labels</b><small>Icon-only gives the screen more room.</small></span>${segRadio('railIcon', [['0', 'Icon and label'], ['1', 'Icon only']], l.railIcon ? '1' : '0')}</div>
@@ -382,6 +382,14 @@ const themeName = (t) => `<b>${esc(t.name)}</b>${t.soon ? '<span class="badge">C
 // D-F2: tuyết chỉ ở Frost; khoá snow (mặc định bật) trong jig-giao-dien, shell đọc qua sự kiện jig-theme của ui/theme-dau.js. Calm, reduced-motion: shell không vẽ tuyết.
 const snowOn = () => lookRaw().snow !== false;
 const snowRow = () => { const off = themeNow() !== 'frost'; return `<label class="st-opt st-snow" data-snow-row><span><b>Snowfall</b><small>Snow drifts over every screen. Stops when Motion is Calm.</small></span><span data-tipw ${off ? 'data-tip="Frost theme only"' : ''}><input type="checkbox" class="switch" data-snow aria-label="Snowfall" ${snowOn() ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+// AC-671 (PRD Frost tuyết đọng, D-T12, FR-309, M-ST21): tuyết đọng (snow_dong, mặc định TẮT, đúng như gdSua của ui/chung.js: chỉ nhận true) ngay dưới Snowfall.
+// Khoá hai điều kiện theo mẫu gapTip: theme ≠ frost → «Frost theme only» trước, rồi Snowfall tắt → «Turn on Snowfall first». Calm không khoá (shell tự dừng).
+// Ghi qua lookSet như snow, không qua Save, không gửi app. Preview thẻ Frost không vẽ lớp đọng.
+const snowD = (d) => (d && typeof d.snow === 'boolean' ? d.snow : snowOn());
+const dongOn = (d) => (d && typeof d.snow_dong === 'boolean' ? d.snow_dong : lookRaw().snow_dong === true);
+const dongTip = (d) => (themeNow() !== 'frost' ? 'Frost theme only' : !snowD(d) ? 'Turn on Snowfall first' : '');
+const dongRow = () => { const tip = dongTip(); return `<label class="st-opt st-dong" data-dong-row><span><b>Settled snow</b><small>Snow builds up along the bottom edge over 15 minutes. Stops when Motion is Calm.</small></span><span data-tipw ${tip ? `data-tip="${tip}"` : ''}><input type="checkbox" class="switch" data-dong aria-label="Settled snow" ${dongOn() ? 'checked' : ''} ${tip ? 'disabled' : ''}></span></label>`; };
+const dongMark = (b, d) => { const tip = dongTip(d); lockRow(b && b.querySelector('[data-dong]'), dongOn(d), !!tip, tip); };
 // AC-661 (PRD theme Storm, D-S12, M-ST20): mưa (rain, mặc định bật) và sét (lightning, mặc định tắt) chỉ ở Storm; luôn hiện, khoá kèm «Storm theme only» ở theme khác.
 // Calm không khoá (shell tự dừng). Ghi qua lookSet như snow, không qua Save, không gửi app. Khoá rain/lightning của detail jig-theme không liệt kê được: đọc thẳng.
 const rainOn = (d) => (d && typeof d.rain === 'boolean' ? d.rain : lookRaw().rain !== false);
@@ -451,6 +459,7 @@ function themeMark(b, d) {
   lockRow(b.querySelector('[data-snow]'), snowOn(), th !== 'frost', 'Frost theme only');
   lockRow(b.querySelector('[data-rain]'), rainOn(d), th !== 'storm', 'Storm theme only');
   lockRow(b.querySelector('[data-set]'), setOn(d), th !== 'storm', 'Storm theme only');
+  dongMark(b, d);
   gapMark(b, d);
 }
 function lockRow(i, on, off, tip) {
@@ -656,7 +665,7 @@ const WIRE = {
       lookSet({ theme: 'dark', ten_theme: id }); try { if (typeof JIG.setTheme === 'function') JIG.setTheme(id); } catch { /* lõi chưa có */ }
       themeMark(b); JIG.toast('Theme applied'); // F-ST1: không vẽ lại pane, màu chuyển mượt (html.jig-doi-theme của ui/theme-dau.js)
     }; });
-    themePaint(b); wireSwitch(b, '[data-snow]', 'snow', 'Snowfall'); wireSwitch(b, '[data-rain]', 'rain', 'Rain'); wireSwitch(b, '[data-set]', 'lightning', 'Lightning', () => gapMark(b)); wireGap(b);
+    themePaint(b); wireSwitch(b, '[data-snow]', 'snow', 'Snowfall', () => dongMark(b)); wireSwitch(b, '[data-dong]', 'snow_dong', 'Settled snow'); wireSwitch(b, '[data-rain]', 'rain', 'Rain'); wireSwitch(b, '[data-set]', 'lightning', 'Lightning', () => gapMark(b)); wireGap(b);
     b.querySelectorAll('.st-seg input').forEach((r) => { r.onchange = () => {
       const v = r.value, n = r.getAttribute('name');
       if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v }); else if (n === 'railIcon') lookSet({ rail: v === '1' ? 'icon' : 'chu' });

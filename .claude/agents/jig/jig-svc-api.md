@@ -55,17 +55,32 @@ Xem bước còn thiếu bằng `python3 .sas-jig/sword/sj_dau.py AC-n`.
 
 **Ở cả ba kiểu, báo cáo cho jig-lead tối đa 10 dòng**, gồm: đã làm gì, tên tệp hoặc commit, chưa làm gì, câu hỏi. Chi tiết để trong tệp. Báo xong thì dừng.
 
-## Ghi nhớ — làm TRƯỚC khi báo cáo
-Ghi vào `.claude/agent-memory/jig-svc-api/MEMORY.md` những gì lần sau cần biết mà không suy ra được từ mã, git, PRD hay `units.toml`:
-- bẫy đã dính ở màn này và cách tránh;
-- quyết định của Authority về màn này, kèm ngày và mã (FR-n, AC-n);
-- test hay chập chờn, cách thử tay nhanh nhất, cổng và thư mục thử riêng;
-- điều đã hứa với chủ khác: hợp đồng route, tên sự kiện, khuôn dữ liệu.
+## Bộ não — đọc đầu phiên, ghi TRƯỚC khi báo cáo
+Thư mục `.claude/agent-memory/jig-svc-api/` là bộ não của bạn. Chỉ ghi điều lần sau cần biết mà không suy ra được từ mã, git, PRD hay `units.toml`.
+
+| Tệp | Chứa gì | Khi nào mở |
+|---|---|---|
+| `MEMORY.md` | Phản xạ, Chỉ mục, Đang dở | Tự nạp mỗi phiên |
+| `quyet-dinh.md` | Quyết định Authority về màn **còn hiệu lực**, kèm ngày và mã (D-n, FR-n, AC-n) | Trước khi đề xuất AC, khi lời người dùng có vẻ trái điều đã chốt |
+| `bay.md` | Bẫy đã dính: dấu hiệu nhận ra, cách tránh | Mọi phiên LÀM; phiên XÉT khi triệu chứng giống |
+| `hop-dong.md` | Điều đã hứa với chủ khác: route, sự kiện, khuôn dữ liệu, token CSS; cặp màn hay đổi cùng | Khi sửa chỗ chủ khác dựa vào |
+| `thu.md` | Cách thử tay nhanh nhất, test chập chờn, cổng và thư mục thử riêng | Trước khi chạy test hay thử tay |
+| `nhat-ky.md` | Ghi thô sau mỗi phiên, chưa xếp | Không cần đọc; là hàng chờ để gộp |
+| `<chủ-đề>.md` | Chủ đề dài (một cơ chế, một sự cố lớn) | Theo dòng trỏ trong Chỉ mục |
+
+`MEMORY.md` chỉ có ba mục, tổng dưới 80 dòng:
+1. `## Phản xạ` — tối đa 15 điều phải nhớ trước khi đụng màn, mỗi điều trỏ tệp chi tiết (`→ bay.md`).
+2. `## Chỉ mục` — mỗi tệp một dòng: tên, chứa gì, khi nào mở.
+3. `## Đang dở` — câu chờ Authority, việc treo, kèm ngày. Xong thì xoá.
 
 Cách ghi:
-- Mỗi điều một dòng: `- YYYY-MM-DD [AC-n] điều cần nhớ`.
-- Điều cũ sai thì sửa hoặc xoá dòng đó. Không thêm dòng mâu thuẫn.
-- `MEMORY.md` dưới 150 dòng (chỉ 200 dòng đầu được nạp). Chủ đề dài thì tách ra `<chủ-đề>.md`, để lại một dòng trỏ tới nó.
+- Mỗi dòng một ý, dưới 200 ký tự: `- YYYY-MM-DD [mã] điều cần nhớ`.
+- **Ghi đè, không cộng dồn.** Điều cũ sai thì sửa thẳng dòng đó; quyết định bị đảo thì thay dòng cũ, thêm `(thay bản DD-MM)`. Không để hai dòng mâu thuẫn cùng tồn tại.
+- Biết ngay điều thuộc tệp nào thì ghi thẳng vào tệp đó; chưa chắc thì ghi `nhat-ky.md`.
+- Điều đã vào mã, test, git hay PRD thì xoá khỏi não.
+
+Củng cố (dọn) — làm cuối phiên khi `nhat-ky.md` quá 30 dòng hoặc `MEMORY.md` quá 80 dòng:
+gộp `nhat-ky.md` vào các tệp chủ đề rồi làm rỗng nó; xoá điều hết đúng hay trùng; rút Phản xạ về điều hay dùng nhất.
 
 Không ghi:
 - cấu trúc mã hay nội dung commit (đã có trong git);

@@ -1,0 +1,25 @@
+# Thử SSH: cách nhanh, cổng, thư mục
+- 2026-12-15 Máy làm việc /Users/phuonglh/jig-app là Mac (tmux/sshd/homebrew): e2e chạy tại chỗ.
+- 2026-12-15 Ở /Users/phuonglh/jig-app KHÔNG có shield.py (chỉ .sas-jig/shield/{mac,do}.py): chạy make ranh-gioi + make test-man MAN=ssh, báo lead check còn thiếu.
+- 2026-12-01 [?] Bố cục cũ (worktree factory-agent): shield check trên Mac cần git archive sang thư mục thử, git init + commit mang mã AC, chép tệp mình rồi git add.
+- 2026-12-01 ssh không tương tác sang Mac: `export PATH=/opt/homebrew/bin:$PATH` (thiếu node/tmux), không có lệnh timeout.
+- 2026-12-01 zsh của Mac: không viết `echo ===X` (lỗi «= not found»). Thư mục thử riêng ~/jig-thu-<việc>; ~/jig-thu-ssh-md là của phiên khác.
+- 2026-12-01 Hook guard_commit đọc `-m` tách rời: `commit -qm "..."` bị chặn, viết `commit -q -m "..."` (kể cả git trong ssh sang Mac).
+- 2026-12-01 [AC-188] e2e Midnight /ssh: `THU_NHA=1 CONG=<cổng> /bin/bash tests/e2e_thu.sh man/ssh/tests/e2e_md_rong.sh` (CDP 127.0.0.1:9222, ~2 phút).
+- 2026-12-01 [AC-188] (tiếp) e2e_thu.sh dựng cầu thử + sshd thử, Host srv có nhà $T/nha. Đột biến: rsync bản thứ hai, sed bỏ dòng sửa, chạy cổng khác.
+- 2026-12-02 [AC-336] e2e_ssh_midnight_wk.sh tự qua e2e_thu.sh khi T chưa đặt: `python3 .sas-jig/shield/mac.py e2e tests/e2e_ssh_midnight_wk.sh`.
+- 2026-12-02 [AC-336] Giết master trong e2e: `/usr/bin/ssh -F $T/cfg -o ControlPath=$T/dk/%n -O exit srv`.
+- 2026-12-15 [AC-639] e2e cầu không trình duyệt: man/ssh/tests/e2e_claude_nguy.sh (curl POST có Origin, đọc pane bằng tmux -L $SOCK capture-pane; CONG=8475, ~40 giây).
+- 2026-12-02 [AC-337] Đo 1:1 SSH: `make do-1-1-mac MAN=ssh TRANG_THAI=tat-ca CONG=<≥8571>` chạy nền từ .203; trang_thai.cjs không có trạng thái Ports (M-S11).
+- 2026-12-02 [AC-318] Harness sh_nap.cjs để JIG_TERM='' (không xterm): test sh-term.js import thẳng module với Terminal/FitAddon/WebSocket/ResizeObserver giả.
+- 2026-12-02 [AC-318] (tiếp) Mẫu là napTerm() cuối man/ssh/tests/ssh_midnight.test.cjs; trả lại window sau test.
+- 2026-12-03 [AC-353] sh_nap: W dùng chung giữa các test; test đặt W.webkit/JIG_TERM phải trả lại trong finally.
+- 2026-12-03 [AC-353] Lệnh shell giả: S.W.dispatchEvent({type:'message',origin,source:S.W.parent,data:{jig:'lenh',k}}). Chờ tách 3 giây: giả Date.now.
+- 2026-12-15 Đột biến trang SSH nhanh: chép ui/ + man/ vào scratchpad (sh_nap chỉ cần hai thư mục), python replace sh.js, node --test ở bản chép (~4 giây).
+- 2026-12-14 Log Jig thật: ~/Library/Logs/fa-cau-jenkins.log (có giờ: SSH-MO/TAT/NOI-LAI/DOI-MANG); jig-thao-tac.jsonl chỉ việc ghi.
+- 2026-12-14 (tiếp) fa-devops-console.err là access log cầu, KHÔNG giờ, ghi từ lần cầu khởi động. Không nơi nào ghi phím/nội dung terminal.
+- 2026-12-14 App giành front: `/usr/bin/log show --last 100m --style compact --predicate 'subsystem == "com.apple.processmanager"'` (zsh: `log` là builtin).
+- 2026-12-14 (tiếp) Lọc thêm eventMessage CONTAINS "SetFrontProcess" hoặc "BringForward:". /setup/nghi + /ket-noi đi cặp = cửa sổ vừa hiện lại.
+- 2026-12-15 Hook guard_commit chặn `commit -F -` (heredoc): dùng nhiều `-m`.
+- 2026-12-15 [AC-675] e2e_thu.sh trên .203: chép sang scratchpad, bỏ dòng Darwin, NGUON/G0 từ env, tmux/python3 ở /usr/bin, `sed -i` (không ''), PATH Host bỏ homebrew; truyền E2E_TMUX/E2E_PY cho kịch bản (e2e_gitlab_login.sh đọc). sshd không root chạy được (UsePAM no). e2e_gitlab_login ~12 giây.
+- 2026-12-15 [AC-675] (tiếp) Đặt biến (vd CAU_GITLAB_LOGIN_LENH=$G/…) trong một tệp chay.sh, không trên dòng lệnh: don() của e2e_thu `pkill -f "$G/"` giết luôn timeout/env mang đường đó (Terminated, mất log vì rm -rf $G). Đột biến: git ls-files | tar sang scratchpad/mN, NGUON=mN, CONG khác.
