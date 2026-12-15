@@ -608,7 +608,11 @@ test('FR-168, FR-169 bộ icon: màn chỉ dùng icon(), brand() của ui/jig.js
   for (const b of ["brandTheo('helm', 10, { tile: true })", "brandTheo('sonarqube', 16)", "brandName: 'jenkins'"]) assert.ok(js.includes(b), b);
   assert.ok(!/[^.\w]brand\(/.test(js.replace(/\/\/.*$/gm, '')), 'không gọi brand() trực tiếp (logo màu lọt sang Frost)');
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, ''); // chú thích đầu tệp nêu tên các lớp chung: chỉ xét luật CSS
-  for (const k of ['.jk-live', '.jk-ring', '.jk-steps', '.jk-step{', '.jk-bar{', '.jk-note{', '.jk-pipe', '.jk-prod', '.jk-f{', '.jk-bar-top']) assert.ok(!rules.includes(k), 'không khai lại lớp chung ' + k);
+  // AC-652 (FR-302): ngoại lệ hẹp, có chủ ý — chỉ trong hàng Latest builds: stepper gói dòng, basis của nối (Midnight 6, Frost 12) để gói đúng lúc; không đổi hình ô/nối
+  const ngoaiLe = ['.jk-row .jk-steps{flex-wrap:wrap;row-gap:4px}', '.jk-row .jk-bar{flex-basis:6px}', 'html[data-theme="frost"] .jk-row .jk-bar{flex-basis:12px}'];
+  for (const l of ngoaiLe) assert.equal(rules.split(l).length, 2, 'ngoại lệ AC-652 có đúng một lần: ' + l);
+  const rulesKhac = ngoaiLe.reduce((r, l) => r.replace(l, ''), rules);
+  for (const k of ['.jk-live', '.jk-ring', '.jk-steps', '.jk-step{', '.jk-bar{', '.jk-note{', '.jk-pipe', '.jk-prod', '.jk-f{', '.jk-bar-top']) assert.ok(!rulesKhac.includes(k), 'không khai lại lớp chung ' + k);
 });
 
 // ── AC-373 (FR-235): nút ghi của env ở cụm prod theo C-PROD-1 của Jenkins PROD (/jenkins/quyen), thành phần AC-369 (prodNote, data-pg-tat) ──

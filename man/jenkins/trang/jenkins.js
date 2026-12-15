@@ -499,6 +499,12 @@ JIG.screen('jenkins', {
 
     let resort = false;
     const track = (el, k, leave) => { if (!el || el.dataset.hov) return; el.dataset.hov = '1'; el.addEventListener('mouseenter', () => { hover[k] = true; }); el.addEventListener('mouseleave', () => { hover[k] = false; if (leave) leave(); }); };
+    // AC-652 (FR-302): số stage lớn nhất của các hàng đang hiện, đặt một lần trên .jk-list (mỗi hàng là grid riêng: biến chung thì cột Pipeline, Argo thẳng mọi hàng)
+    function nst(box) {
+      const list = box.closest('.jk-list'); if (!list) return;
+      const n = Math.max(0, ...[...box.querySelectorAll('.jk-row')].map((r) => r.querySelectorAll('.jk-step').length));
+      if (n) list.style.setProperty('--jk-nst', String(n)); else list.style.removeProperty('--jk-nst');
+    }
     function drawRows(anim) {
       const box = body.querySelector('[data-rows]'); if (!box) return;
       resort = false;
@@ -513,6 +519,7 @@ JIG.screen('jenkins', {
       js.forEach((j) => { j.flash = false; });
       if (pinAt) box.querySelector(`.jk-row[data-k="${cssEsc(pinAt[0])}"]`)?.querySelectorAll('.jk-ab')[pinAt[1]]?.classList.add('pin');
       fresh.clear();
+      nst(box);
       sonarBar(); thieuLine();
       const c = box.querySelector('[data-clear]'); if (c) c.onclick = () => { S.filter = 'all'; S.mine = false; S.q = ''; JIG.store.set('jk-mine', false); draw(false); };
     }
@@ -752,6 +759,7 @@ JIG.screen('jenkins', {
         if (r.querySelector('.jk-ab.pin')) return; // popover image đang ghim: giữ hàng tới khi bỏ ghim
         r.replaceWith(fromHTML(rowHTML(j, 0))); j.flash = false;
       });
+      nst(box);
       sonarBar();
       resort = true; // xếp lại một lần khi chuột rời vùng hàng (track)
       if (argoGo) argoTick();

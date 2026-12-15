@@ -4669,3 +4669,15 @@ title = "Jenkins ở theme Frost: icon trạng thái .jk-si (ok/err/warn/idle/ru
 scope = ["man/jenkins/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-650' man/jenkins/tests/jenkins_frost_icon.test.cjs"
 falsifier = "Trả jenkins.css cũ thì test so computed style .jk-si với .jk-step và test thang cỡ đỏ; trả jenkins.js cũ thì test glyph (còn hourglass) và test đổi theme lúc chạy đỏ; Midnight đổi thì jenkins_1_1_dom đỏ"
+
+[[unit]]
+id = "AC-652"
+type = "AC"
+fr = ["FR-302"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Bảng Latest builds (Frost và Midnight, bảng đơn và multi): cột Pipeline rộng theo số stage lớn nhất (--jk-nst trên .jk-list), lấy chỗ của Service (Frost ≥180), stepper gói dòng khi hẹp; hàng 14 và 9 stage ở 1280/1640 px không đè .jk-ag/.jk-who, .jk-ag thẳng cột; ≤6 stage (Frost) / ≤8 (Midnight) lưới không đổi"
+scope = ["man/jenkins/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-652' man/jenkins/tests/jenkins_cot_pipeline.test.cjs"
+falsifier = "Frost giữ 224px cố định; đặt --jk-nst theo từng hàng; bỏ flex-wrap; đổi lưới khi ≤6 stage; Midnight giữ lưới cũ hoặc bỏ basis 6 — mỗi cái làm test AC-652 đỏ"
+after = ["AC-650"]

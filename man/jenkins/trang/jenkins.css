@@ -23,7 +23,13 @@
 .jk-list .card-head{flex-wrap:wrap}
 .jk-list .search .input{width:200px;height:30px}
 .jk-mine{display:inline-flex;align-items:center;gap:var(--s-4);font-size:var(--fs-sm);color:var(--ink-2);cursor:pointer;white-space:nowrap}
-.jk-grid{grid-template-columns:20px minmax(170px,1fr) minmax(230px,1.1fr) 190px 112px 336px}
+.jk-grid{grid-template-columns:20px minmax(170px,1fr) minmax(clamp(230px,calc(var(--jk-nst,6)*28px - 6px),calc(100% - 888px)),1.1fr) 190px 112px 336px}
+/* AC-652 (FR-302): cột Pipeline rộng theo số stage lớn nhất của các hàng đang hiện (--jk-nst đặt trên .jk-list bởi jenkins.js, chung mọi hàng nên cột Argo thẳng):
+   Midnight 28 px/stage (ô 22 + nối tối thiểu 6), Frost 40 px/stage (ô 20 + 4 + nối 12 + 4). Chỉ nới tới mức Service còn tối thiểu (calc(100% - các cột khác - khe));
+   ≤ 8 stage Midnight (multi ≤ 7), ≤ 6 stage Frost: clamp trả đúng số cũ (lưới như prototype/zip). Hẹp hơn thì stepper gói dòng, không cắt (không giấu stage đang chạy/hỏng).
+   Nối Midnight lấy basis 6 (= min) để dòng chỉ gói khi thật sự không vừa (cỡ cuối như cũ: cùng phần dư chia đều). */
+.jk-row .jk-steps{flex-wrap:wrap;row-gap:4px}
+.jk-row .jk-bar{flex-basis:6px}
 .jk-sort{background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .jk-sort:hover{color:var(--ink)}
 .jk-r{text-align:right}
@@ -117,7 +123,7 @@
 .jk-tconf{display:grid;grid-template-columns:1fr 1fr auto auto;gap:var(--s-4);align-items:end}
 
 @media (max-width:1300px){
-  .jk-grid{grid-template-columns:20px minmax(150px,1fr) 220px 170px 100px 330px}
+  .jk-grid{grid-template-columns:20px minmax(150px,1fr) clamp(220px,calc(var(--jk-nst,6)*28px - 6px),calc(100% - 830px)) 170px 100px 330px}
   .jk-list .search .input{width:160px}
 }
 .jk-wb{height:18px;padding:0 var(--s-3);font-size:10.5px}.jk-wb svg{width:11px;height:11px}
@@ -142,8 +148,8 @@
 
 /* ── Phần thêm của Jig, giữ tính năng 1.22 trong khung prototype (§9 M-J8 đến M-J11, L2) ── */
 /* M-J11: cột Project khi workspace nhiều Project */
-.jk-grid.jk-multi{grid-template-columns:20px 110px minmax(150px,1fr) minmax(210px,1.1fr) 190px 112px 336px}
-@media (max-width:1300px){.jk-grid.jk-multi{grid-template-columns:20px 96px minmax(130px,1fr) 200px 170px 100px 330px}}
+.jk-grid.jk-multi{grid-template-columns:20px 110px minmax(150px,1fr) minmax(clamp(210px,calc(var(--jk-nst,6)*28px - 6px),calc(100% - 990px)),1.1fr) 190px 112px 336px}
+@media (max-width:1300px){.jk-grid.jk-multi{grid-template-columns:20px 96px minmax(130px,1fr) clamp(200px,calc(var(--jk-nst,6)*28px - 6px),calc(100% - 918px)) 170px 100px 330px}}
 .jk-proj{min-width:0;font-size:var(--fs-xs);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* M-J11: dòng repo không có build ở env, dưới bảng */
 .jk-thieu{margin:0;padding:var(--s-4) var(--s-6);font-size:var(--fs-xs)}
@@ -212,7 +218,7 @@
    (--fr-* của ui/theme/frost.css), không thêm phần tử. Thẻ .jk-list, .jk-cmp, .jk-hist, .jk-batch là .card: rim, vân, gradient, bóng sâu có từ ui/ui.css
    (không overflow:hidden, popover pod .jk-agpop tràn được). Stepper, chip đọc là lớp chung: bản Frost ở ui/ui.css.
    Ô đếm (.stitch-kpi): cao 82, ô icon 40, số 24/600, viền theo trạng thái (All tím --fr-hi-border, Running trung tính, Failed/Success 25 %), ô đang lọc
-   viền 55 % (All: tím) + vạch đáy; trừ ô khung xương (để shimmer tách khỏi nền). Bảng vừa cột 1088 (cột cố định, Actions 292: nút chữ không icon như zip), hàng ~64,
+   viền 55 % (All: tím) + vạch đáy; trừ ô khung xương (để shimmer tách khỏi nền). Bảng vừa cột 1088 (cột cố định, trừ Pipeline nới theo số stage khi > 6: AC-652; Actions 292: nút chữ không icon như zip), hàng ~64,
    thanh SonarQube nằm trên hàng tiêu đề cột (order, như zip), hàng hỏng tô cả hàng --fr-err-bg 20 % (hàng chạy/chờ giữ dải màu: màu mang nghĩa), icon trạng thái là vòng nét không quầng, chip #id trung tính,
    pod Argo là vòng tròn 20 nền container viền màu trạng thái, popover bo 24 kính mờ; hàng có popover nổi trên hàng sau
    (rowIn fill both tạo stacking context nên hàng sau đè popover: lỗi có cả ở Midnight, chưa sửa vì Midnight không đổi). Bỏ quầng thừa (icon lỗi, nút sửa khi rê).
@@ -239,8 +245,10 @@ html[data-theme="frost"] .jk-pop{animation:jkPop .45s var(--ease-spring),jkPopFr
 @keyframes jkPopFr{40%{color:var(--c,var(--accent));text-shadow:0 0 14px color-mix(in srgb,var(--c,var(--accent)) 75%,transparent)}}
 html[data-theme="frost"] .jk-sub{font-size:var(--fs-md);color:var(--ink-2)}
 html[data-theme="frost"] .jk-list .search .input{width:236px}
-html[data-theme="frost"] .jk-grid{grid-template-columns:20px minmax(0,1fr) 224px 150px 104px 292px}
-html[data-theme="frost"] .jk-grid.jk-multi{grid-template-columns:20px 72px minmax(0,1fr) 224px 150px 96px 292px}
+/* AC-652: Pipeline 224 như zip khi ≤ 6 stage; nhiều hơn thì 40 px/stage, Service còn ≥ 180 (806 = 20 + 180 + 150 + 104 + 292 + 5 khe 12; multi 882). Nối Frost giữ 12 khi gói dòng. */
+html[data-theme="frost"] .jk-grid{grid-template-columns:20px minmax(0,1fr) clamp(224px,calc(var(--jk-nst,6)*40px - 20px),calc(100% - 806px)) 150px 104px 292px}
+html[data-theme="frost"] .jk-grid.jk-multi{grid-template-columns:20px 72px minmax(0,1fr) clamp(224px,calc(var(--jk-nst,6)*40px - 20px),calc(100% - 882px)) 150px 96px 292px}
+html[data-theme="frost"] .jk-row .jk-bar{flex-basis:12px}
 html[data-theme="frost"] .jk-row{padding-top:var(--s-4);padding-bottom:var(--s-4)}
 html[data-theme="frost"] .jk-row.st-failed{background-image:linear-gradient(color-mix(in srgb,var(--fr-err-bg) 20%,transparent),color-mix(in srgb,var(--fr-err-bg) 20%,transparent))}
 /* Icon trạng thái (cột đầu hàng) = ô stepper Frost cùng trạng thái (ui.css .jk-step s-*): vòng 20, viền 1 px, icon 12, nét 1.8 của icon(), cùng màu;
