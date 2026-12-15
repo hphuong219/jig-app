@@ -314,7 +314,7 @@ kiem("AC-280", "mr-mot: đọc lại một MR theo cùng khuôn hàng", rc == 0 
 other = {**GL, P + "1": [200, {**GL[P + "1"][1], "references": {"full": "g/khac/svc!1"}}]}
 rc, out, err, _ = chay_gl(T, "mr-mot", "5", "1", gl=other)
 kiem("AC-280", "MR ngoài nhóm của Project: từ chối (JIG_LOI tu_choi 404), không trả dữ liệu", rc == 1 and "JIG_LOI tu_choi 404" in err, [rc, out, err])
-kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr, unapprove_mr, close_mr)",
+kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr, close_mr)",
      isinstance(json.loads(chay_gl(T, "mr-mot", "5", "1", gl=GL)[1].strip().splitlines()[-1]).get("mr"), dict))
 
 # ── AC-504 (FR-272): mr-mot nhiều cặp pid:iid, chỉ các MR đã tick ──
@@ -373,8 +373,9 @@ x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
 kiem("AC-283", "phần đọc lỗi ghi riêng ở loi_phan (job 403), phần khác vẫn có", x.get("loi_phan") == {"chang": "JIG_LOI quyen 403"} and x.get("tep"), [rc, err, x.get("loi_phan")])
 
 # ── Ghi ──
-rc, out, err, calls = chay_gl(T, "mr-bo-duyet", "5", "1", gl=GL)
-kiem("AC-280", "mr-bo-duyet: POST …/unapprove, in OK", rc == 0 and out.startswith("OK") and [c for c in calls if "m" in c] == [{"m": "POST", "path": "projects/5/merge_requests/1/unapprove", "data": {}}], [rc, out, calls])
+for lenh in (("mr-bo-duyet", "5", "1"), ("mr-duyet", "5:1:" + "a" * 40)):
+    rc, out, err, calls = chay_gl(T, *lenh, gl=GL)
+    kiem("CR-bo-approve", f"{lenh[0]}: lệnh approve đã gỡ (duyệt MR làm trên GitLab): từ chối, không gửi gì", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL)
 kiem("AC-282", "mr-dong: PUT …/merge_requests/1 với state_event=close", rc == 0 and [c for c in calls if "m" in c] == [{"m": "PUT", "path": "projects/5/merge_requests/1", "data": {"state_event": ["close"]}}], [rc, out, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL, http={"PUT projects/5/merge_requests/1": [403, {"message": "403 Forbidden"}]})
@@ -388,28 +389,4 @@ rc, out, err, calls = chay_gl(T, "mr-gop", "5", "1", "a" * 40, "1", "1", gl=GL, 
 kiem("AC-281", "ca biên: MR có commit mới (409): thoát 1, «GitLab 409»", rc == 1 and out.startswith("GitLab 409"), [rc, out])
 src = (G / "jig_mr.py").read_text(encoding="utf-8")
 kiem("AC-283", "MARK của gl_cmd.py bằng MARK của jig_mr.py", 'MARK = "<!-- jig-check:new-env-variables -->"' in src)
-# AC-519 (FR-272): mr-duyet pid:iid:sha … — POST …/approve kèm sha từng MR, tối đa 4 cùng lúc, {"kq": {"pid:iid": [rc, out]}}, thoát 0
-from gia_gitlab import chong_nhau, ghi_luc  # noqa: E402
-A = "a" * 40
-rc, out, err, calls = chay_gl(T, "mr-duyet", f"5:1:{A}", f"5:2:{A}", gl=GL)
-try:
-    kq = json.loads(out.strip().splitlines()[-1])
-except (IndexError, ValueError):
-    kq = {}
-kiem("AC-519", "mr-duyet 5:1:sha 5:2:sha: hai POST …/approve kèm sha, in {kq: {\"5:1\": [0, \"OK …\"], …}}, thoát 0",
-     rc == 0 and set(kq) == {"kq"} and set(kq["kq"]) == {"5:1", "5:2"} and all(v[0] == 0 and v[1].startswith("OK ") for v in kq["kq"].values())
-     and sorted((c["path"], c["data"]["sha"][0]) for c in calls if "m" in c) == [("projects/5/merge_requests/1/approve", A), ("projects/5/merge_requests/2/approve", A)], [rc, out, err, calls])
-rc, out, err, calls = chay_gl(T, "mr-duyet", f"5:1:{A}", f"5:2:{A}", f"5:3:{A}", gl=GL, http={"POST projects/5/merge_requests/2/approve": [302, {}],
-                                                                                   "POST projects/5/merge_requests/3/approve": [403, {"error": "insufficient_scope"}]})
-kq = (json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}).get("kq", {})
-kiem("AC-519", "mr-duyet: 3xx không phải đã duyệt («GitLab 302»), 403 giữ nguyên chuỗi insufficient_scope; MR lỗi không chặn MR khác",
-     rc == 0 and kq.get("5:1", [9])[0] == 0 and kq.get("5:2") == [1, "GitLab 302"] and kq.get("5:3", [0])[0] == 1 and "GitLab 403" in kq["5:3"][1] and "insufficient_scope" in kq["5:3"][1], [rc, out, err])
-os.environ["GL_TRE"] = "0.3"
-rc, out, err, calls = chay_gl(T, "mr-duyet", *[f"5:{i}:{A}" for i in range(1, 9)], gl=GL)
-os.environ.pop("GL_TRE")
-w = ghi_luc(T)
-kiem("AC-519", f"mr-duyet 8 MR, GL_TRE 0,3: nhiều nhất {chong_nhau(w)} lời gọi ghi cùng lúc (2..4), xong trong {w[-1]['t1'] - w[0]['t0']:.2f} s < 0,9 s" if w else "mr-duyet 8 MR",
-     rc == 0 and len(w) == 8 and 2 <= chong_nhau(w) <= 4 and w[-1]["t1"] - w[0]["t0"] < 0.9, [rc, out, err])
-rc, out, err, calls = chay_gl(T, "mr-duyet", f"5:1:{A}", gl=GL, du_an="khong-co")
-kiem("AC-519", "mr-duyet với Project không có: không gửi, thoát khác 0", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
 sys.exit(1 if sai() else 0)

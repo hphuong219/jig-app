@@ -70,9 +70,7 @@ if C == "mr-mot":  # AC-504: chỉ MR của Project trong tiến trình con (JIG
     iid = {"pay": 1, "tool": 2, "ba": 3}.get(M, 9)
     want = {tuple(int(x) for x in v.split(":")) for v in sys.argv[2:] if ":" in v}
     print(json.dumps({"mr": [{"pid": 5, "repo": "svc", "iid": iid, "tieu_de": M, "url": "", "sha": "sha-" + M, "nguon": "f", "dich": "main", "tac_gia": "x", "luc": "1", "nhap": False,
-                              "xung_dot": False, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": True}] if (5, iid) in want else [], "loi_repo": {}}))
-elif C == "mr-duyet":  # AC-519: Approve của màn Git gửi qua gl_cmd.py mr-duyet pid:iid:sha …
-    print(json.dumps({"kq": {v.rsplit(":", 1)[0]: [0, "OK"] for v in sys.argv[2:]}}))
+                              "xung_dot": False, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": True, "gop": "mergeable", "quyen_gop": True}] if (5, iid) in want else [], "loi_repo": {}}))
 else: print("OK")
 """ % str(GOI))
 (T / "gia/argo_token.py").write_text("""
@@ -250,8 +248,8 @@ xong()
 r = http("/duyet/nhieu", {"muc": than("tool")["muc"] + than("ba")["muc"], "ma_xn": ""}, "tool", WB)[1]
 check("AC-207", "hai dòng của hai Project trong một yêu cầu: chỉ dòng của Project trong yêu cầu đi", sorted(bool(x.get("ok")) for x in r["kq"]) == [False, True] and [x[:3] for x in goi() if x[1] == "answer"] == [["tool", "answer", bd["tool"]["url"]]], [r, goi()])
 xong()
-r = [http("/mr/duyet", {"muc": [{"pid": 5, "iid": 2, "sha": "sha-tool"}], "ma_xn": ""}, m, WB)[1]["kq"][0] for m in ("pay", "tool")]
-check("AC-207", "duyệt MR của tool: gửi ở pay thì không gửi gì, gửi ở tool thì đúng một lệnh", "no longer open" in r[0]["loi"] and r[1].get("ok") and [x[:2] for x in goi() if x[1] == "mr-duyet"] == [["tool", "mr-duyet"]], [r, goi()])
+r = [http("/mr/gop", {"pid": 5, "iid": 2, "sha": "sha-tool", "dich": "main", "ma_xn": ""}, m, WB)[1] for m in ("pay", "tool")]
+check("AC-207", "merge MR của tool: gửi ở pay thì không gửi gì, gửi ở tool thì đúng một lệnh", "no longer open" in r[0].get("loi", "") and r[1].get("ok") and [x[:2] for x in goi() if x[1] == "mr-gop"] == [["tool", "mr-gop"]], [r, goi()])
 r = [http("/argo/sync/mo", {"app": "tag-tool-svc"}, m, WB)[1] for m in ("pay", "tool")]
 check("AC-207", "Sync app của tool: hộp chỉ mở được ở tool; kế hoạch gửi từ ba là 409", "not in the Argo list" in r[0]["loi"] and r[1].get("ma") and http("/argo/sync", {"ma": r[1]["ma"], "xac_nhan": "UAT"}, "ba", WB)[0] == 409, r)
 check("AC-207", "Trigger, kế hoạch dựng ở tool gửi từ pay trong cùng workspace: 409", http("/chay", {"ma": http("/ke-hoach", KH, "tool", WB)[1]["ma"], "xac_nhan": "UAT"}, "pay", WB)[0] == 409)

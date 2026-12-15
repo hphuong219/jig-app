@@ -196,3 +196,10 @@ for (const theme of ['midnight', 'frost']) {
     delete doc.documentElement.dataset.theme;
   });
 }
+
+test('Thẻ Builds theo dõi lô: dòng link build có cột icon và URL, icon external 14 px (không giãn theo chiều ngang thẻ)', () => {
+  assert.ok(CSS.includes('.jk-batch-b .row{grid-template-columns:auto minmax(0,1fr);'), 'dòng link khai cột: icon, URL');
+  assert.ok(CSS.includes('.jk-batch-b .row>svg{width:14px;height:14px;'), 'icon external có cỡ cố định');
+  const js = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.js'), 'utf8');
+  assert.match(js, /<a class="row" href="\$\{esc\(u\)\}" target="_blank" rel="noopener">\$\{icon\('external'\)\}<span class="mono">/, 'khuôn dòng link của thẻ Builds');
+});

@@ -164,6 +164,28 @@ with du_an.scope("pay"):
     p = JK.build_plan("SIT", ["pay"], ["IMAGE_TAG=", "RC_TAG=", "GIT_TAG=v1.2"], JK.GATE_KEYS)
     check("AC-343", "SIT Rebuild: không gate, trigger nhận GIT_TAG=v1.2; đích theo dõi bỏ RC_TAG rỗng", trig != [] and [a for a in ran if a[0] == "trigger"] == [("trigger", "SIT", "pay", "IMAGE_TAG=", "RC_TAG=", "GIT_TAG=v1.2")]
           and p["muc"][0]["dich"] == "", [p, ran])
+    # Trigger UAT (không param tự đặt): gate trả IMAGE_TAG và RC_TAG; job UAT của repo web chỉ khai RC_TAG thì kế hoạch chỉ gửi RC_TAG;
+    # job khai cả hai thì gửi cả hai; không đọc được tham số của job thì giữ nguyên tham số của gate
+    defs = {"web": '["RC_TAG", "GIT_TAG", "APP_NAME"]', "pay": '["RC_TAG", "IMAGE_TAG"]'}
+    def run_defs(*a, **kw):
+        ran.append(a)
+        if a[0] == "gate":
+            return 0, "".join(f"✅ {r.split(':')[0]}  ref=v1.0.0-rc1  sha=abcdef01  →  IMAGE_TAG=abcdef01 RC_TAG=v1.0.0-rc1  |  SIT: SUCCESS #5\n" for r in a[2:])
+        if a[0] == "tham-so":
+            return (0, defs[a[2]] + "\n") if a[2] in defs else (1, "JIG_LOI khong_toi 0\n")
+        return (0, "NONE x") if a[0] == "state" else (0, "plan")
+    JK.runner.run = run_defs
+    ran.clear()
+    p = JK.build_plan("UAT", ["web:v1.0.0-rc1", "pay:v1.0.0-rc1"], [])
+    trig = [a for a in ran if a[0] == "trigger"]
+    check("CR-RC_TAG", "Trigger UAT repo web: job chỉ có RC_TAG thì không gửi IMAGE_TAG; repo có cả hai thì gửi cả hai; gate giữ nguyên để kiểm lại trước POST",
+          p.get("ma") and trig == [("trigger", "UAT", "web", "RC_TAG=v1.0.0-rc1"), ("trigger", "UAT", "pay", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1")]
+          and p["muc"][0]["gate"] == ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1"] and p["muc"][0]["dich"] == "v1.0.0-rc1", [p, ran])
+    ran.clear()
+    p = JK.build_plan("UAT", ["ledger:v1.0.0-rc1"], [])
+    check("CR-RC_TAG", "không đọc được tham số của job: giữ nguyên tham số gate (trigger chạy thử báo đúng lỗi của job)",
+          [a for a in ran if a[0] == "trigger"] == [("trigger", "UAT", "ledger", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1")], [p, ran])
+    JK.runner.run = lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1]
     # AC-344: params trang đã sửa đi qua rebuild thật (build_plan thật, runner giả): GIT_TAG mới tới trigger; RC_TAG chưa qua gate, giá trị có khoảng trắng: không trigger
     real_begin, began = JK.begin, []
     JK.begin = lambda code, e, c: (began.append(code), {"viec": "V9"})[1]
