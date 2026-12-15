@@ -39,7 +39,12 @@ GITLAB_LOGIN_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) els
 GITLAB_BORROW_SECONDS = 600  # Q3: chỉ mượn token của phiên anh em còn ít nhất 10 phút
 GITLAB_MARK = "jig:gl-"  # C-G2: mốc OSC 2 của pha đăng nhập (bat-dau, xong, loi); khác HOST_MARK nên móc @jig_host ở Mac không giữ nó
 GITLAB_ORIGIN = "https://gitlab.devops.systematicfunctions.com"  # D-G5: nút «Open GitLab sign-in» chỉ mở trang của đúng máy này (trang và cầu cùng kiểm)
-GITLAB_LOGIN_HINT = 'Not signed in to GitLab. To sign in: eval "$(gitlab-login login)"'
+GITLAB_LOGIN_AGAIN = 'eval "$(gitlab-login login)"'  # AC-643: chữ cố định «Sign in again» gõ vào shell rảnh, không ghép gì
+GITLAB_LOGIN_HINT = "Not signed in to GitLab. To sign in: " + GITLAB_LOGIN_AGAIN
+# AC-643: mốc hạn token của phiên, jig:gh-<GITLAB_LOGIN_EXPIRES> (0 là phiên không có token). Phát ở sh ngoài ngay trước mốc tmux (mốc gl trong tmux Host
+# không tới Mac); móc HOST_MARK_HOOK[3] chỉ chép vào @jig_gh khi pane đang ở pha của lệnh tab (@jig_gl_pha có), lệnh tab xoá @jig_gh cũ trước ssh.
+# Tiền tố khác jig:gl- (không lẫn vào @jig_gl, AC-645) và khác jig:host-.
+GITLAB_EXPIRES_MARK = "jig:gh-"
 # AC-644 (D-G7): tab Claude mà đăng nhập hỏng hay bị bỏ thì không chạy claude, chỉ để dòng này rồi login shell. Lệnh phiên đọc bằng default-shell của tmux
 # trên Host (có thể là fish): một exec /bin/sh -c '…', không gạch chéo ngược.
 CLAUDE_NOT_STARTED = "Claude was not started: not signed in to GitLab"
@@ -68,7 +73,10 @@ HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MA
                   ";", "set-hook", "-g", "pane-title-changed[1]",
                   f"if -F '#{{&&:#{{==:#{{pane_title}},{GITLAB_MARK}bat-dau}},#{{==:#{{@jig_gl_pha}},1}}}}' 'set -p @jig_gl_pha 2'",
                   ";", "set-hook", "-g", "pane-title-changed[2]",
-                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{==:#{{@jig_gl_pha}},2}}}}' 'set -pF @jig_gl \"#{{pane_title}}\"'"]
+                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{==:#{{@jig_gl_pha}},2}}}}' 'set -pF @jig_gl \"#{{pane_title}}\"'",
+                  # AC-643: [3] mốc hạn jig:gh-<giây> (chỉ chữ số) khi pane còn trong pha của lệnh tab (pha 1 hay 2, mốc host chưa tới)
+                  ";", "set-hook", "-g", "pane-title-changed[3]",
+                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_EXPIRES_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{@jig_gl_pha}}}}' 'set -pF @jig_gh \"#{{pane_title}}\"'"]
 
 
 def script_gitlab(prefix: str) -> str:
@@ -93,6 +101,11 @@ def script_gitlab(prefix: str) -> str:
             '{ e=$( { { "$L" login 3>&- 4>&-; printf ":%s" "$?"; } 2>&1 1>&3 3>&- | h >&4 3>&-; } 3>&1 ); } 4>&1; '
             'r=${e##*:}; e=${e%:*}; case $r in ""|*[!0-9]*) r=1;; esac; trap - INT; '
             'if [ $r = 0 ] && [ -n "$e" ] && (eval "$e") >/dev/null 2>&1; then g xong; else e=; f=1; g loi; echo ' + q(GITLAB_LOGIN_HINT) + '; fi; }; '
+            # AC-643: G báo hạn token của phiên sắp nối (e: đăng nhập, mượn hay env của phiên nhận lại) bằng mốc jig:gh-<giây>, 0 là không có token.
+            # Chỉ khi Host có gitlab-login. Không gõ gì vào phiên: «Sign in again» chỉ gõ khi người dùng bấm (mac_tmux.gitlab_again).
+            'G() { [ -n "$L" ] || return 0; v=$(unset GITLAB_LOGIN_EXPIRES; [ -z "$e" ] || eval "$e" >/dev/null 2>&1; printf %s "$GITLAB_LOGIN_EXPIRES"); '
+            'case $v in ""|*[!0-9]*) v=0;; esac; [ ${#v} -le 12 ] || v=0; awk -v s="$v" \'BEGIN { printf "%c]2;' + GITLAB_EXPIRES_MARK + '%s%c", 27, s, 7 }\' 2>/dev/null; '
+            'sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; '
             'y() { e=$(j show-environment -s -t "=$1" 2>/dev/null | ' + GITLAB_ENV_LINES + '); [ -n "$e" ] && (eval "$e") >/dev/null 2>&1 || { e=; return 1; }; }; '
             'b() { [ -n "$L" ] || return 1; d=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) return 1;; esac; w=$((d + ' + str(GITLAB_BORROW_SECONDS) + ')); '
             "s=$(j list-sessions -F '#{session_name}' 2>/dev/null | awk -v p=" + q(prefix) + " 'index($0, p) == 1' | while read -r x; do "
@@ -195,7 +208,7 @@ def script_host_tmux(host: str, directory: str = "", claude: bool | str = False,
             + 'o list-sessions >/dev/null 2>&1; '  # phiên của bản cũ hay vừa nhận cũng có cùng cách cuộn và chép
             # FR-114: tên tab đặt ở Jig nằm trong tuỳ chọn @jig_ten của phiên trên Host, nên đi theo phiên khi nhận lại. Báo về Mac kèm mốc, dạng hex để không có dấu cách.
             + 'x=$(printf %s "$(j show-options -qv -t "=$n:" @jig_ten 2>/dev/null)" | od -An -tx1 | tr -d "[:space:]"); '
-            + (('[ "$c" = 1 ] && [ -n "$e" ] && W; ' if claude else '') + f'm "tmux${{x:+:$x}}"; {GITLAB_ATTACH}a || TERM=xterm-256color a || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}' if gl else
+            + (('[ "$c" = 1 ] && [ -n "$e" ] && W; ' if claude else '') + f'G; m "tmux${{x:+:$x}}"; {GITLAB_ATTACH}a || TERM=xterm-256color a || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}' if gl else
                f'm "tmux${{x:+:$x}}"; j attach -t "=$n" || TERM=xterm-256color j attach -t "=$n" || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}'))
 
 

@@ -209,6 +209,12 @@ export const glNut = (t, nowS) => {
   if (!g || g.pha !== 'ma' || !glOk(g.uri) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(String(g.ma || '')) || !(nowS < +g.het)) return null;
   return { uri: g.uri, ma: g.ma };
 };
+/** AC-643 (FR-301): tab t có token GitLab hết hạn hay chưa đăng nhập lúc nowS giây. gh là GITLAB_LOGIN_EXPIRES của phiên trên Host (cầu tách từ mốc
+ *  jig:gh-, 0 là phiên không có token); không có gh (Host không có gitlab-login, công tắc tắt, vừa bấm Sign in again) là không biết → không chỉ báo. */
+export const glHetHan = (t, nowS) => {
+  const v = t && t.gh;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && nowS >= v;
+};
 
 // ── Tô màu (prototype LANG, hl): dùng khi không có CodeMirror (test, trang không nạp được /ssh/cm.js) ──
 export const LANG = {

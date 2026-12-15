@@ -35,17 +35,17 @@ def set_tab_name(window_id: str, name: str) -> bool:
 def ssh_tmux() -> dict | None:
     """Phiên tmux và các tab của nó, tab cũ trước. None là không hỏi được: khác với không còn phiên, không được coi là các phiên đã thoát."""
     try:
-        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{?@jig_gl,#{@jig_gl},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{?@jig_gl,#{@jig_gl},-} #{?@jig_gh,#{@jig_gh},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode:
         return {} if "no server running" in r.stderr or "error connecting" in r.stderr else None
     found: dict = {}
     for line in r.stdout.splitlines():
-        p = line.split(" ", 6)  # tên tab ở cuối, có thể có dấu cách; mốc gl (AC-645) không có dấu cách (móc chỉ nhận a-z 0-9 : -)
-        if len(p) >= 6 and all(p[:6]):
+        p = line.split(" ", 7)  # tên tab ở cuối, có thể có dấu cách; mốc gl (AC-645), gh (AC-643) không có dấu cách (móc chỉ nhận a-z 0-9 : -)
+        if len(p) >= 7 and all(p[:7]):
             found.setdefault(p[0], []).append({"id": p[1], "dang": p[2] == "1", "pane": p[3], "host": host_mark(p[4]), "ten_host": host_tab_name(p[4]),
-                                               "gl": gitlab_mark(p[3], p[5]), "ten": tab_name(p[6] if len(p) > 6 else "")})
+                                               "gl": gitlab_mark(p[3], p[5]), "gh": gitlab_expires(p[6]), "ten": tab_name(p[7] if len(p) > 7 else "")})
     for pane in set(gitlab_seen) - {t["pane"] for items in found.values() for t in items}:
         gitlab_seen.pop(pane, None)
     for items in found.values():
@@ -85,6 +85,13 @@ def gitlab_mark(pane: str, s: str) -> dict:
     if not seen or seen[0] != s:
         seen = gitlab_seen[pane] = (s, int(time.time()))
     return {"pha": "ma", "uri": uri, "ma": code, "het": seen[1] + seconds}
+
+
+def gitlab_expires(s: str) -> int | None:
+    """AC-643: mốc hạn token của phiên trên Host (@jig_gh = jig:gh-<GITLAB_LOGIN_EXPIRES>, móc HOST_MARK_HOOK[3]). None là không có mốc (Host không có
+    gitlab-login, công tắc tắt, bản cũ), 0 là phiên không có token. Trang so với giờ của nó để hiện «GitLab sign-in expired»."""
+    m = re.fullmatch(re.escape(host_tmux.GITLAB_EXPIRES_MARK) + r"([0-9]{1,12})", s)
+    return int(m.group(1)) if m else None
 
 
 def host_tab_name(s: str) -> str:
@@ -156,7 +163,8 @@ def ssh_view() -> dict:
         for h, k in sessions.ssh_sessions.items():
             if host_tmux.HOST_KEEP:
                 sync_tab_names(h, (current or {}).get(k["phien"], []))
-            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", ""), **({"gl": t["gl"]} if t.get("gl") else {})} for t in (current or {}).get(k["phien"], [])]
+            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", ""), **({"gl": t["gl"]} if t.get("gl") else {}),
+                     **({"gh": t["gh"]} if t.get("gh") is not None else {})} for t in (current or {}).get(k["phien"], [])]
             session[h] = {"url": f"http://127.0.0.1:{k['cong']}/{k['ma']}/", "con_phut": max(0, int((k["het"] - time.time()) // 60)), "han_phut": k["han"] // 60, "tabs": tabs, "dut": any(t["dut"] for t in tabs), "cong": len(ports.ssh_ports.get(h, [])),
                         "tu_noi": any(t["dut"] for t in tabs) and not (network.ssh_auto_reconnect.get(h) or {}).get("dung", False)}
             unknown.append(h)
@@ -339,6 +347,33 @@ def tab_running(host: str, tab: dict, last: bool) -> dict:
     return k
 
 
+GITLAB_AGAIN_BUSY = "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again"
+GITLAB_AGAIN_UNKNOWN = 'Jig could not tell whether this terminal is free, so it typed nothing. When the shell is free, type: ' + host_tmux.GITLAB_LOGIN_AGAIN
+
+
+def gitlab_again(host: str, tab: dict, last: bool) -> dict:
+    """AC-643 (FR-301): nút «Sign in again» của tab có token hết hạn. Chỉ chạy khi người dùng bấm. Hỏi Host như FR-90 (tab_running):
+    shell rảnh thì gõ đúng GITLAB_LOGIN_AGAIN + Enter vào pane của tab (một đối số send-keys -l, không ghép gì), rồi gỡ mốc hạn (@jig_gh) để chỉ báo tắt;
+    đang chạy chương trình (vd claude) thì không gõ, trả câu GITLAB_AGAIN_BUSY; không biết (Host không tmux, đứt, quá hạn) thì cũng không gõ.
+    Token không đi qua đây: lệnh đăng nhập chạy trong shell trên Host, eval ngay ở đó."""
+    r = tab_running(host, tab, last)
+    if r.get("ranh") is None:
+        activity.log_event("SSH-GITLAB-LAI", host, "loi")
+        return {"loi": GITLAB_AGAIN_UNKNOWN}
+    if not r["ranh"]:
+        activity.log_event("SSH-GITLAB-LAI", host, "ban")
+        return {"ok": True, "ban": True, "bao": GITLAB_AGAIN_BUSY}
+    tm = lambda *a: subprocess.run([config.TMUX, "-L", config.SSH_SOCK, *a], capture_output=True, timeout=5)
+    try:
+        typed = tm("send-keys", "-t", tab["pane"], "-l", host_tmux.GITLAB_LOGIN_AGAIN).returncode == 0 and tm("send-keys", "-t", tab["pane"], "Enter").returncode == 0
+        if typed:
+            tm("set-option", "-p", "-u", "-t", tab["pane"], "@jig_gh")
+    except (OSError, subprocess.TimeoutExpired):
+        typed = False
+    activity.log_event("SSH-GITLAB-LAI", host, "ok" if typed else "loi")
+    return {"ok": True, "go": True} if typed else {"loi": "tmux could not type in this terminal."}
+
+
 def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str = "") -> dict:
     """Tab terminal là cửa sổ tmux của Phiên: cùng một ttyd, bền như Phiên, Phiên tắt thì tab tắt theo."""
     with sessions.ssh_lock:
@@ -362,6 +397,8 @@ def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str 
         return {"ok": True, "ten": tab_name(name)} if set_tab_name(code, tab_name(name)) else {"loi": "tmux could not rename this terminal."}
     elif op == "chay" and code in {t["id"] for t in items}:
         return tab_running(host, next(t for t in items if t["id"] == code), len(items) < 2)
+    elif op == "gitlab-lai" and code in {t["id"] for t in items}:
+        return gitlab_again(host, next(t for t in items if t["id"] == code), len(items) < 2)
     elif op in ("chon", "dong", "tach") and code in {t["id"] for t in items}:
         if op in ("dong", "tach") and len(items) < 2:
             return {"loi": "This is the last terminal. Use Session ▾ to disconnect."}
