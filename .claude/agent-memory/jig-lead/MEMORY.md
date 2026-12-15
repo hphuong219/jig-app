@@ -83,3 +83,7 @@
 - 2026-12-15 Authority (qua jig-app-ad): gộp feat/bao-ban-moi-ssh-claude-nguy vào release/2.3.0 khi xong rồi build jig-fork; nhắn jig-app-ad «sẵn sàng gộp» + commit cuối. Xung đột duy nhất man/ssh/tests/TESTS (giữ cả hai).
 - 2026-12-15 Authority chọn (a): bo_do TEP_DO nhận đuôi .swift (test Swift cắt khối như tests/moc_kiem.swift).
 - 2026-12-15 [đóng] AC-633..640 xong trên feat/bao-ban-moi-ssh-claude-nguy, shield check xanh; e2e chạy thẳng trên Mac (không biên bản mac.py). Fork chỉ bat_bien + Authority thử tay.
+- 2026-12-15 [frost-set] PRD sấm sét Frost ở docs/prds/prd-jig-frost-set-2026-12-15 (AC-653..658, FR-303..305), nhánh feat/frost-tuyet-set; chờ Q1. Bẫy: khung_midnight.test.cjs:451 deepStrictEqual detail jig-theme — thêm khoá vào detail là đỏ (lead chốt D-S10 sửa đúng dòng đó).
+- 2026-12-15 [frost-set] Q1: S7 min 5 s; S3 ok (tia ≤.35, chớp ≤.12); S4 ẩn hẳn ở SSH; S6 Calm không khoá; S1+S5 «tạo zip mới có mưa và sấm sét», tách khỏi Frost → đang hỏi lại phạm vi.
+- 2026-12-15 [storm] Sét đổi thành theme thứ ba Storm (prd-jig-theme-storm-2026-12-15, AC-653..662, FR-303..306). D-S13: lưu storm, html data-theme=frost + data-troi=storm (frost có 507 chỗ/12 tệp CSS/9 chủ) → chỉ vo + setup sửa. Q1 vòng 2 chờ.
+- 2026-12-15 [storm] Q1 DUYỆT «theo đề xuất» (chữ Q-S8, mưa ẩn ở SSH, ~56 vạch, hàng Setup mờ khi ≠ Storm).

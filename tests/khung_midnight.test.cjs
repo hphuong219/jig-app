@@ -337,6 +337,18 @@ test('V2-3, V2-6 shell: tuyết z 0 dưới section.man z 1; .main nền panel; 
   assert.equal(chay(null), false, 'cửa sổ riêng (/ssh/tach)');
 });
 
+// ── Tuyết ở SSH (Authority 2026-12-15, đảo D-F3/F-SH4/SH-C2): Frost + Snowfall + Motion Full thì tuyết rơi ĐÈ terminal, không bắt chuột ──
+test('Frost SSH: tuyết không bị ẩn ở #ssh, nổi trên iframe (z 2 > section.man z 1), pointer-events none; Calm, Snowfall tắt, reduced-motion, Midnight vẫn ẩn', () => {
+  const sh = fs.readFileSync(path.join(G, 'shell.html'), 'utf8'), fr = fs.readFileSync(path.join(G, 'ui/theme/frost.css'), 'utf8');
+  const an = fr.split('\n').find((d) => d.includes('{ display: none; }') && d.includes('.fr-tuyet') && !d.includes('@media')) || '';
+  assert.ok(!/data-man="?ssh"?\]\s*\.fr-tuyet/.test(fr.replace(/\/\*[\s\S]*?\*\//g, '')), 'frost.css không còn luật ẩn tuyết ở SSH');
+  for (const k of ['html.jig-calm .fr-tuyet', 'html.jig-tuyet-tat .fr-tuyet', 'html:not([data-theme="frost"]) .fr-tuyet']) assert.ok(an.includes(k), 'vẫn ẩn: ' + k);
+  assert.match(fr, /@media \(prefers-reduced-motion: reduce\) \{ \.fr-tuyet \{ display: none; \} \}/);
+  assert.match(fr, /html\[data-theme="frost"\] \.fr-tuyet \{[^}]*pointer-events: none;/);
+  assert.ok(sh.includes('html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}'), 'shell: tuyết SSH nổi trên iframe, không bắt chuột');
+  assert.ok(!/body\[data-man="?ssh"?\][^{]*\.fr-tuyet[^{]*\{[^}]*display:\s*none/.test(sh), 'shell không ẩn tuyết ở SSH');
+});
+
 test('FR-169 poller: «Updated just now · next in 10s», «· paused» khi có hộp, «Reading <nguồn>…» khi đọc; host rời DOM thì dừng', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
   doc.querySelectorAll('.backdrop, .drawer-wrap').forEach((x) => x.remove());  // hộp của test trước

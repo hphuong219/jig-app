@@ -79,3 +79,13 @@
 - nguon/jenkins/waiting_read.py
 - /tmp/claude-1005/s/774504533134/scratchpad/ac373_midnight.cjs
 - man/jenkins/tests/jenkins_san_sang.py
+- /tmp/jig-svc-ssh-xet.md
+- docs/prds/prd-jig-frost-set-2026-12-15/yeu-cau.md
+- docs/prds/prd-jig-frost-set-2026-12-15/prd.md
+- docs/prds/prd-jig-frost-set-2026-12-15/xet/jig-svc-ssh.md
+- docs/prds/prd-jig-frost-set-2026-12-15/xet/jig-svc-setup.md
+- docs/prds/prd-jig-frost-set-2026-12-15/xet/jig-svc-vo.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/prd.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-ssh.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-setup.md
+- docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-vo.md
