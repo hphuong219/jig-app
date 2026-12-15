@@ -148,6 +148,27 @@ def ac637():
     )
 
 
+def ac636():
+    """Fork và bản thử mặc định không kiểm nền (AC-636, FR-299): batDauNen mở bằng một guard đọc SUFeedURL trong Info.plist và nenThu, đứng trước kiemNen = true,
+    batDau(), henMoc() và mọi đăng ký thông báo; kiemNen = true chỉ ở đó (kiemMoc, henMoc đều guard kiemNen); nenThu ở #if KIEM là JIG_KIEM_NEN == "1" (mặc định tắt),
+    ở #else là true; build-app.sh nhánh (( FORK )) xoá SUFeedURL khỏi Info.plist. Lối gọi batDau() khác đều đọc SUFeedURL trước (ac637).
+    Falsifier: bỏ cổng JIG_KIEM_NEN hay SUFeedURL, đặt kiemNen trước guard, gỡ Delete :SUFeedURL ở fork → SAI ở đây; e2e ca 636 thấy request appcast."""
+    s, b = read("app/main.swift"), read("build-app.sh")
+    i = s.find("func batDauNen()")
+    h = ham_chua(s, i + len("func batDauNen()")) if i >= 0 else ""
+    cong = re.search(r'\n *guard Bundle\.main\.object\(forInfoDictionaryKey: "SUFeedURL"\) != nil, nenThu else \{ return \}\n', h)
+    sau = [h.find(x) for x in ("kiemNen = true", "batDau()", "henMoc()", "addObserver")]
+    thu = re.search(r"#if KIEM\n(.*?)\n *#else\n(.*?)\n *#endif", s[s.find("class CapNhat"):], re.S)
+    fork = re.search(r"\nif \(\( FORK \)\); then\n(.*?)\nfi\n", b, re.S)
+    return bool(
+        cong and all(x > cong.start() for x in sau) and s.count("kiemNen = true") == 1
+        and re.search(r"func kiemMoc\(.*?\n *guard kiemNen else \{ return \}", s, re.S) and re.search(r"func henMoc\(\) \{.*?guard kiemNen,", s, re.S)
+        and thu and 'let nenThu = ProcessInfo.processInfo.environment["JIG_KIEM_NEN"] == "1"' in thu.group(1) and "let nenThu = true" in thu.group(2)
+        and s.count("let nenThu") == 2 and trong_kiem(s, ("JIG_KIEM_NEN",))
+        and fork and re.search(r'^ *\$PB [^\n]*-c "Delete :SUFeedURL"', fork.group(1), re.M)
+    )
+
+
 def ac128():
     """Gói cầu giữ ranh giới (ADR-2, FR-215): config không import gói, màn SSH không import màn khác, mỗi module ≤ 800 dòng, devops_cau.py chỉ là vỏ.
     Ranh giới đủ của FR-215 (màn với màn, nguon/ui với man/, đường, CSS, JS) ở tests/ranh_gioi.py (make ranh-gioi)."""
@@ -403,7 +424,7 @@ def ac629():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-637": ac637, "AC-638": ac638, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-637": ac637, "AC-638": ac638, "AC-636": ac636, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:

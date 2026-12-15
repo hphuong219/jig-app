@@ -1,0 +1,23 @@
+---
+name: kiem-nen
+description: Kiểm nền Sparkle theo mốc (FR-299, AC-633..638, AC-636): hợp đồng bat_bien, e2e, bẫy
+metadata:
+  type: project
+---
+- 2026-12-15 [AC-633] Sparkle 2.10.1: checkForUpdatesInBackground tôn trọng Skip, không làm gì khi sessionInProgress (hộp cũ còn mở); hộp nền dùng gentle reminder, Jig không ở trước thì có thể hoãn tới khi kích hoạt. Header ở ~/.cache/jig/sparkle-2.10.1/Sparkle.framework/Headers.
+- 2026-12-15 [AC-633] Bẫy: --kiem dùng DriverThu (luôn .install), e2e không thấy hộp chuẩn; bản phát hành feed cứng GitHub → hộp thật chỉ thử tay. Fork không SUFeedURL: đừng startUpdater lúc mở (có thể hiện hộp cấu hình sai).
+- 2026-12-15 [AC-637] Hợp đồng bat_bien cho AC-633: khối `// MARK: moc-kiem` … `// MARK: het-moc-kiem` (được thụt lề) chứa `8, 0` `12, 0` `17, 30`, chữ `Timer`, và là chỗ DUY NHẤT có checkForUpdatesInBackground; mọi hàm gọi batDau() không chứa `updater.checkForUpdates()` phải có `"SUFeedURL"` trước batDau() (cần ≥1 hàm như thế); JIG_MOC, JIG_KIEM_NEN phải có và chỉ ở nhánh `#if KIEM` (không #else). ac37 cho đọc `infoDictionary?["SUFeedURL"]`/`object(forInfoDictionaryKey:)`, cấm đặt.
+- 2026-12-15 [AC-637] Bản giả main.swift đúng hợp đồng (xanh cả 3 ca) ở scratchpad f637/good.swift (có thể mất); make check đỏ tới khi AC-633 xong vì bat_bien chạy đủ ca.
+- 2026-12-15 [AC-633,AC-634] bat_bien ac637: MỌI chữ `batDau()` (kể cả trong chú thích) ngoài `func batDau()` bị coi là lối khởi động → chú thích đừng viết `batDau()`; cũng đừng viết chữ SUFeedURL/JIG_MOC/JIG_KIEM_NEN trong chú thích ngoài chỗ được phép.
+- 2026-12-15 [AC-634] tools/bien_lai.py nhận `.swift`: dòng `// GHEP: <tệp> <khối>` thay bằng khối MARK cắt từ tệp đó, swiftc rồi chạy (tests/moc_kiem.swift ghép moc-kiem vào lớp giả CapNhat). Typecheck nhanh app: `swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 [-DKIEM] -F ~/.cache/jig/sparkle-2.10.1 app/main.swift`.
+- 2026-12-15 [AC-634] bo_do TEP_DO (.sas-jig, không phải của mình) không nhận `.swift` → P-FIT-J-DO đỏ cho AC-634 (receipt chỉ có moc_kiem.swift), make check đỏ; đã báo lead.
+- 2026-12-15 [AC-633] e2e ca 633/634: gieo `defaults write $ID JigKiemNenCuoi -date "<Y-m-d H:M:S %z>"`; kiem-log có `NEN <vi> lan=n` và `NEN-XONG <mã>` (1001 = không có bản). Feed rỗng tới khi AC-635 cho DriverThu .dismiss lượt nền.
+- 2026-12-15 [AC-635] DriverThu.showUpdateFound: lượt nền (!state.userInitiated) ghi `BAO <số>` + .dismiss; bấm tay giữ THAY/.install. Chữ `BAO ` trùng tiền tố thongBao (KIEM_AN) → e2e so `^BAO 200$` đúng dòng. Ca 633 nay dùng feed có b200 (phat-hanh.sh --goi, thư mục ra633), chờ 60 s sau mốc 2, rồi SIGUSR1 (Quit Jig) + open lại run/Jig.app.
+- 2026-12-15 [AC-638] Sparkle 2.10.1 đọc Skip ở khoá `SUSkippedVersion` (minor) trong defaults của bundle id; lượt nền với bản đã Skip vẫn gửi appcast rồi kết thúc NEN-XONG 1001 (không gọi showUpdateFound). e2e ca 638: Skip 200 → không BAO; Skip 150 → BAO 200.
+- 2026-12-15 [AC-638] Móc thử JIG_GIU_HOP=1 (#if KIEM, DriverThu): hộp bấm tay ghi `HOP <số>` và giữ reply → sessionInProgress; mốc rơi vào lúc đó ghi `NEN-BAN <vi>`, không request, JigKiemNenCuoi = lúc đó. Bỏ chặn bận thì Sparkle cũng không gửi (session đang mở) → chỉ log/cuoi bắt được, không phải số request.
+- 2026-12-15 [AC-638] bat_bien nen_nhuong (trong ac37): khối moc-kiem phải có `if phucVu != nil || (daChay && updater.sessionInProgress) {` … `return luu.set(now, forKey: CapNhat.KHOA_CUOI)` trước checkForUpdatesInBackground; cấm `.checkForUpdates()` trong khối và mọi chữ SUSkipped/skippedVersion trong main.swift (kể cả chú thích).
+- 2026-12-15 [AC-638] Thử falsifier e2e không đụng repo: rsync repo (bỏ .git, build) vào scratchpad, sửa ở đó, chạy tests/e2e_capnhat_mang.sh của bản chép (D lấy theo đường script). Không chạy song song với e2e ở repo (chung $X, cổng).
+- 2026-12-15 [AC-633] Lượt «NEN kich-hoat» thấy trong log cũ là do bản trước AC-635 tự cài rồi mở lại (cuoi chưa ghi); ca 633 nay chấm `^NEN [a-z]` = 2.
+- 2026-12-15 [AC-636] bat_bien ac636: batDauNen phải mở bằng đúng dòng `guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil, nenThu else { return }` trước kiemNen = true/batDau()/henMoc()/addObserver; `kiemNen = true` chỉ một chỗ; `let nenThu` đúng 2 chỗ (#if KIEM: JIG_KIEM_NEN == "1"; #else: true); Delete :SUFeedURL trong khối `if (( FORK ))` của build-app.sh.
+- 2026-12-15 [AC-636] bat_bien.ham_chua(s, i) cần i NẰM SAU chữ `func <tên>` (i = find+len), không thì trả rỗng.
+- 2026-12-15 [AC-636] e2e ca 636 (~2 phút gồm dựng b100): JIG_MOC +20 s không JIG_KIEM_NEN, gieo cuoi 17:31 hôm qua → 0 request; đối chứng JIG_KIEM_NEN=1 → ≥1. Không chạy fork trong e2e (đụng cổng 8311, ~/.config/jig-fork, Keychain vn.jig.fork thật); fork thử tay.
