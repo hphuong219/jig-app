@@ -538,6 +538,36 @@ try:
         check("AC-355", "Sign in: sts rc=0 thì xong ngay, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("sts get-caller-identity") == 1, [v, LOG.read_text()])
         check("AC-355", "Sign in xong do sts: left None (không biết hạn phiên, trang không ghi «valid for»)", "left" in v and v["left"] is None, v)
 
+        # AC-665: sts rc=0 nhờ credential role CLI giữ ở ~/.aws/cli/cache, token SSO vẫn hết (cache không được ghi lại) → vẫn chạy sso login như Setup
+        put_cache("other", -5)
+        sso.forget()
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "ok-giu"
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-665", "Sign in: sts rc=0 mà cache SSO vẫn quá hạn sau sts → chạy đúng một sso login --sso-session other",
+              v.get("pha") == "xong" and dong("sso login") == 1 and "sso login --sso-session other" in LOG.read_text() and dong("sts get-caller-identity") == 1, [v, LOG.read_text()])
+        # đối chứng: sts rc=0 và cache còn hạn (CLI vừa làm mới token) → không sso login
+        put_cache("other", 45)
+        sso.forget()
+        LOG.write_text("")
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-665", "đối chứng: sts rc=0 và cache SSO còn hạn → xong, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("sts get-caller-identity") == 1, [v, LOG.read_text()])
+        # ca biên: cache không có expiresAt (không đọc ra hạn) mà sts rc=0 → coi như không làm mới được → sso login
+        put_cache("other", None)
+        sso.forget()
+        LOG.write_text("")
+        sso.start("cfm-preprod")
+        v = cho_login()
+        check("AC-665", "ca biên: cache không đọc ra hạn, sts rc=0 → vẫn chạy sso login", v.get("pha") == "xong" and dong("sso login") == 1, [v, LOG.read_text()])
+        put_cache("other", 60)  # trả lại trạng thái như sau Sign in của AC-355 (cache được ghi lại), cho ca refreshToken bên dưới
+        os.environ["AWS_STS"] = "ok"
+        sso.start("cfm-preprod")
+        cho_login()
+
         # cache có refreshToken: mốc expiresAt (~1 giờ) không phải hạn phiên → left None, không đếm lùi
         p = next(x for x in sso.profiles() if x["id"] == "cfm-preprod")
         check("AC-355", "cache còn hạn có refreshToken: ok, left None", p["status"] == "ok" and p["left"] is None, p)

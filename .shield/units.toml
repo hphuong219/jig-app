@@ -4823,3 +4823,14 @@ scope = ["ui/theme/storm.css", "shell.html", "tests/khung_storm.test.cjs", "docs
 receipt_cmd = "node --test --test-name-pattern='AC-664' tests/khung_storm.test.cjs"
 falsifier = "Trả thời lượng về 0,9 s; tia về 60%; chớp nền 0,2 hoặc tia 0,5; thêm đỉnh thứ ba; hạ khoảng cách jigSetThu về 1000 ms — test AC-664 đỏ"
 after = ["AC-663"]
+
+[[unit]]
+id = "AC-665"
+type = "AC"
+fr = ["FR-302"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Secrets › Sign in: chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ token SSO của sso-session trong cache còn hạn sau lần sts đó; token hết hạn hoặc thiếu expiresAt thì luôn chạy sso login (role creds còn trong ~/.aws/cli/cache không còn đánh lừa)"
+scope = ["nguon/aws/sso.py", "man/secret/tests/sm_midnight.py"]
+receipt_cmd = "python3 man/secret/tests/sm_midnight.py"
+falsifier = "Trả nguon/aws/sso.py về bản 2.4.0: với AWS_STS=ok-giu và cache SSO quá hạn (hoặc thiếu expiresAt) thì không có dòng sso login → sm_midnight HONG 2 ca AC-665"

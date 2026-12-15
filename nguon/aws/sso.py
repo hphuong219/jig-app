@@ -4,6 +4,7 @@
   hạn `expiresAt` của ~/.aws/sso/cache/<sha1(sso-session hay sso_start_url)>.json. ok (còn N phút) · expired (tệp có, đã quá hạn) · none (chưa có tệp).
   FR-228: `expiresAt` là hạn access token (~1 giờ), không phải hạn phiên SSO; CLI tự làm mới bằng refreshToken. Profile trong `check` mà cache quá hạn
   thì hỏi `aws sts get-caller-identity` (sts(), nhớ 60 giây): rc=0 là ok, left=None (không biết hạn phiên). Cache có refreshToken thì left=None luôn.
+  Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts (sts có thể rc=0 nhờ credential role CLI giữ ở ~/.aws/cli/cache).
 - Login (FR-229): AWS CLI ≥ 2.22 (`aws --version`) chạy `aws sso login --sso-session <tên>` (PKCE: CLI mở trình duyệt, không có mã để hiện).
   CLI cũ hơn, hay không đọc được phiên bản: thêm `--use-device-code`, mã thiết bị đọc từ stdout bằng regex, giữ trong bộ nhớ. Mọi output khác bỏ,
   không ghi ra đĩa hay nhật ký. Trần 300 giây; cancel() giết tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
@@ -211,10 +212,19 @@ def start(profile: str) -> dict:
     return {"ok": True, **view()}
 
 
+def _token_fresh(profile: str) -> bool:
+    """AC-665: token SSO trong cache của session (hay start URL) của profile có expiresAt ở tương lai. Chỉ đọc cache, không gọi mạng."""
+    p = next((x for x in profiles() if x["id"] == profile), None)
+    return bool(p) and p["status"] == "ok"
+
+
 def _run(aws: str, args: list[str], profile: str = "") -> None:
     try:
-        # FR-228: phiên SSO có thể vẫn dùng được (CLI làm mới access token): hỏi sts trước, rc=0 thì xong, không mở trình duyệt
-        if profile and sts(profile, fresh=True)["rc"] == 0:
+        # FR-228: phiên SSO có thể vẫn dùng được (CLI làm mới access token): hỏi sts trước, rc=0 thì xong, không mở trình duyệt.
+        # AC-665: rc=0 chưa đủ — CLI còn giữ credential của role ở ~/.aws/cli/cache tới hết hạn role, nên sts vẫn rc=0 khi token SSO đã hết
+        # và refresh hỏng (boto3 của Secrets thì không dùng cache đó). Chỉ coi là xong khi cache SSO của session còn hạn sau sts
+        # (CLI làm mới token thì ghi lại expiresAt); còn lại chạy sso login như Setup.
+        if profile and sts(profile, fresh=True)["rc"] == 0 and _token_fresh(profile):
             if login.get("pha") != "huy":
                 login.update(pha="xong")
             return
