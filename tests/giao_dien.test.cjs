@@ -41,9 +41,21 @@ function setup(kho, coApp, them) {
   return s;
 }
 
+test('F-V3 (theme Frost): gdSua giữ ten_theme hợp lệ (danh sách window.JIG_THEME.ds), snow, motion; gdLuu đổi khoá khác không xoá chúng', () => {
+  const s = nen({}, true, { JIG_THEME: { ds: ['midnight', 'frost'] } });
+  s.kho['jig-giao-dien'] = '{"ten_theme":"frost","snow":false,"motion":"calm"}';
+  assert.deepStrictEqual([s.x('gdDoc().ten_theme'), s.x('gdDoc().snow'), s.x('gdDoc().motion')], ['frost', false, 'calm']);
+  s.x('gdLuu({co:110})');
+  assert.deepStrictEqual((({ ten_theme, snow, motion, co }) => ({ ten_theme, snow, motion, co }))(JSON.parse(s.kho['jig-giao-dien'])), { ten_theme: 'frost', snow: false, motion: 'calm', co: 110 });
+  s.kho['jig-giao-dien'] = '{"ten_theme":"daylight","snow":"x","motion":"wild"}';
+  assert.deepStrictEqual([s.x('gdDoc().ten_theme'), s.x('gdDoc().snow'), s.x('gdDoc().motion')], ['midnight', true, 'full'], 'id không có tệp, giá trị lạ: về mặc định');
+  const t = nen(); t.kho['jig-giao-dien'] = '{"ten_theme":"frost"}';
+  assert.equal(t.x('gdDoc().ten_theme'), 'midnight', 'trang không có script đầu head: chỉ biết midnight');
+});
+
 test('FR-125 giá trị lạ, hỏng, thiếu thì về mặc định; thứ tự luôn đủ bảy mục, không trùng', () => {
   const s = nen();
-  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'] };
+  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'], ten_theme: 'midnight', snow: true, motion: 'full' };
   for (const v of [undefined, 'null', '{', '[]', '5', '{"theme":"x","co":99,"font":"url(x)","tco":40,"rail":1,"thu_tu":"a"}', '{"tco":13.5}']) { if (v === undefined) delete s.kho['jig-giao-dien']; else s.kho['jig-giao-dien'] = v; assert.deepStrictEqual(thuong(s.x('gdDoc()')), MAC, String(v)); }
   s.kho['jig-giao-dien'] = '{"thu_tu":["ssh","x","ssh","api"]}';
   assert.deepStrictEqual(thuong(s.x('gdDoc().thu_tu')), ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api']);

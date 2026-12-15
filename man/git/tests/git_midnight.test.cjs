@@ -248,6 +248,25 @@ test('FR-188 (AC-281) hộp Merge một MR: chữ nguyên văn, công tắc theo
   assert.equal(chu(s.$('[data-count=merged]')), '3');
 });
 
+test('Theme Frost G-F5: Approve rồi Merge cùng MR: hàng vẽ lại bằng replace() (style animation:none) vẫn chạy glLeave khi rời (gỡ style inline), gỡ sau 460 ms', async () => {
+  const s = await mo({
+    '/mr/duyet': (u, b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid, ten: 'x', mr: { ...MAU.ds('opened').mr.find((m) => m.pid === x.pid), nguoi_duyet: ['Thu Tran', 'Khoa Le Van'], nguoi_duyet_user: ['thutt', 'khoalv'], da_duyet: true, duoc: false, gop: 'mergeable' } })) }),
+    '/mr/gop': () => ({ ok: true, ten: 'ai-store !142', dich: 'develop' }),
+  });
+  s.bam(s.row('ai-store', 142).querySelector('[data-act=approve]')); await ngat();
+  await s.chon('Approve 1');
+  const r = s.row('ai-store', 142);
+  assert.equal(r.style.animation, 'none', 'replace() tắt rowIn của hàng vẽ lại');
+  s.bam(r.querySelector('[data-act=merge]')); await ngat();
+  const g = s.modal().querySelector('[data-gate]'); g.value = g.getAttribute('placeholder'); g.oninput();
+  await s.chon('Merge');
+  const lv = s.row('ai-store', 142);
+  assert.ok(lv && lv.classList.contains('gl-leave') && lv.classList.contains('gl-leave-merged'), 'đang rời: gl-leave gl-leave-merged');
+  assert.equal(lv.style.animation, '', 'style inline không chặn animation glLeave của .gl-leave');
+  await cho(520);
+  assert.equal(s.row('ai-store', 142), null, 'gỡ sau 460 ms');
+});
+
 test('FR-188 (AC-281, D-04) Merge nhiều MR khác nhánh đích: danh sách đánh số, câu dừng ở MR hỏng; không Mixed, mặc định của prototype áp cho cả lô; MR hỏng báo lỗi', async () => {
   const ds = (u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.mr.forEach((m) => { if (m.iid === 77) m.dich = 'main'; }); return k; };
   const s = await mo({ '/git/mr/ds': ds, '/mr/gop-nhieu': (u, b) => ({ kq: [{ ok: true, pid: b.muc[0].pid, iid: b.muc[0].iid }, { pid: b.muc[1].pid, iid: b.muc[1].iid, loi: 'New commits arrived, so nothing was merged. Review it again.' }] }) });

@@ -723,9 +723,17 @@ def sharing_off() -> dict:
 
 # ---------------------------------------------------------------- ảnh của trang
 
+# D-F6 (PRD theme Frost 2026-12-14, M-ST19): tên và câu của thẻ ở Setup › Appearance. Theme khác có tệp ui/theme/<id>.css: tên tệp, câu là đường tệp.
+THEME_TEN = {"midnight": ("Midnight", "Pure black, indigo glow"), "frost": ("Frost", "Obsidian winter, snowfall")}
+
+
 def _themes() -> list[dict]:
     d = config.UI_DEV / "theme"
-    return [{"id": p.stem, "name": p.stem.capitalize()} for p in sorted(d.glob("*.css"))]
+    out = []
+    for p in sorted(d.glob("*.css"), key=lambda p: (p.stem != "midnight", p.stem)):
+        ten, cau = THEME_TEN.get(p.stem, (p.stem.capitalize(), f"ui/theme/{p.name}"))
+        out.append({"id": p.stem, "name": ten, "sub": cau})
+    return out
 
 
 def _code() -> dict:

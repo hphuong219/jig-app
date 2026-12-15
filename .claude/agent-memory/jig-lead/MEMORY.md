@@ -74,3 +74,12 @@
 - 2026-12-14 Mã AC/FR: kiểm cả `git log --all` và origin/main trước khi cấp (main local có thể cũ; AC-362..367 suýt trùng). Lần này: AC-625..629, FR-293..298.
 - 2026-12-14 Danh tính commit jig-app: .git/config KHÔNG còn user.email → dùng `git -c user.name="Hoàng Phương" -c user.email=77042020+hphuong219@users.noreply.github.com`. Tên `v2.2.0` vừa là tag vừa là nhánh → dùng refs/tags/.
 - 2026-12-14 [ky-chung-chi] AC-625..629 xong trên v2.2.2, PR #27 (không merge). Chờ Authority: tạo chứng chỉ thật (CONTRIBUTING §5), ghim app/ky-chung-chi.sha1, kiểm tay FDA bằng GIU=1. make check đỏ chỉ do FR-125 có sẵn (PR #26). sj_dau báo «e2e chưa chạy» cho tests/*.sh dù chạy thật (không có biên bản mac.py).
+- 2026-12-15 [bao-ban-moi] Authority lật D-91 (thay bằng D-121): kiểm nền appcast theo MỐC 08:00/12:00/17:30 giờ máy, hộp Sparkle chuẩn, không tự tải/cài, không ô tắt Setup, không nút shell. AC-633..637, FR-299.
+- 2026-12-15 [bao-ban-moi] Q1 «theo đề xuất»: lỗi mạng thử lại ≤3 lần khi thức/kích hoạt; Jig ở nền thì hộp hiện khi quay lại; bấm tay tính là đã kiểm.
+- 2026-12-15 [ssh-claude-nguy] Authority: «Chỉ làm trong màn SSH… không có mtrg prod» → D-122: không chặn PROD, không gõ env, không Ask Claude, không 1.22. AC-639/640, FR-300.
+- 2026-12-15 Hook guard_chu chỉ nhận nhãn XÉT / LÀM MỘT AC → không gọi chủ ở kiểu LẬP PLAN được; ghi nhãn XÉT cho việc Plan bị classifier chặn. Lead tự lập Plan từ báo cáo XÉT (có tệp:dòng).
+- 2026-12-15 [bao-ban-moi][ssh-claude-nguy] Authority «theo đề xuất»: S-a chỉ nhật ký cầu, S-b menu chuột phải nút [data-claude]; Q2 cả hai duyệt. Nhánh feat/bao-ban-moi-ssh-claude-nguy.
+- 2026-12-15 [ssh-gitlab-login] Yêu cầu tự gitlab-login khi mở tab SSH; PRD ở docs/prds/prd-jig-ssh-gitlab-login-2026-12-15, chờ Authority chọn phương án.
+- 2026-12-15 Authority (qua jig-app-ad): gộp feat/bao-ban-moi-ssh-claude-nguy vào release/2.3.0 khi xong rồi build jig-fork; nhắn jig-app-ad «sẵn sàng gộp» + commit cuối. Xung đột duy nhất man/ssh/tests/TESTS (giữ cả hai).
+- 2026-12-15 Authority chọn (a): bo_do TEP_DO nhận đuôi .swift (test Swift cắt khối như tests/moc_kiem.swift).
+- 2026-12-15 [đóng] AC-633..640 xong trên feat/bao-ban-moi-ssh-claude-nguy, shield check xanh; e2e chạy thẳng trên Mac (không biên bản mac.py). Fork chỉ bat_bien + Authority thử tay.

@@ -1,0 +1,164 @@
+/* Theme Frost (F-V1, D-F1, PRD theme Frost 2026-12-14): đen zinc, nhấn trắng, tuyết. Giá trị theo ../zip/src/index.css (token --color-dark-*, --color-status-*, */
+/* --color-env-*, .stitch-*, .snowy-*). ĐÚNG bộ khoá màu của ui/theme/midnight.css (tests/ui_kiem.py kiểm), thiếu khoá nào sẽ rơi về Midnight qua :root. */
+/* Khối này không khai token không phải màu; thang chữ, cao nút/ô nhập, --rail-w của Frost ở khối hình học riêng bên dưới (F-V1-Q4). Font hệ thống (D-F5, Q3). */
+/* Lệch zip có chủ đích: --ink-3 #71717A → #92929A và --line-control #78787F để đạt 4.5:1 và 3:1 trên --surface-3; --on-accent tối (nút chính trắng); */
+/* --ws-* không xanh lam; chấm tô mã --t-*, màu ANSI --tm-* như Midnight (đạt ≥ 4.5:1 trên --tm-background = --bg). */
+/* Token trang trí riêng mang tiền tố --fr-* (hợp đồng ở ui/README.md «Theme»): ui/ui.css dùng cho .card .modal .drawer .topbar .rail .btn.primary, màn dùng cho phần riêng. */
+html[data-theme="frost"] {
+  color-scheme: dark;
+
+  /* Bề mặt */
+  --bg: #0B0B0D;
+  --bg-grad: radial-gradient(65% 45% at 50% 0%, #FFFFFF17 0%, #FFFFFF00 70%),
+             radial-gradient(50% 55% at 88% 72%, #FFFFFF0E 0%, #FFFFFF00 72%),
+             radial-gradient(45% 45% at 12% 28%, #D4D4D80B 0%, #D4D4D800 70%),
+             linear-gradient(155deg, #0D0D0F 0%, #151518 58%, #1E1E22 100%) #0B0B0D;
+  --rail: #09090BE6; /* zip rail /90 trên nền chấm */
+  --surface: #16171B;
+  --surface-2: #1E1F23;
+  --surface-3: #27282E;
+  --overlay: #000000B3;
+  --glass: #131316D9;
+
+  /* Đường viền */
+  --line: #27282E;
+  --line-strong: #32333B;
+  --line-focus: #D4D4D8;
+  --line-control: #78787F; /* 3,35:1 trên --surface-3 (zip outline #71717A chỉ 2,9) */
+
+  /* Chữ */
+  --ink: #F4F4F5;
+  --ink-2: #A1A1AA;
+  --ink-3: #92929A; /* 4,76:1 trên --surface-3 (zip #71717A chỉ 3,04) */
+  --ink-inv: #09090B;
+
+  /* Nhấn: trắng, chữ trên nhấn tối (D-F8); accent-ink xám sương khác --ink để link, chữ nhấn còn phân biệt */
+  --accent: #FFFFFF;
+  --accent-2: #A1A1AA;
+  --accent-hover: #F4F4F5;
+  --accent-soft: #FFFFFF1F;
+  --accent-ink: #D4D4D8;
+  --on-accent: #09090B;
+  --accent-grad: linear-gradient(135deg, #FFFFFF 0%, #E4E4E7 55%, #A1A1AA 130%);
+
+  /* Ý nghĩa (D-F4, zip --color-status-*, action-merge) */
+  --ok: #34D399;     --ok-soft: #34D3991F;     --ok-ink: #6EE7B7;
+  --warn: #FBBF24;   --warn-soft: #FBBF241F;   --warn-ink: #FCD34D;
+  --err: #F87171;    --err-soft: #F871711F;    --err-ink: #FCA5A5;
+  --info: #60A5FA;   --info-soft: #60A5FA1F;   --info-ink: #93C5FD;
+  --run: #A78BFA;    --run-soft: #A78BFA24;    --run-ink: #C4B5FD;
+  --idle: #7A7A83;   --idle-soft: #7A7A831F;
+
+  /* Môi trường (zip --color-env-*): PROD luôn đỏ */
+  --env-sit: #60A5FA;
+  --env-pt: #A78BFA;
+  --env-uat: #34D399;
+  --env-preprod: #FBBF24;
+  --env-prod: #F87171;
+
+  /* Màu workspace: năm màu khác nhau, không xanh lam */
+  --ws-1: #E4E4E7; --ws-2: #34D399; --ws-3: #FBBF24; --ws-4: #F472B6; --ws-5: #FB923C;
+
+  --brand-tile: #F4F4F5;
+
+  /* Bóng, phát sáng: cùng số lớp với Midnight để chuyển theme nội suy được */
+  --shadow-1: 0 1px 2px #00000080;
+  --shadow-2: 0 8px 24px #000000A6;
+  --shadow-3: 0 24px 64px #000000C7;
+  --glow: 0 6px 22px -4px #FFFFFF5C, 0 0 14px #FFFFFF2E;
+  --glow-ok: 0 0 12px #34D39980;
+  --glow-run: 0 0 12px #A78BFAAA;
+  --glow-err: 0 0 12px #F8717180;
+
+  --scroll: #3F3F46;
+  --skeleton-a: #1E1F23;
+  --skeleton-b: #2A2B31;
+  --selection: #FFFFFF38;
+
+  /* Tô mã (editor SSH, xem tệp), trên --surface */
+  --t-kw: #C4A7FF; --t-str: #7EE0A8; --t-num: #F2B25C; --t-cmt: #9A9AA3; --t-fn: #9DB8FF; --t-type: #67D3E8; --t-prop: #F5A97F;
+  --t-dong: #FFFFFF0D; --t-chon: #FFFFFF2E;
+
+  /* Terminal: 21 khoá theme xterm (AC-58), nền = --bg */
+  --tm-background: #0B0B0D; --tm-foreground: #F4F4F5; --tm-cursor: #F4F4F5; --tm-cursorAccent: #0B0B0D; --tm-selectionBackground: #3F3F46;
+  --tm-black: #3F3F46; --tm-red: #FF8A7A; --tm-green: #7BD3A0; --tm-yellow: #F2C66D; --tm-blue: #7DA2FF; --tm-magenta: #C3AEFF; --tm-cyan: #67D3E8; --tm-white: #E4E4E7;
+  --tm-brightBlack: #8E8E96; --tm-brightRed: #FFA99D; --tm-brightGreen: #A0E5BC; --tm-brightYellow: #F8DA94; --tm-brightBlue: #A3BEFF; --tm-brightMagenta: #D8C9FF; --tm-brightCyan: #95E3F2; --tm-brightWhite: #FAFAFA;
+
+  /* ── Trang trí Frost (--fr-*). Chỉ có ở theme này; màn dùng kèm dự phòng, vd var(--fr-rim, none) ── */
+  /* Thẻ (.stitch-card): lớp phủ trong suốt nên màu nền trạng thái của màn vẫn hiện; bóng sâu */
+  --fr-card-grad: linear-gradient(165deg, #FFFFFF12 0%, #FFFFFF05 45%, #0000000F 100%);
+  --fr-card-shadow: 0 22px 48px -14px #000000D1, 0 8px 20px -6px #0000008C, inset 0 1px 0 #FFFFFF17;
+  /* Thẻ nổi bật, hộp thoại (.stitch-glow-violet) */
+  --fr-hi-grad: linear-gradient(165deg, #FFFFFF1C 0%, #FFFFFF06 50%, #0000000F 100%);
+  --fr-hi-shadow: 0 16px 38px -12px #FFFFFF1F, 0 22px 48px -14px #000000D6, inset 0 1px 0 #FFFFFF24;
+  /* Ô số KPI (.stitch-kpi) */
+  --fr-kpi-grad: linear-gradient(180deg, #FFFFFF12 0%, #00000026 100%);
+  --fr-kpi-shadow: 0 12px 26px -10px #000000AD, inset 0 1px 0 #FFFFFF14;
+  /* Nút chính đứng yên (.stitch-btn-glow), đầu trang (.stitch-header), rail (.stitch-rail) */
+  --fr-btn-glow: 0 6px 20px -4px #FFFFFF3D, 0 3px 8px #0000008C;
+  --fr-header-shadow: 0 8px 24px -12px #000000A6, inset 0 -1px 0 #FFFFFF0A;
+  --fr-rail-shadow: 8px 0 30px -12px #000000B8;
+  /* Rim tuyết và vân băng (V2-2, Authority 2026-12-15 Q5): chép NGUYÊN path SVG của zip (FrostAccents.tsx SnowbankRim: dải trắng .82 cao 10 px, mép dưới lượn */
+  /* không lặp, kéo giãn hết bề rộng; FrostVeins: nét #D4D4D8 .8 px mờ .25, ô 160×112 góc trên phải) thành data URI (tệp theme: ngoài tests/kiem_icon.py, img-src data:). */
+  /* Ba ảnh cùng một khung «100% × 112 px, đầu thẻ» nên thay nhau được trong cùng một lớp nền: --fr-deco-img (rim + vân), --fr-rim-img (chỉ rim), --fr-veins-img (chỉ vân). */
+  /* Dùng cho background-image của chính phần tử: MỘT lớp, đi kèm --fr-deco-size / -pos / -rep (một mục). Tắt: --fr-deco-img:none (gradient thẻ giữ nguyên, V2-1); */
+  /* chỉ rim: --fr-deco-img:var(--fr-rim-img). Dùng trên pseudo-element: --fr-rim, --fr-veins, --fr-deco là lớp «background» đủ ảnh/vị trí/cỡ. */
+  --fr-rim-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg width='100%25' height='10' viewBox='0 0 1000 10' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L1000,0 L1000,3 C910,8 830,1 740,5 C640,9 560,2 470,4 C370,7 280,1 180,5 C90,8 40,2 0,4 Z' fill='%23FFFFFF' fill-opacity='0.82'/%3E%3C/svg%3E%3C/svg%3E");
+  --fr-veins-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg width='100%25' height='112' viewBox='0 0 160 112' preserveAspectRatio='xMaxYMin meet'%3E%3Cpath d='M160 4 L124 22 L104 42 M124 22 L132 48 M124 22 L92 16 M146 0 L138 14 L152 26 M104 42 L84 48 M104 42 L106 64' stroke='%23D4D4D8' stroke-opacity='0.25' stroke-width='0.8' fill='none'/%3E%3C/svg%3E%3C/svg%3E");
+  --fr-deco-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg width='100%25' height='10' viewBox='0 0 1000 10' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L1000,0 L1000,3 C910,8 830,1 740,5 C640,9 560,2 470,4 C370,7 280,1 180,5 C90,8 40,2 0,4 Z' fill='%23FFFFFF' fill-opacity='0.82'/%3E%3C/svg%3E%3Csvg width='100%25' height='112' viewBox='0 0 160 112' preserveAspectRatio='xMaxYMin meet'%3E%3Cpath d='M160 4 L124 22 L104 42 M124 22 L132 48 M124 22 L92 16 M146 0 L138 14 L152 26 M104 42 L84 48 M104 42 L106 64' stroke='%23D4D4D8' stroke-opacity='0.25' stroke-width='0.8' fill='none'/%3E%3C/svg%3E%3C/svg%3E");
+  --fr-deco-size: 100% 112px;
+  --fr-deco-pos: 0 0;
+  --fr-deco-rep: no-repeat;
+  --fr-rim: var(--fr-rim-img) 0 0 / 100% 112px no-repeat;
+  --fr-veins: var(--fr-veins-img) 0 0 / 100% 112px no-repeat;
+  --fr-deco: var(--fr-deco-img) 0 0 / 100% 112px no-repeat;
+  /* Màu riêng của zip (V2-8, V2-9): viền tím thẻ nổi (glow-violet), nền container trạng thái đặc, nút Merge/Send tím (action-merge), lõm tối (ô nhập, mã), đầu trang /80 */
+  --fr-hi-border: #2E2B4A;
+  --fr-hi-bg: #2E2B4A;
+  --fr-merge: #A78BFA;
+  --fr-on-merge: #09090B;
+  --fr-merge-glow: 0 6px 20px -4px #A78BFA59, 0 3px 8px #0000008C;
+  --fr-ok-bg: #102A22;
+  --fr-err-bg: #2D161A;
+  --fr-sunken: #09090B;
+  --fr-header-bg: #131316CC;
+  --fr-dots: radial-gradient(#FFFFFF0F 1px, #FFFFFF00 1px) 0 0 / 18px 18px;
+  --fr-toast-shadow: 0 10px 15px -3px #0000001A, 0 4px 6px -4px #0000001A;
+  --fr-scroll: #71717A59;
+  --fr-scroll-hover: #A1A1AA8C;
+  /* Tuyết (D-F2, D-F3): màu hạt, mặt nạ mờ dần đầu/cuối vùng rơi */
+  --fr-snow: #FFFFFF;
+  --fr-snow-mask: linear-gradient(180deg, #00000000 0%, #000000 8%, #000000 84%, #00000000 100%);
+}
+
+/* Hình học Frost (V2-4…V2-6, Authority 2026-12-15 Q4: Frost đổi cả cỡ và bố cục như zip; mã lệch F-V1-Q4). Khối RIÊNG, chỉ thang chữ (zip label-sm 12, */
+/* body 14, title-lg 20, headline-md 24), cao nút/ô nhập (zip 38) và rail (zip w-20 = 80). Không font (Q3: font hệ thống), không --s-*, --r-*, --d-*, --ease. */
+/* tests/ui_kiem.py F-V1 kiểm khối màu ở trên đúng bộ khoá Midnight và khối này chỉ có các khoá cho phép. Bo góc theo thành phần ở ui/ui.css (khối Frost). */
+html[data-theme="frost"] {
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 24px;
+  --h-btn: 38px; --h-input: 38px;
+  --rail-w: 80px;
+}
+
+/* Lớp tuyết của shell (D-F2; V2-3 thay D-F3, Authority 2026-12-15 Q5: tuyết rơi SAU thẻ như zip): shell.html tạo div.fr-tuyet trong #view chỉ khi theme frost, */
+/* snow bật, không Calm, không reduced-motion. Lớp tuyết nằm DƯỚI iframe của màn (z-index 0, section.man z-index 1 ở shell.html); trang màn trong #view có html.jig-trong */
+/* (ui/theme-dau.js) và nền trong suốt ở Frost nên thấy tuyết và nền panel của shell (.main: --bg-grad) giữa các thẻ; thẻ của màn giữ nền đục. */
+/* Ba lớp xa/giữa/gần (2/3/4 px, 22/16/11 s), 18 + 13 + 9 = 40 hạt; mỗi hạt hai bản cách nhau 100vh để vòng lặp liền; độ mờ hạt .35–.75 nằm ở màu bóng. */
+/* Chỉ transform (lớp GPU), không pointer-events; ẩn trên màn SSH (không rơi đè terminal). */
+@layer theme {
+  html[data-theme="frost"].jig-trong, html[data-theme="frost"].jig-trong body { background: transparent; }
+  html[data-theme="frost"] .fr-tuyet { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: var(--fr-snow-mask); mask-image: var(--fr-snow-mask); }
+  html[data-theme="frost"] .fr-tuyet > i { position: absolute; left: 0; top: 0; border-radius: 50%; background: transparent; will-change: transform; animation: frTuyet var(--fr-t) linear infinite; animation-delay: var(--fr-tre); }
+  html[data-theme="frost"] .fr-tuyet > .xa { width: 2px; height: 2px; --fr-t: 22s; --fr-tre: -7s; --fr-troi: 10px; box-shadow: 0.5vw 34.2vh #FFFFFF59, 0.5vw -65.8vh #FFFFFF59, 6.6vw 95.9vh #FFFFFF66, 6.6vw -4.1vh #FFFFFF66, 12.3vw 55.5vh #FFFFFFBF, 12.3vw -44.5vh #FFFFFFBF, 16.1vw 11.8vh #FFFFFF59, 16.1vw -88.2vh #FFFFFF59, 24.1vw 18.4vh #FFFFFF66, 24.1vw -81.6vh #FFFFFF66, 27.6vw 18.7vh #FFFFFFBF, 27.6vw -81.3vh #FFFFFFBF, 36.3vw 6.2vh #FFFFFF80, 36.3vw -93.8vh #FFFFFF80, 40.9vw 56.8vh #FFFFFF66, 40.9vw -43.2vh #FFFFFF66, 44.3vw 89.6vh #FFFFFF80, 44.3vw -10.4vh #FFFFFF80, 52.6vw 83.9vh #FFFFFF8C, 52.6vw -16.1vh #FFFFFF8C, 53.6vw 30.4vh #FFFFFFA6, 53.6vw -69.6vh #FFFFFFA6, 59.8vw 68.8vh #FFFFFF99, 59.8vw -31.2vh #FFFFFF99, 67.3vw 17.3vh #FFFFFFBF, 67.3vw -82.7vh #FFFFFFBF, 71.5vw 76.0vh #FFFFFF66, 71.5vw -24.0vh #FFFFFF66, 77.6vw 73.5vh #FFFFFF99, 77.6vw -26.5vh #FFFFFF99, 81.9vw 73.8vh #FFFFFF59, 81.9vw -26.2vh #FFFFFF59, 88.7vw 72.1vh #FFFFFFBF, 88.7vw -27.9vh #FFFFFFBF, 95.9vw 17.4vh #FFFFFF66, 95.9vw -82.6vh #FFFFFF66; }
+  html[data-theme="frost"] .fr-tuyet > .giua { width: 3px; height: 3px; --fr-t: 16s; --fr-tre: -3s; --fr-troi: -16px; box-shadow: 1.4vw 51.0vh #FFFFFF99, 1.4vw -49.0vh #FFFFFF99, 12.2vw 59.0vh #FFFFFF8C, 12.2vw -41.0vh #FFFFFF8C, 17.7vw 30.2vh #FFFFFF80, 17.7vw -69.8vh #FFFFFF80, 28.0vw 9.1vh #FFFFFF8C, 28.0vw -90.9vh #FFFFFF8C, 31.4vw 83.7vh #FFFFFFA6, 31.4vw -16.3vh #FFFFFFA6, 43.1vw 92.6vh #FFFFFFA6, 43.1vw -7.4vh #FFFFFFA6, 49.5vw 47.4vh #FFFFFFB3, 49.5vw -52.6vh #FFFFFFB3, 54.9vw 4.4vh #FFFFFF8C, 54.9vw -95.6vh #FFFFFF8C, 64.5vw 15.7vh #FFFFFF73, 64.5vw -84.3vh #FFFFFF73, 68.5vw 45.5vh #FFFFFFB3, 68.5vw -54.5vh #FFFFFFB3, 78.2vw 60.6vh #FFFFFF8C, 78.2vw -39.4vh #FFFFFF8C, 88.2vw 36.5vh #FFFFFFA6, 88.2vw -63.5vh #FFFFFFA6, 91.8vw 88.2vh #FFFFFF99, 91.8vw -11.8vh #FFFFFF99; }
+  html[data-theme="frost"] .fr-tuyet > .gan { width: 4px; height: 4px; --fr-t: 11s; --fr-tre: -5s; --fr-troi: 22px; box-shadow: 3.7vw 42.7vh #FFFFFFBF, 3.7vw -57.3vh #FFFFFFBF, 12.5vw 19.0vh #FFFFFFBF, 12.5vw -81.0vh #FFFFFFBF, 21.6vw 18.4vh #FFFFFF80, 21.6vw -81.6vh #FFFFFF80, 34.7vw 55.8vh #FFFFFF80, 34.7vw -44.2vh #FFFFFF80, 47.8vw 88.3vh #FFFFFF80, 47.8vw -11.7vh #FFFFFF80, 63.3vw 42.2vh #FFFFFF99, 63.3vw -57.8vh #FFFFFF99, 66.9vw 53.7vh #FFFFFFBF, 66.9vw -46.3vh #FFFFFFBF, 82.9vw 18.8vh #FFFFFFBF, 82.9vw -81.2vh #FFFFFFBF, 85.7vw 60.8vh #FFFFFF59, 85.7vw -39.2vh #FFFFFF59; }
+  html[data-theme="frost"] body[data-man="ssh"] .fr-tuyet, html.jig-calm .fr-tuyet, html.jig-tuyet-tat .fr-tuyet, html:not([data-theme="frost"]) .fr-tuyet { display: none; }
+  @media (prefers-reduced-motion: reduce) { .fr-tuyet { display: none; } }
+  @keyframes frTuyet {
+    0% { transform: translate3d(0, 0, 0); }
+    25% { transform: translate3d(var(--fr-troi), 25vh, 0); }
+    50% { transform: translate3d(0, 50vh, 0); }
+    75% { transform: translate3d(calc(-1 * var(--fr-troi)), 75vh, 0); }
+    100% { transform: translate3d(0, 100vh, 0); }
+  }
+}

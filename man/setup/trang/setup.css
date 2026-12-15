@@ -54,6 +54,9 @@ html:has(.st-wrap) #view{height:100%}
 .st-ro{display:flex;align-items:center;gap:var(--s-4);height:var(--h-input)}
 .st-mini-h{font-size:var(--fs-xs);font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:var(--s-3)}
 .stagger-child.st-card{animation:rowIn var(--d-3) var(--ease) both}
+/* Save: .flash của ui.css thua luật trên (@layer man), nên chạy cả hai; Frost dùng frFlash (không xoá rim/vân) */
+.stagger-child.st-card.flash{animation:rowIn var(--d-3) var(--ease) both,flash 1.2s var(--ease)}
+html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFlash}
 .st-stack>.card:nth-child(2){animation-delay:50ms}.st-stack>.card:nth-child(3){animation-delay:100ms}.st-stack>.card:nth-child(4){animation-delay:150ms}
 /* L2: câu lỗi của cầu dưới ô (Save bị từ chối), cùng kiểu .st-ep-err */
 .st-field>small[role=alert]{color:var(--err-ink)}
@@ -201,7 +204,7 @@ html:has(.st-wrap) #view{height:100%}
 .st-field [data-cmsg]{color:var(--err-ink)!important;min-height:1.2em}
 
 /* ── Appearance ── */
-.st-themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5)}
+.st-themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5)} /* giữ ba cột của prototype: hai thẻ không giãn to (D-F6) */
 .st-theme{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);border-radius:var(--r-4);border:1px solid var(--line);background:var(--surface-2);color:var(--ink);text-align:left;cursor:pointer;transition:border-color var(--d-2),transform var(--d-2) var(--ease),box-shadow var(--d-2);animation:rowIn var(--d-3) var(--ease) both;animation-delay:calc(var(--i) * 60ms)}
 .st-theme:hover{transform:translateY(-2px);border-color:var(--line-strong)}
 .st-theme.on{border-color:var(--accent);box-shadow:var(--glow)}
@@ -216,19 +219,16 @@ html:has(.st-wrap) #view{height:100%}
 .st-th-prev .r{grid-row:1/4;border-radius:0}
 .st-th-prev .h{grid-column:2/4;border-radius:0 0 3px 3px}
 .st-th-prev .b{grid-column:3;width:60%;justify-self:end}
-.st-th-midnight .st-th-prev{background:var(--bg-grad)}
-.st-th-midnight .r{background:var(--rail)}.st-th-midnight .h{background:var(--surface)}
-.st-th-midnight .c1,.st-th-midnight .c2{background:var(--surface-2);border:1px solid var(--line)}
-.st-th-midnight .c1{box-shadow:inset 0 3px 0 var(--ok)}.st-th-midnight .c2{box-shadow:inset 0 3px 0 var(--run)}
-.st-th-midnight .b{background:var(--accent-grad)}
-.st-th-daylight .st-th-prev{background:var(--ink)}
-.st-th-daylight .r{background:var(--ink-2)}.st-th-daylight .h{background:color-mix(in srgb,var(--ink-2) 35%,var(--ink))}
-.st-th-daylight .c1,.st-th-daylight .c2{background:color-mix(in srgb,var(--ink) 80%,var(--ink-2));border:1px solid color-mix(in srgb,var(--ink-2) 50%,transparent)}
-.st-th-daylight .b{background:var(--info)}
-.st-th-terminal .st-th-prev{background:var(--ink-inv)}
-.st-th-terminal .r{background:var(--bg);border-right:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}.st-th-terminal .h{background:color-mix(in srgb,var(--ok) 12%,var(--bg))}
-.st-th-terminal .c1,.st-th-terminal .c2{background:transparent;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent)}
-.st-th-terminal .b{background:var(--ok)}
+/* F-ST2, D-F6 (PRD theme Frost 2026-12-14, M-ST19): mọi thẻ dùng chung luật của thẻ Midnight prototype; token là của CHÍNH theme trên thẻ vì setup.js (themePaint)
+   chép biến --* của html[data-theme="<id>"] lên .st-th-prev. Bỏ luật Daylight, Phosphor (không còn thẻ). Thẻ Frost thêm rim tuyết trên đầu trang mẫu và vài chấm tuyết. */
+.st-th-prev{background:var(--bg-grad)}
+.st-th-prev .r{background:var(--rail)}.st-th-prev .h{background:var(--surface)}
+.st-th-prev .c1,.st-th-prev .c2{background:var(--surface-2);border:1px solid var(--line)}
+.st-th-prev .c1{box-shadow:inset 0 3px 0 var(--ok)}.st-th-prev .c2{box-shadow:inset 0 3px 0 var(--run)}
+.st-th-prev .b{background:var(--accent-grad)}
+.st-th-frost .st-th-prev .c1,.st-th-frost .st-th-prev .c2{background-image:var(--fr-card-grad,none)}
+.st-th-frost .st-th-prev .h{background:var(--fr-rim,none),var(--surface)}
+.st-th-frost .st-th-prev::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--fr-snow,transparent) 0 1.1px,transparent 1.8px) 11px 13px/43px 37px;opacity:.6}
 .st-opt{display:flex;align-items:center;justify-content:space-between;gap:var(--s-6)}
 .st-opt>span{display:flex;flex-direction:column}
 .st-opt small{color:var(--ink-3);font-size:var(--fs-xs)}
@@ -240,6 +240,8 @@ html:has(.st-wrap) #view{height:100%}
 .st-seg input:checked+span{background:var(--surface-3);color:var(--ink);border-color:var(--line-strong);box-shadow:var(--shadow-1)}
 .st-seg input:focus-visible+span{outline:2px solid var(--line-focus);outline-offset:1px}
 .st-seg input:disabled+span{opacity:.55;cursor:not-allowed}
+/* D-F2: hàng Snowfall (công tắc khoá khi theme khác Frost, như .st-seg input:disabled) */
+.st-snow .switch:disabled{opacity:.45;cursor:not-allowed}
 .st-preview{display:flex;align-items:center;gap:var(--s-5);flex-wrap:wrap;padding:var(--s-5);border-radius:var(--r-3);background:var(--bg);border:1px dashed var(--line-strong);color:var(--ink-2)}
 .st-term{margin:0;padding:var(--s-5) var(--s-6);border-radius:var(--r-3);background:var(--bg);border:1px solid var(--line);color:var(--ink);line-height:1.6;overflow:hidden;white-space:pre-wrap}
 .st-term .ok{color:var(--ok-ink)}.st-term .info{color:var(--info-ink)}
@@ -353,3 +355,58 @@ html:has(.st-wrap) #view{height:100%}
 }
 /* D-68: span bọc nút khoá mang data-tip (lý do M-K3), không thêm lớp nên anatomy giữ như prototype; nút bên trong giữ cỡ như đứng thẳng trong hàng */
 .st-wrap span[data-tipw]{display:inline-flex;align-items:center}
+
+/* ── Frost (PRD theme Frost 2026-12-14, F-ST1…F-ST5): chỉ dưới html[data-theme="frost"], chỉ token (--fr-* có dự phòng). Thẻ .card đã có rim, vân, bóng
+   ở ui/ui.css; đây là phần riêng của Setup theo design/Setup.html (stitch-card cho thanh tab, stitch-kpi cho ô nhỏ, glow trắng cho thẻ theme đang dùng).
+   Không đổi hoạt ảnh (stIn, stBar, stScan, stOk, stShake, stBlink giữ tên, thời lượng): màu đi theo token. */
+html[data-theme="frost"] .st-nav{background-image:var(--fr-card-grad,none);box-shadow:var(--fr-card-shadow,var(--shadow-2))}
+html[data-theme="frost"] .st-theme,html[data-theme="frost"] .st-code,html[data-theme="frost"] .st-prod:not(.live),html[data-theme="frost"] .st-conn-logo{background-image:var(--fr-kpi-grad,none)}
+html[data-theme="frost"] .st-theme{box-shadow:var(--fr-kpi-shadow,none)}
+html[data-theme="frost"] .st-theme.on{box-shadow:var(--glow),var(--fr-kpi-shadow,none)}
+html[data-theme="frost"] .st-savebar{box-shadow:var(--fr-hi-shadow,var(--shadow-3))}
+/* Đợt 2 V2-ST (doi-chieu/setup-ssh.md ST-1…ST-15, Authority 2026-12-15: theo zip trừ khi mất thông tin). Giữ vòng «ready» (ST-1 chỉ đổi chữ), màu trạng thái,
+   hoạt ảnh trượt của .st-nav-ink (transition top/height), stScan/stOk/stShake/stIn. */
+html[data-theme="frost"] .st-health{font-size:var(--fs-md);font-weight:500}
+html[data-theme="frost"] .st-health b{font-weight:500}
+/* ST-3: menu trái 254 bo 24, đệm 8, cách 4 */
+html[data-theme="frost"] .st-wrap{grid-template-columns:254px minmax(0,1fr)}
+html[data-theme="frost"] .st-nav{border-radius:24px;padding:var(--s-4);gap:var(--s-2)}
+@media (max-width:1280px){html[data-theme="frost"] .st-wrap{grid-template-columns:200px minmax(0,1fr)}}
+/* ST-4: mục đang chọn phẳng (#27282E, viền cùng màu, bo 16), không vạch trắng phát sáng, không bóng */
+html[data-theme="frost"] .st-nav-ink{left:var(--s-4);right:var(--s-4);border-radius:var(--r-5);border-color:var(--line);background-image:none;box-shadow:none}
+html[data-theme="frost"] .st-nav-ink::before{content:none}
+/* ST-5, ST-6: icon trần 18, không ô; mọi tiêu đề 14/500 màu chữ chính, dòng phụ 12/500 --ink-2 */
+html[data-theme="frost"] .st-nav button{gap:var(--s-4);padding:var(--s-4);border-radius:var(--r-5);color:var(--ink)}
+html[data-theme="frost"] .st-nav-ico{width:18px;height:18px;border:0;border-radius:0;background:none;color:var(--ink-2)}
+html[data-theme="frost"] .st-nav-ico svg{width:18px;height:18px}
+html[data-theme="frost"] .st-nav button[aria-selected=true] .st-nav-ico{background:none;border:0;color:var(--ink)}
+html[data-theme="frost"] .st-nav-txt b{font-weight:500;line-height:20px}
+html[data-theme="frost"] .st-nav-txt small{font-size:var(--fs-xs);font-weight:500;line-height:16px;color:var(--ink-2)}
+/* ST-7: số cảnh báo viên 16, 12/500, nền vàng 20 % */
+html[data-theme="frost"] .st-nav-badge{min-width:16px;height:16px;padding:0 6px;font-size:var(--fs-xs);font-weight:500;line-height:16px}
+html[data-theme="frost"] .st-nav-badge.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+/* ST-8: rim + vân chỉ ở thẻ đầu mỗi tab; thẻ đầu có nút ở góc phải (New workspace, Re-check…) chỉ rim để vân không đè nút. Gradient, bóng giữ (V2-1) */
+html[data-theme="frost"] .st-stack>.st-card~.st-card{--fr-deco-img:none}
+html[data-theme="frost"] .st-stack>.st-card:has(.st-card-head .btn){--fr-deco-img:var(--fr-rim-img)}
+html[data-theme="frost"] .st-stack>.st-card~.st-card:has(.st-card-head .btn){--fr-deco-img:none}
+/* ST-14 (chốt theo zip): thẻ dịch vụ ở Connections là lưới thẻ ngang hàng, có badge ở góc phải: không rim, không vân, nên vạch trạng thái 2 px ở mép trên không bị đè */
+html[data-theme="frost"] .st-conn{--fr-deco-img:none}
+/* ST-9: đầu thẻ đệm 24, tiêu đề 20/28, mô tả 14 cách 4; thân 16/24/24; khoảng giữa thẻ 24 */
+html[data-theme="frost"] .st-stack{gap:var(--s-8)}
+html[data-theme="frost"] .st-card-head{padding:var(--s-8) var(--s-8) 0}
+html[data-theme="frost"] .st-card-head h3,html[data-theme="frost"] .st-conn-head h3{font-size:var(--fs-xl);line-height:28px}
+html[data-theme="frost"] .st-card-head h3 svg{width:20px;height:20px}
+html[data-theme="frost"] .st-card-head p{margin-top:var(--s-2);font-size:var(--fs-md);line-height:20px}
+html[data-theme="frost"] .st-card-body{padding:var(--s-6) var(--s-8) var(--s-8)}
+html[data-theme="frost"] .st-conn{padding:var(--s-8)}
+/* ST-10: ô nhập lõm như zip (ô chính đã 38/12/--fr-sunken ở ui.css); ô token, uid, endpoint cũng lõm; mono 13 */
+html[data-theme="frost"] .st-token .input,html[data-theme="frost"] .st-uid .input{background:var(--fr-sunken)}
+html[data-theme="frost"] .st-field .input.mono{font-size:var(--fs-sm)}
+/* ST-11: GitLab handle chưa có: chỉ một viên «Not checked yet» (bỏ dấu — đứng trước), 12/500 --ink-2, đệm 16 */
+html[data-theme="frost"] .st-ro>code:has(+.badge:not(.ok)){display:none}
+html[data-theme="frost"] .st-ro .badge:not(.ok){height:24px;padding:0 var(--s-6);color:var(--ink-2)}
+/* ST-13: segmented như .seg của zip: hộp đệm 4 bo 16 nền --surface; mục 12/500 bo 12; mục chọn phẳng */
+html[data-theme="frost"] .st-seg{padding:var(--s-2);gap:var(--s-2);border-radius:var(--r-5);background:var(--surface)}
+html[data-theme="frost"] .st-seg span{border-radius:var(--r-4);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .st-seg input:checked+span{border-color:transparent;box-shadow:none}
+

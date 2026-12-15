@@ -36,7 +36,7 @@ def check(ma: str, ten: str, ok: bool, them=None) -> None:
 
 import du_an  # noqa: E402
 from cau import project  # noqa: E402
-from man.secret.cau import sm  # noqa: E402
+from man.secret.cau import matrix, sm  # noqa: E402
 from nguon.aws import client as aws  # noqa: E402
 from nguon.aws import sm_boto  # noqa: E402
 
@@ -120,6 +120,16 @@ try:
         check("SM-3", "sau khi bỏ tick: USED không có ai-store, SERVICES vẫn có", "ai-store" not in du_an.USED and "ai-store" in du_an.SERVICES, [list(du_an.USED), list(du_an.SERVICES)])
         k2 = sm.sm_compare_env("uat", "preprod")
         check("SM-3", "Compare envs không còn ai-store", not any(h["secret"] == "ai-store" for h in k2.get("hang") or []), k2.get("hang"))
+        # kết quả so và tệp Fill đã có từ trước khi bỏ tick: ai-store không còn ở Fill secrets, Compare with code, ma trận env
+        sm.compare_dir().mkdir(parents=True, exist_ok=True)
+        (sm.compare_dir() / "uat.build.json").write_text(json.dumps({"env": "uat", "che_do": "build", "luc": "2026-12-14 09:00",
+            "nguon": {"ai-store": {"ref": "main"}, "eaw-payment": {"ref": "main"}}, "dich": {"ai-store": {"thieu": ["MODEL"]}, "eaw-payment": {"thieu": ["PAY_KEY"]}}}), encoding="utf-8")
+        got = sm.view_compare("uat", "build")["ket_qua"]
+        check("SM-3", "Compare with code đã lưu: bỏ ai-store khỏi nguon và dich", sorted(got["nguon"]) == ["eaw-payment"] and sorted(got["dich"]) == ["eaw-payment"], got)
+        mx = matrix.matrix()
+        check("SM-3", "ma trận env không có hàng ai-store", [h["service"] for h in mx["hang"]] == ["eaw-payment"], mx["hang"])
+        fl = sm.sm_fields("uat")
+        check("SM-3", "Fill secrets: chỉ secret của repo đang dùng", [x["ten"] for x in fl.get("service") or []] == ["eaw-payment"], fl)
         check("SM-3", "tick lại: ai-store trở lại", project.repos_used("eduai", []) == {"ok": True})
     with du_an.scope("eduai"):
         check("SM-3", "đã tick lại", "ai-store" in du_an.USED)

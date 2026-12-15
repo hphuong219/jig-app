@@ -2,7 +2,10 @@
 // nhãn, thứ tự. MOCK và JIG.sleep thay bằng cầu (/setup/m, /setup/luu, /setup/ep/thu, /setup/ket-noi/*, /setup/kiem-het, /setup/cong-cu/*);
 // phần mô phỏng bỏ (L3). Tính năng 1.22 prototype không vẽ giữ trong component của prototype (L2, L5, Q-M4), mỗi chỗ ghi mã §9.
 // Giao diện (Appearance) ghi jig-giao-dien như 1.22 (shell, SSH, API, app Mac đọc), không qua Save. Chỉ thêm JIG.setup.
-import { JIG, esc, icon, brand } from '/ui/jig.js';
+import { JIG, esc, icon, brandTheo } from '/ui/jig.js';
+// Theme Frost: logo hãng trong Setup thành icon nét đơn sắc như zip (brandTheo); data-st-br để vẽ lại tại chỗ khi đổi theme (không dựng lại tab)
+const brand = (n, s = 22, o) => String(brandTheo(n, s, o)).replace(/^<(svg|span)/, `<$1 data-st-br="${n}:${s}${o && o.mono ? ':m' : ''}"`);
+const logoLai = () => document.querySelectorAll('[data-st-br]').forEach((x) => { const [n, s, m] = x.dataset.stBr.split(':'); x.outerHTML = brand(n, Number(s), m ? { mono: true } : undefined); });
 
 const W_ = window;
 const LS = (() => { try { return W_.localStorage; } catch { return null; } })();
@@ -125,6 +128,7 @@ async function render(el, ctx) {
   body.addEventListener('change', (e) => { const i = e.target.closest('select[data-k]'); if (i) { S.draft[i.dataset.k] = i.value; refreshDirty(); } });
   if (W_.ResizeObserver) new W_.ResizeObserver(moveInk).observe(el.querySelector('.st-nav'));
   try { W_.top.addEventListener('hashchange', onHash); } catch { W_.addEventListener('hashchange', onHash); }
+  W_.addEventListener('jig-theme', () => { logoLai(); if (tab === 'appearance' && root && root.isConnected) themeMark(root.querySelector('.st-body')); }); // đổi ở Bảng lệnh, cửa sổ khác
   if (!(await load())) { paneError(); return; }
   ready();
   if (pn) focusProd(pn); // AC-365: #setup/prod-<nguon> lúc mở Setup
@@ -327,18 +331,17 @@ const PANES = {
 
   appearance: () => {
     const l = look(), off = hasApp() ? '' : 'Works in the Jig app';
-    // FR-167, FR-212 (D-41): ba thẻ của prototype, rồi theme khác có trong ui/theme/. Theme chọn được khi có tệp ui/theme/<id>.css VÀ lõi áp được theme
-    // cho mọi khung (JIG.setTheme); thiếu một trong hai thì Coming soon như prototype, bấm không đổi gì (không báo «Theme applied» khi không áp được).
-    const cur = themeNow(), can = (id) => id === 'midnight' || (typeof JIG.setTheme === 'function' && M.themes.some((t) => t.id === id));
-    const themes = [{ id: 'midnight', name: 'Midnight', sub: 'Deep navy, indigo glow' }, { id: 'daylight', name: 'Daylight', sub: 'Light, high contrast' }, { id: 'terminal', name: 'Phosphor', sub: 'Green-on-black, mono first' },
-      ...M.themes.filter((t) => !['midnight', 'daylight', 'terminal'].includes(t.id)).map((t) => ({ id: t.id, name: t.name, sub: `ui/theme/${t.id}.css` }))].map((t) => ({ ...t, on: t.id === cur, soon: !can(t.id) }));
+    // FR-167, D-41; D-F6 (PRD theme Frost 2026-12-14, M-ST19): hai thẻ Midnight, Frost (bỏ Daylight, Phosphor của prototype), rồi theme khác có trong ui/theme/.
+    // Theme chọn được khi có tệp ui/theme/<id>.css VÀ lõi áp được theme cho mọi khung (JIG.setTheme); thiếu một trong hai thì Coming soon, bấm không đổi gì.
+    const themes = themeCards();
     const fonts = [...FONT_PROTO, ...FONT_122.filter((f) => f === l.termFont || hasFont(f)).map((f) => [f, f])];
     if (!fonts.some(([v]) => v === l.termFont)) fonts.push([l.termFont, l.termFont + ' (not on this Mac)']);
     return `<div class="st-stack stagger">` + sec('Theme', 'Every color comes from one theme file. New themes drop in without touching any screen.',
-      `<div class="st-themes">${themes.map((t, i) => `<button class="st-theme st-th-${esc(t.id)} ${t.on ? 'on' : ''}" data-theme-pick="${esc(t.id)}" ${t.soon ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="st-th-prev"><i class="r"></i><i class="h"></i><i class="c1"></i><i class="c2"></i><i class="b"></i></span><span class="st-th-name"><b>${esc(t.name)}</b>${t.soon ? '<span class="badge">Coming soon</span>' : t.on ? `<span class="badge ok">${icon('check')}In use</span>` : ''}</span><small>${esc(t.sub)}</small></button>`).join('')}</div>`)
+      `<div class="st-themes">${themes.map((t, i) => `<button class="st-theme st-th-${esc(t.id)} ${t.on ? 'on' : ''}" data-theme-pick="${esc(t.id)}" ${t.soon ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="st-th-prev"><i class="r"></i><i class="h"></i><i class="c1"></i><i class="c2"></i><i class="b"></i></span><span class="st-th-name">${themeName(t)}</span><small>${esc(t.sub)}</small></button>`).join('')}</div>`)
       + sec('Text and motion', 'Applies at once to the whole app.',
         `<div class="st-opt"><span><b>Text size</b><small>Scales every label and table.</small></span>${segRadio('size', [['sm', 'Small'], ['md', 'Default'], ['lg', 'Large'], ['xl', 'Extra large']], l.size, off)}</div>
           <div class="st-opt"><span><b>Motion</b><small>Calm keeps state changes, drops decorative movement.</small></span>${segRadio('motion', [['full', 'Full'], ['calm', 'Calm']], l.motion)}</div>
+          ${snowRow()}
           <div class="st-preview"><span class="badge run"><span class="dot run"></span>Running</span><span class="tag">v1.9.2-a0daa5e</span><span>The quick brown fox approves build #412.</span></div>`)
       + sec('Layout', 'Where the tool rail and side panels sit.',
         `<div class="st-opt"><span><b>Rail labels</b><small>Icon-only gives the screen more room.</small></span>${segRadio('railIcon', [['0', 'Icon and label'], ['1', 'Icon only']], l.railIcon ? '1' : '0')}</div>
@@ -365,6 +368,45 @@ const PANES = {
       x.bat ? '<button class="btn sm ghost" data-share-off>Turn off and remove the file</button>' : '') + `</div>`;
   },
 };
+// ── Theme (PRD theme Frost 2026-12-14: D-F2, D-F6, M-ST19). Tên, mô tả từ cầu (_themes của man/setup/cau/midnight.py), dự phòng khi cầu cũ ──
+const THEME_CARD = { midnight: { name: 'Midnight', sub: 'Pure black, indigo glow' }, frost: { name: 'Frost', sub: 'Obsidian winter, snowfall' } };
+function themeCards() {
+  const cur = themeNow(), can = (id) => id === 'midnight' || (typeof JIG.setTheme === 'function' && M.themes.some((t) => t.id === id));
+  const ids = ['midnight', 'frost', ...M.themes.map((t) => t.id).filter((id) => !(id in THEME_CARD))];
+  return ids.map((id) => { const m = M.themes.find((t) => t.id === id) || {}, d = THEME_CARD[id] || {}; return { id, name: m.name || d.name || id, sub: m.sub || d.sub || `ui/theme/${id}.css`, on: id === cur, soon: !can(id) }; });
+}
+const themeName = (t) => `<b>${esc(t.name)}</b>${t.soon ? '<span class="badge">Coming soon</span>' : t.on ? `<span class="badge ok">${icon('check')}In use</span>` : ''}`;
+// D-F2: tuyết chỉ ở Frost; khoá snow (mặc định bật) trong jig-giao-dien, shell đọc qua sự kiện jig-theme của ui/theme-dau.js. Calm, reduced-motion: shell không vẽ tuyết.
+const snowOn = () => lookRaw().snow !== false;
+const snowRow = () => { const off = themeNow() !== 'frost'; return `<label class="st-opt st-snow" data-snow-row><span><b>Snowfall</b><small>Snow drifts over every screen. Stops when Motion is Calm.</small></span><span data-tipw ${off ? 'data-tip="Frost theme only"' : ''}><input type="checkbox" class="switch" data-snow aria-label="Snowfall" ${snowOn() ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+// F-ST2: xem trước của thẻ vẽ bằng token của CHÍNH theme đó, không của theme đang áp: chép mọi biến --* của luật html[data-theme="<id>"]
+// (tệp ui/theme/<id>.css cầu ghép vào trang) lên .st-th-prev của thẻ. Không viết màu ở đây; tệp theme chỉ khớp html[data-theme] nên không đặt data-theme lên span được.
+const themeVarsSeen = {};
+function themeVars(id) {
+  if (id in themeVarsSeen) return themeVarsSeen[id];
+  const out = [], sel = `html[data-theme="${id}"]`;
+  const walk = (rules) => { for (const r of rules || []) {
+    if (r.selectorText && r.selectorText.split(',').some((x) => x.trim() === sel)) { for (let i = 0; i < r.style.length; i++) { const p = r.style[i]; if (p.startsWith('--')) out.push([p, r.style.getPropertyValue(p)]); } }
+    else if (r.cssRules) walk(r.cssRules);
+  } };
+  try { for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch { /* sheet khác origin */ } } } catch { /* DOM giả */ }
+  return (themeVarsSeen[id] = out);
+}
+function themePaint(b) {
+  b.querySelectorAll('[data-theme-pick]').forEach((x) => { const p = x.querySelector('.st-th-prev'); if (!p || !p.style || !p.style.setProperty) return; for (const [k, v] of themeVars(x.dataset.themePick)) p.style.setProperty(k, v); });
+}
+// Đổi theme, snow, motion (thẻ này, Bảng lệnh, cửa sổ khác): sửa tại chỗ, không vẽ lại pane (stIn, stagger không chạy lại, cuộn và nháp giữ)
+function themeMark(b) {
+  const by = Object.fromEntries(themeCards().map((t) => [t.id, t]));
+  b.querySelectorAll('[data-theme-pick]').forEach((x) => { const t = by[x.dataset.themePick]; if (!t) return; x.classList.toggle('on', t.on); const n = x.querySelector('.st-th-name'), h = themeName(t); if (n.innerHTML !== h) n.innerHTML = h; });
+  const i = b.querySelector('[data-snow]'); if (!i) return; // sửa tại chỗ: phím Space trên công tắc giữ focus
+  const off = themeNow() !== 'frost', w = i.closest('[data-tipw]');
+  i.checked = snowOn(); i.disabled = off; if (w) { if (off) w.setAttribute('data-tip', 'Frost theme only'); else w.removeAttribute('data-tip'); }
+}
+function wireSnow(r) {
+  const i = r && r.querySelector('[data-snow]'); if (!i) return;
+  i.onchange = () => { lookSet({ snow: i.checked }); JIG.toast(i.checked ? 'Snowfall on' : 'Snowfall off', 'ok'); };
+}
 // D-13: tập cỡ chữ terminal của prototype (11, 12, 13, 14, 16); cỡ đang dùng ngoài tập (1.22 cho 11–20) vẫn hiện để không đổi ngầm
 const TERM_SIZES = [11, 12, 13, 14, 16];
 const termSizes = (n) => (TERM_SIZES.includes(n) ? TERM_SIZES : [...TERM_SIZES, n].sort((a, b) => a - b));
@@ -557,8 +599,9 @@ const WIRE = {
       if (x.getAttribute('aria-disabled')) { x.classList.remove('st-shake'); void x.offsetWidth; x.classList.add('st-shake'); JIG.toast(`${esc(x.querySelector('b').textContent)} is on the way. Themes are a single CSS file.`, 'info'); return; }
       const id = x.dataset.themePick; // Q-M9, D-26: app Mac luôn tối; theme của trang là tệp ui/theme/<id>.css, lõi áp cho mọi khung (D-41)
       lookSet({ theme: 'dark', ten_theme: id }); try { if (typeof JIG.setTheme === 'function') JIG.setTheme(id); } catch { /* lõi chưa có */ }
-      draw(); JIG.toast('Theme applied');
+      themeMark(b); JIG.toast('Theme applied'); // F-ST1: không vẽ lại pane, màu chuyển mượt (html.jig-doi-theme của ui/theme-dau.js)
     }; });
+    themePaint(b); wireSnow(b.querySelector('[data-snow-row]'));
     b.querySelectorAll('.st-seg input').forEach((r) => { r.onchange = () => {
       const v = r.value, n = r.getAttribute('name');
       if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v }); else if (n === 'railIcon') lookSet({ rail: v === '1' ? 'icon' : 'chu' });

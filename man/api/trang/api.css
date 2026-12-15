@@ -148,3 +148,56 @@
 .ap-imp-bao{margin:var(--s-4) 0 0;padding-left:18px;font-size:var(--fs-sm)}.ap-imp-bao .err{color:var(--err-ink)}
 .ap-imp-st{margin-top:var(--s-4);font-size:var(--fs-sm);color:var(--ink)}
 .ap-flow-ke{margin:var(--s-4) 0 0;padding-left:22px;max-height:240px;overflow:auto;font-size:var(--fs-sm)}.ap-flow-ke li{display:flex;align-items:center;gap:var(--s-3);padding:2px 0}.ap-flow-ke .ap-step-n{color:var(--ink)}.ap-flow-ke .mono{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Theme Frost (PRD theme Frost 2026-12-14, W4: F-AP1, F-AP2, F-AP3; đợt 2 V2-AP, Authority 2026-12-15 Q3–Q5: theo zip ApiView trừ khi mất thông tin/chức năng):
+   chỉ THÊM luật dưới html[data-theme="frost"], không sửa luật prototype ở trên (api_trang.test.cjs khoá nguyên văn .ap-prog, apProg, .ap-code-b, shFloatAp, .ap-r.on
+   và cấm mã màu thô). Keyframe giữ tên, thời lượng. Rim tuyết chỉ ở thẻ Response (và hộp thoại của ui.css), như zip. ── */
+/* Lưới (zip: 24 giữa cột collection và cột request, giữa request và Response) */
+html[data-theme="frost"] .ap-grid,html[data-theme="frost"] .ap-main{gap:var(--s-8)}
+/* Cột collection, khung request (zip .stitch-card, KHÔNG rim): bỏ rim + vân, giữ gradient thẻ (V2-1) */
+html[data-theme="frost"] .ap-coll,html[data-theme="frost"] .ap-req{--fr-deco-img:none}
+/* Thẻ Response (zip «Response Card with Snowbank & Frost Veins», .stitch-glow-violet): rim + vân trên lớp phủ nổi, viền tím --fr-hi-border.
+   Có nội dung (nút Pretty/Raw/Headers/cURL, chip trạng thái ở góc phải): chỉ rim, vân không đè nút */
+html[data-theme="frost"] .ap-res{border-color:var(--fr-hi-border);background-image:var(--fr-deco-img),var(--fr-hi-grad);box-shadow:var(--fr-hi-shadow)}
+html[data-theme="frost"] .ap-res:not(:has(.ap-empty)){--fr-deco-img:var(--fr-rim-img)}
+html[data-theme="frost"] .ap-res-h{padding:var(--s-7) var(--s-8) var(--s-4);border-bottom-color:transparent}
+html[data-theme="frost"] .ap-res-h b{font-size:var(--fs-md);font-weight:500}
+html[data-theme="frost"] .ap-res-h .badge{border-color:color-mix(in srgb,currentColor 40%,transparent)}
+html[data-theme="frost"] .ap-res-body{padding:var(--s-4) var(--s-8) var(--s-8)}
+/* Thân response (zip: pre trong giếng tối viền --line bo 16 đệm 16); tô cú pháp giữ (C), fade giữ */
+html[data-theme="frost"] .ap-json{padding:var(--s-6);border:1px solid var(--line);border-radius:16px;background:var(--fr-sunken)}
+/* Trống (zip: icon đơn sắc trong vòng 40 nền --surface-3 viền --line; tiêu đề 20/600 ở .empty của ui.css). Logo Postman là icon nét (brandTheo), shFloatAp giữ */
+html[data-theme="frost"] .ap-empty .ico.brand{box-sizing:content-box;width:20px;height:20px;padding:9px;border:1px solid var(--line);border-radius:50%;background:var(--surface-3);color:var(--ink);opacity:1}
+/* Đầu cột collection (zip «Requests» 14/500 + số; logo đơn sắc) */
+html[data-theme="frost"] .ap-coll-h{padding:var(--s-7) var(--s-6) var(--s-5)}
+html[data-theme="frost"] .ap-coll-h>svg{color:var(--ink-2)}
+html[data-theme="frost"] .ap-coll-h b{font-size:var(--fs-md);font-weight:500}
+/* F-AP2: Frost --accent-ink gần --ink nên đổi màu chữ khi rê không thấy; thêm gạch chân (rê và khi menu collection đang mở) */
+html[data-theme="frost"] .ap-coll-h>button:hover b,html[data-theme="frost"] .ap-coll-h>button[data-pop] b{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px}
+html[data-theme="frost"] .ap-search{padding:0 var(--s-6) var(--s-5)}
+html[data-theme="frost"] .ap-search .input{height:30px;padding:0 var(--s-6);border-radius:12px;background:var(--surface);font-size:var(--fs-md)}
+html[data-theme="frost"] .ap-tree{padding:0 var(--s-4) var(--s-6)}
+/* Request trong cây (zip: mục bo 12, đang chọn = nền xám --surface-3 + viền mảnh, KHÔNG vạch trắng trái) */
+html[data-theme="frost"] .ap-r,html[data-theme="frost"] .ap-f{border-radius:12px}
+html[data-theme="frost"] .ap-r.on{background:var(--surface-3);box-shadow:inset 0 0 0 1px var(--line-strong)}
+/* F-AP1: vệt apProg trắng → --accent-2 trên nền tối, thêm quầng theo đúng hình vệt (drop-shadow đi theo phần có màu đang chạy) */
+html[data-theme="frost"] .ap-prog{filter:drop-shadow(0 0 3px var(--accent))}
+/* Khung request (zip: đệm 24, khối cách 16; chip method nền + viền màu method; ô URL giếng tối bo 12; Send viên tím không glow) */
+html[data-theme="frost"] .ap-urlbar{align-items:center;gap:var(--s-5);padding:var(--s-8) var(--s-8) 0}
+html[data-theme="frost"] .ap-resolved{padding:var(--s-5) var(--s-8) 0}
+html[data-theme="frost"] .ap-rtabs{padding:var(--s-4) var(--s-8) 0}
+html[data-theme="frost"] .ap-none{padding:var(--s-8);color:var(--ink-2);font-size:var(--fs-md)}
+html[data-theme="frost"] .ap-code,html[data-theme="frost"] .ap-kv{padding-left:var(--s-8);padding-right:var(--s-8)}
+html[data-theme="frost"] .ap-note{padding:0 var(--s-8) var(--s-5)}
+html[data-theme="frost"] .ap-url{border-radius:12px;border-color:var(--line);background:var(--fr-sunken)}
+html[data-theme="frost"] .ap-m.big{border-radius:12px;background:var(--surface-3);border-color:var(--line-strong)}
+html[data-theme="frost"] .ap-m.big.ap-m-get{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+html[data-theme="frost"] .ap-m.big.ap-m-post{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+html[data-theme="frost"] .ap-m.big.ap-m-put{background:var(--info-soft);border-color:color-mix(in srgb,var(--info) 40%,transparent)}
+html[data-theme="frost"] .ap-m.big.ap-m-delete{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent)}
+html[data-theme="frost"] .ap-m.big.ap-m-patch{background:var(--fr-hi-bg);border-color:color-mix(in srgb,var(--run) 40%,transparent)}
+html[data-theme="frost"] .ap-m.big:focus-within{border-color:var(--accent)}
+html[data-theme="frost"] .btn.primary.ap-send,html[data-theme="frost"] .btn.primary.ap-send:hover{height:36px;padding:0 var(--s-8);background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:none}
+html[data-theme="frost"] .btn.primary.ap-send:hover{opacity:.9}
+html[data-theme="frost"] .ap-send kbd{border-color:color-mix(in srgb,var(--fr-on-merge) 30%,transparent);color:var(--fr-on-merge)}
+html[data-theme="frost"] .ap-save{height:36px}

@@ -110,7 +110,7 @@ export function diffDir(before, after) {
   return res;
 }
 
-// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục và vạch ngăn; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
+// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục và vạch ngăn, thêm Skip Permissions của AC-640; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
 // Set as Tree Root khi thư mục đích đã là gốc thì ẩn (M-S5), không làm mờ.
 export function ctxSpec(p, isRoot, { isDir, root, hidden }) {
   const dir = isDir ? p : parent(p);
@@ -120,6 +120,7 @@ export function ctxSpec(p, isRoot, { isDir, root, hidden }) {
     { id: 'new-file', l: 'New File', dir }, { id: 'new-dir', l: 'New Folder', dir }, { id: 'upload', l: 'Upload Files', dir },
     { sep: 1 },
     { id: 'term', l: 'Open Terminal in Folder', dir }, { id: 'claude', l: 'Open Claude in Folder', dir },
+    { id: 'claude-nguy', l: 'Open Claude in Folder (Skip Permissions)…', dir }, // AC-640 (D-122): hỏi JIG.confirm danger trước khi gửi lam:'claude-nguy'
   ];
   if (dir !== root) items.push({ id: 'root', l: 'Set as Tree Root', dir });
   if (isRoot) items.push({ sep: 1 }, { id: 'hidden', l: 'Show Hidden Files', check: !!hidden }, { id: 'refresh', l: 'Refresh now' });

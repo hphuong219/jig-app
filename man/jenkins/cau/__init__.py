@@ -11,6 +11,7 @@ import to_chuc
 
 from cau import pages, prod_access, workspaces
 from man.jenkins.cau import bang, jenkins
+from nguon.argo import anh as argo_anh
 from nguon.jenkins import client as jk
 
 PAGE_DIR = Path(__file__).resolve().parent.parent / "trang"
@@ -60,6 +61,7 @@ ROUTES = {
     ("GET", "/jenkins/log-tu"): lambda h, q: h._json(jenkins.log_from(q1(q, "url"), int(q1(q, "tu") or 0))),
     ("GET", "/jenkins/rebuild/tham-so"): lambda h, q: h._json(jenkins.rebuild_view(q1(q, "url"))),  # FR-224: param của build gốc cho hộp Rebuild
     ("GET", "/jenkins/quyen"): lambda h, q: h._json(ready(q)),  # AC-373: C-PROD-1 của Jenkins PROD cho nút ghi của tab cụm prod
+    ("GET", "/jenkins/argo"): lambda h, q: h._json(argo_anh.rollout(q1(q, "env"), q1(q, "repo").split(","), "moi" in q)),  # cột Argo: image trên Argo sau build success
     ("POST", "/jenkins/replay/ke-hoach"): lambda h, d: h._json(jenkins.replay_plan([str(x) for x in d["url"]], "replay")),
     ("POST", "/jenkins/replay"): lambda h, d: h._json(jenkins.replay_begin(str(d["ma"]), "replay")),
     ("POST", "/jenkins/helm/ke-hoach"): lambda h, d: h._json(jenkins.replay_plan([str(d["url"])], "helm")),
@@ -70,7 +72,7 @@ SCOPE = {
     ("GET", "/jenkins"): "page",
     **{("GET", p): "project_get" for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*")},
     ("POST", "/ke-hoach"): "project_post", ("POST", "/chay"): "project_post",
-    **{("GET", p): "project_get" for p in ("/jenkins/hang", "/jenkins/so-sanh", "/jenkins/vi-sao", "/jenkins/log-tu", "/jenkins/rebuild/tham-so", "/jenkins/quyen")},
+    **{("GET", p): "project_get" for p in ("/jenkins/hang", "/jenkins/so-sanh", "/jenkins/vi-sao", "/jenkins/log-tu", "/jenkins/rebuild/tham-so", "/jenkins/quyen", "/jenkins/argo")},
     **{("POST", p): "project_post" for p in ("/jenkins/replay/ke-hoach", "/jenkins/replay", "/jenkins/helm/ke-hoach", "/jenkins/helm", "/jenkins/rebuild")},
 }
 NEW = {"/jenkins/" + p.lstrip("/"): p for p in ("/bang", "/toi", "/lich-su", "/build", "/log", "/viec/*", "/ke-hoach", "/chay")}

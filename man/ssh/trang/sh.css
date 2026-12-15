@@ -303,3 +303,52 @@ html:has(.sh-grid) .view.full{height:100%}
 /* AC-338 (FR-221, M-S14): số tunnel đang sống của Host trên hàng tab, bấm mở Ports */
 .sh-pc{gap:var(--s-2)}
 .sh-pc .badge{height:16px;padding:0 var(--s-3);font-variant-numeric:tabular-nums}
+/* ── Theme Frost (PRD theme Frost 2026-12-14, W6, xet/man-b §4.3): chỉ THÊM luật dưới html[data-theme="frost"], phẳng (ssh_md_rong.test tách luật bằng regex),
+   chỉ token (--fr-* của ui/theme/frost.css), không thêm phần tử, không đụng animation (shFloat, shFresh, shGrow, shRoot giữ tên, thời lượng). Terminal và editor
+   không trang trí (đọc chữ là chính); Midnight không có luật nào ở đây.
+   Đợt 2 V2-SH (doi-chieu/setup-ssh.md SH-1…SH-12, Authority 2026-12-15): tab dạng VIÊN như zip (thay F-SH2 tab liền terminal), Explorer phẳng trong suốt 80 %
+   (nền panel của shell hiện sau; tuyết vẫn ẩn ở SSH), không rim ở SSH (rim của zip chỉ nằm trong chữ terminal), bóng thanh tab = --fr-header-shadow. */
+html[data-theme="frost"] .sh-hp-menu,html[data-theme="frost"] .sh-menu{background-image:var(--fr-hi-grad);box-shadow:var(--fr-hi-shadow),var(--shadow-3)}
+html[data-theme="frost"] .sh-empty-ico{color:var(--accent-ink);background-image:var(--fr-hi-grad);box-shadow:var(--glow),var(--fr-kpi-shadow)}
+/* xet §4.2 mục 7: Frost --accent-ink gần --ink nên «đang bật» trông như «đang rê»; thêm nền */
+html[data-theme="frost"] .sh-side-btn[aria-pressed=true]{background:var(--surface-3)}
+/* SH-1: Explorer phẳng, nền --surface 80 % trên nền panel, không gradient, không bóng */
+html[data-theme="frost"] .sh-side{background-color:color-mix(in srgb,var(--surface) 80%,transparent);background-image:none;box-shadow:none}
+/* SH-2, SH-4: ô Host cao 30 bo 12 viền --line, tên 14/500, số terminal viên trung tính; khối Host đệm 16, không gạch dưới */
+html[data-theme="frost"] .sh-hp{padding:var(--s-6) var(--s-6) var(--s-4);border-bottom:0}
+html[data-theme="frost"] .sh-hp-btn{height:30px;border-radius:var(--r-4);border-color:var(--line)}
+html[data-theme="frost"] .sh-hp-name{font-family:var(--font);font-size:var(--fs-md);font-weight:500}
+html[data-theme="frost"] .sh-hp-n.n{background:var(--surface-3);color:var(--ink);font-weight:500}
+html[data-theme="frost"] .sh-hp-menu{left:var(--s-6);right:var(--s-6)}
+/* SH-4, SH-5: đầu Explorer 12/500 --ink-2 không giãn chữ; lề 16 như zip */
+html[data-theme="frost"] .sh-ex-h{padding:var(--s-4) var(--s-5) var(--s-4) var(--s-6)}
+html[data-theme="frost"] .sh-ex-h>b{font-weight:500;letter-spacing:0}
+html[data-theme="frost"] .sh-count{color:var(--ink-2)}
+html[data-theme="frost"] .sh-path,html[data-theme="frost"] .sh-goto{padding:0 var(--s-5) var(--s-4) var(--s-6)}
+/* SH-6: ô đường dẫn cao 30 bo 12 nền lõm, mono 13 */
+html[data-theme="frost"] .sh-crumbs{height:30px;padding:0 var(--s-3);border-radius:var(--r-4);background:var(--fr-sunken);font-size:var(--fs-sm)}
+/* SH-7: hàng cây cao 28 bo 12, chữ 14 --ink, icon 16 --ink-2 (thư mục và tệp như nhau; khoá giữ màu cảnh báo) */
+html[data-theme="frost"] .sh-tree{padding:0 var(--s-5) var(--s-4) var(--s-6)}
+html[data-theme="frost"] .sh-row{height:28px;border-radius:var(--r-4);color:var(--ink);font-size:var(--fs-md)}
+html[data-theme="frost"] .sh-row>svg.ico,html[data-theme="frost"] .sh-row.dir>svg.ico{width:16px;height:16px;color:var(--ink-2)}
+html[data-theme="frost"] .sh-row.lock>svg.ico{color:var(--warn-ink)}
+/* SH-8: chân Explorer lùi 16, gạch trên, 12/500 --ink-2, icon làm mới 16; giữ vòng đếm ngược */
+html[data-theme="frost"] .sh-upd{height:auto;margin:0 var(--s-6);padding:var(--s-4) 0 var(--s-6);font-size:var(--fs-xs);font-weight:500;color:var(--ink-2)}
+html[data-theme="frost"] .sh-upd.paused{color:var(--warn-ink)}
+html[data-theme="frost"] .sh-upd .btn svg{width:16px;height:16px}
+/* SH-9: thanh tab cao 48 như .stitch-header của zip: nền /80, bóng --fr-header-shadow nổi trên terminal (thân tạo ngữ cảnh xếp lớp riêng để lớp của xterm không đè bóng) */
+html[data-theme="frost"] .sh-tabs{position:relative;z-index:2;align-items:center;min-height:48px;padding:0 var(--s-6);gap:var(--s-4);background:var(--fr-header-bg);border-bottom:0;box-shadow:var(--fr-header-shadow)}
+html[data-theme="frost"] .sh-tabs .btn{margin-bottom:0}
+html[data-theme="frost"] .sh-body{isolation:isolate}
+/* SH-10: tab dạng viên cao 26 bo 12, 12/500; tab đang mở nền --surface-2 viền --line (không còn liền terminal); chấm env giữ màu env */
+html[data-theme="frost"] .sh-tab{height:26px;padding:0 var(--s-4) 0 var(--s-6);border:1px solid transparent;border-radius:var(--r-4);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .sh-tab .mono{font-family:var(--font)}
+html[data-theme="frost"] .sh-tab.on{top:0;background:var(--surface-2);border-color:var(--line)}
+html[data-theme="frost"] .sh-tab.sh-new{padding:0 var(--s-4)}
+/* SH-11: Ask Claude, Detach là viên như zip (Ask nền --surface-3 chữ chính, Detach nền --surface-2 chữ phụ); Clear, Ports, ẩn Explorer giữ ghost */
+html[data-theme="frost"] .sh-tabs [data-claude],html[data-theme="frost"] .sh-tabs [data-detach]{padding:0 var(--s-6);border-color:var(--line)}
+html[data-theme="frost"] .sh-tabs [data-claude]{background:var(--surface-3);color:var(--ink)}
+html[data-theme="frost"] .sh-tabs [data-detach]{background:var(--surface-2);color:var(--ink-2)}
+html[data-theme="frost"] .sh-tabs [data-claude]:hover,html[data-theme="frost"] .sh-tabs [data-detach]:hover{background:var(--line-strong);border-color:var(--line-strong);color:var(--ink)}
+/* SH-12: lề terminal 24 như zip (FitAddon đo phần trong lề, số cột tự tính lại) */
+html[data-theme="frost"] .sh-xt{padding:var(--s-8)}

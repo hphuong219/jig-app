@@ -68,6 +68,12 @@ try:
     check("AC-302", "Appearance không qua Save (áp ngay ở trang)", midnight.save("appearance", {"appearance.x": 1}).get("loi") == "Nothing to save.")
     v = midnight.view()
     check("AC-302", "ảnh /setup/m không có value token, đủ khoá cho bảy tab", {"addr", "conn", "code", "idle", "tools", "ws", "du_an_ds", "xuat", "themes", "rail_an"} <= set(v) and "glpat" not in json.dumps(v))
+    # ── F-ST5 (D-F6, PRD theme Frost 2026-12-14, M-ST19): tên, câu của thẻ theme; Midnight đứng đầu, không còn «navy» ──
+    th = {t["id"]: t for t in v["themes"]}
+    check("F-ST5", "themes: Midnight «Pure black, indigo glow» đứng đầu, Frost «Obsidian winter, snowfall», mọi mục có id, name, sub, không chữ navy",
+          v["themes"][0]["id"] == "midnight" and th["midnight"]["name"] == "Midnight" and th["midnight"]["sub"] == "Pure black, indigo glow"
+          and th.get("frost", {}).get("name") == "Frost" and th["frost"]["sub"] == "Obsidian winter, snowfall"
+          and all({"id", "name", "sub"} <= set(t) and "navy" not in t["sub"].lower() for t in v["themes"]), v["themes"])
 
     # ── AC-303 (FR-210): luật URL, Save, PREPROD uses, Test ──
     check("AC-303", "ô rỗng hợp lệ (Not set)", midnight.ep_error("") == "")

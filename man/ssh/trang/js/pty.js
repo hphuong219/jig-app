@@ -170,6 +170,7 @@ const taoXt = (h, k, tach) => {
   d.dataset.u = k.url;
   d.title = 'Terminal on ' + h;
   $('#khung').append(d);
+  const mau = mauTerm();
   const term = new Terminal({
     // FR-125: font và cỡ người dùng chọn ở Setup › Appearance (chung.js), mặc định Menlo 13
     ...chuTerm(),
@@ -178,7 +179,7 @@ const taoXt = (h, k, tach) => {
     macOptionClickForcesSelection: true,
     altClickMovesCursor: false,
     minimumContrastRatio: 4.5,
-    theme: mauTerm(),
+    theme: mau,
     // addon Unicode 11 cần allowProposedApi (AC-192)
     allowProposedApi: true,
   });
@@ -193,6 +194,7 @@ const taoXt = (h, k, tach) => {
   d.append(o);
   term.open(o);
   const x = { h, el: d, term, fit, u: k.url, tab: '', mo: false, lan: 0, loi: 0, cho: 0, dung: false, tach: !!tach };
+  x.mau = JSON.stringify(mau); // bảng màu đang dùng (đổi theme so để khỏi gán thừa)
   x.ime = window.JigIme ? window.JigIme.gan(term) : null;
   x.cuon = el('div', null, 'xt-cuon');
   x.cuon.hidden = true;
@@ -279,13 +281,27 @@ const vaoKhung = (f, giu) => {
   if (!giu) f.blur();
   f.focus();
 };
-// Đổi theme hệ thống (AC-58): đổi màu của từng Terminal tại chỗ, không nạp lại.
-if (PTY)
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =>
+// Đổi theme hệ thống (AC-58) hay theme của Jig (F-SH1, F-SH3 PRD theme Frost: JIG.setTheme ở cửa sổ chính tới /ssh/cu, /ssh/tach qua storage,
+// ui/theme-dau.js đổi data-theme rồi phát jig-theme): đổi màu của từng Terminal tại chỗ, không nạp lại, không nối lại, không reset.
+// Theme của Jig mà bảng màu không đổi (jig-theme và MutationObserver cùng kích, hay chỉ đổi snow/motion) thì thôi. Trong khối if: không thêm tên toàn cục.
+if (PTY) {
+  const doiMauTerm = luon => {
+    const m = mauTerm(),
+      k = JSON.stringify(m);
     Object.values(XT).forEach(x => {
-      x.term.options.theme = mauTerm();
-    }),
-  );
+      if (!luon && x.mau === k) return;
+      x.mau = k;
+      x.term.options.theme = m;
+    });
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => doiMauTerm(true));
+  addEventListener('jig-theme', () => doiMauTerm());
+  if (typeof MutationObserver === 'function')
+    new MutationObserver(() => doiMauTerm()).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+}
 // FR-125: đổi font hay cỡ chữ terminal tại chỗ, như đổi theme: không nạp lại, chỉ fit lại cỡ.
 if (PTY && typeof gdNghe === 'function')
   gdNghe(k =>

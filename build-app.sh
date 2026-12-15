@@ -42,8 +42,8 @@ for s in argo aws-sm jenkins; do
 done
 mkdir -p "$C/Resources/cau/bo-mau"; cp bo-mau/*.postman_collection.json bo-mau/*.env.json "$C/Resources/cau/bo-mau/"
 # FR-215: phần chung ui/ (theme, component, helper chung.js của 1.22, CSS và JS chung của bốn trang Công cụ). Trang tham khảo của ui/ chỉ dùng khi phát triển, không vào gói.
-# FR-167, FR-169 (Midnight): theme/midnight.css, ui.css, module jig.js và brand.js (cầu phục vụ /ui/jig.js, /ui/brand.js).
-mkdir -p "$C/Resources/cau/ui/theme"; cp ui/token.css ui/thanh-phan.css ui/trang.css ui/chung.js ui/cong-cu.css ui/cong-cu.js ui/ui.css ui/jig.js ui/brand.js "$C/Resources/cau/ui/"; cp ui/theme/*.css "$C/Resources/cau/ui/theme/"
+# FR-167, FR-169 (Midnight): theme/midnight.css, ui.css, module jig.js và brand.js (cầu phục vụ /ui/jig.js, /ui/brand.js). F-L2 (theme Frost): theme-dau.js, script đầu <head> mọi trang (cau/pages.py đọc lúc khởi động, thiếu là cầu không lên).
+mkdir -p "$C/Resources/cau/ui/theme"; cp ui/token.css ui/thanh-phan.css ui/trang.css ui/chung.js ui/cong-cu.css ui/cong-cu.js ui/ui.css ui/jig.js ui/brand.js ui/theme-dau.js "$C/Resources/cau/ui/"; cp ui/theme/*.css "$C/Resources/cau/ui/theme/"
 # Gói cầu (ADR-2, FR-215): lõi cau/, màn man/<màn>/ (cau/ và trang/: HTML, CSS, JS, module SSH theo THU_TU, cửa sổ phụ tach/, xterm.js vendor kèm giấy phép MIT),
 # client theo nguồn nguon/<nguồn>/. Chỉ mã và trang: không tests/, README.md, TESTS (danh sách test hợp đồng của nguon/), __pycache__.
 mkdir -p "$C/Resources/cau/cau"; cp cau/*.py "$C/Resources/cau/cau/"

@@ -477,10 +477,11 @@ function drawMr(body) {
   }
   // Hàng rời danh sách: trượt phải + mờ + gập chiều cao. Nhiều hàng chạy cùng lúc (AC-455): đọc hết chiều cao trước rồi mới đổi class
   // (không xen đọc/ghi layout), một hẹn giờ 460 ms cho cả lô
+  // Hàng đã vẽ lại bằng replace() (vd vừa Approve) mang style animation:none, phải gỡ thì glLeave mới chạy
   function leaveAll(rows, kind = '') {
     if (!rows.length) return Promise.resolve();
     const hs = rows.map((row) => row.offsetHeight);
-    rows.forEach((row, i) => { row.style.setProperty('--h', hs[i] + 'px'); row.classList.add('gl-leave'); if (kind) row.classList.add('gl-leave-' + kind); });
+    rows.forEach((row, i) => { row.style.setProperty('--h', hs[i] + 'px'); row.style.animation = ''; row.classList.add('gl-leave'); if (kind) row.classList.add('gl-leave-' + kind); });
     return new Promise((r) => { setTimeout(() => { rows.forEach((row) => row.remove()); r(); }, 460); });
   }
   function leave(row, kind = '') { return leaveAll([row], kind); }

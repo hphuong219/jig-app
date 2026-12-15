@@ -25,6 +25,8 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("%s\n" % (fmt % args))
 
     def _send(self, body: bytes, kind_of: str = "application/json; charset=utf-8", code: int = 200):
+        if kind_of.startswith("text/html") and code < 400:  # F-L2: theme đặt trước lần vẽ đầu ở mọi trang (shell, màn, 1.22, /ssh/tach); trang lỗi giữ không script (AC-202), ra Midnight
+            body = pages.dau(body)
         self.send_response(code)
         self.send_header("Content-Type", kind_of)
         self.send_header("Content-Length", str(len(body)))

@@ -17,3 +17,11 @@ html,body{height:100%}body{margin:0;display:flex;flex-direction:column;overflow:
 .xt>.xt-cuon{position:absolute;right:var(--k-4);bottom:var(--k-3);z-index:5;max-width:calc(100% - var(--k-4) * 2);padding:var(--k-1) var(--k-3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface-2);color:var(--muted);font:var(--co-nho)/1.3 var(--font-than);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:.92}.xt>.xt-cuon[hidden]{display:none}
 /* Báo nhanh (Copied N characters) nổi trên terminal: nằm trong hàng thì terminal đổi cỡ, chương trình vẽ lại */
 .bao.tin{position:fixed;right:var(--k-5);bottom:var(--k-5);z-index:30;margin:0;box-shadow:var(--bong-2)}
+/* Đợt 2 V2-SH (SH-13, theme Frost): hàng đầu như thanh tab của màn SSH Frost (.stitch-header của zip: nền /80, bóng --fr-header-shadow), lề terminal 24. Midnight không đổi.
+   Lớp .sh-tach-dau, .sh-tach-khung (tach.html) chỉ để luật Frost mang tiền tố .sh- (ranh_gioi mục 4); .dau, #khung là nợ 1.22 */
+html[data-theme="frost"] .sh-tach-dau{position:relative;z-index:2;height:48px;padding:0 var(--s-6);gap:var(--s-4);background:var(--fr-header-bg);border-bottom:0;box-shadow:var(--fr-header-shadow);font-size:var(--fs-md)}
+html[data-theme="frost"] .sh-tach-dau .ten{font-weight:500}
+html[data-theme="frost"] .sh-tach-dau .j-nut{height:26px;padding:0 var(--s-6);border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface-2);color:var(--ink-2);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .sh-tach-dau .j-nut:hover{background:var(--line-strong);color:var(--ink)}
+html[data-theme="frost"] .sh-tach-khung{isolation:isolate}
+html[data-theme="frost"] #khung.sh-tach-khung>.xt{padding:var(--s-8)}

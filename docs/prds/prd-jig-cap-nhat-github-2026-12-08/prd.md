@@ -40,7 +40,7 @@ Ngoài phạm vi:
 - **D-90 Kênh cập nhật.** Sparkle đọc `https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml`, tải `Jig-X.zip` đã ký EdDSA và thay Jig.app. Không git pull, không dựng lại trên máy người dùng.
   - Khoá ký ở `~/.config/jig/capnhat-ed25519.key` trên Mac của người giữ repo, không đưa vào GitHub Secrets.
   - CI chỉ tạo Release nháp.
-- **D-91 Chỉ gọi mạng khi người dùng bấm.** Sửa ac37 thành bất biến mới:
+- **D-91 Chỉ gọi mạng khi người dùng bấm.** *(Đã thay bởi D-121, 2026-12-15 — `prd-jig-bao-ban-moi-2026-12-15/prd.md`.)* Sửa ac37 thành bất biến mới:
   - `SUFeedURL` trỏ đúng URL ở D-90;
   - `SUEnableAutomaticChecks=false` và `SUAllowsAutomaticUpdates=false` (không thì ô tick trong hộp Sparkle bật được kiểm nền);
   - mã không gọi `checkForUpdatesInBackground` hay bật `automaticallyChecksForUpdates`;
@@ -71,7 +71,7 @@ Ngoài phạm vi:
 ## 5. Tiêu chí nghiệm thu
 | AC | FR | Điều phải đúng | Falsifier |
 |---|---|---|---|
-| AC-400 | FR-250, D-91 | Menu có «Check for Updates…» cạnh «Install Update from File…»; Info.plist có SUFeedURL đúng D-90, `SUEnableAutomaticChecks=false`, `SUAllowsAutomaticUpdates=false`; bản `--fork` không có SUFeedURL; mã không có `checkForUpdatesInBackground` hay `automaticallyChecksForUpdates = true`; `don()` xoá `feed` | `tests/bat_bien.py` (ac37 sửa): thiếu một khoá, URL khác D-90, `--fork` còn SUFeedURL, `don()` không gán `feed = nil`, hay grep thấy kiểm nền thì đỏ. Mở app, chờ 5 phút không bấm: log mạng có request tới github.com thì sai |
+| AC-400 | FR-250, D-91 → D-121 | Menu có «Check for Updates…» cạnh «Install Update from File…»; Info.plist có SUFeedURL đúng D-90, `SUEnableAutomaticChecks=false`, `SUAllowsAutomaticUpdates=false`; bản `--fork` không có SUFeedURL; mã không có `checkForUpdatesInBackground` hay `automaticallyChecksForUpdates = true`; `don()` xoá `feed` | `tests/bat_bien.py` (ac37 sửa): thiếu một khoá, URL khác D-90, `--fork` còn SUFeedURL, `don()` không gán `feed = nil`, hay grep thấy kiểm nền thì đỏ. Mở app, chờ 5 phút không bấm: log mạng có request tới github.com thì sai |
 | AC-401 | FR-250, FR-251 | Bấm khi có bản mới: Sparkle hỏi, cài, mở lại đúng bản mới; dữ liệu người dùng không đổi | Trên Mac, bản `--kiem` với feed giả cục bộ: gieo tệp mẫu vào từng tệp dữ liệu (`ma.json`, `to-chuc.json`, `setup.json`, `api.json`, `DEVOPS_TOOL_HOME/…`) và một mục Keychain ở service thử (`JIG_KEYCHAIN_SERVICE`); sha256 từng tệp đã gieo hay mục Keychain trước và sau cài khác nhau thì sai (không so cả cây: `cau-app.khoa` và socket `ssh/` đổi mỗi lần khởi động). Sau khi mở lại, `CFBundleShortVersionString` khác bản trong appcast thì sai |
 | AC-402 | FR-250 | Zip bị sửa hay chữ ký sai thì Sparkle từ chối, Jig.app cũ còn nguyên | Sửa một byte trong `Jig-X.zip` (feed thử) mà Sparkle vẫn cài thì sai |
 | AC-403 | FR-252 | Mất mạng hay 404 thì báo một câu, không treo | Feed thử trả 404, hay tắt mạng: không có hộp báo trong 30 s, hoặc cầu ngừng trả `/` thì sai |

@@ -6,7 +6,7 @@
 // M-W5 (không viền PROD ở tab GitLab), M-W6 (không hai dấu cách), M-W7 (PT có Approval), M-J1 (stage thật). Hộp Merge theo prototype (D-16).
 // Phần 1.22 prototype không vẽ (L2), mặc component prototype: nguồn đọc lỗi (.callout.err, số «?»), Jenkins PROD Not set, build có tham số
 // (Answer in Jenkins), workspace nhiều Project (tên Project trên hàng), việc ở workspace khác (D-19, D-31). ⌘A như ô chọn tất cả (D-30).
-import { JIG, esc, icon, brand, ENV_C, HIGH } from '/ui/jig.js';
+import { JIG, esc, icon, brandTheo, ENV_C, HIGH } from '/ui/jig.js';
 
 const W = window;
 const POLL_S = 30; // FR-177: Jig đọc lại build chờ duyệt mỗi 30 giây
@@ -148,7 +148,7 @@ function render(host, { ws }) {
   };
   // sending: khoá build đang gửi Approve, Reject. Trong lúc gửi không đọc lại (poller paused), và build đó không bao giờ bị coi là «người khác xử lý».
   const C = cur = { el: host, ws, tab, fresh: new Set(), first: true, moi: false, last: 0, sending: new Set() };
-  const tabs = JIG.tabs([{ id: 'gitlab', label: 'GitLab', icon: brand('gitlab', 16) }, { id: 'jenkins', label: 'Jenkins', icon: brand('jenkins', 16) }], {
+  const tabs = JIG.tabs([{ id: 'gitlab', label: 'GitLab', icon: brandTheo('gitlab', 16) }, { id: 'jenkins', label: 'Jenkins', icon: brandTheo('jenkins', 16) }], {
     active: tab, onChange: (id) => { C.tab = id; JIG.store.set('cho-tab', id); JIG.setSub(id); draw(true); },
   });
   tabs.el.querySelectorAll('button').forEach((b) => b.insertAdjacentHTML('beforeend', `<span class="ch-n" data-n="${b.getAttribute('data-id')}"></span>`));
@@ -461,7 +461,7 @@ function render(host, { ws }) {
     body.innerHTML = head + `<div class="ch-bar">
         <input type="checkbox" class="check" data-all aria-label="Select all to approve" ${can.length ? '' : 'disabled'}>
         <span>${can.length ? `<b>${sel.length}</b> of ${can.length} selected` : 'All approved — merge the ones that are ready'}</span><span class="faint ch-hint">approving does not merge · ${esc(group)}</span>
-        <div class="grow"></div><a class="btn ghost" href="#git">${brand('gitlab', 15)}Open GitLab screen</a>
+        <div class="grow"></div><a class="btn ghost" href="#git">${brandTheo('gitlab', 15)}Open GitLab screen</a>
         ${block ? `<span data-tip="${esc(block)}">${apv}</span>` : apv}</div>
       <div class="card"><div class="row head ch-grow"><span></span><span>Merge request</span><span>Author</span><span>Pipeline</span><span>Approvals</span><span>Waiting</span><span class="ch-r">Actions</span></div>
         <div class="${anim ? 'stagger' : ''}">${list.map((m, i) => glRow(m, i)).join('')}</div></div>${other()}`;
@@ -519,7 +519,7 @@ function render(host, { ws }) {
   };
 
   const pickOne = () => '<div class="card ch-jpick"><div class="empty ch-empty"><b>Pick an environment</b><span>Choose an environment above to see builds waiting for approval.</span></div></div>';
-  const empty = (t) => `<div class="card"><div class="empty ch-empty">${brand(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No merge request needs your approval.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
+  const empty = (t) => `<div class="card"><div class="empty ch-empty">${brandTheo(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No merge request needs your approval.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
 
   // ⌘A (FR-121 của 1.22, giữ theo Q-M4, D-30): focus ở trong danh sách hay thanh chọn (không ở ô chữ, không trong hộp) thì làm như ô chọn tất cả
   // của .ch-bar đang hiện: chưa chọn hay một phần thì chọn hết mục duyệt được, đã hết thì bỏ hết. Focus quay về đúng ô sau khi vẽ lại.
@@ -544,6 +544,15 @@ function render(host, { ws }) {
   if (DATA) { C.first = false; take(ws); pickEnv(); draw(true); } else body.innerHTML = skel();
   poll.now();
 }
+
+// V2-CH W6 (Frost như zip): icon tab GitLab/Jenkins, nút «Open GitLab screen», thẻ rỗng cả tab dựng bằng brandTheo (Frost: icon nét đơn sắc; Midnight:
+// brand() như prototype, DOM không đổi). Đổi theme lúc chạy: thay icon tại chỗ, không vẽ lại danh sách (giữ ô tích, cuộn).
+W.addEventListener?.('jig-theme', () => {
+  const doi = (el, n, size) => { if (el) el.outerHTML = String(brandTheo(n, size)); };
+  W.document.querySelectorAll('.tabs [data-id="gitlab"], .tabs [data-id="jenkins"]').forEach((b) => doi(b.firstElementChild, b.getAttribute('data-id'), 16));
+  W.document.querySelectorAll('.ch-bar a.btn[href="#git"]').forEach((a) => doi(a.firstElementChild, 'gitlab', 15));
+  W.document.querySelectorAll('.ch-empty').forEach((e) => doi(e.firstElementChild, /Open GitLab/.test(e.textContent) ? 'gitlab' : 'jenkins', 36));
+});
 
 // ⌘A trong danh sách của Waiting (D-30)
 W.document.addEventListener('keydown', (e) => { if (cur && cur.selectAllKey) cur.selectAllKey(e); });

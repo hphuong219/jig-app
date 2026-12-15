@@ -104,6 +104,17 @@ export const brand = (n, size = 22, { mono = false, tile = false } = {}) => {
   return raw(tile ? `<span style="display:inline-grid;place-items:center;width:${size + 8}px;height:${size + 8}px;border-radius:6px;background:var(--brand-tile)">${svg}</span>` : svg);
 };
 
+/** Theme Frost (design zip: rail và huy hiệu đầu trang là icon nét đơn sắc, không logo hãng): logo hãng → icon nét của LINE.
+ *  brandTheo(n) dựng theo theme đang áp: Frost → icon nét, theme khác → brand() như prototype (Midnight giữ nguyên DOM).
+ *  Đổi theme lúc chạy: vẽ lại phần tử mang data-brand-theo (huy hiệu đầu trang ở đây, rail ở shell.html). */
+export const FROST_ICO = { jenkins: 'tool', gitlab: 'merge', argo: 'box', amazonaws: 'key', postman: 'globe', sonarqube: 'activity', helm: 'pod', kubernetes: 'pod', gnubash: 'terminal' };
+const laFrost = () => { try { return D().documentElement.dataset.theme === 'frost'; } catch { return false; } };
+/** Frost: icon nét mang width/height = size (cỡ dự phòng khi ngữ cảnh chưa ghim cỡ svg, bẫy AC-314; luật CSS của ngữ cảnh vẫn thắng thuộc tính). opts như brand(). */
+export const brandTheo = (n, size = 22, opts) => (laFrost() && FROST_ICO[n] ? raw(String(icon(FROST_ICO[n])).replace('<svg ', `<svg width="${size}" height="${size}" `)) : brand(n, size, opts));
+/** Stepper ở Frost (V2-9, zip JenkinsView): icon theo TRẠNG THÁI, không theo stage; todo, skip để trống (gạch – vẽ bằng CSS ở ui.css). */
+const STEP_FR = { done: 'check', reuse: 'check', run: 'upload', fail: 'x', rej: 'x', wait: 'clock' };
+const stepIco = (st) => (STEP_FR[st] ? icon(STEP_FR[st]) : '');
+
 // ── Env, màn, phím: hằng của khung (prototype app.js:64-76) ──
 export const ENVS = ['SIT', 'PT', 'UAT', 'PREPROD'];
 export const ENV_C = { SIT: 'var(--env-sit)', PT: 'var(--env-pt)', UAT: 'var(--env-uat)', PREPROD: 'var(--env-preprod)', PROD: 'var(--env-prod)' };
@@ -111,12 +122,12 @@ export const HIGH = new Set(['PREPROD', 'PROD']); // FR-171: gõ tên env ở c�
 export const APPROVAL = new Set(['PT', 'UAT', 'PREPROD', 'PROD']); // Q-M14 (M-W7): env có bước Approval, chỉ SIT không có
 export const NAV = [
   { id: 'cho', label: 'Waiting', ico: () => icon('hourglass'), key: '' },
-  { id: 'jenkins', label: 'Jenkins', ico: () => brand('jenkins'), key: '⌘1' },
-  { id: 'git', label: 'GitLab', ico: () => brand('gitlab'), key: '⌘4' },
-  { id: 'argo', label: 'Argo CD', ico: () => brand('argo'), key: '⌘6' },
-  { id: 'secret', label: 'Secrets', ico: () => brand('amazonaws'), key: '⌘2' },
+  { id: 'jenkins', label: 'Jenkins', ico: () => brandTheo('jenkins'), key: '⌘1' },
+  { id: 'git', label: 'GitLab', ico: () => brandTheo('gitlab'), key: '⌘4' },
+  { id: 'argo', label: 'Argo CD', ico: () => brandTheo('argo'), key: '⌘6' },
+  { id: 'secret', label: 'Secrets', ico: () => brandTheo('amazonaws'), key: '⌘2' },
   { id: 'ssh', label: 'SSH', ico: () => icon('terminal'), key: '⌘3' },
-  { id: 'api', label: 'API', ico: () => brand('postman'), key: '⌘5' },
+  { id: 'api', label: 'API', ico: () => brandTheo('postman'), key: '⌘5' },
 ];
 const envUp = (e) => String(e || '').toUpperCase();
 
@@ -217,6 +228,18 @@ const pgVe = (g, id) => {
   if (g.of === 'src' && g.nguon) return { a: nut + ` aria-describedby="pg-${esc(g.nguon)}"`, sau: '' };  // lý do của nguồn nằm ở callout prodNote
   return { a: nut + ` aria-describedby="${esc(id)}-why"`, sau: `<small class="pg-why${g.tt === 'dang_kiem' ? ' pg-chua' : ''}" id="${esc(id)}-why">${esc(g.why)}</small>` };
 };
+// Theme Frost: đổi theme lúc chạy thì vẽ lại huy hiệu đầu trang (logo hãng ↔ icon nét), không dựng lại màn
+// V2-9: icon bước của stepper vẽ lại tại chỗ (trạng thái lấy từ lớp s-*, tên stage từ data-tip «Tên · trạng thái»); Midnight ra đúng DOM cũ (stageIcon)
+if (typeof W.addEventListener === 'function') W.addEventListener('jig-theme', () => {
+  try {
+    D().querySelectorAll('[data-brand-theo]').forEach((x) => { x.innerHTML = String(brandTheo(x.dataset.brandTheo, 24)); });
+    const fr = laFrost();
+    D().querySelectorAll('.jk-step').forEach((x) => {
+      const st = (/\bs-(\w+)/.exec(x.className) || [])[1] || '', tip = x.getAttribute('data-tip') || '', i = tip.lastIndexOf(' · ');
+      x.innerHTML = String(fr ? stepIco(st) : JIG.stageIcon(i < 0 ? tip : tip.slice(0, i)));
+    });
+  } catch { /* DOM giả */ }
+});
 
 const screens = {};
 let current = null;
@@ -224,7 +247,7 @@ let pop = null;
 const popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); JIG.closePop(); } };
 
 export const JIG = {
-  $, esc, html, raw, icon, brand, store, sstore, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
+  $, esc, html, raw, icon, brand, brandTheo, FROST_ICO, store, sstore, ENVS, ENV_C, HIGH, APPROVAL, NAV, LINE, BRAND, screens,
   env: 'SIT',
 
   /** Đăng ký màn: JIG.screen('jenkins', { render(el, ctx), show?(), busy?() }). Trang của màn chỉ đăng ký một màn; dựng vào main.view#view.
@@ -241,6 +264,31 @@ export const JIG = {
     try { legacy()?.envGhi?.(e); } catch { /* kho lỗi: env vẫn đổi trên trang */ }
     W.dispatchEvent(new W.CustomEvent('jig:env', { detail: e }));
     shellCall('veProd');
+  },
+
+  /** F-V2, D-F7: đổi theme cả app. id phải có trong danh sách theme có tệp (W.JIG_THEME.ds do ui/theme-dau.js đặt; thiếu thì chỉ 'midnight') — sai thì
+   *  không ghi, không đổi, trả false. Ghi jig-giao-dien.ten_theme (giữ khoá khác), áp ở document này và mọi khung cùng origin đi được từ top (shell, iframe),
+   *  cửa sổ khác (tách, cửa sổ phụ) nhận qua sự kiện storage. Mỗi document đổi màu mượt ~360 ms (html.jig-doi-theme; tức thì khi reduced-motion, Calm)
+   *  và phát 'jig-theme' trên window của nó. Không nạp lại khung. */
+  setTheme(id) {
+    const bo = W.JIG_THEME && Array.isArray(W.JIG_THEME.ds) ? W.JIG_THEME.ds : ['midnight'];
+    if (typeof id !== 'string' || !bo.includes(id)) return false;
+    let g = {};
+    try { const k = JSON.parse(W.localStorage.getItem('jig-giao-dien') || '{}'); if (k && typeof k === 'object' && !Array.isArray(k)) g = k; } catch { /* hỏng: viết lại */ }
+    g.ten_theme = id;
+    try { W.localStorage.setItem('jig-giao-dien', JSON.stringify(g)); } catch { /* kho bị chặn: vẫn đổi ở các khung đang mở */ }
+    const ap = (w) => {
+      try {
+        if (w.JIG_THEME && typeof w.JIG_THEME.ap === 'function') { w.JIG_THEME.ap({ ...g }, true); return; }
+        if (w === W) { D().documentElement.setAttribute('data-theme', id); W.dispatchEvent(new W.CustomEvent('jig-theme', { detail: { theme: id, snow: g.snow !== false, motion: g.motion === 'calm' ? 'calm' : 'full', doi: true } })); }
+      } catch { /* khung khác origin, đã đóng */ }
+    };
+    const da = new Set();
+    const di = (w) => { if (!w || da.has(w)) return; da.add(w); if (w !== W) ap(w); let n = 0; try { n = w.frames.length; } catch { return; } for (let i = 0; i < n; i++) { try { di(w.frames[i]); } catch { /* bỏ qua */ } } };
+    ap(W);
+    let goc = W; try { goc = W.top || W; } catch { /* top khác origin */ }
+    di(goc); di(W);
+    return true;
   },
 
   /** Viền PROD của shell cho màn có env riêng, không ghi vào env chung (FR-171; M-W5 tab Jenkins của Waiting, M-SM9 tab Push của Secrets).
@@ -578,25 +626,26 @@ export const JIG = {
     return { now, reset() { last = Date.now(); paint(); }, stop() { dead = true; clearInterval(t); } };
   },
 
-  /** Icon của một stage pipeline theo tên (prototype jenkins.js STEPS; M-J1 stage thật từ wfapi nên khớp theo chữ). */
+  /** Icon của một stage pipeline theo tên (prototype jenkins.js STEPS; M-J1 stage thật từ wfapi nên khớp theo chữ). Frost: logo hãng thành icon nét đơn sắc (FROST_ICO). */
   stageIcon(name) {
     const n = String(name || '');
-    if (/sonar/i.test(n)) return brand('sonarqube', 12);
+    if (/sonar/i.test(n)) return brandTheo('sonarqube', 12);
     if (/security|trivy|scan/i.test(n)) return icon('shield');
-    if (/checkout|scm|clone/i.test(n)) return brand('gitlab', 12);
+    if (/checkout|scm|clone/i.test(n)) return brandTheo('gitlab', 12);
     if (/approv|input/i.test(n)) return icon('user');
-    if (/helm|deploy/i.test(n)) return brand('helm', 12, { mono: true });
+    if (/helm|deploy/i.test(n)) return brandTheo('helm', 12, { mono: true });
     if (/push|docker|image|publish/i.test(n)) return icon('download');
     if (/test|lint|check/i.test(n)) return icon('check');
     return icon('box');
   },
-  /** Stepper pipeline (prototype jenkins.js stepper). steps: [{ n, st, ic? }]; st: done, run, wait, fail, skip, reuse, rej, todo, na (na bị ẩn). */
+  /** Stepper pipeline (prototype jenkins.js stepper). steps: [{ n, st, ic? }]; st: done, run, wait, fail, skip, reuse, rej, todo, na (na bị ẩn).
+   *  Frost (V2-9): icon theo trạng thái (✓ ↑ ✕, đồng hồ khi chờ; todo, skip là gạch CSS), cùng DOM khung; đổi theme lúc chạy thì vẽ lại icon tại chỗ. */
   stepper(steps) {
     const LBL = { done: 'done', run: 'running', wait: 'waiting', fail: 'failed', skip: 'skipped', reuse: 'reused from previous build', rej: 'rejected', todo: 'not started' };
-    const vis = steps.filter((s) => s.st !== 'na');
+    const vis = steps.filter((s) => s.st !== 'na'), fr = laFrost();
     return raw('<div class="jk-steps" role="list">' + vis.map((s, v) => {
       const prev = v ? vis[v - 1].st : '';
-      return `${v ? `<span class="jk-bar ${['done', 'reuse', 'skip'].includes(prev) ? 'on' : ''} ${s.st === 'run' ? 'flow' : ''}"></span>` : ''}<span class="jk-step s-${esc(s.st)}" role="listitem" data-tip="${esc(s.n)} · ${LBL[s.st] || esc(s.st)}">${s.ic || JIG.stageIcon(s.n)}</span>`;
+      return `${v ? `<span class="jk-bar ${['done', 'reuse', 'skip'].includes(prev) ? 'on' : ''} ${s.st === 'run' ? 'flow' : ''}"></span>` : ''}<span class="jk-step s-${esc(s.st)}" role="listitem" data-tip="${esc(s.n)} · ${LBL[s.st] || esc(s.st)}">${fr ? stepIco(s.st) : s.ic || JIG.stageIcon(s.n)}</span>`;
     }).join('') + '</div>');
   },
 
@@ -644,8 +693,9 @@ export const JIG = {
 
   /** Đầu trang: huy hiệu logo 40×40 (logo 24), h1, dòng phụ, nút bên phải. title, sub, actions là HTML như prototype. */
   pageHead({ brandName, iconName, title, sub = '', actions = '' }) {
-    const b = brandName ? brand(brandName, 24) : icon(iconName || 'box');
-    return raw(`<div class="page-head"><div class="brand-badge">${b}</div><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions">${actions}</div></div>`);
+    const b = brandName ? brandTheo(brandName, 24) : icon(iconName || 'box');
+    const db = brandName && FROST_ICO[brandName] ? ` data-brand-theo="${esc(brandName)}"` : '';
+    return raw(`<div class="page-head"><div class="brand-badge"${db}>${b}</div><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions">${actions}</div></div>`);
   },
 
   /** Đoạn sau / trong hash của shell (#setup/tools → 'tools'). setSub đổi đoạn đó mà không đổi màn. */
