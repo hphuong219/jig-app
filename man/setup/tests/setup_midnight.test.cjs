@@ -1152,7 +1152,7 @@ test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc địn
   // thứ tự: Snowfall, Rain, Lightning; lớp và câu khớp M-ST20
   const rows = [...$$(r, 'label.st-opt')].map((x) => txt($(x, 'b')));
   const iS = rows.indexOf('Snowfall'); assert.deepEqual(rows.slice(iS, iS + 3), ['Snowfall', 'Rain', 'Lightning']);
-  assert.ok($(r, 'label.st-opt.st-rain[data-rain-row] input.switch[data-rain]')); assert.ok($(r, 'label.st-opt.st-set[data-set-row] input.switch[data-set]'));
+  assert.ok($(r, 'label.st-opt.st-rain[data-rain-row] input.switch[data-rain]')); assert.ok($(r, 'label.st-opt.st-lightning[data-set-row] input.switch[data-set]'));
   assert.equal(txt($(r, '[data-rain-row] small')), 'Rain falls behind the cards. Stops when Motion is Calm.');
   assert.equal(txt($(r, '[data-set-row] small')), 'Lightning flickers behind the cards now and then. Stops when Motion is Calm.');
   // kho {}: Rain bật, Lightning tắt; Midnight khoá cả hai kèm tip
@@ -1199,6 +1199,34 @@ test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc địn
   click($(r, '[data-theme-pick="midnight"]')); await ngat();
   assert.ok(rain().disabled && set().disabled); assert.ok($(r, '[data-rain-row] [data-tip="Storm theme only"]'));
   JIG.setTheme = undefined; w.webkit = undefined; w.kho['jig-giao-dien'] = '{}';
+});
+
+// AC-661 (D-S17): ui/theme/*.css ghép vào mọi trang ở @layer theme, thắng @layer man của Setup. Lớp hàng Setup trùng lớp trang trí của theme
+// (vd .st-set là lớp sét của shell, storm.css ẩn khi Lightning tắt / Calm / theme khác) thì hàng biến mất. Kiểm tĩnh vì DOM giả không chạy CSS.
+test('AC-661 D-S17: lớp hàng .st-opt của Setup (Snowfall, Rain, Lightning, Time between strikes) không trùng lớp nào ui/theme/*.css nhắm tới; hàng Lightning mang .st-lightning, không .st-set', async () => {
+  const fs = require('node:fs'), path = require('node:path'), G = path.resolve(__dirname, '..'), R = path.resolve(G, '../..');
+  const js = fs.readFileSync(path.join(G, 'trang/setup.js'), 'utf8');
+  const lop = new Set();
+  for (const m of js.matchAll(/class="st-opt ([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && lop.add(c));
+  for (const m of js.matchAll(/stormRow\('([^']+)'/g)) lop.add(m[1]);
+  for (const c of ['st-snow', 'st-rain', 'st-lightning', 'st-set-gap']) assert.ok(lop.has(c), `thu được lớp hàng ${c}`);
+  assert.ok(!lop.has('st-set'), 'falsifier: hàng Lightning còn lớp st-set (lớp sét của shell)');
+  const T = path.join(R, 'ui/theme'), css = fs.readdirSync(T).filter((f) => f.endsWith('.css'));
+  assert.ok(css.includes('storm.css'), 'có ui/theme/storm.css');
+  const trung = [];
+  for (const f of css) {
+    const src = fs.readFileSync(path.join(T, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const c of lop) if (new RegExp(`\\.${c}(?![\\w-])`).test(src)) trung.push(`${f}: .${c}`);
+  }
+  assert.deepEqual(trung, [], 'falsifier: theme CSS nhắm lớp hàng Setup (vd storm.css .st-set display:none làm hàng Lightning cao 0)');
+  // hàng vẫn ở DOM, mang lớp mới, ở cả ba theme
+  const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
+  const { w } = await mountJig(m, { hash: '#setup/appearance' });
+  for (const t of ['midnight', 'frost', 'storm']) {
+    w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: t, lightning: false });
+    const row = $((await mountJig(m, { hash: '#setup/appearance' })).root, '[data-set-row]');
+    assert.ok(row && /\bst-lightning\b/.test(row.className) && !/\bst-set\b/.test(row.className), `${t}: hàng Lightning .st-lightning`);
+  }
 });
 
 // ── AC-662 (PRD theme Storm 2026-12-15, D-S5, D-S16, M-ST20): giây giữa hai cú sét ──

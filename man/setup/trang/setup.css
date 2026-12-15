@@ -243,7 +243,7 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
 .st-seg input:focus-visible+span{outline:2px solid var(--line-focus);outline-offset:1px}
 .st-seg input:disabled+span{opacity:.55;cursor:not-allowed}
 /* D-F2: hàng Snowfall (công tắc khoá khi theme khác Frost, như .st-seg input:disabled) */
-.st-snow .switch:disabled,.st-rain .switch:disabled,.st-set .switch:disabled{opacity:.45;cursor:not-allowed}
+.st-snow .switch:disabled,.st-rain .switch:disabled,.st-lightning .switch:disabled{opacity:.45;cursor:not-allowed}
 /* AC-662: hàng «Time between strikes» — hai ô số ≈ 72 px, khoá như công tắc (theme ≠ Storm hoặc Lightning tắt) */
 .st-opt>.st-gap{display:inline-flex;flex-direction:row;align-items:center;gap:var(--s-3);flex:none;color:var(--ink-2);font-size:var(--fs-sm)}
 .st-gap .input{width:72px;text-align:right}
