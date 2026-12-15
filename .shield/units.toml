@@ -4988,3 +4988,15 @@ title = "Nút «Sign in to GitLab» (hết hạn: «GitLab sign-in expired» + �
 scope = ["man/ssh/**", "tests/ssh_giu.py", "tests/pty_cau.py"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-673"
 falsifier = "Host không có gitlab-login mà nút hiện; token còn hạn mà nút hiện; gitlab-login chạy khi chưa bấm; bấm khi pane chạy claude giả mà chữ lọt vào; login bằng nút xong tab mới không mượn được; End on Host mà giả không nhận logout token mới"
+
+[[unit]]
+id = "AC-675"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-673"]
+title = "Viết lại e2e man/ssh/tests/e2e_gitlab_login.sh theo vòng 2: mở tab không login, bấm nút → login → Open có mã, tab 2 mượn, tab Claude gõ ngay, End on Host logout, argv sạch"
+scope = ["man/ssh/**"]
+receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
+falsifier = "đột biến tự login khi mở tab hoặc bỏ bước mượn mà e2e xanh"
