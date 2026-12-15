@@ -4681,3 +4681,14 @@ scope = ["man/jenkins/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-652' man/jenkins/tests/jenkins_cot_pipeline.test.cjs"
 falsifier = "Frost giữ 224px cố định; đặt --jk-nst theo từng hàng; bỏ flex-wrap; đổi lưới khi ≤6 stage; Midnight giữ lưới cũ hoặc bỏ basis 6 — mỗi cái làm test AC-652 đỏ"
 after = ["AC-650"]
+
+[[unit]]
+id = "AC-641"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Công tắc theo Host «Sign in to GitLab when a terminal opens», mặc định BẬT, lưu $CAU_SSH_DK/gitlab-login.json (chỉ {host:false}), đổi ở menu tab và menu Host; không đọc/ghi nhãn env, không Setup"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-641"
+falsifier = "Host gắn nhãn PROD/DEV mà mặc định khác BẬT; tắt ở Jig mà jig-fork cũng tắt (chung tệp); tắt rồi mở tab mới mà vẫn chạy gitlab-login"
