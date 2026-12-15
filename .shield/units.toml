@@ -4952,3 +4952,15 @@ title = "e2e man/ssh/tests/e2e_gitlab_login.sh với gitlab-login giả: tab 1 l
 scope = ["man/ssh/**", "tests/ssh_giu.py"]
 receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
 falsifier = "Đột biến bỏ bước mượn mà e2e xanh (giả bị gọi login 2 lần); tests/ssh_giu.py ngoài Claude vẫn gọi /usr/local/bin/gitlab-login thật"
+
+[[unit]]
+id = "AC-674"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-649"]
+title = "«Open GitLab sign-in» mở link đã có mã: dùng dòng verification_uri_complete khi origin đúng và user_code trùng mã; không có/lệch thì ghép <verification_uri>?user_code=<mã>; cầu + trang vẫn kiểm origin; mã vẫn hiện trên nút"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-674"
+falsifier = "giả in uric mà open giả nhận uri trần; uric có user_code KHÁC mã mà vẫn dùng; uric https://evil… mà nút hiện; không uric mà link ghép sai"
