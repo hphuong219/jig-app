@@ -348,7 +348,7 @@ round_born = 1
 title = "Cập nhật từ tệp .jigupdate nhận tay: đúng chữ ký thì cài và tự mở lại, sai thì giữ nguyên, không tự gọi mạng khi chưa bấm Check for Updates"
 scope = ["app/main.swift", "build-app.sh", "phat-hanh.sh"]
 receipt_cmd = "python3 tests/bat_bien.py AC-37"
-falsifier = "gói sai chữ ký được cài, hoặc app gọi mạng tìm bản mới khi người dùng chưa bấm, hoặc khoá riêng nằm trong repo"
+falsifier = "gói sai chữ ký được cài, hoặc app gọi mạng tìm bản mới ngoài mốc 08:00/12:00/17:30, lượt bù hay lượt bấm tay (D-121), hoặc tự tải/tự cài, hoặc khoá riêng nằm trong repo"
 needs = ["machine"]
 
 [[unit]]
@@ -3071,10 +3071,10 @@ type = "AC"
 fr = ["FR-250"]
 round_born = 1
 chu = "jig-svc-loi"
-title = "Check for Updates…: mục menu sau Install Update from File…, Info.plist có SUFeedURL GitHub, không kiểm nền, bản --fork không có feed"
+title = "Check for Updates…: mục menu sau Install Update from File…, Info.plist có SUFeedURL GitHub, kiểm nền chỉ theo mốc D-121 (thay D-91), bản --fork không có feed"
 scope = ["app/main.swift", "build-app.sh", "tests/bat_bien.py", "tests/e2e_capnhat_mang.sh"]
 receipt_cmd = "python3 tests/bat_bien.py AC-400 AC-37"
-falsifier = "app gọi appcast khi chưa bấm (server đếm >0 request trong 300 s), hoặc Info.plist thiếu SUFeedURL/SUAllowsAutomaticUpdates=false, hoặc bản --fork còn SUFeedURL, hoặc JIG_FEED đổi được feed ngoài --kiem"
+falsifier = "bản --kiem không có JIG_KIEM_NEN=1 gọi appcast khi chưa bấm (server đếm >0 request trong 300 s), hoặc bản phát hành kiểm nền ngoài mốc D-121, hoặc Info.plist thiếu SUFeedURL/SUAllowsAutomaticUpdates=false, hoặc bản --fork còn SUFeedURL, hoặc JIG_FEED đổi được feed ngoài --kiem"
 needs = ["machine"]
 
 [[unit]]
@@ -4547,3 +4547,26 @@ scope = ["CONTRIBUTING.md", "CHANGELOG.md", "app/Read-first.txt", "tests/e2e_cap
 receipt_cmd = "python3 tools/bien_lai.py AC-629 tests/bat_bien.py"
 falsifier = "Thiếu mục tạo/sao lưu/khôi phục chứng chỉ; thiếu câu «mất chứng chỉ = mất quyền một lần, không mất cập nhật»; thiếu lưu ý cấp quyền lần cuối"
 after = ["AC-627", "AC-628"]
+
+[[unit]]
+id = "AC-637"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bất biến ac37/ac400 viết lại theo D-121: cấm tự tải/tự cài, cấm kiểm nền ở --fork và --kiem mặc định, đòi khối MARK: moc-kiem có ba mốc 8,0 12,0 17,30 và cổng SUFeedURL trước batDau"
+scope = ["tests/bat_bien.py", "app/main.swift"]
+receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
+falsifier = "Gỡ bộ hẹn mốc hay khối moc-kiem mà ac37/ac400 vẫn xanh; bật SUAllowsAutomaticUpdates/automaticallyDownloadsUpdates mà vẫn xanh; JIG_MOC/JIG_KIEM_NEN ngoài #if KIEM mà vẫn xanh"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-639"
+type = "AC"
+fr = ["FR-300"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "SSH: POST /ssh/tab lam:'claude-nguy' mở tab chạy hằng `claude --dangerously-skip-permissions` (một đối số send-keys -l qua q()), tên tab «claude ⚠ · <dir>», log_event SSH-CLAUDE-NGUY; lam:'claude' và Ask Claude giữ `claude`"
+scope = ["man/ssh/cau/host_tmux.py", "man/ssh/cau/terminal.py", "man/ssh/cau/mac_tmux.py", "man/ssh/tests/**", "tests/e2e_thu.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-639"
+falsifier = "Ghép thư mục/tên vào lệnh; cờ tách thành hai đối số (dòng ARGV của claude giả); lam:'claude' hay Ask Claude mang cờ; thiếu dòng log SSH-CLAUDE-NGUY"
