@@ -175,6 +175,9 @@ test('AC-654 storm dùng token frost: data-theme frost, laFrost đúng (rail ico
   }
 });
 
+// AC-663: luật z 2 ở SSH của shell.html cho mưa, sét (dòng riêng, cạnh luật tuyết) được phép nâng; bỏ nó ra khi kiểm "không nâng ở màn khác".
+const khongSsh = (sh) => sh.split('\n').filter((d) => !/^html\[data-theme="frost"\] body\[data-man=ssh\] \.st-mua,/.test(d)).join('\n');
+
 // AC-656 (FR-304, D-S15, Q-S10, Q-S11): mưa Storm ở shell. Cắt khối script của shell.html theo chú thích đầu khối, chạy trên DOM giả, đếm .st-mua từng trường hợp.
 function khoiMua() {
   const sh = doc_('shell.html'), a = sh.indexOf('// AC-656 (theme Storm'), b = sh.indexOf('// AC-657 (theme Storm', a);  // khối sét AC-657 đứng ngay sau, cắt riêng
@@ -221,20 +224,20 @@ test('AC-656 mưa: đúng một .st-mua (aria-hidden, ba <i> xa|giua|gan) trong 
   assert.equal(chayMua({ troi: 'storm', lop: ['jig-calm'] }).so(), 0, 'nạp khi Calm');
   assert.equal(chayMua({ theme: 'frost' }).so(), 0, 'nạp ở Frost');
   assert.equal(chayMua({ theme: 'midnight' }).so(), 0, 'nạp ở Midnight');
-  assert.equal(chayMua({ troi: 'storm', man: 'ssh' }).so(), 1, 'SSH: phần tử vẫn có, CSS ẩn hẳn (đo ở dưới và ảnh QA)');
+  assert.equal(chayMua({ troi: 'storm', man: 'ssh' }).so(), 1, 'SSH: mưa vẫn có (AC-663: nổi z 2 trên terminal, luật ở shell.html)');
 });
 
-test('AC-656 storm.css mưa: z 0 dưới thẻ, pointer-events none, mask như tuyết, ẩn hẳn ở SSH (không nâng như tuyết), luật ẩn phòng thủ; D-S15 3 lớp 24+20+12 vạch; stMua chỉ transform', () => {
+test('AC-656 storm.css mưa: z 0 dưới thẻ, pointer-events none, mask như tuyết, luật ẩn phòng thủ (SSH: AC-663); D-S15 3 lớp 24+20+12 vạch; stMua chỉ transform', () => {
   const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, ''), sh = doc_('shell.html');
   const goc = /html\[data-theme="frost"\]\[data-troi="storm"\] \.st-mua \{([^}]*)\}/.exec(st);
   assert.ok(goc, 'luật gốc .st-mua');
   for (const k of ['position: absolute', 'inset: 0', 'z-index: 0', 'overflow: hidden', 'pointer-events: none', 'mask-image: var(--fr-snow-mask)']) assert.ok(goc[1].includes(k), 'thiếu ' + k);
   assert.match(sh, /html\[data-theme="frost"\] #view>section\.man\{position:relative;z-index:1\}/, 'thẻ (section.man) z 1 trên mưa z 0');
   const an = (/([^{}]*)\{ display: none; \}/.exec(st.slice(st.indexOf('.st-mua > .gan'))) || [])[1] || '';
-  for (const k of ['html[data-troi="storm"].jig-calm .st-mua', 'html[data-troi="storm"].jig-mua-tat .st-mua', 'html:not([data-troi="storm"]) .st-mua', 'html[data-troi="storm"] body[data-man=ssh] .st-mua'])
+  for (const k of ['html[data-troi="storm"].jig-calm .st-mua', 'html[data-troi="storm"].jig-mua-tat .st-mua', 'html:not([data-troi="storm"]) .st-mua'])
     assert.ok(an.includes(k), 'luật ẩn: ' + k);
   assert.match(st, /@media \(prefers-reduced-motion: reduce\) \{ html\[data-troi="storm"\] \.st-mua \{ display: none; \} \}/);
-  assert.ok(!/\.st-mua[^{]*\{[^}]*z-index:\s*[1-9]/.test(st + sh), 'falsifier: mưa nâng trên thẻ/terminal');
+  assert.ok(!/\.st-mua[^{]*\{[^}]*z-index:\s*[1-9]/.test(st + khongSsh(sh)), 'falsifier: mưa nâng trên thẻ ở màn khác SSH');
   assert.ok(!/\.fr-tuyet[^{]*\.st-mua|\.st-mua[^{]*\.fr-tuyet/.test(st + sh), 'bộ chọn mưa tách khỏi .fr-tuyet');
   const lop = { xa: [24, 10, '.48', '1.6s'], giua: [20, 14, '.72', '1.1s'], gan: [12, 20, '1', '.8s'] };
   let tong = 0;
@@ -349,20 +352,20 @@ test('AC-657 sét: hẹn set_min + random·(set_max − set_min) giây; set_* đ
   t.mock.timers.reset();
 });
 
-test('AC-657 storm.css sét: z 0 dưới thẻ, pointer-events none, ẩn ở SSH/Calm/không jig-set/reduced-motion; tách khỏi .fr-tuyet; stSet chỉ opacity', () => {
+test('AC-657 storm.css sét: z 0 dưới thẻ, pointer-events none, ẩn ở Calm/không jig-set/reduced-motion (SSH: AC-663); tách khỏi .fr-tuyet; stSet chỉ opacity', () => {
   const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, ''), sh = doc_('shell.html');
   const goc = /html\[data-theme="frost"\]\[data-troi="storm"\] \.st-set \{([^}]*)\}/.exec(st);
   assert.ok(goc, 'luật gốc .st-set');
   for (const k of ['position: absolute', 'inset: 0', 'z-index: 0', 'overflow: hidden', 'pointer-events: none']) assert.ok(goc[1].includes(k), 'thiếu ' + k);
   const an = (/([^{}]*)\{ display: none; \}/.exec(st.slice(st.indexOf('.st-set svg'))) || [])[1] || '';
-  for (const k of ['html[data-troi="storm"].jig-calm .st-set', 'html[data-troi="storm"]:not(.jig-set) .st-set', 'html:not([data-troi="storm"]) .st-set', 'html[data-troi="storm"] body[data-man=ssh] .st-set'])
+  for (const k of ['html[data-troi="storm"].jig-calm .st-set', 'html[data-troi="storm"]:not(.jig-set) .st-set', 'html:not([data-troi="storm"]) .st-set'])
     assert.ok(an.includes(k), 'luật ẩn: ' + k);
   assert.match(st, /@media \(prefers-reduced-motion: reduce\) \{ html\[data-troi="storm"\] \.st-set \{ display: none; \} \}/);
-  assert.ok(!/\.st-set[^{]*\{[^}]*z-index:\s*[1-9]/.test(st + sh), 'falsifier: sét nâng trên thẻ/terminal');
+  assert.ok(!/\.st-set[^{]*\{[^}]*z-index:\s*[1-9]/.test(st + khongSsh(sh)), 'falsifier: sét nâng trên thẻ ở màn khác SSH');
   assert.ok(!/\.fr-tuyet[^{]*\.st-set|\.st-set[^{]*\.fr-tuyet/.test(st + sh), 'bộ chọn sét tách khỏi .fr-tuyet');
   assert.match(st, /\.st-set \.chop \{[^}]*background: var\(--st-flash\);[^}]*opacity: \.12;/);
   assert.match(st, /\.st-set svg \{[^}]*stroke: var\(--st-bolt\);[^}]*stroke-opacity: \.35;[^}]*stroke-width: 1\.5px;/);
-  assert.match(st, /\.st-set > \.cu \{[^}]*animation: stSet \.9s ease-out 1 both;/);
+  assert.match(st, /\.st-set > \.cu \{[^}]*animation: stSet 2\.2s ease-out 1 both;/);
   const kf = /@keyframes stSet \{([\s\S]*?)\n  \}/.exec(st); assert.ok(kf, 'keyframe stSet');
   const op = [...kf[1].matchAll(/\{([^}]*)\}/g)].map((m) => m[1].trim());
   assert.ok(op.every((k) => /^opacity: [\d.]+;$/.test(k)), 'stSet chỉ opacity: ' + op);
@@ -380,14 +383,17 @@ function soSet() {
   const hang = (re) => { const m = re.exec(st); assert.ok(m, 'hằng lớp ' + re); return parseFloat(m[1]); };
   const an = /\.st-set > \.cu \{[^}]*animation: stSet ([\d.]+)(m?s)[^;]*;/.exec(st); assert.ok(an, 'animation stSet trên .cu');
   const dai = parseFloat(an[1]) * (an[2] === 's' ? 1000 : 1);
-  const lap = /\.st-set > \.cu \{[^}]*animation: stSet [^;]*\b(infinite|[2-9]\d*)\b[^;]*;/.test(st);
+  const lap = /\.st-set > \.cu \{[^}]*animation: stSet [^;]*\s(infinite|[2-9]\d*)(?=[\s;])[^;]*;/.test(st);  // số lần lặp là từ riêng (không bắt "2" của 2.2s)
   return { st, khung, dai, lap, chop: hang(/\.st-set \.chop \{[^}]*opacity: ([\d.]+);/), tia: hang(/\.st-set svg \{[^}]*stroke-opacity: ([\d.]+);/) };
 }
 
-test('AC-658 stSet: ≤ 2 đỉnh trong ≤ 1 s, một lần; tích opacity khung × hằng lớp: chớp ≤ .12, tia ≤ .35; ≤ 3 lần đổi sáng/giây', () => {
+test('AC-658 stSet: ≤ 2 đỉnh, mọi lần đổi chiều sáng trong 1 s đầu, một lần; tích opacity khung × hằng lớp: chớp ≤ .12, tia ≤ .35; ≤ 3 lần đổi sáng/giây', () => {
   const { khung, dai, lap, chop, tia } = soSet();
   assert.ok(khung.length >= 3 && khung[0][0] === 0 && khung.at(-1)[0] === 1, 'khung 0%..100%: ' + JSON.stringify(khung));
-  assert.ok(dai > 0 && dai <= 1000, 'falsifier: một cú dài hơn 1 s (' + dai + ' ms)');
+  assert.ok(dai > 0 && dai <= 3000, 'falsifier: một cú dài hơn 3 s (' + dai + ' ms)');
+  // AC-664: cú dài 2.2 s nhưng đỉnh và lần đổi chiều sáng cuối nằm trong 1 s đầu; sau đó chỉ tắt dần (không chớp thêm)
+  { const vv = khung.map((k) => k[1]); let ch = 0, cuoi = 0; for (let i = 1; i < vv.length; i++) { const c = Math.sign(vv[i] - vv[i - 1]); if (c && c !== ch) { if (ch) cuoi = khung[i - 1][0] * dai; ch = c; } }
+    assert.ok(cuoi <= 1000, 'falsifier: đổi chiều sáng sau 1 s đầu (' + cuoi + ' ms)'); }
   assert.ok(!lap, 'falsifier: stSet lặp (infinite / > 1 lần)');
   const v = khung.map((k) => k[1]);
   const dinh = v.filter((a, i) => i > 0 && i < v.length - 1 && a > v[i - 1] && a >= v[i + 1]).length;
@@ -442,7 +448,7 @@ test('AC-658 a11y: .st-set aria-hidden, không tabindex; svg focusable=false ari
   t.mock.timers.reset();
 });
 
-test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn cũ, hẹn cú kế, đúng một hẹn); không có lớp sét thì không đánh; cách cú trước < 1 s thì bỏ', (t) => {
+test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn cũ, hẹn cú kế, đúng một hẹn); không có lớp sét thì không đánh; cách cú trước < 2.2 s (AC-664) thì bỏ', (t) => {
   const x = chaySet(t, { rnd: 0.5 });
   assert.equal(typeof x.ctx.jigSetThu, 'function', 'hook window.jigSetThu');
   assert.equal(x.cu(), 0);
@@ -450,6 +456,7 @@ test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn
   const c1 = x.doc.querySelector('.st-set > .cu');
   assert.equal(x.ctx.jigSetThu(), false, 'falsifier: hai cú trong 1 s (4 chớp/giây)'); assert.equal(x.doc.querySelector('.st-set > .cu'), c1);
   x.tick(999); assert.equal(x.ctx.jigSetThu(), false);
+  x.tick(1200); assert.equal(x.ctx.jigSetThu(), false, 'AC-664 falsifier: cú mới chồng cú 2.2 s đang chạy (2199 ms)');
   x.tick(1); assert.equal(x.ctx.jigSetThu(), true); assert.notEqual(x.doc.querySelector('.st-set > .cu'), c1); assert.equal(x.cho.size, 1);
   x.doi({ lop: [] }); assert.equal(x.so(), 0); x.tick(5000);
   assert.equal(x.ctx.jigSetThu(), false, 'lightning tắt: không đánh'); assert.equal(x.so(), 0); assert.equal(x.cho.size, 0, 'không đánh thì không hẹn');
@@ -457,40 +464,66 @@ test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn
   t.mock.timers.reset();
 });
 
-// AC-659 (FR-305, Authority Q-S4): màn SSH không có sét, kể cả Explorer (sidebar SSH chỉ đục 80%, sh.css:316). Hai lớp: CSS ẩn hẳn (một chỗ, ui/theme/storm.css — shell.html
-// không có luật .st-set nào, luật z 2 ở SSH chỉ cho lớp tuyết) và script bỏ cú tới hạn ở SSH (không vẽ, không đếm là cú), jigSetThu() ở SSH không làm gì.
-test('AC-659 SSH: cú tới hạn bị bỏ và hẹn lại (không .cu, một hẹn chờ); jigSetThu() không làm gì; rời SSH thì đánh lại', (t) => {
+// AC-663 (người dùng 2026-12-15, đảo D-S7, D-S14, thay AC-659): màn SSH có mưa và sét như màn khác; lớp nổi z 2 trên terminal (iframe SSH nền đục che z 0) như tuyết D-F3,
+// pointer-events none nên gõ, bấm vẫn vào terminal. Cú tới hạn ở SSH vẫn đánh; jigSetThu() ở SSH đánh.
+test('AC-663 sét: ở SSH cú tới hạn vẫn vẽ (chớp nền .chop + tia), hẹn cú kế; jigSetThu() ở SSH trả true', (t) => {
   const x = chaySet(t, { rnd: 0 });
   x.doc.body.dataset.man = 'ssh';
-  assert.equal(x.so(), 1, 'lớp vẫn có (CSS ẩn), không dựng lại khi đổi màn');
-  for (let i = 0; i < 5; i++) {
+  assert.equal(x.so(), 1, 'lớp vẫn có, không dựng lại khi đổi màn');
+  let truoc = null;
+  for (let i = 0; i < 3; i++) {
     x.tick(x.hen.at(-1));
-    assert.equal(x.cu(), 0, 'falsifier: cú vẽ ở SSH (lần ' + (i + 1) + ')');
-    assert.equal(x.cho.size, 1, 'bỏ cú vẫn hẹn lại đúng một');
+    const c = x.doc.querySelector('.st-set > .cu');
+    assert.ok(c && c !== truoc, 'falsifier: cú bị bỏ ở SSH (lần ' + (i + 1) + ')'); truoc = c;
+    assert.ok(c.querySelector('.chop') && c.querySelector('svg'), 'cú ở SSH có chớp nền và tia');
+    assert.equal(x.cho.size, 1, 'sau cú: đúng một hẹn');
   }
-  const n = x.hen.length;
-  assert.equal(x.ctx.jigSetThu(), false, 'falsifier: jigSetThu ép cú ở SSH'); assert.equal(x.cu(), 0);
-  assert.equal(x.hen.length, n, 'jigSetThu ở SSH không hẹn lại'); assert.equal(x.cho.size, 1, 'jigSetThu ở SSH không huỷ hẹn đang chờ');
-  x.doc.body.dataset.man = 'jenkins';
-  assert.equal(x.ctx.jigSetThu(), true, 'rời SSH: jigSetThu đánh ngay (cú bỏ ở SSH không tính là cú gần nhất)'); assert.equal(x.cu(), 1);
-  x.doc.body.dataset.man = 'ssh'; const c = x.doc.querySelector('.st-set > .cu');
-  x.tick(1000); x.tick(x.hen.at(-1)); assert.equal(x.doc.querySelector('.st-set > .cu'), c, 'falsifier: về SSH vẫn thay cú mới');
-  x.doc.body.dataset.man = 'git'; x.tick(x.hen.at(-1)); assert.notEqual(x.doc.querySelector('.st-set > .cu'), c, 'màn khác: cú theo hẹn');
+  x.tick(2200);
+  assert.equal(x.ctx.jigSetThu(), true, 'falsifier: jigSetThu() ở SSH trả false'); assert.notEqual(x.doc.querySelector('.st-set > .cu'), truoc);
   t.mock.timers.reset();
 });
 
-test('AC-659 CSS: storm.css ẩn .st-set ở SSH (display none, trong @layer theme); shell.html không có luật .st-set (không nâng, không hiện lại ở SSH); một chỗ', () => {
+test('AC-663 CSS: storm.css không ẩn .st-mua/.st-set ở SSH; shell.html nâng .fr-tuyet, .st-mua, .st-set lên z 2 + pointer-events none ở SSH (mỗi lớp một luật)', () => {
   const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, ''), sh = doc_('shell.html');
-  const SSH = 'html[data-troi="storm"] body[data-man=ssh] .st-set';
-  const luat = [...st.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(SSH));
-  assert.equal(luat.length, 1, 'falsifier: gỡ luật ẩn SSH (hoặc lặp hai chỗ)');
-  assert.match(luat[0][2], /^\s*display: none;\s*$/, 'luật ẩn SSH chỉ display none');
-  const lop = st.indexOf('@layer theme {'); assert.ok(lop >= 0 && st.indexOf(SSH) > lop, 'luật ẩn trong @layer theme như luật gốc .st-set');
-  // shell.html (CSS không lớp, thắng @layer theme): mọi bộ chọn nhắc st-set đều cấm — z-index thì sét đè terminal, display thì hiện lại ở SSH
+  assert.ok(!/data-man=ssh/.test(st), 'falsifier: storm.css còn luật SSH (display none ẩn mưa/sét ở SSH)');
   const css = [...sh.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
-  assert.ok(!/st-set[^{}]*\{/.test(css), 'falsifier: shell.html có luật .st-set (vd body[data-man=ssh] .st-set{z-index:2})');
-  assert.ok(!/st-set[^{}]*\{[^}]*(z-index|display)/.test(sh), 'falsifier: shell.html nâng / hiện lại .st-set');
-  assert.ok(!st.replace(/@keyframes[\s\S]*?\n  \}/, '').split('}').some((r) => /body\[data-man=ssh\][^{]*\.st-set/.test(r) && !/display: none/.test(r)), 'không luật SSH nào khác cho .st-set ở storm.css');
+  const luat = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((m) => [m[1].split(',').map((x) => x.trim()), m[2]]);
+  for (const lop of ['.fr-tuyet', '.st-mua', '.st-set']) {
+    const ss = luat.filter(([sel]) => sel.includes('html[data-theme="frost"] body[data-man=ssh] ' + lop));
+    assert.equal(ss.length, 1, 'falsifier: thiếu (hoặc lặp) luật SSH cho ' + lop);
+    const kb = Object.fromEntries(ss[0][1].split(';').filter((d) => d.trim()).map((d) => d.split(':').map((x) => x.trim())));
+    assert.ok(parseInt(kb['z-index'], 10) >= 2, 'falsifier: ' + lop + ' ở SSH z-index < 2 (' + kb['z-index'] + ')');
+    assert.equal(kb['pointer-events'], 'none', 'falsifier: ' + lop + ' ở SSH bắt chuột (gõ/bấm không vào terminal)');
+    assert.ok(!('display' in kb), 'luật SSH không đổi display');
+  }
+  // Mọi luật khác của shell nhắc .st-mua/.st-set không được display none hay bật pointer-events
+  assert.ok(!luat.some(([sel, b]) => sel.some((x) => /st-(mua|set)/.test(x)) && /display:\s*none|pointer-events:\s*(auto|all|visible)/.test(b)), 'falsifier: shell.html ẩn hay bật chuột cho mưa/sét');
+  // section.man (iframe màn) z 1 < 2: lớp nổi trên terminal
+  assert.match(sh, /html\[data-theme="frost"\] #view>section\.man\{position:relative;z-index:1\}/);
+});
+
+// AC-664 (người dùng 2026-12-15 «hiệu ứng sét làm dài ra»): tia dài hơn (đáy ≥ 88% chiều cao, trước ~60%) và hiện lâu hơn (stSet 2.2 s, trước .9 s; sáng tới 50% ≈ 1.1 s,
+// trước 42% của .9 s ≈ .38 s); giữ D-S6 (WCAG 2.3.1): ≤ 3 chớp/giây, đỉnh chớp ≤ .12, tia ≤ .35.
+test('AC-664: animation-duration stSet > .9 s; thời gian sáng > .9 s; tia xuống ≥ 88 (viewBox 100) và dài hơn tia cũ; ≤ 3 chớp/giây; đỉnh ≤ .12/.35', (t) => {
+  const { khung, dai, chop, tia } = soSet();
+  assert.ok(dai >= 1800, 'falsifier: stSet không dài hơn .9 s cũ ≥ 2 lần (' + dai + ' ms)');
+  const het = khung.find((k, i) => i > 0 && k[1] === 0 && khung.slice(i).every((z) => z[1] === 0));
+  assert.ok(het && het[0] * dai >= 900, 'falsifier: thời gian sáng không dài hơn ~.38 s cũ (' + (het && het[0] * dai) + ' ms)');
+  // ≤ 3 chớp trong mọi cửa sổ 1 s: đỉnh của một cú + cú kế sớm nhất (jigSetThu ≥ 2.2 s, hẹn ≥ 5 s) — đỉnh trong cửa sổ trượt 1 s
+  const v = khung.map((k) => k[1]), dinh = khung.filter((k, i) => i > 0 && i < v.length - 1 && v[i] > v[i - 1] && v[i] >= v[i + 1]).map((k) => k[0] * dai);
+  const moc = [...dinh, ...dinh.map((d) => d + 2200)];
+  assert.ok(moc.every((a) => moc.filter((b) => b >= a && b < a + 1000).length <= 3), 'falsifier: > 3 chớp trong 1 s: ' + moc);
+  const max = Math.max(...v);
+  assert.ok(max * chop <= 0.12 + 1e-9 && max * tia <= 0.35 + 1e-9, 'falsifier: đỉnh vượt .12/.35');
+  // Tia: chạy khối sét, đo điểm cuối và chiều dài đường gấp khúc với random 0, .5, .9999
+  const doDai = (d) => { const p = [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]); let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return { l, y: p.at(-1)[1] }; };
+  for (const rnd of [0, 0.5, 0.9999]) {
+    const x = chaySet(t, { rnd }); x.tick(x.hen[0]);
+    const { l, y } = doDai(x.doc.querySelector('.st-set path').getAttribute('d'));
+    assert.ok(y >= 88, 'falsifier: tia dừng ở ' + y + ' (< 88, như ~60 cũ)');
+    assert.ok(l > 72, 'falsifier: tia không dài hơn tia cũ (≤ 60 + 12): ' + l.toFixed(1));
+    t.mock.timers.reset();
+  }
 });
 
 // AC-660 (FR-305): Midnight và Frost không đổi so với mốc 09a9a18 — rain/lightning bật (mặc định của Storm) không sinh lớp, hẹn giờ hay data-troi ở hai theme đó.
