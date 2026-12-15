@@ -4621,3 +4621,16 @@ receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
 falsifier = "feed-log có .zip sau BAO trong 60 s khi chưa bấm Install; app tự thay sau khi thoát (so_cau đổi)"
 needs = ["machine"]
 after = ["AC-633"]
+
+[[unit]]
+id = "AC-638"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Ngoại lệ Sparkle: bản người dùng đã Skip thì lượt nền vẫn gửi request nhưng không hiện hộp; đang có hộp/lượt Sparkle (sessionInProgress, cài từ tệp) thì mốc đó không gửi request"
+scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/moc_kiem.swift", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
+falsifier = "SUSkippedVersion 200 mà mốc sau vẫn BAO 200; hai hộp chồng nhau / request khi sessionInProgress"
+needs = ["machine"]
+after = ["AC-635"]
