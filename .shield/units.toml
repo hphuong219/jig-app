@@ -4903,3 +4903,15 @@ title = "Tuyết đọng vẽ bằng canvas heightmap (thay scaleY một khối)
 scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-676' tests/khung_tuyet_dong.test.cjs"
 falsifier = "Mọi cột bằng nhau ở một thời điểm; lúc đầy std < 1,5 px; rAF liên tục hoặc timer còn sau khi đầy/ẩn/SSH; cột > 24 px; bắt chuột; xoá mà còn cột > 0; resize về 0; thấy ở SSH; có ở Midnight/Storm/Calm/reduced-motion/snow_dong tắt; rgba/#hex thô, <svg, thư viện; frost.css khác 09a9a18; chuỗi bat khung_storm:118 đổi"
+
+[[unit]]
+id = "AC-677"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-676"]
+title = "Shell ẩn lớp tuyết đọng (visibility, giữ mảng) khi có ngăn kéo/hộp thoại (body.co-nen); thanh dính đáy Setup/Git và chân ngăn kéo Argo/Secrets không bị che: rect(#view).bottom − (rect(iframe).top + rect(thanh).bottom) ≥ 25 px hoặc lớp ẩn"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-677' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Mở ngăn kéo/hộp thoại (body.co-nen) mà lớp đọng vẫn visible; đóng mà mảng về 0 hoặc lớp không hiện lại; khoảng cách thanh dính đáy < 25 px khi lớp hiện; timer chạy tiếp khi ẩn vì co-nen mà không dừng hoặc không tiếp lại"
