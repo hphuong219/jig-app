@@ -264,8 +264,8 @@ function khoiSet() {
   assert.ok(a >= 0 && b > a, 'mốc khối sét trong shell.html');
   return sh.slice(a, b);
 }
-function chaySet(t, { troi = 'storm', theme = 'frost', lop = ['jig-set'], giam = false, an = false, gd = { set_min: 25, set_max: 60 }, rnd = 0.5 } = {}) {
-  t.mock.timers.enable({ apis: ['setTimeout'], now: 0 });
+function chaySet(t, { troi = 'storm', theme = 'frost', lop = ['jig-set'], giam = false, an = false, gd = { set_min: 25, set_max: 60 }, rnd = 0.5, shell = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [], cho = new Set(), hen = [];
   view.id = 'view'; doc.body.append(view); doc.body.dataset.man = 'jenkins'; doc.hidden = an;
   doc.createElementNS = (ns, ten) => { assert.equal(ns, 'http://www.w3.org/2000/svg'); return doc.createElement(ten); };
@@ -280,13 +280,15 @@ function chaySet(t, { troi = 'storm', theme = 'frost', lop = ['jig-set'], giam =
     setTimeout: (f, ms) => { const id = setTimeout(() => { cho.delete(id); f(); }, ms); cho.add(id); hen.push(ms); return id; },
     clearTimeout: (id) => { cho.delete(id); clearTimeout(id); },
     matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (k, f) => { if (k === 'change') mm.push(f); } }) };
+  if (shell) { delete ctx.gdDoc; ctx.JIG_THEME = { doc: () => ({ ...tt.gd }) }; }  // AC-658: shell thật không có gdDoc (không nạp chung.js)
+  ctx.window = ctx; ctx.Date = Date;  // AC-658: hook window.jigSetThu, Date giả theo mock timers
   vm.runInNewContext(khoiSet(), ctx);
   const so = () => doc.querySelectorAll('.st-set').length;
   const cu = () => doc.querySelectorAll('.st-set > .cu').length;
   const doi = (o, detail = {}) => { dat({ troi: 'storm', theme: 'frost', lop: ['jig-set'], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail })); };
   const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
   const anDoi = (b) => { doc.hidden = b; (doc.nghe.visibilitychange || []).forEach((f) => f({})); };
-  return { doc, view, so, cu, doi, giamDoi, anDoi, cho, hen, tt, tick: (ms) => t.mock.timers.tick(ms) };
+  return { doc, view, so, cu, doi, giamDoi, anDoi, cho, hen, tt, ctx, tick: (ms) => t.mock.timers.tick(ms) };
 }
 
 test('AC-657 sét: đúng một .st-set (aria-hidden, không tabindex) khi storm+lightning+Full+không reduced-motion; mất điều kiện gỡ + huỷ hẹn ngay, không tải lại', (t) => {
@@ -367,4 +369,89 @@ test('AC-657 storm.css sét: z 0 dưới thẻ, pointer-events none, ẩn ở SS
   assert.ok(v.every((a) => a >= 0 && a <= 1) && v[0] === 0 && v.at(-1) === 0, 'opacity khung 0..1, đầu cuối 0');
   const dinh = v.filter((a, i) => i > 0 && i < v.length - 1 && a > v[i - 1] && a > v[i + 1]).length;
   assert.ok(dinh <= 2, 'stSet ≤ 2 đỉnh: ' + v);
+});
+
+// AC-658 (FR-305, WCAG 2.3.1): sét an toàn. Độ sáng hiệu dụng = opacity khung stSet (trên .cu) × hằng của lớp (.chop opacity, svg stroke-opacity) — đo theo tích, không đọc thẳng keyframe.
+function soSet() {
+  const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const kf = /@keyframes stSet \{([\s\S]*?)\n  \}/.exec(st); assert.ok(kf, 'keyframe stSet');
+  const khung = [...kf[1].matchAll(/([\d.]+)%\s*\{\s*opacity:\s*([\d.]+);\s*\}/g)].map((m) => [parseFloat(m[1]) / 100, parseFloat(m[2])]);
+  const hang = (re) => { const m = re.exec(st); assert.ok(m, 'hằng lớp ' + re); return parseFloat(m[1]); };
+  const an = /\.st-set > \.cu \{[^}]*animation: stSet ([\d.]+)(m?s)[^;]*;/.exec(st); assert.ok(an, 'animation stSet trên .cu');
+  const dai = parseFloat(an[1]) * (an[2] === 's' ? 1000 : 1);
+  const lap = /\.st-set > \.cu \{[^}]*animation: stSet [^;]*\b(infinite|[2-9]\d*)\b[^;]*;/.test(st);
+  return { st, khung, dai, lap, chop: hang(/\.st-set \.chop \{[^}]*opacity: ([\d.]+);/), tia: hang(/\.st-set svg \{[^}]*stroke-opacity: ([\d.]+);/) };
+}
+
+test('AC-658 stSet: ≤ 2 đỉnh trong ≤ 1 s, một lần; tích opacity khung × hằng lớp: chớp ≤ .12, tia ≤ .35; ≤ 3 lần đổi sáng/giây', () => {
+  const { khung, dai, lap, chop, tia } = soSet();
+  assert.ok(khung.length >= 3 && khung[0][0] === 0 && khung.at(-1)[0] === 1, 'khung 0%..100%: ' + JSON.stringify(khung));
+  assert.ok(dai > 0 && dai <= 1000, 'falsifier: một cú dài hơn 1 s (' + dai + ' ms)');
+  assert.ok(!lap, 'falsifier: stSet lặp (infinite / > 1 lần)');
+  const v = khung.map((k) => k[1]);
+  const dinh = v.filter((a, i) => i > 0 && i < v.length - 1 && a > v[i - 1] && a >= v[i + 1]).length;
+  assert.ok(dinh >= 1 && dinh <= 2, 'falsifier: > 2 đỉnh trong một cú: ' + v);
+  // Đổi sáng = đoạn đơn điệu đổi chiều (lên/xuống) giữa các khung; một chớp = cặp lên + xuống. ≤ 2 chớp ⇒ ≤ 3 lần đổi chiều sáng trong cú (≤ 1 s).
+  let doi = 0, chieu = 0; for (let i = 1; i < v.length; i++) { const c = Math.sign(v[i] - v[i - 1]); if (c && c !== chieu) { if (chieu) doi++; chieu = c; } }
+  assert.ok(doi <= 3, 'falsifier: > 3 lần đổi sáng trong 1 s: ' + doi);
+  const max = Math.max(...v);
+  assert.ok(max * chop <= 0.12 + 1e-9, 'falsifier: chớp hiệu dụng ' + (max * chop).toFixed(3) + ' > .12');
+  assert.ok(max * tia <= 0.35 + 1e-9, 'falsifier: tia hiệu dụng ' + (max * tia).toFixed(3) + ' > .35');
+  assert.ok(chop > 0 && tia > 0, 'hằng lớp dương (còn thấy được)');
+  assert.match(soSet().st, /\.st-set svg path \{ vector-effect: non-scaling-stroke; \}/, 'falsifier: tia dày hơn 1.5 px (vector-effect không kế thừa, phải đặt trên path)');
+});
+
+test('AC-658 khoảng cú: set_min + random·(set_max − set_min), random 0/0.9999 trong [min,max]·1000; thiếu → 25/60; set_min:1 (sửa tay) kẹp 5 s; > 600 kẹp 600; min > max đổi chỗ', (t) => {
+  for (const [gd, lo, hi, ten] of [[{ set_min: 25, set_max: 60 }, 25, 60, '25/60'], [{}, 25, 60, 'thiếu khoá'], [{ set_min: 1, set_max: 1 }, 5, 5, 'set_min:1'],
+    [{ set_min: 1, set_max: 9 }, 5, 9, 'set_min 1 kẹp 5'], [{ set_min: 700, set_max: 9000 }, 600, 600, 'kẹp 600'], [{ set_min: 40, set_max: 10 }, 10, 40, 'đổi chỗ'], [{ set_min: 'x', set_max: null }, 25, 60, 'sai kiểu']]) {
+    for (const rnd of [0, 0.9999]) {
+      const x = chaySet(t, { gd, rnd });
+      const ms = x.hen[0];
+      assert.ok(ms >= lo * 1000 && ms <= hi * 1000, `falsifier: ${ten} random ${rnd} hẹn ${ms} ms ngoài [${lo},${hi}]·1000`);
+      if (rnd === 0) assert.equal(ms, lo * 1000, ten + ': random 0 = min');
+      t.mock.timers.reset();
+    }
+  }
+  // Shell thật không nạp chung.js (không gdDoc): lúc nạp đọc localStorage qua JIG_THEME.doc() (thô) và kẹp — falsifier: set_* đã lưu bị bỏ qua (25/60) hoặc set_min:1 → < 5 s
+  for (const [gd, ms] of [[{ set_min: 1, set_max: 1 }, 5000], [{ set_min: 7, set_max: 9 }, 7000], [{}, 25000]]) {
+    const y = chaySet(t, { gd, rnd: 0, shell: true }); assert.equal(y.hen[0], ms, 'shell không gdDoc, lưu ' + JSON.stringify(gd)); t.mock.timers.reset();
+  }
+  // detail jig-theme chưa kẹp (nguồn khác) cũng bị kẹp ở shell
+  const x = chaySet(t, { rnd: 0 });
+  x.doi({}, { set_min: 1, set_max: 2 }); assert.equal(x.hen.at(-1), 5000, 'falsifier: detail set_min 1 → cú cách < 5 s');
+  let lan = 0, truoc = null, ngan = Infinity;
+  for (let i = 0; i < 20; i++) { x.tick(x.hen.at(-1)); const c = x.doc.querySelector('.st-set > .cu'); if (c !== truoc) { lan++; truoc = c; } }
+  for (let i = 1; i < x.hen.length; i++) ngan = Math.min(ngan, x.hen[i]);
+  assert.equal(lan, 20, '20 cú theo hẹn'); assert.ok(ngan >= 5000, 'mọi khoảng ≥ 5 s: ' + ngan);
+  t.mock.timers.reset();
+});
+
+test('AC-658 a11y: .st-set aria-hidden, không tabindex; svg focusable=false aria-hidden; storm.css pointer-events none, không bắt focus; trang ẩn không hẹn giờ', (t) => {
+  const x = chaySet(t, { rnd: 0 });
+  x.tick(25000);
+  const s = x.doc.querySelector('.st-set'), all = [s, ...s.querySelectorAll('.cu, .chop, svg, path')];
+  assert.equal(s.getAttribute('aria-hidden'), 'true');
+  assert.ok(all.every((e) => !e.hasAttribute('tabindex')), 'falsifier: Tab dừng ở lớp sét (tabindex)');
+  assert.ok(all.every((e) => !['a', 'button', 'input', 'select', 'textarea'].includes(String(e.tagName).toLowerCase())), 'không phần tử nhận focus');
+  const v = s.querySelector('svg'); assert.equal(v.getAttribute('focusable'), 'false'); assert.equal(v.getAttribute('aria-hidden'), 'true');
+  const { st } = soSet();
+  assert.match(st, /\.st-set \{[^}]*pointer-events: none;/, 'falsifier: click nút bên dưới lúc chớp không ăn');
+  assert.ok(!/\.st-set[^{]*\{[^}]*pointer-events:\s*(auto|all|visible)/.test(st + doc_('shell.html')), 'không lớp con nào bật lại pointer-events');
+  x.anDoi(true); assert.equal(x.cho.size, 0, 'falsifier: trang ẩn còn hẹn giờ'); x.tick(700000); assert.equal(x.cho.size, 0);
+  t.mock.timers.reset();
+});
+
+test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn cũ, hẹn cú kế, đúng một hẹn); không có lớp sét thì không đánh; cách cú trước < 1 s thì bỏ', (t) => {
+  const x = chaySet(t, { rnd: 0.5 });
+  assert.equal(typeof x.ctx.jigSetThu, 'function', 'hook window.jigSetThu');
+  assert.equal(x.cu(), 0);
+  assert.equal(x.ctx.jigSetThu(), true); assert.equal(x.cu(), 1, 'ép một cú ngay'); assert.equal(x.cho.size, 1, 'đúng một hẹn sau cú ép');
+  const c1 = x.doc.querySelector('.st-set > .cu');
+  assert.equal(x.ctx.jigSetThu(), false, 'falsifier: hai cú trong 1 s (4 chớp/giây)'); assert.equal(x.doc.querySelector('.st-set > .cu'), c1);
+  x.tick(999); assert.equal(x.ctx.jigSetThu(), false);
+  x.tick(1); assert.equal(x.ctx.jigSetThu(), true); assert.notEqual(x.doc.querySelector('.st-set > .cu'), c1); assert.equal(x.cho.size, 1);
+  x.doi({ lop: [] }); assert.equal(x.so(), 0); x.tick(5000);
+  assert.equal(x.ctx.jigSetThu(), false, 'lightning tắt: không đánh'); assert.equal(x.so(), 0); assert.equal(x.cho.size, 0, 'không đánh thì không hẹn');
+  x.doi({ lop: ['jig-set', 'jig-calm'] }); assert.equal(x.ctx.jigSetThu(), false, 'Calm: không đánh');
+  t.mock.timers.reset();
 });

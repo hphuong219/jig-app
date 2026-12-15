@@ -399,8 +399,10 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const giay = (d) => {
     let g = d && typeof d.set_min === 'number' && typeof d.set_max === 'number' ? d : null;
-    if (!g) try { g = typeof gdDoc === 'function' ? gdDoc() : null; } catch { g = null; }
-    const a = g && typeof g.set_min === 'number' ? g.set_min : 25, b = g && typeof g.set_max === 'number' ? g.set_max : 60;
+    // shell không nạp ui/chung.js (không có gdDoc): đọc localStorage qua JIG_THEME.doc() của ui/theme-dau.js (chưa kẹp, kẹp ngay dưới)
+    if (!g) try { g = typeof gdDoc === 'function' ? gdDoc() : globalThis.JIG_THEME && typeof globalThis.JIG_THEME.doc === 'function' ? globalThis.JIG_THEME.doc() : null; } catch { g = null; }
+    const kep = (x, m) => typeof x === 'number' && isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m;  // AC-658: kẹp cả ở đây (localStorage sửa tay)
+    const a = kep(g && g.set_min, 25), b = kep(g && g.set_max, 60);
     return [Math.min(a, b), Math.max(a, b)];
   };
   const huy = () => { if (hen !== null) clearTimeout(hen); hen = null; };
@@ -413,9 +415,11 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     p.setAttribute('d', d); v.append(p);
     return v;
   };
+  let lan = -1e9;  // lúc cú gần nhất (ms)
   const danh = () => {  // một cú: thay lớp con để animation stSet chạy lại từ đầu (không hẹn giờ phụ)
     hen = null;
     if (!set) return;
+    lan = Date.now();
     set.innerHTML = '<b class="cu"><i class="chop"></i></b>'; set.firstChild.append(tia());
     henCu();
   };
@@ -430,6 +434,8 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     else if (!bat && set) { huy(); set.remove(); set = null; khoang = null; }
     else if (bat) { const k = giay(e && e.detail); if (k[0] !== khoang[0] || k[1] !== khoang[1]) { khoang = k; henCu(); } }
   };
+  // AC-658: hook thử (QA, AC-659) ép một cú ngay; chỉ đánh khi .st-set đang có, cách cú trước ≥ 1 s (giữ ≤ 2 nhịp/giây, WCAG 2.3.1), huỷ hẹn cũ rồi hẹn cú kế.
+  globalThis.jigSetThu = () => { if (!set || Date.now() - lan < 1000) return false; huy(); danh(); return true; };
   addEventListener('jig-theme', veSet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => veSet()); } catch {}
   document.addEventListener('visibilitychange', () => { if (document.hidden) huy(); else if (set && hen === null) henCu(); });

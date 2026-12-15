@@ -41,7 +41,8 @@ html[data-theme="frost"][data-troi="storm"], html[data-theme="storm"] {
   html[data-theme="frost"][data-troi="storm"] .st-set { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   html[data-theme="frost"][data-troi="storm"] .st-set > .cu { position: absolute; inset: 0; opacity: 0; animation: stSet .9s ease-out 1 both; }
   html[data-theme="frost"][data-troi="storm"] .st-set .chop { position: absolute; inset: 0; background: var(--st-flash); opacity: .12; }
-  html[data-theme="frost"][data-troi="storm"] .st-set svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--st-bolt); stroke-opacity: .35; stroke-width: 1.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  html[data-theme="frost"][data-troi="storm"] .st-set svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--st-bolt); stroke-opacity: .35; stroke-width: 1.5px; stroke-linejoin: round; }
+  html[data-theme="frost"][data-troi="storm"] .st-set svg path { vector-effect: non-scaling-stroke; }  /* AC-658: vector-effect không kế thừa — đặt trên svg thì viewBox 0–100 phóng nét lên ~18 px */
   html[data-troi="storm"].jig-calm .st-set, html[data-troi="storm"]:not(.jig-set) .st-set, html:not([data-troi="storm"]) .st-set, html[data-troi="storm"] body[data-man=ssh] .st-set { display: none; }
   @media (prefers-reduced-motion: reduce) { html[data-troi="storm"] .st-set { display: none; } }
   @keyframes stSet {
