@@ -448,7 +448,7 @@ test('F-L2, D-F7 ui/theme-dau.js: đặt data-theme từ jig-giao-dien.ten_theme
   x.doi({ ten_theme: 'midnight', snow: false });
   assert.equal(x.attr['data-theme'], 'midnight'); assert.ok(x.lop.has('jig-doi-theme'), 'chuyển mượt'); assert.ok(x.lop.has('jig-tuyet-tat'));
   assert.equal(x.hen.at(-1)[1], 400); x.hen.at(-1)[0](); assert.ok(!x.lop.has('jig-doi-theme'), 'gỡ sau ~400 ms');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.phat)), [{ theme: 'midnight', snow: false, motion: 'full', doi: true }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.phat)), [{ theme: 'midnight', goc: 'midnight', snow: false, rain: true, lightning: false, set_min: 25, set_max: 60, motion: 'full', doi: true }]);
   x.doi({ ten_theme: 'midnight', snow: false }); assert.equal(x.phat.length, 1, 'không đổi gì: không phát lại');
   x = chay({ g: { ten_theme: 'daylight' } }); assert.equal(x.attr['data-theme'], 'midnight', 'id không có tệp: midnight');
   x = chay({ g: {}, giam: true }); x.doi({ ten_theme: 'frost' }); assert.equal(x.attr['data-theme'], 'frost'); assert.ok(!x.lop.has('jig-doi-theme'), 'reduced-motion: tức thì');

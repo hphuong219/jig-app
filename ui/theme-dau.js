@@ -5,8 +5,8 @@
    cho data-theme="frost" (bảng màu, mọi luật [data-theme="frost"] của các màn) + data-troi="storm" (trang trí riêng, ui/theme/storm.css); theme khác không có data-troi.
    Nghe storage (mọi document cùng origin) và jig-gd (document tự ghi): đổi bảng màu (gốc) thì bật html.jig-doi-theme ~360 ms để màu chuyển mượt
    (không khi reduced-motion, Calm hay trang ẩn; Frost ↔ Storm không bật vì màu không đổi), rồi phát sự kiện window 'jig-theme' khi theme, snow, rain, lightning,
-   set_min, set_max hay motion đổi. detail { theme, snow, motion, doi } liệt kê được (như Frost); goc, rain, lightning, set_min, set_max cũng có trong detail
-   nhưng không liệt kê (JSON/spread của detail giữ khuôn Frost cũ) — đọc thẳng e.detail.rain. Cho màn (xterm SSH) và shell (tuyết, mưa, sét).
+   set_min, set_max hay motion đổi. detail { theme, goc, snow, rain, lightning, set_min, set_max, motion, doi } — mọi khoá liệt kê được (AC-660; JSON/spread đủ khoá).
+   Cho màn (xterm SSH) và shell (tuyết, mưa, sét).
    window.JIG_THEME = { ds, doc(), ap(g?, muot?), goc(id) }: JIG.setTheme (ui/jig.js) gọi ap ở mọi khung cùng origin. Không mã màu ở đây.
    Trang màn trong #view của shell (iframe) có thêm html.jig-trong (V2-3: nền trong suốt ở Frost). */
 (function () {
@@ -30,9 +30,7 @@
     if (t !== go) d.setAttribute('data-troi', t); else if (d.removeAttribute) d.removeAttribute('data-troi');
     var moi = [t, snow, rain, lightning, smin, smax, motion].join('|');
     if (cu !== null && moi !== cu) try {
-      var det = { theme: t, snow: snow, motion: motion, doi: doi };
-      Object.defineProperties(det, { goc: { value: go }, rain: { value: rain }, lightning: { value: lightning }, set_min: { value: smin }, set_max: { value: smax } });
-      W.dispatchEvent(new CustomEvent('jig-theme', { detail: det }));
+      W.dispatchEvent(new CustomEvent('jig-theme', { detail: { theme: t, goc: go, snow: snow, rain: rain, lightning: lightning, set_min: smin, set_max: smax, motion: motion, doi: doi } }));
     } catch (e) { /* trình duyệt cũ */ }
     cu = moi;
     return t;
