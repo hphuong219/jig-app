@@ -4764,3 +4764,15 @@ title = "Setup › Appearance: hàng «Time between strikes», ô «Every [25] t
 scope = ["man/setup/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-662' man/setup/tests/setup_midnight.test.cjs"
 falsifier = "Nhập 3 mà lưu 3; nhập 700 mà lưu 700; min 90 max 30 mà lưu 90/30 hoặc ô không đổi theo; Lightning tắt mà ô sửa được; nhập «abc» ghi NaN/null; đổi ô làm mất lightning"
+
+[[unit]]
+id = "AC-658"
+type = "AC"
+fr = ["FR-305"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-657"]
+title = "Sét an toàn (WCAG 2.3.1): khoảng cú trong [set_min,set_max] (thiếu 25/60, kẹp 5–600); ≤ 2 nhịp/cú trong ≤ 1 s (≤ 3 đổi sáng/giây); độ sáng hiệu dụng chớp ≤ .12, tia ≤ .35; pointer-events:none, aria-hidden, không focus; trang ẩn không hẹn giờ; hook window.jigSetThu()"
+scope = ["shell.html", "ui/theme/storm.css", "tests/khung_storm.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-658' tests/khung_storm.test.cjs"
+falsifier = "Math.random 0 / 0.9999 cho khoảng ngoài [min,max]·1000; set_min:1 trong localStorage → cú cách < 5 s; 4 chớp trong 1 s; tích opacity keyframe × hằng lớp > .12 (chớp) hoặc > .35 (tia); Tab dừng ở lớp sét; click nút bên dưới lúc chớp không ăn"
