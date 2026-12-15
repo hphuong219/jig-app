@@ -4788,3 +4788,15 @@ title = "e2e man/ssh/tests/e2e_gitlab_login.sh với gitlab-login giả: tab 1 l
 scope = ["man/ssh/**", "tests/ssh_giu.py"]
 receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
 falsifier = "Đột biến bỏ bước mượn mà e2e xanh (giả bị gọi login 2 lần); tests/ssh_giu.py ngoài Claude vẫn gọi /usr/local/bin/gitlab-login thật"
+
+[[unit]]
+id = "AC-663"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-649"]
+title = "Sign in again login thành công thì GITLAB_LOGIN_*/GIT_CONFIG_* ghi vào env của chính phiên (set-environment -t, không -g, không argv) để End on Host / ✕ tab cuối thu hồi được token mới; login hỏng thì env phiên không đổi"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-663"
+falsifier = "Sau Sign in again rồi End on Host mà gitlab-login giả không nhận logout token mới; token mới có trong argv hoặc show-environment -g; login hỏng mà env phiên bị ghi đè"
