@@ -4868,3 +4868,15 @@ title = "Tab mới (công tắc BẬT, Host có gitlab-login): mượn token c�
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-642"
 falsifier = "Mở 3 tab liên tiếp mà gitlab-login giả được gọi 3 lần; gitlab-login status trong tab 2 thoát 1; token còn 9 phút vẫn được mượn; Host không có gitlab-login mà tab lỗi/chờ; Ctrl+C mà tab đóng; có set -g update-environment hoặc set-environment -g; tắt công tắc mà vẫn chạy gitlab-login"
+
+[[unit]]
+id = "AC-645"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-642"]
+title = "Nút «Open GitLab sign-in» kèm user_code chỉ hiện ở pha login (giữa jig:gl-bat-dau và mốc shell/tmux) khi verification_uri có origin đúng https://gitlab.devops.systematicfunctions.com; POST /ssh/gitlab-mo, cầu kiểm lại origin rồi /usr/bin/open; ẩn khi xong/lỗi/quá expires_in"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-645"
+falsifier = "Nút hiện với http://gitlab.devops…, …systematicfunctions.com.evil.io, https://x@gitlab.devops…, :8443, hoặc mốc jig:gl- in sau khi vào shell; POST thẳng host lạ mà /usr/bin/open giả bị gọi; nút còn sau gl-xong/gl-loi/quá expires_in"
