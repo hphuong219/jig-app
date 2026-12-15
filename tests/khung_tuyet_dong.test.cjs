@@ -113,9 +113,11 @@ function khoiTuyet() {
 const DUONG = new Set(['moveTo', 'lineTo', 'quadraticCurveTo']);
 const TOKEN = { '--fr-snow': 'TOKEN_SNOW', '--accent-2': 'TOKEN_ACCENT2', '--info-ink': 'TOKEN_INFO' };
 const lcg = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins', coNut = false, dongHo = false, w = 1200, dpr = 1, hat = 7 } = {}) {
-  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [], quan = [], ro = [], ve = [], cho = new Set(), nhip = [], dem = { ve: 0 };
-  view.id = 'view'; view.clientWidth = w; doc.body.append(view); doc.body.dataset.man = man; doc.hidden = false;
+function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins', coNut = false, dongHo = false, w = 1200, dpr = 1, hat = 7, bong = null, cao = 740, H = 800, pha = null } = {}) {
+  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [], quan = [], ro = [], ve = [], cho = new Set(), nhip = [], dem = { ve: 0, kieu: 0, cao: 0, anim: 0 };
+  view.id = 'view'; view.clientWidth = w;
+  // AC-678: chiều cao #view đếm số lần đọc (layout); không bong thì 0 như cũ (khối lùi về bồi ngẫu nhiên)
+  let caoV = bong ? cao : 0; Object.defineProperty(view, 'clientHeight', { get: () => { dem.cao++; return caoV; }, set: (v) => { caoV = v; } }); doc.body.append(view); doc.body.dataset.man = man; doc.hidden = false;
   const tao = doc.createElement;
   doc.createElement = (t) => {
     const n = tao(t);
@@ -142,7 +144,18 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
     matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (t, f) => { if (t === 'change') mm.push(f); } }),
     MutationObserver: class { constructor(f) { this.f = f; } observe(n, o) { quan.push([n, o, this.f]); } },
     ResizeObserver: class { constructor(f) { this.f = f; this.n = []; ro.push(this); } observe(n) { this.n.push(n); } disconnect() { this.n = []; } },
-    getComputedStyle: (n) => { assert.equal(n, h, 'token đọc ở <html>'); return { getPropertyValue: (k) => TOKEN[k] ?? '' }; }, devicePixelRatio: dpr };
+    getComputedStyle: (n) => {
+      if (n !== h && bong && n.tagName === 'I') return kieuBong(n);
+      assert.equal(n, h, 'token đọc ở <html>'); return { getPropertyValue: (k) => TOKEN[k] ?? '' };
+    }, devicePixelRatio: dpr, innerHeight: H, innerWidth: w + 80 };
+  // AC-678: bông .gan/.giua giả: boxShadow dạng Chromium (màu rgba trước, px), cỡ, --fr-troi; getAnimations gắn lúc đọc kiểu, pha lấy từ tt.pha (ms, đổi được)
+  tt.pha = { gan: 0, giua: 0, ...(pha || {}) };
+  const kieuBong = (n) => {
+    dem.kieu++;
+    const k = ['gan', 'giua', 'xa'].find((c) => n.classList.contains(c)), b = bong[k] || { shadow: 'none', T: 11000, tre: 0, troi: 0, sz: 2 };
+    n.getAnimations = () => { dem.anim++; return b.khongAnim ? [] : [{ get currentTime() { return tt.pha[k]; }, effect: { getComputedTiming: () => ({ duration: b.T, delay: b.tre }) } }]; };
+    return { boxShadow: b.shadow, width: b.sz + 'px', getPropertyValue: (x) => (x === '--fr-troi' ? b.troi + 'px' : '') };
+  };
   if (dongHo) {
     ctx.setTimeout = (f, ms) => { nhip.push(ms); const id = setTimeout(() => { cho.delete(id); f(); }, ms); cho.add(id); return id; };
     ctx.clearTimeout = (id) => { cho.delete(id); clearTimeout(id); };
@@ -159,7 +172,7 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
   const an = (b) => { doc.hidden = b; (doc.nghe.visibilitychange || []).forEach((f) => f({ type: 'visibilitychange' })); };
   const resize = (rong) => { view.clientWidth = rong; ro.filter((o) => o.n.includes(view)).forEach((o) => o.f([])); };
   const thu = (n = 0) => ctx.jigDongThu(n);
-  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, nen, resize, thu, ve, dem, cho, nhip, ctx, ro };
+  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, nen, resize, thu, ve, dem, cho, nhip, ctx, ro, tt };
 }
 // Khối <style> thứ hai của shell (CSS khung, không layer), bỏ chú thích
 const cssShell = () => { const sh = doc_('shell.html'), a = sh.indexOf('<style>\n'), b = sh.indexOf('</style>', a); return sh.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, ''); };
@@ -526,4 +539,112 @@ test('AC-677 hình học: .st-savebar (Setup) và .gl-bulk (Git) sticky bottom:0
   const fr = /html\[data-theme="frost"\] body>\.view:not\(\.full\)\{padding:(\d+)px\}/.exec(ui);
   for (const [ten, v] of [['Midnight', midDay], ['Frost', fr ? +fr[1] : midDay]]) assert.ok(v >= SAN, `falsifier: ${ten} đệm đáy .view ${v} px < 25 (thanh dính chạm dải tuyết)`);
   for (const f of ['man/setup/trang/setup.html', 'man/git/trang/git.html']) assert.ok(/<main class="view" id="view">/.test(doc_(f)), `${f}: .view không .full`);
+});
+
+// ── AC-678 (FR-310, Q-T10): bồi tại x bông .gan/.giua chạm mặt đống (box-shadow px đọc lúc dựng/resize, pha animation mỗi tick), mặt nạ hạt ~98%.
+// Bông thật lấy từ ui/theme/frost.css (vw/vh đổi ra px như getComputedStyle của Chromium: màu rgba trước, phẩy trong ngoặc). Đo hình ở Chromium: qa/ac-678.md.
+function bongFrost(W, H) {
+  const css = doc_('ui/theme/frost.css'), ra = {};
+  for (const k of ['gan', 'giua']) {
+    const m = css.match(new RegExp(`\\.fr-tuyet > \\.${k} \\{ width: (\\d+)px;[^}]*--fr-t: (\\d+)s; --fr-tre: (-?\\d+)s; --fr-troi: (-?\\d+)px; box-shadow: ([^;]+);`));
+    assert.ok(m, 'khối .' + k + ' trong frost.css');
+    const ds = m[5].split(', ').map((b) => { const [, x, y, a] = b.match(/(-?[\d.]+)vw (-?[\d.]+)vh #FFFFFF([0-9A-F]{2})/); return { x: +x * W / 100, y: +y * H / 100, a: parseInt(a, 16) / 255 }; });
+    ra[k] = { sz: +m[1], T: +m[2] * 1000, tre: +m[3] * 1000, troi: +m[4], ds,
+      shadow: ds.map((d) => `rgba(255, 255, 255, ${d.a.toFixed(2)}) ${d.x.toFixed(1)}px ${d.y.toFixed(1)}px 0px 0px`).join(', ') };
+  }
+  return ra;
+}
+const triX = (q) => (q < .25 ? 4 * q : q < .75 ? 2 - 4 * q : 4 * q - 4);
+
+test('AC-678 CSS: mặt nạ hạt khi bật tuyết đọng nới ≥ 96% (bông chạm đống trước khi tan), chỉ khi html.jig-tuyet-dong ngoài SSH; frost.css giữ 84%', () => {
+  const css = cssShell();
+  const mk = luat(css, /\.fr-tuyet\s*$/).find(([, kb]) => kb.includes('--fr-snow-mask'));
+  assert.ok(mk && mk[0].includes('html.jig-tuyet-dong') && mk[0].includes('body:not([data-man=ssh])'));
+  const dung = [...mk[1].matchAll(/var\(--fr-snow\) (\d+)%/g)].map((m) => +m[1]);
+  assert.ok(Math.max(...dung) >= 96 && Math.max(...dung) < 100, 'falsifier: mặt nạ < ~96% (bông tan trước khi chạm đống): ' + dung);
+  // Đống cao tối đa 24 px trên #view ≥ 600 px: mép trên đống ≥ 96% ⇒ bông còn đục lúc chạm
+  assert.ok(Math.max(...dung) / 100 * 600 >= 600 - 24, 'mép mặt nạ nằm dưới mặt đống cao nhất');
+  assert.ok(doc_('ui/theme/frost.css').includes('#000000 84%, #00000000 100%'), 'frost.css không đổi (ghi đè ở shell)');
+});
+
+test('AC-678 chỗ bồi: mọi lần chạm ở x của một bông .gan/.giua (± trôi), đúng số lần theo chu kỳ; đống mọc ở chỗ chạm cao hơn rõ chỗ không bông nào chạm; .xa và bông ngoài #view không bồi', () => {
+  const W = 1280, H = 800, cao = 740, B = bongFrost(W, H);
+  for (const hat of [1, 5, 9]) {
+    const x = chayTuyet({ hat, bong: B, H, cao, w: 1200 }), r0 = x.thu(0);
+    assert.equal(r0.bong, B.gan.ds.filter((d) => d.y >= 0).length + B.giua.ds.filter((d) => d.y >= 0).length, 'đọc đủ bông .gan/.giua (bỏ bản sao −100vh), không đọc .xa');
+    const r = x.thu(240);  // 120 s
+    assert.ok(r.cham.length > 0, 'falsifier: không bông nào chạm (lùi về ngẫu nhiên)');
+    for (const xc of r.cham) {
+      const gan = ['gan', 'giua'].some((k) => B[k].ds.some((d) => d.y >= 0 && Math.abs(xc - (d.x + B[k].sz / 2)) <= Math.abs(B[k].troi) + 1e-6));
+      assert.ok(gan, `falsifier: chạm ở x=${xc.toFixed(1)} không gần bông nào (bồi lệch toạ độ box-shadow)`);
+      assert.ok(xc >= 0 && xc <= 1200, 'falsifier: bồi ngoài bề rộng #view');
+    }
+    // Số lần: mỗi bông trong #view chạm đúng 120 s / chu kỳ lần (± 1)
+    let ky = 0, sb = 0;
+    for (const k of ['gan', 'giua']) for (const d of B[k].ds) if (d.y >= 0 && d.x + B[k].sz / 2 + Math.abs(B[k].troi) < 1200) { ky += 120_000 / B[k].T; sb++; }
+    assert.ok(Math.abs(r.cham.length - ky) <= sb + 2, `falsifier: số lần chạm ${r.cham.length} lệch kỳ vọng ${ky.toFixed(1)}`);
+    // Mọc ở chỗ chạm: cột trong ±6 px của chỗ chạm tăng nhiều hơn rõ cột cách mọi chỗ chạm > 30 px
+    const tang = r.cot.map((v, i) => v - r0.cot[i]), xs = r.cham;
+    const gan_ = [], xa_ = [];
+    tang.forEach((v, i) => { const d = Math.min(...xs.map((c) => Math.abs(c - i * 2))); if (d <= 6) gan_.push(v); else if (d > 30) xa_.push(v); });
+    const tb = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+    assert.ok(xa_.length > 20 && gan_.length > 20, `đủ cột để so (gần ${gan_.length}, xa ${xa_.length})`);
+    assert.ok(tb(gan_) > 1.5 * tb(xa_), `falsifier: đống không mọc ở chỗ bông chạm (gần ${tb(gan_).toFixed(2)} px, xa ${tb(xa_).toFixed(2)} px; hạt ${hat})`);
+  }
+});
+
+test('AC-678 pha: bông chạm đúng tick đáy bông qua mặt đống (currentTime − delay theo chu kỳ, trôi x theo frTuyet); lệch pha thì không chạm; tick nối nhau không đếm trùng', () => {
+  const H = 800, cao = 740, T = 11000, troi = 22, sz = 4, x0 = 300, y0 = 100;
+  const B = { gan: { sz, T, tre: -5000, troi, shadow: `rgba(255, 255, 255, 0.75) ${x0}px ${y0}px 0px 0px, rgba(255, 255, 255, 0.75) ${x0}px ${y0 - H}px 0px 0px` } };
+  const x = chayTuyet({ bong: B, H, cao, w: 1200 }), r0 = x.thu(0);
+  assert.equal(r0.bong, 1);
+  const i0 = Math.round((x0 + sz / 2) / 2), q = (cao - r0.cot[i0] - (y0 + sz)) / H;  // pha chạm (đáy bông = mặt đống); trôi nhỏ không đổi cột đáng kể ở mặt gần phẳng lúc bật
+  const tai = (qq) => qq * T - 5000;  // currentTime cho pha qq (delay −5 s)
+  x.tt.pha.gan = tai(q + 100 / T);  // 100 ms sau lúc chạm: tick (q1 − 500 ms, q1] chứa lúc chạm
+  let r = x.thu(1);
+  assert.equal(r.cham.length, 1, 'falsifier: bông qua mặt đống trong tick mà không bồi');
+  assert.ok(Math.abs(r.cham[0] - (x0 + sz / 2 + troi * triX(q))) < 2.5, `falsifier: x chạm ${r.cham[0]} lệch trôi frTuyet`);
+  // Mỗi ca một lớp mới (lần bồi trước nâng mặt đống ⇒ pha chạm sớm hơn)
+  const moi = () => chayTuyet({ bong: B, H, cao, w: 1200 });
+  for (const lech of [-0.2, 0.3, 0.6]) { const y = moi(); y.tt.pha.gan = tai(q + lech); assert.equal(y.thu(1).cham.length, 0, `falsifier: lệch pha ${lech} mà vẫn chạm (bồi không theo currentTime)`); }
+  // Hai tick nối nhau (hook lùi 500 ms cho tick trước) quanh lúc chạm: đúng một lần
+  for (const sau of [50, 250, 450, 700, 950]) { const y = moi(); y.tt.pha.gan = tai(q + sau / T); assert.equal(y.thu(2).cham.length, 1, `falsifier: đếm trùng/sót khi chạm cách cuối ${sau} ms`); }
+  // Bông ngoài bề rộng #view (100vw > #view): không bồi
+  const y = chayTuyet({ bong: { gan: { ...B.gan, shadow: `rgba(255, 255, 255, 0.75) 1260px ${y0}px 0px 0px` } }, H, cao, w: 1200 });
+  y.tt.pha.gan = tai(q + 100 / T); assert.equal(y.thu(1).cham.length, 0, 'falsifier: bông bị cắt ngoài #view vẫn bồi ở mép');
+});
+
+test('AC-678 không đọc layout mỗi tick: kiểu bông và chiều cao #view chỉ đọc lúc dựng/resize; mỗi tick chỉ getAnimations; vẫn setTimeout 500 ms, đầy thì dừng; không đọc được pha thì lùi bồi ngẫu nhiên', (t) => {
+  dongHo(t);
+  const W = 1280, H = 800, B = bongFrost(W, H), x = chayTuyet({ dongHo: true, bong: B, H, w: 1200 });
+  const k0 = x.dem.kieu, c0 = x.dem.cao;
+  assert.equal(k0, 2, 'dựng: đọc kiểu .gan và .giua một lần (không .xa)');
+  tua(t, 60_000);
+  assert.equal(x.dem.kieu, k0, 'falsifier: đọc getComputedStyle bông mỗi tick');
+  assert.equal(x.dem.cao, c0, 'falsifier: đọc chiều cao #view mỗi tick');
+  assert.ok(x.dem.anim <= 2 * 120 + 2, `getAnimations ≤ 2 mỗi tick (${x.dem.anim})`);
+  assert.ok(x.nhip.every((ms) => ms === 500) && x.cho.size === 1);
+  x.view.clientHeight = 600; x.resize(1000);
+  assert.equal(x.dem.kieu, k0 + 2, 'resize: đọc lại toạ độ bông (vw/vh đổi)'); assert.ok(x.dem.cao > c0);
+  // Đầy theo đồng hồ: không phẳng, trần 24, lở; hết hẹn
+  tua(t, 19 * 60_000);
+  const r = x.thu(0), s = thongKe(r.cot);
+  assert.ok(r.day && r.t <= 1200, `đầy sau ~15 phút (${r.t} s)`); assert.equal(x.cho.size, 0, 'falsifier: đầy mà còn hẹn');
+  assert.ok(s.sd >= 1.5 && s.max <= 24 && chenhKe(r.cot) <= 1.5 + 1e-6, `falsifier: lúc đầy std ${s.sd.toFixed(2)} < 1,5 hoặc vượt trần/lở`);
+  // Không animation (engine khác, chưa chạy): không chạm, vẫn tích như AC-676
+  const y = chayTuyet({ bong: { gan: { ...B.gan, khongAnim: true }, giua: { ...B.giua, khongAnim: true } }, H }), ry = y.thu(600);
+  assert.equal(ry.cham.length, 0); assert.ok(thongKe(ry.cot).m > 8, 'lùi về bồi ngẫu nhiên vẫn tích');
+  const z = chayTuyet({ bong: { gan: { ...B.gan, shadow: 'none' }, giua: { ...B.giua, shadow: 'none' } }, H }), rz = z.thu(0);
+  assert.equal(rz.bong, 0, 'box-shadow không đọc được: không bông'); assert.ok(thongKe(z.thu(600).cot).m > 8);
+});
+
+test('AC-678 đầy với bông thật (nhiều hạt giống, nhiều bề rộng): std ≥ 1,5 px, max ≤ 24, chênh kề ≤ 1,5; sau 3 phút ~12 px; nhanh rồi chậm', () => {
+  for (const hat of [1, 2, 3, 4]) {
+    const w = [600, 1200, 1800, 1000][hat - 1], H = 800, B = bongFrost(w + 80, H), x = chayTuyet({ hat, w, bong: B, H });
+    const m1 = thongKe(x.thu(120).cot).m, m3 = thongKe(x.thu(240).cot).m, m10 = thongKe(x.thu(840).cot).m, m11 = thongKe(x.thu(120).cot).m;
+    assert.ok(m3 >= 9 && m3 <= 16, `sau 3 phút ${m3.toFixed(2)} (hạt ${hat}, rộng ${w})`);
+    assert.ok(m1 - 4 > m11 - m10, 'falsifier: không nhanh lúc đầu, chậm về sau');
+    const r = x.thu(3000), s = thongKe(r.cot);
+    assert.ok(r.day && s.sd >= 1.5 && s.max <= 24 && chenhKe(r.cot) <= 1.5 + 1e-6, `falsifier: hạt ${hat}: đầy std ${s.sd.toFixed(2)}, max ${s.max.toFixed(2)}`);
+  }
 });
