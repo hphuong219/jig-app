@@ -604,7 +604,9 @@ test('FR-168, FR-169 bộ icon: màn chỉ dùng icon(), brand() của ui/jig.js
   for (const n of ['play', 'hourglass', 'check', 'refresh', 'external', 'log', 'info', 'skip', 'replay', 'x', 'close', 'search', 'filter', 'copy', 'right', 'shield', 'sparkle', 'alert']) assert.ok(js.includes(`icon('${n}')`), n);
   const used = [...js.matchAll(/icon\('([a-z]+)'\)/g)].map((m) => m[1]);
   assert.deepEqual(used.filter((n) => !(n in M.LINE)), [], 'mọi tên icon có trong bộ LINE của prototype');
-  for (const b of ["brand('helm', 10, { tile: true })", "brand('sonarqube', 16)", "brandName: 'jenkins'"]) assert.ok(js.includes(b), b);
+  // V2-JK J7 (2026-12-15): logo Helm, Sonar qua brandTheo (Midnight vẫn ra đúng brand() cũ: cùng tham số; Frost: icon nét đơn sắc như zip)
+  for (const b of ["brandTheo('helm', 10, { tile: true })", "brandTheo('sonarqube', 16)", "brandName: 'jenkins'"]) assert.ok(js.includes(b), b);
+  assert.ok(!/[^.\w]brand\(/.test(js.replace(/\/\/.*$/gm, '')), 'không gọi brand() trực tiếp (logo màu lọt sang Frost)');
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, ''); // chú thích đầu tệp nêu tên các lớp chung: chỉ xét luật CSS
   for (const k of ['.jk-live', '.jk-ring', '.jk-steps', '.jk-step{', '.jk-bar{', '.jk-note{', '.jk-pipe', '.jk-prod', '.jk-f{', '.jk-bar-top']) assert.ok(!rules.includes(k), 'không khai lại lớp chung ' + k);
 });
@@ -870,4 +872,49 @@ test('AC-605 lần đầu mở PROD: cầu chưa có quyền (kiem_quyen) → n�
   assert.match(txt(whyOf(b)), /refused to build this job .*403/);
   const k = n; await wait(1700); await ngat(4);
   assert.equal(n, k, 'kiem_quyen false: thôi hỏi lại');
+});
+
+test('Theme Frost (J-F1 đến J-F6, PRD theme Frost 2026-12-14): luật frost chỉ dưới html[data-theme="frost"]; jkPop giữ lớp và .45s, thêm jkPopFr; ô đếm frost bỏ qua khung xương; .jk-list không overflow:hidden', () => {
+  const css = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const frost = css.split('\n').filter((l) => l.includes('data-theme'));
+  assert.ok(frost.length >= 4, 'có khối frost');
+  for (const l of frost) for (const s of l.slice(0, l.indexOf('{')).split(/,(?![^(]*\))/)) assert.match(s.trim(), /^html\[data-theme="frost"\] \.jk-/, 'chỉ dưới frost, tiền tố .jk-: ' + s);
+  // J-F1: jkPop giữ nguyên (Midnight), Frost chạy thêm jkPopFr cùng thời lượng (màu của ô + quầng); keyframe của prototype không bị khai lại
+  assert.ok(css.includes('.jk-pop{animation:jkPop .45s var(--ease-spring)}'));
+  assert.ok(frost.some((l) => l.includes('.jk-pop{animation:jkPop .45s var(--ease-spring),jkPopFr .45s var(--ease-spring)}')));
+  assert.equal((css.match(/@keyframes jkPop\{/g) || []).length, 1);
+  assert.match(css, /@keyframes jkPopFr\{40%\{color:var\(--c,var\(--accent\)\);text-shadow:/);
+  // J-F4: gradient, bóng KPI không áp lên ô khung xương (shimmer tách khỏi nền)
+  for (const l of frost.filter((x) => /\.jk-stat[^{]*\{[^}]*(background|box-shadow)/.test(x))) assert.ok(l.includes(':not(:has(.skel))'), l);
+  // J-F3: thẻ danh sách không cắt popover pod; J-F2: không khai lại lớp chung (stepper, chip đọc) dưới frost
+  assert.ok(!/\.jk-list[^{]*\{[^}]*overflow:\s*hidden/.test(css));
+  for (const k of ['.jk-live', '.jk-step', '.jk-steps', '.jk-ring']) assert.ok(!frost.some((l) => l.includes(k)), k);
+  // J-F6: hàng mới (Replay/Helm) cũng đổi trạng thái ở lượt đọc kế: jkNew thắng jkFlash
+  assert.ok(css.includes('.jk-new.jk-flash{animation:jkNew 1.4s var(--ease) both}'));
+  assert.ok(css.indexOf('.jk-new.jk-flash{') > css.indexOf('.jk-flash{animation:jkFlash'));
+});
+
+test('V2-JK (Frost giống zip, Authority 2026-12-15): KPI viền trạng thái, bảng vừa cột 1088, pod tròn 20, không quầng thừa, logo Sonar/Helm theo theme', () => {
+  const css = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const frost = css.split('\n').filter((l) => l.includes('data-theme'));
+  const co = (re, m) => assert.ok(frost.some((l) => re.test(l)), m);
+  // J2: Running viền trung tính (zip), Failed/Success/Waiting 25 %, All tím --fr-hi-border
+  assert.ok(!frost.some((l) => /\.jk-stat:is\([^)]*\.run/.test(l)), 'J2 .run không trong luật viền màu');
+  co(/\.jk-stat:is\(\.warn,\.err,\.ok\)\{border-color:color-mix\(in srgb,var\(--c\) 25%,transparent\)\}/, 'J2');
+  co(/\.jk-stat:where\(:not\(\.run,\.warn,\.err,\.ok\)\)\{border-color:var\(--fr-hi-border\)\}/, 'J2 All');
+  co(/\.jk-stat-ic\{width:40px;height:40px/, 'J1 ô icon 40');
+  // bảng vừa cột nội dung 1088 (thẻ 1086 trong viền, hàng đệm 16×2, khoảng cột 12): cột cố định + 1fr tối thiểu 0
+  for (const sel of ['.jk-grid{', '.jk-grid.jk-multi{']) {
+    const l = frost.find((x) => x.includes(sel)); assert.ok(l, sel);
+    const cols = /grid-template-columns:([^;}]*)/.exec(l)[1].trim().split(/\s+(?![^(]*\))/);
+    const px = cols.reduce((n, c) => n + (/^\d+px$/.test(c) ? parseInt(c, 10) : /^minmax\((\d+)px/.test(c) ? parseInt(/^minmax\((\d+)px/.exec(c)[1], 10) : 0), 0);
+    assert.ok(px + (cols.length - 1) * 12 <= 1086 - 32, `${sel} ${px} + khoảng cột vượt 1054`);
+  }
+  co(/\.jk-si:is\(\.ok,\.err\)\{[^}]*box-shadow:none\}/, 'J10 icon lỗi không quầng');
+  co(/\.jk-fix:hover\{box-shadow:none/, 'nút sửa không quầng khi rê');
+  co(/\.jk-ab\{width:20px;height:20px;border-radius:50%/, 'J13 pod tròn 20');
+  co(/\.jk-agpop\{[^}]*border-radius:24px/, 'J14');
+  // J7: Midnight giữ DOM (brandTheo ra brand() cũ), đổi theme thay tại chỗ
+  const js = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.js'), 'utf8');
+  assert.match(js, /addEventListener\?\.\('jig-theme'/);
 });
