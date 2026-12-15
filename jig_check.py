@@ -59,7 +59,7 @@ import kiem_env as K  # noqa: E402
 REPOS = ("bff-marketplace", "bff-portal", "conversation", "file-asset", "governance-trust", "identity-account",
          "int-data-sync", "notification", "order-fulfilment", "storefront-catalog", "admin-console-web", "marketplace-web")
 CODE_EXTS = {".go", ".ts", ".tsx", ".js", ".mjs", ".cjs"}
-GROUPS = (  # (nhóm kiem_env, mã, mức, nhãn) — nhãn theo NHOM_DC của cau/trang/secret.js
+GROUPS = (  # (nhóm kiem_env, mã, mức, nhãn) — nhãn theo NHOM_DC của trang Secrets 1.22 (gỡ ở AC-392); màn Midnight dùng GROUP_TEXT của man/secret/trang/sm.js
     ("bat_buoc_thieu", "ENV-THIEU-BAT-BUOC", "chan", "Required but missing"),
     ("gia_tri_sai", "ENV-GIA-TRI-SAI", "chan", "Invalid value"),
     ("mac_dinh_local", "ENV-MAC-DINH-LOCAL", "chan", "Code default only works locally"),

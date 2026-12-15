@@ -78,6 +78,10 @@
   "^chi_app \\| lớp phủ div\\.ag-pop nhãn \\| +\\| (Hard refresh|Git & cluster)$",
   "^chi_app \\| lớp phủ div\\.danger\\.modal \\| +\\| (Restart pods of|Reload secrets of|Sync) \\d+ apps? on [A-Z]+\\?$"
  ],
+ "M-A13": [
+  "^chi_app \\| anatomy \\| +\\| [^|]*>div\\.ag-oth\\.card(>.*)?$",
+  "^chi_app \\| nhãn \\| +\\| (Other apps|Searching Argo for other apps…|No other app on [A-Z]+ matches “[^|]*”\\.|Only the first 50 apps are shown\\. Type more to narrow\\.|Read only\\. Sync and Restart stay on apps of this project\\.|Why\\?|Open in Argo|Add this repo to Project…|Sign in to Argo|Sign in to Argo to see apps\\.|Your Argo account cannot read apps\\.|Argo cannot be reached\\.|Argo did not answer in time\\.|Jig cannot be reached\\.|Jig could not read Argo\\.)$"
+ ],
  "M-A5": [
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Reading [^|]* from Argo…$"
  ],
@@ -104,6 +108,22 @@
  ],
  "M-ST13": [
   "^chi_app \\| nhãn \\|  \\| Extra large$"
+ ],
+ "M-ST18": [
+  "^chi_app \\| lớp phủ \\S+ nhãn \\|  \\| (PROD|Separate profile)$"
+ ],
+ "M-ST19": [
+  "^chi_proto \\| anatomy \\| [^|]*>div\\.st-themes>button\\.st-th-(daylight|terminal)\\.st-theme(>[^|]*)? \\| ?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-themes>button\\.st-th-frost\\.st-theme(>[^|]*)?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.st-opt\\.st-snow(>[^|]*)?$",
+  "^chi_proto \\| nhãn \\| (Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first) \\|  $",
+  "^chi_app \\| nhãn \\|  \\| (Pure black, indigo glow|Frost|Obsidian winter, snowfall|Snowfall|Snow drifts over every screen\\. Stops when Motion is Calm\\.|Frost theme only|Snowfall on|Snowfall off)$"
+ ],
+ "M-ST20": [
+  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-themes>button\\.st-th-storm\\.st-theme(>[^|]*)?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.st-opt\\.st-(rain|set)(>[^|]*)?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-opt\\.st-set-gap(>[^|]*)?$",
+  "^chi_app \\| nhãn \\|  \\| (Storm|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\\. Stops when Motion is Calm\\.|Lightning|Lightning flickers behind the cards now and then\\. Stops when Motion is Calm\\.|Storm theme only|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \\d+–\\d+ s)$"
  ],
  "M-S1": [
   "^(chi_proto|chi_app) \\| anatomy \\| [^|]*\\|?[^|]*(sh-out|sh-line|sh-in-wrap|sh-typed|sh-cursor|sh-in\\.|sh-motd|sh-p-user|sh-p-cwd|sh-xts|sh-xt\\b|sh-xt-o|xterm|cm-|sh-gut|sh-ed-in|sh-ed-hl|sh-ed-ta|sh-img)",
@@ -159,6 +179,10 @@
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| \\S+ · on (SIT|PT|UAT|PREPROD|PROD)(, (SIT|PT|UAT|PREPROD|PROD))*$",
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Other ref…$",
   "^chi_app \\| lớp phủ aside\\.drawer anatomy \\| +\\| div\\.callout\\.err\\.jk-tgl$"
+ ],
+ "M-J14": [
+  "^chi_app \\| anatomy \\| +\\| .*>div\\.jk-ag(>.*)?$",
+  "^chi_app \\| nhãn \\| +\\| (Argo|After build|Checking Argo|Pods on Argo after the build succeeds: old image › new image)$"
  ],
  "M-W7": [
   "^chi_app \\| (nhãn|anatomy) \\| +\\| (PT · .* · (waiting|rejected)|.*jk-stat\\.warn.*)$"

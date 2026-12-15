@@ -381,10 +381,10 @@ test('FR-206 (AC-299): menu chuột phải đúng 12 mục và vạch ngăn theo
   const S = await moHost();
   await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"]'));
   const cot = () => S.$('.sh-menu').children.map((n) => (n.tagName === 'HR' ? '—' : n.querySelectorAll('span')[1].textContent + (n.querySelector('kbd') ? ' ' + n.querySelector('kbd').textContent : '')));
-  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Set as Tree Root', '—', 'Rename F2', 'Delete ⌘⌫', 'Copy Path ⌘⌥C', 'Download']);
+  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', 'Set as Tree Root', '—', 'Rename F2', 'Delete ⌘⌫', 'Copy Path ⌘⌥C', 'Download']);
   assert.ok(S.$$('.sh-menu button').find((b) => b.textContent.includes('Delete')).classList.contains('danger'));
   await S.bam('[data-more]');
-  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', '—', 'Show Hidden Files', 'Refresh now']);
+  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', '—', 'Show Hidden Files', 'Refresh now']);
   assert.equal(S.$$('.sh-menu button').find((b) => b.textContent.includes('Show Hidden')).getAttribute('role'), 'menuitemcheckbox');
   await S.bam('[data-find]');
   assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F']);
@@ -433,6 +433,7 @@ test('FR-205, FR-206 (AC-298): tab tệp cùng hàng với terminal; Unsaved cha
   assert.deepEqual(S.$$('[data-mode]').map((b) => b.textContent.trim()), ['Code', 'Preview']);
   assert.ok(S.$('[data-save]').disabled);
   assert.equal(S.$('[data-claude]'), null, 'cụm terminal chỉ hiện khi tab terminal');
+  await S.bam('[data-mode="code"]'); await S.ngat(10); // AC-462: .md mở ở Preview, chuyển Code để gõ
   const ta = S.$('.sh-ed-ta'); ta.value = 'abcd'; ta.oninput(); await S.ngat();
   assert.equal(S.chu('[data-fstate]'), 'Unsaved changes');
   assert.ok(S.$('.sh-tab.file .sh-dirty') && S.$('.sh-row[data-p="/home/u/notes.md"] .sh-dirty'));
@@ -612,4 +613,73 @@ test('AC-318: fit lúc WS còn CONNECTING (onResize bị bỏ) thì WS mở gử
       assert.deepEqual(T.khung(T.ws[1]).filter((k) => k.t === 'r'), [{ t: 'r', c: 150, r: 45 }]);
     } finally { globalThis.window.fetch = f0; T.x.dispose(); }
   } finally { T.tra(); }
+});
+
+// AC-640 (D-122): «Open Claude in Folder (Skip Permissions)…» ở menu cây (kể cả ✻) và menu chuột phải của nút [data-claude]; hộp danger trước khi gửi
+const NGUY = 'Open Claude in Folder (Skip Permissions)…';
+const mucMenu = (S, chu) => S.$$('.sh-menu button').find((b) => b.querySelectorAll('span')[1].textContent === chu);
+const tabGui = (S) => S.post('/ssh/tab').map(([, b]) => b);
+
+test('AC-640 menu cây: mục Skip Permissions ngay sau Open Claude, không đỏ; hộp danger nói rõ Host, thư mục, chạy/sửa/xoá không hỏi; Huỷ không gửi; đồng ý gửi lam claude-nguy', async () => {
+  const S = await moHost();
+  await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"]'));
+  const b = mucMenu(S, NGUY);
+  assert.ok(b, 'có mục'); assert.ok(!b.classList.contains('danger'));
+  const n0 = tabGui(S).length;
+  await S.bam(b); await S.ngat(6);
+  let h = S.hop(); assert.ok(h, 'phải hỏi trước');
+  assert.equal(tabGui(S).length, n0, 'chưa đồng ý thì chưa POST');
+  assert.match(h.textContent, /uat-app-01/); assert.match(h.textContent, /\/home\/u\/app/); assert.match(h.textContent, /without asking/); assert.match(h.textContent, /run commands, edit and delete files/);
+  assert.ok(!h.querySelector('[data-gate]'), 'không bắt gõ chữ');
+  assert.ok(h.querySelectorAll('.modal-foot .btn').pop().classList.contains('danger'), 'nút xác nhận kiểu danger');
+  await S.nutHop('Cancel'); await S.ngat(10);
+  assert.equal(tabGui(S).length, n0, 'Huỷ không gửi gì');
+  await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"]'));
+  await S.bam(mucMenu(S, NGUY)); await S.ngat(6);
+  await S.nutHop('Open with Skip Permissions'); await S.ngat(10);
+  assert.deepEqual(tabGui(S).slice(n0), [{ host: 'uat-app-01', lam: 'claude-nguy', thu_muc: '/home/u/app' }]);
+  assert.equal(S.post('/ssh/mo').length, 1, 'không mở Phiên mới');
+});
+
+test('AC-640 chuột phải nút ✻ của hàng thư mục mở menu cây có Skip Permissions; bấm trái ✻ vẫn gửi claude thường, không hỏi', async () => {
+  const S = await moHost();
+  await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"] [data-a="claude"]'));
+  assert.ok(mucMenu(S, NGUY));
+  S.$('.sh-menu').remove();
+  const n0 = tabGui(S).length;
+  await S.bam('.sh-row[data-p="/home/u/app"] [data-a="claude"]'); await S.ngat(6);
+  assert.equal(S.hop(), null);
+  assert.deepEqual(tabGui(S).slice(n0).map((x) => x.lam), ['claude']);
+});
+
+test('AC-640 nút [data-claude] giữ nhãn; bấm trái gửi claude thường; chuột phải và Shift+F10 mở menu hai mục; Skip Permissions hỏi rồi gửi claude-nguy ở gốc cây', async () => {
+  const S = await moHost();
+  assert.equal(S.chu('[data-claude]'), 'Ask Claude');
+  const n0 = tabGui(S).length;
+  await S.bam('[data-claude]'); await S.ngat(6);
+  assert.equal(S.hop(), null, 'bấm trái không hỏi');
+  assert.deepEqual(tabGui(S).slice(n0).map((x) => x.lam), ['claude']);
+  await S.bamPhai('[data-claude]');
+  const cot = () => S.$$('.sh-menu button').map((b) => b.querySelectorAll('span')[1].textContent);
+  assert.deepEqual(cot(), ['Open Claude in Folder', NGUY]);
+  S.$('.sh-menu').remove();
+  const cl = S.$('[data-claude]');
+  cl.onkeydown(suKien('keydown', { key: 'F10', shiftKey: true, target: cl })); await S.ngat();
+  assert.deepEqual(cot(), ['Open Claude in Folder', NGUY]);
+  const n1 = tabGui(S).length;
+  await S.bam(mucMenu(S, NGUY)); await S.ngat(6);
+  assert.equal(tabGui(S).length, n1);
+  await S.nutHop('Open with Skip Permissions'); await S.ngat(10);
+  assert.deepEqual(tabGui(S).slice(n1), [{ host: 'uat-app-01', lam: 'claude-nguy', thu_muc: '/home/u' }]);
+});
+
+test('AC-640 Phiên đóng trong lúc hộp mở: đồng ý không gửi /ssh/tab, không rơi sang /ssh/mo, báo lỗi', async () => {
+  const S = await moHost();
+  await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"]'));
+  await S.bam(mucMenu(S, NGUY)); await S.ngat(6);
+  const n0 = tabGui(S).length, m0 = S.post('/ssh/mo').length;
+  await S.trangThai(st());
+  await S.nutHop('Open with Skip Permissions'); await S.ngat(10);
+  assert.equal(tabGui(S).length, n0); assert.equal(S.post('/ssh/mo').length, m0);
+  assert.match(S.chu('.toasts'), /not connected/);
 });

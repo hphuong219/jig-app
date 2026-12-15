@@ -13,6 +13,7 @@ from pathlib import Path
 import du_an
 
 from cau import activity, config
+from nguon.aws.client import own as own_secret
 
 
 # FR-103: ma trận kiểm env cho tab Overview. Mỗi env lấy kết quả Compare with code mới nhất (fill_compare: build hay main, cái nào so sau);
@@ -47,6 +48,19 @@ def matrix_cell(k: dict, repo: str) -> dict:
     tt = ("luat" if fix == rule else "loi") if fix else "vua" if ds else "chua_kiem" if unchecked else "ok"
     return {"tt": tt, "loi": fix, "xem": len(ds) - fix, "luat": rule, "ds": ds, "chua_kiem": unchecked, "bo_qua": x.get("bo_qua") or [], **({"nhan": src["nhan"]} if src.get("nhan") else {}),
             "ref": str(src.get("ref") or ""), "sha": str(src.get("sha") or "")}
+
+
+def only_used(k: dict) -> dict:
+    """Kết quả so đã lưu có thể có repo vừa bỏ tick «Used» ở Setup › Workspaces: bỏ khỏi nguon (repo) và dich (secret) trước khi tới trang."""
+    repos = du_an.secret_repos()
+    if repos is None or not isinstance(k, dict):
+        return k
+    out = dict(k)
+    if isinstance(k.get("nguon"), dict):
+        out["nguon"] = {r: v for r, v in k["nguon"].items() if r in repos}
+    if isinstance(k.get("dich"), dict):
+        out["dich"] = {n: v for n, v in k["dich"].items() if own_secret(n, repos)}
+    return out
 
 
 def matrix() -> dict:
@@ -129,14 +143,6 @@ def note_pushed(env: str, services: list) -> None:
         for svc in services:
             (k["chua_day"].get(env) or {}).pop(svc, None)
             k["da_day"].setdefault(env, {})[svc] = {"luc": time.strftime("%Y-%m-%d %H:%M"), "so": build_now(env, svc)}
-        state_write(k)
-
-
-def note_fetched(env: str) -> None:
-    with state_lock:
-        k = state_read()
-        k["chua_day"].pop(env, None)  # tệp mới tải trùng AWS: không còn gì chưa push
-        k["fetch"][env] = time.strftime("%Y-%m-%d %H:%M")
         state_write(k)
 
 

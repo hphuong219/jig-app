@@ -15,6 +15,8 @@ html,body{height:100%}
 body{margin:0;background:var(--bg-grad);color:var(--ink);font:400 var(--fs-md)/1.5 var(--font);overflow:hidden}
 :focus-visible{outline:2px solid var(--line-focus);outline-offset:2px}
 a{color:var(--accent-ink);text-decoration:none}
+/* V2-6: nhãn rail theo prototype (ui.css .rail-item --ink-2; chọn, rê --ink). Luật a{} ở trên không layer nên thắng @layer ui: viết lại ở đây (sửa cả Midnight) */
+.rail-item{color:var(--ink-2)}.rail-item:hover,.rail-item.on{color:var(--ink)}
 aside:not(.hd){display:contents}
 .dau-menu,aside .logo,.ssh-mui{display:none}
 .rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
@@ -33,17 +35,30 @@ html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-
 .ws-menu small,.ws-menu .ws-so{color:var(--ink-2);font-size:var(--fs-xs)}.ws-menu .ws-so{flex:none;margin-left:auto}.ws-menu .ws-dang{flex:none;color:var(--warn-ink);font-size:var(--fs-xs)}
 .ws-menu button[aria-current=true]{background:var(--accent-soft)}.ws-menu button[aria-disabled=true]{color:var(--ink-3);cursor:default}.ws-menu hr{margin:var(--s-2);border:0;border-top:1px solid var(--line)}
 body.ws-mat .man.dang{display:none}.ws-mat-hop{max-width:560px;margin:10vh auto 0;padding:0 var(--s-6)}.ws-mat-hop h2{margin:0 0 var(--s-3);font-size:var(--fs-xl)}.ws-mat-hop p{margin:0 0 var(--s-5);color:var(--ink-2)}
-/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: chip phiên PROD, Connections, Activity của 1.22 (M-K1) ── */
+/* ── Topbar: crumb ● Workspace / project / Màn; mép phải: Connections, Activity của 1.22 (M-K1) ── */
 .tb-phai{display:flex;align-items:center;gap:var(--s-4)}
 .topbar .j-kn{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;max-width:320px;margin:0;padding:0 var(--s-4);border:0;border-radius:var(--r-full);background:var(--idle-soft);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .topbar .j-kn::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--idle)}.topbar .j-kn.ok::before{background:var(--ok)}.topbar .j-kn.vua::before{background:var(--warn)}.topbar .j-kn.loi::before{background:var(--err)}
 .topbar .j-kn.ok{background:var(--ok-soft);color:var(--ok-ink)}.topbar .j-kn.vua{background:var(--warn-soft);color:var(--warn-ink)}.topbar .j-kn.loi{background:var(--err-soft);color:var(--err-ink)}.topbar .j-kn[aria-expanded=true]{box-shadow:0 0 0 1px var(--accent)}
 .topbar .hd-nut{display:inline-flex;align-items:center;gap:var(--s-3);height:var(--h-btn-sm);margin:0;padding:0 var(--s-4);border:1px solid transparent;border-radius:var(--r-2);background:transparent;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;cursor:pointer}
 .topbar .hd-nut:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}.topbar .hd-nut kbd{font:500 10.5px/16px var(--mono);color:var(--ink-3)}
-.topbar .tb-prod{cursor:pointer;border:0}
 /* ── Vùng làm việc: mỗi màn một iframe lấp đầy #view (.view.full của prototype) ── */
 #view>section.man{display:none;height:100%}#view>section.man.dang{display:block}#view>section.man>div{height:100%}
 #view iframe{display:block;width:100%;height:100%!important;border:0}
+/* Lớp tuyết của Frost (div.fr-tuyet, hình ở ui/theme/frost.css) phủ đúng vùng #view; V2-3: tuyết rơi SAU thẻ (dưới iframe của màn, trang màn nền trong suốt) */
+#view{position:relative}
+/* ── Frost (V2-3…V2-7, zip: nền chấm 18 px dưới rail /90, snowy-panel-gradient phủ chung đầu trang và vùng màn; đầu trang /80 nổi trên vùng màn) ── */
+html[data-theme="frost"] body{background:var(--fr-dots),var(--bg)}
+html[data-theme="frost"] .main{background:var(--bg-grad)}
+html[data-theme="frost"] #view>section.man{position:relative;z-index:1}
+/* Màn SSH: terminal nền đục che tuyết z 0, nên tuyết nổi lên trên iframe (Authority 2026-12-15, đảo D-F3); pointer-events:none để bấm, gõ vẫn vào terminal.
+   Mưa, sét Storm cũng nổi như tuyết (người dùng 2026-12-15, đảo D-S7, D-S14): cùng z 2 + pointer-events:none, gồm cả lớp chớp nền của sét (dòng dưới) */
+html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}
+html[data-theme="frost"] body[data-man=ssh] .st-mua,html[data-theme="frost"] body[data-man=ssh] .st-set{z-index:2;pointer-events:none}
+html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
+html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
+html[data-theme="frost"] .tb-phai{gap:16px}html[data-theme="frost"] .topbar .hd-nut{font-size:var(--fs-xs)}html[data-theme="frost"] .topbar .hd-nut kbd{font-size:var(--fs-xs);line-height:18px;color:var(--ink-2)}
 /* Nền tối phủ rail và topbar khi trang của màn mở hộp, ngăn kéo (backdrop của prototype phủ cả cửa sổ): ui/jig.js gọi jigNen */
 .jig-nen{position:fixed;inset:0;z-index:60;background:var(--overlay);backdrop-filter:blur(4px);animation:fade var(--d-2) var(--ease)}body.co-nen #view{position:relative;z-index:61}
 .bao-nho{position:fixed;right:var(--s-7);bottom:var(--s-7);z-index:90;display:flex;align-items:center;gap:var(--s-4);min-width:260px;max-width:420px;padding:var(--s-5) var(--s-6);border-radius:var(--r-4);background:var(--glass);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);backdrop-filter:blur(12px);color:var(--ink);font-size:var(--fs-sm);animation:toastIn var(--d-3) var(--ease-spring)}
@@ -112,7 +127,7 @@ body.prod .main{box-shadow:none}
 .hd-dau{display:flex;align-items:center;gap:var(--k-4);padding:var(--k-4) var(--k-5);border-bottom:1px solid var(--line)}.hd-dau h2{margin:0;font:600 var(--co-tua)/1.3 var(--font-than)}.hd-dem{flex:1;color:var(--muted);font-size:var(--co-phu)}
 .hd input{box-sizing:border-box;width:auto;margin:var(--k-4) var(--k-5) var(--k-2)}.hd-ds{flex:1;min-height:0;overflow-y:auto;padding:var(--k-2) var(--k-4) var(--k-5)}.hd-ds p{margin:var(--k-4) var(--k-2);color:var(--muted);font-size:var(--co-than)}.hd-ds p button{margin-left:var(--k-3)}
 .hd-dong{display:block;width:100%;padding:var(--k-3) var(--k-3);background:none;border:0;border-radius:var(--r-2);color:var(--ink);font:var(--co-than)/1.4 var(--font-than);text-align:left}button.hd-dong{cursor:pointer}button.hd-dong:hover{background:var(--hover)}.hd-dong+.hd-dong{border-top:1px solid var(--line)}
-.hd-h1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-3)}.hd-luc{color:var(--muted);font:var(--co-phu) var(--mono)}.hd-tt{font-weight:600}.hd-env{padding:0 var(--k-3);border:1px solid var(--line-strong);border-radius:999px;font:var(--co-nho)/1.5 var(--mono)}.hd-env.prod{border-color:var(--nang);color:var(--nang)}
+.hd-h1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--k-3)}.hd-luc{color:var(--muted);font:var(--co-phu) var(--mono)}.hd-tt{font-weight:600}.hd-env{padding:0 var(--k-3);border:1px solid var(--line-strong);border-radius:999px;font:var(--co-nho)/1.5 var(--mono)}.hd-env.prod{border-color:var(--nang);color:var(--nang)}.hd-ai{color:var(--muted);font-size:var(--co-phu)}.hd-ai b{color:var(--ink);font-weight:600}
 .hd-h2{color:var(--muted);font-size:var(--co-phu);overflow-wrap:anywhere}.hd-mo{color:var(--accent-ink);font-size:var(--co-phu)}
 .hd-xem{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--k-4) var(--k-5)}.hd-xem[hidden]{display:none}.hd-xem .hang{display:flex;align-items:center;gap:var(--k-4);margin-bottom:var(--k-3)}.hd-xem pre{flex:1;min-height:0;overflow:auto;margin:0;padding:var(--k-4);background:var(--code);border-radius:var(--r-2);font:var(--co-nho)/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 #bang-ds{overflow-y:auto;min-height:0}#bang-ds p{margin:var(--s-4);color:var(--ink-2);font-size:var(--fs-sm)}
@@ -124,8 +139,10 @@ body.prod .main{box-shadow:none}
 </style>
 <script type="module">
 // FR-168: biểu tượng rail lấy từ bộ icon của prototype (ui/jig.js: icon() nét, brand() logo chính chủ). Không SVG viết tay ở shell.
-import { icon, brand } from '/ui/jig.js';
-document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brand(n.dataset.brand)); });
+import { icon, brandTheo } from '/ui/jig.js';
+// Theme Frost: logo hãng trên rail thành icon nét đơn sắc như design (brandTheo); Midnight giữ logo. Đổi theme lúc chạy thì vẽ lại tại chỗ.
+document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { if (n.dataset.brand) n.parentElement.dataset.brandTheo = n.dataset.brand; n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brandTheo(n.dataset.brand)); });
+addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand-theo]').forEach((a) => { const o = a.querySelector(':scope > .ico'); if (o) o.outerHTML = String(brandTheo(a.dataset.brandTheo)); }));
 </script>
 </head>
 <body>
@@ -276,14 +293,28 @@ function chuyen(man, vua) {
   window.veFull && window.veFull();
 }
 window.veProd = () => { let e = ''; try { const f = document.querySelector('section.man.dang iframe'); e = (f && f.contentWindow.envDang && f.contentWindow.envDang()) || ''; const b = f && f.contentWindow.document.getElementById('env-chung'); if (b && b.hidden) e = ''; } catch {} if (e) envCua = e; document.body.classList.toggle('prod', /^prod$/i.test(e)); };
-// FR-101: Sign in to PROD, Renew PROD session, Sign out of PROD from the palette and Connections. The page on screen runs it (chung.js
-// ppDangNhap polls the bridge until the browser step is done, then every frame redraws); no page with chung.js: ask the bridge directly.
-window.phienProd = async (lam) => { const w = document.querySelector('section.man.dang iframe')?.contentWindow;
-  try { if (w && w.ppDangNhap) return lam === 'dang-xuat' ? w.ppDangXuat() : w.ppDangNhap(null); } catch {}
-  try { const k = await (await fetch('/phien-prod/' + (lam === 'dang-xuat' ? 'dang-xuat' : 'dang-nhap'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); window.baoNho(k.loi || (lam === 'dang-xuat' ? 'Signed out of PROD.' : 'Signing in to PROD… Approve it in your browser.')); } catch { window.baoNho('Jig cannot be reached.'); } };
+// AC-372 (FR-234): idle on PROD is counted per window. One mark for the whole window: input in the shell or in any tool (ui/chung.js calls jigThaoTac)
+// moves it; busy in any tool (jigDangDo) counts as input (AC-330). Setting from Setup › Security (GET /setup/nghi {ve_thap, nghi_phut}): read on open,
+// when the window shows again, every 60 s while on PROD, and when Setup calls jigNghiLai after Save. A failed read keeps what was known; never read: on, 15 min.
+(function () {
+  let moc = Date.now(), cfg = null;
+  window.jigThaoTac = () => { moc = Date.now(); };
+  window.jigNghiMoc = () => moc;
+  window.jigBan = () => [...document.querySelectorAll('section.man iframe')].some((f) => { try { const w = f.contentWindow; return !!(w && typeof w.jigDangDo === 'function' && w.jigDangDo()); } catch { return false; } });
+  window.jigNghiCfg = () => cfg || { bat: true, phut: 15 };
+  window.jigNghiLai = async () => { try { const k = await (await fetch('/setup/nghi', { cache: 'no-store' })).json(); if (k && typeof k.ve_thap === 'boolean' && Number.isInteger(k.nghi_phut) && k.nghi_phut > 0) cfg = { bat: k.ve_thap, phut: k.nghi_phut }; } catch {} return window.jigNghiCfg(); };
+  ['keydown', 'pointerdown', 'input', 'wheel'].forEach((t) => document.addEventListener(t, window.jigThaoTac, true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') window.jigNghiLai(); });
+  setInterval(() => { if (document.body.classList.contains('prod')) window.jigNghiLai(); }, 60000);
+  // Nhịp 30 s: khung đang hiện tự xét (ui/chung.js nghiKiem: PROD, bận, cảnh báo, về env thấp)
+  setInterval(() => { try { const w = document.querySelector('section.man.dang iframe')?.contentWindow; if (w && typeof w.nghiKiem === 'function') w.nghiKiem(); } catch {} }, 30000);
+  window.jigNghiLai();
+})();
 document.querySelectorAll('aside a.muc').forEach(a => a.addEventListener('click', () => chuyen(a.dataset.man)));
-// FR-126: Git và Argo chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi GitLab, Argo. Waiting và Jenkins nạp ngay: số trên rail, Dock và báo build xong cần chúng.
-const LUOI = ['/git', '/argo'];
+// FR-126, FR-274 (AC-509): Git, Argo, Secrets, API, Setup chỉ nạp khi mở lần đầu, vì mỗi khung thêm là thêm một trang sống và thêm lượt hỏi cầu, GitLab, Argo, AWS.
+// Waiting, Jenkins, SSH nạp ngay (Q1-7): số trên rail, Dock và báo build xong cần Waiting, Jenkins; SSH giữ phiên terminal.
+// Gọi vào trang lười phải qua window.jigSetup (chờ load), không gọi thẳng contentWindow: khung chưa nạp là about:blank.
+const LUOI = ['/git', '/argo', '/secret', '/api', '/cai-dat'];
 let wsSan = false;  // cửa sổ phụ: khung chỉ nạp khi đã biết chắc workspace và Project
 window.napKhung = (man) => { if (PHU && !wsSan) return; const f = document.querySelector('#man-' + man + ' iframe[data-src]'); if (f) { f.src = f.dataset.src; f.removeAttribute('data-src'); } };
 const khungTrang = (man) => { try { return document.querySelector('#man-' + man + ' iframe').contentWindow; } catch { return null; } };
@@ -333,6 +364,87 @@ const gdRail = () => {
 // Lúc mở: báo app theme và cỡ đã chọn (app cũng tự nhớ để áp trước khi trang nạp)
 { const k = gdRail(); if (k.theme || k.co) try { webkit.messageHandlers.giaoDien.postMessage({ theme: k.theme || 'auto', co: k.co || 100 }); } catch {} }
 addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === null) gdRail(); });
+// D-F2, D-F3 (theme Frost): tuyết rơi một chỗ ở shell, phủ #view. Chỉ tạo khi theme frost, snow bật, không Calm, không reduced-motion (Midnight không có phần tử nào);
+// Theme phái sinh (data-troi, vd Storm: data-theme frost + data-troi storm, AC-653) không có tuyết.
+// đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
+{
+  let tuyet = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const veTuyet = () => {
+    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
+    else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
+  };
+  addEventListener('jig-theme', veTuyet);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
+  veTuyet();
+}
+// AC-656 (theme Storm, D-S15): mưa một chỗ ở shell, phủ #view dưới thẻ (z 0, hình ở ui/theme/storm.css). Chỉ tạo khi data-troi storm, rain bật (không có html.jig-mua-tat),
+// không Calm, không reduced-motion; mất điều kiện (jig-theme của ui/theme-dau.js, hệ thống bật giảm chuyển động) thì gỡ ngay. Màn SSH: storm.css ẩn hẳn (Q-S10), không nâng như tuyết.
+{
+  let mua = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const veMua = () => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && !h.classList.contains('jig-mua-tat') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !mua) { mua = document.createElement('div'); mua.className = 'st-mua'; mua.setAttribute('aria-hidden', 'true'); mua.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(mua); }
+    else if (!bat && mua) { mua.remove(); mua = null; }
+  };
+  addEventListener('jig-theme', veMua);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veMua); } catch {}
+  veMua();
+}
+// AC-657 (theme Storm, FR-305, D-S5): sét một chỗ ở shell cửa sổ chính, phủ #view dưới thẻ (z 0, hình và keyframe stSet ở ui/theme/storm.css). Chỉ tạo div.st-set khi
+// data-troi storm, lightning bật (html.jig-set), không Calm, không reduced-motion; mất điều kiện thì gỡ + huỷ hẹn ngay. Một cú hẹn sau set_min + random·(set_max − set_min) giây
+// (detail của jig-theme hoặc gdDoc, đã kẹp 5–600); set_* đổi thì hẹn lại theo giá trị mới. Trang ẩn: huỷ hẹn; hiện lại: hẹn lại, không đánh bù. Màn SSH: sét vẫn đánh theo hẹn, lớp nổi z 2
+// trên terminal như tuyết (luật CSS đầu tệp; người dùng 2026-12-15, đảo D-S7).
+{
+  let set = null, hen = null, khoang = null;
+  const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const giay = (d) => {
+    let g = d && typeof d.set_min === 'number' && typeof d.set_max === 'number' ? d : null;
+    // shell không nạp ui/chung.js (không có gdDoc): đọc localStorage qua JIG_THEME.doc() của ui/theme-dau.js (chưa kẹp, kẹp ngay dưới)
+    if (!g) try { g = typeof gdDoc === 'function' ? gdDoc() : globalThis.JIG_THEME && typeof globalThis.JIG_THEME.doc === 'function' ? globalThis.JIG_THEME.doc() : null; } catch { g = null; }
+    const kep = (x, m) => typeof x === 'number' && isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m;  // AC-658: kẹp cả ở đây (localStorage sửa tay)
+    const a = kep(g && g.set_min, 25), b = kep(g && g.set_max, 60);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const huy = () => { if (hen !== null) clearTimeout(hen); hen = null; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const tia = () => {  // tia trang trí (không phải icon): đường gấp khúc ngẫu nhiên từ đỉnh xuống ≥ 88% chiều cao (trước ~60%; dài ra theo người dùng 2026-12-15), toạ độ viewBox 0–100
+    let x = 12 + Math.random() * 76, y = 0, d = 'M' + x.toFixed(1) + ' 0';
+    while (y < 88) { y += 7 + Math.random() * 6; x += (Math.random() - .5) * 9; d += 'L' + x.toFixed(1) + ' ' + y.toFixed(1); }
+    const v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    v.setAttribute('viewBox', '0 0 100 100'); v.setAttribute('preserveAspectRatio', 'none'); v.setAttribute('focusable', 'false'); v.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d); v.append(p);
+    return v;
+  };
+  let lan = -1e9;  // lúc cú gần nhất (ms)
+  const danh = () => {  // một cú: thay lớp con để animation stSet chạy lại từ đầu (không hẹn giờ phụ)
+    hen = null;
+    if (!set) return;
+    lan = Date.now();
+    set.innerHTML = '<b class="cu"><i class="chop"></i></b>'; set.firstChild.append(tia());
+    henCu();
+  };
+  const henCu = () => {
+    huy();
+    if (!set || !khoang || document.hidden) return;
+    hen = setTimeout(danh, (khoang[0] + Math.random() * (khoang[1] - khoang[0])) * 1000);
+  };
+  const veSet = (e) => {
+    const h = document.documentElement, bat = h.dataset.troi === 'storm' && h.classList.contains('jig-set') && !h.classList.contains('jig-calm') && !giam();
+    if (bat && !set) { set = document.createElement('div'); set.className = 'st-set'; set.setAttribute('aria-hidden', 'true'); document.getElementById('view').append(set); khoang = giay(e && e.detail); henCu(); }
+    else if (!bat && set) { huy(); set.remove(); set = null; khoang = null; }
+    else if (bat) { const k = giay(e && e.detail); if (k[0] !== khoang[0] || k[1] !== khoang[1]) { khoang = k; henCu(); } }
+  };
+  // AC-658: hook thử (QA) ép một cú ngay khi .st-set đang có (kể cả ở SSH, người dùng 2026-12-15), cách cú trước ≥ 2,2 s = trọn một cú stSet (cú không chồng nhau:
+  // ≤ 2 chớp/giây, WCAG 2.3.1; số này đi cùng animation stSet ở ui/theme/storm.css), huỷ hẹn cũ rồi hẹn cú kế.
+  globalThis.jigSetThu = () => { if (!set || Date.now() - lan < 2200) return false; huy(); danh(); return true; };
+  addEventListener('jig-theme', veSet);
+  try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => veSet()); } catch {}
+  document.addEventListener('visibilitychange', () => { if (document.hidden) huy(); else if (set && hen === null) henCu(); });
+  veSet();
+}
 const hashMan = () => {
   const b = String(location.hash || '').replace('#', '').split('/')[0], m = b === 'setup' || b === 'cai-dat' ? 'cai-dat' : b;
   if (m === 'find') { const d = document.body.dataset.man || 'jenkins'; history.replaceState(null, '', '#' + (d === 'cai-dat' ? 'setup' : d)); if (window.moBangLenh) window.moBangLenh(); if (d === document.body.dataset.man) return; }
@@ -459,7 +571,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   // ── Khung: mỗi trang nhớ nó đã nạp cho Project, workspace nào (KH). Đổi thì chỉ trang nào lệch mới nạp lại (FR-133) ──
   const TRANG = { ct: '/cho', jk: '/jenkins', gt: '/git', ar: '/argo', sm: '/secret', ap: '/api', cd: '/cai-dat' }, KH = new Map();
   const khungDs = () => Object.keys(TRANG).map((k) => [k, document.querySelector('#' + k + '-khung iframe')]).filter((x) => x[1]);
-  const doCua = (f) => { try { return (f.contentWindow.jigDangDo && f.contentWindow.jigDangDo()) || ''; } catch { return ''; } };
+  const doCua = (f) => { if (f.hasAttribute('data-src')) return ''; try { return (f.contentWindow.jigDangDo && f.contentWindow.jigDangDo()) || ''; } catch { return ''; } };  // AC-509: khung chưa nạp (about:blank) không có việc dở
   const viecDo = () => khungDs().map(([, f]) => doCua(f)).filter(Boolean);
   const chuaNap = (f) => f.hasAttribute('data-src');
   const nap = (k, f, buoc) => {
@@ -470,6 +582,8 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     try { if (cu === url) f.contentWindow.location.reload(); else f.contentWindow.location.replace(url); } catch { f.src = url; }
     return true;
   };
+  // AC-510 (FR-274): khung ẩn trả về chưa nạp: tài liệu của Project, workspace cũ bị gỡ (không còn gửi được header cũ), lần mở sau nạp theo data-src mới
+  const tha = (k, f) => { const url = duongKhung(TRANG[k]); KH.set(f, { url, da: daCua, ws: wsCua, giu: false, dangNap: true }); f.setAttribute('data-src', url); f.src = 'about:blank'; };
   // Trang vừa nạp mà không đúng địa chỉ, Project, workspace của cửa sổ (trang khác cho nạp lại địa chỉ cũ): đưa về đúng, một lần
   const daNap = (k, f) => {
     const e = KH.get(f); if (!e || chuaNap(f)) return; let w, d; try { w = f.contentWindow; d = w.location.pathname + w.location.search; } catch { return; }
@@ -482,9 +596,18 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   const hoc = () => KH.forEach((e) => { if (wsCua !== null && daCua && (e.ws === null || (e.ws === wsCua && !e.da))) { e.ws = wsCua; e.da = daCua; } });
   // Đổi từ nơi khác (Setup, cửa sổ khác): khung có việc dở thì giữ nguyên, cầu không nhận ghi của nó vì header không còn đúng
   const lech = (f) => { const e = KH.get(f); return !!e && !chuaNap(f) && (e.ws !== wsCua || e.da !== daCua); };
+  // AC-510: một khung khi đổi: chưa nạp thì chỉ đổi data-src; Waiting, Jenkins và màn đích nạp lại; khung khác trả về chưa nạp.
+  // giuDo: khung lệch có việc dở thì giữ (trả 'giu'). buoc: chưa có workspace thì lech() không thấy đổi Project, coi như lệch
+  const capMot = (k, f, dich, buoc, giuDo) => {
+    if (chuaNap(f)) { nap(k, f); return ''; }
+    if (!buoc && !lech(f)) return '';
+    if (giuDo && doCua(f)) return 'giu';
+    if (k === 'ct' || k === 'jk' || TRANG[k] === '/' + dich) nap(k, f, buoc); else tha(k, f);
+    return '';
+  };
   const capKhung = (caSetup) => {
     if (coWs() && !daCua) return; let giu = false;
-    khungDs().forEach(([k, f]) => { if (k === 'cd' && !chuaNap(f) && !caSetup) return; if (!lech(f) || !doCua(f)) nap(k, f); else if (!KH.get(f).giu) giu = KH.get(f).giu = true; });
+    khungDs().forEach(([k, f]) => { if (k === 'cd' && !chuaNap(f) && !caSetup) return; if (capMot(k, f, document.body.dataset.man, false, true) && !KH.get(f).giu) giu = KH.get(f).giu = true; });
     if (giu) window.baoNho('Your unsaved work is kept on screen. It belongs to the workspace or project you were in and cannot be sent from here.');
   };
   window.capMan = (man) => { const x = khungDs().find(([k]) => TRANG[k] === '/' + man); return !!x && !(coWs() && !daCua) && lech(x[1]) && !doCua(x[1]) && nap(x[0], x[1]); };
@@ -526,7 +649,9 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   };
   const nhipBuild = () => { clearTimeout(henBuild); if (theoBuild.size) henBuild = setTimeout(() => docBuild().finally(nhipBuild), 8000); };
   // Có workspace, hay còn việc phải theo, thì hỏi cầu: dấu running tự bật tắt, workspace đổi ở cửa sổ khác tự tới. Chưa có workspace nào thì không hỏi (SM-WC1)
-  const nhip = () => { clearTimeout(henChay); if (coWs() || theoViec.size) henChay = setTimeout(() => docXa().finally(nhip), chayDs().length || theoViec.size ? 5000 : 15000); };
+  // AC-460: app ẩn thì thôi hỏi (trừ khi còn việc phải báo Mac lúc xong: theoViec), hiện lại thì hỏi ngay một lần
+  const nhip = () => { clearTimeout(henChay); if (theoViec.size || (coWs() && !document.hidden)) henChay = setTimeout(() => docXa().finally(nhip), chayDs().length || theoViec.size ? 5000 : 15000); };
+  document.addEventListener('visibilitychange', () => { if (theoViec.size) return; if (document.hidden) clearTimeout(henChay); else if (coWs()) docXa().finally(nhip); });
   const docXa = () => doc('/workspace', (x) => x, true).catch(() => {});
   addEventListener('storage', (e) => { if (e.key === 'jig-ws-tin' && e.newValue) docXa(); });
   // ── Workspace của cửa sổ phụ không còn: che màn, không về All projects (trang ở All mà người dùng tưởng còn ở workspace cũ là ghi nhầm chỗ) ──
@@ -587,7 +712,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   const post = async (d, t) => (await fetchGoc(d, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) })).json();  // mặc định của app, không phải việc của một Project
   // o: tên chỗ đang đứng, rỗng là không biết thì thôi. noi: hàm báo của nơi gọi (trang vẽ #du-an-loi như 1.17), hỏng hay không có thì báo nhỏ
   const bao = (l, o, noi) => { const c = l + (!o || /You are still in/.test(l) ? '' : ' You are still in ' + o + '.'); try { if (typeof noi === 'function') return noi(c); } catch {} window.baoNho(c); };
-  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards what you have not saved: ' + ds.join('; ') + '. Switch anyway?'); };
+  const hoiDo = (t) => { const ds = viecDo(); return !ds.length || confirm(t + ' discards unsaved or running work: ' + ds.join('; ') + '. Switch anyway?'); };
   // Một lần đổi mỗi lúc: bấm hai lần cùng đích thì cùng kết quả, đích khác thì từ chối
   const khoa = (dich, lam, hong, noi) => {
     if (wsDoi) { if (wsDoi.ma === dich) return wsDoi.p; bao('Still switching ' + (wsDoi.ma.startsWith('da:') ? 'project' : 'workspace') + '. Try again in a moment.', '', noi); return Promise.resolve(false); }
@@ -596,7 +721,8 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     return x.p;
   };
   // hoi:false: Setup đã hỏi và cầu đã ghi xong (xoá Project, bỏ Project khỏi workspace…): không hỏi lần hai, đọc lại workspace trước, và Setup không bị nạp lại (nó còn câu kết quả)
-  const napMoi = (caSetup, buoc) => khungDs().forEach(([t, f]) => { if (caSetup || t !== 'cd') nap(t, f, buoc); });
+  // AC-510: người dùng (hay Setup) đã đồng ý bỏ việc dở (hoiDo) nên không giữ; dich: màn sẽ hiện sau khi đổi
+  const napMoi = (caSetup, buoc, dich = document.body.dataset.man) => khungDs().forEach(([t, f]) => { if (caSetup || t !== 'cd' || chuaNap(f)) capMot(t, f, dich, buoc, false); });
   async function doi(ma, { du_an, muc, hoi } = {}) {
     const cu = window.jigWs(), daCu = daCua, w = ma && window.WS ? window.WS.ds.find((x) => x.ma === ma) : null, hong = document.body.classList.contains('ws-mat');
     if (ma === cu.ma && !hong && (!du_an || du_an === daCua)) { if (muc) window.jigDenMuc(muc).catch(() => {}); if (hoi === false) napMoi(false); return true; }
@@ -619,8 +745,9 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     if (PHU) wsSan = true;
     if (muc) khoDat('sessionStorage', 'jig-mo-muc', JSON.stringify({ ...muc, t: Date.now() }));
     const n = soCho({ ...k.dang, du_an: k.dang.ma ? k.dang.du_an : moiDa() }); window.railCho(n ? String(n) : '');  // số của workspace cũ không được đứng lại
-    roiDa(daCu, daCua); napMoi(hoi !== false); if (PHU) window.napKhung('cho');
-    sang([muc && (muc.loai === 'build' ? 'jenkins' : 'git'), wsNho(k.dang.ma).cong_cu].find(moDuoc) || dauHien(), true);
+    const dich = [muc && (muc.loai === 'build' ? 'jenkins' : 'git'), wsNho(k.dang.ma).cong_cu].find(moDuoc) || dauHien();  // AC-510: biết màn đích trước khi nạp, để nó nạp một lần
+    roiDa(daCu, daCua); napMoi(hoi !== false, false, dich); if (PHU) window.napKhung('cho');
+    sang(dich, true);
     return k.dang.ma === ma;
   }
   async function doiDa(ma, { hoi, bao: noi } = {}) {
@@ -647,6 +774,13 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   window.denTu = (man) => { const m = [...RAIL_MA, 'cai-dat'].includes(man) ? man : 'jenkins'; sang(m); const f = document.querySelector('section.man.dang iframe'); if (f) f.focus(); };  // app gọi ở cửa sổ chính
   // Gọi vào trang Setup; lam trả giá trị sai là trang chưa sẵn sàng, chờ nạp xong rồi gọi lại
   window.jigSetup = (lam) => { const f = document.querySelector('#cd-khung iframe'); if (!f) return; const goi = () => { try { return !!lam(f.contentWindow, f); } catch { return false; } }; if (!goi()) f.addEventListener('load', goi, { once: true }); };
+  // AC-369 (FR-234): đường duy nhất mở Setup tại một mục (JIG.openSetup của trang, bảng lệnh, chung.js). dich: 'setup:prod:<nguon>' → moO('prod-<nguon>'),
+  // id cũ của moO ('c-gd', 'c-jenkins') giữ nguyên, '' là đầu Setup. Hash #setup/<sub> đặt trước để tải lại cửa sổ về đúng chỗ; jigSetup chờ khung nạp (nạp lười).
+  window.jigMoSetup = (dich) => {
+    const d = String(dich || ''), sub = d.startsWith('setup:prod:') ? 'prod-' + d.slice(11) : d.replace(/^setup:/, '');
+    history.replaceState(null, '', '#setup' + (sub ? '/' + sub : '')); sang('cai-dat');
+    if (sub) window.jigSetup((w, f) => { if (!w.moO) return false; f.focus(); w.moO(sub); return true; });
+  };
   // Setup › Workspaces: kieu 'moi' mở form mới, rỗng thì cuộn tới mục
   window.jigMoWs = (kieu) => { sang('cai-dat'); window.jigSetup((w, f) => { if (!w.moWorkspaces) return false; f.focus(); w.moWorkspaces(kieu); return true; }); };
   const moWs = window.jigMoWs;
@@ -664,7 +798,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   ve();
 })();
 
-// ── FR-168: topbar của prototype. Crumb ● Workspace / project / Màn; mép phải (M-K1): chip phiên PROD (FR-101), Connections (FR-104), Activity (FR-106).
+// ── FR-168: topbar của prototype. Crumb ● Workspace / project / Màn; mép phải (M-K1): Connections (FR-104), Activity (FR-106). AC-368: không còn chip phiên PROD.
 // JIG_TOPBAR báo trang của màn (ui/chung.js cumPhai) không thêm Connections, Activity lần hai. SSH ẩn topbar (jigFull). ──
 (function () {
   window.JIG_TOPBAR = true;
@@ -677,15 +811,8 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     ds.push(tao('span', '/', 'faint'), tao('b', NHAN[man] || 'Setup'));
     crumb.replaceChildren(...ds);
   };
-  // Chip phiên PROD: chỉ khi đang có phiên (cầu giữ, chỉ trạng thái); bấm mở Setup › Security
-  const pp = tao('button', null, 'badge err tb-prod'); pp.type = 'button'; pp.hidden = true; pp.id = 'tb-prod';
-  pp.onclick = () => { chuyen('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-prod'), true)); };
-  const docPP = async () => { if (document.visibilityState === 'hidden') return; let k = null; try { k = await (await fetch('/phien-prod', { cache: 'no-store' })).json(); } catch {}
-    const co = !!(k && k.co && k.den * 1000 > Date.now()); pp.hidden = !co; if (!co) return; const n = Math.max(0, Math.ceil((k.den * 1000 - Date.now()) / 60000));
-    pp.textContent = 'PROD session · ' + n + ' min left'; pp.title = 'Separate PROD sign-in until ' + (k.luc || '') + '. Writes to PROD lock when it ends.'; };
   // Connections, Activity khai ở hai khối sau: gắn khi cả script đã chạy
-  Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(pp, window.ketNoiNut(document), window.hoatDongNut(document)); });
-  docPP(); setInterval(docPP, 30000); document.addEventListener('visibilitychange', docPP);
+  Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(window.ketNoiNut(document), window.hoatDongNut(document)); });
   // Hộp, ngăn kéo trong trang của màn: nền tối phủ cả rail và topbar; bấm nền thì đóng hộp (ui/jig.js shadeOn)
   let nen = null, dongNen = null;
   window.jigNen = (bat, dong) => {
@@ -1034,13 +1161,11 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     const f = document.querySelector('section.man.dang iframe'); if (!f) return;
     try { const w = f.contentWindow; if (w.jigLamMoi) return w.jigLamMoi(); const d = w.jigDangDo && w.jigDangDo(); if (d && !confirm('Refresh discards ' + d + '. Refresh anyway?')) return; w.location.reload(); } catch {}
   };
-  const moSetup = () => { denCongCu('cai-dat'); try { document.querySelector('#cd-khung iframe').contentWindow.moDau?.(); } catch {} };
+  const moSetup = () => { denCongCu('cai-dat'); window.jigSetup((w) => w.moDau && (w.moDau(), true)); };  // AC-509: Setup chưa nạp thì chờ load
   // Switch project to … và Environment: … (prototype P:807-808): Project đọc lúc mở Bảng lệnh; env chỉ khi màn đang xem có thanh env
   let DA = null;
   const docDa = () => window.jigDocTT().then((k) => { DA = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
-  let PPS = null;  // FR-101: phiên PROD lúc mở Bảng lệnh, để có Sign in to PROD / Renew PROD session / Sign out of PROD
-  const docPP = () => fetch('/phien-prod', { cache: 'no-store' }).then((r) => r.json()).then((k) => { PPS = k; if (kieu === 'lenh' && !bang.hidden) veBang(); }).catch(() => {});
-  const moLenh = () => { docDa(); docPP(); moBang('lenh'); };
+  const moLenh = () => { docDa(); moBang('lenh'); };
   const lenhThem = () => {
     const w = document.querySelector('section.man.dang iframe')?.contentWindow, ra = [];
     const ws = window.jigWs(), da = daCua || (DA && DA.du_an && DA.du_an.ma); ((DA && DA.du_an_ds) || []).filter((p) => p.ma !== da && (!ws.ma || ws.du_an.includes(p.ma))).forEach((p) => ra.push(['Switch project to ' + p.ten, '', () => { try { if (w && w.jigDoiDuAn) return void w.jigDoiDuAn(p.ma); } catch {} window.jigDoiDa(p.ma); }]));  // trang đang xem tự gọi jigDoiDa và vẽ lỗi ở chỗ của nó, như 1.17
@@ -1049,7 +1174,6 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     if (window.WS && window.WS.ds.length && cuaSoWs()) ra.push(['Open in new window', '', () => window.jigMoCua(), true]);
     let es = []; try { es = (w && w.envDs && w.envDs()) || []; } catch {}
     es.forEach((e) => ra.push(['Environment: ' + e.toUpperCase(), '', () => { try { w.chonEnvTay(e); } catch {} }]));
-    if (PPS && PPS.vai_ops) { if (PPS.co) ra.push(['Renew PROD session', '', () => window.phienProd('dang-nhap'), true], ['Sign out of PROD', '', () => window.phienProd('dang-xuat'), true]); else ra.push(['Sign in to PROD', '', () => window.phienProd('dang-nhap'), true]); }
     return ra;
   };
   const taiLai = () => { const n = window.soChuaLuu(); if (!n || confirm(n + (n === 1 ? ' unsaved file' : ' unsaved files') + ' will be lost. Reload the window?')) location.reload(); };
@@ -1157,7 +1281,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     ['Go to Secrets', 'cmd+2', () => denCongCu('secret')],
     ['Go to SSH', 'cmd+3', () => denCongCu('ssh')],
     ['Go to API', 'cmd+5', () => denCongCu('api')],
-    ['Appearance', '', () => { denCongCu('cai-dat'); window.jigSetup((w) => w.moO && (w.moO('c-gd'), true)); }, true],  // FR-125
+    ['Appearance', '', () => window.jigMoSetup('c-gd'), true],  // FR-125; AC-369 qua jigMoSetup
     ['Open Setup', 'cmd+comma', moSetup, true],  // FB:124: ⌘, vào phần tử đầu của Setup, không về đầu trang
     ['Reconnect Host', '', trongSsh('noi')],
     ['Next Host', 'cmd+alt+arrowright', trongSsh('host', 1)],  // P:1057
@@ -1264,8 +1388,8 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   });
 })();
 // ── FR-106: Bảng hoạt động (⌘⇧A, lệnh Activity). Chỉ đọc /nhat-ky, tức Nhật ký thao tác của FR-38, lấy dòng hôm nay: không có nguồn ghi thứ hai ──
-const HD_TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
-const HD_KQ = { ok: 'Done', loi: 'Failed', khong_ro: 'Unknown result' };
+const HD_TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', 'prod-sign-in': 'PROD sign-in (old)', 'prod-sign-out': 'PROD sign-out (old)' };  // AC-371: không ai ghi mới; dòng cũ vẫn đọc được
+const HD_KQ = { ok: 'Done', loi: 'Failed', khong_ro: 'Unknown result', tu_choi: 'Refused', huy: 'Cancelled' };  // AC-486: huy = Cancel trước khi gửi gì (trung tính)  // AC-371: tu_choi = nguồn trả 401/403 cho danh tính này
 // Tên ngắn của đích: build Jenkins là «job #số», MR là «repo !số»; đích không phải URL giữ nguyên
 const hdTen = (u) => { let m = /\/([^/]+)\/-\/merge_requests\/(\d+)/.exec(u); if (m) return m[1] + ' !' + m[2]; m = /\/job\/([^/]+)\/(\d+)\/?$/.exec(u); if (m) return m[1] + ' #' + m[2]; return u; };
 const hdLaBuild = (u) => /^https?:\/\/.+\/job\/[^/]+\/\d+\/?$/.test(u);
@@ -1274,7 +1398,7 @@ const hdNgay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(
 function hdLoc(dong, q, ngay) {
   const bo = (t) => String(t).normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
   const c = bo(q.trim());
-  return dong.filter((d) => d.luc.startsWith(ngay)).filter((d) => !c || bo([HD_TT[d.thao_tac] || d.thao_tac, HD_KQ[d.ket_qua] || d.ket_qua, d.nguoi, d.env, d.repo, d.ref, d.ghi_chu, ...String(d.doi_tuong || '').split(' ').flatMap((u) => [u, hdTen(u)])].join(' ')).includes(c));
+  return dong.filter((d) => d.luc.startsWith(ngay)).filter((d) => !c || bo([HD_TT[d.thao_tac] || d.thao_tac, HD_KQ[d.ket_qua] || d.ket_qua, d.nguoi, d.danh_tinh, d.env, d.repo, d.ref, d.ghi_chu, ...String(d.doi_tuong || '').split(' ').flatMap((u) => [u, hdTen(u)])].join(' ')).includes(c));
 }
 (function () {
   const $ = (q) => document.querySelector(q), hd = $('#hd'), o = $('#hd-o'), ds = $('#hd-ds'), dem = $('#hd-dem'), xem = $('#hd-xem'), log = $('#hd-log');
@@ -1294,7 +1418,8 @@ function hdLoc(dong, q, ngay) {
       const r = tao(build ? 'button' : 'div', null, 'hd-dong'); r.setAttribute('role', 'listitem');
       const h1 = tao('div', null, 'hd-h1'); h1.append(tao('span', d.luc.slice(11, 16), 'hd-luc')); if (d.nguoi) h1.append(tao('span', d.nguoi + ':')); h1.append(tao('span', HD_TT[d.thao_tac] || d.thao_tac, 'hd-tt'));  // P:311: tên người khi nhật ký có trường nguoi
       if (d.env) h1.append(tao('span', d.env, 'hd-env' + (/^prod/i.test(d.env) ? ' prod' : '')));
-      h1.append(tao('span', HD_KQ[d.ket_qua] || d.ket_qua, 'kq j-hieu ' + (d.ket_qua === 'ok' ? 'ok' : d.ket_qua === 'khong_ro' ? 'vua' : 'nang')));
+      h1.append(tao('span', HD_KQ[d.ket_qua] || d.ket_qua, 'kq j-hieu' + (d.ket_qua === 'ok' ? ' ok' : d.ket_qua === 'khong_ro' ? ' vua' : d.ket_qua === 'huy' ? '' : ' nang')));
+      if (d.danh_tinh) { const ai = tao('span', 'as ', 'hd-ai'); ai.append(tao('b', d.danh_tinh)); h1.append(ai); }  // AC-371: danh tính nguồn PROD đã dùng
       const ten = url.length ? url.map(hdTen) : [d.doi_tuong], dich = [ten.some((t) => d.repo && t.startsWith(d.repo + ' ')) ? '' : d.repo, ...ten, d.ref].filter(Boolean).join(' · ');  // build và MR đã mang tên repo
       const h2 = tao('div', [dich, d.ghi_chu].filter(Boolean).join(' — ') || '—', 'hd-h2');
       r.append(h1, h2);
@@ -1338,14 +1463,16 @@ function hdLoc(dong, q, ngay) {
     try { KN = await (await fetch('/ket-noi?kiem=1' + (moi ? '&moi=1' : ''), { cache: 'no-store' })).json(); } catch { KN = { tieu_de: { tt: 'loi', chu: 'Jig cannot be reached' }, ds: [] }; }
     dang = false; phat();
   };
-  const sua = (r) => { dong(false); chuyen('cai-dat'); const f = document.querySelector('#cd-khung iframe'); try { f.contentWindow.moO?.(r.sua); } catch {} };
+  // AC-370: Renew / Fix in Setup / Open Setup cùng đi qua jigMoSetup (chờ khung Setup nạp lười); không có thì đường cũ
+  const sua = (r) => { dong(false); if (window.jigMoSetup) return window.jigMoSetup(r.sua); chuyen('cai-dat'); window.jigSetup((w) => w.moO && (w.moO(r.sua), true)); };  // AC-509: Setup chưa nạp thì chờ load
   function veHop() {
     ds.replaceChildren();
     for (const r of (KN && KN.ds) || []) {
       const d = tao('div', null, 'kn-dong'), c = tao('div', null, 'kn-chu');
       c.append(tao('strong', r.ten), tao('small', r.chu + (r.tt === 'loi' && r.tu ? ' · since ' + r.tu : r.luc ? ' · checked ' + r.luc : '')));
       d.append(tao('span', null, 'kn-cham ' + r.tt), c);
-      if (r.ma === 'phien_prod') { const b = tao('button', r.tt === 'chua' ? 'Sign in to PROD…' : r.tt === 'vua' ? 'Renew' : 'Sign out of PROD', 'j-nut j-nut--phu'); b.type = 'button'; b.onclick = () => { dong(true); window.phienProd(r.tt === 'ok' ? 'dang-xuat' : 'dang-nhap'); }; d.append(b); } else
+      // AC-370 (FR-234): dòng «PROD n/m ready» của prod_access; chưa đủ thì Open Setup tới nguồn đầu tiên chưa sẵn sàng (r.sua = setup:prod:<nguon>)
+      if (r.ma === 'prod') { if (r.tt === 'ok') d.append(tao('span')); else { const b = tao('button', 'Open Setup', 'j-nut j-nut--phu'); b.type = 'button'; b.setAttribute('aria-label', 'Open PROD access in Setup'); b.onclick = () => sua(r); d.append(b); } } else
       if (r.tt === 'vua' || r.tt === 'loi') { const b = tao('button', r.tt === 'vua' ? 'Renew' : 'Fix in Setup', 'j-nut j-nut--phu'); b.type = 'button'; b.setAttribute('aria-label', (r.tt === 'vua' ? 'Renew ' : 'Fix ') + r.ten + ' in Setup'); b.onclick = () => sua(r); d.append(b); } else d.append(tao('span'));
       ds.append(d);
     }

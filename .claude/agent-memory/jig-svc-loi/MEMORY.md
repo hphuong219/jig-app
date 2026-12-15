@@ -37,7 +37,32 @@
 - 2026-12-02 bo-skill/jenkins/scripts/jenkins.py thuộc jig-svc-jenkins: http() dùng urllib, mỗi lời gọi mở TLS mới (~0,4–0,5 s). Giữ kết nối thì làm bằng http.client theo luồng (thư viện chuẩn, không đổi stack); việc của chủ đó.
 - 2026-12-02 Waiting đọc GitLab qua khoá đệm "mr" (nguon/jenkins/client.py:29), Git dùng "mr-<state>": cùng dữ liệu bị đọc hai lần.
 - 2026-12-02 [AC-349] memo(..., cu_toi_da=N): đệm hết hạn ≤ N s trả bản chép {**cũ, doc_luc, cu: True} + làm mới nền (owner.spawn, một luồng/khoá qua `_refreshing`); nền lỗi/ngoại lệ thì bỏ bản cũ khỏi đệm → lần sau đọc đồng bộ, báo lỗi. Chỉ bật ở nguon/gitlab/client.py mr_page (khoá mr-<state>, 300 s); khoá "mr" (Waiting, kiểm trước ghi) KHÔNG bật. Mở rộng màn khác cần Authority.
-- 2026-12-02 [AC-349] Thêm test vào make check thì tests/ranh_gioi.py đỏ nếu tệp không có trong man/*/tests/TESTS, nguon/*/TESTS hay tests/LOI (tests/LOI mồ côi, ngoài scope đơn vị) — khai cùng commit, báo lead. tests/LOI không ghi chú cuối dòng.
+- 2026-12-02 [AC-349] Thêm test vào make check thì tests/ranh_gioi.py đỏ nếu tệp không có trong man/*/tests/TESTS, nguon/*/TESTS hay tests/LOI (tests/LOI mồ côi, ngoài scope đơn vị) — khai cùng commit, báo lead. tests/LOI cho phép chú thích `#` cuối dòng (ranh_gioi.read_list cắt).
 - 2026-12-03 [D-GH-4] bo_do.TEP_DO nhận cả `man/<màn>/tests/…` (sj_dau.tep_test dùng chung regex). Kiểm «nhắc mã» đòi dấu nháy ngay trước mã (`'AC-n`), nên tên test kiểu `'FR-192 (AC-285) …'` bị báo dù bien_lai.py chạy được; 45 chỗ như vậy + 16 chỗ thật không nhắc mã (AC-170/171/184/199/263 setup, 196 cho, 197/205-207 git, 287/288/292 argo, 317, 333) — chờ lead quyết.
 - 2026-12-03 Thử bo_do.do_phep_do nhanh: goc scratch có `.shield/units.toml` + tệp test, gọi `bo_do.do_phep_do(Path(goc))`; do.py chỉ in 20 dòng đầu mỗi luật.
 - 2026-12-03 [AC-352..354] Phát hành 2.1.1 (commit a08db75c, chỉ VERSION; mốc cổng bản sau = `: phát hành Jig 2.1.1`); Jig-2.1.1.{dmg,jigupdate} ở ~/Downloads Mac (build 20261203102630), vượt cổng, không gửi/PR/push.
+
+## Máy mới (2026-12-07)
+- 2026-12-07 Repo nay ở /Users/phuonglh/jig-app trên MacBook-Pro-cua-Le (GitHub hphuong219/jig-app, gh đã đăng nhập). Máy thiếu biome/esbuild → make check dựa CI của PR.
+- 2026-12-07 [AC-37] Authority duyệt ĐỔI KHOÁ KÝ Sparkle ở 2.1.2 (khoá cũ mất). Khoá mới ở ~/.config/jig/capnhat-ed25519.{key,pub} máy này (sinh kiểu tests/e2e_capnhat.sh: openssl brew genpkey ed25519, 32 byte seed base64). 2.1.1 không nhận .jigupdate 2.1.2, phải cài dmg. PR #13. Mất khoá này lần nữa = lại phải cài dmg.
+- 2026-12-07 git push trên máy này không có credential helper → `git -c 'credential.helper=!gh auth git-credential' push`. guard_commit chặn cả lệnh nên `git add` trong cùng lệnh bị chặn cũng không chạy.
+- 2026-12-07 Kiểm .jigupdate chỉ bằng khoá công khai: SPKI = 302a300506032b6570032100 + 32 byte pub, `openssl pkeyutl -verify -pubin -rawin`; khoá cũ phải ra Failure.
+- 2026-12-08 [FR-108] Repo hphuong219/jig-app PUBLIC, main không branch protection. Tự cập nhật qua mạng đụng FR-25 (prd-cfm-devops-console prd.md:200) + AC-37; lối mở là FR-108/Q-D3. XÉT khuyên feed GitHub Releases latest, ký trên Mac; chưa duyệt. Bẫy: CapNhat.don() không xoá `feed`.
+- 2026-12-08 ../shield/chu.py không có trên máy này → không tra được chủ tệp ngoài danh sách.
+- 2026-12-07 Quy trình nay theo CONTRIBUTING.md §5: PR chore/release-X.Y.Z (VERSION + CHANGELOG [Unreleased]→[X.Y.Z]), merge, tag vX.Y.Z (release.yml tạo nháp), phat-hanh.sh, gh release upload. Các dòng «không tag, không CHANGELOG» ở trên là quy ước cũ trước 2.1.0.
+
+## Dữ liệu qua các lần cài (XÉT 2026-12-08)
+- 2026-12-08 Cài dmg đè cùng Mac KHÔNG xoá dữ liệu: ~/.config/fa-cau, App Support/Jig/devops, localStorage ~/Library/WebKit/vn.classforme.jig (theo bundle id + cổng 8301) đều còn. Token Keychain có ACL chỉ /usr/bin/security (keychain.py gọi `security`) nên cdhash đổi không sao.
+- 2026-12-08 Thứ mất mỗi bản dựng: TCC (Full Disk Access cho cookie Chrome/Argo, Documents, Downloads) và «Always Allow» Chrome Safe Storage, vì ký ad-hoc (DR = cdhash). Sparkle không chữa; chữa = chứng chỉ tự ký cố định. Đề xuất, chưa duyệt.
+- 2026-12-08 main.swift createFile(log, nil) cắt trắng fa-devops-console.err mỗi lần mở app: log không có mốc giờ, không dùng làm bằng chứng lịch sử.
+- 2026-12-08 KHÔNG dump Keychain khi XÉT (bị gắn cờ); ACL token đã biết là chỉ /usr/bin/security do keychain.py gọi `security`.
+- 2026-12-08 dmg và .jigupdate chứa CÙNG build/Jig.app (phat-hanh.sh dựng một lần); dmg chỉ có app + symlink + Read first, không script. Mã không có bước «cài mới thì dọn». Người dùng nói cài dmg mất data, update không mất: chưa tái hiện; 2.1.2 cài dmg 12-07 15:35 trên máy này giữ nguyên ~/.config/fa-cau. Mount dmg kiểm: `hdiutil attach -readonly -nobrowse -mountpoint <scratch>`.
+- 2026-12-08 Lead cấm đọc/dump Keychain (kể cả ACL, Chrome Safe Storage) khi XÉT — bị gắn cờ Credential Exploration. Chỉ đọc mã và metadata tệp.
+
+## Bản fork chạy song song (2026-12-11)
+- Chi tiết: [fork.md](fork.md) — dựng/thay jig-fork.app, dữ liệu tách, bẫy tmux/Keychain/bundle id
+## Ký chứng chỉ (XÉT 2026-12-14, prd-jig-ky-chung-chi)
+- Chi tiết: [ky-chung-chi.md](ky-chung-chi.md) — ký chứng chỉ tự ký, Sparkle DR, e2e ca 628/627/629, phát hành 2.2.x
+
+## Kiểm nền (FR-299)
+- Chi tiết: [kiem-nen.md](kiem-nen.md) — hợp đồng bat_bien ac637/ac638/ac636, e2e ca 633/634/636/638, móc JIG_*

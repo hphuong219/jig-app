@@ -124,11 +124,17 @@ runner.run = lambda *a, limit=0, project="", env=None: (goi.append(a), (0, json.
 k = setup.setup_token("JENKINS_PROD_TOKEN", "phuong:" + "a" * 32)
 kc = json.loads((T / "jig.keychain").read_text())  # FR-100: token vào Keychain (security giả), không vào devops.env
 check("FR-122", "lưu token PROD vào mục riêng JENKINS_PROD_TOKEN rồi kiểm đúng Jenkins PROD", k.get("ok") and goi == [("kiem", "jenkins_prod")] and kc.get("vn.classforme.jig/JENKINS_PROD_TOKEN") == "phuong:" + "a" * 32 and "vn.classforme.jig/JENKINS_NONPROD_TOKEN" not in kc, [k, goi])
-v = connections.view(False)
-row = next((x for x in v["ds"] if x["ma"] == "jenkins_prod"), None)
-check("FR-101", "DevOps chưa đăng nhập PROD: dòng Jenkins PROD gắn với phiên PROD, không tính vào dòng chính", row and row["ten"] == "Jenkins PROD" and row["tt"] == "chua"
-      and row["chu"] == "Signs in with the PROD session" and "Jenkins PROD" not in v["tieu_de"]["chu"], v)
-# FR-173: không còn vai đọc PROD (Release approver): mọi người thấy dòng PROD session và Jenkins PROD gắn với phiên (khẳng định ngay trên)
+goi.clear()
+from cau import prod_access  # noqa: E402
+xem = []
+_view, _peek = prod_access.view, prod_access.peek
+prod_access.view = lambda ws, fresh=False: (xem.append(("view", fresh)), _view(ws, fresh))[1]
+prod_access.peek = lambda nguon=None, ws=None: (xem.append(("peek", nguon)), _peek(nguon, ws))[1]
+v = connections.view(True)
+prod_access.view, prod_access.peek = _view, _peek
+check("AC-370", "Connections không còn dòng Jenkins PROD riêng, không tự kiểm jenkins_prod; dòng PROD đọc prod_access, không tính vào dòng chính",
+      not any(x["ma"] in ("jenkins_prod", "phien_prod", "argo_prod") for x in v["ds"]) and ("kiem", "jenkins_prod") not in goi and ("view", False) in xem
+      and all(x["chu"].startswith("PROD ") for x in v["ds"] if x["ma"] == "prod") and "PROD" not in v["tieu_de"]["chu"], [v, goi, xem])
 runner.run = lambda *a, limit=0, project="", env=None: (0, json.dumps({"ok": False, "sai_cum": True, "url": NP}))
 k = connections.setup_check("jenkins_prod")
 check("FR-122", "chốt chặn cụm thành câu nói rõ chưa gửi token", k.get("loi", "").startswith("Jig stopped before sending the PROD token") and NP in k["loi"], k)

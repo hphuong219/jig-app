@@ -9,10 +9,13 @@ import secrets
 import time
 
 import du_an
+import to_chuc
 from du_an import AUTO_APPROVE
 
 from cau import activity, codes, config, owner, runner
 from nguon.jenkins.client import END, GATE_LINE
+from nguon.jenkins.client import envs as jk_envs
+from nguon.jenkins.client import learn_job_denied as jk_learn
 
 TICK = int(os.environ.get("CAU_NHIP", "60"))
 
@@ -129,7 +132,7 @@ def view_build(url: str) -> dict:
 
 def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str] | None = None) -> dict:
     """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger)."""
-    if env not in config.ENV_ORDER:
+    if env not in jk_envs():  # AC-412 (D-80): env của màn Jenkins (PROD khi có URL Jenkins PROD), không theo Project; Trigger, lô, Replay/Helm/Rebuild
         return {"loi": f"Environment {env} is not allowed here."}
     specs = [s.strip() for s in line if s.strip()]
     if not specs or len(specs) > REPO_MAX:
@@ -172,6 +175,11 @@ def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str]
     code = secrets.token_urlsafe(16)
     plans[code] = {"env": env, "muc": items, "specs": specs, "het": time.time() + config.PLAN_TTL}
     return {"ma": code, "env": env, "muc": items, "log": log, "duyet_tu_dong": env in AUTO_APPROVE and env not in du_an.MANUAL_APPROVE, "co_ma": config.CODE_FILE.is_file()}
+
+
+def prod_source(env: object) -> str | None:
+    """AC-389: việc ghi ở cụm Jenkins PROD (PROD, PREPROD uses = prod) ghi Activity kèm nguon=jenkins để activity điền danh tính C-PROD-1."""
+    return "jenkins" if to_chuc.cluster(str(env or "")) == "prod" else None
 
 
 def wait_done(url: list[str], add) -> bool:
@@ -221,8 +229,10 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             add(out)
             search = re.search(r"build: (https?://\S+)", out)
             activity.log_event("TRIGGER", env, m["ten"], *m["params"], "rc=%s" % rc, search.group(1) if search else "")
-            activity.log_action("trigger", "ok" if search else activity.write_res(rc or 1, out), env=env, repo=m["ten"], doi_tuong=search.group(1) if search else "",
+            activity.log_action("trigger", "ok" if search else activity.write_res(rc or 1, out), nguon=prod_source(env), env=env, repo=m["ten"], doi_tuong=search.group(1) if search else "",
                          ref=" ".join(m["params"]), gate=" ".join(m["gate"]) if env not in du_an.NOT_APPROVABLE else "no gate")
+            if not search and prod_source(env) and runner.classify(rc or 1, out)["kieu"] == "quyen":  # AC-605: Jenkins PROD 403 → lần sau nút job này tắt
+                jk_learn(env, m["ten"], "build", project=v.get("du_an") or "")
             if rc != 0 and not search and runner.classify(rc, out, write=True)["kieu"] == "khong_ro":
                 add(f"UNKNOWN: No answer from Jenkins for {m['ten']}, so it may have been triggered. Batch stopped. Check Jenkins before running again.")
                 v["trang_thai"] = "loi"
@@ -242,7 +252,7 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             rc, out = runner.run("autoapprove", *url, limit=3900)
             add(out)
             activity.log_event("AUTOAPPROVE", env, "rc=%s" % rc, *url)
-            activity.log_action("auto-approve", activity.write_res(rc, out), env=env, doi_tuong=" ".join(url))
+            activity.log_action("auto-approve", activity.write_res(rc, out), nguon=prod_source(env), env=env, doi_tuong=" ".join(url))
             if rc != 0:
                 v["trang_thai"] = "loi"
                 return
@@ -290,7 +300,7 @@ def begin(code: str, confirm: str, confirm_code: str) -> dict:
     return {"viec": job_code}
 
 
-# ── Midnight (FR-181 đến FR-184): Replay bỏ Sonar, Retrigger Helm, Rebuild. Kế hoạch (chưa gửi gì) rồi duyệt; mã, gõ env, phiên PROD kiểm ở server
+# ── Midnight (FR-181 đến FR-184): Replay bỏ Sonar, Retrigger Helm, Rebuild. Kế hoạch (chưa gửi gì) rồi duyệt; mã và gõ env kiểm ở server (D-77: không phiên PROD)
 # (cau/confirm.CODE có /jenkins/replay, /jenkins/helm, /jenkins/rebuild; PLAN_ENV của màn đưa env của kế hoạch). ──
 replay_plans = owner.Plans()
 FIND_WAIT = 15  # D-03, D-33: giây chờ hàng đợi Jenkins cấp số build mới
@@ -382,7 +392,8 @@ def replay_plan(urls: list[str], kind: str = "replay") -> dict:
 def replay_begin(code: str, kind: str) -> dict:
     """Bước 2: Replay gửi đúng mainScript đã duyệt (so băm), mỗi build một POST {build}/replay/run, build mới mang cause «Replayed #n»;
     Retrigger Helm gửi POST {build}/restart/restart stageName=<stage hỏng>, build mới mang cause «Restarted from build #n, stage …».
-    Mã, tên env (PREPROD, PROD), phiên PROD đã kiểm ở server theo env của kế hoạch. Activity ghi một dòng mỗi build."""
+    Mã, tên env (PREPROD, PROD) đã kiểm ở server theo env của kế hoạch (D-77: quyền nằm ở token Jenkins). Activity ghi một dòng mỗi build,
+    cụm prod kèm nguon=jenkins; Jenkins từ chối (401, 403) là tu_choi (AC-389)."""
     from nguon.jenkins import replay as R
     from nguon.jenkins import wf
 
@@ -400,7 +411,10 @@ def replay_begin(code: str, kind: str) -> dict:
         r = wf.restart_run(m["url"], m["stage"]) if kind == "helm" else wf.replay_run(m["url"], m["script"])
         note = (f"Retrigger Helm of #{m['so']} · Approval of #{m['so']} is reused" if kind == "helm" else f"Replay of #{m['so']} · {', '.join(m['bo'])} disabled")
         if r.get("loi"):
-            activity.log_action("trigger", "khong_ro" if r.get("kieu") == "khong_ro" else "loi", env=plan["env"], repo=m["repo"], doi_tuong=m["url"], ref=f"#{m['so']}", ghi_chu=note)
+            res = "khong_ro" if r.get("kieu") == "khong_ro" else "tu_choi" if r.get("kieu") in ("quyen", "het_han") else "loi"
+            if r.get("kieu") == "quyen" and prod_source(plan["env"]):  # AC-605: học 403 theo job (Replay cần Configure; Restart from Stage cần Build)
+                jk_learn(plan["env"], m["repo"], "replay" if kind == "replay" else "build")
+            activity.log_action("trigger", res, nguon=prod_source(plan["env"]), env=plan["env"], repo=m["repo"], doi_tuong=m["url"], ref=f"#{m['so']}", ghi_chu=note)
             out.append({"repo": m["repo"], "so": m["so"], "loi": r["loi"]})
             continue
         found = {}
@@ -409,7 +423,7 @@ def replay_begin(code: str, kind: str) -> dict:
             if found.get("build") or found.get("loi"):
                 break
             time.sleep(1)
-        activity.log_action("trigger", "ok", env=plan["env"], repo=m["repo"], doi_tuong=found.get("build") or m["url"], ref=f"#{m['so']}", ghi_chu=note)
+        activity.log_action("trigger", "ok", nguon=prod_source(plan["env"]), env=plan["env"], repo=m["repo"], doi_tuong=found.get("build") or m["url"], ref=f"#{m['so']}", ghi_chu=note)
         activity.log_event("REPLAY", plan["env"], m["repo"], m["url"], found.get("build") or "queued")
         out.append({"repo": m["repo"], "so": m["so"], "moi": found.get("so"), "url_moi": found.get("build") or "", "tiep": r.get("truoc")})
     return {"env": plan["env"], "kieu": kind, "ket_qua": out}
@@ -444,15 +458,15 @@ def rebuild_view(url: str) -> dict:
 def rebuild(url: str, d: dict) -> dict:
     """FR-184, FR-224: Rebuild một build hỏng hay bị Rejected với ĐÚNG parameter của build gốc (PARAM_ORDER, đọc lại ở server, không tin trang).
     d["params"] (tuỳ chọn, AC-344): ["K=V"…] thay param gốc, cùng luật build_plan; env có gate vẫn chặn RC_TAG/IMAGE_TAG chưa qua gate (SIT: HEAD main, M-J4).
-    Env chỉ biết sau khi tra URL nên hàm tự gọi chốt gõ env (PREPROD, PROD) và chốt phiên PROD; mã đã kiểm ở server."""
-    from cau import confirm, prod_session
+    Env chỉ biết sau khi tra URL nên hàm tự gọi chốt gõ env (PREPROD, PROD); mã đã kiểm ở server. D-77: không chốt phiên PROD."""
+    from cau import confirm
     from man.jenkins.cau import bang
 
     owned = bang.owner_of(url)
     if not owned:
         return {"loi": "Only builds of the current project can be rebuilt."}
     env, repo = owned
-    refuse = prod_session.gate(env) or confirm.typed(env, d)
+    refuse = confirm.typed(env, d)
     if refuse:
         return refuse
     t = (bang.jk.status_table(False) or {}).get("bang") or {}

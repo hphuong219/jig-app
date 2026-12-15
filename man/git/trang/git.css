@@ -134,3 +134,47 @@ a.gl-iid{color:var(--ink-3);text-decoration:none}a.gl-iid:hover{color:var(--acce
 .gl-h:has([data-grp]) [data-n]{white-space:nowrap}
 .gl-h:has([data-grp])::after{content:'';flex-basis:100%;order:1}
 .gl-h [data-grp]{order:2;margin-top:var(--s-3)}
+
+/* ── Theme Frost (PRD theme Frost 2026-12-14, G-F1…G-F5): chỉ dưới html[data-theme="frost"], chỉ token; luật, keyframe, thời lượng ở trên giữ nguyên (Midnight không đổi).
+   Thẻ .gl-card, .gl-tagform, .gl-tagout là .card nên rim, vân, --fr-card-grad, bóng sâu có sẵn ở ui.css (F-V4); ở đây chỉ phần riêng của màn. */
+/* G-F3: số của bộ lọc đang chọn kiểu design (nền trắng, chữ tối, quầng nút) */
+html[data-theme="frost"] .gl-filter button[aria-selected=true] .gl-count{background:var(--accent);color:var(--on-accent);box-shadow:var(--fr-btn-glow)}
+/* G-F4: tiêu đề đổi sang --accent-ink gần trùng --ink, nền --surface-2 lẫn vào lớp phủ gradient đầu thẻ: rê hàng phủ một lớp trắng mờ + gạch chân tiêu đề */
+html[data-theme="frost"] .gl-row:not(.head):not(.gl-busy):not(.sel):not(.gl-leave):hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+html[data-theme="frost"] .gl-row:hover .gl-title{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px}
+/* G-F2: glReady (keyframe gốc, 1.4s × 2) đọc var(--glow) của chính .gl-ready: nút Merge trắng đã có quầng nghỉ --fr-btn-glow nên quầng nhấp cần vòng + toả rộng hơn */
+html[data-theme="frost"] .gl-ready{--glow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 0 20px 6px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* G-F5: glLeave giữ 460ms (git.js leave() gỡ hàng sau 460ms); merged tím --run-soft, closed đỏ --err-soft như Midnight, thêm vạch trái cho rõ trên nền thẻ */
+html[data-theme="frost"] .gl-leave-merged{box-shadow:inset 2px 0 0 var(--run)}
+html[data-theme="frost"] .gl-leave-closed{box-shadow:inset 2px 0 0 var(--err)}
+/* ── Đợt 2 V2-GL (Authority 2026-12-15 Q4–Q5: Frost theo zip, đổi cả cỡ/bố cục; số đo doi-chieu/git-argo.md G1…G18). Chỉ thêm luật dưới Frost, Midnight không đổi;
+   keyframe, thời lượng ở trên giữ (glLeave 460ms đọc --h = offsetHeight nên hàng cao hơn vẫn trượt đúng). */
+/* G1: mật độ hàng như zip (td 16px 24px, ba dòng cách 4 px → hàng 97+ px); đầu bảng cùng lề ngang 24 */
+html[data-theme="frost"] .gl-row{grid-template-columns:20px minmax(0,1fr) 136px 96px 110px 70px 236px;padding-left:var(--s-8);padding-right:var(--s-8)}
+html[data-theme="frost"] .gl-row:not(.head){padding-top:var(--s-6);padding-bottom:var(--s-6)}
+@media (max-width:1240px){html[data-theme="frost"] .gl-row{grid-template-columns:20px minmax(0,1fr) 40px 92px 96px 56px 214px}}
+html[data-theme="frost"] .gl-main{gap:var(--s-2)}
+/* G2–G4, G6: repo !iid một màu 12/500, tiêu đề 14/400, nhánh chữ trơn mono 13 (không chip), tác giả 14 --ink */
+html[data-theme="frost"] .gl-repo{font-weight:500}
+html[data-theme="frost"] .gl-iid{color:var(--ink-2)}
+html[data-theme="frost"] .gl-title{font-size:var(--fs-md);font-weight:400}
+html[data-theme="frost"] .gl-main .gl-branch{font-size:var(--fs-sm);color:var(--ink-2)}
+html[data-theme="frost"] .gl-main .gl-branch code{max-width:none;padding:0;background:none;font-size:var(--fs-sm);color:var(--ink-2)}
+html[data-theme="frost"] .gl-author{font-size:var(--fs-md);color:var(--ink)}
+/* G10 (Q5): Merge tím như zip (action-merge, chữ tối, không quầng ở hàng); nút xác nhận trong hộp Merge tím + quầng tím thay quầng trắng của nút chính */
+html[data-theme="frost"] .gl-row .btn.primary[data-act=merge],html[data-theme="frost"] .gl-bulk .btn.primary[data-b=merge],html[data-theme="frost"] body:has(#gl-body) .drawer .btn.primary[data-d=merge]{background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:none}
+html[data-theme="frost"] .modal:has(.gl-opts) .modal-foot .btn.primary{background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:var(--fr-merge-glow)}
+/* G-F2 tiếp: quầng nhấp glReady (keyframe gốc 1.4s × 2) đổi sang tím theo nút Merge */
+html[data-theme="frost"] .gl-ready{--glow:0 0 0 3px color-mix(in srgb,var(--fr-merge) 45%,transparent),0 0 20px 6px color-mix(in srgb,var(--fr-merge) 45%,transparent)}
+/* G12: bộ lọc tròn hẳn; mục chọn = viên trắng chữ tối + quầng nút (thay G-F3: số nằm trong viên, chip số chìm); màu chữ chuyển cùng nhịp viên trượt (--d-3) */
+html[data-theme="frost"] .gl-filter,html[data-theme="frost"] .gl-filter button,html[data-theme="frost"] .gl-filter .pill{border-radius:var(--r-full)}
+html[data-theme="frost"] .gl-filter .pill{background:var(--accent);border-color:transparent;box-shadow:var(--fr-btn-glow)}
+html[data-theme="frost"] .gl-filter button{transition:color var(--d-3) var(--ease)}
+html[data-theme="frost"] .gl-filter button[aria-selected=true],html[data-theme="frost"] .gl-filter button[aria-selected=true]:hover{color:var(--on-accent)}
+html[data-theme="frost"] .gl-filter button[aria-selected=true] .gl-count{background:color-mix(in srgb,var(--on-accent) 14%,transparent);color:var(--on-accent);box-shadow:none}
+html[data-theme="frost"] .gl-count{font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .gl-projs,html[data-theme="frost"] .gl-projs button{border-radius:var(--r-full)}
+/* G15: thanh chọn là bề mặt nổi (gradient thẻ nổi), không quầng trắng; bo như .selbar Frost */
+html[data-theme="frost"] .gl-bulk{border-radius:var(--r-5);background-image:var(--fr-hi-grad);box-shadow:var(--fr-card-shadow)}
+/* G18: chip tên tag ở Tags mono 13 như zip (nền lõm, viền --line có sẵn ở .tag Frost) */
+html[data-theme="frost"] .gl-tagrow .tag{font-size:var(--fs-sm)}

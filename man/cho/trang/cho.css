@@ -32,6 +32,8 @@ label.ch-grow{cursor:pointer}
 .ch-pipe{display:flex;flex-direction:column;gap:5px;min-width:0}
 .ch-pnote{font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}.ch-pnote b{color:var(--warn-ink);font-weight:600}
 .ch-pnote a{color:var(--accent-ink)}
+/* AC-376 (FR-236): lý do tắt của dòng PROD và của thanh lô bằng chữ (.pg-why của ui.css), nằm cùng dòng */
+.ch-pnote .ch-why{display:inline;margin:0;font-size:inherit}.ch-bar .ch-why{margin:0;max-width:40ch;text-align:right}
 .ch-who{display:flex;align-items:center;gap:var(--s-4);min-width:0;font-size:var(--fs-sm)}
 .ch-who .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch-age{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);color:var(--ink-3);white-space:nowrap}
@@ -55,6 +57,8 @@ label.ch-grow{cursor:pointer}
 @keyframes chLeave{0%{max-height:var(--h)}40%{opacity:0;transform:translateX(24px);max-height:var(--h)}100%{opacity:0;transform:translateX(24px);max-height:0;min-height:0;padding-top:0;padding-bottom:0;border-width:0}}
 .ch-new{animation:chNew 1.4s var(--ease) both}
 @keyframes chNew{0%{opacity:0;transform:translateY(-8px);background:var(--warn-soft)}35%{opacity:1;transform:none;background:var(--warn-soft)}100%{background:transparent}}
+/* Build vừa vào (.ch-new) mà lượt đọc sau đã rời (người khác xử lý): .ch-new khai sau nên đè chLeave, hàng biến mất không trượt. Thử tay theme Frost 2026-12-14. */
+.ch-new.ch-leave{animation:chLeave .42s var(--ease) forwards}
 .ch-empty svg{width:36px;height:36px;opacity:.9}
 .ch-empty b{color:var(--ink-2)}
 
@@ -93,3 +97,48 @@ label.ch-grow{cursor:pointer}
 .ch-orow{grid-template-columns:56px minmax(180px,1fr) minmax(120px,160px) 96px auto}
 .ch-orow .badge{justify-self:start}
 .ch-obox{display:contents}
+
+/* ── Frost (PRD theme Frost 2026-12-14, W-F2 đến W-F4; đợt 2 V2-CH theo zip, doi-chieu/cho-jenkins.md W1–W13): chỉ dưới html[data-theme="frost"], chỉ token
+   (--fr-* của ui/theme/frost.css), không thêm phần tử. Rim tuyết, vân băng, gradient của thẻ có từ .card ở ui/ui.css; ở đây: thẻ env và thẻ rỗng kiểu nổi bật
+   (.stitch-glow-violet: viền --fr-hi-border; thẻ env giữ vạch trái màu env và chỉ rim (vân không đè nút hàng), thẻ rỗng bỏ vạch đỉnh như zip), vòng OK 48 nền container, chữ 20/14, số đếm như zip
+   (seg env: số trơn; tab: GitLab xám, đang chọn trắng; Jenkins giữ vàng khi > 0), hàng build cao ~70, Approve build là nút chính trắng (zip «Proceed & Deploy»),
+   Merge tím --fr-merge, không quầng ở vòng OK và chấm duyệt. Hàng chọn tách khỏi hàng rê chuột (nhấn trắng: 6 % accent trùng màu hover). Animation C1–C8 giữ nguyên. ── */
+html[data-theme="frost"] .ch-env,html[data-theme="frost"] .ch-jempty{background-image:var(--fr-deco-img),var(--fr-hi-grad);box-shadow:var(--fr-hi-shadow)}
+html[data-theme="frost"] .ch-env.prod{box-shadow:0 0 0 1px color-mix(in srgb,var(--env-prod) 45%,transparent),var(--fr-hi-shadow)}
+html[data-theme="frost"] .ch-env{--fr-deco-img:var(--fr-rim-img);padding-top:var(--s-3);border-top-color:var(--fr-hi-border);border-right-color:var(--fr-hi-border);border-bottom-color:var(--fr-hi-border)}
+html[data-theme="frost"] .ch-jempty{border:1px solid var(--fr-hi-border)}
+html[data-theme="frost"] .ch-jempty .empty{padding:48px var(--s-8)}
+html[data-theme="frost"] .ch-jempty .empty b{font-size:var(--fs-xl);line-height:28px;font-weight:600}
+html[data-theme="frost"] .ch-jempty .empty>span:not(.ch-okring){max-width:448px;color:var(--ink-2)}
+html[data-theme="frost"] .ch-okring{width:48px;height:48px;background:var(--fr-ok-bg);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);box-shadow:none}
+html[data-theme="frost"] .ch-envseg .ch-n{min-width:0;height:auto;margin-left:0;padding:0;background:none;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;line-height:inherit}
+html[data-theme="frost"] .tabs .ch-n{height:20px;padding:0 var(--s-3);font-size:var(--fs-xs);font-weight:500;line-height:20px}
+html[data-theme="frost"] .tabs .ch-n.zero{background:var(--surface-2);color:var(--ink-2)}
+html[data-theme="frost"] .tabs [data-id="gitlab"] .ch-n{background:var(--surface-3);color:var(--ink)}
+html[data-theme="frost"] .tabs [data-id="gitlab"][aria-selected="true"] .ch-n{background:var(--accent);color:var(--on-accent)}
+html[data-theme="frost"] .ch-jtop .ch-hint{font-size:var(--fs-md);color:var(--ink-2)}
+html[data-theme="frost"] .ch-jtop{margin-bottom:var(--s-8)}
+html[data-theme="frost"] .ch-bar{border-radius:var(--r-5);box-shadow:var(--fr-card-shadow)}
+html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:var(--fr-btn-glow)}
+html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent);opacity:.9}
+html[data-theme="frost"] .ch-jrow{padding:var(--s-5) var(--s-8)}
+html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"]{background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:var(--fr-merge-glow)}
+html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"]:hover:not(:disabled){background:var(--fr-merge);opacity:.9}
+html[data-theme="frost"] .ch-pips i.on{box-shadow:none}
+html[data-theme="frost"] .row.sel:is(.ch-jrow,.ch-grow){background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+html[data-theme="frost"] .row.sel:is(.ch-jrow,.ch-grow):hover{background:color-mix(in srgb,var(--accent) 15%,transparent)}
+html[data-theme="frost"] .card:has(>.ch-grow){--fr-deco-img:var(--fr-rim-img);padding-top:var(--s-6)}
+html[data-theme="frost"] .ch-other{font-size:var(--fs-md);color:var(--ink-2)}
+html[data-theme="frost"] .ch-other .btn.ghost{color:var(--ink-2);font-size:var(--fs-md)}
+html[data-theme="frost"] .ch-other .btn:not(.ghost){padding:0 var(--s-6);background:var(--surface-2);border-color:var(--line)}
+/* Icon Frost theo thang {12, 15, 16, 20}, nét 1.8 (người dùng chốt 2026-12-15). Luật Midnight của màn ở trên nằm trong @layer man nên cũng áp ở Frost và
+   đè cỡ Frost của ui.css: đè lại ở đây. Clock 12, nút nhỏ 15, info 16, vòng OK và thẻ rỗng 20 (đĩa thẻ rỗng giữ 48: 20 + 2×14).
+   .ch-done vẽ như ô stepper s-done của Frost (ui.css .jk-step.s-done): vòng 20, viền 1 px, nền --fr-ok-bg, icon 12.
+   Giữ cỡ chung: .btn thường và icon tab 18, huy hiệu đầu trang 24, vòng liveChip .jk-ring (phần chung, jig-svc-vo). */
+html[data-theme="frost"] .ch-age svg{width:12px;height:12px}
+html[data-theme="frost"] .ch-act .btn svg,html[data-theme="frost"] .ch-jempty .btn svg{width:15px;height:15px}
+html[data-theme="frost"] .ch-done{width:20px;height:20px;border:1px solid color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}
+html[data-theme="frost"] .ch-done svg{width:12px;height:12px;stroke-width:1.8}
+html[data-theme="frost"] .ch-okring svg{width:20px;height:20px;stroke-width:1.8}
+html[data-theme="frost"] .ch-empty svg{width:20px;height:20px;padding:14px}
+html[data-theme="frost"] .ch-other>svg{width:16px;height:16px;flex:none}

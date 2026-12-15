@@ -1,0 +1,271 @@
+<!doctype html><html lang="en" data-theme="midnight"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jig: running-task indicator (prototype AC-485, 2026-12-10)</title>
+<style>/*__MAU__*/</style>
+<style>
+/*__UI__*/
+</style>
+<style>
+/* ───── CSS khung của shell.html (rail, topbar, Connections, Activity), nhúng nguyên lúc dựng ───── */
+/*__KHUNG__*/
+</style>
+<style>
+@layer ui {
+/* M-K13 đề xuất: chép vào ui.css khi LÀM */
+/* PRD chỉ báo tác vụ (FR-261..FR-264, D-101). Chỉ var(--…) của theme. .chay là lớp riêng của rail: không đụng .on/.dang (màn đang xem). */
+/* Rail: tác vụ của màn chạy quá 1 s. Vòng nhỏ ở góc trên trái icon, không đè .count (góc trên phải) và vạch .on (mép trái). */
+.rail-item>.tv-vong{position:absolute;top:4px;left:8px;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--run) 30%,transparent);border-top-color:var(--run);box-shadow:0 0 0 2px var(--rail);animation:spin .8s linear infinite;pointer-events:none}
+html.rail-icon .rail-item>.tv-vong{top:0;left:0}
+/* Tip của rail: .rail cuộn (overflow-y:auto) nên tip ::after của [data-tip] bị cắt ở mép rail (đo: «Triggering 4 l…»). Tip có nhãn và giây của tác vụ
+   phải đọc được, nên shell vẽ một .rail-tip cố định cạnh mục đang rê/focus, và tắt ::after trong rail. */
+.rail [data-tip]:hover::after{content:none}
+.rail-tip{position:fixed;z-index:95;padding:4px 8px;border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-2);transform:translateY(-50%);animation:fade var(--d-1);font-variant-numeric:tabular-nums}
+/* Dải topbar: màn đang xem có tác vụ từ 8 s. Đứng đầu .tb-phai, trước Connections. */
+.tv-dai{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;gap:var(--s-3);height:26px;max-width:480px;padding:0 var(--s-1) 0 var(--s-4);border-radius:var(--r-full);border:1px solid color-mix(in srgb,var(--run) 35%,transparent);background:var(--run-soft);color:var(--run-ink);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;animation:fade var(--d-2) var(--ease)}
+.tv-dai>.tv-vong{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--run-soft);border-top-color:var(--run);animation:spin .8s linear infinite}
+.tv-dai>.tv-chu{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tv-dai>.btn{flex:none;height:20px;padding:0 var(--s-4);border-radius:var(--r-full);font-weight:600}
+/* Quá han + 15 s: warn, Cancel vẫn còn */
+.tv-dai.warn{border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:var(--warn-soft);color:var(--warn-ink)}
+.tv-dai.warn>.tv-vong{border-color:color-mix(in srgb,var(--warn) 30%,transparent);border-top-color:var(--warn)}
+/* Rail warn: tác vụ của màn quá han + 15 s (kể cả màn không có dải: SSH, hay màn khác đang xem). Cùng ngưỡng với .tv-dai.warn */
+.rail-item.chay.tre>.tv-vong{border-color:color-mix(in srgb,var(--warn) 30%,transparent);border-top-color:var(--warn)}
+/* Reduced-motion và Calm (FR-264): chấm tĩnh thay vòng quay. animation:none, không chỉ 1 ms như luật chung ở đầu ui.css; số giây vẫn đếm (JS). */
+@media (prefers-reduced-motion:reduce){
+  .rail-item>.tv-vong,.tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
+  .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon .rail-item>.tv-vong{top:2px;left:2px}
+  .tv-dai.warn>.tv-vong,.rail-item.chay.tre>.tv-vong{background:var(--warn)}
+}
+.st-calm .rail-item>.tv-vong,.st-calm .tv-dai>.tv-vong{animation:none!important;width:8px;height:8px;border:0;background:var(--run)}
+.st-calm .rail-item>.tv-vong{top:6px;left:10px}html.rail-icon.st-calm .rail-item>.tv-vong{top:2px;left:2px}
+.st-calm .tv-dai.warn>.tv-vong,.st-calm .rail-item.chay.tre>.tv-vong{background:var(--warn)}
+.st-calm .tv-dai{animation:none}
+/* hết M-K13 */
+}
+</style>
+<style>
+/* ───── Chỉ của prototype (không chép vào app): thanh chọn khung, khung đôi Q-V1, nội dung giả của màn ───── */
+body{display:flex;flex-direction:column}
+.pt{flex:none;display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4) var(--s-6);background:var(--surface-2);border-bottom:2px dashed var(--line-strong);font-size:var(--fs-sm)}
+.pt-h{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap}
+.pt-h .ten{font-weight:700;margin-right:var(--s-4)}
+.pt-h .btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.pt-h label{display:inline-flex;align-items:center;gap:var(--s-3);color:var(--ink-2);cursor:pointer}
+.pt-h .grow{flex:1}
+.pt-ghi{color:var(--ink-2);min-height:19px}.pt-ghi b{color:var(--ink)}.pt-ghi code{color:var(--accent-ink)}
+.stage{flex:1;min-height:0;display:flex}
+.stage>.pane{flex:1;min-width:0;display:flex;flex-direction:column}
+.stage.hai{gap:2px;background:var(--line-strong)}
+.pane-ten{flex:none;padding:var(--s-3) var(--s-6);background:var(--surface-2);color:var(--ink);font-size:var(--fs-sm);font-weight:600}.pane-ten span{color:var(--ink-2);font-weight:400}
+.stage .app{flex:1;min-height:0;height:auto}
+.stage .main{height:100%}
+.view{position:relative}
+.mr{grid-template-columns:22px minmax(0,1fr) 110px 150px}
+.app-r{grid-template-columns:22px minmax(0,1fr) 70px 150px}
+.row .ttl{display:flex;flex-direction:column;min-width:0}.row .ttl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .ttl small{color:var(--ink-3);font-size:var(--fs-xs)}
+.mr>.tag,.mr>.badge,.app-r>.tag,.app-r>.badge{justify-self:start}
+.row .badge .spin{width:10px;height:10px;border-width:1.5px}
+.term{height:100%;margin:0;padding:var(--s-6) var(--s-7);background:var(--tm-background);color:var(--tm-foreground);font:var(--fs-sm)/1.6 var(--mono);white-space:pre-wrap;overflow:hidden}
+.term .p{color:var(--tm-green)}.term .d{color:var(--tm-blue)}.term .f{color:var(--tm-brightBlack)}
+.term-tab{display:flex;gap:2px;padding:var(--s-3) var(--s-5) 0;background:var(--surface)}.term-tab span{padding:var(--s-2) var(--s-5);border-radius:var(--r-2) var(--r-2) 0 0;background:var(--tm-background);color:var(--ink);font-size:var(--fs-xs)}.term-tab span+span{background:transparent;color:var(--ink-3)}
+.ssh-wrap{height:100%;display:flex;flex-direction:column}.ssh-wrap>.term{flex:1}
+.mr-head{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-5)}
+</style>
+</head>
+<body>
+<div class="pt" id="pt">
+  <div class="pt-h" id="pt-khung"><span class="ten">Jig · chỉ báo tác vụ (prototype AC-485)</span></div>
+  <div class="pt-h">
+    <label><input type="checkbox" class="check" id="o-calm"> Reduced motion / Calm (<code>.st-calm</code>)</label>
+    <label><input type="checkbox" class="check" id="o-icon"> Rail icons only</label>
+    <label><input type="checkbox" class="check" id="o-dung"> Pause clock</label>
+    <button type="button" class="btn sm ghost" id="o-lai">Replay frame</button>
+    <span class="grow"></span>
+    <span class="faint">Khung xám gạch đứt là của prototype, không thuộc app.</span>
+  </div>
+  <div class="pt-ghi" id="pt-ghi"></div>
+</div>
+<div class="stage" id="stage"></div>
+<script>
+/*__ICON__*/
+// icon(), brand(): chép logic ui/jig.js:94-104
+const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE[n] || ''}</svg>`;
+const brand = (n, size = 22) => { const b = BRAND[n];
+  if (n === 'jenkins') return `<span class="ico brand-disc" style="display:inline-grid;place-items:center;width:${size}px;height:${size}px;border-radius:50%;background:var(--brand-tile)"><svg width="${Math.round(size * 0.78)}" height="${Math.round(size * 0.78)}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${b.c}" d="${b.d}"/></svg></span>`;
+  return `<svg class="ico brand" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${b.c}" d="${b.d}"/></svg>`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = (s, r = document) => r.querySelector(s);
+
+// ── Đồng hồ: 1 Hz, dừng được để chụp ──
+let dung = false, dungLuc = 0;
+const now = () => (dung ? dungLuc : Date.now());
+
+// ── Rail: đúng thứ tự, nhãn, tip của shell.html:135-144 ──
+const RAIL = [
+  { man: 'cho', ten: 'Waiting', ico: 'hourglass', tip: 'Waiting', count: 'cho-n' },
+  { man: 'jenkins', ten: 'Jenkins', brand: 'jenkins', tip: 'Jenkins ⌘1' },
+  { man: 'git', ten: 'GitLab', brand: 'gitlab', tip: 'GitLab ⌘4' },
+  { man: 'argo', ten: 'Argo CD', brand: 'argo', tip: 'Argo CD ⌘6' },
+  { man: 'secret', ten: 'Secrets', brand: 'amazonaws', tip: 'Secrets ⌘2' },
+  { man: 'ssh', ten: 'SSH', ico: 'terminal', tip: 'SSH ⌘3', count: 'n-ssh' },
+  { man: 'api', ten: 'API', brand: 'postman', tip: 'API ⌘5' },
+];
+const TEN = Object.fromEntries(RAIL.map((r) => [r.man, r.ten]));
+const railHtml = (cur, so) => `<nav class="rail" aria-label="Tools"><button type="button" class="rail-ws" style="--ws:var(--ws-1)" aria-label="Workspace: Payments">P</button>`
+  + RAIL.map((r) => `<a class="rail-item muc${r.man === cur ? ' on dang' : ''}" href="#${r.man}" data-man="${r.man}" data-tip="${esc(r.tip)}" data-tip-goc="${esc(r.tip)}">${r.ico ? icon(r.ico) : brand(r.brand)}<span class="chu">${r.ten}</span>${r.count ? `<span class="count ${r.count}">${so[r.man] || ''}</span>` : ''}</a>`).join('')
+  + `<div class="rail-sep"></div><a class="rail-item" href="#find" data-tip="Find any action ⌘⇧P">${icon('search')}<span class="chu">Find</span></a><a class="rail-item muc muc-duoi" href="#setup" data-tip="Setup ⌘,">${icon('gear')}<span class="chu">Setup</span></a></nav>`;
+
+const topbarHtml = (cur) => `<header class="topbar"><div class="crumb"><span class="dot" style="background:var(--ws-1)"></span><b>Payments team</b><span class="faint">/</span>payments<span class="faint">/</span><b>${TEN[cur]}</b></div><div class="grow"></div>`
+  + `<div class="tb-phai"><button type="button" class="j-kn ok" aria-label="Connections: All connected">All connected</button><button type="button" class="j-nut j-nut--phu hd-nut">Activity <kbd class="j-phim">⌘⇧A</kbd></button></div></header>`;
+
+// ── Màn giả (chỉ để có bối cảnh) ──
+const MRS = [
+  ['!412', 'Fix refund rounding on partial captures', 'hanh.n'], ['!415', 'Add retry to settlement webhook', 'minh.t'],
+  ['!418', 'Bump payment-gateway to 3.8.2', 'lan.p'], ['!419', 'Remove legacy PSP adapter', 'quang.d'], ['!421', 'Rate-limit /refunds per merchant', 'thu.v']];
+const badge = (k) => ({ cho: '<span class="badge">Needs approval</span>', run: '<span class="badge run"><span class="spin"></span>Approving…</span>', hang: '<span class="badge">Queued</span>',
+  ok: `<span class="badge ok">Approved</span>` })[k];
+const viewGit = (st, nut) => `<div class="page-head"><span class="brand-badge">${brand('gitlab')}</span><div><h1>GitLab</h1><p>Merge requests waiting for your approval · payments</p></div></div>`
+  + `<div class="selbar"><b>${st.length} selected</b><span class="grow"></span>${nut}</div>`
+  + `<div class="card"><div class="list">` + MRS.slice(0, st.length).map((m, i) => `<div class="row mr"><input type="checkbox" class="check" checked aria-label="Select ${m[0]}"><div class="ttl"><b>${m[0]} ${esc(m[1])}</b><small>${m[2]} · payments-api → main</small></div><span class="tag">SIT</span>${badge(st[i])}</div>`).join('') + `</div></div>`;
+const nutSpin = (chu) => `<button type="button" class="btn sm" disabled><span class="spin"></span>${chu}</button>`;
+const viewMr = (tt) => `<div class="page-head"><span class="brand-badge">${brand('gitlab')}</span><div><h1>!418 Bump payment-gateway to 3.8.2</h1><p>lan.p · payments-api → main · 2 approvals</p></div>`
+  + `<div class="actions">${tt === 'run' ? nutSpin('Merging…') : `<button type="button" class="btn primary sm">${icon('merge')}Merge</button>`}</div></div>`
+  + `<div class="card card-pad"><div class="mr-head"><b>Status</b>${tt === 'run' ? '<span class="badge run"><span class="spin"></span>Merging…</span>' : tt === 'unk' ? '<span class="badge warn">Result unknown</span>' : ''}</div><p class="muted">Pipeline #88213 passed · no conflicts · squash on merge.</p></div>`;
+const APPS = [['payments-api', 'Synced'], ['payments-worker', 'Synced'], ['refunds-api', 'OutOfSync'], ['settlement-cron', 'OutOfSync'], ['merchant-portal', 'Synced']];
+const viewArgo = (kieu) => `<div class="page-head"><span class="brand-badge">${brand('argo')}</span><div><h1>Argo CD</h1><p>Applications · payments · SIT</p></div>`
+  + (kieu === 'sync' ? `<div class="actions">${nutSpin('Syncing 4 apps…')}</div>` : `<div class="actions"><button type="button" class="btn primary sm">${icon('refresh')}Sync</button></div>`) + `</div>`
+  + `<div class="card"><div class="list">` + APPS.map((a, i) => { let b = a[1] === 'Synced' ? '<span class="badge ok">Synced</span>' : '<span class="badge warn">OutOfSync</span>';
+    if (kieu === 'sync' && i < 4) b = '<span class="badge run"><span class="spin"></span>Syncing…</span>';
+    if (kieu === 'hong' && i === 2) b = `<span class="badge err">Sync failed</span>`;
+    return `<div class="row app-r"><input type="checkbox" class="check"${kieu === 'sync' && i < 4 ? ' checked' : ''} aria-label="Select ${a[0]}"><div class="ttl"><b>${a[0]}</b><small>payments/${a[0]} · rev 4f2c91a</small></div><span class="tag">SIT</span>${b}</div>`; }).join('') + `</div></div>`;
+const viewSsh = () => `<div class="ssh-wrap"><div class="term-tab"><span>app-sit-01</span><span>app-sit-02</span></div><pre class="term"><span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ ls -lh
+<span class="f">total 412M</span>
+-rw-r--r-- 1 deploy deploy 198M Dec  9 17:02 payments-api-3.8.1.tar.gz
+-rw-r--r-- 1 deploy deploy  41K Dec  9 17:02 payments-api-3.8.1.env
+<span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ <span class="f"># release.tar.gz is being uploaded from the Explorer…</span>
+<span class="p">deploy@app-sit-01</span>:<span class="d">~/releases</span>$ █</pre></div>`;
+
+// ── Toast: cùng khuôn JIG.toast (ui/jig.js:216) ──
+const toast = (msg, type = 'info') => { let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.append(box); }
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span style="color:var(--${type === 'ok' ? 'ok' : type})">${icon({ ok: 'check', err: 'alert', warn: 'alert', info: 'info' }[type])}</span><span>${msg}</span>`; box.append(t); return t; };
+
+// ── Bộ vẽ chỉ báo: đúng logic shell sẽ làm (FR-261, FR-262, D-101) ──
+const tuoi = (t) => Math.floor((now() - t.t0) / 1000);
+const PANES = [];
+function veChiBao(p) {
+  const chay = p.tasks.filter((t) => now() - t.t0 >= 1000);
+  p.el.querySelectorAll('.rail-item[data-man]').forEach((a) => {
+    const ds = chay.filter((t) => t.man === a.dataset.man).sort((x, y) => x.t0 - y.t0), co = ds.length > 0;
+    const tre = ds.find((t) => tuoi(t) > t.han + 15);
+    a.classList.toggle('chay', co); a.classList.toggle('tre', !!tre);
+    let v = a.querySelector(':scope>.tv-vong');
+    if (co && !v) { v = document.createElement('span'); v.className = 'tv-vong'; v.setAttribute('aria-hidden', 'true'); a.prepend(v); }
+    if (!co && v) v.remove();
+    if (co) { const t = tre || ds[0], hau = ds.length > 1 ? ' +' + (ds.length - 1) : '';
+      a.dataset.tip = tre ? `${TEN[a.dataset.man]} — ${t.nhan} · No answer after ${tuoi(t)} s${hau}` : `${TEN[a.dataset.man]} — ${t.nhan} · ${tuoi(t)} s${hau}`;
+      a.setAttribute('aria-label', tre ? `${TEN[a.dataset.man]}, no answer yet: ${t.nhan}` : `${TEN[a.dataset.man]}, running: ${t.nhan}`); }
+    else { a.dataset.tip = a.dataset.tipGoc; a.removeAttribute('aria-label'); }
+  });
+  // Dải: chỉ tác vụ của màn đang xem, từ 8 s
+  const cua = p.tasks.filter((t) => t.man === p.cur && now() - t.t0 >= 8000).sort((x, y) => x.t0 - y.t0)[0];
+  let d = p.el.querySelector('.tv-dai');
+  if (!cua || !p.dai) { if (d) d.remove(); return; }
+  if (!d) {
+    d = document.createElement('div'); d.className = 'tv-dai'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span class="tv-vong" aria-hidden="true"></span><span class="tv-chu"></span>` + (cua.huyDuoc === false ? '' : `<button type="button" class="btn ghost sm">Cancel</button>`);
+    const b = d.querySelector('button'); if (b) b.onclick = () => huy(p, cua, b);
+    p.el.querySelector('.tb-phai').prepend(d);
+  }
+  const s = tuoi(cua), warn = s > cua.han + 15;
+  d.classList.toggle('warn', warn);
+  d.querySelector('.tv-chu').textContent = warn ? `${cua.nhan} · No answer after ${s} s — Jig is still waiting`
+    : `${cua.nhan}${cua.lo ? ` · ${cua.lo.n} of ${cua.lo.tong}` : ''} · waiting for ${cua.nguon || 'an answer'} · ${s} s`;
+}
+function huy(p, t, b) {
+  if (b.disabled) return; b.disabled = true; b.textContent = 'Cancelling…';
+  setTimeout(() => { p.tasks = p.tasks.filter((x) => x !== t); veChiBao(p); t.khiHuy && t.khiHuy(p); }, 600);
+}
+
+// ── Tip rail cố định (M-K13): shell vẽ một .rail-tip cạnh mục đang rê hay focus; cập nhật mỗi nhịp vì giây đổi ──
+let tipEl = null, tipCua = null;
+function veTip() { if (!tipCua || !tipCua.isConnected) { if (tipEl) tipEl.hidden = true; return; }
+  if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'rail-tip'; tipEl.setAttribute('role', 'tooltip'); document.body.append(tipEl); }
+  const r = tipCua.getBoundingClientRect(), phai = document.documentElement.classList.contains('rail-phai');
+  tipEl.hidden = false; tipEl.textContent = tipCua.dataset.tip; tipEl.style.top = (r.top + r.height / 2) + 'px';
+  if (phai) { tipEl.style.left = ''; tipEl.style.right = (innerWidth - r.left + 10) + 'px'; } else { tipEl.style.right = ''; tipEl.style.left = (r.right + 10) + 'px'; } }
+let tipGhim = null;
+document.addEventListener('mouseover', (e) => { const a = e.target.closest && e.target.closest('.rail [data-tip]'); tipCua = a || tipGhim; veTip(); });
+document.addEventListener('focusin', (e) => { const a = e.target.closest && e.target.closest('.rail [data-tip]'); if (a) { tipCua = a; veTip(); } });
+
+// ── Khung ──
+const S = (giay) => now() - giay * 1000;
+const FRAMES = [
+  { ten: '1 · Two screens running', ghi: 'Đang xem <b>Argo CD</b> (không có tác vụ nên không có dải). Rail: <b>GitLab</b> có vòng (tip «GitLab — Approving 3 MRs · 14 s»), <b>Jenkins</b> có vòng, tip đang hiện: tác vụ lâu nhất kèm «+1». Vòng ở góc trên trái, không đè số <b>3</b> của Waiting. Rê chuột lên GitLab để xem tip.',
+    panes: [{ cur: 'argo', so: { cho: '3', ssh: '2' }, dai: 'top', tip: 'jenkins', view: () => viewArgo(),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 14, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }, { man: 'jenkins', nhan: 'Reading the build plan', nguon: 'Jenkins', giay: 9, han: 60 }] }] },
+  { ten: '2 · 1–8 s', ghi: 'Đang xem <b>GitLab</b>, tác vụ bắt đầu từ 4 s: chỉ vòng ở rail và <code>.spin</code> trên nút của màn, <b>chưa có dải</b>. Để đồng hồ chạy: tới 8 s dải hiện ở topbar. (0–1 s: không có gì, kể cả vòng.)',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 4, han: 90 }] }] },
+  { ten: '3 · Strip at 12 s', ghi: 'Đang xem <b>GitLab</b> ở 12 s: dải <b>«Approving 3 MRs · waiting for GitLab · N s»</b> + <b>Cancel</b> đứng đầu mép phải topbar, trước Connections. Giây tăng 1 Hz. Jenkins vẫn chạy ở màn khác: chỉ rail báo.',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 12, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }] }] },
+  { ten: '4 · Warn', ghi: 'Đang xem <b>Argo CD</b>, <code>han</code> = 90 s, đã 106 s (quá han + 15): dải chuyển <b>warn</b> «Syncing 4 apps · No answer after N s — Jig is still waiting». Không tự huỷ; <b>Cancel vẫn còn</b>.',
+    panes: [{ cur: 'argo', so: { cho: '3' }, dai: 'top', view: () => viewArgo('sync'),
+      tasks: [{ man: 'argo', nhan: 'Syncing 4 apps', nguon: 'Argo CD', giay: 106, han: 90 }] }] },
+  { ten: '4c · Rail warn', ghi: 'Đang xem <b>Argo CD</b>: không có dải. <b>Jenkins</b> có <code>han</code> 120 s, đã 140 s (quá han + 15): vòng rail chuyển <b>warn</b> (<code>.chay.tre</code>), tip cố định «Jenkins — Triggering 4 builds · No answer after N s». <b>SSH</b> có tác vụ không huỷ được (<code>huyDuoc:false</code>, han 300 s, đã 330 s) cũng <code>.tre</code>: warn hiện ở màn không có dải. Bật <b>Calm</b> (hay mở <code>#k=5&amp;calm</code>) thì thành chấm vàng tĩnh.',
+    panes: [{ cur: 'argo', so: { cho: '3', ssh: '2' }, dai: 'top', tip: 'jenkins', view: () => viewArgo(),
+      tasks: [{ man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 140, han: 120 }, { man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 330, han: 300, huyDuoc: false }] }] },
+  { ten: '5 · Cancel a batch', ghi: 'Lô 5 MR, đã duyệt 2 (dải có «2 of 5»). Bấm <b>Cancel</b>: nút thành «Cancelling…» ~600 ms, dải và vòng rail mất, toast <b>info</b> (không phải lỗi đỏ) «Cancelled. 2 of 5 MRs were already approved.». MR 3–5 không đổi. Bấm «Replay frame» để xem lại.',
+    panes: [{ cur: 'git', so: { cho: '5' }, dai: 'top', view: () => viewGit(['ok', 'ok', 'run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 5 MRs', nguon: 'GitLab', giay: 19, han: 150, lo: { n: 2, tong: 5 },
+        khiHuy: (p) => { p.el.querySelector('.view').innerHTML = viewGit(['ok', 'ok', 'cho', 'cho', 'cho'], `<button type="button" class="btn primary sm">${icon('check')}Approve 3</button>`); toast('Cancelled. 2 of 5 MRs were already approved.', 'info'); } }] }] },
+  { ten: '6 · Cancel a sent write (Q-L2)', ghi: 'Một lệnh ghi đơn đã gửi đi (Merge một MR), chưa có trả lời. Q-L2 (Authority đồng ý 2026-12-10): vẫn cho Cancel, thôi chờ, <b>không tự thử lại</b>. Bấm <b>Cancel</b>: toast info «Cancelled. The merge request was sent; Jig did not get an answer. Check GitLab.», trạng thái MR «Result unknown».',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewMr('run'),
+      tasks: [{ man: 'git', nhan: 'Merging !418', nguon: 'GitLab', giay: 47, han: 120,
+        khiHuy: (p) => { p.el.querySelector('.view').innerHTML = viewMr('unk'); toast('Cancelled. The merge request was sent; Jig did not get an answer. Check GitLab.', 'info'); } }] }] },
+  { ten: '7 · Failed', ghi: 'So ba trạng thái: <b>đang chờ</b> (tím, khung 3), <b>chờ lâu</b> (vàng, khung 4), <b>hỏng</b> (đây). Lỗi thật vẫn là toast <b>err</b> của màn «Not finished after 90 s: argo sync»; tác vụ đã gỡ nên không còn dải, không còn vòng rail.',
+    panes: [{ cur: 'argo', so: { cho: '3' }, dai: 'top', view: () => viewArgo('hong'), tasks: [], toast: ['Not finished after 90 s: argo sync', 'err'] }] },
+  { ten: '8 · Reduced motion / Calm', calm: true, ghi: 'Bật <code>.st-calm</code> (cùng luật với <code>@media (prefers-reduced-motion:reduce)</code> có trong tệp; bật Reduce motion ở macOS cũng thấy). Vòng ở rail và dải thành <b>chấm tĩnh</b> (<code>animation:none</code>), <b>số giây vẫn đếm</b>. Spinner trên nút của màn (<code>.spin</code>) ngoài phạm vi M-K13.',
+    panes: [{ cur: 'git', so: { cho: '3' }, dai: 'top', view: () => viewGit(['run', 'hang', 'hang'], nutSpin('Approving…')),
+      tasks: [{ man: 'git', nhan: 'Approving 3 MRs', nguon: 'GitLab', giay: 12, han: 90 }, { man: 'jenkins', nhan: 'Triggering 4 builds', nguon: 'Jenkins', giay: 41, han: 120 }] }] },
+  { ten: '9 · SSH: rail only (Q-V1 a)', ghi: 'Màn SSH ẩn topbar (full-view), nên dải topbar không bao giờ hiện ở đây. Q-V1 chốt <b>(a)</b>: SSH chỉ báo trên rail (tip có nhãn và giây), không có Cancel từ shell.',
+    panes: [
+      { cur: 'ssh', so: { cho: '3', ssh: '2' }, full: true, dai: null, tip: 'ssh', view: viewSsh,
+        tasks: [{ man: 'ssh', nhan: 'Uploading release.tar.gz', nguon: 'app-sit-01', giay: 23, han: 300 }] }] },
+];
+
+let hien = 0;
+function moKhung(i) {
+  hien = i; const f = FRAMES[i];
+  document.querySelectorAll('#pt-khung .btn').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+  $('#pt-ghi').innerHTML = f.ghi;
+  document.querySelectorAll('.toasts').forEach((n) => n.remove());
+  if (f.calm) $('#o-calm').checked = true;
+  document.documentElement.classList.toggle('st-calm', $('#o-calm').checked);
+  tipGhim = null; tipCua = null;
+  const st = $('#stage'); st.className = 'stage' + (f.panes.length > 1 ? ' hai' : ''); st.innerHTML = ''; PANES.length = 0;
+  f.panes.forEach((c) => {
+    const el = document.createElement('div'); el.className = 'pane';
+    el.innerHTML = (c.nhan ? `<div class="pane-ten">${c.nhan}<span>${c.phu || ''}</span></div>` : '')
+      + `<div class="app">${railHtml(c.cur, c.so)}<div class="main">${c.full ? '' : topbarHtml(c.cur)}<main class="view${c.full ? ' full' : ''}">${c.view()}</main></div></div>`;
+    st.append(el);
+    const p = { el, cur: c.cur, dai: c.dai, tasks: c.tasks.map((t) => ({ ...t, t0: S(t.giay) })) };
+    PANES.push(p); veChiBao(p);
+    if (c.tip && !tipGhim) tipGhim = el.querySelector(`.rail-item[data-man=${c.tip}]`);
+    if (c.toast) toast(...c.toast);
+  });
+  tipCua = tipGhim; veTip();
+}
+$('#pt-khung').insertAdjacentHTML('beforeend', FRAMES.map((f, i) => `<button type="button" class="btn sm" data-i="${i}">${f.ten}</button>`).join(''));
+$('#pt-khung').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b) moKhung(+b.dataset.i); };
+$('#o-calm').onchange = (e) => document.documentElement.classList.toggle('st-calm', e.target.checked);
+$('#o-icon').onchange = (e) => document.documentElement.classList.toggle('rail-icon', e.target.checked);
+$('#o-dung').onchange = (e) => { if (e.target.checked) { dungLuc = Date.now(); dung = true; } else { const lech = Date.now() - dungLuc; dung = false; PANES.forEach((p) => p.tasks.forEach((t) => { t.t0 += lech; })); } };
+$('#o-lai').onclick = () => moKhung(hien);
+// Mở thẳng khung qua #k=<số> (để chụp ảnh): #k=5, #k=8&icon
+const q = new URLSearchParams(location.hash.slice(1));
+if (q.has('icon')) { $('#o-icon').checked = true; document.documentElement.classList.add('rail-icon'); }
+if (q.has('calm')) $('#o-calm').checked = true;
+moKhung(Math.max(0, Math.min(FRAMES.length - 1, (+q.get('k') || 1) - 1)));
+setInterval(() => { PANES.forEach(veChiBao); veTip(); }, 1000);
+</script>
+</body></html>

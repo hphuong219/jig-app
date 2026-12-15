@@ -31,6 +31,7 @@ Màn Jenkins (FR-215): đường, bảng phạm vi, trang. Đường 1.22 không
 | GET | `/jenkins/so-sanh` | – | project_get |
 | GET | `/jenkins/vi-sao?url=` | – | project_get |
 | GET | `/jenkins/log-tu?url=&tu=` | – | project_get |
+| GET | `/jenkins/argo?env=&repo=` | – | project_get (cột Argo: pod và image trên Argo, nguon/argo/anh.py, đệm 10 giây) |
 | POST | `/jenkins/replay/ke-hoach`, `/jenkins/replay` | – | project_post |
 | POST | `/jenkins/helm/ke-hoach`, `/jenkins/helm` | – | project_post |
 | POST | `/jenkins/rebuild` | – | project_post |

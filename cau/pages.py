@@ -8,7 +8,13 @@ from pathlib import Path
 
 from cau import config
 
-THEME = (config.UI_DEV / "theme" / "midnight.css").read_text(encoding="utf-8")  # FR-167: nguồn màu duy nhất
+# FR-167, F-L1 (theme Frost 2026-12-14): mọi ui/theme/*.css, midnight trước (cũng là :root mặc định), còn lại theo tên. Thứ tự lớp khai một lần ở đầu:
+# @layer ui (ui/ui.css), man (CSS của màn), theme (trang trí riêng của theme, nếu cần thắng màn). Token theme nằm ngoài layer như cũ.
+THEMES = sorted((p for p in (config.UI_DEV / "theme").glob("*.css")), key=lambda p: (p.stem != "midnight", p.stem))
+THEME_IDS = [p.stem for p in THEMES]
+THEME = "@layer ui, man, theme;\n" + "".join(p.read_text(encoding="utf-8") for p in THEMES)
+# F-L2: script đầu <head> của mọi trang HTML (cau/server.py _send gọi dau): đặt data-theme từ jig-giao-dien.ten_theme trước lần vẽ đầu
+HEAD_JS = "<script>" + (config.UI_DEV / "theme-dau.js").read_text(encoding="utf-8").replace("__THEMES__", json.dumps(THEME_IDS)) + "</script>"
 UI = THEME + "".join((config.UI_DEV / t).read_text(encoding="utf-8") for t in ("token.css", "thanh-phan.css"))  # trang 1.22: bí danh token cũ trên Midnight
 CSS = UI + (config.UI_DEV / "trang.css").read_text(encoding="utf-8")
 # FR-169: trang dựng theo prototype: theme + ui/ui.css (@layer ui), CSS của màn đặt trong @layer man. Không có token.css, thanh-phan.css của 1.22.
@@ -32,6 +38,12 @@ def tool_page(page: str, shared: str) -> bytes:
     """Trang Công cụ (FR-126) đã ghép, điền phần chung và hằng của Project lúc trả. __MIDNIGHT__: theme và ui.css của trang dựng theo prototype."""
     return (page.replace("__MIDNIGHT__", MIDNIGHT).replace("__CSS__", CSS).replace("__CHUNG__", shared).replace("__ENV__", json.dumps(config.ENV_ORDER))
             .replace("__REPO__", json.dumps(config.SERVICES)).encode("utf-8"))
+
+
+def dau(body: bytes) -> bytes:
+    """F-L2: chèn HEAD_JS ngay sau <head> đầu tiên của trang HTML; trang không có <head> thì giữ nguyên."""
+    i = body.find(b"<head>")
+    return body if i < 0 else body[:i + 6] + HEAD_JS.encode("utf-8") + body[i + 6:]
 
 
 def module(name: str) -> bytes | None:

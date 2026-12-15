@@ -243,3 +243,79 @@
 .ag-lo-list{max-height:260px;overflow-y:auto;gap:var(--s-2)}
 .ag-lo-list .ag-diff{margin:0 0 0 var(--s-3);vertical-align:middle}
 ul.ag-lo-list{margin:var(--s-2) 0 0;padding-left:18px;display:flex;flex-direction:column}
+/* FR-291 (AC-551, M-A13): khối «Other apps» dưới bảng, theo design system (.card, .row, .badge, .btn ghost sm, .empty có sẵn); chỉ bố cục.
+   Lưới riêng 6 cột (không cột ô chọn, không cột nút ghi), không dùng .ag-row để lưới 8 cột của bảng và phím ↑↓ không đổi */
+.ag-oth{margin-top:var(--s-5)}
+.ag-oth-head{display:flex;align-items:baseline;gap:var(--s-4);padding:var(--s-3) var(--s-6);border-bottom:1px solid var(--line)}
+.ag-oth-row{grid-template-columns:minmax(170px,1fr) 128px 112px 88px minmax(0,180px) auto;align-items:center}
+.ag-oth-row .ag-r{display:flex;gap:var(--s-2);justify-content:flex-end}
+.ag-oth-con{margin:0;padding:var(--s-3) var(--s-6);font-size:var(--fs-xs)}
+/* ── Theme Frost (PRD theme Frost 2026-12-14, A-F1…A-F5): chỉ dưới html[data-theme="frost"], chỉ token; chỉ thêm luật, luật gốc ở trên giữ nguyên (Midnight không đổi;
+   argo_midnight.test.cjs, argo_lo.test.cjs đọc nguyên văn lưới, .ag-detail). .ag-card, .ag-cmp là .card nên rim, vân, --fr-card-grad, bóng sâu có sẵn ở ui.css (F-V4)
+   bằng background-image: không pseudo-element, không đổi overflow:visible (menu ⋯, Links, tooltip [data-tip]::after z-index 95 không bị cắt hay che). */
+/* A-F2: ô KPI kiểu .stitch-kpi; loại .skel (nền gradient của .skel phải còn), ::after là vạch đáy nên không dùng */
+html[data-theme="frost"] .ag-stat:not(.skel){background-image:var(--fr-kpi-grad);box-shadow:var(--fr-kpi-shadow)}
+html[data-theme="frost"] .ag-stat:not(.skel):hover{box-shadow:var(--fr-kpi-shadow),0 0 0 1px var(--line-strong)}
+/* A-F1: --accent-grad Frost trắng → xám sương, nửa nào của dải 200% cũng gần một màu: vệt chạy dùng tím «đang chạy» với đỉnh trắng (chênh ~2,8:1). Giữ shimmer 1.6s, size 200% */
+html[data-theme="frost"] .ag-bar-track i{background-image:linear-gradient(90deg,var(--run) 0%,var(--accent) 50%,var(--run) 100%)}
+/* A-F5: agLine bắt đầu ở opacity .2 nên nền --accent-soft (12 % trắng) gần như không thấy trên .log: dòng mới dùng nền nhấn đậm hơn, keyframe gốc giữ nguyên */
+html[data-theme="frost"] .ag-ln.new{--accent-soft:color-mix(in srgb,var(--accent) 40%,transparent)}
+/* Rê dòng: --surface-2 lẫn vào lớp phủ gradient đầu thẻ; phủ trắng mờ như màn Git (dòng mở, đang chạy việc, khung xương giữ nền riêng) */
+html[data-theme="frost"] .ag-item:not(.open):not(.busy)>.ag-row:not(.ag-skel):hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+/* ── Đợt 2 V2-AG (Authority 2026-12-15 Q4–Q5: Frost theo zip, đổi cả cỡ/bố cục; số đo doi-chieu/git-argo.md R1…R16). Chỉ thêm luật dưới Frost, Midnight không đổi;
+   hằng lưới prototype và .ag-detail ở trên giữ nguyên văn (test đọc). */
+/* Cột nội dung Frost 1088 px: lưới cột gọn lại để bảng (cả khi có cột Project) không tràn thẻ; cột đầu 50 + gap 8 giữ, .ag-detail vẫn thẳng cột tên */
+html[data-theme="frost"] .ag-row{grid-template-columns:50px minmax(150px,1fr) 136px 120px 112px 56px 80px 214px;gap:var(--s-4)}
+html[data-theme="frost"] .ag-card.ag-many .ag-row{grid-template-columns:50px 80px minmax(130px,1fr) 128px 112px 110px 52px 76px 214px}
+@media (max-width:1320px){html[data-theme="frost"] .ag-row{grid-template-columns:48px minmax(140px,1fr) 128px 116px 108px 52px 76px 210px;gap:var(--s-3)}html[data-theme="frost"] .ag-card.ag-many .ag-row{grid-template-columns:48px 76px minmax(120px,1fr) 124px 110px 106px 50px 72px 210px}}
+/* R1–R2: KPI 66 px, đệm 16, bo 16, số 24/600, nhãn 12/500; viền theo trạng thái 25 % (rê 50 %), Progressing viền tím thẻ nổi, All viền trắng 40 % nền --surface-3 */
+html[data-theme="frost"] .ag-stat{min-height:66px;padding:var(--s-6);border-radius:var(--r-5);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .ag-stat b{font-size:var(--fs-2xl);font-weight:600}
+html[data-theme="frost"] .ag-stat:is(.ok,.err,.warn):not(.skel):not([aria-pressed=true]){border-color:color-mix(in srgb,var(--c) 25%,transparent)}
+html[data-theme="frost"] .ag-stat.run:not(.skel):not([aria-pressed=true]){border-color:var(--fr-hi-border)}
+html[data-theme="frost"] .ag-stat:is(.ok,.run,.err,.warn):not(.skel):hover{border-color:color-mix(in srgb,var(--c) 50%,transparent)}
+html[data-theme="frost"] .ag-stat.all:not(.skel):not([aria-pressed=true]){border-color:color-mix(in srgb,var(--accent) 40%,transparent);background-color:var(--surface-3)}
+/* R4: dòng Degraded tô đỏ nhạt (rê đậm hơn), ô loại nền đỏ đặc + icon đỏ + viền đỏ 40 %; loại dòng đang chạy việc, đang chọn */
+html[data-theme="frost"] .ag-item:not(.busy):has(.ag-health.h-Degraded)>.ag-row:not(.sel){background:color-mix(in srgb,var(--err) 6%,transparent)}
+html[data-theme="frost"] .ag-item:not(.busy):has(.ag-health.h-Degraded)>.ag-row:not(.sel):hover{background:color-mix(in srgb,var(--err) 10%,transparent)}
+/* R5: ô loại 28, bo 12, viền 1 px */
+html[data-theme="frost"] .ag-kind{width:28px;height:28px;border-radius:var(--r-4);box-shadow:inset 0 0 0 1px var(--line)}
+html[data-theme="frost"] .ag-item:has(.ag-health.h-Degraded) .ag-kind{background:var(--fr-err-bg);color:var(--err);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--err) 40%,transparent)}
+/* R6: tag mono 13 cao 26 nền lõm (nền, viền ở .tag Frost), commit 13 --ink-2 */
+html[data-theme="frost"] .ag-tag,html[data-theme="frost"] .ag-cmp .tag{height:26px;font-size:var(--fs-sm)}
+html[data-theme="frost"] .ag-cm{font-size:var(--fs-sm);color:var(--ink-2)}
+/* R7: OutOfSync nền --surface-3, chữ vàng, viền vàng 40 % (Synced: .badge.ok Frost đã có viền 30 %) */
+html[data-theme="frost"] .ag-oos{background:var(--surface-3);color:var(--warn);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 40%,transparent)}
+html[data-theme="frost"] .ag-oos:hover{box-shadow:inset 0 0 0 1px var(--warn)}
+/* R8: Sync trên dòng: nền --surface-3, viền vàng 50 %, chữ vàng, không quầng; rê tô vàng đặc như gốc */
+html[data-theme="frost"] .ag-sync{background:var(--surface-3);border-color:color-mix(in srgb,var(--warn) 50%,transparent);color:var(--warn)}
+html[data-theme="frost"] .ag-sync:hover:not(:disabled){background:var(--warn);border-color:var(--warn);color:var(--ink-inv)}
+/* R9: chip Signed in xanh như zip (Not signed in / Not set giữ trung tính) */
+html[data-theme="frost"] .ag-token{height:26px;padding:0 var(--s-5);font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .ag-token:has(>.dot.ok){background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent);color:var(--ok-ink)}
+/* R10: Health 12/500, Why? gạch chân --ink-2 */
+html[data-theme="frost"] .ag-health{font-size:var(--fs-xs)}
+html[data-theme="frost"] .ag-why{color:var(--ink-2);font-weight:500}
+/* R11: dòng mở không đổi nền; chi tiết là giếng tối (--fr-sunken) — lõm, không nổi; hộp Pods/Resources nền thẻ, bo 16, Resources đệm 16 */
+html[data-theme="frost"] .ag-item.open:not(.busy)>.ag-row:not(.sel){background:transparent}
+html[data-theme="frost"] .ag-detail{background:color-mix(in srgb,var(--fr-sunken) 90%,transparent)}
+html[data-theme="frost"] .ag-item:last-child>.ag-detail:last-child{border-radius:0 0 23px 23px}
+html[data-theme="frost"] .ag-d-pods .list,html[data-theme="frost"] .ag-d-res dl{border-radius:var(--r-5);background:var(--surface)}
+html[data-theme="frost"] .ag-d-res dl{padding:var(--s-6)}
+/* R12: hàng pod 36 px, tên 13; Running xanh, Logs chữ sáng, Delete chữ đỏ (nút trơn như link của zip) */
+html[data-theme="frost"] .ag-pod{grid-template-columns:10px minmax(0,1fr) 132px 42px 64px auto;min-height:36px;font-size:var(--fs-sm)}
+html[data-theme="frost"] .ag-pod .muted{color:var(--ok-ink)}
+html[data-theme="frost"] .ag-pod .ag-r .btn{padding:0 var(--s-3)}
+html[data-theme="frost"] .ag-pod [data-a=podlog]{color:var(--ink)}
+html[data-theme="frost"] .ag-pod [data-a=delpod]:not(:disabled){color:var(--err-ink)}
+/* R13: đầu bảng app sáng hơn (--ink 85 %) như zip */
+html[data-theme="frost"] .ag-card .row.head{color:color-mix(in srgb,var(--ink) 85%,transparent)}
+/* R14: ba ô tóm tắt của Why? kiểu KPI (thẻ lồng trong ngăn kéo đã phẳng ở ui.css) */
+html[data-theme="frost"] .ag-why-sum>div{border-radius:var(--r-5);background-image:var(--fr-kpi-grad);box-shadow:var(--fr-kpi-shadow)}
+/* R15: thân log mono 13 */
+html[data-theme="frost"] .ag-lg{font-size:var(--fs-sm)}
+/* R16: chú thích cuối 14, icon 16 */
+html[data-theme="frost"] .ag-foot:not(.ag-none){font-size:var(--fs-md)}
+html[data-theme="frost"] .ag-foot svg{width:16px;height:16px}
+/* R17: chấm env 6 px trước tên cột env ở Compare (phần tử chỉ vẽ ở Frost, argo.js envDot) */
+html[data-theme="frost"] .ag-cmp-row.head .ag-cmp-env{display:inline-block;width:6px;height:6px;margin-right:var(--s-3);vertical-align:1px;box-shadow:none}

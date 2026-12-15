@@ -111,6 +111,28 @@ def outside_view(items: list, futures: dict) -> dict:
     return {"ds": found, "dem": len(found), "loi": name(unread), "dang_doc": name(reading), "ma_loi": code(unread), "ma_doc": code(reading)}
 
 
+def outside_peek(items: list, start: bool = True) -> dict:
+    """AC-459: Project ngoài workspace cho /cho/doc, không chờ. Có đệm thì trả theo đệm (kể cả đã hết hạn); chưa có thì «reading…».
+    Đệm hết hạn hay chưa có thì đọc ở nhóm luồng riêng (start), không đọc lại theo Refresh; đọc nền khi màn ẩn (start=False) không đọc gì."""
+    now, found, unread, reading = time.time(), [], [], []
+    with lock:
+        for p in items:
+            c, f = cache.get(p["ma"]), outside_running.get(p["ma"])
+            if start and (not c or c[0] <= now) and (not f or f.done()):
+                f = outside_running[p["ma"]] = outside_pool.submit(contextvars.copy_context().run, read_project, p, False)
+            if not c:
+                if f and not f.done():
+                    reading.append(p)
+                elif f and f.exception():
+                    unread.append(p)
+                continue
+            if c[2]["loi"]:
+                unread.append(p)
+            found += [*c[2]["build"], *c[2]["mr"]]
+    name, code = (lambda ds: [p["ten"] for p in ds]), (lambda ds: [p["ma"] for p in ds])
+    return {"ds": found, "dem": len(found), "loi": name(unread), "dang_doc": name(reading), "ma_loi": code(unread), "ma_doc": code(reading)}
+
+
 def view(new: bool = False) -> dict:
     """FR-131: danh sách, số đếm, lỗi và mốc giờ chỉ của workspace đang dùng; phần ngoài ở `ngoai`."""
     ws = workspaces.active()

@@ -1,0 +1,4 @@
+# Vân tay SHA-1 của chứng chỉ ký «Jig Release Signing» (AC-627, FR-296). phat-hanh.sh chỉ nhận app có DR mang certificate leaf = H"<giá trị dưới>".
+# Một dòng: 40 ký tự hex, không dấu hai chấm. Lấy bằng: security find-certificate -c "Jig Release Signing" -Z ~/Library/Keychains/jig-ky.keychain-db | grep SHA-1
+# CHUA_CO = chưa ghim, phat-hanh.sh dừng. Xem CONTRIBUTING.md §5.
+006088F723FE1368ABAA1F4565633717424807E5

@@ -12,7 +12,7 @@ from urllib.parse import parse_qs
 
 import du_an
 
-from cau import config, workspaces
+from cau import config, runner, workspaces
 
 HEADER = "X-Jig-Project"
 WS_HEADER = "X-Jig-Workspace"
@@ -155,7 +155,31 @@ def default_scope(ws: str | None):
     return du_an.scope_selected()
 
 
+CANCEL_PATH = "/tac-vu/huy"
+
+
 def open_scope(method: str, path: str, headers, query: str = ""):
+    """Phạm vi Project (_open_scope) cộng tác vụ của X-Jig-Task (D-102, AC-474): id sai khuôn là 400; id đã bị Cancel thì không chạy gì,
+    trả {huy, chua_gui}; còn lại cả yêu cầu chạy trong runner.task(id) để Cancel giết được tiến trình con nó mở."""
+    sent = [x.strip() for x in headers.get_all(runner.TASK_HEADER) or []]
+    tid = sent[0] if sent else ""
+    if sent and (len(set(sent)) != 1 or not runner.TASK_ID.fullmatch(tid)):
+        return None, ({"loi": "Bad request: " + runner.BAD_TASK}, 400)
+    scope, refuse = _open_scope(method, path, headers, query)
+    if refuse or not tid:
+        return scope, refuse
+    if path != CANCEL_PATH and runner.cancelled(tid):
+        return None, (dict(runner.NOT_SENT), 200)
+    return _with_task(scope, tid), None
+
+
+@contextmanager
+def _with_task(scope, tid: str):
+    with scope, runner.task(tid):
+        yield
+
+
+def _open_scope(method: str, path: str, headers, query: str = ""):
     """(phạm vi, None) hay (None, (thân, mã HTTP)); thân là chuỗi thì là câu của trang báo lỗi. Đường ghi: thiếu header (khi đã bắt buộc) hay sai mã Project, mã workspace là 400,
     Project ngoài workspace của yêu cầu là 403. Đường đọc thiếu header: theo Project đang dùng; workspace lạ: All projects. Trang: mã lạ thì báo lỗi.
     Đường của cả Mac: POST chạy ngoài phạm vi Project, GET theo header nếu đúng; riêng đổi Project thì workspace lạ cũng bị từ chối."""

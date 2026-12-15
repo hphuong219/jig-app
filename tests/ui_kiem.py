@@ -55,6 +55,15 @@ def midnight() -> dict[str, str]:
     return {**theme, **token(re.sub(r"/\*.*?\*/", "", read("ui/token.css"), flags=re.S).split("@media")[0])}
 
 
+def theme_block(file: str, ten: str) -> dict[str, str]:
+    """Token màu của khối html[data-theme="<ten>"] trong một tệp theme (bỏ token trang trí --fr-*), cộng bí danh 1.22 của ui/token.css."""
+    s = re.sub(r"/\*.*?\*/", "", read(file), flags=re.S)
+    i = s.index(f'html[data-theme="{ten}"]')
+    block = s[s.index("{", i) + 1:s.index("\n}", i)]
+    own = {k: v for k, v in token(block).items() if not k.startswith("--fr-")}
+    return {**own, **token(re.sub(r"/\*.*?\*/", "", read("ui/token.css"), flags=re.S).split("@media")[0])}
+
+
 def decode(table: dict[str, str], name: str, base: str = "--surface") -> str:
     """Màu đặc #RRGGBB của token: lần theo var(); màu có kênh alpha (#RRGGBBAA, như -soft) trộn lên nền base như trình duyệt vẽ."""
     v = table[name]
@@ -97,7 +106,8 @@ has = set(re.findall(r"\.(j-[\w-]+)", part))
 correct = set(re.findall(r"\bj-[a-z]+(?:-[a-z]+)*(?:--[a-z-]+)?", re.sub(r"--ic-[\w-]+", "", bridge + frame)))
 check("AC-56", "mọi class j-* đang dùng đều có định nghĩa", correct <= has, " ".join(sorted(correct - has)))
 check("AC-56", "mọi component có mặt ở trang tham khảo", all(c in sample for c in has), " ".join(sorted(c for c in has if c not in sample)))
-check("AC-56", "chốt FR-18 còn nguyên khi đổi hình thức: ô secret vẫn che, nút Show vẫn đổi lớp", ".truong input.an{-webkit-text-security:disc}" in page and "if(d.bi_mat)i.classList.add('an')" in bridge and "i.classList.toggle('an')" in bridge)
+# AC-392: bỏ kiểm «chốt FR-18: ô secret vẫn che, nút Show vẫn đổi lớp» — nó soi trang Secrets 1.22 (secret.js) đã gỡ; màn Midnight (sm.js) hiện value thẳng (M-SM12),
+# chưa có che + Show từng field. Trả lại ở AC-384/AC-385 (che value PROD, Show từng field).
 check("AC-56", "thanh-phan.css có hover, focus, disabled", all(t in part for t in (":hover", ":focus", ":disabled")))
 light = dark = midnight()
 GRANTS = [("--ink", "--surface", 7), ("--ink", "--bg", 7), ("--muted", "--surface", 4.5), ("--muted", "--bg", 4.5), ("--accent-ink", "--accent-soft", 4.5), ("--accent-ink", "--surface", 4.5), ("--on-accent", "--accent", 4.5), ("--on-nang", "--nang", 4.5),
@@ -112,17 +122,52 @@ GRANTS += [(f"--tm-{t}", "--tm-background", 3) for t in ("red", "green", "yellow
 # Q-M12 (M-K8): chữ phụ --ink-3 và viền ô nhập --line-control nâng vừa đủ sàn; chữ Midnight trên mọi bề mặt
 GRANTS += [("--ink-3", "--surface-3", 4.5), ("--ink-3", "--surface", 4.5), ("--ink-2", "--surface-3", 4.5), ("--line-control", "--surface-3", 3), ("--line-control", "--surface", 3),
            ("--ok-ink", "--ok-soft", 4.5), ("--warn-ink", "--warn-soft", 4.5), ("--err-ink", "--err-soft", 4.5), ("--info-ink", "--info-soft", 4.5), ("--run-ink", "--run-soft", 4.5)]
-for name, table in (("Midnight", light),):
+frost = {**light, **theme_block("ui/theme/frost.css", "frost")}  # F-V1: Frost trên nền token không phải màu của Midnight (font, cỡ: chung)
+for name, table in (("Midnight", light), ("Frost", frost)):
     poor = [f"{a}/{c} {contrast(decode(table, a), decode(table, c)):.2f}<{m}" for a, c, m in GRANTS if contrast(decode(table, a), decode(table, c)) < m]
     check("AC-56", f"tương phản chữ và nền đạt ở theme {name}", not poor, " ".join(poor))
 
-# AC-260: bộ token đúng tên và giá trị prototype/theme/midnight.css; chỉ lệch có mã §9 (M-K8 --ink-3, --line-control; M-K5 --t-*, --tm-*)
+# AC-260: bộ token đúng tên và giá trị prototype/theme/midnight.css; chỉ lệch có mã §9 (M-K8 --ink-3, --line-control; M-K5 --t-*, --tm-*;
+# M-K12 (D-F9, PRD theme Frost 2026-12-14): Midnight đen trung tính, giá trị mới ghi ở MK12; bản prototype gốc không sửa)
+MK12 = {"--bg": "#08080A", "--bg-grad": "radial-gradient(1200px 600px at 85% -10%, #1C1C1F 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #141416 0%, transparent 55%), #08080A",
+        "--rail": "#0B0B0D", "--surface": "#111113", "--surface-2": "#17171A", "--surface-3": "#1E1E21", "--overlay": "#050506CC", "--glass": "#141416E6",
+        "--line": "#232326", "--line-strong": "#303033", "--ink": "#ECECEE", "--ink-2": "#ABABAE", "--ink-3": "#8C8C8F", "--ink-inv": "#0B0B0D", "--on-accent": "#0B0B0D",
+        "--idle": "#7A7A7D", "--idle-soft": "#7A7A7D1F", "--brand-tile": "#ECECEE", "--scroll": "#363639", "--skeleton-a": "#18181B", "--skeleton-b": "#262629", "--selection": "#FFFFFF33"}
 proto = token(re.sub(r"/\*.*?\*/", "", read("docs/prds/prd-jig-midnight-prototype-2026-11-30/prototype/theme/midnight.css"), flags=re.S))
 mine = token(re.sub(r"/\*.*?\*/", "", read("ui/theme/midnight.css"), flags=re.S))
-sai = [k for k in proto if k != "--ink-3" and " ".join(mine.get(k, "").split()) != " ".join(proto[k].split())]
+sai = [k for k in proto if " ".join(mine.get(k, "").split()) != " ".join(MK12.get(k, proto[k]).split())]
 them = sorted(k for k in mine if k not in proto and k != "--line-control" and not k.startswith(("--t-", "--tm-")))
-check("AC-260", "token Midnight đúng tên và giá trị prototype, chỉ lệch M-K8 (--ink-3 #828BA5, --line-control #636D8C), M-K5 (--t-*, --tm-*)",
-      not sai and not them and mine.get("--ink-3") == "#828BA5" and mine.get("--line-control") == "#636D8C", f"sai {sai} thêm {them}")
+check("AC-260", "token Midnight đúng tên và giá trị prototype, chỉ lệch M-K8 (--ink-3, --line-control), M-K5 (--t-*, --tm-*), M-K12 (đen trung tính)",
+      not sai and not them and mine.get("--line-control") == "#6A6A6D" and "M-K12" in read("ui/theme/midnight.css"), f"sai {sai} thêm {them}")
+
+# F-V6 (M-K12): Midnight không còn sắc lam ở nền, viền, chữ phụ, terminal nền: mọi mã màu của các token này có R, G, B lệch nhau ≤ 3
+TRUNG_TINH = ["--bg", "--bg-grad", "--rail", "--surface", "--surface-2", "--surface-3", "--overlay", "--glass", "--line", "--line-strong", "--line-control", "--ink", "--ink-2", "--ink-3",
+              "--ink-inv", "--idle", "--idle-soft", "--brand-tile", "--scroll", "--skeleton-a", "--skeleton-b", "--selection", "--t-cmt", "--tm-background", "--tm-foreground", "--tm-cursor",
+              "--tm-cursorAccent", "--tm-selectionBackground", "--tm-black", "--tm-white", "--tm-brightBlack", "--tm-brightWhite"]
+def lam(v: str) -> bool:
+    return any(max(c) - min(c) > 3 for c in ([int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in re.findall(r"#([0-9a-fA-F]{6})", v)))
+xanh = [k for k in TRUNG_TINH if k not in mine or lam(mine[k])]
+check("F-V6", "Midnight đen trung tính (M-K12): nền, rail, surface, viền, chữ, overlay, glass, skeleton, scroll, selection, nền terminal R≈G≈B (lệch ≤ 3); nhấn indigo giữ",
+      not xanh and mine.get("--accent") == "#7C8CFF", " ".join(xanh))
+
+# F-V1: Frost có ĐÚNG bộ khoá màu của Midnight (thiếu khoá thì rơi về Midnight qua :root), không khai lại token không phải màu, --on-accent tối, terminal nền = --bg
+mk = set(theme_block("ui/theme/midnight.css", "midnight")) - set(token(read("ui/token.css")))
+fk = set(theme_block("ui/theme/frost.css", "frost")) - set(token(read("ui/token.css")))
+KHONG_MAU = {k for k in mk if k.startswith(("--font", "--mono", "--fs-", "--s-", "--r-", "--h-", "--rail-w", "--ease", "--d-"))}
+check("F-V1", "ui/theme/frost.css: đúng bộ khoá màu của midnight.css (kể cả --t-*, 21 --tm-*), không khai token không phải màu",
+      fk == mk - KHONG_MAU and 'html[data-theme="frost"]' in read("ui/theme/frost.css"), f"thiếu {sorted(mk - KHONG_MAU - fk)} thừa {sorted(fk - (mk - KHONG_MAU))}")
+# F-V1-Q4 (Authority 2026-12-15 Q4: Frost đổi cả cỡ, bố cục như zip): ngoài khối màu, frost.css được có MỘT khối hình học html[data-theme="frost"] riêng, chỉ thang chữ
+# --fs-*, cao nút/ô nhập --h-btn, --h-btn-sm, --h-input và --rail-w; không font (Q3 font hệ thống), không --s-*, --r-*, --d-*, --ease (khung_midnight đọc --ease/--d-* tệp đầu)
+_fr = re.sub(r"/\*.*?\*/", "", read("ui/theme/frost.css"), flags=re.S)
+_khoi = [m.group(1) for m in re.finditer(r'(?m)^html\[data-theme="frost"\]\s*\{(.*?)\n\}', _fr, re.S)]
+_hh = set(token(_khoi[1])) if len(_khoi) == 2 else set()
+_cho = {"--fs-xs", "--fs-sm", "--fs-md", "--fs-lg", "--fs-xl", "--fs-2xl", "--h-btn", "--h-btn-sm", "--h-input", "--rail-w"}
+check("F-V1", "ui/theme/frost.css: đúng hai khối html[data-theme=\"frost\"] (màu, rồi hình học F-V1-Q4); khối hình học chỉ có --fs-*, --h-btn*, --h-input, --rail-w",
+      len(_khoi) == 2 and bool(_hh) and _hh <= _cho and not (set(token(_khoi[0])) & _cho), f"{len(_khoi)} khối, thừa {sorted(_hh - _cho)}")
+check("F-V1", "Frost: --on-accent tối trên nhấn trắng, --tm-background = --bg, --accent-ink khác --ink, hai đầu --accent-grad chênh ≥ 1.5:1, skeleton khác surface",
+      contrast(decode(frost, "--on-accent"), decode(frost, "--accent")) >= 7 and frost["--tm-background"] == frost["--bg"] and frost["--accent-ink"] != frost["--ink"]
+      and contrast(*re.findall(r"#[0-9A-Fa-f]{6}", frost["--accent-grad"])[::2][:2]) >= 1.5 and frost["--skeleton-a"] != frost["--surface"]
+      and all(contrast(decode(frost, f"--tm-{t}"), frost["--tm-background"]) >= 4.5 for t in ("foreground", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack")))
 check("AC-260", "ui/ui.css là component của prototype trong @layer ui; viền .input, .select, .check dùng --line-control (M-K8)",
       read("ui/ui.css").count("@layer ui {") == 1 and ".input,.select{height:var(--h-input);padding:0 var(--s-5);border-radius:var(--r-3);border:1px solid var(--line-control)" in read("ui/ui.css")
       and "border:1.5px solid var(--line-control)" in read("ui/ui.css"))
@@ -156,7 +201,8 @@ check("AC-116", "ui/ không ghim cỡ chữ dưới 12px ngoài token", not lite
 check("AC-116", "ô nhập có viền điều khiển 3:1", "border:1px solid var(--vien-dk)" in rule(".j-o"))
 
 # AC-57: Khung và thanh công cụ gọn
-version = bridge[bridge.index("bar.append("):].split(";")[0]
+ssh_src = "".join(read(f) for f in ssh_files())  # AC-392: chỉ tìm trong mã SSH (thanh công cụ tệp); sm.js của Secrets cũng có bar.append(
+version = ssh_src[ssh_src.index("bar.append("):].split(";")[0]
 check("AC-57", "thanh công cụ tệp không còn Find, Wrap, cỡ chữ, Download, Reload from Host", not any(t in version for t in ("nut('", "mTim", "mNho", "mTo", "mTai", "nap2", "nutNgat")) and "b.nutThem" in version)
 for t, reason in (("'Toggle Word Wrap'", "Wrap"), ("'Decrease Editor Text Size'", "cỡ chữ nhỏ"), ("'Increase Editor Text Size'", "cỡ chữ lớn"), ("'Download File'", "tải về"), ("'Reload File from Host'", "lấy bản trên Host"), ("'Toggle Hidden Files'", "tệp ẩn")):
     check("AC-57", f"Bảng lệnh có đường cho {reason}", t in frame)
@@ -180,7 +226,7 @@ check("FR-168", "rail như prototype: lưới .app rộng --rail-w 72 px rồi v
 # AC-58: terminal theo theme
 check("AC-58", "ttyd không ghim màu, theme đi qua query từ token", "SSH_MAU" not in bridge and co_ma(bridge, "k.url+'?theme='") and co_ma(bridge, "getPropertyValue('--tm-'+t)"))
 items = [t.strip().strip("'") for t in re.search(r"const MAU_TM\s*=\s*\[(.*?)\]", bridge, re.S).group(1).split(",") if t.strip()]  # định dạng Biome: một dòng hay nhiều dòng
-check("AC-58", "đủ token terminal cho mọi khoá theme", all(f"--tm-{t}" in light for t in items) and len(items) == 21)
+check("AC-58", "đủ token terminal cho mọi khoá theme (Midnight và Frost)", all(f"--tm-{t}" in light and f"--tm-{t}" in frost for t in items) and len(items) == 21)
 check("AC-58", "đổi theme hệ thống thì terminal đổi theo", co_ma(bridge, "matchMedia('(prefers-color-scheme: dark)').addEventListener('change'") and co_ma(bridge, "f.src=urlTerm(k)"))
 check("AC-58", "xterm không chừa chỗ thanh cuộn và không phủ cỡ khi đổi kích thước", '"scrollback=0"' in bridge and '"disableResizeOverlay=true"' in bridge and bridge.index('"scrollback=0"') < bridge.index('"fontSize=13"'))
 sys.exit(1 if broken_set else 0)

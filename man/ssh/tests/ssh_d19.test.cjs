@@ -81,6 +81,7 @@ test('D-39 (D-19): chuột phải tab tệp: Show diff, Reload from Host, Wrap L
   const S = await napSsh({ status: open1(), host: FS, tep: { [HOME + '/notes.md']: { kieu: 'chu', co: 3, chu: 'a\nb\nc', ban: '1 3', sua: true, ly_do: '', crlf: false } } });
   await S.ngat(10);
   await S.bam(`.sh-row[data-p="${HOME}/notes.md"]`); await S.ngat(10);
+  await S.bam('[data-mode="code"]'); await S.ngat(10); // AC-462: .md mở ở Preview
   const ta = S.$('.sh-ed-ta'); ta.value = 'a\nX\nc'; ta.oninput(); await S.ngat();
   await S.bamPhai('.sh-tab.file');
   const items = S.$$('.sh-menu button').map((b) => b.textContent.trim().replace(/⌘.*$/, ''));
@@ -107,6 +108,7 @@ test('D-39 (D-19): Overwrite của prototype có thêm Show diff; xem xong quay 
   const S = await napSsh({ status: open1(), host: FS, tra: (u) => (u === '/ssh/luu' ? { doi: true } : undefined) });
   await S.ngat(10);
   await S.bam(`.sh-row[data-p="${HOME}/notes.md"]`); await S.ngat(10);
+  await S.bam('[data-mode="code"]'); await S.ngat(10); // AC-462: .md mở ở Preview
   const ta = S.$('.sh-ed-ta'); ta.value = 'zz'; ta.oninput(); await S.ngat();
   await S.bam('[data-save]'); await S.ngat(10);
   let h = S.hop();
@@ -160,10 +162,11 @@ test('D-10: Bảng lệnh: detach là tách tab đang chọn; tep-nut xem đổi
   await send('detach');
   assert.deepEqual(S.post('/ssh/tab').filter(([, b]) => b.lam === 'tach').pop()[1], { host: 'uat-app-01', lam: 'tach', id: '@1' });
   await S.bam(`.sh-row[data-p="${HOME}/notes.md"]`); await S.ngat(10);
+  assert.ok(S.$('.sh-md'), 'AC-462: .md mở ở Preview');
+  await send('tep-nut', 'xem');
+  assert.equal(S.$('.sh-md'), null, 'Toggle Preview: về Code');
   await send('tep-nut', 'xem');
   assert.ok(S.$('.sh-md'), 'Toggle Preview: Markdown xem trước');
-  await send('tep-nut', 'xem');
-  assert.equal(S.$('.sh-md'), null);
 });
 
 test('FR-138 (1.22, D-19): Close All Files hỏi một lần cho mọi tệp chưa lưu (Discard All, Cancel, Save All); Save All lưu rồi đóng, tệp lưu hỏng ở lại kèm câu báo', async () => {

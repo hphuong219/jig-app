@@ -37,7 +37,7 @@ anh > "$W/old.truoc"
 mo() { (cd "$W/src" && exec env -i HOME="$N" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 TMPDIR="$W/t" CAU_PORT="$CONG" CAU_SSH_CONG=$((CONG + 2)) CAU_SSH_GIU=0 CAU_TERM= \
     CAU_TMUX=/usr/bin/false CAU_TTYD=/usr/bin/false CAU_SSH_BIN=/usr/bin/false CAU_SSH_CONFIG="$W/ssh_config" CAU_SSH_DK="$W/dk" CAU_VAI_MAC_DINH=ops CAU_MA_TEP="$W/t/ma.json" \
     CAU_VAI_TEP="$W/t/vai.json" CAU_KHOA_APP_TEP="$W/t/khoa-app" CAU_NHAT_KY="$W/t/nk.log" CAU_THAO_TAC="$W/t/tt.jsonl" CAU_CONG_CU_TEP="$W/t/cong-cu.json" CAU_TO_CHUC_TEP="$W/t/to-chuc.json" \
-    CAU_XUAT_TEP="$W/t/xuat.json" CAU_DEVOPS_RA="$W/t/devops.json" CAU_ARGO_TOKEN="$W/t/argo.token" CAU_PHIEN_PROD_TEP="$W/t/pp.json" CAU_NGUON="$W/t/nguon" CAU_PBCOPY=/usr/bin/false \
+    CAU_XUAT_TEP="$W/t/xuat.json" CAU_DEVOPS_RA="$W/t/devops.json" CAU_ARGO_TOKEN="$W/t/argo.token" CAU_NGUON="$W/t/nguon" CAU_PBCOPY=/usr/bin/false \
     CAU_CLAUDE_LENH=/usr/bin/false CAU_AWS=/usr/bin/false CAU_BREW=/usr/bin/false CAU_JENKINS_PY="$W/khong-co.py" CAU_DOI_CHIEU_PY="$W/khong-co.py" CAU_AWS_PY="$W/khong-co.py" \
     GITLAB_URL=http://127.0.0.1:9 JENKINS_NONPROD_URL=http://127.0.0.1:9 JENKINS_PROD_URL=http://127.0.0.1:9 ARGO_URL=http://127.0.0.1:9 ARGO_NONPROD_URL=http://127.0.0.1:9 \
     AWS_ENDPOINT_URL_SSO=http://127.0.0.1:9 AWS_CONFIG_FILE="$W/aws-config" "$PY" "$W/src/devops_cau.py") >> "$W/cau.out" 2>&1 & CAU=$!

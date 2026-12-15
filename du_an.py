@@ -22,8 +22,9 @@ import to_chuc
 from jig_cfg import ROOT
 
 JENKINS_DEFAULT = to_chuc.FIELDS["jenkins"]["mac_dinh"]  # địa chỉ đang dùng: to_chuc.url("jenkins"), Setup đổi được (FR-84)
-# thứ tự đi từ thấp lên cao. D-17: PROD như thanh env của prototype (Waiting, Jenkins); env PROD luôn đi cụm prod (to_chuc.cluster), cụm chưa có
-# địa chỉ thì màn hiện Not set (FR-172) và không gửi gì.
+# thứ tự đi từ thấp lên cao. D-80 (FR-243): PROD theo nguồn, không theo Project: mỗi màn có danh sách env riêng = env thấp + PROD nếu nguồn của
+# màn có cấu hình PROD (envs_man(co)). Env PROD luôn đi cụm prod (to_chuc.cluster), cụm chưa có địa chỉ thì màn hiện Not set (FR-172), không gửi gì.
+PROD = "PROD"
 KNOWN_ENVS = ["DEV", "SIT", "PT", "QA", "UAT", "STAGING", "PREPROD", "PROD"]
 NOT_APPROVABLE = {"DEV", "SIT"}  # pipeline của hai env này không dừng ở bước duyệt
 MANUAL_APPROVE = {"UAT", "PREPROD", "PROD"}  # Khoa 02/12: trigger xong Jig không tự approve; leader có quyền trên Jenkins duyệt (Waiting hay Jenkins)
@@ -87,10 +88,10 @@ class State:
         self.version, self.switch = _versions.get(self.code, 0), _switches
         self.services = {r: m["nhom"] for r, m in p["repos"].items()}
         self.used = {r: m["nhom"] for r, m in p["repos"].items() if not m.get("tat")}  # Setup › Workspaces bỏ tick «Used»: repo vẫn thuộc Project, Secrets không đọc
-        self.env_order = list(p["envs"])
+        self.env_order = [e for e in p["envs"] if e != PROD]  # D-80 (AC-422): env của Project chỉ là env thấp; PROD theo nguồn (envs_man), kể cả apply() với envs cũ có PROD
         self.sm_env = [e.lower() for e in p["envs"] if e != "PROD"] + ["prod"]
-        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": p["envs"][-1]}  # Project chưa khai PROD thì lấy theo env cao nhất
-        self.auto_approve = set(p["envs"]) - NOT_APPROVABLE
+        self.env_jenkins = {**{e.lower(): e for e in p["envs"]}, "prod": PROD}  # D-80: thư mục SM prod luôn là build PROD, không trượt sang env cao nhất
+        self.auto_approve = (set(p["envs"]) - NOT_APPROVABLE) | {PROD}  # duyệt build PROD như Project có PROD; tự approve sau Trigger vẫn chặn ở MANUAL_APPROVE
 
     def outdated(self) -> bool:
         """Project bị xoá hay đổi repo sau khi phạm vi này mở."""
@@ -202,6 +203,17 @@ ENV_JENKINS: Mapping = _LiveMap("env_jenkins")
 AUTO_APPROVE: Set = _LiveSet("auto_approve")
 
 
+def envs_low() -> list:
+    """D-80 (FR-243): env thấp của Project trong phạm vi (ENV_ORDER bỏ PROD). Có thể rỗng: Project cũ chỉ có PROD."""
+    return [e for e in ENV_ORDER if e != PROD]
+
+
+def envs_man(co: bool) -> list:
+    """Danh sách env của một màn: env thấp + PROD nếu nguồn của màn có cấu hình PROD (co). Đúng một PROD, ở cuối.
+    co do màn tính (prod_access.cau_hinh, to_chuc.cluster_url); hàm này không gọi mạng, không đọc prod_access (prod_access import du_an)."""
+    return envs_low() + ([PROD] if co else [])
+
+
 @contextmanager
 def _enter(s: State):
     t = _scope.set(s)
@@ -256,8 +268,9 @@ def file() -> Path:
 def read() -> dict:
     try:
         d = json.loads(file().read_text(encoding="utf-8"))
-        return {"dang": str(d.get("dang") or CFM["ma"]), "ds": _colored([p for p in d.get("ds") or [] if valid(p)]), "ghi_de": {k: v for k, v in (d.get("ghi_de") or {}).items() if valid_repos(v)},
-                **({"prod": True} if d.get("prod") is True else {})}  # prod: ClassForMe (envs viết trong mã) có thêm PROD
+        # D-80 (AC-422): PROD theo nguồn, không theo Project. Khoá prod cũ và PROD trong envs bỏ lúc đọc, nên lần ghi sau tệp tự sạch
+        ds = [{**p, "envs": [e for e in p["envs"] if e != PROD]} for p in d.get("ds") or [] if valid(p)]
+        return {"dang": str(d.get("dang") or CFM["ma"]), "ds": _colored(ds), "ghi_de": {k: v for k, v in (d.get("ghi_de") or {}).items() if valid_repos(v)}}
     except (OSError, ValueError, AttributeError):
         return {"dang": CFM["ma"], "ds": [], "ghi_de": {}}
 
@@ -277,14 +290,14 @@ def valid_repos(repos: dict) -> bool:
 
 def valid(p: dict) -> bool:
     try:
-        return bool(CODE_RE.match(p["ma"])) and p["ma"] != CFM["ma"] and bool(p["ten"]) and bool(CODE_RE.match(p["sm_tag"])) and all(e in KNOWN_ENVS for e in p["envs"]) and bool(p["envs"]) and valid_repos(p["repos"])
+        return bool(CODE_RE.match(p["ma"])) and p["ma"] != CFM["ma"] and bool(p["ten"]) and bool(CODE_RE.match(p["sm_tag"])) and isinstance(p["envs"], list) and all(e in KNOWN_ENVS for e in p["envs"]) and valid_repos(p["repos"])
     except (KeyError, TypeError, AttributeError):
         return False
 
 
 def all_items() -> list:
     d = read()
-    return [{**CFM, "envs": [*CFM["envs"], *(["PROD"] if d.get("prod") else [])], "repos": d["ghi_de"].get(CFM["ma"]) or CFM["repos"]}, *d["ds"]]
+    return [{**CFM, "repos": d["ghi_de"].get(CFM["ma"]) or CFM["repos"]}, *d["ds"]]
 
 
 def find(ma: str) -> dict | None:
@@ -314,29 +327,6 @@ def set_unused(ma: str, off: list) -> bool:
     return True
 
 
-def set_prod(ma: str, on: bool) -> bool:
-    """Bật hay tắt env PROD của một Project (form workspace). Không đổi env khác. Project chỉ có PROD thì không tắt được."""
-    with guard:
-        p = find(ma)
-        if not p or not on and p["envs"] == ["PROD"]:
-            return False
-        if ("PROD" in p["envs"]) == on:
-            return True
-        d = read()
-        if p.get("co_san"):
-            d.pop("prod", None)
-            if on:
-                d["prod"] = True
-        else:
-            envs = [e for e in p["envs"] if e != "PROD"] + (["PROD"] if on else [])
-            d["ds"] = [{**x, "envs": envs} if x["ma"] == ma else x for x in d["ds"]]
-        write(d)
-        touch(ma)
-        if _base.code == ma:
-            apply(find(ma))
-    return True
-
-
 def set_repos(repos: dict, group: str = "", envs: list | None = None) -> bool:
     """Người dùng chọn lại repo của Project trong phạm vi. ClassForMe có sẵn trong mã nên phần đổi lưu riêng ở ghi_de. Project chưa có nhóm GitLab thì nhận nhóm của lượt quét."""
     if not valid_repos(repos):
@@ -347,7 +337,7 @@ def set_repos(repos: dict, group: str = "", envs: list | None = None) -> bool:
         if p.get("co_san"):
             d["ghi_de"][m] = repos
         else:
-            if envs:  # env mới của lượt Find; env đang có không bị bỏ, PROD chỉ bật ở form workspace (set_prod)
+            if envs:  # env mới của lượt Find; env đang có không bị bỏ, PROD theo nguồn (D-80), không theo Project
                 add["envs"] = sorted({*p["envs"], *(e for e in envs if e != "PROD")}, key=KNOWN_ENVS.index)
             d["ds"] = [{**x, **add} if x["ma"] == m else x for x in d["ds"]]
         write(d)
@@ -378,7 +368,16 @@ def khuon(p: dict | None = None) -> dict | None:
             repos[r] = {"muc": x["muc"], "khuon": str(x.get("khuon") or ""), "ly_do": str(x.get("ly_do") or "")[:200], "trong": bool(x.get("trong")),
                         "bang_chung": [str(b)[:160] for b in (x.get("bang_chung") or [])[:4]]}
     ngoai = [str(t).strip() for t in k.get("nguon_ngoai") or [] if isinstance(t, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*\*?", t.strip())]
-    return {"kieu": "node", "repos": repos, "nguon_ngoai": ngoai, "quet": k.get("quet") if isinstance(k.get("quet"), dict) else {}}
+    # AC-623: Project thêm mang repo Go-ClassForMe đi đường so của ClassForMe. AC-630: tính lại lúc đọc, không chờ Rescan: có repo CFM_GROUP đúng đường GitLab
+    # quét ra khuôn cfm là đủ, kể cả khi Project có repo web khuôn node/web (lượt Rescan cũ ghi "node"). Mỗi lượt so một khuôn: repo web ngoài CFM_GROUP không so.
+    cfm = cfm_repos(p)
+    kieu = "cfm" if cfm and (k.get("kieu") == "cfm" or any(repos.get(r, {}).get("khuon") == "cfm" and repos[r]["muc"] == "co_the" for r in cfm)) else "node"
+    return {"kieu": kieu, "repos": repos, "nguon_ngoai": ngoai, "quet": k.get("quet") if isinstance(k.get("quet"), dict) else {}}
+
+
+def cfm_repos(p: dict) -> list:
+    """AC-623: repo của Project trùng repo ClassForMe (CFM_GROUP, cùng đường GitLab hay chưa ghi đường). Đường so ClassForMe kéo mã theo đường viết sẵn."""
+    return [r for r, m in p["repos"].items() if r in CFM_GROUP and (m.get("gitlab") or CFM["repos"][r]["gitlab"]) == CFM["repos"][r]["gitlab"]]
 
 
 def compared_repos(p: dict | None = None) -> list:
@@ -388,7 +387,7 @@ def compared_repos(p: dict | None = None) -> list:
     if not k:  # Project chưa quét mã: như trước 1.21, chỉ có cờ doi_chieu (dữ liệu cũ, test) thì lấy repo trùng tên ClassForMe
         return [r for r in p["repos"] if r in CFM_GROUP] if p.get("doi_chieu") else []
     if k["kieu"] == "cfm":
-        return [r for r in p["repos"] if r in CFM_GROUP]
+        return [r for r in p["repos"] if r in CFM_GROUP] if p.get("co_san") else cfm_repos(p)
     return [r for r, x in k["repos"].items() if x["muc"] in ("co_the", "mot_phan") and x["khuon"] in KHUON_SO]
 
 
@@ -469,7 +468,7 @@ def add(p: dict, select: bool = True) -> bool:
     with guard:
         if not valid(p) or find(p["ma"]):
             return False
-        d = read()
+        d, p = read(), {**p, "envs": [e for e in p["envs"] if e != PROD]}  # D-80 (AC-422): tệp không ghi PROD vào envs Project
         if _color(p) is None:
             p = {**p, "mau": next_color([CFM["mau"], *(x["mau"] for x in d["ds"])])}
         write({**d, "dang": p["ma"] if select else d["dang"], "ds": [*d["ds"], p]})
@@ -511,7 +510,7 @@ def gitlab(repo: str) -> str:
 
 def _bases() -> list:
     """(env, địa chỉ Jenkins của cụm env đó). Cụm PROD chưa đặt địa chỉ thì bỏ env đó, không dùng địa chỉ nonprod (FR-172)."""
-    return [(e, b) for e in ENV_ORDER if (b := to_chuc.cluster_url("jenkins", to_chuc.cluster(e)))]
+    return [(e, b) for e in envs_man(True) if (b := to_chuc.cluster_url("jenkins", to_chuc.cluster(e)))]  # D-80: build PROD nhận được dù Project không khai PROD
 
 
 def of_build(url: str) -> tuple | None:

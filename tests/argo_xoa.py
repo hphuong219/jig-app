@@ -165,7 +165,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
                   PATH=str(T / "bin") + ":" + os.environ["PATH"], NO_PROXY="127.0.0.1")
 
 import du_an  # noqa: E402
-from cau import activity, codes, prod_session, routes, runner  # noqa: E402
+from cau import activity, codes, routes, runner  # noqa: E402
 from man.argo.cau import argo, argo_xoa
 
 argo_xoa.POLL, argo_xoa.SECRET_WAIT, argo_xoa.POD_WAIT = 0.05, 2, 2
@@ -214,14 +214,16 @@ def chay(app=A1, viec="nap", pod_="", go="SIT", ma=MA, chot=True):
 
 try:
     codes.save_code(MA)
-    # FR-173 (Midnight): không còn vai; Argo PROD ghi được trong phiên PROD (FR-199, màn Argo dựng lại)
+    # FR-173 (Midnight): không còn vai; FR-237: không còn phiên PROD, quyền ghi là token Argo (can-i, 403); cụm PROD gõ «PROD»
     du_an.apply({**du_an.current(), "envs": ["SIT", "UAT", "PROD"], "repos": {"order-svc": {**next(iter(du_an.CFM["repos"].values())), "nhom": "boundaries"}}})
     du_an.pin()
     for a in (A1, A2):
         APP[a] = {"metadata": {"name": a}, "spec": {"project": "p", "source": {"path": "k8s"}}, "status": {"sync": {"status": "Synced", "revision": "a" * 40}, "health": {"status": "Healthy"},
                                                                                                      "summary": {"images": ["r/order-svc:abcdef01"]}}}
     dung_lai()
-    check("AC-258", "FR-173: không còn vai; ghi PROD cần phiên PROD", not (G / "cau/role.py").exists() and prod_session.gate("PROD") is not None)
+    check("AC-258", "FR-173: không còn vai", not (G / "cau/role.py").exists())
+    check("AC-381", "FR-237: env PROD gõ «PROD», env nonprod gõ tên nó (type_env, nguồn của trường go trong kế hoạch xoá)",
+          argo.type_env("PROD") == "PROD" and argo.type_env("SIT") == "SIT")
 
     w = argo.why(A1)
     check("FR-166", "Why?: Secret kèm ExternalSecret và đường AWS, quyền xoá theo can-i của token, chưa có Push", w.get("secrets", [{}])[0] == {"ten": "order-svc-env", "ns": "sit", "es": "order-svc-es", "aws": "sit/order-svc/env"}
@@ -332,7 +334,8 @@ try:
     check("AC-258", "403 giữa Reload secrets: Secret đã xoá và có lại, xoá pod bị từ chối thì dừng trước bước kế", t.get("ket_qua") == "dung" and [b["tt"] for b in t["buoc"]] == ["xong", "xong", "loi", "bo", "bo", "bo"]
           and "403" in t["buoc"][2]["chu"] and [x[2] for x in XOA] == ["Secret"], t)
     nk = [json.loads(x) for x in (T / "tt.jsonl").read_text().splitlines() if "argo-delete" in x]
-    check("AC-258", "Activity ghi việc dừng giữa chừng", nk[-1]["ket_qua"] == "dung" and nk[-1]["ghi_chu"] == "Reload secrets", nk[-1])
+    check("AC-381", "Activity ghi việc dừng giữa chừng; dừng vì 403 thì ket_qua tu_choi (AC-389), khung tiến độ vẫn dung; cụm nonprod không mang nguon",
+          nk[-1]["ket_qua"] == "tu_choi" and nk[-1]["ghi_chu"] == "Reload secrets" and "nguon" not in nk[-1], nk[-1])
 
     dung_lai()
     MODE["pod_crash"] = True

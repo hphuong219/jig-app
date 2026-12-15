@@ -208,7 +208,7 @@ jka_mo() { local src=$1 cong=$2 t=$3 ag=$4 argo_prod=${JKA_ARGO_PROD-http://127.
   [ -n "$argo_prod" ] || [ -f "$t/goc/devops.env" ] || printf 'ARGO_PROD_URL=\nARGO_PROD_TOKEN=\n' > "$t/goc/devops.env"
   (cd "$src" && exec env -i HOME="$t/nha" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8 TMPDIR="$t" DEVOPS_TOOL_HOME="$t/goc" CAU_PORT="$cong" CAU_SSH_CONG=$((cong + 2)) CAU_SSH_GIU=0 CAU_TERM= CAU_TMUX=/usr/bin/false CAU_TTYD=/usr/bin/false CAU_SSH_BIN=/usr/bin/false \
     CAU_SSH_CONFIG="$t/ssh_config" CAU_SSH_DK="$t/dk" CAU_VAI_MAC_DINH=ops CAU_MA_TEP="$t/ma.json" CAU_VAI_TEP="$t/vai.json" CAU_KHOA_APP_TEP="$t/khoa-app" CAU_NHAT_KY="$t/nk.log" CAU_THAO_TAC="$t/tt.jsonl" CAU_CONG_CU_TEP="$t/cong-cu.json" CAU_TO_CHUC_TEP="$t/to-chuc.json" \
-    CAU_XUAT_TEP="$t/xuat.json" CAU_DEVOPS_RA="$t/devops.json" CAU_ARGO_TOKEN="$t/argo.token" CAU_PHIEN_PROD_TEP="$t/pp.json" CAU_NGUON="$t/nguon" CAU_PBCOPY="$W/gia/pbcopy" CAU_OSASCRIPT="$W/gia/osascript" CAU_CLAUDE="$W/gia/claude" CAU_CLAUDE_LENH=/usr/bin/false \
+    CAU_XUAT_TEP="$t/xuat.json" CAU_DEVOPS_RA="$t/devops.json" CAU_ARGO_TOKEN="$t/argo.token" CAU_NGUON="$t/nguon" CAU_PBCOPY="$W/gia/pbcopy" CAU_OSASCRIPT="$W/gia/osascript" CAU_CLAUDE="$W/gia/claude" CAU_CLAUDE_LENH=/usr/bin/false \
     CAU_HOI_TMUX="$JKA_TMUX" CAU_HOI_SOCK="$JKA_SOCK" CAU_HOI_THU_MUC="$t/hoi" \
     CAU_AWS=/usr/bin/false CAU_BREW=/usr/bin/false CAU_AWS_PY="$W/khong-co.py" CAU_DOI_CHIEU_PY="$W/gia/dc.py" \
     GITLAB_URL=http://gitlab.gia.invalid JENKINS_NONPROD_URL=http://jenkins.gia.invalid JENKINS_PROD_URL=http://jenkins.gia.invalid ARGO_URL="http://127.0.0.1:$ag" ARGO_NONPROD_URL="http://127.0.0.1:$ag" ${argo_prod:+ARGO_PROD_URL=$argo_prod} \

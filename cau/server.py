@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import du_an
 
-from cau import codes, config, confirm, pages, prod_session, routes
+from cau import codes, config, confirm, pages, routes
 
 
 HOST_WAIT = {f"127.0.0.1:{config.PORT}", f"localhost:{config.PORT}"}
@@ -25,6 +25,8 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("%s\n" % (fmt % args))
 
     def _send(self, body: bytes, kind_of: str = "application/json; charset=utf-8", code: int = 200):
+        if kind_of.startswith("text/html") and code < 400:  # F-L2: theme đặt trước lần vẽ đầu ở mọi trang (shell, màn, 1.22, /ssh/tach); trang lỗi giữ không script (AC-202), ra Midnight
+            body = pages.dau(body)
         self.send_response(code)
         self.send_header("Content-Type", kind_of)
         self.send_header("Content-Length", str(len(body)))
@@ -57,12 +59,12 @@ class Handler(BaseHTTPRequestHandler):
         return (origin is None or origin in ALLOWED_ORIGIN) and (site is None or site in ("same-origin", "none"))
 
     def _plan_env(self, d: dict):
-        """Env của kế hoạch đã lập mà Đường ghi sắp chạy: chốt PROD kiểm lại lúc chạy, phiên có thể hết giữa lúc lập và lúc gõ mã."""
+        """Env của kế hoạch đã lập mà Đường ghi sắp chạy: confirm.refusal và needs_code đòi gõ env và mã đúng env của kế hoạch."""
         plan = routes.PLAN_ENV.get(self.path)
         return (plan().get(str(d.get("ma") or "")) or {}).get("env", "") if plan is not None else None
 
     def _foreign_plan(self, d: dict) -> dict | None:
-        """AD-W5: kế hoạch của Project khác thì 409 trước mọi chốt khác, kể cả chốt vai và phiên PROD."""
+        """AD-W5: kế hoạch của Project khác thì 409 trước mọi chốt khác, kể cả gõ env và mã."""
         plans = routes.PLANS.get(self.path)
         return plans().refusal(str(d.get("ma") or "")) if plans is not None else None
 
@@ -115,8 +117,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(d, dict):
                 d = {}
             plan_env = self._plan_env(d)
-            # AD-W5 kế hoạch của Project khác; FR-101, FR-173 ghi PROD cần phiên PROD (không còn vai); FR-171 gõ tên env ở đường biết env
-            refuse = self._foreign_plan(d) or prod_session.refuse_write(self.path, d, plan_env) or confirm.refusal(self.path, d, plan_env)
+            # AD-W5 kế hoạch của Project khác; D-77: không còn chốt phiên PROD; quyền nằm ở token của nguồn; FR-171 gõ tên env ở đường biết env
+            refuse = self._foreign_plan(d) or confirm.refusal(self.path, d, plan_env)
             if refuse:
                 return self._json(refuse)
             fn = routes.find("POST", self.path)

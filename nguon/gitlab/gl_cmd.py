@@ -5,8 +5,11 @@ Không câu chữ giao diện: lỗi in một dòng `JIG_LOI <kiểu> <mã>` (đ
 
 Đọc:  mr-ds <opened|merged|closed>   danh sách MR của nhóm (hay từng repo) kèm pipeline, người duyệt, thread chưa xong, note jig check (MARK)
       mr-mot <pid> <iid>             một MR (cùng khuôn hàng), chỉ khi MR thuộc Project
+      mr-mot [--kiem] <pid:iid> …    AC-504: đúng các MR đã tick, đọc song song; {"mr": [hàng], "loi_repo": {}} như mr-ds. MR 404, ngoài Project hay không còn mở
+                                     thì không có hàng; đọc chi tiết lỗi khác thì hàng rút gọn {pid, iid, repo: "", loi}. --kiem: kiểm trước khi ghi, không đọc discussions
       mr-xem <pid> <iid>             chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
-Ghi:  mr-bo-duyet <pid> <iid>        POST …/unapprove (FR-187)
+Ghi:  mr-duyet <pid:iid:sha> …       AC-519: POST …/approve kèm sha cho từng MR, tối đa 4 cùng lúc; in {"kq": {"pid:iid": [rc, out]}} (out như lệnh ghi khác), thoát 0
+      mr-bo-duyet <pid> <iid>        POST …/unapprove (FR-187)
       mr-dong <pid> <iid>            PUT …/merge_requests/:iid state_event=close (FR-189)
       mr-gop <pid> <iid> <sha> <squash 1|0|-> <xoá nhánh 1|0|->   PUT …/merge kèm sha, squash, should_remove_source_branch (FR-188; - là giữ cài đặt của MR)
 """
@@ -50,10 +53,12 @@ def allowed_paths() -> tuple[str, set]:
 
 
 def in_project(full_ref: str) -> bool:
-    """MR thuộc Project: đường project nằm trong nhóm GitLab của Project, hay là repo có link của Project."""
-    path = full_ref.split("!")[0]
+    """MR thuộc Project: đường project nằm trong nhóm GitLab của Project, hay là repo có link của Project (kể cả repo nằm ngoài nhóm).
+    AC-558 (FR-291): so không phân biệt hoa thường, cùng luật «trong nhóm» với JC.mr_sources."""
+    path = full_ref.split("!")[0].strip("/").lower()
     group, repos = allowed_paths()
-    return bool(path) and (path in repos or bool(group) and path.startswith(group + "/"))
+    group = group.lower()
+    return bool(path) and (path in {x.strip("/").lower() for x in repos} or bool(group) and path.startswith(group + "/"))
 
 
 def mark(discussions) -> dict | None:
@@ -75,10 +80,11 @@ def repo_of(m: dict, r: str) -> str:
     return r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m.get("project_id"))
 
 
-def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None) -> dict:
+def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None, threads: bool = True) -> dict:
     """Một hàng của bảng MR. Chi tiết (pipeline, trạng thái merge, quyền) và /approvals đọc riêng; MR đang mở đọc thêm discussions (thread, note MARK).
     Đọc chi tiết lỗi thì vẫn có hàng nhưng không cho duyệt, không cho merge (như jenkins_cfm.mr_one).
-    pre (AC-347): kết quả đã đọc song song ở ngăn kéo, khoá "approvals", "discussions" → giá trị hay J.HttpError; có thì không đọc lại."""
+    pre (AC-347): kết quả đã đọc song song ở ngăn kéo, khoá "approvals", "discussions" → giá trị hay J.HttpError; có thì không đọc lại.
+    threads False (AC-504, kiểm trước khi ghi): không đọc discussions; thread 0, env None không dùng để kiểm."""
     pre = pre or {}
 
     def got(k: str, path: str):
@@ -103,7 +109,7 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None =
                  nguoi_duyet_user=[u.get("username") or "" for u in by], can=ap.get("approvals_required") or 0, da_duyet=bool(ap.get("user_has_approved")),
                  duoc=ap.get("user_can_approve"), gop=ct.get("detailed_merge_status") or ct.get("merge_status") or "", quyen_gop=bool((ct.get("user") or {}).get("can_merge")),
                  squash=bool(ct.get("squash", m.get("squash"))), xoa_nhanh=bool(ct.get("force_remove_source_branch", m.get("force_remove_source_branch"))))
-    if found["trang_thai"] == "opened":
+    if threads and found["trang_thai"] == "opened":
         try:
             ds = got("discussions", path + "/discussions?per_page=100") or []
             found.update(thread=open_threads(ds), env=mark(ds))
@@ -171,9 +177,9 @@ def _gql_part(gl, pairs: list) -> tuple[dict, str]:
     return out, ""
 
 
-def batch(gl, items: list, tp) -> tuple[dict, str]:
-    """AC-346 (FR-225): MR đã merge, đã đóng không cần đọc từng MR. Danh sách REST có sẵn mọi trường trừ pipeline, người duyệt, quyền:
-    ba thứ này đọc qua GraphQL, GQL_PROJ project mỗi lời gọi, các lời gọi song song trên tp. Trả ({(pid, iid): (chi tiết, approvals)} theo khuôn REST
+def batch_go(gl, items: list, tp):
+    """AC-346 (FR-225), AC-505 (FR-272): danh sách REST có sẵn mọi trường của hàng trừ pipeline, người duyệt, quyền: ba thứ này đọc qua GraphQL,
+    GQL_PROJ project mỗi lời gọi. Gửi mọi lời gọi lên tp NGAY (không chờ) và trả hàm lấy kết quả: ({(pid, iid): (chi tiết, approvals)} theo khuôn REST
     cho row(), lỗi GraphQL đầu tiên một dòng hay ""). MR không có trong kết quả (GraphQL lỗi, project không đọc được, GitLab không có trường)
     thì không có khoá: row() đọc REST như cũ."""
     by_path: dict = {}
@@ -182,23 +188,47 @@ def batch(gl, items: list, tp) -> tuple[dict, str]:
         if path:
             by_path.setdefault(path, []).append(m)
     pairs = list(by_path.items())
-    out, loi = {}, ""
-    for o, l in tp.map(lambda i: _gql_part(gl, pairs[i:i + GQL_PROJ]), range(0, len(pairs), GQL_PROJ)):
-        out.update(o)
-        loi = loi or l
-    return out, loi
+    fs = [tp.submit(_gql_part, gl, pairs[i:i + GQL_PROJ]) for i in range(0, len(pairs), GQL_PROJ)]
+
+    def take() -> tuple[dict, str]:
+        out, loi = {}, ""
+        for f in fs:
+            o, l = f.result()
+            out.update(o)
+            loi = loi or l
+        return out, loi
+    return take
+
+
+def batch(gl, items: list, tp) -> tuple[dict, str]:
+    return batch_go(gl, items, tp)()
+
+
+# AC-505: GitLab còn đang tính trạng thái merge của MR mở (danh sách có thể cũ hơn chi tiết): MR này đọc chi tiết, approvals REST như trước AC-505
+MERGE_CHUA_XONG = {"checking", "unchecked", "preparing", "approvals_syncing"}
+GQL_POOL = 2  # AC-505: pool riêng cho GraphQL, không xếp hàng sau discussions trên pool POOL
+
+
+def gql_ok(m: dict) -> bool:
+    """AC-505: MR mở lấy trạng thái merge từ danh sách được (đọc pipeline, người duyệt, quyền qua GraphQL) khi danh sách có detailed_merge_status
+    đã tính xong. Thiếu trường (GitLab cũ) hay đang tính: đọc chi tiết REST."""
+    st = m.get("detailed_merge_status")
+    return m.get("state") != "opened" or bool(st) and st not in MERGE_CHUA_XONG
 
 
 def mr_list(state: str) -> dict:
-    """MR theo trạng thái của cả nhóm GitLab của Project (Project cũ chưa có nhóm: từng repo có link). Mỗi nguồn lỗi ghi riêng.
-    AC-346: /user đọc song song với danh sách; MR đang mở đọc chi tiết, approvals, discussions từng MR; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch)."""
+    """MR theo trạng thái của cả nhóm GitLab của Project, cộng mỗi repo có link nằm ngoài nhóm một nguồn (FR-291, AC-558: nguồn từ JC.mr_sources);
+    Project cũ chưa có nhóm: từng repo có link. Mỗi nguồn lỗi ghi riêng. MR trùng (project_id, iid) giữa các nguồn chỉ giữ một.
+    AC-346: /user đọc song song với danh sách; đã merge, đã đóng đọc qua GraphQL vài lời gọi song song (batch).
+    AC-505: Open cũng qua GraphQL (trừ MR danh sách báo trạng thái merge chưa tính xong: chi tiết, approvals REST); GraphQL trên pool GQL_POOL riêng,
+    gửi ngay khi danh sách về, cùng lúc discussions từng MR mở trên pool POOL."""
     if state not in LIST_MAX:
         raise SystemExit("JIG_LOI tu_choi 400")
     gl = J.GitLab()
     group, repos = allowed_paths()
     flt = f"state={state}&scope=all&order_by=updated_at&sort=desc&per_page={LIST_MAX[state]}" + ("" if state == "opened" else f"&updated_after={since(DAYS)}")
     with_link = [r for r in JC.SERVICES if P.gitlab(r)]
-    source = [(group, "", f"groups/{J.enc(group)}/merge_requests?{flt}")] if group else [(r, r, f"projects/{JC.du_an(r)}/merge_requests?{flt}") for r in with_link]
+    source = JC.mr_sources(flt)
 
     def read(item):
         name, r, path = item
@@ -214,15 +244,35 @@ def mr_list(state: str) -> dict:
         except J.HttpError:
             return None
 
-    with ThreadPoolExecutor(POOL) as tp:
+    def take(path: str, empty):
+        try:
+            return gl.get(path) or empty
+        except J.HttpError as e:
+            return e  # row() ném lại (loi_thread), như mr_view
+    with ThreadPoolExecutor(POOL) as tp, ThreadPoolExecutor(GQL_POOL) as gq:
         f_me = tp.submit(who)
         t1 = time.monotonic()
         res = list(tp.map(read, source))
-        items = [(m, r) for _, r, its, _ in res for m in its]
+        seen, items = set(), []
+        for _, r, its, _ in res:
+            for m in its:
+                if (m.get("project_id"), m.get("iid")) not in seen:  # AC-558: mr_sources không khử trùng (hai repo cùng link một project ngoài nhóm)
+                    seen.add((m.get("project_id"), m.get("iid")))
+                    items.append((m, r))
         t2 = time.monotonic()
-        ready, gql_loi = ({}, "") if state == "opened" else batch(gl, [m for m, _ in items], tp)
+        got_gql = batch_go(gl, [m for m, _ in items if gql_ok(m)], gq)
+        ds = {(m["project_id"], m["iid"]): tp.submit(take, f"projects/{int(m['project_id'])}/merge_requests/{int(m['iid'])}/discussions?per_page=100", [])
+              for m, _ in items if m.get("state") == "opened"}
+        ready, gql_loi = got_gql()
         t3 = time.monotonic()
-        rows = list(tp.map(lambda x: row(gl, x[0], x[1], *_pre(ready.get((x[0]["project_id"], x[0]["iid"])))), items))
+
+        def one_row(x):
+            key = (x[0]["project_id"], x[0]["iid"])
+            ct, pre = _pre(ready.get(key))
+            if key in ds:
+                pre = {**(pre or {}), "discussions": ds[key].result()}
+            return row(gl, x[0], x[1], ct, pre)
+        rows = list(tp.map(one_row, items))
         me = f_me.result()
     ms = {k: round(v * 1000) for k, v in (("nap", t1 - T0), ("ds", t2 - t1), ("gql", t3 - t2), ("hang", time.monotonic() - t3))}
     return {"mr": sorted(rows, key=lambda m: m["luc"], reverse=True), "nhom": group, "trang_thai": state, "toi": me,
@@ -248,6 +298,39 @@ def mr_one(pid: int, iid: int) -> dict:
     gl = J.GitLab()
     ct = one(gl, pid, iid)
     return {"mr": row(gl, ct, "", ct)}
+
+
+def mr_rows(pairs: list, check: bool) -> dict:
+    """AC-504 (FR-272): Approve, Merge, Merge nhiều kiểm trước và đọc lại đúng các MR đã tick, không đọc cả nhóm.
+    Mọi MR và mọi phần của một MR (chi tiết, approvals, discussions khi không check) đọc song song trên một pool. in_project kiểm sau khi có chi tiết;
+    approvals, discussions đã đọc của MR ngoài Project bị bỏ (như mr_view). 401 (token bị từ chối) làm cả lệnh lỗi: cầu nói lỗi đọc, không ghi gì."""
+    gl = J.GitLab()
+
+    def take(path: str, empty):
+        try:
+            return gl.get(path) or empty
+        except J.HttpError as e:
+            return e
+    with ThreadPoolExecutor(POOL) as tp:
+        jobs = []
+        for pid, iid in pairs:
+            path = f"projects/{int(pid)}/merge_requests/{int(iid)}"
+            jobs.append((int(pid), int(iid), tp.submit(take, path, {}), tp.submit(take, path + "/approvals", {}),
+                         None if check else tp.submit(take, path + "/discussions?per_page=100", [])))
+        out = []
+        for pid, iid, f_ct, f_ap, f_ds in jobs:
+            ct = f_ct.result()
+            if isinstance(ct, J.HttpError):
+                if ct.code == 401:
+                    raise ct
+                if ct.code != 404:
+                    out.append({"pid": pid, "iid": iid, "repo": "", "loi": ct.code})
+                continue
+            if not in_project((ct.get("references") or {}).get("full") or "") or ct.get("state") != "opened":
+                continue
+            pre = {"approvals": f_ap.result(), **({} if f_ds is None else {"discussions": f_ds.result()})}
+            out.append(row(gl, ct, "", ct, pre, threads=not check))
+    return {"mr": out, "loi_repo": {}}  # lỗi theo từng MR nằm ở hàng (loi); loi_repo giữ khuôn mr-ds cho man/git/cau/mr.py
 
 
 def diff_count(diff: str) -> tuple[int, int]:
@@ -337,23 +420,46 @@ def mr_view(pid: int, iid: int) -> dict:
     return out
 
 
-def write(method: str, path: str, form: dict, timeout: int = 60) -> None:
-    """GHI: chỉ chạy sau khi người dùng xác nhận trên trang. Lỗi in `GitLab <mã>: …` rồi thoát 1 (cầu phân loại)."""
-    gl = J.GitLab()
+def _send(gl, method: str, path: str, form: dict, timeout: int = 60) -> tuple[int, str]:
+    """Một lời gọi ghi → (rc, out) như lệnh ghi in ra: (0, `OK {"state": …}`) hay (1, `GitLab <mã>: …`). 3xx không phải là thành công."""
     try:
         code, _, body = J.http(method, f"{base()}/api/v4/{path}", {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/x-www-form-urlencoded"},
                                urllib.parse.urlencode(form).encode(), timeout=timeout)
     except J.HttpError as e:
-        print(f"GitLab {e.code}: {str(e.body)[:200]}")
-        sys.exit(1)
+        return 1, f"GitLab {e.code}: {str(e.body)[:200]}"
     if not 200 <= code < 300:
-        print(f"GitLab {code}")
-        sys.exit(1)
+        return 1, f"GitLab {code}"
     try:
         d = json.loads(body or b"{}")
     except ValueError:
         d = {}
-    print("OK " + json.dumps({"state": (d.get("state") or "") if isinstance(d, dict) else ""}))
+    return 0, "OK " + json.dumps({"state": (d.get("state") or "") if isinstance(d, dict) else ""})
+
+
+def write(method: str, path: str, form: dict, timeout: int = 60) -> None:
+    """GHI: chỉ chạy sau khi người dùng xác nhận trên trang. Lỗi in `GitLab <mã>: …` rồi thoát 1 (cầu phân loại)."""
+    rc, out = _send(J.GitLab(), method, path, form, timeout)
+    print(out)
+    if rc:
+        sys.exit(1)
+
+
+WRITE_POOL = 4  # AC-519: tối đa 4 lời gọi ghi cùng lúc
+
+
+def approve_many(items: list) -> dict:
+    """AC-519 (FR-272) GHI: approve các MR [(pid, iid, sha)] người dùng đã tick, cầu đã kiểm từng MR. POST …/approve kèm sha (như jenkins_cfm mr_approve),
+    tối đa WRITE_POOL lời gọi cùng lúc. {"kq": {"pid:iid": [rc, out]}}; một MR lỗi không chặn MR khác. J.GitLab() lỗi (thiếu token) thì ra khỏi tiến trình như write."""
+    gl = J.GitLab()
+
+    def one(x):
+        try:
+            return _send(gl, "POST", f"projects/{x[0]}/merge_requests/{x[1]}/approve", {"sha": x[2]}, 30)
+        except OSError as e:  # mạng hỏng giữa chừng: lỗi của riêng mục này
+            return 1, f"GitLab 0: {str(e)[:200]}"
+    with ThreadPoolExecutor(WRITE_POOL) as tp:
+        res = list(tp.map(one, items))
+    return {"kq": {f"{p}:{i}": list(r) for (p, i, _), r in zip(items, res)}}
 
 
 def flag(v: str) -> str | None:
@@ -367,10 +473,16 @@ def main() -> None:
         phien.giu(J)  # AC-346: đọc dùng lại kết nối; lệnh ghi đi J.http của skill như cũ
     if cmd == "mr-ds":
         print(json.dumps(mr_list(a[1] if len(a) > 1 else "opened")))
+    elif cmd == "mr-mot" and len(a) > 1 and (a[1] == "--kiem" or ":" in a[1]):
+        pairs = [tuple(int(x) for x in v.split(":", 1)) for v in a[1:] if v != "--kiem"]
+        print(json.dumps(mr_rows(pairs, "--kiem" in a[1:2])))
     elif cmd == "mr-mot":
         print(json.dumps(mr_one(int(a[1]), int(a[2]))))
     elif cmd == "mr-xem":
         print(json.dumps(mr_view(int(a[1]), int(a[2]))))
+    elif cmd == "mr-duyet":
+        items = [(int(p), int(i), sha) for p, i, sha in (v.split(":", 2) for v in a[1:])]
+        print(json.dumps(approve_many(items)))
     elif cmd == "mr-bo-duyet":
         write("POST", f"projects/{int(a[1])}/merge_requests/{int(a[2])}/unapprove", {}, 30)
     elif cmd == "mr-dong":

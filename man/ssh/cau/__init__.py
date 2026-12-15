@@ -9,6 +9,8 @@ import json
 import threading
 from pathlib import Path
 
+import du_an
+
 from cau import config, confirm, pages
 from man.ssh.cau import add_host, ask, copy_paste, events, files, finder, mac_tmux, machines, network, ports, preview, pty, sessions, workdir, workspace
 
@@ -64,8 +66,9 @@ def sse(h, q):  # SSE (FR-75, ADR-4): ảnh đủ như /ssh/trang-thai mỗi khi
 
 
 def page_m(h, q):
-    """Màn SSH Midnight. Trang của cả Mac nên không có Project; env cho hộp Add host lấy từ cấu hình như các trang khác (JIG_ENVS)."""
-    envs = json.dumps([str(e).upper() for e in config.ENV_ORDER]).replace("<", "\\u003c")
+    """Màn SSH Midnight. Trang của cả Mac nên không có Project; env cho hộp Add host (JIG_ENVS): env thấp của Project + PROD luôn có
+    (D-80, FR-243, AC-423): host PROD là việc của Mac, không theo Project hay nguồn nào."""
+    envs = json.dumps([str(e).upper() for e in du_an.envs_man(True)]).replace("<", "\\u003c")
     return h._send(pages.tool_page(PAGE_SSH_M, f"window.JIG_ENVS={envs};\n" + pages.JS_SHARED), html)
 
 

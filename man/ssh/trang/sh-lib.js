@@ -38,7 +38,9 @@ export const resolve = (from, p, home) => {
   return '/' + out.join('/');
 };
 /** Thư mục trước, rồi tên theo số tự nhiên (prototype natural; cầu cũng xếp như vậy). */
-export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || String(a.ten).localeCompare(String(b.ten), 'en', { numeric: true });
+// AC-458: một Intl.Collator dựng sẵn (localeCompare có options dựng collator mỗi phép so: rows() 2000 mục 26,7 ms → ~1 ms), cùng thứ tự.
+const COLL = new Intl.Collator('en', { numeric: true });
+export const natural = (a, b) => (!!b.thu_muc - !!a.thu_muc) || COLL.compare(String(a.ten), String(b.ten));
 
 // ── Breadcrumb: dưới home thì từ ~; hơn 4 đoạn thì giữ đoạn đầu, …, hai đoạn cuối (prototype drawEx) ──
 export function crumbs(root, home) {
@@ -108,7 +110,7 @@ export function diffDir(before, after) {
   return res;
 }
 
-// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục và vạch ngăn; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
+// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục và vạch ngăn, thêm Skip Permissions của AC-640; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
 // Set as Tree Root khi thư mục đích đã là gốc thì ẩn (M-S5), không làm mờ.
 export function ctxSpec(p, isRoot, { isDir, root, hidden }) {
   const dir = isDir ? p : parent(p);
@@ -118,6 +120,7 @@ export function ctxSpec(p, isRoot, { isDir, root, hidden }) {
     { id: 'new-file', l: 'New File', dir }, { id: 'new-dir', l: 'New Folder', dir }, { id: 'upload', l: 'Upload Files', dir },
     { sep: 1 },
     { id: 'term', l: 'Open Terminal in Folder', dir }, { id: 'claude', l: 'Open Claude in Folder', dir },
+    { id: 'claude-nguy', l: 'Open Claude in Folder (Skip Permissions)…', dir }, // AC-640 (D-122): hỏi JIG.confirm danger trước khi gửi lam:'claude-nguy'
   ];
   if (dir !== root) items.push({ id: 'root', l: 'Set as Tree Root', dir });
   if (isRoot) items.push({ sep: 1 }, { id: 'hidden', l: 'Show Hidden Files', check: !!hidden }, { id: 'refresh', l: 'Refresh now' });
@@ -149,7 +152,7 @@ export function nameError(v, names, self) {
 // ── Tệp ──
 export const isLock = (name) => /^\.env(\..*)?$/.test(name); // Q-M13: .env trên host không mở, không tải
 export const isLog = (p) => /\.log(\.\d+)?$|syslog/.test(p);
-export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.md$/.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
+export const langOf = (p) => (/\.log(\.\d+)?$|syslog|auth\.log/.test(p) ? 'log' : /\.ya?ml$/.test(p) ? 'yml' : /\.sh$|bash_history/.test(p) ? 'sh' : /\.(md|markdown)$/i.test(p) ? 'md' : /\.html?$/.test(p) ? 'html' : /\.json$/.test(p) ? 'json' : '');
 export const canPreview = (p) => ['md', 'html'].includes(langOf(p));
 export const iconOf = (r) => (r.dir ? 'folder' : isLock(r.node.ten) ? 'lock' : isLog(r.p) ? 'log' : 'file');
 

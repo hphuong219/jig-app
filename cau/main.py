@@ -7,11 +7,21 @@ import os
 import signal
 import sys
 import threading
-from http.server import ThreadingHTTPServer
+from http.server import ThreadingHTTPServer as _HTTPServer
 
 import cai_dat
 
 from cau import codes, config, routes, server, tools
+
+
+class ThreadingHTTPServer(_HTTPServer):
+    """Server của cầu: trang đóng kết nối trước khi cầu trả lời (Cancel, đóng màn) thì không in traceback (D-104, AC-474).
+    Lớp con trong module này, không vá lớp của thư viện; giữ tên để dòng nghe loopback của AD-1 (tests/bat_bien.py) không đổi."""
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def main() -> None:
@@ -32,4 +42,5 @@ def main() -> None:
     for start in routes.STARTUP:  # Jenkins: nạp job đã lưu; SSH: dọn khung xem mồ côi, nhớ thư mục, luồng cwd và mạng
         start()
     sys.stderr.write(f"Jenkins bridge · 127.0.0.1:{config.PORT} · env {' '.join(config.ENV_ORDER)}\n")
+    ThreadingHTTPServer.request_queue_size = 128  # FR-270, AC-500: hàng chờ 5 làm rớt SYN khi trang gọi dồn, gửi lại sau 1 s
     ThreadingHTTPServer(("127.0.0.1", config.PORT), server.Handler).serve_forever()

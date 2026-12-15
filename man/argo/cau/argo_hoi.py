@@ -146,17 +146,17 @@ def compose(w: dict, log: list, where: str) -> str:
 
 
 def ask(app: str, pod: str = "", container: str = "", previous: bool = False) -> dict:
-    """POST /argo/hoi: dựng câu hỏi, chép clipboard, mở Claude Code trong Terminal. Env cụm prod hay app ngoài bảng: từ chối như Why?."""
+    """POST /argo/hoi: dựng câu hỏi, chép clipboard, mở Claude Code trong Terminal. App ngoài bảng: từ chối như Why?, trừ app vừa tìm thấy (AC-552, chỉ đọc)."""
     from cau.claude import question
-    env, refuse = argo.read_target(app)
+    env, refuse, _ = argo.read_target_doc(app)
     if refuse:
         return refuse
-    w = argo.why(app)
+    w = argo.why(app, doc=True)
     if w.get("loi"):
         return w
     log, where = [], ""
     if pod or container:
-        t, refuse = argo_log.target(app, pod, container)
+        t, refuse = argo_log.target(app, pod, container, doc=True)
         if refuse:
             return refuse
         for kind, x in argo_log.lines(t, previous, LOG_LINES):

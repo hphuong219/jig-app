@@ -4,8 +4,8 @@
 // /jenkins/replay*, /jenkins/helm*, /jenkins/rebuild, /ke-hoach, /chay, /viec/*, /lich-su, /nhat-ky.
 // Phần giữ của 1.22 (Q-M4, §9 M-J8 đến M-J11): ~N min left, xếp theo thời gian chạy, BUILDING trên cùng, History, Advanced params, Notify me,
 // khối theo dõi lô, dòng repo không có build, cột Project; lỗi đọc, Not set, nhiều Project (L2). Duyệt build ở Waiting (FR-185).
-// ES module: chỉ thêm JIG.jenkins vào window (FR-215). Icon chỉ qua icon(), brand() của ui/jig.js.
-import { JIG, esc, icon, brand, APPROVAL, ENV_C } from '/ui/jig.js';
+// ES module: chỉ thêm JIG.jenkins vào window (FR-215). Icon chỉ qua icon(), brandTheo() của ui/jig.js (Midnight: brand() như prototype; Frost: icon nét, V2-JK J7).
+import { JIG, esc, icon, brandTheo, APPROVAL, ENV_C } from '/ui/jig.js';
 
 const W = window;
 const D = () => W.document;
@@ -15,13 +15,16 @@ const AGO_MS = 30000; // «x min ago» làm mới mỗi 30 giây (prototype)
 const LOG_MS = 2000; // drawer log: dòng mới mỗi 2 giây khi build đang chạy
 const REPO_MAX = 20; // cầu: tối đa 20 repo một kế hoạch Trigger, 20 build một lần Replay
 const BUILD_NO_MS = 15000; // D-03: chờ hàng đợi Jenkins cấp số build cho toast Rebuild
+const ARGO_MS = 15000; // cột Argo: đọc Argo mỗi 15 giây, chỉ khi có build vừa success đang chờ Argo
+const ARGO_MAX_MS = 30 * 60000; // quá 30 phút sau success mà Argo chưa chạy image mới: Not live, thôi đọc
 const LATER_TRIES = 3; // D-03, D-33: toast chờ số build tối đa ba lần đọc bảng rồi hiện với số đã có
+const PA_MS = 1500; // AC-373: C-PROD-1 của Jenkins PROD còn dang_kiem thì hỏi lại /jenkins/quyen sau 1,5 giây
 const num = (n) => (n ? ` <span class="mono">#${esc(n)}</span>` : ''); // « #n» của toast prototype
 const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const STATUS_TOAST = { waiting: ['is waiting for approval', 'warn'], success: ['deployed to', 'ok'], failed: ['failed', 'err'], rejected: ['was rejected', 'warn'], running: ['is running again', 'info'] };
 const TT_ST = { dang_chay: 'running', xong: 'done', loi: 'failed', mat_lien_lac: 'lost contact', cho_duyet: 'waiting for approval' }; // trạng thái lô trigger (1.22)
 const KQ = { ok: 'done', loi: 'failed', khong_ro: 'unknown result' };
-const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'Sign in to PROD', 'prod-sign-out': 'Sign out of PROD' };
+const TT = { approve: 'Approve build', reject: 'Reject build', 'approve-mr': 'Approve MR', 'merge-mr': 'Merge MR', trigger: 'Trigger', 'auto-approve': 'Auto-approve', tag: 'Create tag', 'argo-sync': 'Argo sync', fetch: 'Fetch secrets', push: 'Push secrets', save: 'Save fields', 'add-missing': 'Add missing fields', 'delete-file': 'Delete file', 'api-call': 'API call', request: 'Request', 'prod-sign-in': 'PROD sign-in (old)', 'prod-sign-out': 'PROD sign-out (old)' };
 const PARAM_VALUE = /^[\w.:/+-]*$/; // giá trị param cầu nhận (man/jenkins/cau/jenkins.py PARAM)
 const GATE_KEYS = new Set(['RC_TAG', 'IMAGE_TAG']); // FR-224: Rebuild ở env có gate chỉ kiểm hai param này (cầu GATE_KEYS)
 const SRC = { PT: 'SIT', UAT: 'SIT', PREPROD: 'UAT', PROD: 'PREPROD' }; // env nguồn của gate (GATE_SRC của skill jenkins): Trigger chọn sẵn tag ở đó và chỉ ghi «on» env này
@@ -48,7 +51,7 @@ const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2
 const hue = (s) => ([...String(s || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 5) + 1;
 function adapt(r, da = '', daTen = '') {
   return {
-    key: `${da}|${r.repo}`, da, daTen, id: r.so, svc: r.repo, group: r.nhom === 'web' ? 'experiences' : 'boundaries', url: r.url, tag: r.tag || '—',
+    key: `${da}|${r.repo}`, da, daTen, id: r.so, svc: r.repo, group: r.nhom === 'web' ? 'experiences' : 'boundaries', url: r.url, tag: r.tag || '—', rc: r.rc || '', sha: r.sha || '',
     by: { name: r.ai || '', handle: r.ai_id || '' }, at: r.luc || 0, ms: r.ms, uoc: r.uoc, status: r.tt, steps: (r.buoc || []).map((s) => ({ n: s.n, st: s.st })), cur: r.cur || 0,
     mode: r.dau ? r.dau.kieu : '', prev: r.dau ? r.dau.truoc : null, fail: r.hong, bo: r.bo && r.bo.length ? r.bo : ['SonarQube'],
     since: r.cho_tu || r.luc || 0, note: r.tu_choi || '', readErr: r.doc_loi || '',
@@ -67,19 +70,63 @@ function note(j) {
     const left = j.uoc ? Math.round((j.uoc / 1000 - elapsed(j)) / 60) : null;
     return `<span class="jk-note run"><b>Step ${i}/${vis.length}</b> · ${esc((j.steps[j.cur] || {}).n || 'Starting')} · <span data-el="${esc(j.key)}" class="mono">${mmss(elapsed(j))}</span>${left != null && left > 0 ? ` · ~${left} min left` : ''}</span>`;
   }
-  if (j.status === 'waiting') return `<span class="jk-note warn"><span class="badge warn jk-wb">${icon('hourglass')}Waiting approval</span> ${JIG.ago((Date.now() - j.since) / 60000)}</span>`;
+  if (j.status === 'waiting') return `<span class="jk-note warn"><span class="badge warn jk-wb">${icon(frost() ? 'clock' : 'hourglass')}Waiting approval</span> ${JIG.ago((Date.now() - j.since) / 60000)}</span>`;
   if (j.status === 'failed') return `<span class="jk-note err">Failed at <b>${esc(failName(j) || 'an unknown stage')}</b> · ${mmss(elapsed(j))}</span>`;
   if (j.status === 'rejected') return `<span class="jk-note">${j.note ? `Rejected by ${esc(j.note)}` : 'Rejected'}</span>`;
   return `<span class="jk-note ok">Deployed · ${mmss(elapsed(j))}</span>`;
 }
-const stIcon = (j) => ({
+// Icon trạng thái đầu hàng. Midnight: đúng prototype (.spin, hourglass, close không vòng). Frost: bộ của ô stepper Frost (STEP_FR ui/jig.js:
+// check, x, clock, upload; Rejected là x có vòng), số đo ở jenkins.css. Đổi theme lúc chạy: vẽ lại tại chỗ theo aria-label (cuối tệp).
+const frost = () => { try { return D().documentElement.dataset.theme === 'frost'; } catch { return false; } };
+const ST_MID = {
   running: '<span class="spin" aria-label="Running"></span>',
-  waiting: `<span class="jk-si warn" aria-label="Waiting">${icon('hourglass')}</span>`,
-  failed: `<span class="jk-si err" aria-label="Failed">${icon('x')}</span>`,
-  rejected: `<span class="jk-si idle" aria-label="Rejected">${icon('close')}</span>`,
-  success: `<span class="jk-si ok" aria-label="Success">${icon('check')}</span>`,
-})[j.status] || '';
+  waiting: () => `<span class="jk-si warn" aria-label="Waiting">${icon('hourglass')}</span>`,
+  failed: () => `<span class="jk-si err" aria-label="Failed">${icon('x')}</span>`,
+  rejected: () => `<span class="jk-si idle" aria-label="Rejected">${icon('close')}</span>`,
+  success: () => `<span class="jk-si ok" aria-label="Success">${icon('check')}</span>`,
+};
+const ST_FR = { running: ['run', 'upload', 'Running'], waiting: ['warn', 'clock', 'Waiting'], failed: ['err', 'x', 'Failed'], rejected: ['idle', 'x', 'Rejected'], success: ['ok', 'check', 'Success'] };
+const stIconOf = (st) => {
+  if (frost() && ST_FR[st]) { const [c, n, l] = ST_FR[st]; return `<span class="jk-si ${c}" aria-label="${l}">${icon(n)}</span>`; }
+  const m = ST_MID[st]; return typeof m === 'function' ? m() : m || '';
+};
+const stIcon = (j) => stIconOf(j.status);
 const stepper = (j) => (j.steps.length ? String(JIG.stepper(j.steps)) : `<span class="jk-nostep">${esc(j.readErr || 'Stages not read yet')}</span>`);
+
+// ── Cột Argo: pod của app trên Argo sau khi build success. Mỗi pod một icon: image cũ (pod chạy, download là đang tắt) › image mới (up là đang khởi động, check là ready) ──
+const tagHit = (t, j) => !!t && [j.rc, j.sha].some((x) => x && (t === x || t.startsWith(x + '-') || t.endsWith('-' + x) || (x.length >= 7 && t.includes(x))));
+const ROLE = { run: ['pod', 'Old image · running'], stop: ['download', 'Old image · stopping'], start: ['up', 'New image · starting'], ready: ['check', 'New image · ready'] };
+const ARGO_ERR = { 'dang-nhap': 'Sign in to Argo', 'chua-dat': 'Argo not set', 'qua-gio': 'Argo did not answer', 'khong-app': 'No Argo app' };
+function podRoles(a, j) {
+  return (a.pods || []).map((p) => { const nw = tagHit(p.tag, j); return { ...p, nw, r: nw ? (p.ready ? 'ready' : 'start') : /terminat/i.test(p.tt) ? 'stop' : 'run' }; });
+}
+// Image mới chạy hết: mọi pod là image mới và ready, app Synced và Healthy. App không còn pod (scale về 0): tag image của app là image mới.
+function argoLive(a, j) {
+  const ps = podRoles(a, j);
+  const done = ps.length ? ps.every((p) => p.r === 'ready') : tagHit(a.tag, j);
+  return done && a.sync === 'Synced' && a.health === 'Healthy';
+}
+function podBtn(p, j) {
+  const main = p.nw ? j.rc || j.sha || p.tag : p.tag || 'unknown';
+  const hash = /^[0-9a-f]{7,40}$/i.test(main);
+  const rows = [['Pod', `<span class="mono">${esc(p.ten)}</span>`], ['Status', esc(p.tt || (p.ready ? 'Ready' : 'Not ready'))],
+    p.nw && j.rc && j.sha ? ['Commit', `<span class="mono">${esc(j.sha)}</span>`] : hash ? ['Tag', '<span class="faint">no tag · commit hash</span>'] : null].filter(Boolean);
+  return `<button type="button" class="jk-ab r-${p.r}" data-ab aria-label="${esc(ROLE[p.r][1])}: ${esc(main)}">${icon(ROLE[p.r][0])}<span class="jk-agpop" role="tooltip"><span class="jk-agpop-t">${ROLE[p.r][1]}</span><span class="jk-agpop-m mono">${esc(main)}</span><span class="jk-agpop-d">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</span><span class="btn sm jk-agcopy" data-agcopy="${esc(main)}">${icon('copy')}Copy ${hash ? 'hash' : 'tag'}</span></span></button>`;
+}
+function argoCell(j, t) {
+  if (!t || t.phase === 'off') return '<span class="faint">—</span>';
+  if (t.phase === 'build') return `<span class="jk-ag-l faint">${icon('clock')}After build</span>`;
+  const a = t.data;
+  if (!a) return t.err ? `<span class="jk-ag-l warn">${icon('alert')}${esc(ARGO_ERR[t.err] || 'Cannot read Argo')}</span>` : '<span class="jk-ag-l faint"><span class="spin"></span>Checking Argo</span>';
+  const ps = podRoles(a, j), old = ps.filter((p) => !p.nw), nw = ps.filter((p) => p.nw), ready = nw.filter((p) => p.r === 'ready').length;
+  const bar = ps.length ? `<span class="jk-agbar">${old.map((p) => podBtn(p, j)).join('')}${old.length && nw.length ? '<span class="jk-agsep">›</span>' : ''}${nw.map((p) => podBtn(p, j)).join('')}</span>` : '';
+  const want = Math.max(t.want || 0, nw.length);
+  const label = t.phase === 'live' ? `<span class="jk-ag-l ok">Live${ps.length ? '' : ' · 0 pods'}</span>`
+    : t.phase === 'warn' ? '<span class="jk-ag-l warn">Not live after 30 min</span>'
+      : nw.length ? `<span class="jk-ag-l run">Rolling <span class="mono">${ready}/${want}</span></span>`
+        : `<span class="jk-ag-l info">${ps.length ? 'Waiting' : 'No pods'}</span>`;
+  return `${bar}${label}${t.err ? `<span class="jk-ag-e" data-tip="${esc(ARGO_ERR[t.err] || 'Cannot read Argo')}">${icon('alert')}</span>` : ''}`;
+}
 
 // Câu hỏi cho Claude (FR-107, FR-111 của 1.22; §9 M-J9)
 const question = (j, w, env, daTen) => ['Why did this Jenkins build fail?', ...(daTen ? ['Project: ' + daTen] : []), `Job: ${j.svc} on ${env}, build #${j.id} (${j.url})`,
@@ -98,8 +145,10 @@ let tracked = []; // URL build của lô đang theo (shell theo tiếp khi rời
 JIG.screen('jenkins', {
   busy() { return busyWhy; },
   render(host, ctx) {
-    const envs = ctx.envs && ctx.envs.length ? ctx.envs : ['SIT'];
-    if (!envs.includes(JIG.env)) JIG.setEnv(envs.find((x) => x !== 'PROD') || envs[0]);
+    // AC-412 (D-80, FR-243): env của màn = env thấp của Project + PROD khi Jenkins PROD đã cấu hình (có URL). Cờ co đọc ở lần load đầu
+    // (/jenkins/quyen không env); trước đó chưa có tab PROD. Không JIG.setEnv ở đây: envTabs tự chọn env thấp mà không xoá PROD đã nhớ của cửa sổ (D-71).
+    const envGoc = ctx.envs && ctx.envs.length ? ctx.envs : ['SIT'];
+    let envs = JIG.withProd(envGoc, false), coRead = false, coSet = false;
     const S = { mode: JIG.store.get('jk-mode', 'builds'), filter: 'all', mine: JIG.store.get('jk-mine', false), q: '', sort: JIG.store.get('jk-sort', { k: 'at', dir: -1 }), open: new Set(), diffOnly: false, rsel: new Set(), snap: new Map() };
     if (!['builds', 'compare', 'history'].includes(S.mode)) S.mode = 'builds';
     if (!S.sort || !['svc', 'at', 'dur'].includes(S.sort.k)) S.sort = { k: 'at', dir: -1 };
@@ -116,7 +165,8 @@ JIG.screen('jenkins', {
           <button class="btn" data-refresh>${icon('refresh')}Refresh</button><button class="btn primary" data-trigger>${icon('play')}Trigger builds</button>`,
     })) + '<div class="toolbar jk-bar-top"><div data-env></div><div class="grow"></div><div data-mode></div></div><div data-body></div><div data-batch></div>';
     const body = host.querySelector('[data-body]');
-    host.querySelector('[data-env]').append(JIG.envTabs({ envs, onChange: () => load(true), busy: () => busyWhy }));
+    const seg = JIG.envTabs({ envs, prod: false, onChange: () => { if (!coSet) load(true); }, busy: () => busyWhy });
+    host.querySelector('[data-env]').append(seg);
     const mode = D().createElement('div'); mode.className = 'seg';
     // M-J10: History là mục thứ ba của seg chế độ (Activity log, Trigger batches của 1.22)
     mode.innerHTML = '<span class="pill"></span>' + [['builds', 'Latest builds'], ['compare', 'Compare environments'], ['history', 'History']].map(([k, l]) => `<button data-m="${k}" aria-selected="${S.mode === k}">${l}</button>`).join('');
@@ -130,11 +180,11 @@ JIG.screen('jenkins', {
       if (S.mode !== 'history' && (!d.loaded || d.stale)) load(true); else draw(true); // mở ở History hay đổi env ở History: chưa đọc env này
       if (S.mode === 'compare') refreshAll();
     };
-    host.querySelector('[data-refresh]').onclick = () => poll.now();
-    host.querySelector('[data-trigger]').onclick = () => triggerDrawer();
+    host.querySelector('[data-refresh]').onclick = () => { paNew = true; poll.now(); };
+    host.querySelector('[data-trigger]').onclick = (e) => { if (!pgTat(e)) triggerDrawer(); };
 
     // d: dữ liệu của env đang xem. jobs: hàng đã chuyển sang khuôn prototype; all: bảng mọi env (Compare, tag của drawer Trigger) theo Project
-    const d = { env: JIG.env, jobs: [], thieu: {}, err: '', cum: [], detailErr: '', loaded: false, stale: false, all: null, me: null, meErr: '', meRead: false };
+    const d = { env: JIG.env, jobs: [], thieu: {}, err: '', cum: [], detailErr: '', loaded: false, stale: false, all: null, me: null, meErr: '', meRead: false, pa: null };
     const fresh = new Set(); // hàng mới do Jig tạo (Replay, Helm): jk-new
     const later = []; // D-03, D-33: toast chờ số build mới [{ items: [{ key, after }], say(ns), n }]
     function flushLater() {
@@ -145,8 +195,70 @@ JIG.screen('jenkins', {
         if (ns.every(Boolean) || t.n >= LATER_TRIES) { later.splice(later.indexOf(t), 1); JIG.toast(t.say(ns)); }
       }
     }
+    // Cột Argo: AT[key] = { id, env, phase: build|watch|live|warn|off, since, data, err, want }. Build đang chạy thì chờ (After build);
+    // success thì đọc Argo mỗi 15 giây tới khi image mới chạy hết (live) hay quá 30 phút (warn). Build đã success trước khi mở màn mà chưa quá 30 phút cũng theo.
+    const AT = new Map();
+    function argoTrack() {
+      const now = Date.now();
+      let start = false;
+      for (const j of d.jobs) {
+        let t = AT.get(j.key);
+        if (!t || t.id !== j.id || t.env !== d.env) {
+          const end = (+j.at || 0) + (+j.ms || 0);
+          const ph = j.status === 'running' || j.status === 'waiting' ? 'build' : j.status === 'success' && end && now - end < ARGO_MAX_MS ? 'watch' : 'off';
+          t = { id: j.id, env: d.env, phase: ph, since: end || now, data: null, err: '', want: 0 };
+          AT.set(j.key, t);
+          start = start || ph === 'watch';
+        } else if (t.phase === 'build' && j.status === 'success') { t.phase = 'watch'; t.since = now; start = true; }
+        if (j.status === 'failed' || j.status === 'rejected') t.phase = 'off';
+      }
+      return start;
+    }
+    let argoBusy = false;
+    async function argoTick() {
+      if (argoBusy || !host.isConnected || S.mode !== 'builds' || D().hidden) return;
+      const env = d.env, now = Date.now();
+      const watch = d.jobs.filter((j) => { const t = AT.get(j.key); return t && t.env === env && t.phase === 'watch'; });
+      watch.forEach((j) => { const t = AT.get(j.key); if (now - t.since > ARGO_MAX_MS) t.phase = 'warn'; });
+      const go = watch.filter((j) => AT.get(j.key).phase === 'watch');
+      if (go.length) {
+        argoBusy = true;
+        try {
+          const by = new Map();
+          go.forEach((j) => { if (!by.has(j.da)) by.set(j.da, []); by.get(j.da).push(j); });
+          await Promise.all([...by].map(async ([da, js]) => {
+            const k = await call(`/jenkins/argo?env=${encodeURIComponent(env)}&repo=${encodeURIComponent(js.map((j) => j.svc).join(','))}`, null, multi() ? da : '');
+            if (env !== d.env) return;
+            js.forEach((j) => {
+              const t = AT.get(j.key); if (!t || t.phase !== 'watch') return;
+              if (!k || k.loi) { t.err = (k && k.loi) || 'argo'; return; }
+              const a = (k.app || {})[j.svc];
+              if (!a) { t.err = 'khong-app'; return; }
+              const ps = podRoles(a, j);
+              t.err = ''; t.data = a;
+              if (!t.want) t.want = ps.some((p) => p.nw) ? 0 : ps.length; // số pod image cũ lúc chưa rollout: mẫu của «Rolling n/m»
+              if (argoLive(a, j)) t.phase = 'live';
+            });
+          }));
+        } finally { argoBusy = false; }
+      }
+      patchArgo(watch);
+    }
+    function patchArgo(js) {
+      js.forEach((j) => { const c = body.querySelector(`.jk-row[data-k="${cssEsc(j.key)}"] [data-argo]`); if (c && !c.querySelector('.jk-ab.pin')) c.innerHTML = argoCell(j, AT.get(j.key)); });
+    }
     let wantNew = false; // vừa ghi (Replay, Helm, Rebuild, Trigger): lượt đọc sau bỏ đệm 8 giây của bảng để hàng mới hiện ngay
 
+    // AC-412: Jenkins PROD đã cấu hình chưa (cầu chỉ đọc tệp, không mạng). Lỗi → coi như chưa (không tab PROD). setProd có thể khôi phục PROD
+    // đã chọn trong cửa sổ này: onChange khi đó không load lần nữa, load đang chạy đọc tiếp JIG.env mới.
+    async function readCo() {
+      const k = await call('/jenkins/quyen').catch(() => null);
+      const co = !!(k && k.co === true);
+      envs = JIG.withProd(envGoc, co);
+      coSet = true;
+      try { seg.setProd(co); } finally { coSet = false; }
+      d.env = JIG.env;
+    }
     async function readEnv(env, moi) {
       if (wantNew) { moi = true; wantNew = false; }
       const res = await Promise.all(P.list.map((da) => call(`/jenkins/hang?env=${encodeURIComponent(env)}${moi ? '&moi=1' : ''}`, null, multi() ? da : '').then((k) => [da, k])));
@@ -177,31 +289,104 @@ JIG.screen('jenkins', {
 
     // Lần đầu và đổi env: skeleton khi đang đọc thật (M-J3), rồi vẽ có stagger
     async function load(skel) {
+      if (!coRead) { coRead = true; await readCo(); if (!host.isConnected) return; } // AC-412: tab PROD theo URL Jenkins PROD, trước lần đọc đầu
       S.open.clear(); whyCache.clear();
       if (S.mode === 'history') { d.stale = true; draw(true); return; }
       if (skel) body.innerHTML = S.mode === 'builds' ? skeleton() : body.innerHTML;
       const ok = await readEnv(JIG.env, false);
       if (!ok || !host.isConnected) return;
+      await readPa(false).catch(() => false); // AC-373: env ở cụm prod: C-PROD-1 trước lần vẽ đầu (chưa có thì nút tắt «Checking access…»)
+      if (!host.isConnected) return;
       S.snap = new Map(d.jobs.map((j) => [j.key + '#' + j.id, j.status]));
+      const go = argoTrack();
       draw(true); poll.reset();
+      if (go) argoTick();
     }
     const skeleton = () => `<div class="jk-stats" style="--n:${APPROVAL.has(JIG.env) ? 5 : 4}">${'<div class="jk-stat"><div class="skel" style="width:40%;height:22px"></div><div class="skel" style="width:70%"></div></div>'.repeat(APPROVAL.has(JIG.env) ? 5 : 4)}</div>
-        <div class="card">${Array.from({ length: 7 }, () => '<div class="row" style="grid-template-columns:20px 1fr 260px 140px 120px"><div class="skel" style="width:16px;height:16px;border-radius:50%"></div><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel"></div></div>').join('')}</div>`;
+        <div class="card">${Array.from({ length: 7 }, () => '<div class="row" style="grid-template-columns:20px 1fr 260px 160px 140px 120px"><div class="skel" style="width:16px;height:16px;border-radius:50%"></div><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:50%"></div><div class="skel" style="width:70%"></div><div class="skel"></div></div>').join('')}</div>`;
 
     const visible = () => d.jobs.filter((j) => (!S.mine || isMe(j)) && (!S.q || j.svc.includes(S.q.toLowerCase())));
     const cntOf = (all, k) => all.filter((j) => k === 'all' || j.status === k || (k === 'failed' && j.status === 'rejected')).length;
     const cluster = () => (d.cum || []).find((c) => (c.env || []).map((e) => String(e).toUpperCase()).includes(d.env));
 
+    // ── AC-373 (FR-235): nút ghi của env ở cụm prod theo C-PROD-1 của Jenkins PROD (/jenkins/quyen → cau/prod_access), thành phần AC-369.
+    // Env nonprod: không đọc, không gate (đo 1:1 SIT..PREPROD không đổi). Chưa đọc hay dang_kiem: tắt «Checking access…». Lý do nằm trong callout
+    // prodNote (id pg-jenkins) đầu thân màn; nút tắt mang data-pg-tat (bộ chặn click của jig.js) và aria-describedby trỏ vào callout đó.
+    let paNew = false, paTimer = 0, onPa = null; // onPa: ngăn kéo Trigger đang mở vẽ lại callout và nút khi C-PROD-1 đổi
+    const prodSide = () => (cluster() || {}).cum === 'prod';
+    const pgSrc = () => (d.pa && d.pa.san_sang) || null;
+    const pgOf = (act) => (prodSide() && !(d.pa && d.pa.ap_dung === false) ? JIG.prodGate(pgSrc(), undefined, act) : null);
+    const pgOff = (act) => { const g = pgOf(act); return !!g && !g.on; };
+    const pgAttr = (act) => (pgOff(act) ? ' disabled aria-disabled="true" data-pg-tat aria-describedby="pg-jenkins"' : '');
+    const pgTat = (e) => !!(e && e.target && e.target.closest && e.target.closest('[data-pg-tat]'));
+    const paKey = () => JSON.stringify(pgSrc() && [pgSrc().trang_thai, pgSrc().ma, pgSrc().ly_do, d.pa.jobs || null]);
+    // ── AC-605 (C-PROD-2, D-112): quyền Build, Replay theo job (/jenkins/quyen → client.job_rights, đệm ở cầu, kiểm nền). Mỗi Project một bảng
+    // jobs[da][repo] = { quyen: { build, replay }, ly_do }. Repo chưa đọc: quyen {} → prodGate chua_ro (nút bật kèm «Permission not checked»).
+    // false: nút, ô chọn tắt, lý do là chữ .pg-why cạnh nút (không chỉ title). Nguồn chưa san_sang: luật C-PROD-1 cũ (callout pg-jenkins).
+    const jobQ = (da, svc) => { const t = d.pa && d.pa.jobs && d.pa.jobs[da || '']; return (t && t[svc]) || { quyen: {}, ly_do: {} }; };
+    const pgJob = (da, svc, act) => (prodSide() && !(d.pa && d.pa.ap_dung === false) ? JIG.prodGate(pgSrc(), jobQ(da, svc), act) : null);
+    const pgJobOff = (j, act) => { const g = pgJob(j.da, j.svc, act); return !!g && !g.on; };
+    const pwId = (da, svc, act) => `jk-pw-${String((da ? da + '-' : '') + svc).replace(/[^\w-]/g, '_')}-${act}`;
+    // → [thuộc tính của nút hay ô, chữ lý do đặt ngay sau]. Nguồn (dang_kiem, chưa san_sang): như pgAttr; mục: .pg-why theo id riêng
+    const pgRow = (da, svc, act) => {
+      const g = pgJob(da, svc, act); if (!g) return ['', ''];
+      if (g.of === 'src') return [g.on ? '' : ' disabled aria-disabled="true" data-pg-tat aria-describedby="pg-jenkins"', ''];
+      const id = pwId(da, svc, act);
+      if (g.tt === 'chua_ro') return [` aria-describedby="${id}"`, `<small class="pg-why pg-chua" id="${id}">Permission not checked</small>`];
+      if (g.on) return ['', ''];
+      return [` disabled aria-disabled="true" data-pg-tat aria-describedby="${id}"`, `<small class="pg-why" id="${id}">${esc(g.why)}</small>`];
+    };
+    // → true khi trạng thái đổi (người gọi vẽ lại). moi: Refresh, bỏ đệm C-PROD-1 ở cầu (và quyền theo job đã đọc, AC-605).
+    async function readPa(moi) {
+      clearTimeout(paTimer);
+      const before = paKey();
+      if (!prodSide()) { d.pa = null; return before !== paKey(); }
+      const env = d.env;
+      // AC-605: workspace nhiều Project: quyền theo job của từng Project (repo là của Project). moi chỉ đi ở lượt đầu: quên của cầu là của cả máy
+      const res = await Promise.all(P.list.map((da, i) => call(`/jenkins/quyen?env=${encodeURIComponent(env)}${moi && !i ? '&moi=1' : ''}`, null, multi() ? da : '').then((k) => [multi() ? da : '', k])));
+      const k = res[0][1];
+      if (env !== d.env || !host.isConnected) return false;
+      d.pa = k && !k.loi ? k : { ap_dung: true, san_sang: { nguon: 'jenkins', trang_thai: 'loi', ly_do: (k && k.loi) || 'Jig cannot be reached.', sua: 'setup:prod:jenkins' } };
+      d.pa.jobs = Object.fromEntries(res.filter(([, x]) => x && !x.loi && x.job).map(([da, x]) => [da, x.job]));
+      const s = pgSrc();
+      if (d.pa.ap_dung !== false && (!s || s.trang_thai === 'dang_kiem' || s.kiem_lai || res.some(([, x]) => x && x.kiem_quyen))) {
+        paTimer = setTimeout(async () => { if (host.isConnected && await readPa(false) && S.mode !== 'history' && d.loaded) draw(false); }, PA_MS);
+      }
+      const ch = before !== paKey();
+      if (ch && onPa) onPa();
+      return ch;
+    }
+    // Callout trong ngăn kéo Trigger (ngăn kéo nằm ngoài thân màn, không thấy callout pg-jenkins): nút Check gate trỏ aria-describedby vào đây
+    const drNote = () => {
+      const g = pgOf('build'); if (!g || g.on) return '';
+      return g.tt === 'dang_kiem' ? `<div class="callout info jk-pgdr" id="jk-pg-dr" role="status">${icon('info')}<span>Checking access to Jenkins PROD…</span></div>`
+        : `<div class="callout err jk-pgdr" id="jk-pg-dr" role="status">${icon('alert')}<span class="grow"><b>Jenkins PROD</b>: ${esc(g.why)}</span><button class="btn sm" type="button" data-pg-fix="${esc(g.fix)}">${esc(g.fixLabel)}</button></div>`;
+    };
+    const pgSet = (b, off, desc) => {
+      if (!b) return;
+      for (const [k, v] of [['aria-disabled', 'true'], ['data-pg-tat', ''], ['aria-describedby', desc]]) { if (off) b.setAttribute(k, v); else b.removeAttribute(k); }
+    };
+    // Nút Trigger builds ở đầu trang nằm ngoài thân màn: đặt thuộc tính mỗi lần vẽ
+    function gateHead() {
+      const b = host.querySelector('[data-trigger]'); if (!b) return;
+      const off = pgOff('build');
+      b.disabled = off; pgSet(b, off, 'pg-jenkins');
+    }
+
     // L2: lỗi đọc, cụm PROD chưa đặt địa chỉ (FR-172 Not set), stage không đọc được; câu của cầu, vẽ bằng callout của prototype
     function errBlock() {
       const c = cluster(), out = [];
-      if (c && c.not_set) out.push(`<div class="callout err jk-err">${icon('alert')}<span>${esc(c.chu || 'Jenkins PROD: Not set. Add its address in Setup › General.')}</span><a class="btn sm" href="#setup/general" data-top="setup/general">Open Setup</a></div>`);
-      else if (d.err) out.push(`<div class="callout err jk-err">${icon('alert')}<span>${esc(d.err)}</span><button class="btn sm" data-retry>${icon('refresh')}Try again</button></div>`);
+      if (c && c.not_set) out.push(`<div class="callout err jk-err"${prodSide() ? ' id="pg-jenkins"' : ''}>${icon('alert')}<span>${esc(c.chu || 'Jenkins PROD: Not set. Add its address in Setup › General.')}</span><a class="btn sm" href="#setup/general" data-top="setup/general">Open Setup</a></div>`);
+      else {
+        if (pgOf('build')) out.push(String(JIG.prodNote(pgSrc(), { retry: () => readPa(true).then(() => draw(false)) }))); // AC-373: một callout lý do của Jenkins PROD (Not set đã có callout riêng)
+        if (d.err) out.push(`<div class="callout err jk-err">${icon('alert')}<span>${esc(d.err)}</span><button class="btn sm" data-retry>${icon('refresh')}Try again</button></div>`);
+      }
       if (d.detailErr) out.push(`<div class="callout jk-err">${icon('info')}<span>Jig read the builds but not their stages. ${esc(d.detailErr)}</span></div>`);
       return out.join('');
     }
 
     function draw(anim) {
+      gateHead();
       if (S.mode === 'compare') return drawCompare(anim);
       if (S.mode === 'history') return drawHistory();
       hover.rows = false;
@@ -213,7 +398,7 @@ JIG.screen('jenkins', {
             <div class="card-head"><h3>Latest builds</h3><span class="badge" ${c && c.url ? `data-tip="Reading from Jenkins ${c.cum === 'prod' ? 'PROD' : 'NON-PROD'} · ${esc(c.url)}"` : ''}><span class="env-dot" style="--c:${ENV_C[d.env] || 'var(--idle)'}"></span>${esc(d.env)}</span><span class="faint jk-sub">one row per service · latest trigger first</span><div class="grow" style="flex:1"></div>
               <label class="jk-mine"><input type="checkbox" class="switch" data-mine ${S.mine ? 'checked' : ''} ${d.me ? '' : d.meRead ? `disabled title="${esc(d.meErr || 'Jig could not read which Jenkins user you are.')}"` : 'disabled'}>Triggered by me</label>
               <label class="search">${icon('search')}<input class="input" data-q placeholder="Filter services" value="${esc(S.q)}"></label></div>
-            <div class="row head jk-grid ${multi() ? 'jk-multi' : ''}"><span></span>${multi() ? '<span>Project</span>' : ''}<button class="jk-sort" data-s="svc">Service ${S.sort.k === 'svc' ? (S.sort.dir > 0 ? '↑' : '↓') : ''}</button><button class="jk-sort" data-s="dur">Pipeline ${S.sort.k === 'dur' ? (S.sort.dir < 0 ? '↓' : '↑') : ''}</button><button class="jk-sort" data-s="at">Triggered ${S.sort.k === 'at' ? (S.sort.dir < 0 ? '↓' : '↑') : ''}</button><span class="jk-r">Actions</span></div>
+            <div class="row head jk-grid ${multi() ? 'jk-multi' : ''}"><span></span>${multi() ? '<span>Project</span>' : ''}<button class="jk-sort" data-s="svc">Service ${S.sort.k === 'svc' ? (S.sort.dir > 0 ? '↑' : '↓') : ''}</button><button class="jk-sort" data-s="dur">Pipeline ${S.sort.k === 'dur' ? (S.sort.dir < 0 ? '↓' : '↑') : ''}</button><span data-tip="Pods on Argo after the build succeeds: old image › new image">Argo</span><button class="jk-sort" data-s="at">Triggered ${S.sort.k === 'at' ? (S.sort.dir < 0 ? '↓' : '↑') : ''}</button><span class="jk-r">Actions</span></div>
             <div data-sonarbar></div><div data-rows></div><div data-thieu></div>
           </div>`;
       drawRows(anim);
@@ -252,25 +437,34 @@ JIG.screen('jenkins', {
       const log = `<button class="btn ghost icon sm" data-a="log" data-tip="${j.status === 'running' ? 'Live log' : 'Log'}" aria-label="Log">${icon('log')}</button>`;
       if (j.status === 'failed') {
         const k = j.fail ? j.fail.sua : 'rebuild';
-        const fix = k === 'replay' ? `<button class="btn sm jk-fix" data-a="replay" data-tip="Jenkins Replay: same parameters, ${esc(j.bo[0])} stage disabled">${icon('skip')}Replay, skip ${esc(j.bo[0])}</button>`
-          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm" data-tip="Run only the Helm deploy job again, same image">${brand('helm', 10, { tile: true })}Retrigger Helm</button>`
-            : `<button class="btn sm" data-a="rebuild">${icon('replay')}Rebuild</button>`;
+        const [a, why] = pgRow(j.da, j.svc, k === 'replay' ? 'replay' : 'build'); // AC-605: quyền theo job, lý do là chữ cạnh nút
+        const btn = k === 'replay' ? `<button class="btn sm jk-fix" data-a="replay"${a} data-tip="Jenkins Replay: same parameters, ${esc(j.bo[0])} stage disabled">${icon('skip')}Replay, skip ${esc(j.bo[0])}</button>`
+          : k === 'helm' ? `<button class="btn sm jk-fix" data-a="helm"${a} data-tip="Run only the Helm deploy job again, same image">${brandTheo('helm', 10, { tile: true })}Retrigger Helm</button>`
+            : `<button class="btn sm" data-a="rebuild"${a}>${icon('replay')}Rebuild</button>`;
+        const fix = why ? `<span class="jk-pgw">${btn}${why}</span>` : btn;
         return `<button class="btn sm jk-whyb ${S.open.has(j.key) ? 'on' : ''}" data-a="why" aria-expanded="${S.open.has(j.key)}">${icon('info')}Why failed?</button>${fix}${ext}`;
       }
-      if (j.status === 'rejected') return `<button class="btn sm" data-a="rebuild">${icon('replay')}Rebuild</button>${log}${ext}`;
+      if (j.status === 'rejected') { const [a, why] = pgRow(j.da, j.svc, 'build'), btn = `<button class="btn sm" data-a="rebuild"${a}>${icon('replay')}Rebuild</button>`; return `${why ? `<span class="jk-pgw">${btn}${why}</span>` : btn}${log}${ext}`; }
       if (j.status === 'waiting') return `<a class="btn sm jk-fix" href="#cho/jenkins" data-top="cho/jenkins">${icon('hourglass')}Review in Waiting</a>${log}${ext}`;
       return log + ext;
     }
+    // AC-605: ô chọn Replay của job không có quyền Replay thì tắt (bỏ khỏi lựa chọn); lý do đã nằm cạnh nút Replay của chính hàng đó
+    const rselBox = (j) => {
+      const off = pgJobOff(j, 'replay');
+      return `<input type="checkbox" class="check jk-rck" data-rsel ${S.rsel.has(j.key) && !off ? 'checked' : ''}${off ? ` disabled aria-disabled="true" data-pg-tat aria-describedby="${pwId(j.da, j.svc, 'replay')}"` : ''} aria-label="Select ${esc(j.svc)} #${esc(j.id)} for replay" data-tip="Select to replay several">`;
+    };
+    const canPick = (j) => canReplay(j) && !pgJobOff(j, 'replay');
     function rowHTML(j, i) {
       const extra = j.mode === 'replay' ? `<span class="jk-mark" data-tip="Cause: Replayed #${esc(j.prev)} · ${esc(j.bo[0])} disabled">${icon('skip')}Replayed #${esc(j.prev)}</span>`
         : j.mode === 'helm' ? `<span class="jk-mark" data-tip="Helm job retriggered from #${esc(j.prev)}">${icon('refresh')}helm only</span>` : '';
       const who = j.by.name ? (isMe(j) ? 'You' : j.by.handle ? j.by.name.split(' ')[0] : j.by.name) : '—';
       return `<div class="row jk-grid ${multi() ? 'jk-multi' : ''} jk-row st-${j.status} ${j.flash ? 'jk-flash' : ''} ${fresh.has(j.key + '#' + j.id) ? 'jk-new' : ''}" style="--i:${i}" data-id="${esc(j.id)}" data-k="${esc(j.key)}" tabindex="-1">
-          <span class="jk-stc">${canReplay(j) ? `<input type="checkbox" class="check jk-rck" data-rsel ${S.rsel.has(j.key) ? 'checked' : ''} aria-label="Select ${esc(j.svc)} #${esc(j.id)} for replay" data-tip="Select to replay several">` : stIcon(j)}</span>
+          <span class="jk-stc">${canReplay(j) ? rselBox(j) : stIcon(j)}</span>
           ${multi() ? `<span class="jk-proj">${esc(j.daTen)}</span>` : ''}
           <div class="jk-svc"><div class="jk-name">${esc(j.svc)}<span class="faint jk-grp">${isWeb(j) ? 'web' : 'api'}</span></div>
             <div class="jk-meta"><span class="tag" data-tip="Image tag being built">${esc(j.tag)}</span><button class="jk-id" data-a="log" data-tip="Build id — open log">#${esc(j.id)}</button>${extra}</div></div>
           <div class="jk-pipe">${stepper(j)}${note(j)}</div>
+          <div class="jk-ag" data-argo>${argoCell(j, AT.get(j.key))}</div>
           <div class="jk-who"><span class="jk-av" style="--c:var(--ws-${hue(j.by.handle || j.by.name)})" data-tip="${esc(j.by.name || 'Unknown')}">${esc(initials(j.by.name))}</span><div><div class="jk-by">${esc(who)}</div><div class="faint jk-ago" data-ago="${esc(j.key)}">${JIG.ago((Date.now() - j.at) / 60000)}</div></div></div>
           <div class="jk-act">${actions(j)}</div>
         </div>${S.open.has(j.key) && j.status === 'failed' ? whyHTML(j) : ''}`;
@@ -305,17 +499,27 @@ JIG.screen('jenkins', {
 
     let resort = false;
     const track = (el, k, leave) => { if (!el || el.dataset.hov) return; el.dataset.hov = '1'; el.addEventListener('mouseenter', () => { hover[k] = true; }); el.addEventListener('mouseleave', () => { hover[k] = false; if (leave) leave(); }); };
+    // AC-652 (FR-302): số stage lớn nhất của các hàng đang hiện, đặt một lần trên .jk-list (mỗi hàng là grid riêng: biến chung thì cột Pipeline, Argo thẳng mọi hàng)
+    function nst(box) {
+      const list = box.closest('.jk-list'); if (!list) return;
+      const n = Math.max(0, ...[...box.querySelectorAll('.jk-row')].map((r) => r.querySelectorAll('.jk-step').length));
+      if (n) list.style.setProperty('--jk-nst', String(n)); else list.style.removeProperty('--jk-nst');
+    }
     function drawRows(anim) {
       const box = body.querySelector('[data-rows]'); if (!box) return;
       resort = false;
       track(box, 'rows', () => { if (resort) { resort = false; drawRows(false); } });
       const js = sorted();
+      const pin = box.querySelector('.jk-ab.pin'), pinRow = pin && pin.closest('[data-k]'); // popover image đang ghim: ghim lại sau khi vẽ lại cả danh sách
+      const pinAt = pin ? [pinRow.getAttribute('data-k'), [...pinRow.querySelectorAll('.jk-ab')].indexOf(pin)] : null;
       box.className = anim ? 'stagger' : '';
       box.innerHTML = js.length ? js.map(rowHTML).join('') : d.loaded && !d.jobs.length && !S.mine && !S.q && S.filter === 'all'
         ? `<div class="empty">${icon('filter')}<div>No builds on ${esc(d.env)} yet.</div></div>`
         : `<div class="empty">${icon('filter')}<div>No builds match${S.mine ? ' — you have not triggered any here' : ''}.</div><button class="btn sm" data-clear>Clear filters</button></div>`;
       js.forEach((j) => { j.flash = false; });
+      if (pinAt) box.querySelector(`.jk-row[data-k="${cssEsc(pinAt[0])}"]`)?.querySelectorAll('.jk-ab')[pinAt[1]]?.classList.add('pin');
       fresh.clear();
+      nst(box);
       sonarBar(); thieuLine();
       const c = box.querySelector('[data-clear]'); if (c) c.onclick = () => { S.filter = 'all'; S.mine = false; S.q = ''; JIG.store.set('jk-mine', false); draw(false); };
     }
@@ -324,11 +528,11 @@ JIG.screen('jenkins', {
     function sonarBar() {
       const bar = body.querySelector('[data-sonarbar]'); if (!bar) return;
       const fs = visible().filter(canReplay);
-      [...S.rsel].forEach((k) => { if (!fs.some((j) => j.key === k)) S.rsel.delete(k); });
+      [...S.rsel].forEach((k) => { if (!fs.some((j) => j.key === k && canPick(j))) S.rsel.delete(k); });
       const n = S.rsel.size;
-      bar.innerHTML = fs.length ? `<div class="jk-sonarbar">${brand('sonarqube', 16)}<span><b>${fs.length} build${fs.length > 1 ? 's' : ''} failed at SonarQube</b> <span class="faint">· rebuilding will not help, the code is the same. Replay them with the scan stage disabled.</span></span><div class="grow"></div>
-          <button class="btn sm ghost" data-rall>${n === fs.length ? 'Clear' : 'Select all ' + fs.length}</button>
-          <button class="btn sm jk-fix" data-rgo ${n ? '' : 'disabled title="Tick the builds to replay first."'}>${icon('skip')}Replay ${n || ''} selected…</button></div>` : '';
+      bar.innerHTML = fs.length ? `<div class="jk-sonarbar">${brandTheo('sonarqube', 16)}<span><b>${fs.length} build${fs.length > 1 ? 's' : ''} failed at SonarQube</b> <span class="faint">· rebuilding will not help, the code is the same. Replay them with the scan stage disabled.</span></span><div class="grow"></div>
+          <button class="btn sm ghost" data-rall>${n && n === fs.filter(canPick).length ? 'Clear' : 'Select all ' + fs.filter(canPick).length}</button>
+          <button class="btn sm jk-fix" data-rgo ${pgOff('replay') ? pgAttr('replay') : n ? '' : 'disabled title="Tick the builds to replay first."'}>${icon('skip')}Replay ${n || ''} selected…</button></div>` : '';
       body.querySelectorAll('[data-rsel]').forEach((c) => { const r = c.closest('.jk-row'); c.checked = S.rsel.has(r.getAttribute('data-k')); r.classList.toggle('sel', c.checked); });
     }
     body.addEventListener('change', (e) => {
@@ -340,9 +544,14 @@ JIG.screen('jenkins', {
 
     // Một ủy quyền click cho cả thân màn
     body.addEventListener('click', (e) => {
+      const cp = e.target.closest('[data-agcopy]'); if (cp) { JIG.copy(cp.getAttribute('data-agcopy'), 'Copied'); return; }
+      const ab = e.target.closest('[data-ab]');
+      body.querySelectorAll('.jk-ab.pin').forEach((x) => { if (x !== ab) x.classList.remove('pin'); });
+      if (ab) { ab.classList.toggle('pin'); return; }
       const top = e.target.closest('[data-top]'); if (top) { e.preventDefault(); toTop(top.getAttribute('data-top')); return; }
+      if (pgTat(e)) return; // AC-373: nút ghi PROD đang tắt (bộ chặn của jig.js đã chặn ở pha capture; giữ ở đây khi ai gỡ thuộc tính)
       if (e.target.closest('[data-retry]')) { poll.now(); return; }
-      if (e.target.closest('[data-rall]')) { const fs = visible().filter(canReplay); if (S.rsel.size === fs.length) S.rsel.clear(); else fs.forEach((j) => S.rsel.add(j.key)); sonarBar(); return; }
+      if (e.target.closest('[data-rall]')) { const fs = visible().filter(canPick); if (fs.length && S.rsel.size === fs.length) S.rsel.clear(); else fs.forEach((j) => S.rsel.add(j.key)); sonarBar(); return; }
       if (e.target.closest('[data-rgo]')) { replayFlow(d.jobs.filter((j) => S.rsel.has(j.key))); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
       const row = a.closest('[data-k]'); const key = row && row.getAttribute('data-k');
@@ -391,7 +600,7 @@ JIG.screen('jenkins', {
     async function busyCall(why, path, payload, da) { busyWhy = why; try { return await call(path, payload, da); } finally { busyWhy = ''; } }
     async function codeMode() { const k = await call('/ma/nho'); return k && k.nho ? 'optional' : true; } // FR-88: cầu đang nhớ mã thì ô mã không bắt buộc
     async function replayFlow(list) {
-      list = list.filter(canReplay); if (!list.length) return;
+      list = list.filter(canPick); if (!list.length) return; // AC-605: job không có quyền Replay không vào kế hoạch
       const da = list[0].da;
       if (list.some((j) => j.da !== da)) { JIG.toast('Replay builds of one project at a time.', 'warn'); return; }
       const p = await busyCall('Jig is building a plan', '/jenkins/replay/ke-hoach', { url: list.map((j) => j.url) }, da);
@@ -530,25 +739,30 @@ JIG.screen('jenkins', {
     // ── Đọc lại 10 giây (FR-180): so trạng thái → hàng nháy + toast (tối đa 3); chuột trong bảng thì giữ thứ tự, rời bảng mới xếp lại ──
     async function softRefresh() {
       if (S.mode === 'history') return;
-      if (S.mode === 'compare') { await refreshAll(); return; }
+      const paCh = await readPa(paNew).catch(() => false); paNew = false; // AC-373: Refresh (paNew) kiểm lại Jenkins PROD; lượt 10 giây chỉ đọc đệm của cầu
+      if (S.mode === 'compare') { await refreshAll(); if (paCh && !hover.mx) draw(false); return; }
       const ok = await readEnv(JIG.env, false);
       if (!ok || !host.isConnected || S.mode !== 'builds') return;
       const prev = S.snap;
+      const argoGo = argoTrack();
       const changed = d.jobs.filter((j) => { const k = j.key + '#' + j.id; return prev.has(k) ? prev.get(k) !== j.status : [...prev.keys()].some((x) => x.startsWith(j.key + '#')); });
       S.snap = new Map(d.jobs.map((j) => [j.key + '#' + j.id, j.status]));
       changed.forEach((j) => { j.flash = true; });
       changed.slice(0, 3).forEach((j) => { const m = STATUS_TOAST[j.status] || ['changed', 'info']; JIG.toast(`${esc(j.svc)} <span class="mono">#${esc(j.id)}</span> ${j.status === 'failed' ? 'failed at ' + esc(failName(j)) : j.status === 'success' ? m[0] + ' ' + esc(d.env) : m[0]}`, m[1]); });
       if (changed.length > 3) JIG.toast(`${changed.length - 3} more builds changed`, 'info');
       const box = body.querySelector('[data-rows]');
-      if (!box || !!d.err !== !!body.querySelector('.callout.err.jk-err')) return draw(false);
+      if (!box || paCh || !!d.err !== !!body.querySelector('.callout.err.jk-err')) return draw(false);
       counts();
-      if (!hover.rows && !box.contains(D().activeElement)) return drawRows(false);
+      if (!hover.rows && !box.contains(D().activeElement)) { drawRows(false); if (argoGo) argoTick(); return; }
       box.querySelectorAll('.jk-row').forEach((r) => {
         const j = d.jobs.find((x) => x.key === r.getAttribute('data-k')); if (!j) return;
+        if (r.querySelector('.jk-ab.pin')) return; // popover image đang ghim: giữ hàng tới khi bỏ ghim
         r.replaceWith(fromHTML(rowHTML(j, 0))); j.flash = false;
       });
+      nst(box);
       sonarBar();
       resort = true; // xếp lại một lần khi chuột rời vùng hàng (track)
+      if (argoGo) argoTick();
     }
     const poll = JIG.poller(host, POLL, softRefresh, { source: 'Jenkins' }); // FR-180: dừng khi có hộp hay cửa sổ ẩn, ngăn kéo không làm dừng
 
@@ -566,7 +780,7 @@ JIG.screen('jenkins', {
       body.innerHTML = `${errBlock()}<div class="card jk-cmp">
           <div class="card-head"><h3>Compare environments</h3><span class="faint jk-sub">latest build tag per env · highlighted when it differs from the env on its left</span><div style="flex:1"></div>
             <label class="jk-mine"><input type="checkbox" class="switch" data-diff ${S.diffOnly ? 'checked' : ''}>Only differences</label>
-            <button class="btn primary" data-promote ${diff.length ? '' : 'disabled'} ${src ? '' : `data-tip="${esc(d.env)} is the first env — nothing to promote from"`}>${icon('play')}${src ? `Trigger ${diff.length} where ${esc(d.env)} differs from ${esc(src)}` : 'Pick a later env to promote'}</button></div>
+            <button class="btn primary" data-promote ${pgOff('build') ? pgAttr('build') : diff.length ? '' : 'disabled'} ${src ? '' : `data-tip="${esc(d.env)} is the first env — nothing to promote from"`}>${icon('play')}${src ? `Trigger ${diff.length} where ${esc(d.env)} differs from ${esc(src)}` : 'Pick a later env to promote'}</button></div>
           <div class="jk-mx" style="--n:${envs.length}">
             <div class="jk-mx-r head"><span>Service</span>${envs.map((e) => `<span class="${e === d.env ? 'cur' : ''}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}</span>`).join('')}</div>
             <div class="${anim ? 'stagger' : ''}">${rows.map((s, i) => `<div class="jk-mx-r" style="--i:${i}"><span class="jk-name">${esc(s.name)}${multi() ? ` <span class="faint jk-grp">${esc(daTen(s.da))}</span>` : ''}</span>${envs.map((e, k) => {
@@ -575,7 +789,7 @@ JIG.screen('jenkins', {
       }).join('')}</div>`).join('') || `<div class="empty">${icon('check')}All environments run the same tags.</div>`}</div></div></div>`;
       hover.mx = false; track(body.querySelector('.jk-mx'), 'mx');
       body.querySelector('[data-diff]').onchange = (e) => { S.diffOnly = e.target.checked; drawCompare(false); };
-      body.querySelector('[data-promote]').onclick = () => triggerDrawer(diff.map((s) => ({ svc: s.name, da: s.da, tag: tagOf(cell(ci - 1, s)) })), src);
+      body.querySelector('[data-promote]').onclick = (e) => pgTat(e) || triggerDrawer(diff.map((s) => ({ svc: s.name, da: s.da, tag: tagOf(cell(ci - 1, s)) })), src);
     }
 
     // ── History (M-J10): Activity log và Trigger batches của 1.22, vẽ bằng card, row, select của prototype ──
@@ -678,16 +892,27 @@ JIG.screen('jenkins', {
       const curOf = (s) => { const j = d.jobs.find((x) => x.svc === s && x.da === da); return j ? j.tag : '—'; };
       const dr = JIG.drawer({ title: `Trigger builds on <span class="jk-envname" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span>`, sub: from ? `Promote the tags running on ${esc(from)}` : 'Pick services and tags. Nothing is sent to Jenkins until you confirm.', width: 760 });
       let params = '';
+      // AC-605: ô của service không có quyền Build ở Jenkins PROD tắt (bỏ khỏi lựa chọn), lý do là chữ dưới tên; chưa đọc được thì bật kèm
+      // «Permission not checked». Chỉ luật theo mục: nguồn chưa sẵn sàng đã tắt nút Check gate kèm callout jk-pg-dr. Vẽ lại tại chỗ khi quyền đổi (onPa).
+      const trowGate = () => dr.el.querySelectorAll('.jk-trow').forEach((r) => {
+        const s = r.getAttribute('data-svc'), c = r.querySelector('.check'), w = r.querySelector('[data-tw]'), g = pgJob(da, s, 'build'), id = pwId(da, s, 'build').replace('jk-pw-', 'jk-pt-');
+        const off = !!g && !g.on && g.of === 'item', unk = !!g && g.tt === 'chua_ro';
+        c.disabled = off; if (off) c.checked = false;
+        pgSet(c, off, id); if (unk) c.setAttribute('aria-describedby', id);
+        r.classList.toggle('jk-toff', off);
+        if (w) w.innerHTML = off || unk ? `<small class="pg-why${unk ? ' pg-chua' : ''}" id="${id}">${unk ? 'Permission not checked' : esc(g.why)}</small>` : '';
+      });
       const step1 = () => {
         dr.el.innerHTML = `<div class="toolbar"><label class="search">${icon('search')}<input class="input" data-tq placeholder="Filter services"></label><div class="grow"></div><button class="btn sm ghost" data-tall>Select all</button><button class="btn sm ghost" data-tnone>Clear</button></div>
-            <div class="card jk-tl">${svcs.map((s) => `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}</span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span>${!noRef && chosen.has(s) && !listOf(s).includes(chosen.get(s)) ? `<input class="input jk-tsel" data-tref value="${esc(chosen.get(s))}" placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">` : `<select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : optsOf(s)}</select>`}</label>`).join('')}</div><div data-tgl></div>
+            <div class="card jk-tl">${svcs.map((s) => `<label class="row jk-trow ${picked.has(s) ? 'sel' : ''}" data-svc="${esc(s)}"><input type="checkbox" class="check" ${picked.has(s) ? 'checked' : ''}><span class="jk-name">${esc(s)}<span data-tw></span></span><span class="faint">now <span class="mono">${esc(curOf(s))}</span></span>${!noRef && chosen.has(s) && !listOf(s).includes(chosen.get(s)) ? `<input class="input jk-tsel" data-tref value="${esc(chosen.get(s))}" placeholder="Tag, branch or sha" spellcheck="false" autocomplete="off">` : `<select class="select jk-tsel" ${noRef ? 'disabled title="SIT always builds HEAD main and takes no ref."' : ''}>${noRef ? '<option value="">HEAD main</option>' : optsOf(s)}</select>`}</label>`).join('')}</div><div data-tgl></div>
             <details class="jk-adv" ${params ? 'open' : ''}><summary>Advanced: set params instead of the gate</summary><label>One KEY=value per line. Only IMAGE_TAG, RC_TAG, GIT_TAG, SHORT_COMMIT. Values must be ones the gate checked<textarea class="input" data-tparam spellcheck="false">${esc(params)}</textarea></label></details>
-            <div class="jk-tfoot"><span class="muted" data-tn></span><label class="jk-mine"><input type="checkbox" class="switch" data-tnotify ${notifyOn() ? 'checked' : ''}>Notify me when a build finishes</label><div class="grow"></div><button class="btn primary" data-plan>${icon('shield')}Check gate and build plan</button></div>`;
+            <div data-pgdr>${drNote()}</div><div class="jk-tfoot"><span class="muted" data-tn></span><label class="jk-mine"><input type="checkbox" class="switch" data-tnotify ${notifyOn() ? 'checked' : ''}>Notify me when a build finishes</label><div class="grow"></div><button class="btn primary" data-plan>${icon('shield')}Check gate and build plan</button></div>`;
         const sync = () => {
-          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('.jk-tsel').value.trim()); else picked.delete(r.getAttribute('data-svc')); });
+          dr.el.querySelectorAll('.jk-trow').forEach((r) => { const on = r.querySelector('.check').checked && !r.querySelector('.check').disabled; r.classList.toggle('sel', on); if (on) picked.set(r.getAttribute('data-svc'), r.querySelector('.jk-tsel').value.trim()); else picked.delete(r.getAttribute('data-svc')); });
           dr.el.querySelector('[data-tn]').textContent = `${picked.size} selected`;
-          const b = dr.el.querySelector('[data-plan]'); b.disabled = !picked.size || picked.size > REPO_MAX;
+          const b = dr.el.querySelector('[data-plan]'), off = pgOff('build'); b.disabled = off || !picked.size || picked.size > REPO_MAX;
           b.title = !picked.size ? 'Select at least one service.' : picked.size > REPO_MAX ? `Select at most ${REPO_MAX} services.` : '';
+          pgSet(b, off, 'jk-pg-dr'); // AC-373: thêm điều kiện, không đè title của chọn service
         };
         dr.el.onchange = (e) => {
           const t = e.target, row = t.closest ? t.closest('.jk-trow') : null;
@@ -699,15 +924,16 @@ JIG.screen('jenkins', {
           sync();
         };
         dr.el.oninput = (e) => { if (e.target.matches && e.target.matches('[data-tref]')) { chosen.set(e.target.closest('.jk-trow').getAttribute('data-svc'), e.target.value.trim()); sync(); } };
-        sync(); glNote();
+        trowGate(); sync(); glNote();
         dr.el.querySelector('[data-tq]').oninput = (e) => dr.el.querySelectorAll('.jk-trow').forEach((r) => { r.hidden = !r.getAttribute('data-svc').includes(e.target.value.toLowerCase()); });
-        dr.el.querySelector('[data-tall]').onclick = () => { dr.el.querySelectorAll('.jk-trow').forEach((r) => { if (!r.hidden) r.querySelector('.check').checked = true; }); sync(); };
+        dr.el.querySelector('[data-tall]').onclick = () => { dr.el.querySelectorAll('.jk-trow').forEach((r) => { if (!r.hidden && !r.querySelector('.check').disabled) r.querySelector('.check').checked = true; }); sync(); };
         dr.el.querySelector('[data-tnone]').onclick = () => { dr.el.querySelectorAll('.jk-trow .check').forEach((c) => { c.checked = false; }); sync(); };
         dr.el.querySelector('[data-tparam]').oninput = (e) => { params = e.target.value; };
-        dr.el.querySelector('[data-plan]').onclick = step2;
+        dr.el.querySelector('[data-plan]').onclick = () => { if (!pgOff('build')) step2(); };
+        onPa = () => { const n = dr.el.isConnected && dr.el.querySelector('[data-pgdr]'); if (!n) return; n.innerHTML = drNote(); trowGate(); sync(); };
       };
       const step2 = async () => {
-        dr.el.onchange = null; dr.el.oninput = null;
+        dr.el.onchange = null; dr.el.oninput = null; onPa = null;
         dr.el.innerHTML = `<div class="jk-checking"><span class="spin"></span>Checking gate for ${picked.size} service${picked.size > 1 ? 's' : ''} against GitLab…</div>${'<div class="skel" style="height:34px;margin:8px 0"></div>'.repeat(Math.min(picked.size, 5))}`;
         const specs = [...picked].map(([s, t]) => (noRef || !t ? s : `${s}:${t}`));
         const k = await busyCall('Jig is checking the gate', '/ke-hoach', { env, repo: specs, param: params.split('\n').map((x) => x.trim()).filter(Boolean) }, da);
@@ -725,11 +951,12 @@ JIG.screen('jenkins', {
             <div class="jk-tconf"><div class="field"><label>Environment name</label><input class="input" data-e placeholder="${esc(env)}" autocomplete="off" spellcheck="false"></div><div class="field"><label>Confirmation code</label><input class="input" type="password" data-c autocomplete="off"></div>
               <button class="btn ghost" data-back>Back</button><button class="btn danger" data-go disabled>${icon('play')}Trigger ${plan.length}</button></div><div data-terr></div>`;
         const e = dr.el.querySelector('[data-e]'), c = dr.el.querySelector('[data-c]'), go = dr.el.querySelector('[data-go]');
-        const v = () => { go.disabled = !(e.value.trim() === env && (codeOpt === 'optional' || c.value.length > 0) && k.co_ma !== false); }; // gõ đúng tên env như prototype và guard
+        const v = () => { go.disabled = pgOff('build') || !(e.value.trim() === env && (codeOpt === 'optional' || c.value.length > 0) && k.co_ma !== false); }; // gõ đúng tên env như prototype và guard
         e.oninput = v; c.oninput = v; setTimeout(() => e.focus(), 50);
         c.onkeydown = (ev) => { if (ev.key === 'Enter' && !go.disabled) go.click(); };
         dr.el.querySelector('[data-back]').onclick = step1;
         go.onclick = async () => {
+          if (pgOff('build')) return;
           go.disabled = true; go.innerHTML = '<span class="spin"></span>Triggering…';
           const r = await busyCall('A trigger batch is being sent', '/chay', { ma: k.ma, xac_nhan: e.value.trim(), ma_xn: c.value }, da);
           if (!r || r.loi) {
@@ -773,6 +1000,7 @@ JIG.screen('jenkins', {
 
     // «x min ago», «Waiting … min» làm mới mỗi 30 giây; đồng hồ m:ss của build đang chạy mỗi giây
     const agoT = setInterval(() => { if (!host.isConnected) { clearInterval(agoT); return; } d.jobs.forEach((j) => { const a = body.querySelector(`[data-ago="${cssEsc(j.key)}"]`); if (a) a.textContent = JIG.ago((Date.now() - j.at) / 60000); }); }, AGO_MS);
+    const argoT = setInterval(() => { if (!host.isConnected) { clearInterval(argoT); return; } argoTick(); }, ARGO_MS);
     const clock = setInterval(() => { if (!host.isConnected) { clearInterval(clock); return; } d.jobs.forEach((j) => { if (j.status !== 'running') return; const t = body.querySelector(`[data-el="${cssEsc(j.key)}"]`); if (t) t.textContent = mmss(elapsed(j)); }); }, 1000);
 
     call('/cai-dat/trang-thai').then((k) => {
@@ -788,4 +1016,13 @@ JIG.screen('jenkins', {
 });
 
 // API của màn cho test và cho shell (không thêm tên toàn cục nào khác JIG.jenkins; jigBuildDo là nợ 1.22 có sẵn). keys(k) do render đặt.
-Object.assign(API, { adapt, note, stIcon, mmss, question, canReplay, POLL, AGO_MS, LOG_MS });
+// V2-JK J7 (Frost như zip): logo Sonar trên thanh SonarQube, Helm trên nút Retrigger Helm theo theme (brandTheo); đổi theme lúc chạy thì thay tại chỗ, không dựng lại bảng.
+// Midnight ra đúng chuỗi brand() cũ nên DOM đo 1:1 không đổi.
+window.addEventListener?.('jig-theme', () => {
+  const ST_OF = { Running: 'running', Waiting: 'waiting', Failed: 'failed', Rejected: 'rejected', Success: 'success' };
+  document.querySelectorAll('.jk-stc>[aria-label]').forEach((x) => { const st = ST_OF[x.getAttribute('aria-label')]; if (st && x.parentNode) x.parentNode.innerHTML = stIconOf(st); });
+  document.querySelectorAll('.jk-wb').forEach((b) => { b.innerHTML = `${icon(frost() ? 'clock' : 'hourglass')}Waiting approval`; });
+  document.querySelectorAll('.jk-sonarbar').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('sonarqube', 16)); });
+  document.querySelectorAll('.jk-fix[data-a="helm"]').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('helm', 10, { tile: true })); });
+});
+Object.assign(API, { adapt, note, stIcon, mmss, question, canReplay, tagHit, podRoles, argoLive, argoCell, POLL, AGO_MS, LOG_MS, ARGO_MS, ARGO_MAX_MS });

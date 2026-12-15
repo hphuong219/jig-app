@@ -8,7 +8,7 @@ from pathlib import Path
 
 import cai_dat
 
-from cau import codes, connections, export, pages
+from cau import codes, connections, export, pages, prod_access, workspaces
 from man.setup.cau import midnight, setup
 from nguon.argo import login
 
@@ -23,6 +23,22 @@ def page(h, q):
 
 def _b(d: dict, k: str) -> str:
     return str(d.get(k) or "")
+
+
+def _ws() -> str:
+    """Workspace của yêu cầu (routes.open_scope đã đặt theo header X-Jig-Workspace)."""
+    return str(workspaces.active().get("ma") or "")
+
+
+def prod_check(d: dict) -> dict:
+    """AC-364: Check của hộp PROD access. Có nguon: xoá đệm nguồn đó rồi kiểm lại nguồn đó; không có: xoá đệm và kiểm lại cả bốn."""
+    n, ws = _b(d, "nguon"), _ws()
+    if n and n not in prod_access.NGUON:
+        return {"loi": "Unknown PROD source."}
+    prod_access.forget(n or None, ws)
+    if n:
+        prod_access.one(ws, n, fresh=True)
+    return prod_access.view(ws, fresh=not n)
 
 
 ROUTES = {
@@ -49,6 +65,7 @@ NEW = {"/setup" + p[len("/cai-dat"):]: p for _, p in ROUTES}  # bí danh /setup�
 # FR-209 đến FR-213: đường của trang Midnight (cả Mac, không gắn Project). Dựng bảng mới thay vì sửa ROUTES tại chỗ (AC-201: hằng viết hoa không ai sửa tại chỗ)
 ROUTES = {**ROUTES, **{
     ("GET", "/setup/m"): lambda h, q: h._json(midnight.view()),
+    ("GET", "/setup/cho"): lambda h, q: h._json(midnight.waiting()),  # AC-456: vòng poll khi chờ đăng nhập, cài, phiên bản; không đọc Keychain
     ("POST", "/setup/luu"): lambda h, d: h._json(midnight.save(_b(d, "tab"), d.get("gia_tri") if isinstance(d.get("gia_tri"), dict) else {})),
     ("POST", "/setup/ep/thu"): lambda h, d: h._json(midnight.ep_test(_b(d, "khoa"), _b(d, "url"))),
     ("POST", "/setup/ket-noi/thu"): lambda h, d: h._json({**midnight.check(_b(d, "u")), "m": midnight.view()}),
@@ -62,6 +79,9 @@ ROUTES = {**ROUTES, **{
     ("POST", "/setup/argo/huy"): lambda h, d: h._json(login.argo_cancel()),
     ("POST", "/setup/argo-prod/dang-nhap"): lambda h, d: h._json(midnight.argo_prod_login()),  # FR-211, D-18: Sign in to Argo của phần PROD, token vào Keychain
     ("POST", "/setup/argo-prod/huy"): lambda h, d: h._json(midnight.argo_prod_cancel()),
+    ("GET", "/setup/prod"): lambda h, q: h._json(prod_access.view(_ws())),  # AC-364 (FR-233): C-PROD-1 của bốn nguồn, không chặn
+    ("POST", "/setup/prod/kiem"): lambda h, d: h._json(prod_check(d)),
+    ("GET", "/setup/nghi"): lambda h, q: h._json(midnight.nghi()),  # AC-393: {ve_thap, nghi_phut, da_luu}, cả Mac (vo AC-372 đọc)
 }}
-SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
+SCOPE = {("GET", "/cai-dat"): "mac_page", ("GET", "/cai-dat/trang-thai"): "mac_get", ("GET", "/setup/m"): "mac_get", ("GET", "/setup/cho"): "mac_get", ("GET", "/setup/prod"): "mac_get", ("GET", "/setup/nghi"): "mac_get", **{k: "mac_post" for k in ROUTES if k[0] == "POST"}}
 STARTUP = (midnight.apply,)  # nhớ mã, thời gian nghỉ PROD theo Setup › Security (tệp chưa có thì giữ mặc định 1.22)

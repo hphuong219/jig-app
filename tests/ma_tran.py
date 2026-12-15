@@ -10,6 +10,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent.parent
@@ -105,9 +106,6 @@ try:
     runner.memory[runner.counter_lock("bang")] = (time.time() + 30, {"bang": {"identity-account": {e2.upper(): {"so": 801}}}})
     o2 = {h["service"]: h["o"] for h in matrix.matrix()["hang"]}["identity-account"][e2]
     check("build mới hơn mốc push = đã deploy: loaded since #801", o2["day"].get("nap") == 801, json.dumps(o2))
-    matrix.note_fetched(e2)
-    st = matrix.state_read()
-    check("Fetch xoá chưa push của env và ghi giờ fetch", e2 not in st["chua_day"] and st["fetch"][e2][:4] == time.strftime("%Y"))
     check("không lọt value vào tệp trạng thái", "GIA" not in matrix.state_file().read_text(encoding="utf-8"))
     rules = matrix.byte_rules()
     check("luật độ dài từ kiem_env: IDN_OTP_HMAC_KEY ≥ 32 bytes", rules.get("IDN_OTP_HMAC_KEY", (0,))[0] == 32 and "bam_otp.go" in rules["IDN_OTP_HMAC_KEY"][1], json.dumps(rules))
@@ -122,17 +120,38 @@ try:
     check("link GitLab blob đúng commit và dòng", loc[0].get("url", "").endswith("/identity-account/-/blob/abc1234/application/bam_otp.go#L4"), loc[0].get("url", ""))
     check("chưa có mã đã kéo hay tên lạ thì rỗng, không lỗi", matrix.locate(e2, "notification")["vi_tri"] == {} and matrix.locate(e2, "../x")["vi_tri"] == {})
 
-    # sm: Fetch PROD hỏi mã; tệp back-up tên tiếng Anh, tên cũ vẫn xoá được
+    # sm: tệp back-up tên tiếng Anh, tên cũ vẫn xoá được. AC-619 (FR-238): Fetch cũ (/sm/fetch, sm_fetch, PLANS) đã gỡ; Fetch là midnight.fetch
     def ok3(ten, dung, them=""):
         global sai
         print(("ok   " if dung else "HONG ") + "PRD-3b " + ten + (" " + them if them and not dung else ""))
         sai += not dung
-    sm.sm_plans["P1"] = {"env": "prod", "tep": "x", "khoa": {"k"}, "account": "1", "het": time.time() + 60}
-    r = sm.sm_fetch("P1", "prod", [], "")
-    ok3("Fetch PROD không có mã thì từ chối, giữ danh sách để gõ lại", r.get("giu") and "P1" in sm.sm_plans, json.dumps(r))
-    r = sm.sm_fetch("P1", "uat", [], "")
-    ok3("gõ sai tên env thì danh sách hết hạn như cũ", "does not match" in r.get("loi", "") and "P1" not in sm.sm_plans, json.dumps(r))
     ok3("tên back-up .backup-; .truoc- cũ vẫn nhận ra để dọn", all(sm.DELETABLE_FILE.match(f"aws_secrets_uat.{x}-2026-11-23-1015.json") for x in ("backup", "truoc", "fetch")))
+    # AC-617 (FR-240), dời sang Fetch mới ở AC-619 (Q-4): Fetch (midnight.fetch, /sm/fetch-mot) ghi Activity kèm nguon và kết quả theo aws_result
+    # (AWS từ chối ở PROD = tu_choi, lỗi khác = loi, env thấp không nguon)
+    import du_an
+    from cau import activity
+    from man.secret.cau import midnight
+    goc617 = midnight.secrets, midnight._profile, midnight.sm_ds.get_values
+
+    def fetch617(env: str, rc: int, text: str, denied: list) -> dict:
+        E = env.upper()
+        midnight.secrets = lambda pid, new=False: {"own": [{"name": "a/k1", "env": E}]}
+        midnight._profile = lambda pid: {"id": pid, "region": "ap-southeast-1", "status": "ok", "envs": [E]}
+        midnight.sm_ds.get_values = lambda pid, region, names, out: (rc, text, denied)
+        n = len(activity.read_actions({}))
+        with du_an.scope_selected():
+            r = midnight.fetch({"profile": "p", "env": E, "ten": ["a/k1"], "xac_nhan": E})
+        ds = activity.read_actions({})
+        return ds[0] if len(ds) > n and "loi" in r else {}
+    try:
+        a = fetch617("prod", 5, "AccessDenied: your role cannot read a/k1.", ["a/k1"])
+        check("AC-617 PROD AccessDenied: ket_qua tu_choi, nguon aws", a.get("thao_tac") == "fetch" and a.get("ket_qua") == "tu_choi" and a.get("nguon") == "aws", json.dumps(a))
+        b = fetch617("prod", 1, "Timeout talking to AWS", [])
+        check("AC-617 PROD lỗi khác: ket_qua loi (không tu_choi), nguon aws", b.get("thao_tac") == "fetch" and b.get("ket_qua") == "loi" and b.get("nguon") == "aws", json.dumps(b))
+        c = fetch617(config.SM_ENV[0], 1, "An error occurred (AccessDenied)", [])
+        check("AC-617 env thấp: không có nguon", c.get("thao_tac") == "fetch" and not c.get("nguon"), json.dumps(c))
+    finally:
+        midnight.secrets, midnight._profile, midnight.sm_ds.get_values = goc617
 finally:
     shutil.rmtree(T, ignore_errors=True)
 sys.exit(1 if sai else 0)

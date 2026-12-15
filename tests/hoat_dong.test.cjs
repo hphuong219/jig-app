@@ -101,3 +101,69 @@ test('FR-106 ⌘⇧A là lệnh Activity của Bảng lệnh, phím được app
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'phim.js'), 'utf8'), /'cmd\+shift\+a'/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'main.swift'), 'utf8'), /\("Activity", "A", \[\.command, \.shift\], "cmd\+shift\+a"\)/);
 });
+
+test('AC-371 dòng bị từ chối hiện «Refused» (nặng) kèm «as <danh tính>»; lọc được theo danh tính; dòng prod-sign-in cũ vẫn hiện', async () => {
+  const t = mo([
+    dong(HOM + ' 11:00:00', 'trigger', { env: 'PROD', repo: 'cfm-api', ket_qua: 'tu_choi', nguon: 'jenkins', danh_tinh: 'ops@jenkins' }),
+    dong(HOM + ' 10:00:00', 'push', { env: 'uat', doi_tuong: 'acc' }),
+    dong(HOM + ' 09:00:00', 'prod-sign-in', { env: 'PROD' }),
+  ]);
+  t.moHoatDong(); await ngat();
+  const r = t.$('#hd-ds').querySelectorAll('.hd-dong');
+  assert.equal(r.length, 3);
+  assert.match(r[0].textContent, /TriggerPRODRefusedas ops@jenkins/);
+  assert.ok(r[0].querySelector('.kq').classList.contains('nang'));
+  assert.equal(r[0].querySelector('.hd-ai b').textContent, 'ops@jenkins');
+  assert.equal(r[1].querySelector('.hd-ai'), null);
+  assert.match(r[2].textContent, /PROD sign-in \(old\)/);
+  const o = t.$('#hd-o');
+  o.value = 'OPS@JENKINS'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  o.value = 'refused'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  assert.doesNotMatch(shell.slice(shell.indexOf('const HD_TT'), shell.indexOf('const HD_KQ')), /Sign in to PROD/);  // AC-368 gỡ nốt phần còn lại của shell
+});
+
+test('AC-486 dòng huỷ trước khi gửi hiện «Cancelled» trung tính (không nặng); dòng 131 là Unknown result (vừa); lọc được theo «cancelled»', async () => {
+  const t = mo([
+    dong(HOM + ' 11:00:00', 'trigger', { env: 'sit', repo: 'cfm-api', ket_qua: 'huy' }),
+    dong(HOM + ' 10:00:00', 'push', { env: 'uat', doi_tuong: 'acc', ket_qua: 'khong_ro' }),
+    dong(HOM + ' 09:00:00', 'fetch', { env: 'uat', doi_tuong: 'acc', ket_qua: 'loi' }),
+  ]);
+  t.moHoatDong(); await ngat();
+  const r = t.$('#hd-ds').querySelectorAll('.hd-dong');
+  assert.equal(r.length, 3);
+  const kq = (i) => r[i].querySelector('.kq');
+  assert.equal(kq(0).textContent, 'Cancelled');
+  assert.ok(!kq(0).classList.contains('nang') && !kq(0).classList.contains('vua') && !kq(0).classList.contains('ok'));
+  assert.ok(kq(0).classList.contains('j-hieu'));
+  assert.equal(kq(1).textContent, 'Unknown result');
+  assert.ok(kq(1).classList.contains('vua'));
+  assert.ok(kq(2).classList.contains('nang'));
+  const o = t.$('#hd-o');
+  o.value = 'cancelled'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 1);
+  assert.match(shell.slice(shell.indexOf('const HD_KQ'), shell.indexOf('const HD_KQ') + 200), /huy: 'Cancelled'/);
+});
+
+test('AC-389 dòng từ chối của năm màn (Jenkins, Waiting, Argo, Secrets, API) đều hiện «Refused» nặng kèm «as <danh tính>»; lọc «refused» ra đủ', async () => {
+  const ds = [
+    ['trigger', 'jenkins', 'ops@jenkins'], ['approve', 'jenkins', 'ops@jenkins'], ['argo-sync', 'argo', 'ops@argo'],
+    ['fetch', 'aws', 'u@x (ProdRole)'], ['push', 'aws', 'u@x (ProdRole)'], ['api-call', 'keycloak', 'alice'],
+  ];
+  const t = mo([...ds.map(([tt, nguon, danh_tinh], i) => dong(`${HOM} 1${i}:00:00`, tt, { env: 'PROD', ket_qua: 'tu_choi', nguon, danh_tinh })).reverse(),
+    dong(HOM + ' 08:00:00', 'push', { env: 'uat', doi_tuong: 'acc' })]);
+  t.moHoatDong(); await ngat();
+  const r = [...t.$('#hd-ds').querySelectorAll('.hd-dong')];
+  assert.equal(r.length, 7);
+  ds.slice().reverse().forEach(([tt, , ai], i) => {
+    assert.equal(r[i].querySelector('.kq').textContent, 'Refused', tt);
+    assert.ok(r[i].querySelector('.kq').classList.contains('nang'), tt);
+    assert.equal(r[i].querySelector('.hd-ai b').textContent, ai, tt);
+    assert.match(r[i].textContent, new RegExp('as ' + ai.replace(/[()]/g, '\\$&')), tt);
+  });
+  assert.equal(r[6].querySelector('.hd-ai'), null);
+  const o = t.$('#hd-o');
+  o.value = 'refused'; o.oninput();
+  assert.equal(t.$('#hd-ds').querySelectorAll('.hd-dong').length, 6);
+});

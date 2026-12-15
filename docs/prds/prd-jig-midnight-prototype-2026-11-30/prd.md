@@ -414,7 +414,7 @@ Các FR dưới đây dựng lại từng màn **bên trong thư mục của mà
 - **Cho** env của profile, **thì** lấy từ Setup › Workspaces › `AWS environment per env` (một nguồn duy nhất, §9 M-SM5).
 - Nhớ profile theo workspace.
 
-#### FR-201: Sign in bằng device code
+#### FR-201: Sign in bằng PKCE, device code khi AWS CLI < 2.22 (FR-229 của prd-jig-aws-sso-pkce-2026-12-08 thay hai gạch đầu dưới đây khi CLI ≥ 2.22: không `--use-device-code`, không thẻ mã, chỉ `Finish sign-in in your browser`)
 - **Cho** `Sign in`, **thì** ô phiên thành `Opening browser…` → `Waiting for approval in the browser`, dòng phụ lệnh đang chạy, nút `Cancel`; vùng giữa là thẻ `Approve the request in your browser` có mã thiết bị dạng `XXXX-XXXX` và câu `Check that the browser shows this code, then click Allow.`
 - **Cho** cầu, **thì** chạy `aws sso login --sso-session <tên> --use-device-code`, đọc mã thiết bị từ output, không ghi output ra đĩa hay log; trần 300 giây; Cancel huỷ tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
 - **Cho** xong, **thì** ô phiên nháy xanh, toast `Signed in to <id> · session valid for <thời gian thật>`, nạp danh sách. Lỗi hay hết giờ: câu lỗi (L2).
@@ -554,7 +554,7 @@ Mọi AC có phần 1:1 đều đo bằng §8 (P1 đến P4 kèm cặp ảnh); c
 | AC-291 | FR-198 | Live tail che từng dòng; dừng tiến trình con khi đóng; tìm, lọc mức; giờ theo Mac | luồng đứt giữa chừng; dòng 2 000 ký tự | `tests/argo_log_song.py` (đếm tiến trình con còn sống) |
 | AC-292 | FR-199 | Argo PROD đọc và ghi bằng token PROD; luôn gõ PROD | chưa có phiên PROD; token PROD hết hạn | `tests/cum_prod.py` |
 | AC-293 | FR-200 | Chỉ tên profile; thời gian còn lại đếm lùi; env từ Setup | cache SSO không có `expiresAt` | `tests/sm_sso.py` |
-| AC-294 | FR-201 | Device code hiện trên trang; output không ra đĩa hay log; Cancel | hết 300 giây | `tests/sm_dang_nhap.py` (aws giả) |
+| AC-294 | FR-201 | CLI < 2.22: device code hiện trên trang (CLI ≥ 2.22: PKCE, không mã, AC-357); output không ra đĩa hay log; Cancel | hết 300 giây (cả hai phiên bản CLI) | `man/secret/tests/sm_midnight.py` (aws giả, `AWS_VER`) |
 | AC-295 | FR-202 | Chỉ SM của workspace; đếm phần bị ẩn; tên key không kèm value | account có SM của project khác | `tests/sm_ds.py` (soi phản hồi không có value) |
 | AC-296 | FR-203 | Reveal đọc tệp, không gọi AWS; `no-store`; không ghi log; thả là xoá khỏi DOM | chưa fetch; key không có trong tệp; value về sau khi đã thả | `tests/sm_hien.py`, e2e |
 | AC-297 | FR-204 | Fetch một secret gộp vào tệp; Push cảnh báo xoá field và không tích sẵn; Push không đổi env chung | Fetch PROD | `tests/sm_fetch.py`, `tests/sm_day.py` |
@@ -714,6 +714,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-J11 | Jenkins | drawer Trigger không có Advanced params, Notify me; không có dòng repo thiếu build, cột Project | có | Q-M4, L2 |
 | M-J12 | Jenkins | Trigger xong tự approve mọi env có bước duyệt | UAT, PREPROD, PROD không tự approve: trạng thái `waiting for approval`, leader có tài khoản Jenkins duyệt ở Waiting hay Jenkins; PT, QA, STAGING giữ như cũ | Khoa 02/12 |
 | M-J13 | Jenkins | ô tag drawer Trigger chỉ có tag các env, không gõ tay; hộp Rebuild chỉ một câu | ô tag có tag GitLab mới nhất, ghi chú «· on ENV», mục «Other ref…» gõ tay, câu báo `.jk-tgl` khi GitLab lỗi; hộp Rebuild liệt kê param gốc `[data-rb-params]` và cho sửa | Authority 02/12 (FR-223, FR-224) |
+| M-J14 | Jenkins | hàng Latest builds không có cột Argo | cột Argo `div.jk-ag` giữa Pipeline và Triggered: build đang chạy «After build»; build success thì đọc `/jenkins/argo` mỗi 15 giây, một icon mỗi pod (image cũ › image mới), hover hay bấm icon hiện tag (commit khi không có tag), dừng khi Live hay quá 30 phút | Khoa 14/12 |
 | M-G1 | GitLab | Approve, Unapprove ghi ngay | có hộp | L4 (§0.4) |
 | M-G2 | GitLab | `Yours` theo «là tác giả» | theo `user_can_approve` | L4 |
 | M-G3 | GitLab | `Open in GitLab` toast `gitlab.com/…` | mở `GITLAB_URL` thật | L3 |
@@ -732,6 +733,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-A10 | Argo | Why? không có Last sync, Unhealthy resources, `Delete Secret only` | có | Q-M4 |
 | M-A11 | Argo | thanh log không có Copy, Wrap, Refresh | ba nút icon cuối thanh 1 | Q-M4 |
 | M-A12 | Argo | bảng không có ô chọn, thanh chọn nhiều; menu More 7 mục | cột ô chọn, ô chọn tất cả, thanh `.selbar` khi có app chọn, hộp xác nhận lô, toast tổng; More thêm `Hard refresh` (8 mục) | Authority 02/12 (PRD argo-lo Q-4), theo design system |
+| M-A13 | Argo | ô tìm chỉ lọc bảng; không có khối app ngoài Project | khối «Other apps» dưới bảng khi ô tìm ≥ 3 ký tự: tên, Sync, Health, revision, ảnh khớp, Why? chỉ đọc, Open in Argo, Add this repo to Project…; câu đang tìm, rỗng, cắt 50, lỗi; Why? của app ngoài không có Actions | Authority 11/12 (PRD argo-tim Q1-6 a), theo design system |
 | M-SM1 | Secrets | value, mã thiết bị, phiên 8h, thời gian đứng yên đều giả | thật, đếm lùi | L3 |
 | M-SM5 | Secrets | env của profile lấy từ profile; Push lấy profile đầu | từ Setup › Workspaces | L4 |
 | M-SM6 | Secrets | `It reads names only, never values` | `It reads key names only, never shows values.` | L4 |
@@ -776,6 +778,9 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-ST15 | Setup | tab Workspaces có thẻ Projects in … và AWS environment per env | một workspace là một Project: form New, Edit workspace có link Project (Find, Rescan, tiến độ, Cancel), PROD, profile AWS; tab chỉ còn danh sách; Rescan code và Delete from Jig ở form All projects | Khoa 02/12 |
 | M-ST16 | Setup | token ở Connections sửa qua nút Add token, Replace mở hộp; lưu rồi mới Test | ô token (và User ID của Jenkins) gõ thẳng trên thẻ, một nút Test and save: cầu thử token chưa lưu, dịch vụ nhận mới vào Keychain, hỏng thì giữ token cũ và báo trên thẻ | Khoa 02/12 |
 | M-ST17 | Setup | Sign in to Argo chờ cookie trong Chrome tới hết 5 phút | macOS chặn Jig đọc dữ liệu của Chrome thì báo ngay (không mở tab), mở System Settings và chỉ mục cấp quyền; lỗi đăng nhập Argo hiện thành khung lỗi trên thẻ | Khoa 02/12 |
+| M-ST18 | Setup | form Workspace và All projects có ô tick PROD theo từng Project | không còn ô PROD; PROD theo nguồn (D-80): màn nào có nguồn PROD cấu hình thì có PROD; hàng profile AWS PROD luôn có | Authority 08/12 (D-80, AC-417) |
+| M-ST19 | Setup | Appearance › Theme: ba thẻ Midnight «Deep navy, indigo glow», Daylight, Phosphor (Coming soon); không có tuyết | hai thẻ Midnight «Pure black, indigo glow» và Frost «Obsidian winter, snowfall» (bỏ Daylight, Phosphor), xem trước vẽ bằng token của chính theme; hàng Snowfall (`label.st-opt.st-snow`, chỉ bật ở Frost) trong Text and motion | Authority 14/12 (PRD theme Frost, D-F2, D-F6) |
+| M-ST20 | Setup | Appearance: không có Storm, mưa, sét | thẻ Storm «Obsidian rain, distant lightning» (xem trước token frost + `--st-rain`), hàng Rain, Lightning (`label.st-opt.st-rain`/`.st-set`), hàng «Time between strikes» (`div.st-opt.st-set-gap`), chỉ bật ở Storm | Authority 15/12 (PRD theme Storm, D-S2..S5, D-S17) |
 | M-ST11 | Setup | Sharing ghi `~/factory-agent/devops/jig.json`, luôn hiện | đường thật; ẩn khi máy không có trang DevOps; nút `Turn off and remove the file` | L2, L3 |
 
 ## 10. Câu cần Phương chốt

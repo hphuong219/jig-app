@@ -2,8 +2,10 @@
    Lệch có chủ đích: M-K8 viền .input, .select, .check dùng --line-control; M-K9 .callout>svg 16px; M-K10 .empty>svg (nút trong .empty giữ .btn svg 15px);
    AC-331 .toast>span>svg thay .toast svg (nút action, đóng trong toast giữ .btn svg 15px);
    M-K11 .check:disabled mờ 0.45, không bấm được; .selbar thanh chọn nhiều chung, chép token .ch-bar của Waiting (PRD argo-lo, FR-218, AC-332);
+   M-K12 lý do tắt của nút ghi PROD là chữ thấy được (.pg-why cạnh nút, callout .pg-note), prototype.src.html:160 chỉ để trong title (AC-369, FR-234);
    body>.view cao 100% để trang màn trong iframe tự cuộn (AC-316). Chỉ var(--…) của theme; không mã màu thô.
-   Thứ tự lớp khai ở đầu trang: @layer ui, man; nên CSS của màn (@layer man) luôn thắng phần chung.
+   Thứ tự lớp khai ở đầu trang: @layer ui, man; nên CSS của màn (@layer man) luôn thắng phần chung (cầu khai trước cả: @layer ui, man, theme; xem cau/pages.py).
+   Cuối khối: theme Frost dưới html[data-theme="frost"] (F-V4, đợt 2 V2-1…V2-10: cỡ, bo, rim, stepper như zip), chỉ dùng token.
    Cuối tệp: component prototype đặt trong màn nhưng nhiều màn dùng (FR-169, PRD §4.0), đưa lên đây NGUYÊN tên lớp để phép đo P1 so thẳng:
    chip đọc tự động .jk-live (jenkins.css:2-9, Waiting và Jenkins dùng), stepper .jk-steps (jenkins.css:66-84), ô của hộp guard .jk-f, .jk-prod,
    popover .ag-pop, .ag-menu (argo.css:110-120); bước Ghép thêm avatar .jk-av (jenkins.css:90), log .jk-log (jenkins.css:116), avatar .gl-av và badge pipeline
@@ -134,6 +136,7 @@ body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
 .switch{appearance:none;width:34px;height:20px;margin:0;border-radius:var(--r-full);background:var(--surface-3);border:1px solid var(--line-strong);position:relative;cursor:pointer;transition:background var(--d-2)}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ink-2);transition:transform var(--d-2) var(--ease-spring),background var(--d-2)}
 .switch:checked{background:var(--accent);border-color:var(--accent)}.switch:checked::after{transform:translateX(14px);background:var(--on-accent)}
+.switch:disabled{opacity:.45;cursor:not-allowed}
 
 /* ── Thanh chọn nhiều (M-K11): token của .ch-bar (Waiting) ── */
 .selbar{position:sticky;top:calc(-1 * var(--s-7));z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-4) var(--s-5);margin-bottom:var(--s-5);padding:var(--s-4) var(--s-6);border-radius:var(--r-4);border:1px solid var(--line-strong);background:var(--glass);backdrop-filter:blur(12px);box-shadow:var(--shadow-2);font-size:var(--fs-sm);color:var(--ink-2)}
@@ -155,6 +158,23 @@ body.prod .main{box-shadow:inset 0 0 0 2px var(--env-prod)}
 .callout{display:flex;gap:var(--s-4);padding:var(--s-5);border-radius:var(--r-3);background:var(--warn-soft);color:var(--warn-ink);font-size:var(--fs-sm)}
 .callout.err{background:var(--err-soft);color:var(--err-ink)}.callout.info{background:var(--info-soft);color:var(--info-ink)}
 .callout>svg{width:16px;height:16px;flex:none;margin-top:1px}
+/* AC-369 (FR-234), M-K12: lý do tắt của nút ghi PROD là chữ thấy được cạnh nút (prototype chỉ để trong title); callout lý do nguồn có nút Open Setup, Retry */
+.pg-why{display:block;margin-top:2px;font-size:var(--fs-sm);color:var(--err-ink)}.pg-why.pg-chua{color:var(--ink-2)}
+.pg-who{font-size:var(--fs-sm);color:var(--ink-2)}
+.pg-note>.grow{flex:1;min-width:0}.pg-note>.pg-act{display:flex;gap:var(--s-3);flex:none;align-self:center}
+[data-pg-tat]{cursor:not-allowed}
+/* AC-553 (FR-291), M-K14: hộp JIG.addRepo dựng từ .modal, .field, .input, .select, .callout, .tag, .spin sẵn có (prototype không có hộp này); không svg mới */
+.addrepo{display:flex;flex-direction:column;gap:var(--s-5)}
+.addrepo-ctx{font-size:var(--fs-sm);color:var(--ink-2);margin:0}
+.addrepo-find{display:flex;gap:var(--s-3)}.addrepo-find>.input{flex:1;min-width:0}
+.addrepo-sug{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2)}
+.addrepo-prog{display:flex;align-items:center;gap:var(--s-3);font-size:var(--fs-sm);color:var(--ink-2)}.addrepo-prog>.mono{margin-left:auto;color:var(--ink-3)}
+.addrepo-cand{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-2);margin-top:var(--s-3)}.addrepo-cand>small{color:var(--ink-3);font-size:var(--fs-xs)}
+.addrepo-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-3);padding:var(--s-4);margin-top:var(--s-3);border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface-2)}
+.addrepo-row>input{accent-color:var(--accent);margin:3px 0 0}
+.addrepo-v{display:flex;flex-direction:column;gap:var(--s-2);min-width:0;font-size:var(--fs-sm);overflow-wrap:anywhere}.addrepo-v small{color:var(--ink-3);font-size:var(--fs-xs)}
+.addrepo-env{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.addrepo-why{margin-right:auto;align-self:center;font-size:var(--fs-xs);color:var(--ink-3)}
 .drawer-wrap{position:fixed;inset:0;z-index:75;background:var(--overlay);animation:fade var(--d-2) var(--ease)}
 .drawer{position:absolute;top:0;right:0;bottom:0;width:min(var(--w,720px),96vw);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--shadow-3);animation:slideIn var(--d-3) var(--ease)}
 .drawer-wrap.out{animation:fade var(--d-2) reverse forwards}.drawer-wrap.out .drawer{animation:slideIn var(--d-2) var(--ease) reverse forwards}
@@ -244,4 +264,144 @@ body.st-calm .stagger>*,body.st-calm .view>*,body.st-calm .stagger-child{animati
 .jk-log{min-height:100%;margin:0}
 .gl-av{flex:none;width:var(--sz);height:var(--sz);border-radius:50%;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,var(--surface-2));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-size:calc(var(--sz) * .4);font-weight:700;letter-spacing:.02em}
 .gl-pipe{height:22px}.gl-pipe .spin{width:10px;height:10px;border-width:1.5px}
+
+/* ── Frost (F-V4; đợt 2 V2-1…V2-10, Authority 2026-12-15 Q3–Q5: theo zip ở mọi chỗ trừ khi mất thông tin/chức năng). Chỉ dưới html[data-theme="frost"]:
+   Midnight không đổi. Màu chỉ qua token (--fr-* của ui/theme/frost.css); cỡ chữ/cao nút/rail đè ở khối hình học của frost.css (F-V1-Q4).
+   Không thêm phần tử; pseudo-element chỉ ở lớp chung không màn nào dùng ::before/::after (.jk-step). Nằm trong @layer ui nên CSS màn (@layer man) đè được.
+   Thẻ chính (.card): rim tuyết + vân băng (một lớp --fr-deco-img, ảnh SVG của zip) + --fr-card-grad + bóng stitch-card, bo 24.
+   Thẻ lồng (.card .card, .drawer .card, .modal .card) phẳng: không rim, vân, gradient, bóng (zip không trang trí hộp lồng).
+   Màn tắt trang trí một thẻ: --fr-deco-img:none (gradient giữ), chỉ rim: --fr-deco-img:var(--fr-rim-img) (ui/README.md «Theme»). ── */
+html[data-theme="frost"] .card,html[data-theme="frost"] .drawer{background-image:var(--fr-deco-img),var(--fr-card-grad);background-size:var(--fr-deco-size),auto;background-position:var(--fr-deco-pos),0 0;background-repeat:var(--fr-deco-rep),no-repeat}
+html[data-theme="frost"] .card{border-radius:24px;box-shadow:var(--fr-card-shadow)}
+html[data-theme="frost"] .drawer{--fr-deco-img:var(--fr-rim-img)}
+html[data-theme="frost"] :is(.card,.drawer,.modal) .card{background-image:none;box-shadow:none;border-radius:16px}
+html[data-theme="frost"] .card-head{padding:16px 24px}
+html[data-theme="frost"] .card-head h3{font-size:var(--fs-xl);line-height:28px}
+html[data-theme="frost"] .card-pad{padding:24px}
+/* Hộp thoại (.stitch-glow-violet, zip ConfirmActionModal): bo 24, viền tím, không dải chân, nút pill nhỏ */
+html[data-theme="frost"] .modal{border-radius:24px;border-color:var(--fr-hi-border);background-image:var(--fr-deco-img),var(--fr-hi-grad);background-size:var(--fr-deco-size),auto;background-position:var(--fr-deco-pos),0 0;background-repeat:var(--fr-deco-rep),no-repeat;box-shadow:var(--fr-hi-shadow),var(--shadow-3)}
+html[data-theme="frost"] .modal-head{padding:24px 24px 4px}
+html[data-theme="frost"] .modal-head h2{font-size:var(--fs-xl);line-height:28px}
+html[data-theme="frost"] .modal-body{padding:4px 24px 16px;font-size:var(--fs-md);line-height:20px}
+html[data-theme="frost"] .modal-foot{padding:0 24px 24px;gap:8px;background:transparent;border-top:0}
+html[data-theme="frost"] .modal-foot .btn{height:30px;padding:0 16px;font-size:var(--fs-xs)}
+/* Ngăn kéo: chỉ rim (vân đè nút đóng), đầu cao 48 */
+html[data-theme="frost"] .drawer-head{min-height:48px;padding:8px 24px}
+html[data-theme="frost"] .drawer-head h2{font-size:var(--fs-lg);font-weight:500}
+/* Toast: nền đặc theo loại, viền tone/40, bo 16, chữ 12/500 (loại đọc từ màu icon do JIG.toast đặt, không thêm lớp ở Midnight) */
+html[data-theme="frost"] .toast{max-width:384px;padding:8px 16px;border-radius:16px;font-size:var(--fs-xs);font-weight:500;background:var(--surface-3);border-color:var(--line-strong);box-shadow:var(--fr-toast-shadow)}
+html[data-theme="frost"] .toast:has(>span:first-child[style*="--ok)"]){background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ok-ink)}
+html[data-theme="frost"] .toast:has(>span:first-child[style*="--err)"]){background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err-ink)}
+html[data-theme="frost"] .toast:has(>span:first-child[style*="--warn)"]){border-color:color-mix(in srgb,var(--warn) 40%,transparent);color:var(--warn-ink)}
+/* Rỗng: icon 24 trong vòng tròn 48, tiêu đề 20/600, thân 14 --ink-2 */
+html[data-theme="frost"] .empty{padding:48px;color:var(--ink-2);gap:12px}
+html[data-theme="frost"] .empty>svg{box-sizing:content-box;width:24px;height:24px;padding:12px;border-radius:50%;background:var(--surface-3);color:var(--ink);opacity:1}
+html[data-theme="frost"] .empty>b{font-size:var(--fs-xl);line-height:28px;font-weight:600;color:var(--ink)}
+html[data-theme="frost"] .empty>p,html[data-theme="frost"] .empty>span{max-width:448px;font-size:var(--fs-md)}
+/* Khung: rail (80 px: khối hình học), mục 64×56, không vạch trái, icon 20; đầu trang /80 có bóng nổi trên vùng màn */
+html[data-theme="frost"] .rail{position:relative;z-index:2;gap:4px;padding:16px 8px;box-shadow:var(--fr-rail-shadow)}
+html[data-theme="frost"] .rail-ws{width:40px;height:40px;font-size:var(--fs-xl);font-weight:600;margin-bottom:16px}
+html[data-theme="frost"] .rail-item{width:64px;min-height:56px;gap:4px;border:1px solid transparent;font-size:var(--fs-xs);letter-spacing:.2px}
+html[data-theme="frost"] .rail-item.on{border:1px solid var(--surface-3)}
+html[data-theme="frost"] .rail-item.on::before{display:none}
+html[data-theme="frost"] .rail-item .ico{width:20px;height:20px}
+html[data-theme="frost"] .rail-item .count{right:6px;padding:0 6px;font-size:var(--fs-xs);font-weight:500}
+html[data-theme="frost"] .topbar{position:relative;z-index:4;padding:0 24px;background:var(--fr-header-bg);box-shadow:var(--fr-header-shadow)}
+html[data-theme="frost"] .crumb{gap:8px;font-size:var(--fs-md)}
+/* Cột nội dung (V2-4, sửa 2026-12-15 theo Authority): full width như Midnight, chỉ lề 32 như zip (p-8); không giới hạn 1152/căn trái. SSH (.view.full) không áp */
+html[data-theme="frost"] body>.view:not(.full){padding:32px}
+html[data-theme="frost"] .page-head{gap:16px;margin-bottom:24px}
+html[data-theme="frost"] .page-head .brand-badge{width:48px;height:48px;border-radius:16px}
+html[data-theme="frost"] .page-head .brand-badge>svg,html[data-theme="frost"] .page-head .brand-badge>.ico{width:24px;height:24px}
+html[data-theme="frost"] .page-head h1{font-size:var(--fs-2xl);line-height:32px;letter-spacing:0}
+html[data-theme="frost"] .page-head p{margin-top:4px;font-size:var(--fs-md);line-height:20px}
+html[data-theme="frost"] .toolbar{gap:8px;margin-bottom:24px}
+/* Nút (V2-5): viên 38, 14/500, icon 18 cách chữ 4; chính trắng đặc + glow; nhỏ viên 26 12/500; danger/ok nền container đặc viền tone/40 */
+html[data-theme="frost"] .btn{gap:4px;padding:0 16px;border-radius:999px;border-color:var(--surface-3);background:var(--surface-3);font-size:var(--fs-md)}
+html[data-theme="frost"] .btn:not(.primary,.danger,.ok,.ghost):hover{background:var(--line-strong);border-color:var(--line-strong)}
+html[data-theme="frost"] .btn svg{width:18px;height:18px}
+html[data-theme="frost"] .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500;box-shadow:var(--fr-btn-glow)}
+html[data-theme="frost"] .btn.primary:hover{background:var(--accent);opacity:.9;filter:none;box-shadow:var(--fr-btn-glow)}
+html[data-theme="frost"] .btn.danger{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err-ink)}
+html[data-theme="frost"] .btn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ok-ink)}
+html[data-theme="frost"] .btn.danger:hover{background:var(--err);border-color:var(--err);color:var(--ink-inv)}
+html[data-theme="frost"] .btn.ok:hover{background:var(--ok);border-color:var(--ok);color:var(--ink-inv)}
+/* zip GlobalModals: nút xác nhận của hộp (Proceed & Deploy) là nút trắng như .btn.primary; danger giữ đỏ */
+html[data-theme="frost"] .modal-foot .btn.ok{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:var(--fr-btn-glow)}
+html[data-theme="frost"] .modal-foot .btn.ok:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:var(--on-accent);box-shadow:var(--glow)}
+html[data-theme="frost"] .btn.ghost{background:transparent;border-color:transparent}
+html[data-theme="frost"] .btn.ghost:hover{background:var(--surface-2);border-color:var(--line)}
+html[data-theme="frost"] .btn.sm{padding:0 12px;border-radius:999px;font-size:var(--fs-xs)}
+html[data-theme="frost"] .btn.sm svg{width:15px;height:15px}
+html[data-theme="frost"] .btn.icon{padding:0}
+html[data-theme="frost"] .btn-group{gap:8px}
+/* Chữ, badge, mã (V2-5, V2-8): nhãn 12/500 có viền màu trạng thái 30 %, mã trên nền lõm */
+html[data-theme="frost"] .badge{gap:4px;padding:0 8px;font-weight:500;border:1px solid var(--line);background:var(--surface-3);color:var(--ink)}
+html[data-theme="frost"] .badge.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent);color:var(--ok-ink)}
+html[data-theme="frost"] .badge.err{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent);color:var(--err-ink)}
+html[data-theme="frost"] .badge.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn-ink)}
+html[data-theme="frost"] .badge.info{background:var(--info-soft);border-color:color-mix(in srgb,var(--info) 30%,transparent);color:var(--info-ink)}
+html[data-theme="frost"] .badge.run{background:var(--fr-hi-bg);border-color:color-mix(in srgb,var(--run) 40%,transparent);color:var(--run-ink)}
+html[data-theme="frost"] .tag{height:24px;padding:0 6px;border-radius:6px;background:var(--fr-sunken);border-color:var(--line);color:var(--ink-2);font-size:12.5px;font-weight:400}
+html[data-theme="frost"] .kbd,html[data-theme="frost"] kbd{padding:0 4px;border-width:1px;border-color:var(--line);border-radius:6px;font-size:var(--fs-xs);line-height:18px;background:var(--surface-2)}
+html[data-theme="frost"] .dot.ok,html[data-theme="frost"] .dot.err{box-shadow:none}
+/* Tab gạch chân: cách 24, gạch trắng đặc không glow; seg env viên, seg khung nhìn bo 16/12; chữ 500 */
+html[data-theme="frost"] .tabs{gap:24px;margin-bottom:24px}
+html[data-theme="frost"] .tabs button{height:32px;padding:0 0 8px;gap:6px;align-items:flex-end;font-size:var(--fs-md)}
+html[data-theme="frost"] .tabs button svg{width:18px;height:18px}
+html[data-theme="frost"] .tabs .ink{background:var(--accent);box-shadow:none}
+html[data-theme="frost"] .seg{padding:4px;gap:4px;border-radius:16px}
+html[data-theme="frost"] .seg button{height:28px;padding:0 16px;border-radius:12px;font-weight:500;font-size:var(--fs-xs);letter-spacing:.2px}
+html[data-theme="frost"] .seg .pill{top:4px;bottom:4px;border-radius:12px;border-color:var(--surface-3);box-shadow:none}
+html[data-theme="frost"] .seg[aria-label=Environment]{border-radius:999px}
+html[data-theme="frost"] .seg[aria-label=Environment] button,html[data-theme="frost"] .seg[aria-label=Environment] .pill{border-radius:999px}
+html[data-theme="frost"] .env-dot{width:6px;height:6px}
+/* Bảng: đầu cột 12/500 --ink-2, rê hàng nửa trong suốt */
+html[data-theme="frost"] .row:hover{background:color-mix(in srgb,var(--surface-3) 50%,transparent)}
+html[data-theme="frost"] .row.sel{background:var(--accent-soft)}
+html[data-theme="frost"] .row.head{min-height:33px;color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;letter-spacing:.2px}
+html[data-theme="frost"] .row.head:hover{background:transparent}
+/* Ô nhập (V2-5): cao 38 (khối hình học), bo 12, nền lõm; viền giữ --line-control (M-K8, 3:1); ô tìm viên */
+html[data-theme="frost"] .input,html[data-theme="frost"] .select{padding:0 16px;border-radius:12px;background:var(--fr-sunken)}
+html[data-theme="frost"] .search svg{left:12px;width:16px;height:16px}
+html[data-theme="frost"] .search .input{height:34px;padding-left:36px;border-radius:999px;background:var(--surface)}
+html[data-theme="frost"] .check{width:16px;height:16px;border-radius:6px;border-width:1px}
+html[data-theme="frost"] .selbar{margin-bottom:16px;border-radius:16px}
+/* Chip đọc tự động, popover (bề mặt nổi glow-violet) */
+html[data-theme="frost"] .jk-live{height:26px;padding:0 16px 0 12px;font-size:var(--fs-xs)}
+html[data-theme="frost"] .ag-pop{border-radius:16px;border-color:var(--fr-hi-border);background-color:var(--surface-2);background-image:var(--fr-hi-grad);box-shadow:var(--fr-hi-shadow),var(--shadow-3)}
+html[data-theme="frost"] .ag-menu button{border-radius:8px}
+html[data-theme="frost"] [data-tip]:hover::after{border-radius:8px}
+/* Stepper pipeline (V2-9, zip JenkinsView): vòng 20 đơn sắc theo trạng thái (icon ✓ ↑ ✕ – do JIG.stepper dựng theo theme), viền 1 px, nền container, nối 12×1 px; */
+/* không glow, không phóng to. Giữ hoạt ảnh trạng thái: cung xoay mảnh quanh bước chạy, nhịp chờ, vệt chạy của thanh nối */
+html[data-theme="frost"] .jk-steps{gap:4px}
+html[data-theme="frost"] .jk-step{width:20px;height:20px;border-width:1px;background:transparent;border-color:var(--ink-3);color:var(--ink-2);box-shadow:none}
+html[data-theme="frost"] .jk-step svg{width:12px;height:12px}
+html[data-theme="frost"] .jk-step.s-todo>*{opacity:1;filter:none}
+html[data-theme="frost"] .jk-step:empty::after{content:"";width:8px;height:1.5px;border-radius:1px;background:currentColor}
+html[data-theme="frost"] .jk-step.s-done{border-color:color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}
+html[data-theme="frost"] .jk-step.s-reuse{border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:transparent;color:var(--ok);opacity:.6}
+html[data-theme="frost"] .jk-step.s-run{border-color:var(--run);background:var(--fr-hi-bg);color:var(--run);box-shadow:none;transform:none}
+html[data-theme="frost"] .jk-step.s-run::before{inset:-3px;border-width:1px}
+html[data-theme="frost"] .jk-step.s-wait{border-color:color-mix(in srgb,var(--warn) 70%,transparent);background:var(--warn-soft);color:var(--warn)}
+html[data-theme="frost"] .jk-step.s-fail{border-color:color-mix(in srgb,var(--err) 70%,transparent);background:var(--fr-err-bg);color:var(--err);box-shadow:none}
+html[data-theme="frost"] .jk-step.s-skip{border-style:dashed;opacity:.6}
+html[data-theme="frost"] .jk-step.s-skip::after{position:static;width:8px;height:1.5px;transform:none;background:currentColor}
+html[data-theme="frost"] .jk-step.s-rej{border-color:var(--ink-3);background:transparent;color:var(--ink-3)}
+html[data-theme="frost"] .jk-bar{flex:0 0 12px;min-width:12px;max-width:12px;height:1px;background:var(--ink-3)}
+html[data-theme="frost"] .jk-bar.on{background:color-mix(in srgb,var(--ok) 40%,transparent)}
+html[data-theme="frost"] .jk-bar.flow{background:linear-gradient(90deg,var(--ok),var(--run),var(--ok));background-size:200% 100%}
+html[data-theme="frost"] .jk-note{font-size:var(--fs-xs)}
+/* Avatar trung tính như zip */
+html[data-theme="frost"] .jk-av{width:28px;height:28px;background:var(--surface-3);color:var(--ink);font-size:var(--fs-xs);font-weight:500;box-shadow:0 0 0 1px var(--line)}
+html[data-theme="frost"] .gl-av{background:var(--surface-3);border-color:var(--line);color:var(--ink);font-weight:500}
+/* Thanh cuộn (O7) */
+html[data-theme="frost"] ::-webkit-scrollbar{width:8px;height:8px}
+html[data-theme="frost"] ::-webkit-scrollbar-track{background:transparent}
+html[data-theme="frost"] ::-webkit-scrollbar-thumb{border-radius:999px;background:var(--fr-scroll)}
+html[data-theme="frost"] ::-webkit-scrollbar-thumb:hover{background:var(--fr-scroll-hover)}
+html[data-theme="frost"] *{scrollbar-color:var(--fr-scroll) transparent}
+/* flash (prototype) dùng shorthand background: ở Frost sẽ xoá rim/vân của .card trong 1,2 s; biến thể chỉ đổi background-color */
+html[data-theme="frost"] .flash{animation-name:frFlash}
+@keyframes frFlash{0%{background-color:var(--accent-soft)}100%{background-color:transparent}}
 }

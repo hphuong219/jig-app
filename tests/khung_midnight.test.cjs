@@ -108,10 +108,10 @@ test('AC-331 (FR-218) toast có action không tự tắt sau TOAST_MS; bấm nú
   const cu = M.JIG.TOAST_MS; M.JIG.TOAST_MS = 5;
   try {
     let dem = 0;
-    const x = M.JIG.toast('PROD session needed', 'warn', { action: { label: 'Sign in <b>', onClick: () => { dem++; } } });
+    const x = M.JIG.toast('Build needs a look', 'warn', { action: { label: 'Open <b>', onClick: () => { dem++; } } });
     assert.equal(x.getAttribute('role'), 'status');
     const nut = x.querySelector('[data-toast-act]'), dong = x.querySelector('[data-toast-close]');
-    assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm')); assert.equal(nut.textContent, 'Sign in <b>', 'label qua esc');
+    assert.ok(nut.classList.contains('btn') && nut.classList.contains('ghost') && nut.classList.contains('sm')); assert.equal(nut.textContent, 'Open <b>', 'label qua esc');
     assert.equal(dong.getAttribute('aria-label'), 'Dismiss'); assert.ok(dong.querySelector('svg.ico'));
     t.mock.timers.tick(60000); assert.ok(!x.classList.contains('out') && x.isConnected, 'có action: giữ tới khi bấm');
     x.dispatchEvent(suKien('click', { target: nut })); x.dispatchEvent(suKien('click', { target: nut }));
@@ -278,6 +278,77 @@ test('FR-169 stepper: bước na ẩn, thanh nối on sau bước xong, flow tr�
   assert.equal(String(M.JIG.stageIcon('Security Scans (Trivy)')), String(M.icon('shield'))); assert.equal(String(M.JIG.stageIcon('Helm Deploy')), String(M.brand('helm', 12, { mono: true })));
 });
 
+// ── V2-9 (PRD theme Frost đợt 2, Authority 2026-12-15): stepper Frost đơn sắc theo trạng thái, cùng khung DOM; Midnight giữ đúng chuỗi cũ; đổi theme thì vẽ lại tại chỗ ──
+test('V2-9 stepper: Frost icon theo trạng thái (✓ ↑ ✕ đồng hồ, todo/skip trống cho gạch CSS), không logo; jig-theme vẽ lại, về Midnight ra đúng DOM cũ', () => {
+  const B = [{ n: 'Checkout', st: 'done' }, { n: 'SonarQube', st: 'fail' }, { n: 'Build', st: 'run' }, { n: 'Approval', st: 'wait' }, { n: 'Helm Deploy', st: 'todo' }, { n: 'Smoke', st: 'skip' }];
+  const html = doc.documentElement, chuan = (h) => { const e = taoDom({ tuTao: false }).createElement('div'); e.innerHTML = String(h); return e.innerHTML; };
+  const mid = String(M.JIG.stepper(B)), ICO = [M.icon('check'), M.icon('x'), M.icon('upload'), M.icon('clock'), '', ''].map(chuan);
+  try {
+    html.dataset.theme = 'frost';
+    const fr = String(M.JIG.stepper(B)), d = taoDom({ tuTao: false }).createElement('div'); d.innerHTML = fr;
+    assert.deepStrictEqual(d.querySelectorAll('.jk-step').map((x) => x.className), ['jk-step s-done', 'jk-step s-fail', 'jk-step s-run', 'jk-step s-wait', 'jk-step s-todo', 'jk-step s-skip'], 'cùng khung DOM, lớp, data-tip');
+    assert.deepStrictEqual(d.querySelectorAll('.jk-step').map((x) => x.innerHTML), ICO);
+    assert.ok(!/brand|fill="#/.test(fr), 'không logo hãng màu ở Frost');
+    assert.ok(/^<svg width="12" height="12" /.test(String(M.JIG.stageIcon('SonarQube'))) && String(M.JIG.stageIcon('SonarQube')).includes(M.LINE[M.FROST_ICO.sonarqube]), 'stageIcon Frost: icon nét đơn sắc có cỡ');
+    // đổi theme lúc chạy: các .jk-step đã có trong trang đổi icon tại chỗ
+    doc.body.innerHTML = mid;
+    window.dispatchEvent(new window.CustomEvent('jig-theme', { detail: { theme: 'frost' } }));
+    assert.deepStrictEqual(doc.body.querySelectorAll('.jk-step').map((x) => x.innerHTML), ICO, 'Midnight → Frost vẽ lại');
+    html.dataset.theme = 'midnight';
+    window.dispatchEvent(new window.CustomEvent('jig-theme', { detail: { theme: 'midnight' } }));
+    assert.equal(doc.body.innerHTML, chuan(mid), 'Frost → Midnight: đúng chuỗi stepper cũ');
+  } finally { delete html.dataset.theme; doc.body.innerHTML = ''; }
+  assert.equal(String(M.JIG.stepper(B)), mid, 'Midnight không đổi');
+  assert.equal(String(M.brandTheo('helm', 10, { tile: true })), String(M.brand('helm', 10, { tile: true })), 'brandTheo ở Midnight = brand() kể cả tuỳ chọn');
+});
+
+// ── V2-1, V2-2: rim/vân của Frost là MỘT lớp nền (ảnh SVG của zip), bốn danh sách thẳng hàng nên --fr-deco-img:none không làm lệch gradient thẻ ──
+test('V2-1, V2-2 frost.css: --fr-deco-img/-size/-pos/-rep mỗi danh sách một mục; rim, vân chép path SnowbankRim, FrostVeins của zip; ui.css .card dùng đúng bộ đó; thẻ lồng phẳng', () => {
+  const fr = fs.readFileSync(path.join(G, 'ui/theme/frost.css'), 'utf8'), ui = fs.readFileSync(path.join(G, 'ui/ui.css'), 'utf8');
+  const v = (k) => (fr.match(new RegExp('\\n\\s*' + k + ':\\s*([^;]+);')) || [])[1];
+  const muc = (x) => x.split(/,(?![^(]*\))/).length; // đếm mục ngoài ngoặc
+  for (const k of ['--fr-deco-size', '--fr-deco-pos', '--fr-deco-rep']) assert.equal(muc(v(k)), 1, k + ' một mục');
+  for (const k of ['--fr-deco-img', '--fr-rim-img', '--fr-veins-img']) assert.match(v(k), /^url\("data:image\/svg\+xml,[^"]+"\)$/, k + ' một ảnh');
+  assert.ok(v('--fr-rim-img').includes("M0,0 L1000,0 L1000,3 C910,8 830,1 740,5 C640,9 560,2 470,4 C370,7 280,1 180,5 C90,8 40,2 0,4 Z") && v('--fr-rim-img').includes("fill-opacity='0.82'"), 'path SnowbankRim nguyên văn');
+  assert.ok(v('--fr-veins-img').includes('M160 4 L124 22 L104 42 M124 22 L132 48 M124 22 L92 16 M146 0 L138 14 L152 26 M104 42 L84 48 M104 42 L106 64'), 'path FrostVeins nguyên văn');
+  assert.ok(ui.includes('html[data-theme="frost"] .card,html[data-theme="frost"] .drawer{background-image:var(--fr-deco-img),var(--fr-card-grad);background-size:var(--fr-deco-size),auto;background-position:var(--fr-deco-pos),0 0;background-repeat:var(--fr-deco-rep),no-repeat}'));
+  assert.ok(ui.includes('html[data-theme="frost"] :is(.card,.drawer,.modal) .card{background-image:none;box-shadow:none;'), 'thẻ lồng không rim, vân, bóng');
+  assert.ok(!/--fr-rim-[ab]\b/.test(fr + ui), 'bỏ rim răng cưa cũ');
+});
+
+// ── V2-3, V2-6: tuyết sau thẻ (trang màn trong #view nền trong suốt ở Frost), nhãn rail đúng màu ở mọi theme ──
+test('V2-3, V2-6 shell: tuyết z 0 dưới section.man z 1; .main nền panel; trang màn html.jig-trong trong suốt; rail chữ --ink-2, chọn/rê --ink thắng a{} không layer', () => {
+  const sh = fs.readFileSync(path.join(G, 'shell.html'), 'utf8'), fr = fs.readFileSync(path.join(G, 'ui/theme/frost.css'), 'utf8');
+  assert.match(fr, /html\[data-theme="frost"\] \.fr-tuyet \{ position: absolute; inset: 0; z-index: 0;/);
+  assert.ok(fr.includes('html[data-theme="frost"].jig-trong, html[data-theme="frost"].jig-trong body { background: transparent; }'));
+  assert.ok(sh.includes('html[data-theme="frost"] #view>section.man{position:relative;z-index:1}') && sh.includes('html[data-theme="frost"] .main{background:var(--bg-grad)}'));
+  const a = sh.indexOf('a{color:var(--accent-ink);text-decoration:none}'), r = sh.indexOf('.rail-item{color:var(--ink-2)}.rail-item:hover,.rail-item.on{color:var(--ink)}');
+  assert.ok(a > 0 && r > a, 'luật nhãn rail không layer, sau a{}');
+  // theme-dau.js: chỉ khung nằm trong #view của shell mới có jig-trong
+  const src = fs.readFileSync(path.join(G, 'ui/theme-dau.js'), 'utf8').replaceAll('__THEMES__', '["midnight","frost"]');
+  const chay = (frame) => {
+    const lop = new Set(), html = { getAttribute: () => 'midnight', setAttribute() {}, classList: { add: (c) => lop.add(c), remove: (c) => lop.delete(c), toggle: (c, b) => (b ? lop.add(c) : lop.delete(c)), contains: (c) => lop.has(c) } };
+    const W = { localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false }), addEventListener() {}, dispatchEvent() {}, frameElement: frame };
+    vm.runInNewContext(src, { window: W, document: { documentElement: html, hidden: false, head: { appendChild() {} }, createElement: () => ({}) }, setTimeout, clearTimeout, CustomEvent: class {}, JSON, Array });
+    return lop.has('jig-trong');
+  };
+  assert.equal(chay({ closest: (s) => (s === '#view' ? {} : null) }), true, 'iframe trong #view');
+  assert.equal(chay({ closest: () => null }), false, 'iframe ngoài #view');
+  assert.equal(chay(null), false, 'cửa sổ riêng (/ssh/tach)');
+});
+
+// ── Tuyết ở SSH (Authority 2026-12-15, đảo D-F3/F-SH4/SH-C2): Frost + Snowfall + Motion Full thì tuyết rơi ĐÈ terminal, không bắt chuột ──
+test('Frost SSH: tuyết không bị ẩn ở #ssh, nổi trên iframe (z 2 > section.man z 1), pointer-events none; Calm, Snowfall tắt, reduced-motion, Midnight vẫn ẩn', () => {
+  const sh = fs.readFileSync(path.join(G, 'shell.html'), 'utf8'), fr = fs.readFileSync(path.join(G, 'ui/theme/frost.css'), 'utf8');
+  const an = fr.split('\n').find((d) => d.includes('{ display: none; }') && d.includes('.fr-tuyet') && !d.includes('@media')) || '';
+  assert.ok(!/data-man="?ssh"?\]\s*\.fr-tuyet/.test(fr.replace(/\/\*[\s\S]*?\*\//g, '')), 'frost.css không còn luật ẩn tuyết ở SSH');
+  for (const k of ['html.jig-calm .fr-tuyet', 'html.jig-tuyet-tat .fr-tuyet', 'html:not([data-theme="frost"]) .fr-tuyet']) assert.ok(an.includes(k), 'vẫn ẩn: ' + k);
+  assert.match(fr, /@media \(prefers-reduced-motion: reduce\) \{ \.fr-tuyet \{ display: none; \} \}/);
+  assert.match(fr, /html\[data-theme="frost"\] \.fr-tuyet \{[^}]*pointer-events: none;/);
+  assert.ok(sh.includes('html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}'), 'shell: tuyết SSH nổi trên iframe, không bắt chuột');
+  assert.ok(!/body\[data-man="?ssh"?\][^{]*\.fr-tuyet[^{]*\{[^}]*display:\s*none/.test(sh), 'shell không ẩn tuyết ở SSH');
+});
+
 test('FR-169 poller: «Updated just now · next in 10s», «· paused» khi có hộp, «Reading <nguồn>…» khi đọc; host rời DOM thì dừng', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
   doc.querySelectorAll('.backdrop, .drawer-wrap').forEach((x) => x.remove());  // hộp của test trước
@@ -342,4 +413,44 @@ test('FR-169 nền của shell: khung nạp lại (pagehide) lúc hộp còn m�
     assert.deepEqual(goi, [true, false], 'không còn hộp thì pagehide không gọi nữa');
     window.top = top0; phim('Escape'); await ngat(); assert.equal(await p, false, 'Esc vẫn đóng hộp như cũ');
   } finally { window.top = top0; }
+});
+
+// ── F-V2, F-L2, D-F7 (PRD theme Frost 2026-12-14): JIG.setTheme lan mọi khung; script đầu <head> (ui/theme-dau.js) đặt theme trước lần vẽ đầu, chuyển mượt ──
+test('F-V2 JIG.setTheme: id không có tệp thì không ghi, không đổi; id hợp lệ thì ghi ten_theme (giữ khoá khác), áp ở document này và mọi khung cùng origin', () => {
+  const goi = [], con = { JIG_THEME: { ap: (g, muot) => goi.push(['con', g.ten_theme, muot]) }, frames: [] };
+  window.JIG_THEME = { ds: ['midnight', 'frost'], ap: (g, muot) => goi.push(['minh', g.ten_theme, muot]) }; window.frames = [con];
+  kho['jig-giao-dien'] = JSON.stringify({ co: 110, motion: 'calm' });
+  assert.equal(M.JIG.setTheme('khong-co'), false); assert.equal(M.JIG.setTheme('daylight'), false);
+  assert.deepStrictEqual(goi, [], 'id sai: không áp'); assert.equal(JSON.parse(kho['jig-giao-dien']).ten_theme, undefined, 'id sai: không ghi');
+  assert.equal(M.JIG.setTheme('frost'), true);
+  assert.deepStrictEqual(JSON.parse(kho['jig-giao-dien']), { co: 110, motion: 'calm', ten_theme: 'frost' });
+  assert.deepStrictEqual(goi, [['minh', 'frost', true], ['con', 'frost', true]], 'document này rồi khung con (iframe), mỗi nơi một lần, có chuyển mượt');
+  delete window.JIG_THEME; delete window.frames; goi.length = 0;
+  assert.equal(M.JIG.setTheme('frost'), false, 'không có script đầu head: chỉ biết midnight');
+  assert.equal(M.JIG.setTheme('midnight'), true); assert.equal(doc.documentElement.getAttribute('data-theme'), 'midnight');
+});
+
+test('F-L2, D-F7 ui/theme-dau.js: đặt data-theme từ jig-giao-dien.ten_theme lúc nạp (id lạ → midnight), storage đổi theme thì lớp jig-doi-theme ~400 ms và sự kiện jig-theme; reduced-motion, Calm: đổi tức thì', () => {
+  const src = fs.readFileSync(path.join(G, 'ui/theme-dau.js'), 'utf8').replaceAll('__THEMES__', JSON.stringify(['midnight', 'frost']));
+  const chay = ({ g, giam = false }) => {
+    const k = { 'jig-giao-dien': JSON.stringify(g) }, ev = {}, phat = [], hen = [], lop = new Set(), attr = { 'data-theme': 'midnight' };
+    const html = { getAttribute: (a) => attr[a], setAttribute: (a, v) => { attr[a] = v; }, classList: { add: (c) => lop.add(c), remove: (c) => lop.delete(c), toggle: (c, b) => (b ? lop.add(c) : lop.delete(c)), contains: (c) => lop.has(c) } };
+    const W = { localStorage: { getItem: (x) => k[x] ?? null }, matchMedia: () => ({ matches: giam }), addEventListener: (t, f) => { (ev[t] ||= []).push(f); },
+      dispatchEvent: (e) => { phat.push(e.detail); }, setTimeout: (f, ms) => { hen.push([f, ms]); return hen.length; }, clearTimeout: () => {} };
+    const D = { documentElement: html, hidden: false, head: { appendChild() {} }, createElement: () => ({}) };
+    vm.runInNewContext(src, { window: W, document: D, setTimeout: W.setTimeout, clearTimeout: W.clearTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, JSON, Array });
+    const doi = (moi) => { k['jig-giao-dien'] = JSON.stringify(moi); ev.storage.forEach((f) => f({ key: 'jig-giao-dien' })); };
+    return { attr, lop, phat, hen, doi, W };
+  };
+  let x = chay({ g: { ten_theme: 'frost' } });
+  assert.equal(x.attr['data-theme'], 'frost', 'đặt lúc nạp, trước style đầu'); assert.deepStrictEqual(x.phat, [], 'lúc nạp không phát sự kiện');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.W.JIG_THEME.ds)), ['midnight', 'frost']);
+  x.doi({ ten_theme: 'midnight', snow: false });
+  assert.equal(x.attr['data-theme'], 'midnight'); assert.ok(x.lop.has('jig-doi-theme'), 'chuyển mượt'); assert.ok(x.lop.has('jig-tuyet-tat'));
+  assert.equal(x.hen.at(-1)[1], 400); x.hen.at(-1)[0](); assert.ok(!x.lop.has('jig-doi-theme'), 'gỡ sau ~400 ms');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.phat)), [{ theme: 'midnight', goc: 'midnight', snow: false, rain: true, lightning: false, set_min: 25, set_max: 60, motion: 'full', doi: true }]);
+  x.doi({ ten_theme: 'midnight', snow: false }); assert.equal(x.phat.length, 1, 'không đổi gì: không phát lại');
+  x = chay({ g: { ten_theme: 'daylight' } }); assert.equal(x.attr['data-theme'], 'midnight', 'id không có tệp: midnight');
+  x = chay({ g: {}, giam: true }); x.doi({ ten_theme: 'frost' }); assert.equal(x.attr['data-theme'], 'frost'); assert.ok(!x.lop.has('jig-doi-theme'), 'reduced-motion: tức thì');
+  x = chay({ g: { motion: 'calm' } }); x.doi({ ten_theme: 'frost', motion: 'calm' }); assert.ok(!x.lop.has('jig-doi-theme') && x.lop.has('jig-calm'), 'Calm: tức thì');
 });

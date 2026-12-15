@@ -1,0 +1,57 @@
+/* Theme Storm (PRD theme Storm 2026-12-15, D-S13, C-ST1): theme phái sinh của Frost. ui/theme-dau.js lưu ten_theme 'storm' nhưng đặt trên <html>
+   data-theme="frost" (bảng màu, hình học và mọi luật [data-theme="frost"] của các màn dùng lại nguyên) + data-troi="storm" (trang trí riêng ở tệp này).
+   Không có khối token màu: bảng màu = Frost (ui/theme/frost.css). Chỉ token trang trí tiền tố --st-*: --st-rain (vạch mưa), --st-bolt (tia sét), --st-flash (chớp nền).
+   Vế html[data-theme="storm"] của bộ chọn để Setup (themeVars, chép theo bộ chọn đúng html[data-theme="<id>"]) lấy được --st-* cho thẻ xem trước; trang thật không có data-theme="storm".
+   Mưa, sét: luật và keyframe (stMua, stSet) đặt ở đây ở các AC sau, không ở ui/*.css cấp một. */
+html[data-theme="frost"][data-troi="storm"], html[data-theme="storm"] {
+  --st-rain: #C7D2FE40;
+  --st-bolt: #EEF2FF;
+  --st-flash: #E0E7FF;
+}
+
+/* Storm không có tuyết (shell.html veTuyet không tạo .fr-tuyet khi có data-troi); luật phòng thủ để frost.css không phải đổi. */
+@layer theme {
+  html[data-troi="storm"] .fr-tuyet { display: none; }
+}
+
+/* AC-656 (D-S15, Q-S10, Q-S11): lớp mưa của shell. shell.html tạo div.st-mua (ba <i class="xa|giua|gan">) trong #view chỉ khi data-troi storm, rain bật, không Calm,
+   không reduced-motion. z-index 0 dưới thẻ (section.man z 1 ở shell.html), pointer-events none, cùng mask mờ trên/dưới của tuyết (--fr-snow-mask, frost.css).
+   Mật độ D-S15: 24 + 20 + 12 = 56 vạch rộng 1 px, dài 10/14/20 px, opacity hiệu dụng .12/.18/.25 (màu --st-rain alpha .25 × opacity lớp .48/.72/1), chu kỳ 1.6/1.1/0.8 s.
+   Xiên 12°: transform rotate(12deg) cố định trong keyframe (chỉ transform). Vì xoay, góc trên-phải cần vạch ở y âm: mỗi vạch ba bản box-shadow cách 100vh
+   (tuyết hai bản), x trải 0–118vw. Màn SSH: nổi z 2 trên terminal như tuyết (luật ở shell.html; người dùng 2026-12-15, đảo D-S14/Q-S10). */
+@layer theme {
+  html[data-theme="frost"][data-troi="storm"] .st-mua { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: var(--fr-snow-mask); mask-image: var(--fr-snow-mask); }
+  html[data-theme="frost"][data-troi="storm"] .st-mua > i { position: absolute; left: 0; top: 0; width: 1px; background: transparent; transform-origin: 0 0; will-change: transform; animation: stMua var(--st-t) linear infinite; animation-delay: var(--st-tre); }
+  html[data-theme="frost"][data-troi="storm"] .st-mua > .xa { height: 10px; opacity: .48; --st-t: 1.6s; --st-tre: -.5s; box-shadow: 3.3vw 68.6vh var(--st-rain), 3.3vw -31.4vh var(--st-rain), 3.3vw -131.4vh var(--st-rain), 7.7vw 4.8vh var(--st-rain), 7.7vw -95.2vh var(--st-rain), 7.7vw -195.2vh var(--st-rain), 12.1vw 51.3vh var(--st-rain), 12.1vw -48.7vh var(--st-rain), 12.1vw -148.7vh var(--st-rain), 17.4vw 22.5vh var(--st-rain), 17.4vw -77.5vh var(--st-rain), 17.4vw -177.5vh var(--st-rain), 22.4vw 60.2vh var(--st-rain), 22.4vw -39.8vh var(--st-rain), 22.4vw -139.8vh var(--st-rain), 28.5vw 8.9vh var(--st-rain), 28.5vw -91.1vh var(--st-rain), 28.5vw -191.1vh var(--st-rain), 30.1vw 14.3vh var(--st-rain), 30.1vw -85.7vh var(--st-rain), 30.1vw -185.7vh var(--st-rain), 37.2vw 67.0vh var(--st-rain), 37.2vw -33.0vh var(--st-rain), 37.2vw -133.0vh var(--st-rain), 42.4vw 88.8vh var(--st-rain), 42.4vw -11.2vh var(--st-rain), 42.4vw -111.2vh var(--st-rain), 45.0vw 89.7vh var(--st-rain), 45.0vw -10.3vh var(--st-rain), 45.0vw -110.3vh var(--st-rain), 49.7vw 54.0vh var(--st-rain), 49.7vw -46.0vh var(--st-rain), 49.7vw -146.0vh var(--st-rain), 59.0vw 31.5vh var(--st-rain), 59.0vw -68.5vh var(--st-rain), 59.0vw -168.5vh var(--st-rain), 63.3vw 22.2vh var(--st-rain), 63.3vw -77.8vh var(--st-rain), 63.3vw -177.8vh var(--st-rain), 67.6vw 8.8vh var(--st-rain), 67.6vw -91.2vh var(--st-rain), 67.6vw -191.2vh var(--st-rain), 70.4vw 85.0vh var(--st-rain), 70.4vw -15.0vh var(--st-rain), 70.4vw -115.0vh var(--st-rain), 75.0vw 65.2vh var(--st-rain), 75.0vw -34.8vh var(--st-rain), 75.0vw -134.8vh var(--st-rain), 80.1vw 64.2vh var(--st-rain), 80.1vw -35.8vh var(--st-rain), 80.1vw -135.8vh var(--st-rain), 84.2vw 75.7vh var(--st-rain), 84.2vw -24.3vh var(--st-rain), 84.2vw -124.3vh var(--st-rain), 91.2vw 4.2vh var(--st-rain), 91.2vw -95.8vh var(--st-rain), 91.2vw -195.8vh var(--st-rain), 96.0vw 18.2vh var(--st-rain), 96.0vw -81.8vh var(--st-rain), 96.0vw -181.8vh var(--st-rain), 98.7vw 90.1vh var(--st-rain), 98.7vw -9.9vh var(--st-rain), 98.7vw -109.9vh var(--st-rain), 106.5vw 90.2vh var(--st-rain), 106.5vw -9.8vh var(--st-rain), 106.5vw -109.8vh var(--st-rain), 111.1vw 33.6vh var(--st-rain), 111.1vw -66.4vh var(--st-rain), 111.1vw -166.4vh var(--st-rain), 117.1vw 20.0vh var(--st-rain), 117.1vw -80.0vh var(--st-rain), 117.1vw -180.0vh var(--st-rain); }
+  html[data-theme="frost"][data-troi="storm"] .st-mua > .giua { height: 14px; opacity: .72; --st-t: 1.1s; --st-tre: -.3s; box-shadow: 2.4vw 5.9vh var(--st-rain), 2.4vw -94.1vh var(--st-rain), 2.4vw -194.1vh var(--st-rain), 10.1vw 22.4vh var(--st-rain), 10.1vw -77.6vh var(--st-rain), 10.1vw -177.6vh var(--st-rain), 17.1vw 19.8vh var(--st-rain), 17.1vw -80.2vh var(--st-rain), 17.1vw -180.2vh var(--st-rain), 18.1vw 93.3vh var(--st-rain), 18.1vw -6.7vh var(--st-rain), 18.1vw -106.7vh var(--st-rain), 26.2vw 52.7vh var(--st-rain), 26.2vw -47.3vh var(--st-rain), 26.2vw -147.3vh var(--st-rain), 32.5vw 48.0vh var(--st-rain), 32.5vw -52.0vh var(--st-rain), 32.5vw -152.0vh var(--st-rain), 40.4vw 74.9vh var(--st-rain), 40.4vw -25.1vh var(--st-rain), 40.4vw -125.1vh var(--st-rain), 44.4vw 59.8vh var(--st-rain), 44.4vw -40.2vh var(--st-rain), 44.4vw -140.2vh var(--st-rain), 51.5vw 28.7vh var(--st-rain), 51.5vw -71.3vh var(--st-rain), 51.5vw -171.3vh var(--st-rain), 56.4vw 98.7vh var(--st-rain), 56.4vw -1.3vh var(--st-rain), 56.4vw -101.3vh var(--st-rain), 63.1vw 90.0vh var(--st-rain), 63.1vw -10.0vh var(--st-rain), 63.1vw -110.0vh var(--st-rain), 69.0vw 13.7vh var(--st-rain), 69.0vw -86.3vh var(--st-rain), 69.0vw -186.3vh var(--st-rain), 71.5vw 22.3vh var(--st-rain), 71.5vw -77.7vh var(--st-rain), 71.5vw -177.7vh var(--st-rain), 78.7vw 0.4vh var(--st-rain), 78.7vw -99.6vh var(--st-rain), 78.7vw -199.6vh var(--st-rain), 85.4vw 96.9vh var(--st-rain), 85.4vw -3.1vh var(--st-rain), 85.4vw -103.1vh var(--st-rain), 89.4vw 10.6vh var(--st-rain), 89.4vw -89.4vh var(--st-rain), 89.4vw -189.4vh var(--st-rain), 97.2vw 69.1vh var(--st-rain), 97.2vw -30.9vh var(--st-rain), 97.2vw -130.9vh var(--st-rain), 102.8vw 30.7vh var(--st-rain), 102.8vw -69.3vh var(--st-rain), 102.8vw -169.3vh var(--st-rain), 107.8vw 64.3vh var(--st-rain), 107.8vw -35.7vh var(--st-rain), 107.8vw -135.7vh var(--st-rain), 116.1vw 81.4vh var(--st-rain), 116.1vw -18.6vh var(--st-rain), 116.1vw -118.6vh var(--st-rain); }
+  html[data-theme="frost"][data-troi="storm"] .st-mua > .gan { height: 20px; opacity: 1; --st-t: .8s; --st-tre: -.6s; box-shadow: 8.3vw 92.4vh var(--st-rain), 8.3vw -7.6vh var(--st-rain), 8.3vw -107.6vh var(--st-rain), 11.6vw 82.7vh var(--st-rain), 11.6vw -17.3vh var(--st-rain), 11.6vw -117.3vh var(--st-rain), 28.4vw 53.4vh var(--st-rain), 28.4vw -46.6vh var(--st-rain), 28.4vw -146.6vh var(--st-rain), 37.6vw 17.6vh var(--st-rain), 37.6vw -82.4vh var(--st-rain), 37.6vw -182.4vh var(--st-rain), 48.4vw 71.6vh var(--st-rain), 48.4vw -28.4vh var(--st-rain), 48.4vw -128.4vh var(--st-rain), 50.4vw 78.5vh var(--st-rain), 50.4vw -21.5vh var(--st-rain), 50.4vw -121.5vh var(--st-rain), 59.3vw 5.0vh var(--st-rain), 59.3vw -95.0vh var(--st-rain), 59.3vw -195.0vh var(--st-rain), 76.6vw 47.0vh var(--st-rain), 76.6vw -53.0vh var(--st-rain), 76.6vw -153.0vh var(--st-rain), 88.5vw 54.9vh var(--st-rain), 88.5vw -45.1vh var(--st-rain), 88.5vw -145.1vh var(--st-rain), 95.8vw 53.3vh var(--st-rain), 95.8vw -46.7vh var(--st-rain), 95.8vw -146.7vh var(--st-rain), 107.8vw 44.7vh var(--st-rain), 107.8vw -55.3vh var(--st-rain), 107.8vw -155.3vh var(--st-rain), 108.7vw 65.4vh var(--st-rain), 108.7vw -34.6vh var(--st-rain), 108.7vw -134.6vh var(--st-rain); }
+  html[data-troi="storm"].jig-calm .st-mua, html[data-troi="storm"].jig-mua-tat .st-mua, html:not([data-troi="storm"]) .st-mua { display: none; }
+  @media (prefers-reduced-motion: reduce) { html[data-troi="storm"] .st-mua { display: none; } }
+  @keyframes stMua {
+    0% { transform: rotate(12deg) translate3d(0, 0, 0); }
+    100% { transform: rotate(12deg) translate3d(0, 100vh, 0); }
+  }
+}
+
+/* AC-657 (FR-305, D-S5): lớp sét của shell. shell.html tạo div.st-set (aria-hidden, không tabindex) trong #view chỉ khi data-troi storm, html.jig-set (lightning bật),
+   không Calm, không reduced-motion; mỗi cú thay con <b class="cu"> gồm <i class="chop"> (chớp nền --st-flash, opacity .12) và <svg focusable="false"> (tia --st-bolt,
+   stroke-opacity .35, nét 1.5 px). Keyframe stSet chạy trên .cu một lần 2.2 s (trước .9 s; dài ra theo người dùng 2026-12-15): hai đỉnh trong .55 s đầu (≤ 2 nhịp
+   trong 1 s), rồi tắt dần đơn điệu tới 50% (~1.1 s sáng, trước ~.4 s). Độ sáng hiệu dụng = opacity khung × hằng của lớp, nên chớp ≤ .12, tia ≤ .35 (D-S6 giữ nguyên).
+   z-index 0 dưới thẻ (section.man z 1), pointer-events none. Màn SSH: nổi z 2 trên terminal như tuyết (luật ở shell.html; người dùng 2026-12-15, đảo D-S7). */
+@layer theme {
+  html[data-theme="frost"][data-troi="storm"] .st-set { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  html[data-theme="frost"][data-troi="storm"] .st-set > .cu { position: absolute; inset: 0; opacity: 0; animation: stSet 2.2s ease-out 1 both; }
+  html[data-theme="frost"][data-troi="storm"] .st-set .chop { position: absolute; inset: 0; background: var(--st-flash); opacity: .12; }
+  html[data-theme="frost"][data-troi="storm"] .st-set svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--st-bolt); stroke-opacity: .35; stroke-width: 1.5px; stroke-linejoin: round; }
+  html[data-theme="frost"][data-troi="storm"] .st-set svg path { vector-effect: non-scaling-stroke; }  /* AC-658: vector-effect không kế thừa — đặt trên svg thì viewBox 0–100 phóng nét lên ~18 px */
+  html[data-troi="storm"].jig-calm .st-set, html[data-troi="storm"]:not(.jig-set) .st-set, html:not([data-troi="storm"]) .st-set { display: none; }
+  @media (prefers-reduced-motion: reduce) { html[data-troi="storm"] .st-set { display: none; } }
+  @keyframes stSet {
+    0% { opacity: 0; }
+    5% { opacity: 1; }
+    13% { opacity: .2; }
+    24% { opacity: .8; }
+    50% { opacity: 0; }
+    100% { opacity: 0; }
+  }
+}

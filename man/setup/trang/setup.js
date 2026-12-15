@@ -2,7 +2,10 @@
 // nhãn, thứ tự. MOCK và JIG.sleep thay bằng cầu (/setup/m, /setup/luu, /setup/ep/thu, /setup/ket-noi/*, /setup/kiem-het, /setup/cong-cu/*);
 // phần mô phỏng bỏ (L3). Tính năng 1.22 prototype không vẽ giữ trong component của prototype (L2, L5, Q-M4), mỗi chỗ ghi mã §9.
 // Giao diện (Appearance) ghi jig-giao-dien như 1.22 (shell, SSH, API, app Mac đọc), không qua Save. Chỉ thêm JIG.setup.
-import { JIG, esc, icon, brand } from '/ui/jig.js';
+import { JIG, esc, icon, brandTheo } from '/ui/jig.js';
+// Theme Frost: logo hãng trong Setup thành icon nét đơn sắc như zip (brandTheo); data-st-br để vẽ lại tại chỗ khi đổi theme (không dựng lại tab)
+const brand = (n, s = 22, o) => String(brandTheo(n, s, o)).replace(/^<(svg|span)/, `<$1 data-st-br="${n}:${s}${o && o.mono ? ':m' : ''}"`);
+const logoLai = () => document.querySelectorAll('[data-st-br]').forEach((x) => { const [n, s, m] = x.dataset.stBr.split(':'); x.outerHTML = brand(n, Number(s), m ? { mono: true } : undefined); });
 
 const W_ = window;
 const LS = (() => { try { return W_.localStorage; } catch { return null; } })();
@@ -40,7 +43,7 @@ const TABS = [
   { id: 'general', label: 'General', ico: 'user', sub: 'Profile and organization' },
   { id: 'workspaces', label: 'Workspaces', ico: 'folder', sub: 'Projects and AWS envs' },
   { id: 'connections', label: 'Connections', ico: 'link', sub: 'GitLab, Jenkins, Argo, AWS' },
-  { id: 'security', label: 'Security', ico: 'lock', sub: 'Code and production' },
+  { id: 'security', label: 'Security', ico: 'lock', sub: 'Code and PROD idle' },
   { id: 'appearance', label: 'Appearance', ico: 'palette', sub: 'Theme, size, layout' },
   { id: 'tools', label: 'Tools', ico: 'tool', sub: 'Programs on this Mac' },
   { id: 'sharing', label: 'Sharing', ico: 'share', sub: 'DevOps page' },
@@ -66,11 +69,11 @@ function wsNow() {
   const envs = envSort(ps.flatMap((p) => p.envs || []).map((e) => String(e).toUpperCase()));
   return { id: d.ma || 'all', ma: d.ma || '', name: d.ten || 'All projects', mau: d.mau || 0, projects: ps, envs: envs.length ? envs : CTX.envs, du_an: d.du_an || [] };
 }
-// AC-334 (FR-219): PROD thuộc workspace khi Project khai PROD hay Setup đã gán profile cho PROD (cùng luật _has_prod của Secrets, man/secret/cau/midnight.py).
+// D-80 (FR-245, AC-417, AC-419): Project không còn cờ PROD; PROD theo nguồn. Phần PROD của thẻ Jenkins, Argo theo URL PROD ở General
+// (counted, off), không theo «workspace có PROD». Hàng profile AWS PROD luôn có (mapEnvs, form workspace).
 // Env không Project nào khai thì không đoán profile theo tag (tài khoản PROD thường không mang tag, như aeh-prod-saas của ClassForMe).
 const awsMap = () => (M.aws_env || {})[W.id] || {};
-const hasProd = () => W.envs.includes('PROD') || !!awsMap().PROD;
-const mapEnvs = () => (hasProd() && !W.envs.includes('PROD') ? [...W.envs, 'PROD'] : W.envs);
+const mapEnvs = () => (W.envs.includes('PROD') ? W.envs : [...W.envs, 'PROD']);
 const declares = (projects, e) => projects.some((p) => (p.envs || []).some((x) => String(x).toUpperCase() === e));
 const awsGuess = (e, projects = W.projects) => { if (!declares(projects, e)) return ''; const ps = M.aws_profiles; for (const p of projects) { const g = `${p.tag}-${e.toLowerCase()}`; if (ps.includes(g)) return g; } return ''; };
 const awsOf = (e) => { const m = awsMap(); return e in m ? m[e] : awsGuess(e); };
@@ -83,8 +86,15 @@ function savedFrom() {
   s['sharing.on'] = !!M.xuat.bat; for (const p of M.du_an_ds) s['sharing.p.' + p.ma] = M.xuat.du_an.includes(p.ma);
   return s;
 }
-function take(m) { if (!m || m.loi || !m.conn) return false; M = m; W = wsNow(); S.saved = savedFrom(); return true; }
+function take(m) { if (!m || m.loi || !m.conn) return false; M = m; W = wsNow(); S.saved = savedFrom(); paTick(); return true; }
 async function load() { const m = await JIG.get('/setup/m'); if (!take(m)) { loadErr = (m && m.loi) || 'Jig cannot be reached.'; return false; } loadErr = ''; return true; }
+// AC-456: vòng chờ chỉ đọc /setup/cho (dang, bao, loi của AWS, Argo, Argo PROD và v_cho; cầu không đọc Keychain) rồi vá vào M; hết chờ mới load() một lần
+async function peek() {
+  const c = await JIG.get('/setup/cho');
+  if (!M || !c || c.loi || !c.aws || !c.argo) return false;
+  Object.assign(M.conn.aws, c.aws); Object.assign(M.conn.argo.np, c.argo.np); Object.assign(M.conn.argo.prod, c.argo.prod); M.tools.v_cho = !!c.v_cho;
+  return true;
+}
 
 // Công cụ trên rail (FR-213): công tắc toàn cục, nguồn chính của rail (thay vai). Shell đọc qua top.jigRailAn và jig-m-rail-an (storage)
 function applyRail() {
@@ -96,8 +106,8 @@ function applyRail() {
 // ── Khung ──
 async function render(el, ctx) {
   root = el; CTX = ctx;
-  const sub = JIG.sub();
-  tab = TABS.some((t) => t.id === sub) ? sub : JIG.store.get('setup-tab', 'general');
+  const sub = JIG.sub(), pn = prodOf(sub);
+  tab = pn ? 'connections' : TABS.some((t) => t.id === sub) ? sub : JIG.store.get('setup-tab', 'general');
   el.innerHTML = JIG.pageHead({
     iconName: 'gear', title: 'Setup', sub: 'Everything Jig needs on this Mac. Tokens stay in the macOS Keychain.',
     actions: `<span class="st-health" data-health></span><button class="btn" data-checkall>${icon('refresh')}Check everything</button>`,
@@ -118,8 +128,10 @@ async function render(el, ctx) {
   body.addEventListener('change', (e) => { const i = e.target.closest('select[data-k]'); if (i) { S.draft[i.dataset.k] = i.value; refreshDirty(); } });
   if (W_.ResizeObserver) new W_.ResizeObserver(moveInk).observe(el.querySelector('.st-nav'));
   try { W_.top.addEventListener('hashchange', onHash); } catch { W_.addEventListener('hashchange', onHash); }
+  W_.addEventListener('jig-theme', (e) => { if (tab === 'appearance' && root && root.isConnected) themeMark(root.querySelector('.st-body'), e && e.detail); logoLai(); }); // đổi ở Bảng lệnh, cửa sổ khác
   if (!(await load())) { paneError(); return; }
   ready();
+  if (pn) focusProd(pn); // AC-365: #setup/prod-<nguon> lúc mở Setup
 }
 function ready() {
   if (!tabs().some((t) => t.id === tab)) tab = 'general';
@@ -149,7 +161,8 @@ function go(id) {
   draw();
 }
 // Bảng lệnh (⌘⇧P) mở #setup/appearance khi đang ở Setup: shell không dựng lại màn, nên tự nghe hash của cửa sổ trên
-function onHash() { if (!root || !root.isConnected) return; let h = ''; try { h = W_.top.location.hash; } catch { h = W_.location.hash; } if (/^#setup\//.test(h)) go(JIG.sub()); }
+// AC-365: #setup/prod-<nguon> tới dòng của hộp PROD access, kể cả khi đang đứng ở Connections (go bỏ qua tab đang mở nên focusProd gọi riêng)
+function onHash() { if (!root || !root.isConnected) return; let h = ''; try { h = W_.top.location.hash; } catch { h = W_.location.hash; } if (!/^#setup\//.test(h)) return; const s = JIG.sub(), n = prodOf(s); if (n) { go('connections'); if (M) focusProd(n); } else go(s); }
 
 function moveInk() {
   const on = root?.querySelector('.st-nav [aria-selected=true]'), ink = root?.querySelector('.st-nav-ink');
@@ -214,7 +227,7 @@ const PART = { np: 'NON-PROD', prod: 'PROD' };
 const CONN = [{ id: 'gitlab', name: 'GitLab', b: 'gitlab', tokenLabel: 'Personal access token' }, { id: 'jenkins', name: 'Jenkins', b: 'jenkins', tokenLabel: 'API token', user: true, parts: true },
   { id: 'argo', name: 'Argo CD', b: 'argo', tokenLabel: 'argocd.token', parts: true }, { id: 'aws', name: 'AWS', b: 'amazonaws', sso: true }];
 const unitT = (id, k) => (k ? M.conn[id][k] : M.conn[id]);
-const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || hasProd() })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
+const units = () => CONN.flatMap((c) => (c.parts ? ['np', 'prod'].map((k) => ({ c, k, t: unitT(c.id, k), url: S.saved[`general.ep.${c.id}.${k}`], counted: k === 'np' || !!S.saved[`general.ep.${c.id}.${k}`] })) : [{ c, t: unitT(c.id), url: unitT(c.id).url, counted: true }]));
 const unitOk = (u) => !!u.t.ok && !!u.url;
 // Lỗi của địa chỉ endpoint; rỗng là hợp lệ (Not set). Câu của prototype (S:167); luật 1.22 của cầu chạy thêm khi Save (M-ST2)
 const epErr = (v) => (!v ? '' : /\s/.test(v) ? 'No spaces in an address.' : !/^https:\/\//.test(v) ? 'Use https:// at the start.' : !/^https:\/\/[^/\s]+\.[^/\s]+/.test(v) ? 'Add a host name, like https://jenkins.example.com' : '');
@@ -259,10 +272,10 @@ const lockedBy = (a) => (a && a.var ? `Set by ${a.var}` : ''); // L2 (1.22): bi�
 const EP = [['jenkins', 'Jenkins'], ['argo', 'Argo CD']];
 const epCell = (id, k, n) => { const key = `general.ep.${id}.${k}`, a = M.addr[key]; return `<div class="st-ep-cell st-field" data-ep="${key}" role="cell"><input class="input mono" data-k="${key}" aria-label="${n} ${PART[k]} address" placeholder="https://${id === 'argo' ? 'argocd' : 'jenkins'}.${k === 'np' ? 'nonprod' : 'prod'}.example.com" spellcheck="false" autocomplete="off" ${a.var ? 'disabled' : ''}><div class="st-ep-act"><span class="st-ep-st" data-ep-st aria-live="polite"></span><span class="grow"></span><span data-tipw><button class="btn sm ghost" data-ep-test>${icon('activity')}Test</button></span><button class="btn sm ghost icon" data-ep-open data-tip="Open in browser" aria-label="Open ${n} ${PART[k]}">${icon('external')}</button></div><small class="st-ep-err" data-ep-err role="alert" hidden></small></div>`; };
 const npEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e !== 'PROD' && !(pp && e === 'PREPROD')); };
-const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return W.envs.filter((e) => e === 'PROD' || (pp && e === 'PREPROD')); };
-const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().length ? prEnvs().map(chip).join('') : `<span class="faint">No PROD env in ${esc(W.name)}. You can still fill it in for other workspaces.</span>`}</div>`;
+const prEnvs = () => { const pp = val('general.ep.preprod') === 'prod'; return [...(pp && W.envs.includes('PREPROD') ? ['PREPROD'] : []), 'PROD']; }; // AC-419: địa chỉ PROD luôn dùng cho PROD
+const epChips = () => `<div class="st-ep-use"><span class="st-ep-lab">NON-PROD address is used by</span>${npEnvs().map(chip).join('') || '<span class="faint">no env</span>'}</div><div class="st-ep-use"><span class="st-ep-lab">PROD address is used by</span>${prEnvs().map(chip).join('')}</div>`;
 const epTable = () => `<div class="st-ep"><div class="st-ep-h">${brand('jenkins', 16)}${brand('argo', 16)}<b>Jenkins &amp; Argo CD endpoints</b><span class="faint st-small">One address for NON-PROD envs, one for PROD.</span></div>
-    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD ${hasProd() ? '' : '<small>No PROD env in this workspace</small>'}</span></div>
+    <div class="st-ep-grid" role="table" aria-label="Jenkins and Argo CD endpoints"><div class="st-ep-row st-ep-head" role="row"><span role="columnheader"></span><span role="columnheader" class="st-ep-col">NON-PROD <small>SIT, PT, UAT…</small></span><span role="columnheader" class="st-ep-col prod">PROD</span></div>
     ${EP.map(([id, n]) => `<div class="st-ep-row" role="row"><span class="st-ep-tool" role="rowheader">${brand(id, 20)}<b>${n}</b></span>${['np', 'prod'].map((k) => epCell(id, k, n)).join('')}</div>`).join('')}</div>
     <div class="st-ep-note"><div data-ep-chips>${epChips()}</div>${W.envs.includes('PREPROD') ? `<label class="st-ep-pp st-field">PREPROD uses<select class="select" data-k="general.ep.preprod" ${M.preprod_env ? 'disabled title="Set by JIG_PREPROD_USES"' : ''}><option value="np">NON-PROD</option><option value="prod">PROD</option></select></label>` : ''}</div></div>`;
 
@@ -283,6 +296,7 @@ const agoText = (m) => (m == null ? '' : JIG.ago(m));
 const jkLink = (url, path, label) => (/^https:\/\//.test(url || '') ? `<a href="${esc(url.replace(/\/+$/, '') + path)}" target="_blank" rel="noopener">${label}</a>` : label);
 const glHint = () => { const t = 'Needs <code>api</code> scope. Create one in GitLab → Preferences → Access tokens.', u = M && M.lien_ket && M.lien_ket.gitlab; return /^https:\/\//.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : t; };
 
+const connsHtml = () => `<div class="st-conns stagger">${CONN.map((c, i) => connCard(c, i)).join('')}</div>`;
 const PANES = {
   general: () => {
     const h = M.conn.gitlab.who, ag = M.addr['general.gitlab'], as = M.addr['general.sso'];
@@ -301,34 +315,33 @@ const PANES = {
       + `</div>`;
   },
 
-  connections: () => `<div class="st-conns stagger">${CONN.map((c, i) => connCard(c, i)).join('')}</div>`,
+  connections: () => (paLast = prodBox()) + connsHtml(),
 
   security: () => {
-    const cd = M.code, pp = W_.PP && W_.PP.co !== undefined ? W_.PP : M.prod, on = pp.co && (!pp.den || pp.den * 1000 > Date.now());
+    const cd = M.code;
     return `<div class="st-stack stagger">` + sec('Confirmation code', `You type this code in ${esc(cd.places)}. Jig stores only a hash.`, // M-ST12: câu từ confirm.CODE_PLACES
       `<div class="st-code"><span class="st-code-ico">${icon('key')}</span><div class="grow"><b>${cd.set ? 'Code is set' : 'No code yet'}</b><div class="faint st-small">${cd.set ? `Last changed ${esc(agoText(cd.changed))} · ` : ''}${+val('security.remember') ? `remembered for ${esc(minText(val('security.remember')))} after you type it` : 'asked every time'}</div></div><button class="btn" data-code-change>${cd.set ? 'Change code' : 'Set code'}</button><button class="btn ghost" data-code-forgot ${cd.set && hasReset() ? '' : `disabled data-tip="${cd.set ? 'Reset works in the Jig app' : 'No code to reset'}"`}>Forgot code</button><button class="btn ghost" id="ma-nho-quen" hidden>Forget code</button></div>
       <div id="ma-nho-cd" role="status"></div>
       <div class="st-field st-inline"><label for="f-security.remember">Remember the code for</label><select class="select" id="f-security.remember" data-k="security.remember"><option value="0">Ask every time</option><option value="5">5 min</option><option value="15">15 min</option><option value="60">1 hour</option></select></div>`)
-      + sec(`${brand('amazonaws', 16)} Production`, hasProd() ? 'Production uses a separate sign-in: the AWS SSO role for prod, Jenkins PROD and Argo PROD. Jig never reuses nonprod tokens for PROD.' : `${esc(W.name)} has no PROD environment. These settings apply to workspaces that do.`,
-        `<div class="st-prod ${hasProd() ? '' : 'off'} ${on ? 'live' : ''}"><span class="dot ${on ? 'err' : hasProd() ? 'idle' : ''}"></span><div class="grow"><b data-prod-state>${on ? `Signed in to PROD until ${esc(pp.luc)}` : pp.dang ? 'Signing in to PROD…' : 'Not signed in to PROD'}</b><div class="faint st-small" data-prod-sub>${on ? 'Writes to production are on for this Mac.' : pp.dang ? 'Approve it in your browser.' : pp.loi ? esc(pp.loi) : 'Reads still work. Writes ask for a PROD sign-in.'}</div></div><span data-tipw ${hasProd() || on ? '' : `data-tip="No PROD env in ${esc(W.name)}"`}><button class="btn ${on ? '' : 'danger'}" data-prod ${hasProd() || on ? '' : 'disabled'} ${pp.dang ? 'disabled' : ''}>${on ? 'Sign out of PROD' : `${icon('signin')}Sign in to PROD…`}</button></span></div>
-        ${toggle('security.idle', 'Return to the lowest env when idle on PROD', 'Leaves PROD and signs out after the time below without activity.')}
+      // AC-365 (FR-233): Jig không giữ phiên PROD, khối Production bỏ; trạng thái PROD ở hộp PROD access của Connections. Còn cờ về env thấp khi nghỉ (AC-393, cả Mac)
+      + sec('PROD idle', 'PROD writes use your own PROD tokens. See PROD access in Connections.',
+        `${toggle('security.idle', 'Return to the lowest env when idle on PROD', 'Leaves PROD after the time below without activity.')}
         <div class="st-field st-inline"><label for="f-security.idleMin">Idle time</label><select class="select" id="f-security.idleMin" data-k="security.idleMin"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select></div>`) + `</div>`;
   },
 
   appearance: () => {
     const l = look(), off = hasApp() ? '' : 'Works in the Jig app';
-    // FR-167, FR-212 (D-41): ba thẻ của prototype, rồi theme khác có trong ui/theme/. Theme chọn được khi có tệp ui/theme/<id>.css VÀ lõi áp được theme
-    // cho mọi khung (JIG.setTheme); thiếu một trong hai thì Coming soon như prototype, bấm không đổi gì (không báo «Theme applied» khi không áp được).
-    const cur = themeNow(), can = (id) => id === 'midnight' || (typeof JIG.setTheme === 'function' && M.themes.some((t) => t.id === id));
-    const themes = [{ id: 'midnight', name: 'Midnight', sub: 'Deep navy, indigo glow' }, { id: 'daylight', name: 'Daylight', sub: 'Light, high contrast' }, { id: 'terminal', name: 'Phosphor', sub: 'Green-on-black, mono first' },
-      ...M.themes.filter((t) => !['midnight', 'daylight', 'terminal'].includes(t.id)).map((t) => ({ id: t.id, name: t.name, sub: `ui/theme/${t.id}.css` }))].map((t) => ({ ...t, on: t.id === cur, soon: !can(t.id) }));
+    // FR-167, D-41; D-F6 (PRD theme Frost 2026-12-14, M-ST19): hai thẻ Midnight, Frost (bỏ Daylight, Phosphor của prototype), rồi theme khác có trong ui/theme/.
+    // Theme chọn được khi có tệp ui/theme/<id>.css VÀ lõi áp được theme cho mọi khung (JIG.setTheme); thiếu một trong hai thì Coming soon, bấm không đổi gì.
+    const themes = themeCards();
     const fonts = [...FONT_PROTO, ...FONT_122.filter((f) => f === l.termFont || hasFont(f)).map((f) => [f, f])];
     if (!fonts.some(([v]) => v === l.termFont)) fonts.push([l.termFont, l.termFont + ' (not on this Mac)']);
     return `<div class="st-stack stagger">` + sec('Theme', 'Every color comes from one theme file. New themes drop in without touching any screen.',
-      `<div class="st-themes">${themes.map((t, i) => `<button class="st-theme st-th-${esc(t.id)} ${t.on ? 'on' : ''}" data-theme-pick="${esc(t.id)}" ${t.soon ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="st-th-prev"><i class="r"></i><i class="h"></i><i class="c1"></i><i class="c2"></i><i class="b"></i></span><span class="st-th-name"><b>${esc(t.name)}</b>${t.soon ? '<span class="badge">Coming soon</span>' : t.on ? `<span class="badge ok">${icon('check')}In use</span>` : ''}</span><small>${esc(t.sub)}</small></button>`).join('')}</div>`)
+      `<div class="st-themes">${themes.map((t, i) => `<button class="st-theme st-th-${esc(t.id)} ${t.on ? 'on' : ''}" data-theme-pick="${esc(t.id)}" ${t.soon ? 'aria-disabled="true"' : ''} style="--i:${i}"><span class="st-th-prev"><i class="r"></i><i class="h"></i><i class="c1"></i><i class="c2"></i><i class="b"></i></span><span class="st-th-name">${themeName(t)}</span><small>${esc(t.sub)}</small></button>`).join('')}</div>`)
       + sec('Text and motion', 'Applies at once to the whole app.',
         `<div class="st-opt"><span><b>Text size</b><small>Scales every label and table.</small></span>${segRadio('size', [['sm', 'Small'], ['md', 'Default'], ['lg', 'Large'], ['xl', 'Extra large']], l.size, off)}</div>
           <div class="st-opt"><span><b>Motion</b><small>Calm keeps state changes, drops decorative movement.</small></span>${segRadio('motion', [['full', 'Full'], ['calm', 'Calm']], l.motion)}</div>
+          ${snowRow()}${rainRow()}${setRow()}${gapRow()}
           <div class="st-preview"><span class="badge run"><span class="dot run"></span>Running</span><span class="tag">v1.9.2-a0daa5e</span><span>The quick brown fox approves build #412.</span></div>`)
       + sec('Layout', 'Where the tool rail and side panels sit.',
         `<div class="st-opt"><span><b>Rail labels</b><small>Icon-only gives the screen more room.</small></span>${segRadio('railIcon', [['0', 'Icon and label'], ['1', 'Icon only']], l.railIcon ? '1' : '0')}</div>
@@ -355,6 +368,100 @@ const PANES = {
       x.bat ? '<button class="btn sm ghost" data-share-off>Turn off and remove the file</button>' : '') + `</div>`;
   },
 };
+// ── Theme (PRD theme Frost 2026-12-14: D-F2, D-F6, M-ST19; PRD theme Storm 2026-12-15: D-S2, AC-655, M-ST20). Tên, mô tả từ cầu (_themes của
+// man/setup/cau/midnight.py), dự phòng khi cầu cũ. THEME_ORDER: thứ tự thẻ; hai thẻ đầu luôn hiện (thiếu tệp thì Coming soon), storm (phái sinh của frost) chỉ
+// hiện khi cầu liệt kê ui/theme/storm.css. Theme lạ xếp sau, lọc theo THEME_ORDER (không theo THEME_CARD: lọc theo THEME_CARD mà quên thứ tự thì thẻ mất) ──
+const THEME_ORDER = ['midnight', 'frost', 'storm'];
+const THEME_CARD = { midnight: { name: 'Midnight', sub: 'Pure black, indigo glow' }, frost: { name: 'Frost', sub: 'Obsidian winter, snowfall' }, storm: { name: 'Storm', sub: 'Obsidian rain, distant lightning' } };
+function themeCards() {
+  const cur = themeNow(), can = (id) => id === 'midnight' || (typeof JIG.setTheme === 'function' && M.themes.some((t) => t.id === id));
+  const has = (id) => M.themes.some((t) => t.id === id), ids = [...THEME_ORDER.filter((id, i) => i < 2 || has(id)), ...M.themes.map((t) => t.id).filter((id) => !THEME_ORDER.includes(id))];
+  return ids.map((id) => { const m = M.themes.find((t) => t.id === id) || {}, d = THEME_CARD[id] || {}; return { id, name: m.name || d.name || id, sub: m.sub || d.sub || `ui/theme/${id}.css`, on: id === cur, soon: !can(id) }; });
+}
+const themeName = (t) => `<b>${esc(t.name)}</b>${t.soon ? '<span class="badge">Coming soon</span>' : t.on ? `<span class="badge ok">${icon('check')}In use</span>` : ''}`;
+// D-F2: tuyết chỉ ở Frost; khoá snow (mặc định bật) trong jig-giao-dien, shell đọc qua sự kiện jig-theme của ui/theme-dau.js. Calm, reduced-motion: shell không vẽ tuyết.
+const snowOn = () => lookRaw().snow !== false;
+const snowRow = () => { const off = themeNow() !== 'frost'; return `<label class="st-opt st-snow" data-snow-row><span><b>Snowfall</b><small>Snow drifts over every screen. Stops when Motion is Calm.</small></span><span data-tipw ${off ? 'data-tip="Frost theme only"' : ''}><input type="checkbox" class="switch" data-snow aria-label="Snowfall" ${snowOn() ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+// AC-661 (PRD theme Storm, D-S12, M-ST20): mưa (rain, mặc định bật) và sét (lightning, mặc định tắt) chỉ ở Storm; luôn hiện, khoá kèm «Storm theme only» ở theme khác.
+// Calm không khoá (shell tự dừng). Ghi qua lookSet như snow, không qua Save, không gửi app. Khoá rain/lightning của detail jig-theme không liệt kê được: đọc thẳng.
+const rainOn = (d) => (d && typeof d.rain === 'boolean' ? d.rain : lookRaw().rain !== false);
+const setOn = (d) => (d && typeof d.lightning === 'boolean' ? d.lightning : lookRaw().lightning === true);
+const stormRow = (cls, row, key, name, small, on) => { const off = themeNow() !== 'storm'; return `<label class="st-opt ${cls}" ${row}><span><b>${name}</b><small>${small}</small></span><span data-tipw ${off ? 'data-tip="Storm theme only"' : ''}><input type="checkbox" class="switch" ${key} aria-label="${name}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></span></label>`; };
+const rainRow = () => stormRow('st-rain', 'data-rain-row', 'data-rain', 'Rain', 'Rain falls behind the cards. Stops when Motion is Calm.', rainOn());
+const setRow = () => stormRow('st-lightning', 'data-set-row', 'data-set', 'Lightning', 'Lightning flickers behind the cards now and then. Stops when Motion is Calm.', setOn());
+// AC-662 (D-S5, D-S16, M-ST20): giây giữa hai cú sét, set_min/set_max (thiếu thì 25/60). Ô hiện giá trị đã kẹp 5–600 và đổi chỗ như gdSua (ui/chung.js), không ghi lại khi chỉ đọc.
+// Ghi khi change (blur, Enter), không theo phím: rỗng hay không phải số thì trả ô về giá trị cũ; làm tròn, kẹp, min > max thì ghi đổi chỗ. Khoá khi theme ≠ storm hoặc Lightning tắt.
+const GAP_DEF = { set_min: 25, set_max: 60 };
+const gapSec = (x, m) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m);
+function gapNow(d) {
+  const k = lookRaw(), pick = (n) => gapSec(d && typeof d[n] === 'number' ? d[n] : k[n], GAP_DEF[n]);
+  const a = pick('set_min'), b = pick('set_max');
+  return a > b ? { set_min: b, set_max: a } : { set_min: a, set_max: b };
+}
+const gapTip = (d) => (themeNow() !== 'storm' ? 'Storm theme only' : !setOn(d) ? 'Turn on Lightning first' : '');
+const gapRow = () => {
+  const g = gapNow(), tip = gapTip(), box = (n, by) => `<input class="input" type="number" min="5" max="600" step="1" inputmode="numeric" data-gap="${n}" aria-labelledby="st-gap-t ${by}" value="${g[n]}" ${tip ? 'disabled' : ''}>`;
+  return `<div class="st-opt st-set-gap" data-set-gap><span><b id="st-gap-t">Time between strikes</b><small>A random gap between the two values, 5 to 600 seconds.</small></span><span class="st-gap" data-tipw ${tip ? `data-tip="${tip}"` : ''}><span id="st-gap-a">Every</span>${box('set_min', 'st-gap-a')}<span id="st-gap-b">to</span>${box('set_max', 'st-gap-b')}<span>seconds</span></span></div>`;
+};
+function gapMark(b, d) {
+  const r = b && b.querySelector('[data-set-gap]'); if (!r) return;
+  const g = gapNow(d), tip = gapTip(d), w = r.querySelector('[data-tipw]');
+  r.querySelectorAll('[data-gap]').forEach((i) => { i.value = String(g[i.dataset.gap]); i.disabled = !!tip; });
+  if (w) { if (tip) w.setAttribute('data-tip', tip); else w.removeAttribute('data-tip'); }
+}
+function wireGap(b) {
+  const r = b && b.querySelector('[data-set-gap]'); if (!r) return;
+  r.querySelectorAll('[data-gap]').forEach((i) => { i.onchange = () => {
+    const v = String(i.value == null ? '' : i.value).trim(), n = Number(v);
+    if (!v || !Number.isFinite(n)) { gapMark(b); return; } // rỗng, «abc»: không ghi
+    const g = { ...gapNow(), [i.dataset.gap]: gapSec(n, GAP_DEF[i.dataset.gap]) };
+    const out = g.set_min > g.set_max ? { set_min: g.set_max, set_max: g.set_min } : g;
+    lookSet(out); gapMark(b);
+    const s = gapNow(); JIG.toast(`Lightning every ${s.set_min}–${s.set_max} s`, 'ok');
+  }; });
+}
+// F-ST2: xem trước của thẻ vẽ bằng token của CHÍNH theme đó, không của theme đang áp: chép mọi biến --* của luật html[data-theme="<id>"]
+// (tệp ui/theme/<id>.css cầu ghép vào trang) lên .st-th-prev của thẻ. Không viết màu ở đây; tệp theme chỉ khớp html[data-theme] nên không đặt data-theme lên span được.
+// C-ST2 (AC-655): theme phái sinh (storm) không có khối màu riêng: gộp biến của gốc JIG_THEME.goc(id) (storm → frost) rồi của chính id (--st-*).
+const themeVarsSeen = {};
+const themeGoc = (id) => { try { const g = window.JIG_THEME && typeof window.JIG_THEME.goc === 'function' ? window.JIG_THEME.goc(id) : id; return typeof g === 'string' && g ? g : id; } catch { return id; } };
+function themeVars(id) {
+  const g = themeGoc(id);
+  return g === id ? themeVarsOf(id) : [...themeVarsOf(g), ...themeVarsOf(id)];
+}
+function themeVarsOf(id) {
+  if (id in themeVarsSeen) return themeVarsSeen[id];
+  const out = [], sel = `html[data-theme="${id}"]`;
+  const walk = (rules) => { for (const r of rules || []) {
+    if (r.selectorText && r.selectorText.split(',').some((x) => x.trim() === sel)) { for (let i = 0; i < r.style.length; i++) { const p = r.style[i]; if (p.startsWith('--')) out.push([p, r.style.getPropertyValue(p)]); } }
+    else if (r.cssRules) walk(r.cssRules);
+  } };
+  try { for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch { /* sheet khác origin */ } } } catch { /* DOM giả */ }
+  return (themeVarsSeen[id] = out);
+}
+function themePaint(b) {
+  b.querySelectorAll('[data-theme-pick]').forEach((x) => { const p = x.querySelector('.st-th-prev'); if (!p || !p.style || !p.style.setProperty) return; for (const [k, v] of themeVars(x.dataset.themePick)) p.style.setProperty(k, v); });
+}
+// Đổi theme, snow, motion (thẻ này, Bảng lệnh, cửa sổ khác): sửa tại chỗ, không vẽ lại pane (stIn, stagger không chạy lại, cuộn và nháp giữ)
+// d: detail của sự kiện jig-theme (cửa sổ khác, Bảng lệnh) nếu có
+function themeMark(b, d) {
+  const by = Object.fromEntries(themeCards().map((t) => [t.id, t]));
+  b.querySelectorAll('[data-theme-pick]').forEach((x) => { const t = by[x.dataset.themePick]; if (!t) return; x.classList.toggle('on', t.on); const n = x.querySelector('.st-th-name'), h = themeName(t); if (n.innerHTML !== h) n.innerHTML = h; });
+  const th = themeNow(); // sửa tại chỗ: phím Space trên công tắc giữ focus
+  lockRow(b.querySelector('[data-snow]'), snowOn(), th !== 'frost', 'Frost theme only');
+  lockRow(b.querySelector('[data-rain]'), rainOn(d), th !== 'storm', 'Storm theme only');
+  lockRow(b.querySelector('[data-set]'), setOn(d), th !== 'storm', 'Storm theme only');
+  gapMark(b, d);
+}
+function lockRow(i, on, off, tip) {
+  if (!i) return;
+  const w = i.closest('[data-tipw]');
+  i.checked = on; i.disabled = off; if (w) { if (off) w.setAttribute('data-tip', tip); else w.removeAttribute('data-tip'); }
+}
+function wireSwitch(b, sel, key, name, then) {
+  const i = b && b.querySelector(sel); if (!i) return;
+  i.onchange = () => { lookSet({ [key]: i.checked }); if (then) then(); JIG.toast(i.checked ? `${name} on` : `${name} off`, 'ok'); };
+}
 // D-13: tập cỡ chữ terminal của prototype (11, 12, 13, 14, 16); cỡ đang dùng ngoài tập (1.22 cho 11–20) vẫn hiện để không đổi ngầm
 const TERM_SIZES = [11, 12, 13, 14, 16];
 const termSizes = (n) => (TERM_SIZES.includes(n) ? TERM_SIZES : [...TERM_SIZES, n].sort((a, b) => a - b));
@@ -383,15 +490,15 @@ function splitCard(c, i) {
   return `<div class="card st-conn st-split st-c-${worst}" data-conn="${c.id}" style="--i:${i}">
       <div class="st-conn-head"><span class="st-conn-logo">${brand(c.b, 26)}</span><div class="grow"><h3>${c.name}</h3><a class="st-small" href="#setup/general" data-edit-ep>${icon('link')}Edit endpoints in General</a></div></div>
       ${all.map(({ k, t, url }) => {
-        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !hasProd(), argoNp = c.id === 'argo' && k === 'np', argoSess = c.id === 'argo' && k === 'prod' && !t.kept, argoPr = c.id === 'argo' && k === 'prod' && t.kept;
-        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${off ? `<span class="faint st-small">Not used in ${esc(W.name)}</span>` : (k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
+        const b = busy[`${c.id}:${k}`], st = stOf(t, url, b), off = k === 'prod' && !url, argoNp = c.id === 'argo' && k === 'np', argoPr = c.id === 'argo' && k === 'prod';
+        return `<section class="st-part ${k} ${off ? 'off' : ''}" data-u="${c.id}:${k}"><div class="st-part-h"><span class="st-part-tag ${k}">${PART[k]}</span><span class="st-part-envs">${(k === 'np' ? npEnvs() : prEnvs()).map(chip).join('')}</span><span class="grow"></span><span class="badge ${st[0]}">${b ? '<span class="spin"></span>' : `<span class="dot ${st[0]}"></span>`}${st[1]}</span></div>
           ${!url ? `<div class="st-part-empty"><span>${icon('info')}No ${PART[k]} address for ${c.name} yet.</span><button class="btn sm" data-goto-ep="${c.id}.${k}">Set in General ${icon('right')}</button></div>` : `
           <a class="st-small mono st-part-url" href="${esc(url)}" target="_blank" rel="noopener" data-open title="${esc(url)}">${esc(url.replace(/^https?:\/\//, ''))} ${icon('external')}</a>
           ${t.err && !t.ok && !b ? `<div class="callout err st-small">${icon('alert')}<span>${esc(t.err)}</span></div>` : ''}
           ${(argoNp || argoPr) && t.bao && !t.dang ? `<div class="callout err st-small" data-argo-bao>${icon('alert')}<span>${esc(t.bao)}</span></div>` : ''}
           ${t.who || t.exp ? `<dl class="st-conn-meta">${t.who ? `<dt>Signed in as</dt><dd>${esc(t.who)}</dd>` : ''}${t.exp ? `<dt>Expires</dt><dd>${esc(t.exp)}</dd>` : ''}</dl>` : ''}
-          ${tokenBox(c, k, t, url, argoSess ? 'Argo PROD signs in with the PROD session' : '', `${argoNp ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : ''}${argoPr ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso-prod>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : '' /* FR-211, D-18: Argo PROD bền trong Keychain, Sign in to Argo bằng trình duyệt như NON-PROD (M-ST4) */}${argoSess && !off && !t.ok ? `<button class="btn sm" data-argo-prod>${icon('signin')}Sign in to Argo</button>` : '' /* FR-211, M-ST4: Argo PROD của 1.22 đăng nhập trong phiên PROD (chưa có ARGO_PROD_TOKEN, Q-M10): nút đưa tới Security › Sign in to PROD… */}${'' /* D-68 (PRD FR-211 «cạnh ô dán token», M-ST4): Sign in to Argo nằm trong hàng token, sau Test and save */}`)}
-          <div class="st-part-foot"><span data-tipw ${t.token && !argoSess ? '' : `data-tip="${argoSess ? 'Argo PROD signs in with the PROD session' : 'Add a token first'}"`}><button class="btn sm ${t.ok === false ? 'primary' : ''}" data-test ${t.token && !argoSess ? '' : 'disabled'}>${icon('activity')}Test connection</button></span>${t.token && !t.session ? `<button class="btn sm ghost" data-forget>${icon('trash')}Forget</button>` : ''}<span class="grow"></span><span class="faint st-small">${argoNp && (t.dang || argoWait > Date.now()) ? esc((t.nhac ? t.nhac + ' ' : '') + (AG_CHO[t.dang ? (t.kieu === 'app' ? t.cach : 'cau') : argoVia] || AG_CHO.chrome)) : argoPr && t.dang ? AG_CHO.cau : esc(lastText(t))}</span></div>`}
+          ${tokenBox(c, k, t, url, '', `${argoNp ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : ''}${argoPr ? `<button class="btn sm ${t.ok ? 'ghost' : ''}" data-argo-sso-prod>${t.dang ? 'Cancel sign-in' : `${icon('signin')}Sign in to Argo`}</button>` : '' /* FR-211, D-18: Argo PROD bền trong Keychain, Sign in to Argo bằng trình duyệt như NON-PROD (M-ST4) */}${'' /* D-68 (PRD FR-211 «cạnh ô dán token», M-ST4): Sign in to Argo nằm trong hàng token, sau Test and save */}`)}
+          <div class="st-part-foot"><span data-tipw ${t.token ? '' : 'data-tip="Add a token first"'}><button class="btn sm ${t.ok === false ? 'primary' : ''}" data-test ${t.token ? '' : 'disabled'}>${icon('activity')}Test connection</button></span>${t.token ? `<button class="btn sm ghost" data-forget>${icon('trash')}Forget</button>` : ''}<span class="grow"></span><span class="faint st-small">${argoNp && (t.dang || argoWait > Date.now()) ? esc((t.nhac ? t.nhac + ' ' : '') + (AG_CHO[t.dang ? (t.kieu === 'app' ? t.cach : 'cau') : argoVia] || AG_CHO.chrome)) : argoPr && t.dang ? AG_CHO.cau : esc(lastText(t))}</span></div>`}
         </section>`;
       }).join('')}</div>`;
 }
@@ -481,6 +588,7 @@ const WIRE = {
     b.querySelectorAll('[data-ws-edit]').forEach((x) => { x.onclick = () => wsForm(M.ws.ds.find((w) => w.ma === x.dataset.wsEdit) || ALL_WS()); });
   },
   connections(b) {
+    const pb = b.querySelector('[data-prod-box]'); if (pb) wireProd(pb); // AC-365
     const unit = (el) => { const [id, k] = el.dataset.u.split(':'), c = CONN.find((x) => x.id === id); return { c, k, key: k ? `${id}:${k}` : id, t: unitT(id, k), name: k ? `${c.name} ${PART[k]}` : c.name, url: k ? S.saved[`general.ep.${id}.${k}`] : unitT(id).url, sel: `[data-u="${el.dataset.u}"]` }; };
     b.querySelectorAll('[data-edit-ep]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); go('general'); setTimeout(() => root.querySelector('.st-ep')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }; });
     b.querySelectorAll('[data-goto-ep]').forEach((x) => { x.onclick = () => gotoEp(x.dataset.gotoEp); });
@@ -509,7 +617,7 @@ const WIRE = {
         const save = async () => {
           if (go.disabled) return;
           const body = { u: u.k ? u.key : c.id, gia_tri: ti.value, user: ui ? ui.value.trim() : '' };
-          keep(); busy[u.key] = true; redrawConns();
+          keep(); busy[u.key] = true; if (u.k === 'prod') paMark(c.id); redrawConns(); // AC-365: lưu token PROD thì dòng của hộp PROD access kiểm lại ngay
           const r = await JIG.post('/setup/ket-noi/token', body);
           delete busy[u.key];
           if (!r.loi) delete typed[u.key]; else if (typed[u.key]) typed[u.key].err = `${r.loi} The token was not saved.`;
@@ -530,7 +638,6 @@ const WIRE = {
       });
       el.querySelector('[data-argo-sso]')?.addEventListener('click', argoSignIn); // M-ST4
       el.querySelector('[data-argo-sso-prod]')?.addEventListener('click', argoProdSignIn); // FR-211, D-18
-      el.querySelector('[data-argo-prod]')?.addEventListener('click', () => JIG.setup.moO('c-prod')); // M-ST4, FR-211: Argo PROD qua phiên PROD
       el.querySelector('[data-sso]')?.addEventListener('click', awsSignIn);
       el.querySelector('[data-aws-install]')?.addEventListener('click', async () => { const k = await JIG.post('/cai-dat/cai-aws', {}); if (k.loi) JIG.toast(esc(k.loi), 'err'); await refresh(); tick(); });
       el.querySelector('[data-profiles]')?.addEventListener('click', awsProfiles);
@@ -541,26 +648,15 @@ const WIRE = {
     try { if (typeof W_.veMaNho === 'function') W_.veMaNho(); } catch { /* ngoài trang có ui/chung.js */ }
     b.querySelector('[data-code-change]').onclick = () => codeModal(false);
     b.querySelector('[data-code-forgot]').onclick = () => JIG.confirm({ title: 'Reset the confirmation code?', body: '<p>Jig opens a window outside this page to set a new code. Builds and merges ask for the new code afterwards.</p>', confirm: 'Reset code' }).then((ok) => ok && resetCode());
-    const p = b.querySelector('[data-prod]');
-    // Phiên PROD đổi (ui/chung.js ppVe → vePhien) vẽ lại thẻ trong lúc hộp đang mở: nút cũ rời DOM, focus và «Signing in…» phải theo nút đang hiện
-    const live = () => (p.isConnected ? p : (root && root.querySelector('[data-prod]')) || p);
-    p.onclick = async () => {
-      const pp = W_.PP || {};
-      if (pp.co && (!pp.den || pp.den * 1000 > Date.now())) { if (typeof W_.ppDangXuat === 'function' && await W_.ppDangXuat()) JIG.toast('Signed out of PROD', 'info'); await refresh(); return; }
-      if (!await JIG.confirm({ title: 'Sign in to PROD', danger: true, body: '<p>Opens the AWS SSO prod role, Jenkins PROD and Argo PROD sign-in. Every write still asks for your code.</p>', confirm: 'Sign in to PROD', typeToConfirm: 'PROD' })) { live().focus(); return; } // huỷ (Esc, Cancel): focus về nút đã mở hộp như 1.22
-      const n = live(); n.disabled = true; n.innerHTML = '<span class="spin"></span>Signing in…';
-      const ok = typeof W_.ppDangNhap === 'function' ? await W_.ppDangNhap(n) : false;
-      await refresh();
-      if (ok) JIG.toast('Signed in to PROD', 'warn'); else if ((W_.PP || {}).loi) JIG.toast(esc(W_.PP.loi), 'err');
-    };
   },
   appearance(b) {
     b.querySelectorAll('[data-theme-pick]').forEach((x) => { x.onclick = () => {
       if (x.getAttribute('aria-disabled')) { x.classList.remove('st-shake'); void x.offsetWidth; x.classList.add('st-shake'); JIG.toast(`${esc(x.querySelector('b').textContent)} is on the way. Themes are a single CSS file.`, 'info'); return; }
       const id = x.dataset.themePick; // Q-M9, D-26: app Mac luôn tối; theme của trang là tệp ui/theme/<id>.css, lõi áp cho mọi khung (D-41)
       lookSet({ theme: 'dark', ten_theme: id }); try { if (typeof JIG.setTheme === 'function') JIG.setTheme(id); } catch { /* lõi chưa có */ }
-      draw(); JIG.toast('Theme applied');
+      themeMark(b); JIG.toast('Theme applied'); // F-ST1: không vẽ lại pane, màu chuyển mượt (html.jig-doi-theme của ui/theme-dau.js)
     }; });
+    themePaint(b); wireSwitch(b, '[data-snow]', 'snow', 'Snowfall'); wireSwitch(b, '[data-rain]', 'rain', 'Rain'); wireSwitch(b, '[data-set]', 'lightning', 'Lightning', () => gapMark(b)); wireGap(b);
     b.querySelectorAll('.st-seg input').forEach((r) => { r.onchange = () => {
       const v = r.value, n = r.getAttribute('name');
       if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v }); else if (n === 'railIcon') lookSet({ rail: v === '1' ? 'icon' : 'chu' });
@@ -640,11 +736,87 @@ function moveRail(from, to) {
   t.splice(i, 1); t.splice(j, 0, from); lookSet({ thu_tu: t }); draw();
   JIG.toast(`${RAIL_NAME[from]} is now number ${j + 1}.`);
 }
-function redrawConns() { if (tab !== 'connections') { badges(); return; } const b = root.querySelector('.st-body'), g = b.querySelector('.st-conns'); if (!g) return; const n = document.createElement('div'); n.innerHTML = PANES.connections(); 
+function redrawConns() { if (tab !== 'connections') { badges(); return; } const b = root.querySelector('.st-body'), g = b.querySelector('.st-conns'); if (!g) return; const n = document.createElement('div'); n.innerHTML = connsHtml(); 
   // Đang gõ token mà thẻ vẽ lại (đơn vị khác Test xong, chờ đăng nhập Argo): giữ con trỏ ở đúng ô
   const a = document.activeElement, box = a && g.contains(a) && a.matches('[data-t],[data-uid]') ? a.closest('[data-u]').dataset.u : '', f = box && (a.matches('[data-t]') ? '[data-t]' : '[data-uid]'), at = box && [a.selectionStart, a.selectionEnd];
-  g.replaceWith(n.firstChild); WIRE.connections(b); badges();
+  g.replaceWith(n.firstChild); WIRE.connections(b); badges(); redrawProd();
   const i = box && root.querySelector(`[data-u="${box}"] ${f}`); if (i && !i.disabled) { i.focus({ preventScroll: true }); try { i.setSelectionRange(...at); } catch { /* DOM giả */ } }
+}
+// ── AC-365 (FR-233): hộp «PROD access» đầu tab Connections. Chỉ hiện trạng thái C-PROD-1 của cau/prod_access.py (M.prod_access của /setup/m, GET /setup/prod);
+// Jig không giữ phiên PROD. Mỗi dòng: ✓ + danh tính, hay ! + lý do bằng chữ + nút sửa tại chỗ; Check kiểm lại một nguồn (POST /setup/prod/kiem).
+// Hộp vẽ lại riêng ([data-prod-box]) để chữ đang gõ trong ô token không mất. Đích #setup/prod-<nguon> (shell jigMoSetup → moO) cuộn tới dòng và focus nút sửa.
+const PA = ['jenkins', 'argo', 'aws', 'keycloak'];
+const PA_FIX = { jenkins: 'Edit token', argo: 'Edit token', aws: 'Sign in AWS', keycloak: 'Edit login' }; // Keycloak: «Edit login» mở ngăn kéo Keycloak của màn API (#api/keycloak, AC-387)
+const PA_BAD = ['thieu', 'tu_choi', 'het_phien', 'loi'];
+const prodOf = (id) => { const x = /^(?:setup:)?prod[-:](jenkins|argo|aws|keycloak)$/.exec(String(id || '')); return x ? x[1] : ''; };
+const paRow = (n) => ((M && M.prod_access && M.prod_access.ds) || []).find((r) => r.nguon === n) || { nguon: n, trang_thai: 'chua_kiem', ly_do: 'Not checked yet.' };
+const paName = (n) => (n === 'aws' ? (awsMap().PROD || awsOf('PROD') ? `AWS profile ${awsMap().PROD || awsOf('PROD')}` : 'AWS PROD profile') : { jenkins: 'Jenkins PROD token', argo: 'Argo PROD token', keycloak: 'Keycloak PROD (API)' }[n]);
+function paLine(n) {
+  const r = paRow(n), tt = r.trang_thai, bad = PA_BAD.includes(tt), name = esc(paName(n));
+  const ico = tt === 'san_sang' ? icon('check') : tt === 'dang_kiem' ? '<span class="spin"></span>' : bad ? icon('alert') : '<span class="dot"></span>';
+  const msg = tt === 'san_sang' ? esc(r.danh_tinh || 'Ready') : tt === 'dang_kiem' ? 'Checking access…' : tt === 'khong_dung' ? esc(r.ly_do || 'Not set up for PROD.') : esc(r.ly_do || 'Not checked yet.');
+  const again = r.kiem_lai && tt !== 'dang_kiem' ? '<span class="faint st-small" data-pa-again><span class="spin"></span>Checking again…</span>' : '';
+  const btns = tt === 'khong_dung' ? '' : `${bad ? `<button class="btn sm primary" data-prod-fix="${n}">${PA_FIX[n]}</button>` : ''}<button class="btn sm ghost" data-prod-check="${n}" ${tt === 'dang_kiem' ? 'disabled' : ''}>Check</button>`;
+  return `<div class="st-pa-row ${tt === 'san_sang' ? 'ok' : bad ? 'bad' : tt === 'dang_kiem' ? 'run' : 'idle'}" data-prod-row="${n}" data-tt="${tt}" tabindex="-1"><span class="st-pa-ico">${ico}</span><b>${name}</b><span class="st-pa-msg" data-pa-msg>${msg}</span>${again}<span class="grow"></span>${btns}</div>`;
+}
+function prodBox() {
+  const v = (M && M.prod_access) || { ds: [], san_sang: 0, tong: 0 }, none = PA.every((n) => paRow(n).co === false); // AC-419: không nguồn PROD nào được cấu hình (co của prod_access.view)
+  return `<section class="card st-pa" data-prod-box aria-label="PROD access"><div class="st-pa-head"><h3>${icon('shield')}PROD access</h3><span class="faint st-small">Status only. Jig does not hold a PROD session.</span><span class="grow"></span>${none ? '' : `<span class="badge ${v.tong && v.san_sang === v.tong ? 'ok' : 'warn'}" data-pa-sum>${v.san_sang}/${v.tong} ready</span>`}</div>
+    ${none ? `<p class="faint st-small" data-pa-none>No PROD source is set up. Add a Jenkins or Argo PROD address in General, or an AWS PROD profile in Workspaces.</p>` : `<div class="st-pa-list">${PA.map(paLine).join('')}</div>`}</section>`;
+}
+function wireProd(box) {
+  box.querySelectorAll('[data-prod-check]').forEach((x) => { x.onclick = () => paCheck(x.dataset.prodCheck); });
+  box.querySelectorAll('[data-prod-fix]').forEach((x) => { x.onclick = () => paFix(x.dataset.prodFix); });
+}
+// Vẽ lại riêng hộp (không đụng thẻ) khi nội dung đổi; giữ focus ở đúng nút của đúng dòng. Không đổi thì để nguyên (giữ cuộn, nhấn của focusProd)
+let paLast = '';
+function redrawProd() {
+  if (tab !== 'connections' || !root) return;
+  const old = root.querySelector('[data-prod-box]'), h = prodBox(); if (!old || h === paLast) return;
+  paLast = h;
+  const a = document.activeElement, at = a && old.contains(a) ? a.closest('[data-prod-row]') : null, which = at && (a.matches('[data-prod-fix]') ? '[data-prod-fix]' : a.matches('[data-prod-check]') ? '[data-prod-check]' : '');
+  const n = document.createElement('div'); n.innerHTML = h; const box = n.firstChild; old.replaceWith(box); wireProd(box);
+  if (at) { const row = box.querySelector(`[data-prod-row="${at.dataset.prodRow}"]`), on = (sel) => [...row.querySelectorAll(sel)].find((x) => !x.disabled), f = (which && on(which)) || on('button') || row; f.focus({ preventScroll: true }); }
+}
+// Dòng đang kiểm ngay ở trang (trước khi cầu trả), như lúc lưu token PROD
+function paMark(n) {
+  if (!M || !M.prod_access || !PA.includes(n)) return;
+  M.prod_access = { ...M.prod_access, ds: (M.prod_access.ds || []).map((r) => (r.nguon === n && r.trang_thai !== 'khong_dung' ? { ...r, trang_thai: 'dang_kiem', ly_do: 'Checking access…' } : r)) };
+}
+async function paCheck(n) {
+  paMark(n); redrawProd();
+  const v = await JIG.post('/setup/prod/kiem', { nguon: n });
+  if (!v || v.loi || !Array.isArray(v.ds)) { JIG.toast(esc((v && v.loi) || 'Jig cannot be reached.'), 'err'); return; }
+  M.prod_access = v; paEnd = 0; redrawProd(); paTick();
+}
+function paFix(n) {
+  if (n === 'aws') { (async () => { await awsSignIn(); if (M.conn.aws.ok) await paCheck('aws'); })(); return; }
+  if (n === 'keycloak') { try { W_.top.location.hash = 'api/keycloak'; } catch { W_.location.hash = 'api/keycloak'; } return; }
+  // Jenkins, Argo: phần PROD của thẻ, focus ô token (Jenkins chưa có User ID thì ô User ID); chưa có địa chỉ thì nút Set in General
+  const part = root.querySelector(`[data-u="${n}:prod"]`); if (!part) return;
+  const uid = part.querySelector('[data-uid]'), on = (sel) => [...part.querySelectorAll(sel)].find((x) => !x.disabled), f = (uid && !uid.disabled && !String(uid.value || '').trim() ? uid : null) || on('[data-t]') || part.querySelector('[data-goto-ep]') || on('button');
+  part.scrollIntoView({ block: 'center' }); part.classList.add('st-pulse-ok'); setTimeout(() => part.classList.remove('st-pulse-ok'), 900);
+  f?.focus({ preventScroll: true });
+}
+function focusProd(n) {
+  if (tab !== 'connections' || !root) return;
+  const row = root.querySelector(`[data-prod-row="${n}"]`) || root.querySelector('[data-prod-box]'); if (!row) return;
+  row.scrollIntoView({ block: 'center' }); row.classList.remove('st-pulse-ok'); void row.offsetWidth; row.classList.add('st-pulse-ok');
+  (row.querySelector('[data-prod-fix]') || [...row.querySelectorAll('[data-prod-check]')].find((x) => !x.disabled) || row).focus({ preventScroll: true });
+}
+// Còn dòng dang_kiem hay kiem_lai: hỏi lại GET /setup/prod mỗi 2 s, tối đa 30 s (prod_access kiểm ở nền, /setup/prod không chặn)
+let paT = 0, paEnd = 0;
+function paTick() {
+  clearTimeout(paT);
+  const busyRow = ((M && M.prod_access && M.prod_access.ds) || []).some((r) => r.trang_thai === 'dang_kiem' || r.kiem_lai);
+  if (!busyRow) { paEnd = 0; return; }
+  if (!paEnd) paEnd = Date.now() + 30000; else if (Date.now() >= paEnd) { paEnd = 0; return; } // hết 30 s: dừng; lần take() sau mở lượt mới
+  paT = setTimeout(async () => {
+    if (!root || !root.isConnected || !M) return;
+    const v = await JIG.get('/setup/prod');
+    if (v && !v.loi && Array.isArray(v.ds)) { M.prod_access = v; redrawProd(); }
+    paTick();
+  }, 2000);
 }
 function gotoEp(k) {
   go('general');
@@ -659,7 +831,11 @@ function tick() {
   poll = setTimeout(async () => {
     if (!root || !root.isConnected) return;
     if (ver) verTry++;
-    if (await load()) { if (tab === 'connections' && wait) redrawConns(); else if (tab === 'tools' && WIRE._redrawTools && !toolBusy) WIRE._redrawTools(); badges(); }
+    if (await peek()) {
+      const c2 = M.conn, still = c2.argo.np.dang || c2.argo.prod.dang || c2.aws.dang || argoWait > Date.now() || (M.tools.v_cho && verTry < 3);
+      if (!still && !(await load())) { tick(); return; }
+      if (tab === 'connections' && wait) redrawConns(); else if (!still && tab === 'tools' && WIRE._redrawTools && !toolBusy) WIRE._redrawTools(); badges();
+    }
     tick();
   }, wait ? 1500 : 2500);
 }
@@ -682,9 +858,10 @@ async function awsSignIn() {
   if (t.dang) { await JIG.post('/cai-dat/aws/huy', {}); await refresh(); return; }
   const k = await JIG.post('/cai-dat/aws/dang-nhap', {});
   if (k.loi) { JIG.toast(esc(k.loi), 'err'); return; }
+  await peek(); redrawConns();
+  const wait = async () => { for (let n = 0; n < 240 && M.conn.aws.dang; n++) { await new Promise((r) => setTimeout(r, 1500)); if (!root.isConnected) return false; await peek(); } return true; };
+  if (!(await wait())) return;
   await load(); redrawConns();
-  const wait = async () => { for (let n = 0; n < 240 && M.conn.aws.dang; n++) { await new Promise((r) => setTimeout(r, 1500)); if (!root.isConnected) return; await load(); } };
-  await wait(); redrawConns();
   if (M.conn.aws.ok) JIG.toast('AWS SSO: signed in'); else if (M.conn.aws.loi) JIG.toast(esc(M.conn.aws.loi), 'err');
 }
 // Profiles…: profile theo env của workspace, và đường 1.22 thêm profile từ danh sách account (List accounts, tick, Add profiles)
@@ -694,7 +871,7 @@ async function awsProfiles() {
   let toEnv = false;
   await JIG.modal({
     title: `${brand('amazonaws', 20)} AWS profiles`, width: 560,
-    body: `<div class="list">${mapEnvs().map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate sign-in' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Each workspace chooses its own profile per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
+    body: `<div class="list">${mapEnvs().map((e) => `<div class="row" style="grid-template-columns:90px 1fr auto">${chip(e)}<code>${esc(pf(e) || '—')}</code><span class="badge ${e === 'PROD' ? 'err' : pf(e) ? 'ok' : ''}">${e === 'PROD' ? 'Separate profile' : pf(e) ? 'Ready' : 'Not chosen'}</span></div>`).join('')}</div><div style="display:flex;align-items:center;gap:10px;margin-top:12px"><p class="st-small faint grow" style="margin:0" data-env-hint>Each workspace chooses its own profile per env.</p><button class="btn sm" data-env-go>Choose per env</button></div><div data-acc style="margin-top:12px"><button class="btn sm" data-acc-ds ${M.conn.aws.ok ? '' : 'disabled data-tip="Sign in with SSO first"'}>List accounts…</button></div>`,
     onMount(m, done) {
       m.querySelector('[data-env-go]').onclick = () => { toEnv = true; done(null); };
       const box = m.querySelector('[data-acc]');
@@ -861,13 +1038,14 @@ function projFinder(m, o) {
   return F;
 }
 
-// Form workspace (FR-129, M-ST15): một workspace là một Project. Tên, màu, link GitLab (New: Find; Edit: sửa link hay quét lại), env có PROD hay không, profile AWS theo env, công cụ. Lưu một lần.
+// Form workspace (FR-129, M-ST15): một workspace là một Project. Tên, màu, link GitLab (New: Find; Edit: sửa link hay quét lại), profile AWS theo env, công cụ. Lưu một lần.
+// D-80 (FR-245, AC-417, M-ST18): không còn ô PROD; hàng profile AWS PROD luôn có, chọn «—» là bỏ profile PROD.
 // All projects là có sẵn: đổi profile AWS, quét lại mã và xoá Project khỏi Jig. atAws: mở form rồi đứng ở ô profile đầu (Connections › Profiles… › Choose per env).
 async function wsForm(w, atAws = false) {
   const all = !!w && !w.ma;
   const f = w ? { ma: w.ma, ten: w.ten, mau: w.mau, du_an: [...w.du_an], cong_cu: [...w.cong_cu] } : { ma: '', ten: '', mau: [1, 2, 3, 4, 5, 6, 7].slice(0, M.ws.so_mau).find((i) => !M.ws.ds.some((x) => x.mau === i)) || 1, du_an: [], cong_cu: [...RAIL] };
-  const aws = {}; let prod = null, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
-  // aws, prod: chỉ phần người dùng đã chạm
+  const aws = {}; let prodSent = false, changed = false, finder = null, later = null; // later: đã đổi repo; true là quét mã còn chạy nốt
+  // aws: chỉ phần người dùng đã chạm; prodSent: profile PROD đã đổi (đặt hay xoá) thì nạp lại các màn
   const projOf = (ma) => M.du_an_ds.find((p) => p.ma === ma), first = w && !all ? w.du_an[0] : '', rest = all ? [] : f.du_an.slice(1); // rest: workspace cũ có nhiều Project, giữ nguyên
   const gl = () => (M.addr['general.gitlab'].url || '').replace(/\/+$/, ''), linkOf = (p) => (p && p.nhom && gl() ? `${gl()}/${p.nhom}` : '');
   let link0 = all ? '' : linkOf(projOf(f.du_an[0]));
@@ -875,9 +1053,9 @@ async function wsForm(w, atAws = false) {
   const target = () => { const r = finder && finder.result; if (!r) return projOf(f.du_an[0]); return { ...(r.own || {}), ma: r.own ? r.own.ma : r.id, tag: r.tag(), envs: [...((r.own && r.own.envs) || []), ...r.envs().filter((e) => e !== 'PROD')] }; };
   const projects = () => (all ? M.du_an_ds : [target(), ...rest.map(projOf)].filter(Boolean));
   const savedMap = () => ((f.ma || all) && !swapped() ? (M.aws_env || {})[f.ma || 'all'] || {} : {});
-  // AC-334: profile PROD đã lưu cũng tính là có PROD (cùng luật hasProd); env không khai thì không đoán theo tag
-  const hasP = () => projects().some((p) => (p.envs || []).includes('PROD')) || !!savedMap().PROD, prodOn = () => (prod === null ? hasP() : prod), swapped = () => !!first && (target() || {}).ma !== first;
-  const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length && prodOn() ? ['PROD'] : [])];
+  const swapped = () => !!first && (target() || {}).ma !== first;
+  // env thấp của Project, rồi hàng PROD luôn có (AC-417); env không khai thì không đoán profile theo tag
+  const envs = () => [...envSort(projects().flatMap((p) => (p.envs || []).map((e) => String(e).toUpperCase()))).filter((e) => e !== 'PROD'), ...(projects().length ? ['PROD'] : [])];
   const savedAws = (e) => { const x = savedMap(); return e in x ? x[e] : awsGuess(e, projects()); };
   const projRow = (p) => `<div class="st-wsp" data-proj="${esc(p.ma)}"><span class="st-wsp-t grow"><b>${esc(p.ten)}</b><span class="faint st-small">${esc(p.nhom || p.ma)} · ${p.so_repo} repos · AWS tag <code>${esc(p.tag)}</code>${p.co_san ? ' · built in' : ` · Compare with code ${p.doi_chieu ? 'on' : 'off'}`}</span></span>${p.co_san ? '' : `<button type="button" class="btn sm ghost" data-proj-rescan>${icon('refresh')}Rescan code</button><button type="button" class="btn sm ghost icon" data-proj-del data-tip="Delete from Jig" aria-label="Delete ${esc(p.ten)} from Jig">${icon('trash')}</button>`}</div>`;
   const v = await JIG.modal({
@@ -908,11 +1086,10 @@ async function wsForm(w, atAws = false) {
         });
       }
       const drawEnv = () => {
-        const es = envs(), ps = projects(), opts = profilesOf(ps), seen = finder && finder.result && finder.result.envs().includes('PROD') && !prodOn();
-        envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}${all ? (es.includes('PROD') ? chip('PROD') : '') : `<label class="st-wsf-prod"><input type="checkbox" class="check" data-ws-prod ${prodOn() ? 'checked' : ''}>${chip('PROD')}</label>`}</div>${all ? '' : `<small class="faint">${seen ? 'This project has PROD jobs: tick PROD to use them. ' : ''}Writes to PROD still need a PROD sign-in.</small>`}</div>
-          <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...(e === 'PROD' ? M.aws_profiles : opts), cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate sign-in</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
+        const es = envs(), ps = projects(), opts = profilesOf(ps);
+        envBox.innerHTML = !ps.length ? '' : `<div class="st-wsf"><div class="st-field"><label>Environments</label><div class="st-envs st-wsf-envs">${es.filter((e) => e !== 'PROD').map(chip).join('')}</div></div>
+          <div class="st-field"><label>AWS profile per environment</label><div class="st-envmap">${es.map((e) => { const cur = e in aws ? aws[e] : savedAws(e); return `<div class="st-field st-envmap-row"><label for="f-ws-${e}">${chip(e)}</label><select class="select mono" id="f-ws-${e}" data-aws="${e}">${['', ...new Set([...(e === 'PROD' ? M.aws_profiles : opts), cur].filter(Boolean))].map((p) => `<option value="${esc(p)}" ${p === cur ? 'selected' : ''}>${esc(p || '—')}</option>`).join('')}</select>${e === 'PROD' ? '<span class="badge err">Separate profile</span>' : M.conn.aws.ok ? '<span class="badge ok">Signed in</span>' : '<span class="badge">Not signed in</span>'}</div>`; }).join('')}</div></div></div>`;
         envBox.querySelectorAll('[data-aws]').forEach((x) => { const e = x.dataset.aws; x.value = e in aws ? aws[e] : savedAws(e); x.onchange = () => { aws[e] = x.value; }; });
-        const pb = envBox.querySelector('[data-ws-prod]'); if (pb) pb.onchange = () => { prod = pb.checked; drawEnv(); envBox.querySelector('[data-ws-prod]').focus(); };
         drawn = key();
       };
       const key = () => JSON.stringify([projects().map((p) => [p.ma, p.tag]), envs(), finder && finder.result ? finder.result.envs() : 0]);
@@ -972,12 +1149,12 @@ async function wsForm(w, atAws = false) {
           const k = await JIG.post('/workspace/luu', { ...(f.ma ? { ma: f.ma } : {}), ten: f.ten, mau: f.mau, du_an: f.du_an, cong_cu: f.cong_cu });
           if (k.loi) { fail(k.loi); return; }
           f.ma = k.ma || f.ma; changed = true; // bước sau hỏng thì Save lại là sửa workspace này, không tạo thêm
-          if (prod !== null) { const x = await JIG.post('/du-an/prod', { ds: f.du_an, bat: prod }); if (x.loi) { fail('The workspace is saved, but PROD did not change: ' + x.loi); return; } }
         }
         const keys = es.filter((e) => swap || e in aws); // đổi sang Project khác thì profile cũ của workspace không còn đúng: ghi cả bảng đang hiện
         const gia = Object.fromEntries(keys.map((e) => [`workspaces.${f.ma || 'all'}.${e}`, shown[e]]));
-        if (!es.includes('PROD') && savedMap().PROD) gia[`workspaces.${f.ma || 'all'}.PROD`] = ''; // AC-334: bỏ tick PROD thì bỏ cả profile PROD đã lưu, không thì workspace vẫn có PROD
+        const kP = `workspaces.${f.ma || 'all'}.PROD`, oldP = ((M.aws_env || {})[f.ma || 'all'] || {}).PROD || ''; // chọn «—» gửi PROD rỗng (đường aws)
         if (Object.keys(gia).length) { const x = await JIG.post('/setup/luu', { tab: 'workspaces', gia_tri: gia }); if (x.loi) { fail('AWS profiles were not saved: ' + x.loi); return; } }
+        if (kP in gia && (gia[kP] || '') !== oldP) prodSent = true; // profile PROD đổi: các màn đọc lại PROD của nguồn AWS
         done('luu');
       };
       ok.addEventListener('click', (e) => { e.stopPropagation(); save(); }); // form ở lại tới khi lưu xong
@@ -999,7 +1176,7 @@ async function wsForm(w, atAws = false) {
   }
   if (v !== 'luu') { if (changed) { await load(); shellRead(); draw(); } return; }
   const before = M.du_an.ma;
-  await load(); shellRead(); if (M.du_an.ma !== before || prod !== null || later !== null) reloadTools(TOOL_FRAMES);
+  await load(); shellRead(); if (M.du_an.ma !== before || prodSent || later !== null) reloadTools(TOOL_FRAMES);
   draw(); JIG.toast(`${esc(all ? 'All projects' : f.ten)} saved.${later ? ' Code check continues in the background.' : ''}`);
 }
 
@@ -1007,14 +1184,14 @@ function codeModal(reset) {
   const cd = M.code;
   JIG.modal({
     title: reset ? 'Set a new confirmation code' : cd.set ? 'Change confirmation code' : 'Set a confirmation code', width: 460,
-    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code, 10 or more characters</label><input class="input" type="password" data-c1 autocomplete="off"><div class="st-meter"><i></i></div></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
+    body: `${reset || !cd.set ? '' : '<div class="st-field"><label>Current code</label><input class="input" type="password" data-c0 autocomplete="off"></div>'}<div class="st-field" style="margin-top:12px"><label>New code</label><input class="input" type="password" data-c1 autocomplete="off"></div><div class="st-field" style="margin-top:12px"><label>Repeat</label><input class="input" type="password" data-c2 autocomplete="off"><small data-cmsg></small></div>`,
     actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Save code', kind: 'primary', value: 1 }],
     onMount(m, done) {
-      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]'), bar = m.querySelector('.st-meter i');
+      const [c0, c1, c2] = ['[data-c0]', '[data-c1]', '[data-c2]'].map((s) => m.querySelector(s)), ok = [...m.querySelectorAll('.modal-foot .btn')].pop(), msg = m.querySelector('[data-cmsg]');
       const chk = () => {
-        const a = c1.value, good = a.length >= 10 && a === c2.value && (!c0 || c0.value.length);
-        bar.style.width = Math.min(100, a.length * 8) + '%'; bar.dataset.lv = a.length >= 14 ? 'ok' : a.length >= 10 ? 'warn' : 'err';
-        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a && a.length < 10 ? `${10 - a.length} more characters.` : '';
+        // AC-463 (Authority 11/12): mã 1..200 ký tự, không ngưỡng 10, không thước; cầu cũng chặn rỗng và >200
+        const a = c1.value, good = a.length >= 1 && a.length <= 200 && a === c2.value && (!c0 || c0.value.length);
+        msg.textContent = c2.value && a !== c2.value ? 'Codes do not match.' : a.length > 200 ? 'Use 1 to 200 characters.' : '';
         ok.disabled = !good;
       };
       m.addEventListener('input', chk); chk(); setTimeout(() => (c0 || c1).focus(), 40);
@@ -1035,19 +1212,21 @@ async function resetCode() {
   for (let n = 0; n < 40; n++) { await new Promise((r) => setTimeout(r, 1500)); if (!(await load())) continue; if (!M.code.set) { draw(); codeModal(true); return; } }
 }
 
-// ── Lối vào của shell (setup.html): moO(id cũ của 1.22), moWorkspaces, moDau, vePhien ──
-const MO_O = { 'c-gd': 'appearance', 'c-prod': 'security', 'c-ma': 'security', 'c-gitlab': 'connections', 'c-jenkins': 'connections', 'c-argo': 'connections', 'c-aws': 'connections',
+// ── Lối vào của shell (setup.html): moO(id cũ của 1.22, prod-<nguon>), moWorkspaces, moDau ──
+const MO_O = { 'c-gd': 'appearance', 'c-prod': 'connections', 'c-ma': 'security', 'c-gitlab': 'connections', 'c-jenkins': 'connections', 'c-argo': 'connections', 'c-aws': 'connections',
   'c-ws': 'workspaces', 'c-duan': 'workspaces', 'c-cong-cu': 'tools', 'c-to-chuc': 'general', 'c-xuat': 'sharing' };
 JIG.setup = {
   ready: false,
   moO(id) {
+    // AC-365 (FR-233): prod-<nguon> (shell jigMoSetup), setup:prod:<nguon>, prod:<nguon> tới dòng của hộp PROD access; c-prod (chip cũ, tới AC-368) tới dòng chưa sẵn sàng đầu tiên
+    const pn = prodOf(id) || (id === 'c-prod' ? (M && M.prod_access && M.prod_access.dau) || PA.find((n) => paRow(n).trang_thai !== 'khong_dung') || PA[0] : '');
+    if (pn) { go('connections'); focusProd(pn); return; }
     const t = MO_O[id] || (TABS.some((x) => x.id === id) ? id : 'general'); go(t);
     const card = { 'c-gitlab': 'gitlab', 'c-jenkins': 'jenkins', 'c-argo': 'argo', 'c-aws': 'aws' }[id];
-    setTimeout(() => { const c = card ? root.querySelector(`[data-conn="${card}"]`) : id === 'c-prod' ? root.querySelector('.st-prod') : null; if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('st-pulse-ok'); } (c && [...c.querySelectorAll('button')].find((x) => !x.disabled))?.focus(); }, 60);
+    setTimeout(() => { const c = card ? root.querySelector(`[data-conn="${card}"]`) : null; if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('st-pulse-ok'); } (c && [...c.querySelectorAll('button')].find((x) => !x.disabled))?.focus(); }, 60);
   },
   moWorkspaces(kieu) { go('workspaces'); if (kieu === 'moi' && M && M.ws.ds.length < M.ws.toi_da) wsForm(null); },
   moDau() { const f = [...root.querySelectorAll('.st-pane input, .st-pane select, .st-pane button')].find((x) => !x.disabled) || root.querySelector('.st-nav [aria-selected=true]'); f?.focus(); },
-  vePhien() { if (tab === 'security' && root && root.isConnected) { const p = W_.PP; if (p && M) M.prod = { ...M.prod, ...p }; draw(); } },
 };
 
 JIG.screen('setup', {
