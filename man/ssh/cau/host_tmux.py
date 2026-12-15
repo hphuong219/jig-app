@@ -40,8 +40,8 @@ GITLAB_LOGIN_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) els
 GITLAB_BORROW_SECONDS = 600  # Q3: chỉ mượn token của phiên anh em còn ít nhất 10 phút
 GITLAB_MARK = "jig:gl-"  # C-G2: mốc OSC 2 của pha đăng nhập (bat-dau, xong, loi); khác HOST_MARK nên móc @jig_host ở Mac không giữ nó
 GITLAB_ORIGIN = "https://gitlab.devops.systematicfunctions.com"  # D-G5: nút «Open GitLab sign-in» chỉ mở trang của đúng máy này (trang và cầu cùng kiểm)
-GITLAB_LOGIN_AGAIN = 'eval "$(gitlab-login login)"'  # AC-643: chữ cố định «Sign in again» gõ vào shell rảnh, không ghép gì
-GITLAB_LOGIN_HINT = "Not signed in to GitLab. To sign in: " + GITLAB_LOGIN_AGAIN
+# AC-673: đăng nhập hỏng thì một dòng nhắc trong tab; mốc jig:gh-0 sau đó cho lại nút «Sign in to GitLab» (không còn gõ lệnh login vào shell, AC-643 cũ).
+GITLAB_LOGIN_HINT = "GitLab sign-in did not finish. Click Sign in to GitLab above this terminal to try again."
 # AC-643: mốc hạn token của phiên, jig:gh-<GITLAB_LOGIN_EXPIRES> (0 là phiên không có token). Phát ở sh ngoài ngay trước mốc tmux (mốc gl trong tmux Host
 # không tới Mac); móc HOST_MARK_HOOK[3] chỉ chép vào @jig_gh khi pane đang ở pha của lệnh tab (@jig_gl_pha có), lệnh tab xoá @jig_gh cũ trước ssh.
 # Tiền tố khác jig:gl- (không lẫn vào @jig_gl, AC-645) và khác jig:host-.
@@ -108,7 +108,10 @@ def script_gitlab(prefix: str) -> str:
             'r=${e##*:}; e=${e%:*}; case $r in ""|*[!0-9]*) r=1;; esac; trap - INT; '
             'if [ $r = 0 ] && [ -n "$e" ] && (eval "$e") >/dev/null 2>&1; then g xong; else e=; f=1; g loi; echo ' + q(GITLAB_LOGIN_HINT) + '; fi; }; '
             # AC-643: G báo hạn token của phiên sắp nối (e: đăng nhập, mượn hay env của phiên nhận lại) bằng mốc jig:gh-<giây>, 0 là không có token.
-            # Chỉ khi Host có gitlab-login. Không gõ gì vào phiên: «Sign in again» chỉ gõ khi người dùng bấm (mac_tmux.gitlab_again).
+            # Chỉ khi Host có gitlab-login. Không gõ gì vào phiên: đăng nhập chỉ khi người dùng bấm nút (mac_tmux.gitlab_again chạy lại lệnh tab với login=True).
+            # AC-673: V đúng khi env đang nạp (e) có GITLAB_LOGIN_EXPIRES còn hạn lúc này (cùng luật với nút của trang: hết hạn khi giờ >= hạn).
+            'V() { v=$(unset GITLAB_LOGIN_EXPIRES; [ -z "$e" ] || eval "$e" >/dev/null 2>&1; printf %s "$GITLAB_LOGIN_EXPIRES"); d=$(date +%s 2>/dev/null); '
+            'case $v:$d in *[!0-9:]*|:*|*:) return 1;; esac; [ ${#v} -le 12 ] && [ "$v" -gt "$d" ]; }; '
             'G() { [ -n "$L" ] || return 0; v=$(unset GITLAB_LOGIN_EXPIRES; [ -z "$e" ] || eval "$e" >/dev/null 2>&1; printf %s "$GITLAB_LOGIN_EXPIRES"); '
             'case $v in ""|*[!0-9]*) v=0;; esac; [ ${#v} -le 12 ] || v=0; awk -v s="$v" \'BEGIN { printf "%c]2;' + GITLAB_EXPIRES_MARK + '%s%c", 27, s, 7 }\' 2>/dev/null; '
             'sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; '
@@ -200,7 +203,11 @@ def script_host_tmux(host: str, directory: str = "", claude: bool | str = False,
             + ('' if claude else 'if ! j has-session -t "=$n" 2>/dev/null; then '
             f"u=$(j list-sessions -F '#{{session_attached}} {ADOPTABLE} #{{session_created}} #{{session_name}}' 2>/dev/null | awk -v p={q(p)} '$1 == 0 && $2 == 1 && index($4, p) == 1 {{print $3, $4}}' | sort -n | head -n 1 | cut -d' ' -f2); "
             '[ -n "$u" ] && j rename-session -t "=$u" "$n" >/dev/null 2>&1; fi; ')
-            + 'if j has-session -t "=$n" 2>/dev/null; then y "$n"; else b' + (' || k' if login else '') + '; fi; '
+            # AC-673 (D-G14): lệnh của nút trên phiên đang có (has-session): env của phiên còn hạn thì giữ như cũ; không thì mượn hay đăng nhập (k ở sh này, link
+            # và mã hiện trong tab, mốc gl tới Mac), rồi token vào env của PHIÊN như phiên vừa tạo: z đặt update-environment theo phiên, c=1 cho a() respawn-pane
+            # sau attach (shell của phiên khởi động lại, mang token). Không được token thì giữ env cũ của phiên (e=$Y), nối như mở tab thường.
+            + 'if j has-session -t "=$n" 2>/dev/null; then y "$n"' + ('; V || { Y=$e; e=; b || k; if [ -n "$e" ]; then c=1; z; else e=$Y; fi; }' if login else '')
+            + '; else b' + (' || k' if login else '') + '; fi; '
             + f'if ! j has-session -t "=$n" 2>/dev/null; then {cd}if o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; then c=1; z; '
             + ('[ -n "$e" ] || C; ' if claude else '')  # có token: W gõ sau respawn; không có: gõ ngay như AC-639
             + f'else {fallback}; fi; fi; '

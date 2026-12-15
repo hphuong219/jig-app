@@ -220,8 +220,8 @@ export const glNut = (t, nowS) => {
   const uri = glLink(g.uri, g.ma);
   return glOk(uri) ? { uri, ma: g.ma } : null;
 };
-/** AC-643 (FR-301): tab t có token GitLab hết hạn hay chưa đăng nhập lúc nowS giây. gh là GITLAB_LOGIN_EXPIRES của phiên trên Host (cầu tách từ mốc
- *  jig:gh-, 0 là phiên không có token); không có gh (Host không có gitlab-login, vừa bấm Sign in again) là không biết → không chỉ báo. */
+/** AC-643, AC-673 (FR-301): tab t có token GitLab hết hạn hay chưa đăng nhập lúc nowS giây (nút Sign in to GitLab / Sign in again). gh là GITLAB_LOGIN_EXPIRES của phiên trên Host (cầu tách từ mốc
+ *  jig:gh-, 0 là phiên không có token); không có gh (Host không có gitlab-login, vừa bấm nút: lệnh tab xoá @jig_gh) là không biết → không chỉ báo. */
 export const glHetHan = (t, nowS) => {
   const v = t && t.gh;
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 && nowS >= v;

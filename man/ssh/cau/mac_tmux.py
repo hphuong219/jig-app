@@ -335,16 +335,16 @@ def tab_running(host: str, tab: dict, last: bool) -> dict:
 
 
 GITLAB_AGAIN_BUSY = "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again"
-# Chữ lệnh viết thẳng, không ghép host_tmux.GITLAB_LOGIN_AGAIN lúc nạp: host_tmux nạp mac_tmux khi chính nó chưa nạp xong (vòng __init__ → ask → copy_paste
-# → host_tmux → mac_tmux), đọc hằng của nó ở đây là AttributeError, cả màn SSH không nạp được. ssh_gitlab_login.py AC-643 kiểm hai chữ khớp nhau.
-GITLAB_AGAIN_UNKNOWN = 'Jig could not tell whether this terminal is free, so it typed nothing. When the shell is free, type: eval "$(gitlab-login login)"'
+GITLAB_AGAIN_UNKNOWN = "Jig could not check whether this terminal is free, so it did nothing. Try again in a moment."
 
 
 def gitlab_again(host: str, tab: dict, last: bool) -> dict:
-    """AC-643 (FR-301): nút «Sign in again» của tab có token hết hạn. Chỉ chạy khi người dùng bấm. Hỏi Host như FR-90 (tab_running):
-    shell rảnh thì gõ đúng GITLAB_LOGIN_AGAIN + Enter vào pane của tab (một đối số send-keys -l, không ghép gì), rồi gỡ mốc hạn (@jig_gh) để chỉ báo tắt;
-    đang chạy chương trình (vd claude) thì không gõ, trả câu GITLAB_AGAIN_BUSY; không biết (Host không tmux, đứt, quá hạn) thì cũng không gõ.
-    Token không đi qua đây: lệnh đăng nhập chạy trong shell trên Host, eval ngay ở đó."""
+    """AC-673 (FR-301, D-G14): nút «Sign in to GitLab» / «Sign in again» của tab không có token còn hạn. Chỉ chạy khi người dùng bấm. Hỏi Host như FR-90
+    (tab_running): shell rảnh thì chạy lại lệnh của tab với pha đăng nhập (respawn-pane pane ở Mac với terminal_command login=True): gitlab-login chạy ở sh
+    bọc ngoài trên Host (link, mã, mốc gl tới Mac nên có nút Open GitLab sign-in), token vào env của phiên Host rồi shell của phiên khởi động lại (giá đã
+    chấp nhận), nên tab mới mượn được và End on Host thu hồi được. Đang chạy chương trình (vd claude) thì không làm gì, trả câu GITLAB_AGAIN_BUSY;
+    không biết (Host không tmux, đứt, không master, quá hạn) thì cũng không làm gì. Không gõ chữ nào vào pane; token không đi qua cầu."""
+    from man.ssh.cau import workdir  # nạp lúc gọi: workdir nạp mac_tmux ở mức module
     r = tab_running(host, tab, last)
     if r.get("ranh") is None:
         activity.log_event("SSH-GITLAB-LAI", host, "loi")
@@ -352,15 +352,14 @@ def gitlab_again(host: str, tab: dict, last: bool) -> dict:
     if not r["ranh"]:
         activity.log_event("SSH-GITLAB-LAI", host, "ban")
         return {"ok": True, "ban": True, "bao": GITLAB_AGAIN_BUSY}
-    tm = lambda *a: subprocess.run([config.TMUX, "-L", config.SSH_SOCK, *a], capture_output=True, timeout=5)
+    directory = workdir.ssh_cwd_memory.get(host, {}).get(tab["pane"]) or ""  # như Reconnect: chỉ dùng khi phiên trên Host đã mất
     try:
-        typed = tm("send-keys", "-t", tab["pane"], "-l", host_tmux.GITLAB_LOGIN_AGAIN).returncode == 0 and tm("send-keys", "-t", tab["pane"], "Enter").returncode == 0
-        if typed:
-            tm("set-option", "-p", "-u", "-t", tab["pane"], "@jig_gh")
+        done = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "respawn-pane", "-k", "-t", tab["pane"], terminal.terminal_command(host, directory, login=True)],
+                              capture_output=True, timeout=5).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
-        typed = False
-    activity.log_event("SSH-GITLAB-LAI", host, "ok" if typed else "loi")
-    return {"ok": True, "go": True} if typed else {"loi": "tmux could not type in this terminal."}
+        done = False
+    activity.log_event("SSH-GITLAB-LAI", host, "ok" if done else "loi")
+    return {"ok": True, "lai": True} if done else {"loi": "tmux could not restart this terminal."}
 
 
 def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str = "") -> dict:

@@ -108,9 +108,10 @@ test('AC-645: nút theo tab đang chọn: tab khác của Host ở pha đăng nh
   assert.match(S.doc.body.textContent, /Jig opens only the sign-in page/);
 });
 
-// AC-643 (FR-301): phiên nhận lại có token hết hạn hay không có token → chỉ báo «GitLab sign-in expired» + nút «Sign in again» ở hàng tab (tab đang chọn).
-// Cầu tách mốc jig:gh-<GITLAB_LOGIN_EXPIRES> vào tab.gh (0 là không token; ssh_gitlab_login.py AC-643 đo phần tmux thật). Không bao giờ tự gõ: chỉ khi bấm
-// mới gửi POST /ssh/tab {lam: 'gitlab-lai'}; cầu hỏi Host và trả {go} (đã gõ), {ban, bao} (đang chạy chương trình) hay {loi}.
+// AC-673 (FR-301, D-G14, gộp AC-643): tab đang chọn không có token còn hạn → ở hàng tab: phiên chưa có token (gh 0) là nút «Sign in to GitLab»,
+// hết hạn là chỉ báo «GitLab sign-in expired» + nút «Sign in again». Cầu tách mốc jig:gh-<GITLAB_LOGIN_EXPIRES> vào tab.gh (Host không có gitlab-login thì
+// không có gh; ssh_gitlab_login.py AC-673 đo phần tmux thật). Không bao giờ tự đăng nhập: chỉ khi bấm mới gửi POST /ssh/tab {lam: 'gitlab-lai'}; cầu hỏi Host
+// và trả {lai} (đã chạy lại lệnh tab có pha đăng nhập), {ban, bao} (đang chạy chương trình) hay {loi}.
 const BUSY = 'Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again';
 const ghSt = (gh, more = [], gl) => st({ 'uat-app-01': { tabs: [{ id: '@1', dang: true, ten: '', host: 'tmux', ...(gh === undefined ? {} : { gh }), ...(gl ? { gl } : {}) }, ...more], ket_noi: 'xong', con_phut: 200, han_phut: 240, tach: [] } });
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -121,7 +122,7 @@ async function napGh(gh, tra, more, gl) {
   return S;
 }
 
-test('AC-643: glHetHan: gh quá khứ hay 0 → hết hạn; tương lai, không có, sai kiểu → không', async () => {
+test('AC-673: glHetHan: gh quá khứ hay 0 → hết hạn; tương lai, không có, sai kiểu → không', async () => {
   const L = await libP;
   const n = 1765800000;
   assert.equal(L.glHetHan({ gh: n - 1 }, n), true);
@@ -131,18 +132,19 @@ test('AC-643: glHetHan: gh quá khứ hay 0 → hết hạn; tương lai, không
   assert.equal(L.glHetHan(null, n), false);
 });
 
-test('AC-643: EXPIRES quá khứ (hay không token) → chỉ báo + nút; không bấm thì không gửi gì (không tự gõ)', async () => {
-  for (const gh of [nowS() - 120, 0]) {
+test('AC-673: EXPIRES quá khứ → chỉ báo + «Sign in again»; không token (gh 0) → chỉ nút «Sign in to GitLab»; không bấm thì không gửi gì', async () => {
+  for (const [gh, nut, het] of [[nowS() - 120, 'Sign in again', true], [0, 'Sign in to GitLab', false]]) {
     const S = await napGh(gh);
     const ind = S.$('.sh-tabs [data-gh-het]'), b = S.$('.sh-tabs [data-gh]');
-    assert.ok(ind && /GitLab sign-in expired/.test(ind.textContent), 'có chỉ báo ' + gh);
-    assert.ok(b && b.textContent.trim() === 'Sign in again', 'có nút ' + gh);
+    assert.equal(!!(ind && /GitLab sign-in expired/.test(ind.textContent)), het, 'chỉ báo hết hạn ' + gh);
+    assert.ok(b && b.textContent.trim() === nut, 'có nút ' + nut);
+    assert.doesNotMatch(b.getAttribute('data-tip') || '', /gitlab-login|eval/, 'gợi ý không bảo gõ lệnh');
     await S.tick(); await S.tick(); await S.ngat();
     assert.deepEqual(lai(S), [], 'chưa bấm: không POST gitlab-lai');
   }
 });
 
-test('AC-643: còn hạn hay không có mốc → không chỉ báo; tab khác của Host hết hạn thì tab đang chọn không có; đang ở pha Open GitLab sign-in thì không', async () => {
+test('AC-673: còn hạn hay không có mốc (Host không có gitlab-login) → không nút; tab khác của Host hết hạn thì tab đang chọn không có; đang ở pha Open GitLab sign-in thì không', async () => {
   for (const gh of [nowS() + 3600, undefined]) {
     const S = await napGh(gh);
     assert.equal(S.$('[data-gh-het]'), null, String(gh));
@@ -155,7 +157,7 @@ test('AC-643: còn hạn hay không có mốc → không chỉ báo; tab khác c
   assert.equal(S2.$('[data-gh]'), null, 'không chồng chỉ báo hết hạn lên pha đăng nhập');
 });
 
-test('AC-643: còn hạn rồi qua giờ hết hạn → nhịp tick hiện chỉ báo (ảnh trạng thái không đổi); ảnh mới không còn gh → gỡ', async () => {
+test('AC-673: còn hạn rồi qua giờ hết hạn → nhịp tick hiện chỉ báo (ảnh trạng thái không đổi); ảnh mới không còn gh → gỡ', async () => {
   const real = Date.now;
   try {
     const S = await napGh(Math.floor(real() / 1000) + 60);
@@ -169,16 +171,16 @@ test('AC-643: còn hạn rồi qua giờ hết hạn → nhịp tick hiện ch�
   } finally { Date.now = real; }
 });
 
-test('AC-643: bấm Sign in again → POST /ssh/tab {host, lam: gitlab-lai, id}; cầu báo đang chạy chương trình → hiện đúng câu; lỗi → báo lỗi', async () => {
+test('AC-673: bấm nút → POST /ssh/tab {host, lam: gitlab-lai, id}; cầu báo đang chạy chương trình → hiện đúng câu; lỗi → báo lỗi', async () => {
   let reply = { ok: true, ban: true, bao: BUSY };
   const S = await napGh(nowS() - 10, (u, b) => (u === '/ssh/tab' && b.lam === 'gitlab-lai' ? reply : undefined));
   await S.bam('.sh-tabs [data-gh]'); await S.ngat();
   assert.deepEqual(lai(S), [{ host: 'uat-app-01', lam: 'gitlab-lai', id: '@1' }]);
   assert.ok(S.doc.body.textContent.includes(BUSY), 'câu khi pane đang chạy claude');
-  reply = { loi: 'Jig could not tell whether this terminal is free, so it typed nothing.' };
+  reply = { loi: 'Jig could not check whether this terminal is free, so it did nothing. Try again in a moment.' };
   await S.bam('.sh-tabs [data-gh]'); await S.ngat();
-  assert.match(S.doc.body.textContent, /could not tell whether this terminal is free/);
-  reply = { ok: true, go: true };
+  assert.match(S.doc.body.textContent, /could not check whether this terminal is free/);
+  reply = { ok: true, lai: true };
   await S.bam('.sh-tabs [data-gh]'); await S.ngat();
   assert.equal(lai(S).length, 3, 'mỗi lần bấm một POST');
 });

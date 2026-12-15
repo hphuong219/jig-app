@@ -28,4 +28,4 @@
 
 ## Đang dở
 - 2026-12-03 [AC-353] Midnight chưa có khối «This terminal is in a separate window / Bring back» (1.22 cua-so.js:103) khi mọi tab Host đã tách; e2e hai cửa sổ chưa chạy.
-- 2026-12-15 [AC-641..675] Làm ở worktree ~/projects/phuonglh/jig-app-gl-241 (nhánh feat/ssh-gitlab-login-2.4.1 từ release/2.4.1); PRD docs/prds/prd-jig-ssh-gitlab-login-2026-12-15/ (vòng 2: §6, plan §Vòng 2). AC-674, AC-672 xong; còn AC-673 (nút, dùng login=True), AC-675 (viết lại e2e_gitlab_login.sh, đang lỗi thời).
+- 2026-12-15 [AC-641..675] Làm ở worktree ~/projects/phuonglh/jig-app-gl-241 (nhánh feat/ssh-gitlab-login-2.4.1 từ release/2.4.1); PRD docs/prds/prd-jig-ssh-gitlab-login-2026-12-15/ (vòng 2: §6, plan §Vòng 2). AC-674, AC-672, AC-673 xong; còn AC-675 (viết lại e2e_gitlab_login.sh, đang lỗi thời: vẫn đo «go», gõ gitlab-login trần).

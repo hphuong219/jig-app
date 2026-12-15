@@ -369,15 +369,19 @@ async function openGitlab() {
   const r = await post('/ssh/gitlab-mo', { url: g.uri });
   if (r && r.loi) toast(esc(r.loi), 'err');
 }
-// AC-643 (FR-301): tab terminal đang chọn có token GitLab đã hết hạn (hay phiên không có token) → chỉ báo «GitLab sign-in expired» + nút «Sign in again».
-// Không bao giờ tự gõ: chỉ khi bấm, cầu hỏi Host (FR-90 chay): shell rảnh thì gõ eval "$(gitlab-login login)", đang chạy chương trình thì trả câu báo.
+// AC-673 (FR-301, D-G14): tab terminal đang chọn trên Host có gitlab-login (cầu có mốc jig:gh-) mà không có token còn hạn → nút «Sign in to GitLab»
+// (gh 0: phiên chưa có token) hay chỉ báo «GitLab sign-in expired» + nút «Sign in again» (gh đã qua). Không bao giờ tự đăng nhập: chỉ khi bấm, cầu hỏi Host
+// (FR-90 chay): shell rảnh thì chạy lại lệnh của tab có pha đăng nhập (link, mã, nút Open GitLab sign-in hiện sau đó), đang chạy chương trình thì trả câu báo.
 // Đang có nút Open GitLab sign-in (pha đăng nhập) thì không vẽ. Tick vẽ lại khi qua giờ hết hạn (ảnh trạng thái không đổi lúc đó).
 const ghTab = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? { s, t: (k.tabs || []).find((y) => y.id === s.id) } : null; };
 const ghNow = () => { const x = ghTab(); return !!x && !glNow() && L.glHetHan(x.t, now() / 1000); };
 let ghShown = false, ghBusy = false;
 function ghBtn() {
   ghShown = ghNow();
-  return ghShown ? `<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span><button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="Checks that the shell in this terminal is free, then types eval &quot;$(gitlab-login login)&quot;">Sign in again</button>` : '';
+  if (!ghShown) return '';
+  const never = ghTab().t.gh === 0, tip = 'Restarts the shell in this terminal and signs in to GitLab. Jig first checks that nothing is running in it.';
+  return (never ? '' : '<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span>')
+    + `<button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="${tip}">${never ? 'Sign in to GitLab' : 'Sign in again'}</button>`;
 }
 async function signInAgain() {
   const x = ghTab(); if (!x || ghBusy || !ghNow()) return drawTabs();
