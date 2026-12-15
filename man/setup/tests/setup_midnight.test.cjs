@@ -457,7 +457,7 @@ test('AC-305 AC-263 FR-212, FR-170: Appearance áp ngay (không qua Save): Motio
   const set = async (n, v) => { const i = [...$$(r2, `input[name=${n}]`)].find((x) => x.value === v); i.checked = true; i.onchange(); await ngat(); };
   await set('motion', 'calm'); assert.equal(gd().motion, 'calm'); assert.ok(doc.body.classList.contains('st-calm'));
   await set('size', 'lg'); assert.equal(gd().co, 110); assert.deepEqual(posted.pop(), { theme: 'auto', co: 110 });
-  await set('railIcon', '1'); assert.equal(gd().rail, 'icon');
+  assert.equal($$(r2, 'input[name=railIcon]').length, 0, 'rail luôn chỉ biểu tượng: không còn lựa chọn Rail labels');
   await set('railSide', 'right'); assert.equal(gd().rail_ben, 'phai');
   await set('sideSide', 'right'); assert.equal(gd().ben, 'phai');
   assert.equal(w.calls.filter((c) => c.m === 'POST /setup/luu').length, 0);
@@ -468,7 +468,7 @@ test('AC-305 AC-263 FR-212, FR-170: Appearance áp ngay (không qua Save): Motio
   assert.equal(gd().font, 'Fira Code'); assert.equal(gd().tco, 16);
   click($(doc.querySelector('#view'), '[data-look-reset]')); await ngat();
   assert.equal(gd().font, 'Menlo'); assert.equal(gd().tco, 13);
-  assert.equal(gd().motion, 'calm'); assert.equal(gd().co, 110); assert.equal(gd().rail, 'icon');
+  assert.equal(gd().motion, 'calm'); assert.equal(gd().co, 110);
   assert.ok(toasts(doc).includes('Appearance reset'), 'D-13: câu toast của prototype');
   delete w.webkit; w.kho['jig-giao-dien'] = '{}'; doc.body.classList.remove('st-calm');
 });

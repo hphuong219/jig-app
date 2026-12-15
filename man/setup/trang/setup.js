@@ -24,7 +24,7 @@ const lookRaw = () => { try { const k = JSON.parse(LS.getItem(GD) || '{}'); retu
 const look = () => {
   const k = lookRaw();
   const co = Object.entries(SIZE).find(([, v]) => v === k.co);
-  return { size: co ? co[0] : 'md', railIcon: k.rail === 'icon', railSide: k.rail_ben === 'phai' ? 'right' : 'left', sideSide: k.ben === 'phai' ? 'right' : 'left', motion: k.motion === 'calm' ? 'calm' : 'full',
+  return { size: co ? co[0] : 'md', railSide: k.rail_ben === 'phai' ? 'right' : 'left', sideSide: k.ben === 'phai' ? 'right' : 'left', motion: k.motion === 'calm' ? 'calm' : 'full',
     termFont: typeof k.font === 'string' ? k.font : TERM_DEF.font, termSize: Number.isInteger(k.tco) ? k.tco : TERM_DEF.tco, thu_tu: Array.isArray(k.thu_tu) ? k.thu_tu.filter((x, i, l) => RAIL.includes(x) && l.indexOf(x) === i) : [] };
 };
 const hasApp = () => { try { return !!(W_.webkit && W_.webkit.messageHandlers && W_.webkit.messageHandlers.giaoDien); } catch { return false; } };
@@ -344,8 +344,7 @@ const PANES = {
           ${snowRow()}${dongRow()}${rainRow()}${setRow()}${gapRow()}
           <div class="st-preview"><span class="badge run"><span class="dot run"></span>Running</span><span class="tag">v1.9.2-a0daa5e</span><span>The quick brown fox approves build #412.</span></div>`)
       + sec('Layout', 'Where the tool rail and side panels sit.',
-        `<div class="st-opt"><span><b>Rail labels</b><small>Icon-only gives the screen more room.</small></span>${segRadio('railIcon', [['0', 'Icon and label'], ['1', 'Icon only']], l.railIcon ? '1' : '0')}</div>
-          <div class="st-opt"><span><b>Rail side</b></span>${segRadio('railSide', [['left', 'Left'], ['right', 'Right']], l.railSide)}</div>
+        `<div class="st-opt"><span><b>Rail side</b></span>${segRadio('railSide', [['left', 'Left'], ['right', 'Right']], l.railSide)}</div>
           <div class="st-opt"><span><b>Side panels</b><small>Lists in SSH and API.</small></span>${segRadio('sideSide', [['left', 'Left'], ['right', 'Right']], l.sideSide)}</div>`)
       + sec(`${icon('terminal')} Terminal`, 'Used by SSH terminals.',
         `<div class="st-grid2"><div class="st-field"><label for="st-tf">Font</label><select class="select" id="st-tf" data-look="termFont">${fonts.map(([v, n]) => `<option value="${esc(v)}" ${v === l.termFont ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div><div class="st-field"><label for="st-ts">Size</label><select class="select" id="st-ts" data-look="termSize">${termSizes(l.termSize).map((s) => `<option ${s === l.termSize ? 'selected' : ''} value="${s}">${s} px</option>`).join('')}</select></div></div>
@@ -668,9 +667,9 @@ const WIRE = {
     themePaint(b); wireSwitch(b, '[data-snow]', 'snow', 'Snowfall', () => dongMark(b)); wireSwitch(b, '[data-dong]', 'snow_dong', 'Settled snow'); wireSwitch(b, '[data-rain]', 'rain', 'Rain'); wireSwitch(b, '[data-set]', 'lightning', 'Lightning', () => gapMark(b)); wireGap(b);
     b.querySelectorAll('.st-seg input').forEach((r) => { r.onchange = () => {
       const v = r.value, n = r.getAttribute('name');
-      if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v }); else if (n === 'railIcon') lookSet({ rail: v === '1' ? 'icon' : 'chu' });
+      if (n === 'size') lookSet({ co: SIZE[v] }); else if (n === 'motion') lookSet({ motion: v });
       else if (n === 'railSide') lookSet({ rail_ben: v === 'right' ? 'phai' : 'trai' }); else if (n === 'sideSide') lookSet({ ben: v === 'right' ? 'phai' : 'trai' });
-      JIG.toast({ size: 'Text size changed', motion: 'Motion: ' + v, railIcon: v === '1' ? 'Rail: icon only' : 'Rail: icon and label', railSide: 'Rail moved ' + v, sideSide: 'Side panels: ' + v }[n], 'ok');
+      JIG.toast({ size: 'Text size changed', motion: 'Motion: ' + v, railSide: 'Rail moved ' + v, sideSide: 'Side panels: ' + v }[n], 'ok');
       moveInk();
     }; });
     b.querySelectorAll('[data-look]').forEach((s) => { s.onchange = () => { if (s.dataset.look === 'termSize') lookSet({ tco: +s.value }); else lookSet({ font: s.value }); draw(); }; });
