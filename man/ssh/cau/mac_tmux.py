@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from cau import config
+from cau import activity, config
 from man.ssh.cau import files, host_tmux, machines, network, ports, remote_run, sessions, terminal
 
 
@@ -216,29 +216,35 @@ def opened_at(host: str, pane: str) -> int:
         return 0  # tab của bản cũ chưa có dấu: cũ hơn mọi tab có dấu
 
 
-def claude_tab_name(directory: str) -> str:
-    """Tên tab Claude: chữ claude đứng đầu để cắt bớt tên thư mục dài vẫn thấy, kèm tên thư mục."""
+def claude_tab_name(directory: str, nguy: bool = False) -> str:
+    """Tên tab Claude: chữ claude đứng đầu để cắt bớt tên thư mục dài vẫn thấy, kèm tên thư mục. Skip Permissions (AC-639): «claude ⚠», vẫn bắt đầu bằng claude
+    nên trang vẫn nhận là tab Claude (sh-lib.js isClaudeTab)."""
     base = posixpath.basename(directory.rstrip("/"))
-    return tab_name(f"claude · {base}" if base else "claude")  # không theo CLAUDE_COMMAND: claude giả của e2e (CAU_CLAUDE_LENH) cũng mang tên claude
+    head = "claude ⚠" if nguy else "claude"
+    return tab_name(f"{head} · {base}" if base else head)  # không theo CLAUDE_COMMAND: claude giả của e2e (CAU_CLAUDE_LENH) cũng mang tên claude
 
 
-def claude_tab(host: str, session: str, directory: str) -> dict:
+def claude_tab(host: str, session: str, directory: str, nguy: bool = False) -> dict:
     """AC-119: tab terminal mới ở thư mục đó, chạy claude trong shell tương tác của Host. Host có tmux thì lệnh Host tự gõ claude vào phiên mới;
-    rơi về shell thường (Host không có tmux, CAU_SSH_GIU=0) thì cầu gõ vào pane ở Mac khi shell trên Host đã in dấu nhắc."""
+    rơi về shell thường (Host không có tmux, CAU_SSH_GIU=0) thì cầu gõ vào pane ở Mac khi shell trên Host đã in dấu nhắc.
+    nguy (AC-639, D-122): gõ host_tmux.CLAUDE_SKIP thay claude, tên tab «claude ⚠ · <dir>», ghi nhật ký cầu SSH-CLAUDE-NGUY."""
+    kind = "nguy" if nguy else True
     try:
-        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "new-window", "-P", "-F", "#{window_id} #{pane_id}", "-t", f"={session}:", "-n", "t", terminal.terminal_command(host, directory, claude=True)],
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "new-window", "-P", "-F", "#{window_id} #{pane_id}", "-t", f"={session}:", "-n", "t", terminal.terminal_command(host, directory, claude=kind)],
                            capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return {"loi": "tmux did not respond."}
     p = (r.stdout or "").split()
     if r.returncode or len(p) != 2:
         return {"loi": "tmux could not do this."}
-    set_tab_name(p[0], claude_tab_name(directory))
-    threading.Thread(target=claude_on_shell, args=(p[1],), daemon=True).start()
+    set_tab_name(p[0], claude_tab_name(directory, nguy))
+    threading.Thread(target=claude_on_shell, args=(p[1], None, host_tmux.claude_command(kind)), daemon=True).start()
+    if nguy:
+        activity.log_event("SSH-CLAUDE-NGUY", host, directory or "~")
     return {"ok": True, "pane": p[1]}  # pane: FR-107 dán câu hỏi vào đúng tab này
 
 
-def claude_on_shell(pane: str, wait: float | None = None) -> bool:
+def claude_on_shell(pane: str, wait: float | None = None, command: str | None = None) -> bool:
     """Gõ claude vào pane ở Mac khi tab rơi về shell thường. Giữ chạy trên Host: chờ mốc, mốc tmux thì lệnh Host đã gõ rồi, không có mốc thì thôi
     (gõ mù thì có thể chạy claude hai lần). Shell đã in gì đó ra màn (dấu nhắc) mới gõ, hết giờ mà mốc là shell hay không giữ chạy thì vẫn gõ."""
     end = time.time() + (host_tmux.CLAUDE_WAIT if wait is None else wait)
@@ -258,7 +264,7 @@ def claude_on_shell(pane: str, wait: float | None = None) -> bool:
             time.sleep(0.2)
         if not ready:
             return False
-        return tm("send-keys", "-t", pane, "-l", host_tmux.CLAUDE_COMMAND).returncode == 0 and tm("send-keys", "-t", pane, "Enter").returncode == 0
+        return tm("send-keys", "-t", pane, "-l", command or host_tmux.CLAUDE_COMMAND).returncode == 0 and tm("send-keys", "-t", pane, "Enter").returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -298,13 +304,13 @@ def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str 
     if directory and not (directory.startswith("/") and files.valid_path(directory)):
         return {"loi": "Invalid path."}
     items = (ssh_tmux() or {}).get(k["phien"], [])
-    if op in ("moi", "claude"):
+    if op in ("moi", "claude", "claude-nguy"):
         if not items:
             return {"loi": "The terminal is still opening. Try again."}
         if len(items) >= config.SSH_MAX_TABS:
             return {"loi": f"A Host can have {config.SSH_MAX_TABS} terminals at most. Close one first."}
-        if op == "claude":
-            return claude_tab(host, k["phien"], directory)
+        if op in ("claude", "claude-nguy"):
+            return claude_tab(host, k["phien"], directory, op == "claude-nguy")
         command = ["new-window", "-t", f"={k['phien']}:", "-n", "t", terminal.terminal_command(host, directory)]
     elif op == "doi-ten" and code in {t["id"] for t in items}:
         if isinstance(name, str) and len(name) > 200:

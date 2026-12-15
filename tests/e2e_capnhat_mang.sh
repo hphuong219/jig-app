@@ -1,13 +1,13 @@
 #!/bin/bash
-# Check for Updates… qua mạng (FR-250, D-90, D-91), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
+# Check for Updates… qua mạng (FR-250, D-90, D-121), kiểm nền theo mốc (FR-299, ca 633, 634, 636, 638), đi hết đường thật của Sparkle tới một feed cục bộ. Chạy trên Mac, trong thư mục thử.
 # Không đụng /Applications, cầu thật hay cài đặt của Jig thật: bundle id riêng, cổng riêng (cầu 8386, feed 8387, SSH 8388), không mở cửa sổ trên màn hình.
-# Chọn ca: CA=400,401,402,403,404,406,628 (mặc định chạy hết; 625 chạy cùng khối với 628). CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
+# Chọn ca: CA=400,401,402,403,404,406,628,633,634,636,638 (mặc định chạy hết; 625 chạy cùng khối với 628). CHO634: số giây chờ xem lượt bù có gửi thêm không, mặc định 120. CHO_NEN: số giây chờ xem app có tự gọi feed khi chưa bấm không, mặc định 300 (đúng falsifier PRD); thử tay thì đặt thấp hơn.
 # GIU=1 (AC-629): giữ lại B, B2, feed B2 và keychain thử ở $HOME/.cache/pt-promote/capnhat-giu để làm tay (Full Disk Access sau B→B2, hộp hỏi Chrome Safe Storage); cuối lượt in đường dẫn, bundle id, lệnh mở và lệnh dọn (G/don.sh).
 #   Không đặt GIU thì dọn sạch như cũ; bản giữ của lượt GIU trước để nguyên tới khi chạy G/don.sh hoặc lượt GIU=1 sau (lượt đó dọn bản cũ trước).
 # Thoát 3: môi trường Mac không đủ (dựng hỏng, cổng bận, Keychain khoá), không phải kết quả đo. Ca AC-406 (cầu mồ côi khác bản) chạy kèm tests/e2e_ma_nho.sh: ca A ở đó là đối chứng «cầu chạy từ repo thì không hỏi gỡ».
 set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat-mang; ID=vn.classforme.jig.thu-mang
-CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,403,404,406,628}
+CONG=8386; FEED_CONG=8387; SSH_CONG=8388; CHO_NEN=${CHO_NEN:-300}; CA=${CA:-400,401,402,403,404,406,628,633,634,636,638}
 FEED_THAT=https://github.com/hphuong219/jig-app/releases/latest/download/appcast.xml  # D-90
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; PB=/usr/libexec/PlistBuddy
 hong=0; kiem() { if [ "$3" = 1 ]; then echo "ok   $1 $2 ${4:-}"; else echo "HONG $1 $2 ${4:-}"; hong=$((hong+1)); fi; }
@@ -77,6 +77,9 @@ P
 chay_feed() { dung_feed; : > feed-log.txt; python3 -I feed.py "$X/feed" "$X/feed-log.txt" $FEED_CONG & FEED_PID=$!
   for i in $(seq 1 10); do sleep 0.5; curl -s -m 1 -o /dev/null "127.0.0.1:$FEED_CONG/" && { : > feed-log.txt; return 0; }; done; return 1; }
 dem_appcast() { grep -c '^/appcast.xml' feed-log.txt 2>/dev/null || true; }
+APPCAST_RONG='<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Jig</title></channel></rss>\n'
+cho_toi() { local c=$(( $1 - $(date +%s) )); [ "$c" -gt 0 ] && sleep "$c"; true; }  # ngủ tới mốc giờ epoch
+gieo_cuoi() { defaults write $ID JigKiemNenCuoi -date "$1"; }  # FR-299: lần kiểm nền cuối của bản thử (domain theo bundle id thử)
 
 dung() { # bản, số, [ky: ký chứng chỉ thử], [thư mục ra thay cho b<số>]
   local K=(); [ "${3:-}" = ky ] && K=(JIG_KY="$CN" JIG_KY_KEYCHAIN="$KC")
@@ -324,6 +327,117 @@ if co_ca 628 || co_ca 625; then
   kiem AC-628 'B→B2 zip ký k2: zip tải qua feed (lỗi là lỗi chữ ký)' "$(grep -q '^/Jig-3.0.0.zip' feed-log.txt && echo 1)" "$(tr '\n' ' ' < feed-log.txt)"
   kiem AC-628 'B→B2 zip ký k2: app vẫn là B, cầu so=200, chữ ký B còn hợp lệ' "$([ -n "$(pid_jig)" ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 200 ] && [ "$(so_cau)" = 200 ] && codesign -v -R="$DRB" run/Jig.app 2>/dev/null && echo 1)" "so=$(so_cau)"
   dung_jig; dung_feed; rm -f k2
+fi
+
+if co_ca 633; then
+  # Kiểm nền theo mốc (FR-299, D-121): b100 --kiem với JIG_KIEM_NEN=1, JIG_MOC đặt hai mốc +45 s và +75 s (giờ máy). Gieo JigKiemNenCuoi = bây giờ để lượt bù lúc mở
+  # không gửi (đó là ca 634). Feed có bản 200 (gói đúng hàm goi của phat-hanh.sh như ca 401): AC-635 lượt nền chỉ báo (DriverThu ghi «BAO 200», trả .dismiss),
+  # không tải zip, không cài; Quit Jig (SIGUSR1) rồi mở lại vẫn là bản 100. Đếm /appcast.xml theo khoảng: trước mốc 1 = 0, sau mốc 1 = 1, sau mốc 2 = 2, 30 s sau vẫn 2.
+  [ -d b100/Jig.app ] || dung 1.0.0 100; [ -d b200/Jig.app ] || dung 2.0.0 200
+  rm -rf ra633 feed/* "$HOME/Library/Caches/$ID"; mkdir -p ra633
+  "$D/phat-hanh.sh" --goi "$X/b200/Jig.app" "$X/ra633" "$X/k1" "http://127.0.0.1:$FEED_CONG" >/dev/null || { echo "HONG AC-635 phat-hanh.sh --goi lỗi"; exit 3; }
+  cp ra633/Jig-2.0.0-github/appcast.xml ra633/Jig-2.0.0-github/Jig-2.0.0.zip feed/ || exit 3
+  chay_feed || { echo "HONG AC-633 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+  gieo_cuoi "$(date '+%Y-%m-%d %H:%M:%S %z')"
+  T0=$(date +%s); M1=$((T0+45)); M2=$((T0+75))
+  THEM_ENV="JIG_KIEM_NEN=1
+JIG_MOC=$(date -r $M1 +%H:%M:%S),$(date -r $M2 +%H:%M:%S)"
+  chay 100
+  kiem AC-633 'b100 chạy với JIG_KIEM_NEN=1, cầu lên' "$(grep -q '^CHAY so=100' run/kiem-log.txt && [ "$(so_cau)" = 100 ] && echo 1)" "$(tr '\n' ' ' < run/kiem-log.txt)"
+  cho_toi $((M1-3)); A0=$(dem_appcast); cho_toi $((M1+12)); A1=$(dem_appcast); B1=$(grep -c '^BAO 200$' run/kiem-log.txt)
+  cho_toi $((M2+12)); A2=$(dem_appcast); B2=$(grep -c '^BAO 200$' run/kiem-log.txt); sleep 60; A3=$(dem_appcast)
+  L=$(tr '\n' ' ' < run/kiem-log.txt); FL=$(tr '\n' ' ' < feed-log.txt)
+  kiem AC-633 'trước mốc 1: 0 request (vừa kiểm thì lượt bù lúc mở không gửi)' "$([ "$A0" = 0 ] && echo 1)" "appcast=$A0 | $L"
+  kiem AC-633 'qua mốc 1 (+45 s): đúng 1 request appcast' "$([ "$A1" = 1 ] && echo 1)" "appcast=$A1"
+  kiem AC-633 'qua mốc 2 (+75 s): đúng 1 request nữa' "$([ "$A2" = 2 ] && echo 1)" "appcast=$A2"
+  kiem AC-633 '60 s sau mốc 2: không request ngoài mốc' "$([ "$A3" = 2 ] && echo 1)" "appcast=$A3 | $FL"
+  kiem AC-635 'mỗi mốc báo bản mới: «BAO 200» sau mốc 1, thêm một lần sau mốc 2' "$([ "$B1" = 1 ] && [ "$B2" = 2 ] && echo 1)" "BAO=$B1,$B2 | $L"
+  kiem AC-633 'kiem-log: đúng 2 lượt gửi, cả hai là «NEN moc» (không lượt kich-hoat/mo/thuc nào), 2 lượt NEN-XONG' "$([ "$(grep -c '^NEN moc' run/kiem-log.txt)" = 2 ] && [ "$(grep -c '^NEN [a-z]' run/kiem-log.txt)" = 2 ] && [ "$(grep -c '^NEN-XONG ' run/kiem-log.txt)" = 2 ] && echo 1)" "$L"
+  kiem AC-635 'lượt nền không tải zip (60 s sau BAO cuối, feed-log không có .zip)' "$(! grep -q '\.zip' feed-log.txt && echo 1)" "$FL"
+  kiem AC-635 'lượt nền không đi tiếp tới cài (không THAY, SAN-SANG, CHAY so=200)' "$(! grep -qE '^(THAY|SAN-SANG|CHAY so=200)' run/kiem-log.txt && echo 1)" "$L"
+  # Quit Jig (SIGUSR1 của bản thử) rồi mở lại đúng run/Jig.app: Sparkle không được cài lúc thoát (bản chưa tải nên không có gì để cài).
+  P=$(pid_jig); [ -n "$P" ] && kill -USR1 "$P"; for i in $(seq 1 60); do [ -z "$(pid_jig)" ] && break; sleep 0.5; done; dung_jig; sleep 5
+  THEM_ENV=; open -g -n "$X/run/Jig.app"; for i in $(seq 1 30); do sleep 1; [ "$(so_cau)" = 100 ] && break; done
+  kiem AC-635 'Quit rồi mở lại: vẫn bản 100 (Info.plist và /phien-ban), không tải zip' "$([ "$(so_cau)" = 100 ] && [ "$($PB -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist 2>/dev/null)" = 100 ] && ! grep -q '\.zip' feed-log.txt && echo 1)" "so=$(so_cau) | $(tr '\n' ' ' < feed-log.txt)"
+  dung_jig; dung_feed; rm -rf ra633 feed/*
+fi
+
+if co_ca 634; then
+  # Kiểm bù khi mở app (FR-299, AC-634), ba mốc thật 08:00/12:00/17:30. Gieo JigKiemNenCuoi = 17:31 hôm qua (trước 08:00 thì hôm kia, để luôn lỡ ≥ 1 mốc):
+  # mở app → đúng 1 request trong 30 s (lượt bù trễ ~10 s), không thêm trong CHO634 s. Đối chứng: gieo bằng bây giờ → 0 request trong 30 s.
+  # Nhánh máy thức (didWakeNotification) không bắn được tự động (pmset làm ngủ cả máy chạy test): thử tay; logic chung đo ở tests/moc_kiem.swift.
+  printf "$APPCAST_RONG" > feed/appcast.xml
+  [ -d b100/Jig.app ] || dung 1.0.0 100; chay_feed || { echo "HONG AC-634 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+  THEM_ENV="JIG_KIEM_NEN=1"; LUI=1; [ $((10#$(date +%H))) -lt 8 ] && LUI=2
+  gieo_cuoi "$(date -v-${LUI}d -v17H -v31M -v0S '+%Y-%m-%d %H:%M:%S %z')"
+  chay 100; sleep 30; A1=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-634 "mở app sau khi lỡ mốc (cuối: 17:31 cách $LUI ngày): đúng 1 request trong 30 s" "$([ "$A1" = 1 ] && grep -q '^NEN mo ' run/kiem-log.txt && echo 1)" "appcast=$A1 | $L"
+  sleep "${CHO634:-120}"; A2=$(dem_appcast)
+  kiem AC-634 "không gửi thêm trong ${CHO634:-120} s sau đó" "$([ "$A2" = 1 ] && echo 1)" "appcast=$A2 | $(tr '\n' ' ' < run/kiem-log.txt)"
+  dung_jig; : > feed-log.txt
+  gieo_cuoi "$(date '+%Y-%m-%d %H:%M:%S %z')"
+  chay 100; sleep 30; A3=$(dem_appcast)
+  kiem AC-634 'đối chứng: vừa kiểm (cuối = bây giờ) thì mở app không gửi request trong 30 s' "$([ "$A3" = 0 ] && echo 1)" "appcast=$A3 | $(tr '\n' ' ' < run/kiem-log.txt)"
+  dung_jig; dung_feed; THEM_ENV=
+fi
+
+if co_ca 636; then
+  # Bản --kiem mặc định không kiểm nền (AC-636, FR-299): kiem-env có JIG_MOC (+20 s) nhưng KHÔNG có JIG_KIEM_NEN. Gieo JigKiemNenCuoi = 17:31 hôm qua (trước 08:00 thì hôm kia)
+  # để nếu cổng hở thì cả lượt bù lúc mở (~10 s) lẫn mốc +20 s đều gửi. Qua mốc 15 s: 0 request /appcast.xml, không dòng «NEN», JigKiemNenCuoi giữ nguyên.
+  # Đối chứng cùng gieo, cùng mốc, thêm JIG_KIEM_NEN=1: có request (ca đo được request khi cổng mở). Bản --fork (không SUFeedURL) không mở ở đây:
+  # chạy fork đụng cổng 8311, ~/.config/jig-fork và Keychain vn.jig.fork thật; Info.plist fork đo ở ca 400, cổng trong mã ở tests/bat_bien.py AC-636.
+  printf "$APPCAST_RONG" > feed/appcast.xml
+  [ -d b100/Jig.app ] || dung 1.0.0 100; chay_feed || { echo "HONG AC-636 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+  LUI=1; [ $((10#$(date +%H))) -lt 8 ] && LUI=2; CU="$(date -v-${LUI}d -v17H -v31M -v0S '+%Y-%m-%d %H:%M:%S %z')"
+  gieo_cuoi "$CU"; C0=$(defaults read $ID JigKiemNenCuoi 2>/dev/null)
+  T0=$(date +%s); M1=$((T0+20)); THEM_ENV="JIG_MOC=$(date -r $M1 +%H:%M:%S)"
+  chay 100; cho_toi $((M1+15)); A1=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-636 'b100 --kiem có JIG_MOC, không JIG_KIEM_NEN: cầu lên' "$(grep -q '^CHAY so=100' run/kiem-log.txt && [ "$(so_cau)" = 100 ] && echo 1)" "$L"
+  kiem AC-636 'không JIG_KIEM_NEN: qua mốc +20 s (và lượt bù lúc mở) 0 request appcast, không dòng NEN, JigKiemNenCuoi giữ nguyên' "$([ "$A1" = 0 ] && ! grep -q '^NEN' run/kiem-log.txt && [ "$(defaults read $ID JigKiemNenCuoi 2>/dev/null)" = "$C0" ] && echo 1)" "appcast=$A1 | $L | $(tr '\n' ' ' < feed-log.txt)"
+  dung_jig; : > feed-log.txt
+  gieo_cuoi "$CU"; T0=$(date +%s); M1=$((T0+20)); THEM_ENV="JIG_KIEM_NEN=1
+JIG_MOC=$(date -r $M1 +%H:%M:%S)"
+  chay 100; cho_toi $((M1+15)); A2=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-636 'đối chứng JIG_KIEM_NEN=1, cùng gieo và mốc: có request appcast và dòng NEN' "$([ "${A2:-0}" -ge 1 ] && grep -q '^NEN [a-z]' run/kiem-log.txt && echo 1)" "appcast=$A2 | $L"
+  dung_jig; dung_feed; THEM_ENV=
+fi
+
+if co_ca 638; then
+  # Ngoại lệ của Sparkle (AC-638, FR-299). Feed có bản 200 (gói như ca 633). Hai lượt mở b100 --kiem với JIG_KIEM_NEN=1, mốc JIG_MOC theo giờ máy.
+  # Lượt 1: SUSkippedVersion=200 (người dùng đã Skip 200). Qua mốc: vẫn đúng 1 request appcast, nhưng không «BAO 200» (không hộp), mốc xong (NEN-XONG).
+  # Lượt 2: SUSkippedVersion=150. Qua mốc 1: «BAO 200» (bản cao hơn bản đã Skip vẫn báo). Rồi bấm Check for Updates… (SIGUSR2) với JIG_GIU_HOP=1: hộp bấm tay
+  #   giữ mở («HOP 200», sessionInProgress). Qua mốc 2 khi hộp còn mở: không request nào, kiem-log «NEN-BAN moc», JigKiemNenCuoi ghi ≥ mốc 2 (mốc coi như xong).
+  # Nhánh đang cài từ tệp (phucVu != nil) đo ở tests/moc_kiem.swift; mở .jigupdate cũng giữ sessionInProgress nên e2e không tách được hai điều kiện.
+  [ -d b100/Jig.app ] || dung 1.0.0 100; [ -d b200/Jig.app ] || dung 2.0.0 200
+  rm -rf ra638 feed/* "$HOME/Library/Caches/$ID"; mkdir -p ra638
+  "$D/phat-hanh.sh" --goi "$X/b200/Jig.app" "$X/ra638" "$X/k1" "http://127.0.0.1:$FEED_CONG" >/dev/null || { echo "HONG AC-638 phat-hanh.sh --goi lỗi"; exit 3; }
+  cp ra638/Jig-2.0.0-github/appcast.xml ra638/Jig-2.0.0-github/Jig-2.0.0.zip feed/ || exit 3
+  chay_feed || { echo "HONG AC-638 không mở được server feed ở cổng $FEED_CONG"; exit 3; }
+  gio() { date -r "$1" +%H:%M:%S; }
+  cuoi_epoch() { date -j -f '%Y-%m-%d %H:%M:%S %z' "$(defaults read $ID JigKiemNenCuoi 2>/dev/null)" +%s 2>/dev/null || echo 0; }
+
+  defaults write $ID SUSkippedVersion -string 200; gieo_cuoi "$(date '+%Y-%m-%d %H:%M:%S %z')"
+  T0=$(date +%s); M1=$((T0+45)); THEM_ENV="JIG_KIEM_NEN=1
+JIG_MOC=$(gio $M1)"
+  chay 100
+  cho_toi $((M1-3)); A0=$(dem_appcast); cho_toi $((M1+12)); cho '^NEN-XONG ' 20; A1=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-638 'đã Skip 200: trước mốc 0 request, qua mốc đúng 1 request appcast' "$([ "$A0" = 0 ] && [ "$A1" = 1 ] && echo 1)" "appcast=$A0,$A1 | $L"
+  kiem AC-638 'đã Skip 200: lượt mốc xong mà không «BAO 200», không tải zip, không cài' "$(grep -q '^NEN moc' run/kiem-log.txt && grep -q '^NEN-XONG ' run/kiem-log.txt && ! grep -q '^BAO 200$' run/kiem-log.txt && ! grep -qE '^(THAY|SAN-SANG|HOP)' run/kiem-log.txt && ! grep -q '\.zip' feed-log.txt && echo 1)" "$L | $(tr '\n' ' ' < feed-log.txt)"
+  dung_jig; : > feed-log.txt
+
+  defaults write $ID SUSkippedVersion -string 150; gieo_cuoi "$(date '+%Y-%m-%d %H:%M:%S %z')"
+  T0=$(date +%s); M1=$((T0+45)); M2=$((T0+100)); THEM_ENV="JIG_KIEM_NEN=1
+JIG_GIU_HOP=1
+JIG_MOC=$(gio $M1),$(gio $M2)"
+  chay 100
+  cho_toi $((M1+12)); cho '^NEN-XONG ' 20; A1=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-638 'Skip 150, feed có 200: qua mốc 1 đúng 1 request và «BAO 200» (bản cao hơn bản đã Skip vẫn báo)' "$([ "$A1" = 1 ] && [ "$(grep -c '^BAO 200$' run/kiem-log.txt)" = 1 ] && echo 1)" "appcast=$A1 | $L"
+  P=$(pid_jig); [ -n "$P" ] && kill -USR2 "$P"; cho '^HOP 200$' 25; AB=$(dem_appcast); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-638 'bấm Check for Updates…: 1 request nữa, hộp «HOP 200» giữ mở trước mốc 2' "$([ "$AB" = 2 ] && grep -q '^HOP 200$' run/kiem-log.txt && [ "$(date +%s)" -lt $((M2-3)) ] && echo 1)" "appcast=$AB | $L"
+  cho_toi $((M2+15)); A2=$(dem_appcast); C2=$(cuoi_epoch); L=$(tr '\n' ' ' < run/kiem-log.txt)
+  kiem AC-638 'qua mốc 2 khi hộp bấm tay còn mở: không request, «NEN-BAN moc», không lượt nền thứ hai' "$([ "$A2" = 2 ] && grep -q '^NEN-BAN moc$' run/kiem-log.txt && [ "$(grep -c '^NEN [a-z]' run/kiem-log.txt)" = 1 ] && [ "$(grep -c '^BAO 200$' run/kiem-log.txt)" = 1 ] && echo 1)" "appcast=$A2 | $L | $(tr '\n' ' ' < feed-log.txt)"
+  kiem AC-638 'mốc 2 bận vẫn tính là đã kiểm: JigKiemNenCuoi ≥ mốc 2' "$([ "$C2" -ge "$M2" ] && echo 1)" "cuoi=$C2 moc2=$M2 ($(defaults read $ID JigKiemNenCuoi 2>&1))"
+  dung_jig; dung_feed; THEM_ENV=; defaults delete $ID SUSkippedVersion 2>/dev/null; rm -rf ra638 feed/*
 fi
 
 # Dọn ngay để chấm (trap vẫn gọi lại, vô hại): không còn keychain hay chứng chỉ thử, danh sách keychain như trước.

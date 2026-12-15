@@ -40,3 +40,5 @@ man/ssh/tests/ssh_tac_vu.test.cjs
 man/ssh/tests/ssh_env.py
 # F-SH1, F-SH3 (PRD theme Frost 2026-12-14, W6): terminal /ssh, /ssh/cu, cửa sổ tách đổi bảng màu tại chỗ khi đổi theme
 man/ssh/tests/ssh_frost.test.cjs
+# AC-639 (FR-300, D-122) phần cầu: lam claude-nguy, hằng --dangerously-skip-permissions một đối số send-keys -l, tên tab claude ⚠, nhật ký SSH-CLAUDE-NGUY
+man/ssh/tests/ssh_claude_nguy.py

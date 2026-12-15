@@ -112,7 +112,7 @@ def do_doc_loi(goc: Path) -> list[Phat]:
 
 
 # ── P-FIT-J-DO ───────────────────────────────────────────────────────────────────────────────────
-TEP_DO = re.compile(r"(?:^|\s)((?:man/[\w-]+/)?tests/[\w./-]+\.(?:py|cjs|mjs|js|sh))")  # D-GH-4: cả test theo màn man/<màn>/tests/…
+TEP_DO = re.compile(r"(?:^|\s)((?:man/[\w-]+/)?tests/[\w./-]+\.(?:py|cjs|mjs|js|sh|swift))")  # D-GH-4 (+swift 2026-12-15, AC-634): cả test theo màn man/<màn>/tests/…
 
 
 def don_vi(goc: Path) -> list[dict]:

@@ -28,8 +28,8 @@ printf 'Host srv\n  HostName 127.0.0.1\n  Port %s\n  User %s\n  IdentityFile %s/
 printf '#!/bin/sh\nexec /usr/bin/ssh -F %s "$@"\n' "$T/cfg" > "$T/ssh"; chmod +x "$T/ssh"
 for i in $(seq 1 50); do nc -z 127.0.0.1 "$SP" 2>/dev/null && break; sleep 0.1; done
 sed -i '' "s/^SSH_SOCK = \"fa-cau\"/SSH_SOCK = \"$SOCK\"/" "$D/cau/config.py"; grep -q "^SSH_SOCK = \"$SOCK\"" "$D/cau/config.py" || { echo "HONG không đổi được SSH_SOCK"; exit 4; }
-# claude giả (AC-182): cầu thử gõ lệnh này thay claude (CAU_CLAUDE_LENH), nên e2e không bao giờ chạy Claude Code thật. In dấu và thư mục làm việc rồi chờ một dòng như claude chờ người gõ; tty đóng thì thoát.
-mkdir -p "$T/gia"; printf '#!/bin/sh\necho "JIG-CLAUDE-GIA cwd=$(pwd)"\nread -r x\n' > "$T/gia/claude"; chmod +x "$T/gia/claude"
+# claude giả (AC-182): cầu thử gõ lệnh này thay claude (CAU_CLAUDE_LENH), nên e2e không bao giờ chạy Claude Code thật. In dấu và thư mục làm việc, dòng riêng số và chữ các đối số (AC-639: Skip Permissions là `1:--dangerously-skip-permissions`; dòng cwd giữ nguyên vì e2e_gon2.cjs khớp cả dòng) rồi chờ một dòng như claude chờ người gõ; tty đóng thì thoát.
+mkdir -p "$T/gia"; printf '#!/bin/sh\necho "JIG-CLAUDE-GIA cwd=$(pwd)"\necho "JIG-CLAUDE-ARGV $#:$*"\nread -r x\n' > "$T/gia/claude"; chmod +x "$T/gia/claude"
 # pbcopy giả: cầu thử không bao giờ ghi vào clipboard thật của người đang dùng Mac. Chữ chép nằm ở $T/pb.txt, mỗi lần chép một dòng ở $T/pb.so.
 printf '#!/bin/sh\ncat > "%s/pb.tam" && mv "%s/pb.tam" "%s/pb.txt" && echo "$LC_CTYPE" >> "%s/pb.so"\n' "$T" "$T" "$T" "$T" > "$T/gia/pbcopy"; chmod +x "$T/gia/pbcopy"
 # DEVOPS_TOOL_HOME là thư mục rỗng: cầu thử không có skill Jenkins, Argo, AWS, nên trang nào gọi tới cũng không chạm hệ thống thật. Kịch bản cần dữ liệu giả (AC-190, AC-184) truyền E2E_TOOL_HOME khi gọi lại KHOI; không đọc DEVOPS_TOOL_HOME của shell ngoài, kẻo trỏ bộ công cụ thật.
