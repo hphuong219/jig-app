@@ -256,3 +256,19 @@ test('AC-382 (DOM): chạy các test AC-382 của sm_do.test.cjs (cầu giả /s
   const ok = (r.stdout.match(/^ok \d+ - AC-382/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
   assert.ok(r.status === 0 && ok === 3 && bad === 0, `sm_do AC-382: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
+
+test('F-SM1 (PRD theme Frost 2026-12-14, tĩnh): Frost chỉ THÊM luật dưới html[data-theme="frost"], rim tuyết của .sm-prof ở ::before, không cắt menu, giữ keyframe', () => {
+  const i = CSS.indexOf('/* ── Theme Frost');
+  assert.ok(i > 0, 'có khối Frost ở cuối sm.css');
+  const fr = CSS.slice(i).replace(/\/\*[\s\S]*?\*\//g, '');
+  const luat = fr.split('}').map((x) => x.trim()).filter(Boolean);
+  for (const l of luat) assert.match(l, /^html\[data-theme="frost"\] /, 'mọi luật Frost mang html[data-theme="frost"]: ' + l.slice(0, 60));
+  assert.match(fr, /html\[data-theme="frost"\] \.sm-prof::before\{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var\(--fr-rim\),var\(--fr-veins\);pointer-events:none\}/);
+  assert.doesNotMatch(fr, /overflow\s*:\s*hidden/, 'không overflow:hidden (menu .sm-menu thả ra ngoài .sm-prof)');
+  assert.doesNotMatch(fr, /@keyframes|animation/, 'không định nghĩa lại keyframe, không đổi animation');
+  assert.doesNotMatch(fr, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsl\(/, 'chỉ token, không mã màu thô');
+  assert.match(fr, /\.sm-stat\{background-image:var\(--fr-kpi-grad\);box-shadow:var\(--fr-kpi-shadow\)\}/, 'ô số KPI theo .stitch-kpi');
+  assert.match(CSS.slice(0, i), /\.sm-prof\{position:relative;[^}]*z-index:6\}/, '.sm-prof là ngữ cảnh xếp lớp (z-index:-1 của ::before nằm trong thẻ)');
+  for (const k of ['smSwap{0%{box-shadow:var(--glow)}100%{box-shadow:var(--shadow-1)}}', 'smBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}', '.sm-busy .sm-prog i{animation:smBar .9s var(--ease) infinite}', '.sm-scan{animation:smScan .7s var(--ease) 2}', '.sm-menu.out{animation:smMenu 150ms var(--ease) reverse forwards}', '.sm-sess-done{animation:smDone 900ms var(--ease)}'])
+    assert.ok(CSS.includes(k), 'animation giữ nguyên: ' + k);
+});
