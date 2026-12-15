@@ -70,6 +70,12 @@ def run_host_script(script: str) -> list[list[str]]:
     return calls
 
 
+def nguy_in(command: str) -> bool:
+    """Lệnh của tab mang CLAUDE_SKIP: ngay trong lệnh, hoặc trong tệp lệnh Host mà lệnh trỏ tới (AC-644: có pha GitLab thì lệnh Host dài, đi qua tệp)."""
+    f = terminal.host_command_file("srv", "/srv/app", "nguy")
+    return SKIP in command or (str(f) in command and SKIP in f.read_text(encoding="utf-8"))
+
+
 def sent_keys(calls: list[list[str]]) -> list[list[str]]:
     return [c[5:] for c in calls if c[5:6] == ["send-keys"]]  # j(): "$t" -u -L jig -f /dev/null <lệnh> (bind ... send-keys -X của o() không tính)
 
@@ -140,7 +146,7 @@ try:
         return subprocess.CompletedProcess(argv, 0, "@5 %5\n" if "new-window" in argv else "", "")
 
     orig = {"ssh_tmux": mac_tmux.ssh_tmux, "claude_on_shell": mac_tmux.claude_on_shell}
-    mac_tmux.claude_on_shell = lambda pane, wait=None, command=None: shell_typed.append((pane, command))
+    mac_tmux.claude_on_shell = lambda pane, wait=None, command=None, **kw: shell_typed.append((pane, command))
     items = [{"id": "@0", "dang": True, "pane": "%0", "host": "tmux", "ten": ""}]
     mac_tmux.ssh_tmux = lambda: {"web-srv": list(items)}
     mac_tmux.subprocess.run = fake_tmux
@@ -168,7 +174,7 @@ try:
         name = [a for a in tmux_calls if "set-option" in a]
         check("AC-639", "lam:'claude-nguy' mở tab: new-window chạy lệnh Host có CLAUDE_SKIP, tên tab «claude ⚠ · app», trả pane",
               r == {"ok": True, "pane": "%5"} and len(nw) == 1 and nw[0][-1] == terminal.terminal_command("srv", "/srv/app", "nguy")
-              and SKIP in nw[0][-1] and name and name[-1][-1] == "claude ⚠ · app" and shell_typed == [("%5", "claude " + SKIP)])
+              and nguy_in(nw[0][-1]) and name and name[-1][-1] == "claude ⚠ · app" and shell_typed == [("%5", "claude " + SKIP)])
         lines = log_lines()
         check("AC-639", "nhật ký cầu có đúng một dòng SSH-CLAUDE-NGUY srv /srv/app",
               len(lines) == 1 and lines[0].endswith(" SSH-CLAUDE-NGUY srv /srv/app"))
@@ -178,7 +184,7 @@ try:
         r = route(H(), {"host": "srv", "lam": "claude", "thu_muc": "/srv/app"})
         nw = [a for a in tmux_calls if "new-window" in a]
         check("AC-639", "lam:'claude' giữ `claude`: lệnh tab không có cờ, tên «claude · app», không ghi thêm dòng nguy",
-              r.get("ok") is True and SKIP not in nw[0][-1] and [a for a in tmux_calls if "set-option" in a][-1][-1] == "claude · app"
+              r.get("ok") is True and SKIP not in nw[0][-1] and SKIP not in terminal.host_command_text("srv", "/srv/app", True) and [a for a in tmux_calls if "set-option" in a][-1][-1] == "claude · app"
               and shell_typed == [("%5", "claude")] and len(log_lines()) == 1)
 
         r = route(H(), {"host": "srv", "lam": "claude-x", "thu_muc": "/srv/app"})
