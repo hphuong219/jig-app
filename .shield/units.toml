@@ -4570,3 +4570,29 @@ title = "SSH: POST /ssh/tab lam:'claude-nguy' mở tab chạy hằng `claude --d
 scope = ["man/ssh/cau/host_tmux.py", "man/ssh/cau/terminal.py", "man/ssh/cau/mac_tmux.py", "man/ssh/tests/**", "tests/e2e_thu.sh", "tests/LOI"]
 receipt_cmd = "python3 tools/bien_lai.py AC-639"
 falsifier = "Ghép thư mục/tên vào lệnh; cờ tách thành hai đối số (dòng ARGV của claude giả); lam:'claude' hay Ask Claude mang cờ; thiếu dòng log SSH-CLAUDE-NGUY"
+
+[[unit]]
+id = "AC-633"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bản phát hành kiểm appcast nền ở mốc 08:00/12:00/17:30 (≤1 request mỗi mốc), có bản mới thì hộp Sparkle chuẩn; Jig ở nền thì hộp hiện khi quay lại"
+scope = ["app/main.swift", "tests/e2e_capnhat_mang.sh", "tests/bat_bien.py"]
+receipt_cmd = "python3 tests/bat_bien.py AC-637 AC-37 AC-400"
+falsifier = "Feed giả có bản cao hơn, qua mốc (JIG_MOC) mà không có BAO; request ngoài mốc/lượt bù/bấm tay; một mốc > 1 request"
+needs = ["machine"]
+after = ["AC-637"]
+
+[[unit]]
+id = "AC-634"
+type = "AC"
+fr = ["FR-299"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Kiểm bù đúng một lần khi mở app / máy thức / kích hoạt sau khi lỡ ≥1 mốc; lỗi mạng thử lại ≤3 lần; bấm tay tính là đã kiểm; đồng hồ lùi không kiểm"
+scope = ["app/main.swift", "tests/moc_kiem.swift", "tests/e2e_capnhat_mang.sh", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-634 tests/moc_kiem.swift"
+falsifier = "Mở app 09:00 sau lần kiểm cuối hôm qua 17:30 mà không request; lỡ 3 mốc mà 3 request; đồng hồ lùi mà kiểm; lỗi mạng thử > 3 lần"
+needs = ["machine"]
+after = ["AC-637"]
