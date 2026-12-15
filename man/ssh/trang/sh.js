@@ -261,6 +261,17 @@ function drawHosts(quiet) { // quiet: vẽ lại do ảnh trạng thái (SSE), k
 
 async function connect(name, cwd, claude) {
   if (!name) return;
+  if (claude === 'nguy') { // AC-640 (D-122): Claude Skip Permissions chỉ trên Phiên đang mở, hỏi một hộp danger; Huỷ hay Phiên đóng thì không gửi gì, không rơi sang /ssh/mo
+    const gone = () => toast(`${esc(name)} is not connected. Connect first, then open Claude.`, 'err');
+    if (!PHIEN()[name]) return gone();
+    if (!await JIG.confirm({ title: `Open Claude with Skip Permissions on ${esc(name)}?`, danger: true, confirm: 'Open with Skip Permissions',
+      body: `<p>Claude Code starts in <code>${esc(cwd || '~')}</code> on <b>${esc(name)}</b> with <code>--dangerously-skip-permissions</code>.</p><p>It will run commands, edit and delete files on this Host <b>without asking you</b>.</p><p class="faint">Claude refuses this flag when it runs as root.</p>` })) return;
+    if (!PHIEN()[name]) return gone();
+    expectNew = name;
+    const r = await post('/ssh/tab', { host: name, lam: 'claude-nguy', thu_muc: cwd });
+    if (r.loi) { expectNew = ''; return toast(esc(r.loi), 'err'); }
+    return statusNow();
+  }
   const k = PHIEN()[name];
   if (k && !cwd) { const t = tabs.findIndex((s) => s.kind === 'term' && s.host === name); if (t >= 0) cur = t; refreshAll(); return; }
   if (k) { // terminal mới trên host đang mở (+, Open terminal here, Open Claude here)
@@ -329,8 +340,17 @@ function drawTabs() {
   box.querySelector('[data-new]').onclick = () => { const h = curHost(); if (h) connect(h, X() ? X().root : '/'); };
   box.querySelector('[data-clear]')?.addEventListener('click', () => { const x = XT[curHost()]; if (x) { x.write('\x0c'); x.focus(); } });
   box.querySelector('[data-detach]')?.addEventListener('click', () => detach(curTab()));
-  box.querySelector('[data-claude]')?.addEventListener('click', () => connect(curHost(), X() ? X().root : '/', true));
+  const cl = box.querySelector('[data-claude]');
+  if (cl) { // bấm trái: Claude thường; chuột phải, Shift+F10, phím ContextMenu: menu có thêm Skip Permissions (AC-640)
+    cl.addEventListener('click', () => connect(curHost(), X() ? X().root : '/', true));
+    cl.oncontextmenu = (e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, claudeMenu()); };
+    cl.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); menu(cl, claudeMenu()); } };
+  }
   box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
+}
+function claudeMenu() {
+  const h = curHost(), d = X() ? X().root : '/';
+  return [{ l: 'Open Claude in Folder', f: () => connect(h, d, true) }, { l: 'Open Claude in Folder (Skip Permissions)…', f: () => connect(h, d, 'nguy') }];
 }
 // AC-338 (M-S14): nút số tunnel đang sống của Host đang chọn; không có tunnel thì không vẽ gì
 function portBtn() {
@@ -801,7 +821,7 @@ function ctxItems(p, isRoot) {
   const act = {
     'goto-file': () => goToFile(), find: (it) => findIn(it.dir), 'new-file': (it) => startEdit('file', it.dir), 'new-dir': (it) => startEdit('dir', it.dir),
     upload: (it) => { el.querySelector('[data-ex]').dataset.upTo = it.dir; el.querySelector('[data-file-in]').click(); },
-    term: (it) => connect(x.host, it.dir), claude: (it) => connect(x.host, it.dir, true), root: (it) => setRoot(it.dir),
+    term: (it) => connect(x.host, it.dir), claude: (it) => connect(x.host, it.dir, true), 'claude-nguy': (it) => connect(x.host, it.dir, 'nguy'), root: (it) => setRoot(it.dir),
     hidden: () => setHidden(x, !x.hidden), refresh: () => refresh(true), rename: () => startEdit('rename', p), delete: () => del(p), copy: () => JIG.copy(p, 'Path copied'), download: () => download(p),
   };
   return L.ctxSpec(p, isRoot, { isDir: isDirP(x, p), root: x.root, hidden: x.hidden }).map((it) => (it.sep ? it : { ...it, f: () => act[it.id](it) }));
