@@ -455,3 +455,39 @@ test('AC-658 window.jigSetThu(): ép một cú ngay khi .st-set có (huỷ hẹn
   x.doi({ lop: ['jig-set', 'jig-calm'] }); assert.equal(x.ctx.jigSetThu(), false, 'Calm: không đánh');
   t.mock.timers.reset();
 });
+
+// AC-659 (FR-305, Authority Q-S4): màn SSH không có sét, kể cả Explorer (sidebar SSH chỉ đục 80%, sh.css:316). Hai lớp: CSS ẩn hẳn (một chỗ, ui/theme/storm.css — shell.html
+// không có luật .st-set nào, luật z 2 ở SSH chỉ cho lớp tuyết) và script bỏ cú tới hạn ở SSH (không vẽ, không đếm là cú), jigSetThu() ở SSH không làm gì.
+test('AC-659 SSH: cú tới hạn bị bỏ và hẹn lại (không .cu, một hẹn chờ); jigSetThu() không làm gì; rời SSH thì đánh lại', (t) => {
+  const x = chaySet(t, { rnd: 0 });
+  x.doc.body.dataset.man = 'ssh';
+  assert.equal(x.so(), 1, 'lớp vẫn có (CSS ẩn), không dựng lại khi đổi màn');
+  for (let i = 0; i < 5; i++) {
+    x.tick(x.hen.at(-1));
+    assert.equal(x.cu(), 0, 'falsifier: cú vẽ ở SSH (lần ' + (i + 1) + ')');
+    assert.equal(x.cho.size, 1, 'bỏ cú vẫn hẹn lại đúng một');
+  }
+  const n = x.hen.length;
+  assert.equal(x.ctx.jigSetThu(), false, 'falsifier: jigSetThu ép cú ở SSH'); assert.equal(x.cu(), 0);
+  assert.equal(x.hen.length, n, 'jigSetThu ở SSH không hẹn lại'); assert.equal(x.cho.size, 1, 'jigSetThu ở SSH không huỷ hẹn đang chờ');
+  x.doc.body.dataset.man = 'jenkins';
+  assert.equal(x.ctx.jigSetThu(), true, 'rời SSH: jigSetThu đánh ngay (cú bỏ ở SSH không tính là cú gần nhất)'); assert.equal(x.cu(), 1);
+  x.doc.body.dataset.man = 'ssh'; const c = x.doc.querySelector('.st-set > .cu');
+  x.tick(1000); x.tick(x.hen.at(-1)); assert.equal(x.doc.querySelector('.st-set > .cu'), c, 'falsifier: về SSH vẫn thay cú mới');
+  x.doc.body.dataset.man = 'git'; x.tick(x.hen.at(-1)); assert.notEqual(x.doc.querySelector('.st-set > .cu'), c, 'màn khác: cú theo hẹn');
+  t.mock.timers.reset();
+});
+
+test('AC-659 CSS: storm.css ẩn .st-set ở SSH (display none, trong @layer theme); shell.html không có luật .st-set (không nâng, không hiện lại ở SSH); một chỗ', () => {
+  const st = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, ''), sh = doc_('shell.html');
+  const SSH = 'html[data-troi="storm"] body[data-man=ssh] .st-set';
+  const luat = [...st.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(SSH));
+  assert.equal(luat.length, 1, 'falsifier: gỡ luật ẩn SSH (hoặc lặp hai chỗ)');
+  assert.match(luat[0][2], /^\s*display: none;\s*$/, 'luật ẩn SSH chỉ display none');
+  const lop = st.indexOf('@layer theme {'); assert.ok(lop >= 0 && st.indexOf(SSH) > lop, 'luật ẩn trong @layer theme như luật gốc .st-set');
+  // shell.html (CSS không lớp, thắng @layer theme): mọi bộ chọn nhắc st-set đều cấm — z-index thì sét đè terminal, display thì hiện lại ở SSH
+  const css = [...sh.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  assert.ok(!/st-set[^{}]*\{/.test(css), 'falsifier: shell.html có luật .st-set (vd body[data-man=ssh] .st-set{z-index:2})');
+  assert.ok(!/st-set[^{}]*\{[^}]*(z-index|display)/.test(sh), 'falsifier: shell.html nâng / hiện lại .st-set');
+  assert.ok(!st.replace(/@keyframes[\s\S]*?\n  \}/, '').split('}').some((r) => /body\[data-man=ssh\][^{]*\.st-set/.test(r) && !/display: none/.test(r)), 'không luật SSH nào khác cho .st-set ở storm.css');
+});

@@ -419,6 +419,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   const danh = () => {  // một cú: thay lớp con để animation stSet chạy lại từ đầu (không hẹn giờ phụ)
     hen = null;
     if (!set) return;
+    if (document.body.dataset.man === 'ssh') { henCu(); return; }  // AC-659 (Q-S4): màn SSH không có sét — tới hạn thì bỏ cú, hẹn lại; luật ẩn CSS một chỗ ở ui/theme/storm.css
     lan = Date.now();
     set.innerHTML = '<b class="cu"><i class="chop"></i></b>'; set.firstChild.append(tia());
     henCu();
@@ -434,8 +435,8 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     else if (!bat && set) { huy(); set.remove(); set = null; khoang = null; }
     else if (bat) { const k = giay(e && e.detail); if (k[0] !== khoang[0] || k[1] !== khoang[1]) { khoang = k; henCu(); } }
   };
-  // AC-658: hook thử (QA, AC-659) ép một cú ngay; chỉ đánh khi .st-set đang có, cách cú trước ≥ 1 s (giữ ≤ 2 nhịp/giây, WCAG 2.3.1), huỷ hẹn cũ rồi hẹn cú kế.
-  globalThis.jigSetThu = () => { if (!set || Date.now() - lan < 1000) return false; huy(); danh(); return true; };
+  // AC-658: hook thử (QA, AC-659) ép một cú ngay; chỉ đánh khi .st-set đang có và không ở màn SSH (AC-659: không làm gì), cách cú trước ≥ 1 s (giữ ≤ 2 nhịp/giây, WCAG 2.3.1), huỷ hẹn cũ rồi hẹn cú kế.
+  globalThis.jigSetThu = () => { if (!set || document.body.dataset.man === 'ssh' || Date.now() - lan < 1000) return false; huy(); danh(); return true; };
   addEventListener('jig-theme', veSet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => veSet()); } catch {}
   document.addEventListener('visibilitychange', () => { if (document.hidden) huy(); else if (set && hen === null) henCu(); });
