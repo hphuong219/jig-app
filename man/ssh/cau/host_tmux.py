@@ -50,12 +50,21 @@ GITLAB_EXPIRES_MARK = "jig:gh-"
 CLAUDE_NOT_STARTED = "Claude was not started: not signed in to GitLab"
 CLAUDE_NOT_STARTED_SHELL = "exec /bin/sh -c " + shlex.quote(f'echo {CLAUDE_NOT_STARTED}; exec "${{SHELL:-/bin/sh}}" -l')
 # AC-645: tách dòng «hoặc mở <uri> và nhập mã:  <user_code>» của gitlab-login (một trường https://… in được, không dấu cách; trường cuối là mã chữ số và -,
-# đứng sau một trường kết thúc bằng «:»), in «<hex uri>:<hex mã>». Dòng link đầy đủ (một trường) không khớp. Không gạch chéo ngược (fish đọc lệnh Host).
-GITLAB_CODE_AWK = ('BEGIN { for (i = 33; i < 127; i++) H[sprintf("%c", i)] = sprintf("%02x", i) } '
+# đứng sau một trường kết thúc bằng «:»), in «<hex link>:<hex mã>». Không gạch chéo ngược (fish đọc lệnh Host).
+# AC-674 (D-G18): awk đọc hai dòng: dòng ngay trước (gitlab-login:340 in verification_uri_complete một mình một dòng) rồi dòng mã. Link là dòng trước khi
+# nó là một trường https://… cùng origin với uri và có đúng một tham số user_code bằng mã; không có hay lệch thì ghép <uri>?user_code=<mã>.
+# Cầu (workspace.gitlab_url_ok) và trang (sh-lib.js glOk, glLink) vẫn kiểm origin và mã.
+GITLAB_CODE_AWK = ('BEGIN { for (i = 33; i < 127; i++) H[sprintf("%c", i)] = sprintf("%02x", i); B = sprintf("%c", 92) } '
                    'function x(s,  i, o) { o = ""; for (i = 1; i <= length(s); i++) o = o H[substr(s, i, 1)]; return o } '
+                   'function og(s) { return match(s, "^https?://[^/?#]+") ? substr(s, 1, RLENGTH) : "" } '
+                   'NR == 1 { k = ""; if (NF == 1 && $1 ~ "^https://[!-~]+$" && length($1) <= 1000 && index($1, B) == 0) k = $1; next } '
                    '{ u = ""; for (i = 1; i < NF - 1; i++) if ($i ~ "^https?://[!-~]+$" && length($i) <= 1000) { if (u != "") exit; u = $i } '
                    'c = $NF; if (u == "" || $(NF - 1) !~ ":$" || length(c) > 32 || c !~ "^[A-Za-z0-9][A-Za-z0-9-]*$") exit; '
-                   'a = x(u); b = x(c); if (length(a) == 2 * length(u) && length(b) == 2 * length(c)) print a ":" b; exit }')
+                   'l = ""; o = og(u); if (k != "" && o != "" && og(k) == o && substr(k, length(o) + 1, 1) == "/") { q = k; sub("#.*", "", q); m = 0; '
+                   'if (index(q, "?")) { n = split(substr(q, index(q, "?") + 1), A, "&"); for (i = 1; i <= n; i++) if (A[i] ~ "^user_code=") m = (A[i] == "user_code=" c && m == 0) ? 1 : 2 } '
+                   'if (m == 1) l = k } '
+                   'if (l == "" && index(u, "#") == 0) l = u (index(u, "?") ? "&" : "?") "user_code=" c; if (l == "" || length(l) > 1000) l = u; '
+                   'a = x(l); b = x(c); if (length(a) == 2 * length(l) && length(b) == 2 * length(c)) print a ":" b; exit }')
 # AC-645: dòng thời hạn «(chờ tối đa N phút; Ctrl-C …)»: dòng mở bằng «(», số nguyên đầu tiên có chữ đơn vị theo sau → N × 60 giây (1..60).
 # Chỉ chữ ASCII trong mã (AC-32), nên không so chữ «phút».
 GITLAB_MINUTES_AWK = '$1 ~ "^[(]" { for (i = 1; i < NF; i++) if ($i ~ "^[0-9]+$") { if ($i + 0 >= 1 && $i + 0 <= 60) print $i * 60; exit } }'
@@ -90,13 +99,13 @@ def script_gitlab(prefix: str) -> str:
     return ("L=$(command -v " + q(GITLAB_LOGIN_COMMAND) + " 2>/dev/null); e=; c=; f=; "
             "g() { awk -v s=\"$1\" 'BEGIN { printf \"%c]2;" + GITLAB_MARK + "%s%c\", 27, s, 7 }' 2>/dev/null; }; "
             # AC-645 (D-G8): stderr của gitlab-login đi qua h: mỗi dòng in lại nguyên ra terminal; dòng «… mở <uri> và nhập mã:  <user_code>» và dòng
-            # «(chờ tối đa N phút…)» (nguon/gitlab-login-mo-ta.md §5.2–5.3) cho mốc jig:gl-ma:<hex uri>:<hex user_code>:<giây>. Không tách được thì không mốc
+            # «(chờ tối đa N phút…)» (nguon/gitlab-login-mo-ta.md §5.2–5.3) cho mốc jig:gl-ma:<hex link>:<hex user_code>:<giây> (link có mã, AC-674). Không tách được thì không mốc
             # (link vẫn hiện). Mốc phát ngay ở dòng mã với 300 giây (mặc định của script); dòng thời hạn trong 3 dòng sau khác 300 thì phát lại với số đó.
             # Chờ 0,2 giây sau mỗi mốc để móc ở Mac kịp đọc (AC-117). Đọc từng dòng bằng read: mawk đọc ống theo khối.
-            'h() { p=; w=0; N=$(awk \'BEGIN { printf "%c.", 10 }\'); N=${N%.}; while IFS= read -r l || [ -n "$l" ]; do printf "%s$N" "$l" >&2; '
-            'if [ -z "$p" ]; then case $l in *://*) p=$(printf "%s$N" "$l" | awk ' + q(GITLAB_CODE_AWK) + ' 2>/dev/null); [ -z "$p" ] || { g "ma:$p:300"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; };; esac; '
+            'h() { p=; o=; w=0; N=$(awk \'BEGIN { printf "%c.", 10 }\'); N=${N%.}; while IFS= read -r l || [ -n "$l" ]; do printf "%s$N" "$l" >&2; '
+            'if [ -z "$p" ]; then case $l in *://*) p=$(printf "%s$N%s$N" "$o" "$l" | awk ' + q(GITLAB_CODE_AWK) + ' 2>/dev/null); [ -z "$p" ] || { g "ma:$p:300"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; };; esac; '
             'elif [ "$w" -lt 3 ]; then w=$((w + 1)); x=$(printf "%s$N" "$l" | awk ' + q(GITLAB_MINUTES_AWK) + ' 2>/dev/null); '
-            'if [ -n "$x" ]; then w=3; [ "$x" = 300 ] || { g "ma:$p:$x"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; fi; fi; l=; done; }; '
+            'if [ -n "$x" ]; then w=3; [ "$x" = 300 ] || { g "ma:$p:$x"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; fi; fi; o=$l; l=; done; }; '
             'k() { [ -n "$L" ] && [ -z "$CLAUDECODE" ] || return 0; g bat-dau; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; trap : INT; '
             '{ e=$( { { "$L" login 3>&- 4>&-; printf ":%s" "$?"; } 2>&1 1>&3 3>&- | h >&4 3>&-; } 3>&1 ); } 4>&1; '
             'r=${e##*:}; e=${e%:*}; case $r in ""|*[!0-9]*) r=1;; esac; trap - INT; '

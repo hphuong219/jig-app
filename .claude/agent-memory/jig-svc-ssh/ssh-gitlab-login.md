@@ -33,10 +33,12 @@
 - 2026-12-15 [AC-647] gitlab-login logout thật thoát 0 cả khi revoke lỗi, chỉ in «(HTTP n)» ra stderr: lệnh Host so chữ HTTP. logout cần stdout không phải tty.
 - 2026-12-15 [AC-646] Lỗ đã báo lead, chưa sửa: token từ «Sign in again» chỉ nằm trong shell, End on Host (đọc show-environment) không thu hồi được (= AC-667 nợ).
 
-- 2026-12-15 [AC-645] Nút Open mở verification_uri TRẦN (không mã): GITLAB_CODE_AWK cố ý bỏ dòng uric (gitlab-login:340). Cầu/trang đã cho ?user_code= qua.
+- 2026-12-15 [AC-674] Mốc gl-ma mang LINK CÓ MÃ (không còn uri trần): awk đọc 2 dòng (dòng trước + dòng mã), h() giữ dòng trước ở `o`. Trang glLink ghép lại khi user_code lệch; cầu chỉ kiểm origin. Test cũ so mốc dùng GL_LINK.
 - 2026-12-15 Login gõ trong tmux Host (Sign in again): không mốc gl tới Mac → không nút Open; terminal không có addon web-links nên link không bấm được.
 
 ## Thử
+- 2026-12-15 [AC-674] Giả gitlab-login: gl-uric (dòng uric, «none» = không in), gl-chen (chen giữa uric và dòng mã). awk BWK (Mac) chưa thử thật; busybox/gawk/mawk xanh.
+- 2026-12-15 [AC-674] node --test in «ℹ pass N» (không «# pass»). Mô phỏng Mac: tar git ls-files sang scratchpad, sed /bin/sh→bash32 sh (rg -l, bỏ *.md), PATH bash32 đầu; cả bộ ~5 phút mỗi lượt. shield.py ở ../factory-agent/shield/core/shield.py.
 - 2026-12-15 [AC-642] bash 3.2 (sh macOS) cắt $(…) ở `)` của mẫu case: case trong $(…) phải viết `(a)`. ssh_gitlab_login.py có lint comsub_naive. Bash 3.2 dựng sẵn ~/.local/opt/bash32/bin/{sh,bash}; mô phỏng Mac: chép cây, sed /bin/sh→bash32 sh, PATH bash32 đầu (byacc cần để dựng: y.tab.c gốc cũ).
 - 2026-12-15 pty_cau.py AC-186 «khung tách thấy WIN-B» ĐỎ khi bash 3.2 đầu PATH trên .203, cả ở 2.4.0 (a9fc2cc): có sẵn, không do gitlab; chưa dò.
 - 2026-12-15 [AC-639,AC-644] Test chạy lệnh Host thật phải tự đặt gitlab= và host_tmux.GITLAB_LOGIN_COMMAND: CAU_GITLAB_LOGIN_LENH lọt từ shell làm 2 phép AC-639 đỏ (Authority dính). Xoá biến trước khi nạp cầu.

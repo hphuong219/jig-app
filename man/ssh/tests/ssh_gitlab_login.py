@@ -21,6 +21,7 @@ AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới tự login hoặc mượn token c
     python3 man/ssh/tests/ssh_gitlab_login.py AC-647
     python3 man/ssh/tests/ssh_gitlab_login.py AC-648
     python3 man/ssh/tests/ssh_gitlab_login.py AC-646
+    python3 man/ssh/tests/ssh_gitlab_login.py AC-674
 
 AC-644 (D-G7): tab Claude (cả Skip Permissions, cả Host không tmux) chỉ gõ claude khi shell đã có token; login hỏng thì không gõ, in CLAUDE_NOT_STARTED.
 - claude giả ghi giờ, đối số và TÊN biến GITLAB_LOGIN_* nó thấy; gitlab-login giả chờ (cham) hay thoát 1 (fail).
@@ -46,6 +47,9 @@ AC-648: đổi Project/Workspace không đổi tên phiên, không login lại; 
 AC-646 (C-G1, C-G5): token không ra khỏi Host. Cả luồng 642..647 qua route thật (tab mới, tab Claude, Sign in again, Open GitLab sign-in, /ssh/trang-thai,
 End on Host, Host không tmux) với tmux thật ở «Mac» và «Host», rồi quét token giả: argv (lớp ghi argv hai phía, ps lấy mẫu), show-environment -g của -L jig,
 phiên prefix khác (Mac khác, người khác), tệp dưới $CAU_SSH_DK (cả lenh-<hash>), nhật ký cầu, jig-thao-tac.jsonl, /ssh/trang-thai, màn của pane; keychain.py không gọi.
+
+AC-674 (D-G18): «Open GitLab sign-in» mở link có sẵn mã: dòng verification_uri_complete (ngay trước dòng mã) khi cùng origin và có đúng một user_code bằng mã;
+không có hay lệch thì <uri>?user_code=<mã>. Lệnh Host thật × sh × awk; cầu → open giả; trang (glLink/glNut) qua node --test.
 """
 import json
 import os
@@ -184,6 +188,7 @@ def ac641() -> None:
 # gitlab-login giả, bám nguon/gitlab-login-mo-ta.md (stdout chỉ export; link, mã, lời nhắc ở stderr đúng các dòng của /usr/local/bin/gitlab-login §5.3).
 # Chế độ đọc từ tệp gl-mode: ok (mặc định), fail (Deny, thoát 1), slow (chờ 30 giây, để thử Ctrl+C), cham (chờ gl-cho giây rồi ok, AC-645).
 # gl-uri, gl-code: verification_uri và user_code in ra; gl-fmt: khac (dòng khác khuôn), khong-phut (thiếu dòng thời hạn) (AC-645).
+# AC-674: gl-uric là dòng verification_uri_complete (mặc định <uri>?user_code=<mã>, «none» là không in); gl-chen là chữ chen giữa dòng đó và dòng mã.
 # Token giả mang số lần gọi (glt-FAKE-<n>-zz) để biết tab nào có token nào. gl-argv ghi argv mỗi lần gọi.
 # AC-647: logout ghi «<n> s=<số phiên tmux -L jig lúc đó>» vào gl-thoat (GL_TMUX là tmux thật của «Host»); gl-thoat-mode=loi in dòng «(HTTP 500)» như khi GitLab từ chối.
 FAKE_GL = r"""#!/bin/sh
@@ -200,7 +205,8 @@ login)
   khac) echo "Open $u and enter $c" >&2;;
   khong-phut) echo "  hoặc mở $u và nhập mã:  $c" >&2;;
   *) echo "→ Đăng nhập GitLab: mở link dưới đây trên máy của BẠN, kiểm mã khớp rồi bấm Authorize:" >&2
-     echo "    $u?user_code=$c" >&2
+     k=$(cat "$D/gl-uric" 2>/dev/null || echo "$u?user_code=$c"); [ "$k" = none ] || echo "    $k" >&2
+     [ -f "$D/gl-chen" ] && cat "$D/gl-chen" >&2
      echo "  hoặc mở $u và nhập mã:  $c" >&2
      echo "  Chỉ nhập mã do CHÍNH terminal này vừa in ra. Không bấm link/mã người khác gửi qua chat." >&2
      echo "  (chờ tối đa 15 phút; Ctrl-C để huỷ)" >&2;;
@@ -295,10 +301,11 @@ def esc_mark(prefix: str, s: str) -> str:
 
 
 GL_URI, GL_CODE = "https://gitlab.devops.systematicfunctions.com/oauth/device", "WXYZ-1234"  # mặc định của gitlab-login giả
+GL_LINK = GL_URI + "?user_code=" + GL_CODE  # AC-674: link có mã mà mốc gl-ma mang (giả in đúng dòng này làm verification_uri_complete)
 
 
-def gl_ma(uri: str = GL_URI, code: str = GL_CODE, seconds: int = 900) -> str:
-    """AC-645: các mốc jig:gl-ma mà lệnh Host phải phát khi gitlab-login giả in link + mã (15 phút → 900 giây)."""
+def gl_ma(uri: str = GL_LINK, code: str = GL_CODE, seconds: int = 900) -> str:
+    """AC-645: các mốc jig:gl-ma mà lệnh Host phải phát khi gitlab-login giả in link + mã (15 phút → 900 giây). uri là link có mã (AC-674)."""
     m = lambda n: esc_mark("jig:gl-", f"ma:{uri.encode().hex()}:{code.encode().hex()}:{n}")
     return m(300) + ("" if seconds == 300 else m(seconds))  # phát ngay ở dòng mã với 300 giây, rồi phát lại khi đọc được dòng «chờ tối đa N phút»
 
@@ -701,7 +708,7 @@ def ac645() -> None:
         wait(lambda: seen.append(tab()) or (seen[-1] or {}).get("gl", {}).get("het", 0) > time.time() + 600, 8)  # mốc 300 giây trước, rồi 900
         g = (seen[-1] or {}).get("gl", {})
         t_now = int(time.time())
-        check(C, "trong pha đăng nhập: ảnh tab có gl {pha: ma, uri, ma, het ≈ nay + 900}", r.returncode == 0 and g.get("uri") == GL_URI and g.get("ma") == GL_CODE
+        check(C, "trong pha đăng nhập: ảnh tab có gl {pha: ma, uri, ma, het ≈ nay + 900}", r.returncode == 0 and g.get("uri") == GL_LINK and g.get("ma") == GL_CODE
               and t_now + 890 <= g.get("het", 0) <= t_now + 901, [r.stderr, g, seen[-1]])
         cap = []
         wait(lambda: cap.append(tx("capture-pane", "-p", "-t", wid).stdout) or "LATE-DONE" in cap[-1], 12)
@@ -1886,7 +1893,118 @@ def ac646() -> None:
     check(C, "keychain.py không bị gọi; security giả không chạy", not kc_calls and not sec_argv.exists(), [kc_calls, read(sec_argv)[:200]])
 
 
-GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647, "AC-648": ac648, "AC-646": ac646}
+def ac674() -> None:
+    """AC-674 (D-G18): link của «Open GitLab sign-in» có sẵn mã. Lệnh Host thật bằng sh thật (dash, bash, bash 3.2 nếu có) và awk thật; mốc gl-ma → cầu
+    (mac_tmux.gitlab_mark) → POST /ssh/gitlab-mo → open giả nhận đúng link. Phần trang (glLink, glNut) ở ssh_gitlab_login.test.cjs."""
+    C = "AC-674"
+    H = "plain"
+    (TMP / "bin").mkdir(exist_ok=True)
+    GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
+    GL.chmod(0o755)
+    if not workspace.gitlab_login_on(H):
+        workspace.ssh_gitlab_login_set(H, True)
+    for f in ("gl-fmt", "gl-cho"):
+        (TMP / f).unlink(missing_ok=True)
+    (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+    script = host_tmux.script_host_tmux(H, "/srv")
+    check(C, "lệnh Host không có gạch chéo ngược (fish), $(…) khả chuyển với bash 3.2", "\\" not in script and not bash32_comsub_ok(script))
+    login_sh = TMP / "dang-nhap-674"
+    login_sh.write_text("#!/bin/sh\necho \"$PWD $* TOK=${GITLAB_LOGIN_TOKEN:+co}\"\n")
+    login_sh.chmod(0o755)
+    shells = ["/bin/sh"] + [x for x in (shutil.which("bash"), os.path.expanduser("~/.local/opt/bash32/bin/sh")) if x and os.access(x, os.X_OK)]
+    combos = []
+    for awk in ("gawk", "mawk", "busybox", "awk"):
+        if not shutil.which(awk):
+            continue
+        d = TMP / f"p674-{awk}"
+        d.mkdir(exist_ok=True)
+        for x in ("sh", "sort", "head", "cut", "sleep", "date"):
+            if shutil.which(x) and not (d / x).exists():
+                (d / x).symlink_to(shutil.which(x))
+        if not (d / "awk").exists():
+            if awk == "busybox":
+                (d / "awk").write_text(f"#!/bin/sh\nexec {shutil.which('busybox')} awk \"$@\"\n")
+                (d / "awk").chmod(0o755)
+            else:
+                (d / "awk").symlink_to(shutil.which(awk))
+        combos += [(awk, sh, d) for sh in shells]
+    ma_re = re.compile(r"\x1b\]2;jig:gl-ma:([0-9a-f]+):([0-9a-f]+):([0-9]+)\x07")
+
+    def run(sh, d, uric=None, uri=None, code=None, chen=None):
+        for name, v in (("gl-uric", uric), ("gl-uri", uri), ("gl-code", code), ("gl-chen", chen)):
+            if v is None:
+                (TMP / name).unlink(missing_ok=True)
+            else:
+                (TMP / name).write_text(v + "\n", encoding="utf-8")
+        env = {"PATH": str(d), "SHELL": str(login_sh), "HOME": str(TMP), "LANG": "C.UTF-8"}
+        r = subprocess.run([sh, "-c", script, "jig", "5"], env=env, capture_output=True, text=True, timeout=20, cwd=str(TMP))
+        marks = [(bytes.fromhex(a).decode(), bytes.fromhex(b).decode(), int(n)) for a, b, n in ma_re.findall(r.stdout)]
+        return r, marks
+
+    evil = "https://evil.io/oauth/device?user_code=" + GL_CODE
+    rich = GL_URI + "?user_code=" + GL_CODE + "&src=cli"  # khác link ghép, để biết dòng uric thật sự được dùng
+    cases = [
+        ("có dòng uric đúng origin, user_code trùng mã: dùng nguyên dòng đó", dict(uric=rich), rich),
+        ("uric có user_code KHÁC mã: không dùng, ghép <uri>?user_code=<mã>", dict(uric=GL_URI + "?user_code=AAAA-0000&src=cli"), GL_LINK),
+        ("uric https://evil…: không dùng, ghép", dict(uric=evil), GL_LINK),
+        ("uric máy …systematicfunctions.com.evil.io: không dùng, ghép", dict(uric=GL_URI.replace(".com/", ".com.evil.io/") + "?user_code=" + GL_CODE), GL_LINK),
+        ("uric http (không s): không dùng, ghép", dict(uric=rich.replace("https:", "http:")), GL_LINK),
+        ("uric có hai user_code: không dùng, ghép", dict(uric=rich + "&user_code=" + GL_CODE), GL_LINK),
+        ("uric không có user_code: không dùng, ghép", dict(uric=GL_URI + "?src=cli"), GL_LINK),
+        ("uric chỉ có mã trong fragment: không dùng, ghép", dict(uric=GL_URI + "#user_code=" + GL_CODE), GL_LINK),
+        ("không có dòng uric: ghép <uri>?user_code=<mã>", dict(uric="none"), GL_LINK),
+        ("dòng uric không đứng ngay trước dòng mã: ghép", dict(uric=rich, chen="  ghi chu"), GL_LINK),
+        ("dòng trước có hai trường: ghép", dict(uric="x " + rich), GL_LINK),
+        ("mã khác, không uric: ghép đúng mã đó", dict(uric="none", code="QQQQ-9876"), GL_URI + "?user_code=QQQQ-9876"),
+    ]
+    for awk, sh, d in combos:
+        tag = f"({sh}, {awk})"
+        for name, kw, want in cases:
+            r, marks = run(sh, d, **kw)
+            code = kw.get("code", GL_CODE)
+            check(C, f"{tag} {name}", [m[:2] for m in marks] == [(want, code), (want, code)] and [m[2] for m in marks] == [300, 900]
+                  and r.stdout.endswith("/srv -l TOK=co\n") and code in r.stderr, [marks, r.stdout[-120:], r.stderr[-200:]])
+    awk, sh, d = combos[0]
+    r, marks = run(sh, d, uri="https://evil.io/oauth/device", uric=evil)
+    check(C, "uri và uric cùng evil: mốc mang link evil (Host không biết origin), cầu và trang chặn (bên dưới)", marks and marks[0][0] == evil, marks)
+    evil_mark = "jig:gl-ma:" + evil.encode().hex() + ":" + GL_CODE.encode().hex() + ":900"
+
+    # Cầu: mốc → tab.gl.uri là link có mã; POST /ssh/gitlab-mo gửi link đó → open giả nhận nguyên link, không phải uri trần
+    opener = TMP / "open-gia-674"
+    argv = TMP / "open-argv-674"
+    opener.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(argv))}\n")
+    opener.chmod(0o755)
+    os.environ["CAU_GITLAB_MO"] = str(opener)
+    try:
+        for name, kw, want in (cases[0], cases[1], cases[8]):
+            r, marks = run(sh, d, **kw)
+            mac_tmux.gitlab_seen.clear()
+            g = mac_tmux.gitlab_mark("%74", "jig:gl-ma:" + marks[-1][0].encode().hex() + ":" + marks[-1][1].encode().hex() + f":{marks[-1][2]}") if marks else {}
+            argv.unlink(missing_ok=True)
+            ro = route("POST", "/ssh/gitlab-mo", {"url": g.get("uri")})
+            opened = argv.read_text(encoding="utf-8").splitlines() if argv.exists() else []
+            check(C, f"cầu → open giả: {name} → open nhận {want}", g.get("uri") == want and g.get("ma") == GL_CODE and ro == {"ok": True} and opened == [want],
+                  [g, ro, opened])
+        argv.unlink(missing_ok=True)
+        g = mac_tmux.gitlab_mark("%75", evil_mark)
+        ro = route("POST", "/ssh/gitlab-mo", {"url": g.get("uri")})
+        check(C, "mốc link evil: cầu từ chối, open giả không chạy", g.get("uri") == evil and bool(ro.get("loi")) and not argv.exists(), [g, ro])
+    finally:
+        os.environ.pop("CAU_GITLAB_MO", None)
+        for name in ("gl-uric", "gl-uri", "gl-code", "gl-chen"):
+            (TMP / name).unlink(missing_ok=True)
+    # Trang: node --test (glLink, glNut, nút) chạy cùng make test-man; chạy lại đúng các ca AC-674 ở đây cho receipt
+    node = shutil.which("node")
+    if node:
+        r = subprocess.run([node, "--test", "--test-name-pattern=AC-674", str(ROOT / "man/ssh/tests/ssh_gitlab_login.test.cjs")], capture_output=True, text=True, timeout=120)
+        m = re.search(r"(?:#|ℹ) pass (\d+)", r.stdout)
+        check(C, "trang (node --test AC-674): glLink giữ link có mã trùng, ghép lại khi lệch; nút evil không hiện; bấm gửi link có mã",
+              r.returncode == 0 and m and int(m.group(1)) >= 3, r.stdout[-600:])
+    else:
+        check(C, "máy chạy test có node (ca trang)", False)
+
+
+GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647, "AC-648": ac648, "AC-646": ac646, "AC-674": ac674}
 try:
     for k, fn in GROUPS.items():
         if not WANT or k in WANT:

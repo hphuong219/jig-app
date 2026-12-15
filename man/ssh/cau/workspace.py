@@ -333,7 +333,7 @@ def gitlab_url_ok(url) -> bool:
 
 
 def ssh_gitlab_open(url) -> dict:
-    """Mở trang đăng nhập GitLab (verification_uri) bằng trình duyệt mặc định của Mac, như argo_sso.open_chrome. Cầu kiểm lại origin: trang bị lừa hay
+    """Mở trang đăng nhập GitLab (link có mã, AC-674) bằng trình duyệt mặc định của Mac, như argo_sso.open_chrome. Cầu kiểm lại origin: trang bị lừa hay
     ai đó POST thẳng tới cầu cũng không mở được máy khác. CAU_GITLAB_MO chỉ để test thay /usr/bin/open. Nhật ký không ghi đường dẫn hay mã."""
     if not gitlab_url_ok(url):
         activity.log_event("SSH-GITLAB-MO", "tu-choi")

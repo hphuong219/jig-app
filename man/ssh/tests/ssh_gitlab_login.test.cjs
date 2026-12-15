@@ -101,14 +101,14 @@ test('AC-645: glOk chỉ nhận https://gitlab.devops.systematicfunctions.com/�
   for (const u of [...BAD, null, 5, ['x'], URI + ' x']) assert.equal(L.glOk(u), false, String(u));
 });
 
-test('AC-645: pha «ma», origin đúng → nút «Open GitLab sign-in» kèm user_code; bấm gửi POST /ssh/gitlab-mo {url} (verification_uri)', async () => {
+test('AC-645: pha «ma», origin đúng → nút «Open GitLab sign-in» kèm user_code; bấm gửi POST /ssh/gitlab-mo {url} (link có mã, AC-674)', async () => {
   const S = await napGl(ma(), (u) => (u === '/ssh/gitlab-mo' ? { ok: true } : undefined));
   const b = S.$('.sh-tabs [data-gl]');
   assert.ok(b, 'có nút');
   assert.match(b.textContent, /Open GitLab sign-in/);
   assert.match(b.textContent, /WXYZ-1234/);
   await S.bam(b); await S.ngat();
-  assert.deepEqual(S.post('/ssh/gitlab-mo').map((x) => x[1]), [{ url: URI }]);
+  assert.deepEqual(S.post('/ssh/gitlab-mo').map((x) => x[1]), [{ url: URI + '?user_code=' + CODE }]);
 });
 
 test('AC-645: origin sai (http, .evil.io, userinfo, :8443, :443, host lạ…) hay mã sai khuôn → không có nút', async () => {
@@ -269,4 +269,37 @@ test('AC-647: ✕ tab không cuối → POST /ssh/tab dong, không báo GitLab; 
   await D.bam('[data-detach]'); await D.ngat();
   assert.deepEqual(D.post('/ssh/tat').pop()[1], { host: 'uat-app-01' }, 'Detach tab cuối: không tren_host');
   assert.doesNotMatch(toasts(D), /GitLab/);
+});
+
+// AC-674 (D-G18): link của nút có sẵn mã. Lệnh Host chọn link (ssh_gitlab_login.py AC-674); trang giữ link khi nó có đúng một user_code bằng mã trên nút,
+// không thì ghép lại user_code=<mã>; origin kiểm cả trước và sau.
+const LINK = URI + '?user_code=' + CODE;
+test('AC-674: glLink giữ link có đúng một user_code trùng mã; lệch, thiếu, hai user_code thì ghép lại user_code=<mã> (bỏ fragment)', async () => {
+  const L = await libP;
+  assert.equal(L.glLink(LINK, CODE), LINK);
+  assert.equal(L.glLink(LINK + '&src=cli', CODE), LINK + '&src=cli');
+  assert.equal(L.glLink(URI, CODE), LINK);
+  assert.equal(L.glLink(URI + '?user_code=AAAA-0000', CODE), LINK);
+  assert.equal(L.glLink(LINK + '&user_code=' + CODE, CODE), LINK);
+  assert.equal(L.glLink(URI + '?src=cli#user_code=' + CODE, CODE), URI + '?src=cli&user_code=' + CODE);
+  assert.equal(L.glLink('không phải url', CODE), '');
+});
+
+test('AC-674: nút gửi link có mã: mốc mang link có mã → gửi nguyên; mốc mang uri trần hay mã khác → gửi link ghép đúng mã trên nút', async () => {
+  for (const [uri, want] of [[LINK + '&src=cli', LINK + '&src=cli'], [URI, LINK], [URI + '?user_code=AAAA-0000', LINK]]) {
+    const S = await napGl(ma({ uri }), (u) => (u === '/ssh/gitlab-mo' ? { ok: true } : undefined));
+    const b = S.$('.sh-tabs [data-gl]');
+    assert.ok(b, uri);
+    assert.match(b.textContent, /WXYZ-1234/);
+    assert.match(b.getAttribute('data-tip'), new RegExp('user_code=' + CODE));
+    await S.bam(b); await S.ngat();
+    assert.deepEqual(S.post('/ssh/gitlab-mo').map((x) => x[1]), [{ url: want }], uri);
+  }
+});
+
+test('AC-674: link evil (cả khi có user_code trùng mã) → không có nút', async () => {
+  for (const uri of ['https://evil.io/oauth/device?user_code=' + CODE, GL + '.evil.io/oauth/device?user_code=' + CODE, 'http://gitlab.devops.systematicfunctions.com/oauth/device?user_code=' + CODE]) {
+    const S = await napGl(ma({ uri }));
+    assert.equal(S.$('[data-gl]'), null, uri);
+  }
 });

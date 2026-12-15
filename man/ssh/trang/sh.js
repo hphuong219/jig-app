@@ -375,6 +375,7 @@ function claudeMenu() {
 }
 // AC-645 (FR-301, D-G5): tab terminal đang chọn ở pha đăng nhập GitLab (mốc jig:gl-ma) → nút «Open GitLab sign-in» kèm user_code. Ẩn khi gl-xong,
 // gl-loi, mốc shell/tmux (cầu xoá gl), hay quá expires_in (tick vẽ lại khi nút đổi). Bấm: cầu kiểm lại origin rồi mở trình duyệt mặc định.
+// AC-674 (D-G18): g.uri là link đã có mã (L.glLink: user_code trong link trùng mã trên nút), POST /ssh/gitlab-mo gửi đúng link đó.
 const glNow = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? L.glNut((k.tabs || []).find((y) => y.id === s.id), now() / 1000) : null; };
 let glShown = '';
 function glBtn() {
