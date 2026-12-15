@@ -186,10 +186,17 @@ def owner_of(n: dict, kind: str) -> str:
     return next((str(r.get("name") or "") for r in n.get("parentRefs") or [] if isinstance(r, dict) and r.get("kind") == kind), "")
 
 
-def tree_summary(nodes: list) -> dict:
+def image_tag(images, repo: str) -> str:
+    """Tag của ảnh khớp repo trong danh sách image của pod (repo:v1.0.2@sha256:… → v1.0.2); không ảnh nào khớp thì rỗng, không lấy ảnh đầu (sidecar)."""
+    im = next((str(x) for x in images or [] if isinstance(x, str) and repo in x), "")
+    name = im.split("@", 1)[0].rsplit("/", 1)[-1]
+    return name.rsplit(":", 1)[-1] if ":" in name else ""
+
+
+def tree_summary(nodes: list, repo: str = "") -> dict:
     """FR-192, FR-193: tóm tắt resource-tree của một app cho bảng và chi tiết dòng. Chỉ tên, trạng thái, số đếm; không manifest, không value.
     ReplicaSet đang chạy là RS có pod (nhiều nhất, rồi mới nhất); không pod nào thì RS mới nhất. Pod: status là Status Reason của Argo
-    (CrashLoopBackOff, ContainerCreating, Terminating…), không có thì suy từ health; ready là health Healthy."""
+    (CrashLoopBackOff, ContainerCreating, Terminating…), không có thì suy từ health; ready là health Healthy. repo: thêm tag image của từng pod."""
     nodes = [n for n in nodes or [] if isinstance(n, dict)]
     pods = []
     for n in nodes:
@@ -197,7 +204,8 @@ def tree_summary(nodes: list) -> dict:
             continue
         info, h = info_of(n), (n.get("health") or {}).get("status") or ""
         pods.append({"ten": str(n.get("name") or ""), "tt": str(info.get("Status Reason") or POD_STATUS.get(h, h or "Unknown"))[:60], "ready": h == "Healthy",
-                     "khoi_dong": int(re.sub(r"\D", "", info.get("Restart Count", "")) or 0), "luc": str(n.get("createdAt") or ""), "rs": owner_of(n, "ReplicaSet"), "ns": str(n.get("namespace") or "")})
+                     "khoi_dong": int(re.sub(r"\D", "", info.get("Restart Count", "")) or 0), "luc": str(n.get("createdAt") or ""), "rs": owner_of(n, "ReplicaSet"), "ns": str(n.get("namespace") or ""),
+                     **({"tag": image_tag(n.get("images"), repo)} if repo else {})})
     pods.sort(key=lambda x: x["ten"])
     rss = [n for n in nodes if n.get("kind") == "ReplicaSet"]
     count = {}
@@ -237,7 +245,7 @@ def app_table(tag: str, env: str, repos: list[str]) -> None:
 
             def tree(row):
                 try:
-                    return row, tree_summary((A.req("GET", env, app_path(row["ten"], "/resource-tree"))[1] or {}).get("nodes") or []), ""
+                    return row, tree_summary((A.req("GET", env, app_path(row["ten"], "/resource-tree"))[1] or {}).get("nodes") or [], row["repo"]), ""
                 except SystemExit as e:
                     return row, None, error_kind(e.code, "")
                 except (OSError, TypeError, ValueError, AttributeError):

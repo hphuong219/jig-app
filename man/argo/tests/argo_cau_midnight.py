@@ -305,6 +305,45 @@ try:
           and len([g for g in GOI if g[2].endswith("/resource-tree")]) == n1 + 1 and argo.table("SIT") == t, r1)
     check("FR-193", "repo ngoài Project: từ chối, không gọi Argo", argo.table("SIT", True, "khong-co-repo").get("loi") == "repo" and len([g for g in GOI if g[2].endswith("/resource-tree")]) == n1 + 1)
 
+    # ── Cột Argo của màn Jenkins (nguon/argo/anh): image từng pod, chỉ ảnh khớp repo (không lấy sidecar), bỏ digest; không token ──
+    from nguon.argo import anh  # noqa: E402
+    with LOCK:
+        for n in NODES["sit-cfm-bff-portal"]:
+            if n["kind"] == "Pod":
+                n["images"] = ["reg/istio-proxy:1.20", "reg/bff-portal:rc-1.2.0@sha256:" + "a" * 64]
+    k = anh.rollout("SIT", ["bff-portal", "khong-co-repo"], True)
+    a = (k.get("app") or {}).get("bff-portal") or {}
+    check("JK-ARGO", "GET /jenkins/argo: sync, health, tag của app và tag từng pod (ảnh khớp repo, bỏ digest); repo ngoài Project bị bỏ; không token",
+          a.get("tag") == "rc-1.2.0" and a.get("sync") == "OutOfSync" and a.get("health") == "Degraded"
+          and [(p["ten"], p["tt"], p["ready"], p["tag"]) for p in a.get("pods") or []] == [("bff-portal-7f9c-aaaaa", "CrashLoopBackOff", False, "rc-1.2.0"), ("bff-portal-7f9c-bbbbb", "Running", True, "rc-1.2.0")]
+          and J_NP not in json.dumps(k), k)
+    check("JK-ARGO", "env lạ, không repo nào của Project: từ chối, không gọi Argo", anh.rollout("QA", ["bff-portal"]).get("loi") == "env" and anh.rollout("SIT", ["x"]).get("loi") == "repo")
+    check("JK-ARGO", "bảng của màn Argo không mang tag từng pod (chỉ trường đã khai)", all("tag" not in p for p in (argo.table("SIT", True).get("apps") or [{}])[0].get("pods") or []))
+
+    # ── Setup › Workspaces bỏ tick «Used»: màn Argo không đọc repo đó (bảng một env và bảng mọi env) ──
+    from cau import project  # noqa: E402
+    ED = {"ma": "eduai", "ten": "EduAI", "sm_tag": "eduai", "doi_chieu": False, "envs": ["SIT", "UAT"],
+          "repos": {r: {"nhom": "svc", "jenkins": "AEH/eduai/{env}/" + r, "gitlab": "aeh/eduai/" + r} for r in ("ai-store", "eaw-payment", "workshop-web")}}
+    keep = du_an.code()
+    ok_add = du_an.add(ED, select=False)
+    seen, real_child, real_run = [], argo.child, argo.subprocess.run
+    argo.child = lambda *params, **kw: (seen.append(params), {"apps": [], "trung": {}, "khong": []})[1]
+    argo.subprocess.run = lambda args, **kw: ((seen.append(tuple(args)), type("R", (), {"stdout": json.dumps({"bang": {}}), "returncode": 0})())[1]
+                                              if len(args) > 1 and str(args[1]).endswith("argo_token.py") else real_run(args, **kw))
+    try:
+        off = project.repos_used("eduai", ["ai-store"])
+        with du_an.scope("eduai"):
+            argo.table("SIT", True)
+            argo.argo_list(True)
+            only_off = argo.table("SIT", True, "ai-store")
+    finally:
+        argo.child, argo.subprocess.run = real_child, real_run
+        project.repos_used("eduai", [])
+        du_an.delete("eduai")
+    check("WS-USED", "bỏ tick ai-store: bảng Argo một env và bảng mọi env chỉ gửi repo đang dùng",
+          ok_add and du_an.code() == keep and off == {"ok": True} and len(seen) == 2 and all("ai-store" not in x and "eaw-payment" in x and "workshop-web" in x for x in seen), seen)
+    check("WS-USED", "đọc lại riêng dòng của repo đã tắt: từ chối như repo ngoài Project", only_off.get("loi") == "repo", only_off)
+
     # ── AC-289: Service links ──
     k = argo.links("sit-cfm-bff-portal")
     check("AC-289", "Service: http://<svc>.<ns>.svc.cluster.local:<port><context path của HTTPRoute>", k.get("svc") == [{"ten": "bff-portal", "ns": "sit", "kieu": "ClusterIP", "url": "http://bff-portal.sit.svc.cluster.local:3000/bff-portal", "port": 3000}], k)

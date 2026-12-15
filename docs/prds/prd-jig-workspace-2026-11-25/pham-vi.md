@@ -47,6 +47,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `sm_ds._run()` (PRD Jig Midnight FR-202, FR-204: `nguon/aws/sm_ds.py`, chạy `nguon/aws/sm_boto.py` trong venv) | Project | `owner.child_env`, kèm `--project` là tag của phạm vi; đệm danh sách qua `runner.memo` theo Project và profile | như trên |
 | `sm.run_compare()`, `sm._run_compare()` | Project | `owner.child_env`: `doi_chieu_env.py` đọc `SERVICES` theo JIG_DU_AN | như trên |
 | `argo.argo_list()`, `argo.child()` | Project | `owner.child_env` qua `child_env`; tag, env, repo lấy từ phạm vi | như trên |
+| `anh.rollout()` | Project | `owner.child_env` qua `child_env` của nguon/argo/anh.py (cột Argo của màn Jenkins); tag, env, repo lấy từ phạm vi | như trên |
 | `argo._list_guard`, `argo._list_locks` | Project | khoá theo `runner.counter_lock("argo-app")` bọc `runner.memo`: lời gọi đồng thời lúc đệm lạnh chờ rồi trúng đệm, một app-ds | `tests/argo_sync.py` (AC-322) |
 | `argo_log.lines()` | Project | `owner.child_env` qua `argo.child_env`; app, pod, container đã chốt thuộc app của bảng Project (Why?) | `tests/argo_log.py` |
 | `argo_log.follow()` | Project | Jig Midnight FR-198 Live tail: tiến trình con `argo_token.py log … follow` mang `owner.child_env` qua `argo.child_env`; luồng đọc ống mở bằng `owner.spawn`; pod đã chốt thuộc app của bảng Project (Why?); trang huỷ thì giết tiến trình con | `man/argo/tests/argo_cau_midnight.py` |

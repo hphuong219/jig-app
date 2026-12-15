@@ -160,6 +160,10 @@
   "^chi_app \\| lớp phủ aside\\.drawer nhãn \\| +\\| Other ref…$",
   "^chi_app \\| lớp phủ aside\\.drawer anatomy \\| +\\| div\\.callout\\.err\\.jk-tgl$"
  ],
+ "M-J14": [
+  "^chi_app \\| anatomy \\| +\\| .*>div\\.jk-ag(>.*)?$",
+  "^chi_app \\| nhãn \\| +\\| (Argo|After build|Checking Argo|Pods on Argo after the build succeeds: old image › new image)$"
+ ],
  "M-W7": [
   "^chi_app \\| (nhãn|anatomy) \\| +\\| (PT · .* · (waiting|rejected)|.*jk-stat\\.warn.*)$"
  ],
