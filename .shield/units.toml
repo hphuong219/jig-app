@@ -4604,7 +4604,7 @@ fr = ["FR-300"]
 round_born = 1
 chu = "jig-svc-ssh"
 title = "SSH trang: «Open Claude in Folder (Skip Permissions)…» ở menu chuột phải cây (kể cả ✻) và nút [data-claude]; hộp JIG.confirm danger; Huỷ không gửi; không Phiên không rơi sang /ssh/mo; bấm trái giữ chế độ thường"
-scope = ["man/ssh/**", "tests/ssh_midnight.test.cjs"]
-receipt_cmd = "node --test --test-name-pattern='AC-640' tests/ssh_midnight.test.cjs"
+scope = ["man/ssh/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-640' man/ssh/tests/ssh_midnight.test.cjs"
 falsifier = "Bỏ hộp mà POST claude-nguy đi ngay; Huỷ vẫn POST; bấm trái nút Claude/✻ gửi claude-nguy; không Phiên mà gọi /ssh/mo"
 after = ["AC-639"]
