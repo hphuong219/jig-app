@@ -6,6 +6,22 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-15
+
+### Cài đặt
+- Máy chạy 2.3.0: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Máy chạy 2.2.x bấm Check for Updates… một lần. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp vì cùng chứng chỉ «Jig Release Signing».
+
+### Thêm
+- Theme Storm (Setup › Appearance, thẻ thứ ba «Obsidian rain, distant lightning»): dùng token của Frost, có mưa (mặc định bật) và sét (mặc định tắt), chỉnh «Time between strikes» từ 5 đến 600 giây. Sét giữ giới hạn an toàn WCAG 2.3.1: không quá 3 chớp mỗi giây (AC-653..662).
+
+### Đổi
+- Frost: tuyết rơi hiện cả trên terminal SSH, không chặn gõ hay bấm chuột (D-F3).
+- Storm: mưa và sét cũng hiện trên terminal SSH như tuyết (AC-663).
+- Sét Storm dài hơn và sáng lâu hơn: tia kéo gần hết chiều cao màn hình, mỗi cú sáng khoảng 1 giây (AC-664).
+
+### Sửa
+- Setup › Appearance: hàng công tắc Lightning bị ẩn ở mọi theme nên không bật được sét; nay luôn hiện, ở theme khác Storm thì mờ kèm «Storm theme only» (AC-661).
+
 ## [2.3.0] - 2026-12-15
 
 ### Cài đặt
