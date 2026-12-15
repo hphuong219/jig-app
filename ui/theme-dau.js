@@ -1,11 +1,11 @@
 /* ui/theme-dau.js (F-L2, F-V2, D-F7): cầu (cau/server.py _send) chèn tệp này ngay sau <head> của MỌI trang HTML (shell, trang màn, 1.22, /ssh/tach, cửa sổ phụ),
    __THEMES__ là danh sách id theme có tệp ở ui/theme/ (midnight đứng đầu là mặc định). Chạy trước <style> đầu nên không có khung hình nào vẽ sai theme.
    Đặt trên <html>: data-theme (gốc của jig-giao-dien.ten_theme hợp lệ, không thì midnight), lớp jig-calm (motion = calm), jig-tuyet-tat (snow === false),
-   jig-mua-tat (rain === false), jig-set (lightning === true). Theme phái sinh (D-S13, PRD theme Storm 2026-12-15): GOC = { storm: 'frost' } — ten_theme 'storm'
+   jig-tuyet-dong (snow_dong === true, C-T3 AC-670), jig-mua-tat (rain === false), jig-set (lightning === true). Theme phái sinh (D-S13, PRD theme Storm 2026-12-15): GOC = { storm: 'frost' } — ten_theme 'storm'
    cho data-theme="frost" (bảng màu, mọi luật [data-theme="frost"] của các màn) + data-troi="storm" (trang trí riêng, ui/theme/storm.css); theme khác không có data-troi.
    Nghe storage (mọi document cùng origin) và jig-gd (document tự ghi): đổi bảng màu (gốc) thì bật html.jig-doi-theme ~360 ms để màu chuyển mượt
-   (không khi reduced-motion, Calm hay trang ẩn; Frost ↔ Storm không bật vì màu không đổi), rồi phát sự kiện window 'jig-theme' khi theme, snow, rain, lightning,
-   set_min, set_max hay motion đổi. detail { theme, goc, snow, rain, lightning, set_min, set_max, motion, doi } — mọi khoá liệt kê được (AC-660; JSON/spread đủ khoá).
+   (không khi reduced-motion, Calm hay trang ẩn; Frost ↔ Storm không bật vì màu không đổi), rồi phát sự kiện window 'jig-theme' khi theme, snow, snow_dong, rain, lightning,
+   set_min, set_max hay motion đổi. detail { theme, goc, snow, snow_dong, rain, lightning, set_min, set_max, motion, doi } — mọi khoá liệt kê được (AC-660, AC-670; JSON/spread đủ mười khoá).
    Cho màn (xterm SSH) và shell (tuyết, mưa, sét).
    window.JIG_THEME = { ds, doc(), ap(g?, muot?), goc(id) }: JIG.setTheme (ui/jig.js) gọi ap ở mọi khung cùng origin. Không mã màu ở đây.
    Trang màn trong #view của shell (iframe) có thêm html.jig-trong (V2-3: nền trong suốt ở Frost). */
@@ -18,19 +18,19 @@
   function giam(g) { if (g.motion === 'calm' || document.hidden) return true; try { return W.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function ap(g, muot) {
     g = g && typeof g === 'object' ? g : doc();
-    var t = id(g.ten_theme), go = goc(t), snow = g.snow !== false, rain = g.rain !== false, lightning = g.lightning === true, motion = g.motion === 'calm' ? 'calm' : 'full';
+    var t = id(g.ten_theme), go = goc(t), snow = g.snow !== false, dong = g.snow_dong === true, rain = g.rain !== false, lightning = g.lightning === true, motion = g.motion === 'calm' ? 'calm' : 'full';
     var smin = giay(g.set_min, 25), smax = giay(g.set_max, 60), doi = d.getAttribute('data-theme') !== go, x;
     if (smin > smax) { x = smin; smin = smax; smax = x; }
-    d.classList.toggle('jig-calm', motion === 'calm'); d.classList.toggle('jig-tuyet-tat', !snow);
+    d.classList.toggle('jig-calm', motion === 'calm'); d.classList.toggle('jig-tuyet-tat', !snow); d.classList.toggle('jig-tuyet-dong', dong);
     d.classList.toggle('jig-mua-tat', !rain); d.classList.toggle('jig-set', lightning);
     if (doi) {
       if (muot && !giam(g)) { d.classList.add('jig-doi-theme'); clearTimeout(hen); hen = setTimeout(function () { d.classList.remove('jig-doi-theme'); }, 400); }
       d.setAttribute('data-theme', go);
     }
     if (t !== go) d.setAttribute('data-troi', t); else if (d.removeAttribute) d.removeAttribute('data-troi');
-    var moi = [t, snow, rain, lightning, smin, smax, motion].join('|');
+    var moi = [t, snow, dong, rain, lightning, smin, smax, motion].join('|');
     if (cu !== null && moi !== cu) try {
-      W.dispatchEvent(new CustomEvent('jig-theme', { detail: { theme: t, goc: go, snow: snow, rain: rain, lightning: lightning, set_min: smin, set_max: smax, motion: motion, doi: doi } }));
+      W.dispatchEvent(new CustomEvent('jig-theme', { detail: { theme: t, goc: go, snow: snow, snow_dong: dong, rain: rain, lightning: lightning, set_min: smin, set_max: smax, motion: motion, doi: doi } }));
     } catch (e) { /* trình duyệt cũ */ }
     cu = moi;
     return t;
