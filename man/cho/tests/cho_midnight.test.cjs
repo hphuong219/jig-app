@@ -45,12 +45,13 @@ let n = 0;
 test.before(async () => { M = await import(pathToFileURL(path.join(G, 'ui/jig.js')).href); });
 const ngat = async (k = 4) => { for (let i = 0; i < k; i++) { await new Promise((r) => setImmediate(r)); } };
 
-/** Mở trang Waiting. dap: { '/cho/doc': obj|fn, … }; hash của shell; kho (localStorage) và phien (sessionStorage, cửa sổ mới = {}) trước. */
-async function mo(t, { dap = {}, hash = '#cho', store = {}, phien = {}, tick = true, phu = false } = {}) {
+/** Mở trang Waiting. theme: data-theme của <html> (Frost). dap: { '/cho/doc': obj|fn, … }; hash của shell; kho (localStorage) và phien (sessionStorage, cửa sổ mới = {}) trước. */
+async function mo(t, { dap = {}, hash = '#cho', store = {}, phien = {}, tick = true, phu = false, theme = '' } = {}) {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: NOW });
   Object.keys(kho).forEach((k) => delete kho[k]); Object.assign(kho, store);
   const ph = { ...phien }; Object.keys(phienKho).forEach((k) => delete phienKho[k]); Object.assign(phienKho, ph);
   const doc = taoDom({ tuTao: false }); doc.readyState = 'complete'; doc.hidden = false;
+  if (theme) doc.documentElement.dataset.theme = theme; // brandTheo, stepper đọc data-theme lúc vẽ
   const view = doc.createElement('main'); view.className = 'view'; view.id = 'view'; doc.body.append(view);
   window.document = doc;
   Object.assign(S, { calls: [], opened: [], rail: [], dock: [], prod: 0, doc, dap: { '/ma/nho': { nho: false }, ...dap } });
@@ -653,4 +654,110 @@ test('V2-CH (Frost giống zip, Authority 2026-12-15): thẻ nổi viền --fr-h
   for (const k of ["brandTheo('gitlab', 16)", "brandTheo('jenkins', 16)", "brandTheo('gitlab', 15)", 'brandTheo(t, 36)']) assert.ok(SRC.includes(k), k);
   assert.ok(!/[^.\w]brand\(/.test(SRC.replace(/\/\/.*$/gm, '')), 'không gọi brand() trực tiếp');
   assert.match(SRC, /addEventListener\?\.\('jig-theme'/);
+});
+
+// ── Cỡ và nét icon ở Frost (AC-641): cascade thu nhỏ trên DOM giả (không có trình duyệt). Chỉ luật đặt lên chính svg (width, height, stroke-width) ở
+// ui/ui.css (@layer ui) và man/cho/trang/cho.css (@layer man, thắng ui bất kể độ đặc hiệu, cau/pages.py): lớp → độ đặc hiệu → thứ tự. Tiền tố
+// html[data-theme="frost"] chỉ áp khi theme là frost (cộng 0,1,1). Không có luật thì rơi về thuộc tính width/stroke-width của svg, không có nữa là
+// 'auto' (trình duyệt vẽ 300×150).
+const LUAT_SVG = (() => {
+  const ra = [];
+  [['ui/ui.css', 0], ['man/cho/trang/cho.css', 1]].forEach(([f, lop]) => {
+    const css = fs.readFileSync(path.join(G, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const kb = {};
+      for (const d of m[2].split(';')) { const [k, ...v] = d.split(':'); if (['width', 'height', 'stroke-width'].includes(k.trim())) kb[k.trim()] = v.join(':').trim(); }
+      if (!Object.keys(kb).length) continue;
+      for (let s of m[1].trim().split(/,(?![^(]*\))/)) {
+        s = s.trim(); const frost = s.startsWith('html[data-theme="frost"] ');
+        if (frost) s = s.slice(25);
+        const cuoi = s.split(/[\s>]+/).pop();
+        if (!/^(svg|circle)\b|^\.ico\b|^\.jk-ring\b/.test(cuoi)) continue;
+        if (/:(hover|focus|active)/.test(s)) continue;
+        const dh = [(s.match(/#[\w-]+/g) || []).length, (s.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) || []).length + (frost ? 1 : 0), (s.match(/(^|[\s>])[a-z][\w-]*/g) || []).length + (frost ? 1 : 0)];
+        ra.push({ s, frost, lop, dh, thu: ra.length, kb });
+      }
+    }
+  });
+  return ra;
+})();
+const doSvg = (el, theme) => {
+  const ap = LUAT_SVG.filter((r) => (!r.frost || theme === 'frost') && el.matches(r.s))
+    .sort((a, b) => a.lop - b.lop || a.dh[0] - b.dh[0] || a.dh[1] - b.dh[1] || a.dh[2] - b.dh[2] || a.thu - b.thu);
+  const lay = (k) => {
+    const r = ap.filter((x) => k in x.kb).pop();
+    if (r) return r.kb[k];
+    const a = el.getAttribute(k);
+    return k === 'stroke-width' ? a || '' : a ? a + 'px' : 'auto';
+  };
+  return { w: lay('width'), h: lay('height'), net: lay('stroke-width') };
+};
+// Chỗ của svg: lớp của tới 3 tổ tiên gần nhất có lớp, đủ để đọc bảng
+const lopCua = (n) => '.' + n.getAttribute('class').trim().split(/\s+/).join('.');
+const choSvg = (el) => {
+  const ra = [];
+  for (let p = el.parentNode; p && ra.length < 3 && p.tagName !== 'MAIN'; p = p.parentNode) if (p.getAttribute && p.getAttribute('class')) ra.unshift(lopCua(p));
+  return ra.join(' > ') + ' > svg' + (el.getAttribute('class') ? lopCua(el) : '');
+};
+// Mọi cảnh có icon của màn: tab Jenkins có hàng (UAT), env rỗng có nút nhảy env (PT), Jenkins không env, tab GitLab có MR vừa duyệt (.ch-done),
+// GitLab rỗng kèm dòng info của .ch-other, danh sách việc ở workspace khác mở (.ch-orow có .ch-age, .ch-act)
+async function bangIcon(t, theme) {
+  const bang = [];
+  const thu = (s) => s.$$('#view svg').forEach((el) => bang.push({ cho: choSvg(el), el, ...doSvg(el, theme) }));
+  let s = await mo(t, { theme, dap: { '/cho/doc': DOC() } }); thu(s);
+  bam(s.$('.ch-envseg [data-env=PT]')); await ngat();
+  assert.ok(s.$('.ch-okring svg') && s.$('[data-goenv] svg'), 'env rỗng: vòng OK, nút nhảy env'); thu(s); t.mock.timers.reset();
+  s = await mo(t, { theme, dap: { '/cho/doc': DOC({ envs: [], build: [], dem: 2 }) } });
+  assert.ok(s.$('.ch-empty svg'), 'Jenkins rỗng: icon thẻ rỗng'); thu(s); t.mock.timers.reset();
+  s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC(), '/cho/mr/duyet': { kq: [{ pid: 7, iid: 1, ten: 'cfm-api !1', ok: true }] } } });
+  bam(s.$('[data-k="cfm-api !1"] [data-act=approve]')); await ngat();
+  bam(s.$('.modal').querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
+  assert.ok(s.$('.ch-done svg'), 'MR vừa duyệt: .ch-done'); thu(s); t.mock.timers.reset();
+  s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [], dem: 3, ngoai: { ds: [], dem: 0, loi: ['Pay'], dang_doc: [] } }) } });
+  assert.ok(s.$('.ch-other>svg') && s.$('.ch-empty svg'), 'info của .ch-other, icon thẻ rỗng GitLab'); thu(s); t.mock.timers.reset();
+  globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }];
+  try {
+    const ds = [{ loai: 'build', du_an: 'pay', ten: 'Pay Core', url: 'https://jk/p/1/', id: 'i', env: 'PREPROD', repo: 'pay-api', so: 9, ai: 'An Vo', luc: NOW - 5 * 6e4, rc_tag: 'v2', image_tag: '' }];
+    s = await mo(t, { theme, dap: { '/cho/doc': DOC({ ngoai: { ds, dem: 1, loi: [], dang_doc: [] } }) } });
+    bam(s.$('.ch-other [data-other]'));
+    assert.ok(s.$('.ch-orow .ch-age svg') && s.$('.ch-orow .ch-act svg'), 'hàng việc ở workspace khác'); thu(s); t.mock.timers.reset();
+  } finally { globalThis.WS_DS = undefined; }
+  return bang;
+}
+
+// Vai của svg trong màn (thứ tự kiểm quan trọng: vai cụ thể trước .btn chung)
+const vaiSvg = (el) => {
+  const c = (q) => el.closest(q);
+  if (c('.page-head .brand-badge')) return 'huy-hieu';
+  if (el.matches('.jk-ring')) return 'live-ring';
+  for (const [q, v] of [['.jk-step', 'step'], ['.tabs', 'tab'], ['.ch-done', 'done'], ['.ch-okring', 'okring'], ['.ch-empty', 'empty'], ['.ch-age', 'age'], ['.ch-act', 'act'], ['.ch-jempty .btn', 'jempty-btn']]) if (c(q)) return v;
+  if (el.parentNode && el.parentNode.matches('.ch-other')) return 'info';
+  const b = c('.btn');
+  return b ? (b.classList.contains('sm') ? 'btn-sm' : 'btn') : 'khac';
+};
+// Bảng Midnight lấy từ cho.css trước khi thêm luật icon Frost (2026-12-15). «auto»: không luật nào ghim cỡ (info của .ch-other ở Midnight vẫn vậy, ngoài AC)
+const MIDNIGHT_ICON = ['act 13px 1.8', 'age 13px 1.8', 'btn 15px ', 'btn 15px 1.8', 'btn-sm 15px 1.8', 'done 11px 2.6', 'empty 36px ', 'huy-hieu auto 1.8', 'info auto 1.8', 'jempty-btn 13px 1.8',
+  'live-ring 16px ', 'okring 24px 2.4', 'step 11px ', 'step 11px 1.8', 'tab 12px ', 'tab 16px '];
+const tomBang = (bang) => [...new Set(bang.map((x) => `${vaiSvg(x.el)} ${x.w} ${x.net}`))].sort();
+
+test('AC-651 Icon Frost: mọi svg của màn có cỡ thuộc {12, 15, 16, 20} px, nét 1.8; miễn .btn thường và icon tab 18, huy hiệu đầu trang 24, vòng liveChip (phần chung); Midnight giữ nguyên', async (t) => {
+  // Frost: cỡ theo vai (người dùng chốt 2026-12-15): clock 12, .ch-done 12, nút nhỏ 15, info 16, vòng OK và thẻ rỗng 20
+  const MUON = { age: 12, done: 12, step: 12, act: 15, 'jempty-btn': 15, 'btn-sm': 15, info: 16, okring: 20, empty: 20, btn: 18, tab: 18, 'huy-hieu': 24 };
+  const fr = await bangIcon(t, 'frost');
+  const vai = new Set(fr.map((x) => vaiSvg(x.el)));
+  for (const v of ['age', 'done', 'act', 'jempty-btn', 'btn-sm', 'info', 'okring', 'empty']) assert.ok(vai.has(v), 'cảnh thử phủ vai ' + v);
+  for (const x of fr) {
+    const v = vaiSvg(x.el);
+    if (v === 'live-ring') continue; // ui/jig.js liveChip, stroke 2.6 ở ui.css: phần chung, giữ
+    assert.ok(v in MUON, 'svg chưa có vai: ' + x.cho);
+    assert.equal(x.w, MUON[v] + 'px', `${x.cho}: rộng`); assert.equal(x.h, MUON[v] + 'px', `${x.cho}: cao`);
+    if (!['btn', 'tab', 'huy-hieu'].includes(v)) assert.ok([12, 15, 16, 20].includes(MUON[v]));
+    assert.equal(x.net, '1.8', `${x.cho}: nét`);
+  }
+  // .ch-done vẽ như ô stepper s-done của Frost (vòng 20, viền 1 px màu ok 60 %, nền --fr-ok-bg)
+  const css = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8');
+  assert.ok(css.includes('html[data-theme="frost"] .ch-done{width:20px;height:20px;border:1px solid color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}'));
+  // Midnight: bảng (vai, cỡ, nét) như trước khi thêm luật Frost
+  t.mock.timers.reset();
+  assert.deepEqual(tomBang(await bangIcon(t, '')), MIDNIGHT_ICON);
 });
