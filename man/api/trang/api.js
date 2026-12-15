@@ -19,7 +19,7 @@
 // Run folder, Run flow to here, Run again của request dùng Keycloak tắt (JIG.prodGate), lý do bằng chữ ở callout #pg-keycloak đầu card request
 // (nút trỏ aria-describedby vào đó) kèm Edit login (ngăn kéo API settings tại Keycloak) và Check again (lai:true). Request không đăng nhập vẫn gửi được.
 // #api/keycloak (Setup › Edit login): mở ngăn kéo, cuộn tới Keycloak, focus Realm PROD (Server khi còn rỗng), rồi setSub('').
-import { JIG, html, esc, icon, brand, HIGH } from '/ui/jig.js';
+import { JIG, html, raw, esc, icon, brandTheo, HIGH } from '/ui/jig.js';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
 const READS = ['GET', 'HEAD'];
@@ -37,6 +37,16 @@ const CHECK_CMP = [['bang', 'equals'], ['khac', 'not equals'], ['co', 'exists'],
 const TAKE_FROM = [['json', 'JSON path'], ['header', 'Header'], ['status', 'Status']];
 
 let el = null, ctxEnvs = [];
+// Frost (V2-AP): logo Postman trong màn dựng theo theme (brandTheo: Frost icon nét đơn sắc, Midnight đúng brand() cũ). Icon nét mang thêm lớp .brand để luật
+// prototype của chỗ đặt (.ap-empty .ico.brand: cỡ, shFloatAp) vẫn áp. Đổi theme lúc chạy: vẽ lại tại chỗ, không dựng lại cột hay Response.
+const logo = (size) => raw(String(brandTheo('postman', size)).replace('class="ico "', 'class="ico brand"'));
+let themeOn = false;
+const relogo = () => {
+  if (!el) return;
+  for (const [sel, size] of [['.ap-coll-h > svg', 18], ['.ap-empty > svg', 36]]) {
+    el.querySelectorAll(sel).forEach((x) => { const t = document.createElement('template'); t.innerHTML = String(logo(size)); x.replaceWith(t.content.firstChild); });
+  }
+};
 const S = {
   C: { goc: {}, bien: {}, kc: { realm: {} }, req: [], bo: {}, envs: [] }, loaded: false, loi: '',
   V: { ten: [], secret: [], chay: [] }, cur: '', sel: null, work: null, base: '', tab: 'body', rtab: 'pretty',
@@ -167,6 +177,7 @@ async function loadVars() {
 // ── Dựng màn ──
 function render(host, ctx) {
   el = host; ctxEnvs = JIG.withProd(ctx.envs || [], true); // AC-415 (D-80): màn API luôn có PROD, đúng một lần, ở cuối
+  if (!themeOn) { themeOn = true; window.addEventListener('jig-theme', relogo); }
   S.cur = JIG.store.get('api-bo-' + project(), '');
   const side = gd().ben === 'phai' ? 'right' : 'left';
   host.innerHTML = String(JIG.pageHead({ brandName: 'postman', title: 'API', sub: esc(subLine()), actions: html`<button class="btn" data-import>${icon('download')}Import collection</button>` }))
@@ -234,7 +245,7 @@ function refresh() { const p = el && el.querySelector('.page-head p'); if (p) p.
 // Đầu cột như prototype (logo, tên collection, số request); cả cụm tên và số là một nút không lớp riêng mở menu của màn (D-19: chức năng 1.22 vào mục menu)
 function drawColl() {
   const box = el.querySelector('[data-collh]'), n = S.C.req.length ? reqsOf(S.cur).length : 0;
-  box.innerHTML = `${brand('postman', 18)}<button type="button" data-colls aria-haspopup="menu"><b>${esc(S.C.req.length || collections().length ? collLabel(S.cur) : 'Requests')}</b><span class="faint">${n}</span></button>`;
+  box.innerHTML = `${logo(18)}<button type="button" data-colls aria-haspopup="menu"><b>${esc(S.C.req.length || collections().length ? collLabel(S.cur) : 'Requests')}</b><span class="faint">${n}</span></button>`;
   const cb = box.querySelector('[data-colls]');
   cb.onclick = () => menu(cb);
 }
@@ -596,7 +607,7 @@ function drawRes(loading) {
   if (S.flow) { drawFlow(box); return; }
   if (loading) { box.innerHTML = '<div class="ap-res-h"><b>Response</b><span class="ap-prog"></span></div><div class="ap-res-body"><div class="skel" style="width:30%"></div><div class="skel" style="width:55%;margin-top:10px"></div><div class="skel" style="width:42%;margin-top:10px"></div></div>'; return; }
   if (S.err) { box.innerHTML = `<div class="ap-res-h"><b>Response</b></div><div class="callout err ap-err">${icon('alert')}<span>${esc(S.err)}</span></div>`; return; }
-  if (!S.last) { box.innerHTML = `<div class="ap-res-h"><b>Response</b></div><div class="empty ap-empty">${brand('postman', 36)}<b>Send the request to see the response</b><span><kbd>⌘</kbd> <kbd>↵</kbd> sends from anywhere in the request</span></div>`; return; }
+  if (!S.last) { box.innerHTML = `<div class="ap-res-h"><b>Response</b></div><div class="empty ap-empty">${logo(36)}<b>Send the request to see the response</b><span><kbd>⌘</kbd> <kbd>↵</kbd> sends from anywhere in the request</span></div>`; return; }
   const k = S.last.k, code = k.ma_http, tier = code < 300 ? 'ok' : code < 500 ? 'warn' : 'err', size = k.co || 0;
   const text = k.nhi_phan ? `Binary response, ${size} bytes.` : k.than ? null : '(empty body)';
   // AC-457: tab hiện thật (response lớn chưa bấm Pretty thì Raw); Raw đặt bằng textContent, không dựng chuỗi HTML; HTML đã tô giữ trong S.last
@@ -749,7 +760,7 @@ async function openImport() {
   let paste = null, file = null, bao = null, st = null, again = {};
   const built = mau.length ? `<div class="ap-imp-mau"><b>Built into Jig</b>${mau.map((m, i) => `<div><span>${esc(`${m.so} requests. ${m.mo_ta}${S.C.req.some((r) => r.bo === m.ten) ? ' Importing again replaces the copy you have.' : ''}`)}</span><button class="btn sm" data-mau="${i}" aria-label="Import built-in collection ${esc(m.ten)}">Import ${esc(m.ten)}</button></div>`).join('')}</div>` : '';
   const shown = JIG.modal({
-    title: `${brand('postman', 20)} Import collection`, // bề rộng mặc định của modal prototype (520 px, L1)
+    title: `${logo(20)} Import collection`, // bề rộng mặc định của modal prototype (520 px, L1)
     body: `<div class="ap-imp">${built}<p>Pick a <code>.postman_collection.json</code> and its <code>.env.json</code>. Jig keeps the env's variables on this Mac, not in the collection file.</p>`
       + `<p class="faint">Export from Postman as Collection v2.1, or export an environment. A collection with the same name replaces the old one. Jig does not run Postman scripts: setting variables from the response and common checks become rules you can edit, other lines are kept as notes.</p>`
       + `<textarea class="input ap-ta" data-paste placeholder="or paste the JSON here" aria-label="Postman JSON" spellcheck="false"></textarea>`

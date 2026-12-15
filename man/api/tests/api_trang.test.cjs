@@ -1019,3 +1019,15 @@ test('AC-415 đã chọn PROD trong cửa sổ (Q-415-2), Project không cờ PR
     assert.ok(!toasts().slice(n0).some((t) => /No PROD here/.test(t)), 'không báo No PROD here');
   } finally { xongLow(cu); }
 });
+
+test('F-AP1, F-AP2 (PRD theme Frost 2026-12-14, tĩnh): Frost chỉ THÊM luật dưới html[data-theme="frost"]; rê tên collection gạch chân; apProg có quầng; luật prototype giữ nguyên', () => {
+  const i = CSS.indexOf('/* ── Theme Frost');
+  assert.ok(i > 0, 'có khối Frost ở cuối api.css');
+  const fr = CSS.slice(i).replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const l of fr.split('}').map((x) => x.trim()).filter(Boolean)) assert.match(l, /^html\[data-theme="frost"\] /, 'mọi luật Frost mang html[data-theme="frost"]: ' + l.slice(0, 60));
+  assert.match(fr, /html\[data-theme="frost"\] \.ap-coll-h>button:hover b,html\[data-theme="frost"\] \.ap-coll-h>button\[data-pop\] b\{text-decoration:underline;/, 'F-AP2: rê/menu mở có gạch chân (Frost --accent-ink gần --ink)');
+  assert.match(fr, /html\[data-theme="frost"\] \.ap-prog\{filter:drop-shadow\(0 0 3px var\(--accent\)\)\}/, 'F-AP1: vệt apProg có quầng');
+  assert.doesNotMatch(fr, /@keyframes|animation/, 'không định nghĩa lại keyframe');
+  assert.ok(CSS.slice(0, i).includes('.ap-prog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:apProg .9s linear infinite}'), 'luật gốc .ap-prog không đổi');
+  assert.ok(CSS.slice(0, i).includes('.ap-coll-h>button:hover b,.ap-coll-h>button[data-pop] b{color:var(--accent-ink)}'), 'luật gốc rê collection không đổi');
+});
