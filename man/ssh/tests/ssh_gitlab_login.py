@@ -19,6 +19,7 @@ AC-642 (D-G1..G3, D-G8, C-G1..C-G3): tab mới tự login hoặc mượn token c
     python3 man/ssh/tests/ssh_gitlab_login.py AC-644
     python3 man/ssh/tests/ssh_gitlab_login.py AC-645
     python3 man/ssh/tests/ssh_gitlab_login.py AC-647
+    python3 man/ssh/tests/ssh_gitlab_login.py AC-648
 
 AC-644 (D-G7): tab Claude (cả Skip Permissions, cả Host không tmux) chỉ gõ claude khi shell đã có token; login hỏng thì không gõ, in CLAUDE_NOT_STARTED.
 - claude giả ghi giờ, đối số và TÊN biến GITLAB_LOGIN_* nó thấy; gitlab-login giả chờ (cham) hay thoát 1 (fail).
@@ -36,6 +37,10 @@ AC-645 (D-G5, D-G8, C-G2, C-G4): nút «Open GitLab sign-in» kèm user_code.
 AC-647: End on Host (và ✕ tab cuối, cùng POST /ssh/tat tren_host) thu hồi mỗi token khác nhau còn hạn của các phiên Mac này TRƯỚC khi tắt;
 ✕ tab không cuối, Detach/Disconnect (Host có tmux), hết giờ: không. Host không tmux: tab chết (HUP hay thoát shell) thì logout token của tab.
 - tmux thật ở «Mac» và «Host» (-L jig), remote_run giả chạy tại chỗ (hay im lặng); gitlab-login giả ghi «<số token> s=<số phiên Host lúc logout>».
+
+AC-648: đổi Project/Workspace không đổi tên phiên, không login lại; jig-fork (CAU_SSH_DK riêng, build-app.sh) login riêng, không mượn token của Jig.
+- Tiến trình con đổi Workspace/Project thật (cau.workspaces, cau.project) trong DEVOPS_TOOL_HOME tạm, in lệnh Host sau mỗi bước; tiến trình con thứ hai là fork.
+- tmux thật ở «Host» (-L jig chung cho Jig và fork): Reconnect sau đổi Workspace nối đúng phiên cũ; fork cùng số pane không nhận phiên Jig, login lần nữa.
 """
 import json
 import os
@@ -1321,7 +1326,184 @@ def ac647() -> None:
             os.environ["TMUX_TMPDIR"] = saved[2]
 
 
-GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647}
+# AC-648: tiến trình con mang Jig (hay jig-fork) đổi Workspace/Project thật (cau.workspaces, cau.project) trong DEVOPS_TOOL_HOME tạm, rồi in lệnh Host
+# của tab. Chạy riêng vì DEVOPS_TOOL_HOME (jig_cfg.ROOT) đọc lúc nạp: tiến trình test này không được ghi vào workspace.json thật của máy.
+CHILD_648 = r"""
+import json, sys
+import du_an
+from cau import config, project, workspaces
+from man.ssh.cau import host_tmux, terminal, workspace
+H, D, mode = sys.argv[1], sys.argv[2], sys.argv[3]
+def snap():
+    return {"prefix": host_tmux.host_tmux_prefix(H), "ten": host_tmux.host_tmux_name(H, "%21"), "lenh": host_tmux.script_host_tmux(H, D),
+            "claude": host_tmux.script_host_tmux(H, D, True), "cmd": terminal.host_command_text(H, D), "bat": workspace.gitlab_login_on(H),
+            "da": du_an.selected()["ma"], "ws": workspaces.saved()["ma"]}
+out = {"dk": str(config.SSH_CONTROL_DIR)}
+if mode == "doi":
+    out["s"] = [snap()]
+    a = workspaces.store({"ten": "WS A", "mau": 1, "du_an": ["pay"], "cong_cu": ["ssh"]}).get("ma")
+    b = workspaces.store({"ten": "WS B", "mau": 2, "du_an": ["pay", "tool"], "cong_cu": ["ssh"]}).get("ma")
+    out["ma"] = [a, b]
+    out["r"] = []
+    for step in (lambda: workspaces.switch(a), lambda: workspaces.switch(b, "tool"), lambda: project.changed("pay"), lambda: workspaces.switch("")):
+        out["r"].append(bool(step().get("ok")))
+        out["s"].append(snap())
+elif mode == "fork":
+    out["s"] = [snap()]
+    out["ds"] = host_tmux.script_host_tmux_list(H, "")
+    out["thoat"] = host_tmux.script_host_gitlab_logout(H)
+print(json.dumps(out))
+"""
+
+
+def ac648() -> None:
+    C = "AC-648"
+    H = "dev-app-01"
+    (TMP / "bin").mkdir(exist_ok=True)
+    GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
+    GL.chmod(0o755)
+    if not workspace.gitlab_login_on(H):
+        workspace.ssh_gitlab_login_set(H, True)
+    for name in ("gl-fmt", "gl-uri", "gl-code", "gl-thoat", "gl-thoat-mode"):
+        (TMP / name).unlink(missing_ok=True)
+    (TMP / "gl-mode").write_text("ok", encoding="utf-8")
+    p = host_tmux.host_tmux_prefix(H)  # Jig: $CAU_SSH_DK = TMP/dk, may-id ở TMP
+    home = TMP / "home-648"
+    (home / "a").mkdir(parents=True, exist_ok=True)
+    goc = TMP / "goc-648"
+    (goc / ".skills/jenkins/scripts").mkdir(parents=True, exist_ok=True)
+    (goc / ".skills/jenkins/scripts/jenkins.py").write_text("")
+    rp = lambda ma, *ten: {t: {"nhom": "nhom-" + ma, "jenkins": f"{ma}/{{env}}/{t}", "gitlab": f"g/{ma}/{t}"} for t in ten}
+    (goc / "du-an.json").write_text(json.dumps({"dang": "pay", "ghi_de": {}, "ds": [
+        {"ma": "pay", "ten": "Pay", "sm_tag": "tag-pay", "envs": ["SIT", "UAT"], "gitlab_nhom": "g/pay", "repos": rp("pay", "svc")},
+        {"ma": "tool", "ten": "Tool", "sm_tag": "tag-tool", "envs": ["DEV", "UAT"], "gitlab_nhom": "g/tool", "repos": rp("tool", "svc")}]}), encoding="utf-8")
+    src = (ROOT / "build-app.sh").read_text(encoding="utf-8")
+    fm, dm = re.search(r'F="\$HOME/([^"]+)"', src), re.search(r"CAU_SSH_DK=\$F/(\S+)", src)
+    fork_dk = home / fm.group(1) / dm.group(1) if fm and dm else None
+
+    def child(mode: str, dk) -> dict:
+        env = {k: v for k, v in os.environ.items() if k not in ("JIG_DU_AN", "CAU_SSH_DK", "CLAUDECODE")}
+        env.update(HOME=str(home), DEVOPS_TOOL_HOME=str(goc), PYTHONPATH=str(ROOT), CAU_MA_TEP=str(TMP / "cfg-648/ma.json"),
+                   CAU_KHOA_APP_TEP=str(TMP / "cfg-648/app.khoa"), JIG_SECURITY_BIN=str(ROOT / "tests/fake_security.py"), JIG_KEYCHAIN=str(TMP / "jig-648.keychain"))
+        if dk is not None:
+            env["CAU_SSH_DK"] = str(dk)
+        r = subprocess.run([sys.executable, "-c", CHILD_648, H, str(home / "a"), mode], cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=60)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError):
+            return {"loi": r.stderr[-400:]}
+
+    # 1. Đổi Workspace và Project thật: tên phiên, lệnh Host (tab thường, tab Claude, lệnh terminal) và công tắc GitLab không đổi
+    d = child("doi", TMP / "dk")
+    s = d.get("s") or []
+    keys = ("prefix", "ten", "lenh", "claude", "cmd", "bat")
+    check(C, "Workspace và Project đổi thật (A → B kèm Project tool → Project pay → All projects)",
+          d.get("r") == [True] * 4 and len(s) == 5 and s[1]["ws"] == d["ma"][0] and s[2]["ws"] == d["ma"][1] and s[2]["da"] == "tool"
+          and s[3]["da"] == "pay" and s[4]["ws"] == "", d.get("r") or d.get("loi"))
+    check(C, "đổi Workspace/Project: tên phiên, prefix, lệnh Host (tab thường, tab Claude, lệnh terminal), công tắc GitLab giữ nguyên từng bước",
+          len(s) == 5 and all(x[k] == s[0][k] for x in s for k in keys) and s[0]["prefix"] == p and s[0]["bat"] is True,
+          [k for k in keys if s and any(x[k] != s[0][k] for x in s)])
+    check(C, "prefix chỉ gồm mã Mac và Host (không mã Project/Workspace)",
+          re.fullmatch(rf"jig-[0-9a-f]{{8}}-{re.escape(machines.session_name(H))}-", p) is not None
+          and not re.search(r"\bdu_an\b|\bworkspaces\b|import[^\n]*\bproject\b", (ROOT / "man/ssh/cau/host_tmux.py").read_text(encoding="utf-8")), p)
+
+    # 2. jig-fork: CAU_SSH_DK riêng (build-app.sh, chỉ đọc) → may-id riêng → prefix khác; công tắc của fork là tệp riêng (mặc định BẬT)
+    jig_default = child("duong", None).get("dk")
+    f = child("fork", fork_dk) if fork_dk else {}
+    fs = (f.get("s") or [{}])[0]
+    check(C, "build-app.sh: fork có CAU_SSH_DK riêng, may-id nằm ở thư mục khác Jig (~/.config/fa-cau)",
+          fork_dk is not None and jig_default == str(home / ".config/fa-cau/ssh") and f.get("dk") == str(fork_dk)
+          and Path(jig_default).parent != fork_dk.parent and (fork_dk.parent / "may-id").is_file(), [jig_default, f.get("dk")])
+    pf = fs.get("prefix", "")
+    check(C, "fork: prefix khác Jig, không phải tiền tố của nhau; lệnh Host, danh sách phiên, lệnh thu hồi của fork chỉ mang prefix fork",
+          pf and pf != p and not pf.startswith(p) and not p.startswith(pf) and fs.get("bat") is True and shlex.quote(pf) in fs.get("lenh", "")
+          and shlex.quote(p) not in fs.get("lenh", "") and shlex.quote(pf) in f.get("ds", "") and shlex.quote(pf) in f.get("thoat", "")
+          and p not in fs.get("lenh", "") + f.get("ds", "") + f.get("thoat", ""), [p, pf])
+
+    # 3. tmux thật trên «Host» (-L jig dùng chung cho Jig và fork như khi cùng tài khoản Host)
+    real_tmux = shutil.which("tmux")
+    if not real_tmux:
+        check(C, "máy chạy test có tmux (ca tmux thật)", False)
+        return
+    tbin = TMP / "tbin-648"
+    tbin.mkdir(exist_ok=True)
+    (tbin / "tmux").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(TMP / 'tmux-argv-648'))}\nexec {shlex.quote(real_tmux)} \"$@\"\n")
+    (tbin / "tmux").chmod(0o755)
+    env = {"PATH": f"{tbin}:{TMP / 'bin'}:/usr/local/bin:/usr/bin:/bin", "HOME": str(home), "SHELL": "/bin/sh", "TMUX_TMPDIR": str(TMP), "LANG": "C.UTF-8"}
+    outer = [real_tmux, "-L", "ngoai-648", "-f", "/dev/null"]
+    inner = [real_tmux, "-L", host_tmux.HOST_TMUX_SOCK]
+
+    def tx(argv, **kw):
+        return subprocess.run(argv, env=env, capture_output=True, text=True, timeout=10, **kw)
+
+    def sessions() -> dict:
+        out = tx([*inner, "list-sessions", "-F", "#{session_name} #{session_attached}"]).stdout
+        return dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
+
+    def open_tab(num: int, script: str, prefix: str) -> str:
+        f = TMP / f"lenh-648-{prefix[4:12]}-{num}"
+        f.write_text(script, encoding="utf-8")
+        tx([*outer, "new-window", "-t", "=o:", f"exec /bin/sh -c \"$(cat {shlex.quote(str(f))})\" jig {num}"], check=True)
+        name = prefix + str(num)
+        wait(lambda: sessions().get(name) == "1", 15)
+        return name
+
+    def detach(name: str) -> None:
+        tx([*inner, "detach-client", "-s", f"={name}"])
+        wait(lambda: sessions().get(name) == "0", 5)
+
+    def token_of(name: str) -> str:
+        out = tx([*inner, "show-environment", "-t", f"={name}", "GITLAB_LOGIN_TOKEN"]).stdout.strip()
+        return out.removeprefix("GITLAB_LOGIN_TOKEN=") if out.startswith("GITLAB_LOGIN_TOKEN=glt-") else ""
+
+    def pid_of(name: str) -> str:
+        return tx([*inner, "display-message", "-p", "-t", f"={name}:", "#{pane_pid}"]).stdout.strip()
+
+    lenh = lambda i: s[i]["lenh"] if len(s) == 5 else host_tmux.script_host_tmux(H, str(home / "a"))
+    try:
+        tx([*outer, "new-session", "-d", "-s", "o", "-x", "120", "-y", "30", "sleep 600"], check=True)
+        start = len(gl_calls())
+        # Jig, Workspace A: tab 21 login một lần
+        t21 = open_tab(21, lenh(1), p)
+        time.sleep(1)  # respawn-pane chạy ngay sau attach: đọc pane_pid của shell đã dựng lại
+        tok21, pid21 = token_of(t21), pid_of(t21)
+        check(C, "Jig tab 21 (Workspace A): login 1 lần, phiên mang token", gl_asks(start) == ["login"] and tok21.startswith("glt-FAKE-"), [gl_calls()[start:], tok21[:10]])
+        # Đổi sang Workspace B / Project tool rồi Reconnect cùng pane: cùng phiên, không login, shell cũ giữ nguyên
+        detach(t21)
+        names_before = sorted(sessions())
+        open_tab(21, lenh(2), p)
+        check(C, "sau đổi Workspace: list-sessions không có tên mới, Reconnect nối đúng phiên cũ, không login, không dựng lại shell, token giữ nguyên",
+              sorted(sessions()) == names_before == [t21] and sessions().get(t21) == "1" and gl_asks(start) == ["login"]
+              and pid_of(t21) == pid21 != "" and token_of(t21) == tok21, [sorted(sessions()), names_before, gl_calls()[start:]])
+        # Đổi Project trong Workspace B: tab mới mượn token của tab 21 (cùng prefix), không login
+        t22 = open_tab(22, lenh(3), p)
+        check(C, "sau đổi Project: tab mới cùng prefix, mượn token của tab 21, không login lại",
+              sessions().get(t22) == "1" and gl_asks(start) == ["login"] and token_of(t22) == tok21, [sorted(sessions()), gl_calls()[start:]])
+        # jig-fork mở Host đó, cùng số pane 21 (fork có tmux Mac riêng nên số pane có thể trùng): phiên Jig 21 đang không ai nối và nhận được
+        detach(t21)
+        before_fork = len(gl_calls())
+        f21 = open_tab(21, fs.get("lenh", ""), pf) if pf else ""
+        check(C, "fork cùng số pane: phiên riêng tên fork, không nối/nhận/đổi tên phiên Jig (vẫn không ai nối)",
+              bool(pf) and sessions().get(f21) == "1" and sessions().get(t21) == "0" and sessions().get(t22) == "1" and len(sessions()) == 3, sorted(sessions()))
+        tokf = token_of(f21)
+        check(C, "fork login riêng (gitlab-login giả được gọi login thêm 1 lần), không mượn token của Jig dù Jig còn ~2 giờ",
+              gl_asks(before_fork) == ["login"] and tokf.startswith("glt-FAKE-") and tokf != tok21 and token_of(t21) == token_of(t22) == tok21,
+              [gl_calls()[before_fork:], tokf[:12], tok21[:12]])
+        # Danh sách phiên và thu hồi của fork không đọc phiên Jig
+        listed = subprocess.run(["/bin/sh", "-c", f.get("ds", "exit 1")], env=env, capture_output=True, text=True, timeout=10).stdout.split()
+        out0 = len(gl_out())
+        subprocess.run(["/bin/sh", "-c", f.get("thoat", "exit 1")], env=env, capture_output=True, text=True, timeout=30)
+        nf = tokf.removeprefix("glt-FAKE-").removesuffix("-zz")
+        check(C, "fork liệt kê chỉ phiên fork; thu hồi của fork chỉ logout token fork, phiên Jig còn token",
+              listed == [f21] and [x.split(" ")[0] for x in gl_out()[out0:]] == [nf] and token_of(t21) == tok21, [listed, gl_out()[out0:]])
+        targv = (TMP / "tmux-argv-648").read_text(encoding="utf-8") if (TMP / "tmux-argv-648").exists() else ""
+        check(C, "token không lên argv của tmux hay gitlab-login (Jig và fork)", "glt-FAKE-" not in targv and not any("glt-FAKE-" in c for c in gl_calls()))
+    finally:
+        tx([*outer, "kill-server"])
+        tx([*inner, "kill-server"])
+
+
+GROUPS = {"AC-641": ac641, "AC-642": ac642, "AC-643": ac643, "AC-644": ac644, "AC-645": ac645, "AC-647": ac647, "AC-648": ac648}
 try:
     for k, fn in GROUPS.items():
         if not WANT or k in WANT:
