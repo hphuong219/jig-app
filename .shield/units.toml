@@ -4834,3 +4834,14 @@ title = "Secrets › Sign in: chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ to
 scope = ["nguon/aws/sso.py", "man/secret/tests/sm_midnight.py"]
 receipt_cmd = "python3 man/secret/tests/sm_midnight.py"
 falsifier = "Trả nguon/aws/sso.py về bản 2.4.0: với AWS_STS=ok-giu và cache SSO quá hạn (hoặc thiếu expiresAt) thì không có dòng sso login → sm_midnight HONG 2 ca AC-665"
+
+[[unit]]
+id = "AC-666"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Nền tối .jig-nen theo khung sở hữu (sửa SSH bị phủ mờ, rail/Explorer không bấm được, phím Telex lạc khỏi terminal): shadeOn gửi kèm W, shell giữ Map màn → close của hộp trên cùng, chỉ hiện nền khi màn đang hiện có hộp; chuyen() vẽ lại nền và blur phần tử focus trong hộp của màn vừa rời; bấm nền, Esc ở shell đóng hộp của màn đang hiện; JIG.modal/confirm/guard không focus khi khung đang ẩn"
+scope = ["ui/jig.js", "shell.html", "tests/khung_nen.test.cjs", "tests/e2e_ws_wk.js", "tests/LOI"]
+receipt_cmd = "node --test tests/khung_nen.test.cjs"
+falsifier = "Gỡ từng phần: focus ở khung ẩn → (a) đỏ; nền theo mọi khung hay chuyen không gọi veNen → (a)(b)(c) đỏ; bỏ blur → (b) đỏ; bỏ W → (a) đỏ; bỏ Esc shell → (d) đỏ; bỏ ngăn xếp close → ca hộp chồng hộp đỏ; tắt nền xoá hết Map → (c) đỏ"

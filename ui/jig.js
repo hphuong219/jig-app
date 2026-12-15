@@ -169,12 +169,21 @@ const taskDung = () => {
 const taskDo = () => [...TASKS.values()].filter((x) => x.chan).map((x) => x.nhan + ' (still running)');
 
 // Nền tối của hộp, ngăn kéo phủ cả rail và topbar của shell như prototype (backdrop của prototype phủ cả cửa sổ)
+// AC-666: shell giữ nền theo khung (màn) gửi kèm W, chỉ hiện nền khi màn đang hiện có hộp; bấm nền, Esc ở shell đóng hộp trên cùng của khung này
+// (shadeDs giữ close theo thứ tự mở: đóng hộp trên thì nền trỏ về hộp dưới, không trỏ vào hộp đã đóng).
 let shade = 0;
-const shadeOn = (close) => { shade++; shellCall('jigNen', true, close); taskDung(); };
-const shadeOff = () => { shade = Math.max(0, shade - 1); if (!shade) shellCall('jigNen', false); taskDung(); };
+const shadeDs = [];
+const shadeOn = (close) => { shadeDs.push(close); shade = shadeDs.length; shellCall('jigNen', true, close, W); taskDung(); };
+const shadeOff = (close) => {
+  const i = shadeDs.lastIndexOf(close); if (i < 0) return; shadeDs.splice(i, 1);  // không thấy: pagehide đã xoá sổ, shell đã tắt nền của khung này
+  shade = shadeDs.length; if (shade) shellCall('jigNen', true, shadeDs[shade - 1], W); else shellCall('jigNen', false, null, W); taskDung();
+};
+// AC-666: khung của màn đang ẩn (section display:none) không giành focus: hộp mở lúc màn ẩn (sau await, đổi màn lúc chờ) không kéo phím khỏi màn đang hiện
+const khungAn = () => { try { const f = W.frameElement; return !!f && typeof f.getClientRects === 'function' && f.getClientRects().length === 0; } catch { return false; } };
+const focusHien = (el) => { if (el && !khungAn()) el.focus(); };
 // Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi.
 // Tác vụ của trang cũng mất theo trang: xoá sổ và báo shell sổ rỗng (AC-470), không thì rail giữ vòng chạy của trang đã đi.
-if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shellCall('jigNen', false); } TASKS.clear(); taskBao(); });
+if (typeof W.addEventListener === 'function') W.addEventListener('pagehide', () => { if (shade) { shade = 0; shadeDs.length = 0; shellCall('jigNen', false, null, W); } TASKS.clear(); taskBao(); });
 
 // Kết quả huỷ phía trang, cùng khuôn với cầu (xet/jig-svc-loi.md §5.1): giữ khoá loi để trang rẽ theo loi không coi huỷ là thành công; màn xét huy trước loi.
 // GET: chưa ghi gì. Ghi bị abort ở trang (cầu chưa trả): khong_ro, câu Q-L2 có tên nguồn.
@@ -508,12 +517,13 @@ export const JIG = {
       const bd = D().createElement('div'); bd.className = 'backdrop';
       bd.innerHTML = `<div class="modal ${danger ? 'danger' : ''}" role="dialog" aria-modal="true" ${width ? `style="width:min(${width}px,94vw)"` : ''}><div class="modal-head"><h2>${title}</h2></div><div class="modal-body">${body}</div><div class="modal-foot">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-i="${i}">${a.label}</button>`).join('')}</div></div>`;
       let over = false;
-      const done = (v) => { if (over) return; over = true; bd.classList.add('out'); setTimeout(() => bd.remove(), 200); W.removeEventListener('keydown', key); shadeOff(); res(v); };
+      const huy = () => done(null);
+      const done = (v) => { if (over) return; over = true; bd.classList.add('out'); setTimeout(() => bd.remove(), 200); W.removeEventListener('keydown', key); shadeOff(huy); res(v); };
       const key = (e) => { if (e.key === 'Escape' && [...D().querySelectorAll('.backdrop')].filter((x) => !x.classList.contains('out')).pop() === bd) done(null); }; // hộp chồng hộp: Escape chỉ đóng hộp trên cùng
       bd.addEventListener('click', (e) => { if (e.target === bd) done(null); const b = e.target.closest('[data-i]'); if (b && !b.disabled) done(actions[+b.getAttribute('data-i')].value); });
-      W.addEventListener('keydown', key); D().body.append(bd); shadeOn(() => done(null));
+      W.addEventListener('keydown', key); D().body.append(bd); shadeOn(huy);
       onMount && onMount(bd.querySelector('.modal'), done);
-      (bd.querySelector('.btn.primary,.btn.danger,.btn.ok') || bd.querySelector('.btn'))?.focus();
+      focusHien(bd.querySelector('.btn.primary,.btn.danger,.btn.ok') || bd.querySelector('.btn'));
     });
   },
 
@@ -526,7 +536,7 @@ export const JIG = {
       onMount(m) {
         if (!typeToConfirm) return;
         const b = [...m.querySelectorAll('.modal-foot .btn')].pop(), i = m.querySelector('[data-gate]'); b.disabled = true;
-        i.addEventListener('input', () => { b.disabled = i.value.trim() !== typeToConfirm; }); setTimeout(() => i.focus(), 50);
+        i.addEventListener('input', () => { b.disabled = i.value.trim() !== typeToConfirm; }); setTimeout(() => focusHien(i), 50);
         i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !b.disabled) b.click(); });
       },
     }).then((v) => !!v);
@@ -554,7 +564,7 @@ export const JIG = {
         };
         m.addEventListener('input', ok); ok();
         m.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !b.disabled && !ev.target.closest('[data-tid]')) b.click(); });
-        setTimeout(() => (r || e || c || b).focus(), 60);
+        setTimeout(() => focusHien(r || e || c || b), 60);
         // D-21 (FR-102): app có Touch ID thì thêm nút Use Touch ID dưới ô mã (.btn.ghost.sm + icon key). Qua thì cầu nhớ mã như gõ đúng (FR-88): ô mã
         // thành không bắt buộc, gõ env (PREPROD, PROD) vẫn hỏi. Huỷ hay hỏng: gõ mã như cũ. Không có app (trình duyệt) thì hộp đúng khuôn prototype.
         if (c && code !== 'optional') JIG.touchIdNut(c, confirm || title, () => { code = 'optional'; ok(); (e && !e.value ? e : b).focus(); });
@@ -591,7 +601,7 @@ export const JIG = {
     const w = D().createElement('div'); w.className = 'drawer-wrap';
     w.innerHTML = `<aside class="drawer" style="--w:${width}px" role="dialog" aria-modal="true"><div class="drawer-head"><div class="grow"><h2>${title}</h2>${sub ? `<div class="muted" style="font-size:var(--fs-sm)">${sub}</div>` : ''}</div>${actions}<button class="btn ghost icon" data-close aria-label="Close">${icon('x')}</button></div><div class="drawer-body"></div></aside>`;
     let over = false;
-    const close = () => { if (over) return; over = true; w.classList.add('out'); setTimeout(() => w.remove(), 200); W.removeEventListener('keydown', key); shadeOff(); onClose && onClose(); };
+    const close = () => { if (over) return; over = true; w.classList.add('out'); setTimeout(() => w.remove(), 200); W.removeEventListener('keydown', key); shadeOff(close); onClose && onClose(); };
     const key = (e) => { if (e.key === 'Escape' && ![...D().querySelectorAll('.backdrop')].some((b) => !b.classList.contains('out'))) close(); }; // hộp mở trên ngăn kéo: Esc đóng hộp trước (sửa lỗi biên của prototype)
     w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) close(); });
     W.addEventListener('keydown', key); D().body.append(w); shadeOn(close);

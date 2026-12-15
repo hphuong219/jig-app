@@ -271,7 +271,7 @@ if (PHU) window.hoiClaude = (chu) => {
 // Mỗi chỗ đặt hash tự đổi cai-dat → setup (test trích riêng từng hàm nên không dùng hàm phụ chung).
 // vua: các trang vừa được cho nạp lại (đổi workspace), tài liệu cũ sắp mất nên không gọi vào nó
 function chuyen(man, vua) {
-  const ly = lyAn(man);
+  const ly = lyAn(man), cu = document.body.dataset.man;
   if (ly) {
     window.baoNho(ly); const d = document.body.dataset.man, o = d && d !== man && !lyAn(d);
     if (!o) man = dauHien();
@@ -285,6 +285,7 @@ function chuyen(man, vua) {
   window.napKhung && window.napKhung(man);
   document.querySelectorAll('section.man').forEach(s => s.classList.toggle('dang', s.id === 'man-' + man));
   document.querySelectorAll('aside a.muc').forEach(a => { a.classList.toggle('dang', a.dataset.man === man); a.classList.toggle('on', a.dataset.man === man); });  // FR-168: .on của prototype
+  window.veNen && window.veNen(cu);  // AC-666: nền tối chỉ theo màn đang hiện
   if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.veThieu && f.contentWindow.veThieu(); f.contentWindow.khiMo && f.contentWindow.khiMo(); } catch {} });
   // FR-101: Công cụ vừa mở theo env chung (đổi ở Công cụ khác), rồi tô viền theo env của màn này
   if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.nhanEnv && f.contentWindow.nhanEnv(envNho()); } catch {} });
@@ -813,12 +814,6 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   };
   // Connections, Activity khai ở hai khối sau: gắn khi cả script đã chạy
   Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(window.ketNoiNut(document), window.hoatDongNut(document)); });
-  // Hộp, ngăn kéo trong trang của màn: nền tối phủ cả rail và topbar; bấm nền thì đóng hộp (ui/jig.js shadeOn)
-  let nen = null, dongNen = null;
-  window.jigNen = (bat, dong) => {
-    if (bat) { dongNen = dong || null; if (!nen) { nen = tao('div', null, 'jig-nen'); nen.onclick = () => { try { dongNen && dongNen(); } catch {} }; document.body.append(nen); document.body.classList.add('co-nen'); } return; }
-    if (nen) { nen.remove(); nen = null; dongNen = null; document.body.classList.remove('co-nen'); }
-  };
   // Prototype (app.js:186) bỏ full-view mỗi lần đổi màn; trang của màn sống cả khi ẩn (iframe SSH gọi JIG.fullView lúc nạp),
   // nên shell nhớ màn nào xin tràn và chỉ ẩn topbar khi màn đó đang hiện (chuyen gọi veFull)
   const fullMan = new Set();
@@ -827,6 +822,28 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     fullMan[bat ? 'add' : 'delete'](m); window.veFull(); };
   window.veCrumb();
 })();
+
+// AC-666 (nền theo khung sở hữu): hộp, ngăn kéo trong trang của màn phủ nền tối lên rail và topbar (ui/jig.js shadeOn gửi kèm window của khung).
+// Shell nhớ màn nào đang có hộp (màn → close của hộp trên cùng) và chỉ hiện .jig-nen khi màn ĐANG HIỆN có hộp; chuyen() gọi veNen mỗi lần đổi màn
+// (rail, denTu, hoiClaude, ap/denMan, hashMan, jigMoSetup, apDungVai): rời màn có hộp thì nền ẩn, hộp vẫn còn, quay về thì nền hiện lại.
+// Bấm nền, Esc ở shell: đóng hộp của màn đang hiện. Khung khác có hộp thì nền của nó vẫn giữ. Dùng globalThis (test chạy khối không có window).
+(function () {
+  const G = globalThis, nenMan = new Map();
+  let nen = null;
+  const manCua = (w) => { let m = document.body.dataset.man; try { const s = w && w.frameElement && w.frameElement.closest('section.man'); if (s) m = s.id.replace(/^man-/, ''); } catch {} return m; };
+  const dongHien = () => { const d = nenMan.get(document.body.dataset.man); try { d && d(); } catch {} };
+  // cu: màn vừa rời (chuyen). Phần tử đang focus của khung đó nằm trong hộp, ngăn kéo thì blur, để Enter, Space không bấm nút của hộp không thấy.
+  G.veNen = (cu) => {
+    const m = document.body.dataset.man;
+    if (cu && cu !== m && nenMan.has(cu)) { try { const f = document.querySelector('#man-' + cu + ' iframe'), a = f && f.contentDocument && f.contentDocument.activeElement; if (a && a.closest && a.closest('.backdrop,.drawer-wrap')) a.blur(); } catch {} }
+    if (nenMan.has(m)) { if (!nen) { nen = document.createElement('div'); nen.className = 'jig-nen'; nen.onclick = dongHien; document.body.append(nen); document.body.classList.add('co-nen'); } return; }
+    if (nen) { nen.remove(); nen = null; document.body.classList.remove('co-nen'); }
+  };
+  G.jigNen = (bat, dong, w) => { const m = manCua(w); if (bat) nenMan.set(m, dong || null); else nenMan.delete(m); G.veNen(); };
+  // Esc gõ ở shell (sau khi bấm ra ngoài khung) khi có nền: hộp riêng của shell (Bảng lệnh, Connections, Activity…) đã preventDefault thì bỏ qua
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nen && !e.defaultPrevented) { e.preventDefault(); dongHien(); } });
+})();
+// AC-666 hết
 
 (function () {
   [['#ct-khung', '/cho', 'Waiting on me'], ['#jk-khung', '/jenkins', 'Jenkins'], ['#gt-khung', '/git', 'Git'], ['#ar-khung', '/argo', 'Argo'], ['#sm-khung', '/secret', 'Fetch Secrets'], ['#ssh-khung', '/ssh', 'SSH'], ['#ap-khung', '/api', 'API'], ['#cd-khung', '/cai-dat', 'Setup']].forEach(([k, duong, ten]) => { document.querySelector(k).innerHTML = `<iframe ${duong === '/ssh' && PHU ? 'data-phu' : LUOI.includes(duong) || PHU ? 'data-src' : 'src'}="${duong === '/ssh' && PHU ? '' : duongKhung(duong).replace(/&/g, '&amp;')}" title="${ten}" ${duong === '/ssh' ? 'allow="clipboard-read; clipboard-write"' : ''} style="width:100%;height:640px;border:0;display:block"></iframe>`; });
