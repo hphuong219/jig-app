@@ -61,6 +61,9 @@ html[data-theme="frost"] body[data-man=ssh] .st-mua,html[data-theme="frost"] bod
 html.jig-tuyet-dong[data-theme="frost"] body:not([data-man=ssh]) .fr-tuyet{--fr-snow-mask:linear-gradient(180deg,transparent 0%,var(--fr-snow) 8%,var(--fr-snow) 94%,transparent 100%)}
 html[data-theme="frost"] .fr-dong{position:absolute;left:0;bottom:0;width:100%;height:24px;z-index:2;pointer-events:none}
 html[data-theme="frost"] body[data-man=ssh] .fr-dong{visibility:hidden}
+/* AC-677 (FR-310): ngăn kéo/hộp thoại của màn đang hiện (body.co-nen, AC-666 veNen) thì ẩn lớp đọng (visibility, giữ mảng; tick dừng, đóng thì hiện lại và tích tiếp).
+   Thanh dính đáy (.st-savebar, .gl-bulk: sticky bottom:0) dừng ở đệm đáy 32 px của .view nên luôn cách đáy ≥ 25 px, trên dải 24 px */
+html[data-theme="frost"] body.co-nen .fr-dong{visibility:hidden}
 html[data-troi] .fr-dong,html:not([data-theme="frost"]) .fr-dong,html:not(.jig-tuyet-dong) .fr-dong,html.jig-calm .fr-dong,html.jig-tuyet-tat .fr-dong{display:none}
 @media (prefers-reduced-motion:reduce){.fr-dong{display:none}}
 /* AC-669 (D-T7…D-T9): nút xoá tuyết đọng ngay trên Find. Lớp riêng .rail-nut (không .rail-item: rail đếm .rail-item/.rail-sep), chỉ icon 32×32; hiện/ẩn bằng hidden do khối tuyết quyết */
@@ -390,7 +393,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   // AC-676 (FR-310, D-T13): tuyết đọng là heightmap trên canvas.fr-dong. Mảng cao theo cột 2 CSS px (Float32Array), trần riêng từng cột 14–24 px theo noise tần thấp
   // (lúc đầy vẫn nhấp nhô, không thành dải phẳng). Mỗi tick (setTimeout nối 500 ms, ≤ 2 Hz; không rAF, không setInterval) bồi 1–3 cục Gauss ở x ngẫu nhiên có trọng số
   // noise, lở khi hai cột kề chênh > 1,2 px, rồi vẽ một lần. Trung bình bám đích D(t) = T − (T − 4)·e^(−t/225 s) (T: trung bình trần): nhanh lúc đầu, chậm dần, đầy sau ~15 phút.
-  // Giờ t chỉ cộng theo tick (ẩn trang, ở SSH không tính). Dừng hẳn hẹn khi đầy, trang ẩn, ở SSH, lớp bị gỡ; tiếp khi hết điều kiện. Không lưu ở đâu (D-T6).
+  // Giờ t chỉ cộng theo tick (ẩn trang, ở SSH, có ngăn kéo/hộp thoại — body.co-nen, AC-677 — không tính). Dừng hẳn hẹn khi đầy, trang ẩn, ở SSH, có co-nen, lớp bị gỡ; tiếp khi hết điều kiện. Không lưu ở đâu (D-T6).
   const CAO = 24, BUOC = 2, NHIP = 500, TAU = 225, LO = 1.2;  // trần tuyệt đối, bề rộng cột (CSS px), nhịp tick (ms), hằng thời gian (s), ngưỡng lở (px)
   let cot = null, tran = null, pha = null, lap = null, tg = 0, day = false, henDong = null, rong = 0, tl = 1, quanCo = null;
   const noi = (x, k) => .5 + .5 * (.5 * Math.sin(x / 97 + pha[k]) + .3 * Math.sin(x / 41 + pha[k + 1]) + .2 * Math.sin(x / 17 + pha[k + 2]));  // noise 1D [0,1]: 3 sin lệch pha
@@ -466,7 +469,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   };
   const dungDong = () => { if (henDong !== null) clearTimeout(henDong); henDong = null; };
   const chayDong = () => {
-    if (!lopDong || day || document.hidden || document.body.dataset.man === 'ssh' || typeof setTimeout !== 'function') { dungDong(); return; }
+    if (!lopDong || day || document.hidden || document.body.dataset.man === 'ssh' || document.body.classList.contains('co-nen') || typeof setTimeout !== 'function') { dungDong(); return; }
     if (henDong === null) henDong = setTimeout(tickDong, NHIP);
   };
   const tickDong = () => { henDong = null; if (!lopDong || !cot) return; boi(); veDong(); chayDong(); };
@@ -493,7 +496,8 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   };
   // Bấm: gỡ lớp đọng rồi vẽ lại → canvas mới, mọi cột 0 rồi tích lại (Q-T11); .fr-tuyet giữ nguyên; focus ở lại nút (nút vẫn hiện); không lưu gì
   if (nutDong) nutDong.onclick = () => { if (!lopDong) return; goDong(); xoaSach = true; veTuyet(); xoaSach = false; };
-  try { new MutationObserver(() => { veNut(); chayDong(); }).observe(document.body, { attributes: true, attributeFilter: ['data-man'] }); } catch {}
+  // AC-677: cùng observer nghe class của body (co-nen do veNen đặt/gỡ, kể cả khi đổi màn): có nền thì dừng tick, hết nền thì tiếp
+  try { new MutationObserver(() => { veNut(); chayDong(); }).observe(document.body, { attributes: true, attributeFilter: ['data-man', 'class'] }); } catch {}
   document.addEventListener('visibilitychange', chayDong);
   // Hook thử (QA, tests): chạy ngay n tick (bồi, lở; dừng sớm khi đầy) rồi vẽ một lần; trả ảnh chụp mảng. Không có lớp đọng: null
   globalThis.jigDongThu = (n = 0) => {

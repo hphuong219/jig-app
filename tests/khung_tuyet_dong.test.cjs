@@ -154,10 +154,12 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
   const doi = (o) => { dat({ theme: 'frost', troi: null, lop: ['jig-tuyet-dong'], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail: {} })); };
   const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
   const doiMan = (m) => { doc.body.dataset.man = m; quan.filter(([n, o]) => n === doc.body && (o.attributeFilter || []).includes('data-man')).forEach(([, , f]) => f([])); };
+  // AC-677: veNen (AC-666) đặt/gỡ body.co-nen; MutationObserver giả chỉ báo cho observer có 'class' trong attributeFilter
+  const nen = (b) => { doc.body.classList.toggle('co-nen', b); quan.filter(([n, o]) => n === doc.body && (o.attributeFilter || []).includes('class')).forEach(([, , f]) => f([])); };
   const an = (b) => { doc.hidden = b; (doc.nghe.visibilitychange || []).forEach((f) => f({ type: 'visibilitychange' })); };
   const resize = (rong) => { view.clientWidth = rong; ro.filter((o) => o.n.includes(view)).forEach((o) => o.f([])); };
   const thu = (n = 0) => ctx.jigDongThu(n);
-  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, resize, thu, ve, dem, cho, nhip, ctx, ro };
+  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, nen, resize, thu, ve, dem, cho, nhip, ctx, ro };
 }
 // Khối <style> thứ hai của shell (CSS khung, không layer), bỏ chú thích
 const cssShell = () => { const sh = doc_('shell.html'), a = sh.indexOf('<style>\n'), b = sh.indexOf('</style>', a); return sh.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, ''); };
@@ -457,4 +459,71 @@ test('AC-676 vẽ: mép cong quadraticCurveTo, gradient thân, viền 1 px, lấ
   for (const tk of ["'--fr-snow'", "'--accent-2'", "'--info-ink'"]) assert.ok(k.includes(tk), 'đọc token ' + tk);
   assert.ok(!/#[0-9a-fA-F]{3,8}\b|\b(rgb|hsl)a?\(/.test(k.replace(/\/\/.*$/gm, '').replace(/getElementById\('[^']*'\)/g, '')), 'falsifier: màu thô trong khối tuyết');
   assert.equal(x.dong().getAttribute('aria-hidden'), 'true');
+});
+
+// AC-677 (FR-310): ngăn kéo/hộp thoại (body.co-nen) thì ẩn lớp đọng bằng visibility (giữ phần tử, mảng), dừng tick; đóng thì hiện lại, tiếp tích. Thanh dính đáy Setup/Git cách đáy ≥ 25 px.
+test('AC-677 CSS: body.co-nen .fr-dong visibility hidden (không display:none, không gỡ); không luật nào hiện lại .fr-dong; co-nen là lớp veNen (AC-666) đặt/gỡ trên body', () => {
+  const css = cssShell(), sh = doc_('shell.html');
+  assert.ok(css.includes('html[data-theme="frost"] body.co-nen .fr-dong{visibility:hidden}'), 'falsifier: mở ngăn kéo/hộp thoại mà lớp đọng vẫn visible');
+  const nen = luat(css, /co-nen[^{]*\.fr-dong/);
+  assert.ok(nen.length >= 1 && !nen.some(([, kb]) => /display:\s*none/.test(kb)), 'falsifier: co-nen gỡ hình hộp (display:none) thay vì visibility');
+  assert.ok(!luat(css, /\.fr-dong/).some(([, kb]) => /visibility:\s*visible/.test(kb)), 'falsifier: có luật đè visibility:visible lên .fr-dong');
+  // Hợp đồng với AC-666: veNen đặt/gỡ body.co-nen cả khi đổi màn (nền theo khung đang hiện)
+  const a = sh.indexOf('G.veNen = (cu) => {'), b = sh.indexOf('G.jigNen =', a), v = sh.slice(a, b);
+  assert.ok(a > 0 && v.includes("document.body.classList.add('co-nen')") && v.includes("document.body.classList.remove('co-nen')"), 'veNen đặt/gỡ body.co-nen');
+  assert.ok(/G\.jigNen = [^\n]*G\.veNen\(\)/.test(sh), 'jigNen (shadeOn/shadeOff của khung) gọi veNen');
+  const k = khoiTuyet();
+  assert.ok(/new MutationObserver\(\(\) => \{ veNut\(\); chayDong\(\); \}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-man', 'class'\] \}\)/.test(k), 'falsifier: observer không nghe class của body (co-nen không dừng/tiếp tick)');
+});
+
+test('AC-677 co-nen: mở thì hết hẹn, giữ phần tử và mảng, giờ không tính; đóng thì hẹn lại một chuỗi, mảng không về 0, tiếp tích; kết hợp SSH, trang ẩn, jig-theme, nạp lúc có nền', (t) => {
+  dongHo(t);
+  const x = chayTuyet({ dongHo: true, coNut: true });
+  tua(t, 60_000);
+  const d = x.dong(), a = x.thu(0), n = soVe(x);
+  assert.ok(a.cot.some((c) => c > 0) && x.cho.size === 1);
+  x.nen(true);
+  assert.equal(x.cho.size, 0, 'falsifier: mở ngăn kéo mà timer chạy tiếp'); assert.equal(x.thu(0).chay, false);
+  assert.strictEqual(x.dong(), d, 'falsifier: mở ngăn kéo mà gỡ lớp (phải visibility, giữ mảng)');
+  tua(t, 120_000);
+  const b = x.thu(0);
+  assert.deepStrictEqual(b.cot, a.cot, 'falsifier: mảng đổi khi ẩn vì co-nen'); assert.equal(b.t, a.t, 'giờ không tính khi co-nen'); assert.equal(soVe(x), n, 'không vẽ khi co-nen');
+  // jig-theme hay đổi màn lúc còn nền: vẫn không hẹn
+  x.doi({}); assert.equal(x.cho.size, 0, 'falsifier: jig-theme lúc co-nen hẹn lại');
+  x.doiMan('git'); assert.equal(x.cho.size, 0, 'falsifier: đổi màn lúc co-nen hẹn lại');
+  x.nen(false);
+  assert.strictEqual(x.dong(), d, 'falsifier: đóng mà lớp không còn (không hiện lại)');
+  assert.deepStrictEqual(x.thu(0).cot, a.cot, 'falsifier: đóng ngăn kéo mà mảng về 0');
+  assert.equal(x.cho.size, 1, 'falsifier: đóng mà timer không tiếp lại (hoặc hai chuỗi)');
+  tua(t, 5_000); assert.ok(x.thu(0).t > a.t, 'đóng: tiếp tích'); assert.equal(x.cho.size, 1);
+  // co-nen + SSH: rời SSH lúc còn nền thì không hẹn; gỡ nền lúc ở SSH thì không hẹn; hết cả hai thì hẹn
+  x.nen(true); x.doiMan('ssh'); x.doiMan('jenkins'); assert.equal(x.cho.size, 0, 'falsifier: rời SSH lúc co-nen hẹn lại');
+  x.doiMan('ssh'); x.nen(false); assert.equal(x.cho.size, 0, 'falsifier: gỡ nền ở SSH hẹn lại');
+  x.doiMan('jenkins'); assert.equal(x.cho.size, 1);
+  // co-nen + trang ẩn
+  x.nen(true); x.an(true); x.an(false); assert.equal(x.cho.size, 0, 'falsifier: hiện trang lúc co-nen hẹn lại'); x.nen(false); assert.equal(x.cho.size, 1);
+  // Nút xoá vẫn chạy (bảng lệnh) lúc có nền: lớp mới, không hẹn tới khi đóng
+  x.nen(true); x.nut.onclick(); assert.ok(x.dong() && x.dong() !== d); assert.equal(x.cho.size, 0, 'falsifier: xoá lúc co-nen hẹn tick'); x.nen(false); assert.equal(x.cho.size, 1);
+  // Bật lớp (jig-theme) khi đang có nền: có lớp, chưa hẹn; gỡ nền thì hẹn
+  const y = chayTuyet({ dongHo: true });
+  y.doi({ lop: [] }); y.nen(true); y.doi({}); assert.ok(y.dong()); assert.equal(y.cho.size, 0, "falsifier: tạo lớp lúc co-nen mà hẹn"); y.nen(false); assert.equal(y.cho.size, 1);
+});
+
+test('AC-677 hình học: .st-savebar (Setup) và .gl-bulk (Git) sticky bottom:0 dừng ở đệm đáy .view ≥ 25 px (Midnight và Frost) > dải tuyết đọng 24 px', () => {
+  // rect(#view).bottom − (rect(iframe).top + rect(thanh).bottom) = đệm đáy của .view trong khung (iframe phủ hết #view); thanh không có bottom khác 0 ở bất kỳ luật nào
+  const SAN = 25, cao = +/height:(\d+)px/.exec(luat(cssShell(), /^\s*html\[data-theme="frost"\] \.fr-dong\s*$/)[0][1])[1];
+  assert.ok(cao < SAN, 'falsifier: lớp đọng cao ≥ 25 px');
+  for (const [tep, lop] of [['man/setup/trang/setup.css', 'st-savebar'], ['man/git/trang/git.css', 'gl-bulk']]) {
+    const r = luat(doc_(tep).replace(/\/\*[\s\S]*?\*\//g, ''), new RegExp('\\.' + lop + '(?![-\\w])'));
+    const goc = r.find(([bc]) => bc.trim() === '.' + lop);
+    assert.ok(goc && /position:sticky/.test(goc[1]) && /(^|;)bottom:0(;|$)/.test(goc[1]), `${lop}: sticky bottom:0`);
+    for (const [bc, kb] of r) { const m = /(?:^|;)\s*(?:bottom|inset[^:]*):\s*([^;]+)/.exec(kb); if (m) assert.ok(/^0(px)?$/.test(m[1].trim()) || bc.includes(' '), `falsifier: ${bc} đặt bottom ${m[1]} (thanh xuống dải tuyết)`); }
+  }
+  const ui = doc_('ui/ui.css'), mid = doc_('ui/theme/midnight.css');
+  const s9 = +/--s-9:\s*(\d+)px/.exec(mid)[1], pad = /(?:^|\n)\.view\{[^}]*padding:([^;}]+)/.exec(ui)[1].trim().split(/\s+/);
+  const day = pad.length >= 3 ? pad[2] : pad[0];
+  const midDay = day === 'var(--s-9)' ? s9 : parseFloat(day);
+  const fr = /html\[data-theme="frost"\] body>\.view:not\(\.full\)\{padding:(\d+)px\}/.exec(ui);
+  for (const [ten, v] of [['Midnight', midDay], ['Frost', fr ? +fr[1] : midDay]]) assert.ok(v >= SAN, `falsifier: ${ten} đệm đáy .view ${v} px < 25 (thanh dính chạm dải tuyết)`);
+  for (const f of ['man/setup/trang/setup.html', 'man/git/trang/git.html']) assert.ok(/<main class="view" id="view">/.test(doc_(f)), `${f}: .view không .full`);
 });
