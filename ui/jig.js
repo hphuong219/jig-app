@@ -298,8 +298,8 @@ export const JIG = {
           h.setAttribute('data-theme', goc);
           if (goc !== id) h.setAttribute('data-troi', id); else h.removeAttribute?.('data-troi');
           const smin = gdGiayJ(g.set_min, 25), smax = gdGiayJ(g.set_max, 60);
-          // AC-660: mọi khoá liệt kê được (cùng khuôn với ui/theme-dau.js)
-          const det = { theme: id, goc, snow: g.snow !== false, rain: g.rain !== false, lightning: g.lightning === true, set_min: Math.min(smin, smax), set_max: Math.max(smin, smax),
+          // AC-660, AC-670: mọi khoá liệt kê được, snow_dong ngay sau snow (cùng khuôn với ui/theme-dau.js)
+          const det = { theme: id, goc, snow: g.snow !== false, snow_dong: g.snow_dong === true, rain: g.rain !== false, lightning: g.lightning === true, set_min: Math.min(smin, smax), set_max: Math.max(smin, smax),
             motion: g.motion === 'calm' ? 'calm' : 'full', doi: true };
           W.dispatchEvent(new W.CustomEvent('jig-theme', { detail: det }));
         }

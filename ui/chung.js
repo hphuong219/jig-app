@@ -156,13 +156,14 @@ const GD_MAC={theme:'auto',co:100,font:'Menlo',tco:13,rail:'chu',rail_ben:'trai'
 // FR-126: an order saved before a tool existed keeps its own order; the new tool goes right after the one before it in the default order.
 const gdXep=t=>{const r=t.slice();GD_RAIL.forEach((m,i)=>{if(r.includes(m))return;let j=-1;for(let k=i-1;k>=0&&j<0;k--)j=r.indexOf(GD_RAIL[k]);r.splice(j+1,0,m)});return r};
 // F-V3 (theme Frost): giữ cả ten_theme (id theme có tệp, ui/theme-dau.js đặt window.JIG_THEME.ds; thiếu thì midnight), snow (tuyết của Frost, mặc định bật), motion (full, calm)
+// C-T1 (tuyết đọng, AC-670): snow_dong (tuyết đọng đáy khung, chỉ đúng true mới bật, mặc định tắt).
 // C-ST3 (theme Storm, AC-653): rain (mưa, mặc định bật), lightning (sét, mặc định tắt), set_min/set_max (giây giữa hai cú sét: nguyên, kẹp 5–600, mặc định 25/60, min > max thì đổi chỗ).
 // Khoá mới của jig-giao-dien phải thêm ở đây, không thì gdLuu (đổi khoá khác) xoá mất; ui/theme-dau.js đọc cùng bộ khoá.
 const gdGiay=(x,m)=>typeof x==='number'&&Number.isFinite(x)?Math.min(600,Math.max(5,Math.round(x))):m;
 const gdTheme=()=>{try{const d=window.JIG_THEME&&window.JIG_THEME.ds;if(Array.isArray(d)&&d.length)return d}catch(e){}return['midnight']};
 const gdSua=k=>{const o=k&&typeof k==='object'?k:{},mot=(x,ds,m)=>ds.includes(x)?x:m,t=Array.isArray(o.thu_tu)?o.thu_tu.filter((x,i,l)=>GD_RAIL.includes(x)&&l.indexOf(x)===i):[];
   return{theme:mot(o.theme,['auto','light','dark'],'auto'),co:mot(o.co,GD_CO,100),font:mot(o.font,GD_FONT,'Menlo'),tco:Number.isInteger(o.tco)&&o.tco>=11&&o.tco<=20?o.tco:13,rail:mot(o.rail,['chu','icon'],'chu'),rail_ben:mot(o.rail_ben,['trai','phai'],'trai'),ben:mot(o.ben,['trai','phai'],'trai'),thu_tu:gdXep(t),
-    ten_theme:mot(o.ten_theme,gdTheme(),'midnight'),snow:o.snow!==false,motion:mot(o.motion,['full','calm'],'full'),rain:o.rain!==false,lightning:o.lightning===true,
+    ten_theme:mot(o.ten_theme,gdTheme(),'midnight'),snow:o.snow!==false,snow_dong:o.snow_dong===true,motion:mot(o.motion,['full','calm'],'full'),rain:o.rain!==false,lightning:o.lightning===true,
     ...((a,b)=>a>b?{set_min:b,set_max:a}:{set_min:a,set_max:b})(gdGiay(o.set_min,25),gdGiay(o.set_max,60))}};
 const gdDoc=()=>{let k=null;try{k=JSON.parse(localStorage.getItem(GD_KHOA)||'null')}catch(e){}return gdSua(k)};
 const gdApp=k=>{try{window.webkit.messageHandlers.giaoDien.postMessage({theme:k.theme,co:k.co});return true}catch(e){return false}};
