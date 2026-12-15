@@ -4845,3 +4845,14 @@ title = "Nền tối .jig-nen theo khung sở hữu (sửa SSH bị phủ mờ, 
 scope = ["ui/jig.js", "shell.html", "tests/khung_nen.test.cjs", "tests/e2e_ws_wk.js", "tests/LOI"]
 receipt_cmd = "node --test tests/khung_nen.test.cjs"
 falsifier = "Gỡ từng phần: focus ở khung ẩn → (a) đỏ; nền theo mọi khung hay chuyen không gọi veNen → (a)(b)(c) đỏ; bỏ blur → (b) đỏ; bỏ W → (a) đỏ; bỏ Esc shell → (d) đỏ; bỏ ngăn xếp close → ca hộp chồng hộp đỏ; tắt nền xoá hết Map → (c) đỏ"
+
+[[unit]]
+id = "AC-641"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Công tắc theo Host «Sign in to GitLab when a terminal opens», mặc định BẬT, lưu $CAU_SSH_DK/gitlab-login.json (chỉ {host:false}), đổi ở menu tab và menu Host; không đọc/ghi nhãn env, không Setup"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-641"
+falsifier = "Host gắn nhãn PROD/DEV mà mặc định khác BẬT; tắt ở Jig mà jig-fork cũng tắt (chung tệp); tắt rồi mở tab mới mà vẫn chạy gitlab-login"
