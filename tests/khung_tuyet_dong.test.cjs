@@ -100,3 +100,120 @@ test('AC-670 setTheme nhánh dự phòng (khung không có JIG_THEME.ap): detail
   assert.equal(M.JIG.setTheme('midnight'), true);
   d = ds.at(-1); assert.strictEqual(d.snow_dong, false, "falsifier: nhánh dự phòng nhận 'true'");
 });
+
+// ── AC-668 (FR-307, D-T1…D-T6, D-T10): tuyết đọng div.fr-dong ở đáy #view. Khối veTuyet thật của shell.html trên DOM giả; CSS đọc từ khối <style> của shell.
+// Đo hình thật (cao 24 ±1 px sau 15 phút, finished, elementFromPoint) ở QA Chromium: docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/.
+function khoiTuyet() {
+  const sh = doc_('shell.html'), a = sh.indexOf('// D-F2, D-F3 (theme Frost)'), b = sh.indexOf('// AC-656 (theme Storm', a);
+  assert.ok(a >= 0 && b > a, 'mốc khối tuyết trong shell.html');
+  return sh.slice(a, b);
+}
+function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins' } = {}) {
+  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [];
+  view.id = 'view'; doc.body.append(view); doc.body.dataset.man = man;
+  const dat = (o) => {
+    h.dataset.theme = o.theme; if (o.troi) h.dataset.troi = o.troi; else delete h.dataset.troi;
+    for (const c of ['jig-calm', 'jig-tuyet-tat', 'jig-tuyet-dong']) h.classList.toggle(c, o.lop.includes(c));
+  };
+  const tt = { giam };
+  dat({ theme, troi, lop });
+  const ctx = { document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); },
+    matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (t, f) => { if (t === 'change') mm.push(f); } }) };
+  vm.runInNewContext(khoiTuyet(), ctx);
+  const ds = (c) => doc.querySelectorAll(c), dong = () => ds('.fr-dong')[0] || null, tuyet = () => ds('.fr-tuyet')[0] || null;
+  const doi = (o) => { dat({ theme: 'frost', troi: null, lop: ['jig-tuyet-dong'], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail: {} })); };
+  const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
+  return { doc, view, ds, dong, tuyet, doi, giamDoi };
+}
+// Khối <style> thứ hai của shell (CSS khung, không layer), bỏ chú thích
+const cssShell = () => { const sh = doc_('shell.html'), a = sh.indexOf('<style>\n'), b = sh.indexOf('</style>', a); return sh.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, ''); };
+const luat = (css, re) => [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].filter((m) => re.test(m[1])).map((m) => [m[1].trim(), m[2]]);
+
+test('AC-668 veTuyet: đúng một .fr-dong (aria-hidden) ngay sau .fr-tuyet trong #view khi Frost + Snowfall + jig-tuyet-dong; không có ở Midnight/Storm/Calm/Snowfall tắt/snow_dong tắt/reduced-motion', () => {
+  const x = chayTuyet();
+  assert.equal(x.ds('.fr-dong').length, 1, 'Frost + Snowfall + Settled snow: có lớp đọng');
+  const d = x.dong(), t = x.tuyet();
+  assert.equal(d.parentNode, x.view, 'nằm trong #view'); assert.equal(d.getAttribute('aria-hidden'), 'true');
+  assert.equal(x.view.children.indexOf(d), x.view.children.indexOf(t) + 1, 'ngay sau .fr-tuyet');
+  assert.equal(d.children.length, 0, 'không con (hình bằng ::before/::after)');
+  // Lúc nạp
+  const cases = [['Midnight', { theme: 'midnight' }], ['Storm', { troi: 'storm' }], ['Calm', { lop: ['jig-tuyet-dong', 'jig-calm'] }], ['Snowfall tắt', { lop: ['jig-tuyet-dong', 'jig-tuyet-tat'] }],
+    ['snow_dong tắt', { lop: [] }], ['reduced-motion', { giam: true }]];
+  for (const [ten, o] of cases) assert.equal(chayTuyet(o).ds('.fr-dong').length, 0, `falsifier: nạp ở ${ten} có .fr-dong`);
+  // Lúc chạy
+  for (const [ten, o] of cases.filter(([, o]) => !('giam' in o))) {
+    x.doi(o); assert.equal(x.ds('.fr-dong').length, 0, `falsifier: đổi sang ${ten} còn .fr-dong`);
+    x.doi({}); assert.equal(x.ds('.fr-dong').length, 1, `${ten} → đủ điều kiện: có lại`);
+  }
+  x.giamDoi(true); assert.equal(x.ds('.fr-dong').length, 0, 'falsifier: hệ thống bật reduced-motion còn .fr-dong');
+  x.giamDoi(false); assert.equal(x.ds('.fr-dong').length, 1);
+  for (let i = 0; i < 10; i++) { x.doi({}); x.doi({ lop: i % 2 ? [] : ['jig-tuyet-dong', 'jig-calm'] }); x.doi({}); x.doi({}); }
+  assert.equal(x.ds('.fr-dong').length, 1, 'falsifier: bật/tắt nhiều lần có hơn một .fr-dong');
+  assert.equal(x.ds('.fr-tuyet').length, 1);
+});
+
+test('AC-668 veTuyet: đổi snow_dong không tạo lại .fr-tuyet; tắt rồi bật thì .fr-dong mới (độ dày về 0); đổi màn (vào SSH rồi ra) giữ nguyên phần tử; không lưu storage', () => {
+  const x = chayTuyet({ lop: [] }), t = x.tuyet();
+  assert.ok(t && !x.dong(), 'snow_dong tắt: chỉ có .fr-tuyet');
+  x.doi({}); assert.equal(x.tuyet(), t, 'falsifier: bật snow_dong làm tạo lại .fr-tuyet');
+  const d1 = x.dong(); assert.ok(d1);
+  x.doi({ lop: [] }); assert.equal(x.tuyet(), t, 'falsifier: tắt snow_dong làm tạo lại .fr-tuyet'); assert.equal(x.dong(), null);
+  x.doi({}); const d2 = x.dong();
+  assert.ok(d2 && d2 !== d1, 'falsifier: tắt-bật snow_dong mà dùng lại phần tử cũ (độ dày không về 0)'); assert.equal(x.tuyet(), t);
+  x.doi({ lop: ['jig-tuyet-dong', 'jig-tuyet-tat'] }); x.doi({}); const d3 = x.dong();
+  assert.ok(d3 && d3 !== d2, 'tắt-bật Snowfall: lớp đọng mới');
+  x.doi({ theme: 'midnight' }); x.doi({}); assert.ok(x.dong() !== d3, 'đổi theme: lớp đọng mới');
+  const d4 = x.dong();
+  for (const man of ['ssh', 'git', 'ssh', 'jenkins']) { x.doc.body.dataset.man = man; x.doi({}); assert.equal(x.dong(), d4, `falsifier: sang ${man} gỡ/tạo lại .fr-dong (độ dày về 0)`); }
+  const k = khoiTuyet();
+  assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(k), 'falsifier: khối tuyết ghi/đọc storage (D-T6)');
+  assert.ok(k.includes("h.dataset.theme === 'frost' && !h.dataset.troi &&"), 'giữ chuỗi điều kiện bat (khung_storm.test.cjs AC-653)');
+  assert.match(k, /const dong = bat && h\.classList\.contains\('jig-tuyet-dong'\);/, 'biến riêng dong đọc lớp jig-tuyet-dong');
+});
+
+test('AC-668 CSS shell: .fr-dong z 0, pointer-events none, đáy, 24 px; scaleY .04→1 trong 15 phút forwards (không lặp); SSH visibility hidden (không gỡ); phòng thủ; mặt nạ hạt ≥ 94%; không svg', () => {
+  const css = cssShell(), sh = doc_('shell.html');
+  const goc = luat(css, /^\s*html\[data-theme="frost"\] \.fr-dong\s*$/);
+  assert.equal(goc.length, 1, 'luật gốc .fr-dong'); const g = goc[0][1];
+  for (const k of ['position:absolute', 'left:0', 'right:0', 'bottom:0', 'z-index:0', 'height:24px', 'max-height:24px', 'pointer-events:none', 'transform-origin:50% 100%', 'transform:scaleY(.04)', 'animation:frDong 900s linear forwards'])
+    assert.ok(g.includes(k), 'falsifier: luật gốc thiếu ' + k);
+  // Mọi luật chạm .fr-dong: không nâng z, không bắt chuột, không lặp vô hạn
+  const moi = luat(css, /\.fr-dong/);
+  assert.ok(moi.length >= 5);
+  for (const [bc, kb] of moi) {
+    assert.ok(!/z-index:\s*(?!0[;}\s]|0$)[^;]+/.test(kb), `falsifier: z ≥ 1 ở ${bc}`);
+    assert.ok(!/pointer-events:\s*(auto|all|visible)/.test(kb), `falsifier: bắt chuột ở ${bc}`);
+    assert.ok(!/infinite/.test(kb), `falsifier: animation lặp ở ${bc}`);
+    if (/animation:/.test(kb)) assert.match(kb, /animation:frDong(Go)? 900s [\w-]+ forwards/, `15 phút (900s; CSS không có đơn vị min) forwards: ${bc}`);
+  }
+  const kf = (ten) => (new RegExp(`@keyframes ${ten}\\{from\\{([^}]*)\\}to\\{([^}]*)\\}\\}`).exec(css) || []).slice(1);
+  assert.deepStrictEqual(kf('frDong'), ['transform:scaleY(.04)', 'transform:scaleY(1)'], 'falsifier: đầy ngay lúc tạo (frDong phải từ .04 tới 1)');
+  const [tu, toi] = kf('frDongGo'); assert.equal(toi, 'transform:scaleY(1)', 'gò về 1'); assert.ok(parseFloat(tu.match(/scaleY\(([\d.]+)\)/)[1]) * 0.04 * 24 <= 2, 'lúc tạo ≤ 2 px');
+  // Hai gò lệch nhịp
+  const be = luat(css, /^[^,]*\.fr-dong::before\s*$/)[0][1], af = luat(css, /^[^,]*\.fr-dong::after\s*$/)[0][1];
+  assert.ok(be.includes('opacity:.5') && af.includes('opacity:.82'), 'gò sau .5, gò trước .82');
+  assert.notEqual(be.match(/animation:[^;]*/)[0], af.match(/animation:[^;]*/)[0], 'hai gò lệch nhịp');
+  assert.ok(/radial-gradient/.test(be) && /radial-gradient/.test(af), 'hình bằng radial-gradient');
+  // SSH: visibility hidden, không display none
+  assert.ok(css.includes('html[data-theme="frost"] body[data-man=ssh] .fr-dong{visibility:hidden}'), 'falsifier: thấy ở SSH');
+  assert.ok(!luat(css, /data-man=ssh\][^{]*\.fr-dong/).some(([, kb]) => /display:\s*none/.test(kb)), 'falsifier: SSH gỡ hiển thị (display:none làm mất hình hộp; dùng visibility)');
+  // Phòng thủ (D-T10) và Calm/Snowfall tắt/reduced-motion
+  const an = luat(css, /\.fr-dong/).filter(([, kb]) => kb.trim() === 'display:none').map(([bc]) => bc).join(',');
+  for (const k of ['html[data-troi] .fr-dong', 'html:not([data-theme="frost"]) .fr-dong', 'html:not(.jig-tuyet-dong) .fr-dong', 'html.jig-calm .fr-dong', 'html.jig-tuyet-tat .fr-dong'])
+    assert.ok(an.includes(k), 'phòng thủ: ' + k);
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce){.fr-dong{display:none}}'), 'reduced-motion: ẩn');
+  // Mặt nạ hạt nới: phần đục kéo tới ≥ 94% (chỉ khi bật tuyết đọng, ngoài SSH)
+  const mk = luat(css, /\.fr-tuyet\s*$/).find(([, kb]) => kb.includes('--fr-snow-mask'));
+  assert.ok(mk && mk[0].includes('html.jig-tuyet-dong') && mk[0].includes('body:not([data-man=ssh])'), 'ghi đè mặt nạ chỉ khi bật tuyết đọng');
+  const dung = [...mk[1].matchAll(/var\(--fr-snow\) (\d+)%/g)].map((m) => +m[1]);
+  assert.ok(Math.max(...dung) >= 94, 'falsifier: hạt tan trước 94% chiều cao: ' + dung);
+  // Không svg trong shell (kiem_icon.py), frost.css không đổi so mốc 09a9a18
+  assert.ok(!sh.includes('data:image/svg') && !sh.includes('<svg'), 'falsifier: shell.html có data:image/svg hoặc <svg');
+});
+
+test('AC-668 ui/theme/frost.css không đổi so với mốc 09a9a18 (D-T4, D-T11)', (t) => {
+  const { execFileSync } = require('node:child_process');
+  const git = (...a) => execFileSync('git', ['-C', G, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  try { git('rev-parse', '--verify', '-q', '09a9a18'); } catch { t.skip('không có mốc 09a9a18 trong repo'); return; }
+  assert.equal(git('diff', '09a9a18', '--', 'ui/theme/frost.css'), '', 'falsifier: git diff 09a9a18 -- ui/theme/frost.css khác rỗng');
+});
