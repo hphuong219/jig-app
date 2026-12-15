@@ -4788,3 +4788,15 @@ title = "Màn SSH không có sét: html[data-troi=storm] body[data-man=ssh] .st-
 scope = ["shell.html", "ui/theme/storm.css", "tests/khung_storm.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-659' tests/khung_storm.test.cjs"
 falsifier = "Ép cú ở SSH mà ảnh vùng .sh-xts/Explorer khác 0 px; đột biến bỏ luật ẩn hoặc bỏ nhánh bỏ cú không làm đỏ test; đột biến body[data-man=ssh] .st-set{z-index:2} không làm đỏ"
+
+[[unit]]
+id = "AC-660"
+type = "AC"
+fr = ["FR-305"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-659"]
+title = "Midnight và Frost 0 px so với mốc 09a9a18 ở mọi màn; Frost/Midnight không có .st-mua/.st-set/timer/data-troi dù rain/lightning bật; detail jig-theme liệt kê được đủ khoá (khung_midnight chỉ đổi dòng so detail)"
+scope = ["ui/theme-dau.js", "ui/jig.js", "ui/README.md", "tests/khung_storm.test.cjs", "tests/khung_midnight.test.cjs", "docs/prds/prd-jig-theme-storm-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-660' tests/khung_storm.test.cjs"
+falsifier = "Diff ảnh Midnight hoặc Frost so 09a9a18 ≠ 0 px; Frost với rain:true,lightning:true có .st-mua/.st-set/timer/data-troi; git diff 09a9a18 -- ui/theme/frost.css khác rỗng; khung_midnight đổi ngoài dòng so detail; JSON.stringify(detail) thiếu rain/lightning/set_min/set_max/goc"

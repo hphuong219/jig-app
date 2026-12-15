@@ -28,10 +28,14 @@
 | D-S17 | Hàng Rain/Lightning/ô giây luôn hiện ở Setup; theme ≠ Storm thì mờ + tip «Storm theme only» (như Snowfall) | xet setup |
 
 ## 3. FR
-- **FR-303** Theme `storm` chọn được ở Setup › Appearance (thẻ thứ ba), chuyển mượt như D-F7, lưu `ten_theme:'storm'`, mọi màn hiển thị như Frost về màu/bố cục.
-- **FR-304** Lớp mưa ở shell khi storm ∧ rain ∧ Motion ≠ Calm ∧ không reduced-motion.
-- **FR-305** Lớp sét `.st-set` (lớp mưa `.st-mua`) khi storm ∧ lightning ∧ Motion ≠ Calm ∧ không reduced-motion ∧ không ở màn SSH; an toàn theo D-S6; không chặn tương tác, không lộ với trình đọc màn hình.
-- **FR-306** Setup › Appearance (khi theme = Storm): công tắc Rain, công tắc Lightning, hai ô số «Every … to … seconds» (khoá khi Lightning tắt).
+### FR-303
+Theme `storm` chọn được ở Setup › Appearance (thẻ thứ ba), chuyển mượt như D-F7, lưu `ten_theme:'storm'`, mọi màn hiển thị như Frost về màu/bố cục.
+### FR-304
+Lớp mưa ở shell khi storm ∧ rain ∧ Motion ≠ Calm ∧ không reduced-motion.
+### FR-305
+Lớp sét `.st-set` (lớp mưa `.st-mua`) khi storm ∧ lightning ∧ Motion ≠ Calm ∧ không reduced-motion ∧ không ở màn SSH; an toàn theo D-S6; không chặn tương tác, không lộ với trình đọc màn hình.
+### FR-306
+Setup › Appearance (khi theme = Storm): công tắc Rain, công tắc Lightning, hai ô số «Every … to … seconds» (khoá khi Lightning tắt).
 
 ## 4. AC (mỗi AC có falsifier) — chủ và cỡ chốt sau XÉT vòng 2
 | AC | Nội dung | Falsifier | Chủ dự kiến |
