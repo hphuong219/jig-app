@@ -4835,3 +4835,15 @@ title = "Setup › Appearance: hàng «Settled snow» ngay sau Snowfall (mặc �
 scope = ["man/setup/**", "tests/proto/mien_tru.json"]
 receipt_cmd = "node --test --test-name-pattern='AC-671' man/setup/tests/setup_midnight.test.cjs"
 falsifier = "Bấm mà localStorage không đổi; ở Midnight/Storm hoặc Snowfall tắt mà bấm được; hàng không ngay sau Snowfall; tắt Snowfall trong Setup mà hàng vẫn bấm được; bấm làm mất khoá khác, postMessage app hoặc POST /setup/luu; kho {} mà công tắc bật; tip sai thứ tự; hàng mất khi đổi theme"
+
+[[unit]]
+id = "AC-669"
+type = "AC"
+fr = ["FR-308"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-668"]
+title = "Nút button#rail-tuyet ngay trước #rail-tim (lớp riêng, không .rail-item, icon sparkle, «Clear settled snow»): hiện ⇔ có .fr-dong ∧ màn ≠ SSH; bấm tạo lại .fr-dong (về 0 rồi tích lại), không ghi storage, focus giữ; bảng lệnh có «Clear settled snow» ⇔ nút hiện"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-669' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Nút hiện ở Midnight/Storm/Snowfall tắt/snow_dong tắt/Calm/SSH; bấm mà .fr-dong không là phần tử mới hoặc không về ≤ 2 px; bấm ghi localStorage/sessionStorage; lệnh bảng lệnh hiện khi nút ẩn; giao_dien.test.cjs:127 hay khung_midnight.test.cjs:205 đổi kết quả; LINE icon ≠ 54"
