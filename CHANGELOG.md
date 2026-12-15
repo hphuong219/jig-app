@@ -6,6 +6,19 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-15
+
+### Cài đặt
+- Máy chạy 2.3.0 hay 2.4.0: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- SSH: tự đăng nhập GitLab khi mở terminal trên Host có lệnh `gitlab-login` (công tắc theo Host «Sign in to GitLab when a terminal opens», mặc định bật). Nút «Open GitLab sign-in» kèm mã để đối chiếu, chỉ mở đúng địa chỉ GitLab công ty; tab mới dùng lại đăng nhập còn hạn của tab cùng Host; tab Claude chỉ mở sau khi có token; phiên nhận lại báo token hết hạn; End on Host và đóng tab cuối thu hồi token. Token không ghi xuống đĩa, không lên dòng lệnh (FR-301, AC-641..649).
+- Frost: tuyết đọng ở đáy màn hình (Setup › Appearance › Settled snow, mặc định tắt) và nút xoá tuyết ngay trên Find (AC-668..671).
+
+### Sửa
+- Secrets › Sign in không còn báo «Signed in» mà không đăng nhập khi phiên SSO AWS đã hết hạn; giờ mở trình duyệt đăng nhập như ở Setup (AC-665).
+- Thanh bên và cây Explorer của SSH không còn bị phủ mờ, không bấm được, và phím gõ không còn lạc khỏi terminal khi một màn khác đang ẩn có hộp thoại mở; Esc đóng hộp của màn đang hiện (AC-666).
+
 ## [2.4.0] - 2026-12-15
 
 ### Cài đặt
