@@ -66,6 +66,8 @@ html[data-troi] .fr-dong,html:not([data-theme="frost"]) .fr-dong,html:not(.jig-t
 @media (prefers-reduced-motion:reduce){.fr-dong{display:none}}
 @keyframes frDong{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
 @keyframes frDongGo{from{transform:scaleY(.6)}to{transform:scaleY(1)}}
+/* AC-669 (D-T7…D-T9): nút xoá tuyết đọng ngay trên Find. Lớp riêng .rail-nut (không .rail-item: rail đếm .rail-item/.rail-sep), chỉ icon 32×32; hiện/ẩn bằng hidden do khối tuyết quyết */
+.rail-nut{flex:none;width:32px;height:32px;display:grid;place-items:center;margin:0;padding:0;border:0;border-radius:var(--r-2);background:none;color:var(--ink-3);cursor:pointer;transition:background var(--d-1),color var(--d-1)}.rail-nut:hover{background:var(--surface-2);color:var(--ink)}.rail-nut .ico{width:18px;height:18px}.rail-nut[hidden]{display:none}
 html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
 html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
 html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
@@ -153,6 +155,8 @@ body.prod .main{box-shadow:none}
 import { icon, brandTheo } from '/ui/jig.js';
 // Theme Frost: logo hãng trên rail thành icon nét đơn sắc như design (brandTheo); Midnight giữ logo. Đổi theme lúc chạy thì vẽ lại tại chỗ.
 document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { if (n.dataset.brand) n.parentElement.dataset.brandTheo = n.dataset.brand; n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brandTheo(n.dataset.brand)); });
+// AC-669: icon nút xoá tuyết đọng (sparkle có sẵn) gắn ở đây, không qua data-ico: markup rail chỉ mang icon theo NAV của prototype (tests/chon_host.test.cjs FR-104)
+{ const q = document.getElementById('rail-tuyet'); if (q) q.innerHTML = String(icon('sparkle')); }
 addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand-theo]').forEach((a) => { const o = a.querySelector(':scope > .ico'); if (o) o.outerHTML = String(brandTheo(a.dataset.brandTheo)); }));
 </script>
 </head>
@@ -168,6 +172,7 @@ addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand
   <a class="rail-item muc" href="#ssh" data-id="ssh" data-man="ssh" data-tip="SSH ⌘3"><i data-ico="terminal"></i><span class="chu">SSH</span><span class="count n-ssh" id="n-ssh"></span></a>
   <a class="rail-item muc" href="#api" data-id="api" data-man="api" data-tip="API ⌘5"><i data-brand="postman"></i><span class="chu">API</span></a>
   <div class="rail-sep"></div>
+  <button type="button" class="rail-nut fr-quet" id="rail-tuyet" aria-label="Clear settled snow" data-tip="Clear settled snow" hidden></button>
   <a class="rail-item" id="rail-tim" href="#find" data-id="find" data-tip="Find any action ⌘⇧P"><i data-ico="search"></i><span class="chu">Find</span></a>
   <a class="rail-item muc muc-duoi" href="#setup" data-id="setup" data-man="cai-dat" data-tip="Setup ⌘,"><i data-ico="gear"></i><span class="chu">Setup</span></a>
   </nav><div class="ssh-nav" id="ssh-nav">
@@ -380,6 +385,9 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
 // đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
 {
   let tuyet = null, lopDong = null;
+  // AC-669 (D-T8): nút #rail-tuyet hiện khi và chỉ khi có .fr-dong và màn khác SSH (ngay từ lúc lớp mới tạo); đổi màn thì xét lại qua MutationObserver trên body[data-man]
+  const nutDong = document.getElementById('rail-tuyet');
+  const veNut = () => { if (nutDong) nutDong.hidden = !(lopDong && document.body.dataset.man !== 'ssh'); };
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const veTuyet = () => {
     const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
@@ -390,7 +398,11 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     const dong = bat && h.classList.contains('jig-tuyet-dong');
     if (dong && !lopDong) { lopDong = document.createElement('div'); lopDong.className = 'fr-dong'; lopDong.setAttribute('aria-hidden', 'true'); tuyet.after(lopDong); }
     else if (!dong && lopDong) { lopDong.remove(); lopDong = null; }
+    veNut();
   };
+  // Bấm: gỡ lớp đọng rồi vẽ lại → .fr-dong mới, animation chạy lại từ 0 (≤ 1 px) và tích lại; .fr-tuyet giữ nguyên; focus ở lại nút (nút vẫn hiện); không lưu gì
+  if (nutDong) nutDong.onclick = () => { if (!lopDong) return; lopDong.remove(); lopDong = null; veTuyet(); };
+  try { new MutationObserver(veNut).observe(document.body, { attributes: true, attributeFilter: ['data-man'] }); } catch {}
   addEventListener('jig-theme', veTuyet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
   veTuyet();
@@ -1189,6 +1201,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     if (window.WS && window.WS.ds.length && cuaSoWs()) ra.push(['Open in new window', '', () => window.jigMoCua(), true]);
     let es = []; try { es = (w && w.envDs && w.envDs()) || []; } catch {}
     es.forEach((e) => ra.push(['Environment: ' + e.toUpperCase(), '', () => { try { w.chonEnvTay(e); } catch {} }]));
+    const nt = document.getElementById('rail-tuyet'); if (nt && !nt.hidden) ra.push(['Clear settled snow', '', () => nt.click()]);  // AC-669 (D-T9): chỉ khi nút hiện, cùng hành vi
     return ra;
   };
   const taiLai = () => { const n = window.soChuaLuu(); if (!n || confirm(n + (n === 1 ? ' unsaved file' : ' unsaved files') + ' will be lost. Reload the window?')) location.reload(); };

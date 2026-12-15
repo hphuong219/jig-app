@@ -108,9 +108,12 @@ function khoiTuyet() {
   assert.ok(a >= 0 && b > a, 'mốc khối tuyết trong shell.html');
   return sh.slice(a, b);
 }
-function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins' } = {}) {
-  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [];
+function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins', coNut = false } = {}) {
+  const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [], quan = [];
   view.id = 'view'; doc.body.append(view); doc.body.dataset.man = man;
+  // AC-669: nút #rail-tuyet trong rail (như markup shell: ẩn sẵn) và MutationObserver giả trên body[data-man]
+  let nut = null;
+  if (coNut) { const rail = doc.createElement('nav'); rail.id = 'rail'; nut = doc.createElement('button'); nut.id = 'rail-tuyet'; nut.hidden = true; rail.append(nut); doc.body.append(rail); }
   const dat = (o) => {
     h.dataset.theme = o.theme; if (o.troi) h.dataset.troi = o.troi; else delete h.dataset.troi;
     for (const c of ['jig-calm', 'jig-tuyet-tat', 'jig-tuyet-dong']) h.classList.toggle(c, o.lop.includes(c));
@@ -118,12 +121,14 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
   const tt = { giam };
   dat({ theme, troi, lop });
   const ctx = { document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); },
-    matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (t, f) => { if (t === 'change') mm.push(f); } }) };
+    matchMedia: () => ({ get matches() { return tt.giam; }, addEventListener: (t, f) => { if (t === 'change') mm.push(f); } }),
+    MutationObserver: class { constructor(f) { this.f = f; } observe(n, o) { quan.push([n, o, this.f]); } } };
   vm.runInNewContext(khoiTuyet(), ctx);
   const ds = (c) => doc.querySelectorAll(c), dong = () => ds('.fr-dong')[0] || null, tuyet = () => ds('.fr-tuyet')[0] || null;
   const doi = (o) => { dat({ theme: 'frost', troi: null, lop: ['jig-tuyet-dong'], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail: {} })); };
   const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
-  return { doc, view, ds, dong, tuyet, doi, giamDoi };
+  const doiMan = (m) => { doc.body.dataset.man = m; quan.filter(([n, o]) => n === doc.body && (o.attributeFilter || []).includes('data-man')).forEach(([, , f]) => f([])); };
+  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan };
 }
 // Khối <style> thứ hai của shell (CSS khung, không layer), bỏ chú thích
 const cssShell = () => { const sh = doc_('shell.html'), a = sh.indexOf('<style>\n'), b = sh.indexOf('</style>', a); return sh.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, ''); };
@@ -216,4 +221,87 @@ test('AC-668 ui/theme/frost.css không đổi so với mốc 09a9a18 (D-T4, D-T1
   const git = (...a) => execFileSync('git', ['-C', G, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   try { git('rev-parse', '--verify', '-q', '09a9a18'); } catch { t.skip('không có mốc 09a9a18 trong repo'); return; }
   assert.equal(git('diff', '09a9a18', '--', 'ui/theme/frost.css'), '', 'falsifier: git diff 09a9a18 -- ui/theme/frost.css khác rỗng');
+});
+
+// ── AC-669 (FR-308, D-T7…D-T9): nút xoá tuyết đọng #rail-tuyet ngay trên Find, lệnh «Clear settled snow» trong bảng lệnh. Khối tuyết thật của shell trên DOM giả.
+// Đo hình thật (lớp mới ≤ 2 px rồi tích lại, focus, Tab) ở QA Chromium: docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/ac-669.md.
+test('AC-669 markup: button#rail-tuyet ngay trước #rail-tim, sau .rail-sep; lớp riêng (không .rail-item), icon sparkle có sẵn, nhãn «Clear settled snow», ẩn sẵn; CSS 32×32 token', () => {
+  const sh = doc_('shell.html'), rail = sh.slice(sh.indexOf('<nav class="rail"'), sh.indexOf('</nav>', sh.indexOf('<nav class="rail"')));
+  const m = /<div class="rail-sep"><\/div>\s*(<button[^>]*id="rail-tuyet"[^>]*>(.*?)<\/button>)\s*<a class="rail-item" id="rail-tim"/.exec(rail);
+  assert.ok(m, 'falsifier: #rail-tuyet không nằm giữa .rail-sep và #rail-tim');
+  const the = m[1].slice(0, m[1].indexOf('>') + 1);
+  assert.match(the, /type="button"/); assert.match(the, /class="rail-nut[^"]*"/); assert.ok(!/rail-item/.test(the), 'falsifier: dùng .rail-item (đổi đếm rail giao_dien:127, khung_midnight:205)');
+  assert.match(the, /aria-label="Clear settled snow"/); assert.match(the, / hidden[ >]/, 'ẩn sẵn tới khi có lớp đọng');
+  assert.equal(m[2], '', 'markup rỗng: data-ico của rail chỉ theo NAV prototype (chon_host.test.cjs FR-104)');
+  assert.ok(sh.includes("{ const q = document.getElementById('rail-tuyet'); if (q) q.innerHTML = String(icon('sparkle')); }"), 'icon sparkle có sẵn gắn bằng icon() của ui/jig.js (không icon mới, LINE 54)');
+  assert.equal((rail.match(/id="rail-tuyet"/g) || []).length, 1);
+  const css = cssShell(), g = luat(css, /^\s*\.rail-nut\s*$/)[0];
+  assert.ok(g && ['width:32px', 'height:32px'].every((k) => g[1].includes(k)), 'nút 32×32');
+  assert.ok(luat(css, /\.rail-nut\[hidden\]/).some(([, kb]) => kb.includes('display:none')), 'falsifier: display:grid đè hidden');
+  for (const [bc, kb] of luat(css, /\.rail-nut/)) assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(kb), 'màu thô ở ' + bc);
+});
+
+test('AC-669 nút hiện ⇔ có .fr-dong ∧ màn ≠ SSH (ngay lúc tạo); ẩn ở Midnight/Storm/Calm/Snowfall tắt/snow_dong tắt/reduced-motion/SSH, cả lúc nạp và lúc đổi', () => {
+  const x = chayTuyet({ coNut: true });
+  assert.ok(x.dong() && x.nut.hidden === false, 'falsifier: có lớp đọng (vừa tạo) mà nút ẩn');
+  const cases = [['Midnight', { theme: 'midnight' }], ['Storm', { troi: 'storm' }], ['Calm', { lop: ['jig-tuyet-dong', 'jig-calm'] }], ['Snowfall tắt', { lop: ['jig-tuyet-dong', 'jig-tuyet-tat'] }],
+    ['snow_dong tắt', { lop: [] }], ['reduced-motion', { giam: true }], ['SSH', { man: 'ssh' }]];
+  for (const [ten, o] of cases) { const y = chayTuyet({ coNut: true, ...o }); assert.equal(y.nut.hidden, true, `falsifier: nạp ở ${ten} mà nút hiện`); }
+  for (const [ten, o] of cases.filter(([, o]) => !('giam' in o) && !('man' in o))) {
+    x.doi(o); assert.equal(x.nut.hidden, true, `falsifier: đổi sang ${ten} mà nút còn hiện`);
+    x.doi({}); assert.equal(x.nut.hidden, false, `${ten} → đủ điều kiện: nút hiện lại`);
+  }
+  x.giamDoi(true); assert.equal(x.nut.hidden, true, 'falsifier: reduced-motion mà nút hiện'); x.giamDoi(false); assert.equal(x.nut.hidden, false);
+  const d = x.dong();
+  x.doiMan('ssh'); assert.equal(x.nut.hidden, true, 'falsifier: vào SSH mà nút hiện'); assert.equal(x.dong(), d, 'SSH giữ lớp đọng');
+  x.doiMan('git'); assert.equal(x.nut.hidden, false, 'ra SSH: nút hiện lại'); assert.equal(x.dong(), d);
+  x.doiMan('ssh'); x.doi({}); assert.equal(x.nut.hidden, true, 'falsifier: jig-theme lúc ở SSH làm nút hiện');
+  // Sang SSH khi không có lớp đọng rồi ra: vẫn ẩn
+  x.doiMan('jenkins'); x.doi({ lop: [] }); x.doiMan('ssh'); x.doiMan('api'); assert.equal(x.nut.hidden, true, 'falsifier: không có .fr-dong mà nút hiện');
+  // Không có nút (khối chạy ở chỗ không có rail): không lỗi
+  assert.doesNotThrow(() => chayTuyet());
+});
+
+test('AC-669 bấm: .fr-dong mới (độ dày về ≤ 2 px rồi tích lại), .fr-tuyet giữ, focus ở lại nút, không chuyển màn, không chạm storage', () => {
+  const x = chayTuyet({ coNut: true }), t = x.tuyet(), d1 = x.dong();
+  x.nut.focus(); x.nut.click();
+  const d2 = x.dong();
+  assert.ok(d2 && d2 !== d1, 'falsifier: bấm mà .fr-dong không là phần tử mới (độ dày không về 0)');
+  assert.equal(d1.parentNode, null, 'lớp cũ đã gỡ'); assert.equal(x.ds('.fr-dong').length, 1, 'đúng một lớp đọng');
+  assert.equal(x.view.children.indexOf(d2), x.view.children.indexOf(t) + 1, 'lớp mới ngay sau .fr-tuyet');
+  assert.equal(x.tuyet(), t, 'falsifier: bấm tạo lại .fr-tuyet'); assert.equal(x.ds('.fr-tuyet').length, 1);
+  assert.equal(d2.getAttribute('style'), null, 'không đặt style tay (animation CSS chạy lại từ đầu)');
+  assert.equal(x.doc.activeElement, x.nut, 'falsifier: focus rời nút'); assert.equal(x.nut.hidden, false, 'nút vẫn hiện');
+  assert.equal(x.doc.body.dataset.man, 'jenkins', 'falsifier: bấm chuyển màn');
+  x.nut.click(); assert.ok(x.dong() !== d2, 'bấm lần nữa: lại mới');
+  // Lớp mới bắt đầu ≤ 2 px rồi tích lại: frDong từ scaleY(.04) (×24 px ≈ 1 px) tới 1 trong 900s forwards — cùng luật với lớp đầu (không có luật riêng cho lớp sau bấm)
+  const css = cssShell(), kf = /@keyframes frDong\{from\{transform:scaleY\(([\d.]+)\)\}to\{transform:scaleY\(1\)\}\}/.exec(css);
+  assert.ok(kf && parseFloat(kf[1]) * 24 <= 2, 'falsifier: lớp mới không về ≤ 2 px');
+  assert.ok(/html\[data-theme="frost"\] \.fr-dong\{[^}]*animation:frDong 900s linear forwards/.test(css), 'tích lại 15 phút');
+  // Không có lớp đọng (bấm lúc nút lẽ ra ẩn): không tạo gì
+  const y = chayTuyet({ coNut: true, lop: [] }); y.nut.click(); assert.equal(y.dong(), null, 'falsifier: bấm khi không bật Settled snow tạo .fr-dong');
+  const k = khoiTuyet();
+  assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(k), 'falsifier: khối tuyết (cả nút) ghi/đọc storage');
+  assert.ok(!/location\.hash|chuyen\(|denCongCu|history\./.test(k), 'falsifier: nút chuyển màn');
+});
+
+// lenhThem thật của shell trên DOM giả: các nguồn khác (project, workspace, env) để trống
+function lenhThemThat(doc) {
+  const sh = doc_('shell.html'), a = sh.indexOf('  const lenhThem = () => {'), b = sh.indexOf('    return ra;\n  };', a);
+  assert.ok(a >= 0 && b > a, 'mốc lenhThem trong shell.html');
+  const W = { jigWs: () => ({ ma: '', du_an: [] }) };
+  return new Function('document', 'window', 'DA', 'daCua', 'cuaSoWs', sh.slice(a, b) + '    return ra;\n  };\n  return lenhThem;')(doc, W, null, null, () => false);
+}
+test('AC-669 bảng lệnh: «Clear settled snow» có ⇔ nút hiện; chọn lệnh = bấm nút; không thêm lệnh bật/tắt Settled snow', () => {
+  const x = chayTuyet({ coNut: true }), lt = lenhThemThat(x.doc), ten = () => lt().map((l) => l[0]);
+  assert.ok(ten().includes('Clear settled snow'), 'falsifier: nút hiện mà bảng lệnh không có lệnh');
+  const d1 = x.dong(); lt().find((l) => l[0] === 'Clear settled snow')[2]();
+  assert.ok(x.dong() && x.dong() !== d1, 'falsifier: lệnh không tạo lại lớp đọng như nút');
+  for (const [ten_, f] of [['SSH', () => x.doiMan('ssh')], ['Midnight', () => { x.doiMan('git'); x.doi({ theme: 'midnight' }); }], ['snow_dong tắt', () => x.doi({ lop: [] })], ['Calm', () => x.doi({ lop: ['jig-tuyet-dong', 'jig-calm'] })]]) {
+    x.doiMan('git'); x.doi({}); assert.ok(ten().includes('Clear settled snow'));
+    f(); assert.equal(x.nut.hidden, true); assert.ok(!ten().includes('Clear settled snow'), `falsifier: ${ten_}: lệnh hiện khi nút ẩn`);
+  }
+  assert.ok(!lenhThemThat(taoDom({ tuTao: false }))().length, 'không có nút: không có lệnh');
+  const sh = doc_('shell.html');
+  assert.ok(!/['"](Turn (on|off)|Toggle|Enable|Disable) settled snow/i.test(sh), 'falsifier: thêm lệnh bật/tắt Settled snow (Q-T6)');
 });
