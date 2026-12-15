@@ -70,18 +70,27 @@ function note(j) {
     const left = j.uoc ? Math.round((j.uoc / 1000 - elapsed(j)) / 60) : null;
     return `<span class="jk-note run"><b>Step ${i}/${vis.length}</b> · ${esc((j.steps[j.cur] || {}).n || 'Starting')} · <span data-el="${esc(j.key)}" class="mono">${mmss(elapsed(j))}</span>${left != null && left > 0 ? ` · ~${left} min left` : ''}</span>`;
   }
-  if (j.status === 'waiting') return `<span class="jk-note warn"><span class="badge warn jk-wb">${icon('hourglass')}Waiting approval</span> ${JIG.ago((Date.now() - j.since) / 60000)}</span>`;
+  if (j.status === 'waiting') return `<span class="jk-note warn"><span class="badge warn jk-wb">${icon(frost() ? 'clock' : 'hourglass')}Waiting approval</span> ${JIG.ago((Date.now() - j.since) / 60000)}</span>`;
   if (j.status === 'failed') return `<span class="jk-note err">Failed at <b>${esc(failName(j) || 'an unknown stage')}</b> · ${mmss(elapsed(j))}</span>`;
   if (j.status === 'rejected') return `<span class="jk-note">${j.note ? `Rejected by ${esc(j.note)}` : 'Rejected'}</span>`;
   return `<span class="jk-note ok">Deployed · ${mmss(elapsed(j))}</span>`;
 }
-const stIcon = (j) => ({
+// Icon trạng thái đầu hàng. Midnight: đúng prototype (.spin, hourglass, close không vòng). Frost: bộ của ô stepper Frost (STEP_FR ui/jig.js:
+// check, x, clock, upload; Rejected là x có vòng), số đo ở jenkins.css. Đổi theme lúc chạy: vẽ lại tại chỗ theo aria-label (cuối tệp).
+const frost = () => { try { return D().documentElement.dataset.theme === 'frost'; } catch { return false; } };
+const ST_MID = {
   running: '<span class="spin" aria-label="Running"></span>',
-  waiting: `<span class="jk-si warn" aria-label="Waiting">${icon('hourglass')}</span>`,
-  failed: `<span class="jk-si err" aria-label="Failed">${icon('x')}</span>`,
-  rejected: `<span class="jk-si idle" aria-label="Rejected">${icon('close')}</span>`,
-  success: `<span class="jk-si ok" aria-label="Success">${icon('check')}</span>`,
-})[j.status] || '';
+  waiting: () => `<span class="jk-si warn" aria-label="Waiting">${icon('hourglass')}</span>`,
+  failed: () => `<span class="jk-si err" aria-label="Failed">${icon('x')}</span>`,
+  rejected: () => `<span class="jk-si idle" aria-label="Rejected">${icon('close')}</span>`,
+  success: () => `<span class="jk-si ok" aria-label="Success">${icon('check')}</span>`,
+};
+const ST_FR = { running: ['run', 'upload', 'Running'], waiting: ['warn', 'clock', 'Waiting'], failed: ['err', 'x', 'Failed'], rejected: ['idle', 'x', 'Rejected'], success: ['ok', 'check', 'Success'] };
+const stIconOf = (st) => {
+  if (frost() && ST_FR[st]) { const [c, n, l] = ST_FR[st]; return `<span class="jk-si ${c}" aria-label="${l}">${icon(n)}</span>`; }
+  const m = ST_MID[st]; return typeof m === 'function' ? m() : m || '';
+};
+const stIcon = (j) => stIconOf(j.status);
 const stepper = (j) => (j.steps.length ? String(JIG.stepper(j.steps)) : `<span class="jk-nostep">${esc(j.readErr || 'Stages not read yet')}</span>`);
 
 // ── Cột Argo: pod của app trên Argo sau khi build success. Mỗi pod một icon: image cũ (pod chạy, download là đang tắt) › image mới (up là đang khởi động, check là ready) ──
@@ -1002,6 +1011,9 @@ JIG.screen('jenkins', {
 // V2-JK J7 (Frost như zip): logo Sonar trên thanh SonarQube, Helm trên nút Retrigger Helm theo theme (brandTheo); đổi theme lúc chạy thì thay tại chỗ, không dựng lại bảng.
 // Midnight ra đúng chuỗi brand() cũ nên DOM đo 1:1 không đổi.
 window.addEventListener?.('jig-theme', () => {
+  const ST_OF = { Running: 'running', Waiting: 'waiting', Failed: 'failed', Rejected: 'rejected', Success: 'success' };
+  document.querySelectorAll('.jk-stc>[aria-label]').forEach((x) => { const st = ST_OF[x.getAttribute('aria-label')]; if (st && x.parentNode) x.parentNode.innerHTML = stIconOf(st); });
+  document.querySelectorAll('.jk-wb').forEach((b) => { b.innerHTML = `${icon(frost() ? 'clock' : 'hourglass')}Waiting approval`; });
   document.querySelectorAll('.jk-sonarbar').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('sonarqube', 16)); });
   document.querySelectorAll('.jk-fix[data-a="helm"]').forEach((b) => { if (b.firstElementChild) b.firstElementChild.outerHTML = String(brandTheo('helm', 10, { tile: true })); });
 });

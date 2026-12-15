@@ -910,7 +910,7 @@ test('V2-JK (Frost giống zip, Authority 2026-12-15): KPI viền trạng thái,
     const px = cols.reduce((n, c) => n + (/^\d+px$/.test(c) ? parseInt(c, 10) : /^minmax\((\d+)px/.test(c) ? parseInt(/^minmax\((\d+)px/.exec(c)[1], 10) : 0), 0);
     assert.ok(px + (cols.length - 1) * 12 <= 1086 - 32, `${sel} ${px} + khoảng cột vượt 1054`);
   }
-  co(/\.jk-si:is\(\.ok,\.err\)\{[^}]*box-shadow:none\}/, 'J10 icon lỗi không quầng');
+  co(/\.jk-si\.err\{[^}]*box-shadow:none\}/, 'J10 icon lỗi không quầng (bộ icon trạng thái = ô stepper Frost, jenkins_frost_icon.test.cjs)');
   co(/\.jk-fix:hover\{box-shadow:none/, 'nút sửa không quầng khi rê');
   co(/\.jk-ab\{width:20px;height:20px;border-radius:50%/, 'J13 pod tròn 20');
   co(/\.jk-agpop\{[^}]*border-radius:24px/, 'J14');

@@ -243,8 +243,22 @@ html[data-theme="frost"] .jk-grid{grid-template-columns:20px minmax(0,1fr) 224px
 html[data-theme="frost"] .jk-grid.jk-multi{grid-template-columns:20px 72px minmax(0,1fr) 224px 150px 96px 292px}
 html[data-theme="frost"] .jk-row{padding-top:var(--s-4);padding-bottom:var(--s-4)}
 html[data-theme="frost"] .jk-row.st-failed{background-image:linear-gradient(color-mix(in srgb,var(--fr-err-bg) 20%,transparent),color-mix(in srgb,var(--fr-err-bg) 20%,transparent))}
-html[data-theme="frost"] .jk-si:is(.ok,.err){background:none;border:1.5px solid currentColor;box-shadow:none}
-html[data-theme="frost"] .jk-si:is(.ok,.err) svg{width:10px;height:10px}
+/* Icon trạng thái (cột đầu hàng) = ô stepper Frost cùng trạng thái (ui.css .jk-step s-*): vòng 20, viền 1 px, icon 12, nét 1.8 của icon(), cùng màu;
+   ok ~ s-done (check), err ~ s-fail (x), warn ~ s-wait (clock, nhịp jkBeat), idle Rejected ~ s-rej (x có vòng), run ~ s-run (upload, cung xoay 1 px).
+   Glyph theo theme do jenkins.js stIcon dựng, đổi theme lúc chạy vẽ lại tại chỗ. Chép số đo, không dùng lớp .jk-step (lớp chung, jig.js vẽ lại theo tên stage). */
+html[data-theme="frost"] .jk-si{position:relative;width:20px;height:20px;border:1px solid var(--ink-3);background:transparent;color:var(--ink-2);box-shadow:none}
+html[data-theme="frost"] .jk-si svg{width:12px;height:12px;stroke-width:1.8}
+html[data-theme="frost"] .jk-si.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}
+html[data-theme="frost"] .jk-si.err{border-color:color-mix(in srgb,var(--err) 70%,transparent);background:var(--fr-err-bg);color:var(--err);box-shadow:none}
+html[data-theme="frost"] .jk-si.warn{border-color:color-mix(in srgb,var(--warn) 70%,transparent);background:var(--warn-soft);color:var(--warn);animation:jkBeat 1.6s ease-in-out infinite}
+html[data-theme="frost"] .jk-si.idle{border-color:var(--ink-3);background:transparent;color:var(--ink-3)}
+html[data-theme="frost"] .jk-si.run{border-color:var(--run);background:var(--fr-hi-bg);color:var(--run);box-shadow:none;transform:none}
+html[data-theme="frost"] .jk-si.run::before{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid transparent;border-top-color:var(--run);animation:spin 1s linear infinite;border-width:1px}
+/* Thang cỡ icon Frost {12,15,16,20}: nút và nhãn trong hàng 15 (= .btn.sm), chip 12, khối/callout 16, KPI 20 */
+html[data-theme="frost"] .jk-act .btn svg{width:15px;height:15px}
+html[data-theme="frost"] .jk-ag-l svg,html[data-theme="frost"] .jk-ag-e svg{width:15px;height:15px}
+html[data-theme="frost"] .jk-w svg,html[data-theme="frost"] .jk-rp-next svg{width:15px;height:15px}
+html[data-theme="frost"] .jk-mark svg,html[data-theme="frost"] .jk-wb svg{width:12px;height:12px}
 html[data-theme="frost"] .jk-id{height:20px;border-radius:var(--r-2);background:var(--surface-3);color:var(--ink);font:500 var(--fs-xs)/1 var(--font)}
 html[data-theme="frost"] .jk-act .btn.sm:not(.icon)>:is(svg,span:first-child){display:none}
 html[data-theme="frost"] .jk-whyb{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err-ink)}
@@ -267,7 +281,6 @@ html[data-theme="frost"] .jk-ab.r-start{background:var(--fr-hi-bg)}
 html[data-theme="frost"] .jk-ab.r-stop{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 html[data-theme="frost"] .jk-ab:is(:hover,.pin){border-color:currentColor}
 html[data-theme="frost"] .jk-ab>svg{width:12px;height:12px}
-html[data-theme="frost"] .jk-ab.r-start>svg{width:10px;height:10px}
 html[data-theme="frost"] .jk-ab.r-start::before{inset:-1px}
 /* Popover pod bị hàng sau đè (rowIn tạo lớp xếp chồng riêng mỗi hàng): lỗi có ở cả hai theme */
 .jk-row:has(.jk-ab:is(:hover,.pin)){position:relative;z-index:3}

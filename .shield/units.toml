@@ -4658,3 +4658,14 @@ title = "Waiting on me ở theme Frost: mọi svg trong #view có cỡ {12, 15, 
 scope = ["man/cho/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-651' man/cho/tests/cho_midnight.test.cjs"
 falsifier = "Bỏ luật Frost của .ch-act thì 13 px hiện lại; bỏ luật .ch-other>svg thì cỡ mặc định; đổi một cỡ Midnight (vd. .ch-age 13→12) thì bảng MIDNIGHT_ICON lệch"
+
+[[unit]]
+id = "AC-650"
+type = "AC"
+fr = ["FR-302"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Jenkins ở theme Frost: icon trạng thái .jk-si (ok/err/warn/idle/run, Rejected là x có vòng) vẽ đúng như ô stepper cùng trạng thái (vòng 20, viền 1px, icon 12, nét 1.8, màu s-*); chip Waiting approval dùng clock; thang cỡ {12,15,16,20}; đổi theme lúc chạy vẽ lại tại chỗ; Midnight giữ nguyên"
+scope = ["man/jenkins/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-650' man/jenkins/tests/jenkins_frost_icon.test.cjs"
+falsifier = "Trả jenkins.css cũ thì test so computed style .jk-si với .jk-step và test thang cỡ đỏ; trả jenkins.js cũ thì test glyph (còn hourglass) và test đổi theme lúc chạy đỏ; Midnight đổi thì jenkins_1_1_dom đỏ"
