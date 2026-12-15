@@ -37,16 +37,84 @@ def ad3():
 
 
 def ac37():
-    """Cập nhật có chữ ký, Sparkle ghim bản, không tự gọi mạng khi chưa bấm, feed chỉ nằm trong Info.plist (mã không tự đặt), khoá riêng không nằm trong repo."""
+    """Cập nhật có chữ ký, Sparkle ghim bản, không tự tải/tự cài (D-121: kiểm nền chỉ từ khối moc-kiem), feed chỉ nằm trong Info.plist (mã không tự đặt), khoá riêng không nằm trong repo."""
     s, b, p = read("app/main.swift"), read("build-app.sh"), read("phat-hanh.sh")
     lock = read("app/capnhat.pub").strip()
     return (
         len(base64.b64decode(lock)) == 32
         and "SUPublicEDKey" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b and "<key>SUVerifyUpdateBeforeExtraction</key><true/>" in b
-        and "SUFeedURL" not in s
+        and "SUFeedURL" not in re.sub(r'infoDictionary\?\["SUFeedURL"\]|object\(forInfoDictionaryKey: "SUFeedURL"\)', "", s)  # D-121: được đọc khoá (cổng kiểm nền), không được đặt
         and 'SP_SHA=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27' in b and "shasum -a 256" in b
-        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and "checkForUpdatesInBackground" not in s
+        and "startingUpdater: false" in s and "('127.0.0.1',0)" in s and khong_tu_cai(s, b) and nen_chi_o_moc(s)
         and not (G / "app" / "capnhat-ed25519.key").exists() and "$HOME/.config/jig/capnhat-ed25519.key" in p
+    )
+
+
+# D-121 (AC-637): kiểm nền theo ba mốc giờ thay D-91. Sparkle chỉ hỏi feed và hiện hộp; không tự tải, không tự cài, không lịch kiểm riêng của Sparkle.
+MOC = re.compile(r"\n *// MARK: moc-kiem\b.*?\n *// MARK: het-moc-kiem\b", re.S)  # khối có thể nằm trong class CapNhat (thụt lề)
+
+
+def khong_tu_cai(s, b):
+    """Info.plist tắt tự kiểm/tự cài của Sparkle, không SUScheduledCheckInterval; mã không bật automaticallyChecks/DownloadsUpdates."""
+    return (
+        "<key>SUAllowsAutomaticUpdates</key><false/>" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b
+        and re.search(r"<key>SU(AllowsAutomaticUpdates|EnableAutomaticChecks|AutomaticallyUpdate)</key>\s*<true/>", b) is None
+        and "SUScheduledCheckInterval" not in b + s
+        and re.search(r"automatically(ChecksFor|Downloads)Updates\s*=\s*true", s) is None
+    )
+
+
+def nen_chi_o_moc(s):
+    """checkForUpdatesInBackground (nếu có) chỉ nằm trong khối // MARK: moc-kiem … // MARK: het-moc-kiem."""
+    k = MOC.search(s)
+    ngoai = s[: k.start()] + s[k.end():] if k else s
+    return "checkForUpdatesInBackground" not in ngoai
+
+
+def trong_kiem(s, chu):
+    """Mọi dòng chứa một trong các chữ nằm trong nhánh #if KIEM (không tính #else của nó); có ít nhất một dòng."""
+    ngan, thay = [], 0
+    for d in s.splitlines():
+        x = d.strip()
+        if x.startswith("#if"):
+            ngan.append(x.split()[1:] == ["KIEM"])
+        elif x.startswith("#else") and ngan:
+            ngan[-1] = False
+        elif x.startswith("#endif") and ngan:
+            ngan.pop()
+        elif any(c in d for c in chu):
+            thay += 1
+            if not any(ngan):
+                return False
+    return thay > 0
+
+
+def ham_chua(s, i):
+    """Đoạn hàm Swift bao vị trí i: từ dòng `func` gần nhất phía trước tới dòng `}` cùng thụt lề."""
+    dau = max((m for m in re.finditer(r"(?m)^( *)(?:@objc )?(?:private )?(?:override )?func \w+", s[:i])), key=lambda m: m.start(), default=None)
+    if dau is None:
+        return ""
+    cuoi = re.search(r"(?m)^" + dau.group(1) + r"\}", s[dau.end():])
+    return s[dau.start(): dau.end() + (cuoi.end() if cuoi else len(s))]
+
+
+def ac637():
+    """Kiểm nền theo mốc (D-121, FR-299): khối // MARK: moc-kiem … het-moc-kiem có ba mốc 8,0 12,0 17,30 và bộ hẹn (Timer), gọi checkForUpdatesInBackground,
+    và đó là chỗ duy nhất gọi nó; mọi lối batDau() ngoài lượt bấm tay (hàm có updater.checkForUpdates()) phải đọc SUFeedURL trong Info.plist trước batDau,
+    và có ít nhất một lối như thế (fork bỏ SUFeedURL thì không kiểm nền); JIG_MOC/JIG_KIEM_NEN chỉ trong #if KIEM (--kiem mặc định không kiểm nền);
+    không tự tải/tự cài (khong_tu_cai)."""
+    s, b = read("app/main.swift"), read("build-app.sh")
+    k = MOC.search(s)
+    khoi = k.group(0) if k else ""
+    moc = all(re.search(r"\b" + h + r"\s*,\s*" + m + r"\b", khoi) for h, m in (("8", "0"), ("12", "0"), ("17", "30")))
+    goi = [m.start() for m in re.finditer(r"(?<!func )\bbatDau\(\)", s)]
+    nen = [(i, ham_chua(s, i)) for i in goi if "updater.checkForUpdates()" not in ham_chua(s, i)]
+    cong = all(0 <= h.find('"SUFeedURL"') < h.find("batDau()") for _, h in nen)
+    return bool(
+        k and moc and "Timer" in khoi and "checkForUpdatesInBackground" in khoi and nen_chi_o_moc(s)
+        and nen and cong
+        and trong_kiem(s, ("JIG_MOC",)) and trong_kiem(s, ("JIG_KIEM_NEN",))
+        and khong_tu_cai(s, b) and "Delete :SUFeedURL" in b
     )
 
 
@@ -87,7 +155,7 @@ FEED = "https://github.com/hphuong219/jig-app/releases/latest/download/appcast.x
 
 
 def ac400():
-    """Check for Updates… (FR-250, D-91): feed GitHub viết cứng trong Info.plist, JIG_FEED chỉ ở --kiem, không kiểm nền, fork bỏ feed, menu liền sau Install Update from File…, SIGUSR2 bấm đúng hàm của menu."""
+    """Check for Updates… (FR-250, D-121 thay D-91): feed GitHub viết cứng trong Info.plist, JIG_FEED chỉ ở --kiem, không tự tải/tự cài, kiểm nền chỉ từ khối moc-kiem, fork bỏ feed, menu liền sau Install Update from File…, SIGUSR2 bấm đúng hàm của menu."""
     s, b = read("app/main.swift"), read("build-app.sh")
     feed = [d for d in b.splitlines() if "JIG_FEED" in d]
     fork = [d for d in b.splitlines() if "Delete :CFBundleDocumentTypes" in d]
@@ -95,11 +163,10 @@ def ac400():
     sig = re.search(r"makeSignalSource\(signal: SIGUSR2.*?\n(.*?)\n", s, re.S)
     return (
         f"FEED={FEED}\n" in b and "<key>SUFeedURL</key><string>$FEED</string>" in b
-        and "<key>SUAllowsAutomaticUpdates</key><false/>" in b and "<key>SUEnableAutomaticChecks</key><false/>" in b
+        and khong_tu_cai(s, b) and nen_chi_o_moc(s)
         and bool(feed) and all("--kiem" in d for d in feed)
         and len(fork) == 1 and "Delete :SUFeedURL" in fork[0]
         and "startingUpdater: false" in s
-        and not any(x in s for x in ("checkForUpdatesInBackground", "automaticallyChecksForUpdates = true", "automaticallyDownloadsUpdates = true"))
         and bool(don) and "feed = nil" in don.group(1)
         and '("Install Update from File…", #selector(App.chonCapNhat(_:)), ""), ("Check for Updates…", #selector(App.kiemCapNhat(_:)), "")' in s
         and "@objc func kiemCapNhat(_ s: Any?) { capNhat.kiemMang() }" in s
@@ -306,7 +373,7 @@ def ac629():
     )
 
 
-CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
+CASES = {"AD-1": ad1, "AD-2": ad2, "AD-3": ad3, "AC-37": ac37, "AC-400": ac400, "AC-637": ac637, "AC-401": ac401, "AC-402": ac402, "AC-403": ac403, "AC-405": ac405, "AC-406": ac406, "AC-464": ac464, "AC-626": ac626, "AC-627": ac627, "AC-629": ac629, "AC-128": ac128, "FR-215": fr215_goi}
 selected = sys.argv[1:] or list(CASES)
 wrong = 0
 for k in selected:
