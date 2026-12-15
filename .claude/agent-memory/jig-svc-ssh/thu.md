@@ -20,3 +20,4 @@
 - 2026-12-14 (tiếp) fa-devops-console.err là access log cầu, KHÔNG giờ, ghi từ lần cầu khởi động. Không nơi nào ghi phím/nội dung terminal.
 - 2026-12-14 App giành front: `/usr/bin/log show --last 100m --style compact --predicate 'subsystem == "com.apple.processmanager"'` (zsh: `log` là builtin).
 - 2026-12-14 (tiếp) Lọc thêm eventMessage CONTAINS "SetFrontProcess" hoặc "BringForward:". /setup/nghi + /ket-noi đi cặp = cửa sổ vừa hiện lại.
+- 2026-12-15 Hook guard_commit chặn `commit -F -` (heredoc): dùng nhiều `-m`.
