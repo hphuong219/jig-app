@@ -17,6 +17,8 @@
 - App 1 trong e2e lô không được là ledger → gia-lap.md
 - Không spike, không chạy Argo thật ở phiên implement → quyet-dinh.md
 
+- Lớp phủ shell trên iframe: elementFromPoint không thấy (pointer-events none, khác document) → đo bằng rect, iframe phủ kín #view → hop-dong.md
+
 ## Chỉ mục
 - `quyet-dinh.md` — quyết định Authority/lead còn hiệu lực (Q-A, Q-B, Q-E, D-18). Mở trước khi đề xuất AC.
 - `bay.md` — bẫy cầu, trang, test, scope. Mở mọi phiên LÀM; XÉT khi triệu chứng giống.

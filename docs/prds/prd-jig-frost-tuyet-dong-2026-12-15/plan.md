@@ -36,3 +36,13 @@ Chỉ khai vào `.shield/units.toml` lúc giao LÀM từng AC (bài học 2026-1
 - Bấm nút sparkle trên Find, hoặc ⌘⇧P «Clear settled snow»: dải về 0 rồi tích lại.
 - Tắt Snowfall trong Setup: hàng Settled snow mờ, tip «Turn on Snowfall first»; ⌘R: dải về 0, công tắc giữ trạng thái.
 - WKWebView: hiệu năng (một lớp composited thêm).
+
+---
+## Vòng 2 (Q1 duyệt 2026-12-15) — nhánh feat/frost-tuyet-dong-2.4.1, worktree ../jig-app-td-241
+| Thứ tự | AC | Chủ | Cỡ | Phụ thuộc | Tệp:dòng (xet/jig-svc-vo-vong2.md) | Test | QA |
+|---|---|---|---|---|---|---|---|
+| 1 | AC-676 | jig-svc-vo | M | — | shell.html:58-70 (CSS .fr-dong → canvas z 2, bỏ scaleY/keyframes/radial-gradient), :390-408 (lopDong → <canvas>, heightmap, tick setTimeout 500 ms theo khuôn khối sét :442-476, ResizeObserver, DPR ≤ 2, màu từ token, hook globalThis.jigDongThu) | khung_tuyet_dong: viết lại :179, :277-280; giữ :137, :160, :219; mock.timers + Math.random hạt giống; giữ khung_storm (:118, AC-660), khung_midnight, khung_nen, giao_dien, kiem_mau, kiem_icon, chon_host:195 | Chromium .203: jigDongThu(1800) → std ≥ 1,5 px, max ≤ 24, ảnh |
+| 2 | AC-677 | jig-svc-vo | S | 676 | shell.html: `body.co-nen .fr-dong{visibility:hidden}` (giữ mảng) | khung_tuyet_dong «AC-677» | Chromium: khoảng cách thanh ≥ 25 px |
+| 3 | AC-678 | jig-svc-vo | S | 677 | shell.html: bồi theo box-shadow px + currentTime của .gan/.giua; nới mặt nạ ~98% | khung_tuyet_dong «AC-678» | Chromium: đống ở x bông chạm |
+Đường găng: 676 → 677 → 678 (cùng shell.html). Sau cùng: mang về feat/frost-tuyet-set (cherry-pick).
+Authority thử tay Mac: tuyết nhấp nhô, mọc không đều; mở ngăn kéo MR/Pod logs thì tuyết ẩn; Git tick 1 MR cuộn hết khi tuyết đầy (Q-T12).

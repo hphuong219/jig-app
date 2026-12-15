@@ -4999,3 +4999,38 @@ title = "Nút button#rail-tuyet ngay trước #rail-tim (lớp riêng, không .r
 scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-669' tests/khung_tuyet_dong.test.cjs"
 falsifier = "Nút hiện ở Midnight/Storm/Snowfall tắt/snow_dong tắt/Calm/SSH; bấm mà .fr-dong không là phần tử mới hoặc không về ≤ 2 px; bấm ghi localStorage/sessionStorage; lệnh bảng lệnh hiện khi nút ẩn; giao_dien.test.cjs:127 hay khung_midnight.test.cjs:205 đổi kết quả; LINE icon ≠ 54"
+
+[[unit]]
+id = "AC-676"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Tuyết đọng vẽ bằng canvas heightmap (thay scaleY một khối): canvas .fr-dong z 2, pointer-events none, aria-hidden ở đáy #view; lúc bật trung bình 3–5 px; bồi bump ở x ngẫu nhiên, lở khi cột kề chênh > ngưỡng (≤ 1,5 px sau lở); trần riêng từng cột 14–24 px, lúc đầy std ≥ 1,5 px; tick setTimeout ≤ 2 Hz, dừng khi đầy/ẩn trang/SSH/tắt; SSH ẩn giữ mảng; xoá về 0 rồi tích; resize nội suy; màu từ token; hook jigDongThu"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-676' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Mọi cột bằng nhau ở một thời điểm; lúc đầy std < 1,5 px; rAF liên tục hoặc timer còn sau khi đầy/ẩn/SSH; cột > 24 px; bắt chuột; xoá mà còn cột > 0; resize về 0; thấy ở SSH; có ở Midnight/Storm/Calm/reduced-motion/snow_dong tắt; rgba/#hex thô, <svg, thư viện; frost.css khác 09a9a18; chuỗi bat khung_storm:118 đổi"
+
+[[unit]]
+id = "AC-677"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-676"]
+title = "Shell ẩn lớp tuyết đọng (visibility, giữ mảng) khi có ngăn kéo/hộp thoại (body.co-nen); thanh dính đáy Setup/Git và chân ngăn kéo Argo/Secrets không bị che: rect(#view).bottom − (rect(iframe).top + rect(thanh).bottom) ≥ 25 px hoặc lớp ẩn"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-677' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Mở ngăn kéo/hộp thoại (body.co-nen) mà lớp đọng vẫn visible; đóng mà mảng về 0 hoặc lớp không hiện lại; khoảng cách thanh dính đáy < 25 px khi lớp hiện; timer chạy tiếp khi ẩn vì co-nen mà không dừng hoặc không tiếp lại"
+
+[[unit]]
+id = "AC-678"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-677"]
+title = "Tuyết đọng bồi đúng chỗ bông .gan/.giua chạm đáy (đọc box-shadow px + currentTime animation), nới mặt nạ hạt ~98% để bông chạm đống trước khi tắt"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-678' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Đống mọc ở x không có bông nào chạm (bồi lệch xa toạ độ box-shadow); bông tắt trước khi chạm đống (mặt nạ < ~96% khi bật); rAF liên tục hoặc đọc layout mỗi frame; frost.css khác 09a9a18; mất tính không đều (std lúc đầy < 1,5 px)"

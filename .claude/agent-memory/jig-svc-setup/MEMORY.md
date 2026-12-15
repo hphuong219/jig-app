@@ -12,6 +12,7 @@
 - Thêm theme: theo THEME_ORDER, preview cần selector đúng → bay.md
 - AC-456 chập chờn khi tải nặng: chạy lại trước khi kết luận → thu.md
 - Hỏi người dùng ở workspace nào (CFM/ACN cùng Project) → thu.md
+- 2026-12-15 [AC-677] .st-savebar sticky bottom:0 dừng ở mép trong padding .view (Frost 32 px) → lớp đọng shell ≤24 px không che; đo Chromium headless bằng trang tái dựng, chưa đo WKWebView. Hứa vo: trần canvas ≤ 24, padding đáy Frost ≥ 28
 - Hook commit: -m, không -F heredoc; không `delete` trong heredoc → bay.md
 
 ## Chỉ mục

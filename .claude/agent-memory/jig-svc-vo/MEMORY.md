@@ -21,6 +21,7 @@
 - nhat-ky.md — hàng chờ ghi thô; không cần đọc.
 
 ## Đang dở
+- 2026-12-15 [AC-676, 677, 678 xong, td-241] Canvas heightmap, ẩn khi co-nen, bồi theo chỗ bông .gan/.giua + mặt nạ 98%. Chưa thử WebKit Mac (boxShadow/getAnimations; lùi ngẫu nhiên nếu không đọc được). Bẫy → nhat-ky.md cuối.
 - 2026-12-15 [AC-666/667 XÉT, release/2.4.1] Nền .jig-nen chung một dongNen, shade đếm riêng từng khung ⇒ khung A đóng hộp tắt nền khung B; chuyen() không vẽ lại nền.
 - 2026-12-15 [AC-666] Đề xuất: jigNen nhận W, Map theo màn, chuyen vẽ lại, Esc ở shell. AC-667 (log nền/focus) cần route lõi cau/core.py. XÉT: /tmp/jig-svc-vo-xet.md
 - 2026-12-15 Worktree release/2.4.1: /home/aeh-cfm/projects/phuonglh/jig-app-2.4.1; baseline khung_midnight+khung_tac_vu+giao_dien 46 pass/4 skip.

@@ -28,3 +28,4 @@
 - 2026-12-02 [AC-326] Toast tổng (Sync/Restart/Reload, KHÔNG Hard refresh): «<Sync|Restart pods|Reload secrets> of N apps on E: x ok, y failed, z skipped, w not started.»
 - 2026-12-02 [AC-326] Toast tổng có action Details (hộp [data-lo-kq] > li: tên, badge, note); macNote(head, tổng + app hỏng đầu) luôn gọi.
 - 2026-12-02 [AC-327] Sync lô hết phiên: app chưa gửi → 'khong' (Not started), app đã gửi theo watch tới xong. Restart/Reload: 'phien' → loi, dừng.
+- 2026-12-15 [AC-677] Tuyết đọng Frost Vòng 2 (canvas shell ≤24 px, z 2 trên iframe): .ag-jump (~54 px từ đáy) không bị che; chỗ đụng là .ag-lg-foot (16–34 px). Đề xuất: argo.css tự nâng padding đáy drawer-body lên 32 px theo lớp html (jig-trong+frost+jig-tuyet-dong, trừ data-troi/calm/tuyet-tat/reduced-motion) — phải khớp luật ẩn .fr-dong ở shell.html; vo đổi điều kiện thì Argo đổi theo. XÉT: docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/xet/jig-svc-argo-vong2.md

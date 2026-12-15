@@ -16,3 +16,7 @@
 
 ## Đang dở
 - 2026-12-02 [AC-347] Approve từ Waiting (man/cho/cau/mr.py, chủ jig-svc-cho) không gọi gl.drop_pages → ngăn kéo Git cũ ≤60 s. Đã báo lead, chờ.
+
+## Hình học đáy màn
+- 2026-12-15 [AC-677] .gl-bulk sticky bottom:0 cao 44 px; Chromium trừ đệm đáy .view 32 px nên thanh hở đáy iframe 32 px. WKWebView chưa đo. Đo nhanh: chrome-headless-shell-1259 + playwright ~/.npm-global (executablePath, vì bản mặc định 1243 không có)
+- 2026-12-15 [AC-677] elementFromPoint bỏ qua pointer-events:none, nên không dùng làm falsifier "lớp phủ che nút"; đo bằng rect

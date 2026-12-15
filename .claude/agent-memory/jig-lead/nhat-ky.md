@@ -6,3 +6,4 @@
 - 2026-12-15 [tuyet-dong] Q2 DUYỆT «duyệt, làm đi».
 - 2026-12-15 [tuyet-dong] Authority hỏi vì sao ẩn ở SSH; sau khi nghe 3 hướng (ẩn / đè mỏng / đệm đáy cùng ssh) chọn «giữ ẩn ở SSH». Authority «xong AC-669 thì commit để rồi push».
 - 2026-12-15 [tuyet-dong][đóng] AC-668..671 xong (8c41b38, 1405d7d, 441b18b, dc8cc61). QA Chromium trang tĩnh; chưa thử app Mac/⌘⇧P. Nút dùng icon('sparkle') trong module (chon_host.test.cjs:195 ghim data-ico rail), data-tip thay title. CSS không có đơn vị min (15min bị bỏ → 900s).
+- 2026-12-15 [tuyet-dong v2] AC-676..678 xong trên feat/frost-tuyet-dong-2.4.1 (22aa389, f4fafb2, 5023925): canvas heightmap, ẩn khi co-nen, bồi theo bông. QA Chromium tĩnh; chưa thử WKWebView (boxShadow/getAnimations có lùi ngẫu nhiên), Git .gl-bulk trên Mac (Q-T12). Chưa mang về feat/frost-tuyet-set. gh chưa đăng nhập → Authority «push lên là đc», không PR.
