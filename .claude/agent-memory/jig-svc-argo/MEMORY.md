@@ -1,60 +1,29 @@
 # Trí nhớ jig-svc-argo
 
-- 2026-12-02 [XÉT lô] Cầu Argo không có endpoint theo lô; mỗi ghi = một kế hoạch (mo → gửi), TTL 10 phút (SYNC_TTL, PLAN_TTL). Lô dài phải mở lại kế hoạch từng app, nếu không sẽ gửi mã hết hạn.
-- 2026-12-02 [XÉT lô] Thêm đường ghi mới CẦN GÕ ENV mới phải khai ở cau/confirm.py TYPE_ALWAYS (jig-svc-setup). Đường không gõ env (vd Hard refresh) chỉ cần ROUTES+SCOPE trong man/argo/cau/__init__.py: confirm.env_of trả None, PROD_WRITE không có → qua; routes.py tự gom.
-- 2026-12-02 [XÉT lô] Tiền lệ chọn nhiều: man/cho/trang/cho.js, man/jenkins/trang/jenkins.js. ui/jig.js chưa có thành phần chọn nhiều; JIG.confirm nhận body HTML + typeToConfirm, đủ cho hộp lô.
-- 2026-12-02 [PRD argo-lo, AC-319..328] Authority đã chốt phạm vi (docs/prds/prd-jig-argo-lo-2026-12-02/yeu-cau.md). Bản XÉT của chủ: xet/jig-svc-argo.md. Q-1..Q-4 + Q-5 (Hard refresh có vào Activity?) chờ chốt.
-- 2026-12-02 [AC-325] Mở lại kế hoạch Sync giữa lô phải so cả `ban` với bản đã hiện trong hộp, không chỉ tên env.
-- 2026-12-08 [AC-378] SỬA điều cũ: token Argo PROD bền trong Keychain ARGO_PROD_TOKEN (D-18/Q-M10; Setup midnight.py _keep_argo_prod lưu sau userinfo); argo_token.read_token('prod') đọc biến phiên rồi Keychain. Chặn PROD chỉ do gate_cluster. Token là id_token Azure ~1 h → het_phien là ca thường.
-- 2026-12-02 Bẫy: runner.memo không gộp lời gọi đồng thời; mở nhiều kế hoạch song song lúc đệm argo-app lạnh = nhiều tiến trình app-ds (90s). sync_run xoá đệm argo-app sau mỗi Sync.
-- 2026-12-02 [AC-328] Menu More giờ 8 mục (Hard refresh sau Sync…); thêm mục nữa phải sửa test «8 mục» ở argo_midnight.test.cjs. GOI của argo_cau_midnight.py có phần tử thứ 4 = query thô. e2e_argo_midnight_gia.py chỉ ghi q vào argo.jsonl khi tra(..., q) truyền q (GET app đơn trước AC-328 KHÔNG truyền).
-- 2026-12-02 Hoạt động (Activity) chỉ hiện thao_tac trong cau/activity.py STATUS_KIND (jig-svc-vo) + nhãn ở shell.html HD_TT và jenkins.js TT → action mới vào Activity là chạm 2 chủ khác.
-- Trí nhớ gốc ở factory-agent/cfm-devops-console/.claude/agent-memory/jig-svc-argo; worktree factory-agent-jig-sua có bản chép (2026-12-02).
-- 2026-12-02 [PLAN argo-lo] Plan ở docs/prds/prd-jig-argo-lo-2026-12-02/plan/jig-svc-argo.md. Test lô viết ở tệp mới man/argo/tests/argo_lo.test.cjs (cầu giả cũ của argo_midnight trả cùng mã ke-sync cho mọi app, không giữ treo được).
-- 2026-12-02 [AC-324] Bẫy: W.nhanEnv (ui/jig.js:190) gọi pick(k,false), bỏ qua busy() → JIG.env đổi giữa lô được. Lô phải chụp env E lúc bấm, gửi xac_nhan:E, không đọc JIG.env.
-- 2026-12-02 [AC-322] Hợp đồng với vo (AC-330): busy() khác rỗng từ trước POST /mo đầu tới sau toast tổng (cờ module LO.dang).
-- 2026-12-02 [M-A12] so.py từ chối mã miễn trừ không có ở §9 PRD Midnight; §9 và tests/proto/mien_tru.json mồ côi → lead thêm dòng M-A12, Argo chỉ đề xuất regex.
-- 2026-12-02 [AC-328] Hợp đồng: JIG.argo.pool(n, xs, f) (module, lỗi một việc thành {loi:'mang'}); JIG.argo.hardRefreshMany(apps) → {ok, loi, kq}, gán trong render, KHÔNG toast từng app (AC-321 làm toast tổng); JOBS kind 'hard' vẽ badge Refreshing, không khung bước.
-- 2026-12-02 [AC-328] Bẫy scope: tests/e2e_argo_midnight_wk.sh (mồ côi) gọi KB.*; thêm khối e2e phải sửa .sh nhưng .sh không có trong scope units.toml → báo lead thêm vào scope.
-- 2026-12-02 Thử e2e trên Mac: rsync worktree sang ~/jig-ag-328 (không đè ~/cfm-devops-console), CONG=8662, log /tmp/jig-ag-328.log.
-- 2026-12-02 [AC-328] hard_refresh phải find_app TRƯỚC khi xoá đệm argo-bang:<env> (find_app fallback đọc đệm đó cho app PROD).
-- 2026-12-02 [AC-328] Thử SIT từ .203 không làm được: `osascript quit app "Jig"` qua ssh treo (không thoát Jig), argo_token.py trang-thai qua ssh trả co:false (token Keychain không đọc được ngoài phiên GUI). Thử SIT thật cần người dùng thoát/mở lại Jig và bấm tay. Trên Mac không có lệnh `timeout`.
-- 2026-12-02 [AC-319] Ô chọn nằm trong `<span data-lead>` KHÔNG lớp (probe.js bỏ qua phần tử không lớp/data-id → đường anatomy của .ag-exp giữ nguyên, số cột lưới giữ 8). Cột đầu 50px/48px đè ở cuối argo.css; hằng lưới prototype phải còn nguyên văn (argo_midnight.test.cjs:145 kiểm).
-- 2026-12-02 [AC-319] Lựa chọn ở st.pick (khoá Project|app) trong render: draw() tự bỏ khoá không còn trong apps(); bộ lọc gọi refilter() (bỏ khoá không còn hiện); onChange env clear. syncPick() vẽ ô đầu/ô dòng/thanh, không vẽ lại bảng — AC-320/321 móc vào syncPick/drawSel.
-- 2026-12-02 [AC-319] Đo 1:1 từng trạng thái: `MAN=argo TRANG_THAI=<tên> CONG=8663 bash tests/proto/do_1_1_mac.sh` (~15 s/trạng thái). KHÔNG dùng TRANG_THAI=tat-ca: nó ghi docs/.../do-1-1/argo.md (ngoài scope). Trạng thái mới: chon, chon-het.
-- 2026-12-02 [AC-319] Phím bảng bỏ qua khi focus INPUT trừ ô .check (sau khi bấm ô chọn, focus nằm ở ô đó).
-- 2026-12-02 [AC-320] Authority Q2-a: trần lô 5 app chỉ khi JIG.env === 'PROD' đúng chữ; PREPROD (cụm PROD, «PREPROD uses PROD») KHÔNG trần. Hằng LO_MAX, capped(), rowCap() ở argo.js.
-- 2026-12-02 [AC-320] Ô chọn bọc trong `<span data-pk>` (không lớp, probe bỏ qua); lời khoá đặt data-tip ở span bọc (tooltip là CSS [data-tip]:hover::after, .check đã dùng ::after). Bấm vùng [data-pk] không mở chi tiết.
-- 2026-12-02 [AC-320] .ag-detail padding-left 74px (70px ≤1320) = 16 + cột đầu + gap; e2e_argo_midnight_wk.js kiểm lề chi tiết thẳng .ag-name và cột đầu 48px.
-- 2026-12-02 Đo 1:1 chạy THẲNG từ .203 (`MAN=argo TRANG_THAI=x CONG=8663 bash tests/proto/do_1_1_mac.sh`), KHÔNG qua mac-check.sh (script tự ssh Mac). e2e chạy qua mac-check.sh: `CONG=8672 RA=/tmp/jig-ag-320 /bin/bash tests/e2e_argo_midnight_wk.sh`.
-- 2026-12-02 Bẫy test DOM giả: tìm (st.q) khớp cả tag «rc-1.x.0» → chữ r, c, 1, 0 khớp mọi dòng; chọn chữ không có trong tag/«prod-pay-».
-- 2026-12-02 [AC-321] eligible(kind,a,job) ở đầu argo.js ('' = đủ, khác rỗng = lý do); thanh: nút [data-lo=sync|rs|nap|hard] bọc span không lớp, data-tip ở span khi k=0 (lý do app chọn đầu bị loại). Sync/Restart/Reload gọi batch(kind, xs) — stub cho AC-322 điền. redrawRow gọi drawSel nên JOBS đổi thì thanh vẽ lại.
-- 2026-12-02 [AC-321] Nhãn mới trên thanh chọn (nút, lời data-tip) phải vào regex nhãn M-A12 ở tests/proto/mien_tru.json (lead thêm tệp vào scope, chủ màn sửa). Thử regex offline: chép so.py patch exemptions() chạy trên build/do-1-1/argo/argo-<tt>.json.
-- 2026-12-02 Bẫy test DOM giả: JOBS giả kind 'rs'/'nap' thiếu bước → progressHtml ném lỗi khi vẽ lại; dùng kind 'hard' hay 'sync'.
-- 2026-12-02 Bẫy: tests/ssh_giu.py (AC-114) chập chờn trong make check trên .203; chạy lẻ thì đủ, chạy lại check.
-- 2026-12-02 [AC-322] Bẫy: mọi biến cấp module mới (Lock, dict…) trong man/argo/cau/*.py phải có dòng ở docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md (MỒ CÔI, lead sửa) — tests/pham_vi.py AC-201 đỏ, make check dừng ở đó. Dòng argo._list_guard/_list_locks lead đã thêm (3abfc39d).
-- 2026-12-02 [AC-322] Hợp đồng cho AC-324/326: batch(kind, xs, out) mở kế hoạch (đầu một mình, rồi pool 4), OK thì LO.ds = [{key, a, k}] và gọi runBatch(kind, plans, E) (đang là stub tắt LO.dang). Cancel/can_phien_prod/0 app: LO.dang=false trong finally.
-- 2026-12-02 [AC-322] Lead chốt: đo 1:1 trạng thái chỉ app có (hop-lo) thì bên proto KHÔNG mở hộp gần giống; không miễn chữ chi_proto của hộp khác (che hồi quy hop-restart). Hộp lô chỉ cần 1 regex M-A12 «lớp phủ div.danger.modal».
-- 2026-12-02 e2e qua mac.py: đặt SAS_JIG_THU_MUC=jig-check/argo-322 để không đè ~/cfm-devops-console trên Mac. make check dừng ở lỗi đầu (cả -k): xem phần còn lại bằng `make -n check` chạy từng dòng trên Mac.
-- 2026-12-02 [AC-323] Test cầu nhiều Project: `du_an.write({"dang": CFM, "ds": [{ma, ten, sm_tag, envs, repos:{r:{nhom, jenkins:"X/{env}/r"}}}], "ghi_de": {}})` rồi `with du_an.scope("pa")`; repo đặt tên riêng (lo-a-svc) để regex `^sit-.*<repo>$` không khớp app CFM. 409 chéo Project thử bằng routes.PLANS[đường]().refusal(ma) (đúng thứ server._foreign_plan gọi).
-- 2026-12-02 [AC-323] Argo giả: argo_xoa.py giờ dựng lại RS (do_DELETE kind ReplicaSet + old_ref); argo_cau_midnight.py có do_POST (sync nhận 200). argo_lo.test.cjs: goi[i][3] = header X-Jig-Project, traLoi[p](body, o).
-- 2026-12-02 [AC-323] Test trang AC-323 có chốt sẵn cho phía gửi: mọi POST /argo/sync phải mang Project của kế hoạch theo b.ma, mỗi mã một lần, xac_nhan SIT — runBatch còn stub nên hiện rỗng; AC-326 làm runBatch thì chốt này tự có hiệu lực. e2e khối AC-323 làm chung KB.lo326 (AC-326).
-- 2026-12-02 [AC-324] runJob(a,k,viec,{E,quiet}) trả promise {kq: ok|dung|loi|phien, note} (follow trả ngay khi xong, khung 2,2 s chạy riêng). LO.ds phần tử có tt (cho/chay/ok/loi/khong); rowBusy/loBadge đọc nó; dropFailed xoá LO.ds khi lô không chạy. LO.ve = vẽ dòng ở màn đang hiện (rời màn rồi vào lại vẫn cập nhật).
-- 2026-12-02 [AC-324] envTabs của argo giờ có busy chỉ khi LO.dang (việc một app vẫn cho đổi env như cũ).
-- 2026-12-02 [AC-324] Bẫy test DOM giả: một assert hỏng giữa lô để follow lặp mãi (JIG.sleep = setImmediate) → node --test treo; chạy kèm `--test-force-exit --test-timeout=30000`. Cầu giả argo_lo: GET truyền query vào tra(p, body); cauXoa()/XONG[mã] điều khiển tiến độ. Rời/vào màn trong test: view.replaceChildren + JIG.screens.argo.render(h, {envs}) (khiWs không dựng lại).
-- 2026-12-02 [AC-324] Argo giả e2e: cờ $W/co/khong-ready-<app> (bộ lái «co») → pod RS dựng lại CrashLoopBackOff, cầu dừng nhanh «A new pod crashed.». e2e lô: app 1 = order-svc (cờ khong-ready-sit-pay-order-svc), app 2 = ledger; app 1 KHÔNG được là ledger vì kiểm AC-328 cấm mọi lệnh ghi tới ledger sau Hard refresh. .sh: 7 DELETE đầu của việc một app, phần sau (SAU) chỉ «ReplicaSet order-svc-7f9c 200;». Lệnh trên Mac qua ssh phải bọc `zsh -lc` (không thì không có node).
-- 2026-12-02 [AC-325] Hợp đồng cho AC-326: JIG.argo.freshPlan(kind, x, E, force) (gán trong render) → {k} (x.k đổi sang mã mới nếu mở lại) | {kq:'bo'|'phien'|'loi', note}; gọi trước MỖI POST /argo/sync của lô, và khi planExpired(r) thì gọi lại force=true MỘT lần. Lệch = tt 'bo' (badge Skipped, không dừng lô). Kế hoạch phải có k._luc (stamp() trong batch); planOld chừa min(30 s, 10% han).
-- 2026-12-02 [AC-325] Test argo_lo AC-325 dùng đồng hồ giả gio.toi(2000) — tích luỹ qua các test sau; test mới dựa vào Date.now phải tự stamp _luc, không giả định giờ gốc.
-- 2026-12-02 [AC-326] Toast tổng mọi lô (Sync/Restart/Reload, KHÔNG Hard refresh): «<Sync|Restart pods|Reload secrets> of N apps on E: x ok, y failed, z skipped, w not started.» + action Details (hộp [data-lo-kq] > li: tên, badge OK/Failed/Skipped/Not started, note); 'phien' đếm failed; macNote(head, tong + app hỏng đầu) luôn gọi. AC-327 sửa phần phien (dừng Sync khi hết phiên).
-- 2026-12-02 [AC-326] Argo giả e2e: do_POST …/sync (Synced, startedAt bây giờ); cờ $W/co/lech-<app> = OutOfSync tới khi sync. KB.lo326 chạy cuối (sau lo324), lô Sync order-svc + web. mac.py e2e: `SAS_JIG_THU_MUC=jig-check/argo-326-e2e CONG=8682 python3 .sas-jig/shield/mac.py e2e tests/e2e_argo_midnight_wk.sh`.
-- 2026-12-02 [AC-326] Test DOM giả: globalThis.baoMac là spy của macNote (argo.js đọc typeof baoMac lúc gọi); toast có action không tự tắt → toastCuoi() vẫn đúng; chiTiet() bấm Details rồi đóng hộp.
-- 2026-12-02 [AC-327] Sync lô: cờ het {co} chung của runBatch; syncOne bật NGAY khi freshPlan/POST trả can_phien_prod, app chưa gửi → kq 'khong' (Not started), app đã gửi theo watch tới xong. Restart/Reload: 'phien' → tt loi → stop (có sẵn từ AC-324).
-- 2026-12-02 [AC-327] Test argo_lo nạp ui/chung.js THẬT bằng vm.createContext(window) (window của test làm global; ctx riêng thì `veThieu()` trần ném lỗi), xoá window.JIG_CU sau khi nạp; json() giả phải có clone() cho bọc fetch. Test AC-327 phải ở CUỐI tệp (bọc fetch còn mãi).
-- 2026-12-02 [AC-327] Bẫy: toast Sign in (ppToast) tới SAU toast tổng (setTimeout 0) → đừng dùng toastCuoi(); toast đóng còn trong DOM 220 ms (class out) và ppToast coi đó là đang hiện → chờ 260 ms trước lô sau. Bấm Details cũng đóng toast tổng.
-- 2026-12-03 [AC-327] Bẫy CI: đếm toast theo `.length`/slice(truoc) giòn — toast đã đóng còn trong DOM 220 ms thật (class out) rồi remove; runner chậm thì remove rơi giữa hai lần đếm (CI jig-app run 47023666252 đỏ 3 test argo_lo, .203 xanh). Đếm bằng Set phần tử hoặc lọc `!out`. Thử máy chậm: chèn setTimeout 150 ms trước chỗ chụp truoc. Một test AC-327 đỏ kéo 2 test sau đỏ theo (Sign in còn, lô còn busy).
-- 2026-12-08 [AC-377] Restart pods của Jig = DELETE ReplicaSet, không phải resource action restart → quyền cần là can-i delete (không phải action/restart). Argo 3.x fine-grained RBAC: can-i thô không bảo đảm xoá resource con.
-- 2026-12-08 [AC-378] PREPROD-cụm-PROD gõ «PROD» làm được trong màn: PLAN_ENV ở man/argo/cau/__init__.py bọc kế hoạch trả env gõ (server.py:_plan_env chỉ đọc .get(ma)['env']); PLANS giữ cho 409.
-- 2026-12-08 [PRD bo-phien-prod] AC đánh số lại: XÉT AC-376/377/378 = PRD AC-379/380/381. Plan ở docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-argo.md, thứ tự AC-381 → 379 → 380.
-- 2026-12-08 [Q-A] Authority: quyen null = nút BẬT kèm «Permission not checked» (không phải tắt); học false từ 403 đầu. [Q-E] trần 5 app chỉ JIG.env==='PROD', PREPROD-cụm-PROD không trần. [Q-B] không spike, không chạy gì ở phiên implement; Authority tự thử ở TEST.
-- 2026-12-08 [AC-381] Bẫy: cau/server.py:118 refuse_write (lõi) vẫn chặn /argo/sync,/argo/xoa theo env kế hoạch tới khi AC-362 xong; PLAN_ENV trả PROD cho PREPROD-cụm-PROD thì cũng bị chặn ở đó.
-- 2026-12-08 [AC-379] Thiết kế đã hứa: prod_ready(ws) ở nguon/argo/cum.py chạy con `argo_token.py san-sang prod` (token không vào cầu), đăng ký prod_access.register("argo", …) cuối cum.py; trang đọc src qua /argo/bang và /argo/quyen, không route riêng. Không thêm cột quyền (giữ lưới 8 cột).
+## Phản xạ
+- Lô = mỗi app một kế hoạch, TTL 10 phút; lô dài phải freshPlan từng app trước POST → bay.md, hop-dong.md
+- Lô chụp env E lúc bấm, không đọc JIG.env giữa lô (nhanEnv bỏ qua busy) → bay.md
+- Trần 5 app chỉ khi JIG.env === 'PROD'; PREPROD không trần → quyet-dinh.md
+- Token PROD trong Keychain, id_token ~1 h: hết phiên là ca thường → quyet-dinh.md
+- Đường ghi mới cần gõ env → TYPE_ALWAYS (chủ Setup); action mới vào Activity → chạm vo + jenkins → hop-dong.md
+- Nhãn mới trên thanh chọn → regex M-A12 ở mien_tru.json (lead thêm scope) → hop-dong.md
+- Biến module mới ở man/argo/cau/*.py → dòng pham-vi.md, không thì make check dừng → bay.md
+- Restart pods = DELETE ReplicaSet → quyền là can-i delete → bay.md
+- Đếm toast bằng Set hoặc lọc `!out`, không `.length` (CI chậm đỏ) → bay.md
+- argo_lo chạy kèm `--test-force-exit --test-timeout=30000` → bay.md
+- e2e Mac: mac.py + SAS_JIG_THU_MUC riêng, cổng 86xx riêng → thu.md
+- Đo 1:1 chạy thẳng từ .203 từng TRANG_THAI, không tat-ca → thu.md
+- Thử SIT thật cần người dùng bấm tay (Keychain ngoài GUI không đọc được) → thu.md
+- App 1 trong e2e lô không được là ledger → gia-lap.md
+- Không spike, không chạy Argo thật ở phiên implement → quyet-dinh.md
+
+## Chỉ mục
+- `quyet-dinh.md` — quyết định Authority/lead còn hiệu lực (Q-A, Q-B, Q-E, D-18). Mở trước khi đề xuất AC.
+- `bay.md` — bẫy cầu, trang, test, scope. Mở mọi phiên LÀM; XÉT khi triệu chứng giống.
+- `hop-dong.md` — hứa với lõi/Setup/vo/lead và hợp đồng JIG.argo.* giữa các AC lô. Mở khi sửa chỗ người khác dựa vào.
+- `thu.md` — lệnh e2e Mac, đo 1:1, cổng, giới hạn thử SIT. Mở trước khi chạy test hay thử tay.
+- `gia-lap.md` — Argo giả, cầu giả nhiều Project, DOM giả argo_lo. Mở khi viết hay sửa test.
+- `nhat-ky.md` — ghi thô chưa xếp. Không cần đọc.
+
+## Đang dở
+- (trống)
