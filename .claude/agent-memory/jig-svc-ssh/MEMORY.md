@@ -1,46 +1,29 @@
-# Trí nhớ jig-svc-ssh
-- 2026-12-01 [AC-188] Midnight /ssh vẽ Preview md bằng article.sh-md (sh.js), không qua moCss() của 1.22 (js/tep.js): sửa hành vi 1.22 phải làm lại ở sh.css/sh.js. Test AC-188 cũ chỉ đo /ssh/cu nên xanh dù Midnight hồi quy.
-- 2026-12-01 [AC-188] Người dùng chốt: Preview Markdown giãn hết bề ngang. Đã sửa ở jig-2.0.1 (d4fb2cc): luật `.sh-md{max-width:none}` cuối sh.css, lệch M-S13 ở PRD Midnight §9. Mã M-S kế tiếp là M-S14.
-- 2026-12-01 Lead hay cho đọc mã ở worktree factory-agent-jig-sua (nhánh jig-x.y.z); thư mục chính factory-agent có thể chậm hơn origin/v2.
-- 2026-12-01 [AC-188] e2e Midnight /ssh trên Chrome Mac: `THU_NHA=1 CONG=<cổng> /bin/bash tests/e2e_thu.sh man/ssh/tests/e2e_md_rong.sh` (cầu thử + sshd thử, Host srv có nhà $T/nha; CDP 127.0.0.1:9222; ~2 phút). Đột biến: rsync bản thứ hai, sed bỏ dòng sửa, chạy cổng khác.
-- 2026-12-01 Chạy trên Mac qua ssh không tương tác phải `export PATH=/opt/homebrew/bin:$PATH` (thiếu node thì make check đỏ ngay ở node --check). zsh của Mac: không viết `echo ===X` (lỗi «= not found»).
-- 2026-12-01 shield check trên Mac cần git: `git archive HEAD cfm-devops-console shield sas-jig sword` từ worktree sang thư mục thử, git init + commit (message phải mang mã AC, hook guard_commit chặn cả lệnh ssh), chép đúng tệp của mình rồi git add.
-- 2026-12-01 [AC-114] tests/ssh_giu.py từng đỏ trên Mac 2 phép vì mkdtemp trả /var còn tmux/sh trả /private/var; đã sửa realpath ở dòng 18 (jig-2.0.1 cc16214, tệp MỒ CÔI theo chu.py, người dùng giao jig-svc-ssh).
-- 2026-12-01 Chạy test trên Mac qua ssh không tương tác: PATH thiếu /opt/homebrew/bin (tmux), không có lệnh timeout. Thư mục thử riêng ~/jig-thu-<việc>, ~/jig-thu-ssh-md là của phiên khác.
-- 2026-12-01 make check trên Mac (jig-2.0.1) đỏ ở tests/do_may.py AC-170 (python3 CLT, «không có brew») do máy Mac có brew/python homebrew; tệp MỒ CÔI, không thuộc SSH. make check dừng ở đó: chạy phần còn lại bằng `make -n check` rồi chạy từng dòng sau do_may.
-- 2026-12-01 Hook guard_commit đọc `-m` tách rời: `commit -qm "..."` bị chặn, viết `commit -q -m "..."` (kể cả lệnh git trong ssh sang Mac).
-- 2026-12-02 [AC-318] Midnight sh-term.js: mọi lệnh {t:'r'} qua cmd() bị BỎ khi WS còn CONNECTING; fit phải chạy trước connect() và onopen gửi lại cỡ. sh.js bật .on cho .sh-xt TRƯỚC x.show() (sh.js:459-460) nên refit trong show() có cỡ thật.
-- 2026-12-02 [AC-318] Harness sh_nap.cjs để JIG_TERM='' (không xterm): test sh-term.js phải import thẳng module với Terminal/FitAddon/WebSocket/ResizeObserver giả trên window (mẫu napTerm() cuối man/ssh/tests/ssh_midnight.test.cjs), trả lại window sau test.
-- 2026-12-02 guard_commit không kích khi phiên mở ở gốc factory-agent mà commit trong worktree factory-agent-jig-sua: commit qua được dù chưa shield check; phải tự báo lead là check còn thiếu (sj_dau báo ✗ check).
-- 2026-12-02 [AC-336] Ports Midnight là hộp modal sh.js ports() (chuột phải tab terminal, Bảng lệnh). AC-336 đã chép bảng Forwarded (.sh-pt, data-id/data-luu, data-keep/data-again/data-close/data-mo/data-quen, GET kèm &kiem=1); Listening và form (AC-337) vẫn là dạng cũ. Cầu không có `loi` riêng từng tunnel: chỉ `dut`.
-- 2026-12-02 [AC-336] tests/e2e_ssh_midnight_wk.sh tự đi qua e2e_thu.sh khi T chưa đặt (CAU_SSH_GIU=1 THU_NHA=1 CONG=8455): chạy `python3 .sas-jig/shield/mac.py e2e tests/e2e_ssh_midnight_wk.sh`. Giết master trong e2e: `/usr/bin/ssh -F $T/cfg -o ControlPath=$T/dk/%n -O exit srv`.
-- 2026-12-02 Lệnh bash có heredoc python dài (nhiều nháy) bị chốt an toàn rm chặn dù không xoá gì: ghi script vào scratchpad bằng Write rồi chạy.
-- 2026-12-02 [AC-337] Hộp Ports: bảng Listening dùng lớp `.sh-pn` (KHÔNG `.sh-pt`) vì test/e2e AC-336 chọn `.sh-pt thead th`/`.sh-pt tbody` lấy bảng Forwarded. Form thêm cổng `[data-f]` có data-k/m/x/d/tu/goi/nhan-dich/add; Look again `[data-nghe-moi]`.
-- 2026-12-02 Sửa sh.js bằng script tìm chuỗi: `[data-add]` có ở cả savedCommands lẫn ports, phải neo chuỗi dài hơn (đã dính một lần, git checkout lại).
-- 2026-12-02 [AC-337] Đo 1:1 SSH: `make do-1-1-mac MAN=ssh TRANG_THAI=tat-ca CONG=<≥8571>` chạy nền từ .203; trang_thai.cjs không có trạng thái Ports (proto không vẽ, M-S11).
-- 2026-12-02 [AC-338] Số tunnel trên hàng tab: nút `.sh-tabs [data-ports]` (badge) theo curHost(). Ảnh /ssh/trang-thai có `phien[h].cong` = số tunnel cầu giữ KỂ CẢ đã đứt (dut chỉ tính lại khi GET /ssh/cong&kiem=1), nên sh.js hỏi kiem=1 khi số/ket_noi/dut đổi, sau take() trong Ports, và mỗi 15 nhịp tick chỉ cho Host có cong>0. Đổi luật đếm thì sửa watchPorts/seePorts.
-- 2026-12-02 [AC-338] Bẫy e2e: cầu tự mở lại tunnel ĐÃ LƯU khi Phiên nối lại (sessions.py open_port_for) nhưng chỉ khi hàng cũ đã dut; từ AC-338 trang hỏi kiem=1 ngay khi ảnh đổi nên tunnel lưu được mở lại trong ~3 giây sau ssh -O exit. Muốn thấy hàng closed thì tắt Every time trước khi giết master. Bấm nút số → hộp Ports cần chờ ~4 giây trong WebKit (2,5 giây từng hụt).
-- 2026-12-03 [AC-353] Authority gật 03/12: Move to New Window Midnight gửi {lam:'tach',host,tab,ten,keo} (moveToWindow trong sh.js); app chỉ nhận 'tach'/'trang-thai'/'ve' từ cửa sổ chính (main.swift CuaSoTach.nhan, lõi). Mục menu mờ khi JIG_TERM!=='pty' hoặc thiếu webkit.messageHandlers.jigCuaSo. ten = t.ten, rỗng thì host hoặc host:win (khớp nhãn tab AC-354).
-- 2026-12-03 [AC-353] Harness sh_nap: W dùng chung giữa các test, test đặt W.webkit/JIG_TERM phải trả lại trong finally; lệnh shell gửi bằng S.W.dispatchEvent({type:'message',origin,source:S.W.parent,data:{jig:'lenh',k}}). Thời gian chờ tách 3 giây: giả Date.now để qua, test chạy thêm ~3 giây do setTimeout.
-- 2026-12-03 [AC-353] Chưa làm: khối «This terminal is in a separate window / Bring back» của 1.22 khi mọi tab của Host đã tách (Midnight để cur nhảy sang tab khác); e2e hai cửa sổ chưa chạy.
-- 2026-12-03 [AC-354] Nhãn tab terminal Midnight = t.ten (cả tab Claude «claude · …», như 1.22 terminal.js:100), rỗng thì host + .faint :win; có ten thì title=host:win. Nhấp đúp bắt ở box.ondblclick (hàng tab) vì select() vẽ lại nút tab; Rename mở hộp modal renameTerm, không sửa tại chỗ như 1.22.
-- 2026-12-14 Bẫy: setTimeout(N) của Node có thể chạy khi Date.now() mới lệch N-1 (đo 12/300 dưới tải); cổng chờ kiểu `now()-ready>=N` kiểm một lần trong timer sẽ kẹt (hộp Delete sh.js, flaky CI ssh_tac_vu:113). Falsifier: preload rút timer 600→595 ms. S.bam bỏ qua im lặng nút disabled.
-- 2026-12-14 Log Jig thật: ~/Library/Logs/fa-cau-jenkins.log (có giờ: SSH-MO/TAT/NOI-LAI/DOI-MANG), fa-devops-console.err (access log cầu, KHÔNG giờ, ghi từ lần cầu khởi động), jig-thao-tac.jsonl (chỉ việc ghi). Không nơi nào ghi phím/nội dung terminal.
-- 2026-12-14 [AC-372] Trang /ssh và /ssh/tach có __CHUNG__ (ui/chung.js) nên có nghiKiem và ngThao (keydown capture → top.jigThaoTac), nhưng không dựng thanh env nên envDs undefined → nghiKiem trả false: AC-372 không chuyển gì ở màn SSH. Cửa sổ tách: top là chính nó, gõ ở đó không chạm mốc của cửa sổ chính.
-- 2026-12-14 Bash zsh: `git show $T:app/x` bị zsh hiểu `:a` là modifier; viết "refs/tags/vX:path" trong nháy. Tag vX mơ hồ: dùng refs/tags/vX.
-- 2026-12-14 Lỗi «mất focus terminal ~15 phút» (2.2.2): dò hết sh.js/sh-term.js/phim.js/terminal_ime.js/shell.html không thấy nhịp nào lấy focus khỏi xterm; log cho thấy cùng lúc đó không có WS pty mới, không tải lại trang. Chưa rõ nguyên nhân: đã đề xuất AC ghi dấu blur. Đừng dò lại từ đầu.
-- 2026-12-14 Muốn biết app nào giành front: `/usr/bin/log show --last 100m --style compact --predicate 'subsystem == "com.apple.processmanager" AND (eventMessage CONTAINS "SetFrontProcess" OR eventMessage CONTAINS "BringForward:")'` (zsh: phải gọi /usr/bin/log, `log` là builtin). Có /setup/nghi+/ket-noi đi cặp trong access log nghĩa là cửa sổ vừa hiện lại (visibilitychange).
-- 2026-12-14 Người dùng gõ bằng Vietnamese (Telex) MẶC ĐỊNH của macOS, không dùng EVKey/OpenKey. terminal_ime.js nuốt composition* (dòng 64-67) và keydown 229 (dòng 39), nên xterm không tự xoá ô nhập ẩn; ô chỉ được xoá ở phím không phải chữ (dòng 47). Nghi vấn kẹt marked text chưa kiểm chứng.
-- 2026-12-15 [AC-639] Lệnh Claude của tab SSH là hằng CLAUDE_COMMAND gõ ở 2 chỗ (host_tmux script có tmux, mac_tmux.claude_on_shell khi không tmux): thêm cờ phải sửa cả hai; ở script Host phải q() — tmux send-keys -l a b nối liền KHÔNG dấu cách.
-- 2026-12-15 [AC-639,AC-640] Authority D-122: Skip Permissions chỉ trong màn SSH, không kiểm env/PROD, một hộp danger cho mọi Host, không Ask Claude (FR-107), không 1.22.
-- 2026-12-15 Nút [data-claude] hàng tab Midnight nhãn «Ask Claude» nhưng chỉ mở tab claude thường ở X().root — không phải hoiClaude FR-107. Dễ lẫn khi đọc PRD.
-- 2026-12-15 SSH chỉ dùng activity.log_event (fa-cau-jenkins.log, CAU_NHAT_KY). Hiện ở màn Activity (log_action) cần STATUS_KIND (lõi) + HD_TT shell.html (vo).
-- 2026-12-15 e2e_gon2.cjs:56 so khớp nguyên dòng «JIG-CLAUDE-GIA cwd=<dir>» của claude giả e2e_thu.sh:32: muốn đo argv thì thêm DÒNG RIÊNG, đừng sửa dòng đó.
-- 2026-12-15 [AC-639] e2e cầu không trình duyệt: man/ssh/tests/e2e_claude_nguy.sh (curl POST có Origin E2E_URL + JSON, đọc pane bằng tmux -L $SOCK capture-pane; tự gọi e2e_thu.sh CAU_SSH_GIU=1 THU_NHA=1 CONG=8475; ~40 giây, chạy thẳng trên Mac này được). Đột biến: rsync repo sang scratchpad, sed, chạy cổng khác.
-- 2026-12-15 Máy làm việc /Users/phuonglh/jig-app là Mac (có tmux/sshd/homebrew): e2e chạy tại chỗ. KHÔNG có shield.py ở đây (chỉ .sas-jig/shield/{mac,do}.py); thay bằng make ranh-gioi + make test-man MAN=ssh, báo lead check còn thiếu.
-- 2026-12-15 Test lệnh Host thật: chạy script_host_tmux bằng /bin/sh với tmux giả ghi argv; lọc lệnh của j() bằng c[5] (bind ... send-keys -X của o() cũng chứa chữ send-keys). files.valid_path nhận /srv/../etc (không chặn ..giữa đường).
-- 2026-12-15 [AC-640] connect(h,cwd,'nguy') ở sh.js: hỏi JIG.confirm danger, kiểm PHIEN() cả TRƯỚC và SAU hộp (Phiên đóng giữa chừng không rơi sang /ssh/mo). Nút [data-claude] có oncontextmenu/onkeydown → claudeMenu(); bấm trái vẫn 'claude'. receipt units.toml ghi tests/ssh_midnight.test.cjs nhưng tệp thật ở man/ssh/tests/.
-- 2026-12-15 Đột biến trang SSH nhanh: chép ui/ + man/ vào scratchpad (sh_nap chỉ cần hai thư mục đó), python replace sh.js, chạy node --test ở bản chép (~4 giây/đột biến).
-- 2026-12-15 Frost ở SSH: Authority 15/12 đảo D-F3, tuyết rơi ĐÈ terminal (shell.html:55 body[data-man=ssh] .fr-tuyet z-index:2, nhánh feat/frost-tuyet-set, chủ vo). Explorer .sh-side trong 80 % (sh.css:316); vùng xterm đục nhờ .sh-main bg --bg (sh.css:169) + .sh-xts bg --tm-background (sh.css:242): lớp shell z 0 dưới iframe không lộ qua terminal.
-- 2026-12-15 [AC-657] Sét Frost (.fr-set, chủ vo): khuyên vo ẩn ở body[data-man=ssh], KHÔNG gộp với luật z-index:2 của tuyết. /ssh/tach không nạp shell.html (chỉ __CHUNG__) nên không có lớp shell nào; mã tạo lớp đặt trong ui/chung.js hay theme-dau.js thì sẽ lọt vào tach. Xét: docs/prds/prd-jig-frost-set-2026-12-15/xet/jig-svc-ssh.md.
-- 2026-12-15 [Storm Q-S9] SSH không có nhánh JS theo tên theme: xterm lấy --tm-* (sh-term.js:19, pty.js:40), đổi khi jig-theme hoặc data-theme đổi. Phụ thuộc theme chỉ ở CSS: 35 luật html[data-theme="frost"] sh.css:311-354 + 6 ở tach.css:22-27. Storm là data-theme="frost"+thuộc tính phụ thì SSH 0 việc; data-theme="storm" thì AC S sửa 41 selector. Xét: docs/prds/prd-jig-theme-storm-2026-12-15/xet/jig-svc-ssh.md.
+# Bộ não jig-svc-ssh (SSH)
+
+## Phản xạ
+- 2026-12-01 [AC-188] Midnight /ssh không đi qua mã 1.22: sửa hành vi phải làm ở sh.js/sh.css và đo cả trang Midnight → bay.md
+- 2026-12-02 [AC-318] WS CONNECTING bỏ lệnh resize: fit trước connect(), onopen gửi lại cỡ → bay.md
+- 2026-12-02 [AC-337] Ports: Forwarded là .sh-pt, Listening là .sh-pn; badge đếm cả tunnel đứt, hỏi kiem=1 → hop-dong.md
+- 2026-12-14 Cổng chờ theo Date.now() trong setTimeout lệch 1 ms dưới tải → bay.md
+- 2026-12-15 [AC-639] Lệnh Claude gõ ở 2 chỗ, script Host phải q() → bay.md
+- 2026-12-15 [D-122] Skip Permissions chỉ ở SSH, một hộp danger cho mọi Host → quyet-dinh.md
+- 2026-12-15 [D-F3] Frost: tuyết ĐÈ terminal ở SSH; Storm: SSH không mưa, không sét → quyet-dinh.md
+- 2026-12-15 /ssh/tach không nạp shell.html: lớp phủ trong ui/chung.js sẽ lọt vào cửa sổ tách → hop-dong.md
+- 2026-12-15 Mac /Users/phuonglh/jig-app chạy e2e tại chỗ, không có shield.py → thu.md
+- 2026-12-01 guard_commit: viết `commit -q -m`, không `-qm` → thu.md
+- 2026-12-02 Harness sh_nap: W dùng chung, trả lại webkit/JIG_TERM trong finally → thu.md
+- 2026-12-14 Telex mặc định macOS + terminal_ime.js nuốt 229; mất focus chưa rõ, đừng dò lại → ime-focus.md
+- 2026-12-15 ✕ tab cuối = End on Host; Detach/Disconnect giữ phiên → bay.md
+
+## Chỉ mục
+- quyet-dinh.md — quyết định Authority còn hiệu lực (AC-188, AC-353/354, D-122, D-F3, Storm); mở trước khi đề xuất AC
+- bay.md — bẫy đã dính ở sh.js/sh-term.js/Ports/Claude/tmux; mở mọi phiên LÀM
+- hop-dong.md — hứa với vo/lõi: Ports DOM, badge, activity log, lớp theme, tmux -L jig; mở khi sửa chỗ chủ khác dựa vào
+- thu.md — e2e trên Mac, harness sh_nap, đột biến nhanh, log Jig thật; mở trước khi chạy test hay thử tay
+- ime-focus.md — bộ gõ Telex trong terminal, lỗi mất focus; mở khi lỗi gõ hay focus
+- ssh-gitlab-login.md — env/token trong phiên tmux Host; mở khi việc gitlab-login ở SSH
+- nhat-ky.md — ghi thô chưa xếp; không cần đọc, gộp khi quá 30 dòng
+
+## Đang dở
+- 2026-12-03 [AC-353] Midnight chưa có khối «This terminal is in a separate window / Bring back» (1.22 cua-so.js:103) khi mọi tab Host đã tách; e2e hai cửa sổ chưa chạy.
+- 2026-12-15 [ssh-gitlab-login] Bản XÉT ở /tmp/jig-svc-ssh-xet.md (thư mục PRD không có trên đĩa); AC-641..649 là số tạm của tôi; Q1 của PRD chưa biết.
