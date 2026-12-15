@@ -109,3 +109,4 @@
 - 2026-12-15 [gitlab-login] AC-645 xong (c696a82). Với AC-643: «Sign in again» gõ trong tmux trên Host, mốc không về Mac (set-titles off, pha đã đóng), nên nút Open GitLab phải lấy kết quả theo đường khác (ví dụ cầu đọc qua `chay`). Với AC-649: tmux server thử phải lọc CLAUDECODE khỏi env.
 - 2026-12-15 [gitlab-login] Authority: chủ màn KHÔNG chạy test (cả test hẹp/receipt) — chỉ viết mã + test rồi commit; Authority tự chạy. Ghi rõ điều này trong mọi lời giao LÀM.
 - 2026-12-15 [gitlab-login] Authority duyệt: Host không có lệnh gitlab-login (hoặc có CLAUDECODE) thì tab Claude vẫn gõ claude như cũ (AC-644, e1f4a59).
+- 2026-12-15 [gitlab-login] Authority duyệt: chỉ báo «GitLab sign-in expired» hiện cả ở tab mới (AC-643); Host không tmux thì tab chết kiểu nào cũng logout token riêng của tab (AC-647).
