@@ -1,0 +1,118 @@
+// AC-653 (PRD theme Storm 2026-12-15, D-S13, C-ST2..C-ST5): nền tảng theme Storm ở phần chung — gdSua (ui/chung.js) giữ rain/lightning/set_min/set_max,
+// ui/theme-dau.js đặt data-theme gốc + data-troi, phát jig-theme khi các khoá đổi; JIG.setTheme (ui/jig.js) ở khung không có JIG_THEME.ap; storm.css (C-ST1).
+// Mã thật trên vm và DOM giả, không trình duyệt, không cầu.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { taoDom } = require('./dom_gia.cjs');
+
+const G = path.join(__dirname, '..');
+const doc_ = (f) => fs.readFileSync(path.join(G, f), 'utf8');
+const thuong = (x) => JSON.parse(JSON.stringify(x));
+const THEMES = ['midnight', 'frost', 'storm'];
+
+// Khối GD của chung.js (cùng mốc với tests/giao_dien.test.cjs)
+function nenGd(kho = {}) {
+  const C = doc_('ui/chung.js'), a = C.indexOf('const GD_KHOA='), b = C.indexOf('// FR-55, PRD §6', a);
+  assert.ok(a >= 0 && b > a, 'mốc khối GD trong ui/chung.js');
+  const nghe = [], ctx = { JSON, Object, Array, Number, Math, Event: class { constructor(t) { this.type = t; } }, JIG_THEME: { ds: THEMES },
+    localStorage: { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = v; } }, addEventListener: (t, f) => nghe.push([t, f]), dispatchEvent: (e) => nghe.filter(([t]) => t === e.type).forEach(([, f]) => f(e)) };
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(C.slice(a, b), ctx);
+  return { kho, x: (s) => thuong(vm.runInContext(s, ctx)) };
+}
+
+test('AC-653 gdSua giữ rain/lightning/set_min/set_max, kẹp 5–600 và đổi chỗ; gdLuu đổi khoá khác không xoá chúng', () => {
+  const s = nenGd();
+  const mac = s.x('gdSua({})'); assert.deepStrictEqual([mac.rain, mac.lightning, mac.set_min, mac.set_max], [true, false, 25, 60], 'mặc định');
+  s.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'storm', lightning: true, rain: false, set_min: 7 });
+  s.x('gdLuu({co:110})');
+  const k = JSON.parse(s.kho['jig-giao-dien']);
+  assert.deepStrictEqual([k.ten_theme, k.lightning, k.rain, k.set_min, k.set_max, k.co], ['storm', true, false, 7, 60, 110], 'falsifier: gdLuu({co:110}) mất khoá');
+  const g = (o) => { const r = s.x(`gdSua(${JSON.stringify(o)})`); return [r.set_min, r.set_max]; };
+  assert.deepStrictEqual(g({ set_min: 1 }), [5, 60], 'set_min 1 → 5');
+  assert.deepStrictEqual(g({ set_max: 9999 }), [25, 600], 'set_max kẹp 600');
+  assert.deepStrictEqual(g({ set_min: 90, set_max: 30 }), [30, 90], 'min > max đổi chỗ');
+  assert.deepStrictEqual(g({ set_min: 700, set_max: 1 }), [5, 600], 'kẹp rồi đổi chỗ');
+  assert.deepStrictEqual(g({ set_min: '7', set_max: null }), [25, 60], 'không phải số: mặc định');
+  assert.deepStrictEqual(g({ set_min: 7.6 }), [8, 60], 'làm tròn về nguyên');
+  const r = s.x('gdSua({rain:"x",lightning:"true"})'); assert.deepStrictEqual([r.rain, r.lightning], [true, false], 'giá trị lạ: mặc định');
+});
+
+// ui/theme-dau.js trên html giả
+function chayDau(g, giam = false) {
+  const src = doc_('ui/theme-dau.js').replaceAll('__THEMES__', JSON.stringify(THEMES));
+  const k = { 'jig-giao-dien': JSON.stringify(g) }, ev = {}, phat = [], hen = [], lop = new Set(), attr = { 'data-theme': 'midnight' };
+  const html = { getAttribute: (a) => attr[a] ?? null, setAttribute: (a, v) => { attr[a] = String(v); }, removeAttribute: (a) => { delete attr[a]; },
+    classList: { add: (c) => lop.add(c), remove: (c) => lop.delete(c), toggle: (c, b) => (b ? lop.add(c) : lop.delete(c)), contains: (c) => lop.has(c) } };
+  const W = { localStorage: { getItem: (x) => k[x] ?? null }, matchMedia: () => ({ matches: giam }), addEventListener: (t, f) => { (ev[t] ||= []).push(f); },
+    dispatchEvent: (e) => { phat.push(e.detail); }, setTimeout: (f, ms) => { hen.push([f, ms]); return hen.length; }, clearTimeout: () => {} };
+  vm.runInNewContext(src, { window: W, document: { documentElement: html, hidden: false, head: { appendChild() {} }, createElement: () => ({}) },
+    setTimeout: W.setTimeout, clearTimeout: W.clearTimeout, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } }, JSON, Array });
+  const doi = (moi) => { k['jig-giao-dien'] = JSON.stringify(moi); ev.storage.forEach((f) => f({ key: 'jig-giao-dien' })); };
+  return { attr, lop, phat, doi, W };
+}
+
+test('AC-653 theme-dau: storm → data-theme frost + data-troi storm, frost/midnight không data-troi; Frost↔Storm không bật jig-doi-theme; đổi rain/lightning/set_min (storage) phát jig-theme đủ khoá', () => {
+  let x = chayDau({ ten_theme: 'storm' });
+  assert.deepStrictEqual([x.attr['data-theme'], x.attr['data-troi']], ['frost', 'storm'], 'lúc nạp');
+  assert.deepStrictEqual(x.phat, [], 'lúc nạp không phát');
+  assert.deepStrictEqual(THEMES.map((t) => x.W.JIG_THEME.goc(t)), ['midnight', 'frost', 'frost'], 'C-ST2 JIG_THEME.goc');
+  assert.ok(!x.lop.has('jig-mua-tat') && !x.lop.has('jig-set'), 'mặc định: mưa bật, sét tắt');
+  x.doi({ ten_theme: 'frost' });
+  assert.equal(x.attr['data-theme'], 'frost'); assert.ok(!('data-troi' in x.attr), 'frost không có data-troi'); assert.ok(!x.lop.has('jig-doi-theme'), 'Frost ← Storm: không chuyển mượt');
+  assert.deepStrictEqual([x.phat.at(-1).theme, x.phat.at(-1).goc, x.phat.at(-1).doi], ['frost', 'frost', false]);
+  x.doi({ ten_theme: 'storm' });
+  assert.equal(x.attr['data-troi'], 'storm'); assert.ok(!x.lop.has('jig-doi-theme'), 'Frost → Storm: không chuyển mượt');
+  const d = x.phat.at(-1);
+  assert.deepStrictEqual({ theme: d.theme, goc: d.goc, snow: d.snow, rain: d.rain, lightning: d.lightning, set_min: d.set_min, set_max: d.set_max, motion: d.motion, doi: d.doi },
+    { theme: 'storm', goc: 'frost', snow: true, rain: true, lightning: false, set_min: 25, set_max: 60, motion: 'full', doi: false }, 'C-ST4 detail đủ khoá');
+  assert.deepStrictEqual(Object.keys(d), ['theme', 'snow', 'motion', 'doi'], 'khoá liệt kê được giữ khuôn Frost (tests/khung_midnight.test.cjs)');
+  let n = x.phat.length;
+  x.doi({ ten_theme: 'storm', rain: false }); assert.equal(x.phat.length, ++n, 'đổi rain: phát'); assert.ok(x.lop.has('jig-mua-tat')); assert.equal(x.phat.at(-1).rain, false);
+  x.doi({ ten_theme: 'storm', rain: false, lightning: true }); assert.equal(x.phat.length, ++n, 'đổi lightning: phát'); assert.ok(x.lop.has('jig-set'));
+  x.doi({ ten_theme: 'storm', rain: false, lightning: true, set_min: 7 }); assert.equal(x.phat.length, ++n, 'đổi set_min: phát'); assert.equal(x.phat.at(-1).set_min, 7);
+  x.doi({ ten_theme: 'storm', rain: false, lightning: true, set_min: 7, set_max: 3 }); assert.equal(x.phat.length, ++n, 'đổi set_max: phát');
+  assert.deepStrictEqual([x.phat.at(-1).set_min, x.phat.at(-1).set_max], [5, 7], 'kẹp rồi đổi chỗ như gdSua');
+  x.doi({ ten_theme: 'storm', rain: false, lightning: true, set_min: 7, set_max: 3 }); assert.equal(x.phat.length, n, 'không đổi gì: không phát lại');
+  x.doi({ ten_theme: 'midnight' });
+  assert.equal(x.attr['data-theme'], 'midnight'); assert.ok(!('data-troi' in x.attr), 'midnight không có data-troi'); assert.ok(x.lop.has('jig-doi-theme'), 'Storm → Midnight: chuyển mượt');
+  assert.ok(!x.lop.has('jig-mua-tat') && !x.lop.has('jig-set'), 'lớp theo khoá đã lưu (khoá mặc định)');
+  x = chayDau({ ten_theme: 'midnight' }); assert.ok(!('data-troi' in x.attr)); x.doi({ ten_theme: 'storm' }); assert.ok(x.lop.has('jig-doi-theme'), 'Midnight → Storm: chuyển mượt');
+});
+
+test('AC-653 setTheme storm không JIG_THEME (khung không có ap): data-theme theo gốc + data-troi, detail có goc; về frost gỡ data-troi', async () => {
+  const nghe = {}, doc = taoDom({ tuTao: false }), kho = {};
+  doc.readyState = 'complete'; doc.hidden = false;
+  globalThis.window = { document: doc, addEventListener: (t, f) => { (nghe[t] ||= []).push(f); }, removeEventListener() {},
+    dispatchEvent: (e) => { (nghe[e.type] || []).slice().forEach((f) => f(e)); return true; }, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
+    localStorage: { getItem: (k) => kho[k] ?? null, setItem: (k, v) => { kho[k] = String(v); } }, innerWidth: 1180, innerHeight: 760, location: { hash: '#jenkins', reload() {} },
+    history: { replaceState() {} }, navigator: {}, console: { error() {} } };
+  window.top = window;
+  const M = await import(path.join(G, 'ui/jig.js'));
+  const h = doc.documentElement, ds = [];
+  (nghe['jig-theme'] ||= []).push((e) => ds.push(e.detail));
+  window.JIG_THEME = { ds: THEMES };  // không có ap, không có goc: dùng bảng dự phòng
+  kho['jig-giao-dien'] = JSON.stringify({ co: 110, lightning: true, set_min: 900 });
+  assert.equal(M.JIG.setTheme('storm'), true);
+  assert.deepStrictEqual([h.getAttribute('data-theme'), h.getAttribute('data-troi')], ['frost', 'storm']);
+  assert.equal(JSON.parse(kho['jig-giao-dien']).ten_theme, 'storm', 'lưu id storm, không lưu gốc');
+  const d = ds.at(-1); assert.deepStrictEqual([d.theme, d.goc, d.lightning, d.rain, d.set_min, d.set_max], ['storm', 'frost', true, true, 60, 600]);
+  assert.equal(M.JIG.setTheme('frost'), true);
+  assert.equal(h.getAttribute('data-theme'), 'frost'); assert.ok(!h.getAttribute('data-troi'), 'frost: gỡ data-troi');
+  window.JIG_THEME = { ds: THEMES, goc: (id) => (id === 'storm' ? 'frost' : id) };  // có goc: dùng nó
+  assert.equal(M.JIG.setTheme('storm'), true); assert.equal(h.getAttribute('data-troi'), 'storm');
+  assert.equal(M.JIG.setTheme('midnight'), true); assert.deepStrictEqual([h.getAttribute('data-theme'), h.getAttribute('data-troi') || null], ['midnight', null]);
+});
+
+test('AC-653 storm.css (C-ST1) và shell: token --st-* dưới bộ chọn phẩy, không khối token màu; Storm không có tuyết', () => {
+  const st = doc_('ui/theme/storm.css'), khong = st.replace(/\/\*[\s\S]*?\*\//g, '');
+  const m = /html\[data-theme="frost"\]\[data-troi="storm"\],\s*html\[data-theme="storm"\]\s*\{([^}]*)\}/.exec(khong);
+  assert.ok(m, 'bộ chọn phẩy của C-ST1');
+  const khoa = [...m[1].matchAll(/(--[\w-]+)\s*:/g)].map((x) => x[1]).sort();
+  assert.deepStrictEqual(khoa, ['--st-bolt', '--st-flash', '--st-rain'], 'chỉ token trang trí --st-*');
+  assert.ok(!/--(bg|surface|ink|accent|line|tm-|t-)[\w-]*\s*:/.test(khong), 'không khai token màu (bảng màu = Frost)');
+  assert.match(khong, /html\[data-troi="storm"\] \.fr-tuyet \{ display: none; \}/, 'phòng thủ tuyết');
+  assert.ok(doc_('shell.html').includes("h.dataset.theme === 'frost' && !h.dataset.troi &&"), 'shell không tạo .fr-tuyet ở theme phái sinh');
+});

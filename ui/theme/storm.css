@@ -1,0 +1,15 @@
+/* Theme Storm (PRD theme Storm 2026-12-15, D-S13, C-ST1): theme phái sinh của Frost. ui/theme-dau.js lưu ten_theme 'storm' nhưng đặt trên <html>
+   data-theme="frost" (bảng màu, hình học và mọi luật [data-theme="frost"] của các màn dùng lại nguyên) + data-troi="storm" (trang trí riêng ở tệp này).
+   Không có khối token màu: bảng màu = Frost (ui/theme/frost.css). Chỉ token trang trí tiền tố --st-*: --st-rain (vạch mưa), --st-bolt (tia sét), --st-flash (chớp nền).
+   Vế html[data-theme="storm"] của bộ chọn để Setup (themeVars, chép theo bộ chọn đúng html[data-theme="<id>"]) lấy được --st-* cho thẻ xem trước; trang thật không có data-theme="storm".
+   Mưa, sét: luật và keyframe (stMua, stSet) đặt ở đây ở các AC sau, không ở ui/*.css cấp một. */
+html[data-theme="frost"][data-troi="storm"], html[data-theme="storm"] {
+  --st-rain: #C7D2FE40;
+  --st-bolt: #EEF2FF;
+  --st-flash: #E0E7FF;
+}
+
+/* Storm không có tuyết (shell.html veTuyet không tạo .fr-tuyet khi có data-troi); luật phòng thủ để frost.css không phải đổi. */
+@layer theme {
+  html[data-troi="storm"] .fr-tuyet { display: none; }
+}

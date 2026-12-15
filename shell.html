@@ -363,12 +363,13 @@ const gdRail = () => {
 { const k = gdRail(); if (k.theme || k.co) try { webkit.messageHandlers.giaoDien.postMessage({ theme: k.theme || 'auto', co: k.co || 100 }); } catch {} }
 addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === null) gdRail(); });
 // D-F2, D-F3 (theme Frost): tuyết rơi một chỗ ở shell, phủ #view. Chỉ tạo khi theme frost, snow bật, không Calm, không reduced-motion (Midnight không có phần tử nào);
+// Theme phái sinh (data-troi, vd Storm: data-theme frost + data-troi storm, AC-653) không có tuyết.
 // đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
 {
   let tuyet = null;
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const veTuyet = () => {
-    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
+    const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
     if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
     else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
   };
