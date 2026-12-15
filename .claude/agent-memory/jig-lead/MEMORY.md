@@ -111,3 +111,4 @@
 - 2026-12-15 [gitlab-login] Authority duyệt: Host không có lệnh gitlab-login (hoặc có CLAUDECODE) thì tab Claude vẫn gõ claude như cũ (AC-644, e1f4a59).
 - 2026-12-15 [gitlab-login] Authority duyệt: chỉ báo «GitLab sign-in expired» hiện cả ở tab mới (AC-643); Host không tmux thì tab chết kiểu nào cũng logout token riêng của tab (AC-647).
 - 2026-12-15 [gitlab-login] sj_dau.py AC-n tự chạy receipt nếu thiếu --khong-chay; khi Authority cấm chạy test phải dặn chủ dùng --khong-chay. Phiên 646 và 649 đều lỡ chạy một lần.
+- 2026-12-15 [gitlab-login] Authority chọn A: mở AC-663 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
