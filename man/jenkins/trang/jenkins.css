@@ -23,7 +23,7 @@
 .jk-list .card-head{flex-wrap:wrap}
 .jk-list .search .input{width:200px;height:30px}
 .jk-mine{display:inline-flex;align-items:center;gap:var(--s-4);font-size:var(--fs-sm);color:var(--ink-2);cursor:pointer;white-space:nowrap}
-.jk-grid{grid-template-columns:20px minmax(170px,1fr) minmax(250px,1.1fr) 112px 336px}
+.jk-grid{grid-template-columns:20px minmax(170px,1fr) minmax(230px,1.1fr) 190px 112px 336px}
 .jk-sort{background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .jk-sort:hover{color:var(--ink)}
 .jk-r{text-align:right}
@@ -115,7 +115,7 @@
 .jk-tconf{display:grid;grid-template-columns:1fr 1fr auto auto;gap:var(--s-4);align-items:end}
 
 @media (max-width:1300px){
-  .jk-grid{grid-template-columns:20px minmax(150px,1fr) 240px 100px 330px}
+  .jk-grid{grid-template-columns:20px minmax(150px,1fr) 220px 170px 100px 330px}
   .jk-list .search .input{width:160px}
 }
 .jk-wb{height:18px;padding:0 var(--s-3);font-size:10.5px}.jk-wb svg{width:11px;height:11px}
@@ -140,8 +140,8 @@
 
 /* ── Phần thêm của Jig, giữ tính năng 1.22 trong khung prototype (§9 M-J8 đến M-J11, L2) ── */
 /* M-J11: cột Project khi workspace nhiều Project */
-.jk-grid.jk-multi{grid-template-columns:20px 110px minmax(150px,1fr) minmax(230px,1.1fr) 112px 336px}
-@media (max-width:1300px){.jk-grid.jk-multi{grid-template-columns:20px 96px minmax(130px,1fr) 220px 100px 330px}}
+.jk-grid.jk-multi{grid-template-columns:20px 110px minmax(150px,1fr) minmax(210px,1.1fr) 190px 112px 336px}
+@media (max-width:1300px){.jk-grid.jk-multi{grid-template-columns:20px 96px minmax(130px,1fr) 200px 170px 100px 330px}}
 .jk-proj{min-width:0;font-size:var(--fs-xs);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* M-J11: dòng repo không có build ở env, dưới bảng */
 .jk-thieu{margin:0;padding:var(--s-4) var(--s-6);font-size:var(--fs-xs)}
@@ -173,3 +173,35 @@
 .jk-tlog{margin-top:var(--s-5);max-height:200px}
 /* Hàng được chọn bằng phím ↑↓ (FR-55 của 1.22) */
 .jk-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Cột Argo: một icon mỗi pod, image cũ › image mới; hover hay bấm icon hiện image (tag trước, commit hash khi không có tag) */
+.jk-ag{display:flex;align-items:center;gap:var(--s-4);min-width:0;flex-wrap:wrap}
+.jk-ag-l{display:inline-flex;align-items:center;gap:var(--s-3);font-size:var(--fs-xs);font-weight:600;white-space:nowrap}
+.jk-ag-l svg{width:13px;height:13px}
+.jk-ag-l .spin{width:10px;height:10px}
+.jk-ag-l.ok{color:var(--ok-ink)}.jk-ag-l.run{color:var(--run-ink)}.jk-ag-l.warn{color:var(--warn-ink)}.jk-ag-l.info{color:var(--info-ink)}
+.jk-ag-e{display:inline-flex;color:var(--warn-ink)}.jk-ag-e svg{width:13px;height:13px}
+.jk-agbar{display:inline-flex;align-items:center;padding:1px;border-radius:var(--r-3);background:var(--surface-2);border:1px solid var(--line)}
+.jk-agsep{color:var(--ink-3);font-size:var(--fs-sm);margin:0 1px}
+.jk-ab{position:relative;display:grid;place-items:center;width:24px;height:24px;padding:0;border-radius:var(--r-2);border:1px solid transparent;background:transparent;cursor:pointer}
+.jk-ab:hover,.jk-ab.pin{background:var(--surface-3);border-color:var(--line-strong)}
+.jk-ab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.jk-ab>svg{width:14px;height:14px}
+.jk-ab.r-run{color:var(--ok-ink)}
+.jk-ab.r-ready{color:var(--ok-ink)}
+.jk-ab.r-stop{color:var(--warn-ink)}
+.jk-ab.r-stop>svg{animation:jkAgSink 1.6s ease-in-out infinite}
+.jk-ab.r-start{color:var(--run-ink)}
+.jk-ab.r-start::before{content:"";position:absolute;inset:2px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:jkAgSpin 1.2s linear infinite}
+.jk-ab.r-start>svg{width:11px;height:11px;animation:jkAgRise 1.4s ease-in-out infinite}
+@keyframes jkAgSink{0%{transform:translateY(-1px);opacity:1}100%{transform:translateY(1.5px);opacity:.3}}
+@keyframes jkAgRise{0%,100%{transform:translateY(1px)}50%{transform:translateY(-1px)}}
+@keyframes jkAgSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.jk-ab>svg,.jk-ab::before{animation:none!important}}
+.jk-agpop{display:none;position:absolute;left:50%;top:30px;transform:translateX(-50%);z-index:20;width:240px;padding:var(--s-5) var(--s-5);border-radius:var(--r-3);background:var(--surface-3);border:1px solid var(--line-strong);box-shadow:var(--shadow-2);text-align:left;cursor:default;font-weight:400;color:var(--ink-2)}
+.jk-ab:hover .jk-agpop,.jk-ab.pin .jk-agpop{display:grid;gap:var(--s-3)}
+.jk-agpop-t{font-size:var(--fs-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.jk-agpop-m{font-size:var(--fs-md);color:var(--ink);word-break:break-all}
+.jk-agpop-d{display:grid;grid-template-columns:54px minmax(0,1fr);gap:var(--s-2) var(--s-4);font-size:var(--fs-xs)}
+.jk-agpop-d>span:nth-child(odd){color:var(--ink-3)}
+.jk-agpop-d>span:nth-child(even){word-break:break-all}
+.jk-agcopy{justify-self:start}

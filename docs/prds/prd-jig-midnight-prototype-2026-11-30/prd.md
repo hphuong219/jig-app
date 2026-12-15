@@ -714,6 +714,7 @@ Nguyên tắc: **giữ nền 1.22, siết thêm công cụ kiểm**, không đ�
 | M-J11 | Jenkins | drawer Trigger không có Advanced params, Notify me; không có dòng repo thiếu build, cột Project | có | Q-M4, L2 |
 | M-J12 | Jenkins | Trigger xong tự approve mọi env có bước duyệt | UAT, PREPROD, PROD không tự approve: trạng thái `waiting for approval`, leader có tài khoản Jenkins duyệt ở Waiting hay Jenkins; PT, QA, STAGING giữ như cũ | Khoa 02/12 |
 | M-J13 | Jenkins | ô tag drawer Trigger chỉ có tag các env, không gõ tay; hộp Rebuild chỉ một câu | ô tag có tag GitLab mới nhất, ghi chú «· on ENV», mục «Other ref…» gõ tay, câu báo `.jk-tgl` khi GitLab lỗi; hộp Rebuild liệt kê param gốc `[data-rb-params]` và cho sửa | Authority 02/12 (FR-223, FR-224) |
+| M-J14 | Jenkins | hàng Latest builds không có cột Argo | cột Argo `div.jk-ag` giữa Pipeline và Triggered: build đang chạy «After build»; build success thì đọc `/jenkins/argo` mỗi 15 giây, một icon mỗi pod (image cũ › image mới), hover hay bấm icon hiện tag (commit khi không có tag), dừng khi Live hay quá 30 phút | Khoa 14/12 |
 | M-G1 | GitLab | Approve, Unapprove ghi ngay | có hộp | L4 (§0.4) |
 | M-G2 | GitLab | `Yours` theo «là tác giả» | theo `user_can_approve` | L4 |
 | M-G3 | GitLab | `Open in GitLab` toast `gitlab.com/…` | mở `GITLAB_URL` thật | L3 |

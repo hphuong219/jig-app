@@ -139,7 +139,7 @@ test('FR-179 (AC-272) card Latest builds: badge env, câu phụ, Triggered by me
   assert.equal(txt($('.jk-sub')), 'one row per service · latest trigger first');
   assert.equal(txt($('.jk-mine')), 'Triggered by me');
   assert.equal($('[data-q]').getAttribute('placeholder'), 'Filter services');
-  assert.deepEqual($('.row.head.jk-grid').children.map(txt), ['', 'Service', 'Pipeline', 'Triggered ↓', 'Actions']);
+  assert.deepEqual($('.row.head.jk-grid').children.map(txt), ['', 'Service', 'Pipeline', 'Argo', 'Triggered ↓', 'Actions']);
   assert.equal(txt($('.jk-thieu')), '1 repo has no build on SIT: lonely');
   await click($('.jk-stat[data-f=failed]'));
   assert.equal($$('.jk-row').length, 3);
