@@ -4764,3 +4764,15 @@ title = "Đổi Project/Workspace không đổi tên phiên, không login lại;
 scope = ["man/ssh/**"]
 receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-648"
 falsifier = "Sau đổi Workspace list-sessions có tên mới; fork đọc được phiên jig-<mac_id Jig>-…"
+
+[[unit]]
+id = "AC-646"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-648"]
+title = "Token không có trong argv (Mac, Host), show-environment -g của -L jig, tệp dưới $CAU_SSH_DK, nhật ký cầu, jig-thao-tac.jsonl, /ssh/trang-thai, trang; không gọi keychain.py"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-646"
+falsifier = "grep token giả thấy trong argv/tệp/JSON; phiên prefix khác có GITLAB_LOGIN_TOKEN; keychain.py bị gọi"
