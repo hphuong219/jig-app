@@ -1,19 +1,40 @@
 # Trí nhớ jig-lead
 
-## Câu Authority đã trả lời
-- 2026-12-02 [argo-lo] Lô Argo: Sync/Restart pods/Reload secrets + Hard refresh mới; Delete pod, Delete Secret only, Restart one by one không theo lô.
-- 2026-12-02 [argo-lo] Lô PROD tối đa 5 app; non-PROD không trần. Restart/Reload tuần tự dừng khi lỗi; Sync song song 3.
-- 2026-12-02 [argo-lo] Gõ tên env một lần cho cả lô (lô = một env). Hard refresh không gõ env, không cần phiên PROD.
-- 2026-12-02 [argo-lo] App nhiều ExternalSecret: bỏ qua và báo. Chọn xuyên Project trong workspace: cho.
-- 2026-12-02 [argo-lo] Chấp nhận lệch prototype M-A12, với điều kiện thiết kế theo design system.
-- 2026-12-02 [argo-lo] Hard refresh không ghi Activity. Q1 duyệt (14 AC: argo 319-328, vo 329-332).
-- 2026-12-02 [argo-lo] Q2 duyệt. Trần 5 app chỉ env PROD (không PREPROD dù PREPROD uses PROD). mien_tru.json (mồ côi) giao Argo sửa ở AC-319.
+## Phản xạ
+- Trước khi hỏi Authority, mở quyet-dinh.md: câu đã trả lời thì không hỏi lại.
+- Duyệt LÀM hỏi bằng lời thường, không qua AskUserQuestion (quyet-dinh.md).
+- Gọi chủ chỉ với nhãn XÉT hoặc LÀM MỘT AC; Plan tự gộp từ báo cáo XÉT (van-hanh.md).
+- Khai đơn vị vào units.toml lúc giao LÀM, không lúc lập Plan (van-hanh.md).
+- Cấp mã AC/FR: kiểm `git log --all` + origin/main trước (van-hanh.md).
+- Commit jig-app bằng danh tính hphuong219 noreply, không dùng global (van-hanh.md).
+- Lead commit, không push; Authority tự chạy shield check (quyet-dinh.md).
+- Test lẻ/e2e chạy trên Mac; phiên LÀM chỉ test đơn vị cục bộ (quyet-dinh.md).
+- Hai chủ chung tệp: xếp tuần tự hoặc `git add -p` (doi-hinh.md).
+- Gỡ trang/tệp: rg tên bị gỡ trong units.toml, tests/ để đưa vào scope (doi-hinh.md).
+- Gộp Plan: đối chiếu tên khoá với chủ phát, chủ hay đoán (doi-hinh.md).
+- Yêu cầu «thêm hiệu ứng» có thể thành tính năng mới: hỏi gắn hay tách ở Q1 (doi-hinh.md).
+- Yêu cầu nghe quen: xem tu-choi.md trước.
+- Trước khi đẩy vào PR, kiểm PR còn mở (van-hanh.md).
 
-## Ghi chú vận hành
-- 2026-12-02 Worktree factory-agent-jig-sua thiếu thư mục nhớ của một số chủ so với thư mục chính factory-agent; giao chủ tự chép khi gọi.
-- 2026-12-02 [argo-lo] Q-3: Hard refresh PROD từng cần phiên PROD. (2026-12-08 jig-svc-argo: token Argo PROD bền trong Keychain ARGO_PROD_TOKEN, id_token Azure ~1 giờ; không chỉ trong phiên.)
+## Chỉ mục
+- quyet-dinh.md: câu Authority còn hiệu lực (PROD, phát hành, cách làm việc).
+- doi-hinh.md: cặp màn đổi cùng, thói quen chủ, chia việc chung worktree.
+- tu-choi.md: yêu cầu đã từ chối hoặc bỏ.
+- van-hanh.md: cổng/test/shield, git/PR, Mac.
+- nhat-ky.md: hàng chờ ghi thô; gộp khi quá 30 dòng.
 
-## Cặp màn hay đổi cùng nhau
+## Đang dở
+- 2026-12-15 [storm] AC-653..662 xong trên feat/frost-tuyet-set (a106232), chưa push; chưa kiểm WKWebView, xterm phiên thật, preview Setup trên Mac.
+- 2026-12-15 [storm] Nợ nhỏ của setup: chú thích cũ setup.js:386 (detail «không liệt kê»).
+- 2026-12-14 [ky-chung-chi] Chờ Authority: tạo chứng chỉ thật (CONTRIBUTING §5), ghim app/ky-chung-chi.sha1, kiểm tay FDA bằng GIU=1.
+- 2026-12-15 [?] feat/bao-ban-moi-ssh-claude-nguy (AC-633..640) đã gộp vào release/2.3.0 và build jig-fork chưa.
+- 2026-12-15 chu kiem trên main: mồ côi app/ky-chung-chi.sha1, mẫu rỗng nguon/api/**, LỆCH AGENT loi/vo/setup (cần chu.py sinh, hỏi Authority).
+- 2026-12-02 Tệp mồ côi chờ Authority giao chủ (đề xuất loi): .sas-jig/shield/mac.py, bo_do.py, tests/do_may.py (vẫn mồ côi 15-12).
+- 2026-12-02 [hieu-nang] Lỗ của cho, chưa mở AC: approve từ Waiting (man/cho/cau/mr.py:65) không gl.drop_pages() → ngăn kéo Git cũ tới 60 s.
+- 2026-12-02 [argo-lo] Lỗ của vo, chưa mở AC: toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện → lần từ chối kế không có toast.
+- 2026-12-08 [AC-392] Nợ test Midnight: AC-197/200/202 env nhớ theo workspace, AC-207 khác Project, FR-107 Ask Claude DOM, FR-110 tab Files.
+- 2026-12-02 [?] Route chết sau Midnight: /phien-prod/ve-thap (loi), /thay-doi + bí danh /cho-duyet,/duyet* (cho); /thay-doi còn trong man/cho/cau.
+- 2026-12-03 [?] Test Rebuild UAT chờ duyệt (jenkins) để sau.
 - 2026-12-02 [argo-lo] vo + cho: test AC-332 (.selbar) bám token .ch-bar của Waiting; Waiting đổi .ch-bar thì test khung đỏ.
 - 2026-12-02 [argo-lo] Argo + vo: action trên PROD của Argo dựa vào ui/chung.js (ppTuChoi, ppKiemNghi) và JIG.toast; Argo cố ý im khi can_phien_prod → lỗi phải sửa ở vo.
 - 2026-12-02 [argo-lo] Đăng ký đơn vị vào units.toml lúc lập Plan làm P-FIT-J-DO (shield check) đỏ cho tới khi test của từng AC chấm mã; báo trước cho phiên LÀM. shield check chạy ~4-5 phút.
@@ -83,12 +104,16 @@
 - 2026-12-15 Authority (qua jig-app-ad): gộp feat/bao-ban-moi-ssh-claude-nguy vào release/2.3.0 khi xong rồi build jig-fork; nhắn jig-app-ad «sẵn sàng gộp» + commit cuối. Xung đột duy nhất man/ssh/tests/TESTS (giữ cả hai).
 - 2026-12-15 Authority chọn (a): bo_do TEP_DO nhận đuôi .swift (test Swift cắt khối như tests/moc_kiem.swift).
 - 2026-12-15 [đóng] AC-633..640 xong trên feat/bao-ban-moi-ssh-claude-nguy, shield check xanh; e2e chạy thẳng trên Mac (không biên bản mac.py). Fork chỉ bat_bien + Authority thử tay.
-- 2026-12-15 [frost-set] PRD sấm sét Frost ở docs/prds/prd-jig-frost-set-2026-12-15 (AC-653..658, FR-303..305), nhánh feat/frost-tuyet-set; chờ Q1. Bẫy: khung_midnight.test.cjs:451 deepStrictEqual detail jig-theme — thêm khoá vào detail là đỏ (lead chốt D-S10 sửa đúng dòng đó).
-- 2026-12-15 [frost-set] Q1: S7 min 5 s; S3 ok (tia ≤.35, chớp ≤.12); S4 ẩn hẳn ở SSH; S6 Calm không khoá; S1+S5 «tạo zip mới có mưa và sấm sét», tách khỏi Frost → đang hỏi lại phạm vi.
-- 2026-12-15 [storm] Sét đổi thành theme thứ ba Storm (prd-jig-theme-storm-2026-12-15, AC-653..662, FR-303..306). D-S13: lưu storm, html data-theme=frost + data-troi=storm (frost có 507 chỗ/12 tệp CSS/9 chủ) → chỉ vo + setup sửa. Q1 vòng 2 chờ.
-- 2026-12-15 [storm] Q1 DUYỆT «theo đề xuất» (chữ Q-S8, mưa ẩn ở SSH, ~56 vạch, hàng Setup mờ khi ≠ Storm).
-- 2026-12-15 [storm] Q2 DUYỆT «duyệt, làm đi». Mốc ảnh AC-660 = 09a9a18. mien_tru.json không thuộc lead (lead chỉ docs/prds, units, chu) → giao setup trong scope AC-655.
-- 2026-12-15 [storm] Authority: «không cần chạy shield check tôi tự chạy»; «xong thì commit để tôi push» (lead không push, PR mở sau khi Authority push nếu được yêu cầu).
-- 2026-12-15 [storm][đóng] AC-653..662 xong trên feat/frost-tuyet-set (a106232), chưa push; ảnh AC-660 Authority bỏ (14/18 ca 0 px trước khi dừng). Chưa kiểm: WKWebView, xterm có phiên thật, preview Setup trên Mac. Nợ nhỏ: chú thích cũ setup.js:386 (detail «không liệt kê») — của setup.
-- 2026-12-15 chu kiem có sẵn trên main (không do Storm): mồ côi app/ky-chung-chi.sha1, mẫu rỗng nguon/api/**, LỆCH AGENT loi/vo/setup (cần chu.py sinh, hỏi Authority).
-- 2026-12-15 Bài học: yêu cầu «thêm hiệu ứng vào theme» có thể nở thành theme mới — hỏi «gắn vào theme cũ hay tách» ngay ở Q1.
+- 2026-12-15 [ssh-gitlab-login] PRD viết lại ở worktree ~/projects/phuonglh/jig-app-gitlab-login (nhánh feat/ssh-gitlab-login từ origin/main d5c892d) từ XÉT ssh + gitlab-login-mo-ta.md. Q1 revoke chỉ khi kill phiên; Q2 update-environment theo phiên (không -g); Q3 mượn ≥10 phút; Q4 login hỏng không chạy claude; Q5 định dạng theo mo-ta; Q6 AC-648 chỉ test; Q7 không chỉ báo login tay; không Activity. AC-641..649 một chủ (ssh), tuần tự 641→642→645→644→643→647→648→646→649. Authority «Đi Plan → giao LÀM»: coi là duyệt Plan.
+- 2026-12-15 [ssh-gitlab-login] AC-642 (d826883): token vào phiên mới = new-session trước khi có token (server -L jig chép env client vào -g lúc khởi động), rồi set-option -t =n: update-environment + attach kèm env + respawn-pane -k. Nợ: tests/ssh_giu.py (mồ côi) chạy ngoài Claude trên .203 sẽ gọi /usr/local/bin/gitlab-login THẬT; tests/tach_cau.py đỏ có sẵn (commit b1f37e6 không có trong repo).
+- 2026-12-15 [gitlab-login] AC-645 xong (c696a82). Với AC-643: «Sign in again» gõ trong tmux trên Host, mốc không về Mac (set-titles off, pha đã đóng), nên nút Open GitLab phải lấy kết quả theo đường khác (ví dụ cầu đọc qua `chay`). Với AC-649: tmux server thử phải lọc CLAUDECODE khỏi env.
+- 2026-12-15 [gitlab-login] Authority: chủ màn KHÔNG chạy test (cả test hẹp/receipt) — chỉ viết mã + test rồi commit; Authority tự chạy. Ghi rõ điều này trong mọi lời giao LÀM.
+- 2026-12-15 [gitlab-login] Authority duyệt: Host không có lệnh gitlab-login (hoặc có CLAUDECODE) thì tab Claude vẫn gõ claude như cũ (AC-644, e1f4a59).
+- 2026-12-15 [gitlab-login] Authority duyệt: chỉ báo «GitLab sign-in expired» hiện cả ở tab mới (AC-643); Host không tmux thì tab chết kiểu nào cũng logout token riêng của tab (AC-647).
+- 2026-12-15 [gitlab-login] sj_dau.py AC-n tự chạy receipt nếu thiếu --khong-chay; khi Authority cấm chạy test phải dặn chủ dùng --khong-chay. Phiên 646 và 649 đều lỡ chạy một lần.
+- 2026-12-15 [gitlab-login] Authority chọn A: mở AC-667 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
+- 2026-12-15 [gitlab-login] Authority: AC-667 tạm để nợ (đã gỡ khỏi units.toml, PRD ghi NỢ); push nhánh.
+- 2026-12-15 [gitlab-login] Chuyển AC-641..649 sang feat/ssh-gitlab-login-2.4.1 (từ release/2.4.1) bằng cherry-pick; mã nợ «Sign in again» đổi AC-663→AC-667 vì AC-663 là của Storm trên main.
+- 2026-12-15 [gitlab-login] Vòng 2: Authority bỏ tự login khi mở tab, thay bằng nút; chọn theo đề xuất Q1–Q6 (Q1=A chạy lại lệnh tab có pha login; mượn im lặng giữ; bỏ công tắc; tab Claude gõ ngay; ghép ?user_code=; AC-674 trước). AC-672..675.
+- 2026-12-15 [gitlab-login] Authority thử tay: …/oauth/device?user_code=ABCD trên GitLab này TỰ ĐIỀN ô mã → ghép ?user_code= dùng được (D-G18, AC-674).
+- 2026-12-15 [gitlab-login] Vòng 2 xong AC-674/672/673/675 (1d87441). Chủ ssh dựng được e2e Linux trong scratchpad (sshd không root) — e2e chạy được trên .203. pty_cau AC-186 chập chờn dưới bash 3.2 có sẵn từ 2.4.0, chưa dò.

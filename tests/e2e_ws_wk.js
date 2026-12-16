@@ -51,7 +51,7 @@
   const TOOLS = ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'];
   const luuWs = async (ten, mau, du_an) => (await fetch('/workspace/luu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ten, mau, du_an, cong_cu: TOOLS }) })).json();
   KB.taoQuaCau = buoc('AC-199', async () => {
-    if (!window.__nenLog) { const goc = window.jigNen; window.__nenLog = []; window.jigNen = (bat, dong) => { window.__nenLog.push([bat ? 'bat' : 'tat', man(), (window.jigWs() || {}).ten, String(new Error().stack || '').split('\n').slice(1, 4).join(' | ').slice(0, 300)]); return goc(bat, dong); }; }
+    if (!window.__nenLog) { const goc = window.jigNen; window.__nenLog = []; window.jigNen = (bat, dong, w) => { window.__nenLog.push([bat ? 'bat' : 'tat', man(), (window.jigWs() || {}).ten, String(new Error().stack || '').split('\n').slice(1, 4).join(' | ').slice(0, 300)]); return goc(bat, dong, w); }; }
     await sangMan('cai-dat'); await xong('cd'); danh();
     const r = await luuWs('CFM', 1, ['classforme']); await window.jigWsLai(); await cho(() => window.WS && window.WS.ds.length === 1 && $('#rail-ws'));
     kiem('AC-199', 'tạo CFM: ô workspace hiện ngay, cửa sổ không nạp lại, đang ở All projects', !r.loi && !!$('#rail-ws') && $('#rail-ws').getAttribute('aria-label') === 'Workspace All projects' && cw('cd').dauE2E === 1 && cw('ssh').dauE2E === 1, [r, $('#rail-ws') && $('#rail-ws').getAttribute('aria-label'), conDau()]);

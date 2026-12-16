@@ -20,7 +20,8 @@ C1 = "c" * 40
 import json, os, sys
 with open({str(GOI)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")
 C = sys.argv[1]
-if C == "bang": print(json.dumps({{"svc": {{"SIT": {{"so": 3, "kq": "SUCCESS", "sha": "cccccccc"}}, "PROD": {{"so": 9, "kq": "SUCCESS", "sha": "99999999"}}}}, "web": {{"SIT": {{"so": 2, "kq": "FAILURE", "sha": "dddddddd"}}}}}}))
+if C == "bang" and len(sys.argv) < 3: print("JIG_LOI quyen 403"); sys.exit(1)  # đọc mọi env gồm PROD: Jenkins PROD từ chối
+elif C == "bang": print(json.dumps({{"svc": {{"SIT": {{"so": 3, "kq": "SUCCESS", "sha": "cccccccc"}}, "PROD": {{"so": 9, "kq": "SUCCESS", "sha": "99999999"}}}}, "web": {{"SIT": {{"so": 2, "kq": "FAILURE", "sha": "dddddddd"}}}}}}))
 elif C == "tag-xem":
     want = json.loads(sys.argv[2]); out = {{}}
     for w in want:
@@ -65,6 +66,7 @@ c, d = http("/tag/ke-hoach", {"phien_ban": "", "dong": [{"repo": "svc", "ref": "
 dong = {x["repo"]: x for x in d.get("dong", [])}
 xem = [json.loads(g[1]) for g in goi() if g[0] == "tag-xem"]
 kiem("AC-284", "ref trống: commit của build SIT mới nhất; ref gõ (M-G6) đi nguyên tới GitLab", xem == [[{"repo": "svc", "ref": "cccccccc"}, {"repo": "web", "ref": "feature/x"}]], xem)
+kiem("AC-284", "Build tag chỉ đọc build của env thấp đầu (SIT): Jenkins PROD từ chối không làm hỏng", [g for g in goi() if g[0] == "bang"] == [["bang", "SIT"]] and d.get("ma"), [goi(), d])
 kiem("AC-284", "version trống: tag rc kế tiếp theo chuỗi rc mới nhất", dong.get("svc", {}).get("ten") == "v1.2.0-rc-3" and d.get("ma"), d)
 kiem("AC-284", "ca biên: commit đã có tag: cảnh báo «Commit already tagged»", "Commit already tagged v1.2.0-rc-2" in dong.get("svc", {}).get("canh_bao", []), dong.get("svc"))
 kiem("AC-284", "repo chưa có rc-tag: lỗi hàng «Repo has no rc-tag yet. Enter a version.»", dong.get("web", {}).get("loi") == "Repo has no rc-tag yet. Enter a version.", dong.get("web"))

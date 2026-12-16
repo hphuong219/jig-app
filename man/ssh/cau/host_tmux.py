@@ -31,7 +31,107 @@ HOST_MARK = "jig:host-"
 # Phiên trên Host mà tab mở ra được nhận: đã từng có client nối. Phiên tab khác vừa tạo (new-session -d, rồi đọc tên FR-114, rồi mới attach; tab Claude
 # còn chờ shell tới 10 giây) chưa bao giờ được nối nên không nhận. tmux mới để trống session_last_attached khi chưa nối, tmux cũ ghi 0: cả hai là 0.
 ADOPTABLE = "#{?session_last_attached,1,0}"
-HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MARK}*,#{{pane_title}}}}' 'set -pF @jig_host \"#{{pane_title}}\"'"]
+
+# AC-642 (FR-301, D-G1..G3, D-G8, C-G1..C-G3) + AC-672 (D-G13, D-G15): trên Host có lệnh gitlab-login (nguon/gitlab-login-mo-ta.md), tab mới chỉ MƯỢN im lặng
+# token của phiên anh em; mở tab không bao giờ gọi `gitlab-login login`. Đăng nhập (pha k: chạy trong /bin/sh bọc ngoài, trước khi tạo phiên, link và mã hiện
+# thẳng trong tab) chỉ có ở lệnh login=True, khi người dùng bấm nút (AC-673).
+# CAU_GITLAB_LOGIN_LENH (C-G1) chỉ để test/e2e chạy một gitlab-login giả thay lệnh thật, cùng khuôn với CAU_CLAUDE_LENH.
+GITLAB_LOGIN_COMMAND = (lambda v: v if re.fullmatch(r"/[A-Za-z0-9._/-]+", v) else "gitlab-login")(os.environ.get("CAU_GITLAB_LOGIN_LENH", ""))
+GITLAB_BORROW_SECONDS = 600  # Q3: chỉ mượn token của phiên anh em còn ít nhất 10 phút
+GITLAB_MARK = "jig:gl-"  # C-G2: mốc OSC 2 của pha đăng nhập (bat-dau, xong, loi); khác HOST_MARK nên móc @jig_host ở Mac không giữ nó
+GITLAB_ORIGIN = "https://gitlab.devops.systematicfunctions.com"  # D-G5: nút «Open GitLab sign-in» chỉ mở trang của đúng máy này (trang và cầu cùng kiểm)
+# AC-673: đăng nhập hỏng thì một dòng nhắc trong tab; mốc jig:gh-0 sau đó cho lại nút «Sign in to GitLab» (không còn gõ lệnh login vào shell, AC-643 cũ).
+GITLAB_LOGIN_HINT = "GitLab sign-in did not finish. Click Sign in to GitLab above this terminal to try again."
+# AC-643: mốc hạn token của phiên, jig:gh-<GITLAB_LOGIN_EXPIRES> (0 là phiên không có token). Phát ở sh ngoài ngay trước mốc tmux (mốc gl trong tmux Host
+# không tới Mac); móc HOST_MARK_HOOK[3] chỉ chép vào @jig_gh khi pane đang ở pha của lệnh tab (@jig_gl_pha có), lệnh tab xoá @jig_gh cũ trước ssh.
+# Tiền tố khác jig:gl- (không lẫn vào @jig_gl, AC-645) và khác jig:host-.
+GITLAB_EXPIRES_MARK = "jig:gh-"
+# AC-645: tách dòng «hoặc mở <uri> và nhập mã:  <user_code>» của gitlab-login (một trường https://… in được, không dấu cách; trường cuối là mã chữ số và -,
+# đứng sau một trường kết thúc bằng «:»), in «<hex link>:<hex mã>». Không gạch chéo ngược (fish đọc lệnh Host).
+# AC-674 (D-G18): awk đọc hai dòng: dòng ngay trước (gitlab-login:340 in verification_uri_complete một mình một dòng) rồi dòng mã. Link là dòng trước khi
+# nó là một trường https://… cùng origin với uri và có đúng một tham số user_code bằng mã; không có hay lệch thì ghép <uri>?user_code=<mã>.
+# Cầu (workspace.gitlab_url_ok) và trang (sh-lib.js glOk, glLink) vẫn kiểm origin và mã.
+GITLAB_CODE_AWK = ('BEGIN { for (i = 33; i < 127; i++) H[sprintf("%c", i)] = sprintf("%02x", i); B = sprintf("%c", 92) } '
+                   'function x(s,  i, o) { o = ""; for (i = 1; i <= length(s); i++) o = o H[substr(s, i, 1)]; return o } '
+                   'function og(s) { return match(s, "^https?://[^/?#]+") ? substr(s, 1, RLENGTH) : "" } '
+                   'NR == 1 { k = ""; if (NF == 1 && $1 ~ "^https://[!-~]+$" && length($1) <= 1000 && index($1, B) == 0) k = $1; next } '
+                   '{ u = ""; for (i = 1; i < NF - 1; i++) if ($i ~ "^https?://[!-~]+$" && length($i) <= 1000) { if (u != "") exit; u = $i } '
+                   'c = $NF; if (u == "" || $(NF - 1) !~ ":$" || length(c) > 32 || c !~ "^[A-Za-z0-9][A-Za-z0-9-]*$") exit; '
+                   'l = ""; o = og(u); if (k != "" && o != "" && og(k) == o && substr(k, length(o) + 1, 1) == "/") { q = k; sub("#.*", "", q); m = 0; '
+                   'if (index(q, "?")) { n = split(substr(q, index(q, "?") + 1), A, "&"); for (i = 1; i <= n; i++) if (A[i] ~ "^user_code=") m = (A[i] == "user_code=" c && m == 0) ? 1 : 2 } '
+                   'if (m == 1) l = k } '
+                   'if (l == "" && index(u, "#") == 0) l = u (index(u, "?") ? "&" : "?") "user_code=" c; if (l == "" || length(l) > 1000) l = u; '
+                   'a = x(l); b = x(c); if (length(a) == 2 * length(l) && length(b) == 2 * length(c)) print a ":" b; exit }')
+# AC-645: dòng thời hạn «(chờ tối đa N phút; Ctrl-C …)»: dòng mở bằng «(», số nguyên đầu tiên có chữ đơn vị theo sau → N × 60 giây (1..60).
+# Chỉ chữ ASCII trong mã (AC-32), nên không so chữ «phút».
+GITLAB_MINUTES_AWK = '$1 ~ "^[(]" { for (i = 1; i < NF; i++) if ($i ~ "^[0-9]+$") { if ($i + 0 >= 1 && $i + 0 <= 60) print $i * 60; exit } }'
+# C-G3: tên biến mang theo phiên. GIT_CONFIG_KEY_i/VALUE_i thêm theo GIT_CONFIG_COUNT lúc chạy (tối đa 64 cặp).
+GITLAB_ENV = "GITLAB_LOGIN_TOKEN GITLAB_LOGIN_EXPIRES GITLAB_LOGIN_SLOT GIT_CONFIG_COUNT"
+# Chỉ các dòng export của nhóm biến này trong show-environment -s mới được eval (dòng unset, tên lạ, giá trị nhiều dòng bị bỏ).
+GITLAB_ENV_LINES = "awk '/^(GITLAB_LOGIN|GIT_CONFIG)_[A-Z0-9_]*=/'"
+
+
+# FR-63 + AC-645 (C-G2): móc ở tmux của Mac, chạy mỗi lần nối. [0] mốc host (tmux/shell) ghi vào @jig_host và đóng pha đăng nhập của pane.
+# [1][2] mốc jig:gl-… chỉ được nhận trong pha đăng nhập: lệnh của tab (terminal.terminal_command) đặt @jig_gl_pha=1 trước khi chạy ssh; gl-bat-dau
+# đưa pha lên 2 ([1]); chỉ khi pha=2 mới chép mốc gl (bat-dau, ma, xong, loi) vào @jig_gl ([2]). Mốc host xoá cả pha lẫn @jig_gl, nên chương trình chạy sau đó (shell, claude, tmux Host)
+# in mốc gl gì cũng không ai nhận. Chữ của mốc chỉ gồm a-z 0-9 : - (hex), nên @jig_gl không có dấu cách.
+HOST_MARK_HOOK = ["set-hook", "-g", "pane-title-changed", f"if -F '#{{m:{HOST_MARK}*,#{{pane_title}}}}' 'set -pF @jig_host \"#{{pane_title}}\" ; set -pu @jig_gl_pha ; set -pu @jig_gl'",
+                  ";", "set-hook", "-g", "pane-title-changed[1]",
+                  f"if -F '#{{&&:#{{==:#{{pane_title}},{GITLAB_MARK}bat-dau}},#{{==:#{{@jig_gl_pha}},1}}}}' 'set -p @jig_gl_pha 2'",
+                  ";", "set-hook", "-g", "pane-title-changed[2]",
+                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{==:#{{@jig_gl_pha}},2}}}}' 'set -pF @jig_gl \"#{{pane_title}}\"'",
+                  # AC-643: [3] mốc hạn jig:gh-<giây> (chỉ chữ số) khi pane còn trong pha của lệnh tab (pha 1 hay 2, mốc host chưa tới)
+                  ";", "set-hook", "-g", "pane-title-changed[3]",
+                  f"if -F '#{{&&:#{{&&:#{{m:{GITLAB_EXPIRES_MARK}*,#{{pane_title}}}},#{{!:#{{m/r:[^-0-9a-z:],#{{pane_title}}}}}}}},#{{@jig_gl_pha}}}}' 'set -pF @jig_gh \"#{{pane_title}}\"'"]
+
+
+def script_gitlab(prefix: str) -> str:
+    """Hàm sh của AC-642, đặt trước mọi lệnh tmux. Token chỉ nằm trong biến KHÔNG export `e` (chữ export của gitlab-login) cho tới lúc attach:
+    tmux server khởi động từ client nào thì chép env của client đó vào môi trường chung (-g) của server `-L jig` dùng chung mọi Mac, nên new-session phải
+    chạy khi token chưa vào env. Không token nào lên argv: eval và printf đều là builtin, env đi qua socket của tmux.
+    k: đăng nhập, chỉ gọi khi login=True (AC-672/673; Ctrl+C chỉ dừng gitlab-login, không đóng tab; hỏng thì một dòng nhắc và f=1). y <phiên>: nạp env của phiên đó.
+    b: mượn env của phiên anh em cùng prefix (chỉ Mac này, Host này) có GITLAB_LOGIN_EXPIRES còn ít nhất GITLAB_BORROW_SECONDS, hạn xa nhất trước.
+    Có biến CLAUDECODE thì không đăng nhập (gitlab-login cũng từ chối): test chạy trong phiên Claude không bao giờ gọi lệnh thật."""
+    q = shlex.quote
+    return ("L=$(command -v " + q(GITLAB_LOGIN_COMMAND) + " 2>/dev/null); e=; c=; f=; "
+            "g() { awk -v s=\"$1\" 'BEGIN { printf \"%c]2;" + GITLAB_MARK + "%s%c\", 27, s, 7 }' 2>/dev/null; }; "
+            # AC-645 (D-G8): stderr của gitlab-login đi qua h: mỗi dòng in lại nguyên ra terminal; dòng «… mở <uri> và nhập mã:  <user_code>» và dòng
+            # «(chờ tối đa N phút…)» (nguon/gitlab-login-mo-ta.md §5.2–5.3) cho mốc jig:gl-ma:<hex link>:<hex user_code>:<giây> (link có mã, AC-674). Không tách được thì không mốc
+            # (link vẫn hiện). Mốc phát ngay ở dòng mã với 300 giây (mặc định của script); dòng thời hạn trong 3 dòng sau khác 300 thì phát lại với số đó.
+            # Chờ 0,2 giây sau mỗi mốc để móc ở Mac kịp đọc (AC-117). Đọc từng dòng bằng read: mawk đọc ống theo khối.
+            'h() { p=; o=; w=0; N=$(awk \'BEGIN { printf "%c.", 10 }\'); N=${N%.}; while IFS= read -r l || [ -n "$l" ]; do printf "%s$N" "$l" >&2; '
+            'if [ -z "$p" ]; then case $l in *://*) p=$(printf "%s$N%s$N" "$o" "$l" | awk ' + q(GITLAB_CODE_AWK) + ' 2>/dev/null); [ -z "$p" ] || { g "ma:$p:300"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; };; esac; '
+            'elif [ "$w" -lt 3 ]; then w=$((w + 1)); x=$(printf "%s$N" "$l" | awk ' + q(GITLAB_MINUTES_AWK) + ' 2>/dev/null); '
+            'if [ -n "$x" ]; then w=3; [ "$x" = 300 ] || { g "ma:$p:$x"; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; fi; fi; o=$l; l=; done; }; '
+            'k() { [ -n "$L" ] && [ -z "$CLAUDECODE" ] || return 0; g bat-dau; sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; trap : INT; '
+            '{ e=$( { { "$L" login 3>&- 4>&-; printf ":%s" "$?"; } 2>&1 1>&3 3>&- | h >&4 3>&-; } 3>&1 ); } 4>&1; '
+            'r=${e##*:}; e=${e%:*}; case $r in ""|*[!0-9]*) r=1;; esac; trap - INT; '
+            'if [ $r = 0 ] && [ -n "$e" ] && (eval "$e") >/dev/null 2>&1; then g xong; else e=; f=1; g loi; echo ' + q(GITLAB_LOGIN_HINT) + '; fi; }; '
+            # AC-643: G báo hạn token của phiên sắp nối (e: đăng nhập, mượn hay env của phiên nhận lại) bằng mốc jig:gh-<giây>, 0 là không có token.
+            # Chỉ khi Host có gitlab-login. Không gõ gì vào phiên: đăng nhập chỉ khi người dùng bấm nút (mac_tmux.gitlab_again chạy lại lệnh tab với login=True).
+            # AC-673: V đúng khi env đang nạp (e) có GITLAB_LOGIN_EXPIRES còn hạn lúc này (cùng luật với nút của trang: hết hạn khi giờ >= hạn).
+            'V() { v=$(unset GITLAB_LOGIN_EXPIRES; [ -z "$e" ] || eval "$e" >/dev/null 2>&1; printf %s "$GITLAB_LOGIN_EXPIRES"); d=$(date +%s 2>/dev/null); '
+            'case $v:$d in *[!0-9:]*|:*|*:) return 1;; esac; [ ${#v} -le 12 ] && [ "$v" -gt "$d" ]; }; '
+            'G() { [ -n "$L" ] || return 0; v=$(unset GITLAB_LOGIN_EXPIRES; [ -z "$e" ] || eval "$e" >/dev/null 2>&1; printf %s "$GITLAB_LOGIN_EXPIRES"); '
+            'case $v in ""|*[!0-9]*) v=0;; esac; [ ${#v} -le 12 ] || v=0; awk -v s="$v" \'BEGIN { printf "%c]2;' + GITLAB_EXPIRES_MARK + '%s%c", 27, s, 7 }\' 2>/dev/null; '
+            'sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }; '
+            'y() { e=$(j show-environment -s -t "=$1" 2>/dev/null | ' + GITLAB_ENV_LINES + '); [ -n "$e" ] && (eval "$e") >/dev/null 2>&1 || { e=; return 1; }; }; '
+            'b() { [ -n "$L" ] || return 1; d=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) return 1;; esac; w=$((d + ' + str(GITLAB_BORROW_SECONDS) + ')); '
+            "s=$(j list-sessions -F '#{session_name}' 2>/dev/null | awk -v p=" + q(prefix) + " 'index($0, p) == 1' | while read -r x; do "
+            'v=$(j show-environment -t "=$x" GITLAB_LOGIN_EXPIRES 2>/dev/null); v=${v#GITLAB_LOGIN_EXPIRES=}; '
+            'case $v in (""|*[!0-9]*) ;; (*) [ "$v" -ge "$w" ] && echo "$v $x";; esac; done | sort -rn | head -n 1 | cut -d" " -f2); [ -n "$s" ] && y "$s"; }; '
+            # Phiên vừa tạo: update-environment đặt THEO PHIÊN (D-G2, không -g), giữ danh sách mặc định của server; attach chép env của client vào phiên rồi
+            # respawn-pane dựng lại shell với env đó (shell đầu do new-session sinh khi token chưa có). Phiên nhận lại thì chỉ attach kèm env của chính nó,
+            # để attach không gỡ biến khỏi phiên (XÉT §3).
+            'z() { [ "$c" = 1 ] && [ -n "$e" ] || return 0; u=$(eval "$e"; i=0; s=' + q(GITLAB_ENV) + '; '
+            'while [ "$i" -lt "${GIT_CONFIG_COUNT:-0}" ] 2>/dev/null && [ "$i" -lt 64 ]; do s="$s GIT_CONFIG_KEY_$i GIT_CONFIG_VALUE_$i"; i=$((i + 1)); done; echo "$s"); '
+            "j set-option -t \"=$n:\" update-environment \"$(j show-options -gv update-environment 2>/dev/null | awk '{ printf \"%s \", $0 }')$u\" >/dev/null 2>&1; }; ")
+
+
+# AC-642: nối vào phiên. Có env (đăng nhập, mượn, hay của chính phiên nhận lại) thì export trong một subshell chỉ cho client attach; phiên vừa tạo thì
+# respawn-pane ngay sau attach (cùng một chuỗi lệnh tmux). Đặt sau mốc tmux (AC-117: mốc trước lần attach đầu tiên trong lệnh).
+GITLAB_ATTACH = ('a() { if [ -z "$e" ]; then j attach -t "=$n"; elif [ "$c" = 1 ]; then (eval "$e"; j attach -t "=$n" \';\' respawn-pane -k -t "=$n:"); '
+                 'else (eval "$e"; j attach -t "=$n"); fi; }; ')
 
 
 def mac_id() -> str:
@@ -61,40 +161,61 @@ def host_tmux_name(host: str, pane: str) -> str:
     return host_tmux_prefix(host) + pane.lstrip("%")
 
 
-def script_host_tmux(host: str, directory: str = "", claude: bool | str = False) -> str:
+def script_host_tmux(host: str, directory: str = "", claude: bool | str = False, login: bool = False) -> str:
     """Chạy trên Host bằng /bin/sh, $1 là số pane ở Mac. Phiên của tab còn thì nối vào. Chưa có thì nhận một phiên của Mac này đang không ai nối,
     cũ nhất trước (sau Disconnect hay hết giờ), đổi sang tên của tab. Không có nữa thì tạo mới ở thư mục được hỏi.
     Chỉ nhận phiên đã từng có người nối (ADOPTABLE): phiên tab khác vừa tạo mà chưa kịp nối cũng không ai nối, nhận nó là hai tab chung một phiên.
     `claude` (AC-119): không nhận phiên cũ, tạo phiên mới rồi gõ sẵn `claude` Enter vào shell của phiên trước khi nối vào.
-    `claude="nguy"` (AC-639): như trên nhưng gõ CLAUDE_SKIP, một đối số của send-keys -l (q()), không ghép gì của người dùng."""
+    `claude="nguy"` (AC-639): như trên nhưng gõ CLAUDE_SKIP, một đối số của send-keys -l (q()), không ghép gì của người dùng.
+    GitLab (AC-642, AC-672): phiên nhận lại nạp env của chính nó (y); phiên tạo mới mượn im lặng token còn ≥ 10 phút của phiên anh em (b, D-G15), không có
+    thì vào shell ngay. Không bao giờ gọi `gitlab-login login` khi mở tab (D-G13): chỉ `login=True` (nút của AC-673) mới đăng nhập khi không mượn được (k).
+    Tab Claude (D-G17): gõ claude ngay như AC-639; có token mượn thì gõ vào shell dựng lại sau respawn-pane (W: chờ pane_pid đổi rồi mới gõ, chạy nền để
+    attach đi trước), để claude mang token."""
     q = shlex.quote
     p = host_tmux_prefix(host)
-    shell = 'exec "${SHELL:-/bin/sh}" -l'
+    # Tab Claude: C gõ lệnh vào shell của phiên như người dùng gõ, sau khi shell đọc rc xong và in dấu nhắc (pane hết trống, chờ tối đa 10 giây):
+    # claude tìm được theo PATH của shell tương tác, tty không vọng chữ hai lần, thoát claude thì còn shell.
+    typer = ('C() { w=0; while [ $w -lt 100 ] && ! j capture-pane -p -t "=$n:" 2>/dev/null | grep -q "[^ ]"; do sleep 0.1 2>/dev/null || sleep 1; w=$((w + 1)); done; '
+             f'j send-keys -t "=$n:" -l {q(claude_command(claude))}; j send-keys -t "=$n:" Enter; }}; ') if claude else ''
+    if claude:
+        # AC-644/672: respawn-pane (GITLAB_ATTACH) giết shell đầu của phiên khi có token, nên gõ vào shell mới: ghi pane_pid trước attach, chờ nó đổi (tối đa 10 giây).
+        # Chạy nền với vào/ra là /dev/null: không giữ tty của tab, không có token (e không export, eval chỉ ở subshell của attach).
+        typer += ('W() { v=$(j display-message -p -t "=$n:" \'#{pane_pid}\' 2>/dev/null); [ -n "$v" ] || return 0; '
+                  '( i=0; while [ $i -lt 100 ]; do u=$(j display-message -p -t "=$n:" \'#{pane_pid}\' 2>/dev/null); [ -n "$u" ] && [ "$u" != "$v" ] && break; '
+                  'sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1)); done; [ $i -lt 100 ] && C ) </dev/null >/dev/null 2>&1 & }; ')
+    shell = 'eval "$e"; exec "${SHELL:-/bin/sh}" -l'  # rơi về shell thường vẫn mang token đã có
+    # AC-647: Host không có tmux thì tab chết thật khi ssh đóng (Disconnect, ✕, hết giờ, rớt mạng) hay khi thoát shell, token đăng nhập ở tab này
+    # (không mượn được: mượn cần tmux) chỉ còn trong sh này. Không exec: chờ login shell thoát (đứt kết nối thì nó nhận HUP; sh này bắt HUP bằng
+    # trap : để sống tiếp), rồi gitlab-login logout chạy nền bỏ qua HUP, vào ra là /dev/null, để tab đóng ngay. Không token (mở tab thường, AC-672) thì exec như cũ.
+    alone = ('eval "$e"; if [ -n "$e" ]; then trap : HUP; "${SHELL:-/bin/sh}" -l; '
+             '( trap "" HUP; "$L" logout </dev/null >/dev/null 2>&1 ) & exit 0; fi; exec "${SHELL:-/bin/sh}" -l')
     cd = f"cd {q(directory)} 2>/dev/null || echo 'Jig could not open this folder.'; " if directory else ""
     opts = " ".join(q(x) for x in HOST_TMUX_SET)
     # Không có gạch chéo ngược (fish đọc khác sh): ký tự ESC và BEL do awk in theo mã số.
     # Báo shell xong thì chờ 0,2 giây rồi mới vào shell (sleep không nhận số lẻ thì 1 giây): móc của tmux ở Mac đọc tiêu đề lúc móc chạy, shell đổi tiêu đề
     # ngay sau mốc là hai tiêu đề về cùng một lần đọc, mốc mất hẳn (AC-117). Đường nối vào tmux không chờ.
     mark = f"m() {{ awk -v s=\"$1\" 'BEGIN {{ printf \"%c]2;{HOST_MARK}%s%c\", 27, s, 7 }}' 2>/dev/null; [ \"$1\" != shell ] || sleep 0.2 2>/dev/null || sleep 1 2>/dev/null; }}; "
-    return (f'n={q(p)}"$1"; t=$(command -v tmux 2>/dev/null); {mark}'
-            f'if [ -z "$t" ]; then m shell; {cd}{shell}; fi; '
+    fallback = f'm shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}'
+    return (f'n={q(p)}"$1"; t=$(command -v tmux 2>/dev/null); {mark}' + script_gitlab(p)
+            + f'if [ -z "$t" ]; then {"k; " if login else ""}m shell; {cd}{alone}; fi; '
             f'j() {{ "$t" -u -L {HOST_TMUX_SOCK} -f /dev/null "$@"; }}; '
-            f"o() {{ j start-server ';' {opts} ';' \"$@\"; }}; "
+            f"o() {{ j start-server ';' {opts} ';' \"$@\"; }}; " + typer
             + ('' if claude else 'if ! j has-session -t "=$n" 2>/dev/null; then '
             f"u=$(j list-sessions -F '#{{session_attached}} {ADOPTABLE} #{{session_created}} #{{session_name}}' 2>/dev/null | awk -v p={q(p)} '$1 == 0 && $2 == 1 && index($4, p) == 1 {{print $3, $4}}' | sort -n | head -n 1 | cut -d' ' -f2); "
             '[ -n "$u" ] && j rename-session -t "=$u" "$n" >/dev/null 2>&1; fi; ')
-            + 'if ! j has-session -t "=$n" 2>/dev/null; then '
-            + (f'{cd}o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1 || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}; fi; ' if not claude else
-               # Gõ vào shell của phiên như người dùng gõ, sau khi shell đọc rc xong và in dấu nhắc (pane hết trống, chờ tối đa 10 giây):
-               # claude tìm được theo PATH của shell tương tác, tty không vọng chữ hai lần, thoát claude thì còn shell
-               f'{cd}if o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; then '
-               'w=0; while [ $w -lt 100 ] && ! j capture-pane -p -t "=$n:" 2>/dev/null | grep -q "[^ ]"; do sleep 0.1 2>/dev/null || sleep 1; w=$((w + 1)); done; '
-               f'j send-keys -t "=$n:" -l {q(claude_command(claude))}; j send-keys -t "=$n:" Enter; '
-               f'else m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; fi; fi; ')
+            # AC-673 (D-G14): lệnh của nút trên phiên đang có (has-session): env của phiên còn hạn thì giữ như cũ; không thì mượn hay đăng nhập (k ở sh này, link
+            # và mã hiện trong tab, mốc gl tới Mac), rồi token vào env của PHIÊN như phiên vừa tạo: z đặt update-environment theo phiên, c=1 cho a() respawn-pane
+            # sau attach (shell của phiên khởi động lại, mang token). Không được token thì giữ env cũ của phiên (e=$Y), nối như mở tab thường.
+            + 'if j has-session -t "=$n" 2>/dev/null; then y "$n"' + ('; V || { Y=$e; e=; b || k; if [ -n "$e" ]; then c=1; z; else e=$Y; fi; }' if login else '')
+            + '; else b' + (' || k' if login else '') + '; fi; '
+            + f'if ! j has-session -t "=$n" 2>/dev/null; then {cd}if o new-session -d -s "$n" >/dev/null 2>&1 || j new-session -d -s "$n" >/dev/null 2>&1; then c=1; z; '
+            + ('[ -n "$e" ] || C; ' if claude else '')  # có token: W gõ sau respawn; không có: gõ ngay như AC-639
+            + f'else {fallback}; fi; fi; '
             + 'o list-sessions >/dev/null 2>&1; '  # phiên của bản cũ hay vừa nhận cũng có cùng cách cuộn và chép
             # FR-114: tên tab đặt ở Jig nằm trong tuỳ chọn @jig_ten của phiên trên Host, nên đi theo phiên khi nhận lại. Báo về Mac kèm mốc, dạng hex để không có dấu cách.
             + 'x=$(printf %s "$(j show-options -qv -t "=$n:" @jig_ten 2>/dev/null)" | od -An -tx1 | tr -d "[:space:]"); '
-            f'm "tmux${{x:+:$x}}"; j attach -t "=$n" || TERM=xterm-256color j attach -t "=$n" || {{ m shell; echo {q(HOST_FALLBACK_NOTE)}; {shell}; }}')
+            + ('[ "$c" = 1 ] && [ -n "$e" ] && W; ' if claude else '')
+            + f'G; m "tmux${{x:+:$x}}"; {GITLAB_ATTACH}a || TERM=xterm-256color a || {{ {fallback}; }}')
 
 
 def script_host_tmux_name(name: str, tab: str) -> str:
@@ -140,6 +261,43 @@ def script_host_tmux_kill(names: list | None, host: str = "") -> str:
         return f"{pick} | while read -r s; do \"$t\" -L {HOST_TMUX_SOCK} kill-session -t \"=$s\" 2>/dev/null; done; exit 0"
     return ("t=$(command -v tmux 2>/dev/null) || exit 0; "
             + "".join(f"\"$t\" -L {HOST_TMUX_SOCK} kill-session -t {zq('=' + n)} 2>/dev/null; " for n in names) + "exit 0")
+
+
+# AC-647 (FR-301, C-G5): End on Host (và ✕ tab cuối, cùng đường) thu hồi token GitLab của các phiên Mac này trên Host TRƯỚC khi tắt phiên.
+# Mỗi token khác nhau một lần (phiên mượn token của anh em giữ cùng token), chỉ token còn hạn. Token đi từ env của phiên (show-environment) vào biến
+# của sh rồi vào env của gitlab-login logout trong một subshell: không lên argv, không vào tệp; stdout của logout (lệnh unset) bỏ đi.
+# gitlab-login thoát 0 cả khi GitLab từ chối thu hồi, chỉ in «(HTTP <mã>)» ra stderr: có chữ đó là loi.
+GITLAB_LOGOUT_LIMIT = 45  # giây: mỗi lần thu hồi curl chờ tối đa 15 giây
+
+
+def script_host_gitlab_logout(host: str) -> str:
+    """Mỗi token thu hồi một dòng gl-ok hoặc gl-loi. Host không có gitlab-login hay tmux, hoặc không phiên nào có token còn hạn: không in gì.
+    Chạy bằng /bin/sh (lệnh gửi Host đi qua shell đăng nhập của người dùng, có thể là fish hay zsh)."""
+    q = shlex.quote
+    body = ("L=$(command -v " + q(GITLAB_LOGIN_COMMAND) + " 2>/dev/null); t=$(command -v tmux 2>/dev/null); [ -n \"$L\" ] && [ -n \"$t\" ] || exit 0; "
+            'd=$(date +%s 2>/dev/null); case $d in ""|*[!0-9]*) exit 0;; esac; S=; '
+            f"for x in $(\"$t\" -L {HOST_TMUX_SOCK} list-sessions -F '#{{session_name}}' 2>/dev/null | awk -v p={q(host_tmux_prefix(host))} 'index($0, p) == 1'); do "
+            f'e=$("$t" -L {HOST_TMUX_SOCK} show-environment -s -t "=$x" 2>/dev/null | {GITLAB_ENV_LINES}); [ -n "$e" ] || continue; '
+            'k=$(eval "$e" >/dev/null 2>&1 && printf %s "$GITLAB_LOGIN_TOKEN"); v=$(eval "$e" >/dev/null 2>&1 && printf %s "$GITLAB_LOGIN_EXPIRES"); '
+            '[ -n "$k" ] || continue; case $v in ""|*[!0-9]*) continue;; esac; [ "$v" -gt "$d" ] || continue; '
+            'case " $S " in *" $k "*) continue;; esac; S="$S $k"; '
+            'o=$( (eval "$e" >/dev/null 2>&1; "$L" logout </dev/null 2>&1 >/dev/null) ); r=$?; case $o in *HTTP*) r=1;; esac; '
+            'if [ "$r" = 0 ]; then echo gl-ok; else echo gl-loi; fi; done; exit 0')
+    return "exec /bin/sh -c " + q(body)
+
+
+def host_gitlab_logout(host: str) -> str:
+    """AC-647: thu hồi rồi mới trả về (ssh_end_on_host tắt phiên sau đó). "ok" khi mọi token đã thu hồi, "loi" khi có token GitLab không nhận
+    hay Host không trả lời, "" khi không có gì để thu hồi. Nhật ký SSH-GITLAB-THOAT <host> ok|loi, không bao giờ có token."""
+    body, error = remote_run.ssh_remote(host, script_host_gitlab_logout(host), limit=GITLAB_LOGOUT_LIMIT)
+    if error:
+        result = "loi"
+    else:
+        lines = body.decode("utf-8", "replace").split()
+        result = "loi" if "gl-loi" in lines else "ok" if "gl-ok" in lines else ""
+    if result:
+        activity.log_event("SSH-GITLAB-THOAT", host, result)
+    return result
 
 
 def script_host_tmux_cwd(names: list) -> str:

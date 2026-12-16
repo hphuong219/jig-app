@@ -8,9 +8,7 @@ Không câu chữ giao diện: lỗi in một dòng `JIG_LOI <kiểu> <mã>` (đ
       mr-mot [--kiem] <pid:iid> …    AC-504: đúng các MR đã tick, đọc song song; {"mr": [hàng], "loi_repo": {}} như mr-ds. MR 404, ngoài Project hay không còn mở
                                      thì không có hàng; đọc chi tiết lỗi khác thì hàng rút gọn {pid, iid, repo: "", loi}. --kiem: kiểm trước khi ghi, không đọc discussions
       mr-xem <pid> <iid>             chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
-Ghi:  mr-duyet <pid:iid:sha> …       AC-519: POST …/approve kèm sha cho từng MR, tối đa 4 cùng lúc; in {"kq": {"pid:iid": [rc, out]}} (out như lệnh ghi khác), thoát 0
-      mr-bo-duyet <pid> <iid>        POST …/unapprove (FR-187)
-      mr-dong <pid> <iid>            PUT …/merge_requests/:iid state_event=close (FR-189)
+Ghi:  mr-dong <pid> <iid>            PUT …/merge_requests/:iid state_event=close (FR-189)
       mr-gop <pid> <iid> <sha> <squash 1|0|-> <xoá nhánh 1|0|->   PUT …/merge kèm sha, squash, should_remove_source_branch (FR-188; - là giữ cài đặt của MR)
 """
 import json
@@ -444,24 +442,6 @@ def write(method: str, path: str, form: dict, timeout: int = 60) -> None:
         sys.exit(1)
 
 
-WRITE_POOL = 4  # AC-519: tối đa 4 lời gọi ghi cùng lúc
-
-
-def approve_many(items: list) -> dict:
-    """AC-519 (FR-272) GHI: approve các MR [(pid, iid, sha)] người dùng đã tick, cầu đã kiểm từng MR. POST …/approve kèm sha (như jenkins_cfm mr_approve),
-    tối đa WRITE_POOL lời gọi cùng lúc. {"kq": {"pid:iid": [rc, out]}}; một MR lỗi không chặn MR khác. J.GitLab() lỗi (thiếu token) thì ra khỏi tiến trình như write."""
-    gl = J.GitLab()
-
-    def one(x):
-        try:
-            return _send(gl, "POST", f"projects/{x[0]}/merge_requests/{x[1]}/approve", {"sha": x[2]}, 30)
-        except OSError as e:  # mạng hỏng giữa chừng: lỗi của riêng mục này
-            return 1, f"GitLab 0: {str(e)[:200]}"
-    with ThreadPoolExecutor(WRITE_POOL) as tp:
-        res = list(tp.map(one, items))
-    return {"kq": {f"{p}:{i}": list(r) for (p, i, _), r in zip(items, res)}}
-
-
 def flag(v: str) -> str | None:
     return {"1": "true", "0": "false"}.get(v)
 
@@ -480,11 +460,6 @@ def main() -> None:
         print(json.dumps(mr_one(int(a[1]), int(a[2]))))
     elif cmd == "mr-xem":
         print(json.dumps(mr_view(int(a[1]), int(a[2]))))
-    elif cmd == "mr-duyet":
-        items = [(int(p), int(i), sha) for p, i, sha in (v.split(":", 2) for v in a[1:])]
-        print(json.dumps(approve_many(items)))
-    elif cmd == "mr-bo-duyet":
-        write("POST", f"projects/{int(a[1])}/merge_requests/{int(a[2])}/unapprove", {}, 30)
     elif cmd == "mr-dong":
         write("PUT", f"projects/{int(a[1])}/merge_requests/{int(a[2])}", {"state_event": "close"}, 30)
     elif cmd == "mr-gop":

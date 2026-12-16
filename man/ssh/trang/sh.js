@@ -256,6 +256,7 @@ function drawHosts(quiet) { // quiet: vẽ lại do ảnh trạng thái (SSE), k
     const note = k && k.ket_noi === 'dut' ? '<span class="sh-note-err">Connection lost.</span>' : giu.includes(h.ten) ? `<span class="sh-note-warn">${esc(String((ST.giu_so || {})[h.ten] || ''))} running on Host</span>` : '';
     return `<button class="sh-host ${live ? 'live' : ''} ${curHost() === h.ten ? 'on' : ''}" data-h="${esc(h.ten)}" style="--i:${i}${quiet ? ';animation:none' : ''}"><span class="dot ${st}"></span><span class="sh-host-t"><b class="mono">${esc(h.ten)}</b><small>${esc(h.dia_chi || h.ten)}${env ? ` · ${esc(env)}` : ''}${note ? ` · ${note}` : ''}</small></span>${live ? '<span class="badge ok">Open</span>' : `<span class="sh-go">${icon('right')}</span>`}</button>`;
   }).join('') : `<div class="empty sh-small">${icon('search')}No host matches</div>`;
+  // AC-672 (D-G16): bỏ menu Host của AC-641 (chỉ có công tắc tự login GitLab)
   box.querySelectorAll('[data-h]').forEach((b) => (b.onclick = () => connect(b.dataset.h)));
 }
 
@@ -318,7 +319,7 @@ function drawTabs() {
       const lab = win > 1 ? `${s.host}:${win}` : s.host; // AC-354: nhãn là tên đã đặt (Rename), rỗng thì host:win; title giữ host:win
       return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}${t && t.ten ? ` title="${esc(lab)}"` : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span>${t && t.ten ? `<span class="mono">${esc(t.ten)}</span>` : `<span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}`}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
-    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + portBtn()
+    + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + glBtn() + ghBtn() + portBtn()
     + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
   tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
   box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -347,10 +348,49 @@ function drawTabs() {
     cl.onkeydown = (e) => { if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); menu(cl, claudeMenu()); } };
   }
   box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
+  box.querySelector('[data-gl]')?.addEventListener('click', openGitlab);
+  box.querySelector('[data-gh]')?.addEventListener('click', signInAgain);
 }
 function claudeMenu() {
   const h = curHost(), d = X() ? X().root : '/';
   return [{ l: 'Open Claude in Folder', f: () => connect(h, d, true) }, { l: 'Open Claude in Folder (Skip Permissions)…', f: () => connect(h, d, 'nguy') }];
+}
+// AC-645 (FR-301, D-G5): tab terminal đang chọn ở pha đăng nhập GitLab (mốc jig:gl-ma) → nút «Open GitLab sign-in» kèm user_code. Ẩn khi gl-xong,
+// gl-loi, mốc shell/tmux (cầu xoá gl), hay quá expires_in (tick vẽ lại khi nút đổi). Bấm: cầu kiểm lại origin rồi mở trình duyệt mặc định.
+// AC-674 (D-G18): g.uri là link đã có mã (L.glLink: user_code trong link trùng mã trên nút), POST /ssh/gitlab-mo gửi đúng link đó.
+const glNow = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? L.glNut((k.tabs || []).find((y) => y.id === s.id), now() / 1000) : null; };
+let glShown = '';
+function glBtn() {
+  const g = glNow(); glShown = g ? g.uri + ' ' + g.ma : '';
+  return g ? `<button class="btn sm sh-gl" data-gl data-tip="Opens ${esc(g.uri)} in your browser. Check that GitLab shows this code." aria-label="Open GitLab sign-in, code ${esc(g.ma)}">Open GitLab sign-in<span class="badge mono">${esc(g.ma)}</span></button>` : '';
+}
+async function openGitlab() {
+  const g = glNow(); if (!g) return drawTabs();
+  const r = await post('/ssh/gitlab-mo', { url: g.uri });
+  if (r && r.loi) toast(esc(r.loi), 'err');
+}
+// AC-673 (FR-301, D-G14): tab terminal đang chọn trên Host có gitlab-login (cầu có mốc jig:gh-) mà không có token còn hạn → nút «Sign in to GitLab»
+// (gh 0: phiên chưa có token) hay chỉ báo «GitLab sign-in expired» + nút «Sign in again» (gh đã qua). Không bao giờ tự đăng nhập: chỉ khi bấm, cầu hỏi Host
+// (FR-90 chay): shell rảnh thì chạy lại lệnh của tab có pha đăng nhập (link, mã, nút Open GitLab sign-in hiện sau đó), đang chạy chương trình thì trả câu báo.
+// Đang có nút Open GitLab sign-in (pha đăng nhập) thì không vẽ. Tick vẽ lại khi qua giờ hết hạn (ảnh trạng thái không đổi lúc đó).
+const ghTab = () => { const s = curTab(), k = s && s.kind === 'term' && s.id && PHIEN()[s.host]; return k ? { s, t: (k.tabs || []).find((y) => y.id === s.id) } : null; };
+const ghNow = () => { const x = ghTab(); return !!x && !glNow() && L.glHetHan(x.t, now() / 1000); };
+let ghShown = false, ghBusy = false;
+function ghBtn() {
+  ghShown = ghNow();
+  if (!ghShown) return '';
+  const never = ghTab().t.gh === 0, tip = 'Restarts the shell in this terminal and signs in to GitLab. Jig first checks that nothing is running in it.';
+  return (never ? '' : '<span class="badge warn sh-gh-het" data-gh-het>GitLab sign-in expired</span>')
+    + `<button class="btn sm sh-gh" data-gh${ghBusy ? ' disabled' : ''} data-tip="${tip}">${never ? 'Sign in to GitLab' : 'Sign in again'}</button>`;
+}
+async function signInAgain() {
+  const x = ghTab(); if (!x || ghBusy || !ghNow()) return drawTabs();
+  ghBusy = true; drawTabs();
+  let r;
+  try { r = await post('/ssh/tab', { host: x.s.host, lam: 'gitlab-lai', id: x.s.id }); } finally { ghBusy = false; }
+  if (r && r.loi) toast(esc(r.loi), 'err');
+  else if (r && r.ban) toast(esc(r.bao || ''), 'warn');
+  statusNow();
 }
 // AC-338 (M-S14): nút số tunnel đang sống của Host đang chọn; không có tunnel thì không vẽ gì
 function portBtn() {
@@ -392,7 +432,14 @@ async function close(i, quiet) {
   // Tab cuối của host: đóng cửa sổ tmux cuối là kết thúc Phiên trên Host (End on Host của 1.22)
   const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await job(s.host, `Ending session on ${s.host}`, 20, () => post('/ssh/tat', { host: s.host, tren_host: true }));
   if (r.loi) return toast(esc(r.loi), 'err');
+  gitlabOut(s.host, r);
   statusNow();
+}
+// AC-647 (FR-301): End on Host và ✕ tab cuối — cầu thu hồi token GitLab của các phiên trước khi tắt. Chỉ nói «Signed out» khi cầu báo ok;
+// loi (GitLab không nhận, Host không trả lời) thì nói token còn sống tới hạn; không có trường gitlab (không có gì để thu hồi) thì im.
+function gitlabOut(h, r) {
+  if (r && r.gitlab === 'ok') toast(`Signed out of GitLab on ${esc(h)}.`, 'ok');
+  else if (r && r.gitlab === 'loi') toast(`Jig could not sign out of GitLab on ${esc(h)}. The sign-in stops working by itself within 2 hours.`, 'err');
 }
 // Detach (D-10): đóng một tab, tmux của tab đó trên Host chạy tiếp (tab mới + hay lần mở Host sau nhận lại). Tab cuối của Host: ngắt Phiên, giữ tmux
 // (Disconnect của 1.22). Host không có tmux thì nói rõ là chương trình sẽ dừng.
@@ -470,6 +517,7 @@ async function endOnHost(h) {
   if (!await JIG.confirm({ title: `End everything on ${esc(h)}?`, body: '<p>Close the connection and stop what runs in its terminals on the Host.</p>', confirm: 'End on Host', danger: true })) return;
   const r = await job(h, `Ending session on ${h}`, 20, () => post('/ssh/tat', { host: h, tren_host: true }));
   if (r.loi) toast(esc(r.loi), 'err');
+  else gitlabOut(h, r);
   statusNow();
 }
 // Lệnh lưu sẵn của host (1.22 lenh.js): Insert gõ lệnh vào terminal mà không bấm Enter
@@ -1372,6 +1420,8 @@ function paintUpd() {
 function tick() {
   if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
   if (++portTick >= PORT_EVERY && !frameHidden()) { portTick = 0; watchPorts(true); } // AC-338: chỉ Host có tunnel mới được hỏi
+  if (glShown) { const g = glNow(); if (!g || g.uri + ' ' + g.ma !== glShown) drawTabs(); } // AC-645: quá expires_in thì gỡ nút
+  if (ghNow() !== ghShown) drawTabs(); // AC-643: token vừa qua giờ hết hạn thì hiện chỉ báo
   const x = X(); if (!x) return;
   const t = now();
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });

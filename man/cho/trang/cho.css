@@ -41,7 +41,6 @@ label.ch-grow{cursor:pointer}
 .ch-act{display:flex;align-items:center;justify-content:flex-end;gap:var(--s-3)}
 .ch-act .btn svg{width:13px;height:13px}
 .ch-r{text-align:right}
-.ch-done{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok)}.ch-done svg{width:11px;height:11px;stroke-width:2.6}
 .ch-appr{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--fs-sm);color:var(--ink-2)}
 .ch-appr b{color:var(--ink)}.ch-appr.ok b{color:var(--ok-ink)}
 .ch-pips{display:inline-flex;gap:3px;margin-left:var(--s-3)}
@@ -119,11 +118,11 @@ html[data-theme="frost"] .tabs [data-id="gitlab"][aria-selected="true"] .ch-n{ba
 html[data-theme="frost"] .ch-jtop .ch-hint{font-size:var(--fs-md);color:var(--ink-2)}
 html[data-theme="frost"] .ch-jtop{margin-bottom:var(--s-8)}
 html[data-theme="frost"] .ch-bar{border-radius:var(--r-5);box-shadow:var(--fr-card-shadow)}
-html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:var(--fr-btn-glow)}
-html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent);opacity:.9}
+html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]{background:var(--ok);border-color:var(--ok);color:var(--ink-inv)}
+html[data-theme="frost"] .ch-bar:has(.ch-envtag) .btn.ok[data-apv]:hover:not(:disabled){background:var(--ok);border-color:var(--ok);color:var(--ink-inv);opacity:.9}
 html[data-theme="frost"] .ch-jrow{padding:var(--s-5) var(--s-8)}
-html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"]{background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:var(--fr-merge-glow)}
-html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"]:hover:not(:disabled){background:var(--fr-merge);opacity:.9}
+html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"],html[data-theme="frost"] .ch-bar .btn.primary[data-merge-sel],html[data-theme="frost"] .modal:has(.ch-mergebox) .modal-foot .btn.primary{background:var(--fr-merge);border-color:var(--fr-merge);color:var(--fr-on-merge);box-shadow:var(--fr-merge-glow)}
+html[data-theme="frost"] .ch-grow .btn.primary[data-act="merge"]:hover:not(:disabled),html[data-theme="frost"] .ch-bar .btn.primary[data-merge-sel]:hover:not(:disabled),html[data-theme="frost"] .modal:has(.ch-mergebox) .modal-foot .btn.primary:hover:not(:disabled){background:var(--fr-merge);opacity:.9}
 html[data-theme="frost"] .ch-pips i.on{box-shadow:none}
 html[data-theme="frost"] .row.sel:is(.ch-jrow,.ch-grow){background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
 html[data-theme="frost"] .row.sel:is(.ch-jrow,.ch-grow):hover{background:color-mix(in srgb,var(--accent) 15%,transparent)}
@@ -133,12 +132,9 @@ html[data-theme="frost"] .ch-other .btn.ghost{color:var(--ink-2);font-size:var(-
 html[data-theme="frost"] .ch-other .btn:not(.ghost){padding:0 var(--s-6);background:var(--surface-2);border-color:var(--line)}
 /* Icon Frost theo thang {12, 15, 16, 20}, nét 1.8 (người dùng chốt 2026-12-15). Luật Midnight của màn ở trên nằm trong @layer man nên cũng áp ở Frost và
    đè cỡ Frost của ui.css: đè lại ở đây. Clock 12, nút nhỏ 15, info 16, vòng OK và thẻ rỗng 20 (đĩa thẻ rỗng giữ 48: 20 + 2×14).
-   .ch-done vẽ như ô stepper s-done của Frost (ui.css .jk-step.s-done): vòng 20, viền 1 px, nền --fr-ok-bg, icon 12.
    Giữ cỡ chung: .btn thường và icon tab 18, huy hiệu đầu trang 24, vòng liveChip .jk-ring (phần chung, jig-svc-vo). */
 html[data-theme="frost"] .ch-age svg{width:12px;height:12px}
 html[data-theme="frost"] .ch-act .btn svg,html[data-theme="frost"] .ch-jempty .btn svg{width:15px;height:15px}
-html[data-theme="frost"] .ch-done{width:20px;height:20px;border:1px solid color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}
-html[data-theme="frost"] .ch-done svg{width:12px;height:12px;stroke-width:1.8}
 html[data-theme="frost"] .ch-okring svg{width:20px;height:20px;stroke-width:1.8}
 html[data-theme="frost"] .ch-empty svg{width:20px;height:20px;padding:14px}
 html[data-theme="frost"] .ch-other>svg{width:16px;height:16px;flex:none}

@@ -130,6 +130,18 @@ def view_build(url: str) -> dict:
     return k
 
 
+def job_takes(env: str, repo: str, params: list[str]) -> list[str]:
+    """Tham số gate mà job khai: gate UAT trả IMAGE_TAG và RC_TAG, job UAT của repo web chỉ có RC_TAG. Không đọc được tham số của job,
+    hay lọc xong không còn gì, thì giữ nguyên để bước trigger chạy thử báo đúng lỗi của job."""
+    rc, out = runner.run("tham-so", env, repo, limit=30)
+    try:
+        names = set(json.loads(out.strip().splitlines()[-1])) if rc == 0 else None
+    except (IndexError, ValueError, TypeError):
+        names = None
+    kept = [p for p in params if p.split("=", 1)[0] in names] if names else params
+    return kept or params
+
+
 def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str] | None = None) -> dict:
     """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger)."""
     if env not in jk_envs():  # AC-412 (D-80): env của màn Jenkins (PROD khi có URL Jenkins PROD), không theo Project; Trigger, lô, Replay/Helm/Rebuild
@@ -157,7 +169,7 @@ def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str]
             return {"chan": True, "log": log, "ly_do": "Gate not passed. Nothing is triggered until every repo passes the gate."}
     items = []
     for name, root in item:
-        params = param_swap or root
+        params = param_swap or job_takes(env, name, root)
         checked = {p.split("=", 1)[1] for p in root}
         is_value = [p for p in param_swap if env not in du_an.NOT_APPROVABLE and p.split("=", 1)[1] not in checked
                     and (gated is None or (p.split("=", 1)[0] in gated and p.split("=", 1)[1]))]

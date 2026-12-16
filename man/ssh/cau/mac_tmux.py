@@ -35,16 +35,19 @@ def set_tab_name(window_id: str, name: str) -> bool:
 def ssh_tmux() -> dict | None:
     """Phiên tmux và các tab của nó, tab cũ trước. None là không hỏi được: khác với không còn phiên, không được coi là các phiên đã thoát."""
     try:
-        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "list-windows", "-a", "-F", "#{session_name} #{window_id} #{window_active} #{pane_id} #{?@jig_host,#{@jig_host},-} #{?@jig_gl,#{@jig_gl},-} #{?@jig_gh,#{@jig_gh},-} #{@jig_ten}"], capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode:
         return {} if "no server running" in r.stderr or "error connecting" in r.stderr else None
     found: dict = {}
     for line in r.stdout.splitlines():
-        p = line.split(" ", 5)  # tên tab ở cuối, có thể có dấu cách
-        if len(p) >= 5 and all(p[:5]):
-            found.setdefault(p[0], []).append({"id": p[1], "dang": p[2] == "1", "pane": p[3], "host": host_mark(p[4]), "ten_host": host_tab_name(p[4]), "ten": tab_name(p[5] if len(p) > 5 else "")})
+        p = line.split(" ", 7)  # tên tab ở cuối, có thể có dấu cách; mốc gl (AC-645), gh (AC-643) không có dấu cách (móc chỉ nhận a-z 0-9 : -)
+        if len(p) >= 7 and all(p[:7]):
+            found.setdefault(p[0], []).append({"id": p[1], "dang": p[2] == "1", "pane": p[3], "host": host_mark(p[4]), "ten_host": host_tab_name(p[4]),
+                                               "gl": gitlab_mark(p[3], p[5]), "gh": gitlab_expires(p[6]), "ten": tab_name(p[7] if len(p) > 7 else "")})
+    for pane in set(gitlab_seen) - {t["pane"] for items in found.values() for t in items}:
+        gitlab_seen.pop(pane, None)
     for items in found.values():
         items.sort(key=lambda t: int(t["id"].lstrip("@")))
     return found
@@ -55,6 +58,40 @@ def host_mark(s: str) -> str:
     FR-114: "tmux:<hex>" là tmux kèm tên tab đã lưu ở phiên trên Host (host_tab_name)."""
     v = s[len(host_tmux.HOST_MARK):] if s.startswith(host_tmux.HOST_MARK) else ""
     return "tmux" if re.fullmatch(r"tmux(:[0-9a-f]{0,400})?", v) else v if v == "shell" else ""
+
+
+# AC-645: pane → (mốc gl-ma, lúc cầu thấy nó lần đầu). Hạn của nút = lúc thấy + expires_in, để ảnh trạng thái giữ nguyên giữa các nhịp hỏi.
+gitlab_seen: dict = {}
+
+
+def gitlab_mark(pane: str, s: str) -> dict:
+    """AC-645 (C-G2): mốc pha đăng nhập GitLab của pane (@jig_gl, móc HOST_MARK_HOOK chỉ ghi trong pha đăng nhập). {} là không ở pha đăng nhập.
+    bat-dau, xong, loi → {"pha": …}; ma:<hex uri>:<hex user_code>:<giây> → {"pha": "ma", "uri", "ma", "het"}. Hỏng khuôn thì như bat-dau (không nút).
+    Cầu không lọc origin ở đây: trang lọc trước khi vẽ nút, cầu lọc lại ở POST /ssh/gitlab-mo."""
+    v = s[len(host_tmux.GITLAB_MARK):] if s.startswith(host_tmux.GITLAB_MARK) else ""
+    if v in ("bat-dau", "xong", "loi"):
+        return {"pha": v}
+    m = re.fullmatch(r"ma:((?:[0-9a-f]{2}){1,1000}):((?:[0-9a-f]{2}){1,32}):([0-9]{1,4})", v)
+    if not m:
+        return {"pha": "bat-dau"} if v.startswith("ma:") else {}
+    try:
+        uri, code = bytes.fromhex(m.group(1)).decode("ascii"), bytes.fromhex(m.group(2)).decode("ascii")
+    except ValueError:
+        return {"pha": "bat-dau"}
+    seconds = int(m.group(3))
+    if not (re.fullmatch(r"https?://[!-~]+", uri) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", code) and 0 < seconds <= 3600):
+        return {"pha": "bat-dau"}
+    seen = gitlab_seen.get(pane)
+    if not seen or seen[0] != s:
+        seen = gitlab_seen[pane] = (s, int(time.time()))
+    return {"pha": "ma", "uri": uri, "ma": code, "het": seen[1] + seconds}
+
+
+def gitlab_expires(s: str) -> int | None:
+    """AC-643: mốc hạn token của phiên trên Host (@jig_gh = jig:gh-<GITLAB_LOGIN_EXPIRES>, móc HOST_MARK_HOOK[3]). None là không có mốc (Host không có
+    gitlab-login, bản cũ), 0 là phiên không có token. Trang so với giờ của nó để hiện «GitLab sign-in expired»."""
+    m = re.fullmatch(re.escape(host_tmux.GITLAB_EXPIRES_MARK) + r"([0-9]{1,12})", s)
+    return int(m.group(1)) if m else None
 
 
 def host_tab_name(s: str) -> str:
@@ -126,7 +163,8 @@ def ssh_view() -> dict:
         for h, k in sessions.ssh_sessions.items():
             if host_tmux.HOST_KEEP:
                 sync_tab_names(h, (current or {}).get(k["phien"], []))
-            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", "")} for t in (current or {}).get(k["phien"], [])]
+            tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", ""), **({"gl": t["gl"]} if t.get("gl") else {}),
+                     **({"gh": t["gh"]} if t.get("gh") is not None else {})} for t in (current or {}).get(k["phien"], [])]
             session[h] = {"url": f"http://127.0.0.1:{k['cong']}/{k['ma']}/", "con_phut": max(0, int((k["het"] - time.time()) // 60)), "han_phut": k["han"] // 60, "tabs": tabs, "dut": any(t["dut"] for t in tabs), "cong": len(ports.ssh_ports.get(h, [])),
                         "tu_noi": any(t["dut"] for t in tabs) and not (network.ssh_auto_reconnect.get(h) or {}).get("dung", False)}
             unknown.append(h)
@@ -227,7 +265,8 @@ def claude_tab_name(directory: str, nguy: bool = False) -> str:
 def claude_tab(host: str, session: str, directory: str, nguy: bool = False) -> dict:
     """AC-119: tab terminal mới ở thư mục đó, chạy claude trong shell tương tác của Host. Host có tmux thì lệnh Host tự gõ claude vào phiên mới;
     rơi về shell thường (Host không có tmux, CAU_SSH_GIU=0) thì cầu gõ vào pane ở Mac khi shell trên Host đã in dấu nhắc.
-    nguy (AC-639, D-122): gõ host_tmux.CLAUDE_SKIP thay claude, tên tab «claude ⚠ · <dir>», ghi nhật ký cầu SSH-CLAUDE-NGUY."""
+    nguy (AC-639, D-122): gõ host_tmux.CLAUDE_SKIP thay claude, tên tab «claude ⚠ · <dir>», ghi nhật ký cầu SSH-CLAUDE-NGUY.
+    AC-672 (D-G17): mở tab không đăng nhập GitLab, nên không có gì để chờ: gõ như AC-639."""
     kind = "nguy" if nguy else True
     try:
         r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "new-window", "-P", "-F", "#{window_id} #{pane_id}", "-t", f"={session}:", "-n", "t", terminal.terminal_command(host, directory, claude=kind)],
@@ -295,6 +334,34 @@ def tab_running(host: str, tab: dict, last: bool) -> dict:
     return k
 
 
+GITLAB_AGAIN_BUSY = "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again"
+GITLAB_AGAIN_UNKNOWN = "Jig could not check whether this terminal is free, so it did nothing. Try again in a moment."
+
+
+def gitlab_again(host: str, tab: dict, last: bool) -> dict:
+    """AC-673 (FR-301, D-G14): nút «Sign in to GitLab» / «Sign in again» của tab không có token còn hạn. Chỉ chạy khi người dùng bấm. Hỏi Host như FR-90
+    (tab_running): shell rảnh thì chạy lại lệnh của tab với pha đăng nhập (respawn-pane pane ở Mac với terminal_command login=True): gitlab-login chạy ở sh
+    bọc ngoài trên Host (link, mã, mốc gl tới Mac nên có nút Open GitLab sign-in), token vào env của phiên Host rồi shell của phiên khởi động lại (giá đã
+    chấp nhận), nên tab mới mượn được và End on Host thu hồi được. Đang chạy chương trình (vd claude) thì không làm gì, trả câu GITLAB_AGAIN_BUSY;
+    không biết (Host không tmux, đứt, không master, quá hạn) thì cũng không làm gì. Không gõ chữ nào vào pane; token không đi qua cầu."""
+    from man.ssh.cau import workdir  # nạp lúc gọi: workdir nạp mac_tmux ở mức module
+    r = tab_running(host, tab, last)
+    if r.get("ranh") is None:
+        activity.log_event("SSH-GITLAB-LAI", host, "loi")
+        return {"loi": GITLAB_AGAIN_UNKNOWN}
+    if not r["ranh"]:
+        activity.log_event("SSH-GITLAB-LAI", host, "ban")
+        return {"ok": True, "ban": True, "bao": GITLAB_AGAIN_BUSY}
+    directory = workdir.ssh_cwd_memory.get(host, {}).get(tab["pane"]) or ""  # như Reconnect: chỉ dùng khi phiên trên Host đã mất
+    try:
+        done = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "respawn-pane", "-k", "-t", tab["pane"], terminal.terminal_command(host, directory, login=True)],
+                              capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        done = False
+    activity.log_event("SSH-GITLAB-LAI", host, "ok" if done else "loi")
+    return {"ok": True, "lai": True} if done else {"loi": "tmux could not restart this terminal."}
+
+
 def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str = "") -> dict:
     """Tab terminal là cửa sổ tmux của Phiên: cùng một ttyd, bền như Phiên, Phiên tắt thì tab tắt theo."""
     with sessions.ssh_lock:
@@ -318,6 +385,8 @@ def ssh_tabs(host: str, op: str, code: str = "", directory: str = "", name: str 
         return {"ok": True, "ten": tab_name(name)} if set_tab_name(code, tab_name(name)) else {"loi": "tmux could not rename this terminal."}
     elif op == "chay" and code in {t["id"] for t in items}:
         return tab_running(host, next(t for t in items if t["id"] == code), len(items) < 2)
+    elif op == "gitlab-lai" and code in {t["id"] for t in items}:
+        return gitlab_again(host, next(t for t in items if t["id"] == code), len(items) < 2)
     elif op in ("chon", "dong", "tach") and code in {t["id"] for t in items}:
         if op in ("dong", "tach") and len(items) < 2:
             return {"loi": "This is the last terminal. Use Session ▾ to disconnect."}

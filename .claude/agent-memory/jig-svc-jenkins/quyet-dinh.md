@@ -1,0 +1,12 @@
+# Quyết định Authority còn hiệu lực — màn Jenkins
+- 2026-12-02 [FR-176] Duyệt build (/cho-duyet, /duyet*, /thay-doi) rời màn Jenkins có chủ ý (Q-M3 bỏ FR-53, D-52); chỉ còn link «Review in Waiting» (#cho/jenkins). Không phải hồi quy.
+- 2026-12-02 [AC-343] Rebuild (FR-224): cầu tự đọc lại param gốc (wf_cfm tham-so), không tin trang; lọc PARAM_SEQ; param ngoài dùng mặc định job → giong=False, hộp không ghi «same parameters».
+- 2026-12-02 [AC-343] Gate Rebuild chỉ kiểm RC_TAG/IMAGE_TAG khác rỗng (build_plan gated=GATE_KEYS); Trigger giữ gated=None (mọi giá trị qua gate).
+- 2026-12-02 [AC-344] Hộp Rebuild: trang chỉ gửi `params` khi có ô khác gốc; env APPROVAL thì RC_TAG/IMAGE_TAG chỉ giữ gốc hay rỗng; cầu là chốt cuối.
+- 2026-12-03 [PR #5] du_an.MANUAL_APPROVE={UAT,PREPROD,PROD}: run_batch trigger xong trả "cho_duyet", không autoapprove, không watch; Rebuild cũng vậy.
+- 2026-12-03 [PR #5] AUTO_APPROVE vẫn chứa UAT/PROD — chỉ để Waiting duyệt được, không làm Jenkins tự duyệt. Test: man/jenkins/tests/khong_tu_duyet.py.
+- 2026-12-08 [D-77] Bỏ phiên PROD; mở tab PROD kiểm token, chưa 200 thì tắt Trigger/Replay/Helm/Rebuild/kế hoạch; chọn (b) kiểm quyền Build/Replay theo job.
+- 2026-12-08 [D-77] Lệnh quyền mới phải nằm ngoài PAUSE 15 phút (như kiem).
+- 2026-12-08 [AC-374] Q-B: không spike; làm cả A (Blue Ocean `permissions`: start→build, configure→replay) và B (link thanh bên HTML, jk.get raw=True); không nhận ra → null.
+- 2026-12-08 [AC-374] Authority tự thử Q-B ở TEST. Plan: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-jenkins.md
+- 2026-12-08 [AC-374] Duyệt env cao của CFM dùng input `submitter` (personas-jig-2026-11-20.md:49,66): Approve = user/nhóm trong submitter hoặc admin; không submitter thì = Job/Build.

@@ -54,7 +54,7 @@ class ClientError(Exception):
 class SSOTokenLoadError(BotoCoreError): pass
 """, encoding="utf-8")
 (FB / "boto3" / "__init__.py").write_text(f"""
-import json, datetime, os
+import json, datetime, os, sys, time
 from botocore.exceptions import ClientError, SSOTokenLoadError
 AWS = {str(AWS)!r}
 LOG = {str(T / "boto.log")!r}
@@ -77,11 +77,25 @@ class _C:
     def put_secret_value(self, **k):  # AC-383: không đường nào của Jig được gọi tới đây để thử quyền
         open(LOG, 'a').write('put ' + str(k.get('SecretId')) + '\\n')
         return {{}}
-class _STS:  # AC-383: sts giả cho lệnh quyen
+class _STS:  # AC-383: sts giả cho lệnh quyen. Lệnh who (sso.sts, AC-355): theo AWS_STS ok (ghi lại cache +60 phút, như boto3 làm mới bằng refreshToken) | ok-giu | het | treo
     def __init__(self, prof): self.p = prof
     def get_caller_identity(self):
-        open(LOG, 'a').write('sts\\n')
-        return {{'Arn': 'arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ProdOps_abc123/u@x'}}
+        if sys.argv[1:2] != ['who']:
+            open(LOG, 'a').write('sts\\n')
+            return {{'Arn': 'arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ProdOps_abc123/u@x'}}
+        open({str(T / "aws_cli.log")!r}, 'a').write('who --profile ' + self.p + '\\n')
+        m = os.environ.get('AWS_STS', 'het')
+        if m == 'treo': time.sleep(30)
+        if m not in ('ok', 'ok-giu'):
+            sys.stderr.write('invalid_grant: Invalid refresh token provided STDERR-STS-KHONG-GHI\\n'); raise SSOTokenLoadError('expired')
+        if m == 'ok':
+            import configparser, datetime, hashlib
+            c = configparser.RawConfigParser(); c.read(os.environ['AWS_CONFIG_FILE'])
+            s = c.get('profile ' + self.p, 'sso_session')
+            d = os.path.expanduser('~/.aws/sso/cache'); os.makedirs(d, exist_ok=True)
+            exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=60)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            json.dump({{'expiresAt': exp, 'accessToken': 'AT-GIA-TOKEN-9K', 'refreshToken': 'RT-GIA-TOKEN-9K'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
+        return {{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}}
 class _IAM:  # AC-383: BOTO_GIA_IAM=cam → GetRole AccessDenied; BOTO_GIA_CAM_GHI: tên bị implicitDeny, BOTO_GIA_CAM_ORG: tên bị SCP chặn
     def get_role(self, RoleName):
         open(LOG, 'a').write('get_role ' + RoleName + '\\n')
@@ -114,19 +128,6 @@ import os, sys, time, hashlib, json, datetime
 a = sys.argv[1:]
 if a == ['--version']: print('aws-cli/' + os.environ.get('AWS_VER', '2.15.0') + ' Python/3.11'); sys.exit(0)
 open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
-if a[:2] == ['sts', 'get-caller-identity']:  # AC-355 (FR-228): AWS_STS ok (ghi lại cache +60 phút, như CLI làm mới bằng refreshToken) | ok-giu | het | treo
-    m = os.environ.get('AWS_STS', 'het')
-    if m == 'treo': time.sleep(30)
-    if m not in ('ok', 'ok-giu'):
-        sys.stderr.write('Error when retrieving token from sso: Token has expired and refresh failed STDERR-STS-KHONG-GHI\\n'); sys.exit(255)
-    if m == 'ok':
-        import configparser
-        c = configparser.RawConfigParser(); c.read(os.environ['AWS_CONFIG_FILE'])
-        s = c.get('profile ' + a[a.index('--profile') + 1], 'sso_session')
-        d = os.path.expanduser('~/.aws/sso/cache'); os.makedirs(d, exist_ok=True)
-        exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=60)).strftime('%Y-%m-%dT%H:%M:%SZ')
-        json.dump({{'expiresAt': exp, 'accessToken': 'AT-GIA-TOKEN-9K', 'refreshToken': 'RT-GIA-TOKEN-9K'}}, open(os.path.join(d, hashlib.sha1(s.encode()).hexdigest() + '.json'), 'w'))
-    print(json.dumps({{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}})); sys.exit(0)
 print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
 if '--use-device-code' in a:
     print('Then enter the code:', flush=True)
@@ -498,7 +499,7 @@ try:
         d355 = midnight.secrets("cfm-preprod", True)
         phan_hoi.append(d355)
         check("AC-355", "/sm/ds trả danh sách (không dang_nhap)", not d355.get("loi") and [x["name"] for x in d355.get("own", [])] == ["uat/classforme/order"], d355)
-        check("AC-355", "không chạy sso login; sts đúng lệnh --profile --output json", dong("sso login") == 0 and "sts get-caller-identity --profile cfm-preprod --output json" in LOG.read_text(), LOG.read_text())
+        check("AC-355", "không chạy sso login; sts (boto3, lệnh who) đúng --profile", dong("sso login") == 0 and "who --profile cfm-preprod" in LOG.read_text(), LOG.read_text())
         check("AC-355", "cfm-nonprod (cache còn hạn) không hỏi sts", "--profile cfm-nonprod" not in LOG.read_text(), LOG.read_text())
 
         # memo 60 giây theo profile; Refresh (moi) bỏ nhớ
@@ -508,14 +509,14 @@ try:
         os.environ["AWS_STS"] = "ok-giu"  # ok mà không ghi lại cache: lần hai chỉ còn memo giữ «ok»
         a1, a2 = midnight.profiles(), midnight.profiles()
         st2 = [next(x for x in v["profile"] if x["id"] == "cfm-preprod")["status"] for v in (a1, a2)]
-        check("AC-355", "hai lần profiles() trong 60 giây: một dòng sts (memo), cả hai ok", dong("sts get-caller-identity") == 1 and st2 == ["ok", "ok"], [LOG.read_text(), st2])
+        check("AC-355", "hai lần profiles() trong 60 giây: một dòng sts (memo), cả hai ok", dong("who") == 1 and st2 == ["ok", "ok"], [LOG.read_text(), st2])
         midnight.profiles(True)
-        check("AC-355", "Refresh (moi): hỏi sts lại → hai dòng", dong("sts get-caller-identity") == 2, LOG.read_text())
+        check("AC-355", "Refresh (moi): hỏi sts lại → hai dòng", dong("who") == 2, LOG.read_text())
         os.environ["AWS_STS"] = "het"
         sso.forget()
         LOG.write_text("")
         b1, b2 = midnight.profiles(), midnight.profiles()
-        check("AC-355", "sts rc≠0 cũng nhớ 60 giây (không chạy lại mỗi lần mở trang)", dong("sts get-caller-identity") == 1, LOG.read_text())
+        check("AC-355", "sts rc≠0 cũng nhớ 60 giây (không chạy lại mỗi lần mở trang)", dong("who") == 1, LOG.read_text())
 
         # sts rc≠0: «Session expired»; Sign in chạy sso login
         p = next(x for x in b2["profile"] if x["id"] == "cfm-preprod")
@@ -526,7 +527,7 @@ try:
         r = sso.start("cfm-preprod")
         v = cho_login()
         phan_hoi += [r, v]
-        check("AC-355", "sts rc≠0: Sign in hỏi sts (fresh) rồi chạy sso login", v.get("pha") == "xong" and dong("sso login") == 1 and dong("sts get-caller-identity") == 2, [v, LOG.read_text()])
+        check("AC-355", "sts rc≠0: Sign in hỏi sts (fresh) rồi chạy sso login", v.get("pha") == "xong" and dong("sso login") == 1 and dong("who") == 2, [v, LOG.read_text()])
 
         # Sign in khi sts rc=0: không mở sso login, pha xong
         put_cache("other", -5)
@@ -535,8 +536,38 @@ try:
         r = sso.start("cfm-preprod")
         v = cho_login()
         phan_hoi += [r, v]
-        check("AC-355", "Sign in: sts rc=0 thì xong ngay, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("sts get-caller-identity") == 1, [v, LOG.read_text()])
+        check("AC-355", "Sign in: sts rc=0 thì xong ngay, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("who") == 1, [v, LOG.read_text()])
         check("AC-355", "Sign in xong do sts: left None (không biết hạn phiên, trang không ghi «valid for»)", "left" in v and v["left"] is None, v)
+
+        # AC-665: sts rc=0 nhờ credential role CLI giữ ở ~/.aws/cli/cache, token SSO vẫn hết (cache không được ghi lại) → vẫn chạy sso login như Setup
+        put_cache("other", -5)
+        sso.forget()
+        LOG.write_text("")
+        os.environ["AWS_STS"] = "ok-giu"
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-665", "Sign in: sts rc=0 mà cache SSO vẫn quá hạn sau sts → chạy đúng một sso login --sso-session other",
+              v.get("pha") == "xong" and dong("sso login") == 1 and "sso login --sso-session other" in LOG.read_text() and dong("who") == 1, [v, LOG.read_text()])
+        # đối chứng: sts rc=0 và cache còn hạn (CLI vừa làm mới token) → không sso login
+        put_cache("other", 45)
+        sso.forget()
+        LOG.write_text("")
+        r = sso.start("cfm-preprod")
+        v = cho_login()
+        phan_hoi += [r, v]
+        check("AC-665", "đối chứng: sts rc=0 và cache SSO còn hạn → xong, KHÔNG chạy sso login", v.get("pha") == "xong" and dong("sso login") == 0 and dong("who") == 1, [v, LOG.read_text()])
+        # ca biên: cache không có expiresAt (không đọc ra hạn) mà sts rc=0 → coi như không làm mới được → sso login
+        put_cache("other", None)
+        sso.forget()
+        LOG.write_text("")
+        sso.start("cfm-preprod")
+        v = cho_login()
+        check("AC-665", "ca biên: cache không đọc ra hạn, sts rc=0 → vẫn chạy sso login", v.get("pha") == "xong" and dong("sso login") == 1, [v, LOG.read_text()])
+        put_cache("other", 60)  # trả lại trạng thái như sau Sign in của AC-355 (cache được ghi lại), cho ca refreshToken bên dưới
+        os.environ["AWS_STS"] = "ok"
+        sso.start("cfm-preprod")
+        cho_login()
 
         # cache có refreshToken: mốc expiresAt (~1 giờ) không phải hạn phiên → left None, không đếm lùi
         p = next(x for x in sso.profiles() if x["id"] == "cfm-preprod")
@@ -548,7 +579,7 @@ try:
         LOG.write_text("")
         gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod"})
         midnight.profiles()
-        check("AC-355", "profile ngoài workspace (cfm-preprod) cache quá hạn: không hỏi sts", dong("sts get-caller-identity") == 0, LOG.read_text())
+        check("AC-355", "profile ngoài workspace (cfm-preprod) cache quá hạn: không hỏi sts", dong("who") == 0, LOG.read_text())
         gan({"SIT": "cfm-nonprod", "UAT": "cfm-preprod", "PREPROD": "cfm-preprod"})
 
         # lệnh AWS báo hết phiên (rc=3) → quên memo của profile đó
@@ -613,7 +644,7 @@ try:
         check("AC-382", "sts rc≠0 → het_phien «AWS sign-in has expired for cfm-prod»", r["trang_thai"] == "het_phien" and "expired for cfm-prod" in r["ly_do"], r)
         put_cache("nocache", 30)
         r = aws_prod.prod_ready(WS, nen=True)
-        check("AC-382", "nền: sts rc≠0 còn nhớ (60 s) thắng cache còn hạn → het_phien, không chạy sts lần nữa", r["trang_thai"] == "het_phien" and dong("sts get-caller-identity") == 2, [r, LOG.read_text()])
+        check("AC-382", "nền: sts rc≠0 còn nhớ (60 s) thắng cache còn hạn → het_phien, không chạy sts lần nữa", r["trang_thai"] == "het_phien" and dong("who") == 2, [r, LOG.read_text()])
         sso.forget()
         os.environ["AWS_STS"] = "treo"
         sso.STS_LIMIT = 1
@@ -626,7 +657,7 @@ try:
         sso.forget()
         LOG.write_text("")
         r = aws_prod.prod_ready(WS, nen=False)
-        check("AC-382", "kiểm đầy đủ chỉ qua sso.sts (hàm AC-355): một lời gọi, aws CLI không thấy sts nào khác", dem == ["cfm-prod"] and dong("sts get-caller-identity") == 0
+        check("AC-382", "kiểm đầy đủ chỉ qua sso.sts (hàm AC-355): một lời gọi, aws CLI không thấy sts nào khác", dem == ["cfm-prod"] and dong("who") == 0
               and r["trang_thai"] == "san_sang" and r["danh_tinh"] == "cfm-prod · v@y (Ops)", [dem, r, LOG.read_text()])
         r = aws_prod.prod_ready(WS, nen=True)
         check("AC-382", "nền + cache còn hạn: san_sang, KHÔNG gọi sts", r["trang_thai"] == "san_sang" and dem == ["cfm-prod"], [dem, r])
@@ -675,7 +706,7 @@ try:
                 break
             time.sleep(0.05)
         check("AC-382", "/sm/prod?moi: không chặn (dang_kiem), lượt kiểm chạy sts qua sso.sts → het_phien", r0["trang_thai"] == "dang_kiem" and r and r["trang_thai"] == "het_phien"
-              and dong("sts get-caller-identity --profile cfm-prod") == 1, [r0, r, LOG.read_text()])
+              and dong("who --profile cfm-prod") == 1, [r0, r, LOG.read_text()])
         os.environ["AWS_STS"] = "ok-giu"  # đăng nhập ở Terminal: Retry (moi) không được kẹt ở nhớ sts het 60 s
         midnight.prod_row(True)
         for _ in range(100):
@@ -683,7 +714,7 @@ try:
             if r and r["trang_thai"] != "dang_kiem":
                 break
             time.sleep(0.05)
-        check("AC-382", "Retry (moi) sau khi phiên đã có lại: bỏ nhớ sts het → san_sang ngay", bool(r) and r["trang_thai"] == "san_sang" and dong("sts get-caller-identity --profile cfm-prod") == 2, [r, LOG.read_text()])
+        check("AC-382", "Retry (moi) sau khi phiên đã có lại: bỏ nhớ sts het → san_sang ngay", bool(r) and r["trang_thai"] == "san_sang" and dong("who --profile cfm-prod") == 2, [r, LOG.read_text()])
         os.environ["AWS_STS"] = "het"
         sso.forget()
         prod_access.put(WS, "aws", {"trang_thai": "het_phien", "ly_do": "AWS sign-in has expired for cfm-prod."})

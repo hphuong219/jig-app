@@ -68,7 +68,7 @@ test('AC-653 theme-dau: storm → data-theme frost + data-troi storm, frost/midn
   const d = x.phat.at(-1);
   assert.deepStrictEqual({ theme: d.theme, goc: d.goc, snow: d.snow, rain: d.rain, lightning: d.lightning, set_min: d.set_min, set_max: d.set_max, motion: d.motion, doi: d.doi },
     { theme: 'storm', goc: 'frost', snow: true, rain: true, lightning: false, set_min: 25, set_max: 60, motion: 'full', doi: false }, 'C-ST4 detail đủ khoá');
-  assert.deepStrictEqual(Object.keys(d), ['theme', 'goc', 'snow', 'rain', 'lightning', 'set_min', 'set_max', 'motion', 'doi'], 'AC-660: mọi khoá liệt kê được');
+  assert.deepStrictEqual(Object.keys(d), ['theme', 'goc', 'snow', 'snow_dong', 'rain', 'lightning', 'set_min', 'set_max', 'motion', 'doi'], 'AC-660: mọi khoá liệt kê được');
   let n = x.phat.length;
   x.doi({ ten_theme: 'storm', rain: false }); assert.equal(x.phat.length, ++n, 'đổi rain: phát'); assert.ok(x.lop.has('jig-mua-tat')); assert.equal(x.phat.at(-1).rain, false);
   x.doi({ ten_theme: 'storm', rain: false, lightning: true }); assert.equal(x.phat.length, ++n, 'đổi lightning: phát'); assert.ok(x.lop.has('jig-set'));
@@ -99,7 +99,7 @@ test('AC-653 setTheme storm không JIG_THEME (khung không có ap): data-theme t
   assert.deepStrictEqual([h.getAttribute('data-theme'), h.getAttribute('data-troi')], ['frost', 'storm']);
   assert.equal(JSON.parse(kho['jig-giao-dien']).ten_theme, 'storm', 'lưu id storm, không lưu gốc');
   const d = ds.at(-1); assert.deepStrictEqual([d.theme, d.goc, d.lightning, d.rain, d.set_min, d.set_max], ['storm', 'frost', true, true, 60, 600]);
-  assert.deepStrictEqual(thuong(d), { theme: 'storm', goc: 'frost', snow: true, rain: true, lightning: true, set_min: 60, set_max: 600, motion: 'full', doi: true }, 'AC-660: JSON của detail (nhánh dự phòng) đủ khoá');
+  assert.deepStrictEqual(thuong(d), { theme: 'storm', goc: 'frost', snow: true, snow_dong: false, rain: true, lightning: true, set_min: 60, set_max: 600, motion: 'full', doi: true }, 'AC-660: JSON của detail (nhánh dự phòng) đủ khoá');
   assert.equal(M.JIG.setTheme('frost'), true);
   assert.equal(h.getAttribute('data-theme'), 'frost'); assert.ok(!h.getAttribute('data-troi'), 'frost: gỡ data-troi');
   window.JIG_THEME = { ds: THEMES, goc: (id) => (id === 'storm' ? 'frost' : id) };  // có goc: dùng nó
@@ -546,7 +546,7 @@ test('AC-660 frost/midnight không có lớp storm: rain:true, lightning:true �
   assert.equal(x.attr['data-troi'], 'storm', 'đối chứng: Storm có data-troi');
   for (const ten of ['frost', 'midnight']) {
     x.doi({ ten_theme: ten, ...BAT }); assert.ok(!('data-troi' in x.attr), `falsifier: về ${ten} còn data-troi`);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(x.phat.at(-1))), { theme: ten, goc: ten, snow: true, rain: true, lightning: true, set_min: 5, set_max: 5, motion: 'full', doi: ten === 'midnight' },
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(x.phat.at(-1))), { theme: ten, goc: ten, snow: true, snow_dong: false, rain: true, lightning: true, set_min: 5, set_max: 5, motion: 'full', doi: ten === 'midnight' },
       'falsifier: JSON.stringify(detail) thiếu goc/rain/lightning/set_min/set_max');
     assert.deepStrictEqual({ ...x.phat.at(-1) }, JSON.parse(JSON.stringify(x.phat.at(-1))), 'spread đủ khoá');
   }

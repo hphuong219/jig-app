@@ -4823,3 +4823,262 @@ scope = ["ui/theme/storm.css", "shell.html", "tests/khung_storm.test.cjs", "docs
 receipt_cmd = "node --test --test-name-pattern='AC-664' tests/khung_storm.test.cjs"
 falsifier = "Trả thời lượng về 0,9 s; tia về 60%; chớp nền 0,2 hoặc tia 0,5; thêm đỉnh thứ ba; hạ khoảng cách jigSetThu về 1000 ms — test AC-664 đỏ"
 after = ["AC-663"]
+
+[[unit]]
+id = "AC-665"
+type = "AC"
+fr = ["FR-302"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Secrets › Sign in: chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ token SSO của sso-session trong cache còn hạn sau lần sts đó; token hết hạn hoặc thiếu expiresAt thì luôn chạy sso login (role creds còn trong ~/.aws/cli/cache không còn đánh lừa)"
+scope = ["nguon/aws/sso.py", "man/secret/tests/sm_midnight.py"]
+receipt_cmd = "python3 man/secret/tests/sm_midnight.py"
+falsifier = "Trả nguon/aws/sso.py về bản 2.4.0: với AWS_STS=ok-giu và cache SSO quá hạn (hoặc thiếu expiresAt) thì không có dòng sso login → sm_midnight HONG 2 ca AC-665"
+
+[[unit]]
+id = "AC-666"
+type = "AC"
+fr = ["FR-169"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Nền tối .jig-nen theo khung sở hữu (sửa SSH bị phủ mờ, rail/Explorer không bấm được, phím Telex lạc khỏi terminal): shadeOn gửi kèm W, shell giữ Map màn → close của hộp trên cùng, chỉ hiện nền khi màn đang hiện có hộp; chuyen() vẽ lại nền và blur phần tử focus trong hộp của màn vừa rời; bấm nền, Esc ở shell đóng hộp của màn đang hiện; JIG.modal/confirm/guard không focus khi khung đang ẩn"
+scope = ["ui/jig.js", "shell.html", "tests/khung_nen.test.cjs", "tests/e2e_ws_wk.js", "tests/LOI"]
+receipt_cmd = "node --test tests/khung_nen.test.cjs"
+falsifier = "Gỡ từng phần: focus ở khung ẩn → (a) đỏ; nền theo mọi khung hay chuyen không gọi veNen → (a)(b)(c) đỏ; bỏ blur → (b) đỏ; bỏ W → (a) đỏ; bỏ Esc shell → (d) đỏ; bỏ ngăn xếp close → ca hộp chồng hộp đỏ; tắt nền xoá hết Map → (c) đỏ"
+
+[[unit]]
+id = "AC-641"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Công tắc theo Host «Sign in to GitLab when a terminal opens», mặc định BẬT, lưu $CAU_SSH_DK/gitlab-login.json (chỉ {host:false}), đổi ở menu tab và menu Host; không đọc/ghi nhãn env, không Setup"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-641"
+falsifier = "Host gắn nhãn PROD/DEV mà mặc định khác BẬT; tắt ở Jig mà jig-fork cũng tắt (chung tệp); tắt rồi mở tab mới mà vẫn chạy gitlab-login"
+
+[[unit]]
+id = "AC-642"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-641"]
+title = "Tab mới (công tắc BẬT, Host có gitlab-login): mượn token của phiên anh em cùng prefix còn ≥ 10 phút (không hỏi lại), không thì login trong shell bọc ngoài trước khi vào shell; update-environment theo phiên (không -g); Host không có lệnh im lặng; Ctrl+C/từ chối/hết 5 phút/lỗi mạng vẫn vào shell kèm dòng nhắc"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-642"
+falsifier = "Mở 3 tab liên tiếp mà gitlab-login giả được gọi 3 lần; gitlab-login status trong tab 2 thoát 1; token còn 9 phút vẫn được mượn; Host không có gitlab-login mà tab lỗi/chờ; Ctrl+C mà tab đóng; có set -g update-environment hoặc set-environment -g; tắt công tắc mà vẫn chạy gitlab-login"
+
+[[unit]]
+id = "AC-645"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-642"]
+title = "Nút «Open GitLab sign-in» kèm user_code chỉ hiện ở pha login (giữa jig:gl-bat-dau và mốc shell/tmux) khi verification_uri có origin đúng https://gitlab.devops.systematicfunctions.com; POST /ssh/gitlab-mo, cầu kiểm lại origin rồi /usr/bin/open; ẩn khi xong/lỗi/quá expires_in"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-645"
+falsifier = "Nút hiện với http://gitlab.devops…, …systematicfunctions.com.evil.io, https://x@gitlab.devops…, :8443, hoặc mốc jig:gl- in sau khi vào shell; POST thẳng host lạ mà /usr/bin/open giả bị gọi; nút còn sau gl-xong/gl-loi/quá expires_in"
+
+[[unit]]
+id = "AC-644"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-645"]
+title = "Tab Claude (kể cả Skip Permissions AC-639 và đường không tmux): gõ claude chỉ sau mốc login thành công hoặc đã mượn token; thất bại thì không gõ, in «Claude was not started: not signed in to GitLab»"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-644"
+falsifier = "gitlab-login giả chờ 30 s mà JIG-CLAUDE-GIA hiện trước export; giả thoát 1 mà claude giả vẫn chạy; trong claude giả không thấy tên biến GITLAB_LOGIN_EXPIRES"
+
+[[unit]]
+id = "AC-643"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-644"]
+title = "Phiên nhận lại: còn hạn giữ nguyên; hết hạn/chưa login thì chỉ báo «GitLab sign-in expired» + «Sign in again»; bấm thì hỏi Host: shell rảnh gõ đúng eval \"$(gitlab-login login)\", đang chạy chương trình thì báo «Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again», không gõ; không bao giờ tự gõ khi chưa bấm"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-643"
+falsifier = "EXPIRES quá khứ mà không có chỉ báo; còn hạn vẫn có chỉ báo; bấm khi pane chạy claude giả mà chữ lọt vào; tự gõ khi chưa bấm"
+
+[[unit]]
+id = "AC-647"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-643"]
+title = "✕ tab cuối / End on Host: revoke mỗi token khác nhau của các phiên Mac này rồi mới kill; Host không tmux: Disconnect cũng revoke; Detach/Disconnect (tmux)/hết giờ không revoke; nhật ký SSH-GITLAB-THOAT host ok|loi"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-647"
+falsifier = "End on Host mà gitlab-login giả không nhận logout; Detach tab cuối có logout; ✕ tab không cuối có logout; Host không trả lời mà báo «signed out»"
+
+[[unit]]
+id = "AC-648"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-647"]
+title = "Đổi Project/Workspace không đổi tên phiên, không login lại; jig-fork login riêng, không mượn token của Jig"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-648"
+falsifier = "Sau đổi Workspace list-sessions có tên mới; fork đọc được phiên jig-<mac_id Jig>-…"
+
+[[unit]]
+id = "AC-646"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-648"]
+title = "Token không có trong argv (Mac, Host), show-environment -g của -L jig, tệp dưới $CAU_SSH_DK, nhật ký cầu, jig-thao-tac.jsonl, /ssh/trang-thai, trang; không gọi keychain.py"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-646"
+falsifier = "grep token giả thấy trong argv/tệp/JSON; phiên prefix khác có GITLAB_LOGIN_TOKEN; keychain.py bị gọi"
+
+[[unit]]
+id = "AC-649"
+type = "AC"
+fr = ["FR-301"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-646"]
+title = "e2e man/ssh/tests/e2e_gitlab_login.sh với gitlab-login giả: tab 1 login, tab 2 mượn, tab Claude chờ token, Detach mở lại còn hạn, EXPIRES quá khứ có chỉ báo, End on Host logout, argv sạch; tests/ssh_giu.py dùng gitlab-login giả"
+scope = ["man/ssh/**", "tests/ssh_giu.py"]
+receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
+falsifier = "Đột biến bỏ bước mượn mà e2e xanh (giả bị gọi login 2 lần); tests/ssh_giu.py ngoài Claude vẫn gọi /usr/local/bin/gitlab-login thật"
+
+[[unit]]
+id = "AC-670"
+type = "AC"
+fr = ["FR-309"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Khoá jig-giao-dien.snow_dong (bool, mặc định false): gdSua chuẩn hoá ===true; theme-dau đọc khoá, lớp html jig-tuyet-dong, khoá vào chuỗi moi (đổi thì phát jig-theme), detail 10 khoá có snow_dong sau snow; nhánh dự phòng jig.js cùng khoá"
+scope = ["ui/chung.js", "ui/theme-dau.js", "ui/jig.js", "ui/README.md", "tests/khung_tuyet_dong.test.cjs", "tests/giao_dien.test.cjs", "tests/khung_storm.test.cjs", "tests/khung_midnight.test.cjs", "tests/LOI"]
+receipt_cmd = "node --test --test-name-pattern='AC-670' tests/khung_tuyet_dong.test.cjs"
+falsifier = "gdSua({snow_dong:'true'}), gdSua({snow_dong:1}) hoặc gdSua({}) khác false; gdLuu({co:110}) làm mất snow_dong:true; đổi riêng snow_dong không phát jig-theme, hoặc phát lại khi không đổi gì; html.jig-tuyet-dong không khớp khoá; Object.keys/JSON detail thiếu snow_dong ở theme-dau hoặc nhánh dự phòng jig.js"
+
+[[unit]]
+id = "AC-668"
+type = "AC"
+fr = ["FR-307"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-670"]
+title = "Tuyết đọng ở đáy #view: div.fr-dong cùng cấp .fr-tuyet khi Frost + Snowfall + html.jig-tuyet-dong, không Calm/reduced-motion/data-troi; z 0 dưới iframe, pointer-events none, aria-hidden; scaleY .04→1 trong 15 phút forwards tới 24 px; mặt nạ hạt nới ~96% (không sửa frost.css); SSH visibility hidden giữ độ dày; không lưu độ dày"
+scope = ["shell.html", "ui/ui.css", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-668' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Có .fr-dong ở Midnight/Storm/Calm/Snowfall tắt/snow_dong tắt/reduced-motion; z ≥ 1 hoặc bắt chuột; đầy ngay lúc tạo hoặc còn running sau 15 phút; thấy ở SSH; rời SSH quay lại mà về 0; đổi snow_dong làm tạo lại .fr-tuyet; tắt-bật snow_dong mà độ dày không về 0; git diff 09a9a18 -- ui/theme/frost.css khác rỗng; shell.html có data:image/svg hoặc <svg"
+
+[[unit]]
+id = "AC-671"
+type = "AC"
+fr = ["FR-309"]
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-670"]
+title = "Setup › Appearance: hàng «Settled snow» ngay sau Snowfall (mặc định tắt, ===true), ghi snow_dong qua lookSet; khoá + tip «Frost theme only» rồi «Turn on Snowfall first»; tắt Snowfall trong trang thì khoá tại chỗ; cập nhật qua jig-theme; preview không vẽ lớp đọng; miễn trừ M-ST21"
+scope = ["man/setup/**", "tests/proto/mien_tru.json"]
+receipt_cmd = "node --test --test-name-pattern='AC-671' man/setup/tests/setup_midnight.test.cjs"
+falsifier = "Bấm mà localStorage không đổi; ở Midnight/Storm hoặc Snowfall tắt mà bấm được; hàng không ngay sau Snowfall; tắt Snowfall trong Setup mà hàng vẫn bấm được; bấm làm mất khoá khác, postMessage app hoặc POST /setup/luu; kho {} mà công tắc bật; tip sai thứ tự; hàng mất khi đổi theme"
+
+[[unit]]
+id = "AC-669"
+type = "AC"
+fr = ["FR-308"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-668"]
+title = "Nút button#rail-tuyet ngay trước #rail-tim (lớp riêng, không .rail-item, icon sparkle, «Clear settled snow»): hiện ⇔ có .fr-dong ∧ màn ≠ SSH; bấm tạo lại .fr-dong (về 0 rồi tích lại), không ghi storage, focus giữ; bảng lệnh có «Clear settled snow» ⇔ nút hiện"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-669' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Nút hiện ở Midnight/Storm/Snowfall tắt/snow_dong tắt/Calm/SSH; bấm mà .fr-dong không là phần tử mới hoặc không về ≤ 2 px; bấm ghi localStorage/sessionStorage; lệnh bảng lệnh hiện khi nút ẩn; giao_dien.test.cjs:127 hay khung_midnight.test.cjs:205 đổi kết quả; LINE icon ≠ 54"
+
+[[unit]]
+id = "AC-676"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+title = "Tuyết đọng vẽ bằng canvas heightmap (thay scaleY một khối): canvas .fr-dong z 2, pointer-events none, aria-hidden ở đáy #view; lúc bật trung bình 3–5 px; bồi bump ở x ngẫu nhiên, lở khi cột kề chênh > ngưỡng (≤ 1,5 px sau lở); trần riêng từng cột 14–24 px, lúc đầy std ≥ 1,5 px; tick setTimeout ≤ 2 Hz, dừng khi đầy/ẩn trang/SSH/tắt; SSH ẩn giữ mảng; xoá về 0 rồi tích; resize nội suy; màu từ token; hook jigDongThu"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-676' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Mọi cột bằng nhau ở một thời điểm; lúc đầy std < 1,5 px; rAF liên tục hoặc timer còn sau khi đầy/ẩn/SSH; cột > 24 px; bắt chuột; xoá mà còn cột > 0; resize về 0; thấy ở SSH; có ở Midnight/Storm/Calm/reduced-motion/snow_dong tắt; rgba/#hex thô, <svg, thư viện; frost.css khác 09a9a18; chuỗi bat khung_storm:118 đổi"
+
+[[unit]]
+id = "AC-677"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-676"]
+title = "Shell ẩn lớp tuyết đọng (visibility, giữ mảng) khi có ngăn kéo/hộp thoại (body.co-nen); thanh dính đáy Setup/Git và chân ngăn kéo Argo/Secrets không bị che: rect(#view).bottom − (rect(iframe).top + rect(thanh).bottom) ≥ 25 px hoặc lớp ẩn"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-677' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Mở ngăn kéo/hộp thoại (body.co-nen) mà lớp đọng vẫn visible; đóng mà mảng về 0 hoặc lớp không hiện lại; khoảng cách thanh dính đáy < 25 px khi lớp hiện; timer chạy tiếp khi ẩn vì co-nen mà không dừng hoặc không tiếp lại"
+
+[[unit]]
+id = "AC-678"
+type = "AC"
+fr = ["FR-310"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-677"]
+title = "Tuyết đọng bồi đúng chỗ bông .gan/.giua chạm đáy (đọc box-shadow px + currentTime animation), nới mặt nạ hạt ~98% để bông chạm đống trước khi tắt"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-678' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Đống mọc ở x không có bông nào chạm (bồi lệch xa toạ độ box-shadow); bông tắt trước khi chạm đống (mặt nạ < ~96% khi bật); rAF liên tục hoặc đọc layout mỗi frame; frost.css khác 09a9a18; mất tính không đều (std lúc đầy < 1,5 px)"
+
+[[unit]]
+id = "AC-674"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-649"]
+title = "«Open GitLab sign-in» mở link đã có mã: dùng dòng verification_uri_complete khi origin đúng và user_code trùng mã; không có/lệch thì ghép <verification_uri>?user_code=<mã>; cầu + trang vẫn kiểm origin; mã vẫn hiện trên nút"
+scope = ["man/ssh/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-674"
+falsifier = "giả in uric mà open giả nhận uri trần; uric có user_code KHÁC mã mà vẫn dùng; uric https://evil… mà nút hiện; không uric mà link ghép sai"
+
+[[unit]]
+id = "AC-672"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-674"]
+title = "Mở tab (thường, Claude, Host không tmux) không tự đăng nhập GitLab, vẫn mượn im lặng token ≥10 phút của phiên anh em; bỏ công tắc theo Host (menu, POST /ssh/gitlab-login, gitlab_tat); tab Claude/Skip gõ claude ngay như AC-639"
+scope = ["man/ssh/**", "tests/ssh_giu.py", "tests/pty_cau.py"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-672"
+falsifier = "mở 3 tab trên Host có giả mà giả bị gọi login; có mốc gl-bat-dau khi chưa bấm; còn menu/route công tắc; tab Claude chưa có token mà không gõ claude"
+
+[[unit]]
+id = "AC-673"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-672"]
+title = "Nút «Sign in to GitLab» (hết hạn: «GitLab sign-in expired» + «Sign in again») chỉ ở tab trên Host có gitlab-login mà không có token còn hạn; bấm: hỏi Host (FR-90), shell rảnh thì chạy lại lệnh tab có pha login (login ở sh ngoài, token vào env phiên, respawn) rồi có nút Open có mã; pane bận thì báo câu «Claude in this tab keeps the old sign-in…», không làm gì; gộp AC-643, hết nợ AC-667"
+scope = ["man/ssh/**", "tests/ssh_giu.py", "tests/pty_cau.py"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-673"
+falsifier = "Host không có gitlab-login mà nút hiện; token còn hạn mà nút hiện; gitlab-login chạy khi chưa bấm; bấm khi pane chạy claude giả mà chữ lọt vào; login bằng nút xong tab mới không mượn được; End on Host mà giả không nhận logout token mới"
+
+[[unit]]
+id = "AC-675"
+type = "AC"
+fr = ["FR-301"]
+round_born = 2
+chu = "jig-svc-ssh"
+after = ["AC-673"]
+title = "Viết lại e2e man/ssh/tests/e2e_gitlab_login.sh theo vòng 2: mở tab không login, bấm nút → login → Open có mã, tab 2 mượn, tab Claude gõ ngay, End on Host logout, argv sạch"
+scope = ["man/ssh/**"]
+receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
+falsifier = "đột biến tự login khi mở tab hoặc bỏ bước mượn mà e2e xanh"

@@ -42,3 +42,6 @@ man/ssh/tests/ssh_env.py
 man/ssh/tests/ssh_frost.test.cjs
 # AC-639 (FR-300, D-122) phần cầu: lam claude-nguy, hằng --dangerously-skip-permissions một đối số send-keys -l, tên tab claude ⚠, nhật ký SSH-CLAUDE-NGUY
 man/ssh/tests/ssh_claude_nguy.py
+# FR-301: đăng nhập GitLab ở tab SSH (AC-672: mở tab không đăng nhập, chỉ mượn token; công tắc AC-641 đã bỏ, nhóm AC-641 kiểm nó đã gỡ), AC-642..648, AC-674
+man/ssh/tests/ssh_gitlab_login.py
+man/ssh/tests/ssh_gitlab_login.test.cjs

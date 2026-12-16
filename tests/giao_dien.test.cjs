@@ -55,7 +55,7 @@ test('F-V3 (theme Frost): gdSua giữ ten_theme hợp lệ (danh sách window.JI
 
 test('FR-125 giá trị lạ, hỏng, thiếu thì về mặc định; thứ tự luôn đủ bảy mục, không trùng', () => {
   const s = nen();
-  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'], ten_theme: 'midnight', snow: true, motion: 'full', rain: true, lightning: false, set_min: 25, set_max: 60 };  // AC-653: khoá Storm
+  const MAC = { theme: 'auto', co: 100, font: 'Menlo', tco: 13, rail: 'chu', rail_ben: 'trai', ben: 'trai', thu_tu: ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'], ten_theme: 'midnight', snow: true, snow_dong: false, motion: 'full', rain: true, lightning: false, set_min: 25, set_max: 60 };  // AC-653: khoá Storm; AC-670: snow_dong
   for (const v of [undefined, 'null', '{', '[]', '5', '{"theme":"x","co":99,"font":"url(x)","tco":40,"rail":1,"thu_tu":"a"}', '{"tco":13.5}']) { if (v === undefined) delete s.kho['jig-giao-dien']; else s.kho['jig-giao-dien'] = v; assert.deepStrictEqual(thuong(s.x('gdDoc()')), MAC, String(v)); }
   s.kho['jig-giao-dien'] = '{"thu_tu":["ssh","x","ssh","api"]}';
   assert.deepStrictEqual(thuong(s.x('gdDoc().thu_tu')), ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api']);
@@ -118,7 +118,7 @@ test('FR-125 Setup: Công cụ vai đang ẩn vẫn xếp được, có ghi; m�
 });
 
 // FR-168 (Midnight): nhãn GitLab, Argo CD; Find là liên kết .rail-item sau vạch ngăn .rail-sep như prototype, không phải .muc
-test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là thứ tự Tab), chỉ biểu tượng là lớp rail-icon; Find, Setup giữ chỗ', () => {
+test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là thứ tự Tab), rail luôn chỉ biểu tượng (lớp rail-icon), kể cả khi dữ liệu cũ ghi rail chu; Find, Setup giữ chỗ', () => {
   const kho = { 'jig-giao-dien': '{"rail":"icon","thu_tu":["ssh","api","cho","jenkins","secret"],"theme":"dark","co":110}' }, d = taoDom({ tuTao: false }), gui = [], nghe = [];
   const rail = SHELL.slice(SHELL.indexOf('<aside>'), SHELL.indexOf('<div class="ssh-nav"')); d.body.innerHTML = rail + '</aside>';
   const ma = SHELL.slice(SHELL.indexOf("const RAIL_MA = ["), SHELL.indexOf('const hashMan = '));
@@ -130,7 +130,7 @@ test('FR-125 thanh trái: thứ tự trong DOM theo lựa chọn (cũng là th�
   assert.deepStrictEqual(gui, [{ theme: 'dark', co: 110 }], 'lúc mở báo app');
   kho['jig-giao-dien'] = '{"rail":"chu"}'; nghe[0]({ key: 'jig-giao-dien' });
   assert.deepStrictEqual(ten(), ['Waiting', 'Jenkins', 'GitLab', 'Argo CD', 'Secrets', 'SSH', 'API', '|', 'Find', 'Setup']);
-  assert.ok(!d.documentElement.classList.contains('rail-icon'));
+  assert.ok(d.documentElement.classList.contains('rail-icon'));
   kho['jig-giao-dien'] = '{"rail_ben":"phai","ben":"phai"}'; gdRail(); assert.ok(['rail-phai', 'ben-phai'].every((c) => d.documentElement.classList.contains(c)), 'vị trí trái, phải là lớp trên html');
   kho['jig-giao-dien'] = '{{'; gdRail(); assert.ok(!d.documentElement.classList.contains('ben-phai')); assert.equal(ten().length, 10, 'dữ liệu hỏng thì về mặc định');
   assert.match(SHELL, /html\.rail-icon \.rail-item>span\.chu\{position:absolute;width:1px/, 'chữ vẫn có cho trình đọc màn hình');

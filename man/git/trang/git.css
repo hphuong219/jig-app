@@ -45,9 +45,6 @@
 .gl-upd{font-size:var(--fs-xs);white-space:nowrap}
 .gl-acts{display:flex;justify-content:flex-end;align-items:center;gap:var(--s-3)}
 .gl-acts .btn.sm{min-width:0}
-.gl-approved{background:var(--ok-soft);border-color:transparent;color:var(--ok-ink)}
-.gl-approved:hover{background:var(--surface-3);border-color:var(--warn);color:var(--warn-ink)}
-.gl-close{color:var(--ink-3)}.gl-close:hover{color:var(--err-ink);border-color:var(--err)!important;background:var(--err-soft)!important}
 .gl-ready{display:inline-flex;border-radius:var(--r-2);animation:glReady 1.4s var(--ease) 2}
 @keyframes glReady{0%,100%{box-shadow:none}50%{box-shadow:var(--glow)}}
 .gl-busy{pointer-events:none;background:var(--surface-2)}

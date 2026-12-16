@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jig</title>
-<script>try { if (localStorage.getItem('menu-thu') === '1') document.documentElement.classList.add('menu-thu'); } catch {} try { const g = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}'), c = document.documentElement.classList; c.toggle('rail-icon', g.rail === 'icon'); c.toggle('rail-phai', g.rail_ben === 'phai'); c.toggle('ben-phai', g.ben === 'phai'); } catch {}</script>
+<script>try { if (localStorage.getItem('menu-thu') === '1') document.documentElement.classList.add('menu-thu'); } catch {} try { const g = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}'), c = document.documentElement.classList; c.add('rail-icon'); c.toggle('rail-phai', g.rail_ben === 'phai'); c.toggle('ben-phai', g.ben === 'phai'); } catch {}</script>
 <style>/*__MIDNIGHT__*/</style>
 <style>
 /*__UI__*/
@@ -22,6 +22,9 @@ aside:not(.hd){display:contents}
 .rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
 .rail-item[hidden]{display:none}
 html.rail-icon{--rail-w:58px}html.rail-icon .rail-item{width:44px;min-height:44px}html.rail-icon .rail-item>span.chu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html.rail-icon .rail-item .count{right:2px;top:2px}html.rail-icon .rail-ws{width:40px;height:40px}
+/* Rail chỉ icon và cuộn dọc (overflow cắt cả ngang): chú thích data-tip của rail vẽ ra ngoài, cạnh rail, bằng #rail-tip cố định */
+#rail [data-tip]:hover::after{content:none}
+.rail-tip{position:fixed;z-index:95;transform:translateY(-50%);padding:4px 8px;border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-2);animation:fade var(--d-1)}html[data-theme="frost"] .rail-tip{border-radius:8px}
 html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-phai .rail{order:2;border-right:0;border-left:1px solid var(--line)}html.rail-phai .rail-item.on::before{left:auto;right:-6px}
 .app,.rail,.rail-item{transition:grid-template-columns var(--d-3) var(--ease),width var(--d-3) var(--ease),min-height var(--d-3) var(--ease),background var(--d-1),color var(--d-1)}
 /* FR-130: ô workspace (hình prototype: ô màu 44 px, một chữ cái). Chỉ có khi đã tạo workspace (SM-WC1); bấm mở menu workspace của 1.22 trong popover (M-K2) */
@@ -55,6 +58,19 @@ html[data-theme="frost"] #view>section.man{position:relative;z-index:1}
    Mưa, sét Storm cũng nổi như tuyết (người dùng 2026-12-15, đảo D-S7, D-S14): cùng z 2 + pointer-events:none, gồm cả lớp chớp nền của sét (dòng dưới) */
 html[data-theme="frost"] body[data-man=ssh] .fr-tuyet{z-index:2;pointer-events:none}
 html[data-theme="frost"] body[data-man=ssh] .st-mua,html[data-theme="frost"] body[data-man=ssh] .st-set{z-index:2;pointer-events:none}
+/* AC-676 (FR-310, D-T13, D-T14; thay AC-668 scaleY một khối): tuyết đọng là canvas.fr-dong ở đáy #view, ngay sau .fr-tuyet; khối tuyết (JS bên dưới) vẽ heightmap không đều lên đó.
+   NỔI trên nội dung (z 2) trong dải 24 px (< đệm đáy 32 px của .view), không bắt chuột, aria-hidden. Phần trên mép trong suốt.
+   Mặt nạ hạt nới tới ~98% (AC-678) để bông .gan/.giua chạm mặt đống trước khi tan (ghi đè --fr-snow-mask chỉ khi bật tuyết đọng; ui/theme/frost.css giữ nguyên). SSH: ẩn bằng visibility (không gỡ) để giữ mảng độ cao */
+html.jig-tuyet-dong[data-theme="frost"] body:not([data-man=ssh]) .fr-tuyet{--fr-snow-mask:linear-gradient(180deg,transparent 0%,var(--fr-snow) 8%,var(--fr-snow) 98%,transparent 100%)}
+html[data-theme="frost"] .fr-dong{position:absolute;left:0;bottom:0;width:100%;height:24px;z-index:2;pointer-events:none}
+html[data-theme="frost"] body[data-man=ssh] .fr-dong{visibility:hidden}
+/* AC-677 (FR-310): ngăn kéo/hộp thoại của màn đang hiện (body.co-nen, AC-666 veNen) thì ẩn lớp đọng (visibility, giữ mảng; tick dừng, đóng thì hiện lại và tích tiếp).
+   Thanh dính đáy (.st-savebar, .gl-bulk: sticky bottom:0) dừng ở đệm đáy 32 px của .view nên luôn cách đáy ≥ 25 px, trên dải 24 px */
+html[data-theme="frost"] body.co-nen .fr-dong{visibility:hidden}
+html[data-troi] .fr-dong,html:not([data-theme="frost"]) .fr-dong,html:not(.jig-tuyet-dong) .fr-dong,html.jig-calm .fr-dong,html.jig-tuyet-tat .fr-dong{display:none}
+@media (prefers-reduced-motion:reduce){.fr-dong{display:none}}
+/* AC-669 (D-T7…D-T9): nút xoá tuyết đọng ngay trên Find. Lớp riêng .rail-nut (không .rail-item: rail đếm .rail-item/.rail-sep), chỉ icon 32×32; hiện/ẩn bằng hidden do khối tuyết quyết */
+.rail-nut{flex:none;width:32px;height:32px;display:grid;place-items:center;margin:0;padding:0;border:0;border-radius:var(--r-2);background:none;color:var(--ink-3);cursor:pointer;transition:background var(--d-1),color var(--d-1)}.rail-nut:hover{background:var(--surface-2);color:var(--ink)}.rail-nut .ico{width:18px;height:18px}.rail-nut[hidden]{display:none}
 html[data-theme="frost"] .crumb b:first-of-type{font-weight:400;color:var(--ink-2)}html[data-theme="frost"] .crumb b:last-of-type{font-weight:500;color:var(--ink)}html[data-theme="frost"] .crumb .faint{color:var(--ink-3)}
 html[data-theme="frost"] .topbar .j-kn{height:26px;padding:0 10px;gap:6px;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500}
 html[data-theme="frost"] .topbar .j-kn.ok{background:var(--fr-ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.vua{border-color:color-mix(in srgb,var(--warn) 30%,transparent)}html[data-theme="frost"] .topbar .j-kn.loi{background:var(--fr-err-bg);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
@@ -142,6 +158,15 @@ body.prod .main{box-shadow:none}
 import { icon, brandTheo } from '/ui/jig.js';
 // Theme Frost: logo hãng trên rail thành icon nét đơn sắc như design (brandTheo); Midnight giữ logo. Đổi theme lúc chạy thì vẽ lại tại chỗ.
 document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { if (n.dataset.brand) n.parentElement.dataset.brandTheo = n.dataset.brand; n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brandTheo(n.dataset.brand)); });
+// AC-669: icon nút xoá tuyết đọng (sparkle có sẵn) gắn ở đây, không qua data-ico: markup rail chỉ mang icon theo NAV của prototype (tests/chon_host.test.cjs FR-104)
+{ const q = document.getElementById('rail-tuyet'); if (q) q.innerHTML = String(icon('sparkle')); }
+{ const rail = document.querySelector('#rail'); let tip = null;
+  const an = () => { if (tip) { tip.remove(); tip = null; } };
+  rail.addEventListener('mouseover', (e) => { const a = e.target.closest('[data-tip]'); an(); if (!a || !rail.contains(a)) return;
+    const r = a.getBoundingClientRect(), phai = document.documentElement.classList.contains('rail-phai');
+    tip = document.createElement('div'); tip.className = 'rail-tip'; tip.setAttribute('aria-hidden', 'true'); tip.textContent = a.dataset.tip; tip.style.top = (r.top + r.height / 2) + 'px';
+    if (phai) tip.style.right = (innerWidth - r.left + 8) + 'px'; else tip.style.left = (r.right + 8) + 'px'; document.body.appendChild(tip); });
+  rail.addEventListener('mouseleave', an); rail.addEventListener('click', an); rail.addEventListener('scroll', an); }
 addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand-theo]').forEach((a) => { const o = a.querySelector(':scope > .ico'); if (o) o.outerHTML = String(brandTheo(a.dataset.brandTheo)); }));
 </script>
 </head>
@@ -157,6 +182,7 @@ addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand
   <a class="rail-item muc" href="#ssh" data-id="ssh" data-man="ssh" data-tip="SSH ⌘3"><i data-ico="terminal"></i><span class="chu">SSH</span><span class="count n-ssh" id="n-ssh"></span></a>
   <a class="rail-item muc" href="#api" data-id="api" data-man="api" data-tip="API ⌘5"><i data-brand="postman"></i><span class="chu">API</span></a>
   <div class="rail-sep"></div>
+  <button type="button" class="rail-nut fr-quet" id="rail-tuyet" aria-label="Clear settled snow" data-tip="Clear settled snow" hidden></button>
   <a class="rail-item" id="rail-tim" href="#find" data-id="find" data-tip="Find any action ⌘⇧P"><i data-ico="search"></i><span class="chu">Find</span></a>
   <a class="rail-item muc muc-duoi" href="#setup" data-id="setup" data-man="cai-dat" data-tip="Setup ⌘,"><i data-ico="gear"></i><span class="chu">Setup</span></a>
   </nav><div class="ssh-nav" id="ssh-nav">
@@ -271,7 +297,7 @@ if (PHU) window.hoiClaude = (chu) => {
 // Mỗi chỗ đặt hash tự đổi cai-dat → setup (test trích riêng từng hàm nên không dùng hàm phụ chung).
 // vua: các trang vừa được cho nạp lại (đổi workspace), tài liệu cũ sắp mất nên không gọi vào nó
 function chuyen(man, vua) {
-  const ly = lyAn(man);
+  const ly = lyAn(man), cu = document.body.dataset.man;
   if (ly) {
     window.baoNho(ly); const d = document.body.dataset.man, o = d && d !== man && !lyAn(d);
     if (!o) man = dauHien();
@@ -285,6 +311,7 @@ function chuyen(man, vua) {
   window.napKhung && window.napKhung(man);
   document.querySelectorAll('section.man').forEach(s => s.classList.toggle('dang', s.id === 'man-' + man));
   document.querySelectorAll('aside a.muc').forEach(a => { a.classList.toggle('dang', a.dataset.man === man); a.classList.toggle('on', a.dataset.man === man); });  // FR-168: .on của prototype
+  window.veNen && window.veNen(cu);  // AC-666: nền tối chỉ theo màn đang hiện
   if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.veThieu && f.contentWindow.veThieu(); f.contentWindow.khiMo && f.contentWindow.khiMo(); } catch {} });
   // FR-101: Công cụ vừa mở theo env chung (đổi ở Công cụ khác), rồi tô viền theo env của màn này
   if (!vua) document.querySelectorAll('section.dang iframe').forEach(f => { try { f.contentWindow.nhanEnv && f.contentWindow.nhanEnv(envNho()); } catch {} });
@@ -354,7 +381,7 @@ const RAIL_MA = ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'];
 const railXep = (t) => { const r = t.slice(); RAIL_MA.forEach((m, i) => { if (r.includes(m)) return; let j = -1; for (let k = i - 1; k >= 0 && j < 0; k--) j = r.indexOf(RAIL_MA[k]); r.splice(j + 1, 0, m); }); return r; };
 const gdRail = () => {
   let k = {}; try { k = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}') || {}; } catch {}
-  const lop = document.documentElement.classList; lop.toggle('rail-icon', k.rail === 'icon'); lop.toggle('rail-phai', k.rail_ben === 'phai'); lop.toggle('ben-phai', k.ben === 'phai');
+  const lop = document.documentElement.classList; lop.add('rail-icon'); lop.toggle('rail-phai', k.rail_ben === 'phai'); lop.toggle('ben-phai', k.ben === 'phai');
   const t = (Array.isArray(k.thu_tu) ? k.thu_tu : []).filter((m, i, l) => RAIL_MA.includes(m) && l.indexOf(m) === i), ds = railXep(t);
   const nut = ds.map((m) => document.querySelector(`aside a.muc[data-man=${m}]`)), moc = document.querySelector('#rail .rail-sep'), dang = [...moc.parentNode.querySelectorAll('.muc')].filter((n) => nut.includes(n));
   if (nut.some((n, i) => dang[i] !== n)) nut.forEach((n) => moc.parentNode.insertBefore(n, moc));  // thứ tự DOM cũng là thứ tự Tab
@@ -368,12 +395,176 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
 // Theme phái sinh (data-troi, vd Storm: data-theme frost + data-troi storm, AC-653) không có tuyết.
 // đổi theme, snow, motion lúc chạy (sự kiện jig-theme của ui/theme-dau.js) hay hệ thống bật giảm chuyển động thì tạo, gỡ theo. Ở màn SSH tuyết nổi trên terminal (z-index 2, pointer-events:none; Authority 2026-12-15 đảo D-F3).
 {
-  let tuyet = null;
+  let tuyet = null, lopDong = null;
+  // AC-669 (D-T8): nút #rail-tuyet hiện khi và chỉ khi có .fr-dong và màn khác SSH (ngay từ lúc lớp mới tạo); đổi màn thì xét lại qua MutationObserver trên body[data-man]
+  const nutDong = document.getElementById('rail-tuyet');
+  const veNut = () => { if (nutDong) nutDong.hidden = !(lopDong && document.body.dataset.man !== 'ssh'); };
   const giam = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  // AC-676 (FR-310, D-T13): tuyết đọng là heightmap trên canvas.fr-dong. Mảng cao theo cột 2 CSS px (Float32Array), trần riêng từng cột 14–24 px theo noise tần thấp
+  // (lúc đầy vẫn nhấp nhô, không thành dải phẳng). Mỗi tick (setTimeout nối 500 ms, ≤ 2 Hz; không rAF, không setInterval) bồi 1–3 cục Gauss ở x ngẫu nhiên có trọng số
+  // noise, lở khi hai cột kề chênh > 1,2 px, rồi vẽ một lần. Trung bình bám đích D(t) = T − (T − 4)·e^(−t/225 s) (T: trung bình trần): nhanh lúc đầu, chậm dần, đầy sau ~15 phút.
+  // Giờ t chỉ cộng theo tick (ẩn trang, ở SSH, có ngăn kéo/hộp thoại — body.co-nen, AC-677 — không tính). Dừng hẳn hẹn khi đầy, trang ẩn, ở SSH, có co-nen, lớp bị gỡ; tiếp khi hết điều kiện. Không lưu ở đâu (D-T6).
+  const CAO = 24, BUOC = 2, NHIP = 500, TAU = 225, LO = 1.2;  // trần tuyệt đối, bề rộng cột (CSS px), nhịp tick (ms), hằng thời gian (s), ngưỡng lở (px)
+  let cot = null, tran = null, pha = null, lap = null, tg = 0, day = false, henDong = null, rong = 0, tl = 1, quanCo = null, bong = [], caoView = 0, daCham = null;  // daCham: x bông chạm, chỉ ghi khi hook jigDongThu chạy
+  const noi = (x, k) => .5 + .5 * (.5 * Math.sin(x / 97 + pha[k]) + .3 * Math.sin(x / 41 + pha[k + 1]) + .2 * Math.sin(x / 17 + pha[k + 2]));  // noise 1D [0,1]: 3 sin lệch pha
+  const tranCot = (i) => Math.min(CAO, 14 + 10 * noi(i * BUOC, 3));
+  const mau = (k) => { try { return getComputedStyle(document.documentElement).getPropertyValue(k).trim(); } catch { return ''; } };
+  // Bộ đệm theo bề rộng #view, DPR ≤ 2. Đổi rộng: nội suy lại mảng (giữ hình, không về 0), trần tính lại theo chỗ mới, vẽ lại một lần (kể cả khi đã đầy)
+  const doiCo = () => {
+    if (!lopDong) return;
+    docBong();
+    const v = document.getElementById('view'), w = Math.max(BUOC, Math.round((v && v.clientWidth) || 1200)), r = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+    if (w === rong && r === tl && cot) return;
+    const n = Math.ceil(w / BUOC) + 1, cu = cot, moi = new Float32Array(n);
+    tran = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      tran[i] = tranCot(i);
+      if (cu && cu.length > 1) { const p = i * (cu.length - 1) / Math.max(1, n - 1), a = Math.floor(p), b = Math.min(cu.length - 1, a + 1); moi[i] = Math.min(tran[i], cu[a] + (cu[b] - cu[a]) * (p - a)); }
+    }
+    cot = moi; rong = w; tl = r;
+    if (cu && cu.length > 1) lo();  // thu hẹp làm dốc hơn: lở lại cho chênh kề ≤ ngưỡng
+    lopDong.width = Math.round(w * r); lopDong.height = Math.round(CAO * r);
+    veDong();
+  };
+  // Lở: quét đổi chiều tới khi mọi cặp kề chênh ≤ ngưỡng (tối đa 24 lượt); mỗi cặp vượt thì chuyển nửa phần vượt sang cột thấp (không quá trần cột thấp)
+  const lo = () => {
+    const n = cot.length;
+    for (let l = 0; l < 24; l++) {
+      let doi = false;
+      for (let k = 0; k < n - 1; k++) {
+        const i = l % 2 ? n - 2 - k : k, d = cot[i] - cot[i + 1];
+        if (Math.abs(d) <= LO) continue;
+        const c = d > 0 ? i : i + 1, t = d > 0 ? i + 1 : i, m = Math.min((Math.abs(d) - LO) / 2, tran[t] - cot[t]);
+        if (m <= .01) continue;  // phần vượt rất nhỏ: bỏ (ngưỡng 1,2 còn dư tới 1,5), khỏi quét vô ích
+        cot[c] -= m; cot[t] += m; doi = true;
+      }
+      if (!doi) break;
+    }
+  };
+  // AC-678 (FR-310, Q-T10): bồi tại chỗ bông .gan/.giua chạm mặt đống. Toạ độ bông đọc MỘT lần lúc dựng/resize (doiCo): getComputedStyle(i).boxShadow đã đổi vw/vh ra px,
+  // cỡ hạt, --fr-troi, chiều cao #view, innerHeight (= 100vh, quãng rơi một chu kỳ). Mỗi tick chỉ đọc pha animation (currentTime, delay, duration; không đọc layout).
+  // Bông ở pha q ∈ [0,1): y = (y0 + q·H) mod H, x = x0 + trôi·tri(q) (keyframe frTuyet). Chạm khi đáy bông qua mặt đống (caoView − cot) trong (q1 − Δ, q1], Δ = 500 ms / chu kỳ.
+  // Không đọc được (engine khác định dạng, chưa có animation): lùi về bồi ngẫu nhiên thuần (AC-676). Lớp xa (.xa) không tính.
+  const docBong = () => {
+    bong = [];
+    const v = document.getElementById('view'); caoView = (v && v.clientHeight) || 0;
+    const H = globalThis.innerHeight || caoView;
+    if (!tuyet || !caoView || !H) return;
+    for (const el of tuyet.querySelectorAll('.gan, .giua')) {
+      try {
+        const st = getComputedStyle(el), sz = parseFloat(st.width) || 0, troi = parseFloat(st.getPropertyValue('--fr-troi')) || 0, ds = [];
+        // Tách theo dấu phẩy ngoài ngoặc (màu rgba có phẩy); cặp px đầu của mỗi bóng là toạ độ. Bản sao −100vh (y < 0) cùng pha với bản gốc: bỏ
+        for (const p of String(st.boxShadow || '').split(/,(?![^(]*\))/)) { const m = p.match(/(-?[\d.]+)px\s+(-?[\d.]+)px/); if (m && +m[2] >= 0) ds.push([+m[1] + sz / 2, +m[2] + sz]); }
+        if (ds.length) bong.push({ el, troi, ds, H });
+      } catch {}
+    }
+  };
+  const tri = (q) => (q < .25 ? 4 * q : q < .75 ? 2 - 4 * q : 4 * q - 4);  // trôi x theo frTuyet: 0 → +1 (25%) → 0 → −1 (75%) → 0
+  const phaBong = (b) => {
+    try {
+      const a = b.el.getAnimations && b.el.getAnimations()[0]; if (!a || a.currentTime == null) return null;
+      const g = a.effect.getComputedTiming(), T = +g.duration; if (!(T > 0)) return null;
+      return { q: ((((+a.currentTime - (+g.delay || 0)) % T) + T) % T) / T, T };
+    } catch { return null; }
+  };
+  // Chỉ số cột các bông chạm trong khoảng tick kết thúc ở (bây giờ − lui giây); null nếu không đọc được pha bông nào
+  const cham = (lui) => {
+    let ra = null;
+    const n = cot.length, kep = (x) => Math.max(0, Math.min(n - 1, Math.round(x / BUOC)));
+    for (const b of bong) {
+      const p = phaBong(b); if (!p) continue;
+      ra = ra || [];
+      const q1 = (((p.q - lui * 1000 / p.T) % 1) + 1) % 1, q0 = q1 - NHIP / p.T;
+      for (const [x0, y0] of b.ds) {
+        let q = 0, x = x0;
+        for (let k = 0; k < 2; k++) { q = ((((caoView - cot[kep(x)] - y0) / b.H) % 1) + 1) % 1; x = x0 + b.troi * tri(q); }  // pha chạm, rồi chỉnh x theo trôi tại pha đó
+        if (x < 0 || x > rong) continue;  // bông ngoài bề rộng #view (100vw > #view): bị cắt, không bồi
+        if ((q > q0 && q <= q1) || (q > q0 + 1 && q <= q1 + 1)) { ra.push(kep(x)); if (daCham) daCham.push(x); }
+      }
+    }
+    return ra;
+  };
+  const gauss = (i, s, a) => { const n = cot.length; for (let j = Math.max(0, Math.floor(i - 3 * s)); j <= Math.min(n - 1, Math.ceil(i + 3 * s)); j++) cot[j] = Math.min(tran[j], cot[j] + a * Math.exp(-((j - i) ** 2) / (2 * s * s))); };
+  const boi = (lui = 0) => {
+    tg += NHIP / 1000;
+    const n = cot.length;
+    let tong = 0, tongTran = 0;
+    for (let i = 0; i < n; i++) { tong += cot[i]; tongTran += tran[i]; }
+    const T = tongTran / n, thieu = (T - (T - 4) * Math.exp(-tg / TAU)) * n - tong, ch = bong.length ? cham(lui) : null;
+    // Có toạ độ bông: phần lớn lượng thiếu bồi tại chỗ chạm (cục cao ≤ 3 px, lở dàn ra); cục ngẫu nhiên chỉ bù một phần tư (bông lớp xa, bụi). Không có: 1–3 cục ngẫu nhiên như AC-676
+    if (ch && ch.length && thieu > 0) for (const i of ch) { const s = 3 + Math.random() * 2; gauss(i, s, Math.min(3, .9 * thieu / (ch.length * s * 2.5066)) * (.7 + .3 * Math.random())); }
+    const con = ch ? thieu * .25 : thieu, so = ch ? 1 : 1 + Math.floor(Math.random() * 3);
+    for (let c = 0; c < so && con > 0; c++) {
+      let i = 0;
+      for (let thu = 0; thu < 8; thu++) { i = Math.floor(Math.random() * n); if (Math.random() < .15 + .85 * noi(i * BUOC, 0)) break; }
+      const s = 2 + Math.random() * 4;
+      gauss(i, s, Math.min(1.2, con / (so * s * 2.5066)) * (.6 + .4 * Math.random()));
+    }
+    lo();
+    tong = 0; for (let i = 0; i < n; i++) tong += cot[i];
+    if (tong / n >= T - .3 || tg >= 1200) day = true;
+  };
+  // Vẽ: mép trên cong (quadraticCurveTo qua trung điểm cột), thân gradient trắng sang xám lạnh pha lam, viền sáng 1 px có quầng, vệt lam mảnh dưới viền, vài điểm lấp lánh.
+  // Màu đọc từ token theme (kiem_mau AC-260 cấm màu thô cả trong JS); độ mờ bằng globalAlpha (thân ≤ .85 để nội dung dưới còn lờ mờ)
+  const veDong = () => {
+    const c = lopDong && lopDong.getContext ? lopDong.getContext('2d') : null, trang = mau('--fr-snow'), xam = mau('--accent-2'), lam = mau('--info-ink');
+    if (!c || !cot || !trang) return;
+    const n = cot.length, y = (i) => CAO - cot[i];
+    let dinh = 0; for (let i = 0; i < n; i++) dinh = Math.max(dinh, cot[i]);
+    c.setTransform(tl, 0, 0, tl, 0, 0); c.clearRect(0, 0, rong, CAO);
+    if (dinh <= 0) return;
+    const mep = (dy) => { c.beginPath(); c.moveTo(0, y(0) + dy); for (let i = 1; i < n; i++) c.quadraticCurveTo((i - 1) * BUOC, y(i - 1) + dy, (i - .5) * BUOC, (y(i - 1) + y(i)) / 2 + dy); c.lineTo(rong, y(n - 1) + dy); };
+    mep(0); c.lineTo(rong, CAO); c.lineTo(0, CAO); c.closePath();
+    const g = c.createLinearGradient(0, CAO - dinh, 0, CAO); g.addColorStop(0, trang); g.addColorStop(.3, trang); g.addColorStop(1, xam || trang);
+    c.globalAlpha = .85; c.fillStyle = g; c.fill();
+    if (lam) { const g2 = c.createLinearGradient(0, CAO - dinh, 0, CAO); g2.addColorStop(0, 'transparent'); g2.addColorStop(1, lam); c.globalAlpha = .3; c.fillStyle = g2; c.fill(); }
+    c.globalAlpha = 1; c.lineWidth = 1; c.strokeStyle = trang; if (lam) { c.shadowColor = lam; c.shadowBlur = 4; }
+    mep(0); c.stroke(); c.shadowBlur = 0;
+    if (lam) { c.globalAlpha = .35; c.strokeStyle = lam; mep(2); c.stroke(); }
+    c.fillStyle = trang;
+    for (const x of lap) { const i = Math.min(n - 1, Math.round(x * rong / BUOC)); if (cot[i] < 3) continue; c.globalAlpha = .35 + .65 * Math.random(); c.fillRect(i * BUOC, y(i) + 1 + (i % 3), 1, 1); }
+    c.globalAlpha = 1;
+  };
+  const dungDong = () => { if (henDong !== null) clearTimeout(henDong); henDong = null; };
+  const chayDong = () => {
+    if (!lopDong || day || document.hidden || document.body.dataset.man === 'ssh' || document.body.classList.contains('co-nen') || typeof setTimeout !== 'function') { dungDong(); return; }
+    if (henDong === null) henDong = setTimeout(tickDong, NHIP);
+  };
+  const tickDong = () => { henDong = null; if (!lopDong || !cot) return; boi(); veDong(); chayDong(); };
+  // Tạo canvas mới: lúc bật có sẵn nền ~4 px nhiễu (trung bình 3–5 px); nút xoá (AC-669, Q-T11) tạo với mọi cột 0 rồi tích lại
+  const taoDong = (nen) => {
+    lopDong = document.createElement('canvas'); lopDong.className = 'fr-dong'; lopDong.setAttribute('aria-hidden', 'true'); tuyet.after(lopDong);
+    pha = Array.from({ length: 6 }, () => Math.random() * 6.2832); lap = Array.from({ length: 12 }, () => Math.random());
+    cot = null; rong = 0; tg = 0; day = false; doiCo();
+    if (nen) { for (let i = 0; i < cot.length; i++) cot[i] = Math.min(tran[i], 3 + 1.4 * noi(i * BUOC, 0) + .5 * Math.random()); veDong(); }
+    try { quanCo = new ResizeObserver(doiCo); quanCo.observe(document.getElementById('view')); } catch { quanCo = null; }
+  };
+  const goDong = () => { dungDong(); try { if (quanCo) quanCo.disconnect(); } catch {} quanCo = null; lopDong.remove(); lopDong = null; cot = null; };
+  let xoaSach = false;
   const veTuyet = () => {
     const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
     if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
     else if (!bat && tuyet) { tuyet.remove(); tuyet = null; }
+    // AC-668 (D-T1, D-T6, D-T12): tuyết đọng ngay sau .fr-tuyet khi đủ điều kiện tuyết và có html.jig-tuyet-dong (khoá snow_dong). Biến riêng: bật/tắt
+    // snow_dong không đụng .fr-tuyet. Mảng độ cao chỉ sống trong khối này: gỡ rồi tạo lại (tắt/bật, đổi theme, nạp lại) là mảng mới; đổi màn (kể cả SSH) giữ phần tử và mảng.
+    const dong = bat && h.classList.contains('jig-tuyet-dong');
+    if (dong && !lopDong) taoDong(!xoaSach);
+    else if (!dong && lopDong) goDong();
+    veNut(); chayDong();
+  };
+  // Bấm: gỡ lớp đọng rồi vẽ lại → canvas mới, mọi cột 0 rồi tích lại (Q-T11); .fr-tuyet giữ nguyên; focus ở lại nút (nút vẫn hiện); không lưu gì
+  if (nutDong) nutDong.onclick = () => { if (!lopDong) return; goDong(); xoaSach = true; veTuyet(); xoaSach = false; };
+  // AC-677: cùng observer nghe class của body (co-nen do veNen đặt/gỡ, kể cả khi đổi màn): có nền thì dừng tick, hết nền thì tiếp
+  try { new MutationObserver(() => { veNut(); chayDong(); }).observe(document.body, { attributes: true, attributeFilter: ['data-man', 'class'] }); } catch {}
+  document.addEventListener('visibilitychange', chayDong);
+  // Hook thử (QA, tests): chạy ngay n tick (bồi, lở; dừng sớm khi đầy) rồi vẽ một lần; trả ảnh chụp mảng. Không có lớp đọng: null
+  globalThis.jigDongThu = (n = 0) => {
+    if (!lopDong || !cot) return null;
+    daCham = [];
+    for (let k = 0; k < n && !day; k++) boi((n - 1 - k) * NHIP / 1000);  // tick thứ k lùi về quá khứ: pha bông đi tiếp theo từng tick (AC-678)
+    if (n > 0) veDong();
+    chayDong();  // đầy thì dừng hẹn, chưa đầy mà đủ điều kiện thì giữ một hẹn (như tick thật)
+    return { cot: Array.from(cot), tran: Array.from(tran), t: tg, chay: henDong !== null, day, tl, rong, bong: bong.reduce((a, b) => a + b.ds.length, 0), cham: (() => { const c = daCham; daCham = null; return c; })() };
   };
   addEventListener('jig-theme', veTuyet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
@@ -813,12 +1004,6 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
   };
   // Connections, Activity khai ở hai khối sau: gắn khi cả script đã chạy
   Promise.resolve().then(() => { if (phai && window.ketNoiNut && window.hoatDongNut) phai.append(window.ketNoiNut(document), window.hoatDongNut(document)); });
-  // Hộp, ngăn kéo trong trang của màn: nền tối phủ cả rail và topbar; bấm nền thì đóng hộp (ui/jig.js shadeOn)
-  let nen = null, dongNen = null;
-  window.jigNen = (bat, dong) => {
-    if (bat) { dongNen = dong || null; if (!nen) { nen = tao('div', null, 'jig-nen'); nen.onclick = () => { try { dongNen && dongNen(); } catch {} }; document.body.append(nen); document.body.classList.add('co-nen'); } return; }
-    if (nen) { nen.remove(); nen = null; dongNen = null; document.body.classList.remove('co-nen'); }
-  };
   // Prototype (app.js:186) bỏ full-view mỗi lần đổi màn; trang của màn sống cả khi ẩn (iframe SSH gọi JIG.fullView lúc nạp),
   // nên shell nhớ màn nào xin tràn và chỉ ẩn topbar khi màn đó đang hiện (chuyen gọi veFull)
   const fullMan = new Set();
@@ -827,6 +1012,28 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     fullMan[bat ? 'add' : 'delete'](m); window.veFull(); };
   window.veCrumb();
 })();
+
+// AC-666 (nền theo khung sở hữu): hộp, ngăn kéo trong trang của màn phủ nền tối lên rail và topbar (ui/jig.js shadeOn gửi kèm window của khung).
+// Shell nhớ màn nào đang có hộp (màn → close của hộp trên cùng) và chỉ hiện .jig-nen khi màn ĐANG HIỆN có hộp; chuyen() gọi veNen mỗi lần đổi màn
+// (rail, denTu, hoiClaude, ap/denMan, hashMan, jigMoSetup, apDungVai): rời màn có hộp thì nền ẩn, hộp vẫn còn, quay về thì nền hiện lại.
+// Bấm nền, Esc ở shell: đóng hộp của màn đang hiện. Khung khác có hộp thì nền của nó vẫn giữ. Dùng globalThis (test chạy khối không có window).
+(function () {
+  const G = globalThis, nenMan = new Map();
+  let nen = null;
+  const manCua = (w) => { let m = document.body.dataset.man; try { const s = w && w.frameElement && w.frameElement.closest('section.man'); if (s) m = s.id.replace(/^man-/, ''); } catch {} return m; };
+  const dongHien = () => { const d = nenMan.get(document.body.dataset.man); try { d && d(); } catch {} };
+  // cu: màn vừa rời (chuyen). Phần tử đang focus của khung đó nằm trong hộp, ngăn kéo thì blur, để Enter, Space không bấm nút của hộp không thấy.
+  G.veNen = (cu) => {
+    const m = document.body.dataset.man;
+    if (cu && cu !== m && nenMan.has(cu)) { try { const f = document.querySelector('#man-' + cu + ' iframe'), a = f && f.contentDocument && f.contentDocument.activeElement; if (a && a.closest && a.closest('.backdrop,.drawer-wrap')) a.blur(); } catch {} }
+    if (nenMan.has(m)) { if (!nen) { nen = document.createElement('div'); nen.className = 'jig-nen'; nen.onclick = dongHien; document.body.append(nen); document.body.classList.add('co-nen'); } return; }
+    if (nen) { nen.remove(); nen = null; document.body.classList.remove('co-nen'); }
+  };
+  G.jigNen = (bat, dong, w) => { const m = manCua(w); if (bat) nenMan.set(m, dong || null); else nenMan.delete(m); G.veNen(); };
+  // Esc gõ ở shell (sau khi bấm ra ngoài khung) khi có nền: hộp riêng của shell (Bảng lệnh, Connections, Activity…) đã preventDefault thì bỏ qua
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nen && !e.defaultPrevented) { e.preventDefault(); dongHien(); } });
+})();
+// AC-666 hết
 
 (function () {
   [['#ct-khung', '/cho', 'Waiting on me'], ['#jk-khung', '/jenkins', 'Jenkins'], ['#gt-khung', '/git', 'Git'], ['#ar-khung', '/argo', 'Argo'], ['#sm-khung', '/secret', 'Fetch Secrets'], ['#ssh-khung', '/ssh', 'SSH'], ['#ap-khung', '/api', 'API'], ['#cd-khung', '/cai-dat', 'Setup']].forEach(([k, duong, ten]) => { document.querySelector(k).innerHTML = `<iframe ${duong === '/ssh' && PHU ? 'data-phu' : LUOI.includes(duong) || PHU ? 'data-src' : 'src'}="${duong === '/ssh' && PHU ? '' : duongKhung(duong).replace(/&/g, '&amp;')}" title="${ten}" ${duong === '/ssh' ? 'allow="clipboard-read; clipboard-write"' : ''} style="width:100%;height:640px;border:0;display:block"></iframe>`; });
@@ -1174,6 +1381,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     if (window.WS && window.WS.ds.length && cuaSoWs()) ra.push(['Open in new window', '', () => window.jigMoCua(), true]);
     let es = []; try { es = (w && w.envDs && w.envDs()) || []; } catch {}
     es.forEach((e) => ra.push(['Environment: ' + e.toUpperCase(), '', () => { try { w.chonEnvTay(e); } catch {} }]));
+    const nt = document.getElementById('rail-tuyet'); if (nt && !nt.hidden) ra.push(['Clear settled snow', '', () => nt.click()]);  // AC-669 (D-T9): chỉ khi nút hiện, cùng hành vi
     return ra;
   };
   const taiLai = () => { const n = window.soChuaLuu(); if (!n || confirm(n + (n === 1 ? ' unsaved file' : ' unsaved files') + ' will be lost. Reload the window?')) location.reload(); };

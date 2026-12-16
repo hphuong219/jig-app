@@ -1,0 +1,12 @@
+# Hợp đồng SSH với chủ khác
+- 2026-12-02 [AC-336] Ports Midnight là hộp modal sh.js ports() (chuột phải tab terminal, Bảng lệnh). Cầu không có `loi` riêng từng tunnel: chỉ `dut`.
+- 2026-12-02 [AC-336] Bảng Forwarded: .sh-pt, data-id/data-luu, data-keep/data-again/data-close/data-mo/data-quen, GET kèm &kiem=1.
+- 2026-12-02 [AC-337] Form thêm cổng `[data-f]` có data-k/m/x/d/tu/goi/nhan-dich/add; Look again `[data-nghe-moi]`.
+- 2026-12-02 [AC-338] Badge `.sh-tabs [data-ports]` theo curHost(). phien[h].cong của /ssh/trang-thai đếm cả tunnel đã đứt; dut chỉ tính lại ở GET /ssh/cong&kiem=1.
+- 2026-12-02 [AC-338] Vì vậy sh.js hỏi kiem=1 khi số/ket_noi/dut đổi, sau take() trong Ports, mỗi 15 nhịp cho Host có cong>0. Đổi luật đếm: sửa watchPorts/seePorts.
+- 2026-12-15 SSH chỉ ghi activity.log_event (fa-cau-jenkins.log, CAU_NHAT_KY). Hiện ở màn Activity cần STATUS_KIND (lõi) + HD_TT shell.html (vo).
+- 2026-12-15 [AC-659] SSH không có sét/mưa: luật ẩn ở storm.css (chủ vo), shell.html không có luật .st-set. Đừng thêm lớp phủ ở sh.css.
+- 2026-12-15 [AC-657] /ssh/tach không nạp shell.html (chỉ __CHUNG__): lớp phủ đặt trong ui/chung.js hay theme-dau.js sẽ lọt vào cửa sổ tách.
+- 2026-12-15 [ssh-gitlab-login] Tên phiên trên Host không phụ thuộc Workspace. jig-fork có mac_id riêng (CAU_SSH_DK=~/.config/jig-fork/ssh): không nhận phiên Jig.
+- 2026-12-15 [ssh-gitlab-login] Server tmux `-L jig` dùng chung cho mọi Mac cùng account: set-environment -g lộ sang người khác.
+- 2026-12-15 [Storm Q-S9] xterm lấy token --tm-* (sh-term.js:19, pty.js:40), đổi khi jig-theme/data-theme đổi; phụ thuộc theme khác chỉ ở CSS html[data-theme="frost"].

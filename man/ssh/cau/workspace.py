@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 from cau import activity, config
-from man.ssh.cau import copy_paste, files, mac_tmux, machines, ports, sessions, terminal, workdir
+from man.ssh.cau import copy_paste, files, host_tmux, mac_tmux, machines, ports, sessions, terminal, workdir
 
 
 # ---------------------------------------------------------------- không gian làm việc, tunnel và lệnh lưu sẵn
@@ -287,3 +289,33 @@ def ssh_command_type(host: str, code: str) -> dict:
     if not k.get("loi"):
         activity.log_event("SSH-LENH", host, "go", x["id"])
     return k
+
+
+# AC-672 (D-G16): công tắc theo Host của AC-641 đã bỏ (menu, POST /ssh/gitlab-login, gitlab_tat). Tệp $CAU_SSH_DK/gitlab-login.json cũ không ai đọc.
+
+
+# ---------------------------------------------------------------- AC-645 (FR-301, D-G5): nút «Open GitLab sign-in»
+def gitlab_url_ok(url) -> bool:
+    """Chỉ trang trên đúng máy GitLab của công ty: https, đúng tên máy, không userinfo, không cổng (kể cả :443), không ký tự lạ. Trang kiểm y hệt (sh-lib.js glOk)."""
+    if not isinstance(url, str) or len(url) > 2000 or not re.fullmatch(r"[!-~]+", url) or not url.startswith(host_tmux.GITLAB_ORIGIN + "/"):
+        return False
+    try:
+        u = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return u.scheme + "://" + u.netloc == host_tmux.GITLAB_ORIGIN and u.username is None and u.port is None and "\\" not in url
+
+
+def ssh_gitlab_open(url) -> dict:
+    """Mở trang đăng nhập GitLab (link có mã, AC-674) bằng trình duyệt mặc định của Mac, như argo_sso.open_chrome. Cầu kiểm lại origin: trang bị lừa hay
+    ai đó POST thẳng tới cầu cũng không mở được máy khác. CAU_GITLAB_MO chỉ để test thay /usr/bin/open. Nhật ký không ghi đường dẫn hay mã."""
+    if not gitlab_url_ok(url):
+        activity.log_event("SSH-GITLAB-MO", "tu-choi")
+        return {"loi": "Jig opens only the sign-in page on " + host_tmux.GITLAB_ORIGIN + "."}
+    try:
+        subprocess.run([os.environ.get("CAU_GITLAB_MO") or "/usr/bin/open", url], check=True, capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        activity.log_event("SSH-GITLAB-MO", "loi")
+        return {"loi": "Could not open the browser. Open the link shown in the terminal."}
+    activity.log_event("SSH-GITLAB-MO", "ok")
+    return {"ok": True}

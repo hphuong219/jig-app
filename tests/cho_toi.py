@@ -70,8 +70,8 @@ def param(info, k): return "v1.2" if k == "RC_TAG" else ""
 (T / "goc2/du-an.json").write_text((T / "goc/du-an.json").read_text())
 code = """import json, jenkins_cfm as K
 K.P.of_build = lambda u: ('UAT', 'svc') if '/O/job/UAT/' in u else ('SIT', 'svc') if '/O/job/SIT/' in u else None
-K.mr_read = lambda: {'mr': [dict(pid=1, iid=1, repo='svc', tieu_de='a', sha='s', luc='2026-11-23T01:00:00Z', duoc=True), dict(pid=1, iid=2, repo='svc', nhap=True, duoc=True),
-    dict(pid=1, iid=3, repo='svc', da_duyet=True, duoc=True), dict(pid=1, iid=4, repo='svc', duoc=False), dict(pid=1, iid=5, repo='svc', duoc=None)], 'loi_repo': {'web': 403}}
+K.mr_read = lambda: {'mr': [dict(pid=1, iid=1, repo='svc', tieu_de='a', sha='s', luc='2026-11-23T01:00:00Z', quyen_gop=True, gop='mergeable'), dict(pid=1, iid=2, repo='svc', nhap=True, quyen_gop=True),
+    dict(pid=1, iid=3, repo='svc', da_duyet=True, quyen_gop=True), dict(pid=1, iid=4, repo='svc', quyen_gop=False, duoc=True), dict(pid=1, iid=5, repo='svc', duoc=True)], 'loi_repo': {'web': 403}}
 K.waiting_on_me()
 K.J.hong['jk'] = True
 def hong(): raise K.J.HttpError(503, 'x')
@@ -86,8 +86,9 @@ except (IndexError, ValueError):
 check("FR-50", "cho-toi: chỉ build duyệt được ngay (một input, không tham số, env có bước duyệt, đúng Project); có env, repo, người chạy, giờ bắt đầu",
       a.get("du_an") == "khac" and [(x["so"], x["env"], x["repo"], x["ai"], x["luc"], x["rc_tag"], x["id"]) for x in a.get("build", [])] == [(5, "UAT", "svc", "Phuong", 5000, "v1.2", "ok")], out[-3:])
 check("FR-50", "build do chính người dùng chạy vẫn hiện, có dấu cua_toi (tiêu chí 6)", [x["cua_toi"] for x in a.get("build", [])] == [True], a)
-check("FR-50", "MR: chỉ MR không nháp, chưa duyệt, GitLab cho duyệt; repo đọc lỗi ghi vào mot_phan (tiêu chí 2)",
-      [m["iid"] for m in a.get("mr", [])] == [1] and a.get("mot_phan") == {"gitlab": ["web"]} and a.get("loi") == {}, a)
+check("FR-50", "MR: chỉ MR không nháp mà GitLab cho merge (đã duyệt hay chưa đều hiện), kèm trạng thái merge; repo đọc lỗi ghi vào mot_phan (tiêu chí 2)",
+      [m["iid"] for m in a.get("mr", [])] == [1, 3] and a["mr"][0].get("gop") == "mergeable" and a["mr"][0].get("quyen_gop") is True
+      and a.get("mot_phan") == {"gitlab": ["web"]} and a.get("loi") == {}, a)
 check("FR-50", "mỗi nguồn lỗi riêng một dòng JIG_LOI, không làm hỏng lệnh", b.get("loi") == {"jenkins": "JIG_LOI het_han 401", "gitlab": "JIG_LOI tu_choi 503"} and b.get("build") == [] and b.get("mr") == [], b)
 
 # 3. cầu gom mọi Project

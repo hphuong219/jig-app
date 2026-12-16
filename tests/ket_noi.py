@@ -148,7 +148,7 @@ S.forget()
 sso(-60)
 r = aws()
 kiem("cache quá hạn, sts rc=0: dòng AWS không đỏ, không «expired»", r["tt"] != "loi" and "xpired" not in r["chu"], r, "AC-356")
-kiem("sts gọi đúng profile của sso-session, một lần", [x[:3] for x in sts_goi] == [["sts", "get-caller-identity", "--profile"]] and sts_goi[0][3] == "aeh-dev", sts_goi, "AC-356")
+kiem("sts (boto3, lệnh who) gọi đúng profile của sso-session, một lần", [x[1:3] for x in sts_goi] == [["who", "--profile"]] and sts_goi[0][3] == "aeh-dev", sts_goi, "AC-356")
 kiem("phiên còn dùng được mà không biết hạn phiên: không hiện số phút của access token", r["tt"] == "ok" and r["chu"] == "Working · SSO signed in", r, "AC-356")
 sts_goi.clear()
 sts_rc["rc"] = 255

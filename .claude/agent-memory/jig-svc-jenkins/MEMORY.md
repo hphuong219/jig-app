@@ -1,21 +1,22 @@
 # jig-svc-jenkins
-- 2026-12-02 [AC-342] Drawer Trigger đọc GET /tags?repo= (route jig-svc-git, mới nhất trước) 4 lời gọi song song, giữ <select> (không datalist: Safari lọc datalist theo giá trị đang có nên ô điền sẵn chỉ hiện 1 gợi ý) + option «Other ref…» đổi thành input gõ tay; lỗi GitLab = callout trong [data-tgl].
-- 2026-12-02 [AC-342] Authority: làn nhanh AC-342 «không cần test» (bỏ e2e, đo 1:1); 1:1 drawer trigger1 có thể lệch (thêm option, [data-tgl]) — chưa đo WebKit.
-- 2026-12-02 Bẫy DOM giả: replaceWith xong thì phần tử cũ mất cha, lấy closest('.jk-trow') TRƯỚC khi thay.
-- 2026-12-02 Thử tay trên Mac: GET 127.0.0.1:8301/tags?repo=<svc> cần đúng Project hiện hành (không có thì "This repo is not in the current project."); /mr trả repo của Project đang mở.
-- 2026-12-02 Duyệt build (/cho-duyet, /duyet*, /thay-doi) rời màn Jenkins có chủ ý: FR-176, Q-M3 (bỏ Changes to approve FR-53), D-52; Jenkins chỉ còn link «Review in Waiting» (#cho/jenkins). Đừng coi là hồi quy.
-- 2026-12-02 [AC-343] Rebuild (FR-224) gửi lại param build gốc: cầu tự đọc lại (wf_cfm tham-so), không tin trang; lọc PARAM_SEQ; param khác (APP_REPO_URL…) dùng mặc định job → giong=False → hộp KHÔNG ghi «same parameters». Gate chỉ kiểm RC_TAG/IMAGE_TAG khác rỗng (build_plan gated=GATE_KEYS); Trigger giữ gated=None (mọi giá trị phải qua gate).
-- 2026-12-02 [AC-344] Hộp Rebuild: <input data-rb-k data-rb-v> trong <dl data-rb-params>; trang chỉ gửi `params` khi có ô khác giá trị gốc (y gốc thì cầu tự đọc lại). Kiểm trên trang: PARAM_VALUE, env APPROVAL thì RC_TAG/IMAGE_TAG chỉ giữ gốc hay rỗng; cầu vẫn là chốt cuối.
-- 2026-12-02 [AC-344] JIG.guard (ui/jig.js, không phải của mình) không có hook kiểm ô thêm: gọi guard KHÔNG await (await codeMode() trước), lấy .backdrop cuối rồi addEventListener('input') trên .modal — chạy sau trình nghe của guard nên khoá lại được nút. Touch ID mở lại nút được → kiểm lần cuối sau khi guard trả.
-- 2026-12-02 [AC-344] Đo 1:1: câu trong <p> hộp guard phải là MỘT nút chữ như prototype (chèn <span> giữa câu = lệch nhãn); đổi câu thì thay innerHTML cả <p>.
-- 2026-12-02 [AC-344] jenkins_1_1_dom: so_dom không đáp /tags → callout .jk-tgl; M-J13 (đổi từ M-J12 khi sync jig-app; M-J12 nay là «không tự approve» của PR #5) trong tests/proto/mien_tru.json phủ hẹp (« · on ENV», Other ref…, .jk-tgl). Test đỏ giờ exit 1 sau 500ms (trước treo); chạy ~30s.
-- 2026-12-02 [AC-343] Thêm đường đọc trước guard thì PHẢI thêm đáp giả vào so_dom.cjs VÀ trang_thai.cjs (đo 1:1), không thì jenkins_1_1_dom treo. Đáp params rỗng + giong=true → câu y prototype.
-- 2026-12-03 [sync jig-app 2.0.3] PR #5 contributor (github jig-app): du_an.MANUAL_APPROVE={UAT,PREPROD,PROD} → run_batch trigger xong trả trang_thai "cho_duyet", không autoapprove, không watch; Rebuild đi rebuild→build_plan→begin→run_batch nên cũng không tự approve. AUTO_APPROVE vẫn chứa UAT/PROD (Waiting duyệt được). Test: man/jenkins/tests/khong_tu_duyet.py.
-- 2026-12-03 Test Jenkins trên Mac: rsync bản sao (loại .git) vào ~/jig-check/sync-jenkins, chạy bằng `zsh -l < script` (Mac không có `timeout`; `==` trong zsh -lc bị hiểu là lệnh). Bản sao có xung đột merge ngoài màn (cau/runner.py) thì gỡ dấu xung đột ở bản sao mới import được.
-- 2026-12-08 [AC-370] Bẫy: jenkins_cfm.check() (`kiem jenkins_prod`) không bắt NotSet (chưa đặt địa chỉ → traceback) và SystemExit (skill need() exit 2: thiếu token hay sai dạng userId:apiToken) → connections chỉ ra câu chung «Token is missing or was rejected». Sửa thì CHỈ THÊM khoá JSON, giữ ok/ten/ma/mang/sai_cum (Setup midnight.py:288 đọc ten, vao).
-- 2026-12-08 [AC-374] Jenkins core không lộ quyền theo job (/me, /whoAmI chỉ id, authorities; `buildable` = job bật/tắt). ĐỪNG dò quyền bằng GET {job}/build (Jenkins cũ GET là chạy build). Q-B Authority: không spike, làm cả đường A Blue Ocean `permissions` (start→build, configure→replay) và B liên kết thanh bên HTML (jk.get(url, raw=True)), không nhận ra → null; Authority tự thử ở TEST. Plan: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-jenkins.md
-- 2026-12-08 [AC-374] Bước duyệt env cao của CFM dùng input `submitter` (personas-jig-2026-11-20.md:49,66): quyền Approve = user/nhóm (authorities) trong submitter hoặc admin; không submitter thì = Job/Build.
-- 2026-12-08 [D-77] Authority bỏ phiên PROD; Jenkins: kiểm token PROD khi mở tab PROD, chưa 200 thì tắt Trigger/Replay/Helm/Rebuild/kế hoạch; chọn (b) kiểm quyền Build/Replay theo job. Lệnh quyền mới phải nằm ngoài PAUSE 15 phút (như kiem).
-- 2026-12-08 [AC-373] Đừng đổi khuôn `kiem jenkins_prod` (connections._check, Setup midnight.py:288 đọc ok/ten/ma số HTTP/mang/sai_cum): C-PROD-1 đi lệnh riêng `kiem san_sang` (ma là chuỗi). runner.memo KHÔNG đệm lỗi → đệm C-PROD-1 (5 phút tốt/30 s lỗi) tự giữ trong client.py.
-- 2026-12-08 [AC-359] Hứa với cho: lỗi cụm PROD ở waiting_read đi khoá `cum_loi.prod` (khuôn C-PROD-1), `loi.jenkins` chỉ còn lỗi nonprod; build PROD có `quyen.submit`, `ly_do.submit`, `quyen_luc` (build đã có `luc`). Không thêm kiểu vào runner.BRIDGE_ERROR (lõi). Kiểm token bằng J.token() trước, không gọi need() (sys.exit 2 + in guide).
-- 2026-12-08 [AC-373] Đăng ký prod_access.register('jenkins', client.prod_ready) ở man/jenkins/cau/__init__.py (cau/ và nguon/ không được nạp man/). Trang chỉ gọi /jenkins/quyen khi cluster().cum=='prod' → so_dom.cjs/trang_thai.cjs (SIT..PREPROD) không cần đáp giả.
+
+## Phản xạ
+- Duyệt build đã rời màn Jenkins (FR-176) — không coi là hồi quy → quyet-dinh.md
+- MANUAL_APPROVE: UAT/PREPROD/PROD không tự duyệt, kể cả Rebuild → quyet-dinh.md
+- Đừng dò quyền bằng GET {job}/build (Jenkins cũ chạy build) → bay.md
+- Thêm đường đọc trước guard thì thêm đáp giả vào so_dom.cjs VÀ trang_thai.cjs → bay.md
+- Ô ref Trigger: <select>, không datalist (Safari) → bay.md
+- Không gọi need() để kiểm token (sys.exit 2) — dùng J.token() → bay.md
+- Không đổi khuôn `kiem jenkins_prod`, chỉ thêm khoá; C-PROD-1 đi `kiem san_sang` → hop-dong.md
+- Lỗi cụm PROD cho Waiting đi `cum_loi.prod` → hop-dong.md
+- Test trên Mac: rsync bản sao, `zsh -l < script` → thu.md
+
+## Chỉ mục
+- quyet-dinh.md — quyết định Authority còn hiệu lực (FR-176, Rebuild, MANUAL_APPROVE, D-77, Q-B, submitter); mở trước khi đề xuất AC.
+- bay.md — bẫy DOM, guard, đo 1:1, quyền Jenkins, need(), runner.memo; mở mọi phiên LÀM.
+- hop-dong.md — /tags, kiem jenkins_prod, kiem san_sang, khoá hứa với cho, prod_access; mở khi sửa chỗ chủ khác dựa vào.
+- thu.md — thử tay /tags, jenkins_1_1_dom và M-J13, test trên Mac; mở trước khi chạy test.
+- nhat-ky.md — hàng chờ ghi thô; không cần đọc.
+
+## Đang dở
+- 2026-12-02 [AC-342] Đo 1:1 drawer Trigger trên WebKit chưa làm (có thể lệch: option thêm, [data-tgl]).

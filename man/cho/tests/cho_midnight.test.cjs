@@ -104,7 +104,7 @@ test('FR-174 (AC-267) hash thắng store; nguồn lỗi thì số rail «?» và
   bam(s.$('.ch-loi [data-setup]')); assert.equal(S.shell.location.hash, '#setup/connections', 'token hỏng: về Setup › Connections');
   assert.ok(s.$('[data-n=gitlab]').classList.contains('zero'));
   assert.equal(s.txt('.ch-empty b'), 'Nothing waiting on you in GitLab');
-  assert.equal(s.txt('.ch-empty span'), 'No merge request needs your approval.');
+  assert.equal(s.txt('.ch-empty span'), 'No open merge request you can merge.');
   assert.equal(s.txt('.ch-empty a'), 'Open GitLab');
 });
 
@@ -163,6 +163,8 @@ test('FR-176 (AC-269) hàng build như prototype; build mới tích sẵn; Appro
   assert.equal(s.txt('.ch-bar>span'), '2 of 2 selected on UAT');
   assert.equal(s.txt('.ch-bar .ch-hint'), 'approved builds continue to Helm Deploy');
   assert.equal(s.txt('[data-apv]'), 'Approve 2 on UAT'); assert.equal(s.txt('[data-rej]'), 'Reject 2');
+  assert.deepEqual(s.$$('.ch-bar button').map((b) => b.getAttribute('data-apv') !== null ? 'apv' : b.getAttribute('data-rej') !== null ? 'rej' : '?'), ['apv', 'rej'], 'Approve trước Reject');
+  assert.ok(s.$$('.ch-bar .btn').every((b) => b.classList.contains('sm')), 'nút trên thanh chọn cỡ sm');
   bam(s.$('[data-apv]')); await ngat();
   const m = s.$('.modal');
   assert.equal(m.querySelector('h2').textContent, 'Approve 2 builds on UAT');
@@ -275,28 +277,22 @@ test('FR-177 (AC-270) đang gửi Approve thì không đọc lại; lượt đ�
   assert.equal(s.txt('.ch-jempty b'), 'No builds waiting for approval on UAT');
 });
 
-test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên cùng; Approve một MR có hộp (M-W1), không mã; MR vừa duyệt ở lại để Merge; Merge khoá kèm lý do; hộp Merge như prototype (D-16)', async (t) => {
-  const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': DOC(), '/cho/mr/duyet': { kq: [{ pid: 7, iid: 1, ten: 'cfm-api !1', ok: true }] }, '/cho/mr/gop': { ok: true, ten: 'cfm-api !1', dich: 'main' } } });
+test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên cùng; không có Approve; mỗi MR có Merge, Close; Merge khoá kèm lý do; hộp Merge như prototype (D-16); Close có hộp danger', async (t) => {
+  const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [MR(1, { gop: 'mergeable', nguoi_duyet: ['Thu Tran', 'Huy Pham'] }), MR(2, { pipeline: 'failed', luc: new Date(NOW - 200 * 6e4).toISOString() })] }), '/cho/mr/gop': { ok: true, ten: 'cfm-api !1', dich: 'main' }, '/cho/mr/dong': { ok: true } } });
   assert.deepEqual(s.$('.row.head.ch-grow').children.map((c) => c.textContent), ['', 'Merge request', 'Author', 'Pipeline', 'Approvals', 'Waiting', 'Actions']);
   const rows = s.$$('label.ch-grow');
   assert.deepEqual(rows.map((r) => r.getAttribute('data-k')), ['cfm-api !2', 'cfm-api !1']);
   assert.ok(rows[0].querySelector('.ch-age').classList.contains('warn'), '≥ 120 phút: vàng');
+  assert.equal(s.$$('[data-act=approve],[data-apv],.ch-done').length, 0, 'không còn Approve');
+  assert.deepEqual(rows.map((r) => r.querySelectorAll('.ch-act button').map((b) => b.textContent.trim())), [['Merge', 'Close'], ['Merge', 'Close']]);
   assert.equal(rows[0].querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Pipeline failed'); assert.ok(rows[0].querySelector('[data-act=merge]').disabled);
-  assert.equal(rows[1].querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Needs 1 more approval');
+  assert.equal(rows[1].querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Ready to merge');
+  assert.ok(rows[0].querySelector('[data-act=close]').classList.contains('danger'));
   assert.equal(s.txt('.ch-bar>span'), '0 of 2 selected', 'MR không tích sẵn');
-  assert.equal(s.txt('.ch-bar .ch-hint'), 'approving does not merge · classforme');
-  bam(rows[1].querySelector('[data-act=approve]')); await ngat();
-  const m = s.$('.modal');
-  assert.equal(m.querySelector('h2').textContent, 'Approve 1 merge request');
-  assert.ok(!m.querySelector('[data-c]'), 'GitLab không hỏi mã (Q-M2)');
-  bam(m.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
-  assert.deepEqual(posts('/cho/mr/duyet')[0].body, { muc: [{ pid: 7, iid: 1, sha: 's1' }] });
-  const r1 = s.$('[data-k="cfm-api !1"]');
-  assert.equal(r1.querySelector('.ch-done').getAttribute('data-tip'), 'You approved'); assert.equal(r1.querySelector('.ch-act .badge.ok').textContent, 'Approved');
-  assert.equal(r1.querySelector('[data-act=merge]').parentNode.getAttribute('data-tip'), 'Ready to merge');
-  assert.ok(toasts(s).includes('Approved 1 merge request · 1 ready to merge'));
-  assert.equal(s.txt('[data-n=gitlab]'), '1');
-  bam(r1.querySelector('[data-act=merge]')); await ngat();
+  assert.equal(s.txt('.ch-bar .ch-hint'), 'classforme');
+  assert.deepEqual(s.$$('.ch-bar button').map((b) => [b.textContent.trim(), b.hasAttribute('disabled')]), [['Merge', true], ['Close', true]], 'thanh chọn: Merge trước Close, khoá khi chưa chọn');
+  assert.ok(s.$$('.ch-bar .btn').every((b) => b.classList.contains('sm')), 'mọi nút trên thanh chọn cỡ sm (Open GitLab screen, Merge, Close)');
+  bam(rows[1].querySelector('[data-act=merge]')); await ngat();
   const mm = s.$$('.modal').at(-1);
   assert.equal(mm.querySelector('h2').textContent, 'Merge cfm-api !1');
   assert.match(mm.textContent, /f\/1 → main\. A merge cannot be undone\./);
@@ -308,6 +304,31 @@ test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên c�
   bam(ok); await ngat(); t.mock.timers.tick(420); await ngat();
   assert.deepEqual(posts('/cho/mr/gop')[0].body, { pid: 7, iid: 1, sha: 's1', nhanh: 'main' });
   assert.ok(!s.$('[data-k="cfm-api !1"]')); assert.ok(toasts(s).includes('Merged cfm-api !1 into main'));
+  bam(s.$('[data-k="cfm-api !2"] [data-act=close]')); await ngat();
+  const mc = s.$$('.modal').at(-1);
+  assert.ok(mc.classList.contains('danger') || mc.querySelector('.danger'), 'hộp danger');
+  assert.equal(mc.querySelector('h2').textContent, 'Close cfm-api !2?');
+  assert.match(mc.textContent, /The branch f\/2 stays\. Anyone can reopen it on GitLab\./);
+  bam(mc.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); t.mock.timers.tick(420); await ngat();
+  assert.deepEqual(posts('/cho/mr/dong')[0].body, { pid: 7, iid: 2 });
+  assert.ok(!s.$('[data-k="cfm-api !2"]')); assert.ok(toasts(s).includes('Closed cfm-api !2'));
+});
+
+test('FR-178 tab GitLab chọn nhiều: chọn tất cả, Merge N chỉ tính MR merge được, Close N một hộp, gửi lần lượt; MR hỏng ở lại kèm toast lỗi', async (t) => {
+  const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [MR(1, { gop: 'mergeable', nguoi_duyet: ['Thu Tran', 'Huy Pham'] }), MR(2), MR(3, { gop: 'mergeable', nguoi_duyet: ['a', 'b'] })] }),
+    '/cho/mr/dong': (u, o) => (JSON.parse(o.body).iid === 2 ? { loi: 'GitLab refused. Nothing was closed.' } : { ok: true }) } });
+  const all = s.$('.ch-bar [data-all]'); all.checked = true; all.onchange(); await ngat();
+  assert.equal(s.txt('.ch-bar>span'), '3 of 3 selected');
+  assert.equal(s.txt('.ch-bar .ch-hint'), '2 ready to merge · classforme');
+  assert.deepEqual(s.$$('.ch-bar button').map((b) => [b.textContent.trim(), b.hasAttribute('disabled')]), [['Merge 2', false], ['Close 3', false]]);
+  bam(s.$('[data-close-sel]')); await ngat();
+  const m = s.$$('.modal').at(-1);
+  assert.equal(m.querySelector('h2').textContent, 'Close 3 merge requests?');
+  bam(m.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); t.mock.timers.tick(420); await ngat();
+  assert.deepEqual(posts('/cho/mr/dong').map((p) => p.body.iid).sort(), [1, 2, 3], 'mỗi MR một lần gửi');
+  assert.ok(s.$('[data-k="cfm-api !2"]') && !s.$('[data-k="cfm-api !1"]') && !s.$('[data-k="cfm-api !3"]'), 'MR hỏng ở lại, MR đóng được rời');
+  assert.ok(toasts(s).some((x) => x.startsWith('cfm-api !2: GitLab refused')), toasts(s).join(' | '));
+  assert.ok(toasts(s).includes('Closed 2 merge requests'), toasts(s).join(' | '));
 });
 
 test('FR-176 ngăn kéo Log 720 px: tiêu đề, dòng phụ, Open in Jenkins; log của cầu theo Project', async (t) => {
@@ -639,7 +660,7 @@ test('Theme Frost (W-F1 đến W-F4, PRD theme Frost 2026-12-14): luật frost c
   assert.ok(!/<svg|data:image\/svg/.test(css));
 });
 
-test('V2-CH (Frost giống zip, Authority 2026-12-15): thẻ nổi viền --fr-hi-border, vòng OK 48 không quầng, Approve build trắng, Merge tím, icon theo theme (brandTheo)', () => {
+test('V2-CH (Frost giống zip, Authority 2026-12-15): thẻ nổi viền --fr-hi-border, vòng OK 48 không quầng, Approve build xanh lá đặc, Merge tím, icon theo theme (brandTheo)', () => {
   const css = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const frost = css.split('\n').filter((l) => l.includes('data-theme'));
   const co = (re, m) => assert.ok(frost.some((l) => re.test(l)), m);
@@ -647,8 +668,8 @@ test('V2-CH (Frost giống zip, Authority 2026-12-15): thẻ nổi viền --fr-h
   co(/\.ch-env\{[^}]*border-top-color:var\(--fr-hi-border\)/, 'W8 thẻ env viền tím, giữ vạch trái env');
   assert.ok(!frost.some((l) => /\.ch-env\{[^}]*border-left/.test(l)), 'W8 vạch trái màu env giữ nguyên (màu mang nghĩa)');
   co(/\.ch-okring\{width:48px;height:48px;background:var\(--fr-ok-bg\);[^}]*box-shadow:none\}/, 'W2');
-  co(/\.ch-bar:has\(\.ch-envtag\) \.btn\.ok\[data-apv\]\{background:var\(--accent\)[^}]*color:var\(--on-accent\)/, 'W10 Approve build trắng như zip');
-  co(/\.btn\.primary\[data-act="merge"\]\{background:var\(--fr-merge\)/, 'Merge tím --fr-merge');
+  co(/\.ch-bar:has\(\.ch-envtag\) \.btn\.ok\[data-apv\]\{background:var\(--ok\);border-color:var\(--ok\);color:var\(--ink-inv\)\}/, 'Approve build xanh lá đặc (người dùng chốt 2026-12-15)');
+  co(/\.ch-grow \.btn\.primary\[data-act="merge"\],html\[data-theme="frost"\] \.ch-bar \.btn\.primary\[data-merge-sel\],html\[data-theme="frost"\] \.modal:has\(\.ch-mergebox\) \.modal-foot \.btn\.primary\{background:var\(--fr-merge\)/, 'Merge tím --fr-merge: nút hàng, nút Merge N của thanh chọn, nút trong hộp Merge');
   co(/\.ch-pips i\.on\{box-shadow:none\}/, 'bỏ quầng chấm duyệt');
   // W6: logo hãng qua brandTheo (Midnight ra đúng brand() cũ), vẽ lại khi đổi theme
   for (const k of ["brandTheo('gitlab', 16)", "brandTheo('jenkins', 16)", "brandTheo('gitlab', 15)", 'brandTheo(t, 36)']) assert.ok(SRC.includes(k), k);
@@ -699,7 +720,7 @@ const choSvg = (el) => {
   for (let p = el.parentNode; p && ra.length < 3 && p.tagName !== 'MAIN'; p = p.parentNode) if (p.getAttribute && p.getAttribute('class')) ra.unshift(lopCua(p));
   return ra.join(' > ') + ' > svg' + (el.getAttribute('class') ? lopCua(el) : '');
 };
-// Mọi cảnh có icon của màn: tab Jenkins có hàng (UAT), env rỗng có nút nhảy env (PT), Jenkins không env, tab GitLab có MR vừa duyệt (.ch-done),
+// Mọi cảnh có icon của màn: tab Jenkins có hàng (UAT), env rỗng có nút nhảy env (PT), Jenkins không env, tab GitLab có MR (Merge, Close),
 // GitLab rỗng kèm dòng info của .ch-other, danh sách việc ở workspace khác mở (.ch-orow có .ch-age, .ch-act)
 async function bangIcon(t, theme) {
   const bang = [];
@@ -709,10 +730,8 @@ async function bangIcon(t, theme) {
   assert.ok(s.$('.ch-okring svg') && s.$('[data-goenv] svg'), 'env rỗng: vòng OK, nút nhảy env'); thu(s); t.mock.timers.reset();
   s = await mo(t, { theme, dap: { '/cho/doc': DOC({ envs: [], build: [], dem: 2 }) } });
   assert.ok(s.$('.ch-empty svg'), 'Jenkins rỗng: icon thẻ rỗng'); thu(s); t.mock.timers.reset();
-  s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC(), '/cho/mr/duyet': { kq: [{ pid: 7, iid: 1, ten: 'cfm-api !1', ok: true }] } } });
-  bam(s.$('[data-k="cfm-api !1"] [data-act=approve]')); await ngat();
-  bam(s.$('.modal').querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
-  assert.ok(s.$('.ch-done svg'), 'MR vừa duyệt: .ch-done'); thu(s); t.mock.timers.reset();
+  s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC() } });
+  assert.ok(s.$('[data-k="cfm-api !1"] [data-act=close] svg'), 'tab GitLab có MR: nút Merge, Close'); thu(s); t.mock.timers.reset();
   s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [], dem: 3, ngoai: { ds: [], dem: 0, loi: ['Pay'], dang_doc: [] } }) } });
   assert.ok(s.$('.ch-other>svg') && s.$('.ch-empty svg'), 'info của .ch-other, icon thẻ rỗng GitLab'); thu(s); t.mock.timers.reset();
   globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }];
@@ -730,22 +749,22 @@ const vaiSvg = (el) => {
   const c = (q) => el.closest(q);
   if (c('.page-head .brand-badge')) return 'huy-hieu';
   if (el.matches('.jk-ring')) return 'live-ring';
-  for (const [q, v] of [['.jk-step', 'step'], ['.tabs', 'tab'], ['.ch-done', 'done'], ['.ch-okring', 'okring'], ['.ch-empty', 'empty'], ['.ch-age', 'age'], ['.ch-act', 'act'], ['.ch-jempty .btn', 'jempty-btn']]) if (c(q)) return v;
+  for (const [q, v] of [['.jk-step', 'step'], ['.tabs', 'tab'], ['.ch-okring', 'okring'], ['.ch-empty', 'empty'], ['.ch-age', 'age'], ['.ch-act', 'act'], ['.ch-jempty .btn', 'jempty-btn']]) if (c(q)) return v;
   if (el.parentNode && el.parentNode.matches('.ch-other')) return 'info';
   const b = c('.btn');
   return b ? (b.classList.contains('sm') ? 'btn-sm' : 'btn') : 'khac';
 };
 // Bảng Midnight lấy từ cho.css trước khi thêm luật icon Frost (2026-12-15). «auto»: không luật nào ghim cỡ (info của .ch-other ở Midnight vẫn vậy, ngoài AC)
-const MIDNIGHT_ICON = ['act 13px 1.8', 'age 13px 1.8', 'btn 15px ', 'btn 15px 1.8', 'btn-sm 15px 1.8', 'done 11px 2.6', 'empty 36px ', 'huy-hieu auto 1.8', 'info auto 1.8', 'jempty-btn 13px 1.8',
+const MIDNIGHT_ICON = ['act 13px 1.8', 'age 13px 1.8', 'btn 15px 1.8', 'btn-sm 15px ', 'btn-sm 15px 1.8', 'empty 36px ', 'huy-hieu auto 1.8', 'info auto 1.8', 'jempty-btn 13px 1.8',
   'live-ring 16px ', 'okring 24px 2.4', 'step 11px ', 'step 11px 1.8', 'tab 12px ', 'tab 16px '];
 const tomBang = (bang) => [...new Set(bang.map((x) => `${vaiSvg(x.el)} ${x.w} ${x.net}`))].sort();
 
 test('AC-651 Icon Frost: mọi svg của màn có cỡ thuộc {12, 15, 16, 20} px, nét 1.8; miễn .btn thường và icon tab 18, huy hiệu đầu trang 24, vòng liveChip (phần chung); Midnight giữ nguyên', async (t) => {
-  // Frost: cỡ theo vai (người dùng chốt 2026-12-15): clock 12, .ch-done 12, nút nhỏ 15, info 16, vòng OK và thẻ rỗng 20
-  const MUON = { age: 12, done: 12, step: 12, act: 15, 'jempty-btn': 15, 'btn-sm': 15, info: 16, okring: 20, empty: 20, btn: 18, tab: 18, 'huy-hieu': 24 };
+  // Frost: cỡ theo vai (người dùng chốt 2026-12-15): clock 12, nút nhỏ 15, info 16, vòng OK và thẻ rỗng 20
+  const MUON = { age: 12, step: 12, act: 15, 'jempty-btn': 15, 'btn-sm': 15, info: 16, okring: 20, empty: 20, btn: 18, tab: 18, 'huy-hieu': 24 };
   const fr = await bangIcon(t, 'frost');
   const vai = new Set(fr.map((x) => vaiSvg(x.el)));
-  for (const v of ['age', 'done', 'act', 'jempty-btn', 'btn-sm', 'info', 'okring', 'empty']) assert.ok(vai.has(v), 'cảnh thử phủ vai ' + v);
+  for (const v of ['age', 'act', 'jempty-btn', 'btn-sm', 'info', 'okring', 'empty']) assert.ok(vai.has(v), 'cảnh thử phủ vai ' + v);
   for (const x of fr) {
     const v = vaiSvg(x.el);
     if (v === 'live-ring') continue; // ui/jig.js liveChip, stroke 2.6 ở ui.css: phần chung, giữ
@@ -754,9 +773,6 @@ test('AC-651 Icon Frost: mọi svg của màn có cỡ thuộc {12, 15, 16, 20} 
     if (!['btn', 'tab', 'huy-hieu'].includes(v)) assert.ok([12, 15, 16, 20].includes(MUON[v]));
     assert.equal(x.net, '1.8', `${x.cho}: nét`);
   }
-  // .ch-done vẽ như ô stepper s-done của Frost (vòng 20, viền 1 px màu ok 60 %, nền --fr-ok-bg)
-  const css = fs.readFileSync(path.join(G, 'man/cho/trang/cho.css'), 'utf8');
-  assert.ok(css.includes('html[data-theme="frost"] .ch-done{width:20px;height:20px;border:1px solid color-mix(in srgb,var(--ok) 60%,transparent);background:var(--fr-ok-bg);color:var(--ok)}'));
   // Midnight: bảng (vai, cỡ, nét) như trước khi thêm luật Frost
   t.mock.timers.reset();
   assert.deepEqual(tomBang(await bangIcon(t, '')), MIDNIGHT_ICON);

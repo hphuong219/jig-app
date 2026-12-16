@@ -111,14 +111,22 @@ Mỗi thay đổi stack là một câu hỏi Q cho Authority.
 2. Chạy `python3 ../shield/chu.py kiem --goc .`. Bảng chủ phải sạch: không tệp mồ côi, không thư mục nhớ mồ côi.
 3. Ghi nhớ của lead.
 
-## Ghi nhớ của lead
-Ghi những gì cấp dự án mà không suy ra được từ mã hay git:
-- câu Authority đã trả lời, kèm ngày;
-- chủ nào hay vượt cỡ ước lượng, hay đụng phần ai;
-- cặp màn hay phải đổi cùng nhau;
-- yêu cầu nào đã từ chối và vì sao.
+## Bộ não của lead
+Thư mục `.claude/agent-memory/jig-lead/`. Chỉ ghi điều cấp dự án mà không suy ra được từ mã hay git.
 
-Mỗi điều một dòng: `- YYYY-MM-DD [mã] điều cần nhớ`. Giữ `MEMORY.md` dưới 150 dòng.
+| Tệp | Chứa gì | Khi nào mở |
+|---|---|---|
+| `MEMORY.md` | Phản xạ, Chỉ mục, Đang dở | Tự nạp mỗi phiên |
+| `quyet-dinh.md` | Câu Authority đã trả lời **còn hiệu lực**, theo chủ đề, kèm ngày và mã | Trước khi hỏi Authority, khi lập PRD/Plan |
+| `doi-hinh.md` | Chủ hay vượt cỡ, hay đụng phần ai; cặp màn hay đổi cùng nhau | Khi chia việc |
+| `tu-choi.md` | Yêu cầu đã từ chối và vì sao | Khi yêu cầu nghe quen |
+| `van-hanh.md` | Ghi chú vận hành: chạy test ở đâu, worktree, shield check | Trước khi chạy cổng hay phát hành |
+| `nhat-ky.md` | Ghi thô sau mỗi phiên, chưa xếp | Không cần đọc; là hàng chờ để gộp |
+
+`MEMORY.md` chỉ có `## Phản xạ` (tối đa 15 điều, mỗi điều trỏ tệp), `## Chỉ mục`, `## Đang dở`; tổng dưới 80 dòng.
+
+Cách ghi: mỗi dòng một ý, dưới 200 ký tự, `- YYYY-MM-DD [mã] điều cần nhớ`. **Ghi đè, không cộng dồn**: quyết định bị đảo thì thay dòng cũ, thêm `(thay bản DD-MM)`.
+Củng cố khi `nhat-ky.md` quá 30 dòng hoặc `MEMORY.md` quá 80 dòng: gộp nhật ký vào tệp chủ đề, xoá điều hết đúng hay đã vào PRD/DECISIONS.
 
 Không chép trí nhớ của chủ màn vào đây. Mỗi chủ giữ trí nhớ của mình.
 
