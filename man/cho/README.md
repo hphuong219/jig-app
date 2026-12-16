@@ -2,7 +2,7 @@
 
 Màn Waiting on me theo PRD Jig Midnight §4.2 (FR-174 đến FR-178, AC-267 đến AC-271), dựng 1:1 từ `prototype/screens/cho.js`, `cho.css`:
 hai tab **GitLab** · **Jenkins** có số; tab Jenkins chọn một env có Approval (PT, UAT, PREPROD; PROD khi Jenkins hoặc Argo PROD đã cấu hình, D-80, AC-414; PROD chỉ nhớ theo cửa sổ, không tự chọn; M-W7), Approve, Reject theo lô ngay trên Waiting;
-đọc lại 30 giây; tab GitLab Approve (có hộp, M-W1) và Merge (khoá kèm lý do; hộp Merge như prototype, không gõ nhánh: D-16, D-32).
+đọc lại 45 giây, cả khi ở màn khác (?nen=1; D-F2, AC-685); tab GitLab Approve (có hộp, M-W1) và Merge (khoá kèm lý do; hộp Merge như prototype, không gõ nhánh: D-16, D-32).
 ⌘A trong danh sách như ô chọn tất cả (FR-121 của 1.22, D-30); việc ở workspace khác là dòng cuối mở ra danh sách, `Open in <WS>` đổi workspace (D-19, D-31). Đường 1.22 (/cho-toi, /duyet…) là khoá; tên mới có tiền tố /cho/.
 
 - **Trang** (`trang/`): `cho.html` (khuôn Midnight của `ui/README.md`), `cho.js` (ES module, `import … from '/ui/jig.js'`, chỉ thêm `JIG.cho`), `cho.css` (tiền tố `.ch-`, trang bọc trong `@layer man`).
