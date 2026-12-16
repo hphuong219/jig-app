@@ -27,7 +27,7 @@ XÉT: xet/jig-svc-jenkins-xet.md, xet/jig-svc-cho-xet.md.
 | D-F1 | Jenkins đọc lại bảng mỗi 45 s (POLL), tip «every 45 s» | FR-180 «10 giây» (prd-jig-midnight-prototype) |
 | D-F2 | Waiting on me đọc lại 45 s khi mở và 45 s khi ở màn khác (?nen=1) | FR-177 «30 giây», AC-270; FR-50 «mỗi phút» (prd-jig-viec-cho-release) |
 | D-F3 | SM-JA2: build xong thấy trên bảng ≤ 60 s; cần sớm hơn thì Authority bấm refresh tay | SM-JA2 ≤ 20 s (prd-jig-jenkins-argo-mot-env:193) |
-| D-F4 | Giữ: đồng hồ 1 s, ago, lô 3/5 s, log 2 s, ARGO 15 s (đề xuất mặc định, Authority không phản đối) | — |
+| D-F4 | Cột Argo đọc mỗi 30 s (Authority «argo 30»); giữ đồng hồ 1 s, ago, lô 3/5 s, log 2 s, ARGO_MAX 30 phút | ARGO_MS 15 s |
 | D-F5 | argoTick (jenkins.js:219) không đọc/vẽ khi màn Jenkins ẩn (getClientRects), như poller | — |
 
 | AC | Đo được | Falsifier | Chủ |

@@ -8,3 +8,5 @@
 (Chọn: «Mọi màn tự làm mới 45 s».)
 
 > 60s. nếu cần sớm hơn tôi sẽ dùng nút refresh bằng tay
+
+> argo 30
