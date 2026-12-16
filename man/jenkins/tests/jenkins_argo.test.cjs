@@ -1,6 +1,6 @@
-// Cột Argo của màn Jenkins: build đang chạy thì «After build»; build success thì đọc /jenkins/argo mỗi 15 giây, vẽ một icon mỗi pod (image cũ › image mới),
+// Cột Argo của màn Jenkins: build đang chạy thì «After build»; build success thì đọc /jenkins/argo mỗi 30 giây (AC-684), vẽ một icon mỗi pod (image cũ › image mới),
 // hover hay bấm icon hiện tag (commit hash khi không có tag), dừng khi image mới chạy hết (Live) hay quá 30 phút (Not live). Build hỏng thì không theo.
-// Mã thật man/jenkins/trang/jenkins.js + ui/jig.js trên DOM giả (tests/dom_gia.cjs), cầu giả. Hẹn giờ 15 giây được bắt lại để test tự gọi.
+// Mã thật man/jenkins/trang/jenkins.js + ui/jig.js trên DOM giả (tests/dom_gia.cjs), cầu giả. Hẹn giờ 30 giây (ARGO_MS) được bắt lại để test tự gọi.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ Object.defineProperty(Phan.prototype, 'offsetWidth', { get() { return 10; } });
 const realTimeout = setTimeout, realInterval = setInterval;
 let argoTicks = [];
 globalThis.setTimeout = (...a) => { const t = realTimeout(...a); t.unref?.(); return t; };
-globalThis.setInterval = (f, ms, ...a) => { if (ms === 15000) argoTicks.push(f); const t = realInterval(f, ms, ...a); t.unref?.(); return t; };
+globalThis.setInterval = (f, ms, ...a) => { if (ms === 30000) argoTicks.push(f); const t = realInterval(f, ms, ...a); t.unref?.(); return t; };
 const doc = taoDom({ tuTao: false });
 doc.readyState = 'complete'; doc.hidden = false;
 const view = doc.createElement('main'); view.id = 'view'; view.className = 'view'; doc.body.append(view);
@@ -73,7 +73,7 @@ const app = (pods, o = {}) => ({ ten: 'sit-x', sync: 'OutOfSync', health: 'Progr
 
 test('hàm thuần: khớp tag theo RC_TAG hay commit, vai của pod, Live chỉ khi mọi pod là image mới và ready, app Synced Healthy; scale 0 theo tag của app', () => {
   const A = M.JIG.jenkins, j = { rc: 'v2.0.1', sha: 'a1b2c3d4' };
-  assert.equal(A.ARGO_MS, 15000); assert.equal(A.ARGO_MAX_MS, 30 * MIN);
+  assert.equal(A.ARGO_MS, 30000); assert.equal(A.ARGO_MAX_MS, 30 * MIN);
   assert.ok(A.tagHit('v2.0.1', j) && A.tagHit('a1b2c3d4', j) && A.tagHit('sit-a1b2c3d4', j) && A.tagHit('v2.0.1-hotfix', j));
   assert.ok(!A.tagHit('v2.0.10', j) && !A.tagHit('v2.0.0', j) && !A.tagHit('', j));
   const roles = A.podRoles(app([pod('a', 'v2.0.0', true), pod('b', 'v2.0.0', true, 'Terminating'), pod('c', 'v2.0.1', false), pod('d', 'v2.0.1', true)]), j).map((p) => p.r);
@@ -96,7 +96,7 @@ test('build đang chạy: After build, không gọi Argo; build hỏng và build
   assert.equal(argoCalls().length, 0, 'không có build nào chờ Argo thì không đọc Argo');
 });
 
-test('build success: đọc Argo ngay, vẽ pod image cũ › image mới; mỗi 15 giây đọc lại; Live thì thôi đọc', async () => {
+test('build success: đọc Argo ngay, vẽ pod image cũ › image mới; mỗi 30 giây đọc lại; Live thì thôi đọc', async () => {
   rows = [R('order', 'success', { rc: 'v2.0.1', sha: 'a1b2c3d4' })];
   let n = 0;
   argo = (q) => {
@@ -142,7 +142,7 @@ test('icon pod: aria-label và popover có tag (RC_TAG trước, commit khi khô
   assert.equal(txt(cell('order')), 'Sign in to Argo');
 });
 
-test('build đang chạy chuyển sang success ở lần đọc bảng kế tiếp: bắt đầu đọc Argo ngay, không chờ 15 giây', async () => {
+test('build đang chạy chuyển sang success ở lần đọc bảng kế tiếp: bắt đầu đọc Argo ngay, không chờ 30 giây', async () => {
   rows = [R('pay', 'running', { luc: NOW - 2 * MIN, ms: null, so: 7, rc: 'v9' })];
   argo = () => ({ env: 'SIT', app: { pay: app([pod('pay-1', 'v8', true)]) }, khong: [] });
   await open();

@@ -23,7 +23,7 @@ from du_an import AUTO_APPROVE
 from cau import config, runner, workspaces
 
 END = {"SUCCESS", "UNSTABLE", "FAILURE", "ABORTED", "NOT_BUILT"}
-TABLE_TTL = 8  # PRD Midnight §7: màn Jenkins đọc mỗi 10 giây, đệm /bang 8 giây (trước là 30); một lời gọi tree mỗi thư mục env (SM-M3)
+TABLE_TTL = 8  # PRD Midnight §7: màn Jenkins đọc mỗi 45 giây (D-F1, AC-684; trước 10), đệm /bang giữ 8 giây (trước là 30); một lời gọi tree mỗi thư mục env (SM-M3)
 
 
 GATE_PASS = ("SUCCESS", "UNSTABLE")  # khớp skill jenkins: build ở env nguồn qua gate; lên PROD skill vẫn chỉ nhận SUCCESS

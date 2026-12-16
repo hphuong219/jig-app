@@ -104,14 +104,14 @@
     bamX(q1('jk', '[data-diff]'), 'Only differences'); bamX(q1('jk', '.seg [data-m=builds]'), 'Latest builds'); await chonEnv('jk', 'SIT'); await jkSan(3);
   });
 
-  // SM-JA1, SM-JA2: bộ lái vừa đặt cờ web-xong (Jenkins giả báo build web #9 ở SIT xong). Không bấm gì: hàng phải tự đổi (đọc lại 10 giây, FR-180).
+  // SM-JA1, SM-JA2: bộ lái vừa đặt cờ web-xong (Jenkins giả báo build web #9 ở SIT xong). Không bấm gì: hàng phải tự đổi (đọc lại 45 giây, D-F1; SM-JA2 ≤ 60 s theo D-F3).
   KB.jkXong = buocX('SM-JA2', async () => {
     const t0 = Date.now(), b0 = BAM, web = () => jkCua('web');
     kiem('SM-JA1', 'build vừa trigger (web, đang chạy) đứng trên cùng của SIT, không cần bấm', jkTen()[0] === 'web' && jkHang()[0].classList.contains('st-running'), chu(jkHang()[0]).slice(0, 120));
     let thay = null;
     await cho(() => { const w = web(); if (w && w.classList.contains('st-success')) { thay = { flash: w.classList.contains('jk-flash'), an: w.getAnimations({ subtree: true }).length }; return true; } return false; }, 75);
     const ms = Date.now() - t0, w = web();
-    kiem('SM-JA2', `Jenkins báo xong tới khi hàng đổi Deployed: ${(ms / 1000).toFixed(1)} s (đích ≤ 20 s)`, !!w && w.classList.contains('st-success') && /Deployed/.test(chu(w)) && ms <= 20000, ms);
+    kiem('SM-JA2', `Jenkins báo xong tới khi hàng đổi Deployed: ${(ms / 1000).toFixed(1)} s (đích ≤ 60 s, D-F3)`, !!w && w.classList.contains('st-success') && /Deployed/.test(chu(w)) && ms <= 60000, ms);
     kiem('SM-JA1', 'không bấm lần nào (tự đọc lại), Refresh không cần', BAM === b0, BAM - b0);
     await cho(() => toasts('jk').some((x) => /web #9 deployed to SIT/.test(x)), 5);
     kiem('FR-180', 'build xong lúc đang xem: toast «web #9 deployed to SIT»', toasts('jk').some((x) => /web #9 deployed to SIT/.test(x)), toasts('jk'));

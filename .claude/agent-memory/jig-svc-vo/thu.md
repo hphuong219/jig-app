@@ -14,3 +14,4 @@
 - 2026-12-01 Đường Mac: rsync sang ~/jig-lam-vo/<việc>; cầu thử CAU_PORT 8621/8622; ssh nền dùng `bash -s` và `</dev/null` (zsh không tách từ).
 - 2026-12-02 e2e trên Mac: ssh `CONG=84xx /bin/bash tests/e2e_thu.sh tests/e2e_<…>_wk.sh </dev/null`; do-1-1-mac dùng CONG riêng ≥8571 khi màn khác cũng đo.
 - 2026-12-01 Playwright từ .203 nối CDP 9224 của Mac: `uv run --no-project --with playwright` (connect, không launch).
+- 2026-12-16 [AC-683] shield check: phải `env -u` đủ GITLAB_LOGIN_TOKEN, _SLOT, _EXPIRES (thiếu SLOT/EXPIRES thì AC-644 đỏ giả); chạy nền, ~15 phút, đừng bọc timeout 580.

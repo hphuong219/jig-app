@@ -8,3 +8,5 @@
 - 2026-12-08 [AC-374] Jenkins core không lộ quyền theo job (/me, /whoAmI chỉ id, authorities; `buildable` = job bật/tắt). ĐỪNG dò quyền bằng GET {job}/build: Jenkins cũ GET là chạy build.
 - 2026-12-08 [AC-359] Kiểm token bằng J.token() trước, không gọi need() (sys.exit 2 + in guide).
 - 2026-12-08 [AC-373] runner.memo KHÔNG đệm lỗi → đệm C-PROD-1 (5 phút tốt/30 s lỗi) tự giữ trong client.py.
+- 2026-12-16 [AC-684] argoTick gọi host.getClientRects(): test DOM giả nào render màn Jenkins mà không vá Phan.prototype.getClientRects (như jenkins_cot_pipeline) sẽ TypeError bất đồng bộ. jenkins_argo.test.cjs bắt hẹn giờ Argo theo ms === ARGO_MS (30000): đổi ARGO_MS thì sửa cả chỗ đó.
+- 2026-12-16 [AC-684] Đồng hồ giả: t.mock.timers.enable({apis:['setInterval','setTimeout','Date']}) chạy được với poller + argoT (không mock setImmediate để ngat() vẫn chạy); ca AC-684 cuối jenkins_midnight.test.cjs.

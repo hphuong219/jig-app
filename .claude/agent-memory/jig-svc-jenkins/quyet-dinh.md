@@ -10,3 +10,4 @@
 - 2026-12-08 [AC-374] Q-B: không spike; làm cả A (Blue Ocean `permissions`: start→build, configure→replay) và B (link thanh bên HTML, jk.get raw=True); không nhận ra → null.
 - 2026-12-08 [AC-374] Authority tự thử Q-B ở TEST. Plan: docs/prds/prd-jig-bo-phien-prod-2026-12-08/plan/jig-svc-jenkins.md
 - 2026-12-08 [AC-374] Duyệt env cao của CFM dùng input `submitter` (personas-jig-2026-11-20.md:49,66): Approve = user/nhóm trong submitter hoặc admin; không submitter thì = Job/Build.
+- 2026-12-16 [AC-684] D-F1: POLL 45 s (thay FR-180 10 s); ARGO_MS 30 s (Authority đổi giữa phiên, trước 15); ARGO_MAX_MS 30 phút, TABLE_TTL 8, đồng hồ/ago/lô/log giữ. SM-JA2 ≤ 60 s (D-F3), cần sớm hơn Authority bấm Refresh.

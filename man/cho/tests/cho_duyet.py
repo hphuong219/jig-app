@@ -188,7 +188,7 @@ check("AC-270", "trong 25 giây không đọc lại", len(doc_goi) == n0, doc_go
 NOW[0] += 26
 with du_an.scope("khac"):
     board.view()
-check("AC-270", "sau 25 giây (trang đọc mỗi 30 giây): chỉ đọc lại Jenkins, GitLab theo chu kỳ", [w for p, w in doc_goi[n0:] if p == "khac"] == ["jenkins"], doc_goi[n0:])
+check("AC-270", "sau 25 giây (trang đọc mỗi 45 giây, AC-685): chỉ đọc lại Jenkins, GitLab theo chu kỳ", [w for p, w in doc_goi[n0:] if p == "khac"] == ["jenkins"], doc_goi[n0:])
 NOW[0] += 6
 n1 = len(doc_goi)
 with du_an.scope("khac"):
@@ -258,13 +258,13 @@ WNOW = [time.time()]
 wtime_real = waiting.time
 waiting.time = types.SimpleNamespace(time=lambda: WNOW[0], strftime=time.strftime, localtime=time.localtime)
 cho_toi.clear()
-for _ in range(11):  # màn ẩn 10 phút: trang đọc nền mỗi 60 giây
+for _ in range(14):  # màn ẩn ~10 phút (13 × 45 s): trang đọc nền mỗi 45 giây (AC-685)
     with du_an.scope("khac"):
         vq = board.view(quiet=True)
     time.sleep(0.05)
-    WNOW[0] += 60
-    NOW[0] += 60
-check("AC-459", "màn ẩn 10 phút (đọc nền ?nen=1 mỗi 60 giây): mỗi Project ngoài ≤ 2 lần cho-toi; phần ngoài vẫn có theo đệm",
+    WNOW[0] += 45
+    NOW[0] += 45
+check("AC-459", "màn ẩn 10 phút (đọc nền ?nen=1 mỗi 45 giây): mỗi Project ngoài ≤ 2 lần cho-toi; phần ngoài vẫn có theo đệm",
       len(cho_toi) <= 2 and [b["so"] for b in vq["ngoai"]["ds"]] == [55], [cho_toi, vq["ngoai"]])
 with du_an.scope("khac"):
     vs = board.view()

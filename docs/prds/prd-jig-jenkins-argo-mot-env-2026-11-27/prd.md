@@ -190,7 +190,7 @@ Trong khung *Why? / Logs* (FR-165) có phần **Actions**, ba việc:
 | Mã | Thước đo | Nay | Đích | Cách đo |
 |---|---|---|---|---|
 | SM-JA1 | Số lần bấm để thấy trạng thái service vừa trigger ở SIT | 1 (Refresh) và dò một cột giữa bốn | 0: hàng trên cùng, tự làm mới | đếm ở e2e |
-| SM-JA2 | Độ trễ từ khi Jenkins báo build xong tới khi Status đổi nhãn | tới lần bấm Refresh | ≤ 20 giây (15 giây đọc lại cộng đệm cầu) | e2e với Jenkins giả, đồng hồ thật |
+| SM-JA2 | Độ trễ từ khi Jenkins báo build xong tới khi Status đổi nhãn | tới lần bấm Refresh | ≤ 60 giây (D-F3, 2026-12-16; trước: ≤ 20 giây) | e2e với Jenkins giả, đồng hồ thật |
 | SM-JA3 | Số lời gọi Jenkins mỗi lượt đọc Status | một mỗi thư mục env | không tăng | đếm ở Jenkins giả (AC-246) |
 | SM-JA4 | Số lần bấm từ bảng Argo tới câu lỗi của lần deploy hỏng | phải mở Argo UI hay kubectl | ≤ 2 (*Why?*, rồi đọc) | e2e Argo giả có pod CrashLoopBackOff |
 | SM-JA5 | Secret lọt ra trang hay tệp *Download* qua log, events | — | 0 | AC-252 |
@@ -267,3 +267,5 @@ Còn mở:
 - **Công tắc *Motion* ở Setup › Appearance** (nghiên cứu §5.2, câu 1 ở §7 của nghiên cứu chưa chốt): mã đã đọc `data-dong` trên `<html>` nhưng chưa có chỗ chọn; nay theo Reduce Motion của macOS.
 - **Đo trên SIT với token Argo thật:** quyền `logs, get` và `can-i delete` của token người dùng thường; ExternalSecret có dựng lại Secret ngay khi bị xoá không (`[ASSUMPTION]` ở FR-166 và §6); SM-JA6 trên app hai pod thật.
 - **Khai FR-159 đến FR-166, AC-244 đến AC-259 vào `.shield/units.toml`:** chờ Phương ký (thì B).
+
+> **2026-12-16:** chu kỳ đọc lại đổi thành 45 s, SM-JA2 ≤ 60 s — xem `prd-jig-ssh-mat-focus-2026-12-16/prd.md` «Đợt 2» (D-F1..F3).
