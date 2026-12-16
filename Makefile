@@ -75,6 +75,7 @@ check:
 	python3 tests/du_an_tim_ten.py  # FR-291, AC-554: /du-an/tim tên repo trần
 	python3 tests/khung_huy.py  # AC-486
 	python3 tests/nhat_ky_prod.py  # AC-371, AC-389
+	python3 tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất (khai ở man/ssh/tests/TESTS; vòng TESTS chỉ nhận man/…)
 	node --test tests/*.test.cjs
 	node --test man/*/tests/*.test.cjs  # FR-215: test node của từng màn (khai ở man/<màn>/tests/TESTS)
 	for f in $$(sed 's/#.*//' man/*/tests/TESTS | grep -o '^man/[^ ]*\.py'); do python3 $$f || exit 1; done  # FR-215: test Python của từng màn
