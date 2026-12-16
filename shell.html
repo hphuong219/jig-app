@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jig</title>
-<script>try { if (localStorage.getItem('menu-thu') === '1') document.documentElement.classList.add('menu-thu'); } catch {} try { const g = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}'), c = document.documentElement.classList; c.toggle('rail-icon', g.rail === 'icon'); c.toggle('rail-phai', g.rail_ben === 'phai'); c.toggle('ben-phai', g.ben === 'phai'); } catch {}</script>
+<script>try { if (localStorage.getItem('menu-thu') === '1') document.documentElement.classList.add('menu-thu'); } catch {} try { const g = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}'), c = document.documentElement.classList; c.add('rail-icon'); c.toggle('rail-phai', g.rail_ben === 'phai'); c.toggle('ben-phai', g.ben === 'phai'); } catch {}</script>
 <style>/*__MIDNIGHT__*/</style>
 <style>
 /*__UI__*/
@@ -22,6 +22,9 @@ aside:not(.hd){display:contents}
 .rail-item .count:empty{display:none}.rail-item .count.n-ssh{background:var(--ok);color:var(--on-ok)}.rail-item .count.n-ssh.hk-n{background:var(--err);color:var(--ink-inv)}.rail-item .count.ch-bump{animation:chBump .45s var(--ease-spring)}@keyframes chBump{40%{transform:scale(1.35)}}
 .rail-item[hidden]{display:none}
 html.rail-icon{--rail-w:58px}html.rail-icon .rail-item{width:44px;min-height:44px}html.rail-icon .rail-item>span.chu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html.rail-icon .rail-item .count{right:2px;top:2px}html.rail-icon .rail-ws{width:40px;height:40px}
+/* Rail chỉ icon và cuộn dọc (overflow cắt cả ngang): chú thích data-tip của rail vẽ ra ngoài, cạnh rail, bằng #rail-tip cố định */
+#rail [data-tip]:hover::after{content:none}
+.rail-tip{position:fixed;z-index:95;transform:translateY(-50%);padding:4px 8px;border-radius:var(--r-2);background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-2);animation:fade var(--d-1)}html[data-theme="frost"] .rail-tip{border-radius:8px}
 html.rail-phai .app{grid-template-columns:minmax(0,1fr) var(--rail-w)}html.rail-phai .rail{order:2;border-right:0;border-left:1px solid var(--line)}html.rail-phai .rail-item.on::before{left:auto;right:-6px}
 .app,.rail,.rail-item{transition:grid-template-columns var(--d-3) var(--ease),width var(--d-3) var(--ease),min-height var(--d-3) var(--ease),background var(--d-1),color var(--d-1)}
 /* FR-130: ô workspace (hình prototype: ô màu 44 px, một chữ cái). Chỉ có khi đã tạo workspace (SM-WC1); bấm mở menu workspace của 1.22 trong popover (M-K2) */
@@ -157,6 +160,13 @@ import { icon, brandTheo } from '/ui/jig.js';
 document.querySelectorAll('#rail [data-ico],#rail [data-brand]').forEach((n) => { if (n.dataset.brand) n.parentElement.dataset.brandTheo = n.dataset.brand; n.outerHTML = String(n.dataset.ico ? icon(n.dataset.ico) : brandTheo(n.dataset.brand)); });
 // AC-669: icon nút xoá tuyết đọng (sparkle có sẵn) gắn ở đây, không qua data-ico: markup rail chỉ mang icon theo NAV của prototype (tests/chon_host.test.cjs FR-104)
 { const q = document.getElementById('rail-tuyet'); if (q) q.innerHTML = String(icon('sparkle')); }
+{ const rail = document.querySelector('#rail'); let tip = null;
+  const an = () => { if (tip) { tip.remove(); tip = null; } };
+  rail.addEventListener('mouseover', (e) => { const a = e.target.closest('[data-tip]'); an(); if (!a || !rail.contains(a)) return;
+    const r = a.getBoundingClientRect(), phai = document.documentElement.classList.contains('rail-phai');
+    tip = document.createElement('div'); tip.className = 'rail-tip'; tip.setAttribute('aria-hidden', 'true'); tip.textContent = a.dataset.tip; tip.style.top = (r.top + r.height / 2) + 'px';
+    if (phai) tip.style.right = (innerWidth - r.left + 8) + 'px'; else tip.style.left = (r.right + 8) + 'px'; document.body.appendChild(tip); });
+  rail.addEventListener('mouseleave', an); rail.addEventListener('click', an); rail.addEventListener('scroll', an); }
 addEventListener('jig-theme', () => document.querySelectorAll('#rail [data-brand-theo]').forEach((a) => { const o = a.querySelector(':scope > .ico'); if (o) o.outerHTML = String(brandTheo(a.dataset.brandTheo)); }));
 </script>
 </head>
@@ -371,7 +381,7 @@ const RAIL_MA = ['cho', 'jenkins', 'git', 'argo', 'secret', 'ssh', 'api'];
 const railXep = (t) => { const r = t.slice(); RAIL_MA.forEach((m, i) => { if (r.includes(m)) return; let j = -1; for (let k = i - 1; k >= 0 && j < 0; k--) j = r.indexOf(RAIL_MA[k]); r.splice(j + 1, 0, m); }); return r; };
 const gdRail = () => {
   let k = {}; try { k = JSON.parse(localStorage.getItem('jig-giao-dien') || '{}') || {}; } catch {}
-  const lop = document.documentElement.classList; lop.toggle('rail-icon', k.rail === 'icon'); lop.toggle('rail-phai', k.rail_ben === 'phai'); lop.toggle('ben-phai', k.ben === 'phai');
+  const lop = document.documentElement.classList; lop.add('rail-icon'); lop.toggle('rail-phai', k.rail_ben === 'phai'); lop.toggle('ben-phai', k.ben === 'phai');
   const t = (Array.isArray(k.thu_tu) ? k.thu_tu : []).filter((m, i, l) => RAIL_MA.includes(m) && l.indexOf(m) === i), ds = railXep(t);
   const nut = ds.map((m) => document.querySelector(`aside a.muc[data-man=${m}]`)), moc = document.querySelector('#rail .rail-sep'), dang = [...moc.parentNode.querySelectorAll('.muc')].filter((n) => nut.includes(n));
   if (nut.some((n, i) => dang[i] !== n)) nut.forEach((n) => moc.parentNode.insertBefore(n, moc));  // thứ tự DOM cũng là thứ tự Tab

@@ -41,7 +41,7 @@ try:
         goi.append((h.path, codes.check_code(str(d.get("ma_xn") or ""))))
         return h._json({"ok": True})
 
-    for p in ("/duyet", "/duyet/nhieu", "/duyet/tu-choi", "/chay", "/api/gui", "/api/luong", "/mr/duyet", "/mr/gop", "/tag/chay", "/argo/sync", "/argo/xoa", "/sm/fetch-mot",
+    for p in ("/duyet", "/duyet/nhieu", "/duyet/tu-choi", "/chay", "/api/gui", "/api/luong", "/git/mr/dong", "/mr/gop", "/tag/chay", "/argo/sync", "/argo/xoa", "/sm/fetch-mot",
               "/sm/day", "/sm/luu", "/sm/xoa", "/jenkins/replay"):
         routes.ROUTES[("POST", p)] = ghi
 
@@ -85,7 +85,7 @@ try:
     codes.forget_code("test")  # FR-88: gõ đúng một lần thì cầu nhớ 4 giờ; quên để thử lại «thiếu mã»
     goi.clear()
     # GitLab, Argo, Secrets: không hỏi mã (Q-M2)
-    for p, d in (("/mr/duyet", {"muc": []}), ("/mr/gop", {"pid": 1, "iid": 2, "sha": "x"}), ("/tag/chay", {"ma": "t"}), ("/argo/xoa", {"ma": "a"}), ("/sm/fetch-mot", {"env": "uat", "xac_nhan": "UAT"}),
+    for p, d in (("/git/mr/dong", {"pid": 1, "iid": 2}), ("/mr/gop", {"pid": 1, "iid": 2, "sha": "x"}), ("/tag/chay", {"ma": "t"}), ("/argo/xoa", {"ma": "a"}), ("/sm/fetch-mot", {"env": "uat", "xac_nhan": "UAT"}),
                  ("/sm/luu", {"env": "uat", "thay": {}}), ("/sm/xoa", {"env": "sit", "ten": "x"})):
         k = post(p, d)
         check("AC-264", f"{p}: không đòi mã; codes.check_code của màn trả None", k.get("ok") and goi[-1] == (p, None), [k, goi[-1:]])

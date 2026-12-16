@@ -2,10 +2,10 @@
 """do_toc.py — đo tốc độ màn Git (PRD tăng tốc 2026-12-10, D-110): cầu thật, gl_cmd.py và jenkins_cfm.py thật, GitLab giả (gia_gitlab.py)
 chậm GL_TRE giây mỗi lời gọi (mặc định 0,15, như mạng tới GitLab thật), 30 MR mở trong nhóm.
 
-    python3 man/git/tests/do_toc.py [approve|merge|open]      (không tham số: chạy mọi ca)
+    python3 man/git/tests/do_toc.py [merge|open]      (không tham số: chạy mọi ca)
 
 Mỗi dòng: ca, số lời gọi GitLab, giây, ngưỡng, ok/HONG. Ra mã 1 nếu một ca vượt ngưỡng hay kết quả sai.
-Ngưỡng giây chỉ kiểm ở đây (.203 dùng chung, thời gian chập chờn); ngưỡng số lời gọi kiểm cả trong test receipt (mr_duyet.py, mr_gop.py).
+Ngưỡng giây chỉ kiểm ở đây (.203 dùng chung, thời gian chập chờn); ngưỡng số lời gọi kiểm cả trong test receipt (mr_gop.py).
 Các AC sau thêm ca (open, tags) vào CA.
 """
 import os
@@ -26,17 +26,6 @@ def dong(ca: str, goi: int, giay: float, max_goi: int, max_giay: float, dung: bo
     _hong[0] += not ok
 
 
-def approve(http, T, gl) -> None:
-    """AC-504: approve 1 ≤ 7 lời gọi, ≤ 1,2 s. AC-519: approve 20 ≤ 125 lời gọi, ≤ 5 s (ghi song song tối đa 4; lời gọi ghi cũng chậm GL_TRE)."""
-    for n, max_goi, max_giay in ((1, 7, 1.2), (20, 125, 5.0)):
-        dat_gitlab(T, gl)
-        t = time.monotonic()
-        _, d = http("/mr/duyet", {"muc": [{"pid": 5, "iid": i, "sha": SHA} for i in range(1, n + 1)]})
-        giay = time.monotonic() - t
-        kq = d.get("kq") or []
-        dong(f"approve {n}", len(loi_goi(T)), giay, max_goi, max_giay, len(kq) == n and all(x.get("ok") and isinstance(x.get("mr"), dict) for x in kq))
-
-
 def merge(http, T, gl) -> None:
     """AC-504: merge 1 ≤ 4 lời gọi, ≤ 0,8 s."""
     dat_gitlab(T, gl)
@@ -53,7 +42,7 @@ def open_(http, T, gl) -> None:
     dong("open 60", len(loi_goi(T)), time.monotonic() - t, 65, 1.8, len(d.get("mr") or []) == 60 and not d.get("loi"))
 
 
-CA = {"approve": approve, "merge": merge, "open": open_}
+CA = {"merge": merge, "open": open_}
 
 if __name__ == "__main__":
     chon = sys.argv[1:] or list(CA)

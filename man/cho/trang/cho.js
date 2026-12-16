@@ -1,8 +1,8 @@
 // man/cho/trang/cho.js — màn Waiting on me (PRD Jig Midnight FR-174 đến FR-178), dựng 1:1 từ prototype/screens/cho.js: cùng bố cục, tên lớp,
 // data-id, nhãn, hằng số (đọc lại 30 s, vàng ≥ 60 phút build, ≥ 120 phút MR, hàng rời 420 ms, giữ 1,5 s, skeleton 420 ms) và chuyển động.
-// Dữ liệu thật từ cầu, không MOCK (L3): GET /cho/doc (build chờ duyệt ở mọi env có Approval, MR cần tôi duyệt), POST /cho/duyet/nhieu (Approve,
-// Reject theo lô; server kiểm mã), GET /cho/xu-ly (ai đã duyệt hay từ chối), GET /cho/log, POST /cho/mr/duyet, /cho/mr/gop (không mã, FR-171; hộp Merge không gõ nhánh, D-16).
-// Lệch prototype có mã §9: M-W1 (Approve một MR có hộp), M-W2 (lý do Reject ≥ 3 ký tự), M-W3 (toast ghi tên), M-W4 (20 mục, một Project),
+// Dữ liệu thật từ cầu, không MOCK (L3): GET /cho/doc (build chờ duyệt ở mọi env có Approval, MR đang mở tôi merge được), POST /cho/duyet/nhieu (Approve,
+// Reject theo lô; server kiểm mã), GET /cho/xu-ly (ai đã duyệt hay từ chối), GET /cho/log, POST /cho/mr/gop, /cho/mr/dong (không mã, FR-171; hộp Merge không gõ nhánh, D-16).
+// MR không có nút Approve: duyệt MR làm trên GitLab. Lệch prototype có mã §9: M-W2 (lý do Reject ≥ 3 ký tự), M-W3 (toast ghi tên), M-W4 (20 mục, một Project),
 // M-W5 (không viền PROD ở tab GitLab), M-W6 (không hai dấu cách), M-W7 (PT có Approval), M-J1 (stage thật). Hộp Merge theo prototype (D-16).
 // Phần 1.22 prototype không vẽ (L2), mặc component prototype: nguồn đọc lỗi (.callout.err, số «?»), Jenkins PROD Not set, build có tham số
 // (Answer in Jenkins), workspace nhiều Project (tên Project trên hàng), việc ở workspace khác (D-19, D-31). ⌘A như ô chọn tất cả (D-30).
@@ -70,7 +70,7 @@ const mergeable = (m) => !mergeBlock(m);
 
 // Chọn theo workspace (trong bộ nhớ của trang như prototype). Build mới vào hàng chờ thì mặc định được tích; MR thì không.
 const SEL = {};
-const selOf = (ws) => (SEL[ws.ma || ''] ||= { jk: new Set(), seen: new Set(), gl: new Set(), stay: new Set() });
+const selOf = (ws) => (SEL[ws.ma || ''] ||= { jk: new Set(), seen: new Set(), gl: new Set() });
 let DATA = null; // lần đọc /cho/doc gần nhất (nguồn lỗi thì giữ phần của lần đọc được trước)
 const BY = new Map(); // khoá build → build
 const DONE = new Set(); // build tôi vừa duyệt, từ chối: rời ngay, không đợi lượt đọc sau
@@ -95,7 +95,7 @@ const take = (ws) => {
 };
 const shown = (env) => (SNAP[env] || []).map((k) => BY.get(k)).filter((j) => j && !DONE.has(j.key));
 const shownAll = () => envsOf().flatMap(shown);
-const glNeed = (ws) => ((DATA && DATA.mr) || []).filter((m) => !selOf(ws).stay.has(mrKey(m)));
+const glNeed = () => (DATA && DATA.mr) || [];
 
 // Nạp một lần đọc. Nguồn lỗi: giữ phần đọc được gần nhất của nguồn đó, dòng lỗi nói rõ (L2, 1.22)
 function apply(k) {
@@ -374,8 +374,8 @@ function render(host, { ws }) {
         <span><b>${sel.length}</b> of ${can.length} selected on <span class="ch-envtag" style="--c:${ENV_C[env] || 'var(--idle)'}">${esc(env)}</span></span>
         <span class="faint ch-hint">${high ? `${icon('lock')}type <code>${esc(env)}</code> and your code to approve` : 'approved builds continue to Helm Deploy'}</span>
         <div class="grow"></div>${why ? `<small class="${whyCls(g)}" id="ch-bar-why">${esc(why)}</small>` : ''}
-        ${btn(`<button class="btn danger" data-rej ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('x')}Reject${sel.length ? ' ' + sel.length : ''}</button>`)}
-        ${btn(`<button class="btn ok" data-apv ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} on ${esc(env)}</button>`)}</div>
+        ${btn(`<button class="btn sm ok" data-apv ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} on ${esc(env)}</button>`)}
+        ${btn(`<button class="btn sm danger" data-rej ${block ? 'disabled' : ''}${why ? ' aria-describedby="ch-bar-why"' : ''}>${icon('x')}Reject${sel.length ? ' ' + sel.length : ''}</button>`)}</div>
       <section class="card ch-env ${env === 'PROD' ? 'prod' : ''}" style="--c:${ENV_C[env] || 'var(--idle)'}">
         <div class="${anim ? 'stagger' : ''}">${all.map((j, i) => jkRow(j, i)).join('')}</div></section>`;
     const a = box.querySelector('[data-all]'); a.checked = can.length > 0 && sel.length === can.length; a.indeterminate = sel.length > 0 && sel.length < can.length;
@@ -444,82 +444,93 @@ function render(host, { ws }) {
     if (bad.some((x) => x.kieu === 'quyen') && C.poll) C.poll.now(); // AC-377: cầu đã học 403: đọc lại một lần, hàng đó tắt ngay
   }
 
-  // ── Tab GitLab: MR cần tôi approve (+ MR vừa approve trong phiên, để Merge ngay) ──
+  // ── Tab GitLab: MR đang mở tôi merge được (không nháp, GitLab cho tài khoản merge). Merge, Close từng MR hay theo lô đã tích ──
   const upd = (m) => Math.max(0, (Date.now() - Date.parse(m.luc || '')) / 6e4 || 0);
   function drawGl(anim) {
     glSig = sigOf();
-    const need = glNeed(ws), stay = [...((DATA && DATA.mr_da) || []), ...((DATA && DATA.mr) || [])].filter((m) => st.stay.has(mrKey(m)));
-    const seenK = new Set();
-    const list = [...need, ...stay].filter((m) => !seenK.has(mrKey(m)) && seenK.add(mrKey(m))).sort((a, b) => upd(b) - upd(a));
+    const list = [...glNeed(ws)].sort((a, b) => upd(b) - upd(a));
     const head = problems('GitLab');
     if (!list.length) { body.innerHTML = head + empty('gitlab') + other(); wire(body); return; }
-    const can = list.filter((m) => !st.stay.has(mrKey(m))), sel = can.filter((m) => st.gl.has(mrKey(m)));
+    const sel = list.filter((m) => st.gl.has(mrKey(m))), mg = sel.filter(mergeable);
     const projects = new Set(sel.map((m) => m.du_an));
     const block = !sel.length ? 'Select merge requests first' : sel.length > LOT_MAX ? `Tick at most ${LOT_MAX} merge requests at a time` : projects.size > 1 ? 'Pick items from one project' : '';
     const group = ((DATA && DATA.nhom) || []).join(', ');
-    const apv = `<button class="btn ok" data-apv ${block ? 'disabled' : ''}>${icon('check')}Approve${sel.length ? ' ' + sel.length : ''} selected</button>`;
+    const tip = (b, why) => (why ? `<span data-tip="${esc(why)}">${b}</span>` : b);
+    const mgWhy = block || (mg.length ? '' : 'None of the selected merge requests can be merged yet');
     body.innerHTML = head + `<div class="ch-bar">
-        <input type="checkbox" class="check" data-all aria-label="Select all to approve" ${can.length ? '' : 'disabled'}>
-        <span>${can.length ? `<b>${sel.length}</b> of ${can.length} selected` : 'All approved — merge the ones that are ready'}</span><span class="faint ch-hint">approving does not merge · ${esc(group)}</span>
-        <div class="grow"></div><a class="btn ghost" href="#git">${brandTheo('gitlab', 15)}Open GitLab screen</a>
-        ${block ? `<span data-tip="${esc(block)}">${apv}</span>` : apv}</div>
+        <input type="checkbox" class="check" data-all aria-label="Select all merge requests">
+        <span><b>${sel.length}</b> of ${list.length} selected</span><span class="faint ch-hint">${sel.length ? `${mg.length} ready to merge · ` : ''}${esc(group)}</span>
+        <div class="grow"></div><a class="btn ghost sm" href="#git">${brandTheo('gitlab', 15)}Open GitLab screen</a>
+        ${tip(`<button class="btn sm primary" data-merge-sel ${mgWhy ? 'disabled' : ''}>${icon('merge')}Merge${mg.length ? ' ' + mg.length : ''}</button>`, mgWhy)}
+        ${tip(`<button class="btn sm danger" data-close-sel ${block ? 'disabled' : ''}>${icon('close')}Close${sel.length ? ' ' + sel.length : ''}</button>`, block)}</div>
       <div class="card"><div class="row head ch-grow"><span></span><span>Merge request</span><span>Author</span><span>Pipeline</span><span>Approvals</span><span>Waiting</span><span class="ch-r">Actions</span></div>
         <div class="${anim ? 'stagger' : ''}">${list.map((m, i) => glRow(m, i)).join('')}</div></div>${other()}`;
     wire(body);
-    const a = body.querySelector('[data-all]'); a.checked = can.length > 0 && sel.length === can.length; a.indeterminate = sel.length > 0 && sel.length < can.length;
-    a.onchange = () => { can.forEach((m) => (a.checked ? st.gl.add(mrKey(m)) : st.gl.delete(mrKey(m)))); drawGl(false); };
+    const a = body.querySelector('[data-all]'); a.checked = sel.length === list.length; a.indeterminate = sel.length > 0 && sel.length < list.length;
+    a.onchange = () => { list.forEach((m) => (a.checked ? st.gl.add(mrKey(m)) : st.gl.delete(mrKey(m)))); drawGl(false); };
     body.querySelectorAll('[data-c]').forEach((c) => { c.onchange = () => { const k = c.closest('[data-k]').getAttribute('data-k'); if (c.checked) st.gl.add(k); else st.gl.delete(k); drawGl(false); }; });
-    body.querySelector('[data-apv]').onclick = () => glApprove(sel);
-    body.querySelectorAll('[data-act]').forEach((b) => { b.onclick = async (e) => {
+    body.querySelector('[data-merge-sel]').onclick = () => glMerge(mg);
+    body.querySelector('[data-close-sel]').onclick = () => glClose(sel);
+    body.querySelectorAll('[data-act]').forEach((b) => { b.onclick = (e) => {
       e.preventDefault();
       const m = list.find((x) => mrKey(x) === b.closest('[data-k]').getAttribute('data-k')); if (!m) return;
-      if (b.getAttribute('data-act') === 'approve') return glApprove([m]);
-      // Hộp Merge đúng prototype (screens/cho.js:196, D-16): chỉ xác nhận, không gõ nhánh, không mã, không Squash, Delete source branch.
-      // Cầu vẫn so nhánh đích trang đã hiện với nhánh đích lúc gửi (MR đổi nhánh đích giữa chừng thì không merge).
-      const ok = await JIG.confirm({ title: `Merge ${esc(mrKey(m))}`, confirm: 'Merge', body: `<p><b>${esc(m.tieu_de)}</b></p><p><code>${esc(m.nguon)}</code> → <code>${esc(m.dich)}</code>. A merge cannot be undone.</p>` });
-      if (!ok) return;
-      const k = await postP('/cho/mr/gop', { pid: m.pid, iid: m.iid, sha: m.sha, nhanh: m.dich }, m.du_an);
-      if (!host.isConnected) return;
-      if (!k || !k.ok) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
-      await leave([b.closest('[data-k]')]);
-      st.stay.delete(mrKey(m)); st.gl.delete(mrKey(m));
-      if (DATA) { DATA.mr = (DATA.mr || []).filter((x) => mrKey(x) !== mrKey(m)); DATA.mr_da = (DATA.mr_da || []).filter((x) => mrKey(x) !== mrKey(m)); }
-      draw(false);
-      JIG.toast(`Merged <b>${esc(mrKey(m))}</b> into ${esc(m.dich)}`);
+      if (b.getAttribute('data-act') === 'close') glClose([m]); else glMerge([m]);
     }; });
   }
-  // Approve một MR hay một lô: luôn có hộp xác nhận (M-W1, FR-171), không hỏi mã (Q-M2)
-  async function glApprove(ms) {
+  // Gửi lần lượt từng MR (cầu đọc lại MR trước mỗi lần ghi); MR hỏng không chặn MR sau. Hàng làm xong rời cùng lúc, lỗi gom một toast.
+  async function glSend(ms, send) {
+    const done = [], bad = [];
+    for (const m of ms) {
+      const k = await send(m);
+      if (!host.isConnected) return null;
+      if (k && k.ok) done.push(m); else bad.push(`${esc(mrKey(m))}: ${esc((k && k.loi) || 'Jig cannot be reached.')}`);
+    }
+    const keys = new Set(done.map(mrKey));
+    await leave([...body.querySelectorAll('[data-k]')].filter((r) => keys.has(r.getAttribute('data-k'))));
+    keys.forEach((k) => st.gl.delete(k));
+    if (DATA) DATA.mr = (DATA.mr || []).filter((x) => !keys.has(mrKey(x)));
+    draw(false);
+    if (bad.length) JIG.toast(bad.join('<br>'), 'err');
+    return done;
+  }
+  // Hộp Merge theo prototype (screens/cho.js:196, D-16): chỉ xác nhận, không gõ nhánh, không mã, không Squash, Delete source branch.
+  // Cầu vẫn so nhánh đích trang đã hiện với nhánh đích lúc gửi (MR đổi nhánh đích giữa chừng thì không merge).
+  async function glMerge(ms) {
     if (!ms.length) return;
-    const ok = await JIG.confirm({ title: `Approve ${ms.length} merge request${ms.length > 1 ? 's' : ''}`, confirm: `Approve ${ms.length}`, body: `<p>GitLab records the approval under your account. Approving does not merge.</p><ul class="ch-ul">${ms.map((m) => `<li><b>${esc(mrKey(m))}</b> ${esc(m.tieu_de)}</li>`).join('')}</ul>` });
+    const one = ms.length === 1, m = ms[0];
+    const ok = await JIG.confirm({ title: one ? `Merge ${esc(mrKey(m))}` : `Merge ${ms.length} merge requests`, confirm: one ? 'Merge' : `Merge ${ms.length}`,
+      body: (one ? `<p class="ch-mergebox"><b>${esc(m.tieu_de)}</b></p><p><code>${esc(m.nguon)}</code> → <code>${esc(m.dich)}</code>.` : `<ul class="ch-ul ch-mergebox">${ms.map((x) => `<li><b>${esc(mrKey(x))}</b> <code>${esc(x.nguon)}</code> → <code>${esc(x.dich)}</code></li>`).join('')}</ul><p>Merged one at a time.`) + ' A merge cannot be undone.</p>' });
     if (!ok) return;
-    const k = await postP('/cho/mr/duyet', { muc: ms.map((m) => ({ pid: m.pid, iid: m.iid, sha: m.sha })) }, ms[0].du_an);
-    if (!host.isConnected) return;
-    if (!k || !Array.isArray(k.kq)) { JIG.toast(esc((k && k.loi) || 'Jig cannot be reached.'), 'err'); return; }
-    const done = ms.filter((m) => k.kq.some((x) => x.ok && x.pid === m.pid && x.iid === m.iid)), bad = k.kq.filter((x) => !x.ok);
-    done.forEach((m) => { m.nguoi_duyet = [...(m.nguoi_duyet || []), 'you']; m.da_duyet = true; st.gl.delete(mrKey(m)); st.stay.add(mrKey(m)); });
-    C.pop = done.map(mrKey); draw(false); C.pop = null;
-    const ready = done.filter(mergeable).length;
-    if (done.length) JIG.toast(`Approved ${done.length} merge request${done.length > 1 ? 's' : ''}${ready ? ` · ${ready} ready to merge` : ''}`);
-    if (bad.length) JIG.toast(bad.map((x) => `${esc(x.ten)}: ${esc(x.loi)}`).join('<br>'), 'err');
+    const done = await glSend(ms, (x) => postP('/cho/mr/gop', { pid: x.pid, iid: x.iid, sha: x.sha, nhanh: x.dich }, x.du_an));
+    if (done && done.length) JIG.toast(done.length === 1 ? `Merged <b>${esc(mrKey(done[0]))}</b> into ${esc(done[0].dich)}` : `Merged ${done.length} merge requests`);
+  }
+  async function glClose(ms) {
+    if (!ms.length) return;
+    const one = ms.length === 1, m = ms[0];
+    const ok = await JIG.confirm({ title: one ? `Close ${esc(mrKey(m))}?` : `Close ${ms.length} merge requests?`, danger: true, confirm: one ? 'Close merge request' : `Close ${ms.length}`,
+      body: (one ? `<p><b>${esc(m.tieu_de)}</b></p>` : `<ul class="ch-ul">${ms.map((x) => `<li><b>${esc(mrKey(x))}</b> ${esc(x.tieu_de)}</li>`).join('')}</ul>`)
+        + (one ? `<p>The merge request is closed on GitLab, not merged. The branch <code>${esc(m.nguon)}</code> stays. Anyone can reopen it on GitLab.</p>` : '<p>They are closed on GitLab, not merged. Source branches stay. Anyone can reopen them on GitLab.</p>') });
+    if (!ok) return;
+    const done = await glSend(ms, (x) => postP('/cho/mr/dong', { pid: x.pid, iid: x.iid }, x.du_an));
+    if (done && done.length) JIG.toast(done.length === 1 ? `Closed <b>${esc(mrKey(done[0]))}</b>` : `Closed ${done.length} merge requests`, 'info');
   }
   const glRow = (m, i) => {
-    const k = mrKey(m), need = !st.stay.has(k), block = mergeBlock(m), x = approvers(m), n = m.can || 0, done = x >= n;
+    const k = mrKey(m), block = mergeBlock(m), x = approvers(m), n = m.can || 0, done = x >= n;
     const who = String(m.tac_gia || 'unknown');
-    return `<label class="row ch-grow ${st.gl.has(k) ? 'sel' : ''} ${C.pop && C.pop.includes(k) ? 'flash' : ''}" style="--i:${i}" data-k="${esc(k)}">
-      ${need ? `<input type="checkbox" class="check" data-c ${st.gl.has(k) ? 'checked' : ''} aria-label="Select ${esc(k)}">` : `<span class="ch-done" data-tip="You approved">${icon('check')}</span>`}
+    return `<label class="row ch-grow ${st.gl.has(k) ? 'sel' : ''}" style="--i:${i}" data-k="${esc(k)}">
+      <input type="checkbox" class="check" data-c ${st.gl.has(k) ? 'checked' : ''} aria-label="Select ${esc(k)}">
       <div class="ch-main"><div class="ch-title" title="${esc(m.tieu_de)}">${esc(m.tieu_de)}</div><div class="ch-meta"><span class="mono ch-iid">${esc(m.repo)} !${esc(m.iid)}</span><span class="mono faint">${esc(m.nguon)} → ${esc(m.dich)}</span>${m.threads ? `<span class="ch-warn">${esc(m.threads)} thread${m.threads > 1 ? 's' : ''}</span>` : m.gop === 'discussions_not_resolved' ? '<span class="ch-warn">unresolved threads</span>' : ''}${m.xung_dot ? '<span class="ch-warn">conflicts</span>' : ''}${projName(m)}</div></div>
       <span class="ch-who">${glAvatar(who, 24)}<span class="muted">${esc(who.split(' ')[0])}</span></span>
       <span>${pipeBadge(m)}</span>
       <span class="ch-appr ${done ? 'ok' : ''}"><b>${x}</b>/${n}<span class="ch-pips">${Array.from({ length: Math.min(n, 8) }, (_, y) => `<i class="${y < x ? 'on' : ''}"></i>`).join('')}</span></span>
       <span class="ch-age ${upd(m) >= WARN_MR_MIN ? 'warn' : ''}">${icon('clock')}${JIG.ago(upd(m))}</span>
-      <span class="ch-act">${need ? `<button class="btn sm ok" data-act="approve">${icon('check')}Approve</button>` : '<span class="badge ok">Approved</span>'}
-        <span ${block ? `data-tip="${esc(block)}"` : 'data-tip="Ready to merge"'}><button class="btn sm primary" data-act="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span>
+      <span class="ch-act"><span ${block ? `data-tip="${esc(block)}"` : 'data-tip="Ready to merge"'}><button class="btn sm primary" data-act="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span>
+        <button class="btn sm danger" data-act="close">${icon('close')}Close</button>
         <a class="btn ghost icon sm" href="#git" data-tip="Open in GitLab screen" aria-label="Open in GitLab screen">${icon('external')}</a></span></label>`;
   };
 
   const pickOne = () => '<div class="card ch-jpick"><div class="empty ch-empty"><b>Pick an environment</b><span>Choose an environment above to see builds waiting for approval.</span></div></div>';
-  const empty = (t) => `<div class="card"><div class="empty ch-empty">${brandTheo(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No merge request needs your approval.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
+  const empty = (t) => `<div class="card"><div class="empty ch-empty">${brandTheo(t, 36)}<b>Nothing waiting on you in ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</b><span>${t === 'gitlab' ? 'No open merge request you can merge.' : `No build is paused at Approval in ${esc(envsOf().join(', ') || ws.ten)}.`}</span><a class="btn sm" href="#${t === 'gitlab' ? 'git' : 'jenkins'}">Open ${t === 'gitlab' ? 'GitLab' : 'Jenkins'}</a></div></div>`;
 
   // ⌘A (FR-121 của 1.22, giữ theo Q-M4, D-30): focus ở trong danh sách hay thanh chọn (không ở ô chữ, không trong hộp) thì làm như ô chọn tất cả
   // của .ch-bar đang hiện: chưa chọn hay một phần thì chọn hết mục duyệt được, đã hết thì bỏ hết. Focus quay về đúng ô sau khi vẽ lại.

@@ -28,10 +28,7 @@ import cai_dat as C  # noqa: E402
 import devops_cau as D  # noqa: E402
 
 ROOT_TABLE = D.status_table  # AC-66 thay hàm này cho cả tiến trình
-ROOT_ROWS = D.mr_rows  # AC-504: Approve, Merge kiểm trước và đọc lại qua nguon/gitlab mr_rows (chỉ MR đã tick); test giả hàm này, xong trả lại
-# AC-519: Approve của Git gửi qua gl.approve_many (một tiến trình gl_cmd mr-duyet). Test ở đây giả runner.run, nên approve_many đi qua D.run lúc gọi,
-# mỗi MR một lệnh ("mr-duyet", pid, iid, sha) như trước; hợp đồng thật của approve_many: man/git/tests/mr_duyet.py, gl_lenh.py
-D.approve_many = lambda items: {(int(p), int(i)): D.run("mr-duyet", str(p), str(i), sha, limit=60) for p, i, sha in items}
+ROOT_ROWS = D.mr_rows  # AC-504: Merge kiểm trước và đọc lại qua nguon/gitlab mr_rows (chỉ MR đã tick); test giả hàm này, xong trả lại
 
 read = lambda t: (G / t).read_text(encoding="utf8")
 FAKE_TOKEN = "glpat-KHONG-DUOC-LO-1234"
@@ -334,7 +331,7 @@ def mr_fake(**add):
 
 
 def ac72():
-    """Danh sách MR: đọc cả nhóm GitLab gồm repo không có job, project cũ đọc từng repo, nguồn đọc lỗi được ghi riêng, link lạ bị bỏ; lệnh ghi duy nhất là approve kèm sha"""
+    """Danh sách MR: đọc cả nhóm GitLab gồm repo không có job, project cũ đọc từng repo, nguồn đọc lỗi được ghi riêng, link lạ bị bỏ; jenkins_cfm không còn lệnh approve MR"""
     (T / "sk3/jenkins/scripts").mkdir(parents=True)
     (T / "sk3/jenkins/scripts/jenkins.py").write_text("""
 import urllib.parse
@@ -377,52 +374,20 @@ K.P.current = lambda: {'gitlab_nhom': 'g/hong'}
 K.mr_ds()
 K.P.current = lambda: {}
 K.mr_ds()
-K.mr_approve('7', '3', 'abc')
-print(json.dumps(K.J.post))
+print(json.dumps(hasattr(K, 'mr_approve')))
 """
     r = subprocess.run([sys.executable, "-c", code], cwd=G, capture_output=True, text=True, timeout=30, env={**os.environ, "DEVOPS_TOOL_HOME": str(T / "goc3")})
-    group, path, ct, broken_set, old, _, post = [x if x == "OK" else json.loads(x) for x in r.stdout.strip().splitlines()[-7:]]
+    group, path, ct, broken_set, old, approve = [json.loads(x) for x in r.stdout.strip().splitlines()[-6:]]
     return (path.startswith("groups/g%2Fnhom/merge_requests?") and "scope=all" in path and [(m["repo"], m["pid"], m["iid"]) for m in group["mr"]] == [("b", 8, 4), ("a", 7, 3)] and group["nhom"] == "g/nhom" and group["khong_link"] == []
             and group["mr"][1]["url"] == "" and group["mr"][0]["url"].startswith("https://gl.x/") and group["mr"][0]["nguoi_duyet"] == ["Ha"] and group["mr"][0]["can"] == 2 and group["mr"][0]["pipeline"] == "success"
             and all(m["duoc"] is False and m["loi"] == 500 for m in ct["mr"]) and ct["loi_repo"] == {"a": 500, "b": 500} and broken_set["mr"] == [] and broken_set["loi_repo"] == {"g/hong": 403}
             and {m["repo"] for m in old["mr"]} == {"a"} and old["loi_repo"] == {"hong": 403} and old["khong_link"] == ["khong"]
-            and post == [["POST", "https://gl.x/api/v4/projects/7/merge_requests/3/approve", "sha=abc"]] and D.du_an.CFM["gitlab_nhom"] == "aehtechx/agentic-development/classforme")
+            and approve is False and D.du_an.CFM["gitlab_nhom"] == "aehtechx/agentic-development/classforme")
 
 
 def ac73():
-    """Duyệt MR: phải đúng mã, đúng commit đã xem, không nháp, chưa duyệt, GitLab cho phép; đọc lỗi thì không gửi; chỉ gửi đúng một lệnh"""
-    orig_run, orig_code, res = D.run, D.check_code, []
-    send = []
-
-    def trial(mr, code_="ok", sha="abc", rc=0, out="OK", read=None):
-        send.clear()
-        D.memory.clear()
-        D.check_code = lambda t: None if t == "ok" else "Wrong"
-
-        D.mr_rows = lambda pairs, check=True: json.loads(json.dumps(read or {"mr": mr}))  # AC-504: kiểm trước, đọc lại qua gl.mr_rows
-        def fake(*a, limit=0):
-            send.append(a)
-            return (rc, out)
-        D.run = fake
-        r = D.approved_mr([{"pid": 7, "iid": 3, "sha": sha}], code_)
-        return r["kq"][0] if "kq" in r else r
-    try:
-        res.append(trial([mr_fake()], code_="x").get("giu") and not send)
-        res.append("New commits" in trial([mr_fake()], sha="cu")["loi"] and not send)
-        res.append("draft" in trial([mr_fake(nhap=True)])["loi"] and not send)
-        res.append("already" in trial([mr_fake(da_duyet=True)])["loi"] and not send)
-        res.append("does not let" in trial([mr_fake(duoc=False)])["loi"] and not send)
-        res.append("no longer" in trial([])["loi"] and not send)
-        res.append("could not read" in trial([], read={"mr": [], "loi_repo": {"g/nhom": 500}})["loi"] and not send)
-        res.append("could not read" in trial([mr_fake(loi=500)])["loi"] and not send)
-        res.append("no longer" in trial([mr_fake(pid=8)])["loi"] and not send)
-        res.append(trial([mr_fake(duoc=None)]).get("ok") and send == [("mr-duyet", "7", "3", "abc")])
-        res.append("api scope" in trial([mr_fake()], rc=1, out='GitLab 403: {"error":"insufficient_scope"}')["loi"])
-        res.append("New commits" in trial([mr_fake()], rc=1, out="GitLab 409: x")["loi"])
-    finally:
-        D.run, D.check_code, D.mr_rows = orig_run, orig_code, ROOT_ROWS
-        D.memory.clear()
-    return all(res)
+    """Duyệt MR làm trên GitLab: cầu không còn approve MR (approved_mr, approve_many, đường /mr/duyet)"""
+    return not hasattr(D, "approved_mr") and not hasattr(D, "approve_many") and not any(k[1] in ("/mr/duyet", "/git/mr/duyet", "/git/mr/bo-duyet", "/cho/mr/duyet") for k in __import__("cau.routes", fromlist=["ROUTES"]).ROUTES)
 
 
 def ac74():
@@ -499,17 +464,11 @@ def ac75():
         passed = D.approved_many(u(*[str(i) for i in range(21)]), "ok")
         empty = D.approved_many([], "ok")
         disable_proceed = all(x[2] == "proceed" for x in send)
-        send.clear()
-        code_.clear()
-        m = D.approved_mr([{"pid": 7, "iid": 3, "sha": "abc"}, {"pid": 7, "iid": 4, "sha": "cu"}, {"pid": 7, "iid": 5, "sha": "abc"}, {"pid": 7, "iid": 6, "sha": "x6"}, {"pid": 7, "iid": 3, "sha": "abc"}], "ok")["kq"]
-        mr = [x[2] for x in send]
-        mr_code = code_ == ["ok"]
-        mr_pass = D.approved_mr([{"pid": 7, "iid": i, "sha": "a"} for i in range(21)], "ok")
     finally:
         D.run, D.check_code, D.pending, D.mr_rows = root
         D.memory.clear()
     return (wrong_code.get("giu") and not_sent and one_code and build == ["u/a", "u/d"] and each["a #7"] and each["d #7"] and not each["b #7"] and not each["c #7"] and not each["u/mat"] and len(k) == 5 and disable_proceed
-            and passed.get("loi") and empty.get("loi") and mr == ["3", "6"] and mr_code and len(m) == 4 and sum(bool(x.get("ok")) for x in m) == 2 and mr_pass.get("loi") and "Reject selected" not in D.PAGE)
+            and passed.get("loi") and empty.get("loi") and "Reject selected" not in D.PAGE)
 
 
 def ac76():
@@ -732,7 +691,7 @@ def ac89():
     send, reply = [], {}
 
     def fake(*a, limit=0, **_):
-        if a[0] in ("answer", "mr-duyet", "tao-tag"):
+        if a[0] in ("answer", "tao-tag"):
             send.append(a[0])
         return reply.get(a[0], (0, ""))
     D.run = fake
@@ -749,11 +708,6 @@ def ac89():
         send.clear()
         reply["answer"] = (4, "[LỖI] HTTP 401 https://jk: token sai")
         assert "Nothing was approved" in D.approved(u, "A", "proceed", "ok")["loi"]
-        mr = {"pid": 7, "iid": 3, "sha": "abc", "repo": "r", "url": "https://gl/r/-/merge_requests/3", "nhap": False, "da_duyet": False, "duoc": True}
-        D.mr_rows = lambda pairs, check=True: {"mr": [dict(mr)]}  # AC-504: kiểm trước qua gl.mr_rows
-        reply["mr-duyet"] = (1, "GitLab 0: <urlopen error timed out>")
-        k = D.approved_mr([{"pid": 7, "iid": 3, "sha": "abc"}], "ok")["kq"][0]
-        assert k["kieu"] == "khong_ro" and k["url"] == mr["url"], "MR hết giờ: Không rõ kết quả, có link"
         assert D.tag_error(1, "GitLab 401: x").endswith("The tag was not created.") and "may have gone through" in D.tag_error(124, "x")
     finally:
         D.run, D.check_code, D.log_event = root
@@ -835,7 +789,7 @@ def ac90():
     for text in ("Activity log", "data-nk-xuat", "Export CSV", "/nhat-ky/xuat?", "never edits or deletes", "<span>Project</span><span>Action</span><span>Env</span><span>Repo</span>"):
         assert text in jk, text
     writes = page + read("man/secret/cau/midnight.py")  # AC-619: Fetch là midnight.fetch (/sm/fetch-mot); midnight.py không thuộc cau.MODULES nên bridge_source không có nó
-    for kind_of in ("approve-mr", "trigger", "auto-approve", "tag", "fetch", "push", "save", "delete-file"):
+    for kind_of in ("merge-mr", "trigger", "auto-approve", "tag", "fetch", "push", "save", "delete-file"):
         assert f'log_action("{kind_of}"' in writes, f"Đường ghi {kind_of} có ghi nhật ký"
     return True
 

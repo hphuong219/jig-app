@@ -1,5 +1,5 @@
 // AC-279 đến AC-284 phần trang (FR-186 đến FR-191): man/git/trang/git.js THẬT (ES module, import ui/jig.js thật) chạy trên DOM giả (tests/dom_gia.cjs),
-// cầu giả trả theo đường (/git/mr/ds, /git/mr/xem, /mr/duyet, /git/mr/bo-duyet, /mr/gop, /mr/gop-nhieu, /git/mr/dong, /git/repos, /tag/…), dữ liệu là MR mẫu
+// cầu giả trả theo đường (/git/mr/ds, /git/mr/xem, /mr/gop, /mr/gop-nhieu, /git/mr/dong, /git/repos, /tag/…), dữ liệu là MR mẫu
 // của prototype (man/git/tests/mau_mr.cjs đọc SEED của prototype/screens/git.js). Không trình duyệt; 1:1 bố cục, pixel đo bằng make do-1-1 MAN=git.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -69,20 +69,19 @@ async function mo(cau = {}, { truoc } = {}) {
 }
 const chu = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null);
 
-test('FR-186 (AC-279) đầu trang, hai tab, năm bộ lọc có số, bảy cột, sắp cập nhật gần nhất trước, nhãn nguyên văn', async () => {
+test('FR-186 (AC-279) đầu trang, hai tab, bốn bộ lọc có số (không có Needs my approval), bảy cột, sắp cập nhật gần nhất trước, nhãn nguyên văn', async () => {
   const s = await mo();
   assert.equal(chu(s.$('.page-head h1')), 'GitLab');
   assert.equal(chu(s.$('.page-head code[data-group]')), MAU.GROUP.eduai, 'dòng phụ là nhóm GitLab của workspace');
   assert.deepEqual([...s.$$('.page-head .actions .btn')].map(chu), ['Open in GitLab', 'Refresh']);
   assert.deepEqual([...s.$$('.tabs button')].map(chu), ['Merge requests', 'Tags']);
   assert.equal(s.$('.gl-filter').getAttribute('aria-label'), 'Filter merge requests');
-  // Đếm như prototype: Open 11, Needs my approval, Mine theo khoalv, Merged 2, Closed 1
+  // Đếm: Open 11, Mine theo khoalv, Merged 2, Closed 1
   const dem = Object.fromEntries([...s.$$('.gl-filter [data-f]')].map((b) => [b.getAttribute('data-f'), chu(b.querySelector('.gl-count'))]));
   const seed = MAU.SEED.eduai, open = seed.filter((m) => !m.state);
-  const needs = open.filter((m) => !m.draft && m.author !== 'khoalv' && !m.by.includes('khoalv')).length;
-  assert.deepEqual(dem, { open: String(open.length), me: String(needs), mine: String(open.filter((m) => m.author === 'khoalv').length), merged: '2', closed: '1' });
-  assert.deepEqual([...s.$$('.gl-filter [data-f]')].map((b) => b.childNodes[0].textContent), ['Open', 'Needs my approval', 'Mine', 'Merged', 'Closed']);
-  assert.equal(s.$('[data-q]').getAttribute('placeholder'), 'Search repo, title, author');
+  assert.deepEqual(dem, { open: String(open.length), mine: String(open.filter((m) => m.author === 'khoalv').length), merged: '2', closed: '1' });
+  assert.deepEqual([...s.$$('.gl-filter [data-f]')].map((b) => b.childNodes[0].textContent), ['Open', 'Mine', 'Merged', 'Closed']);
+  assert.equal(s.$('[data-q]').getAttribute('placeholder'), 'Search repo, title, author, branch');
   assert.equal(s.$('[data-q]').getAttribute('aria-label'), 'Search merge requests');
   assert.deepEqual([...s.$('.row.head').children].slice(1).map(chu), ['Merge request', 'Author', 'Pipeline', 'Approvals', 'Updated', 'Actions']);
   assert.equal(s.$('.row.head [data-all]').getAttribute('aria-label'), 'Select all you can act on');
@@ -91,7 +90,7 @@ test('FR-186 (AC-279) đầu trang, hai tab, năm bộ lọc có số, bảy c�
   assert.equal(chu(s.row('workshop-web', 1204).querySelector('.gl-upd')), '6 min ago');
 });
 
-test('FR-186 (AC-279) cờ, badge pipeline, vạch approval, Yours (M-G2), Merged/Closed đọc được, tìm và Clear search, câu rỗng B4', async () => {
+test('FR-186 (AC-279) cờ, badge pipeline, vạch approval, Merged/Closed đọc được, tìm và Clear search, câu rỗng B4', async () => {
   const s = await mo();
   const r = s.row('identity-workspace', 215);
   assert.match(chu(r.querySelector('.gl-line1')), /identity-workspace!215Conflicts/);
@@ -101,10 +100,7 @@ test('FR-186 (AC-279) cờ, badge pipeline, vạch approval, Yours (M-G2), Merge
   assert.deepEqual(['ai-store', 'classroom-session', 'workshop-web', 'eaw-notification'].map((x) => chu([...s.hang()].find((h) => h.getAttribute('data-k').startsWith(x + ' ')).querySelector('.gl-pipe'))), ['passed', 'failed', 'running', 'pending']);
   const ap = s.row('bff-workshop', 388).querySelector('[data-appr]');
   assert.ok(ap.classList.contains('ok')); assert.equal(chu(ap.querySelector('.gl-num')), '2/2'); assert.equal(ap.querySelectorAll('.gl-bars i.on').length, 2);
-  // khoalv là tác giả, GitLab không cho duyệt (user_can_approve false): Yours
-  const y = s.row('workshop-web', 1204).querySelector('.badge.info');
-  assert.equal(chu(y), 'Yours'); assert.equal(y.getAttribute('data-tip'), 'GitLab does not let you approve your own merge request');
-  assert.equal(chu(s.row('lesson-authoring', 310).querySelector('.gl-acts')), 'DraftMerge');
+  assert.equal(chu(s.row('lesson-authoring', 310).querySelector('.gl-acts')), 'MergeClose', 'MR nháp: cờ Draft ở dòng đầu, Actions chỉ Merge, Close');
   await s.loc('merged');
   assert.deepEqual(s.hang().map((h) => h.getAttribute('data-k')), ['bff-platform-console !120', 'learning-insights !203']);
   assert.equal(chu(s.hang()[0].querySelector('.badge.run')), 'Merged');
@@ -124,7 +120,7 @@ test('FR-186 (AC-279) câu rỗng theo bộ lọc (kiểm kê B4); lỗi đọc 
   const empty = { mr: [], nhom: 'g/pay', toi: { user: 'khoalv', ten: 'Khoa' }, loi_repo: {}, khong_link: [], day: [] };
   const s = await mo({ '/git/mr/ds': () => empty });
   assert.deepEqual([chu(s.$('.empty b')), chu(s.$('.empty span'))], ['No open merge requests', 'in g/pay']);
-  for (const [f, b, sp] of [['me', 'Nothing waits for your approval', 'You are all caught up.'], ['mine', 'You have no open merge requests', ''], ['merged', 'No merged merge requests yet', ''], ['closed', 'No closed merge requests', '']]) {
+  for (const [f, b, sp] of [['mine', 'You have no open merge requests', ''], ['merged', 'No merged merge requests yet', ''], ['closed', 'No closed merge requests', '']]) {
     await s.loc(f); assert.deepEqual([chu(s.$('.empty b')), chu(s.$('.empty span'))], [b, sp], f);
   }
   const e = await mo({ '/git/mr/ds': (u) => (u.includes('opened') ? { mr: [], loi: 'Cannot reach GitLab. Check your VPN or network.', kieu: 'khong_toi', doc_luc: '09:58:00' } : empty) });
@@ -136,68 +132,45 @@ test('FR-186 (AC-279) câu rỗng theo bộ lọc (kiểm kê B4); lỗi đọc 
   assert.equal(d.hang().length, 11, 'danh sách vẫn hiện khi chỉ một phần đọc lỗi');
 });
 
-test('FR-187 (AC-280, M-G1) Approve có hộp; đang gửi «Approving»; vạch nảy; Merge sáng khi thành mergeable; toast nguyên văn; Cancel không gửi', async () => {
-  const s = await mo({
-    '/mr/duyet': (u, b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid, ten: 'x', mr: { ...MAU.ds('opened').mr.find((m) => m.pid === x.pid), nguoi_duyet: ['Thu Tran', 'Khoa Le Van'], nguoi_duyet_user: ['thutt', 'khoalv'], da_duyet: true, duoc: false, gop: 'mergeable' } })) }),
-  });
-  const r = s.row('ai-store', 142);
-  s.bam(r.querySelector('[data-act=approve]')); await ngat();
-  assert.equal(chu(s.modal().querySelector('h2')), 'Approve 1 merge request');
-  assert.match(chu(s.modal().querySelector('.modal-body')), /^GitLab records the approval under your account\. Approving does not merge\.ai-store !142 feat\(ai-store\)/);
-  await s.chon('Cancel');
-  assert.equal(s.goi.filter((g) => g.p === '/mr/duyet').length, 0, 'Cancel không gửi');
-  s.bam(s.row('ai-store', 142).querySelector('[data-act=approve]')); await ngat();
-  await s.chon('Approve 1');
-  const g = s.goi.filter((x) => x.p === '/mr/duyet');
-  assert.equal(g.length, 1); assert.deepEqual(Object.keys(g[0].b), ['muc'], 'không gửi mã (Q-M2)');
-  const nr = s.row('ai-store', 142);
-  assert.ok(nr.querySelector('[data-appr]').classList.contains('gl-pop'));
-  assert.ok(nr.querySelector('[data-act=merge]').parentNode.classList.contains('gl-ready'), 'thành mergeable: nút Merge sáng');
-  assert.equal(chu(nr.querySelector('[data-act=unapprove]')), 'Approved');
-  assert.equal(nr.querySelector('[data-act=unapprove]').getAttribute('data-tip'), 'Click to remove your approval');
-  assert.ok(s.toast().includes('Approved ai-store !142 · 2 of 2 · ready to merge. Approving does not merge.'), s.toast().join('|'));
+test('FR-187 bỏ Approve: hàng, ngăn kéo không có Approve, bỏ approve hay Yours; mỗi MR mở chỉ có Merge và Close (nút chữ, kiểu danger)', async () => {
+  const s = await mo();
+  assert.equal(s.list().querySelectorAll('[data-act=approve],[data-act=unapprove]').length, 0, 'không còn nút Approve, Approved');
+  assert.ok(!/Yours/.test(chu(s.list())), 'không còn badge Yours');
+  for (const h of s.hang()) assert.equal(chu(h.querySelector('.gl-acts')), 'MergeClose', h.getAttribute('data-k'));
+  const x = s.row('ai-store', 142).querySelector('[data-act=close]');
+  assert.equal(chu(x), 'Close'); assert.ok(x.classList.contains('btn') && x.classList.contains('sm') && x.classList.contains('danger'));
+  assert.equal(x.getAttribute('aria-label'), 'Close ai-store !142');
+  s.bam(s.row('ai-store', 142).querySelector('.gl-title')); await ngat(10);
+  assert.deepEqual([...s.$$('.drawer-head .btn')].map(chu), ['Open in GitLab', 'Merge', 'Close', '']);
+  assert.equal(s.$('.drawer [data-d=approve]'), null);
 });
 
-test('FR-187 (AC-280) bỏ approve có hộp, «Removing», toast; lỗi của cầu hiện bằng toast err và giữ hàng', async () => {
-  let tra = { ok: true, mr: null };
-  const s = await mo({ '/git/mr/bo-duyet': () => tra });
-  const r = s.row('bff-workshop', 388);
-  assert.equal(chu(r.querySelector('[data-act=unapprove]')), null, 'bff-workshop: khoalv chưa duyệt');
-  // khoalv đã duyệt platform-console? Không: dùng MR mà tôi đã duyệt trong mẫu — không có; cho hàng đã duyệt bằng dữ liệu cầu
-  const s2 = await mo({ '/git/mr/bo-duyet': () => tra, '/git/mr/ds': (u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.mr.forEach((m) => { if (m.iid === 142) { m.da_duyet = true; m.duoc = false; m.nguoi_duyet_user.push('khoalv'); m.nguoi_duyet.push('Khoa Le Van'); } }); return k; } });
-  const b = s2.row('ai-store', 142).querySelector('[data-act=unapprove]');
-  s2.bam(b); await ngat();
-  assert.equal(chu(s2.modal().querySelector('h2')), 'Remove your approval from ai-store !142?');
-  await s2.chon('Remove approval');
-  assert.deepEqual(s2.goi.filter((g) => g.p === '/git/mr/bo-duyet').map((g) => g.b), [{ pid: 100, iid: 142 }]);
-  assert.equal(chu(s2.row('ai-store', 142).querySelector('[data-act=approve]')), 'Approve');
-  assert.ok(s2.toast().includes('Removed your approval from ai-store !142'));
-  tra = { loi: 'GitLab refused: your account does not have permission for this. Ask a Maintainer of the project to give you the right role. Nothing was changed.' };
-  const s3 = await mo({ '/git/mr/bo-duyet': () => tra, '/git/mr/ds': s2.goi.length && ((u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.mr.forEach((m) => { if (m.iid === 142) { m.da_duyet = true; m.duoc = false; } }); return k; }) });
-  s3.bam(s3.row('ai-store', 142).querySelector('[data-act=unapprove]')); await ngat(); await s3.chon('Remove approval');
-  assert.ok(s3.toast().some((t) => t.startsWith('ai-store !142: GitLab refused')), s3.toast().join('|'));
-  assert.equal(chu(s3.row('ai-store', 142).querySelector('[data-act=unapprove]')), 'Approved', 'lỗi: hàng giữ trạng thái cũ');
-});
-
-test('FR-187 (AC-280) chọn nhiều: thanh nổi đúng chữ, Approve N một hộp, ⌘↵, chọn hết; ở lọc Needs my approval hàng rời danh sách', async () => {
-  const s = await mo({ '/mr/duyet': (u, b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }) });
+test('FR-187, FR-189 chọn nhiều: thanh nổi Merge N và Close N; ⌘↵ mở hộp Merge; chọn hết mọi MR mở; Close N một hộp, đóng lần lượt, MR hỏng ở lại', async () => {
+  const s = await mo({ '/git/mr/dong': (u, b) => (b.iid === 388 ? { loi: 'GitLab refused: your account does not have permission for this. Nothing was closed.' } : { ok: true }) });
   const pick = (repo, iid) => { const c = s.row(repo, iid).querySelector('[data-pick]'); c.checked = true; s.bam(c); };
   pick('ai-store', 142); pick('bff-workshop', 388);
   const bar = s.$('[data-bulk]');
   assert.equal(bar.hidden, false);
-  assert.equal(chu(bar).replace(' ⌘↵', ''), '2selected·2 to approve · 1 ready to merge Clear Approve 2 Merge 1');
+  assert.equal(chu(bar).replace(' ⌘↵', ''), '2selected·1 ready to merge · 2 to close Clear Merge 1 Close 2');
   window.dispatchEvent(suKien('keydown', { key: 'Enter', metaKey: true })); await ngat();
-  assert.equal(chu(s.modal().querySelector('h2')), 'Approve 2 merge requests', '⌘↵ mở hộp Approve');
+  assert.equal(chu(s.modal().querySelector('h2')), 'Merge bff-workshop !388', '⌘↵ mở hộp Merge của MR merge được');
   await s.chon('Cancel');
-  s.$('[data-all]').checked = true; s.$('[data-all]').onchange({ target: s.$('[data-all]') }); await ngat();
-  const sel = s.hang().filter((h) => h.querySelector('[data-pick]'));
-  assert.ok(sel.every((h) => h.classList.contains('sel')) && sel.length >= 5, 'chọn hết mọi MR chọn được');
-  await s.loc('me');
-  const truoc = s.hang().length;
-  s.bam(s.hang()[0].querySelector('[data-act=approve]')); await ngat(); await s.chon('Approve 1');
+  s.$('[data-bulk] [data-b=close]').onclick(); await ngat();
+  const m = s.modal();
+  assert.ok(m.querySelector('.modal').classList.contains('danger'));
+  assert.equal(chu(m.querySelector('h2')), 'Close 2 merge requests?');
+  assert.match(chu(m.querySelector('.modal-body')), /They are closed on GitLab, not merged\. Source branches stay\. Anyone can reopen them on GitLab\.$/);
+  await s.chon('Close 2');
+  assert.deepEqual(s.goi.filter((g) => g.p === '/git/mr/dong').map((g) => g.b), [{ pid: 100, iid: 142 }, { pid: 101, iid: 388 }], 'đóng lần lượt theo thứ tự trên trang');
+  assert.ok(s.toast().some((t) => t.startsWith('bff-workshop !388: GitLab refused')), 'lỗi báo ngay khi cầu trả: ' + s.toast().join('|'));
   await cho(520);
-  assert.equal(s.hang().length, truoc - 1, 'duyệt ở lọc Needs my approval: hàng trượt ra');
-  assert.ok(s.$('[data-count=me]').classList.contains('gl-bump'), 'số đếm nảy');
+  assert.equal(s.row('ai-store', 142), null, 'MR đóng được rời danh sách');
+  assert.ok(s.row('bff-workshop', 388) && !s.row('bff-workshop', 388).classList.contains('gl-busy'), 'MR hỏng ở lại');
+  assert.ok(s.toast().includes('Closed ai-store !142'), s.toast().join('|'));
+  assert.equal(chu(s.$('[data-count=closed]')), '2');
+  s.$('[data-all]').checked = true; s.$('[data-all]').onchange({ target: s.$('[data-all]') }); await ngat();
+  assert.ok(s.hang().every((h) => h.querySelector('[data-pick]') && h.classList.contains('sel')), 'chọn hết mọi MR đang mở');
+  s.$('[data-bulk] [data-b=clear]').onclick(); // window giả dùng chung: không để lựa chọn cho ⌘↵ của kịch bản sau
 });
 
 test('FR-188 (AC-281) Merge khoá kèm năm lý do theo thứ tự prototype; L2: lý do GitLab khác của 1.22', async () => {
@@ -248,23 +221,16 @@ test('FR-188 (AC-281) hộp Merge một MR: chữ nguyên văn, công tắc theo
   assert.equal(chu(s.$('[data-count=merged]')), '3');
 });
 
-test('Theme Frost G-F5: Approve rồi Merge cùng MR: hàng vẽ lại bằng replace() (style animation:none) vẫn chạy glLeave khi rời (gỡ style inline), gỡ sau 460 ms', async () => {
-  const s = await mo({
-    '/mr/duyet': (u, b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid, ten: 'x', mr: { ...MAU.ds('opened').mr.find((m) => m.pid === x.pid), nguoi_duyet: ['Thu Tran', 'Khoa Le Van'], nguoi_duyet_user: ['thutt', 'khoalv'], da_duyet: true, duoc: false, gop: 'mergeable' } })) }),
-    '/mr/gop': () => ({ ok: true, ten: 'ai-store !142', dich: 'develop' }),
-  });
-  s.bam(s.row('ai-store', 142).querySelector('[data-act=approve]')); await ngat();
-  await s.chon('Approve 1');
-  const r = s.row('ai-store', 142);
-  assert.equal(r.style.animation, 'none', 'replace() tắt rowIn của hàng vẽ lại');
-  s.bam(r.querySelector('[data-act=merge]')); await ngat();
-  const g = s.modal().querySelector('[data-gate]'); g.value = g.getAttribute('placeholder'); g.oninput();
-  await s.chon('Merge');
-  const lv = s.row('ai-store', 142);
-  assert.ok(lv && lv.classList.contains('gl-leave') && lv.classList.contains('gl-leave-merged'), 'đang rời: gl-leave gl-leave-merged');
+test('Theme Frost G-F5: Close một MR: hàng rời bằng glLeave (gl-leave gl-leave-closed, không style animation inline), gỡ sau 460 ms', async () => {
+  const s = await mo({ '/git/mr/dong': () => ({ ok: true }) });
+  s.bam(s.row('bff-workshop', 388).querySelector('[data-act=close]')); await ngat();
+  const p = s.chon('Close merge request');
+  await ngat(4);
+  const lv = s.row('bff-workshop', 388);
+  assert.ok(lv && lv.classList.contains('gl-leave') && lv.classList.contains('gl-leave-closed'), 'đang rời: gl-leave gl-leave-closed');
   assert.equal(lv.style.animation, '', 'style inline không chặn animation glLeave của .gl-leave');
-  await cho(520);
-  assert.equal(s.row('ai-store', 142), null, 'gỡ sau 460 ms');
+  await p; await cho(520);
+  assert.equal(s.row('bff-workshop', 388), null, 'gỡ sau 460 ms');
 });
 
 test('FR-188 (AC-281, D-04) Merge nhiều MR khác nhánh đích: danh sách đánh số, câu dừng ở MR hỏng; không Mixed, mặc định của prototype áp cho cả lô; MR hỏng báo lỗi', async () => {
@@ -291,6 +257,7 @@ test('FR-188 (AC-281, D-04) Merge nhiều MR khác nhánh đích: danh sách đ�
   await cho(520);
   assert.ok(s.row('file-management', 77), 'MR hỏng ở lại');
   assert.equal(s.row('bff-workshop', 388), null, 'MR merge được rời danh sách');
+  s.$('[data-bulk] [data-b=clear]').onclick(); // window giả dùng chung: không để MR hỏng còn chọn cho ⌘↵ của kịch bản sau
 });
 
 test('FR-188 (AC-281, D-04) Merge nhiều MR: bấm công tắc thì giá trị đó gửi cho mọi MR trong lô', async () => {
@@ -306,31 +273,6 @@ test('FR-188 (AC-281, D-04) Merge nhiều MR: bấm công tắc thì giá trị 
   assert.ok(s.toast().some((t) => /^Merged (bff-workshop !388|file-management !77) into develop · squashed$/.test(t)), s.toast().join('|'));
 });
 
-test('FR-187 (AC-280, D-05) user_can_approve false ở MR không phải của tôi: nút Approve của prototype, disabled, tip «You can\'t approve this MR»; không có «Cannot approve»; không mở drawer, không gửi', async () => {
-  const ds = (u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.mr.forEach((m) => { if (m.iid === 142) m.duoc = false; }); return k; };
-  const s = await mo({ '/git/mr/ds': ds });
-  const r = s.row('ai-store', 142), b = r.querySelector('[data-act=approve]');
-  assert.ok(b, 'nút Approve vẫn đúng chỗ'); assert.equal(chu(b), 'Approve'); assert.ok(b.classList.contains('btn') && b.classList.contains('ok') && b.classList.contains('sm'));
-  assert.equal(b.disabled, true);
-  assert.equal(b.parentNode.getAttribute('data-tip'), "You can't approve this MR");
-  assert.ok(!/Cannot approve/.test(chu(s.list())), 'không còn badge Cannot approve');
-  assert.equal(r.querySelector('[data-pick]'), null, 'không chọn được (Needs 1 more approval, không duyệt được)');
-  s.bam(b.parentNode); await ngat();
-  assert.equal(s.modal(), undefined, 'không mở hộp'); assert.equal(s.$('.drawer'), null, 'bấm vùng tip trong Actions không mở drawer');
-  assert.equal(s.goi.filter((x) => x.p === '/mr/duyet').length, 0);
-  // Needs my approval không tính MR này
-  const goc = MAU.ds('opened').mr.filter((m) => m.duoc !== false && !m.nhap && !m.da_duyet).length;
-  assert.equal(chu(s.$('[data-count=me]')), String(goc - 1));
-  // drawer: Approve khoá cùng tip
-  s.bam(r.querySelector('.gl-title')); await ngat(10);
-  const da = s.$('.drawer [data-d=approve]');
-  assert.ok(da && da.disabled); assert.equal(da.parentNode.getAttribute('data-tip'), "You can't approve this MR");
-  da.click(); await ngat();
-  assert.ok(s.$('.drawer'), 'nút khoá không đóng drawer'); assert.equal(s.goi.filter((x) => x.p === '/mr/duyet').length, 0);
-  // MR của tôi mà GitLab không cho duyệt: vẫn Yours (M-G2), drawer không có Approve như prototype
-  assert.equal(chu(s.row('workshop-web', 1204).querySelector('.badge.info')), 'Yours');
-});
-
 test('FR-186 (AC-279, D-06) badge pipeline chỉ dùng tập nhãn của prototype: giá trị lạ hiện «none»', async () => {
   const ds = (u) => { const k = MAU.ds(new URL('http://x' + u).searchParams.get('state')); k.mr.forEach((m) => { if (m.iid === 142) m.pipeline = 'weird_state'; if (m.iid === 388) m.pipeline = ''; }); return k; };
   const s = await mo({ '/git/mr/ds': ds });
@@ -344,7 +286,7 @@ test('FR-189 (AC-282) Close: hộp danger nguyên văn, gửi /git/mr/dong, hàn
   let tra = { ok: true };
   const s = await mo({ '/git/mr/dong': () => tra });
   const x = s.row('ai-store', 142).querySelector('[data-act=close]');
-  assert.equal(x.getAttribute('data-tip'), 'Close merge request'); assert.equal(x.getAttribute('aria-label'), 'Close ai-store !142');
+  assert.equal(chu(x), 'Close'); assert.equal(x.getAttribute('aria-label'), 'Close ai-store !142');
   s.bam(x); await ngat();
   const m = s.modal();
   assert.ok(m.querySelector('.modal').classList.contains('danger'));
@@ -367,7 +309,7 @@ test('FR-190 (AC-283) ngăn kéo: 720, tiêu đề, dòng phụ, nút, thân đ�
   assert.equal(d.getAttribute('style'), '--w:720px');
   assert.equal(chu(d.querySelector('.drawer-head h2')), 'eaw-payment !66');
   assert.match(chu(d.querySelector('.drawer-head .muted')), /^fix\/PAY-52-idempotency → develop · opened by Thu Tran · updated 25 min ago$/);
-  assert.deepEqual([...d.querySelectorAll('.drawer-head .btn')].map(chu), ['Open in GitLab', 'Approve', 'Merge', 'Close', '']);
+  assert.deepEqual([...d.querySelectorAll('.drawer-head .btn')].map(chu), ['Open in GitLab', 'Merge', 'Close', '']);
   const b = d.querySelector('.drawer-body');
   assert.equal(chu(b.querySelector('.gl-dtitle')), 'fix: idempotency key on webhook retries');
   assert.match(chu(b.querySelector('.gl-dmeta')), /^passed0 of 2 approvals· Merge blocked: Needs 2 more approvals$/);
@@ -394,7 +336,7 @@ test('FR-190 (AC-283) ca biên: MR không pipeline, không note; ngăn kéo đ�
   await e.loc('merged');
   e.bam(e.hang()[0].querySelector('.gl-title')); await ngat(10);
   assert.equal(chu(e.$('.drawer-body .callout.err')), 'This merge request is not in this project.');
-  assert.deepEqual([...e.$$('.drawer-head .btn')].map(chu), ['Open in GitLab', ''], 'MR đã merge: không Approve, Merge, Close');
+  assert.deepEqual([...e.$$('.drawer-head .btn')].map(chu), ['Open in GitLab', ''], 'MR đã merge: không Merge, Close');
 });
 
 test('FR-191 (AC-284) Tags: bố cục và chữ của prototype, ô ref (M-G6), kế hoạch, cảnh báo và lỗi 1.22, hộp gõ TAG, Created', async () => {
@@ -478,7 +420,7 @@ test('FR-135, FR-136 (AC-206, AC-207, L2, thay phần Git của tests/gop_git_ar
   let dang = '';
   const s = await mo({
     '/git/mr/ds': (u) => (dang === 'tool' ? tool(u) : MAU.ds(new URL('http://x' + u).searchParams.get('state'))),
-    '/mr/duyet': (u, b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }),
+    '/git/mr/dong': () => ({ ok: true }),
     '/tag/ke-hoach': () => ({ dong: [], loi: 'Select repos of the current project.' }),
   }, {
     truoc: () => {
@@ -497,12 +439,12 @@ test('FR-135, FR-136 (AC-206, AC-207, L2, thay phần Git của tests/gop_git_ar
     for (const r of [pay, tl]) { const c = r.querySelector('[data-pick]'); c.checked = true; s.bam(c); }
     const bar = s.$('[data-bulk]');
     assert.match(chu(bar), /Pick items from one project\. You ticked Pay, Tool\./);
-    assert.ok(bar.querySelector('[data-b=approve]').disabled && bar.querySelector('[data-b=merge]').disabled, 'hai Project: cả hai nút khoá');
+    assert.ok(bar.querySelector('[data-b=close]').disabled && bar.querySelector('[data-b=merge]').disabled, 'hai Project: cả hai nút khoá');
     window.dispatchEvent(suKien('keydown', { key: 'Enter', metaKey: true })); await ngat();
     assert.equal(s.modal(), undefined, '⌘↵ không mở hộp khi hai Project');
     bar.querySelector('[data-b=clear]').onclick();
-    s.bam(s.$('[data-k="tool|ai-store !142"] [data-act=approve]')); await ngat(); await s.chon('Approve 1');
-    assert.equal(s.goi.filter((g) => g.p === '/mr/duyet').pop().b._da, 'tool', 'ghi theo Project của dòng');
+    s.bam(s.$('[data-k="tool|ai-store !142"] [data-act=close]')); await ngat(); await s.chon('Close merge request'); await cho(520);
+    assert.equal(s.goi.filter((g) => g.p === '/git/mr/dong').pop().b._da, 'tool', 'ghi theo Project của dòng');
     const seg = s.$('.gl-projs'); seg.onclick(suKien('click', { target: seg.querySelector('[data-p=tool]') })); await ngat();
     assert.ok(s.hang().every((h) => h.getAttribute('data-k').startsWith('tool|')) && s.hang().length >= 1, 'lọc theo Project');
     s.$('[data-all]').checked = true; s.$('[data-all]').onchange({ target: s.$('[data-all]') });
@@ -535,16 +477,15 @@ test('FR-121 (Q-M4) Bảng lệnh «Select all you can approve»: chonHetDuyet c
   assert.equal(s.$('[data-bulk]').hidden, false);
 });
 
-test('FR-50 (L2) Review… từ Waiting: moMuc mở hộp approve của đúng MR; MR không còn duyệt được thì trả lý do', async () => {
+test('FR-50 (L2) Review… từ Waiting: moMuc mở ngăn kéo của đúng MR; MR không còn mở thì trả lý do', async () => {
   const s = await mo();
   assert.equal(await window.moMuc({ pid: 100, iid: 142, repo: 'ai-store' }), '');
-  await ngat();
-  assert.equal(chu(s.modal().querySelector('h2')), 'Approve 1 merge request');
-  await s.chon('Cancel');
-  assert.equal(await window.moMuc({ pid: 999, iid: 1, repo: 'x' }), 'x !1 can no longer be approved by you.');
+  await ngat(10);
+  assert.equal(chu(s.$('.drawer-head h2')), 'ai-store !142');
+  assert.equal(await window.moMuc({ pid: 999, iid: 1, repo: 'x' }), 'x !1 is no longer open.');
 });
 
-test('FR-131 (AC-197, L2, 1.22 moMucCho) đổi workspace từ Waiting: ý định mở MR trong sessionStorage mở hộp approve một lần; ý định cũ hơn 30 giây hay của build thì bỏ', async () => {
+test('FR-131 (AC-197, L2, 1.22 moMucCho) đổi workspace từ Waiting: ý định mở MR trong sessionStorage mở ngăn kéo của MR một lần; ý định cũ hơn 30 giây hay của build thì bỏ', async () => {
   const ss = {};
   window.sessionStorage = { getItem: (k) => ss[k] ?? null, setItem: (k, v) => { ss[k] = String(v); }, removeItem: (k) => { delete ss[k]; } };
   try {
@@ -554,12 +495,12 @@ test('FR-131 (AC-197, L2, 1.22 moMucCho) đổi workspace từ Waiting: ý đị
     assert.ok(ss['jig-mo-muc'], 'ý định của build giữ lại cho Jenkins');
     ss['jig-mo-muc'] = JSON.stringify({ loai: 'mr', pid: 100, iid: 142, repo: 'ai-store', t: Date.now() });
     s = await mo(); await ngat(20);
-    assert.equal(chu(s.modal() && s.modal().querySelector('h2')), 'Approve 1 merge request');
+    assert.equal(chu(s.$('.drawer-head h2')), 'ai-store !142');
     assert.equal(ss['jig-mo-muc'], undefined, 'ý định dùng một lần');
-    await s.chon('Cancel');
+    [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
     ss['jig-mo-muc'] = JSON.stringify({ loai: 'mr', pid: 100, iid: 142, repo: 'ai-store', t: Date.now() - 31000 });
     s = await mo(); await ngat(20);
-    assert.equal(s.modal(), undefined, 'ý định quá 30 giây: bỏ');
+    assert.equal(s.$('.drawer'), null, 'ý định quá 30 giây: bỏ');
     assert.equal(ss['jig-mo-muc'], undefined);
   } finally { delete window.sessionStorage; }
 });
@@ -640,14 +581,14 @@ test('AC-345 (FR-225) mở màn và Review… từ Waiting không gửi moi=1; c
   const s = await mo();
   const moi = () => s.goi.filter((g) => g.p === '/git/mr/ds' && g.u.includes('moi=1')).length;
   assert.equal(moi(), 0, 'mở màn đọc đệm');
-  assert.equal(await window.moMuc({ pid: 100, iid: 142, repo: 'ai-store' }), ''); await ngat();
-  await s.chon('Cancel');
+  assert.equal(await window.moMuc({ pid: 100, iid: 142, repo: 'ai-store' }), ''); await ngat(10);
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
   assert.equal(moi(), 0, 'Review… từ Waiting không bỏ đệm');
   s.$('[data-act=refresh]').onclick(); await ngat(10);
   assert.equal(moi(), 3, 'Refresh bỏ đệm cả ba state');
 });
 
-// AC-455: 20 MR ở lọc «Needs my approval» — khi cầu trả, các hàng rời danh sách trượt ra CÙNG LÚC (không 460 ms nối tiếp từng hàng)
+// AC-455: 20 MR đang mở — khi cầu trả, các hàng rời danh sách trượt ra CÙNG LÚC (không 460 ms nối tiếp từng hàng)
 // và bảng vẽ lại (list) đúng một lần. Đồng hồ giả bật đúng lúc cầu trả lời ghi; đếm list() qua innerHTML của [data-list].
 async function haiMuoi(duongGhi, traLoi) {
   const ds = (u) => {
@@ -664,7 +605,7 @@ async function haiMuoi(duongGhi, traLoi) {
     return traLoi(b);
   } });
   const tra = () => { globalThis.setTimeout = that.set; globalThis.clearTimeout = that.clear; };
-  await s.loc('me');
+  await s.loc('open');
   assert.equal(s.hang().length, 20);
   s.$('[data-all]').checked = true; s.$('[data-all]').onchange({ target: s.$('[data-all]') }); await ngat();
   // gián điệp list(): mọi nhánh của list() gán innerHTML của bảng
@@ -685,21 +626,21 @@ async function chay(dong, ve, xong) {
   }
 }
 
-test('AC-455 Approve 20 MR ở lọc Needs my approval: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
-  const { s, dong, ve, tra } = await haiMuoi('/mr/duyet', (b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }));
+test('AC-455 Close 20 MR: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
+  const { s, dong, ve, tra } = await haiMuoi('/git/mr/dong', () => ({ ok: true }));
   try {
-    s.$('[data-bulk] [data-b=approve]').onclick(); await ngat();
-    await s.chon('Approve 20');
-    assert.ok(dong.on, 'đã gửi /mr/duyet');
+    s.$('[data-bulk] [data-b=close]').onclick(); await ngat();
+    await s.chon('Close 20');
+    assert.ok(dong.on, 'đã gửi /git/mr/dong');
     await chay(dong, ve, () => ve.length > 0);
     assert.equal(ve.length, 1, `list() gọi ${ve.length} lần (lúc ${ve.join(', ')} ms)`);
     assert.ok(ve[0] <= 600, `bảng vẽ lại lúc ${ve[0]} ms sau khi cầu trả (ngưỡng 600)`);
     assert.equal(s.hang().length, 0, 'cả 20 hàng đã rời');
-    assert.equal(chu(s.$('[data-count=me]')), '0');
+    assert.equal(chu(s.$('[data-count=closed]')), '21');
   } finally { tra(); }
 });
 
-test('AC-455 Merge 20 MR ở lọc Needs my approval: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
+test('AC-455 Merge 20 MR: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu trả, list() một lần', async () => {
   const { s, dong, ve, tra } = await haiMuoi('/mr/gop-nhieu', (b) => ({ kq: b.muc.map((x) => ({ ok: true, pid: x.pid, iid: x.iid })) }));
   try {
     s.$('[data-bulk] [data-b=merge]').onclick(); await ngat();

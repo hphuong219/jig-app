@@ -36,6 +36,8 @@ const MIEN = {
   // AC-671 (PRD Frost tuyết đọng 2026-12-15, D-T12): hàng «Settled snow» dưới Snowfall
   'M-ST21': [/^anatomy \| .*>label\.st-opt\.st-dong(>.*)?$/,
     /^nhan \| (Settled snow|Snow builds up along the bottom edge over 15 minutes\. Stops when Motion is Calm\.|Turn on Snowfall first|Settled snow on|Settled snow off)$/],
+  // Rail luôn chỉ icon: không còn hàng «Rail labels» ở Layout
+  'M-ST22': [/^nhan \| (Rail labels|Icon-only gives the screen more room\.|Icon and label|Icon only)$/],
   'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
 };
 // AC-365 (FR-233, PRD bỏ phiên PROD): prototype Midnight còn khối Production (phiên PROD), Jig thay bằng hộp PROD access đầu Connections (theo

@@ -36,7 +36,7 @@
     '/cho/xu-ly': () => ({ xu_ly: {} }),
     '/cho/log': () => ({ log: '[Pipeline] stage\nDeploy order-svc v1.3.0 to UAT? Proceed or Abort' }),
     '/cho/duyet/nhieu': (b) => { if (b.ma_xn !== '1234') return { loi: 'Wrong confirmation code.', giu: true }; (b.muc || []).forEach((x) => G.xong.add(x.url)); return { kq: (b.muc || []).map((x) => ({ ...x, ten: x.url, ok: true })) }; },
-    '/cho/mr/duyet': (b) => ({ kq: (b.muc || []).map((x) => ({ ...x, ten: 'order-svc !' + x.iid, ok: true })) }),
+    '/cho/mr/dong': () => ({ ok: true }),
     '/cho/mr/gop': (b) => { G.xong.add('mr' + b.iid); return { ok: true, ten: 'order-svc !' + b.iid, dich: 'main' }; },
   };
   window.fetch = (u, o) => {

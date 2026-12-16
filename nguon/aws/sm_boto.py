@@ -11,6 +11,9 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
   get --profile P --region R --out F --name N [--name N2 …]
        Ghi [{secret_key, secret_value}] (khuôn tệp của skill) vào F, quyền 600. stdout chỉ có số secret đã ghi.
        AC-383: AccessDenied của một tên không dừng cả lô; có tên bị từ chối thì KHÔNG ghi F, stdout {"tu_choi": [tên…]}, mã 5.
+  who --profile P [--region R]
+       In JSON {"Arn", "Account"} của sts get_caller_identity: phép kiểm phiên SSO của nguon/aws/sso.sts(), bằng đúng boto3 mà list/get dùng
+       (AWS CLI v2 còn dùng được role credentials trong cache riêng khi refresh token SSO đã bị từ chối; boto3 thì không).
   quyen --profile P --region R --arn A [--arn A2 …]
        AC-383 (C-PROD-2): quyền GHI (secretsmanager:PutSecretValue) của role đang đăng nhập trên từng secret, bằng iam simulate-principal-policy
        (sts → role → iam.get_role lấy ARN có path → một lượt simulate, có phân trang). KHÔNG BAO GIỜ gọi PutSecretValue.
@@ -211,10 +214,22 @@ def cmd_quyen(a) -> int:
     return 0
 
 
+def cmd_who(a) -> int:
+    c, bexc = client(a, "sts")
+    if isinstance(c, int):
+        return c
+    try:
+        d = c.get_caller_identity()
+    except (bexc.BotoCoreError, bexc.ClientError) as e:
+        return sso_error(e, bexc)
+    print(json.dumps({"Arn": d.get("Arn", ""), "Account": d.get("Account", "")}))
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
-    for n in ("list", "get", "quyen"):
+    for n in ("list", "get", "quyen", "who"):
         s = sub.add_parser(n)
         s.add_argument("--profile", required=True)
         s.add_argument("--region", default=os.environ.get("AWS_REGION") or "ap-southeast-1")
@@ -228,7 +243,7 @@ def main() -> int:
     s.add_argument("--name", action="append", required=True)
     sub.choices["quyen"].add_argument("--arn", action="append", required=True)
     a = p.parse_args()
-    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen}[a.cmd](a)
+    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen, "who": cmd_who}[a.cmd](a)
 
 
 if __name__ == "__main__":
