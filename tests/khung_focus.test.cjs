@@ -203,3 +203,105 @@ test('AC-682 thao tác chủ đích từ terminal vẫn được: Reveal (hien-c
     assert.equal(k.d.activeElement, k.nhap().o, 'F2/Rename gọi lúc ở terminal: ô tên lấy focus');
   } finally { k.xong(); }
 });
+
+// ── AC-683: vết focus. ui/jig.js vetFocus(win) bọc focus() của khung và gửi shell; shell.html (khối «AC-683 vết focus») giữ vòng 300, chép JSON ──
+const dungVet = (man = 'ssh') => {
+  const s = fs.readFileSync(SHELL, 'utf8');
+  const a = s.indexOf('// AC-683 vết focus'), b = s.indexOf('// AC-683 hết', a);
+  assert.ok(a > 0 && b > a, 'shell.html có khối AC-683');
+  const sd = taoDom({ tuTao: false }); sd.body.dataset.man = man; sd.hasFocus = () => true;
+  const chep = [], T = { navigator: { userAgent: 'test', clipboard: { writeText: async (t) => { chep.push(t); } } }, baoNho() {}, addEventListener() {} };
+  T.document = sd;
+  new Function('document', 'globalThis', s.slice(a, b))(sd, T);
+  return { T, sd, chep };
+};
+const khungCua = (T, man, an) => {
+  const d = taoDom({ tuTao: false }); const sec = d.createElement('section'); sec.id = 'man-' + man;
+  const fe = { getClientRects: () => (an ? [] : [{ width: 800, height: 600 }]), closest: (q) => (q === 'section.man' ? sec : null) };
+  const nghe2 = {};
+  const w = { document: d, top: T, frameElement: fe, HTMLElement: Phan, addEventListener: (t, f) => { (nghe2[t] ||= []).push(f); }, removeEventListener() {} };
+  d.hasFocus = () => false;
+  return { w, d, nghe2 };
+};
+
+test('AC-683 khung Jenkins ẩn gọi el.focus() khi màn là SSH: bản ghi man=jenkins, khung_an, nghi, nguon có tên hàm; khung hiện thì không nghi', () => {
+  const v = dungVet('ssh'), k = khungCua(v.T, 'jenkins', true);
+  const bo = M.vetFocus(k.w);
+  try {
+    assert.ok(bo && Phan.prototype.focus.name === 'jigVetFocusBoc', 'đã bọc HTMLElement.prototype.focus');
+    const o = k.d.createElement('button'); o.setAttribute('aria-label', 'Approve 2'); o.setAttribute('data-act', 'duyet'); k.d.body.append(o);
+    (function jenkinsVeLaiGianhPhim() { o.focus(); })();
+    const r = v.T.jigVetLay().filter((x) => x.kieu === 'focus()');
+    assert.equal(r.length, 1, 'đúng một bản ghi focus()');
+    assert.equal(r[0].man, 'jenkins'); assert.equal(r[0].khung_an, true); assert.equal(r[0].nghi, true); assert.equal(r[0].data_man, 'ssh');
+    assert.equal(r[0].has_focus, false); assert.equal(r[0].duoc, true); assert.equal(r[0].nguon_vet, 'khung');
+    assert.ok(r[0].nguon.length >= 1 && r[0].nguon.length <= 3, '≤ 3 dòng stack');
+    assert.match(r[0].nguon[0], /jenkinsVeLaiGianhPhim/, 'dòng stack đầu là kẻ gọi focus(), không phải bản bọc');
+    assert.match(r[0].the, /BUTTON/); assert.match(r[0].the, /Approve 2/);
+    assert.ok(typeof r[0].t === 'number');
+    // khung hiện (màn đang là jenkins), hay khung ẩn khi màn không phải SSH: không nghi
+    v.sd.body.dataset.man = 'git'; o.focus();
+    assert.equal(v.T.jigVetLay().at(-1).nghi, false, 'màn không phải SSH: không nghi');
+  } finally { bo && bo.tra(); }
+  assert.notEqual(Phan.prototype.focus.name, 'jigVetFocusBoc', 'tra() gỡ bọc');
+});
+
+test('AC-683 trang không có shell ở top, hay không có HTMLElement: không bọc', () => {
+  const v = dungVet(), k = khungCua(v.T, 'jenkins', true);
+  const rieng = { ...k.w }; rieng.top = rieng;
+  assert.equal(M.vetFocus(rieng), undefined);
+  assert.equal(M.vetFocus({ ...k.w, HTMLElement: undefined }), undefined);
+  assert.notEqual(Phan.prototype.focus.name, 'jigVetFocusBoc');
+});
+
+test('AC-683 focusin, blur của khung và focusin/focusout/blur/focus của shell vào vết; vòng giữ đúng 300 bản ghi mới nhất', () => {
+  const v = dungVet('jenkins'), k = khungCua(v.T, 'jenkins', false);
+  const bo = M.vetFocus(k.w);
+  try {
+    const o = k.d.createElement('input'); o.id = 'jk-q'; k.d.body.append(o);
+    (k.d.nghe.focusin || []).forEach((f) => f(suKien('focusin', { target: o })));
+    k.d.activeElement = o; (k.nghe2.blur || []).forEach((f) => f(suKien('blur')));
+    const ds = v.T.jigVetLay().filter((x) => x.nguon_vet === 'khung');
+    assert.deepEqual(ds.map((x) => x.kieu), ['focusin', 'blur']);
+    assert.ok(ds.every((x) => x.the === '#jk-q' && x.khung_an === false && x.nghi === false && x.nguon.length === 0));
+  } finally { bo && bo.tra(); }
+  const f = v.sd.createElement('iframe'); f.setAttribute('title', 'SSH'); v.sd.body.append(f);
+  for (const t of ['focusin', 'focusout']) (v.sd.nghe[t] || []).forEach((h) => h(suKien(t, { target: f })));
+  const sh = v.T.jigVetLay().filter((x) => x.nguon_vet === 'shell');
+  assert.deepEqual(sh.map((x) => x.kieu), ['focusin', 'focusout']); assert.equal(sh[0].the, 'IFRAME|SSH');
+  const s = fs.readFileSync(SHELL, 'utf8'), khoi = s.slice(s.indexOf('// AC-683 vết focus'), s.indexOf('// AC-683 hết'));
+  assert.match(khoi, /G\.addEventListener\('blur'/); assert.match(khoi, /G\.addEventListener\('focus'/);
+  for (let i = 0; i < 350; i++) v.T.jigVetFocus({ t: i, kieu: 'focusin', man: 'git', the: 'x' + i, nguon: [] });
+  const vet = v.T.jigVetLay();
+  assert.equal(vet.length, 300, 'vòng 300');
+  assert.equal(vet[0].the, 'x50'); assert.equal(vet.at(-1).the, 'x349');
+});
+
+test('AC-683 «Copy Focus Trace» chép JSON; gõ vào input và vùng contenteditable, JSON không chứa chữ đã gõ', async () => {
+  const v = dungVet('ssh'), k = khungCua(v.T, 'secret', true);
+  const bo = M.vetFocus(k.w);
+  const GO = 'mat-khau-bi-mat-683', GO2 = 'noi-dung-soan-683';
+  try {
+    const o = k.d.createElement('input'); o.setAttribute('name', 'val'); k.d.body.append(o);
+    o.focus(); (k.d.nghe.focusin || []).forEach((f) => f(suKien('focusin', { target: o })));
+    for (const ch of GO) { o.value += ch; for (const t of ['keydown', 'input', 'keyup']) (k.d.nghe[t] || []).forEach((f) => f(suKien(t, { target: o, key: ch }))); }
+    const ed = k.d.createElement('div'); ed.setAttribute('contenteditable', 'true'); ed.setAttribute('tabindex', '0'); ed.textContent = GO2; k.d.body.append(ed);
+    ed.focus(); (k.d.nghe.focusin || []).forEach((f) => f(suKien('focusin', { target: ed })));
+    o.focus();
+  } finally { bo && bo.tra(); }
+  const json = await v.T.jigVetChep();
+  assert.equal(v.chep.length, 1); assert.equal(v.chep[0], json);
+  const x = JSON.parse(json);
+  assert.equal(x.vet.length, 5, 'focus() + focusin + focus() + focusin + focus(): gõ phím không tạo bản ghi');
+  assert.ok(!json.includes(GO) && !json.includes(GO2), 'không ghi giá trị ô hay nội dung gõ');
+  assert.ok(x.vet.filter((r) => r.kieu === 'focus()').every((r) => r.nghi === true && r.man === 'secret'));
+  const s = fs.readFileSync(SHELL, 'utf8');
+  assert.ok(s.includes("['Copy Focus Trace', '', () => { window.jigVetChep(); }]"), 'lệnh trong Bảng lệnh (LENH)');
+});
+
+test('AC-683 ui/jig.js không nghe keydown/input/keyup cho vết, và tự bọc lúc nạp qua vetFocus()', () => {
+  const s = fs.readFileSync(path.join(G, 'ui/jig.js'), 'utf8');
+  const a = s.indexOf('export function vetFocus'), b = s.indexOf('try { vetFocus(); }', a);
+  assert.ok(a > 0 && b > a, 'vetFocus được gọi lúc nạp module');
+  assert.ok(!/keydown|keyup|'input'|\.value/.test(s.slice(a, b)), 'không nghe phím, không đọc value');
+});

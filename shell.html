@@ -1035,6 +1035,46 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
 })();
 // AC-666 hết
 
+// AC-683 vết focus (FR-312): ui/jig.js của mỗi khung gửi bản ghi focus()/focusin/blur qua jigVetFocus; shell giữ vòng 300 bản ghi trong bộ nhớ,
+// cộng focusin/focusout/blur/focus của cửa sổ shell. «Copy Focus Trace» (Bảng lệnh) chép JSON. focus() gọi trong khung ẩn khi màn đang là SSH ⇒ nghi.
+// Chỉ dấu phần tử, không chữ gõ hay value. Dùng globalThis (test chạy khối không có window).
+(function () {
+  const G = globalThis, VET = [], TRAN = 300;
+  const chu = (x, n = 200) => String(x == null ? '' : x).slice(0, n);
+  const ghi = (r) => { VET.push(r); if (VET.length > TRAN) VET.splice(0, VET.length - TRAN); };
+  const manNay = () => { try { return document.body.dataset.man || ''; } catch { return ''; } };
+  const theShell = (el) => { if (!el || !el.tagName) return ''; let l = ''; try { l = [...(el.classList || [])].slice(0, 2).join('.'); } catch {}
+    const a = el.getAttribute ? (el.getAttribute('aria-label') || (el.tagName === 'IFRAME' ? el.getAttribute('title') : '')) : '';
+    return String(el.tagName).toUpperCase() + (el.id ? '#' + el.id : '') + (l ? '.' + l : '') + (a ? '|' + chu(a, 80) : ''); };
+  G.jigVetFocus = (r) => {
+    if (!r || typeof r !== 'object') return;
+    const m = manNay(), x = { t: Number(r.t) || Date.now(), nguon_vet: 'khung', kieu: chu(r.kieu, 20), man: chu(r.man, 20), khung_an: r.khung_an === true, the: chu(r.the),
+      nguon: Array.isArray(r.nguon) ? r.nguon.slice(0, 3).map((s) => chu(s)) : [], data_man: m, has_focus: typeof r.has_focus === 'boolean' ? r.has_focus : null };
+    if (typeof r.duoc === 'boolean') x.duoc = r.duoc;
+    x.nghi = x.kieu === 'focus()' && x.khung_an && m === 'ssh';
+    ghi(x);
+  };
+  const shell = (kieu, el) => { let co = null; try { co = document.hasFocus(); } catch {}
+    ghi({ t: Date.now(), nguon_vet: 'shell', kieu, man: '', khung_an: false, the: theShell(el), nguon: [], data_man: manNay(), has_focus: co, nghi: false }); };
+  G.jigVetLay = () => VET.slice();
+  G.jigVetChep = async () => {
+    let ua = ''; try { ua = G.navigator.userAgent; } catch {}
+    const t = JSON.stringify({ ban: 1, luc: new Date().toISOString(), ua, data_man: manNay(), so: VET.length, vet: VET }, null, 1);
+    try {
+      const wk = G.webkit && G.webkit.messageHandlers && G.webkit.messageHandlers.chep;
+      if (wk) wk.postMessage(t); else await G.navigator.clipboard.writeText(t);
+      if (G.baoNho) G.baoNho('Copied focus trace (' + VET.length + (VET.length === 1 ? ' record).' : ' records).'));
+    } catch { if (G.baoNho) G.baoNho('Could not copy the focus trace.'); }
+    return t;
+  };
+  try {
+    document.addEventListener('focusin', (e) => shell('focusin', e.target), true);
+    document.addEventListener('focusout', (e) => shell('focusout', e.target), true);
+    if (typeof G.addEventListener === 'function') { G.addEventListener('blur', () => shell('blur', document.activeElement)); G.addEventListener('focus', () => shell('focus', document.activeElement)); }
+  } catch {}
+})();
+// AC-683 hết
+
 (function () {
   [['#ct-khung', '/cho', 'Waiting on me'], ['#jk-khung', '/jenkins', 'Jenkins'], ['#gt-khung', '/git', 'Git'], ['#ar-khung', '/argo', 'Argo'], ['#sm-khung', '/secret', 'Fetch Secrets'], ['#ssh-khung', '/ssh', 'SSH'], ['#ap-khung', '/api', 'API'], ['#cd-khung', '/cai-dat', 'Setup']].forEach(([k, duong, ten]) => { document.querySelector(k).innerHTML = `<iframe ${duong === '/ssh' && PHU ? 'data-phu' : LUOI.includes(duong) || PHU ? 'data-src' : 'src'}="${duong === '/ssh' && PHU ? '' : duongKhung(duong).replace(/&/g, '&amp;')}" title="${ten}" ${duong === '/ssh' ? 'allow="clipboard-read; clipboard-write"' : ''} style="width:100%;height:640px;border:0;display:block"></iframe>`; });
   window.nhanKhung(); window.napKhung(document.body.dataset.man);
@@ -1508,6 +1548,7 @@ let wsSo = 0, wsDa = 0, wsDoi = null, wsTT = null, wsCho = null;
     ['Keyboard Shortcuts', 'cmd+k cmd+s', () => moBang('phim')],
     ['Show Keyboard Shortcuts', 'cmd+slash', () => moBang('phim')],  // prototype P:1059
     ['Activity', 'cmd+shift+a', () => window.moHoatDong(), true],  // FR-106
+    ['Copy Focus Trace', '', () => { window.jigVetChep(); }],  // AC-683 (FR-312): vết focus của các khung, JSON để dán vào issue
     ['Show All Commands', 'cmd+shift+p', moLenh],
   ];
   const PHIM_BANG = [
