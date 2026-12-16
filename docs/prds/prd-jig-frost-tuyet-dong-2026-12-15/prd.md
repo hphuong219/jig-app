@@ -82,3 +82,30 @@ Tuyết đọng tích không đều trên canvas heightmap và thấy rõ trên 
 - Q-T10: làm AC-678 (đống mọc đúng chỗ bông chạm, +S) không? Đề xuất: CÓ.
 - Q-T11 (Q-V1): bấm xoá → về 0 rồi tích lại (đề xuất) hay về nền 4 px?
 - Q-T12: thanh Git `.gl-bulk` trên WKWebView chưa đo. Đề xuất: không sửa git.css; Authority thử tay trên Mac (tick 1 MR, cuộn hết, tuyết đầy) — nếu bị che thì mở AC cho jig-svc-git.
+
+## Vòng 3 — người lao công dọn tuyết (2026-12-16)
+Nguồn: `yeu-cau.md` vòng 3; XÉT vo (thân nút shell.html:546 → goDong :532 → taoDong(false) :525-531; lệnh bảng :1374 gọi nút.click()). XÉT ssh + vo: SSH chiếm trọn `#view` (không dải đáy) → giữ ẩn ở SSH (D-T5 không đổi).
+
+### Quyết định
+| Mã | Quyết định | Thay |
+|---|---|---|
+| D-T16 | Bấm «Clear settled snow» (nút hoặc lệnh) → người lao công cầm chổi, vẽ canvas 2D trên chính canvas `.fr-dong`, cao ≤ 24 px, màu từ token, không SVG/asset; đi trái → phải trong 5 s cố định; cột sau lưng về 0, cột trước giữ nguyên, vài hạt bắn lên; tới mép phải thì người biến mất | D-T8 phần «xoá tức thì» |
+| D-T17 | Trong lúc quét, tick bồi (chayDong) **vẫn chạy**: tuyết rơi xuống phần đã dọn sau lưng người vẫn đọng lại; phía trước người không bị xoá hộ | Đề xuất XÉT «dừng tích khi quét» |
+| D-T18 | Nới D-T13: rAF chỉ trong lúc quét, ≤ 6 s, huỷ hẳn khi xong | D-T13 «không rAF» |
+| D-T19 | Mọi trường hợp không quét được (đang quét mà bấm lại, rời màn sang SSH/ngăn kéo/ẩn trang giữa chừng, đổi theme/tắt tuyết/reduced-motion, không có rAF) → **hành vi như thường của AC-669**: xoá tức thì về 0 rồi tích lại, không người | AC-B đề xuất (không làm riêng) |
+| — | Không công tắc Setup; SSH vẫn ẩn lớp đọng | — |
+
+### FR-311
+Dọn tuyết đọng có hình người lao công quét dần từ trái sang phải, theo D-T16..T19.
+
+### AC
+| AC | Đo được | Falsifier | Chủ |
+|---|---|---|---|
+| AC-679 | Bấm nút/lệnh khi lớp đọng hiện, có rAF, không reduced-motion: người vẽ trên canvas `.fr-dong`, cao ≤ 24 px, x tăng đơn điệu từ trái sang phải trong 5 s (±0,5 s); tại mọi khung, cột có x < vị trí người lúc bị quét qua = 0 (trừ phần bồi mới sau đó), cột x > vị trí người giữ nguyên; tick bồi vẫn chạy và có thể bồi lên vùng đã dọn; hết 5 s không còn người, rAF huỷ; mọi trường hợp D-T19 → về 0 tức thì như AC-669; hook `jigQuetThu(ms)` tua cho test | Mọi cột về 0 trong cùng một khung; cột trước người đã về 0 hoặc cột sau lưng còn tuyết cũ; vùng đã dọn không bồi được trong lúc quét; còn rAF/hình người sau khi xong; người hiện ở SSH; rgba/#hex thô, `<svg`, asset ngoài; frost.css khác 09a9a18; chuỗi `bat` khung_storm:118 đổi; thêm ca vào khung_midnight | vo |
+
+Test phải nới: `tests/khung_tuyet_dong.test.cjs:397` (cấm rAF trong khối tuyết) → cho phép rAF chỉ trong hàm quét. Cỡ M, chỉ `shell.html` + `tests/khung_tuyet_dong.test.cjs`. Không lõi, không chủ khác, không đổi stack.
+
+### Q1 vòng 3 — DUYỆT 2026-12-16 «duyệt, theo đề xuất» (Q-L7 đúng D-T19; Q-L1..L5 theo đề xuất; nhánh 2.4.1)
+- Q-L7: «nếu không chọn thì trả lại action như thường» hiểu là D-T19 (mọi ca không quét được → xoá tức thì như cũ) — đúng không?
+- Q-L1..L5 lấy theo đề xuất: người ≤ 24 px trên canvas sẵn có; 5 s cố định; chỉ xoá sau lưng + hạt bắn; nới rAF ≤ 6 s; bấm lại khi đang quét → xoá nốt tức thì (D-T19).
+- Nhánh: làm trên feat/frost-tuyet-dong-2.4.1 (worktree ../jig-app-td-241, nơi có v2), sau mang về feat/frost-tuyet-set như v2.
