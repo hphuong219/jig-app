@@ -405,7 +405,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
   // noise, lở khi hai cột kề chênh > 1,2 px, rồi vẽ một lần. Trung bình bám đích D(t) = T − (T − 4)·e^(−t/225 s) (T: trung bình trần): nhanh lúc đầu, chậm dần, đầy sau ~15 phút.
   // Giờ t chỉ cộng theo tick (ẩn trang, ở SSH, có ngăn kéo/hộp thoại — body.co-nen, AC-677 — không tính). Dừng hẳn hẹn khi đầy, trang ẩn, ở SSH, có co-nen, lớp bị gỡ; tiếp khi hết điều kiện. Không lưu ở đâu (D-T6).
   const CAO = 24, BUOC = 2, NHIP = 500, TAU = 225, LO = 1.2;  // trần tuyệt đối, bề rộng cột (CSS px), nhịp tick (ms), hằng thời gian (s), ngưỡng lở (px)
-  let cot = null, tran = null, pha = null, lap = null, tg = 0, day = false, henDong = null, rong = 0, tl = 1, quanCo = null, bong = [], caoView = 0, daCham = null;  // daCham: x bông chạm, chỉ ghi khi hook jigDongThu chạy
+  let cot = null, tran = null, pha = null, lap = null, tg = 0, day = false, henDong = null, rong = 0, tl = 1, quanCo = null, bong = [], caoView = 0, daCham = null, quetDo = null;  // daCham: x bông chạm, chỉ ghi khi hook jigDongThu chạy; quetDo: vòng quét đang chạy (AC-679)
   const noi = (x, k) => .5 + .5 * (.5 * Math.sin(x / 97 + pha[k]) + .3 * Math.sin(x / 41 + pha[k + 1]) + .2 * Math.sin(x / 17 + pha[k + 2]));  // noise 1D [0,1]: 3 sin lệch pha
   const tranCot = (i) => Math.min(CAO, 14 + 10 * noi(i * BUOC, 3));
   const mau = (k) => { try { return getComputedStyle(document.documentElement).getPropertyValue(k).trim(); } catch { return ''; } };
@@ -422,18 +422,20 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
       if (cu && cu.length > 1) { const p = i * (cu.length - 1) / Math.max(1, n - 1), a = Math.floor(p), b = Math.min(cu.length - 1, a + 1); moi[i] = Math.min(tran[i], cu[a] + (cu[b] - cu[a]) * (p - a)); }
     }
     cot = moi; rong = w; tl = r;
+    if (quetDo && cu && cu.length > 1) quetDo.i = Math.max(0, Math.floor((quetDo.i - 1) * (n - 1) / (cu.length - 1)));  // AC-679: ranh quét theo mảng mới (chỉ cột nội suy từ hai cột đã dọn)
     if (cu && cu.length > 1) lo();  // thu hẹp làm dốc hơn: lở lại cho chênh kề ≤ ngưỡng
     lopDong.width = Math.round(w * r); lopDong.height = Math.round(CAO * r);
     veDong();
   };
   // Lở: quét đổi chiều tới khi mọi cặp kề chênh ≤ ngưỡng (tối đa 24 lượt); mỗi cặp vượt thì chuyển nửa phần vượt sang cột thấp (không quá trần cột thấp)
+  // AC-679 (D-T16, D-T17): đang quét thì không lở qua ranh (cột quetDo.i − 1 | quetDo.i): đống trước mặt người giữ nguyên, không trượt vào phần đã dọn
   const lo = () => {
-    const n = cot.length;
+    const n = cot.length, ranh = quetDo ? quetDo.i - 1 : -1;
     for (let l = 0; l < 24; l++) {
       let doi = false;
       for (let k = 0; k < n - 1; k++) {
         const i = l % 2 ? n - 2 - k : k, d = cot[i] - cot[i + 1];
-        if (Math.abs(d) <= LO) continue;
+        if (Math.abs(d) <= LO || i === ranh) continue;
         const c = d > 0 ? i : i + 1, t = d > 0 ? i + 1 : i, m = Math.min((Math.abs(d) - LO) / 2, tran[t] - cot[t]);
         if (m <= .01) continue;  // phần vượt rất nhỏ: bỏ (ngưỡng 1,2 còn dư tới 1,5), khỏi quét vô ích
         cot[c] -= m; cot[t] += m; doi = true;
@@ -502,7 +504,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     }
     lo();
     tong = 0; for (let i = 0; i < n; i++) tong += cot[i];
-    if (tong / n >= T - .3 || tg >= 1200) day = true;
+    if (!quetDo && (tong / n >= T - .3 || tg >= 1200)) day = true;  // đang quét: chưa đầy (tick bồi tiếp lên phần đã dọn, D-T17)
   };
   // Vẽ: mép trên cong (quadraticCurveTo qua trung điểm cột), thân gradient trắng sang xám lạnh pha lam, viền sáng 1 px có quầng, vệt lam mảnh dưới viền, vài điểm lấp lánh.
   // Màu đọc từ token theme (kiem_mau AC-260 cấm màu thô cả trong JS); độ mờ bằng globalAlpha (thân ≤ .85 để nội dung dưới còn lờ mờ)
@@ -512,7 +514,7 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     const n = cot.length, y = (i) => CAO - cot[i];
     let dinh = 0; for (let i = 0; i < n; i++) dinh = Math.max(dinh, cot[i]);
     c.setTransform(tl, 0, 0, tl, 0, 0); c.clearRect(0, 0, rong, CAO);
-    if (dinh <= 0) return;
+    if (dinh <= 0) { if (quetDo) veNguoi(c); return; }
     const mep = (dy) => { c.beginPath(); c.moveTo(0, y(0) + dy); for (let i = 1; i < n; i++) c.quadraticCurveTo((i - 1) * BUOC, y(i - 1) + dy, (i - .5) * BUOC, (y(i - 1) + y(i)) / 2 + dy); c.lineTo(rong, y(n - 1) + dy); };
     mep(0); c.lineTo(rong, CAO); c.lineTo(0, CAO); c.closePath();
     const g = c.createLinearGradient(0, CAO - dinh, 0, CAO); g.addColorStop(0, trang); g.addColorStop(.3, trang); g.addColorStop(1, xam || trang);
@@ -524,9 +526,11 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     c.fillStyle = trang;
     for (const x of lap) { const i = Math.min(n - 1, Math.round(x * rong / BUOC)); if (cot[i] < 3) continue; c.globalAlpha = .35 + .65 * Math.random(); c.fillRect(i * BUOC, y(i) + 1 + (i % 3), 1, 1); }
     c.globalAlpha = 1;
+    if (quetDo) veNguoi(c);  // AC-679: người lao công vẽ sau heightmap (cả khi tick bồi vẽ giữa hai khung)
   };
   const dungDong = () => { if (henDong !== null) clearTimeout(henDong); henDong = null; };
   const chayDong = () => {
+    if (quetDo && !quetDuoc()) catQuet();  // D-T19: giữa chừng sang SSH, có co-nen, trang ẩn → huỷ quét, xoá tức thì như AC-669
     if (!lopDong || day || document.hidden || document.body.dataset.man === 'ssh' || document.body.classList.contains('co-nen') || typeof setTimeout !== 'function') { dungDong(); return; }
     if (henDong === null) henDong = setTimeout(tickDong, NHIP);
   };
@@ -539,8 +543,80 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     if (nen) { for (let i = 0; i < cot.length; i++) cot[i] = Math.min(tran[i], 3 + 1.4 * noi(i * BUOC, 0) + .5 * Math.random()); veDong(); }
     try { quanCo = new ResizeObserver(doiCo); quanCo.observe(document.getElementById('view')); } catch { quanCo = null; }
   };
-  const goDong = () => { dungDong(); try { if (quanCo) quanCo.disconnect(); } catch {} quanCo = null; lopDong.remove(); lopDong = null; cot = null; };
+  const goDong = () => { huyQuet(); dungDong(); try { if (quanCo) quanCo.disconnect(); } catch {} quanCo = null; lopDong.remove(); lopDong = null; cot = null; };
   let xoaSach = false;
+  // ── AC-679 quét: bắt đầu (FR-311, D-T16…D-T19). Chỉ đoạn này được dùng requestAnimationFrame (D-T18: chỉ lúc quét, ≤ 6 s, huỷ hẳn khi xong).
+  // Người lao công cầm chổi vẽ canvas 2D trên chính .fr-dong (≤ 24 px, màu token), đi trái → phải trong QUET ms, x tăng đơn điệu theo giờ; cột x ≤ chổi về 0 đúng lúc chổi
+  // đi qua (một lần), cột trước mặt giữ nguyên; tick bồi vẫn chạy (bồi được lên phần đã dọn, không lở qua ranh). Không quét được (D-T19) thì như AC-669: xoá tức thì rồi tích lại.
+  const QUET = 5000, QUET_TOI = 6000, CHOI = 9;  // thời gian đi (ms), trần rAF (ms), chổi cách thân người (px)
+  const coRaf = () => typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function';
+  const quetDuoc = () => !!(lopDong && cot && coRaf() && !giam() && !document.hidden && document.body.dataset.man !== 'ssh' && !document.body.classList.contains('co-nen'));
+  // Như thường (AC-669, Q-T11): gỡ lớp, tạo lớp mới mọi cột 0, tích lại
+  const xoaNgay = () => { if (!lopDong) return; goDong(); xoaSach = true; veTuyet(); xoaSach = false; };
+  const huyQuet = () => { if (!quetDo) return; if (quetDo.raf !== null) try { cancelAnimationFrame(quetDo.raf); } catch {} quetDo = null; };
+  const catQuet = () => { huyQuet(); xoaNgay(); };
+  // Vị trí chổi theo giờ: từ trái mép (người còn ngoài khung) tới quá mép phải (mọi cột đã qua)
+  const choiX = (el) => -2 + (rong + CHOI + 12) * Math.min(1, el / QUET);
+  const buocQuet = (el) => {
+    const q = quetDo, n = cot.length;
+    el = Math.max(q.t, Math.min(QUET, el)); const dt = (el - q.t) / 1000; q.t = el; q.x = choiX(el);
+    const k = el >= QUET ? n : Math.max(0, Math.min(n, Math.floor(q.x / BUOC) + 1));
+    // Hạt cũ bay tiếp (bước ≤ 100 ms cho ổn định khi hook tua xa), rồi hạt mới bắn từ các cột vừa dọn sát chổi
+    for (const h of q.hat) { const b = Math.min(dt, .1); h.x += h.vx * b; h.vy += 180 * b; h.y += h.vy * b; h.s -= dt * 1.4; }
+    q.hat = q.hat.filter((h) => h.s > 0 && h.y < CAO);
+    for (let i = q.i; i < k; i++) {
+      if (cot[i] > 1 && i * BUOC > q.x - 12 && q.hat.length < 40 && Math.random() < .35) q.hat.push({ x: i * BUOC, y: CAO - cot[i], vx: 25 + 45 * Math.random(), vy: -(35 + 45 * Math.random()), s: 1 });
+      cot[i] = 0;
+    }
+    if (k > q.i) { q.i = k; day = false; }
+    if (el >= QUET) { xongQuet(); return; }
+    veDong();
+  };
+  // Xong: huỷ rAF, không còn người; giờ tích về 0 như lớp mới (taoDong(false)) nhưng giữ phần đã bồi lên chỗ dọn trong lúc quét (D-T17); vẽ lại, tích tiếp
+  const xongQuet = () => { huyQuet(); tg = 0; day = false; veDong(); chayDong(); };
+  const khungQuet = (ts) => {
+    const q = quetDo; if (!q) return;
+    q.raf = null;
+    if (!quetDuoc()) { catQuet(); return; }
+    if (q.t0 === null) q.t0 = ts;
+    const el = ts - q.t0;
+    if (!(el >= 0) || el >= QUET_TOI) { buocQuet(QUET); return; }  // đồng hồ hỏng hay khung trễ: xong ngay, không kéo quá 6 s
+    buocQuet(el);
+    if (quetDo === q) q.raf = requestAnimationFrame(khungQuet);
+  };
+  // Bấm nút/lệnh. tay: hook jigQuetThu lái giờ (không rAF)
+  const quet = (tay = false) => {
+    if (!lopDong) return false;
+    if (quetDo || !quetDuoc()) { catQuet(); return false; }  // bấm lại khi đang quét, hoặc không quét được: như thường
+    const trang = mau('--fr-snow'), mu = mau('--warn') || trang;  // màu đọc một lần lúc bắt đầu (không đọc kiểu mỗi khung)
+    quetDo = { t0: null, t: 0, x: choiX(0), i: 0, hat: [], raf: null, m: { trang, mu, ao: mau('--info') || trang, mat: mau('--ink') || trang, can: mau('--accent-2') || trang, choi: mau('--warn-ink') || mu } };
+    day = false; chayDong();
+    veDong();
+    if (!tay) quetDo.raf = requestAnimationFrame(khungQuet);
+    return true;
+  };
+  // Hình người cao 23 px (mũ tới đỉnh y 1), chân đặt ở đáy canvas (phần đã dọn); màu đọc token như heightmap
+  const veNguoi = (c) => {
+    const q = quetDo, d = CAO, bx = q.x, x = bx - CHOI, ph = q.t / 110, s = Math.sin(ph), { trang, ao, mu, mat, can, choi } = q.m;
+    c.globalAlpha = 1; c.lineCap = 'round';
+    // Chân bước (hai đường đổi pha)
+    c.strokeStyle = can; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(x - 1, d - 8); c.lineTo(x - 1 + 3 * s, d - .8); c.moveTo(x + 1, d - 8); c.lineTo(x + 1 - 3 * s, d - .8); c.stroke();
+    // Thân áo, khăn, đầu, mũ len
+    c.fillStyle = ao; c.fillRect(x - 3, d - 16, 6, 8.5);
+    c.fillStyle = mu; c.fillRect(x - 3, d - 16, 6, 1.5);
+    c.fillStyle = mat; c.beginPath(); c.arc(x, d - 18.6, 2.6, 0, 6.2832); c.fill();
+    c.fillStyle = mu; c.fillRect(x - 2.8, d - 23, 5.6, 2.6);
+    // Tay và cán chổi chéo xuống trước mặt; đầu chổi lắc theo nhịp quét
+    const lac = 1.2 * Math.sin(ph * 2);
+    c.strokeStyle = can; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 1, d - 13); c.lineTo(bx + lac, d - 2.5); c.stroke();
+    c.fillStyle = choi; c.fillRect(bx + lac - 2.5, d - 3, 5, 3);
+    // Hạt tuyết bắn lên
+    c.fillStyle = trang;
+    for (const h of q.hat) { c.globalAlpha = Math.max(.1, Math.min(1, h.s)); c.fillRect(h.x, Math.min(CAO - 1.5, Math.max(0, h.y)), 1.5, 1.5); }
+    c.globalAlpha = 1;
+  };
+  // ── AC-679 quét: hết
   const veTuyet = () => {
     const h = document.documentElement, bat = h.dataset.theme === 'frost' && !h.dataset.troi && !h.classList.contains('jig-tuyet-tat') && !h.classList.contains('jig-calm') && !giam();
     if (bat && !tuyet) { tuyet = document.createElement('div'); tuyet.className = 'fr-tuyet'; tuyet.setAttribute('aria-hidden', 'true'); tuyet.innerHTML = '<i class="xa"></i><i class="giua"></i><i class="gan"></i>'; document.getElementById('view').append(tuyet); }
@@ -552,8 +628,9 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     else if (!dong && lopDong) goDong();
     veNut(); chayDong();
   };
-  // Bấm: gỡ lớp đọng rồi vẽ lại → canvas mới, mọi cột 0 rồi tích lại (Q-T11); .fr-tuyet giữ nguyên; focus ở lại nút (nút vẫn hiện); không lưu gì
-  if (nutDong) nutDong.onclick = () => { if (!lopDong) return; goDong(); xoaSach = true; veTuyet(); xoaSach = false; };
+  // Bấm (AC-669 như thường): gỡ lớp đọng rồi vẽ lại → canvas mới, mọi cột 0 rồi tích lại (Q-T11); .fr-tuyet giữ nguyên; focus ở lại nút (nút vẫn hiện); không lưu gì
+  // AC-679 (D-T16): có rAF, đủ điều kiện thì người lao công quét dần trong 5 s; không thì như thường (D-T19)
+  if (nutDong) nutDong.onclick = () => { quet(); };
   // AC-677: cùng observer nghe class của body (co-nen do veNen đặt/gỡ, kể cả khi đổi màn): có nền thì dừng tick, hết nền thì tiếp
   try { new MutationObserver(() => { veNut(); chayDong(); }).observe(document.body, { attributes: true, attributeFilter: ['data-man', 'class'] }); } catch {}
   document.addEventListener('visibilitychange', chayDong);
@@ -565,6 +642,17 @@ addEventListener('storage', (e) => { if (e.key === 'jig-giao-dien' || e.key === 
     if (n > 0) veDong();
     chayDong();  // đầy thì dừng hẹn, chưa đầy mà đủ điều kiện thì giữ một hẹn (như tick thật)
     return { cot: Array.from(cot), tran: Array.from(tran), t: tg, chay: henDong !== null, day, tl, rong, bong: bong.reduce((a, b) => a + b.ds.length, 0), cham: (() => { const c = daCham; daCham = null; return c; })() };
+  };
+  // AC-679 hook thử (QA, tests): lái vòng quét tới ms (giờ từ lúc bắt đầu; lùi giờ bị bỏ). Chưa quét thì bắt đầu ở chế độ tay (không rAF); đang quét bằng rAF thì huỷ rAF,
+  // lái tay tiếp. Không quét được (D-T19) thì như thường. Trả ảnh chụp; không có lớp đọng: null
+  globalThis.jigQuetThu = (ms = 0) => {
+    if (!lopDong || !cot) return null;
+    let bat = true;
+    if (!quetDo) bat = quet(true);
+    else if (quetDo.raf !== null) { try { cancelAnimationFrame(quetDo.raf); } catch {} quetDo.raf = null; }
+    if (bat && quetDo) buocQuet(ms);
+    const q = quetDo;
+    return { quet: bat, nguoi: !!q, raf: !!(q && q.raf !== null), x: q ? q.x : null, i: q ? q.i : null, t: q ? q.t : null, hat: q ? q.hat.length : 0, cot: cot ? Array.from(cot) : null, tg, chay: henDong !== null };
   };
   addEventListener('jig-theme', veTuyet);
   try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', veTuyet); } catch {}
