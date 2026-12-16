@@ -82,6 +82,13 @@ os.environ["CAU_GITLAB_LOGIN_LENH"] = str(GL)
 from cau import config  # noqa: E402
 from man.ssh.cau import ROUTES, add_host, host_tmux, mac_tmux, machines, terminal, workspace  # noqa: E402
 
+def clean_env(*drop: str) -> dict:
+    """AC-644: env cho MỌI tiến trình con của tệp này (tmux «Mac»/«Host», sh, python con). Gỡ biến phiên ngoài (GITLAB_LOGIN_*, GIT_CONFIG_*, CLAUDECODE,
+    TMUX, TMUX_PANE) cùng các tên trong drop; giữ PATH, HOME, TMUX_TMPDIR và CAU_* tệp đã đặt. Đọc os.environ lúc gọi (các nhóm đổi TMUX_TMPDIR giữa chừng)."""
+    bo = {"CLAUDECODE", "TMUX", "TMUX_PANE", *drop}
+    return {k: v for k, v in os.environ.items() if k not in bo and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+
+
 WANT = {"AC-673" if w == "AC-643" else w for w in sys.argv[1:]}  # AC-643 gộp vào AC-673: receipt cũ chạy nhóm mới
 HOSTS = ["prod-app-01", "dev-app-01", "uat-app-01", "plain"]
 broken_set = []
@@ -239,7 +246,7 @@ def comsub_naive(script: str) -> list:
 
 def bash32_comsub_ok(script: str) -> list:
     """Các $(…) mà bash 3.2 sẽ cắt sai: thân cắt ngây thơ không qua được `sh -n`. Rỗng là khả chuyển."""
-    return [b[:120] for b in comsub_naive(script) if subprocess.run(["/bin/sh", "-n", "-c", b], capture_output=True).returncode]
+    return [b[:120] for b in comsub_naive(script) if subprocess.run(["/bin/sh", "-n", "-c", b], capture_output=True, env=clean_env()).returncode]
 
 
 def esc_mark(prefix: str, s: str) -> str:
@@ -294,7 +301,7 @@ def ac642() -> None:
     check(C, "C-G1: CAU_GITLAB_LOGIN_LENH (đường tuyệt đối) thay tên lệnh; sai khuôn thì vẫn là gitlab-login",
           host_tmux.GITLAB_LOGIN_COMMAND == str(GL) and f"command -v {shlex.quote(str(GL))}" in on
           and subprocess.run([sys.executable, "-c", "from man.ssh.cau import host_tmux as h; print(h.GITLAB_LOGIN_COMMAND)"], cwd=ROOT, capture_output=True, text=True,
-                             env={**os.environ, "CAU_GITLAB_LOGIN_LENH": "gia; rm -rf /", "PYTHONPATH": str(ROOT)}).stdout.strip() == "gitlab-login")
+                             env={**clean_env(), "CAU_GITLAB_LOGIN_LENH": "gia; rm -rf /", "PYTHONPATH": str(ROOT)}).stdout.strip() == "gitlab-login")
     check(C, "lệnh mở tab có pha mượn (b, update-environment) mà không gọi k; lệnh của nút: b || k, và k trước mốc shell ở nhánh không tmux",
           "jig:gl-" in on and "update-environment" in on and "else b; fi;" in on and "b || k" not in on and "then k; m shell" not in on
           and "else b || k; fi;" in log and 'if [ -z "$t" ]; then k; m shell' in log)
@@ -307,7 +314,7 @@ def ac642() -> None:
     every["logout"] = shlex.split(host_tmux.script_host_gitlab_logout(H))[-1]
     cut = {k: v for k, v in ((k, bash32_comsub_ok(s)) for k, s in every.items()) if v}
     check(C, "lệnh Host khả chuyển sang bash 3.2 (sh của macOS): không $(…) nào bash 3.2 cắt sai (case trong $(…) viết mẫu `(a)`); cả lệnh qua sh -n",
-          not cut and all(subprocess.run(["/bin/sh", "-n", "-c", s], capture_output=True).returncode == 0 for s in every.values())
+          not cut and all(subprocess.run(["/bin/sh", "-n", "-c", s], capture_output=True, env=clean_env()).returncode == 0 for s in every.values())
           and bash32_comsub_ok('s=$(case $v in a) echo;; esac)') and not bash32_comsub_ok('s=$(case $v in (a) echo;; esac)'), cut)
     check(C, "mượn đúng ngưỡng 10 phút, chỉ phiên cùng prefix của Mac này + Host này", host_tmux.GITLAB_BORROW_SECONDS == 600
           and f"w=$((d + 600))" in on and f"awk -v p={shlex.quote(p)} 'index($0, p) == 1'" in on)
@@ -635,7 +642,7 @@ def ac645() -> None:
 
     def tx(*a):
         # Server tmux không mang CLAUDECODE của phiên chạy test: lệnh Host chỉ gọi được gitlab-login GIẢ (GITLAB_LOGIN_COMMAND là đường tuyệt đối tới GL)
-        return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**{k: v for k, v in os.environ.items() if k != "CLAUDECODE"}, "SHELL": "/bin/sh"})
+        return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**clean_env(), "SHELL": "/bin/sh"})
 
     def tab():
         return next((t for t in (mac_tmux.ssh_tmux() or {}).get(base, []) if t["id"] == wid), None)
@@ -714,6 +721,12 @@ def ac644() -> None:
     Có token mượn của phiên anh em thì claude mang token (gõ vào shell dựng lại sau respawn-pane)."""
     C = "AC-644"
     H = "plain"
+    # Kiểm tĩnh: env của tiến trình con chỉ dựng qua clean_env() (biến GITLAB_LOGIN_* của phiên ngoài làm claude giả thấy token: đỏ giả)
+    src = Path(__file__).read_text(encoding="utf-8")
+    body = src.split("def clean_env(", 1)[1].split("\n\n\n", 1)
+    rest = src.split("def clean_env(", 1)[0] + (body[1] if len(body) > 1 else "")
+    leak = [ln.strip()[:100] for ln in rest.splitlines() if ("os.environ" + ".items()") in ln or ("**os" + ".environ") in ln]
+    check(C, "env tiến trình con chỉ qua clean_env(): ngoài hàm không còn chỗ chép thẳng os.environ (items/**)", len(body) > 1 and not leak, leak[:3])
     (TMP / "bin").mkdir(exist_ok=True)
     GL.write_text(FAKE_GL.replace("__D__", shlex.quote(str(TMP))), encoding="utf-8")
     GL.chmod(0o755)
@@ -867,7 +880,7 @@ def ac644() -> None:
         T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
 
         def mx(*a):
-            return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**{k: v for k, v in os.environ.items() if k != "CLAUDECODE"}, "SHELL": "/bin/sh"})
+            return subprocess.run([*T, *a], capture_output=True, text=True, timeout=10, env={**clean_env(), "SHELL": "/bin/sh"})
         try:
             mx("new-session", "-d", "-s", base, "-n", "t", "-x", "120", "-y", "40", "sleep 600")
             mx(*host_tmux.HOST_MARK_HOOK)
@@ -956,7 +969,7 @@ def ac673(C: str = "AC-673") -> None:
     base = machines.session_name(H)
     p = host_tmux.host_tmux_prefix(H)
     # Người chạy test có thể đang đăng nhập GitLab thật trong terminal: không để token thật lọt vào tmux hay gitlab-login giả
-    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "TMUX", "TMUX_PANE") and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+    clean = clean_env()
     T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
     HX = [real_tmux, "-u", "-L", host_tmux.HOST_TMUX_SOCK, "-f", "/dev/null"]
     henv = {**clean, "PATH": hpath, "SHELL": "/bin/sh", "HOME": str(hhome), "ENV": "", "GL_TMUX": real_tmux}
@@ -1248,7 +1261,7 @@ def ac647() -> None:
     config.SSH_CONTROL_DIR.mkdir(parents=True, exist_ok=True)
     base = machines.session_name(H)
     # Người chạy test có thể đang đăng nhập GitLab thật trong terminal: không để token thật lọt vào tmux hay gitlab-login giả
-    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "TMUX", "TMUX_PANE") and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+    clean = clean_env()
     T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
     HX = [real_tmux, "-u", "-L", host_tmux.HOST_TMUX_SOCK, "-f", "/dev/null"]
     henv = {**clean, "PATH": hpath, "SHELL": "/bin/sh", "HOME": str(hhome), "ENV": "", "GL_TMUX": real_tmux}
@@ -1448,7 +1461,7 @@ def ac648() -> None:
     fork_dk = home / fm.group(1) / dm.group(1) if fm and dm else None
 
     def child(mode: str, dk) -> dict:
-        env = {k: v for k, v in os.environ.items() if k not in ("JIG_DU_AN", "CAU_SSH_DK", "CLAUDECODE")}
+        env = clean_env("JIG_DU_AN", "CAU_SSH_DK")
         env.update(HOME=str(home), DEVOPS_TOOL_HOME=str(goc), PYTHONPATH=str(ROOT), CAU_MA_TEP=str(TMP / "cfg-648/ma.json"),
                    CAU_KHOA_APP_TEP=str(TMP / "cfg-648/app.khoa"), JIG_SECURITY_BIN=str(ROOT / "tests/fake_security.py"), JIG_KEYCHAIN=str(TMP / "jig-648.keychain"))
         if dk is not None:
@@ -1665,7 +1678,7 @@ def ac646() -> None:
     def sample() -> None:
         while not stop.is_set():
             try:
-                out = subprocess.run(["ps", "-A", "-ww", "-o", "args="], capture_output=True, text=True, timeout=5).stdout
+                out = subprocess.run(["ps", "-A", "-ww", "-o", "args="], capture_output=True, text=True, timeout=5, env=clean_env()).stdout
                 seen_ps.extend(line for line in out.splitlines() if FAKE_TOKEN in line)
             except (OSError, subprocess.TimeoutExpired):
                 pass
@@ -1685,7 +1698,7 @@ def ac646() -> None:
 
     env_saved = {k: os.environ.get(k) for k in ("TMUX_TMPDIR", "CAU_GITLAB_MO", "JIG_SECURITY_BIN")}
     saved = config.SSH_BIN, config.TMUX, ports.pid_master, remote_run.ssh_remote, sessions.ssh_sessions.get(H), host_tmux.CLAUDE_COMMAND, host_tmux.CLAUDE_SKIP, host_tmux.mac_id
-    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "TMUX", "TMUX_PANE") and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+    clean = clean_env()
     T = [real_tmux, "-L", config.SSH_SOCK, "-f", "/dev/null"]
     HX = [real_tmux, "-u", "-L", host_tmux.HOST_TMUX_SOCK, "-f", "/dev/null"]
     base = machines.session_name(H)
@@ -1927,7 +1940,7 @@ def ac672() -> None:
                            f"printf 'args=%s vars=%s\\n' \"$*\" \"$v\" >> {shlex.quote(str(clog))}\nexec sleep 600\n", encoding="utf-8")
     fake_claude.chmod(0o755)
     titles = TMP / "tieu-de-672"
-    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "TMUX", "TMUX_PANE") and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
+    clean = clean_env()
 
     def fake_ssh(path: str) -> str:
         f = TMP / ("ssh-gia-672-" + str(abs(hash(path)) % 10000))
@@ -2115,7 +2128,8 @@ def ac674() -> None:
     # Trang: node --test (glLink, glNut, nút) chạy cùng make test-man; chạy lại đúng các ca AC-674 ở đây cho receipt
     node = shutil.which("node")
     if node:
-        r = subprocess.run([node, "--test", "--test-name-pattern=AC-674", str(ROOT / "man/ssh/tests/ssh_gitlab_login.test.cjs")], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([node, "--test", "--test-name-pattern=AC-674", str(ROOT / "man/ssh/tests/ssh_gitlab_login.test.cjs")], capture_output=True, text=True, timeout=120,
+                           env=clean_env())
         m = re.search(r"(?:#|ℹ) pass (\d+)", r.stdout)
         check(C, "trang (node --test AC-674): glLink giữ link có mã trùng, ghép lại khi lệch; nút evil không hiện; bấm gửi link có mã",
               r.returncode == 0 and m and int(m.group(1)) >= 3, r.stdout[-600:])
