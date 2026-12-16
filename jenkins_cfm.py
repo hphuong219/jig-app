@@ -541,8 +541,8 @@ def mr_ds() -> None:
 
 def waiting_on_me() -> None:
     """FR-50: việc chờ tôi của Project trong JIG_DU_AN (du_an.py đọc biến này, không đổi Project đang dùng). Chỉ đọc.
-    Chỉ mục người dùng duyệt được ngay: build ở env có bước duyệt, một input không ô tham số (giống `duoc` của cầu); MR không nháp,
-    chưa duyệt, GitLab cho duyệt. Mỗi nguồn lỗi ghi riêng một dòng JIG_LOI: Jenkins lỗi không làm mất MR và ngược lại."""
+    Chỉ mục người dùng xử lý được ngay: build ở env có bước duyệt, một input không ô tham số (giống `duoc` của cầu); MR đang mở không nháp
+    mà GitLab cho tài khoản merge (kèm trạng thái merge để trang khoá nút Merge khi GitLab chưa cho). Mỗi nguồn lỗi ghi riêng một dòng JIG_LOI: Jenkins lỗi không làm mất MR và ngược lại."""
     out = {"du_an": P.code(), "ten": P.current()["ten"], "build": [], "mr": [], "loi": {}, "mot_phan": {}}
     try:
         jk = jenkins_of("nonprod")  # Waiting on me: env có bước duyệt của Developer, Release approver ở nonprod; PROD do DevOps áp dụng (FR-101)
@@ -563,28 +563,13 @@ def waiting_on_me() -> None:
         out["loi"]["jenkins"] = error_kind(e)
     try:
         d = mr_read()
-        out["mr"] = [{x: m.get(x) for x in ("pid", "iid", "repo", "tieu_de", "url", "sha", "nguon", "dich", "tac_gia", "luc")}
-                     for m in d["mr"] if not m.get("nhap") and not m.get("da_duyet") and m.get("duoc") is True]
+        out["mr"] = [{x: m.get(x) for x in ("pid", "iid", "repo", "tieu_de", "url", "sha", "nguon", "dich", "tac_gia", "luc", "pipeline", "nguoi_duyet", "can", "gop", "quyen_gop", "xung_dot")}
+                     for m in d["mr"] if not m.get("nhap") and m.get("quyen_gop")]
         if d["loi_repo"]:
             out["mot_phan"]["gitlab"] = sorted(d["loi_repo"])
     except (J.HttpError, OSError) as e:
         out["loi"]["gitlab"] = error_kind(e)
     print(json.dumps(out))
-
-
-def mr_approve(pid: str, iid: str, sha: str) -> None:
-    """GHI: chỉ chạy sau khi người dùng xác nhận trên trang. Gửi kèm sha nên GitLab từ chối nếu MR có commit mới. Chỉ approve."""
-    gl = J.GitLab()
-    try:
-        code = J.http("POST", f"{J.cfg_url('GITLAB_URL')}/api/v4/projects/{int(pid)}/merge_requests/{int(iid)}/approve",
-                    {"PRIVATE-TOKEN": gl._tok, "Content-Type": "application/x-www-form-urlencoded"}, urllib.parse.urlencode({"sha": sha}).encode(), timeout=30)[0]
-    except J.HttpError as e:
-        print(f"GitLab {e.code}: {e.body[:200]}")
-        sys.exit(1)
-    if not 200 <= code < 300:  # http của skill trả 3xx không kèm lỗi: chuyển hướng không phải là đã duyệt
-        print(f"GitLab {code}")
-        sys.exit(1)
-    print("OK")
 
 
 def mr_merge(pid: str, iid: str, sha: str) -> None:
@@ -605,6 +590,13 @@ def mr_merge(pid: str, iid: str, sha: str) -> None:
     except ValueError:
         d = {}
     print("OK " + json.dumps({"state": d.get("state") or "", "sha": (d.get("merge_commit_sha") or "")[:12]}))
+
+
+def job_params(env: str, repo: str) -> None:
+    """Tên tham số của job repo ở env (đọc parameterDefinitions). Kế hoạch Trigger bỏ tham số gate mà job không khai: job UAT của repo web chỉ có RC_TAG."""
+    jk = jenkins_of(to_chuc.cluster(env))
+    d = jk.get(P.url_job(jk.url, env, repo) + "api/json", "property[parameterDefinitions[name]]") or {}
+    print(json.dumps([x.get("name") for t in d.get("property") or [] for x in (t or {}).get("parameterDefinitions") or [] if x.get("name")]))
 
 
 def build_view(url: str) -> None:
@@ -992,7 +984,7 @@ def rights(kind: str, args: list) -> None:
     print(json.dumps(out, ensure_ascii=False))
 
 
-READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "build-xem", "toi", "quyen", "quyen-duyet"}  # lệnh đọc: lỗi in một dòng JIG_LOI rồi thoát 1
+READS = {"cho-duyet", "mr-ds", "bang", "tag-xem", "tag-commit", "ket-qua", "build-xem", "toi", "quyen", "quyen-duyet", "tham-so"}  # lệnh đọc: lỗi in một dòng JIG_LOI rồi thoát 1
 
 
 def main_entry() -> None:
@@ -1016,8 +1008,6 @@ def main_entry() -> None:
     if sys.argv[1:2] == ["mr-ds"]:
         mr_ds()
         sys.exit(0)
-    if sys.argv[1:2] == ["mr-duyet"]:
-        mr_approve(*sys.argv[2:5])
         sys.exit(0)
     if sys.argv[1:2] == ["mr-gop"]:
         mr_merge(*sys.argv[2:5])
@@ -1034,6 +1024,9 @@ def main_entry() -> None:
         sys.exit(0)
     if sys.argv[1:2] == ["toi"]:
         me()
+        sys.exit(0)
+    if sys.argv[1:2] == ["tham-so"]:
+        job_params(sys.argv[2], sys.argv[3])
         sys.exit(0)
     if sys.argv[1:2] == ["build-xem"]:
         build_view(sys.argv[2])

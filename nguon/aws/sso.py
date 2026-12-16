@@ -3,8 +3,9 @@
 - profiles(): profile trong ~/.aws/config (AWS_CONFIG_FILE) kèm account, role, region, sso-session và trạng thái phiên đọc ở máy, không gọi mạng:
   hạn `expiresAt` của ~/.aws/sso/cache/<sha1(sso-session hay sso_start_url)>.json. ok (còn N phút) · expired (tệp có, đã quá hạn) · none (chưa có tệp).
   FR-228: `expiresAt` là hạn access token (~1 giờ), không phải hạn phiên SSO; CLI tự làm mới bằng refreshToken. Profile trong `check` mà cache quá hạn
-  thì hỏi `aws sts get-caller-identity` (sts(), nhớ 60 giây): rc=0 là ok, left=None (không biết hạn phiên). Cache có refreshToken thì left=None luôn.
-  Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts (sts có thể rc=0 nhờ credential role CLI giữ ở ~/.aws/cli/cache).
+  thì hỏi sts get_caller_identity bằng boto3 (sts(), nhớ 60 giây): rc=0 là ok, left=None (không biết hạn phiên). Cache có refreshToken thì left=None luôn.
+  Kiểm bằng boto3, đúng công cụ Secrets dùng: AWS CLI v2 còn trả rc=0 nhờ role credentials trong cache riêng dù refresh token SSO đã bị từ chối.
+  Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts.
 - Login (FR-229): AWS CLI ≥ 2.22 (`aws --version`) chạy `aws sso login --sso-session <tên>` (PKCE: CLI mở trình duyệt, không có mã để hiện).
   CLI cũ hơn, hay không đọc được phiên bản: thêm `--use-device-code`, mã thiết bị đọc từ stdout bằng regex, giữ trong bộ nhớ. Mọi output khác bỏ,
   không ghi ra đĩa hay nhật ký. Trần 300 giây; cancel() giết tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
@@ -19,14 +20,17 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 import cai_dat
+from cau import owner
 
 LOGIN_LIMIT = 300  # giây, như cai_dat.aws_login của 1.22
 DEVICE_CODE = re.compile(r"(?<![A-Z0-9])([A-Z0-9]{4}-[A-Z0-9]{4})(?![A-Z0-9])")
+BOTO_PY = os.environ.get("CAU_AWS_BOTO_PY") or str(Path(__file__).resolve().parent / "sm_boto.py")
 PKCE_FROM = (2, 22)  # FR-229: AWS CLI từ 2.22 đăng nhập SSO bằng PKCE mặc định
 VERSION_LIMIT = 5  # giây cho `aws --version`
 
@@ -101,7 +105,7 @@ def profiles(now: float | None = None, check=()) -> list[dict]:
     return out
 
 
-# ── sts get-caller-identity: phiên SSO còn dùng được dù access token trong cache đã quá hạn (FR-228) ──
+# ── sts get_caller_identity (boto3): phiên SSO còn dùng được dù access token trong cache đã quá hạn (FR-228) ──
 STS_LIMIT = 8  # giây
 STS_TTL = 60  # giây, nhớ theo profile
 _sts_lock = threading.Lock()
@@ -109,8 +113,8 @@ _sts_memo: dict[str, dict] = {}
 
 
 def sts(profile: str, fresh: bool = False) -> dict:
-    """`aws sts get-caller-identity --profile P`: {"rc", "arn", "account", "luc"}. Chỉ đọc Arn, Account ở stdout; stderr bỏ, không ghi nhật ký.
-    Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không có AWS CLI hay không chạy được → rc=127. rc≠0: arn rỗng."""
+    """`sm_boto.py who --profile P` (boto3, venv của bộ tool): {"rc", "arn", "account", "luc"}. Chỉ đọc Arn, Account ở stdout; stderr bỏ,
+    không ghi nhật ký. Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không chạy được → rc=127. rc≠0: arn rỗng."""
     now = time.time()
     if not fresh:
         with _sts_lock:
@@ -118,24 +122,23 @@ def sts(profile: str, fresh: bool = False) -> dict:
             if m and now - m["luc"] < STS_TTL:
                 return dict(m)
     rc, arn, acct = 127, "", ""
-    aws = cai_dat.aws_cli()
-    if aws:
-        try:
-            p = subprocess.run([aws, "sts", "get-caller-identity", "--profile", profile, "--output", "json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, text=True, timeout=STS_LIMIT, env=cai_dat.run_env())
-            rc = p.returncode
-            if rc == 0:
-                try:
-                    d = json.loads(p.stdout or "")
-                    arn, acct = str(d.get("Arn") or ""), str(d.get("Account") or "")
-                except (ValueError, AttributeError):
-                    rc = 1
-                if not arn:
-                    rc = rc or 1
-        except subprocess.TimeoutExpired:
-            rc = 124
-        except OSError:
-            rc = 127
+    py = cai_dat.ROOT / ".venv/bin/python"
+    try:
+        p = subprocess.run([str(py) if py.exists() else sys.executable, BOTO_PY, "who", "--profile", profile], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, text=True, timeout=STS_LIMIT, env=owner.child_env(PATH=cai_dat.PATH_ENV))
+        rc = p.returncode
+        if rc == 0:
+            try:
+                d = json.loads(p.stdout or "")
+                arn, acct = str(d.get("Arn") or ""), str(d.get("Account") or "")
+            except (ValueError, AttributeError):
+                rc = 1
+            if not arn:
+                rc = rc or 1
+    except subprocess.TimeoutExpired:
+        rc = 124
+    except OSError:
+        rc = 127
     r = {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
     with _sts_lock:
         _sts_memo[profile] = r

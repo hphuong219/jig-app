@@ -1,7 +1,7 @@
 """Màn Waiting (FR-215; Midnight FR-174 đến FR-178): hai tab GitLab, Jenkins; duyệt build và MR ngay trên Waiting.
 Đường 1.22 (/cho-toi, /duyet…) là khoá; tên mới có tiền tố /cho/ ở NEW. Đường mới của Midnight mang tiền tố /cho/ ngay trong ROUTES.
 Trang đọc GET /cho/doc (board.py); duyệt, từ chối build qua POST /duyet/nhieu kèm hanh_dong (server kiểm mã, cau/confirm.CODE);
-MR qua POST /cho/mr/duyet, /cho/mr/gop (không mã, FR-171). /cho-toi (waiting.py) giữ cho shell và bản 1.22."""
+MR qua POST /cho/mr/gop, /cho/mr/dong (không mã, FR-171). /cho-toi (waiting.py) giữ cho shell và bản 1.22."""
 
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ ROUTES = {
     ("GET", "/cho/doc"): lambda h, q: h._json(board.view("moi" in q, "nen" in q)),  # FR-174 đến FR-178; nen: đọc nền khi màn ẩn (AC-459)
     ("GET", "/cho/xu-ly"): lambda h, q: h._json(approve.handled(q.get("url", []))),  # FR-177: ai đã duyệt, từ chối
     ("GET", "/cho/log"): lambda h, q: h._json(approve.view_log(q.get("url", [""])[0])),  # FR-176: ngăn kéo Log
-    ("POST", "/cho/mr/duyet"): lambda h, d: h._json(mr.approve(list(d["muc"]))),  # FR-178
     ("POST", "/cho/mr/gop"): lambda h, d: h._json(mr.merge(int(d["pid"]), int(d["iid"]), str(d["sha"]), str(d.get("nhanh", "")))),  # FR-178, FR-188
+    ("POST", "/cho/mr/dong"): lambda h, d: h._json(mr.close(int(d["pid"]), int(d["iid"]))),
     ("GET", "/cho-toi"): lambda h, q: h._json(waiting.view("moi" in q)),  # FR-50
     ("GET", "/cho-duyet"): lambda h, q: h._json(jk.pending("moi" in q)),
     ("GET", "/thay-doi"): lambda h, q: h._json(approve.changes(q.get("url", [""])[0], "moi" in q)),  # FR-53
@@ -40,6 +40,6 @@ ROUTES = {
 SCOPE = {
     ("GET", "/cho"): "page", ("GET", "/cho/doc"): "project_get", ("GET", "/cho-toi"): "mac_get", ("GET", "/cho-duyet"): "project_get", ("GET", "/thay-doi"): "project_get",
     ("GET", "/cho/xu-ly"): "project_get", ("GET", "/cho/log"): "project_get",
-    **{("POST", p): "project_post" for p in ("/duyet/nhieu", "/duyet/tu-choi", "/duyet", "/cho/mr/duyet", "/cho/mr/gop")},
+    **{("POST", p): "project_post" for p in ("/duyet/nhieu", "/duyet/tu-choi", "/duyet", "/cho/mr/gop", "/cho/mr/dong")},
 }
 NEW = {"/cho/" + p.lstrip("/"): p for p in ("/cho-toi", "/cho-duyet", "/thay-doi", "/duyet/nhieu", "/duyet/tu-choi", "/duyet")}

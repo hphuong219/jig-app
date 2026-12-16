@@ -28,7 +28,7 @@ from cau import config, owner
 JK = os.environ.get("CAU_JENKINS_PY", str(Path(config.BRIDGE_FILE).resolve().parent / "jenkins_cfm.py"))
 memory: dict[str, tuple[float, object]] = {}  # khoá có mã Project ở đầu, xem counter_lock
 read_ok: dict[str, str] = {}  # lần đọc được gần nhất của từng nguồn, để màn lỗi nói dữ liệu cũ tới đâu
-WRITES = {"answer", "trigger", "autoapprove", "mr-duyet", "mr-gop", "tao-tag"}  # lệnh ghi của jenkins_cfm.py
+WRITES = {"answer", "trigger", "autoapprove", "mr-gop", "tao-tag"}  # lệnh ghi của jenkins_cfm.py
 
 
 # ── Sổ tác vụ (D-102, D-104, AC-474): trang gửi X-Jig-Task, Cancel (POST /tac-vu/huy) giết mọi tiến trình con đang chạy cho id đó.

@@ -1,7 +1,6 @@
-// Màn GitLab (PRD Jig Midnight §4.4, FR-186 đến FR-191): merge request của nhóm GitLab theo Project (Approve / bỏ approve / Merge / Close, chọn nhiều)
-// và tạo tag. Khung render chép từ prototype/screens/git.js; MOCK và JIG.sleep thay bằng lời gọi cầu (/git/mr/ds, /git/mr/xem, /mr/duyet, /git/mr/bo-duyet,
-// /mr/gop, /mr/gop-nhieu, /git/mr/dong, /git/repos, /tag/ke-hoach, /tag/chay). Lệch prototype chỉ ở dòng §9: M-G1 (approve và bỏ approve có hộp),
-// M-G2 (Yours theo user_can_approve), M-G3 (Open in GitLab mở GITLAB_URL thật), M-G4 (link từng MR), M-G5 (chặng pipeline thật), M-G6 (ô ref từng repo);
+// Màn GitLab (PRD Jig Midnight §4.4, FR-186 đến FR-191): merge request của nhóm GitLab theo Project (Merge / Close, một MR hay chọn nhiều)
+// và tạo tag. Khung render chép từ prototype/screens/git.js; MOCK và JIG.sleep thay bằng lời gọi cầu (/git/mr/ds, /git/mr/xem,
+// /mr/gop, /mr/gop-nhieu, /git/mr/dong, /git/repos, /tag/ke-hoach, /tag/chay). Không có nút Approve: duyệt MR làm trên GitLab. Lệch prototype chỉ ở dòng §9: M-G3 (Open in GitLab mở GITLAB_URL thật), M-G4 (link từng MR), M-G5 (chặng pipeline thật), M-G6 (ô ref từng repo);
 // nhánh prototype không vẽ (lỗi đọc, 100 MR, nhiều Project, giới hạn 20) giữ câu 1.22 trong component prototype (L2).
 import { JIG, esc, icon } from '/ui/jig.js';
 
@@ -42,7 +41,7 @@ const toMr = (r, ma) => {
     du_an: ma, pid: r.pid, iid: r.iid, repo: r.repo, title: r.tieu_de || '', src: r.nguon || '', tgt: r.dich || '', author, by: [...by], need: r.can || 0,
     pipe: r.pipeline || '', upd: mins(r.luc), state: r.trang_thai || 'opened', draft: !!r.nhap, conflicts: !!r.xung_dot, threads: r.thread || 0,
     env: env && env.bien && env.bien.length ? env.bien : null, envMissing: env && env.thieu && env.thieu.length ? env.thieu : null,
-    squash: !!r.squash, delSrc: !!r.xoa_nhanh, url: r.url || '', sha: r.sha || '', duoc: r.duoc, mineApproved: !!r.da_duyet, gop: r.gop || '', canMerge: !!r.quyen_gop, readErr: 'loi' in r,
+    squash: !!r.squash, delSrc: !!r.xoa_nhanh, url: r.url || '', sha: r.sha || '', gop: r.gop || '', canMerge: !!r.quyen_gop, readErr: 'loi' in r,
   };
 };
 const DATA = { opened: null, merged: null, closed: null }; // { mrs, parts: [{ ma, ten, k }] }
@@ -52,9 +51,6 @@ const groupUrl = () => { const ps = DATA.opened?.parts || [], has = (p) => p.k &
 
 // ── Luật (prototype git.js:41-58, M-G2, L2) ──
 const mine = (m) => !!ME && m.author === ME;
-const approvedByMe = (m) => m.mineApproved || (!!ME && m.by.includes(ME));
-const canApprove = (m) => m.state === 'opened' && !m.draft && (m.duoc !== false || approvedByMe(m));
-const needsMe = (m) => m.state === 'opened' && !m.draft && m.duoc !== false && !approvedByMe(m);
 // Lý do khoá Merge: năm lý do của prototype theo thứ tự (FR-188), rồi lý do GitLab khác mà 1.22 đã có (L2, man/git/cau/mr.py MERGE_REASON).
 const REASON_122 = {
   not_approved: 'It still needs approval.', discussions_not_resolved: 'It has unresolved threads.', need_rebase: 'It needs a rebase.', blocked_status: 'Another merge request blocks it.',
@@ -76,18 +72,12 @@ const mergeBlock = (m) => {
   return 'GitLab cannot merge it yet.';
 };
 const mergeable = (m) => m.state === 'opened' && !mergeBlock(m);
-// D-05: user_can_approve false ở MR không phải của tôi: đúng nút Approve của prototype, trạng thái disabled của .btn; tip bọc ngoài như nút Merge khoá
-// (nút disabled không nhận chuột nên tip đặt ở span bọc, cùng khuôn prototype dùng cho Merge)
-const CANT_APPROVE = "You can't approve this MR";
-const cantApprove = (attr) => `<span data-tip="${esc(CANT_APPROVE)}"><button class="btn sm ok" data-${attr}="approve" disabled>${icon('check')}Approve</button></span>`;
-const blocked = (m) => m.state === 'opened' && !m.draft && m.duoc === false && !approvedByMe(m) && !mine(m);
 const PIPE = { success: ['ok', 'passed'], failed: ['err', 'failed'], running: ['run', 'running'], pending: ['', 'pending'] };
 // D-06: cầu (man/git/cau/mr.py PIPE_LABEL) ánh xạ trạng thái GitLab về tập của prototype; giá trị lạ còn lọt tới đây hiện «none» như prototype
 const pipeBadge = (m) => { const [k, l] = PIPE[m.pipe] || ['', 'none']; return `<span class="badge ${k} gl-pipe">${m.pipe === 'running' ? '<span class="spin"></span>' : `<span class="dot ${k}"></span>`}${esc(l)}</span>`; };
 
 const FILTERS = [
   { id: 'open', label: 'Open', src: 'opened', f: (m) => m.state === 'opened' },
-  { id: 'me', label: 'Needs my approval', src: 'opened', f: needsMe },
   { id: 'mine', label: 'Mine', src: 'opened', f: (m) => m.state === 'opened' && mine(m) },
   { id: 'merged', label: 'Merged', src: 'merged', f: (m) => m.state === 'merged' },
   { id: 'closed', label: 'Closed', src: 'closed', f: (m) => m.state === 'closed' },
@@ -97,7 +87,7 @@ const allMrs = () => [...(DATA.opened?.mrs || []), ...(DATA.merged?.mrs || []), 
 const ui = { tab: 'mr', filter: 'open', q: '', proj: '', tagProj: '', sel: new Set() };
 // seq: lượt đọc mới nhất (lượt cũ về sau không ghi đè); fresh: lượt Refresh đang chạy (đọc nền chờ nó, không vượt nó, như 1.22 veMr);
 // writing: số lệnh ghi đang chờ GitLab (show không vẽ lại dưới chân chúng); extra: câu kết quả không rõ kèm link MR (1.22 moLink), xoá khi Refresh
-const STATE = { draw: null, typing: false, plan: null, onKey: null, approveOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null };
+const STATE = { draw: null, typing: false, plan: null, onKey: null, openOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null };
 const key = (m) => (m.du_an ? m.du_an + '|' : '') + m.repo + ' !' + m.iid; // khoá trong trang: hai Project có thể trùng tên repo và số MR (FR-135)
 const label = (m) => m.repo + ' !' + m.iid;
 const many = () => !!C.ds();
@@ -155,7 +145,7 @@ function notes(state) {
   return out;
 }
 
-JIG.git = { needsMe, mergeable, mergeBlock, person, key, data: DATA, ui, reload: () => readAll(true).then(() => STATE.draw && STATE.draw()) };
+JIG.git = { mergeable, mergeBlock, person, key, data: DATA, ui, reload: () => readAll(true).then(() => STATE.draw && STATE.draw()) };
 
 JIG.screen('git', {
   render(el) {
@@ -207,7 +197,7 @@ JIG.screen('git', {
   },
 });
 
-// Ý định mở mục của Waiting qua đổi workspace (shell ghi sessionStorage jig-mo-muc rồi nạp lại trang; 1.22 moMucCho('mr'), FR-131): mở hộp approve của MR đó
+// Ý định mở mục của Waiting qua đổi workspace (shell ghi sessionStorage jig-mo-muc rồi nạp lại trang; 1.22 moMucCho('mr'), FR-131): mở ngăn kéo của MR đó
 function openPending() {
   let x = null;
   try {
@@ -242,7 +232,7 @@ function drawMr(body) {
         <div class="seg gl-filter" role="tablist" aria-label="Filter merge requests"><span class="pill"></span>${FILTERS.map((f) => `<button role="tab" data-f="${f.id}" aria-selected="${f.id === ui.filter}">${esc(f.label)}<span class="gl-count" data-count="${f.id}">${counts[f.id]}</span></button>`).join('')}</div>
         ${ps ? `<div class="seg gl-projs" role="group" aria-label="Project"><button data-p="" aria-pressed="${!ui.proj}">All projects</button>${ps.map((p) => `<button data-p="${esc(p.ma)}" aria-pressed="${ui.proj === p.ma}">${esc(p.ten)}</button>`).join('')}</div>` : ''}
         <div class="grow"></div>
-        <label class="search">${icon('search')}<input class="input" placeholder="Search repo, title, author" value="${esc(ui.q)}" data-q aria-label="Search merge requests"></label>
+        <label class="search">${icon('search')}<input class="input" placeholder="Search repo, title, author, branch" value="${esc(ui.q)}" data-q aria-label="Search merge requests"></label>
       </div>
       <div class="gl-notes" data-notes hidden></div>
       <div class="card gl-card">
@@ -268,7 +258,7 @@ function drawMr(body) {
     return (DATA[F.src]?.mrs || []).filter(F.f).filter((m) => !ui.proj || m.du_an === ui.proj)
       .filter((m) => !v || [m.repo, m.title, m.src, m.tgt, person(m.author).name, '!' + m.iid].join(' ').toLowerCase().includes(v));
   };
-  const selectable = (m) => needsMe(m) || mergeable(m);
+  const selectable = (m) => m.state === 'opened';
   const drawNotes = () => {
     const F = FILTERS.find((x) => x.id === ui.filter), n = notes(F.src), box = body.querySelector('[data-notes]');
     // 1.22 moLink: kết quả không rõ (GitLab có thể đã làm) giữ ở đây kèm link mở MR, tới lần Refresh sau
@@ -287,7 +277,7 @@ function drawMr(body) {
       listEl.innerHTML = `<div class="empty">${icon('alert')}<b>Could not read merge requests.</b><span>${esc(failed.map((p) => (many() && p.ten ? p.ten + ': ' : '') + p.k.loi).join(' '))}</span><button class="btn sm" data-retry>Retry</button></div>`;
       listEl.querySelector('[data-retry]').onclick = () => document.querySelector('[data-act=refresh]')?.click();
     } else if (!ds.length) {
-      const empty = { me: ['check', 'Nothing waits for your approval', 'You are all caught up.'], mine: ['user', 'You have no open merge requests', ''], merged: ['merge', 'No merged merge requests yet', ''], closed: ['close', 'No closed merge requests', ''] }[ui.filter] || ['merge', ui.q ? 'No merge request matches' : 'No open merge requests', ui.q ? 'Try another word.' : GROUP ? 'in ' + GROUP : ''];
+      const empty = { mine: ['user', 'You have no open merge requests', ''], merged: ['merge', 'No merged merge requests yet', ''], closed: ['close', 'No closed merge requests', ''] }[ui.filter] || ['merge', ui.q ? 'No merge request matches' : 'No open merge requests', ui.q ? 'Try another word.' : GROUP ? 'in ' + GROUP : ''];
       listEl.innerHTML = `<div class="empty">${icon(empty[0])}<b>${esc(empty[1])}</b><span>${esc(empty[2])}</span>${ui.q ? '<button class="btn sm" data-clear>Clear search</button>' : ''}</div>`;
       const c = listEl.querySelector('[data-clear]'); if (c) c.onclick = () => { ui.q = ''; q.value = ''; list(); };
     } else listEl.innerHTML = ds.map((m, i) => rowHtml(m, i)).join('');
@@ -296,13 +286,8 @@ function drawMr(body) {
   function rowHtml(m, i) {
     const block = mergeBlock(m), open = m.state === 'opened', k = key(m);
     const ap = m.by.length >= m.need ? 'ok' : '';
-    // M-G2: Yours theo user_can_approve (GitLab không cho tôi duyệt MR của tôi); MR không của tôi mà GitLab không cho duyệt: nút Approve khoá kèm tip (D-05)
-    const approveBtn = !open ? '' : m.draft ? '<span class="badge">Draft</span>'
-      : approvedByMe(m) ? `<button class="btn sm gl-approved" data-act="unapprove" data-tip="Click to remove your approval">${icon('check')}<span>Approved</span></button>`
-        : m.duoc === false ? (mine(m) ? '<span class="badge info" data-tip="GitLab does not let you approve your own merge request">Yours</span>' : cantApprove('act'))
-          : `<button class="btn sm ok" data-act="approve">${icon('check')}Approve</button>`;
     const mergeBtn = !open ? '' : `<span ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-act="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span>`;
-    const closeBtn = !open ? '' : `<button class="btn sm ghost icon gl-close" data-act="close" data-tip="Close merge request" aria-label="Close ${esc(label(m))}">${icon('close')}</button>`;
+    const closeBtn = !open ? '' : `<button class="btn sm danger" data-act="close" aria-label="Close ${esc(label(m))}">${icon('close')}Close</button>`;
     const stateBadge = m.state === 'merged' ? '<span class="badge run">Merged</span>' : m.state === 'closed' ? '<span class="badge err">Closed</span>' : '';
     const flags = [m.draft ? '<span class="badge">Draft</span>' : '', m.conflicts ? `<span class="badge err">${icon('alert')}Conflicts</span>` : '', m.threads ? `<span class="badge warn">${m.threads} threads</span>` : '', m.envMissing ? `<span class="badge warn" data-tip="Jig check: new env variables missing in ${esc(m.envMissing.join(', '))}">${icon('key')}env</span>` : ''].join('');
     const proj = many() && m.du_an ? `<span class="badge gl-proj">${esc(C.ten(m.du_an))}</span>` : '';
@@ -316,27 +301,27 @@ function drawMr(body) {
         <div>${pipeBadge(m)}</div>
         <div class="gl-appr ${ap}" data-appr><span class="gl-bars">${Array.from({ length: Math.max(m.need, m.by.length) }, (_, j) => `<i class="${j < m.by.length ? 'on' : ''}"></i>`).join('')}</span><span class="gl-num">${m.by.length}/${m.need}</span><span class="gl-stack">${m.by.slice(0, 3).map((h) => avatar(h, 18)).join('')}</span></div>
         <div class="faint gl-upd">${JIG.ago(m.upd)}</div>
-        <div class="gl-acts">${approveBtn}${mergeBtn}${closeBtn}</div>
+        <div class="gl-acts">${mergeBtn}${closeBtn}</div>
       </div>`;
   }
   const oneProject = (ds) => { const s = [...new Set(ds.map((m) => m.du_an || ''))]; return s.length < 2 ? '' : 'Pick items from one project. You ticked ' + s.map(C.ten).join(', ') + '.'; };
   function bulk() {
     const bar = body.querySelector('[data-bulk]');
     const ds = visible().filter((m) => ui.sel.has(key(m)));
-    const ap = ds.filter(needsMe), mg = ds.filter(mergeable);
+    const cl = ds.filter((m) => m.state === 'opened'), mg = ds.filter(mergeable);
     const allBox = body.querySelector('[data-all]'), sel = visible().filter(selectable);
     allBox.checked = sel.length > 0 && sel.slice(0, MAX).every((m) => ui.sel.has(key(m))); allBox.indeterminate = !allBox.checked && sel.some((m) => ui.sel.has(key(m))); allBox.disabled = !sel.length;
     if (!ds.length) { if (!bar.hidden) { bar.classList.add('out'); setTimeout(() => { bar.hidden = true; bar.classList.remove('out'); }, 180); } return; }
     bar.hidden = false;
-    const why = oneProject(ds); // FR-136, L2: Approve và Merge một Project mỗi lần
-    bar.innerHTML = `<span class="gl-bulk-n">${ds.length}</span><span>selected</span><span class="faint">·</span><span class="faint">${why ? esc(why) : `${ap.length} to approve · ${mg.length} ready to merge`}</span><div class="grow"></div>
+    const why = oneProject(ds); // FR-136, L2: Merge và Close một Project mỗi lần
+    bar.innerHTML = `<span class="gl-bulk-n">${ds.length}</span><span>selected</span><span class="faint">·</span><span class="faint">${why ? esc(why) : `${mg.length} ready to merge · ${cl.length} to close`}</span><div class="grow"></div>
         <button class="btn ghost sm" data-b="clear">Clear</button>
-        <button class="btn ok sm" data-b="approve" ${ap.length && !why ? '' : 'disabled'}>${icon('check')}Approve ${ap.length}</button>
         <button class="btn primary sm" data-b="merge" ${mg.length && !why ? '' : 'disabled'}>${icon('merge')}Merge ${mg.length}</button>
+        <button class="btn danger sm" data-b="close" ${cl.length && !why ? '' : 'disabled'}>${icon('close')}Close ${cl.length}</button>
         <span class="kbd">⌘↵</span>`;
     bar.querySelector('[data-b=clear]').onclick = () => { ui.sel.clear(); list(); };
-    bar.querySelector('[data-b=approve]').onclick = () => approveMany(ap);
     bar.querySelector('[data-b=merge]').onclick = () => mergeFlow(mg);
+    bar.querySelector('[data-b=close]').onclick = () => closeMany(cl);
   }
 
   // Hành động
@@ -350,58 +335,6 @@ function drawMr(body) {
   const writing = async (fn) => { STATE.writing++; try { return await fn(); } finally { STATE.writing--; } };
   // GitLab không trả lời rõ (có thể đã làm): giữ câu kèm link MR ở khối ghi chú tới lần Refresh sau (1.22 moLink)
   const unsure = (x, m) => { if (x && x.kieu === 'khong_ro') { STATE.extra.push({ t: `${label(m)}: ${x.loi}`, url: x.url || m.url, lbl: label(m) }); drawNotes(); } };
-  // M-G1 (L4, góp ý §0.4): approve và bỏ approve có hộp xác nhận; một MR dùng đúng hộp Approve nhiều MR của prototype.
-  const approveBox = (ds) => JIG.confirm({ title: `Approve ${ds.length} merge request${ds.length > 1 ? 's' : ''}`, body: `<p>GitLab records the approval under your account. Approving does not merge.</p><ul class="gl-ul">${ds.map((m) => `<li><b>${esc(label(m))}</b> ${esc(m.title)}</li>`).join('')}</ul>`, confirm: `Approve ${ds.length}` });
-  const unapproveBox = (m) => JIG.confirm({ title: `Remove your approval from ${esc(label(m))}?`, body: `<p><b>${esc(m.title)}</b></p><p>GitLab removes your approval. The merge request stays open and nothing is merged.</p>`, confirm: 'Remove approval' });
-  async function approve(m, row, on = true) {
-    if (!(await (on ? approveBox([m]) : unapproveBox(m)))) return;
-    await writing(async () => {
-      row = rowOf(m) || row;
-      const b = row?.querySelector('[data-act=approve],[data-act=unapprove]');
-      if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (on ? 'Approving' : 'Removing'); }
-      const r = on ? await C.post(m.du_an, '/mr/duyet', { muc: [{ pid: m.pid, iid: m.iid, sha: m.sha }] }) : await C.post(m.du_an, '/git/mr/bo-duyet', { pid: m.pid, iid: m.iid });
-      const x = on && !r.loi ? (r.kq || [])[0] || { loi: 'GitLab did not answer.' } : r;
-      await settleApprove(m, rowOf(m) || row, on, x);
-    });
-    recount(); bulk();
-  }
-  // gone: lô (approveMany) gom hàng rời vào đây để trượt ra cùng lúc rồi list() một lần (AC-455); không có thì một hàng tự trượt rồi list()
-  async function settleApprove(m, row, on, x, gone) {
-    if (!x || x.loi || !x.ok) {
-      if (row) replace(m, row, x && x.mr);
-      JIG.toast(`${esc(label(m))}: ${esc((x && x.loi) || 'GitLab did not answer.')}`, 'err');
-      unsure(x, m);
-      return;
-    }
-    if (x.mr) Object.assign(m, toMr(x.mr, m.du_an));
-    else if (on) { if (!approvedByMe(m)) m.by.push(ME); m.mineApproved = true; } else { m.by = m.by.filter((h) => h !== ME); m.mineApproved = false; m.duoc = true; }
-    m.upd = 0;
-    const leaves = ui.filter === 'me' && on;
-    ui.sel.delete(key(m));
-    const say = () => JIG.toast(on ? `Approved <b>${esc(label(m))}</b> · ${m.by.length} of ${m.need}${mergeable(m) ? ' · ready to merge' : ''}. Approving does not merge.` : `Removed your approval from <b>${esc(label(m))}</b>`, on ? 'ok' : 'info');
-    // toast báo sau khi hàng đã rời như trước; trong lô thì sau khi cả lô rời
-    if (row && leaves && gone) { gone.push(row); (gone.say ||= []).push(say); return; }
-    if (row && leaves) { await leave(row); list(); }
-    if (row && !leaves) { const nr = replace(m, row); nr.querySelector('[data-appr]').classList.add('gl-pop'); if (mergeable(m)) nr.querySelector('[data-act=merge]').parentNode.classList.add('gl-ready'); }
-    say();
-  }
-  async function approveMany(ds) {
-    if (!ds.length || oneProject(ds)) return;
-    ds = ds.slice(0, MAX);
-    if (!(await approveBox(ds))) return;
-    await writing(async () => {
-      ds.forEach((m) => { const b = rowOf(m)?.querySelector('[data-act=approve]'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Approving'; } });
-      const r = await C.post(ds[0].du_an, '/mr/duyet', { muc: ds.map((m) => ({ pid: m.pid, iid: m.iid, sha: m.sha })) });
-      if (r.loi) { ds.forEach((m) => { const row = rowOf(m); if (row) replace(m, row); }); JIG.toast(esc(r.loi), 'err'); return; } // lỗi chung của lô: một toast
-      const gone = [];
-      for (const m of ds) {
-        const x = r.loi ? r : (r.kq || []).find((y) => y.pid === m.pid && y.iid === m.iid) || { loi: 'GitLab did not answer.' };
-        await settleApprove(m, rowOf(m), true, x, gone);
-      }
-      if (gone.length) { await leaveAll(gone); list(); (gone.say || []).forEach((f) => f()); } // AC-455: mọi hàng rời cùng lúc, vẽ lại một lần
-    });
-    recount(); bulk();
-  }
   async function mergeFlow(ds) {
     if (!ds.length || oneProject(ds)) return;
     ds = ds.slice(0, MAX);
@@ -457,27 +390,36 @@ function drawMr(body) {
     await leaveAll(gone, 'merged'); // AC-455: mọi hàng đã merge trượt ra cùng lúc; mergeFlow list() một lần sau đó
     recount(); say.forEach((f) => f());
   }
-  async function closeMr(m, row) {
-    const ok = await JIG.confirm({ title: `Close ${esc(label(m))}?`, danger: true, confirm: 'Close merge request', body: `<p><b>${esc(m.title)}</b></p><p>The merge request is closed on GitLab, not merged. The branch <code>${esc(m.src)}</code> stays. Anyone can reopen it on GitLab.</p>` });
+  // Close một MR hay một lô (cùng một Project): một hộp danger cho cả lô, đóng lần lượt; MR đóng hỏng không chặn các MR sau
+  async function closeMany(ds) {
+    if (!ds.length || oneProject(ds)) return;
+    ds = ds.slice(0, MAX);
+    const one = ds.length === 1, m = ds[0];
+    const ok = await JIG.confirm({ title: one ? `Close ${esc(label(m))}?` : `Close ${ds.length} merge requests?`, danger: true, confirm: one ? 'Close merge request' : `Close ${ds.length}`,
+      body: (one ? `<p><b>${esc(m.title)}</b></p>` : `<ul class="gl-ul">${ds.map((x) => `<li><b>${esc(label(x))}</b> ${esc(x.title)}</li>`).join('')}</ul>`)
+        + (one ? `<p>The merge request is closed on GitLab, not merged. The branch <code>${esc(m.src)}</code> stays. Anyone can reopen it on GitLab.</p>` : '<p>They are closed on GitLab, not merged. Source branches stay. Anyone can reopen them on GitLab.</p>') });
     if (!ok) return;
-    const done = await writing(async () => {
-      row = rowOf(m) || row;
-      if (row) row.classList.add('gl-busy');
-      const r = await C.post(m.du_an, '/git/mr/dong', { pid: m.pid, iid: m.iid });
-      row = rowOf(m) || row;
-      if (!r.ok) { if (row) row.classList.remove('gl-busy'); JIG.toast(`${esc(label(m))}: ${esc(r.loi || 'GitLab did not answer.')}`, 'err'); unsure(r, m); return false; }
-      m.state = 'closed'; m.upd = 0; ui.sel.delete(key(m));
-      DATA.opened.mrs = DATA.opened.mrs.filter((z) => z !== m); (DATA.closed ||= { mrs: [], parts: [] }).mrs.unshift(m);
-      if (row) await leave(row, 'closed');
-      return true;
+    const closed = await writing(async () => {
+      ds.forEach((x) => rowOf(x)?.classList.add('gl-busy'));
+      const gone = [], done = [];
+      for (const x of ds) {
+        const r = await C.post(x.du_an, '/git/mr/dong', { pid: x.pid, iid: x.iid });
+        const row = rowOf(x);
+        if (!r.ok) { if (row) row.classList.remove('gl-busy'); JIG.toast(`${esc(label(x))}: ${esc(r.loi || 'GitLab did not answer.')}`, 'err'); unsure(r, x); continue; }
+        x.state = 'closed'; x.upd = 0; ui.sel.delete(key(x));
+        DATA.opened.mrs = DATA.opened.mrs.filter((z) => z !== x); (DATA.closed ||= { mrs: [], parts: [] }).mrs.unshift(x);
+        if (row) gone.push(row);
+        done.push(x);
+      }
+      await leaveAll(gone, 'closed');
+      return done;
     });
-    if (!done) return;
     recount(); list();
-    JIG.toast(`Closed <b>${esc(label(m))}</b>`, 'info');
+    if (closed.length) JIG.toast(closed.length === 1 ? `Closed <b>${esc(label(closed[0]))}</b>` : `Closed ${closed.length} merge requests`, 'info');
   }
   // Hàng rời danh sách: trượt phải + mờ + gập chiều cao. Nhiều hàng chạy cùng lúc (AC-455): đọc hết chiều cao trước rồi mới đổi class
   // (không xen đọc/ghi layout), một hẹn giờ 460 ms cho cả lô
-  // Hàng đã vẽ lại bằng replace() (vd vừa Approve) mang style animation:none, phải gỡ thì glLeave mới chạy
+  // Hàng đã vẽ lại bằng replace() (vd Merge lỗi) mang style animation:none, phải gỡ thì glLeave mới chạy
   function leaveAll(rows, kind = '') {
     if (!rows.length) return Promise.resolve();
     const hs = rows.map((row) => row.offsetHeight);
@@ -486,7 +428,7 @@ function drawMr(body) {
   }
   function leave(row, kind = '') { return leaveAll([row], kind); }
   const find = (k) => allMrs().find((m) => key(m) === k);
-  const acts = (m) => ({ approve: (on) => approve(m, rowOf(m), on), merge: () => mergeFlow([m]), close: () => closeMr(m, rowOf(m)) });
+  const acts = (m) => ({ merge: () => mergeFlow([m]), close: () => closeMany([m]) });
 
   listEl.onclick = (e) => {
     const row = e.target.closest('[data-k]'); if (!row) return; const m = find(row.getAttribute('data-k')); if (!m) return;
@@ -498,7 +440,7 @@ function drawMr(body) {
       row.classList.toggle('sel', on); bulk(); return;
     }
     const a = e.target.closest('[data-act]');
-    if (a) { if (a.disabled) return; ({ approve: () => approve(m, row, true), unapprove: () => approve(m, row, false), merge: () => mergeFlow([m]), close: () => closeMr(m, row) })[a.getAttribute('data-act')](); return; }
+    if (a) { if (a.disabled) return; ({ merge: () => mergeFlow([m]), close: () => closeMany([m]) })[a.getAttribute('data-act')](); return; }
     if (e.target.closest('[data-tip]') && e.target.closest('.gl-acts')) return;
     openDrawer(m, acts(m));
   };
@@ -510,16 +452,16 @@ function drawMr(body) {
     ui.sel.clear(); if (e.target.checked) sel.slice(0, MAX).forEach((m) => ui.sel.add(key(m)));
     list();
   };
-  // ⌘↵ duyệt các MR đã chọn (giữ phím tắt Jig 1.22); ⌘A trong danh sách chọn hết (FR-121 của 1.22, Q-M4 không bỏ)
+  // ⌘↵ merge các MR đã chọn merge được; ⌘A trong danh sách chọn hết (FR-121 của 1.22, Q-M4 không bỏ)
   const onKey = (e) => {
     if (!body.contains(listEl)) return W.removeEventListener('keydown', onKey);
     if (document.querySelector('.backdrop,.drawer-wrap')) return;
-    if (e.metaKey && e.key === 'Enter') { const ap = visible().filter((m) => ui.sel.has(key(m)) && needsMe(m)); if (ap.length) { e.preventDefault(); approveMany(ap); } }
+    if (e.metaKey && e.key === 'Enter') { const mg = visible().filter((m) => ui.sel.has(key(m)) && mergeable(m)); if (mg.length) { e.preventDefault(); mergeFlow(mg); } }
     if (e.metaKey && !e.shiftKey && String(e.key).toLowerCase() === 'a') { const a = document.activeElement; if (a && a.closest && a.closest('[data-list]')) { e.preventDefault(); const box = body.querySelector('[data-all]'); box.checked = !box.checked; box.onchange({ target: box }); } }
   };
   if (STATE.onKey) W.removeEventListener('keydown', STATE.onKey);
   STATE.onKey = onKey; W.addEventListener('keydown', onKey);
-  STATE.approveOne = (m) => approve(m, rowOf(m), true);
+  STATE.openOne = (m) => openDrawer(m, acts(m));
   STATE.selectAll = () => { const box = body.querySelector('[data-all]'); if (!box || box.disabled) return; box.checked = true; box.onchange({ target: box }); box.focus?.(); };
   list();
 }
@@ -531,11 +473,9 @@ function openDrawer(m, act) {
     title: `${esc(m.repo)} <span class="gl-iid">!${m.iid}</span>`, width: 720,
     sub: `<code>${esc(m.src)}</code> → <code>${esc(m.tgt)}</code> · opened by ${esc(person(m.author).name)} · updated ${JIG.ago(m.upd)}`,
     actions: (m.url ? `<a class="btn sm ghost" href="${esc(m.url)}" target="_blank" rel="noopener" data-d="open">${icon('external')}Open in GitLab</a>` : '')
-      + (open ? `${canApprove(m) ? `<button class="btn sm ${approvedByMe(m) ? 'gl-approved' : 'ok'}" data-d="approve">${icon('check')}${approvedByMe(m) ? 'Unapprove' : 'Approve'}</button>` : blocked(m) ? cantApprove('d') : ''}<span ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-d="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span><button class="btn sm danger" data-d="close">${icon('close')}Close</button>` : ''),
+      + (open ? `<span ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-d="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span><button class="btn sm danger" data-d="close">${icon('close')}Close</button>` : ''),
   });
   const r = d.root;
-  const ab = r.querySelector('[data-d=approve]');
-  ab?.addEventListener('click', () => { if (ab.disabled) return; d.close(); act.approve(!approvedByMe(m)); }); // D-05: nút khoá không gửi
   r.querySelector('[data-d=merge]')?.addEventListener('click', () => { d.close(); act.merge(); });
   r.querySelector('[data-d=close]')?.addEventListener('click', () => { d.close(); act.close(); });
   const head = () => `<h3 class="gl-dtitle">${esc(m.title)}</h3>
@@ -651,13 +591,13 @@ window.chonHetDuyet = () => {
   STATE.selectAll?.();
 };
 
-// FR-50 (1.22, L2): Review… của Waiting mở hộp approve của MR này qua shell (jigDenMuc gọi moMuc của trang). Trả lý do khi không làm được.
+// FR-50 (1.22, L2): Review… của Waiting mở ngăn kéo của MR này qua shell (jigDenMuc gọi moMuc của trang). Trả lý do khi không làm được.
 window.moMuc = async (x) => {
   if (ui.tab !== 'mr') document.querySelector('#gl-tabs [data-id=mr]')?.click();
   await readOpened(); // AC-345: không moi=1 (chỉ Refresh bỏ đệm); chỉ chờ bảng Open
   STATE.draw?.();
   const m = (DATA.opened?.mrs || []).find((y) => y.pid === x.pid && y.iid === x.iid && (!x.du_an || !y.du_an || y.du_an === x.du_an));
-  if (!m || !needsMe(m)) return `${x.repo} !${x.iid} can no longer be approved by you.`;
-  STATE.approveOne?.(m);
+  if (!m) return `${x.repo} !${x.iid} is no longer open.`;
+  STATE.openOne?.(m);
   return '';
 };

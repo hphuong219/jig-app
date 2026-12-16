@@ -1,6 +1,6 @@
 #!/bin/bash
 # e2e_sm_prod_wk.sh — AC-382 (FR-238): Fetch PROD của màn Secrets theo C-PROD-1 của AWS PROD, trên WebKit thật với cầu thử thật (khuôn e2e_sm_loc_wk.sh).
-# Cầu thử chạy với aws CLI giả (CAU_AWS): `sts get-caller-identity` rc 255 (hết phiên) tới khi có tệp cờ $W/co/sts-ok (bộ lái tạo bằng lệnh «co»), rồi Arn assumed-role. Setup gán PROD = aeh-prod
+# Cầu thử chạy với boto3 giả (CAU_AWS_BOTO_PY): lệnh `who` (sts) rc 3 (hết phiên) tới khi có tệp cờ $W/co/sts-ok (bộ lái tạo bằng lệnh «co»), rồi Arn assumed-role. Setup gán PROD = aeh-prod
 # cho workspace đang mở (aws-env.json ở HOME thử), profile aeh-prod trong AWS_CONFIG_FILE thử, không có cache SSO. Trang thay fetch CHỈ cho /sm/profile, /sm/ds
 # (cầu thử không có AWS SM); /sm/prod, prod_access, nguon/aws/prod.py, sso.sts là mã thật.
 #  het: mở màn → GET /sm/prod?moi=1; nút «Fetch PROD to file» và Fetch của hàng PROD tắt (disabled, data-pg-tat), lý do «expired for aeh-prod» là CHỮ thấy được
@@ -22,25 +22,30 @@ URL="http://127.0.0.1:$CONG/"; RA="$W/ra.txt"; : > "$RA"
 noi() { echo "$1" | tee -a "$RA"; }
 ws_gia; ws_chep "$D" "$W/src" || { noi "HONG không chép được mã thử"; exit 4; }
 ws_trang_thai "$W/t"
-# aws CLI giả: chỉ sts get-caller-identity, theo cờ $W/co/sts-ok; ghi từng lời gọi để đếm
+# boto3 giả: lệnh who (sts) theo cờ $W/co/sts-ok, ghi từng lời gọi để đếm; lệnh boto3 khác chạy sm_boto.py thật. aws CLI giả chỉ trả --version
 mkdir -p "$W/co"; rm -f "$W/co/sts-ok"
+cat > "$W/gia/boto.py" <<PYB
+import os, runpy, sys
+a = sys.argv[1:]
+if a[:1] == ["who"]:
+    open("$W/aws.log", "a").write(" ".join(a) + "\n")
+    if not os.path.exists("$W/co/sts-ok"):
+        sys.stderr.write("invalid_grant: Invalid refresh token provided\n"); sys.exit(3)
+    print('{"Account": "622019348870", "Arn": "arn:aws:sts::622019348870:assumed-role/AWSReservedSSO_ProdSecretsRead_0123456789ab/u@x"}'); sys.exit(0)
+sys.argv = ["$D/nguon/aws/sm_boto.py"] + a; runpy.run_path(sys.argv[0], run_name="__main__")
+PYB
 cat > "$W/gia/aws" <<PYA
 #!$PY
-import os, sys
+import sys
 a = sys.argv[1:]
-open("$W/aws.log", "a").write(" ".join(a) + "\n")
-if a[:2] == ["sts", "get-caller-identity"]:
-    if not os.path.exists("$W/co/sts-ok"):
-        sys.stderr.write("Token has expired and refresh failed\n"); sys.exit(255)
-    print('{"UserId": "AROA:u@x", "Account": "622019348870", "Arn": "arn:aws:sts::622019348870:assumed-role/AWSReservedSSO_ProdSecretsRead_0123456789ab/u@x"}'); sys.exit(0)
 if a == ["--version"]:
     print("aws-cli/2.22.0 Python/3.11"); sys.exit(0)
 sys.exit(1)
 PYA
 chmod 755 "$W/gia/aws"
 printf '[sso-session prod]\nsso_start_url = https://aeh.awsapps.com/start\nsso_region = ap-southeast-1\n\n[profile aeh-prod]\nsso_session = prod\nsso_account_id = 622019348870\nsso_role_name = ProdSecretsRead\nregion = ap-southeast-1\n' > "$W/t/aws-config"
-# ws_mo của lõi đặt CAU_AWS=/usr/bin/false: dùng bản sao của hàm, chỉ đổi aws sang aws giả (không sửa tests/e2e_ws_cau.sh)
-eval "$(declare -f ws_mo | sed "1s/ws_mo/ws_mo_aws/; s#CAU_AWS=/usr/bin/false#CAU_AWS=$W/gia/aws#")"
+# ws_mo của lõi đặt CAU_AWS=/usr/bin/false: dùng bản sao của hàm, chỉ đổi aws sang aws giả và thêm boto3 giả (không sửa tests/e2e_ws_cau.sh)
+eval "$(declare -f ws_mo | sed "1s/ws_mo/ws_mo_aws/; s#CAU_AWS=/usr/bin/false#CAU_AWS=$W/gia/aws CAU_AWS_BOTO_PY=$W/gia/boto.py#")"
 ws_mo_aws "$W/src" "$CONG" "$W/t" || exit 5
 # Setup › Workspaces gán PROD = aeh-prod cho workspace đang mở (và bảng All projects '')
 WSMA=$(curl -s --max-time 10 -H "Origin: http://127.0.0.1:$CONG" "${URL}workspace" | "$PY" -I -c 'import json,sys; print((json.load(sys.stdin).get("dang") or {}).get("ma") or "")' 2>/dev/null)
@@ -50,7 +55,7 @@ P=$(curl -s --max-time 10 -H "Origin: http://127.0.0.1:$CONG" "${URL}sm/prod?moi
 echo "$P" | grep -q '"nguon": *"aws"' && noi "ok   AC-382 cầu thử trả GET /sm/prod (C-PROD-1 aws) · workspace ${WSMA:-''}" || { noi "HONG AC-382 cầu thử không trả /sm/prod: $(echo "$P" | head -c 300)"; exit 4; }
 for _ in $(seq 1 40); do P=$(curl -s --max-time 10 -H "Origin: http://127.0.0.1:$CONG" "${URL}sm/prod"); echo "$P" | grep -q dang_kiem || break; sleep 0.25; done
 echo "$P" | grep -q '"het_phien"' && noi "ok   AC-382 aws giả sts rc≠0 → /sm/prod het_phien" || noi "HONG AC-382 sts rc≠0 mà /sm/prod không het_phien: $(echo "$P" | head -c 300)"
-grep -q "sts get-caller-identity --profile aeh-prod" "$W/aws.log" 2>/dev/null && noi "ok   AC-382 cầu hỏi sts của profile PROD qua aws giả" || noi "HONG AC-382 cầu không hỏi sts aeh-prod"
+grep -q "who --profile aeh-prod" "$W/aws.log" 2>/dev/null && noi "ok   AC-382 cầu hỏi sts của profile PROD qua aws giả" || noi "HONG AC-382 cầu không hỏi sts aeh-prod"
 grep -q "JIG.prodBtn(" "$W/src/man/secret/trang/sm.js" && noi "ok   AC-382 trang thử dùng JIG.prodBtn" || { noi "HONG AC-382 trang thử không dùng JIG.prodBtn"; exit 4; }
 [ -z "$KHO" ] || { H=$(grep -c '^HONG' "$RA"); [ "$H" = 0 ] && echo XANH || echo "HONG $H"; [ "$H" = 0 ]; exit $?; }
 [ "$(uname)" = Darwin ] || { echo "Chỉ chạy WebKit trên Mac; trên Linux dùng KHO=1"; exit 3; }

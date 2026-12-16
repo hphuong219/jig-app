@@ -6,6 +6,23 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-16
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thay đổi
+- Waiting › GitLab: chỉ liệt kê MR mình merge được (không draft, có quyền merge); mỗi MR và thanh chọn nhiều chỉ còn Merge, Close.
+- Git: bỏ Approve và bộ lọc «Needs my approval»; Close là nút chữ rõ ràng; chọn nhiều có Merge N, Close N; ô tìm ghi rõ lọc được theo branch. Jig không còn approve MR ở bất kỳ màn nào.
+- Waiting › Jenkins: Approve đứng trước Reject và có màu xanh lá. Frost: mọi nút Merge màu tím.
+- Thanh điều hướng luôn chỉ hiện icon ở mọi theme (bỏ «Rail labels» ở Setup › Appearance); tooltip hiện cạnh thanh, không bị cắt.
+
+### Sửa
+- Secrets không còn báo «Sign in again» khi trạng thái AWS vẫn ok: phiên SSO kiểm bằng boto3, đúng công cụ Secrets dùng; Sign in vẫn mở trình duyệt khi phiên SSO đã hết hạn như 2.4.1.
+- Jenkins › Build tag: danh sách tag không còn hỏng khi Jenkins PROD trả 403 (chỉ đọc bảng Status của môi trường thấp đầu tiên).
+- Jenkins: trigger UAT cho repo web không còn báo thiếu IMAGE_TAG; Jig chỉ gửi tham số mà job khai báo (repo web dùng RC_TAG).
+- Jenkins: icon trong thẻ theo dõi lô dưới Latest builds không còn bị phóng to.
+
 ## [2.4.1] - 2026-12-15
 
 ### Cài đặt
