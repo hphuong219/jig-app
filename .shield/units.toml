@@ -5094,3 +5094,15 @@ title = "Dọn tuyết đọng: người lao công cầm chổi (canvas, ≤ 24 
 scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-679' tests/khung_tuyet_dong.test.cjs"
 falsifier = "Mọi cột về 0 trong cùng một khung; cột trước người đã về 0 hoặc cột sau lưng còn tuyết cũ; vùng đã dọn không bồi được trong lúc quét; còn rAF/hình người sau 5 s; người hiện ở SSH; ca D-T19 không xoá tức thì; rgba/#hex thô, <svg, asset ngoài; frost.css khác 09a9a18; chuỗi bat khung_storm:118 đổi; thêm ca vào khung_midnight"
+
+[[unit]]
+id = "AC-680"
+type = "AC"
+fr = ["FR-311"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-679"]
+title = "Quét tuyết theo độ cao: mỗi cột mất (2/240)·(1+h/8) s theo độ cao lúc bấm (chỗ cao chậm 4×), tổng kẹp 3–20 s co đều, rAF ≤ tổng+1 s, jigQuetThu trả tong"
+scope = ["shell.html", "tests/khung_tuyet_dong.test.cjs", "docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-680' tests/khung_tuyet_dong.test.cjs"
+falsifier = "Nửa trái h=24, nửa phải h=4 mà thời gian nửa trái ≤ 1,5× nửa phải; lớp đầy rộng 1280 mà tổng < 15 s hoặc > 20 s; lớp rỗng mà tổng ≠ max(3 s,(rộng+21)/240 s); x lùi; đổi rộng giữa chừng lệch quá một khung; rAF sau tổng+1 s"
