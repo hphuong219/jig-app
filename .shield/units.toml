@@ -5088,3 +5088,14 @@ title = "Viết lại e2e man/ssh/tests/e2e_gitlab_login.sh theo vòng 2: mở t
 scope = ["man/ssh/**"]
 receipt_cmd = "bash man/ssh/tests/e2e_gitlab_login.sh"
 falsifier = "đột biến tự login khi mở tab hoặc bỏ bước mượn mà e2e xanh"
+
+[[unit]]
+id = "AC-686"
+type = "AC"
+fr = ["FR-187"]
+round_born = 1
+chu = "jig-svc-git"
+title = "Git và Waiting không còn Approve MR (2.4.2, dafe8d2): không nút, không lệnh, không lời gọi …/approve; chỉ Merge và Close"
+scope = ["man/git/**", "nguon/gitlab/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-686 man/git/tests/gl_lenh.py"
+falsifier = "Còn nút/lệnh Approve ở Git hay Waiting; gl_cmd còn gửi POST …/approve hay …/unapprove"
