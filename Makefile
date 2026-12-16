@@ -67,6 +67,14 @@ check:
 	python3 tests/skill_replay.py  # D-24: lệnh replay của skill jenkins đi kèm Jig, Jenkins giả trên loopback
 	python3 tests/pty_mac_dinh.py  # AC-185: pty là mặc định, CAU_TERM=ttyd lui về; thiếu ttyd không chặn ở pty
 	python3 tests/memo_gop.py  # FR-226, AC-348, AC-349: memo gộp lượt đọc trùng khoá; bản cũ + làm mới nền cho khoá khai cu_toi_da
+	python3 tests/hang_cho.py  # FR-270, AC-500: cầu đặt hàng chờ kết nối 128, GET /phien-ban < 500 ms khi dồn
+	python3 tests/tac_vu.py  # D-102, AC-474: sổ tác vụ X-Jig-Task, POST /tac-vu/huy, child_run
+	python3 tests/tac_vu_http.py  # D-102, AC-475: runner.open_url ngắt được theo id tác vụ
+	python3 tests/ma_nho.py  # FR-88, AC-184, AC-616: nhớ mã xác nhận trong phiên (cầu thật, đồng hồ giả)
+	python3 tests/du_an_prod.py  # AC-411, AC-418, AC-422
+	python3 tests/du_an_tim_ten.py  # FR-291, AC-554: /du-an/tim tên repo trần
+	python3 tests/khung_huy.py  # AC-486
+	python3 tests/nhat_ky_prod.py  # AC-371, AC-389
 	node --test tests/*.test.cjs
 	node --test man/*/tests/*.test.cjs  # FR-215: test node của từng màn (khai ở man/<màn>/tests/TESTS)
 	for f in $$(sed 's/#.*//' man/*/tests/TESTS | grep -o '^man/[^ ]*\.py'); do python3 $$f || exit 1; done  # FR-215: test Python của từng màn

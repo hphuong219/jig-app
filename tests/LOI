@@ -1,4 +1,4 @@
-# FR-215: test của phần chung (cau/ lõi, ui/, shell, app Mac, tệp gốc). make test-doi chạy khi phần chung bị chạm; make check chạy hết.
+# FR-215: test của phần chung (cau/ lõi, ui/, shell, app Mac, tệp gốc). Chỉ make test-doi (tests/chay_test.py) đọc tệp này, khi phần chung bị chạm; make check KHÔNG đọc, nó chạy theo dòng `python3 tests/…` trong Makefile và tests/*.test.cjs.
 tests/bat_bien.py
 tests/capnhat_appcast.py
 tests/phien_ban.py
@@ -59,6 +59,7 @@ tests/tac_vu_http.py  # D-102, AC-475: runner.open_url ngắt được theo id t
 tests/khung_prod.test.cjs  # AC-369, AC-372, AC-411: nút ghi PROD dùng chung, về env thấp khi rảnh, env theo màn (withProd, envTabs prod)
 tests/nhat_ky_prod.py  # AC-371
 tests/hang_cho.py  # FR-270, AC-500
+tests/ma_nho.py  # FR-88, AC-184, AC-616: nhớ mã xác nhận trong phiên
 tests/du_an_prod.py  # AC-411, AC-422, AC-418
 tests/du_an_tim_ten.py  # AC-554 (FR-291): /du-an/tim tên repo trần
 tests/e2e_prod_cau.sh  # AC-390: AWS CLI giả, profile PROD cho e2e PROD của Secrets (nạp bằng .)
