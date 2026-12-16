@@ -2096,6 +2096,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-280"
 type = "AC"
+retired = true  # 2026-12-16: 2.4.2 (dafe8d2) gỡ hẳn approve MR; duyệt MR làm trên GitLab
 fr = ["FR-187"]
 round_born = 1
 title = "Approve và bỏ approve có hộp; Yours theo user_can_approve (FR-187); ca biên: MR đổi sha giữa lúc xem và lúc gửi"
@@ -2404,6 +2405,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-308"
 type = "AC"
+retired = true  # 2026-12-16: biên lai đo 1:1 trên Mac, mã đo không còn trong lịch sử (D-GH-3); đo lại thì khai đơn vị mới
 fr = ["FR-167", "FR-168", "FR-169", "FR-170", "FR-171", "FR-172", "FR-173", "FR-209", "FR-210", "FR-211", "FR-212", "FR-213"]
 round_born = 1
 title = "1:1 khung và Setup (FR-167 đến FR-173, FR-209 đến FR-213); ca biên: 7 tab × 2 cỡ cửa sổ"
@@ -2415,6 +2417,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-309"
 type = "AC"
+retired = true  # 2026-12-16: như AC-308
 fr = ["FR-174", "FR-175", "FR-176", "FR-177", "FR-178", "FR-179", "FR-180", "FR-181", "FR-182", "FR-183", "FR-184", "FR-185"]
 round_born = 1
 title = "1:1 Waiting và Jenkins (FR-174 đến FR-185); ca biên: rỗng, đang tải, hộp, drawer"
@@ -2426,6 +2429,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-310"
 type = "AC"
+retired = true  # 2026-12-16: như AC-308
 fr = ["FR-186", "FR-187", "FR-188", "FR-189", "FR-190", "FR-191", "FR-192", "FR-193", "FR-194", "FR-195", "FR-196", "FR-197", "FR-198", "FR-199"]
 round_born = 1
 title = "1:1 GitLab và Argo (FR-186 đến FR-199); ca biên: drawer Why?, Pod logs, popover"
@@ -2437,6 +2441,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-311"
 type = "AC"
+retired = true  # 2026-12-16: như AC-308
 fr = ["FR-200", "FR-201", "FR-202", "FR-203", "FR-204", "FR-205", "FR-206", "FR-207", "FR-208", "FR-214"]
 round_born = 1
 title = "1:1 Secrets, SSH, API (FR-200 đến FR-208, FR-214); ca biên: Sign in, Hold to reveal, Explorer ẩn"
@@ -3186,6 +3191,7 @@ after = []
 [[unit]]
 id = "AC-485"
 type = "AC"
+retired = true  # 2026-12-16: prototype M-K13 đã duyệt 08/12; ca dựng lại theo ui hiện tại trôi sau M-K12, không còn đo được
 fr = ["FR-262"]
 round_born = 1
 chu = "jig-svc-vo"
@@ -3479,10 +3485,10 @@ type = "AC"
 fr = ["FR-272"]
 round_born = 1
 chu = "jig-svc-git"
-title = "Approve, Merge, Merge nhiều chỉ kiểm và đọc lại đúng các MR đã tick (pool trong gl_cmd.mr_rows)"
+title = "Merge, Merge nhiều chỉ kiểm và đọc lại đúng các MR đã tick (pool trong gl_cmd.mr_rows); phần Approve đã gỡ ở 2.4.2"
 scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "tests/e2e_gop_kho.py", "docs/prds/prd-jig-tang-toc-2026-12-10/do.md"]
-receipt_cmd = "python3 tools/bien_lai.py AC-504 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
-falsifier = "30 MR mở, GL_TRE 0,15 (.203): approve 1 > 7 lời gọi hoặc > 1,2 s; approve 20 > 125 lời gọi hoặc > 12 s; merge 1 > 4 lời gọi; MR đã merge/404/đọc 500 mà có lời gọi ghi hay câu khác bản cũ; mr_duyet.py, mr_gop.py đỏ"
+receipt_cmd = "python3 tools/bien_lai.py AC-504 man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
+falsifier = "30 MR mở, GL_TRE 0,15 (.203): merge 1 > 4 lời gọi; MR đã merge/404/đọc 500 mà có lời gọi ghi hay câu khác bản cũ; mr_gop.py, gl_lenh.py đỏ"
 
 [[unit]]
 id = "AC-509"
@@ -3502,10 +3508,10 @@ type = "AC"
 fr = ["FR-272"]
 round_born = 1
 chu = "jig-svc-git"
-title = "Approve lô ở Git gửi song song tối đa 4, trong gl_cmd (Q1-4a)"
+title = "Merge nhiều gửi lần lượt, không hai PUT …/merge chồng nhau (Q1-4b); phần Approve song song đã gỡ ở 2.4.2"
 scope = ["man/git/cau/**", "man/git/tests/**", "nguon/gitlab/**", "tests/cai_dat.py", "tests/gop.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md"]
-receipt_cmd = "python3 tools/bien_lai.py AC-519 man/git/tests/mr_duyet.py man/git/tests/mr_gop.py man/git/tests/gl_lenh.py"
-falsifier = "approve 20 (30 MR mở, GL_TRE 0,15) > 5 s; > 4 lời gọi ghi chồng nhau; kết quả/Activity khác thứ tự tick; Merge nhiều có hai PUT …/merge chồng nhau"
+receipt_cmd = "python3 tools/bien_lai.py AC-519 man/git/tests/mr_gop.py"
+falsifier = "Merge nhiều có hai PUT …/merge chồng nhau"
 after = ["AC-504"]
 
 [[unit]]
