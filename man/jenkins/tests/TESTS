@@ -3,7 +3,7 @@
 man/jenkins/tests/jenkins_midnight.test.cjs  # AC-272, AC-273 đến AC-278 phần trang (DOM giả, cầu giả)
 man/jenkins/tests/jenkins_frost_icon.test.cjs  # AC-650 (FR-302) Frost: icon trạng thái = ô stepper Frost (cascade CSS thật, glyph STEP_FR, đổi theme lúc chạy), thang cỡ {12,15,16,20}; Midnight không đổi
 man/jenkins/tests/jenkins_cot_pipeline.test.cjs  # AC-652 (FR-302) cột Pipeline theo số stage lớn nhất (--jk-nst trên .jk-list), không đè Argo/Triggered, gói dòng khi hẹp; ≤6 stage lưới như prototype (mô hình bố cục trên CSS thật + DOM giả)
-man/jenkins/tests/jenkins_argo.test.cjs  # cột Argo: pod image cũ › image mới sau build success, đọc 15 giây, dừng khi Live hay quá 30 phút
+man/jenkins/tests/jenkins_argo.test.cjs  # cột Argo: pod image cũ › image mới sau build success, đọc 30 giây (AC-684), dừng khi Live hay quá 30 phút
 man/jenkins/tests/jenkins_vi_sao.py  # AC-274 phân loại Why failed?
 man/jenkins/tests/jenkins_replay.py  # AC-275, AC-276 Replay, Retrigger Helm (skill thật, Jenkins giả có /replay/)
 man/jenkins/tests/jenkins_hang.py  # AC-273, AC-277 danh sách một env, stepper wfapi, đệm (SM-M3), Rebuild
