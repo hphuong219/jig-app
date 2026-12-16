@@ -5091,7 +5091,7 @@ round_born = 1
 chu = "jig-svc-vo"
 after = []
 title = "SSH mất focus: C — keepFocus/phimBang.sau không focus khi khung ẩn"
-scope = ["ui/jig.js", "ui/chung.js", "tests/khung_focus.test.cjs", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
+scope = ["ui/jig.js", "ui/chung.js", "tests/khung_focus.test.cjs", "tests/LOI", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-681' tests/khung_focus.test.cjs"
 falsifier = "Xem prd-jig-ssh-mat-focus-2026-12-16/prd.md bảng AC, dòng AC-681"
 
@@ -5118,3 +5118,15 @@ title = "Waiting on me đọc lại mỗi 45 s khi mở và khi ở màn khác (
 scope = ["man/cho/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-685' man/cho/tests/cho_midnight.test.cjs"
 falsifier = "Màn mở: GET /cho/doc trước 45 s hoặc không đúng 1 GET ở 45 s; màn ẩn: 10×45 s không đúng 10 GET ?nen=1; cửa sổ ẩn/hộp mở mà có GET; chữ khác «every 45 s»"
+
+[[unit]]
+id = "AC-682"
+type = "AC"
+fr = ["FR-312"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-681"]
+title = "SSH mất focus: D — cây tệp SSH không giành focus khi terminal đang giữ"
+scope = ["shell.html", "tests/khung_focus.test.cjs", "tests/LOI", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-682' tests/khung_focus.test.cjs"
+falsifier = "Xem prd-jig-ssh-mat-focus-2026-12-16/prd.md bảng AC, dòng AC-682"
