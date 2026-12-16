@@ -109,3 +109,7 @@ Test phải nới: `tests/khung_tuyet_dong.test.cjs:397` (cấm rAF trong khối
 - Q-L7: «nếu không chọn thì trả lại action như thường» hiểu là D-T19 (mọi ca không quét được → xoá tức thì như cũ) — đúng không?
 - Q-L1..L5 lấy theo đề xuất: người ≤ 24 px trên canvas sẵn có; 5 s cố định; chỉ xoá sau lưng + hạt bắn; nới rAF ≤ 6 s; bấm lại khi đang quét → xoá nốt tức thì (D-T19).
 - Nhánh: làm trên feat/frost-tuyet-dong-2.4.1 (worktree ../jig-app-td-241, nơi có v2), sau mang về feat/frost-tuyet-set như v2.
+
+### Sau LÀM AC-679 — Authority 2026-12-16 «đồng ý giữ hai chỗ lệch»
+- D-T20: hết vòng quét KHÔNG gọi taoDong(false); giữ canvas và phần đã bồi trong lúc quét (chỉ đặt lại tg, day) — theo D-T17.
+- D-T21: trong lúc quét, lở (lo) không vượt ranh chổi, để đống phía trước không trượt vào vùng đã dọn.
