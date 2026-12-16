@@ -77,6 +77,7 @@ function render(host, c) {
     if (m && !e.shiftKey && k === 'b') { e.preventDefault(); JIG.ssh.toggle(); }
     else if (m && !e.shiftKey && k === 'p' && X()) { e.preventDefault(); goToFile(); }
     else if (m && e.shiftKey && k === 'f' && X()) { e.preventDefault(); findIn(X().root); }
+    else if (m && !e.shiftKey && k === 'f' && bodyEl()?.querySelector('.sh-md')) { e.preventDefault(); findMd(); }
     else if (m && e.shiftKey && k === 'r' && X()) { e.preventDefault(); openGo(); }
     else if (m && !e.shiftKey && k === 's' && curTab()?.kind === 'file') { e.preventDefault(); saveFile(curTab()); }
   };
@@ -1181,6 +1182,46 @@ function sanitize(h) {
   t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,base').forEach((n) => n.remove());
   t.content.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
   return t.innerHTML;
+}
+// ⌘F ở Preview Markdown: thanh tìm chữ trong bài (không phân biệt hoa thường; tô <mark>, đếm, Enter/⇧Enter, Esc đóng). Tab Code dùng tìm kiếm của CodeMirror.
+function findMd() {
+  const b = bodyEl(), art = b && b.querySelector('.sh-md'); if (!art) return;
+  let bar = b.querySelector('.sh-mdfind');
+  if (!bar) {
+    b.insertAdjacentHTML('beforeend', `<div class="sh-mdfind" role="search"><input class="input" placeholder="Find in preview" aria-label="Find in preview" spellcheck="false" autocomplete="off" data-mq><span class="faint sh-small" data-mn aria-live="polite"></span>
+      <button class="btn sm ghost icon sh-mf-up" data-mp aria-label="Previous match" data-tip="Previous ⇧↵">${icon('chevron')}</button><button class="btn sm ghost icon" data-mx aria-label="Next match" data-tip="Next ↵">${icon('chevron')}</button><button class="btn sm ghost icon" data-mc aria-label="Close find" data-tip="Close Esc">${icon('x')}</button></div>`);
+    bar = b.querySelector('.sh-mdfind');
+    const q = bar.querySelector('[data-mq]'), n = bar.querySelector('[data-mn]');
+    let hits = [], at = -1;
+    const clear = () => { art.querySelectorAll('mark.sh-hit').forEach((x) => x.replaceWith(...x.childNodes)); art.normalize(); hits = []; at = -1; };
+    const go = (d) => {
+      if (!hits.length) return;
+      hits[at]?.classList.remove('on'); at = (at + d + hits.length) % hits.length; hits[at].classList.add('on');
+      hits[at].scrollIntoView({ block: 'center' }); n.textContent = `${at + 1}/${hits.length}`;
+    };
+    const run = () => {
+      clear(); const k = q.value.toLowerCase(); n.textContent = '';
+      if (!k) return;
+      const w = document.createTreeWalker(art, NodeFilter.SHOW_TEXT), ts = [];
+      for (let t = w.nextNode(); t; t = w.nextNode()) ts.push(t);
+      for (let t of ts) {
+        let i = t.data.toLowerCase().indexOf(k);
+        while (i >= 0) {
+          const r = t.splitText(i); t = r.splitText(k.length);
+          const mk = document.createElement('mark'); mk.className = 'sh-hit'; r.replaceWith(mk); mk.append(r); hits.push(mk);
+          i = t.data.toLowerCase().indexOf(k);
+        }
+      }
+      if (hits.length) go(1); else n.textContent = 'No results';
+    };
+    const shut = () => { clear(); bar.remove(); art.focus?.(); };
+    q.oninput = run;
+    q.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); } };
+    bar.querySelector('[data-mp]').onclick = () => go(-1);
+    bar.querySelector('[data-mx]').onclick = () => go(1);
+    bar.querySelector('[data-mc]').onclick = shut;
+  }
+  const q = bar.querySelector('[data-mq]'); q.focus(); q.select();
 }
 function gotoLine(s, line) {
   if (s.ed && s.ed.view) { try { const v = s.ed.view, ln = v.state.doc.line(Math.min(v.state.doc.lines, line + 1)); v.dispatch({ selection: { anchor: ln.from, head: ln.to }, scrollIntoView: true }); v.focus(); } catch { /* dòng ngoài tệp */ } return; }
