@@ -54,3 +54,4 @@
 - 2026-12-15 Node test: napGh(gh, tra, more, gl) — gọi sai thứ tự đối số (mảng vào tra) cho lỗi khó hiểu «không thấy [data-h=…]» / «more is not iterable».
 - 2026-12-15 [AC-672] Test gõ claude trước attach: tmux giả attach chậm 1 s nên session_attached chưa 1 lúc claude log có — chờ (wait), đừng đọc một lần.
 - 2026-12-15 [AC-672] Ghi mọi tiêu đề pane ở tmux Mac: set-hook -g pane-title-changed[9] 'run-shell -b "echo #{pane_title} >> tệp"' (không đè [0..3] của HOST_MARK_HOOK) — đo «không mốc gl».
+- 2026-12-16 [AC-644] Env tiến trình con trong ssh_gitlab_login.py CHỈ qua clean_env(*drop) (kiểm tĩnh ở nhóm AC-644 đỏ nếu chép thẳng os.environ). Thử: chạy tệp với GITLAB_LOGIN_TOKEN/SLOT/EXPIRES giả rồi với env -u, so hai bản (cả tệp ~4 phút, 299 ok). Kiểm tĩnh đọc chính tệp: nhãn check không được chứa nguyên chuỗi «os.environ.items()».
