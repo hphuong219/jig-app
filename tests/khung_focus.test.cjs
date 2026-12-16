@@ -108,3 +108,98 @@ test('AC-681 phimBang.sau: khung hiện giữ hành vi cũ, con trỏ về hàng
   b.ve(); b.d.activeElement = b.d.body; b.pb.sau(x);
   assert.equal(b.d.activeElement.dataset.khoa, 'b');
 });
+
+// ── AC-682: Cây tệp SSH của shell.html (veTepNav, doiFocus, loiNhap) không kéo phím khỏi terminal ──
+// Chạy đúng mã nguồn của shell từ «let chonCay» tới moiTrongCay, cộng toiHang; F tới như tin ssh:'tep' của khung SSH.
+const { Phan } = require('./dom_gia.cjs');
+const SHELL = process.env.KHUNG_SHELL || path.join(G, 'shell.html');
+const dungCay = () => {
+  const s = fs.readFileSync(SHELL, 'utf8');
+  const a = s.indexOf("let chonCay = ''"), b = s.indexOf('  const moiTrongCay =');
+  const t0 = s.indexOf('  const toiHang = '), t1 = s.indexOf('\n', t0);
+  assert.ok(a > 0 && b > a && t0 > b, 'shell.html có khối cây và toiHang');
+  const d = taoDom({ tuTao: true }), khung = d.createElement('iframe'); d.body.append(khung);
+  const st = d.querySelector('#st'), nav = d.querySelector('#ssh-nav'), stDs = d.querySelector('#st-ds'), stQ = d.querySelector('#st-q'), stDuong = d.createElement('input'), stAn = d.createElement('input');
+  d.body.append(stDuong, stAn); d.querySelector('#st-dem');
+  const goi = []; let traTim = null;
+  const tao = (t, x, c) => { const n = d.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+  const code = `let F = null, nhoTep = null; const veVet = () => {};\n${s.slice(a, b)}\n${s.slice(t0, t1)}
+    return { nhanTep: (x) => { F = x; veTepNav(); }, batNhap, boNhap, xongNhap, toiHang, nhap: () => nhap, chon: (x) => { chonCay = x; } };`;
+  const fn = new Function('document', 'window', 'khung', 'st', 'nav', 'stDs', 'stQ', 'stDuong', 'stAn', 'tao', 'noiDuong', 'chaCua', 'coTep', 'guiTep', 'menuThu', 'moNav', 'postTim', code);
+  const c = fn(d, { baoNho() {} }, khung, st, nav, stDs, stQ, stDuong, stAn, tao, (x, y) => x.replace(/\/$/, '') + '/' + y, (x) => x.replace(/\/[^/]*$/, '') || '/',
+    () => '', (m) => goi.push(m), () => false, () => {}, () => new Promise((r) => { traTim = r; }));
+  const F = (ds) => ({ ssh: 'tep', host: 'h', duong: '/r', ds, mo: {}, tran: 2000, cat: false, loi: '', hien: '', doi: [], doc: false, tabs: [], len: [] });
+  const ds0 = [{ ten: 'a', thu_muc: true }, { ten: 'x.txt', thu_muc: false }];
+  c.nhanTep(F(ds0));
+  const goc = Phan.prototype.focus, dem = [];
+  Phan.prototype.focus = function (...x) { dem.push(this); return goc.apply(this, x); };
+  Phan.prototype.setSelectionRange = function () {};
+  return { ...c, d, khung, F, ds0, dem, tra: (r) => traTim(r), xong: () => { Phan.prototype.focus = goc; delete Phan.prototype.setSelectionRange; } };
+};
+const hangFocus = (k) => k.dem.filter((n) => n.classList.contains('st-hang'));
+const veTerm = (k) => { k.khung.focus(); k.dem.length = 0; };  // người dùng bấm vào terminal: activeElement của shell là khung SSH
+
+test('AC-682 tạo thư mục, về terminal lúc đang lưu: doiFocus còn hạn, tin ssh:tep tới thì KHÔNG focus hàng cây; về lại cây sau đó cũng không bị kéo', async () => {
+  const k = dungCay();
+  try {
+    k.batNhap({ kieu: 'thu_muc', cha: '/r' }); const o = k.nhap().o; o.value = 'moi';
+    const p = k.xongNhap(); veTerm(k);
+    k.tra({ duong: '/r/moi' }); await p;
+    k.nhanTep(k.F([{ ten: 'moi', thu_muc: true }, ...k.ds0]));
+    assert.equal(hangFocus(k).length, 0, 'không focus hàng cây');
+    assert.equal(k.d.activeElement, k.khung, 'phím ở terminal');
+    k.d.activeElement = k.d.body; k.nhanTep(k.F([{ ten: 'moi', thu_muc: true }, { ten: 'b', thu_muc: true }, ...k.ds0]));
+    assert.equal(hangFocus(k).length, 0, 'hạn đã bỏ khi gặp terminal');
+  } finally { k.xong(); }
+});
+
+test('AC-682 Esc ô tên (hạn 1 s) rồi về terminal: hàng chưa có, tin ssh:tep tới sau KHÔNG focus hàng cây', () => {
+  const k = dungCay();
+  try {
+    k.batNhap({ duong: '/r/zz', cu: 'zz' }); k.chon('/r/zz'); k.boNhap(true); veTerm(k);
+    k.nhanTep(k.F([...k.ds0, { ten: 'zz', thu_muc: false }]));
+    assert.equal(hangFocus(k).length, 0); assert.equal(k.d.activeElement, k.khung);
+  } finally { k.xong(); }
+});
+
+test('AC-682 đổi tên lỗi trả về sau khi người dùng đã về terminal: báo lỗi tại ô, ô KHÔNG lấy focus', async () => {
+  const k = dungCay();
+  try {
+    k.batNhap({ duong: '/r/x.txt', cu: 'x.txt' }); const o = k.nhap().o; o.value = 'y.txt';
+    const p = k.xongNhap(); veTerm(k);
+    k.tra({ loi: 'You do not have permission to do this on the Host.' }); await p;
+    assert.equal(k.dem.length, 0, 'không focus() nào'); assert.equal(k.d.activeElement, k.khung);
+    assert.match(o.parentNode.querySelector('.st-loi').textContent, /permission/, 'lỗi vẫn hiện ở ô');
+    assert.ok(k.nhap(), 'ô tên còn mở để người dùng quay lại sửa');
+  } finally { k.xong(); }
+});
+
+test('AC-682 ca thường giữ: đang ở cây thì Esc, tạo thư mục, lưu tên lỗi đều trả focus đúng chỗ', async () => {
+  const k = dungCay();
+  try {
+    k.chon('/r/x.txt'); k.batNhap({ duong: '/r/x.txt', cu: 'x.txt' });
+    assert.equal(k.d.activeElement, k.nhap().o, 'ô tên lấy focus');
+    k.boNhap(true);
+    assert.equal(k.d.activeElement.dataset.duong, '/r/x.txt', 'Esc: về đúng hàng');
+    k.batNhap({ kieu: 'thu_muc', cha: '/r' }); k.nhap().o.value = 'moi'; const p = k.xongNhap();
+    k.tra({ duong: '/r/moi' }); await p;
+    k.nhanTep(k.F([{ ten: 'moi', thu_muc: true }, ...k.ds0]));
+    assert.equal(k.d.activeElement.dataset.duong, '/r/moi', 'tạo thư mục: focus hàng mới khi tin tep tới');
+    k.batNhap({ duong: '/r/x.txt', cu: 'x.txt' }); const o = k.nhap().o; o.value = 'y.txt'; const q = k.xongNhap();
+    k.tra({ ton_tai: true }); await q;
+    assert.equal(k.d.activeElement, o, 'lưu lỗi lúc còn ở ô: ô lấy lại focus');
+  } finally { k.xong(); }
+});
+
+test('AC-682 thao tác chủ đích từ terminal vẫn được: Reveal (hien-cay) và mở ô tên lúc activeElement là khung SSH', () => {
+  const k = dungCay();
+  try {
+    veTerm(k); k.toiHang('/r/x.txt');
+    assert.equal(k.d.activeElement.dataset.duong, '/r/x.txt', 'Reveal từ terminal: focus hàng');
+    veTerm(k); k.toiHang('/r/a/sau');  // hàng chưa có: chờ tin tep
+    k.nhanTep({ ...k.F(k.ds0), mo: { '/r/a': { ds: [{ ten: 'sau', thu_muc: false }] } } });
+    assert.equal(hangFocus(k).length, 0, 'tin tep tới sau, người dùng vẫn ở terminal: không kéo');
+    veTerm(k); k.batNhap({ duong: '/r/x.txt', cu: 'x.txt' });
+    assert.equal(k.d.activeElement, k.nhap().o, 'F2/Rename gọi lúc ở terminal: ô tên lấy focus');
+  } finally { k.xong(); }
+});
