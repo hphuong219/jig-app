@@ -5094,3 +5094,27 @@ title = "SSH mất focus: C — keepFocus/phimBang.sau không focus khi khung �
 scope = ["ui/jig.js", "ui/chung.js", "tests/khung_focus.test.cjs", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
 receipt_cmd = "node --test --test-name-pattern='AC-681' tests/khung_focus.test.cjs"
 falsifier = "Xem prd-jig-ssh-mat-focus-2026-12-16/prd.md bảng AC, dòng AC-681"
+
+[[unit]]
+id = "AC-684"
+type = "AC"
+fr = ["FR-312"]
+round_born = 1
+chu = "jig-svc-jenkins"
+after = []
+title = "Jenkins đọc lại bảng mỗi 45 s (tip every 45 s); argoTick bỏ qua khi màn ẩn; SM-JA2 ≤ 60 s"
+scope = ["man/jenkins/**", "nguon/jenkins/client.py", "tests/e2e_jk_argo_wk.js"]
+receipt_cmd = "node --test --test-name-pattern='AC-684' man/jenkins/tests/jenkins_midnight.test.cjs"
+falsifier = "Đồng hồ giả: có /jenkins/hang trước 45 s hoặc không có ở 46 s; ở màn SSH 30 s mà có /jenkins/argo; tip còn «10 s»"
+
+[[unit]]
+id = "AC-685"
+type = "AC"
+fr = ["FR-312"]
+round_born = 1
+chu = "jig-svc-cho"
+after = []
+title = "Waiting on me đọc lại mỗi 45 s khi mở và khi ở màn khác (?nen=1); chữ every 45 s"
+scope = ["man/cho/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-685' man/cho/tests/cho_midnight.test.cjs"
+falsifier = "Màn mở: GET /cho/doc trước 45 s hoặc không đúng 1 GET ở 45 s; màn ẩn: 10×45 s không đúng 10 GET ?nen=1; cửa sổ ẩn/hộp mở mà có GET; chữ khác «every 45 s»"

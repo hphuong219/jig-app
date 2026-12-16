@@ -19,3 +19,19 @@ Khung ẩn không giành phím của terminal SSH; có vết focus để chẩn 
 
 ## Màn bị chạm
 Khung (shell.html, ui/jig.js, ui/chung.js) — jig-svc-vo. Các màn dùng ui/jig.js hưởng chung, không sửa tệp màn.
+
+## Đợt 2 — chu kỳ làm mới 45 s (2026-12-16)
+XÉT: xet/jig-svc-jenkins-xet.md, xet/jig-svc-cho-xet.md.
+| Mã | Quyết định | Thay |
+|---|---|---|
+| D-F1 | Jenkins đọc lại bảng mỗi 45 s (POLL), tip «every 45 s» | FR-180 «10 giây» (prd-jig-midnight-prototype) |
+| D-F2 | Waiting on me đọc lại 45 s khi mở và 45 s khi ở màn khác (?nen=1) | FR-177 «30 giây», AC-270; FR-50 «mỗi phút» (prd-jig-viec-cho-release) |
+| D-F3 | SM-JA2: build xong thấy trên bảng ≤ 60 s; cần sớm hơn thì Authority bấm refresh tay | SM-JA2 ≤ 20 s (prd-jig-jenkins-argo-mot-env:193) |
+| D-F4 | Giữ: đồng hồ 1 s, ago, lô 3/5 s, log 2 s, ARGO 15 s (đề xuất mặc định, Authority không phản đối) | — |
+| D-F5 | argoTick (jenkins.js:219) không đọc/vẽ khi màn Jenkins ẩn (getClientRects), như poller | — |
+
+| AC | Đo được | Falsifier | Chủ |
+|---|---|---|---|
+| AC-684 | POLL 45, tip «every 45 s»; argoTick bỏ qua khi màn ẩn; e2e tests/e2e_jk_argo_wk.js ngưỡng ≤ 60000 ms; chú thích README/client.py cập nhật | Đồng hồ giả: có /jenkins/hang trước 45 s hoặc không có ở 46 s; màn SSH 30 s mà có /jenkins/argo; tip còn «10 s» | jig-svc-jenkins |
+| AC-685 | POLL_S 45, BG_S 45; chip và câu rỗng «every 45 s»; AC-459 siết đếm đúng số lượt | Màn mở: GET /cho/doc trước 45 s hoặc không đúng 1 GET ở 45 s; màn ẩn: 10×45 s không đúng 10 GET ?nen=1; cửa sổ ẩn/hộp mở mà có GET; chữ khác «every 45 s» | jig-svc-cho |
+Hai chủ không chung tệp, chạy song song với AC-681..683.

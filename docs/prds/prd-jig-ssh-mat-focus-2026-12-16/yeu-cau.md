@@ -3,3 +3,8 @@
 
 > oke . kèm thêm hiện  tại đặt  mốc refresh của mỗi màn hiện tại đang là bao nhiêu
 («oke» = đồng ý làm C, D, A trên nhánh mới từ main; L để sau.)
+
+> giảm xuống 45s đi
+(Chọn: «Mọi màn tự làm mới 45 s».)
+
+> 60s. nếu cần sớm hơn tôi sẽ dùng nút refresh bằng tay
