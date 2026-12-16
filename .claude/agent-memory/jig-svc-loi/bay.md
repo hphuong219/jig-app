@@ -10,6 +10,7 @@ metadata:
 - 2026-12-01 Commit `cai.py dung` đừng nhắc mã P-* (shield hiểu là mã đơn vị). `.sas-jig/` có thể cũ: `cai.py kiem` trước.
 - 2026-12-01 scope thư mục trong units.toml viết glob `man/setup/**`, không thì không khớp tệp con.
 - 2026-12-02 [AC-348] Thêm biến module ở cau/*.py: tests/pham_vi.py đỏ nếu thiếu dòng ở docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md (ngoài scope) — thêm cùng commit, báo lead.
+- 2026-12-16 [AC-687] make check song song: test mới = đích `kt/tests/<tệp>.py:` + dòng `\tpython3 tests/<tệp>.py` (tự vào kiem-song); bỏ test khỏi check phải bỏ cả dòng ở BAN_TUAN_TU trong tests/check_song.py.
 - 2026-12-02 [AC-349] Thêm test vào make check: tests/ranh_gioi.py đỏ nếu tệp không có trong man/*/tests/TESTS, nguon/*/TESTS hay tests/LOI (cho `#` cuối dòng).
 - 2026-12-03 [D-GH-4] Kiểm «nhắc mã» của bien_lai đòi nháy ngay trước mã (`'AC-n`); P-FIT-J-DO chỉ cần mã xuất hiện đâu đó trong tệp test (AC-390).
 - 2026-12-14 [AC-626] sj_dau báo `FR không có mục trong PRD` với dòng `- FR-n …`: PRD phải có mục FR (lead đã đổi PRD thành mục).
