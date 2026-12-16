@@ -19,3 +19,5 @@ Bản XÉT chép vào `xet/jig-svc-vo.md`. Nhánh: feat/frost-tuyet-set.
 > check xem hiện tại ssh có đang làm full màn không.
 
 > làm AC-A. nếu không chọn thì trả lại action như thường. trong lúc animation chạy tuyết rơi sau vị trí đã dọn thì vẫn động lại
+
+> giảm tốc độ của animation dọn tuyết. tuyết chỗ cao thì dọn lâu hơn cho thấp

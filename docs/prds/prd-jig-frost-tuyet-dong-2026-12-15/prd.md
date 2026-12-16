@@ -113,3 +113,16 @@ Test phải nới: `tests/khung_tuyet_dong.test.cjs:397` (cấm rAF trong khối
 ### Sau LÀM AC-679 — Authority 2026-12-16 «đồng ý giữ hai chỗ lệch»
 - D-T20: hết vòng quét KHÔNG gọi taoDong(false); giữ canvas và phần đã bồi trong lúc quét (chỉ đặt lại tg, day) — theo D-T17.
 - D-T21: trong lúc quét, lở (lo) không vượt ranh chổi, để đống phía trước không trượt vào vùng đã dọn.
+
+### Vòng 3b — tốc độ quét theo độ cao (2026-12-16, Authority «duyệt, theo đề xuất»)
+XÉT vo: shell.html:551 QUET=5000/QUET_TOI=6000, :559 choiX tuyến tính, :560-573 buocQuet, :583 trần rAF, :600 nhịp chân, :648 jigQuetThu.
+| Mã | Quyết định | Thay |
+|---|---|---|
+| D-T22 | Lúc bấm chụp độ cao từng cột h; thời gian người qua mỗi cột (2 px) = (2/V0)·(1+h/H0), V0 = 240 px/s, H0 = 8 px (h=24 → 60 px/s, chậm 4×); tổng = clamp(Σ, 3 s, 20 s), vượt trần thì co đều; chân bước theo quãng đường, chổi lắc theo giờ, biên độ lớn hơn ở đống cao | D-T16 «5 s cố định» |
+| D-T23 | rAF ≤ tổng + 1 s (≤ 21 s) | D-T18 «≤ 6 s» |
+Giữ D-T17, D-T19..T21.
+
+| AC | Đo được | Falsifier | Chủ |
+|---|---|---|---|
+| AC-680 | Thời gian qua mỗi đoạn ∝ 1+h/8 theo độ cao lúc bấm; tổng = clamp(Σ,3 s,20 s); rAF ≤ tổng+1 s; jigQuetThu trả thêm `tong`; bất biến AC-679 giữ | Nửa trái h=24, nửa phải h=4 mà thời gian nửa trái ≤ 1,5× nửa phải; lớp đầy rộng 1280 mà tổng < 15 s hoặc > 20 s; lớp rỗng mà tổng ≠ max(3 s,(rộng+21)/240 s); x lùi; đổi rộng giữa chừng làm tổng lệch quá một khung; rAF sau tổng+1 s | vo |
+Test phải sửa: tests/khung_tuyet_dong.test.cjs :692, :729, :750, :763, :829 (ghim 5 s/6 s). Cỡ S–M, không lõi/chủ khác/stack.
