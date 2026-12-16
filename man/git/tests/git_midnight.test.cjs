@@ -132,7 +132,7 @@ test('FR-186 (AC-279) câu rỗng theo bộ lọc (kiểm kê B4); lỗi đọc 
   assert.equal(d.hang().length, 11, 'danh sách vẫn hiện khi chỉ một phần đọc lỗi');
 });
 
-test('FR-187 bỏ Approve: hàng, ngăn kéo không có Approve, bỏ approve hay Yours; mỗi MR mở chỉ có Merge và Close (nút chữ, kiểu danger)', async () => {
+test('AC-686 FR-187 bỏ Approve: hàng, ngăn kéo không có Approve, bỏ approve hay Yours; mỗi MR mở chỉ có Merge và Close (nút chữ, kiểu danger)', async () => {
   const s = await mo();
   assert.equal(s.list().querySelectorAll('[data-act=approve],[data-act=unapprove]').length, 0, 'không còn nút Approve, Approved');
   assert.ok(!/Yours/.test(chu(s.list())), 'không còn badge Yours');

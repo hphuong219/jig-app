@@ -375,7 +375,7 @@ kiem("AC-283", "phần đọc lỗi ghi riêng ở loi_phan (job 403), phần kh
 # ── Ghi ──
 for lenh in (("mr-bo-duyet", "5", "1"), ("mr-duyet", "5:1:" + "a" * 40)):
     rc, out, err, calls = chay_gl(T, *lenh, gl=GL)
-    kiem("CR-bo-approve", f"{lenh[0]}: lệnh approve đã gỡ (duyệt MR làm trên GitLab): từ chối, không gửi gì", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
+    kiem("AC-686", f"{lenh[0]}: lệnh approve đã gỡ (duyệt MR làm trên GitLab): từ chối, không gửi gì", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL)
 kiem("AC-282", "mr-dong: PUT …/merge_requests/1 với state_event=close", rc == 0 and [c for c in calls if "m" in c] == [{"m": "PUT", "path": "projects/5/merge_requests/1", "data": {"state_event": ["close"]}}], [rc, out, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL, http={"PUT projects/5/merge_requests/1": [403, {"message": "403 Forbidden"}]})
