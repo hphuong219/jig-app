@@ -1,0 +1,23 @@
+[[unit]]
+id = "AC-682"
+type = "AC"
+fr = ["FR-312"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-681"]
+title = "SSH mất focus: D — cây tệp SSH không giành focus khi terminal đang giữ"
+scope = ["shell.html", "tests/khung_focus.test.cjs", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-682' tests/khung_focus.test.cjs"
+falsifier = "Xem prd-jig-ssh-mat-focus-2026-12-16/prd.md bảng AC, dòng AC-682"
+
+[[unit]]
+id = "AC-683"
+type = "AC"
+fr = ["FR-312"]
+round_born = 1
+chu = "jig-svc-vo"
+after = ["AC-681"]
+title = "SSH mất focus: A — vết focus 300 bản ghi + lệnh Copy Focus Trace"
+scope = ["ui/jig.js", "shell.html", "tests/khung_focus.test.cjs", "docs/prds/prd-jig-ssh-mat-focus-2026-12-16/qa/**"]
+receipt_cmd = "node --test --test-name-pattern='AC-683' tests/khung_focus.test.cjs"
+falsifier = "Xem prd-jig-ssh-mat-focus-2026-12-16/prd.md bảng AC, dòng AC-683"
