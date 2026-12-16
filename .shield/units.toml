@@ -1247,6 +1247,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-128"
 type = "AC"
+retired = true  # 2026-12-16: biên lai tách mã cần commit b1f37e6/63b1244/e2673ad, chỉ còn ở repo cũ factory-agent (D-GH-3); việc tách đã xong
 fr = ["FR-71"]
 round_born = 1
 title = "Tách devops_cau.py thành gói cau/ không đổi hành vi (ADR-2): mọi định nghĩa của bản b1f37e6 ở đúng một module và giữ nguyên ast trừ chỗ thêm module.tên; trang Jenkins, Secret ra cau/trang/ và mọi trang ghép ra trùng sha256; tuyến đường GET/POST và tiêu đề phản hồi trùng; vỏ devops_cau.py vẫn chạy như script, C.x đọc và C.x = … ghi ở module chủ; module ≤ 800 dòng; config không import gói, ssh/* không import jenkins, sm, argo"
@@ -1269,6 +1270,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-129"
 type = "AC"
+retired = true  # 2026-12-16: biên lai tách mã cần commit b1f37e6/63b1244/e2673ad, chỉ còn ở repo cũ factory-agent (D-GH-3); việc tách đã xong
 fr = ["FR-72"]
 round_born = 1
 title = "Frontend màn SSH tách module, định dạng tự động, test theo hành vi (ADR-5, FR-72): JS ở ssh/js/*.js theo việc, cầu ghép theo ssh/js/THU_TU; commit tách ghép ra trùng byte ssh/trang.js bản e2673ad; esbuild --minify-whitespace của chuỗi ghép trùng bản gốc sau định dạng; Biome ghim phiên bản, make check có biome format --check và node --check từng module; tests/ không còn kiểm dạng \"…\" in C.PAGE_SSH"
@@ -1457,7 +1459,7 @@ id = "AC-184"
 type = "AC"
 fr = ["FR-88"]
 round_born = 1
-title = "Gõ mã xác nhận một lần trong phiên (FR-88, Phương yêu cầu 18/11): gõ đúng mã ở một thao tác ghi thì cầu nhớ \"đã xác nhận\" trong bộ nhớ tiến trình (chỉ một mốc giờ, không ghi đĩa, không giữ mã) 4 giờ cố định tính từ lúc gõ đúng, không gia hạn (3:59 còn nhớ, 4:00 hỏi lại); trong thời hạn các form Jenkins, Secret, API ẩn ô mã, ghi Code confirmed until HH:MM và có nút Forget code, ô gõ tên môi trường của PROD vẫn bắt gõ mỗi lần; Nhật ký thao tác thêm cờ ma_nho, mã không vào nhật ký; đổi mã ở Setup luôn gõ mã cũ, đổi xong thì quên; khoá sau 5 lần sai thắng mã nhớ (khoá không phải cách quên); chỉ quên khi hết 4 giờ, thoát app (SIGTERM cầu; app báo quên khi mở lại vào cầu cũ và khi thoát mà cầu không phải con), đổi hay đặt lại mã, Forget code; không có tính năng khoá app; Setup ghi remembered for 4 hours, forgotten when you quit Jig; mã rỗng khi cầu chưa nhớ bị cầu từ chối"
+title = "Gõ mã xác nhận một lần trong phiên (FR-88, Phương yêu cầu 18/11): gõ đúng mã ở một thao tác ghi thì cầu nhớ \"đã xác nhận\" trong bộ nhớ tiến trình (chỉ một mốc giờ, không ghi đĩa, không giữ mã) trong thời hạn nhớ cố định tính từ lúc gõ đúng, không gia hạn (mặc định 15 phút theo D-15/AC-305; trước đây 4 giờ); trong thời hạn các form Jenkins, Secret, API ẩn ô mã, ghi Code confirmed until HH:MM và có nút Forget code, ô gõ tên môi trường của PROD vẫn bắt gõ mỗi lần; Nhật ký thao tác thêm cờ ma_nho, mã không vào nhật ký; đổi mã ở Setup luôn gõ mã cũ, đổi xong thì quên; khoá sau 5 lần sai thắng mã nhớ (khoá không phải cách quên); chỉ quên khi hết thời hạn nhớ, thoát app (SIGTERM cầu; app báo quên khi mở lại vào cầu cũ và khi thoát mà cầu không phải con), đổi hay đặt lại mã, Forget code; không có tính năng khoá app; Setup ghi thời hạn nhớ, forgotten when you quit Jig; mã rỗng khi cầu chưa nhớ bị cầu từ chối"
 scope = ["cau/codes.py", "cau/activity.py", "man/jenkins/cau/jenkins.py", "cau/server.py", "cau/main.py", "ui/chung.js", "man/jenkins/trang/jenkins.html", "man/jenkins/trang/jenkins.js", "man/secret/trang/**", "man/api/trang/**", "man/setup/trang/**", "app/main.swift", "tests/ma_nho.py", "tests/ma_nho_trang.test.cjs", "tests/e2e_ma_nho_mac.sh", "tests/e2e_ma_nho.sh", "tests/e2e_ma_nho.cjs", "tests/wk_quen_ma.swift", "docs/prds/prd-cfm-devops-console-2026-11-06/prd.md", "tests/e2e_cai_dat.cjs"]
 receipt_cmd = "python3 tests/ma_nho.py AC-184 && node --test --test-name-pattern='^AC-184 ' tests/ma_nho_trang.test.cjs && python3 tools/bien_lai.py AC-305 man/setup/tests/setup_midnight.test.cjs"
 falsifier = "mã rỗng qua khi cầu chưa nhớ, hết 4 giờ (mốc 4:00 đồng hồ giả) vẫn qua hay 3:59 đã hỏi lại, gõ lại mã khi đang nhớ mà gia hạn; mã hay mốc giờ nhớ nằm trong tệp nào, mã vào Nhật ký thao tác hay nhật ký cầu; thao tác qua bằng mã nhớ mà dòng nhật ký không có ma_nho (kể cả trigger chạy ở luồng nền); PROD đang nhớ mà không bắt gõ tên môi trường (Trigger, đẩy secret, API); đổi mã ở Setup qua được bằng mã nhớ, gõ mã cũ ở đó bắt đầu nhớ, hay đổi xong còn nhớ; đang khoá sai mà mã nhớ qua; SIGTERM, /ma/quen (Forget code, mo-app, thoat) hay đặt lại mã mà còn nhớ; /ma/quen nhận origin lạ; form còn bắt gõ mã khi đang nhớ, hay ẩn ô mã khi chưa nhớ, Forget code không hiện lại ô; main.swift không báo quên khi mở vào cầu cũ, khi thoát (cả khi cầu không phải con), hay có thêm đường quên theo khoá màn hình; đo thật: tests/e2e_ma_nho_mac.sh trên Mac có dòng HONG"
@@ -1532,6 +1534,7 @@ needs = ["machine"]
 [[unit]]
 id = "AC-193"
 type = "AC"
+# lệch chấp nhận 2026-12-16 (Authority): cửa sổ chính Midnight không có nhãn «Scrolled · n/m · type to return»; nhãn chỉ còn ở /ssh/cu và cửa sổ tách (man/ssh/trang/js/pty.js:149). Phần tmux gõ khi cuộn vẫn đúng.
 fr = ["FR-95"]
 round_born = 1
 title = "Gõ khi đang cuộn và chỉ báo vị trí cuộn (FR-95, Phương 18/11 «có, sửa cả hai trong 1.14.3»): tmux copy-mode nhận phím nên gõ khi cuộn không ra chữ; bảng copy-mode gán lại để phím in được, Space, Enter, Backspace, Tab thoát về đáy rồi tới shell (config.SSH_SCROLL, chung tmux Mac và Host, cả hai cửa sổ); nhãn «Scrolled · n/m · type to return» ở góc phải dưới thay chỉ báo vàng bị cụm nút che"
