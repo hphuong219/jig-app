@@ -111,12 +111,12 @@ const modal = () => { const bs = doc.querySelectorAll('.backdrop').filter((b) =>
 const drawer = () => doc.querySelector('.drawer');
 const posts = (p) => calls.filter((c) => c.u === p && c.o.method === 'POST');
 
-test('FR-179 (AC-272) đầu trang, chip đọc 10 giây, thanh env, seg ba chế độ (M-J10), SIT 4 ô đếm không có Waiting approval; Failed gồm Rejected', async () => {
+test('FR-179 (AC-272) đầu trang, chip đọc 45 giây (AC-684), thanh env, seg ba chế độ (M-J10), SIT 4 ô đếm không có Waiting approval; Failed gồm Rejected', async () => {
   await open('SIT');
   assert.equal(txt($('.page-head h1')), 'Jenkins');
   assert.equal(txt($('.page-head p')), 'Pay Core · builds of the environment you pick');
-  assert.equal($('.jk-live').getAttribute('data-tip'), 'Jig reads build status from Jenkins every 10 s');
-  assert.equal(M.JIG.jenkins.POLL, 10);
+  assert.equal($('.jk-live').getAttribute('data-tip'), 'Jig reads build status from Jenkins every 45 s'); // D-F1 (AC-684)
+  assert.equal(M.JIG.jenkins.POLL, 45);
   assert.deepEqual($$('.page-head .actions .btn').map(txt), ['Refresh', 'Trigger builds']);
   assert.equal($('.seg#env-chung').getAttribute('aria-label'), 'Environment');
   assert.deepEqual($$('[data-mode] .seg button').map(txt), ['Latest builds', 'Compare environments', 'History']);
@@ -562,7 +562,7 @@ test('FR-180 (AC-273) đọc lại: hàng đổi trạng thái nháy và toast; 
   assert.equal($$('.jk-row')[0].getAttribute('data-k'), '|order-svc', 'build mới đang chạy lên đầu');
 });
 
-test('FR-180 (AC-273) chip đọc 10 giây chỉ «paused» khi có hộp (prototype), ngăn kéo Trigger mở vẫn đọc; drawer log in «— STATUS —» theo kết quả cầu trả khi log hết', async () => {
+test('FR-180 (AC-273) chip đọc lại chỉ «paused» khi có hộp (prototype), ngăn kéo Trigger mở vẫn đọc; drawer log in «— STATUS —» theo kết quả cầu trả khi log hết', async () => {
   await open('SIT');
   await click($('[data-trigger]')); await ngat();
   await wait(1100);
@@ -577,7 +577,7 @@ test('FR-180 (AC-273) chip đọc 10 giây chỉ «paused» khi có hộp (proto
   assert.match(txt($('.jk-log', drawer())), /— SUCCESS —$/, 'hàng vẫn running (chưa đọc lại) nhưng log đã hết: theo kết quả Jenkins');
 });
 
-test('FR-179 mở ở History rồi sang Latest builds: đọc env ngay (không chờ lượt 10 giây); drawer Trigger gõ đúng tên env như prototype', async () => {
+test('FR-179 mở ở History rồi sang Latest builds: đọc env ngay (không chờ lượt đọc lại 45 giây); drawer Trigger gõ đúng tên env như prototype', async () => {
   await open('UAT', { 'jig-m-jk-mode': '"history"' });
   assert.equal(calls.filter((c) => c.u.startsWith('/jenkins/hang')).length, 0);
   const b = $('.seg [data-m=builds]'); b.parentNode.onclick(suKien('click', { target: b })); await ngat();
@@ -921,4 +921,39 @@ test('V2-JK (Frost giống zip, Authority 2026-12-15): KPI viền trạng thái,
   // J7: Midnight giữ DOM (brandTheo ra brand() cũ), đổi theme thay tại chỗ
   const js = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.js'), 'utf8');
   assert.match(js, /addEventListener\?\.\('jig-theme'/);
+});
+
+// AC-684 (D-F1, D-F5): đồng hồ giả (mock.timers: setInterval, setTimeout, Date). Đọc lại bảng đúng ở 45 s; tip dựng từ POLL;
+// màn Jenkins ẩn (đang ở màn SSH: host còn trong DOM, getClientRects rỗng) thì 30 s không /jenkins/argo, không /jenkins/hang; hiện lại thì đọc Argo trong ≤ 30 s (ARGO_MS).
+// Màn hiện, có build vừa success chờ Argo: /jenkins/argo kế tiếp không trước 30 s, có ở 31 s.
+test('AC-684 Jenkins đọc lại bảng mỗi 45 s (không trước 45 s, có ở 46 s); tip «every 45 s»; Argo mỗi 30 s; màn ẩn thì argoTick không đọc /jenkins/argo', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: Date.now() });
+  await open('SIT');
+  const tip = $('.jk-live').getAttribute('data-tip');
+  assert.equal(tip, 'Jig reads build status from Jenkins every 45 s');
+  assert.ok(!/\b10 s\b/.test(tip), tip);
+  const hang = () => calls.filter((c) => c.u.startsWith('/jenkins/hang?env=SIT')).length;
+  const argo = () => calls.filter((c) => c.u.startsWith('/jenkins/argo?')).length;
+  const tick = async (s) => { for (let i = 0; i < s; i++) { t.mock.timers.tick(1000); await ngat(); } };
+  assert.equal(hang(), 1, 'mở màn: một lượt đọc');
+  const ag0 = argo();
+  assert.ok(ag0 >= 1, 'api-gw vừa success: đang theo Argo (đọc ngay khi mở)');
+  await tick(29);
+  assert.equal(argo(), ag0, 'màn hiện: không /jenkins/argo trước 30 s');
+  await tick(2);
+  assert.equal(argo(), ag0 + 1, 'màn hiện: tới 31 s có đúng một /jenkins/argo');
+  await tick(13);
+  assert.equal(hang(), 1, 'trước 45 s không đọc lại bảng');
+  await tick(2);
+  assert.equal(hang(), 2, 'tới 46 s đã đọc lại đúng một lần');
+  // sang màn SSH: màn Jenkins ẩn (còn trong DOM)
+  const a0 = argo(), h0 = hang();
+  host.getClientRects = () => [];
+  await tick(30);
+  assert.equal(argo(), a0, 'màn ẩn 30 s: không /jenkins/argo');
+  assert.equal(hang(), h0, 'màn ẩn: poller không đọc bảng');
+  delete host.getClientRects;
+  await tick(30);
+  assert.ok(argo() > a0, 'quay lại Jenkins: đọc Argo trong ≤ 30 s');
+  view.replaceChildren(); await ngat();
 });

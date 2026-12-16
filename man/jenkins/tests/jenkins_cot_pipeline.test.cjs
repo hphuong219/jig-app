@@ -13,7 +13,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const G = path.resolve(__dirname, '..', '..', '..');
-const { taoDom, suKien } = require(path.join(G, 'tests/dom_gia.cjs'));
+const { taoDom, suKien, Phan } = require(path.join(G, 'tests/dom_gia.cjs'));
+Phan.prototype.getClientRects = function () { return this.isConnected ? [1] : []; }; // AC-684: argoTick hỏi màn có hiện không (như poller)
 const { dai } = require('./trang_thai.cjs')._data;
 
 const CSS = fs.readFileSync(path.join(G, 'man/jenkins/trang/jenkins.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

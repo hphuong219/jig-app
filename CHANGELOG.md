@@ -6,6 +6,22 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-16
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- Frost: bấm xoá tuyết (nút trên thanh điều hướng hay lệnh «Clear settled snow») thì một người lao công cầm chổi đi từ trái sang phải quét tuyết đọng; chỗ tuyết dày quét chậm hơn, cả lượt 3–20 s (AC-679, AC-680).
+- SSH: ⌘F tìm chữ trong Preview Markdown của tab tệp — tô mọi chỗ khớp, đếm n/N, Enter/⇧Enter đi tới lui, Esc đóng.
+- Bảng lệnh có «Copy Focus Trace»: chép vết focus của các màn để gửi kèm khi báo lỗi mất phím (AC-683).
+
+### Thay đổi
+- Jenkins tự đọc lại bảng mỗi 45 s; cột Argo mỗi 30 s và dừng khi màn Jenkins ẩn. Waiting on me tự đọc lại mỗi 45 s (AC-684, AC-685).
+
+### Sửa
+- SSH: phím gõ không còn lạc khỏi terminal khi một màn khác đang ẩn tự gọi focus, hay khi cây tệp giành phím (AC-681, AC-682).
+
 ## [2.4.2] - 2026-12-16
 
 ### Cài đặt

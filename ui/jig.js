@@ -179,7 +179,8 @@ const shadeOff = (close) => {
   shade = shadeDs.length; if (shade) shellCall('jigNen', true, shadeDs[shade - 1], W); else shellCall('jigNen', false, null, W); taskDung();
 };
 // AC-666: khung của màn đang ẩn (section display:none) không giành focus: hộp mở lúc màn ẩn (sau await, đổi màn lúc chờ) không kéo phím khỏi màn đang hiện
-const khungAn = () => { try { const f = W.frameElement; return !!f && typeof f.getClientRects === 'function' && f.getClientRects().length === 0; } catch { return false; } };
+const khungAnCua = (w) => { try { const f = w.frameElement; return !!f && typeof f.getClientRects === 'function' && f.getClientRects().length === 0; } catch { return false; } };
+const khungAn = () => khungAnCua(W);
 const focusHien = (el) => { if (el && !khungAn()) el.focus(); };
 // Khung của màn nạp lại hay bị bỏ (đổi workspace nạp lại khung) lúc hộp còn mở: hộp mất theo trang, nền của shell phải tắt theo, không thì phủ rail mãi.
 // Tác vụ của trang cũng mất theo trang: xoá sổ và báo shell sổ rỗng (AC-470), không thì rail giữ vòng chạy của trang đã đi.
@@ -950,6 +951,9 @@ export function keepFocus(doc = D(), MO = W.MutationObserver) {
   const check = () => {
     const a = doc.activeElement, el = st.last;
     if (!el || el.isConnected || (a && a !== doc.body && a !== doc.documentElement)) return null;
+    // AC-681 (FR-312): khung của màn đang ẩn không trả focus (WKWebView: focus() trong khung ẩn vẫn giành phím của terminal SSH).
+    // Dấu giữ lại: màn hiện lại thì lần vẽ lại kế tiếp hay khung nhận focus (focus của window) trả con trỏ như cũ.
+    if (khungAn()) return null;
     st.last = null;
     const all = [...doc.querySelectorAll(FOCUSABLE)].filter((x) => !x.disabled && x.isConnected);
     let hit = all.filter((x) => focusKey(x) === st.key);
@@ -961,10 +965,50 @@ export function keepFocus(doc = D(), MO = W.MutationObserver) {
     return hit[0];
   };
   doc.addEventListener('focusin', (e) => note(e.target), true);
+  const win = doc.defaultView || W; if (win && typeof win.addEventListener === 'function') win.addEventListener('focus', () => check());
   if (typeof MO === 'function') { try { new MO(() => check()).observe(doc.documentElement || doc.body, { childList: true, subtree: true }); } catch { /* không theo dõi được */ } }
   doc.__jigKeepFocus = { check, note };
   return doc.__jigKeepFocus;
 }
+
+// AC-683 (FR-312): vết focus gửi shell (shell.html jigVetFocus giữ vòng 300, lệnh «Copy Focus Trace»). Bọc HTMLElement.prototype.focus của khung
+// (module chạy sau app/phim.js tiêm lúc document-start, nên bọc ngoài bản của phim.js; phim.js từ chối thì duoc=false) và nghe focusin, blur của cửa sổ.
+// Chỉ ghi dấu phần tử (focusKey không nhãn + aria-label), KHÔNG textContent, value hay phím. Không nghe keydown/input: gõ phím không tốn gì;
+// getClientRects (khungAn) và stack chỉ đọc khi focus đổi. Trang mở riêng (không có shell ở top) thì không bọc.
+const vetThe = (el) => { if (!el || !el.tagName) return ''; const k = focusKey(el, false), a = typeof el.getAttribute === 'function' ? el.getAttribute('aria-label') : '';
+  let l = ''; try { l = [...(el.classList || [])].slice(0, 2).join('.'); } catch { /* không có lớp */ } return (k || String(el.tagName)) + (l ? '|.' + l : '') + (a ? '|' + String(a).slice(0, 80) : ''); };
+const vetNguon = () => { const s = String(new Error().stack || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const i = s.findIndex((x) => x.includes('jigVetFocusBoc')); return s.slice(i + 1).filter((x) => x !== 'Error').slice(0, 3).map((x) => x.slice(0, 200)); };
+export function vetFocus(win = W) {
+  let t = null; try { t = win && win.top && win.top !== win ? win.top : null; } catch { t = null; }
+  const P = win && win.HTMLElement && win.HTMLElement.prototype, doc = win && win.document;
+  if (!t || !P || typeof P.focus !== 'function' || !doc || win.__jigVetFocus) return win && win.__jigVetFocus;
+  let man = null, dang = false;
+  const manCua = () => { if (man != null) return man; try { const s = win.frameElement && win.frameElement.closest && win.frameElement.closest('section.man'); man = s ? String(s.id || '').replace(/^man-/, '') : ''; } catch { man = ''; } return man; };
+  const gui = (kieu, el, nguon, duoc) => {
+    if (dang) return; dang = true;
+    try {
+      let dm = ''; try { dm = (t.document && t.document.body && t.document.body.dataset && t.document.body.dataset.man) || ''; } catch { dm = ''; }
+      let co = null; try { co = typeof doc.hasFocus === 'function' ? doc.hasFocus() : null; } catch { co = null; }
+      const rec = { t: Date.now(), kieu, man: manCua(), khung_an: khungAnCua(win), the: vetThe(el), nguon, data_man: dm, has_focus: co };
+      if (duoc != null) rec.duoc = duoc;
+      if (typeof t.jigVetFocus === 'function') t.jigVetFocus(rec);
+    } catch { /* shell đã đi: bỏ */ } finally { dang = false; }
+  };
+  const goc = P.focus;
+  P.focus = function jigVetFocusBoc(...a) {
+    const nguon = dang ? [] : vetNguon(), r = goc.apply(this, a);
+    gui('focus()', this, nguon, (this.ownerDocument || doc).activeElement === this);
+    return r;
+  };
+  const vao = (e) => gui('focusin', e && e.target, []);
+  const roi = () => gui('blur', doc.activeElement, []);
+  doc.addEventListener('focusin', vao, true);
+  if (typeof win.addEventListener === 'function') win.addEventListener('blur', roi);
+  win.__jigVetFocus = { tra: () => { if (P.focus.name === 'jigVetFocusBoc') P.focus = goc; doc.removeEventListener?.('focusin', vao, true); win.removeEventListener?.('blur', roi); delete win.__jigVetFocus; } };
+  return win.__jigVetFocus;
+}
+try { vetFocus(); } catch { /* không có DOM */ }
 
 function mount(id) {
   const def = screens[id]; if (!def) return;
