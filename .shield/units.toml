@@ -1108,7 +1108,7 @@ type = "AC"
 fr = ["FR-70"]
 round_born = 1
 title = "FR-70: HTML, CSS, JS của màn SSH nằm ở ssh/trang.html, ssh/trang.css, ssh/trang.js; cầu ghép lúc khởi động thành đúng trang cũ, CSP nội tuyến không đổi; app chép đủ ba tệp; make check chạy node --check ssh/trang.js"
-scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "ssh/trang.html", "ssh/trang.css", "ssh/js/*", "build-app.sh", "Makefile"]
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*", "build-app.sh", "Makefile"]
 receipt_cmd = "python3 tests/ui_kiem.py AC-115"
 falsifier = "trang /ssh khác trang cũ dù chưa sửa giao diện, còn chuỗi PAGE_SSH trong devops_cau.py, app dựng ra thiếu tệp ssh/ nên trang SSH trống, JS lỗi cú pháp mà make check vẫn xanh, hoặc kiểm mã màu ngoài token bỏ sót ssh/"
 needs = ["machine"]
@@ -1130,7 +1130,7 @@ type = "AC"
 fr = ["FR-63"]
 round_born = 1
 title = "FR-63: thanh Phiên ghi bằng chữ Connecting, Connected, Reconnecting (n of 8) hay Disconnected, kèm màu và biểu tượng; ghi Keeps running on Host khi mọi tab chạy trong tmux trên Host, Stops when disconnected màu cảnh báo khi rơi về shell thường; Jig biết điều này từ mốc lệnh Host báo lại qua tiêu đề pane (OSC 2, tmux ở Mac ghi vào @jig_host), không chạy thêm lệnh dò; dưới 30 phút thì giờ còn lại màu cảnh báo và Extend ngay cạnh; thanh không co, cửa sổ 1024 px vẫn thấy trạng thái và giờ"
-scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+scope = ["devops_cau.py", "cau/**/*.py", "cau/trang/*", "man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*"]
 receipt_cmd = "python3 tests/ssh_giu.py AC-117 && node --test --test-name-pattern='^AC-117 ' tests/ssh_trang.test.cjs"
 falsifier = "thanh Phiên chỉ có chấm màu không chữ, Host có tmux mà ghi Stops when disconnected hay ngược lại, cầu chạy thêm lệnh trên Host để dò tmux, shell trên Host đổi tiêu đề làm mất mốc, Reconnect giữ mốc cũ của pane, lệnh Host có gạch chéo ngược hay dài tới mức ttyd sập, Reconnecting không ghi lần thứ mấy, dưới 30 phút mà không có Extend, hoặc ở 1024 px phải rê chuột mới thấy giờ còn lại"
 needs = ["machine"]
@@ -1141,7 +1141,7 @@ type = "AC"
 fr = ["FR-64"]
 round_born = 1
 title = "FR-64: nút Session ▾ mở menu (role menu, mũi tên lên xuống, Esc đóng và trả con trỏ về nút) gồm Reconnect khi đứt, Extend…, Disconnect, End on Host…, mỗi mục một dòng hậu quả; Disconnect và End on Host mở hộp thoại (role dialog, aria-modal, bẫy con trỏ) có câu hậu quả có số và nút ghi đúng động từ, Enter đồng ý, Esc thôi; End on Host dùng nút nguy hiểm, không chọn sẵn, Enter không kích hoạt; không còn bấm hai lần cho thao tác Phiên; thanh trên chỉ còn nút chữ và menu; Bảng lệnh có Disconnect Session và End on Host mở cùng hộp thoại"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "shell.html"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*", "shell.html"]
 receipt_cmd = "node --test --test-name-pattern='^AC-118 ' tests/ssh_trang.test.cjs tests/bang_lenh.test.cjs && python3 tests/ui_kiem.py AC-118"
 falsifier = "Disconnect hay End on Host còn là nút rời hay nút biểu tượng trên thanh, còn haiLan cho thao tác Phiên, Enter kết thúc mọi thứ trên Host, Enter giữ lặp hay bấm đúp ở menu lọt qua hộp thoại, Esc không đóng hay con trỏ kẹt lại trong hộp thoại đã đóng, Tab thoát khỏi hộp thoại đang mở, câu hậu quả không có số terminal và tên Host, hoặc Bảng lệnh mất Disconnect Session hay End on Host"
 needs = ["machine"]
@@ -1152,7 +1152,7 @@ type = "AC"
 fr = ["FR-80"]
 round_born = 1
 title = "Chuột giữa (auxclick, button 1) lên tab tệp hay tab terminal, ở bất kỳ vùng nào của tab, làm đúng việc của nút × của tab đó: tệp sạch đóng ngay; tệp chưa lưu mở hộp thoại của FR-64 với Save (Enter), Discard (nguy hiểm, không chọn sẵn), Cancel (Esc) và chỉ đóng khi lưu được, nút × của tab chưa lưu dùng cùng hộp thoại (FR-69); tab terminal qua bước Close? như ×; tab không có × (Host, terminal cuối) thì không làm gì; mousedown chuột giữa chỉ bị chặn trong hàng tab; nút trái, phải không đóng"
-scope = ["ssh/js/*"]
+scope = ["man/ssh/trang/js/*"]
 receipt_cmd = "node --test --test-name-pattern='^AC-120 ' tests/ssh_trang.test.cjs"
 falsifier = "Chuột giữa đóng tab chưa lưu không hỏi, hay bỏ qua bước Close? của terminal, đóng terminal cuối hay tab Host, chỉ nhận khi bấm trúng tên tab, hai lần chuột giữa vội hay bấm đúp trong hộp thoại làm mất chữ, Save lỗi mà tab vẫn đóng, nút trái hay phải đóng tab, hoặc chuột giữa bị chặn ngoài hàng tab"
 needs = ["machine"]
@@ -1185,7 +1185,7 @@ type = "AC"
 fr = ["FR-65"]
 round_born = 1
 title = "FR-65 cách A: Tab tệp ở trên, panel terminal ở dưới, không còn tab mang tên Host; hàng tab của panel luôn có mọi terminal và + (một lần bấm); đường kẻ kéo 120 px tới hết vùng, bấm đúp hay Cmd+J ẩn hiện, nhớ chiều cao; không có tệp thì panel chiếm cả vùng; kéo tab terminal lên hàng Tab tệp, nút Move terminals next to your files hay lệnh Move Terminals to Editor Area là bố cục editor (cả nhóm terminal sau Tab tệp, panel biến mất, terminal vừa kéo được chọn); kéo xuống vùng thả, Terminals to panel, Cmd+J hay Move Terminals to Panel là về panel; bố cục nhớ theo từng Host; đổi bố cục không dời iframe ttyd trong DOM nên terminal không nạp lại, không mất chữ; Ctrl+Tab ở bố cục editor đi qua cả tab tệp lẫn terminal"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "shell.html", "ui/token.css", "ui/thanh-phan.css", "ui/mau.html"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*", "shell.html", "ui/token.css", "ui/thanh-phan.css", "ui/mau.html"]
 receipt_cmd = "node --test --test-name-pattern='^AC-122 ' tests/ssh_trang.test.cjs && python3 tests/ui_kiem.py AC-122"
 falsifier = "còn tab mang tên Host, mở tệp là mất terminal, phải bấm hai lần mới thêm được terminal, panel cao dưới 120 px hay không nhớ chiều cao, đổi bố cục làm iframe ttyd nạp lại hay mất chữ, kéo tab terminal lên hàng tệp mà không đổi bố cục hay đổi sai terminal, Cmd+J không đưa terminal về panel ở bố cục editor, bố cục của Host này đổi theo Host kia, hoặc Cmd+T ở bố cục editor bật lại panel"
 needs = ["machine"]
@@ -1196,7 +1196,7 @@ type = "AC"
 fr = ["FR-67"]
 round_born = 1
 title = "FR-67: Ports là tab trong panel (sau + và một vạch) hay một tab trên hàng tệp ở bố cục editor, không còn bảng nổi trên terminal; bảng cổng đang chuyển (Mac, Host, Direction, Every time, Open in browser, Stop; đã lưu mà chưa mở có Open, Forget) rồi cổng đang nghe trên Host với nút Forward; Add port mở biểu mẫu ngay trong bảng, mặc định Local forward, ô cổng Host theo cổng Mac; số cổng đang chuyển hiện trên tab Ports (AC-150 bỏ nút Ports của thanh Phiên)"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*"]
 receipt_cmd = "node --test --test-name-pattern='^AC-123 ' tests/ssh_trang.test.cjs"
 falsifier = "Ports còn là bảng nổi đè lên terminal, phải mở popover mới thấy cổng, tab Ports không có số cổng, Add port mở ở chỗ khác hay mặc định Remote forward, ô cổng Host trống khi đã gõ cổng Mac, mở Ports ở bố cục editor bật lại panel, hoặc đổi Host mà bảng vẫn là cổng của Host cũ"
 needs = ["machine"]
@@ -1207,7 +1207,7 @@ type = "AC"
 fr = ["FR-68"]
 round_born = 1
 title = "FR-68: màn rỗng của SSH có tiêu đề Open a Host, câu Terminals keep running on Hosts that have tmux, even after you disconnect., ô tìm Host (theo tên và địa chỉ, không phân biệt dấu, Enter mở Host đầu), tối đa 5 Host gần đây theo lần mở gần nhất có nút Open (Host đầu là nút chính), rồi mọi Host có nút Open; Host còn chạy trên Host ghi Terminals still running; phím tắt chỉ là chữ phụ"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*"]
 receipt_cmd = "node --test --test-name-pattern='^AC-124 ' tests/ssh_trang.test.cjs"
 falsifier = "màn rỗng chỉ liệt kê phím tắt mà không có nút, Host gần đây quá 5 hay sai thứ tự, Host đã xoá khỏi ~/.ssh/config vẫn hiện, ô tìm phân biệt dấu hay không tìm theo địa chỉ, còn câu Sessions end after, hoặc mở Host từ màn rỗng không ghi vào Host gần đây"
 
@@ -1217,7 +1217,7 @@ type = "AC"
 fr = ["FR-66"]
 round_born = 1
 title = "FR-66: đứt kết nối khi đang xem Tab tệp hay terminal thì trong ≤ 3 s có dải ngay dưới thanh Phiên (role status, aria-live): Connection lost. Reconnecting (n of 8)… kèm câu giữ chạy theo giu_tren_host (Programs keep running on the Host, Programs in the terminals have stopped, chưa biết thì bỏ câu) và nút Reconnect now; nối lại xong đổi sang Reconnected màu ok trong 3 s rồi tắt; hết 8 lần thì Could not reconnect after 8 tries với nút Reconnect, không tự tắt; màu chỉ từ token --vua, --ok, --nang và -soft; nhịp hỏi trạng thái 2 s khi có Phiên"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*"]
 receipt_cmd = "node --test --test-name-pattern='^AC-125 ' tests/ssh_trang.test.cjs"
 falsifier = "đứt mà màn hình không đổi quá 3 s, dải nằm trong một tab chứ không dưới thanh Phiên, Host không tmux mà dải hứa giữ chạy, Reconnected không tắt hay tắt trước 3 s, Could not reconnect tự tắt hay thiếu nút, Reconnect now ở Tab tệp lại bật terminal, nhịp hỏi dựng lại dải làm mất focus, hoặc màu dải là mã rời ngoài token"
 needs = ["machine"]
@@ -1228,7 +1228,7 @@ type = "AC"
 fr = ["FR-69"]
 round_born = 1
 title = "FR-69: Get from Host khi có thay đổi chưa lưu và Overwrite khi xung đột mở hộp thoại của FR-64 hai nút (Cancel và Discard Changes, Cancel và Overwrite), nút phá dữ liệu vai nguy hiểm, không chọn sẵn, Enter là Cancel, Esc thôi; bấm đúp hay Enter trong HAI_MS không lọt qua (FR-21); không còn haiLan cho hai thao tác này, kể cả từ Bảng lệnh; tab đóng giữa chừng thì không làm gì"
-scope = ["ssh/js/*"]
+scope = ["man/ssh/trang/js/*"]
 receipt_cmd = "node --test --test-name-pattern='^AC-126 ' tests/ssh_trang.test.cjs"
 falsifier = "Get from Host bỏ chữ chưa lưu không hỏi, Enter hay bấm đúp bỏ chữ hoặc ghi đè bản trên Host, nút Discard Changes hay Overwrite được chọn sẵn, còn chữ Discard changes? hay Click again to overwrite kiểu haiLan, Esc không đóng, hoặc Bảng lệnh đi đường khác không qua hộp thoại"
 needs = ["machine"]
@@ -1305,7 +1305,7 @@ type = "AC"
 round_born = 1
 fr = ["FR-63"]
 title = "Màn SSH một hàng, dồn chỗ cho vùng làm việc: bỏ hàng thanh Phiên #dau; cụm Phiên nằm ở mép phải hàng tab trên cùng (hàng Tab tệp khi nó hiện, không thì hàng tab terminal của panel). Connected: cụm chỉ còn Commands và Session ▾, không chấm, không chữ Connected hay Keeps running, không giờ; chữ đầy đủ (Connected · Keeps running on Host · 3 h 59 m left) ở dòng đầu menu Session và vùng status ẩn cho trình đọc màn hình. Đứt: một chấm đỏ, đang nối lại: chấm vàng (#t-noi), title và aria-label nói rõ trạng thái, bấm là Reconnect; dải FR-66 vẫn báo. Giờ còn lại chỉ hiện khi dưới 15 phút, kèm Extend. Không còn nút Ports trên thanh: Ports chỉ là tab (panel, và luôn có ở bố cục editor), Bảng lệnh Forward a Port mở tab đó; hàng tab tràn thì cuộn ngang, cụm và nút Terminals to panel không bị đẩy ra; iframe ttyd không đổi chỗ trong DOM; cụm đổi hàng thì giữ focus"
-scope = ["ssh/trang.html", "ssh/trang.css", "ssh/js/*", "tests/e2e_b2_bam.cjs", "tests/e2e_b2_bam.sh", "tests/e2e_b2_chup.cjs"]
+scope = ["man/ssh/trang/*.html", "man/ssh/trang/*.css", "man/ssh/trang/js/*", "tests/e2e_b2_bam.cjs", "tests/e2e_b2_bam.sh", "tests/e2e_b2_chup.cjs"]
 receipt_cmd = "node --test --test-name-pattern='^AC-150 ' tests/ssh_hanh_vi.test.cjs tests/ssh_trang.test.cjs"
 falsifier = "khi trạng thái là Connected mà hàng tab có bất kỳ phần tử trạng thái nào hiện ra (chấm, chữ Connected hay Keeps running, giờ còn lại từ 15 phút trở lên); đứt hay đang nối lại mà không có chấm, chấm không đỏ (đứt) hay vàng (đang nối lại), title hoặc aria-label của chấm thiếu chữ trạng thái, bấm chấm không Reconnect, hay dải FR-66 mất; giờ dưới 15 phút mà không hiện kèm Extend; dòng đầu menu Session không có chữ đầy đủ; còn #dau hay #t-cong trong trang; cụm nằm ở hàng không phải hàng tab trên cùng, #ttabs về panel mà đứng sau cụm; chưa có Phiên mà cụm vẫn hiện; bố cục editor không còn đường chuột tới Ports; đổi hàng làm mất focus của Session ▾; đo thật: tests/e2e_b2_bam.sh trên Mac có dòng HONG (gồm 1024 px, 13 tệp: tab không cuộn, cụm hay nút Terminals to panel bị đẩy ra ngoài)"
 needs = ["machine"]
