@@ -950,6 +950,9 @@ export function keepFocus(doc = D(), MO = W.MutationObserver) {
   const check = () => {
     const a = doc.activeElement, el = st.last;
     if (!el || el.isConnected || (a && a !== doc.body && a !== doc.documentElement)) return null;
+    // AC-681 (FR-312): khung của màn đang ẩn không trả focus (WKWebView: focus() trong khung ẩn vẫn giành phím của terminal SSH).
+    // Dấu giữ lại: màn hiện lại thì lần vẽ lại kế tiếp hay khung nhận focus (focus của window) trả con trỏ như cũ.
+    if (khungAn()) return null;
     st.last = null;
     const all = [...doc.querySelectorAll(FOCUSABLE)].filter((x) => !x.disabled && x.isConnected);
     let hit = all.filter((x) => focusKey(x) === st.key);
@@ -961,6 +964,7 @@ export function keepFocus(doc = D(), MO = W.MutationObserver) {
     return hit[0];
   };
   doc.addEventListener('focusin', (e) => note(e.target), true);
+  const win = doc.defaultView || W; if (win && typeof win.addEventListener === 'function') win.addEventListener('focus', () => check());
   if (typeof MO === 'function') { try { new MO(() => check()).observe(doc.documentElement || doc.body, { childList: true, subtree: true }); } catch { /* không theo dõi được */ } }
   doc.__jigKeepFocus = { check, note };
   return doc.__jigKeepFocus;
