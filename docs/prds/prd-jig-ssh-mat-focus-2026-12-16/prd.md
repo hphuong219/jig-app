@@ -35,3 +35,6 @@ XÉT: xet/jig-svc-jenkins-xet.md, xet/jig-svc-cho-xet.md.
 | AC-684 | POLL 45, tip «every 45 s»; argoTick bỏ qua khi màn ẩn; e2e tests/e2e_jk_argo_wk.js ngưỡng ≤ 60000 ms; chú thích README/client.py cập nhật | Đồng hồ giả: có /jenkins/hang trước 45 s hoặc không có ở 46 s; màn SSH 30 s mà có /jenkins/argo; tip còn «10 s» | jig-svc-jenkins |
 | AC-685 | POLL_S 45, BG_S 45; chip và câu rỗng «every 45 s»; AC-459 siết đếm đúng số lượt | Màn mở: GET /cho/doc trước 45 s hoặc không đúng 1 GET ở 45 s; màn ẩn: 10×45 s không đúng 10 GET ?nen=1; cửa sổ ẩn/hộp mở mà có GET; chữ khác «every 45 s» | jig-svc-cho |
 Hai chủ không chung tệp, chạy song song với AC-681..683.
+
+### Sau LÀM AC-682 (lead chấp nhận)
+- Thao tác chủ đích gọi từ terminal (Reveal `hien-cay`, F2/Rename `batNhap`) vẫn focus cây (cờ `ep`); chỉ tin `tep` tự tới mới bị chặn khi đang ở terminal.
