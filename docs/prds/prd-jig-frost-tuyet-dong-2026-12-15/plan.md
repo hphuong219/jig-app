@@ -46,3 +46,19 @@ Chỉ khai vào `.shield/units.toml` lúc giao LÀM từng AC (bài học 2026-1
 | 3 | AC-678 | jig-svc-vo | S | 677 | shell.html: bồi theo box-shadow px + currentTime của .gan/.giua; nới mặt nạ ~98% | khung_tuyet_dong «AC-678» | Chromium: đống ở x bông chạm |
 Đường găng: 676 → 677 → 678 (cùng shell.html). Sau cùng: mang về feat/frost-tuyet-set (cherry-pick).
 Authority thử tay Mac: tuyết nhấp nhô, mọc không đều; mở ngăn kéo MR/Pod logs thì tuyết ẩn; Git tick 1 MR cuộn hết khi tuyết đầy (Q-T12).
+
+## Vòng 3 — AC-679 người lao công dọn tuyết (2026-12-16)
+Lead lập từ XÉT vo (hook guard_chu không nhận kiểu LẬP PLAN).
+
+| AC | Chủ | Phụ thuộc | Thứ tự | e2e |
+|---|---|---|---|---|
+| AC-679 | jig-svc-vo | AC-676..678 (df36681) | 1 | QA Chromium trang tĩnh: chụp 0/1,25/2,5/3,75/5 s qua `jigQuetThu(ms)`; Authority thử tay Mac |
+
+Chỗ sửa (shell.html ở ../jig-app-td-241):
+- :546 onclick nút `#rail-tuyet` → hàm `quet()`; :1374 lệnh bảng đã gọi `nt.click()` nên đi cùng đường.
+- :532 `goDong`, :525-531 `taoDong(false)`: giữ làm đường «như thường» (D-T19) và bước cuối của quét.
+- :519 `chayDong`: KHÔNG dừng trong lúc quét (D-T17); vẽ người sau khi vẽ heightmap.
+- :551 cạnh `jigDongThu`: thêm `globalThis.jigQuetThu(ms)`.
+- Test `tests/khung_tuyet_dong.test.cjs`: nới :397 (rAF chỉ trong `quet`); :302-318, :432-443 giữ xanh; thêm ca rAF giả cho AC-679.
+Bẫy: không thêm ca vào khung_midnight (khung_storm:525), không sửa frost.css (khung_storm:524), không đổi chuỗi `bat` (khung_storm:118); kiem_mau/kiem_icon quét JS trong shell.
+Đường găng: một AC, không song song.
