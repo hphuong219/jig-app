@@ -245,7 +245,7 @@ Các FR dưới đây dựng lại từng màn **bên trong thư mục của mà
 - **Cho** hộp duyệt (Q-M3, chốt 30/11 theo prototype), **thì** hộp chỉ có những gì prototype vẽ: tiêu đề, câu, danh sách build, ô lý do (Reject), gõ env (PREPROD, PROD), mã, callout PROD. Bỏ khỏi hộp và khỏi luồng duyệt của Waiting: kết quả gate và việc khoá Approve khi gate chưa qua, cảnh báo thiếu secret và `Approve anyway…`, mục *Changes to approve* (FR-53). Cầu bỏ chặn duyệt theo gate ở đường duyệt của Waiting; Activity vẫn ghi như cũ.
 - **Cho** build có input mang tham số hay nhiều input (nhánh dữ liệu prototype không sinh, L2), **thì** hàng không có ô tích, ghi `Answer in Jenkins` kèm link như 1.22.
 
-#### FR-177: Đọc lại 30 giây, giữ lựa chọn
+#### FR-177: Đọc lại 30 giây, giữ lựa chọn — **thay bởi D-F2 (45 s), 2026-12-16**
 - **Cho** tab Jenkins đang mở, **thì** đọc lại build chờ mỗi 30 giây; tạm dừng khi có hộp đang mở hay cửa sổ ẩn. `Refresh` đọc ngay cả GitLab và Jenkins, nút thành `Reading…`; xong toast `Read GitLab and Jenkins just now`.
 - **Cho** lần đọc mang build mới ở env đang xem, **thì** hàng mới trượt vào nền vàng nhạt với badge `new` và toast `<N> new build(s) waiting on <ENV> — selected for you`.
 - **Cho** build đang hiện mà người khác đã xử lý, **thì** hàng mờ, ô tích bỏ và khoá, nút thay bằng badge `Approved by <Name>` / `Rejected by <Name>`, giữ 1,5 giây rồi trượt ra; toast ghi cùng tên người, không ghi `someone else` (§9 M-W3). Cầu phải đọc được người xử lý; không đọc được thì badge `Approved elsewhere` / `Rejected elsewhere`.
@@ -867,3 +867,5 @@ Mỗi màn một agent đọc hết prototype của màn đó và đối chiếu
 `kiem-ke/khung.md` · `cho.md` · `jenkins.md` · `git.md` · `argo.md` · `secret.md` · `ssh.md` · `api.md` · `setup.md`
 
 Số dòng `tệp:dòng` trong kiểm kê trỏ vào worktree `factory-agent-jig-ui` (nhánh `jig-1.21.4`, `7eb3fa4`); kiểm lại khi mã đổi.
+
+> **2026-12-16:** chu kỳ đọc lại đổi thành 45 s, SM-JA2 ≤ 60 s — xem `prd-jig-ssh-mat-focus-2026-12-16/prd.md` «Đợt 2» (D-F1..F3).
