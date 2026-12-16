@@ -5102,3 +5102,14 @@ title = "Git và Waiting không còn Approve MR (2.4.2, dafe8d2): không nút, k
 scope = ["man/git/**", "nguon/gitlab/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-686 man/git/tests/gl_lenh.py"
 falsifier = "Còn nút/lệnh Approve ở Git hay Waiting; gl_cmd còn gửi POST …/approve hay …/unapprove"
+
+[[unit]]
+id = "AC-687"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+title = "make check chạy test song song (Authority 2026-12-16): check-tinh tuần tự, check-song là make con -j$(CHECK_J) -O, mỗi test một đích kt/… giữ dòng \\tpython3 tests/…; CHECK_J mặc định nproc/2 tối đa 8, CHECK_J=1 tuần tự; tập lệnh trùng bản tuần tự; check ~3,3 phút thay ~10"
+scope = ["Makefile", "tests/check_song.py", "tests/LOI", "README.md"]
+receipt_cmd = "python3 tests/check_song.py"
+falsifier = "Một test exit 1 mà check song song vẫn exit 0; một tệp có trong check tuần tự mà vắng ở song song; tập lệnh CHECK_J=1 khác CHECK_J=4; bỏ -O làm lời in các test xen nhau"
