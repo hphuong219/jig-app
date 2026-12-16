@@ -20,3 +20,4 @@ man/jenkins/tests/tim_ten.py  # AC-555 tim-du-an nhận tên repo trần (FR-291
 man/jenkins/tests/mr_ngoai_nhom.py  # AC-557 MR của repo ngoài nhóm GitLab của Project (FR-291)
 man/jenkins/tests/jenkins_ghi_prod.py  # AC-375 (D-77) ghi PROD không chốt phiên PROD: /ke-hoach, /chay, /jenkins/replay, Rebuild chỉ gõ PROD và mã; Activity nguon=jenkins, tu_choi (AC-389)
 man/jenkins/tests/waiting_quyen.py  # AC-603 C-PROD-2 (374b): đệm quyền submit ở cầu 10 phút, khoá id user, kiểm nền khi quá 60 s; lượt poll không gọi Jenkins thêm
+man/jenkins/tests/waiting_cum.py  # AC-359, AC-360 (FR-231), AC-412 (D-80), AC-603 (D-112)

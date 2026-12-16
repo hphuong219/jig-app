@@ -20,3 +20,4 @@
 
 ## Đang dở
 - 2026-12-02 [AC-342] Đo 1:1 drawer Trigger trên WebKit chưa làm (có thể lệch: option thêm, [data-tgl]).
+- 2026-12-16 [AC-359] waiting_cum.py (AC-359/360/412/603) nay chạy trong make test-man MAN=jenkins qua man/jenkins/tests/TESTS; test mới của màn phải khai ở TESTS, không thì make check bỏ sót. Chạy test cần env -u GITLAB_LOGIN_TOKEN -u GITLAB_LOGIN_SLOT -u GITLAB_LOGIN_EXPIRES.
