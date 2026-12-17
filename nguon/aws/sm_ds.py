@@ -29,6 +29,10 @@ QUYEN_TTL = 600  # giây: kết quả simulate theo (profile, role) — PRD bỏ
 _quyen: dict[str, dict] = {}  # AC-383: profile -> {"role", "luc", "ghi": {arn: {...}}, "hoc": {tên: {...}}}; chỉ tên, ARN, cờ, lý do
 _quyen_khoa = threading.Lock()
 _quyen_chay: set[str] = set()  # AC-383: profile đang chạy `quyen` ở nền (trang hỏi lại /sm/ds mỗi 1,5 giây: không chạy chồng)
+# AC-700 (E-S8): lượt `quyen` đang chạy theo (profile, role) → (thế hệ lúc bắt đầu, Event, kết quả hay ngoại lệ, ARN); người đến sau cùng khoá, cùng thế hệ,
+# ARN nằm trong lượt đó thì chờ Event (không giữ _quyen_khoa lúc chờ, D-129). Thế hệ theo profile (khoá None: forget() cả Mac) tăng ở forget().
+_quyen_bay: dict[tuple[str, str], tuple[tuple[int, int], threading.Event, dict, frozenset]] = {}
+_quyen_the_he: dict[str | None, int] = {}
 
 
 def _run(*args: str, limit: int = 120) -> tuple[int, str, str]:
@@ -104,14 +108,51 @@ def peek(profile: str, role_arn: str, arns: list[str]) -> dict | None:
         return {a: dict(e["ghi"][a]) for a in arns}
 
 
+def _gen(profile: str) -> tuple[int, int]:
+    """AC-700: thế hệ bản nhớ quyền của profile (forget cả Mac, forget profile). Gọi khi giữ _quyen_khoa."""
+    return _quyen_the_he.get(None, 0), _quyen_the_he.get(profile, 0)
+
+
 def permissions(profile: str, region: str, arns: list[str], role_arn: str = "") -> dict:
-    """{arn: {"ghi": True|False|None, "ly_do"}}: bản nhớ, không có thì một lượt `quyen`. Lỗi lệnh (SSO, quá giờ) → ghi None, không nhớ."""
+    """{arn: {"ghi": True|False|None, "ly_do"}}: bản nhớ, không có thì một lượt `quyen`. Lỗi lệnh (SSO, quá giờ) → ghi None, không nhớ.
+    AC-700: một lượt mỗi (profile, role) tại một lúc; người đến sau nhận đúng kết quả (hay ngoại lệ) của lượt đó. Sau forget() không gộp vào lượt cũ,
+    lượt cũ không ghi bản nhớ (E-S8)."""
     arns = sorted({a for a in arns if a})
     if not arns:
         return {}
     seen = peek(profile, role_arn, arns)
     if seen is not None:
         return seen
+    k = (profile, role_arn)
+    with _quyen_khoa:
+        g0, bay = _gen(profile), _quyen_bay.get(k)
+        if bay and bay[0] == g0 and set(arns) <= bay[3]:
+            ev, hold = bay[1], bay[2]
+            chu = False
+        else:
+            ev, hold, chu = threading.Event(), {}, True
+            if not bay or bay[0] != g0:
+                _quyen_bay[k] = (g0, ev, hold, frozenset(arns))
+    if not chu:
+        ev.wait()
+        if "loi" in hold:
+            raise hold["loi"]
+        return {a: dict(hold["kq"][a]) for a in arns}
+    try:
+        hold["kq"] = _check(profile, region, arns, role_arn, g0)
+        return {a: dict(v) for a, v in hold["kq"].items()}
+    except BaseException as e:
+        hold["loi"] = e
+        raise
+    finally:
+        with _quyen_khoa:
+            if k in _quyen_bay and _quyen_bay[k][1] is ev:
+                del _quyen_bay[k]
+        ev.set()
+
+
+def _check(profile: str, region: str, arns: list[str], role_arn: str, g0: tuple[int, int]) -> dict:
+    """Một lượt `quyen` (simulate, không PutSecretValue); ghi bản nhớ chỉ khi chưa forget() từ lúc bắt đầu (g0)."""
     args = ["quyen", "--profile", profile, "--region", region or "ap-southeast-1"]
     for a in arns:
         args += ["--arn", a]
@@ -130,10 +171,11 @@ def permissions(profile: str, region: str, arns: list[str], role_arn: str = "") 
         g = x.get("ghi") if isinstance(x.get("ghi"), bool) else None
         res[a] = {"ghi": g, "ly_do": str(x.get("ly_do") or ("" if g else "Permission not checked."))[:300]}
     with _quyen_khoa:
-        e = _entry(profile, role_arn)  # khoá theo danh tính người gọi đưa (sts của AC-355), không theo ARN IAM lệnh in ra
-        e["ghi"].update(res)
-        e["luc"] = time.time()
-    return {a: dict(v) for a, v in res.items()}
+        if _gen(profile) == g0:  # AC-700: Refresh giữa lượt thì kết quả chỉ về người đã hỏi, không vào bản nhớ
+            e = _entry(profile, role_arn)  # khoá theo danh tính người gọi đưa (sts của AC-355), không theo ARN IAM lệnh in ra
+            e["ghi"].update(res)
+            e["luc"] = time.time()
+    return res
 
 
 def check_later(profile: str, region: str, arns: list[str], role_arn: str = "") -> None:
@@ -170,6 +212,7 @@ def learned(profile: str) -> dict:
 
 def forget(profile: str | None = None) -> None:
     with _quyen_khoa:
+        _quyen_the_he[profile] = _quyen_the_he.get(profile, 0) + 1  # AC-700: lượt `quyen` đang chạy không ghi, request sau không gộp vào nó
         if profile is None:
             _quyen.clear()
         else:

@@ -1296,6 +1296,9 @@ try:
         check("AC-383", "push_plan PROD: S1 quyen.ghi false kèm lý do, không tích sẵn; S2 ghi true",
               m.get(S1, {}).get("quyen", {}).get("ghi") is False and m[S1]["chon"] is False and "IAM policy" in m[S1]["quyen"]["ly_do"]
               and m.get(S2, {}).get("quyen", {}).get("ghi") is True, m)
+        cho_quyen()
+        check("AC-700", "push_plan PROD (luồng quyền sớm, skill + boto3 giả): xong thì không còn lượt `quyen` treo trong sm_ds._quyen_bay", not getattr(sm_ds, "_quyen_bay", {"cu": 1}),
+              getattr(sm_ds, "_quyen_bay", None))
         _codes.request.needed = False
         r = sm.sm_push(k["ma"], "PROD", "", [S1])
         check("AC-383", "Push S1 (ghi false): cầu từ chối «not allowed», không chạy upload --execute", "not allowed" in r.get("loi", "") and r.get("tu_choi") == [S1] and not ex, [r, ex])

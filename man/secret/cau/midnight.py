@@ -445,10 +445,22 @@ def push_plan(env: str, keys=None) -> dict:
         return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
+    if E == "PROD" and pr["prod"].get("trang_thai") == "san_sang":
+        owner.spawn(_rights_early, p, pr["prod"])  # AC-700: kiểm quyền ghi song song với dry-run; _push_rights gộp vào lượt `quyen` này (sm_ds.permissions)
     r = sm.sm_push_plan(E.lower(), p["id"], known=True, keys=keys)
     if E == "PROD" and r.get("muc"):
         _push_rights(p, r, pr["prod"])
     return {**r, "profile": p["id"], "env": E, **pr}
+
+
+def _rights_early(p: dict, prod: dict) -> None:
+    """AC-700 (E-S8): luồng nền của push_plan PROD: danh sách secret (đệm) rồi quyền ghi, ghi bản nhớ quyền dù dry-run hỏng hay bị khoá.
+    Lỗi chỉ vào nhật ký cầu; _push_rights tự hỏi lại (hay nhận cùng ngoại lệ khi gộp vào lượt này), như bản tuần tự."""
+    try:
+        rows = [dict(x) for x in secrets(p["id"]).get("own") or [] if x.get("env") == "PROD"]
+        _rights(p["id"], p["region"], rows, prod, wait=True)
+    except Exception as e:  # noqa: BLE001 — luồng nền: không để ngoại lệ thoát ra luồng trần
+        activity.log_event("QUYEN loi", type(e).__name__)
 
 
 def _push_rights(p: dict, r: dict, prod: dict) -> None:
