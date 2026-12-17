@@ -359,10 +359,11 @@ def parse_diff(text: str) -> dict:
     return found
 
 
-def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
+def sm_push_plan(env: str, profile: str, known: bool = False, keys: list[str] | None = None) -> dict:
     """Dry-run upload của skill: so tệp hiện tại với AWS, chưa ghi gì. Key làm mất dữ liệu trên AWS thì bỏ tick sẵn.
     known: người gọi đã có nguồn của profile (Setup, `locate`, tên; màn Midnight, M-SM5) nên không đòi aws.measured: luồng `locate` nền ghi đè
-    measured bất cứ lúc nào (D-76 S5). Trang 1.22 (/sm/day-lap) vẫn đòi profile mà `locate` đã chứng minh."""
+    measured bất cứ lúc nào (D-76 S5). Trang 1.22 (/sm/day-lap) vẫn đòi profile mà `locate` đã chứng minh.
+    keys (AC-698): skill chỉ so các secret này (--keys); người gọi đã kiểm keys có trong tệp (midnight.push_plan)."""
     if env not in config.SM_ENV or not config.PROFILE.match(profile) or not (known or profile in aws.measured.get(env, ())):
         return {"loi": "Locate has not confirmed that this profile holds secrets for this environment. Find profiles again."}
     file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
@@ -370,13 +371,15 @@ def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
         return {"loi": f"No secret file for {env} yet."}
     plan = config.ROOT / "plans" / "upload_plan.json"
     with plan_file(plan):
-        rc, log = aws.run_sm("upload", "--profile", profile, "--file", str(file))
+        rc, log = aws.run_sm("upload", "--profile", profile, "--file", str(file), *(("--keys", ",".join(keys)) if keys else ()))
         if rc != 0 or not plan.is_file():
             return {"loi": "Could not compare with AWS. See the log. SSO has usually expired.", "log": log}
         text = plan.read_text(encoding="utf-8")
     job_plan = json.loads(text)
     if Path(job_plan.get("file", "")).resolve() != file.resolve() or job_plan.get("profile") != profile:
         return {"loi": "Plan file does not match the environment or profile. Build it again.", "log": log}
+    if keys and {i["secret_key"] for i in job_plan["items"]} != set(keys):  # E-S2: key mất khỏi tệp giữa /sm/luu và /sm/day-thu (Fetch chen)
+        return {"loi": "Some keys are not in this file. Reload the page.", "log": log}
     vals = {e["secret_key"]: e.get("secret_value") for e in json.loads(file.read_text(encoding="utf-8"))}
     item = []
     for i in job_plan["items"]:

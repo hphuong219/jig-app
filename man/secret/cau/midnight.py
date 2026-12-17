@@ -420,18 +420,32 @@ def fetch(d: dict) -> dict:
             **({"bo_qua": skipped} if skipped else {})}
 
 
-def push_plan(env: str) -> dict:
-    """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi."""
+def _one_key(env: str, keys) -> bool:
+    """AC-698 (E-S1): keys của Save and push là list đúng 1 tên secret hợp lệ, có trong tệp secret hiện tại của env."""
+    if not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str) or not SECRET_NAME.match(keys[0]):
+        return False
+    try:
+        data = json.loads(Path(file_path(env)).read_text(encoding="utf-8"))
+        return any(isinstance(e, dict) and e.get("secret_key") == keys[0] for e in data)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def push_plan(env: str, keys=None) -> dict:
+    """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi.
+    keys (AC-698, Save and push một field): chỉ dry-run đúng secret đó; None là cả tệp (tab Push)."""
     E = env.upper()
     if E.lower() not in config.SM_ENV:
         return {"loi": "Invalid environment."}
+    if keys is not None and not _one_key(E, keys):
+        return {"loi": "Invalid request."}
     pr = {"prod": prod_row()} if E == "PROD" else {}  # AC-382: C-PROD-1 của AWS PROD, trang tắt Push kèm lý do
     p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
     if not p or p["status"] != "ok":
         return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
-    r = sm.sm_push_plan(E.lower(), p["id"], known=True)
+    r = sm.sm_push_plan(E.lower(), p["id"], known=True, keys=keys)
     if E == "PROD" and r.get("muc"):
         _push_rights(p, r, pr["prod"])
     return {**r, "profile": p["id"], "env": E, **pr}

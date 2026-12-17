@@ -1035,7 +1035,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     if (!prodOk(E)) return stop(JIG.prodGate(PRODA, undefined, 'write').why); // AC-382: trạng thái AWS PROD đổi lúc hộp đang mở
     const r1 = await JIG.post('/sm/luu', { env: E.toLowerCase(), thay: { [s.key]: { [f.ten]: val } }, xac_nhan: E }); val = '';
     if (r1.loi) return stop(r1.loi);
-    const k = await JIG.post('/sm/day-thu', { env: E });
+    const k = await JIG.post('/sm/day-thu', { env: E, keys: [s.key] }); // AC-698: dry-run đúng secret này
     if (k.khoa) return stop(`Saved to the file, not pushed: ${E} needs profile ${k.khoa.profile || '?'}. Sign in on the Secrets tab, then push from Push to AWS.`);
     if (k.loi) return stop('Saved to the file, not pushed: ' + k.loi);
     const mm = (k.muc || []).find((y) => y.key === s.key);
