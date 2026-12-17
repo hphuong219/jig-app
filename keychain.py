@@ -11,14 +11,22 @@ Biến cho test và e2e (không bao giờ chạm Keychain thật):
   JIG_KEYCHAIN      đường keychain riêng (e2e: keychain tạo bằng `security create-keychain`). Không đặt: keychain mặc định.
   JIG_KEYCHAIN_SERVICE  tên dịch vụ riêng của jig-fork: token vào Keychain thật dưới tên đó.
 Không in, không ghi nhật ký value nào. Câu lỗi chỉ có lý do, không có stderr thô của `security`.
+
+AC-502 (D-111): cầu đệm theo tên token chỉ cờ có/không và exp (giây epoch của JWT), không bao giờ đệm value. info() trả mục đệm khi còn trong
+TTL (đồng hồ tường, chặn lùi: đồng hồ lùi hay máy ngủ là trượt); has() dùng info(). get() luôn đọc `security` rồi cập nhật đệm. Thế hệ theo tên:
+lượt đọc chụp thế hệ trước `security`, chỉ ghi khi còn khớp, nên put/delete/forget chen giữa không bị bản cũ đè lại (E-K5). Lỗi Keychain không vào
+đệm (E-K3). Kho thử (test_store) không đệm (E-K8).
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 OWN_SERVICE = os.environ.get("JIG_KEYCHAIN_SERVICE", "")  # jig-fork (build-app.sh --fork): Keychain thật, mục riêng, không chạm token của Jig
@@ -30,6 +38,11 @@ NO_EXPORT = frozenset({"ARGO_PROD_TOKEN"})
 NOT_FOUND = 44  # errSecItemNotFound: `security` thoát mã 44
 READ_TIMEOUT = 20
 WRITE_TIMEOUT = 120  # macOS có thể hỏi người dùng Allow/Deny: chờ người bấm
+TTL = 20  # AC-502: giây giữ cờ có/không và exp trong cầu (test gán lại được)
+_now = time.time  # đồng hồ tường, chốt lúc nạp; test gán lại
+_nho: dict = {}  # tên → (co: bool, exp: float | None, luc: float). Không value (D-111)
+_gen: dict = {}  # tên → thế hệ; forget tăng, lượt đọc chỉ ghi khi thế hệ còn khớp (E-K5)
+_khoa = threading.Lock()
 
 
 class KeychainError(RuntimeError):
@@ -104,26 +117,79 @@ def _check_name(name: str) -> None:
         raise KeychainError("Unknown token name.")
 
 
+def _exp(v: str) -> float | None:
+    """Trường exp của JWT (giây epoch). Không phải JWT (PAT GitLab, user:token Jenkins) hay giải hỏng thì None (E-K7). Không giữ value."""
+    try:
+        part = v.split(".")[1]
+        e = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
+        return float(e) if isinstance(e, (int, float)) and not isinstance(e, bool) else None
+    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _ghi(name: str, v: str, g0: int) -> None:
+    """Ghi cờ và exp của lượt đọc vừa xong, chỉ khi không có put/delete/forget nào chen vào từ lúc chụp g0 (E-K5)."""
+    with _khoa:
+        if _gen.get(name, 0) == g0:
+            _nho[name] = (bool(v), _exp(v) if v else None, _now())
+
+
+def _info_of(name: str, v: str) -> dict:
+    return {"co": bool(v), "exp": _exp(v) if v else None}
+
+
 def get(name: str) -> str:
-    """Value, hoặc "" khi Keychain không có mục này. Lỗi khác (Deny, khoá) thì KeychainError."""
+    """Value, hoặc "" khi Keychain không có mục này. Lỗi khác (Deny, khoá) thì KeychainError. Luôn đọc `security`; đọc được thì cập nhật đệm cờ/exp."""
     _check_name(name)
     f = test_store()
     if f:
         return str(_store_read(f).get(name, ""))
+    with _khoa:
+        g0 = _gen.get(name, 0)
     r = _run(["find-generic-password", "-s", SERVICE, "-a", name, "-w", *_keychain()])
     if r.returncode == NOT_FOUND:
+        _ghi(name, "", g0)
         return ""
     if r.returncode:
         raise KeychainError(_reason(r.returncode, r.stderr))
-    return r.stdout.rstrip("\n")
+    v = r.stdout.rstrip("\n")
+    _ghi(name, v, g0)
+    return v
 
 
-def has(name: str) -> bool:
-    """Chỉ có hay không. Value không rời khỏi hàm này. Keychain lỗi thì coi như không có."""
+def info(name: str, fresh: bool = False) -> dict:
+    """{"co": bool, "exp": float | None}. Không trả value, không ném KeychainError (lỗi thì «không có» và bỏ mục đệm). fresh: bỏ qua đệm.
+    Tên lạ thì KeychainError như get."""
+    _check_name(name)
+    f = test_store()
+    if f:
+        return _info_of(name, str(_store_read(f).get(name, "")))
+    if not fresh:
+        with _khoa:
+            m = _nho.get(name)
+            if m and 0 <= _now() - m[2] < TTL:
+                return {"co": m[0], "exp": m[1]}
     try:
-        return bool(get(name))
+        return _info_of(name, get(name))
     except KeychainError:
-        return False
+        with _khoa:
+            _nho.pop(name, None)
+        return {"co": False, "exp": None}
+
+
+def forget(name: str | None = None) -> None:
+    """Bỏ đệm của một tên (None: mọi tên) và tăng thế hệ, để lượt đọc đang chạy không ghi lại bản cũ."""
+    if name is not None:
+        _check_name(name)
+    with _khoa:
+        for n in (NAMES if name is None else (name,)):
+            _gen[n] = _gen.get(n, 0) + 1
+            _nho.pop(n, None)
+
+
+def has(name: str, fresh: bool = False) -> bool:
+    """Chỉ có hay không. Value không rời khỏi hàm này. Keychain lỗi thì coi như không có. Qua đệm của info (AC-502), fresh thì đọc thật."""
+    return info(name, fresh)["co"]
 
 
 def put(name: str, value: str) -> None:
@@ -141,9 +207,12 @@ def put(name: str, value: str) -> None:
     line = f"add-generic-password -U -s {SERVICE} -a {name} -X {value.encode('utf-8').hex()}"
     if target:
         line += f' "{target[0]}"'
-    r = _run(["-i"], stdin=line + "\n", timeout=WRITE_TIMEOUT)
-    if get(name) != value:
-        raise KeychainError(_reason(r.returncode or 1, r.stderr))
+    try:
+        r = _run(["-i"], stdin=line + "\n", timeout=WRITE_TIMEOUT)
+        if get(name) != value:
+            raise KeychainError(_reason(r.returncode or 1, r.stderr))
+    finally:
+        forget(name)  # AC-502: sau lệnh security, kể cả khi đọc lại ném
 
 
 def delete(name: str) -> None:
@@ -155,9 +224,12 @@ def delete(name: str) -> None:
         k.pop(name, None)
         _store_write(f, k)
         return
-    r = _run(["delete-generic-password", "-s", SERVICE, "-a", name, *_keychain()])
-    if r.returncode not in (0, NOT_FOUND):
-        raise KeychainError(_reason(r.returncode, r.stderr))
+    try:
+        r = _run(["delete-generic-password", "-s", SERVICE, "-a", name, *_keychain()])
+        if r.returncode not in (0, NOT_FOUND):
+            raise KeychainError(_reason(r.returncode, r.stderr))
+    finally:
+        forget(name)  # AC-502: sau lệnh security
 
 
 def export_env() -> None:

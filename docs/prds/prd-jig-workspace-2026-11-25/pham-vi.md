@@ -144,6 +144,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `sso._ver_nho`, `sso._ver_lock` (PRD giảm gọi FR-316, AC-705: `nguon/aws/sso.py`) | cả Mac | nhớ phiên bản AWS CLI của Sign in theo (đường thật, mtime, cỡ tệp `aws`), một mục; chỉ đường, mtime, cỡ và cặp phiên bản, không token | quét mã |
 | `prod_access._dang_ky`, `prod_access._cache`, `prod_access._dang`, `prod_access._gen`, `prod_access._lock` (PRD bỏ phiên PROD FR-233: `cau/prod_access.py`) | cả Mac, khoá theo (nguon, workspace) | sổ phép kiểm C-PROD-1 và hàm co («đã cấu hình», FR-242) của 4 chủ nguồn; bộ đệm dòng C-PROD-1 (60 s khi tốt, 15 s khi lỗi), chỉ giữ khoá C-PROD-1, không token, không value; forget() xoá và tăng thế hệ | quét mã; `man/setup/tests/prod_access.py` |
 | `export._dk`, `export._dang`, `export._them`, `export._luot`, `export._kq` (AC-715) | cả Mac | một lượt devops_xuat tại một lúc; lượt nền gộp «chạy thêm», setup_export chờ đúng lượt của mình; tắt chia sẻ chờ lượt đang chạy rồi mới gỡ tệp | `man/setup/tests/xuat_khoa.py` |
+| `keychain._nho`, `keychain._gen`, `keychain._khoa` (AC-502) | cả Mac | cờ có/không và exp theo tên token, TTL 20 s đồng hồ tường có chặn lùi; không value (D-111); thế hệ theo tên, chỉ ghi khi khớp; put/delete/forget/Check everything bỏ | `man/setup/tests/keychain_dem.py` |
 
 ## 4. Tệp trên đĩa hai Project có thể cùng ghi
 | Tệp | Trước | Nay | Phép thử giữ |
