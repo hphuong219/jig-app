@@ -353,12 +353,14 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
     if det.get("_loi"):
         return {"loi": det["_loi"]}
     env, items = envs.pop(), []
-    for u in urls:
+
+    def kiem(u: str):
+        """Kiểm thuần trên det (không gọi Jenkins): (câu từ chối | None, repo, d, failed, names, off)."""
         d, (e, repo) = det.get(u) or {}, owned[u]
         if d.get("loi"):
-            return {"loi": f"{repo}: {d['loi']}"}
+            return f"{repo}: {d['loi']}", repo, d, "", [], []
         if d.get("dang"):
-            return {"loi": f"{repo} #{d.get('so')} is still running. Replay only reruns a finished build."}
+            return f"{repo} #{d.get('so')} is still running. Replay only reruns a finished build.", repo, d, "", [], []
         tt, _ = bang.status_of(str(d.get("kq") or ""), d)
         st, cur, _, _ = bang.steps(e, tt, d, wf.stage_names(u))
         failed = next((s["n"] for s in st if s["st"] == "fail"), "")
@@ -366,15 +368,26 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
         names = [s.get("ten") or "" for s in d.get("stages") or []]
         if kind == "replay":
             if tt != "failed" or why["loai"] not in ("lcov", "sonar"):
-                return {"loi": f"{repo} #{d.get('so')} did not fail at SonarQube, so Replay would not help. Rebuild it instead."}
-            off = bang.skip_names(names, bang.group(repo) == "web")
-        else:
-            if tt != "failed" or why["sua"] != "helm" or failed not in names:
-                return {"loi": f"{repo} #{d.get('so')} did not fail at Helm Deploy, so Retrigger Helm is not offered."}
-            at = names.index(failed)  # cùng luật với nút trên hàng (vi_sao.fix_of): tắt mọi stage trước stage deploy hỏng
-            off = [n for n in names[:at] if n and not bang.SYNTH.search(n)]
-            if not off:
-                return {"loi": f"{repo} #{d.get('so')}: no stage before {failed} to reuse. Rebuild it instead."}
+                return f"{repo} #{d.get('so')} did not fail at SonarQube, so Replay would not help. Rebuild it instead.", repo, d, failed, names, []
+            return None, repo, d, failed, names, bang.skip_names(names, bang.group(repo) == "web")
+        if tt != "failed" or why["sua"] != "helm" or failed not in names:
+            return f"{repo} #{d.get('so')} did not fail at Helm Deploy, so Retrigger Helm is not offered.", repo, d, failed, names, []
+        at = names.index(failed)  # cùng luật với nút trên hàng (vi_sao.fix_of): tắt mọi stage trước stage deploy hỏng
+        off = [n for n in names[:at] if n and not bang.SYNTH.search(n)]
+        if not off:
+            return f"{repo} #{d.get('so')}: no stage before {failed} to reuse. Rebuild it instead.", repo, d, failed, names, off
+        return None, repo, d, failed, names, off
+
+    checked = {u: kiem(u) for u in urls}
+    views: dict = {}
+    if kind == "replay":  # AC-692: một tiến trình con đọc trang Replay của mọi build tới build đầu trượt kiểm (không đọc build sau nó)
+        cut = next((i for i, u in enumerate(urls) if checked[u][0]), len(urls))
+        views = wf.replay_views(urls[:cut]) if cut else {}
+    for u in urls:  # lượt 2 theo thứ tự build: lỗi trả về là lỗi đầu tiên theo thứ tự như bản tuần tự (E-J17)
+        refuse, repo, d, failed, names, off = checked[u]
+        if refuse:
+            return {"loi": refuse}
+        if kind == "helm":
             v = wf.restart_view(u)  # cách của nút Restart from Stage: Jenkins dùng lại tham số và script của build gốc
             if v.get("loi"):
                 return {"loi": f"{repo}: {v['loi']}"}
@@ -386,7 +399,7 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
             items.append({"url": u, "repo": repo, "so": d.get("so"), "tag": "", "bo": off, "web": bang.group(repo) == "web", "diff": [], "tiep": v.get("tiep"),
                           "moi_hon": newest if newest and d.get("so") and newest > d["so"] else None, "nap_them": 0, "stage": failed})
             continue
-        v = wf.replay_view(u)
+        v = views.get(u) or {}
         if v.get("loi"):
             return {"loi": f"{repo}: {v['loi']}"}
         if v.get("loi_script") or not v.get("script"):
