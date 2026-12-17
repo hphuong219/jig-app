@@ -68,7 +68,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `argo_hoi.tm()` | cả Mac | tmux trên socket `fa-cau-hoi`: chờ ô nhập của Claude, dán câu hỏi (dựng trong phạm vi Project của yêu cầu) bằng bracketed paste rồi xoá bộ đệm, tắt phiên khi Terminal không mở được | `tests/argo_hoi.py` |
 | `login.run_argo_login()` (FR-215: `nguon/argo/login.py`), `prod_session._argo_part()` | cả Mac | `owner.child_env` (vô hại) | quét mã |
 | `argo_hoi.to_clipboard()` | cả Mac | `pbcopy` chép câu hỏi đã che; không đọc Project (FR-215: trước dùng `ask.to_clipboard` của màn SSH) | `tests/argo_hoi.py` |
-| `project.searched()`, `export.run_export()` | Project, cả Mac | `owner.child_env` | quét mã |
+| `project.searched()`, `export._mot_luot()` (AC-715: gọi từ `run_export`, `_xuat_cho`) | Project, cả Mac | `owner.child_env` | quét mã |
 | `project.scan()`, `runner.live()`, `jenkins_cfm.find_project()`, `jenkins_cfm.wide_search()` | Project | Find của form workspace (M-ST15): `owner.spawn` quét mã song song với Jenkins; `live` chạy con trong nhóm tiến trình riêng với `owner.child_env` để Cancel giết hết; `live` đăng ký theo `id` tác vụ, Cancel của tác vụ → rc 131 (AC-474) | `man/setup/tests/tim_du_an.py` |
 | `project.scan_code()` | Project | `owner.child_env`: `quet_kha_nang.py --gitlab` chỉ nhận đường GitLab của các repo, không đọc Project (FR-141, 1.21) | quét mã |
 | `prod_session._run()` | cả Mac | gọi AWS CLI, không phải mã của Jig | quét mã |
@@ -141,6 +141,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
 | `sso.login`, `sso._child`, `sso._lock` (PRD Jig Midnight FR-201: `nguon/aws/sso.py`) | cả Mac | một lượt đăng nhập SSO mỗi lúc; chỉ giữ pha và mã thiết bị trong bộ nhớ, không token, không output | quét mã |
 | `sso._sts_memo`, `sso._sts_lock` (PRD bỏ phiên PROD FR-228: `nguon/aws/sso.py`) | cả Mac | nhớ kết quả sts 60 giây theo profile (rc, arn, account, luc), không token | quét mã |
 | `prod_access._dang_ky`, `prod_access._cache`, `prod_access._dang`, `prod_access._gen`, `prod_access._lock` (PRD bỏ phiên PROD FR-233: `cau/prod_access.py`) | cả Mac, khoá theo (nguon, workspace) | sổ phép kiểm C-PROD-1 và hàm co («đã cấu hình», FR-242) của 4 chủ nguồn; bộ đệm dòng C-PROD-1 (60 s khi tốt, 15 s khi lỗi), chỉ giữ khoá C-PROD-1, không token, không value; forget() xoá và tăng thế hệ | quét mã; `man/setup/tests/prod_access.py` |
+| `export._dk`, `export._dang`, `export._them`, `export._luot`, `export._kq` (AC-715) | cả Mac | một lượt devops_xuat tại một lúc; lượt nền gộp «chạy thêm», setup_export chờ đúng lượt của mình; tắt chia sẻ chờ lượt đang chạy rồi mới gỡ tệp | `man/setup/tests/xuat_khoa.py` |
 
 ## 4. Tệp trên đĩa hai Project có thể cùng ghi
 | Tệp | Trước | Nay | Phép thử giữ |

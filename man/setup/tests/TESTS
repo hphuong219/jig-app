@@ -9,5 +9,6 @@ man/setup/tests/setup_midnight.test.cjs  # AC-302 đến AC-306 phần trang
 man/setup/tests/setup_proto.test.cjs  # AC-308 phần Setup trên DOM giả (P1, P2, P4 không layout)
 man/setup/tests/confirm_muc.py  # AC-366 (FR-233): mức low+prod của API, bảng needs_code
 man/setup/tests/prod_access.py  # AC-364 (FR-233): sổ C-PROD-1 cau/prod_access.py
+man/setup/tests/xuat_khoa.py  # AC-715: một khoá xuất cho Setup và lượt nền
 # e2e WK trên Mac (make test-man không chạy: chay_test.py chỉ chạy .py, .test.cjs); AC-365, AC-419 (FR-233)
 tests/e2e_setup_prod_mac.sh  # vỏ mac.py (AC-615) cho e2e_setup_prod_wk.sh
