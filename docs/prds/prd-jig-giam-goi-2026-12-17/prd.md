@@ -1,6 +1,6 @@
 ---
 title: "Jig: giảm thời gian gọi — gom và song song ở Jenkins, Git, Secrets, Argo (+ Keychain, Waiting, lõi đệm)"
-status: v3.1 — v3 đã sửa theo review-lead.md; v3.1 sửa theo xet-v3/ (8 chủ soát với mã và trí nhớ, cộng lead tự soát) — 13 chặn và các mục nên sửa; mục NHỎ để lại cho bước Plan (xem §10). Chờ cổng Q1
+status: v3.2 — sửa theo review-ky-thuat.md (3 chặn, 12 nên sửa) và XÉT Q1-8 (Jenkins), Q1-5 (Waiting); v3.1 sửa theo xet-v3/ (8 chủ soát với mã và trí nhớ, cộng lead tự soát) — 13 chặn và các mục nên sửa; mục NHỎ để lại cho bước Plan (xem §10). Chờ cổng Q1
 created: 2026-12-17
 nhanh: release/2.4.4
 ---
@@ -59,7 +59,7 @@ nhanh: release/2.4.4
   - `.submit`/`.map` của pool và `threading.Thread` trong cầu đi qua `runner.submit`, `runner.pmap` hay `owner.spawn`. Tạo `ThreadPoolExecutor` thì được. Hai mẫu tương đương cũng được: `submit(contextvars.copy_context().run, …)` và `Thread(target=contextvars.Context().run, …)`;
   - màn và `nguon/` không gọi hàm `_…` của `runner`. Không thêm chỗ mới ghi thẳng `runner.memory`; bỏ đệm thì qua `runner.delete_buffer` (gồm dạng tiền tố của AC-712);
   - `threading.local` (`codes.request`, `activity.memory_mark`) không theo sang luồng con, nên kiểm mã và `log_action` chỉ làm ở luồng của request;
-  - luồng nền dùng chung **mới thêm** bọc `runner.task("")`, tự bắt lỗi và ghi `activity.log_event` (không áp ngược cho SSH, nơi không dùng tác vụ hay Cancel);
+  - luồng nền dùng chung **mới thêm** bọc `runner.task("")`, tự bắt lỗi và ghi `activity.log_event` (không áp ngược cho SSH, nơi không dùng tác vụ hay Cancel). Lưu ý: `log_event` chỉ ghi nhật ký cầu, **không** hiện ở trang Activity (trang đọc `log_action`, `cau/activity.py:44,66-89`). Ngoại lệ duy nhất được phép, chỉ khi Q1-2 = (b): lượt xuất nền gọi `log_action("export", "loi", …)`, kèm kiểu mới trong `STATUS_KIND`; luồng nền đã ghim Project nhờ `owner.spawn` và không có `memory_mark`;
   - chỗ cần giữ timeout thì không dùng `with ThreadPoolExecutor`, mà dùng `shutdown(wait=False, cancel_futures=True)`, và mỗi phần tử có hạn riêng;
   - `runner.pmap` ném lỗi của phần tử đầu và vứt các kết quả khác, nên chỗ cần kết quả từng phần tử phải bọc `fn` để tự bắt lỗi;
   - không chờ pool khi đang giữ `du_an.guard`, `runner._flights_lock`, `sm_lock` hay `sm_ds._quyen_khoa`; không gọi `memo` lồng cùng khoá trong pool.
@@ -105,16 +105,20 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
      - `drop_memory` (`:650`);
      - nhánh pop ở `_settle` khi lỗi (`:642`) và ở `_refresh` (`:620`);
      - pop hay clear thẳng từ ngoài lõi: `nguon/gitlab/client.py:99-103` (`drop_details`) và 6 chỗ `runner.memory.clear()` của Setup (`man/setup/cau/setup.py:43,100`, `midnight.py:387,476,648,656`).
-     - Cách làm: `runner.memory` thành lớp con `dict`, trong đó `pop`, `__delitem__`, `clear`, `popitem` tự tăng thế hệ (`clear` tăng một thế hệ chung). `get` và `__setitem__` giữ nguyên, vì Argo đang dùng (`argo.py:69-86`, `argo_log.py:56-72`).
-  2. Thêm `runner.delete_buffer(prefix, starts=True)` (bỏ theo tiền tố). Hàm này tăng thế hệ cho mọi khoá khớp, **kể cả khoá đang có lượt đọc trong `_flights` mà chưa có mục đệm**. Git đổi `drop_details` sang gọi hàm này ở AC-716.
-  3. `_settle` không ghi vào đệm khi thế hệ đã đổi kể từ lúc lượt đọc bắt đầu, nhưng vẫn trả kết quả cho các request đang chờ lượt đó. Việc tăng thế hệ và pop nằm dưới `du_an.guard`; `_settle` so thế hệ trong cùng khối với lúc ghi.
-  4. `single_flight` không cho request mới gộp vào lượt bắt đầu ở thế hệ trước. Giữ chữ ký `single_flight(k, version, func)`, vì Argo gọi thẳng (`argo.py:481`). Khoá của lượt giữ khoá đệm ở vị trí 0 (`sm_midnight.py:917`, `tests/tac_vu.py:225` đọc). Lượt làm mới nền `cu_toi_da` (hai khoá đang dùng: `mr-<state>` 300 s, `sm-ds` 600 s) theo cùng luật.
+     - Cách làm: `runner.memory` thành lớp con `dict`, trong đó `pop`, `__delitem__`, `clear`, `popitem` tự tăng thế hệ (`clear` tăng một thế hệ chung). `pop`/`__delitem__` tăng **cả khi khoá vắng** (E-L4). Các phương thức này **tự lấy** `du_an.guard` (RLock, `du_an.py:75`), vì `drop_details` và 6 chỗ clear của Setup không giữ khoá nào. `get` và `__setitem__` giữ nguyên, vì Argo đang dùng (`argo.py:69-86`, `argo_log.py:56-72`).
+     - Giá trị thế hệ lấy từ **một bộ đếm toàn cục chỉ tăng**; không dọn `_the_he` (kể cả trong `drop_memory`), để không có khoá nào quay về 0.
+     - Thứ tự khoá: `du_an.guard` rồi mới `runner._flights_lock`; không chỗ nào giữ `_flights_lock` rồi xin `guard`.
+  2. Thêm `runner.delete_buffer(prefix, starts=True)` (bỏ theo tiền tố). Hàm này tăng thế hệ cho mọi khoá khớp, **kể cả khoá đang có lượt đọc trong `_flights` mà chưa có mục đệm**. Nhánh `every=True` (mọi Project) cũng quét `_flights` (khoá đuôi `"|"+lock`); tổ hợp `starts=True, every=True` được định nghĩa (AC-709 dùng cho `argo-cum:`). Git đổi `drop_details` sang gọi hàm này ở AC-716.
+  3. `_settle` không ghi vào đệm khi thế hệ đã đổi kể từ lúc lượt đọc bắt đầu, nhưng vẫn trả kết quả cho các request đang chờ lượt đó. Cùng điều kiện «thế hệ còn khớp» áp cho **cả ba nhánh**: ghi, pop khi lỗi ở `_settle` (`:642`), pop khi ngoại lệ ở `_refresh` (`:619-620`) (E-L2). Việc tăng thế hệ và pop nằm dưới `du_an.guard`; `_settle` so thế hệ trong cùng khối với lúc ghi.
+  4. `single_flight` không cho request mới gộp vào lượt bắt đầu ở thế hệ trước. Giữ chữ ký `single_flight(k, version, func)`, vì Argo gọi thẳng (`argo.py:481`); hàm này tự lấy thế hệ rồi gọi hàm trong `_single_flight(k, version, g0, func)`. `memo`/`_refresh` chụp `g0` một lần và truyền vào hàm trong, để khoá lượt và phép so ở `_settle` dùng cùng `g0`. Khoá của lượt giữ khoá đệm ở vị trí 0 (`sm_midnight.py:917`, `tests/tac_vu.py:225` đọc). Lượt làm mới nền `cu_toi_da` (hai khoá đang dùng: `mr-<state>` 300 s, `sm-ds` 600 s) theo cùng luật.
   5. Biến module mới của `runner` có dòng ở `pham-vi.md` trong cùng commit (§4.8).
 - **Test:** tệp mới `tests/dem_the_he.py`, chủ jig-svc-loi, khai theo §4.8. Nhận luôn `tests/tac_vu.py` (đang mồ côi).
 - **Falsifier:**
   - một lượt đọc chậm 1 s bắt đầu trước `delete_buffer`, về sau đó, mà lần đọc kế tiếp nhận bản của lượt chậm;
-  - như trên, với `gl.drop_details()` (sau AC-716) và với `runner.memory.clear()` thay cho `delete_buffer`;
-  - khoá lạnh (chưa có mục đệm) đang có lượt đọc, bỏ theo tiền tố, mà lượt đó vẫn ghi;
+  - như trên, với `gl.drop_details()` (falsifier khoá lạnh của ngăn kéo chỉ xanh sau AC-716) và với `runner.memory.clear()` thay cho `delete_buffer`;
+  - khoá lạnh (chưa có mục đệm) đang có lượt đọc, bỏ theo tiền tố, bằng `delete_buffer(lock)` thường hay `every=True`, mà lượt đó vẫn ghi;
+  - lượt **lỗi** của thế hệ cũ về sau khi bỏ đệm mà xoá mục của thế hệ mới;
+  - `pop`/`clear` gọi từ luồng không giữ khoá chen giữa «so thế hệ» và «ghi» của `_settle` mà bản cũ vẫn vào đệm;
   - request `new=True` đến sau `delete_buffer` mà gộp vào lượt cũ;
   - hai request **cùng thế hệ**, cùng khoá, cùng lúc mà ra 2 lượt đọc;
   - lượt nền `cu_toi_da` ghi đè sau khi đã bỏ đệm;
@@ -128,7 +132,7 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - mở rộng phép quét AST đã có ở `tests/pham_vi.py:186-225` (AC-201), hoặc viết tệp mới `tests/luong_cau.py` chạy nhanh. **Không** gắn vào `ssh_gitlab_login.py`, vì tệp này là test găng khoảng 200 s;
   - dùng `ast`, không dùng grep. Bắt lời gọi `X.submit(`/`X.map(` mà X không phải `runner`, và `threading.Thread(` ngoài `cau/owner.py`. Chấp nhận hai mẫu tương đương của D-129;
   - phạm vi: `cau/`, `man/*/cau/`, `nguon/*/`, `doi_chieu_env.py`. Loại `man/*/tests/`, `tests/`, và các tệp chạy trong tiến trình con: `nguon/gitlab/gl_cmd.py`, `nguon/jenkins/quyen_doc.py`, `nguon/aws/sm_boto.py`, `nguon/jenkins/wf_cfm.py`, `nguon/jenkins/waiting_read.py`;
-  - **danh sách miễn trừ khởi tạo** chứa mọi chỗ cũ nêu ở D-129. Lý do của từng chỗ do chủ màn cấp (SSH: bảng §1.3 của `xet-v3/jig-svc-ssh.md`);
+  - **danh sách miễn trừ khởi tạo** chứa mọi chỗ cũ nêu ở D-129, ghi theo (tệp, tên hàm), không theo số dòng. Chỉ bắt `.map(` khi bên gọi là pool (dùng lại phép quét `thang` ở `tests/pham_vi.py:228`). Thêm luật thứ tự khoá của AC-712: không chỗ nào giữ `_flights_lock` rồi xin `du_an.guard`. Lý do của từng chỗ do chủ màn cấp (SSH: bảng §1.3 của `xet-v3/jig-svc-ssh.md`);
   - kiểm thêm: không có chỗ **mới** ghi `runner.memory[…] =` ngoài `cau/runner.py` và danh sách miễn trừ.
 - **Falsifier:**
   - test đỏ trên mã release/2.4.4 trước khi có AC nào khác;
@@ -146,20 +150,26 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - gate → kế hoạch vẫn nối tiếp, vì `root` lấy từ `GATE_LINE` (`jenkins.py:166-176`);
   - gate là tiến trình riêng, chốt theo cụm của `GATE_SRC` (E-J6);
   - `build_plan` tự gọi `owner.need_scope()` (E-J1);
-  - hạn của `ke-hoach-doc` là L (Q1-8; đề xuất 720 s = ⌈20/6⌉ × 3 × 60 s, không bao giờ cắt trước hạn từng GET), mỗi GET 60 s; `tham-so` giữ hạn 30 s riêng như cũ;
-  - **lệnh ghi:** `ke-hoach-doc` không nhận `--yes`; `Namespace` dựng với `yes=False` cố định; lệnh không thêm vào `READS` (`jenkins_cfm.py:987`), để lỗi vẫn ra log theo repo;
-  - client Jenkins và `GitLab()` dựng **một lần trước pool** (D-130). `need()` chỉ chạy ở luồng chính, nên hướng dẫn token in một lần;
+  - hạn của `ke-hoach-doc` là L (Q1-8; đề xuất 720 s = ⌈20/6⌉ × 3 × 60 s, không bao giờ cắt trước hạn từng GET), mỗi GET 60 s; `tham-so` giữ hạn 30 s riêng như cũ bằng future con `result(timeout=30)` (quá hạn thì `names = None`, giữ params như rc ≠ 0 cũ), vì `Jenkins.get` không nhận `timeout`;
+  - cầu gọi `runner.run("ke-hoach-doc", env, <một đối số JSON>, limit=L)` (đối số rời, `cau/runner.py:186`); con in JSON với `ensure_ascii`;
+  - **lệnh ghi:** `ke-hoach-doc` không nhận `--yes`; mỗi luồng chạy `J.main()` với argv riêng của luồng (vá tạm `argparse.ArgumentParser.parse_args` đọc `threading.local`), để giữ đúng `Namespace` của skill, câu «[LỖI] HTTP …» và exit 4 do khối `except` của `J.main` in (skill `jenkins.py:1002-1012`); sau khi parse ép `yes=False`. Client của `ke-hoach-doc` có `post` ném lỗi (lớp chặn thứ hai, vì `Guarded` cho post đi thẳng, `jenkins_cfm.py:120`). Lệnh không thêm vào `READS` (`jenkins_cfm.py:987`), để lỗi vẫn ra log theo repo;
+  - client Jenkins dựng **một lần trước pool** (D-130): `pin(which)` rồi `J.Jenkins = lambda *a, **k: <client đã dựng>`, giữ `Guarded`. `ke-hoach-doc` **không** dựng `GitLab()` (trigger và state không dùng; SIT không có gate, `man/jenkins/cau/jenkins.py:162-163`). Gate dựng `GitLab()` một lần: luồng chính gọi `cmd_gate` gốc với `specs=[]` để kiểm env, dựng client và in hướng dẫn đúng một lần, rồi mới mở pool. `need()` chỉ chạy ở luồng chính;
+  - stdout/stderr theo luồng: trong lúc chạy pool, thay `sys.stdout`/`sys.stderr` bằng proxy định tuyến theo `threading.local` (bắt cả `out`, `die`, `guide_fill` in thẳng); `SystemExit` bắt trong hàm của từng phần tử như `table()` (`jenkins_cfm.py:322`);
   - đầu ra: mỗi repo trả stdout và stderr riêng của từng lệnh; `cai_dat.trim_guide(out + err)` áp **theo từng lệnh** như `runner.run` cũ. JSON của `ke-hoach-doc` không chứa `GUIDE_MARK` thô;
-  - sau 401/403 đầu tiên ở một cụm, phần tử chưa gửi không gửi (cờ dừng theo cụm);
+  - cắt theo **chỉ số hỏng nhỏ nhất** `cut` (dưới khoá), không dùng cờ dừng chung: phần tử `i > cut` bỏ, kiểm lại trước **mỗi** GET; phần tử `i < cut` luôn chạy hết (E-J7). Kế hoạch: «hỏng» là `trigger` rc ≠ 0 (`man/jenkins/cau/jenkins.py:180-181`); 401 ở `tham-so` hay `state` **không** cắt, vì bản cũ bỏ qua rc hai lệnh này (`:136-142,183`). `is_value` không có I/O: cầu tính trước, chỉ gửi các repo đứng trước repo `is_value` hỏng đầu tiên. Gate: lỗi ném ra (401/403) là chỗ cắt;
   - `run_batch` dùng gate song song ở bước kiểm lại; POST vẫn tuần tự (D-125).
 - **Trước:** 1 + 3n tiến trình con, 5n GET nối tiếp; n = 10 khoảng 11 s (SUY từ 0,27 s mỗi con).
 - **Sau (ước):** 2 tiến trình con; gate 2·⌈n/6⌉ vòng + kế hoạch 3·⌈n/6⌉ vòng; n = 10 khoảng 2,0–2,3 s.
 - **Falsifier** (`man/jenkins/tests/ke_hoach_song_song.py`; Jenkins và GitLab giả trễ 0,15 s; 10 repo, UAT):
-  - > 2 tiến trình con; > 3 GET mỗi repo; gate > 2·⌈n/6⌉ vòng; kế hoạch > 3·⌈n/6⌉ vòng (đo bằng t0; với 10 repo là 4 và 6);
+  - > 2 tiến trình con; > 3 GET mỗi repo; gate > 2·⌈n/6⌉ vòng; kế hoạch > 3·⌈n/6⌉ vòng (đo bằng mốc giờ phía dịch vụ giả, không đo thời gian tổng; với 10 repo là 4 và 6);
   - **Jenkins giả nhận POST bất kỳ, hay GET có `/build` hoặc `buildWithParameters`, trong `/ke-hoach`**;
   - thiếu `GITLAB_PAT` hay token Jenkins sai dạng mà hướng dẫn in > 1 lần, hoặc có dòng ✅/❌;
+  - SIT, `GITLAB_PAT` rỗng, mà kế hoạch khác bản cũ (bị chặn vì dựng `GitLab()`);
+  - repo 404 mà log thiếu câu «[LỖI] HTTP 404 …» hay exit khác 4;
+  - `trigger` của repo 4 hỏng mà log của repo 1..3 thiếu hay cụt; 401 ở `tham-so` mà kế hoạch dừng;
+  - `need()`/`jenkins_creds` > 1 lần mỗi cụm;
   - repo thứ 3 có log chứa hướng dẫn token mà JSON kế hoạch hỏng hay mất repo khác;
-  - Jenkins giả trả 401 ở spec đầu mà số lời gọi bị từ chối > trần pool;
+  - Jenkins giả trả 401 ở spec đầu mà số lời gọi bị từ chối: gate > 6, kế hoạch > 12;
   - tổng thời gian ghi `do.md` (đo ở `make do-…`, không phải cổng của check);
   - `muc`, `log`, `chan`, `ly_do` khác bản cũ từng byte (bỏ khoá `ma` ngẫu nhiên);
   - `/ke-hoach` gọi ngoài phạm vi Project mà chạy được;
@@ -273,10 +283,10 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 - **Tệp:** `man/cho/cau/mr.py:3,51-58,74`; `man/cho/cau/board.py:36-50,85-103`; `man/cho/tests/cho_duyet.py:526-535` (khối F2 đặt trước `:540`, nơi ca Close thay `drop_pages` bằng hàm rỗng, hoặc trả lại hàm thật).
 - **Việc:**
   - `gl.mr_rows([(pid, iid)], check=True)` thay cho `gl.mr_list(True)`. Nhánh `m.get("loi")` đứng trước mọi chỗ dùng `m["dich"]`;
-  - thay `runner.delete_buffer("mr")` ở `:74` bằng `gl.drop_pages()`, chạy sau **mọi** lần gửi Merge (rc 0, 1, 124, `khong_ro`);
+  - thay `runner.delete_buffer("mr")` ở `:74` bằng `gl.drop_pages()`, chạy sau **mọi** lần gửi Merge (rc 0, 1, 124, `khong_ro`); giữ `board.forget(du_an.code(), "gitlab")` như `mr.py:40,75` (đối số là **mã Project**, không phải pid GitLab);
   - Close đã có sẵn (`mr.py:38`). Waiting không có Approve MR (gỡ từ 2.4.2).
-  - **Đệm riêng của Waiting:** `board.forget(…, "gitlab")` tăng thế hệ theo (Project, nguồn); `_read_once` không ghi phần của nguồn đã đổi thế hệ (E-W4). `board.cache` không đi qua `runner.memo` nên AC-712 không phủ.
-  - **Nếu Q1-5 = giữ tên service:** `mr.py` tra ngược tên service từ `du_an.gitlab()` theo đường trong `url`; không khớp thì dùng tên GitLab.
+  - **Đệm riêng của Waiting:** `board.forget(…, "gitlab")` tăng thế hệ theo (Project, nguồn); `_read_once` không ghi phần của nguồn đã đổi thế hệ (E-W4). `board.cache` không đi qua `runner.memo` nên AC-712 không phủ. Thế hệ để ở dict riêng (vì `drop()` pop cả mục `cache`); chụp trong cùng khối `board_lock` với `have`, trước `waiting_src.read` (`board.py:87-103`); bỏ ghi theo từng nguồn, phần Jenkins của cùng lượt vẫn ghi; không thêm khoá mới.
+  - **Nếu Q1-5 = giữ tên service:** giữ đúng hành vi cũ (`jenkins_cfm.py:445,464`): chỉ repo có link **ngoài nhóm** ghi tên service; MR trong nhóm ghi tên cuối đường GitLab. Hàm tra ngược đặt trong `man/cho/cau/mr.py` (không có `du_an.ten_tu_gitlab`, không chạm vo): duyệt `config.SERVICES` theo thứ tự, so đuôi đường lấy từ `m["url"]` với `du_an.gitlab(r)` (`du_an.py:507`) có ranh giới `/`; `url` rỗng hay không khớp thì dùng `m["repo"]`. Project lấy từ `du_an.scope` của request (`X-Jig-Project`, `man/cho/cau/__init__.py:31,43`), không suy từ pid.
 - **Trước (SUY từ `jenkins_cfm.py:469-505`):** Merge 1 MR trong nhóm 30 MR mở: 1 GET danh sách mỗi nguồn + 2N GET (pool 6), ≥ 61 lời gọi. **Sau:** 2 GET song song. Cổng là F1; thời gian (GitLab giả 0,15 s) ghi `do.md`, chủ cho đo.
 - **Falsifier** (khối AC-697 trong `cho_duyet.py`):
   - F1: không đúng 1 lời gọi `mr_rows([(7,3)], check=True)`, hoặc có lời gọi `mr_list` hay `runner.run("mr-ds")`;
@@ -284,7 +294,8 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - F2b: lượt `_read_once` chậm bắt đầu trước `board.forget`, về sau, mà `view()` kế tiếp còn MR đó;
   - F3: đệm của Project khác bị bỏ;
   - F4: câu lỗi khác bản cũ, trừ các ca B-2b, B-2c và ca 404 của E-W1;
-  - F5 (nếu Q1-5 = giữ): repo có link ngoài nhóm, service `svc-a`, đường `…/alpha`, mà dòng Activity `merge-mr` có `repo != "svc-a"`.
+  - F5 (nếu Q1-5 = giữ): repo có link ngoài nhóm, service `svc-a`, đường `…/alpha`, mà dòng Activity `merge-mr` có `repo != "svc-a"`;
+  - F5b (nếu Q1-5 = giữ): repo **trong** nhóm mà dòng Activity không ghi tên cuối đường GitLab như bản cũ.
 - **Edge:** E-W1..E-W4.
 - **Đổi hành vi: CÓ (B-2, B-2b, B-2c, B-2d).**
 
@@ -381,9 +392,9 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 **AC-703 (FR-316, S): xuất DevOps chạy nền**
 - **Tệp:** `midnight.py:411` (Fetch), `sm.py:589` (Add missing), `sm.py:650` (Save). Push không gọi xuất. Khoá chống chạy chồng ở `cau/export.py` thuộc AC-715 (Setup).
 - **Việc:**
-  - gọi `export.run_export` qua `owner.spawn`, **sau khi nhả `sm_lock`**, bọc `runner.task("")`; gọi theo tên module lúc chạy (E-S18);
+  - gọi `export.run_export` qua `owner.spawn`, **sau khi nhả `sm_lock`**, bọc `runner.task("")`; gọi theo tên module lúc chạy (E-S18). Ở `sm.py:589,650` và `midnight.py:411`, lời gọi xuất hiện nằm **trong** `try` trước `finally: sm_lock.release()`: phải dời ra sau khối `finally`, và chỉ spawn ở đường thành công;
   - chống chạy chồng do `cau/export.run_export` lo (AC-715), phủ cả đường bật chia sẻ của Setup; phụ thuộc AC-715;
-  - lỗi ghi `activity.log_event` («XUAT loi»); hiện thêm ở đâu tuỳ Q1-2.
+  - lỗi ghi `activity.log_event` («XUAT loi»), tức chỉ nhật ký cầu (Q1-2 = c). Nếu Q1-2 = (b): thêm `log_action("export", "loi", …)` từ luồng nền theo ngoại lệ D-129, thêm kiểu trong `STATUS_KIND`, và chạm vo (trang Activity). Nếu Q1-2 = (a): thêm cả kênh đẩy báo tới trang, việc của vo, mở AC riêng.
 - **Falsifier:**
   - `devops_xuat` giả ngủ 3 s mà `/sm/fetch-mot` lâu hơn `get` cộng 1 s;
   - hai lượt xuất chạy chồng;
@@ -413,10 +424,10 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 - **Tệp:** `man/argo/cau/argo.py:57-96,231-233,259-260,568-600`; `argo_token.py:272-288,360-378,497-499`; `argo.js:724-760,913-947,1036-1075`.
 - **Việc:**
   1. Trang gửi `app=<tên>` cùng `repo=`. Cầu chỉ đi đường theo tên khi `_member(app) == (repo, ENV)`; không khớp thì đi đường cũ.
-  2. Con nhận tên qua cờ tường minh `app-bang … --ten <app>`. `anh.py:62` (Jenkins) không truyền cờ, nên giữ đường cũ.
+  2. Con nhận tên qua cờ tường minh `app-bang … --ten <app>`, tách `--ten` trước khi đọc danh sách repo theo vị trí (`argo_token.py:947`). `nguon/argo/anh.py:59` (Jenkins) không truyền cờ, nên giữ đường cũ.
   3. GET theo tên trả 403 hay 404 thì đọc cả danh sách trong cùng con. Phân loại lỗi theo từng request.
-  4. Khoá đệm riêng `argo-bang:ENV:repo:app`; `hard_refresh` bỏ cả khoá này.
-  5. Sau khi ghi **một** app (Hard refresh, Sync, cuối `follow` không `quiet`): gọi `readRow` bản mới (không đòi job còn chạy), rồi `fillCommits([dòng])`, và so `turn` để không bị `load()` cũ đè.
+  4. Khoá đệm riêng `argo-bang:ENV:repo:app`. **Mọi** điểm ghi bỏ đệm bảng bằng `runner.delete_buffer("argo-bang:"+env, starts=True)` (AC-712), phủ cả `:repo` và `:repo:app`: `hard_refresh` (`argo.py:231-233`), `sync_run` (`:259-260`, hiện chỉ bỏ `argo-app` và `argo-bang:ENV`), `argo_xoa.py:329-332`. Cầu gọi đúng route `?env=&repo=&app=&moi=1` và kiểm `app` bằng `_member` trước khi vào argv.
+  5. Sau khi ghi **một** app (Hard refresh, Sync, cuối `follow` không `quiet`): gọi `readRow` bản mới (không đòi job còn chạy), rồi `fillCommits([dòng])`, và so `turn` để không bị `load()` cũ đè. `readRow` chỉ **chụp** `turn`, không tăng, kẻo huỷ `load` đang chạy.
   6. Lô Sync và Hard refresh lô **giữ** một lần `load(true)`. Lô Restart/Reload **thành** một lần (AC-513: `follow` quiet không đọc bảng; `runBatch` thêm một `load(true)` sau vòng). Hiện `follow` đọc bảng không điều kiện (`argo.js:758`), nên lô Restart N app đang đọc N lần. Đường lỗi (POST Sync hỏng, `doi`) vẫn `load(true)`.
   7. Viết lại `argo_midnight.test.cjs:295-321` (FR-193).
   8. Viết lại mutant T12 của `tests/jk_argo_loi.py:62` (neo vào `argo.js:755`) theo đường `cay` của AC-513. Thêm mutant «`app=` không khớp `_member` vẫn đi đường theo tên», «chỉ lùi khi 404, bỏ qua 403», «`readRow` sau ghi đòi job còn chạy»; mỗi mutant có test bắt.
@@ -475,7 +486,7 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - cầu `memo` một khoá `argo-cum:<cụm>` (TTL 20 s), cất `envs` trong giá trị như `tim()` (`argo.py:647-650`); lệch tập env thì `memo(..., new=True)`. Không ghi thẳng `runner.memory` từng env;
   - khi `table(E)` hết đệm mà còn `argo-cum` có E: chạy con `app-cay <env> <tên…>` chỉ đọc tree;
   - `new` (`moi=1`) bỏ qua `argo-cum`;
-  - bỏ `argo-cum` ở mọi điểm ghi (`sync_run`, `hard_refresh`, `argo_xoa.py:329-330`) và ở **bốn** điểm đăng nhập: `login.py:78,99` (Argo), `man/setup/cau/setup.py:62`, `man/setup/cau/midnight.py:469` (Setup). Argo cấp hàm `argo.forget_lists()`; Setup gọi một dòng (chạm chủ Setup);
+  - bỏ `argo-cum` ở mọi điểm ghi (`sync_run`, `hard_refresh`, `argo_xoa.py:329-330`) và ở **bốn** điểm đăng nhập: `login.py:78,99` (Argo), `man/setup/cau/setup.py:62`, `man/setup/cau/midnight.py:469` (Setup). mỗi điểm gọi một dòng `runner.delete_buffer("argo-cum:", starts=True, every=True)` (AC-712), không cần hàm mới; hai dòng ở Setup chạm chủ Setup;
   - không chia giữa các Project;
   - con gọi qua `runner.child_run`;
   - `anh.py` không truyền cờ.
@@ -525,6 +536,8 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - thêm `_argo_np_wait()` trong `midnight.py` dùng chung cho `units` và `waiting` (thay `login.argo_view()` ở `:223`); kết quả lạnh 5, ấm 0;
   - thêm E-K1..E-K5, E-K7, E-K8, E-K10 (E-K6, E-K9 thuộc AC-503);
   - đồng hồ chốt ngay: `keychain._now = time.time`, có chặn lùi (`luc > now` thì hết hạn), như `prod_access`;
+  - API mới của `keychain.py`: `info(name, fresh)`, `forget(name)`, đệm `_nho` (tên theo E-K5), `_gen`, khoá `_khoa = threading.Lock()`. Chụp `g0` dưới khoá trước `security`; so và ghi dưới khoá sau đó; `forget` tăng `_gen` và pop dưới cùng khoá;
+  - `put`/`delete` gọi `forget` **sau** khi lệnh `security` xong, đặt trong `finally` (cả nhánh `put` ném `KeychainError` ở bước đọc lại, `keychain.py:144-146`);
   - biến module mới của `keychain.py` có dòng `pham-vi.md` cùng commit;
   - `tests/fake_security.py` thêm `FAKE_SECURITY_CHAM` (giây) và `FAKE_SECURITY_DENY=khoa` (rc 36) để viết được falsifier E-K3, E-K5;
   - receipt `keychain_dem.py` ghép các ca «không cũ» với assert đếm (lạnh 5, ấm 0); 4 e2e kho thử (E-K8) chạy trên Mac; chạy lại AC-456;
@@ -549,10 +562,19 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 - **AC-516 (M):** thêm E-S20, E-S21.
 - **AC-715 (S, jig-svc-setup; mới): xuất DevOps một khoá cho mọi đường**
   - **Tệp:** `cau/export.py:21-44`, `devops_xuat.py:132-161`.
-  - **Việc:** cờ «đang chạy» + «chạy thêm một lượt» trong `cau/export.run_export`, phủ cả `setup_export` (bật chia sẻ) lẫn lượt nền của Secrets (AC-703). `devops_xuat.py` dùng tên tệp tạm riêng mỗi tiến trình, và đọc lại `read_settings()["bat"]` ngay trước `tmp.replace(OUT)`.
-  - **Falsifier:** hai lượt xuất chồng nhau (Setup bật chia sẻ ∥ Fetch) mà trang LAN đọc JSON hỏng hay `setup_export` báo lỗi ghi; tắt chia sẻ giữa lượt mà tệp hiện lại.
+  - **Việc:**
+    - cờ «đang chạy» + «chạy thêm một lượt» trong `cau/export.run_export` dưới một `threading.Condition`;
+    - **hai đường khác nhau:** lượt nền của Secrets (AC-703) chỉ đặt «chạy thêm» rồi trả. `setup_export` (bật hay tắt chia sẻ) cần kết quả đồng bộ (`cau/export.py:44-45` trả câu «Saved, but writing the shared file failed…»), nên nó **chờ** trên Condition tới khi lượt chạy thêm xong và trả đúng kết quả của lượt đó;
+    - thân vòng bọc `try/finally`: luôn trả cờ «đang chạy» về False dưới khoá rồi `notify_all`, kể cả khi `read_settings` hay `devops_xuat` ném lỗi ngoài `OSError`/`SubprocessError` (`export.py:25-28`);
+    - nhánh tắt chia sẻ của `setup_export` chờ lượt đang chạy xong rồi mới `delete_out` (`devops_xuat.py:132-141`);
+    - `devops_xuat.py` dùng tên tệp tạm riêng mỗi tiến trình (`OUT.with_suffix(f".{pid}.tmp")`), và đọc lại `read_settings()["bat"]` ngay trước `tmp.replace(OUT)`.
+  - **Falsifier:**
+    - hai lượt xuất chồng nhau (Setup bật chia sẻ ∥ Fetch) mà trang LAN đọc JSON hỏng hay `setup_export` báo lỗi ghi oan;
+    - Setup bật chia sẻ lúc lượt nền đang chạy, `devops_xuat` giả hỏng ở lượt chạy thêm, mà Setup báo ok;
+    - `devops_xuat` giả ném lỗi ở lượt 1 mà lượt 2 không chạy (cờ kẹt);
+    - tắt chia sẻ giữa lượt mà tệp hiện lại.
   - **Đổi hành vi:** không (lỗ có từ trước; sửa luôn vì AC-703 làm nó dễ xảy ra hơn).
-- **AC-501 (S, jig-svc-loi; tuỳ Q1-9):** bỏ `PYTHONDONTWRITEBYTECODE=1` (`app/main.swift:1560`), đặt `PYTHONPYCACHEPREFIX` như định nghĩa 12-10. Làm cùng đợt e2e Mac đầu tiên.
+- **AC-501 (S, jig-svc-loi; tuỳ Q1-9):** bỏ `PYTHONDONTWRITEBYTECODE=1` (`app/main.swift:1560`), đặt `PYTHONPYCACHEPREFIX` như định nghĩa 12-10: đường **tuyệt đối** `NSHomeDirectory() + "/Library/Caches/Jig/pyc"` (bản fork dùng tên riêng), **không** dùng `~`. Swift đặt biến nguyên văn (`app/main.swift:1559-1562`), Python không khai triển `~`, mà tiến trình con chạy với `cwd=config.ROOT` trong bundle (`runner.py:193`), nên `~` sẽ ghi `.pyc` vào trong gói app và làm hỏng chữ ký. Falsifier giữ của 12-10: «prefix có `~`», cộng «sau một lệnh, trong bundle có thư mục `~` hay tệp `.pyc`», «`codesign --verify --deep` hỏng». Giới hạn đã biết: tệp nguồn đổi mà trùng mtime và cỡ thì dùng `.pyc` cũ (khả năng thấp, `build-app.sh:50` giữ mtime); Plan cân nhắc thêm số bản vào prefix. Làm cùng đợt e2e Mac đầu tiên.
 
 ### 4.8 Đo
 **AC-711 (lead + các chủ):**
@@ -598,11 +620,12 @@ Cột «Đúng là» là kết quả bắt buộc. Edge có falsifier riêng th�
 ### 5.2 Lõi (AC-712)
 | Mã | Ca | Đúng là |
 |---|---|---|
-| E-L1 | `delete_buffer(every=True)` (đăng nhập Argo) | Tăng thế hệ cho mọi khoá bị bỏ |
+| E-L1 | `delete_buffer(every=True)` (đăng nhập Argo) | Tăng thế hệ cho mọi khoá bị bỏ, kể cả khoá chỉ có trong `_flights` |
 | E-L2 | Lượt lỗi của thế hệ cũ về sau khi bỏ đệm | Không pop nhầm mục của thế hệ mới |
 | E-L3 | Người chờ lượt cũ | Vẫn nhận kết quả lượt cũ, không treo, Cancel vẫn kiểm mỗi 0,1 s |
 | E-L4 | Xoá theo tiền tố, `every`, `clear`, pop thẳng | Phủ cả khoá đang có lượt đọc mà chưa có mục đệm |
-| E-L5 | Cửa sổ «kiểm xong → bỏ đệm → ghi» | Tăng thế hệ và pop dưới `du_an.guard`; `_settle` so thế hệ trong cùng khối với lúc ghi |
+| E-L5 | Cửa sổ «kiểm xong → bỏ đệm → ghi» | Tăng thế hệ và pop dưới `du_an.guard` (phương thức của lớp con tự lấy khoá); `_settle` so thế hệ trong cùng khối với lúc ghi |
+| E-L6 | Thế hệ bị dọn hay đánh số lại | Không xảy ra: bộ đếm toàn cục chỉ tăng, `_the_he` không bị dọn |
 
 ### 5.3 Jenkins
 | Mã | AC | Ca | Đúng là |
@@ -784,7 +807,7 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 | Waiting | jig-svc-cho | 697 |
 | Secrets | jig-svc-secret | 698–705, 516 |
 | Argo | jig-svc-argo | 706–710, 513, 514, phần Argo của 502/503 |
-| Setup | jig-svc-setup | 502, 503, 715; một dòng gọi `argo.forget_lists()` ở `setup.py:62`, `midnight.py:469` nếu làm AC-709 |
+| Setup | jig-svc-setup | 502, 503, 715; một dòng `runner.delete_buffer("argo-cum:", starts=True, every=True)` ở `setup.py:62`, `midnight.py:469` nếu làm AC-709 |
 | SSH | jig-svc-ssh | 714 |
 | Khung | jig-svc-vo | chỉ khi Q1-2 = (a) hoặc (b) |
 
@@ -833,13 +856,15 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 Đề xuất của lead ghi trong ngoặc.
 - **Q1-1:** thêm AC-712 (đệm lõi có thế hệ, phủ cả pop/clear thẳng), AC-716 (ngăn kéo Git dùng nó) và AC-713 (kiểm tĩnh luật luồng, chỉ cho mã mới, có danh sách miễn trừ)? (Có. AC-712 làm trước mọi AC khác.)
 - **Q1-2 (B-6):** lỗi xuất DevOps hiện nay không báo ở đâu. Sau AC-703:
-  - (a) thêm toast và dòng Activity: thêm tính năng, cần vo;
-  - (b) thêm dòng Activity: cần vo;
+  - (a) thêm toast và dòng Activity: ngoài phần (b), cần làm mới một kênh đẩy báo từ luồng nền tới trang (hiện chưa có), việc của vo, mở AC riêng;
+  - (b) thêm dòng Activity: luồng nền gọi `log_action` với một kiểu mới trong `STATUS_KIND`, cần một ngoại lệ có ghi cho luật luồng D-129, và chạm vo (trang Activity);
   - (c) chỉ ghi nhật ký cầu, như nay không hiện trên trang.
+
+  (Bản v3.1 ghi (a)/(b) làm được bằng `activity.log_event`; sai, vì hàm đó chỉ ghi nhật ký cầu, nên (a)/(b) theo cách đó cho ra đúng (c). Sửa ở v3.2.)
 
   (Đề xuất (c): PRD này về tốc độ; muốn báo lỗi thì tách việc riêng. Chủ Secrets đồng ý (c).)
 
-  Kèm theo: thêm AC-715 (Setup, S) đặt khoá xuất trong `cau/export.py` để Setup và Secrets không ghi chồng tệp chia sẻ, và tắt chia sẻ giữa lượt không làm tệp hiện lại? (Có: lỗ có từ trước, AC-703 làm nó dễ xảy ra hơn.)
+  Kèm theo: thêm AC-715 (Setup, S) đặt khoá xuất trong `cau/export.py` để Setup và Secrets không ghi chồng tệp chia sẻ, và tắt chia sẻ giữa lượt không làm tệp hiện lại? Khi lượt nền đang chạy, bật hay tắt chia sẻ ở Setup **chờ** lượt đó xong rồi báo đúng kết quả như hôm nay (có thể chậm thêm vài giây, không báo ok sai). (Có: lỗ có từ trước, AC-703 làm nó dễ xảy ra hơn.)
 - **Q1-3 (B-9):** Keychain lệch tới 20 s ở ba ca mới, gồm «Keychain vừa khoá mà vẫn hiện Connected». Chấp nhận? (Chấp nhận. Lần đọc thật kế tiếp vẫn báo đúng.)
 - **Q1-4 (B-7, B-12):** Argo:
   - (a) sau thao tác một app chỉ đọc lại dòng đó;
@@ -850,8 +875,8 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 - **Q1-6:** AC-507, AC-520 và AC-518 để ngoài đợt này? (Để ngoài. Nếu muốn làm 507/520 thì lead gọi Jenkins và Waiting XÉT lại trước.)
 - **Q1-7:** giao các tệp test mồ côi ở §7 cho chủ ghi kèm. `tests/pham_vi.py` giao Jenkins, Secrets sửa phần của AC-699 sau AC-690? (Đồng ý.)
 - **Q1-8 (B-11):** hạn của lệnh kế hoạch Jenkins mới cho cả lô? Tệ nhất 20 repo cần ⌈20/6⌉ × 3 × 60 s = 720 s. Với 300 s, Jenkins chậm khoảng 25 s mỗi GET là đủ làm kế hoạch 20 repo ra câu chung «Not finished after 300 s» thay vì lỗi của repo hỏng. (720 s.)
-- **Q1-9:** đưa AC-501 (cache bytecode Python, đã duyệt 12-10 nhưng chưa làm; mỗi lệnh từ 0,32 s còn 0,087 s) vào đợt này? (Có. Nó giảm thời gian mọi lời gọi ở bốn màn.)
-- **Q1-10 (phạm vi so với lúc gật):** ba việc trong `goi-chung-song-song.md` đã bỏ, gồm AC-696 Build tag list, `Filters` của Secrets, và Keychain của Compare. Đồng ý? (Đồng ý; lý do ở §8.)
+- **Q1-9:** đưa AC-501 (cache bytecode Python, đã duyệt 12-10 nhưng chưa làm; mỗi lệnh từ 0,32 s còn 0,087 s) vào đợt này? (Có. Nó giảm thời gian mọi lời gọi ở bốn màn. Thư mục cache là đường tuyệt đối `~/Library/Caches/Jig/pyc` ghép từ thư mục nhà thật, như bản 12-10; bản v3.1 ghi `~` nguyên văn là sai, có thể làm hỏng chữ ký app.)
+- **Q1-10 (phạm vi so với lúc gật):** ba việc trong `goi-chung-song-song.md` đã bỏ, gồm AC-696 Build tag list, `Filters` của Secrets, và Keychain của Compare (chờ đo `security -i` ở §8.1). Đồng ý? (Đồng ý; lý do ở §8.)
 
 ## 10. Việc mở cho bước Plan
 - Mục NHỎ của `xet-v3/<chủ>.md`: chủ áp khi LẬP PLAN, ghi tệp:dòng vào `plan/<chủ>.md`. Gồm: lệch số dòng, tên test đo (`waiting_song_song.py`), danh sách chạy lại, bẫy `make check -j` với thời gian phía trang, ca `khong_ro`, falsifier phụ của AC-503.
