@@ -34,7 +34,7 @@ $(KT_MAN): kt/%:  # FR-215: test Python của từng màn (khai ở man/<màn>/t
 check-tinh:  # AC-687: phần tĩnh, tuần tự (định dạng, cú pháp)
 	$(CO_BIOME)
 	"$(BIOME)" format
-	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/capnhat_appcast.py tests/phien_ban.py tests/pyc_cache.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
+	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/dem_the_he.py tests/capnhat_appcast.py tests/phien_ban.py tests/pyc_cache.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
 	node --check app/terminal_ime.js
 	node --check app/phim.js
 	for f in man/ssh/trang/js/*.js; do node --check $$f || exit 1; done
@@ -142,6 +142,8 @@ kt/tests/pty_mac_dinh.py:
 	python3 tests/pty_mac_dinh.py  # AC-185: pty là mặc định, CAU_TERM=ttyd lui về; thiếu ttyd không chặn ở pty
 kt/tests/memo_gop.py:
 	python3 tests/memo_gop.py  # FR-226, AC-348, AC-349: memo gộp lượt đọc trùng khoá; bản cũ + làm mới nền cho khoá khai cu_toi_da
+kt/tests/dem_the_he.py:
+	python3 tests/dem_the_he.py  # FR-318, AC-712: đệm có thế hệ theo khoá
 kt/tests/hang_cho.py:
 	python3 tests/hang_cho.py  # FR-270, AC-500: cầu đặt hàng chờ kết nối 128, GET /phien-ban < 500 ms khi dồn
 kt/tests/tac_vu.py:
