@@ -61,6 +61,10 @@ LOG = {str(T / "boto.log")!r}
 class _P:
     def __init__(self, c): self.c = c
     def paginate(self, **k):
+        if sys.argv[1:2] == ['probe']:  # AC-516: lượt dò nền không ghi boto.log (ca khác đếm dòng list), chỉ secret khớp Filters name
+            n = [v for f in k.get('Filters') or [] for v in f['Values']]
+            yield {{'SecretList': [{{'Name': x}} for x in json.load(open(AWS)) if any(x.startswith(v) for v in n)]}}
+            return
         open(LOG, 'a').write('list\\n')
         yield {{'SecretList': [{{'Name': n, 'ARN': 'arn:aws:secretsmanager:ap-southeast-1:111122223333:secret:' + n, 'Tags': [{{'Key': a, 'Value': b}} for a, b in s['tags'].items()],
                                  'LastChangedDate': datetime.datetime(2026, 11, 30, tzinfo=datetime.timezone.utc)}} for n, s in json.load(open(AWS)).items()]}}
@@ -80,6 +84,14 @@ class _C:
 class _STS:  # AC-383: sts giả cho lệnh quyen. Lệnh who (sso.sts, AC-355): theo AWS_STS ok (ghi lại cache +60 phút, như boto3 làm mới bằng refreshToken) | ok-giu | het | treo
     def __init__(self, prof): self.p = prof
     def get_caller_identity(self):
+        if sys.argv[1:2] == ['probe']:  # AC-516: cùng boto3 với who: phiên theo cache SSO, quá hạn thì theo AWS_STS (không ghi nhật ký)
+            import configparser, datetime, hashlib
+            c = configparser.RawConfigParser(); c.read(os.environ['AWS_CONFIG_FILE'])
+            f = os.path.join(os.path.expanduser('~/.aws/sso/cache'), hashlib.sha1(c.get('profile ' + self.p, 'sso_session').encode()).hexdigest() + '.json')
+            try: con = datetime.datetime.fromisoformat(json.load(open(f))['expiresAt'].replace('Z', '+00:00')) > datetime.datetime.now(datetime.timezone.utc)
+            except Exception: con = False
+            if not con and os.environ.get('AWS_STS', 'het') not in ('ok', 'ok-giu'): raise SSOTokenLoadError('expired')
+            return {{'UserId': 'AROA:u@x', 'Account': '111', 'Arn': 'arn:aws:sts::111:assumed-role/AWSReservedSSO_Dev_abc/u@x'}}
         if sys.argv[1:2] != ['who']:
             open(LOG, 'a').write('sts\\n')
             return {{'Arn': 'arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ProdOps_abc123/u@x'}}
@@ -248,107 +260,161 @@ try:
     gan({"SIT": "cfm-nonprod", "UAT": "cfm-nonprod", "PREPROD": "cfm-preprod"})
     # D-76: Setup chưa gán → `locate` (chạy nền) quyết env của profile, xét từng env; env không dò ra mới đoán theo tên. Lỗi 2.0.0: account của
     # SIT/UAT mang tên không chứa env (ở đây cfm-prod) bị bỏ, màn chỉ còn PREPROD.
-    luu_setup, luu_measure, goi = dict(env_profile.read().get(WS, {})), sm.sm_measure, []
-    gan({})  # tệp Setup rỗng: hành vi D-76 (locate rồi đoán tên)
+    # AC-516 (FR-276): dò bằng MỘT tiến trình `sm_boto probe` mỗi lượt cho mọi env (sm_ds.probe), thay `locate` của skill mỗi env một lần.
+    sds = midnight.sm_ds
+    luu_setup, luu_probe, goi = dict(env_profile.read().get(WS, {})), sds.probe, []
+    THAP = [e.lower() for e in midnight.project_envs() if e != "PROD"]  # E-S21: đúng tập env env_map đưa vào _locate (env của Project trừ PROD)
 
-    def gia_measure(env):
-        goi.append(env)
+    def cho_do() -> None:
+        for _ in range(100):
+            if not midnight.profiles().get("dang_do"):
+                return
+            time.sleep(0.05)
+
+    def gia_probe(items, envs):
+        goi.append(list(envs))
         time.sleep(0.2)
-        sm.aws.measured[env] = {"cfm-prod"} if env in ("sit", "uat") else set()
-        return {"profile": sorted(sm.aws.measured[env])}
+        return {"env": {e: (["cfm-prod"] if e in ("sit", "uat") else []) for e in envs}, "sts": []}
 
-    sm.sm_measure = gia_measure
+    for _ in range(200):  # lượt dò thật của các ca trên (Setup trống) còn chạy thì chờ xong, kẻo nó ghi _loc_at sau khi xoá
+        if not any(midnight._loc_run.get(e.upper()) for e in THAP):
+            break
+        time.sleep(0.05)
+    sds.probe = gia_probe
     midnight._loc_at.clear()
     midnight._loc_run.clear()
+    midnight.profiles(True)  # Setup đã gán (gan ở trên)
+    time.sleep(0.3)
+    check("AC-516 e", "Setup đã gán: không gọi probe", goi == [], goi)
+    gan({})  # tệp Setup rỗng: hành vi D-76 (dò rồi đoán tên)
     try:
         k1 = midnight.profiles()
-        for _ in range(50):
-            if not midnight.profiles().get("dang_do"):
-                break
-            time.sleep(0.1)
+        cho_do()
         k2 = midnight.profiles()
         envs2 = {p["id"]: p["envs"] for p in k2["profile"]}
-        check("D-76", "lần đầu trả ngay (dang_do) không chờ locate", k1.get("dang_do") is True, k1.get("dang_do"))
-        check("D-76", "locate xong: SIT, UAT theo profile locate chứng minh dù tên không mang env; PREPROD đoán theo tên",
+        check("D-76", "lần đầu trả ngay (dang_do) không chờ dò", k1.get("dang_do") is True, k1.get("dang_do"))
+        check("AC-516 a", f"lượt đầu của {len(THAP)} env: đúng 1 lần probe, mang đủ các env (không PROD)", goi == [THAP] and "prod" not in THAP and len(THAP) >= 3, goi)
+        check("D-76", "dò xong: SIT, UAT theo profile probe chứng minh dù tên không mang env; PREPROD đoán theo tên",
               envs2.get("cfm-prod") == [e for e in ("SIT", "UAT") if e in midnight.project_envs()] and envs2.get("cfm-preprod") == ["PREPROD"] and not k2.get("dang_do"), envs2)
         check("D-76", "profile theo thứ tự env: profile có SIT đứng trước profile PREPROD", [p["id"] for p in k2["profile"]][0] == "cfm-prod" and [p["id"] for p in k2["profile"]][-1] == "cfm-preprod", [p["id"] for p in k2["profile"]])
+        check("AC-516", "mọi env đã dò đều ghi aws.measured, kể cả tập rỗng", all(e in sm.aws.measured for e in THAP) and sm.aws.measured.get("pt", {1}) == set(), dict(sm.aws.measured))
         n = len(goi)
         midnight.profiles()
-        check("D-76", "locate đệm theo Project: mở lại trang không dò lại", len(goi) == n, goi)
+        check("D-76", "dò đệm theo Project: mở lại trang không dò lại", len(goi) == n, goi)
         midnight.profiles(True)
-        for _ in range(50):
-            if not midnight.profiles().get("dang_do"):
-                break
-            time.sleep(0.1)
-        check("D-76", "Refresh (moi) dò lại", len(goi) > n, goi)
+        cho_do()
+        check("D-76", "Refresh (moi) dò lại, vẫn một lần probe cho cả lượt", len(goi) == n + 1 and goi[-1] == THAP, goi)
 
-        # S1: locate bỏ qua profile chưa đăng nhập (skill aws_sm.py cmd_locate), tên không mang env → trước đây bị lọc, không có nút Sign in
-        def chi_nonprod(env):
-            goi.append(env)
-            sm.aws.measured[env] = {"cfm-nonprod"} if env == "sit" else set()
-            return {"profile": sorted(sm.aws.measured[env])}
+        # S1: dò bỏ qua profile chưa đăng nhập (st sso, như skill aws_sm.py cmd_locate), tên không mang env → trước đây bị lọc, không có nút Sign in
+        def chi_nonprod(items, envs):
+            goi.append(list(envs))
+            return {"env": {e: (["cfm-nonprod"] if e == "sit" else []) for e in envs}, "sts": []}
 
-        sm.sm_measure = chi_nonprod
+        sds.probe = chi_nonprod
         midnight.profiles(True)
-        for _ in range(50):
-            if not midnight.profiles().get("dang_do"):
-                break
-            time.sleep(0.1)
+        cho_do()
         k3 = midnight.profiles()
         p3 = {p["id"]: (p["envs"], p["status"]) for p in k3["profile"]}
-        check("D-76 S1", "profile chưa đăng nhập (none), locate không chứng minh, tên không mang env: vẫn liệt kê, env rỗng, để Sign in",
+        check("D-76 S1", "profile chưa đăng nhập (none), dò không chứng minh, tên không mang env: vẫn liệt kê, env rỗng, để Sign in",
               p3.get("cfm-prod") == ([], "none") and "SIT" in p3.get("cfm-nonprod", ([], ""))[0], p3)
         check("D-76 S1", "profile chưa đăng nhập mà không env nào đứng sau profile có env", [p["id"] for p in k3["profile"]][-1] == "cfm-prod", [p["id"] for p in k3["profile"]])
 
-        # S3: locate lỗi (timeout 124, thiếu skill 127, chưa cài boto3) không bị nuốt: /sm/profile trả loi_do theo từng env; dò lại ổn thì hết lỗi
-        luu_run = sm.aws.run_sm
-        loi = {"sit": (124, "Not finished after 240 s: locate\n"), "uat": (1, "Traceback (most recent call last):\nbotocore.exceptions.X: account 301877645120 denied\n")}
-        sm.aws.run_sm = lambda *a, **kw: loi.get(a[2], (0, "RESULT=NOT_FOUND chưa có profile\n"))
-        sm.sm_measure = luu_measure
+        # S3 (viết lại theo AC-516): tiến trình dò hỏng → MỌI env của lượt nhận cùng một câu lỗi, đã che account id; aws.measured cũ giữ nguyên
+        sds.probe = lambda items, envs: (goi.append(list(envs)), {"loi": "Not finished after 240 s. account 301877645120"})[1]
         sm.aws.measured["sit"] = {"cfm-nonprod"}
+        midnight.profiles(True)
+        cho_do()
+        k4 = midnight.profiles()
+        ld = k4.get("loi_do") or {}
+        check("D-76 S3", "probe hỏng: loi_do cùng một câu cho mọi env đang dò (SIT, PT, UAT, PREPROD)",
+              sorted(ld) == sorted(e.upper() for e in THAP) and len(set(ld.values())) == 1 and "240 s" in ld.get("SIT", ""), ld)
+        check("D-76 S3", "câu lỗi không lộ account id (Q-G6)", "301877645120" not in json.dumps(k4), ld)
+        check("D-76 S3", "lần dò hỏng không xoá profile đã chứng minh trước đó", "cfm-nonprod" in sm.aws.measured.get("sit", ()), dict(sm.aws.measured))
+        # S3 qua sm_ds.probe thật: tiến trình rc 1 (Traceback) hay 124 → cùng câu cho mọi env, đã che account id
+        sds.probe = luu_probe
+        luu_run = sds._run
+        sds._run = lambda *a, **kw: (1, "", "Traceback (most recent call last):\nbotocore.exceptions.X: account 301877645120 denied\n")
         try:
             midnight.profiles(True)
-            for _ in range(50):
-                if not midnight.profiles().get("dang_do"):
-                    break
-                time.sleep(0.1)
-            k4 = midnight.profiles()
-            ld = k4.get("loi_do") or {}
-            check("D-76 S3", "locate lỗi: /sm/profile báo theo từng env (SIT timeout, UAT lỗi skill), env dò được thì không báo",
-                  "240 s" in ld.get("SIT", "") and "denied" in ld.get("UAT", "") and "PT" not in ld and "PREPROD" not in ld, ld)
-            check("D-76 S3", "câu lỗi không lộ account id (Q-G6)", "301877645120" not in json.dumps(k4), ld)
-            check("D-76 S3", "lần dò hỏng không xoá profile locate đã chứng minh trước đó", "cfm-nonprod" in sm.aws.measured.get("sit", ()), dict(sm.aws.measured))
-            loi.clear()
+            cho_do()
+            ld = midnight.profiles().get("loi_do") or {}
+            check("D-76 S3", "sm_ds.probe: rc 1 → dòng cuối stderr, cùng câu mọi env, che account id",
+                  sorted(ld) == sorted(e.upper() for e in THAP) and len(set(ld.values())) == 1 and "denied" in ld.get("UAT", "") and "301877645120" not in json.dumps(ld), ld)
+            sds._run = lambda *a, **kw: (124, "", "Not finished after 240 s.")
             midnight.profiles(True)
-            for _ in range(50):
-                if not midnight.profiles().get("dang_do"):
-                    break
-                time.sleep(0.1)
-            check("D-76 S3", "dò lại ổn: hết loi_do", midnight.profiles().get("loi_do") == {}, midnight.profiles().get("loi_do"))
+            cho_do()
+            ld = midnight.profiles().get("loi_do") or {}
+            check("D-76 S3", "sm_ds.probe: quá giờ (124) → «did not answer in time» cho mọi env", len(ld) == len(THAP) and all("in time" in v for v in ld.values()), ld)
         finally:
-            sm.aws.run_sm = luu_run
+            sds._run = luu_run
+        sds.probe = gia_probe
+        midnight.profiles(True)
+        cho_do()
+        check("D-76 S3", "dò lại ổn: hết loi_do", midnight.profiles().get("loi_do") == {}, midnight.profiles().get("loi_do"))
 
-        # S2: trang gọi /sm/profile?moi=1 sau Sign in; nếu lượt dò cũ (bắt đầu trước khi đăng nhập) còn chạy thì dò thêm một lượt sau nó
+        # S2: trang gọi /sm/profile?moi=1 sau Sign in; nếu lượt dò cũ (bắt đầu trước khi đăng nhập) còn chạy thì dò thêm đúng một lượt sau nó
         luot = []
 
-        def cham(env):
-            luot.append(env)
+        def cham(items, envs):
+            luot.append(list(envs))
             time.sleep(0.3)
-            return {"profile": []}
+            return {"env": {}, "sts": []}
 
-        sm.sm_measure = cham
+        sds.probe = cham
         midnight.profiles(True)
         time.sleep(0.1)
-        n = luot.count("sit")
+        n = len(luot)
         midnight.profiles(True)  # đến khi lượt đầu còn chạy
-        for _ in range(50):
-            if not midnight.profiles().get("dang_do"):
-                break
-            time.sleep(0.1)
+        cho_do()
         check("D-76 S2", "Refresh khi đang dò: dò thêm đúng một lượt sau lượt đang chạy (lượt cũ có thể bắt đầu trước khi Sign in)",
-              n == 1 and luot.count("sit") == 2, luot)
+              n == 1 and luot == [THAP, THAP], luot)
+
+        # (d) AC-516: profile có sts thành công trong lượt dò → sso.remember; sso.sts(p) sau đó trúng bản nhớ, không chạy lệnh who
+        ARN = "arn:aws:sts::622019348870:assumed-role/AWSReservedSSO_ProdSecretsRead_x/u@x"
+        sds.probe = lambda items, envs: {"env": {e: [] for e in envs}, "sts": [("cfm-prod", ARN, "622019348870"), ("khong-trong-config", ARN, "1")]}
+        os.environ["AWS_STS"] = "het"
+        midnight.profiles(True)  # forget() mọi sts rồi dò
+        cho_do()
+        log = T / "aws_cli.log"
+        truoc = log.read_text(encoding="utf-8").count("who --profile cfm-prod") if log.exists() else 0
+        r = sso.sts("cfm-prod")
+        sau = log.read_text(encoding="utf-8").count("who --profile cfm-prod") if log.exists() else 0
+        check("AC-516 d", "sau lượt dò: sso.sts(p) trúng bản nhớ remember (không chạy who), rc 0, arn của lượt dò", sau == truoc and r["rc"] == 0 and r["arn"] == ARN, [truoc, sau, r])
+        check("AC-516 d", "profile ngoài ~/.aws/config trong kết quả dò: không ghi", sso.sts_peek("khong-trong-config") is None)
+        sso.forget("cfm-prod")
+        check("E-S20", "remember(p, '', '') không ghi (chỉ rc=0)", sso.remember("cfm-prod", "", "", time.time(), sso.sts_gen("cfm-prod")) is False and sso.sts_peek("cfm-prod") is None)
+        # E-S20: sts fresh xong SAU khi lượt dò bắt đầu → remember không đè
+        luc0, g0 = time.time(), sso.sts_gen("cfm-prod")
+        time.sleep(0.01)
+        os.environ["AWS_STS"] = "ok-giu"
+        moi = sso.sts("cfm-prod", fresh=True)
+        ghi = sso.remember("cfm-prod", ARN, "622019348870", luc0, g0)
+        check("E-S20", "sts(fresh) xong sau lúc dò bắt đầu: remember không đè kết quả mới hơn", ghi is False and moi["rc"] == 0 and sso.sts_peek("cfm-prod")["arn"] == moi["arn"] != ARN, [ghi, moi, sso.sts_peek("cfm-prod")])
+        # E-S20: forget() giữa lượt dò → remember không ghi; forget profile khác không chặn
+        sso.forget()
+        luc0, g0 = time.time(), sso.sts_gen("cfm-prod")
+        sso.forget("cfm-prod")
+        check("E-S20", "forget(p) giữa lượt dò: remember không ghi", sso.remember("cfm-prod", ARN, "1", luc0, g0) is False and sso.sts_peek("cfm-prod") is None)
+        luc0, g0 = time.time(), sso.sts_gen("cfm-prod")
+        sso.forget()
+        check("E-S20", "forget() mọi profile giữa lượt dò: remember không ghi", sso.remember("cfm-prod", ARN, "1", luc0, g0) is False and sso.sts_peek("cfm-prod") is None)
+        luc0, g0 = time.time(), sso.sts_gen("cfm-prod")
+        sso.forget("cfm-nonprod")
+        check("E-S20", "forget profile khác: remember vẫn ghi", sso.remember("cfm-prod", ARN, "1", luc0, g0) is True and sso.sts_peek("cfm-prod")["arn"] == ARN)
+
+        def dua_forget(items, envs):  # Refresh/Sign in (forget) đến lúc tiến trình dò còn chạy: kết quả sts của lượt cũ không vào bản nhớ
+            time.sleep(0.1)
+            sso.forget()
+            return {"env": {e: [] for e in envs}, "sts": [("cfm-prod", ARN, "622019348870")]}
+
+        sds.probe = dua_forget
+        midnight.profiles(True)
+        cho_do()
+        check("E-S20", "forget() giữa lượt dò của midnight: sso.sts_peek(p) rỗng sau lượt", sso.sts_peek("cfm-prod") is None, sso.sts_peek("cfm-prod"))
+        os.environ.pop("AWS_STS", None)
+        sso.forget()
     finally:
-        sm.sm_measure = luu_measure
+        sds.probe = luu_probe
         gan(luu_setup)
         sm.aws.measured.clear()
     lbl = subprocess.run(["node", "-e", "const m=s=>s>=60?`${Math.floor(s/60)}h ${s%60}m left`:`${s}m left`;console.log(m(130)+'|'+m(59))"], capture_output=True, text=True).stdout.strip()
@@ -803,7 +869,7 @@ try:
     #    không theo Project khai PROD; PROD không `locate`, không đoán tên. cau_hinh(ws) = hàm co= của prod_access, xét mọi Project của workspace ──
     from cau import codes  # noqa: E402
     from nguon.aws import sm_ds  # noqa: E402
-    luu416, measure416, ls416 = dict(env_profile.read().get(WS, {})), sm.sm_measure, sm_ds.list_secrets
+    luu416, probe416, ls416 = dict(env_profile.read().get(WS, {})), sm_ds.probe, sm_ds.list_secrets
     DUAN, WSF = config.ROOT / "du-an.json", config.ROOT / "workspace.json"
     duan_cu = DUAN.read_text(encoding="utf-8") if DUAN.is_file() else None
     wsf_cu = WSF.read_text(encoding="utf-8") if WSF.is_file() else None
@@ -873,7 +939,7 @@ try:
         put_cache("nocache", 30)
         sm.aws.measured["prod"] = {"cfm-prod"}
         goi5 = []
-        sm.sm_measure = lambda env: (goi5.append(env), {"profile": []})[1]
+        sm_ds.probe = lambda items, envs: (goi5.extend(envs), {"env": {}, "sts": []})[1]  # AC-516: dò bằng sm_ds.probe
         midnight._loc_at.clear()
         midnight._loc_run.clear()
         k5 = midnight.profiles(True)
@@ -882,7 +948,7 @@ try:
                 break
             time.sleep(0.02)
         k5 = midnight.profiles()
-        check("AC-416", "F5 Setup trống + tệp PROD: sm_measure (locate) không chạy cho prod; env thấp vẫn dò", "prod" not in goi5 and len(goi5) > 0, goi5)
+        check("AC-416", "F5 Setup trống + tệp PROD: probe không dò prod; env thấp vẫn dò", "prod" not in goi5 and len(goi5) > 0, goi5)
         check("AC-416", "F5 không profile nào mang PROD (không locate, không đoán theo tên cfm-prod); PROD vẫn trên thanh env",
               not any("PROD" in p["envs"] for p in k5["profile"]) and "PROD" in k5["envs"], k5)
         check("AC-416", "F5 profile_of(ws) rỗng dù aws.measured['prod'] có cfm-prod (Q-S3)", aws_prod.profile_of(WS) == "", aws_prod.profile_of(WS))
@@ -893,7 +959,7 @@ try:
         check("AC-416", "F5 secrets() của profile chưa gán env: fallback không kéo PROD (không liệt kê SM PROD bằng profile chưa gán)",
               envs_ds and "prod" not in envs_ds[-1] and "prod" not in [e.lower() for e in d5.get("envs") or []], [envs_ds, d5])
         sm_ds.list_secrets = ls416
-        sm.sm_measure = measure416
+        sm_ds.probe = probe416
         # F6: tệp chỉ trong repo code (ngoài resources/<tag>/prod) hay ở resources/<tag của Project ngoài ws> → không PROD, cau_hinh(ws) False
         gan({k: v for k, v in luu416.items() if k != "PROD"})
         tep()
@@ -929,7 +995,7 @@ try:
             subprocess.run, subprocess.Popen, socket.socket = goc
         check("AC-416", "Kèm: cau_hinh chạy được khi subprocess/socket bị cấm, vẫn đúng (True, False)", kq == (True, False) and not loi, [kq, loi])
     finally:
-        sm.sm_measure, sm_ds.list_secrets = measure416, ls416
+        sm_ds.probe, sm_ds.list_secrets = probe416, ls416
         if measured_cu:
             sm.aws.measured["prod"] = measured_cu
         else:
@@ -1061,7 +1127,7 @@ try:
     sm.sm_ds.plan_upload = qua_so(fake_upload)
     SM_PY_CU, sm.aws.SM_PY = sm.aws.SM_PY, str(G / "bo-skill/aws-sm/scripts/aws_sm.py")  # có skill (bản giả thay run_sm không cần tệp skill; so thì cần)
 
-    class Dua(dict):  # D-76 S5: luồng `locate` nền ghi đè aws.measured ngay sau mỗi lần ghi (sm_measure), nên ghi gì vào đây cũng mất
+    class Dua(dict):  # D-76 S5: luồng probe nền (AC-516) ghi đè aws.measured ngay sau mỗi lần ghi (sm_measure), nên ghi gì vào đây cũng mất
         def __setitem__(self, k, v):
             pass
 

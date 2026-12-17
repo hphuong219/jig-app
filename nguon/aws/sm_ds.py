@@ -3,6 +3,7 @@
 Hàm công khai: list_secrets(profile, region, project, envs, services) → {"own": [...], "hidden": n} hay {"loi", "dang_nhap"?};
 get_values(profile, region, names, out) → (rc, câu lỗi, [tên AWS từ chối]). Value chỉ đi từ AWS vào tệp `out`, không qua cầu hay trang.
 plan_upload(profile, file, keys, skill) → (rc, log): dry-run Push qua `so` (AC-699), plan ở plans/upload_plan.json như skill.
+probe(items, envs) → {"env": {env: [profile]}, "sts": [(profile, arn, account)]} hay {"loi"}: AC-516, một tiến trình `sm_boto probe` cho mọi env, mọi profile.
 
 AC-383 (FR-238, C-PROD-2 theo secret): mỗi secret của list có `doc` (đọc được / AWS từ chối / chưa biết). Quyền ghi:
 - permissions(profile, region, arns, role_arn) → {arn: {"ghi", "ly_do"}}: lệnh `quyen` (iam simulate-principal-policy, không PutSecretValue),
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -124,6 +126,46 @@ def get_values(profile: str, region: str, names: list[str], out: Path) -> tuple[
             denied = []
         return 5, "Your role cannot read " + (", ".join(denied) or "some of these secrets") + " (AccessDenied).", denied
     return rc, ("" if rc == 0 else _fail(rc, err)["loi"]), []
+
+
+def probe(items: list[dict], envs: list[str]) -> dict:
+    """AC-516 (FR-276): env của mọi profile SSO (items: {"id", "region"}) trong một lần `sm_boto probe`, trần 240 s như client.run_sm (locate cũ).
+    env: profile có secret của env (st ok, n > 0), như RESULT=FOUND của `locate`; sts: profile có sts thành công (để sso.remember).
+    Hỏng (quá giờ, thiếu boto3, lỗi, JSON hỏng) → {"loi": câu đã che account id}; người gọi giữ aws.measured cũ."""
+    ids = [str(x.get("id") or "") for x in items if x.get("id")]
+    if not ids or not envs:
+        return {"env": {e: [] for e in envs}, "sts": []}
+    args = ["probe", "--envs", ",".join(envs)]
+    for x in items:
+        if x.get("id"):
+            args += ["--profile", str(x["id"]), "--region", str(x.get("region") or "")]
+    rc, out, err = _run(*args, limit=240)
+    d = None
+    if rc == 0:
+        try:
+            d = json.loads(out).get("p")
+        except (ValueError, AttributeError):
+            d = None
+    if not isinstance(d, dict):
+        if rc in (3, 124) or "install boto3" in err:
+            why = _fail(rc, err)["loi"]
+        else:
+            lines = [x.strip() for x in (err or "").splitlines() if x.strip()]
+            why = lines[-1] if rc and lines else f"Could not check AWS profiles (exit {rc})."
+        return {"loi": re.sub(r"\b\d{12}\b", "…", why)[:200]}
+    env: dict[str, list[str]] = {e: [] for e in envs}
+    seen = []
+    for p in sorted(set(ids)):
+        x = d.get(p)
+        if not isinstance(x, dict) or x.get("st") != "ok":
+            continue
+        n = x.get("envs") if isinstance(x.get("envs"), dict) else {}
+        for e in envs:
+            if isinstance(n.get(e), int) and n[e] > 0:
+                env[e].append(p)
+        if isinstance(x.get("arn"), str) and x["arn"]:
+            seen.append((p, x["arn"], str(x.get("account") or "")))
+    return {"env": env, "sts": seen}
 
 
 def plan_upload(profile: str, file: str, keys: list[str] | None, skill: str) -> tuple[int, str]:

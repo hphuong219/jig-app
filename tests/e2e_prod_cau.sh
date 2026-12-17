@@ -12,7 +12,12 @@ P
   chmod 700 "$W/gia/aws"
 cat > "$W/gia/boto.py" <<P
 import json, sys
-if sys.argv[1:2] == ["who"]: print(json.dumps({"Account": "111111111111", "Arn": "arn:aws:sts::111111111111:assumed-role/AWSReservedSSO_Admin_0123456789ab/e2e"}))
+a = sys.argv[1:]
+if a[:1] == ["who"]: print(json.dumps({"Account": "111111111111", "Arn": "arn:aws:sts::111111111111:assumed-role/AWSReservedSSO_Admin_0123456789ab/e2e"}))
+elif a[:1] == ["probe"]:  # AC-516 (E-S21): dò env một lần; prod-admin ok, không secret env thấp nào (PROD không dò)
+  envs = [e for e in a[a.index("--envs") + 1].split(",") if e]
+  print(json.dumps({"p": {a[i + 1]: {"st": "ok" if a[i + 1] == "prod-admin" else "sso", "arn": "arn:aws:sts::111111111111:assumed-role/AWSReservedSSO_Admin_0123456789ab/e2e" if a[i + 1] == "prod-admin" else "",
+                                     "account": "111111111111" if a[i + 1] == "prod-admin" else "", "envs": {e: 0 for e in envs}} for i, x in enumerate(a) if x == "--profile"}}))
 else: sys.exit(1)
 P
 }

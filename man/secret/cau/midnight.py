@@ -70,7 +70,7 @@ def setup_map() -> dict[str, str]:
     return {e: p for e, p in (d[w] if w in d else d.get("", {})).items() if p}
 
 
-LOCATE_TTL = 600  # giây: `locate` của skill chạy ~20 giây mỗi env, nên đệm 10 phút theo Project; Refresh của trang đọc lại
+LOCATE_TTL = 600  # giây: mỗi lượt dò là một sts và một list_secrets mỗi profile (AC-516, sm_ds.probe), đệm 10 phút theo Project; Refresh của trang đọc lại
 
 
 def _by_name(env: str, items: list[dict]) -> list[str]:
@@ -90,30 +90,55 @@ _loc_err = owner.PerProject()  # env -> câu lỗi của lần dò gần nhất 
 _loc_again = owner.PerProject()  # env -> Refresh (moi) đến khi đang dò: dò thêm một lượt sau lượt này (D-76 S2)
 
 
-def _locate_one(env: str) -> None:
+def _probe(envs: list[str]) -> str | None:
+    """AC-516: một lượt sm_ds.probe cho các env (viết hoa). Được: ghi aws.measured[env] cho mọi env đã dò (cả tập rỗng), sso.remember các profile
+    có sts thành công. Hỏng: trả MỘT câu lỗi (đã che account id) cho mọi env, giữ aws.measured cũ (D-76 S3)."""
+    low = [e.lower() for e in envs if e.lower() in config.SM_ENV]
+    if not low:
+        return None
+    items = [{"id": p["id"], "region": p.get("region") or ""} for p in sso.profiles()]
+    luc0, g0 = time.time(), {p["id"]: sso.sts_gen(p["id"]) for p in items}
+    r = sm_ds.probe(items, low)
+    if r.get("loi"):
+        return re.sub(r"\b\d{12}\b", "…", str(r["loi"]))[:200]
+    got = r.get("env") or {}
+    for e in low:
+        aws.measured[e] = set(got.get(e) or ())
+    for p, arn, acct in r.get("sts") or ():
+        if p in g0:
+            sso.remember(p, arn, acct, luc0, g0[p])
+    return None
+
+
+def _locate_one(envs: list[str]) -> None:
+    """AC-516: một luồng mỗi lượt cho mọi env đến hạn của Project; Refresh lúc đang dò (D-76 S2) dò thêm một lượt chỉ cho env được đánh dấu."""
     while True:
         why = None
         try:
-            why = sm.sm_measure(env.lower()).get("loi_do")
+            why = _probe(envs)
         except Exception as e:  # noqa: BLE001 — dò hỏng thì env rơi xuống đoán theo tên, trang vẫn hiện và báo lỗi
             why = f"locate failed: {type(e).__name__}"
         finally:
+            again = []
             with _loc_lock:
-                if why:
-                    _loc_err[env] = str(why)
-                else:
-                    _loc_err.pop(env, None)
-                again = _loc_again.pop(env, None)
-                if not again:
-                    _loc_run.pop(env, None)
-                    _loc_at[env] = time.time()
+                for env in envs:
+                    if why:
+                        _loc_err[env] = str(why)
+                    else:
+                        _loc_err.pop(env, None)
+                    if _loc_again.pop(env, None):
+                        again.append(env)
+                    else:
+                        _loc_run.pop(env, None)
+                        _loc_at[env] = time.time()
         if not again:
             return
+        envs = again
 
 
 def _locate(envs: list[str], new: bool = False) -> bool:
-    """Như 1.22: `locate` của skill dò profile nào đã đăng nhập có secret của env (aws.measured). Chạy NỀN, mỗi env một luồng `owner.spawn` mang phạm vi
-    Project của yêu cầu: trang hiện ngay theo nguồn đang có, rồi đọc lại khi xong (trả True khi còn env đang dò)."""
+    """D-76: dò profile nào đã đăng nhập có secret của env (aws.measured). Chạy NỀN: AC-516 một luồng `owner.spawn` mỗi lượt cho mọi env đến hạn
+    (một tiến trình `sm_boto probe`), mang phạm vi Project của yêu cầu: trang hiện ngay theo nguồn đang có, rồi đọc lại khi xong (trả True khi còn env đang dò)."""
     now, todo = time.time(), []
     with _loc_lock:
         for e in envs:
@@ -123,8 +148,8 @@ def _locate(envs: list[str], new: bool = False) -> bool:
                 continue
             _loc_run[e] = True
             todo.append(e)
-    for e in todo:
-        owner.spawn(_locate_one, e)
+    if todo:
+        owner.spawn(_locate_one, todo)
     with _loc_lock:
         return any(_loc_run.get(e) for e in envs)
 

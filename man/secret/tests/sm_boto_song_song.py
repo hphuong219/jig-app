@@ -269,5 +269,128 @@ try:
 finally:
     sys.stdin = cu
 check("AC-702", "stdin hỏng: đọc mọi secret, không ngã", rc6 == 0 and c6.goi == 6, [rc6, c6.goi])
+
+# ── AC-516 (FR-276, E-S20/E-S21 phía cầu ở sm_midnight.py): `probe` dò env của mọi profile trong một tiến trình ──
+import types  # noqa: E402
+
+GOI516 = []  # (lời gọi, profile, Filters) theo thứ tự
+SSO_HONG, LIST_CAM = {"p-het"}, {"p-cam"}
+KHO516 = {"p-a": ["sit/classforme/a1", "sit/classforme/a2", "uat-classforme-a3", "sitting/khong-phai-env"],
+          "p-b": ["pt/classforme/b1", "preprod/classforme/b2", "prod/classforme/b3"],
+          "p-c": ["uat/classforme/c1", "sit/classforme/c2"],
+          "p-het": ["sit/classforme/h1"], "p-cam": ["pt/classforme/x1"]}
+BEX = types.ModuleType("botocore.exceptions")
+BEX.BotoCoreError, BEX.ClientError, BEX.SSOTokenLoadError = BotoCoreError, ClientError, SSOTokenLoadError
+
+
+class S516:
+    def __init__(self, profile_name=None, region_name=None):
+        self.p = profile_name
+
+    def client(self, kind):
+        p = self.p
+
+        class Sts:
+            def get_caller_identity(self):
+                GOI516.append(("sts", p, None))
+                time.sleep(LAT)
+                if p in SSO_HONG:
+                    raise SSOTokenLoadError("expired")
+                return {"Account": "301877645120", "Arn": f"arn:aws:sts::301877645120:assumed-role/Dev/{p}"}
+
+        class Sm:
+            def get_paginator(self, _):
+                class P:
+                    def paginate(self, Filters=None):
+                        vals = [v for f in Filters or [] if f["Key"] == "name" for v in f["Values"]]
+                        GOI516.append(("paginate", p, vals))
+                        time.sleep(LAT)
+                        if p in LIST_CAM:
+                            raise ClientError("AccessDeniedException", "not authorized")
+                        names = [n for n in KHO516.get(p, []) if not vals or any(n.startswith(v) for v in vals)]  # name filter: tiền tố như AWS
+                        yield {"SecretList": [{"Name": n} for n in names[:2]]}
+                        yield {"SecretList": [{"Name": n} for n in names[2:]]}
+                return P()
+
+            def get_secret_value(self, **k):
+                raise AssertionError("probe không được đọc value")
+        return Sts() if kind == "sts" else Sm()
+
+
+B3 = types.ModuleType("boto3")
+B3.Session = S516
+BC = types.ModuleType("botocore")
+BC.exceptions = BEX
+sys.modules.update(boto3=B3, botocore=BC, **{"botocore.exceptions": BEX})
+CFG = Path(tempfile.mkdtemp(prefix="jig-ac516-")) / "aws.config"
+CFG.write_text("".join(f"[profile {p}]\nsso_session = s\nsso_account_id = 301877645120\nsso_role_name = Dev\nregion = ap-southeast-1\n\n" for p in KHO516)
+               + "[profile khong-sso]\nregion = ap-southeast-1\n\n[sso-session s]\nsso_start_url = https://x.invalid/start\n", encoding="utf-8")
+os.environ["AWS_CONFIG_FILE"] = str(CFG)
+ENV4 = ["sit", "pt", "uat", "preprod"]
+
+
+def probe516(profiles):
+    out = io.StringIO()
+    t = time.monotonic()
+    with contextlib.redirect_stdout(out):
+        rc = sb.cmd_probe(argparse.Namespace(envs=",".join(ENV4), profile=list(profiles), region=["ap-southeast-1"] * len(profiles)))
+    return rc, out.getvalue(), time.monotonic() - t
+
+
+rc, o, t516 = probe516(["p-a", "p-b", "p-c"])
+d516 = json.loads(o)["p"] if rc == 0 else {}
+sts_n = {p: sum(1 for k, q, _ in GOI516 if k == "sts" and q == p) for p in ("p-a", "p-b", "p-c")}
+pg_n = {p: sum(1 for k, q, _ in GOI516 if k == "paginate" and q == p) for p in ("p-a", "p-b", "p-c")}
+check("AC-516", f"3 profile × 4 env trong MỘT lệnh probe: mỗi profile đúng 1 sts và 1 paginate (sts {sum(sts_n.values())}, list {sum(pg_n.values())}; locate cũ 12/12, 4 tiến trình)",
+      rc == 0 and set(sts_n.values()) == {1} and set(pg_n.values()) == {1}, [rc, GOI516])
+check("AC-516", "Filters name của list_secrets chứa đủ 4 env (như cmd_locate của skill, một giá trị mỗi env)",
+      all(v == ENV4 for k, _, v in GOI516 if k == "paginate"), GOI516)
+check("AC-516", f"các profile chạy song song trên pool LUONG ({t516:.2f} s < 3 × 2 × {LAT})", t516 < 3 * 2 * LAT, t516)
+check("AC-516", "đếm theo env_of: «sitting/…» không tính cho sit; prod không nằm trong envs", d516.get("p-a", {}).get("envs") == {"sit": 2, "pt": 0, "uat": 1, "preprod": 0}
+      and d516.get("p-b", {}).get("envs") == {"sit": 0, "pt": 1, "uat": 0, "preprod": 1}, d516)
+check("AC-516", "st ok kèm arn, account của sts (cầu sso.remember)", all(d516.get(p, {}).get("st") == "ok" and d516[p]["arn"].endswith("/" + p) for p in ("p-a", "p-b", "p-c")), d516)
+
+# golden: bảng profile → env bằng cmd_locate của skill ghim trên cùng dữ liệu giả, mỗi env một lần
+spec_sk = importlib.util.spec_from_file_location("aws_sm_516", G / "bo-skill/aws-sm/scripts/aws_sm.py")
+sk = importlib.util.module_from_spec(spec_sk)
+spec_sk.loader.exec_module(sk)
+
+
+def bang_probe(d):
+    return {e: sorted(p for p, x in d.items() if x.get("st") == "ok" and x["envs"].get(e, 0) > 0) for e in ENV4}
+
+
+def bang_skill():
+    out = {}
+    for e in ENV4:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            sk.cmd_locate(argparse.Namespace(env=e, region="ap-southeast-1"))
+        m = [x for x in buf.getvalue().splitlines() if x.startswith("RESULT=")]
+        out[e] = sorted(x.strip() for x in m[0].split(": ", 1)[1].split(",")) if m and m[0].startswith("RESULT=FOUND") else []
+    return out
+
+
+del GOI516[:]
+TAT = list(KHO516)
+rc, o, _ = probe516(TAT)
+d5 = json.loads(o)["p"] if rc == 0 else {}
+n_probe = (sum(1 for k, *_ in GOI516 if k == "sts"), sum(1 for k, *_ in GOI516 if k == "paginate"))
+goi_probe = list(GOI516)
+del GOI516[:]
+vang = bang_skill()
+n_skill = (sum(1 for k, *_ in GOI516 if k == "sts"), sum(1 for k, *_ in GOI516 if k == "paginate"))
+check("AC-516", f"golden: bảng profile → env của probe bằng cmd_locate của skill trên cùng dữ liệu (sts/list probe {n_probe}, skill {n_skill})",
+      rc == 0 and bang_probe(d5) == vang and vang["sit"] == ["p-a", "p-c"], [bang_probe(d5), vang])
+check("AC-516", "profile SSO hết hạn: st sso, không list, không env", d5.get("p-het", {}).get("st") == "sso" and not any(k == "paginate" and q == "p-het" for k, q, _ in goi_probe)
+      and sum(d5["p-het"]["envs"].values()) == 0, d5.get("p-het"))
+check("AC-516", "AccessDenied ở list: st ok kèm loi_list, env 0, profile khác vẫn đủ", d5.get("p-cam", {}).get("loi_list") == "AccessDeniedException"
+      and sum(d5["p-cam"]["envs"].values()) == 0 and d5.get("p-b", {}).get("envs", {}).get("pt") == 1, d5.get("p-cam"))
+check("AC-516", "stdout không value, không tên secret (chỉ profile, arn, account, số)", not any(n in o for v in KHO516.values() for n in v) and "classforme" not in o, o[:300])
+sys.modules["boto3"] = None  # thiếu boto3: «install boto3» như client(), mã 1
+err = io.StringIO()
+with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+    rc_nb = sb.cmd_probe(argparse.Namespace(envs="sit", profile=["p-a"], region=[]))
+check("AC-516", "thiếu boto3: mã 1, stderr «install boto3» (sm_ds._fail đọc chữ này)", rc_nb == 1 and "install boto3" in err.getvalue(), [rc_nb, err.getvalue()])
 print(("XANH" if not sai else f"HONG {sai}") + " sm_boto_song_song")
 sys.exit(1 if sai else 0)
