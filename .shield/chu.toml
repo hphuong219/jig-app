@@ -29,7 +29,7 @@ tep = ["devops_cau.py", "cau/__init__.py", "cau/main.py", "cau/server.py", "cau/
        "build-app.sh", "deploy.sh", "phat-hanh.sh", "cai-dat.sh", "Makefile", "VERSION", "README.md",
        "biome.json", "bin/**", "tools/**", "bo-skill/README.md",
        "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh",
-       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**", "tests/ma_nho.py"]
+       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**", "tests/ma_nho.py", "tests/LOI", "tests/chay_test.py"]
 
 [[chu]]
 ten = "jig-svc-vo"
@@ -90,7 +90,7 @@ man = "Secrets"
 duong = ["/secret", "/sm"]
 mo_ta = "Màn Secrets: fetch, đối chiếu env với mã, ma trận kiểm env, đẩy, PROD tay; cả `jig check` và bình luận MR về env."
 tep = ["man/secret/**", "nguon/aws/**", "kiem_env.py", "khuon_env.py",
-       "doi_chieu_env.py", "doc_env_node.py", "quet_kha_nang.py", "jig_check.py", "jig_mr.py", "bo-skill/aws-sm/**"]
+       "doi_chieu_env.py", "doc_env_node.py", "quet_kha_nang.py", "jig_check.py", "jig_mr.py", "bo-skill/aws-sm/**", "tests/do_eduai.py"]
 
 [[chu]]
 ten = "jig-svc-api"

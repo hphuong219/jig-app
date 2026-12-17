@@ -55,6 +55,7 @@ Dự án dùng BMV bản chép ở `.bmv/`, nguồn gốc ở `factory-agent/bmv
 
 ```bash
 make check                              # cú pháp, bất biến AD, test AC. Chạy được trên .203, không cần trình duyệt
+make check CHECK_J=1                    # AC-687: test chạy song song (mặc định nproc/2, tối đa 8); CHECK_J=1 là tuần tự, thêm -k để chạy hết rồi báo
 sh tools/cong-cu.sh                     # một lần mỗi máy: Biome 2.6.4 và esbuild 0.28.2 ghim sha512, đặt ở ~/.local/bin (make check cần)
 make fmt                                # định dạng JS màn SSH (ssh/js/*.js) bằng Biome; make check kiểm lại
 python3 .bmv/core/bmv.py check --round 1   # như trên và ghi CHECK.json, hook đòi tệp này trước khi commit
