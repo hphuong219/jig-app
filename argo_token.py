@@ -58,9 +58,11 @@ def read_token(which: str = "nonprod") -> str:
     return t
 
 
-def scope(which: str) -> str:
-    """Tiến trình này chỉ mang token của một cụm: token cụm kia bị bỏ khỏi biến trước khi nhập skill, nên không thể đi tới Argo của cụm kia."""
-    t = read_token(which)
+def scope(which: str, t: str | None = None) -> str:
+    """Tiến trình này chỉ mang token của một cụm: token cụm kia bị bỏ khỏi biến trước khi nhập skill, nên không thể đi tới Argo của cụm kia.
+    t (AC-719): value người gọi đã đọc bằng read_token(which) thì dùng luôn, không đọc Keychain lần nữa."""
+    if t is None:
+        t = read_token(which)
     for c, var in TOKEN_VAR.items():
         os.environ.pop(var, None)
         if c == which and t:
@@ -87,6 +89,22 @@ def _file_exp() -> float | None:
     return _exp(t) if t else None
 
 
+def _left(t: str) -> int:
+    """AC-719: số phút còn lại của một value đã đọc (cùng luật status: không phải JWT, không exp hay hết hạn thì 0)."""
+    e = _exp(t) if t else None
+    return 0 if e is None else max(0, int((e - time.time()) // 60))
+
+
+def _held(which: str) -> str:
+    """AC-719 (phần Argo của AC-503, E-K6): tiến trình con đọc token của cụm đúng một lần, ở luồng chính trước mọi pool; còn hạn thì đặt
+    vào biến (scope) và trả value, hết hạn hay thiếu thì "" (không scope, như trước). Không giữ ở biến module (D-111)."""
+    t = read_token(which)
+    if not _left(t):
+        return ""
+    scope(which, t)
+    return t
+
+
 def status(which: str = "nonprod") -> dict:
     """{co, con_phut}. AC-718 (phần Argo của AC-502, D-111): cờ có/không và exp lấy qua keychain.info (đệm của cầu, không value),
     không đọc value ra cầu. Thứ tự như read_token: prod thì biến ARGO_PROD_TOKEN của tiến trình (scope) trước; nonprod Keychain không có
@@ -104,11 +122,10 @@ def status(which: str = "nonprod") -> dict:
 
 def run(params_of: list[str]) -> None:
     which = to_chuc.cluster(params_of[1]) if len(params_of) > 1 else "nonprod"  # health-check sit repo:tag: env ở tham số thứ hai
-    if not status(which)["con_phut"]:
+    if not _held(which):
         sys.exit("Argo PROD token expired or missing. Sign in to Argo PROD in Setup." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
     py = ROOT / ".venv/bin/python"
     py = str(py) if py.exists() else sys.executable
-    scope(which)
     env = dict(os.environ)
     os.chdir(ROOT)
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
@@ -228,10 +245,9 @@ def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
     if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
         print(json.dumps({"bang": {}, "trung": {}, "khong_doc": [e.upper() for e in envs], "ly_do": {e.upper(): "chua-dat" for e in envs}}))
         return
-    if not status(which)["con_phut"]:
+    if not _held(which):
         print(json.dumps({"loi": "dang-nhap"}))
         return
-    scope(which)
     sys.path.insert(0, str(SKILLS / "argo/scripts"))
     try:
         import argo as A
@@ -530,9 +546,8 @@ def sync_client(env: str):
     which = to_chuc.cluster(env)
     if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
         raise NotSet(env)
-    if not status(which)["con_phut"]:
+    if not _held(which):
         raise SystemExit(3)
-    scope(which)
     sys.path.insert(0, str(SKILLS / "argo/scripts"))
     import argo as A
     if env.lower() not in (*A.NONPROD_ENVS, "prod"):
