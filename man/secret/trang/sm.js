@@ -23,6 +23,9 @@ let ui = { tab: 'list', q: '', open: {} };
 let W = { ten: '', tag: '', du_an: '' }, ENVS = [], PROFILES = [], CO_SETUP = false, CMP_OFF = false, DANG_DO = false, LOI_DO = {};
 const wsKey = () => JIG.ws().ma || W.du_an || 'all';
 let SCR = null; // phần tử của màn (render)
+// AC-701 (FR-316): mở màn có profile đã nhớ của workspace (sm-prof-<ws>) thì /sm/ds chạy song song với /sm/profile. Chỉ load() đầu tiên dùng,
+// khi profile đó vẫn là profile đang chọn, workspace chưa đổi và phiên ok (E-S11, E-0.9); mọi ca khác bỏ và đọc lại như cũ. Thiếu JIG.ws().ma: không gọi sớm (E-S9).
+let PRE = null;
 // Frost (V2-SM): logo AWS trong màn dựng theo theme (brandTheo: Frost icon nét đơn sắc, Midnight đúng brand() cũ). Đổi theme lúc chạy: vẽ lại tại chỗ, không dựng lại màn
 let themeOn = false;
 const relogo = () => {
@@ -101,6 +104,9 @@ JIG.screen('secret', {
     if (!themeOn) { themeOn = true; window.addEventListener('jig-theme', relogo); }
     // Jenkins «View in Secrets» (1.22, L5): sessionStorage jig-secret-o = {service, env, du_an} mở Config matrix đúng ô, rồi xoá khoá
     try { const o = JSON.parse(sessionStorage.getItem('jig-secret-o') || 'null'); if (o && o.service && o.env && (!o.du_an || !window.JIG_DU_AN || o.du_an === window.JIG_DU_AN)) { sessionStorage.removeItem('jig-secret-o'); ui.tab = 'matrix'; ui.cell = { s: String(o.service), e: String(o.env).toUpperCase() }; } } catch { /* kho bị chặn */ }
+    PRE = null;
+    const ma0 = JIG.ws().ma, pid0 = ma0 && ui.tab === 'list' ? JIG.store.get('sm-prof-' + ma0) : '';
+    if (pid0) PRE = { ws: ma0, id: pid0, p: JIG.get('/sm/ds?profile=' + encodeURIComponent(pid0)).catch(() => null) };
     try { await readProfiles(); } catch (e) { el.innerHTML = errCard(String(e.message || e), true); el.querySelector('[data-retry]').onclick = () => JIG.screens.secret.render(el); return; }
     watchDo(); // D-76: dò xong thì vẽ lại với đủ env (profile của SIT/PT/UAT có thể chỉ hiện sau lần dò đầu)
     ui.onProd = null;
@@ -287,7 +293,8 @@ function drawList(body) {
   }
 
   async function load(fresh = false) {
-    const p = cur;
+    const p = cur, pre = PRE;
+    PRE = null; // AC-701: kết quả sớm chỉ cho lần load đầu
     if (p.status !== 'ok') {
       const [k] = sess(p);
       const envs = p.envs.length ? p.envs : ENVS;
@@ -299,7 +306,9 @@ function drawList(body) {
       return;
     }
     out.innerHTML = `<div class="toolbar"><span class="skel" style="width:280px;height:34px"></span><div class="grow"></div><span class="skel" style="width:160px;height:22px"></span></div><div class="card">${Array.from({ length: 7 }, () => '<div class="row sm-row"><span class="skel" style="width:55%"></span><span class="skel" style="width:40px"></span><span class="skel" style="width:60px"></span><span class="skel" style="width:150px;height:26px"></span></div>').join('')}</div>`;
-    const k = await JIG.get('/sm/ds?profile=' + encodeURIComponent(p.id) + (fresh ? '&moi=1' : ''));
+    const early = pre && !fresh && pre.id === p.id && pre.ws === JIG.ws().ma ? await pre.p : null;
+    if (p !== cur) return;
+    const k = early || await JIG.get('/sm/ds?profile=' + encodeURIComponent(p.id) + (fresh ? '&moi=1' : ''));
     if (p !== cur) return;
     if (k.dang_nhap) { p.status = 'expired'; p.left = 0; drawProf(); return load(); }
     if (k.loi) { out.innerHTML = errCard(k.loi, true); out.querySelector('[data-retry]').onclick = () => load(true); return; }

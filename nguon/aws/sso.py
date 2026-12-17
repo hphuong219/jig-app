@@ -15,6 +15,7 @@ Không có câu chữ giao diện của màn nào ngoài câu lỗi tiếng Anh 
 
 from __future__ import annotations
 
+import contextvars
 import datetime
 import hashlib
 import json
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cai_dat
@@ -84,10 +86,12 @@ def state(cfg: dict, now: float | None = None) -> tuple[str, int]:
 def profiles(now: float | None = None, check=()) -> list[dict]:
     """Mọi profile SSO của ~/.aws/config: id, acct, role, region, session, status, left (phút hay None), expires (epoch hay 0).
     FR-228: profile trong `check` có cache quá hạn (hay tệp cache không đọc ra hạn) thì hỏi sts(); rc=0 → ok, left=None, expires=0.
-    Profile ngoài `check` không gọi sts (Secrets chỉ kiểm profile của workspace)."""
+    Profile ngoài `check` không gọi sts (Secrets chỉ kiểm profile của workspace).
+    AC-701 (FR-316, E-S12): nhiều profile cần sts thì hỏi song song (pool ≤ 8, mỗi việc trong copy_context); mỗi sts có trần STS_LIMIT giây,
+    một profile treo không chặn profile khác. Kết quả theo thứ tự cũ. Luôn đọc ~/.aws/config và cache (không nhớ giữa các lần gọi)."""
     sessions, items = cai_dat.read_aws()
     check = set(check or ())
-    out = []
+    rows = []
     for name, cfg in sorted(items.items()):
         sess = cfg.get("sso_session") or ""
         merged = {**(sessions.get(sess) or {}), **cfg} if sess else cfg
@@ -95,11 +99,23 @@ def profiles(now: float | None = None, check=()) -> list[dict]:
             continue
         key = merged.get("sso_session") or merged.get("sso_start_url") or ""
         st, left = state(merged, now)
+        ask = st != "ok" and name in check and (st == "expired" or (st == "none" and bool(key) and _cache_file(key).is_file()))
+        rows.append((name, cfg, sess, key, st, left, ask))
+    asks = [r[0] for r in rows if r[6]]
+    ok: dict[str, bool] = {}
+    if len(asks) == 1:
+        ok[asks[0]] = sts(asks[0])["rc"] == 0
+    elif asks:
+        with ThreadPoolExecutor(min(8, len(asks))) as ex:  # AC-701: song song, mỗi việc mang bản sao ngữ cảnh của nơi gọi (D-129)
+            futs = {n: ex.submit(contextvars.copy_context().run, sts, n) for n in asks}
+        ok = {n: f.result()["rc"] == 0 for n, f in futs.items()}
+    out = []
+    for name, cfg, sess, key, st, left, ask in rows:
         exp = _expiry(key)
         left_out: int | None = left
         if st == "ok" and _refreshable(key):
             left_out = None  # mốc expiresAt là của access token (~1 giờ), CLI tự làm mới: không phải hạn phiên
-        elif name in check and (st == "expired" or (st == "none" and key and _cache_file(key).is_file())) and sts(name)["rc"] == 0:
+        elif ask and ok.get(name):
             st, left_out, exp = "ok", None, 0
         out.append({"id": name, "acct": cfg.get("sso_account_id") or "", "role": cfg.get("sso_role_name") or "", "region": cfg.get("region") or "",
                     "session": sess, "status": st, "left": left_out, "expires": int(exp or 0)})
@@ -111,17 +127,43 @@ STS_LIMIT = 8  # giây
 STS_TTL = 60  # giây, nhớ theo profile
 _sts_lock = threading.Lock()
 _sts_memo: dict[str, dict] = {}
+# AC-701 (E-S10): lượt sts đang chạy theo profile: (Event, holder {"r": kết quả}). Người không fresh đến sau chờ lượt đó; fresh luôn mở lượt mới
+# (thay chỗ lượt cũ). forget() gỡ lượt khỏi đây: lượt đang chạy không ghi _sts_memo, request đến sau không gộp vào nó.
+_sts_bay: dict[str, tuple[threading.Event, dict]] = {}
 
 
 def sts(profile: str, fresh: bool = False) -> dict:
     """`sm_boto.py who --profile P` (boto3, venv của bộ tool): {"rc", "arn", "account", "luc"}. Chỉ đọc Arn, Account ở stdout; stderr bỏ,
-    không ghi nhật ký. Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không chạy được → rc=127. rc≠0: arn rỗng."""
-    now = time.time()
-    if not fresh:
-        with _sts_lock:
+    không ghi nhật ký. Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không chạy được → rc=127. rc≠0: arn rỗng.
+    AC-701: một lượt mỗi profile (single-flight); chỉ lượt còn đăng ký ở _sts_bay khi xong mới ghi bản nhớ."""
+    with _sts_lock:
+        b = None
+        if not fresh:
             m = _sts_memo.get(profile)
-            if m and now - m["luc"] < STS_TTL:
+            if m and time.time() - m["luc"] < STS_TTL:
                 return dict(m)
+            b = _sts_bay.get(profile)
+        mine = b is None
+        if b is None:
+            b = _sts_bay[profile] = (threading.Event(), {})
+    if not mine:
+        if b[0].wait(STS_LIMIT + 2) and "r" in b[1]:
+            return dict(b[1]["r"])
+        return _sts_run(profile)  # lượt kia không trả kết quả (ngoại lệ, quá trần): tự hỏi, không ghi bản nhớ
+    try:
+        r = _sts_run(profile)
+        with _sts_lock:
+            if _sts_bay.get(profile) is b:  # forget() hay lượt fresh mới hơn đã thay chỗ: không ghi đè
+                _sts_memo[profile] = r
+                del _sts_bay[profile]
+        b[1]["r"] = r
+        return dict(r)
+    finally:
+        b[0].set()
+
+
+def _sts_run(profile: str) -> dict:
+    """Một lần `sm_boto.py who` (AC-701: tách khỏi sts để single-flight); không đụng bản nhớ."""
     rc, arn, acct = 127, "", ""
     py = cai_dat.ROOT / ".venv/bin/python"
     try:
@@ -140,10 +182,7 @@ def sts(profile: str, fresh: bool = False) -> dict:
         rc = 124
     except OSError:
         rc = 127
-    r = {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
-    with _sts_lock:
-        _sts_memo[profile] = r
-    return dict(r)
+    return {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
 
 
 def sts_peek(profile: str) -> dict | None:
@@ -163,8 +202,10 @@ def forget(profile: str | None = None) -> None:
     with _sts_lock:
         if profile is None:
             _sts_memo.clear()
+            _sts_bay.clear()  # AC-701: lượt đang chạy không ghi lại, request sau không gộp vào nó
         else:
             _sts_memo.pop(profile, None)
+            _sts_bay.pop(profile, None)
 
 
 def session_ok(session: str) -> tuple[bool, int | None]:
