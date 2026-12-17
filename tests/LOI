@@ -10,6 +10,7 @@ tests/workspace.py
 tests/gop.py
 tests/memo_gop.py
 tests/dem_the_he.py  # FR-318, AC-712
+tests/luong_cau.py  # D-129, AC-713
 tests/ket_noi.py
 tests/khung_huy.py  # AC-486
 tests/check_song.py  # AC-687: make check song song
