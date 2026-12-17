@@ -132,7 +132,7 @@ test('FR-186 (AC-279) câu rỗng theo bộ lọc (kiểm kê B4); lỗi đọc 
   assert.equal(d.hang().length, 11, 'danh sách vẫn hiện khi chỉ một phần đọc lỗi');
 });
 
-test('FR-187 bỏ Approve: hàng, ngăn kéo không có Approve, bỏ approve hay Yours; mỗi MR mở chỉ có Merge và Close (nút chữ, kiểu danger)', async () => {
+test('AC-686 FR-187 bỏ Approve: hàng, ngăn kéo không có Approve, bỏ approve hay Yours; mỗi MR mở chỉ có Merge và Close (nút chữ, kiểu danger)', async () => {
   const s = await mo();
   assert.equal(s.list().querySelectorAll('[data-act=approve],[data-act=unapprove]').length, 0, 'không còn nút Approve, Approved');
   assert.ok(!/Yours/.test(chu(s.list())), 'không còn badge Yours');
@@ -337,6 +337,18 @@ test('FR-190 (AC-283) ca biên: MR không pipeline, không note; ngăn kéo đ�
   e.bam(e.hang()[0].querySelector('.gl-title')); await ngat(10);
   assert.equal(chu(e.$('.drawer-body .callout.err')), 'This merge request is not in this project.');
   assert.deepEqual([...e.$$('.drawer-head .btn')].map(chu), ['Open in GitLab', ''], 'MR đã merge: không Merge, Close');
+});
+
+test('AC-695 (FR-314) ngăn kéo gửi pl= khi hàng có pipeline_id, không gửi khi null', async () => {
+  const s = await mo();
+  s.bam(s.row('eaw-payment', 66).querySelector('.gl-title')); await ngat(10);
+  const u66 = s.goi.filter((g) => g.u.startsWith('/git/mr/xem?')).map((g) => g.u);
+  assert.deepEqual(u66, ['/git/mr/xem?pid=105&iid=66&pl=660']);
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+  s.bam(s.row('bff-workshop', 388).querySelector('.gl-title')); await ngat(10);
+  const u388 = s.goi.filter((g) => g.u.startsWith('/git/mr/xem?') && g.u.includes('iid=388')).map((g) => g.u);
+  assert.deepEqual(u388, ['/git/mr/xem?pid=101&iid=388']);
+  assert.deepEqual([...s.$$('.drawer-body .gl-stage')].map(chu), ['build', 'test', 'sonar', 'image'], 'không pl: ngăn kéo vẫn có chặng');
 });
 
 test('FR-191 (AC-284) Tags: bố cục và chữ của prototype, ô ref (M-G6), kế hoạch, cảnh báo và lỗi 1.22, hộp gõ TAG, Created', async () => {

@@ -670,6 +670,27 @@ test('FR-217 (AC-324) falsifier: Restart 3 app, app 2 không Ready (dung) → kh
   assert.doesNotMatch(txt(dong('cart')), /Not started/, 'Refresh bỏ dấu của lô đã xong');
 });
 
+test('AC-513 (FR-275) lô Restart 3 app xong cả: GET /argo/bang?moi=1 cả bảng đúng 1 lần (sau vòng, trước toast tổng); giữa bước tiến độ có cây thì không GET /argo/bang?repo=', async () => {
+  await doiEnv('SIT');
+  await chon('order', 'ledger', 'cart');
+  lai(); cauXoa();
+  const tienDo = traLoi['/argo/xoa/tien-do'];
+  traLoi['/argo/xoa/tien-do'] = (b) => ({ ...tienDo(b), cay: { rs: 'x-2', pods: [{ ten: 'x-2-a', tt: 'Running', ready: true, khoi_dong: 0, luc: '', rs: 'x-2' }], so_secret: 0 }, app: { health: 'Progressing', sync: 'Synced' } });
+  bam(nut('rs')); await ngat(20);
+  bam(go(hop(), 'SIT')); await ngat(10);
+  XONG['ke-rs-sit-pay-order'] = 'ok'; await ngat(30);
+  XONG['ke-rs-sit-pay-ledger'] = 'ok'; await ngat(30);
+  XONG['ke-rs-sit-pay-cart'] = 'ok'; await ngat(30);
+  assert.equal(busy(), '');
+  assert.match(toastCuoi(), /Restart pods of 3 apps on SIT: 3 ok, 0 failed, 0 skipped, 0 not started\./);
+  const bg = goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang');
+  assert.equal(bg.filter(([, , b]) => b.moi === '1' && !b.repo).length, 1, `lô Restart 3 app đọc cả bảng ${bg.filter(([, , b]) => !b.repo).length} lần (phải 1)`);
+  assert.equal(bg.filter(([, , b]) => b.repo).length, 0, 'lô: không đọc dòng nào (giữa bước có cây, cuối việc quiet)');
+  const iBang = goi.findIndex(([m, p, b]) => m === 'GET' && p === '/argo/bang' && !b.repo), iCuoi = goi.findIndex(([m, p, b]) => p === '/argo/xoa/tien-do' && b.id === 'job-ke-rs-sit-pay-cart' && XONG['ke-rs-sit-pay-cart']);
+  assert.ok(iBang > iCuoi, 'đọc bảng sau app cuối xong');
+  await boChon();
+});
+
 test('FR-217 (AC-324) falsifier env: W.nhanEnv đổi env giữa lúc chuyển sang app 2 (POST giữ treo) → app 2, app 3 vẫn gửi xac_nhan SIT; bận suốt lúc chuyển; xong cả lô thì một toast tổng', async () => {
   await doiEnv('SIT');
   bang.SIT = { ...bang.SIT, apps: SIT.map((x) => ({ ...x, secret: x.repo + '-env', es: x.repo, so_secret: 1 })) };
@@ -856,6 +877,7 @@ test('FR-217 (AC-326) falsifier: Sync 5 app, POST /argo/sync giữ treo → đú
   const t = [...doc.querySelectorAll('.toast')].pop();
   assert.ok(t.querySelector('[data-toast-act]') && t.querySelector('[data-toast-close]'), 'toast có nút Details và nút đóng');
   assert.ok(![...doc.querySelectorAll('.toast')].some((x) => /Argo sync finished/.test(txt(x))), 'lô không toast từng app');
+  assert.equal(goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.moi === '1' && !b.repo).length, 1, 'AC-513: lô Sync vẫn đọc cả bảng đúng một lần');
   assert.deepEqual(MAC, [['Sync of 5 apps on SIT', '4 ok, 1 failed, 0 skipped, 0 not started. sit-pay-web: Argo refused the sync: permission denied.']]);
   const ds = await chiTiet();
   assert.equal(ds.length, 5, 'hộp Details 5 dòng');

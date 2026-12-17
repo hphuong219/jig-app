@@ -33,7 +33,6 @@ const H = {
     await page.evaluate(() => { window.JIG.gl.mrs({ id: 'eduai' }).length = 0; });
     await click(page, ben, '.tabs [data-id=tag]'); await click(page, ben, '.tabs [data-id=mr]');
   },
-  async 'loc-me'(page, ben) { await prep(page, ben); await click(page, ben, '.gl-filter [data-f=me]'); },
   async 'loc-mine'(page, ben) { await prep(page, ben); await click(page, ben, '.gl-filter [data-f=mine]'); },
   async 'loc-merged'(page, ben) { await prep(page, ben); await click(page, ben, '.gl-filter [data-f=merged]'); },
   async 'loc-closed'(page, ben) { await prep(page, ben); await click(page, ben, '.gl-filter [data-f=closed]'); },
@@ -42,8 +41,6 @@ const H = {
   async drawer(page, ben) { await prep(page, ben); await click(page, ben, '[data-k="eaw-payment !66"] .gl-title'); await page.waitForTimeout(400); },
   async 'merge-mot'(page, ben) { await prep(page, ben); await click(page, ben, '[data-k="bff-workshop !388"] [data-act=merge]'); },
   async 'merge-nhieu'(page, ben) { await prep(page, ben); await tick(page, ben, ['bff-workshop !388', 'file-management !77']); await click(page, ben, '[data-bulk] [data-b=merge]'); },
-  // Hộp Approve nhiều MR (prototype git.js:191; bên app cùng hộp, M-G1 chỉ thêm hộp cho một MR)
-  async 'duyet-nhieu'(page, ben) { await prep(page, ben); await tick(page, ben, ['ai-store !142', 'bff-workshop !388']); await click(page, ben, '[data-bulk] [data-b=approve]'); },
   // Hộp Create tags (gõ TAG, prototype git.js:313) sau kế hoạch
   async 'tags-tao'(page, ben) { await H['tags-ke-hoach'](page, ben); await click(page, ben, '[data-out] [data-go]'); },
   async close(page, ben) { await prep(page, ben); await click(page, ben, '[data-k="ai-store !142"] [data-act=close]'); },

@@ -28,6 +28,7 @@ import cai_dat
 import devops_xuat
 import do_may
 import du_an
+import jig_cfg
 import keychain
 import to_chuc
 
@@ -173,13 +174,13 @@ def _pa_check(nguon: str) -> dict | None:
     return None if r["trang_thai"] in ("khong_dung", "chua_kiem", "dang_kiem") else {"loi": r.get("ly_do") or "Not connected."}
 
 
+def _left_exp(exp: float | None) -> int:
+    """Số phút còn lại tới exp (giây epoch); không có exp thì 0. AC-502: thẻ Argo tính từ exp của keychain.info, không đọc value."""
+    return max(0, int((exp - time.time()) // 60)) if isinstance(exp, (int, float)) else 0
+
+
 def _argo_left(t: str) -> int:
-    try:
-        import base64
-        part = t.split(".")[1]
-        return max(0, int((json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"] - time.time()) // 60))
-    except (IndexError, KeyError, ValueError, TypeError):
-        return 0
+    return _left_exp(keychain._exp(t))
 
 
 def _left(m: int) -> str:
@@ -189,12 +190,14 @@ def _left(m: int) -> str:
 def _expired(t: str) -> str:
     """Token Argo đã hết hạn: hết từ bao giờ theo khuôn ago của JIG.ago («2 h ago»), cho «Expires 2 h ago» và «Token expired 2 h ago. Sign in again.»
     của prototype (screens/setup.js conns: argo np exp, err). Không đọc được exp thì rỗng."""
-    try:
-        import base64
-        part = t.split(".")[1]
-        m = max(0, (time.time() - json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]) / 60)
-    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+    return _ago_exp(keychain._exp(t))
+
+
+def _ago_exp(exp: float | None) -> str:
+    """Lõi của _expired theo exp (giây epoch). Không có exp thì rỗng."""
+    if not isinstance(exp, (int, float)):
         return ""
+    m = max(0, (time.time() - exp) / 60)
     return "just now" if m < 1 else f"{round(m)} min ago" if m < 60 else f"{round(m / 60)} h ago" if m < 1440 else f"{round(m / 1440)} d ago"
 
 
@@ -219,10 +222,15 @@ def units() -> dict:
     if has and (r := _pa_row("jenkins", connections.checked_at.get("jenkins_prod"))):  # AC-365: thẻ Jenkins PROD theo kết quả mới nhất của phép kiểm chung (prod_access)
         jk["prod"].update(ok=r["trang_thai"] == "san_sang", err="" if r["trang_thai"] == "san_sang" else r["ly_do"], who=r.get("danh_tinh") or jk["prod"]["who"])
     out["jenkins"] = jk
-    st = argo_token.status("nonprod")
-    av = login.argo_view()
+    i = keychain.info("ARGO_NONPROD_TOKEN")  # AC-502: cờ và exp qua đệm của cầu, không value
+    if not i["co"] and argo_token.FILE.is_file():  # tệp token của bản trước FR-100 (Keychain từ chối lúc chuyển): đường cũ, hiếm
+        st = argo_token.status("nonprod")
+        gone = _expired(argo_token.read_token("nonprod")) if st["co"] and st["con_phut"] <= 0 else ""
+    else:
+        st = {"co": i["co"] and i["exp"] is not None, "con_phut": _left_exp(i["exp"])}  # E-K7: value không phải JWT thì token False như argo_token.status
+        gone = _ago_exp(i["exp"]) if st["co"] and st["con_phut"] <= 0 else ""  # prototype: Expires 2 h ago
+    av = _argo_np_wait()
     m = _memo.get("argo:np", {})
-    gone = _expired(argo_token.read_token("nonprod")) if st["co"] and st["con_phut"] <= 0 else ""  # prototype: Expires 2 h ago
     np = {"url": to_chuc.cluster_url("argo", "nonprod"), "token": st["co"], "ok": (st["con_phut"] > 0) if st["co"] else None,
           "err": "" if not st["co"] or st["con_phut"] > 0 else _expired_err(gone), "who": m.get("ten") or "",
           "exp": ("in " + _left(st["con_phut"])) if st["co"] and st["con_phut"] > 0 else gone, "last": _ago(m.get("luc")),
@@ -230,13 +238,10 @@ def units() -> dict:
     if m.get("loi") and np["ok"]:
         np.update(ok=False, err=m["loi"])
     prod: dict = {"url": to_chuc.cluster_url("argo", "prod"), "last": _ago(_memo.get("argo:prod", {}).get("luc")), "dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}
-    try:
-        t = keychain.get("ARGO_PROD_TOKEN")
-    except keychain.KeychainError:
-        t = ""
-    if t:
-        left = _argo_left(t)
-        gone = "" if left else _expired(t)
+    i = keychain.info("ARGO_PROD_TOKEN")  # AC-502: cờ và exp, không value
+    if i["co"]:
+        left = _left_exp(i["exp"])
+        gone = "" if left else _ago_exp(i["exp"])
         prod.update(token=True, ok=left > 0 and not _memo.get("argo:prod", {}).get("loi"), err=_memo.get("argo:prod", {}).get("loi") or ("" if left else _expired_err(gone)),
                     exp=("in " + _left(left)) if left else gone, who=_memo.get("argo:prod", {}).get("ten", ""))
         if r := _pa_row("argo", _memo.get("argo:prod", {}).get("luc")):  # AC-365: như Jenkins PROD
@@ -258,13 +263,18 @@ def units() -> dict:
     return out
 
 
+def _argo_np_wait() -> dict:
+    """Năm khoá chờ của đăng nhập Argo nonprod (dang, bao, kieu, cach, nhac), chỉ đọc khoá và báo cáo trong bộ nhớ. units() và waiting() dùng chung (AC-502)."""
+    app, cau = login.argo_app_state(), login.argo_lock.locked()
+    return {"dang": cau or bool(app), "bao": login.argo_reports.get("bao", ""), "kieu": "app" if app else "cau" if cau else "", "cach": app.get("kieu", ""),
+            "nhac": "Still waiting for sign-in." if app.get("lai") and time.time() - app["lai"] < login.ARGO_REMIND_TTL else ""}
+
+
 def waiting() -> dict:
     """AC-456: trạng thái chờ cho vòng poll của trang (đăng nhập AWS, cài AWS tools, Argo, Argo PROD, phiên bản công cụ). Cùng khoá và cùng nghĩa với
     conn.aws, conn.argo.np, conn.argo.prod, tools.v_cho của view(), nhưng chỉ đọc khoá và báo cáo trong bộ nhớ: không đọc Keychain, không chạy lệnh.
     Trang gọi view() (GET /setup/m) đúng một lần khi hết chờ."""
-    app, cau = login.argo_app_state(), login.argo_lock.locked()
-    np = {"dang": cau or bool(app), "bao": login.argo_reports.get("bao", ""), "kieu": "app" if app else "cau" if cau else "", "cach": app.get("kieu", ""),
-          "nhac": "Still waiting for sign-in." if app.get("lai") and time.time() - app["lai"] < login.ARGO_REMIND_TTL else ""}
+    np = _argo_np_wait()
     cai, aws = cai_dat.settings_lock.locked(), cai_dat.aws_lock.locked()
     return {"aws": {"dang": aws or cai, "cai_dang": cai, "loi": cai_dat.aws_report.get("loi", "") or cai_dat.install_report.get("loi", "")},
             "argo": {"np": np, "prod": {"dang": bool(_argo_prod["dang"]), "bao": _argo_prod["bao"]}}, "v_cho": _ver_busy.locked()}
@@ -318,6 +328,8 @@ def check(u: str) -> dict:
 
 def check_all(stale_only: bool = False) -> dict:
     """Check everything (FR-209: kiểm lại thật). stale_only: lúc mở Setup chỉ kiểm đơn vị đã quá 5 phút (như chỉ báo Connections)."""
+    if not stale_only:
+        keychain.forget()  # AC-502 (B-9): Check everything đọc Keychain thật
     s = cai_dat.status()
     todo = []
     for u, has, svc in (("gitlab", s["gitlab"], "gitlab"), ("jenkins:np", s["jenkins"], "jenkins"), ("jenkins:prod", s["jenkins_prod"], "jenkins_prod")):
@@ -778,5 +790,5 @@ def view() -> dict:
         "aws_profiles": profiles, "aws_env": _aws_map(),
         "xuat": {**x, "luc": _shared_at()}, "themes": _themes(), "lien_ket": cai_dat.links(),
         # L2 (1.22): bản dựng thiếu skill; lần chuyển token vào Keychain hỏng (FR-100); dòng đã chuyển thư mục dữ liệu (FR-140, chỉ máy từng có thư mục cũ)
-        "skill": (config.SKILLS / "jenkins/scripts/jenkins.py").is_file(), "keychain": cai_dat.migration_report.get("loi", ""), **({"chuyen": c} if (c := cai_dat.status().get("chuyen")) else {}),
+        "skill": (config.SKILLS / "jenkins/scripts/jenkins.py").is_file(), "keychain": cai_dat.migration_report.get("loi", ""), **({"chuyen": c} if (c := jig_cfg.move_line()) else {}),
     }

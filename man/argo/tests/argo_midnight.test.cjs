@@ -63,6 +63,8 @@ let bang = { SIT: { env: 'SIT', cum: 'nonprod', url: 'https://argo.gia', not_set
   PT: { env: 'PT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:43', apps: [], trung: {}, khong: ['order-svc'] },
   PROD: { env: 'PROD', cum: 'prod', url: '', not_set: true, token: { cum: 'prod', co: false, con_phut: 0, not_set: true }, loi: 'chua-dat', cau: 'Argo PROD: Not set. Add its address in Setup › General.', luc: '10:44' } };
 let logDai = null; // AC-515: Show full trả log này ({dong, gio})
+let awsTra = null; // AC-707: đáp của GET /argo/vi-sao?phan=aws (null: khoá AWS của order-svc, app khác rỗng)
+let hoan = null; // AC-706: (đường, query) → Promise giữ lời đáp, hay null
 let tienDo = []; let live = null; let giuaBang = null; // giuaBang: Argo giữa các bước của việc ghi, trả cho GET /argo/bang?repo=
 const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'OutOfSync', ban: 'a'.repeat(40), chu: 'progress deadline', op: { pha: 'Failed', chu: 'one or more objects failed', bat_dau: '', xong: '', ai: 'lan', hong: [] },
   hong: [{ kind: 'Pod', ten: 'order-svc-7f9c-xk2lp', health: 'Degraded', chu: 'CrashLoopBackOff' }], loi_hong: '', canh: [], loi_canh: 'Your Argo account cannot read events of this app.',
@@ -79,11 +81,13 @@ window.fetch = async (u, o = {}) => {
   if (p === '/setup/prod') { coGoi.push(coArgo); return json({ ds: [{ nguon: 'argo', trang_thai: coArgo ? 'san_sang' : 'khong_dung', co: coArgo, sua: 'setup:prod:argo' }], co: { argo: coArgo } }); }
   goi.push([o.method || 'GET', p, body || Object.fromEntries(q), (o.headers || {})['X-Jig-Project'] || '']);
   const da = (o.headers || {})['X-Jig-Project'];
+  if (hoan) { const w = hoan(p, q); if (w) await w; } // AC-706: test giữ một lời đáp (load chậm, đọc dòng chậm)
   if (p === '/argo/bang' && da) return json(da === 'pay' ? { ...bang.SIT, luc: '10:40', apps: [{ ...SIT[1], ten: 'sit-pay-ledger' }] } : { loi: 'qua-gio', cau: 'Argo did not answer in time.' });
   if (p === '/argo/bang' && q.get('repo') && giuaBang) return json(giuaBang);
   if (p === '/argo/bang') return json(bang[q.get('env')] || { loi: 'env', cau: 'This project has no such environment.' });
   if (p === '/argo/commit') return json({ commit: Object.fromEntries(q.getAll('c').map((c) => { const [r, t] = c.split('='); return [`${r}|${t}`, { id: 'abcdef1234567890', tieu_de: 'Fix ' + r, tac_gia: 'Lan' }]; })) });
   if (p === '/bang') return json({ bang: { 'order-svc': { SIT: { kq: 'SUCCESS', rc: 'rc-1.2.1', so: 9 } } } });
+  if (p === '/argo/vi-sao' && q.get('phan') === 'aws') return json(awsTra ? awsTra(q.get('app')) : { ten: q.get('app'), env: 'SIT', aws: q.get('app') === 'sit-pay-order-svc' ? 'sit/pay/order-svc' : '' });
   if (p === '/argo/vi-sao') return json(q.get('app') === 'sit-pay-ledger' ? { ...WHY, ten: 'sit-pay-ledger', health: 'Healthy', sync: 'Synced', lech: [], hong: [], loi_canh: '', pods: [{ ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app'], hong: false }] } : WHY);
   if (p === '/argo/log/c') { // AC-512: container của một pod, không Why?
     const x = [...WHY.pods, { ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', containers: ['app'] }].find((y) => y.ten === q.get('pod'));
@@ -227,6 +231,28 @@ test('FR-193 (AC-286) chi tiết dòng: Pods · ReplicaSet, hàng pod (status, r
   $('[data-app="|sit-pay-web"] .ag-exp').click();
 });
 
+test('AC-707 mở rộng dòng có ExternalSecret: chỉ GET /argo/vi-sao?…phan=aws, không chạy Why?; ô hiện khoá; loi hiện câu why_; rỗng hiện —', async () => {
+  const R = '[data-app="|sit-pay-cart"]';
+  const o = () => { const d = $(`${R} .ag-detail`); const b = d.querySelector('[data-a=aws]'); return b ? txt(b) : txt(d.querySelector('[data-aws]')); };
+  const mo_ = async () => { $(`${R} .ag-exp`).click(); await ngat(10); };
+  const dong = async () => { $(`${R} .ag-exp`).click(); await ngat(4); assert.equal($(`${R} .ag-detail`), null); };
+  try {
+    goi.length = 0; awsTra = () => ({ loi: 'dang-nhap', cau: 'Your Argo sign-in has ended. Sign in to Argo.' });
+    await mo_();
+    assert.deepEqual(goi.filter(([, p]) => p === '/argo/vi-sao').map(([, , b]) => b), [{ app: 'sit-pay-cart', phan: 'aws' }], 'mở rộng dòng phải gọi đúng một /argo/vi-sao?phan=aws');
+    assert.equal(o(), 'Your Argo sign-in has ended. Sign in to Argo.');
+    await dong();
+    awsTra = () => ({ ten: 'sit-pay-cart', env: 'SIT', aws: '' });
+    await mo_(); assert.equal(o(), '—');
+    await dong();
+    awsTra = () => ({ ten: 'sit-pay-cart', env: 'SIT', aws: 'sit/pay/cart, sit/shared' });
+    await mo_(); assert.equal(o(), 'sit/pay/cart, sit/shared');
+    assert.equal(goi.filter(([, p, b]) => p === '/argo/vi-sao' && b.phan === 'aws').length, 3);
+    assert.ok(!goi.some(([, p, b]) => p === '/argo/vi-sao' && b.phan !== 'aws'), 'mở rộng dòng mà chạy Why? (/argo/vi-sao không phan)');
+    await dong();
+  } finally { awsTra = null; }
+});
+
 test('FR-195 (AC-288), FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST /argo/xoa {ma, xac_nhan}; khung tiến độ Step i of n theo tiến độ thật, Finished, toast', async () => {
   goi.length = 0; khoa();
   tienDo = [{ xong: false, buoc: [{ ten: 'Delete ReplicaSet', tt: 'xong' }, { ten: 'New ReplicaSet created', tt: 'dang' }, { tt: 'cho' }, { tt: 'cho' }] },
@@ -292,7 +318,36 @@ test('FR-197 (AC-290) Delete pod: hộp, câu một pod không có khi hai pod; 
   assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Argo sync finished. sit-pay-order-svc runs rc-1.2.0.'));
 });
 
-test('FR-193 việc ghi đang chạy: giữa các bước đọc lại riêng dòng đó (GET /argo/bang?repo=…&moi=1), dòng vẽ pod và health của Argo lúc đó; xong thì đọc lại cả bảng', async () => {
+test('FR-193, AC-513, AC-706 việc ghi một app: giữa bước vẽ dòng từ cây trong tiến độ (không GET /argo/bang); xong thì đúng 1 GET /argo/bang?repo=…&app=…&moi=1, 0 GET cả bảng', async () => {
+  const R = '[data-app="|sit-pay-order-svc"]';
+  if (!$(`${R} .ag-detail`)) { $(`${R} .ag-exp`).click(); await ngat(4); }
+  goi.length = 0; khoa();
+  const cay = { rs: 'order-svc-7f9c', deploy: 'order-svc', secret: 'order-svc-env', es: 'order-svc', so_secret: 1, pods: [pod('order-svc-7f9c-n3wpd', false, 'ContainerCreating'), SIT[0].pods[1]] };
+  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'dang' }], cay, app: { health: 'Progressing', sync: 'OutOfSync' } }];
+  giuaBang = { ...bang.SIT, apps: [{ ...SIT[0], health: 'Healthy', pods: [pod('order-svc-7f9c-n3wpd', true), SIT[0].pods[1]] }] }; // Argo lúc việc xong (đọc một dòng)
+  bam($(`${R} [data-a=delpod]`));
+  const m = await cho('.backdrop .modal');
+  const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
+  for (let i = 0; i < 40 && goi.filter(([, p]) => p === '/argo/xoa/tien-do').length < 3; i++) await ngat(3);
+  assert.ok(!goi.some(([, p]) => p === '/argo/bang'), 'giữa bước có cây trong tiến độ: không GET /argo/bang nào');
+  const r = $(R);
+  assert.ok(txt(r.querySelector('.ag-health')).startsWith('Progressing'), 'health của app trong tiến độ'); assert.equal(r.querySelector('.ag-why'), null);
+  assert.deepEqual(r.querySelectorAll('.ag-pod').map((x) => [txt(x.querySelector('.ag-ell')), txt(x.querySelector('.ag-bad,.ag-wait,.muted'))]), [['order-svc-7f9c-n3wpd', 'ContainerCreating'], ['order-svc-7f9c-q8r2m', 'Running']]);
+  assert.equal(txt(r.querySelector('.ag-pods .mono')), '1/2'); assert.ok(r.querySelector('.ag-prog'), 'khung tiến độ còn');
+  tienDo = [{ xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
+  for (let i = 0; i < 40 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
+  await ngat(6);
+  const bg = goi.filter(([m2, p]) => m2 === 'GET' && p === '/argo/bang');
+  assert.deepEqual(bg.map(([, , b]) => b), [{ env: 'SIT', repo: 'order-svc', app: 'sit-pay-order-svc', moi: '1' }], 'cuối việc một app: đúng một lần đọc dòng theo tên, không đọc cả bảng');
+  assert.ok(txt($(`${R} .ag-health`)).startsWith('Healthy'), 'dòng vẽ theo lần đọc dòng cuối việc');
+  assert.ok(doc.querySelectorAll('.toast').some((t) => /sit-pay-order-svc · Delete a pod finished\. 2\/2 pods Ready\./.test(txt(t))), 'toast đếm pod theo dòng vừa đọc');
+  giuaBang = null; giu.mo(); await ngat(6);
+  for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
+  assert.equal($(`${R} .ag-prog`), null);
+  bam($('[data-a=refresh]')); await ngat(20);
+});
+
+test('FR-193 cầu cũ (tiến độ không có cây): giữa bước vẫn đọc lại riêng dòng (GET /argo/bang?repo=…&moi=1, không app=)', async () => {
   const R = '[data-app="|sit-pay-order-svc"]';
   if (!$(`${R} .ag-detail`)) { $(`${R} .ag-exp`).click(); await ngat(4); }
   goi.length = 0; khoa();
@@ -303,19 +358,14 @@ test('FR-193 việc ghi đang chạy: giữa các bước đọc lại riêng d�
   const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
   for (let i = 0; i < 40 && !goi.some(([, p, b]) => p === '/argo/bang' && b.repo); i++) await ngat(3);
   await ngat(8);
-  assert.ok(goi.some(([x, p, b]) => x === 'GET' && p === '/argo/bang' && b.env === 'SIT' && b.repo === 'order-svc' && b.moi === '1'), 'đọc lại một dòng, bỏ đệm');
-  assert.ok(!goi.some(([, p, b]) => p === '/argo/bang' && !b.repo), 'giữa việc không đọc lại cả bảng');
-  const r = $(R);
-  assert.ok(txt(r.querySelector('.ag-health')).startsWith('Progressing')); assert.equal(r.querySelector('.ag-why'), null, 'health của Argo lúc đó: hết Degraded, không còn Why?');
-  assert.deepEqual(r.querySelectorAll('.ag-pod').map((x) => [txt(x.querySelector('.ag-ell')), txt(x.querySelector('.ag-bad,.ag-wait,.muted'))]), [['order-svc-7f9c-n3wpd', 'ContainerCreating'], ['order-svc-7f9c-q8r2m', 'Running']]);
-  assert.equal(txt(r.querySelector('.ag-pods .mono')), '1/2'); assert.ok(r.querySelector('.ag-prog'), 'khung tiến độ còn');
+  assert.ok(goi.some(([x, p, b]) => x === 'GET' && p === '/argo/bang' && b.repo === 'order-svc' && !b.app && b.moi === '1'), 'đọc lại một dòng giữa bước');
+  assert.ok(txt($(R).querySelector('.ag-health')).startsWith('Progressing'));
   tienDo = [{ xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
   for (let i = 0; i < 40 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
-  assert.ok(goi.some(([, p, b]) => p === '/argo/bang' && !b.repo && b.moi === '1'), 'việc xong: đọc lại cả bảng');
-  assert.ok(txt($(`${R} .ag-health`)).startsWith('Degraded'), 'bảng đọc lại cuối việc thay dòng đọc giữa việc');
+  assert.ok(!goi.some(([, p, b]) => p === '/argo/bang' && !b.repo), 'không đọc cả bảng');
   giuaBang = null; giu.mo(); await ngat(6);
   for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
-  assert.equal($(`${R} .ag-prog`), null);
+  bam($('[data-a=refresh]')); await ngat(20);
 });
 
 test('FR-197 (AC-290) Why?: drawer 640, đọc khi mở (M-A5), ba ô, Last sync, Unhealthy resources, Out of sync, nguyên nhân ở pod kèm dòng log cuối, 403 events, nút; Delete Secret only (M-A10)', async () => {
@@ -765,4 +815,103 @@ test('AC-413 F7: đang ở PROD mà cầu trả loi env (URL vừa xoá) hay src
     assert.deepEqual(tabs(), ['SIT', 'PT', 'PROD'], 'thêm URL rồi quay lại: có tab PROD');
     assert.equal(JIG.env, 'SIT', 'thêm tab không tự chọn PROD');
   } finally { bang.PROD = goc; coArgo = true; await moLai(true, 'SIT'); }
+});
+
+// ── AC-706 (FR-317, B-7): ghi MỘT app thì chỉ dòng đó đọc lại (GET /argo/bang?env&repo&app&moi=1); dòng khác, /bang Jenkins, /argo/quyen không đọc lại ──
+const giu1 = () => { let r; const p = new Promise((x) => { r = x; }); return { p, tha: r }; };
+const bangGet = () => goi.filter(([m, p]) => m === 'GET' && p === '/argo/bang').map(([, , b]) => b);
+const node_ = (ten) => $(`[data-app="|${ten}"]`);
+
+test('AC-706 Hard refresh một app: 0 GET cả bảng, 1 GET dòng theo tên; dòng khác giữ đúng phần tử, không đổi theo Argo; không /bang, không /argo/quyen', async () => {
+  const goc = bang.SIT;
+  try {
+    await moLai(true, 'SIT');
+    const khac = node_('sit-pay-cart'), khac2 = node_('sit-pay-order-svc');
+    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-cart' ? { ...x, health: 'Degraded' } : x.ten === 'sit-pay-ledger' ? { ...x, tag: 'rc-9.9.9' } : x)) }; // Argo đổi dòng khác giữa hai lần đọc
+    goi.length = 0;
+    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
+    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(14);
+    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'ledger', app: 'sit-pay-ledger', moi: '1' }], 'Hard refresh một app đọc cả bảng hay đọc dòng sai');
+    assert.ok(!goi.some(([, p]) => p === '/bang' || p === '/argo/quyen'), 'B-7: không /bang Jenkins, không /argo/quyen');
+    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-9.9.9', 'dòng vừa làm mới vẽ theo lần đọc dòng');
+    assert.equal(node_('sit-pay-cart'), khac, 'phần tử dòng khác bị thay'); assert.equal(node_('sit-pay-order-svc'), khac2);
+    assert.ok(txt(node_('sit-pay-cart').querySelector('.ag-health')).startsWith('Progressing'), 'dòng khác đổi theo Argo: đã đọc cả bảng');
+    assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Hard refresh of sit-pay-ledger finished.'));
+  } finally { bang.SIT = goc; await moLai(true, 'SIT'); }
+});
+
+test('AC-706 Sync một app: từ POST tới toast 0 GET cả bảng; toast mang tag mới của lần đọc dòng', async () => {
+  const goc = bang.SIT;
+  try {
+    await moLai(true, 'SIT');
+    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-order-svc' ? { ...x, tag: 'rc-1.3.0', sync: 'Synced' } : x)) };
+    goi.length = 0;
+    bam($('[data-app="|sit-pay-order-svc"] .ag-sync'));
+    const m = await cho('.backdrop .modal');
+    const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
+    for (let i = 0; i < 40 && !doc.querySelectorAll('.toast').some((t) => /Argo sync finished\. sit-pay-order-svc runs rc-1\.3\.0/.test(txt(t))); i++) await ngat(3);
+    assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Argo sync finished. sit-pay-order-svc runs rc-1.3.0.'), 'toast không mang tag mới');
+    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'order-svc', app: 'sit-pay-order-svc', moi: '1' }], 'Sync một app đọc cả bảng');
+  } finally { bang.SIT = goc; await moLai(true, 'SIT'); }
+});
+
+test('AC-706 dòng sau ghi không treo: app bị xoá (lần đọc dòng không có app) thì đọc cả bảng một lần', async () => {
+  try {
+    await moLai(true, 'SIT');
+    giuaBang = { ...bang.SIT, apps: [] }; goi.length = 0;
+    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
+    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(20);
+    assert.deepEqual(bangGet().map((b) => !!b.app), [true, false], 'không có dòng: đúng một lần đọc cả bảng sau lần đọc dòng');
+    assert.equal(JIG.argo.JOBS.size, 0); assert.equal(node_('sit-pay-ledger').querySelector('.badge.run'), null, 'dòng không treo Refreshing');
+    assert.doesNotMatch(txt(el()), /cannot read this app/);
+  } finally { giuaBang = null; await moLai(true, 'SIT'); }
+});
+
+test('AC-706 E-A4: load() chậm (bắt đầu trước) về sau lần đọc dòng thì không đè dòng mới; E-A6: Refresh hay đổi env giữa lúc đọc dòng thì kết quả dòng bỏ', async () => {
+  const goc = bang.SIT;
+  try {
+    await moLai(true, 'SIT');
+    // E-A4: load giữ, Hard refresh xong trong lúc đó; dòng của lượt đọc dòng (Healthy, rc-2) thắng dòng của load (bảng cũ)
+    let h = giu1();
+    hoan = (p, q) => (p === '/argo/bang' && !q.get('repo') ? h.p : null);
+    bam($('[data-a=refresh]')); await ngat(4);
+    giuaBang = { ...goc, apps: [{ ...SIT[1], tag: 'rc-2' }] };
+    await JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
+    h.tha(); hoan = null; await ngat(20);
+    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-2', 'load cũ về sau đè dòng mới');
+    assert.equal(txt(node_('sit-pay-cart').querySelector('.ag-tag')), 'rc-0.9.1');
+    bam($('[data-a=refresh]')); await ngat(20);
+    // E-A6: lần đọc dòng giữ; Refresh (lượt mới) đọc bảng có rc-3 rồi lần đọc dòng (rc-2) về: dòng giữ rc-3
+    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-ledger' ? { ...x, tag: 'rc-3' } : x)) };
+    h = giu1();
+    hoan = (p, q) => (p === '/argo/bang' && q.get('app') ? h.p : null);
+    const xong = JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
+    bam($('[data-a=refresh]')); await ngat(20);
+    h.tha(); hoan = null; await xong; await ngat(10);
+    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-3', 'lần đọc dòng cũ hơn lượt Refresh mà vẫn vẽ');
+    // đổi env giữa lúc đọc dòng: không vẽ gì vào env mới
+    h = giu1();
+    hoan = (p, q) => (p === '/argo/bang' && q.get('app') ? h.p : null);
+    const xong2 = JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
+    await moiEnv('PT');
+    h.tha(); hoan = null; await xong2; await ngat(10);
+    assert.equal(JIG.env, 'PT'); assert.equal(rows().length, 0, 'env PT không có dòng của SIT');
+    await moiEnv('SIT');
+  } finally { hoan = null; giuaBang = null; bang.SIT = goc; await moLai(true, 'SIT'); }
+});
+
+test('AC-706 E-A5: repo có hai app (trung) thì chỉ đúng app được ghi đổi; app kia còn trong bảng, giữ phần tử', async () => {
+  const goc = bang.SIT;
+  try {
+    const hai = { ...SIT[1], ten: 'sit-pay-ledger-2', rs: 'ledger2-1a', pods: [pod('ledger2-1a-zzzzz', true)] };
+    bang.SIT = { ...goc, apps: [...goc.apps, hai], trung: { ledger: 2 } };
+    await moLai(true, 'SIT');
+    const n2 = node_('sit-pay-ledger-2'); assert.ok(n2);
+    giuaBang = { ...bang.SIT, apps: [{ ...SIT[1], tag: 'rc-5' }] }; goi.length = 0;
+    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
+    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(14);
+    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'ledger', app: 'sit-pay-ledger', moi: '1' }]);
+    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-5');
+    assert.equal(node_('sit-pay-ledger-2'), n2, 'app kia của repo bị vẽ lại'); assert.ok(rows().includes('sit-pay-ledger-2'));
+  } finally { giuaBang = null; bang.SIT = goc; await moLai(true, 'SIT'); }
 });

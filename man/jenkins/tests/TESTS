@@ -20,3 +20,8 @@ man/jenkins/tests/tim_ten.py  # AC-555 tim-du-an nhận tên repo trần (FR-291
 man/jenkins/tests/mr_ngoai_nhom.py  # AC-557 MR của repo ngoài nhóm GitLab của Project (FR-291)
 man/jenkins/tests/jenkins_ghi_prod.py  # AC-375 (D-77) ghi PROD không chốt phiên PROD: /ke-hoach, /chay, /jenkins/replay, Rebuild chỉ gõ PROD và mã; Activity nguon=jenkins, tu_choi (AC-389)
 man/jenkins/tests/waiting_quyen.py  # AC-603 C-PROD-2 (374b): đệm quyền submit ở cầu 10 phút, khoá id user, kiểm nền khi quá 60 s; lượt poll không gọi Jenkins thêm
+man/jenkins/tests/waiting_cum.py  # AC-359, AC-360 (FR-231), AC-412 (D-80), AC-603 (D-112)
+man/jenkins/tests/ke_hoach_song_song.py  # AC-690 (FR-313) Check gate and build plan: gate một con (spec song song), ke-hoach-doc một con (repo song song), y bản tuần tự, không POST
+man/jenkins/tests/bang_mot_vong.py  # AC-691 (FR-313) bảng bỏ GET api/json từng build: ô bảng mang nguyen_nhan, ngat; lạnh ≤ 33 lời gọi, buoc ≤ 6 vòng, poll ≤ 5, y bản cũ
+man/jenkins/tests/replay_song_song.py  # AC-692 (FR-313) Replay plan: trang Replay mọi build trong một tiến trình con (pool 6 × 3 GET), ≤ 2 con, ≤ 1 vòng sau buoc, lỗi đầu theo thứ tự build, replay-xem giữ khuôn
+man/jenkins/tests/waiting_song_song.py  # AC-506 (FR-273) waiting_read doc song song: Jenkins ∥ GitLab, 2 cụm, pool build; y bản tuần tự, tạm ngừng ghi lại theo luồng, ≤ 34 lời gọi, ≤ 7 vòng

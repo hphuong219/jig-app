@@ -84,6 +84,8 @@ class H(BaseHTTPRequestHandler):
             return self.tra(200, {"nodes": TREE[n[0]]})
         if tail in ("managed-resources", "events"):
             return self.tra(200, {"items": []})
+        if tail == "resource" and "kind=ExternalSecret" in u.query:  # AC-707: khoá AWS của ExternalSecret
+            return self.tra(200, {"manifest": json.dumps({"spec": {"dataFrom": [{"extract": {"key": "sit/cfm/" + n[0]}}]}})})
         if tail == "resource" and "kind=Pod" in u.query:  # AC-512: manifest pod, hai container
             return self.tra(200, {"manifest": json.dumps({"spec": {"containers": [{"name": "app"}, {"name": "istio-proxy"}]}, "status": {"containerStatuses": []}})})
         if tail == "logs":
@@ -97,6 +99,18 @@ class H(BaseHTTPRequestHandler):
             GOI.append(("POST", urllib.parse.urlparse(self.path).path))
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
         time.sleep(DELAY)
+        return self.tra(200, {})
+
+    def do_DELETE(self):  # AC-514: xoá ReplicaSet thì Deployment dựng lại RS cùng tên kèm một pod mới Ready (ngay)
+        u = urllib.parse.urlparse(self.path)
+        with LOCK:
+            GOI.append(("DELETE", u.path))
+        time.sleep(DELAY)
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        a = u.path.removeprefix("/api/v1/applications/").split("/")[0]
+        if a in TREE and q.get("kind") == "ReplicaSet":
+            rs = q.get("resourceName", "")
+            TREE[a] = [node("ReplicaSet", rs), node("Pod", f"{rs}-n{uid[0] + 1}", rs)]
         return self.tra(200, {})
 
 
@@ -133,8 +147,10 @@ class Popen(_popen):
 subprocess.Popen = Popen  # subprocess.run cũng đi qua Popen: đếm một lần
 
 import du_an  # noqa: E402
+import keychain  # noqa: E402
 from cau import runner  # noqa: E402
 from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
+from nguon.argo import login  # noqa: E402
 
 DONG = []
 
@@ -204,7 +220,128 @@ def ac_512():
         TREE[A] = old
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512}
+def ac_708():
+    """Why? một app, đệm nguội (đi qua cầu và tiến trình con argo_token why). Trễ 0,15 s mỗi request: tuần tự cũ ≈ app + metadata + tree + pod + events + can-i;
+    song song (AC-708) ≈ app + tree + pod."""
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        for n in range(3):
+            qua_20s()
+            dem(f"Why? (đệm nguội) lần {n + 1}", lambda: argo.why(APPS[0]))
+
+
+def ac_710():
+    """Compare (app-ds nhiều cụm: SIT, UAT ở NON-PROD, PROD ở cụm PROD), hai Argo giả cùng trễ. Tuần tự cũ ≈ hai tiến trình con nối nhau; song song (AC-710) ≈ một.
+    Token PROD đi bằng biến ARGO_PROD_TOKEN của tiến trình này (read_token đọc biến trước Keychain), nên cột security không phản ánh đường thật."""
+    import contextlib
+    import io
+
+    import argo_token
+    global DELAY
+    svp = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    svp.daemon_threads = True
+    threading.Thread(target=svp.serve_forever, daemon=True).start()
+    os.environ.update(ARGO_PROD_URL=f"http://127.0.0.1:{svp.server_port}",
+                      ARGO_PROD_TOKEN="x." + base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 7200, "sub": "pr"}).encode()).decode().rstrip("=") + ".y")
+
+    def cmp():
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            argo_token.app_list("cfm", ["sit", "uat", "prod"], ["bff-portal", "conversation"])
+        return json.loads(out.getvalue().strip().splitlines()[-1])
+    goc = DELAY
+    try:
+        for n in range(2):
+            dem(f"Compare hai cụm, trễ 0,15 s, lần {n + 1}", cmp)
+        DELAY = 1.0
+        dem("Compare hai cụm, trễ 1 s (PRD: > 1,5 s là sai)", cmp)
+    finally:
+        DELAY = goc
+        os.environ.pop("ARGO_PROD_URL", None)
+        os.environ.pop("ARGO_PROD_TOKEN", None)
+        svp.shutdown()
+
+
+def ac_707():
+    """Mở rộng một dòng có ExternalSecret. Cách cũ: trang GET /argo/vi-sao (Why? đầy đủ: app, metadata, tree, pod, events, can-i, ES). Cách mới (AC-707):
+    /argo/vi-sao?phan=aws: đệm bảng còn thì 1 GET ES (tọa độ từ bảng); đệm bảng nguội, argo-tv ấm thì tree + ES."""
+    A = APPS[0]
+    base = A.split("-", 2)[2]
+    old = TREE[A]
+    TREE[A] = old + [{"kind": "Secret", "version": "v1", "group": "", "name": base + "-env", "namespace": "sit", "uid": "es-s",
+                      "parentRefs": [{"kind": "ExternalSecret", "name": base + "-es", "namespace": "sit", "group": "external-secrets.io"}]},
+                     {"kind": "ExternalSecret", "version": "v1beta1", "group": "external-secrets.io", "name": base + "-es", "namespace": "sit", "uid": "es-e",
+                      "health": {"status": "Healthy"}}]
+    try:
+        with du_an.scope(du_an.code()):
+            dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+            runner.delete_buffer("argo-why-ngoai:" + A)
+            for k in [k for k in list(runner.memory) if "|argo-why:" in k]:
+                runner.memory.pop(k, None)
+            dem("cách cũ: mở rộng = Why? đầy đủ (doc)", lambda: argo.why(A, doc=True))
+            runner.delete_buffer("argo-aws:" + A)
+            dem("mở rộng: phan=aws, đệm bảng còn", lambda: argo.aws(A))
+            dem("mở rộng lần hai trong 10 s (đệm argo-aws)", lambda: argo.aws(A))
+            qua_20s()
+            runner.delete_buffer("argo-aws:" + A)
+            dem("mở rộng: phan=aws, đệm bảng nguội, argo-tv ấm", lambda: argo.aws(A))
+    finally:
+        TREE[A] = old
+
+
+def ac_706():
+    """Đọc lại sau khi ghi một app (AC-706) và lô Restart (AC-513). Cách cũ: trang đọc cả bảng (/argo/bang?moi=1: danh sách + tree mỗi app); giữa bước đọc
+    dòng ?repo= (danh sách + tree). Cách mới: /argo/bang?repo&app&moi=1 (app + tree, không danh sách); giữa bước cây đi trong tiến độ (xoa-xem: tree, thêm app khi
+    bước đổi); lô Restart đọc bảng một lần sau vòng thay vì sau mỗi app."""
+    A = APPS[0]
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp, argo-tv ấm)", lambda: argo.table("SIT"))
+        repo = next(x["repo"] for x in argo.table("SIT")["apps"] if x["ten"] == A)
+        dem("cách cũ: Hard refresh + đọc cả bảng", lambda: (argo.hard_refresh(A), argo.table("SIT", True))[1])
+        dem("Hard refresh + đọc dòng theo tên (AC-706)", lambda: (argo.hard_refresh(A), argo.table("SIT", True, repo, A))[1])
+        dem("cách cũ: sau Sync đọc cả bảng", lambda: argo.table("SIT", True))
+        dem("sau Sync đọc dòng theo tên (AC-706)", lambda: argo.table("SIT", True, repo, A))
+        dem("cách cũ: giữa bước đọc dòng ?repo=", lambda: argo.table("SIT", True, repo))
+        dem("giữa bước: xoa-xem (cây trong tiến độ, AC-513)", lambda: argo.child("xoa-xem", "sit", A))
+        dem("bước đổi: xoa-xem … app (AC-513)", lambda: argo.child("xoa-xem", "sit", A, "app"))
+        dem("cách cũ: lô Restart 3 app, đọc bảng sau mỗi app", lambda: [argo.table("SIT", True) for _ in APPS][-1])
+        dem("lô Restart 3 app, đọc bảng một lần (AC-513)", lambda: argo.table("SIT", True))
+
+
+def ac_514():
+    """Restart pods một app. Cách cũ: mở hộp chạy Why? ép mới (con why: app, metadata, tree, pod, events, can-i) + xoa-ke-hoach (can-i) + xoa-xem (tree); gửi:
+    xoa-kiem (can-i), xoa (can-i) — 4 can-i. Cách mới (AC-514): mở hộp một con xoa-ke-hoach … cay (can-i một lần, đệm argo-cani ≤ 60 s), gửi mang --biet."""
+    A = APPS[1]
+    argo_xoa.POLL = 0.05
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        qua_20s()
+        argo.can_i_forget()
+        k = dem("Restart pods: mở hộp (đệm nguội)", lambda: argo_xoa.open_plan(A, "rs"))
+
+        def gui():
+            r = argo_xoa.run(k.get("ma", ""), "SIT", "")
+            end = time.time() + 30
+            while r.get("id") and time.time() < end and not argo_xoa.progress(r["id"]).get("xong"):
+                time.sleep(0.05)
+            t = argo_xoa.progress(r.get("id", ""))
+            return t if t.get("ket_qua") == "ok" else {"loi": t.get("cau") or r}
+        dem("Restart pods: gửi tới khi xong (trong 60 s)", gui)
+        dem("Restart pods: mở lại hộp (đệm can-i còn)", lambda: argo_xoa.open_plan(A, "rs"))
+
+
+def ac_718():
+    """AC-718 (phần Argo của AC-502): cầu hỏi cờ/exp token qua keychain.info (đệm 20 s). Bảng SIT đệm ấm (không tiến trình con), nên cột security chỉ là của cầu.
+    Cách cũ: mỗi /argo/bang, /argo/trang-thai một security. Chạy trên bản chép có status cũ để lấy số cũ."""
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        keychain.forget()
+        dem("/argo/bang?env=SIT, đệm Keychain nguội", lambda: argo.table("SIT"))
+        dem("/argo/bang?env=SIT lần hai trong 20 s", lambda: argo.table("SIT"))
+        dem("/argo/trang-thai ngay sau", login.argo_view)
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710, "AC-514": ac_514, "AC-718": ac_718}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

@@ -127,3 +127,62 @@ test('bốn tab còn lại dựng được với dữ liệu của cầu (Compar
   assert.strictEqual($$('.sm-frow[data-i]').length, 8);
   assert.ok(!$('[data-loi-man]'), goi.filter((x) => x.startsWith('LOI')).join('\n'));
 });
+
+// ── AC-701 (FR-316, E-S9, E-S11, E-0.9): mở màn có profile đã nhớ (sm-prof-<ws>) thì /sm/ds gửi trước khi /sm/profile trả; chỉ vẽ khi profile
+// đó vẫn là profile đang chọn, phiên ok, workspace chưa đổi. /sm/profile giả bị giữ tới khi tha(): «truoc» là các request gửi lúc nó còn chờ.
+async function moMan({ ws, nho, sua = (x) => x, doiWs }) {
+  const { JIG } = await import('file://' + path.join(G, 'ui/jig.js')); // cùng URL với lần nạp của sm.mjs: cùng module
+  bam($('.tabs [data-id=list]')); await ngat(60);
+  const f0 = window.fetch, seen = [];
+  let tha;
+  const cho = new Promise((r) => { tha = r; });
+  window.JIG_WS = ws;
+  if (nho !== undefined) window.localStorage.setItem('jig-m-sm-prof-' + ws, JSON.stringify(nho));
+  window.fetch = async (u, o = {}) => {
+    seen.push(u);
+    if (u.startsWith('/sm/profile')) { await cho; const d = sua(JSON.parse(JSON.stringify(HOOK._reply('http://x' + u, 'GET', {})))); return { json: async () => d }; }
+    return f0(u, o);
+  };
+  try {
+    const xong = JIG.screens.secret.render($('.sm'));
+    await ngat(60);
+    const truoc = [...seen];
+    if (doiWs !== undefined) window.JIG_WS = doiWs;
+    tha();
+    await xong; await ngat(60);
+    return { truoc, ds: seen.filter((u) => u.startsWith('/sm/ds')) };
+  } finally { window.fetch = f0; window.JIG_WS = ''; }
+}
+
+test('AC-701: có sm-prof-<ws> → /sm/ds gửi trước khi /sm/profile trả, dùng đúng kết quả đó (một /sm/ds)', async () => {
+  const r = await moMan({ ws: 'ws-a', nho: 'eduai-nonprod' });
+  assert.deepStrictEqual(r.truoc.filter((u) => u.startsWith('/sm/ds')), ['/sm/ds?profile=eduai-nonprod'], JSON.stringify(r));
+  assert.deepStrictEqual(r.ds, ['/sm/ds?profile=eduai-nonprod'], 'không gọi /sm/ds lần hai');
+  assert.ok($$('.sm-row[data-n]').length > 0 && !$('.sm-gate'), 'vẽ danh sách từ kết quả sớm');
+});
+
+test('AC-701 E-S11: profile đã nhớ hết phiên SSO → kết quả sớm bị bỏ, vẽ thẻ Sign in, không vẽ danh sách', async () => {
+  const het = (k) => ({ ...k, profile: k.profile.map((p) => (p.id === 'eduai-nonprod' ? { ...p, status: 'expired', left: 0 } : p)) });
+  const r = await moMan({ ws: 'ws-b', nho: 'eduai-nonprod', sua: het });
+  assert.ok(r.truoc.includes('/sm/ds?profile=eduai-nonprod'), JSON.stringify(r));
+  assert.deepStrictEqual(r.ds, ['/sm/ds?profile=eduai-nonprod']);
+  assert.ok($('.sm-gate') && !$$('.sm-row[data-n]').length, 'thẻ Sign in, không hàng secret');
+});
+
+test('AC-701 E-S9: thiếu JIG.ws().ma → không gọi /sm/ds sớm', async () => {
+  const r = await moMan({ ws: '' });
+  assert.ok(!r.truoc.some((u) => u.startsWith('/sm/ds')), JSON.stringify(r));
+  assert.strictEqual(r.ds.length, 1, 'một /sm/ds sau /sm/profile như cũ');
+});
+
+test('AC-701: profile đã nhớ không còn trong danh sách → bỏ kết quả sớm, đọc profile đang chọn', async () => {
+  const bo = (k) => ({ ...k, profile: k.profile.filter((p) => p.id !== 'aeh-shared-dev') });
+  const r = await moMan({ ws: 'ws-c', nho: 'aeh-shared-dev', sua: bo });
+  assert.deepStrictEqual(r.ds, ['/sm/ds?profile=aeh-shared-dev', '/sm/ds?profile=eduai-nonprod'], JSON.stringify(r));
+  assert.strictEqual($('.sm-pick-acct').textContent, 'eduai-nonprod');
+});
+
+test('AC-701 E-0.9: đổi workspace lúc /sm/profile còn chờ → kết quả sớm của workspace cũ không vẽ', async () => {
+  const r = await moMan({ ws: 'ws-d', nho: 'eduai-nonprod', doiWs: 'ws-e' });
+  assert.deepStrictEqual(r.ds, ['/sm/ds?profile=eduai-nonprod', '/sm/ds?profile=eduai-nonprod'], 'đọc lại cho workspace mới');
+});

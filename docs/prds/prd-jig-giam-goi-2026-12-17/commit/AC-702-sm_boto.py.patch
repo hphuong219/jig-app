@@ -1,0 +1,88 @@
+diff --git a/nguon/aws/sm_boto.py b/nguon/aws/sm_boto.py
+index 9743d05..ccd7f88 100644
+--- a/nguon/aws/sm_boto.py
++++ b/nguon/aws/sm_boto.py
+@@ -8,6 +8,9 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
+        --theo-repo (Project thêm ở Setup): đuôi tên phải là một service trong --services; tag ProvisionedBy chỉ để loại secret cùng tên của project khác.
+        Còn lại có env thì đếm vào hidden. Tên key đọc bằng GetSecretValue NGAY TRONG TIẾN TRÌNH NÀY, chỉ in tên; value không ra khỏi đây.
+        AC-383 (FR-238): mỗi secret có `doc` — True đọc được, False AWS từ chối (AccessDenied của GetSecretValue), None lỗi khác. Không thêm lời gọi AWS.
++       AC-702 (FR-316, B-5): --nho - đọc stdin JSON {arn: [stamp, keys]} (bản nhớ của cầu, chỉ tên key). stamp = LastChangedDate.isoformat() (đủ micro giây),
++       vắng thì CreatedDate, vắng cả hai "" = chưa biết (E-S13). stamp khác rỗng và khớp bản nhớ → keys nhớ, KHÔNG GetSecretValue, doc None (không nhớ doc, E-S14).
++       Mỗi hàng thêm `stamp`: "" khi không được nhớ (chưa biết ngày, bị từ chối, lỗi, NotFound). Không Filters (§8).
+   get --profile P --region R --out F --name N [--name N2 …]
+        Ghi [{secret_key, secret_value}] (khuôn tệp của skill) vào F, quyền 600. stdout chỉ có số secret đã ghi.
+        AC-383: AccessDenied của một tên không dừng cả lô; có tên bị từ chối thì KHÔNG ghi F, stdout {"tu_choi": [tên…]}, mã 5.
+@@ -97,6 +100,7 @@ def cmd_list(a) -> int:
+         return c
+     envs = [e for e in a.envs.split(",") if e]
+     services = {s.lower() for s in (a.services or "").split(",") if s}
++    nho = read_memo(a)
+     own, hidden = [], 0
+     try:
+         for page in c.get_paginator("list_secrets").paginate():
+@@ -116,27 +120,51 @@ def cmd_list(a) -> int:
+                     hidden += 1
+                     continue
+                 when = s.get("LastChangedDate") or s.get("CreatedDate")
+-                own.append({"name": name, "env": env.upper(), "svc": svc, "arn": s.get("ARN", ""), "changed": int(when.timestamp()) if when else 0, "keys": None, "doc": None})
++                own.append({"name": name, "env": env.upper(), "svc": svc, "arn": s.get("ARN", ""), "changed": int(when.timestamp()) if when else 0, "keys": None, "doc": None,
++                            "stamp": when.isoformat() if when else ""})
+     except (bexc.BotoCoreError, bexc.ClientError) as e:
+         return sso_error(e, bexc)
+     def keys_of(name):  # tên key: đọc value trong tiến trình này, chỉ giữ tên. AC-383: kèm doc (đọc được hay AWS từ chối), không lời gọi thêm
+         try:
+             v = normalize(c.get_secret_value(SecretId=name).get("SecretString", ""))
+-            return (sorted(v) if isinstance(v, dict) else []), True
++            return (sorted(v) if isinstance(v, dict) else []), True, True
+         except bexc.ClientError as e:  # AccessDenied của một secret: keys=None, secret khác vẫn đọc
+             code = e.response["Error"]["Code"]
+             if code == "ResourceNotFoundException":
+-                return [], True
+-            return None, (False if code in DENIED else None)
+-
++                return [], True, False  # AC-702: không nhớ (secret vừa biến mất giữa list và get)
++            return None, (False if code in DENIED else None), False
++
++    doc = []
++    for x in own:  # AC-702: ngày khớp bản nhớ → keys nhớ, không đọc AWS
++        m = nho.get(x["arn"]) if x["arn"] and x["stamp"] else None
++        if m and m[0] == x["stamp"]:
++            x["keys"] = list(m[1])
++        else:
++            doc.append(x)
+     with ThreadPoolExecutor(max_workers=LUONG) as ex:
+-        for x, (k, d) in zip(own, ex.map(keys_of, [x["name"] for x in own])):
++        for x, (k, d, ok) in zip(doc, ex.map(keys_of, [x["name"] for x in doc])):
+             x["keys"], x["doc"] = k, d
++            if not ok:
++                x["stamp"] = ""
+     own.sort(key=lambda x: (envs.index(x["env"].lower()), x["name"]))
+     print(json.dumps({"own": own, "hidden": hidden}))
+     return 0
+ 
+ 
++def read_memo(a) -> dict:
++    """AC-702: bản nhớ {arn: (stamp, keys)} từ stdin (--nho -); hỏng hay vắng → {} (đọc mọi secret như cũ). Chỉ giữ mục đúng khuôn."""
++    if getattr(a, "nho", None) != "-":
++        return {}
++    try:
++        d = json.loads(sys.stdin.read() or "{}")
++    except ValueError:
++        return {}
++    if not isinstance(d, dict):
++        return {}
++    return {k: (v[0], [str(x) for x in v[1]]) for k, v in d.items()
++            if isinstance(k, str) and isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and v[0] and isinstance(v[1], list)}
++
++
+ def cmd_get(a) -> int:
+     import base64
+     c, bexc = client(a)
+@@ -315,6 +343,7 @@ def main() -> int:
+     s.add_argument("--project", required=True)
+     s.add_argument("--envs", required=True)
+     s.add_argument("--services", default="")
++    s.add_argument("--nho")  # AC-702: «-» = bản nhớ {arn: [stamp, keys]} ở stdin
+     s.add_argument("--theo-repo", action="store_true")  # chỉ secret khớp repo của Project (Project thêm ở Setup); không có: luật cũ của ClassForMe
+     s = sub.choices["get"]
+     s.add_argument("--out", required=True)

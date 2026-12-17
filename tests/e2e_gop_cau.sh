@@ -45,6 +45,18 @@ elif C == "gate":
     for r in A[1:]: print(f"✅ {r.split(':')[0]} ref=x sha=y → RC_TAG=v1.3.0-rc-1 | ok")
 elif C == "trigger": print("build: " + U(A[1], A[0], 301) if "--yes" in A else "dry run")
 elif C == "state": print("NEW")
+elif C == "ke-hoach-doc":  # AC-690: gọi lại chính tệp này cho trigger, state (chữ in và nhật ký skill như cũ); tham-so cũ in OK nên bỏ
+    import subprocess
+    def chay(*a):
+        p = subprocess.run([sys.executable, __file__, *a], capture_output=True, text=True)
+        return {"rc": p.returncode, "out": p.stdout, "err": p.stderr}
+    muc, kq = json.loads(A[1])["muc"], []
+    for m in muc:
+        t = chay("trigger", A[0], m["ten"], *m["params"])
+        d = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in m["params"] if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+        kq.append({"ten": m["ten"], "params": m["params"], "dich": d, "trigger": t, "state": None if t["rc"] else chay("state", A[0], m["ten"], *([d] if d else []))})
+        if t["rc"]: break
+    print(json.dumps({"muc": kq + [None] * (len(muc) - len(kq))}))
 elif C == "thay-doi": print(json.dumps({"env": "UAT", "repo": "order-svc", "tu": "v1.2.0", "tu_so": 6, "den": "v1.3.0-rc-1", "so_commit": 1, "commit": [{"sha": M, "tieu_de": "Commit of " + M, "tac_gia": "Lan"}], "link": ""}))
 elif C == "build-xem": print(json.dumps({"so": 301, "dang": False, "kq": "SUCCESS", "bat_dau": now, "ms": 60000, "uoc": 0, "stage": [], "cho": False}))
 elif C == "tags": print("v1.3.0-rc-1 abcdef12")
@@ -73,7 +85,7 @@ cat > "$W/khong-co.py" <<'P'
 import json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "gia"))
 import nk
-nk.ghi("sm")
+nk.ghi("boto" if sys.argv[1:2] == ["so"] else "sm")  # AC-699: «so» là dry-run qua sm_boto (gia/smboto.py giao lại đây), nhật ký ghi tên boto
 A = sys.argv[1:]
 g = lambda k: A[A.index(k) + 1]
 if A[0] == "locate": print("RESULT=FOUND 1 profile: p-" + nk.M)
@@ -84,7 +96,7 @@ elif A[0] == "match":
 elif A[0] == "fetch":  # «AWS» giữ CUA = account; tệp trên Mac khác AWS thì dry-run đẩy thấy khác biệt
     k = json.load(open(g("--plan")))
     json.dump([{"secret_key": i["secret_key"], "secret_value": {"CUA": k["account"]}} for i in k["items"]], open(g("--out"), "w"))
-elif A[0] == "upload" and "--execute" not in A:
+elif A[0] in ("upload", "so") and "--execute" not in A:
     if nk.co("cham-sosanh-" + nk.M): time.sleep(2.5)
     os.makedirs("plans", exist_ok=True)
     json.dump({"file": os.path.abspath(g("--file")), "profile": g("--profile"), "account": "acc-" + nk.M, "file_sha256": g("--file"), "items": [{"secret_key": e["secret_key"], "status": "UPDATE", "detail": "~A"} for e in json.load(open(g("--file")))]}, open("plans/upload_plan.json", "w"))
@@ -95,6 +107,18 @@ elif A[0] == "upload":
     sys.argv[1:] = ["DA-DAY", k["profile"], *di]
     nk.ghi("sm")
     for x in di: print("[OK] " + x)
+P
+# AC-699 (E-S7): thay nguon/aws/sm_boto.py của bản chép (gop_va trỏ sm_ds.BOTO_PY vào đây). «so» (dry-run Push) giao nhánh so cho skill giả ở --skill;
+# lệnh khác chạy sm_boto của bản chép (E2E_SM_BOTO, có thể là boto giả đã chép đè). Không e2e nào chạy sm_boto so thật.
+cat > "$W/gia/smboto.py" <<'P'
+import os, runpy, sys
+A = sys.argv[1:]
+if A[:1] == ["so"]:
+    i = A.index("--skill")
+    sys.argv = [A[i + 1], "so", *A[1:i], *A[i + 2:]]
+else:
+    sys.argv = [os.environ["E2E_SM_BOTO"], *A]
+runpy.run_path(sys.argv[0], run_name="__main__")
 P
 }
 # Bản chép: nhật ký mọi yêu cầu ở log_request (không đổi câu trả lời), GET /__e2e/nk, và nhánh chạy thẳng của argo_token.py sang Argo giả (cầu vẫn nhập status của tệp thật).
@@ -122,6 +146,9 @@ def _e2e_va():
         doc = lambda t: [json.loads(x) for x in open(goc + "/" + t, encoding="utf-8")] if os.path.exists(goc + "/" + t) else []
         return self._json({"yc": doc("yc.jsonl"), "sk": doc("sk.jsonl")})
     Handler.log_request, Handler.do_GET = log_request, do_GET
+    from nguon.aws import sm_ds  # AC-699: dry-run Push đi `sm_boto so`; bản giả gia/smboto.py (gop_gia), lệnh khác về sm_boto của bản chép
+    os.environ["E2E_SM_BOTO"] = sm_ds.BOTO_PY
+    sm_ds.BOTO_PY = goc + "/gia/smboto.py"
 
 
 _e2e_va()

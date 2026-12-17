@@ -75,6 +75,18 @@ if c == "trigger":
     print("build: " + json.loads(r.read())["url"]); sys.exit(0)
 if c == "state":
     print("NONE"); sys.exit(0)
+if c == "ke-hoach-doc":  # AC-690: gọi lại chính tệp này cho trigger chạy thử, state; tham-so cũ trả lỗi nên bỏ
+    import subprocess
+    def chay(*x):
+        p = subprocess.run([sys.executable, __file__, *x], capture_output=True, text=True)
+        return {"rc": p.returncode, "out": p.stdout, "err": p.stderr}
+    muc, kq = json.loads(a[2])["muc"], []
+    for m in muc:
+        t = chay("trigger", a[1], m["ten"], *m["params"])
+        d = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in m["params"] if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+        kq.append({"ten": m["ten"], "params": m["params"], "dich": d, "trigger": t, "state": None if t["rc"] else chay("state", a[1], m["ten"], *([d] if d else []))})
+        if t["rc"]: break
+    print(json.dumps({"muc": kq + [None] * (len(muc) - len(kq))})); sys.exit(0)
 if c in ("autoapprove", "watch"):
     print("ok (gia)"); sys.exit(0)
 if c == "ket-qua":

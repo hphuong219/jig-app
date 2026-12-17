@@ -93,7 +93,8 @@ def step(**env) -> dict:
 
 def row(env, so, building=False):
     return {"so": so, "kq": "BUILDING" if building else "SUCCESS", "sha": f"tag{so}", "rc": f"rc-{so}", "luc": 1764400000000 + so,
-            "url": f"https://jk.example/job/{env}/{so}/", "ms": None if building else 1000 * so, "uoc": 900 * so, "ai": f"U {so}", "ai_id": f"u{so}"}
+            "url": f"https://jk.example/job/{env}/{so}/", "ms": None if building else 1000 * so, "uoc": 900 * so, "ai": f"U {so}", "ai_id": f"u{so}",
+            "nguyen_nhan": [""], "ngat": []}  # AC-691 (B-16): hai khoá thêm sau khoá cũ; cause không _class action, không shortDescription (Jenkins cũ) → [""]
 
 
 # Bảng mà bản tuần tự in ra: repo theo thứ tự gặp lần đầu (web trước api), env theo ENV_ORDER.

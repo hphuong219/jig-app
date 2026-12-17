@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gia_jenkins as GJ  # noqa: E402
+import gia_ke_hoach as GK  # noqa: E402  AC-690: đáp giả ke-hoach-doc từ đáp từng lệnh
 import moi_truong as M  # noqa: E402
 
 jobs = GJ.default_jobs()
@@ -149,7 +150,7 @@ with du_an.scope("pay"):
     # AC-343: build_plan thật, runner giả (gate ✅ UAT, trigger ghi param nhận được): Rebuild giữ GIT_TAG; RC_TAG chưa qua gate vẫn chặn; Trigger không đổi luật
     real_run, ran = JK.runner.run, []
     gate_log = "✅ web  ref=v1.0.0-rc1  sha=abcdef01  →  IMAGE_TAG=abcdef01 RC_TAG=v1.0.0-rc1  |  PT: SUCCESS #5\n"
-    JK.runner.run = lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1]
+    JK.runner.run = GK.boc(lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1])
     p = JK.build_plan("UAT", ["web:v1.0.0-rc1"], ["IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0", "SHORT_COMMIT=abcdef01"], JK.GATE_KEYS)
     trig = [a for a in ran if a[0] == "trigger"]
     check("AC-343", "UAT Rebuild: kế hoạch mang đủ param gốc tới lệnh trigger (GIT_TAG, SHORT_COMMIT không bị gate chặn)", p.get("ma") and trig == [("trigger", "UAT", "web", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1", "GIT_TAG=v1.0.0", "SHORT_COMMIT=abcdef01")]
@@ -174,7 +175,7 @@ with du_an.scope("pay"):
         if a[0] == "tham-so":
             return (0, defs[a[2]] + "\n") if a[2] in defs else (1, "JIG_LOI khong_toi 0\n")
         return (0, "NONE x") if a[0] == "state" else (0, "plan")
-    JK.runner.run = run_defs
+    JK.runner.run = GK.boc(run_defs)
     ran.clear()
     p = JK.build_plan("UAT", ["web:v1.0.0-rc1", "pay:v1.0.0-rc1"], [])
     trig = [a for a in ran if a[0] == "trigger"]
@@ -185,7 +186,7 @@ with du_an.scope("pay"):
     p = JK.build_plan("UAT", ["ledger:v1.0.0-rc1"], [])
     check("CR-RC_TAG", "không đọc được tham số của job: giữ nguyên tham số gate (trigger chạy thử báo đúng lỗi của job)",
           [a for a in ran if a[0] == "trigger"] == [("trigger", "UAT", "ledger", "IMAGE_TAG=abcdef01", "RC_TAG=v1.0.0-rc1")], [p, ran])
-    JK.runner.run = lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1]
+    JK.runner.run = GK.boc(lambda *a, **kw: (ran.append(a), (0, gate_log) if a[0] == "gate" else (0, "NONE x") if a[0] == "state" else (0, "plan"))[1])
     # AC-344: params trang đã sửa đi qua rebuild thật (build_plan thật, runner giả): GIT_TAG mới tới trigger; RC_TAG chưa qua gate, giá trị có khoảng trắng: không trigger
     real_begin, began = JK.begin, []
     JK.begin = lambda code, e, c: (began.append(code), {"viec": "V9"})[1]

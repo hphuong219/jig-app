@@ -36,7 +36,7 @@ elif A[0] == "match":
 elif A[0] == "fetch":
     k = json.load(open(g("--plan"))); bo = set(g("--exclude").split(",")) if "--exclude" in A else set()
     json.dump([{{"secret_key": i["secret_key"], "secret_value": aws[i["secret_key"]]}} for i in k["items"] if i["secret_key"] not in bo], open(g("--out"), "w"))
-elif A[0] == "upload" and "--execute" not in A:
+elif A[0] in ("upload", "so") and "--execute" not in A:  # AC-699: «so» là dry-run qua sm_boto (boto_gia.py giao lại đây), cùng plan
     tep = json.load(open(g("--file"))); os.makedirs("plans", exist_ok=True)
     it = [{{"secret_key": e["secret_key"], "status": "UPDATE" if aws.get(e["secret_key"]) != e["secret_value"] else "SAME", "detail": "~" + ",".join(sorted(f for f in e["secret_value"] if (aws.get(e["secret_key"]) or {{}}).get(f) != e["secret_value"][f]))}} for e in tep]
     json.dump({{"file": os.path.abspath(g("--file")), "profile": g("--profile"), "account": "acc", "file_sha256": "x", "items": it}}, open("plans/upload_plan.json", "w"))
@@ -45,6 +45,18 @@ elif A[0] == "upload":
     for i in k["items"]:
         if i["status"] == "UPDATE": aws[i["secret_key"]] = tep[i["secret_key"]]; print("[OK] " + i["secret_key"])
     json.dump(aws, open(AWS, "w"))
+""", encoding="utf-8")
+BO = T / "boto_gia.py"  # AC-699 (E-S7): thay nguon/aws/sm_boto.py; «so» chạy nhánh so của skill giả (--skill), lệnh khác chạy sm_boto thật
+BO.write_text(f"""
+import runpy, sys
+A = sys.argv[1:]
+if A[:1] == ["so"]:
+    i = A.index("--skill"); sk = A[i + 1]
+    sys.argv = [sk, "so", *A[1:i], *A[i + 2:]]
+    runpy.run_path(sk, run_name="__main__")
+else:
+    sys.argv = [{str(G / "nguon/aws/sm_boto.py")!r}, *A]
+    runpy.run_path(sys.argv[0], run_name="__main__")
 """, encoding="utf-8")
 DC = T / "dc_gia.py"  # Compare with code giả: ghi lại các tệp tham chiếu nó nhận
 DC.write_text(f"""
@@ -60,6 +72,9 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
 import du_an  # noqa: E402
 from cau import codes, config  # noqa: E402
 from man.secret.cau import midnight, sm
+from nguon.aws import sm_ds  # noqa: E402
+
+sm_ds.BOTO_PY = str(BO)  # AC-699: vá thuộc tính sau import (CAU_AWS_BOTO_PY đổi cả sso.BOTO_PY)
 
 assert str(config.ROOT).startswith(str(T)) and str(config.CODE_FILE).startswith(str(T))
 if hasattr(du_an, "pin"):
@@ -150,6 +165,9 @@ def ca_fill_push():
     check("Fill PROD lưu được (mã xác nhận), vào tệp làm việc", "loi" not in r and gia(LAM)["KEY"] == "k2", r)
     k = sm.sm_push_plan("prod", "p-prod")
     check("Push PROD dry-run thấy khác biệt với AWS", not k.get("loi") and [(m["key"], m["ghi"], m["doi"]) for m in k["muc"]] == [("aeh-prod-api", True, ["KEY"])], k)
+    dong = (T / "goi.log").read_text().splitlines()
+    check("AC-699 dry-run Push đi `sm_boto so` (sm_ds.plan_upload), không gọi skill upload không --execute",
+          any(x.startswith("so ") for x in dong) and not [x for x in dong if x.startswith("upload") and "--execute" not in x], dong[-4:])
     r = sm.sm_push(k["ma"], "PRD", MA, ["aeh-prod-api"])
     check("Push PROD gõ sai tên env: giữ hộp, không ghi lên AWS", r.get("giu") and json.loads(AWS.read_text())["aeh-prod-api"]["KEY"] == "k", r)
     r = sm.sm_push(k["ma"], "prod", "sai-ma", ["aeh-prod-api"])

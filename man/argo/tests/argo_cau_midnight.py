@@ -257,6 +257,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
                   PATH=str(T / "bin") + ":" + os.environ["PATH"], NO_PROXY="127.0.0.1")
 
 import du_an  # noqa: E402
+import keychain  # noqa: E402
 import to_chuc  # noqa: E402
 from cau import activity, confirm, routes, runner  # noqa: E402
 from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
@@ -451,9 +452,11 @@ try:
         names = [x["name"] for x in NODES["sit-cfm-bff-portal"] if x["kind"] == "ReplicaSet"]
     check("AC-288", "RS cũ replicas 0 không bị đụng", "bff-portal-old" in names, names)
     CAN["value"] = "no"
+    argo.can_i_forget()  # AC-514: đường ghi dùng câu can-i đệm ≤ 60 s (của lần Restart vừa rồi); ca này hỏi lại
     k = argo_xoa.open_plan("sit-cfm-bff-portal", "rs")
     check("AC-288", "can-i trả no: từ chối kèm câu, không xoá", k.get("loi") == "quyen" and "cannot delete" in k.get("cau", ""), k)
     CAN["value"] = "yes"
+    argo.can_i_forget()
     k = argo_xoa.open_plan("sit-cfm-bff-portal", "rs")
     with LOCK:
         NODES["sit-cfm-bff-portal"] = [x for x in NODES["sit-cfm-bff-portal"] if not (x["kind"] == "ReplicaSet" and x["name"] == k.get("rs"))]
@@ -508,6 +511,7 @@ try:
     def kc(tok):
         """security giả: Keychain có ARGO_PROD_TOKEN = tok (cầu và tiến trình con đều đọc qua JIG_SECURITY_BIN)."""
         (T / "bin/security").write_text('#!/bin/sh\ncase "$*" in *ARGO_PROD_TOKEN*) printf "%s\\n" "' + tok + '"; exit 0;; esac\nexit 44\n')
+        keychain.forget("ARGO_PROD_TOKEN")  # AC-718 (AC-502): cầu đệm cờ/exp 20 s; Setup ghi qua keychain.put (tự forget), ở đây thay security sau lưng cầu
     kc(J_PR)
     t = argo.table("PREPROD", True)
     a = (t.get("apps") or [{}])[0]
