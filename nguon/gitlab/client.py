@@ -5,7 +5,7 @@
   close, merge (squash, xoá nhánh nguồn). Merge của Waiting, merge cũ, tag vẫn qua runner.run (mr-gop, tao-tag của jenkins_cfm.py). Không có approve: duyệt MR làm trên GitLab.
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_close_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -79,6 +79,11 @@ def mr_page(state: str, new: bool = False) -> dict:
 def mr_row(pid: int, iid: int) -> dict:
     """Một MR đọc lại ngay (sau ghi, hay kiểm trước ghi). {"mr": hàng} hay {"loi", "kieu"}; MR ngoài Project là tu_choi 404."""
     return _read("mr-mot", str(int(pid)), str(int(iid)), limit=60)
+
+
+def mr_close_row(pid: int, iid: int) -> dict:
+    """AC-694 (FR-314): MR đọc lại trước Close, chỉ một GET chi tiết (không approvals, không discussions). Khuôn như mr_row; nguoi_duyet, can, duoc rỗng."""
+    return _read("mr-mot", "--dong", str(int(pid)), str(int(iid)), limit=60)
 
 
 def mr_rows(pairs: list, check: bool = True) -> dict:

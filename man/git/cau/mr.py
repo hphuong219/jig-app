@@ -292,9 +292,9 @@ def mr_detail(pid: int, iid: int) -> dict:
     return k
 
 
-def current_mr(pid: int, iid: int, what: str) -> tuple[dict | None, dict | None]:
-    """Đọc lại một MR ngay trước khi ghi (FR-36): (hàng, None) hay (None, lỗi)."""
-    k = gl.mr_row(pid, iid)
+def current_mr(pid: int, iid: int, what: str, read=None) -> tuple[dict | None, dict | None]:
+    """Đọc lại một MR ngay trước khi ghi (FR-36): (hàng, None) hay (None, lỗi). read: hàm đọc (mặc định gl.mr_row; Close dùng gl.mr_close_row, AC-694)."""
+    k = (read or gl.mr_row)(pid, iid)
     if k.get("loi"):
         if not_in_project(k):
             return None, {"loi": "This merge request is not in this project."}
@@ -315,7 +315,7 @@ def write_error(rc: int, out: str, m: dict, what: str) -> dict:
 def close_mr(pid: int, iid: int) -> dict:
     """GHI (FR-189): đóng MR trên GitLab (state_event=close), không merge, nhánh nguồn giữ nguyên. Sau hộp danger trên trang; Activity ghi một dòng.
     GitLab từ chối vì quyền thì câu 1.22 cho GitLab 403 (L2)."""
-    m, err = current_mr(pid, iid, "closed")
+    m, err = current_mr(pid, iid, "closed", gl.mr_close_row)  # AC-694: chỉ đọc chi tiết, không approvals
     if err:
         return err
     rc, out = gl.close(pid, iid)

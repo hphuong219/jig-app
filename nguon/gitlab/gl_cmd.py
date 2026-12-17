@@ -5,6 +5,7 @@ Không câu chữ giao diện: lỗi in một dòng `JIG_LOI <kiểu> <mã>` (đ
 
 Đọc:  mr-ds <opened|merged|closed>   danh sách MR của nhóm (hay từng repo) kèm pipeline, người duyệt, thread chưa xong, note jig check (MARK)
       mr-mot <pid> <iid>             một MR (cùng khuôn hàng), chỉ khi MR thuộc Project
+      mr-mot --dong <pid> <iid>      AC-694: một MR cho Close, chỉ đọc chi tiết (không approvals, không discussions); khuôn {mr: hàng}
       mr-mot [--kiem] <pid:iid> …    AC-504: đúng các MR đã tick, đọc song song; {"mr": [hàng], "loi_repo": {}} như mr-ds. MR 404, ngoài Project hay không còn mở
                                      thì không có hàng; đọc chi tiết lỗi khác thì hàng rút gọn {pid, iid, repo: "", loi}. --kiem: kiểm trước khi ghi, không đọc discussions
       mr-xem <pid> <iid>             chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
@@ -298,6 +299,13 @@ def mr_one(pid: int, iid: int) -> dict:
     return {"mr": row(gl, ct, "", ct)}
 
 
+def mr_close_row(pid: int, iid: int) -> dict:
+    """AC-694 (FR-314): Close chỉ cần trạng thái, repo, sha, nhánh nguồn, url: một GET chi tiết. nguoi_duyet, can, duoc rỗng (trang không đọc, E-G4)."""
+    gl = J.GitLab()
+    ct = one(gl, pid, iid)
+    return {"mr": row(gl, ct, "", ct, {"approvals": {}}, threads=False)}
+
+
 def mr_rows(pairs: list, check: bool) -> dict:
     """AC-504 (FR-272): Approve, Merge, Merge nhiều kiểm trước và đọc lại đúng các MR đã tick, không đọc cả nhóm.
     Mọi MR và mọi phần của một MR (chi tiết, approvals, discussions khi không check) đọc song song trên một pool. in_project kiểm sau khi có chi tiết;
@@ -456,6 +464,11 @@ def main() -> None:
     elif cmd == "mr-mot" and len(a) > 1 and (a[1] == "--kiem" or ":" in a[1]):
         pairs = [tuple(int(x) for x in v.split(":", 1)) for v in a[1:] if v != "--kiem"]
         print(json.dumps(mr_rows(pairs, "--kiem" in a[1:2])))
+    elif cmd == "mr-mot" and a[1:2] == ["--dong"]:
+        if len(a) != 4 or not all(x.isdigit() for x in a[2:4]):
+            print("JIG_LOI tu_choi 400", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(mr_close_row(int(a[2]), int(a[3]))))
     elif cmd == "mr-mot":
         print(json.dumps(mr_one(int(a[1]), int(a[2]))))
     elif cmd == "mr-xem":

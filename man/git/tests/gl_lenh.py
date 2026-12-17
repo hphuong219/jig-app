@@ -314,7 +314,16 @@ kiem("AC-280", "mr-mot: đọc lại một MR theo cùng khuôn hàng", rc == 0 
 other = {**GL, P + "1": [200, {**GL[P + "1"][1], "references": {"full": "g/khac/svc!1"}}]}
 rc, out, err, _ = chay_gl(T, "mr-mot", "5", "1", gl=other)
 kiem("AC-280", "MR ngoài nhóm của Project: từ chối (JIG_LOI tu_choi 404), không trả dữ liệu", rc == 1 and "JIG_LOI tu_choi 404" in err, [rc, out, err])
-kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr, close_mr)",
+rc, out, err, calls = chay_gl(T, "mr-mot", "--dong", "5", "1", gl=GL)
+k = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-694", "mr-mot --dong 5 1: khuôn {mr: hàng} (trạng thái, sha, nhánh nguồn) với đúng 1 GET chi tiết, không approvals, không discussions",
+     rc == 0 and set(k) == {"mr"} and k["mr"].get("iid") == 1 and k["mr"].get("trang_thai") == "opened" and k["mr"].get("sha") == "a" * 40
+     and [c.get("get") for c in calls] == [P + "1"], [rc, err[-300:], k, calls])
+for bad in (["--dong"], ["--dong", "5"], ["--dong", "5", "x"], ["--dong", "5", "1", "2"]):
+    rc, out, err, calls = chay_gl(T, "mr-mot", *bad, gl=GL)
+    kiem("AC-694", f"mr-mot {' '.join(bad)}: thiếu hay sai tham số là JIG_LOI tu_choi 400, thoát 2, không traceback, không gọi GitLab",
+         rc == 2 and "JIG_LOI tu_choi 400" in err and "Traceback" not in err and not calls, [rc, err[-300:], calls])
+kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr của Waiting, mr_row)",
      isinstance(json.loads(chay_gl(T, "mr-mot", "5", "1", gl=GL)[1].strip().splitlines()[-1]).get("mr"), dict))
 
 # ── AC-504 (FR-272): mr-mot nhiều cặp pid:iid, chỉ các MR đã tick ──
