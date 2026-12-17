@@ -86,10 +86,15 @@ def paused() -> dict:
 
 
 _PAUSE_LOCK = threading.Lock()  # AC-602: luồng song song trong một tiến trình (quyen đường B) không đua nhau ghi tệp tạm theo pid
+_PAUSE_REC = threading.local()  # AC-506: luồng có _PAUSE_REC.log (list) chỉ ghi lại (base, code); luồng chính phát lại theo thứ tự tuần tự
 
 
 def set_pause(base: str, code: int) -> None:
     """code 401/403: tạm ngừng cụm; 0: đọc được, bỏ tạm ngừng (gọi thành công ở bất kỳ lệnh nào, kể cả Check của Setup)."""
+    log = getattr(_PAUSE_REC, "log", None)
+    if log is not None:
+        log.append((base, code))
+        return
     with _PAUSE_LOCK:
         d = paused()
         if code:
@@ -104,6 +109,25 @@ def set_pause(base: str, code: int) -> None:
             t.replace(PAUSE_FILE)
         except OSError:
             pass
+
+
+def recorded(fn, *a) -> tuple:
+    """AC-506: chạy fn(*a) với bộ ghi tạm ngừng của luồng: (giá trị, lỗi, log). Bắt cả BaseException (SystemExit của need(), NotSet, _Bo)
+    để luồng chính xếp theo thứ tự rồi mới nêu; log là các (base, code) set_pause đã ghi lại, chưa ghi PAUSE_FILE."""
+    prev, _PAUSE_REC.log = getattr(_PAUSE_REC, "log", None), []
+    log = _PAUSE_REC.log
+    try:
+        return fn(*a), None, log
+    except BaseException as e:  # noqa: BLE001 — nêu ở luồng chính, theo thứ tự
+        return None, e, log
+    finally:
+        _PAUSE_REC.log = prev
+
+
+def replay(log: list) -> None:
+    """Phát lại log của recorded() vào PAUSE_FILE theo đúng thứ tự (gọi ở luồng không ghi lại)."""
+    for x in log:
+        set_pause(*x)
 
 
 class Guarded:
