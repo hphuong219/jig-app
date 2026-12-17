@@ -5197,3 +5197,406 @@ title = "make check chạy test song song (Authority 2026-12-16): check-tinh tu�
 scope = ["Makefile", "tests/check_song.py", "tests/LOI", "README.md"]
 receipt_cmd = "python3 tests/check_song.py"
 falsifier = "Một test exit 1 mà check song song vẫn exit 0; một tệp có trong check tuần tự mà vắng ở song song; tập lệnh CHECK_J=1 khác CHECK_J=4; bỏ -O làm lời in các test xen nhau"
+
+# --- PRD giảm gọi 2026-12-17 (docs/prds/prd-jig-giam-goi-2026-12-17/plan.md) ---
+
+[[unit]]
+id = "AC-712"
+type = "AC"
+fr = ["FR-318"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Giảm gọi: Đệm runner có thế hệ theo khoá: mọi đường pop/clear tăng thế hệ, lượt đọc cũ không ghi lại"
+scope = ["cau/runner.py", "tests/dem_the_he.py", "tests/tac_vu.py", "tests/memo_gop.py", "Makefile", "tests/LOI", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-712 tests/dem_the_he.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-712; chi tiết plan/jig-svc-loi.md"
+
+[[unit]]
+id = "AC-501"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+title = "Giảm gọi: Cache bytecode Python: PYTHONPYCACHEPREFIX đường tuyệt đối theo CFBundleName và số bản"
+scope = ["app/main.swift", "tests/pyc_cache.py", "tests/e2e_pyc_mac.sh", "Makefile", "tests/LOI", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-501 tests/pyc_cache.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-501; chi tiết plan/jig-svc-loi.md"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-713"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+after = ["AC-712"]
+title = "Giảm gọi: Kiểm tĩnh luật luồng của cầu (ast), chỉ cho mã mới, miễn trừ theo tệp + hàm"
+scope = ["tests/luong_cau.py", "Makefile", "tests/LOI", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-713 tests/luong_cau.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-713; chi tiết plan/jig-svc-loi.md"
+
+[[unit]]
+id = "AC-715"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-setup"
+title = "Giảm gọi: Xuất DevOps một khoá cho mọi đường; Setup chờ lượt đang chạy rồi báo đúng kết quả"
+scope = ["cau/export.py", "devops_xuat.py", "man/setup/tests/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 man/setup/tests/xuat_khoa.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-715; chi tiết plan/jig-svc-setup.md"
+
+[[unit]]
+id = "AC-502"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-715"]
+title = "Giảm gọi: Keychain đệm 20 s có thế hệ (info/forget), /setup/m lạnh ≤ 5 ấm 0"
+scope = ["keychain.py", "cai_dat.py", "man/setup/**", "tests/keychain.py", "tests/fake_security.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 man/setup/tests/keychain_dem.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-502; chi tiết plan/jig-svc-setup.md"
+
+[[unit]]
+id = "AC-503"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-502"]
+title = "Giảm gọi: Keychain _con trong tiến trình con, khoá theo tên"
+scope = ["keychain.py", "man/setup/tests/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 man/setup/tests/keychain_con.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-503; chi tiết plan/jig-svc-setup.md"
+
+[[unit]]
+id = "AC-714"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-502"]
+title = "Giảm gọi: Ca gián điệp Keychain của SSH không xanh giả"
+scope = ["man/ssh/tests/ssh_gitlab_login.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 man/ssh/tests/ssh_gitlab_login.py AC-714"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-714; chi tiết plan/jig-svc-ssh.md"
+
+[[unit]]
+id = "AC-690"
+type = "AC"
+fr = ["FR-313"]
+round_born = 1
+chu = "jig-svc-jenkins"
+title = "Giảm gọi: Check gate và build plan gom một tiến trình, song song ≤ 6 mỗi cụm"
+scope = ["jenkins_cfm.py", "man/jenkins/**", "tests/pham_vi.py", "tests/gop.py", "tests/e2e_gop_kho.py", "tests/e2e_gop_cau.sh", "tests/e2e_gop_wk.js", "tests/e2e_ma_nho.sh", "tests/e2e_ma_nho.cjs", "tests/cum_prod.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-690 man/jenkins/tests/ke_hoach_song_song.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-690; chi tiết plan/jig-svc-jenkins.md"
+
+[[unit]]
+id = "AC-691"
+type = "AC"
+fr = ["FR-313"]
+round_born = 1
+chu = "jig-svc-jenkins"
+after = ["AC-690"]
+title = "Giảm gọi: Bảng Status bỏ GET api/json từng build"
+scope = ["jenkins_cfm.py", "nguon/jenkins/**", "man/jenkins/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-691 man/jenkins/tests/bang_mot_vong.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-691; chi tiết plan/jig-svc-jenkins.md"
+
+[[unit]]
+id = "AC-692"
+type = "AC"
+fr = ["FR-313"]
+round_born = 1
+chu = "jig-svc-jenkins"
+after = ["AC-691"]
+title = "Giảm gọi: Replay song song"
+scope = ["nguon/jenkins/**", "man/jenkins/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-692 man/jenkins/tests/replay_song_song.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-692; chi tiết plan/jig-svc-jenkins.md"
+
+[[unit]]
+id = "AC-506"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-jenkins"
+after = ["AC-690", "AC-691"]
+title = "Giảm gọi: waiting_read song song, token PROD kiểm trước pool"
+scope = ["nguon/jenkins/**", "jenkins_cfm.py", "man/jenkins/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-506 man/jenkins/tests/waiting_song_song.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-506; chi tiết plan/jig-svc-jenkins.md"
+
+[[unit]]
+id = "AC-717"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-git"
+title = "Giảm gọi: e2e Git bỏ lượt Approve (đã gỡ ở 2.4.2)"
+scope = ["tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_wk.sh"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-717; chi tiết plan/jig-svc-git.md"
+needs = ["machine"]
+
+[[unit]]
+id = "AC-694"
+type = "AC"
+fr = ["FR-314"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-717"]
+title = "Giảm gọi: Close MR đọc đúng một dòng (mr-mot --dong)"
+scope = ["nguon/gitlab/**", "man/git/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-694 man/git/tests/mr_dong.py man/git/tests/gl_lenh.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-694; chi tiết plan/jig-svc-git.md"
+
+[[unit]]
+id = "AC-693"
+type = "AC"
+fr = ["FR-314"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-694"]
+title = "Giảm gọi: Danh sách MR gom lời gọi (≤ 13), golden"
+scope = ["nguon/gitlab/**", "man/git/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-693 man/git/tests/gl_lenh.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-693; chi tiết plan/jig-svc-git.md"
+
+[[unit]]
+id = "AC-695"
+type = "AC"
+fr = ["FR-314"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-717", "AC-693"]
+title = "Giảm gọi: Ngăn kéo MR đọc job theo pipeline id, pool 5"
+scope = ["nguon/gitlab/**", "man/git/**", "tests/e2e_git_midnight_gia.py", "tests/e2e_git_midnight_wk.js", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-695 man/git/tests/gl_lenh.py man/git/tests/git_midnight.test.cjs && python3 man/cho/tests/cho_duyet.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-695; chi tiết plan/jig-svc-git.md"
+
+[[unit]]
+id = "AC-716"
+type = "AC"
+fr = ["FR-318"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-712"]
+title = "Giảm gọi: Ngăn kéo Git bỏ đệm theo tiền tố có thế hệ"
+scope = ["nguon/gitlab/client.py", "man/git/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-716 man/git/tests/mr_nhan.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-716; chi tiết plan/jig-svc-git.md"
+
+[[unit]]
+id = "AC-697"
+type = "AC"
+fr = ["FR-315"]
+round_born = 1
+chu = "jig-svc-cho"
+after = ["AC-712"]
+title = "Giảm gọi: Merge từ Waiting đọc đúng MR đó, bỏ đệm Git, đệm Waiting có thế hệ, giữ tên service"
+scope = ["man/cho/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-697 man/cho/tests/cho_duyet.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-697; chi tiết plan/jig-svc-cho.md"
+
+[[unit]]
+id = "AC-704"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Giảm gọi: Compare with code: pool 8, SystemExit theo repo"
+scope = ["doi_chieu_env.py", "man/secret/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/doi_chieu_song_song.py && python3 tests/jig_check.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-704; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-705"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Giảm gọi: Secrets: AC-705 theo PRD"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 man/secret/tests/sm_midnight.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-705; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-698"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Giảm gọi: Secrets: AC-698 theo PRD"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_day_thu.py && node --test man/secret/tests/sm_dien.test.cjs'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-698; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-699"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-698", "AC-690"]
+title = "Giảm gọi: Secrets: AC-699 theo PRD (sau Jenkins AC-690 ở tests/pham_vi.py)"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "tests/sm_prod.py", "tests/pham_vi.py", "tests/e2e_gop_cau.sh", "tests/e2e_gop_kho.py", "tests/e2e_prod_cau.sh", "tests/e2e_prod_wk.js", "tests/e2e_prod_wk.sh", "tests/e2e_prod_kho.py", "tests/e2e_secret_midnight_gia.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_so_golden.py && python3 tests/sm_prod.py && python3 tests/pham_vi.py && python3 tests/bo_skill.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-699; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-700"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-698"]
+title = "Giảm gọi: Secrets: AC-700 theo PRD"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_quyen_song_song.py && python3 man/secret/tests/sm_midnight.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-700; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-702"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-700"]
+title = "Giảm gọi: Secrets: AC-702 theo PRD"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_boto_song_song.py && python3 man/secret/tests/sm_ds_nho.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-702; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-701"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-705"]
+title = "Giảm gọi: Secrets: AC-701 theo PRD"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_mo_man.py && python3 man/secret/tests/sm_midnight.py && node --test man/secret/tests/sm_dung.test.cjs'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-701; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-516"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-701"]
+title = "Giảm gọi: Secrets: AC-516 kế thừa 12-10, phần sửa ở §4.7"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_midnight.py && python3 man/secret/tests/sm_boto_song_song.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-516; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-703"
+type = "AC"
+fr = ["FR-316"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-715"]
+title = "Giảm gọi: Xuất DevOps chạy nền sau khi nhả sm_lock"
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_xuat_nen.py && python3 man/secret/tests/sm_repo_dung.py && python3 tests/cai_dat.py'"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-703; chi tiết plan/jig-svc-secret.md"
+
+[[unit]]
+id = "AC-708"
+type = "AC"
+fr = ["FR-317"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Giảm gọi: Why? song song 4 phần"
+scope = ["argo_token.py", "man/argo/tests/**", "tests/jk_argo_loi.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-708 man/argo/tests/argo_why_song.py tests/argo_why.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-708; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-710"
+type = "AC"
+fr = ["FR-317"]
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-708"]
+title = "Giảm gọi: Compare Argo song song"
+scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-710 man/argo/tests/argo_cmp_song.py tests/argo_sync.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-710; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-707"
+type = "AC"
+fr = ["FR-317"]
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-710", "AC-712"]
+title = "Giảm gọi: Argo: AC-707 theo PRD"
+scope = ["argo_token.py", "man/argo/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-707 man/argo/tests/argo_aws.py man/argo/tests/argo_midnight.test.cjs"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-707; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-706"
+type = "AC"
+fr = ["FR-317"]
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-707", "AC-712"]
+title = "Giảm gọi: Đọc lại một dòng chỉ đọc app đó (cùng đợt AC-513)"
+scope = ["argo_token.py", "man/argo/**", "nguon/argo/**", "tests/jk_argo_loi.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-706 man/argo/tests/argo_dong.py man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_lo.test.cjs"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-706; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-513"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-707", "AC-712"]
+title = "Giảm gọi: Lô Restart/Reload đọc bảng một lần (cùng đợt AC-706)"
+scope = ["argo_token.py", "man/argo/**", "tests/jk_argo_loi.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-513 man/argo/tests/argo_lo.test.cjs man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_dong.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-513; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-514"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-513"]
+title = "Giảm gọi: Argo: AC-514 kế thừa 12-10"
+scope = ["argo_token.py", "man/argo/**", "nguon/argo/login.py", "tests/argo_xoa.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-514 tests/argo_xoa.py man/argo/tests/argo_prod.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-514; chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-718"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-502", "AC-514"]
+title = "Giảm gọi: Phần Argo của AC-502: argo_token.status dùng keychain.info"
+scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-502 man/argo/tests/argo_token_dem.py tests/keychain.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-502 (phần Argo); chi tiết plan/jig-svc-argo.md"
+
+[[unit]]
+id = "AC-719"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-503", "AC-718"]
+title = "Giảm gọi: Phần Argo của AC-503: đọc ARGO_PROD_TOKEN trước pool"
+scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-503 man/argo/tests/argo_token_dem.py tests/argo_sync.py"
+falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-503 (phần Argo); chi tiết plan/jig-svc-argo.md"

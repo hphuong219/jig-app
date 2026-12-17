@@ -1,6 +1,6 @@
 ---
 title: "Jig: giảm thời gian gọi — gom và song song ở Jenkins, Git, Secrets, Argo (+ Keychain, Waiting, lõi đệm)"
-status: v3.2 — sửa theo review-ky-thuat.md (3 chặn, 12 nên sửa) và XÉT Q1-8 (Jenkins), Q1-5 (Waiting); v3.1 sửa theo xet-v3/ (8 chủ soát với mã và trí nhớ, cộng lead tự soát) — 13 chặn và các mục nên sửa; mục NHỎ để lại cho bước Plan (xem §10). Chờ cổng Q1
+status: v3.3 (gộp Plan: sửa theo plan/<chủ>.md), Q1 đã duyệt 2026-12-17 (theo đề xuất, §9.1); chờ cổng Q2 — sửa theo review-ky-thuat.md (3 chặn, 12 nên sửa) và XÉT Q1-8 (Jenkins), Q1-5 (Waiting); v3.1 sửa theo xet-v3/ (8 chủ soát với mã và trí nhớ, cộng lead tự soát) — 13 chặn và các mục nên sửa; mục NHỎ để lại cho bước Plan (xem §10). Chờ cổng Q1
 created: 2026-12-17
 nhanh: release/2.4.4
 ---
@@ -44,7 +44,7 @@ nhanh: release/2.4.4
 - **D-126: trần song song áp cho từng pool **mới thêm**.**
   - Jenkins và Argo ≤ 6 luồng mỗi cụm; GitLab và AWS ≤ 8 luồng.
   - Pool đã có giữ nguyên, không tính là vi phạm: Argo `POD_PAR = 8`, GitLab danh sách 8 + 2, `mr_read` 6.
-  - Pool lồng nhau: pool trong chỉ mở sau khi việc nó phụ thuộc đã xong. Ví dụ ở Why?, pool pod mở sau khi tree về; nó được phép chạy cùng lúc với events và can-i, tối đa 3 + 8 luồng (AC-708).
+  - Pool lồng nhau: pool trong chỉ mở sau khi việc nó phụ thuộc đã xong. Ví dụ ở Why?, pool pod mở sau khi tree về; nó được phép chạy cùng lúc với events và can-i, tối đa 4 + 8 + 1 request cùng lúc (AC-708: pool mới 4 phần gồm metadata, tree, events, can-i; pod pool 8 và `secret_rows` pool 1 đã có).
   - Chỉ dùng `concurrent.futures` và `threading` của stdlib.
 - **D-127: Keychain.**
   - AC-503 bước 1 (`_con`) chỉ bỏ lần đọc thứ hai của **cùng một** token: Argo nonprod 6 → 4 lần, prod 6 → 5 lần.
@@ -72,26 +72,32 @@ nhanh: release/2.4.4
   - Lý do: sửa skill phải đổi bảng sha ở `bo-skill/README.md` (của jig-svc-loi), và `tests/bo_skill.py` phải xanh.
 
 ## 3. Yêu cầu chức năng
-- **FR-313 (Jenkins):**
+#### FR-313 (Jenkins)
+
   - Check gate and build plan đọc song song trong một tiến trình con;
   - bảng không GET riêng từng build khi dữ liệu đã có trong cây bảng;
   - Replay plan đọc song song.
-- **FR-314 (Git):**
+#### FR-314 (Git)
+
   - không đọc bình luận của MR không có bình luận;
   - Close chỉ đọc chi tiết MR;
   - ngăn kéo đọc một vòng.
-- **FR-315 (Waiting):** Merge chỉ đọc đúng MR đó và bỏ đệm Git sau mọi lần gửi.
-- **FR-316 (Secrets):**
+#### FR-315 (Waiting)
+ Merge chỉ đọc đúng MR đó và bỏ đệm Git sau mọi lần gửi.
+#### FR-316 (Secrets)
+
   - dry-run chỉ đọc secret cần đọc, và đọc song song;
   - mở màn không hỏi nối tiếp;
   - liệt kê chỉ đọc lại secret đã đổi;
   - xuất DevOps và kiểm quyền PROD không chặn request chính.
-- **FR-317 (Argo):**
+#### FR-317 (Argo)
+
   - thao tác một app chỉ đọc lại app đó;
   - mở rộng dòng không chạy Why?;
   - Why? và Compare đọc song song;
   - danh sách app dùng chung giữa các env cùng cụm.
-- **FR-318 (Lõi):** bỏ đệm thì lượt đọc đang chạy không ghi lại bản cũ, và request đến sau không gộp vào lượt cũ.
+#### FR-318 (Lõi)
+ bỏ đệm thì lượt đọc đang chạy không ghi lại bản cũ, và request đến sau không gộp vào lượt cũ.
 - **FR-271, FR-273, FR-275, FR-276:** kế thừa PRD 12-10.
 
 ## 4. Tiêu chí nghiệm thu
@@ -131,7 +137,8 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 - **Việc:**
   - mở rộng phép quét AST đã có ở `tests/pham_vi.py:186-225` (AC-201), hoặc viết tệp mới `tests/luong_cau.py` chạy nhanh. **Không** gắn vào `ssh_gitlab_login.py`, vì tệp này là test găng khoảng 200 s;
   - dùng `ast`, không dùng grep. Bắt lời gọi `X.submit(`/`X.map(` mà X không phải `runner`, và `threading.Thread(` ngoài `cau/owner.py`. Chấp nhận hai mẫu tương đương của D-129;
-  - phạm vi: `cau/`, `man/*/cau/`, `nguon/*/`, `doi_chieu_env.py`. Loại `man/*/tests/`, `tests/`, và các tệp chạy trong tiến trình con: `nguon/gitlab/gl_cmd.py`, `nguon/jenkins/quyen_doc.py`, `nguon/aws/sm_boto.py`, `nguon/jenkins/wf_cfm.py`, `nguon/jenkins/waiting_read.py`;
+  - phạm vi: `cau/`, `man/*/cau/`, `nguon/*/`. Loại `man/*/tests/`, `tests/`, và các tệp chạy trong tiến trình con (theo D-130): `nguon/gitlab/gl_cmd.py`, `nguon/jenkins/quyen_doc.py`, `nguon/aws/sm_boto.py`, `nguon/jenkins/wf_cfm.py`, `nguon/jenkins/waiting_read.py`, `doi_chieu_env.py` (v3.3: chạy qua `COMPARE_PY`, `man/secret/cau/sm.py:45`; Secrets S7);
+  - thêm luật cấm `owner.spawn` và `du_an.pin` trong `man/ssh/cau/` (đề nghị của SSH, plan/jig-svc-ssh.md §2), để bắt falsifier `sessions.py:69` mà không gắn vào test găng; miễn trừ `nguon/aws/sso.py` `sso.start`;
   - **danh sách miễn trừ khởi tạo** chứa mọi chỗ cũ nêu ở D-129, ghi theo (tệp, tên hàm), không theo số dòng. Chỉ bắt `.map(` khi bên gọi là pool (dùng lại phép quét `thang` ở `tests/pham_vi.py:228`). Thêm luật thứ tự khoá của AC-712: không chỗ nào giữ `_flights_lock` rồi xin `du_an.guard`. Lý do của từng chỗ do chủ màn cấp (SSH: bảng §1.3 của `xet-v3/jig-svc-ssh.md`);
   - kiểm thêm: không có chỗ **mới** ghi `runner.memory[…] =` ngoài `cau/runner.py` và danh sách miễn trừ.
 - **Falsifier:**
@@ -499,7 +506,7 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - PROD dùng danh sách nonprod;
   - `/jenkins/argo` có khoá `khac`.
 - **Edge:** E-A12..E-A14.
-- **Đổi hành vi: CÓ (B-12)**, cần Q1-4.
+- **Đổi hành vi: CÓ (B-12)**, cần Q1-4. **v3.3: để ngoài đợt này theo Q1-4 (§9.1); giữ định nghĩa để mở lại nếu cần.**
 
 **AC-710 (FR-317, S): Compare đọc hai cụm song song** (`argo_token.py:174-191`)
 - **Việc:**
@@ -515,7 +522,6 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 
 ### 4.6 SSH (jig-svc-ssh)
 **AC-714 (S): ca gián điệp Keychain không xanh giả**
-- **Tệp:** `man/ssh/tests/ssh_gitlab_login.py:1689-1699`.
 - **Tệp:** `man/ssh/tests/ssh_gitlab_login.py:1610-1615, 1689-1699, 1752-1753, 1868-1869, 1897`. Chạy hẹp: `python3 man/ssh/tests/ssh_gitlab_login.py AC-646`.
 - **Việc:**
   1. gọi `keychain.forget()` **trước** khi gài gián điệp;
@@ -525,9 +531,11 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   5. giữ `clean_env` của AC-644 cho mọi tiến trình con.
 - **Thứ tự:** vào cùng đợt với AC-502.
 - **Falsifier** (đột biến trong bản chép tạm):
-  - (a) đệm Keychain ấm, một đường SSH gọi qua `cai_dat.status()` (ngoài `man/ssh/cau`) tới `keychain.info`: ca phải đỏ;
-  - (b) bỏ `forget()` hay trả danh sách cứng: (a) xanh (chứng tỏ cả hai phần đều cần);
-  - (c) đổi tên `info` trong bản chép `keychain.py`: ca đỏ ở phép kiểm có `info`.
+  - ba đường vào Keychain trong bản chép: Đ1 hàm ngoài màn gọi `keychain.info` khi đệm ấm; Đ2 hàm mới chỉ đọc đệm; Đ3 đọc `_nho` thẳng rồi mới gọi (chi tiết plan/jig-svc-ssh.md §1.4);
+  - (a) mã AC-714 đủ mà một trong Đ1, Đ2, Đ3 xanh;
+  - (b1) danh sách cứng cũ và bỏ `forget` phải xanh ở Đ1; (b2) danh sách đủ, bỏ `forget` phải xanh ở Đ3; (b3) danh sách cứng, giữ `forget` phải xanh ở Đ2 (chứng tỏ cả hai phần đều cần). Một trong ba đỏ thì đường thử không đủ mạnh;
+  - (c) đổi tên `info` trong bản chép `keychain.py` mà ca không đỏ ở phép kiểm có `info`;
+  - (d) gọi `forget()` sau vòng gài gián điệp mà ca không đỏ.
 - **Đo:** không (chỉ test; miễn falsifier «cặp số» của AC-711).
 - **Đổi hành vi:** không.
 
@@ -542,7 +550,8 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
   - `tests/fake_security.py` thêm `FAKE_SECURITY_CHAM` (giây) và `FAKE_SECURITY_DENY=khoa` (rc 36) để viết được falsifier E-K3, E-K5;
   - receipt `keychain_dem.py` ghép các ca «không cũ» với assert đếm (lạnh 5, ấm 0); 4 e2e kho thử (E-K8) chạy trên Mac; chạy lại AC-456;
   - B-9 mở rộng (Q1-3).
-- **Phần Argo của AC-502 (S, jig-svc-argo):** `argo_token.status` dùng `keychain.info`.
+- **AC-718 = phần Argo của AC-502 (S, jig-svc-argo; mã đơn vị riêng từ v3.3):** `argo_token.status` dùng `keychain.info`.
+- **AC-719 = phần Argo của AC-503 bước 1 (S, jig-svc-argo):** đọc `ARGO_PROD_TOKEN` trước khi mở pool; falsifier như AC-503.
 - **AC-503 bước 1 (S):**
   - `_con` có khoá theo tên (E-K6). Việc «đọc `ARGO_PROD_TOKEN` trước khi mở pool» là của chủ tiến trình con (Argo, Jenkins);
   - falsifier thêm: một con đọc cùng một tên > 1 lần (log `security` theo `-a`);
@@ -671,7 +680,7 @@ Cột «Đúng là» là kết quả bắt buộc. Edge có falsifier riêng th�
 | E-W2 | 697 | rc 124, `khong_ro` | Vẫn `drop_pages` và `board.forget` |
 | E-W3 | 697 | Đệm Project khác | Không bị bỏ (`counter_lock`) |
 | E-W4 | 697 | `_read_once` đang đọc thì Merge gọi `board.forget` | Lượt đó không ghi lại phần GitLab cũ (thế hệ theo Project, nguồn) |
-| E-JW1 | 506 | Luồng A 401 đặt tạm ngừng, luồng B cùng cụm thành công | Tạm ngừng còn; ghi lại theo luồng rồi phát theo thứ tự, cắt ở lỗi đầu (như AC-453); build chưa gửi của cụm đó không gửi (E-0.6) |
+| E-JW1 | 506 | Luồng A 401 đặt tạm ngừng, luồng B cùng cụm thành công | Tạm ngừng còn; ghi lại theo luồng rồi phát theo thứ tự, cắt ở lỗi đầu (như AC-453); build chưa gửi của cụm đó không gửi (E-0.6). `J.inputs` của skill và `stages` của `waiting_read` tự bắt lỗi HTTP, không ném: chỗ cắt lấy từ **bản ghi tạm ngừng** của luồng, không chỉ từ lỗi ném ra |
 | E-JW2 | 506 | Thứ tự `loi` | Như bản tuần tự (golden so `sort_keys` cho dict, đúng thứ tự cho list) |
 | E-JW3 | 506 | `cho_tu` bằng nhau; hai cụm song song | Gom theo thứ tự cụm đã sắp (nonprod trước prod, `waiting_read.py:72`) rồi thứ tự URL, mới append; hàng không đổi chỗ giữa các lượt poll |
 | E-JW4 | 506 | Lỗi một build | Giữ y cũ: tiền tố tới build lỗi đầu trong cụm đó. Cụm nonprod ghi `loi.jenkins`; cụm prod ghi `cum_loi.prod` (`K.prod_state`, hợp đồng AC-359). Falsifier: build PROD 401 mà `loi.jenkins` có mục hay `cum_loi.prod` thiếu |
@@ -693,7 +702,7 @@ Cột «Đúng là» là kết quả bắt buộc. Edge có falsifier riêng th�
 | E-S11 | 701 | Profile đã nhớ hết phiên SSO | Không vẽ danh sách như đang đăng nhập |
 | E-S12 | 701 | Một profile treo 8 s | Không chặn profile khác |
 | E-S13 | 702 | Vắng `LastChangedDate` | Dùng trường đang dùng (`CreatedDate`); vắng cả hai thì coi là chưa biết, đọc |
-| E-S14 | 702 | Secret bị từ chối; quyền bị thu hồi, đổi role cùng ARN | Không đệm secret bị từ chối; không đệm `doc` nên quyền thay đổi hiện ở lượt list kế tiếp |
+| E-S14 | 702 | Secret bị từ chối; quyền bị thu hồi, đổi role cùng ARN | Không đệm secret bị từ chối; không đệm `doc` (secret dùng đệm trả `doc: null`, trang chỉ xét `doc === false`, `sm.js:60`). Quyền **cấp thêm** hiện ở lượt list kế tiếp; quyền **thu hồi** chỉ hiện ở Fetch (rc 5) hay Refresh (sửa v3.3 theo Secrets Q-S-a) |
 | E-S15 | 702 | Lượt nền AC-451 | Dùng đệm ARN như lượt thường |
 | E-S16 | 703 | Chạy chồng (cả với Setup bật chia sẻ) | Khoá ở `cau/export.run_export` (AC-715); lượt nền mang Project của lượt gọi cuối |
 | E-S17 | 703 | Đọc tệp lúc Fetch sau đang ghi; tắt chia sẻ giữa lượt | Tệp tạm riêng mỗi tiến trình rồi đổi tên; đọc lại `bat` trước khi đổi tên (AC-715) |
@@ -716,9 +725,9 @@ Cột «Đúng là» là kết quả bắt buộc. Edge có falsifier riêng th�
 | E-A9 | 707 | ES lỗi | Nuốt như `secret_rows`, ô «—» |
 | E-A10 | 708 | stderr chung | Theo luồng; câu lỗi tree và events không lẫn |
 | E-A11 | 708 | `SystemExit` | Bắt trong luồng; chỉ phần đó lỗi |
-| E-A12 | 709 | PREPROD đổi cụm | Khoá `argo-cum:<cụm>`, `envs` cất trong giá trị; lệch thì đọc lại (như `tim()`) |
-| E-A13 | 709 | Workspace nhiều Project | Không chia danh sách giữa Project |
-| E-A14 | 709 | Đăng nhập (4 điểm, gồm 2 của Setup) | Bỏ `argo-cum` (token khác có RBAC khác) |
+| E-A12 | 709 (ngoài đợt, Q1-4) | PREPROD đổi cụm | Khoá `argo-cum:<cụm>`, `envs` cất trong giá trị; lệch thì đọc lại (như `tim()`) |
+| E-A13 | 709 (ngoài đợt, Q1-4) | Workspace nhiều Project | Không chia danh sách giữa Project |
+| E-A14 | 709 (ngoài đợt, Q1-4) | Đăng nhập (4 điểm, gồm 2 của Setup) | Bỏ `argo-cum` (token khác có RBAC khác) |
 | E-A15 | 710 | Thứ tự | Ghép `bang`, `trung`, `khong_doc`, `ly_do` theo thứ tự nhóm; `errs[0]` là lỗi nhóm đầu |
 | E-A16 | 710 | Token | `own` tạo trong vòng, mỗi luồng riêng |
 | E-A17 | 514 | Đệm Why? sau AC-707 | AC-514 trúng đệm ít hơn; hành vi không đổi |
@@ -792,9 +801,11 @@ Bảng dưới gộp theo nhóm, không ánh xạ 1:1 theo vị trí. Ánh xạ 
 | B-9 | 502 | Keychain đổi thì thấy ngay | Lệch tới 20 s đồng hồ tường khi: token xoá hay thêm ngoài Jig; Keychain vừa khoá (vẫn hiện «Connected»); đăng nhập Argo bị huỷ sau khi con đã ghi. Không đổi: Forget, Test and save, dán token, Sign in, Check everything đều thấy ngay | **Q1-3** (D-111 chỉ duyệt ca xoá) |
 | B-10 | 699 | Khoá `log` của `/sm/day-thu` là bảng của skill | Bản tóm của `so`; trang không hiện | Ghi chú |
 | B-11 | 690 | Hạn mỗi repo: `tham-so` 30 s, `trigger` 300 s, `state` 300 s; dừng đọc ở repo hỏng | Một hạn L cho cả lệnh, mỗi GET 60 s (`tham-so` giữ 30 s); GET đọc thừa ở repo sau repo hỏng, tối đa trần pool (kết quả y cũ) | **Q1-8** (số L) |
-| B-12 | 709 | Mỗi env đọc danh sách app riêng | Env mới mở trong 20 s có sync, health, tag lấy từ lần đọc trước (pod, tree vẫn mới); không có nhãn | **Q1-4** |
+| B-12 | 709 (ngoài đợt, Q1-4; không xảy ra) | Mỗi env đọc danh sách app riêng | Env mới mở trong 20 s có sync, health, tag lấy từ lần đọc trước (pod, tree vẫn mới); không có nhãn | **Q1-4** |
 | B-13 | 710 | Compare hai cụm chậm có thể quá giờ ở 90 s | Ít khi quá giờ; `find_app` lạnh nhanh hơn | Có lợi |
 | B-14 | 712 | `memo(new=True)` gộp với lượt đang chạy (FR-226) | Không gộp với lượt thế hệ cũ; có thể 2 lượt cùng khoá chạy cùng lúc | Ghi chú (không thấy trên trang) |
+| B-15 | 501 | Python người dùng chạy trong terminal Jig không ghi `.pyc` (biến `PYTHONDONTWRITEBYTECODE` lọt vào shell, `man/ssh/cau/pty.py:207`) | Ghi `.pyc` vào cache của Jig (`~/Library/Caches/<app>/pyc/<bản>`), không vào `__pycache__` của dự án | Ghi chú (lõi N-4); không sửa SSH. Muốn gỡ biến khỏi terminal thì một dòng của jig-svc-ssh |
+| B-16 | 691 | Ô `bang` của `status_table` có các khoá hiện tại | Thêm hai khoá `nguyen_nhan`, `ngat`; khoá cũ giữ y từng byte | Đổi hợp đồng dữ liệu (chỉ thêm khoá), không thấy trên trang |
 
 Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D-124). B-1 và B-4 đã bỏ cùng AC-696 và phần khung xương. Cột «Trước» của từng B đã được chủ màn xác nhận ở `xet-v3/`.
 
@@ -806,10 +817,10 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 | Git | jig-svc-git | 693, 694, 695, 716, 717 |
 | Waiting | jig-svc-cho | 697 |
 | Secrets | jig-svc-secret | 698–705, 516 |
-| Argo | jig-svc-argo | 706–710, 513, 514, phần Argo của 502/503 |
-| Setup | jig-svc-setup | 502, 503, 715; một dòng `runner.delete_buffer("argo-cum:", starts=True, every=True)` ở `setup.py:62`, `midnight.py:469` nếu làm AC-709 |
+| Argo | jig-svc-argo | 706–708, 710 (709 để ngoài, Q1-4), 513, 514, phần Argo của 502/503 |
+| Setup | jig-svc-setup | 502, 503, 715 (AC-709 để ngoài theo Q1-4, nên không chạm `setup.py:62`, `midnight.py:469`) |
 | SSH | jig-svc-ssh | 714 |
-| Khung | jig-svc-vo | chỉ khi Q1-2 = (a) hoặc (b) |
+| Khung | jig-svc-vo | không (Q1-2 = c) |
 
 **Tệp test mồ côi phải sửa** (Q1-7):
 - `tests/sm_prod.py`, `tests/e2e_secret_midnight_gia.py`, `tests/e2e_prod_cau.sh`, `tests/e2e_prod_wk.js`, `tests/e2e_prod_kho.py` → Secrets;
@@ -837,7 +848,7 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 - AC-518 (Approve/Reject lô gửi song song). Xin lật Q1-4a ngày 2026-12-10. Q1-6.
 - Close ở Waiting đọc 3 lần nối nhau: đổi câu, tách AC sau.
 - Ghi ở màn Git không báo Waiting, nên Waiting còn MR cũ tới 300 s. Cần móc ở `nguon/gitlab` hay lõi; tách sau.
-- Cancel không dừng được con Argo gọi bằng `subprocess.run`: chỉ ghi lại; pool mới ở AC-709 dùng `child_run`.
+- Cancel không dừng được con Argo gọi bằng `subprocess.run`: chỉ ghi lại; pool mới ở AC-709 (ngoài đợt) dùng `child_run`.
 - Đề xuất Git ở XÉT đầu đã bỏ, kèm lý do:
   - AC-a: Refresh vẽ Open khi opened về. Dữ liệu vẫn tươi, chỉ vẽ sớm, nhưng không giảm thời gian gọi;
   - AC-d: `cu_toi_da` 1800 s. Đây là hiện bản cũ;
@@ -877,6 +888,18 @@ Mọi AC khác không đổi hành vi, chỉ nhanh hơn; kiểm bằng golden (D
 - **Q1-8 (B-11):** hạn của lệnh kế hoạch Jenkins mới cho cả lô? Tệ nhất 20 repo cần ⌈20/6⌉ × 3 × 60 s = 720 s. Với 300 s, Jenkins chậm khoảng 25 s mỗi GET là đủ làm kế hoạch 20 repo ra câu chung «Not finished after 300 s» thay vì lỗi của repo hỏng. (720 s.)
 - **Q1-9:** đưa AC-501 (cache bytecode Python, đã duyệt 12-10 nhưng chưa làm; mỗi lệnh từ 0,32 s còn 0,087 s) vào đợt này? (Có. Nó giảm thời gian mọi lời gọi ở bốn màn. Thư mục cache là đường tuyệt đối `~/Library/Caches/Jig/pyc` ghép từ thư mục nhà thật, như bản 12-10; bản v3.1 ghi `~` nguyên văn là sai, có thể làm hỏng chữ ký app.)
 - **Q1-10 (phạm vi so với lúc gật):** ba việc trong `goi-chung-song-song.md` đã bỏ, gồm AC-696 Build tag list, `Filters` của Secrets, và Keychain của Compare (chờ đo `security -i` ở §8.1). Đồng ý? (Đồng ý; lý do ở §8.)
+
+### 9.1 Trả lời của Authority (2026-12-17): «duyệt theo đề xuất»
+- Q1-1: có AC-712, AC-716, AC-713; AC-712 làm trước.
+- Q1-2: (c) chỉ ghi nhật ký cầu; có AC-715 (Setup chờ lượt xuất đang chạy rồi báo đúng kết quả). Không chạm vo.
+- Q1-3: chấp nhận B-9 mở rộng (Keychain lệch tới 20 s).
+- Q1-4: chấp nhận (a). (b) **không** chấp nhận theo đề xuất → AC-709 để ngoài đợt này, bỏ cả hai dòng chạm Setup của nó. (Lead đọc đề xuất theo nghĩa này; nếu Authority muốn (b) thì mở lại AC-709.)
+- Q1-5: giữ tên service (chỉ repo ngoài nhóm, như bản cũ; F5, F5b).
+- Q1-6: AC-507, AC-520, AC-518 để ngoài.
+- Q1-7: giao tệp test mồ côi theo §7; `tests/pham_vi.py` giao Jenkins, Secrets sửa phần AC-699 sau AC-690; sửa `.shield/chu.toml` ở bước Plan.
+- Q1-8: hạn `ke-hoach-doc` 720 s.
+- Q1-9: AC-501 vào đợt này, prefix đường tuyệt đối.
+- Q1-10: đồng ý bỏ ba việc ở §8.
 
 ## 10. Việc mở cho bước Plan
 - Mục NHỎ của `xet-v3/<chủ>.md`: chủ áp khi LẬP PLAN, ghi tệp:dòng vào `plan/<chủ>.md`. Gồm: lệch số dòng, tên test đo (`waiting_song_song.py`), danh sách chạy lại, bẫy `make check -j` với thời gian phía trang, ca `khong_ro`, falsifier phụ của AC-503.
