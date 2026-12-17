@@ -59,7 +59,7 @@ MUTANTS = [
     ("T8 đóng Pod logs không huỷ Live tail", "man/argo/trang/argo.js", "onClose: () => stopLive(),", "onClose: () => {},"),
     ("T9 Previous run không bật sẵn khi pod có restart (M-A4)", "man/argo/trang/argo.js", "const prevOn = (p) => p.khoi_dong > 0 && !p.ready;", "const prevOn = () => false;"),
     ("T11 build vừa xong không nháy", "man/jenkins/trang/jenkins.js", "changed.forEach((j) => { j.flash = true; });", ""),
-    ("T12 việc ghi đang chạy không đọc lại dòng giữa các bước (FR-193)", "man/argo/trang/argo.js", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; }"),
+    ("T12 việc ghi đang chạy không vẽ dòng từ cây trong tiến độ (FR-193, AC-513)", "man/argo/trang/argo.js", "if (x.cay && i >= 0) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) };", "if (false) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) };"),
     ("T13 ⋯ của dòng Argo là icon nét, không phải icon tô của prototype (D-07)", "man/argo/trang/argo.js", "aria-haspopup=\"menu\">${icon('more-fill')}</button>", "aria-haspopup=\"menu\">${icon('more')}</button>"),
     ("C27 PREPROD đi cụm PROD mà gõ «PREPROD» vẫn ghi được (FR-237, AC-381)", "man/argo/cau/argo.py", 'return "PROD" if to_chuc.cluster(env) == "prod" else str(env or "").upper()', 'return str(env or "").upper()'),
     ("T10 giờ log theo UTC (M-A3)", "man/argo/trang/argo.js", "${p(d.getHours())}:${p(d.getMinutes())}", "${p(d.getUTCHours())}:${p(d.getUTCMinutes())}"),
@@ -71,6 +71,11 @@ MUTANTS = [
     ("T16 Restart one by one gửi việc xoá ReplicaSet (D-37)", "man/argo/trang/argo.js", "const k = await plan(a, 'restart'); if (!k) return;", "const k = await plan(a, 'rs'); if (!k) return;"),
     ("C28 việc ghi báo xong trước khi ghi Activity, bỏ đệm (FR-193)", "man/argo/cau/argo_xoa.py", "        try:\n            activity.log_action(\"argo-delete\"", "        j[\"xong\"] = True\n        try:\n            activity.log_action(\"argo-delete\""),
     ("C29 Why? song song dùng stderr chung, lẫn câu lỗi giữa các phần (AC-708, D-130)", "argo_token.py", "                loi.rieng.buf = buf = io.StringIO()\n", "                buf = err\n"),
+    # AC-706, AC-513 (FR-317, FR-275): đọc lại một dòng chỉ đọc app đó
+    ("T17 app= không khớp ánh xạ argo-tv vẫn đi đường theo tên (AC-706, E-A1)", "man/argo/cau/argo.py", "ten = app if only and app and _member(app) == (only, e) else \"\"", "ten = app if only and app else \"\""),
+    ("T18 đọc dòng sau ghi đòi việc còn chạy (AC-706)", "man/argo/trang/argo.js", "if (!opt.sauGhi && (!k || k.loi || !job || job.done)) return;", "if (!k || k.loi || !job || job.done) return;"),
+    ("C30 đọc theo tên chỉ lùi về danh sách khi 404, 403 thành lỗi (AC-706, E-A3)", "argo_token.py", "err.getvalue()[mark:]) in (\"quyen\", \"khong-app\"):", "err.getvalue()[mark:]) == \"khong-app\":"),
+    ("C31 bỏ đệm bảng sau ghi không theo tiền tố, còn khoá một repo, một app (AC-706)", "man/argo/cau/argo.py", "    runner.delete_buffer(\"argo-bang:\" + env + \":\", starts=True)\n", ""),
 ]
 SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".sas-jig", "build", "__pycache__", "spike", "*.png", "skills")
 # nhanh trước: lỗi bị bắt sớm thì không chạy các test chậm. Test node có trần 120 giây mỗi ca và 1 GB bộ nhớ: lỗi cài làm trang đợi mãi thì ca đó đỏ,
@@ -78,7 +83,8 @@ SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".
 NODE = ["node", "--max-old-space-size=1024", "--test", "--test-timeout=120000"]
 TESTS = [[sys.executable, "tests/jenkins_bang.py"], [sys.executable, "tests/argo_commit.py"], [*NODE, "man/jenkins/tests/jenkins_midnight.test.cjs"], [*NODE, "man/argo/tests/argo_midnight.test.cjs"],
          [sys.executable, "man/argo/tests/argo_cau_midnight.py"], [sys.executable, "tests/argo_hoi.py"], [sys.executable, "tests/argo_why.py"], [sys.executable, "tests/argo_log.py"],
-         [sys.executable, "tests/argo_xoa.py"], [sys.executable, "man/argo/tests/argo_why_song.py"]]
+         [sys.executable, "tests/argo_xoa.py"], [sys.executable, "man/argo/tests/argo_why_song.py"], [sys.executable, "man/argo/tests/argo_dong.py"],
+         [*NODE, "--test-force-exit", "man/argo/tests/argo_lo.test.cjs"]]
 
 MA = ("AC-255", "AC-312")  # đơn vị chấm trong .shield/units.toml: lỗi cố ý bị bắt hết
 chon = set(sys.argv[1:])

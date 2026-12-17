@@ -194,10 +194,13 @@ def work(job_id: str, p: dict, key: tuple) -> None:
     j, done = jobs[job_id], []
     env, app = p["env"].lower(), p["app"]
 
+    want = [False]  # AC-513: bước vừa đổi thì lần look() kế đọc thêm health của app (một GET app); giữa bước chỉ tree
+
     def step(i: int, func):
         s, t = j["buoc"][i], time.time()
         with jobs_lock:
             s["tt"] = "dang"
+        want[0] = True
         try:
             text = func(s)
         except Stop as e:
@@ -209,9 +212,17 @@ def work(job_id: str, p: dict, key: tuple) -> None:
         done.append(s["ten"])
 
     def look() -> dict:
-        k = argo.child("xoa-xem", env, app)
+        health, want[0] = want[0], False
+        k = argo.child("xoa-xem", env, app, *(["app"] if health else []))
         if k.get("loi") == "quyen":
             raise Stop("dung", "Argo refused to show this app (HTTP 403).", True)
+        if isinstance(k.get("cay"), dict):  # AC-513 (FR-193): trang vẽ dòng từ tiến độ, không đọc bảng giữa bước; thay cả object dưới khoá
+            cay = argo.tree_row(k["cay"])
+            x = k.get("app") if isinstance(k.get("app"), dict) else {}
+            with jobs_lock:
+                j["cay"] = cay
+                if x.get("health"):
+                    j["app"] = {"health": argo.clean(x.get("health"), 60), "sync": argo.clean(x.get("sync"), 60)}
         return k
 
     def delete(kind: str, name: str):
@@ -327,7 +338,7 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             activity.log_action("argo-delete", "tu_choi" if refused else result, env=p["env"], repo=p["repo"], doi_tuong=app, ref=", ".join(([p["secret"]] if p["secret"] else []) + p["pods"] + ([p["rs"]] if p.get("rs") else [])),
                                 ghi_chu=KINDS[p["viec"]], **argo.write_source(p["env"]))
             runner.delete_buffer("argo-app")
-            runner.delete_buffer("argo-bang:" + p["env"])
+            argo.drop_tables(p["env"])  # AC-706: cả bảng, mọi khoá một repo, một app của env
             runner.delete_buffer("argo-why:" + app)
             runner.delete_buffer("argo-aws:" + app)  # AC-707: khoá AWS của dòng (Reload secrets) đọc lại
             runner.delete_buffer("argo-logdich:" + app)  # AC-512: pod đã xoá không còn là đích của Pod logs

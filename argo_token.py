@@ -371,17 +371,40 @@ def app_find(tag: str, envs: list[str], repos: list[str]) -> None:
         print(json.dumps({"loi": "argo"}))
 
 
-def app_table(tag: str, env: str, repos: list[str]) -> None:
+def one_row(A, env: str, tag: str, repos: list[str], ten: str, err: io.StringIO) -> tuple[dict, list] | None:
+    """AC-706 (FR-317): đọc lại một dòng theo tên = GET /applications/<ten> thay cho cả danh sách. Trả ({ten: app}, [(repo, ten)]) khi app đó đúng là một dòng
+    của repos theo luật bảng (rows_of); None khi phải đọc cả danh sách: app không còn (404, hay 403 mà Argo thật trả cho app không có, E-A3), hay không còn khớp.
+    Lỗi khác (phiên hết, Argo hỏng) đi ra như SystemExit như đường cũ. Phân loại theo stderr của riêng request này (E-A7)."""
+    mark = len(err.getvalue())
+    try:
+        i = read_app(A, env, ten)
+    except SystemExit as e:
+        if error_kind(e.code, err.getvalue()[mark:]) in ("quyen", "khong-app"):
+            return None
+        raise
+    if not isinstance(i, dict) or (i.get("metadata") or {}).get("name") != ten:
+        return None
+    names = rows_of(A, {ten: i}, env, tag, repos)[0]
+    return ({ten: i}, names) if [n for _, n in names] == [ten] else None
+
+
+def app_table(tag: str, env: str, repos: list[str], ten: str = "") -> None:
     """FR-192 GET /argo/bang: app của một env kèm tóm tắt resource-tree (pod, ReplicaSet, Secret). Chỉ đọc. In một dòng JSON.
-    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod."""
+    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod.
+    ten (AC-706): chỉ dòng của app đó, 2 request (app, tree); app không còn thì đọc cả danh sách trong cùng lệnh. Đường theo tên không cập nhật trung/khong (B-7)."""
     from concurrent.futures import ThreadPoolExecutor
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
             A = client(env)
-            d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
-            items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
-            names, duplicate, none = rows_of(A, items, env, tag, repos)
+            one = one_row(A, env, tag, repos, ten, err) if ten else None
+            if one:
+                items, names = one
+                duplicate, none = {}, []
+            else:
+                d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
+                items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
+                names, duplicate, none = rows_of(A, items, env, tag, repos)
             rows = [{**one_app(A, items[n], r), "repo": r} for r, n in names]
 
             def tree(row):
@@ -909,6 +932,15 @@ def rs_node(A, env: str, app: str, name: str) -> dict | None:
     return next((n for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet" and n.get("name") == name), None)
 
 
+def app_health(A, env: str, app: str) -> dict:
+    """AC-513 (FR-193): health và sync của app cho dòng đang chạy việc ghi (xoa-xem … app, một GET app khi bước đổi). Đọc hỏng thì {}: việc chờ pod vẫn theo tree."""
+    try:
+        st = read_app(A, env, app).get("status") or {}
+    except SystemExit:
+        return {}
+    return {"health": str((st.get("health") or {}).get("status") or ""), "sync": str((st.get("sync") or {}).get("status") or "")}
+
+
 def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
     """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
     của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
@@ -925,7 +957,7 @@ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
                     x["rs"] = owner_of(n, "ReplicaSet")
                 return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
                                          "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
-                                         "cay": tree_summary(nodes)}))
+                                         "cay": tree_summary(nodes), **({"app": app_health(A, env, app)} if rest[:1] == ("app",) else {})}))
             yes = can_delete(A, env, read_app(A, env, app), app)
             if cmd == "xoa-ke-hoach":
                 return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
@@ -1038,8 +1070,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["log-dich"]:  # AC-512: env app pod -> {ns, containers}
         log_target(sys.argv[2], sys.argv[3], sys.argv[4])
         sys.exit(0)
-    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
-        app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
+    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env [--ten app] repo… (AC-706: --ten tách trước danh sách repo theo vị trí)
+        _ten = sys.argv[5] if sys.argv[4:5] == ["--ten"] and len(sys.argv) > 5 else ""
+        app_table(sys.argv[2], sys.argv[3], sys.argv[6:] if _ten else sys.argv[4:], _ten)
         sys.exit(0)
     if sys.argv[1:2] == ["app-tim"]:  # AC-550 (FR-290): tag env,env… repo… (env cùng một cụm); q không vào argv
         app_find(sys.argv[2], [e for e in sys.argv[3].split(",") if e], sys.argv[4:])

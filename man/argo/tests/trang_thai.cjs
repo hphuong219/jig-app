@@ -108,8 +108,8 @@ async function dung(page) {
       return rt.fulfill({ response: r, body: html });
     }
     if (p === '/argo/bang') {
-      const k = bang(giuaViec(M, job), now), only = u.searchParams.get('repo');
-      return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only) } : k);
+      const k = bang(giuaViec(M, job), now), only = u.searchParams.get('repo'), ten = u.searchParams.get('app'); // AC-706: app= đọc một dòng theo tên
+      return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only && (!ten || x.ten === ten)) } : k);
     }
     if (p === '/argo/vi-sao' && a && u.searchParams.get('phan') === 'aws') return json(rt, { ten: a.ten, env: a.env, aws: a.aws || '' }); // AC-707: mở rộng dòng chỉ đọc khoá AWS
     if (p === '/argo/vi-sao' && a) return json(rt, viSao(a, now));

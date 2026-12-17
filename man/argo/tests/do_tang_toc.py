@@ -275,7 +275,26 @@ def ac_707():
         TREE[A] = old
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
+def ac_706():
+    """Đọc lại sau khi ghi một app (AC-706) và lô Restart (AC-513). Cách cũ: trang đọc cả bảng (/argo/bang?moi=1: danh sách + tree mỗi app); giữa bước đọc
+    dòng ?repo= (danh sách + tree). Cách mới: /argo/bang?repo&app&moi=1 (app + tree, không danh sách); giữa bước cây đi trong tiến độ (xoa-xem: tree, thêm app khi
+    bước đổi); lô Restart đọc bảng một lần sau vòng thay vì sau mỗi app."""
+    A = APPS[0]
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp, argo-tv ấm)", lambda: argo.table("SIT"))
+        repo = next(x["repo"] for x in argo.table("SIT")["apps"] if x["ten"] == A)
+        dem("cách cũ: Hard refresh + đọc cả bảng", lambda: (argo.hard_refresh(A), argo.table("SIT", True))[1])
+        dem("Hard refresh + đọc dòng theo tên (AC-706)", lambda: (argo.hard_refresh(A), argo.table("SIT", True, repo, A))[1])
+        dem("cách cũ: sau Sync đọc cả bảng", lambda: argo.table("SIT", True))
+        dem("sau Sync đọc dòng theo tên (AC-706)", lambda: argo.table("SIT", True, repo, A))
+        dem("cách cũ: giữa bước đọc dòng ?repo=", lambda: argo.table("SIT", True, repo))
+        dem("giữa bước: xoa-xem (cây trong tiến độ, AC-513)", lambda: argo.child("xoa-xem", "sit", A))
+        dem("bước đổi: xoa-xem … app (AC-513)", lambda: argo.child("xoa-xem", "sit", A, "app"))
+        dem("cách cũ: lô Restart 3 app, đọc bảng sau mỗi app", lambda: [argo.table("SIT", True) for _ in APPS][-1])
+        dem("lô Restart 3 app, đọc bảng một lần (AC-513)", lambda: argo.table("SIT", True))
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

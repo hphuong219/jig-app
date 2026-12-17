@@ -475,6 +475,7 @@ JIG.screen('argo', {
 
     // ── Đọc bảng của env (FR-192): GET /argo/bang?env= (cầu đọc app và resource-tree, đệm 20 giây) ──
     let turn = 0;
+    const FRESH = new Map(); // AC-706: keyOf → {t, row}: dòng readRow đọc sau ghi ở lượt t (turn lúc gọi)
     async function load(fresh) {
       closePop();
       const my = ++turn, E = JIG.env;
@@ -497,6 +498,9 @@ JIG.screen('argo', {
       D.ok = good.length > 0;
       D.err = D.ok ? null : (parts[0] && parts[0].k) || { loi: 'argo' };
       D.rows = good.flatMap((x) => (x.k.apps || []).map((a) => ({ ...a, env: E, p: x.p, url: x.k.url, aws: AWS.get((x.p ? x.p.ma : '') + '|' + a.ten) || '' })));
+      // AC-706 (E-A4): dòng readRow đọc sau ghi trong chính lượt này (bắt đầu sau khi lượt này gửi) mới hơn dòng của lượt: giữ nó; mục của lượt cũ bỏ
+      D.rows = D.rows.map((r) => { const f = FRESH.get(keyOf(r)); return f && f.t >= my ? { ...r, ...f.row } : r; });
+      FRESH.forEach((f, k) => { if (f.t < my) FRESH.delete(k); });
       const first = (good[0] || parts[0] || {}).k || {};
       const prod = E === 'PROD', pc = !prod && parts.some((x) => x.k && x.k.cum === 'prod'); // FR-237: PREPROD uses PROD: mọi ghi gõ «PROD»
       drawToken(first.token, first);
@@ -718,16 +722,23 @@ JIG.screen('argo', {
     $('[data-cmp]').addEventListener('click', (e) => { if (e.target.closest('[data-a=retry]')) drawCmp(); });
 
     // ── Việc ghi trên dòng: kế hoạch của cầu, hộp xác nhận như prototype, tiến độ thật ──
-    // FR-193: giữa các bước của việc ghi, đọc lại riêng dòng đó (GET /argo/bang?repo=, bỏ đệm) để pod và health trên dòng là của Argo lúc đó
-    // (pod cũ mất, pod mới ContainerCreating, app Progressing) như prototype vẽ, không phải bảng đọc trước khi chạy
-    async function readRow(a) {
-      const E = a.env, k = await get(a.p && a.p.ma, `/argo/bang?env=${q(E)}&repo=${q(a.repo || a.ten)}&moi=1`);
-      const job = JOBS.get(keyOf(a));
-      if (!el.isConnected || E !== JIG.env || !k || k.loi || !job || job.done) return; // việc đã xong thì bảng đọc lại cuối việc mới là dữ liệu đúng
-      const x = (k.apps || []).find((y) => y.ten === a.ten), i = D.rows.findIndex((y) => keyOf(y) === keyOf(a));
-      if (!x || i < 0) return;
-      D.rows[i] = { ...D.rows[i], ...x };
-      redrawRow(D.rows[i]);
+    // FR-193: đọc lại riêng một dòng (GET /argo/bang?repo=, bỏ đệm). Giữa các bước của việc ghi khi cầu cũ chưa trả cây trong tiến độ (AC-513); opt.sauGhi
+    // (AC-706, B-7): sau khi ghi MỘT app (Hard refresh, Sync, Restart/Reload/Delete pod một app) thay cho đọc cả bảng: thêm app= (cầu đọc theo tên), không đòi
+    // việc còn chạy. Chụp turn, không tăng (không huỷ load đang chạy); load mới hơn đã bắt đầu thì bỏ kết quả. Dòng khác, /bang Jenkins, /argo/quyen không đụng.
+    async function readRow(a, opt = {}) {
+      const E = a.env, t = turn, key = keyOf(a);
+      const k = await get(a.p && a.p.ma, `/argo/bang?env=${q(E)}&repo=${q(a.repo || a.ten)}${opt.sauGhi ? `&app=${q(a.ten)}` : ''}&moi=1`);
+      const job = JOBS.get(key);
+      if (!el.isConnected || E !== JIG.env || turn !== t) return; // E-A6: đổi env, workspace (load mới) giữa lúc đọc
+      if (!opt.sauGhi && (!k || k.loi || !job || job.done)) return; // giữa việc: việc đã xong thì lần đọc cuối việc mới là dữ liệu đúng
+      const x = k && !k.loi ? (k.apps || []).find((y) => y.ten === a.ten) : null, i = D.rows.findIndex((y) => keyOf(y) === key);
+      if (!x) { if (opt.sauGhi) await load(true); return; } // E-A3: app bị xoá hay đọc hỏng: đọc cả bảng một lần, dòng không treo
+      const row = { ...(i >= 0 ? D.rows[i] : a), ...x };
+      if (opt.sauGhi) FRESH.set(key, { t, row });
+      if (i < 0) return;
+      D.rows[i] = row;
+      redrawRow(row);
+      if (opt.sauGhi) fillCommits([row]);
     }
     // opt.quiet (lô, AC-324): không toast từng app, toast tổng của lô báo. Trả {kq: ok | dung | loi, note} ngay khi việc xong (khung giữ 2,2 giây chạy riêng)
     async function follow(a, b, opt = {}) {
@@ -750,11 +761,14 @@ JIG.screen('argo', {
           b.note = b.fail ? [x.cau, x.nguyen_nhan && `${x.nguyen_nhan.cau}: ${x.nguyen_nhan.ly_do}. ${x.nguyen_nhan.goi_y || ''}`].filter(Boolean).join(' ') : '';
           break;
         }
+        const i = D.rows.findIndex((y) => keyOf(y) === key);
+        if (x.cay && i >= 0) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) }; // AC-513: cầu đọc cây (và health khi bước đổi) trong tiến độ
         const cur = findApp(key); ve(key);
-        if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }
+        if (!x.cay && cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); } // cầu cũ: tiến độ không có cây
       }
       if (!b.fail) b.at = b.steps.length;
-      if (el.isConnected) await load(true); // rời màn: không đọc bảng (màn mở sau tự đọc)
+      // rời màn: không đọc (màn mở sau tự đọc). Lô (quiet): không đọc, runBatch đọc bảng một lần cuối lô (AC-513). Một app: hỏng thì cả bảng, xong thì một dòng (AC-706)
+      if (el.isConnected && !opt.quiet) { if (b.fail) await load(true); else await readRow(findApp(key) || a, { sauGhi: true }); }
       const cur = findApp(key) || a, n = ve(key);
       if (b.fail) { // khung dừng ở lại tới lần đọc kế
         if (!opt.quiet) { JIG.toast(`<b>${esc(a.ten)}</b> · ${esc(b.title)} stopped. ${esc(b.note)}`, 'err'); macNote(`${b.title} ${a.ten} on ${a.env}: stopped`, b.note); }
@@ -914,7 +928,7 @@ JIG.screen('argo', {
       JOBS.set(key, b); redrawRow(a);
       const { end, op, t0 } = await syncWatch(a, k);
       b.done = true; JOBS.delete(key);
-      await load(true);
+      await readRow(findApp(key) || a, { sauGhi: true }); // AC-706: chỉ dòng này; toast lấy tag sau khi đọc
       const cur = findApp(key) || a, n = redrawRow(cur);
       if (!end) { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b> is still not finished after 5 minutes. Open the app in Argo to see why.`, 'warn'); return; }
       if (op.pha !== 'Succeeded') { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b>: ${esc(String(op.pha || '').toLowerCase())}. ${esc(op.chu || '')}`, 'err'); macNote(`${a.ten} on ${a.env}: ${op.pha}`, 'Argo sync finished.'); return; }
@@ -936,7 +950,7 @@ JIG.screen('argo', {
     }
     async function hardRefresh(a) {
       const r = await refreshOne(a);
-      if (el.isConnected) await load(true);
+      if (el.isConnected) { if (r && r.ok) await readRow(findApp(keyOf(a)) || a, { sauGhi: true }); else await load(true); } // AC-706: xong thì một dòng, lỗi thì cả bảng
       if (!r || !r.ok) { if (signedOut(r)) endedToast(); else JIG.toast(esc(why_(r)), 'err'); return; }
       JIG.toast(`Hard refresh of <b>${esc(a.ten)}</b> finished.`, 'ok');
     }
@@ -1064,6 +1078,7 @@ JIG.screen('argo', {
           kq.push({ x, kq: (r && r.kq) || 'loi', note: x.note });
           if (x.tt !== 'ok') stop = x;
         }
+        if (el.isConnected) await load(true); // AC-513: follow của lô (quiet) không đọc bảng; đọc một lần cho cả lô
         if (kq.some((r) => r.kq === 'phien')) endedToast();
         batchDone(kind, kq, E);
         return { kind, E, kq };
