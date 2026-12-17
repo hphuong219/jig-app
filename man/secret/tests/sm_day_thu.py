@@ -154,16 +154,16 @@ try:
     check("AC-698", "(d) E-S1: không gọi AWS", gets() == [], gets())
 
     # ── (e) E-S2: key mất khỏi tệp sau khi kiểm (Fetch chen) → câu lỗi, không muc rỗng ──
-    run_cu = sm.aws.run_sm
+    run_cu = sm.sm_ds.plan_upload  # AC-699: dry-run đi `sm_boto so` (sm_ds.plan_upload), không còn qua aws.run_sm
 
     def chen(*a, **kw):
         FILE.write_text(json.dumps([e for e in json.loads(FILE.read_text()) if e["secret_key"] != K1]), encoding="utf-8")
         return run_cu(*a, **kw)
-    sm.aws.run_sm = chen
+    sm.sm_ds.plan_upload = chen
     try:
         k = goi(midnight.push_plan, "SIT", [K1])
     finally:
-        sm.aws.run_sm = run_cu
+        sm.sm_ds.plan_upload = run_cu
     check("AC-698", "(e) E-S2: key mất khỏi tệp giữa /sm/luu và /sm/day-thu → «Some keys are not in this file», không muc",
           k.get("loi") == "Some keys are not in this file. Reload the page." and "muc" not in k, k)
 

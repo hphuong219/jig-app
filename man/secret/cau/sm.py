@@ -361,7 +361,7 @@ def parse_diff(text: str) -> dict:
 
 
 def sm_push_plan(env: str, profile: str, known: bool = False, keys: list[str] | None = None) -> dict:
-    """Dry-run upload của skill: so tệp hiện tại với AWS, chưa ghi gì. Key làm mất dữ liệu trên AWS thì bỏ tick sẵn.
+    """Dry-run upload (AC-699: `sm_boto so`, cùng plan với skill): so tệp hiện tại với AWS, chưa ghi gì. Key làm mất dữ liệu trên AWS thì bỏ tick sẵn.
     known: người gọi đã có nguồn của profile (Setup, `locate`, tên; màn Midnight, M-SM5) nên không đòi aws.measured: luồng `locate` nền ghi đè
     measured bất cứ lúc nào (D-76 S5). Trang 1.22 (/sm/day-lap) vẫn đòi profile mà `locate` đã chứng minh.
     keys (AC-698): skill chỉ so các secret này (--keys); người gọi đã kiểm keys có trong tệp (midnight.push_plan)."""
@@ -372,7 +372,10 @@ def sm_push_plan(env: str, profile: str, known: bool = False, keys: list[str] | 
         return {"loi": f"No secret file for {env} yet."}
     plan = config.ROOT / "plans" / "upload_plan.json"
     with plan_file(plan):
-        rc, log = aws.run_sm("upload", "--profile", profile, "--file", str(file), *(("--keys", ",".join(keys)) if keys else ()))
+        if Path(aws.SM_PY).is_file():  # AC-699: dry-run đọc AWS song song (`sm_boto so`, hàm của skill ghim); --execute vẫn đi skill
+            rc, log = sm_ds.plan_upload(profile, str(file), keys, aws.SM_PY)
+        else:  # E-S6: thiếu skill thì so cũng hỏng, như run_sm
+            rc, log = 127, config.MISSING_SKILL
         if rc != 0 or not plan.is_file():
             return {"loi": "Could not compare with AWS. See the log. SSO has usually expired.", "log": log}
         text = plan.read_text(encoding="utf-8")

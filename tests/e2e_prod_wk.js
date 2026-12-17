@@ -40,8 +40,9 @@ KB.fillProd = buoc('PROD', async () => {
 KB.pushProd = buoc('PROD', async () => {
   const m = (await nk()).sk.length;
   await tab('push'); bam(qq('.seg button').find((b) => b.dataset.env === 'PROD')); await cho(() => qq('.sm-prow[data-n]').length > 0, 20);
-  const s = (await nk()).sk.slice(m).filter((x) => x[0] === 'sm' && x[2] === 'upload');
-  kiem('PROD', 'Push to AWS PROD: dry-run so tệp làm việc PROD với AWS, thấy khác biệt, chưa ghi gì', qq('.sm-prow[data-n]').length > 0 && s.length === 1 && !s[0].includes('--execute') && /\/prod\/aws_secrets_prod\.json$/.test(s[0][s[0].indexOf('--file') + 1]), [qq('.sm-prow[data-n]').map(sach), s]);
+  // AC-699 (ngoại lệ D-124 có ghi): dry-run đi `sm_boto so` → 1 lần `so` (nhật ký tên boto), 0 lần skill `upload` không --execute
+  const sk = (await nk()).sk.slice(m), s = sk.filter((x) => x[0] === 'boto' && x[2] === 'so'), cu = sk.filter((x) => x[0] === 'sm' && x[2] === 'upload' && !x.includes('--execute'));
+  kiem('PROD', 'Push to AWS PROD: dry-run so tệp làm việc PROD với AWS (1 lần sm_boto so, 0 lần skill upload), thấy khác biệt, chưa ghi gì', qq('.sm-prow[data-n]').length > 0 && s.length === 1 && cu.length === 0 && !s[0].includes('--execute') && /\/prod\/aws_secrets_prod\.json$/.test(s[0][s[0].indexOf('--file') + 1]), [qq('.sm-prow[data-n]').map(sach), s, cu]);
   kiem('PROD', 'viền PROD theo env của tab Push (M-SM9), không đổi env chung', cw('sm').envDang() === 'PROD', cw('sm').envDang());
   // Hàng có cảnh báo (vd «Will delete on AWS») không tự chọn (chon của cầu 1.22, D-19): chưa chọn hàng nào thì Push chỉ báo, không mở hộp; người dùng tự tick
   const box = () => qq('.list .sm-prow[data-n] .check');

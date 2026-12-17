@@ -585,6 +585,20 @@ elif A[0] == "upload":
     for i in k["items"]:
         if i["status"] == "UPDATE": print("[OK] " + i["secret_key"])
 """ % str(T / "cham-"))
+# AC-699 (E-S7): dry-run Push đi `sm_boto so` (sm_ds.plan_upload). boto.py giả thay sm_boto: «so» ghi cùng plans/upload_plan.json như nhánh upload cũ
+# (account acc-<Project>) để ca đua dưới đây còn nghĩa; lệnh khác chạy sm_boto thật, không ghi nhật ký gọi (như trước).
+(GIA / "boto.py").write_text("import runpy, sys\nif sys.argv[1:2] != ['so']:\n    sys.argv[0] = %r\n    runpy.run_path(sys.argv[0], run_name='__main__')\n    sys.exit(0)\n" % str(G / "nguon/aws/sm_boto.py")
+                             + GHI % "boto" + """
+import json
+A = sys.argv[1:]
+g = lambda k: A[A.index(k) + 1]
+os.makedirs("plans", exist_ok=True)
+ds = json.load(open(g("--file")))
+json.dump({"file": os.path.abspath(g("--file")), "profile": g("--profile"), "account": "acc-" + M, "file_sha256": "x", "items": [{"secret_key": e["secret_key"], "status": "UPDATE", "detail": "~CUA"} for e in ds]}, open("plans/upload_plan.json", "w"))
+""")
+from nguon.aws import sm_ds as sm_ds_699  # noqa: E402
+
+sm_ds_699.BOTO_PY = str(GIA / "boto.py")  # vá thuộc tính sau import: CAU_AWS_BOTO_PY đổi cả sso.BOTO_PY
 (GIA / "argo_token.py").write_text(GHI % "argo" + """
 import json
 A = sys.argv[1:]
@@ -680,6 +694,9 @@ day = T / "cham-da-day"
 day.unlink(missing_ok=True)
 k = lap("day", "tool")
 lap("day", "pay")  # đè plans/upload_plan.json
+so_ = [x for x in goi() if x[0] == "boto"]
+check("AC-699", "dựng danh sách đẩy: dry-run qua `sm_boto so`, mỗi lượt đúng Project của yêu cầu; không chạy skill upload không --execute",
+      [x[1:3] for x in so_[-2:]] == [["tool", "so"], ["pay", "so"]] and not [x for x in goi() if x[0] == "sm" and x[2] == "upload" and "--execute" not in x], [x[:3] for x in goi() if x[0] in ("sm", "boto")])
 c, d = gui("day", k, "tool", "tool")
 check("AC-203", "pay dựng danh sách đẩy sau tool (tệp skill bị đè): tool vẫn đẩy đúng danh sách của tool", c == 200 and d.get("ok") == ["tag-tool/svc"] and day.read_text() == "tool acc-tool tag-tool/svc\n", [d, day.read_text() if day.exists() else ""])
 day.unlink(missing_ok=True)

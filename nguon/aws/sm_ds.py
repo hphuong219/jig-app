@@ -2,6 +2,7 @@
 
 Hàm công khai: list_secrets(profile, region, project, envs, services) → {"own": [...], "hidden": n} hay {"loi", "dang_nhap"?};
 get_values(profile, region, names, out) → (rc, câu lỗi, [tên AWS từ chối]). Value chỉ đi từ AWS vào tệp `out`, không qua cầu hay trang.
+plan_upload(profile, file, keys, skill) → (rc, log): dry-run Push qua `so` (AC-699), plan ở plans/upload_plan.json như skill.
 
 AC-383 (FR-238, C-PROD-2 theo secret): mỗi secret của list có `doc` (đọc được / AWS từ chối / chưa biết). Quyền ghi:
 - permissions(profile, region, arns, role_arn) → {arn: {"ghi", "ly_do"}}: lệnh `quyen` (iam simulate-principal-policy, không PutSecretValue),
@@ -87,6 +88,16 @@ def get_values(profile: str, region: str, names: list[str], out: Path) -> tuple[
             denied = []
         return 5, "Your role cannot read " + (", ".join(denied) or "some of these secrets") + " (AccessDenied).", denied
     return rc, ("" if rc == 0 else _fail(rc, err)["loi"]), []
+
+
+def plan_upload(profile: str, file: str, keys: list[str] | None, skill: str) -> tuple[int, str]:
+    """AC-699 (FR-316): dry-run Push bằng `sm_boto so` (đọc AWS song song, hàm của skill ghim `skill`), thay `upload` tuần tự của skill.
+    Cùng trần 240 s và cùng cách dọn log như client.run_sm; plan ghi plans/upload_plan.json như skill (người gọi giữ sm.plan_file)."""
+    rc, out, err = _run("so", "--skill", skill, "--profile", profile, "--file", file, *(("--keys", ",".join(keys)) if keys else ()), limit=240)
+    log = out + err
+    if "install boto3" in log:
+        return rc, "AWS tools are not installed. Open Setup.\n"
+    return rc, cai_dat.trim_guide(log, "Not signed in to AWS for this. Open Setup.")
 
 
 def _entry(profile: str, role_arn: str) -> dict:

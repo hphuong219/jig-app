@@ -18,6 +18,11 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
        AC-383 (C-PROD-2): quyền GHI (secretsmanager:PutSecretValue) của role đang đăng nhập trên từng secret, bằng iam simulate-principal-policy
        (sts → role → iam.get_role lấy ARN có path → một lượt simulate, có phân trang). KHÔNG BAO GIỜ gọi PutSecretValue.
        In JSON {"role_arn": ..., "quyen": {arn: {"ghi": true|false|null, "ly_do": ...}}}; iam bị từ chối hay lỗi → mọi ARN ghi null («Permission not checked»).
+  so --skill S --profile P --file F [--keys a,b] [--region R]
+       AC-699 (FR-316, D-130, D-131): dry-run `upload` của skill aws-sm ĐÃ GHIM (S = client.SM_PY), chỉ phần đọc GetSecretValue chạy song song (pool LUONG).
+       Nạp hàm của skill bằng importlib (không sửa skill); phần quyết định status chép y `cmd_upload` của skill (chuỗi detail nguyên văn, allow_empty False).
+       Ghi PLANS_DIR/upload_plan.json bằng write_json của skill; stdout như skill. Một secret lỗi (AccessDenied, chờ xoá…) → cả lệnh rc 1 như skill;
+       SSO hỏng → rc 2/3/4 của caller_identity. Vùng mặc định như skill: AWS_REGION → AWS_DEFAULT_REGION → ap-southeast-1 (không theo vùng của profile).
 Mã thoát: 0 được · 3 SSO chưa đăng nhập hay hết hạn · 4 lỗi credential khác · 5 AWS từ chối đọc một số secret (get) · 1 lỗi khác.
 """
 
@@ -226,6 +231,79 @@ def cmd_who(a) -> int:
     return 0
 
 
+def cmd_so(a) -> int:
+    """AC-699: dry-run Push song song. Trình tự y `cmd_upload` của skill (aws_sm.py); client dựng một lần trước pool, SystemExit bắt trong luồng (D-130)."""
+    import hashlib
+    import importlib.util
+    for stream in (sys.stdout, sys.stderr):  # chuỗi detail tiếng Việt, như main() của skill
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        spec = importlib.util.spec_from_file_location("jig_aws_sm", a.skill)
+        sk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sk)
+    except Exception as e:  # E-S6: skill thiếu hay không nạp được → so hỏng như --execute sẽ hỏng
+        print(f"Could not load the aws-sm skill {a.skill}: {type(e).__name__}", file=sys.stderr)
+        return 1
+    _, bexc = sk.boto()  # thiếu boto3: skill tự dừng («pip install boto3»), mã 1
+    data = sk.load_json(a.file)
+    keys = sk.split_csv(a.keys)
+    entries = {d["secret_key"]: d for d in data}
+    selected = [entries[k] for k in keys if k in entries] if keys else data
+    not_in_file = [k for k in keys if k not in entries]
+    ident = sk.caller_identity(a.profile, a.region)  # luồng chính: SystemExit 2/3/4 kèm hướng dẫn của skill giữ nguyên
+    client = sk.session(a.profile, a.region).client("secretsmanager")
+
+    def read(d):
+        try:
+            return sk._current_value(client, bexc, d["secret_key"]), None
+        except BaseException as e:  # noqa: BLE001 — D-130: cả SystemExit; ném lại ở luồng chính theo thứ tự tên
+            return (False, None), e
+
+    ex = ThreadPoolExecutor(max_workers=LUONG)
+    try:
+        got = list(ex.map(read, selected))  # thứ tự như tệp (E-0.1)
+    finally:
+        ex.shutdown(wait=True, cancel_futures=True)
+    for d, (_, e) in zip(selected, got):  # E-S3: một secret hỏng là cả lệnh hỏng, như vòng tuần tự của skill (không status từng secret)
+        if isinstance(e, SystemExit):
+            raise e
+        if e is not None:
+            print(f"[LỖI] {d['secret_key']}: {type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+    allow_empty = False  # cầu không bao giờ truyền --allow-empty cho dry-run
+    items = []
+    for d, ((exists, cur), _) in zip(selected, got):  # chép y aws_sm.py cmd_upload (chuỗi detail nguyên văn: sm.parse_diff đọc chúng)
+        key, new = d["secret_key"], d["secret_value"]
+        cur_hash = hashlib.sha256(sk.canon(cur).encode()).hexdigest()
+        if not exists:
+            status, detail = "NOT_FOUND", "secret chưa tồn tại -> bỏ qua (không tạo mới)"
+        elif sk.is_empty(new) and not allow_empty:
+            status, detail = "SKIP_EMPTY", "value trong file rỗng -> bỏ qua (dùng --allow-empty để ghi rỗng)"
+        elif cur is not None and sk.canon(cur) == sk.canon(new):
+            status, detail = "UNCHANGED", "giống AWS -> bỏ qua"
+        else:
+            status = "UPDATE"
+            detail = "chưa có value trên AWS -> set mới" if cur is None else sk._field_diff(cur, new)
+            if sk.is_empty(new):
+                detail += " [GHI RỖNG]"
+        items.append({"secret_key": key, "status": status, "detail": detail, "current_sha256": cur_hash, "binary": bool(d.get("binary"))})
+    plan = {"kind": "upload", "created_at": sk.now(), "profile": a.profile, "region": a.region, "account": ident["account"], "file": os.path.abspath(a.file),
+            "file_sha256": sk.sha256_file(a.file), "items": items}
+    out = os.path.join(sk.PLANS_DIR, "upload_plan.json")
+    sk.write_json(out, plan)
+    print(f"DRY-RUN upload -> account={ident['account']} region={a.region} file={a.file}\n")
+    sk.print_table([(i["secret_key"], i["status"], i["detail"]) for i in items], ["secret_key", "status", "chi tiết"])
+    counts = {}
+    for i in items:
+        counts[i["status"]] = counts.get(i["status"], 0) + 1
+    print("\n" + " | ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    if not_in_file:
+        print(f"Key chỉ định nhưng không có trong file: {', '.join(not_in_file)}")
+    print(f"\nĐã ghi upload plan: {out}. Chỉ các key UPDATE sẽ được ghi khi chạy --execute (sau khi user DUYỆT).")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -242,8 +320,14 @@ def main() -> int:
     s.add_argument("--out", required=True)
     s.add_argument("--name", action="append", required=True)
     sub.choices["quyen"].add_argument("--arn", action="append", required=True)
+    s = sub.add_parser("so")  # AC-699: vùng mặc định như skill, không như các lệnh trên
+    s.add_argument("--skill", required=True)
+    s.add_argument("--profile", required=True)
+    s.add_argument("--file", required=True)
+    s.add_argument("--keys")
+    s.add_argument("--region", default=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-southeast-1")
     a = p.parse_args()
-    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen, "who": cmd_who}[a.cmd](a)
+    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen, "who": cmd_who, "so": cmd_so}[a.cmd](a)
 
 
 if __name__ == "__main__":

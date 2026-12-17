@@ -1053,6 +1053,12 @@ try:
                 {"secret_key": "sit/classforme/notification", "status": "UPDATE", "detail": "~SMTP_PASSWORD"}]}), encoding="utf-8")
         return 0, ""
     sm.aws.run_sm = fake_upload
+    PLAN_UP = sm.sm_ds.plan_upload  # AC-699: dry-run đi sm_ds.plan_upload (`sm_boto so`); bản giả theo tên lệnh của skill nhận lại đúng tham số upload
+
+    def qua_so(f):
+        return lambda profile, file, keys, skill: f("upload", "--profile", profile, "--file", file, *(("--keys", ",".join(keys)) if keys else ()))
+    sm.sm_ds.plan_upload = qua_so(fake_upload)
+    SM_PY_CU, sm.aws.SM_PY = sm.aws.SM_PY, str(G / "bo-skill/aws-sm/scripts/aws_sm.py")  # có skill (bản giả thay run_sm không cần tệp skill; so thì cần)
 
     class Dua(dict):  # D-76 S5: luồng `locate` nền ghi đè aws.measured ngay sau mỗi lần ghi (sm_measure), nên ghi gì vào đây cũng mất
         def __setitem__(self, k, v):
@@ -1291,6 +1297,7 @@ try:
             ex.append(a)
             return 1, f"  [LỖI] {S2}: User: arn:aws:sts::1:assumed-role/X/u is not authorized to perform: secretsmanager:PutSecretValue on resource: {S2}\n"
         sm.aws.run_sm = up
+        sm.sm_ds.plan_upload = qua_so(up)  # AC-699
         k = midnight.push_plan("PROD")
         m = {x["key"]: x for x in k.get("muc", [])}
         check("AC-383", "push_plan PROD: S1 quyen.ghi false kèm lý do, không tích sẵn; S2 ghi true",
@@ -1334,6 +1341,7 @@ try:
         _codes.request.needed = None
         AWS.write_text(aws383)
         midnight.prod_row, sm.aws.run_sm = row383, run383
+        sm.sm_ds.plan_upload, sm.aws.SM_PY = PLAN_UP, SM_PY_CU
         for v in ("BOTO_GIA_CAM_DOC", "BOTO_GIA_CAM_GHI", "BOTO_GIA_IAM"):
             os.environ.pop(v, None)
         sm_ds.forget()
