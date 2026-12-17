@@ -7,7 +7,8 @@
 argo_token.why_view chạy trong tiến trình này với skill argo thật của repo (bo-skill/argo) và một Argo giả trên 127.0.0.1 ghi mốc vào/ra từng request.
 - (a) golden: các ca Why? (khoẻ, lệch, chart, nhiều nguồn, mỗi phần lỗi 401/403/404/500, doc, app lỗi) phải ra JSON đúng từng byte như bản tuần tự cũ
   (bảng chụp trên mã trước AC-708: argo_why_song.golden.json; giờ đóng băng để Warning 1 giờ không trôi);
-- (b) t0: events bắt đầu trước khi resource-tree xong, can-i và metadata cũng vậy; manifest pod chỉ bắt đầu sau khi resource-tree xong (pool pod mở khi tree về);
+- (b) t0: events bắt đầu trước khi resource-tree xong, can-i và metadata cũng vậy; manifest pod chỉ bắt đầu sau khi resource-tree xong (pool pod mở khi tree về).
+  Cổng chỉ là thứ tự mốc (D-124), không ngưỡng giây: số ms đo ở do_tang_toc.py AC-708;
 - (c) stderr theo luồng: tree 404 ∥ events 403 và tree 500 ∥ events 404 (events hỏng trước), mỗi cặp 50 lần: không lần nào lẫn câu giữa hai phần;
 - (d) can-i 500 và metadata 404: khung còn đủ phần khác, không phải {"loi"};
 - (e) doc: không có GET can-i.
@@ -232,9 +233,7 @@ try:
 
     # (b) t0: bốn phần chồng nhau; pod sau tree
     reset(tre={"app": 0.05, "resource-tree": 0.15, "events": 0.15, "meta": 0.15, "can-i": 0.15, "pod": 0.05, "es": 0.05})
-    t_start = time.perf_counter()
     k = json.loads(why())
-    ms = (time.perf_counter() - t_start) * 1000
     with LOCK:
         g = {}
         for tail, a, b in GOI:
@@ -245,7 +244,6 @@ try:
     check("AC-708", "(b) can-i bắt đầu trước khi events xong", can[0] < ev[1], g)
     check("AC-708", "(b) metadata bắt đầu trước khi resource-tree xong", meta[0] < tree[1], g)
     check("AC-708", "(b) manifest pod chỉ bắt đầu sau khi resource-tree xong (D-126)", g.get("pod") and min(a for a, _ in g["pod"]) >= tree[1], g)
-    check("AC-708", f"(b) Why? trễ 0,15 s mỗi request: {int(ms)} ms < 650 ms (tuần tự cũ ≈ 750 ms)", ms < 650, ms)
 
     # (c) stderr theo luồng, 50 lần mỗi cặp
     T_KHONG = argo_token.WHY_TEXT["khong-app"]

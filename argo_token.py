@@ -171,14 +171,21 @@ def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
     for e in envs:
         groups.setdefault(to_chuc.cluster(e), []).append(e)
     if len(groups) > 1:  # mỗi cụm một tiến trình con: token của cụm này không bao giờ nằm cạnh token của cụm kia
-        table, duplicate, unread, why, errs = {}, {}, [], {}, []
-        for which, part in groups.items():
+        from concurrent.futures import ThreadPoolExecutor
+
+        def read_group(which: str, part: list) -> dict:
+            """AC-710 (E-A16): luồng của cụm tự dựng biến cho tiến trình con của nó; con đã capture_output, lỗi nào cũng thành {"loi": "argo"} trong luồng (D-130)."""
             try:
                 own = {k: v for k, v in os.environ.items() if k not in [var for c, var in TOKEN_VAR.items() if c != which]}  # tiến trình con của cụm này không nhận biến token của cụm kia
                 r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "app-ds", tag, ",".join(part), *repos], capture_output=True, text=True, timeout=80, env=own)
-                k = json.loads(r.stdout.strip().splitlines()[-1])
+                return json.loads(r.stdout.strip().splitlines()[-1])
             except (OSError, subprocess.SubprocessError, IndexError, ValueError):
-                k = {"loi": "argo"}
+                return {"loi": "argo"}
+
+        with ThreadPoolExecutor(len(groups)) as ex:  # AC-710: hai cụm đọc cùng lúc (≤ 2 luồng); map giữ thứ tự nhóm, nên ghép và errs[0] như bản tuần tự (E-A15)
+            got = list(ex.map(read_group, list(groups), list(groups.values())))
+        table, duplicate, unread, why, errs = {}, {}, [], {}, []
+        for part, k in zip(groups.values(), got):
             if k.get("loi"):
                 errs.append(k["loi"])
                 unread += [e.upper() for e in part]

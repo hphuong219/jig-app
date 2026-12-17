@@ -214,7 +214,39 @@ def ac_708():
             dem(f"Why? (đệm nguội) lần {n + 1}", lambda: argo.why(APPS[0]))
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-708": ac_708}
+def ac_710():
+    """Compare (app-ds nhiều cụm: SIT, UAT ở NON-PROD, PROD ở cụm PROD), hai Argo giả cùng trễ. Tuần tự cũ ≈ hai tiến trình con nối nhau; song song (AC-710) ≈ một.
+    Token PROD đi bằng biến ARGO_PROD_TOKEN của tiến trình này (read_token đọc biến trước Keychain), nên cột security không phản ánh đường thật."""
+    import contextlib
+    import io
+
+    import argo_token
+    global DELAY
+    svp = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    svp.daemon_threads = True
+    threading.Thread(target=svp.serve_forever, daemon=True).start()
+    os.environ.update(ARGO_PROD_URL=f"http://127.0.0.1:{svp.server_port}",
+                      ARGO_PROD_TOKEN="x." + base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 7200, "sub": "pr"}).encode()).decode().rstrip("=") + ".y")
+
+    def cmp():
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            argo_token.app_list("cfm", ["sit", "uat", "prod"], ["bff-portal", "conversation"])
+        return json.loads(out.getvalue().strip().splitlines()[-1])
+    goc = DELAY
+    try:
+        for n in range(2):
+            dem(f"Compare hai cụm, trễ 0,15 s, lần {n + 1}", cmp)
+        DELAY = 1.0
+        dem("Compare hai cụm, trễ 1 s (PRD: > 1,5 s là sai)", cmp)
+    finally:
+        DELAY = goc
+        os.environ.pop("ARGO_PROD_URL", None)
+        os.environ.pop("ARGO_PROD_TOKEN", None)
+        svp.shutdown()
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-708": ac_708, "AC-710": ac_710}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)
