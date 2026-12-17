@@ -76,6 +76,7 @@ def argo_app_report(d: dict) -> dict:
             argo_reports["bao"] = (str(d.get("loi") or "").strip() or "Argo sign-in failed.")[:200] if trang == "loi" else ""
     if trang == "xong":
         runner.delete_buffer("argo-app", every=True)
+        runner.delete_buffer("argo-cani", every=True)  # AC-514: đăng nhập lại có thể là người khác (nonprod không có danh tính trong khoá can-i)
     if trang != "dang" or moi or d.get("lai"):
         activity.log_event("ARGO-LOGIN", "kieu=app-%s trang=%s" % (kieu or "-", trang + ("-lai" if d.get("lai") else "")), *([activity.log_text(d.get("loi"))] if trang == "loi" else []))
     return {"ok": True}
@@ -97,6 +98,7 @@ def run_argo_login(own: bool) -> None:
             if error:
                 out, rc = error, 1
             runner.delete_buffer("argo-app", every=True)  # tab Argo đọc mới ngay sau khi đăng nhập, không chờ hết đệm (FR-34)
+            runner.delete_buffer("argo-cani", every=True)  # AC-514: can-i của token cũ không dùng cho token mới
         if not argo_children.pop("huy", False):
             argo_reports["bao"] = "" if rc == 0 else (out.strip() or "Argo sign-in failed.")[-200:]
         activity.log_event("ARGO-LOGIN", "kieu=%s rc=%s" % ("rieng" if own else "chrome", rc))

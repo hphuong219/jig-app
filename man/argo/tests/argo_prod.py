@@ -352,6 +352,18 @@ try:
         check("AC-380", "đúng 10 can-i (5 app × sync, delete) theo project của từng app", len(moi) == 10 and ("sync", "cfm-x", PC) in moi and ("delete", "cfm", PA) in moi, moi)
         check("AC-380", f"song song: cao nhất {CAN_DANG[1]} lời gọi cùng lúc, > 1 và ≤ 6 (pool TREE_PAR)", 1 < CAN_DANG[1] <= 6, CAN_DANG)
         check("AC-380", "không token trong kết quả", T_OK not in json.dumps(r) and "sig-bi-mat" not in json.dumps(r))
+        # AC-514 (FR-275): đường ghi đọc cùng đệm argo-cani (≤ 60 s, theo danh tính): A delete «no» → mở hộp Restart từ chối ngay, không hỏi Argo, không mở con
+        from man.argo.cau import argo_xoa  # noqa: E402
+        n0, con = len(CAN_GOI), []
+        _run514 = argo.subprocess.run
+        argo.subprocess.run = lambda *a, **k: (con.append(a[0]), _run514(*a, **k))[1]
+        try:
+            k514 = argo_xoa.open_plan(PA, "rs")
+        finally:
+            argo.subprocess.run = _run514
+        check("AC-514", "PROD: can-i delete «no» của /argo/quyen dùng ở mở hộp Restart: từ chối quyen, 0 can-i, 0 con xoa-ke-hoach; danh tính khác không dùng mục này",
+              k514.get("loi") == "quyen" and len(CAN_GOI) == n0 and not [c for c in con if "xoa-ke-hoach" in c]
+              and argo.can_i_get(E, PA, "delete", 60) is False and argo.can_i_get(E, PA, "delete", 60, "khac@cfm") is None, [k514, CAN_GOI[n0:], con])
 
         n0 = len(CAN_GOI)
         r2 = argo.quyen(E)

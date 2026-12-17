@@ -101,6 +101,18 @@ class H(BaseHTTPRequestHandler):
         time.sleep(DELAY)
         return self.tra(200, {})
 
+    def do_DELETE(self):  # AC-514: xoá ReplicaSet thì Deployment dựng lại RS cùng tên kèm một pod mới Ready (ngay)
+        u = urllib.parse.urlparse(self.path)
+        with LOCK:
+            GOI.append(("DELETE", u.path))
+        time.sleep(DELAY)
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        a = u.path.removeprefix("/api/v1/applications/").split("/")[0]
+        if a in TREE and q.get("kind") == "ReplicaSet":
+            rs = q.get("resourceName", "")
+            TREE[a] = [node("ReplicaSet", rs), node("Pod", f"{rs}-n{uid[0] + 1}", rs)]
+        return self.tra(200, {})
+
 
 sv = ThreadingHTTPServer(("127.0.0.1", 0), H)
 sv.daemon_threads = True
@@ -294,7 +306,29 @@ def ac_706():
         dem("lô Restart 3 app, đọc bảng một lần (AC-513)", lambda: argo.table("SIT", True))
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
+def ac_514():
+    """Restart pods một app. Cách cũ: mở hộp chạy Why? ép mới (con why: app, metadata, tree, pod, events, can-i) + xoa-ke-hoach (can-i) + xoa-xem (tree); gửi:
+    xoa-kiem (can-i), xoa (can-i) — 4 can-i. Cách mới (AC-514): mở hộp một con xoa-ke-hoach … cay (can-i một lần, đệm argo-cani ≤ 60 s), gửi mang --biet."""
+    A = APPS[1]
+    argo_xoa.POLL = 0.05
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        qua_20s()
+        argo.can_i_forget()
+        k = dem("Restart pods: mở hộp (đệm nguội)", lambda: argo_xoa.open_plan(A, "rs"))
+
+        def gui():
+            r = argo_xoa.run(k.get("ma", ""), "SIT", "")
+            end = time.time() + 30
+            while r.get("id") and time.time() < end and not argo_xoa.progress(r["id"]).get("xong"):
+                time.sleep(0.05)
+            t = argo_xoa.progress(r.get("id", ""))
+            return t if t.get("ket_qua") == "ok" else {"loi": t.get("cau") or r}
+        dem("Restart pods: gửi tới khi xong (trong 60 s)", gui)
+        dem("Restart pods: mở lại hộp (đệm can-i còn)", lambda: argo_xoa.open_plan(A, "rs"))
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710, "AC-514": ac_514}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

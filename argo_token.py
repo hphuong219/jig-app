@@ -942,8 +942,12 @@ def app_health(A, env: str, app: str) -> dict:
 
 
 def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
-    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
-    của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
+    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch (thêm `cay`: tóm tắt resource-tree cho Restart pods, một GET tree). xoa-kiem: tên đã duyệt còn đủ không
+    (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước.
+    xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON. AC-514 (FR-275): cờ --biet (ở đâu trong argv cũng được) là cầu đã biết can-i delete «yes»
+    trong ≤ 60 s: không đọc app, không hỏi can-i, co_xoa true; Argo vẫn chặn DELETE theo RBAC (403 → quyen)."""
+    known = "--biet" in rest
+    rest = tuple(x for x in rest if x != "--biet")
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
@@ -958,9 +962,10 @@ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
                 return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
                                          "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
                                          "cay": tree_summary(nodes), **({"app": app_health(A, env, app)} if rest[:1] == ("app",) else {})}))
-            yes = can_delete(A, env, read_app(A, env, app), app)
+            yes = True if known else can_delete(A, env, read_app(A, env, app), app)
             if cmd == "xoa-ke-hoach":
-                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
+                tree = {"cay": tree_summary((A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or [])} if rest[:1] == ("cay",) else {}
+                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes, **tree}))
             if cmd == "xoa-kiem":
                 for kind, names in (("Secret", rest[0]), ("Pod", rest[1])):
                     check_names(A, env, app, kind, [x for x in names.split(",") if x])
