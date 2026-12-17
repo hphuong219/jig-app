@@ -204,7 +204,17 @@ def ac_512():
         TREE[A] = old
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512}
+def ac_708():
+    """Why? một app, đệm nguội (đi qua cầu và tiến trình con argo_token why). Trễ 0,15 s mỗi request: tuần tự cũ ≈ app + metadata + tree + pod + events + can-i;
+    song song (AC-708) ≈ app + tree + pod."""
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        for n in range(3):
+            qua_20s()
+            dem(f"Why? (đệm nguội) lần {n + 1}", lambda: argo.why(APPS[0]))
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-708": ac_708}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

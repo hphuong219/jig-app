@@ -70,6 +70,7 @@ MUTANTS = [
     ("T15 Restart one by one không khoá khi token không xoá được (D-37)", "man/argo/trang/argo.js", "const noRestart = noWrite || busyW", "const noRestart = busyW"),
     ("T16 Restart one by one gửi việc xoá ReplicaSet (D-37)", "man/argo/trang/argo.js", "const k = await plan(a, 'restart'); if (!k) return;", "const k = await plan(a, 'rs'); if (!k) return;"),
     ("C28 việc ghi báo xong trước khi ghi Activity, bỏ đệm (FR-193)", "man/argo/cau/argo_xoa.py", "        try:\n            activity.log_action(\"argo-delete\"", "        j[\"xong\"] = True\n        try:\n            activity.log_action(\"argo-delete\""),
+    ("C29 Why? song song dùng stderr chung, lẫn câu lỗi giữa các phần (AC-708, D-130)", "argo_token.py", "                loi.rieng.buf = buf = io.StringIO()\n", "                buf = err\n"),
 ]
 SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".sas-jig", "build", "__pycache__", "spike", "*.png", "skills")
 # nhanh trước: lỗi bị bắt sớm thì không chạy các test chậm. Test node có trần 120 giây mỗi ca và 1 GB bộ nhớ: lỗi cài làm trang đợi mãi thì ca đó đỏ,
@@ -77,7 +78,7 @@ SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".
 NODE = ["node", "--max-old-space-size=1024", "--test", "--test-timeout=120000"]
 TESTS = [[sys.executable, "tests/jenkins_bang.py"], [sys.executable, "tests/argo_commit.py"], [*NODE, "man/jenkins/tests/jenkins_midnight.test.cjs"], [*NODE, "man/argo/tests/argo_midnight.test.cjs"],
          [sys.executable, "man/argo/tests/argo_cau_midnight.py"], [sys.executable, "tests/argo_hoi.py"], [sys.executable, "tests/argo_why.py"], [sys.executable, "tests/argo_log.py"],
-         [sys.executable, "tests/argo_xoa.py"]]
+         [sys.executable, "tests/argo_xoa.py"], [sys.executable, "man/argo/tests/argo_why_song.py"]]
 
 MA = ("AC-255", "AC-312")  # đơn vị chấm trong .shield/units.toml: lỗi cố ý bị bắt hết
 chon = set(sys.argv[1:])

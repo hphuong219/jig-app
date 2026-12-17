@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -556,43 +557,85 @@ WHY_TEXT = {"quyen": "Your Argo account cannot read {0} of this app.", "dang-nha
             "argo": "Argo did not return the {0} of this app."}
 
 
+class _Loi(io.TextIOBase):
+    """D-130, E-A10: stderr theo luồng. Luồng đã đặt buf riêng (một phần của Why?) ghi vào buf đó; luồng khác (luồng chính, pool pod, Secret) ghi vào chung.
+    Thay sys.stderr một lần cho cả lệnh; mỗi phần đọc «HTTP 404» trong buf của chính nó, không lẫn câu của phần chạy song song."""
+
+    def __init__(self, chung: io.StringIO):
+        super().__init__()
+        self.chung, self.rieng = chung, threading.local()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, s: str) -> int:
+        return (getattr(self.rieng, "buf", None) or self.chung).write(s)
+
+
+WHY_PAR = 4  # AC-708 (D-126): metadata ∥ resource-tree ∥ events ∥ can-i; pool pod (POD_PAR) và Secret (1) mở trong phần tree khi tree về: tối đa 4 + 8 + 1
+
+
 def why_view(env: str, app: str, doc: bool = False) -> None:
     """FR-165, ba phần đầu của Why?: lần sync cuối (detail), resource không khoẻ (resource-tree), Warning 1 giờ (events). Chỉ đọc, chỉ tên, trạng thái và câu,
     không manifest hay value. Đọc app hỏng thì cả khung lỗi; resource-tree hay events hỏng (403…) thì chỉ phần đó ghi câu riêng, phần khác vẫn trả.
-    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null."""
+    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null.
+    AC-708: sau GET app, bốn phần đọc song song (WHY_PAR); SystemExit của skill bắt trong từng phần (D-130); ghép theo thứ tự khoá cũ khi mọi phần xong."""
+    from concurrent.futures import ThreadPoolExecutor
     err = io.StringIO()
+    loi = _Loi(err)
     try:
-        with contextlib.redirect_stderr(err):
+        with contextlib.redirect_stderr(loi):
             A = sync_client(env)
             i = read_app(A, env, app)
             k = detail(i, TEXT_RAW)
             health = ((i.get("status") or {}).get("health") or {})
             out = {"ten": k["ten"] or app, "env": env.upper(), "health": k["health"], "sync": k["sync"], "ban": k["ban"], "chu": str(health.get("message") or "")[:TEXT_RAW],
                    "op": k["op"], "hong": [], "loi_hong": "", "canh": [], "loi_canh": "", "lech": k["lech"][:WHY_MAX]}  # FR-197: Out of sync (resource lệch)
-            if k["ban"] and not k["nhieu"] and not k["chart"]:
+
+            def note():
                 with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
                     t = revision_note(A, env, app, k["ban"])
-                    out["tin"] = {"chu": t["chu"], "ai": t["ai"]}
-            out.update(pods=[], loi_pods="", secrets=[])
-            for part, path, word in (("hong", "/resource-tree", "resources"), ("canh", "/events", "events")):
-                mark = len(err.getvalue())
+                    return {"chu": t["chu"], "ai": t["ai"]}
+                return None
+
+            def tree(d):
+                nodes = d.get("nodes") or []
+                with ThreadPoolExecutor(1) as ex:  # AC-454: Secret/ExternalSecret đọc song song với pod
+                    sec = ex.submit(secret_rows, A, env, app, nodes)
+                    return {"hong": unhealthy(nodes), "pods": pod_rows(A, env, app, nodes), "secrets": sec.result()}
+
+            def part(path, word, use):
+                """Một phần: (kết quả, "") hay (None, câu lỗi). Lỗi lạ khác (KeyError…) đi ra qua result() như bản tuần tự: cả khung {"loi": "argo"}."""
+                loi.rieng.buf = buf = io.StringIO()
                 try:
-                    d = A.req("GET", env, app_path(app, path))[1] or {}
-                    if part == "hong":
-                        nodes = d.get("nodes") or []
-                        from concurrent.futures import ThreadPoolExecutor
-                        with ThreadPoolExecutor(1) as ex:  # AC-454: Secret/ExternalSecret đọc song song với pod
-                            sec = ex.submit(secret_rows, A, env, app, nodes)
-                            out.update(hong=unhealthy(nodes), pods=pod_rows(A, env, app, nodes), secrets=sec.result())
-                    else:
-                        out["canh"] = warnings(d.get("items") or [], time.time())
+                    return use(A.req("GET", env, app_path(app, path))[1] or {}), ""
                 except SystemExit as e:
-                    out["loi_" + part] = WHY_TEXT[error_kind(e.code, err.getvalue()[mark:])].format(word)
+                    return None, WHY_TEXT[error_kind(e.code, buf.getvalue())].format(word)
                 except (OSError, TypeError, AttributeError, ValueError):
-                    out["loi_" + part] = WHY_TEXT["argo"].format(word)
-            if out["loi_hong"]:
-                out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
-            out["quyen_xoa"] = None if doc else can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
+                    return None, WHY_TEXT["argo"].format(word)
+                finally:
+                    loi.rieng.buf = None
+
+            with ThreadPoolExecutor(WHY_PAR) as ex:
+                f_tin = ex.submit(note) if k["ban"] and not k["nhieu"] and not k["chart"] else None
+                f_hong = ex.submit(part, "/resource-tree", "resources", tree)
+                f_canh = ex.submit(part, "/events", "events", lambda d: warnings(d.get("items") or [], time.time()))
+                f_xoa = None if doc else ex.submit(can_delete, A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
+                t = f_tin.result() if f_tin else None
+                if t is not None:
+                    out["tin"] = t
+                out.update(pods=[], loi_pods="", secrets=[])
+                for part_, f in (("hong", f_hong), ("canh", f_canh)):
+                    v, msg = f.result()
+                    if msg:
+                        out["loi_" + part_] = msg
+                    elif part_ == "hong":
+                        out.update(v)
+                    else:
+                        out["canh"] = v
+                if out["loi_hong"]:
+                    out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
+                out["quyen_xoa"] = f_xoa.result() if f_xoa else None
         print(json.dumps(out))
     except SystemExit as e:
         print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
