@@ -231,6 +231,7 @@ def hard_refresh(app: str) -> dict:
     runner.delete_buffer("argo-bang:" + env)  # dòng của app đọc lại theo Argo vừa làm mới
     if repo:
         runner.delete_buffer("argo-bang:" + env + ":" + repo)
+    runner.delete_buffer("argo-aws:" + app)  # AC-707: khoá AWS đọc lại theo Argo vừa làm mới
     if k.get("loi"):
         return {**refusal(k["loi"]), "app": app, "env": env}
     return {"ok": True, "app": app, "env": env, "health": k.get("health") or "", "sync": k.get("sync") or ""}
@@ -258,6 +259,7 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     activity.log_action("argo-sync", res, env=p["env"], repo=p["repo"], doi_tuong=p["app"], ref=p["ban"][:40], **write_source(p["env"]))
     runner.delete_buffer("argo-app")
     runner.delete_buffer("argo-bang:" + p["env"])
+    runner.delete_buffer("argo-aws:" + p["app"])  # AC-707 (E-0.10): Sync có thể đổi ExternalSecret
     if kind == "quyen":  # AC-380: Argo trả 403 cho sync: nút Sync của app tắt 5 phút, sync_plan từ chối
         can_i_put(p["env"], p["app"], "sync", False, hoc=True)
     if kind:
@@ -543,6 +545,43 @@ def why(app: str, new: bool = False, doc: bool = False) -> dict:
     return runner.memo(("argo-why-ngoai:" if out_app else "argo-why:") + app, 10, fetch, new)
 
 
+# AC-707 (FR-317): mở rộng một dòng chỉ đọc khoá AWS của ExternalSecret (GET /argo/vi-sao?phan=aws), không chạy Why?. Tọa độ ES (tên, ns, group, version) lấy từ
+# đệm bảng của cầu còn hạn (argo-bang:ENV, rồi argo-bang:ENV:<repo>), không tin trang; không có thì tiến trình con đọc lại resource-tree. Đệm argo-aws:<app> 10 giây,
+# khác argo-why; hard_refresh, sync_run, argo_xoa bỏ đệm này cùng chỗ bỏ bảng.
+AWS_TTL = 10
+ES_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,252}")
+
+
+def _es_coords(app: str, env: str) -> list[str]:
+    """[es, ns, group, version] của dòng app trong đệm bảng còn hạn (chỉ đọc runner.memory, không gọi Argo); thiếu một phần hay không có dòng thì []."""
+    hit = _member(app)
+    now = time.time()
+    for key in ["argo-bang:" + env] + (["argo-bang:" + env + ":" + hit[0]] if hit and hit[1] == env and hit[0] else []):
+        got = runner.memory.get(runner.counter_lock(key))
+        if not got or got[0] <= now or not isinstance(got[1], dict):
+            continue
+        row = next((a for a in got[1].get("apps") or [] if isinstance(a, dict) and a.get("ten") == app), None)
+        if row:
+            c = [str(row.get(f) or "") for f in ("es", "es_ns", "es_nhom", "es_ban")]
+            return c if all(ES_PART.fullmatch(x) for x in c) else []
+    return []
+
+
+def aws(app: str, new: bool = False) -> dict:
+    """GET /argo/vi-sao?phan=aws: {ten, env, aws} hay từ chối. App phải thuộc bảng của Project (read_target: app chỉ có trong argo-ngoai bị từ chối khong-app).
+    Câu che ở cầu trước khi đệm (AC-252)."""
+    env, refuse = read_target(app)
+    if refuse:
+        return refuse
+
+    def fetch():
+        k = child("es-aws", env.lower(), app, *_es_coords(app, env))
+        if k.get("loi"):
+            return refusal(str(k["loi"]))
+        return {"ten": app, "env": env, "aws": clean(k.get("aws"), 300)}
+    return runner.memo("argo-aws:" + app, AWS_TTL, fetch, new)
+
+
 # FR-192: bảng của một env (GET /argo/bang?env=). Cầu đọc app của env đó và resource-tree từng app (song song tối đa 6 ở tiến trình con), đệm 20 giây.
 # Câu health che secret ở đây trước khi đệm. Env của cụm PROD chưa có địa chỉ: Not set, không gọi Argo. Token theo cụm (chip đầu trang, M-A7).
 TABLE_TTL = 20
@@ -570,7 +609,7 @@ def table(env: str, new: bool = False, only: str = "") -> dict:
             if not isinstance(a, dict):
                 continue
             repo = str(a.get("repo") or "")
-            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es", "du_an_argo")},
+            apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es", "es_ns", "es_nhom", "es_ban", "du_an_argo")},
                          "repo": repo, "nhom": str(config.SERVICES.get(repo) or ""),  # SERVICES: repo -> nhóm (boundaries, experiences)
                           "chu": clean(a.get("chu"), 300), "dang": bool(a.get("dang")),
                          "so_secret": int(a.get("so_secret") or 0), "cay_loi": str(a.get("cay_loi") or ""),

@@ -84,6 +84,8 @@ class H(BaseHTTPRequestHandler):
             return self.tra(200, {"nodes": TREE[n[0]]})
         if tail in ("managed-resources", "events"):
             return self.tra(200, {"items": []})
+        if tail == "resource" and "kind=ExternalSecret" in u.query:  # AC-707: khoá AWS của ExternalSecret
+            return self.tra(200, {"manifest": json.dumps({"spec": {"dataFrom": [{"extract": {"key": "sit/cfm/" + n[0]}}]}})})
         if tail == "resource" and "kind=Pod" in u.query:  # AC-512: manifest pod, hai container
             return self.tra(200, {"manifest": json.dumps({"spec": {"containers": [{"name": "app"}, {"name": "istio-proxy"}]}, "status": {"containerStatuses": []}})})
         if tail == "logs":
@@ -246,7 +248,34 @@ def ac_710():
         svp.shutdown()
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-708": ac_708, "AC-710": ac_710}
+def ac_707():
+    """Mở rộng một dòng có ExternalSecret. Cách cũ: trang GET /argo/vi-sao (Why? đầy đủ: app, metadata, tree, pod, events, can-i, ES). Cách mới (AC-707):
+    /argo/vi-sao?phan=aws: đệm bảng còn thì 1 GET ES (tọa độ từ bảng); đệm bảng nguội, argo-tv ấm thì tree + ES."""
+    A = APPS[0]
+    base = A.split("-", 2)[2]
+    old = TREE[A]
+    TREE[A] = old + [{"kind": "Secret", "version": "v1", "group": "", "name": base + "-env", "namespace": "sit", "uid": "es-s",
+                      "parentRefs": [{"kind": "ExternalSecret", "name": base + "-es", "namespace": "sit", "group": "external-secrets.io"}]},
+                     {"kind": "ExternalSecret", "version": "v1beta1", "group": "external-secrets.io", "name": base + "-es", "namespace": "sit", "uid": "es-e",
+                      "health": {"status": "Healthy"}}]
+    try:
+        with du_an.scope(du_an.code()):
+            dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+            runner.delete_buffer("argo-why-ngoai:" + A)
+            for k in [k for k in list(runner.memory) if "|argo-why:" in k]:
+                runner.memory.pop(k, None)
+            dem("cách cũ: mở rộng = Why? đầy đủ (doc)", lambda: argo.why(A, doc=True))
+            runner.delete_buffer("argo-aws:" + A)
+            dem("mở rộng: phan=aws, đệm bảng còn", lambda: argo.aws(A))
+            dem("mở rộng lần hai trong 10 s (đệm argo-aws)", lambda: argo.aws(A))
+            qua_20s()
+            runner.delete_buffer("argo-aws:" + A)
+            dem("mở rộng: phan=aws, đệm bảng nguội, argo-tv ấm", lambda: argo.aws(A))
+    finally:
+        TREE[A] = old
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

@@ -677,13 +677,12 @@ JIG.screen('argo', {
       REV.set(revKey(a), r && !r.loi ? r : { loi: why_(r) });
       const b = findApp(keyOf(a)); if (b && st.open.has(keyOf(b))) redrawRow(b);
     }
-    // AWS secret của Resources: khoá AWS nằm trong spec của ExternalSecret, cầu đọc ở Why? (đệm 10 giây)
+    // AWS secret của Resources: khoá AWS nằm trong spec của ExternalSecret; AC-707: cầu đọc riêng phần này (phan=aws, đệm 10 giây), không chạy Why?
     async function readAws(a) {
       if (!a.es || a.aws) return;
-      const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}`);
-      const ss = (k && k.secrets) || [], s = ss.find((x) => x.ten === a.secret) || ss.find((x) => x.es);
+      const k = await get(a.p && a.p.ma, `/argo/vi-sao?app=${q(a.ten)}&phan=aws`);
       const b = findApp(keyOf(a)) || a;
-      if (s && s.aws) { AWS.set(keyOf(a), s.aws); b.aws = s.aws; }
+      if (k && !k.loi && k.aws) { AWS.set(keyOf(a), k.aws); b.aws = k.aws; }
       if (!st.open.has(keyOf(b))) return;
       const n = list.querySelector(`[data-app="${CSS.escape(keyOf(b))}"] [data-aws]`);
       if (b.aws) redrawRow(b); else if (n) n.textContent = k && k.loi ? why_(k) : '—';

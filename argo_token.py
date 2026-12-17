@@ -273,8 +273,22 @@ def tree_summary(nodes: list, repo: str = "") -> dict:
     secrets = [{"ten": str(n.get("name") or ""), "es": owner_of(n, "ExternalSecret")} for n in nodes if n.get("kind") == "Secret"]
     sec = next((x for x in secrets if x["es"]), secrets[0] if secrets else None)
     ns = str(dep.get("namespace") or (pods[0]["ns"] if pods else "") or "")
+    _, es_node = es_of(nodes)
     return {"pods": [{k: v for k, v in x.items() if k != "ns"} for x in pods[:POD_MAX]], "rs": rs, "deploy": str(dep.get("name") or ""), "ns": ns,
-            "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]])}
+            "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]]),
+            **{k: str((es_node or {}).get(f) or "") for k, f in (("es_ns", "namespace"), ("es_nhom", "group"), ("es_ban", "version"))}}
+
+
+def es_of(nodes: list) -> tuple[dict | None, dict | None]:
+    """AC-707: ExternalSecret của Secret đầu tiên có parentRef ExternalSecret (cùng Secret mà tree_summary chọn cho es). Trả (đích đọc manifest, node ES của tree):
+    node ES khớp (ns, tên) như secret_rows; không có node thì đích là parentRef kèm ns của Secret (như secret_rows) và node None. Không Secret nào có ES: (None, None)."""
+    es_nodes = {(n.get("namespace") or "", n.get("name") or ""): n for n in nodes or [] if isinstance(n, dict) and n.get("kind") == "ExternalSecret"}
+    for n in [n for n in nodes or [] if isinstance(n, dict) and n.get("kind") == "Secret"]:
+        ref = next((r for r in n.get("parentRefs") or [] if isinstance(r, dict) and r.get("kind") == "ExternalSecret"), None)
+        if ref and ref.get("name"):
+            hit = es_nodes.get((ref.get("namespace") or n.get("namespace") or "", ref["name"]))
+            return hit or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, hit
+    return None, None
 
 
 def rows_of(A, items: dict, env: str, tag: str, repos: list[str]) -> tuple[list, dict, list]:
@@ -699,11 +713,38 @@ def secret_rows(A, env: str, app: str, nodes: list) -> list:
         es, aws = (ref or {}).get("name") or "", ""
         if es:
             with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
-                spec = manifest_of(A, env, app, es_nodes.get((ref.get("namespace") or n.get("namespace") or "", es)) or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, "ExternalSecret").get("spec") or {}
-                keys = [((x.get("extract") or {}).get("key") or "") for x in spec.get("dataFrom") or [] if isinstance(x, dict)] + [((x.get("remoteRef") or {}).get("key") or "") for x in spec.get("data") or [] if isinstance(x, dict)]
-                aws = ", ".join(dict.fromkeys(k for k in keys if k))
+                aws = aws_keys(manifest_of(A, env, app, es_nodes.get((ref.get("namespace") or n.get("namespace") or "", es)) or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, "ExternalSecret").get("spec") or {})
         rows.append({"ten": n.get("name") or "", "ns": n.get("namespace") or "", "es": es, "aws": aws[:TEXT_RAW], "uid": n.get("uid") or ""})
     return rows
+
+
+def aws_keys(spec: dict) -> str:
+    """Khoá AWS Secrets Manager trong spec của một ExternalSecret (dataFrom[].extract.key rồi data[].remoteRef.key), bỏ trùng giữ thứ tự. Không value."""
+    keys = [((x.get("extract") or {}).get("key") or "") for x in spec.get("dataFrom") or [] if isinstance(x, dict)] + [((x.get("remoteRef") or {}).get("key") or "") for x in spec.get("data") or [] if isinstance(x, dict)]
+    return ", ".join(dict.fromkeys(k for k in keys if k))
+
+
+def aws_view(env: str, app: str, es: str = "", ns: str = "", group: str = "", version: str = "") -> None:
+    """AC-707 (FR-317): khoá AWS của ExternalSecret một dòng bảng, không chạy Why?. Đủ bốn tọa độ (cầu lấy từ đệm bảng, không từ trang): 1 GET manifest ES.
+    Thiếu: GET resource-tree, chọn ES như tree_summary (es_of), rồi 1 GET ES. Lỗi đọc ES (403, 404, khác) thành aws rỗng (E-A9); lỗi cả app (đăng nhập,
+    tree 403/404) thành {"loi"}. In một dòng JSON, chỉ tên khoá, không value."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            if es and ns and group and version:
+                target = {"name": es, "namespace": ns, "group": group, "version": version}
+            else:
+                target, _ = es_of((A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or [])
+            aws = ""
+            if target:
+                with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
+                    aws = aws_keys(manifest_of(A, env, app, target, "ExternalSecret").get("spec") or {})
+        print(json.dumps({"aws": aws[:TEXT_RAW]}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
 
 
 def can_i(A, env: str, action: str, project: str, app: str):
@@ -987,6 +1028,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if sys.argv[1:2] == ["why"]:  # FR-165
         why_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["doc"])  # doc: AC-552, không can-i
+        sys.exit(0)
+    if sys.argv[1:2] == ["es-aws"]:  # AC-707: env app [es ns group version]
+        aws_view(sys.argv[2], sys.argv[3], *sys.argv[4:8])
         sys.exit(0)
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])

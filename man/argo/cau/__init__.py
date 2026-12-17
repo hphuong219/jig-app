@@ -22,7 +22,8 @@ ROUTES = {
     ("GET", "/argo/sync"): lambda h, q: h._json(argo.sync_state(q1(q, "app"))),  # FR-127: tiến độ của một app vừa sync
     ("GET", "/argo/commit"): lambda h, q: h._json(argo.commits(q.get("c", []))),  # FR-164: commit của service từ image tag, nhiều cặp repo=tag
     ("GET", "/argo/ban"): lambda h, q: h._json(argo.revision(q1(q, "app"), q1(q, "rev"))),  # FR-164: tin commit của revision manifest
-    ("GET", "/argo/vi-sao"): lambda h, q: h._json(argo.why(q1(q, "app"), "moi" in q, doc=True)),  # FR-165: Why?, ba phần đầu; AC-552: đọc được app vừa tìm thấy
+    ("GET", "/argo/vi-sao"): lambda h, q: h._json(argo.aws(q1(q, "app"), "moi" in q) if q1(q, "phan") == "aws"  # AC-707: mở rộng dòng chỉ đọc khoá AWS, app của bảng
+                                                   else argo.why(q1(q, "app"), "moi" in q, doc=True)),  # FR-165: Why?, ba phần đầu; AC-552: đọc được app vừa tìm thấy
     ("GET", "/argo/log"): lambda h, q: h._json(argo_log.view(q1(q, "app"), q1(q, "pod"), q1(q, "c"), q1(q, "prev") == "1", q1(q, "full") == "1", doc=True)),  # FR-165: Pod logs, chỉ đọc
     ("GET", "/argo/xoa/tien-do"): lambda h, q: h._json(argo_xoa.progress(q1(q, "id"))),  # FR-166: tiến độ của một việc xoá
     ("GET", "/argo/trang-thai"): lambda h, q: h._json(login.argo_view()),

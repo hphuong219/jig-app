@@ -111,6 +111,7 @@ async function dung(page) {
       const k = bang(giuaViec(M, job), now), only = u.searchParams.get('repo');
       return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only) } : k);
     }
+    if (p === '/argo/vi-sao' && a && u.searchParams.get('phan') === 'aws') return json(rt, { ten: a.ten, env: a.env, aws: a.aws || '' }); // AC-707: mở rộng dòng chỉ đọc khoá AWS
     if (p === '/argo/vi-sao' && a) return json(rt, viSao(a, now));
     if (p === '/argo/log/c' && a) { // AC-512: container của pod (cầu: argo_log.containers)
       const x = (viSao(a, now).pods || []).find((y) => y.ten === u.searchParams.get('pod'));

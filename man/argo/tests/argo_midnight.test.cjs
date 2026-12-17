@@ -63,6 +63,7 @@ let bang = { SIT: { env: 'SIT', cum: 'nonprod', url: 'https://argo.gia', not_set
   PT: { env: 'PT', cum: 'nonprod', url: 'https://argo.gia', not_set: false, token: { cum: 'nonprod', co: true, con_phut: 300, not_set: false }, luc: '10:43', apps: [], trung: {}, khong: ['order-svc'] },
   PROD: { env: 'PROD', cum: 'prod', url: '', not_set: true, token: { cum: 'prod', co: false, con_phut: 0, not_set: true }, loi: 'chua-dat', cau: 'Argo PROD: Not set. Add its address in Setup › General.', luc: '10:44' } };
 let logDai = null; // AC-515: Show full trả log này ({dong, gio})
+let awsTra = null; // AC-707: đáp của GET /argo/vi-sao?phan=aws (null: khoá AWS của order-svc, app khác rỗng)
 let tienDo = []; let live = null; let giuaBang = null; // giuaBang: Argo giữa các bước của việc ghi, trả cho GET /argo/bang?repo=
 const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'OutOfSync', ban: 'a'.repeat(40), chu: 'progress deadline', op: { pha: 'Failed', chu: 'one or more objects failed', bat_dau: '', xong: '', ai: 'lan', hong: [] },
   hong: [{ kind: 'Pod', ten: 'order-svc-7f9c-xk2lp', health: 'Degraded', chu: 'CrashLoopBackOff' }], loi_hong: '', canh: [], loi_canh: 'Your Argo account cannot read events of this app.',
@@ -84,6 +85,7 @@ window.fetch = async (u, o = {}) => {
   if (p === '/argo/bang') return json(bang[q.get('env')] || { loi: 'env', cau: 'This project has no such environment.' });
   if (p === '/argo/commit') return json({ commit: Object.fromEntries(q.getAll('c').map((c) => { const [r, t] = c.split('='); return [`${r}|${t}`, { id: 'abcdef1234567890', tieu_de: 'Fix ' + r, tac_gia: 'Lan' }]; })) });
   if (p === '/bang') return json({ bang: { 'order-svc': { SIT: { kq: 'SUCCESS', rc: 'rc-1.2.1', so: 9 } } } });
+  if (p === '/argo/vi-sao' && q.get('phan') === 'aws') return json(awsTra ? awsTra(q.get('app')) : { ten: q.get('app'), env: 'SIT', aws: q.get('app') === 'sit-pay-order-svc' ? 'sit/pay/order-svc' : '' });
   if (p === '/argo/vi-sao') return json(q.get('app') === 'sit-pay-ledger' ? { ...WHY, ten: 'sit-pay-ledger', health: 'Healthy', sync: 'Synced', lech: [], hong: [], loi_canh: '', pods: [{ ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', health: 'Healthy', chu: '', khoi_dong: 0, containers: ['app'], hong: false }] } : WHY);
   if (p === '/argo/log/c') { // AC-512: container của một pod, không Why?
     const x = [...WHY.pods, { ten: 'ledger-5d8b-q9wzt', ns: 'pay-sit', containers: ['app'] }].find((y) => y.ten === q.get('pod'));
@@ -225,6 +227,28 @@ test('FR-193 (AC-286) chi tiết dòng: Pods · ReplicaSet, hàng pod (status, r
   $('[data-app="|sit-pay-web"] .ag-exp').click(); await ngat(4);
   assert.equal(txt($('[data-app="|sit-pay-web"] .ag-detail .empty')), 'No pods for this app right now.');
   $('[data-app="|sit-pay-web"] .ag-exp').click();
+});
+
+test('AC-707 mở rộng dòng có ExternalSecret: chỉ GET /argo/vi-sao?…phan=aws, không chạy Why?; ô hiện khoá; loi hiện câu why_; rỗng hiện —', async () => {
+  const R = '[data-app="|sit-pay-cart"]';
+  const o = () => { const d = $(`${R} .ag-detail`); const b = d.querySelector('[data-a=aws]'); return b ? txt(b) : txt(d.querySelector('[data-aws]')); };
+  const mo_ = async () => { $(`${R} .ag-exp`).click(); await ngat(10); };
+  const dong = async () => { $(`${R} .ag-exp`).click(); await ngat(4); assert.equal($(`${R} .ag-detail`), null); };
+  try {
+    goi.length = 0; awsTra = () => ({ loi: 'dang-nhap', cau: 'Your Argo sign-in has ended. Sign in to Argo.' });
+    await mo_();
+    assert.deepEqual(goi.filter(([, p]) => p === '/argo/vi-sao').map(([, , b]) => b), [{ app: 'sit-pay-cart', phan: 'aws' }], 'mở rộng dòng phải gọi đúng một /argo/vi-sao?phan=aws');
+    assert.equal(o(), 'Your Argo sign-in has ended. Sign in to Argo.');
+    await dong();
+    awsTra = () => ({ ten: 'sit-pay-cart', env: 'SIT', aws: '' });
+    await mo_(); assert.equal(o(), '—');
+    await dong();
+    awsTra = () => ({ ten: 'sit-pay-cart', env: 'SIT', aws: 'sit/pay/cart, sit/shared' });
+    await mo_(); assert.equal(o(), 'sit/pay/cart, sit/shared');
+    assert.equal(goi.filter(([, p, b]) => p === '/argo/vi-sao' && b.phan === 'aws').length, 3);
+    assert.ok(!goi.some(([, p, b]) => p === '/argo/vi-sao' && b.phan !== 'aws'), 'mở rộng dòng mà chạy Why? (/argo/vi-sao không phan)');
+    await dong();
+  } finally { awsTra = null; }
 });
 
 test('FR-195 (AC-288), FR-193 (AC-286) Restart pods: hộp như prototype, gõ env, POST /argo/xoa {ma, xac_nhan}; khung tiến độ Step i of n theo tiến độ thật, Finished, toast', async () => {
