@@ -8,7 +8,7 @@ Không câu chữ giao diện: lỗi in một dòng `JIG_LOI <kiểu> <mã>` (đ
       mr-mot --dong <pid> <iid>      AC-694: một MR cho Close, chỉ đọc chi tiết (không approvals, không discussions); khuôn {mr: hàng}
       mr-mot [--kiem] <pid:iid> …    AC-504: đúng các MR đã tick, đọc song song; {"mr": [hàng], "loi_repo": {}} như mr-ds. MR 404, ngoài Project hay không còn mở
                                      thì không có hàng; đọc chi tiết lỗi khác thì hàng rút gọn {pid, iid, repo: "", loi}. --kiem: kiểm trước khi ghi, không đọc discussions
-      mr-xem <pid> <iid>             chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
+      mr-xem <pid> <iid> [pl]        chi tiết cho ngăn kéo: mô tả, người duyệt, tệp đổi (+/−), chặng pipeline thật (job), note MARK
 Ghi:  mr-dong <pid> <iid>            PUT …/merge_requests/:iid state_event=close (FR-189)
       mr-gop <pid> <iid> <sha> <squash 1|0|-> <xoá nhánh 1|0|->   PUT …/merge kèm sha, squash, should_remove_source_branch (FR-188; - là giữ cài đặt của MR)
 """
@@ -102,9 +102,10 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None =
         ct = detail if detail is not None else (gl.get(path) or {})
         ap = got("approvals", path + "/approvals") or {}
     except J.HttpError as e:
-        return {**found, "pipeline": "", "nguoi_duyet": [], "nguoi_duyet_user": [], "can": 0, "da_duyet": False, "duoc": False, "gop": "", "quyen_gop": False, "loi": e.code}
+        return {**found, "pipeline": "", "pipeline_id": None, "nguoi_duyet": [], "nguoi_duyet_user": [], "can": 0, "da_duyet": False, "duoc": False, "gop": "", "quyen_gop": False, "loi": e.code}
     by = [x.get("user") or {} for x in ap.get("approved_by") or []]
-    found.update(pipeline=(ct.get("head_pipeline") or {}).get("status") or "", nguoi_duyet=[u.get("name") or u.get("username") or "" for u in by],
+    hp = ct.get("head_pipeline") or {}
+    found.update(pipeline=hp.get("status") or "", pipeline_id=pl_id(hp.get("id")), nguoi_duyet=[u.get("name") or u.get("username") or "" for u in by],
                  nguoi_duyet_user=[u.get("username") or "" for u in by], can=ap.get("approvals_required") or 0, da_duyet=bool(ap.get("user_has_approved")),
                  duoc=ap.get("user_can_approve"), gop=ct.get("detailed_merge_status") or ct.get("merge_status") or "", quyen_gop=bool((ct.get("user") or {}).get("can_merge")),
                  squash=bool(ct.get("squash", m.get("squash"))), xoa_nhanh=bool(ct.get("force_remove_source_branch", m.get("force_remove_source_branch"))))
@@ -117,11 +118,25 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None =
     return found
 
 
+def pl_id(v) -> int | None:
+    """AC-695 (FR-314, E-G8): id pipeline từ REST (số) hay GraphQL (`gid://gitlab/Ci::Pipeline/123`); chuỗi số cũng nhận. Không phải số dương thì None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, str):
+        v = v.rsplit("/", 1)[-1].strip()
+        if not v.isdigit():
+            return None
+    if not isinstance(v, (int, str)):
+        return None
+    n = int(v)
+    return n if n > 0 else None
+
+
 def since(days: int) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
 
 
-GQL = ("{p}: project(fullPath: ${p}) {{ mergeRequests(iids: ${i}) {{ nodes {{ iid headPipeline {{ status }} approvedBy {{ nodes {{ username name }} }} approvalsRequired "
+GQL = ("{p}: project(fullPath: ${p}) {{ mergeRequests(iids: ${i}) {{ nodes {{ iid headPipeline {{ id status }} approvedBy {{ nodes {{ username name }} }} approvalsRequired "
        "userPermissions {{ canApprove canMerge }} }} }} }}")
 
 
@@ -168,8 +183,9 @@ def _gql_part(gl, pairs: list) -> tuple[dict, str]:
                 continue
             by = [{"user": {"username": u.get("username") or "", "name": u.get("name") or ""}} for u in ((x.get("approvedBy") or {}).get("nodes") or [])]
             perm = x.get("userPermissions") or {}
-            st = ((x.get("headPipeline") or {}).get("status") or "").lower()
-            ct = {**m, "head_pipeline": {"status": st} if st else None, "user": {"can_merge": bool(perm.get("canMerge"))}}
+            hp = x.get("headPipeline") or {}
+            st, hid = (hp.get("status") or "").lower(), pl_id(hp.get("id"))
+            ct = {**m, "head_pipeline": {"status": st, "id": hid} if st or hid else None, "user": {"can_merge": bool(perm.get("canMerge"))}}
             ap = {"approved_by": by, "approvals_required": x.get("approvalsRequired") or 0, "user_has_approved": any(b["user"]["username"] == me for b in by),
                   "user_can_approve": bool(perm.get("canApprove"))}
             out[(m["project_id"], m["iid"])] = (ct, ap)
@@ -392,10 +408,12 @@ def _files(gl, path: str) -> list:
         return (gl.get(path + "/changes") or {}).get("changes") or []  # GitLab cũ hơn 15.7 chưa có /diffs
 
 
-def mr_view(pid: int, iid: int) -> dict:
+def mr_view(pid: int, iid: int, pl=0) -> dict:
     """Ngăn kéo (FR-190). Mỗi phần đọc lỗi ghi riêng ở loi_phan, phần khác vẫn hiện.
-    AC-347 (FR-225): chi tiết, approvals (một lần, dùng cho cả hàng và người duyệt), tệp đổi, discussions đọc song song; job pipeline đọc sau
-    (cần id pipeline của chi tiết). MR ngoài Project: chi tiết báo 404 như cũ, phần đọc song song bị bỏ, không ra khỏi tiến trình."""
+    AC-347 (FR-225): chi tiết, approvals (một lần, dùng cho cả hàng và người duyệt), tệp đổi, discussions đọc song song.
+    AC-695 (FR-314): pl là id pipeline của hàng trên bảng; có thì job của pl đọc cùng vòng (5 luồng). Chi tiết về: head pipeline là pl thì dùng kết quả đó;
+    khác thì bỏ kết quả pl (kể cả lỗi) và đọc job đúng id ở vòng 2; không có head pipeline thì không job (E-G6). Thiếu pl hay pl ≤ 0: job ở vòng 2 như cũ.
+    MR ngoài Project: chi tiết báo 404 như cũ, phần đọc song song bị bỏ, không ra khỏi tiến trình."""
     gl = J.GitLab()
     path = f"projects/{int(pid)}/merge_requests/{int(iid)}"
 
@@ -405,15 +423,22 @@ def mr_view(pid: int, iid: int) -> dict:
         except J.HttpError as e:
             return e
 
-    with ThreadPoolExecutor(4) as tp:
+    pl = pl_id(pl) or 0
+
+    def jobs(n: int):
+        return take(lambda: gl.get(f"projects/{int(pid)}/pipelines/{int(n)}/jobs?per_page={JOBS_MAX}") or [])
+
+    with ThreadPoolExecutor(5) as tp:
         f_ct = tp.submit(one, gl, pid, iid)
         f_ap = tp.submit(take, lambda: gl.get(path + "/approvals") or {})
         f_tep = tp.submit(take, lambda: _files(gl, path))
         f_ds = tp.submit(take, lambda: gl.get(path + "/discussions?per_page=100") or [])
+        f_pl = tp.submit(jobs, pl) if pl else None
         ct = f_ct.result()
-        ap, files, ds = f_ap.result(), f_tep.result(), f_ds.result()
         hp = ct.get("head_pipeline") or {}
-        f_job = tp.submit(take, lambda: gl.get(f"projects/{int(pid)}/pipelines/{int(hp['id'])}/jobs?per_page={JOBS_MAX}") or []) if hp.get("id") else None
+        hid = pl_id(hp.get("id"))
+        f_job = (f_pl if hid == pl else tp.submit(jobs, hid)) if hid else None  # pl lệch head pipeline: kết quả pl bỏ, lỗi của nó không thành loi_phan
+        ap, files, ds = f_ap.result(), f_tep.result(), f_ds.result()
         out = {"mr": row(gl, ct, "", ct, {"approvals": ap, "discussions": ds}), "mo_ta": (ct.get("description") or "")[:4000], "nguoi_duyet": [], "tep": [], "tep_cat": False,
                "chang": [], "pipeline_url": "", "loi_phan": {}}
         if isinstance(ap, J.HttpError):
@@ -483,7 +508,7 @@ def main() -> None:
     elif cmd == "mr-mot":
         print(json.dumps(mr_one(int(a[1]), int(a[2]))))
     elif cmd == "mr-xem":
-        print(json.dumps(mr_view(int(a[1]), int(a[2]))))
+        print(json.dumps(mr_view(int(a[1]), int(a[2]), int(a[3]) if len(a) > 3 and a[3].isdigit() else 0)))
     elif cmd == "mr-dong":
         write("PUT", f"projects/{int(a[1])}/merge_requests/{int(a[2])}", {"state_event": "close"}, 30)
     elif cmd == "mr-gop":

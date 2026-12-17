@@ -339,6 +339,18 @@ test('FR-190 (AC-283) ca biên: MR không pipeline, không note; ngăn kéo đ�
   assert.deepEqual([...e.$$('.drawer-head .btn')].map(chu), ['Open in GitLab', ''], 'MR đã merge: không Merge, Close');
 });
 
+test('AC-695 (FR-314) ngăn kéo gửi pl= khi hàng có pipeline_id, không gửi khi null', async () => {
+  const s = await mo();
+  s.bam(s.row('eaw-payment', 66).querySelector('.gl-title')); await ngat(10);
+  const u66 = s.goi.filter((g) => g.u.startsWith('/git/mr/xem?')).map((g) => g.u);
+  assert.deepEqual(u66, ['/git/mr/xem?pid=105&iid=66&pl=660']);
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+  s.bam(s.row('bff-workshop', 388).querySelector('.gl-title')); await ngat(10);
+  const u388 = s.goi.filter((g) => g.u.startsWith('/git/mr/xem?') && g.u.includes('iid=388')).map((g) => g.u);
+  assert.deepEqual(u388, ['/git/mr/xem?pid=101&iid=388']);
+  assert.deepEqual([...s.$$('.drawer-body .gl-stage')].map(chu), ['build', 'test', 'sonar', 'image'], 'không pl: ngăn kéo vẫn có chặng');
+});
+
 test('FR-191 (AC-284) Tags: bố cục và chữ của prototype, ô ref (M-G6), kế hoạch, cảnh báo và lỗi 1.22, hộp gõ TAG, Created', async () => {
   const s = await mo({
     '/tag/ke-hoach': (u, b) => (b.phien_ban === 'bad' ? { loi: 'Version must look like v1.2.3.' } : { ma: 'k1', dong: [{ repo: 'ai-store', ref: 'x', ten: 'v1.9.1-rc-1', sha: '7a3f1aa', canh_bao: [] }, { repo: 'bff-workshop', ref: 'x', ten: 'v1.9.2-rc-1', sha: '7a7c9bb', canh_bao: ['Not the latest SIT build, the UAT gate may block it'] }, { repo: 'eaw-payment', ref: 'x', loi: 'Commit not found.', canh_bao: [] }] }),

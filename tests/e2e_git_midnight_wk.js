@@ -2,6 +2,9 @@
 // trước script của trang: bắt lỗi JS và mọi toast từ đầu; KB.* gọi bằng dòng «js …» của kịch bản. Mỗi hàm kiểm trả các dòng «ok   <mã> <tên>» hay
 // «HONG <mã> <tên> <thực tế>» nối bằng xuống dòng; vỏ .sh lọc các dòng đó. Không dữ liệu thật, không token.
 window.__loi = []; window.__toast = [];
+// AC-695: ghi URL mọi lời gọi fetch của trang (để khẳng định /git/mr/xem mang pl=)
+window.__url = [];
+{ const f0 = window.fetch; window.fetch = function (u, o) { try { __url.push(String((u && u.url) || u)); } catch (e) { /* bỏ */ } return f0.apply(this, arguments); }; }
 addEventListener('error', (e) => __loi.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => __loi.push(String(e.reason)));
 new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.classList.contains('toast')) __toast.push(n.textContent.replace(/\s+/g, ' ').trim()); })))
@@ -64,6 +67,8 @@ window.KB = (() => {
       ok('AC-283', 'M-G4: Open in GitLab trong ngăn kéo', !!a && /\/g\/pay\/order-svc\/-\/merge_requests\/1$/.test(a.href), a && a.href);
       const nd = $$('.drawer-head .btn', d).map(chu);
       ok('AC-717', 'ngăn kéo: Open in GitLab, Merge (mở: đủ 1 approval), Close; không có Approve', JSON.stringify(nd) === JSON.stringify(['Open in GitLab', 'Merge', 'Close', '']) && !$('[data-d=approve]', d) && !!$('[data-d=merge]', d) && !$('[data-d=merge]', d).disabled, nd);
+      const xem1 = __url.filter((u) => u.includes('/git/mr/xem?') && /[?&]iid=1(&|$)/.test(u));
+      ok('AC-695', 'ngăn kéo MR có pipeline: request /git/mr/xem mang pl=10 (id head pipeline của hàng), chặng vẫn hiện', xem1.length > 0 && xem1.every((u) => /[?&]pl=10(&|$)/.test(u)) && $$('.gl-stage', d).length === 3, xem1);
       loiJs('AC-283');
       return xong();
     },

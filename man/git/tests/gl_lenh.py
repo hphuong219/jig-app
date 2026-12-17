@@ -8,6 +8,7 @@ AC-346: Merged/Closed một lời gọi GraphQL (GraphQL giả lấy từ chính
 AC-505: Open cũng qua lô GraphQL (trừ MR danh sách báo trạng thái merge đang tính), discussions song song với GraphQL; bảng bằng bản GL_GQL=0 (REST).
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -419,6 +420,60 @@ BADJOB = {**XEM, "projects/5/pipelines/77/jobs?per_page=100": [403, None]}
 rc, out, err, _ = chay_gl(T, "mr-xem", "5", "1", gl=BADJOB)
 x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
 kiem("AC-283", "phần đọc lỗi ghi riêng ở loi_phan (job 403), phần khác vẫn có", x.get("loi_phan") == {"chang": "JIG_LOI quyen 403"} and x.get("tep"), [rc, err, x.get("loi_phan")])
+
+# ── AC-695 (FR-314): ngăn kéo đọc một vòng khi hàng có pipeline_id (pl) ──
+J77 = "projects/5/pipelines/77/jobs?per_page=100"
+J55 = "projects/5/pipelines/55/jobs?per_page=100"
+CH77 = [("build", "ok"), ("test", "err"), ("sonar", "ok"), ("image", "run")]
+os.environ["GL_TRE"] = "0.4"
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "77", gl=XEM)
+os.environ.pop("GL_TRE")
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+lg = loi_goi(T)
+t_ct = next((c["t0"] for c in lg if c.get("get") == P + "1"), None)
+t_job = next((c["t0"] for c in lg if c.get("get") == J77), None)
+kiem("AC-695", f"pl đúng head pipeline: đúng 5 lời gọi, job đọc cùng vòng với chi tiết (|Δt0| < 0,2 s ở GL_TRE 0,4)",
+     rc == 0 and len(lg) == 5 and t_ct is not None and t_job is not None and abs(t_job - t_ct) < 0.2 and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77
+     and x.get("pipeline_url", "").endswith("/pipelines/77") and x.get("loi_phan") == {}, [rc, err[-300:], [(c.get("get"), round(c["t0"] - (t_ct or 0), 3)) for c in lg]])
+STALE = {**XEM, J55: [200, [{"id": 9, "stage": "cu", "status": "failed"}]]}
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "55", gl=STALE)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+gets = [c.get("get") for c in calls]
+kiem("AC-695", "pl cũ (55, head pipeline là 77): job theo id của chi tiết ở vòng 2, không hiện job của pl",
+     rc == 0 and J77 in gets and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77 and x.get("pipeline_url", "").endswith("/pipelines/77") and x.get("loi_phan") == {}, [rc, err[-300:], x.get("chang"), gets])
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "55", gl=XEM)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-695", "pl của project khác (jobs 404): lỗi của pl bị bỏ, không có loi_phan.chang, chặng theo head pipeline",
+     rc == 0 and "chang" not in x.get("loi_phan", {}) and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77, [rc, err[-300:], x.get("loi_phan"), x.get("chang")])
+for pl in ("0", "-3", "abc", None):
+    rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", *([pl] if pl is not None else []), gl=XEM)
+    x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+    gets = [c.get("get") for c in calls]
+    kiem("AC-695", f"pl {pl!r}: như thiếu pl, không lỗi; 5 lời gọi, job theo head pipeline",
+         rc == 0 and len(gets) == 5 and [g for g in gets if "/jobs" in g] == [J77] and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77, [rc, err[-300:], gets])
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "77", gl=NOPIPE)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-695", "E-G6: chi tiết không có head pipeline mà có pl: không chặng, pipeline_url rỗng, không loi_phan.chang",
+     rc == 0 and x.get("chang") == [] and x.get("pipeline_url") == "" and "chang" not in x.get("loi_phan", {}), [rc, err[-300:], x.get("chang"), x.get("pipeline_url"), x.get("loi_phan")])
+PL_ID = ("import importlib.util, json, sys\n"
+         f"s = importlib.util.spec_from_file_location('gl_t', {str(G / 'nguon/gitlab/gl_cmd.py')!r}); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+         "print(json.dumps([m.pl_id(v) for v in (77, '77', 'gid://gitlab/Ci::Pipeline/123', 'gid://gitlab/Ci::Pipeline/', 'gid://gitlab/Ci::Pipeline/x1', '', None, 0, -4, '-4', True, 1.5, {})]))")
+p_ = subprocess.run([sys.executable, "-c", PL_ID], capture_output=True, text=True, timeout=60, cwd=str(G), env={**os.environ, "JIG_DU_AN": "pay"})
+got = json.loads(p_.stdout.strip().splitlines()[-1]) if p_.returncode == 0 and p_.stdout.strip() else None
+kiem("AC-695", "E-G8 pl_id: số, chuỗi số, gid:// tách được; gid hỏng, rỗng, None, ≤ 0, bool, số lẻ, dict là None",
+     got == [77, 77, 123, None, None, None, None, None, None, None, None, None, None], [got, p_.stderr[-300:]])
+B6 = bang_mo(6)
+for i in range(1, 7):
+    if B6[f"{P}{i}"][1].get("head_pipeline"):
+        B6[f"{P}{i}"][1]["head_pipeline"]["id"] = 1000 + i
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=B6)
+os.environ["GL_GQL"] = "0"
+rc2, out2, err2, calls2 = chay_gl(T, "mr-ds", "opened", gl=B6)
+os.environ.pop("GL_GQL")
+pa = {m["iid"]: m.get("pipeline_id", "thiếu") for m in (ds_of(out) if rc == 0 else {}).get("mr", [])}
+pb = {m["iid"]: m.get("pipeline_id", "thiếu") for m in (ds_of(out2) if rc2 == 0 else {}).get("mr", [])}
+kiem("AC-695", "hàng mr-ds có pipeline_id: GraphQL (gid://) bằng REST (số); MR không pipeline là None",
+     len(pa) == 6 and pa == pb and pa[1] == 1001 and pa[5] is None and [c for c in calls if "gql" in c], [pa, pb, err[-200:], err2[-200:]])
 
 # ── Ghi ──
 for lenh in (("mr-bo-duyet", "5", "1"), ("mr-duyet", "5:1:" + "a" * 40)):

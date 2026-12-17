@@ -182,7 +182,7 @@ def _gql(data):
                 m = next((x for x in d["mr"] if d["nhom"] + "/" + x["repo"] == v[k] and str(x["iid"]) == iid), None)
                 if m:
                     ap = _approvals(m, d)
-                    nodes.append({"iid": iid, "headPipeline": {"status": m["pipe"].upper()}, "approvalsRequired": ap["approvals_required"],
+                    nodes.append({"iid": iid, "headPipeline": {"id": f"gid://gitlab/Ci::Pipeline/{m['iid'] * 10}", "status": m["pipe"].upper()}, "approvalsRequired": ap["approvals_required"],
                                   "approvedBy": {"nodes": [x["user"] for x in ap["approved_by"]]}, "userPermissions": {"canApprove": ap["user_can_approve"], "canMerge": True}})
             out[k] = {"mergeRequests": {"nodes": nodes}}
     return 200, {}, json.dumps({"data": out}).encode()

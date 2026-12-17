@@ -6,6 +6,7 @@
 - /git/repos trả nhóm repo của Project (repo → nhóm) cho nút chọn theo nhóm của Tags.
 - AC-347 (FR-225): ngăn kéo đọc song song (gl_cmd mr-xem, GitLab giả chậm GL_TRE), approvals một lần; /git/mr/xem đệm 60 giây (mở lại không gọi GitLab, ≤ 0,3 s);
   đóng, Refresh của bảng xoá đệm ngăn kéo; lỗi không đệm; MR ngoài Project vẫn bị từ chối.
+- AC-695 (FR-314): /git/mr/xem có pl= đúng head pipeline thì một vòng (< 2 × GL_TRE).
 
     python3 man/git/tests/mr_nhan.py
 """
@@ -102,5 +103,20 @@ c, e1 = http("/git/mr/xem?pid=5&iid=20")
 dat_gitlab(T, G20)
 c, e2 = http("/git/mr/xem?pid=5&iid=20")
 kiem("AC-347", "lỗi không đệm: lần mở sau đọc lại và hết lỗi", e1.get("loi") and not e2.get("loi") and e2.get("tep"), [e1, e2])
+
+# AC-695 (FR-314): hàng có pipeline_id thì /git/mr/xem mang pl= và ngăn kéo đọc một vòng qua cầu
+P21 = "projects/5/merge_requests/21"
+G21 = bang_gl([mr(21, head_pipeline={"status": "success", "id": 88, "web_url": "https://gitlab.gia.invalid/g/pay/svc/-/pipelines/88"})])
+G21[P21 + "/diffs?per_page=100"] = [200, []]
+G21["projects/5/pipelines/88/jobs?per_page=100"] = [200, [{"id": 1, "stage": "build", "status": "success"}]]
+TRE2 = 0.6
+dat_gitlab(T, G21)
+os.environ["GL_TRE"] = str(TRE2)
+t0 = time.time()
+c, d = http("/git/mr/xem?pid=5&iid=21&pl=88")
+dt = time.time() - t0
+os.environ.pop("GL_TRE")
+kiem("AC-695", f"cầu /git/mr/xem có pl đúng: một vòng {dt:.2f} s < 2 × {TRE2} s, 5 lời gọi, có chặng",
+     c == 200 and dt < 2 * TRE2 and len(loi_goi(T)) == 5 and [x["ten"] for x in d.get("chang", [])] == ["build"] and d.get("loi_phan") == {}, [c, round(dt, 2), loi_goi(T), d])
 srv.shutdown()
 sys.exit(1 if sai() else 0)

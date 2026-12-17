@@ -2,7 +2,7 @@
 """do_toc.py — đo tốc độ màn Git (PRD tăng tốc 2026-12-10, D-110): cầu thật, gl_cmd.py và jenkins_cfm.py thật, GitLab giả (gia_gitlab.py)
 chậm GL_TRE giây mỗi lời gọi (mặc định 0,15, như mạng tới GitLab thật), 30 MR mở trong nhóm.
 
-    python3 man/git/tests/do_toc.py [merge|open|open-bo|close]      (không tham số: chạy mọi ca)
+    python3 man/git/tests/do_toc.py [merge|open|open-bo|close|xem]    (không tham số: chạy mọi ca)
 
 Mỗi dòng: ca, số lời gọi GitLab, giây, ngưỡng, ok/HONG. Ra mã 1 nếu một ca vượt ngưỡng hay kết quả sai.
 Ngưỡng giây chỉ kiểm ở đây (.203 dùng chung, thời gian chập chờn); ngưỡng số lời gọi kiểm cả trong test receipt (mr_gop.py).
@@ -58,7 +58,20 @@ def close(http, T, gl) -> None:
     dong("close 1", len(loi_goi(T)), time.monotonic() - t, 2, 0.7, d.get("ok") is True)
 
 
-CA = {"merge": merge, "open": open_, "open-bo": open_bo, "close": close}
+def xem(http, T, gl) -> None:
+    """AC-695: ngăn kéo MR có pipeline. Thiếu pl: job ở vòng 2 (2 vòng GL_TRE); có pl đúng: 5 lời gọi một vòng. Mỗi lượt một MR khác (đệm theo MR)."""
+    g = bang_gl([mr(i, head_pipeline={"status": "success", "id": 70 + i}) for i in (2, 3)])
+    for i in (2, 3):
+        g[f"projects/5/merge_requests/{i}/diffs?per_page=100"] = [200, []]
+        g[f"projects/5/pipelines/{70 + i}/jobs?per_page=100"] = [200, [{"id": 1, "stage": "build", "status": "success"}]]
+    for ca, q, iid in (("xem", "", 2), ("xem-pl", "&pl=73", 3)):
+        dat_gitlab(T, g)
+        t = time.monotonic()
+        _, d = http(f"/git/mr/xem?pid=5&iid={iid}{q}")
+        dong(ca, len(loi_goi(T)), time.monotonic() - t, 5, 1.0 if ca == "xem" else 0.6, len(d.get("chang") or []) == 1 and not d.get("loi_phan"))
+
+
+CA = {"merge": merge, "open": open_, "open-bo": open_bo, "close": close, "xem": xem}
 
 if __name__ == "__main__":
     chon = sys.argv[1:] or list(CA)

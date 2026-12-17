@@ -6,7 +6,7 @@
   close, merge (squash, xoá nhánh nguồn). Merge của Waiting, merge cũ, tag vẫn qua runner.run (mr-gop, tao-tag của jenkins_cfm.py). Không có approve: duyệt MR làm trên GitLab.
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_close_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_close_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new, pl), drop_pages(), drop_details(), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -97,9 +97,12 @@ DETAIL_S = 60  # AC-347 (FR-225): ngăn kéo mở lại cùng MR trong 60 giây 
 DETAIL = "mr-xem-"
 
 
-def mr_detail(pid: int, iid: int, new: bool = False) -> dict:
-    """Ngăn kéo: đệm 60 giây theo Project và MR, lượt đọc trùng gộp (runner.memo); lỗi không đệm. Bản đệm dùng chung: hàm gọi chép trước khi sửa."""
-    return runner.memo(f"{DETAIL}{int(pid)}-{int(iid)}", DETAIL_S, lambda: _read("mr-xem", str(int(pid)), str(int(iid)), limit=90), new)
+def mr_detail(pid: int, iid: int, new: bool = False, pl: int = 0) -> dict:
+    """Ngăn kéo: đệm 60 giây theo Project và MR, lượt đọc trùng gộp (runner.memo); lỗi không đệm. Bản đệm dùng chung: hàm gọi chép trước khi sửa.
+    AC-695: pl (id pipeline của hàng, 0 là không có) cho job đọc cùng vòng với chi tiết. Khoá đệm không gồm pl: kết quả không phụ thuộc pl
+    (gl_cmd so pl với head pipeline của chi tiết), nên lượt mang pl khác gộp vào lượt đang chạy vẫn đúng."""
+    return runner.memo(f"{DETAIL}{int(pid)}-{int(iid)}", DETAIL_S,
+                       lambda: _read("mr-xem", str(int(pid)), str(int(iid)), str(max(int(pl or 0), 0)), limit=90), new)
 
 
 def drop_details() -> None:
