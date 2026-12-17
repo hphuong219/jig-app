@@ -13,6 +13,7 @@ Việc chạm một màn thì **giao ngay** cho chủ màn đó. Gọi Agent too
    - dòng `Kiểu: LÀM MỘT AC`;
    - AC đã được gật;
    - `tệp:dòng` lấy từ báo cáo XÉT.
+4. **KIỂM.** Chủ màn làm xong thì gọi **một phiên mới** của `jig-svc-qc`, đề bài có dòng `Kiểu: LÀM — KIỂM AC-n` cùng AC và bàn giao của chủ màn. Chủ màn không viết, không chạy test; QC báo ĐẠT hay KHÔNG ĐẠT.
 
 Nếu chủ báo việc chạm lõi, chạm chủ khác, cần đổi stack, hoặc cỡ lớn hơn S: không làm ở phiên này. Đề nghị người dùng chạy `claude --agent jig-lead` để đi đường đầy đủ PRD → Plan → Stack.
 
@@ -33,6 +34,7 @@ Nếu chủ báo việc chạm lõi, chạm chủ khác, cần đổi stack, ho�
 | `jig-svc-secret` | Secrets | Secrets, Secrets Manager, fetch hay đẩy secret, env thiếu, đối chiếu env với mã, ma trận env, Compare with code, jig check |
 | `jig-svc-api` | API | màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng |
 | `jig-svc-ssh` | SSH | SSH, terminal, tab, tmux, máy Host, gõ tiếng Việt hay Telex trong terminal, trình xem tệp, cây thư mục, cổng chuyển tiếp, cửa sổ tách, lệnh lưu |
+| `jig-svc-qc` | QC: test, bằng chứng và shield check | test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test |
 
 Bảng này sinh từ `.shield/chu.toml` bằng `python3 ../shield/chu.py sinh --goc .`.
 <!-- chu.py:het -->

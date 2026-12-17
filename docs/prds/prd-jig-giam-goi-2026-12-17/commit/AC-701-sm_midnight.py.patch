@@ -1,0 +1,11 @@
+diff --git a/man/secret/tests/sm_midnight.py b/man/secret/tests/sm_midnight.py
+--- a/man/secret/tests/sm_midnight.py
++++ b/man/secret/tests/sm_midnight.py
+@@ -605,6 +605,7 @@ try:
+         check("AC-355", "Sign in xong do sts: left None (không biết hạn phiên, trang không ghi «valid for»)", "left" in v and v["left"] is None, v)
+ 
+         # AC-665: sts rc=0 nhờ credential role CLI giữ ở ~/.aws/cli/cache, token SSO vẫn hết (cache không được ghi lại) → vẫn chạy sso login như Setup
++        # AC-701: sts single-flight không được làm Sign in gộp vào lượt cũ: fresh=True luôn chạy who mới (đếm who == 1 mỗi lần dưới đây)
+         put_cache("other", -5)
+         sso.forget()
+         LOG.write_text("")

@@ -1,0 +1,19 @@
+--- a/man/jenkins/tests/gia_jenkins.py
++++ b/man/jenkins/tests/gia_jenkins.py
+@@ -9,6 +9,7 @@
+ srv.steps {"env/repo#n": {id, submitter}} (bước input đang PAUSED), srv.x_jenkins (header mọi phản hồi), srv.cam (env có thư mục Blue Ocean 403).
+ AC-691: last() (bảng) trả cause có shortDescription và InterruptedBuildAction như api/json của build; srv.trees (tree= của lời gọi bảng),
+ srv.tre (giây trễ mỗi GET), srv.moc [(bắt đầu, xong, đường)]; build có "xoa": True thì mọi đường của build trả 404.
++AC-692: build có "replay_ma": <mã HTTP> thì GET {build}/replay/ trả mã đó (các đường khác của build vẫn 200).
+ Không mạng ngoài 127.0.0.1."""
+ 
+ from __future__ import annotations
+@@ -287,6 +288,8 @@
+                     opts = "".join(f'<option value="{html.escape(x["name"])}">{html.escape(x["name"])}</option>' for x in b["stages"] if not x["name"].startswith("Declarative:"))
+                     return self.send(200, f'<html><body><form><select name="stageName">{opts}</select></form></body></html>', "text/html")
+                 if sub[:1] == ["replay"] and len(sub) <= 2:
++                    if b.get("replay_ma"):  # AC-692: trang Replay từ chối (403 thiếu Configure, 404) mà build vẫn đọc được
++                        return self.send(int(b["replay_ma"]), {"message": "replay"})
+                     page = f'<html><body><form><textarea name="_.mainScript" checkMethod="post">\n{html.escape(b["script"])}</textarea></form></body></html>'
+                     return self.send(200, page, "text/html")
+                 return self.send(404, {})

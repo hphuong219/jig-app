@@ -533,7 +533,7 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 - **Falsifier** (đột biến trong bản chép tạm):
   - ba đường vào Keychain trong bản chép: Đ1 hàm ngoài màn gọi `keychain.info` khi đệm ấm; Đ2 hàm mới chỉ đọc đệm; Đ3 đọc `_nho` thẳng rồi mới gọi (chi tiết plan/jig-svc-ssh.md §1.4);
   - (a) mã AC-714 đủ mà một trong Đ1, Đ2, Đ3 xanh;
-  - (b1) danh sách cứng cũ và bỏ `forget` phải xanh ở Đ1; (b2) danh sách đủ, bỏ `forget` phải xanh ở Đ3; (b3) danh sách cứng, giữ `forget` phải xanh ở Đ2 (chứng tỏ cả hai phần đều cần). Một trong ba đỏ thì đường thử không đủ mạnh;
+  - (b1) ~~danh sách cứng cũ và bỏ `forget` phải xanh ở Đ1~~: bỏ, vì sau AC-502 `info` gọi `test_store()` (có trong danh sách cũ) trước khi đọc `_nho`, nên Đ1 đỏ cả khi không có AC-714; lỗ thật chỉ ở Đ2, Đ3 (đo ở `1234c6c`); (b2) danh sách đủ, bỏ `forget` phải xanh ở Đ3; (b3) danh sách cứng, giữ `forget` phải xanh ở Đ2 (chứng tỏ cả hai phần đều cần). (b2) hay (b3) đỏ thì đường thử không đủ mạnh;
   - (c) đổi tên `info` trong bản chép `keychain.py` mà ca không đỏ ở phép kiểm có `info`;
   - (d) gọi `forget()` sau vòng gài gián điệp mà ca không đỏ.
 - **Đo:** không (chỉ test; miễn falsifier «cặp số» của AC-711).
@@ -794,7 +794,7 @@ Bảng dưới gộp theo nhóm, không ánh xạ 1:1 theo vị trí. Ánh xạ 
 | B-2c | 697 | MR WIP trên GitLab rất cũ: «GitLab cannot merge it yet. It is a draft.» | «This merge request is a draft, so nothing was merged.» | Ghi chú |
 | B-2d | 697 | Cột repo ở Activity ghi tên service Jig, với repo có link ngoài nhóm | Ghi tên cuối đường GitLab, khi hai tên khác nhau | **Q1-5** |
 | B-3 | 698 | Một secret **khác** bị AccessDenied làm hỏng dry-run của Save and push | Không còn chặn. «other fields differ» vẫn chỉ xét cùng secret, như cũ | Có lợi |
-| B-5 | 702 | Mỗi lượt liệt kê đọc tên key mọi secret | Secret không đổi dùng tên key đã nhớ; không đệm secret bị từ chối và không đệm `doc`, nên quyền cấp thêm hay thu hồi đều hiện ở lượt kế | Ghi chú |
+| B-5 | 702 | Mỗi lượt liệt kê đọc tên key mọi secret | Secret không đổi dùng tên key đã nhớ; không đệm secret bị từ chối và không đệm `doc`, nên quyền cấp thêm hiện ở lượt kế; quyền thu hồi chỉ hiện ở Fetch hay Refresh (E-S14, sửa 12-17 theo Secrets) | Ghi chú |
 | B-6 | 703, 715 | Fetch, Add missing, Save chờ xuất xong (≤ 60 s); trong lúc đó Fetch hay Save thứ hai bị «already running»; lỗi xuất không báo ở đâu; xuất của Setup và Secrets có thể chạy chồng làm hỏng tệp chia sẻ | Trả ngay; không còn bị chặn vì xuất; lỗi xuất ghi nhật ký cầu, hiện thêm tuỳ Q1-2; không còn chạy chồng | **Q1-2** |
 | B-7 | 706 | Sau Sync, Hard refresh hay Restart **một app**, cả bảng đọc lại | Chỉ dòng đó đọc lại. Dòng khác cập nhật khi Refresh, đổi env hay workspace, mở lại màn (đọc mới ngay vì đệm env đã bỏ). Nhãn «Read HH:MM», bộ lọc, thứ tự sắp, ghi chú `trung`/`khong` không cập nhật; ô tóm tắt có cập nhật. `/bang` Jenkins và `/argo/quyen` không gọi lại. Lô Sync, Hard refresh lô vẫn đọc cả bảng một lần; lô Restart từ N lần thành một lần. Mở kế hoạch app khác sau 10 phút không Refresh có thể chậm như lần mở màn đầu (E-A18) | **Q1-4** |
 | B-8 | 707 | Mở rộng dòng chạy Why?, nên Why? và Log sau đó trúng đệm | Mở rộng nhanh hơn; Why? sau đó phải đọc (≈ 0,65 s); Log tốn thêm 1 `log-dich`; khoá AWS có thể «—» tới lần đọc bảng kế khi ES vừa đổi tên | Ghi chú |

@@ -1,0 +1,43 @@
+--- a/jenkins_cfm.py
++++ b/jenkins_cfm.py
+@@ -522,6 +522,20 @@
+     return v if isinstance(v, int) and v > 0 else None
+ 
+ 
++def causes_of(actions) -> tuple[list[str], list[str]]:
++    """AC-691 (FR-313): (nguyen_nhan, ngat) của một build từ `actions` (api/json của build hay lastBuild của bảng, cùng một luật cho table() và
++    wf_cfm.read_one): lời bắt đầu (CauseAction: Started by…, Replayed #n, Restarted from…) và lời ngắt (InterruptedBuildAction: Rejected by…), mỗi bên ≤ 6 câu ≤ 200 ký tự."""
++    acts = [a for a in actions or [] if isinstance(a, dict)]
++    causes = [c for a in acts for c in a.get("causes") or [] if isinstance(c, dict)]
++    start = [str(c.get("shortDescription") or "")[:200] for a in acts if "CauseAction" in str(a.get("_class") or "")
++             for c in a.get("causes") or [] if isinstance(c, dict)]
++    stop = [str(c.get("shortDescription") or "")[:200] for a in acts if "Interrupted" in str(a.get("_class") or "")
++            for c in a.get("causes") or [] if isinstance(c, dict)]
++    if not start:  # Jenkins cũ không ghi _class của action: lấy mọi cause không phải lời ngắt
++        start = [str(c.get("shortDescription") or "")[:200] for c in causes if str(c.get("shortDescription") or "") not in stop]
++    return start[:6], stop[:6]
++
++
+ def started_by(b: dict) -> dict:
+     """FR-160: ai hay cái gì bắt đầu build. Người thì giữ userId để lọc Triggered by me (FR-161)."""
+     causes = [c for a in b.get("actions") or [] for c in (a or {}).get("causes") or [] if isinstance(c, dict)]
+@@ -556,8 +570,9 @@
+     theo thứ tự đó được nêu (404 bỏ qua như cũ); tạm ngừng cụm (set_pause) không ghi từ luồng mà phát lại theo thứ tự tới lỗi dừng."""
+     clients, found = {}, {}
+     # FR-160, AC-246: thời gian chạy, thời gian ước, người trigger đọc trong cùng lời gọi, không thêm lời gọi Jenkins
++    # AC-691: _class của action và shortDescription của cause để có nguyen_nhan, ngat (causes_of) mà wf_cfm.read_one khỏi GET api/json từng build
+     tree = ("jobs[name,lastBuild[number,result,building,timestamp,duration,estimatedDuration,displayName,url,"
+-            "actions[parameters[name,value],causes[_class,userId,userName]]]]")
++            "actions[_class,parameters[name,value],causes[_class,shortDescription,userId,userName]]]]")
+     plan, stop = [], None  # plan: (env, client, thư mục) theo thứ tự tuần tự; stop: lỗi lúc lập (NotSet, thiếu token…), nêu sau các thư mục đứng trước
+     try:
+         for f in envs():  # AC-412 (D-80): PROD theo URL Jenkins PROD, không theo Project
+@@ -605,6 +620,8 @@
+                                                "sha": sha, "rc": p.get("RC_TAG") or "", "luc": b.get("timestamp"), "url": b.get("url"),
+                                                "ms": None if building else positive(b.get("duration")),
+                                                "uoc": positive(b.get("estimatedDuration")), **started_by(b)}
++            # AC-691 (B-16): chỉ thêm hai khoá, sau mọi khoá cũ (Secrets, Git đọc theo khoá)
++            found[j["name"]][f]["nguyen_nhan"], found[j["name"]][f]["ngat"] = causes_of(b.get("actions"))
+     if stop is not None:
+         raise stop
+     print(json.dumps(found))

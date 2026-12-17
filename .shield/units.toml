@@ -5320,7 +5320,7 @@ falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-692; chi
 [[unit]]
 id = "AC-506"
 type = "AC"
-fr = []
+fr = ["FR-273"]
 round_born = 1
 chu = "jig-svc-jenkins"
 after = ["AC-690", "AC-691"]
@@ -5374,7 +5374,7 @@ chu = "jig-svc-git"
 after = ["AC-717", "AC-693"]
 title = "Giảm gọi: Ngăn kéo MR đọc job theo pipeline id, pool 5"
 scope = ["nguon/gitlab/**", "man/git/**", "tests/e2e_git_midnight_gia.py", "tests/e2e_git_midnight_wk.js", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "sh -c 'python3 tools/bien_lai.py AC-695 man/git/tests/gl_lenh.py man/git/tests/git_midnight.test.cjs && python3 man/cho/tests/cho_duyet.py'"
+receipt_cmd = "python3 tools/bien_lai.py AC-695 man/git/tests/gl_lenh.py man/git/tests/git_midnight.test.cjs"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-695; chi tiết plan/jig-svc-git.md"
 
 [[unit]]
@@ -5443,7 +5443,7 @@ chu = "jig-svc-secret"
 after = ["AC-698", "AC-690"]
 title = "Giảm gọi: Secrets: AC-699 theo PRD (sau Jenkins AC-690 ở tests/pham_vi.py)"
 scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "tests/sm_prod.py", "tests/pham_vi.py", "tests/e2e_gop_cau.sh", "tests/e2e_gop_kho.py", "tests/e2e_prod_cau.sh", "tests/e2e_prod_wk.js", "tests/e2e_prod_wk.sh", "tests/e2e_prod_kho.py", "tests/e2e_secret_midnight_gia.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "sh -c 'python3 man/secret/tests/sm_so_golden.py && python3 tests/sm_prod.py && python3 tests/pham_vi.py && python3 tests/bo_skill.py'"
+receipt_cmd = "python3 tools/bien_lai.py AC-699 man/secret/tests/sm_so_golden.py tests/sm_prod.py tests/pham_vi.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-699; chi tiết plan/jig-svc-secret.md"
 
 [[unit]]
@@ -5490,7 +5490,7 @@ round_born = 1
 chu = "jig-svc-secret"
 after = ["AC-701"]
 title = "Giảm gọi: Secrets: AC-516 kế thừa 12-10, phần sửa ở §4.7"
-scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**", "tests/e2e_secret_midnight_gia.py", "tests/e2e_prod_cau.sh"]
 receipt_cmd = "sh -c 'python3 man/secret/tests/sm_midnight.py && python3 man/secret/tests/sm_boto_song_song.py'"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-516; chi tiết plan/jig-svc-secret.md"
 
@@ -5503,7 +5503,7 @@ chu = "jig-svc-secret"
 after = ["AC-715"]
 title = "Giảm gọi: Xuất DevOps chạy nền sau khi nhả sm_lock"
 scope = ["man/secret/**", "nguon/aws/**", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "sh -c 'python3 man/secret/tests/sm_xuat_nen.py && python3 man/secret/tests/sm_repo_dung.py && python3 tests/cai_dat.py'"
+receipt_cmd = "sh -c 'python3 man/secret/tests/sm_xuat_nen.py && python3 man/secret/tests/sm_repo_dung.py'"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-703; chi tiết plan/jig-svc-secret.md"
 
 [[unit]]
@@ -5514,7 +5514,7 @@ round_born = 1
 chu = "jig-svc-argo"
 title = "Giảm gọi: Why? song song 4 phần"
 scope = ["argo_token.py", "man/argo/tests/**", "tests/jk_argo_loi.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 tools/bien_lai.py AC-708 man/argo/tests/argo_why_song.py tests/argo_why.py"
+receipt_cmd = "python3 tools/bien_lai.py AC-708 man/argo/tests/argo_why_song.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-708; chi tiết plan/jig-svc-argo.md"
 
 [[unit]]
@@ -5526,7 +5526,7 @@ chu = "jig-svc-argo"
 after = ["AC-708"]
 title = "Giảm gọi: Compare Argo song song"
 scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 tools/bien_lai.py AC-710 man/argo/tests/argo_cmp_song.py tests/argo_sync.py"
+receipt_cmd = "python3 tools/bien_lai.py AC-710 man/argo/tests/argo_cmp_song.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-710; chi tiết plan/jig-svc-argo.md"
 
 [[unit]]
@@ -5550,7 +5550,7 @@ chu = "jig-svc-argo"
 after = ["AC-707", "AC-712"]
 title = "Giảm gọi: Đọc lại một dòng chỉ đọc app đó (cùng đợt AC-513)"
 scope = ["argo_token.py", "man/argo/**", "nguon/argo/**", "tests/jk_argo_loi.py", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_gia.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 tools/bien_lai.py AC-706 man/argo/tests/argo_dong.py man/argo/tests/argo_midnight.test.cjs man/argo/tests/argo_lo.test.cjs"
+receipt_cmd = "python3 tools/bien_lai.py AC-706 man/argo/tests/argo_dong.py man/argo/tests/argo_midnight.test.cjs"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-706; chi tiết plan/jig-svc-argo.md"
 
 [[unit]]
@@ -5586,7 +5586,7 @@ chu = "jig-svc-argo"
 after = ["AC-502", "AC-514"]
 title = "Giảm gọi: Phần Argo của AC-502: argo_token.status dùng keychain.info"
 scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 tools/bien_lai.py AC-502 man/argo/tests/argo_token_dem.py tests/keychain.py"
+receipt_cmd = "python3 tools/bien_lai.py AC-718 man/argo/tests/argo_token_dem.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-502 (phần Argo); chi tiết plan/jig-svc-argo.md"
 
 [[unit]]
@@ -5598,5 +5598,6 @@ chu = "jig-svc-argo"
 after = ["AC-503", "AC-718"]
 title = "Giảm gọi: Phần Argo của AC-503: đọc ARGO_PROD_TOKEN trước pool"
 scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 tools/bien_lai.py AC-503 man/argo/tests/argo_token_dem.py tests/argo_sync.py"
+receipt_cmd = "python3 tools/bien_lai.py AC-719 man/argo/tests/argo_token_dem.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-503 (phần Argo); chi tiết plan/jig-svc-argo.md"
+

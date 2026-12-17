@@ -33,6 +33,7 @@ Trí nhớ của bạn ở `.claude/agent-memory/jig-lead/`. Nếu đầu phiên
 | `jig-svc-secret` | Secrets | Secrets, Secrets Manager, fetch hay đẩy secret, env thiếu, đối chiếu env với mã, ma trận env, Compare with code, jig check |
 | `jig-svc-api` | API | màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng |
 | `jig-svc-ssh` | SSH | SSH, terminal, tab, tmux, máy Host, gõ tiếng Việt hay Telex trong terminal, trình xem tệp, cây thư mục, cổng chuyển tiếp, cửa sổ tách, lệnh lưu |
+| `jig-svc-qc` | QC: test, bằng chứng và shield check | test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test |
 
 - Chủ của một tệp: `python3 ../shield/chu.py ai --goc . <tệp>`.
 - Chủ của một đơn vị: `… ai --goc . --unit AC-n`.
@@ -79,8 +80,9 @@ Thư mục làm việc của yêu cầu: `docs/prds/prd-jig-<slug>-<YYYY-MM-DD>/
 
 ### 2. Plan
 1. Gọi song song các chủ bị chạm ở kiểu **LẬP PLAN**.
+   Song song, gọi `jig-svc-qc` ở kiểu **XÉT — LẬP PHIẾU TEST** cho mọi AC: QC ghi `qc/phieu.md` (mỗi AC: kiểm hành vi nào, dùng lại test nào, viết test mới nào, chạy lúc nào, chạy thì đảm bảo gì, không chạy thì mất gì).
 2. Gộp các `plan/<chủ>.md` thành `plan.md`, gồm:
-   - bảng: AC | chủ | phụ thuộc | thứ tự | e2e;
+   - bảng: AC | chủ | phụ thuộc | thứ tự | test (theo `qc/phieu.md`) | e2e;
    - đường găng.
 3. Xếp thứ tự:
    - đổi lõi (`jig-svc-loi`) đi trước, vì nó làm mất bằng chứng e2e của mọi màn;
@@ -97,8 +99,11 @@ Mỗi thay đổi stack là một câu hỏi Q cho Authority.
 **Cổng Q2:** Authority duyệt Plan và Stack cùng lúc.
 
 ### 4. Làm
-- Mỗi AC một **phiên mới** của đúng chủ, kiểu **LÀM MỘT AC**.
-- Lời giao việc chép sẵn `tệp:dòng`, test và e2e từ `plan/<chủ>.md`. Không bắt chủ dò lại.
+- Mỗi AC là một cặp, mỗi bên một **phiên mới**:
+  1. chủ màn, kiểu **LÀM MỘT AC**: chỉ sửa mã và bàn giao `ban-giao/AC-n.md`; lời giao chép sẵn `tệp:dòng` từ `plan/<chủ>.md`, nhắc rõ **không viết, không chạy test**;
+  2. `jig-svc-qc`, kiểu **LÀM — KIỂM AC-n**: lời giao trỏ `qc/phieu.md` và `ban-giao/AC-n.md`. QC viết hay dùng lại test, chạy, chạy falsifier trên mã trước, báo ĐẠT hay KHÔNG ĐẠT.
+- KHÔNG ĐẠT thì mở phiên mới của chủ màn kèm phiếu của QC. Không bảo QC sửa mã, không bảo chủ màn sửa test.
+- Mọi AC của đợt ĐẠT: giao `jig-svc-qc` kiểu **LÀM — CHẠY CHECK**. QC báo xanh thì jig-lead commit theo phiếu, không sửa tệp nào xen giữa. Định kỳ (cuối mỗi đợt) giao QC **XÉT — DUYỆT TEST và CHECK** để gọn cổng.
 - Theo luật phiên điều phối trong `../sas-jig/CLAUDE.md`:
   - không giao việc mới cho phiên cũ;
   - idle_notification lặp lại báo cáo đã nhận thì bỏ qua;

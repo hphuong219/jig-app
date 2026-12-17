@@ -1,0 +1,1005 @@
+--- a/argo_token.py
++++ b/argo_token.py
+@@ -371,17 +371,40 @@
+         print(json.dumps({"loi": "argo"}))
+ 
+ 
+-def app_table(tag: str, env: str, repos: list[str]) -> None:
++def one_row(A, env: str, tag: str, repos: list[str], ten: str, err: io.StringIO) -> tuple[dict, list] | None:
++    """AC-706 (FR-317): đọc lại một dòng theo tên = GET /applications/<ten> thay cho cả danh sách. Trả ({ten: app}, [(repo, ten)]) khi app đó đúng là một dòng
++    của repos theo luật bảng (rows_of); None khi phải đọc cả danh sách: app không còn (404, hay 403 mà Argo thật trả cho app không có, E-A3), hay không còn khớp.
++    Lỗi khác (phiên hết, Argo hỏng) đi ra như SystemExit như đường cũ. Phân loại theo stderr của riêng request này (E-A7)."""
++    mark = len(err.getvalue())
++    try:
++        i = read_app(A, env, ten)
++    except SystemExit as e:
++        if error_kind(e.code, err.getvalue()[mark:]) in ("quyen", "khong-app"):
++            return None
++        raise
++    if not isinstance(i, dict) or (i.get("metadata") or {}).get("name") != ten:
++        return None
++    names = rows_of(A, {ten: i}, env, tag, repos)[0]
++    return ({ten: i}, names) if [n for _, n in names] == [ten] else None
++
++
++def app_table(tag: str, env: str, repos: list[str], ten: str = "") -> None:
+     """FR-192 GET /argo/bang: app của một env kèm tóm tắt resource-tree (pod, ReplicaSet, Secret). Chỉ đọc. In một dòng JSON.
+-    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod."""
++    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod.
++    ten (AC-706): chỉ dòng của app đó, 2 request (app, tree); app không còn thì đọc cả danh sách trong cùng lệnh. Đường theo tên không cập nhật trung/khong (B-7)."""
+     from concurrent.futures import ThreadPoolExecutor
+     err = io.StringIO()
+     try:
+         with contextlib.redirect_stderr(err):
+             A = client(env)
+-            d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
+-            items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
+-            names, duplicate, none = rows_of(A, items, env, tag, repos)
++            one = one_row(A, env, tag, repos, ten, err) if ten else None
++            if one:
++                items, names = one
++                duplicate, none = {}, []
++            else:
++                d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
++                items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
++                names, duplicate, none = rows_of(A, items, env, tag, repos)
+             rows = [{**one_app(A, items[n], r), "repo": r} for r, n in names]
+ 
+             def tree(row):
+@@ -909,6 +932,15 @@
+     return next((n for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet" and n.get("name") == name), None)
+ 
+ 
++def app_health(A, env: str, app: str) -> dict:
++    """AC-513 (FR-193): health và sync của app cho dòng đang chạy việc ghi (xoa-xem … app, một GET app khi bước đổi). Đọc hỏng thì {}: việc chờ pod vẫn theo tree."""
++    try:
++        st = read_app(A, env, app).get("status") or {}
++    except SystemExit:
++        return {}
++    return {"health": str((st.get("health") or {}).get("status") or ""), "sync": str((st.get("sync") or {}).get("status") or "")}
++
++
+ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
+     """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
+     của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
+@@ -925,7 +957,7 @@
+                     x["rs"] = owner_of(n, "ReplicaSet")
+                 return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
+                                          "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
+-                                         "cay": tree_summary(nodes)}))
++                                         "cay": tree_summary(nodes), **({"app": app_health(A, env, app)} if rest[:1] == ("app",) else {})}))
+             yes = can_delete(A, env, read_app(A, env, app), app)
+             if cmd == "xoa-ke-hoach":
+                 return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
+@@ -1038,8 +1070,9 @@
+     if sys.argv[1:2] == ["log-dich"]:  # AC-512: env app pod -> {ns, containers}
+         log_target(sys.argv[2], sys.argv[3], sys.argv[4])
+         sys.exit(0)
+-    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
+-        app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
++    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env [--ten app] repo… (AC-706: --ten tách trước danh sách repo theo vị trí)
++        _ten = sys.argv[5] if sys.argv[4:5] == ["--ten"] and len(sys.argv) > 5 else ""
++        app_table(sys.argv[2], sys.argv[3], sys.argv[6:] if _ten else sys.argv[4:], _ten)
+         sys.exit(0)
+     if sys.argv[1:2] == ["app-tim"]:  # AC-550 (FR-290): tag env,env… repo… (env cùng một cụm); q không vào argv
+         app_find(sys.argv[2], [e for e in sys.argv[3].split(",") if e], sys.argv[4:])
+--- a/man/argo/cau/__init__.py
++++ b/man/argo/cau/__init__.py
+@@ -27,7 +27,7 @@
+     ("GET", "/argo/log"): lambda h, q: h._json(argo_log.view(q1(q, "app"), q1(q, "pod"), q1(q, "c"), q1(q, "prev") == "1", q1(q, "full") == "1", doc=True)),  # FR-165: Pod logs, chỉ đọc
+     ("GET", "/argo/xoa/tien-do"): lambda h, q: h._json(argo_xoa.progress(q1(q, "id"))),  # FR-166: tiến độ của một việc xoá
+     ("GET", "/argo/trang-thai"): lambda h, q: h._json(login.argo_view()),
+-    ("GET", "/argo/bang"): lambda h, q: h._json(argo.table(q1(q, "env"), "moi" in q, q1(q, "repo"))),  # FR-192: bảng một env kèm pod, ReplicaSet, Secret (resource-tree), token theo cụm; repo=: một dòng (FR-193)
++    ("GET", "/argo/bang"): lambda h, q: h._json(argo.table(q1(q, "env"), "moi" in q, q1(q, "repo"), q1(q, "app"))),  # FR-192: bảng một env kèm pod, ReplicaSet, Secret (resource-tree), token theo cụm; repo=: một dòng (FR-193); app=: đọc theo tên (AC-706)
+     ("GET", "/argo/tim"): lambda h, q: h._json(argo.tim(q1(q, "env"), q1(q, "q"), "moi" in q)),  # AC-550 (FR-290): tìm app của cụm theo chữ, chỉ đọc, không Activity
+     ("GET", "/argo/links"): lambda h, q: h._json(argo.links(q1(q, "app"))),  # FR-196: Service nội bộ và HTTPRoute (managed-resources)
+     ("GET", "/argo/quyen"): lambda h, q: h._json(argo.quyen(q1(q, "env"), "moi" in q)),  # AC-380 (C-PROD-2): can-i sync, delete từng app của env cụm prod
+--- a/man/argo/cau/argo.py
++++ b/man/argo/cau/argo.py
+@@ -217,20 +217,25 @@
+     return child("app-xem", env.lower(), app) if env else {"loi": "khong-app"}
+ 
+ 
++def drop_tables(env: str) -> None:
++    """AC-706: sau một việc ghi, bỏ đệm bảng của env: khoá cả bảng argo-bang:ENV và mọi khoá một repo, một app (argo-bang:ENV:repo, argo-bang:ENV:repo:app).
++    Hai lời gọi, không một tiền tố trần «argo-bang:ENV», để env khác cùng đầu chữ không bao giờ khớp."""
++    runner.delete_buffer("argo-bang:" + env)
++    runner.delete_buffer("argo-bang:" + env + ":", starts=True)
++
++
+ def hard_refresh(app: str) -> dict:
+     """FR-217 (AC-328): Hard refresh một app = GET app ?refresh=hard (Argo bỏ đệm manifest, đọc lại Git và cụm). Không kế hoạch, không gõ env, không ghi gì
+     lên cụm, không vào Activity (Q-5): chỉ một dòng log cầu. Cụm PROD dùng token Argo PROD của Keychain như mọi đường đọc (FR-237: không chặn)."""
+     at = find_app(app)
+     if not at:
+         return refusal("khong-app")
+-    repo, env = at
++    _, env = at
+     if to_chuc.cluster_state("argo", env)["not_set"]:
+         return refusal("chua-dat")
+     k = child("app-xem", env.lower(), app, "cung", limit=90)
+     activity.log_event("ARGO-REFRESH", env, app, k.get("loi") or "ok")
+-    runner.delete_buffer("argo-bang:" + env)  # dòng của app đọc lại theo Argo vừa làm mới
+-    if repo:
+-        runner.delete_buffer("argo-bang:" + env + ":" + repo)
++    drop_tables(env)  # dòng của app đọc lại theo Argo vừa làm mới
+     runner.delete_buffer("argo-aws:" + app)  # AC-707: khoá AWS đọc lại theo Argo vừa làm mới
+     if k.get("loi"):
+         return {**refusal(k["loi"]), "app": app, "env": env}
+@@ -258,7 +263,7 @@
+     res = "ok" if not kind else "khong_ro" if kind == "khong-ro" else "tu_choi" if kind in ("quyen", "dang-nhap") else "loi"  # AC-389: 401/403 là Argo từ chối danh tính này
+     activity.log_action("argo-sync", res, env=p["env"], repo=p["repo"], doi_tuong=p["app"], ref=p["ban"][:40], **write_source(p["env"]))
+     runner.delete_buffer("argo-app")
+-    runner.delete_buffer("argo-bang:" + p["env"])
++    drop_tables(p["env"])
+     runner.delete_buffer("argo-aws:" + p["app"])  # AC-707 (E-0.10): Sync có thể đổi ExternalSecret
+     if kind == "quyen":  # AC-380: Argo trả 403 cho sync: nút Sync của app tắt 5 phút, sync_plan từ chối
+         can_i_put(p["env"], p["app"], "sync", False, hoc=True)
+@@ -556,7 +561,7 @@
+     """[es, ns, group, version] của dòng app trong đệm bảng còn hạn (chỉ đọc runner.memory, không gọi Argo); thiếu một phần hay không có dòng thì []."""
+     hit = _member(app)
+     now = time.time()
+-    for key in ["argo-bang:" + env] + (["argo-bang:" + env + ":" + hit[0]] if hit and hit[1] == env and hit[0] else []):
++    for key in ["argo-bang:" + env] + ([f"argo-bang:{env}:{hit[0]}", f"argo-bang:{env}:{hit[0]}:{app}"] if hit and hit[1] == env and hit[0] else []):  # AC-706: cả dòng đọc theo tên
+         got = runner.memory.get(runner.counter_lock(key))
+         if not got or got[0] <= now or not isinstance(got[1], dict):
+             continue
+@@ -587,8 +592,23 @@
+ TABLE_TTL = 20
+ 
+ 
+-def table(env: str, new: bool = False, only: str = "") -> dict:
+-    """only: chỉ dòng của một repo (trang đọc lại một dòng đang chạy việc ghi để hiện pod và health thật giữa các bước, FR-193), không đụng đệm của cả bảng."""
++def _pods(xs) -> list:
++    """Pod của một dòng bảng theo khuôn trang (table và tiến độ việc ghi AC-513 dùng chung), đã che."""
++    return [{"ten": clean(x.get("ten"), 253), "tt": clean(x.get("tt"), 60), "ready": bool(x.get("ready")), "khoi_dong": int(x.get("khoi_dong") or 0),
++             "luc": clean(x.get("luc"), 40), "rs": clean(x.get("rs"), 253)} for x in xs or [] if isinstance(x, dict)]
++
++
++def tree_row(t: dict) -> dict:
++    """AC-513 (FR-193): phần resource-tree của một dòng (tree_summary của xoa-xem) theo khuôn trường của table(), đã che; ns rỗng thì không có (trang giữ ns cũ)."""
++    out = {f: clean(t.get(f), 253) for f in ("rs", "deploy", "secret", "es", "es_ns", "es_nhom", "es_ban")}
++    out.update(so_secret=int(t.get("so_secret") or 0), pods=_pods(t.get("pods")), **({"ns": clean(t["ns"], 253)} if t.get("ns") else {}))
++    return out
++
++
++def table(env: str, new: bool = False, only: str = "", app: str = "") -> dict:
++    """only: chỉ dòng của một repo (trang đọc lại một dòng đang chạy việc ghi để hiện pod và health thật giữa các bước, FR-193), không đụng đệm của cả bảng.
++    app (AC-706, FR-317): trang đọc lại một dòng sau khi ghi một app; chỉ dùng khi ánh xạ argo-tv nói app là dòng của (only, env) này (E-A1), không thì bỏ:
++    tiến trình con đọc theo tên (GET app + tree, không danh sách), khoá đệm argo-bang:ENV:repo:app."""
+     e = str(env or "").strip().upper()
+     if e not in [str(x).upper() for x in envs()]:
+         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
+@@ -600,8 +620,10 @@
+     if st["not_set"]:
+         return {**head, **src, "loi": "chua-dat", "cau": cum.NOT_SET_TEXT, "luc": time.strftime("%H:%M")}
+ 
++    ten = app if only and app and _member(app) == (only, e) else ""  # E-A1: tên trang gửi chỉ vào argv khi khớp ánh xạ của Project
++
+     def fetch():
+-        k = child("app-bang", du_an.tag(), e.lower(), *([only] if only else sorted(du_an.USED)), limit=120, env=e)
++        k = child("app-bang", du_an.tag(), e.lower(), *(["--ten", ten] if ten else []), *([only] if only else sorted(du_an.USED)), limit=120, env=e)
+         if k.get("loi"):
+             return {**head, **refusal(str(k["loi"])), "luc": time.strftime("%H:%M")}
+         apps = []
+@@ -612,14 +634,12 @@
+             apps.append({**{f: clean(a.get(f), 253) for f in ("ten", "sync", "health", "luc", "tag", "ban", "ai", "ns", "rs", "deploy", "secret", "es", "es_ns", "es_nhom", "es_ban", "du_an_argo")},
+                          "repo": repo, "nhom": str(config.SERVICES.get(repo) or ""),  # SERVICES: repo -> nhóm (boundaries, experiences)
+                           "chu": clean(a.get("chu"), 300), "dang": bool(a.get("dang")),
+-                         "so_secret": int(a.get("so_secret") or 0), "cay_loi": str(a.get("cay_loi") or ""),
+-                         "pods": [{"ten": clean(x.get("ten"), 253), "tt": clean(x.get("tt"), 60), "ready": bool(x.get("ready")), "khoi_dong": int(x.get("khoi_dong") or 0),
+-                                   "luc": clean(x.get("luc"), 40), "rs": clean(x.get("rs"), 253)} for x in a.get("pods") or [] if isinstance(x, dict)]})
++                         "so_secret": int(a.get("so_secret") or 0), "cay_loi": str(a.get("cay_loi") or ""), "pods": _pods(a.get("pods"))})
+         return {**head, "apps": apps, "trung": k.get("trung") or {}, "khong": k.get("khong") or [], "luc": time.strftime("%H:%M"), "tag": du_an.tag()}
+     at = du_an.state()
+-    k = runner.memo("argo-bang:" + e + (":" + only if only else ""), TABLE_TTL, fetch, new)
+-    _remember([(a.get("repo"), e, a.get("ten")) for a in k.get("apps") or [] if isinstance(a, dict)], k, at,
+-              "argo-bang:" + e + (":" + only if only else ""), TABLE_TTL)  # AC-511, kể cả khi chỉ một repo (only)
++    lock = "argo-bang:" + e + (":" + only if only else "") + (":" + ten if ten else "")
++    k = runner.memo(lock, TABLE_TTL, fetch, new)
++    _remember([(a.get("repo"), e, a.get("ten")) for a in k.get("apps") or [] if isinstance(a, dict)], k, at, lock, TABLE_TTL)  # AC-511, kể cả khi chỉ một repo (only) hay một app
+     return {**k, **src}
+ 
+ 
+--- a/man/argo/cau/argo_xoa.py
++++ b/man/argo/cau/argo_xoa.py
+@@ -194,10 +194,13 @@
+     j, done = jobs[job_id], []
+     env, app = p["env"].lower(), p["app"]
+ 
++    want = [False]  # AC-513: bước vừa đổi thì lần look() kế đọc thêm health của app (một GET app); giữa bước chỉ tree
++
+     def step(i: int, func):
+         s, t = j["buoc"][i], time.time()
+         with jobs_lock:
+             s["tt"] = "dang"
++        want[0] = True
+         try:
+             text = func(s)
+         except Stop as e:
+@@ -209,9 +212,17 @@
+         done.append(s["ten"])
+ 
+     def look() -> dict:
+-        k = argo.child("xoa-xem", env, app)
++        health, want[0] = want[0], False
++        k = argo.child("xoa-xem", env, app, *(["app"] if health else []))
+         if k.get("loi") == "quyen":
+             raise Stop("dung", "Argo refused to show this app (HTTP 403).", True)
++        if isinstance(k.get("cay"), dict):  # AC-513 (FR-193): trang vẽ dòng từ tiến độ, không đọc bảng giữa bước; thay cả object dưới khoá
++            cay = argo.tree_row(k["cay"])
++            x = k.get("app") if isinstance(k.get("app"), dict) else {}
++            with jobs_lock:
++                j["cay"] = cay
++                if x.get("health"):
++                    j["app"] = {"health": argo.clean(x.get("health"), 60), "sync": argo.clean(x.get("sync"), 60)}
+         return k
+ 
+     def delete(kind: str, name: str):
+@@ -327,7 +338,7 @@
+             activity.log_action("argo-delete", "tu_choi" if refused else result, env=p["env"], repo=p["repo"], doi_tuong=app, ref=", ".join(([p["secret"]] if p["secret"] else []) + p["pods"] + ([p["rs"]] if p.get("rs") else [])),
+                                 ghi_chu=KINDS[p["viec"]], **argo.write_source(p["env"]))
+             runner.delete_buffer("argo-app")
+-            runner.delete_buffer("argo-bang:" + p["env"])
++            argo.drop_tables(p["env"])  # AC-706: cả bảng, mọi khoá một repo, một app của env
+             runner.delete_buffer("argo-why:" + app)
+             runner.delete_buffer("argo-aws:" + app)  # AC-707: khoá AWS của dòng (Reload secrets) đọc lại
+             runner.delete_buffer("argo-logdich:" + app)  # AC-512: pod đã xoá không còn là đích của Pod logs
+--- a/man/argo/tests/TESTS
++++ b/man/argo/tests/TESTS
+@@ -7,6 +7,7 @@
+ man/argo/tests/argo_why_song.py
+ man/argo/tests/argo_cmp_song.py
+ man/argo/tests/argo_aws.py
++man/argo/tests/argo_dong.py
+ man/argo/tests/argo_prod.py
+ man/argo/tests/argo_tim.py
+ man/argo/tests/argo_quyen.test.cjs
+--- a/man/argo/tests/argo_midnight.test.cjs
++++ b/man/argo/tests/argo_midnight.test.cjs
+@@ -64,6 +64,7 @@
+   PROD: { env: 'PROD', cum: 'prod', url: '', not_set: true, token: { cum: 'prod', co: false, con_phut: 0, not_set: true }, loi: 'chua-dat', cau: 'Argo PROD: Not set. Add its address in Setup › General.', luc: '10:44' } };
+ let logDai = null; // AC-515: Show full trả log này ({dong, gio})
+ let awsTra = null; // AC-707: đáp của GET /argo/vi-sao?phan=aws (null: khoá AWS của order-svc, app khác rỗng)
++let hoan = null; // AC-706: (đường, query) → Promise giữ lời đáp, hay null
+ let tienDo = []; let live = null; let giuaBang = null; // giuaBang: Argo giữa các bước của việc ghi, trả cho GET /argo/bang?repo=
+ const WHY = { ten: 'sit-pay-order-svc', env: 'SIT', health: 'Degraded', sync: 'OutOfSync', ban: 'a'.repeat(40), chu: 'progress deadline', op: { pha: 'Failed', chu: 'one or more objects failed', bat_dau: '', xong: '', ai: 'lan', hong: [] },
+   hong: [{ kind: 'Pod', ten: 'order-svc-7f9c-xk2lp', health: 'Degraded', chu: 'CrashLoopBackOff' }], loi_hong: '', canh: [], loi_canh: 'Your Argo account cannot read events of this app.',
+@@ -80,6 +81,7 @@
+   if (p === '/setup/prod') { coGoi.push(coArgo); return json({ ds: [{ nguon: 'argo', trang_thai: coArgo ? 'san_sang' : 'khong_dung', co: coArgo, sua: 'setup:prod:argo' }], co: { argo: coArgo } }); }
+   goi.push([o.method || 'GET', p, body || Object.fromEntries(q), (o.headers || {})['X-Jig-Project'] || '']);
+   const da = (o.headers || {})['X-Jig-Project'];
++  if (hoan) { const w = hoan(p, q); if (w) await w; } // AC-706: test giữ một lời đáp (load chậm, đọc dòng chậm)
+   if (p === '/argo/bang' && da) return json(da === 'pay' ? { ...bang.SIT, luc: '10:40', apps: [{ ...SIT[1], ten: 'sit-pay-ledger' }] } : { loi: 'qua-gio', cau: 'Argo did not answer in time.' });
+   if (p === '/argo/bang' && q.get('repo') && giuaBang) return json(giuaBang);
+   if (p === '/argo/bang') return json(bang[q.get('env')] || { loi: 'env', cau: 'This project has no such environment.' });
+@@ -316,30 +318,54 @@
+   assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Argo sync finished. sit-pay-order-svc runs rc-1.2.0.'));
+ });
+ 
+-test('FR-193 việc ghi đang chạy: giữa các bước đọc lại riêng dòng đó (GET /argo/bang?repo=…&moi=1), dòng vẽ pod và health của Argo lúc đó; xong thì đọc lại cả bảng', async () => {
++test('FR-193, AC-513, AC-706 việc ghi một app: giữa bước vẽ dòng từ cây trong tiến độ (không GET /argo/bang); xong thì đúng 1 GET /argo/bang?repo=…&app=…&moi=1, 0 GET cả bảng', async () => {
+   const R = '[data-app="|sit-pay-order-svc"]';
+   if (!$(`${R} .ag-detail`)) { $(`${R} .ag-exp`).click(); await ngat(4); }
+   goi.length = 0; khoa();
+-  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'dang' }] }];
+-  giuaBang = { ...bang.SIT, apps: [{ ...SIT[0], health: 'Progressing', pods: [pod('order-svc-7f9c-n3wpd', false, 'ContainerCreating'), SIT[0].pods[1]] }] };
++  const cay = { rs: 'order-svc-7f9c', deploy: 'order-svc', secret: 'order-svc-env', es: 'order-svc', so_secret: 1, pods: [pod('order-svc-7f9c-n3wpd', false, 'ContainerCreating'), SIT[0].pods[1]] };
++  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'dang' }], cay, app: { health: 'Progressing', sync: 'OutOfSync' } }];
++  giuaBang = { ...bang.SIT, apps: [{ ...SIT[0], health: 'Healthy', pods: [pod('order-svc-7f9c-n3wpd', true), SIT[0].pods[1]] }] }; // Argo lúc việc xong (đọc một dòng)
+   bam($(`${R} [data-a=delpod]`));
+   const m = await cho('.backdrop .modal');
+   const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
+-  for (let i = 0; i < 40 && !goi.some(([, p, b]) => p === '/argo/bang' && b.repo); i++) await ngat(3);
+-  await ngat(8);
+-  assert.ok(goi.some(([x, p, b]) => x === 'GET' && p === '/argo/bang' && b.env === 'SIT' && b.repo === 'order-svc' && b.moi === '1'), 'đọc lại một dòng, bỏ đệm');
+-  assert.ok(!goi.some(([, p, b]) => p === '/argo/bang' && !b.repo), 'giữa việc không đọc lại cả bảng');
++  for (let i = 0; i < 40 && goi.filter(([, p]) => p === '/argo/xoa/tien-do').length < 3; i++) await ngat(3);
++  assert.ok(!goi.some(([, p]) => p === '/argo/bang'), 'giữa bước có cây trong tiến độ: không GET /argo/bang nào');
+   const r = $(R);
+-  assert.ok(txt(r.querySelector('.ag-health')).startsWith('Progressing')); assert.equal(r.querySelector('.ag-why'), null, 'health của Argo lúc đó: hết Degraded, không còn Why?');
++  assert.ok(txt(r.querySelector('.ag-health')).startsWith('Progressing'), 'health của app trong tiến độ'); assert.equal(r.querySelector('.ag-why'), null);
+   assert.deepEqual(r.querySelectorAll('.ag-pod').map((x) => [txt(x.querySelector('.ag-ell')), txt(x.querySelector('.ag-bad,.ag-wait,.muted'))]), [['order-svc-7f9c-n3wpd', 'ContainerCreating'], ['order-svc-7f9c-q8r2m', 'Running']]);
+   assert.equal(txt(r.querySelector('.ag-pods .mono')), '1/2'); assert.ok(r.querySelector('.ag-prog'), 'khung tiến độ còn');
+   tienDo = [{ xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
+   for (let i = 0; i < 40 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
+-  assert.ok(goi.some(([, p, b]) => p === '/argo/bang' && !b.repo && b.moi === '1'), 'việc xong: đọc lại cả bảng');
+-  assert.ok(txt($(`${R} .ag-health`)).startsWith('Degraded'), 'bảng đọc lại cuối việc thay dòng đọc giữa việc');
++  await ngat(6);
++  const bg = goi.filter(([m2, p]) => m2 === 'GET' && p === '/argo/bang');
++  assert.deepEqual(bg.map(([, , b]) => b), [{ env: 'SIT', repo: 'order-svc', app: 'sit-pay-order-svc', moi: '1' }], 'cuối việc một app: đúng một lần đọc dòng theo tên, không đọc cả bảng');
++  assert.ok(txt($(`${R} .ag-health`)).startsWith('Healthy'), 'dòng vẽ theo lần đọc dòng cuối việc');
++  assert.ok(doc.querySelectorAll('.toast').some((t) => /sit-pay-order-svc · Delete a pod finished\. 2\/2 pods Ready\./.test(txt(t))), 'toast đếm pod theo dòng vừa đọc');
+   giuaBang = null; giu.mo(); await ngat(6);
+   for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
+   assert.equal($(`${R} .ag-prog`), null);
++  bam($('[data-a=refresh]')); await ngat(20);
++});
++
++test('FR-193 cầu cũ (tiến độ không có cây): giữa bước vẫn đọc lại riêng dòng (GET /argo/bang?repo=…&moi=1, không app=)', async () => {
++  const R = '[data-app="|sit-pay-order-svc"]';
++  if (!$(`${R} .ag-detail`)) { $(`${R} .ag-exp`).click(); await ngat(4); }
++  goi.length = 0; khoa();
++  tienDo = [{ xong: false, buoc: [{ ten: 'Delete pod', tt: 'xong' }, { ten: 'New pod is Ready', tt: 'dang' }] }];
++  giuaBang = { ...bang.SIT, apps: [{ ...SIT[0], health: 'Progressing', pods: [pod('order-svc-7f9c-n3wpd', false, 'ContainerCreating'), SIT[0].pods[1]] }] };
++  bam($(`${R} [data-a=delpod]`));
++  const m = await cho('.backdrop .modal');
++  const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
++  for (let i = 0; i < 40 && !goi.some(([, p, b]) => p === '/argo/bang' && b.repo); i++) await ngat(3);
++  await ngat(8);
++  assert.ok(goi.some(([x, p, b]) => x === 'GET' && p === '/argo/bang' && b.repo === 'order-svc' && !b.app && b.moi === '1'), 'đọc lại một dòng giữa bước');
++  assert.ok(txt($(R).querySelector('.ag-health')).startsWith('Progressing'));
++  tienDo = [{ xong: true, ket_qua: 'ok', buoc: [{ tt: 'xong' }, { tt: 'xong' }, { tt: 'xong' }] }];
++  for (let i = 0; i < 40 && !/Finished/.test(txt($(`${R} .ag-prog-head`) || { textContent: '' })); i++) await ngat(3);
++  assert.ok(!goi.some(([, p, b]) => p === '/argo/bang' && !b.repo), 'không đọc cả bảng');
++  giuaBang = null; giu.mo(); await ngat(6);
++  for (let i = 0; i < 20 && $(`${R} .ag-prog`); i++) await ngat(3);
++  bam($('[data-a=refresh]')); await ngat(20);
+ });
+ 
+ test('FR-197 (AC-290) Why?: drawer 640, đọc khi mở (M-A5), ba ô, Last sync, Unhealthy resources, Out of sync, nguyên nhân ở pod kèm dòng log cuối, 403 events, nút; Delete Secret only (M-A10)', async () => {
+@@ -790,3 +816,102 @@
+     assert.equal(JIG.env, 'SIT', 'thêm tab không tự chọn PROD');
+   } finally { bang.PROD = goc; coArgo = true; await moLai(true, 'SIT'); }
+ });
++
++// ── AC-706 (FR-317, B-7): ghi MỘT app thì chỉ dòng đó đọc lại (GET /argo/bang?env&repo&app&moi=1); dòng khác, /bang Jenkins, /argo/quyen không đọc lại ──
++const giu1 = () => { let r; const p = new Promise((x) => { r = x; }); return { p, tha: r }; };
++const bangGet = () => goi.filter(([m, p]) => m === 'GET' && p === '/argo/bang').map(([, , b]) => b);
++const node_ = (ten) => $(`[data-app="|${ten}"]`);
++
++test('AC-706 Hard refresh một app: 0 GET cả bảng, 1 GET dòng theo tên; dòng khác giữ đúng phần tử, không đổi theo Argo; không /bang, không /argo/quyen', async () => {
++  const goc = bang.SIT;
++  try {
++    await moLai(true, 'SIT');
++    const khac = node_('sit-pay-cart'), khac2 = node_('sit-pay-order-svc');
++    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-cart' ? { ...x, health: 'Degraded' } : x.ten === 'sit-pay-ledger' ? { ...x, tag: 'rc-9.9.9' } : x)) }; // Argo đổi dòng khác giữa hai lần đọc
++    goi.length = 0;
++    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
++    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(14);
++    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'ledger', app: 'sit-pay-ledger', moi: '1' }], 'Hard refresh một app đọc cả bảng hay đọc dòng sai');
++    assert.ok(!goi.some(([, p]) => p === '/bang' || p === '/argo/quyen'), 'B-7: không /bang Jenkins, không /argo/quyen');
++    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-9.9.9', 'dòng vừa làm mới vẽ theo lần đọc dòng');
++    assert.equal(node_('sit-pay-cart'), khac, 'phần tử dòng khác bị thay'); assert.equal(node_('sit-pay-order-svc'), khac2);
++    assert.ok(txt(node_('sit-pay-cart').querySelector('.ag-health')).startsWith('Progressing'), 'dòng khác đổi theo Argo: đã đọc cả bảng');
++    assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Hard refresh of sit-pay-ledger finished.'));
++  } finally { bang.SIT = goc; await moLai(true, 'SIT'); }
++});
++
++test('AC-706 Sync một app: từ POST tới toast 0 GET cả bảng; toast mang tag mới của lần đọc dòng', async () => {
++  const goc = bang.SIT;
++  try {
++    await moLai(true, 'SIT');
++    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-order-svc' ? { ...x, tag: 'rc-1.3.0', sync: 'Synced' } : x)) };
++    goi.length = 0;
++    bam($('[data-app="|sit-pay-order-svc"] .ag-sync'));
++    const m = await cho('.backdrop .modal');
++    const g = m.querySelector('[data-gate]'); g.value = 'SIT'; g.dispatchEvent(suKien('input')); bam(m.querySelectorAll('.modal-foot .btn')[1]);
++    for (let i = 0; i < 40 && !doc.querySelectorAll('.toast').some((t) => /Argo sync finished\. sit-pay-order-svc runs rc-1\.3\.0/.test(txt(t))); i++) await ngat(3);
++    assert.ok(doc.querySelectorAll('.toast').some((t) => txt(t) === 'Argo sync finished. sit-pay-order-svc runs rc-1.3.0.'), 'toast không mang tag mới');
++    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'order-svc', app: 'sit-pay-order-svc', moi: '1' }], 'Sync một app đọc cả bảng');
++  } finally { bang.SIT = goc; await moLai(true, 'SIT'); }
++});
++
++test('AC-706 dòng sau ghi không treo: app bị xoá (lần đọc dòng không có app) thì đọc cả bảng một lần', async () => {
++  try {
++    await moLai(true, 'SIT');
++    giuaBang = { ...bang.SIT, apps: [] }; goi.length = 0;
++    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
++    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(20);
++    assert.deepEqual(bangGet().map((b) => !!b.app), [true, false], 'không có dòng: đúng một lần đọc cả bảng sau lần đọc dòng');
++    assert.equal(JIG.argo.JOBS.size, 0); assert.equal(node_('sit-pay-ledger').querySelector('.badge.run'), null, 'dòng không treo Refreshing');
++    assert.doesNotMatch(txt(el()), /cannot read this app/);
++  } finally { giuaBang = null; await moLai(true, 'SIT'); }
++});
++
++test('AC-706 E-A4: load() chậm (bắt đầu trước) về sau lần đọc dòng thì không đè dòng mới; E-A6: Refresh hay đổi env giữa lúc đọc dòng thì kết quả dòng bỏ', async () => {
++  const goc = bang.SIT;
++  try {
++    await moLai(true, 'SIT');
++    // E-A4: load giữ, Hard refresh xong trong lúc đó; dòng của lượt đọc dòng (Healthy, rc-2) thắng dòng của load (bảng cũ)
++    let h = giu1();
++    hoan = (p, q) => (p === '/argo/bang' && !q.get('repo') ? h.p : null);
++    bam($('[data-a=refresh]')); await ngat(4);
++    giuaBang = { ...goc, apps: [{ ...SIT[1], tag: 'rc-2' }] };
++    await JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
++    h.tha(); hoan = null; await ngat(20);
++    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-2', 'load cũ về sau đè dòng mới');
++    assert.equal(txt(node_('sit-pay-cart').querySelector('.ag-tag')), 'rc-0.9.1');
++    bam($('[data-a=refresh]')); await ngat(20);
++    // E-A6: lần đọc dòng giữ; Refresh (lượt mới) đọc bảng có rc-3 rồi lần đọc dòng (rc-2) về: dòng giữ rc-3
++    bang.SIT = { ...goc, apps: goc.apps.map((x) => (x.ten === 'sit-pay-ledger' ? { ...x, tag: 'rc-3' } : x)) };
++    h = giu1();
++    hoan = (p, q) => (p === '/argo/bang' && q.get('app') ? h.p : null);
++    const xong = JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
++    bam($('[data-a=refresh]')); await ngat(20);
++    h.tha(); hoan = null; await xong; await ngat(10);
++    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-3', 'lần đọc dòng cũ hơn lượt Refresh mà vẫn vẽ');
++    // đổi env giữa lúc đọc dòng: không vẽ gì vào env mới
++    h = giu1();
++    hoan = (p, q) => (p === '/argo/bang' && q.get('app') ? h.p : null);
++    const xong2 = JIG.argo.hardRefresh({ ...SIT[1], env: 'SIT' }); await ngat(4);
++    await moiEnv('PT');
++    h.tha(); hoan = null; await xong2; await ngat(10);
++    assert.equal(JIG.env, 'PT'); assert.equal(rows().length, 0, 'env PT không có dòng của SIT');
++    await moiEnv('SIT');
++  } finally { hoan = null; giuaBang = null; bang.SIT = goc; await moLai(true, 'SIT'); }
++});
++
++test('AC-706 E-A5: repo có hai app (trung) thì chỉ đúng app được ghi đổi; app kia còn trong bảng, giữ phần tử', async () => {
++  const goc = bang.SIT;
++  try {
++    const hai = { ...SIT[1], ten: 'sit-pay-ledger-2', rs: 'ledger2-1a', pods: [pod('ledger2-1a-zzzzz', true)] };
++    bang.SIT = { ...goc, apps: [...goc.apps, hai], trung: { ledger: 2 } };
++    await moLai(true, 'SIT');
++    const n2 = node_('sit-pay-ledger-2'); assert.ok(n2);
++    giuaBang = { ...bang.SIT, apps: [{ ...SIT[1], tag: 'rc-5' }] }; goi.length = 0;
++    bam($('[data-app="|sit-pay-ledger"] [data-a=more]')); await ngat(2);
++    bam(doc.querySelector('.ag-pop [data-act=hard]')); await ngat(14);
++    assert.deepEqual(bangGet(), [{ env: 'SIT', repo: 'ledger', app: 'sit-pay-ledger', moi: '1' }]);
++    assert.equal(txt(node_('sit-pay-ledger').querySelector('.ag-tag')), 'rc-5');
++    assert.equal(node_('sit-pay-ledger-2'), n2, 'app kia của repo bị vẽ lại'); assert.ok(rows().includes('sit-pay-ledger-2'));
++  } finally { giuaBang = null; bang.SIT = goc; await moLai(true, 'SIT'); }
++});
+--- a/man/argo/tests/argo_lo.test.cjs
++++ b/man/argo/tests/argo_lo.test.cjs
+@@ -670,6 +670,27 @@
+   assert.doesNotMatch(txt(dong('cart')), /Not started/, 'Refresh bỏ dấu của lô đã xong');
+ });
+ 
++test('AC-513 (FR-275) lô Restart 3 app xong cả: GET /argo/bang?moi=1 cả bảng đúng 1 lần (sau vòng, trước toast tổng); giữa bước tiến độ có cây thì không GET /argo/bang?repo=', async () => {
++  await doiEnv('SIT');
++  await chon('order', 'ledger', 'cart');
++  lai(); cauXoa();
++  const tienDo = traLoi['/argo/xoa/tien-do'];
++  traLoi['/argo/xoa/tien-do'] = (b) => ({ ...tienDo(b), cay: { rs: 'x-2', pods: [{ ten: 'x-2-a', tt: 'Running', ready: true, khoi_dong: 0, luc: '', rs: 'x-2' }], so_secret: 0 }, app: { health: 'Progressing', sync: 'Synced' } });
++  bam(nut('rs')); await ngat(20);
++  bam(go(hop(), 'SIT')); await ngat(10);
++  XONG['ke-rs-sit-pay-order'] = 'ok'; await ngat(30);
++  XONG['ke-rs-sit-pay-ledger'] = 'ok'; await ngat(30);
++  XONG['ke-rs-sit-pay-cart'] = 'ok'; await ngat(30);
++  assert.equal(busy(), '');
++  assert.match(toastCuoi(), /Restart pods of 3 apps on SIT: 3 ok, 0 failed, 0 skipped, 0 not started\./);
++  const bg = goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang');
++  assert.equal(bg.filter(([, , b]) => b.moi === '1' && !b.repo).length, 1, `lô Restart 3 app đọc cả bảng ${bg.filter(([, , b]) => !b.repo).length} lần (phải 1)`);
++  assert.equal(bg.filter(([, , b]) => b.repo).length, 0, 'lô: không đọc dòng nào (giữa bước có cây, cuối việc quiet)');
++  const iBang = goi.findIndex(([m, p, b]) => m === 'GET' && p === '/argo/bang' && !b.repo), iCuoi = goi.findIndex(([m, p, b]) => p === '/argo/xoa/tien-do' && b.id === 'job-ke-rs-sit-pay-cart' && XONG['ke-rs-sit-pay-cart']);
++  assert.ok(iBang > iCuoi, 'đọc bảng sau app cuối xong');
++  await boChon();
++});
++
+ test('FR-217 (AC-324) falsifier env: W.nhanEnv đổi env giữa lúc chuyển sang app 2 (POST giữ treo) → app 2, app 3 vẫn gửi xac_nhan SIT; bận suốt lúc chuyển; xong cả lô thì một toast tổng', async () => {
+   await doiEnv('SIT');
+   bang.SIT = { ...bang.SIT, apps: SIT.map((x) => ({ ...x, secret: x.repo + '-env', es: x.repo, so_secret: 1 })) };
+@@ -856,6 +877,7 @@
+   const t = [...doc.querySelectorAll('.toast')].pop();
+   assert.ok(t.querySelector('[data-toast-act]') && t.querySelector('[data-toast-close]'), 'toast có nút Details và nút đóng');
+   assert.ok(![...doc.querySelectorAll('.toast')].some((x) => /Argo sync finished/.test(txt(x))), 'lô không toast từng app');
++  assert.equal(goi.filter(([m, p, b]) => m === 'GET' && p === '/argo/bang' && b.moi === '1' && !b.repo).length, 1, 'AC-513: lô Sync vẫn đọc cả bảng đúng một lần');
+   assert.deepEqual(MAC, [['Sync of 5 apps on SIT', '4 ok, 1 failed, 0 skipped, 0 not started. sit-pay-web: Argo refused the sync: permission denied.']]);
+   const ds = await chiTiet();
+   assert.equal(ds.length, 5, 'hộp Details 5 dòng');
+--- a/man/argo/tests/do_tang_toc.py
++++ b/man/argo/tests/do_tang_toc.py
+@@ -275,7 +275,26 @@
+         TREE[A] = old
+ 
+ 
+-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
++def ac_706():
++    """Đọc lại sau khi ghi một app (AC-706) và lô Restart (AC-513). Cách cũ: trang đọc cả bảng (/argo/bang?moi=1: danh sách + tree mỗi app); giữa bước đọc
++    dòng ?repo= (danh sách + tree). Cách mới: /argo/bang?repo&app&moi=1 (app + tree, không danh sách); giữa bước cây đi trong tiến độ (xoa-xem: tree, thêm app khi
++    bước đổi); lô Restart đọc bảng một lần sau vòng thay vì sau mỗi app."""
++    A = APPS[0]
++    with du_an.scope(du_an.code()):
++        dem("bảng SIT (nạp, argo-tv ấm)", lambda: argo.table("SIT"))
++        repo = next(x["repo"] for x in argo.table("SIT")["apps"] if x["ten"] == A)
++        dem("cách cũ: Hard refresh + đọc cả bảng", lambda: (argo.hard_refresh(A), argo.table("SIT", True))[1])
++        dem("Hard refresh + đọc dòng theo tên (AC-706)", lambda: (argo.hard_refresh(A), argo.table("SIT", True, repo, A))[1])
++        dem("cách cũ: sau Sync đọc cả bảng", lambda: argo.table("SIT", True))
++        dem("sau Sync đọc dòng theo tên (AC-706)", lambda: argo.table("SIT", True, repo, A))
++        dem("cách cũ: giữa bước đọc dòng ?repo=", lambda: argo.table("SIT", True, repo))
++        dem("giữa bước: xoa-xem (cây trong tiến độ, AC-513)", lambda: argo.child("xoa-xem", "sit", A))
++        dem("bước đổi: xoa-xem … app (AC-513)", lambda: argo.child("xoa-xem", "sit", A, "app"))
++        dem("cách cũ: lô Restart 3 app, đọc bảng sau mỗi app", lambda: [argo.table("SIT", True) for _ in APPS][-1])
++        dem("lô Restart 3 app, đọc bảng một lần (AC-513)", lambda: argo.table("SIT", True))
++
++
++AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
+ 
+ try:
+     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)
+--- a/man/argo/tests/trang_thai.cjs
++++ b/man/argo/tests/trang_thai.cjs
+@@ -108,8 +108,8 @@
+       return rt.fulfill({ response: r, body: html });
+     }
+     if (p === '/argo/bang') {
+-      const k = bang(giuaViec(M, job), now), only = u.searchParams.get('repo');
+-      return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only) } : k);
++      const k = bang(giuaViec(M, job), now), only = u.searchParams.get('repo'), ten = u.searchParams.get('app'); // AC-706: app= đọc một dòng theo tên
++      return json(rt, only ? { ...k, apps: k.apps.filter((x) => x.repo === only && (!ten || x.ten === ten)) } : k);
+     }
+     if (p === '/argo/vi-sao' && a && u.searchParams.get('phan') === 'aws') return json(rt, { ten: a.ten, env: a.env, aws: a.aws || '' }); // AC-707: mở rộng dòng chỉ đọc khoá AWS
+     if (p === '/argo/vi-sao' && a) return json(rt, viSao(a, now));
+--- a/man/argo/trang/argo.js
++++ b/man/argo/trang/argo.js
+@@ -475,6 +475,7 @@
+ 
+     // ── Đọc bảng của env (FR-192): GET /argo/bang?env= (cầu đọc app và resource-tree, đệm 20 giây) ──
+     let turn = 0;
++    const FRESH = new Map(); // AC-706: keyOf → {t, row}: dòng readRow đọc sau ghi ở lượt t (turn lúc gọi)
+     async function load(fresh) {
+       closePop();
+       const my = ++turn, E = JIG.env;
+@@ -497,6 +498,9 @@
+       D.ok = good.length > 0;
+       D.err = D.ok ? null : (parts[0] && parts[0].k) || { loi: 'argo' };
+       D.rows = good.flatMap((x) => (x.k.apps || []).map((a) => ({ ...a, env: E, p: x.p, url: x.k.url, aws: AWS.get((x.p ? x.p.ma : '') + '|' + a.ten) || '' })));
++      // AC-706 (E-A4): dòng readRow đọc sau ghi trong chính lượt này (bắt đầu sau khi lượt này gửi) mới hơn dòng của lượt: giữ nó; mục của lượt cũ bỏ
++      D.rows = D.rows.map((r) => { const f = FRESH.get(keyOf(r)); return f && f.t >= my ? { ...r, ...f.row } : r; });
++      FRESH.forEach((f, k) => { if (f.t < my) FRESH.delete(k); });
+       const first = (good[0] || parts[0] || {}).k || {};
+       const prod = E === 'PROD', pc = !prod && parts.some((x) => x.k && x.k.cum === 'prod'); // FR-237: PREPROD uses PROD: mọi ghi gõ «PROD»
+       drawToken(first.token, first);
+@@ -718,16 +722,23 @@
+     $('[data-cmp]').addEventListener('click', (e) => { if (e.target.closest('[data-a=retry]')) drawCmp(); });
+ 
+     // ── Việc ghi trên dòng: kế hoạch của cầu, hộp xác nhận như prototype, tiến độ thật ──
+-    // FR-193: giữa các bước của việc ghi, đọc lại riêng dòng đó (GET /argo/bang?repo=, bỏ đệm) để pod và health trên dòng là của Argo lúc đó
+-    // (pod cũ mất, pod mới ContainerCreating, app Progressing) như prototype vẽ, không phải bảng đọc trước khi chạy
+-    async function readRow(a) {
+-      const E = a.env, k = await get(a.p && a.p.ma, `/argo/bang?env=${q(E)}&repo=${q(a.repo || a.ten)}&moi=1`);
+-      const job = JOBS.get(keyOf(a));
+-      if (!el.isConnected || E !== JIG.env || !k || k.loi || !job || job.done) return; // việc đã xong thì bảng đọc lại cuối việc mới là dữ liệu đúng
+-      const x = (k.apps || []).find((y) => y.ten === a.ten), i = D.rows.findIndex((y) => keyOf(y) === keyOf(a));
+-      if (!x || i < 0) return;
+-      D.rows[i] = { ...D.rows[i], ...x };
+-      redrawRow(D.rows[i]);
++    // FR-193: đọc lại riêng một dòng (GET /argo/bang?repo=, bỏ đệm). Giữa các bước của việc ghi khi cầu cũ chưa trả cây trong tiến độ (AC-513); opt.sauGhi
++    // (AC-706, B-7): sau khi ghi MỘT app (Hard refresh, Sync, Restart/Reload/Delete pod một app) thay cho đọc cả bảng: thêm app= (cầu đọc theo tên), không đòi
++    // việc còn chạy. Chụp turn, không tăng (không huỷ load đang chạy); load mới hơn đã bắt đầu thì bỏ kết quả. Dòng khác, /bang Jenkins, /argo/quyen không đụng.
++    async function readRow(a, opt = {}) {
++      const E = a.env, t = turn, key = keyOf(a);
++      const k = await get(a.p && a.p.ma, `/argo/bang?env=${q(E)}&repo=${q(a.repo || a.ten)}${opt.sauGhi ? `&app=${q(a.ten)}` : ''}&moi=1`);
++      const job = JOBS.get(key);
++      if (!el.isConnected || E !== JIG.env || turn !== t) return; // E-A6: đổi env, workspace (load mới) giữa lúc đọc
++      if (!opt.sauGhi && (!k || k.loi || !job || job.done)) return; // giữa việc: việc đã xong thì lần đọc cuối việc mới là dữ liệu đúng
++      const x = k && !k.loi ? (k.apps || []).find((y) => y.ten === a.ten) : null, i = D.rows.findIndex((y) => keyOf(y) === key);
++      if (!x) { if (opt.sauGhi) await load(true); return; } // E-A3: app bị xoá hay đọc hỏng: đọc cả bảng một lần, dòng không treo
++      const row = { ...(i >= 0 ? D.rows[i] : a), ...x };
++      if (opt.sauGhi) FRESH.set(key, { t, row });
++      if (i < 0) return;
++      D.rows[i] = row;
++      redrawRow(row);
++      if (opt.sauGhi) fillCommits([row]);
+     }
+     // opt.quiet (lô, AC-324): không toast từng app, toast tổng của lô báo. Trả {kq: ok | dung | loi, note} ngay khi việc xong (khung giữ 2,2 giây chạy riêng)
+     async function follow(a, b, opt = {}) {
+@@ -750,11 +761,14 @@
+           b.note = b.fail ? [x.cau, x.nguyen_nhan && `${x.nguyen_nhan.cau}: ${x.nguyen_nhan.ly_do}. ${x.nguyen_nhan.goi_y || ''}`].filter(Boolean).join(' ') : '';
+           break;
+         }
++        const i = D.rows.findIndex((y) => keyOf(y) === key);
++        if (x.cay && i >= 0) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) }; // AC-513: cầu đọc cây (và health khi bước đổi) trong tiến độ
+         const cur = findApp(key); ve(key);
+-        if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }
++        if (!x.cay && cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); } // cầu cũ: tiến độ không có cây
+       }
+       if (!b.fail) b.at = b.steps.length;
+-      if (el.isConnected) await load(true); // rời màn: không đọc bảng (màn mở sau tự đọc)
++      // rời màn: không đọc (màn mở sau tự đọc). Lô (quiet): không đọc, runBatch đọc bảng một lần cuối lô (AC-513). Một app: hỏng thì cả bảng, xong thì một dòng (AC-706)
++      if (el.isConnected && !opt.quiet) { if (b.fail) await load(true); else await readRow(findApp(key) || a, { sauGhi: true }); }
+       const cur = findApp(key) || a, n = ve(key);
+       if (b.fail) { // khung dừng ở lại tới lần đọc kế
+         if (!opt.quiet) { JIG.toast(`<b>${esc(a.ten)}</b> · ${esc(b.title)} stopped. ${esc(b.note)}`, 'err'); macNote(`${b.title} ${a.ten} on ${a.env}: stopped`, b.note); }
+@@ -914,7 +928,7 @@
+       JOBS.set(key, b); redrawRow(a);
+       const { end, op, t0 } = await syncWatch(a, k);
+       b.done = true; JOBS.delete(key);
+-      await load(true);
++      await readRow(findApp(key) || a, { sauGhi: true }); // AC-706: chỉ dòng này; toast lấy tag sau khi đọc
+       const cur = findApp(key) || a, n = redrawRow(cur);
+       if (!end) { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b> is still not finished after 5 minutes. Open the app in Argo to see why.`, 'warn'); return; }
+       if (op.pha !== 'Succeeded') { JIG.toast(`Argo sync of <b>${esc(a.ten)}</b>: ${esc(String(op.pha || '').toLowerCase())}. ${esc(op.chu || '')}`, 'err'); macNote(`${a.ten} on ${a.env}: ${op.pha}`, 'Argo sync finished.'); return; }
+@@ -936,7 +950,7 @@
+     }
+     async function hardRefresh(a) {
+       const r = await refreshOne(a);
+-      if (el.isConnected) await load(true);
++      if (el.isConnected) { if (r && r.ok) await readRow(findApp(keyOf(a)) || a, { sauGhi: true }); else await load(true); } // AC-706: xong thì một dòng, lỗi thì cả bảng
+       if (!r || !r.ok) { if (signedOut(r)) endedToast(); else JIG.toast(esc(why_(r)), 'err'); return; }
+       JIG.toast(`Hard refresh of <b>${esc(a.ten)}</b> finished.`, 'ok');
+     }
+@@ -1064,6 +1078,7 @@
+           kq.push({ x, kq: (r && r.kq) || 'loi', note: x.note });
+           if (x.tt !== 'ok') stop = x;
+         }
++        if (el.isConnected) await load(true); // AC-513: follow của lô (quiet) không đọc bảng; đọc một lần cho cả lô
+         if (kq.some((r) => r.kq === 'phien')) endedToast();
+         batchDone(kind, kq, E);
+         return { kind, E, kq };
+--- a/tests/jk_argo_loi.py
++++ b/tests/jk_argo_loi.py
+@@ -59,7 +59,7 @@
+     ("T8 đóng Pod logs không huỷ Live tail", "man/argo/trang/argo.js", "onClose: () => stopLive(),", "onClose: () => {},"),
+     ("T9 Previous run không bật sẵn khi pod có restart (M-A4)", "man/argo/trang/argo.js", "const prevOn = (p) => p.khoi_dong > 0 && !p.ready;", "const prevOn = () => false;"),
+     ("T11 build vừa xong không nháy", "man/jenkins/trang/jenkins.js", "changed.forEach((j) => { j.flash = true; });", ""),
+-    ("T12 việc ghi đang chạy không đọc lại dòng giữa các bước (FR-193)", "man/argo/trang/argo.js", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; readRow(cur); }", "if (cur && el.isConnected && b.at !== seen) { seen = b.at; }"),
++    ("T12 việc ghi đang chạy không vẽ dòng từ cây trong tiến độ (FR-193, AC-513)", "man/argo/trang/argo.js", "if (x.cay && i >= 0) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) };", "if (false) D.rows[i] = { ...D.rows[i], ...x.cay, ...(x.app || {}) };"),
+     ("T13 ⋯ của dòng Argo là icon nét, không phải icon tô của prototype (D-07)", "man/argo/trang/argo.js", "aria-haspopup=\"menu\">${icon('more-fill')}</button>", "aria-haspopup=\"menu\">${icon('more')}</button>"),
+     ("C27 PREPROD đi cụm PROD mà gõ «PREPROD» vẫn ghi được (FR-237, AC-381)", "man/argo/cau/argo.py", 'return "PROD" if to_chuc.cluster(env) == "prod" else str(env or "").upper()', 'return str(env or "").upper()'),
+     ("T10 giờ log theo UTC (M-A3)", "man/argo/trang/argo.js", "${p(d.getHours())}:${p(d.getMinutes())}", "${p(d.getUTCHours())}:${p(d.getUTCMinutes())}"),
+@@ -71,6 +71,11 @@
+     ("T16 Restart one by one gửi việc xoá ReplicaSet (D-37)", "man/argo/trang/argo.js", "const k = await plan(a, 'restart'); if (!k) return;", "const k = await plan(a, 'rs'); if (!k) return;"),
+     ("C28 việc ghi báo xong trước khi ghi Activity, bỏ đệm (FR-193)", "man/argo/cau/argo_xoa.py", "        try:\n            activity.log_action(\"argo-delete\"", "        j[\"xong\"] = True\n        try:\n            activity.log_action(\"argo-delete\""),
+     ("C29 Why? song song dùng stderr chung, lẫn câu lỗi giữa các phần (AC-708, D-130)", "argo_token.py", "                loi.rieng.buf = buf = io.StringIO()\n", "                buf = err\n"),
++    # AC-706, AC-513 (FR-317, FR-275): đọc lại một dòng chỉ đọc app đó
++    ("T17 app= không khớp ánh xạ argo-tv vẫn đi đường theo tên (AC-706, E-A1)", "man/argo/cau/argo.py", "ten = app if only and app and _member(app) == (only, e) else \"\"", "ten = app if only and app else \"\""),
++    ("T18 đọc dòng sau ghi đòi việc còn chạy (AC-706)", "man/argo/trang/argo.js", "if (!opt.sauGhi && (!k || k.loi || !job || job.done)) return;", "if (!k || k.loi || !job || job.done) return;"),
++    ("C30 đọc theo tên chỉ lùi về danh sách khi 404, 403 thành lỗi (AC-706, E-A3)", "argo_token.py", "err.getvalue()[mark:]) in (\"quyen\", \"khong-app\"):", "err.getvalue()[mark:]) == \"khong-app\":"),
++    ("C31 bỏ đệm bảng sau ghi không theo tiền tố, còn khoá một repo, một app (AC-706)", "man/argo/cau/argo.py", "    runner.delete_buffer(\"argo-bang:\" + env + \":\", starts=True)\n", ""),
+ ]
+ SKIP_DIRS = shutil.ignore_patterns(".git", "node_modules", "docs", ".shield", ".sas-jig", "build", "__pycache__", "spike", "*.png", "skills")
+ # nhanh trước: lỗi bị bắt sớm thì không chạy các test chậm. Test node có trần 120 giây mỗi ca và 1 GB bộ nhớ: lỗi cài làm trang đợi mãi thì ca đó đỏ,
+@@ -78,7 +83,8 @@
+ NODE = ["node", "--max-old-space-size=1024", "--test", "--test-timeout=120000"]
+ TESTS = [[sys.executable, "tests/jenkins_bang.py"], [sys.executable, "tests/argo_commit.py"], [*NODE, "man/jenkins/tests/jenkins_midnight.test.cjs"], [*NODE, "man/argo/tests/argo_midnight.test.cjs"],
+          [sys.executable, "man/argo/tests/argo_cau_midnight.py"], [sys.executable, "tests/argo_hoi.py"], [sys.executable, "tests/argo_why.py"], [sys.executable, "tests/argo_log.py"],
+-         [sys.executable, "tests/argo_xoa.py"], [sys.executable, "man/argo/tests/argo_why_song.py"]]
++         [sys.executable, "tests/argo_xoa.py"], [sys.executable, "man/argo/tests/argo_why_song.py"], [sys.executable, "man/argo/tests/argo_dong.py"],
++         [*NODE, "--test-force-exit", "man/argo/tests/argo_lo.test.cjs"]]
+ 
+ MA = ("AC-255", "AC-312")  # đơn vị chấm trong .shield/units.toml: lỗi cố ý bị bắt hết
+ chon = set(sys.argv[1:])
+--- /dev/null
++++ b/man/argo/tests/argo_dong.py
+@@ -0,0 +1,348 @@
++#!/usr/bin/env python3
++"""argo_dong.py — AC-706 + AC-513 (PRD giảm gọi, FR-317, FR-275): đọc lại một dòng chỉ đọc app đó; việc ghi đang chạy không đọc bảng giữa bước.
++
++    python3 man/argo/tests/argo_dong.py
++
++Cầu Argo (man/argo/cau) và argo_token.py (tiến trình con app-bang, app-xem, xoa-xem, xoa) chạy thật với skill argo của repo (bo-skill/argo) và một Argo giả
++trên 127.0.0.1 đếm request theo đường (GET danh sách /api/v1/applications khác GET /api/v1/applications/<tên>). Không mạng ngoài 127.0.0.1, không Keychain
++thật: HOME, DEVOPS_TOOL_HOME, PATH trỏ vào thư mục tạm (xoá khi xong).
++- (a) argo-tv ấm: table(E, True, repo, app) có GET danh sách, > 2 request hay > 1 tiến trình con là sai; dòng khác dòng của cả bảng là sai;
++      hard_refresh rồi đọc dòng: khác 1 GET ?refresh=hard + 2 là sai;
++- (b) argo-tv rỗng (E-A2): đi đường cũ, đúng 1 GET danh sách, dòng đúng;
++- (c) app= không khớp ánh xạ (repo khác, tên lạ): có GET theo tên hay tên vào argv là sai;
++- (d) app bị xoá: 404 và 403 đều rơi về danh sách trong cùng con; loi là sai. 500 của GET theo tên: loi argo (không lùi);
++- (e) sau hard_refresh, sync_run, argo_xoa cuối việc: còn argo-bang:E, argo-bang:E:repo, argo-bang:E:repo:app là sai; khoá env khác cùng đầu chữ mất là sai;
++- (f) anh.rollout (JK-ARGO) có --ten trong argv là sai;
++- (g) AC-513: xoa-xem … app có app.health; việc xoá pod: progress() giữa việc có cay (pod mới); GET app của xoa-xem khác 1 lần cho một lần đổi bước,
++      hay có GET danh sách trong việc, là sai.
++"""
++import base64
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++import threading
++import time
++import urllib.parse
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++
++G = Path(__file__).resolve().parent.parent.parent.parent
++sys.path.insert(0, str(G))
++T = Path(tempfile.mkdtemp(prefix="jig-argo-dong-"))
++LOCK = threading.Lock()
++GOI = []  # (phương thức, đường, query)
++uid = [0]
++LIST = "/api/v1/applications"
++
++
++def iso(s):
++    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))
++
++
++def app(ten, health="Healthy"):
++    return {"metadata": {"name": ten}, "spec": {"project": "cfm", "destination": {"namespace": "sit"}, "source": {"targetRevision": "main", "path": "k8s"}},
++            "status": {"sync": {"status": "Synced", "revision": "f" * 40}, "health": {"status": health}, "summary": {"images": [f"reg/{ten.split('-', 2)[2]}:rc-1.0.0"]},
++                       "operationState": {"phase": "Succeeded", "finishedAt": iso(300), "startedAt": iso(320), "operation": {"initiatedBy": {"username": "lan"}}}}}
++
++
++def pod(ten, health="Healthy", rs="x"):
++    uid[0] += 1
++    return {"kind": "Pod", "version": "v1", "group": "", "name": ten, "namespace": "sit", "uid": f"u{uid[0]}", "createdAt": iso(60), "health": {"status": health},
++            "parentRefs": [{"kind": "ReplicaSet", "name": rs, "namespace": "sit", "group": "apps"}], "info": [{"name": "Restart Count", "value": "0"}]}
++
++
++def cay(base):
++    uid[0] += 1
++    return [{"kind": "Deployment", "version": "v1", "group": "apps", "name": base, "namespace": "sit", "uid": f"d{uid[0]}", "health": {"status": "Healthy"}},
++            {"kind": "ReplicaSet", "version": "v1", "group": "apps", "name": base + "-7f9c", "namespace": "sit", "uid": f"r{uid[0]}", "createdAt": iso(600)},
++            pod(base + "-7f9c-aaaaa", rs=base + "-7f9c")]
++
++
++A1, A2, A3 = "sit-cfm-bff-portal", "sit-cfm-conversation", "sit-cfm-marketplace-web"
++STORE, TREE = {}, {}
++MODE = {}  # "khac": mã cho GET app không có trong STORE (mặc định 404); "app:<tên>": mã của GET app đó
++
++
++def dung_lai():
++    MODE.clear()
++    with LOCK:
++        for a in (A1, A2, A3):
++            STORE[a] = app(a)
++            TREE[a] = cay(a.split("-", 2)[2])
++
++
++class H(BaseHTTPRequestHandler):
++    protocol_version = "HTTP/1.1"
++
++    def log_message(self, *a):
++        pass
++
++    def tra(self, code, body):
++        b = json.dumps(body).encode()
++        self.send_response(code)
++        self.send_header("Content-Length", str(len(b)))
++        self.end_headers()
++        self.wfile.write(b)
++
++    def do_GET(self):
++        u = urllib.parse.urlparse(self.path)
++        with LOCK:
++            GOI.append(("GET", u.path, u.query))
++        if u.path == LIST:
++            return self.tra(200, {"items": list(STORE.values())})
++        if u.path.startswith("/api/v1/account/can-i/"):
++            return self.tra(200, {"value": "yes"})
++        n = u.path.removeprefix(LIST + "/").split("/")
++        tail = n[1] if len(n) > 1 else ""
++        if not tail and MODE.get("app:" + n[0]):
++            return self.tra(MODE["app:" + n[0]], {"message": "boom"})
++        if n[0] not in STORE:
++            return self.tra(MODE.get("khac", 404), {"message": "permission denied" if MODE.get("khac") == 403 else "not found"})
++        if tail == "resource-tree":
++            with LOCK:
++                return self.tra(200, {"nodes": [dict(x) for x in TREE[n[0]]]})
++        if tail in ("managed-resources", "events"):
++            return self.tra(200, {"items": []})
++        if tail == "resource":
++            return self.tra(200, {"manifest": json.dumps({"spec": {"containers": [{"name": "app"}]}, "status": {"containerStatuses": []}})})
++        return self.tra(200, STORE[n[0]])
++
++    def do_DELETE(self):
++        u = urllib.parse.urlparse(self.path)
++        q = dict(urllib.parse.parse_qsl(u.query))
++        n = u.path.removeprefix(LIST + "/").split("/")
++        with LOCK:
++            GOI.append(("DELETE", u.path, u.query))
++            old = next((x for x in TREE[n[0]] if x["kind"] == q.get("kind") and x["name"] == q.get("resourceName")), None)
++            if not old:
++                return self.tra(404, {"message": "not found"})
++            TREE[n[0]].remove(old)
++            moi = pod(old["name"].rsplit("-", 1)[0] + "-moi" + str(uid[0]), "Progressing", old["parentRefs"][0]["name"])
++            TREE[n[0]].append(moi)
++
++        def san():
++            time.sleep(0.6)
++            with LOCK:
++                moi["health"] = {"status": "Healthy"}
++        threading.Thread(target=san, daemon=True).start()
++        return self.tra(200, {})
++
++    def do_POST(self):
++        with LOCK:
++            GOI.append(("POST", urllib.parse.urlparse(self.path).path, ""))
++        self.rfile.read(int(self.headers.get("Content-Length") or 0))
++        return self.tra(200, {})
++
++
++sv = ThreadingHTTPServer(("127.0.0.1", 0), H)
++sv.daemon_threads = True
++threading.Thread(target=sv.serve_forever, daemon=True).start()
++
++shutil.copytree(G / "bo-skill/argo", T / "goc/.skills/argo")
++(T / "goc/devops.env").write_text("")
++(T / "bin").mkdir()
++(T / "bin/security").write_text("#!/bin/sh\nexit 44\n")
++(T / "bin/security").chmod(0o755)
++(T / "argo.token").write_text("x." + base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 7200, "sub": "np"}).encode()).decode().rstrip("=") + ".y")
++for k in ("ARGO_PROD_URL", "ARGO_URL", "ARGO_PROD_TOKEN", "ARGO_NONPROD_TOKEN", "HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "JIG_PREPROD_USES"):
++    os.environ.pop(k, None)
++os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"), CAU_AWS_PY=str(T / "khong-co.py"),
++                  CAU_ARGO_TOKEN=str(T / "argo.token"), ARGO_NONPROD_URL=f"http://127.0.0.1:{sv.server_port}", JIG_SECURITY_BIN=str(T / "bin/security"),
++                  CAU_TO_CHUC_TEP=str(T / "cfg/to-chuc.json"), PATH=str(T / "bin") + ":" + os.environ["PATH"], NO_PROXY="127.0.0.1")
++CON = []
++_popen = subprocess.Popen
++
++
++class Popen(_popen):
++    def __init__(self, a, *k, **kw):
++        with LOCK:
++            CON.append([str(x) for x in (a if isinstance(a, (list, tuple)) else [a])])
++        super().__init__(a, *k, **kw)
++
++
++subprocess.Popen = Popen
++
++import du_an  # noqa: E402
++from cau import runner  # noqa: E402
++from man.argo.cau import argo, argo_xoa  # noqa: E402
++from nguon.argo import anh  # noqa: E402
++
++argo_xoa.POLL, argo_xoa.POD_WAIT = 0.05, 10
++FAIL = []
++
++
++def check(ok, msg):
++    print(("ok  " if ok else "SAI ") + msg)
++    if not ok:
++        FAIL.append(msg)
++
++
++def dem(f):
++    """(kết quả, request Argo f gây ra, argv tiến trình con)."""
++    with LOCK:
++        g0, c0 = len(GOI), len(CON)
++    k = f()
++    with LOCK:
++        return k, GOI[g0:], CON[c0:]
++
++
++def ten_get(g, a):
++    return [x for x in g if x[0] == "GET" and x[1] == LIST + "/" + a]
++
++
++def ds(g):
++    return [x for x in g if x[0] == "GET" and x[1] == LIST]
++
++
++def bang_con(c):
++    return [x for x in c if "app-bang" in x]
++
++
++def co(key):
++    got = runner.memory.get(runner.counter_lock(key))
++    return bool(got)
++
++
++def am():
++    """Bảng cả env vừa đọc: argo-tv ấm (10 phút), rồi đệm bảng nguội như đã quá 20 giây."""
++    argo.table("SIT", True)
++    runner.delete_buffer("argo-bang:SIT")
++
++
++try:
++    with du_an.scope(du_an.code()):
++        dung_lai()
++        ca = argo.table("SIT", True)
++        full = {x["ten"]: x for x in ca.get("apps") or []}
++        check(set(full) >= {A1, A2, A3} and not ca.get("loi"), f"tiền đề: bảng SIT có {sorted(full)}")
++        repo1 = full[A1]["repo"]
++
++        # (a) argo-tv ấm: đúng 2 request (app, tree), 1 con có --ten, không GET danh sách
++        runner.delete_buffer("argo-bang:SIT")
++        k, g, c = dem(lambda: argo.table("SIT", True, repo1, A1))
++        check(not k.get("loi") and [x["ten"] for x in k.get("apps") or []] == [A1], f"(a) đọc dòng theo tên ra đúng dòng {A1}: {[x.get('ten') for x in k.get('apps') or []]} {k.get('loi')}")
++        check(len(g) == 2 and len(ten_get(g, A1)) == 1 and not ds(g), f"(a) argo-tv ấm: {len(g)} request {[x[1].rsplit('/', 1)[-1] for x in g]} (phải 2: app, tree; 0 danh sách)")
++        c = bang_con(c)
++        check(len(c) == 1 and "--ten" in c[0] and c[0][c[0].index("--ten") + 1:] == [A1, repo1], f"(a) một con app-bang có --ten {A1} rồi đúng repo: {[x[-4:] for x in c]}")
++        row = (k.get("apps") or [{}])[0]
++        check({f: row.get(f) for f in full[A1]} == full[A1], "(a) dòng theo tên giống dòng của cả bảng (mọi trường, kể cả es_ns, es_nhom, es_ban)")
++        check(co(f"argo-bang:SIT:{repo1}:{A1}"), "(a) khoá đệm argo-bang:SIT:repo:app")
++        k, g, _ = dem(lambda: argo.table("SIT", False, repo1, A1))
++        check(len(g) == 0 and k.get("apps"), "(a) lần hai trong 20 s (không moi) trúng đệm, 0 request")
++        k, g, c = dem(lambda: (argo.hard_refresh(A1), argo.table("SIT", True, repo1, A1)))
++        hard = [x for x in g if "refresh=hard" in x[2]]
++        check(len(g) == 3 and len(hard) == 1 and not ds(g), f"(a) Hard refresh rồi đọc dòng: {len(g)} request (phải 1 ?refresh=hard + 2), {len(ds(g))} danh sách")
++
++        # (b) argo-tv rỗng: đường cũ, đúng 1 GET danh sách, dòng đúng
++        runner.delete_buffer("argo-tv")
++        runner.delete_buffer("argo-bang:SIT:", starts=True)
++        k, g, c = dem(lambda: argo.table("SIT", True, repo1, A1))
++        check(len(ds(g)) == 1 and not ten_get(g, A1) and not any("--ten" in x for x in c), f"(b) argo-tv rỗng: {len(ds(g))} GET danh sách, {len(ten_get(g, A1))} GET theo tên, argv {[x[-3:] for x in c]}")
++        check([x["ten"] for x in k.get("apps") or []] == [A1] and not k.get("loi"), "(b) dòng đúng")
++
++        # (c) app= không khớp ánh xạ: không GET theo tên, tên không vào argv
++        am()
++        repo2 = full[A2]["repo"]
++        for nhan, rp, a in (("repo khác", repo2, A1), ("tên lạ", repo1, "sit-cfm-la"), ("tên của env khác", repo1, "pt-cfm-bff-portal")):
++            k, g, c = dem(lambda rp=rp, a=a: argo.table("SIT", True, rp, a))
++            check(not ten_get(g, a) and not any("--ten" in x or a in x for x in c) and len(ds(g)) == 1, f"(c) {nhan}: {len(ten_get(g, a))} GET theo tên, argv {[x[-3:] for x in c]}")
++
++        # (d) app bị xoá: 404, 403 rơi về danh sách trong cùng con; 500 trả loi
++        for code in (404, 403):
++            dung_lai()
++            am()
++            repo3 = full[A3]["repo"]
++            with LOCK:
++                STORE.pop(A3)
++            MODE["khac"] = code
++            k, g, c = dem(lambda: argo.table("SIT", True, repo3, A3))
++            check(not k.get("loi") and len(bang_con(c)) == 1 and len(ten_get(g, A3)) == 1 and len(ds(g)) == 1 and not k.get("apps"),
++                  f"(d) app bị xoá ({code}): loi {k.get('loi')!r}, {len(bang_con(c))} con, {len(ten_get(g, A3))} GET tên, {len(ds(g))} danh sách, {len(k.get('apps') or [])} dòng")
++        dung_lai()
++        am()
++        MODE["app:" + A1] = 500
++        k, g, c = dem(lambda: argo.table("SIT", True, repo1, A1))
++        check(k.get("loi") == "argo" and not ds(g), f"(d) GET theo tên 500: loi {k.get('loi')!r}, {len(ds(g))} danh sách (không lùi)")
++        MODE.clear()
++
++        # (e) sau ghi: bỏ mọi khoá bảng của env, giữ khoá env khác cùng đầu chữ
++        def gieo():
++            argo.table("SIT", True)
++            argo.table("SIT", True, repo1)
++            argo.table("SIT", True, repo1, A1)
++            now = time.time()
++            with du_an.guard:
++                for key in ("argo-bang:SITX", "argo-bang:SITX:" + repo1, "argo-bang:PT", "argo-bang:PT:" + repo1):
++                    runner.memory[runner.counter_lock(key)] = (now + 60, {"apps": []})
++
++        def ghi_sync():
++            p = argo.sync_plan(A1)
++            return argo.sync_run(p.get("ma", ""), "SIT", "")
++
++        def ghi_xoa():
++            jid = "dong706"
++            with argo_xoa.jobs_lock:
++                argo_xoa.jobs[jid] = {"du_an": du_an.code(), "app": A1, "xong": False, "ket_qua": "", "cau": "", "buoc": [], "nguyen_nhan": None}
++            argo_xoa.work(jid, {"env": "SIT", "app": A1, "repo": repo1, "viec": "pod", "secret": "", "pods": [], "tat_ca": [], "rs": ""}, (du_an.code(), A1))
++            return argo_xoa.jobs[jid]
++
++        for ten, ghi in (("Hard refresh", lambda: argo.hard_refresh(A1)), ("Sync", ghi_sync), ("argo_xoa cuối việc", ghi_xoa)):
++            dung_lai()
++            gieo()
++            truoc = [co(x) for x in ("argo-bang:SIT", f"argo-bang:SIT:{repo1}", f"argo-bang:SIT:{repo1}:{A1}")]
++            r = ghi()
++            con = [x for x in ("argo-bang:SIT", f"argo-bang:SIT:{repo1}", f"argo-bang:SIT:{repo1}:{A1}") if co(x)]
++            giu = [x for x in ("argo-bang:SITX", "argo-bang:SITX:" + repo1, "argo-bang:PT", "argo-bang:PT:" + repo1) if co(x)]
++            check(all(truoc) and isinstance(r, dict) and (r.get("ok") or r.get("xong")) and not con, f"(e) {ten}: còn {con} (tiền đề {truoc})")
++            check(len(giu) == 4, f"(e) {ten}: khoá env khác giữ {giu}")
++
++        # (f) Jenkins cột Argo (anh.rollout) không đi đường theo tên
++        am()
++        k, g, c = dem(lambda: anh.rollout("SIT", [repo1], True))
++        check(bang_con(c) and not any("--ten" in x for x in c) and len(ds(g)) == 1, f"(f) anh.rollout: argv {[x[-3:] for x in bang_con(c)]}, {len(ds(g))} danh sách")
++
++        # (g) AC-513: xoa-xem … app; việc xoá pod mang cây trong tiến độ, một GET app cho một lần đổi bước
++        dung_lai()
++        x = argo.child("xoa-xem", "sit", A1, "app")
++        check((x.get("app") or {}).get("health") == "Healthy" and x.get("cay", {}).get("pods"), f"(g) xoa-xem … app: app {x.get('app')}")
++        x = argo.child("xoa-xem", "sit", A1)
++        check("app" not in x, "(g) xoa-xem không app: không GET app, không trường app")
++        old = TREE[A1][-1]["name"]
++        jid = "dong513"
++        steps = [{"ten": f"Delete pod {old}", "tt": "cho", "giay": None, "chu": ""}, {"ten": "New pod is Ready", "tt": "cho", "giay": None, "chu": ""}]
++        with argo_xoa.jobs_lock:
++            argo_xoa.jobs[jid] = {"du_an": du_an.code(), "app": A1, "xong": False, "ket_qua": "", "cau": "", "buoc": steps, "nguyen_nhan": None}
++        with LOCK:
++            g0, c0 = len(GOI), len(CON)
++        th = threading.Thread(target=lambda: argo_xoa.work(jid, {"env": "SIT", "app": A1, "repo": repo1, "viec": "pod", "secret": "", "pods": [old], "tat_ca": [old], "rs": ""},
++                                                           (du_an.code(), A1)), daemon=True)
++        th.start()
++        giua = None
++        end = time.time() + 15
++        while time.time() < end:
++            t = argo_xoa.progress(jid)
++            if not t.get("xong") and any("moi" in p["ten"] and not p["ready"] for p in (t.get("cay") or {}).get("pods") or []):
++                giua = t
++                break
++            time.sleep(0.02)
++        th.join(20)
++        cuoi = argo_xoa.progress(jid)
++        with LOCK:
++            g, c = GOI[g0:], CON[c0:]
++        check(giua is not None and (giua.get("app") or {}).get("health") == "Healthy", f"(g) progress() giữa việc có cay (pod mới chưa Ready) và app.health: {json.dumps(giua, ensure_ascii=False)[:200] if giua else None}")
++        check(cuoi.get("ket_qua") == "ok", f"(g) việc xong: {cuoi.get('ket_qua')} {cuoi.get('cau')}")
++        xem = [a for a in c if "xoa-xem" in a]
++        xem_app = [a for a in xem if a[-1] == "app"]
++        xoa = [a for a in c if "xoa" in a and "xoa-xem" not in a]
++        check(len(xem) >= 3 and len(xem_app) == 1, f"(g) {len(xem)} lần xoa-xem, {len(xem_app)} có app (một lần đổi bước có look: 1)")
++        check(len(ten_get(g, A1)) == len(xem_app) + len(xoa), f"(g) GET app: {len(ten_get(g, A1))} = xoa-xem app {len(xem_app)} + xoa {len(xoa)}")
++        check(not ds(g) and not bang_con(c), f"(g) trong việc: {len(ds(g))} GET danh sách, {len(bang_con(c))} con app-bang")
++finally:
++    sv.shutdown()
++    shutil.rmtree(T, ignore_errors=True)
++
++print(f"\n{len(FAIL)} sai" if FAIL else "\nargo_dong.py: tất cả đúng")
++sys.exit(1 if FAIL else 0)

@@ -17,6 +17,13 @@ ngoai = ["docs/**", "tests/**", "spike/**", "bo-mau/**", ".shield/**", ".sas-jig
 ten = "jig-lead"
 mo_ta = "Đầu dự án Jig: nhận yêu cầu, làm mịn PRD → Plan → Stack, chia việc cho chủ từng màn, giữ cổng Authority. Không tự sửa mã màn."
 
+# Có mục [qc] thì bật công tắc QC trong khuôn: chủ màn chỉ sửa mã và bàn giao, QC làm chủ test, falsifier và shield check (Authority 2026-12-17).
+[qc]
+ten = "jig-svc-qc"
+man = "QC: test, bằng chứng và shield check"
+tu_khoa = "test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test"
+mo_ta = "Làm chủ test của mọi màn: lập phiếu test lúc Plan, viết hay dùng lại test và kiểm sau khi chủ màn bàn giao, chạy shield check cuối đợt và duyệt cổng check, giữ bản đồ test docs/qc/ban-do-test.md."
+
 [[chu]]
 ten = "jig-svc-loi"
 tu_khoa = "cầu không chạy hay không lên, app Jig không mở, dựng app, cài đặt, phát hành, cập nhật tự động (Sparkle), CSP, cổng cầu"
