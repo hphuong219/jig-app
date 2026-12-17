@@ -7,6 +7,7 @@
   Kiểm bằng boto3, đúng công cụ Secrets dùng: AWS CLI v2 còn trả rc=0 nhờ role credentials trong cache riêng dù refresh token SSO đã bị từ chối.
   Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts.
 - Login (FR-229): AWS CLI ≥ 2.22 (`aws --version`) chạy `aws sso login --sso-session <tên>` (PKCE: CLI mở trình duyệt, không có mã để hiện).
+  AC-705: phiên bản nhớ theo (đích thật của tệp aws, mtime, cỡ); không đọc được thì không nhớ.
   CLI cũ hơn, hay không đọc được phiên bản: thêm `--use-device-code`, mã thiết bị đọc từ stdout bằng regex, giữ trong bộ nhớ. Mọi output khác bỏ,
   không ghi ra đĩa hay nhật ký. Trần 300 giây; cancel() giết tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
 Không có câu chữ giao diện của màn nào ngoài câu lỗi tiếng Anh trả cho trang.
@@ -185,6 +186,42 @@ def _cli_version(said: str) -> tuple[int, int]:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
+# AC-705 (FR-316): nhớ phiên bản theo (đích thật của `aws`, mtime_ns, cỡ tệp); `brew upgrade` đổi đích symlink hay tệp là chạy lại `aws --version`.
+_ver_nho: dict[tuple, tuple[int, int]] = {}  # một mục (ghi đè); (0, 0) không nhớ
+_ver_lock = threading.Lock()
+
+
+def _version(aws: str) -> tuple[int, int]:
+    """(major, minor) của AWS CLI; chỉ đọc dòng phiên bản, hỏng hay quá hạn thì (0, 0) = CLI cũ (device code chạy được ở mọi bản).
+    AC-705: nhớ theo khoá (realpath, mtime_ns, size); stat hỏng thì chạy như cũ, không nhớ; (0, 0) không nhớ."""
+    try:
+        st = os.stat(aws)
+        key: tuple | None = (os.path.realpath(aws), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if key is not None:
+        with _ver_lock:
+            got = _ver_nho.get(key)
+        if got:
+            return got
+    try:
+        said = subprocess.run([aws, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_LIMIT, env=cai_dat.run_env())
+        ver = _cli_version(said.stdout + "\n" + said.stderr)
+    except (OSError, subprocess.SubprocessError):
+        ver = (0, 0)
+    if key is not None and ver != (0, 0):
+        with _ver_lock:
+            _ver_nho.clear()
+            _ver_nho[key] = ver
+    return ver
+
+
+def forget_version() -> None:
+    """AC-705: bỏ nhớ phiên bản (cho test đổi AWS_VER trên cùng tệp). Không gọi trong forget(): _run gọi forget() sau mỗi lần đăng nhập."""
+    with _ver_lock:
+        _ver_nho.clear()
+
+
 _lock = threading.Lock()
 login: dict = {}  # profile, session, pha (open|wait|xong|loi|huy), ma, loi, bat_dau, lenh, pkce
 _child: dict = {}
@@ -200,12 +237,7 @@ def start(profile: str) -> dict:
         return {"loi": "AWS CLI is not installed. Install the AWS tools in Setup."}
     if not _lock.acquire(blocking=False):
         return {"loi": "Already waiting for AWS sign-in."}
-    try:  # chỉ đọc dòng phiên bản; hỏng hay quá hạn thì coi là CLI cũ (device code vẫn chạy được ở mọi bản)
-        said = subprocess.run([aws, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_LIMIT, env=cai_dat.run_env())
-        ver = _cli_version(said.stdout + "\n" + said.stderr)
-    except (OSError, subprocess.SubprocessError):
-        ver = (0, 0)
-    pkce = ver >= PKCE_FROM
+    pkce = _version(aws) >= PKCE_FROM
     args = ["sso", "login", "--sso-session", p["session"]] if p["session"] else ["sso", "login", "--profile", profile]
     if not pkce:
         args.append("--use-device-code")

@@ -120,13 +120,13 @@ open({str(T / "goi.log")!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')
 sys.argv = [{str(G / "nguon/aws/sm_boto.py")!r}] + sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name='__main__')
 """, encoding="utf-8")
-# aws CLI giả: --version theo AWS_VER (mặc định 2.15.0, AC-357); sso login --use-device-code in mã thiết bị, không cờ (PKCE) thì không có mã; rồi chờ (AWS_GIA: ok | treo)
+# aws CLI giả: --version theo AWS_VER (mặc định 2.15.0, AC-357), mỗi lần ghi một dòng vào aws_ver.log (AC-705); sso login --use-device-code in mã thiết bị, không cờ (PKCE) thì không có mã; rồi chờ (AWS_GIA: ok | treo)
 AWSCLI = T / "bin" / "aws"
 AWSCLI.parent.mkdir()
 AWSCLI.write_text(f"""#!{sys.executable}
 import os, sys, time, hashlib, json, datetime
 a = sys.argv[1:]
-if a == ['--version']: print('aws-cli/' + os.environ.get('AWS_VER', '2.15.0') + ' Python/3.11'); sys.exit(0)
+if a == ['--version']: open({str(T / "aws_ver.log")!r}, 'a').write('--version\\n'); print('aws-cli/' + os.environ.get('AWS_VER', '2.15.0') + ' Python/3.11'); sys.exit(0)
 open({str(T / "aws_cli.log")!r}, 'a').write(' '.join(a) + '\\n')
 print('Attempting to automatically open the SSO authorization page in your default browser.', flush=True)
 if '--use-device-code' in a:
@@ -422,6 +422,7 @@ try:
               and sso._cli_version("aws-cli/2.21.9 P") < sso.PKCE_FROM and sso._cli_version("garbage") == (0, 0) and sso._cli_version("") == (0, 0))
         for ver, pkce in (("2.43.3", True), ("2.22.0", True), ("2.21.9", False), ("garbage", False)):
             os.environ["AWS_VER"] = ver
+            sso.forget_version()  # AC-705: cùng tệp aws giả, chỉ đổi AWS_VER → bỏ nhớ phiên bản
             put_cache("other", -5)
             sso.forget()
             LOG357.write_text("")
@@ -444,6 +445,7 @@ try:
         check("AC-357", "PKCE: output của aws sso login (URL, dòng khác) không ghi ra đĩa hay nhật ký", not leak and "code_challenge" not in json.dumps(sso.login), leak)
         for ver in ("2.43.3", "2.15.0"):
             os.environ["AWS_VER"] = ver
+            sso.forget_version()  # AC-705
             os.environ["AWS_GIA"] = "treo"
             put_cache("other", -5)
             sso.start("cfm-preprod")
@@ -468,7 +470,70 @@ try:
     finally:
         os.environ.pop("AWS_VER", None)
         os.environ.pop("AWS_GIA", None)
+        sso.forget_version()  # AC-705
         sso.LOGIN_LIMIT = 300
+        sso.forget()
+        put_cache("other", -5)
+
+    # ── AC-705 (FR-316): Sign in nhớ phiên bản AWS CLI theo (realpath, mtime, cỡ); đổi đích symlink (brew upgrade) thì đọc lại; (0, 0) không nhớ ──
+    VLOG = T / "aws_ver.log"
+    AWS_THAT = T / "bin" / "aws705"  # tệp thật sau symlink; CAU_AWS trỏ vào symlink như /opt/homebrew/bin/aws
+    AWS_LINK = T / "bin" / "aws-link"
+    cau_aws_cu = os.environ.get("CAU_AWS")
+
+    def lan_ver() -> int:
+        return len(VLOG.read_text().splitlines()) if VLOG.exists() else 0
+
+    def sign_in(ver: str) -> dict:
+        os.environ["AWS_VER"] = ver
+        put_cache("other", -5)
+        sso.forget()
+        r = sso.start("cfm-preprod")
+        cho357(("xong", "loi"))
+        for _ in range(30):
+            if not sso._lock.locked():
+                break
+            time.sleep(0.1)
+        return r
+
+    try:
+        AWS_THAT.write_text(AWSCLI.read_text())
+        AWS_THAT.chmod(0o755)
+        if AWS_LINK.exists() or AWS_LINK.is_symlink():
+            AWS_LINK.unlink()
+        AWS_LINK.symlink_to(AWS_THAT)
+        os.environ["CAU_AWS"] = str(AWS_LINK)
+        sso.forget_version()
+        VLOG.write_text("")
+        r1 = sign_in("2.43.3")
+        r2 = sign_in("2.43.3")
+        check("AC-705", "hai lần Sign in liền nhau: `aws --version` chạy 1 lần, lần hai vẫn PKCE",
+              lan_ver() == 1 and r1.get("pkce") is True and r2.get("pkce") is True, [lan_ver(), r1.get("pkce"), r2.get("pkce")])
+        r3 = sign_in("2.15.0")  # cùng tệp, AWS_VER đổi nhưng khoá không đổi → vẫn dùng bản nhớ (chứng minh là nhớ, không phải đọc lại)
+        check("AC-705", "cùng tệp aws (khoá không đổi): không chạy lại `aws --version`", lan_ver() == 1 and r3.get("pkce") is True, [lan_ver(), r3.get("pkce")])
+        AWS2 = T / "bin" / "aws705-2"  # brew upgrade: đích mới, symlink trỏ lại
+        AWS2.write_text(AWSCLI.read_text())
+        AWS2.chmod(0o755)
+        AWS_LINK.unlink()
+        AWS_LINK.symlink_to(AWS2)
+        r4 = sign_in("2.15.0")
+        check("AC-705", "đổi đích symlink (brew upgrade): chạy lại `aws --version`, cờ theo bản mới (device code)",
+              lan_ver() == 2 and r4.get("pkce") is False and r4.get("lenh", "").endswith("--use-device-code"), [lan_ver(), r4])
+        AWS2.write_text(AWSCLI.read_text() + "\n# doi co\n")  # khoá mới: tệp đổi cỡ
+        r5 = sign_in("garbage")
+        r6 = sign_in("garbage")
+        check("AC-705", "đọc ra (0, 0) (in rác) → không nhớ, lần sau chạy lại `aws --version`", lan_ver() == 4 and r5.get("pkce") is False and r6.get("pkce") is False, [lan_ver(), r5, r6])
+        r7 = sign_in("2.43.3")
+        check("AC-705", "sau (0, 0) mà CLI đọc được: nhớ lại bản mới", lan_ver() == 5 and r7.get("pkce") is True and len(sso._ver_nho) == 1, [lan_ver(), r7, sso._ver_nho])
+        sso.forget()
+        check("AC-705", "forget() (sau mỗi lần đăng nhập) không bỏ nhớ phiên bản", len(sso._ver_nho) == 1, sso._ver_nho)
+    finally:
+        os.environ.pop("AWS_VER", None)
+        if cau_aws_cu is None:
+            os.environ.pop("CAU_AWS", None)
+        else:
+            os.environ["CAU_AWS"] = cau_aws_cu
+        sso.forget_version()
         sso.forget()
         put_cache("other", -5)
 
