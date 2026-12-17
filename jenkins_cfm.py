@@ -5,13 +5,19 @@ Job có thể sâu hơn 3 cấp `findjobs` của skill quét được, tên job 
 nên repo của project trỏ đúng URL đã lưu, không quét rộng hơn. GitLab cũng vậy: `glproj` của skill tìm theo tên ngắn rồi trượt khi
 hai nhóm có repo cùng tên, nên repo của project luôn dùng đường đầy đủ đã lưu (FR-45). Không sửa skill: chỉ thay hai hàm trong tiến trình này.
 `tim-du-an` đi ngược lại: từ link GitLab hoặc tên repo dò job Jenkins cho màn Setup, người dùng duyệt rồi mới lưu.
+`ke-hoach-doc <env> <json>` (AC-690): phần đọc của kế hoạch Trigger cho mọi repo trong một tiến trình (tham-so → trigger chạy thử → state, các repo song song),
+in một dòng JSON. Không POST: client chặn post, trigger luôn chạy với yes=False. `gate` chạy các spec song song, chữ và mã thoát như bản tuần tự.
 """
+import argparse
+import contextlib
+import io
 import json
 import os
 import re
 import sys
 import threading
 import time
+import traceback
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -266,6 +272,249 @@ def pin(which: str) -> None:
     và token của cụm kia bị bỏ khỏi biến môi trường trước khi skill đọc."""
     J.Jenkins = lambda *a, **k: jenkins_of(which)
     os.environ.pop("JENKINS_NONPROD_TOKEN" if which == "prod" else "JENKINS_PROD_TOKEN", None)
+
+
+# ── AC-690 (FR-313): gate và kế hoạch Trigger gom trong một tiến trình, các phần tử chạy song song, kết quả như bản tuần tự ──
+KE_HOACH_PAR = 6  # số repo (kế hoạch) hay spec (gate) đọc cùng lúc
+THAM_SO_S = 30  # B-11: tham-so giữ hạn riêng như lệnh con cũ (runner.run(..., limit=30)); quá hạn thì giữ nguyên params
+_GATE = getattr(J, "cmd_gate", None)
+_TRIGGER = getattr(J, "cmd_trigger", None)
+_Luong = threading.local()  # argv, out, err, idx của luồng đang chạy một phần tử trong pool ke-hoach-doc hay gate
+
+
+class _ArgvTL(list):
+    """sys.argv theo luồng: skill (argparse đọc sys.argv[1:], skill giả đọc thẳng sys.argv[1]) thấy argv của phần tử luồng đó đang chạy.
+    Luồng không có argv riêng thấy argv gốc của tiến trình."""
+
+    def __getitem__(self, i):
+        a = getattr(_Luong, "argv", None)
+        return a[i] if a is not None else list.__getitem__(self, i)
+
+    def __len__(self):
+        a = getattr(_Luong, "argv", None)
+        return len(a) if a is not None else list.__len__(self)
+
+    def __iter__(self):
+        a = getattr(_Luong, "argv", None)
+        return iter(a) if a is not None else list.__iter__(self)
+
+
+class _DongTL:
+    """sys.stdout/sys.stderr theo luồng: luồng có bộ đệm thì ghi vào đó (out, die, guide_fill, print của skill), không thì ghi ra luồng thật."""
+
+    def __init__(self, that, ten: str):
+        self._that, self._ten = that, ten
+
+    def write(self, s):
+        b = getattr(_Luong, self._ten, None)
+        return b.write(s) if b is not None else self._that.write(s)
+
+    def flush(self):
+        if getattr(_Luong, self._ten, None) is None:
+            self._that.flush()
+
+    def reconfigure(self, *a, **k):  # J.main gọi ở mỗi luồng: đã làm một lần trước khi cài
+        if getattr(_Luong, self._ten, None) is None:
+            self._that.reconfigure(*a, **k)
+
+    def __getattr__(self, name):
+        return getattr(self._that, name)
+
+
+@contextlib.contextmanager
+def _theo_luong():
+    """Cài argv, stdout, stderr theo luồng trong lúc chạy pool; gỡ khi xong. utf-8 trước (như J.main) để ✅/❌ không vỡ khi locale là C."""
+    goc = sys.argv, sys.stdout, sys.stderr
+    for s in goc[1:]:
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8", errors="replace")
+    sys.argv, sys.stdout, sys.stderr = _ArgvTL(goc[0]), _DongTL(goc[1], "out"), _DongTL(goc[2], "err")
+    try:
+        yield
+    finally:
+        sys.argv, sys.stdout, sys.stderr = goc
+
+
+class _Bo(BaseException):
+    """Phần tử đứng sau chỗ cắt: không gửi lời gọi nào nữa (E-J7). BaseException để except HttpError, Exception của skill không nuốt."""
+
+
+class _CamGhi(Exception):
+    pass
+
+
+class _Cat:
+    """Chỉ số hỏng nhỏ nhất (dưới khoá). Phần tử i > cắt bỏ trước mỗi GET; i < cắt luôn chạy hết."""
+
+    def __init__(self, n: int):
+        self.v, self._k = n, threading.Lock()
+
+    def dat(self, i: int) -> None:
+        with self._k:
+            self.v = min(self.v, i)
+
+    def bo(self) -> bool:
+        i = getattr(_Luong, "idx", None)
+        return i is not None and i > self.v
+
+
+class _Chan:
+    """Client đã dựng một lần trước pool (Guarded của cụm, GitLab của gate): kiểm chỗ cắt trước mỗi GET; post luôn từ chối (lớp chặn thứ hai, chỉ đọc)."""
+
+    def __init__(self, c, cat: _Cat):
+        self._c, self._cat = c, cat
+
+    def get(self, *a, **k):
+        if self._cat.bo():
+            raise _Bo()
+        return self._c.get(*a, **k)
+
+    def post(self, *a, **k):
+        raise _CamGhi("read-only: ke-hoach-doc and gate never POST")
+
+    def __getattr__(self, name):
+        return getattr(self._c, name)
+
+
+def _bat(fn, argv: list | None = None) -> dict:
+    """Chạy fn với đầu ra riêng của luồng: {"rc", "out", "err"} như một tiến trình con cũ. SystemExit giữ mã; WrongCluster in một dòng như
+    khối __main__; lỗi lạ in traceback, rc 1. _Bo đi tiếp lên cho bên gọi bỏ phần tử."""
+    _Luong.argv, _Luong.out, _Luong.err = argv, io.StringIO(), io.StringIO()
+    rc = 0
+    try:
+        fn()
+    except SystemExit as e:
+        if e.code is None or isinstance(e.code, int):
+            rc = e.code or 0
+        else:
+            print(e.code, file=sys.stderr)
+            rc = 1
+    except _Bo:
+        raise
+    except WrongCluster as e:
+        print(error_kind(e), file=sys.stderr)
+        rc = 1
+    except BaseException:  # noqa: BLE001 — như con cũ chết vì traceback
+        traceback.print_exc()
+        rc = 1
+    finally:
+        got = {"rc": rc, "out": _Luong.out.getvalue(), "err": _Luong.err.getvalue()}
+        _Luong.argv = _Luong.out = _Luong.err = None
+    return got
+
+
+def _thu_trigger(a):
+    """trigger trong ke-hoach-doc: luôn chạy thử (không POST), dù argv có gì."""
+    a.yes = False
+    return _TRIGGER(a)
+
+
+def _target(params: list) -> str:
+    """Đích theo dõi như cầu (man/jenkins/cau/jenkins.py build_plan): RC_TAG rồi IMAGE_TAG khác rỗng."""
+    return next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in params if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+
+
+def plan_read(env: str, muc: list) -> None:
+    """AC-690 `ke-hoach-doc`: muc = [{"ten", "params", "swap"}]. Mỗi repo nối tiếp tham-so (bỏ khi swap) → trigger chạy thử → state; các repo song song
+    (KE_HOACH_PAR). In {"muc": [{"ten", "params", "dich", "trigger": {rc,out,err}, "state": {…} | null} | null]}; null = bỏ vì đứng sau repo hỏng.
+    Client Jenkins dựng một lần ở luồng chính (need() chỉ chạy ở đây); không dựng GitLab (trigger, state không dùng; SIT không có gate)."""
+    which = to_chuc.cluster(env)
+    pin(which)  # E-J6: một cụm; bỏ token của cụm kia khỏi biến môi trường
+    n = len(muc)
+    cat, kq, jk = _Cat(n), [None] * n, []
+    with _theo_luong():
+        dung = _bat(lambda: jk.append(jenkins_of(which)))
+        if not jk:  # E-J8: thiếu, sai token, chưa đặt địa chỉ: như trigger của repo đầu hỏng (bản cũ: tham-so hỏng bị bỏ qua, trigger in rồi dừng)
+            m = muc[0]
+            kq[0] = {"ten": m["ten"], "params": m["params"], "dich": _target(m["params"]), "trigger": dung, "state": None}
+        else:
+            client = _Chan(jk[0], cat)
+            J.Jenkins = lambda *a, **k: client
+            if callable(_TRIGGER):
+                J.cmd_trigger = _thu_trigger
+            phu = ThreadPoolExecutor(KE_HOACH_PAR)  # future con của tham-so: hạn 30 s riêng
+
+            def ten_job(i: int, ten: str) -> list:
+                _Luong.idx = i
+                try:
+                    return param_names(client, env, ten)
+                finally:
+                    _Luong.idx = None
+
+            def mot(i: int):
+                m, _Luong.idx = muc[i], i
+                try:
+                    if cat.bo():
+                        return None
+                    params = list(m["params"])
+                    if not m.get("swap"):
+                        try:
+                            names = set(phu.submit(ten_job, i, m["ten"]).result(timeout=THAM_SO_S))
+                        except _Bo:
+                            raise
+                        except BaseException:  # noqa: BLE001 — bản cũ bỏ qua rc của tham-so
+                            names = None
+                        params = ([p for p in params if p.split("=", 1)[0] in names] if names else params) or params
+                    t = _bat(J.main, [sys.argv[0], "trigger", env, m["ten"], *params])
+                    if t["rc"] != 0:
+                        cat.dat(i)
+                        return {"ten": m["ten"], "params": params, "dich": _target(params), "trigger": t, "state": None}
+                    dich = _target(params)
+                    s = _bat(J.main, [sys.argv[0], "state", env, m["ten"], *([dich] if dich else [])])
+                    return {"ten": m["ten"], "params": params, "dich": dich, "trigger": t, "state": s}
+                except _Bo:
+                    return None
+                finally:
+                    _Luong.idx = None
+            try:
+                with ThreadPoolExecutor(KE_HOACH_PAR) as tp:
+                    kq = list(tp.map(mot, range(n)))
+            finally:
+                phu.shutdown(wait=False)
+    print(json.dumps({"muc": kq}, ensure_ascii=True))  # GUIDE_MARK có dấu: không bao giờ ra thô, cầu trim theo từng lệnh
+
+
+def gate_par(a) -> int:
+    """AC-690 gate: luồng chính gọi cmd_gate gốc với specs=[] (kiểm env, dựng Jenkins rồi GitLab, need() in hướng dẫn đúng một lần), rồi mỗi spec
+    một luồng gọi cmd_gate gốc với một spec. In theo thứ tự spec; spec đầu tiên ném lỗi (401/403…) là chỗ cắt: in các spec trước nó rồi ném lại
+    ở luồng chính để J.main in «[LỖI] HTTP …» và thoát 4 như cũ (E-J9)."""
+    specs, cat, giu = list(a.specs), _Cat(len(a.specs)), {}
+    mk_jk, mk_gl = J.Jenkins, J.GitLab
+    J.Jenkins = lambda *x, **k: giu["jk"] if "jk" in giu else giu.setdefault("jk", _Chan(mk_jk(*x, **k), cat))
+    J.GitLab = lambda *x, **k: giu["gl"] if "gl" in giu else giu.setdefault("gl", _Chan(mk_gl(*x, **k), cat))
+    _GATE(argparse.Namespace(**{**vars(a), "specs": []}))
+
+    def mot(i: int):
+        _Luong.idx, _Luong.out, _Luong.err = i, io.StringIO(), io.StringIO()
+        try:
+            if cat.bo():
+                return None
+            try:
+                v, e = _GATE(argparse.Namespace(**{**vars(a), "specs": [specs[i]]})), None
+            except _Bo:
+                return None
+            except BaseException as x:  # noqa: BLE001 — nêu ở luồng chính, theo thứ tự spec
+                v, e = None, x
+                cat.dat(i)
+            return v, e, _Luong.out.getvalue(), _Luong.err.getvalue()
+        finally:
+            _Luong.idx = _Luong.out = _Luong.err = None
+    with _theo_luong():
+        with ThreadPoolExecutor(KE_HOACH_PAR) as tp:
+            got = list(tp.map(mot, range(len(specs))))
+    fail = False
+    for r in got:
+        if r is None:
+            break
+        v, e, out, err = r
+        sys.stdout.write(out)
+        sys.stderr.write(err)
+        if e is not None:
+            sys.stdout.flush()
+            raise e
+        fail |= v == 1
+    sys.stdout.flush()
+    return 1 if fail else 0
 
 
 def positive(v) -> int | None:
@@ -594,9 +843,13 @@ def mr_merge(pid: str, iid: str, sha: str) -> None:
 
 def job_params(env: str, repo: str) -> None:
     """Tên tham số của job repo ở env (đọc parameterDefinitions). Kế hoạch Trigger bỏ tham số gate mà job không khai: job UAT của repo web chỉ có RC_TAG."""
-    jk = jenkins_of(to_chuc.cluster(env))
+    print(json.dumps(param_names(jenkins_of(to_chuc.cluster(env)), env, repo)))
+
+
+def param_names(jk, env: str, repo: str) -> list:
+    """Một GET parameterDefinitions của job; dùng chung cho `tham-so` và `ke-hoach-doc` (AC-690)."""
     d = jk.get(P.url_job(jk.url, env, repo) + "api/json", "property[parameterDefinitions[name]]") or {}
-    print(json.dumps([x.get("name") for t in d.get("property") or [] for x in (t or {}).get("parameterDefinitions") or [] if x.get("name")]))
+    return [x.get("name") for t in d.get("property") or [] for x in (t or {}).get("parameterDefinitions") or [] if x.get("name")]
 
 
 def build_view(url: str) -> None:
@@ -1040,7 +1293,14 @@ def main_entry() -> None:
     if sys.argv[1:2] == ["tao-tag"]:
         create_tag(*sys.argv[2:6])
         sys.exit(0)
+    if sys.argv[1:2] == ["ke-hoach-doc"]:  # AC-690: trước pin (plan_read tự chốt cụm của env); PAUSE tắt; không thuộc READS: lỗi ra log theo repo
+        plan_read(sys.argv[2], json.loads(sys.argv[3])["muc"])
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)  # luồng tham-so quá hạn (≤ 60 s) không giữ tiến trình sau khi đã in kết quả
     pin(cluster_of_args(sys.argv))  # FR-122: lệnh của skill (gate, trigger, answer, log…) chỉ nói với cụm của env hay của URL build
+    if sys.argv[1:2] == ["gate"] and callable(_GATE):
+        J.cmd_gate = gate_par  # AC-690: J.main tra tên cmd_gate lúc chạy (D-131: không sửa skill)
     J.main()
 
 

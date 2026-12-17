@@ -45,6 +45,18 @@ elif C == "gate":
     for r in A[1:]: print(f"✅ {r.split(':')[0]} ref=x sha=y → RC_TAG=v1.3.0-rc-1 | ok")
 elif C == "trigger": print("build: " + U(A[1], A[0], 301) if "--yes" in A else "dry run")
 elif C == "state": print("NEW")
+elif C == "ke-hoach-doc":  # AC-690: gọi lại chính tệp này cho trigger, state (chữ in và nhật ký skill như cũ); tham-so cũ in OK nên bỏ
+    import subprocess
+    def chay(*a):
+        p = subprocess.run([sys.executable, __file__, *a], capture_output=True, text=True)
+        return {"rc": p.returncode, "out": p.stdout, "err": p.stderr}
+    muc, kq = json.loads(A[1])["muc"], []
+    for m in muc:
+        t = chay("trigger", A[0], m["ten"], *m["params"])
+        d = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in m["params"] if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+        kq.append({"ten": m["ten"], "params": m["params"], "dich": d, "trigger": t, "state": None if t["rc"] else chay("state", A[0], m["ten"], *([d] if d else []))})
+        if t["rc"]: break
+    print(json.dumps({"muc": kq + [None] * (len(muc) - len(kq))}))
 elif C == "thay-doi": print(json.dumps({"env": "UAT", "repo": "order-svc", "tu": "v1.2.0", "tu_so": 6, "den": "v1.3.0-rc-1", "so_commit": 1, "commit": [{"sha": M, "tieu_de": "Commit of " + M, "tac_gia": "Lan"}], "link": ""}))
 elif C == "build-xem": print(json.dumps({"so": 301, "dang": False, "kq": "SUCCESS", "bat_dau": now, "ms": 60000, "uoc": 0, "stage": [], "cho": False}))
 elif C == "tags": print("v1.3.0-rc-1 abcdef12")
