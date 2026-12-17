@@ -260,8 +260,10 @@ def mr_list(state: str) -> dict:
                     items.append((m, r))
         t2 = time.monotonic()
         got_gql = batch_go(gl, [m for m, _ in items if gql_ok(m)], gq)
+        mo = [m for m, _ in items if m.get("state") == "opened"]
+        bo = {(m["project_id"], m["iid"]) for m in mo if no_notes(m)}  # AC-693: MR không có bình luận thì không đọc discussions
         ds = {(m["project_id"], m["iid"]): tp.submit(take, f"projects/{int(m['project_id'])}/merge_requests/{int(m['iid'])}/discussions?per_page=100", [])
-              for m, _ in items if m.get("state") == "opened"}
+              for m in mo if (m["project_id"], m["iid"]) not in bo}
         ready, gql_loi = got_gql()
         t3 = time.monotonic()
 
@@ -270,6 +272,8 @@ def mr_list(state: str) -> dict:
             ct, pre = _pre(ready.get(key))
             if key in ds:
                 pre = {**(pre or {}), "discussions": ds[key].result()}
+            elif key in bo:
+                pre = {**(pre or {}), "discussions": []}  # thiếu khoá thì row() tự gọi discussions
             return row(gl, x[0], x[1], ct, pre)
         rows = list(tp.map(one_row, items))
         me = f_me.result()
@@ -278,7 +282,14 @@ def mr_list(state: str) -> dict:
             "nhom_url": f"{base()}/groups/{group}/-/merge_requests" if group else "",
             "loi_repo": {**{t: c for t, _, _, c in res if c is not None}, **{m["repo"]: m["loi"] for m in rows if "loi" in m}},
             "khong_link": [] if group else [r for r in JC.SERVICES if r not in with_link], "day": [t for t, _, items, _ in res if len(items) >= LIST_MAX[state]],
-            "doc_gop": {"mr": len(ready), "ms": ms, **({"loi": gql_loi} if gql_loi else {})}}  # AC-346: số MR đọc qua GraphQL (trang không dùng; để đo, chẩn đoán)
+            "doc_gop": {"mr": len(ready), "bo_ds": len(bo), "ms": ms, **({"loi": gql_loi} if gql_loi else {})}}  # AC-346: số MR đọc qua GraphQL (trang không dùng; để đo, chẩn đoán)
+
+
+def no_notes(m: dict) -> bool:
+    """AC-693: danh sách báo user_notes_count đúng số nguyên 0 (GitLab đếm mọi note không phải system, gồm note MARK và thread).
+    Thiếu trường, None, False, "0" thì coi như có thể có bình luận: vẫn đọc discussions."""
+    c = m.get("user_notes_count")
+    return type(c) is int and c == 0
 
 
 def _pre(got: tuple | None) -> tuple:

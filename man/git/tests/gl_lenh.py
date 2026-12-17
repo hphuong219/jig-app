@@ -127,14 +127,21 @@ from gia_gitlab import loi_goi  # noqa: E402
 NOTE_DS = [{"notes": [{"body": NOTE, "resolvable": False}]}, {"notes": [{"body": "fix", "resolvable": True, "resolved": False}]}]
 
 
-def bang_mo(n: int, **sua) -> dict:
-    """n MR mở: danh sách như REST thật (không head_pipeline, không user), chi tiết đủ; pipeline, quyền merge, người duyệt, nháp, xung đột, thread khác nhau."""
+def co_note(i: int) -> bool:
+    """MR có bình luận (note MARK + một thread chưa xong): 10 trên 60 MR."""
+    return i % 6 == 1
+
+
+def bang_mo(n: int, dem: bool = False) -> dict:
+    """n MR mở: danh sách như REST thật (không head_pipeline, không user), chi tiết đủ; pipeline, quyền merge, người duyệt, nháp, xung đột, thread khác nhau.
+    dem (AC-693): danh sách và chi tiết có user_notes_count (2 cho MR có NOTE_DS, 0 cho MR khác); không dem thì thiếu trường như GitLab cũ."""
     ds = [mr_gia(i, draft=i % 7 == 0, has_conflicts=i % 11 == 0, squash=i % 2 == 0, detailed_merge_status=["mergeable", "not_approved", "ci_still_running", "draft_status"][i % 4],
-                 head_pipeline={"status": ["success", "failed", "running"][i % 3]} if i % 5 else None, user={"can_merge": i % 3 != 0}, **sua.get(i, {})) for i in range(1, n + 1)]
+                 head_pipeline={"status": ["success", "failed", "running"][i % 3]} if i % 5 else None, user={"can_merge": i % 3 != 0},
+                 **({"user_notes_count": 2 if co_note(i) else 0} if dem else {})) for i in range(1, n + 1)]
     b = bang_gl(ds, approvals={i: AP(i) for i in range(1, n + 1)})
     b[LIST.format(s="opened", n=100)] = [200, [{k_: v for k_, v in m.items() if k_ not in ("head_pipeline", "user")} for m in ds]]
     for i in range(1, n + 1):
-        if i % 4 == 1:
+        if co_note(i):
             b[f"{P}{i}/discussions?per_page=100"] = [200, NOTE_DS]
     return b
 
@@ -195,6 +202,38 @@ q_ = [c for c in lg if "gql" in c]
 d_ = sorted(c["t0"] for c in lg if "discussions" in c.get("get", ""))
 kiem("AC-505", f"song song (GL_TRE 0,4, 8 MR): GET discussions đầu tiên bắt đầu trước khi GraphQL xong ({round(d_[0] - q_[0]['t0'], 3) if d_ and q_ else '?'} s sau lúc gửi GraphQL < 0,4)",
      rc == 0 and len(q_) == 1 and len(d_) == 8 and d_[0] < q_[0]["t0"] + 0.4, [rc, err[-300:], q_[:1], d_[:2]])
+
+# ── AC-693 (FR-314): MR có user_notes_count == 0 không đọc discussions ──
+kiem("AC-693", "ca thiếu trường (B60, GitLab không báo user_notes_count): vẫn đọc đủ 60 discussions, doc_gop.bo_ds 0",
+     len([g for g in gets if "discussions" in g]) == 60 and k2["doc_gop"].get("bo_ds") == 0, [len(gets), k2.get("doc_gop")])
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=bang_mo(60, dem=True))
+k3 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", f"mr-ds opened 60 MR, 50 có user_notes_count 0: {len(calls)} lời gọi ≤ 13, đúng 10 GET discussions (MR có bình luận), doc_gop.bo_ds 50",
+     rc == 0 and len(k3.get("mr", [])) == 60 and len(calls) <= 13 and dg == [i for i in range(1, 61) if co_note(i)] and k3["doc_gop"].get("bo_ds") == 50,
+     [rc, err[-300:], len(calls), dg, k3.get("doc_gop")])
+diff = [(a["iid"], {f: (a[f], b.get(f)) for f in a if a[f] != b.get(f)}) for a, b in zip(bo_doc(k3), bo_doc(k2)) if a != b]  # k2: B60 (thiếu trường)
+kiem("AC-693", "golden: hàng (thread, env, mọi trường) bằng hàng của cùng bảng khi thiếu user_notes_count",
+     bool(bo_doc(k3)) and bo_doc(k3) == bo_doc(k2) and k3.get("toi") == k2.get("toi"), diff[:3])
+r3 = {m["iid"]: m for m in bo_doc(k3)}
+kiem("AC-693", "MR có note MARK vẫn có env; MR có thread chưa xong vẫn có thread > 0; MR count 0 có thread 0, env None, không loi_thread",
+     all(r3[i]["env"] and r3[i]["thread"] > 0 for i in r3 if co_note(i)) and all(r3[i]["thread"] == 0 and r3[i]["env"] is None and "loi_thread" not in r3[i] for i in r3 if not co_note(i)),
+     [r3.get(1), r3.get(2)])
+BK = bang_mo(5)
+for m in BK[LIST.format(s="opened", n=100)][1]:
+    m["user_notes_count"] = {1: "0", 2: False, 3: None, 4: 0, 5: 0.0}[m["iid"]]
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=BK)
+k4 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", "user_notes_count là \"0\", False, None, 0.0: vẫn đọc discussions; chỉ số nguyên 0 (MR 4) bỏ đọc, bo_ds 1",
+     rc == 0 and dg == [1, 2, 3, 5] and k4["doc_gop"].get("bo_ds") == 1 and len(k4["mr"]) == 5, [rc, err[-300:], dg, k4.get("doc_gop")])
+os.environ["GL_GQL"] = "0"
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=bang_mo(6, dem=True))
+os.environ.pop("GL_GQL")
+k5 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", "GraphQL lỗi (đọc REST từng MR): MR count 0 vẫn không đọc discussions (row() không tự gọi), MR có bình luận đọc",
+     rc == 0 and dg == [1] and k5["doc_gop"].get("bo_ds") == 5 and len(k5["mr"]) == 6 and {m["iid"]: m for m in k5["mr"]}[1]["env"], [rc, err[-300:], dg, k5.get("doc_gop")])
 
 # Giữ kết nối (nguon/gitlab/phien.py): so với J.http THẬT của skill trên máy chủ HTTP/1.1 cục bộ; đếm kết nối máy chủ nhận
 import importlib.util  # noqa: E402

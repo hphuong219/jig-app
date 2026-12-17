@@ -1,5 +1,6 @@
 """Đọc và ghi GitLab từ cầu (FR-215, nguon/gitlab). Token chỉ ở tiến trình con.
-- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; Waiting dùng hàm này.
+- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; route `/mr` 1.22 của Git (man/git/cau/__init__.py) và tests/pham_vi.py dùng.
+  Waiting (man/cho/cau/mr.py) dùng tới khi AC-697 chuyển sang mr_rows(check=True). Bảng Open của màn Git qua mr_page: MR có user_notes_count == 0 không đọc discussions (AC-693).
 - mr_rows(pairs, check) (AC-504): kiểm trước khi ghi và đọc lại sau ghi của màn GitLab, chỉ các MR đã tick, một tiến trình gl_cmd.py `mr-mot` đọc song song.
 - Màn GitLab Midnight (FR-186 đến FR-190) qua nguon/gitlab/gl_cmd.py (run): mr_page(state, new) cho Open, Merged, Closed; mr_row(pid, iid); mr_detail(pid, iid);
   close, merge (squash, xoá nhánh nguồn). Merge của Waiting, merge cũ, tag vẫn qua runner.run (mr-gop, tao-tag của jenkins_cfm.py). Không có approve: duyệt MR làm trên GitLab.
