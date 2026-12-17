@@ -49,10 +49,13 @@ AC-648: đổi Project/Workspace không đổi tên phiên, không login lại; 
 AC-646 (C-G1, C-G5): token không ra khỏi Host. Cả luồng 642..647 qua route thật (tab mới, tab Claude, nút Sign in again, Open GitLab sign-in, /ssh/trang-thai,
 End on Host, Host không tmux) với tmux thật ở «Mac» và «Host», rồi quét token giả: argv (lớp ghi argv hai phía, ps lấy mẫu), show-environment -g của -L jig,
 phiên prefix khác (Mac khác, người khác), tệp dưới $CAU_SSH_DK (cả lenh-<hash>), nhật ký cầu, jig-thao-tac.jsonl, /ssh/trang-thai, màn của pane; keychain.py không gọi.
+AC-714: keychain có đệm (AC-502) nên gián điệp phủ MỌI hàm định nghĩa trong keychain.py (kể cả _…), forget() trước ca và sau ca; kiểm có info/forget;
+kiểm tĩnh quét cả nguon/ssh. Chạy: `... AC-714` (bí danh của nhóm AC-646).
 
 AC-674 (D-G18): «Open GitLab sign-in» mở link có sẵn mã: dòng verification_uri_complete (ngay trước dòng mã) khi cùng origin và có đúng một user_code bằng mã;
 không có hay lệch thì <uri>?user_code=<mã>. Lệnh Host thật × sh × awk; cầu → open giả; trang (glLink/glNut) qua node --test.
 """
+import inspect
 import json
 import os
 import re
@@ -89,7 +92,7 @@ def clean_env(*drop: str) -> dict:
     return {k: v for k, v in os.environ.items() if k not in bo and not k.startswith(("GITLAB_LOGIN_", "GIT_CONFIG_"))}
 
 
-WANT = {"AC-673" if w == "AC-643" else w for w in sys.argv[1:]}  # AC-643 gộp vào AC-673: receipt cũ chạy nhóm mới
+WANT = {"AC-673" if w == "AC-643" else "AC-646" if w == "AC-714" else w for w in sys.argv[1:]}  # AC-643 gộp vào AC-673; AC-714 chạy nhóm AC-646
 HOSTS = ["prod-app-01", "dev-app-01", "uat-app-01", "plain"]
 broken_set = []
 
@@ -1607,11 +1610,11 @@ def ac646() -> None:
     p = host_tmux.host_tmux_prefix(H)
 
     # 1. Tĩnh: mã cầu SSH không nạp keychain, không gọi security; lệnh Host không nói tới Keychain; trang không đọc biến token
-    py = {f.name: f.read_text(encoding="utf-8") for f in sorted((ROOT / "man/ssh/cau").glob("*.py"))}
+    py = {str(f.relative_to(ROOT)): f.read_text(encoding="utf-8") for d in ("man/ssh/cau", "nguon/ssh") for f in sorted((ROOT / d).glob("*.py"))}  # AC-714: cả nguon/ssh
     kc = [n for n, s in py.items() if re.search(r"^\s*(import|from)\s+keychain\b|\bkeychain\.\w+\(|/usr/bin/security|JIG_SECURITY_BIN", s, re.M)]
     scripts = [host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", True), host_tmux.script_host_tmux(H, "/srv", "nguy"),
                host_tmux.script_host_gitlab_logout(H), terminal.terminal_command(H, "/srv"), terminal.terminal_command(H, "/srv", True, via_file=True)]
-    check(C, "man/ssh/cau không nạp keychain, không gọi security; lệnh Host và lệnh tab không chứa keychain/security, không set-environment",
+    check(C, "man/ssh/cau và nguon/ssh không nạp keychain, không gọi security; lệnh Host và lệnh tab không chứa keychain/security, không set-environment",
           not kc and not any(w in s for s in scripts for w in ("keychain", "security ", "set-environment")), kc)
     page = [str(f.relative_to(ROOT)) for f in (ROOT / "man/ssh/trang").rglob("*") if f.is_file() and f.suffix in (".js", ".html", ".css")
             and re.search(r"GITLAB_LOGIN_TOKEN|glt-", f.read_text(encoding="utf-8", errors="replace"))]
@@ -1685,9 +1688,11 @@ def ac646() -> None:
             stop.wait(0.1)
     sampler = threading.Thread(target=sample, daemon=True)
 
-    # keychain.py: mọi hàm vào ghi lại rồi báo lỗi; security giả cho tiến trình con
+    # keychain.py: gián điệp mọi hàm của keychain (cả _…), forget trước ca (AC-714); vào là ghi lại rồi báo lỗi; security giả cho tiến trình con
     kc_calls = []
-    kc_names = [n for n in ("_run", "get", "has", "put", "delete", "export_env", "available", "binary", "test_store") if hasattr(keychain, n)]
+    kc_names = sorted(n for n, f in vars(keychain).items() if inspect.isfunction(f) and f.__module__ == keychain.__name__)
+    kc_forget = all(callable(getattr(keychain, n, None)) for n in ("info", "forget"))
+    check("AC-714", "keychain có info và forget (AC-502)", kc_forget, kc_names)
     kc_saved = {n: getattr(keychain, n) for n in kc_names}
 
     def kc_spy(name):
@@ -1749,6 +1754,8 @@ def ac646() -> None:
 
     try:
         sampler.start()
+        if kc_forget:
+            keychain.forget()  # AC-714: trước khi gài (sau đó forget cũng là gián điệp); đệm ấm thì đường đọc _nho không qua hàm nào
         for n in kc_names:
             setattr(keychain, n, kc_spy(n))
         os.environ.update(TMUX_TMPDIR=str(tdir), CAU_GITLAB_MO=str(fake_open), JIG_SECURITY_BIN=str(fake_sec))
@@ -1867,6 +1874,8 @@ def ac646() -> None:
         hx("kill-server")
         for n, f in kc_saved.items():
             setattr(keychain, n, f)
+        if kc_forget:
+            keychain.forget()  # AC-714: không để đệm của ca sang nhóm sau
         for k, v in env_saved.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -1895,6 +1904,7 @@ def ac646() -> None:
     check(C, "nhật ký cầu có SSH-GITLAB-LAI/THOAT/MO, cùng jig-thao-tac.jsonl, không token hay tên biến token",
           all(f"SSH-GITLAB-{w}" in nk for w in ("LAI", "THOAT", "MO")) and not any(w in nk + tt for w in (FAKE_TOKEN, "GITLAB_LOGIN_TOKEN")), nk[-300:])
     check(C, "keychain.py không bị gọi; security giả không chạy", not kc_calls and not sec_argv.exists(), [kc_calls, read(sec_argv)[:200]])
+    check("AC-714", "gián điệp phủ mọi hàm của keychain, đệm đã forget trước ca", not kc_calls and "info" in kc_names, kc_calls)
 
 
 def ac672() -> None:
