@@ -106,10 +106,10 @@ def mr_detail(pid: int, iid: int, new: bool = False, pl: int = 0) -> dict:
 
 
 def drop_details() -> None:
-    """Bỏ đệm ngăn kéo của mọi MR của Project đang dùng (sau ghi, hay Refresh của bảng)."""
-    pre = runner.counter_lock(DETAIL)
-    for k in [k for k in list(runner.memory) if k.startswith(pre)]:
-        runner.memory.pop(k, None)
+    """Bỏ đệm ngăn kéo của mọi MR của Project đang dùng (sau ghi, hay Refresh của bảng).
+    AC-716 (FR-318): qua runner.delete_buffer theo tiền tố, nên khoá đang có lượt mr-xem chạy (chưa có mục đệm) cũng tăng thế hệ
+    và lượt đó về sau không ghi lại bản cũ."""
+    runner.delete_buffer(DETAIL, starts=True)
 
 
 def drop_pages() -> None:

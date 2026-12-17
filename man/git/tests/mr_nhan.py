@@ -7,6 +7,7 @@
 - AC-347 (FR-225): ngăn kéo đọc song song (gl_cmd mr-xem, GitLab giả chậm GL_TRE), approvals một lần; /git/mr/xem đệm 60 giây (mở lại không gọi GitLab, ≤ 0,3 s);
   đóng, Refresh của bảng xoá đệm ngăn kéo; lỗi không đệm; MR ngoài Project vẫn bị từ chối.
 - AC-695 (FR-314): /git/mr/xem có pl= đúng head pipeline thì một vòng (< 2 × GL_TRE).
+- AC-716 (FR-318): drop_pages() lúc lượt /git/mr/xem đang chạy (khoá lạnh) thì lượt đó không ghi lại bản cũ vào đệm.
 
     python3 man/git/tests/mr_nhan.py
 """
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import os  # noqa: E402
 import time  # noqa: E402
 
-from gia_gitlab import bang_gl, chay_gl, dat_gitlab, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
+from gia_gitlab import G, bang_gl, chay_gl, dat_gitlab, kiem, loi_goi, mo_cau, moi_truong, mr, sai  # noqa: E402
 
 T = moi_truong("mr-nhan")
 http, srv = mo_cau(T)
@@ -118,5 +119,30 @@ dt = time.time() - t0
 os.environ.pop("GL_TRE")
 kiem("AC-695", f"cầu /git/mr/xem có pl đúng: một vòng {dt:.2f} s < 2 × {TRE2} s, 5 lời gọi, có chặng",
      c == 200 and dt < 2 * TRE2 and len(loi_goi(T)) == 5 and [x["ten"] for x in d.get("chang", [])] == ["build"] and d.get("loi_phan") == {}, [c, round(dt, 2), loi_goi(T), d])
+
+# AC-716 (FR-318): lượt mr-xem đang chạy (khoá lạnh, chưa có mục đệm) bắt đầu trước drop_pages() thì về sau không ghi lại bản cũ
+import threading  # noqa: E402
+
+from nguon.gitlab import client as gl  # noqa: E402
+
+P22 = "projects/5/merge_requests/22"
+G22 = bang_gl([mr(22, title="tiêu đề cũ")])
+G22[P22 + "/diffs?per_page=100"] = [200, []]
+dat_gitlab(T, G22)
+os.environ["GL_TRE"] = "0.3"
+cu = {}
+a = threading.Thread(target=lambda: cu.update(zip(("c", "d"), http("/git/mr/xem?pid=5&iid=22"))))
+a.start()
+time.sleep(0.1)
+gl.drop_pages()  # luồng test không nêu Project: Project đang dùng (pay), cùng tiền tố khoá với request mang X-Jig-Project: pay
+dat_gitlab(T, bang_gl([mr(22, title="tiêu đề mới")]) | {P22 + "/diffs?per_page=100": [200, []]})
+a.join(30)
+os.environ.pop("GL_TRE")
+n = len(loi_goi(T))
+c, d = http("/git/mr/xem?pid=5&iid=22")
+kiem("AC-716", "lượt đang chạy lúc drop_pages vẫn trả bản cũ cho người chờ nó", (cu.get("d", {}).get("mr") or {}).get("tieu_de") == "tiêu đề cũ", cu)
+kiem("AC-716", "mở ngăn kéo sau lượt đó: gọi GitLab lại và có tiêu đề mới (lượt cũ không ghi đệm)", len(loi_goi(T)) > n and (d.get("mr") or {}).get("tieu_de") == "tiêu đề mới",
+     [n, len(loi_goi(T)), (d.get("mr") or {}).get("tieu_de"), d.get("loi")])
+kiem("AC-716", "client.py không còn tự đụng runner.memory (đi qua runner.delete_buffer)", "runner.memory" not in (G / "nguon/gitlab/client.py").read_text(encoding="utf-8"))
 srv.shutdown()
 sys.exit(1 if sai() else 0)
