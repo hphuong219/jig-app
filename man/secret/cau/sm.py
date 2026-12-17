@@ -24,6 +24,7 @@ from nguon.aws import client as aws
 from nguon.aws import sm_ds
 from nguon.jenkins import client as jk
 from man.secret.cau import goi_y, matrix, tep_tay
+from man.secret.cau.xuat_nen import _export_bg, export_later  # noqa: F401 — AC-703 dời sang xuat_nen (AC-128 ≤ 800 dòng); sm.export_later giữ tên, test vá được
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
 DELETABLE_FILE = re.compile(r"^aws_secrets_[a-z]+\.(backup|truoc|fetch)-\d{4}-\d{2}-\d{2}-\d{4}\.json$")  # chỉ bản do trang này sinh; .truoc- là tên cũ (PRD 3b: .backup-)
 
@@ -589,11 +590,12 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
         activity.log_event("THEM-THIEU", target, "tu=" + source, "field=%d" % len(item), "chep=%d" % copy, ",".join(sorted(f"{s}:{f}" for s, f, _, _ in item))[:1500])
         activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy),
                             nguon=aws_source(target))
-        export.run_export()
-        return {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
-                "doi_chieu": start_compare(target, "build")}
+        res = {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
+               "doi_chieu": start_compare(target, "build")}
     finally:
         sm_lock.release()
+    export_later()  # AC-703: chỉ đường thành công (các return sớm ở trên không tới đây), sau khi nhả sm_lock
+    return res
 
 
 def sm_paste_log(env: str, service: str, count) -> dict:
@@ -650,10 +652,11 @@ def sm_save(env: str, replace: dict, confirm_code: str) -> dict:
         matrix.note_saved(env, {aws.key_of(k): [f for k2, f in new if k2 == k] for k, _ in new})
         activity.log_event("LUU", env, "field=%d" % len(new), ",".join(sorted(f"{aws.key_of(k)}:{f}" for k, f in new))[:1500])
         activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new), nguon=aws_source(env))
-        export.run_export()
-        return {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
+        res = {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
     finally:
         sm_lock.release()
+    export_later()  # AC-703
+    return res
 
 
 def compare_ref(env: str, mode_flag: str) -> dict:
