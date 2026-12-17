@@ -7,6 +7,8 @@ AC-373: srv.me = 200 (mặc định), 401, 403 hay "treo" (GET /me/api/json khô
 AC-602 (C-PROD-2): srv.blue (Blue Ocean có hay không), srv.perm {repo: {start, configure}} (thiếu = cả hai true), srv.an (repo bị ẩn: thiếu Job/Read),
 srv.cat_tree (tree cắt mất permissions), srv.sidebar "cu" | "moi" | "la" (trang HTML của job, build), srv.whoami {name, authorities}, srv.admin,
 srv.steps {"env/repo#n": {id, submitter}} (bước input đang PAUSED), srv.x_jenkins (header mọi phản hồi), srv.cam (env có thư mục Blue Ocean 403).
+AC-691: last() (bảng) trả cause có shortDescription và InterruptedBuildAction như api/json của build; srv.trees (tree= của lời gọi bảng),
+srv.tre (giây trễ mỗi GET), srv.moc [(bắt đầu, xong, đường)]; build có "xoa": True thì mọi đường của build trả 404.
 Không mạng ngoài 127.0.0.1."""
 
 from __future__ import annotations
@@ -115,6 +117,9 @@ class Gia:
         self.x_jenkins = "2.440.3"
         self.cam: set = set()  # env có thư mục Blue Ocean trả 403
         self.lock = threading.RLock()
+        self.trees: list[str] = []  # AC-691 (E-J15): tham số tree= của mỗi lời gọi bảng (thư mục env)
+        self.tre = 0.0  # AC-691: giây trễ mỗi GET (đo số vòng)
+        self.moc: list[tuple[float, float, str]] = []  # AC-691: (bắt đầu, xong, đường) mỗi GET, ghi trước khi trả lời
         self.httpd = None
         self.url = ""
 
@@ -125,7 +130,8 @@ class Gia:
         return {"number": b["number"], "result": b["result"], "building": b["building"], "timestamp": b["timestamp"], "duration": b["duration"],
                 "estimatedDuration": b["estimatedDuration"], "displayName": f"#{b['number']} {b['tag']}", "url": self.url + self.job_path(env, repo) + f"{b['number']}/",
                 "actions": [{"parameters": [{"name": "IMAGE_TAG", "value": b["tag"]}, {"name": "RC_TAG", "value": ""}]},
-                            {"_class": "hudson.model.CauseAction", "causes": [{"_class": "hudson.model.Cause$UserIdCause", "userId": "tester", "userName": "Tester"}]}]}
+                            {"_class": "hudson.model.CauseAction", "causes": [{"_class": "hudson.model.Cause$UserIdCause", "shortDescription": b["cause"], "userId": "tester", "userName": "Tester"}]}]
+                + ([{"_class": "jenkins.model.InterruptedBuildAction", "causes": [{"_class": "y", "shortDescription": x} for x in b["ngat"]]}] if b["ngat"] else [])}
 
     def can(self, repo: str, k: str) -> bool:
         return bool((self.perm.get(repo) or {}).get(k, True))
@@ -203,8 +209,15 @@ class Gia:
                 return env, repo, p[9:]
 
             def do_GET(self):
-                ok = self.headers.get("Authorization") == AUTH
+                t0 = time.monotonic()
+                if gia.tre:
+                    time.sleep(gia.tre)
                 u = urllib.parse.urlparse(self.path)
+                gia.moc.append((t0, time.monotonic(), u.path))
+                return self.get_one(u)
+
+            def get_one(self, u):
+                ok = self.headers.get("Authorization") == AUTH
                 gia.calls.append(("GET", u.path, ok))
                 if u.path == "/me/api/json" and gia.me != 200:  # AC-373: /me từ chối hay treo (trước cả kiểm xác thực)
                     if gia.me == "treo":
@@ -225,6 +238,7 @@ class Gia:
                 pp = u.path.split("/")
                 if len(pp) == 9 and pp[7:] == ["api", "json"] and pp[6] in gia.jobs:  # thư mục env: build mới nhất của mọi job (bảng)
                     env = pp[6]
+                    gia.trees.append(dict(urllib.parse.parse_qsl(u.query)).get("tree") or "")
                     return self.send(200, {"jobs": [{"name": r, "lastBuild": gia.last(env, r, b[-1])} for r, b in gia.jobs[env].items() if b]})
                 f = self.find(u.path)
                 if not f:
@@ -244,7 +258,7 @@ class Gia:
                     b = next((x for x in reversed(bs) if not x["building"] and (rest[0] == "lastCompletedBuild" or x["result"] == "SUCCESS")), None)
                     rest = [str(b["number"])] + rest[1:] if b else ["0"]
                 b = next((x for x in bs if rest and str(x["number"]) == rest[0]), None)
-                if not b:
+                if not b or b.get("xoa"):  # AC-691 (E-J12): build bị xoá vẫn còn ở lastBuild của bảng (bảng cũ hơn) nhưng đường của build 404
                     return self.send(404, {})
                 sub = rest[1:]
                 if sub == [""]:  # AC-602: trang HTML của build; Replay khi có Configure

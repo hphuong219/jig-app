@@ -76,7 +76,7 @@ def remember_names(url: str, stages: list[dict], success: bool = False) -> None:
 
 
 def details(items: list[dict], new: bool = False) -> dict:
-    """{url: chi tiết} cho các build. items: [{"url", "xong": bool, "log": bool, "log_neu": mẫu stage}]. Build đã xong có trong đệm thì không gọi Jenkins
+    """{url: chi tiết} cho các build. items: [{"url", "xong": bool, "log": bool, "log_neu": mẫu stage, "bang": ô bảng (AC-691)}]. Build đã xong có trong đệm thì không gọi Jenkins
     (trừ khi cần log mà đệm chưa có; log_neu: đệm đủ khi đã có log hay đã bỏ log vì stage hỏng không khớp, AC-452). Lỗi của một build nằm ở chính mục đó ({"loi": câu}); lỗi cả lệnh thì {"_loi": câu}."""
     out, ask = {}, []
     for it in items:
@@ -85,7 +85,8 @@ def details(items: list[dict], new: bool = False) -> dict:
         if hit and not new and (hit.get("log") is not None or not it.get("log")) and (not it.get("log_neu") or hit.get("log") is not None or hit.get("log_bo")):
             out[u] = hit
         else:
-            ask.append({"url": u, "log": bool(it.get("log")), **({"log_neu": str(it["log_neu"])} if it.get("log_neu") and not it.get("log") else {})})
+            ask.append({"url": u, "log": bool(it.get("log")), **({"log_neu": str(it["log_neu"])} if it.get("log_neu") and not it.get("log") else {}),
+                        **({"bang": it["bang"]} if isinstance(it.get("bang"), dict) else {})})  # AC-691: ô bảng thay GET api/json
     if ask:
         rc, text = run("buoc", stdin=json.dumps(ask), limit=120)
         try:

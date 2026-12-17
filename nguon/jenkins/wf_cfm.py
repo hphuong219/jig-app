@@ -2,7 +2,8 @@
 """wf_cfm.py — tiến trình con của nguon/jenkins (giữ token như jenkins_cfm.py, chạy cùng Project qua JIG_DU_AN). Cầu gọi qua nguon/jenkins/wf.run.
 
 Lệnh (mọi URL đi qua client của đúng cụm, jenkins_cfm.jenkins_of / cluster_of_url: token NON-PROD không tới cụm PROD và ngược lại, FR-172):
-  buoc                 stdin [{"url": build, "log": bool, "log_neu": mẫu?}] → {url: {stages, tt, nguyen_nhan, ngat, so, dang, kq, log?, log_bo?}} (wfapi/describe, causes, đuôi log).
+  buoc                 stdin [{"url": build, "log": bool, "log_neu": mẫu?, "bang": {so, kq, nguyen_nhan, ngat}?}] → {url: {stages, tt, nguyen_nhan, ngat, so, dang, kq, log?, log_bo?}} (wfapi/describe, causes, đuôi log).
+                       bang (AC-691): ô của bảng; có thì không GET api/json (trừ khi wfapi 404)
                        log_neu (AC-452): chỉ đọc consoleText khi stage hỏng khớp mẫu này hay không rõ stage hỏng; bỏ thì ghi log_bo=true
   replay-xem <url>     mainScript của build (GET {build}/replay/), nextBuildNumber và build mới nhất của job. Chỉ đọc.
   replay-chay <url>    GHI. stdin {"script": mainScript đã duyệt} → POST {build}/replay/run; in {"http", "truoc"} (số build kế tiếp lúc gửi)
@@ -50,24 +51,27 @@ def read_one(item: dict) -> tuple[str, dict]:
     b = u.rstrip("/") + "/"
     try:
         jk = client(b)
+        gone = False
         try:
             w = jk.get(b + "wfapi/describe") or {}
         except J.HttpError as e:
             if e.code != 404:
                 raise
-            w = {}
-        info = jk.get(b + "api/json", "number,building,result,timestamp,duration,actions[_class,causes[_class,shortDescription,userId,userName]]") or {}
-        causes = [c for a in info.get("actions") or [] for c in (a or {}).get("causes") or [] if isinstance(c, dict)]
-        start = [str(c.get("shortDescription") or "")[:200] for a in info.get("actions") or [] if "CauseAction" in str((a or {}).get("_class") or "")
-                 for c in (a or {}).get("causes") or [] if isinstance(c, dict)]
-        stop = [str(c.get("shortDescription") or "")[:200] for a in info.get("actions") or [] if "Interrupted" in str((a or {}).get("_class") or "")
-                for c in (a or {}).get("causes") or [] if isinstance(c, dict)]
-        if not start:  # Jenkins cũ không ghi _class của action: lấy mọi cause không phải lời ngắt
-            start = [str(c.get("shortDescription") or "")[:200] for c in causes if str(c.get("shortDescription") or "") not in stop]
-        out = {"so": info.get("number"), "dang": bool(info.get("building")), "kq": info.get("result") or "", "tt": str(w.get("status") or ""),
+            w, gone = {}, True
+        t = item.get("bang")
+        if isinstance(t, dict) and "nguyen_nhan" in t and "ngat" in t and not gone:
+            # AC-691 (E-J11): ô của bảng (jenkins_cfm.table, cùng causes_of) đã có số, kết quả, lời bắt đầu, lời ngắt: không GET api/json
+            kq = t.get("kq") or ""
+            so, dang, start, stop = t.get("so"), kq == "BUILDING", list(t.get("nguyen_nhan") or [])[:6], list(t.get("ngat") or [])[:6]
+            kq = "" if dang else kq
+        else:  # E-J12 build bị xoá hay job freestyle (wfapi 404), E-J14 ô thiếu khoá, lastSuccessfulBuild: như cũ
+            info = jk.get(b + "api/json", "number,building,result,timestamp,duration,actions[_class,causes[_class,shortDescription,userId,userName]]") or {}
+            so, dang, kq = info.get("number"), bool(info.get("building")), info.get("result") or ""
+            start, stop = K.causes_of(info.get("actions"))
+        out = {"so": so, "dang": dang, "kq": kq, "tt": str(w.get("status") or ""),
                "stages": [{"ten": str(s.get("name") or "")[:80], "tt": str(s.get("status") or ""), "bd": int(s.get("startTimeMillis") or 0),
                            "ms": int(s.get("durationMillis") or 0)} for s in (w.get("stages") or []) if isinstance(s, dict)][:40],
-               "nguyen_nhan": start[:6], "ngat": stop[:6]}
+               "nguyen_nhan": start, "ngat": stop}
         if not item.get("log") and item.get("log_neu") and not out["dang"]:
             failed = next((s["ten"] for s in out["stages"] if s["tt"] in FAIL_TT), None)
             if failed is None or re.search(str(item["log_neu"]), failed, re.I):
