@@ -34,7 +34,7 @@ $(KT_MAN): kt/%:  # FR-215: test Python của từng màn (khai ở man/<màn>/t
 check-tinh:  # AC-687: phần tĩnh, tuần tự (định dạng, cú pháp)
 	$(CO_BIOME)
 	"$(BIOME)" format
-	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/capnhat_appcast.py tests/phien_ban.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
+	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/capnhat_appcast.py tests/phien_ban.py tests/pyc_cache.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
 	node --check app/terminal_ime.js
 	node --check app/phim.js
 	for f in man/ssh/trang/js/*.js; do node --check $$f || exit 1; done
@@ -54,6 +54,8 @@ kt/tests/capnhat_appcast.py:
 	python3 tests/capnhat_appcast.py  # FR-253, AC-404: hai appcast một zip, phat-hanh.sh --appcast (bash thuần)
 kt/tests/phien_ban.py:
 	python3 tests/phien_ban.py  # FR-251, AC-406: /phien-ban báo so (JIG_SO) để app nhận ra cầu mồ côi khác bản
+kt/tests/pyc_cache.py:
+	python3 tests/pyc_cache.py  # FR-270, AC-501: PYTHONPYCACHEPREFIX tuyệt đối, ngoài bundle
 kt/tests/ssh_luu.py:
 	python3 tests/ssh_luu.py
 kt/tests/ssh_giu.py:
