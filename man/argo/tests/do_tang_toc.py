@@ -147,8 +147,10 @@ class Popen(_popen):
 subprocess.Popen = Popen  # subprocess.run cũng đi qua Popen: đếm một lần
 
 import du_an  # noqa: E402
+import keychain  # noqa: E402
 from cau import runner  # noqa: E402
 from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
+from nguon.argo import login  # noqa: E402
 
 DONG = []
 
@@ -328,7 +330,18 @@ def ac_514():
         dem("Restart pods: mở lại hộp (đệm can-i còn)", lambda: argo_xoa.open_plan(A, "rs"))
 
 
-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710, "AC-514": ac_514}
+def ac_718():
+    """AC-718 (phần Argo của AC-502): cầu hỏi cờ/exp token qua keychain.info (đệm 20 s). Bảng SIT đệm ấm (không tiến trình con), nên cột security chỉ là của cầu.
+    Cách cũ: mỗi /argo/bang, /argo/trang-thai một security. Chạy trên bản chép có status cũ để lấy số cũ."""
+    with du_an.scope(du_an.code()):
+        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
+        keychain.forget()
+        dem("/argo/bang?env=SIT, đệm Keychain nguội", lambda: argo.table("SIT"))
+        dem("/argo/bang?env=SIT lần hai trong 20 s", lambda: argo.table("SIT"))
+        dem("/argo/trang-thai ngay sau", login.argo_view)
+
+
+AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710, "AC-514": ac_514, "AC-718": ac_718}
 
 try:
     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)

@@ -68,16 +68,38 @@ def scope(which: str) -> str:
     return t
 
 
-def status(which: str = "nonprod") -> dict:
-    t = read_token(which)
-    if not t:
-        return {"co": False, "con_phut": 0}
+def _exp(t: str) -> float | None:
+    """Trường exp của JWT (giây epoch), cùng luật keychain.info: không phải JWT, giải hỏng hay exp không phải số thì None. Không giữ value."""
     try:
         part = t.split(".")[1]
-        expire = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
-    except (IndexError, KeyError, ValueError):
+        e = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
+    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+        return None
+    return float(e) if isinstance(e, (int, float)) and not isinstance(e, bool) else None
+
+
+def _file_exp() -> float | None:
+    """Tệp token của bản cũ (như read_token): exp của nó; không có tệp, tệp rỗng hay không phải JWT thì None."""
+    try:
+        t = FILE.read_text(encoding="utf-8").strip() if FILE.is_file() else ""
+    except OSError:
+        t = ""
+    return _exp(t) if t else None
+
+
+def status(which: str = "nonprod") -> dict:
+    """{co, con_phut}. AC-718 (phần Argo của AC-502, D-111): cờ có/không và exp lấy qua keychain.info (đệm của cầu, không value),
+    không đọc value ra cầu. Thứ tự như read_token: prod thì biến ARGO_PROD_TOKEN của tiến trình (scope) trước; nonprod Keychain không có
+    hay từ chối (info trả co False) thì tệp của bản cũ. Value không phải JWT: co False."""
+    if which == "prod":
+        t = os.environ.get("ARGO_PROD_TOKEN", "")
+        e = _exp(t) if t else keychain.info("ARGO_PROD_TOKEN")["exp"]
+    else:
+        k = keychain.info("ARGO_NONPROD_TOKEN")
+        e = k["exp"] if k["co"] else _file_exp()
+    if e is None:
         return {"co": False, "con_phut": 0}
-    return {"co": True, "con_phut": max(0, int((expire - time.time()) // 60))}
+    return {"co": True, "con_phut": max(0, int((e - time.time()) // 60))}
 
 
 def run(params_of: list[str]) -> None:

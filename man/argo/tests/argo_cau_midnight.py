@@ -257,6 +257,7 @@ os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T
                   PATH=str(T / "bin") + ":" + os.environ["PATH"], NO_PROXY="127.0.0.1")
 
 import du_an  # noqa: E402
+import keychain  # noqa: E402
 import to_chuc  # noqa: E402
 from cau import activity, confirm, routes, runner  # noqa: E402
 from man.argo.cau import argo, argo_log, argo_xoa  # noqa: E402
@@ -510,6 +511,7 @@ try:
     def kc(tok):
         """security giả: Keychain có ARGO_PROD_TOKEN = tok (cầu và tiến trình con đều đọc qua JIG_SECURITY_BIN)."""
         (T / "bin/security").write_text('#!/bin/sh\ncase "$*" in *ARGO_PROD_TOKEN*) printf "%s\\n" "' + tok + '"; exit 0;; esac\nexit 44\n')
+        keychain.forget("ARGO_PROD_TOKEN")  # AC-718 (AC-502): cầu đệm cờ/exp 20 s; Setup ghi qua keychain.put (tự forget), ở đây thay security sau lưng cầu
     kc(J_PR)
     t = argo.table("PREPROD", True)
     a = (t.get("apps") or [{}])[0]
