@@ -7,3 +7,7 @@
 - 2026-12-21 [AC-731] waiting_read: `build` ra theo cho_tu, không theo URL — so tập + golden tuần tự, đừng so list với thứ tự URL.
 - 2026-12-21 [AC-732] Python hệ thống không có botocore; botocore thật ở venv Jig ~/Library/Application Support/Jig/devops/.venv/bin/python (JIG_BOTO_PY). Bản giả không chứng được cache thật → thêm tầng phát hành.
 - 2026-12-21 [AC-732] Đột biến gọi qua sys.modules[__name__] vỡ khi test nạp module bằng spec_from_file_location (không đăng ký sys.modules) — đột biến sai, không phải test sai.
+- 2026-12-21 [ranh_gioi] Luật FR-215 áp cả man/<màn>/tests: test màn A không được nạp man.<B> (tests/ranh_gioi.py). Hợp đồng chéo màn kiểm qua khoá runner chung (counter_lock), phía kia test ở màn kia.
+- 2026-12-21 [mac] Test viết trên .203 (Linux) giả định /srv có thật và đọc Project thật của máy: trên Mac đỏ giả (ssh_gitlab_login, doi_chieu_song_song). Dùng thư mục tạm, HOME tạm cả tiến trình cha.
+- 2026-12-21 [AC-717] receipt AC-717 là e2e Mac qua tailscale (.sas-jig/shield/mac.py): chạy từ Mac này đỏ vì thiếu ssh_config tailscale — môi trường, không phải mã.
+- 2026-12-21 [mac] Mac có GNU Make 3.81: check-song chạy -j1 không -O, make dừng ở test đỏ đầu (không -k) → test sau nó chưa chạy. check_song.py đã sửa theo bản make.

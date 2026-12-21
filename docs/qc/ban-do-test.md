@@ -5,7 +5,7 @@ Số giây đo trên Mac của Authority, 2026-12-21.
 
 | Tệp | Đảm bảo | Tầng | Thời gian | Giả lập |
 |---|---|---|---|---|
-| man/setup/tests/argo_cani.py | AC-720: dán token Argo nonprod ở Setup bỏ đệm can-i ở mọi Project; đường lỗi giữ đệm; _keep_argo_prod, forget argo:* cũng bỏ | check | 0,23 s | vá argo_sso.fetch_json/save, keychain.put/delete; JWT tự dựng |
+| man/setup/tests/argo_cani.py | AC-720: dán token Argo nonprod ở Setup bỏ đệm can-i ở mọi Project; đường lỗi giữ đệm; _keep_argo_prod, forget argo:* cũng bỏ | check | 0,2 s | vá argo_sso.fetch_json/save, keychain.put/delete; JWT tự dựng; đệm can-i đặt thẳng vào khoá runner «argo-cani» (không nạp màn Argo, FR-215) |
 | man/secret/tests/sm_xuat_nen.py | AC-703: Fetch/Save/Add missing trả khi xuất còn chạy; Cancel không huỷ xuất; lỗi xuất vào nhật ký; (e) không gọi devops_xuat trực tiếp ở mọi man/secret/cau/*.py | check | 0,1 s | export.run_export giả (Event), sm_ds, midnight vá; tests/fake_security.py |
 | man/secret/tests/sm_ds_nho.py | AC-702: bản nhớ ARN → (mốc, keys) gửi `--nho`, chỉ đọc lại secret đổi, trần, forget giữa lượt; AC-733: Refresh không gộp vào lượt list đang bay mang `--nho` cũ, đọc lại doc, đệm nhận kết quả Refresh | check | 0,07 s | sm_ds._run giả chạy sm_boto.main thật với boto3 giả (Kho); điểm hẹn Event |
 | man/secret/tests/sm_midnight.py | AC-293..AC-297, AC-632, D-23: profile, mã thiết bị, danh sách SM, reveal, Fetch gộp, Push | check | 44 s | boto3 và aws giả |
@@ -15,3 +15,4 @@ Số giây đo trên Mac của Authority, 2026-12-21.
 | man/jenkins/tests/waiting_song_song.py | AC-506: waiting_read doc song song (Jenkins ∥ GitLab, 2 cụm, pool build), y bản tuần tự, tạm ngừng theo luồng, ≤ 34 lời gọi, ≤ 7 vòng; AC-731: Refresh (JIG_KIEM_LAI) 401/403 bị nuốt không cắt build sau, không giữ tạm ngừng; lượt nền vẫn cắt | check | 29 s (trễ giả 0,15 s; nên viết lại bằng điểm hẹn) | 2 Jenkins giả loopback, skill jenkins thật, golden tuần tự trong tệp; tests/fake_security.py |
 | man/secret/tests/sm_sso_mot_lan.py | AC-732: token SSO hết hạn → probe (pool) và who song song một CreateToken mỗi sso-session, mọi profile ok; legacy, khoá hỏng, hai session, quyền tệp khoá | check | 0,9 s | botocore/boto3 giả trong tiến trình (SSOTokenProvider + refreshToken xoay), điểm hẹn Condition |
 | man/secret/tests/sm_sso_mot_lan_that.py | AC-732 với botocore thật: probe 8, 4 tiến trình who, khoá bị giữ ≤ 5 s < STS_LIMIT | phát hành | 7,8 s | venv Jig (JIG_BOTO_PY) + man/secret/tests/gia_aws_sso.py (AWS giả 127.0.0.1) |
+| tests/check_song.py | AC-687: check-song giữ đủ tập test, test đỏ làm check đỏ, -k chạy hết; make con -jN -O (make 3.x của Mac: -j1) | check | ≈ 10 s | Makefile phụ tạm (kt/zz-xanh, kt/zz-hong) |

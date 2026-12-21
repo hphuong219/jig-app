@@ -10,3 +10,5 @@
 - 2026-12-21 [AC-731] KIỂM ĐẠT: waiting_song_song.py mục 8 (F1–F5, golden tuần tự cùng JIG_KIEM_LAI). 2d87e0e → F1, F2 đỏ; held=False → F3 đỏ; đột biến giữ xanh. 29 s.
 - 2026-12-21 [AC-732] KIỂM ĐẠT: sm_sso_mot_lan.py (13 ca, check 0,9 s, botocore giả + điểm hẹn) và sm_sso_mot_lan_that.py (6 ca, phát hành 7,8 s, botocore thật venv Jig + gia_aws_sso.py). Falsifier 2d87e0e → 10/13 và 6/6 đỏ; đột biến giữ xanh.
 - 2026-12-21 [AC-735] KIỂM ĐẠT: mở rộng argo_cani_luot.py (khối AC-735, 16 ca, biến AC đổi nhãn check). Falsifier f201b39 → 6 đỏ; m1 nạp lại ở open_plan 4; bỏ dem=dem 3; chụp sau con 3; ghi app ngoài 1; đột biến giữ hành vi xanh. Hồi quy 6 tệp xanh (argo_xoa.py 16,7 s).
+- 2026-12-21 [CHECK] Receipt 41 AC + 3 chung xanh trừ AC-717 (e2e tailscale, môi trường). ranh_gioi đỏ do argo_cani.py (QC) nạp man.argo → sửa qua khoá runner. Giữ 2 sửa test Mac (/srv, HOME tạm).
+- 2026-12-21 [CHECK] Lần 1 đỏ check_song.py (make 3.81, có từ trước) → sửa test, chạy lần 2.

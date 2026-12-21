@@ -6,3 +6,4 @@
 - 2026-12-21 [AC-734] Khi cây có mã AC khác chưa commit: rsync cây làm việc (bỏ .git, .claude) sang scratchpad, chỉ thay tệp của AC bằng `git show <sha>:`; cô lập đúng một AC.
 - 2026-12-21 [AC-734] Ca «X xảy ra lúc con đang chạy»: cho con giả (argo.child vá) gọi X ngay bên trong → tất định, không cần Event; Event chỉ khi cần 2 lượt song song (single_flight).
 - 2026-12-21 [AC-735] Mở rộng một tệp test cho AC kế tiếp cùng cơ chế: thêm biến nhãn AC cho check(); bien_lai đếm dòng ok mang đúng mã nên hai receipt dùng chung tệp được.
+- 2026-12-21 [check] Runner receipt: scratchpad/check-2026-12-21/chay.py (units sau mốc «# --- PRD giảm gọi», timeout 600 s, log_<AC>.txt, ket_qua.tsv). Receipt đợt ≈ 10 phút; make check trên Mac chạy -j1 (make 3.x) ≈ 8 phút.

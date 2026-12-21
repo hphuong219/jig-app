@@ -140,3 +140,4 @@
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-731.md
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-732.md
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-735.md
+- docs/prds/prd-jig-giam-goi-2026-12-17/qc/check.md

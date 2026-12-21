@@ -8,8 +8,10 @@
 Hồi quy: các đường đổi token Argo khác của Setup (_keep_argo_prod, forget argo:np, argo:prod) cũng làm mất câu can-i cũ.
 
 Giả: argo_sso.fetch_json (không mạng), argo_sso.save và keychain.put/delete (không Keychain thật); JWT tự dựng cho argo_sso.still_valid thật.
-Đệm ghi, đọc qua API thật của Argo (argo.can_i_put, argo.can_i_get) trong du_an.scope của hai Project. HOME tạm, xoá khi xong.
-Falsifier: bỏ dòng runner.delete_buffer("argo-cani", every=True) ở setup_argo thì ca «token hợp lệ» đỏ (can_i_get vẫn True ở cả hai Project).
+Đệm can-i là khoá runner "argo-cani" (runner.counter_lock, theo Project) — hợp đồng chung giữa Setup và Argo. Test này không nạp mã màn Argo
+(ranh giới FR-215, tests/ranh_gioi.py): nó đặt mục vào khoá đó ở hai Project rồi xem mục còn hay mất. Phía Argo (đọc khoá ấy, mất mục thì can_i_get
+trả None) kiểm ở man/argo/tests/argo_cani_luot.py. HOME tạm, xoá khi xong.
+Falsifier: bỏ dòng runner.delete_buffer("argo-cani", every=True) ở setup_argo thì ca «token hợp lệ» đỏ (mục can-i của token A còn ở cả hai Project; 3 ca SAI). Đột biến giữ hành vi (tự pop mọi khoá «|argo-cani») vẫn xanh.
 Tầng: check (≈1 s, không tiến trình con, không mạng). Mỗi dòng «ok» hay «SAI»; thoát 1 khi có dòng SAI."""
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ sys.path.insert(0, str(G))
 import argo_sso  # noqa: E402
 import du_an  # noqa: E402
 import keychain  # noqa: E402
-from man.argo.cau import argo  # noqa: E402
+from cau import runner  # noqa: E402
 from man.setup.cau import midnight, setup  # noqa: E402
 
 bad = 0
@@ -95,18 +97,20 @@ keychain.delete = fake_delete
 
 
 def seed() -> None:
-    """Token người A: can-i delete = True ở SIT, ở cả hai Project (khoá nonprod danh tính "")."""
+    """Token người A: can-i delete = True ở SIT, ở cả hai Project (khoá nonprod danh tính ""), cùng dạng Argo ghi: (lúc, {khoá: (lúc, câu, học)})."""
     for ma in PROJ:
         with du_an.scope(ma):
-            argo.can_i_forget()
-            argo.can_i_put(ENV, APP, "delete", True)
+            runner.memory[runner.counter_lock("argo-cani")] = (float("inf"), {(ENV, APP, "delete", ""): (time.time(), True, False)})
 
 
 def cani() -> dict:
+    """True khi câu can-i của token A còn trong đệm của Project, None khi đã mất."""
     out = {}
     for ma in PROJ:
         with du_an.scope(ma):
-            out[ma] = argo.can_i_get(ENV, APP, "delete")
+            hit = runner.memory.get(runner.counter_lock("argo-cani"))
+            x = hit[1].get((ENV, APP, "delete", "")) if hit and isinstance(hit[1], dict) else None
+            out[ma] = x[1] if x else None
     return out
 
 

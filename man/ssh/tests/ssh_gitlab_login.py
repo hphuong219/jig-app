@@ -72,6 +72,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 TMP = Path(os.path.realpath(tempfile.mkdtemp(prefix="jgl")))
+SRV = str(TMP / "srv")  # thư mục làm việc của tab trên «Host»: phải có thật ở máy chạy test (Mac không có /srv), không thì cd hỏng
+os.makedirs(SRV)
 os.environ["CAU_SSH_DK"] = str(TMP / "dk")
 os.environ["CAU_SSH_CONFIG"] = str(TMP / "ssh" / "config")
 os.environ["CAU_NHAT_KY"] = str(TMP / "nk.log")
@@ -129,12 +131,12 @@ def ac641(C: str = "AC-641") -> None:
     check(C, "trang không còn mục «Sign in to GitLab when a terminal opens», không gọi /ssh/gitlab-login, không đọc gitlab_tat, không menu Host",
           not any(w in page for w in ("Sign in to GitLab when a terminal opens", "/ssh/gitlab-login", "gitlab_tat", "hostMenu", "gitlabItem")))
     # Tệp gitlab-login.json cũ ({host: false}) bị bỏ qua: lệnh Host của Host đó giống hệt khi không có tệp
-    before = {h: host_tmux.script_host_tmux(h, "/srv") for h in HOSTS}
+    before = {h: host_tmux.script_host_tmux(h, SRV) for h in HOSTS}
     old = config.SSH_CONTROL_DIR / "gitlab-login.json"
     old.parent.mkdir(parents=True, exist_ok=True)
     old.write_text(json.dumps({h: False for h in HOSTS}), encoding="utf-8")
     try:
-        after = {h: host_tmux.script_host_tmux(h, "/srv") for h in HOSTS}
+        after = {h: host_tmux.script_host_tmux(h, SRV) for h in HOSTS}
         check(C, "tệp gitlab-login.json cũ ({host: false}) bị bỏ qua: lệnh Host không đổi, vẫn có pha mượn token", before == after
               and all(shlex.quote(str(GL)) in x for x in after.values()))
     finally:
@@ -300,7 +302,7 @@ def ac642() -> None:
     p = host_tmux.host_tmux_prefix(H)
 
     # 1. Lệnh tĩnh: mở tab chỉ mượn (AC-672), lệnh của nút (login=True) mượn rồi đăng nhập; không -g, không argv mang biến, không gạch chéo ngược (fish)
-    on, log = host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", login=True)
+    on, log = host_tmux.script_host_tmux(H, SRV), host_tmux.script_host_tmux(H, SRV, login=True)
     check(C, "C-G1: CAU_GITLAB_LOGIN_LENH (đường tuyệt đối) thay tên lệnh; sai khuôn thì vẫn là gitlab-login",
           host_tmux.GITLAB_LOGIN_COMMAND == str(GL) and f"command -v {shlex.quote(str(GL))}" in on
           and subprocess.run([sys.executable, "-c", "from man.ssh.cau import host_tmux as h; print(h.GITLAB_LOGIN_COMMAND)"], cwd=ROOT, capture_output=True, text=True,
@@ -308,12 +310,12 @@ def ac642() -> None:
     check(C, "lệnh mở tab có pha mượn (b, update-environment) mà không gọi k; lệnh của nút: b || k, và k trước mốc shell ở nhánh không tmux",
           "jig:gl-" in on and "update-environment" in on and "else b; fi;" in on and "b || k" not in on and "then k; m shell" not in on
           and "else b || k; fi;" in log and 'if [ -z "$t" ]; then k; m shell' in log)
-    claude = host_tmux.script_host_tmux(H, "/srv", True)
+    claude = host_tmux.script_host_tmux(H, SRV, True)
     check(C, "tab Claude cũng có pha mượn, không đăng nhập", "update-environment" in claude and "b || k" not in claude and "then k;" not in claude)
     check(C, "không -g cho biến: không set-environment, không -g update-environment, không new-session -e; không gạch chéo ngược",
           "set-environment" not in on and not re.search(r"set(-option)?\s+-g\w*\s+update-environment", on) and "new-session -e" not in on
           and " -e " not in on.split("new-session", 1)[1][:40] and "\\" not in on)
-    every = {f"claude={k!r} login={g}": host_tmux.script_host_tmux(H, "/srv", k, login=g) for k in (False, True, "nguy") for g in (True, False)}
+    every = {f"claude={k!r} login={g}": host_tmux.script_host_tmux(H, SRV, k, login=g) for k in (False, True, "nguy") for g in (True, False)}
     every["logout"] = shlex.split(host_tmux.script_host_gitlab_logout(H))[-1]
     cut = {k: v for k, v in ((k, bash32_comsub_ok(s)) for k, s in every.items()) if v}
     check(C, "lệnh Host khả chuyển sang bash 3.2 (sh của macOS): không $(…) nào bash 3.2 cắt sai (case trong $(…) viết mẫu `(a)`); cả lệnh qua sh -n",
@@ -340,29 +342,29 @@ def ac642() -> None:
     n0 = len(gl_calls())
     r = direct("ok", on)
     check(C, "AC-672 Host không tmux, mở tab: vào shell ngay, không mốc gl, không gọi gitlab-login, không token",
-          r.stdout == sm + "/srv -l TOK= EXP= GIT=\n" and r.stderr == "" and gl_calls()[n0:] == [], [r.stdout, r.stderr[-200:], gl_calls()[n0:]])
+          r.stdout == sm + SRV + " -l TOK= EXP= GIT=\n" and r.stderr == "" and gl_calls()[n0:] == [], [r.stdout, r.stderr[-200:], gl_calls()[n0:]])
     r = direct("ok")
     check(C, "Host không tmux, lệnh của nút: mốc gl-bat-dau, login (stdout là ống, link + mã ở stderr), gl-xong, mốc shell; shell mang token và GIT_CONFIG_*",
-          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "xong") + sm + "/srv -l TOK=co EXP=co GIT=2\n"
+          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "xong") + sm + SRV + " -l TOK=co EXP=co GIT=2\n"
           and "WXYZ-1234" in r.stderr and "gitlab.devops.systematicfunctions.com/oauth/device" in r.stderr and gl_asks(n0) == ["login"], [r.stdout, r.stderr[-200:]])
     hint = host_tmux.GITLAB_LOGIN_HINT
     r = direct("fail")
     check(C, "login hỏng (Deny, thoát 1): mốc gl-loi, một dòng nhắc bấm lại nút, vẫn vào shell, không token",
-          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and r.returncode == 0, r.stdout)
+          r.stdout == esc_mark("jig:gl-", "bat-dau") + gl_ma() + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + SRV + " -l TOK= EXP= GIT=\n" and r.returncode == 0, r.stdout)
     check(C, "dòng nhắc chỉ tới nút Sign in to GitLab (AC-673), không bảo gõ lệnh login tay", "Sign in to GitLab" in hint and "gitlab-login" not in hint)
     r = direct("ok", env={**base_env, "CLAUDECODE": "1"})
     n1 = len(gl_asks())
     r2 = direct("ok", on)
-    check(C, "có CLAUDECODE (test chạy trong phiên Claude): lệnh của nút không gọi login, im như mở tab", r.stdout == r2.stdout == sm + "/srv -l TOK= EXP= GIT=\n"
+    check(C, "có CLAUDECODE (test chạy trong phiên Claude): lệnh của nút không gọi login, im như mở tab", r.stdout == r2.stdout == sm + SRV + " -l TOK= EXP= GIT=\n"
           and gl_asks(n0) == ["login", "login"] and n1 == len(gl_asks()), [r.stdout, gl_calls()])
     real_cmd = host_tmux.GITLAB_LOGIN_COMMAND
     host_tmux.GITLAB_LOGIN_COMMAND = str(TMP / "khong-co" / "gitlab-login")
-    none = host_tmux.script_host_tmux(H, "/srv", login=True)
+    none = host_tmux.script_host_tmux(H, SRV, login=True)
     host_tmux.GITLAB_LOGIN_COMMAND = real_cmd
     t0 = time.time()
     r = direct("ok", none)
     check(C, "Host không có lệnh gitlab-login: im lặng (không mốc gl, không dòng nhắc, không chờ), như hôm nay",
-          r.stdout == sm + "/srv -l TOK= EXP= GIT=\n" and r.stderr == "" and time.time() - t0 < 3, [r.stdout, r.stderr])
+          r.stdout == sm + SRV + " -l TOK= EXP= GIT=\n" and r.stderr == "" and time.time() - t0 < 3, [r.stdout, r.stderr])
 
     # Ctrl+C trong lúc chờ Authorize: chỉ gitlab-login dừng, tab không đóng (vào shell kèm dòng nhắc). Thử /bin/sh và bash (sh của macOS)
     for shell_bin in ["/bin/sh"] + ([shutil.which("bash")] if shutil.which("bash") else []):
@@ -378,7 +380,7 @@ def ac642() -> None:
             pr.kill()
             out, err = pr.communicate()
         check(C, f"Ctrl+C khi chờ ({os.path.basename(shell_bin)}): vẫn vào shell, có dòng nhắc, không token, thoát 0",
-              started and re.sub("\x1b]2;jig:gl-ma:[0-9a-f:]*\x07", "", out) == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + "/srv -l TOK= EXP= GIT=\n" and pr.returncode == 0, [out, err[-200:], pr.returncode])
+              started and re.sub("\x1b]2;jig:gl-ma:[0-9a-f:]*\x07", "", out) == esc_mark("jig:gl-", "bat-dau") + esc_mark("jig:gl-", "loi") + hint + "\n" + sm + SRV + " -l TOK= EXP= GIT=\n" and pr.returncode == 0, [out, err[-200:], pr.returncode])
 
     # 3. tmux thật trên «Host»: server riêng trong TMUX_TMPDIR tạm. Lớp tmux trên PATH ghi argv rồi chạy tmux thật
     real_tmux = shutil.which("tmux")
@@ -522,7 +524,7 @@ def ac645() -> None:
     for f in ("gl-fmt", "gl-uri", "gl-code", "gl-cho"):
         (TMP / f).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-    script = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút (login=True)
+    script = host_tmux.script_host_tmux(H, SRV, login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút (login=True)
     sm = esc_mark(host_tmux.HOST_MARK, "shell")
     bd, xong, loi = esc_mark("jig:gl-", "bat-dau"), esc_mark("jig:gl-", "xong"), esc_mark("jig:gl-", "loi")
     hint = host_tmux.GITLAB_LOGIN_HINT
@@ -559,7 +561,7 @@ def ac645() -> None:
         env = {"PATH": str(d), "SHELL": str(login_sh), "HOME": str(TMP), "LANG": "C.UTF-8"}
         return subprocess.run([sh, "-c", script, "jig", "5"], env=env, capture_output=True, text=True, timeout=20, cwd=str(TMP))
 
-    shell_line = "/srv -l TOK=co\n"
+    shell_line = SRV + " -l TOK=co\n"
     for awk, sh, d in combos:
         tag = f"({os.path.basename(sh)}, {awk})"
         r = run(sh, d)
@@ -577,7 +579,7 @@ def ac645() -> None:
         check(C, f"{name}: không mốc gl-ma, chữ vẫn hiện nguyên", "jig:gl-ma" not in r.stdout and code in r.stderr and r.stdout.endswith(shell_line), [r.stdout, r.stderr[-200:]])
     r = run(sh, d, mode="fail")
     check(C, "login hỏng: mã thoát của gitlab-login (không phải của bộ lọc) quyết định: gl-loi, không token",
-          r.stdout == bd + gl_ma() + loi + hint + "\n" + sm + "/srv -l TOK=\n", r.stdout)
+          r.stdout == bd + gl_ma() + loi + hint + "\n" + sm + SRV + " -l TOK=\n", r.stdout)
     # Mốc phải tới terminal LÚC gitlab-login còn chờ Authorize (nút dùng được), không phải sau khi nó thoát
     (TMP / "gl-cho").write_text("3", encoding="utf-8")
     (TMP / "gl-mode").write_text("cham", encoding="utf-8")
@@ -650,7 +652,7 @@ def ac645() -> None:
     def tab():
         return next((t for t in (mac_tmux.ssh_tmux() or {}).get(base, []) if t["id"] == wid), None)
     try:
-        command = terminal.terminal_command(H, "/srv", login=True)
+        command = terminal.terminal_command(H, SRV, login=True)
         check(C, "lệnh của tab mở pha (@jig_gl_pha 1) và xoá mốc gl cũ trước khi chạy ssh", "@jig_gl_pha 1" in command and command.index("@jig_gl_pha 1") < command.index(str(fake_ssh))
               and "set -pu" in command)
         (TMP / "gl-mode").write_text("cham", encoding="utf-8")
@@ -751,8 +753,8 @@ def ac644() -> None:
 
     try:
         # 1. Lệnh tĩnh
-        on = host_tmux.script_host_tmux(H, "/srv", True)
-        nguy = host_tmux.script_host_tmux(H, "/srv", "nguy")
+        on = host_tmux.script_host_tmux(H, SRV, True)
+        nguy = host_tmux.script_host_tmux(H, SRV, "nguy")
         check(C, "tab Claude: gõ claude ở MỘT chỗ (hàm C, một đối số), gõ ngay khi không có token, W gõ sau respawn khi có; không chờ đăng nhập, không dòng «Claude was not started»",
               on.count(f"-l {shlex.quote(str(fake_claude))};") == 1 and nguy.count("-l " + shlex.quote(host_tmux.CLAUDE_SKIP) + ";") == 1
               and '[ -n "$e" ] || C;' in on and '[ "$c" = 1 ] && [ -n "$e" ] && W;' in on and "b || k" not in on and "Claude was not started" not in on
@@ -890,7 +892,7 @@ def ac644() -> None:
             clog.unlink(missing_ok=True)
             n4 = len(gl_calls())
             t0 = time.time()
-            pane = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, "/srv", True)).stdout.strip()
+            pane = mx("new-window", "-P", "-F", "#{pane_id}", "-t", f"={base}:", "-n", "t", terminal.terminal_command(H, SRV, True)).stdout.strip()
             ok = mac_tmux.claude_on_shell(pane, 8, str(fake_claude))
             wait(lambda: claude_lines(), 8)
             got = claude_lines()
@@ -927,7 +929,7 @@ def ac673(C: str = "AC-673") -> None:
           not hasattr(host_tmux, "GITLAB_LOGIN_AGAIN") and "send-keys" not in again and '"respawn-pane", "-k"' in again and "login=True" in again
           and "gitlab-login login" not in page + src and 'eval "$(gitlab-login' not in host_tmux.GITLAB_LOGIN_HINT)
     check(C, "câu khi pane đang chạy chương trình đúng chữ AC", mac_tmux.GITLAB_AGAIN_BUSY == "Claude in this tab keeps the old sign-in. Exit it, sign in, then start it again")
-    on, btn = host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", login=True)
+    on, btn = host_tmux.script_host_tmux(H, SRV), host_tmux.script_host_tmux(H, SRV, login=True)
     check(C, "lệnh mở tab: phiên nhận lại chỉ nạp env của nó (không V, không k); lệnh của nút: env phiên hết hạn thì b || k rồi c=1; z (respawn)",
           'y "$n"; else b; fi' in on and "V ||" not in on and 'y "$n"; V || { Y=$e; e=; b || k; if [ -n "$e" ]; then c=1; z; else e=$Y; fi; }; else b || k; fi' in btn)
     check(C, "lệnh của nút: khả chuyển (bash 3.2 cắt $(…) đúng, không gạch chéo ngược), mốc hạn trước mốc tmux, không send-keys vào phiên",
@@ -935,7 +937,7 @@ def ac673(C: str = "AC-673") -> None:
     hook = " ".join(host_tmux.HOST_MARK_HOOK)
     check(C, "móc tmux Mac [3] chép jig:gh-… vào @jig_gh chỉ khi @jig_gl_pha có; lệnh tab xoá @jig_gh cũ trước ssh",
           "pane-title-changed[3]" in hook and "@jig_gh" in hook and "@jig_gl_pha" in hook.split("pane-title-changed[3]", 1)[1]
-          and "@jig_gh" in terminal.terminal_command(H, "/srv").split(shlex.quote(str(config.SSH_BIN)))[0])
+          and "@jig_gh" in terminal.terminal_command(H, SRV).split(shlex.quote(str(config.SSH_BIN)))[0])
     ge = mac_tmux.gitlab_expires
     got = {k: ge(k) for k in ("jig:gh-0", "jig:gh-1765800000", "jig:gh-", "jig:gh-12a", "jig:gh-1234567890123", "-", "jig:gl-xong", "jig:host-tmux")}
     check(C, "gitlab_expires: jig:gh-<số> → số (0 là không token); khuôn lạ → None (không nút)",
@@ -1181,7 +1183,7 @@ def ac647() -> None:
     check(C, "lệnh thu hồi: chạy bằng /bin/sh, chỉ phiên cùng prefix Mac này + Host này, đọc env phiên (show-environment -s), mỗi token một lần, logout không đối số token",
           out.startswith("exec /bin/sh -c ") and shlex.quote(p) in out and "show-environment -s" in out and '"$L" logout </dev/null' in out
           and 'case " $S " in' in out and "glt-" not in out and "set-environment" not in out and "\\" not in out, out[:200])
-    on = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: token ở tab Host không tmux chỉ có sau đăng nhập bằng nút
+    on = host_tmux.script_host_tmux(H, SRV, login=True)  # AC-672: token ở tab Host không tmux chỉ có sau đăng nhập bằng nút
     head, _, rest = on.partition('if [ -z "$t" ]; then ')
     alone, _, after = rest.partition("; fi; j() {")
     check(C, "lệnh tab: logout chỉ ở nhánh Host không tmux (sau login shell, chạy nền, bỏ qua HUP); nhánh tmux không có logout",
@@ -1237,7 +1239,7 @@ def ac647() -> None:
     time.sleep(1)
     check(C, "Host không tmux, login hỏng (không token): không logout", len(gl_out()) == before, gl_out()[before:])
     before, asks = len(gl_out()), len(gl_asks())
-    r = subprocess.run(["/bin/sh", "-c", host_tmux.script_host_tmux(H, "/srv"), "jig", "5"], env={**env0, "SHELL": str(quick)}, capture_output=True, text=True, timeout=20, cwd=str(TMP))
+    r = subprocess.run(["/bin/sh", "-c", host_tmux.script_host_tmux(H, SRV), "jig", "5"], env={**env0, "SHELL": str(quick)}, capture_output=True, text=True, timeout=20, cwd=str(TMP))
     time.sleep(1)
     check(C, "Host không tmux, mở tab thường (AC-672: không đăng nhập, không token): không login, không logout", "TOK=\n" in r.stdout and len(gl_out()) == before
           and len(gl_asks()) == asks, [r.stdout[-120:], gl_out()[before:], gl_asks()[asks:]])
@@ -1612,8 +1614,8 @@ def ac646() -> None:
     # 1. Tĩnh: mã cầu SSH không nạp keychain, không gọi security; lệnh Host không nói tới Keychain; trang không đọc biến token
     py = {str(f.relative_to(ROOT)): f.read_text(encoding="utf-8") for d in ("man/ssh/cau", "nguon/ssh") for f in sorted((ROOT / d).glob("*.py"))}  # AC-714: cả nguon/ssh
     kc = [n for n, s in py.items() if re.search(r"^\s*(import|from)\s+keychain\b|\bkeychain\.\w+\(|/usr/bin/security|JIG_SECURITY_BIN", s, re.M)]
-    scripts = [host_tmux.script_host_tmux(H, "/srv"), host_tmux.script_host_tmux(H, "/srv", True), host_tmux.script_host_tmux(H, "/srv", "nguy"),
-               host_tmux.script_host_gitlab_logout(H), terminal.terminal_command(H, "/srv"), terminal.terminal_command(H, "/srv", True, via_file=True)]
+    scripts = [host_tmux.script_host_tmux(H, SRV), host_tmux.script_host_tmux(H, SRV, True), host_tmux.script_host_tmux(H, SRV, "nguy"),
+               host_tmux.script_host_gitlab_logout(H), terminal.terminal_command(H, SRV), terminal.terminal_command(H, SRV, True, via_file=True)]
     check(C, "man/ssh/cau và nguon/ssh không nạp keychain, không gọi security; lệnh Host và lệnh tab không chứa keychain/security, không set-environment",
           not kc and not any(w in s for s in scripts for w in ("keychain", "security ", "set-environment")), kc)
     page = [str(f.relative_to(ROOT)) for f in (ROOT / "man/ssh/trang").rglob("*") if f.is_file() and f.suffix in (".js", ".html", ".css")
@@ -1921,10 +1923,10 @@ def ac672() -> None:
     for name in ("gl-fmt", "gl-uri", "gl-code", "gl-cho"):
         (TMP / name).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-    on = host_tmux.script_host_tmux(H, "/srv")
+    on = host_tmux.script_host_tmux(H, SRV)
     check(C, "lệnh mở tab (thường, Claude, Skip) không gọi k; chỉ lệnh login=True gọi", all("b || k" not in x and "then k;" not in x for x in
-          (on, host_tmux.script_host_tmux(H, "/srv", True), host_tmux.script_host_tmux(H, "/srv", "nguy")))
-          and "b || k" in host_tmux.script_host_tmux(H, "/srv", login=True))
+          (on, host_tmux.script_host_tmux(H, SRV, True), host_tmux.script_host_tmux(H, SRV, "nguy")))
+          and "b || k" in host_tmux.script_host_tmux(H, SRV, login=True))
     real_tmux = shutil.which("tmux")
     if not real_tmux:
         check(C, "máy chạy test có tmux (ca tmux thật)", False)
@@ -2048,7 +2050,7 @@ def ac674() -> None:
     for f in ("gl-fmt", "gl-cho"):
         (TMP / f).unlink(missing_ok=True)
     (TMP / "gl-mode").write_text("ok", encoding="utf-8")
-    script = host_tmux.script_host_tmux(H, "/srv", login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút
+    script = host_tmux.script_host_tmux(H, SRV, login=True)  # AC-672: pha đăng nhập chỉ có ở lệnh của nút
     check(C, "lệnh Host không có gạch chéo ngược (fish), $(…) khả chuyển với bash 3.2", "\\" not in script and not bash32_comsub_ok(script))
     login_sh = TMP / "dang-nhap-674"
     login_sh.write_text("#!/bin/sh\necho \"$PWD $* TOK=${GITLAB_LOGIN_TOKEN:+co}\"\n")
@@ -2105,7 +2107,7 @@ def ac674() -> None:
             r, marks = run(sh, d, **kw)
             code = kw.get("code", GL_CODE)
             check(C, f"{tag} {name}", [m[:2] for m in marks] == [(want, code), (want, code)] and [m[2] for m in marks] == [300, 900]
-                  and r.stdout.endswith("/srv -l TOK=co\n") and code in r.stderr, [marks, r.stdout[-120:], r.stderr[-200:]])
+                  and r.stdout.endswith(SRV + " -l TOK=co\n") and code in r.stderr, [marks, r.stdout[-120:], r.stderr[-200:]])
     awk, sh, d = combos[0]
     r, marks = run(sh, d, uri="https://evil.io/oauth/device", uric=evil)
     check(C, "uri và uric cùng evil: mốc mang link evil (Host không biết origin), cầu và trang chặn (bên dưới)", marks and marks[0][0] == evil, marks)

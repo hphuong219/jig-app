@@ -35,6 +35,8 @@ SK = T / "goc/.skills/jenkins/scripts"
 SK.mkdir(parents=True)
 
 try:
+    # Danh sách repo phải lấy cùng cấu hình với tiến trình con (HOME tạm), không theo Project trên máy đang chạy test.
+    os.environ.update({k: env[k] for k in ("HOME", "DEVOPS_TOOL_HOME", "CAU_TO_CHUC_TEP", "CAU_MA_TEP")})
     from devops_cau import SERVICES
 
     REPOS = list(SERVICES)

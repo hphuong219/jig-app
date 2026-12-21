@@ -135,7 +135,10 @@ check("mọi đích kt/… trong Makefile là điều kiện của kiem-song", b
 check("check gồm check-tinh và check-song", re.search(r"^check: check-tinh check-song\s*$", mk, re.M) is not None)
 check("CHECK_J mặc định ≤ 8", re.search(r"^CHECK_J \?= .*-gt 8 \] && n=8", mk, re.M) is not None)
 mac = make("-n", "check-song", "CHECK_J=3")
-check("make con chạy -j$(CHECK_J) -O", "-j3 -O kiem-song" in mac.stdout, mac.stdout[-300:])
+# GNU make 3.x (make của macOS) không có -O: Makefile tự chạy tuần tự (-j1). Make 4 trở lên (.203): -j$(CHECK_J) -O.
+cu = make("--version").stdout.startswith("GNU Make 3.")
+muon = "-j1 kiem-song" if cu else "-j3 -O kiem-song"
+check("make con chạy -j$(CHECK_J) -O" + (" (make 3.x: -j1, không -O)" if cu else ""), muon in mac.stdout, mac.stdout[-300:])
 
 # 3. test đỏ làm check-song đỏ
 with tempfile.TemporaryDirectory(prefix="ac687-") as t:
