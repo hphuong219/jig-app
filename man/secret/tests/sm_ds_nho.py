@@ -45,6 +45,7 @@ def check(ma: str, ten: str, ok: bool, them="") -> None:
 import du_an  # noqa: E402
 from man.secret.cau import midnight  # noqa: E402
 from nguon.aws import sm_ds  # noqa: E402
+from cau import runner  # noqa: E402
 
 du_an.pin()
 spec = importlib.util.spec_from_file_location("sm_boto_nho", G / "nguon/aws/sm_boto.py")
@@ -194,6 +195,48 @@ try:
     th.join(5)
     CHAN["vao"] = None
     check("AC-702", "forget() cả Mac giữa lượt list: lượt cũ không ghi", PID not in KH(), list(KH()))
+    # AC-733: Refresh đến khi lượt list mang --nho cũ đang bay (A đã chạy sm_boto, chưa trả) không gộp vào lượt đó.
+    # Điểm hẹn bằng Event, không trễ thật; join(3) chỉ tốn giây khi mã sai (B bị gộp, chờ A).
+    for i in range(4):
+        dat(i)
+    sm_ds.forget(PID)
+    runner.delete_buffer("sm-ds:" + PID)  # chuẩn bị: lượt A phải gọi list, không lấy đệm
+    ds()  # bản nhớ: 4 secret, mốc khớp → lượt A gửi --nho khác rỗng, AWS trả doc null
+    vao, di, goi = threading.Event(), threading.Event(), []
+
+    def run_733(*a, **k):
+        goi.append(k.get("stdin"))
+        r = run_gia(*a, **k)
+        if len(goi) == 1:
+            vao.set()
+            di.wait(10)
+        return r
+
+    sm_ds._run = run_733
+    kA, kB = {}, {}
+    try:
+        ta = threading.Thread(target=lambda: kA.update(r=midnight.secrets(PID)))
+        ta.start()
+        vao.wait(5)
+        tb = threading.Thread(target=lambda: kB.update(r=midnight.secrets(PID, True)))
+        tb.start()
+        tb.join(3)
+        b_truoc = not tb.is_alive()
+        di.set()
+        ta.join(5)
+        tb.join(5)
+        doc = lambda kq: [x.get("doc") for x in (kq.get("r") or {}).get("own") or []]
+        check("AC-733", "Refresh không chờ lượt list đang bay (không gộp vào lượt mang --nho cũ)", b_truoc, [len(goi)])
+        check("AC-733", "list chạy 2 lần: lần 1 --nho khác rỗng, lần 2 (Refresh) --nho {}",
+              len(goi) == 2 and goi[0] not in (None, "", "{}") and goi[1] == "{}", [len(goi), [(s or "")[:80] for s in goi]])
+        check("AC-733", "Refresh đọc lại doc (mọi hàng doc True); lượt A vẫn nhận kết quả của nó (doc null)",
+              doc(kB) == [True] * 4 and doc(kA) == [None] * 4, [doc(kA), doc(kB), kA.get("r", {}).get("loi"), kB.get("r", {}).get("loi")])
+        sau = midnight.secrets(PID)
+        check("AC-733", "secrets() sau cả hai lấy đệm của Refresh: không list lần 3, có doc", len(goi) == 2 and doc({"r": sau}) == [True] * 4, [len(goi), doc({"r": sau})])
+        check("AC-733", "bản nhớ ARN sau cùng đủ 4 secret", len(KH().get(PID, {})) == 4, list(KH().get(PID, {})))
+    finally:
+        di.set()
+        sm_ds._run = run_gia
     # trần
     tran, tp = getattr(sm_ds, "TEN_TRAN", 0), getattr(sm_ds, "TEN_PROFILE", 0)
     sm_ds.TEN_TRAN, sm_ds.TEN_PROFILE = 3, 2

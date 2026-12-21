@@ -321,6 +321,7 @@ def secrets(pid: str, new: bool = False) -> dict:
     """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
     if new:
         sm_ds.forget(pid)  # AC-383: Refresh hỏi lại quyền theo secret, bỏ điều đã học
+        runner.delete_buffer("sm-ds:" + pid)  # AC-733: tăng thế hệ khoá, Refresh không gộp vào lượt list đang bay mang --nho cũ
     p = _profile(pid)
     if not p:
         return {"loi": f"Profile {pid} is not in ~/.aws/config."}

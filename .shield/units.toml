@@ -5613,3 +5613,15 @@ title = "Giảm gọi: dán token Argo nonprod ở Setup bỏ đệm argo-cani"
 scope = ["man/setup/cau/setup.py", "man/setup/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-720 man/setup/tests/argo_cani.py"
 falsifier = "Bỏ runner.delete_buffer(\"argo-cani\", every=True) ở setup.setup_argo: argo_cani.py đỏ (can-i True còn ở 2 Project); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-720.md"
+
+[[unit]]
+id = "AC-733"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-702"]
+title = "Review 2.4.4 S-3: Refresh Secrets không gộp vào lượt list đang bay mang --nho cũ"
+scope = ["man/secret/cau/midnight.py", "man/secret/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-733 man/secret/tests/sm_ds_nho.py"
+falsifier = "Bỏ runner.delete_buffer(\"sm-ds:\" + pid) ở midnight.py:324: 5 ca AC-733 trong sm_ds_nho.py đỏ (list 1 lần, Refresh doc null); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-733.md"
