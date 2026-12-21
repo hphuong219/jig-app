@@ -15,3 +15,4 @@
 - 2026-12-21 [2.4.4] Authority «phát hành 2.4.4» sau khi lead hỏi rõ: vượt e2e Mac, AC-717, loi-jenkins-argo, đo AWS (AC-732). Giao jig-svc-loi; PR #39 giữ DRAFT, không merge.
 - 2026-12-21 [AC-732] Authority: đưa man/secret/tests/sm_sso_mot_lan_that.py (botocore thật) vào test phát hành — giao QC sau khi phát hành 2.4.4 xong.
 - 2026-12-21 Authority: KHÔNG còn máy .203. Mọi việc chạy trên Mac (/Users/phuonglh/jig-app). Ghi chú cũ về .203, mac-check.sh, mac.py «chạy từ .203» đã hết đúng; mac.py (mồ côi) còn ssh qua tailscale ssh_config.
+- 2026-12-21 Tech-debt nay ở docs/prds/tech-debt.md (Authority: «còn lại đưa vào tech-debt»). AC-736 xong 186bd4d, đã push. Không phát hành 2.4.5 vì sau v2.4.4 không đổi mã app.
