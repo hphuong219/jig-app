@@ -17,6 +17,7 @@ metadata:
 - 2026-12-15 [AC-637] bat_bien (ac37, ac636, ac637, nen_nhuong) khoá chữ trong main.swift: đọc tests/bat_bien.py trước khi sửa CapNhat.
 - 2026-12-15 [AC-634] Chú thích main.swift đừng viết `batDau()`, SUFeedURL, JIG_MOC, JIG_KIEM_NEN, SUSkipped ngoài chỗ được phép: bat_bien coi là mã.
 - 2026-12-15 [AC-636] bat_bien.ham_chua(s, i) cần i nằm SAU `func <tên>` (i = find+len), không thì trả rỗng.
+- 2026-12-21 [AC-712] Tái hiện đua đệm: cho luồng C giữ du_an.guard, B (xoá) xếp hàng trước khi A xong func → chắc chắn; B đến sau A thì gần như không lộ.
 ## Sparkle, ký
 - 2026-12-15 [AC-633] Sparkle 2.10.1: checkForUpdatesInBackground tôn trọng Skip, bỏ qua khi sessionInProgress; hộp nền là gentle reminder, có thể hoãn tới khi Jig lên trước.
 - 2026-12-15 [AC-638] Skip lưu ở `SUSkippedVersion`; lượt nền với bản đã Skip vẫn gửi appcast rồi NEN-XONG 1001, không gọi showUpdateFound.
@@ -37,3 +38,5 @@ metadata:
 - 2026-12-14 Có cả nhánh lẫn tag cùng tên (v2.2.0) → dùng `refs/tags/…`. main cục bộ repo gốc hay cũ: làm từ origin/main hoặc worktree.
 - 2026-12-14 [AC-32] Worktree trong scratchpad bị dọn (mất sửa dở): sửa dở phải lên nhánh.
 - 2026-12-14 zsh không tách từ trong biến: đừng gói `git -c ...` vào $G.
+- 2026-12-21 [AC-730] Worktree agent được tạo từ main (c47e25a) dù đề bài nói từ release/x: kiểm `git log -1` rồi `git checkout -b <nhánh> <sha>` trước khi sửa.
+- 2026-12-21 [AC-730] Bỏ mục đơn lẻ khỏi runner._the_he là KHÔNG an toàn (thế hệ giảm → lượt cũ ghi lại); chỉ clear() dọn được vì _xoa_het mới phủ.

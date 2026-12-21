@@ -5,3 +5,4 @@
 - 2026-12-02 [AC-344] jenkins_1_1_dom đỏ thì exit 1 sau 500ms (trước treo); chạy ~30s.
 - 2026-12-03 Test trên Mac: rsync bản sao (loại .git) vào ~/jig-check/sync-jenkins, chạy `zsh -l < script` (Mac không có `timeout`; `==` trong zsh -lc bị hiểu là lệnh).
 - 2026-12-03 Bản sao có xung đột merge ngoài màn (cau/runner.py) thì gỡ dấu xung đột ở bản sao mới import được.
+- 2026-12-21 [J-P1] Thử waiting_read không cần Jenkins thật: stub sys.modules jig_cfg/to_chuc(export_env,url,cluster,cluster_url)/du_an trước import, K.PAUSE_FILE về scratchpad, gọi read_cum(which, envs, K.Guarded(Fake(),…)).

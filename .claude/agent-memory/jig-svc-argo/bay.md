@@ -9,6 +9,8 @@
 - 2026-12-02 [AC-322] Thiếu dòng đó thì tests/pham_vi.py (AC-201) đỏ và make check dừng ở đó.
 - 2026-12-08 [AC-377] Restart pods = DELETE ReplicaSet, không phải action restart → quyền cần là can-i delete.
 - 2026-12-08 [AC-377] Argo 3.x RBAC fine-grained: can-i thô không bảo đảm xoá được resource con.
+- 2026-12-21 [AC-734] Ghi can-i sau tiến trình con: chụp dem=_cani() (rồi ai) TRƯỚC con, ghi can_i_put(dem=dem). Đường ghi mới thiếu dem là ghi vào đệm đã thay.
+- 2026-12-21 [AC-734] Worktree lead tạo có thể ở main, không ở release ghi trong đề bài: kiểm git log -1, reset về gốc đề bài khi cây sạch.
 
 ## Trang (JS)
 - 2026-12-02 [AC-324] W.nhanEnv (ui/jig.js) gọi pick(k,false), bỏ qua busy() → JIG.env đổi được giữa lô.
@@ -33,3 +35,6 @@
 
 ## Scope
 - 2026-12-02 [AC-328] tests/e2e_argo_midnight_wk.sh gọi KB.* nhưng không nằm trong scope units.toml → thêm khối e2e phải báo lead thêm vào scope.
+- 2026-12-21 [review 2.4.4] argo-cani không có thế hệ: delete_buffer thay dict, nhưng con đang bay ghi câu token cũ vào dict mới (_cani tạo lại). Sửa: chụp dict trước con, so `is` lúc put (đã thử ở scratch: đạt). Không phụ thuộc L-R1 (dict thô, không qua memo).
+- 2026-12-21 [AC-735] can-i từ Why? chỉ ghi trong why().fetch (dem chụp trước con); không nạp từ kết quả Why? đã đệm — đệm argo-why sống qua đổi token.
+- 2026-12-21 quyen() PROD: khoá single_flight đã tách sau đăng nhập vì _keep_argo_prod gọi memory.clear() (thế hệ AC-712); không cần id(dem) trong khoá.

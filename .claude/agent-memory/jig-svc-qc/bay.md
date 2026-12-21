@@ -1,2 +1,9 @@
 - 2026-12-21 [AC-703] Ca quét AST dễ kiểm chữ: thử đột biến giữ hành vi (vd getattr) — test phải còn xanh; dùng inspect.getsourcefile thay dò tên gọi.
 - 2026-12-21 [AC-703] Tệp mã màn hay bị tách (sm.py → xuat_nen.py, AC-128 ≤ 800 dòng): test quét danh sách tệp cố định sẽ xanh vô nghĩa; quét glob.
+- 2026-12-21 [AC-730] Khe «xong func, chưa _settle» dựng được bằng gán runner._settle (memo/_refresh gọi qua tên module); kiểm _flights rỗng để chắc đúng khe.
+- 2026-12-21 [AC-730] Trong thread khác khi luồng chính giữ du_an.guard: đừng gọi du_an.scope (lấy guard → treo); chờ trạng thái luồng bằng sys._current_frames.
+- 2026-12-21 [thu] zsh: glob không khớp (vd */tests/x.py) làm hỏng cả lệnh ls — dùng find.
+- 2026-12-21 [thu] Scratchpad dùng chung giữa các phiên QC song song: thư mục nháp `x`,`y` bị phiên khác ghi đè giữa chừng. Đặt tên theo mã AC (scratchpad/ac731/...).
+- 2026-12-21 [AC-731] waiting_read: `build` ra theo cho_tu, không theo URL — so tập + golden tuần tự, đừng so list với thứ tự URL.
+- 2026-12-21 [AC-732] Python hệ thống không có botocore; botocore thật ở venv Jig ~/Library/Application Support/Jig/devops/.venv/bin/python (JIG_BOTO_PY). Bản giả không chứng được cache thật → thêm tầng phát hành.
+- 2026-12-21 [AC-732] Đột biến gọi qua sys.modules[__name__] vỡ khi test nạp module bằng spec_from_file_location (không đăng ký sys.modules) — đột biến sai, không phải test sai.

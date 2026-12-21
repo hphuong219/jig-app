@@ -1,4 +1,6 @@
 # Bẫy đã dính — màn Jenkins
+- 2026-12-21 [AC-731] Worktree lead mở có thể đứng ở main dù đề bài nói release/x: kiểm `git log -1` trước khi sửa; sạch thì `git reset --hard <sha đề bài>`.
+- 2026-12-21 [AC-731] waiting_read pool (AC-506): cắt theo tạm ngừng chỉ đúng ở lượt nền; Refresh (JIG_KIEM_LAI) Guarded không chặn → không cắt, log đủ mọi build.
 - 2026-12-02 [AC-342] Ô ref drawer Trigger: dùng <select>, KHÔNG datalist — Safari lọc datalist theo giá trị đang có nên ô điền sẵn chỉ hiện 1 gợi ý.
 - 2026-12-02 DOM giả: replaceWith xong phần tử cũ mất cha → lấy closest('.jk-trow') TRƯỚC khi thay.
 - 2026-12-02 [AC-344] JIG.guard (ui/jig.js, chủ vo) không có hook kiểm ô thêm: gọi guard KHÔNG await (await codeMode() trước), lấy .backdrop cuối, addEventListener('input') trên .modal.
@@ -10,3 +12,6 @@
 - 2026-12-08 [AC-373] runner.memo KHÔNG đệm lỗi → đệm C-PROD-1 (5 phút tốt/30 s lỗi) tự giữ trong client.py.
 - 2026-12-16 [AC-684] argoTick gọi host.getClientRects(): test DOM giả nào render màn Jenkins mà không vá Phan.prototype.getClientRects (như jenkins_cot_pipeline) sẽ TypeError bất đồng bộ. jenkins_argo.test.cjs bắt hẹn giờ Argo theo ms === ARGO_MS (30000): đổi ARGO_MS thì sửa cả chỗ đó.
 - 2026-12-16 [AC-684] Đồng hồ giả: t.mock.timers.enable({apis:['setInterval','setTimeout','Date']}) chạy được với poller + argoT (không mock setImmediate để ngat() vẫn chạy); ca AC-684 cuối jenkins_midnight.test.cjs.
+- 2026-12-21 [AC-506] Cắt theo 401/403 bị nuốt chỉ đúng khi PAUSE chặn; JIG_KIEM_LAI (Refresh) thì bản cũ đọc tiếp build sau và 200 xoá tạm ngừng → đừng cắt ở chế độ đó (review P1).
+- 2026-12-21 J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env: pool gọi need()/jenkins_of đồng thời có thể thấy dict rỗng → nạp tokens() ở luồng chính trước pool.
+- 2026-12-21 [J-P1] Có từ trước: một 401/403 ở MỘT build (lượt nền) ghi PAUSE_FILE → tạm ngừng CẢ cụm 15 phút cho mọi màn đọc nền (jenkins_cfm Guarded); Refresh (KIEM_LAI) cũ tự gỡ nhờ 200 sau.
