@@ -5673,3 +5673,15 @@ title = "Review 2.4.4 S-1: probe song song và who làm mới token SSO đúng m
 scope = ["nguon/aws/sm_boto.py", "man/secret/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-732 man/secret/tests/sm_sso_mot_lan.py"
 falsifier = "sm_boto.py bản 2d87e0e: sm_sso_mot_lan.py đỏ 10/13 (probe 7/8 «sso», 7 CreateToken bị từ chối; 4 who thì 3 rc 3); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-732.md"
+
+[[unit]]
+id = "AC-735"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-734"]
+title = "Review 2.4.4 A-P2: đệm Why? 10 s không mang can-i của token cũ; Why? ghi can-i lúc đọc theo đệm chụp trước con, open_plan không nạp từ đệm Why?"
+scope = ["man/argo/cau/argo.py", "man/argo/cau/argo_xoa.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-735 man/argo/tests/argo_cani_luot.py"
+falsifier = "argo.py/argo_xoa.py ở f201b39: argo_cani_luot.py đỏ 6 ca AC-735 (open_plan nap/secret trả quyen theo Why? của token cũ); đưa lại đoạn nạp ở open_plan đỏ 4; bỏ dem=dem ở why() đỏ 3; xem qc/AC-735.md"

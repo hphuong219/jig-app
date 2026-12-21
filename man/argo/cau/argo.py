@@ -537,6 +537,9 @@ def why(app: str, new: bool = False, doc: bool = False) -> dict:
         return refuse
 
     def fetch():
+        with du_an.guard:  # AC-735: chụp đệm argo-cani (rồi danh tính) TRƯỚC con, như AC-734; đổi token giữa chừng thì câu can-i của lượt này bị bỏ
+            dem = _cani()
+        ai = _who(env)
         k = child("why", env.lower(), app, *(["doc"] if out_app else []))
         if k.get("loi"):
             return refusal(str(k["loi"]))
@@ -557,6 +560,8 @@ def why(app: str, new: bool = False, doc: bool = False) -> dict:
                    quyen_xoa=yes, quyen_xoa_cau="" if yes else DELETE_NO if yes is False else DELETE_UNKNOWN, day_luc=last_push(env))
         if out_app:
             out.update(quyen_xoa=None, quyen_xoa_cau="", day_luc=None, ngoai=True)
+        else:
+            can_i_put(env, app, "delete", yes, ai=ai, dem=dem)  # AC-735: can-i của Why? vào đệm chung ngay lúc đọc, gắn đệm của token lúc đó; open_plan không nạp lại từ đệm Why? 10 s
         return out
     return runner.memo(("argo-why-ngoai:" if out_app else "argo-why:") + app, 10, fetch, new)
 

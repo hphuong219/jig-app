@@ -85,8 +85,8 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
         w = argo.why(app)
         if w.get("loi"):
             return w
-        if _known(env, app, ai) is None:
-            argo.can_i_put(env, app, "delete", w.get("quyen_xoa"), ai=ai, dem=dem)  # Why? vừa hỏi can-i (≤ 10 s): dùng luôn
+        # AC-735: không nạp w["quyen_xoa"] vào argo-cani ở đây: đệm Why? 10 s sống qua đăng nhập, dán token, Sign in PROD. Lượt Why? mới đã tự ghi
+        # can-i lúc đọc (argo.why fetch, gắn đệm chụp trước con); Why? lấy từ đệm của token cũ thì _known là None và con xoa-ke-hoach tự hỏi.
     yes = _known(env, app, ai)
     if yes is False:
         return refusal("quyen")

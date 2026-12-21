@@ -12,6 +12,9 @@ Giả: argo.child (không tiến trình con, không Argo), argo.find_app, argo.r
 to_chuc.cluster_state, activity.log_event/log_action. Đệm, single_flight, delete_buffer, memory.clear là của runner thật. HOME tạm, xoá khi xong.
 Việc bỏ đệm chạy NGAY TRONG con giả (con đang chạy), nên không có trễ thật; ca quyen gộp lượt dùng threading.Event làm điểm hẹn.
 Falsifier: mã trước AC-734 (2d87e0e) đỏ các ca «bỏ đệm»; đột biến bỏ phép so `is` trong can_i_put đỏ ca 1–5; bỏ id(dem) khỏi khoá quyen đỏ ca 5.
+AC-735 (khối cuối): đệm Why? 10 s (argo-why) không mang can-i của token cũ: Why? tự ghi can-i delete lúc đọc, gắn đệm chụp trước con; open_plan nap/secret
+không nạp quyen_xoa từ đệm Why?. Dán token rồi Reload/Delete Secret không bị từ chối «quyen» theo câu cũ; cùng token vẫn đi --biet (AC-514); app ngoài Project không ghi.
+Falsifier AC-735: argo.py/argo_xoa.py ở f201b39 đỏ 6 ca; đưa lại đoạn nạp ở open_plan đỏ 4; bỏ dem=dem hay chụp đệm sau con đỏ 3; ghi cả app ngoài Project đỏ 1.
 Tầng: check (< 1 s khi xanh, không tiến trình con, không mạng). Mỗi dòng «ok» hay «SAI»; thoát 1 khi có dòng SAI."""
 from __future__ import annotations
 
@@ -42,12 +45,13 @@ from cau import activity, runner  # noqa: E402
 from man.argo.cau import argo, argo_xoa  # noqa: E402
 
 bad = 0
+AC = "AC-734"  # mã AC của khối đang chạy (khối AC-735 ở cuối)
 
 
 def check(what: str, ok: bool, extra: object = "") -> None:
     global bad
     bad += not ok
-    print(("ok   " if ok else "SAI  ") + "AC-734 " + what + ("" if ok else f"  → {extra}"))
+    print(("ok   " if ok else "SAI  ") + AC + " " + what + ("" if ok else f"  → {extra}"))
 
 
 APP, PAPP = "sit-cfm-x", "prod-cfm-x"
@@ -241,8 +245,107 @@ try:
           b_rieng and len([c for c in CON if c[0] == "quyen"]) == 2, [c[0] for c in CON])
     check("quyen: lượt A (token cũ) xong sau B không đè câu của B trong đệm mới (delete True)", get(PAPP) is True, get(PAPP))
     check("quyen: B trả quyền của token mới", ((out.get("b") or {}).get("quyen") or {}).get(PAPP, {}).get("quyen") == {"sync": True, "delete": True}, out.get("b"))
+
+    # ══ AC-735: đệm Why? 10 s không mang can-i của token cũ sang token mới (review 2.4.4 A-P2) ══
+    # Why? (drawer, GET /argo/vi-sao) tự ghi can-i delete lúc đọc, gắn đệm argo-cani chụp trước con; open_plan (Reload, Delete Secret) không nạp lại
+    # quyen_xoa từ đệm argo-why 10 s. Đăng nhập, dán token bỏ argo-cani nhưng không bỏ argo-why.
+    AC = "AC-735"
+    SEC = {"ten": "s1", "ns": "n", "es": "es1", "aws": "cfm/sit/x"}
+
+    def why_tra(q):
+        return {"ten": APP, "health": "Healthy", "sync": "Synced", "quyen_xoa": q, "secrets": [SEC], "pods": [{"ten": "p1", "health": "Healthy"}]}
+
+    KH = {"co_xoa": True, "secret": ["s1"], "pod": ["p1"]}
+
+    def reset35(trong=None, **tra) -> None:
+        runner.memory.clear()  # bỏ cả đệm argo-why của ca trước
+        reset(trong, **tra)
+
+    def kh():
+        return [c for c in CON if c[0] == "xoa-ke-hoach"]
+
+    def n_why():
+        return len([c for c in CON if c[0] == "why"])
+
+    # ca 1 (falsifier chính): Why? token A nói không xoá được, đệm 10 s còn; dán token B (bỏ argo-cani); Reload secrets không bị từ chối theo câu cũ
+    reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
+    argo.why(APP)
+    bo_dem()  # đăng nhập Argo, dán token, Setup lưu token (AC-720): bỏ argo-cani, argo-why còn
+    for kind in ("nap", "secret"):
+        CON.clear()
+        k = argo_xoa.open_plan(APP, kind)
+        check(f"dán token, Why? đệm quyen_xoa false của token cũ, rồi open_plan {kind} → không từ chối quyen, con xoa-ke-hoach tự hỏi (không --biet)",
+              k.get("loi") is None and k.get("ma") and len(kh()) == 1 and "--biet" not in kh()[0] and n_why() == 0, (k, CON))
+        runner.delete_buffer("argo-cani", every=True)  # lượt kind sau cũng bắt đầu với đệm can-i trống
+    reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
+    argo.why(APP)
+    bo_dem()
+    argo_xoa.open_plan(APP, "nap")
+    check("sau ca 1: đệm argo-cani mới giữ câu của token mới (True), không phải False của Why? cũ", get() is True, get())
+
+    # ca 2: tiết kiệm của AC-514 còn khi cùng token: Why? (drawer) rồi Reload/Delete Secret → con đi --biet, Why? không chạy lại
+    for kind in ("nap", "secret"):
+        reset35(why=why_tra(True), **{"xoa-ke-hoach": KH})
+        argo.why(APP)
+        k = argo_xoa.open_plan(APP, kind)
+        check(f"cùng token: Why? quyen_xoa true rồi open_plan {kind} → con xoa-ke-hoach có --biet, Why? chỉ một lượt",
+              k.get("ma") and len(kh()) == 1 and "--biet" in kh()[0] and n_why() == 1, (k, CON))
+    reset35(why=why_tra(True), **{"xoa-ke-hoach": KH})
+    k = argo_xoa.open_plan(APP, "nap")
+    check("cùng token: open_plan nap khi chưa có Why? → một lượt Why?, con có --biet", k.get("ma") and n_why() == 1 and "--biet" in kh()[0], (k, CON))
+    reset35(why=why_tra(True))
+    argo.why(APP)
+    check("Why? (drawer) quyen_xoa true ghi can-i delete True vào đệm chung", get() is True, get())
+
+    # ca 3: Why? false thật, cùng token → từ chối quyen, không chạy con xoa-ke-hoach
+    reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
+    argo.why(APP)
+    k = argo_xoa.open_plan(APP, "nap")
+    check("cùng token: Why? quyen_xoa false rồi open_plan nap → từ chối quyen, không con xoa-ke-hoach", k.get("loi") == "quyen" and not kh(), (k, CON))
+    reset35(why=why_tra(None), **{"xoa-ke-hoach": KH})
+    argo.why(APP)
+    check("Why? quyen_xoa không chắc (null) → không ghi can-i", get() is None, get())
+
+    # ca 4: Why? đang chạy (token A) lúc đăng nhập: câu của lượt đó không vào đệm mới; Reload sau đó (đọc Why? đệm của lượt ấy) không bị từ chối
+    reset35({"why": bo_dem}, why=why_tra(False), **{"xoa-ke-hoach": KH})
+    w = argo.why(APP)
+    check("Why? bỏ đệm argo-cani giữa con → câu false không vào đệm mới, lượt vẫn trả quyen_xoa của nó", get() is None and w.get("quyen_xoa") is False, (get(), w))
+    TRONG.clear()
+    CON.clear()
+    k = argo_xoa.open_plan(APP, "nap")
+    check("rồi open_plan nap (Why? từ đệm của lượt đó) → không quyen, con tự hỏi", k.get("ma") and n_why() == 0 and "--biet" not in kh()[0], (k, CON))
+
+    # ca 5: PROD — Sign in PROD người khác (đổi danh tính + memory.clear)
+    reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
+    argo.why(PAPP)
+    check("PROD: Why? ghi can-i dưới danh tính lúc đọc", get(PAPP, ai="lan@cfm") is False, get(PAPP, ai="lan@cfm"))
+    sign_in_prod()
+    TRA["why"] = why_tra(True)
+    CON.clear()
+    k = argo_xoa.open_plan(PAPP, "nap")
+    check("PROD: Sign in PROD rồi open_plan nap → Why? chạy lại, câu của người mới, con --biet",
+          k.get("ma") and n_why() == 1 and "--biet" in kh()[0] and get(PAPP, ai="minh@cfm") is True and get(PAPP, ai="lan@cfm") is None, (k, CON))
+    reset35({"why": sign_in_prod}, why=why_tra(False))
+    argo.why(PAPP)
+    check("PROD: Sign in PROD giữa con Why? → không câu nào dưới danh tính mới hay cũ",
+          get(PAPP, ai="minh@cfm") is None and get(PAPP, ai="lan@cfm") is None, (get(PAPP, ai="minh@cfm"), get(PAPP, ai="lan@cfm")))
+
+    # ca 6: app ngoài Project (đường doc) không ghi can-i; mục học từ 403 không bị Why? đè
+    OUT = "sit-ngoai-x"
+    reset35(why={**why_tra(False), "ten": OUT})
+    with du_an.guard:
+        runner.memory[runner.counter_lock("argo-ngoai")] = (float("inf"), {OUT: ("SIT", time.time())})
+    w = argo.why(OUT, doc=True)
+    with du_an.guard:
+        trong = dict(argo._cani())
+    check("app ngoài Project (doc): Why? không ghi mục argo-cani nào", w.get("ngoai") is True and not trong and CON and "doc" in CON[0], (w, trong, CON))
+    reset35(**{"xoa-xem": XEM, "xoa": {"loi": "quyen"}})
+    work_pod(APP)
+    TRA["why"] = why_tra(True)
+    argo.why(APP, True)
+    check("mục học từ 403 (delete False) không bị Why? quyen_xoa true đè", get() is False, get())
 finally:
     shutil.rmtree(T, ignore_errors=True)
 
-print(f"\n{'SAI ' + str(bad) if bad else 'ok'}: argo_cani_luot")
+print(f"\n{'SAI ' + str(bad) if bad else 'ok'}: argo_cani_luot (AC-734, AC-735)")
 sys.exit(1 if bad else 0)
