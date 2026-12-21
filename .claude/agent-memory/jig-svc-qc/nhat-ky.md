@@ -12,3 +12,5 @@
 - 2026-12-21 [AC-735] KIỂM ĐẠT: mở rộng argo_cani_luot.py (khối AC-735, 16 ca, biến AC đổi nhãn check). Falsifier f201b39 → 6 đỏ; m1 nạp lại ở open_plan 4; bỏ dem=dem 3; chụp sau con 3; ghi app ngoài 1; đột biến giữ hành vi xanh. Hồi quy 6 tệp xanh (argo_xoa.py 16,7 s).
 - 2026-12-21 [CHECK] Receipt 41 AC + 3 chung xanh trừ AC-717 (e2e tailscale, môi trường). ranh_gioi đỏ do argo_cani.py (QC) nạp man.argo → sửa qua khoá runner. Giữ 2 sửa test Mac (/srv, HOME tạm).
 - 2026-12-21 [CHECK] Lần 1 đỏ check_song.py (make 3.81, có từ trước) → sửa test, chạy lần 2.
+
+- 2026-12-21 [AC-732] Đưa sm_sso_mot_lan_that.py vào phát hành: vỏ tests/e2e_sm_sso_that_mac.sh + dòng TESTS secret mục e2e; vỏ xanh 7,9 s, JIG_BOTO_PY=/usr/bin/python3 đỏ exit 1; buoc_e2e AC-732 = ✗ «chưa chạy». Hạn chế: cổng chỉ đòi khi commit sau mốc nhắc AC-732.

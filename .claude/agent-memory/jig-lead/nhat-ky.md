@@ -12,3 +12,5 @@
 - 2026-12-21 Agent isolation=worktree tạo từ main (không từ nhánh hiện tại) và guard_twin chặn sửa tệp có bản ở worktree khác → chủ phải reset; gộp bằng patch rồi gỡ worktree. Lần sau làm thẳng cây chính nếu không chung tệp.
 - 2026-12-21 Để 2.4.5: C-P1 (cho), Jenkins lượt nền 403 tạm ngừng cụm (Authority chọn hành vi), S-2, drawer Why? câu cũ 10 s (chạm setup), nhánh probe e2e_gop_cau; PRD cau/dem.py.
 - 2026-12-21 Chờ Authority: sm_sso_mot_lan_that.py vào danh sách test phát hành?; đo (b) AWS refreshToken dùng lại; e2e Mac Git/Argo/Setup/Waiting/Jenkins/Secrets.
+- 2026-12-21 [2.4.4] Authority «phát hành 2.4.4» sau khi lead hỏi rõ: vượt e2e Mac, AC-717, loi-jenkins-argo, đo AWS (AC-732). Giao jig-svc-loi; PR #39 giữ DRAFT, không merge.
+- 2026-12-21 [AC-732] Authority: đưa man/secret/tests/sm_sso_mot_lan_that.py (botocore thật) vào test phát hành — giao QC sau khi phát hành 2.4.4 xong.

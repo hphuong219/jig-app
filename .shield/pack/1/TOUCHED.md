@@ -141,3 +141,5 @@
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-732.md
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-735.md
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/check.md
+- CHANGELOG.md
+- tests/e2e_sm_sso_that_mac.sh
