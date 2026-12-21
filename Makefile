@@ -166,6 +166,8 @@ kt/tests/ssh_go_lai.py:
 	python3 tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất (khai ở man/ssh/tests/TESTS; vòng TESTS chỉ nhận man/…)
 kt/tests/check_song.py:
 	python3 tests/check_song.py  # AC-687: check song song giữ đủ tập test, test đỏ làm check đỏ
+kt/tests/sj_dau_phat_hanh.py:
+	python3 tests/sj_dau_phat_hanh.py  # AC-736: cổng phat-hanh đòi e2e khi nguồn trong scope đổi sau mốc
 kt/node-tests:
 	node --test tests/*.test.cjs
 kt/node-man:

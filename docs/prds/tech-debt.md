@@ -1,0 +1,39 @@
+# Tech-debt Jig
+
+Lead giữ. Mỗi mục: mã gợi ý, chủ đề xuất, nguồn, cỡ. Mở thành AC khi Authority chọn làm.
+Cập nhật 2026-12-21 sau phát hành 2.4.4.
+
+## Công cụ cổng (sau khi bỏ máy .203)
+| Mục | Chủ đề xuất | Nguồn | Cỡ |
+|---|---|---|---|
+| AC-737: `.sas-jig/shield/mac.py` chạy e2e tại chỗ khi đang ở Mac (không ssh tailscale), vẫn ghi biên bản; sửa biên lai AC-717 theo đó | qc (hoặc loi) | mac.py:2,27 giả định chạy từ .203 | S |
+| Giao chủ ba tệp mồ côi `.sas-jig/shield/mac.py`, `.sas-jig/sword/sj_dau.py`, `.sas-jig/shield/bo_do.py` → sửa chu.toml, `chu.py sinh` | Authority chọn (đề xuất qc) | chu kiem | — |
+| Biên bản e2e AC-732 (`tests/e2e_sm_sso_that_mac.sh`) — chạy sau AC-737 | qc | qc/AC-732.md | — |
+| Receipt AC-717 đỏ do môi trường (e2e Mac từ xa) | qc | qc/check.md | — |
+| AC-736 kéo rộng: từ mốc 2.4.3 cổng phat-hanh kéo 115 đơn vị (60 ✗ e2e) vì tệp chung trong scope (`app/main.swift`, `cau/runner.py`, `Makefile`, `CHANGELOG.md`); cân bỏ `Makefile`, `CHANGELOG.md` khỏi «tệp nguồn». Từ mốc 2.4.4 kéo 0 | qc | qc/AC-736.md | S |
+| `bo_do.py` TEP_DO bỏ sót receipt `man/<màn>/tests/x.py` (P-FIT-J-DO) | qc | trí nhớ lead 2026-12-02 | S |
+
+## Còn lại từ review 2.4.4 (review/tong-hop.md)
+| Mục | Chủ | Cỡ |
+|---|---|---|
+| C-P1: MR vừa merge hiện lại ở Waiting tới 45 s (`cho.js:112`) | cho | S |
+| Jenkins lượt nền: một job 403 tạm ngừng cả cụm 15 phút (`jenkins_cfm.py:162-163`) — Authority chọn hành vi | jenkins | S |
+| S-2: `sso._sts_bay` không gỡ khi ngoại lệ (`sso.py:155-164`) | secret | S |
+| Drawer Why? hiện «cannot delete» của token cũ tới 10 s — đăng nhập/dán token không bỏ `argo-why:*` (chạm setup) | argo + setup | S |
+| Nhánh `probe` giả trong `tests/e2e_gop_cau.sh` (AC-516) | jenkins | S |
+| PRD gom single-flight + thế hệ về `cau/dem.py` (≥6 bản ở các màn) | loi | L |
+| Mức nhẹ: loi R-3..R-8; setup P1 tệp tạm LAN, P2 Save chờ lượt nền, P3 mã chết; secret S-4..S-7; jenkins P2..P5, G1 chữ AC-692; git P2 phép đo E-G1, P3; cho P2..P7 | theo review/<chủ>.md | S |
+| `tests/cum_prod.py:233` «trigger chạy thử» nói quá điều test kiểm | jenkins/qc | S |
+
+## Kiểm tay chưa làm cho 2.4.4 (Authority bỏ qua khi phát hành)
+- e2e Mac: Git E-G1, Setup E-K8, Argo, Jenkins, Secrets PROD giả, Waiting 4 bước Merge, AC-501, AC-717.
+- `make loi-jenkins-argo` (>10 phút).
+- AC-732 điều kiện (b): AWS thật có từ chối refreshToken dùng lần hai không (bước đo ở ban-giao/AC-732.md).
+
+## Nợ cũ còn mở
+- AC-667 (SSH): token từ «Sign in again» vào env phiên, End on Host thu hồi được.
+- Waiting: approve từ Waiting thiếu `gl.drop_pages()` — 2.4.4 đã sửa cho Merge (`mr.py:87`); kiểm lại rồi xoá mục này.
+- Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).
+- Route chết sau Midnight: `/phien-prod/ve-thap` (loi), `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho).
+- Test chập chờn: `tests/ssh_giu.py`, `tests/argo_log.py`; `tests/tach_cau.py` đỏ (mốc b1f37e6 không có); `pty_cau` AC-186 dưới bash 3.2.
+- Nợ test Midnight: AC-197/200/202, AC-207, FR-107, FR-110.

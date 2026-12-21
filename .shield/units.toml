@@ -5685,3 +5685,15 @@ title = "Review 2.4.4 A-P2: đệm Why? 10 s không mang can-i của token cũ; 
 scope = ["man/argo/cau/argo.py", "man/argo/cau/argo_xoa.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-735 man/argo/tests/argo_cani_luot.py"
 falsifier = "argo.py/argo_xoa.py ở f201b39: argo_cani_luot.py đỏ 6 ca AC-735 (open_plan nap/secret trả quyen theo Why? của token cũ); đưa lại đoạn nạp ở open_plan đỏ 4; bỏ dem=dem ở why() đỏ 3; xem qc/AC-735.md"
+
+[[unit]]
+id = "AC-736"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-qc"
+after = ["AC-732"]
+title = "Cổng sj_dau.py phat-hanh đòi biên bản e2e khi tệp nguồn trong scope (bỏ tests/docs) đổi sau mốc phát hành, dù commit không nhắc mã"
+scope = [".sas-jig/sword/sj_dau.py", "tests/sj_dau_phat_hanh.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-736 tests/sj_dau_phat_hanh.py"
+falsifier = "sj_dau.py ở bb7dc86: sj_dau_phat_hanh.py đỏ 4/8 (commit chỉ đổi nguon/aws/sm_boto.py không nhắc mã → cổng «✓ đủ điều kiện phát hành», không đòi e2e AC-901/AC-904); bỏ lọc tests/docs đỏ 3; xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-736.md"

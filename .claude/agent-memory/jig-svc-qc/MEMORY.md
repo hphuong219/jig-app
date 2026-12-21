@@ -23,3 +23,4 @@
 - 2026-12-21 [AC-730] KIỂM ĐẠT, test chưa commit (dem_the_he.py mục 11, luong_cau L5); chờ lead commit cùng cau/runner.py.
 - 2026-12-21 [AC-731] KIỂM ĐẠT, test chưa commit (waiting_song_song.py mục 8, TESTS); receipt ở qc/AC-731.md.
 - 2026-12-21 [AC-732] _that.py vào tầng phát hành qua vỏ tests/e2e_sm_sso_that_mac.sh (chưa commit); chưa có biên bản mac.py — cổng phat-hanh còn ✗ e2e AC-732.
+- 2026-12-21 [AC-736] Xong, chưa commit: sj_dau.py phat-hanh kéo đơn vị có e2e theo scope đổi; test tests/sj_dau_phat_hanh.py (Makefile + tests/LOI). Lead commit.

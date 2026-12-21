@@ -72,3 +72,4 @@ tests/e2e_bo_phien_kho.sh  # AC-363, AC-390: vỏ cho mac.py e2e
 tests/moc_kiem.swift  # AC-634 (FR-299): logic kiểm nền theo mốc, ghép khối moc-kiem của app/main.swift; chạy trên Mac: python3 tools/bien_lai.py AC-634 tests/moc_kiem.swift
 tests/pyc_cache.py  # FR-270, AC-501: PYTHONPYCACHEPREFIX tuyệt đối ngoài bundle
 tests/e2e_pyc_mac.sh  # FR-270, AC-501: e2e trên Mac (cache ngoài bundle, codesign, dọn bản cũ)
+tests/sj_dau_phat_hanh.py  # AC-736: cổng sj_dau phat-hanh đòi e2e khi nguồn trong scope đổi sau mốc (repo thử tạm)

@@ -14,3 +14,4 @@
 - 2026-12-21 [CHECK] Lần 1 đỏ check_song.py (make 3.81, có từ trước) → sửa test, chạy lần 2.
 
 - 2026-12-21 [AC-732] Đưa sm_sso_mot_lan_that.py vào phát hành: vỏ tests/e2e_sm_sso_that_mac.sh + dòng TESTS secret mục e2e; vỏ xanh 7,9 s, JIG_BOTO_PY=/usr/bin/python3 đỏ exit 1; buoc_e2e AC-732 = ✗ «chưa chạy». Hạn chế: cổng chỉ đòi khi commit sau mốc nhắc AC-732.
+- 2026-12-21 [AC-736] LÀM AC-736 (chủ = qc): sj_dau.py phat-hanh. Từ mốc 2.4.3 cổng mới kéo 115 đơn vị, 60 ✗ e2e — đã nêu lead quyết thu hẹp.

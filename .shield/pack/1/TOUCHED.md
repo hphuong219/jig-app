@@ -143,3 +143,6 @@
 - docs/prds/prd-jig-giam-goi-2026-12-17/qc/check.md
 - CHANGELOG.md
 - tests/e2e_sm_sso_that_mac.sh
+- docs/prds/tech-debt.md
+- tests/sj_dau_phat_hanh.py
+- docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-736.md
