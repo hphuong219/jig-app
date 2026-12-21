@@ -257,6 +257,9 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     if not sync_plans.pop(code, None):  # một kế hoạch một lần gửi: bấm hai lần không sync hai lần
         return {"loi": "This sync box has expired. Open Sync again."}
     owner.need_scope()
+    with du_an.guard:  # AC-734: đệm can-i rồi danh tính lúc bắt đầu (đệm trước: đổi token giữa hai bước thì đệm đã cũ, câu bị bỏ)
+        dem = _cani()
+    ai = _who(p["env"])
     k = child("sync", p["env"].lower(), p["app"], p["ban"], limit=90)
     kind = "khong-ro" if k.get("loi") == "qua-gio" else k.get("loi")  # quá giờ lúc ghi: không biết đã gửi hay chưa
     activity.log_event("ARGO-SYNC", p["env"], p["app"], kind or "ok")
@@ -266,7 +269,7 @@ def sync_run(code: str, confirm_text: str, confirm_code: str) -> dict:
     drop_tables(p["env"])
     runner.delete_buffer("argo-aws:" + p["app"])  # AC-707 (E-0.10): Sync có thể đổi ExternalSecret
     if kind == "quyen":  # AC-380: Argo trả 403 cho sync: nút Sync của app tắt 5 phút, sync_plan từ chối
-        can_i_put(p["env"], p["app"], "sync", False, hoc=True)
+        can_i_put(p["env"], p["app"], "sync", False, hoc=True, ai=ai, dem=dem)
     if kind:
         text = SYNC_TEXT.get(kind) or ("Argo refused the sync" + (": " + k["chu"] if k.get("chu") else "") + ". Nothing was synced.")
         return {"loi": text, "kieu": kind.replace("-", "_"), "url": to_chuc.url("argo") + "/applications/" + p["app"]}
@@ -440,13 +443,19 @@ def can_i_get(env: str, app: str, act: str, toi_da: int = 60, ai: str | None = N
     return x[1]
 
 
-def can_i_put(env: str, app: str, act: str, val: bool, hoc: bool = False, ai: str | None = None) -> None:
-    """Ghi một câu trả lời chắc. Mục học từ 403 còn hạn thì can-i thường không đè."""
+def can_i_put(env: str, app: str, act: str, val: bool, hoc: bool = False, ai: str | None = None, dem: dict | None = None) -> None:
+    """Ghi một câu trả lời chắc. Mục học từ 403 còn hạn thì can-i thường không đè.
+    AC-734: dem là dict đệm người gọi chụp bằng _cani() TRƯỚC tiến trình con (cùng ai lúc đó). Chỉ ghi khi khoá argo-cani vẫn trỏ đúng dict ấy (is):
+    đăng nhập Argo, dán token, Sign in PROD, đổi Project đều thay dict, nên câu của lượt bắt đầu trước đó bị bỏ, không vào đệm mới."""
     if val not in (True, False):
         return
     ai = _who(env) if ai is None else ai
     k = (str(env).upper(), app, act, ai)
     with du_an.guard:
+        if dem is not None:
+            hit = runner.memory.get(runner.counter_lock("argo-cani"))
+            if not hit or hit[1] is not dem:
+                return
         d = _cani()
         old = d.get(k)
         if not hoc and old and old[2] and time.time() - old[0] <= QUYEN_TTL:
@@ -473,6 +482,8 @@ def quyen(env: str, new: bool = False) -> dict:
         return {"loi": "env", "cau": READ_TEXT["env"], "env": e}
     if to_chuc.cluster(e) != "prod":
         return {"env": e, "cum": "nonprod", "src": None, "quyen": {}}
+    with du_an.guard:  # AC-734: chụp đệm can-i trước danh tính; đăng nhập giữa chừng thay dict, câu của lượt này bị bỏ
+        dem = _cani()
     src = prod_src(e)
     out = {"env": e, "cum": "prod", "src": src, "quyen": {}}
     if not src or src.get("trang_thai") != "san_sang":
@@ -485,7 +496,7 @@ def quyen(env: str, new: bool = False) -> dict:
     apps = {str(a["ten"]): str(a.get("du_an_argo") or "") for a in t.get("apps") or [] if isinstance(a, dict) and a.get("ten")}
     need = [(p, a) for a, p in apps.items() if p and any(can_i_get(e, a, act, QUYEN_TTL, ai) is None for act in QUYEN_ACTS)]
     if need:
-        k = runner.single_flight(runner.counter_lock("argo-quyen:" + e + ":" + ai), du_an.state().version,
+        k = runner.single_flight(runner.counter_lock("argo-quyen:" + e + ":" + ai + ":" + str(id(dem))), du_an.state().version,  # AC-734: id đệm trong khoá lượt: sau đăng nhập không gộp vào lượt của token cũ
                                  lambda: child("quyen", e.lower(), *[p + "/" + a for p, a in need], limit=30, env=e))
         if not isinstance(k, dict) or k.get("loi"):
             out["loi_quyen"] = str((k or {}).get("loi") or "argo") if isinstance(k, dict) else "argo"
@@ -493,7 +504,7 @@ def quyen(env: str, new: bool = False) -> dict:
             for a, v in (k.get("quyen") or {}).items():
                 if a in apps and isinstance(v, dict):
                     for act in QUYEN_ACTS:
-                        can_i_put(e, a, act, v.get(act), ai=ai)
+                        can_i_put(e, a, act, v.get(act), ai=ai, dem=dem)
     no = {"sync": SYNC_NO, "delete": DELETE_NO}
     for a in apps:
         v = {act: can_i_get(e, a, act, QUYEN_TTL, ai) for act in QUYEN_ACTS}

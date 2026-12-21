@@ -5625,3 +5625,15 @@ title = "Review 2.4.4 S-3: Refresh Secrets không gộp vào lượt list đang 
 scope = ["man/secret/cau/midnight.py", "man/secret/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-733 man/secret/tests/sm_ds_nho.py"
 falsifier = "Bỏ runner.delete_buffer(\"sm-ds:\" + pid) ở midnight.py:324: 5 ca AC-733 trong sm_ds_nho.py đỏ (list 1 lần, Refresh doc null); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-733.md"
+
+[[unit]]
+id = "AC-734"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-720"]
+title = "Review 2.4.4 A-P1: lượt can-i đang chạy không ghi vào đệm argo-cani mới; quyen không gộp lượt qua đổi đệm"
+scope = ["man/argo/cau/argo.py", "man/argo/cau/argo_xoa.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-734 man/argo/tests/argo_cani_luot.py"
+falsifier = "Mã 2d87e0e của argo.py/argo_xoa.py: argo_cani_luot.py đỏ 12 ca (can_i_get False thay vì None); bỏ phép so is ở can_i_put đỏ 10; bỏ id(dem) khỏi khoá quyen đỏ 3; xem qc/AC-734.md"

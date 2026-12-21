@@ -11,6 +11,7 @@ man/argo/tests/argo_dong.py
 man/argo/tests/argo_prod.py
 man/argo/tests/argo_tim.py
 man/argo/tests/argo_quyen.test.cjs
+man/argo/tests/argo_cani_luot.py  # AC-734: lượt can-i bắt đầu trước khi bỏ đệm argo-cani không ghi vào đệm mới; quyen không gộp lượt qua đổi đệm
 tests/argo_commit.py
 tests/argo_why.py
 tests/argo_log.py

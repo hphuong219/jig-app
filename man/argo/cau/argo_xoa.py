@@ -48,9 +48,17 @@ def refusal(kind: str, *a) -> dict:
 WRITE_CANI = 60  # AC-514 (FR-275, Q1-9 của 12-10): đường ghi dùng câu can-i delete đã đệm (argo-cani) ≤ 60 s; 403 lúc xoá vẫn học False
 
 
-def _known(env: str, app: str):
-    """can-i delete từ đệm chung argo-cani (≤ WRITE_CANI giây): True, False, None (chưa biết)."""
-    return argo.can_i_get(env, app, "delete", WRITE_CANI)
+def _known(env: str, app: str, ai: str | None = None):
+    """can-i delete từ đệm chung argo-cani (≤ WRITE_CANI giây): True, False, None (chưa biết). ai: danh tính đã chụp (AC-734), None là đọc lúc này."""
+    return argo.can_i_get(env, app, "delete", WRITE_CANI, ai)
+
+
+def _snap(env: str) -> tuple:
+    """AC-734: (đệm argo-cani, danh tính) chụp TRƯỚC tiến trình con. Đệm trước danh tính: đổi token giữa hai bước thì đệm đã bị thay, câu bị bỏ.
+    can_i_put(..., ai=ai, dem=dem) chỉ ghi khi khoá argo-cani vẫn là dict này: lượt bắt đầu trước đăng nhập, dán token, Sign in PROD không ghi vào đệm mới."""
+    with du_an.guard:
+        dem = argo._cani()
+    return dem, argo._who(env)
 
 
 def _why_pods(app: str) -> list:
@@ -71,24 +79,25 @@ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
     if refuse:
         return refuse
     repo = (argo.find_app(app) or ("", ""))[0]
+    dem, ai = _snap(env)
     w: dict = {}
     if kind in ("nap", "secret"):  # cần ExternalSecret, đường AWS của Secret (Why?); đệm Why? còn thì không đọc lại
         w = argo.why(app)
         if w.get("loi"):
             return w
-        if _known(env, app) is None:
-            argo.can_i_put(env, app, "delete", w.get("quyen_xoa"))  # Why? vừa hỏi can-i (≤ 10 s): dùng luôn
-    yes = _known(env, app)
+        if _known(env, app, ai) is None:
+            argo.can_i_put(env, app, "delete", w.get("quyen_xoa"), ai=ai, dem=dem)  # Why? vừa hỏi can-i (≤ 10 s): dùng luôn
+    yes = _known(env, app, ai)
     if yes is False:
         return refusal("quyen")
     k = argo.child("xoa-ke-hoach", env.lower(), app, *(["cay"] if kind == "rs" else []), *(["--biet"] if yes else []))
     if k.get("loi"):
         return refusal(str(k["loi"]))
     if k.get("co_xoa") is not True:
-        argo.can_i_put(env, app, "delete", k.get("co_xoa"))  # AC-380: can-i «no» vào đệm chung, màn tắt nút của app này
+        argo.can_i_put(env, app, "delete", k.get("co_xoa"), ai=ai, dem=dem)  # AC-380: can-i «no» vào đệm chung, màn tắt nút của app này
         return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
     if not yes:
-        argo.can_i_put(env, app, "delete", True)  # AC-514: gửi trong 60 s không hỏi lại
+        argo.can_i_put(env, app, "delete", True, ai=ai, dem=dem)  # AC-514: gửi trong 60 s không hỏi lại
     info = {s["ten"]: s for s in w.get("secrets") or []}
     names, chosen = [argo.clean(x, 253) for x in k.get("secret") or []], None
     if kind in ("nap", "secret"):
@@ -164,7 +173,8 @@ def run(code: str, confirm_text: str, confirm_code: str) -> dict:
         running.add(key)
     started = False
     try:
-        yes = _known(p["env"], p["app"])  # AC-514: đệm can-i ≤ 60 s (thường là câu của lúc mở hộp): True thì con không hỏi lại
+        dem, ai = _snap(p["env"])
+        yes = _known(p["env"], p["app"], ai)  # AC-514: đệm can-i ≤ 60 s (thường là câu của lúc mở hộp): True thì con không hỏi lại
         if yes is False:
             return refusal("quyen")
         k = argo.child("xoa-kiem", p["env"].lower(), p["app"], p["secret"] or "", ",".join(p["pods"]), p.get("rs") or "", *(["--biet"] if yes else []))
@@ -175,10 +185,10 @@ def run(code: str, confirm_text: str, confirm_code: str) -> dict:
         if k.get("loi"):
             return refusal(str(k["loi"]))
         if k.get("co_xoa") is not True:
-            argo.can_i_put(p["env"], p["app"], "delete", k.get("co_xoa"))  # AC-380
+            argo.can_i_put(p["env"], p["app"], "delete", k.get("co_xoa"), ai=ai, dem=dem)  # AC-380
             return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
         if not yes:
-            argo.can_i_put(p["env"], p["app"], "delete", True)
+            argo.can_i_put(p["env"], p["app"], "delete", True, ai=ai, dem=dem)
         job_id = secrets.token_hex(8)
         steps = ([{"ten": f"Delete Secret {p['secret']}", "tt": "cho", "giay": None, "chu": ""}, {"ten": f"Secret {p['secret']} is back", "tt": "cho", "giay": None, "chu": ""}]
                  if p["secret"] else [])
@@ -256,10 +266,11 @@ def work(job_id: str, p: dict, key: tuple) -> None:
 
     def delete(kind: str, name: str):
         def go(s):
-            yes = _known(p["env"], app)  # AC-514: can-i đệm ≤ 60 s; việc dài quá 60 s thì con hỏi lại một lần rồi đệm tiếp
+            dem, ai = _snap(p["env"])
+            yes = _known(p["env"], app, ai)  # AC-514: can-i đệm ≤ 60 s; việc dài quá 60 s thì con hỏi lại một lần rồi đệm tiếp
             k = argo.child("xoa", env, app, kind, name, *(["--biet"] if yes else []), limit=90)
             if k.get("loi") == "quyen":  # AC-380: 403 lúc xoá (can-i «yes» chưa chắc với RBAC chi tiết): học delete=False 5 phút, trang tắt nút ngay
-                argo.can_i_put(p["env"], app, "delete", False, hoc=True)
+                argo.can_i_put(p["env"], app, "delete", False, hoc=True, ai=ai, dem=dem)
                 with jobs_lock:
                     j["thieu_quyen"] = True
                 raise Stop("dung", "Argo refused the delete: your token cannot delete this (HTTP 403).", True)
@@ -268,7 +279,7 @@ def work(job_id: str, p: dict, key: tuple) -> None:
             if k.get("loi"):
                 raise Stop("loi", "Argo did not answer, so Jig does not know if it was deleted." if k["loi"] == "qua-gio" else "Argo did not delete it.", k["loi"] == "dang-nhap")
             if not yes:
-                argo.can_i_put(p["env"], app, "delete", True)  # con vừa hỏi can-i «yes» rồi xoá được
+                argo.can_i_put(p["env"], app, "delete", True, ai=ai, dem=dem)  # con vừa hỏi can-i «yes» rồi xoá được
             return ""
         return go
 
