@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""dem_the_he.py — FR-318, AC-712: đệm có thế hệ theo khoá (runner.memory, single_flight, _settle, _refresh).
+"""dem_the_he.py — FR-318, AC-712, AC-730: đệm có thế hệ theo khoá (runner.memory, single_flight, _settle, _refresh).
+AC-730 (mục 11): bỏ đệm theo mẫu (delete_buffer starts/every, drop_memory) làm hỏng cả lượt đã xong func mà chưa _settle; clear() dọn _the_he (R-2).
 
     python3 tests/dem_the_he.py
 
@@ -41,9 +42,9 @@ sai = 0
 _mo: list = []  # Event của mọi lượt chậm: cuối tệp mở hết để luồng không treo
 
 
-def check(ten: str, ok, them="") -> None:
+def check(ten: str, ok, them="", ma="AC-712") -> None:
     global sai
-    print(("ok   " if ok else "HONG ") + "AC-712 " + ten + (" " + json.dumps(them, ensure_ascii=False, default=str)[:400] if not ok else ""), flush=True)
+    print(("ok   " if ok else "HONG ") + ma + " " + ten + (" " + json.dumps(them, ensure_ascii=False, default=str)[:400] if not ok else ""), flush=True)
     sai += not ok
 
 
@@ -270,7 +271,7 @@ check("lượt đọc lại sau Cancel lấy thế hệ hiện tại nên đư�
 check("lượt dẫn bị Cancel nhận huy", isinstance(r_dan.get("ra"), dict) and r_dan["ra"].get("huy"), r_dan)
 
 
-# ── 9. E-L6: thế hệ không giảm, không bị dọn
+# ── 9. E-L6: thế hệ không giảm (clear dọn _the_he từ AC-730, xem mục 11)
 k = "pay|i-gen"
 g0 = gen(k)
 runner.memo("i-gen", 60, Nhanh({"v": 1}))
@@ -281,7 +282,6 @@ g2 = gen(k)
 runner.delete_buffer("i-gen")
 g3 = gen(k)
 check("thế hệ tăng sau drop_memory, clear, delete_buffer và không giảm (E-L6)", None not in (g0, g1, g2, g3) and g0 < g1 < g2 < g3, [g0, g1, g2, g3])
-check("drop_memory không dọn _the_he", k in getattr(runner, "_the_he", {}), sorted(getattr(runner, "_the_he", {}))[:5])
 g4 = gen("tool|i-gen")
 runner.memory.clear()
 check("clear tăng thế hệ cả khoá chưa từng thấy", g4 is not None and gen("tool|i-gen") > g4, [g4, gen("tool|i-gen")])
@@ -302,6 +302,126 @@ ok, v = thu(runner.single_flight, "pay|j-sf", 1, lambda: 42)
 check("single_flight gọi thẳng như Argo vẫn trả giá trị thô", ok and v == 42, v)
 runner.memory["pay|j-set"] = (time.time() + 60, "x")
 check("ghi và get của dict như cũ (Argo)", runner.memory.get("pay|j-set", (0, None))[1] == "x" and runner.memory.setdefault("pay|j-set", None)[1] == "x")
+
+
+# ── 11. AC-730: bỏ theo mẫu trong khe «lượt đã xong func, đã rời _flights, chưa _settle»
+# Khe dựng bằng cách bọc runner._settle (memo và _refresh gọi qua tên module): lượt tới _settle thì báo rồi chờ nhả.
+_settle_that = runner._settle
+
+
+def trong_khe(luot, bo):
+    """luot: [(Project, khoá)] đọc cùng lúc, func nhanh trả bản «cũ»; khi mọi lượt đã tới _settle thì gọi bo(), rồi nhả.
+    Trả (bo chạy được?, lỗi, {khoá đệm: kết quả request})."""
+    muc = {f"{p}|{l}" for p, l in luot}
+    toi, nha, dem, khoa_dem = threading.Event(), threading.Event(), [0], threading.Lock()
+    _mo.append(nha)
+
+    def boc(k, *a):
+        if k in muc:
+            with khoa_dem:
+                dem[0] += 1
+                if dem[0] == len(muc):
+                    toi.set()
+            nha.wait(CHO)
+        return _settle_that(k, *a)
+
+    def doc(p, l):
+        with du_an.scope(p):
+            return runner.memo(l, 60, Nhanh({"v": "cu", "k": l}))
+
+    runner._settle = boc
+    try:
+        rs = {f"{p}|{l}": nen(doc, p, l) for p, l in luot}
+        toi.wait(CHO)
+        tren_bay = [f[0] for f in runner._flights if f[0] in muc]  # đúng khe: lượt đã rời _flights
+        ok_bo, loi = thu(bo)
+        nha.set()
+        for r in rs.values():
+            r["t"].join(CHO)
+    finally:
+        runner._settle = _settle_that
+    return ok_bo and toi.is_set() and not tren_bay, [loi, dem[0], tren_bay], {k: r.get("ra") for k, r in rs.items()}
+
+
+def khe_khong_ghi(ten, luot, bo, phai_ghi=()):
+    """Mọi khoá trong luot (trừ phai_ghi) không được có bản cũ trong đệm; khoá phai_ghi (không khớp mẫu) vẫn được ghi."""
+    ok, chi, ra = trong_khe(luot, bo)
+    check(f"{ten}: dựng được khe (mọi lượt đã rời _flights, đang chờ _settle)", ok, chi, ma="AC-730")
+    check(f"{ten}: request trong khe vẫn nhận kết quả của lượt nó", all(isinstance(v, dict) and v.get("v") == "cu" for v in ra.values()), ra, ma="AC-730")
+    bi = [k for k in ra if k not in phai_ghi]
+    check(f"{ten}: không khoá khớp nào bị ghi bản cũ", not [k for k in bi if k in runner.memory], {k: runner.memory.get(k) for k in bi}, ma="AC-730")
+    if phai_ghi:
+        check(f"{ten}: khoá không khớp mẫu vẫn được ghi (không quá tay)", all(runner.memory.get(k, (0, {}))[1].get("v") == "cu" for k in phai_ghi),
+              {k: runner.memory.get(k) for k in phai_ghi}, ma="AC-730")
+
+
+khe_khong_ghi("delete_buffer(starts=True) mr-xem- (gl.drop_details)", [("pay", "mr-xem-42")], lambda: runner.delete_buffer("mr-xem-", starts=True))
+n = Nhanh({"v": "moi"})
+check("sau khe starts: lần đọc kế gọi lệnh đọc lần nữa, nhận bản mới", runner.memo("mr-xem-42", 60, n) == {"v": "moi"} and n.goi == 1, n.goi, ma="AC-730")
+khe_khong_ghi("delete_buffer(every=True) argo-cani, hai Project", [("pay", "argo-cani"), ("tool", "argo-cani")],
+              lambda: runner.delete_buffer("argo-cani", every=True))
+khe_khong_ghi("delete_buffer(every=True, starts=True) argo-bang:, hai Project", [("pay", "argo-bang:SIT:a"), ("tool", "argo-bang:QA:b")],
+              lambda: runner.delete_buffer("argo-bang:", every=True, starts=True))
+khe_khong_ghi("delete_buffer(starts=True) argo-bang:SIT:", [("pay", "argo-bang:SIT:c"), ("pay", "argo-bang:SITX:c"), ("tool", "argo-bang:SIT:c")],
+              lambda: runner.delete_buffer("argo-bang:SIT:", starts=True), phai_ghi=("pay|argo-bang:SITX:c", "tool|argo-bang:SIT:c"))
+khe_khong_ghi("delete_buffer(every=True) argo-app không đụng argo-apps", [("pay", "argo-app"), ("pay", "argo-apps")],
+              lambda: runner.delete_buffer("argo-app", every=True), phai_ghi=("pay|argo-apps",))
+khe_khong_ghi("owner.forget → drop_memory(pay)", [("pay", "k-drop"), ("tool", "k-drop")], lambda: owner.forget("pay"), phai_ghi=("tool|k-drop",))
+
+
+# Không vá gì: tranh du_an.guard thật (chuỗi XÉT L-R1). Luồng chính giữ guard; B (delete_buffer starts) đứng chờ guard;
+# A đọc xong func rồi đứng chờ guard ở _settle; nhả guard. Ai lấy guard trước cũng không được để bản cũ trong đệm.
+def dang_o(t, ham) -> bool:
+    f = sys._current_frames().get(t.ident)
+    while f is not None:
+        if f.f_code.co_name == ham:
+            return True
+        f = f.f_back
+    return False
+
+
+def cho_toi(t, ham) -> bool:
+    han = time.monotonic() + CHO
+    while not dang_o(t, ham):
+        if time.monotonic() > han or not t.is_alive():
+            return False
+        time.sleep(0.001)  # chờ trạng thái, không phải cổng
+    return True
+
+
+hong, dung = [], 0
+for i in range(30):
+    k = f"pay|mr-dua-{i}"
+    with du_an.guard:
+        rb = nen(runner.delete_buffer, f"mr-dua-{i}", starts=True)
+        b_cho = cho_toi(rb["t"], "delete_buffer")
+        ra_ = nen(runner.memo, f"mr-dua-{i}", 60, Nhanh({"v": "cu"}))
+        a_cho = cho_toi(ra_["t"], "_settle")
+        dung += b_cho and a_cho
+    rb["t"].join(CHO)
+    ra_["t"].join(CHO)
+    if k in runner.memory:
+        hong.append(i)
+check("tranh guard thật: delete_buffer(starts) chờ guard trước lượt đã xong func → không lần nào còn bản cũ (30 lần)", dung == 30 and not hong,
+      [dung, hong[:10]], ma="AC-730")
+
+
+# R-2: clear() dọn _the_he và _tien_to; thế hệ của mọi khoá đã thấy (thường lẫn khớp mẫu) sau clear lớn hơn trước
+runner.delete_buffer("r2-mot")
+runner.memory.pop("tool|r2-hai", None)
+runner.delete_buffer("r2-mau:", starts=True)
+runner.delete_buffer("r2-moi", every=True)
+da_thay = ["pay|r2-mot", "tool|r2-hai", "pay|r2-mau:x", "tool|r2-moi", "pay|r2-moi", "pay|chua-thay"]
+truoc = {k: gen(k) for k in da_thay}
+runner.memory.clear()
+sau = {k: gen(k) for k in da_thay}
+check("R-2: sau memory.clear() _the_he rỗng", len(getattr(runner, "_the_he", {"?": 0})) == 0, sorted(getattr(runner, "_the_he", {}))[:5], ma="AC-730")
+check("R-2: sau memory.clear() thế hệ theo mẫu rỗng", getattr(runner, "_tien_to", None) == {}, getattr(runner, "_tien_to", None), ma="AC-730")
+check("R-2: thế hệ mọi khoá đã thấy sau clear lớn hơn trước (không giảm)", None not in truoc.values() and all(sau[k] > truoc[k] for k in da_thay), [truoc, sau], ma="AC-730")
+g5, g6 = gen("pay|r2-chua"), gen("tool|r2-chua")
+owner.forget("pay")
+check("drop_memory tăng thế hệ cả khoá Project chưa từng có trong đệm hay _flights", g5 is not None and gen("pay|r2-chua") > g5, [g5, gen("pay|r2-chua")], ma="AC-730")
+check("drop_memory(pay) không đổi thế hệ khoá của Project khác", gen("tool|r2-chua") == g6, [g6, gen("tool|r2-chua")], ma="AC-730")
 
 for e in _mo:
     e.set()

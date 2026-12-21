@@ -13,7 +13,7 @@ Luật:
   L3 ghi đệm: runner.memory[…] = … (hay update/setdefault) ngoài cau/runner.py.
   L4 hàm riêng: runner._… (đọc, gọi hay import) từ ngoài cau/.
   L5 thứ tự khoá (AC-712): trong cau/runner.py, thân mọi `with _flights_lock:` không chạm du_an.guard, memory.pop/clear/popitem, del memory[…],
-     delete_buffer, drop_memory, _bump. Thứ tự đúng: du_an.guard rồi _flights_lock.
+     delete_buffer, drop_memory, _bump, _bump_mau (AC-730). Thứ tự đúng: du_an.guard rồi _flights_lock.
   L6 SSH không ghim Project: trong man/ssh/cau/ không gọi (hay import) owner.spawn, du_an.pin.
 
 Miễn trừ khoá theo (tệp, hàm bao ngoài gần nhất, luật) kèm số lời gọi: thêm một lời gọi vào cùng hàm vẫn đỏ; mục không còn khớp đúng số cũng đỏ
@@ -102,7 +102,7 @@ def quet(ten, src):
                     them("L3", h, c)
                 if ssh and (fs.endswith("owner.spawn") or fs.endswith("du_an.pin")):
                     them("L6", h, c)
-                if kb and ten == "cau/runner.py" and (fs.split(".")[-1] in ("delete_buffer", "drop_memory", "_bump") or fs in ("memory.pop", "memory.clear", "memory.popitem", "dict.pop", "dict.clear")):
+                if kb and ten == "cau/runner.py" and (fs.split(".")[-1] in ("delete_buffer", "drop_memory", "_bump", "_bump_mau") or fs in ("memory.pop", "memory.clear", "memory.popitem", "dict.pop", "dict.clear")):
                     them("L5", h, c)
             if isinstance(c, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and ten != "cau/runner.py":
                 for t in c.targets if isinstance(c, ast.Assign) else [c.target]:
@@ -223,7 +223,7 @@ RN = "cau/runner.py"
 f = next(n for n in ast.walk(ast.parse(THAT[RN])) if isinstance(n, ast.With) and ast.unparse(n.items[0].context_expr) == "_flights_lock")
 dong = THAT[RN].split("\n")
 lui = len(dong[f.body[0].lineno - 1]) - len(dong[f.body[0].lineno - 1].lstrip())
-for chen_ma, ten_ca in (("with du_an.guard:\n" + " " * (lui + 4) + "pass", "with du_an.guard"), ("memory.pop('x', None)", "memory.pop"), ("delete_buffer('x')", "delete_buffer"), ("_bump('x')", "_bump")):
+for chen_ma, ten_ca in (("with du_an.guard:\n" + " " * (lui + 4) + "pass", "with du_an.guard"), ("memory.pop('x', None)", "memory.pop"), ("delete_buffer('x')", "delete_buffer"), ("_bump('x')", "_bump"), ("_bump_mau('s', 'x|')", "_bump_mau (AC-730)")):
     d2 = dong[:]
     d2.insert(f.body[0].lineno - 1, " " * lui + chen_ma)
     loi2, _ = doi_chieu({**THAT, RN: "\n".join(d2)})

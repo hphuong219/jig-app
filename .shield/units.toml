@@ -5637,3 +5637,15 @@ title = "Review 2.4.4 A-P1: lượt can-i đang chạy không ghi vào đệm ar
 scope = ["man/argo/cau/argo.py", "man/argo/cau/argo_xoa.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-734 man/argo/tests/argo_cani_luot.py"
 falsifier = "Mã 2d87e0e của argo.py/argo_xoa.py: argo_cani_luot.py đỏ 12 ca (can_i_get False thay vì None); bỏ phép so is ở can_i_put đỏ 10; bỏ id(dem) khỏi khoá quyen đỏ 3; xem qc/AC-734.md"
+
+[[unit]]
+id = "AC-730"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+after = ["AC-712", "AC-716"]
+title = "Review 2.4.4 L-R1+R-2: bỏ đệm theo mẫu tăng thế hệ cho lượt đã rời _flights chưa _settle; clear dọn _the_he/_tien_to"
+scope = ["cau/runner.py", "tests/dem_the_he.py", "tests/luong_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-730 tests/dem_the_he.py"
+falsifier = "runner.py bản 2d87e0e: dem_the_he.py mục 11 đỏ 11 check (lượt trong khe rời _flights–_settle ghi bản cũ sau delete_buffer starts/every); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-730.md"

@@ -29,9 +29,12 @@ from cau import config, owner
 JK = os.environ.get("CAU_JENKINS_PY", str(Path(config.BRIDGE_FILE).resolve().parent / "jenkins_cfm.py"))
 # ── Thế hệ của khoá đệm (FR-318, AC-712): mọi đường xoá khỏi memory gán khoá một số mới từ bộ đếm chỉ tăng (E-L6).
 # Lượt đọc chụp thế hệ lúc bắt đầu; về sau mà thế hệ đã đổi thì không ghi, không pop (_settle, _refresh), vẫn trả kết quả cho người chờ.
-# Một bộ đếm chung cho «bỏ một khoá» (_the_he) và «clear» (_xoa_het) nên so được bằng max. Đọc và tăng dưới du_an.guard; _the_he không bao giờ dọn.
+# Một bộ đếm chung cho «bỏ một khoá» (_the_he), «bỏ theo mẫu» (_tien_to) và «clear» (_xoa_het) nên so được bằng max. Tăng dưới du_an.guard.
+# AC-730: bỏ theo mẫu (delete_buffer starts/every, drop_memory) ghi số cho chính mẫu, không cho từng khoá đang thấy: lượt đã rời _flights
+# mà chưa _settle cũng thấy thế hệ đổi. clear() dọn _the_he và _tien_to (R-2): _xoa_het mới lớn hơn mọi số cũ nên _gen không giảm.
 _dem = itertools.count(1)
 _the_he: dict[str, int] = {}
+_tien_to: dict[tuple[str, str], int] = {}  # (kiểu, mẫu) -> thế hệ; kiểu theo _khop. Chép rồi gán lại cả dict: _gen đọc không cần guard
 _xoa_het = 0
 
 
@@ -40,8 +43,27 @@ def _bump(k: str) -> None:
     _the_he[k] = next(_dem)
 
 
+def _khop(kieu: str, mau: str, k: str) -> bool:
+    """«s»: khoá bắt đầu bằng mẫu (mẫu có mã Project). «es»: phần sau mã Project bắt đầu bằng mẫu. «e»: phần sau mã Project đúng bằng mẫu."""
+    if kieu == "s":
+        return k.startswith(mau)
+    if kieu == "es":
+        return k.partition("|")[2].startswith(mau)
+    return k.endswith("|" + mau)
+
+
+def _bump_mau(kieu: str, mau: str) -> None:
+    """Gọi khi giữ du_an.guard. Số mục cố định theo chỗ gọi × Project."""
+    global _tien_to
+    _tien_to = {**_tien_to, (kieu, mau): next(_dem)}
+
+
 def _gen(k: str) -> int:
-    return max(_the_he.get(k, 0), _xoa_het)
+    g = max(_the_he.get(k, 0), _xoa_het)
+    for (kieu, mau), n in _tien_to.items():  # _tien_to không bị sửa tại chỗ, chỉ bị thay
+        if n > g and _khop(kieu, mau, k):
+            g = n
+    return g
 
 
 class _Memory(dict):
@@ -65,9 +87,11 @@ class _Memory(dict):
             return k, v
 
     def clear(self):
-        global _xoa_het
+        global _xoa_het, _tien_to
         with du_an.guard:
             _xoa_het = next(_dem)
+            _the_he.clear()  # R-2 (AC-730): mọi số cũ nhỏ hơn _xoa_het mới, bỏ đi _gen không đổi
+            _tien_to = {}
             dict.clear(self)
 
 
@@ -708,34 +732,27 @@ def _settle(k: str, at, seconds: int, value, g0: int):
 
 @owner.on_change
 def drop_memory(code: str) -> None:
-    """memory.pop tự tăng thế hệ; khoá lạnh đang có lượt đọc của Project cũng tăng (AC-712, E-L4)."""
+    """Tăng thế hệ cho mẫu «mã|»: mọi khoá của Project, cả khoá lạnh đang có lượt đọc hay vừa rời _flights (AC-712, E-L4, AC-730)."""
     with du_an.guard:
-        for d in (memory, read_ok):
-            for k in [k for k in list(d) if k.startswith(code + "|")]:
-                d.pop(k, None)
-        with _flights_lock:
-            bay = {f[0] for f in _flights if f[0].startswith(code + "|")}
-        for k in bay:
-            _bump(k)
+        _bump_mau("s", code + "|")
+        for k in [k for k in list(memory) if k.startswith(code + "|")]:
+            dict.pop(memory, k, None)  # thế hệ đã đổi theo mẫu, khỏi ghi _the_he từng khoá (R-2)
+        for k in [k for k in list(read_ok) if k.startswith(code + "|")]:
+            read_ok.pop(k, None)
 
 
 def delete_buffer(lock: str, every: bool = False, starts: bool = False) -> None:
     """`every`: việc của cả Mac (đăng nhập Argo) bỏ đệm đó ở mọi Project. `starts`: bỏ mọi khoá bắt đầu bằng `lock` (AC-712).
-    Tăng thế hệ cho mọi khoá khớp, cả khoá chỉ có lượt đọc đang chạy (E-L1, E-L4); khoá thường tăng cả khi vắng.
-    Thứ tự khoá: du_an.guard rồi _flights_lock."""
-    if every:
-        khop = (lambda k: k.partition("|")[2].startswith(lock)) if starts else (lambda k: k.endswith("|" + lock))
-    else:
-        own = counter_lock(lock)
-        khop = (lambda k: k.startswith(own)) if starts else (lambda k: k == own)
+    Khoá thường tăng thế hệ của chính nó, cả khi vắng (E-L1). starts/every tăng thế hệ của mẫu (AC-730): mọi khoá khớp, cả khoá
+    chỉ có lượt đọc đang chạy (E-L4) hay lượt đã xong func mà chưa _settle, đều thấy thế hệ đổi. Không cần _flights_lock."""
+    if not every and not starts:
+        memory.pop(counter_lock(lock), None)  # _Memory.pop tự lấy guard và tăng thế hệ
+        return
+    kieu, mau = ("es" if starts else "e", lock) if every else ("s", counter_lock(lock))
     with du_an.guard:
-        with _flights_lock:
-            bay = {f[0] for f in _flights}
-        ks = {k for k in (*memory, *bay) if khop(k)}
-        if not every and not starts:
-            ks.add(own)
-        for k in ks:
-            memory.pop(k, None)
+        _bump_mau(kieu, mau)
+        for k in [k for k in list(memory) if _khop(kieu, mau, k)]:
+            dict.pop(memory, k, None)  # thế hệ đã đổi theo mẫu, khỏi ghi _the_he từng khoá (R-2)
 
 
 def after_project_switch(code: str = "") -> None:
