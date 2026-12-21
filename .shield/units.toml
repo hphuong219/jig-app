@@ -5649,3 +5649,15 @@ title = "Review 2.4.4 L-R1+R-2: bỏ đệm theo mẫu tăng thế hệ cho lư�
 scope = ["cau/runner.py", "tests/dem_the_he.py", "tests/luong_cau.py", "docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-730 tests/dem_the_he.py"
 falsifier = "runner.py bản 2d87e0e: dem_the_he.py mục 11 đỏ 11 check (lượt trong khe rời _flights–_settle ghi bản cũ sau delete_buffer starts/every); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-730.md"
+
+[[unit]]
+id = "AC-731"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-jenkins"
+after = ["AC-506"]
+title = "Review 2.4.4 J-P1: Refresh Waiting không cắt build k+1… vì 401/403 đã bị J.inputs nuốt, không để tạm ngừng cụm"
+scope = ["nguon/jenkins/waiting_read.py", "man/jenkins/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-731 man/jenkins/tests/waiting_song_song.py"
+falsifier = "waiting_read.py bản 2d87e0e: waiting_song_song.py mục 8 F1, F2 đỏ (Refresh chỉ ra build đầu, tạm ngừng 403 còn); held=False đỏ F3; xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-731.md"

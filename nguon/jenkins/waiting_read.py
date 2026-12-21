@@ -94,10 +94,11 @@ class _Cat:
 
 class _Tay:
     """Client của build thứ i trong pool. Trước mỗi GET: build sau chỗ cắt thì bỏ. Sau mỗi GET: luồng vừa ghi tạm ngừng 401/403 thì đặt chỗ cắt,
-    vì J.inputs của skill và stages() nuốt HttpError (E-JW1): bản tuần tự dừng nhờ tệp tạm ngừng chặn các GET sau, không nhờ ngoại lệ."""
+    vì J.inputs của skill và stages() nuốt HttpError (E-JW1): bản tuần tự dừng nhờ tệp tạm ngừng chặn các GET sau, không nhờ ngoại lệ.
+    AC-731: Refresh (JIG_KIEM_LAI, held=False) không đặt chỗ cắt theo tạm ngừng: bản tuần tự khi đó vẫn gửi build sau (Guarded không chặn)."""
 
-    def __init__(self, jk, cat: _Cat, i: int):
-        self._jk, self._cat, self._i = jk, cat, i
+    def __init__(self, jk, cat: _Cat, i: int, held: bool = True):
+        self._jk, self._cat, self._i, self._held = jk, cat, i, held
 
     def get(self, *a, **k):
         if self._cat.qua(self._i):
@@ -105,7 +106,7 @@ class _Tay:
         try:
             return self._jk.get(*a, **k)
         finally:
-            if _held(getattr(K._PAUSE_REC, "log", None)):
+            if self._held and _held(getattr(K._PAUSE_REC, "log", None)):
                 self._cat.dat(self._i)
 
     def __getattr__(self, name):
@@ -135,7 +136,9 @@ def one_build(jk, b: str, k: tuple, mine: set, which: str) -> dict | None:
 def read_cum(which: str, cum_envs: list, jk) -> tuple:
     """(build, lỗi, log tạm ngừng) của một cụm, như vòng tuần tự cũ: /me rồi danh sách đang chạy (song song; lỗi /me nêu trước),
     rồi mọi build của Project theo thứ tự URL trong pool WAIT_PAR. Build trước chỗ cắt giữ, build ở chỗ cắt giữ theo kết quả của nó,
-    build sau bỏ; log chỉ gồm phần tới chỗ cắt (luồng sau đó đọc được 200 không xoá tạm ngừng)."""
+    build sau bỏ; log chỉ gồm phần tới chỗ cắt (luồng sau đó đọc được 200 không xoá tạm ngừng).
+    AC-731: Refresh (JIG_KIEM_LAI) chỉ cắt ở ngoại lệ ném ra; 401/403 bị nuốt ở build k không bỏ build k+1…, log đủ mọi build nên 200 sau xoá tạm ngừng."""
+    held = not os.environ.get("JIG_KIEM_LAI")  # cùng điều kiện Guarded dùng để chặn theo tệp tạm ngừng (jenkins_cfm.Guarded)
     log, builds = [], []
     with ThreadPoolExecutor(2) as tp:
         got = [tp.submit(K.recorded, jk.get, jk.url.rstrip("/") + "/me/api/json", "id,fullName"), tp.submit(K.recorded, J.running, jk)]
@@ -151,7 +154,7 @@ def read_cum(which: str, cum_envs: list, jk) -> tuple:
     cat = _Cat(len(todo))
 
     def task(n: int):
-        v, e, lg = K.recorded(one_build, _Tay(jk, cat, n), todo[n][0], todo[n][1], mine, which)
+        v, e, lg = K.recorded(one_build, _Tay(jk, cat, n, held), todo[n][0], todo[n][1], mine, which)
         if e is not None and not isinstance(e, _Bo):
             cat.dat(n)
         return v, e, lg
@@ -165,7 +168,7 @@ def read_cum(which: str, cum_envs: list, jk) -> tuple:
             return builds, e, log
         if v:
             builds.append(v)
-        if _held(lg):  # bản tuần tự: tệp tạm ngừng chặn mọi GET sau, inputs nuốt lỗi → build sau không vào, không có lỗi
+        if held and _held(lg):  # bản tuần tự: tệp tạm ngừng chặn mọi GET sau, inputs nuốt lỗi → build sau không vào, không có lỗi
             break
     return builds, None, log
 

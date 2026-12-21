@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""waiting_song_song.py — AC-506 (FR-273): `waiting_read doc` song song. Jenkins ∥ GitLab; hai cụm Jenkins song song; trong một cụm
+"""waiting_song_song.py — AC-506 (FR-273), AC-731: `waiting_read doc` song song. Jenkins ∥ GitLab; hai cụm Jenkins song song; trong một cụm
 /me ∥ danh sách build đang chạy, rồi WAIT_PAR build cùng lúc (inputs → api/json → wfapi nối tiếp trong một build). Kết quả như bản tuần tự.
 
     python3 man/jenkins/tests/waiting_song_song.py         # cổng: số lời gọi, số vòng, golden với bản tuần tự, tạm ngừng, lỗi theo cụm
@@ -14,6 +14,9 @@ Falsifier (đỏ trên mã trước AC-506):
   - nonprod ném ValueError: build PROD không có, hay loi.jenkins khác JIG_LOI loi 0 (E-JW5);
   - `doc all`: GitLab bắt đầu sau khi Jenkins xong (cộng, không song song);
   - 50 luồng set_pause: PAUSE_FILE hỏng JSON hay còn tệp .tmp.
+AC-731 (đỏ trên 2d87e0e): Refresh (JIG_KIEM_LAI=1), 403 bị J.inputs (F1) hay stages() (F2) nuốt ở build chờ thứ 2 → build nonprod thiếu
+  các build sau, hay tạm ngừng nonprod còn; giữ (xanh cả trước lẫn sau): 403 ở build cuối còn tạm ngừng (F4), 403 ở api/json cắt và có loi.jenkins (F5),
+  lượt nền vẫn cắt (F3). Mọi ca so golden với bản tuần tự cùng JIG_KIEM_LAI.
 Skill jenkins THẬT (chép vào thư mục tạm) + hai Jenkins giả trên loopback (nonprod, prod). Không mạng ngoài 127.0.0.1.
 """
 import atexit
@@ -337,6 +340,44 @@ except (OSError, ValueError):
     ok = False
 tmp = list(K.PAUSE_FILE.parent.glob(K.PAUSE_FILE.stem + "*.tmp"))
 check("AC-506", "50 luồng set_pause: PAUSE_FILE JSON hợp lệ, không còn tệp .tmp", ok and not tmp, {"tmp": [str(x) for x in tmp]})
+K.PAUSE_FILE.unlink(missing_ok=True)
+
+# ── 8. AC-731: Refresh (JIG_KIEM_LAI=1) — 401/403 bị J.inputs/stages nuốt ở build k không cắt build k+1…, 200 sau xoá tạm ngừng; y bản tuần tự.
+#    Lượt nền (không JIG_KIEM_LAI) giữ chỗ cắt. Trễ nhỏ: các ca này không đo song song, chỉ so kết quả với golden tuần tự.
+def nd(i: int, duoi: str) -> str:
+    return NP_DS[i][len(NP.url):] + duoi
+
+
+def np_url(m: dict) -> list:
+    return [b["url"] for b in m["build"] if b["cum"] == "nonprod"]  # thứ tự hiển thị (theo cho_tu); thứ tự so bằng golden
+
+
+CHO_NP = [b for b in NP_DS if b in NP.cho]  # 5 build nonprod chờ, theo thứ tự URL: NP_DS[0, 2, 3, 5, 7]
+NP.tre = PR.tre = 0.005
+for ten, kl, cau, mong, tam in (
+        ("F1 Refresh, 403 ở pendingInputActions build chờ thứ 2", True, lambda: NP.ma.update({nd(2, "wfapi/pendingInputActions"): 403}),
+         [b for b in CHO_NP if b != NP_DS[2]], None),
+        ("F2 Refresh, 403 ở wfapi/describe build chờ thứ 2", True, lambda: NP.ma.update({nd(2, "wfapi/describe"): 403}), CHO_NP, None),
+        ("F4 Refresh, 403 ở pendingInputActions build cuối (không có 200 sau)", True, lambda: NP.ma.update({nd(8, "wfapi/pendingInputActions"): 403}),
+         CHO_NP, 403),
+        ("F5 Refresh, 403 ở api/json build chờ thứ 2 (ném ra, không nuốt)", True, lambda: NP.ma.update({nd(2, "api/json"): 403}), CHO_NP[:1], 403),
+        ("F3 lượt nền, 403 ở pendingInputActions build chờ thứ 2", False, lambda: NP.ma.update({nd(2, "wfapi/pendingInputActions"): 403}), CHO_NP[:1], 403)):
+    if kl:
+        os.environ["JIG_KIEM_LAI"] = "1"
+    try:
+        m, _, lnp, _, tn = doc("moi", cau=cau)
+        c, _, _, _, tc = doc("cu", cau=cau)
+    finally:
+        os.environ.pop("JIG_KIEM_LAI", None)
+    ma = (tn.get(NP.url) or {}).get("ma")
+    loi_ok = ("jenkins" in m["loi"]) == ten.startswith("F5")
+    st2 = [b["stage"] for b in m["build"] if b["url"] == NP_DS[2]]
+    stage_ok = not ten.startswith("F2") or st2 == [[]]  # describe 403: build vẫn vào, stage rỗng
+    check("AC-731", f"{ten}: build nonprod đúng {len(mong)} build chờ, tạm ngừng nonprod {tam or 'không còn'}, 3 build PROD, y bản tuần tự",
+          sorted(np_url(m)) == mong and ma == tam and (tc.get(NP.url) or {}).get("ma") == tam and loi_ok and stage_ok
+          and [b["cum"] for b in m["build"]].count("prod") == 3 and gon(m) == gon(c),
+          {"moi": np_url(m), "mong": mong, "tn": tn, "tc": tc, "loi": m["loi"], "st2": st2, "cu": np_url(c)})
+NP.tre = PR.tre = TRE
 K.PAUSE_FILE.unlink(missing_ok=True)
 
 if DO:
