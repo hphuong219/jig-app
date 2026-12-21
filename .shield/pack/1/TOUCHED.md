@@ -99,3 +99,9 @@
 - /tmp/claude-1005/s/941214640561/scratchpad/sua660.py
 - /tmp/claude-1005/s/941214640561/scratchpad/chup660.py
 - docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-660.md
+- .claude/agent-memory/jig-svc-qc/MEMORY.md
+- .claude/agent-memory/jig-svc-qc/nhat-ky.md
+- man/setup/tests/argo_cani.py
+- man/secret/tests/sm_xuat_nen.py
+- .claude/agent-memory/jig-svc-qc/thu.md
+- .claude/agent-memory/jig-svc-qc/bay.md

@@ -1,0 +1,3 @@
+- 2026-12-21 [thu] Mac không có `timeout`/`gtimeout`; đo giây bằng python3 -c time.time() quanh lệnh.
+- 2026-12-21 [thu] Falsifier: `git archive HEAD | tar -x -C <scratchpad>/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x (G = parents[3]).
+- 2026-12-21 [thu] Test cầu: vá hàm Python trong tiến trình (argo_sso.fetch_json, keychain.put) rẻ hơn server giả; 2 Project qua du_an.write + du_an.scope.

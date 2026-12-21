@@ -1,0 +1,2 @@
+- 2026-12-21 [AC-703] Ca quét AST dễ kiểm chữ: thử đột biến giữ hành vi (vd getattr) — test phải còn xanh; dùng inspect.getsourcefile thay dò tên gọi.
+- 2026-12-21 [AC-703] Tệp mã màn hay bị tách (sm.py → xuat_nen.py, AC-128 ≤ 800 dòng): test quét danh sách tệp cố định sẽ xanh vô nghĩa; quét glob.

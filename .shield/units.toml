@@ -5601,3 +5601,15 @@ scope = ["argo_token.py", "man/argo/tests/**", "docs/prds/prd-jig-giam-goi-2026-
 receipt_cmd = "python3 tools/bien_lai.py AC-719 man/argo/tests/argo_token_dem.py"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-503 (phần Argo); chi tiết plan/jig-svc-argo.md"
 
+
+[[unit]]
+id = "AC-720"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-514"]
+title = "Giảm gọi: dán token Argo nonprod ở Setup bỏ đệm argo-cani"
+scope = ["man/setup/cau/setup.py", "man/setup/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-720 man/setup/tests/argo_cani.py"
+falsifier = "Bỏ runner.delete_buffer(\"argo-cani\", every=True) ở setup.setup_argo: argo_cani.py đỏ (can-i True còn ở 2 Project); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-720.md"

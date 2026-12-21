@@ -13,6 +13,7 @@ Falsifier (export.run_export giả chờ tới 3 s, đếm lượt, ghi tác v�
 Không gọi AWS, không mạng: HOME, DEVOPS_TOOL_HOME tạm; sm_ds.get_values, secrets, _profile của midnight được vá.
 """
 import ast
+import inspect
 import contextvars
 import json
 import os
@@ -185,13 +186,19 @@ finally:
     cho_nen()
     export.run_export, sm.start_compare, sm.codes.check_code, sm.export_later, M.confirm.typed, M.secrets, M._profile, M.sm_ds.get_values = goc
 
-# (e) Secrets chỉ gọi export.run_export, không gọi devops_xuat trực tiếp; không còn lời gọi đồng bộ trong Fetch / Save / Add missing
-for tep in ("man/secret/cau/sm.py", "man/secret/cau/midnight.py"):
-    cay = ast.parse((G / tep).read_text(encoding="utf-8"))
-    goi = {(f.name, ast.unparse(n.func)) for f in ast.walk(cay) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Call)}
+# (e) Secrets chỉ gọi export.run_export, không gọi devops_xuat trực tiếp; không còn lời gọi đồng bộ trong Fetch / Save / Add missing.
+# Quét mọi tệp cầu của màn (sm.py, midnight.py, xuat_nen.py nơi _export_bg nằm, và tệp tách sau này), không danh sách cố định.
+cau_ds = sorted((G / "man/secret/cau").glob("*.py"))
+for p in cau_ds:
+    tep = p.relative_to(G).as_posix()
+    cay = ast.parse(p.read_text(encoding="utf-8"))
+    goi = {(f.name, ast.unparse(n.func)) for f in ast.walk(cay) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in ast.walk(f) if isinstance(n, ast.Call)}
     truc = sorted(c for _, c in goi if c.startswith("devops_xuat.") and c != "devops_xuat.is_secret")
     dong_bo = sorted(f for f, c in goi if c == "export.run_export" and f != "_export_bg")
     check("AC-703", f"{tep}: không gọi devops_xuat trực tiếp, run_export chỉ trong _export_bg", not truc and not dong_bo, [truc, dong_bo])
+bg = Path(inspect.getsourcefile(sm._export_bg)).resolve()  # tệp đang chạy thật của _export_bg (sm nạp lại tên), không dò chữ
+check("AC-703", "tệp định nghĩa sm._export_bg nằm trong tập được quét (không thì ca quét trên xanh vô nghĩa)",
+      bg in [p.resolve() for p in cau_ds], [str(bg), [p.name for p in cau_ds]])
 
 print("\nXANH" if not sai else f"\nHONG {sai}")
 sys.exit(1 if sai else 0)
