@@ -31,6 +31,8 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
        một sts get_caller_identity, được thì một lượt list_secrets (paginate) với Filters name = các env (như cmd_locate của skill, ≤ 10 giá trị mỗi lượt),
        đếm theo env_of. In JSON {"p": {P: {"st": ok|sso|auth, "arn", "account", "envs": {env: n}, "loi_list"?}}}: không value, không tên secret.
        --region rỗng → vùng mặc định như skill (AWS_REGION → AWS_DEFAULT_REGION → ap-southeast-1).
+AC-732 (hồi quy AC-516): `probe` (trước pool) và `who` (đầu lệnh) làm mới access token SSO trước, MỘT lần mỗi sso-session dưới khoá tệp (_am_token):
+IAM Identity Center có thể từ chối refreshToken dùng lần hai, nên N luồng/tiến trình cùng CreateToken thì N-1 cái thua, giữ token cũ đã hết hạn → «sso»/rc 3.
 Mã thoát: 0 được · 3 SSO chưa đăng nhập hay hết hạn · 4 lỗi credential khác · 5 AWS từ chối đọc một số secret (get) · 1 lỗi khác.
 """
 
@@ -207,6 +209,64 @@ def cmd_get(a) -> int:
     return 0
 
 
+SSO_KHOA_CHO = 5.0  # AC-732: giây tối đa chờ khoá làm mới token của một sso-session; quá trần thì đi tiếp (như trước vá)
+
+
+def _sso_khoa_dir() -> str:
+    """AC-732: thư mục khoá trong dữ liệu Jig (~/.config/fa-cau), không đặt trong ~/.aws/sso/cache (thư mục của AWS CLI)."""
+    return os.path.expanduser(os.environ.get("CAU_AWS_SSO_KHOA") or "~/.config/fa-cau/sso-khoa")
+
+
+def _am_token(profiles, han: float = SSO_KHOA_CHO) -> None:
+    """AC-732: làm mới access token SSO một lần mỗi sso-session, dưới khoá tệp (fcntl.flock), TRƯỚC khi các luồng/tiến trình song song dựng Session.
+    Người giữ khoá đầu tiên gọi botocore get_auth_token(): token còn hơn 15 phút thì chỉ đọc cache; sắp hay đã hết hạn thì một CreateToken và ghi cache.
+    Người đến sau (cùng session) chờ khoá rồi đọc cache vừa ghi, không CreateToken lần nữa. Profile legacy (không sso_session) bỏ qua.
+    Mọi lỗi bỏ qua: phân loại lỗi SSO vẫn ở lời gọi sts sau đó, như trước. Không in, không giữ token."""
+    try:
+        import fcntl
+        import hashlib
+        import time
+        import botocore.session
+    except ImportError:
+        return
+    seen = set()
+    for p in dict.fromkeys(x for x in profiles if x):
+        try:
+            s = botocore.session.Session(profile=p)
+            sess = str((s.full_config.get("profiles", {}).get(p) or {}).get("sso_session") or "")
+        except Exception:
+            continue
+        if not sess or sess in seen:
+            continue
+        seen.add(sess)
+        try:
+            d = _sso_khoa_dir()
+            os.makedirs(d, mode=0o700, exist_ok=True)
+            fd = os.open(os.path.join(d, hashlib.sha1(sess.encode("utf-8")).hexdigest() + ".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
+        except OSError:
+            fd = -1
+        try:
+            if fd >= 0:
+                end = time.monotonic() + han
+                while True:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError:
+                        if time.monotonic() >= end:
+                            break  # quá trần: làm mới không khoá, như trước vá
+                        time.sleep(0.05)
+            try:
+                t = s.get_auth_token()
+                if t is not None:
+                    t.get_frozen_token()
+            except Exception:
+                pass
+        finally:
+            if fd >= 0:
+                os.close(fd)  # đóng fd là nhả flock
+
+
 def cmd_probe(a) -> int:
     """AC-516: env của mọi profile trong một tiến trình. Phân loại như skill (probe + cmd_locate): SSO hỏng → st «sso» (bỏ qua, không phải lỗi dò);
     lỗi credential khác → «auth»; ClientError của list (AccessDenied) → st «ok», envs 0, loi_list = mã lỗi, profile khác vẫn chạy.
@@ -248,6 +308,7 @@ def cmd_probe(a) -> int:
     if not items:
         print(json.dumps({"p": {}}))
         return 0
+    _am_token([p for p, _ in items])  # AC-732: một CreateToken mỗi sso-session trước pool, không để 8 luồng cùng dùng một refreshToken
     with ThreadPoolExecutor(max_workers=min(LUONG, len(items))) as ex:
         got = dict(ex.map(one, items))
     print(json.dumps({"p": got}))
@@ -300,6 +361,7 @@ def cmd_quyen(a) -> int:
 
 
 def cmd_who(a) -> int:
+    _am_token([a.profile])  # AC-732: sso.profiles chạy tới 8 `who` song song đúng lúc token hết hạn; chỉ người giữ khoá làm mới
     c, bexc = client(a, "sts")
     if isinstance(c, int):
         return c

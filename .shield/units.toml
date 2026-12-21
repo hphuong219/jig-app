@@ -5661,3 +5661,15 @@ title = "Review 2.4.4 J-P1: Refresh Waiting không cắt build k+1… vì 401/40
 scope = ["nguon/jenkins/waiting_read.py", "man/jenkins/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-731 man/jenkins/tests/waiting_song_song.py"
 falsifier = "waiting_read.py bản 2d87e0e: waiting_song_song.py mục 8 F1, F2 đỏ (Refresh chỉ ra build đầu, tạm ngừng 403 còn); held=False đỏ F3; xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-731.md"
+
+[[unit]]
+id = "AC-732"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-516"]
+title = "Review 2.4.4 S-1: probe song song và who làm mới token SSO đúng một lần mỗi sso-session (flock)"
+scope = ["nguon/aws/sm_boto.py", "man/secret/tests/**", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-732 man/secret/tests/sm_sso_mot_lan.py"
+falsifier = "sm_boto.py bản 2d87e0e: sm_sso_mot_lan.py đỏ 10/13 (probe 7/8 «sso», 7 CreateToken bị từ chối; 4 who thì 3 rc 3); xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-732.md"
