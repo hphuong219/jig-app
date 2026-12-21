@@ -255,6 +255,18 @@ elif C == "gate":
     for r in sys.argv[3:]: print("\u2705 %%s ref=x sha=y → RC_TAG=%%s-tag | ok" %% (r.split(":")[0], M))
 elif C == "trigger" and "--yes" in sys.argv: print("build: https://jk.example/%%s/%%s/1/" %% (M, sys.argv[2]))
 elif C == "state": print("NEW")
+elif C == "ke-hoach-doc":  # AC-690: gọi lại chính tệp này cho trigger, state (chữ in và nhật ký gọi như cũ); tham-so cũ in OK nên bỏ
+    import json, subprocess
+    def chay(*a):
+        p = subprocess.run([sys.executable, __file__, *a], capture_output=True, text=True)
+        return {"rc": p.returncode, "out": p.stdout, "err": p.stderr}
+    muc, kq = json.loads(sys.argv[3])["muc"], []
+    for m in muc:
+        t = chay("trigger", sys.argv[2], m["ten"], *m["params"])
+        d = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in m["params"] if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+        kq.append({"ten": m["ten"], "params": m["params"], "dich": d, "trigger": t, "state": None if t["rc"] else chay("state", sys.argv[2], m["ten"], *([d] if d else []))})
+        if t["rc"]: break
+    print(json.dumps({"muc": kq + [None] * (len(muc) - len(kq))}))
 elif C == "tags": print("v1-%%s abc" %% M)
 elif C == "tag-xem": print('{"svc": {"commit": {"id": "%%s", "sha": "aaaaaaaa", "tieu_de": "x"}, "tag": [{"ten": "v1.0.0-rc-1", "id": "z"}]}}' %% ("a" * 40))
 else: print("OK")
@@ -573,6 +585,20 @@ elif A[0] == "upload":
     for i in k["items"]:
         if i["status"] == "UPDATE": print("[OK] " + i["secret_key"])
 """ % str(T / "cham-"))
+# AC-699 (E-S7): dry-run Push đi `sm_boto so` (sm_ds.plan_upload). boto.py giả thay sm_boto: «so» ghi cùng plans/upload_plan.json như nhánh upload cũ
+# (account acc-<Project>) để ca đua dưới đây còn nghĩa; lệnh khác chạy sm_boto thật, không ghi nhật ký gọi (như trước).
+(GIA / "boto.py").write_text("import runpy, sys\nif sys.argv[1:2] != ['so']:\n    sys.argv[0] = %r\n    runpy.run_path(sys.argv[0], run_name='__main__')\n    sys.exit(0)\n" % str(G / "nguon/aws/sm_boto.py")
+                             + GHI % "boto" + """
+import json
+A = sys.argv[1:]
+g = lambda k: A[A.index(k) + 1]
+os.makedirs("plans", exist_ok=True)
+ds = json.load(open(g("--file")))
+json.dump({"file": os.path.abspath(g("--file")), "profile": g("--profile"), "account": "acc-" + M, "file_sha256": "x", "items": [{"secret_key": e["secret_key"], "status": "UPDATE", "detail": "~CUA"} for e in ds]}, open("plans/upload_plan.json", "w"))
+""")
+from nguon.aws import sm_ds as sm_ds_699  # noqa: E402
+
+sm_ds_699.BOTO_PY = str(GIA / "boto.py")  # vá thuộc tính sau import: CAU_AWS_BOTO_PY đổi cả sso.BOTO_PY
 (GIA / "argo_token.py").write_text(GHI % "argo" + """
 import json
 A = sys.argv[1:]
@@ -668,6 +694,9 @@ day = T / "cham-da-day"
 day.unlink(missing_ok=True)
 k = lap("day", "tool")
 lap("day", "pay")  # đè plans/upload_plan.json
+so_ = [x for x in goi() if x[0] == "boto"]
+check("AC-699", "dựng danh sách đẩy: dry-run qua `sm_boto so`, mỗi lượt đúng Project của yêu cầu; không chạy skill upload không --execute",
+      [x[1:3] for x in so_[-2:]] == [["tool", "so"], ["pay", "so"]] and not [x for x in goi() if x[0] == "sm" and x[2] == "upload" and "--execute" not in x], [x[:3] for x in goi() if x[0] in ("sm", "boto")])
 c, d = gui("day", k, "tool", "tool")
 check("AC-203", "pay dựng danh sách đẩy sau tool (tệp skill bị đè): tool vẫn đẩy đúng danh sách của tool", c == 200 and d.get("ok") == ["tag-tool/svc"] and day.read_text() == "tool acc-tool tag-tool/svc\n", [d, day.read_text() if day.exists() else ""])
 day.unlink(missing_ok=True)

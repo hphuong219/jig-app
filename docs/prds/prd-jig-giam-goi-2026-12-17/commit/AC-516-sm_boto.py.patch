@@ -1,0 +1,84 @@
+diff --git a/nguon/aws/sm_boto.py b/nguon/aws/sm_boto.py
+index ccd7f88..7eed5fc 100644
+--- a/nguon/aws/sm_boto.py
++++ b/nguon/aws/sm_boto.py
+@@ -26,6 +26,11 @@ gọi qua nguon/aws/sm_ds.py. Không sửa skill aws-sm (bo-skill, sha256 ghim):
+        Nạp hàm của skill bằng importlib (không sửa skill); phần quyết định status chép y `cmd_upload` của skill (chuỗi detail nguyên văn, allow_empty False).
+        Ghi PLANS_DIR/upload_plan.json bằng write_json của skill; stdout như skill. Một secret lỗi (AccessDenied, chờ xoá…) → cả lệnh rc 1 như skill;
+        SSO hỏng → rc 2/3/4 của caller_identity. Vùng mặc định như skill: AWS_REGION → AWS_DEFAULT_REGION → ap-southeast-1 (không theo vùng của profile).
++  probe --envs sit,pt,uat,preprod --profile P --region R [--profile P2 --region R2 …]
++       AC-516 (FR-276): dò env của mọi profile SSO trong MỘT tiến trình, thay `locate` của skill chạy mỗi env một lần. Mỗi profile một việc trên pool LUONG:
++       một sts get_caller_identity, được thì một lượt list_secrets (paginate) với Filters name = các env (như cmd_locate của skill, ≤ 10 giá trị mỗi lượt),
++       đếm theo env_of. In JSON {"p": {P: {"st": ok|sso|auth, "arn", "account", "envs": {env: n}, "loi_list"?}}}: không value, không tên secret.
++       --region rỗng → vùng mặc định như skill (AWS_REGION → AWS_DEFAULT_REGION → ap-southeast-1).
+ Mã thoát: 0 được · 3 SSO chưa đăng nhập hay hết hạn · 4 lỗi credential khác · 5 AWS từ chối đọc một số secret (get) · 1 lỗi khác.
+ """
+ 
+@@ -202,6 +207,53 @@ def cmd_get(a) -> int:
+     return 0
+ 
+ 
++def cmd_probe(a) -> int:
++    """AC-516: env của mọi profile trong một tiến trình. Phân loại như skill (probe + cmd_locate): SSO hỏng → st «sso» (bỏ qua, không phải lỗi dò);
++    lỗi credential khác → «auth»; ClientError của list (AccessDenied) → st «ok», envs 0, loi_list = mã lỗi, profile khác vẫn chạy.
++    D-130 theo từng profile: Session và client dựng một lần trong việc của profile đó (mỗi profile một Session, không dùng chung giữa luồng)."""
++    try:
++        import boto3
++        import botocore.exceptions as bexc
++    except ImportError:
++        print("install boto3", file=sys.stderr)
++        return 1
++    envs = [e for e in a.envs.split(",") if e]
++    vung = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-southeast-1"
++    regions = list(a.region or [])
++    items = list(dict.fromkeys((p, (regions[i] if i < len(regions) else "") or vung) for i, p in enumerate(a.profile or [])))
++
++    def one(item):
++        p, r = item
++        out = {"st": "auth", "arn": "", "account": "", "envs": {e: 0 for e in envs}}
++        try:
++            ses = boto3.Session(profile_name=p, region_name=r)
++            ident = ses.client("sts").get_caller_identity()
++        except (bexc.BotoCoreError, bexc.ClientError) as e:
++            out["st"] = "sso" if sso_error(e, bexc) == 3 else "auth"
++            return p, out
++        out.update(st="ok", arn=str(ident.get("Arn") or ""), account=str(ident.get("Account") or ""))
++        try:
++            c = ses.client("secretsmanager")
++            for i in range(0, len(envs), 10):  # Filters name: tối đa 10 giá trị mỗi lượt
++                for page in c.get_paginator("list_secrets").paginate(Filters=[{"Key": "name", "Values": envs[i:i + 10]}]):
++                    for x in page.get("SecretList", []):
++                        e = env_of(str(x.get("Name") or ""), envs)
++                        if e:
++                            out["envs"][e] += 1
++        except (bexc.BotoCoreError, bexc.ClientError) as e:
++            out["envs"] = {e: 0 for e in envs}
++            out["loi_list"] = e.response["Error"]["Code"] if isinstance(e, bexc.ClientError) else type(e).__name__
++        return p, out
++
++    if not items:
++        print(json.dumps({"p": {}}))
++        return 0
++    with ThreadPoolExecutor(max_workers=min(LUONG, len(items))) as ex:
++        got = dict(ex.map(one, items))
++    print(json.dumps({"p": got}))
++    return 0
++
++
+ def _why_denied(role: str, r: dict) -> str:
+     org = r.get("OrganizationsDecisionDetail") or {}
+     if org.get("AllowedByOrganizations") is False:
+@@ -355,8 +407,12 @@ def main() -> int:
+     s.add_argument("--file", required=True)
+     s.add_argument("--keys")
+     s.add_argument("--region", default=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-southeast-1")
++    s = sub.add_parser("probe")  # AC-516: --profile/--region theo cặp, cùng thứ tự
++    s.add_argument("--envs", required=True)
++    s.add_argument("--profile", action="append", default=[])
++    s.add_argument("--region", action="append", default=[])
+     a = p.parse_args()
+-    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen, "who": cmd_who, "so": cmd_so}[a.cmd](a)
++    return {"list": cmd_list, "get": cmd_get, "quyen": cmd_quyen, "who": cmd_who, "so": cmd_so, "probe": cmd_probe}[a.cmd](a)
+ 
+ 
+ if __name__ == "__main__":

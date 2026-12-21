@@ -45,3 +45,4 @@ man/ssh/tests/ssh_claude_nguy.py
 # FR-301: đăng nhập GitLab ở tab SSH (AC-672: mở tab không đăng nhập, chỉ mượn token; công tắc AC-641 đã bỏ, nhóm AC-641 kiểm nó đã gỡ), AC-642..648, AC-674
 man/ssh/tests/ssh_gitlab_login.py
 man/ssh/tests/ssh_gitlab_login.test.cjs
+tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất

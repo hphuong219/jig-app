@@ -98,7 +98,7 @@ check("AC-246", "một lời gọi mỗi thư mục env, không thêm lời gọ
 check("SM-JA3", "số lời gọi Jenkins mỗi lượt đọc Status không tăng: đúng một mỗi thư mục env (như trước FR-160)", len(goi_bang) == 2, goi_bang)
 tree = (goi_bang[0][1] if goi_bang else "") or ""
 check("AC-246", "tree có duration, estimatedDuration, causes[userId,userName] trong cùng lời gọi",
-      all(x in tree for x in ("duration", "estimatedDuration", "causes[_class,userId,userName]", "parameters[name,value]")), tree)
+      all(x in tree for x in ("duration", "estimatedDuration", "causes[_class,shortDescription,userId,userName]", "parameters[name,value]")), tree)  # AC-691: thêm shortDescription
 a = (bang.get("api") or {}).get("SIT") or {}
 check("AC-245", "build xong: ms là duration, uoc là estimatedDuration, By là userName kèm userId",
       a.get("ms") == 312000 and a.get("uoc") == 300000 and a.get("ai") == "Phuong L" and a.get("ai_id") == "phuong" and a.get("luc") == 1764400000000, a)

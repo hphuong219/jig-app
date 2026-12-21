@@ -7,3 +7,12 @@
 - 2026-12-15 [tuyet-dong] Authority hỏi vì sao ẩn ở SSH; sau khi nghe 3 hướng (ẩn / đè mỏng / đệm đáy cùng ssh) chọn «giữ ẩn ở SSH». Authority «xong AC-669 thì commit để rồi push».
 - 2026-12-15 [tuyet-dong][đóng] AC-668..671 xong (8c41b38, 1405d7d, 441b18b, dc8cc61). QA Chromium trang tĩnh; chưa thử app Mac/⌘⇧P. Nút dùng icon('sparkle') trong module (chon_host.test.cjs:195 ghim data-ico rail), data-tip thay title. CSS không có đơn vị min (15min bị bỏ → 900s).
 - 2026-12-15 [tuyet-dong v2] AC-676..678 xong trên feat/frost-tuyet-dong-2.4.1 (22aa389, f4fafb2, 5023925): canvas heightmap, ẩn khi co-nen, bồi theo bông. QA Chromium tĩnh; chưa thử WKWebView (boxShadow/getAnimations có lùi ngẫu nhiên), Git .gl-bulk trên Mac (Q-T12). Chưa mang về feat/frost-tuyet-set. gh chưa đăng nhập → Authority «push lên là đc», không PR.
+- 2026-12-21 [review-2.4.4] Kết luận «không chặn phát hành» bị phiên 3d bác: review chỉ đọc gắn «nghi» cho hồi quy thật (J-P1, S-1, L-R1). Trước khi xếp mức, hỏi chủ: hồi quy so origin/main không, tái hiện được không.
+- 2026-12-21 [review-2.4.4] Authority «làm theo bảng»: AC-730..735 ĐẠT, commit 08e4e00/1e94ce1 trên release/2.4.4, chưa push. QC CHECK cuối đang chạy.
+- 2026-12-21 Agent isolation=worktree tạo từ main (không từ nhánh hiện tại) và guard_twin chặn sửa tệp có bản ở worktree khác → chủ phải reset; gộp bằng patch rồi gỡ worktree. Lần sau làm thẳng cây chính nếu không chung tệp.
+- 2026-12-21 Để 2.4.5: C-P1 (cho), Jenkins lượt nền 403 tạm ngừng cụm (Authority chọn hành vi), S-2, drawer Why? câu cũ 10 s (chạm setup), nhánh probe e2e_gop_cau; PRD cau/dem.py.
+- 2026-12-21 Chờ Authority: sm_sso_mot_lan_that.py vào danh sách test phát hành?; đo (b) AWS refreshToken dùng lại; e2e Mac Git/Argo/Setup/Waiting/Jenkins/Secrets.
+- 2026-12-21 [2.4.4] Authority «phát hành 2.4.4» sau khi lead hỏi rõ: vượt e2e Mac, AC-717, loi-jenkins-argo, đo AWS (AC-732). Giao jig-svc-loi; PR #39 giữ DRAFT, không merge.
+- 2026-12-21 [AC-732] Authority: đưa man/secret/tests/sm_sso_mot_lan_that.py (botocore thật) vào test phát hành — giao QC sau khi phát hành 2.4.4 xong.
+- 2026-12-21 Authority: KHÔNG còn máy .203. Mọi việc chạy trên Mac (/Users/phuonglh/jig-app). Ghi chú cũ về .203, mac-check.sh, mac.py «chạy từ .203» đã hết đúng; mac.py (mồ côi) còn ssh qua tailscale ssh_config.
+- 2026-12-21 Tech-debt nay ở docs/prds/tech-debt.md (Authority: «còn lại đưa vào tech-debt»). AC-736 xong 186bd4d, đã push. Không phát hành 2.4.5 vì sau v2.4.4 không đổi mã app.

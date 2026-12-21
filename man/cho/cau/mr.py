@@ -1,6 +1,6 @@
 """Màn Waiting Midnight, tab GitLab (FR-178): Merge và Close một MR ngay trên Waiting (trang gửi lô từng MR một).
 Không hỏi mã (FR-171, Q-M2: GitLab không hỏi mã; đường /cho/mr/* không nằm trong cau/confirm.CODE). Hộp Merge theo prototype (D-16): không gõ nhánh;
-trang gửi nhánh đích nó đã hiện, cầu so với nhánh đích lúc gửi. Mỗi lần ghi đọc lại danh sách MR ngay trước khi gửi: đúng commit, đúng nhánh đích đã xem, còn mở, GitLab cho phép.
+trang gửi nhánh đích nó đã hiện, cầu so với nhánh đích lúc gửi. Mỗi lần ghi đọc lại đúng MR đó ngay trước khi gửi (Merge: `mr_rows --kiem`, 2 GET song song, AC-697): đúng commit, đúng nhánh đích đã xem, còn mở, GitLab cho phép.
 MR đọc qua nguon/gitlab; merge qua cau/runner (mr-gop của jenkins_cfm.py), close qua nguon/gitlab (mr-dong của gl_cmd.py). Không gọi mã của màn GitLab."""
 
 from __future__ import annotations
@@ -46,9 +46,21 @@ def close(pid: int, iid: int) -> dict:
     return {"loi": e["loi"] if e["kieu"] == "khong_ro" else e["loi"] + " Nothing was closed.", "kieu": e["kieu"]}
 
 
+def _service(m: dict) -> str:
+    """AC-697 (F5, F5b): tên ghi Activity. Repo link ngoài nhóm GitLab của Project: tên service (service đầu theo thứ tự SERVICES, như
+    jenkins_cfm.mr_sources); repo trong nhóm hay không khớp: tên cuối đường (m["repo"]). So đuôi đường có ranh giới «/», không phân biệt hoa thường."""
+    path = (m.get("url") or "").split("/-/merge_requests/")[0].lower()
+    nhom = (du_an.current().get("gitlab_nhom") or "").strip("/").lower()
+    for r in du_an.SERVICES:
+        g = du_an.gitlab(r).strip("/").lower()
+        if path and g and not (nhom and g.startswith(nhom + "/")) and path.endswith("/" + g):
+            return r
+    return m.get("repo", "")
+
+
 def merge(pid: int, iid: int, sha: str, target: str) -> dict:
     """GHI: Merge đúng một MR sau hộp xác nhận (D-16). target là nhánh đích trang đã hiện trong hộp; đọc lại MR ngay trước khi gửi."""
-    k = gl.mr_list(True)
+    k = gl.mr_rows([(pid, iid)], check=True)  # AC-697 (F1): chỉ đúng MR đó, không đọc cả danh sách
     if read_error(k, "merged"):
         return read_error(k, "merged")
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
@@ -69,12 +81,13 @@ def merge(pid: int, iid: int, sha: str, target: str) -> dict:
     if m.get("gop") != "mergeable":
         return {"loi": "GitLab cannot merge it yet. " + MERGE_REASON.get(m.get("gop") or "", f"Status: {m.get('gop') or 'unknown'}.")}
     rc, out = runner.run("mr-gop", str(pid), str(iid), sha, limit=90)
-    activity.log_event("GOP-MR", m["repo"], "!%s" % iid, f"{m['nguon']}->{m['dich']}", sha[:8], "rc=%s" % rc)
-    activity.log_action("merge-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=sha[:8], ghi_chu=f"{m['nguon']} -> {m['dich']}")
-    runner.delete_buffer("mr")
+    ten = _service(m)
+    activity.log_event("GOP-MR", ten, "!%s" % iid, f"{m['nguon']}->{m['dich']}", sha[:8], "rc=%s" % rc)
+    activity.log_action("merge-mr", activity.write_res(rc, out, "GitLab"), repo=ten, doi_tuong=m.get("url") or "!%s" % iid, ref=sha[:8], ghi_chu=f"{m['nguon']} -> {m['dich']}")
+    gl.drop_pages()  # AC-697 (F2, E-W2): mọi rc; mr-opened/merged/closed, mr, mr-xem-* của Project của yêu cầu
     board.forget(du_an.code(), "gitlab")
     if rc == 0:
-        return {"ok": True, "ten": f"{m['repo']} !{iid}", "dich": m["dich"]}
+        return {"ok": True, "ten": f"{ten} !{iid}", "dich": m["dich"]}
     if "insufficient_scope" in out:
         return {"loi": "This GitLab token cannot merge. Use a token with the api scope in Setup."}
     if "GitLab 409" in out:

@@ -2,8 +2,9 @@
 <DEVOPS_TOOL_HOME>/.skills/jenkins/scripts/jenkins.py của cầu thử; jenkins_cfm.py và nguon/gitlab/gl_cmd.py thật nạp nó như skill thật.
 
 - GitLab giả: trạng thái ở tệp JSON (E2E_GL): MR (mở, đã merge, đã đóng), người duyệt, tệp đổi, job pipeline, commit và tag của repo.
-  GET trả theo đường của API v4; ghi (approve, unapprove, merge, close, tạo tag) đổi trạng thái thật trong tệp, nên đọc lại thấy kết quả,
-  và ghi một dòng vào E2E_GL_GHI (phương thức, đường, form; không token).
+  GET trả theo đường của API v4; ghi (merge, close, tạo tag) đổi trạng thái thật trong tệp, nên đọc lại thấy kết quả,
+  và ghi một dòng vào E2E_GL_GHI (phương thức, đường, form; không token). Approve MR đã gỡ ở 2.4.2 (AC-686): POST …/approve hay
+  …/unapprove không có nhánh riêng, được ghi vào E2E_GL_GHI rồi trả 400, nên lượt đọc kiểm «không ghi gì» đỏ nếu trang còn gửi (AC-717).
 - detailed_merge_status tính lại sau mỗi lần ghi: draft, conflict, pipeline chưa qua, thiếu approval; còn lại mergeable.
 - Không mạng, không Keychain, không Jenkins: findjobs rỗng; bảng build SIT do vỏ jk.py của kịch bản trả.
 Không có value, token thật hay mã xác nhận ở đây.
@@ -181,7 +182,7 @@ def _gql(data):
                 m = next((x for x in d["mr"] if d["nhom"] + "/" + x["repo"] == v[k] and str(x["iid"]) == iid), None)
                 if m:
                     ap = _approvals(m, d)
-                    nodes.append({"iid": iid, "headPipeline": {"status": m["pipe"].upper()}, "approvalsRequired": ap["approvals_required"],
+                    nodes.append({"iid": iid, "headPipeline": {"id": f"gid://gitlab/Ci::Pipeline/{m['iid'] * 10}", "status": m["pipe"].upper()}, "approvalsRequired": ap["approvals_required"],
                                   "approvedBy": {"nodes": [x["user"] for x in ap["approved_by"]]}, "userPermissions": {"canApprove": ap["user_can_approve"], "canMerge": True}})
             out[k] = {"mergeRequests": {"nodes": nodes}}
     return 200, {}, json.dumps({"data": out}).encode()
@@ -198,18 +199,7 @@ def http(method, url, headers, data=None, timeout=60):
         if parts[0] == "projects" and len(parts) >= 4 and parts[2] == "merge_requests":
             m = _find(d, parts[1], parts[3])
             act = parts[4] if len(parts) > 4 else ""
-            by = d["duyet"].setdefault(str(m["iid"]), [])
-            if method == "POST" and act == "approve":
-                if not m["can_approve"] or ME["username"] in by:
-                    raise HttpError(401, url, '{"message":"401 Unauthorized"}')
-                if form.get("sha") and form["sha"] != m["sha"]:
-                    raise HttpError(409, url, '{"message":"SHA does not match HEAD of source branch"}')
-                by.append(ME["username"])
-            elif method == "POST" and act == "unapprove":
-                if ME["username"] not in by:
-                    raise HttpError(404, url, "{}")
-                by.remove(ME["username"])
-            elif method == "PUT" and act == "merge":
+            if method == "PUT" and act == "merge":
                 if m["state"] != "opened" or _status(m, d) != "mergeable":
                     raise HttpError(405, url, '{"message":"405 Method Not Allowed"}')
                 if form.get("sha") != m["sha"]:

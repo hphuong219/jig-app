@@ -24,6 +24,7 @@ from nguon.aws import client as aws
 from nguon.aws import sm_ds
 from nguon.jenkins import client as jk
 from man.secret.cau import goi_y, matrix, tep_tay
+from man.secret.cau.xuat_nen import _export_bg, export_later  # noqa: F401 — AC-703 dời sang xuat_nen (AC-128 ≤ 800 dòng); sm.export_later giữ tên, test vá được
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
 DELETABLE_FILE = re.compile(r"^aws_secrets_[a-z]+\.(backup|truoc|fetch)-\d{4}-\d{2}-\d{2}-\d{4}\.json$")  # chỉ bản do trang này sinh; .truoc- là tên cũ (PRD 3b: .backup-)
 
@@ -359,10 +360,11 @@ def parse_diff(text: str) -> dict:
     return found
 
 
-def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
-    """Dry-run upload của skill: so tệp hiện tại với AWS, chưa ghi gì. Key làm mất dữ liệu trên AWS thì bỏ tick sẵn.
+def sm_push_plan(env: str, profile: str, known: bool = False, keys: list[str] | None = None) -> dict:
+    """Dry-run upload (AC-699: `sm_boto so`, cùng plan với skill): so tệp hiện tại với AWS, chưa ghi gì. Key làm mất dữ liệu trên AWS thì bỏ tick sẵn.
     known: người gọi đã có nguồn của profile (Setup, `locate`, tên; màn Midnight, M-SM5) nên không đòi aws.measured: luồng `locate` nền ghi đè
-    measured bất cứ lúc nào (D-76 S5). Trang 1.22 (/sm/day-lap) vẫn đòi profile mà `locate` đã chứng minh."""
+    measured bất cứ lúc nào (D-76 S5). Trang 1.22 (/sm/day-lap) vẫn đòi profile mà `locate` đã chứng minh.
+    keys (AC-698): skill chỉ so các secret này (--keys); người gọi đã kiểm keys có trong tệp (midnight.push_plan)."""
     if env not in config.SM_ENV or not config.PROFILE.match(profile) or not (known or profile in aws.measured.get(env, ())):
         return {"loi": "Locate has not confirmed that this profile holds secrets for this environment. Find profiles again."}
     file = config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json"
@@ -370,13 +372,18 @@ def sm_push_plan(env: str, profile: str, known: bool = False) -> dict:
         return {"loi": f"No secret file for {env} yet."}
     plan = config.ROOT / "plans" / "upload_plan.json"
     with plan_file(plan):
-        rc, log = aws.run_sm("upload", "--profile", profile, "--file", str(file))
+        if Path(aws.SM_PY).is_file():  # AC-699: dry-run đọc AWS song song (`sm_boto so`, hàm của skill ghim); --execute vẫn đi skill
+            rc, log = sm_ds.plan_upload(profile, str(file), keys, aws.SM_PY)
+        else:  # E-S6: thiếu skill thì so cũng hỏng, như run_sm
+            rc, log = 127, config.MISSING_SKILL
         if rc != 0 or not plan.is_file():
             return {"loi": "Could not compare with AWS. See the log. SSO has usually expired.", "log": log}
         text = plan.read_text(encoding="utf-8")
     job_plan = json.loads(text)
     if Path(job_plan.get("file", "")).resolve() != file.resolve() or job_plan.get("profile") != profile:
         return {"loi": "Plan file does not match the environment or profile. Build it again.", "log": log}
+    if keys and {i["secret_key"] for i in job_plan["items"]} != set(keys):  # E-S2: key mất khỏi tệp giữa /sm/luu và /sm/day-thu (Fetch chen)
+        return {"loi": "Some keys are not in this file. Reload the page.", "log": log}
     vals = {e["secret_key"]: e.get("secret_value") for e in json.loads(file.read_text(encoding="utf-8"))}
     item = []
     for i in job_plan["items"]:
@@ -586,11 +593,12 @@ def sm_add_missing(d: dict, confirm_code: str) -> dict:
         activity.log_event("THEM-THIEU", target, "tu=" + source, "field=%d" % len(item), "chep=%d" % copy, ",".join(sorted(f"{s}:{f}" for s, f, _, _ in item))[:1500])
         activity.log_action("add-missing", "ok", env=target, doi_tuong=current_val[target].name, ghi_chu="%d fields from %s, %d copied" % (len(item), source.upper(), copy),
                             nguon=aws_source(target))
-        export.run_export()
-        return {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
-                "doi_chieu": start_compare(target, "build")}
+        res = {"ket_qua": f"Fields added to {current_val[target].name}: {len(item)} ({copy} copied from {source.upper()}). Previous version in {old.name}. Not pushed to AWS.",
+               "doi_chieu": start_compare(target, "build")}
     finally:
         sm_lock.release()
+    export_later()  # AC-703: chỉ đường thành công (các return sớm ở trên không tới đây), sau khi nhả sm_lock
+    return res
 
 
 def sm_paste_log(env: str, service: str, count) -> dict:
@@ -647,10 +655,11 @@ def sm_save(env: str, replace: dict, confirm_code: str) -> dict:
         matrix.note_saved(env, {aws.key_of(k): [f for k2, f in new if k2 == k] for k, _ in new})
         activity.log_event("LUU", env, "field=%d" % len(new), ",".join(sorted(f"{aws.key_of(k)}:{f}" for k, f in new))[:1500])
         activity.log_action("save", "ok", env=env, doi_tuong=root.name, ghi_chu="%d fields" % len(new), nguon=aws_source(env))
-        export.run_export()
-        return {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
+        res = {"ket_qua": f"Fields saved to {root.name}: {len(new)}. Previous version in {old.name}. Not pushed to AWS.", "doi_chieu": start_compare(env, "build")}
     finally:
         sm_lock.release()
+    export_later()  # AC-703
+    return res
 
 
 def compare_ref(env: str, mode_flag: str) -> dict:

@@ -523,16 +523,139 @@ MRS = lambda **o: {"mr": [{"pid": 7, "iid": 3, "repo": "api", "sha": "abc", "nha
                            "nguon": "f", "dich": "main", "url": "", "can": 2, "nguoi_duyet": ["Ha"], **o}]}
 check("CR-bo-approve", "Waiting không còn approve MR: không có đường /cho/mr/duyet, không hàm mr.approve; Merge, Close không hỏi mã (Q-M2)",
       ("POST", "/cho/mr/duyet") not in M.ROUTES and not hasattr(mr, "approve") and "/cho/mr/gop" not in confirm.CODE and "/cho/mr/dong" not in confirm.CODE)
-mr.gl.mr_list = lambda new=False: MRS(gop="discussions_not_resolved")
+goi_rows = []
+mr.gl.mr_rows = lambda pairs, check=True: (goi_rows.append((list(pairs), check)), MRS(gop="discussions_not_resolved"))[1]
 goi.clear()
 with du_an.scope("khac"):
     m1 = mr.merge(7, 3, "abc", "dev")
     m2 = mr.merge(7, 3, "abc", "main")
-mr.gl.mr_list = lambda new=False: MRS()
+mr.gl.mr_rows = lambda pairs, check=True: (goi_rows.append((list(pairs), check)), MRS())[1]
 with du_an.scope("khac"):
     m3 = mr.merge(7, 3, "abc", "main")
 check("AC-271", "Merge (D-16, không gõ nhánh): nhánh đích đổi so với hộp đã hiện thì không gửi; GitLab chưa cho merge thì nêu lý do, không gửi; đủ điều kiện thì gửi mr-gop đúng sha",
       "target branch is now main" in m1.get("loi", "") and not m1.get("giu") and "unresolved threads" in m2.get("loi", "") and m3.get("ok") and goi == [("mr-gop", "7", "3", "abc")], [m1, m2, m3, goi])
+
+# ── AC-697 (FR-315): Merge từ Waiting đọc đúng MR đó, bỏ đệm Git sau mọi lần gửi, đệm Waiting có thế hệ, Activity giữ tên service cho repo ngoài nhóm ──
+drop_pages_real = mr.gl.drop_pages  # bản thật (ca Close bên dưới thay bằng hàm rỗng)
+mr_list_real = mr.gl.mr_list
+
+
+goi_list = []
+
+
+def _no_list(*a, **k):  # Merge của Waiting không được đọc cả danh sách MR
+    goi_list.append(a)
+    return MRS()
+
+
+mr.gl.mr_list = _no_list
+goi_rows.clear()
+goi.clear()
+with du_an.scope("khac"):
+    f1 = mr.merge(7, 3, "abc", "main")
+check("AC-697", "F1: Merge đọc lại đúng MR đó bằng một mr_rows([(7, 3)], check=True); không mr_list, không mr-ds; rồi gửi mr-gop",
+      f1.get("ok") and goi_rows == [([(7, 3)], True)] and not goi_list and goi == [("mr-gop", "7", "3", "abc")], [f1, goi_rows, goi_list, goi])
+
+GIT_KHOA = ("mr-opened", "mr-merged", "mr", "mr-xem-7-3", "mr-xem-9-1")
+
+
+def _nap_git(ma):
+    with du_an.scope(ma):
+        for x in GIT_KHOA:
+            runner.memory[runner.counter_lock(x)] = (NOW[0] + 999, {"mr": []})
+
+
+def _con_git(ma):
+    with du_an.scope(ma):
+        return [x for x in GIT_KHOA if runner.counter_lock(x) in runner.memory]
+
+
+du_an.add({**KHAC, "ma": "bee", "ten": "Bee", "sm_tag": "bee"}, False)
+f2 = {}
+for rc_out in ((0, "OK"), (1, "GitLab 500: boom"), (124, "timed out"), (1, "GitLab 403: forbidden")):
+    _nap_git("khac")
+    _nap_git("bee")
+    with board.board_lock:
+        board.cache["bee"] = {"gitlab": (NOW[0] + 999, NOW[0], {"mr": []})}
+    runner.run = lambda *a, limit=0, project="", _r=rc_out: (goi.append(a), _r)[1]
+    with du_an.scope("khac"):
+        kq = mr.merge(7, 3, "abc", "main")
+    f2[f"{rc_out[0]} {rc_out[1][:10]}"] = (kq.get("ok") or kq.get("kieu") or kq.get("loi", "")[:30], _con_git("khac"), _con_git("bee"), "gitlab" in board.cache.get("bee", {}))
+runner.run = fake_run
+check("AC-697", "F2/E-W2: sau Merge rc 0, 1, 124 (khong_ro), 403: mr-opened, mr-merged, mr, mr-xem-* của Project của yêu cầu đều bị bỏ",
+      all(v[1] == [] for v in f2.values()) and f2["124 timed out"][0] == "khong_ro", f2)
+check("AC-697", "F3/E-W3: Merge ở Project khac không đụng đệm Git và đệm Waiting của Project bee",
+      all(v[2] == list(GIT_KHOA) and v[3] for v in f2.values()), f2)
+
+# F2b/E-W4: lượt đọc của board bắt đầu trước forget không ghi lại GitLab cũ; Jenkins cùng lượt vẫn ghi
+board.cache.clear()
+DAP["khac"] = {**DAP["khac"], "mr": [{"pid": 7, "iid": 3, "repo": "svc", "luc": "2026-12-17T01:00:00Z"}]}
+cham2 = threading.Event()
+
+
+def read_stale(*a, **k):
+    r = fake_read(*a, **k)  # kết quả chụp lúc bắt đầu (MR 7 !3 còn mở)
+    cham2.wait(2)
+    return r
+
+
+waiting_src.read = read_stale
+th = threading.Thread(target=one_view)
+th.start()
+time.sleep(0.2)
+with du_an.scope("khac"):
+    board.forget(du_an.code(), "gitlab")  # như sau khi gửi Merge
+DAP["khac"] = {**DAP["khac"], "mr": []}
+cham2.set()
+th.join(5)
+waiting_src.read = fake_read
+sau_luot = dict(board.cache.get("khac") or {})
+n3 = len(doc_goi)
+with du_an.scope("khac"):
+    v3 = board.view()
+check("AC-697", "F2b/E-W4: forget giữa lượt đọc: lượt cũ không ghi lại GitLab, vẫn ghi Jenkins; view() kế tiếp đọc lại GitLab và không còn MR 7 !3",
+      "gitlab" not in sau_luot and "jenkins" in sau_luot and [w for pp, w in doc_goi[n3:] if pp == "khac"] == ["gitlab"]
+      and not any(m.get("pid") == 7 and m.get("iid") == 3 for m in v3["mr"]), [sorted(sau_luot), doc_goi[n3:], v3["mr"]])
+g_truoc = board.gen.get(("khac", "gitlab"), 0)
+next(d for d in board.owner._drops if d.__module__ == board.__name__)("khac")  # board.drop (owner.on_change trả None)
+board.forget("chua-co", "gitlab")
+check("AC-697", "E-W4: thế hệ ở dict riêng, drop() (đổi chủ) không xoá; forget tăng cả khi Project chưa có đệm",
+      g_truoc >= 1 and board.gen.get(("khac", "gitlab")) == g_truoc and board.gen.get(("chua-co", "gitlab")) == 1, [g_truoc, board.gen])
+
+# F4/E-W1: MR không còn mở (404, merged, closed) / đọc chi tiết lỗi / lỗi đọc (401)
+f4 = []
+for k4 in ({"mr": [], "loi_repo": {}}, {"mr": [{"pid": 7, "iid": 3, "repo": "", "loi": 500}], "loi_repo": {}}, {"loi": "Your GitLab token expired. Open Setup.", "kieu": "het_han"}):
+    mr.gl.mr_rows = lambda pairs, check=True, _k=k4: _k
+    goi.clear()
+    with du_an.scope("khac"):
+        f4.append((mr.merge(7, 3, "abc", "main"), list(goi)))
+check("AC-697", "F4/E-W1: không hàng → «no longer open»; hàng lỗi → câu cũ; lỗi đọc (401) → câu kèm «Nothing was merged.»; cả ba không gửi mr-gop",
+      f4[0][0] == {"loi": "This merge request is no longer open."} and f4[1][0] == {"loi": "Jig could not read this merge request from GitLab, so nothing was merged."}
+      and f4[2][0] == {"loi": "Your GitLab token expired. Open Setup. Nothing was merged.", "kieu": "het_han"} and all(not g for _, g in f4), f4)
+
+# F5/F5b: tên ghi Activity
+with du_an.scope("khac"):
+    du_an.set_repos({**KHAC["repos"], "svc-a": {"nhom": "n", "jenkins": "O/{env}/svc-a", "gitlab": "x/ngoai/alpha"},
+                     "svc-a2": {"nhom": "n", "jenkins": "O/{env}/svc-a2", "gitlab": "x/ngoai/alpha"},
+                     "svc-b": {"nhom": "n", "jenkins": "O/{env}/svc-b", "gitlab": "g/khac/beta"}})
+f5 = []
+for url, repo in (("https://gl/x/ngoai/alpha/-/merge_requests/3", "alpha"), ("https://gl/X/Ngoai/Alpha/-/merge_requests/3", "alpha"),
+                  ("https://gl/g/khac/svc/-/merge_requests/3", "svc"), ("https://gl/g/khac/beta/-/merge_requests/3", "beta"),
+                  ("", "alpha"), ("https://gl/zx/ngoai/alpha/-/merge_requests/3", "alpha")):
+    mr.gl.mr_rows = lambda pairs, check=True, _u=url, _r=repo: MRS(url=_u, repo=_r)
+    with du_an.scope("khac"):
+        kq = mr.merge(7, 3, "abc", "main")
+    tt = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
+    nk = (T / "nk.log").read_text(encoding="utf-8").strip().splitlines()[-1]
+    f5.append((kq.get("ten"), tt.get("thao_tac"), tt.get("repo"), nk.split()[3] if "GOP-MR" in nk else nk))
+check("AC-697", "F5: repo link ngoài nhóm → tên service đầu theo SERVICES (svc-a), cả Activity lẫn nhật ký, không phân biệt hoa thường",
+      f5[0] == ("svc-a !3", "merge-mr", "svc-a", "svc-a") and f5[1][2] == "svc-a", f5)
+check("AC-697", "F5b: repo trong nhóm giữ tên cuối đường (svc, beta, không svc-b); url rỗng → repo; đuôi giả …/zx/ngoai/alpha không khớp (ranh giới «/»)",
+      [x[2] for x in f5[2:]] == ["svc", "beta", "alpha", "alpha"] and [x[3] for x in f5[2:]] == ["svc", "beta", "alpha", "alpha"], f5)
+with du_an.scope("khac"):
+    du_an.set_repos(KHAC["repos"])
+du_an.delete("bee")
+mr.gl.mr_list, mr.gl.drop_pages = mr_list_real, drop_pages_real
 # Close MR từ Waiting: đọc lại MR ngay trước khi gửi; MR không còn mở thì không gửi; GitLab từ chối thì câu «Nothing was closed.»
 dong, mo = [], {"st": "opened", "rc": 0}
 mr.gl.mr_row = lambda pid, iid: {"mr": {"pid": pid, "iid": iid, "repo": "svc", "sha": "abc", "url": "", "nguon": "f/x", "trang_thai": mo["st"]}}

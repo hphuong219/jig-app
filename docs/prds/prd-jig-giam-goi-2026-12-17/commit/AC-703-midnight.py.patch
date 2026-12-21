@@ -1,0 +1,28 @@
+diff --git a/man/secret/cau/midnight.py b/man/secret/cau/midnight.py
+index 51c2f86..369f254 100644
+--- a/man/secret/cau/midnight.py
++++ b/man/secret/cau/midnight.py
+@@ -25,7 +25,7 @@ from pathlib import Path
+ 
+ import du_an
+ 
+-from cau import activity, config, confirm, export, owner, prod_access, runner, workspaces
++from cau import activity, config, confirm, owner, prod_access, runner, workspaces
+ from nguon.aws import client as aws
+ from nguon.aws import env_profile, sm_ds, sso
+ from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
+@@ -408,13 +408,13 @@ def fetch(d: dict) -> dict:
+             kept = ""
+         activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
+         activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name) + ("; skipped %d denied" % len(skipped) if skipped else ""), nguon=sm.aws_source(e))
+-        export.run_export()
+     except (OSError, ValueError, KeyError, TypeError):
+         return {"loi": "Fetch failed. The file is unchanged."}
+     finally:
+         if tmp:
+             tmp.unlink(missing_ok=True)
+         sm.sm_lock.release()
++    sm.export_later()  # AC-703: chỉ đường thành công (đường lỗi đã return trong try), sau khi nhả sm_lock
+     skip = f" Skipped {len(skipped)}: your role cannot read {', '.join(skipped)}." if skipped else ""  # AC-632
+     return {"ok": True, "ket_qua": f"Fetched {len(new)} into {root.name}.{kept}{skip}", "tep": root.name, "doi_chieu": sm.start_compare(e, "build"),
+             **({"bo_qua": skipped} if skipped else {})}

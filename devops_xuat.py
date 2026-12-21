@@ -150,9 +150,13 @@ def main(tags: set[str]) -> None:
                 environment.append(e)
     found = {"sinh_luc": iso(time.time()), "skill": [read_skill(k, v) for k, v in SKILL.items() if (SKILLS / k / "SKILL.md").is_file()], "moi_truong": environment, "upload_gan_nhat": read_plan()}
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    tmp = OUT.with_suffix(".tmp")
+    tmp = OUT.with_suffix(f".{os.getpid()}.tmp")  # AC-715: tệp tạm riêng mỗi tiến trình, hai lượt không ghi chồng
     tmp.write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.chmod(0o644)
+    if not read_settings()["bat"]:  # AC-715: tắt chia sẻ giữa lượt thì không để tệp hiện lại
+        tmp.unlink(missing_ok=True)
+        print("devops: sharing was turned off. Nothing written.")
+        return
     tmp.replace(OUT)
     print(f"devops: {len(found['skill'])} skills · {len(environment)} environments → {OUT}")
 

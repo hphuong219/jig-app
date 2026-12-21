@@ -1,0 +1,10 @@
+- 2026-12-21 [thu] Mac không có `timeout`/`gtimeout`; đo giây bằng python3 -c time.time() quanh lệnh.
+- 2026-12-21 [thu] Falsifier: `git archive HEAD | tar -x -C <scratchpad>/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x (G = parents[3]).
+- 2026-12-21 [thu] Test cầu: vá hàm Python trong tiến trình (argo_sso.fetch_json, keychain.put) rẻ hơn server giả; 2 Project qua du_an.write + du_an.scope.
+- 2026-12-21 [thu] Cây có diff chưa commit của AC khác: dựng bản nháp bằng rsync cây làm việc (--exclude .git) vào thư mục MỚI trong scratchpad; guard chặn rm -rf $BIEN.
+- 2026-12-21 [thu] Ca «không gộp lượt đang bay»: giữ lượt A ở Event, chạy B, tb.join(3) — chỉ tốn giây khi đỏ; man/secret/tests/sm_midnight.py ~44 s.
+- 2026-12-21 [AC-734] Khi cây có mã AC khác chưa commit: rsync cây làm việc (bỏ .git, .claude) sang scratchpad, chỉ thay tệp của AC bằng `git show <sha>:`; cô lập đúng một AC.
+- 2026-12-21 [AC-734] Ca «X xảy ra lúc con đang chạy»: cho con giả (argo.child vá) gọi X ngay bên trong → tất định, không cần Event; Event chỉ khi cần 2 lượt song song (single_flight).
+- 2026-12-21 [AC-735] Mở rộng một tệp test cho AC kế tiếp cùng cơ chế: thêm biến nhãn AC cho check(); bien_lai đếm dòng ok mang đúng mã nên hai receipt dùng chung tệp được.
+- 2026-12-21 [check] Runner receipt: scratchpad/check-2026-12-21/chay.py (units sau mốc «# --- PRD giảm gọi», timeout 600 s, log_<AC>.txt, ket_qua.tsv). Receipt đợt ≈ 10 phút; make check trên Mac chạy -j1 (make 3.x) ≈ 8 phút.
+- 2026-12-21 [AC-736] Test tooling sj_dau/mac.py: repo git tạm + biên bản ghi bằng mac.ghi(chup_ma); biên bản giao cần khoá so_tep (buoc_giao đọc). Test .py mới ở tests/ phải có dòng trong tests/LOI (ranh_gioi).

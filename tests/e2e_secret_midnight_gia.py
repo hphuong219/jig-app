@@ -5,7 +5,8 @@ CAU_AWS_BOTO_PY nên KHÔNG đọc ~/.aws của Mac và KHÔNG gọi AWS. Ghi:
   <THƯ MỤC>/config            — một profile SSO (mặc định thu-nonprod, sso-session «thu»), region ap-southeast-1
   <THƯ MỤC>/sso/cache/<sha1>  — token giả còn N phút (mặc định 300; 0 = không có cache, «Not signed in»)
   <THƯ MỤC>/kho.json          — secret của «account» giả: tên → {env, value}, lấy từ tệp khuôn của skill (--kho), env theo --env
-  <THƯ MỤC>/boto_gia.py       — thay nguon/aws/sm_boto.py: list in tên, env, tên key (không value); get ghi value vào --out (quyền 600)
+  <THƯ MỤC>/boto_gia.py       — thay nguon/aws/sm_boto.py: list in tên, env, tên key (không value); get ghi value vào --out (quyền 600);
+                                so (AC-699) giao cho skill giả ở --skill; probe (AC-516, E-S21): profile giả có cache còn hạn → ok, số secret theo env của kho
   <THƯ MỤC>/boto.log          — mỗi lời gọi một dòng (lệnh, tên secret), không value
 Mọi value là chữ giả của tệp khuôn."""
 import datetime
@@ -45,6 +46,18 @@ elif c == "get":
         json.dump(out, f)
     os.chmod(opt("--out"), 0o600)
     print(len(out))
+elif c == "so":  # AC-699: dry-run Push — giao nhánh «so» cho skill giả ở --skill (nó ghi plans/upload_plan.json như nhánh upload cũ)
+    import runpy
+    i = a.index("--skill")
+    sys.argv = [a[i + 1], "so", *a[1:i], *a[i + 2:]]
+    runpy.run_path(sys.argv[0], run_name="__main__")
+elif c == "probe":  # AC-516 (E-S21): dò env mọi profile một lần; profile giả còn phiên → ok kèm số secret theo env của kho, profile khác → sso
+    envs = [e for e in opt("--envs").split(",") if e]
+    profs = [a[i + 1] for i, x in enumerate(a) if x == "--profile"]
+    ok = {P!r} if {bool(PHUT)!r} else ""
+    print(json.dumps(dict(p={{q: dict(st="ok", arn="arn:aws:sts::000000000000:assumed-role/AWSReservedSSO_DevOpsEngineer_gia/e2e", account="000000000000",
+                                     envs={{e: sum(1 for x in KHO.values() if x["env"].lower() == e) for e in envs}}) if q == ok else
+                              dict(st="sso", arn="", account="", envs={{e: 0 for e in envs}}) for q in profs}})))
 else:
     sys.exit(1)
 ''', encoding="utf-8")

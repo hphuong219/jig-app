@@ -7,7 +7,9 @@
     python3 .sas-jig/sword/sj_dau.py ky AC-113 --anh <ảnh> --ghi "…"   ghi lần người dùng chạy thật, gắn với mã nguồn hiện tại và
                                                             tạo tác máy (--anh ảnh chụp, --log tệp log; ít nhất một)
     python3 .sas-jig/sword/sj_dau.py phat-hanh [--tu <ref>]  cổng phát hành: đơn vị chạm từ lần phát hành trước đủ bước bắt buộc,
-                                                            giao toàn app còn hiệu lực, ky có tạo tác cho đơn vị chạm giao diện
+                                                            giao toàn app còn hiệu lực, ky có tạo tác cho đơn vị chạm giao diện;
+                                                            đơn vị có tests/e2e_* mà tệp nguồn trong scope đổi sau mốc (dù commit
+                                                            không nhắc mã) phải có biên bản e2e khớp mã (AC-736)
 
 Bước lấy từ danh-muc.csv. Bằng chứng: units.toml, PRD, tệp test, receipt_cmd, CHECK.json của Shield, biên bản e2e/giao
 của Shield-Jig (.shield/sas-jig/bien-ban), ky.jsonl, git. Lệch với gate của Shield thì tin gate.
@@ -345,6 +347,45 @@ def don_vi_cham(goc: Path, tu: str) -> list[str]:
     return [i for u in bo_do.don_vi(goc) if (i := str(u.get("id", ""))) and re.search(rf"(?<![\w-]){re.escape(i)}(?!\d)", chu)]
 
 
+def tep_nguon_doi(goc: Path, tu: str) -> list[str]:
+    """AC-736: tệp đổi từ mốc tới HEAD (thêm, sửa, xoá), trừ test và tài liệu (tests/, docs/, man/<màn>/tests/)."""
+    ds = git(goc, "diff", "--name-only", "--no-renames", "--relative", f"{tu}..HEAD", "--", ".").splitlines()
+    return [t for t in ds if t and not t.startswith(("tests/", "docs/")) and "/tests/" not in t]
+
+
+def don_vi_scope_doi(goc: Path, tu: str, bo: set[str]) -> list[tuple[str, list[str]]]:
+    """AC-736: đơn vị có tests/e2e_* nhắc mã mà tệp nguồn trong scope đổi sau mốc, dù commit không nhắc mã.
+    Bỏ đơn vị trong `bo` (đã nhắc trong commit, xét đủ bước). Đơn vị chỉ có scope tests/docs không bị kéo vào."""
+    doi = tep_nguon_doi(goc, tu)
+    if not doi:
+        return []
+    e2e = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted((goc / "tests").glob("e2e_*")))
+    ra = []
+    for u in bo_do.don_vi(goc):
+        i = str(u.get("id", ""))
+        if not i or i in bo or u.get("retired") or not re.search(rf"(?<![\w-]){re.escape(i)}(?!\d)", e2e):
+            continue
+        cham = [t for t in doi if any(mac.khop(t, str(g)) for g in u.get("scope", []))]
+        if cham:
+            ra.append((i, cham))
+    return ra
+
+
+def dong_e2e(goc: Path, sd: list[tuple[str, list[str]]]) -> bool:
+    """In một dòng ✗ cho mỗi đơn vị có e2e chưa khớp mã; đơn vị đạt gom một dòng (thường là hàng chục)."""
+    dat_ = []
+    for ma, cham in sd:
+        ok, ghi = buoc_e2e(goc, ma, tim_don_vi(goc, ma), {})
+        if ok is not False:
+            dat_.append(ma)
+            continue
+        them = ", ".join(cham[:2]) + (f" (+{len(cham) - 2})" if len(cham) > 2 else "")
+        print(f"  ✗ {ma:<8} e2e {ghi[:110]} [scope đổi sau mốc: {them}]")
+    if dat_:
+        print(f"  ✓ e2e khớp mã hay không đòi biên bản: {', '.join(dat_)}")
+    return len(dat_) == len(sd)
+
+
 def la_giao_dien(goc: Path, rel: str) -> bool:
     if rel.startswith(("tests/", "docs/", ".shield/", ".sas-jig/")):
         return False
@@ -410,6 +451,9 @@ def phat_hanh(goc: Path, tu: str, chay: bool) -> int:
     tat = g_ok
     for ma in ds:
         tat &= dong_don_vi(goc, ma, tep, chay)
+    sd = don_vi_scope_doi(goc, sha_tu, set(ds))
+    print(f"  {len(sd)} đơn vị khác có e2e và tệp nguồn trong scope đổi sau mốc: {', '.join(m for m, _ in sd) or 'không có'}")
+    tat &= dong_e2e(goc, sd)
     if not chay:
         print("  (--khong-chay: bước xanh không chạy nên cổng không mở)")
     print("\n" + ("✓ đủ điều kiện phát hành" if tat else "✗ chưa phát hành được: sửa các dòng ✗ ở trên"))

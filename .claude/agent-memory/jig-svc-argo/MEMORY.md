@@ -28,4 +28,4 @@
 - `nhat-ky.md` — ghi thô chưa xếp. Không cần đọc.
 
 ## Đang dở
-- (trống)
+- 2026-12-21 AC-735 (P2) đã làm, chưa commit, chờ QC; drawer Why? vẫn có thể hiện câu cũ ≤10 s (cần Setup, không làm)

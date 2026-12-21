@@ -17,6 +17,7 @@
 - 2026-12-15 ✕ tab cuối = End on Host; Detach/Disconnect giữ phiên → bay.md
 - 2026-12-15 [AC-672] Test chạy lệnh Host thật: tự đặt GITLAB_LOGIN_COMMAND (đừng đọc env); cần pha đăng nhập thì login=True (tham số gitlab= đã bỏ) → ssh-gitlab-login.md
 - 2026-12-15 [AC-642] Lệnh Host phải chạy được bằng bash 3.2 (sh Mac): case trong $(…) viết mẫu `(a)` → ssh-gitlab-login.md
+- 2026-12-16 [AC-644] Test gitlab-login: env con chỉ qua clean_env(); phiên Claude có GITLAB_LOGIN_* thật làm đỏ giả → ssh-gitlab-login.md
 
 ## Chỉ mục
 - quyet-dinh.md — quyết định Authority còn hiệu lực (AC-188, AC-353/354, D-122, D-F3, Storm); mở trước khi đề xuất AC
@@ -30,3 +31,5 @@
 ## Đang dở
 - 2026-12-03 [AC-353] Midnight chưa có khối «This terminal is in a separate window / Bring back» (1.22 cua-so.js:103) khi mọi tab Host đã tách; e2e hai cửa sổ chưa chạy.
 - 2026-12-15 [AC-641..675] Làm ở worktree ~/projects/phuonglh/jig-app-gl-241 (nhánh feat/ssh-gitlab-login-2.4.1 từ release/2.4.1); PRD docs/prds/prd-jig-ssh-gitlab-login-2026-12-15/ (vòng 2: §6, plan §Vòng 2). AC-674/672/673/675 xong; e2e_gitlab_login.sh xanh trên .203 (giả Linux), chờ Authority chạy trên Mac.
+- 2026-12-16 [AC-193] make check (Makefile:72) chỉ chạy entry `man/*/tests/TESTS` có đường dẫn `man/…py`; entry `tests/…py` trong TESTS chỉ chạy qua make test-man MAN=ssh / chay_test.py. tests/ssh_go_lai.py đã khai trong TESTS nhưng make check không chạy nó.
+- 2026-12-16 [AC-193] tests/ssh_go_lai.py: tmux socket riêng `g193` trong TMUX_TMPDIR tạm; 28 kiểm, chạy khoảng vài phút, không HONG khi xanh.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import http.client
+import itertools
 import json
 import os
 import re
@@ -26,7 +27,75 @@ from cau import config, owner
 
 
 JK = os.environ.get("CAU_JENKINS_PY", str(Path(config.BRIDGE_FILE).resolve().parent / "jenkins_cfm.py"))
-memory: dict[str, tuple[float, object]] = {}  # khoá có mã Project ở đầu, xem counter_lock
+# ── Thế hệ của khoá đệm (FR-318, AC-712): mọi đường xoá khỏi memory gán khoá một số mới từ bộ đếm chỉ tăng (E-L6).
+# Lượt đọc chụp thế hệ lúc bắt đầu; về sau mà thế hệ đã đổi thì không ghi, không pop (_settle, _refresh), vẫn trả kết quả cho người chờ.
+# Một bộ đếm chung cho «bỏ một khoá» (_the_he), «bỏ theo mẫu» (_tien_to) và «clear» (_xoa_het) nên so được bằng max. Tăng dưới du_an.guard.
+# AC-730: bỏ theo mẫu (delete_buffer starts/every, drop_memory) ghi số cho chính mẫu, không cho từng khoá đang thấy: lượt đã rời _flights
+# mà chưa _settle cũng thấy thế hệ đổi. clear() dọn _the_he và _tien_to (R-2): _xoa_het mới lớn hơn mọi số cũ nên _gen không giảm.
+_dem = itertools.count(1)
+_the_he: dict[str, int] = {}
+_tien_to: dict[tuple[str, str], int] = {}  # (kiểu, mẫu) -> thế hệ; kiểu theo _khop. Chép rồi gán lại cả dict: _gen đọc không cần guard
+_xoa_het = 0
+
+
+def _bump(k: str) -> None:
+    """Gọi khi giữ du_an.guard."""
+    _the_he[k] = next(_dem)
+
+
+def _khop(kieu: str, mau: str, k: str) -> bool:
+    """«s»: khoá bắt đầu bằng mẫu (mẫu có mã Project). «es»: phần sau mã Project bắt đầu bằng mẫu. «e»: phần sau mã Project đúng bằng mẫu."""
+    if kieu == "s":
+        return k.startswith(mau)
+    if kieu == "es":
+        return k.partition("|")[2].startswith(mau)
+    return k.endswith("|" + mau)
+
+
+def _bump_mau(kieu: str, mau: str) -> None:
+    """Gọi khi giữ du_an.guard. Số mục cố định theo chỗ gọi × Project."""
+    global _tien_to
+    _tien_to = {**_tien_to, (kieu, mau): next(_dem)}
+
+
+def _gen(k: str) -> int:
+    g = max(_the_he.get(k, 0), _xoa_het)
+    for (kieu, mau), n in _tien_to.items():  # _tien_to không bị sửa tại chỗ, chỉ bị thay
+        if n > g and _khop(kieu, mau, k):
+            g = n
+    return g
+
+
+class _Memory(dict):
+    """dict của đệm đọc. pop, del, popitem, clear tự lấy du_an.guard và tăng thế hệ, cả khi khoá vắng (E-L4, E-L5):
+    drop_details của Git và clear của Setup gọi thẳng mà không giữ khoá nào. get, [], ghi, setdefault giữ của dict (Argo dùng)."""
+
+    def pop(self, k, *default):
+        with du_an.guard:
+            _bump(k)
+            return dict.pop(self, k, *default)
+
+    def __delitem__(self, k):
+        with du_an.guard:
+            _bump(k)
+            dict.__delitem__(self, k)
+
+    def popitem(self):
+        with du_an.guard:
+            k, v = dict.popitem(self)
+            _bump(k)
+            return k, v
+
+    def clear(self):
+        global _xoa_het, _tien_to
+        with du_an.guard:
+            _xoa_het = next(_dem)
+            _the_he.clear()  # R-2 (AC-730): mọi số cũ nhỏ hơn _xoa_het mới, bỏ đi _gen không đổi
+            _tien_to = {}
+            dict.clear(self)
+
+
+memory: dict[str, tuple[float, object]] = _Memory()  # khoá có mã Project ở đầu, xem counter_lock
 read_ok: dict[str, str] = {}  # lần đọc được gần nhất của từng nguồn, để màn lỗi nói dữ liệu cũ tới đâu
 WRITES = {"answer", "trigger", "autoapprove", "mr-gop", "tao-tag"}  # lệnh ghi của jenkins_cfm.py
 
@@ -536,7 +605,7 @@ class _Flight:
         self.done, self.value, self.error = threading.Event(), None, None
 
 
-_flights: dict[tuple, _Flight] = {}  # (khoá, phiên bản Project) -> lượt đọc đang chạy (FR-226)
+_flights: dict[tuple, _Flight] = {}  # (khoá, phiên bản Project, thế hệ) -> lượt đọc đang chạy (FR-226, AC-712); khoá đệm ở vị trí 0
 _flights_lock = threading.Lock()
 
 
@@ -545,9 +614,15 @@ def single_flight(k: str, version: int, func):
     Trả giá trị thô của func, chưa qua kiểm Project hay ghi đệm: mỗi request tự kiểm theo phạm vi của nó.
     Phiên bản Project nằm trong khoá: lượt đọc bắt đầu trước khi Project đổi repo không được gộp với request sau đó.
     AC-349 (làm mới nền) gọi hàm này từ luồng nền để lượt nền và lượt người dùng cũng gộp với nhau.
-    AC-474: lượt dẫn bị Cancel (kết quả `huy`) thì người chờ chưa bị huỷ tự đọc lại; người chờ bị huỷ thì thôi chờ, nhận `huy`."""
-    fk = (k, version)
+    AC-474: lượt dẫn bị Cancel (kết quả `huy`) thì người chờ chưa bị huỷ tự đọc lại; người chờ bị huỷ thì thôi chờ, nhận `huy`.
+    AC-712: thế hệ của khoá cũng nằm trong khoá lượt: request đến sau khi bỏ đệm không gộp vào lượt bắt đầu trước đó."""
+    return _single_flight(k, version, _gen(k), func)[0]
+
+
+def _single_flight(k: str, version: int, g: int, func):
+    """Như single_flight, với thế hệ `g` chụp sẵn (memo, _refresh). Trả (giá trị, thế hệ của lượt đã cho giá trị) để _settle so."""
     while True:
+        fk = (k, version, g)
         with _flights_lock:
             f = _flights.get(fk)
             lead = f is None
@@ -560,14 +635,15 @@ def single_flight(k: str, version: int, func):
         else:
             while not f.done.wait(0.1):
                 if cancelled():
-                    return dict(STOPPED_READ)
+                    return dict(STOPPED_READ), g
         if isinstance(f.error, Cancelled) or isinstance(f.value, dict) and f.value.get("huy"):
             if cancelled():
-                return dict(STOPPED_READ)
+                return dict(STOPPED_READ), g
+            g = _gen(k)  # E-L3: đọc lại ở thế hệ hiện tại
             continue  # Cancel của người khác: mình chưa huỷ, đọc lại
         if f.error is not None:
             raise f.error
-        return f.value
+        return f.value, g
     try:
         f.value = func()
     except BaseException as e:
@@ -577,7 +653,7 @@ def single_flight(k: str, version: int, func):
         with _flights_lock:
             _flights.pop(fk, None)
         f.done.set()
-    return f.value
+    return f.value, g
 
 
 def memo(lock: str, seconds: int, func, new: bool = False, cu_toi_da: int = 0):
@@ -586,24 +662,26 @@ def memo(lock: str, seconds: int, func, new: bool = False, cu_toi_da: int = 0):
     `cu_toi_da` (AC-349, khoá tự khai): đệm hết hạn chưa quá chừng ấy giây thì trả ngay bản cũ kèm `doc_luc`, `cu` và làm mới ở nền.
     Khoá không khai giữ hành vi cũ. Đọc xong mà Project đã bị xoá hay đổi repo thì bỏ kết quả. Yêu cầu không nêu Project thì Project đang dùng đổi giữa chừng cũng bỏ."""
     k, at = counter_lock(lock), du_an.state()
+    g0 = _gen(k)  # AC-712: thế hệ chụp cùng lúc với phạm vi, trước khi đọc đệm
     hit = memory.get(k)
     if not new and hit:
         now = time.time()
         if hit[0] > now:
             return hit[1]
         if cu_toi_da and hit[0] + cu_toi_da > now and isinstance(hit[1], dict):
-            _refresh(k, seconds, func)
+            _refresh(k, seconds, func, g0)
             return {**hit[1], "doc_luc": read_ok.get(k, ""), "cu": True}
-    value = single_flight(k, at.version, func)
-    return _settle(k, at, seconds, value)
+    value, g = _single_flight(k, at.version, g0, func)
+    return _settle(k, at, seconds, value, g)
 
 
 _refreshing: set = set()  # khoá đang làm mới nền: không mở luồng thứ hai (AC-349)
 
 
-def _refresh(k: str, seconds: int, func) -> None:
+def _refresh(k: str, seconds: int, func, g0: int) -> None:
     """Làm mới nền một khoá (AC-349): gộp với lượt người dùng qua single_flight, giữ Project của request (owner.spawn).
-    Lỗi hay ngoại lệ thì bỏ bản cũ khỏi đệm: lần đọc sau đọc đồng bộ và báo lỗi như cũ, không che lỗi (FR-34, FR-135)."""
+    Lỗi hay ngoại lệ thì bỏ bản cũ khỏi đệm: lần đọc sau đọc đồng bộ và báo lỗi như cũ, không che lỗi (FR-34, FR-135).
+    `g0`: thế hệ lúc memo quyết định làm mới (AC-712); đã bỏ đệm từ đó thì lượt này không ghi, không pop."""
     with _flights_lock:
         if k in _refreshing:
             return
@@ -614,12 +692,13 @@ def _refresh(k: str, seconds: int, func) -> None:
             try:
                 at = du_an.state()
                 try:
-                    value = single_flight(k, at.version, func)
+                    value, g = _single_flight(k, at.version, g0, func)
                 except Exception:
                     with du_an.guard:
-                        memory.pop(k, None)
+                        if _gen(k) == g0:  # E-L2: không pop mục của thế hệ mới; dict.pop vì thế hệ vẫn khớp, khỏi tăng
+                            dict.pop(memory, k, None)
                     return
-                _settle(k, at, seconds, value)
+                _settle(k, at, seconds, value, g)
             finally:
                 with _flights_lock:
                     _refreshing.discard(k)
@@ -631,16 +710,21 @@ def _refresh(k: str, seconds: int, func) -> None:
         raise
 
 
-def _settle(k: str, at, seconds: int, value):
-    """Kiểm Project của request rồi ghi đệm (hay bỏ đệm khi lỗi). Mỗi request gộp tự gọi với phạm vi của nó."""
+def _settle(k: str, at, seconds: int, value, g0: int):
+    """Kiểm Project của request rồi ghi đệm (hay bỏ đệm khi lỗi). Mỗi request gộp tự gọi với phạm vi của nó.
+    AC-712: thế hệ của khoá đã đổi kể từ `g0` (lượt bắt đầu) thì không ghi, không pop; vẫn trả kết quả cho request."""
     with du_an.guard:  # xoá đệm của Project (after_project_switch) không chen vào giữa lúc kiểm và lúc ghi
         if at.outdated() or at.moved():
             return {"loi": "The project changed while Jig was reading. Refresh to see the current project.", "doi_du_an": True}
         if isinstance(value, dict) and value.get("huy"):  # AC-474: Cancel không phải lỗi của nguồn, bản đệm còn đúng
             return dict(value)
+        cu = _gen(k) != g0  # E-L5: so và ghi trong cùng khối guard; pop hay clear tự lấy guard nên không chen giữa
         if isinstance(value, dict) and value.get("loi"):
-            memory.pop(k, None)  # Refresh vừa lỗi: bản cũ còn hạn không được trả lại như đang đúng ở lượt đọc sau (FR-34, FR-135)
+            if not cu:  # E-L2
+                dict.pop(memory, k, None)  # Refresh vừa lỗi: bản cũ còn hạn không được trả lại như đang đúng ở lượt đọc sau (FR-34, FR-135)
             return {**value, "doc_luc": read_ok.get(k, "")}
+        if cu:
+            return value
         memory[k] = (time.time() + seconds, value)
         read_ok[k] = time.strftime("%H:%M:%S")
     return value
@@ -648,15 +732,27 @@ def _settle(k: str, at, seconds: int, value):
 
 @owner.on_change
 def drop_memory(code: str) -> None:
-    for d in (memory, read_ok):
-        for k in [k for k in list(d) if k.startswith(code + "|")]:
-            d.pop(k, None)
+    """Tăng thế hệ cho mẫu «mã|»: mọi khoá của Project, cả khoá lạnh đang có lượt đọc hay vừa rời _flights (AC-712, E-L4, AC-730)."""
+    with du_an.guard:
+        _bump_mau("s", code + "|")
+        for k in [k for k in list(memory) if k.startswith(code + "|")]:
+            dict.pop(memory, k, None)  # thế hệ đã đổi theo mẫu, khỏi ghi _the_he từng khoá (R-2)
+        for k in [k for k in list(read_ok) if k.startswith(code + "|")]:
+            read_ok.pop(k, None)
 
 
-def delete_buffer(lock: str, every: bool = False) -> None:
-    """`every`: việc của cả Mac (đăng nhập Argo) bỏ đệm đó ở mọi Project."""
-    for k in [k for k in list(memory) if k.endswith("|" + lock)] if every else [counter_lock(lock)]:
-        memory.pop(k, None)
+def delete_buffer(lock: str, every: bool = False, starts: bool = False) -> None:
+    """`every`: việc của cả Mac (đăng nhập Argo) bỏ đệm đó ở mọi Project. `starts`: bỏ mọi khoá bắt đầu bằng `lock` (AC-712).
+    Khoá thường tăng thế hệ của chính nó, cả khi vắng (E-L1). starts/every tăng thế hệ của mẫu (AC-730): mọi khoá khớp, cả khoá
+    chỉ có lượt đọc đang chạy (E-L4) hay lượt đã xong func mà chưa _settle, đều thấy thế hệ đổi. Không cần _flights_lock."""
+    if not every and not starts:
+        memory.pop(counter_lock(lock), None)  # _Memory.pop tự lấy guard và tăng thế hệ
+        return
+    kieu, mau = ("es" if starts else "e", lock) if every else ("s", counter_lock(lock))
+    with du_an.guard:
+        _bump_mau(kieu, mau)
+        for k in [k for k in list(memory) if _khop(kieu, mau, k)]:
+            dict.pop(memory, k, None)  # thế hệ đã đổi theo mẫu, khỏi ghi _the_he từng khoá (R-2)
 
 
 def after_project_switch(code: str = "") -> None:

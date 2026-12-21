@@ -59,6 +59,18 @@ elif C == "cho-toi": print(json.dumps({"du_an": M, "ten": M, "build": [{"url": "
 elif C == "gate":
     for r in sys.argv[3:]: print("\\u2705 %%s ref=x sha=y → RC_TAG=%%s-tag | ok" %% (r.split(":")[0], M))
 elif C == "state": print("NEW")
+elif C == "ke-hoach-doc":  # AC-690: gọi lại chính tệp này cho trigger, state (chữ in và nhật ký gọi như cũ); tham-so cũ in OK nên bỏ
+    import subprocess
+    def chay(*a):
+        p = subprocess.run([sys.executable, __file__, *a], capture_output=True, text=True)
+        return {"rc": p.returncode, "out": p.stdout, "err": p.stderr}
+    muc, kq = json.loads(sys.argv[3])["muc"], []
+    for m in muc:
+        t = chay("trigger", sys.argv[2], m["ten"], *m["params"])
+        d = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in m["params"] if p.startswith(k + "=") and p.split("=", 1)[1]), "")
+        kq.append({"ten": m["ten"], "params": m["params"], "dich": d, "trigger": t, "state": None if t["rc"] else chay("state", sys.argv[2], m["ten"], *([d] if d else []))})
+        if t["rc"]: break
+    print(json.dumps({"muc": kq + [None] * (len(muc) - len(kq))}))
 else: print("OK")
 """ % (str(GOI), str(T / "hong-")))
 (T / "gia/gl.py").write_text("""

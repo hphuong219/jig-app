@@ -1550,6 +1550,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         }
     }
 
+    // FR-270, AC-501: đường tuyệt đối từ NSHomeDirectory() (Python không khai triển dấu ngã, con chạy với cwd trong bundle).
+    // Tách theo tên app (bản fork riêng) và số bản; dọn thư mục của các bản khác, lỗi thì bỏ qua.
+    func thuMucPyc() -> String {
+        let ten = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Jig"
+        let goc = NSHomeDirectory() + "/Library/Caches/" + ten + "/pyc"
+        let ban = SO_APP.isEmpty ? "0" : SO_APP
+        let fm = FileManager.default
+        for d in (try? fm.contentsOfDirectory(atPath: goc)) ?? [] where d != ban {
+            try? fm.removeItem(atPath: goc + "/" + d)
+        }
+        return goc + "/" + ban
+    }
+
     func chayCau() {
         let tn = Bundle.main.resourceURL!
         guard let py = python() else { return NSApp.terminate(nil) }
@@ -1557,7 +1570,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         p.executableURL = URL(fileURLWithPath: py)
         p.arguments = [tn.appendingPathComponent("cau/devops_cau.py").path]
         var env = ProcessInfo.processInfo.environment
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  // không ghi __pycache__ vào bundle, sẽ phá chữ ký
+        // FR-270, AC-501: .pyc ghi vào cache ngoài bundle (ghi trong bundle phá chữ ký); biến tắt cache kế thừa thì gỡ
+        env.removeValue(forKey: "PYTHONDONTWRITEBYTECODE")
+        env["PYTHONPYCACHEPREFIX"] = thuMucPyc()
         env["JIG_SO"] = SO_APP  // FR-251, AC-406: cầu báo lại số này ở /phien-ban, bản sau nhận ra cầu mồ côi khác bản
         p.environment = env
         p.standardOutput = FileHandle.nullDevice

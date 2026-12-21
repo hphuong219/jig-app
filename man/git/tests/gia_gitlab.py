@@ -4,6 +4,7 @@
 - KY_GIA: skill jenkins giả cho tiến trình con (gl_cmd.py, jenkins_cfm.py): GitLab.get trả theo bảng GL_GIA (khoá là đường, bỏ updated_after),
   GL_TRE (giây) làm mỗi lời gọi đọc chậm như mạng thật; http() ghi mọi lời gọi ghi vào tệp HTTP_LOG và trả theo bảng HTTP_GIA (đường → mã);
   POST …/api/graphql (AC-346) trả từ chính bảng GL_GIA, ghi {"gql": biến} vào HTTP_LOG, GL_GQL=0 thì trả 404, quá GL_GQL_MAX project một lời gọi thì trả lỗi complexity.
+  AC-695: headPipeline.id dạng gid:// (REST là số).
   AC-505: GL_GQL_BO="iid,iid" thì GraphQL bỏ các MR đó khỏi nodes; lời gọi đọc và GraphQL ghi thêm t0 (lúc bắt đầu, time.time()); chay_gl bỏ t0, t1, loi_goi giữ.
 - chay_gl(T, *lệnh, gl=…, http=…): chạy nguon/gitlab/gl_cmd.py thật với skill giả → (mã, stdout, stderr, các lời gọi ghi).
 - kiem(ma, ten, ok, them): in một dòng ok/HONG; sai() trả số dòng hỏng.
@@ -79,8 +80,10 @@ def _gql(data):
             if ct is None:
                 continue
             ap = GL.get(f"projects/{ct['project_id']}/merge_requests/{iid}/approvals", [404, None])[1] or {}
-            st = (ct.get("head_pipeline") or {}).get("status")
-            nodes.append({"iid": iid, "headPipeline": {"status": st.upper()} if st else None, "approvalsRequired": ap.get("approvals_required"),
+            hp = ct.get("head_pipeline") or {}
+            st = hp.get("status")
+            hp_gql = {"status": st.upper(), **({"id": f"gid://gitlab/Ci::Pipeline/{hp['id']}"} if hp.get("id") else {})} if st else None  # AC-695: id kiểu gid như GitLab thật
+            nodes.append({"iid": iid, "headPipeline": hp_gql, "approvalsRequired": ap.get("approvals_required"),
                           "approvedBy": {"nodes": [x["user"] for x in ap.get("approved_by") or []]},
                           "userPermissions": {"canApprove": bool(ap.get("user_can_approve")), "canMerge": bool((ct.get("user") or {}).get("can_merge"))}})
         out[k] = {"mergeRequests": {"nodes": nodes}}

@@ -60,6 +60,7 @@ def setup_argo(t: str) -> dict:
     except keychain.KeychainError as e:  # FR-100: không âm thầm ghi ra tệp
         return {"loi": str(e) + " Nothing was written to disk."}
     runner.delete_buffer("argo-app", every=True)  # tab Argo không được báo chưa đăng nhập ngay sau khi vừa đăng nhập
+    runner.delete_buffer("argo-cani", every=True)  # AC-720: như đăng nhập (AC-514), can-i của token cũ không dùng cho token vừa dán
     activity.log_event("CAI-DAT", "argo")
     return {"ok": True}
 

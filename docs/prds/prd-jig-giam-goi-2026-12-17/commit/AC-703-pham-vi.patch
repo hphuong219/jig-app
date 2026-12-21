@@ -1,0 +1,12 @@
+diff --git a/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md b/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md
+index a6f8369..42bd690 100644
+--- a/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md
++++ b/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md
+@@ -17,6 +17,7 @@ giữa chừng, một job trigger chạy suốt, 50 kế hoạch gửi chéo, 25
+ |---|---|---|---|
+ | `jenkins.begin()` | Project | `owner.spawn(run_batch)`: lô trigger giữ Project của yêu cầu, qua cả lúc đổi Project | job qua lúc đổi; quét mã |
+ | `sm.start_compare()` | Project | `owner.spawn(run_compare)` | Compare qua lúc đổi; quét mã |
++| `xuat_nen.export_later()`, `xuat_nen._export_bg()` (AC-703; `sm` nạp lại tên) | Project | `owner.spawn` + `runner.task("")` sau khi nhả `sm_lock`: xuất DevOps nền sau Fetch, Save, Add missing; Cancel không giết; chống chồng ở `cau/export` (AC-715); không token, không value | `man/secret/tests/sm_xuat_nen.py` |
+ | `sm.run_compare()`, `sm._run_compare()` | cả Mac | `Timer` chỉ giết tiến trình con, không đọc Project | quét mã |
+ | `waiting.outside_pool`, `waiting.outside_start()` | từng Project | mỗi tác vụ một `copy_context()`, rồi `du_an.scope(mã của Project đang đọc)` | Waiting trong phạm vi khác; quét mã |
+ | `waiting.view()` | từng Project | như trên, pool của một lượt | như trên |

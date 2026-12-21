@@ -282,9 +282,10 @@ def not_in_project(k: dict) -> bool:
     return k.get("kieu") == "tu_choi" and "404" in str(k.get("loi"))
 
 
-def mr_detail(pid: int, iid: int) -> dict:
-    """FR-190: ngăn kéo. Phần đọc lỗi (người duyệt, tệp, chặng pipeline) thành câu riêng ở loi_phan; MR ngoài Project thì nói vậy."""
-    k = dict(gl.mr_detail(pid, iid))  # bản chép: không sửa bản đệm 60 giây (AC-347)
+def mr_detail(pid: int, iid: int, pl: int = 0) -> dict:
+    """FR-190: ngăn kéo. Phần đọc lỗi (người duyệt, tệp, chặng pipeline) thành câu riêng ở loi_phan; MR ngoài Project thì nói vậy.
+    AC-695: pl là id pipeline của hàng (0 là không có), để job đọc cùng vòng với chi tiết."""
+    k = dict(gl.mr_detail(pid, iid, pl=pl))  # bản chép: không sửa bản đệm 60 giây (AC-347)
     if k.get("loi"):
         return {"loi": "This merge request is not in this project." if not_in_project(k) else k["loi"], "kieu": k.get("kieu", "loi")}
     k["loi_phan"] = {p: runner.classify(1, v, "GitLab")["loi"] for p, v in (k.get("loi_phan") or {}).items()}
@@ -292,9 +293,9 @@ def mr_detail(pid: int, iid: int) -> dict:
     return k
 
 
-def current_mr(pid: int, iid: int, what: str) -> tuple[dict | None, dict | None]:
-    """Đọc lại một MR ngay trước khi ghi (FR-36): (hàng, None) hay (None, lỗi)."""
-    k = gl.mr_row(pid, iid)
+def current_mr(pid: int, iid: int, what: str, read=None) -> tuple[dict | None, dict | None]:
+    """Đọc lại một MR ngay trước khi ghi (FR-36): (hàng, None) hay (None, lỗi). read: hàm đọc (mặc định gl.mr_row; Close dùng gl.mr_close_row, AC-694)."""
+    k = (read or gl.mr_row)(pid, iid)
     if k.get("loi"):
         if not_in_project(k):
             return None, {"loi": "This merge request is not in this project."}
@@ -315,7 +316,7 @@ def write_error(rc: int, out: str, m: dict, what: str) -> dict:
 def close_mr(pid: int, iid: int) -> dict:
     """GHI (FR-189): đóng MR trên GitLab (state_event=close), không merge, nhánh nguồn giữ nguyên. Sau hộp danger trên trang; Activity ghi một dòng.
     GitLab từ chối vì quyền thì câu 1.22 cho GitLab 403 (L2)."""
-    m, err = current_mr(pid, iid, "closed")
+    m, err = current_mr(pid, iid, "closed", gl.mr_close_row)  # AC-694: chỉ đọc chi tiết, không approvals
     if err:
         return err
     rc, out = gl.close(pid, iid)

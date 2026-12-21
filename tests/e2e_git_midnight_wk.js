@@ -2,6 +2,9 @@
 // trước script của trang: bắt lỗi JS và mọi toast từ đầu; KB.* gọi bằng dòng «js …» của kịch bản. Mỗi hàm kiểm trả các dòng «ok   <mã> <tên>» hay
 // «HONG <mã> <tên> <thực tế>» nối bằng xuống dòng; vỏ .sh lọc các dòng đó. Không dữ liệu thật, không token.
 window.__loi = []; window.__toast = [];
+// AC-695: ghi URL mọi lời gọi fetch của trang (để khẳng định /git/mr/xem mang pl=)
+window.__url = [];
+{ const f0 = window.fetch; window.fetch = function (u, o) { try { __url.push(String((u && u.url) || u)); } catch (e) { /* bỏ */ } return f0.apply(this, arguments); }; }
 addEventListener('error', (e) => __loi.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => __loi.push(String(e.reason)));
 new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.classList.contains('toast')) __toast.push(n.textContent.replace(/\s+/g, ' ').trim()); })))
@@ -29,17 +32,17 @@ window.KB = (() => {
     bam, nut, go, tick, loc,
     moi: () => { __toast.length = 0; return 'ok'; },
     san: () => !!$('[data-list] [data-k]'),
-    // Lượt 1: đọc (FR-186), D-05, D-06, M-G2, ngăn kéo (FR-190)
+    // Lượt 1: đọc (FR-186), không phần tử approve (AC-717, Approve gỡ ở 2.4.2), D-06, ngăn kéo (FR-190)
     doc() {
       ok('AC-279', 'đầu trang GitLab, dòng phụ là nhóm của Project', chu($('.page-head h1')) === 'GitLab' && chu($('.page-head code[data-group]')) === 'g/pay', [chu($('.page-head h1')), chu($('.page-head code[data-group]'))]);
       const d = dem();
-      ok('AC-279', 'năm bộ lọc có số từ GitLab giả: Open 7, Needs my approval 5, Mine 1, Merged 1, Closed 1', JSON.stringify(d) === JSON.stringify({ open: '7', me: '5', mine: '1', merged: '1', closed: '1' }), d);
+      ok('AC-279', 'bốn bộ lọc có số từ GitLab giả: Open 7, Mine 1, Merged 1, Closed 1', JSON.stringify(d) === JSON.stringify({ open: '7', mine: '1', merged: '1', closed: '1' }), d);
       ok('AC-279', 'sắp cập nhật gần nhất trước', JSON.stringify(hang()) === JSON.stringify(['order-svc !1', 'ledger !2', 'pay-web !3', 'order-svc !4', 'ledger !5', 'pay-web !6', 'order-svc !7']), hang());
-      const b5 = $('[data-k="ledger !5"] [data-act=approve]');
-      ok('AC-280', "D-05: user_can_approve false (MR không của tôi): nút Approve khoá, tip «You can't approve this MR»", !!b5 && b5.disabled && chu(b5) === 'Approve' && b5.parentNode.getAttribute('data-tip') === "You can't approve this MR", b5 && b5.outerHTML);
-      ok('AC-280', 'D-05: không còn badge «Cannot approve»', !/Cannot approve/.test(chu($('[data-list]'))));
-      const y = $('[data-k="pay-web !6"] .badge.info');
-      ok('AC-280', 'M-G2: MR của tôi, GitLab không cho duyệt: Yours', chu(y) === 'Yours' && y.getAttribute('data-tip') === 'GitLab does not let you approve your own merge request', y && y.outerHTML);
+      const ap = $$('[data-act=approve],[data-act=unapprove],[data-b=approve],[data-d=approve]');
+      ok('AC-717', 'không còn phần tử approve nào (nút hàng, thanh chọn nhiều, ngăn kéo)', !ap.length, ap.map((e) => e.outerHTML.slice(0, 120)));
+      ok('AC-717', 'không còn bộ lọc Needs my approval, badge Yours hay Cannot approve', !$('.gl-filter [data-f=me]') && !/Yours|Cannot approve|Needs my approval/.test(chu($('.gl-filter')) + ' ' + chu($('[data-list]'))), chu($('.gl-filter')));
+      const acts = $$('[data-list] [data-k]').map((r) => [r.getAttribute('data-k'), chu($('.gl-acts', r))]).filter(([, t]) => t !== 'MergeClose');
+      ok('AC-717', 'mỗi MR mở chỉ có Merge và Close', !acts.length, acts);
       const p7 = chu($('[data-k="order-svc !7"] .gl-pipe')), t7 = $('[data-k="order-svc !7"] [data-act=merge]');
       ok('AC-279', 'D-06: pipeline canceled hiện nhãn «failed» của prototype; Merge khoá «Pipeline failed»', p7 === 'failed' && t7.disabled && t7.parentNode.getAttribute('data-tip') === 'Pipeline failed', [p7, t7 && t7.parentNode.outerHTML.slice(0, 200)]);
       const nhan = [...new Set($$('[data-list] .gl-pipe').map(chu))].sort();
@@ -59,58 +62,28 @@ window.KB = (() => {
       ok('AC-283', 'M-G5: chặng thật của pipeline (job theo stage)', JSON.stringify($$('.gl-stage', d).map((s) => [chu(s), s.className])) === JSON.stringify([['build', 'gl-stage ok'], ['test', 'gl-stage ok'], ['sonar', 'gl-stage ok']]), $$('.gl-stage', d).map((s) => [chu(s), s.className]));
       const cb = $$('.gl-sec', d)[1];
       ok('AC-283', 'callout Jig check từ note MARK (env thiếu: callout không info), nguyên văn prototype', !!cb && cb.classList.contains('callout') && !cb.classList.contains('info') && !!cb.querySelector('svg') && chu(cb) === 'Jig check · new env variablesThis merge request reads ORDER_RETRY_URL that develop does not. Missing in UAT — add it in Secrets before deploying.', cb && chu(cb));
-      ok('AC-283', 'Description, Approved by, Changes đọc từ GitLab', chu($$('.gl-sec', d)[2]) === 'DescriptionStops double orders on retry.' && chu($$('.gl-sec', d)[3]) === 'Approved byNobody yet' && /^Changes 2 files\+8−1 ?src\/checkout\.ts\+3−1 ?test\/checkout\.spec\.ts\+5−0$/.test(chu($$('.gl-sec', d)[4])), $$('.gl-sec', d).map(chu));
+      ok('AC-283', 'Description, Approved by, Changes đọc từ GitLab', chu($$('.gl-sec', d)[2]) === 'DescriptionStops double orders on retry.' && chu($$('.gl-sec', d)[3]) === 'Approved byThu Tran' && /^Changes 2 files\+8−1 ?src\/checkout\.ts\+3−1 ?test\/checkout\.spec\.ts\+5−0$/.test(chu($$('.gl-sec', d)[4])), $$('.gl-sec', d).map(chu));
       const a = $('[data-d=open]', d);
       ok('AC-283', 'M-G4: Open in GitLab trong ngăn kéo', !!a && /\/g\/pay\/order-svc\/-\/merge_requests\/1$/.test(a.href), a && a.href);
-      ok('AC-283', 'nút Approve, Merge (khoá: Needs 1 more approval), Close', chu($('[data-d=approve]', d)) === 'Approve' && $('[data-d=merge]', d).disabled && $('[data-d=merge]', d).parentNode.getAttribute('data-tip') === 'Needs 1 more approval' && chu($('[data-d=close]', d)) === 'Close');
+      const nd = $$('.drawer-head .btn', d).map(chu);
+      ok('AC-717', 'ngăn kéo: Open in GitLab, Merge (mở: đủ 1 approval), Close; không có Approve', JSON.stringify(nd) === JSON.stringify(['Open in GitLab', 'Merge', 'Close', '']) && !$('[data-d=approve]', d) && !!$('[data-d=merge]', d) && !$('[data-d=merge]', d).disabled, nd);
+      const xem1 = __url.filter((u) => u.includes('/git/mr/xem?') && /[?&]iid=1(&|$)/.test(u));
+      ok('AC-695', 'ngăn kéo MR có pipeline: request /git/mr/xem mang pl=10 (id head pipeline của hàng), chặng vẫn hiện', xem1.length > 0 && xem1.every((u) => /[?&]pl=10(&|$)/.test(u)) && $$('.gl-stage', d).length === 3, xem1);
       loiJs('AC-283');
       return xong();
     },
-    // D-05: bấm vùng tip của nút Approve khoá (span bọc, như người dùng bấm): không hộp, không ngăn kéo, không gửi
-    bamKhoa5() { const b = $('[data-k="ledger !5"] [data-act=approve]'); if (!b) return 'KHONG nút Approve của ledger !5'; b.parentNode.click(); return 'ok'; },
-    khoa5() {
-      ok('AC-280', 'D-05: bấm vùng tip của Approve khoá không mở hộp, không mở ngăn kéo', !hop() && !$('.drawer'), [!!hop(), !!$('.drawer')]);
-      return xong();
-    },
     keo5() {
-      const b = $('.drawer [data-d=approve]');
-      ok('AC-280', "D-05: ngăn kéo của MR không duyệt được: Approve khoá cùng tip", !!b && b.disabled && b.parentNode.getAttribute('data-tip') === "You can't approve this MR", b && b.outerHTML);
       const h = $('.drawer .gl-dtitle');
       ok('AC-283', 'ngăn kéo: tiêu đề có ký tự HTML hiện nguyên chữ; không note thì không có callout Jig check', !!h && h.textContent === T5 && !h.querySelector('b,img') && !window.__xss && !$('.drawer .callout'), h && h.innerHTML);
       return xong();
     },
-    // Lượt 2: approve, bỏ approve, approve qua thanh chọn nhiều (FR-187)
-    hopApprove() {
-      const m = hop();
-      ok('AC-280', 'M-G1: Approve một MR có hộp «Approve 1 merge request»', !!m && chu($('h2', m)) === 'Approve 1 merge request' && /^GitLab records the approval under your account\. Approving does not merge\./.test(chu($('.modal-body', m))), m && chu(m));
-      return xong();
-    },
-    daApprove(lan) {
-      const r = row('order-svc !1'), u = r && $('[data-act=unapprove]', r);
-      ok('AC-280', `approve${lan}: hàng thành «Approved», tip bỏ approve, vạch 1/1`, !!u && chu(u) === 'Approved' && u.getAttribute('data-tip') === 'Click to remove your approval' && chu($('.gl-num', r)) === '1/1', r && chu(r));
-      ok('AC-280', `approve${lan}: Merge mở (GitLab tính lại mergeable)`, !!r && !$('[data-act=merge]', r).disabled, r && $('[data-act=merge]', r).parentNode.outerHTML.slice(0, 160));
-      ok('AC-280', `approve${lan}: toast nguyên văn`, toastCo('Approved order-svc !1 · 1 of 1 · ready to merge. Approving does not merge.'), __toast);
-      ok('AC-280', `approve${lan}: Needs my approval còn 4`, dem().me === '4', dem());
-      loiJs('AC-280');
-      return xong();
-    },
-    hopBo() {
-      const m = hop();
-      ok('AC-280', 'bỏ approve có hộp «Remove your approval from order-svc !1?»', !!m && chu($('h2', m)) === 'Remove your approval from order-svc !1?' && !!$$('.modal-foot .btn', m).find((b) => chu(b) === 'Remove approval'), m && chu(m));
-      return xong();
-    },
-    daBo() {
-      const r = row('order-svc !1');
-      ok('AC-280', 'bỏ approve: hàng về nút Approve, 0/1, Merge khoá lại', !!r && chu($('[data-act=approve]', r)) === 'Approve' && chu($('.gl-num', r)) === '0/1' && $('[data-act=merge]', r).disabled, r && chu(r));
-      ok('AC-280', 'bỏ approve: toast nguyên văn', toastCo('Removed your approval from order-svc !1'), __toast);
-      return xong();
-    },
+    // Lượt 2: thanh chọn nhiều sau khi chọn ledger !2 và pay-web !3 (cả hai đủ approval, cùng Project)
     thanh() {
       const bar = $('[data-bulk]');
-      ok('AC-280', 'thanh chọn nhiều: 1 selected · 1 to approve · 0 ready to merge', !!bar && !bar.hidden && chu(bar).replace(' ⌘↵', '') === '1selected·1 to approve · 0 ready to merge Clear Approve 1 Merge 0', bar && chu(bar));
+      ok('AC-281', 'thanh chọn nhiều: 2 selected · 2 ready to merge · 2 to close, Merge 2, Close 2', !!bar && !bar.hidden && chu(bar).replace(' ⌘↵', '') === '2selected·2 ready to merge · 2 to close Clear Merge 2 Close 2' && !$('[data-b=approve]', bar), bar && chu(bar));
       return xong();
     },
-    // Lượt 3: Merge một, Merge nhiều (FR-188, D-04)
+    // Lượt 2: Merge một, Merge nhiều (FR-188, D-04)
     hopMerge1() {
       const m = hop(), sw = m ? $$('.switch', m) : [];
       ok('AC-281', 'hộp Merge một MR: tiêu đề, công tắc theo MR (squash tắt, xoá nhánh bật), ô gõ develop, nút khoá', !!m && chu($('h2', m)) === 'Merge order-svc !1' && sw.length === 2 && !sw[0].checked && sw[1].checked
@@ -139,7 +112,7 @@ window.KB = (() => {
       loiJs('AC-281');
       return xong();
     },
-    // Lượt 4: Close (FR-189), đọc lại sau Refresh
+    // Lượt 3: Close (FR-189), đọc lại sau Refresh
     hopClose() {
       const m = hop();
       ok('AC-282', 'hộp Close danger nguyên văn', !!m && chu($('h2', m)) === 'Close order-svc !4?' && $$('.modal-body p', m).map(chu).join('|') === 'chore: drop old flag|The merge request is closed on GitLab, not merged. The branch chore/OR-4-flag stays. Anyone can reopen it on GitLab.'
@@ -156,12 +129,12 @@ window.KB = (() => {
     },
     sauRefresh() {
       const d = dem();
-      ok('AC-279', 'Refresh đọc lại GitLab: kết quả ghi còn (Open 3, Needs my approval 1, Merged 4, Closed 2), toast Refresh', JSON.stringify(d) === JSON.stringify({ open: '3', me: '1', mine: '1', merged: '4', closed: '2' }) && toastCo('Merge requests read from GitLab just now'), [d, __toast]);
+      ok('AC-279', 'Refresh đọc lại GitLab: kết quả ghi còn (Open 3, Mine 1, Merged 4, Closed 2), toast Refresh', JSON.stringify(d) === JSON.stringify({ open: '3', mine: '1', merged: '4', closed: '2' }) && toastCo('Merge requests read from GitLab just now'), [d, __toast]);
       ok('AC-279', 'lọc Merged có ba MR vừa merge', ['order-svc !1', 'ledger !2', 'pay-web !3'].every((k) => !!row(k)), hang());
       loiJs('AC-282');
       return xong();
     },
-    // Lượt 5: Tags (FR-191, D-19)
+    // Lượt 4: Tags (FR-191, D-19)
     tags() {
       const h = $('.gl-tagform .gl-h');
       ok('AC-284', 'Tags: Version, Repos 0 of 3, Select all rồi nút nhóm Boundary, Web (D-19)', !!h && chu($('.gl-tagform .field label')) === 'Version' && chu($('[data-n]', h)) === '0 of 3'

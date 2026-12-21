@@ -1,0 +1,10 @@
+--- a/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md
++++ b/docs/prds/prd-jig-workspace-2026-11-25/pham-vi.md
+@@ -36,6 +36,7 @@
+ | `jenkins_cfm.mr_read()`, `jenkins_cfm.tag_commit()`, `doi_chieu_env.main()`, `doi_chieu_env.main_node()` | Project | pool trong tiến trình con: cả tiến trình chỉ có một Project (JIG_DU_AN) | 1 000 yêu cầu (tiến trình con) |
+ | `jenkins_cfm.table()` (AC-453) | Project | pool `TABLE_PAR` trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN); `set_pause` ghi lại rồi phát theo thứ tự env | `man/jenkins/tests/jenkins_bang_song_song.py` |
+ | `jenkins_cfm.plan_read()`, `jenkins_cfm.gate_par()` (AC-690) | Project | pool KE_HOACH_PAR / 6 trong tiến trình con ke-hoach-doc, gate: cả tiến trình một Project (JIG_DU_AN), một cụm (pin); client dựng một lần trước pool; stdout/stderr theo luồng | `man/jenkins/tests/ke_hoach_song_song.py` |
++| `wf_cfm.cmd_replay_nhieu()`, `wf_cfm.replay_one()` (AC-692) | Project | pool `REPLAY_PAR` build × 3 GET trong tiến trình con `replay-xem-nhieu` của wf_cfm: cả tiến trình một Project (JIG_DU_AN), client theo cụm của từng URL; chỉ GET | `man/jenkins/tests/replay_song_song.py` |
+ | `sm_boto.cmd_list()`, `sm_boto.cmd_get()` (AC-450: `nguon/aws/sm_boto.py`) | Project | pool `LUONG` trong tiến trình con chạy trong venv, mang `--project` của phạm vi: cả tiến trình chỉ có một Project | `man/secret/tests/sm_boto_song_song.py` |
+ | `connections.check_due()` (AC-460) | cả Mac | `owner.spawn` mỗi dịch vụ quá hạn rồi join; token của cả Mac, không đọc Project; lượt `setup_check` bị huỷ (tác vụ của Setup) không ghi `note`; luồng chờ ké nhận `huy` thì tự kiểm lại một lần (AC-486) | `tests/ket_noi.py`, `tests/khung_huy.py` |
+ | `gl_cmd.mr_list()` (PRD Jig Midnight FR-186: `nguon/gitlab/gl_cmd.py`) | Project | pool trong tiến trình con như `jenkins_cfm.mr_read()`: cả tiến trình chỉ có một Project (JIG_DU_AN); Open, Merged, Closed qua lô GraphQL (pool 2 riêng), discussions từng MR mở song song với GraphQL (AC-505) | `man/git/tests/gl_lenh.py` |

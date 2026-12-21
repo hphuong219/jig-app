@@ -6,6 +6,28 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-21
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thay đổi
+- Jig gọi Jenkins, GitLab, AWS, Argo CD và Keychain ít lần hơn, đọc song song ở chỗ được phép, nên các màn mở và làm mới nhanh hơn:
+  - Jenkins: bảng không còn đọc riêng từng build; Check gate and build plan và Replay plan đọc song song trong một lượt (AC-690, AC-691, AC-692).
+  - Waiting on me: Jenkins và GitLab, hai cụm Jenkins đọc song song (AC-506).
+  - Git: bảng Open bỏ đọc thảo luận của MR chưa có bình luận; Close chỉ đọc MR đó; ngăn kéo MR đọc một vòng (AC-693, AC-694, AC-695).
+  - Secrets: mở màn không hỏi nối tiếp; liệt kê chỉ đọc lại secret đã đổi; dò profile mọi env trong một lần; dry-run Push và kiểm quyền ghi PROD đọc song song; Save and push một field chỉ dry-run secret đó; Compare with code kéo mã song song; xuất DevOps chạy nền sau Fetch, Save, Add missing (AC-516, AC-698..AC-704, AC-715).
+  - Argo: Why? đọc bốn phần song song; mở rộng một dòng chỉ đọc phần AWS; đọc lại một dòng chỉ đọc app đó; Compare đọc hai cụm song song; Restart hỏi quyền tối đa một lần (AC-513, AC-514, AC-706, AC-707, AC-708, AC-710).
+  - Keychain: trạng thái có/không và hạn của token được nhớ 20 s (không nhớ giá trị token); mỗi tiến trình con đọc mỗi token một lần (AC-502, AC-503, AC-718, AC-719).
+  - Sign in AWS nhớ phiên bản AWS CLI; bytecode Python để ngoài app (AC-501, AC-705).
+
+### Sửa
+- Dữ liệu đang đọc dở không ghi đè dữ liệu mới sau khi Jig bỏ đệm (đệm có thế hệ) (AC-712, AC-730).
+- Git: ngăn kéo MR không hiện lại bản cũ sau khi ghi; Merge từ Waiting đọc đúng MR đó và làm mới màn Git (AC-697, AC-716).
+- Waiting: Refresh không bỏ dở các build còn lại của cụm sau lỗi 401/403 (AC-731).
+- Secrets: token SSO AWS chỉ làm mới một lần mỗi phiên SSO khi dò profile (AC-732); Refresh đọc lại danh sách thật thay vì gộp vào lượt đang chạy (AC-733).
+- Argo: quyền (can-i) và Why? không giữ kết quả của token cũ sau khi đăng nhập lại hay dán token; dán token nonprod ở Setup bỏ đệm quyền (AC-720, AC-734, AC-735).
+
 ## [2.4.3] - 2026-12-16
 
 ### Cài đặt

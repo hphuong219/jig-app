@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -57,9 +58,11 @@ def read_token(which: str = "nonprod") -> str:
     return t
 
 
-def scope(which: str) -> str:
-    """Tiến trình này chỉ mang token của một cụm: token cụm kia bị bỏ khỏi biến trước khi nhập skill, nên không thể đi tới Argo của cụm kia."""
-    t = read_token(which)
+def scope(which: str, t: str | None = None) -> str:
+    """Tiến trình này chỉ mang token của một cụm: token cụm kia bị bỏ khỏi biến trước khi nhập skill, nên không thể đi tới Argo của cụm kia.
+    t (AC-719): value người gọi đã đọc bằng read_token(which) thì dùng luôn, không đọc Keychain lần nữa."""
+    if t is None:
+        t = read_token(which)
     for c, var in TOKEN_VAR.items():
         os.environ.pop(var, None)
         if c == which and t:
@@ -67,25 +70,62 @@ def scope(which: str) -> str:
     return t
 
 
-def status(which: str = "nonprod") -> dict:
-    t = read_token(which)
-    if not t:
-        return {"co": False, "con_phut": 0}
+def _exp(t: str) -> float | None:
+    """Trường exp của JWT (giây epoch), cùng luật keychain.info: không phải JWT, giải hỏng hay exp không phải số thì None. Không giữ value."""
     try:
         part = t.split(".")[1]
-        expire = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
-    except (IndexError, KeyError, ValueError):
+        e = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"]
+    except (IndexError, KeyError, ValueError, TypeError, AttributeError):
+        return None
+    return float(e) if isinstance(e, (int, float)) and not isinstance(e, bool) else None
+
+
+def _file_exp() -> float | None:
+    """Tệp token của bản cũ (như read_token): exp của nó; không có tệp, tệp rỗng hay không phải JWT thì None."""
+    try:
+        t = FILE.read_text(encoding="utf-8").strip() if FILE.is_file() else ""
+    except OSError:
+        t = ""
+    return _exp(t) if t else None
+
+
+def _left(t: str) -> int:
+    """AC-719: số phút còn lại của một value đã đọc (cùng luật status: không phải JWT, không exp hay hết hạn thì 0)."""
+    e = _exp(t) if t else None
+    return 0 if e is None else max(0, int((e - time.time()) // 60))
+
+
+def _held(which: str) -> str:
+    """AC-719 (phần Argo của AC-503, E-K6): tiến trình con đọc token của cụm đúng một lần, ở luồng chính trước mọi pool; còn hạn thì đặt
+    vào biến (scope) và trả value, hết hạn hay thiếu thì "" (không scope, như trước). Không giữ ở biến module (D-111)."""
+    t = read_token(which)
+    if not _left(t):
+        return ""
+    scope(which, t)
+    return t
+
+
+def status(which: str = "nonprod") -> dict:
+    """{co, con_phut}. AC-718 (phần Argo của AC-502, D-111): cờ có/không và exp lấy qua keychain.info (đệm của cầu, không value),
+    không đọc value ra cầu. Thứ tự như read_token: prod thì biến ARGO_PROD_TOKEN của tiến trình (scope) trước; nonprod Keychain không có
+    hay từ chối (info trả co False) thì tệp của bản cũ. Value không phải JWT: co False."""
+    if which == "prod":
+        t = os.environ.get("ARGO_PROD_TOKEN", "")
+        e = _exp(t) if t else keychain.info("ARGO_PROD_TOKEN")["exp"]
+    else:
+        k = keychain.info("ARGO_NONPROD_TOKEN")
+        e = k["exp"] if k["co"] else _file_exp()
+    if e is None:
         return {"co": False, "con_phut": 0}
-    return {"co": True, "con_phut": max(0, int((expire - time.time()) // 60))}
+    return {"co": True, "con_phut": max(0, int((e - time.time()) // 60))}
 
 
 def run(params_of: list[str]) -> None:
     which = to_chuc.cluster(params_of[1]) if len(params_of) > 1 else "nonprod"  # health-check sit repo:tag: env ở tham số thứ hai
-    if not status(which)["con_phut"]:
+    if not _held(which):
         sys.exit("Argo PROD token expired or missing. Sign in to Argo PROD in Setup." if which == "prod" else "Argo token expired or missing. Sign in again in Setup.")
     py = ROOT / ".venv/bin/python"
     py = str(py) if py.exists() else sys.executable
-    scope(which)
     env = dict(os.environ)
     os.chdir(ROOT)
     os.execve(py, [py, str(SKILLS / "argo/scripts/argo.py"), *params_of], env)
@@ -170,14 +210,21 @@ def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
     for e in envs:
         groups.setdefault(to_chuc.cluster(e), []).append(e)
     if len(groups) > 1:  # mỗi cụm một tiến trình con: token của cụm này không bao giờ nằm cạnh token của cụm kia
-        table, duplicate, unread, why, errs = {}, {}, [], {}, []
-        for which, part in groups.items():
+        from concurrent.futures import ThreadPoolExecutor
+
+        def read_group(which: str, part: list) -> dict:
+            """AC-710 (E-A16): luồng của cụm tự dựng biến cho tiến trình con của nó; con đã capture_output, lỗi nào cũng thành {"loi": "argo"} trong luồng (D-130)."""
             try:
                 own = {k: v for k, v in os.environ.items() if k not in [var for c, var in TOKEN_VAR.items() if c != which]}  # tiến trình con của cụm này không nhận biến token của cụm kia
                 r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "app-ds", tag, ",".join(part), *repos], capture_output=True, text=True, timeout=80, env=own)
-                k = json.loads(r.stdout.strip().splitlines()[-1])
+                return json.loads(r.stdout.strip().splitlines()[-1])
             except (OSError, subprocess.SubprocessError, IndexError, ValueError):
-                k = {"loi": "argo"}
+                return {"loi": "argo"}
+
+        with ThreadPoolExecutor(len(groups)) as ex:  # AC-710: hai cụm đọc cùng lúc (≤ 2 luồng); map giữ thứ tự nhóm, nên ghép và errs[0] như bản tuần tự (E-A15)
+            got = list(ex.map(read_group, list(groups), list(groups.values())))
+        table, duplicate, unread, why, errs = {}, {}, [], {}, []
+        for part, k in zip(groups.values(), got):
             if k.get("loi"):
                 errs.append(k["loi"])
                 unread += [e.upper() for e in part]
@@ -198,10 +245,9 @@ def app_list(tag: str, envs: list[str], repos: list[str]) -> None:
     if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
         print(json.dumps({"bang": {}, "trung": {}, "khong_doc": [e.upper() for e in envs], "ly_do": {e.upper(): "chua-dat" for e in envs}}))
         return
-    if not status(which)["con_phut"]:
+    if not _held(which):
         print(json.dumps({"loi": "dang-nhap"}))
         return
-    scope(which)
     sys.path.insert(0, str(SKILLS / "argo/scripts"))
     try:
         import argo as A
@@ -265,8 +311,22 @@ def tree_summary(nodes: list, repo: str = "") -> dict:
     secrets = [{"ten": str(n.get("name") or ""), "es": owner_of(n, "ExternalSecret")} for n in nodes if n.get("kind") == "Secret"]
     sec = next((x for x in secrets if x["es"]), secrets[0] if secrets else None)
     ns = str(dep.get("namespace") or (pods[0]["ns"] if pods else "") or "")
+    _, es_node = es_of(nodes)
     return {"pods": [{k: v for k, v in x.items() if k != "ns"} for x in pods[:POD_MAX]], "rs": rs, "deploy": str(dep.get("name") or ""), "ns": ns,
-            "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]])}
+            "secret": sec["ten"] if sec else "", "es": sec["es"] if sec else "", "so_secret": len([x for x in secrets if x["es"]]),
+            **{k: str((es_node or {}).get(f) or "") for k, f in (("es_ns", "namespace"), ("es_nhom", "group"), ("es_ban", "version"))}}
+
+
+def es_of(nodes: list) -> tuple[dict | None, dict | None]:
+    """AC-707: ExternalSecret của Secret đầu tiên có parentRef ExternalSecret (cùng Secret mà tree_summary chọn cho es). Trả (đích đọc manifest, node ES của tree):
+    node ES khớp (ns, tên) như secret_rows; không có node thì đích là parentRef kèm ns của Secret (như secret_rows) và node None. Không Secret nào có ES: (None, None)."""
+    es_nodes = {(n.get("namespace") or "", n.get("name") or ""): n for n in nodes or [] if isinstance(n, dict) and n.get("kind") == "ExternalSecret"}
+    for n in [n for n in nodes or [] if isinstance(n, dict) and n.get("kind") == "Secret"]:
+        ref = next((r for r in n.get("parentRefs") or [] if isinstance(r, dict) and r.get("kind") == "ExternalSecret"), None)
+        if ref and ref.get("name"):
+            hit = es_nodes.get((ref.get("namespace") or n.get("namespace") or "", ref["name"]))
+            return hit or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, hit
+    return None, None
 
 
 def rows_of(A, items: dict, env: str, tag: str, repos: list[str]) -> tuple[list, dict, list]:
@@ -349,17 +409,40 @@ def app_find(tag: str, envs: list[str], repos: list[str]) -> None:
         print(json.dumps({"loi": "argo"}))
 
 
-def app_table(tag: str, env: str, repos: list[str]) -> None:
+def one_row(A, env: str, tag: str, repos: list[str], ten: str, err: io.StringIO) -> tuple[dict, list] | None:
+    """AC-706 (FR-317): đọc lại một dòng theo tên = GET /applications/<ten> thay cho cả danh sách. Trả ({ten: app}, [(repo, ten)]) khi app đó đúng là một dòng
+    của repos theo luật bảng (rows_of); None khi phải đọc cả danh sách: app không còn (404, hay 403 mà Argo thật trả cho app không có, E-A3), hay không còn khớp.
+    Lỗi khác (phiên hết, Argo hỏng) đi ra như SystemExit như đường cũ. Phân loại theo stderr của riêng request này (E-A7)."""
+    mark = len(err.getvalue())
+    try:
+        i = read_app(A, env, ten)
+    except SystemExit as e:
+        if error_kind(e.code, err.getvalue()[mark:]) in ("quyen", "khong-app"):
+            return None
+        raise
+    if not isinstance(i, dict) or (i.get("metadata") or {}).get("name") != ten:
+        return None
+    names = rows_of(A, {ten: i}, env, tag, repos)[0]
+    return ({ten: i}, names) if [n for _, n in names] == [ten] else None
+
+
+def app_table(tag: str, env: str, repos: list[str], ten: str = "") -> None:
     """FR-192 GET /argo/bang: app của một env kèm tóm tắt resource-tree (pod, ReplicaSet, Secret). Chỉ đọc. In một dòng JSON.
-    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod."""
+    Một app đọc cây hỏng thì chỉ app đó mang `cay_loi`, các app khác vẫn có pod.
+    ten (AC-706): chỉ dòng của app đó, 2 request (app, tree); app không còn thì đọc cả danh sách trong cùng lệnh. Đường theo tên không cập nhật trung/khong (B-7)."""
     from concurrent.futures import ThreadPoolExecutor
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
             A = client(env)
-            d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
-            items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
-            names, duplicate, none = rows_of(A, items, env, tag, repos)
+            one = one_row(A, env, tag, repos, ten, err) if ten else None
+            if one:
+                items, names = one
+                duplicate, none = {}, []
+            else:
+                d = A.req("GET", env, "/api/v1/applications")[1] or {}  # đọc đủ như app_list: Argo CD 3.4 lọc `fields` sai
+                items = {i["metadata"]["name"]: i for i in d.get("items") or [] if isinstance(i, dict) and (i.get("metadata") or {}).get("name")}
+                names, duplicate, none = rows_of(A, items, env, tag, repos)
             rows = [{**one_app(A, items[n], r), "repo": r} for r, n in names]
 
             def tree(row):
@@ -463,9 +546,8 @@ def sync_client(env: str):
     which = to_chuc.cluster(env)
     if which == "prod" and not to_chuc.cluster_url("argo", "prod"):
         raise NotSet(env)
-    if not status(which)["con_phut"]:
+    if not _held(which):
         raise SystemExit(3)
-    scope(which)
     sys.path.insert(0, str(SKILLS / "argo/scripts"))
     import argo as A
     if env.lower() not in (*A.NONPROD_ENVS, "prod"):
@@ -556,43 +638,85 @@ WHY_TEXT = {"quyen": "Your Argo account cannot read {0} of this app.", "dang-nha
             "argo": "Argo did not return the {0} of this app."}
 
 
+class _Loi(io.TextIOBase):
+    """D-130, E-A10: stderr theo luồng. Luồng đã đặt buf riêng (một phần của Why?) ghi vào buf đó; luồng khác (luồng chính, pool pod, Secret) ghi vào chung.
+    Thay sys.stderr một lần cho cả lệnh; mỗi phần đọc «HTTP 404» trong buf của chính nó, không lẫn câu của phần chạy song song."""
+
+    def __init__(self, chung: io.StringIO):
+        super().__init__()
+        self.chung, self.rieng = chung, threading.local()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, s: str) -> int:
+        return (getattr(self.rieng, "buf", None) or self.chung).write(s)
+
+
+WHY_PAR = 4  # AC-708 (D-126): metadata ∥ resource-tree ∥ events ∥ can-i; pool pod (POD_PAR) và Secret (1) mở trong phần tree khi tree về: tối đa 4 + 8 + 1
+
+
 def why_view(env: str, app: str, doc: bool = False) -> None:
     """FR-165, ba phần đầu của Why?: lần sync cuối (detail), resource không khoẻ (resource-tree), Warning 1 giờ (events). Chỉ đọc, chỉ tên, trạng thái và câu,
     không manifest hay value. Đọc app hỏng thì cả khung lỗi; resource-tree hay events hỏng (403…) thì chỉ phần đó ghi câu riêng, phần khác vẫn trả.
-    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null."""
+    Câu chưa che: cầu che rồi mới tới trang (AC-252). In một dòng JSON. doc (AC-552, app ngoài Project chỉ đọc): không hỏi can-i, quyen_xoa null.
+    AC-708: sau GET app, bốn phần đọc song song (WHY_PAR); SystemExit của skill bắt trong từng phần (D-130); ghép theo thứ tự khoá cũ khi mọi phần xong."""
+    from concurrent.futures import ThreadPoolExecutor
     err = io.StringIO()
+    loi = _Loi(err)
     try:
-        with contextlib.redirect_stderr(err):
+        with contextlib.redirect_stderr(loi):
             A = sync_client(env)
             i = read_app(A, env, app)
             k = detail(i, TEXT_RAW)
             health = ((i.get("status") or {}).get("health") or {})
             out = {"ten": k["ten"] or app, "env": env.upper(), "health": k["health"], "sync": k["sync"], "ban": k["ban"], "chu": str(health.get("message") or "")[:TEXT_RAW],
                    "op": k["op"], "hong": [], "loi_hong": "", "canh": [], "loi_canh": "", "lech": k["lech"][:WHY_MAX]}  # FR-197: Out of sync (resource lệch)
-            if k["ban"] and not k["nhieu"] and not k["chart"]:
+
+            def note():
                 with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
                     t = revision_note(A, env, app, k["ban"])
-                    out["tin"] = {"chu": t["chu"], "ai": t["ai"]}
-            out.update(pods=[], loi_pods="", secrets=[])
-            for part, path, word in (("hong", "/resource-tree", "resources"), ("canh", "/events", "events")):
-                mark = len(err.getvalue())
+                    return {"chu": t["chu"], "ai": t["ai"]}
+                return None
+
+            def tree(d):
+                nodes = d.get("nodes") or []
+                with ThreadPoolExecutor(1) as ex:  # AC-454: Secret/ExternalSecret đọc song song với pod
+                    sec = ex.submit(secret_rows, A, env, app, nodes)
+                    return {"hong": unhealthy(nodes), "pods": pod_rows(A, env, app, nodes), "secrets": sec.result()}
+
+            def part(path, word, use):
+                """Một phần: (kết quả, "") hay (None, câu lỗi). Lỗi lạ khác (KeyError…) đi ra qua result() như bản tuần tự: cả khung {"loi": "argo"}."""
+                loi.rieng.buf = buf = io.StringIO()
                 try:
-                    d = A.req("GET", env, app_path(app, path))[1] or {}
-                    if part == "hong":
-                        nodes = d.get("nodes") or []
-                        from concurrent.futures import ThreadPoolExecutor
-                        with ThreadPoolExecutor(1) as ex:  # AC-454: Secret/ExternalSecret đọc song song với pod
-                            sec = ex.submit(secret_rows, A, env, app, nodes)
-                            out.update(hong=unhealthy(nodes), pods=pod_rows(A, env, app, nodes), secrets=sec.result())
-                    else:
-                        out["canh"] = warnings(d.get("items") or [], time.time())
+                    return use(A.req("GET", env, app_path(app, path))[1] or {}), ""
                 except SystemExit as e:
-                    out["loi_" + part] = WHY_TEXT[error_kind(e.code, err.getvalue()[mark:])].format(word)
+                    return None, WHY_TEXT[error_kind(e.code, buf.getvalue())].format(word)
                 except (OSError, TypeError, AttributeError, ValueError):
-                    out["loi_" + part] = WHY_TEXT["argo"].format(word)
-            if out["loi_hong"]:
-                out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
-            out["quyen_xoa"] = None if doc else can_delete(A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
+                    return None, WHY_TEXT["argo"].format(word)
+                finally:
+                    loi.rieng.buf = None
+
+            with ThreadPoolExecutor(WHY_PAR) as ex:
+                f_tin = ex.submit(note) if k["ban"] and not k["nhieu"] and not k["chart"] else None
+                f_hong = ex.submit(part, "/resource-tree", "resources", tree)
+                f_canh = ex.submit(part, "/events", "events", lambda d: warnings(d.get("items") or [], time.time()))
+                f_xoa = None if doc else ex.submit(can_delete, A, env, i, app)  # FR-166: hỏi Argo bằng chính token này, không theo vai của Jig; doc: không can-i
+                t = f_tin.result() if f_tin else None
+                if t is not None:
+                    out["tin"] = t
+                out.update(pods=[], loi_pods="", secrets=[])
+                for part_, f in (("hong", f_hong), ("canh", f_canh)):
+                    v, msg = f.result()
+                    if msg:
+                        out["loi_" + part_] = msg
+                    elif part_ == "hong":
+                        out.update(v)
+                    else:
+                        out["canh"] = v
+                if out["loi_hong"]:
+                    out["loi_pods"] = WHY_TEXT["argo"].format("pods") if "resources" not in out["loi_hong"] else out["loi_hong"].replace("resources", "pods")
+                out["quyen_xoa"] = f_xoa.result() if f_xoa else None
         print(json.dumps(out))
     except SystemExit as e:
         print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
@@ -649,11 +773,38 @@ def secret_rows(A, env: str, app: str, nodes: list) -> list:
         es, aws = (ref or {}).get("name") or "", ""
         if es:
             with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
-                spec = manifest_of(A, env, app, es_nodes.get((ref.get("namespace") or n.get("namespace") or "", es)) or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, "ExternalSecret").get("spec") or {}
-                keys = [((x.get("extract") or {}).get("key") or "") for x in spec.get("dataFrom") or [] if isinstance(x, dict)] + [((x.get("remoteRef") or {}).get("key") or "") for x in spec.get("data") or [] if isinstance(x, dict)]
-                aws = ", ".join(dict.fromkeys(k for k in keys if k))
+                aws = aws_keys(manifest_of(A, env, app, es_nodes.get((ref.get("namespace") or n.get("namespace") or "", es)) or {**ref, "namespace": ref.get("namespace") or n.get("namespace")}, "ExternalSecret").get("spec") or {})
         rows.append({"ten": n.get("name") or "", "ns": n.get("namespace") or "", "es": es, "aws": aws[:TEXT_RAW], "uid": n.get("uid") or ""})
     return rows
+
+
+def aws_keys(spec: dict) -> str:
+    """Khoá AWS Secrets Manager trong spec của một ExternalSecret (dataFrom[].extract.key rồi data[].remoteRef.key), bỏ trùng giữ thứ tự. Không value."""
+    keys = [((x.get("extract") or {}).get("key") or "") for x in spec.get("dataFrom") or [] if isinstance(x, dict)] + [((x.get("remoteRef") or {}).get("key") or "") for x in spec.get("data") or [] if isinstance(x, dict)]
+    return ", ".join(dict.fromkeys(k for k in keys if k))
+
+
+def aws_view(env: str, app: str, es: str = "", ns: str = "", group: str = "", version: str = "") -> None:
+    """AC-707 (FR-317): khoá AWS của ExternalSecret một dòng bảng, không chạy Why?. Đủ bốn tọa độ (cầu lấy từ đệm bảng, không từ trang): 1 GET manifest ES.
+    Thiếu: GET resource-tree, chọn ES như tree_summary (es_of), rồi 1 GET ES. Lỗi đọc ES (403, 404, khác) thành aws rỗng (E-A9); lỗi cả app (đăng nhập,
+    tree 403/404) thành {"loi"}. In một dòng JSON, chỉ tên khoá, không value."""
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            A = sync_client(env)
+            if es and ns and group and version:
+                target = {"name": es, "namespace": ns, "group": group, "version": version}
+            else:
+                target, _ = es_of((A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or [])
+            aws = ""
+            if target:
+                with contextlib.suppress(SystemExit, OSError, TypeError, AttributeError, ValueError):
+                    aws = aws_keys(manifest_of(A, env, app, target, "ExternalSecret").get("spec") or {})
+        print(json.dumps({"aws": aws[:TEXT_RAW]}))
+    except SystemExit as e:
+        print(json.dumps({"loi": error_kind(e.code, err.getvalue())}))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        print(json.dumps({"loi": "argo"}))
 
 
 def can_i(A, env: str, action: str, project: str, app: str):
@@ -818,9 +969,22 @@ def rs_node(A, env: str, app: str, name: str) -> dict | None:
     return next((n for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet" and n.get("name") == name), None)
 
 
+def app_health(A, env: str, app: str) -> dict:
+    """AC-513 (FR-193): health và sync của app cho dòng đang chạy việc ghi (xoa-xem … app, một GET app khi bước đổi). Đọc hỏng thì {}: việc chờ pod vẫn theo tree."""
+    try:
+        st = read_app(A, env, app).get("status") or {}
+    except SystemExit:
+        return {}
+    return {"health": str((st.get("health") or {}).get("status") or ""), "sync": str((st.get("sync") or {}).get("status") or "")}
+
+
 def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
-    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
-    của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
+    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch (thêm `cay`: tóm tắt resource-tree cho Restart pods, một GET tree). xoa-kiem: tên đã duyệt còn đủ không
+    (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước.
+    xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON. AC-514 (FR-275): cờ --biet (ở đâu trong argv cũng được) là cầu đã biết can-i delete «yes»
+    trong ≤ 60 s: không đọc app, không hỏi can-i, co_xoa true; Argo vẫn chặn DELETE theo RBAC (403 → quyen)."""
+    known = "--biet" in rest
+    rest = tuple(x for x in rest if x != "--biet")
     err = io.StringIO()
     try:
         with contextlib.redirect_stderr(err):
@@ -834,10 +998,11 @@ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
                     x["rs"] = owner_of(n, "ReplicaSet")
                 return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
                                          "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
-                                         "cay": tree_summary(nodes)}))
-            yes = can_delete(A, env, read_app(A, env, app), app)
+                                         "cay": tree_summary(nodes), **({"app": app_health(A, env, app)} if rest[:1] == ("app",) else {})}))
+            yes = True if known else can_delete(A, env, read_app(A, env, app), app)
             if cmd == "xoa-ke-hoach":
-                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
+                tree = {"cay": tree_summary((A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or [])} if rest[:1] == ("cay",) else {}
+                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes, **tree}))
             if cmd == "xoa-kiem":
                 for kind, names in (("Secret", rest[0]), ("Pod", rest[1])):
                     check_names(A, env, app, kind, [x for x in names.split(",") if x])
@@ -938,14 +1103,18 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["why"]:  # FR-165
         why_view(sys.argv[2], sys.argv[3], sys.argv[4:5] == ["doc"])  # doc: AC-552, không can-i
         sys.exit(0)
+    if sys.argv[1:2] == ["es-aws"]:  # AC-707: env app [es ns group version]
+        aws_view(sys.argv[2], sys.argv[3], *sys.argv[4:8])
+        sys.exit(0)
     if sys.argv[1:2] == ["log"]:  # FR-165: env app ns pod container previous(0|1) tail(0 = cả log) [follow]
         log_stream(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1", int(sys.argv[8]), sys.argv[9:10] == ["follow"])
         sys.exit(0)
     if sys.argv[1:2] == ["log-dich"]:  # AC-512: env app pod -> {ns, containers}
         log_target(sys.argv[2], sys.argv[3], sys.argv[4])
         sys.exit(0)
-    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env repo…
-        app_table(sys.argv[2], sys.argv[3], sys.argv[4:])
+    if sys.argv[1:2] == ["app-bang"]:  # FR-192: tag env [--ten app] repo… (AC-706: --ten tách trước danh sách repo theo vị trí)
+        _ten = sys.argv[5] if sys.argv[4:5] == ["--ten"] and len(sys.argv) > 5 else ""
+        app_table(sys.argv[2], sys.argv[3], sys.argv[6:] if _ten else sys.argv[4:], _ten)
         sys.exit(0)
     if sys.argv[1:2] == ["app-tim"]:  # AC-550 (FR-290): tag env,env… repo… (env cùng một cụm); q không vào argv
         app_find(sys.argv[2], [e for e in sys.argv[3].split(",") if e], sys.argv[4:])

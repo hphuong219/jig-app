@@ -272,7 +272,7 @@ test('Set value and push: lưu một field rồi Push đúng secret của servic
   bam(nutCuoi()); await ngat(80);
   const luu = sau('/sm/luu').pop()[1], day = sau('/sm/day').pop()[1];
   assert.deepStrictEqual(Object.keys(luu.thay), ['eduai/sit/ai-store']); assert.match(luu.thay['eduai/sit/ai-store'].JWT_PUBLIC_KEY, /^[A-Za-z0-9+/]{43}=$/);
-  assert.deepStrictEqual(sau('/sm/day-thu').pop()[1], { env: 'SIT' });
+  assert.deepStrictEqual(sau('/sm/day-thu').pop()[1], { env: 'SIT', keys: ['eduai/sit/ai-store'] }); // AC-698
   assert.deepStrictEqual(day, { ma: 'm1', xac_nhan: 'SIT', chon: ['eduai/sit/ai-store'] });
   assert.match($$('.toast').pop().textContent, /Set JWT_PUBLIC_KEY and pushed ai-store to SIT · deploy to load/);
 });

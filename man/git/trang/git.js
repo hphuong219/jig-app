@@ -42,6 +42,7 @@ const toMr = (r, ma) => {
     pipe: r.pipeline || '', upd: mins(r.luc), state: r.trang_thai || 'opened', draft: !!r.nhap, conflicts: !!r.xung_dot, threads: r.thread || 0,
     env: env && env.bien && env.bien.length ? env.bien : null, envMissing: env && env.thieu && env.thieu.length ? env.thieu : null,
     squash: !!r.squash, delSrc: !!r.xoa_nhanh, url: r.url || '', sha: r.sha || '', gop: r.gop || '', canMerge: !!r.quyen_gop, readErr: 'loi' in r,
+    pl: r.pipeline_id > 0 ? r.pipeline_id : 0, // AC-695: id head pipeline của hàng, ngăn kéo gửi kèm để job đọc cùng vòng
   };
 };
 const DATA = { opened: null, merged: null, closed: null }; // { mrs, parts: [{ ma, ten, k }] }
@@ -481,7 +482,7 @@ function openDrawer(m, act) {
   const head = () => `<h3 class="gl-dtitle">${esc(m.title)}</h3>
       <div class="gl-dmeta">${pipeBadge(m)}<span class="badge ${m.by.length >= m.need ? 'ok' : ''}">${m.by.length} of ${m.need} approvals</span>${m.conflicts ? '<span class="badge err">Conflicts</span>' : ''}${m.threads ? `<span class="badge warn">${m.threads} unresolved threads</span>` : ''}${block && open ? `<span class="faint">· Merge blocked: ${esc(block)}</span>` : ''}</div>`;
   d.el.innerHTML = head() + '<div class="card card-pad gl-sec"><div class="gl-stages"><span class="skel" style="width:100%;height:14px"></span></div></div><div class="gl-sec"><span class="skel" style="width:60%"></span></div>';
-  return C.get(m.du_an, `/git/mr/xem?pid=${encodeURIComponent(m.pid)}&iid=${encodeURIComponent(m.iid)}`).then((k) => {
+  return C.get(m.du_an, `/git/mr/xem?pid=${encodeURIComponent(m.pid)}&iid=${encodeURIComponent(m.iid)}${m.pl > 0 ? `&pl=${encodeURIComponent(m.pl)}` : ''}`).then((k) => {
     if (k.loi) { d.el.innerHTML = head() + `<div class="callout err gl-sec">${icon('alert')}<span>${esc(k.loi)}</span></div>`; return; }
     drawDetail(d, m, k, head);
   });

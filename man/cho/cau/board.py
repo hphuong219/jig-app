@@ -3,6 +3,7 @@
 Mỗi Project của workspace một tiến trình con nguon/jenkins/waiting_read.py (JIG_DU_AN): build chờ duyệt ở mọi env có Approval (PT, UAT, PREPROD, PROD
 giao với env của Project, Q-M14), đọc cả cụm PROD (FR-172, FR-175), kèm stage và lúc dừng ở Approval (FR-176); MR cần tôi duyệt và MR tôi đã duyệt
 (FR-178). Đệm theo Project và theo nguồn (§7 PRD): Jenkins 25 giây (trang đọc lại mỗi 30 giây), GitLab tới chu kỳ nền, Refresh đọc lại cả hai.
+AC-697 (E-W4): sau ghi `forget` tăng thế hệ của (Project, nguồn); lượt đọc bắt đầu trước đó không ghi lại nguồn ấy vào đệm.
 Nguồn lỗi: dòng lỗi kèm lần đọc được gần nhất, số đếm là «?» (FR-174, như 1.22). Việc ở Project ngoài workspace lấy từ waiting.py (FR-131, 1.22).
 AC-376 (FR-236, gộp AC-361): cụm Jenkins PROD theo phép kiểm C-PROD-1 (cau.prod_access, nguồn jenkins) trong `prod`; chưa sẵn sàng thì `prod_loi`
 một dòng mỗi Project, không vào `loi`, không làm số thành «?». `prod_envs`: env của thanh thuộc cụm PROD (PROD, PREPROD khi uses = prod).
@@ -36,6 +37,7 @@ QUIET = ("san_sang", "khong_dung", "dang_kiem")  # C-PROD-1 không thành dòng 
 cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả)
 board_lock = threading.Lock()
 flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
+gen: dict[tuple[str, str], int] = {}  # AC-697 (E-W4): thế hệ theo (mã Project, nguồn); dict riêng vì drop() bỏ cả mục của cache
 
 
 @owner.on_change
@@ -45,8 +47,9 @@ def drop(code: str) -> None:
 
 
 def forget(code: str, source: str) -> None:
-    """Sau một lần ghi (duyệt build, duyệt hay merge MR): lần đọc sau của trang đọc lại nguồn đó."""
+    """Sau một lần ghi (duyệt build, merge hay đóng MR): lần đọc sau của trang đọc lại nguồn đó. Tăng thế hệ cả khi Project chưa có đệm (AC-697)."""
     with board_lock:
+        gen[(code, source)] = gen.get((code, source), 0) + 1
         (cache.get(code) or {}).pop(source, None)
 
 
@@ -86,6 +89,7 @@ def _read_once(p: dict, new: bool) -> dict:
     at, now = du_an.state(), time.time()
     with board_lock:
         have = dict(cache.get(p["ma"]) or {})
+        g0 = {s: gen.get((p["ma"], s), 0) for s, _ in SOURCES}  # AC-697: chụp cùng khối với have, trước waiting_src.read
     need = [s for s, _ in SOURCES if s not in have or have[s][0] <= now or new and now - have[s][1] >= NEW_MIN]
     if need:
         k = waiting_src.read(p["ma"], "all" if len(need) == 2 else need[0], new)
@@ -100,7 +104,8 @@ def _read_once(p: dict, new: bool) -> dict:
                 else:
                     have[s] = (now + (JENKINS_TTL if s == "jenkins" else GITLAB_TTL), now, part)
             if not at.outdated():  # Project đổi repo hay bị xoá giữa lúc đọc: không giữ kết quả cũ
-                cache[p["ma"]] = {**old, **{s: have[s] for s in need}}
+                keep = [s for s in need if gen.get((p["ma"], s), 0) == g0[s]]  # AC-697: nguồn vừa forget giữa lượt thì không ghi lại bản cũ
+                cache[p["ma"]] = {**old, **{s: have[s] for s in keep}}
     return {"ma": p["ma"], "ten": p["ten"], **{s: have[s][2] for s, _ in SOURCES},
             "doc": {s: time.strftime("%H:%M:%S", time.localtime(have[s][1])) if have[s][1] else "" for s, _ in SOURCES}}
 
