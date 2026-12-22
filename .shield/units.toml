@@ -5697,3 +5697,14 @@ title = "Cổng sj_dau.py phat-hanh đòi biên bản e2e khi tệp nguồn tron
 scope = [".sas-jig/sword/sj_dau.py", "tests/sj_dau_phat_hanh.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-736 tests/sj_dau_phat_hanh.py"
 falsifier = "sj_dau.py ở bb7dc86: sj_dau_phat_hanh.py đỏ 4/8 (commit chỉ đổi nguon/aws/sm_boto.py không nhắc mã → cổng «✓ đủ điều kiện phát hành», không đòi e2e AC-901/AC-904); bỏ lọc tests/docs đỏ 3; xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-736.md"
+
+[[unit]]
+id = "AC-746"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+title = "SECURITY.md ghi rủi ro cache .pyc ngoài bundle không ký (PYTHONPYCACHEPREFIX, AC-501) — R-7 phương án A"
+scope = ["SECURITY.md", "docs/prds/tech-debt/**"]
+receipt_cmd = "grep -q 'PYTHONPYCACHEPREFIX' SECURITY.md && grep -q 'Rủi ro đã biết và chấp nhận' SECURITY.md"
+falsifier = "SECURITY.md không nhắc PYTHONPYCACHEPREFIX hay mục rủi ro đã biết: receipt exit 1 (HEAD 64ba2b9 đỏ)"
