@@ -52,6 +52,8 @@ Bảng này sinh từ `.shield/chu.toml` bằng `python3 ../shield/chu.py sinh -
 5. **Kiểm kê cuối đợt**, trước `shield check`: chạy `nao.py soat --agent <agent>`. Cạnh nào CẦN SOÁT LẠI thì đọc đoạn mã đó rồi chọn một:
    - còn đúng: `nao.py soat --agent <agent> --canh <id> --bang-chung "<đã đọc gì>"`;
    - đã vá hay hết dùng: `nao.py cat --agent <agent> --canh <id> --ly-do "<vì sao, khi nào lấy ra>"`.
+6. **Ghi chú trong `bay.md`** (đang thử ở `jig-svc-ssh`): cuối dòng ghi `⟦còn mở|đã vá|bẫy | <tệp>::<chuỗi có đúng một lần>⟧`, chọn một trạng thái; không ghi số dòng.
+   `nao.py bay --agent <agent>` liệt kê ghi chú có mã đã đổi. Đọc lại mã rồi sửa ghi chú, hoặc xác nhận bằng `--chua "<chuỗi trong ghi chú>" --bang-chung "<đã đọc gì>"`.
 
 **Thư viện não** (`thu-vien.json` của từng agent) giữ điều đã cất.
 - **Tự mở:** `goi-y` và `giao` chỉ in tên các mục; mở đủ khi mọi thứ trong mạng đã bị loại trong ca.

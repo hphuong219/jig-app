@@ -9,6 +9,11 @@ Não của một agent nằm ở `.claude/agent-memory/<agent>/`:
 Kiểm kê: cạnh ghi các đoạn mã nó dựa vào (`tep`). Đoạn đó đổi thì `goi-y` gắn nhãn CẦN SOÁT LẠI, tới khi có người
 đọc lại mã rồi chạy `soat --canh` (còn đúng) hoặc `cat` (không còn dùng, đưa vào thư viện).
 
+Ghi chú trong `bay.md` cũng kiểm kê được. Cuối dòng ghi trạng thái và nơi nó dựa vào:
+  - 2026-12-02 [AC-318] … ⟦bẫy | man/ssh/trang/sh-term.js::<chuỗi có đúng một lần trong tệp>⟧
+Trạng thái: `còn mở` (lỗi chưa vá), `đã vá`, `bẫy` (mã cố ý như vậy). Dấu của đoạn mã nằm ở `bay.dau.json`, do
+`bay --chua … --bang-chung …` ghi. Mã đổi nghĩa là phải đọc lại, chưa phải ghi chú sai; mã không đổi cũng chưa chắc nó đúng.
+
 Hàng chờ (dự đoán chưa chấm, giả thuyết đã loại trong ca, ghi thô) nằm NGOÀI repo, vì hash cây của `shield check`
 tính cả thư mục nhớ. Các lệnh `ghi`, `soat --canh`, `cat`, `lay-ra` đổi tệp trong repo, nên chạy trước `shield check`.
 
@@ -37,6 +42,7 @@ NUA_DOI = 180          # ngày; lâu không dùng thì trọng số trôi về 0
 GIU_DU_DOAN = 30       # số dự đoán đã chấm giữ lại trên mỗi cạnh
 QUANH = 3              # số dòng trên và dưới chuỗi neo được tính vào dấu của một đoạn mã
 TRAN_MUC_LUC = 40      # số dòng mục lục; mạng lớn hơn thì chỉ in các dòng chung nhiều chữ nhất với câu hỏi
+TRANG_THAI = ("còn mở", "đã vá", "bẫy")
 TRAN_NAP = 2000        # ký tự nạp lúc agent bắt đầu
 TRAN_THO = 500         # ký tự ghi thô mỗi lượt
 # Ai được chấm ai. Tên do người gọi tự khai: chặn nhầm lẫn, không chặn được khai man.
@@ -202,6 +208,37 @@ def can_soat(c: dict) -> list[str]:
     return ra
 
 
+def doc_bay(agent: str) -> list[dict]:
+    """Ghi chú trong bay.md. Khoá là chính dòng chữ: sửa ghi chú thì phải soát lại."""
+    d = NHO / ten_hop_le(agent)
+    if not (d / "bay.md").exists():
+        raise Loi(f"{agent} chưa có bay.md")
+    so = json.loads((d / "bay.dau.json").read_text(encoding="utf-8")) if (d / "bay.dau.json").exists() else {}
+    ra = []
+    for i, dong in enumerate((d / "bay.md").read_text(encoding="utf-8").splitlines(), 1):
+        if not dong.startswith("- "):
+            continue
+        m = re.fullmatch(r"- (.*?)(?:\s*⟦(.*)⟧)?\s*", dong)
+        phan = [x.strip() for x in (m[2] or "").split(" | ")]
+        khoa_ = hashlib.sha1(dong.strip().encode()).hexdigest()[:12]
+        ra.append({"dong": i, "chu": m[1], "trang_thai": phan[0], "khoa": khoa_, "soat": so.get(khoa_),
+                   "tep": [dict(zip(("tep", "neo"), x.split("::", 1))) for x in phan[1:]]})
+    return ra
+
+
+def bay_cu(b: dict) -> list[str]:
+    """Vì sao ghi chú này phải soát lại; rỗng là không có lý do."""
+    if b["trang_thai"] and b["trang_thai"] not in TRANG_THAI:
+        return [f"trạng thái lạ «{b['trang_thai']}» (dùng: {', '.join(TRANG_THAI)})"]
+    if m := re.search(r"[\w./-]+:\d+", re.sub(r"\d\d?:\d\d", "", b["chu"])):
+        return [f"ghi số dòng «{m[0]}»: số dòng trôi rất nhanh, thay bằng tên hàm hay chuỗi neo"]
+    if not b["tep"]:
+        return []
+    if not b["soat"]:
+        return ["chưa ai soát với mã, hoặc ghi chú vừa bị sửa"]
+    return can_soat({"tep": [{**t, "dau": d} for t, d in zip(b["tep"], b["soat"]["dau"])], "soat": b["soat"]["ngay"]})
+
+
 def in_canh(c: dict, nhan: str) -> None:
     print(f"[{nhan}] {c['id']} ({c['loai']}): {c['den']}")
     for x in can_soat(c):
@@ -345,6 +382,39 @@ def soat(a) -> None:
     print(f"Đã soát {a.canh}: {len(moi)} đoạn mã.")
 
 
+def bay(a) -> None:
+    """Không có --chua: liệt kê. Có --chua: người gọi đã đọc lại mã và xác nhận ghi chú còn đúng."""
+    if not a.chua:
+        ds = [b for b in doc_bay(a.agent) if not a.tep or any(t["tep"] == a.tep for t in b["tep"])]
+        cu = [(b, bay_cu(b)) for b in ds]
+        for b, vi in cu:
+            if vi or a.tep:
+                print(f"  dòng {b['dong']} [{b['trang_thai'] or 'chưa phân loại'}] {b['chu'][:150]}")
+                for x in vi:
+                    print(f"      SOÁT LẠI: {x}")
+        print(f"{a.agent}/bay.md: {sum(bool(v) for _, v in cu)}/{len(ds)} ghi chú cần soát; "
+              f"{sum(b['trang_thai'] == 'còn mở' for b in ds)} còn mở; {sum(not b['tep'] for b in ds)} không gắn mã.")
+        return
+    if not (a.bang_chung or "").strip():
+        raise Loi("soát phải có --bang-chung: đã đọc gì, thấy gì")
+    with khoa(a.agent):
+        ds = doc_bay(a.agent)
+        trung = [b for b in ds if a.chua in b["chu"]]
+        if len(trung) != 1:
+            raise Loi(f"«{a.chua}» có trong {len(trung)} ghi chú; cần đúng một")
+        b = trung[0]
+        if not b["tep"] or b["trang_thai"] not in TRANG_THAI:
+            raise Loi(f"dòng {b['dong']} thiếu đuôi ⟦<{' / '.join(TRANG_THAI)}> | <tệp>::<chuỗi neo>⟧")
+        ds_dau = [dau(t["tep"], t.get("neo")) for t in b["tep"]]
+        for t, d in zip(b["tep"], ds_dau):
+            if d is None:
+                raise Loi(f"{t['tep']}: không có tệp, hoặc neo «{t.get('neo')}» không xuất hiện đúng một lần")
+        so = {x["khoa"]: x["soat"] for x in ds if x["soat"]}  # dấu của ghi chú đã xoá hay đã sửa thì bỏ
+        so[b["khoa"]] = {"ngay": dt.date.today().isoformat(), "boi": a.bang_chung, "dau": ds_dau}
+        ghi_nguyen_khoi(NHO / a.agent / "bay.dau.json", json.dumps(so, ensure_ascii=False, indent=1) + "\n")
+    print(f"Đã soát dòng {b['dong']}: {len(ds_dau)} đoạn mã.")
+
+
 def giao(a) -> None:
     """In khối để phiên giao việc dán vào cuối đề bài: agent hay quên tự gọi `goi-y` (đo 2026-12-22: 0/2 việc)."""
     doc_mang(a.agent)
@@ -352,6 +422,12 @@ def giao(a) -> None:
     nghia = ("nguyên nhân này được xác nhận" if a.loai == LOAI[0] else "cách này được QC cho ĐẠT ngay vòng đầu")
     print(f"## Gợi ý từ những lần trước (ca {a.ca})")
     goi_y(a)
+    if (NHO / a.agent / "bay.md").exists():
+        cu = [b for b in doc_bay(a.agent) if bay_cu(b)]
+        if cu:
+            print("Ghi chú trong bay.md mà mã đã đổi từ lần soát cuối, đọc mã trước khi tin:")
+            for b in cu:
+                print(f"  - dòng {b['dong']}: {b['chu'][:110]}")
     print(f"""
 ## Bắt buộc
 0. Đọc mục lục ở trên, mở tối đa 3 dòng giống nghĩa nhất. Không dòng nào giống thì bỏ qua, đừng gượng.
@@ -498,10 +574,39 @@ Việc nhỏ, rõ: làm thẳng, bỏ qua phần dưới. Lỗi khó hay có nhi
 4. Báo cáo nêu mã ca, dự đoán, điều đã loại. Không tự chấm mình.""")
 
 
+def nhac_sua_tep(vao: dict) -> str:
+    """Tệp vừa sửa làm ghi chú nào hết chắc? Mỗi ghi chú nhắc một lần mỗi phiên."""
+    p = Path(str((vao.get("tool_input") or {}).get("file_path") or "")).resolve()
+    if not p.is_relative_to(GOC):
+        return ""
+    tep = str(p.relative_to(GOC))
+    phien = re.sub(r"[^A-Za-z0-9_-]", "", str(vao.get("session_id") or ""))[:64] or "khong-ro"
+    so = thu_muc_cho() / f"nhac-{phien}.txt"
+    da = set(so.read_text(encoding="utf-8").split()) if so.exists() else set()
+    ra = []
+    for d in sorted(NHO.glob("*/bay.dau.json")):
+        for b in doc_bay(d.parent.name):
+            vi = [x for x in bay_cu(b) if b["soat"] and x.startswith(tep + " ")]
+            if vi and b["khoa"] not in da:
+                ra.append(f"- {d.parent.name}/bay.md dòng {b['dong']} [{b['trang_thai']}]: {b['chu'][:220]}")
+                da.add(b["khoa"])
+    if not ra:
+        return ""
+    so.write_text("\n".join(sorted(da)) + "\n", encoding="utf-8")
+    return (f"Lần sửa {tep} vừa chạm đoạn mã mà các ghi chú sau dựa vào. Kiểm xem bản sửa có vướng điều ghi chú cảnh báo không, "
+            "và ghi chú còn đúng không. Nêu các dòng hết đúng trong báo cáo.\n" + "\n".join(ra[:8]))
+
+
 def hook(a) -> None:
     """Hook không bao giờ được làm hỏng hay chặn agent: lỗi gì cũng thoát 0."""
     try:
         vao = json.load(sys.stdin)
+        if a.luc == "sua-tep":
+            chu = nhac_sua_tep(vao)
+            if chu:
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": chu}},
+                                 ensure_ascii=False))
+            return
         agent = ten_hop_le(str(vao.get("agent_type") or ""))
         if not (NHO / agent / "goc-nhin.md").exists():
             return
@@ -563,6 +668,10 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--bang-chung")
     q.add_argument("--tep", action="append", help="'<tệp>' hoặc '<tệp>::<chuỗi neo>'; lặp lại được")
     q.add_argument("--ghi-chu", help="thay dòng lưu ý của cạnh")
+    q = lenh("bay", bay, "ghi chú trong bay.md có mã đã đổi; kèm --chua để xác nhận một ghi chú còn đúng", ca=False)
+    q.add_argument("--tep", help="chỉ xem ghi chú dựa vào tệp này")
+    q.add_argument("--chua", help="chuỗi chỉ có trong ghi chú cần xác nhận")
+    q.add_argument("--bang-chung")
     q = lenh("lay-ra", lay_ra, "đưa một mục từ thư viện về mạng", ca=False)
     q.add_argument("--canh", required=True)
     q.add_argument("--bang-chung", required=True)
@@ -575,7 +684,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--ngay", type=int, default=30)
     q = con.add_parser("hook", help="gọi từ .claude/settings.json")
     q.set_defaults(ham=hook)
-    q.add_argument("luc", choices=("bat-dau", "ket-thuc"))
+    q.add_argument("luc", choices=("bat-dau", "ket-thuc", "sua-tep"))
 
     a = p.parse_args(argv)
     try:

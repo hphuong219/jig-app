@@ -269,6 +269,63 @@ class Nao(unittest.TestCase):
         self.assertEqual(len(json.loads(tep.read_text())["chu"]), nao.TRAN_THO)
         self.assertEqual(tep.stat().st_mode & 0o777, 0o600)
 
+    def bay_tam(self, dong):
+        (self.tam / "ma.js").write_text("".join(f"dong {i}\n" for i in range(40)), encoding="utf-8")
+        d = self.tam / ".claude/agent-memory/jig-svc-ssh"
+        (d / "bay.md").write_text("# Bẫy\n" + dong + "\n", encoding="utf-8")
+        return d / "bay.md"
+
+    def bay(self, *a):
+        return self.chay("bay", "--agent", "jig-svc-ssh", *a)
+
+    def sua(self, phien="p1", tep="ma.js"):
+        return self.chay("hook", "sua-tep", vao=json.dumps(
+            {"session_id": phien, "tool_input": {"file_path": str(self.tam / tep)}}))
+
+    def test_bay_soat_va_nhac(self):
+        p = self.bay_tam("- ghi chú A ⟦bẫy | ma.js::dong 20⟧\n- ghi chú B, không gắn mã")
+        self.assertIn("chưa ai soát", self.bay().stdout)
+        self.assertEqual(self.bay("--chua", "chú A").returncode, 2, "phải có bằng chứng")
+        self.assertEqual(self.bay("--chua", "ghi chú", "--bang-chung", "x").returncode, 2, "trùng hai dòng")
+        self.assertEqual(self.bay("--chua", "chú B", "--bang-chung", "x").returncode, 2, "không có neo")
+        self.assertEqual(self.bay("--chua", "chú A", "--bang-chung", "đọc rồi").returncode, 0)
+        self.assertIn("0/2 ghi chú cần soát", self.bay().stdout)
+        ma = self.tam / "ma.js"
+        ma.write_text("chèn đầu tệp\n" + ma.read_text().replace("dong 35", "khác"), encoding="utf-8")
+        self.assertIn("0/2 ghi chú cần soát", self.bay().stdout, "đổi chỗ khác hay dịch dòng thì không báo")
+        self.assertEqual(self.sua().stdout, "")
+        ma.write_text(ma.read_text().replace("dong 21", "khác"), encoding="utf-8")
+        self.assertIn("1/2 ghi chú cần soát", self.bay().stdout)
+        nhac = json.loads(self.sua().stdout)["hookSpecificOutput"]
+        self.assertEqual(nhac["hookEventName"], "PostToolUse")
+        self.assertIn("ghi chú A", nhac["additionalContext"])
+        self.assertEqual(self.sua().stdout, "", "một phiên nhắc một lần")
+        self.assertIn("ghi chú A", self.sua("p2").stdout)
+        self.assertEqual(self.sua("p3", "tep-khac.js").stdout, "")
+        self.assertIn("dòng 2: ghi chú A", self.chay("giao", "--agent", "jig-svc-ssh", "--ca", "c", "đỏ").stdout)
+        self.assertEqual(self.bay("--chua", "chú A", "--bang-chung", "đọc lại").returncode, 0)
+        p.write_text(p.read_text().replace("ghi chú A", "ghi chú A sửa"), encoding="utf-8")
+        self.assertIn("vừa bị sửa", self.bay().stdout)
+
+    def test_bay_neo_hong_trang_thai_la_so_dong(self):
+        self.bay_tam("- một ⟦bẫy | ma.js::dong⟧\n- hai ⟦xong⟧\n- ba ở sh.js:393\n- 10:30 bốn")
+        self.assertEqual(self.bay("--chua", "một", "--bang-chung", "x").returncode, 2, "neo trùng nhiều dòng")
+        ra = self.bay().stdout
+        self.assertIn("trạng thái lạ", ra)
+        self.assertIn("ghi số dòng «sh.js:393»", ra)
+        self.assertIn("3/4 ghi chú cần soát", ra)
+
+    def test_hook_sua_tep_khong_lam_hong(self):
+        for vao in ("", "{}", '{"tool_input":{"file_path":"/etc/hosts"}}', '{"tool_input":5}'):
+            r = self.chay("hook", "sua-tep", vao=vao)
+            self.assertEqual((r.returncode, r.stdout), (0, ""), vao)
+
+    def test_bay_that_gan_dung(self):
+        for p in sorted(nao.NHO.glob("*/bay.dau.json")):
+            for b in nao.doc_bay(p.parent.name):
+                self.assertIn(b["trang_thai"], nao.TRANG_THAI, b["chu"])
+                self.assertTrue(b["soat"] or not b["tep"], b["chu"])
+
     def test_nao_that_dung_khuon(self):
         thay = 0
         for p in sorted(nao.NHO.glob("*/mang.json")):
