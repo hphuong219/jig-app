@@ -1,7 +1,7 @@
 # Tech-debt Jig
 
 Lead giữ. Mỗi mục: mã gợi ý, chủ đề xuất, nguồn, cỡ. Mở thành AC khi Authority chọn làm.
-Cập nhật 2026-12-21 sau phát hành 2.4.4.
+Cập nhật 2026-12-22: đợt 1 xong AC-737..746, 748, 750 (release/2.4.4). Chờ Authority: AC-747 SSH env, việc nhỏ QC (bo_do, 2 test chập chờn, AC-128/129 retired), S-6, AC-C2 gỡ route Waiting (PRD).
 
 ## Công cụ cổng (sau khi bỏ máy .203)
 | Mục | Chủ đề xuất | Nguồn | Cỡ |

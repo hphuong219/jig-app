@@ -13,5 +13,8 @@
 - 2026-12-16 [AC-684] argoTick gọi host.getClientRects(): test DOM giả nào render màn Jenkins mà không vá Phan.prototype.getClientRects (như jenkins_cot_pipeline) sẽ TypeError bất đồng bộ. jenkins_argo.test.cjs bắt hẹn giờ Argo theo ms === ARGO_MS (30000): đổi ARGO_MS thì sửa cả chỗ đó.
 - 2026-12-16 [AC-684] Đồng hồ giả: t.mock.timers.enable({apis:['setInterval','setTimeout','Date']}) chạy được với poller + argoT (không mock setImmediate để ngat() vẫn chạy); ca AC-684 cuối jenkins_midnight.test.cjs.
 - 2026-12-21 [AC-506] Cắt theo 401/403 bị nuốt chỉ đúng khi PAUSE chặn; JIG_KIEM_LAI (Refresh) thì bản cũ đọc tiếp build sau và 200 xoá tạm ngừng → đừng cắt ở chế độ đó (review P1).
-- 2026-12-21 J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env: pool gọi need()/jenkins_of đồng thời có thể thấy dict rỗng → nạp tokens() ở luồng chính trước pool.
-- 2026-12-21 [J-P1] Có từ trước: một 401/403 ở MỘT build (lượt nền) ghi PAUSE_FILE → tạm ngừng CẢ cụm 15 phút cho mọi màn đọc nền (jenkins_cfm Guarded); Refresh (KIEM_LAI) cũ tự gỡ nhờ 200 sau.
+- 2026-12-21 J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env: pool gọi need()/jenkins_of đồng thời có thể thấy dict rỗng → nạp tokens() ở luồng chính trước pool (pool mới cũng phải làm vậy).
+- 2026-12-22 [AC-743] Mẫu `x.result() or {}`: api/json `[]` thành {} không ném; muốn dựng lỗi lạ thì dùng list khác rỗng hay chuỗi.
+- 2026-12-22 [AC-742] (thay bản 21-12) Lượt nền: 401 tạm ngừng cụm ngay; 403 chỉ tạm ngừng khi GET /me (một lần/tiến trình/cụm, _ME_OK) cũng không 200. Test đếm GET phải tính thêm /me.
+- 2026-12-22 [AC-744] rebuild()/begin() chỉ spawn run_batch: việc "sau POST trigger" (bỏ đệm, ghi log) phải đặt trong run_batch, không ở rebuild. Bỏ đệm bảng sau ghi: delete_buffer("bang", starts=True).
+- 2026-12-22 [AC-743] J.tokens() của skill TẠO devops.env mẫu nếu chưa có → Jenkins PROD thành «đã cấu hình». Gọi nó thì kiểm os.path.exists(J.ENV_FILE) trước.

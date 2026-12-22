@@ -11,3 +11,27 @@
 - 2026-12-21 [mac] Test viết trên .203 (Linux) giả định /srv có thật và đọc Project thật của máy: trên Mac đỏ giả (ssh_gitlab_login, doi_chieu_song_song). Dùng thư mục tạm, HOME tạm cả tiến trình cha.
 - 2026-12-21 [AC-717] receipt AC-717 là e2e Mac qua tailscale (.sas-jig/shield/mac.py): chạy từ Mac này đỏ vì thiếu ssh_config tailscale — môi trường, không phải mã.
 - 2026-12-21 [mac] Mac có GNU Make 3.81: check-song chạy -j1 không -O, make dừng ở test đỏ đầu (không -k) → test sau nó chưa chạy. check_song.py đã sửa theo bản make.
+- 2026-12-22 [tach_cau] Repo khởi tạo lại (D-GH-3): commit trước 8dc7ba6 (b1f37e6, 63b1244) không còn; receipt tai_moc.py AC-128/129 đỏ tất định, không phải chập chờn.
+- 2026-12-22 [argo_log] AC-259 «trùng tên -2» đỏ khi hai lần Download rơi vào hai phút (tên theo %Y%m%d-%H%M); chạy lẻ khó tái hiện.
+- 2026-12-22 [mac] Receipt mac.py e2e trỏ thẳng *_wk.sh thì đỏ «T: unbound variable»: kịch bản _wk cần vỏ _mac.sh gọi e2e_thu.sh.
+- 2026-12-22 [AC-745] Dò người chờ single-flight đã vào hẳn: cho_toi(t, "wait") (đứng ở f.done.wait), không phải "_single_flight" — luồng còn trước _flights_lock có thể thành lượt dẫn.
+- 2026-12-22 [AC-745] Ca «lùi về bản gốc» đừng đòi `is`: cài chép tốt hơn cũng hợp lệ; đòi kiểu+args và (is gốc hoặc __cause__ is gốc).
+- 2026-12-22 [song] Cây chính có diff chưa commit của chủ khác: test quét (luong_cau) đỏ vì tệp màn khác; chứng bằng bản nháp thay đúng tệp đó về HEAD.
+- 2026-12-22 [AC-741] Hồi quy cho mã màn ghi runner.memory/tạo luồng/pool phải gồm tests/luong_cau.py (D-129 L1–L6, miễn trừ đếm đúng số) — chủ màn hay quên, receipt màn không bắt.
+- 2026-12-22 [AC-738] Trang JS lượt đọc chậm: route giả trả Promise giữ lại (q.giu/q.nha), khởi bằng JIG.cho.refresh() trước thao tác ghi; tất định, không trễ thật.
+- 2026-12-22 [thu] Heredoc python có chuỗi `${…}` trong Bash bị chốt an toàn rm chặn nhầm; sửa test bằng Edit/sed -i.
+- 2026-12-22 [AC-739] Test vá hàm đọc theo tên (mr.gl.mr_row) đỏ giả khi chủ đổi sang hàm khác; giả ở ranh tiến trình con (gl.run ghi lệnh gl_cmd) thay vì vá tên hàm.
+- 2026-12-22 [AC-740] Giả lập phải giống thật: skill giả từng ném SystemExit('msg') trong khi die() thật in stderr rồi sys.exit(1); ca AC-704 neo vào chữ đó.
+- 2026-12-22 [AC-739] cho_duyet.py xoá Project bee giữa tệp (du_an.delete): ca mới cần bee phải du_an.add lại rồi xoá.
+- 2026-12-22 [AC-744] Ca «Refresh sau ghi không gộp lượt cũ»: giả runner.run theo tên lệnh, lượt bang thứ n chờ Event; ghi; Refresh trong thread join(2) — mã cũ gộp (đỏ), không cần Jenkins giả HTTP.
+- 2026-12-22 [hồi quy] Nhiều AC chưa commit trên cùng cây: đỏ hồi quy phải chạy lại trên cây «trước AC này» và HEAD sạch (git archive) để quy về đúng AC.
+- 2026-12-22 [memo] Ghi mục «vô hạn» qua runner.memo phải new=True: không có thì memo trả bản cũ còn hạn và không ghi — đột biến tốt để kiểm.
+- 2026-12-22 [AC-743] J.tokens() của skill tạo devops.env MẪU khi chưa có; mẫu làm Jenkins PROD «đã cấu hình» (Q1-P7). Mã gọi tokens() vô điều kiện → bang_mot_vong compare đỏ.
+- 2026-12-22 [AC-743] Đột biến «nạp qua J.cfg_url/J.token(key)» không giữ hành vi nếu key có trong biến môi trường (token() đọc biến trước, không gọi tokens()).
+- 2026-12-22 [AC-743] waiting_read.py đặt lại sys.path bỏ nguon/jenkins: import wf_cfm sau đó phải chèn lại đường.
+- 2026-12-22 [tech-debt] HEAD đổi giữa phiên khi lead commit AC khác: dựng bản trước bằng git show HEAD:<tệp> của đúng tệp AC, so diff --stat trước khi kết luận.
+- 2026-12-22 [AC-750] Ca «ghi chen giữa lượt đọc»: waiting_src.read giả đọc xong rồi gọi http() cầu (ThreadingHTTPServer) trước khi trả — tất định; đột biến chụp thế hệ sau đọc thì đỏ.
+- 2026-12-22 [ranh_gioi_loi] 23/24 trên HEAD sạch (ca setup node khi Argo hỏng) — có từ trước, đừng quy cho AC đang kiểm.
+- 2026-12-22 [AC-742] Cache cấp module mới trong mã cầu/jenkins_cfm: chạy tests/pham_vi.py (AC-201 đòi tên thường + dòng pham-vi.md); hồi quy theo màn dễ bỏ sót.
+- 2026-12-22 [AC-742] Cây chung có nhiều phiên LÀM song song: test đỏ giữa phiên có thể là AC khác đang sửa; dựng bản nháp trước-AC ngay lúc đó và chạy lại cuối phiên trước khi quy lỗi.
+- 2026-12-22 [check] Receipt AC tài liệu dạng grep -q bị P-FIT-J-DO chặn (bo_do.py đòi tests/… hay assert/kiem/test): dùng python3 -c assert. Lần 1 tech-debt đỏ vì AC-746.

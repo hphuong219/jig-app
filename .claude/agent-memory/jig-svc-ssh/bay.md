@@ -21,3 +21,4 @@
 - 2026-12-15 [AC-640] connect(h,cwd,'nguy') kiểm PHIEN() cả TRƯỚC và SAU hộp danger, để Phiên đóng giữa chừng không rơi sang /ssh/mo.
 - 2026-12-15 [AC-640] receipt units.toml ghi tests/ssh_midnight.test.cjs nhưng tệp thật ở man/ssh/tests/.
 - 2026-12-15 ✕ tab cuối = End on Host (sh.js:393); Detach hay Disconnect tab cuối giữ phiên Host (sh.js:403,412).
+- 2026-12-22 [R-6] Pane tmux mới lấy env TOÀN CỤC server, chụp lúc server khởi động (pty.py:467 hay ttyd terminal.py:85); sửa child_env không sạch server cũ → cần set-environment -gu

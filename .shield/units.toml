@@ -5706,7 +5706,7 @@ round_born = 1
 chu = "jig-svc-loi"
 title = "SECURITY.md ghi rủi ro cache .pyc ngoài bundle không ký (PYTHONPYCACHEPREFIX, AC-501) — R-7 phương án A"
 scope = ["SECURITY.md", "docs/prds/tech-debt/**"]
-receipt_cmd = "grep -q 'PYTHONPYCACHEPREFIX' SECURITY.md && grep -q 'Rủi ro đã biết và chấp nhận' SECURITY.md"
+receipt_cmd = "python3 -c \"t=open('SECURITY.md',encoding='utf-8').read(); assert 'PYTHONPYCACHEPREFIX' in t and 'Rủi ro đã biết và chấp nhận' in t; print('ok AC-746')\""
 falsifier = "SECURITY.md không nhắc PYTHONPYCACHEPREFIX hay mục rủi ro đã biết: receipt exit 1 (HEAD 64ba2b9 đỏ)"
 
 [[unit]]

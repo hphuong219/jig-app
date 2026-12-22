@@ -1,4 +1,5 @@
 ## Phản xạ
+- 2026-12-22 [AC-737] Trên Mac, mac.py e2e chạy tại chỗ (không ssh) trừ khi đặt SAS_JIG_SSH/SAS_JIG_MAC; biên bản có may.
 - 2026-12-21 [2.4.4] Bằng chứng check thật duy nhất là .shield/pack/1/CHECK.json (cmd, exit, ts, tree); so ts với git log để biết check có phủ commit không.
 - 2026-12-21 [2.4.4] Lead ghi việc giao QC ở <PRD>/qc/giao-viec.md; đọc trước mọi phiên của đợt.
 - 2026-12-21 [luat] Falsifier luôn kèm một đột biến giữ hành vi: test phải còn xanh (chống kiểm chữ).
@@ -9,6 +10,12 @@
 - 2026-12-21 [tang] Test .py dưới man/ khai trong TESTS tự vào make check (KT_MAN grep ^man/…\.py); tầng phát hành phải qua vỏ tests/e2e_*.sh.
 - 2026-12-21 [check] Hash cây gồm mọi tệp (cả agent-memory, qc/check.md): ghi trí nhớ và check.md TRƯỚC shield check; sau check không ghi gì.
 
+- 2026-12-22 [d129] Mã màn chạm runner.memory/Thread/pool: luôn chạy tests/luong_cau.py trong hồi quy (L3 cần dòng MIEN).
+
+- 2026-12-22 [ranh_gioi] Mọi KIỂM có mã chạm man/*/cau: chạy tests/ranh_gioi.py trong hồi quy (AC-748 nạp man.cho lười vẫn đỏ; quét cả chuỗi importlib).
+
+- 2026-12-22 [thu] Mac không có timeout: chạy lệnh qua script subprocess timeout=300 trong scratchpad (vd scratchpad/ac741/chay.py).
+
 ## Chỉ mục
 - tầng phát hành: không có mục Makefile; dùng vỏ tests/e2e_*.sh nhắc AC-n → sj_dau.py phat-hanh bước e2e đòi biên bản mac.py xanh
 - nhat-ky.md — ghi thô sau mỗi phiên
@@ -17,10 +24,8 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
-- 2026-12-21 [2.4.4] CHECK lần 2 trên 1e94ce1 + 4 test sửa chưa commit (argo_cani, doi_chieu, ssh_gitlab_login, check_song); qc/check.md ghi trước check. Kết quả: xem CHECK.json.
-- 2026-12-21 [AC-735] KIỂM ĐẠT: khối AC-735 cuối argo_cani_luot.py (16 ca), chưa commit; unit đề xuất ở qc/AC-735.md, chờ lead commit cùng argo.py/argo_xoa.py.
+- 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
+- 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.
 - 2026-12-21 [2.4.4] Còn: probe e2e_gop_cau.sh (AC-516), e2e Mac (AC-501, AC-717, các màn) trước CHẠY CHECK.
-- 2026-12-21 [AC-730] KIỂM ĐẠT, test chưa commit (dem_the_he.py mục 11, luong_cau L5); chờ lead commit cùng cau/runner.py.
-- 2026-12-21 [AC-731] KIỂM ĐẠT, test chưa commit (waiting_song_song.py mục 8, TESTS); receipt ở qc/AC-731.md.
 - 2026-12-21 [AC-732] _that.py vào tầng phát hành qua vỏ tests/e2e_sm_sso_that_mac.sh (chưa commit); chưa có biên bản mac.py — cổng phat-hanh còn ✗ e2e AC-732.
-- 2026-12-21 [AC-736] Xong, chưa commit: sj_dau.py phat-hanh kéo đơn vị có e2e theo scope đổi; test tests/sj_dau_phat_hanh.py (Makefile + tests/LOI). Lead commit.
+- 2026-12-22 [tech-debt] XÉT xong 5 mục nợ QC, chờ Authority chọn: docs/prds/tech-debt/xet/jig-svc-qc.md. mac.py/sj_dau.py/bo_do.py nay của qc (chu.toml [qc] tep).

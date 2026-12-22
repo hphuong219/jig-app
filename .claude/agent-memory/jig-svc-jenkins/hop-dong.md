@@ -6,3 +6,5 @@
 - 2026-12-08 [AC-359] Build PROD có `quyen.submit`, `ly_do.submit`, `quyen_luc` (build đã có `luc`). Không thêm kiểu vào runner.BRIDGE_ERROR (lõi).
 - 2026-12-08 [AC-373] prod_access.register('jenkins', client.prod_ready) ở man/jenkins/cau/__init__.py (cau/ và nguon/ không được nạp man/).
 - 2026-12-08 [AC-373] Trang chỉ gọi /jenkins/quyen khi cluster().cum=='prod' → so_dom.cjs/trang_thai.cjs (SIT..PREPROD) không cần đáp giả.
+- 2026-12-22 tests/cum_prod.py thuộc jig-svc-argo (chu.toml), không phải jenkins dù kiểm jenkins_cfm; tests/e2e_gop_cau.sh thì của jenkins.
+- 2026-12-22 [AC-712] Khoá single-flight của runner.memo gồm thế hệ: delete_buffer(..., starts=True) đủ để Refresh sau ghi mở lượt mới (P5 không cần loi).

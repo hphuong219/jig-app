@@ -15,3 +15,20 @@
 
 - 2026-12-21 [AC-732] Đưa sm_sso_mot_lan_that.py vào phát hành: vỏ tests/e2e_sm_sso_that_mac.sh + dòng TESTS secret mục e2e; vỏ xanh 7,9 s, JIG_BOTO_PY=/usr/bin/python3 đỏ exit 1; buoc_e2e AC-732 = ✗ «chưa chạy». Hạn chế: cổng chỉ đòi khi commit sau mốc nhắc AC-732.
 - 2026-12-21 [AC-736] LÀM AC-736 (chủ = qc): sj_dau.py phat-hanh. Từ mốc 2.4.3 cổng mới kéo 115 đơn vị, 60 ✗ e2e — đã nêu lead quyết thu hẹp.
+- 2026-12-22 [tech-debt] XÉT 5 mục (docs/prds/tech-debt/xet/jig-svc-qc.md). AC-737 S; AC-717 còn thiếu vỏ _mac.sh (T unbound). AC-736 bỏ Makefile/CHANGELOG chỉ 115→112. TEP_DO đã sửa ở D-GH-4, còn sót =,nháy,./.
+  ssh_giu/argo_log/pty_cau không tái hiện trên Mac (cả dưới tải); argo_log đỏ khi qua ranh phút (tên %H%M). tach_cau/tach_fe: mốc b1f37e6/63b1244 mất sau D-GH-3 → đề xuất retired.
+- 2026-12-22 [AC-745] KIỂM ĐẠT: dem_the_he mục 12 (9 ca), HEAD đỏ 4. luong_cau đỏ L3 argo.py:585 do diff AC-741 song song (HEAD argo.py thì xanh) — không thuộc AC-745.
+- 2026-12-22 [AC-737] LÀM (chủ=qc): mac.py tai_cho() trên Darwin; vỏ e2e_git_midnight_mac.sh (8751); receipt AC-717 đổi. tests/mac_tai_cho.py 11 ok, HEAD 8 HONG. Chưa chạy e2e AC-717 thật (git.js đang sửa dở).
+- 2026-12-22 [AC-741] KIỂM: khối AC-741 cuối argo_cani_luot.py (11 dòng); sửa 3 dòng AC-735 (con giả trả câu token mới sau bo_dem). KHÔNG ĐẠT vì luong_cau L3 (_why_stamp ghi runner.memory, chưa miễn).
+- 2026-12-22 [AC-738] KIỂM ĐẠT: 8 ca cuối cho_midnight.test.cjs (HEAD đỏ 7, giữ-hành-vi xanh). chay_test --man cho: cho_duyet đỏ 1 lần rồi xanh 3 (chủ khác sửa cau song song); waiting_song_song đỏ do diff jenkins; ranh_gioi đỏ man/git/cau/mr.py:48 (P4 git import man.cho).
+- 2026-12-22 [AC-739] KIỂM ĐẠT: cho_duyet.py viết lại CR-Waiting-Close (gl.run giả) + 6 ca AC-739; falsifier 4 biến thể + 1 giữ hành vi. Đỏ của AC khác: ranh_gioi (AC-748 man/git/cau/mr.py:48), pham_vi + jenkins_prod_tu_choi (AC-742 jenkins_cfm _ME_OK).
+- 2026-12-22 [AC-740] KIỂM ĐẠT S-2/S-4/S-7: mở rộng 3 tệp test Secrets; sửa ca AC-704 neo chữ. pham_vi/ranh_gioi đỏ do AC-742, AC-748 (xanh ở HEAD).
+- 2026-12-22 [AC-748] KIỂM KHÔNG ĐẠT: hành vi P2/P4 đúng (test mới tests/git_quen_waiting.py 12 ca, git_midnight 4 test; falsifier HEAD 6+2 đỏ; 5 đột biến đỏ, 1 giữ xanh) nhưng ranh_gioi đỏ mr.py:48 nạp man.cho. Gợi ý: thế hệ trong nguon/gitlab drop_pages, hay móc lõi kiểu owner.on_change.
+- 2026-12-22 [AC-744] KIỂM ĐẠT: man/jenkins/tests/ghi_bo_dem_bang.py (TESTS), 27 ok, falsifier đỏ 16. Hồi quy đỏ do AC khác: jenkins_prod_tu_choi, bang_mot_vong (jenkins_cfm AC-742/743), waiting_song_song F3-F5 (AC-743), ranh_gioi man/git/cau/mr.py:48 (AC-748/738).
+- 2026-12-22 [AC-741] Vòng 2 ĐẠT: luong_cau xanh; HEAD đỏ 8; M1 bỏ new=True đỏ 3; M2 ghi thẳng đỏ L3; M3 giữ hành vi xanh; probe 8 luồng song song không treo (nháp, không vào check). f201b39 nay đỏ 6 AC-735 (vòng 1 ghi 7).
+- 2026-12-22 [AC-743] KIỂM: P3 ĐẠT; P2 KHÔNG ĐẠT (tạo devops.env mẫu → bang_mot_vong đỏ). Test mới token_luong_chinh.py, replay_song_song mục 7, gia_jenkins api_than/job_than; chưa commit. waiting_song_song F3–F5 đỏ do AC-742.
+- 2026-12-22 KIỂM AC-748 v2 + AC-750: ĐẠT. Bỏ ca board.forget ném (Git không gọi board), thêm 4 ca AC-750 chen giữa lượt. pham_vi đỏ do jenkins_cfm.py (không phải 748). Nháp scratchpad/ac748v2.
+- 2026-12-22 [AC-743] KIỂM vòng 2 ĐẠT: falsifier 3 bản (trước AC, vòng 1 bỏ exists, đột biến is_file giữ); hồi quy 20 tệp Jenkins + ranh_gioi + luong_cau xanh. bien_lai từ chối tệp không chấm mã AC (bang_mot_vong).
+- 2026-12-22 [AC-742] KIỂM KHÔNG ĐẠT: 403 → /me xác nhận đúng; falsifier HEAD đỏ 5+5, bỏ khoá đỏ 1+1, giữ hành vi xanh; pham_vi đỏ jenkins_cfm:158,160. Nháp scratchpad/ac742. Reset cache test theo dạng dict, không theo tên.
+- 2026-12-22 [tech-debt] CHẠY CHECK trên 0e6ce22 (Mac); check.md ghi trước, kết quả ở CHECK.json.
+- 2026-12-22 [tech-debt] CHECK lần 1 trên 0e6ce22: ĐỎ chỉ P-FIT-J-DO AC-746 (receipt grep); 721 s; mọi test khác xanh. Chờ lead sửa units.toml rồi check lần 2.
