@@ -5337,7 +5337,7 @@ round_born = 1
 chu = "jig-svc-git"
 title = "Giảm gọi: e2e Git bỏ lượt Approve (đã gỡ ở 2.4.2)"
 scope = ["tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_wk.sh"
+receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_mac.sh"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-717; chi tiết plan/jig-svc-git.md"
 needs = ["machine"]
 
@@ -5708,3 +5708,15 @@ title = "SECURITY.md ghi rủi ro cache .pyc ngoài bundle không ký (PYTHONPYC
 scope = ["SECURITY.md", "docs/prds/tech-debt/**"]
 receipt_cmd = "grep -q 'PYTHONPYCACHEPREFIX' SECURITY.md && grep -q 'Rủi ro đã biết và chấp nhận' SECURITY.md"
 falsifier = "SECURITY.md không nhắc PYTHONPYCACHEPREFIX hay mục rủi ro đã biết: receipt exit 1 (HEAD 64ba2b9 đỏ)"
+
+[[unit]]
+id = "AC-745"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+after = ["AC-730"]
+title = "Tech-debt R-3: người chờ single-flight ném bản chép riêng của lỗi lượt dẫn, from lỗi gốc; traceback lỗi gốc không nối khung luồng chờ"
+scope = ["cau/runner.py", "tests/dem_the_he.py", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-745 tests/dem_the_he.py"
+falsifier = "runner.py bản HEAD 64ba2b9: dem_the_he.py mục 12 đỏ 4 check (4 luồng cùng một đối tượng lỗi, __cause__ None, traceback lỗi gốc có khung nguoi_cho_745); xem docs/prds/tech-debt/qc/AC-745.md"
