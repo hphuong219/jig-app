@@ -15,6 +15,10 @@ Falsifier: mã trước AC-734 (2d87e0e) đỏ các ca «bỏ đệm»; đột b
 AC-735 (khối cuối): đệm Why? 10 s (argo-why) không mang can-i của token cũ: Why? tự ghi can-i delete lúc đọc, gắn đệm chụp trước con; open_plan nap/secret
 không nạp quyen_xoa từ đệm Why?. Dán token rồi Reload/Delete Secret không bị từ chối «quyen» theo câu cũ; cùng token vẫn đi --biet (AC-514); app ngoài Project không ghi.
 Falsifier AC-735: argo.py/argo_xoa.py ở f201b39 đỏ 6 ca; đưa lại đoạn nạp ở open_plan đỏ 4; bỏ dem=dem hay chụp đệm sau con đỏ 3; ghi cả app ngoài Project đỏ 1.
+AC-741 (khối cuối): đệm Why? 10 s gắn tem token: đổi token (bỏ argo-cani) hay danh tính PROD đổi thì Why? kế đọc lại; lượt cũ đang chạy không gộp, không ghi
+đệm; cùng token giữ đệm; argo-why-ngoai (doc) không đổi; đệm chưa tem vẫn trúng. Lượt song song dùng threading.Event làm điểm hẹn.
+Falsifier AC-741: argo.py ở 37fddcd (= 3990aa4) đỏ 8 dòng; bỏ phép so danh tính đỏ 2; ghi tem bằng memo không new=True đỏ 3 (tem cũ không bao giờ thay);
+đột biến giữ hành vi (memory.pop thay delete_buffer; memo tem với 10**9 giây) xanh.
 Tầng: check (< 1 s khi xanh, không tiến trình con, không mạng). Mỗi dòng «ok» hay «SAI»; thoát 1 khi có dòng SAI."""
 from __future__ import annotations
 
@@ -270,16 +274,18 @@ try:
     # ca 1 (falsifier chính): Why? token A nói không xoá được, đệm 10 s còn; dán token B (bỏ argo-cani); Reload secrets không bị từ chối theo câu cũ
     reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
     argo.why(APP)
-    bo_dem()  # đăng nhập Argo, dán token, Setup lưu token (AC-720): bỏ argo-cani, argo-why còn
+    bo_dem()  # đăng nhập Argo, dán token, Setup lưu token (AC-720): bỏ argo-cani
+    TRA["why"] = why_tra(True)  # token B xoá được (từ AC-741 Why? đọc lại sau đổi token: con giả phải trả câu của token mới)
     for kind in ("nap", "secret"):
         CON.clear()
         k = argo_xoa.open_plan(APP, kind)
-        check(f"dán token, Why? đệm quyen_xoa false của token cũ, rồi open_plan {kind} → không từ chối quyen, con xoa-ke-hoach tự hỏi (không --biet)",
-              k.get("loi") is None and k.get("ma") and len(kh()) == 1 and "--biet" not in kh()[0] and n_why() == 0, (k, CON))
+        check(f"dán token, Why? đệm quyen_xoa false của token cũ, rồi open_plan {kind} → không từ chối quyen, con xoa-ke-hoach chạy",
+              k.get("loi") is None and k.get("ma") and len(kh()) == 1, (k, CON))
         runner.delete_buffer("argo-cani", every=True)  # lượt kind sau cũng bắt đầu với đệm can-i trống
     reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
     argo.why(APP)
     bo_dem()
+    TRA["why"] = why_tra(True)
     argo_xoa.open_plan(APP, "nap")
     check("sau ca 1: đệm argo-cani mới giữ câu của token mới (True), không phải False của Why? cũ", get() is True, get())
 
@@ -312,8 +318,9 @@ try:
     check("Why? bỏ đệm argo-cani giữa con → câu false không vào đệm mới, lượt vẫn trả quyen_xoa của nó", get() is None and w.get("quyen_xoa") is False, (get(), w))
     TRONG.clear()
     CON.clear()
+    TRA["why"] = why_tra(True)  # token mới xoá được
     k = argo_xoa.open_plan(APP, "nap")
-    check("rồi open_plan nap (Why? từ đệm của lượt đó) → không quyen, con tự hỏi", k.get("ma") and n_why() == 0 and "--biet" not in kh()[0], (k, CON))
+    check("rồi open_plan nap → không từ chối theo câu của lượt cũ, con xoa-ke-hoach chạy", k.get("loi") is None and k.get("ma") and len(kh()) == 1, (k, CON))
 
     # ca 5: PROD — Sign in PROD người khác (đổi danh tính + memory.clear)
     reset35(why=why_tra(False), **{"xoa-ke-hoach": KH})
@@ -344,8 +351,104 @@ try:
     TRA["why"] = why_tra(True)
     argo.why(APP, True)
     check("mục học từ 403 (delete False) không bị Why? quyen_xoa true đè", get() is False, get())
+
+    # ══ AC-741: đệm Why? 10 s (argo-why:<app>) gắn tem token: đổi token (bỏ argo-cani, hay danh tính PROD đổi) thì lần mở Why? kế đọc lại ══
+    AC = "AC-741"
+    TOK = {"q": False}  # câu quyen_xoa mà «token hiện hành» của con giả trả
+    HEN = {"vao": threading.Event(), "di": threading.Event(), "chan": False}
+
+    def why_tok(_p):
+        q = TOK["q"]  # chụp lúc con bắt đầu: lượt bị chặn trả câu của token lúc nó mở
+        if HEN["chan"]:
+            HEN["chan"] = False
+            HEN["vao"].set()
+            HEN["di"].wait(5)
+        return why_tra(q)
+
+    def dem_why(app=APP):
+        with du_an.guard:
+            hit = runner.memory.get(runner.counter_lock("argo-why:" + app))
+        return hit[1].get("quyen_xoa") if hit and isinstance(hit[1], dict) else "vang"
+
+    # ca 1 (falsifier): token A trả False, dán token B (bỏ argo-cani), con giả sang True, mở Why? lại trong 10 s → đọc lại
+    TOK["q"] = False
+    reset35(why=why_tok)
+    w1 = argo.why(APP)
+    bo_dem()
+    TOK["q"] = True
+    w2 = argo.why(APP)
+    check("đổi token rồi mở Why? trong 10 s → con why chạy lại, quyen_xoa của token mới (True, không câu từ chối)",
+          w1.get("quyen_xoa") is False and n_why() == 2 and w2.get("quyen_xoa") is True and w2.get("quyen_xoa_cau") == "", (w1.get("quyen_xoa"), w2.get("quyen_xoa"), n_why()))
+    check("đổi token: đệm can-i chung mang câu của token mới", get() is True, get())
+    w3 = argo.why(APP)
+    check("sau lần đọc lại, cùng token: Why? kế trúng đệm (không thêm con)", n_why() == 2 and w3.get("quyen_xoa") is True, n_why())
+
+    # ca 2: cùng token, mở Why? hai lần liền → một con
+    TOK["q"] = False
+    reset35(why=why_tok)
+    a, b = argo.why(APP), argo.why(APP)
+    check("cùng token: Why? hai lần liền → con why một lần, cùng kết quả", n_why() == 1 and a.get("quyen_xoa") is False and b.get("quyen_xoa") is False, n_why())
+
+    # ca 3: lượt Why? của token cũ đang chạy lúc đổi token: request sau không gộp vào nó; lượt cũ xong sau không ghi đè đệm
+    TOK["q"] = False
+    reset35(why=why_tok)
+    HEN["vao"].clear()
+    HEN["di"].clear()
+    HEN["chan"] = True
+    out: dict = {}
+    t1 = threading.Thread(target=lambda: out.__setitem__("a", argo.why(APP)), daemon=True)
+    t1.start()
+    vao = HEN["vao"].wait(5)
+    bo_dem()
+    TOK["q"] = True
+    t2 = threading.Thread(target=lambda: out.__setitem__("b", argo.why(APP)), daemon=True)
+    t2.start()
+    t2.join(2)  # gộp vào lượt cũ thì B chờ A (đang chặn) → chưa xong
+    b_rieng = "b" in out
+    HEN["di"].set()
+    t1.join(5)
+    t2.join(5)
+    check("lượt cũ đang chạy: Why? sau đổi token chạy con riêng (không gộp), trả quyen_xoa của token mới",
+          vao and b_rieng and n_why() == 2 and (out.get("b") or {}).get("quyen_xoa") is True, (vao, b_rieng, n_why(), out.get("b")))
+    check("lượt cũ xong sau: vẫn trả câu của nó, không đè đệm argo-why (đệm là bản của lượt mới)",
+          (out.get("a") or {}).get("quyen_xoa") is False and dem_why() is True, ((out.get("a") or {}).get("quyen_xoa"), dem_why()))
+    CON.clear()
+    w = argo.why(APP)
+    check("sau ca lượt cũ: Why? kế trúng đệm của token mới, không thêm con", n_why() == 0 and w.get("quyen_xoa") is True, (n_why(), w.get("quyen_xoa")))
+
+    # ca 4: PROD — danh tính đổi (Sign in PROD người khác) mà argo-cani không bị bỏ → Why? đọc lại
+    TOK["q"] = False
+    reset35(why=why_tok)
+    argo.why(PAPP)
+    WHO["ai"] = "minh@cfm"  # chỉ đổi danh tính, không memory.clear, không bỏ argo-cani
+    TOK["q"] = True
+    w = argo.why(PAPP)
+    check("PROD: danh tính đổi → Why? đọc lại, quyen_xoa của người mới", n_why() == 2 and w.get("quyen_xoa") is True, (n_why(), w.get("quyen_xoa")))
+    argo.why(PAPP)
+    check("PROD: cùng danh tính → Why? kế trúng đệm", n_why() == 2, n_why())
+
+    # ca 5: app ngoài Project (doc, AC-552) không đổi: đệm argo-why-ngoai giữ qua đổi token, không can-i, không tem
+    OUT = "sit-ngoai-x"
+    TOK["q"] = False
+    reset35(why=lambda p: {**why_tok(p), "ten": OUT})
+    with du_an.guard:
+        runner.memory[runner.counter_lock("argo-ngoai")] = (float("inf"), {OUT: ("SIT", time.time())})
+    argo.why(OUT, doc=True)
+    bo_dem()
+    w = argo.why(OUT, doc=True)
+    with du_an.guard:
+        tem = [k for k in runner.memory if "argo-why-tem" in str(k)]
+    check("doc: đổi token không bỏ đệm argo-why-ngoai (một con), không con can-i, không tem",
+          n_why() == 1 and w.get("ngoai") is True and w.get("quyen_xoa") is None and all(c[0] == "why" for c in CON) and not tem, (n_why(), CON, tem))
+
+    # ca 6: đệm argo-why có sẵn mà chưa có tem (lần đầu sau memory.clear, test cũ ghi thẳng) → vẫn trúng đệm
+    reset35(why=why_tok)
+    with du_an.guard:
+        runner.memory[runner.counter_lock("argo-why:" + APP)] = (time.time() + 10, why_tra(True))
+    w = argo.why(APP)
+    check("đệm argo-why có sẵn, chưa tem → trúng đệm, không con", n_why() == 0 and w.get("quyen_xoa") is True, (n_why(), w))
 finally:
     shutil.rmtree(T, ignore_errors=True)
 
-print(f"\n{'SAI ' + str(bad) if bad else 'ok'}: argo_cani_luot (AC-734, AC-735)")
+print(f"\n{'SAI ' + str(bad) if bad else 'ok'}: argo_cani_luot (AC-734, AC-735, AC-741)")
 sys.exit(1 if bad else 0)

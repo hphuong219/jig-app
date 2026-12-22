@@ -5763,3 +5763,15 @@ chu = "jig-svc-secret"
 scope = ["nguon/aws/sso.py", "nguon/aws/sm_boto.py", "doi_chieu_env.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-740 man/secret/tests/sm_mo_man.py man/secret/tests/sm_sso_mot_lan.py man/secret/tests/doi_chieu_song_song.py"
 falsifier = "Mã trước AC-740: lượt sts chủ ném để bản ghi treo ở _sts_bay (lần sau không ghi bản nhớ, _sts_run chạy 3 lần); probe ném lại ValueError/TypeError của một profile (không dòng {\"p\"}); die() của skill cho loi \"1\" ở cả main và main_node"
+
+[[unit]]
+id = "AC-741"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-735"]
+title = "Tech-debt: đệm Why? 10 s gắn tem token (argo-cani + danh tính); đổi token thì Why? kế đọc lại, lượt cũ không ghi đệm"
+scope = ["man/argo/cau/argo.py", "man/argo/tests/**", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-741 man/argo/tests/argo_cani_luot.py"
+falsifier = "argo.py ở 3990aa4: argo_cani_luot.py đỏ 8 dòng AC-741 (Why? trả quyen_xoa của token cũ trong 10 s); bỏ so danh tính đỏ 2 ca PROD; memo tem không new=True đỏ 3; ghi thẳng runner.memory đỏ luong_cau L3; xem docs/prds/tech-debt/qc/AC-741.md"
