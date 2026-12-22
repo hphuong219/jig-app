@@ -31,3 +31,5 @@ metadata:
 - 2026-12-15 [AC-636] Không chạy fork trong e2e (cổng 8311, ~/.config/jig-fork, Keychain thật); fork thử tay.
 ## Cổng sas-jig
 - 2026-12-03 Thử bo_do nhanh: goc scratch có `.shield/units.toml` + tệp test, gọi `bo_do.do_phep_do(Path(goc))`.
+## Quét CVE
+- 2026-12-22 OSV querybatch đủ (không có osv-scanner/pip-audit); Sparkle: ecosystem SwiftURL, tên `github.com/sparkle-project/Sparkle` không `https://` (có https ra rỗng). Thử bản lỗi trước khi tin «sạch».
