@@ -39,3 +39,5 @@
 - 2026-12-22 [FR-319 đợt 1 cầu] KIỂM: 754/755/756/759 ĐẠT, 760 KHÔNG ĐẠT vì tests/ssh_luu.py AC-32 đỏ (chữ nhật ký tiếng Việt mới ở files.py ngoài LOG_FILE). Test mới ssh_len_thu_muc.py (220 ca, 4 shell, 4,9 s) + tests/gia_ssh.py; 18 đột biến đỏ, 2 giữ xanh (scratchpad/ac755/dot_bien.py). Báo cáo qc/dot1-cau.md.
 - 2026-12-22 [AC-760 vòng 2] ĐẠT: chữ nhật ký sang tiếng Anh, sửa chữ kỳ vọng ssh_len_thu_muc.py, ssh_luu AC-32 xanh; đột biến scratchpad/ac760v2/db.py (ssh_luu ~43 s mỗi lượt: chạy nền).
 - 2026-12-22 [FR-319 hồi quy] Authority cho chạy: 26 tệp node 552 xanh, 5 skip có sẵn (cong_cu_trang, Setup 1.22), ranh_gioi + 9 receipt xanh. hoi_quy.py không in skip: nhớ đếm riêng.
+- 2026-12-22 [FR-319] CHẠY CHECK trên 0c74a4a; do.py chạy lẻ trước (vài giây) bắt lỗi units.toml sớm, đỡ một lượt 12 phút.
+- 2026-12-22 [FR-319] CHECK lần 1 đỏ giả do máy ngủ 292 s; lần 2 chạy dưới caffeinate, kết quả ở CHECK.json.

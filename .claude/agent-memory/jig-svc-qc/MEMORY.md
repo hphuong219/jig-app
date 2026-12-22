@@ -26,7 +26,7 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
-- 2026-12-22 [FR-319] Đợt 1 cầu, đợt 2 trang ĐẠT, hồi quy + receipt xanh. Còn: khối unit (qc/dot1-cau.md, dot2-trang.md) vào units.toml, CHẠY CHECK, e2e WK ở phát hành.
+- 2026-12-22 [FR-319] CHECK chạy trên 0c74a4a: kết quả ở CHECK.json, đỏ thì xem qc/check.md. Còn: viết e2e tests/e2e_ssh_len_thu_muc_wk.sh cho tầng phát hành.
 - 2026-12-22 [AC-762] Việc riêng QC: sửa SPUUpdater giả trong tests/wk_cua_so_ws.swift (bộ lái AC-208 hỏng sẵn).
 - 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.

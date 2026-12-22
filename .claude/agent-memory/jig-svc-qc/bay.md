@@ -44,3 +44,4 @@
 - 2026-12-22 [thu] tests/duong_ghi_cau.py không phải test: là cầu chờ stdin cho duong_ghi.test.cjs; chạy trần qua subprocess không đóng stdin là treo.
 - 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py: sys.path.append (cuối), không insert(0) — tests/do_may.py che do_may gốc, vỡ import cau.config.
 - 2026-12-22 [thu] Script đột biến phải khôi phục tệp trong finally: assert hỏng giữa vòng để lại đột biến trên đĩa, lần chạy sau đọc nhầm làm gốc.
+- 2026-12-22 [check] Máy ngủ giữa lúc check làm sm_midnight.py:728 (AC-355, 128..130 phút) đỏ giả; soi `pmset -g log`. Nên sửa: put_cache("aeh") lại ngay trước ca.

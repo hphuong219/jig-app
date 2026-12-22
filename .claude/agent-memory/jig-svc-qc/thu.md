@@ -11,3 +11,4 @@
 - 2026-12-22 [thu] zsh không tách từ $T: dùng ${=T} khi truyền danh sách test; diff -r cả cây trong scratchpad chậm >2 phút — so riêng tệp.
 - 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có dòng `// GHEP: app/main.swift <khối>` chạy qua bien_lai (tự dịch, ~3 s); falsifier = cây nháp chỉ app/, tools/bien_lai.py, tests/<x>.swift.
 - 2026-12-22 [thu] Typecheck cả main.swift: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 -F ~/.cache/jig/sparkle-2.10.1 app/main.swift (1,4 s).
+- 2026-12-22 [check] Chạy cổng dài bằng `caffeinate -i python3 .shield/core/shield.py check`; đừng nối lệnh sau nó, mã thoát của task nền sẽ là của lệnh cuối.
