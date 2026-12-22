@@ -5805,3 +5805,13 @@ chu = "jig-svc-jenkins"
 scope = ["jenkins_cfm.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-742 man/jenkins/tests/jenkins_prod_tu_choi.py man/jenkins/tests/waiting_song_song.py"
 falsifier = "jenkins_cfm.py ở 991727b (403 luôn tạm ngừng, không hỏi /me): jenkins_prod_tu_choi đỏ 5 dòng AC-742, waiting_song_song đỏ 5; bỏ _ME_LOCK: đỏ ca 6 / pool (nhiều /me)"
+
+[[unit]]
+id = "AC-747"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-ssh"
+scope = ["man/ssh/cau/remote_run.py", "man/ssh/cau/pty.py", "man/ssh/cau/terminal.py", "man/ssh/cau/finder.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_bien_app.py", "man/ssh/tests/TESTS", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-747 man/ssh/tests/ssh_bien_app.py"
+falsifier = "mã trước AC: server tmux, pane, khung xem, ttyd, ssh ngầm mang PYTHONPYCACHEPREFIX/JIG_SO/DEVOPS_TOOL_HOME/JIG_SKILLS (đỏ 17); clean_env trả os.environ đỏ 14; bỏ scrub ở start_session/start_ttyd đỏ ca server cũ"

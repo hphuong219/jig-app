@@ -35,3 +35,5 @@
 - 2026-12-22 [AC-742] Cache cấp module mới trong mã cầu/jenkins_cfm: chạy tests/pham_vi.py (AC-201 đòi tên thường + dòng pham-vi.md); hồi quy theo màn dễ bỏ sót.
 - 2026-12-22 [AC-742] Cây chung có nhiều phiên LÀM song song: test đỏ giữa phiên có thể là AC khác đang sửa; dựng bản nháp trước-AC ngay lúc đó và chạy lại cuối phiên trước khi quy lỗi.
 - 2026-12-22 [check] Receipt AC tài liệu dạng grep -q bị P-FIT-J-DO chặn (bo_do.py đòi tests/… hay assert/kiem/test): dùng python3 -c assert. Lần 1 tech-debt đỏ vì AC-746.
+- 2026-12-22 [AC-747] Test vá subprocess.Popen toàn cục (ssh_luu) vỡ khi mã thêm subprocess.run (run dùng Popen làm context manager): vá cả run trong khối đó.
+- 2026-12-22 [AC-747] Env pane tmux = env toàn cục server lúc tạo pane, không lấy env client: gỡ biến phải chạy TRƯỚC new-session, không phải sau.

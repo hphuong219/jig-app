@@ -32,3 +32,4 @@
 - 2026-12-22 [AC-742] KIỂM KHÔNG ĐẠT: 403 → /me xác nhận đúng; falsifier HEAD đỏ 5+5, bỏ khoá đỏ 1+1, giữ hành vi xanh; pham_vi đỏ jenkins_cfm:158,160. Nháp scratchpad/ac742. Reset cache test theo dạng dict, không theo tên.
 - 2026-12-22 [tech-debt] CHẠY CHECK trên 0e6ce22 (Mac); check.md ghi trước, kết quả ở CHECK.json.
 - 2026-12-22 [tech-debt] CHECK lần 1 trên 0e6ce22: ĐỎ chỉ P-FIT-J-DO AC-746 (receipt grep); 721 s; mọi test khác xanh. Chờ lead sửa units.toml rồi check lần 2.
+- 2026-12-22 [AC-747] KIỂM KHÔNG ĐẠT: scrub_server_env ở pty.py:470 chạy sau new-session → tab đầu Host mới trên server cũ còn biến 2.4.4. Thử chuyển scrub lên đầu try: xanh. Test mới ssh_bien_app.py; vá đồ giả ssh_luu.py. Nháp scratchpad/ac747.

@@ -15,7 +15,7 @@ from pathlib import Path
 import do_may
 
 from cau import config, tools
-from man.ssh.cau import files, host_tmux, mac_tmux, machines
+from man.ssh.cau import files, host_tmux, mac_tmux, machines, remote_run
 
 
 TTYD = do_may.path_of("ttyd")  # launchd không có /opt/homebrew trong PATH: bộ dò của FR-83
@@ -78,16 +78,32 @@ def terminal_command(host: str, directory: str = "", claude: bool | str = False,
     return terminal_command(host, directory, claude, via_file=True, login=login) if inline and len(command.encode()) > PTY_COMMAND_MAX else command
 
 
+def scrub_server_env() -> None:
+    """AC-747: pane mới lấy env toàn cục của server tmux, chụp lúc server khởi động. Server dựng từ bản cũ (hay trước khi lọc) còn biến của app:
+    gỡ bằng set-environment -gu, chỉ khi giá trị là của Jig (remote_run.app_value). Pane đang sống giữ env cũ. Server chưa chạy thì thôi."""
+    names = remote_run.app_env_names()
+    try:
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "show-environment", "-g"], capture_output=True, text=True, timeout=5)
+        if r.returncode:
+            return
+        gone = [k for k, eq, v in (line.partition("=") for line in r.stdout.splitlines()) if eq and k in names and remote_run.app_value(k, v)]
+        if gone:
+            subprocess.run([config.TMUX, "-L", config.SSH_SOCK, *sum(([";", "set-environment", "-gu", k] for k in gone), [])[1:]], capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def start_ttyd(port: int, code: str, host: str, expire: int, limit: int, directory: str = ""):
     config.SSH_CONTROL_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     mac_tmux.timer_file(host).write_text(mac_tmux.script_timer(host, code), encoding="utf-8")
     command = terminal_command(host, directory if directory.startswith("/") and files.valid_path(directory) else "")
+    scrub_server_env()  # server đã chạy từ bản cũ: new-session -A nối vào server đó, env toàn cục không theo ttyd
     p = subprocess.Popen([TTYD, "-i", "127.0.0.1", "-p", str(port), "-b", "/" + code, "-O", "-W", "-t", "scrollback=0", "-t", "fontSize=13", "-t", "fontFamily=Menlo,monospace",  # scrollback trước fontSize: đổi font mới fit lại, và tmux giữ lịch sử nên xterm không cần chừa chỗ thanh cuộn
                           "-t", "disableLeaveAlert=true", "-t", "macOptionClickForcesSelection=true", "-t", "altClickMovesCursor=false", "-t", "disableResizeOverlay=true", "-t", "minimumContrastRatio=4.5",
                           config.TMUX, "-u", "-L", config.SSH_SOCK, "new-session", "-A", "-s", machines.session_name(host), "-n", "t", command, ";", "set", "status", "off", ";", "set", "mouse", "on",
                           # Chuỗi này chạy mỗi lần nối vào: Phiên đang sống của bản cũ cũng nhận, không phải giết. Phiên chỉ có khi trang nối vào nên bộ hẹn phải đặt ở đây.
                           ";", "set", "prefix", "None", *config.SSH_WHEEL, *config.SSH_COPY_BINDINGS, ";", *host_tmux.HOST_MARK_HOOK, ";", "run-shell", "-b", mac_tmux.timer_command(host, "mo", expire, limit)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=remote_run.clean_env())
     for _ in range(30):
         if p.poll() is not None:
             return None

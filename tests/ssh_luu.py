@@ -485,10 +485,11 @@ with tempfile.TemporaryDirectory() as d:
             return None
     C.SSH_CONTROL_DIR = Path(d)
     C.subprocess.Popen = lambda a, **k: write.append(a) or P()
-    orig_conn = C.socket.create_connection
+    orig_conn, orig_run = C.socket.create_connection, C.subprocess.run
     C.socket.create_connection = lambda *a: type("S", (), {"close": lambda s: None})()
+    C.subprocess.run = lambda a, **k: subprocess.CompletedProcess(a, 1, "", "")  # AC-747: start_ttyd hỏi env toàn cục của server tmux (show-environment -g); không có server
     C.start_ttyd(1, "ma", "h", 100, 50)
-    C.subprocess.Popen, C.SSH_CONTROL_DIR, C.socket.create_connection = orig_popen, orig_ctl, orig_conn
+    C.subprocess.Popen, C.SSH_CONTROL_DIR, C.socket.create_connection, C.subprocess.run = orig_popen, orig_ctl, orig_conn, orig_run
     command = write[0]
     i = command.index("prefix")
     check("AC-21", "Ctrl+B không phải tiền tố của tmux, áp dụng mỗi lần nối vào", command[i - 2:i + 2] == [";", "set", "prefix", "None"])

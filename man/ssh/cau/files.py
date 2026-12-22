@@ -169,7 +169,7 @@ def ssh_fetch_serve(x, code: str) -> None:
         return x._json({"loi": "This download link has expired."}, 404)
     parent, _, name = v["duong"].rstrip("/").rpartition("/")
     command = f"cd -- {shlex.quote(parent or '/')} && tar -czf - {shlex.quote('./' + name)}" if v["thu_muc"] else f"cat -- {shlex.quote(v['duong'])}"
-    p = subprocess.Popen(remote_run.ssh_commands(v["host"], command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(remote_run.ssh_commands(v["host"], command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=remote_run.clean_env())
     rest = b""
     hook = f"\n{config.SSH_HOOK}\n".encode()
     try:
@@ -225,7 +225,7 @@ def ssh_upload(x) -> dict:
                                             f"t=\"$d/.fa-len.$$\"; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
                                             f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {{ echo '{config.SSH_BRIDGE}Transfer was incomplete. The file was not changed.' >&2; exit 3; }}; "
                                             f"if [ -e \"$f\" ]; then cp \"$f\" \"$t.cu\" || exit 3; cat \"$t\" > \"$f\" || {{ cat \"$t.cu\" > \"$f\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$f\" || exit 3; fi"),
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=remote_run.clean_env())
     broken_set = p is None
     while child:
         k = x.rfile.read(min(65536, child))

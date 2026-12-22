@@ -46,3 +46,5 @@ man/ssh/tests/ssh_claude_nguy.py
 man/ssh/tests/ssh_gitlab_login.py
 man/ssh/tests/ssh_gitlab_login.test.cjs
 tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất
+# AC-747 (tech-debt R-6): server tmux, pane, PTY khung xem, ttyd, ssh ngầm không mang biến của app; gỡ biến Jig khỏi server tmux cũ
+man/ssh/tests/ssh_bien_app.py

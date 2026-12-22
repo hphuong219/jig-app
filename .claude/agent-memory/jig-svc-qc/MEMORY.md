@@ -24,6 +24,7 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
+- 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
 - 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.
 - 2026-12-21 [2.4.4] Còn: probe e2e_gop_cau.sh (AC-516), e2e Mac (AC-501, AC-717, các màn) trước CHẠY CHECK.

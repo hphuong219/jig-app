@@ -27,7 +27,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 
 from cau import config
-from man.ssh.cau import files, host_tmux, mac_tmux, machines, terminal
+from man.ssh.cau import files, host_tmux, mac_tmux, machines, remote_run, terminal
 
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"  # RFC 6455 mục 1.3
@@ -204,7 +204,7 @@ def upgrade_refusal(headers, allowed_host: set, allowed_origin: set) -> str:
 # --- PTY ---
 
 def child_env() -> dict:
-    env = {**os.environ, "TERM": "xterm-256color"}  # như ttyd đặt cho tiến trình con
+    env = remote_run.clean_env(TERM="xterm-256color")  # như ttyd đặt cho tiến trình con; AC-747: không mang biến của app
     env.pop("TMUX", None)
     return env
 
@@ -463,6 +463,7 @@ def start_session(host: str, code: str, expire: int, limit: int, directory: str 
     command = terminal.terminal_command(host, directory if directory.startswith("/") and files.valid_path(directory) else "")
     s = "=" + base + ":"  # đích pane của set-option, như view_options
     try:
+        terminal.scrub_server_env()  # AC-747: server dựng từ bản cũ còn biến của app trong env toàn cục; phải trước new-session để pane đầu không mang biến cũ
         if subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "has-session", "-t", "=" + base], capture_output=True, timeout=5).returncode:
             r = subprocess.run(tmux("new-session", "-d", "-s", base, "-n", "t", "-x", "120", "-y", "40", command), capture_output=True, timeout=5, env=child_env())
             if r.returncode:
