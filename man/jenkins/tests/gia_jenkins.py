@@ -10,6 +10,8 @@ srv.steps {"env/repo#n": {id, submitter}} (bước input đang PAUSED), srv.x_je
 AC-691: last() (bảng) trả cause có shortDescription và InterruptedBuildAction như api/json của build; srv.trees (tree= của lời gọi bảng),
 srv.tre (giây trễ mỗi GET), srv.moc [(bắt đầu, xong, đường)]; build có "xoa": True thì mọi đường của build trả 404.
 AC-692: build có "replay_ma": <mã HTTP> thì GET {build}/replay/ trả mã đó (các đường khác của build vẫn 200).
+AC-743: build có "api_than": <JSON> thì GET {build}/api/json trả thân đó với mã 200 (list, dict: JSON; chuỗi: gửi thô, vd "{hong" là JSON hỏng).
+AC-743: srv.job_than {(env, repo): <JSON>} thì GET {job}/api/json trả thân đó (cùng luật).
 Không mạng ngoài 127.0.0.1."""
 
 from __future__ import annotations
@@ -119,6 +121,7 @@ class Gia:
         self.cam: set = set()  # env có thư mục Blue Ocean trả 403
         self.lock = threading.RLock()
         self.trees: list[str] = []  # AC-691 (E-J15): tham số tree= của mỗi lời gọi bảng (thư mục env)
+        self.job_than: dict = {}  # AC-743: (env, repo) → thân lạ của api/json job
         self.tre = 0.0  # AC-691: giây trễ mỗi GET (đo số vòng)
         self.moc: list[tuple[float, float, str]] = []  # AC-691: (bắt đầu, xong, đường) mỗi GET, ghi trước khi trả lời
         self.httpd = None
@@ -252,6 +255,8 @@ class Gia:
                 if rest == [""]:  # AC-602: trang HTML của job (đường B); Build with Parameters khi có quyền start
                     return self.send(200, gia.page([(jp, "Status")] + ([(jp + "build?delay=0sec", "Build with Parameters")] if gia.can(repo, "start") else [])), "text/html")
                 if rest[:2] == ["api", "json"]:
+                    if (env, repo) in gia.job_than:  # AC-743
+                        return self.send(200, gia.job_than[(env, repo)])
                     return self.send(200, {"nextBuildNumber": bs[-1]["number"] + 1, "lastBuild": {"number": bs[-1]["number"]}, "inQueue": False,
                                            "builds": [{"number": b["number"], "url": gia.url + gia.job_path(env, repo) + f"{b['number']}/",
                                                        "actions": [{"causes": [{"shortDescription": b["cause"]}]}]} for b in reversed(bs)]})
@@ -265,6 +270,8 @@ class Gia:
                 if sub == [""]:  # AC-602: trang HTML của build; Replay khi có Configure
                     bp = jp + f"{b['number']}/"
                     return self.send(200, gia.page([(bp, "Status")] + ([(bp + "replay", "Replay")] if gia.can(repo, "configure") else [])), "text/html")
+                if sub[:2] == ["api", "json"] and "api_than" in b:  # AC-743: thân api/json lạ (không phải dict)
+                    return self.send(200, b["api_than"])
                 if sub[:2] == ["api", "json"]:
                     acts = [{"_class": "hudson.model.CauseAction", "causes": [{"_class": "x", "shortDescription": b["cause"], "userId": "tester", "userName": "Tester"}]}]
                     if b["ngat"]:

@@ -272,6 +272,20 @@ def run_part(src: str, fn, out: dict) -> None:
         out["build"].sort(key=lambda x: x.get("cho_tu") or 0)
 
 
+def load_tokens() -> None:
+    """AC-743 (P2): J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env, nên luồng song song có thể thấy dict rỗng
+    (need() thoát, nguồn đó báo DEAD dù có token). Nạp một lần ở luồng chính trước pool; không sửa skill (D-131).
+    Lỗi đọc tệp không chặn ở đây: nguồn nào cần token sẽ tự báo lỗi của nó trong run_part.
+    Vòng 2: chỉ gọi khi devops.env đã có — tokens() tạo tệp mẫu nếu chưa có (token từ biến/Keychain), làm Jenkins PROD thành «đã cấu hình»."""
+    fn = getattr(J, "tokens", None)
+    env_file = getattr(J, "ENV_FILE", None)
+    if callable(fn) and env_file and os.path.exists(env_file):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def read(which: str) -> dict:
     out = {"du_an": P.code(), "ten": P.current()["ten"], "envs": approval_envs(), "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {},
            "chua_dat": [], "cum_loi": {}, "nguon": ["jenkins", "gitlab"] if which == "all" else [which]}
@@ -279,6 +293,7 @@ def read(which: str) -> dict:
     if len(parts) == 1:
         run_part(*parts[0], out)
         return out
+    load_tokens()  # AC-743: nạp devops.env ở luồng chính, trước pool Jenkins ∥ GitLab
     goc = copy.deepcopy(out)  # AC-506: Jenkins ∥ GitLab, mỗi bên ghi bản riêng rồi ghép theo thứ tự cũ (Jenkins trước)
     rieng = [copy.deepcopy(out) for _ in parts]
     with ThreadPoolExecutor(len(parts)) as tp:

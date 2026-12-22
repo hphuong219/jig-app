@@ -5791,3 +5791,10 @@ title = "Waiting: đệm GitLab nhớ gl.drop_gen lúc đọc (chụp trước l
 scope = ["man/cho/cau/board.py", "tests/git_quen_waiting.py", "man/cho/tests/TESTS"]
 receipt_cmd = "python3 tools/bien_lai.py AC-750 tests/git_quen_waiting.py"
 falsifier = "board.py bản HEAD: sau Close ở Git, /cho/doc trong 300 s vẫn còn MR đó; chụp drop_gen sau lượt đọc: Close chen giữa lượt đọc làm MR đã đóng ở lại Waiting"
+
+[[unit]]
+id = "AC-743"
+chu = "jig-svc-jenkins"
+scope = ["nguon/jenkins/waiting_read.py", "nguon/jenkins/wf_cfm.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-743 man/jenkins/tests/token_luong_chinh.py man/jenkins/tests/replay_song_song.py"
+falsifier = "Trên HEAD trước AC-743: luồng chen lúc skill đang đọc devops.env → doc all có loi.jenkins, replay-xem-nhieu SystemExit; api/json [1] một build → replay-xem-nhieu rc 1, Replay plan báo r1. Giữ: token ở biến, chưa có devops.env → không tạo tệp; bang_mot_vong compare y bản api/json."

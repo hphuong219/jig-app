@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -144,11 +145,22 @@ def _replay_try(u: str) -> tuple[str, dict]:
         return u, replay_one(u)
     except (J.HttpError, OSError, K.WrongCluster) as e:  # lỗi một build nằm ở chính mục đó như read_one
         return u, {"loi": K.error_kind(e)}
+    except Exception:  # noqa: BLE001  AC-743 (P3): lỗi lạ (api/json không phải dict…) chỉ hỏng build đó, không kéo cả lô
+        return u, {"loi": "JIG_LOI loi 0"}
 
 
 def cmd_replay_nhieu() -> None:
     urls = json.loads(sys.stdin.read() or "[]")
     urls = [str(x) for x in urls if isinstance(x, str)][:REPLAY_MAX] if isinstance(urls, list) else []
+    tokens = getattr(J, "tokens", None)
+    env_file = getattr(J, "ENV_FILE", None)
+    # AC-743 (P2): nạp devops.env ở luồng chính trước pool (skill gán _TOKENS={} trước khi đọc xong; D-131).
+    # Vòng 2: chỉ khi devops.env đã có — tokens() của skill tạo tệp mẫu nếu chưa có, làm Jenkins PROD thành «đã cấu hình».
+    if urls and callable(tokens) and env_file and os.path.exists(env_file):
+        try:
+            tokens()
+        except Exception:  # noqa: BLE001  đọc tệp hỏng: từng build tự báo lỗi token của nó
+            pass
     with ThreadPoolExecutor(REPLAY_PAR) as tp:
         print(json.dumps(dict(tp.map(_replay_try, urls))))
 
