@@ -5798,3 +5798,10 @@ chu = "jig-svc-jenkins"
 scope = ["nguon/jenkins/waiting_read.py", "nguon/jenkins/wf_cfm.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-743 man/jenkins/tests/token_luong_chinh.py man/jenkins/tests/replay_song_song.py"
 falsifier = "Trên HEAD trước AC-743: luồng chen lúc skill đang đọc devops.env → doc all có loi.jenkins, replay-xem-nhieu SystemExit; api/json [1] một build → replay-xem-nhieu rc 1, Replay plan báo r1. Giữ: token ở biến, chưa có devops.env → không tạo tệp; bang_mot_vong compare y bản api/json."
+
+[[unit]]
+id = "AC-742"
+chu = "jig-svc-jenkins"
+scope = ["jenkins_cfm.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-742 man/jenkins/tests/jenkins_prod_tu_choi.py man/jenkins/tests/waiting_song_song.py"
+falsifier = "jenkins_cfm.py ở 991727b (403 luôn tạm ngừng, không hỏi /me): jenkins_prod_tu_choi đỏ 5 dòng AC-742, waiting_song_song đỏ 5; bỏ _ME_LOCK: đỏ ca 6 / pool (nhiều /me)"

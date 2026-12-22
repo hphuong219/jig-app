@@ -17,6 +17,9 @@ Falsifier (đỏ trên mã trước AC-506):
 AC-731 (đỏ trên 2d87e0e): Refresh (JIG_KIEM_LAI=1), 403 bị J.inputs (F1) hay stages() (F2) nuốt ở build chờ thứ 2 → build nonprod thiếu
   các build sau, hay tạm ngừng nonprod còn; giữ (xanh cả trước lẫn sau): 403 ở build cuối còn tạm ngừng (F4), 403 ở api/json cắt và có loi.jenkins (F5),
   lượt nền vẫn cắt (F3). Mọi ca so golden với bản tuần tự cùng JIG_KIEM_LAI.
+AC-742 (đỏ trên jenkins_cfm.py ở 991727b): 403 mà /me của cụm đọc được thì không tạm ngừng, lượt nền không cắt (F3, F4, F5 với /me 200);
+  /me xác nhận bị 403 (me_sau) thì giữ hành vi AC-731 cũ; pool: 5 build chờ cùng 403 ở wfapi/describe → đủ 5 build, không tạm ngừng,
+  đúng một /me xác nhận (điểm hẹn ở /me giả: bỏ khoá _ME_LOCK thì hai /me gặp nhau → đỏ).
 Skill jenkins THẬT (chép vào thư mục tạm) + hai Jenkins giả trên loopback (nonprod, prod). Không mạng ngoài 127.0.0.1.
 """
 import atexit
@@ -48,12 +51,14 @@ def check(ma: str, ten: str, ok: bool, them=None) -> None:
 
 class Gia:
     """Jenkins giả của một cụm. Ghi (bắt đầu, xong, đường, mã) TRƯỚC khi trả lời. Đặt trước mỗi lượt: cho (URL build chờ input), ma {đường: mã},
-    nhanh {đường} (trễ 0,03 s), thu_hoi (đường: từ lời gọi đó mọi lời gọi trả 401), hong {đường} (JSON hỏng)."""
+    nhanh {đường} (trễ 0,03 s), thu_hoi (đường: từ lời gọi đó mọi lời gọi trả 401), hong {đường} (JSON hỏng).
+    AC-742: me_sau (mã của mọi /me sau /me đầu của lượt, None = 200), me_hen (/me thứ hai trở đi chờ /me thứ ba tới 0,5 s: điểm hẹn)."""
 
     def __init__(self, ten: str):
         self.ten, self.log, self.chay, self.cho = ten, [], [], set()
         self.ma, self.nhanh, self.hong, self.thu_hoi, self._da_thu, self.tre = {}, set(), set(), None, False, TRE
-        self._k = threading.Lock()
+        self.me_sau, self.me_hen, self.so_me = None, False, 0
+        self._k = threading.Condition()
         gia = self
 
         class H(BaseHTTPRequestHandler):
@@ -67,6 +72,13 @@ class Gia:
                     if gia.thu_hoi and path == gia.thu_hoi:
                         gia._da_thu = True
                     code = 401 if gia._da_thu else gia.ma.get(path, 200)
+                    if path == "/me/api/json":
+                        gia.so_me += 1
+                        gia._k.notify_all()
+                        if gia.so_me > 1 and gia.me_sau:
+                            code = gia.me_sau
+                        if gia.so_me > 1 and gia.me_hen:
+                            gia._k.wait_for(lambda: gia.so_me >= 3, 0.5)
                 time.sleep(0.03 if path in gia.nhanh else gia.tre)
                 body = json.dumps(gia.tra(path)).encode() if code == 200 else b"{}"
                 if code == 200 and path in gia.hong:
@@ -87,6 +99,7 @@ class Gia:
 
     def lai(self) -> None:
         self.log, self.ma, self.nhanh, self.hong, self.thu_hoi, self._da_thu = [], {}, set(), set(), None, False
+        self.me_sau, self.me_hen, self.so_me = None, False, 0
 
     def tra(self, path: str):
         u = self.url + path
@@ -210,6 +223,9 @@ MOI = W.read_jenkins
 def doc(ban: str, which: str = "jenkins", cau=None) -> tuple:
     """Một lượt `doc` (ban «moi» hay «cu»): PAUSE_FILE xoá trước; cau(NP, PR) đặt luật lỗi. Trả (out, giây, log nonprod, log prod, tạm ngừng)."""
     K.PAUSE_FILE.unlink(missing_ok=True)
+    for v in list(vars(K).values()):  # AC-742: /me xác nhận nhớ theo tiến trình ({cụm: bool}); ở thật mỗi lượt doc là một tiến trình con.
+        if isinstance(v, dict) and v and {NP.url, PR.url} >= set(v) and all(isinstance(x, bool) for x in v.values()):  # không neo tên biến
+            v.clear()
     NP.lai()
     PR.lai()
     GL["moc"].clear()
@@ -354,14 +370,19 @@ def np_url(m: dict) -> list:
 
 CHO_NP = [b for b in NP_DS if b in NP.cho]  # 5 build nonprod chờ, theo thứ tự URL: NP_DS[0, 2, 3, 5, 7]
 NP.tre = PR.tre = 0.005
-for ten, kl, cau, mong, tam in (
-        ("F1 Refresh, 403 ở pendingInputActions build chờ thứ 2", True, lambda: NP.ma.update({nd(2, "wfapi/pendingInputActions"): 403}),
-         [b for b in CHO_NP if b != NP_DS[2]], None),
-        ("F2 Refresh, 403 ở wfapi/describe build chờ thứ 2", True, lambda: NP.ma.update({nd(2, "wfapi/describe"): 403}), CHO_NP, None),
-        ("F4 Refresh, 403 ở pendingInputActions build cuối (không có 200 sau)", True, lambda: NP.ma.update({nd(8, "wfapi/pendingInputActions"): 403}),
-         CHO_NP, 403),
-        ("F5 Refresh, 403 ở api/json build chờ thứ 2 (ném ra, không nuốt)", True, lambda: NP.ma.update({nd(2, "api/json"): 403}), CHO_NP[:1], 403),
-        ("F3 lượt nền, 403 ở pendingInputActions build chờ thứ 2", False, lambda: NP.ma.update({nd(2, "wfapi/pendingInputActions"): 403}), CHO_NP[:1], 403)):
+KHONG2 = [b for b in CHO_NP if b != NP_DS[2]]
+CA = []
+for me, ma_me in (("/me xác nhận 403", 403), ("/me 200", None)):  # AC-742: «/me 403» giữ hành vi AC-731 cũ; «/me 200» không tạm ngừng, không cắt
+    ok = ma_me is None
+    for ten, kl, duong, mong, tam in (
+            ("F1 Refresh, 403 ở pendingInputActions build chờ thứ 2", True, nd(2, "wfapi/pendingInputActions"), KHONG2, None),
+            ("F2 Refresh, 403 ở wfapi/describe build chờ thứ 2", True, nd(2, "wfapi/describe"), CHO_NP, None),
+            ("F4 Refresh, 403 ở pendingInputActions build cuối (không có 200 sau)", True, nd(8, "wfapi/pendingInputActions"), CHO_NP, None if ok else 403),
+            ("F5 Refresh, 403 ở api/json build chờ thứ 2 (ném ra, không nuốt)", True, nd(2, "api/json"), CHO_NP[:1], None if ok else 403),
+            ("F3 lượt nền, 403 ở pendingInputActions build chờ thứ 2", False, nd(2, "wfapi/pendingInputActions"), KHONG2 if ok else CHO_NP[:1], None if ok else 403)):
+        CA.append((f"{ten}, {me}", kl, (lambda d=duong, m=ma_me: (NP.ma.update({d: 403}), setattr(NP, "me_sau", m))), mong, tam,
+                   "AC-742" if ok and (tam != None or ten[:2] in ("F3", "F4", "F5")) else "AC-731"))  # noqa: E711
+for ten, kl, cau, mong, tam, ac in CA:
     if kl:
         os.environ["JIG_KIEM_LAI"] = "1"
     try:
@@ -373,10 +394,25 @@ for ten, kl, cau, mong, tam in (
     loi_ok = ("jenkins" in m["loi"]) == ten.startswith("F5")
     st2 = [b["stage"] for b in m["build"] if b["url"] == NP_DS[2]]
     stage_ok = not ten.startswith("F2") or st2 == [[]]  # describe 403: build vẫn vào, stage rỗng
-    check("AC-731", f"{ten}: build nonprod đúng {len(mong)} build chờ, tạm ngừng nonprod {tam or 'không còn'}, 3 build PROD, y bản tuần tự",
+    check(ac, f"{ten}: build nonprod đúng {len(mong)} build chờ, tạm ngừng nonprod {tam or 'không còn'}, 3 build PROD, y bản tuần tự",
           sorted(np_url(m)) == mong and ma == tam and (tc.get(NP.url) or {}).get("ma") == tam and loi_ok and stage_ok
           and [b["cum"] for b in m["build"]].count("prod") == 3 and gon(m) == gon(c),
           {"moi": np_url(m), "mong": mong, "tn": tn, "tc": tc, "loi": m["loi"], "st2": st2, "cu": np_url(c)})
+
+# ── 9. AC-742: pool lượt nền, 5 build chờ nonprod cùng 403 ở wfapi/describe, /me 200 → đủ 5 build (stage rỗng), không tạm ngừng, một /me xác nhận
+def ac742_pool():
+    for i in (0, 2, 3, 5, 7):
+        NP.ma[nd(i, "wfapi/describe")] = 403
+    NP.me_hen = True
+
+
+m, _, lnp, _, tn = doc("moi", cau=ac742_pool)
+c = doc("cu", cau=ac742_pool)[0]
+me_np = [x for x in lnp if x[2] == "/me/api/json"]
+check("AC-742", "pool: 5 build chờ cùng 403 ở wfapi/describe, /me 200 → đủ 5 build nonprod, không tạm ngừng, y bản tuần tự",
+      sorted(np_url(m)) == CHO_NP and not tn and all(b["stage"] == [] for b in m["build"] if b["cum"] == "nonprod") and gon(m) == gon(c),
+      {"moi": np_url(m), "tn": tn, "cu": np_url(c)})
+check("AC-742", f"pool: {len(me_np)} GET /me nonprod = 1 của lượt đọc + đúng 1 xác nhận 403 (các luồng chờ nhau ở khoá)", len(me_np) == 2, [x[2:] for x in lnp])
 NP.tre = PR.tre = TRE
 K.PAUSE_FILE.unlink(missing_ok=True)
 

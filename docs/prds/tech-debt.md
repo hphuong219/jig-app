@@ -37,3 +37,4 @@ Cập nhật 2026-12-21 sau phát hành 2.4.4.
 - Route chết sau Midnight: `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho) — AC-C2 cỡ M, chạm loi/qc/jenkins, cần thu hồi Q-F (tech-debt/xet/jig-svc-cho.md). `/phien-prod/ve-thap` đã gỡ ở AC-367 (bo_vai.py chặn).
 - Test chập chờn: `tests/ssh_giu.py`, `tests/argo_log.py`; `tests/tach_cau.py` đỏ (mốc b1f37e6 không có); `pty_cau` AC-186 dưới bash 3.2.
 - Nợ test Midnight: AC-197/200/202, AC-207, FR-107, FR-110.
+- Skill Jenkins `token()` gọi `tokens()` trong pool khi chưa có devops.env và key không ở biến → tạo devops.env mẫu (có từ trước AC-743). Sửa phải đụng skill (D-131) — Authority quyết (tech-debt/ban-giao/AC-743.md).
