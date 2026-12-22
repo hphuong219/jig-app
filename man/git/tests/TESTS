@@ -9,3 +9,4 @@ man/git/tests/mr_nhan.py  # AC-279 (D-06): nhãn pipeline theo tập của proto
 man/git/tests/mr_ngoai_nhom.py  # AC-558 MR của repo ngoài nhóm GitLab của Project (FR-291)
 # tests/gop_git_argo.test.cjs: chạy git.js 1.22 như script thường; trang Midnight là ES module. Phần Git (FR-135, FR-136, FR-50) thay bằng git_midnight.test.cjs; phần Argo thuộc màn argo.
 tests/gop.py
+tests/git_quen_waiting.py  # AC-748 (P4): Merge/Close ở Git thì Waiting đọc lại GitLab

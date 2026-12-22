@@ -1,4 +1,5 @@
-"""Màn GitLab (FR-215, man/git): merge và close MR, đánh rc-tag. MR đọc qua nguon/gitlab, bảng build SIT qua nguon/jenkins; không gọi mã của màn khác."""
+"""Màn GitLab (FR-215, man/git): merge và close MR, đánh rc-tag. MR đọc qua nguon/gitlab, bảng build SIT qua nguon/jenkins; không gọi mã của màn khác.
+AC-748: sau mọi ghi MR, gl.drop_pages() bỏ đệm và tăng gl.drop_gen(mã Project); Waiting tự so thế hệ đó để đọc lại GitLab."""
 
 from __future__ import annotations
 
@@ -122,7 +123,7 @@ def merge_one(k: dict, pid: int, iid: int, sha: str, squash: bool | None = None,
     how = "".join(x for x, v in ((" squash", squash), (" delete-branch", delete)) if v)
     activity.log_event("GOP-MR", m["repo"], "!%s" % iid, f"{m['nguon']}->{m['dich']}", sha[:8], "rc=%s" % rc)
     activity.log_action("merge-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=sha[:8], ghi_chu=f"{m['nguon']} -> {m['dich']}{how}")
-    gl.drop_pages()
+    gl.drop_pages()  # AC-748: mọi rc; tăng gl.drop_gen của Project, Waiting đọc lại GitLab
     if rc == 0:
         return {"ok": True, "ten": f"{m['repo']} !{iid}", "dich": m["dich"]}
     if "insufficient_scope" in out:
@@ -322,7 +323,7 @@ def close_mr(pid: int, iid: int) -> dict:
     rc, out = gl.close(pid, iid)
     activity.log_event("DONG-MR", m["repo"], "!%s" % iid, m["sha"][:8], "rc=%s" % rc)
     activity.log_action("close-mr", activity.write_res(rc, out, "GitLab"), repo=m["repo"], doi_tuong=m.get("url") or "!%s" % iid, ref=m["sha"][:8], ghi_chu=m["nguon"])
-    gl.drop_pages()
+    gl.drop_pages()  # AC-748: mọi rc; tăng gl.drop_gen của Project, Waiting đọc lại GitLab
     if rc != 0:
         return write_error(rc, out, m, "closed")
     return {"ok": True}

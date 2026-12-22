@@ -8,6 +8,7 @@ tests/pham_vi.py --khong-bat-buoc
 tests/pham_vi.py
 tests/workspace.py
 tests/gop.py
+tests/git_quen_waiting.py  # AC-748, AC-750: hợp đồng Git → Waiting (drop_pages tăng drop_gen, Waiting đọc lại gitlab)
 tests/memo_gop.py
 tests/dem_the_he.py  # FR-318, AC-712
 tests/luong_cau.py  # D-129, AC-713

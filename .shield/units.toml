@@ -5775,3 +5775,19 @@ title = "Tech-debt: đệm Why? 10 s gắn tem token (argo-cani + danh tính); �
 scope = ["man/argo/cau/argo.py", "man/argo/tests/**", "docs/prds/tech-debt/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-741 man/argo/tests/argo_cani_luot.py"
 falsifier = "argo.py ở 3990aa4: argo_cani_luot.py đỏ 8 dòng AC-741 (Why? trả quyen_xoa của token cũ trong 10 s); bỏ so danh tính đỏ 2 ca PROD; memo tem không new=True đỏ 3; ghi thẳng runner.memory đỏ luong_cau L3; xem docs/prds/tech-debt/qc/AC-741.md"
+
+[[unit]]
+id = "AC-748"
+chu = "jig-svc-git"
+title = "Git: ngăn kéo MR đang mở đọc lại khi quay lại màn (P2); Merge/Close ở Git tăng gl.drop_gen của Project để Waiting đọc lại GitLab (P4); docstring nguon/gitlab (P6)"
+scope = ["man/git/trang/git.js", "man/git/cau/mr.py", "nguon/gitlab/client.py", "tests/git_quen_waiting.py", "man/git/tests/git_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-748 tests/git_quen_waiting.py man/git/tests/git_midnight.test.cjs && python3 tests/ranh_gioi.py"
+falsifier = "git.js/mr.py/client.py bản HEAD: quay lại màn khi ngăn kéo mở không gửi /git/mr/ds, /git/mr/xem, MR đã merge còn Open (2 test cjs đỏ); Merge/Close ở Git xong /cho/doc không đọc lại GitLab, MR còn trong Waiting (6 HONG); drop_gen không theo Project thì Project khác bị đọc lại"
+
+[[unit]]
+id = "AC-750"
+chu = "jig-svc-cho"
+title = "Waiting: đệm GitLab nhớ gl.drop_gen lúc đọc (chụp trước lượt đọc); Merge/Close ở màn Git làm /cho/doc kế đọc lại GitLab của đúng Project, không đợi 300 s"
+scope = ["man/cho/cau/board.py", "tests/git_quen_waiting.py", "man/cho/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-750 tests/git_quen_waiting.py"
+falsifier = "board.py bản HEAD: sau Close ở Git, /cho/doc trong 300 s vẫn còn MR đó; chụp drop_gen sau lượt đọc: Close chen giữa lượt đọc làm MR đã đóng ở lại Waiting"

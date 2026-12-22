@@ -666,3 +666,92 @@ test('AC-455 Merge 20 MR: hàng rời cùng lúc, xong ≤ 600 ms sau khi cầu 
     assert.equal(chu(s.$('[data-count=merged]')), '22');
   } finally { tra(); }
 });
+
+// ── AC-748 (P2): quay lại màn Git khi ngăn kéo MR còn mở. Trước AC-748 show() bỏ qua mọi lượt đọc khi có .drawer-wrap,
+// nên MR đã merge hay đóng ở chỗ khác (Waiting, GitLab) vẫn hiện Open và ngăn kéo vẫn có Merge, Close.
+const sauGop = (iid) => { // cầu giả: MR iid đã merge ở chỗ khác khi cờ bật
+  const co = { on: false };
+  const ds = (u) => {
+    const st = new URL('http://x' + u).searchParams.get('state'), d = MAU.ds(st);
+    if (!co.on) return d;
+    const x = MAU.ds('opened').mr.find((m) => m.iid === iid);
+    if (st === 'opened') d.mr = d.mr.filter((m) => m.iid !== iid);
+    if (st === 'merged') d.mr = [{ ...x, trang_thai: 'merged', gop: 'not_open' }, ...d.mr];
+    return d;
+  };
+  const xem = (u) => {
+    const i = Number(new URL('http://x' + u).searchParams.get('iid')), k = MAU.xem(i);
+    if (co.on && i === iid) k.mr = { ...k.mr, trang_thai: 'merged', gop: 'not_open' };
+    return k;
+  };
+  return { co, cau: { '/git/mr/ds': ds, '/git/mr/xem': xem } };
+};
+
+test('AC-748 (P2) quay lại màn khi ngăn kéo còn mở: bảng và ngăn kéo đọc lại; MR đã merge ở chỗ khác rời Open, ngăn kéo mất Merge, Close', async () => {
+  const g = sauGop(512);
+  const s = await mo(g.cau);
+  s.bam(s.row('platform-console', 512).querySelector('.gl-title')); await ngat(10);
+  assert.ok(s.$('.drawer [data-d=merge]') && s.$('.drawer [data-d=close]'), 'MR mở: ngăn kéo có Merge, Close');
+  const n = s.goi.length; g.co.on = true;
+  window.khiMo(); await ngat(20);
+  const moi = s.goi.slice(n).filter((x) => x.m === 'GET').map((x) => x.u);
+  assert.ok(moi.some((u) => u.startsWith('/git/mr/ds?') && u.includes('state=opened') && !u.includes('moi=1')), 'bảng đọc lại (đệm, không moi=1): ' + moi);
+  assert.ok(moi.some((u) => u.startsWith('/git/mr/xem?pid=107&iid=512')), 'ngăn kéo đọc lại MR của nó: ' + moi);
+  assert.equal(s.row('platform-console', 512), null, 'MR đã merge rời bảng Open');
+  assert.equal(chu(s.$('.drawer-head h2')), 'platform-console !512', 'ngăn kéo vẫn mở');
+  assert.equal(s.$('.drawer [data-d=merge]'), null, 'ngăn kéo không còn Merge');
+  assert.equal(s.$('.drawer [data-d=close]'), null, 'ngăn kéo không còn Close');
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+});
+
+test('AC-748 (P2) ca biên: có hộp đang mở hay lệnh ghi đang chờ GitLab thì quay lại màn không đọc gì', async () => {
+  let tra; const giu = new Promise((r) => { tra = r; });
+  const s = await mo({ '/mr/gop': async () => { await giu; return { ok: true }; } });
+  s.bam(s.row('platform-console', 512).querySelector('.gl-title')); await ngat(10);
+  s.bam(s.row('bff-workshop', 388).querySelector('[data-act=merge]')); await ngat();
+  assert.ok(s.modal(), 'hộp Merge mở');
+  let n = s.goi.length;
+  window.khiMo(); await ngat(20);
+  assert.deepEqual(s.goi.slice(n).map((x) => x.u), [], 'có hộp: không đọc');
+  const g = s.modal().querySelector('[data-gate]'); g.value = 'develop'; g.oninput();
+  await s.chon('Merge'); // POST /mr/gop treo: lệnh ghi đang chờ
+  assert.equal(s.modal(), undefined, 'hộp đã đóng, lệnh ghi đang chạy');
+  n = s.goi.length;
+  window.khiMo(); await ngat(20);
+  assert.deepEqual(s.goi.slice(n).map((x) => x.u), [], 'lệnh ghi đang chờ: không đọc');
+  tra(); await cho(520);
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+});
+
+test('AC-748 (P2) sau khi bảng vẽ lại dưới ngăn kéo, Merge trong ngăn kéo tác động lên bảng đang hiện', async () => {
+  const s = await mo({ '/mr/gop': () => ({ ok: true }) });
+  s.bam(s.row('bff-workshop', 388).querySelector('.gl-title')); await ngat(10);
+  window.khiMo(); await ngat(20); // MR vẫn mở: bảng vẽ lại, ngăn kéo còn Merge
+  const b = s.$('.drawer [data-d=merge]');
+  assert.ok(b && !b.disabled, 'MR còn mở, merge được: nút Merge còn');
+  b.click(); await ngat(10);
+  const g = s.modal().querySelector('[data-gate]'); g.value = 'develop'; g.oninput();
+  await s.chon('Merge'); await cho(520);
+  assert.deepEqual(s.goi.filter((x) => x.p === '/mr/gop').map((x) => x.b.iid), [388]);
+  assert.equal(s.row('bff-workshop', 388), null, 'hàng rời bảng đang hiện');
+  assert.ok(s.toast().some((t) => t.startsWith('Merged bff-workshop !388')), s.toast());
+});
+
+test('AC-748 (P2) lượt đọc ngăn kéo cũ về sau lượt đọc lại thì không vẽ đè bản mới', async () => {
+  let lan = 0, tra;
+  const s = await mo({
+    '/git/mr/xem': async (u) => {
+      const k = MAU.xem(new URL('http://x' + u).searchParams.get('iid'));
+      if (++lan === 1) { await new Promise((r) => { tra = r; }); return { ...k, mo_ta: 'BAN-CU' }; }
+      return { ...k, mo_ta: 'BAN-MOI' };
+    },
+  });
+  s.bam(s.row('platform-console', 512).querySelector('.gl-title')); await ngat(10); // lượt đầu treo
+  window.khiMo(); await ngat(20); // lượt đọc lại về trước
+  assert.equal(lan, 2, 'quay lại màn: ngăn kéo đọc lại');
+  assert.match(chu(s.$('.drawer-body')), /BAN-MOI/);
+  tra(); await ngat(20); // lượt đầu về muộn
+  assert.match(chu(s.$('.drawer-body')), /BAN-MOI/, 'bản mới còn đó');
+  assert.doesNotMatch(chu(s.$('.drawer-body')), /BAN-CU/, 'lượt cũ không vẽ đè');
+  [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+});
