@@ -5749,3 +5749,10 @@ title = "Tech-debt Waiting phía cầu: Close đọc lại bằng mr_close_row (
 scope = ["man/cho/cau/mr.py", "man/cho/cau/approve.py", "man/cho/README.md", "man/cho/tests/cho_duyet.py", "docs/prds/tech-debt/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-739 man/cho/tests/cho_duyet.py"
 falsifier = "mr.py/approve.py ở 37fddcd: cho_duyet.py đỏ 3 ca AC-739 (Close gửi mr-mot đầy đủ; Refresh gộp lượt bang treo trước POST; answer OK trả đệm cũ); bỏ drop_table đỏ 2; bỏ đệm cả khi rc≠0 đỏ 1; delete_buffer không starts đỏ 2; xem qc/AC-739.md"
+
+[[unit]]
+id = "AC-744"
+chu = "jig-svc-jenkins"
+scope = ["man/jenkins/cau/jenkins.py", "nguon/jenkins/wf.py", "man/jenkins/tests/ghi_bo_dem_bang.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-744 man/jenkins/tests/ghi_bo_dem_bang.py"
+falsifier = "Bỏ drop_table() sau trigger/autoapprove trong run_batch hay _drop_table() trong wf.replay_run/restart_run: Refresh (status_table new=True) sau POST gộp vào lượt bang treo từ trước POST và nhận bảng cũ; ghi_bo_dem_bang.py đỏ"

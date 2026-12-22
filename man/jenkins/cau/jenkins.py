@@ -227,6 +227,13 @@ def wait_done(url: list[str], add) -> bool:
     return good and not child
 
 
+def drop_table() -> None:
+    """AC-744 (P5): sau một lần ghi Jenkins (trigger, approve, Replay, Restart from Stage), bỏ đệm mọi khoá `bang` và `bang:<env>` của
+    nguon/jenkins/client.status_table và tăng thế hệ của mẫu (runner.delete_buffer starts, AC-730): Refresh sau đó mở lượt đọc mới,
+    không gộp vào lượt bang đã chạy từ trước POST. Cùng khoá với man/cho/cau/approve.drop_table (AC-739)."""
+    runner.delete_buffer("bang", starts=True)
+
+
 def run_batch(job_code: str, job_plan: dict) -> None:
     activity.memory_mark.on = bool(job_plan.get("ma_nho"))  # luồng nền: mang cờ mã nhớ của lượt bấm Trigger sang dòng nhật ký (FR-88)
     v = jobs[job_code]
@@ -256,6 +263,8 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             rc, out = runner.run("trigger", env, m["ten"], *m["params"], "--yes")
             add(out)
             search = re.search(r"build: (https?://\S+)", out)
+            if search or (rc != 0 and (lambda k: k["kieu"] == "khong_ro" or k.get("khong_ro"))(runner.classify(rc, out, write=True))):
+                drop_table()  # AC-744: build mới (hay có thể mới) trên bảng Status: Refresh sau đây không gộp vào lượt bang chạy trước POST
             activity.log_event("TRIGGER", env, m["ten"], *m["params"], "rc=%s" % rc, search.group(1) if search else "")
             activity.log_action("trigger", "ok" if search else activity.write_res(rc or 1, out), nguon=prod_source(env), env=env, repo=m["ten"], doi_tuong=search.group(1) if search else "",
                          ref=" ".join(m["params"]), gate=" ".join(m["gate"]) if env not in du_an.NOT_APPROVABLE else "no gate")
@@ -281,6 +290,7 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             add(out)
             activity.log_event("AUTOAPPROVE", env, "rc=%s" % rc, *url)
             activity.log_action("auto-approve", activity.write_res(rc, out), nguon=prod_source(env), env=env, doi_tuong=" ".join(url))
+            drop_table()  # AC-744: approve đổi build từ chờ duyệt sang chạy tiếp (rc != 0 vẫn có thể đã duyệt một phần)
             if rc != 0:
                 v["trang_thai"] = "loi"
                 return

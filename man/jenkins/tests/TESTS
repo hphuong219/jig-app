@@ -25,3 +25,4 @@ man/jenkins/tests/ke_hoach_song_song.py  # AC-690 (FR-313) Check gate and build 
 man/jenkins/tests/bang_mot_vong.py  # AC-691 (FR-313) bảng bỏ GET api/json từng build: ô bảng mang nguyen_nhan, ngat; lạnh ≤ 33 lời gọi, buoc ≤ 6 vòng, poll ≤ 5, y bản cũ
 man/jenkins/tests/replay_song_song.py  # AC-692 (FR-313) Replay plan: trang Replay mọi build trong một tiến trình con (pool 6 × 3 GET), ≤ 2 con, ≤ 1 vòng sau buoc, lỗi đầu theo thứ tự build, replay-xem giữ khuôn
 man/jenkins/tests/waiting_song_song.py  # AC-506 (FR-273) waiting_read doc song song: Jenkins ∥ GitLab, 2 cụm, pool build; y bản tuần tự, tạm ngừng ghi lại theo luồng, ≤ 34 lời gọi, ≤ 7 vòng; AC-731 Refresh (JIG_KIEM_LAI) 401/403 bị nuốt không cắt build sau, không giữ tạm ngừng
+man/jenkins/tests/ghi_bo_dem_bang.py  # AC-744 (P5) ghi Jenkins (trigger run_batch, autoapprove, replay_run, restart_run) bỏ đệm bảng: Refresh sau POST không gộp lượt bang trước POST; lỗi rõ giữ đệm, Không rõ kết quả bỏ
