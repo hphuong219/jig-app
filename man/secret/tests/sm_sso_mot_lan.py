@@ -12,6 +12,9 @@ Falsifier (mã trước AC-732, 2d87e0e): probe 8 profile → 7/8 «sso», 1 Cre
 Ca: (a) probe 8 · (b) 4 who song song · (c) probe ∥ 4 who · (d) token còn 30 phút: 0 CreateToken · (e) profile legacy, thư mục khoá
 không tạo được · (f) hai sso-session: mỗi session một CreateToken · (g) tệp khoá 600, thư mục 700, chỉ dưới CAU_AWS_SSO_KHOA ·
 (h) botocore không có get_auth_token: không vỡ.
+AC-740 (S-4), ca (i): một profile ném lỗi lạ (ValueError ở sts, Session dựng hỏng, TypeError khi list, ClientError thiếu khoá Error)
+chỉ hỏng profile đó: probe rc 0, profile khác vẫn đếm env, stdout không mang thông điệp ngoại lệ (ARN giả).
+Falsifier: mã trước AC-740 ném lại ở ex.map → cmd_probe ném, không in dòng {"p": …}.
 Ca khoá bị giữ (chờ ≤ 5 s) và botocore THẬT: man/secret/tests/sm_sso_mot_lan_that.py (tầng phát hành).
 
     python3 man/secret/tests/sm_sso_mot_lan.py
@@ -130,6 +133,8 @@ class AWS:
 
 A: AWS = None  # ca đang chạy
 CO_GET_AUTH = True
+LOI: dict = {}  # AC-740: profile → "sts" | "ses" | "list" | "ce_rong": ném lỗi lạ ở bước đó
+ARN_GIA = "arn:aws:sts::123456789012:assumed-role/Dev/ai@vi.du"
 
 
 class Client:
@@ -137,6 +142,8 @@ class Client:
         self.p, self.kind = p, kind
 
     def get_caller_identity(self):
+        if LOI.get(self.p) == "sts":
+            raise ValueError("config hỏng " + ARN_GIA)
         return A.danh_tinh(self.p)
 
     def get_paginator(self, _):
@@ -145,6 +152,12 @@ class Client:
         class P:
             def paginate(self, **kw):
                 A.danh_tinh(p)
+                if LOI.get(p) == "list":
+                    raise TypeError("trang lạ " + ARN_GIA)
+                if LOI.get(p) == "ce_rong":
+                    e = ClientError("x")
+                    e.response = {}
+                    raise e
                 yield {"SecretList": [{"Name": "sit/svc-a"}]}
 
         return P()
@@ -154,6 +167,8 @@ class B3Session:
     def __init__(self, profile_name=None, region_name=None):
         if profile_name not in A.cau_hinh:
             raise BotoCoreError("profile lạ")
+        if LOI.get(profile_name) == "ses":
+            raise KeyError("sso_region " + ARN_GIA)
         self.p = profile_name
 
     def client(self, kind):
@@ -223,7 +238,10 @@ def chay(cau_hinh: dict, phut: float, hen: int, probe=(), who=(), khoa=None):
         rc_who[p] = sb.cmd_who(argparse.Namespace(profile=p, region=None))
 
     def mot_probe():
-        kq["rc"] = sb.cmd_probe(argparse.Namespace(envs="sit", profile=list(probe), region=[]))
+        try:
+            kq["rc"] = sb.cmd_probe(argparse.Namespace(envs="sit", profile=list(probe), region=[]))
+        except Exception as e:  # AC-740: mã trước vá ném lại ở ex.map; ghi lại để ca báo đỏ thay vì chết luồng
+            kq["loi"] = type(e).__name__
 
     ts = [threading.Thread(target=mot_who, args=(p,)) for p in who] + ([threading.Thread(target=mot_probe)] if probe else [])
     try:
@@ -233,11 +251,12 @@ def chay(cau_hinh: dict, phut: float, hen: int, probe=(), who=(), khoa=None):
             t.join(30)
     finally:
         sys.stdout = cu
-    st = {}
+    st, pp = {}, {}
     for d in ra.dong():
         if d.startswith('{"p"'):
-            st = {k: v["st"] for k, v in json.loads(d)["p"].items()}
-    return {"st": st, "rc_probe": kq.get("rc"), "who": rc_who, "tao": dict(A.tao_ok), "hong": dict(A.tao_hong), "treo": [t.name for t in ts if t.is_alive()]}
+            pp = json.loads(d)["p"]
+            st = {k: v["st"] for k, v in pp.items()}
+    return {"p": pp, "ra": "".join(ra.buf), "loi_probe": kq.get("loi"), "st": st, "rc_probe": kq.get("rc"), "who": rc_who, "tao": dict(A.tao_ok), "hong": dict(A.tao_hong), "treo": [t.name for t in ts if t.is_alive()]}
 
 
 CO = lambda n, s="co", tien="p": {f"{tien}{i}": s for i in range(1, n + 1)}
@@ -291,6 +310,24 @@ CO_GET_AUTH = False
 r = chay(CO(2), 30, 2, probe=list(CO(2)), who=["p1"])
 CO_GET_AUTH = True
 check(TAT, "(h) botocore không có get_auth_token: probe rc 0, who rc 0", r["rc_probe"] == 0 and set(r["st"].values()) == {"ok"} and r["who"] == {"p1": 0}, r)
+
+# (i) AC-740 (S-4): lỗi lạ của một profile chỉ hỏng profile đó
+S4 = "AC-740"
+ch = {"a": "co", "b": "co", "c": "co", "d": "co", "e": "co"}
+LOI.update(b="sts", c="list", d="ce_rong", e="ses")
+try:
+    r = chay(ch, 30, 5, probe=list(ch))
+finally:
+    LOI.clear()
+pp = r["p"]
+check(S4, "(i) probe 5 profile, 4 profile ném lỗi lạ: probe rc 0, đủ 5 profile trong kết quả", r["rc_probe"] == 0 and sorted(pp) == sorted(ch), r)
+check(S4, "(i) profile lành vẫn đếm env (a: st ok, sit 1)", pp.get("a", {}).get("st") == "ok" and pp["a"].get("envs") == {"sit": 1}, pp.get("a"))
+check(S4, "(i) get_caller_identity ném ValueError → profile đó st auth, env 0", pp.get("b", {}).get("st") == "auth" and pp["b"].get("envs") == {"sit": 0}, pp.get("b"))
+check(S4, "(i) Session dựng ném KeyError (config hỏng) → profile đó st auth", pp.get("e", {}).get("st") == "auth", pp.get("e"))
+check(S4, "(i) list ném TypeError → st ok (danh tính đã qua), env 0, loi_list = TypeError",
+      pp.get("c", {}).get("st") == "ok" and pp["c"].get("envs") == {"sit": 0} and pp["c"].get("loi_list") == "TypeError", pp.get("c"))
+check(S4, "(i) ClientError không có khoá Error → loi_list = ClientError, không ném", pp.get("d", {}).get("loi_list") == "ClientError" and pp["d"].get("st") == "ok", pp.get("d"))
+check(S4, "(i) stdout không mang thông điệp ngoại lệ (không ARN, account giả)", "123456789012" not in r["ra"] and "ai@vi.du" not in r["ra"], r["ra"][-400:])
 
 print("sm_sso_mot_lan:", "XANH" if not sai else f"{sai} ca hỏng")
 sys.exit(1 if sai else 0)

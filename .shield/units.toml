@@ -5756,3 +5756,10 @@ chu = "jig-svc-jenkins"
 scope = ["man/jenkins/cau/jenkins.py", "nguon/jenkins/wf.py", "man/jenkins/tests/ghi_bo_dem_bang.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-744 man/jenkins/tests/ghi_bo_dem_bang.py"
 falsifier = "Bỏ drop_table() sau trigger/autoapprove trong run_batch hay _drop_table() trong wf.replay_run/restart_run: Refresh (status_table new=True) sau POST gộp vào lượt bang treo từ trước POST và nhận bảng cũ; ghi_bo_dem_bang.py đỏ"
+
+[[unit]]
+id = "AC-740"
+chu = "jig-svc-secret"
+scope = ["nguon/aws/sso.py", "nguon/aws/sm_boto.py", "doi_chieu_env.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-740 man/secret/tests/sm_mo_man.py man/secret/tests/sm_sso_mot_lan.py man/secret/tests/doi_chieu_song_song.py"
+falsifier = "Mã trước AC-740: lượt sts chủ ném để bản ghi treo ở _sts_bay (lần sau không ghi bản nhớ, _sts_run chạy 3 lần); probe ném lại ValueError/TypeError của một profile (không dòng {\"p\"}); die() của skill cho loi \"1\" ở cả main và main_node"

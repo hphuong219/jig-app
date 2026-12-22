@@ -161,6 +161,9 @@ def sts(profile: str, fresh: bool = False) -> dict:
         b[1]["r"] = r
         return dict(r)
     finally:
+        with _sts_lock:  # AC-740 (S-2): lượt chủ ném thì không để bản ghi treo ở _sts_bay (mất bản nhớ và single-flight của profile)
+            if _sts_bay.get(profile) is b:  # lượt đã bị forget() hay fresh thay chỗ: không gỡ bản ghi của lượt mới
+                del _sts_bay[profile]
         b[0].set()
 
 
