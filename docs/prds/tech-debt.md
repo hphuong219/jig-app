@@ -32,8 +32,8 @@ Cập nhật 2026-12-21 sau phát hành 2.4.4.
 
 ## Nợ cũ còn mở
 - AC-667 (SSH): token từ «Sign in again» vào env phiên, End on Host thu hồi được.
-- Waiting: approve từ Waiting thiếu `gl.drop_pages()` — 2.4.4 đã sửa cho Merge (`mr.py:87`); kiểm lại rồi xoá mục này.
-- Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).
-- Route chết sau Midnight: `/phien-prod/ve-thap` (loi), `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho).
+- ~~Waiting: approve từ Waiting thiếu `gl.drop_pages()`~~ Hết 2026-12-22: Waiting không còn Approve MR; Close `mr.py:38`, Merge `mr.py:87` có drop_pages (tech-debt/xet/jig-svc-cho.md).
+- ~~Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).~~ Hết 2026-12-22: f0cdf8e (AC-368) gỡ ppToast; CAM368 cấm quay lại (tech-debt/xet/jig-svc-vo.md).
+- Route chết sau Midnight: `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho) — AC-C2 cỡ M, chạm loi/qc/jenkins, cần thu hồi Q-F (tech-debt/xet/jig-svc-cho.md). `/phien-prod/ve-thap` đã gỡ ở AC-367 (bo_vai.py chặn).
 - Test chập chờn: `tests/ssh_giu.py`, `tests/argo_log.py`; `tests/tach_cau.py` đỏ (mốc b1f37e6 không có); `pty_cau` AC-186 dưới bash 3.2.
 - Nợ test Midnight: AC-197/200/202, AC-207, FR-107, FR-110.

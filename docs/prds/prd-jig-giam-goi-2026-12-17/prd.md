@@ -205,7 +205,7 @@ Mỗi AC ghi: việc, trước → sau, falsifier, edge (§5), đổi hành vi (
 
 **AC-692 (FR-313, S–M): Replay plan song song** (`jenkins.py:321-389`, `wf_cfm.py:104-120`, `wf.py:119-123`)
 - **Việc:**
-  - lệnh mới nhận nhiều URL, pool ≤ 6; trong một build, 3 GET (wfapi, api/json, consoleText) chạy song song (chấp nhận 2 GET thừa, E-J19);
+  - lệnh mới nhận nhiều URL, pool ≤ 6; trong một build, 3 GET (`replay/`, job `api/json`, build `api/json`) chạy song song (chấp nhận 2 GET thừa, E-J19);
   - lệnh `replay-xem <url>` một URL giữ khuôn in cũ.
 - **Falsifier:**
   - 6 build, đệm `_done` trống: > 2 tiến trình con hoặc > 1 vòng sau `buoc`; thời gian ghi `do.md`;
