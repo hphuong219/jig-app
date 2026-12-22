@@ -14,9 +14,12 @@
 
 - 2026-12-22 [ranh_gioi] Mọi KIỂM có mã chạm man/*/cau: chạy tests/ranh_gioi.py trong hồi quy (AC-748 nạp man.cho lười vẫn đỏ; quét cả chuỗi importlib).
 
+- 2026-12-22 [co_lap] Test nạp cau phải `import co_lap` (tests/) TRƯỚC: Authority luôn mở Jig và jig-fork; thiếu nó là ghi log thật hay chạm socket fa-cau thật.
 - 2026-12-22 [thu] Mac không có timeout: chạy lệnh qua script subprocess timeout=300 trong scratchpad (vd scratchpad/ac741/chay.py).
+- 2026-12-22 [loai_tru] Test đỏ hay lỗi khó: nêu ≥ 3 giả thuyết, loại bằng bằng chứng; cái còn lại, dù khó tin, là điều phải kiểm tiếp, chưa phải sự thật. Các bước: quyet-dinh.md.
 
 ## Chỉ mục
+- quyet-dinh.md — quyết định Authority: chẩn đoán bằng loại trừ
 - tests/gia_ssh.py: ssh giả chạy script Host tại chỗ (sh/bash/dash/zsh), đếm lời gọi, env từng lần — dùng cho mọi test script Host
 - upload thư mục SSH: script Host test tại chỗ bằng ssh giả (config.SSH_BIN) chạy sh; bảng chọn WebKit thay bằng delegate trả URL
 - tầng phát hành: không có mục Makefile; dùng vỏ tests/e2e_*.sh nhắc AC-n → sj_dau.py phat-hanh bước e2e đòi biên bản mac.py xanh
@@ -26,7 +29,8 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
-- 2026-12-22 [FR-319] CHECK chạy trên 0c74a4a: kết quả ở CHECK.json, đỏ thì xem qc/check.md. Còn: viết e2e tests/e2e_ssh_len_thu_muc_wk.sh cho tầng phát hành.
+- 2026-12-22 [AC-763] KHÔNG ĐẠT: bảng chọn, thư mục chỉ có .env → im lặng (WebKit bắn cancel). Chờ Authority chọn: loi báo từ app, hay ghi vào Thu hẹp. AC-752 e2e ĐẠT; chưa có biên bản mac.py.
+- 2026-12-22 [AC-765] ĐẠT vòng 2. Việc riêng QC: e2e_tach.cjs chết từ Midnight (#ssh-khung); ranh_gioi_loi.py ca setup thiếu docs trong bản chép (SKIP).
 - 2026-12-22 [AC-762] Việc riêng QC: sửa SPUUpdater giả trong tests/wk_cua_so_ws.swift (bộ lái AC-208 hỏng sẵn).
 - 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.

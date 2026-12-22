@@ -71,6 +71,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+sys.path.append(str(ROOT / "tests"))
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 TMP = Path(os.path.realpath(tempfile.mkdtemp(prefix="jgl")))
 SRV = str(TMP / "srv")  # thư mục làm việc của tab trên «Host»: phải có thật ở máy chạy test (Mac không có /srv), không thì cd hỏng
 os.makedirs(SRV)

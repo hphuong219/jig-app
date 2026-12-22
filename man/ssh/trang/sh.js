@@ -28,7 +28,7 @@ const X = () => { const h = curHost(); return h && PHIEN()[h] ? HS[h] : null; };
 const termTabs = (h) => tabs.filter((s) => s.kind === 'term' && s.host === h && s.id);
 const isDirty = (s) => s.kind === 'file' && (s.ed ? s.ed.doi() : s.text != null && s.text !== s.saved);
 const envOf = (h) => L.envOfHost(h, { ...(INFO.env_host || {}), ...(INFO.env || {}) }, (ctx && ctx.envs) || []); // cầu tính (add_host.host_env); thiếu thì đoán như cầu
-const toast = (m, t) => JIG.toast(m, t);
+const toast = (m, t, o) => JIG.toast(m, t, o);
 const post = (p, b) => JIG.post(p, b);
 // AC-484 (FR-265, Q-V1, Q1-b): thao tác dài lên rail của shell. SSH không có Cancel (huyDuoc:false); chan:false vì đổi Project không nạp lại khung SSH.
 // nguon là Host. Hộp xác nhận (askWrite, JIG.confirm, JIG.modal) luôn ở ngoài job; poll, SSE, pty, đọc lại cây, saveWs không khai.
@@ -54,7 +54,7 @@ function render(host, c) {
           <div class="sh-hp-menu" data-hpmenu hidden><div class="sh-search"><input class="input" placeholder="Filter hosts" data-hq></div><div class="list" data-hosts></div><div class="sh-hp-foot"><span class="faint" data-hcount></span><button class="btn sm ghost" data-add-host>${icon('plus')}Add host</button></div></div></div>
         <div class="sh-ex" data-ex></div>
       <div class="sh-drag" data-drag title="Drag to resize · double-click to reset"></div></aside>
-      <section class="sh-main"><div class="sh-tabs" data-tabs></div><div class="sh-body" data-body><div class="sh-xts" data-xts hidden></div></div></section></div>`;
+      <section class="sh-main"><div class="sh-tabs" data-tabs></div><div class="sh-notes" data-notes hidden></div><div class="sh-body" data-body><div class="sh-xts" data-xts hidden></div></div></section></div>`;
   host.querySelector('[data-add-host]').onclick = addHost;
   const grid = host.querySelector('.sh-grid'), drag = host.querySelector('[data-drag]');
   drag.onpointerdown = (e) => {
@@ -321,7 +321,7 @@ function drawTabs() {
       return `<button class="sh-tab ${i === cur ? 'on' : ''}" data-t="${i}"${s.seen ? ' data-seen' : ''}${t && t.ten ? ` title="${esc(lab)}"` : ''}><span class="env-dot" style="--c:${JIG.ENV_C[envOf(s.host)] || 'var(--idle)'}"></span>${t && t.ten ? `<span class="mono">${esc(t.ten)}</span>` : `<span class="mono">${esc(s.host)}</span>${win > 1 ? `<span class="faint">:${win}</span>` : ''}`}${L.isClaudeTab(t) ? '<span class="sh-claude">✻</span>' : ''}${busy ? '<span class="spin"></span>' : ''}<span class="sh-x" data-x="${i}" role="button" aria-label="Close session">${icon('x')}</span></button>`;
     })()).join('')
     + `<button class="sh-tab sh-new" data-new${newSeen ? ' data-seen' : ''} data-tip="New terminal on this host" ${cur < 0 || !PHIEN()[curHost()] ? 'disabled' : ''}>${icon('plus')}</button><span class="grow"></span>` + glBtn() + ghBtn() + portBtn()
-    + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '');
+    + (termOn ? `<button class="btn sm ghost" data-claude>${icon('sparkle')}Ask Claude</button><button class="btn sm ghost icon" data-clear data-tip="Clear" aria-label="Clear">${icon('trash')}</button><button class="btn sm ghost" data-detach>Detach</button>` : '') + hanBar();
   tabs.forEach((s) => { s.seen = true; }); newSeen = true; // M-S7: rowIn chỉ cho tab mới, không chạy lại mỗi lần vẽ (dấu là thuộc tính data-seen, không thêm lớp ngoài prototype)
   box.querySelector('.sh-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   box.querySelector('[data-side]').onclick = () => JIG.ssh.toggle();
@@ -351,6 +351,39 @@ function drawTabs() {
   box.querySelector('[data-ports]')?.addEventListener('click', () => ports(curHost()));
   box.querySelector('[data-gl]')?.addEventListener('click', openGitlab);
   box.querySelector('[data-gh]')?.addEventListener('click', signInAgain);
+  box.querySelectorAll('[data-extend]').forEach((b) => b.addEventListener('click', () => extendSession(b.dataset.extend)));
+  drawNotes();
+}
+// AC-764 (FR-324): mọi Phiên còn dưới 15 phút hiện giờ còn lại kèm Extend ở cuối hàng tab, kể cả Host không phải tab đang chọn hay tab đã ra cửa sổ riêng
+// (một mốc cho cả Phiên). Tính từ mốc het nên tick vẽ lại đúng lúc, không chờ ảnh trạng thái.
+const hanNow = () => Object.entries(PHIEN()).filter(([, k]) => L.nearEnd(k, now())).map(([h, k]) => [h, L.leftMin(k, now())]).sort((a, b) => a[1] - b[1]);
+let hanShown = '';
+function hanBar() {
+  const ds = hanNow(); hanShown = ds.join('|');
+  return ds.length ? `<span class="sh-han" data-han>${ds.map(([h, m]) => `<span class="badge warn" title="${esc(`The Session on ${h} ends at ${L.clockTxt(L.endMs(PHIEN()[h], now()), now())}`)}">${icon('clock')}${esc(h)}: ${L.leftTxt(m)}</span><button class="btn sm" data-extend="${esc(h)}" aria-label="Extend session on ${esc(h)}">Extend</button>`).join('')}</span>` : '';
+}
+// AC-765 (FR-324): vì sao Phiên đóng (dong_vi của cầu; cầu cũ không có thì im). Cầu không ghi khi người dùng tự Disconnect, End on Host, và bỏ khi mở lại Host.
+// Giữ tới khi bấm Reopen hay đóng dải; lần đóng đã xem (luc) nhớ ở localStorage để nạp lại trang không hiện lại.
+let notesKey = '';
+function drawNotes() {
+  const box = el && el.querySelector('[data-notes]'); if (!box) return;
+  const seen = lsGet('ssh-dong-xem', {}) || {};
+  const ds = ((ST && Array.isArray(ST.dong_vi) && ST.dong_vi) || []).filter((d) => d && d.host && !PHIEN()[d.host] && !waitOpen.has(d.host) && seen[d.host] !== d.luc);
+  const key = JSON.stringify(ds);
+  if (key === notesKey && box.hidden === !ds.length) return; // ảnh đổi mà dải không đổi: không vẽ lại, nút đang có focus giữ nguyên
+  notesKey = key; box.hidden = !ds.length;
+  box.innerHTML = ds.map((d) => {
+    const h = esc(d.host), at = `It closed at ${L.clockTxt(d.luc, now())}.`;
+    const say = d.ly === 'het_han'
+      ? `<b>Session on ${h} reached its time limit.</b> ${at}${d.giu === true ? ' Programs keep running in tmux on the Host.' : d.giu === false ? ' Programs that were not in tmux on the Host have stopped.' : ''}`
+      : `<b>Session on ${h} closed because its last terminal exited.</b> ${at}`;
+    return `<div class="callout ${d.ly === 'het_han' ? '' : 'info'} sh-note-end" role="status" data-end="${h}" data-ly="${esc(d.ly)}">${icon(d.ly === 'het_han' ? 'clock' : 'info')}<span>${say}</span><button class="btn sm" data-end-open>Reopen</button><button class="btn sm ghost icon" data-end-x aria-label="Dismiss">${icon('x')}</button></div>`;
+  }).join('');
+  box.querySelectorAll('[data-end]').forEach((n) => {
+    const d = ds.find((v) => v.host === n.dataset.end);
+    n.querySelector('[data-end-open]').onclick = () => connect(d.host);
+    n.querySelector('[data-end-x]').onclick = () => { lsSet('ssh-dong-xem', { ...(lsGet('ssh-dong-xem', {}) || {}), [d.host]: d.luc }); drawNotes(); };
+  });
 }
 function claudeMenu() {
   const h = curHost(), d = X() ? X().root : '/';
@@ -476,21 +509,51 @@ function termMenu(s) {
     { l: 'End on Host', danger: true, f: () => endOnHost(s.host) },
   ];
 }
+// AC-766 (FR-324): cầu đặt mốc mới = bây giờ + số giờ, nên số giờ nhỏ hơn giờ còn lại là rút ngắn. Hộp hiện giờ kết thúc mới; sớm hơn mốc đang có thì hỏi thêm một
+// hộp. Set Session Timeout của Bảng lệnh (hours có sẵn) qua cùng chỗ hỏi. Mốc đọc lại sau mỗi hộp: Phiên có thể đã đóng hay được gia hạn ở cửa sổ khác.
+const hoursOk = (g) => typeof g === 'number' && g >= 0.25 && g <= 24;
+let exTick = null;
 async function extendSession(h, hours) {
-  const k = PHIEN()[h]; if (!k) return;
+  let k = PHIEN()[h]; if (!k) return;
   let g = hours;
   if (g == null) {
+    // AC-768: cầu chưa đọc được mốc (het null) thì nói chưa biết; mốc về lúc hộp đang mở thì draw đổi câu này.
+    const endSay = (y) => { const t = now(), m0 = L.leftMin(y, t); return m0 == null ? 'Jig does not know yet when this Session ends. The new end replaces the current one.' : `Session ends in ${m0 >= 60 ? Math.floor(m0 / 60) + ' h ' + (m0 % 60) + ' m' : m0 + ' m'}, at ${L.clockTxt(L.endMs(y, t), t)}.`; };
+    let unknown = L.endMs(k, now()) == null;
     const v = await JIG.modal({
       title: `Extend session on ${esc(h)}`, width: 440,
-      body: `<p>Session ends in ${k.con_phut >= 60 ? Math.floor(k.con_phut / 60) + ' h ' + (k.con_phut % 60) + ' m' : k.con_phut + ' m'}.</p><div class="field"><label>Hours from now</label><input class="input" type="number" min="0.25" max="24" step="0.25" value="${Math.max(0.25, (k.han_phut || 240) / 60)}" data-g></div>`,
+      body: `<p data-han-cu>${esc(endSay(k))}</p><div class="field"><label>Hours from now</label><input class="input" type="number" min="0.25" max="24" step="0.25" value="${Math.min(24, Math.max(0.25, (k.han_phut || 240) / 60))}" data-g></div><p class="sh-han-moi" role="status" data-han-moi></p>`,
       actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: 'Extend', kind: 'primary', value: 1 }],
-      onMount(m) { const i = m.querySelector('[data-g]'); i.oninput = () => { g = parseFloat(i.value); }; g = parseFloat(i.value); setTimeout(() => i.focus(), 40); },
+      onMount(m, done) {
+        const i = m.querySelector('[data-g]'), out = m.querySelector('[data-han-moi]'), ok = [...m.querySelectorAll('.modal-foot .btn')].pop();
+        const draw = () => {
+          g = parseFloat(i.value); ok.disabled = !hoursOk(g);
+          const t = now(), old = L.endMs(PHIEN()[h], t), next = t + g * 3600000, early = hoursOk(g) && old != null && next < old;
+          const say = !hoursOk(g) ? 'Enter a number of hours from 0.25 to 24.' : `New end: ${L.clockTxt(next, t)}.${early ? ` This is earlier than the current end, ${L.clockTxt(old, t)}. The Session gets shorter.` : ''}`;
+          if (out.textContent !== say) out.textContent = say;
+          if (unknown && old != null) { unknown = false; m.querySelector('[data-han-cu]').textContent = endSay(PHIEN()[h]); }
+          out.classList.toggle('som', early);
+        };
+        i.oninput = draw; i.onkeydown = (e) => { if (e.key === 'Enter' && !ok.disabled) { e.preventDefault(); done(1); } };
+        exTick = draw; draw(); setTimeout(() => i.focus(), 40);
+      },
     });
+    exTick = null;
     if (!v) return;
   }
+  if (!hoursOk(g)) return toast('Enter a number of hours from 0.25 to 24.', 'err');
+  const gone = () => toast(`The Session on ${esc(h)} has closed. It was not extended.`, 'err');
+  k = PHIEN()[h]; if (!k) return gone();
+  const t = now(), old = L.endMs(k, t), next = t + g * 3600000, early = old != null && next < old;
+  if (early) {
+    if (!await JIG.confirm({ title: `Shorten session on ${esc(h)}?`, danger: true, confirm: 'Shorten session',
+      body: `<p>The Session on <b>${esc(h)}</b> now ends at <b>${esc(L.clockTxt(old, t))}</b>. With this change it ends earlier, at <b>${esc(L.clockTxt(next, t))}</b>.</p>` })) return;
+    if (!PHIEN()[h]) return gone();
+  }
   const r = await post('/ssh/gia-han', { host: h, gio: g });
-  toast(r.loi ? esc(r.loi) : `Session on ${esc(h)} extended`, r.loi ? 'err' : 'ok');
-  statusNow();
+  if (r.loi) toast(esc(r.loi), 'err');
+  await statusNow();
+  if (!r.loi) toast(`Session on ${esc(h)} ${old == null ? 'updated' : early ? 'shortened' : 'extended'}. It now ends at ${esc(L.clockTxt(L.endMs(PHIEN()[h], now()) ?? now() + g * 3600000, now()))}.`, 'ok');
 }
 async function renameTerm(s) {
   const t = ((PHIEN()[s.host] || {}).tabs || []).find((y) => y.id === s.id) || {};
@@ -1473,7 +1536,7 @@ function pickFolder(fs, dir) {
   if (!X()) return;
   const g = L.pickedFolders(fs);
   if (g.old) return toast('This version of Jig can only choose files here. Update Jig to upload a folder, or drag the folder from Finder into Explorer.', 'warn');
-  if (!g.ds.length) return toast('Nothing to upload: the folder has no files. To create empty folders too, drag the folder from Finder into Explorer.', 'info');
+  if (!g.ds.length) return toast(`Nothing was uploaded: Jig found nothing it can upload in this folder. ${L.TM_NOTE} To create an empty folder, drag it from Finder into Explorer.`, 'info', { ms: L.TM_NOTE_MS });
   queueFolders(g.ds, [], dir);
 }
 // AC-753: kéo thả. Đọc hết mọi thư mục trước; một thư mục đọc lỗi hay vượt trần thì không gửi gì (cả tệp thả kèm), không nửa cây
@@ -1582,11 +1645,12 @@ async function tmEnd(x, it, huy, quiet) {
   const r = it.ma ? await tmPost(x, it, 'xong', { ma: it.ma, huy: !!huy }) : {};
   const k = Math.max(it.ok.size, typeof r.so === 'number' ? r.so : 0); // tệp bị abort khi cầu đã ghi xong: cầu đếm, trang chưa biết
   if (it.made) await tmRead(x, it);
-  if (huy) { it.st = 'cancel'; x.queue = x.queue.filter((q) => q !== it); if (!quiet) toast(`Cancelled after ${k} of ${it.n} files. Uploaded files stay on the Host.`, 'info'); }
-  else if (it.err) { it.st = 'err'; it.err = `Stopped after ${k} of ${it.n} files. ${it.err}`; }
+  if (huy) { it.st = 'cancel'; x.queue = x.queue.filter((q) => q !== it); if (!quiet) toast(`Cancelled after ${k} of ${it.n} files. Uploaded files stay on the Host. ${L.TM_NOTE}`, 'info', { ms: L.TM_NOTE_MS }); }
+  else if (it.err) { it.st = 'err'; it.err = `Stopped after ${k} of ${it.n} files. ${it.err}`; toast(`${esc(it.name)}/: the upload stopped. ${L.TM_NOTE}`, 'warn', { ms: L.TM_NOTE_MS }); }
   else {
     it.st = 'done';
-    if (it.skip) toast(`${esc(it.name)}/: ${k} file${k === 1 ? '' : 's'} uploaded. ${it.skip} already on ${esc(x.host)} ${it.skip === 1 ? 'was' : 'were'} skipped.`, 'ok');
+    // AC-763: toast luôn có, kể cả khi không tệp nào bị bỏ qua (hàng Done biến mất sau DONE_MS)
+    toast(`${esc(it.name)}/: ${k} file${k === 1 ? '' : 's'} uploaded. ${it.skip ? `${it.skip} already on ${esc(x.host)} ${it.skip === 1 ? 'was' : 'were'} skipped. ` : ''}${L.TM_NOTE}`, 'ok', { ms: L.TM_NOTE_MS });
     setTimeout(() => { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } }, L.DONE_MS);
   }
   if (X() === x) { drawQueue(); drawTree(); paintUpd(); }
@@ -1621,6 +1685,8 @@ function tick() {
   if (!el || !el.isConnected) { clearInterval(timer); timer = 0; return; }
   if (++portTick >= PORT_EVERY && !frameHidden()) { portTick = 0; watchPorts(true); } // AC-338: chỉ Host có tunnel mới được hỏi
   if (glShown) { const g = glNow(); if (!g || g.uri + ' ' + g.ma !== glShown) drawTabs(); } // AC-645: quá expires_in thì gỡ nút
+  if (hanNow().join('|') !== hanShown) drawTabs(); // AC-764: vừa xuống dưới 15 phút, hay số phút đổi
+  exTick?.(); // AC-766: hộp Extend đang mở: giờ kết thúc mới trôi theo đồng hồ
   if (ghNow() !== ghShown) drawTabs(); // AC-643: token vừa qua giờ hết hạn thì hiện chỉ báo
   const x = X(); if (!x) return;
   const t = now();
@@ -1718,7 +1784,7 @@ const LENH = {
   ngat: () => disconnect(curHost()),
   detach: () => detach(curTab()),
   het: () => curHost() && endOnHost(curHost()),
-  han: (g) => curHost() && extendSession(curHost(), +g),
+  han: (g) => curHost() && extendSession(curHost(), g == null || g === '' ? undefined : +g),
   'chep-term': () => { const s = curTab(); if (s?.kind === 'term' && s.id) copyTerm(s); },
   cwd: async () => { const h = curHost(); if (!h) return; const r = await post('/ssh/cwd', { host: h }); const d = r.duong; if (d) setRoot(d); else if (r.loi) toast(esc(r.loi), 'err'); },
   // Bảng lệnh của shell: việc của tab tệp (D-19: Toggle Word Wrap, cỡ chữ, Toggle Preview, Download, Reload File from Host; thêm Show diff, Run JS)

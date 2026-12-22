@@ -45,3 +45,13 @@
 - 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py: sys.path.append (cuối), không insert(0) — tests/do_may.py che do_may gốc, vỡ import cau.config.
 - 2026-12-22 [thu] Script đột biến phải khôi phục tệp trong finally: assert hỏng giữa vòng để lại đột biến trên đĩa, lần chạy sau đọc nhầm làm gốc.
 - 2026-12-22 [check] Máy ngủ giữa lúc check làm sm_midnight.py:728 (AC-355, 128..130 phút) đỏ giả; soi `pmset -g log`. Nên sửa: put_cache("aeh") lại ngay trước ca.
+- 2026-12-22 [AC-752] WebKit thật bỏ mọi tệp ẩn và symlink khi chọn thư mục hay kéo thả (readEntries), không báo; Entries giả có .env nên test node xanh. Đồ giả API trình duyệt phải đối chiếu WebKit thật.
+- 2026-12-22 [mac] Máy ngủ giữa e2e làm mọi trần giờ sai (F5 hỏng giả): chạy dưới caffeinate -i. `pmset -g log` có thể treo hàng chục phút, đừng gọi trần.
+- 2026-12-22 [AC-763] WebKit: webkitdirectory mà danh sách rỗng (thư mục chỉ có tệp ẩn) bắn `cancel`, y như người dùng bấm Cancel; test node gọi onchange([]) là ca WebKit không đi qua.
+- 2026-12-22 [ranh_gioi] tach.js là script thường: mọi const/let cột 0 mới là tên toàn cục, đỏ AC-313; chủ màn hay quên. Chạy ranh_gioi trước, 0,6 s.
+- 2026-12-22 [AC-764] ssh_open khi session_hook trả None (tmux quá 5 s): màn nói 4 giờ, tmux giữ mốc cũ. Có từ trước, chưa có AC.
+- 2026-12-22 [ranh_gioi_loi] Ca setup đỏ vì bản chép bỏ docs/, setup_proto đọc prd-jig-bo-phien-prod: ENOENT, không liên quan Argo.
+- 2026-12-22 [AC-768] tmux giả hỏng theo số lần đếm: lượt `hen` cũng gọi show-options nên ăn vào số đếm; muốn hỏng chỉ lúc `mo` thì dùng tệp cờ rồi tạo cờ trước mốc.
+- 2026-12-22 [AC-768] Test chạm khoá nội bộ mới (k["doc"]) làm falsifier đỏ vì KeyError, không vì hành vi: dùng .get và đọc lại danh sách ca đỏ.
+- 2026-12-22 [AC-768] Giả session_hook gọi gia_han phải đánh dấu đã chen TRƯỚC khi gọi: ssh_extend giữ ssh_lock rồi gọi lại session_hook, đệ quy là treo cả test.
+- 2026-12-22 [AC-768] Chứng «không thêm bộ hẹn»: ghi đè tệp hen-<phiên> bằng `echo "$@" >> log` rồi đếm dòng; tmux không liệt kê được run-shell -d.

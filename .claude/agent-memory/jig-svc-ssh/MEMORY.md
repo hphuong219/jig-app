@@ -34,3 +34,5 @@
 - 2026-12-16 [AC-193] make check (Makefile:72) chỉ chạy entry `man/*/tests/TESTS` có đường dẫn `man/…py`; entry `tests/…py` trong TESTS chỉ chạy qua make test-man MAN=ssh / chay_test.py. tests/ssh_go_lai.py đã khai trong TESTS nhưng make check không chạy nó.
 - 2026-12-16 [AC-193] tests/ssh_go_lai.py: tmux socket riêng `g193` trong TMUX_TMPDIR tạm; 28 kiểm, chạy khoảng vài phút, không HONG khi xanh.
 - 2026-12-22 [FR-319] Đợt 1 cầu + đợt 2 trang xong (chưa commit, chờ QC): bàn giao ban-giao/dot1-cau.md, dot2-trang.md của PRD upload-folder.
+- 2026-12-22 [AC-763..767] Làm xong, chưa commit, chờ QC: ban-giao/AC-763.md (PRD upload-folder), ban-giao/AC-764-767.md (PRD han-phien).
+- 2026-12-22 [AC-768] Vòng 3 (Phiên mới mất mốc: cầu đặt lại) xong, chưa commit, chờ QC: ban-giao/AC-768.md (PRD han-phien).

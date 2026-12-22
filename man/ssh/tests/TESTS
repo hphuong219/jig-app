@@ -52,3 +52,9 @@ man/ssh/tests/ssh_bien_app.py
 man/ssh/tests/ssh_len_thu_muc.py
 # FR-319 (AC-751..758, AC-761) phần trang: menu và input webkitdirectory, kéo thả Entries API lô 100, một hộp gộp, trần, một hàng mỗi thư mục, Cancel, đếm lần đọc lại
 man/ssh/tests/ssh_len_thu_muc.test.cjs
+# FR-324 (AC-764..768) phần cầu: bộ hẹn tmux thật ở socket riêng, vì sao Phiên đóng (dong_vi), nhật ký SSH-GIA-HAN, gia hạn qua mốc cũ, Phiên của bản cũ
+man/ssh/tests/ssh_han_phien.py
+# FR-324 phần trang: cảnh báo dưới 15 phút, dải lý do đóng, hộp Extend; cửa sổ tách ở tests/cua_so_tach.test.cjs
+man/ssh/tests/ssh_han_phien.test.cjs
+# e2e WebKit thật trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); FR-319 (AC-752, AC-753, AC-755, AC-757, AC-760, AC-761, AC-762, AC-763) với ssh thật tới sshd thử; tầng phát hành: mac.py e2e tests/e2e_ssh_len_thu_muc_wk.sh
+tests/e2e_ssh_len_thu_muc_wk.sh

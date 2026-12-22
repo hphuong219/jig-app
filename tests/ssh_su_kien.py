@@ -13,6 +13,7 @@ import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["CAU_SSH_DK"] = tempfile.mkdtemp(prefix="jdk")  # không ghi ~/.config/fa-cau/ssh thật; socket cần đường ngắn
 atexit.register(shutil.rmtree, os.environ["CAU_SSH_DK"], True)

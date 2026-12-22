@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 from nguon_cau import bridge_files, bridge_source  # mã cầu: vỏ devops_cau.py + gói cau/ + cau/trang/ (ADR-2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -618,7 +619,7 @@ else:
             check("AC-49", "Phiên chưa có thì hen_tat báo sai", not C.shutdown_timer("khong-co", now_fn() + 9, 9))
         finally:
             t("kill-server")
-            os.environ.pop("TMUX_TMPDIR", None)
+            os.environ["TMUX_TMPDIR"] = co_lap.TMUX_DIR
             C.TMUX, C.SSH_SOCK, C.SSH_CONTROL_DIR, C.SSH_BIN = root
 
 with tempfile.TemporaryDirectory() as d:
@@ -768,7 +769,7 @@ if shutil.which("tmux"):
         C.SSH_COPY_SECONDS = 120
         check("AC-85", "Phiên đã tắt thì báo", "loi" in C.ssh_copy_terminal("khong-co"))
         subprocess.Popen([C.TMUX, "-L", C.SSH_SOCK, "kill-server"], env=env_map, stderr=subprocess.DEVNULL).wait(5)
-        del C.ssh_sessions["hc2"]; os.environ.pop("TMUX_TMPDIR", None)
+        del C.ssh_sessions["hc2"]; os.environ["TMUX_TMPDIR"] = co_lap.TMUX_DIR
         C.TMUX, C.SSH_SOCK, C.PBCOPY = orig_tmux_bin, orig_sock, orig_pb
 
 # AC-93, AC-94, AC-95: không gian lần trước, tunnel lưu sẵn, lệnh lưu sẵn. Mọi tệp nằm trong thư mục tạm.

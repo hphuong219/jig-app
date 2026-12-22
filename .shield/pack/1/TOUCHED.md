@@ -202,3 +202,5 @@
 - /private/tmp/claude-501/-Users-phuonglh-jig-app/7496df87-e300-4ddb-aed8-3b77aa5ea4e0/scratchpad/ac753/hoi_quy.py
 - docs/prds/prd-jig-ssh-upload-folder-2026-12-22/qc/dot2-trang.md
 - docs/prds/prd-jig-ssh-upload-folder-2026-12-22/qc/dot1-cau.md
+- /Users/phuonglh/jig-wt/bo-nao/.claude/nao/nao.py
+- /Users/phuonglh/jig-wt/bo-nao/.claude/nao/thu_nao.py

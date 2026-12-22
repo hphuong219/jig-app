@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.append(str(Path(__file__).resolve().parents[3] / "tests"))
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 TMP = Path(tempfile.mkdtemp(prefix="jxn")).resolve()
 os.environ["CAU_SSH_DK"] = str(TMP / "dk")
 os.environ["CAU_SSH_CONFIG"] = str(TMP / "ssh" / "config")  # không đụng ~/.ssh/config thật

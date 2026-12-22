@@ -12,3 +12,8 @@
 - 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có dòng `// GHEP: app/main.swift <khối>` chạy qua bien_lai (tự dịch, ~3 s); falsifier = cây nháp chỉ app/, tools/bien_lai.py, tests/<x>.swift.
 - 2026-12-22 [thu] Typecheck cả main.swift: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 -F ~/.cache/jig/sparkle-2.10.1 app/main.swift (1,4 s).
 - 2026-12-22 [check] Chạy cổng dài bằng `caffeinate -i python3 .shield/core/shield.py check`; đừng nối lệnh sau nó, mã thoát của task nền sẽ là của lệnh cuối.
+- 2026-12-22 [AC-752] wk_tab.swift: cho <ms> <js>, chay <sh>; dựng -D CHON thì có chon <thư mục>, tha <đường> <js ra "x,y"> (kéo thả qua NSDraggingInfo giả). Mẫu: tests/e2e_ssh_len_thu_muc_wk.sh, cổng 8771.
+- 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: config.SSH_TIMEOUT = 4 rồi ssh_open; «qua mốc cũ» bằng tmux run-shell -b -d. Mẫu: man/ssh/tests/ssh_han_phien.py.
+- 2026-12-22 [thu] Đột biến song song: cp -Rc (APFS clone) mỗi biến thể một cây, 4 luồng; scratchpad/ac764/db.py, chay.py bọc HOME/TMUX_TMPDIR tạm.
+- 2026-12-22 [AC-765] WebKit cho cửa sổ tách: wk_tach.swift + e2e_thu.sh (THU_NHA=1, HOME tạm, CAU_SSH_HAN=25), mở bằng {tha,tin}, không qua trang chính. Mẫu scratchpad/ac765v2/{e2e.py,cay/tests/x765.*}.
+- 2026-12-22 [AC-768] Mã trước AC khi các AC trước chưa vào git: giữ bản rsync cây của lần KIỂM trước (ac764/goc), chép ra trước khi db.py đồng bộ lại.

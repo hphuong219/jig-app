@@ -1,6 +1,7 @@
 // FR-319 Upload Folder, phía trang (man/ssh/trang/sh.js, sh-lib.js): AC-751 menu và input webkitdirectory, AC-752 giữ cấu trúc,
 // AC-753 kéo thả (Entries API giả trả lô 100 như WebKit), AC-754 một hộp gộp, AC-755/756 chặn ở trang trước mọi lời gọi cầu,
-// AC-757 một hàng mỗi thư mục và Cancel, AC-758 đếm lời gọi (không đo giây), AC-761 bỏ rác Finder.
+// AC-757 một hàng mỗi thư mục và Cancel, AC-758 đếm lời gọi (không đo giây), AC-761 bỏ rác Finder, AC-763 câu báo tệp ẩn, symlink không lên.
+// WebKit thật không đưa tệp ẩn, symlink cho trang (tests/e2e_ssh_len_thu_muc_wk.sh); .env trong đồ giả ở AC-761 chỉ kiểm bộ lọc rác không ăn nhầm.
 // Cầu giả: /ssh/len-thu-muc trả theo hợp đồng đợt 1 (ban-giao/dot1-cau.md); /ssh/len là XHR giả (tự trả hay do test trả).
 // Không trễ thật: «đang chờ» là Promise chưa trả; đồng hồ là Date.now giả. Tầng: check.
 const test = require('node:test');
@@ -141,16 +142,16 @@ test('AC-751: app cũ (bảng chọn chỉ trả tệp, webkitRelativePath rỗn
 });
 
 // ───────────── AC-752 ─────────────
-test('AC-752: bảng chọn A/{x, b/y, .env, b/c/z} → kiem đúng tên và cỡ, rồi tao, rồi từng /ssh/len vào duong/rel với X-Fa-Lo; tệp 0 byte, dấu cách, NFD giữ nguyên', async () => {
+test('AC-752: bảng chọn A/{x, b/y, b/c/z} → kiem đúng tên và cỡ, rồi tao, rồi từng /ssh/len vào duong/rel với X-Fa-Lo; tệp 0 byte, dấu cách, NFD giữ nguyên', async () => {
   const S = await mo();
   const nfd = 'Ta\u0300i lie\u0323\u0302u.txt'; // Finder trả NFD
-  const ds = [tep('A/x', 12), tep('A/b/y', 0), tep('A/.env', 5), tep('A/b/c/z', 7), tep('A/b/c/b', 1), tep('A/có dấu cách/' + nfd, 2)];
+  const ds = [tep('A/x', 12), tep('A/b/y', 0), tep('A/b/c/z', 7), tep('A/b/c/b', 1), tep('A/có dấu cách/' + nfd, 2)];
   await nhapThuMuc(S, ds);
   await S.xong();
   const k = S.tm('kiem');
   assert.equal(k.length, 1);
   const rel = Object.fromEntries(k[0].files.map((v) => [v.rel, v.co]));
-  assert.deepEqual(rel, { x: 12, 'b/y': 0, '.env': 5, 'b/c/z': 7, 'b/c/b': 1, ['có dấu cách/' + nfd]: 2 });
+  assert.deepEqual(rel, { x: 12, 'b/y': 0, 'b/c/z': 7, 'b/c/b': 1, ['có dấu cách/' + nfd]: 2 });
   assert.equal(k[0].ten, 'A'); assert.equal(k[0].dich, HOME, 'Explorer ở gốc ~: đích là gốc');
   // thứ tự giữa các bước: kiem → tao → mọi /ssh/len → xong
   const thuTu = S.goi.filter(([u, b]) => u === '/ssh/len-thu-muc' && b).map(([, b]) => b.buoc);
@@ -487,4 +488,38 @@ test('AC-761: kéo thả: rác Finder bị bỏ ở mọi cấp, .env vẫn lên
   assert.deepEqual(k.files.map((v) => v.rel).sort(), ['.env', 'b/y']);
   assert.ok(k.dirs.includes('chi_rac'));
   dong(S);
+});
+
+// ───────────── AC-763 ─────────────
+const CAU = 'Files and folders whose names start with a dot, and symlinks, are not uploaded.';
+test('AC-763: bảng chọn và kéo thả, lượt xong không bỏ qua tệp nào: đều có toast mang nguyên câu', async () => {
+  for (const len of [(S) => nhapThuMuc(S, banA()), (S) => tha(S, [eThuMuc('A', [eTep('x'), eTep('y'), eTep('z')])])]) {
+    const S = await mo();
+    await len(S); await S.xong();
+    assert.ok(S.toast().includes('3 files uploaded') && S.toast().includes(CAU), S.toast());
+    dong(S);
+  }
+});
+
+test('AC-763: có cả tệp bị skip, Cancel giữa chừng, và lỗi giữa chừng: vẫn có câu', async () => {
+  let S = await mo({ kiem: coTrung(['x']) });
+  await nhapThuMuc(S, banA()); await S.nutHop('Merge, skip existing'); await S.xong();
+  assert.match(S.toast(), /skipped/); assert.ok(S.toast().includes(CAU)); dong(S);
+  S = await mo({ xhr: { tu: false } });
+  await nhapThuMuc(S, banA()); await S.doi(() => S.xhr.length === 1, 'XHR đầu');
+  await S.bam(S.$('.sh-qi[data-tm] [data-qa="cancel"]')); await S.ngat(30);
+  assert.match(S.toast(), /Cancelled after/); assert.ok(S.toast().includes(CAU)); dong(S);
+  S = await mo({ xhr: { traLen: () => ({ loi: 'No space left on the Host.' }) } });
+  await nhapThuMuc(S, banA()); await S.xong();
+  assert.match(S.chu('.sh-qi[data-tm]'), /No space left/); assert.ok(S.toast().includes(CAU)); dong(S);
+});
+
+test('AC-763: thư mục chỉ có tệp ẩn: WebKit đưa danh sách rỗng → có câu, không nói «no files», 0 lời gọi; kéo thả (thư mục không thấy gì bên trong) → có câu', async () => {
+  let S = await mo();
+  await nhapThuMuc(S, []); // WebKit hiện bắn cancel chứ không change cho ca này (e2e AC-763): đường này chỉ chạy khi trình duyệt bắn change
+  assert.ok(S.toast().includes(CAU), S.toast()); assert.doesNotMatch(S.toast(), /no files/i);
+  assert.equal(S.tm().length + S.xhr.length, 0); dong(S);
+  S = await mo();
+  await tha(S, [eThuMuc('chi_env', [])]); await S.xong();
+  assert.ok(S.toast().includes(CAU), S.toast()); assert.doesNotMatch(S.toast(), /no files/i); dong(S);
 });

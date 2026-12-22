@@ -5809,6 +5809,7 @@ falsifier = "jenkins_cfm.py ở 991727b (403 luôn tạm ngừng, không hỏi /
 [[unit]]
 id = "AC-747"
 type = "AC"
+title = "SSH: tmux, PTY, ttyd và ssh chạy ngầm không mang biến môi trường của app Jig; dọn biến khỏi server tmux cũ trước khi mở phiên"
 fr = []
 round_born = 1
 chu = "jig-svc-ssh"
@@ -5844,10 +5845,10 @@ type = "AC"
 fr = ["FR-319"]
 round_born = 1
 chu = "jig-svc-ssh"
-title = "Bảng chọn giữ cấu trúc: kiem đúng rel/co, /ssh/len vào duong/rel kèm X-Fa-Lo, tệp ẩn, 0 byte, NFD"
+title = "Bảng chọn giữ cấu trúc: kiem đúng rel/co, /ssh/len vào duong/rel kèm X-Fa-Lo, 0 byte, NFD (tệp ẩn: AC-763)"
 scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
 receipt_cmd = "python3 tools/bien_lai.py AC-752 man/ssh/tests/ssh_len_thu_muc.test.cjs"
-falsifier = "làm phẳng X-Fa-Duong → đỏ; lọc mọi dotfile → đỏ; đổi thứ tự gửi → xanh"
+falsifier = "làm phẳng X-Fa-Duong → đỏ; đổi thứ tự gửi → xanh"
 
 [[unit]]
 id = "AC-753"
@@ -5947,3 +5948,69 @@ title = "Bỏ .DS_Store và ._* ở mọi cấp (bảng chọn, kéo thả); .en
 scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
 receipt_cmd = "python3 tools/bien_lai.py AC-761 man/ssh/tests/ssh_len_thu_muc.test.cjs"
 falsifier = "lọc mọi dotfile → đỏ; viết lại isJunk giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-763"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Mỗi lượt Upload Folder (bảng chọn, kéo thả; xong, Cancel, lỗi) nói tệp ẩn và symlink không được tải; không báo «no files»"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS", "tests/e2e_ssh_len_thu_muc_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-763 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "câu chỉ khi có tệp bị skip → đỏ; bỏ câu ở Cancel hay ở lỗi → đỏ; danh sách rỗng báo no files → đỏ"
+
+[[unit]]
+id = "AC-764"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Phiên còn dưới 15 phút: hàng tab và cửa sổ tách hiện giờ còn lại kèm Extend; gia hạn dài hơn thì mất và Phiên sống qua mốc cũ"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/trang/sh.css", "man/ssh/trang/tach/tach.html", "man/ssh/trang/tach/tach.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-764 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "ngưỡng 17 hay 14 phút → đỏ; tick không vẽ lại → đỏ; chỉ báo Host đang chọn → đỏ; gia hạn không đổi @jig_het trong tmux → đỏ; viết lại nearEnd giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-765"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Phiên đóng thì nói vì sao: hết hạn (theo dấu của bộ hẹn, không đoán giờ) khác thoát shell; tự Disconnect hay End on Host thì im; cửa sổ tách ở lại khi hết hạn"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh.css", "man/ssh/trang/tach/tach.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-765 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "đoán hết hạn theo giờ → đỏ; một chữ cho mọi lý do → đỏ; bỏ cờ tu_tat hay Disconnect vẫn ghi dong_vi → đỏ; không xoá dấu cũ lúc mở → đỏ; đổi tên tệp dấu → xanh"
+
+[[unit]]
+id = "AC-766"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Hộp Extend hiện giờ kết thúc mới; sớm hơn mốc đang có thì nói rõ và hỏi thêm, cả ở Set Session Timeout; số trống hay ngoài 0,25–24 không gửi"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/trang/sh.css", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-766 man/ssh/tests/ssh_han_phien.test.cjs"
+falsifier = "rút ngắn không hỏi → đỏ; không chặn số trống → đỏ; cầu từ chối mà vẫn báo extended → đỏ; bỏ suy từ con_phut của cầu cũ → đỏ"
+
+[[unit]]
+id = "AC-767"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Mỗi lần gia hạn thành công ghi đúng một dòng SSH-GIA-HAN host mốc-cũ mốc-mới; hỏng thì không ghi"
+scope = ["man/ssh/cau/sessions.py", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/TESTS", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-767 man/ssh/tests/ssh_han_phien.py"
+falsifier = "bỏ dòng ghi → đỏ; ghi cả khi tmux từ chối → đỏ; mốc cũ không đọc trước khi đổi → đỏ"
+
+[[unit]]
+id = "AC-768"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc được thì nói chưa biết và đọc lại mỗi 3 giây; bộ hẹn đọc hỏng không đè mốc đang có; Phiên mới mà bộ hẹn không đặt được mốc thì cầu đặt lại đúng mốc lúc mở"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/js/phien.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "đọc hỏng lúc nhận lại mà màn ghi 4 giờ → đỏ; bộ hẹn coi đọc hỏng là chưa có mốc, đè 8 giờ về 4 giờ → đỏ; không đọc lại hay đọc mỗi ảnh → đỏ; trang hiện số hay NaN khi het null → đỏ; bỏ -o khi đặt mốc → đỏ; đặt lại bằng hạn mới thay vì mốc lúc mở → đỏ; đọc lỗi coi là chưa có mốc → đỏ; viết lại điều kiện giữ hành vi → xanh"

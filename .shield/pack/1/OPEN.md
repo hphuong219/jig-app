@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-22T03:25:56+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-22T07:20:24+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 
@@ -394,7 +394,19 @@
 - AC-750 [None] Waiting: đệm GitLab nhớ gl.drop_gen lúc đọc (chụp trước lượt đọc); Merge/Close ở màn Git làm /cho/doc kế đọc lại GitLab của đúng Project, không đợi 300 s — chưa có; lệnh: `python3 tools/bien_lai.py AC-750 tests/git_quen_waiting.py`
 - AC-743 [None]  — chưa có; lệnh: `python3 tools/bien_lai.py AC-743 man/jenkins/tests/token_luong_chinh.py man/jenkins/tests/replay_song_song.py`
 - AC-742 [None]  — chưa có; lệnh: `python3 tools/bien_lai.py AC-742 man/jenkins/tests/jenkins_prod_tu_choi.py man/jenkins/tests/waiting_song_song.py`
-- AC-747 [AC]  — chưa có; lệnh: `python3 tools/bien_lai.py AC-747 man/ssh/tests/ssh_bien_app.py`
+- AC-747 [AC] SSH: tmux, PTY, ttyd và ssh chạy ngầm không mang biến môi trường của app Jig; dọn biến khỏi server tmux cũ trước khi mở phiên — chưa có; lệnh: `python3 tools/bien_lai.py AC-747 man/ssh/tests/ssh_bien_app.py`
+- AC-762 [AC] Bảng chọn NSOpenPanel: input webkitdirectory chọn thư mục (tệp mờ); input thường giữ chọn tệp (thư mục mờ); multiple chuyển tiếp — chưa có; lệnh: `python3 tools/bien_lai.py AC-762 tests/bang_chon.swift`
+- AC-751 [AC] Explorer: Upload Folder… ngay sau Upload Files (menu hàng, nền, ⋯) bấm input webkitdirectory; app cũ thì báo cập nhật, không tải — chưa có; lệnh: `python3 tools/bien_lai.py AC-751 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-752 [AC] Bảng chọn giữ cấu trúc: kiem đúng rel/co, /ssh/len vào duong/rel kèm X-Fa-Lo, 0 byte, NFD (tệp ẩn: AC-763) — chưa có; lệnh: `python3 tools/bien_lai.py AC-752 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-753 [AC] Kéo thả thư mục: readEntries lặp tới lô rỗng (250 tệp đủ), thư mục rỗng, lẫn tệp hỏi env một lần, errorCallback không gửi nửa cây — chưa có; lệnh: `python3 tools/bien_lai.py AC-753 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-754 [AC] Đích đã có: một hộp Cancel / Merge, skip existing / Merge and overwrite N; overwrite chỉ tệp trùng; Cancel không tao; cầu đòi chọn, từ chối xung đột tệp/thư mục — chưa có; lệnh: `python3 tools/bien_lai.py AC-754 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-755 [AC] Tên hỏng chặn trước mọi lệnh ssh (trang và cầu); mọi symlink trong cây bị từ chối; link chen giữa chừng không kéo việc ghi ra ngoài — chưa có; lệnh: `python3 tools/bien_lai.py AC-755 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-756 [AC] Trần 2000 tệp / 2000 thư mục / 4 GiB chặn ở trang trước mọi lời gọi cầu và ở cầu trước mọi lệnh ssh; kéo thả dừng giữa lúc duyệt — chưa có; lệnh: `python3 tools/bien_lai.py AC-756 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-757 [AC] Một hàng mỗi thư mục; Cancel abort XHR, không tệp nào sau Cancel, xong huy, toast Cancelled after k of n — chưa có; lệnh: `python3 tools/bien_lai.py AC-757 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-758 [AC] Lô n tệp: 1 kiem + 1 tao + n /ssh/len + 1 xong; đọc lại cây ≤ ⌈t/5 s⌉ + 1, không sau mỗi tệp — chưa có; lệnh: `python3 tools/bien_lai.py AC-758 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-759 [AC] kiem, tao, xong ở PREPROD/PROD phải gõ env, thiếu thì 0 lệnh ssh; mã lô PROD đi với host env thấp thì hết hạn — chưa có; lệnh: `python3 tools/bien_lai.py AC-759 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_xac_nhan.py`
+- AC-760 [AC] Một dòng SSH-LEN-TM mỗi lô (k/n files, bytes, overwritten, cancelled, abandoned, create folders failed một lần); không SSH-LEN từng tệp, không tên tệp, không nội dung — chưa có; lệnh: `python3 tools/bien_lai.py AC-760 man/ssh/tests/ssh_len_thu_muc.py`
+- AC-761 [AC] Bỏ .DS_Store và ._* ở mọi cấp (bảng chọn, kéo thả); .env, .git, node_modules, ._ trơn vẫn lên — chưa có; lệnh: `python3 tools/bien_lai.py AC-761 man/ssh/tests/ssh_len_thu_muc.test.cjs`
 
 ## Nợ mở
 - D-make-check-chap-chon → AC-129 · sinh vòng 1 · đích 2 · dời 0 lần

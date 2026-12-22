@@ -16,6 +16,8 @@ from man.ssh.cau import files, host_tmux, machines, network, ports, remote_run, 
 
 SSH_TIMER_TICK = 300  # đồng hồ của tmux có thể đứng khi Mac ngủ: hẹn từng đoạn ngắn rồi so với giờ thật, ngủ dậy không bị trễ cả quãng đã ngủ
 
+HOOK_RETRY = 3  # giây giữa hai lần đọc lại mốc tự đóng chưa đọc được (AC-768)
+
 TAB_NAME_MAX = 40
 
 
@@ -145,6 +147,46 @@ def session_state(host: str, s: dict) -> dict:
     return {"ket_noi": state, "giu_tren_host": keep, "lan_noi": (network.ssh_auto_reconnect.get(host) or {}).get("lan", 0), "toi_da_noi": len(config.SSH_AUTO_RECONNECT_WAITS)}
 
 
+def refresh_hooks(current: dict) -> None:
+    """AC-768 (FR-324): đọc lại mốc tự đóng của các Phiên cầu chưa biết chắc, theo nhịp của ssh_view, mỗi Phiên cách nhau HOOK_RETRY giây."""
+    with sessions.ssh_lock:
+        wait = [(h, k, k["doc"]) for h, k in sessions.ssh_sessions.items() if k.get("doc") is not None and k["doc"] <= time.monotonic() and k["phien"] in current]
+    for h, k, asked in wait:
+        if confirm_hook(h, k, asked) == ():  # tmux đang kẹt: các Phiên còn lại để nhịp sau, không cộng dồn thời gian chờ vào một ảnh
+            break
+
+
+def confirm_hook(host: str, k: dict, asked: float, tries: int = 1) -> tuple | None:
+    """Hỏi tmux mốc của Phiên k và nhớ lại; trả như session_hook. Phiên mới mở (k["dat"]: mốc, hạn cầu tính lúc mở) mà tmux trả lời là chưa có mốc thì đặt đúng mốc đó
+    rồi hỏi lại; đọc lỗi thì không đặt gì. Phiên cũ không có dat nên chỉ đọc. tries: số lần hỏi, cách 0,1 giây, chờ bộ hẹn «mo» vừa giao kịp đặt.
+    Hỏi tmux ngoài khoá. Trong lúc hỏi mà Phiên đã đóng, mở lại hay vừa gia hạn (doc đổi) thì bỏ kết quả."""
+    hook = session_hook(host)
+    for _ in range(tries - 1):
+        if hook is not None:
+            break
+        time.sleep(0.1)
+        hook = session_hook(host)
+    if hook is None and k.get("dat"):
+        with sessions.ssh_lock:  # giữ khoá lúc đặt: Phiên không thể bị thay bằng Phiên khác cùng tên rồi nhận mốc của Phiên trước
+            done = sessions.ssh_sessions.get(host) is k and k["doc"] == asked and place_hook(host, *k["dat"])
+        hook = session_hook(host) if done else ()
+    with sessions.ssh_lock:
+        if sessions.ssh_sessions.get(host) is k and k["doc"] == asked:
+            if hook:
+                k["het"], k["han"], k["doc"], k["dat"] = *hook, None, None
+            else:
+                k["doc"] = time.monotonic() + HOOK_RETRY
+    return hook
+
+
+def time_left(k: dict) -> dict:
+    """Phần giờ của một Phiên trong ảnh trạng thái. AC-768: chưa biết mốc thì het là None và không có con_phut (trang 1.22 và cửa sổ tách so con_phut < 15,
+    None ở đó thành 0 phút); han_phut khi đó là số Extend sẽ cộng."""
+    if k["het"] is None:
+        return {"het": None, "han_phut": config.SSH_TIMEOUT // 60}
+    return {"con_phut": max(0, int((k["het"] - time.time()) // 60)), "het": int(k["het"]), "han_phut": k["han"] // 60}
+
+
 def ssh_view() -> dict:
     machine = machines.ssh_machine()
     current = ssh_tmux()
@@ -155,9 +197,11 @@ def ssh_view() -> dict:
             if k["phien"] in current:
                 k["thay"] = True  # ttyd chỉ tạo phiên tmux khi trang nối vào, nên chưa thấy không có nghĩa đã kết thúc
             elif k["thay"] or k["p"].poll() is not None or time.time() - k["luc"] > 8:  # phiên thoát giữa hai nhịp hỏi thì không kịp thấy
-                finished.append((host, k["ma"], "hết hạn" if time.time() >= k["het"] else "đã thoát"))
+                finished.append((host, k["ma"], "hết hạn" if expired_mark(host).exists() else "đã thoát"))  # AC-765: dấu do bộ hẹn ghi, không đoán theo giờ (shell thoát lúc không trang nào hỏi)
     for host, code, reason in finished:
         sessions.ssh_close(host, code, reason)
+    if current:
+        refresh_hooks(current)
     with sessions.ssh_lock:
         session, unknown = {}, []
         for h, k in sessions.ssh_sessions.items():
@@ -165,21 +209,29 @@ def ssh_view() -> dict:
                 sync_tab_names(h, (current or {}).get(k["phien"], []))
             tabs = [{"id": t["id"], "dang": t["dang"], "dut": broken_mark(h, t["pane"]).exists(), "ten": t.get("ten", ""), "host": t.get("host", ""), **({"gl": t["gl"]} if t.get("gl") else {}),
                      **({"gh": t["gh"]} if t.get("gh") is not None else {})} for t in (current or {}).get(k["phien"], [])]
-            session[h] = {"url": f"http://127.0.0.1:{k['cong']}/{k['ma']}/", "con_phut": max(0, int((k["het"] - time.time()) // 60)), "han_phut": k["han"] // 60, "tabs": tabs, "dut": any(t["dut"] for t in tabs), "cong": len(ports.ssh_ports.get(h, [])),
+            session[h] = {"url": f"http://127.0.0.1:{k['cong']}/{k['ma']}/", **time_left(k), "tabs": tabs, "dut": any(t["dut"] for t in tabs), "cong": len(ports.ssh_ports.get(h, [])),
                         "tu_noi": any(t["dut"] for t in tabs) and not (network.ssh_auto_reconnect.get(h) or {}).get("dung", False)}
             unknown.append(h)
+        ends = [{"host": h, **e} for h, e in sessions.session_ends.items() if h not in session]
     from man.ssh.cau import pty  # pty nhập mac_tmux: nhập muộn để không vòng
     for h in unknown:  # ngoài khoá: pid_master gọi ssh -O check
         session[h].update(session_state(h, session[h]))
+        if session[h]["giu_tren_host"] is not None and (k := sessions.ssh_sessions.get(h)):
+            k["giu"] = session[h]["giu_tren_host"]  # AC-765: lúc Phiên đóng thì tab đã mất, không tính lại được
         ids = {t["id"] for t in session[h]["tabs"]}
         session[h]["tach"] = [w for w in pty.detached_tabs(h) if w in ids]  # FR-90: tab đang ở cửa sổ riêng, cửa sổ chính không hiện
     keep = [m["ten"] for m in machine if machines.session_name(m["ten"]) in (current or ()) and m["ten"] not in session]  # cầu khởi động lại: tmux còn, ttyd đã mất
     keep_count = {h: len((current or {}).get(machines.session_name(h), [])) for h in keep}  # màn rỗng ghi "2 terminals running" như prototype (AC-160)
-    return {"may": machine, "phien": session, "giu": keep, "giu_so": keep_count, "toi_da": config.SSH_MAX, "han_phut": config.SSH_TIMEOUT // 60, "giu_host": host_tmux.HOST_KEEP}
+    return {"may": machine, "phien": session, "giu": keep, "giu_so": keep_count, "toi_da": config.SSH_MAX, "han_phut": config.SSH_TIMEOUT // 60, "giu_host": host_tmux.HOST_KEEP, "dong_vi": ends}
 
 
 def timer_file(host: str) -> Path:
     return config.SSH_CONTROL_DIR / ("hen-" + machines.session_name(host))
+
+
+def expired_mark(host: str) -> Path:
+    """AC-765: bộ hẹn ghi dấu này ngay trước khi tắt Phiên vì tới mốc. Có dấu là hết hạn, không có là Phiên mất vì lý do khác."""
+    return config.SSH_CONTROL_DIR / ("hethan-" + machines.session_name(host))
 
 
 def timer_command(host: str, *params_of) -> str:
@@ -192,11 +244,12 @@ def script_timer(host: str, code: str) -> str:
     Option @jig_het là mốc duy nhất. Lần hẹn nào thấy mốc đã khác thì tự bỏ, nên đổi mốc hay tắt Phiên là các lần hẹn cũ hết tác dụng."""
     t, s = f"{shlex.quote(config.TMUX)} -L {shlex.quote(config.SSH_SOCK)}", shlex.quote(f"={machines.session_name(host)}:")
     ctl = shlex.quote(str(config.SSH_CONTROL_DIR))
+    read = f"cu=$({t} show-options -qv -t {s} @jig_het)"
     return (f"f={shlex.quote(shlex.quote(str(timer_file(host))))}\n"
-            f"cu=$({t} show-options -qv -t {s} @jig_het)\n"
+            f"{read} || {{ sleep 1; {read}; }} || exit 0\n"  # AC-768: đọc hỏng không phải là chưa có mốc, kẻo «mo» đặt đè 4 giờ mới. -q nên chưa có mốc vẫn trả 0
             'if [ "$1" = mo ]; then\n'  # trang vừa nối vào. Phiên của bản cũ chưa có mốc thì đặt, Phiên đã có mốc thì giữ
             '  [ -z "$cu" ] || exit 0\n'
-            f'  {t} set-option -t {s} @jig_het "$2" \\; set-option -t {s} @jig_han "$3" || exit 0\n'
+            f'  {t} set-option -o -t {s} @jig_het "$2" \\; set-option -t {s} @jig_han "$3" || exit 0\n'
             '  cu=$2\n'
             'fi\n'
             '[ "$2" = "$cu" ] || exit 0\n'
@@ -207,6 +260,7 @@ def script_timer(host: str, code: str) -> str:
             '  exit 0\n'
             'fi\n'
             f"p=$({t} list-panes -s -t {shlex.quote('=' + machines.session_name(host))} -F '#{{pane_id}}')\n"  # dấu đứt theo khuôn cũ, a.b và a-b chung phần đầu nên chỉ xoá đúng pane của Phiên này
+            f": > {shlex.quote(str(expired_mark(host)))}\n"  # AC-765: trước kill-session, kẻo cầu thấy Phiên mất mà chưa có dấu
             f"{t} kill-session -t {shlex.quote('=' + machines.session_name(host))}\n"
             f"{shlex.quote(config.SSH_BIN)} -o {shlex.quote(config.SSH_CTL)} -O exit {shlex.quote(host)}\n"
             f"for x in $p; do rm -f {ctl}/{shlex.quote(broken_mark(host).name)}$x; done\n"
@@ -222,18 +276,37 @@ def shutdown_timer(host: str, expire: int, limit: int) -> bool:
         r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "set-option", "-t", s, "@jig_het", str(expire), ";", "set-option", "-t", s, "@jig_han", str(limit), ";",
                             "run-shell", "-b", timer_command(host, "hen", expire)], capture_output=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
+        if k := sessions.ssh_sessions.get(host):  # AC-768: tmux có thể nhận lệnh sau khi ta thôi chờ, nên mốc đang nhớ không còn chắc
+            k["doc"] = time.monotonic()
         return False
     return r.returncode == 0
 
 
-def session_hook(host: str) -> tuple | None:
-    """Mốc đang hẹn trong tmux. Cầu khởi động lại phải giữ mốc này: tính lại từ đầu thì cứ mở app là Phiên được thêm 4 giờ."""
+def place_hook(host: str, expire: int, limit: int) -> bool:
+    """AC-768: đặt mốc và chạy bộ hẹn chỉ khi tmux chưa có mốc. -o: đã có mốc (bộ hẹn «mo» hay Extend vừa đặt) thì set-option lỗi và tmux bỏ cả phần sau của chuỗi,
+    nên không đè mốc và không thêm bộ hẹn. Sai là tmux không trả lời; đúng thì vẫn phải đọc lại mới biết mốc nào đang có."""
+    s = f"={machines.session_name(host)}:"
     try:
-        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "display-message", "-p", "-t", f"={machines.session_name(host)}:", "#{@jig_het} #{@jig_han}"], capture_output=True, text=True, timeout=5)
+        subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "set-option", "-o", "-t", s, "@jig_het", str(expire), ";", "set-option", "-t", s, "@jig_han", str(limit), ";",
+                        "run-shell", "-b", timer_command(host, "hen", expire)], capture_output=True, timeout=2)
     except (OSError, subprocess.TimeoutExpired):
-        return None
+        return False
+    return True
+
+
+def session_hook(host: str) -> tuple | None:
+    """Mốc đang hẹn trong tmux. Cầu khởi động lại phải giữ mốc này: tính lại từ đầu thì cứ mở app là Phiên được thêm 4 giờ.
+    AC-768: (mốc, hạn); None là tmux trả lời và không có mốc (chưa có Phiên, hay Phiên rất cũ); () là đọc lỗi, không biết có mốc hay không."""
+    try:
+        r = subprocess.run([config.TMUX, "-L", config.SSH_SOCK, "display-message", "-p", "-t", f"={machines.session_name(host)}:", "#{@jig_het} #{@jig_han}"], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
+        return ()
+    if r.returncode:
+        return None if any(x in (r.stderr or "") for x in ("can't find", "no server running", "error connecting")) else ()
     p = r.stdout.split()
-    return (int(p[0]), int(p[1])) if not r.returncode and len(p) == 2 and p[0].isdigit() and p[1].isdigit() else None
+    if not p:
+        return None
+    return (int(p[0]), int(p[1])) if len(p) == 2 and p[0].isdigit() and p[1].isdigit() else ()
 
 
 def broken_mark(host: str, pane: str = "") -> Path:

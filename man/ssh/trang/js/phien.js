@@ -35,7 +35,7 @@ const ttPhien = k => {
             ]
           : null,
     giuNang: g === false,
-    gio: conLai(k.con_phut) + ' left',
+    gio: Number.isFinite(k.con_phut) ? conLai(k.con_phut) + ' left' : 'End time unknown', // AC-768: cầu chưa đọc được mốc thì không có con_phut
     it,
     them: it && tt !== 'lai' && tt !== 'dut',
     noi: tt === 'lai' || tt === 'dut',
@@ -59,7 +59,7 @@ const veThanh = k => {
   h.hidden = !t.it;
   h.textContent = t.gio;
   $('#t-them').hidden = !t.them;
-  $('#t-them').title = 'Session ends in ' + conLai(k.con_phut) + '. Add ' + gio(k.han_phut) + '.';
+  $('#t-them').title = (Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown') + '. Add ' + gio(k.han_phut) + '.';
   n.hidden = !t.noi;
   n.className = 'cham-noi cham-noi--' + t.kieu;
   n.title = du + '. Click to reconnect.';
@@ -69,7 +69,7 @@ const mucPhien = k => {
   const t = ttPhien(k),
     ds = [];
   if (t.noi) ds.push({ id: 'noi', chu: 'Reconnect', ta: 'Run ssh again in every terminal.' });
-  ds.push({ id: 'them', chu: 'Extend…', ta: `Session ends in ${conLai(k.con_phut)}. Add time.` });
+  ds.push({ id: 'them', chu: 'Extend…', ta: `${Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown'}. Add time.` });
   // AC-182: nút Commands trên hàng tab nay là nút Claude; lệnh lưu sẵn vào từ đây (và Bảng lệnh: Insert Saved Command, Manage Saved Commands)
   ds.push({
     id: 'lenh',
@@ -127,7 +127,7 @@ const noiHop = (loai, h, k, luu) => {
   return {
     tua: `Extend the Session on ${h}?`,
     cau: [
-      `It ends in ${conLai(k.con_phut)}. Extend makes it end ${gio(k.han_phut)} from now.`,
+      `${Number.isFinite(k.con_phut) ? 'It ends in ' + conLai(k.con_phut) : 'Its end time is unknown'}. Extend makes it end ${gio(k.han_phut)} from now.`,
       'To choose another length, use Set Session Timeout in Commands.',
     ],
     nut: [{ chu: 'Cancel' }, { chu: 'Extend to ' + gio(k.han_phut), lop: 'j-nut--chinh', lam: 'them', chinh: true }],

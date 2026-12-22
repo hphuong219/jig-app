@@ -224,6 +224,24 @@ export async function walkEntry(root, max = TM_MAX) {
   return { ten: root.name, files, dirs };
 }
 
+// AC-763: WebKit không đưa tệp ẩn và symlink của Mac cho trang, và trang không biết có tệp nào bị thiếu: mỗi lượt Upload Folder đều nói câu này.
+export const TM_NOTE = 'Files and folders whose names start with a dot, and symlinks, are not uploaded.';
+export const TM_NOTE_MS = 8000; // câu dài hơn toast thường (3,2 s)
+
+// ── Hạn Phiên (FR-324, AC-764, AC-766) ──
+export const NEAR_END = 15; // phút: dưới mốc này thì hàng tab báo giờ còn lại kèm Extend (như GAN_HET của 1.22)
+/** Lúc Phiên k tự đóng (ms). het là mốc cầu gửi (giây); cầu cũ không có het thì suy từ con_phut đã làm tròn xuống: lấy cuối phút đó. Không biết → null. */
+export const endMs = (k, nowMs) => (k && Number.isFinite(k.het) && k.het > 0 ? k.het * 1000 : k && Number.isFinite(k.con_phut) ? nowMs + k.con_phut * 60000 + 59000 : null);
+/** Số phút còn lại, làm tròn xuống; null là không biết (không cảnh báo). */
+export const leftMin = (k, nowMs) => { const e = endMs(k, nowMs); return e == null ? null : Math.max(0, Math.floor((e - nowMs) / 60000)); };
+export const nearEnd = (k, nowMs) => { const m = leftMin(k, nowMs); return m != null && m < NEAR_END; };
+export const leftTxt = (m) => (m < 1 ? 'less than 1 min left' : `${m} min left`);
+/** Giờ trên đồng hồ của Mac: 18:05; khác ngày với nowMs thì kèm ngày (Dec 23, 02:10). */
+export const clockTxt = (ms, nowMs) => {
+  const d = new Date(ms), n = new Date(nowMs), p = (v) => String(v).padStart(2, '0'), t = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return d.toDateString() === n.toDateString() ? t : `${d.toLocaleString('en-US', { month: 'short', day: 'numeric' })}, ${t}`;
+};
+
 // ── Tệp ──
 export const isLock = (name) => /^\.env(\..*)?$/.test(name); // Q-M13: .env trên host không mở, không tải
 export const isLog = (p) => /\.log(\.\d+)?$|syslog/.test(p);

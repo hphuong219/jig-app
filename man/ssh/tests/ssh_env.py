@@ -17,6 +17,8 @@ from pathlib import Path
 
 G = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(G))
+sys.path.append(str(Path(__file__).resolve().parents[3] / "tests"))
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 T = Path(tempfile.mkdtemp(prefix="jig-sshenv-")).resolve()
 atexit.register(shutil.rmtree, T, True)
 for k in ("JIG_DU_AN",):

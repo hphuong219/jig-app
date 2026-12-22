@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 TMP = Path(tempfile.mkdtemp(prefix="jdl")).resolve()
 os.environ["CAU_SSH_DK"] = str(TMP / "dk")  # không ghi ~/.config/fa-cau/ssh thật

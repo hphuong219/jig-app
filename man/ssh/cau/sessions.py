@@ -15,6 +15,9 @@ from man.ssh.cau import events, files, finder, host_tmux, mac_tmux, machines, ne
 
 ssh_sessions: dict = {}
 ssh_lock = threading.Lock()
+# AC-765 (FR-324): host → Phiên đã đóng mà người dùng không tự bấm Disconnect hay End on Host: {ly: "het_han" | "thoat", luc: mili giây lúc cầu thấy (cũng là mã
+# của lần đóng), giu: như giu_tren_host lần thấy cuối}. Mở lại Host hay tự ngắt thì bỏ. Ảnh trạng thái mang ở dong_vi. Giữ bởi ssh_lock.
+session_ends: dict = {}
 
 
 def ssh_open(host: str, directory: str = "") -> dict:
@@ -26,7 +29,8 @@ def ssh_open(host: str, directory: str = "") -> dict:
     if lack:
         lack += tools.need_tools(("ttyd",)) if config.TERM_MODE == "ttyd" else []  # FR-89: đường pty không cần ttyd, không được đòi cài
         return {"loi": tools.missing_text(lack), "cai_dat": lack}
-    current = mac_tmux.ssh_tmux() or {}
+    seen = mac_tmux.ssh_tmux()
+    current = seen or {}
     machines.change_old_session(machine, current)  # trước khi tmux tạo phiên, kẻo a-b nhận nhầm phiên cũ của a.b
     # Ổ Mac không phân biệt hoa thường nên ControlPath %n của Srv và srv là một tệp: mở cả hai thì srv đi nhờ kết nối của Srv, lệnh chạy nhầm máy.
     # Không đổi ControlPath, vì Phiên đang chạy phải giữ được đường đi nhờ master của nó.
@@ -42,7 +46,12 @@ def ssh_open(host: str, directory: str = "") -> dict:
         if len(ssh_sessions) >= config.SSH_MAX:
             return {"loi": f"{config.SSH_MAX} Sessions are already open. Disconnect one first."}
         code = secrets.token_urlsafe(24)
-        expire, limit = mac_tmux.session_hook(host) or (int(time.time()) + config.SSH_TIMEOUT, config.SSH_TIMEOUT)
+        mac_tmux.expired_mark(host).unlink(missing_ok=True)  # dấu hết hạn của Phiên trước (cầu tắt lúc đó) không được tính cho Phiên này
+        # AC-768 (FR-324): chưa đọc được mốc trong tmux thì để chưa biết, ssh_view đọc lại. Bộ hẹn «mo» nhận 4 giờ từ bây giờ nhưng chỉ đặt khi tmux chưa có mốc.
+        # Phiên chắc chắn mới tạo thì cầu nhớ mốc đó ở dat, để đặt lại nếu bộ hẹn đặt hỏng. Phiên đang có trong tmux (kể cả rất cũ, chưa có @jig_het) thì chỉ đọc.
+        hook = mac_tmux.session_hook(host)
+        fresh = not hook and seen is not None and machines.session_name(host) not in current
+        expire, limit = hook or (int(time.time()) + config.SSH_TIMEOUT, config.SSH_TIMEOUT)
         correct, retried = {x["cong"] for x in ssh_sessions.values()}, False
         p = pty.start_session(host, code, expire, limit, directory) if config.TERM_MODE == "pty" else None  # ADR-1: không ttyd, không cổng riêng
         port = 0
@@ -63,7 +72,12 @@ def ssh_open(host: str, directory: str = "") -> dict:
                 break
         if not p:
             return {"loi": "Could not start the terminal: tmux did not respond." if config.TERM_MODE == "pty" else "Could not start the terminal: all ports are busy."}
-        ssh_sessions[host] = {"p": p, "cong": port, "ma": code, "phien": machines.session_name(host), "het": expire, "han": limit, "thay": False, "luc": time.time()}
+        asked = None if hook else time.monotonic()
+        ssh_sessions[host] = k = {"p": p, "cong": port, "ma": code, "phien": machines.session_name(host), "het": expire if hook else None, "han": limit if hook else None,
+                                  "doc": asked, "dat": (expire, limit) if fresh else None, "thay": False, "luc": time.time()}  # doc: từ lúc nào (monotonic) thì đọc lại mốc trong tmux; None là khỏi đọc
+        session_ends.pop(host, None)
+    if fresh and hook is None and config.TERM_MODE == "pty":  # ttyd: Phiên chỉ có khi trang nối vào, để ssh_view hỏi. Lần hỏi trên vừa lỗi thì cũng vậy, không chờ tmux thêm
+        mac_tmux.confirm_hook(host, k, asked, tries=5)
     activity.log_event("SSH-MO", host)
     if workspace.saved_ports(host):
         threading.Thread(target=workspace.open_port_for, args=(host, []), daemon=True).start()
@@ -80,11 +94,20 @@ def ssh_extend(host: str, hour=None) -> dict:
         k = ssh_sessions.get(host)
         if not k:
             return {"loi": "The Session has closed."}
-        limit = k["han"] if hour is None else int(hour * 3600)
+        old = k["het"]
+        if old is None or k.get("doc") is not None:  # AC-768: mốc chưa chắc thì hỏi tmux một lần nữa; vẫn không ra thì vẫn gia hạn, nhật ký ghi unknown
+            hook = mac_tmux.session_hook(host)
+            old = hook[0] if hook else None
+            if hook:
+                k["het"], k["han"], k["doc"], k["dat"] = *hook, None, None
+        limit = (k["han"] or config.SSH_TIMEOUT) if hour is None else int(hour * 3600)
         expire = int(time.time()) + limit
         if not mac_tmux.shutdown_timer(host, expire, limit):
             return {"loi": "The terminal is still opening. Try again."}
         k["het"], k["han"] = expire, limit
+        if k.get("doc") is not None:
+            k["doc"] = k["dat"] = None
+    activity.log_event("SSH-GIA-HAN", host, *("unknown" if t is None else time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t)) for t in (old, expire)))  # AC-767: chỉ khi tmux đã nhận mốc mới
     return {"ok": True}
 
 
@@ -138,11 +161,14 @@ def ssh_end_on_host(host: str) -> dict:
     AC-647 (FR-301): trước khi tắt, thu hồi mỗi token GitLab khác nhau còn hạn của các phiên đó (host_tmux.host_gitlab_logout). Phản hồi có
     `gitlab`: "ok" (đã thu hồi hết, trang mới được báo đã đăng xuất) hay "loi" (GitLab không nhận, Host không trả lời); không có gì để thu hồi thì không có trường."""
     with ssh_lock:
-        if host not in ssh_sessions:
+        k = ssh_sessions.get(host)
+        if not k:
             return {"loi": "The Session has closed."}
     gitlab = host_tmux.host_gitlab_logout(host)
+    k["tu_tat"] = True  # AC-765: lệnh kill làm ssh của các tab thoát, nhịp hỏi có thể thấy Phiên mất trước ssh_close ở dưới; đó vẫn là người dùng tự tắt
     _, error = remote_run.ssh_remote(host, host_tmux.script_host_tmux_kill(None, host), limit=15)
     if error:
+        k["tu_tat"] = False
         return {"loi": "Could not end the programs on the Host, so Jig did not disconnect. " + error}
     activity.log_event("SSH-TAT-TREN-HOST", host)
     r = ssh_close(host)
@@ -164,6 +190,11 @@ def ssh_close(host: str, code: str = "", reason: str = "ngắt") -> dict:
         if ssh_sessions.get(host) is not k:
             return {"ok": True}
         del ssh_sessions[host]
+        if reason == "ngắt" or k.get("tu_tat"):
+            session_ends.pop(host, None)
+        else:
+            session_ends[host] = {"ly": "het_han" if reason == "hết hạn" else "thoat", "luc": int(time.time() * 1000), "giu": k.get("giu")}
+    mac_tmux.expired_mark(host).unlink(missing_ok=True)
     mac_tmux.timer_file(host).unlink(missing_ok=True)  # lần hẹn còn trong tmux không còn gì để chạy
     ports.close_all_ports(host)
     if workdir.ssh_cwd_memory.pop(host, None) is not None:

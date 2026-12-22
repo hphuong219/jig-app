@@ -41,3 +41,8 @@
 - 2026-12-22 [FR-319 hồi quy] Authority cho chạy: 26 tệp node 552 xanh, 5 skip có sẵn (cong_cu_trang, Setup 1.22), ranh_gioi + 9 receipt xanh. hoi_quy.py không in skip: nhớ đếm riêng.
 - 2026-12-22 [FR-319] CHẠY CHECK trên 0c74a4a; do.py chạy lẻ trước (vài giây) bắt lỗi units.toml sớm, đỡ một lượt 12 phút.
 - 2026-12-22 [FR-319] CHECK lần 1 đỏ giả do máy ngủ 292 s; lần 2 chạy dưới caffeinate, kết quả ở CHECK.json.
+- 2026-12-22 [AC-752] KIỂM e2e WebKit: KHÔNG ĐẠT (tệp ẩn mất im lặng); sha256, symlink, Cancel, nhật ký đạt; 500 tệp loopback ≈ 10,7 s. Nháp scratchpad/ac752e2e/db.py.
+- 2026-12-22 [AC-763..767] KIỂM: 764, 766, 767 ĐẠT; 765 KHÔNG ĐẠT (ranh_gioi, hành vi đúng); 763 KHÔNG ĐẠT (bảng chọn thư mục chỉ có .env im lặng). Hồi quy 41 tệp TESTS ssh xanh; thêm co_lap.py nạp ở 10 test.
+- 2026-12-22 [AC-765] KIỂM vòng 2 ĐẠT; e2e_tach_mac.sh hỏng sẵn trên HEAD, thay bằng kịch bản nháp 9/9 trên WebKit.
+- 2026-12-22 [AC-768] KIỂM ĐẠT, tmux 3.8. Hở: Phiên mới mà bộ hẹn đọc hỏng cả 2 lần thì không có mốc, không tự đóng (trước AC thì có); báo lead. Phiếu qc/AC-768.md, nháp scratchpad/ac768.
+- 2026-12-22 [AC-768] KIỂM vòng 3 ĐẠT: set-option -o chặn cả chuỗi trên tmux 3.8; mở Phiên 32 → 148 ms. Chưa thử ttyd thật. Nháp scratchpad/ac768v3 (db.py, do.py).

@@ -28,6 +28,7 @@ from pathlib import Path
 G = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(G))
 sys.path.append(str(G / "tests"))  # cuối: tests/ có tệp trùng tên module gốc (do_may.py)
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 TMP = Path(tempfile.mkdtemp(prefix="jltm")).resolve()
 os.environ["CAU_SSH_DK"] = str(TMP / "dk")
 os.environ["CAU_SSH_CONFIG"] = str(TMP / "sshcfg" / "config")  # không đụng ~/.ssh/config thật

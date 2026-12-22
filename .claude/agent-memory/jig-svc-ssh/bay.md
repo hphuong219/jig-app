@@ -24,3 +24,12 @@
 - 2026-12-22 [R-6] Pane tmux mới lấy env TOÀN CỤC server, chụp lúc server khởi động (pty.py:467 hay ttyd terminal.py:85); sửa child_env không sạch server cũ → cần set-environment -gu (AC-747: terminal.scrub_server_env, so giá trị qua remote_run.app_value vì bản cũ có JIG_SO/pyc khác số)
 - 2026-12-22 [FR-319] Script Host: `cd -- -` (bash) nhảy OLDPWD dù có `--`: cd vào tên người dùng viết `./$n`. echo của dash đọc `\` trong tên: dùng printf '%s\n'.
 - 2026-12-22 [AC-32] Chuỗi mới trong man/ssh/cau, kể cả chữ nhật ký, phải tiếng Anh: tests/ssh_luu.py quét mọi chuỗi Python (trừ docstring); lead không nới LOG_FILE.
+- 2026-12-22 [jig-fork] «Hỏi quyền terminal» = hộp Local Network của macOS khi ssh tới Host cùng LAN (aeh-cfm 10.200.1.203), tính cho app cha. Bấm Don't Allow: ssh báo không tới được, Jig tự nối lại vô ích.
+- 2026-12-22 Dò hộp quyền: `/usr/bin/log show --info`, process nehelper + UserEventAgent, chữ «local network»; khớp giờ với SSH-MO trong ~/Library/Logs/jig-fork.log. TCC (tccd) không ghi loại này.
+- 2026-12-22 [FR-10] Mốc Phiên chỉ ở tmux @jig_het (cầu het là bản sao); gia hạn = N giờ TÍNH TỪ BÂY GIỜ. Trang /ssh/cu (js/lenh-shell.js han) vẫn rút ngắn không hỏi.
+- 2026-12-22 Thử hẹn tắt thật không cần Host: TMUX_TMPDIR phải ngắn (mktemp /tmp/han.XXXX), đường scratchpad quá trần socket; đổi config.SSH_SOCK, SSH_BIN giả.
+- 2026-12-22 [AC-765] End on Host: lệnh kill làm Phiên mất trước ssh_close, ssh_view đóng trước với «đã thoát»; cờ k["tu_tat"] giữ đó là người dùng tự tắt.
+- 2026-12-22 [AC-763] input webkitdirectory chọn thư mục chỉ có tệp ẩn: WebKit có thể bắn cancel thay change (rỗng → rỗng), trang im lặng; chưa đo.
+- 2026-12-22 [AC-313] tach.js: tên mới ở cột 0 làm ranh_gioi đỏ; đặt vào `const JIG = { ssh: … }` của tệp. Giữ const: gán window.JIG thì chung.js đổi nhánh.
+- 2026-12-22 [AC-768] Đặt @jig_het từ cầu mà không phải Extend: phải `set-option -o` (không -q) trong một chuỗi `;` với bộ hẹn, kẻo đè Extend; giữ ssh_lock lúc đặt.
+- 2026-12-22 [AC-768] Còn hở: lượt `hen` đọc @jig_het hỏng hai lần thì chuỗi hẹn đứt, mốc còn mà Phiên không tự đóng (chưa có AC).

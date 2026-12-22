@@ -31,6 +31,12 @@ Cập nhật 2026-12-22: đợt 1 xong AC-737..746, 748, 750 (release/2.4.4). Ch
 - AC-732 điều kiện (b): AWS thật có từ chối refreshToken dùng lần hai không (bước đo ở ban-giao/AC-732.md).
 
 ## Nợ cũ còn mở
+- ssh (S): bộ hẹn `script_timer` (`man/ssh/cau/mac_tmux.py`), lượt `hen` đọc mốc hỏng cả hai lần thì thoát, chuỗi hẹn đứt, Phiên không tự đóng. Có từ trước AC-768 (trước đó hỏng một lần là đứt). Sửa: hẹn lại thay vì thoát.
+- QC: `tests/e2e_tach.sh` tìm `#ssh-khung` của trang 1.22 nên hỏng sẵn (FR-90 không có e2e WebKit chạy được); có kịch bản nháp 9/9 ở lượt AC-765 vòng 2, cần đưa vào repo. `tests/ranh_gioi_loi.py` đỏ sẵn 23/24 vì bản chép bỏ `docs/` (setup_proto ENOENT); không nằm trong make check.
+- ssh (S): trang cũ `/ssh/cu` vẫn rút ngắn hạn Phiên không hỏi (`man/ssh/trang/js/lenh-shell.js:102`); hết hạn lúc Jig đã thoát thì không có dải lý do (AC-765, bàn giao AC-764-767).
+- loi + ssh (M): Upload Folder tải cả tệp ẩn (PRD upload-folder, mục «Thu hẹp»).
+- loi (S, chờ Authority): `build-app.sh:74-75` thiếu `NSLocalNetworkUsageDescription`, hộp Local Network không nói lý do (XÉT 2026-12-22).
+- ssh (S, chờ Authority): ssh thoát 255 tới Host cùng mạng con thì `man/ssh/cau/terminal.py:77` chưa gợi ý kiểm Privacy & Security > Local Network (câu «có thể», vì không phân biệt được với Host tắt).
 - QC: bộ lái `tests/e2e_cua_so_ws_mac.sh` không dịch (SPUUpdater giả ở `wk_cua_so_ws.swift:100` thiếu `sessionInProgress`, `canCheckForUpdates`); hỏng sẵn trên HEAD (qc/AC-762.md). Chú thích main.swift:1734 còn tên `bang_chon_mac.sh` (loi).
 - AC-667 (SSH): token từ «Sign in again» vào env phiên, End on Host thu hồi được.
 - ~~Waiting: approve từ Waiting thiếu `gl.drop_pages()`~~ Hết 2026-12-22: Waiting không còn Approve MR; Close `mr.py:38`, Merge `mr.py:87` có drop_pages (tech-debt/xet/jig-svc-cho.md).

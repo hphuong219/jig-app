@@ -21,3 +21,6 @@
 - 2026-12-22 [tech-debt] Hợp đồng Git→Waiting: gl.drop_gen(code) (nguon/gitlab/client.py), board.py chụp trước khi đọc. Hook guard_chu chặn LÀM chủ chưa XÉT trong phiên (ssh).
 - 2026-12-22 [2.4.5] Phát hành v2.4.5 (6d04caa, Latest) gồm AC-737..748, 750. Keychain jig-ky chỉ mở được qua tty → Authority tự chạy ./phat-hanh.sh, lead tag + push tag (CI tạo draft) + gh release upload 4 tệp + --draft=false --latest.
 - 2026-12-22 [2.4.5] Authority chạy phat-hanh.sh khi AC đang sửa dở → bản dựng chụp mã chưa QC. Lần sau: dặn rõ «đợi báo rồi mới chạy», và kiểm bản dựng bằng cmp với cây đã commit trước khi tag.
+- 2026-12-22 [PRD] sj_dau đòi FR là tiêu đề `### FR-n` trong prd.md và unit có `title`; tiêu đề commit phải viết rời từng mã AC (AC-751..762 chỉ tính hai đầu).
+- 2026-12-22 [2.4.6] Authority «Làm đi»: Upload Folder chưa tải tệp ẩn, báo rõ (AC-763); hạn Phiên SSH AC-764..767 (FR-324), giữ 4 giờ từ lúc mở. Dừng phát hành tới khi test xong.
+- 2026-12-22 FR-320..323 đã bị nhánh feat/theme-autumn dùng; cấp mã phải grep cả nhánh remote (git grep trên macOS không hiểu \b).
