@@ -26,3 +26,4 @@
 - 2026-12-03 [D-GH-4] [?] 45 tên test `'FR-n (AC-n)'` + 16 chỗ không nhắc mã bị kiểm «nhắc mã» báo — chờ lead quyết; chưa rõ đã xử lý chưa.
 - 2026-12-15 [AC-634] [?] bo_do TEP_DO (.sas-jig) không nhận `.swift` → P-FIT-J-DO đỏ cho AC-634; đã báo lead, chưa rõ đã sửa.
 - 2026-12-22 [R-7] Chờ Authority chọn A (ghi SECURITY.md) / B (pyc ký trong bundle, M) / C cho .pyc ngoài bundle → docs/prds/tech-debt/xet/jig-svc-loi.md
+- 2026-12-22 [AC-405] 2.4.5 dở: bump 0160ced đã push; chờ người dùng mở keychain jig-ky/chạy phat-hanh.sh, rồi tag v2.4.5 + upload + publish.
