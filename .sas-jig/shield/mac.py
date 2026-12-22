@@ -10,6 +10,8 @@
 Biên bản chỉ "còn hiệu lực" khi ma_nguon (hash các tệp vào app, theo build-app.sh) bằng mã hiện tại.
 Mức đơn vị (sj_dau.py e2e, ky) xét hẹp hơn: chỉ tệp trong scope của đơn vị và phần lõi (LOI), theo bản đồ tep_sha.
 Đổi SAS_JIG_SSH, SAS_JIG_MAC, SAS_JIG_THU_MUC nếu Mac khác.
+AC-737: chạy trên chính Mac (Darwin) mà không đặt SAS_JIG_SSH hay SAS_JIG_MAC thì e2e và giao chạy tại chỗ (không rsync,
+không ssh); biên bản ghi như cũ, thêm "may": "tai-cho". Đặt một trong hai biến thì đi đường từ xa như trước.
 """
 from __future__ import annotations
 
@@ -165,6 +167,11 @@ def con_hieu_luc(goc: Path, bb: dict | None) -> bool:
     return not bb.get("tep") or bb.get("sha_tep") == sha(goc / bb["tep"])
 
 
+def tai_cho() -> bool:
+    """AC-737: đang ở trên Mac và không ai chỉ định Mac từ xa."""
+    return sys.platform == "darwin" and not os.environ.get("SAS_JIG_SSH") and not os.environ.get("SAS_JIG_MAC")
+
+
 def day_ma(goc: Path) -> None:
     lenh = ["rsync", "-az", "--force", *sum((["--exclude", x] for x in BO_RSYNC), []), "-e", shlex.join(SSH), f"{goc}/", f"{MAC}:{THU_MUC}/"]
     subprocess.run(lenh, check=True, timeout=300)
@@ -179,15 +186,18 @@ def cmd_e2e(goc: Path, tep: str) -> int:
         print(f"✗ {tep}: bản 0.1 chỉ chạy e2e .sh. Kịch bản .cjs cần cầu thử 8311 và sshd 8322 dựng sẵn trên Mac (README của Jig).", file=sys.stderr)
         return 2
     ma_luc_do = chup_ma(goc, f)  # chụp trước khi đẩy: sửa lúc e2e đang chạy không tính là đã đo
-    day_ma(goc)
+    o_day = tai_cho()
+    if not o_day:
+        day_ma(goc)
     t0 = time.time()
     try:
-        r = subprocess.run([*SSH, MAC, f"cd {shlex.quote(THU_MUC)} && /bin/bash {shlex.quote(tep)}"], capture_output=True, text=True, timeout=1200)
+        lenh = ["/bin/bash", tep] if o_day else [*SSH, MAC, f"cd {shlex.quote(THU_MUC)} && /bin/bash {shlex.quote(tep)}"]
+        r = subprocess.run(lenh, cwd=goc, capture_output=True, text=True, timeout=1200)
         ma, ra = r.returncode, (r.stdout + r.stderr)
     except subprocess.TimeoutExpired as e:
         ma, ra = 124, ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + "\nHẾT GIỜ 1200s"
     hong = [d for d in ra.splitlines() if d.startswith(("HONG", "VO"))]
-    bb = {"loai": "e2e", "tep": tep, **ma_luc_do, "exit": ma, "hong": hong,
+    bb = {"loai": "e2e", "tep": tep, **ma_luc_do, "exit": ma, "hong": hong, "may": "tai-cho" if o_day else MAC,
           "giay": round(time.time() - t0, 1), "luc": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "duoi": ra.splitlines()[-60:]}
     p = ghi(goc, bb)
     print("\n".join(bb["duoi"][-25:]))
@@ -222,7 +232,8 @@ def cmd_giao(goc: Path) -> int:
         print("✗ không đọc được danh sách tệp từ build-app.sh", file=sys.stderr)
         return 2
     kb = f"P=/opt/homebrew/bin/python3; [ -x $P ] || P=/usr/bin/python3; exec $P -c {shlex.quote(KB_GIAO)} {shlex.quote(APP)} {shlex.quote(json.dumps(sorted(ds)))}"
-    r = subprocess.run([*SSH, MAC, kb], capture_output=True, text=True, timeout=120)
+    o_day = tai_cho()
+    r = subprocess.run(["/bin/sh", "-c", kb] if o_day else [*SSH, MAC, kb], capture_output=True, text=True, timeout=120)
     if r.returncode:
         print(f"✗ không hỏi được Mac: {r.stderr.strip()[:300]}", file=sys.stderr)
         return 2
@@ -233,7 +244,7 @@ def cmd_giao(goc: Path) -> int:
     ly_do = [f"{len(lech)} tệp trong app khác nguồn"] * bool(lech) + [f"{len(thieu)} tệp không có trong app"] * bool(thieu)
     ly_do += ["cầu đang chạy được mở trước lần cài: app chưa mở lại, người dùng vẫn chạy bản cũ (Cmd+Q rồi mở lại Jig)"] * cu
     ly_do += ["Jig chưa mở: chưa đo được cầu đang chạy là bản nào"] * (mac["cau_pid"] is None)
-    bb = {"loai": "giao", **chup_ma(goc), "exit": 1 if (lech or thieu or cu or mac["cau_pid"] is None) else 0,
+    bb = {"loai": "giao", **chup_ma(goc), "may": "tai-cho" if o_day else MAC, "exit": 1 if (lech or thieu or cu or mac["cau_pid"] is None) else 0,
           "so_tep": len(ds), "lech": lech, "thieu": thieu, "cau_cu": cu, "cau_pid": mac["cau_pid"],
           "cau_luc": mac["cau_luc"], "cai_luc": mac["cai_luc"], "ly_do": ly_do, "luc": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     p = ghi(goc, bb)

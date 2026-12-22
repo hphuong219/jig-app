@@ -168,6 +168,8 @@ kt/tests/check_song.py:
 	python3 tests/check_song.py  # AC-687: check song song giữ đủ tập test, test đỏ làm check đỏ
 kt/tests/sj_dau_phat_hanh.py:
 	python3 tests/sj_dau_phat_hanh.py  # AC-736: cổng phat-hanh đòi e2e khi nguồn trong scope đổi sau mốc
+kt/tests/mac_tai_cho.py:
+	python3 tests/mac_tai_cho.py  # AC-737: mac.py e2e/giao chạy tại chỗ trên Mac khi không đặt SAS_JIG_SSH/SAS_JIG_MAC
 kt/node-tests:
 	node --test tests/*.test.cjs
 kt/node-man:

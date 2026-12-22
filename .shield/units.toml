@@ -5336,7 +5336,7 @@ fr = []
 round_born = 1
 chu = "jig-svc-git"
 title = "Giảm gọi: e2e Git bỏ lượt Approve (đã gỡ ở 2.4.2)"
-scope = ["tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+scope = ["tests/e2e_git_midnight_mac.sh", "tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_mac.sh"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-717; chi tiết plan/jig-svc-git.md"
 needs = ["machine"]
@@ -5720,3 +5720,14 @@ title = "Tech-debt R-3: người chờ single-flight ném bản chép riêng c�
 scope = ["cau/runner.py", "tests/dem_the_he.py", "docs/prds/tech-debt/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-745 tests/dem_the_he.py"
 falsifier = "runner.py bản HEAD 64ba2b9: dem_the_he.py mục 12 đỏ 4 check (4 luồng cùng một đối tượng lỗi, __cause__ None, traceback lỗi gốc có khung nguoi_cho_745); xem docs/prds/tech-debt/qc/AC-745.md"
+
+[[unit]]
+id = "AC-737"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-qc"
+title = "mac.py chạy e2e/giao tại chỗ trên Mac khi không đặt SAS_JIG_SSH/SAS_JIG_MAC; vỏ e2e Git cho AC-717"
+scope = [".sas-jig/shield/mac.py", "tests/mac_tai_cho.py", "tests/e2e_git_midnight_mac.sh", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tests/mac_tai_cho.py"
+falsifier = "tests/mac_tai_cho.py với mac.py trước AC-737: ssh/rsync giả trong PATH bị gọi (rsync sang mac:, ssh chạy kịch bản), biên bản thiếu may=tai-cho, duoi không có dòng kịch bản, exit 3 bị ghi 0 → 8 HONG"
