@@ -5826,3 +5826,124 @@ title = "Bảng chọn NSOpenPanel: input webkitdirectory chọn thư mục (t�
 scope = ["app/main.swift", "tests/bang_chon.swift", "tests/LOI"]
 receipt_cmd = "python3 tools/bien_lai.py AC-762 tests/bang_chon.swift"
 falsifier = "canChooseDirectories = false cứng (mã trước AC) → ca webkitdirectory đỏ; canChooseDirectories = true cứng → ca input thường đỏ; bỏ chuyển tiếp allowsMultipleSelection → ca multiple đỏ"
+
+[[unit]]
+id = "AC-751"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Explorer: Upload Folder… ngay sau Upload Files (menu hàng, nền, ⋯) bấm input webkitdirectory; app cũ thì báo cập nhật, không tải"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS", "man/ssh/tests/ssh_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-751 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "input không webkitdirectory → đỏ; mục chỉ ở ⋯ → đỏ; HEAD → đỏ"
+
+[[unit]]
+id = "AC-752"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Bảng chọn giữ cấu trúc: kiem đúng rel/co, /ssh/len vào duong/rel kèm X-Fa-Lo, tệp ẩn, 0 byte, NFD"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-752 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "làm phẳng X-Fa-Duong → đỏ; lọc mọi dotfile → đỏ; đổi thứ tự gửi → xanh"
+
+[[unit]]
+id = "AC-753"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Kéo thả thư mục: readEntries lặp tới lô rỗng (250 tệp đủ), thư mục rỗng, lẫn tệp hỏi env một lần, errorCallback không gửi nửa cây"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-753 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "readEntries một lần → chỉ 100 tệp, đỏ; toast skipped (HEAD) → đỏ"
+
+[[unit]]
+id = "AC-754"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Đích đã có: một hộp Cancel / Merge, skip existing / Merge and overwrite N; overwrite chỉ tệp trùng; Cancel không tao; cầu đòi chọn, từ chối xung đột tệp/thư mục"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-754 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "trang: bỏ hộp, X-Fa-De 1 mọi tệp, Cancel vẫn tao → đỏ; cầu: tao không đòi chọn, cho ghi đè mọi tệp → đỏ"
+
+[[unit]]
+id = "AC-755"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Tên hỏng chặn trước mọi lệnh ssh (trang và cầu); mọi symlink trong cây bị từ chối; link chen giữa chừng không kéo việc ghi ra ngoài"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-755 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "kiem bỏ -L, tao một lượt, bỏ so pwd -P với gốc, ghi xuyên link, tên 256 byte lọt → đỏ; viết lại phép thử -L giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-756"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Trần 2000 tệp / 2000 thư mục / 4 GiB chặn ở trang trước mọi lời gọi cầu và ở cầu trước mọi lệnh ssh; kéo thả dừng giữa lúc duyệt"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-756 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "trang: trần >= 2000, bỏ trần byte, trần chỉ sau khi duyệt → đỏ; cầu: bỏ trần 2000, trần byte lệch 1, bỏ BODY_MAX → đỏ"
+
+[[unit]]
+id = "AC-757"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Một hàng mỗi thư mục; Cancel abort XHR, không tệp nào sau Cancel, xong huy, toast Cancelled after k of n"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-757 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "vòng gửi không kiểm huy → đỏ"
+
+[[unit]]
+id = "AC-758"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Lô n tệp: 1 kiem + 1 tao + n /ssh/len + 1 xong; đọc lại cây ≤ ⌈t/5 s⌉ + 1, không sau mỗi tệp"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-758 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "đọc lại sau mỗi tệp → đỏ"
+
+[[unit]]
+id = "AC-759"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "kiem, tao, xong ở PREPROD/PROD phải gõ env, thiếu thì 0 lệnh ssh; mã lô PROD đi với host env thấp thì hết hạn"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_xac_nhan.py", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-759 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_xac_nhan.py"
+falsifier = "bỏ typed_write ở route → đỏ; bỏ so host của mã lô → đỏ"
+
+[[unit]]
+id = "AC-760"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Một dòng SSH-LEN-TM mỗi lô (k/n files, bytes, overwritten, cancelled, abandoned, create folders failed một lần); không SSH-LEN từng tệp, không tên tệp, không nội dung"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-760 man/ssh/tests/ssh_len_thu_muc.py"
+falsifier = "bỏ dòng ghi khi tạo hỏng → đỏ; tạo hỏng ghi mỗi lần → đỏ; lô vẫn ghi SSH-LEN từng tệp → đỏ; chữ nhật ký tiếng Việt cũ → tests/ssh_luu.py AC-32 đỏ"
+
+[[unit]]
+id = "AC-761"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Bỏ .DS_Store và ._* ở mọi cấp (bảng chọn, kéo thả); .env, .git, node_modules, ._ trơn vẫn lên"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-761 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "lọc mọi dotfile → đỏ; viết lại isJunk giữ hành vi → xanh"

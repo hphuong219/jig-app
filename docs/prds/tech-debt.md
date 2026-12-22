@@ -31,6 +31,7 @@ Cập nhật 2026-12-22: đợt 1 xong AC-737..746, 748, 750 (release/2.4.4). Ch
 - AC-732 điều kiện (b): AWS thật có từ chối refreshToken dùng lần hai không (bước đo ở ban-giao/AC-732.md).
 
 ## Nợ cũ còn mở
+- QC: bộ lái `tests/e2e_cua_so_ws_mac.sh` không dịch (SPUUpdater giả ở `wk_cua_so_ws.swift:100` thiếu `sessionInProgress`, `canCheckForUpdates`); hỏng sẵn trên HEAD (qc/AC-762.md). Chú thích main.swift:1734 còn tên `bang_chon_mac.sh` (loi).
 - AC-667 (SSH): token từ «Sign in again» vào env phiên, End on Host thu hồi được.
 - ~~Waiting: approve từ Waiting thiếu `gl.drop_pages()`~~ Hết 2026-12-22: Waiting không còn Approve MR; Close `mr.py:38`, Merge `mr.py:87` có drop_pages (tech-debt/xet/jig-svc-cho.md).
 - ~~Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).~~ Hết 2026-12-22: f0cdf8e (AC-368) gỡ ppToast; CAM368 cấm quay lại (tech-debt/xet/jig-svc-vo.md).

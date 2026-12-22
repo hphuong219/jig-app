@@ -22,3 +22,5 @@
 - 2026-12-15 [AC-640] receipt units.toml ghi tests/ssh_midnight.test.cjs nhưng tệp thật ở man/ssh/tests/.
 - 2026-12-15 ✕ tab cuối = End on Host (sh.js:393); Detach hay Disconnect tab cuối giữ phiên Host (sh.js:403,412).
 - 2026-12-22 [R-6] Pane tmux mới lấy env TOÀN CỤC server, chụp lúc server khởi động (pty.py:467 hay ttyd terminal.py:85); sửa child_env không sạch server cũ → cần set-environment -gu (AC-747: terminal.scrub_server_env, so giá trị qua remote_run.app_value vì bản cũ có JIG_SO/pyc khác số)
+- 2026-12-22 [FR-319] Script Host: `cd -- -` (bash) nhảy OLDPWD dù có `--`: cd vào tên người dùng viết `./$n`. echo của dash đọc `\` trong tên: dùng printf '%s\n'.
+- 2026-12-22 [AC-32] Chuỗi mới trong man/ssh/cau, kể cả chữ nhật ký, phải tiếng Anh: tests/ssh_luu.py quét mọi chuỗi Python (trừ docstring); lead không nới LOG_FILE.

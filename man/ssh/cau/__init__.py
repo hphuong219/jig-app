@@ -136,6 +136,7 @@ ROUTES = {
     ("POST", "/ssh/tai-ve"): lambda h, d: h._json(files.ssh_fetch_make(str(d["host"]), str(d["duong"]), bool(d.get("thu_muc")))),
     ("POST", "/ssh/tao"): typed_write(lambda h, d: h._json(files.ssh_create(str(d["host"]), str(d.get("cha") or ""), str(d.get("ten") or ""), str(d.get("kieu") or "")))),
     ("POST", "/ssh/doi-ten"): typed_write(lambda h, d: h._json(files.ssh_rename(str(d["host"]), str(d.get("duong") or ""), str(d.get("ten") or "")))),
+    ("POST", "/ssh/len-thu-muc"): typed_write(lambda h, d: h._json(files.ssh_upload_folder(d))),  # FR-319: kiem, tao, xong của lô thư mục; mọi bước gõ env ở PREPROD, PROD (AC-759)
     ("POST", "/ssh/xoa-hoi"): lambda h, d: h._json(files.ssh_delete_ask(str(d["host"]), str(d.get("duong") or ""))),
     ("POST", "/ssh/xoa"): typed_write(lambda h, d: h._json(files.ssh_delete(str(d["host"]), str(d.get("ma") or "")))),
     ("POST", "/ssh/noi-lai"): lambda h, d: h._json(sessions.ssh_reconnect(str(d["host"]), str(d.get("cay") or ""))),
@@ -165,7 +166,8 @@ RAW_POST = {  # thân thô, không qua giới hạn và phân tích JSON
 }
 SCOPE = {**{k: "mac_get" for k in ROUTES if k[0] == "GET"}, **{k: "mac_post" for k in ROUTES if k[0] == "POST"}, **{("POST", p): "mac_post" for p in RAW_POST}}
 NEW: dict = {}
-BODY_MAX = {"/ssh/luu": lambda: 6 * config.SSH_TEXT_LIMIT}  # chuỗi JSON có thể phình 6 lần với \\uXXXX
+BODY_MAX = {"/ssh/luu": lambda: 6 * config.SSH_TEXT_LIMIT,  # chuỗi JSON có thể phình 6 lần với \\uXXXX
+            "/ssh/len-thu-muc": lambda: 2 * files.SSH_MAX_FILE * (6 * 1024 + 64) + 65536}  # FR-319: tới 2000 tệp và 2000 thư mục, đường ≤ 1024 ký tự
 EXTRA_HEADERS = (lambda path: [("Set-Cookie", pty.cookie_header())] if config.TERM_MODE == "pty" and path in pty.COOKIE_PATHS else [],)  # ADR-1: WebSocket /ssh/pty chỉ nhận trang có cookie này
 AFTER_POST = lambda: events.status_changed()  # lệnh SSH có thể đổi trạng thái Phiên: luồng SSE tính lại ngay, ảnh không đổi thì không phát (AC-140)
 

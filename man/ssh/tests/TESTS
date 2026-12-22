@@ -48,3 +48,7 @@ man/ssh/tests/ssh_gitlab_login.test.cjs
 tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất
 # AC-747 (tech-debt R-6): server tmux, pane, PTY khung xem, ttyd, ssh ngầm không mang biến của app; gỡ biến Jig khỏi server tmux cũ
 man/ssh/tests/ssh_bien_app.py
+# FR-319 (AC-754, AC-755, AC-756, AC-759, AC-760) phần cầu: /ssh/len-thu-muc kiem/tao/xong, /ssh/len X-Fa-Lo; script Host chạy tại chỗ qua tests/gia_ssh.py với sh, bash, dash, zsh
+man/ssh/tests/ssh_len_thu_muc.py
+# FR-319 (AC-751..758, AC-761) phần trang: menu và input webkitdirectory, kéo thả Entries API lô 100, một hộp gộp, trần, một hàng mỗi thư mục, Cancel, đếm lần đọc lại
+man/ssh/tests/ssh_len_thu_muc.test.cjs

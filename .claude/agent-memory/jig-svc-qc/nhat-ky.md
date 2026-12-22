@@ -33,3 +33,9 @@
 - 2026-12-22 [tech-debt] CHẠY CHECK trên 0e6ce22 (Mac); check.md ghi trước, kết quả ở CHECK.json.
 - 2026-12-22 [tech-debt] CHECK lần 1 trên 0e6ce22: ĐỎ chỉ P-FIT-J-DO AC-746 (receipt grep); 721 s; mọi test khác xanh. Chờ lead sửa units.toml rồi check lần 2.
 - 2026-12-22 [AC-747] KIỂM KHÔNG ĐẠT: scrub_server_env ở pty.py:470 chạy sau new-session → tab đầu Host mới trên server cũ còn biến 2.4.4. Thử chuyển scrub lên đầu try: xanh. Test mới ssh_bien_app.py; vá đồ giả ssh_luu.py. Nháp scratchpad/ac747.
+- 2026-12-22 [FR-319] XÉT lập phiếu Upload Folder SSH: docs/prds/prd-jig-ssh-upload-folder-2026-12-22/qc/phieu.md. Kế: tests/gia_ssh.py (ssh giả exec sh tại chỗ, đếm lời gọi), wk_tab.swift thêm lệnh chon <dir> (delegate trả URL, WebKit thật duyệt cây), xin lõi vùng MARK: bang-chon.
+- 2026-12-22 [AC-762] KIỂM ĐẠT: tests/bang_chon.swift (Mac, 2,8 s, 8 ca), falsifier HEAD/F1/F2/F3 đỏ, if/else xanh; dòng LOI thêm; chưa commit. Bộ lái cua_so_ws hỏng sẵn (SPUUpdater giả).
+- 2026-12-22 [FR-319 đợt 2 trang] KIỂM: ssh_len_thu_muc.test.cjs 27 ca xanh, HEAD 27 đỏ, 12 đột biến đỏ, 3 giữ xanh (scratchpad/ac753/dot_bien.py). Hồi quy node màn SSH bị auto mode chặn — chưa chạy. Báo cáo qc/dot2-trang.md.
+- 2026-12-22 [FR-319 đợt 1 cầu] KIỂM: 754/755/756/759 ĐẠT, 760 KHÔNG ĐẠT vì tests/ssh_luu.py AC-32 đỏ (chữ nhật ký tiếng Việt mới ở files.py ngoài LOG_FILE). Test mới ssh_len_thu_muc.py (220 ca, 4 shell, 4,9 s) + tests/gia_ssh.py; 18 đột biến đỏ, 2 giữ xanh (scratchpad/ac755/dot_bien.py). Báo cáo qc/dot1-cau.md.
+- 2026-12-22 [AC-760 vòng 2] ĐẠT: chữ nhật ký sang tiếng Anh, sửa chữ kỳ vọng ssh_len_thu_muc.py, ssh_luu AC-32 xanh; đột biến scratchpad/ac760v2/db.py (ssh_luu ~43 s mỗi lượt: chạy nền).
+- 2026-12-22 [FR-319 hồi quy] Authority cho chạy: 26 tệp node 552 xanh, 5 skip có sẵn (cong_cu_trang, Setup 1.22), ranh_gioi + 9 receipt xanh. hoi_quy.py không in skip: nhớ đếm riêng.

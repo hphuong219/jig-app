@@ -37,3 +37,10 @@
 - 2026-12-22 [check] Receipt AC tài liệu dạng grep -q bị P-FIT-J-DO chặn (bo_do.py đòi tests/… hay assert/kiem/test): dùng python3 -c assert. Lần 1 tech-debt đỏ vì AC-746.
 - 2026-12-22 [AC-747] Test vá subprocess.Popen toàn cục (ssh_luu) vỡ khi mã thêm subprocess.run (run dùng Popen làm context manager): vá cả run trong khối đó.
 - 2026-12-22 [AC-747] Env pane tmux = env toàn cục server lúc tạo pane, không lấy env client: gỡ biến phải chạy TRƯỚC new-session, không phải sau.
+- 2026-12-22 [AC-762] Bộ lái e2e_cua_so_ws_mac.sh (wk_cua_so_ws.swift:100 SPUUpdater giả thiếu sessionInProgress/canCheckForUpdates) hỏng sẵn trên HEAD, 18 lỗi swiftc — không dùng để chứng AC khác.
+- 2026-12-22 [FR-319] Trang sh.js upload thư mục: XHR giả tự trả bằng setImmediate + S.doi(điều kiện) vòng setImmediate; Entries giả readEntries(lo 100) rồi []; thư mục vô hạn = con là hàm sinh lô mới mãi.
+- 2026-12-22 [auto] Lệnh python chạy loạt node --test theo TESTS bị auto mode chặn («Undermining Oversight»); không lách bằng bước nhỏ — ghi chưa chạy, xin Authority.
+- 2026-12-22 [AC-760] Chuỗi tiếng Việt mới trong Python cầu (kể cả chữ nhật ký) đỏ tests/ssh_luu.py AC-32 trừ khi nằm trong LOG_FILE (ssh_luu.py:223); hồi quy mọi mã cầu có chữ log phải chạy ssh_luu (44 s).
+- 2026-12-22 [thu] tests/duong_ghi_cau.py không phải test: là cầu chờ stdin cho duong_ghi.test.cjs; chạy trần qua subprocess không đóng stdin là treo.
+- 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py: sys.path.append (cuối), không insert(0) — tests/do_may.py che do_may gốc, vỡ import cau.config.
+- 2026-12-22 [thu] Script đột biến phải khôi phục tệp trong finally: assert hỏng giữa vòng để lại đột biến trên đĩa, lần chạy sau đọc nhầm làm gốc.

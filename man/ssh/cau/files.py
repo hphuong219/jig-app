@@ -7,6 +7,7 @@ import re
 import secrets
 import shlex
 import subprocess
+import threading
 import time
 from urllib.parse import quote, unquote
 
@@ -28,6 +29,12 @@ SSH_BLOCKED = "Jig does not change the root folder, your home folder, or a folde
 ssh_fetch: dict = {}
 ssh_delete_pending: dict = {}
 SSH_IMAGE_LIMIT = 3 * 1024 * 1024
+SSH_BATCH_IDLE = 900  # FR-319: lô thư mục không có yêu cầu nào trong 15 phút thì bỏ (ghi dòng nhật ký «bỏ dở» nếu đã tạo cây)
+SSH_BATCH_MAX = 20  # số lô đang mở cùng lúc; quá thì bỏ lô cũ nhất
+SSH_BATCH_SECONDS = 60  # bước kiem/tao duyệt tới 2000 tệp và thư mục trên Host
+SSH_BATCH_SHOWN = 50  # số tên hỏng, link, chỗ xung đột trả về trang
+ssh_batches: dict = {}  # FR-319: mã lô → lô thư mục đang tải; cả Mac, không theo Project (như ssh_fetch)
+ssh_batch_lock = threading.Lock()
 
 
 def valid_path(d: str) -> bool:
@@ -210,22 +217,45 @@ def ssh_fetch_serve(x, code: str) -> None:
         p.stdout.close()
 
 
+def script_upload_batch(root: str, path: str, n: int, overwrite: bool) -> str:
+    """FR-319 (AC-755): tệp của một lô thư mục. `cd -P` vào thư mục cha rồi so `pwd -P` với gốc thật của lô (bước `tao`): thư mục cha
+    hay một cấp trên nó thành symlink ra ngoài sau bước kiểm thì không ghi. Sau `cd`, mọi thao tác tính theo thư mục hiện hành (inode thật),
+    nên đường đổi thành link giữa chừng cũng không kéo việc ghi ra ngoài. Tệp đích là symlink thì không ghi xuyên qua nó."""
+    q = shlex.quote
+    parent, _, name = path.rpartition("/")
+    check = "" if overwrite else f"[ ! -e \"$b\" ] || {{ echo {SSH_WAIT} >&2; exit 4; }}; "
+    return (f"g={q(root)}; b=./{q(name)}; cd -P -- {q(parent or '/')} 2>/dev/null || {remote_run.bridge_error('This folder no longer exists on the Host.')}; "
+            f"case \"$(pwd -P)/\" in \"$g\"/*) ;; *) {remote_run.bridge_error('This folder now points outside the uploaded folder (a link on the Host). Nothing was written.')};; esac; "
+            f"[ -w . ] || {remote_run.bridge_error('You do not have permission to write to this folder.')}; "
+            f"[ ! -L \"$b\" ] || {remote_run.bridge_error('A link with this name exists on the Host. Nothing was written through it.')}; "
+            f"[ ! -d \"$b\" ] || {remote_run.bridge_error('A folder with this name already exists.')}; {check}"
+            "t=./.fa-len.$$; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
+            f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {remote_run.bridge_error('Transfer was incomplete. The file was not changed.')}; "
+            f"if [ -e \"$b\" ]; then cp \"$b\" \"$t.cu\" || exit 3; cat \"$t\" > \"$b\" || {{ cat \"$t.cu\" > \"$b\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$b\" || exit 3; fi")
+
+
 def ssh_upload(x) -> dict:
-    """Nhận tệp tải lên, đọc từng khối từ trình duyệt sang stdin của ssh. Luôn đọc hết thân yêu cầu, không thì trình duyệt thấy đứt kết nối thay vì đọc được lý do."""
+    """Nhận tệp tải lên, đọc từng khối từ trình duyệt sang stdin của ssh. Luôn đọc hết thân yêu cầu, không thì trình duyệt thấy đứt kết nối thay vì đọc được lý do.
+    Có header X-Fa-Lo (mã lô của /ssh/len-thu-muc, FR-319): tệp phải thuộc lô, ghi theo script_upload_batch, không ghi dòng SSH-LEN riêng (AC-760)."""
     child = n = int(x.headers.get("Content-Length") or 0)
     host, path, overwrite = x.headers.get("X-Fa-Host", ""), unquote(x.headers.get("X-Fa-Duong", "")), x.headers.get("X-Fa-De") == "1"
+    batch_code = x.headers.get("X-Fa-Lo", "")
     name = path.rsplit("/", 1)[-1]
     error = "The Session has closed." if host not in sessions.ssh_sessions else "The file is larger than 4 GB. Use scp." if n > SSH_UPLOAD_LIMIT else "" if path.startswith("/") and valid_path(path) and name not in ("", ".", "..") else "Invalid file name."
+    root = ""
+    if not error and batch_code:
+        error, root = batch_file_check(batch_code, host, path, n, overwrite)
     p = None
     if not error:
         q = shlex.quote(path)
         check = "" if overwrite else f"[ ! -e {q} ] || {{ echo {SSH_WAIT} >&2; exit 4; }}; "
-        p = subprocess.Popen(remote_run.ssh_commands(host, f"f={q}; d=$(dirname -- \"$f\"); [ -d \"$d\" ] && [ -w \"$d\" ] || {{ echo '{config.SSH_BRIDGE}You do not have permission to write to this folder.' >&2; exit 3; }}; "
-                                            f"[ ! -d \"$f\" ] || {{ echo '{config.SSH_BRIDGE}A folder with this name already exists.' >&2; exit 3; }}; {check}"
-                                            f"t=\"$d/.fa-len.$$\"; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
-                                            f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {{ echo '{config.SSH_BRIDGE}Transfer was incomplete. The file was not changed.' >&2; exit 3; }}; "
-                                            f"if [ -e \"$f\" ]; then cp \"$f\" \"$t.cu\" || exit 3; cat \"$t\" > \"$f\" || {{ cat \"$t.cu\" > \"$f\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$f\" || exit 3; fi"),
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=remote_run.clean_env())
+        command = script_upload_batch(root, path, n, overwrite) if batch_code else (
+            f"f={q}; d=$(dirname -- \"$f\"); [ -d \"$d\" ] && [ -w \"$d\" ] || {{ echo '{config.SSH_BRIDGE}You do not have permission to write to this folder.' >&2; exit 3; }}; "
+            f"[ ! -d \"$f\" ] || {{ echo '{config.SSH_BRIDGE}A folder with this name already exists.' >&2; exit 3; }}; {check}"
+            f"t=\"$d/.fa-len.$$\"; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
+            f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {{ echo '{config.SSH_BRIDGE}Transfer was incomplete. The file was not changed.' >&2; exit 3; }}; "
+            f"if [ -e \"$f\" ]; then cp \"$f\" \"$t.cu\" || exit 3; cat \"$t\" > \"$f\" || {{ cat \"$t.cu\" > \"$f\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$f\" || exit 3; fi")
+        p = subprocess.Popen(remote_run.ssh_commands(host, command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=remote_run.clean_env())
     broken_set = p is None
     while child:
         k = x.rfile.read(min(65536, child))
@@ -252,7 +282,10 @@ def ssh_upload(x) -> dict:
     _, error = remote_run.ssh_read(p.returncode, out, err)
     if error:
         return {"ton_tai": True} if SSH_WAIT in error else {"loi": error}
-    activity.log_event("SSH-LEN", f"{host} {path} {n}B" + (" ghi đè" if overwrite else ""))  # chỉ đường dẫn và cỡ
+    if batch_code:
+        batch_file_done(batch_code, path, n, overwrite)  # AC-760: một dòng cho cả lô ở bước `xong`
+    else:
+        activity.log_event("SSH-LEN", f"{host} {path} {n}B" + (" ghi đè" if overwrite else ""))  # chỉ đường dẫn và cỡ
     return {"ok": True}
 
 
@@ -381,3 +414,243 @@ def ssh_delete(host: str, code: str) -> dict:
         return {"loi": "The Host did not respond. Refresh Files to see what was deleted." if error.startswith("The Host did not respond") else error}
     activity.log_event("SSH-XOA", f"{host} {v['duong']!r} {v['kieu']} {v['so']}")
     return {"ok": True}
+
+
+# ── FR-319: tải cả thư mục lên Host (POST /ssh/len-thu-muc). Trang gửi danh sách; cầu kiểm tên, trần, symlink rồi tạo cây; từng tệp đi /ssh/len kèm X-Fa-Lo.
+
+def shown_name(x) -> str:
+    """Tên hỏng hiện cho người đọc: ký tự điều khiển và surrogate lẻ thành mã thoát, không làm vỡ JSON hay nhật ký."""
+    s = (x if isinstance(x, str) else repr(x))[:300].encode("utf-8", "backslashreplace").decode("utf-8")
+    return "".join(c if 32 <= ord(c) != 127 else f"\\x{ord(c):02x}" for c in s)
+
+
+def valid_segment(name) -> bool:
+    try:
+        return isinstance(name, str) and valid_new_name(name)
+    except UnicodeEncodeError:  # surrogate lẻ từ JSON
+        return False
+
+
+def batch_plan(dest, name, dirs, files) -> dict:
+    """AC-755, AC-756: kiểm cả lô ở cầu trước mọi lệnh ssh. Trả {"loi": …} hay {"duong", "tep": {đường tuyệt đối: (rel, cỡ)}, "thu_muc": [rel, cha trước con]}."""
+    if not isinstance(dest, str) or not valid_tree(dest) or not isinstance(name, str) or not isinstance(dirs, list) or not isinstance(files, list):
+        return {"loi": "Invalid request."}
+    if len(files) > SSH_MAX_FILE or len(dirs) > SSH_MAX_FILE:
+        return {"loi": f"This folder has more than {SSH_MAX_FILE} files or {SSH_MAX_FILE} folders. Nothing was uploaded. Upload it in parts or use scp.", "tran": SSH_MAX_FILE}
+    root = remote_run.connect_remote(dest.rstrip("/") or "/", name)
+    bad = [] if valid_segment(name) else [name]
+    folders, sizes, total = set(), {}, 0
+
+    def good(rel) -> bool:
+        if not isinstance(rel, str) or not all(valid_segment(s) for s in rel.split("/")) or len(root) + 1 + len(rel) > 1024:
+            bad.append(rel)
+            return False
+        return True
+
+    for f in files:
+        rel, size = (f.get("rel"), f.get("co")) if isinstance(f, dict) else (None, None)
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            return {"loi": "Invalid request."}
+        if good(rel):
+            if rel in sizes:
+                bad.append(rel)
+            sizes[rel] = size
+            total += size
+    for rel in dirs:
+        if good(rel):
+            folders.add(rel)
+    if bad:
+        return {"loi": "Some names cannot be used on the Host (.., control characters, or longer than 255 bytes). Nothing was uploaded.",
+                "ten_hong": [shown_name(x) for x in bad[:SSH_BATCH_SHOWN]], "so_hong": len(bad)}
+    if total > SSH_UPLOAD_LIMIT:
+        return {"loi": "This folder is larger than 4 GB in total. Nothing was uploaded. Upload it in parts or use scp.", "tran_byte": SSH_UPLOAD_LIMIT}
+    for rel in [*sizes, *list(folders)]:
+        parts = rel.split("/")
+        folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
+    both = sorted(folders & set(sizes))
+    if both:
+        return {"loi": "Some names are both a file and a folder in what you chose. Nothing was uploaded.", "xung_dot": both[:SSH_BATCH_SHOWN]}
+    return {"duong": root, "tep": {remote_run.connect_remote(root, r): (r, s) for r, s in sizes.items()}, "thu_muc": sorted(folders, key=lambda r: (r.count("/"), r))}
+
+
+def script_folder_check(dest: str, name: str) -> str:
+    """Bước kiem, chỉ đọc. stdin: một dòng mỗi mục `D rel` (thư mục) hay `F rel` (tệp); tên đã qua batch_plan nên không có xuống dòng.
+    Ra: `C 0|1` (đích đã có chưa), rồi `T rel` (tệp trùng), `L rel` (symlink), `X rel` (tệp chỗ cần thư mục hay ngược lại); `L .`/`X .` là chính đích."""
+    return (f"cd -- {shlex.quote(dest)} 2>/dev/null || {remote_run.bridge_error('This folder no longer exists on the Host.')}; n={shlex.quote(name)}; "
+            "if [ -L \"$n\" ]; then echo 'L .'; cat >/dev/null; exit 0; fi; "
+            f"if [ ! -e \"$n\" ]; then [ -w . ] && [ -x . ] || {remote_run.bridge_error('You do not have permission to write to this folder.')}; echo 'C 0'; cat >/dev/null; exit 0; fi; "
+            "[ -d \"$n\" ] || { echo 'X .'; cat >/dev/null; exit 0; }; "
+            f"cd -P -- \"./$n\" 2>/dev/null || {remote_run.bridge_error('Could not open this folder on the Host.')}; echo 'C 1'; "
+            "while IFS= read -r l; do p=${l#? }; case $l in "
+            "D\\ *) if [ -L \"$p\" ]; then printf 'L %s\\n' \"$p\"; elif [ -e \"$p\" ] && [ ! -d \"$p\" ]; then printf 'X %s\\n' \"$p\"; fi;; "
+            "F\\ *) if [ -L \"$p\" ]; then printf 'L %s\\n' \"$p\"; elif [ -d \"$p\" ]; then printf 'X %s\\n' \"$p\"; elif [ -e \"$p\" ]; then printf 'T %s\\n' \"$p\"; fi;; "
+            "esac; done")
+
+
+def script_folder_create(dest: str, name: str) -> str:
+    """Bước tao. stdin: thư mục con, một dòng mỗi cái, cha trước con. Kiểm lại cả cây trước khi tạo gì bên trong (link hay tệp chen vào sau bước kiem);
+    rồi `mkdir` từng cấp, kiểm `-L` ngay trước mỗi cấp. Ra `G <pwd -P của đích>` khi xong, hay `L|X|M rel` khi dừng."""
+    return (f"l=$(cat); cd -P -- {shlex.quote(dest)} 2>/dev/null || {remote_run.bridge_error('This folder no longer exists on the Host.')}; e=$(pwd -P); n={shlex.quote(name)}; "
+            "if [ -L \"$n\" ]; then echo 'L .'; exit 0; elif [ -d \"$n\" ]; then :; elif [ -e \"$n\" ]; then echo 'X .'; exit 0; "
+            f"else [ -w . ] && [ -x . ] || {remote_run.bridge_error('You do not have permission to write to this folder.')}; "
+            f"mkdir -- \"$n\" 2>/dev/null || {{ [ -d \"$n\" ] && [ ! -L \"$n\" ]; }} || {remote_run.bridge_error('Could not create the folder on the Host.')}; fi; "
+            f"cd -P -- \"./$n\" 2>/dev/null || {remote_run.bridge_error('Could not open this folder on the Host.')}; "
+            "[ \"$(pwd -P)\" = \"${e%/}/$n\" ] || { echo 'L .'; exit 0; }; "  # đích bị thay bằng link giữa mkdir và cd
+            "m=$(printf '%s\\n' \"$l\" | while IFS= read -r p; do [ -n \"$p\" ] || continue; "
+            "if [ -L \"$p\" ]; then printf 'L %s\\n' \"$p\"; elif [ -e \"$p\" ] && [ ! -d \"$p\" ]; then printf 'X %s\\n' \"$p\"; fi; done); "
+            "[ -z \"$m\" ] || { printf '%s\\n' \"$m\"; exit 0; }; "
+            "m=$(printf '%s\\n' \"$l\" | while IFS= read -r p; do [ -n \"$p\" ] || continue; "
+            "if [ -L \"$p\" ]; then printf 'L %s\\n' \"$p\"; break; elif [ -d \"$p\" ]; then :; elif [ -e \"$p\" ]; then printf 'X %s\\n' \"$p\"; break; "
+            "elif ! mkdir -- \"$p\" 2>/dev/null && { [ ! -d \"$p\" ] || [ -L \"$p\" ]; }; then printf 'M %s\\n' \"$p\"; break; fi; done); "
+            "[ -z \"$m\" ] || { printf '%s\\n' \"$m\"; exit 0; }; "
+            "printf 'G %s\\n' \"$(pwd -P)\"")
+
+
+def batch_marks(body: bytes) -> list:
+    return [(x[0], x[2:]) for x in body.decode("utf-8", "replace").split("\n") if len(x) >= 2 and x[1] == " "]
+
+
+def batch_problem(marks: list) -> dict | None:
+    """Link hay xung đột tệp/thư mục trên Host: từ chối cả lô (AC-755), không ghi xuyên link."""
+    links = [p for k, p in marks if k == "L"]
+    if links:
+        return {"loi": ("This folder is a link on the Host." if links == ["."] else "Some folders or files on the Host are links.") + " Jig does not write through links, so nothing was uploaded.",
+                "lien_ket": links[:SSH_BATCH_SHOWN], "so_lien_ket": len(links)}
+    clash = [p for k, p in marks if k == "X"]
+    if clash:
+        return {"loi": ("A file with this name already exists in this folder." if clash == ["."] else "Some names are a file on one side and a folder on the other.") + " Nothing was uploaded.",
+                "xung_dot": clash[:SSH_BATCH_SHOWN], "so_xung_dot": len(clash)}
+    made = [p for k, p in marks if k == "M"]
+    if made:
+        return {"loi": "Could not create a folder on the Host. You may not have permission.", "khong_tao": made[:1]}
+    return None
+
+
+def batch_log(v: dict, end: str = "") -> None:
+    """AC-760: một dòng mỗi lô, chỉ đường gốc và số đếm, không tên tệp, không nội dung."""
+    activity.log_event("SSH-LEN-TM", f"{v['host']} {v['duong']} {len(v['xong'])}/{len(v['tep'])} files, {v['byte']} bytes, {v['ghi_de']} overwritten" + (f", {end}" if end else ""))
+
+
+def batch_create_failed(v: dict, why: str) -> None:
+    """AC-760: tao hỏng sau khi lệnh ssh đã chạy có thể để lại thư mục dở trên Host: ghi một dòng (một lần mỗi lô), không tên tệp, không nội dung."""
+    with ssh_batch_lock:
+        first, v["hong"] = not v.get("hong"), True
+    if first:
+        activity.log_event("SSH-LEN-TM", f"{v['host']} {v['duong']} create folders failed, partial folders may remain (count unknown): {shown_name(why)[:80]}")
+
+
+def batch_purge(room: bool = False) -> None:
+    """Bỏ lô hết hạn; room thì bỏ thêm lô cũ nhất để còn chỗ cho một lô mới (tối đa SSH_BATCH_MAX)."""
+    now = time.time()
+    with ssh_batch_lock:
+        live = sorted((k for k in ssh_batches if ssh_batches[k]["het"] >= now), key=lambda k: ssh_batches[k]["het"])
+        drop = [k for k in ssh_batches if ssh_batches[k]["het"] < now] + (live[:max(len(live) - SSH_BATCH_MAX + 1, 0)] if room else [])
+        gone = [ssh_batches.pop(k) for k in drop]
+    for v in gone:
+        if v["goc"]:
+            batch_log(v, "abandoned")
+
+
+def batch_check(host: str, d: dict) -> dict:
+    plan = batch_plan(d.get("dich"), d.get("ten"), d.get("dirs"), d.get("files"))
+    if "loi" in plan:
+        return plan
+    dest, name = str(d["dich"]).rstrip("/") or "/", str(d["ten"])
+    stdin_data = "".join(f"D {r}\n" for r in plan["thu_muc"]) + "".join(f"F {r}\n" for r, _ in plan["tep"].values())
+    body, error = remote_run.ssh_remote(host, script_folder_check(dest, name), stdin_data.encode("utf-8"), limit=SSH_BATCH_SECONDS)
+    if error:
+        return {"loi": error}
+    marks = batch_marks(body)
+    problem = batch_problem(marks)
+    if problem:
+        return problem
+    if ("C", "0") not in marks and ("C", "1") not in marks:
+        return {"loi": "The Host reported an error. The action did not finish."}
+    exists = ("C", "1") in marks
+    same = sorted(p for k, p in marks if k == "T")
+    code = secrets.token_urlsafe(24)
+    batch_purge(room=True)
+    with ssh_batch_lock:
+        ssh_batches[code] = {"host": host, "dich": dest, "ten": name, "duong": plan["duong"], "thu_muc": plan["thu_muc"], "tep": {k: s for k, (_, s) in plan["tep"].items()},
+                             "trung": {remote_run.connect_remote(plan["duong"], r) for r in same}, "co": exists, "de": "", "goc": "", "xong": set(), "byte": 0, "ghi_de": 0,
+                             "het": time.time() + SSH_BATCH_IDLE}
+    return {"ma": code, "duong": plan["duong"], "co": exists, "trung": same, "so_trung": len(same), "so_tep": len(plan["tep"]), "so_thu_muc": len(plan["thu_muc"]),
+            "byte": sum(s for _, s in plan["tep"].values())}
+
+
+def batch_create(code: str, v: dict, choice: str) -> dict:
+    """Bước tao, sau khi người dùng chọn (AC-754). Đích chưa có thì không cần chọn. Gọi lại khi đã tạo thì trả lại gốc, không tạo lần nữa."""
+    if v["goc"]:
+        return {"ok": True, "duong": v["duong"], "goc": v["goc"], "de": v["de"]}
+    if v["co"] and choice not in ("ghi_de", "bo_qua"):
+        return {"loi": "Choose to overwrite or skip existing files."}
+    body, error = remote_run.ssh_remote(v["host"], script_folder_create(v["dich"], v["ten"]), ("\n".join(v["thu_muc"]) + "\n").encode("utf-8"), limit=SSH_BATCH_SECONDS)
+    if error:
+        batch_create_failed(v, error)
+        return {"loi": error}
+    marks = batch_marks(body)
+    problem = batch_problem(marks)
+    if problem:
+        batch_create_failed(v, "link" if "lien_ket" in problem else "name conflict" if "xung_dot" in problem else "mkdir failed")
+        return problem
+    real = next((p for k, p in marks if k == "G"), "")
+    if not real.startswith("/") or not valid_path(real):
+        batch_create_failed(v, "unexpected Host output")
+        return {"loi": "The Host reported an error. The action did not finish."}
+    with ssh_batch_lock:
+        v.update(goc=real, de=choice if v["co"] else "bo_qua", het=time.time() + SSH_BATCH_IDLE)
+    return {"ok": True, "duong": v["duong"], "goc": real, "de": v["de"]}
+
+
+def batch_finish(code: str, cancelled: bool) -> dict:
+    """Bước xong: ghi một dòng nhật ký cho cả lô rồi quên lô. Huỷ ở hộp hỏi (chưa tạo gì) thì không ghi dòng nào."""
+    with ssh_batch_lock:
+        v = ssh_batches.pop(code, None)
+    if not v:
+        return {"ok": True, "so": 0}
+    if v["goc"]:
+        batch_log(v, "cancelled" if cancelled else "")
+    return {"ok": True, "so": len(v["xong"]), "tong": len(v["tep"]), "byte": v["byte"], "ghi_de": v["ghi_de"]}
+
+
+def batch_file_check(code: str, host: str, path: str, n: int, overwrite: bool) -> tuple:
+    """/ssh/len của một lô: tệp phải có trong danh sách đã kiểm, đúng cỡ đã khai, đã qua bước tao; ghi đè chỉ khi người dùng chọn và tệp là tệp trùng."""
+    with ssh_batch_lock:
+        v = ssh_batches.get(code)
+        if not v or v["host"] != host or v["het"] < time.time():
+            return "This upload has expired. Nothing more was sent. Try again.", ""
+        if not v["goc"]:
+            return "Invalid request.", ""
+        if path not in v["tep"]:
+            return "This file is not part of the folder being uploaded.", ""
+        if v["tep"][path] != n:
+            return "This file changed on the Mac after it was chosen. It was not uploaded.", ""
+        if overwrite and (v["de"] != "ghi_de" or path not in v["trung"]):
+            return "Invalid request.", ""
+        v["het"] = time.time() + SSH_BATCH_IDLE
+        return "", v["goc"]
+
+
+def batch_file_done(code: str, path: str, n: int, overwrite: bool) -> None:
+    with ssh_batch_lock:
+        v = ssh_batches.get(code)
+        if v and path not in v["xong"]:
+            v["xong"].add(path)
+            v["byte"] += n
+            v["ghi_de"] += overwrite
+
+
+def ssh_upload_folder(d: dict) -> dict:
+    """POST /ssh/len-thu-muc (FR-319), bọc typed_write ở __init__. buoc: kiem → (hộp hỏi ở trang) → tao → từng tệp /ssh/len kèm X-Fa-Lo → xong."""
+    host, step = str(d.get("host") or ""), d.get("buoc")
+    batch_purge()
+    if step == "kiem":
+        return batch_check(host, d)
+    if step not in ("tao", "xong"):
+        return {"loi": "Invalid request."}
+    code = str(d.get("ma") or "")
+    with ssh_batch_lock:
+        v = ssh_batches.get(code)
+    if not v or v["host"] != host:  # host khác: typed_write đã kiểm env theo host của thân, nên mã của lô PROD không đi được bằng host env thấp
+        return {"loi": "This upload has expired. Nothing more was sent. Try again.", "het_han": True}
+    return batch_create(code, v, str(d.get("de") or "")) if step == "tao" else batch_finish(code, d.get("huy") is True)

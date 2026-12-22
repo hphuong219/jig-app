@@ -17,6 +17,8 @@
 - 2026-12-22 [thu] Mac không có timeout: chạy lệnh qua script subprocess timeout=300 trong scratchpad (vd scratchpad/ac741/chay.py).
 
 ## Chỉ mục
+- tests/gia_ssh.py: ssh giả chạy script Host tại chỗ (sh/bash/dash/zsh), đếm lời gọi, env từng lần — dùng cho mọi test script Host
+- upload thư mục SSH: script Host test tại chỗ bằng ssh giả (config.SSH_BIN) chạy sh; bảng chọn WebKit thay bằng delegate trả URL
 - tầng phát hành: không có mục Makefile; dùng vỏ tests/e2e_*.sh nhắc AC-n → sj_dau.py phat-hanh bước e2e đòi biên bản mac.py xanh
 - nhat-ky.md — ghi thô sau mỗi phiên
 - thu.md — đo giờ, dựng bản nháp falsifier
@@ -24,6 +26,8 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
+- 2026-12-22 [FR-319] Đợt 1 cầu, đợt 2 trang ĐẠT, hồi quy + receipt xanh. Còn: khối unit (qc/dot1-cau.md, dot2-trang.md) vào units.toml, CHẠY CHECK, e2e WK ở phát hành.
+- 2026-12-22 [AC-762] Việc riêng QC: sửa SPUUpdater giả trong tests/wk_cua_so_ws.swift (bộ lái AC-208 hỏng sẵn).
 - 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
 - 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.
