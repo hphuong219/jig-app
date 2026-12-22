@@ -65,6 +65,16 @@
             "command": "python3 ${CLAUDE_PROJECT_DIR}/.shield/hooks/receipt_check.py"
           }
         ]
+      },
+      {
+        "matcher": "general-purpose|jig-svc-ssh|jig-svc-qc",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/nao/nao.py\" hook ket-thuc",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
@@ -83,6 +93,18 @@
           {
             "type": "command",
             "command": "python3 ${CLAUDE_PROJECT_DIR}/.shield/hooks/ledger_snapshot.py"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "general-purpose",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/nao/nao.py\" hook bat-dau",
+            "timeout": 10
           }
         ]
       }

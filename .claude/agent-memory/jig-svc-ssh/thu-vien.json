@@ -1,0 +1,40 @@
+{
+ "phien_ban": 1,
+ "agent": "jig-svc-ssh",
+ "canh": [
+  {
+   "id": "cay-tep-gianh-phim",
+   "loai": "nguyen-nhan",
+   "tu": "đang gõ terminal thì con trỏ nhảy sang cây tệp",
+   "tu_khoa": [
+    "focus",
+    "mất focus",
+    "không gõ được",
+    "bấm chuột",
+    "mất phím",
+    "cây tệp"
+   ],
+   "den": "Cây tệp ở shell lấy focus khi tin ssh:'tep' tới",
+   "thu": "hỏi số bản; từ 2.4.3 thì xin «Copy Focus Trace», xem vết có phần tử của cây tệp không",
+   "dung": 0,
+   "sai": 0,
+   "lan_cuoi": "2026-12-16",
+   "nguon": "PRD prd-jig-ssh-mat-focus-2026-12-16 (FR-312)",
+   "ghi_chu": "Đã chặn từ 2.4.3 (AC-682, shell.html), nhưng chỉ cây của trang cũ /ssh/cu gửi tin này. Mã thuộc jig-svc-vo.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "shell.html",
+     "neo": "const oTerm = () => !ep",
+     "dau": "97aeba58dde9"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc shell.html: oTerm chặn cây khi đang ở terminal",
+   "cat": {
+    "ngay": "2026-12-22",
+    "ly_do": "Đã vá ở 2.4.3 (AC-682), và chỉ trang cũ /ssh/cu gửi tin này. Lấy ra khi người dùng ở /ssh/cu hoặc bản dưới 2.4.3."
+   }
+  }
+ ]
+}
