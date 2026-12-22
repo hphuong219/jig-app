@@ -5815,3 +5815,14 @@ chu = "jig-svc-ssh"
 scope = ["man/ssh/cau/remote_run.py", "man/ssh/cau/pty.py", "man/ssh/cau/terminal.py", "man/ssh/cau/finder.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_bien_app.py", "man/ssh/tests/TESTS", "tests/ssh_luu.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-747 man/ssh/tests/ssh_bien_app.py"
 falsifier = "mã trước AC: server tmux, pane, khung xem, ttyd, ssh ngầm mang PYTHONPYCACHEPREFIX/JIG_SO/DEVOPS_TOOL_HOME/JIG_SKILLS (đỏ 17); clean_env trả os.environ đỏ 14; bỏ scrub ở start_session/start_ttyd đỏ ca server cũ"
+
+[[unit]]
+id = "AC-762"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bảng chọn NSOpenPanel: input webkitdirectory chọn thư mục (tệp mờ); input thường giữ chọn tệp (thư mục mờ); multiple chuyển tiếp"
+scope = ["app/main.swift", "tests/bang_chon.swift", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-762 tests/bang_chon.swift"
+falsifier = "canChooseDirectories = false cứng (mã trước AC) → ca webkitdirectory đỏ; canChooseDirectories = true cứng → ca input thường đỏ; bỏ chuyển tiếp allowsMultipleSelection → ca multiple đỏ"
