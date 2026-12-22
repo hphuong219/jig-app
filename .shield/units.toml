@@ -5731,3 +5731,10 @@ title = "mac.py chạy e2e/giao tại chỗ trên Mac khi không đặt SAS_JIG_
 scope = [".sas-jig/shield/mac.py", "tests/mac_tai_cho.py", "tests/e2e_git_midnight_mac.sh", "docs/prds/tech-debt/**"]
 receipt_cmd = "python3 tests/mac_tai_cho.py"
 falsifier = "tests/mac_tai_cho.py với mac.py trước AC-737: ssh/rsync giả trong PATH bị gọi (rsync sang mac:, ssh chạy kịch bản), biên bản thiếu may=tai-cho, duoi không có dòng kịch bản, exit 3 bị ghi 0 → 8 HONG"
+
+[[unit]]
+id = "AC-738"
+chu = "jig-svc-cho"
+scope = ["man/cho/trang/cho.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-738 man/cho/tests/cho_midnight.test.cjs"
+falsifier = "cho.js bản HEAD trước AC (không GL_DONE, glSend không thêm khoá MR vào C.sending): lượt /cho/doc cũ về sau Merge/Close ok làm !3 hiện lại, số tab/rail/Dock tăng lại, poller đọc trong lúc gửi; receipt 7 hỏng, exit 1"

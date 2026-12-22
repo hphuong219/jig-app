@@ -805,3 +805,124 @@ test('AC-651 Icon Frost: mọi svg của màn có cỡ thuộc {12, 15, 16, 20} 
   t.mock.timers.reset();
   assert.deepEqual(tomBang(await bangIcon(t, '')), MIDNIGHT_ICON);
 });
+
+// ── AC-738 (C-P1, tech-debt 2026-12-22): MR vừa Merge, Close từ Waiting không hiện lại do lượt /cho/doc cũ về sau lúc ghi ──
+// Lượt đọc giữ ở promise (q.giu), nhả bằng q.nha(doc): dựng đúng khe «lượt bắt đầu trước lúc ghi, về sau lúc ghi», không trễ thật.
+// Tầng: check (node --test, đồng hồ giả). Đảm bảo: danh sách, số tab GitLab, rail, Dock không đếm lại MR mình vừa xử lý; MR mở lại thì hiện lại.
+const MR3 = (o = {}) => MR(3, { gop: 'mergeable', nguoi_duyet: ['a', 'b'], ...o });
+const MR4 = (o = {}) => MR(4, { gop: 'mergeable', nguoi_duyet: ['a', 'b'], ...o });
+const docMr = (mr, o = {}) => DOC({ mr, ...o });
+async function moMr(t, dap = {}, mr = [MR(1), MR3()]) {
+  const q = { tra: docMr(mr), giu: false, nha: null };
+  const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': () => (q.giu ? (q.giu = false, new Promise((r) => { q.nha = (v) => r(JSON.parse(JSON.stringify(v))); })) : JSON.parse(JSON.stringify(q.tra))), ...dap } });
+  // đọc lại ngay bằng nút Refresh (poller.now), có thể giữ lượt đó
+  q.doc = async (giu = false) => { q.giu = giu; window.JIG.cho.refresh(); await ngat(); await ngat(); };
+  q.hien = (iid) => !!s.$(`[data-k="cfm-api !${iid}"]`);
+  q.so = () => [s.txt('[data-n=gitlab]'), S.rail.at(-1), S.dock.at(-1)];
+  return { s, q };
+}
+// Bấm nút trên hàng rồi nút cuối của hộp xác nhận; chờ hàng trượt ra (LEAVE_MS)
+async function lam(t, s, iid, act) {
+  bam(s.$(`[data-k="cfm-api !${iid}"] [data-act=${act}]`)); await ngat();
+  bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); await ngat();
+  t.mock.timers.tick(420); await ngat(); await ngat();
+}
+
+test('AC-738 Merge từ Waiting: lượt /cho/doc bắt đầu trước lúc merge, về sau lúc merge vẫn mang !3 → !3 không hiện lại, số tab, rail, Dock không tăng lại', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/gop': { ok: true, ten: 'cfm-api !3', dich: 'main' } });
+  assert.ok(q.hien(3)); assert.deepEqual(q.so(), ['2', '5', '5'], 'trước: 2 MR + 3 build');
+  await q.doc(true); // lượt chậm đang bay, mang !3
+  await lam(t, s, 3, 'merge');
+  assert.ok(!q.hien(3), 'merge xong: hàng rời'); assert.equal(posts('/cho/mr/gop').length, 1);
+  q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
+  assert.ok(!q.hien(3), 'lượt cũ về sau lúc merge: !3 không hiện lại');
+  assert.ok(q.hien(1), 'MR khác vẫn hiện');
+  assert.deepEqual(q.so(), ['1', '4', '4'], 'số tab GitLab, rail, Dock không đếm lại !3');
+  // lượt kế (đệm cũ) vẫn còn !3, không lỗi: vẫn giấu
+  await q.doc(); assert.ok(!q.hien(3)); assert.deepEqual(q.so(), ['1', '4', '4']);
+});
+
+test('AC-738 Close từ Waiting: lượt /cho/doc cũ về sau lúc đóng vẫn mang !3 → !3 không hiện lại', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/dong': { ok: true } });
+  await q.doc(true);
+  await lam(t, s, 3, 'close');
+  assert.ok(!q.hien(3)); assert.equal(posts('/cho/mr/dong').length, 1);
+  q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
+  assert.ok(!q.hien(3), 'lượt cũ về sau lúc đóng: !3 không hiện lại');
+  assert.deepEqual(q.so(), ['1', '4', '4']);
+});
+
+test('AC-738 không giấu mãi: lượt đọc không còn !3 rồi lượt sau có lại !3 (mở lại trên web) → !3 hiện lại, số tăng', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/dong': { ok: true } });
+  await q.doc(true); await lam(t, s, 3, 'close');
+  q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
+  assert.ok(!q.hien(3));
+  q.tra = docMr([MR(1)]); await q.doc();
+  assert.ok(!q.hien(3)); assert.deepEqual(q.so(), ['1', '4', '4']);
+  q.tra = docMr([MR(1), MR3()]); await q.doc();
+  assert.ok(q.hien(3), 'MR mở lại: hiện lại'); assert.deepEqual(q.so(), ['2', '5', '5']);
+});
+
+test('AC-738 lượt cũ mang lỗi GitLab: !3 không hiện; lượt sau không lỗi mà còn !3 (đệm cũ) vẫn giấu — lỗi GitLab không xoá tập đã xong', async (t) => {
+  const loi = [{ du_an: 'cfm', ten: 'ClassForMe', nguon: 'GitLab', kieu: 'mang', loi: 'GitLab cannot be reached.', doc_luc: '09:58' }];
+  const { s, q } = await moMr(t, { '/cho/mr/gop': { ok: true, ten: 'cfm-api !3', dich: 'main' } });
+  await q.doc(true); await lam(t, s, 3, 'merge');
+  q.nha(docMr([MR(1), MR3()], { loi, dem: '?' })); await ngat(); await ngat(); await ngat();
+  assert.ok(!q.hien(3), 'lượt lỗi GitLab: giữ phần MR cũ, không có !3');
+  q.tra = docMr([MR(1), MR3()]); await q.doc();
+  assert.ok(!q.hien(3), 'lượt không lỗi còn !3 (đệm cũ): vẫn giấu'); assert.deepEqual(q.so(), ['1', '4', '4']);
+});
+
+test('AC-738 Merge lỗi: hàng ở lại, toast lỗi; lượt đọc sau vẫn hiện !3 (MR lỗi không vào tập đã xong)', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/gop': { ok: false, loi: 'GitLab refused. Nothing was merged.' } });
+  await q.doc(true); await lam(t, s, 3, 'merge');
+  assert.ok(q.hien(3), 'merge lỗi: hàng ở lại');
+  assert.ok(toasts(s).some((x) => x.startsWith('cfm-api !3: GitLab refused')), toasts(s).join(' | '));
+  q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
+  assert.ok(q.hien(3)); assert.deepEqual(q.so(), ['2', '5', '5']);
+  await q.doc(); assert.ok(q.hien(3));
+});
+
+test('AC-738 lô hai MR, một Close lỗi: lượt cũ về sau chỉ giấu MR đóng được, MR lỗi vẫn hiện', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/dong': (u, o) => (JSON.parse(o.body).iid === 4 ? { loi: 'GitLab refused. Nothing was closed.' } : { ok: true }) }, [MR(1), MR3(), MR4()]);
+  [3, 4].forEach((i) => tich(s.$(`[data-k="cfm-api !${i}"] [data-c]`), true)); await ngat();
+  await q.doc(true);
+  bam(s.$('[data-close-sel]')); await ngat();
+  bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); await ngat();
+  t.mock.timers.tick(420); await ngat(); await ngat();
+  assert.deepEqual(posts('/cho/mr/dong').map((p) => p.body.iid).sort(), [3, 4]);
+  q.nha(docMr([MR(1), MR3(), MR4()])); await ngat(); await ngat(); await ngat();
+  assert.ok(!q.hien(3), 'MR đóng được: không hiện lại'); assert.ok(q.hien(4), 'MR lỗi: vẫn hiện');
+  assert.deepEqual(q.so(), ['2', '5', '5']);
+});
+
+test('AC-738 đang gửi Merge (cầu chưa trả): chạm mốc 45 s mà poller không đọc /cho/doc; trả xong thì đọc lại theo chu kỳ', async (t) => {
+  let xong = null;
+  const { s, q } = await moMr(t, { '/cho/mr/gop': () => new Promise((r) => { xong = () => r({ ok: true, ten: 'cfm-api !3', dich: 'main' }); }) });
+  const n0 = posts('/cho/doc').length;
+  bam(s.$('[data-k="cfm-api !3"] [data-act=merge]')); await ngat();
+  bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
+  assert.ok(xong, 'đang gửi /cho/mr/gop');
+  for (let i = 0; i < 3; i++) { t.mock.timers.tick(45_000); await ngat(); }
+  assert.equal(posts('/cho/doc').length, n0, 'đang gửi: poller không đọc');
+  xong(); await ngat(); await ngat(); t.mock.timers.tick(420); await ngat(); await ngat();
+  assert.ok(!q.hien(3));
+  t.mock.timers.tick(45_000); await ngat(); await ngat();
+  assert.ok(posts('/cho/doc').length > n0, 'gửi xong: đọc lại theo chu kỳ');
+  assert.ok(!q.hien(3), 'lượt đọc sau (đệm cũ còn !3) vẫn không hiện lại');
+});
+
+test('AC-738 đọc nền ?nen=1 khi Waiting không hiện: lượt cũ về sau lúc merge không đẩy số rail, Dock lên lại', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/gop': { ok: true, ten: 'cfm-api !3', dich: 'main' } });
+  await lam(t, s, 3, 'merge');
+  assert.deepEqual(q.so(), ['1', '4', '4']);
+  const rects = Phan.prototype.getClientRects;
+  Phan.prototype.getClientRects = function () { return []; };
+  try {
+    q.giu = true; const n0 = posts('/cho/doc').length;
+    t.mock.timers.tick(45_000); await ngat(); await ngat();
+    assert.deepEqual(posts('/cho/doc').slice(n0).map((c) => c.u), ['/cho/doc?nen=1']);
+    q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
+    assert.equal(S.rail.at(-1), '4', 'rail không đếm lại !3'); assert.equal(S.dock.at(-1), '4', 'Dock không đếm lại !3');
+  } finally { Phan.prototype.getClientRects = rects; }
+});
