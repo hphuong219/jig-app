@@ -19,6 +19,7 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Argo: Why? đọc lại sau khi đổi token, không giữ kết quả của token cũ (AC-741).
 - Secrets: dò profile lỗi lạ chỉ hỏng profile đó; kiểm phiên SSO lỗi không kẹt tới lượt sau; Compare with code báo lỗi đọc được thay «1» (AC-740).
 - Nhiều màn chờ cùng một lượt đọc bị lỗi: mỗi màn nhận lỗi riêng, vết lỗi không lẫn nhau (AC-745).
+- SSH: terminal (tmux, PTY, ttyd) và các lệnh ssh chạy ngầm (đọc tệp, cây thư mục, chạy lệnh từ xa) không còn mang biến môi trường của app Jig (PYTHONPYCACHEPREFIX, JIG_SO, DEVOPS_TOOL_HOME, JIG_SKILLS); tmux đã chạy từ bản cũ được dọn các biến đó trước khi mở phiên (AC-747).
 
 ### Bảo mật
 - SECURITY.md ghi rủi ro bytecode Python để ngoài app không được ký (AC-746).
