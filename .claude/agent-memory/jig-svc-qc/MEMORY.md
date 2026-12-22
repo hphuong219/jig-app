@@ -1,4 +1,5 @@
 ## Phản xạ
+- 2026-12-22 [nao] KIỂM xong ca có dự đoán: chấm bằng `nao.py ghi --agent <chủ> --nguoi-cham jig-svc-qc`, trước shield check. Không tự chấm mình.
 - 2026-12-22 [AC-737] Trên Mac, mac.py e2e chạy tại chỗ (không ssh) trừ khi đặt SAS_JIG_SSH/SAS_JIG_MAC; biên bản có may.
 - 2026-12-21 [2.4.4] Bằng chứng check thật duy nhất là .shield/pack/1/CHECK.json (cmd, exit, ts, tree); so ts với git log để biết check có phủ commit không.
 - 2026-12-21 [2.4.4] Lead ghi việc giao QC ở <PRD>/qc/giao-viec.md; đọc trước mọi phiên của đợt.
@@ -22,6 +23,9 @@
 - quyet-dinh.md — quyết định Authority: chẩn đoán bằng loại trừ
 - tests/gia_ssh.py: ssh giả chạy script Host tại chỗ (sh/bash/dash/zsh), đếm lời gọi, env từng lần — dùng cho mọi test script Host
 - upload thư mục SSH: script Host test tại chỗ bằng ssh giả (config.SSH_BIN) chạy sh; bảng chọn WebKit thay bằng delegate trả URL
+- goc-nhin.md — góc nhìn của bạn; đọc đầu mọi phiên
+- mang.json — lỗi khó hay nhiều cách làm: `python3 .claude/nao/nao.py goi-y --agent jig-svc-qc --ca <mã> "<tình huống>"`, rồi `du-doan` trước khi thử (xem -h)
+- thu-vien.json — điều đã cất (đã vá, ít dùng); `goi-y` tự mở khi hết giả thuyết, đừng đọc trước
 - tầng phát hành: không có mục Makefile; dùng vỏ tests/e2e_*.sh nhắc AC-n → sj_dau.py phat-hanh bước e2e đòi biên bản mac.py xanh
 - nhat-ky.md — ghi thô sau mỗi phiên
 - thu.md — đo giờ, dựng bản nháp falsifier
