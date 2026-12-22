@@ -6,6 +6,23 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.5] - 2026-12-22
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Sửa
+- Waiting: MR vừa merge hay đóng không hiện lại do lượt đọc cũ; Close đọc lại đúng MR đó; Merge hay Close ở màn Git làm Waiting đọc lại GitLab (AC-738, AC-739, AC-750).
+- Git: ngăn kéo MR đọc lại khi mở, không hiện bản cũ (AC-748).
+- Jenkins: Refresh ngay sau Trigger, Auto-approve, Replay, Restart hay trả lời gate đọc bảng Status mới, không gộp lượt đọc cũ (AC-739, AC-744).
+- Jenkins: một job trả 403 không còn tạm ngừng cả cụm khi token vẫn hợp lệ; token nạp trước khi đọc song song; Replay plan lỗi lạ ở một build chỉ hỏng build đó (AC-742, AC-743).
+- Argo: Why? đọc lại sau khi đổi token, không giữ kết quả của token cũ (AC-741).
+- Secrets: dò profile lỗi lạ chỉ hỏng profile đó; kiểm phiên SSO lỗi không kẹt tới lượt sau; Compare with code báo lỗi đọc được thay «1» (AC-740).
+- Nhiều màn chờ cùng một lượt đọc bị lỗi: mỗi màn nhận lỗi riêng, vết lỗi không lẫn nhau (AC-745).
+
+### Bảo mật
+- SECURITY.md ghi rủi ro bytecode Python để ngoài app không được ký (AC-746).
+
 ## [2.4.4] - 2026-12-21
 
 ### Cài đặt
