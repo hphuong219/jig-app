@@ -5738,3 +5738,14 @@ chu = "jig-svc-cho"
 scope = ["man/cho/trang/cho.js"]
 receipt_cmd = "python3 tools/bien_lai.py AC-738 man/cho/tests/cho_midnight.test.cjs"
 falsifier = "cho.js bản HEAD trước AC (không GL_DONE, glSend không thêm khoá MR vào C.sending): lượt /cho/doc cũ về sau Merge/Close ok làm !3 hiện lại, số tab/rail/Dock tăng lại, poller đọc trong lúc gửi; receipt 7 hỏng, exit 1"
+
+[[unit]]
+id = "AC-739"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-cho"
+title = "Tech-debt Waiting phía cầu: Close đọc lại bằng mr_close_row (1 GET), bỏ delete_buffer(\"mr\") lặp, README bỏ Approve MR; answer OK bỏ đệm bang/bang:<env> theo mẫu (Jenkins P5)"
+scope = ["man/cho/cau/mr.py", "man/cho/cau/approve.py", "man/cho/README.md", "man/cho/tests/cho_duyet.py", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-739 man/cho/tests/cho_duyet.py"
+falsifier = "mr.py/approve.py ở 37fddcd: cho_duyet.py đỏ 3 ca AC-739 (Close gửi mr-mot đầy đủ; Refresh gộp lượt bang treo trước POST; answer OK trả đệm cũ); bỏ drop_table đỏ 2; bỏ đệm cả khi rc≠0 đỏ 1; delete_buffer không starts đỏ 2; xem qc/AC-739.md"

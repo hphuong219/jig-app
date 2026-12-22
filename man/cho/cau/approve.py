@@ -45,6 +45,13 @@ def prod_source(b: dict) -> str | None:
     return "jenkins" if b.get("cum") == "prod" or confirm.norm(b.get("env")) == "PROD" else None
 
 
+def drop_table(rc: int) -> None:
+    """AC-739 (Jenkins P5): answer thành công đổi build trên bảng Status của màn Jenkins. Bỏ đệm mọi khoá `bang`, `bang:<env>` và tăng thế hệ
+    (runner.delete_buffer starts), nên Refresh sau đó mở lượt đọc mới, không gộp vào lượt đã chạy trước POST. Khoá đệm của nguon/jenkins/client.status_table."""
+    if rc == 0:
+        runner.delete_buffer("bang", starts=True)
+
+
 def answer_build(items: list, url: str, id_input: str, action: str, reason: str = "") -> dict:
     """Mọi điều kiện kiểm lại tại lúc POST vì Jenkins đổi trạng thái được bất cứ lúc nào."""
     b = next((x for x in items if x["url"] == url and x["id"] == id_input), None)
@@ -57,6 +64,7 @@ def answer_build(items: list, url: str, id_input: str, action: str, reason: str 
     if action == "proceed" and not b["gate"]["ok"]:
         return {"loi": ("Gate not passed, so nothing was approved." if not b["gate"].get("loi") else b["gate"]["ly_do"] + " Nothing was approved."), "url": url}
     rc, out = runner.run("answer", url, action, "--input-id", id_input, "--yes", limit=60)
+    drop_table(rc)
     activity.log_event("DUYET", b["env"], b["repo"], action, url, "rc=%s" % rc)
     activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), nguon=prod_source(b), env=b["env"], repo=b["repo"], doi_tuong=url,
                  ref=b.get("rc_tag") or b.get("image_tag"), gate=("passed" if b["gate"]["ok"] else "") if action == "proceed" else "", ghi_chu=reason[:200])
@@ -188,6 +196,7 @@ def answer_waiting(item: list, action: str, env: str, reason: str, d: dict) -> d
 
 def send_answer(b: dict, action: str, reason: str) -> dict:
     rc, out = runner.run("answer", b["url"], action, "--input-id", b["id"], "--yes", limit=60)
+    drop_table(rc)
     activity.log_event("DUYET", b["env"], b["repo"], action, b["url"], "rc=%s" % rc)
     activity.log_action("approve" if action == "proceed" else "reject", activity.write_res(rc, out), nguon=prod_source(b), env=b["env"], repo=b["repo"],
                         doi_tuong=b["url"], ref=b.get("rc_tag") or b.get("image_tag"), ghi_chu=reason)

@@ -657,10 +657,27 @@ with du_an.scope("khac"):
 du_an.delete("bee")
 mr.gl.mr_list, mr.gl.drop_pages = mr_list_real, drop_pages_real
 # Close MR từ Waiting: đọc lại MR ngay trước khi gửi; MR không còn mở thì không gửi; GitLab từ chối thì câu «Nothing was closed.»
-dong, mo = [], {"st": "opened", "rc": 0}
-mr.gl.mr_row = lambda pid, iid: {"mr": {"pid": pid, "iid": iid, "repo": "svc", "sha": "abc", "url": "", "nguon": "f/x", "trang_thai": mo["st"]}}
-mr.gl.close = lambda pid, iid: (dong.append((pid, iid)), (mo["rc"], "OK" if not mo["rc"] else "GitLab 403: forbidden"))[1]
-mr.gl.drop_pages = lambda: None
+# Giả ở ranh tiến trình con gl_cmd.py (gl.run): ghi lệnh gửi, trả hàng MR như gl_cmd; đọc lỗi thì rc 1. Không vá hàm đọc theo tên (AC-739).
+dong, mo, gl_lenh = [], {"st": "opened", "rc": 0, "doc": 0}, []
+gl_run_real = mr.gl.run
+
+
+def gl_run_gia(*params, limit=90, project=""):
+    gl_lenh.append(params)
+    if params[0] == "mr-mot":
+        if mo["doc"]:
+            return mo["doc"], "JIG_LOI het_han 401"
+        pid, iid = int(params[-2]), int(params[-1])
+        return 0, json.dumps({"mr": {"pid": pid, "iid": iid, "repo": "svc", "sha": "abcdef0123456789", "url": f"https://gl/g/khac/svc/-/merge_requests/{iid}",
+                                     "nguon": "f/x", "trang_thai": mo["st"]}})
+    if params[0] == "mr-dong":
+        dong.append((int(params[1]), int(params[2])))
+        return mo["rc"], "OK" if not mo["rc"] else "GitLab 403: forbidden"
+    return 1, "lệnh lạ"
+
+
+mr.gl.run = gl_run_gia
+mr.gl.drop_pages = drop_pages_real
 with du_an.scope("khac"):
     c1 = mr.close(7, 3)
     mo["st"] = "merged"
@@ -670,6 +687,133 @@ with du_an.scope("khac"):
 check("CR-Waiting-Close", "Close MR: MR mở thì gửi mr-dong và ok; MR không còn mở thì không gửi; GitLab từ chối thì nêu lỗi kèm «Nothing was closed.»; không hỏi mã",
       c1 == {"ok": True} and "no longer open" in c2.get("loi", "") and c3.get("loi", "").endswith("Nothing was closed.") and dong == [(7, 3), (7, 5)]
       and ("POST", "/cho/mr/dong") in M.ROUTES and M.SCOPE.get(("POST", "/cho/mr/dong")) == "project_post" and "/cho/mr/dong" not in confirm.CODE, [c1, c2, c3, dong])
+
+# ── AC-739 (1): Close đọc lại MR bằng một GET chi tiết (gl_cmd `mr-mot --dong`, AC-694: không approvals, không discussions; gl_lenh.py kiểm số GET) ──
+gl_lenh.clear()
+dong.clear()
+mo.update(st="opened", rc=0)
+with du_an.scope("khac"):
+    d1 = mr.close(7, 3)
+tt_close = json.loads((T / "tt.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])
+check("AC-739", "Close: đúng hai lệnh gl_cmd theo thứ tự: đọc `mr-mot --dong 7 3` (một GET chi tiết), rồi `mr-dong 7 3`; không đọc mr-mot đầy đủ, không mr-ds",
+      d1 == {"ok": True} and gl_lenh == [("mr-mot", "--dong", "7", "3"), ("mr-dong", "7", "3")], [d1, gl_lenh])
+check("AC-739", "Close: Activity close-mr vẫn đủ repo, url, ref = sha[:8], ghi_chu = nhánh nguồn (lấy từ hàng đọc lại)",
+      tt_close.get("thao_tac") == "close-mr" and tt_close.get("repo") == "svc" and tt_close.get("doi_tuong") == "https://gl/g/khac/svc/-/merge_requests/3"
+      and tt_close.get("ref") == "abcdef01" and tt_close.get("ghi_chu") == "f/x", tt_close)
+d2 = []
+for st, doc in (("merged", 0), ("closed", 0), ("opened", 1)):
+    gl_lenh.clear()
+    mo.update(st=st, doc=doc, rc=0)
+    with du_an.scope("khac"):
+        d2.append((mr.close(7, 3), [x[0] for x in gl_lenh]))
+mo.update(st="opened", doc=0)
+check("AC-739", "Close giữ kiểm: MR merged, closed → «no longer open», đọc lỗi (401) → câu kèm «Nothing was closed.» (kieu het_han); cả ba không gửi mr-dong",
+      d2[0][0] == d2[1][0] == {"loi": "This merge request is no longer open."} and d2[2][0].get("loi", "").endswith("Nothing was closed.")
+      and d2[2][0].get("kieu") == "het_han" and all(g == ["mr-mot"] for _, g in d2), d2)
+du_an.add({**KHAC, "ma": "bee", "ten": "Bee", "sm_tag": "bee"}, False)
+d3 = {}
+for rc in (0, 1):
+    _nap_git("khac")
+    _nap_git("bee")
+    with board.board_lock:
+        board.cache["khac"] = {"gitlab": (NOW[0] + 999, NOW[0], {"mr": []})}
+        board.cache["bee"] = {"gitlab": (NOW[0] + 999, NOW[0], {"mr": []})}
+    mo["rc"] = rc
+    with du_an.scope("khac"):
+        kq = mr.close(7, 3)
+    d3[rc] = (kq.get("ok") or kq.get("loi", "")[:30], _con_git("khac"), _con_git("bee"), "gitlab" in board.cache.get("khac", {}), "gitlab" in board.cache.get("bee", {}))
+mo["rc"] = 0
+check("AC-739", "Close rc 0 và rc 1: đệm mr, mr-opened, mr-merged, mr-xem-* và GitLab của board ở Project khac đều bỏ; Project bee giữ nguyên",
+      all(v[1] == [] and not v[3] and v[2] == list(GIT_KHOA) and v[4] for v in d3.values()) and d3[0][0] is True, d3)
+mr.gl.run = gl_run_real
+
+# ── AC-739 (3), Jenkins P5: answer OK bỏ đệm bảng Status (`bang`, `bang:<env>`) và tăng thế hệ: Refresh sau POST không gộp vào lượt bắt đầu trước POST ──
+from nguon.jenkins import client as _jkc  # noqa: E402
+
+P5 = {"n": 0, "treo": False, "rc": 0}
+p5_vao, p5_giu = threading.Event(), threading.Event()
+
+
+def run_p5(*a, limit=0, project="", env=None):
+    if a[0] == "bang":
+        P5["n"] += 1
+        lan = P5["n"]
+        if P5["treo"] and lan == P5["treo"]:
+            p5_vao.set()
+            p5_giu.wait(5)
+        return 0, json.dumps({"lan": lan})
+    if a[0] == "answer":
+        return (0, "OK") if P5["rc"] == 0 else (1, "JIG_LOI quyen 403")
+    return 0, "OK"
+
+
+def bang_lan(k):
+    return (k or {}).get("bang", {}).get("lan")
+
+
+def p5_tra_loi(duong):
+    with du_an.scope("khac"):
+        if duong == "send_answer":
+            return approve.send_answer(B(3), "proceed", "")
+        return approve.answer_build([B(3, gate={"ok": True})], B(3)["url"], "Ap3", "proceed")
+
+
+runner.run = run_p5
+p5 = {}
+for env, duong in (("", "send_answer"), ("UAT", "answer_build")):
+    p5_vao.clear()
+    p5_giu.clear()
+    P5.update(treo=P5["n"] + 1, rc=0)
+    kq_a, kq_b = {}, {}
+
+    def doc_a():
+        with du_an.scope("khac"):
+            kq_a["v"] = _jkc.status_table(False, env)
+
+    def doc_b():
+        with du_an.scope("khac"):
+            kq_b["v"] = _jkc.status_table(True, env)
+
+    ta = threading.Thread(target=doc_a)
+    ta.start()
+    vao = p5_vao.wait(3)  # lượt A (trước POST) đang chạy `bang`
+    n0 = P5["n"]
+    tl = p5_tra_loi(duong)
+    tb = threading.Thread(target=doc_b)
+    tb.start()
+    tb.join(3)  # mã đúng: B mở lượt mới, xong ngay; mã cũ: B gộp vào A đang treo
+    b_treo = tb.is_alive()
+    p5_giu.set()
+    ta.join(5)
+    tb.join(5)
+    P5["treo"] = False
+    with du_an.scope("khac"):
+        c = _jkc.status_table(False, env)  # lượt A xong sau B không được ghi đè đệm bằng bản trước POST
+    p5[env or "-"] = dict(vao=vao, tl=tl, b_treo=b_treo, a=bang_lan(kq_a.get("v")), b=bang_lan(kq_b.get("v")), c=bang_lan(c), lan_b=n0 + 1, n=P5["n"])
+check("AC-739", "P5 lượt treo: `bang` và `bang:UAT` đang đọc từ trước POST; answer OK (send_answer, answer_build) rồi Refresh → lượt `bang` mới, không chờ lượt cũ, ra bản sau POST; lượt cũ xong muộn không ghi đè đệm",
+      all(v["vao"] and v["tl"] == {"ok": True} and not v["b_treo"] and v["b"] == v["lan_b"] and v["a"] == v["lan_b"] - 1 and v["c"] == v["lan_b"] and v["n"] == v["lan_b"]
+          for v in p5.values()), p5)
+
+# Đệm đã có (không lượt treo): answer OK → lần mở sau (không Refresh) đọc mới; answer lỗi (403) → đệm giữ nguyên, không đọc lại; Project khác giữ đệm
+p6 = {}
+with du_an.scope("bee"):
+    runner.memory[runner.counter_lock("bang:UAT")] = (time.time() + 999, {"bang": {"lan": "bee"}})
+for rc in (1, 0):
+    with du_an.scope("khac"):
+        dau = bang_lan(_jkc.status_table(True, "UAT"))
+    P5["rc"] = rc
+    tl = p5_tra_loi("send_answer")
+    with du_an.scope("khac"):
+        sau = bang_lan(_jkc.status_table(False, "UAT"))
+    p6[rc] = dict(tl=tl.get("ok") or tl.get("loi", "")[:30], dau=dau, sau=sau)
+with du_an.scope("bee"):
+    bee_con = runner.memory.get(runner.counter_lock("bang:UAT"))
+P5["rc"] = 0
+runner.run = fake_run
+du_an.delete("bee")
+check("AC-739", "P5 đệm có sẵn: answer 403 → bảng Status vẫn bản đệm (không lượt `bang` mới); answer OK → lần mở sau đọc lượt mới; đệm `bang:UAT` của Project bee còn",
+      p6[1]["tl"] is not True and p6[1]["sau"] == p6[1]["dau"] and p6[0]["tl"] is True and p6[0]["sau"] == p6[0]["dau"] + 1
+      and bee_con is not None and bee_con[1] == {"bang": {"lan": "bee"}}, [p6, bee_con])
 shutil.rmtree(T, ignore_errors=True)
 print("XANH" if not sai else f"HONG {sai}")
 sys.exit(1 if sai else 0)
