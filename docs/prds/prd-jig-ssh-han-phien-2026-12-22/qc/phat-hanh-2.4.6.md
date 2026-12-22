@@ -2,15 +2,38 @@
 
 Mã: HEAD `efd9fed` (VERSION 2.4.6). Mac của Authority, chạy lần lượt, HOME tạm. So sánh với cây `v2.4.5`.
 
-**Chưa phát hành được: `shield check` ĐỎ, do mã của bản này.** `man/ssh/trang/js/phien.js` (sửa ở AC-768) chưa đúng định dạng Biome, nên `make check` dừng ngay ở bước đầu, chưa chạy test nào. Chủ màn SSH cần chạy `~/.local/bin/biome-2.6.4 format --write man/ssh/trang/js/phien.js`; chỉ đổi cách xuống dòng.
+**`shield check` XANH (lần 2).** Cổng phát hành vẫn còn dòng ✗, xem mục dưới.
 
-Trong một bản chép tạm đã định dạng tệp đó, `make check` chạy tới bước cuối, không bước nào đỏ. Đây không phải bằng chứng thay cho `shield check`.
+| | |
+|---|---|
+| Lệnh | `caffeinate -i python3 .shield/core/shield.py check` (`make check`) |
+| Mã | `4e3c92e`, cây không có thay đổi nào ngoài biên bản e2e trong `.shield/` |
+| Kết quả | exit 0, 786 s, xong lúc 17:04:58 ngày 2026-12-22 (10:04:58Z) |
+| Tree hash | `f93e379cc6fb3059f76371fb9bef332fd31d0c4cff2c68f02c55340a9242c7f3` |
 
-**e2e không thấy lỗi hành vi nào do 2.4.6.** Các bài còn đỏ có kết quả từng dòng giống hệt trên v2.4.5 (riêng `pty_mac` chỉ khác số phím đã gõ trong các dòng ok).
+Lần 1 (16:16, trên `efd9fed`) đỏ ở bước định dạng: `man/ssh/trang/js/phien.js` sai định dạng Biome. Đã sửa ở `4e3c92e`.
 
-Sau khi định dạng `phien.js`, biên bản của sáu bài có tệp này trong scope hết hiệu lực, phải chạy lại (≈ 5 phút): `cong`, `dan_anh`, `tu_noi`, `khong_gian`, `xem_wk_mac`, `ssh_han_tach_wk`. Rồi chạy `shield check` lần 2.
+Báo cáo này và trí nhớ QC được ghi **sau** check nên cây hiện tại có hash khác. Hash chỉ bỏ qua `.shield/`; phần lệch chỉ gồm tài liệu và trí nhớ, không có mã hay test.
 
-Cổng `sj_dau.py phat-hanh --khong-chay --tu 0160ced`: dòng ✗ e2e giảm từ 57 xuống 32. Còn lại: 20 dòng của bộ lái cũ, 11 dòng của `capnhat_mang` (chưa có biên bản đủ ca), 1 dòng cần Linux (AC-83).
+**e2e không thấy lỗi hành vi nào do 2.4.6.** Các bài còn đỏ có kết quả từng dòng giống hệt trên v2.4.5 (riêng `pty_mac` chỉ khác số phím đã gõ trong các dòng ok). Sáu bài có `phien.js` trong scope đã chạy lại trên `4e3c92e`, đều đạt, có biên bản mới: `cong`, `dan_anh`, `tu_noi`, `khong_gian`, `xem_wk_mac`, `ssh_han_tach_wk`.
+
+## Còn ✗ ở cổng phát hành
+
+Chạy `sj_dau.py phat-hanh --khong-chay --tu 0160ced`. Cờ `--khong-chay` làm mọi AC hiện «xanh: bỏ qua»; đó không phải lỗi. Receipt của cả mười AC dưới đây đã chạy riêng, đều exit 0.
+
+| AC | Vì sao còn ✗ |
+|---|---|
+| AC-751, AC-762, AC-763, AC-764, AC-765, AC-766, AC-768 | Chờ người dùng chạy thật rồi ký (chạm giao diện) |
+| AC-767 | Chỉ do cờ `--khong-chay`; không còn việc gì |
+| AC-405 | Lệch cách viết: PRD cập nhật GitHub có FR-253 dưới dạng gạch đầu dòng, cổng chỉ nhận tiêu đề `### FR-253` |
+| AC-747 | Thiếu nối PRD: `fr = []` trong `.shield/units.toml` và không `prd.md` nào nhắc mã này |
+| toàn app | `giao`: mã đã đổi sau lần giao gần nhất; phải giao lại |
+
+Ngoài ra còn 33 dòng ✗ e2e (đầu lượt là 57): 20 của bộ lái cũ, 11 của `capnhat_mang` (chưa có biên bản đủ ca), 1 cần Linux (AC-83), 1 là AC-391. AC-391 lấy chính thư mục biên bản làm scope, nên cứ ghi biên bản mới là nó đòi `e2e_cho_midnight_mac`, `e2e_cmp_mac`, `e2e_vai_mac`; ba bài này chưa chạy trong lượt này.
+
+Chạy mặc định (không `--tu`): mốc là commit bump `efd9fed`, nên chỉ thấy phần đổi ở `4e3c92e`. Còn ✗ `giao`, AC-763, 764, 765, 768 (chờ người dùng chạy thật) và 8 dòng e2e: AC-83, 85, 114, 122, 123, 150, 180, 391.
+
+## Số bài e2e
 
 | Kết quả | Số bài |
 |---|---|

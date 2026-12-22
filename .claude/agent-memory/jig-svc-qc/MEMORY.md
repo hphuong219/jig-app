@@ -29,10 +29,9 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
-- 2026-12-22 [2.4.6] CHECK lần 1 ĐỎ (format phien.js). Chờ ssh sửa, chạy lại cong, dan_anh, tu_noi, khong_gian, xem_wk_mac, ssh_han_tach_wk rồi CHECK lần 2.
+- 2026-12-22 [2.4.6] CHECK lần 2 XANH trên 4e3c92e. Cổng còn: 7 AC chờ người dùng ký, AC-405 và AC-747 thiếu nối PRD, AC-391 đòi 3 e2e chưa chạy.
 - 2026-12-22 [2.4.6] Chờ Authority: AC viết lại 11 bộ lái e2e trang 1.22; ca Keychain của capnhat_mang (400, 401, 625, 628) chưa chạy; sửa mốc của sj_dau phat-hanh.
 - 2026-12-22 [AC-765] Việc riêng QC: ranh_gioi_loi.py ca setup thiếu docs trong bản chép (SKIP).
-- 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
 - 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.
 - 2026-12-21 [2.4.4] Còn: probe e2e_gop_cau.sh (AC-516), e2e Mac (AC-501, AC-717, các màn) trước CHẠY CHECK.

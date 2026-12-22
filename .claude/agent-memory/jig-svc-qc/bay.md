@@ -59,3 +59,4 @@
 - 2026-12-22 [e2e] Bộ lái dùng XT, PHIEN, #khung, #ttabs, #hp-nut là trang SSH 1.22: đỏ trên mọi bản Midnight; sh.js nay là module nên không đọc được terminal từ ngoài.
 - 2026-12-22 [bat_bien] AC-629 đọc chữ e2e_capnhat_mang.sh: trong don_ky không được có dòng nào khác kết thúc bằng dấu }.
 - 2026-12-22 [check] Biome format là bước đầu của make check: chạy `biome format` (0,02 s) lúc KIỂM mọi AC chạm js. Lần 1 của 2.4.6 đỏ vì man/ssh/trang/js/phien.js.
+- 2026-12-22 [phat-hanh] sj_dau --khong-chay ghi «xanh: bỏ qua» cho mọi AC: không phải lỗi, chạy receipt riêng. AC-391 có scope là bien-ban/** nên mỗi biên bản mới lại làm nó ✗.

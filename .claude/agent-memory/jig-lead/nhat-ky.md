@@ -24,3 +24,4 @@
 - 2026-12-22 [PRD] sj_dau đòi FR là tiêu đề `### FR-n` trong prd.md và unit có `title`; tiêu đề commit phải viết rời từng mã AC (AC-751..762 chỉ tính hai đầu).
 - 2026-12-22 [2.4.6] Authority «Làm đi»: Upload Folder chưa tải tệp ẩn, báo rõ (AC-763); hạn Phiên SSH AC-764..767 (FR-324), giữ 4 giờ từ lúc mở. Dừng phát hành tới khi test xong.
 - 2026-12-22 FR-320..323 đã bị nhánh feat/theme-autumn dùng; cấp mã phải grep cả nhánh remote (git grep trên macOS không hiểu \b).
+- 2026-12-22 [2.4.6] Kiểm Biome (định dạng) TRƯỚC khi chạy e2e: shield check đỏ vì một dòng phien.js, sửa xong 6 biên bản e2e mất hiệu lực, phải chạy lại. Cổng phat-hanh phải chạy với --tu <commit bump bản trước>, mặc định lấy chính commit bump mới làm mốc.
