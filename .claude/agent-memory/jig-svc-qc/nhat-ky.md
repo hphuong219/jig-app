@@ -46,3 +46,4 @@
 - 2026-12-22 [AC-765] KIỂM vòng 2 ĐẠT; e2e_tach_mac.sh hỏng sẵn trên HEAD, thay bằng kịch bản nháp 9/9 trên WebKit.
 - 2026-12-22 [AC-768] KIỂM ĐẠT, tmux 3.8. Hở: Phiên mới mà bộ hẹn đọc hỏng cả 2 lần thì không có mốc, không tự đóng (trước AC thì có); báo lead. Phiếu qc/AC-768.md, nháp scratchpad/ac768.
 - 2026-12-22 [AC-768] KIỂM vòng 3 ĐẠT: set-option -o chặn cả chuỗi trên tmux 3.8; mở Phiên 32 → 148 ms. Chưa thử ttyd thật. Nháp scratchpad/ac768v3 (db.py, do.py).
+- 2026-12-22 [2.4.6] Lượt phát hành: 11 e2e đạt, 1 một phần, 11 đỏ hỏng sẵn (y hệt v2.4.5), 1 không chạy (Linux). Báo cáo prd-jig-ssh-han-phien-2026-12-22/qc/phat-hanh-2.4.6.md; check ở CHECK.json.

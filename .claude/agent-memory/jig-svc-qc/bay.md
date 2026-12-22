@@ -55,3 +55,7 @@
 - 2026-12-22 [AC-768] Test chạm khoá nội bộ mới (k["doc"]) làm falsifier đỏ vì KeyError, không vì hành vi: dùng .get và đọc lại danh sách ca đỏ.
 - 2026-12-22 [AC-768] Giả session_hook gọi gia_han phải đánh dấu đã chen TRƯỚC khi gọi: ssh_extend giữ ssh_lock rồi gọi lại session_hook, đệ quy là treo cả test.
 - 2026-12-22 [AC-768] Chứng «không thêm bộ hẹn»: ghi đè tệp hen-<phiên> bằng `echo "$@" >> log` rồi đếm dòng; tmux không liệt kê được run-shell -d.
+- 2026-12-22 [e2e] Bản thử của app (--kiem) thiếu CAU_LOI_TEP là xoá trắng log thật, thiếu TMUX_TMPDIR là chung socket fa-cau thật: nạp tests/co_lap.sh.
+- 2026-12-22 [e2e] Bộ lái dùng XT, PHIEN, #khung, #ttabs, #hp-nut là trang SSH 1.22: đỏ trên mọi bản Midnight; sh.js nay là module nên không đọc được terminal từ ngoài.
+- 2026-12-22 [bat_bien] AC-629 đọc chữ e2e_capnhat_mang.sh: trong don_ky không được có dòng nào khác kết thúc bằng dấu }.
+- 2026-12-22 [check] Biome format là bước đầu của make check: chạy `biome format` (0,02 s) lúc KIỂM mọi AC chạm js. Lần 1 của 2.4.6 đỏ vì man/ssh/trang/js/phien.js.

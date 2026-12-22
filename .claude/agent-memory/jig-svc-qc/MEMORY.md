@@ -29,9 +29,9 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
-- 2026-12-22 [AC-763] KHÔNG ĐẠT: bảng chọn, thư mục chỉ có .env → im lặng (WebKit bắn cancel). Chờ Authority chọn: loi báo từ app, hay ghi vào Thu hẹp. AC-752 e2e ĐẠT; chưa có biên bản mac.py.
-- 2026-12-22 [AC-765] ĐẠT vòng 2. Việc riêng QC: e2e_tach.cjs chết từ Midnight (#ssh-khung); ranh_gioi_loi.py ca setup thiếu docs trong bản chép (SKIP).
-- 2026-12-22 [AC-762] Việc riêng QC: sửa SPUUpdater giả trong tests/wk_cua_so_ws.swift (bộ lái AC-208 hỏng sẵn).
+- 2026-12-22 [2.4.6] CHECK lần 1 ĐỎ (format phien.js). Chờ ssh sửa, chạy lại cong, dan_anh, tu_noi, khong_gian, xem_wk_mac, ssh_han_tach_wk rồi CHECK lần 2.
+- 2026-12-22 [2.4.6] Chờ Authority: AC viết lại 11 bộ lái e2e trang 1.22; ca Keychain của capnhat_mang (400, 401, 625, 628) chưa chạy; sửa mốc của sj_dau phat-hanh.
+- 2026-12-22 [AC-765] Việc riêng QC: ranh_gioi_loi.py ca setup thiếu docs trong bản chép (SKIP).
 - 2026-12-22 [AC-747] KHÔNG ĐẠT (F7 pane đầu trên server cũ, pty.py:466-470). Chờ jig-svc-ssh sửa rồi KIỂM lại; khối unit trong qc/AC-747.md; 2.4.5 phải dựng lại.
 - 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
 - 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.

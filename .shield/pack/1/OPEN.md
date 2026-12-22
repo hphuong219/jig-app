@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-22T07:20:24+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-22T09:00:03+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 
@@ -407,6 +407,12 @@
 - AC-759 [AC] kiem, tao, xong ở PREPROD/PROD phải gõ env, thiếu thì 0 lệnh ssh; mã lô PROD đi với host env thấp thì hết hạn — chưa có; lệnh: `python3 tools/bien_lai.py AC-759 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_xac_nhan.py`
 - AC-760 [AC] Một dòng SSH-LEN-TM mỗi lô (k/n files, bytes, overwritten, cancelled, abandoned, create folders failed một lần); không SSH-LEN từng tệp, không tên tệp, không nội dung — chưa có; lệnh: `python3 tools/bien_lai.py AC-760 man/ssh/tests/ssh_len_thu_muc.py`
 - AC-761 [AC] Bỏ .DS_Store và ._* ở mọi cấp (bảng chọn, kéo thả); .env, .git, node_modules, ._ trơn vẫn lên — chưa có; lệnh: `python3 tools/bien_lai.py AC-761 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-763 [AC] Mỗi lượt Upload Folder (bảng chọn, kéo thả; xong, Cancel, lỗi) nói tệp ẩn và symlink không được tải; không báo «no files» — chưa có; lệnh: `python3 tools/bien_lai.py AC-763 man/ssh/tests/ssh_len_thu_muc.test.cjs`
+- AC-764 [AC] Phiên còn dưới 15 phút: hàng tab và cửa sổ tách hiện giờ còn lại kèm Extend; gia hạn dài hơn thì mất và Phiên sống qua mốc cũ — chưa có; lệnh: `python3 tools/bien_lai.py AC-764 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs`
+- AC-765 [AC] Phiên đóng thì nói vì sao: hết hạn (theo dấu của bộ hẹn, không đoán giờ) khác thoát shell; tự Disconnect hay End on Host thì im; cửa sổ tách ở lại khi hết hạn — chưa có; lệnh: `python3 tools/bien_lai.py AC-765 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs`
+- AC-766 [AC] Hộp Extend hiện giờ kết thúc mới; sớm hơn mốc đang có thì nói rõ và hỏi thêm, cả ở Set Session Timeout; số trống hay ngoài 0,25–24 không gửi — chưa có; lệnh: `python3 tools/bien_lai.py AC-766 man/ssh/tests/ssh_han_phien.test.cjs`
+- AC-767 [AC] Mỗi lần gia hạn thành công ghi đúng một dòng SSH-GIA-HAN host mốc-cũ mốc-mới; hỏng thì không ghi — chưa có; lệnh: `python3 tools/bien_lai.py AC-767 man/ssh/tests/ssh_han_phien.py`
+- AC-768 [AC] Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc được thì nói chưa biết và đọc lại mỗi 3 giây; bộ hẹn đọc hỏng không đè mốc đang có; Phiên mới mà bộ hẹn không đặt được mốc thì cầu đặt lại đúng mốc lúc mở — chưa có; lệnh: `python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs`
 
 ## Nợ mở
 - D-make-check-chap-chon → AC-129 · sinh vòng 1 · đích 2 · dời 0 lần

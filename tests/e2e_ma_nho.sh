@@ -12,6 +12,7 @@ case "${E2E_URL:-}" in "" | *:8301*) echo "VO thiếu E2E_URL hoặc đang trỏ
 [ -n "${T:-}" ] && [ -n "${KHOI:-}" ] || { echo "VO thiếu T hoặc KHOI: chạy qua tests/e2e_ma_nho_mac.sh"; exit 3; }
 PY=/opt/homebrew/bin/python3; NODE=/opt/homebrew/bin/node; CONG=$(echo "$E2E_URL" | sed -E 's#.*:([0-9]+)/?$#\1#')
 CONG_APP=8572; CONG_JK=8576; CONG_CDP=8577; ID=vn.classforme.jig.thu184
+. "$D/tests/co_lap.sh"
 W=$T/mn; mkdir -p "$W/goc/.skills/jenkins/scripts" "$W/chrome" "$W/rong" "$W/b"; export ANH=${ANH:-/tmp/jigM-anh}; rm -rf "$ANH"; mkdir -p "$ANH"
 MA='Ma-E2E-184-chi-de-thu'
 THAT=~/.config/fa-cau/ma.json; TRUOC=$(stat -f %m "$THAT" 2>/dev/null || echo khong)
@@ -113,7 +114,7 @@ dung_lai() {
 dung_lai; kiem "cầu thử dựng lại với skill Jenkins giả" $?
 
 # ── bấm thật trên Chrome headless của Mac ────────────────────────────────────────────────────────────────────────────
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --remote-debugging-port=$CONG_CDP --user-data-dir="$W/chrome" --no-first-run --disable-gpu about:blank > /dev/null 2>&1 & PG=$!
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-mock-keychain --remote-debugging-port=$CONG_CDP --user-data-dir="$W/chrome" --no-first-run --disable-gpu about:blank > /dev/null 2>&1 & PG=$!
 for i in $(seq 1 40); do curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$CONG_CDP/json/version" && break; sleep 0.25; done
 W="$W" MA="$MA" CDP="http://127.0.0.1:$CONG_CDP" "$NODE" "$D/tests/e2e_ma_nho.cjs"; kiem "lượt bấm trên trang (tests/e2e_ma_nho.cjs)" $?
 kill "$PG" 2>/dev/null; PG=""
@@ -147,7 +148,8 @@ pid_app() { pgrep -f "$W/app/Jig.app/Contents/MacOS/Jig" | head -1; }
 thoat_app() { local p; p=$(pid_app); [ -n "$p" ] && kill -USR1 "$p"; for i in $(seq 1 60); do kill -0 "$p" 2>/dev/null || return 0; sleep 0.25; done; return 1; }
 
 # A. app mở khi cầu thử 8571 đang chạy (như app trước văng, cầu còn sống): app nối vào cầu cũ và báo quên.
-printf 'CAU_PORT=%s\nCAU_KHOA_APP_TEP=%s\nCAU_CONG_CU_TEP=%s\n' "$CONG" "$T/khoa-app" "$T/cong-cu.json" > "$W/app/kiem-env.txt"
+co_lap_env "$W" > "$W/app/kiem-env.txt"
+printf 'CAU_PORT=%s\nCAU_KHOA_APP_TEP=%s\nCAU_CONG_CU_TEP=%s\n' "$CONG" "$T/khoa-app" "$T/cong-cu.json" >> "$W/app/kiem-env.txt"
 nho "$CONG" > /dev/null; dang_nho "$CONG"; kiem "A. cầu cũ đang nhớ trước khi mở app" $?
 mo_app
 cho_log "$T/nk.log" "MA-NHO quen mo-app"; kiem "A. mở app vào cầu cũ: app báo quên (nhật ký MA-NHO quen mo-app)" $?
@@ -159,8 +161,9 @@ dang_nho "$CONG"; kiem "A. cầu cũ còn sống nhưng không còn nhớ" "$( s
 
 # B. app tự chạy cầu con 8572: Quit tắt cầu, mở lại thì cầu mới không nhớ.
 : > "$W/b/cfg"
+co_lap_env "$W/b" > "$W/app/kiem-env.txt"
 printf 'CAU_PORT=%s\nCAU_SSH_CONG=%s\nCAU_MA_TEP=%s\nCAU_KHOA_APP_TEP=%s\nCAU_NHAT_KY=%s\nCAU_THAO_TAC=%s\nCAU_TO_CHUC_TEP=%s\nCAU_CONG_CU_TEP=%s\nCAU_SSH_DK=%s\nCAU_SSH_CONFIG=%s\nDEVOPS_TOOL_HOME=%s\nCAU_JENKINS_PY=%s\n' \
-  "$CONG_APP" "$((CONG + 2))" "$W/b/ma.json" "$W/b/khoa-app" "$W/b/nk.log" "$W/b/tt.jsonl" "$W/b/to-chuc.json" "$W/b/cong-cu.json" "$W/b/dk" "$W/b/cfg" "$W/goc" "$W/jk_gia.py" > "$W/app/kiem-env.txt"
+  "$CONG_APP" "$((CONG + 2))" "$W/b/ma.json" "$W/b/khoa-app" "$W/b/nk.log" "$W/b/tt.jsonl" "$W/b/to-chuc.json" "$W/b/cong-cu.json" "$W/b/dk" "$W/b/cfg" "$W/goc" "$W/jk_gia.py" >> "$W/app/kiem-env.txt"
 mkdir -p "$W/b/dk"; chmod 700 "$W/b/dk"
 song "$CONG_APP"; kiem "B. chưa có gì ở cổng $CONG_APP" "$([ $? != 0 ]; echo $?)"
 mo_app

@@ -45,7 +45,7 @@ chay_cau() {  # $1: HOME, các tham số sau: biến thêm
   return 1
 }
 chay_cau "$T/h" CAU_CONG_CU_THU_MUC=/usr/bin:/bin CAU_CONG_CU_SHELL= || { echo "HONG cầu không lên"; tail -20 "$T/cau.log"; exit 1; }
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --remote-debugging-port=8499 --user-data-dir="$T/chrome" --no-first-run --disable-gpu about:blank > /dev/null 2>&1 & PG=$!
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-mock-keychain --remote-debugging-port=8499 --user-data-dir="$T/chrome" --no-first-run --disable-gpu about:blank > /dev/null 2>&1 & PG=$!
 for i in $(seq 1 40); do curl -s -o /dev/null --max-time 1 http://127.0.0.1:8499/json/version && break; sleep 0.25; done
 
 # Lượt một: bấm thật trên Setup và SSH

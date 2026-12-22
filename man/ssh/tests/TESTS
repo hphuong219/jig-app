@@ -58,3 +58,5 @@ man/ssh/tests/ssh_han_phien.py
 man/ssh/tests/ssh_han_phien.test.cjs
 # e2e WebKit thật trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); FR-319 (AC-752, AC-753, AC-755, AC-757, AC-760, AC-761, AC-762, AC-763) với ssh thật tới sshd thử; tầng phát hành: mac.py e2e tests/e2e_ssh_len_thu_muc_wk.sh
 tests/e2e_ssh_len_thu_muc_wk.sh
+# FR-324 (AC-764, AC-765, AC-768): cửa sổ SSH tách khi Phiên hết giờ thật, WebKit thật, Phiên hạn 25 giây; tầng phát hành: mac.py e2e tests/e2e_ssh_han_tach_wk.sh
+tests/e2e_ssh_han_tach_wk.sh

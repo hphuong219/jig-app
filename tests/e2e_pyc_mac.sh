@@ -12,8 +12,9 @@ hong=0; kiem() { if [ "$2" = 1 ]; then echo "ok   AC-501 $1"; else echo "HONG AC
 dung_jig() { pkill -f 'pt-promote/pyc/run/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/pyc/run/Jig' 2>/dev/null; true; }
 dung_jig; rm -rf "$X"; mkdir -p "$X/tool" "$X/dk"; cd "$X" || exit 3
 (cd "$D" && JIG_ID=$ID JIG_PHIEN_BAN=0.0.501 JIG_SO=$SO zsh build-app.sh --kiem) >/dev/null || exit 3
-mkdir run; mv "$D/build/Jig.app" run/Jig.app; A="$X/run/Jig.app"
-printf 'CAU_PORT=%s\nCAU_SSH_CONG=8373\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\n' $CONG "$X" "$X" "$X" "$X" "$X" "$X" > run/kiem-env.txt
+. "$D/tests/co_lap.sh"
+mkdir run; co_lap_env "$X" > run/kiem-env.txt; mv "$D/build/Jig.app" run/Jig.app; A="$X/run/Jig.app"
+printf 'CAU_PORT=%s\nCAU_SSH_CONG=8373\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\n' $CONG "$X" "$X" "$X" "$X" "$X" "$X" >> run/kiem-env.txt
 echo '{}' > ma.json; : > cfg; : > run/kiem-log.txt
 mkdir -p "$GIA/x"; : > "$GIA/x/cu.pyc"  # thư mục số bản giả cũ: phải bị dọn
 mo() { open -g -n "$A"; for i in $(seq 1 30); do sleep 1; [ "$(curl -s -m 1 -o /dev/null -w '%{http_code}' 127.0.0.1:$CONG/phien-ban)" = 200 ] && return 0; done; return 1; }

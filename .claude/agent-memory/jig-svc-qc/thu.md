@@ -17,3 +17,6 @@
 - 2026-12-22 [thu] Đột biến song song: cp -Rc (APFS clone) mỗi biến thể một cây, 4 luồng; scratchpad/ac764/db.py, chay.py bọc HOME/TMUX_TMPDIR tạm.
 - 2026-12-22 [AC-765] WebKit cho cửa sổ tách: wk_tach.swift + e2e_thu.sh (THU_NHA=1, HOME tạm, CAU_SSH_HAN=25), mở bằng {tha,tin}, không qua trang chính. Mẫu scratchpad/ac765v2/{e2e.py,cay/tests/x765.*}.
 - 2026-12-22 [AC-768] Mã trước AC khi các AC trước chưa vào git: giữ bản rsync cây của lần KIỂM trước (ac764/goc), chép ra trước khi db.py đồng bộ lại.
+- 2026-12-22 [e2e] Lượt phát hành: HOME tạm (symlink .cache/jig, cfm-bmv/bug-sheet/node_modules/playwright-core → ~/.npm/_npx/9833c…), THU_NHA=1; Chrome headless riêng cổng 9222 --use-mock-keychain. Bản _npx/3d55… bị cụt.
+- 2026-12-22 [e2e] capnhat, pyc_mac cần HOME thật (app dùng NSHomeDirectory); sao lưu ~/Library/Caches/Jig/pyc quanh bài. capnhat_mang không Keychain: CA=402,403,404,406,633,634,636,638, ≈ 12 phút.
+- 2026-12-22 [phat-hanh] Sau commit bump, sj_dau phat-hanh lấy chính nó làm mốc: chạy --tu <commit bản trước>.

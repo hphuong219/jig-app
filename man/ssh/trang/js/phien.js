@@ -59,7 +59,11 @@ const veThanh = k => {
   h.hidden = !t.it;
   h.textContent = t.gio;
   $('#t-them').hidden = !t.them;
-  $('#t-them').title = (Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown') + '. Add ' + gio(k.han_phut) + '.';
+  $('#t-them').title =
+    (Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown') +
+    '. Add ' +
+    gio(k.han_phut) +
+    '.';
   n.hidden = !t.noi;
   n.className = 'cham-noi cham-noi--' + t.kieu;
   n.title = du + '. Click to reconnect.';
@@ -69,7 +73,11 @@ const mucPhien = k => {
   const t = ttPhien(k),
     ds = [];
   if (t.noi) ds.push({ id: 'noi', chu: 'Reconnect', ta: 'Run ssh again in every terminal.' });
-  ds.push({ id: 'them', chu: 'Extend…', ta: `${Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown'}. Add time.` });
+  ds.push({
+    id: 'them',
+    chu: 'Extend…',
+    ta: `${Number.isFinite(k.con_phut) ? 'Session ends in ' + conLai(k.con_phut) : 'Session end time unknown'}. Add time.`,
+  });
   // AC-182: nút Commands trên hàng tab nay là nút Claude; lệnh lưu sẵn vào từ đây (và Bảng lệnh: Insert Saved Command, Manage Saved Commands)
   ds.push({
     id: 'lenh',

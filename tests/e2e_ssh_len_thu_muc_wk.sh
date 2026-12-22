@@ -1,7 +1,7 @@
 #!/bin/bash
 # FR-319 Upload Folder, đầu cuối trên Mac: WebKit thật duyệt thư mục từ bảng chọn, cầu thử, ssh thật tới sshd thử loopback, nhà của Host trong thư mục thử.
 #   /bin/bash tests/e2e_ssh_len_thu_muc_wk.sh          (tự đi qua e2e_thu.sh, cổng 8771; mac.py e2e gọi thẳng tệp này được)
-# AC-752: cấu trúc và sha256 từng tệp, 0 byte, tên NFD. AC-763: tệp ẩn không lên và màn nói rõ (WebKit không đưa chúng cho trang), kể cả thư mục chỉ có .env. AC-755: symlink trong cây đích → không ghi gì. AC-757: Cancel giữa một tệp lớn trên ssh thật.
+# AC-752: cấu trúc và sha256 từng tệp, 0 byte, tên NFD. AC-763: tệp ẩn không lên và màn nói rõ (WebKit không đưa chúng cho trang); riêng thư mục chỉ có .env qua bảng chọn thì im lặng (giới hạn đã chấp nhận). AC-755: symlink trong cây đích → không ghi gì. AC-757: Cancel giữa một tệp lớn trên ssh thật.
 # AC-758: đo giây 500 tệp nhỏ qua loopback (chỉ in số, không chấm: không phải LAN). AC-761: rác Finder không lên Host.
 # Bảng chọn: delegate của bộ lái áp đúng khối bang-chon của app/main.swift lên NSOpenPanel (không hiện) rồi trả URL thư mục. NSOpenPanel bấm tay và kéo thả từ Finder: thử tay.
 # HOME của cả cầu thử lẫn Host thử là thư mục tạm: không đọc, ghi ~/.ssh, ~/.config của người dùng. Không đụng cầu thật, app đang chạy.
@@ -122,7 +122,9 @@ kiem 'AC-752 hàng của A kết thúc Done' "$(K a | grep -q 'sh-qi done|' && e
 CAU='Files and folders whose names start with a dot, and symlinks, are not uploaded\.'
 kiem 'AC-763 bảng chọn: toast 255 files uploaded kèm câu tệp ẩn, symlink không lên' "$(K a | grep -q "255 files uploaded\..*$CAU" && echo 1)" "$(K a)"
 kiem 'AC-763 kéo thả: toast 255 files uploaded kèm câu' "$(K keo | grep -q "255 files uploaded\..*$CAU" && echo 1)" "$(K keo)"
-kiem 'AC-763 bảng chọn, thư mục chỉ có .env: màn nói câu đó, không im lặng, không «no files»' "$(K env | grep "$CAU" | grep -qvi 'no files' && echo 1)" "hàng|toast: $(K env); sự kiện của ô chọn: $(K suKienEnv)"
+# Giới hạn Authority chấp nhận trong 2.4.6 (2026-12-22, PRD upload-folder «Thu hẹp»): WebKit không đưa tệp ẩn và bắn `cancel` y như khi người dùng bấm Cancel, nên
+# màn im lặng. Ca này giữ đúng hành vi đã chấp nhận; khi làm phần tải tệp ẩn (hay WebKit đổi sự kiện) nó đỏ, lúc đó đổi lại thành «màn phải nói rõ».
+kiem 'AC-763 (giới hạn đã chấp nhận) bảng chọn, thư mục chỉ có .env: WebKit bắn cancel như người dùng bấm Cancel, màn im lặng, Host không có gì mới' "$([ "$(K env)" = '||' ] && [ "$(K suKienEnv)" = cancel ] && [ "$(K suKienHuy)" = cancel ] && [ ! -e "$N/dich/chi_env" ] && echo 1)" "hàng|toast: $(K env); sự kiện: $(K suKienEnv); khi bấm Cancel: $(K suKienHuy); Host: $(ls -A "$N/dich" | tr '\n' ' ')"
 kiem 'AC-763 kéo thả, thư mục chỉ có .env: màn nói câu đó, không «no files»' "$(K envkeo | grep "$CAU" | grep -qvi 'no files' && echo 1)" "$(K envkeo)"
 kiem 'AC-755 trang báo có link trên Host, kể tên b' "$(K link | grep -q 'Jig does not write through links, so nothing was uploaded\. b' && echo 1)" "$(K link)"
 kiem 'AC-757 Cancel lúc big.bin đang đi dở, đã có tệp tạm và lệnh ghi trên Host' "$([ -n "$(K luchuy)" ] && [ -s "$W/co-tam" ] && echo 1)" "$(K luchuy)"
