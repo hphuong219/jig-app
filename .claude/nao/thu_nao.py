@@ -323,7 +323,7 @@ class Nao(unittest.TestCase):
     def test_bay_that_gan_dung(self):
         for p in sorted(nao.NHO.glob("*/bay.dau.json")):
             for b in nao.doc_bay(p.parent.name):
-                self.assertIn(b["trang_thai"], nao.TRANG_THAI, b["chu"])
+                self.assertIn(b["trang_thai"], ("", *nao.TRANG_THAI), b["chu"])  # "": agent vừa thêm, chưa phân loại
                 self.assertTrue(b["soat"] or not b["tep"], b["chu"])
 
     def test_nao_that_dung_khuon(self):
