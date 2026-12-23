@@ -3,7 +3,7 @@
 Đầu vào: `yeu-cau.md` (đủ các chốt), `xet/jig-svc-ssh.md` (hiện trạng tệp:dòng, nguyên nhân §2, cơ chế §3), `nguon/gitlab-login-mo-ta.md` (hợp đồng của script `gitlab-login`).
 
 ## 1. Mục tiêu và người dùng
-- **P-OPS** (personas-jig-2026-11-20) ở màn SSH cả ngày, chạy Claude Code trên Host aeh-cfm. Host dùng chung account nên token GitLab chỉ sống trong env của shell (`eval "$(gitlab-login login)"`, 2 giờ). Hôm nay mỗi tab mới, mỗi tab Claude, mỗi phiên bị kill đều mất login → git trong Claude báo «phiên GitLab hết hạn».
+- **P-OPS** (personas-jig-2026-11-20) ở màn SSH cả ngày, chạy Claude Code trên một Host dùng chung account nên token GitLab chỉ sống trong env của shell (`eval "$(gitlab-login login)"`, 2 giờ). Hôm nay mỗi tab mới, mỗi tab Claude, mỗi phiên bị kill đều mất login → git trong Claude báo «phiên GitLab hết hạn».
 - Mục tiêu: mở tab là có login (mượn của tab anh em hoặc login mới), tab Claude chỉ chạy khi có token, đóng hẳn thì thu hồi — không để token chạm đĩa, argv, nhật ký.
 
 ## 2. Quyết định (D-G*)
