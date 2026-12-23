@@ -6,6 +6,16 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.7] - 2026-12-23
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Bảo mật
+- SSH: Preview Markdown chỉ giữ thẻ, thuộc tính và link trong danh sách cho phép. Bản trước để lọt một số link chạy được mã khi bấm; nên cập nhật nếu hay mở tệp Markdown trên Host dùng chung (AC-769).
+  - HTML viết tay trong Markdown mất màu, cỡ ảnh, class và hình SVG nhúng; chữ vẫn còn. Link tới tệp khác trên Host (./khac.md) không còn bấm được.
+  - Tệp cố ý phá, hay lặp rất nhiều thẻ lạ, không làm hỏng hay treo Preview.
+
 ## [2.4.6] - 2026-12-22
 
 ### Cài đặt

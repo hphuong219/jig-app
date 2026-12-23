@@ -5,6 +5,7 @@ Số giây đo trên Mac của Authority, 2026-12-21.
 
 | Tệp | Đảm bảo | Tầng | Thời gian | Giả lập |
 |---|---|---|---|---|
+| man/setup/tests/setup_midnight.test.cjs | AC-302..306, AC-365, AC-417, AC-456…: trang Setup; AC-456: vòng chờ đọc /setup/cho, vẽ lại mỗi nhịp, /setup/m một lần khi hết chờ, toast AWS | check | 5,6 s | setup_dom.cjs (DOM, cầu giả); AC-456 dùng t.mock.timers |
 | man/setup/tests/argo_cani.py | AC-720: dán token Argo nonprod ở Setup bỏ đệm can-i ở mọi Project; đường lỗi giữ đệm; _keep_argo_prod, forget argo:* cũng bỏ | check | 0,2 s | vá argo_sso.fetch_json/save, keychain.put/delete; JWT tự dựng; đệm can-i đặt thẳng vào khoá runner «argo-cani» (không nạp màn Argo, FR-215) |
 | man/secret/tests/sm_xuat_nen.py | AC-703: Fetch/Save/Add missing trả khi xuất còn chạy; Cancel không huỷ xuất; lỗi xuất vào nhật ký; (e) không gọi devops_xuat trực tiếp ở mọi man/secret/cau/*.py | check | 0,1 s | export.run_export giả (Event), sm_ds, midnight vá; tests/fake_security.py |
 | man/secret/tests/sm_ds_nho.py | AC-702: bản nhớ ARN → (mốc, keys) gửi `--nho`, chỉ đọc lại secret đổi, trần, forget giữa lượt; AC-733: Refresh không gộp vào lượt list đang bay mang `--nho` cũ, đọc lại doc, đệm nhận kết quả Refresh | check | 0,07 s | sm_ds._run giả chạy sm_boto.main thật với boto3 giả (Kho); điểm hẹn Event |

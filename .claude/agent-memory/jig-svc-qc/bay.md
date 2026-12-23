@@ -64,3 +64,4 @@
 - 2026-12-23 [AC-769] WebKit chặn cổng hạn chế: link https://127.0.0.1:1 không tới createWebViewWith; dùng cổng cao (59443). CSP trang chặn new Function: nhét biểu thức kiểm vào WKUserScript.
 - 2026-12-23 [AC-769] gia_ssh giữ HOME của cầu (co_lap), không phải g.nha: tệp của Host giả để ở Path(os.environ["HOME"]); ssh_remote cần sessions.ssh_sessions[host].
 - 2026-12-23 [AC-769] WebKit chậm bậc hai khi nhiều nút chữ liền nhau: 100.000 nút 6,9 s, gom thành một nút 0,15 s. Trần chống treo phải dưới số của đột biến chậm nhất cần bắt.
+- 2026-12-23 [AC-456] fastTimers + until (setup_midnight) chỉ chờ được trạng thái CUỐI. Trạng thái sống một nhịp (câu chờ, toast) phải dùng t.mock.timers (dongHo, denKhi), nếu không máy chậm nhảy qua.

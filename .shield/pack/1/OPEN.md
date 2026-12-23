@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-23T04:54:15+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-23T07:19:25+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 
@@ -413,6 +413,7 @@
 - AC-766 [AC] Hộp Extend hiện giờ kết thúc mới; sớm hơn mốc đang có thì nói rõ và hỏi thêm, cả ở Set Session Timeout; số trống hay ngoài 0,25–24 không gửi — chưa có; lệnh: `python3 tools/bien_lai.py AC-766 man/ssh/tests/ssh_han_phien.test.cjs`
 - AC-767 [AC] Mỗi lần gia hạn thành công ghi đúng một dòng SSH-GIA-HAN host mốc-cũ mốc-mới; hỏng thì không ghi — chưa có; lệnh: `python3 tools/bien_lai.py AC-767 man/ssh/tests/ssh_han_phien.py`
 - AC-768 [AC] Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc được thì nói chưa biết và đọc lại mỗi 3 giây; bộ hẹn đọc hỏng không đè mốc đang có; Phiên mới mà bộ hẹn không đặt được mốc thì cầu đặt lại đúng mốc lúc mở — chưa có; lệnh: `python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs`
+- AC-769 [AC] Preview Markdown chỉ giữ thẻ, thuộc tính, link trong danh sách cho phép; form có ô trùng tên thuộc tính DOM không làm hỏng Preview; link https target=_blank giữ target kèm rel; thẻ lạ hay form lặp tới sát 1 MB không làm treo màn — chưa có; lệnh: `JIG_CAN_WK=1 python3 tools/bien_lai.py AC-769 man/ssh/tests/ssh_md_loc.py`
 
 ## Nợ mở
 - D-make-check-chap-chon → AC-129 · sinh vòng 1 · đích 2 · dời 0 lần

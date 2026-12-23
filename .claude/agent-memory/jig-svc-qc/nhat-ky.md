@@ -49,3 +49,4 @@
 - 2026-12-22 [2.4.6] Lượt phát hành: 11 e2e đạt, 1 một phần, 11 đỏ hỏng sẵn (y hệt v2.4.5), 1 không chạy (Linux). Báo cáo prd-jig-ssh-han-phien-2026-12-22/qc/phat-hanh-2.4.6.md; check ở CHECK.json.
 - 2026-12-23 [AC-769] Viết ssh_md_loc.py (WebKit, 59 kiểm); KHÔNG ĐẠT vì treo màn; bảo mật và falsifier xanh.
 - 2026-12-23 [AC-769] Vòng 2 ĐẠT 66/66; hai đột biến lọt lượt đầu (localName, không gom chữ), đã thêm ca và hạ trần.
+- 2026-12-23 [AC-456] Sửa 3 ca chập chờn, ĐẠT, chưa vào git. Đột biến «poll mãi» làm node --test treo: giới hạn số vòng trong đột biến. Phiếu prd-jig-ssh-loc-markdown-2026-12-23/qc/AC-456-ci.md.
