@@ -1,0 +1,127 @@
+{
+ "cc010f996517": {
+  "ngay": "2026-12-22",
+  "boi": "sh.js vẽ article.sh-md, moCss chỉ ở js/",
+  "dau": [
+   "f743f75aec35",
+   "d4026c1f87c7"
+  ]
+ },
+ "ecfbe8d22694": {
+  "ngay": "2026-12-22",
+  "boi": "sh-term.js onopen có cmd t:'r'; js/pty.js onopen không có",
+  "dau": [
+   "ada4cc33f17e",
+   "aece6246e790"
+  ]
+ },
+ "43a7d4c463e4": {
+  "ngay": "2026-12-22",
+  "boi": "toggle on đứng ngay trước x.show(s.id)",
+  "dau": [
+   "5b47fc427913"
+  ]
+ },
+ "3619c1ecf48e": {
+  "ngay": "2026-12-22",
+  "boi": "Forwarded là sh-pt, Listening là sh-pn",
+  "dau": [
+   "b02461be59e9"
+  ]
+ },
+ "b7a79a9c42ad": {
+  "ngay": "2026-12-22",
+  "boi": "ssh_port_again chỉ khi hàng cũ dut",
+  "dau": [
+   "67da458a6970"
+  ]
+ },
+ "d208199852f0": {
+  "ngay": "2026-12-22",
+  "boi": "ondblclick gắn ở box, select() gọi refreshAll",
+  "dau": [
+   "23fed02ce9fa"
+  ]
+ },
+ "ffb68002c864": {
+  "ngay": "2026-12-22",
+  "boi": "timer kiểm can() đúng một lần sau DEL_GATE_MS",
+  "dau": [
+   "a7ce75988ee4"
+  ]
+ },
+ "009316fade7e": {
+  "ngay": "2026-12-22",
+  "boi": "cả hai nơi gõ đều lấy claude_command()",
+  "dau": [
+   "e8a814d3b367",
+   "dca79d29ac25"
+  ]
+ },
+ "13512f1157b3": {
+  "ngay": "2026-12-22",
+  "boi": "lệnh đi qua q(claude_command())",
+  "dau": [
+   "200f6daa73c9"
+  ]
+ },
+ "18b4b9016d32": {
+  "ngay": "2026-12-22",
+  "boi": "click gọi connect(curHost(), X().root, true)",
+  "dau": [
+   "962352c2d485"
+  ]
+ },
+ "8adb68b8120f": {
+  "ngay": "2026-12-22",
+  "boi": "e2e_thu.sh in cwd và ARGV hai dòng",
+  "dau": [
+   "527e1d9a93c4",
+   "a0bee32a3126"
+  ]
+ },
+ "51aadeccad6b": {
+  "ngay": "2026-12-22",
+  "boi": "bộ lọc còn ở c[5:6]",
+  "dau": [
+   "fa15d8513ef8"
+  ]
+ },
+ "4ae6294fdacf": {
+  "ngay": "2026-12-23",
+  "boi": "trên main: valid_path vẫn chỉ chặn độ dài, \\0, \\n, \\r; chỉ thêm hằng SSH_BATCH_* phía trên",
+  "dau": [
+   "f6371ad9bdbc"
+  ]
+ },
+ "3a1fc1bd41fe": {
+  "ngay": "2026-12-22",
+  "boi": "PHIEN() kiểm trước và sau JIG.confirm",
+  "dau": [
+   "6fd8486544da"
+  ]
+ },
+ "59eac08d2056": {
+  "ngay": "2026-12-22",
+  "boi": "units.toml trỏ man/ssh/tests/",
+  "dau": [
+   "9a57c3061a17"
+  ]
+ },
+ "c468f02a93ee": {
+  "ngay": "2026-12-22",
+  "boi": "close() gọi tat tren_host:true; detach() gọi tat không cờ",
+  "dau": [
+   "cb42affa073c",
+   "734e95fef076"
+  ]
+ },
+ "5b6ad8e7a8f8": {
+  "ngay": "2026-12-22",
+  "boi": "scrub_server_env gọi trước new-session",
+  "dau": [
+   "b7ea535eaba5",
+   "f5c3aa9d2763"
+  ]
+ }
+}

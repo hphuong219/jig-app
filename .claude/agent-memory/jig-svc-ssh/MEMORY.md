@@ -13,13 +13,16 @@
 - 2026-12-15 [AC-675] e2e cầu thử (e2e_thu.sh) chạy ĐƯỢC trên .203 bằng bản sửa Linux trong scratchpad; pkill -f "$G/" giết cả lệnh gọi mang đường $G → thu.md
 - 2026-12-01 guard_commit: viết `commit -q -m`, không `-qm` → thu.md
 - 2026-12-02 Harness sh_nap: W dùng chung, trả lại webkit/JIG_TERM trong finally → thu.md
-- 2026-12-14 Telex mặc định macOS + terminal_ime.js nuốt 229; mất focus chưa rõ, đừng dò lại → ime-focus.md
+- 2026-12-14 Telex mặc định macOS + terminal_ime.js nuốt 229; mất focus: FR-312, hỏi số bản trước → ime-focus.md
 - 2026-12-15 ✕ tab cuối = End on Host; Detach/Disconnect giữ phiên → bay.md
 - 2026-12-15 [AC-672] Test chạy lệnh Host thật: tự đặt GITLAB_LOGIN_COMMAND (đừng đọc env); cần pha đăng nhập thì login=True (tham số gitlab= đã bỏ) → ssh-gitlab-login.md
 - 2026-12-15 [AC-642] Lệnh Host phải chạy được bằng bash 3.2 (sh Mac): case trong $(…) viết mẫu `(a)` → ssh-gitlab-login.md
 - 2026-12-16 [AC-644] Test gitlab-login: env con chỉ qua clean_env(); phiên Claude có GITLAB_LOGIN_* thật làm đỏ giả → ssh-gitlab-login.md
 
 ## Chỉ mục
+- goc-nhin.md — góc nhìn của bạn; đọc đầu mọi phiên
+- mang.json — lỗi khó hay nhiều cách làm: `python3 .claude/nao/nao.py goi-y --agent jig-svc-ssh --ca <mã> "<tình huống>"`, rồi `du-doan` trước khi thử (xem -h)
+- thu-vien.json — điều đã cất (đã vá, ít dùng); `goi-y` tự mở khi hết giả thuyết, đừng đọc trước
 - quyet-dinh.md — quyết định Authority còn hiệu lực (AC-188, AC-353/354, D-122, D-F3, Storm); mở trước khi đề xuất AC
 - bay.md — bẫy đã dính ở sh.js/sh-term.js/Ports/Claude/tmux; mở mọi phiên LÀM
 - hop-dong.md — hứa với vo/lõi: Ports DOM, badge, activity log, lớp theme, tmux -L jig; mở khi sửa chỗ chủ khác dựa vào
