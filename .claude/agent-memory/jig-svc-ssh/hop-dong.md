@@ -10,3 +10,7 @@
 - 2026-12-15 [ssh-gitlab-login] Tên phiên trên Host không phụ thuộc Workspace. jig-fork có mac_id riêng (CAU_SSH_DK=~/.config/jig-fork/ssh): không nhận phiên Jig.
 - 2026-12-15 [ssh-gitlab-login] Server tmux `-L jig` dùng chung cho mọi Mac cùng account: set-environment -g lộ sang người khác.
 - 2026-12-15 [Storm Q-S9] xterm lấy token --tm-* (sh-term.js:19, pty.js:40), đổi khi jig-theme/data-theme đổi; phụ thuộc theme khác chỉ ở CSS html[data-theme="frost"].
+- 2026-12-22 [AC-747] Mọi tiến trình ssh/tmux/ttyd SSH sinh mới phải dùng remote_run.clean_env() (hay pty.child_env); thêm chỗ Popen ssh mới mà quên env= là lọt biến app
+- 2026-12-22 [FR-319] /ssh/len kèm X-Fa-Lo (mã lô của /ssh/len-thu-muc): đường phải đúng `duong/rel` đã khai ở kiem, Content-Length = co; không ghi SSH-LEN, cả lô một dòng SSH-LEN-TM ở bước xong
+- 2026-12-22 [FR-324] Ảnh trạng thái thêm phien[h].het (giây) và dong_vi [{host, ly: het_han|thoat, luc ms, giu}]; cửa sổ tách ở lại khi het_han, tự đóng khi thoat.
+- 2026-12-22 [AC-768] Ảnh trạng thái lúc chưa biết mốc: het null và KHÔNG có con_phut (null < 15 là true ở phien.js, cửa sổ tách sẽ hiện Extend sai).

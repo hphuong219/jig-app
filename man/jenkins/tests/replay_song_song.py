@@ -170,6 +170,31 @@ with du_an.scope("pay"):
     check("AC-692", "wf.replay_views: lỗi đã phân loại như replay_view (câu, không chuỗi thô)", v[URLS["DEV"][1]].get("loi") == wf.replay_view(URLS["DEV"][1]).get("loi")
           and v[u1].get("script") == GJ.NODE, v)
 
+    # ── 7. AC-743 (P3): lỗi lạ của một build (api/json không phải dict, JSON hỏng) chỉ ở mục build đó; lệnh vẫn in JSON, thoát 0;
+    #    lỗi đã phân loại (403) không bị nuốt thành lỗi lạ. Trước AC-743: AttributeError thoát khỏi tp.map → cả lô mang một lỗi, kế hoạch báo build 1.
+    sit = srv.jobs["SIT"]
+    sit["r3"][1]["api_than"] = [1]  # list khác rỗng: .get ném AttributeError ([] thì `or {}` nuốt, không phải lỗi lạ)
+    sit["r5"][1]["api_than"] = "{hong"  # JSON hỏng: ValueError
+    lo = [URLS["SIT"][0], URLS["SIT"][1], URLS["SIT"][2], URLS["DEV"][1], URLS["SIT"][4]]
+    try:
+        rc7, text7 = REAL_RUN("replay-xem-nhieu", stdin=json.dumps(lo))
+        d7 = json.loads(text7.strip().splitlines()[-1]) if rc7 == 0 else {}
+    finally:
+        sit["r3"][1].pop("api_than", None)
+        sit["r5"][1].pop("api_than", None)
+    srv.job_than[("SIT", "r3")] = [1]  # api/json build còn đọc được ở bước kiểm (buoc); job r3 lạ chỉ trong replay-xem-nhieu
+    try:
+        p7 = plan("SIT")[0]
+    finally:
+        srv.job_than.clear()
+    check("AC-743", "replay-xem-nhieu: build 3 api/json [1], build 5 JSON hỏng → mỗi build đó {loi: JIG_LOI loi 0}; lệnh in JSON, thoát 0",
+          rc7 == 0 and d7.get(lo[2]) == {"loi": "JIG_LOI loi 0"} and d7.get(lo[4]) == {"loi": "JIG_LOI loi 0"}, [rc7, text7[:600]])
+    check("AC-743", "build 1, 2 cùng lô giữ đủ khuôn replay-xem (script, tiep, so); build 403 vẫn JIG_LOI quyen 403, không thành loi 0",
+          all(list(d7.get(u) or {}) == list(d) and (d7.get(u) or {}).get("script") == GJ.NODE for u in lo[:2])
+          and "403" in str((d7.get(lo[3]) or {}).get("loi")) and (d7.get(lo[3]) or {}).get("loi") != "JIG_LOI loi 0", d7)
+    check("AC-743", "Replay plan SIT, api/json job r3 là [1]: lỗi mang repo r3 (không gán cho r1), không có kế hoạch",
+          str(p7.get("loi") or "").startswith("r3: ") and not p7.get("muc"), p7)
+
     # ── 6. --do: giây (trễ 0,15 s như PRD)
     if DO:
         t0 = time.monotonic()

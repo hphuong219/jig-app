@@ -1,0 +1,7 @@
+- 2026-12-22 [loai_tru] Chẩn đoán bằng loại trừ, theo yêu cầu của Authority. Dùng khi test đỏ hay lỗi chưa rõ nguyên nhân; lỗi đã hiện rõ trong stack trace thì báo thẳng.
+- 2026-12-22 [loai_tru] Bước 1: nêu ít nhất 3 giả thuyết, kèm một dòng «chưa nghĩ tới»; mỗi cái ghi quan sát nào sẽ bác bỏ nó.
+- 2026-12-22 [loai_tru] Bước 2: chạy trước phép thử rẻ nhất mà loại được nhiều giả thuyết nhất.
+- 2026-12-22 [loai_tru] Bước 3: chỉ ghi LOẠI khi có lệnh kèm kết quả, hoặc tệp:dòng; không có thì ghi CHƯA RÕ. «Khó xảy ra» không phải «không thể».
+- 2026-12-22 [loai_tru] Bước 4: giả thuyết còn lại phải tái hiện trực tiếp (bật thì lỗi hiện, tắt thì lỗi mất) rồi mới kết luận.
+- 2026-12-22 [loai_tru] Bước 5: mọi giả thuyết đều bị loại thì soát lại các bước loại và mở rộng danh sách.
+- 2026-12-22 [loai_tru] Phiếu KHÔNG ĐẠT của lỗi khó: ghi thêm giả thuyết đã loại và bằng chứng loại vào qc/AC-n.md.

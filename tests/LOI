@@ -8,6 +8,7 @@ tests/pham_vi.py --khong-bat-buoc
 tests/pham_vi.py
 tests/workspace.py
 tests/gop.py
+tests/git_quen_waiting.py  # AC-748, AC-750: hợp đồng Git → Waiting (drop_pages tăng drop_gen, Waiting đọc lại gitlab)
 tests/memo_gop.py
 tests/dem_the_he.py  # FR-318, AC-712
 tests/luong_cau.py  # D-129, AC-713
@@ -71,5 +72,9 @@ tests/e2e_prod_kho.py  # AC-390: không tham số thì chạy khô tests/e2e_pro
 tests/e2e_bo_phien_kho.sh  # AC-363, AC-390: vỏ cho mac.py e2e
 tests/moc_kiem.swift  # AC-634 (FR-299): logic kiểm nền theo mốc, ghép khối moc-kiem của app/main.swift; chạy trên Mac: python3 tools/bien_lai.py AC-634 tests/moc_kiem.swift
 tests/pyc_cache.py  # FR-270, AC-501: PYTHONPYCACHEPREFIX tuyệt đối ngoài bundle
+tests/co_lap.sh  # nạp bằng `.`: biến giữ bản thử của app khỏi log, tmux, ~/.config thật (e2e_capnhat, e2e_capnhat_mang, e2e_pyc_mac, e2e_ma_nho)
 tests/e2e_pyc_mac.sh  # FR-270, AC-501: e2e trên Mac (cache ngoài bundle, codesign, dọn bản cũ)
 tests/sj_dau_phat_hanh.py  # AC-736: cổng sj_dau phat-hanh đòi e2e khi nguồn trong scope đổi sau mốc (repo thử tạm)
+tests/mac_tai_cho.py  # AC-737: mac.py chạy e2e/giao tại chỗ trên Mac (ssh/rsync giả đếm lời gọi, repo thử tạm)
+tests/e2e_git_midnight_mac.sh  # AC-737, AC-717: vỏ cho mac.py e2e màn Git Midnight (e2e_thu.sh, cổng 8751)
+tests/bang_chon.swift  # AC-762 (FR-319): cấu hình NSOpenPanel cho input webkitdirectory/thường, ghép khối bang-chon của app/main.swift; chạy trên Mac: python3 tools/bien_lai.py AC-762 tests/bang_chon.swift

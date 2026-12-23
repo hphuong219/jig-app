@@ -1,7 +1,7 @@
 # Tech-debt Jig
 
 Lead giữ. Mỗi mục: mã gợi ý, chủ đề xuất, nguồn, cỡ. Mở thành AC khi Authority chọn làm.
-Cập nhật 2026-12-21 sau phát hành 2.4.4.
+Cập nhật 2026-12-22: đợt 1 xong AC-737..746, 748, 750 (release/2.4.4). Chờ Authority: AC-747 SSH env, việc nhỏ QC (bo_do, 2 test chập chờn, AC-128/129 retired), S-6, AC-C2 gỡ route Waiting (PRD).
 
 ## Công cụ cổng (sau khi bỏ máy .203)
 | Mục | Chủ đề xuất | Nguồn | Cỡ |
@@ -31,9 +31,17 @@ Cập nhật 2026-12-21 sau phát hành 2.4.4.
 - AC-732 điều kiện (b): AWS thật có từ chối refreshToken dùng lần hai không (bước đo ở ban-giao/AC-732.md).
 
 ## Nợ cũ còn mở
+- ssh (S): bộ hẹn `script_timer` (`man/ssh/cau/mac_tmux.py`), lượt `hen` đọc mốc hỏng cả hai lần thì thoát, chuỗi hẹn đứt, Phiên không tự đóng. Có từ trước AC-768 (trước đó hỏng một lần là đứt). Sửa: hẹn lại thay vì thoát.
+- QC: `tests/e2e_tach.sh` tìm `#ssh-khung` của trang 1.22 nên hỏng sẵn (FR-90 không có e2e WebKit chạy được); có kịch bản nháp 9/9 ở lượt AC-765 vòng 2, cần đưa vào repo. `tests/ranh_gioi_loi.py` đỏ sẵn 23/24 vì bản chép bỏ `docs/` (setup_proto ENOENT); không nằm trong make check.
+- ssh (S): trang cũ `/ssh/cu` vẫn rút ngắn hạn Phiên không hỏi (`man/ssh/trang/js/lenh-shell.js:102`); hết hạn lúc Jig đã thoát thì không có dải lý do (AC-765, bàn giao AC-764-767).
+- loi + ssh (M): Upload Folder tải cả tệp ẩn (PRD upload-folder, mục «Thu hẹp»).
+- loi (S, chờ Authority): `build-app.sh:74-75` thiếu `NSLocalNetworkUsageDescription`, hộp Local Network không nói lý do (XÉT 2026-12-22).
+- ssh (S, chờ Authority): ssh thoát 255 tới Host cùng mạng con thì `man/ssh/cau/terminal.py:77` chưa gợi ý kiểm Privacy & Security > Local Network (câu «có thể», vì không phân biệt được với Host tắt).
+- QC: bộ lái `tests/e2e_cua_so_ws_mac.sh` không dịch (SPUUpdater giả ở `wk_cua_so_ws.swift:100` thiếu `sessionInProgress`, `canCheckForUpdates`); hỏng sẵn trên HEAD (qc/AC-762.md). Chú thích main.swift:1734 còn tên `bang_chon_mac.sh` (loi).
 - AC-667 (SSH): token từ «Sign in again» vào env phiên, End on Host thu hồi được.
-- Waiting: approve từ Waiting thiếu `gl.drop_pages()` — 2.4.4 đã sửa cho Merge (`mr.py:87`); kiểm lại rồi xoá mục này.
-- Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).
-- Route chết sau Midnight: `/phien-prod/ve-thap` (loi), `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho).
+- ~~Waiting: approve từ Waiting thiếu `gl.drop_pages()`~~ Hết 2026-12-22: Waiting không còn Approve MR; Close `mr.py:38`, Merge `mr.py:87` có drop_pages (tech-debt/xet/jig-svc-cho.md).
+- ~~Toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện (vo).~~ Hết 2026-12-22: f0cdf8e (AC-368) gỡ ppToast; CAM368 cấm quay lại (tech-debt/xet/jig-svc-vo.md).
+- Route chết sau Midnight: `/thay-doi` + bí danh `/cho-duyet`, `/duyet*` (cho) — AC-C2 cỡ M, chạm loi/qc/jenkins, cần thu hồi Q-F (tech-debt/xet/jig-svc-cho.md). `/phien-prod/ve-thap` đã gỡ ở AC-367 (bo_vai.py chặn).
 - Test chập chờn: `tests/ssh_giu.py`, `tests/argo_log.py`; `tests/tach_cau.py` đỏ (mốc b1f37e6 không có); `pty_cau` AC-186 dưới bash 3.2.
 - Nợ test Midnight: AC-197/200/202, AC-207, FR-107, FR-110.
+- Skill Jenkins `token()` gọi `tokens()` trong pool khi chưa có devops.env và key không ở biến → tạo devops.env mẫu (có từ trước AC-743). Sửa phải đụng skill (D-131) — Authority quyết (tech-debt/ban-giao/AC-743.md).

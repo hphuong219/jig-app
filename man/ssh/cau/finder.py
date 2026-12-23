@@ -62,7 +62,7 @@ def ssh_search(host: str, path: str, kind: str, q: str = "") -> dict:
             f"nice -n 10 $b grep -rnIiF --exclude-dir=.git --exclude-dir=node_modules -e {shlex.quote(q)} . 2>/dev/null | giu cut -c1-400") + f" | giu head -n {overflow + 1}"
     ssh_cancel_search(host)
     try:
-        p = subprocess.Popen(remote_run.ssh_commands(host, script_search(path, command)), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.Popen(remote_run.ssh_commands(host, script_search(path, command)), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=remote_run.clean_env())
     except OSError as e:
         return {"loi": "Could not run ssh: " + type(e).__name__}
     p.huy = False

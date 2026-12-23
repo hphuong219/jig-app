@@ -12,6 +12,8 @@
 - 2026-12-21 [AC-734] Ghi can-i sau tiến trình con: chụp dem=_cani() (rồi ai) TRƯỚC con, ghi can_i_put(dem=dem). Đường ghi mới thiếu dem là ghi vào đệm đã thay.
 - 2026-12-21 [AC-734] Worktree lead tạo có thể ở main, không ở release ghi trong đề bài: kiểm git log -1, reset về gốc đề bài khi cây sạch.
 
+- 2026-12-22 [AC-741] D-129 L3 (tests/luong_cau.py): cấm `runner.memory[…] = …` ngoài cau/runner.py; hàm mới cần ghi đệm thì qua runner.memo(new=True) (guard là RLock), không xin miễn trừ.
+
 ## Trang (JS)
 - 2026-12-02 [AC-324] W.nhanEnv (ui/jig.js) gọi pick(k,false), bỏ qua busy() → JIG.env đổi được giữa lô.
 - 2026-12-02 [AC-324] Vì vậy lô chụp env E lúc bấm, gửi xac_nhan:E, không đọc JIG.env giữa lô.
@@ -38,3 +40,4 @@
 - 2026-12-21 [review 2.4.4] argo-cani không có thế hệ: delete_buffer thay dict, nhưng con đang bay ghi câu token cũ vào dict mới (_cani tạo lại). Sửa: chụp dict trước con, so `is` lúc put (đã thử ở scratch: đạt). Không phụ thuộc L-R1 (dict thô, không qua memo).
 - 2026-12-21 [AC-735] can-i từ Why? chỉ ghi trong why().fetch (dem chụp trước con); không nạp từ kết quả Why? đã đệm — đệm argo-why sống qua đổi token.
 - 2026-12-21 quyen() PROD: khoá single_flight đã tách sau đăng nhập vì _keep_argo_prod gọi memory.clear() (thế hệ AC-712); không cần id(dem) trong khoá.
+- 2026-12-22 [AC-741] Cần trạng thái module mới mà không muốn dòng pham-vi.md: để trong runner.memory (khoá counter_lock, giá trị (inf, …)) như argo-cani/argo-why-tem.

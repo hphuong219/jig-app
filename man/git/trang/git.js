@@ -88,7 +88,7 @@ const allMrs = () => [...(DATA.opened?.mrs || []), ...(DATA.merged?.mrs || []), 
 const ui = { tab: 'mr', filter: 'open', q: '', proj: '', tagProj: '', sel: new Set() };
 // seq: lượt đọc mới nhất (lượt cũ về sau không ghi đè); fresh: lượt Refresh đang chạy (đọc nền chờ nó, không vượt nó, như 1.22 veMr);
 // writing: số lệnh ghi đang chờ GitLab (show không vẽ lại dưới chân chúng); extra: câu kết quả không rõ kèm link MR (1.22 moLink), xoá khi Refresh
-const STATE = { draw: null, typing: false, plan: null, onKey: null, openOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null };
+const STATE = { draw: null, typing: false, plan: null, onKey: null, openOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null, acts: null, dr: null };
 const key = (m) => (m.du_an ? m.du_an + '|' : '') + m.repo + ' !' + m.iid; // khoá trong trang: hai Project có thể trùng tên repo và số MR (FR-135)
 const label = (m) => m.repo + ' !' + m.iid;
 const many = () => !!C.ds();
@@ -190,8 +190,16 @@ JIG.screen('git', {
     };
     return readAll(false, early).then(() => { if (!drawn && STATE.draw === draw) draw(); }).then(openPending);
   },
-  // Shell mở lại màn (1.22 khiMo): đọc lại khi không có hộp, ngăn kéo hay lệnh ghi đang chạy; lựa chọn giữ theo khoá
-  show() { if (STATE.draw && !STATE.writing && !document.querySelector('.backdrop,.drawer-wrap') && ui.tab === 'mr') readAll(false).then(() => !STATE.writing && STATE.draw()); },
+  // Shell mở lại màn (1.22 khiMo): đọc lại khi không có hộp hay lệnh ghi đang chạy; lựa chọn giữ theo khoá.
+  // AC-748 (P2): ngăn kéo đang mở không chặn nữa: bảng đọc và vẽ lại dưới ngăn kéo, rồi ngăn kéo đọc lại MR của nó (đệm đã bỏ khi màn khác ghi)
+  show() {
+    if (!STATE.draw || STATE.writing || document.querySelector('.backdrop') || ui.tab !== 'mr') return;
+    readAll(false).then(() => {
+      if (STATE.writing || ui.tab !== 'mr') return;
+      STATE.draw();
+      const dr = STATE.dr; if (dr) dr.reload(allMrs().find((m) => key(m) === dr.key));
+    });
+  },
   busy() {
     const ver = document.querySelector('#gl-body [data-ver]');
     return [STATE.typing ? 'text typed in the Merge box' : '', STATE.plan || (ver && ver.value.trim()) ? 'a tag list not created yet' : ''].filter(Boolean).join('; ');
@@ -463,29 +471,55 @@ function drawMr(body) {
   if (STATE.onKey) W.removeEventListener('keydown', STATE.onKey);
   STATE.onKey = onKey; W.addEventListener('keydown', onKey);
   STATE.openOne = (m) => openDrawer(m, acts(m));
+  STATE.acts = acts; // AC-748: ngăn kéo còn mở qua lần vẽ lại lấy hành động của bảng mới (bảng cũ đã rời DOM)
   STATE.selectAll = () => { const box = body.querySelector('[data-all]'); if (!box || box.disabled) return; box.checked = true; box.onchange({ target: box }); box.focus?.(); };
   list();
 }
 
 // ── Ngăn kéo chi tiết MR ──
+// AC-748 (P2): box giữ MR và hành động hiện hành; show() gọi STATE.dr.reload(hàng mới) để đọc lại ngăn kéo đang mở
 function openDrawer(m, act) {
+  const box = { m, act, seq: 0 };
   const open = m.state === 'opened', block = mergeBlock(m);
   const d = JIG.drawer({
     title: `${esc(m.repo)} <span class="gl-iid">!${m.iid}</span>`, width: 720,
     sub: `<code>${esc(m.src)}</code> → <code>${esc(m.tgt)}</code> · opened by ${esc(person(m.author).name)} · updated ${JIG.ago(m.upd)}`,
     actions: (m.url ? `<a class="btn sm ghost" href="${esc(m.url)}" target="_blank" rel="noopener" data-d="open">${icon('external')}Open in GitLab</a>` : '')
-      + (open ? `<span ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-d="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span><button class="btn sm danger" data-d="close">${icon('close')}Close</button>` : ''),
+      + (open ? `<span data-d="mergewrap" ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-d="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span><button class="btn sm danger" data-d="close">${icon('close')}Close</button>` : ''),
+    onClose: () => { if (STATE.dr && STATE.dr.box === box) STATE.dr = null; },
   });
   const r = d.root;
-  r.querySelector('[data-d=merge]')?.addEventListener('click', () => { d.close(); act.merge(); });
-  r.querySelector('[data-d=close]')?.addEventListener('click', () => { d.close(); act.close(); });
-  const head = () => `<h3 class="gl-dtitle">${esc(m.title)}</h3>
+  r.querySelector('[data-d=merge]')?.addEventListener('click', () => { d.close(); box.act.merge(); });
+  r.querySelector('[data-d=close]')?.addEventListener('click', () => { d.close(); box.act.close(); });
+  const head = () => {
+    const m = box.m, open = m.state === 'opened', block = mergeBlock(m);
+    return `<h3 class="gl-dtitle">${esc(m.title)}</h3>
       <div class="gl-dmeta">${pipeBadge(m)}<span class="badge ${m.by.length >= m.need ? 'ok' : ''}">${m.by.length} of ${m.need} approvals</span>${m.conflicts ? '<span class="badge err">Conflicts</span>' : ''}${m.threads ? `<span class="badge warn">${m.threads} unresolved threads</span>` : ''}${block && open ? `<span class="faint">· Merge blocked: ${esc(block)}</span>` : ''}</div>`;
+  };
+  // Lượt đọc sau thắng: kết quả của lượt cũ về muộn không vẽ đè
+  const load = () => {
+    const m = box.m, seq = ++box.seq;
+    return C.get(m.du_an, `/git/mr/xem?pid=${encodeURIComponent(m.pid)}&iid=${encodeURIComponent(m.iid)}${m.pl > 0 ? `&pl=${encodeURIComponent(m.pl)}` : ''}`).then((k) => {
+      if (seq !== box.seq) return;
+      if (k.loi) { d.el.innerHTML = head() + `<div class="callout err gl-sec">${icon('alert')}<span>${esc(k.loi)}</span></div>`; return; }
+      drawDetail(d, m, k, head);
+    });
+  };
+  // nm: hàng của MR này trong bảng vừa đọc (không có thì giữ hàng cũ). MR không còn mở thì gỡ Merge, Close; còn mở thì cập nhật chặn Merge.
+  // Không vẽ khung chờ: nội dung cũ đứng tới khi bản mới về
+  const reload = (nm) => {
+    if (nm) { box.m = nm; if (STATE.acts) box.act = STATE.acts(nm); }
+    const x = box.m;
+    if (x.state !== 'opened') { r.querySelector('[data-d=mergewrap]')?.remove(); r.querySelector('[data-d=close]')?.remove(); } else {
+      const w = r.querySelector('[data-d=mergewrap]'), b = r.querySelector('[data-d=merge]'), bl = mergeBlock(x);
+      if (w) { if (bl) w.setAttribute('data-tip', bl); else w.removeAttribute('data-tip'); }
+      if (b) b.disabled = !!bl;
+    }
+    return load();
+  };
+  STATE.dr = { box, key: key(m), reload };
   d.el.innerHTML = head() + '<div class="card card-pad gl-sec"><div class="gl-stages"><span class="skel" style="width:100%;height:14px"></span></div></div><div class="gl-sec"><span class="skel" style="width:60%"></span></div>';
-  return C.get(m.du_an, `/git/mr/xem?pid=${encodeURIComponent(m.pid)}&iid=${encodeURIComponent(m.iid)}${m.pl > 0 ? `&pl=${encodeURIComponent(m.pl)}` : ''}`).then((k) => {
-    if (k.loi) { d.el.innerHTML = head() + `<div class="callout err gl-sec">${icon('alert')}<span>${esc(k.loi)}</span></div>`; return; }
-    drawDetail(d, m, k, head);
-  });
+  return load();
 }
 function drawDetail(d, m, k, head) {
   const lp = k.loi_phan || {};

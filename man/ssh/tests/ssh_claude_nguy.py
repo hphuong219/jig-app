@@ -21,6 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+sys.path.append(str(ROOT / "tests"))
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 TMP = Path(os.path.realpath(tempfile.mkdtemp(prefix="jcn")))
 os.environ["CAU_SSH_DK"] = str(TMP / "dk")
 os.environ["CAU_SSH_CONFIG"] = str(TMP / "ssh" / "config")

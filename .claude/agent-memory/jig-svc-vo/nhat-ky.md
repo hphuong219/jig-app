@@ -34,3 +34,4 @@
 - 2026-12-16 [AC-680] Harness chayTuyet({datCot:true}) chèn hook chỉ-test __datCot(f(i,n)) trước `addEventListener('jig-theme', veTuyet);` của khối để dựng đống lệch/rỗng; QA ac-680-qa.py chèn y vậy. lichMong(c, rong) trong test = lịch độc lập với mã.
 - 2026-12-16 [AC-680] BẪY: vòng lái tay `for (ms…)` chờ «hết người» phải có trần (ms ≤ tong+1000), không thì đột biến «không xong» làm test treo vô hạn (đã treo một lần khi thử đột biến nền).
 - 2026-12-16 [AC-680] shield check td-241 ĐỎ không do màn mình: (1) P-FIT-J-DO (.sas-jig/shield/do.py) — units.toml AC-280/504/519 trỏ man/git/tests/mr_duyet.py đã xoá ở dafe8d2 (của git/lead); (2) AC-644 (man/ssh/tests/ssh_gitlab_login.py) đỏ khi phiên có GITLAB_LOGIN_* — chạy check bằng `env -u GITLAB_LOGIN_TOKEN -u GITLAB_LOGIN_SLOT -u GITLAB_LOGIN_EXPIRES`.
+- 2026-12-22 [tech-debt] Nợ «toast 220 ms/ppToast» đã chết từ f0cdf8e (AC-368 xoá PP); JIG.toast đóng = lớp out + remove sau 220 ms, không ai chống trùng bằng DOM.

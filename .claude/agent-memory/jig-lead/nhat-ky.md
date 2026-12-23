@@ -16,3 +16,13 @@
 - 2026-12-21 [AC-732] Authority: đưa man/secret/tests/sm_sso_mot_lan_that.py (botocore thật) vào test phát hành — giao QC sau khi phát hành 2.4.4 xong.
 - 2026-12-21 Authority: KHÔNG còn máy .203. Mọi việc chạy trên Mac (/Users/phuonglh/jig-app). Ghi chú cũ về .203, mac-check.sh, mac.py «chạy từ .203» đã hết đúng; mac.py (mồ côi) còn ssh qua tailscale ssh_config.
 - 2026-12-21 Tech-debt nay ở docs/prds/tech-debt.md (Authority: «còn lại đưa vào tech-debt»). AC-736 xong 186bd4d, đã push. Không phát hành 2.4.5 vì sau v2.4.4 không đổi mã app.
+- 2026-12-22 [tech-debt] Authority «theo đề xuất hết, giao mồ côi cho qc»: 12 AC (737..746,748,750). chu.py không có trên Mac → sửa chu.toml tay ([qc] tep), chưa sinh lại.
+- 2026-12-22 [tech-debt] Vòng KHÔNG ĐẠT đều do luật chung, không do hành vi: L3 luong_cau (ghi thẳng runner.memory), FR-215 ranh_gioi (màn nạp màn), AC-201 pham_vi (hằng viết hoa bị sửa / biến module chưa có dòng). Dặn chủ ba luật này trong lời giao LÀM.
+- 2026-12-22 [tech-debt] Hợp đồng Git→Waiting: gl.drop_gen(code) (nguon/gitlab/client.py), board.py chụp trước khi đọc. Hook guard_chu chặn LÀM chủ chưa XÉT trong phiên (ssh).
+- 2026-12-22 [2.4.5] Phát hành v2.4.5 (6d04caa, Latest) gồm AC-737..748, 750. Keychain jig-ky chỉ mở được qua tty → Authority tự chạy ./phat-hanh.sh, lead tag + push tag (CI tạo draft) + gh release upload 4 tệp + --draft=false --latest.
+- 2026-12-22 [2.4.5] Authority chạy phat-hanh.sh khi AC đang sửa dở → bản dựng chụp mã chưa QC. Lần sau: dặn rõ «đợi báo rồi mới chạy», và kiểm bản dựng bằng cmp với cây đã commit trước khi tag.
+- 2026-12-22 [PRD] sj_dau đòi FR là tiêu đề `### FR-n` trong prd.md và unit có `title`; tiêu đề commit phải viết rời từng mã AC (AC-751..762 chỉ tính hai đầu).
+- 2026-12-22 [2.4.6] Authority «Làm đi»: Upload Folder chưa tải tệp ẩn, báo rõ (AC-763); hạn Phiên SSH AC-764..767 (FR-324), giữ 4 giờ từ lúc mở. Dừng phát hành tới khi test xong.
+- 2026-12-22 FR-320..323 đã bị nhánh feat/theme-autumn dùng; cấp mã phải grep cả nhánh remote (git grep trên macOS không hiểu \b).
+- 2026-12-22 [2.4.6] Kiểm Biome (định dạng) TRƯỚC khi chạy e2e: shield check đỏ vì một dòng phien.js, sửa xong 6 biên bản e2e mất hiệu lực, phải chạy lại. Cổng phat-hanh phải chạy với --tu <commit bump bản trước>, mặc định lấy chính commit bump mới làm mốc.
+- 2026-12-22 [2.4.6] Công bố 17:15 (tag v2.4.6 = fbc2bf0) theo lời Authority «push đi», CHƯA có xác nhận thử tay (Upload Folder, kéo thả, Extend, ⌘C, Telex); cổng còn ✗ e2e trang 1.22, giao, ký.

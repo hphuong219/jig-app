@@ -125,6 +125,11 @@ def pull_node(gl, repo: str, path: str, trial: list[str], project: str) -> dict:
     return {"repo": repo, "loi": "No ref found: " + ", ".join(trial)}
 
 
+def skill_dung(repo: str) -> str:
+    """AC-740 (S-7): loi của repo khi skill Jenkins dừng (die → SystemExit); câu thật của die() đã ra stderr của tiến trình."""
+    return f"The Jenkins skill stopped while reading {repo}."
+
+
 def main_node(v: dict, gl) -> dict:
     import doc_env_node as N
     import khuon_env as KE
@@ -136,7 +141,9 @@ def main_node(v: dict, gl) -> dict:
         repo, trial = item
         try:
             return pull_node(gl, repo, (v.get("gitlab") or {}).get(repo) or "", trial, project)
-        except (J.HttpError, OSError, tarfile.TarError, KeyError, SystemExit) as e:  # D-130: die() của skill chỉ hỏng repo đó
+        except SystemExit:  # AC-740 (S-7): die() của skill chỉ hỏng repo đó; str(SystemExit(1)) là "1" → câu đọc được
+            return {"repo": repo, "loi": skill_dung(repo)}
+        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:  # D-130
             return {"repo": repo, "loi": str(e)[:200]}
 
     step("Pulling code from GitLab")
@@ -190,7 +197,9 @@ def main() -> None:
     def one(item):
         try:
             return pull(gl, *item)
-        except (J.HttpError, OSError, tarfile.TarError, KeyError, SystemExit) as e:  # D-130: die() của skill chỉ hỏng repo đó
+        except SystemExit:  # AC-740 (S-7): die() của skill chỉ hỏng repo đó; str(SystemExit(1)) là "1" → câu đọc được
+            return {"repo": item[0], "loi": skill_dung(item[0])}
+        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:  # D-130
             return {"repo": item[0], "loi": str(e)[:200]}
 
     step("Pulling code from GitLab")

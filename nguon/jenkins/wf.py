@@ -139,13 +139,23 @@ def replay_views(urls: list[str]) -> dict:
             for u in urls}
 
 
+def _drop_table() -> None:
+    """AC-744 (P5): ghi xong thì bỏ đệm bảng Status (khoá `bang`, `bang:<env>` của client.status_table, starts tăng thế hệ mẫu) để Refresh
+    sau POST mở lượt đọc mới. Cùng khoá với man/jenkins/cau/jenkins.drop_table và man/cho/cau/approve.drop_table."""
+    runner.delete_buffer("bang", starts=True)
+
+
 def replay_run(url: str, script: str) -> dict:
     """GHI: POST {build}/replay/run với mainScript đã duyệt. {"http", "truoc"} hay {"loi", "kieu"} (quá giờ là Không rõ kết quả)."""
     rc, text = run("replay-chay", url, stdin=json.dumps({"script": script}), limit=90)
     d = _json_tail(rc, text)
     if isinstance(d, dict) and rc == 0:
+        _drop_table()
         return d
-    return runner.classify(rc, text, write=True)
+    k = runner.classify(rc, text, write=True)
+    if k.get("kieu") == "khong_ro" or k.get("khong_ro"):
+        _drop_table()  # quá giờ hay Cancel sau khi gửi: có thể Jenkins đã nhận POST
+    return k
 
 
 def restart_view(url: str) -> dict:
@@ -160,8 +170,12 @@ def restart_run(url: str, stage: str) -> dict:
     rc, text = run("restart-chay", url, stage, limit=90)
     d = _json_tail(rc, text)
     if isinstance(d, dict) and rc == 0:
+        _drop_table()
         return d
-    return runner.classify(rc, text, write=True)
+    k = runner.classify(rc, text, write=True)
+    if k.get("kieu") == "khong_ro" or k.get("khong_ro"):
+        _drop_table()  # quá giờ hay Cancel sau khi gửi: có thể Jenkins đã nhận POST
+    return k
 
 
 def find_restart(url: str, start: int) -> dict:

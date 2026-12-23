@@ -25,4 +25,5 @@
 ## Đang dở
 - 2026-12-03 [D-GH-4] [?] 45 tên test `'FR-n (AC-n)'` + 16 chỗ không nhắc mã bị kiểm «nhắc mã» báo — chờ lead quyết; chưa rõ đã xử lý chưa.
 - 2026-12-15 [AC-634] [?] bo_do TEP_DO (.sas-jig) không nhận `.swift` → P-FIT-J-DO đỏ cho AC-634; đã báo lead, chưa rõ đã sửa.
-- 2026-12-21 [L-R1] runner khe _flights.pop→_settle đã xác nhận (200/200), đề xuất thế hệ theo tiền tố + R-2 clear dọn _the_he; chờ lead → xet/jig-svc-loi-L-R1.md
+- 2026-12-22 [R-7] Chờ Authority chọn A (ghi SECURITY.md) / B (pyc ký trong bundle, M) / C cho .pyc ngoài bundle → docs/prds/tech-debt/xet/jig-svc-loi.md
+- 2026-12-22 [AC-405] 2.4.6: VERSION + CHANGELOG sửa trên release/2.4.4, chưa commit; chờ lead commit, Authority chạy phat-hanh.sh, rồi tag v2.4.6 + upload + publish.

@@ -110,14 +110,14 @@ export function diffDir(before, after) {
   return res;
 }
 
-// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục và vạch ngăn, thêm Skip Permissions của AC-640; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
+// ── Menu chuột phải (prototype ctxItems; B4 kiểm kê): 12 mục (cộng Upload Folder… của AC-751) và vạch ngăn, thêm Skip Permissions của AC-640; chỗ trống hay ⋯ thì Show Hidden Files, Refresh now ──
 // Set as Tree Root khi thư mục đích đã là gốc thì ẩn (M-S5), không làm mờ.
 export function ctxSpec(p, isRoot, { isDir, root, hidden }) {
   const dir = isDir ? p : parent(p);
   const items = [
     { id: 'goto-file', l: 'Go to File…', k: '⌘P' }, { id: 'find', l: 'Find in Folder…', k: '⌘⇧F', dir },
     { sep: 1 },
-    { id: 'new-file', l: 'New File', dir }, { id: 'new-dir', l: 'New Folder', dir }, { id: 'upload', l: 'Upload Files', dir },
+    { id: 'new-file', l: 'New File', dir }, { id: 'new-dir', l: 'New Folder', dir }, { id: 'upload', l: 'Upload Files', dir }, { id: 'upload-dir', l: 'Upload Folder…', dir }, // AC-751 (FR-319)
     { sep: 1 },
     { id: 'term', l: 'Open Terminal in Folder', dir }, { id: 'claude', l: 'Open Claude in Folder', dir },
     { id: 'claude-nguy', l: 'Open Claude in Folder (Skip Permissions)…', dir }, // AC-640 (D-122): hỏi JIG.confirm danger trước khi gửi lam:'claude-nguy'
@@ -148,6 +148,99 @@ export function nameError(v, names, self) {
   if (names.some((n) => n === v && n !== self)) return `${v} already exists here.`;
   return '';
 }
+
+// ── FR-319 Upload Folder: gom thư mục (bảng chọn webkitdirectory, kéo thả Entries API), lọc rác Finder, kiểm tên và trần trước khi gọi cầu.
+// Cầu kiểm lại cùng luật (man/ssh/cau/files.py batch_plan); câu báo giống cầu. Một thư mục = { ten, files: [{ rel, f: File }], dirs: [rel] }, rel dưới ten.
+export const TM_MAX = 2000; // AC-756 (Q1-2): tối đa 2000 tệp và 2000 thư mục mỗi thư mục; đúng 2000 thì nhận
+export const TM_BYTES = 4 * 1024 ** 3; // AC-756: tổng 4 GiB; đúng 4 GiB thì nhận
+export const TM_READ_MS = 5000; // AC-758: đang tải thư mục thì đọc lại cây tối đa mỗi 5 giây, cộng một lần khi xong
+export const TM_MANY = `This folder has more than ${TM_MAX} files or ${TM_MAX} folders. Nothing was uploaded. Upload it in parts or use scp.`;
+export const TM_BIG = 'This folder is larger than 4 GB in total. Nothing was uploaded. Upload it in parts or use scp.';
+export const TM_BAD = 'Some names cannot be used on the Host (.., control characters, or longer than 255 bytes). Nothing was uploaded.';
+/** AC-761 (Q1-3): tệp rác Finder không lên Host: `.DS_Store` và AppleDouble `._<tên>` (`._` trơn và `.DS_Store.bak` vẫn lên). Chỉ lọc tệp, không lọc thư mục. */
+export const isJunk = (name) => name === '.DS_Store' || /^\._./.test(String(name));
+const U8 = new TextEncoder();
+const loneSurrogate = (s) => { for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c >= 0xd800 && c <= 0xdbff) { const d = s.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) { i++; continue; } return true; } if (c >= 0xdc00 && c <= 0xdfff) return true; } return false; };
+/** Một đoạn tên hỏng như cầu valid_new_name: rỗng, `.`, `..`, có `/`, ký tự < 0x20 hay 0x7f, quá 255 byte UTF-8, surrogate lẻ. */
+export const segBad = (s) => typeof s !== 'string' || !s || s === '.' || s === '..' || s.includes('/') || /[\x00-\x1f\x7f]/.test(s) || loneSurrogate(s) || U8.encode(s).length > 255; // eslint-disable-line no-control-regex
+const cps = (s) => [...String(s)].length; // cầu đo đường theo code point (len của Python)
+export const shownName = (s) => String(s).slice(0, 300).replace(/[\x00-\x1f\x7f]/g, (c) => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0')); // eslint-disable-line no-control-regex
+const relBad = (root, r) => typeof r !== 'string' || r.split('/').some(segBad) || cps(root) + 1 + cps(r) > 1024;
+
+/** AC-756, AC-755: kiểm ở trang trước khi gọi cầu. dich: thư mục đích tuyệt đối. → '' khi được, hay câu báo (chữ thường, chưa esc).
+ *  Thứ tự như cầu: trần số, tên hỏng (liệt kê ≤ 5), tổng byte. Trần đếm SAU khi đã lọc rác (isJunk). */
+export function folderProblem(dich, d) {
+  if (d.files.length > TM_MAX || d.dirs.length > TM_MAX) return TM_MANY;
+  const root = join(dich, d.ten), bad = segBad(d.ten) ? [d.ten] : [], seen = new Set();
+  let total = 0;
+  for (const v of d.files) { if (relBad(root, v.rel) || seen.has(v.rel)) bad.push(v.rel); seen.add(v.rel); total += Number(v.f && v.f.size) || 0; }
+  for (const r of d.dirs) if (relBad(root, r)) bad.push(r);
+  if (bad.length) return `${TM_BAD} ${bad.slice(0, 5).map(shownName).join(', ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`;
+  if (total > TM_BYTES) return TM_BIG;
+  return '';
+}
+
+/** AC-751, AC-752: tệp từ <input webkitdirectory> (File có webkitRelativePath `A/b/y`) → { ds: [thư mục] }.
+ *  Tệp không có webkitRelativePath dạng `A/...` (app cũ: bảng chọn chỉ cho chọn tệp) → { old: true }, không tải gì.
+ *  Tệp rác bị bỏ nhưng thư mục chứa nó vẫn được tạo (thư mục chỉ có .DS_Store vẫn lên thành thư mục rỗng). */
+export function pickedFolders(files) {
+  const by = new Map();
+  for (const f of files) {
+    const p = String((f && f.webkitRelativePath) || ''), parts = p.split('/');
+    if (parts.length < 2 || !parts[0] || !parts[parts.length - 1]) return { old: true };
+    const ten = parts[0], rel = parts.slice(1).join('/');
+    if (!by.has(ten)) by.set(ten, { ten, files: [], dirs: new Set() });
+    const d = by.get(ten);
+    if (isJunk(parts[parts.length - 1])) { if (parts.length > 2) d.dirs.add(parts.slice(1, -1).join('/')); continue; }
+    d.files.push({ rel, f });
+  }
+  return { ds: [...by.values()].map((d) => ({ ...d, files: d.files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0)), dirs: [...d.dirs] })) };
+}
+
+/** AC-753: duyệt một thư mục kéo từ Finder (FileSystemDirectoryEntry). readEntries trả theo lô (WebKit 100) nên gọi lặp tới khi lô rỗng.
+ *  Lấy cả thư mục rỗng; bỏ tệp rác. Vượt trần thì dừng ngay giữa lúc duyệt (thư mục khổng lồ, link vòng) → { loi: TM_MANY }.
+ *  Lỗi đọc (errorCallback) → ném lỗi; người gọi báo và không gửi nửa cây. → { ten, files: [{ rel, f }], dirs } */
+export async function walkEntry(root, max = TM_MAX) {
+  const files = [], dirs = [], stack = [[root, '']];
+  const lot = (rd) => new Promise((ok, no) => rd.readEntries(ok, no));
+  while (stack.length) {
+    const [d, rel] = stack.pop(), rd = d.createReader();
+    for (;;) {
+      const es = await lot(rd);
+      if (!es || !es.length) break;
+      for (const e of es) {
+        const r = rel ? rel + '/' + e.name : e.name;
+        if (e.isDirectory) { dirs.push(r); if (dirs.length > max) return { loi: TM_MANY }; stack.push([e, r]); }
+        else if (e.isFile && !isJunk(e.name)) { files.push({ rel: r, en: e }); if (files.length > max) return { loi: TM_MANY }; }
+      }
+    }
+  }
+  let total = 0;
+  for (const v of files) {
+    v.f = await new Promise((ok, no) => v.en.file(ok, no)); delete v.en;
+    if ((total += v.f.size || 0) > TM_BYTES) return { loi: TM_BIG };
+  }
+  files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  return { ten: root.name, files, dirs };
+}
+
+// AC-763: WebKit không đưa tệp ẩn và symlink của Mac cho trang, và trang không biết có tệp nào bị thiếu: mỗi lượt Upload Folder đều nói câu này.
+export const TM_NOTE = 'Files and folders whose names start with a dot, and symlinks, are not uploaded.';
+export const TM_NOTE_MS = 8000; // câu dài hơn toast thường (3,2 s)
+
+// ── Hạn Phiên (FR-324, AC-764, AC-766) ──
+export const NEAR_END = 15; // phút: dưới mốc này thì hàng tab báo giờ còn lại kèm Extend (như GAN_HET của 1.22)
+/** Lúc Phiên k tự đóng (ms). het là mốc cầu gửi (giây); cầu cũ không có het thì suy từ con_phut đã làm tròn xuống: lấy cuối phút đó. Không biết → null. */
+export const endMs = (k, nowMs) => (k && Number.isFinite(k.het) && k.het > 0 ? k.het * 1000 : k && Number.isFinite(k.con_phut) ? nowMs + k.con_phut * 60000 + 59000 : null);
+/** Số phút còn lại, làm tròn xuống; null là không biết (không cảnh báo). */
+export const leftMin = (k, nowMs) => { const e = endMs(k, nowMs); return e == null ? null : Math.max(0, Math.floor((e - nowMs) / 60000)); };
+export const nearEnd = (k, nowMs) => { const m = leftMin(k, nowMs); return m != null && m < NEAR_END; };
+export const leftTxt = (m) => (m < 1 ? 'less than 1 min left' : `${m} min left`);
+/** Giờ trên đồng hồ của Mac: 18:05; khác ngày với nowMs thì kèm ngày (Dec 23, 02:10). */
+export const clockTxt = (ms, nowMs) => {
+  const d = new Date(ms), n = new Date(nowMs), p = (v) => String(v).padStart(2, '0'), t = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return d.toDateString() === n.toDateString() ? t : `${d.toLocaleString('en-US', { month: 'short', day: 'numeric' })}, ${t}`;
+};
 
 // ── Tệp ──
 export const isLock = (name) => /^\.env(\..*)?$/.test(name); // Q-M13: .env trên host không mở, không tải

@@ -5,6 +5,9 @@
 
 Chạy doi_chieu_env.py thật (tiến trình con) với skill jenkins giả (khuôn tests/jig_check.py): archive giả trễ 300 ms, đếm số lời tải
 archive đồng thời tối đa. Không mạng, không GitLab thật. Chỉ đếm lời gọi và độ đồng thời (D-124); giây đo bằng do_giam_goi.py.
+
+AC-740 (S-7): repo hỏng vì skill dừng như die() thật (in stderr rồi sys.exit(1)) thì `loi` là câu đọc được có tên repo, không phải «1»;
+cả nhánh cfm (main) lẫn khuôn node (main_node). Falsifier: mã trước AC-740 ghi str(SystemExit(1)) = "1".
 """
 import io
 import json
@@ -54,7 +57,7 @@ try:
             tf.addfile(ti, io.BytesIO(pk))
         archives[repo] = buf.getvalue()
     (T / "archives.json").write_text(json.dumps({k: v.hex() for k, v in archives.items()}))
-    # Skill giả: chỉ những gì doi_chieu_env.py gọi. JIG_THU_LOI = {repo: "exit"|"429"} để một repo hỏng.
+    # Skill giả: chỉ những gì doi_chieu_env.py gọi. JIG_THU_LOI = {repo: "exit"|"die"|"429"} để một repo hỏng; "die" như die() thật của skill.
     (SK / "jenkins.py").write_text(
         "import json,os,threading,time,urllib.parse\n"
         "A={k:bytes.fromhex(v) for k,v in json.load(open(os.path.join(os.environ['HOME'],'archives.json'))).items()}\n"
@@ -67,6 +70,7 @@ try:
         "class GitLab:\n    _tok='t'\n"
         "    def get(s,p):\n        r=_repo(p); k=LOI.get(r)\n"
         "        if k=='exit': raise SystemExit('GitLab said no for '+r)\n"
+        "        if k=='die': print('[LỖI] GitLab said no for '+r, file=__import__('sys').stderr); raise SystemExit(1)\n"
         "        if k=='429': raise HttpError(429)\n"
         "        return {'short_id':'abc1234','id':'abc1234','committed_date':'2026-11-20T00:00:00Z'}\n"
         "def http(m,url,h,timeout=0):\n    r=_repo(url)\n"
@@ -113,9 +117,21 @@ try:
     pe, re_, de = run("pe", REPOS, loi={bad_exit: "exit", bad_429: "429"})
     ng = re_.get("nguon", {})
     check("AC-704", "một repo SystemExit (die của skill, D-130): repo đó có loi, lệnh vẫn thoát 0 và ghi kết quả",
-          pe.returncode == 0 and "loi" in ng.get(bad_exit, {}) and "GitLab said no" in ng[bad_exit]["loi"], {"rc": pe.returncode, "err": pe.stderr[-400:], "nguon": ng})
+          pe.returncode == 0 and bool(ng.get(bad_exit, {}).get("loi")) and "sha" not in ng[bad_exit], {"rc": pe.returncode, "err": pe.stderr[-400:], "nguon": ng})
     check("AC-704", "429 ở một repo chỉ hỏng repo đó; 10 repo kia đủ mã",
           "loi" in ng.get(bad_429, {}) and sum("sha" in n and "loi" not in n for n in ng.values()) == 10 and de.get("goi") == 10, {"nguon": ng, "dem": de})
+
+    def doc_duoc(loi, repo) -> bool:
+        """AC-740: câu đọc được, nhắc repo; không phải mã thoát (chuỗi chỉ gồm chữ số)."""
+        loi = str(loi or "").strip()
+        return bool(loi) and not loi.isdigit() and repo in loi
+
+    pd, rd, _ = run("pd", REPOS, loi={bad_exit: "die"})
+    nd = rd.get("nguon", {})
+    check("AC-740", "nhánh cfm: die() (sys.exit(1)) ở một repo → loi đọc được có tên repo, không phải «1»",
+          pd.returncode == 0 and doc_duoc(nd.get(bad_exit, {}).get("loi"), bad_exit), {"rc": pd.returncode, "loi": nd.get(bad_exit), "err": pd.stderr[-400:]})
+    check("AC-740", "nhánh cfm: die() ở một repo không đụng repo khác (11 repo đủ mã)",
+          sum("sha" in n and "loi" not in n for k, n in nd.items() if k != bad_exit) == 11, nd)
 
     node = REPOS[:3]
     khuon = {"kieu": "node", "repos": {r: {"khuon": "node", "muc": "dung"} for r in node}}
@@ -124,6 +140,11 @@ try:
     check("AC-704", "khuôn node (main_node): SystemExit ở một repo → repo đó loi, hai repo kia đủ, lệnh thoát 0",
           pn.returncode == 0 and "loi" in nn.get(node[1], {}) and all("sha" in nn.get(r, {}) for r in (node[0], node[2])),
           {"rc": pn.returncode, "err": pn.stderr[-400:], "nguon": nn})
+    pnd, rnd, _ = run("pnd", node, loi={node[1]: "die"}, extra={"khuon": khuon, "du_an": "khac", "gitlab": {r: f"nhom/{r}" for r in node}})
+    nnd = rnd.get("nguon", {})
+    check("AC-740", "khuôn node (main_node): die() ở một repo → loi đọc được có tên repo, hai repo kia đủ mã",
+          pnd.returncode == 0 and doc_duoc(nnd.get(node[1], {}).get("loi"), node[1]) and all("sha" in nnd.get(r, {}) for r in (node[0], node[2])),
+          {"rc": pnd.returncode, "err": pnd.stderr[-400:], "nguon": nnd})
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("sai:", sai)

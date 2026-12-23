@@ -23,6 +23,8 @@ ten = "jig-svc-qc"
 man = "QC: test, bằng chứng và shield check"
 tu_khoa = "test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test"
 mo_ta = "Làm chủ test của mọi màn: lập phiếu test lúc Plan, viết hay dùng lại test và kiểm sau khi chủ màn bàn giao, chạy shield check cuối đợt và duyệt cổng check, giữ bản đồ test docs/qc/ban-do-test.md."
+# Công cụ cổng (Authority 2026-12-22 «giao mồ côi cho qc»); nằm trong ngoai .sas-jig/** nhưng QC làm chủ.
+tep = [".sas-jig/shield/mac.py", ".sas-jig/sword/sj_dau.py", ".sas-jig/shield/bo_do.py"]
 
 [[chu]]
 ten = "jig-svc-loi"

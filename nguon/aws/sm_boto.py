@@ -291,6 +291,8 @@ def cmd_probe(a) -> int:
         except (bexc.BotoCoreError, bexc.ClientError) as e:
             out["st"] = "sso" if sso_error(e, bexc) == 3 else "auth"
             return p, out
+        except Exception:  # AC-740 (S-4): lỗi lạ của một profile (config hỏng...) chỉ làm profile đó auth; không in thông điệp (có thể chứa ARN)
+            return p, out
         out.update(st="ok", arn=str(ident.get("Arn") or ""), account=str(ident.get("Account") or ""))
         try:
             c = ses.client("secretsmanager")
@@ -302,7 +304,10 @@ def cmd_probe(a) -> int:
                             out["envs"][e] += 1
         except (bexc.BotoCoreError, bexc.ClientError) as e:
             out["envs"] = {e: 0 for e in envs}
-            out["loi_list"] = e.response["Error"]["Code"] if isinstance(e, bexc.ClientError) else type(e).__name__
+            out["loi_list"] = str((e.response.get("Error") or {}).get("Code") or type(e).__name__) if isinstance(e, bexc.ClientError) else type(e).__name__
+        except Exception as e:  # AC-740 (S-4): lỗi lạ khi list chỉ hỏng profile này; chỉ ghi tên lớp lỗi
+            out["envs"] = {e: 0 for e in envs}
+            out["loi_list"] = type(e).__name__
         return p, out
 
     if not items:

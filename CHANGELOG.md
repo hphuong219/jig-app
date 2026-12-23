@@ -6,6 +6,47 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.6] - 2026-12-22
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- SSH: Upload Folder… trong Explorer (menu chuột phải và ⋯), hoặc kéo thả thư mục từ Finder, tải thư mục lên Host, giữ thư mục con. Thư mục rỗng chỉ lên khi kéo thả (AC-751, AC-752, AC-753, AC-762).
+  - Đích đã có thư mục cùng tên: một hộp hỏi cho cả thư mục, chọn Merge and overwrite, Merge, skip existing hay Cancel (AC-754).
+  - Mỗi thư mục một hàng tiến độ (số tệp và %) có Cancel. Cancel dừng các tệp còn lại; tệp đã lên vẫn ở trên Host (AC-757).
+  - Trần mỗi thư mục: 2000 tệp, 2000 thư mục con, tổng 4 GB; quá trần thì báo ngay và không tải gì (AC-756).
+  - Chưa tải được tệp và thư mục có tên bắt đầu bằng dấu chấm (.env, .git…) cùng symlink trên Mac; Jig báo câu này sau mỗi lượt. Chọn qua Upload Folder… một thư mục chỉ có tệp ẩn thì màn không báo gì (AC-761, AC-763).
+  - Tên không dùng được, hay symlink trên Host nằm ở chỗ sẽ ghi: Jig từ chối cả thư mục, không ghi xuyên symlink (AC-755).
+  - Host PREPROD, PROD: gõ tên env một lần cho cả lượt. Nhật ký ghi một dòng mỗi thư mục, không có nội dung tệp (AC-759, AC-760).
+  - Không giữ bit thực thi của tệp trên Mac: script tải lên cần chmod +x lại trên Host.
+- SSH: hạn Phiên nhìn thấy được. Hạn mặc định vẫn 4 giờ tính từ lúc mở.
+  - Còn dưới 15 phút: hàng tab và cửa sổ tách hiện giờ còn lại kèm nút Extend (AC-764).
+  - Phiên tự đóng: màn nói lý do (hết hạn, hay terminal cuối đã thoát) kèm nút Reopen. Khi hết hạn, cửa sổ tách ở lại để hiện lý do. Tự bấm Disconnect hay End on Host thì không báo (AC-765).
+  - Hộp Extend hiện giờ kết thúc mới; sớm hơn giờ đang có thì nói rõ và hỏi lại (AC-766).
+  - Nhật ký ghi mỗi lần gia hạn, kèm giờ kết thúc cũ và mới (AC-767).
+
+### Sửa
+- SSH: sau khi mở lại Jig, giờ còn lại của Phiên đang chạy đúng với hạn thật của Phiên (AC-768).
+
+## [2.4.5] - 2026-12-22
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Sửa
+- Waiting: MR vừa merge hay đóng không hiện lại do lượt đọc cũ; Close đọc lại đúng MR đó; Merge hay Close ở màn Git làm Waiting đọc lại GitLab (AC-738, AC-739, AC-750).
+- Git: ngăn kéo MR đọc lại khi mở, không hiện bản cũ (AC-748).
+- Jenkins: Refresh ngay sau Trigger, Auto-approve, Replay, Restart hay trả lời gate đọc bảng Status mới, không gộp lượt đọc cũ (AC-739, AC-744).
+- Jenkins: một job trả 403 không còn tạm ngừng cả cụm khi token vẫn hợp lệ; token nạp trước khi đọc song song; Replay plan lỗi lạ ở một build chỉ hỏng build đó (AC-742, AC-743).
+- Argo: Why? đọc lại sau khi đổi token, không giữ kết quả của token cũ (AC-741).
+- Secrets: dò profile lỗi lạ chỉ hỏng profile đó; kiểm phiên SSO lỗi không kẹt tới lượt sau; Compare with code báo lỗi đọc được thay «1» (AC-740).
+- Nhiều màn chờ cùng một lượt đọc bị lỗi: mỗi màn nhận lỗi riêng, vết lỗi không lẫn nhau (AC-745).
+- SSH: terminal (tmux, PTY, ttyd) và các lệnh ssh chạy ngầm (đọc tệp, cây thư mục, chạy lệnh từ xa) không còn mang biến môi trường của app Jig (PYTHONPYCACHEPREFIX, JIG_SO, DEVOPS_TOOL_HOME, JIG_SKILLS); tmux đã chạy từ bản cũ được dọn các biến đó trước khi mở phiên (AC-747).
+
+### Bảo mật
+- SECURITY.md ghi rủi ro bytecode Python để ngoài app không được ký (AC-746).
+
 ## [2.4.4] - 2026-12-21
 
 ### Cài đặt

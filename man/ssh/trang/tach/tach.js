@@ -34,6 +34,38 @@ const baoApp = m => {
 };
 // Tên tab như ở cửa sổ chính: tên đặt, không thì Terminal N theo thứ tự trong cả Phiên.
 const tenTab = (k, i) => (i < 0 ? '' : k.tabs[i].ten || 'Terminal ' + (i + 1));
+// AC-765: Phiên hết hạn thì cửa sổ ở lại với lý do (terminal tự biến mất đúng là điều người dùng báo lỗi); ⌘W, nút đỏ hay Close Window mới đóng.
+// Ba tên này nằm trong JIG.ssh vì AC-313 không cho thêm tên toàn cục.
+const JIG = {
+  ssh: {
+    hetHan: false,
+    dongCua: () => {
+      if (!baoApp({ lam: 'dong', host: TH, tab: TT, ly: 'time limit' })) window.close();
+    },
+    ketHetHan: giu => {
+      if (xong) return;
+      xong = JIG.ssh.hetHan = true;
+      boXt(TH);
+      const cau = 'Session on ' + TH + ' reached its time limit.';
+      $('#dau').dataset.kieu = 'vua';
+      $('#tt').textContent = 'Time limit reached';
+      $('#gio').hidden = $('#them').hidden = true;
+      bao(
+        cau +
+          (giu === true
+            ? ' Programs keep running in tmux on the Host.'
+            : giu === false
+              ? ' Programs that were not in tmux on the Host have stopped.'
+              : '') +
+          ' Reopen the Host in the main window.',
+        true,
+      );
+      $('#ve').textContent = 'Close Window';
+      $('#ve').title = '';
+      $('#ve').onclick = JIG.ssh.dongCua;
+    },
+  },
+};
 // Hết: tab đã thoát, Phiên đã ngắt hay End on Host. Không nối lại nữa; app đóng cửa sổ, ngoài app thì để câu báo.
 const ketThuc = cau => {
   if (xong) return;
@@ -54,7 +86,10 @@ const apDung = k => {
   const p = PHIEN[TH];
   if (!p) {
     // Cầu vừa khởi động lại: phiên tmux còn (giu) thì chờ terminal tự nối lại, không đóng
-    if (!GIU.includes(TH)) ketThuc(daThay ? 'The Session on ' + TH + ' ended.' : TH + ' is not open in Jig.');
+    // AC-765: chỉ hết hạn mới ở lại; thoát shell, Disconnect, End on Host thì đóng như trước. Cầu cũ không có dong_vi thì cũng như trước.
+    const d = daThay && (k.dong_vi || []).find(v => v.host === TH);
+    if (!GIU.includes(TH) && d && d.ly === 'het_han') JIG.ssh.ketHetHan(d.giu);
+    else if (!GIU.includes(TH)) ketThuc(daThay ? 'The Session on ' + TH + ' ended.' : TH + ' is not open in Jig.');
     return true;
   }
   const i = (p.tabs || []).findIndex(t => t.id === TT);
@@ -74,6 +109,7 @@ const apDung = k => {
   $('#dau').title = chuPhien(t);
   $('#gio').hidden = !t.it;
   $('#gio').textContent = t.gio;
+  $('#them').hidden = !t.it;
   if (!XT[TH]) {
     taoXt(TH, { url: p.url, tabs: [{ id: TT, dang: true }] }, true);
     XT[TH].el.classList.add('hien');
@@ -101,6 +137,16 @@ const veChinh = () => {
   window.close();
 };
 $('#ve').onclick = veChinh;
+// AC-764: Extend ở cửa sổ phụ thêm một hạn như cũ của Phiên (han, ít nhất 15 phút) tính từ bây giờ; nút chỉ hiện khi còn dưới 15 phút nên không bao giờ rút ngắn.
+$('#them').onclick = async () => {
+  const b = $('#them');
+  b.disabled = true;
+  const r = await gui('/ssh/gia-han', { host: TH }).catch(() => ({ loi: 'Jig cannot be reached.' }));
+  b.disabled = false;
+  if (r.loi) return bao(r.loi, true);
+  bao('');
+  await nap();
+};
 // ── Đóng terminal (AC-189, Phương 18/11: «Tắt terminal, hỏi nếu đang chạy lệnh»). ⌘W và nút đỏ đóng tab như × ở cửa sổ chính, không trả tab về.
 // Cầu hỏi Host tab có đang chạy lệnh (/ssh/tab chay, hạn 1,5 s): shell rảnh thì đóng luôn; đang chạy lệnh hay không biết thì hỏi;
 // tab cuối của Phiên thì không đóng được, hỏi Disconnect như ở cửa sổ chính.
@@ -150,6 +196,7 @@ const tatTab = async () => {
 };
 let dangDong = false;
 const dongTerm = async () => {
+  if (JIG.ssh.hetHan) return JIG.ssh.dongCua();
   if (dangDong || HOI || xong) return;
   dangDong = true;
   const k = await gui('/ssh/tab', { host: TH, lam: 'chay', id: TT }).catch(() => ({ loi: '' }));

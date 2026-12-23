@@ -34,7 +34,7 @@ $(KT_MAN): kt/%:  # FR-215: test Python của từng màn (khai ở man/<màn>/t
 check-tinh:  # AC-687: phần tĩnh, tuần tự (định dạng, cú pháp)
 	$(CO_BIOME)
 	"$(BIOME)" format
-	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/dem_the_he.py tests/luong_cau.py tests/capnhat_appcast.py tests/phien_ban.py tests/pyc_cache.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
+	python3 -c "import ast,sys; [ast.parse(open(f,encoding='utf8').read(),f) for f in sys.argv[1:]]" $(PY) tests/bat_bien.py tests/dem_the_he.py tests/luong_cau.py tests/capnhat_appcast.py tests/phien_ban.py tests/pyc_cache.py tests/ssh_luu.py tests/ssh_cay.py tests/ssh_giu.py tests/ssh_su_kien.py tests/pty_cau.py tests/pty_mac_dinh.py tests/ui_kiem.py tests/cai_dat.py tests/cong_cu_moi.py tests/do_may.py tests/to_chuc.py tests/tach_cau.py tests/tach_fe.py tests/nguon_cau.py tests/sm_dien.py tests/sm_prod.py tests/bo_skill.py tests/goi_du.py tests/ket_noi.py tests/ma_tran.py tests/bo_vai.py tests/xac_nhan.py tests/hoi_claude.py tests/cho_toi.py tests/workspace.py tests/pham_vi.py tests/gop.py tests/git_quen_waiting.py tests/thay_doi.py tests/cum_prod.py tests/jenkins_bang.py tests/argo_commit.py tests/argo_why.py tests/argo_log.py tests/argo_xoa.py tests/argo_hoi.py tests/jk_argo_loi.py tests/e2e_jk_argo_kho.py tests/touch_id.py tests/skill_replay.py tests/chuyen_thu_muc.py tests/chuyen_thu_muc_loi.py tests/ranh_gioi.py tests/ranh_gioi_loi.py tests/chay_test.py tests/kiem_mau.py tests/kiem_icon.py tests/proto/so.py tests/check_song.py
 	node --check app/terminal_ime.js
 	node --check app/phim.js
 	for f in man/ssh/trang/js/*.js; do node --check $$f || exit 1; done
@@ -106,6 +106,8 @@ kt/tests/pham_vi.py:
 	python3 tests/pham_vi.py  # FR-133, FR-134: phạm vi Project ở cầu, 1 000 yêu cầu đồng thời (SM-W3), skill giả trên loopback
 kt/tests/gop.py:
 	python3 tests/gop.py  # FR-135 đến FR-137: trang và cửa sổ biết Project, workspace; đọc gộp, ghi tách ở cầu
+kt/tests/git_quen_waiting.py:
+	python3 tests/git_quen_waiting.py  # AC-748 (P4), AC-750: ghi MR ở Git làm Waiting đọc lại GitLab của Project, không chờ 300 s
 kt/tests/thay_doi.py:
 	python3 tests/thay_doi.py  # FR-53: thay đổi sắp duyệt (skill giả, runner giả)
 kt/tests/cum_prod.py:
@@ -168,6 +170,8 @@ kt/tests/check_song.py:
 	python3 tests/check_song.py  # AC-687: check song song giữ đủ tập test, test đỏ làm check đỏ
 kt/tests/sj_dau_phat_hanh.py:
 	python3 tests/sj_dau_phat_hanh.py  # AC-736: cổng phat-hanh đòi e2e khi nguồn trong scope đổi sau mốc
+kt/tests/mac_tai_cho.py:
+	python3 tests/mac_tai_cho.py  # AC-737: mac.py e2e/giao chạy tại chỗ trên Mac khi không đặt SAS_JIG_SSH/SAS_JIG_MAC
 kt/node-tests:
 	node --test tests/*.test.cjs
 kt/node-man:

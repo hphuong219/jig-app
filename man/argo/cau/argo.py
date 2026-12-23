@@ -563,7 +563,27 @@ def why(app: str, new: bool = False, doc: bool = False) -> dict:
         else:
             can_i_put(env, app, "delete", yes, ai=ai, dem=dem)  # AC-735: can-i của Why? vào đệm chung ngay lúc đọc, gắn đệm của token lúc đó; open_plan không nạp lại từ đệm Why? 10 s
         return out
+    if not out_app:
+        _why_stamp(app, env)
     return runner.memo(("argo-why-ngoai:" if out_app else "argo-why:") + app, 10, fetch, new)
+
+
+def _why_stamp(app: str, env: str) -> None:
+    """AC-741: tem đệm argo-why:<app> = (dict argo-cani hiện hành, danh tính). Đổi token (đăng nhập Argo, dán token: dict bị thay; Sign in PROD người khác:
+    danh tính đổi) thì tem khác lần trước → bỏ đệm Why? của app (tăng thế hệ khoá: lượt cũ đang chạy không ghi đệm, request này không gộp vào nó).
+    Tem nằm trong runner.memory (khoá argo-why-tem:<app>, như argo-cani) nên bỏ cùng đệm Project; tem vắng thì không bỏ đệm.
+    Ghi tem qua runner.memo(new=True) (D-129 L3: chỉ cau/runner.py ghi runner.memory); du_an.guard là RLock, thứ tự guard rồi _flights_lock đúng L5."""
+    with du_an.guard:  # như AC-734: chụp đệm can-i trước danh tính
+        cur = _cani()
+    ai = _who(env)
+    lock = "argo-why-tem:" + app
+    with du_an.guard:  # so và ghi tem trong một khối: hai request cùng lúc chỉ một cái bỏ đệm
+        old = runner.memory.get(runner.counter_lock(lock))
+        tem = old[1] if old and isinstance(old[1], tuple) and len(old[1]) == 2 else None
+        if tem is not None and (tem[0] is not cur or tem[1] != ai):
+            runner.delete_buffer("argo-why:" + app)
+        if tem is None or tem[0] is not cur or tem[1] != ai:
+            runner.memo(lock, float("inf"), lambda: (cur, ai), new=True)  # hàm không gọi gì ngoài: lượt dẫn xong ngay, _settle ghi (inf, (cur, ai))
 
 
 # AC-707 (FR-317): mở rộng một dòng chỉ đọc khoá AWS của ExternalSecret (GET /argo/vi-sao?phan=aws), không chạy Why?. Tọa độ ES (tên, ns, group, version) lấy từ

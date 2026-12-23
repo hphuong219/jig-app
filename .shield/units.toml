@@ -5336,8 +5336,8 @@ fr = []
 round_born = 1
 chu = "jig-svc-git"
 title = "Giảm gọi: e2e Git bỏ lượt Approve (đã gỡ ở 2.4.2)"
-scope = ["tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
-receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_wk.sh"
+scope = ["tests/e2e_git_midnight_mac.sh", "tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py", "man/git/README.md", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
+receipt_cmd = "python3 .sas-jig/shield/mac.py e2e tests/e2e_git_midnight_mac.sh"
 falsifier = "Xem docs/prds/prd-jig-giam-goi-2026-12-17/prd.md, mục AC-717; chi tiết plan/jig-svc-git.md"
 needs = ["machine"]
 
@@ -5697,3 +5697,320 @@ title = "Cổng sj_dau.py phat-hanh đòi biên bản e2e khi tệp nguồn tron
 scope = [".sas-jig/sword/sj_dau.py", "tests/sj_dau_phat_hanh.py", "docs/prds/prd-jig-giam-goi-2026-12-17/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-736 tests/sj_dau_phat_hanh.py"
 falsifier = "sj_dau.py ở bb7dc86: sj_dau_phat_hanh.py đỏ 4/8 (commit chỉ đổi nguon/aws/sm_boto.py không nhắc mã → cổng «✓ đủ điều kiện phát hành», không đòi e2e AC-901/AC-904); bỏ lọc tests/docs đỏ 3; xem docs/prds/prd-jig-giam-goi-2026-12-17/qc/AC-736.md"
+
+[[unit]]
+id = "AC-746"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+title = "SECURITY.md ghi rủi ro cache .pyc ngoài bundle không ký (PYTHONPYCACHEPREFIX, AC-501) — R-7 phương án A"
+scope = ["SECURITY.md", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 -c \"t=open('SECURITY.md',encoding='utf-8').read(); assert 'PYTHONPYCACHEPREFIX' in t and 'Rủi ro đã biết và chấp nhận' in t; print('ok AC-746')\""
+falsifier = "SECURITY.md không nhắc PYTHONPYCACHEPREFIX hay mục rủi ro đã biết: receipt exit 1 (HEAD 64ba2b9 đỏ)"
+
+[[unit]]
+id = "AC-745"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-loi"
+after = ["AC-730"]
+title = "Tech-debt R-3: người chờ single-flight ném bản chép riêng của lỗi lượt dẫn, from lỗi gốc; traceback lỗi gốc không nối khung luồng chờ"
+scope = ["cau/runner.py", "tests/dem_the_he.py", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-745 tests/dem_the_he.py"
+falsifier = "runner.py bản HEAD 64ba2b9: dem_the_he.py mục 12 đỏ 4 check (4 luồng cùng một đối tượng lỗi, __cause__ None, traceback lỗi gốc có khung nguoi_cho_745); xem docs/prds/tech-debt/qc/AC-745.md"
+
+[[unit]]
+id = "AC-737"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-qc"
+title = "mac.py chạy e2e/giao tại chỗ trên Mac khi không đặt SAS_JIG_SSH/SAS_JIG_MAC; vỏ e2e Git cho AC-717"
+scope = [".sas-jig/shield/mac.py", "tests/mac_tai_cho.py", "tests/e2e_git_midnight_mac.sh", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tests/mac_tai_cho.py"
+falsifier = "tests/mac_tai_cho.py với mac.py trước AC-737: ssh/rsync giả trong PATH bị gọi (rsync sang mac:, ssh chạy kịch bản), biên bản thiếu may=tai-cho, duoi không có dòng kịch bản, exit 3 bị ghi 0 → 8 HONG"
+
+[[unit]]
+id = "AC-738"
+chu = "jig-svc-cho"
+scope = ["man/cho/trang/cho.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-738 man/cho/tests/cho_midnight.test.cjs"
+falsifier = "cho.js bản HEAD trước AC (không GL_DONE, glSend không thêm khoá MR vào C.sending): lượt /cho/doc cũ về sau Merge/Close ok làm !3 hiện lại, số tab/rail/Dock tăng lại, poller đọc trong lúc gửi; receipt 7 hỏng, exit 1"
+
+[[unit]]
+id = "AC-739"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-cho"
+title = "Tech-debt Waiting phía cầu: Close đọc lại bằng mr_close_row (1 GET), bỏ delete_buffer(\"mr\") lặp, README bỏ Approve MR; answer OK bỏ đệm bang/bang:<env> theo mẫu (Jenkins P5)"
+scope = ["man/cho/cau/mr.py", "man/cho/cau/approve.py", "man/cho/README.md", "man/cho/tests/cho_duyet.py", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-739 man/cho/tests/cho_duyet.py"
+falsifier = "mr.py/approve.py ở 37fddcd: cho_duyet.py đỏ 3 ca AC-739 (Close gửi mr-mot đầy đủ; Refresh gộp lượt bang treo trước POST; answer OK trả đệm cũ); bỏ drop_table đỏ 2; bỏ đệm cả khi rc≠0 đỏ 1; delete_buffer không starts đỏ 2; xem qc/AC-739.md"
+
+[[unit]]
+id = "AC-744"
+chu = "jig-svc-jenkins"
+scope = ["man/jenkins/cau/jenkins.py", "nguon/jenkins/wf.py", "man/jenkins/tests/ghi_bo_dem_bang.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-744 man/jenkins/tests/ghi_bo_dem_bang.py"
+falsifier = "Bỏ drop_table() sau trigger/autoapprove trong run_batch hay _drop_table() trong wf.replay_run/restart_run: Refresh (status_table new=True) sau POST gộp vào lượt bang treo từ trước POST và nhận bảng cũ; ghi_bo_dem_bang.py đỏ"
+
+[[unit]]
+id = "AC-740"
+chu = "jig-svc-secret"
+scope = ["nguon/aws/sso.py", "nguon/aws/sm_boto.py", "doi_chieu_env.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-740 man/secret/tests/sm_mo_man.py man/secret/tests/sm_sso_mot_lan.py man/secret/tests/doi_chieu_song_song.py"
+falsifier = "Mã trước AC-740: lượt sts chủ ném để bản ghi treo ở _sts_bay (lần sau không ghi bản nhớ, _sts_run chạy 3 lần); probe ném lại ValueError/TypeError của một profile (không dòng {\"p\"}); die() của skill cho loi \"1\" ở cả main và main_node"
+
+[[unit]]
+id = "AC-741"
+type = "AC"
+fr = []
+round_born = 1
+chu = "jig-svc-argo"
+after = ["AC-735"]
+title = "Tech-debt: đệm Why? 10 s gắn tem token (argo-cani + danh tính); đổi token thì Why? kế đọc lại, lượt cũ không ghi đệm"
+scope = ["man/argo/cau/argo.py", "man/argo/tests/**", "docs/prds/tech-debt/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-741 man/argo/tests/argo_cani_luot.py"
+falsifier = "argo.py ở 3990aa4: argo_cani_luot.py đỏ 8 dòng AC-741 (Why? trả quyen_xoa của token cũ trong 10 s); bỏ so danh tính đỏ 2 ca PROD; memo tem không new=True đỏ 3; ghi thẳng runner.memory đỏ luong_cau L3; xem docs/prds/tech-debt/qc/AC-741.md"
+
+[[unit]]
+id = "AC-748"
+chu = "jig-svc-git"
+title = "Git: ngăn kéo MR đang mở đọc lại khi quay lại màn (P2); Merge/Close ở Git tăng gl.drop_gen của Project để Waiting đọc lại GitLab (P4); docstring nguon/gitlab (P6)"
+scope = ["man/git/trang/git.js", "man/git/cau/mr.py", "nguon/gitlab/client.py", "tests/git_quen_waiting.py", "man/git/tests/git_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-748 tests/git_quen_waiting.py man/git/tests/git_midnight.test.cjs && python3 tests/ranh_gioi.py"
+falsifier = "git.js/mr.py/client.py bản HEAD: quay lại màn khi ngăn kéo mở không gửi /git/mr/ds, /git/mr/xem, MR đã merge còn Open (2 test cjs đỏ); Merge/Close ở Git xong /cho/doc không đọc lại GitLab, MR còn trong Waiting (6 HONG); drop_gen không theo Project thì Project khác bị đọc lại"
+
+[[unit]]
+id = "AC-750"
+chu = "jig-svc-cho"
+title = "Waiting: đệm GitLab nhớ gl.drop_gen lúc đọc (chụp trước lượt đọc); Merge/Close ở màn Git làm /cho/doc kế đọc lại GitLab của đúng Project, không đợi 300 s"
+scope = ["man/cho/cau/board.py", "tests/git_quen_waiting.py", "man/cho/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-750 tests/git_quen_waiting.py"
+falsifier = "board.py bản HEAD: sau Close ở Git, /cho/doc trong 300 s vẫn còn MR đó; chụp drop_gen sau lượt đọc: Close chen giữa lượt đọc làm MR đã đóng ở lại Waiting"
+
+[[unit]]
+id = "AC-743"
+chu = "jig-svc-jenkins"
+scope = ["nguon/jenkins/waiting_read.py", "nguon/jenkins/wf_cfm.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-743 man/jenkins/tests/token_luong_chinh.py man/jenkins/tests/replay_song_song.py"
+falsifier = "Trên HEAD trước AC-743: luồng chen lúc skill đang đọc devops.env → doc all có loi.jenkins, replay-xem-nhieu SystemExit; api/json [1] một build → replay-xem-nhieu rc 1, Replay plan báo r1. Giữ: token ở biến, chưa có devops.env → không tạo tệp; bang_mot_vong compare y bản api/json."
+
+[[unit]]
+id = "AC-742"
+chu = "jig-svc-jenkins"
+scope = ["jenkins_cfm.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-742 man/jenkins/tests/jenkins_prod_tu_choi.py man/jenkins/tests/waiting_song_song.py"
+falsifier = "jenkins_cfm.py ở 991727b (403 luôn tạm ngừng, không hỏi /me): jenkins_prod_tu_choi đỏ 5 dòng AC-742, waiting_song_song đỏ 5; bỏ _ME_LOCK: đỏ ca 6 / pool (nhiều /me)"
+
+[[unit]]
+id = "AC-747"
+type = "AC"
+title = "SSH: tmux, PTY, ttyd và ssh chạy ngầm không mang biến môi trường của app Jig; dọn biến khỏi server tmux cũ trước khi mở phiên"
+fr = []
+round_born = 1
+chu = "jig-svc-ssh"
+scope = ["man/ssh/cau/remote_run.py", "man/ssh/cau/pty.py", "man/ssh/cau/terminal.py", "man/ssh/cau/finder.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_bien_app.py", "man/ssh/tests/TESTS", "tests/ssh_luu.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-747 man/ssh/tests/ssh_bien_app.py"
+falsifier = "mã trước AC: server tmux, pane, khung xem, ttyd, ssh ngầm mang PYTHONPYCACHEPREFIX/JIG_SO/DEVOPS_TOOL_HOME/JIG_SKILLS (đỏ 17); clean_env trả os.environ đỏ 14; bỏ scrub ở start_session/start_ttyd đỏ ca server cũ"
+
+[[unit]]
+id = "AC-762"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-loi"
+title = "Bảng chọn NSOpenPanel: input webkitdirectory chọn thư mục (tệp mờ); input thường giữ chọn tệp (thư mục mờ); multiple chuyển tiếp"
+scope = ["app/main.swift", "tests/bang_chon.swift", "tests/LOI"]
+receipt_cmd = "python3 tools/bien_lai.py AC-762 tests/bang_chon.swift"
+falsifier = "canChooseDirectories = false cứng (mã trước AC) → ca webkitdirectory đỏ; canChooseDirectories = true cứng → ca input thường đỏ; bỏ chuyển tiếp allowsMultipleSelection → ca multiple đỏ"
+
+[[unit]]
+id = "AC-751"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Explorer: Upload Folder… ngay sau Upload Files (menu hàng, nền, ⋯) bấm input webkitdirectory; app cũ thì báo cập nhật, không tải"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS", "man/ssh/tests/ssh_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-751 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "input không webkitdirectory → đỏ; mục chỉ ở ⋯ → đỏ; HEAD → đỏ"
+
+[[unit]]
+id = "AC-752"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Bảng chọn giữ cấu trúc: kiem đúng rel/co, /ssh/len vào duong/rel kèm X-Fa-Lo, 0 byte, NFD (tệp ẩn: AC-763)"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-752 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "làm phẳng X-Fa-Duong → đỏ; đổi thứ tự gửi → xanh"
+
+[[unit]]
+id = "AC-753"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Kéo thả thư mục: readEntries lặp tới lô rỗng (250 tệp đủ), thư mục rỗng, lẫn tệp hỏi env một lần, errorCallback không gửi nửa cây"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-753 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "readEntries một lần → chỉ 100 tệp, đỏ; toast skipped (HEAD) → đỏ"
+
+[[unit]]
+id = "AC-754"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Đích đã có: một hộp Cancel / Merge, skip existing / Merge and overwrite N; overwrite chỉ tệp trùng; Cancel không tao; cầu đòi chọn, từ chối xung đột tệp/thư mục"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-754 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "trang: bỏ hộp, X-Fa-De 1 mọi tệp, Cancel vẫn tao → đỏ; cầu: tao không đòi chọn, cho ghi đè mọi tệp → đỏ"
+
+[[unit]]
+id = "AC-755"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Tên hỏng chặn trước mọi lệnh ssh (trang và cầu); mọi symlink trong cây bị từ chối; link chen giữa chừng không kéo việc ghi ra ngoài"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-755 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "kiem bỏ -L, tao một lượt, bỏ so pwd -P với gốc, ghi xuyên link, tên 256 byte lọt → đỏ; viết lại phép thử -L giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-756"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Trần 2000 tệp / 2000 thư mục / 4 GiB chặn ở trang trước mọi lời gọi cầu và ở cầu trước mọi lệnh ssh; kéo thả dừng giữa lúc duyệt"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-756 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "trang: trần >= 2000, bỏ trần byte, trần chỉ sau khi duyệt → đỏ; cầu: bỏ trần 2000, trần byte lệch 1, bỏ BODY_MAX → đỏ"
+
+[[unit]]
+id = "AC-757"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Một hàng mỗi thư mục; Cancel abort XHR, không tệp nào sau Cancel, xong huy, toast Cancelled after k of n"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-757 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "vòng gửi không kiểm huy → đỏ"
+
+[[unit]]
+id = "AC-758"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Lô n tệp: 1 kiem + 1 tao + n /ssh/len + 1 xong; đọc lại cây ≤ ⌈t/5 s⌉ + 1, không sau mỗi tệp"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-758 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "đọc lại sau mỗi tệp → đỏ"
+
+[[unit]]
+id = "AC-759"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "kiem, tao, xong ở PREPROD/PROD phải gõ env, thiếu thì 0 lệnh ssh; mã lô PROD đi với host env thấp thì hết hạn"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/ssh_xac_nhan.py", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-759 man/ssh/tests/ssh_len_thu_muc.py man/ssh/tests/ssh_xac_nhan.py"
+falsifier = "bỏ typed_write ở route → đỏ; bỏ so host của mã lô → đỏ"
+
+[[unit]]
+id = "AC-760"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Một dòng SSH-LEN-TM mỗi lô (k/n files, bytes, overwritten, cancelled, abandoned, create folders failed một lần); không SSH-LEN từng tệp, không tên tệp, không nội dung"
+scope = ["man/ssh/cau/__init__.py", "man/ssh/cau/files.py", "man/ssh/tests/ssh_len_thu_muc.py", "tests/gia_ssh.py", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-760 man/ssh/tests/ssh_len_thu_muc.py"
+falsifier = "bỏ dòng ghi khi tạo hỏng → đỏ; tạo hỏng ghi mỗi lần → đỏ; lô vẫn ghi SSH-LEN từng tệp → đỏ; chữ nhật ký tiếng Việt cũ → tests/ssh_luu.py AC-32 đỏ"
+
+[[unit]]
+id = "AC-761"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Bỏ .DS_Store và ._* ở mọi cấp (bảng chọn, kéo thả); .env, .git, node_modules, ._ trơn vẫn lên"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-761 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "lọc mọi dotfile → đỏ; viết lại isJunk giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-763"
+type = "AC"
+fr = ["FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Mỗi lượt Upload Folder (bảng chọn, kéo thả; xong, Cancel, lỗi) nói tệp ẩn và symlink không được tải; không báo «no files»"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS", "tests/e2e_ssh_len_thu_muc_wk.sh"]
+receipt_cmd = "python3 tools/bien_lai.py AC-763 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "câu chỉ khi có tệp bị skip → đỏ; bỏ câu ở Cancel hay ở lỗi → đỏ; danh sách rỗng báo no files → đỏ"
+
+[[unit]]
+id = "AC-764"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Phiên còn dưới 15 phút: hàng tab và cửa sổ tách hiện giờ còn lại kèm Extend; gia hạn dài hơn thì mất và Phiên sống qua mốc cũ"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/trang/sh.css", "man/ssh/trang/tach/tach.html", "man/ssh/trang/tach/tach.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-764 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "ngưỡng 17 hay 14 phút → đỏ; tick không vẽ lại → đỏ; chỉ báo Host đang chọn → đỏ; gia hạn không đổi @jig_het trong tmux → đỏ; viết lại nearEnd giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-765"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Phiên đóng thì nói vì sao: hết hạn (theo dấu của bộ hẹn, không đoán giờ) khác thoát shell; tự Disconnect hay End on Host thì im; cửa sổ tách ở lại khi hết hạn"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/sh.css", "man/ssh/trang/tach/tach.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-765 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "đoán hết hạn theo giờ → đỏ; một chữ cho mọi lý do → đỏ; bỏ cờ tu_tat hay Disconnect vẫn ghi dong_vi → đỏ; không xoá dấu cũ lúc mở → đỏ; đổi tên tệp dấu → xanh"
+
+[[unit]]
+id = "AC-766"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Hộp Extend hiện giờ kết thúc mới; sớm hơn mốc đang có thì nói rõ và hỏi thêm, cả ở Set Session Timeout; số trống hay ngoài 0,25–24 không gửi"
+scope = ["man/ssh/trang/sh.js", "man/ssh/trang/sh-lib.js", "man/ssh/trang/sh.css", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-766 man/ssh/tests/ssh_han_phien.test.cjs"
+falsifier = "rút ngắn không hỏi → đỏ; không chặn số trống → đỏ; cầu từ chối mà vẫn báo extended → đỏ; bỏ suy từ con_phut của cầu cũ → đỏ"
+
+[[unit]]
+id = "AC-767"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Mỗi lần gia hạn thành công ghi đúng một dòng SSH-GIA-HAN host mốc-cũ mốc-mới; hỏng thì không ghi"
+scope = ["man/ssh/cau/sessions.py", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/TESTS", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-767 man/ssh/tests/ssh_han_phien.py"
+falsifier = "bỏ dòng ghi → đỏ; ghi cả khi tmux từ chối → đỏ; mốc cũ không đọc trước khi đổi → đỏ"
+
+[[unit]]
+id = "AC-768"
+type = "AC"
+fr = ["FR-324"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc được thì nói chưa biết và đọc lại mỗi 3 giây; bộ hẹn đọc hỏng không đè mốc đang có; Phiên mới mà bộ hẹn không đặt được mốc thì cầu đặt lại đúng mốc lúc mở"
+scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/js/phien.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
+falsifier = "đọc hỏng lúc nhận lại mà màn ghi 4 giờ → đỏ; bộ hẹn coi đọc hỏng là chưa có mốc, đè 8 giờ về 4 giờ → đỏ; không đọc lại hay đọc mỗi ảnh → đỏ; trang hiện số hay NaN khi het null → đỏ; bỏ -o khi đặt mốc → đỏ; đặt lại bằng hạn mới thay vì mốc lúc mở → đỏ; đọc lỗi coi là chưa có mốc → đỏ; viết lại điều kiện giữ hành vi → xanh"

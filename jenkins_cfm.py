@@ -130,12 +130,35 @@ def replay(log: list) -> None:
         set_pause(*x)
 
 
+_ME_LOCK = threading.Lock()  # AC-742: luồng pool cùng gặp 403 chỉ gửi một GET /me mỗi cụm
+_me_ok: dict = {}  # AC-742: {địa chỉ cụm: /me trả 200?}, nhớ trong tiến trình
+
+
 class Guarded:
     """FR-122: client của đúng một cụm. Mọi lời gọi mang URL tuyệt đối đi qua đây: client PROD chỉ được gọi dưới địa chỉ PROD,
     client nonprod không được gọi tới địa chỉ PROD riêng. Sai thì dừng trước khi gửi: token của cụm này không bao giờ tới cụm kia."""
 
     def __init__(self, jk, which: str, base: str):
         self._jk, self.cum, self._base = jk, which, base
+
+    def _me_ok(self, u) -> bool:
+        """AC-742: 403 có thể chỉ là thiếu quyền Read ở một thư mục hay job. Xác nhận bằng một GET {base}/me/api/json?tree=id
+        (thẳng qua client, không qua call nên không đệ quy, không chạm PAUSE_FILE), một lần mỗi tiến trình mỗi cụm; khoá để
+        pool chỉ gửi một /me. True: token đọc được cụm, không tạm ngừng. Mọi kết quả khác 200 (401/403/lỗi khác): cụm từ chối."""
+        base = self._base
+        if not base:
+            return False
+        me = base + "/me/api/json"
+        if isinstance(u, str) and u.split("?")[0].rstrip("/") == me:
+            return False  # chính /me bị từ chối: không hỏi lại
+        with _ME_LOCK:
+            if base not in _me_ok:
+                try:
+                    self._jk.get(me, "id")
+                    _me_ok[base] = True
+                except Exception:  # noqa: BLE001 — không xác nhận được thì giữ hành vi cũ: tạm ngừng cụm
+                    _me_ok[base] = False
+            return _me_ok[base]
 
     def wrong(self, u: str) -> bool:
         if self.cum == "prod":
@@ -159,7 +182,7 @@ class Guarded:
             try:
                 got = v(*a, **k)
             except J.HttpError as e:
-                if PAUSE and e.code in (401, 403):
+                if PAUSE and (e.code == 401 or e.code == 403 and not self._me_ok(a[0] if a else k.get("url"))):
                     set_pause(self._base, e.code)
                 raise
             set_pause(self._base, 0)

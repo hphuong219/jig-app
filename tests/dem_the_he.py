@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """dem_the_he.py — FR-318, AC-712, AC-730: đệm có thế hệ theo khoá (runner.memory, single_flight, _settle, _refresh).
 AC-730 (mục 11): bỏ đệm theo mẫu (delete_buffer starts/every, drop_memory) làm hỏng cả lượt đã xong func mà chưa _settle; clear() dọn _the_he (R-2).
+AC-745 (mục 12): người chờ của single-flight ném bản chép riêng của lỗi lượt dẫn, `from` lỗi gốc (R-3).
 
     python3 tests/dem_the_he.py
 
@@ -422,6 +423,112 @@ g5, g6 = gen("pay|r2-chua"), gen("tool|r2-chua")
 owner.forget("pay")
 check("drop_memory tăng thế hệ cả khoá Project chưa từng có trong đệm hay _flights", g5 is not None and gen("pay|r2-chua") > g5, [g5, gen("pay|r2-chua")], ma="AC-730")
 check("drop_memory(pay) không đổi thế hệ khoá của Project khác", gen("tool|r2-chua") == g6, [g6, gen("tool|r2-chua")], ma="AC-730")
+
+# ── 12. AC-745 (R-3): người chờ của single-flight ném bản chép riêng của lỗi lượt dẫn, `from` lỗi gốc; không nối khung
+# luồng mình vào __traceback__ của lỗi gốc. Lượt dẫn giữ ở Event cho tới khi mọi người chờ đã vào _single_flight (không trễ thật).
+import subprocess  # noqa: E402
+import traceback  # noqa: E402
+
+
+def nguoi_cho_745(k, func, r):
+    """Người chờ: tên hàm riêng để dò khung của luồng chờ trong traceback."""
+    try:
+        r["ra"] = runner.single_flight(k, 0, func)
+    except BaseException as e:  # noqa: BLE001
+        r["loi"] = e
+
+
+def dan_745(k, func, r):
+    try:
+        r["ra"] = runner.single_flight(k, 0, func)
+    except BaseException as e:  # noqa: BLE001
+        r["loi"] = e
+
+
+def bay_745(k, nem, n=3, func_cho=None):
+    """1 lượt dẫn (func chờ Event rồi gọi nem()) + n người chờ cùng khoá. Trả (r lượt dẫn, [r người chờ], số người chờ đã vào kịp)."""
+    vao, di = threading.Event(), threading.Event()
+    _mo.append(di)
+
+    def func_dan_745():
+        vao.set()
+        di.wait(CHO)
+        return nem()
+
+    rd: dict = {}
+    td = threading.Thread(target=dan_745, args=(k, func_dan_745, rd), daemon=True)
+    td.start()
+    vao.wait(CHO)
+    rc, tc = [], []
+    for _ in range(n):
+        r: dict = {}
+        t = threading.Thread(target=nguoi_cho_745, args=(k, func_cho or (lambda: {"v": "khong-duoc-goi"}), r), daemon=True)
+        t.start()
+        rc.append(r)
+        tc.append(t)
+    da_vao = sum(cho_toi(t, "wait") for t in tc)  # đã đứng ở f.done.wait: chắc là người chờ, không thành lượt dẫn
+    di.set()
+    for t in [td, *tc]:
+        t.join(CHO)
+    return rd, rc, da_vao
+
+
+def ten_khung(e) -> list:
+    return [f.name for f in traceback.extract_tb(e.__traceback__)] if isinstance(e, BaseException) else []
+
+
+def nem_value():
+    raise ValueError("x")
+
+
+rd, rc, da_vao = bay_745("ac745-value", nem_value)
+ld, lc = rd.get("loi"), [r.get("loi") for r in rc]
+check("ValueError: dựng được (3 người chờ đã đứng chờ lượt dẫn trước khi nó ném)", da_vao == 3 and isinstance(ld, ValueError), [da_vao, repr(ld)], ma="AC-745")
+check("ValueError: mỗi người chờ nhận ValueError('x') cùng kiểu, cùng args", all(type(e) is ValueError and e.args == ("x",) for e in lc), [repr(e) for e in lc], ma="AC-745")
+check("ValueError: lỗi người chờ đôi một khác đối tượng và khác lỗi lượt dẫn", len({id(e) for e in lc} | {id(ld)}) == 4, [id(ld)] + [id(e) for e in lc], ma="AC-745")
+check("ValueError: __cause__ của lỗi người chờ là lỗi lượt dẫn", all(e is not ld and getattr(e, "__cause__", None) is ld for e in lc),
+      [repr(getattr(e, "__cause__", None)) for e in lc], ma="AC-745")
+check("ValueError: traceback lỗi lượt dẫn không có khung của luồng chờ", ld is not None and "nguoi_cho_745" not in ten_khung(ld), ten_khung(ld), ma="AC-745")
+check("ValueError: traceback lỗi người chờ có khung luồng mình, không có khung func của lượt dẫn",
+      all("nguoi_cho_745" in ten_khung(e) and "func_dan_745" not in ten_khung(e) for e in lc), [ten_khung(e) for e in lc], ma="AC-745")
+
+
+class Loi2Doi(Exception):
+    def __init__(self, a, b):
+        super().__init__(a + b)
+
+
+def nem_2doi():
+    raise Loi2Doi("a", "b")
+
+
+rd, rc, da_vao = bay_745("ac745-2doi", nem_2doi)
+ld, lc = rd.get("loi"), [r.get("loi") for r in rc]
+check("kiểu __init__(a, b) (copy.copy ném TypeError): người chờ vẫn nhận Loi2Doi('ab') — lỗi gốc, hay bản chép `from` lỗi gốc — không TypeError",
+      da_vao == 3 and isinstance(ld, Loi2Doi) and all(type(e) is Loi2Doi and e.args == ("ab",) and (e is ld or e.__cause__ is ld) for e in lc),
+      [da_vao, repr(ld), [repr(e) for e in lc]], ma="AC-745")
+
+
+def nem_cpe():
+    raise subprocess.CalledProcessError(2, ["git", "x"], output="o", stderr="e")
+
+
+rd, rc, da_vao = bay_745("ac745-cpe", nem_cpe)
+ld, lc = rd.get("loi"), [r.get("loi") for r in rc]
+thuoc = lambda e: (type(e).__name__, getattr(e, "returncode", None), getattr(e, "cmd", None), getattr(e, "output", None), getattr(e, "stderr", None))
+check("CalledProcessError: người chờ giữ kiểu và returncode/cmd/output/stderr", da_vao == 3 and isinstance(ld, subprocess.CalledProcessError)
+      and all(thuoc(e) == ("CalledProcessError", 2, ["git", "x"], "o", "e") for e in lc), [thuoc(e) for e in lc], ma="AC-745")
+
+
+def nem_huy():
+    raise runner.Cancelled("huy")
+
+
+doc_lai = Nhanh({"v": "doc-lai"})
+rd, rc, da_vao = bay_745("ac745-huy", nem_huy, func_cho=doc_lai)
+check("AC-474 giữ: lượt dẫn ném Cancelled → người chờ (không bị huỷ) đọc lại, nhận giá trị, không nhận lỗi",
+      da_vao == 3 and isinstance(rd.get("loi"), runner.Cancelled) and all(r.get("ra") == {"v": "doc-lai"} and "loi" not in r for r in rc) and 1 <= doc_lai.goi <= 3,
+      [da_vao, repr(rd.get("loi")), rc, doc_lai.goi], ma="AC-745")
 
 for e in _mo:
     e.set()

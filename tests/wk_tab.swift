@@ -3,6 +3,12 @@
 // Dựng (tests/e2e_tab_wk.sh): chép thành main.swift, ghép đoạn tab-moi-nut của app/main.swift, swiftc -framework Cocoa -framework WebKit main.swift app.swift
 // Chạy: ./wk-tab <url> <src> <gia.js> [-AppleKeyboardUIMode 0] < kịch bản. Kịch bản theo dòng:
 //   js <biểu thức> | tab [n] | stab | space | cmd <chữ> <keyCode> [shift] | mui <trai|phai> | ngu <ms> | theme <light|dark> | chup <png> | het
+//   cho <ms> <biểu thức>: hỏi trang mỗi 20 ms tới khi biểu thức đúng (in "cho = true <ms>") hay hết giờ (in "cho = HET").
+//   chay <lệnh sh>: chạy một lệnh trên Mac, chờ xong rồi mới sang dòng sau (in "chay = <mã thoát>").
+//   chon <đường tuyệt đối>: câu trả lời của bảng chọn tệp kế tiếp (cần dựng với -D CHON và hàm cauHinhBangChon ghép từ khối bang-chon của main.swift).
+//   tha <đường tuyệt đối> <biểu thức ra "x,y" trong trang>: thả tệp hay thư mục vào điểm đó qua NSDraggingDestination của WKWebView (cũng cần -D CHON),
+//     pasteboard riêng, không đụng pasteboard kéo thả của máy; WebKit tự dựng dataTransfer và Entries như khi kéo từ Finder.
+//   WK_HET=<giây>: trần cả kịch bản (mặc định 120).
 //   tab/stab/space in một dòng "focus = <mô tả phần tử đang focus>" sau mỗi phím.
 import Cocoa
 import WebKit
@@ -14,7 +20,7 @@ let KEY_GIA = ProcessInfo.processInfo.environment["WK_KEY"] == "1"
 final class Win: NSWindow { override var canBecomeKey: Bool { true }; override var canBecomeMain: Bool { true }; override var isKeyWindow: Bool { KEY_GIA || super.isKeyWindow }; override var isMainWindow: Bool { KEY_GIA || super.isMainWindow } }
 let MO_TA = "(()=>{const a=document.activeElement;if(!a||a===document.body)return 'body';const t=a.tagName.toLowerCase();return t+(a.id?'#'+a.id:'')+(a.type&&t==='input'?'['+a.type+']':'')+'|'+(a.getAttribute('aria-label')||a.textContent||a.value||'').trim().slice(0,40)})()"
 final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
-  var win: Win!, web: WKWebView!, buoc: [String] = [], i = 0
+  var win: Win!, web: WKWebView!, buoc: [String] = [], i = 0, chonURL: URL?
   func applicationDidFinishLaunching(_ n: Notification) {
     let cfg = WKWebViewConfiguration(); cfg.websiteDataStore = .nonPersistent()
     let gia = try! String(contentsOfFile: GIA, encoding: .utf8)
@@ -23,6 +29,9 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     cfg.userContentController.addUserScript(WKUserScript(source: phim, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
     cfg.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
     web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 800), configuration: cfg); web.navigationDelegate = self
+    #if CHON
+    web.uiDelegate = self
+    #endif
     web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
     win = Win(contentRect: NSRect(x: -4000, y: -4000, width: 1280, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
     win.contentView = web; win.setFrameOrigin(NSPoint(x: -4000, y: -4000)); win.makeKeyAndOrderFront(nil); win.makeFirstResponder(web)
@@ -30,7 +39,7 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     buoc = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)!.split(separator: "\n").map(String.init)
     web.load(URLRequest(url: URL(string: URL_)!))
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { self.tiep() }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 120) { print("HET GIO"); exit(3) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + (Double(ProcessInfo.processInfo.environment["WK_HET"] ?? "") ?? 120)) { print("HET GIO"); exit(3) }
   }
   func phim(_ s: String, _ kc: UInt16, _ f: NSEvent.ModifierFlags = []) {
     for t in [NSEvent.EventType.keyDown, .keyUp] {
@@ -44,6 +53,14 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
       self.web.evaluateJavaScript(MO_TA) { v, _ in print("focus =", v ?? "nil"); fflush(stdout); self.baoFocus(con - 1, lam) }
     }
   }
+  func cho(_ x: String, _ tu: Date, _ han: Double) {
+    web.evaluateJavaScript("!!(\(x))") { v, _ in
+      let ms = Date().timeIntervalSince(tu) * 1000
+      if (v as? Bool) == true { print("cho = true", Int(ms)); fflush(stdout); return self.tiep() }
+      if ms > han { print("cho = HET", x.prefix(160)); fflush(stdout); return self.tiep() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { self.cho(x, tu, han) }
+    }
+  }
   func tiep() {
     guard i < buoc.count else { exit(0) }
     let d = buoc[i]; i += 1
@@ -51,6 +68,16 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     switch lenh {
     case "ngu": DispatchQueue.main.asyncAfter(deadline: .now() + Double(x)! / 1000) { self.tiep() }
     case "js": web.evaluateJavaScript(x) { v, e in print("js =", v ?? "nil", e.map { "\($0)" } ?? ""); fflush(stdout); self.tiep() }
+    case "cho": let q = x.split(separator: " ", maxSplits: 1).map(String.init); cho(q[1], Date(), Double(q[0])!)
+    case "chay":
+      DispatchQueue.global().async {
+        let c = Process(); c.executableURL = URL(fileURLWithPath: "/bin/sh"); c.arguments = ["-c", x]; try? c.run(); c.waitUntilExit()
+        DispatchQueue.main.async { print("chay =", c.terminationStatus); fflush(stdout); self.tiep() }
+      }
+    #if CHON
+    case "tha": let q = x.split(separator: " ", maxSplits: 1).map(String.init); tha(URL(fileURLWithPath: q[0]), q[1])
+    #endif
+    case "chon": chonURL = URL(fileURLWithPath: x, isDirectory: true); print("chon", x); fflush(stdout); tiep()
     case "tab": baoFocus(Int(x) ?? 1) { self.phim("\t", 48) }
     case "stab": baoFocus(1) { self.phim("\u{19}", 48, .shift) }
     case "space": baoFocus(1) { self.phim(" ", 49) }
@@ -65,6 +92,63 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
   }
 }
+#if CHON
+// FR-319: bảng chọn không hiện; đúng cấu hình của app áp lên NSOpenPanel thật từ tham số thật của WebKit, rồi trả URL của lệnh `chon`.
+// WebKit tự duyệt thư mục như khi người dùng bấm Open. Bảng mà cấu hình không chọn được loại của URL đó thì trả nil như bấm Cancel.
+extension D: WKUIDelegate {
+  func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler h: @escaping ([URL]?) -> Void) {
+    let o = NSOpenPanel(); cauHinhBangChon(o, p)
+    let u = chonURL; chonURL = nil
+    var thuMuc: ObjCBool = false
+    let co = u.map { FileManager.default.fileExists(atPath: $0.path, isDirectory: &thuMuc) } ?? false
+    let duoc = co && (thuMuc.boolValue ? o.canChooseDirectories : o.canChooseFiles)
+    print("bang = thu-muc:\(o.canChooseDirectories) tep:\(o.canChooseFiles) nhieu:\(o.allowsMultipleSelection) tra:\(duoc)"); fflush(stdout)
+    h(duoc ? [u!] : nil)
+  }
+  func tha(_ u: URL, _ x: String) {
+    web.evaluateJavaScript(x) { v, _ in
+      let q = ((v as? String) ?? "").split(separator: ",").compactMap { Double($0) }
+      guard q.count == 2 else { print("tha = không có điểm thả"); fflush(stdout); return self.tiep() }
+      let k = Keo(self.win, self.web.convert(NSPoint(x: q[0], y: self.web.isFlipped ? q[1] : self.web.bounds.height - q[1]), to: nil), u)
+      _ = self.web.draggingEntered(k)
+      // Tiến trình trang trả lời bất đồng bộ: hỏi lại như con trỏ còn đứng đó rồi mới thả
+      func hoi(_ n: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+          let op = self.web.draggingUpdated(k)
+          if n > 0 { return hoi(n - 1) }
+          let nhan = !op.isEmpty && self.web.prepareForDragOperation(k) && self.web.performDragOperation(k)
+          if !nhan { self.web.draggingExited(k) }
+          print("tha = \(nhan) op:\(op.rawValue)"); fflush(stdout); self.tiep()
+        }
+      }
+      hoi(5)
+    }
+  }
+}
+final class Keo: NSObject, NSDraggingInfo {
+  let cua: NSWindow, cho: NSPoint, pb = NSPasteboard.withUniqueName()
+  init(_ w: NSWindow, _ p: NSPoint, _ u: URL) {
+    cua = w; cho = p; super.init()
+    let ten = NSPasteboard.PasteboardType("NSFilenamesPboardType")
+    pb.declareTypes([ten, .fileURL], owner: nil); pb.setPropertyList([u.path], forType: ten); pb.setString(u.absoluteString, forType: .fileURL)
+  }
+  var draggingDestinationWindow: NSWindow? { cua }
+  var draggingSourceOperationMask: NSDragOperation { [.copy, .generic, .link] }
+  var draggingLocation: NSPoint { cho }
+  var draggedImageLocation: NSPoint { cho }
+  var draggedImage: NSImage? { nil }
+  var draggingPasteboard: NSPasteboard { pb }
+  var draggingSource: Any? { nil }
+  var draggingSequenceNumber: Int { 319 }
+  func slideDraggedImage(to p: NSPoint) {}
+  var draggingFormation: NSDraggingFormation = .default
+  var animatesToDestination = false
+  var numberOfValidItemsForDrop = 1
+  func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for v: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using b: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+  var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+  func resetSpringLoading() {}
+}
+#endif
 // WK_FKA=app: chạy đúng dòng main.swift dùng để bật Tab tới mọi phần tử (FR-58), để đo cách sửa trên cùng bộ lái.
 if ProcessInfo.processInfo.environment["WK_FKA"] == "app" { batTabMoiNut() }
 let a = NSApplication.shared; a.setActivationPolicy(.prohibited); let d = D(); a.delegate = d; a.run()

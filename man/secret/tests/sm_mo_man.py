@@ -8,6 +8,9 @@ Falsifier (sts giả: vá subprocess.run cho lệnh `who`, đếm tiến trình 
   (d) một /sm/fetch-mot đọc cai_dat.read_aws > 1 lần khi mọi profile còn hạn, > 2 lần khi có profile quá hạn;
   (e) profile gỡ khỏi ~/.aws/config vẫn hiện; đổi workspace vẫn hiện profile của workspace cũ (nhớ profiles() lọt sang request sau);
   (f) một profile treo tới trần STS_LIMIT chặn profile khác (E-S12).
+AC-740 (S-2), ca (g) (vá sso._sts_run trong tiến trình, điểm hẹn Event):
+  lượt sts chủ ném ngoại lệ mà bản ghi còn ở _sts_bay; sts(p) kế tiếp không ghi bản nhớ, lần ba vẫn chạy _sts_run;
+  lượt cũ ném sau khi lượt fresh thay chỗ mà gỡ mất bản ghi của lượt fresh.
 
     python3 man/secret/tests/sm_mo_man.py
 
@@ -273,6 +276,80 @@ try:
         print(f"     đo: một profile treo (trần {sso.STS_LIMIT} s), hai profile 1 s: {dt:.2f} s", flush=True)
         check("AC-701 E-S12", "profile treo không chặn profile khác: tổng < trần + 0,9 s, p2 p3 ok, p1 không ok",
               dt < sso.STS_LIMIT + 0.9 and st == {"p1": "expired", "p2": "ok", "p3": "ok"}, [dt, st])
+
+    # (g) AC-740 (S-2): lượt chủ ném không để bản ghi treo ở _sts_bay
+    _sts_run0 = sso._sts_run
+
+    class RunGia:
+        """Thay sso._sts_run: mỗi lần gọi lấy một việc trong hàng (ném, hay chờ Event rồi ném/trả). Đếm lời gọi."""
+        def __init__(self, viec):
+            self.viec, self.n, self.vao = list(viec), 0, []
+
+        def __call__(self, p):
+            i = self.n
+            self.n += 1
+            kieu, cho = self.viec[i] if i < len(self.viec) else ("ok", None)
+            vao = threading.Event()
+            self.vao.append(vao)
+            vao.set()
+            if cho is not None:
+                cho.wait(10)
+            if kieu == "nem":
+                raise RuntimeError("lỗi lạ")
+            return {"rc": 0, "arn": f"arn:{i}", "account": "1", "luc": time.time()}
+
+    try:
+        moi()
+        R = sso._sts_run = RunGia([("nem", None)])
+        try:
+            sso.sts("p1")
+            nem = False
+        except RuntimeError:
+            nem = True
+        check("AC-740", "(g) lượt chủ ném → sts(p) ném và _sts_bay không còn bản ghi của p", nem and "p1" not in sso._sts_bay, [nem, list(sso._sts_bay)])
+        r2 = sso.sts("p1")
+        check("AC-740", "(g) sts(p) kế tiếp mở lượt mới và ghi bản nhớ (sts_peek có, rc 0)", r2["rc"] == 0 and (sso.sts_peek("p1") or {}).get("rc") == 0, [r2, sso.sts_peek("p1")])
+        r3 = sso.sts("p1")
+        check("AC-740", "(g) lần ba trong STS_TTL lấy bản nhớ: không chạy _sts_run thêm (2 lần tổng)", R.n == 2 and r3["arn"] == r2["arn"], [R.n, r3])
+
+        # ca biên: lượt A (chủ) đang chạy, lượt fresh B thay chỗ, rồi A ném → bản ghi của B vẫn còn tới khi B xong
+        moi()
+        ea, eb = threading.Event(), threading.Event()
+        R = sso._sts_run = RunGia([("nem", ea), ("ok", eb)])
+        kq = {}
+
+        def chay_a():
+            try:
+                kq["a"] = sso.sts("p2")
+            except RuntimeError:
+                kq["a"] = "nem"
+
+        ta = threading.Thread(target=chay_a)
+        ta.start()
+        while len(R.vao) < 1:
+            time.sleep(0.005)
+        tb = threading.Thread(target=lambda: kq.update(b=sso.sts("p2", fresh=True)))
+        tb.start()
+        while len(R.vao) < 2:
+            time.sleep(0.005)
+        with sso._sts_lock:
+            ban_b = sso._sts_bay.get("p2")
+        ea.set()
+        ta.join(10)
+        with sso._sts_lock:
+            con_b = sso._sts_bay.get("p2")
+        check("AC-740", "(g) lượt cũ ném sau khi fresh thay chỗ: _sts_bay[p] vẫn là bản ghi của lượt fresh, chưa set",
+              kq.get("a") == "nem" and ban_b is not None and con_b is ban_b and not ban_b[0].is_set(), [kq.get("a"), ban_b is None, con_b is ban_b])
+        ew = threading.Thread(target=lambda: kq.update(w=sso.sts("p2")))  # người không fresh đến sau: gộp vào B hay đọc bản nhớ của B, không chạy thêm
+        ew.start()
+        eb.set()
+        tb.join(10)
+        ew.join(10)
+        check("AC-740", "(g) lượt fresh xong: ghi bản nhớ, gỡ bản ghi; người đến sau dùng kết quả của nó (2 lần _sts_run)",
+              (kq.get("b") or {}).get("rc") == 0 and (sso.sts_peek("p2") or {}).get("arn") == kq["b"]["arn"] and "p2" not in sso._sts_bay
+              and (kq.get("w") or {}).get("arn") == kq["b"]["arn"] and R.n == 2, [kq, R.n])
+    finally:
+        sso._sts_run = _sts_run0
 finally:
     (subprocess.run, cai_dat.read_aws, M.sm_ds.list_secrets, M.sm_ds.get_values, sm.start_compare, ex, M.confirm.typed, workspaces.active) = goc
     if ex is not None:

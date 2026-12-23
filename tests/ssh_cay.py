@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+import co_lap  # noqa: F401  nhật ký, ~/.config, socket tmux ở chỗ tạm; trước khi nạp cầu
 from nguon_cau import bridge_source  # mã cầu: vỏ devops_cau.py + gói cau/ + cau/trang/ (ADR-2)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

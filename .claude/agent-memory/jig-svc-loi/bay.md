@@ -40,3 +40,6 @@ metadata:
 - 2026-12-14 zsh không tách từ trong biến: đừng gói `git -c ...` vào $G.
 - 2026-12-21 [AC-730] Worktree agent được tạo từ main (c47e25a) dù đề bài nói từ release/x: kiểm `git log -1` rồi `git checkout -b <nhánh> <sha>` trước khi sửa.
 - 2026-12-21 [AC-730] Bỏ mục đơn lẻ khỏi runner._the_he là KHÔNG an toàn (thế hệ giảm → lượt cũ ghi lại); chỉ clear() dọn được vì _xoa_het mới phủ.
+- 2026-12-22 Hộp quyền khi mở Host SSH = Local Network, KHÔNG phải TCC: log show process nehelper/UserEventAgent, tìm «local network».
+- 2026-12-22 Quyền Local Network lưu theo bundle id; vn.jig.fork và Jig thật hỏi riêng. Máy có 2 bản fork cùng id: ~/Applications (17-12) và /Applications (22-12).
+- 2026-12-22 [AC-752] WebKit bỏ tệp tên `.` và symlink khi duyệt thư mục; nhưng URL tệp ẩn trả THÊM (h([A, A/.env]) hay pasteboard kéo thả bọc lại) thì trang nhận đủ, webkitRelativePath rỗng, đúng thứ tự. Đo macOS 15.7.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import copy
 import http.client
 import itertools
 import json
@@ -609,6 +610,19 @@ _flights: dict[tuple, _Flight] = {}  # (khoá, phiên bản Project, thế hệ)
 _flights_lock = threading.Lock()
 
 
+def _waiter_error(e: BaseException) -> BaseException:
+    """AC-745 (R-3): mỗi người chờ ném bản chép riêng của lỗi lượt dẫn: cùng kiểu, cùng `args`, traceback riêng,
+    không nối khung của luồng mình vào `__traceback__` của lỗi gốc. Chép không được (kiểu có `__init__` lạ) thì trả bản gốc."""
+    try:
+        c = copy.copy(e)
+        if type(c) is not type(e) or c is e or c.args != e.args:
+            return e
+    except Exception:
+        return e
+    c.__traceback__ = None
+    return c
+
+
 def single_flight(k: str, version: int, func):
     """Gộp lượt đọc trùng khoá (FR-226, AC-348): khoá đang có lượt đọc thì chờ lượt đó, không mở tiến trình con thứ hai.
     Trả giá trị thô của func, chưa qua kiểm Project hay ghi đệm: mỗi request tự kiểm theo phạm vi của nó.
@@ -642,7 +656,10 @@ def _single_flight(k: str, version: int, g: int, func):
             g = _gen(k)  # E-L3: đọc lại ở thế hệ hiện tại
             continue  # Cancel của người khác: mình chưa huỷ, đọc lại
         if f.error is not None:
-            raise f.error
+            err = _waiter_error(f.error)
+            if err is f.error:
+                raise err
+            raise err from f.error
         return f.value, g
     try:
         f.value = func()

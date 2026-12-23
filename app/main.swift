@@ -1731,8 +1731,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
 
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler h: @escaping ([URL]?) -> Void) {
         let o = NSOpenPanel()
+        // MARK: bang-chon (tests/bang_chon_mac.sh kiểm đoạn này)
+        // input webkitdirectory chỉ chọn thư mục; input tệp thường giữ như cũ (chọn tệp, thư mục mờ).
         o.allowsMultipleSelection = p.allowsMultipleSelection
-        o.canChooseDirectories = false
+        o.canChooseDirectories = p.allowsDirectories
+        o.canChooseFiles = !p.allowsDirectories
+        // MARK: het-bang-chon
         o.beginSheetModal(for: ws.cua(w)?.win ?? win) { h($0 == .OK ? o.urls : nil) }
     }
 

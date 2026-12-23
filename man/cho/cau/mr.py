@@ -25,8 +25,9 @@ def read_error(k: dict, done: str) -> dict | None:
 
 
 def close(pid: int, iid: int) -> dict:
-    """GHI: đóng đúng một MR (state_event=close, không merge, nhánh nguồn giữ nguyên) sau hộp danger. Đọc lại MR ngay trước khi gửi."""
-    k = gl.mr_row(pid, iid)
+    """GHI: đóng đúng một MR (state_event=close, không merge, nhánh nguồn giữ nguyên) sau hộp danger. Đọc lại MR ngay trước khi gửi:
+    AC-739 (P5): `mr_close_row`, một GET chi tiết (không approvals, không discussions); đủ trang_thai, repo, sha, url, nguon cho kiểm và Activity."""
+    k = gl.mr_close_row(pid, iid)
     if k.get("loi"):
         return {"loi": f"{k['loi']} Nothing was closed.", "kieu": k.get("kieu", "loi")}
     m = k.get("mr") or {}
@@ -35,8 +36,7 @@ def close(pid: int, iid: int) -> dict:
     rc, out = gl.close(pid, iid)
     activity.log_event("DONG-MR", m.get("repo", ""), "!%s" % iid, str(m.get("sha", ""))[:8], "rc=%s" % rc)
     activity.log_action("close-mr", activity.write_res(rc, out, "GitLab"), repo=m.get("repo", ""), doi_tuong=m.get("url") or "!%s" % iid, ref=str(m.get("sha", ""))[:8], ghi_chu=m.get("nguon", ""))
-    gl.drop_pages()
-    runner.delete_buffer("mr")
+    gl.drop_pages()  # gồm delete_buffer("mr") (AC-739: bỏ dòng gọi lặp)
     board.forget(du_an.code(), "gitlab")
     if rc == 0:
         return {"ok": True}

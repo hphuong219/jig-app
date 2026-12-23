@@ -59,6 +59,7 @@ final class WorkspaceGia {
     @discardableResult func open(_ u: URL) -> Bool { ra(["ngoai": u.absoluteString]); return true }
     func open(_ u: [URL], withApplicationAt a: URL, configuration c: NSWorkspace.OpenConfiguration, completionHandler h: ((NSRunningApplication?, Error?) -> Void)? = nil) { ra(["ngoai": "chrome"]) }
     func urlForApplication(withBundleIdentifier b: String) -> URL? { nil }
+    let notificationCenter = NotificationCenter()  // không nghe didWake thật của máy
 }
 final class LaGia {
     func canEvaluatePolicy(_ p: LAPolicy, error: NSErrorPointer) -> Bool { true }
@@ -96,8 +97,8 @@ final class UNUserNotificationCenter {
     func add(_ r: UNNotificationRequest) { ds.append(r); ra(["bao": r.content.title, "cua": r.content.userInfo["cua"] as? String ?? ""]) }
 }
 protocol SPUUpdaterDelegate: NSObjectProtocol {}
-enum SPUUpdateCheck { case updates }
-final class SPUUpdater { func checkForUpdates() {} }
+enum SPUUpdateCheck { case updates, updatesInBackground, updateInformation }
+final class SPUUpdater { let sessionInProgress = false, canCheckForUpdates = true; func checkForUpdates() {}; func checkForUpdatesInBackground() { ra(["capNhatNen": true]) } }
 final class SPUStandardUpdaterController { let updater = SPUUpdater(); init(startingUpdater: Bool, updaterDelegate: Any?, userDriverDelegate: Any?) {}; func startUpdater() {} }
 
 // ── Bộ lái ───────────────────────────────────────────────
