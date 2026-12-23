@@ -39,3 +39,4 @@
 - 2026-12-22 [FR-319] Đợt 1 cầu + đợt 2 trang xong (chưa commit, chờ QC): bàn giao ban-giao/dot1-cau.md, dot2-trang.md của PRD upload-folder.
 - 2026-12-22 [AC-763..767] Làm xong, chưa commit, chờ QC: ban-giao/AC-763.md (PRD upload-folder), ban-giao/AC-764-767.md (PRD han-phien).
 - 2026-12-22 [AC-768] Vòng 3 (Phiên mới mất mốc: cầu đặt lại) xong, chưa commit, chờ QC: ban-giao/AC-768.md (PRD han-phien).
+- 2026-12-23 [AC-769] Xong, QC ĐẠT. Nợ ở docs/prds/tech-debt.md: md nhiều chú thích HTML, link thường không target, heading không id.

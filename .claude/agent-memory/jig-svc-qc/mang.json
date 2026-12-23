@@ -92,10 +92,19 @@
    "den": "Test giả định môi trường của máy khác",
    "thu": "chạy với HOME và thư mục tạm; so đường dẫn, công cụ, biến môi trường hai máy",
    "dung": 2,
-   "sai": 0,
-   "lan_cuoi": "2026-12-21",
+   "sai": 1,
+   "lan_cuoi": "2026-12-23",
    "nguon": "bay.md [mac], [AC-717]",
-   "du_doan": []
+   "du_doan": [
+    {
+     "ca": "AC-456",
+     "ngay": "2026-12-23",
+     "tin": 30,
+     "ket_qua": "sai",
+     "nguoi_cham": "jig-lead",
+     "bang_chung": "Mac cũng đỏ trên cả Node 22 và 26, CI Linux có lần xanh (run 51221043640)"
+    }
+   ]
   },
   {
    "id": "dot-bien-con-sot",
@@ -143,11 +152,48 @@
    ],
    "den": "Kèm một đột biến giữ nguyên hành vi",
    "thu": "test phải còn xanh với đột biến đó",
+   "dung": 2,
+   "sai": 0,
+   "lan_cuoi": "2026-12-23",
+   "nguon": "MEMORY.md [luat]",
+   "du_doan": [
+    {
+     "ca": "AC-770",
+     "ngay": "2026-12-23",
+     "tin": 65,
+     "ket_qua": "dung",
+     "nguoi_cham": "jig-lead",
+     "bang_chung": "mã HEAD đỏ cả ba AC, 13 đột biến đỏ, bản đổi tên giữ hành vi xanh, mã đạt vòng đầu (qc/AC-770-772.md)"
+    }
+   ]
+  },
+  {
+   "id": "test-cho-trang-thai-chi-song-trong-mot-nhip-gia",
+   "loai": "nguyen-nhan",
+   "tu": "test Node có đồng hồ giả tăng tốc đỏ trên CI, xanh trên Mac",
+   "tu_khoa": [
+    "fastTimers",
+    "until",
+    "nhịp",
+    "CI",
+    "chập chờn"
+   ],
+   "den": "Test chờ trạng thái chỉ sống trong một nhịp giả, hỏi bằng until theo đồng hồ thật nên máy chậm bỏ lỡ",
+   "thu": "ghi thứ tự từng nhịp và từng lần vẽ; làm chậm vòng until hoặc CPU rồi xem có đỏ đúng dòng",
    "dung": 1,
    "sai": 0,
-   "lan_cuoi": "2026-12-21",
-   "nguon": "MEMORY.md [luat]",
-   "du_doan": []
+   "lan_cuoi": "2026-12-23",
+   "nguon": "ca AC-456",
+   "du_doan": [
+    {
+     "ca": "AC-456",
+     "ngay": "2026-12-23",
+     "tin": 55,
+     "ket_qua": "dung",
+     "nguoi_cham": "jig-lead",
+     "bang_chung": "80 lượt ghi vết: 52/52 lượt đỏ không hỏi lúc nhịp 3, 28/28 lượt xanh có; bản sửa đỏ 0/560 (qc/AC-456-ci.md)"
+    }
+   ]
   }
  ]
 }

@@ -1114,13 +1114,14 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
       const head = `<span class="sm-cc-svc"><b>${esc(r)}</b>${repoTag(n.nhan, n.ly_do)}</span><code class="faint sm-cc-commit">${esc(commit)}</code>`;
       if (skipOf(n) && !x) return `<div class="row sm-cc-row" data-repo="${esc(r)}" style="--i:${Math.min(i, 20)}">${head}<span class="faint sm-cc-wide">${esc(REPO_TAG[n.nhan][2])}</span></div>`;
       if (n.loi || !x) return `<div class="row sm-cc-row" data-repo="${esc(r)}" style="--i:${Math.min(i, 20)}">${head}<span class="sm-cc-wide"><span class="badge err">${esc(n.loi ? 'Could not pull code: ' + n.loi : (k.vang_key || []).includes(r) ? 'No key in the secret file' : 'No result')}</span></span></div>`;
-      return `<div class="row sm-cc-row" data-repo="${esc(r)}" style="--i:${Math.min(i, 20)}">${head}${chip(countOf(x, 'Must fix'), 'err')}${chip(countOf(x, 'Review'), 'warn')}${chip((x.khong_mac_dinh || []).length, 'warn')}<span class="mono faint">${(x.mac_dinh || []).length || '—'}</span><span class="mono faint">${(x.thua || []).length || '—'}</span><span class="mono">${x.so_ma} / ${x.so_env}</span><button class="btn ghost sm" data-cview aria-expanded="false">View</button></div>
+      return `<div class="row sm-cc-row" data-repo="${esc(r)}" style="--i:${Math.min(i, 20)}">${head}${chip(countOf(x, 'Must fix'), 'err')}${chip(countOf(x, 'Review'), 'warn')}${chip((x.khong_mac_dinh || []).length, 'warn')}<span class="mono faint">${(x.mac_dinh || []).length || '—'}</span><span class="mono faint">${(x.thua || []).length || '—'}</span><span class="mono">${x.so_ma} / ${x.so_env}</span><button class="btn ghost sm" data-cview aria-expanded="false">View</button>${missLine(x, (k.moi_thay || {})[r], k.luc)}</div>
         <div class="sm-cc-det" data-cdet="${esc(r)}" hidden></div>`;
     });
     res.innerHTML = `<div class="sm-sum sm-cc-sum stagger">${tile(many((r) => k.dich[r] && countOf(k.dich[r], 'Must fix')), 'Services to fix', 'err')}${tile(many((r) => !k.dich[r] && !skipOf(k.nguon[r])), 'Services missing a key or failed', 'err')}${tile(cross, 'Cross-service mismatches', 'err')}${tile(many((r) => k.dich[r] && countOf(k.dich[r], 'Review')), 'Services to review', 'warn')}${tile(repos.reduce((s, r) => s + ((k.dich[r] || {}).khong_mac_dinh || []).length, 0), 'Fields not set, code has no default', 'warn')}</div>
       ${(k.ghi_chu || []).length ? `<p class="faint sm-fl-note" data-cnote role="status">${esc(k.ghi_chu.join(' '))}</p>` : ''}
       <div class="card"><div class="row head sm-cc-row"><span>Service</span><span>Commit</span><span>Must fix</span><span>Review</span><span>No default</span><span>Has default</span><span>Extra</span><span>Code reads / env has</span><span></span></div><div class="list stagger">${rows.join('')}</div></div>
       <div class="card card-pad sm-cc-cross"><h3>Cross-service checks</h3>${(k.kiem_cheo || []).map((x) => { const bad = x.startsWith(BAD_MARK); return `<div class="sm-cc-x"><span class="badge ${bad ? 'err' : 'warn'}">${bad ? 'mismatch' : 'review'}</span><span>${esc(x.slice(2))}</span></div>`; }).join('') || '<p class="faint">No mismatches.</p>'}${(k.khong_co_ma || []).length ? `<p class="faint">${k.khuon ? 'In the secret but not in the compared repos: ' : 'In the secret but not in the services: '}${esc(k.khong_co_ma.join(', '))}</p>` : ''}</div>`;
+    res.querySelectorAll('[data-cmore]').forEach((b) => { b.onclick = () => { b.parentNode.querySelectorAll('.sm-cc-m[hidden]').forEach((x) => { x.hidden = false; }); b.remove(); }; });
     res.querySelectorAll('[data-cview]').forEach((b) => { b.onclick = () => {
       const r = b.closest('[data-repo]').dataset.repo, det = res.querySelector(`[data-cdet="${CSS.escape(r)}"]`), open = det.hidden;
       if (open && !det.innerHTML) det.innerHTML = codeDetail(k, r);
@@ -1153,6 +1154,23 @@ const CODE_GROUPS = [['Must fix', 'bat_buoc_thieu', 'Required but missing'], ['M
   ['Review', 'bat_buoc_canh_bao', 'Required by code, missing (warning, does not block)'], ['Review', 'mac_dinh_local_canh_bao', 'Code default only works locally (warning, does not block)'],
   ['Info', 'nguon_ngoai', 'Supplied externally, not checked'], ['Info', 'mac_dinh', 'Has a default in code, no need to set'], ['Info', 'thua', 'In the secret, not read by code'],
   ['Info', 'khai_khong_doc', 'In .env.example, not found in code'], ['Info', 'doc_khong_khai', 'Read in code, not in .env.example']];
+// AC-772: tên key mã đọc mà secret chưa có, ngay trên hàng của service. Mỗi nhãn một cột của bảng; nhóm và nhãn chi tiết theo CODE_GROUPS (cùng bộ nhóm với MISSING_GROUPS của cầu).
+// Không tính biến cấp từ nguồn ngoài và biến runtime Go tự đọc (mọi service Go đều có): secret không thiếu chúng.
+const MISSING = [['Must fix', 'err', ['bat_buoc_thieu', 'mac_dinh_local']],
+  ['Review', 'warn', ['bat_buoc_canh_bao', 'mac_dinh_local_canh_bao', 'thieu_so_tham_chieu', 'khong_mac_dinh', 'bi_mat_rong', 'co_dieu_kien']], ['Has default', '', ['mac_dinh']]];
+const MISS_MAX = 8, GO_RUNTIME = '(chosen by the Go runtime)';
+function missLine(x, seen = {}, now = '') {
+  const label = (key) => CODE_GROUPS.find((g) => g[1] === key)[2];
+  const parts = MISSING.map(([lvl, c, keys]) => {
+    const l = keys.flatMap((key) => (x[key] || []).filter((v) => !String(v).endsWith(GO_RUNTIME)).map((v) => ({ name: String(v).split(' ')[0], tip: label(key) })));
+    if (!l.length) return '';
+    const at = (v) => seen[v.name] || '', fresh = (v) => !!now && at(v) === now;
+    l.sort((a, b) => at(b).localeCompare(at(a)) || a.name.localeCompare(b.name)); // key mới thấy gần nhất lên trước
+    const max = Math.max(MISS_MAX, l.filter(fresh).length), rest = l.length - max; // key mới của lượt này không bao giờ bị rút gọn
+    return `<span class="sm-cc-mg"><span class="badge ${c}">${lvl}</span>${l.map((v, i) => `<span class="sm-cc-m" data-tip="${esc(v.tip)}"${i < max ? '' : ' hidden'}><code>${esc(v.name)}</code>${fresh(v) ? '<span class="badge info">new</span>' : ''}</span>`).join('')}${rest > 0 ? `<button class="btn ghost sm" type="button" data-cmore>+${rest} more</button>` : ''}</span>`;
+  }).join('');
+  return parts && `<div class="sm-cc-miss"><span class="faint">Read by code, not set in the secret</span>${parts}</div>`;
+}
 const BAD_MARK = '\u274c'; // dấu «lệch» ở đầu câu kiểm chéo của cầu (jig_check); trang không vẽ ký tự này, chỉ đọc nó
 const countOf = (x, lvl) => CODE_GROUPS.filter((g) => g[0] === lvl).reduce((s, g) => s + (x[g[1]] || []).length, 0);
 

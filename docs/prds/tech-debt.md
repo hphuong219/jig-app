@@ -45,3 +45,8 @@ Cập nhật 2026-12-22: đợt 1 xong AC-737..746, 748, 750 (release/2.4.4). Ch
 - Test chập chờn: `tests/ssh_giu.py`, `tests/argo_log.py`; `tests/tach_cau.py` đỏ (mốc b1f37e6 không có); `pty_cau` AC-186 dưới bash 3.2.
 - Nợ test Midnight: AC-197/200/202, AC-207, FR-107, FR-110.
 - Skill Jenkins `token()` gọi `tokens()` trong pool khi chưa có devops.env và key không ở biến → tạo devops.env mẫu (có từ trước AC-743). Sửa phải đụng skill (D-131) — Authority quyết (tech-debt/ban-giao/AC-743.md).
+- 2026-12-23 [AC-769] SSH Preview: tệp .md lặp rất nhiều chú thích HTML (`a<!--x-->` 20.000 lần, 176 KB) làm màn đứng 1–3 giây, chậm bậc hai ở bước WebKit phân tích HTML, có sẵn từ trước 2.4.7. Cỡ S, jig-svc-ssh.
+- 2026-12-23 [AC-769] SSH Preview: link Markdown thường `[x](https://…)` không có target nên bấm không mở ra trình duyệt; heading không có id nên mục lục `#…` không nhảy. Có sẵn từ trước. Cỡ S, jig-svc-ssh.
+- 2026-12-23 [AC-770] Compare: gặp lời gọi có tên giống key env mà không nhận ra hàm thì hiện «có thể là env, chưa nhận ra», thay vì im lặng bỏ qua. Authority chọn để sau 2.4.7. jig-svc-secret.
+- 2026-12-23 [AC-771] Compare còn sót 3 key của marketplace-web: MKT_TEMP_STORE_ROUTE, MARKETPLACE_S9_GALLERY_MAX_ITEMS, MARKETPLACE_S9_GALLERY_MAX_VIDEOS (kiểu đọc khác). jig-svc-secret.
+- 2026-12-23 [cổng] `.sas-jig/shield/mac.py` tep_giao chỉ đọc dòng `cp` của build-app.sh, không thấy man/ và nguon/ (chép bằng rsync): e2e chạy trước khi đổi man/ vẫn báo «khớp mã». `phat-hanh` phải dùng `--tu <commit squash bản trước trên main>`. jig-svc-qc.

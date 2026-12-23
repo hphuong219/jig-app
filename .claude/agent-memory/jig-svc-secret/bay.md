@@ -34,3 +34,9 @@
 - 2026-12-21 [S-1] Song song nhiều Session cùng sso-session lúc access token hết hạn → mỗi luồng CreateToken cùng refreshToken; nếu AWS xoay vòng thì luồng thua «sso». Cache botocore ghi nguyên tử (không phải tệp dở).
 - 2026-12-21 [S-1] Shell của Bash tool là zsh: `$x` không tách từ; vòng `for x in "0 -5"` dùng hàm run "$@" hoặc ${=x}.
 - 2026-12-21 [AC-732] Song song nhiều Session boto cùng sso-session lúc token hết hạn = đua refreshToken; làm mới qua _am_token (flock, ~/.config/fa-cau/sso-khoa) trước pool.
+
+## Bộ quét env (kiem_env)
+- 2026-12-23 [AC-770] Đổi bộ quét thì đo trước/sau trên ~/.cache/fa-cau/nguon theo sha của doi-chieu/*/sit.main.json: key mất, mặc định và kiểu của key cũ phải y nguyên.
+- 2026-12-23 [AC-770] Hàm bọc tổng quát nhận cả `number`, `boolEnv`…: chỉ gán kiểu cho key mới nhận, không thì REDIS_* đổi kiểu theo.
+- 2026-12-23 [AC-772] Mọi service Go đều có GOMAXPROCS/GOGC/GOMEMLIMIT và nguon_ngoai trong kết quả: danh sách «thiếu» phải loại chúng, không thì hàng nào cũng hiện.
+- 2026-12-23 [AC-772] Service Go có hơn 40 key có mặc định: danh sách rút gọn xếp ABC là giấu key mới → xếp theo moi_thay.

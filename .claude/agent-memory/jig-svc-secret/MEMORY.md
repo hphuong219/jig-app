@@ -15,6 +15,7 @@
 - PROD: không còn phiên; value che, chép tệp sang tệp → prod.md
 - Hold to reveal đã bỏ (D-GH-4); đừng dựng lại → quyet-dinh.md
 - Song song boto theo profile cùng sso-session: làm mới token một lần trước pool → bay.md
+- Đổi kiem_env: đo trước/sau trên 12 repo đã kéo, key cũ không được đổi → bay.md
 
 ## Chỉ mục
 - `quyet-dinh.md` — quyết định Authority/lead còn hiệu lực; mở trước khi đề xuất AC.
@@ -30,3 +31,4 @@
 - [?] 2026-12-01 [D-76 PROD] locate PROD chạy nền khi Project khai PROD mà Setup chưa gán — chưa quyết; có thể còn áp vào Midnight.
 - [?] 2026-12-08 Q-S1..Q-S4 chờ Authority; mã 15-12 cho thấy đã chốt (null khi iam từ chối, AC-385, AC-394, AC-392) → hỏi lead rồi xoá.
 - [?] 2026-12-03 [D-GH-4 A4] gate PROD cho chép field thường và /sm/truong ĐỂ SAU; AC-385/AC-394 có vẻ đã thay → hỏi lead rồi xoá.
+- [?] 2026-12-23 [AC-771] marketplace-web còn sót MKT_TEMP_STORE_ROUTE, MARKETPLACE_S9_GALLERY_MAX_* (tham số `env = process.env`, hàm bọc web); đã báo lead, chờ quyết.

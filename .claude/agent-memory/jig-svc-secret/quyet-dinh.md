@@ -6,3 +6,4 @@
 - 2026-12-03 [D-GH-4] /sm/so-env ghi một dòng Activity «compare-env».
 - 2026-12-08 [PLAN] Authority: phiên LÀM không chạy AWS thật, chỉ aws/boto3 giả.
 - 2026-12-08 [AC-392] Lead chốt giữ route /sm/do, /sm/day-lap dù trang 1.22 đã gỡ → hop-dong.md.
+- 2026-12-23 [AC-770..772] Authority gật: nhận env theo thân hàm bọc, bí danh web, và hiện tên key mới (cả key có mặc định) ngay trên bảng Compare.

@@ -6,6 +6,8 @@ Quét mã:
     cộng các gói `classforme.vn/shared/...` mà service import (bắc cầu) — DB, Redis, stream, log… —
     cả bảng {"TEN", "mặc định", …} trong shared; stream theo shared/redisstream/topology.go;
     cờ ditru (`ditru.CoLopHoc` → MIGRATE_LOPHOC_SANG_ORD); biến runtime Go (GOMAXPROCS · GOGC · GOMEMLIMIT).
+    Hàm bọc đặt tên khác (`co.Co("X", false)` với co là shared.DocCo, closure `doc("X", …)`): nhận theo THÂN hàm có đưa
+    tham số tên vào Getenv/LookupEnv, không theo tên hàm (AC-770).
     Gọi qua MustEnv ⇒ BẮT BUỘC. Đọc mặc định rỗng rồi `if x == "" { return lỗi }` ⇒ BẮT BUỘC;
     `if <cờ ditru> && x == ""` / MustEnv · `.BatBuoc()` (REDIS_HOST) trong `if <cờ>` ⇒ BẮT BUỘC KHI CỜ BẬT:
     env nào đặt cờ = true mà thiếu biến ⇒ ❌.
@@ -16,7 +18,7 @@ Quét mã:
   · Kiểm chéo trong một env: cờ MIGRATE_*/ACN_*_DA_CHOT bằng nhau trên mọi target đọc · JENKINS_* STF = INT ·
     CFM_STREAM_*_EVENTS bằng nhau · Redis của stream chung một chỗ · INTERNAL_SERVICE_TOKEN bằng nhau (so băm) ·
     SVC_<X>_URL trỏ đúng service, đúng env.
-  · Web: process.env.X · process.env["X"] · import.meta.env.X.
+  · Web: process.env.X · process.env["X"] · import.meta.env.X, và bí danh `const e = import.meta.env` rồi e.X (AC-771).
 Đọc env: file JSON định dạng aws-sm (`[{secret_key, secret_value}]`) hoặc thư mục `<service>.env` (KEY=VALUE).
 
 Dùng:
@@ -146,16 +148,117 @@ def skip(p):
     return p.name.endswith("_test.go") or ".test." in p.name or ".spec." in p.name
 
 
+# ---- hàm bọc việc đọc env (AC-770) và bí danh của object env (AC-771): theo khối lệnh, không theo tên ----
+OLD_FN = ("env", "basepath", "lookup")  # tên hàm mà GO_RE đã nhận; hàm bọc loại này không xét lại
+PASS_NAME = re.compile(r"(?:etenv|ookupEnv|EnvBool|MustEnv)\(\s*[A-Za-z_]")  # có chỗ đưa một biến (không phải chuỗi) vào hàm đọc env
+SHARED_IMPORT = re.compile(r'^\s*(?:import\s+)?(?:(\w+)\s+)?"classforme\.vn/(?:[a-z0-9-]+/)?shared(/[a-z0-9_/]+)?"', re.M)
+GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\*?(\w+)\s*\)\s*)?(\w+)\s*\(", re.M)
+GO_TYPED = re.compile(r"\b(?:var\s+)?(\w+)\s*:?=\s*(?:&\s*)?(?:new\(\s*)?(?:(\w+)\.)?(\w+)\s*[{)]|\bvar\s+(\w+)\s+\*?(?:(\w+)\.)?(\w+)")
+COMPUTED = object()  # có mặc định nhưng không đọc được giá trị từ mã
+WEB_ALIAS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(process\.env|import\.meta\.env)\b(?!\s*(?:\?\.|[.\[]))")
+
+
+def _source(s):
+    from doc_env_node import Tep  # bộ quét chuỗi/chú thích/ngoặc; chỉ nạp khi có hàm bọc hay bí danh. Đọc được cả Go
+    return Tep("", s)
+
+
+def _nearest(scopes, name, at):
+    """Khai báo của `name` có hiệu lực ở vị trí `at`: khối trong cùng thắng. (có khai không, khai là gì)."""
+    hit = [(a, what) for n, a, b, what in scopes if n == name and a <= at < b]
+    return (True, max(hit, key=lambda h: h[0])[1]) if hit else (False, None)
+
+
+def _go_func(t, i):
+    """Hàm Go có danh sách tham số mở ngay trước i → ([(tên, kiểu)], kiểu trả, đầu thân, cuối thân); không có thân thì None."""
+    close, params, kind = t.dong_ngoac(i), [], ""
+    for a, b in reversed(t.tach(i, close)):  # `k, def string`: tên không kèm kiểu lấy kiểu của tên sau
+        name_, _, own = t.ma[a:b].strip().partition(" ")
+        kind = own.strip() or kind
+        params.insert(0, (name_, kind))
+    j = t.bo_trang(close + 1)
+    end = t.dong_ngoac(j + 1) + 1 if t.ma[j:j + 1] == "(" else j
+    brace = t.ma.find("{", end)
+    if brace < 0 or "\n" in t.ma[end:brace]:
+        return None
+    return params, t.ma[close + 1:brace].strip(), brace + 1, t.dong_ngoac(brace + 1)
+
+
+def _go_reader(t, fn):
+    """Hàm đưa tham số tên của nó vào Getenv/LookupEnv → {names: vị trí tham số tên, default: vị trí mặc định, kind}; không phải thì None."""
+    if not fn:
+        return None
+    params, result, a, b = fn
+    body = t.ma[a:b]
+    names = [i for i, (n, kind) in enumerate(params) if kind == "string"
+             and re.search(rf"(?:(?:[Gg]etenv|[Ll]ookupEnv|EnvBool)\(\s*|MustEnv\(\s*[\w.]+\s*,\s*){re.escape(n)}\s*[,)]", body)]
+    if not names:
+        return None
+    kind = ""
+    if re.match(r"\(?\s*(?:\w+\s+)?bool\b", result):
+        exact = re.search(r'case "true":', body) and re.search(r'case "false":', body)
+        kind = "flag" if exact and not re.search(r"ToLower|EqualFold|TrimSpace|ParseBool", body) else "bool"
+    elif "ParseDuration(" in body:
+        kind = "duration"
+    elif re.search(r"\b(?:Atoi|ParseInt)\(", body):
+        kind = "int"
+    return {"names": names, "default": names[-1] + 1 if names[-1] + 1 < len(params) else None, "kind": kind}
+
+
+def _go_default(t, x):
+    """Đối số mặc định → chuỗi như mã viết, hay COMPUTED. Hằng khai cùng tệp thì lấy giá trị của hằng."""
+    simple = r'"[^"\n]*"|true\b|false\b|-?\d+\s*\*\s*time\.\w+|-?\d+(?![\w.])'
+    if re.fullmatch(r"[A-Za-z_]\w*", x) and x not in ("true", "false"):
+        found = set(re.findall(rf"(?m)^\s*(?:const\s+)?{x}\s*=\s*({simple})\s*$", t.ma))
+        x = found.pop() if len(found) == 1 else ""
+    return x.strip('"') if re.fullmatch(simple, x) else COMPUTED
+
+
+def expand_aliases(s):
+    """AC-771: `const e = import.meta.env` … `e.VITE_X` → `import.meta.env.VITE_X`, chỉ trong khối khai `e` và không bị khai đè."""
+    if not WEB_ALIAS.search(s):
+        return s
+    t, scopes = _source(s), []
+    for m in WEB_ALIAS.finditer(t.ma):
+        if t.la_ma(m.start()):
+            scopes.append((m.group(1), m.end(), t.dong_ngoac(m.end()), m.group(2)))
+    for name_ in {x[0] for x in scopes}:
+        n = re.escape(name_)
+        for m in re.finditer(rf"\b(?:const|let|var)\s+(?:{n}(?![\w$])|[\[{{][^=;]*?(?<![\w$.]){n}(?![\w$])[^=;]*=)", t.ma):
+            if t.la_ma(m.start()) and not WEB_ALIAS.match(t.ma, m.start()):
+                scopes.append((name_, m.start(), t.dong_ngoac(m.end()), None))
+        # tham số: `e => …`, `(a, e) => …`, `function f(e) {…}`, `catch (e) {…}`
+        for m in re.finditer(rf"(?<![\w$.]){n}\s*=>|\([^()]*(?<![\w$.]){n}(?![\w$.])[^()]*\)\s*(?::[^=;{{}}()]+)?(=>|\{{)", t.ma):
+            if not t.la_ma(m.start()) or re.search(r"\b(?:if|for|while|switch|with)\s*$", t.ma[max(0, m.start() - 12):m.start()]):
+                continue
+            j = m.end() if m.group(1) == "{" else t.bo_trang(m.end())
+            if m.group(1) != "{" and t.ma[j:j + 1] == "{":
+                j += 1
+                end = t.dong_ngoac(j)
+            else:
+                end = t.dong_ngoac(j) if m.group(1) == "{" else t.het_bieu_thuc(j)
+            scopes.append((name_, j, end, None))
+    out, last = [], 0
+    names = "|".join(re.escape(n) for n in sorted({x[0] for x in scopes}))
+    for m in re.finditer(rf"(?<![\w$.])({names})\s*(?:(?:\?\.|\.)\s*([A-Z_][A-Z0-9_]*)(?![\w$])|(?:\?\.)?\s*\[\s*[\"']([A-Z_][A-Z0-9_]*)[\"']\s*\])", t.ma):
+        src = _nearest(scopes, m.group(1), m.start())[1] if t.la_ma(m.start()) else None
+        if src:
+            out += [s[last:m.start()], f"{src}.{m.group(2) or m.group(3)}"]
+            last = m.end()
+    return "".join(out) + s[last:]
+
+
 class Scan:
     def __init__(self, repo):
         self.repo = pathlib.Path(repo).expanduser()
         if not (self.repo / "srcroot").is_dir():
             sys.exit(f"❌ {self.repo} has no srcroot/ — point --repo at the classforme-viper root")
         self._shared = {}
+        self._reader = {}  # thư mục gói Go -> {(kiểu nhận, tên hàm): cách đọc}
         self.condition = {}  # target -> biến MustEnv nằm trong nhánh if/else (bắt buộc có điều kiện)
         self.by_flag = {}  # target -> {MIGRATE_X: biến bắt buộc khi cờ bật}
         self.default = {}  # target -> {biến: mặc định trong mã}
-        self.kind = {}  # target -> {biến: bool|duration|int}
+        self.kind = {}  # target -> {biến: bool|flag|duration|int}; flag: chỉ đúng `true`/`false` (shared.DocCo)
         self.implicit = {}  # target -> {biến: lý do mã vẫn chạy khi không đặt}
         self.stream_tg = set()  # target import redisstream
         tick = self.repo / "srcroot/shared/demsan/demsan.go"
@@ -288,6 +391,82 @@ class Scan:
                     required_set.add("REDIS_HOST")
         return required_set, ctl, by_key
 
+    def _readers(self, directory):
+        """Hàm và phương thức bọc việc đọc env của một gói Go."""
+        if directory not in self._reader:
+            found = self._reader[directory] = {}
+            for f in self._file(directory, recurse=False) if directory.is_dir() else []:
+                s = f.read_text(errors="ignore")
+                if not PASS_NAME.search(s):
+                    continue
+                t = _source(s)
+                for m in GO_FUNC.finditer(t.ma):
+                    r = None if any(k in m.group(2).lower() for k in OLD_FN) else _go_reader(t, _go_func(t, m.end()))
+                    if r:
+                        found[(m.group(1) or "", m.group(2))] = r
+        return self._reader[directory]
+
+    def _wrapped(self, f, live):
+        """AC-770: [(biến, mặc định | None | COMPUTED, kiểu)] từ lời gọi hàm bọc. Hàm phải tra ra được khai báo: closure cùng khối, hàm cùng gói,
+        hàm của gói shared, hay phương thức của biến mang kiểu có phương thức đọc env."""
+        own, pkgs = self._readers(f.parent), {}
+        for alias, path in SHARED_IMPORT.findall(live):
+            pkgs[alias or path.split("/")[-1] or "shared"] = self._readers(self.repo / "srcroot/shared" / path.lstrip("/"))
+        names = {n for r in (own, *pkgs.values()) for _, n in r}
+        if PASS_NAME.search(live):
+            names |= {n for n in re.findall(r"\b(\w+)\s*:?=\s*func\(", live) if not any(k in n.lower() for k in OLD_FN)}
+        call = re.compile(r"(?<![\w.])(?:(\w+)\.)?(" + "|".join(sorted(names)) + r")\s*\(") if names else None
+        if not call or not call.search(live):
+            return []
+        t, scopes = _source(live), []  # scopes: (tên, từ, tới, cách đọc của closure | (gói, kiểu) của biến | None)
+
+        def typed(pkg, kind):
+            r = pkgs.get(pkg, {}) if pkg else own
+            return (r, kind) if any(k == kind for k, _ in r) else None
+
+        def add(name_, at, what):
+            line = t.ma[t.ma.rfind("\n", 0, at) + 1:at]
+            if re.search(r"\b(?:if|for|switch)\s[^{]*$", line):  # khai trong đầu if/for/switch: chỉ sống tới hết khối đó
+                brace = t.ma.find("{", at)
+                end = t.dong_ngoac(brace + 1) if brace >= 0 else at
+            else:
+                end = t.dong_ngoac(at)
+            scopes.append((name_, 0 if re.match(r"var\s", line + t.ma[at:at + 4]) else at, end, what))  # biến của gói dùng được cả trước chỗ khai
+
+        for m, at in t.tim(GO_TYPED):  # trước vòng `:=` chung: cùng vị trí thì khai báo có kiểu thắng
+            g = [m.group(k) for k in range(1, 7)]
+            add(g[0] or g[3], at, typed(g[1] or g[4], g[2] or g[5]))
+        for m, at in t.tim(r"([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:="):
+            for name_ in re.split(r"\s*,\s*", m.group(1)):
+                add(name_, at, None)
+        for m, at in [*t.tim(GO_FUNC), *t.tim(r"\bfunc\s*\(")]:  # tham số (và biến nhận) của hàm, closure
+            fn = _go_func(t, at + m.end())
+            for name_, kind in fn[0] if fn else ():
+                pkg, _, k = kind.lstrip("*").rpartition(".")
+                scopes.append((name_, fn[2], fn[3], typed(pkg, k)))
+            left = re.search(r"\b(\w+)\s*:?=\s*$", t.ma[max(0, at - 80):at])
+            if left:
+                scopes.append((left.group(1), at, t.dong_ngoac(at), _go_reader(t, fn)))
+        out = []
+        for m, at in t.tim(call):
+            who, fn_name = m.group(1), m.group(2)
+            if who:
+                declared, what = _nearest(scopes, who, at)
+                r = what[0].get((what[1], fn_name)) if isinstance(what, tuple) else None if declared else pkgs.get(who, {}).get(("", fn_name))
+            else:
+                declared, what = _nearest(scopes, fn_name, at)
+                r = what if isinstance(what, dict) else None if declared else own.get(("", fn_name))
+            if not r:
+                continue
+            i = at + m.end()
+            args = [t.ma[a:b].strip() for a, b in t.tach(i, t.dong_ngoac(i))]
+            for j in r["names"]:
+                name_ = re.fullmatch(NAME_RE, args[j]) if j < len(args) else None
+                if name_:
+                    d = r["default"]
+                    out.append((name_.group(1), _go_default(t, args[d]) if d is not None and d < len(args) else None, r["kind"]))
+        return out
+
     def _go(self, files, table=False):
         read, required, imp, correct_flag, condition = set(), set(), set(), set(), set()
         by_flag = {}
@@ -341,13 +520,22 @@ class Scan:
                             break
             call = r'[\w.]*\(\s*(?:[\w.]+\s*,\s*)?"([A-Z][A-Z0-9_]{2,})"'
             for n in re.findall(r'\bEnvBool\(\s*"([A-Z][A-Z0-9_]+)"', live):
-                extra_item["kieu"][n] = "bool"
+                extra_item["kieu"].setdefault(n, "bool")
             for n in re.findall(r"ParseDuration\(\s*(?:strings\.TrimSpace\()?" + call, live) \
                     + re.findall(r'\bdocThoiLuong\([^,]+,[^,]+,\s*"([A-Z][A-Z0-9_]+)"', live) \
                     + re.findall(r'\bDocNhip\(\s*"([A-Z][A-Z0-9_]+)"', live):
                 extra_item["kieu"][n] = "duration"
             for n in re.findall(r"Atoi\(\s*(?:strings\.TrimSpace\()?" + call, live):
                 extra_item["kieu"][n] = "int"
+            for name, defaults, kind in self._wrapped(f, live):
+                fresh = name not in read  # key cách cũ đã nhận thì giữ nguyên kiểu như trước, trừ cờ chặt
+                read.add(name)
+                if defaults is COMPUTED:
+                    extra_item["ngam"].setdefault(name, "computed in code")
+                elif defaults is not None:
+                    extra_item["mac_dinh"][name] = extra_item["mac_dinh"].get(name) or defaults
+                if kind == "flag" or kind and fresh and name not in extra_item["kieu"]:
+                    extra_item["kieu"][name] = kind
             if not table:
                 b2, d2, t2 = self._by_condition(live, {m or "" for m in IMPORT_RE.findall(s)})
                 required |= b2
@@ -406,7 +594,7 @@ class Scan:
         for f in (self.repo / WEB[target]).rglob("*"):
             if not f.is_file() or f.suffix not in {".ts", ".tsx", ".js", ".mjs", ".cjs"} or skip(f):
                 continue
-            s = strip_comments(f.read_text(errors="ignore"))
+            s = expand_aliases(strip_comments(f.read_text(errors="ignore")))
             for m in WEB_RE.finditer(s):
                 found.add(next(g for g in m.groups() if g))
             found |= set(WEB_DYN.findall(s))
@@ -456,7 +644,7 @@ def read_env(source):
         except Exception:
             v = None
         if isinstance(v, dict):
-            out[target_name(it["secret_key"])] = {k: ("" if x is None else str(x)) for k, x in v.items()}
+            out[target_name(it["secret_key"])] = {k: ("" if x is None else str(x).lower() if isinstance(x, bool) else str(x)) for k, x in v.items()}
     return out
 
 
@@ -496,10 +684,12 @@ def check(env_name, env, reference, code, selected, external_source, q):
             "mac_dinh_local": [], "gia_tri_sai": [],
         }
         defaults, kind, implicit = q.default.get(t, {}), q.kind.get(t, {}), q.implicit.get(t, {})
-        for k in sorted(has):
+        for k in sorted(has | {k for k in empty if kind.get(k) == "flag" and str(v[k])}):  # cờ chặt: chỉ dấu cách cũng là giá trị sai
             x = str(v[k]).strip()
             reason = None
-            if kind.get(k) == "bool" and x.lower() not in BOOL_OK:
+            if kind.get(k) == "flag" and str(v[k]) not in ("true", "false"):
+                reason = "only true or false is accepted (lowercase, no spaces)"
+            elif kind.get(k) == "bool" and x.lower() not in BOOL_OK:
                 reason = "not a bool (true/false, 1/0, yes/no, on/off)"
             elif kind.get(k) == "duration" and not DUR_RE.fullmatch(x):
                 reason = "not a Go duration (e.g. 1s, 500ms, 10m)"

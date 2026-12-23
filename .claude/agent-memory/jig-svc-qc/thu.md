@@ -20,3 +20,5 @@
 - 2026-12-22 [e2e] Lượt phát hành: HOME tạm (symlink .cache/jig, cfm-bmv/bug-sheet/node_modules/playwright-core → ~/.npm/_npx/9833c…), THU_NHA=1; Chrome headless riêng cổng 9222 --use-mock-keychain. Bản _npx/3d55… bị cụt.
 - 2026-12-22 [e2e] capnhat, pyc_mac cần HOME thật (app dùng NSHomeDirectory); sao lưu ~/Library/Caches/Jig/pyc quanh bài. capnhat_mang không Keychain: CA=402,403,404,406,633,634,636,638, ≈ 12 phút.
 - 2026-12-22 [phat-hanh] Sau commit bump, sj_dau phat-hanh lấy chính nó làm mốc: chạy --tu <commit bản trước>.
+- 2026-12-23 [AC-769] Kiểm trang SSH trên WebKit mà không sshd/tmux: cầu trong tiến trình + status_snapshot giả + wk_tab.swift, ~10 s. Mẫu man/ssh/tests/ssh_md_loc.py; đột biến: scratchpad/ac769/bt.py.
+- 2026-12-23 [AC-456] Test Node đỏ riêng trên CI: chạy 32 bản song song + 24 tiến trình đốt CPU, bằng Node 22 (bản CI) tải từ nodejs.org vào scratchpad; mẫu ac456/lap.py, db.py. Đỏ được trên Mac trong 1 phút.

@@ -22,3 +22,6 @@
 ## AWS giả qua HTTP (không gọi AWS thật)
 - 2026-12-21 [S-1] Chạy sm_boto.py thật với HOME giả + AWS_ENDPOINT_URL=http://127.0.0.1:<cổng> (botocore 1.44 nhận cho sso, sso-oidc, sts, secretsmanager). Venv: ~/Library/Application Support/Jig/devops/.venv.
 - 2026-12-21 [S-1] Mẫu fake_aws.py/chay.sh (xoay refresh token, trễ CreateToken) xem /tmp/jig-svc-secret-xet.md; scratchpad có thể mất.
+
+## Repo giả cho bộ quét
+- 2026-12-23 [AC-770] Repo giả phải chép shared/env.go thật (có DocCo); thiếu định nghĩa thì co.Co("X") cố ý không được nhận.

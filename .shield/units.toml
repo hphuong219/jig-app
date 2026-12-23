@@ -6014,3 +6014,47 @@ title = "Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc đ�
 scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/js/phien.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
 falsifier = "đọc hỏng lúc nhận lại mà màn ghi 4 giờ → đỏ; bộ hẹn coi đọc hỏng là chưa có mốc, đè 8 giờ về 4 giờ → đỏ; không đọc lại hay đọc mỗi ảnh → đỏ; trang hiện số hay NaN khi het null → đỏ; bỏ -o khi đặt mốc → đỏ; đặt lại bằng hạn mới thay vì mốc lúc mở → đỏ; đọc lỗi coi là chưa có mốc → đỏ; viết lại điều kiện giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-769"
+type = "AC"
+fr = ["FR-325"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Preview Markdown chỉ giữ thẻ, thuộc tính, link trong danh sách cho phép; form có ô trùng tên thuộc tính DOM không làm hỏng Preview; link https target=_blank giữ target kèm rel; thẻ lạ hay form lặp tới sát 1 MB không làm treo màn"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_md_loc.py", "man/ssh/tests/TESTS", "tests/wk_tab.swift"]
+receipt_cmd = "JIG_CAN_WK=1 python3 tools/bien_lai.py AC-769 man/ssh/tests/ssh_md_loc.py"
+falsifier = "java&#9;script: còn href → đỏ; form có input childNodes làm ném lỗi, mất chữ hay còn onclick → đỏ; https target=_blank mất target → đỏ; bỏ kiểm namespace → đỏ; nhận form bằng localName → đỏ; Range dùng chung hay không gom chữ (treo màn) → đỏ; về cha sai khi hết con → đỏ; viết lại giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-770"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Compare with code nhận env đọc qua shared.DocCo và qua hàm cục bộ đưa tham số tên vào Getenv/LookupEnv, đúng mặc định và kiểu; DocCo chỉ nhận đúng true hay false"
+scope = ["kiem_env.py", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-770 man/secret/tests/sm_env_boc.py"
+falsifier = "co.Co(X, false), X vắng mà không ở Has a default → đỏ; X có trong tệp mà ra «not read by code» → đỏ; X=1, TRUE hay thừa dấu cách mà không báo Invalid value → đỏ; hàm Co, doc không đọc env mà tên bị tính → đỏ; đổi tên hàm trong bộ quét → xanh"
+
+[[unit]]
+id = "AC-771"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Compare with code nhận bí danh const e = import.meta.env và process.env ở web, chỉ trong khối khai và không bị khai đè"
+scope = ["kiem_env.py", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-771 man/secret/tests/sm_env_boc.py"
+falsifier = "e.VITE_X có trong tệp mà ghi «not read by code» → đỏ; bỏ process.env → đỏ; e là tham số, lỗi của catch, biến khai đè hay đối tượng khác mà bị tính → đỏ"
+
+[[unit]]
+id = "AC-772"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Bảng Compare hiện ngay tên key mã đọc mà secret chưa có, bắt buộc khác có mặc định, key mới từ lượt so trước lên đầu có nhãn new, danh sách dài rút gọn, không value"
+scope = ["man/secret/cau/sm.py", "man/secret/cau/key_moi.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_dien.test.cjs", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-772 man/secret/tests/sm_dien.test.cjs man/secret/tests/sm_env_boc.py"
+falsifier = "không thấy tên key có mặc định trên hàng → đỏ; key có mặc định mang nhãn Must fix → đỏ; service đủ key mà có dòng thừa → đỏ; không rút gọn, hay rút gọn mất key mới → đỏ; không escape tên → đỏ; cầu không ghi mốc hay làm mới mốc cũ → đỏ; đổi tên hàm, lớp CSS → xanh"
