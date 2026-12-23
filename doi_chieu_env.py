@@ -36,6 +36,7 @@ SOURCE = Path(os.environ.get("CAU_NGUON", "~/.cache/fa-cau/nguon")).expanduser()
 GITLAB_GROUP = "aehtechx/agentic-development/classforme/classforme-viper"
 CODE_EXTS = {".go", ".ts", ".tsx", ".js", ".mjs", ".cjs"}
 KEEP_DAYS = 14
+POOL = 8  # D-126: GitLab ≤ 8 lời gọi đồng thời (AC-704)
 
 
 def step(s: str) -> None:
@@ -124,6 +125,11 @@ def pull_node(gl, repo: str, path: str, trial: list[str], project: str) -> dict:
     return {"repo": repo, "loi": "No ref found: " + ", ".join(trial)}
 
 
+def skill_dung(repo: str) -> str:
+    """AC-740 (S-7): loi của repo khi skill Jenkins dừng (die → SystemExit); câu thật của die() đã ra stderr của tiến trình."""
+    return f"The Jenkins skill stopped while reading {repo}."
+
+
 def main_node(v: dict, gl) -> dict:
     import doc_env_node as N
     import khuon_env as KE
@@ -135,11 +141,13 @@ def main_node(v: dict, gl) -> dict:
         repo, trial = item
         try:
             return pull_node(gl, repo, (v.get("gitlab") or {}).get(repo) or "", trial, project)
-        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:
+        except SystemExit:  # AC-740 (S-7): die() của skill chỉ hỏng repo đó; str(SystemExit(1)) là "1" → câu đọc được
+            return {"repo": repo, "loi": skill_dung(repo)}
+        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:  # D-130
             return {"repo": repo, "loi": str(e)[:200]}
 
     step("Pulling code from GitLab")
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(POOL) as ex:
         source = list(ex.map(one, v["ref"].items()))
     step("Reading env variables in Node code")
     ban = {n["repo"]: KE.tu_node(N.doc(n["dir"]), n["repo"], (repos.get(n["repo"]) or {}).get("khuon") or "node") for n in source if "loi" not in n}
@@ -189,11 +197,13 @@ def main() -> None:
     def one(item):
         try:
             return pull(gl, *item)
-        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:
+        except SystemExit:  # AC-740 (S-7): die() của skill chỉ hỏng repo đó; str(SystemExit(1)) là "1" → câu đọc được
+            return {"repo": item[0], "loi": skill_dung(item[0])}
+        except (J.HttpError, OSError, tarfile.TarError, KeyError) as e:  # D-130
             return {"repo": item[0], "loi": str(e)[:200]}
 
     step("Pulling code from GitLab")
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(POOL) as ex:
         source = list(ex.map(one, v["ref"].items()))
 
     step("Scanning env variables in code")

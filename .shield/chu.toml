@@ -17,6 +17,15 @@ ngoai = ["docs/**", "tests/**", "spike/**", "bo-mau/**", ".shield/**", ".sas-jig
 ten = "jig-lead"
 mo_ta = "Đầu dự án Jig: nhận yêu cầu, làm mịn PRD → Plan → Stack, chia việc cho chủ từng màn, giữ cổng Authority. Không tự sửa mã màn."
 
+# Có mục [qc] thì bật công tắc QC trong khuôn: chủ màn chỉ sửa mã và bàn giao, QC làm chủ test, falsifier và shield check (Authority 2026-12-17).
+[qc]
+ten = "jig-svc-qc"
+man = "QC: test, bằng chứng và shield check"
+tu_khoa = "test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test"
+mo_ta = "Làm chủ test của mọi màn: lập phiếu test lúc Plan, viết hay dùng lại test và kiểm sau khi chủ màn bàn giao, chạy shield check cuối đợt và duyệt cổng check, giữ bản đồ test docs/qc/ban-do-test.md."
+# Công cụ cổng (Authority 2026-12-22 «giao mồ côi cho qc»); nằm trong ngoai .sas-jig/** nhưng QC làm chủ.
+tep = [".sas-jig/shield/mac.py", ".sas-jig/sword/sj_dau.py", ".sas-jig/shield/bo_do.py"]
+
 [[chu]]
 ten = "jig-svc-loi"
 tu_khoa = "cầu không chạy hay không lên, app Jig không mở, dựng app, cài đặt, phát hành, cập nhật tự động (Sparkle), CSP, cổng cầu"
@@ -29,7 +38,8 @@ tep = ["devops_cau.py", "cau/__init__.py", "cau/main.py", "cau/server.py", "cau/
        "build-app.sh", "deploy.sh", "phat-hanh.sh", "cai-dat.sh", "Makefile", "VERSION", "README.md",
        "biome.json", "bin/**", "tools/**", "bo-skill/README.md",
        "cau/core.py", "cau/tools.py", "cau/claude.py", "man/__init__.py", "nguon/__init__.py", "xoa-cu.sh",
-       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**", "tests/ma_nho.py"]
+       "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", ".github/**", "tests/ma_nho.py", "tests/LOI", "tests/chay_test.py",
+       "tests/tac_vu.py", "tests/memo_gop.py", "tests/dem_the_he.py", "tests/luong_cau.py", "tests/pyc_cache.py", "tests/e2e_pyc_mac.sh"]
 
 [[chu]]
 ten = "jig-svc-vo"
@@ -49,7 +59,8 @@ man = "Setup"
 duong = ["/setup", "/cai-dat"]
 mo_ta = "Màn Setup: token, Keychain, mã xác nhận, vai, hộp PROD access (cau/prod_access.py gom trạng thái PROD của mọi nguồn), công cụ trên máy, địa chỉ tổ chức, xuất cấu hình."
 tep = ["man/setup/**", "cai_dat.py", "cau/codes.py", "cau/confirm.py", "cau/prod_access.py",
-       "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py"]
+       "cau/export.py", "keychain.py", "do_may.py", "to_chuc.py", "devops_xuat.py",
+       "tests/keychain.py", "tests/fake_security.py"]
 
 [[chu]]
 ten = "jig-svc-cho"
@@ -65,7 +76,8 @@ tu_khoa = "Jenkins, trigger build, bảng Status, gate, duyệt build, kế ho�
 man = "Jenkins"
 duong = ["/jenkins"]
 mo_ta = "Màn Jenkins: bảng Status, gate, duyệt build, kế hoạch và chạy lô, tag. Nguồn Jenkins dùng chung ở nguon/jenkins (Waiting đọc qua đây)."
-tep = ["man/jenkins/**", "nguon/jenkins/**", "jenkins_cfm.py", "bo-skill/jenkins/**"]
+tep = ["man/jenkins/**", "nguon/jenkins/**", "jenkins_cfm.py", "bo-skill/jenkins/**",
+       "tests/pham_vi.py", "tests/gop.py", "tests/e2e_gop_kho.py", "tests/e2e_gop_cau.sh", "tests/e2e_gop_wk.js", "tests/e2e_ma_nho.sh", "tests/e2e_ma_nho.cjs"]
 
 [[chu]]
 ten = "jig-svc-git"
@@ -73,7 +85,7 @@ tu_khoa = "màn Git, Merge Request, MR, duyệt MR, gộp MR"
 man = "Git"
 duong = ["/git"]
 mo_ta = "Màn Git: MR, duyệt, gộp. Nguồn GitLab dùng chung ở nguon/gitlab."
-tep = ["man/git/**", "nguon/gitlab/**"]
+tep = ["man/git/**", "nguon/gitlab/**", "tests/e2e_git_midnight_wk.sh", "tests/e2e_git_midnight_wk.js", "tests/e2e_git_midnight_gia.py"]
 
 [[chu]]
 ten = "jig-svc-argo"
@@ -81,7 +93,8 @@ tu_khoa = "Argo CD, đăng nhập Argo, danh sách app, Sync"
 man = "Argo"
 duong = ["/argo"]
 mo_ta = "Màn Argo: đăng nhập SSO, danh sách app, Sync."
-tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**", "tests/argo_*.py", "tests/cum_prod.py"]
+tep = ["man/argo/**", "nguon/argo/**", "argo_sso.py", "argo_token.py", "argo_login.cjs", "bo-skill/argo/**", "tests/argo_*.py", "tests/cum_prod.py",
+       "tests/jk_argo_loi.py", "tests/e2e_argo_midnight_wk.sh", "tests/e2e_argo_midnight_wk.js", "tests/e2e_argo_midnight_gia.py"]
 
 [[chu]]
 ten = "jig-svc-secret"
@@ -90,7 +103,8 @@ man = "Secrets"
 duong = ["/secret", "/sm"]
 mo_ta = "Màn Secrets: fetch, đối chiếu env với mã, ma trận kiểm env, đẩy, PROD tay; cả `jig check` và bình luận MR về env."
 tep = ["man/secret/**", "nguon/aws/**", "kiem_env.py", "khuon_env.py",
-       "doi_chieu_env.py", "doc_env_node.py", "quet_kha_nang.py", "jig_check.py", "jig_mr.py", "bo-skill/aws-sm/**"]
+       "doi_chieu_env.py", "doc_env_node.py", "quet_kha_nang.py", "jig_check.py", "jig_mr.py", "bo-skill/aws-sm/**", "tests/do_eduai.py",
+       "tests/sm_prod.py", "tests/e2e_secret_midnight_gia.py", "tests/e2e_prod_cau.sh", "tests/e2e_prod_wk.js", "tests/e2e_prod_wk.sh", "tests/e2e_prod_kho.py"]
 
 [[chu]]
 ten = "jig-svc-api"

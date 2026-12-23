@@ -26,4 +26,11 @@
 ## Môi trường
 - 2026-12-01 [D-76] Thử trên Mac: không dựng git tạm bằng `git commit` (hook guard_commit chặn cả lệnh ssh có chữ đó).
 - 2026-12-03 [D-GH-4] Edit/Write vào cfm-devops-console/jig-app/** bị hook guard_twin chặn: cần dòng `twin` trong context/DECISIONS.md (lead) trước.
+- 2026-12-21 [AC-733] guard_twin coi bản cùng tệp ở worktree khác (.claude/worktrees/agent-*) là song sinh → Edit trong worktree bị chặn; không lách bằng sed, báo lead ghi dòng twin.
+- 2026-12-21 [AC-733] Worktree lead giao có thể tạo từ main dù đề bài nói release/x: kiểm `git log -1` so SHA đề bài trước khi sửa.
 - 2026-12-09 [AC-355] Đừng `pkill -f` theo chuỗi có trong chính lệnh bash (tự giết mình).
+
+## AWS SSO
+- 2026-12-21 [S-1] Song song nhiều Session cùng sso-session lúc access token hết hạn → mỗi luồng CreateToken cùng refreshToken; nếu AWS xoay vòng thì luồng thua «sso». Cache botocore ghi nguyên tử (không phải tệp dở).
+- 2026-12-21 [S-1] Shell của Bash tool là zsh: `$x` không tách từ; vòng `for x in "0 -5"` dùng hàm run "$@" hoặc ${=x}.
+- 2026-12-21 [AC-732] Song song nhiều Session boto cùng sso-session lúc token hết hạn = đua refreshToken; làm mới qua _am_token (flock, ~/.config/fa-cau/sso-khoa) trước pool.

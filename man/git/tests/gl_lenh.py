@@ -8,6 +8,7 @@ AC-346: Merged/Closed một lời gọi GraphQL (GraphQL giả lấy từ chính
 AC-505: Open cũng qua lô GraphQL (trừ MR danh sách báo trạng thái merge đang tính), discussions song song với GraphQL; bảng bằng bản GL_GQL=0 (REST).
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -127,14 +128,21 @@ from gia_gitlab import loi_goi  # noqa: E402
 NOTE_DS = [{"notes": [{"body": NOTE, "resolvable": False}]}, {"notes": [{"body": "fix", "resolvable": True, "resolved": False}]}]
 
 
-def bang_mo(n: int, **sua) -> dict:
-    """n MR mở: danh sách như REST thật (không head_pipeline, không user), chi tiết đủ; pipeline, quyền merge, người duyệt, nháp, xung đột, thread khác nhau."""
+def co_note(i: int) -> bool:
+    """MR có bình luận (note MARK + một thread chưa xong): 10 trên 60 MR."""
+    return i % 6 == 1
+
+
+def bang_mo(n: int, dem: bool = False) -> dict:
+    """n MR mở: danh sách như REST thật (không head_pipeline, không user), chi tiết đủ; pipeline, quyền merge, người duyệt, nháp, xung đột, thread khác nhau.
+    dem (AC-693): danh sách và chi tiết có user_notes_count (2 cho MR có NOTE_DS, 0 cho MR khác); không dem thì thiếu trường như GitLab cũ."""
     ds = [mr_gia(i, draft=i % 7 == 0, has_conflicts=i % 11 == 0, squash=i % 2 == 0, detailed_merge_status=["mergeable", "not_approved", "ci_still_running", "draft_status"][i % 4],
-                 head_pipeline={"status": ["success", "failed", "running"][i % 3]} if i % 5 else None, user={"can_merge": i % 3 != 0}, **sua.get(i, {})) for i in range(1, n + 1)]
+                 head_pipeline={"status": ["success", "failed", "running"][i % 3]} if i % 5 else None, user={"can_merge": i % 3 != 0},
+                 **({"user_notes_count": 2 if co_note(i) else 0} if dem else {})) for i in range(1, n + 1)]
     b = bang_gl(ds, approvals={i: AP(i) for i in range(1, n + 1)})
     b[LIST.format(s="opened", n=100)] = [200, [{k_: v for k_, v in m.items() if k_ not in ("head_pipeline", "user")} for m in ds]]
     for i in range(1, n + 1):
-        if i % 4 == 1:
+        if co_note(i):
             b[f"{P}{i}/discussions?per_page=100"] = [200, NOTE_DS]
     return b
 
@@ -195,6 +203,38 @@ q_ = [c for c in lg if "gql" in c]
 d_ = sorted(c["t0"] for c in lg if "discussions" in c.get("get", ""))
 kiem("AC-505", f"song song (GL_TRE 0,4, 8 MR): GET discussions đầu tiên bắt đầu trước khi GraphQL xong ({round(d_[0] - q_[0]['t0'], 3) if d_ and q_ else '?'} s sau lúc gửi GraphQL < 0,4)",
      rc == 0 and len(q_) == 1 and len(d_) == 8 and d_[0] < q_[0]["t0"] + 0.4, [rc, err[-300:], q_[:1], d_[:2]])
+
+# ── AC-693 (FR-314): MR có user_notes_count == 0 không đọc discussions ──
+kiem("AC-693", "ca thiếu trường (B60, GitLab không báo user_notes_count): vẫn đọc đủ 60 discussions, doc_gop.bo_ds 0",
+     len([g for g in gets if "discussions" in g]) == 60 and k2["doc_gop"].get("bo_ds") == 0, [len(gets), k2.get("doc_gop")])
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=bang_mo(60, dem=True))
+k3 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", f"mr-ds opened 60 MR, 50 có user_notes_count 0: {len(calls)} lời gọi ≤ 13, đúng 10 GET discussions (MR có bình luận), doc_gop.bo_ds 50",
+     rc == 0 and len(k3.get("mr", [])) == 60 and len(calls) <= 13 and dg == [i for i in range(1, 61) if co_note(i)] and k3["doc_gop"].get("bo_ds") == 50,
+     [rc, err[-300:], len(calls), dg, k3.get("doc_gop")])
+diff = [(a["iid"], {f: (a[f], b.get(f)) for f in a if a[f] != b.get(f)}) for a, b in zip(bo_doc(k3), bo_doc(k2)) if a != b]  # k2: B60 (thiếu trường)
+kiem("AC-693", "golden: hàng (thread, env, mọi trường) bằng hàng của cùng bảng khi thiếu user_notes_count",
+     bool(bo_doc(k3)) and bo_doc(k3) == bo_doc(k2) and k3.get("toi") == k2.get("toi"), diff[:3])
+r3 = {m["iid"]: m for m in bo_doc(k3)}
+kiem("AC-693", "MR có note MARK vẫn có env; MR có thread chưa xong vẫn có thread > 0; MR count 0 có thread 0, env None, không loi_thread",
+     all(r3[i]["env"] and r3[i]["thread"] > 0 for i in r3 if co_note(i)) and all(r3[i]["thread"] == 0 and r3[i]["env"] is None and "loi_thread" not in r3[i] for i in r3 if not co_note(i)),
+     [r3.get(1), r3.get(2)])
+BK = bang_mo(5)
+for m in BK[LIST.format(s="opened", n=100)][1]:
+    m["user_notes_count"] = {1: "0", 2: False, 3: None, 4: 0, 5: 0.0}[m["iid"]]
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=BK)
+k4 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", "user_notes_count là \"0\", False, None, 0.0: vẫn đọc discussions; chỉ số nguyên 0 (MR 4) bỏ đọc, bo_ds 1",
+     rc == 0 and dg == [1, 2, 3, 5] and k4["doc_gop"].get("bo_ds") == 1 and len(k4["mr"]) == 5, [rc, err[-300:], dg, k4.get("doc_gop")])
+os.environ["GL_GQL"] = "0"
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=bang_mo(6, dem=True))
+os.environ.pop("GL_GQL")
+k5 = ds_of(out) if rc == 0 else {}
+dg = sorted(int(c["get"].split("/")[3]) for c in calls if "discussions" in c.get("get", ""))
+kiem("AC-693", "GraphQL lỗi (đọc REST từng MR): MR count 0 vẫn không đọc discussions (row() không tự gọi), MR có bình luận đọc",
+     rc == 0 and dg == [1] and k5["doc_gop"].get("bo_ds") == 5 and len(k5["mr"]) == 6 and {m["iid"]: m for m in k5["mr"]}[1]["env"], [rc, err[-300:], dg, k5.get("doc_gop")])
 
 # Giữ kết nối (nguon/gitlab/phien.py): so với J.http THẬT của skill trên máy chủ HTTP/1.1 cục bộ; đếm kết nối máy chủ nhận
 import importlib.util  # noqa: E402
@@ -314,7 +354,16 @@ kiem("AC-280", "mr-mot: đọc lại một MR theo cùng khuôn hàng", rc == 0 
 other = {**GL, P + "1": [200, {**GL[P + "1"][1], "references": {"full": "g/khac/svc!1"}}]}
 rc, out, err, _ = chay_gl(T, "mr-mot", "5", "1", gl=other)
 kiem("AC-280", "MR ngoài nhóm của Project: từ chối (JIG_LOI tu_choi 404), không trả dữ liệu", rc == 1 and "JIG_LOI tu_choi 404" in err, [rc, out, err])
-kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr, close_mr)",
+rc, out, err, calls = chay_gl(T, "mr-mot", "--dong", "5", "1", gl=GL)
+k = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-694", "mr-mot --dong 5 1: khuôn {mr: hàng} (trạng thái, sha, nhánh nguồn) với đúng 1 GET chi tiết, không approvals, không discussions",
+     rc == 0 and set(k) == {"mr"} and k["mr"].get("iid") == 1 and k["mr"].get("trang_thai") == "opened" and k["mr"].get("sha") == "a" * 40
+     and [c.get("get") for c in calls] == [P + "1"], [rc, err[-300:], k, calls])
+for bad in (["--dong"], ["--dong", "5"], ["--dong", "5", "x"], ["--dong", "5", "1", "2"]):
+    rc, out, err, calls = chay_gl(T, "mr-mot", *bad, gl=GL)
+    kiem("AC-694", f"mr-mot {' '.join(bad)}: thiếu hay sai tham số là JIG_LOI tu_choi 400, thoát 2, không traceback, không gọi GitLab",
+         rc == 2 and "JIG_LOI tu_choi 400" in err and "Traceback" not in err and not calls, [rc, err[-300:], calls])
+kiem("AC-504", "dạng cũ mr-mot <pid> <iid> giữ khuôn cũ {mr: hàng} (current_mr của Waiting, mr_row)",
      isinstance(json.loads(chay_gl(T, "mr-mot", "5", "1", gl=GL)[1].strip().splitlines()[-1]).get("mr"), dict))
 
 # ── AC-504 (FR-272): mr-mot nhiều cặp pid:iid, chỉ các MR đã tick ──
@@ -372,10 +421,64 @@ rc, out, err, _ = chay_gl(T, "mr-xem", "5", "1", gl=BADJOB)
 x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
 kiem("AC-283", "phần đọc lỗi ghi riêng ở loi_phan (job 403), phần khác vẫn có", x.get("loi_phan") == {"chang": "JIG_LOI quyen 403"} and x.get("tep"), [rc, err, x.get("loi_phan")])
 
+# ── AC-695 (FR-314): ngăn kéo đọc một vòng khi hàng có pipeline_id (pl) ──
+J77 = "projects/5/pipelines/77/jobs?per_page=100"
+J55 = "projects/5/pipelines/55/jobs?per_page=100"
+CH77 = [("build", "ok"), ("test", "err"), ("sonar", "ok"), ("image", "run")]
+os.environ["GL_TRE"] = "0.4"
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "77", gl=XEM)
+os.environ.pop("GL_TRE")
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+lg = loi_goi(T)
+t_ct = next((c["t0"] for c in lg if c.get("get") == P + "1"), None)
+t_job = next((c["t0"] for c in lg if c.get("get") == J77), None)
+kiem("AC-695", f"pl đúng head pipeline: đúng 5 lời gọi, job đọc cùng vòng với chi tiết (|Δt0| < 0,2 s ở GL_TRE 0,4)",
+     rc == 0 and len(lg) == 5 and t_ct is not None and t_job is not None and abs(t_job - t_ct) < 0.2 and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77
+     and x.get("pipeline_url", "").endswith("/pipelines/77") and x.get("loi_phan") == {}, [rc, err[-300:], [(c.get("get"), round(c["t0"] - (t_ct or 0), 3)) for c in lg]])
+STALE = {**XEM, J55: [200, [{"id": 9, "stage": "cu", "status": "failed"}]]}
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "55", gl=STALE)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+gets = [c.get("get") for c in calls]
+kiem("AC-695", "pl cũ (55, head pipeline là 77): job theo id của chi tiết ở vòng 2, không hiện job của pl",
+     rc == 0 and J77 in gets and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77 and x.get("pipeline_url", "").endswith("/pipelines/77") and x.get("loi_phan") == {}, [rc, err[-300:], x.get("chang"), gets])
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "55", gl=XEM)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-695", "pl của project khác (jobs 404): lỗi của pl bị bỏ, không có loi_phan.chang, chặng theo head pipeline",
+     rc == 0 and "chang" not in x.get("loi_phan", {}) and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77, [rc, err[-300:], x.get("loi_phan"), x.get("chang")])
+for pl in ("0", "-3", "abc", None):
+    rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", *([pl] if pl is not None else []), gl=XEM)
+    x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+    gets = [c.get("get") for c in calls]
+    kiem("AC-695", f"pl {pl!r}: như thiếu pl, không lỗi; 5 lời gọi, job theo head pipeline",
+         rc == 0 and len(gets) == 5 and [g for g in gets if "/jobs" in g] == [J77] and [(s["ten"], s["tt"]) for s in x.get("chang", [])] == CH77, [rc, err[-300:], gets])
+rc, out, err, calls = chay_gl(T, "mr-xem", "5", "1", "77", gl=NOPIPE)
+x = json.loads(out.strip().splitlines()[-1]) if rc == 0 else {}
+kiem("AC-695", "E-G6: chi tiết không có head pipeline mà có pl: không chặng, pipeline_url rỗng, không loi_phan.chang",
+     rc == 0 and x.get("chang") == [] and x.get("pipeline_url") == "" and "chang" not in x.get("loi_phan", {}), [rc, err[-300:], x.get("chang"), x.get("pipeline_url"), x.get("loi_phan")])
+PL_ID = ("import importlib.util, json, sys\n"
+         f"s = importlib.util.spec_from_file_location('gl_t', {str(G / 'nguon/gitlab/gl_cmd.py')!r}); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+         "print(json.dumps([m.pl_id(v) for v in (77, '77', 'gid://gitlab/Ci::Pipeline/123', 'gid://gitlab/Ci::Pipeline/', 'gid://gitlab/Ci::Pipeline/x1', '', None, 0, -4, '-4', True, 1.5, {})]))")
+p_ = subprocess.run([sys.executable, "-c", PL_ID], capture_output=True, text=True, timeout=60, cwd=str(G), env={**os.environ, "JIG_DU_AN": "pay"})
+got = json.loads(p_.stdout.strip().splitlines()[-1]) if p_.returncode == 0 and p_.stdout.strip() else None
+kiem("AC-695", "E-G8 pl_id: số, chuỗi số, gid:// tách được; gid hỏng, rỗng, None, ≤ 0, bool, số lẻ, dict là None",
+     got == [77, 77, 123, None, None, None, None, None, None, None, None, None, None], [got, p_.stderr[-300:]])
+B6 = bang_mo(6)
+for i in range(1, 7):
+    if B6[f"{P}{i}"][1].get("head_pipeline"):
+        B6[f"{P}{i}"][1]["head_pipeline"]["id"] = 1000 + i
+rc, out, err, calls = chay_gl(T, "mr-ds", "opened", gl=B6)
+os.environ["GL_GQL"] = "0"
+rc2, out2, err2, calls2 = chay_gl(T, "mr-ds", "opened", gl=B6)
+os.environ.pop("GL_GQL")
+pa = {m["iid"]: m.get("pipeline_id", "thiếu") for m in (ds_of(out) if rc == 0 else {}).get("mr", [])}
+pb = {m["iid"]: m.get("pipeline_id", "thiếu") for m in (ds_of(out2) if rc2 == 0 else {}).get("mr", [])}
+kiem("AC-695", "hàng mr-ds có pipeline_id: GraphQL (gid://) bằng REST (số); MR không pipeline là None",
+     len(pa) == 6 and pa == pb and pa[1] == 1001 and pa[5] is None and [c for c in calls if "gql" in c], [pa, pb, err[-200:], err2[-200:]])
+
 # ── Ghi ──
 for lenh in (("mr-bo-duyet", "5", "1"), ("mr-duyet", "5:1:" + "a" * 40)):
     rc, out, err, calls = chay_gl(T, *lenh, gl=GL)
-    kiem("CR-bo-approve", f"{lenh[0]}: lệnh approve đã gỡ (duyệt MR làm trên GitLab): từ chối, không gửi gì", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
+    kiem("AC-686", f"{lenh[0]}: lệnh approve đã gỡ (duyệt MR làm trên GitLab): từ chối, không gửi gì", rc != 0 and not [c for c in calls if "m" in c], [rc, out, err, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL)
 kiem("AC-282", "mr-dong: PUT …/merge_requests/1 với state_event=close", rc == 0 and [c for c in calls if "m" in c] == [{"m": "PUT", "path": "projects/5/merge_requests/1", "data": {"state_event": ["close"]}}], [rc, out, calls])
 rc, out, err, calls = chay_gl(T, "mr-dong", "5", "1", gl=GL, http={"PUT projects/5/merge_requests/1": [403, {"message": "403 Forbidden"}]})

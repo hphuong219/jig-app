@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gia_jenkins as GJ  # noqa: E402
+import gia_ke_hoach as GK  # noqa: E402  AC-690: đáp giả ke-hoach-doc từ đáp từng lệnh
 import moi_truong as M  # noqa: E402
 
 T, srv = M.dung(prefix="jig-jk-ghi-prod-")
@@ -100,7 +101,7 @@ def fake_run(*a, **k):
     return (0, "plan") if a[0] == "trigger" else RUN0(*a, **k)
 
 
-JK.runner.run = fake_run
+JK.runner.run = GK.boc(fake_run)
 TICK0, JK.TICK = JK.TICK, 0
 JK.owner.spawn = lambda fn, *a: spawned.append((fn, a))
 

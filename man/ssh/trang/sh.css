@@ -228,6 +228,9 @@
 .sh-md code{padding:1px 5px;border-radius:var(--r-1);background:var(--surface-2);color:var(--accent-ink)}
 .sh-md blockquote{margin:var(--s-5) 0;padding:var(--s-3) var(--s-5);border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 var(--r-2) var(--r-2) 0}
 .sh-md b{color:var(--ink)}
+.sh-mdfind{position:absolute;top:calc(40px + var(--s-3));right:var(--s-6);z-index:3;display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);border:1px solid var(--line-strong);border-radius:var(--r-3);background:var(--surface);box-shadow:var(--shadow-2)}
+.sh-mdfind .input{width:200px;height:28px}.sh-mdfind [data-mn]{min-width:56px;text-align:right;white-space:nowrap}.sh-mdfind .sh-mf-up svg{transform:rotate(180deg)}
+.sh-md mark.sh-hit{background:var(--warn-soft);color:inherit;border-radius:2px}.sh-md mark.sh-hit.on{background:var(--warn);color:var(--ink-inv)}
 .sh-html{flex:1;border:0;margin:var(--s-5);border-radius:var(--r-3);background:var(--brand-tile);box-shadow:var(--shadow-2)}
 
 @media (max-width:1280px){
@@ -305,6 +308,13 @@ html:has(.sh-grid) .view.full{height:100%}
 .sh-pc .badge{height:16px;padding:0 var(--s-3);font-variant-numeric:tabular-nums}
 .sh-gl{gap:var(--s-2)}
 .sh-gl .badge{height:16px;padding:0 var(--s-3);letter-spacing:.04em}
+/* AC-764 (FR-324): giờ còn lại và Extend, dính mép phải nên hàng tab dài vẫn thấy. AC-765: dải vì sao Phiên đóng, giữa hàng tab và terminal */
+.sh-han{position:sticky;right:0;z-index:1;flex:none;display:inline-flex;align-items:center;align-self:center;gap:var(--s-2);margin-bottom:var(--s-3);padding-left:var(--s-3);background:var(--rail);font-variant-numeric:tabular-nums}
+.sh-han .btn{margin-bottom:0}.sh-han .badge svg{width:12px;height:12px}
+.sh-notes{flex:none;display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3)}
+.sh-notes[hidden]{display:none}
+.sh-note-end{align-items:center}.sh-note-end>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.sh-han-moi{margin:var(--s-3) 0 0;font-size:var(--fs-sm);color:var(--ink-2)}.sh-han-moi.som{color:var(--warn-ink)}
 .sh-gh-het{align-self:center;white-space:nowrap} /* AC-643, AC-673: chỉ báo token GitLab hết hạn cạnh nút Sign in again */
 /* ── Theme Frost (PRD theme Frost 2026-12-14, W6, xet/man-b §4.3): chỉ THÊM luật dưới html[data-theme="frost"], phẳng (ssh_md_rong.test tách luật bằng regex),
    chỉ token (--fr-* của ui/theme/frost.css), không thêm phần tử, không đụng animation (shFloat, shFresh, shGrow, shRoot giữ tên, thời lượng). Terminal và editor
@@ -342,6 +352,7 @@ html[data-theme="frost"] .sh-upd .btn svg{width:16px;height:16px}
 /* SH-9: thanh tab cao 48 như .stitch-header của zip: nền /80, bóng --fr-header-shadow nổi trên terminal (thân tạo ngữ cảnh xếp lớp riêng để lớp của xterm không đè bóng) */
 html[data-theme="frost"] .sh-tabs{position:relative;z-index:2;align-items:center;min-height:48px;padding:0 var(--s-6);gap:var(--s-4);background:var(--fr-header-bg);border-bottom:0;box-shadow:var(--fr-header-shadow)}
 html[data-theme="frost"] .sh-tabs .btn{margin-bottom:0}
+html[data-theme="frost"] .sh-han{margin-bottom:0;background:var(--surface)}
 html[data-theme="frost"] .sh-body{isolation:isolate}
 /* SH-10: tab dạng viên cao 26 bo 12, 12/500; tab đang mở nền --surface-2 viền --line (không còn liền terminal); chấm env giữ màu env */
 html[data-theme="frost"] .sh-tab{height:26px;padding:0 var(--s-4) 0 var(--s-6);border:1px solid transparent;border-radius:var(--r-4);font-size:var(--fs-xs);font-weight:500}

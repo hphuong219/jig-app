@@ -1,0 +1,11 @@
+--- a/tests/jk_argo_loi.py
++++ b/tests/jk_argo_loi.py
+@@ -19,7 +19,7 @@
+ # (mã, tệp, đoạn đúng, đoạn lỗi): đoạn đúng phải có đúng một lần, không thì chính bộ cài lỗi hỏng
+ MUTANTS = [
+     # Cầu, Jenkins (FR-160, FR-161, FR-164)
+-    ("C1 bảng Jenkins không đọc causes trong cùng lời gọi", "jenkins_cfm.py", "actions[parameters[name,value],causes[_class,userId,userName]]]]", "actions[parameters[name,value]]]]"),
++    ("C1 bảng Jenkins không đọc causes trong cùng lời gọi", "jenkins_cfm.py", "actions[_class,parameters[name,value],causes[_class,shortDescription,userId,userName]]]]", "actions[_class,parameters[name,value]]]]"),  # neo theo AC-691
+     ("C2 build do timer không ghi By là timer", "jenkins_cfm.py", '("Timer", "timer"), ', ""),
+     ("C3 tag hex 8–40 ký tự bị tra như tag", "jenkins_cfm.py", 'TAG_HEX = re.compile(r"[0-9a-fA-F]{8,40}")', 'TAG_HEX = re.compile(r"[0-9a-fA-F]{40}")'),
+     ("C4 tag không có trên GitLab báo như GitLab từ chối", "jenkins_cfm.py", 'f"Tag {tag} is not on GitLab." if e.code == 404 else ', ""),

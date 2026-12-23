@@ -12,3 +12,12 @@ Bản XÉT chép vào `xet/jig-svc-vo.md`. Nhánh: feat/frost-tuyet-set.
 > không thấy hiệu ứng rõ ràng
 > thấy nhưng nó mọc lên đều tăm tắp hiệu ứng xấu
 > (Q-T7..T9) duyệt, theo đề xuất
+
+## Vòng 3 — 2026-12-16
+> Ở hiệu ứng dọn tuyết làm thêm animation của người lao công đi dọn tuyết dần từ trái sang phải
+
+> check xem hiện tại ssh có đang làm full màn không.
+
+> làm AC-A. nếu không chọn thì trả lại action như thường. trong lúc animation chạy tuyết rơi sau vị trí đã dọn thì vẫn động lại
+
+> giảm tốc độ của animation dọn tuyết. tuyết chỗ cao thì dọn lâu hơn cho thấp

@@ -174,7 +174,7 @@ try:
 except (OSError, ValueError):
     dc = {}
 k, found = library(MONO)
-check("FR-97", "cùng kết quả với Compare with code (doi_chieu_env.py thật) trên repo mẫu: dich, vang_key, kiem_cheo bằng nhau",
+check("FR-97", "cùng kết quả với Compare with code (doi_chieu_env.py thật) trên repo mẫu: dich, vang_key, kiem_cheo bằng nhau (AC-704: pool 8 giữ nguyên kết quả)",
       p.returncode == 0 and dc.get("dich") and dc["dich"] == k["dich"] and dc["vang_key"] == k["vang_key"] and dc["kiem_cheo"] == k["kiem_cheo"],
       {"rc": p.returncode, "err": p.stderr[-400:], "dc": dc.get("dich"), "jig": k["dich"]})
 check("FR-97", "số chặn = số «Must fix» của Compare with code", sum(f["muc"] == "chan" and f["nhom"] != "vang_key" for f in found)

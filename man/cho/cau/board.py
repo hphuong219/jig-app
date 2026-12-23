@@ -3,6 +3,9 @@
 Mỗi Project của workspace một tiến trình con nguon/jenkins/waiting_read.py (JIG_DU_AN): build chờ duyệt ở mọi env có Approval (PT, UAT, PREPROD, PROD
 giao với env của Project, Q-M14), đọc cả cụm PROD (FR-172, FR-175), kèm stage và lúc dừng ở Approval (FR-176); MR cần tôi duyệt và MR tôi đã duyệt
 (FR-178). Đệm theo Project và theo nguồn (§7 PRD): Jenkins 25 giây (trang đọc lại mỗi 30 giây), GitLab tới chu kỳ nền, Refresh đọc lại cả hai.
+AC-697 (E-W4): sau ghi `forget` tăng thế hệ của (Project, nguồn); lượt đọc bắt đầu trước đó không ghi lại nguồn ấy vào đệm.
+AC-750: màn Git ghi MR (Merge, Close) gọi gl.drop_pages() mà không gọi forget (FR-215: Git không nạp man.cho); đệm GitLab của Project nhớ
+gl.drop_gen(mã) lúc đọc, lần sau thấy drop_gen khác thì đọc lại GitLab, không đợi GITLAB_TTL.
 Nguồn lỗi: dòng lỗi kèm lần đọc được gần nhất, số đếm là «?» (FR-174, như 1.22). Việc ở Project ngoài workspace lấy từ waiting.py (FR-131, 1.22).
 AC-376 (FR-236, gộp AC-361): cụm Jenkins PROD theo phép kiểm C-PROD-1 (cau.prod_access, nguồn jenkins) trong `prod`; chưa sẵn sàng thì `prod_loi`
 một dòng mỗi Project, không vào `loi`, không làm số thành «?». `prod_envs`: env của thanh thuộc cụm PROD (PROD, PREPROD khi uses = prod).
@@ -24,6 +27,7 @@ import to_chuc
 
 from cau import owner, prod_access, runner, workspaces
 from man.cho.cau import waiting
+from nguon.gitlab import client as gl
 from nguon.jenkins import waiting_src
 
 JENKINS_TTL = 25
@@ -33,9 +37,11 @@ NEW_MIN = 5  # Refresh bấm liền tay: không gọi lại trong 5 giây
 SOURCES = (("jenkins", "Jenkins"), ("gitlab", "GitLab"))
 ORDER = ("PT", "UAT", "PREPROD", "PROD")  # thứ tự env có Approval trên thanh env
 QUIET = ("san_sang", "khong_dung", "dang_kiem")  # C-PROD-1 không thành dòng lỗi (dang_kiem: thanh lô ghi «Checking access…»)
-cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả)
+cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả); khoá DROP_GEN -> gl.drop_gen lúc đọc gitlab đang đệm (AC-750)
+DROP_GEN = "drop_gen"  # AC-750: khoá trong cache[mã], không phải nguồn; thiếu (đệm đặt tay) thì không so
 board_lock = threading.Lock()
 flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
+gen: dict[tuple[str, str], int] = {}  # AC-697 (E-W4): thế hệ theo (mã Project, nguồn); dict riêng vì drop() bỏ cả mục của cache
 
 
 @owner.on_change
@@ -45,8 +51,9 @@ def drop(code: str) -> None:
 
 
 def forget(code: str, source: str) -> None:
-    """Sau một lần ghi (duyệt build, duyệt hay merge MR): lần đọc sau của trang đọc lại nguồn đó."""
+    """Sau một lần ghi (duyệt build, merge hay đóng MR): lần đọc sau của trang đọc lại nguồn đó. Tăng thế hệ cả khi Project chưa có đệm (AC-697)."""
     with board_lock:
+        gen[(code, source)] = gen.get((code, source), 0) + 1
         (cache.get(code) or {}).pop(source, None)
 
 
@@ -84,9 +91,12 @@ def _read_project(p: dict, new: bool) -> dict:
 
 def _read_once(p: dict, new: bool) -> dict:
     at, now = du_an.state(), time.time()
+    dg = gl.drop_gen(p["ma"])  # AC-750: chụp trước waiting_src.read, ngoài board_lock; drop giữa lượt thì lần sau thấy khác và đọc lại
     with board_lock:
         have = dict(cache.get(p["ma"]) or {})
-    need = [s for s, _ in SOURCES if s not in have or have[s][0] <= now or new and now - have[s][1] >= NEW_MIN]
+        g0 = {s: gen.get((p["ma"], s), 0) for s, _ in SOURCES}  # AC-697: chụp cùng khối với have, trước waiting_src.read
+        dropped = have.get(DROP_GEN, dg) != dg  # AC-750: màn Git đã drop_pages() Project này sau lần đọc GitLab đang đệm
+    need = [s for s, _ in SOURCES if s not in have or have[s][0] <= now or new and now - have[s][1] >= NEW_MIN or s == "gitlab" and dropped]
     if need:
         k = waiting_src.read(p["ma"], "all" if len(need) == 2 else need[0], new)
         with du_an.guard, board_lock:
@@ -100,7 +110,10 @@ def _read_once(p: dict, new: bool) -> dict:
                 else:
                     have[s] = (now + (JENKINS_TTL if s == "jenkins" else GITLAB_TTL), now, part)
             if not at.outdated():  # Project đổi repo hay bị xoá giữa lúc đọc: không giữ kết quả cũ
-                cache[p["ma"]] = {**old, **{s: have[s] for s in need}}
+                keep = [s for s in need if gen.get((p["ma"], s), 0) == g0[s]]  # AC-697: nguồn vừa forget giữa lượt thì không ghi lại bản cũ
+                cache[p["ma"]] = {**old, **{s: have[s] for s in keep}}
+                if "gitlab" in keep:
+                    cache[p["ma"]][DROP_GEN] = dg
     return {"ma": p["ma"], "ten": p["ten"], **{s: have[s][2] for s, _ in SOURCES},
             "doc": {s: time.strftime("%H:%M:%S", time.localtime(have[s][1])) if have[s][1] else "" for s, _ in SOURCES}}
 

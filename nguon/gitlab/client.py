@@ -1,11 +1,13 @@
 """Đọc và ghi GitLab từ cầu (FR-215, nguon/gitlab). Token chỉ ở tiến trình con.
-- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; Waiting dùng hàm này.
-- mr_rows(pairs, check) (AC-504): kiểm trước khi ghi và đọc lại sau ghi của màn GitLab, chỉ các MR đã tick, một tiến trình gl_cmd.py `mr-mot` đọc song song.
+- mr_list(new): MR đang mở của nhóm GitLab của Project, qua jenkins_cfm.py `mr-ds` (runner.run) như 1.22; route `/mr` 1.22 của Git (man/git/cau/__init__.py) và tests/pham_vi.py dùng.
+  Bảng Open của màn Git qua mr_page: MR có user_notes_count == 0 không đọc discussions (AC-693).
+- mr_rows(pairs, check) (AC-504): kiểm trước khi ghi và đọc lại sau ghi của màn GitLab, chỉ các MR đã tick, một tiến trình gl_cmd.py `mr-mot` đọc song song;
+  Waiting (man/cho/cau/mr.py) kiểm Merge bằng mr_rows(check=True) từ AC-697.
 - Màn GitLab Midnight (FR-186 đến FR-190) qua nguon/gitlab/gl_cmd.py (run): mr_page(state, new) cho Open, Merged, Closed; mr_row(pid, iid); mr_detail(pid, iid);
   close, merge (squash, xoá nhánh nguồn). Merge của Waiting, merge cũ, tag vẫn qua runner.run (mr-gop, tao-tag của jenkins_cfm.py). Không có approve: duyệt MR làm trên GitLab.
 Không câu chữ giao diện: lỗi trả {"loi", "kieu"} theo runner.classify; câu của màn nằm ở man/git/cau.
 
-Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new), drop_pages(), drop_details(), close(pid, iid),
+Hàm công khai: mr_list(new), run(*lệnh), mr_page(state, new), mr_row(pid, iid), mr_close_row(pid, iid), mr_rows(pairs, check), mr_detail(pid, iid, new, pl), drop_pages(), drop_gen(code), drop_details(), close(pid, iid),
 accept_mr(pid, iid, sha, squash, delete)."""
 
 from __future__ import annotations
@@ -14,10 +16,12 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 import cai_dat
+import du_an
 
 from cau import config, owner, runner
 
@@ -81,6 +85,11 @@ def mr_row(pid: int, iid: int) -> dict:
     return _read("mr-mot", str(int(pid)), str(int(iid)), limit=60)
 
 
+def mr_close_row(pid: int, iid: int) -> dict:
+    """AC-694 (FR-314): MR đọc lại trước Close, chỉ một GET chi tiết (không approvals, không discussions). Khuôn như mr_row; nguoi_duyet, can, duoc rỗng."""
+    return _read("mr-mot", "--dong", str(int(pid)), str(int(iid)), limit=60)
+
+
 def mr_rows(pairs: list, check: bool = True) -> dict:
     """AC-504 (FR-272): các MR đã tick [(pid, iid)] trong một tiến trình con, đọc song song. {"mr": [hàng], "loi_repo": {}} (khuôn của mr_list) hay {"loi", "kieu"}.
     MR 404, ngoài Project, không còn mở: không có hàng. Đọc chi tiết lỗi: hàng {pid, iid, repo: "", loi}. check: kiểm trước khi ghi, không đọc discussions."""
@@ -91,24 +100,42 @@ DETAIL_S = 60  # AC-347 (FR-225): ngăn kéo mở lại cùng MR trong 60 giây 
 DETAIL = "mr-xem-"
 
 
-def mr_detail(pid: int, iid: int, new: bool = False) -> dict:
-    """Ngăn kéo: đệm 60 giây theo Project và MR, lượt đọc trùng gộp (runner.memo); lỗi không đệm. Bản đệm dùng chung: hàm gọi chép trước khi sửa."""
-    return runner.memo(f"{DETAIL}{int(pid)}-{int(iid)}", DETAIL_S, lambda: _read("mr-xem", str(int(pid)), str(int(iid)), limit=90), new)
+def mr_detail(pid: int, iid: int, new: bool = False, pl: int = 0) -> dict:
+    """Ngăn kéo: đệm 60 giây theo Project và MR, lượt đọc trùng gộp (runner.memo); lỗi không đệm. Bản đệm dùng chung: hàm gọi chép trước khi sửa.
+    AC-695: pl (id pipeline của hàng, 0 là không có) cho job đọc cùng vòng với chi tiết. Khoá đệm không gồm pl: kết quả không phụ thuộc pl
+    (gl_cmd so pl với head pipeline của chi tiết), nên lượt mang pl khác gộp vào lượt đang chạy vẫn đúng."""
+    return runner.memo(f"{DETAIL}{int(pid)}-{int(iid)}", DETAIL_S,
+                       lambda: _read("mr-xem", str(int(pid)), str(int(iid)), str(max(int(pl or 0), 0)), limit=90), new)
 
 
 def drop_details() -> None:
-    """Bỏ đệm ngăn kéo của mọi MR của Project đang dùng (sau ghi, hay Refresh của bảng)."""
-    pre = runner.counter_lock(DETAIL)
-    for k in [k for k in list(runner.memory) if k.startswith(pre)]:
-        runner.memory.pop(k, None)
+    """Bỏ đệm ngăn kéo của mọi MR của Project đang dùng (sau ghi, hay Refresh của bảng).
+    AC-716 (FR-318): qua runner.delete_buffer theo tiền tố, nên khoá đang có lượt mr-xem chạy (chưa có mục đệm) cũng tăng thế hệ
+    và lượt đó về sau không ghi lại bản cũ."""
+    runner.delete_buffer(DETAIL, starts=True)
+
+
+_drops: dict[str, int] = {}  # AC-748: mã Project → số lần drop_pages() đã chạy cho Project đó; chỉ tăng, không bỏ khi đổi hay xoá Project (tránh ABA)
+_drops_lock = threading.Lock()  # khoá lá: thân chỉ đọc/ghi _drops, không gọi hàm nào khác
 
 
 def drop_pages() -> None:
-    """Sau mỗi lệnh ghi: bỏ đệm danh sách MR của Project (cả danh sách 1.22 của Waiting) và đệm ngăn kéo (AC-347)."""
+    """Sau mỗi lệnh ghi: bỏ đệm danh sách MR của Project (cả danh sách 1.22 của Waiting) và đệm ngăn kéo (AC-347).
+    AC-748: xong mới tăng thế hệ drop_gen của Project, để ai thấy thế hệ mới thì đệm cũ đã bị bỏ."""
     for s in STATES:
         runner.delete_buffer("mr-" + s)
     runner.delete_buffer("mr")
     drop_details()
+    code = du_an.code()
+    with _drops_lock:
+        _drops[code] = _drops.get(code, 0) + 1
+
+
+def drop_gen(code: str) -> int:
+    """AC-748: thế hệ ghi MR của Project `code` (0 khi chưa có lần drop_pages() nào). Waiting so số này với lúc đệm nguồn gitlab;
+    khác thì đọc lại GitLab, không đợi hết hạn. Chỉ đọc, không cần phạm vi Project."""
+    with _drops_lock:
+        return _drops.get(code, 0)
 
 
 def close(pid: int, iid: int) -> tuple[int, str]:

@@ -9,6 +9,8 @@
 - Không gọi need() để kiểm token (sys.exit 2) — dùng J.token() → bay.md
 - Không đổi khuôn `kiem jenkins_prod`, chỉ thêm khoá; C-PROD-1 đi `kiem san_sang` → hop-dong.md
 - Lỗi cụm PROD cho Waiting đi `cum_loi.prod` → hop-dong.md
+- Worktree có thể sai gốc: so `git log -1` với sha đề bài trước khi sửa → bay.md
+- Pool Waiting: Refresh (JIG_KIEM_LAI) không cắt theo tạm ngừng → bay.md
 - Test trên Mac: rsync bản sao, `zsh -l < script` → thu.md
 
 ## Chỉ mục
@@ -20,3 +22,6 @@
 
 ## Đang dở
 - 2026-12-02 [AC-342] Đo 1:1 drawer Trigger trên WebKit chưa làm (có thể lệch: option thêm, [data-tgl]).
+- 2026-12-16 [AC-359] waiting_cum.py (AC-359/360/412/603) nay chạy trong make test-man MAN=jenkins qua man/jenkins/tests/TESTS; test mới của màn phải khai ở TESTS, không thì make check bỏ sót. Chạy test cần env -u GITLAB_LOGIN_TOKEN -u GITLAB_LOGIN_SLOT -u GITLAB_LOGIN_EXPIRES.
+- 2026-12-22 [AC-742] Đã làm B (403 xác nhận /me), chờ QC kiểm.
+- 2026-12-22 [AC-743] Vòng 2: P2 chỉ nạp tokens() khi devops.env đã có (waiting_read, wf_cfm), chờ QC; P3 ĐẠT; P5 (AC-744) chờ QC.

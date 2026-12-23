@@ -1,0 +1,9 @@
+diff --git a/man/jenkins/tests/TESTS b/man/jenkins/tests/TESTS
+index ed24825..f2f2d1d 100644
+--- a/man/jenkins/tests/TESTS
++++ b/man/jenkins/tests/TESTS
+@@ -24,3 +24,4 @@ man/jenkins/tests/waiting_cum.py  # AC-359, AC-360 (FR-231), AC-412 (D-80), AC-6
+ man/jenkins/tests/ke_hoach_song_song.py  # AC-690 (FR-313) Check gate and build plan: gate một con (spec song song), ke-hoach-doc một con (repo song song), y bản tuần tự, không POST
+ man/jenkins/tests/bang_mot_vong.py  # AC-691 (FR-313) bảng bỏ GET api/json từng build: ô bảng mang nguyen_nhan, ngat; lạnh ≤ 33 lời gọi, buoc ≤ 6 vòng, poll ≤ 5, y bản cũ
+ man/jenkins/tests/replay_song_song.py  # AC-692 (FR-313) Replay plan: trang Replay mọi build trong một tiến trình con (pool 6 × 3 GET), ≤ 2 con, ≤ 1 vòng sau buoc, lỗi đầu theo thứ tự build, replay-xem giữ khuôn
++man/jenkins/tests/waiting_song_song.py  # AC-506 (FR-273) waiting_read doc song song: Jenkins ∥ GitLab, 2 cụm, pool build; y bản tuần tự, tạm ngừng ghi lại theo luồng, ≤ 34 lời gọi, ≤ 7 vòng

@@ -1,5 +1,5 @@
 // man/cho/trang/cho.js — màn Waiting on me (PRD Jig Midnight FR-174 đến FR-178), dựng 1:1 từ prototype/screens/cho.js: cùng bố cục, tên lớp,
-// data-id, nhãn, hằng số (đọc lại 30 s, vàng ≥ 60 phút build, ≥ 120 phút MR, hàng rời 420 ms, giữ 1,5 s, skeleton 420 ms) và chuyển động.
+// data-id, nhãn, hằng số (đọc lại 45 s, D-F2, vàng ≥ 60 phút build, ≥ 120 phút MR, hàng rời 420 ms, giữ 1,5 s, skeleton 420 ms) và chuyển động.
 // Dữ liệu thật từ cầu, không MOCK (L3): GET /cho/doc (build chờ duyệt ở mọi env có Approval, MR đang mở tôi merge được), POST /cho/duyet/nhieu (Approve,
 // Reject theo lô; server kiểm mã), GET /cho/xu-ly (ai đã duyệt hay từ chối), GET /cho/log, POST /cho/mr/gop, /cho/mr/dong (không mã, FR-171; hộp Merge không gõ nhánh, D-16).
 // MR không có nút Approve: duyệt MR làm trên GitLab. Lệch prototype có mã §9: M-W2 (lý do Reject ≥ 3 ký tự), M-W3 (toast ghi tên), M-W4 (20 mục, một Project),
@@ -9,14 +9,14 @@
 import { JIG, esc, icon, brandTheo, ENV_C, HIGH } from '/ui/jig.js';
 
 const W = window;
-const POLL_S = 30; // FR-177: Jig đọc lại build chờ duyệt mỗi 30 giây
+const POLL_S = 45; // FR-177, D-F2 (AC-685): Jig đọc lại build chờ duyệt mỗi 45 giây
 const WARN_BUILD_MIN = 60; // thời gian chờ ở Approval tô vàng
 const WARN_MR_MIN = 120; // MR chưa cập nhật tô vàng
 const LEAVE_MS = 420;
 const GONE_MS = 1500;
 const SKEL_MS = 420;
 const LOT_MAX = 20; // M-W4: tối đa 20 mục, một Project mỗi lô
-const BG_S = 60; // màn không hiện: đọc nền cho số rail, Dock (chu kỳ trang 1.22)
+const BG_S = 45; // màn không hiện: đọc nền cho số rail, Dock (D-F2, AC-685; thay chu kỳ 60 s của 1.22)
 // AC-414 (D-80, D-71): env đã chọn nhớ theo workspace; PROD chỉ nhớ theo cửa sổ (sessionStorage), localStorage không bao giờ giữ PROD
 const ENV_MEM = JIG.envMem('cho-env');
 
@@ -74,6 +74,9 @@ const selOf = (ws) => (SEL[ws.ma || ''] ||= { jk: new Set(), seen: new Set(), gl
 let DATA = null; // lần đọc /cho/doc gần nhất (nguồn lỗi thì giữ phần của lần đọc được trước)
 const BY = new Map(); // khoá build → build
 const DONE = new Set(); // build tôi vừa duyệt, từ chối: rời ngay, không đợi lượt đọc sau
+// AC-738 (C-P1): MR tôi vừa merge, đóng từ Waiting (khoá mrKey). Lượt /cho/doc bắt đầu trước lúc ghi có thể còn mang MR đó:
+// apply() lọc theo tập này cho tới khi một lượt đọc GitLab không lỗi không còn MR đó (mở lại trên web thì hiện lại).
+const GL_DONE = new Set();
 let SNAP = {}; // ảnh chụp lần đọc gần nhất: env → khoá build đang chờ (danh sách chỉ đổi khi đọc lại)
 
 const envsOf = () => (DATA && DATA.envs) || [];
@@ -109,6 +112,8 @@ function apply(k) {
     k.build = (k.build || []).concat((prev.build || []).filter((b) => b.cum === 'prod' && pBad.has(b.du_an) && !have.has(bkey(b))));
   }
   if (prev && gErr) { k.mr = prev.mr; k.mr_da = prev.mr_da; }
+  if (!gErr && Array.isArray(k.mr)) { const now = new Set(k.mr.map(mrKey)); [...GL_DONE].forEach((x) => now.has(x) || GL_DONE.delete(x)); }
+  if (GL_DONE.size && Array.isArray(k.mr)) k.mr = k.mr.filter((m) => !GL_DONE.has(mrKey(m)));
   DATA = k;
   BY.clear();
   (k.build || []).forEach((b) => { const j = jobOf(b); BY.set(j.key, j); });
@@ -146,7 +151,7 @@ function render(host, { ws }) {
     const k = ENV_MEM.get(ws.ma || ''), low = envs.filter((e) => e !== 'PROD');
     env = envs.includes(k) ? k : low.find((e) => shown(e).length) || low[0] || null;
   };
-  // sending: khoá build đang gửi Approve, Reject. Trong lúc gửi không đọc lại (poller paused), và build đó không bao giờ bị coi là «người khác xử lý».
+  // sending: khoá build đang gửi Approve, Reject, và khoá MR (mrKey) đang gửi Merge, Close (AC-738). Trong lúc gửi không đọc lại (poller paused), và build đó không bao giờ bị coi là «người khác xử lý».
   const C = cur = { el: host, ws, tab, fresh: new Set(), first: true, moi: false, last: 0, sending: new Set() };
   const tabs = JIG.tabs([{ id: 'gitlab', label: 'GitLab', icon: brandTheo('gitlab', 16) }, { id: 'jenkins', label: 'Jenkins', icon: brandTheo('jenkins', 16) }], {
     active: tab, onChange: (id) => { C.tab = id; JIG.store.set('cho-tab', id); JIG.setSub(id); draw(true); },
@@ -246,7 +251,7 @@ function render(host, { ws }) {
     if (b && b.focus) b.focus();
   };
 
-  // Đọc lại build chờ duyệt mỗi 30 s (tạm dừng khi hộp mở, đang gửi Approve/Reject hay cửa sổ ẩn; ngăn kéo Log không làm dừng, JIG.poller). Giữ lựa chọn; build mới tích sẵn; build người khác đã xử lý rời kèm tên.
+  // Đọc lại build chờ duyệt mỗi 45 s (tạm dừng khi hộp mở, đang gửi Approve/Reject hay cửa sổ ẩn; ngăn kéo Log không làm dừng, JIG.poller). Giữ lựa chọn; build mới tích sẵn; build người khác đã xử lý rời kèm tên.
   async function refreshJk() {
     const moi = C.moi; C.moi = false;
     const k = await JIG.get('/cho/doc' + (moi ? '?moi=1' : ''));
@@ -262,7 +267,7 @@ function render(host, { ws }) {
     const before = first || !viewEnv ? [] : shown(viewEnv).map((j) => j.key);
     const old = new Map(BY);
     const jErr = apply(k);
-    // AC-376: phép kiểm Jenkins PROD còn chạy (lần đầu sau khi mở cầu): đọc lại sau 2 s, tối đa 5 lần, không đợi chu kỳ 30 s mới bật dòng PROD
+    // AC-376: phép kiểm Jenkins PROD còn chạy (lần đầu sau khi mở cầu): đọc lại sau 2 s, tối đa 5 lần, không đợi chu kỳ 45 s mới bật dòng PROD
     if (k.prod && k.prod.trang_thai === 'dang_kiem' && (k.prod_envs || []).length && (C.kiem = (C.kiem || 0) + 1) <= 5) setTimeout(() => { if (host.isConnected && C.poll) C.poll.now(); }, 2000);
     else if (!(k.prod && k.prod.trang_thai === 'dang_kiem')) C.kiem = 0;
     take(ws);
@@ -300,7 +305,7 @@ function render(host, { ws }) {
     if (freshN) JIG.toast(`${freshN} new build${freshN > 1 ? 's' : ''} waiting on ${esc(env)} — selected for you`, 'warn');
   }
   const poll = C.poll = JIG.poller(host, POLL_S, refreshJk, { source: 'Jenkins', paused: () => C.sending.size > 0 });
-  // Đang ở màn khác (Waiting không hiện) mà cửa sổ còn hiện: vẫn đọc mỗi 60 giây cho số trên rail và Dock như 1.22 (FR-50), không vẽ, không toast.
+  // Đang ở màn khác (Waiting không hiện) mà cửa sổ còn hiện: vẫn đọc mỗi 45 giây cho số trên rail và Dock (FR-50, D-F2), không vẽ, không toast.
   // Cửa sổ ẩn thì không đọc (FR-177). Mở lại Waiting thì show() đọc ngay và vẽ lại. ?nen=1: cầu chỉ đọc nguồn đã hết hạn của workspace,
   // không kéo Project ngoài workspace (AC-459); phần ngoài của lượt này là đệm cũ, show() đọc lại đầy đủ.
   const quiet = setInterval(async () => {
@@ -336,7 +341,7 @@ function render(host, { ws }) {
     const envs = envsOf();
     body.innerHTML = `<div class="ch-jtop">
         <div class="seg ch-envseg" role="tablist" aria-label="Approval environment"><span class="pill"></span>${envs.map((e) => { const n = shown(e).length; return `<button role="tab" data-env="${esc(e)}" aria-selected="${e === env}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${esc(e)}<span class="ch-n ${n ? '' : 'zero'}" data-envn="${esc(e)}">${n}</span></button>`; }).join('')}</div>
-        ${envs.length ? `<span class="faint ch-hint">Only ${esc(envs.join(', '))} have an Approval step</span>` : ''}<div class="grow"></div>${JIG.liveChip('Jig reads builds awaiting approval every 30 s')}</div>
+        ${envs.length ? `<span class="faint ch-hint">Only ${esc(envs.join(', '))} have an Approval step</span>` : ''}<div class="grow"></div>${JIG.liveChip('Jig reads builds awaiting approval every 45 s')}</div>
       <div data-jlist></div>${other()}`;
     wire(body);
     const seg = body.querySelector('.ch-envseg');
@@ -356,7 +361,7 @@ function render(host, { ws }) {
     const head = problems('Jenkins');
     if (!all.length) {
       const rest = envsOf().filter((e) => e !== env && shown(e).length);
-      box.innerHTML = head + (env ? `<div class="card ch-jempty" style="--c:${ENV_C[env] || 'var(--idle)'}"><div class="empty"><span class="ch-okring">${icon('check')}</span><b>No builds waiting for approval on ${esc(env)}</b><span>Builds paused at Approval on ${esc(env)} show up here. Jig checks again every 30 s.</span>
+      box.innerHTML = head + (env ? `<div class="card ch-jempty" style="--c:${ENV_C[env] || 'var(--idle)'}"><div class="empty"><span class="ch-okring">${icon('check')}</span><b>No builds waiting for approval on ${esc(env)}</b><span>Builds paused at Approval on ${esc(env)} show up here. Jig checks again every 45 s.</span>
         ${rest.length ? `<div class="btn-group">${rest.map((e) => `<button class="btn sm" data-goenv="${esc(e)}"><span class="env-dot" style="--c:${ENV_C[e] || 'var(--idle)'}"></span>${shown(e).length} waiting on ${esc(e)}${icon('right')}</button>`).join('')}</div>` : ''}</div></div>`
         : envsOf().length ? pickOne() : empty('jenkins'));
       box.querySelectorAll('[data-goenv]').forEach((b) => { b.onclick = () => C.selectEnv(b.getAttribute('data-goenv')); });
@@ -424,7 +429,7 @@ function render(host, { ws }) {
       body: `<p>${approve ? 'These builds continue to <b>Helm Deploy</b> on' : 'These builds are aborted at Approval on'} <b>${esc(env)}</b>:</p><ul class="ch-ul">${list.map((j) => `<li><b>${esc(j.svc)}</b> <span class="tag">${esc(j.tag)}</span> <span class="faint mono">#${esc(j.so)}</span></li>`).join('')}</ul>`,
     });
     if (!r || !host.isConnected) return;
-    // Đóng hộp xong thì chu kỳ 30 s thường đã quá hạn: không để lượt đọc chen vào lúc đang gửi rồi coi build của chính mình là «người khác xử lý»
+    // Đóng hộp xong thì chu kỳ 45 s thường đã quá hạn: không để lượt đọc chen vào lúc đang gửi rồi coi build của chính mình là «người khác xử lý»
     list.forEach((j) => C.sending.add(j.key));
     let k;
     try {
@@ -480,10 +485,17 @@ function render(host, { ws }) {
   // Gửi lần lượt từng MR (cầu đọc lại MR trước mỗi lần ghi); MR hỏng không chặn MR sau. Hàng làm xong rời cùng lúc, lỗi gom một toast.
   async function glSend(ms, send) {
     const done = [], bad = [];
-    for (const m of ms) {
-      const k = await send(m);
-      if (!host.isConnected) return null;
-      if (k && k.ok) done.push(m); else bad.push(`${esc(mrKey(m))}: ${esc((k && k.loi) || 'Jig cannot be reached.')}`);
+    // AC-738: poller 45 s dừng trong lúc gửi (paused khi C.sending khác rỗng); MR ghi xong vào GL_DONE ngay, trước khi hàng trượt ra
+    const sending = ms.map(mrKey);
+    sending.forEach((x) => C.sending.add(x));
+    try {
+      for (const m of ms) {
+        const k = await send(m);
+        if (k && k.ok) { done.push(m); GL_DONE.add(mrKey(m)); } else bad.push(`${esc(mrKey(m))}: ${esc((k && k.loi) || 'Jig cannot be reached.')}`);
+        if (!host.isConnected) return null;
+      }
+    } finally {
+      sending.forEach((x) => C.sending.delete(x));
     }
     const keys = new Set(done.map(mrKey));
     await leave([...body.querySelectorAll('[data-k]')].filter((r) => keys.has(r.getAttribute('data-k'))));

@@ -8,3 +8,4 @@
 - 2026-12-15 [AC-660] Detail jig-theme đủ 9 khoá {theme,goc,snow,rain,lightning,set_min,set_max,motion,doi} ở theme-dau và nhánh dự phòng jig.js.
 - 2026-12-08 [AC-371, AC-372] Setup cấp cau/prod_access.peek(nguon,ws) (đọc bộ đệm C-PROD-1, không kiểm) và GET /setup/nghi → {bat, phut}.
 - 2026-12-15 Công tắc hiệu ứng (snow/rain/lightning) nằm ở man/setup (jig-svc-setup); khung chỉ đọc khoá.
+- 2026-12-16 [AC-683] Vết focus: khung gọi top.jigVetFocus(rec{t,kieu:'focus()'|'focusin'|'blur',man,khung_an,the,nguon[≤3],data_man,has_focus,duoc?}); shell giữ vòng 300 (jigVetLay, jigVetChep), nghi do shell tính. Stack cắt sau khung tên jigVetFocusBoc — đổi tên hàm bọc thì vetNguon hỏng.

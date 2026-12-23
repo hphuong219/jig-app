@@ -8,12 +8,15 @@ Hiểu đúng các lệnh keychain.py dùng, theo cú pháp của /usr/bin/secur
   -i                                                 đọc từng dòng lệnh ở stdin (như security -i), luôn thoát 0
 Keychain là tệp JSON: đối số keychain cuối dòng (JIG_KEYCHAIN), không có thì FAKE_SECURITY_DB.
 FAKE_SECURITY_LOG: mỗi lần gọi ghi một dòng JSON argv (để test kiểm token không nằm trong argv).
-FAKE_SECURITY_DENY: "add" thì ghi bị từ chối như người dùng bấm Deny; "all" thì cả đọc cũng bị từ chối.
+FAKE_SECURITY_DENY: "add" thì ghi bị từ chối như người dùng bấm Deny; "all" thì cả đọc cũng bị từ chối; "khoa" thì mọi lệnh đáp mã 36
+  «User interaction is not allowed.» như Keychain đang khoá (AC-502, E-K3).
+FAKE_SECURITY_CHAM: số giây; mỗi lệnh nạp keychain TRƯỚC rồi mới ngủ, nên trả bản chụp cũ khi lệnh khác ghi xen giữa (AC-502, E-K5).
 """
 import json
 import os
 import shlex
 import sys
+import time
 
 VALUE_OPTS = {"-s", "-a", "-w", "-X", "-l", "-D", "-j", "-c", "-C", "-T", "-G", "-r"}
 
@@ -53,8 +56,14 @@ def run(args: list[str]) -> int:
     cmd, deny = args[0], os.environ.get("FAKE_SECURITY_DENY", "")
     opts, rest = parse(cmd, args[1:])
     key = f"{opts.get('-s', '')}/{opts.get('-a', '')}"
+    if deny == "khoa":
+        sys.stderr.write("security: User interaction is not allowed.\n")
+        return 36
     path = store_path(rest)
     db = load(path)
+    cham = float(os.environ.get("FAKE_SECURITY_CHAM") or 0)
+    if cham > 0:
+        time.sleep(cham)
     if cmd == "add-generic-password":
         if deny in ("add", "all"):
             sys.stderr.write("security: SecKeychainItemCreateFromContent: User canceled the operation.\n")

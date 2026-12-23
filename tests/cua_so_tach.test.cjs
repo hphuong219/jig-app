@@ -505,3 +505,103 @@ test('AC-189 cầu không đóng được tab: báo lỗi, cửa sổ phụ gi�
   assert.match(s.$('#bao').textContent, /tmux could not do this/);
   assert.ok(!s.tin.some((m) => m.lam === 'dong'));
 });
+
+// AC-764, AC-765 (FR-324) ở cửa sổ tách: Extend khi sắp hết hạn; hết hạn thì cửa sổ ở lại với lý do.
+const dongTach = (s) => s.tin.filter((m) => m.lam === 'dong');
+test('AC-764 trang phụ: còn 14 phút có nút Extend, 16 phút thì không; bấm gửi /ssh/gia-han không kèm số giờ (hạn của Phiên), gia hạn xong nút mất', async () => {
+  let s = phu({ anh: TT({ a: P(BA(), { con_phut: 16 }) }) });
+  await ngat(20);
+  assert.equal(s.$('#them').hidden, true);
+  s = phu({ anh: TT({ a: P(BA(), { con_phut: 14 }) }), dap: { '/ssh/gia-han': () => { s.tt.v = TT({ a: P(BA(), { con_phut: 240 }) }); return { ok: true }; } } });
+  await ngat(20);
+  assert.equal(s.$('#them').hidden, false);
+  s.$('#them').click();
+  await ngat(20);
+  assert.deepStrictEqual(s.goi.filter(([u]) => u === '/ssh/gia-han').map(([, b]) => b), [{ host: 'a' }]);
+  assert.equal(s.$('#them').hidden, true);
+  assert.equal(s.$('#gio').hidden, true);
+});
+
+test('AC-764 trang phụ: gia hạn hỏng thì báo lỗi, nút còn và bấm lại được', async () => {
+  const s = phu({ anh: TT({ a: P(BA(), { con_phut: 14 }) }), dap: { '/ssh/gia-han': { loi: 'The terminal is still opening. Try again.' } } });
+  await ngat(20);
+  s.$('#them').click();
+  await ngat(20);
+  assert.match(s.$('#bao').textContent, /still opening/);
+  assert.ok(!s.$('#them').hidden && !s.$('#them').disabled);
+});
+
+test('AC-765 trang phụ: hết hạn thì cửa sổ ở lại, nói time limit, bỏ Extend; Close Window, ⌘W, nút đỏ mới xin app đóng', async () => {
+  for (const dongBang of [(s) => s.$('#ve').click(), cmdW, (s) => s.x('jigDong()')]) {
+    const s = phu();
+    await ngat(20);
+    s.x('jigTrangThai')({ ...TT({}), phien_ban: 3, dong_vi: [{ host: 'a', ly: 'het_han', luc: 1, giu: true }] });
+    assert.match(s.$('#bao').textContent, /Session on a reached its time limit\..*keep running in tmux/);
+    assert.equal(s.$('#them').hidden, true);
+    assert.deepStrictEqual(dongTach(s), [], 'không tự đóng');
+    dongBang(s);
+    await ngat(10);
+    assert.equal(dongTach(s).length, 1);
+    assert.deepStrictEqual(tabGoi(s), [], 'không hỏi cầu về tab đã mất');
+  }
+});
+
+test('AC-765 trang phụ: thoát shell, tự ngắt, cầu cũ không có dong_vi, hay Host khác hết hạn: tự đóng như trước', async () => {
+  for (const dong_vi of [[{ host: 'a', ly: 'thoat', luc: 1, giu: true }], [], undefined, [{ host: 'b', ly: 'het_han', luc: 1, giu: true }]]) {
+    const s = phu();
+    await ngat(20);
+    s.x('jigTrangThai')({ ...TT({}), phien_ban: 3, ...(dong_vi ? { dong_vi } : {}) });
+    assert.equal(dongTach(s).length, 1, JSON.stringify(dong_vi));
+    assert.doesNotMatch(s.$('#bao').textContent, /time limit/);
+  }
+});
+
+// AC-768 (FR-324): cầu chưa đọc được mốc thì ảnh không có con_phut (het null). /ssh/cu và cửa sổ tách cùng đọc js/phien.js.
+const chuaBiet = (tabs, them = {}) => { const p = P(tabs, { het: null, ...them }); delete p.con_phut; return p; };
+const LA = /NaN|undefined|null|Invalid/;
+// Mọi chữ về hạn mà người dùng đọc được từ một Phiên: thanh, nút Extend, menu Session, hộp Extend.
+const chuHan = (s, k) => {
+  s.ctx.kThu = k;
+  return JSON.parse(JSON.stringify(s.x(`(() => { veThanh(kThu); const h = noiHop('them', 'a', kThu); return {
+    gio: ttPhien(kThu).gio, du: chuPhien(ttPhien(kThu)), nut: $('#t-them').title, anNut: $('#t-them').hidden, anGio: $('#t-han').hidden,
+    menu: mucPhien(kThu).find((m) => m.id === 'them').ta, hop: h.cau[0], hopNut: h.nut[1].chu }; })()`)));
+};
+
+test('AC-768 trang phụ: chưa biết mốc thì tooltip nói chưa biết, không NaN, không số phút; giờ và Extend ẩn; mốc về dưới 15 phút thì hiện', async () => {
+  const s = phu({ anh: TT({ a: chuaBiet(BA()) }) });
+  await ngat(20);
+  assert.match(s.$('#dau').title, /End time unknown/);
+  assert.doesNotMatch(s.$('#dau').title + s.$('#gio').textContent, LA);
+  assert.doesNotMatch(s.$('#dau').title, /\d+ m\b|left/);
+  assert.equal(s.$('#gio').hidden, true);
+  assert.equal(s.$('#them').hidden, true);
+  s.x('jigTrangThai')({ ...TT({ a: P(BA(), { con_phut: 9 }) }), phien_ban: 5 });
+  assert.equal(s.$('#gio').textContent, '9 m left');
+  assert.equal(s.$('#them').hidden, false);
+});
+
+test('AC-768 /ssh/cu: chưa biết mốc: thanh, nút Extend, menu và hộp hỏi không NaN, không bịa số phút; Extend vẫn nói số giờ sẽ có', async () => {
+  const s = chinh({ phien: { a: chuaBiet(BA()) } });
+  await ngat(20);
+  const c = chuHan(s, chuaBiet(BA()));
+  assert.doesNotMatch(JSON.stringify(c), LA);
+  for (const t of [c.gio, c.nut, c.menu, c.hop]) assert.match(t, /end time (is )?unknown/i);
+  assert.doesNotMatch(c.gio + c.menu + c.du, /\d+ m\b|left/);
+  assert.ok(c.anNut && c.anGio);
+  assert.match(c.nut, /Add 4 hours|Add 4 h/); assert.match(c.hopNut, /^Extend to 4 h/);
+  assert.doesNotMatch(s.doc.body.textContent, /NaN|undefined/);
+});
+
+test('AC-768 /ssh/cu: biết mốc thì chữ như cũ, kể cả 0 phút', async () => {
+  const s = chinh();
+  await ngat(20);
+  for (const [phut, chu] of [[0, '0 m'], [14, '14 m'], [239, '3 h 59 m']]) {
+    const c = chuHan(s, P(BA(), { con_phut: phut }));
+    assert.equal(c.gio, `${chu} left`);
+    assert.ok(c.du.endsWith(` · ${chu} left`), c.du);
+    assert.ok(c.nut.startsWith(`Session ends in ${chu}. Add `), c.nut);
+    assert.equal(c.menu, `Session ends in ${chu}. Add time.`);
+    assert.match(c.hop, new RegExp(`^It ends in ${chu}\\. Extend makes it end 4 h\\S* from now\\.$`));
+    assert.equal(c.anNut, phut >= 15);
+  }
+});

@@ -1,0 +1,414 @@
+--- a/argo_token.py
++++ b/argo_token.py
+@@ -942,8 +942,12 @@
+ 
+ 
+ def delete_job(cmd: str, env: str, app: str, *rest: str) -> None:
+-    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch. xoa-kiem: tên đã duyệt còn đủ không (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt
+-    của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước. xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON."""
++    """FR-166. xoa-ke-hoach: tên Secret và Pod của kế hoạch (thêm `cay`: tóm tắt resource-tree cho Restart pods, một GET tree). xoa-kiem: tên đã duyệt còn đủ không
++    (mã 5) và danh sách bây giờ. xoa: GHI, xoá đúng các tên đã duyệt của một kind bằng cmd_delete của skill (force=false, orphan=false), hỏi can-i ngay trước.
++    xoa-xem: trạng thái pod và Secret để chờ. In một dòng JSON. AC-514 (FR-275): cờ --biet (ở đâu trong argv cũng được) là cầu đã biết can-i delete «yes»
++    trong ≤ 60 s: không đọc app, không hỏi can-i, co_xoa true; Argo vẫn chặn DELETE theo RBAC (403 → quyen)."""
++    known = "--biet" in rest
++    rest = tuple(x for x in rest if x != "--biet")
+     err = io.StringIO()
+     try:
+         with contextlib.redirect_stderr(err):
+@@ -958,9 +962,10 @@
+                 return print(json.dumps({"pods": pods, "secrets": [{"ten": n.get("name") or "", "uid": n.get("uid") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "Secret"],
+                                          "rs": [{"ten": n.get("name") or "", "uid": n.get("uid") or "", "luc": n.get("createdAt") or ""} for n in nodes if isinstance(n, dict) and n.get("kind") == "ReplicaSet"],
+                                          "cay": tree_summary(nodes), **({"app": app_health(A, env, app)} if rest[:1] == ("app",) else {})}))
+-            yes = can_delete(A, env, read_app(A, env, app), app)
++            yes = True if known else can_delete(A, env, read_app(A, env, app), app)
+             if cmd == "xoa-ke-hoach":
+-                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes}))
++                tree = {"cay": tree_summary((A.req("GET", env, app_path(app, "/resource-tree"))[1] or {}).get("nodes") or [])} if rest[:1] == ("cay",) else {}
++                return print(json.dumps({"secret": plan_names(A, env, app, "Secret"), "pod": plan_names(A, env, app, "Pod"), "co_xoa": yes, **tree}))
+             if cmd == "xoa-kiem":
+                 for kind, names in (("Secret", rest[0]), ("Pod", rest[1])):
+                     check_names(A, env, app, kind, [x for x in names.split(",") if x])
+--- a/man/argo/cau/argo_xoa.py
++++ b/man/argo/cau/argo_xoa.py
+@@ -1,6 +1,7 @@
+ """FR-166, AC-256 đến AC-258: Actions trong khung Why? của một app Argo nonprod. GHI: xoá Secret do ExternalSecret sinh, xoá pod.
+ Chốt như mọi Đường ghi: app phải thuộc bảng Argo của Project đang chọn (env lấy từ bảng của cầu, không tin trang), kế hoạch đọc từ lệnh `delete` không --yes
+ của skill, hết hạn 10 phút, gõ đúng tên env, mã xác nhận, một kế hoạch một lần gửi. Không chặn theo vai của Jig: quyền thật là token Argo (can-i, 403).
++can-i đệm ≤ 60 s ở đường ghi (AC-514, Q1-9 của 12-10): một Restart hỏi can-i nhiều nhất một lần; 403 lúc xoá học False.
+ Ghi bằng `delete --yes --names <đúng tên đã duyệt>` của skill (force=false, orphan=false); danh sách đổi (mã 5) thì không xoá gì.
+ Việc chạy nền, từng bước một: xoá Secret, chờ Secret có lại, xoá từng pod, chờ pod mới Ready rồi mới xoá pod kế. Bước chờ có trần; quá trần, 403 hay pod mới
+ cũng crash thì dừng trước bước kế và nói đã làm tới đâu."""
+@@ -44,25 +45,50 @@
+     return {"loi": "quyen" if kind == "quyen-?" else "khong-pod" if kind == "khong-pods" else kind if kind in TEXT or kind in argo.READ_TEXT else "argo", "cau": text.format(*a)}
+ 
+ 
++WRITE_CANI = 60  # AC-514 (FR-275, Q1-9 của 12-10): đường ghi dùng câu can-i delete đã đệm (argo-cani) ≤ 60 s; 403 lúc xoá vẫn học False
++
++
++def _known(env: str, app: str):
++    """can-i delete từ đệm chung argo-cani (≤ WRITE_CANI giây): True, False, None (chưa biết)."""
++    return argo.can_i_get(env, app, "delete", WRITE_CANI)
++
++
++def _why_pods(app: str) -> list:
++    """Thứ tự pod của Why? đang hiện: chỉ đọc mục đệm argo-why:<app> còn hạn, không chạy Why?."""
++    hit = runner.memory.get(runner.counter_lock("argo-why:" + app))
++    if not hit or hit[0] <= time.time() or not isinstance(hit[1], dict):
++        return []
++    return [p["ten"] for p in hit[1].get("pods") or [] if isinstance(p, dict) and p.get("ten")]
++
++
+ def open_plan(app: str, kind: str, pod: str = "", secret: str = "") -> dict:
+-    """POST /argo/xoa/mo: kế hoạch, chỉ đọc. Tên lấy từ `delete --kind Secret|Pod` không --yes của skill; ExternalSecret và đường AWS từ resource-tree (Why?)."""
++    """POST /argo/xoa/mo: kế hoạch, chỉ đọc. Tên lấy từ `delete --kind Secret|Pod` không --yes của skill; ExternalSecret và đường AWS từ resource-tree (Why?).
++    AC-514 (FR-275): Restart, Restart pods, Delete a pod không chạy Why? (một tiến trình con xoa-ke-hoach, ReplicaSet từ `cay` của nó); Reload, Delete Secret
++    đọc Why? qua đệm 10 s. can-i delete đọc đệm argo-cani ≤ 60 s: True thì con không hỏi (--biet), False thì từ chối ngay, chưa biết thì con hỏi và ghi đệm."""
+     if kind not in KINDS:
+         return refusal("viec")
+     env, refuse = argo.read_target(app)
+     if refuse:
+         return refuse
+     repo = (argo.find_app(app) or ("", ""))[0]
+-    w = argo.why(app, True)
+-    if w.get("loi"):
+-        return w
+-    if w.get("quyen_xoa") is not True:
+-        return refusal("quyen" if w.get("quyen_xoa") is False else "quyen-?")
+-    k = argo.child("xoa-ke-hoach", env.lower(), app)
++    w: dict = {}
++    if kind in ("nap", "secret"):  # cần ExternalSecret, đường AWS của Secret (Why?); đệm Why? còn thì không đọc lại
++        w = argo.why(app)
++        if w.get("loi"):
++            return w
++        if _known(env, app) is None:
++            argo.can_i_put(env, app, "delete", w.get("quyen_xoa"))  # Why? vừa hỏi can-i (≤ 10 s): dùng luôn
++    yes = _known(env, app)
++    if yes is False:
++        return refusal("quyen")
++    k = argo.child("xoa-ke-hoach", env.lower(), app, *(["cay"] if kind == "rs" else []), *(["--biet"] if yes else []))
+     if k.get("loi"):
+         return refusal(str(k["loi"]))
+     if k.get("co_xoa") is not True:
+         argo.can_i_put(env, app, "delete", k.get("co_xoa"))  # AC-380: can-i «no» vào đệm chung, màn tắt nút của app này
+         return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
++    if not yes:
++        argo.can_i_put(env, app, "delete", True)  # AC-514: gửi trong 60 s không hỏi lại
+     info = {s["ten"]: s for s in w.get("secrets") or []}
+     names, chosen = [argo.clean(x, 253) for x in k.get("secret") or []], None
+     if kind in ("nap", "secret"):
+@@ -80,16 +106,14 @@
+         if not (info.get(chosen) or {}).get("es"):
+             return refusal("tay", chosen)
+     rs = ""
+-    if kind == "rs":  # FR-195: ReplicaSet đang chạy của Deployment (RS có pod), đọc từ resource-tree lúc lập kế hoạch
+-        x = argo.child("xoa-xem", env.lower(), app)
+-        if x.get("loi"):
+-            return refusal(str(x["loi"]))
+-        cay = x.get("cay") or {}
++    if kind == "rs":  # FR-195: ReplicaSet đang chạy của Deployment (RS có pod), đọc từ resource-tree lúc lập kế hoạch (cay của xoa-ke-hoach, AC-514)
++        cay = k.get("cay") if isinstance(k.get("cay"), dict) else {}
+         rs = argo.clean(cay.get("rs"), 253)
+         if not rs or not cay.get("pods"):
+             return refusal("khong-rs")
+     live = [argo.clean(x, 253) for x in k.get("pod") or []]
+-    order = [p["ten"] for p in w.get("pods") or [] if p["ten"] in live] + [x for x in live if x not in {p["ten"] for p in w.get("pods") or []}]
++    shown = [x["ten"] for x in w.get("pods") or []] if w else _why_pods(app)
++    order = [x for x in shown if x in live] + [x for x in live if x not in shown]
+     if kind == "pod":
+         if pod not in live:
+             return refusal("khong-pod")
+@@ -112,12 +136,12 @@
+     delete_plans[code] = {"app": app, "repo": repo, "env": env, "go": go, "viec": kind, "secret": chosen, "pods": pods, "tat_ca": live, "rs": rs, "luc": now}
+     s = info.get(chosen) if chosen else None
+     return {"ma": code, "env": env, "go": go, "cum": to_chuc.cluster(env), "app": app, "repo": repo, "viec": kind, "secret": {f: s.get(f, "") for f in ("ten", "ns", "es", "aws")} if s else None, "pods": pods,
+-            "rs": rs, "so_pod": len(live), "canh": warn, "co_ma": True, "day_luc": w.get("day_luc"),  # co_ma: Argo không hỏi mã (Q-M2), trang 1.22 cũ đọc trường này
++            "rs": rs, "so_pod": len(live), "canh": warn, "co_ma": True, "day_luc": w["day_luc"] if "day_luc" in w else argo.last_push(env),  # co_ma: Argo không hỏi mã (Q-M2), trang 1.22 cũ đọc trường này
+             "han": PLAN_TTL}  # AC-325 (FR-217): thời hạn kế hoạch (giây), trang mở lại kế hoạch giữa lô trước khi hết hạn
+ 
+ 
+ def run(code: str, confirm_text: str, confirm_code: str) -> dict:
+-    """POST /argo/xoa: GHI. Kiểm lại tên và can-i ngay trước khi ghi; rồi chạy nền, trả mã việc để hỏi tiến độ."""
++    """POST /argo/xoa: GHI. Kiểm lại tên ngay trước khi ghi, can-i đệm ≤ 60 s (AC-514); rồi chạy nền, trả mã việc để hỏi tiến độ."""
+     foreign = delete_plans.refusal(code)
+     if foreign:
+         return foreign
+@@ -140,7 +164,10 @@
+         running.add(key)
+     started = False
+     try:
+-        k = argo.child("xoa-kiem", p["env"].lower(), p["app"], p["secret"] or "", ",".join(p["pods"]), p.get("rs") or "")
++        yes = _known(p["env"], p["app"])  # AC-514: đệm can-i ≤ 60 s (thường là câu của lúc mở hộp): True thì con không hỏi lại
++        if yes is False:
++            return refusal("quyen")
++        k = argo.child("xoa-kiem", p["env"].lower(), p["app"], p["secret"] or "", ",".join(p["pods"]), p.get("rs") or "", *(["--biet"] if yes else []))
+         changed = k.get("loi") == "doi" or not k.get("loi") and (p["secret"] and p["secret"] not in (k.get("secret") or [])
+                                                                  or p["viec"] in ("nap", "restart") and set(k.get("pod") or []) != set(p["tat_ca"]))
+         if changed:  # skill thoát mã 5, hay có pod mới mà kế hoạch không có: không xoá gì, hiện kế hoạch mới
+@@ -150,6 +177,8 @@
+         if k.get("co_xoa") is not True:
+             argo.can_i_put(p["env"], p["app"], "delete", k.get("co_xoa"))  # AC-380
+             return refusal("quyen" if k.get("co_xoa") is False else "quyen-?")
++        if not yes:
++            argo.can_i_put(p["env"], p["app"], "delete", True)
+         job_id = secrets.token_hex(8)
+         steps = ([{"ten": f"Delete Secret {p['secret']}", "tt": "cho", "giay": None, "chu": ""}, {"ten": f"Secret {p['secret']} is back", "tt": "cho", "giay": None, "chu": ""}]
+                  if p["secret"] else [])
+@@ -227,7 +256,8 @@
+ 
+     def delete(kind: str, name: str):
+         def go(s):
+-            k = argo.child("xoa", env, app, kind, name, limit=90)
++            yes = _known(p["env"], app)  # AC-514: can-i đệm ≤ 60 s; việc dài quá 60 s thì con hỏi lại một lần rồi đệm tiếp
++            k = argo.child("xoa", env, app, kind, name, *(["--biet"] if yes else []), limit=90)
+             if k.get("loi") == "quyen":  # AC-380: 403 lúc xoá (can-i «yes» chưa chắc với RBAC chi tiết): học delete=False 5 phút, trang tắt nút ngay
+                 argo.can_i_put(p["env"], app, "delete", False, hoc=True)
+                 with jobs_lock:
+@@ -237,6 +267,8 @@
+                 raise Stop("dung", f"{kind} {name} is no longer in this app, so Jig did not delete it.")
+             if k.get("loi"):
+                 raise Stop("loi", "Argo did not answer, so Jig does not know if it was deleted." if k["loi"] == "qua-gio" else "Argo did not delete it.", k["loi"] == "dang-nhap")
++            if not yes:
++                argo.can_i_put(p["env"], app, "delete", True)  # con vừa hỏi can-i «yes» rồi xoá được
+             return ""
+         return go
+ 
+--- a/nguon/argo/login.py
++++ b/nguon/argo/login.py
+@@ -76,6 +76,7 @@
+             argo_reports["bao"] = (str(d.get("loi") or "").strip() or "Argo sign-in failed.")[:200] if trang == "loi" else ""
+     if trang == "xong":
+         runner.delete_buffer("argo-app", every=True)
++        runner.delete_buffer("argo-cani", every=True)  # AC-514: đăng nhập lại có thể là người khác (nonprod không có danh tính trong khoá can-i)
+     if trang != "dang" or moi or d.get("lai"):
+         activity.log_event("ARGO-LOGIN", "kieu=app-%s trang=%s" % (kieu or "-", trang + ("-lai" if d.get("lai") else "")), *([activity.log_text(d.get("loi"))] if trang == "loi" else []))
+     return {"ok": True}
+@@ -97,6 +98,7 @@
+             if error:
+                 out, rc = error, 1
+             runner.delete_buffer("argo-app", every=True)  # tab Argo đọc mới ngay sau khi đăng nhập, không chờ hết đệm (FR-34)
++            runner.delete_buffer("argo-cani", every=True)  # AC-514: can-i của token cũ không dùng cho token mới
+         if not argo_children.pop("huy", False):
+             argo_reports["bao"] = "" if rc == 0 else (out.strip() or "Argo sign-in failed.")[-200:]
+         activity.log_event("ARGO-LOGIN", "kieu=%s rc=%s" % ("rieng" if own else "chrome", rc))
+--- a/man/argo/tests/argo_cau_midnight.py
++++ b/man/argo/tests/argo_cau_midnight.py
+@@ -451,9 +451,11 @@
+         names = [x["name"] for x in NODES["sit-cfm-bff-portal"] if x["kind"] == "ReplicaSet"]
+     check("AC-288", "RS cũ replicas 0 không bị đụng", "bff-portal-old" in names, names)
+     CAN["value"] = "no"
++    argo.can_i_forget()  # AC-514: đường ghi dùng câu can-i đệm ≤ 60 s (của lần Restart vừa rồi); ca này hỏi lại
+     k = argo_xoa.open_plan("sit-cfm-bff-portal", "rs")
+     check("AC-288", "can-i trả no: từ chối kèm câu, không xoá", k.get("loi") == "quyen" and "cannot delete" in k.get("cau", ""), k)
+     CAN["value"] = "yes"
++    argo.can_i_forget()
+     k = argo_xoa.open_plan("sit-cfm-bff-portal", "rs")
+     with LOCK:
+         NODES["sit-cfm-bff-portal"] = [x for x in NODES["sit-cfm-bff-portal"] if not (x["kind"] == "ReplicaSet" and x["name"] == k.get("rs"))]
+--- a/man/argo/tests/argo_prod.py
++++ b/man/argo/tests/argo_prod.py
+@@ -352,6 +352,18 @@
+         check("AC-380", "đúng 10 can-i (5 app × sync, delete) theo project của từng app", len(moi) == 10 and ("sync", "cfm-x", PC) in moi and ("delete", "cfm", PA) in moi, moi)
+         check("AC-380", f"song song: cao nhất {CAN_DANG[1]} lời gọi cùng lúc, > 1 và ≤ 6 (pool TREE_PAR)", 1 < CAN_DANG[1] <= 6, CAN_DANG)
+         check("AC-380", "không token trong kết quả", T_OK not in json.dumps(r) and "sig-bi-mat" not in json.dumps(r))
++        # AC-514 (FR-275): đường ghi đọc cùng đệm argo-cani (≤ 60 s, theo danh tính): A delete «no» → mở hộp Restart từ chối ngay, không hỏi Argo, không mở con
++        from man.argo.cau import argo_xoa  # noqa: E402
++        n0, con = len(CAN_GOI), []
++        _run514 = argo.subprocess.run
++        argo.subprocess.run = lambda *a, **k: (con.append(a[0]), _run514(*a, **k))[1]
++        try:
++            k514 = argo_xoa.open_plan(PA, "rs")
++        finally:
++            argo.subprocess.run = _run514
++        check("AC-514", "PROD: can-i delete «no» của /argo/quyen dùng ở mở hộp Restart: từ chối quyen, 0 can-i, 0 con xoa-ke-hoach; danh tính khác không dùng mục này",
++              k514.get("loi") == "quyen" and len(CAN_GOI) == n0 and not [c for c in con if "xoa-ke-hoach" in c]
++              and argo.can_i_get(E, PA, "delete", 60) is False and argo.can_i_get(E, PA, "delete", 60, "khac@cfm") is None, [k514, CAN_GOI[n0:], con])
+ 
+         n0 = len(CAN_GOI)
+         r2 = argo.quyen(E)
+--- a/man/argo/tests/do_tang_toc.py
++++ b/man/argo/tests/do_tang_toc.py
+@@ -101,6 +101,18 @@
+         time.sleep(DELAY)
+         return self.tra(200, {})
+ 
++    def do_DELETE(self):  # AC-514: xoá ReplicaSet thì Deployment dựng lại RS cùng tên kèm một pod mới Ready (ngay)
++        u = urllib.parse.urlparse(self.path)
++        with LOCK:
++            GOI.append(("DELETE", u.path))
++        time.sleep(DELAY)
++        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
++        a = u.path.removeprefix("/api/v1/applications/").split("/")[0]
++        if a in TREE and q.get("kind") == "ReplicaSet":
++            rs = q.get("resourceName", "")
++            TREE[a] = [node("ReplicaSet", rs), node("Pod", f"{rs}-n{uid[0] + 1}", rs)]
++        return self.tra(200, {})
++
+ 
+ sv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+ sv.daemon_threads = True
+@@ -294,7 +306,29 @@
+         dem("lô Restart 3 app, đọc bảng một lần (AC-513)", lambda: argo.table("SIT", True))
+ 
+ 
+-AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710}
++def ac_514():
++    """Restart pods một app. Cách cũ: mở hộp chạy Why? ép mới (con why: app, metadata, tree, pod, events, can-i) + xoa-ke-hoach (can-i) + xoa-xem (tree); gửi:
++    xoa-kiem (can-i), xoa (can-i) — 4 can-i. Cách mới (AC-514): mở hộp một con xoa-ke-hoach … cay (can-i một lần, đệm argo-cani ≤ 60 s), gửi mang --biet."""
++    A = APPS[1]
++    argo_xoa.POLL = 0.05
++    with du_an.scope(du_an.code()):
++        dem("bảng SIT (nạp)", lambda: argo.table("SIT"))
++        qua_20s()
++        argo.can_i_forget()
++        k = dem("Restart pods: mở hộp (đệm nguội)", lambda: argo_xoa.open_plan(A, "rs"))
++
++        def gui():
++            r = argo_xoa.run(k.get("ma", ""), "SIT", "")
++            end = time.time() + 30
++            while r.get("id") and time.time() < end and not argo_xoa.progress(r["id"]).get("xong"):
++                time.sleep(0.05)
++            t = argo_xoa.progress(r.get("id", ""))
++            return t if t.get("ket_qua") == "ok" else {"loi": t.get("cau") or r}
++        dem("Restart pods: gửi tới khi xong (trong 60 s)", gui)
++        dem("Restart pods: mở lại hộp (đệm can-i còn)", lambda: argo_xoa.open_plan(A, "rs"))
++
++
++AC = {"AC-511": ac_511, "AC-512": ac_512, "AC-706": ac_706, "AC-707": ac_707, "AC-708": ac_708, "AC-710": ac_710, "AC-514": ac_514}
+ 
+ try:
+     chon = [a for a in sys.argv[1:] if a in AC] or list(AC)
+--- a/tests/argo_xoa.py
++++ b/tests/argo_xoa.py
+@@ -195,6 +195,50 @@
+         NODES[A2] = [pod("tay-p1"), {"kind": "Secret", "version": "v1", "group": "", "name": "tay-env", "namespace": "sit", "uid": new_uid()}]
+     for a in (A1, A2):
+         runner.delete_buffer("argo-why:" + a)
++    argo.can_i_forget()  # AC-514: đường ghi đọc đệm can-i ≤ 60 s; mỗi ca bắt đầu chưa biết
++
++
++def lui(giay):
++    """AC-514: như giay giây đã trôi với mọi mục đệm can-i (argo-cani) của Project đang dùng."""
++    with du_an.guard:
++        d = argo._cani()
++        for k, v in list(d.items()):
++            d[k] = (v[0] - giay, v[1], v[2])
++
++
++def can_i():
++    return sum(1 for g in GOI if "/api/v1/account/can-i/" in g[1])
++
++
++CON: list = []
++_child = argo.child
++
++
++def _dem_con(*a, **kw):
++    CON.append(a)
++    return _child(*a, **kw)
++
++
++argo.child = _dem_con
++
++
++def co_rs(n=1):
++    """A1 có Deployment → ReplicaSet → n pod (Restart pods xoá RS; Argo giả dựng lại RS kèm một pod)."""
++    with LOCK:
++        NODES[A1] = [x for x in NODES[A1] if x["kind"] != "Pod"] + [
++            {"kind": "ReplicaSet", "version": "v1", "group": "apps", "name": "order-svc-7f9c", "namespace": "sit", "uid": new_uid(), "health": {"status": "Healthy"}},
++            *[{**pod("order-svc-7f9c-" + x), "parentRefs": old_ref("order-svc-7f9c")} for x in ("aaaaa", "bbbbb")[:n]]]
++
++
++def cho_xong(r):
++    t = {}
++    end = time.time() + 30
++    while r.get("id") and time.time() < end:
++        t = argo_xoa.progress(r["id"])
++        if t.get("xong"):
++            break
++        time.sleep(0.05)
++    return t
+ 
+ 
+ def chay(app=A1, viec="nap", pod_="", go="SIT", ma=MA, chot=True):
+@@ -283,10 +327,12 @@
+           and w.get("quyen_xoa_cau") == argo.DELETE_NO, [k, w.get("quyen_xoa")])
+     CAN["value"] = "yes"
+     runner.delete_buffer("argo-why:" + A1)
++    argo.can_i_forget()
+     k = argo_xoa.open_plan(A1, "pod", "order-svc-a1")
+     CAN["value"] = "no"
++    lui(61)  # AC-514: trong 60 s đường ghi dùng câu can-i lúc mở (403 lúc xoá vẫn chặn, ca AC-514 (d)); quá 60 s thì hỏi lại
+     r = argo_xoa.run(k["ma"], "SIT", MA)
+-    check("AC-258", "can-i đổi thành no sau khi mở: cầu từ chối dù trang gửi thẳng, không xoá gì", r.get("loi") == "quyen" and not XOA, r)
++    check("AC-258", "can-i đổi thành no sau khi mở (đệm can-i quá 60 s): cầu từ chối dù trang gửi thẳng, không xoá gì", r.get("loi") == "quyen" and not XOA, r)
+ 
+     dung_lai()
+     CAN["value"] = "maybe"
+@@ -363,6 +409,67 @@
+     k = argo_xoa.open_plan(A1, "pod", "order-svc-a1")
+     argo_xoa.delete_plans[k["ma"]]["luc"] -= argo_xoa.PLAN_TTL + 1
+     check("AC-256", "quá 10 phút: kế hoạch hết hạn", argo_xoa.run(k["ma"], "SIT", MA).get("loi") == "het-han" and not XOA)
++    # AC-514 (FR-275): mở hộp Restart không đọc Why? (một con xoa-ke-hoach … cay, không GET manifest pod); một Restart hỏi can-i ≤ 1 lần trong 60 s
++    dung_lai()
++    co_rs()
++    GOI.clear()
++    CON.clear()
++    k = argo_xoa.open_plan(A1, "rs")
++    mo_con, mo_pod = list(CON), [g for g in GOI if g[0] == "GET" and "/resource?" in g[1] and "kind=Pod" in g[1]]
++    check("AC-514", "(c) mở hộp Restart pods: đúng một tiến trình con (xoa-ke-hoach … cay), 0 GET manifest pod, rs từ cây",
++          k.get("rs") == "order-svc-7f9c" and len(mo_con) == 1 and mo_con[0][0] == "xoa-ke-hoach" and "cay" in mo_con[0] and not mo_pod, [k, mo_con, mo_pod])
++    check("AC-514", "(c) day_luc vẫn có khi không chạy Why? (lần Push của env)", (k.get("day_luc") or {}).get("pham_vi") == "env", k.get("day_luc"))
++    r = argo_xoa.run(k.get("ma", ""), "SIT", "")
++    t = cho_xong(r)
++    check("AC-514", "(a) mở Restart rồi gửi trong 60 s tới khi việc xong: can-i đúng 1 lần (trước: 4), việc ok, một DELETE ReplicaSet",
++          t.get("ket_qua") == "ok" and can_i() == 1 and [(x[2], x[3]) for x in XOA] == [("ReplicaSet", "order-svc-7f9c")], [can_i(), t.get("ket_qua"), t.get("cau"), [x[2:4] for x in XOA]])
++    check("AC-514", "(a) xoa-kiem, xoa mang --biet (cầu đã biết can-i yes)", all("--biet" in c for c in CON if c[0] in ("xoa-kiem", "xoa")) and any(c[0] == "xoa" for c in CON), CON)
++
++    dung_lai()
++    co_rs()
++    GOI.clear()
++    k = argo_xoa.open_plan(A1, "rs")
++    lui(61)
++    t = cho_xong(argo_xoa.run(k.get("ma", ""), "SIT", ""))
++    check("AC-514", "(b) gửi sau 61 s: hỏi lại đúng một lần (tổng 2), việc ok", t.get("ket_qua") == "ok" and can_i() == 2, [can_i(), t.get("ket_qua")])
++
++    dung_lai()
++    co_rs(2)
++    k = argo_xoa.open_plan(A1, "restart")
++    GOI.clear()
++    t = cho_xong(argo_xoa.run(k.get("ma", ""), "SIT", ""))
++    check("AC-514", "Restart pods one by one: gửi trong 60 s sau khi mở thì 0 can-i, hai pod xoá lần lượt", t.get("ket_qua") == "ok" and can_i() == 0 and [x[2] for x in XOA] == ["Pod", "Pod"],
++          [can_i(), t.get("ket_qua"), t.get("cau"), [x[2:4] for x in XOA]])
++    lui(61)
++    k = argo_xoa.open_plan(A1, "pod", k["pods"][0] if k.get("pods") else "")
++    check("AC-514", "đệm quá 60 s: mở hộp hỏi lại can-i", can_i() == 1, can_i())
++
++    dung_lai()
++    co_rs()
++    MODE["403ReplicaSet"] = True
++    k = argo_xoa.open_plan(A1, "rs")
++    t = cho_xong(argo_xoa.run(k.get("ma", ""), "SIT", ""))
++    GOI.clear()
++    k2 = argo_xoa.open_plan(A1, "rs")
++    check("AC-514", "(d) can-i yes mà DELETE ReplicaSet 403: dừng (dung), đệm học False; mở lại hộp từ chối ngay, 0 can-i",
++          t.get("ket_qua") == "dung" and t.get("thieu_quyen") is True and k2.get("loi") == "quyen" and can_i() == 0 and argo.can_i_get("SIT", A1, "delete") is False and not XOA,
++          [t.get("ket_qua"), t.get("cau"), k2, can_i()])
++
++    dung_lai()
++    co_rs()
++    argo_xoa.open_plan(A1, "rs")
++    __import__("nguon.argo.login", fromlist=["x"]).argo_app_report({"trang": "xong"})
++    GOI.clear()
++    argo_xoa.open_plan(A1, "rs")
++    check("AC-514", "(f) đăng nhập Argo xong (người khác có thể vào): bỏ đệm can-i ở mọi Project, mở hộp hỏi lại", can_i() == 1 and argo.can_i_get("SIT", A1, "delete") is True, can_i())
++
++    dung_lai()
++    w = argo.why(A1)
++    GOI.clear()
++    k = argo_xoa.open_plan(A1, "nap")
++    check("AC-514", "Reload secrets: Why? đệm 10 s và câu can-i của nó dùng lại; mở hộp 0 can-i, thứ tự pod theo Why?",
++          k.get("ma") and can_i() == 0 and k.get("pods") == [p["ten"] for p in w.get("pods") or []], [k, can_i()])
++
+     # AC-323 (FR-217): lô Restart pods 3 app vẫn chốt từng app ở cầu — mỗi app một kế hoạch (mã riêng), một DELETE ReplicaSet, một dòng Activity;
+     # gửi lại một mã bị từ chối; gõ env khác env của kế hoạch thì không xoá gì. Project riêng «pa» (3 repo) trong du-an.json, chạy trong phạm vi của nó.
+     dung_lai()

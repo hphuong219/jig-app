@@ -17,6 +17,7 @@ dung_run2() { pkill -f 'pt-promote/capnhat-mang/run2/Jig' 2>/dev/null; sleep 1; 
 dung_feed() { [ -n "${FEED_PID:-}" ] && { kill "$FEED_PID" 2>/dev/null; wait "$FEED_PID" 2>/dev/null; }; FEED_PID=; true; }
 G=$HOME/.cache/pt-promote/capnhat-giu; GIU=${GIU:-0}
 if [ "$GIU" = 1 ]; then [ -f "$G/don.sh" ] && bash "$G/don.sh" >/dev/null; rm -rf "$G"; mkdir -p "$G"; KYD="$G/ky"; else KYD="$X/ky"; fi
+. "$D/tests/co_lap.sh"
 rm -rf "$X"; mkdir -p "$X/feed" "$X/tool" "$X/dk" "$X/bk"; cd "$X"
 # Khoá ed25519 thử dùng một lần: mọi bản --kiem mang k1.pub, gói ký bằng k1 (không dùng khoá phát hành thật).
 O=/opt/homebrew/opt/openssl/bin/openssl; SIGN=$HOME/.cache/jig/sparkle-2.10.1/bin/sign_update
@@ -24,8 +25,10 @@ $O genpkey -algorithm ed25519 -outform DER -out k.der || exit 3; tail -c 32 k.de
 # AC-626, AC-628: chứng chỉ ký thử (tự ký, không OU, EKU codeSigning, chưa tin cậy) trong keychain TẠM mật khẩu ngẫu nhiên. Bản phát hành (ca 400) và B, B2 (ca 628) ký bằng nó.
 # Không đụng login keychain: build-app.sh tự thêm keychain này vào danh sách tìm kiếm rồi trả lại; ở đây giữ danh sách gốc DS0 để trả lại cả khi bị ngắt.
 ngau_az() { head -c "$1" /dev/urandom | base64 | tr -dc A-Za-z0-9; }
+can_ky() { [ "$GIU" = 1 ] || co_ca 400 || co_ca 625 || co_ca 628; }  # chỉ các ca này cần chứng chỉ thử: ca khác không tạo keychain, không đụng danh sách keychain của user
 DS0=(); while IFS= read -r l; do l=${l#*\"}; DS0+=("${l%\"}"); done < <(security list-keychains -d user)
 KC="$KYD/thu.keychain-db"; CN="Jig Test Signing $(ngau_az 9)"; MKC=$(ngau_az 24); P12=$(ngau_az 18); mkdir -p "$KYD"
+if can_ky; then
 $O req -x509 -newkey rsa:2048 -nodes -keyout "$KYD/k.pem" -out "$KYD/c.pem" -days 2 -subj "/CN=$CN" \
   -addext keyUsage=critical,digitalSignature -addext extendedKeyUsage=critical,codeSigning -addext basicConstraints=critical,CA:false 2>/dev/null || exit 3
 $O pkcs12 -export -legacy -inkey "$KYD/k.pem" -in "$KYD/c.pem" -out "$KYD/c.p12" -passout "pass:$P12" -name "$CN" || exit 3
@@ -33,6 +36,7 @@ security create-keychain -p "$MKC" "$KC" || exit 3; security list-keychains -d u
 security set-keychain-settings "$KC"; security unlock-keychain -p "$MKC" "$KC" || exit 3
 security import "$KYD/c.p12" -k "$KC" -P "$P12" -T /usr/bin/codesign >/dev/null || exit 3
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MKC" "$KC" >/dev/null || exit 3
+fi
 [ "$GIU" = 1 ] && { printf '%s\n' "$MKC" > "$KYD/mat-khau-thu"; printf '%s\n' "$CN" > "$KYD/ten"; chmod 600 "$KYD/mat-khau-thu"; }  # mật khẩu keychain thử dùng một lần, để ký lại khi làm tay
 if [ "$GIU" = 1 ]; then
 cat > "$G/don.sh" <<DON
@@ -46,8 +50,9 @@ defaults delete $ID 2>/dev/null; rm -rf "\$HOME/Library/Caches/$ID" "\$HOME/Libr
 rm -rf "$G"; echo "đã dọn $G"
 DON
 fi
-SHA1=$($O x509 -in "$KYD/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr A-F a-f); rm -f "$KYD/k.pem" "$KYD/c.p12"; MKC=; P12=
+can_ky && SHA1=$($O x509 -in "$KYD/c.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr A-F a-f); rm -f "$KYD/k.pem" "$KYD/c.p12"; MKC=; P12=
 don_ky() { [ "$GIU" = 1 ] && { [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; return 0; }  # GIU: giữ keychain (ngoài danh sách tìm kiếm), chỉ trả danh sách
+  if ! can_ky; then rm -rf "$KYD"; return 0; fi
   security delete-keychain "$KC" 2>/dev/null; rm -rf "$KYD"; [ ${#DS0[@]} -gt 0 ] && security list-keychains -d user -s "${DS0[@]}"; true; }
 
 # Giữ bản đang có trong build/ của thư mục dựng (có thể là jig-fork đang dùng để nghiệm thu), trả lại khi thoát.
@@ -57,7 +62,7 @@ don() {
   for t in Jig jig-fork; do rm -rf "$D/build/$t.app"; [ -d "$X/bk/$t.app" ] && mv "$X/bk/$t.app" "$D/build/$t.app"; done
   for b in run run2 b100 b200 bkA bkB bkB2; do $LS -u "$X/$b/Jig.app" 2>/dev/null; done
   don_ky
-  security delete-generic-password -s $ID -a THU >/dev/null 2>&1  # mục Keychain thử của ca 401 (dịch vụ riêng, không phải vn.classforme.jig)
+  co_ca 401 && security delete-generic-password -s $ID -a THU >/dev/null 2>&1  # mục Keychain thử của ca 401 (dịch vụ riêng, không phải vn.classforme.jig)
   rm -f "$X/k1" "$X/k2"
   defaults delete $ID 2>/dev/null; rm -rf "$HOME/Library/Caches/$ID" "$HOME/Library/WebKit/$ID" "$HOME/Library/HTTPStorages/$ID" "$HOME/Library/Application Support/$ID" 2>/dev/null
   true
@@ -86,8 +91,8 @@ dung() { # bản, số, [ky: ký chứng chỉ thử], [thư mục ra thay cho b
   (cd "$D" && env ${K[@]+"${K[@]}"} JIG_PUB=$(<"$X/k1.pub") JIG_FEED=http://127.0.0.1:$FEED_CONG/appcast.xml JIG_ID=$ID JIG_PHIEN_BAN=$1 JIG_SO=$2 zsh build-app.sh --kiem) >/dev/null || exit 3
   local R="$X/${4:-b$2}"; mkdir -p "$R"; rm -rf "$R/Jig.app"; mv "$D/build/Jig.app" "$R/Jig.app"; }
 chay() { dung_jig; rm -rf run; mkdir run; ditto "b$1/Jig.app" run/Jig.app; : > run/kiem-log.txt
-  printf 'CAU_PORT=%s\nCAU_SSH_CONG=%s\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\nJIG_KEYCHAIN_SERVICE=%s\n' \
-    $CONG $SSH_CONG "$X" "$X" "$X" "$X" "$X" "$X" $ID > run/kiem-env.txt; [ -n "${THEM_ENV:-}" ] && printf '%s\n' "$THEM_ENV" >> run/kiem-env.txt; [ -s ma.json ] || echo '{}' > ma.json; : > cfg
+  co_lap_env "$X" > run/kiem-env.txt; printf 'CAU_PORT=%s\nCAU_SSH_CONG=%s\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\nJIG_KEYCHAIN_SERVICE=%s\n' \
+    $CONG $SSH_CONG "$X" "$X" "$X" "$X" "$X" "$X" $ID >> run/kiem-env.txt; [ -n "${THEM_ENV:-}" ] && printf '%s\n' "$THEM_ENV" >> run/kiem-env.txt; [ -s ma.json ] || echo '{}' > ma.json; : > cfg
   open -g -n "$X/run/Jig.app"; for i in $(seq 1 30); do sleep 1; [ "$(curl -s -m 1 -o /dev/null -w '%{http_code}' 127.0.0.1:$CONG/phien-ban)" = 200 ] && break; done; }
 cho() { for i in $(seq 1 ${2:-45}); do sleep 1; grep -qE "$1" run/kiem-log.txt && { sleep 2; return 0; }; done; return 1; }
 pid_jig() { pgrep -f 'pt-promote/capnhat-mang/run/Jig.app/Contents/MacOS/Jig' | head -1; }

@@ -103,14 +103,18 @@ try:
         miss = [h for h in rows if h["secret"] == "eaw-payment" and h["ket"] == ["chi_a"]]
         check("SM-2", "secret rỗng ở PREPROD: dòng thiếu từng field, không phải dòng chuỗi (có nút Add missing fields)",
               sorted(h["field"] for h in miss) == ["PAY_MODE", "STRIPE_URL"] and not any(h.get("chuoi") for h in miss), miss)
-        orig = (sm.codes.check_code, sm.start_compare, sm.export.run_export)
+        orig = (sm.codes.check_code, sm.start_compare, sm.export.run_export, sm.export_later)
+        nen = []  # AC-703 (E-S18): xuất chạy nền; chờ luồng xong rồi mới trả bản vá, kẻo lượt nền gọi run_export thật
         sm.codes.check_code, sm.start_compare, sm.export.run_export = (lambda c: None), (lambda *a: {"ok": False}), (lambda: "")
+        sm.export_later = lambda: nen.append(orig[3]())
         try:
             r = sm.sm_add_missing({"env_a": "uat", "env_b": "preprod", "dich": "preprod", "dau": {"uat": k["tep_a"]["dau"], "preprod": k["tep_b"]["dau"]},
                                    "them": [{"secret": "eaw-payment", "field": "STRIPE_URL", "cach": "moi", "gt": "https://s.preprod"},
                                             {"secret": "eaw-payment", "field": "PAY_MODE", "cach": "chep"}]}, "1")
         finally:
-            sm.codes.check_code, sm.start_compare, sm.export.run_export = orig
+            for t in nen:
+                t.join(10)
+            sm.codes.check_code, sm.start_compare, sm.export.run_export, sm.export_later = orig
         v = next(x["secret_value"] for x in json.loads(pre.read_text()) if x["secret_key"].endswith("/eaw-payment"))
         check("SM-2", "Add missing fields vào secret rỗng: tệp PREPROD ghi object có đủ field", "loi" not in r and v == {"STRIPE_URL": "https://s.preprod", "PAY_MODE": "test"}, [r, v])
 

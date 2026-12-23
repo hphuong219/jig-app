@@ -14,6 +14,9 @@ hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; valu
 
 from __future__ import annotations
 
+import contextvars
+import copy
+import functools
 import json
 import os
 import re
@@ -25,7 +28,7 @@ from pathlib import Path
 
 import du_an
 
-from cau import activity, config, confirm, export, owner, prod_access, runner, workspaces
+from cau import activity, config, confirm, owner, prod_access, runner, workspaces
 from nguon.aws import client as aws
 from nguon.aws import env_profile, sm_ds, sso
 from nguon.aws import prod as aws_prod  # AC-382: phép kiểm C-PROD-1 của AWS PROD (man/secret/cau/__init__ đăng ký); AC-416: co_tep
@@ -67,7 +70,7 @@ def setup_map() -> dict[str, str]:
     return {e: p for e, p in (d[w] if w in d else d.get("", {})).items() if p}
 
 
-LOCATE_TTL = 600  # giây: `locate` của skill chạy ~20 giây mỗi env, nên đệm 10 phút theo Project; Refresh của trang đọc lại
+LOCATE_TTL = 600  # giây: mỗi lượt dò là một sts và một list_secrets mỗi profile (AC-516, sm_ds.probe), đệm 10 phút theo Project; Refresh của trang đọc lại
 
 
 def _by_name(env: str, items: list[dict]) -> list[str]:
@@ -87,30 +90,55 @@ _loc_err = owner.PerProject()  # env -> câu lỗi của lần dò gần nhất 
 _loc_again = owner.PerProject()  # env -> Refresh (moi) đến khi đang dò: dò thêm một lượt sau lượt này (D-76 S2)
 
 
-def _locate_one(env: str) -> None:
+def _probe(envs: list[str]) -> str | None:
+    """AC-516: một lượt sm_ds.probe cho các env (viết hoa). Được: ghi aws.measured[env] cho mọi env đã dò (cả tập rỗng), sso.remember các profile
+    có sts thành công. Hỏng: trả MỘT câu lỗi (đã che account id) cho mọi env, giữ aws.measured cũ (D-76 S3)."""
+    low = [e.lower() for e in envs if e.lower() in config.SM_ENV]
+    if not low:
+        return None
+    items = [{"id": p["id"], "region": p.get("region") or ""} for p in sso.profiles()]
+    luc0, g0 = time.time(), {p["id"]: sso.sts_gen(p["id"]) for p in items}
+    r = sm_ds.probe(items, low)
+    if r.get("loi"):
+        return re.sub(r"\b\d{12}\b", "…", str(r["loi"]))[:200]
+    got = r.get("env") or {}
+    for e in low:
+        aws.measured[e] = set(got.get(e) or ())
+    for p, arn, acct in r.get("sts") or ():
+        if p in g0:
+            sso.remember(p, arn, acct, luc0, g0[p])
+    return None
+
+
+def _locate_one(envs: list[str]) -> None:
+    """AC-516: một luồng mỗi lượt cho mọi env đến hạn của Project; Refresh lúc đang dò (D-76 S2) dò thêm một lượt chỉ cho env được đánh dấu."""
     while True:
         why = None
         try:
-            why = sm.sm_measure(env.lower()).get("loi_do")
+            why = _probe(envs)
         except Exception as e:  # noqa: BLE001 — dò hỏng thì env rơi xuống đoán theo tên, trang vẫn hiện và báo lỗi
             why = f"locate failed: {type(e).__name__}"
         finally:
+            again = []
             with _loc_lock:
-                if why:
-                    _loc_err[env] = str(why)
-                else:
-                    _loc_err.pop(env, None)
-                again = _loc_again.pop(env, None)
-                if not again:
-                    _loc_run.pop(env, None)
-                    _loc_at[env] = time.time()
+                for env in envs:
+                    if why:
+                        _loc_err[env] = str(why)
+                    else:
+                        _loc_err.pop(env, None)
+                    if _loc_again.pop(env, None):
+                        again.append(env)
+                    else:
+                        _loc_run.pop(env, None)
+                        _loc_at[env] = time.time()
         if not again:
             return
+        envs = again
 
 
 def _locate(envs: list[str], new: bool = False) -> bool:
-    """Như 1.22: `locate` của skill dò profile nào đã đăng nhập có secret của env (aws.measured). Chạy NỀN, mỗi env một luồng `owner.spawn` mang phạm vi
-    Project của yêu cầu: trang hiện ngay theo nguồn đang có, rồi đọc lại khi xong (trả True khi còn env đang dò)."""
+    """D-76: dò profile nào đã đăng nhập có secret của env (aws.measured). Chạy NỀN: AC-516 một luồng `owner.spawn` mỗi lượt cho mọi env đến hạn
+    (một tiến trình `sm_boto probe`), mang phạm vi Project của yêu cầu: trang hiện ngay theo nguồn đang có, rồi đọc lại khi xong (trả True khi còn env đang dò)."""
     now, todo = time.time(), []
     with _loc_lock:
         for e in envs:
@@ -120,8 +148,8 @@ def _locate(envs: list[str], new: bool = False) -> bool:
                 continue
             _loc_run[e] = True
             todo.append(e)
-    for e in todo:
-        owner.spawn(_locate_one, e)
+    if todo:
+        owner.spawn(_locate_one, todo)
     with _loc_lock:
         return any(_loc_run.get(e) for e in envs)
 
@@ -148,9 +176,32 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
     return out, running
 
 
+# AC-701 (FR-316): profiles() nhớ trong MỘT request (fetch, push_plan, secrets gọi nó nhiều lần). Chỉ ở đây; sso.profiles, _token_fresh, session_ok
+# luôn đọc ~/.aws/config và cache. Giá trị là {} của request (khoá "v": bản kết quả), không token; request sau bắt đầu lại từ None.
+_nho_profiles: contextvars.ContextVar[dict | None] = contextvars.ContextVar("sm_nho_profiles", default=None)
+
+
+def _mot_lan(f):
+    """AC-701: bọc một đường của request: trong đó profiles() đọc ~/.aws/config, hỏi sts một lần. Tái nhập: lớp trong dùng chung bản của lớp ngoài."""
+    @functools.wraps(f)
+    def boc(*a, **k):
+        if _nho_profiles.get() is not None:
+            return f(*a, **k)
+        tok = _nho_profiles.set({})
+        try:
+            return f(*a, **k)
+        finally:
+            _nho_profiles.reset(tok)
+    return boc
+
+
 def profiles(new: bool = False) -> dict:
     """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`).
-    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts."""
+    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts.
+    AC-701: trong đường bọc _mot_lan thì lần sau trả bản đã tính (bản sao); `new` luôn tính lại."""
+    nho = _nho_profiles.get()
+    if nho is not None and not new and "v" in nho:
+        return copy.deepcopy(nho["v"])
     if new:
         sso.forget()
     items = sso.profiles()
@@ -169,9 +220,12 @@ def profiles(new: bool = False) -> dict:
            for p in mine]
     order = {e: i for i, e in enumerate(project_envs())}  # D-76: profile theo thứ tự env (SIT trước), trang mở profile đầu khi chưa nhớ lựa chọn
     out.sort(key=lambda p: min((order.get(e, 99) for e in p["envs"]), default=99))
-    return {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
-            "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
-            "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
+    r = {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
+         "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
+         "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
+    if nho is not None:
+        nho["v"] = copy.deepcopy(r)
+    return r
 
 
 def _shared(items: list[dict]) -> set[str]:
@@ -262,10 +316,12 @@ def _read_rights(pid: str, rows: list[dict]) -> None:
         x["quyen"] = {"doc": doc, "ghi": None, "ly_do_doc": "" if doc is not False else h.get("ly_do_doc") or CANNOT_READ, "ly_do_ghi": ""}
 
 
+@_mot_lan
 def secrets(pid: str, new: bool = False) -> dict:
     """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
     if new:
         sm_ds.forget(pid)  # AC-383: Refresh hỏi lại quyền theo secret, bỏ điều đã học
+        runner.delete_buffer("sm-ds:" + pid)  # AC-733: tăng thế hệ khoá, Refresh không gộp vào lượt list đang bay mang --nho cũ
     p = _profile(pid)
     if not p:
         return {"loi": f"Profile {pid} is not in ~/.aws/config."}
@@ -340,6 +396,7 @@ def _reveal_one(e: str, entry: dict | None, v, field: str, dich: str) -> dict:
     return out
 
 
+@_mot_lan
 def fetch(d: dict) -> dict:
     """FR-204: Fetch các secret đã chọn của một env vào tệp hiện tại: thay đúng các mục đó, giữ mục khác, bản trước thành .backup-."""
     pid, env, names = str(d.get("profile") or ""), str(d.get("env") or "").upper(), d.get("ten")
@@ -408,33 +465,60 @@ def fetch(d: dict) -> dict:
             kept = ""
         activity.log_event("FETCH", e, "profile=%s" % pid, "secret=%d" % len(new))
         activity.log_action("fetch", "ok", env=e, doi_tuong=pid, ghi_chu="%d secrets merged into %s" % (len(new), root.name) + ("; skipped %d denied" % len(skipped) if skipped else ""), nguon=sm.aws_source(e))
-        export.run_export()
     except (OSError, ValueError, KeyError, TypeError):
         return {"loi": "Fetch failed. The file is unchanged."}
     finally:
         if tmp:
             tmp.unlink(missing_ok=True)
         sm.sm_lock.release()
+    sm.export_later()  # AC-703: chỉ đường thành công (đường lỗi đã return trong try), sau khi nhả sm_lock
     skip = f" Skipped {len(skipped)}: your role cannot read {', '.join(skipped)}." if skipped else ""  # AC-632
     return {"ok": True, "ket_qua": f"Fetched {len(new)} into {root.name}.{kept}{skip}", "tep": root.name, "doi_chieu": sm.start_compare(e, "build"),
             **({"bo_qua": skipped} if skipped else {})}
 
 
-def push_plan(env: str) -> dict:
-    """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi."""
+def _one_key(env: str, keys) -> bool:
+    """AC-698 (E-S1): keys của Save and push là list đúng 1 tên secret hợp lệ, có trong tệp secret hiện tại của env."""
+    if not isinstance(keys, list) or len(keys) != 1 or not isinstance(keys[0], str) or not SECRET_NAME.match(keys[0]):
+        return False
+    try:
+        data = json.loads(Path(file_path(env)).read_text(encoding="utf-8"))
+        return any(isinstance(e, dict) and e.get("secret_key") == keys[0] for e in data)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+@_mot_lan
+def push_plan(env: str, keys=None) -> dict:
+    """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi.
+    keys (AC-698, Save and push một field): chỉ dry-run đúng secret đó; None là cả tệp (tab Push)."""
     E = env.upper()
     if E.lower() not in config.SM_ENV:
         return {"loi": "Invalid environment."}
+    if keys is not None and not _one_key(E, keys):
+        return {"loi": "Invalid request."}
     pr = {"prod": prod_row()} if E == "PROD" else {}  # AC-382: C-PROD-1 của AWS PROD, trang tắt Push kèm lý do
     p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
     if not p or p["status"] != "ok":
         return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
-    r = sm.sm_push_plan(E.lower(), p["id"], known=True)
+    if E == "PROD" and pr["prod"].get("trang_thai") == "san_sang":
+        owner.spawn(_rights_early, p, pr["prod"])  # AC-700: kiểm quyền ghi song song với dry-run; _push_rights gộp vào lượt `quyen` này (sm_ds.permissions)
+    r = sm.sm_push_plan(E.lower(), p["id"], known=True, keys=keys)
     if E == "PROD" and r.get("muc"):
         _push_rights(p, r, pr["prod"])
     return {**r, "profile": p["id"], "env": E, **pr}
+
+
+def _rights_early(p: dict, prod: dict) -> None:
+    """AC-700 (E-S8): luồng nền của push_plan PROD: danh sách secret (đệm) rồi quyền ghi, ghi bản nhớ quyền dù dry-run hỏng hay bị khoá.
+    Lỗi chỉ vào nhật ký cầu; _push_rights tự hỏi lại (hay nhận cùng ngoại lệ khi gộp vào lượt này), như bản tuần tự."""
+    try:
+        rows = [dict(x) for x in secrets(p["id"]).get("own") or [] if x.get("env") == "PROD"]
+        _rights(p["id"], p["region"], rows, prod, wait=True)
+    except Exception as e:  # noqa: BLE001 — luồng nền: không để ngoại lệ thoát ra luồng trần
+        activity.log_event("QUYEN loi", type(e).__name__)
 
 
 def _push_rights(p: dict, r: dict, prod: dict) -> None:

@@ -6,7 +6,9 @@
   thì hỏi sts get_caller_identity bằng boto3 (sts(), nhớ 60 giây): rc=0 là ok, left=None (không biết hạn phiên). Cache có refreshToken thì left=None luôn.
   Kiểm bằng boto3, đúng công cụ Secrets dùng: AWS CLI v2 còn trả rc=0 nhờ role credentials trong cache riêng dù refresh token SSO đã bị từ chối.
   Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts.
+  AC-516: remember() ghi vào bản nhớ sts kết quả mà `sm_boto probe` (dò env của Secrets) đã có, chỉ khi rc=0 và không đè lượt mới hơn (E-S20).
 - Login (FR-229): AWS CLI ≥ 2.22 (`aws --version`) chạy `aws sso login --sso-session <tên>` (PKCE: CLI mở trình duyệt, không có mã để hiện).
+  AC-705: phiên bản nhớ theo (đích thật của tệp aws, mtime, cỡ); không đọc được thì không nhớ.
   CLI cũ hơn, hay không đọc được phiên bản: thêm `--use-device-code`, mã thiết bị đọc từ stdout bằng regex, giữ trong bộ nhớ. Mọi output khác bỏ,
   không ghi ra đĩa hay nhật ký. Trần 300 giây; cancel() giết tiến trình. Đăng nhập một sso-session là mọi profile cùng session đều ok.
 Không có câu chữ giao diện của màn nào ngoài câu lỗi tiếng Anh trả cho trang.
@@ -14,6 +16,7 @@ Không có câu chữ giao diện của màn nào ngoài câu lỗi tiếng Anh 
 
 from __future__ import annotations
 
+import contextvars
 import datetime
 import hashlib
 import json
@@ -23,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cai_dat
@@ -83,10 +87,12 @@ def state(cfg: dict, now: float | None = None) -> tuple[str, int]:
 def profiles(now: float | None = None, check=()) -> list[dict]:
     """Mọi profile SSO của ~/.aws/config: id, acct, role, region, session, status, left (phút hay None), expires (epoch hay 0).
     FR-228: profile trong `check` có cache quá hạn (hay tệp cache không đọc ra hạn) thì hỏi sts(); rc=0 → ok, left=None, expires=0.
-    Profile ngoài `check` không gọi sts (Secrets chỉ kiểm profile của workspace)."""
+    Profile ngoài `check` không gọi sts (Secrets chỉ kiểm profile của workspace).
+    AC-701 (FR-316, E-S12): nhiều profile cần sts thì hỏi song song (pool ≤ 8, mỗi việc trong copy_context); mỗi sts có trần STS_LIMIT giây,
+    một profile treo không chặn profile khác. Kết quả theo thứ tự cũ. Luôn đọc ~/.aws/config và cache (không nhớ giữa các lần gọi)."""
     sessions, items = cai_dat.read_aws()
     check = set(check or ())
-    out = []
+    rows = []
     for name, cfg in sorted(items.items()):
         sess = cfg.get("sso_session") or ""
         merged = {**(sessions.get(sess) or {}), **cfg} if sess else cfg
@@ -94,11 +100,23 @@ def profiles(now: float | None = None, check=()) -> list[dict]:
             continue
         key = merged.get("sso_session") or merged.get("sso_start_url") or ""
         st, left = state(merged, now)
+        ask = st != "ok" and name in check and (st == "expired" or (st == "none" and bool(key) and _cache_file(key).is_file()))
+        rows.append((name, cfg, sess, key, st, left, ask))
+    asks = [r[0] for r in rows if r[6]]
+    ok: dict[str, bool] = {}
+    if len(asks) == 1:
+        ok[asks[0]] = sts(asks[0])["rc"] == 0
+    elif asks:
+        with ThreadPoolExecutor(min(8, len(asks))) as ex:  # AC-701: song song, mỗi việc mang bản sao ngữ cảnh của nơi gọi (D-129)
+            futs = {n: ex.submit(contextvars.copy_context().run, sts, n) for n in asks}
+        ok = {n: f.result()["rc"] == 0 for n, f in futs.items()}
+    out = []
+    for name, cfg, sess, key, st, left, ask in rows:
         exp = _expiry(key)
         left_out: int | None = left
         if st == "ok" and _refreshable(key):
             left_out = None  # mốc expiresAt là của access token (~1 giờ), CLI tự làm mới: không phải hạn phiên
-        elif name in check and (st == "expired" or (st == "none" and key and _cache_file(key).is_file())) and sts(name)["rc"] == 0:
+        elif ask and ok.get(name):
             st, left_out, exp = "ok", None, 0
         out.append({"id": name, "acct": cfg.get("sso_account_id") or "", "role": cfg.get("sso_role_name") or "", "region": cfg.get("region") or "",
                     "session": sess, "status": st, "left": left_out, "expires": int(exp or 0)})
@@ -110,17 +128,47 @@ STS_LIMIT = 8  # giây
 STS_TTL = 60  # giây, nhớ theo profile
 _sts_lock = threading.Lock()
 _sts_memo: dict[str, dict] = {}
+# AC-701 (E-S10): lượt sts đang chạy theo profile: (Event, holder {"r": kết quả}). Người không fresh đến sau chờ lượt đó; fresh luôn mở lượt mới
+# (thay chỗ lượt cũ). forget() gỡ lượt khỏi đây: lượt đang chạy không ghi _sts_memo, request đến sau không gộp vào nó.
+_sts_bay: dict[str, tuple[threading.Event, dict]] = {}
+_sts_the_he: dict[str | None, int] = {}  # AC-516 (E-S20): thế hệ theo profile (khoá None: forget() mọi profile); chỉ tăng ở forget()
 
 
 def sts(profile: str, fresh: bool = False) -> dict:
     """`sm_boto.py who --profile P` (boto3, venv của bộ tool): {"rc", "arn", "account", "luc"}. Chỉ đọc Arn, Account ở stdout; stderr bỏ,
-    không ghi nhật ký. Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không chạy được → rc=127. rc≠0: arn rỗng."""
-    now = time.time()
-    if not fresh:
-        with _sts_lock:
+    không ghi nhật ký. Nhớ STS_TTL giây theo profile (fresh bỏ qua). Hết STS_LIMIT giây → rc=124; không chạy được → rc=127. rc≠0: arn rỗng.
+    AC-701: một lượt mỗi profile (single-flight); chỉ lượt còn đăng ký ở _sts_bay khi xong mới ghi bản nhớ."""
+    with _sts_lock:
+        b = None
+        if not fresh:
             m = _sts_memo.get(profile)
-            if m and now - m["luc"] < STS_TTL:
+            if m and time.time() - m["luc"] < STS_TTL:
                 return dict(m)
+            b = _sts_bay.get(profile)
+        mine = b is None
+        if b is None:
+            b = _sts_bay[profile] = (threading.Event(), {})
+    if not mine:
+        if b[0].wait(STS_LIMIT + 2) and "r" in b[1]:
+            return dict(b[1]["r"])
+        return _sts_run(profile)  # lượt kia không trả kết quả (ngoại lệ, quá trần): tự hỏi, không ghi bản nhớ
+    try:
+        r = _sts_run(profile)
+        with _sts_lock:
+            if _sts_bay.get(profile) is b:  # forget() hay lượt fresh mới hơn đã thay chỗ: không ghi đè
+                _sts_memo[profile] = r
+                del _sts_bay[profile]
+        b[1]["r"] = r
+        return dict(r)
+    finally:
+        with _sts_lock:  # AC-740 (S-2): lượt chủ ném thì không để bản ghi treo ở _sts_bay (mất bản nhớ và single-flight của profile)
+            if _sts_bay.get(profile) is b:  # lượt đã bị forget() hay fresh thay chỗ: không gỡ bản ghi của lượt mới
+                del _sts_bay[profile]
+        b[0].set()
+
+
+def _sts_run(profile: str) -> dict:
+    """Một lần `sm_boto.py who` (AC-701: tách khỏi sts để single-flight); không đụng bản nhớ."""
     rc, arn, acct = 127, "", ""
     py = cai_dat.ROOT / ".venv/bin/python"
     try:
@@ -139,10 +187,29 @@ def sts(profile: str, fresh: bool = False) -> dict:
         rc = 124
     except OSError:
         rc = 127
-    r = {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
+    return {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
+
+
+def sts_gen(profile: str) -> tuple[int, int]:
+    """AC-516: thế hệ bản nhớ sts của profile; chụp TRƯỚC lượt dò rồi đưa cho remember()."""
     with _sts_lock:
-        _sts_memo[profile] = r
-    return dict(r)
+        return _sts_the_he.get(None, 0), _sts_the_he.get(profile, 0)
+
+
+def remember(profile: str, arn: str, account: str, luc0: float, g0: tuple[int, int]) -> bool:
+    """AC-516 (E-S20): ghi kết quả sts mà lượt dò (bắt đầu lúc luc0, thế hệ g0) đã có, để sts() trong STS_TTL giây không chạy lại.
+    Chỉ ghi khi arn khác rỗng (rc=0), chưa forget() từ lúc dò bắt đầu, và bản nhớ hiện có (nếu có) cũ hơn luc0 (không đè lượt sts mới hơn, kể cả fresh).
+    Mốc `luc` là luc0: sts của lượt dò chạy ngay đầu việc của profile. Trả True khi đã ghi."""
+    if not profile or not arn:
+        return False
+    with _sts_lock:
+        if (_sts_the_he.get(None, 0), _sts_the_he.get(profile, 0)) != tuple(g0):
+            return False
+        m = _sts_memo.get(profile)
+        if m and m["luc"] >= luc0:
+            return False
+        _sts_memo[profile] = {"rc": 0, "arn": arn, "account": account or "", "luc": luc0}
+        return True
 
 
 def sts_peek(profile: str) -> dict | None:
@@ -160,10 +227,13 @@ def refreshable(session: str) -> bool:
 def forget(profile: str | None = None) -> None:
     """Xoá nhớ sts của một profile (None: mọi profile): sau Sign in, Refresh, hay khi lệnh AWS báo hết phiên."""
     with _sts_lock:
+        _sts_the_he[profile] = _sts_the_he.get(profile, 0) + 1  # AC-516: lượt dò đang chạy không remember() lại
         if profile is None:
             _sts_memo.clear()
+            _sts_bay.clear()  # AC-701: lượt đang chạy không ghi lại, request sau không gộp vào nó
         else:
             _sts_memo.pop(profile, None)
+            _sts_bay.pop(profile, None)
 
 
 def session_ok(session: str) -> tuple[bool, int | None]:
@@ -185,6 +255,42 @@ def _cli_version(said: str) -> tuple[int, int]:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
+# AC-705 (FR-316): nhớ phiên bản theo (đích thật của `aws`, mtime_ns, cỡ tệp); `brew upgrade` đổi đích symlink hay tệp là chạy lại `aws --version`.
+_ver_nho: dict[tuple, tuple[int, int]] = {}  # một mục (ghi đè); (0, 0) không nhớ
+_ver_lock = threading.Lock()
+
+
+def _version(aws: str) -> tuple[int, int]:
+    """(major, minor) của AWS CLI; chỉ đọc dòng phiên bản, hỏng hay quá hạn thì (0, 0) = CLI cũ (device code chạy được ở mọi bản).
+    AC-705: nhớ theo khoá (realpath, mtime_ns, size); stat hỏng thì chạy như cũ, không nhớ; (0, 0) không nhớ."""
+    try:
+        st = os.stat(aws)
+        key: tuple | None = (os.path.realpath(aws), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if key is not None:
+        with _ver_lock:
+            got = _ver_nho.get(key)
+        if got:
+            return got
+    try:
+        said = subprocess.run([aws, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_LIMIT, env=cai_dat.run_env())
+        ver = _cli_version(said.stdout + "\n" + said.stderr)
+    except (OSError, subprocess.SubprocessError):
+        ver = (0, 0)
+    if key is not None and ver != (0, 0):
+        with _ver_lock:
+            _ver_nho.clear()
+            _ver_nho[key] = ver
+    return ver
+
+
+def forget_version() -> None:
+    """AC-705: bỏ nhớ phiên bản (cho test đổi AWS_VER trên cùng tệp). Không gọi trong forget(): _run gọi forget() sau mỗi lần đăng nhập."""
+    with _ver_lock:
+        _ver_nho.clear()
+
+
 _lock = threading.Lock()
 login: dict = {}  # profile, session, pha (open|wait|xong|loi|huy), ma, loi, bat_dau, lenh, pkce
 _child: dict = {}
@@ -200,12 +306,7 @@ def start(profile: str) -> dict:
         return {"loi": "AWS CLI is not installed. Install the AWS tools in Setup."}
     if not _lock.acquire(blocking=False):
         return {"loi": "Already waiting for AWS sign-in."}
-    try:  # chỉ đọc dòng phiên bản; hỏng hay quá hạn thì coi là CLI cũ (device code vẫn chạy được ở mọi bản)
-        said = subprocess.run([aws, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_LIMIT, env=cai_dat.run_env())
-        ver = _cli_version(said.stdout + "\n" + said.stderr)
-    except (OSError, subprocess.SubprocessError):
-        ver = (0, 0)
-    pkce = ver >= PKCE_FROM
+    pkce = _version(aws) >= PKCE_FROM
     args = ["sso", "login", "--sso-session", p["session"]] if p["session"] else ["sso", "login", "--profile", profile]
     if not pkce:
         args.append("--use-device-code")

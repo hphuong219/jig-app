@@ -111,6 +111,7 @@ check("token không bao giờ nằm trong argv của security (ghi qua stdin -i,
 
 # ── 5. Deny: báo rõ, giữ tệp cũ, không ghi tệp mới ─────────────────────────────────────────────────
 KC.unlink()
+keychain.forget()  # AC-502: DB giả bị xoá từ ngoài cầu, bỏ đệm cờ/exp
 ENV.write_text(f"GITLAB_URL=https://gitlab.acme.example\nGITLAB_PAT={GL}\n")
 ARGO.write_text(AG)
 before = {p: (T / p).read_bytes() for p in files()}

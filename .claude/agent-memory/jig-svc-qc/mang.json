@@ -1,0 +1,153 @@
+{
+ "phien_ban": 1,
+ "agent": "jig-svc-qc",
+ "canh": [
+  {
+   "id": "may-ngu",
+   "loai": "nguyen-nhan",
+   "tu": "test đỏ có đồng hồ hay trần giờ, mã không đổi",
+   "tu_khoa": [
+    "đỏ",
+    "chập chờn",
+    "trần giờ",
+    "quá giờ",
+    "timeout",
+    "e2e"
+   ],
+   "den": "Máy ngủ giữa lúc chạy",
+   "thu": "chạy lại dưới caffeinate -i; soi pmset -g log qua subprocess có timeout (lệnh này có thể treo)",
+   "dung": 2,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [check], [mac]",
+   "du_doan": []
+  },
+  {
+   "id": "do-gia-lech-that",
+   "loai": "nguyen-nhan",
+   "tu": "test xanh mà bản thật hỏng, hoặc đỏ khi đổi đồ giả",
+   "tu_khoa": [
+    "đỏ",
+    "xanh",
+    "giả",
+    "giả lập",
+    "bản thật",
+    "webkit"
+   ],
+   "den": "Đồ giả không giống bản thật",
+   "thu": "chạy đúng ca đó trên bản thật rồi so từng kết quả",
+   "dung": 2,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [AC-740], [AC-752]",
+   "du_doan": []
+  },
+  {
+   "id": "ac-khac-dang-sua",
+   "loai": "nguyen-nhan",
+   "tu": "hồi quy đỏ khi cây có diff chưa commit",
+   "tu_khoa": [
+    "đỏ",
+    "hồi quy",
+    "chưa commit",
+    "song song"
+   ],
+   "den": "Phiên khác đang sửa trên cùng cây",
+   "thu": "chạy lại trên bản nháp trước AC này và trên HEAD sạch (git archive)",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [song], [AC-742]",
+   "du_doan": []
+  },
+  {
+   "id": "hong-tu-truoc",
+   "loai": "nguyen-nhan",
+   "tu": "test đỏ ở chỗ AC không chạm",
+   "tu_khoa": [
+    "đỏ",
+    "hồi quy",
+    "không chạm",
+    "lỗi cũ"
+   ],
+   "den": "Hỏng sẵn trên HEAD, không do AC",
+   "thu": "chạy đúng ca đó trên HEAD sạch",
+   "dung": 2,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [ranh_gioi_loi], [AC-762]",
+   "du_doan": []
+  },
+  {
+   "id": "moi-truong-mac",
+   "loai": "nguyen-nhan",
+   "tu": "xanh ở máy này, đỏ ở máy kia",
+   "tu_khoa": [
+    "đỏ",
+    "máy khác",
+    "mac",
+    "linux",
+    "môi trường"
+   ],
+   "den": "Test giả định môi trường của máy khác",
+   "thu": "chạy với HOME và thư mục tạm; so đường dẫn, công cụ, biến môi trường hai máy",
+   "dung": 2,
+   "sai": 0,
+   "lan_cuoi": "2026-12-21",
+   "nguon": "bay.md [mac], [AC-717]",
+   "du_doan": []
+  },
+  {
+   "id": "dot-bien-con-sot",
+   "loai": "nguyen-nhan",
+   "tu": "đỏ sau một lượt chạy falsifier",
+   "tu_khoa": [
+    "đỏ",
+    "đột biến",
+    "falsifier"
+   ],
+   "den": "Đột biến của lượt trước còn trên đĩa",
+   "thu": "git diff tệp bị đột biến",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [thu]",
+   "du_doan": []
+  },
+  {
+   "id": "diem-hen-tat-dinh",
+   "loai": "cach-lam",
+   "tu": "viết test cho đua song song",
+   "tu_khoa": [
+    "đua",
+    "race",
+    "song song",
+    "viết test"
+   ],
+   "den": "Điểm hẹn bằng Event hay Condition trong đồ giả, không dùng sleep",
+   "thu": "mã cũ phải đỏ mọi lần chạy, mã vá phải xanh",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-21",
+   "nguon": "MEMORY.md [dua]",
+   "du_doan": []
+  },
+  {
+   "id": "dot-bien-giu-hanh-vi",
+   "loai": "cach-lam",
+   "tu": "viết falsifier cho một AC",
+   "tu_khoa": [
+    "falsifier",
+    "viết test",
+    "đột biến"
+   ],
+   "den": "Kèm một đột biến giữ nguyên hành vi",
+   "thu": "test phải còn xanh với đột biến đó",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-21",
+   "nguon": "MEMORY.md [luat]",
+   "du_doan": []
+  }
+ ]
+}

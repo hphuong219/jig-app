@@ -1,0 +1,87 @@
+diff --git a/man/secret/cau/midnight.py b/man/secret/cau/midnight.py
+--- a/man/secret/cau/midnight.py
++++ b/man/secret/cau/midnight.py
+@@ -14,6 +14,9 @@ hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; valu
+ 
+ from __future__ import annotations
+ 
++import contextvars
++import copy
++import functools
+ import json
+ import os
+ import re
+@@ -148,9 +151,32 @@ def env_map(items: list[dict], new: bool = False) -> tuple[dict[str, list[str]],
+     return out, running
+ 
+ 
++# AC-701 (FR-316): profiles() nhớ trong MỘT request (fetch, push_plan, secrets gọi nó nhiều lần). Chỉ ở đây; sso.profiles, _token_fresh, session_ok
++# luôn đọc ~/.aws/config và cache. Giá trị là {} của request (khoá "v": bản kết quả), không token; request sau bắt đầu lại từ None.
++_nho_profiles: contextvars.ContextVar[dict | None] = contextvars.ContextVar("sm_nho_profiles", default=None)
++
++
++def _mot_lan(f):
++    """AC-701: bọc một đường của request: trong đó profiles() đọc ~/.aws/config, hỏi sts một lần. Tái nhập: lớp trong dùng chung bản của lớp ngoài."""
++    @functools.wraps(f)
++    def boc(*a, **k):
++        if _nho_profiles.get() is not None:
++            return f(*a, **k)
++        tok = _nho_profiles.set({})
++        try:
++            return f(*a, **k)
++        finally:
++            _nho_profiles.reset(tok)
++    return boc
++
++
+ def profiles(new: bool = False) -> dict:
+     """FR-200: profile của workspace kèm env, Role · Region, trạng thái phiên đọc từ cache SSO (đếm lùi ở trang theo `left`).
+-    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts."""
++    FR-228: profile của workspace mà cache quá hạn thì hỏi sts (sso.profiles check, nhớ 60 giây); Refresh (`new`) bỏ nhớ sts.
++    AC-701: trong đường bọc _mot_lan thì lần sau trả bản đã tính (bản sao); `new` luôn tính lại."""
++    nho = _nho_profiles.get()
++    if nho is not None and not new and "v" in nho:
++        return copy.deepcopy(nho["v"])
+     if new:
+         sso.forget()
+     items = sso.profiles()
+@@ -169,9 +195,12 @@ def profiles(new: bool = False) -> dict:
+            for p in mine]
+     order = {e: i for i, e in enumerate(project_envs())}  # D-76: profile theo thứ tự env (SIT trước), trang mở profile đầu khi chưa nhớ lựa chọn
+     out.sort(key=lambda p: min((order.get(e, 99) for e in p["envs"]), default=99))
+-    return {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
+-            "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
+-            "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
++    r = {"profile": out, "ws": {"ten": cur.get("ten") or cur.get("ma") or "", "tag": du_an.tag(), "du_an": cur.get("ma") or ""}, "envs": project_envs(),
++         "co_setup": setup, "loi_do": {} if setup else {e: _loc_err[e] for e in project_envs() if _loc_err.get(e)},  # D-76 S3
++         "doi_chieu": du_an.compare_on(cur), "dang_do": running}  # Compare with code của Project (Fill secrets nói «Compare with code is off for this project»)
++    if nho is not None:
++        nho["v"] = copy.deepcopy(r)
++    return r
+ 
+ 
+ def _shared(items: list[dict]) -> set[str]:
+@@ -262,6 +291,7 @@ def _read_rights(pid: str, rows: list[dict]) -> None:
+         x["quyen"] = {"doc": doc, "ghi": None, "ly_do_doc": "" if doc is not False else h.get("ly_do_doc") or CANNOT_READ, "ly_do_ghi": ""}
+ 
+ 
++@_mot_lan
+ def secrets(pid: str, new: bool = False) -> dict:
+     """FR-202: SM của Project trên account của profile, chỉ tên. Secret của workspace khác chỉ đếm (`hidden`)."""
+     if new:
+@@ -340,6 +370,7 @@ def _reveal_one(e: str, entry: dict | None, v, field: str, dich: str) -> dict:
+     return out
+ 
+ 
++@_mot_lan
+ def fetch(d: dict) -> dict:
+     """FR-204: Fetch các secret đã chọn của một env vào tệp hiện tại: thay đúng các mục đó, giữ mục khác, bản trước thành .backup-."""
+     pid, env, names = str(d.get("profile") or ""), str(d.get("env") or "").upper(), d.get("ten")
+@@ -431,6 +462,7 @@ def _one_key(env: str, keys) -> bool:
+         return False
+ 
+ 
++@_mot_lan
+ def push_plan(env: str, keys=None) -> dict:
+     """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi.
+     keys (AC-698, Save and push một field): chỉ dry-run đúng secret đó; None là cả tệp (tab Push)."""

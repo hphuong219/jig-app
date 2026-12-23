@@ -3,11 +3,11 @@
 man/jenkins/tests/jenkins_midnight.test.cjs  # AC-272, AC-273 đến AC-278 phần trang (DOM giả, cầu giả)
 man/jenkins/tests/jenkins_frost_icon.test.cjs  # AC-650 (FR-302) Frost: icon trạng thái = ô stepper Frost (cascade CSS thật, glyph STEP_FR, đổi theme lúc chạy), thang cỡ {12,15,16,20}; Midnight không đổi
 man/jenkins/tests/jenkins_cot_pipeline.test.cjs  # AC-652 (FR-302) cột Pipeline theo số stage lớn nhất (--jk-nst trên .jk-list), không đè Argo/Triggered, gói dòng khi hẹp; ≤6 stage lưới như prototype (mô hình bố cục trên CSS thật + DOM giả)
-man/jenkins/tests/jenkins_argo.test.cjs  # cột Argo: pod image cũ › image mới sau build success, đọc 15 giây, dừng khi Live hay quá 30 phút
+man/jenkins/tests/jenkins_argo.test.cjs  # cột Argo: pod image cũ › image mới sau build success, đọc 30 giây (AC-684), dừng khi Live hay quá 30 phút
 man/jenkins/tests/jenkins_vi_sao.py  # AC-274 phân loại Why failed?
 man/jenkins/tests/jenkins_replay.py  # AC-275, AC-276 Replay, Retrigger Helm (skill thật, Jenkins giả có /replay/)
 man/jenkins/tests/jenkins_hang.py  # AC-273, AC-277 danh sách một env, stepper wfapi, đệm (SM-M3), Rebuild
-man/jenkins/tests/jenkins_prod_tu_choi.py  # PROD từ chối token: tab Status chỉ đọc env đang xem, tạm ngừng 15 phút, Refresh gọi lại
+man/jenkins/tests/jenkins_prod_tu_choi.py  # PROD từ chối token: tab Status chỉ đọc env đang xem, tạm ngừng 15 phút, Refresh gọi lại; AC-742 403 hỏi /me một lần: /me 200 không tạm ngừng cụm, 401 tạm ngừng ngay
 man/jenkins/tests/jenkins_1_1_dom.test.cjs  # AC-309 phần Jenkins: so 1:1 trên DOM giả (thay thế khi không bật được trình duyệt)
 tests/jenkins_bang.py
 man/jenkins/tests/jenkins_bang_song_song.py  # AC-453 table() đọc song song, bảng và lỗi như tuần tự
@@ -20,3 +20,10 @@ man/jenkins/tests/tim_ten.py  # AC-555 tim-du-an nhận tên repo trần (FR-291
 man/jenkins/tests/mr_ngoai_nhom.py  # AC-557 MR của repo ngoài nhóm GitLab của Project (FR-291)
 man/jenkins/tests/jenkins_ghi_prod.py  # AC-375 (D-77) ghi PROD không chốt phiên PROD: /ke-hoach, /chay, /jenkins/replay, Rebuild chỉ gõ PROD và mã; Activity nguon=jenkins, tu_choi (AC-389)
 man/jenkins/tests/waiting_quyen.py  # AC-603 C-PROD-2 (374b): đệm quyền submit ở cầu 10 phút, khoá id user, kiểm nền khi quá 60 s; lượt poll không gọi Jenkins thêm
+man/jenkins/tests/waiting_cum.py  # AC-359, AC-360 (FR-231), AC-412 (D-80), AC-603 (D-112)
+man/jenkins/tests/ke_hoach_song_song.py  # AC-690 (FR-313) Check gate and build plan: gate một con (spec song song), ke-hoach-doc một con (repo song song), y bản tuần tự, không POST
+man/jenkins/tests/bang_mot_vong.py  # AC-691 (FR-313) bảng bỏ GET api/json từng build: ô bảng mang nguyen_nhan, ngat; lạnh ≤ 33 lời gọi, buoc ≤ 6 vòng, poll ≤ 5, y bản cũ
+man/jenkins/tests/replay_song_song.py  # AC-692 (FR-313) Replay plan: trang Replay mọi build trong một tiến trình con (pool 6 × 3 GET), ≤ 2 con, ≤ 1 vòng sau buoc, lỗi đầu theo thứ tự build, replay-xem giữ khuôn; AC-743 (P3) lỗi lạ một build chỉ ở mục đó (JIG_LOI loi 0)
+man/jenkins/tests/waiting_song_song.py  # AC-506 (FR-273) waiting_read doc song song: Jenkins ∥ GitLab, 2 cụm, pool build; y bản tuần tự, tạm ngừng ghi lại theo luồng, ≤ 34 lời gọi, ≤ 7 vòng; AC-731 Refresh (JIG_KIEM_LAI) 401/403 bị nuốt không cắt build sau, không giữ tạm ngừng; AC-742 /me 200 thì 403 không tạm ngừng, không cắt, pool một /me
+man/jenkins/tests/ghi_bo_dem_bang.py  # AC-744 (P5) ghi Jenkins (trigger run_batch, autoapprove, replay_run, restart_run) bỏ đệm bảng: Refresh sau POST không gộp lượt bang trước POST; lỗi rõ giữ đệm, Không rõ kết quả bỏ
+man/jenkins/tests/token_luong_chinh.py  # AC-743 (P2) token chỉ ở devops.env: doc all và replay-xem-nhieu nạp J.tokens() ở luồng chính trước pool (điểm hẹn, không trễ)

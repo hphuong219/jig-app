@@ -28,3 +28,5 @@
 - 2026-12-08 [AC-370] Keycloak PROD không kiểm nền được: password grant tạo phiên IdP mới.
 - 2026-12-02 Trong worktree, `git show HEAD:ui/x` hỏng (đường tính từ gốc khác) — dùng `HEAD:./ui/x`.
 - 2026-12-15 [AC-660] Hook guard_commit chặn mọi lệnh Bash có chữ «commit» (cả heredoc `^{commit}`) ⇒ viết script ra scratchpad bằng Write.
+- 2026-12-16 [AC-683] dom_gia: Phan.prototype dùng chung cả tệp test; bọc focus (vetFocus) phải tra() trong finally. Đối tượng `{...w, top: w}` KHÔNG có top===chính nó (spread tạo đối tượng mới).
+- 2026-12-16 [AC-683] focusKey(el) có nhãn = textContent ⇒ lộ chữ trong contenteditable; vết dùng focusKey(el,false)+aria-label.

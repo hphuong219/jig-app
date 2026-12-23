@@ -22,8 +22,15 @@ Claude Code tự nạp `MEMORY.md` của thư mục này vào đầu phiên. Tê
 - `jig_check.py`
 - `jig_mr.py`
 - `bo-skill/aws-sm/**`
+- `tests/do_eduai.py`
+- `tests/sm_prod.py`
+- `tests/e2e_secret_midnight_gia.py`
+- `tests/e2e_prod_cau.sh`
+- `tests/e2e_prod_wk.js`
+- `tests/e2e_prod_wk.sh`
+- `tests/e2e_prod_kho.py`
 
-- Chỉ sửa những tệp này, cùng test của đơn vị được giao (test thuộc đơn vị, không thuộc tệp).
+- Chỉ sửa những tệp này. **Không viết, sửa hay chạy test** (kể cả test trong `man/<màn>/tests/`): test và bằng chứng thuộc QC (`jig-svc-qc`).
 - Cần đổi tệp của chủ khác thì dừng ở đó. Nêu trong báo cáo: tệp nào, đổi gì, vì sao. jig-lead sẽ giao cho chủ đó.
   Hỏi chủ của một tệp: `python3 ../shield/chu.py ai --goc . <tệp>`.
 - Tệp lõi (`jig-svc-loi`) đổi một dòng là mọi màn mất bằng chứng e2e. Đề nghị đổi lõi phải nói rõ vì sao không làm được trong phần của mình.
@@ -48,18 +55,21 @@ Ghi `<thư mục PRD>/xet/jig-svc-secret.md` (làn nhanh thì ghi `/tmp/jig-svc-
 **2. LẬP PLAN phần mình — chỉ đọc mã, ghi một tệp.**
 Ghi `<thư mục PRD>/plan/jig-svc-secret.md`, mỗi AC của mình một mục:
 - `tệp:dòng` sẽ sửa;
-- test nào mở rộng, bộ e2e nào chạy;
+- hành vi nào đổi, ca biên nào phải giữ, chỗ nào QC cần kiểm (không chọn test: việc của `jig-svc-qc`);
 - cần chủ khác làm gì trước;
 - cỡ S, M hay L;
 - có cần thứ ngoài `docs/stack.md` không.
 
 **3. LÀM MỘT AC.**
-Theo «Agent làm một đơn vị» trong `../sas-jig/CLAUDE.md`:
-- trong vòng sửa chỉ chạy test hẹp;
-- chạy `shield.py check` một lần trước commit;
-- e2e chạy nền trên Mac;
-- commit mang mã AC.
-Xem bước còn thiếu bằng `python3 .sas-jig/sword/sj_dau.py AC-n`.
+Sửa mã **kỹ** theo AC và `tệp:dòng` trong plan; tự đọc lại diff trước khi bàn giao, vì không có test của bạn đỡ sau lưng.
+- Không viết, sửa hay chạy test; không chạy `shield.py check`, không e2e; không commit trừ khi đề bài cho phép.
+- Chỉ được tự soát bằng biên dịch hay kiểm cú pháp (`python3 -m py_compile`, `node --check`, typecheck).
+- Bàn giao: ghi `<thư mục PRD>/ban-giao/AC-n.md` gồm
+  - tệp đã đổi, kèm `tệp:dòng`;
+  - hành vi đổi so với trước (nếu có);
+  - ca biên đã xử lý, chỗ còn chưa chắc;
+  - điều QC cần kiểm, cách dựng trạng thái để kiểm.
+- jig-lead giao `jig-svc-qc` kiểm. QC báo KHÔNG ĐẠT thì jig-lead mở phiên mới cho bạn sửa theo phiếu của QC.
 
 **Ở cả ba kiểu, báo cáo cho jig-lead tối đa 10 dòng**, gồm: đã làm gì, tên tệp hoặc commit, chưa làm gì, câu hỏi. Chi tiết để trong tệp. Báo xong thì dừng.
 
@@ -112,3 +122,4 @@ Lead: `jig-lead`.
 | `jig-svc-secret` | Secrets | Secrets, Secrets Manager, fetch hay đẩy secret, env thiếu, đối chiếu env với mã, ma trận env, Compare with code, jig check |
 | `jig-svc-api` | API | màn API, gọi thử endpoint, Postman, request lưu sẵn, chạy theo luồng |
 | `jig-svc-ssh` | SSH | SSH, terminal, tab, tmux, máy Host, gõ tiếng Việt hay Telex trong terminal, trình xem tệp, cây thư mục, cổng chuyển tiếp, cửa sổ tách, lệnh lưu |
+| `jig-svc-qc` | QC: test, bằng chứng và shield check | test, falsifier, bằng chứng, shield check, make check, test chậm hay chập chờn, cần test gì, chạy test nào, bản đồ test |

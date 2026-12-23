@@ -1,0 +1,13 @@
+diff --git a/man/secret/tests/sm_quyen_song_song.py b/man/secret/tests/sm_quyen_song_song.py
+index bf0248a..e0e033b 100644
+--- a/man/secret/tests/sm_quyen_song_song.py
++++ b/man/secret/tests/sm_quyen_song_song.py
+@@ -55,7 +55,7 @@ KHOA = threading.Lock()
+ D = {"quyen": 0, "dong": 0, "max": 0, "t_quyen": [], "t_plan": [], "ngu": 1.0, "rc": 0, "nem": False}
+ 
+ 
+-def run_gia(*args, limit=120):
++def run_gia(*args, limit=120, stdin=None):  # AC-702: list gửi bản nhớ tên key qua stdin
+     if args[0] == "list":
+         own = [{"name": n, "env": "PROD", "svc": n.split("/")[-1], "arn": a, "keys": ["K"], "doc": True} for n, a in ((S1, A1), (S2, A2))]
+         return 0, json.dumps({"own": own, "hidden": 0}), ""

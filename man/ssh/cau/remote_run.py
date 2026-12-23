@@ -2,11 +2,40 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 
+import jig_cfg
+
 from cau import config
 from man.ssh.cau import sessions
+
+# R-6 (AC-747): biến app đặt cho cầu, không thuộc tiến trình ssh/tmux phía Mac. main.swift đặt PYTHONPYCACHEPREFIX, JIG_SO;
+# jig_cfg đặt DEVOPS_TOOL_HOME, JIG_SKILLS khi người dùng không tự đặt DEVOPS_TOOL_HOME (tự đặt thì là biến của người dùng, giữ).
+APP_ENV = ("PYTHONPYCACHEPREFIX", "JIG_SO")
+CFG_ENV = ("DEVOPS_TOOL_HOME", "JIG_SKILLS")
+
+
+def app_env_names() -> tuple:
+    return APP_ENV + (() if jig_cfg.SELF_SET else CFG_ENV)
+
+
+def clean_env(**extra: str) -> dict:
+    """env của cầu bỏ biến của app (AC-747): server tmux, PTY, ttyd, ssh chạy ngầm. Còn lại giữ nguyên (PATH, LANG, SSH_AUTH_SOCK, CAU_*…)."""
+    drop = app_env_names()
+    return {**{k: v for k, v in os.environ.items() if k not in drop}, **extra}
+
+
+def app_value(name: str, value: str) -> bool:
+    """Giá trị trong env toàn cục của server tmux có phải của Jig không (server dựng từ bản cũ). Không chắc thì giữ, để không xoá biến người dùng."""
+    cur = os.environ.get(name, "")
+    if not cur or not value:
+        return False
+    if value == cur or name == "JIG_SO":  # JIG_SO chỉ app đặt; bản cũ có số khác
+        return True
+    # cache pyc theo số bản: ~/Library/Caches/Jig/pyc/<số bản>, bản cũ khác thư mục con
+    return name == "PYTHONPYCACHEPREFIX" and os.path.dirname(value.rstrip("/")) == os.path.dirname(cur.rstrip("/"))
 
 
 def ssh_commands(host: str, command: str) -> list[str]:
@@ -48,7 +77,7 @@ def ssh_remote(host: str, command: str, stdin_data: bytes = b"", limit: int = 25
     if host not in sessions.ssh_sessions:
         return None, "The Session has closed."
     try:
-        r = subprocess.run(ssh_commands(host, command), input=stdin_data, capture_output=True, timeout=limit)
+        r = subprocess.run(ssh_commands(host, command), input=stdin_data, capture_output=True, timeout=limit, env=clean_env())
     except subprocess.TimeoutExpired:
         return None, "The Host did not respond. If you were saving, check the file before saving again."
     except OSError as e:

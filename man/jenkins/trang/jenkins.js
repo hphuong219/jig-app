@@ -10,12 +10,12 @@ import { JIG, esc, icon, brandTheo, APPROVAL, ENV_C } from '/ui/jig.js';
 const W = window;
 const D = () => W.document;
 const API = (JIG.jenkins = JIG.jenkins || {});
-const POLL = 10; // FR-180: đọc lại mỗi 10 giây (góp ý §2)
+const POLL = 45; // D-F1 (AC-684): đọc lại mỗi 45 giây (thay FR-180 «10 giây»); cần sớm hơn thì bấm Refresh
 const AGO_MS = 30000; // «x min ago» làm mới mỗi 30 giây (prototype)
 const LOG_MS = 2000; // drawer log: dòng mới mỗi 2 giây khi build đang chạy
 const REPO_MAX = 20; // cầu: tối đa 20 repo một kế hoạch Trigger, 20 build một lần Replay
 const BUILD_NO_MS = 15000; // D-03: chờ hàng đợi Jenkins cấp số build cho toast Rebuild
-const ARGO_MS = 15000; // cột Argo: đọc Argo mỗi 15 giây, chỉ khi có build vừa success đang chờ Argo
+const ARGO_MS = 30000; // AC-684 (Authority 2026-12-16): cột Argo đọc Argo mỗi 30 giây (trước 15), chỉ khi có build vừa success đang chờ Argo
 const ARGO_MAX_MS = 30 * 60000; // quá 30 phút sau success mà Argo chưa chạy image mới: Not live, thôi đọc
 const LATER_TRIES = 3; // D-03, D-33: toast chờ số build tối đa ba lần đọc bảng rồi hiện với số đã có
 const PA_MS = 1500; // AC-373: C-PROD-1 của Jenkins PROD còn dang_kiem thì hỏi lại /jenkins/quyen sau 1,5 giây
@@ -161,7 +161,7 @@ JIG.screen('jenkins', {
     host.className = 'jk';
     host.innerHTML = String(JIG.pageHead({
       brandName: 'jenkins', title: 'Jenkins', sub: `${esc(daTen(P.list[0]))} · builds of the environment you pick`,
-      actions: `${JIG.liveChip('Jig reads build status from Jenkins every 10 s')}
+      actions: `${JIG.liveChip(`Jig reads build status from Jenkins every ${POLL} s`)}
           <button class="btn" data-refresh>${icon('refresh')}Refresh</button><button class="btn primary" data-trigger>${icon('play')}Trigger builds</button>`,
     })) + '<div class="toolbar jk-bar-top"><div data-env></div><div class="grow"></div><div data-mode></div></div><div data-body></div><div data-batch></div>';
     const body = host.querySelector('[data-body]');
@@ -196,7 +196,7 @@ JIG.screen('jenkins', {
       }
     }
     // Cột Argo: AT[key] = { id, env, phase: build|watch|live|warn|off, since, data, err, want }. Build đang chạy thì chờ (After build);
-    // success thì đọc Argo mỗi 15 giây tới khi image mới chạy hết (live) hay quá 30 phút (warn). Build đã success trước khi mở màn mà chưa quá 30 phút cũng theo.
+    // success thì đọc Argo mỗi 30 giây (ARGO_MS) tới khi image mới chạy hết (live) hay quá 30 phút (warn). Build đã success trước khi mở màn mà chưa quá 30 phút cũng theo.
     const AT = new Map();
     function argoTrack() {
       const now = Date.now();
@@ -216,7 +216,7 @@ JIG.screen('jenkins', {
     }
     let argoBusy = false;
     async function argoTick() {
-      if (argoBusy || !host.isConnected || S.mode !== 'builds' || D().hidden) return;
+      if (argoBusy || !host.isConnected || S.mode !== 'builds' || D().hidden || !host.getClientRects().length) return; // D-F5: màn Jenkins ẩn (đang ở màn khác) thì không đọc, như poller
       const env = d.env, now = Date.now();
       const watch = d.jobs.filter((j) => { const t = AT.get(j.key); return t && t.env === env && t.phase === 'watch'; });
       watch.forEach((j) => { const t = AT.get(j.key); if (now - t.since > ARGO_MAX_MS) t.phase = 'warn'; });
@@ -736,10 +736,10 @@ JIG.screen('jenkins', {
       return 0;
     }
 
-    // ── Đọc lại 10 giây (FR-180): so trạng thái → hàng nháy + toast (tối đa 3); chuột trong bảng thì giữ thứ tự, rời bảng mới xếp lại ──
+    // ── Đọc lại mỗi POLL = 45 giây (FR-180, D-F1): so trạng thái → hàng nháy + toast (tối đa 3); chuột trong bảng thì giữ thứ tự, rời bảng mới xếp lại ──
     async function softRefresh() {
       if (S.mode === 'history') return;
-      const paCh = await readPa(paNew).catch(() => false); paNew = false; // AC-373: Refresh (paNew) kiểm lại Jenkins PROD; lượt 10 giây chỉ đọc đệm của cầu
+      const paCh = await readPa(paNew).catch(() => false); paNew = false; // AC-373: Refresh (paNew) kiểm lại Jenkins PROD; lượt đọc lại 45 giây chỉ đọc đệm của cầu
       if (S.mode === 'compare') { await refreshAll(); if (paCh && !hover.mx) draw(false); return; }
       const ok = await readEnv(JIG.env, false);
       if (!ok || !host.isConnected || S.mode !== 'builds') return;

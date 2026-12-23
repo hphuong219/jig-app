@@ -157,3 +157,5 @@ FR-54 giữ lại làm lịch sử; hành vi hiện hành xem PRD gốc và meml
 - FR-50: chu kỳ đọc mặc định 5 phút.
 - FR-52: Bảng Release thay bảng trong Status.
 - FR-53: không đọc được thay đổi thì không chặn Approve.
+
+> **2026-12-16:** chu kỳ đọc lại đổi thành 45 s, SM-JA2 ≤ 60 s — xem `prd-jig-ssh-mat-focus-2026-12-16/prd.md` «Đợt 2» (D-F1..F3).

@@ -1,0 +1,295 @@
+{
+ "phien_ban": 1,
+ "agent": "jig-svc-ssh",
+ "canh": [
+  {
+   "id": "env-server-tmux-cu",
+   "loai": "nguyen-nhan",
+   "tu": "pane mới vẫn thấy biến đã gỡ",
+   "tu_khoa": [
+    "tmux",
+    "env",
+    "biến môi trường",
+    "pane"
+   ],
+   "den": "Pane lấy env toàn cục của server tmux, chụp lúc server khởi động",
+   "thu": "so env toàn cục của server tmux với env của cầu",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [R-6]",
+   "ghi_chu": "Đã vá 625f657 (AC-747): pty.py start_session và terminal.py start_ttyd gỡ biến trước. Pane mở từ trước khi cập nhật vẫn giữ biến cũ.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/cau/pty.py",
+     "neo": "terminal.scrub_server_env()",
+     "dau": "b7ea535eaba5"
+    },
+    {
+     "tep": "man/ssh/cau/terminal.py",
+     "neo": "def scrub_server_env",
+     "dau": "f5c3aa9d2763"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc pty.py, terminal.py: gỡ biến trước new-session"
+  },
+  {
+   "id": "quyen-local-network",
+   "loai": "nguyen-nhan",
+   "tu": "Host cùng LAN không tới được, nối lại mãi",
+   "tu_khoa": [
+    "không tới được",
+    "không kết nối",
+    "nối lại",
+    "lan"
+   ],
+   "den": "macOS chặn quyền Local Network của app",
+   "thu": "/usr/bin/log show --info, tìm nehelper và «local network», khớp giờ với log cầu",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [jig-fork]",
+   "du_doan": []
+  },
+  {
+   "id": "timer-lech-mot-ms",
+   "loai": "nguyen-nhan",
+   "tu": "nút hay hộp thỉnh thoảng kẹt",
+   "tu_khoa": [
+    "kẹt",
+    "chập chờn",
+    "nút",
+    "thỉnh thoảng"
+   ],
+   "den": "setTimeout chạy khi Date.now() mới lệch N-1 ms",
+   "thu": "preload rút timer 600 xuống 595 ms, ca phải đỏ",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-14",
+   "nguon": "bay.md 2026-12-14",
+   "ghi_chu": "Hộp Delete còn mẫu này ở sh.js:936,942 (soát 2026-12-22): timer kiểm đúng một lần, chạy sớm 1 ms là nút kẹt.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/trang/sh.js",
+     "neo": "ready = now(); setTimeout(",
+     "dau": "a7ce75988ee4"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc sh.js: timer kiểm một lần"
+  },
+  {
+   "id": "khung-an-gianh-phim",
+   "loai": "nguyen-nhan",
+   "tu": "đang gõ terminal thì mất phím, bấm lại mới gõ tiếp",
+   "tu_khoa": [
+    "focus",
+    "mất focus",
+    "không gõ được",
+    "bấm chuột",
+    "mất phím"
+   ],
+   "den": "Màn khác đang ẩn tự vẽ lại rồi gọi focus()",
+   "thu": "hỏi số bản; từ 2.4.3 thì xin «Copy Focus Trace» trong bảng lệnh, tìm nghi=true",
+   "dung": 0,
+   "sai": 0,
+   "lan_cuoi": "2026-12-16",
+   "nguon": "PRD prd-jig-ssh-mat-focus-2026-12-16 (FR-312)",
+   "ghi_chu": "Đã chặn từ 2.4.3 (AC-681, ui/jig.js). Là nghi số 1 của PRD, chưa có vết xác nhận. Mã thuộc jig-svc-vo.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "ui/jig.js",
+     "neo": "if (khungAn()) return null;",
+     "dau": "2d44485cb434"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc jig.js: khung ẩn không trả focus"
+  },
+  {
+   "id": "cay-midnight-sau-doi-ten",
+   "loai": "nguyen-nhan",
+   "tu": "vừa tạo hay đổi tên tệp, quay lại gõ terminal thì mất phím",
+   "tu_khoa": [
+    "focus",
+    "mất focus",
+    "không gõ được",
+    "bấm chuột",
+    "mất phím",
+    "cây tệp",
+    "đổi tên",
+    "tạo tệp"
+   ],
+   "den": "Tạo hay đổi tên xong, sh.js gọi .sh-row.sel.focus() dù người dùng đã về terminal",
+   "thu": "hỏi ngay trước đó có tạo hay đổi tên tệp không; làm chậm phản hồi Host rồi xem activeElement",
+   "dung": 0,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "soát mã 2026-12-22, sh.js:909",
+   "ghi_chu": "Lỗ hổng có thật trong mã, chưa vá. Chưa xác nhận là nguyên nhân người dùng gặp.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/trang/sh.js",
+     "neo": "drawTree(); drawTabs(); paintUpd(); el.querySelector('.sh-row.sel')?.focus();",
+     "dau": "2cd962e5d5ca"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc sh.js: focus cây vô điều kiện sau await"
+  },
+  {
+   "id": "ket-marked-text-ime",
+   "loai": "nguyen-nhan",
+   "tu": "terminal nuốt chữ khi gõ Telex",
+   "tu_khoa": [
+    "telex",
+    "tiếng việt",
+    "bộ gõ",
+    "nuốt chữ",
+    "không gõ được"
+   ],
+   "den": "Bộ gõ kẹt marked text, focus vẫn ở terminal",
+   "thu": "lúc kẹt thử Enter và mũi tên: còn chạy thì nghiêng về bộ gõ. Không ghi giá trị ô nhập (AC-683)",
+   "dung": 0,
+   "sai": 0,
+   "lan_cuoi": "2026-12-14",
+   "nguon": "ime-focus.md",
+   "ghi_chu": "Nghi vấn, chưa ai kiểm chứng.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "app/terminal_ime.js",
+     "dau": "c262199575a7"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc terminal_ime.js: nuốt 229 và composition"
+  },
+  {
+   "id": "sua-o-midnight",
+   "loai": "cach-lam",
+   "tu": "sửa hành vi đã có ở bản SSH cũ",
+   "tu_khoa": [
+    "preview",
+    "midnight",
+    "sửa hành vi",
+    "bản cũ"
+   ],
+   "den": "Sửa ở sh.js và sh.css, không chỉ ở mã 1.22",
+   "thu": "đo trên trang Midnight /ssh, không chỉ /ssh/cu",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-01",
+   "nguon": "bay.md [AC-188]",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/cau/__init__.py",
+     "neo": "(\"GET\", \"/ssh/cu\")",
+     "dau": "981d855a579c"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc __init__.py: /ssh/cu là trang 1.22, đường lui"
+  },
+  {
+   "id": "lenh-claude-mot-nguon",
+   "loai": "cach-lam",
+   "tu": "thêm cờ cho lệnh Claude trên Host",
+   "tu_khoa": [
+    "claude",
+    "thêm cờ",
+    "lệnh claude",
+    "model"
+   ],
+   "den": "Sửa ở claude_command() (host_tmux.py); cả hai đường gõ đều lấy lệnh từ đó",
+   "thu": "mở tab Claude trên Host có tmux và không tmux, so argv",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-15",
+   "nguon": "bay.md [AC-639], soát mã 2026-12-22",
+   "ghi_chu": "Lệnh là hằng, không ghép chuỗi người dùng vào lệnh Host. Đường không tmux: mac_tmux.py claude_on_shell.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/cau/host_tmux.py",
+     "neo": "def claude_command(",
+     "dau": "e8a814d3b367"
+    },
+    {
+     "tep": "man/ssh/cau/mac_tmux.py",
+     "neo": "command or host_tmux.CLAUDE_COMMAND",
+     "dau": "010d6306b68c"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc host_tmux.py, mac_tmux.py: hai đường cùng nguồn lệnh"
+  },
+  {
+   "id": "chuoi-cau-tieng-anh",
+   "loai": "cach-lam",
+   "tu": "thêm chuỗi hay chữ nhật ký trong man/ssh/cau",
+   "tu_khoa": [
+    "chuỗi",
+    "nhật ký",
+    "thông báo",
+    "log"
+   ],
+   "den": "Viết chuỗi mới bằng tiếng Anh",
+   "thu": "tests/ssh_luu.py do QC chạy",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-22",
+   "nguon": "bay.md [AC-32]",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "tests/ssh_luu.py",
+     "neo": "LOG_FILE = {",
+     "dau": "e24227bf2fd5"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc ssh_luu.py: danh sách miễn trừ"
+  },
+  {
+   "id": "resize-bo-khi-connecting",
+   "loai": "nguyen-nhan",
+   "tu": "terminal sai cỡ sau khi mở hay nối lại",
+   "tu_khoa": [
+    "sai cỡ",
+    "resize",
+    "cỡ terminal",
+    "vỡ dòng"
+   ],
+   "den": "Lệnh đổi cỡ bị bỏ khi WebSocket còn CONNECTING",
+   "thu": "ghi readyState lúc gửi lệnh {t:'r'}",
+   "dung": 1,
+   "sai": 0,
+   "lan_cuoi": "2026-12-02",
+   "nguon": "bay.md [AC-318]",
+   "ghi_chu": "Màn chính đã vá (sh-term.js onopen gửi lại cỡ). Cửa sổ tách và /ssh/cu dùng js/pty.js, onopen không gửi lại cỡ: còn hở, chưa tái hiện.",
+   "du_doan": [],
+   "tep": [
+    {
+     "tep": "man/ssh/trang/sh-term.js",
+     "neo": "// AC-318: fit lúc WS còn CONNECTING",
+     "dau": "496d44069cd7"
+    },
+    {
+     "tep": "man/ssh/trang/js/pty.js",
+     "neo": "ws.onopen = () => {",
+     "dau": "aece6246e790"
+    }
+   ],
+   "soat": "2026-12-22",
+   "soat_boi": "đọc sh-term.js và js/pty.js: chỉ màn chính có bản vá",
+   "lay_ra": "js/pty.js onopen của cửa sổ tách không gửi lại cỡ (đọc mã 2026-12-22)"
+  }
+ ]
+}

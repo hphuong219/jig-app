@@ -7,6 +7,7 @@
 - Token PROD trong Keychain, id_token ~1 h: hết phiên là ca thường → quyet-dinh.md
 - Đường ghi mới cần gõ env → TYPE_ALWAYS (chủ Setup); action mới vào Activity → chạm vo + jenkins → hop-dong.md
 - Nhãn mới trên thanh chọn → regex M-A12 ở mien_tru.json (lead thêm scope) → hop-dong.md
+- Không ghi thẳng runner.memory[…] trong hàm mới (L3 luong_cau) → dùng runner.memo(new=True) → bay.md
 - Biến module mới ở man/argo/cau/*.py → dòng pham-vi.md, không thì make check dừng → bay.md
 - Restart pods = DELETE ReplicaSet → quyền là can-i delete → bay.md
 - Đếm toast bằng Set hoặc lọc `!out`, không `.length` (CI chậm đỏ) → bay.md
@@ -28,4 +29,4 @@
 - `nhat-ky.md` — ghi thô chưa xếp. Không cần đọc.
 
 ## Đang dở
-- (trống)
+- 2026-12-22 [AC-741] vòng 2: tem ghi qua runner.memo (L3), bàn giao AC-741.md mục Vòng 2; chờ QC chạy lại

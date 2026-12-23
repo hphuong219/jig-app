@@ -10,6 +10,7 @@ metadata:
 - 2026-12-01 ~/cfm-devops-console có rác của phiên trước → `shield.py check` trong bản sao sạch (rsync --delete vào thư mục tạm).
 - 2026-12-14 macOS không có `timeout`: đừng bọc test bằng nó.
 ## Log, đo
+- 2026-12-16 [AC-687] make check trên .203: CHECK_J mặc định 6 (nproc 12/2), ~3,3 phút (tuần tự ~10); găng là man/ssh/tests/ssh_gitlab_login.py ~200 s. `make -k check CHECK_J=1` = tuần tự cũ. Scratchpad chung giữa phiên: đặt tên tệp đo riêng.
 - 2026-12-02 Log request cầu: ~/Library/Logs/fa-devops-console.err (mỗi dòng "GET /đường"); bị cắt trắng mỗi lần mở app, không có giờ.
 - 2026-12-02 Mốc đo: trang màn 130–230 KB, 2–4 ms; RSS cầu ~65 MB; GitLab lạnh 2–4 s không chặn route khác. Chậm thường ở nguồn, không ở lõi.
 ## Sparkle, ký
@@ -30,3 +31,5 @@ metadata:
 - 2026-12-15 [AC-636] Không chạy fork trong e2e (cổng 8311, ~/.config/jig-fork, Keychain thật); fork thử tay.
 ## Cổng sas-jig
 - 2026-12-03 Thử bo_do nhanh: goc scratch có `.shield/units.toml` + tệp test, gọi `bo_do.do_phep_do(Path(goc))`.
+## Quét CVE
+- 2026-12-22 OSV querybatch đủ (không có osv-scanner/pip-audit); Sparkle: ecosystem SwiftURL, tên `github.com/sparkle-project/Sparkle` không `https://` (có https ra rỗng). Thử bản lỗi trước khi tin «sạch».

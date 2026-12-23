@@ -140,7 +140,7 @@ def migrate_tokens() -> dict:
     Chép không được thì giữ nguyên tệp (không mất token) và ghi câu lỗi cho Setup; không bao giờ ghi tệp mới."""
     moved, error = [], ""
     for lock, value in _env_tokens().items():
-        if keychain.has(lock):  # Keychain thắng: devops.env dùng chung giữ dòng cũ, chép lại mỗi lần mở app sẽ đè token vừa lưu ở Setup (401)
+        if keychain.has(lock, fresh=True):  # AC-502 (E-K4): đọc thật, không qua đệm. Keychain thắng: devops.env dùng chung giữ dòng cũ, chép lại mỗi lần mở app sẽ đè token vừa lưu ở Setup (401)
             _drop_env_lines({lock})
             continue
         try:
@@ -158,7 +158,9 @@ def migrate_tokens() -> dict:
 
 def migrate_argo_file() -> str:
     """Sau đăng nhập bằng argo_login.cjs (ghi tệp 600): chỉ chuyển tệp token Argo. Trả câu lỗi, rỗng khi xong.
-    Keychain từ chối thì xoá tệp vừa ghi: token mới không được nằm lại trong tệp (đăng nhập lại là có token mới)."""
+    Keychain từ chối thì xoá tệp vừa ghi: token mới không được nằm lại trong tệp (đăng nhập lại là có token mới).
+    AC-502 (E-K1): tiến trình con argo_sso.py có thể đã ghi thẳng Keychain rồi thoát: bỏ đệm cờ/exp của cầu vô điều kiện."""
+    keychain.forget("ARGO_NONPROD_TOKEN")
     error = _move_argo_file()[1]
     if not error:
         return ""

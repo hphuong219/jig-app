@@ -111,9 +111,13 @@ function khoiTuyet() {
 // AC-676: canvas giả (getContext ghi lại lệnh của lần vẽ gần nhất, dem.ve đếm số lần vẽ), ResizeObserver giả, getComputedStyle trả token Frost, Math.random có hạt giống; dongHo: setTimeout/clearTimeout đi qua
 // t.mock.timers (đọc lúc gọi) và ghi hẹn đang chờ. Không dongHo: khối không có setTimeout (typeof) nên không hẹn gì (ca AC-668/669 cũ).
 const DUONG = new Set(['moveTo', 'lineTo', 'quadraticCurveTo']);
-const TOKEN = { '--fr-snow': 'TOKEN_SNOW', '--accent-2': 'TOKEN_ACCENT2', '--info-ink': 'TOKEN_INFO' };
+const TOKEN = { '--fr-snow': 'TOKEN_SNOW', '--accent-2': 'TOKEN_ACCENT2', '--info-ink': 'TOKEN_INFO', '--info': 'TOKEN_INFO_NEN', '--warn': 'TOKEN_WARN', '--warn-ink': 'TOKEN_WARN_INK', '--ink': 'TOKEN_INK' };
+// AC-679: đoạn quét (chỗ duy nhất được dùng rAF) và phần còn lại của khối tuyết
+const MOC_QUET = ['// ── AC-679 quét: bắt đầu', '// ── AC-679 quét: hết'];
+function doanQuet() { const k = khoiTuyet(), a = k.indexOf(MOC_QUET[0]), b = k.indexOf(MOC_QUET[1], a); assert.ok(a >= 0 && b > a, 'mốc đoạn quét'); return k.slice(a, b); }
+function ngoaiQuet() { const k = khoiTuyet(), q = doanQuet(); return k.replace(q, ''); }
 const lcg = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins', coNut = false, dongHo = false, w = 1200, dpr = 1, hat = 7, bong = null, cao = 740, H = 800, pha = null } = {}) {
+function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], giam = false, man = 'jenkins', coNut = false, dongHo = false, w = 1200, dpr = 1, hat = 7, bong = null, cao = 740, H = 800, pha = null, raf = false, datCot = false } = {}) {
   const doc = taoDom({ tuTao: false }), h = doc.documentElement, view = doc.createElement('div'), nghe = {}, mm = [], quan = [], ro = [], ve = [], cho = new Set(), nhip = [], dem = { ve: 0, kieu: 0, cao: 0, anim: 0 };
   view.id = 'view'; view.clientWidth = w;
   // AC-678: chiều cao #view đếm số lần đọc (layout); không bong thì 0 như cũ (khối lùi về bồi ngẫu nhiên)
@@ -125,8 +129,8 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
       assert.equal(k, '2d');
       // Đối tượng thường (Proxy quá chậm cho hàng nghìn lần vẽ): lệnh đường (moveTo/lineTo/quadraticCurveTo) chỉ đếm, lệnh khác ghi đủ đối số; thuộc tính ghi qua setter
       const c = { dem: {} }, goi = (ten) => (...a) => { if (ten === 'setTransform') { ve.length = 0; dem.ve++; } if (DUONG.has(ten)) { c.dem[ten] = (c.dem[ten] || 0) + 1; if (!ve.at(-1) || ve.at(-1)[0] !== ten) ve.push([ten]); } else ve.push([ten, ...a]); return ten === 'createLinearGradient' ? { addColorStop: (o, m) => ve.push(['stop', o, m]) } : undefined; };
-      for (const ten of ['setTransform', 'clearRect', 'beginPath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'closePath', 'createLinearGradient', 'fill', 'stroke', 'fillRect']) c[ten] = goi(ten);
-      for (const k_ of ['globalAlpha', 'fillStyle', 'strokeStyle', 'shadowColor', 'shadowBlur', 'lineWidth']) { let v; Object.defineProperty(c, k_, { get: () => v, set: (x_) => { v = x_; ve.push(['=' + k_, x_]); } }); }
+      for (const ten of ['setTransform', 'clearRect', 'beginPath', 'moveTo', 'lineTo', 'quadraticCurveTo', 'closePath', 'createLinearGradient', 'fill', 'stroke', 'fillRect', 'arc']) c[ten] = goi(ten);
+      for (const k_ of ['globalAlpha', 'fillStyle', 'strokeStyle', 'shadowColor', 'shadowBlur', 'lineWidth', 'lineCap']) { let v; Object.defineProperty(c, k_, { get: () => v, set: (x_) => { v = x_; ve.push(['=' + k_, x_]); } }); }
       return c;
     };
     return n;
@@ -160,9 +164,19 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
     ctx.setTimeout = (f, ms) => { nhip.push(ms); const id = setTimeout(() => { cho.delete(id); f(); }, ms); cho.add(id); return id; };
     ctx.clearTimeout = (id) => { cho.delete(id); clearTimeout(id); };
   }
+  // AC-679: rAF giả (raf: true): hàng khung chờ, khung(ts) chạy các khung đang chờ với mốc giờ ts; đếm gọi/huỷ
+  const kh = { cho: new Map(), id: 0, goi: 0, huy: 0 };
+  if (raf) {
+    ctx.requestAnimationFrame = (f) => { kh.goi++; kh.cho.set(++kh.id, f); return kh.id; };
+    ctx.cancelAnimationFrame = (id) => { kh.huy++; kh.cho.delete(id); };
+  }
+  const khung = (ts) => { const ds_ = [...kh.cho.values()]; kh.cho.clear(); ds_.forEach((f) => f(ts)); };
   vm.createContext(ctx);
   vm.runInContext(`Math.random = (${lcg})(${hat});`, ctx);
-  vm.runInContext(khoiTuyet(), ctx);
+  // AC-680: datCot chèn hook chỉ-test đặt độ cao từng cột (f(i, n) → px) để dựng đống lệch trái/phải, rỗng, đầy chính xác
+  const VAO = "  addEventListener('jig-theme', veTuyet);\n", khoi = khoiTuyet();
+  if (datCot) assert.equal(khoi.split(VAO).length, 2, 'mốc chèn hook datCot');
+  vm.runInContext(datCot ? khoi.replace(VAO, '  globalThis.__datCot = (f) => { for (let i = 0; i < cot.length; i++) cot[i] = f(i, cot.length); veDong(); };\n' + VAO) : khoi, ctx);
   const ds = (c) => doc.querySelectorAll(c), dong = () => ds('.fr-dong')[0] || null, tuyet = () => ds('.fr-tuyet')[0] || null;
   const doi = (o) => { dat({ theme: 'frost', troi: null, lop: ['jig-tuyet-dong'], ...o }); (nghe['jig-theme'] || []).forEach((f) => f({ detail: {} })); };
   const giamDoi = (b) => { tt.giam = b; mm.forEach((f) => f({ matches: b })); };
@@ -172,7 +186,8 @@ function chayTuyet({ theme = 'frost', troi = null, lop = ['jig-tuyet-dong'], gia
   const an = (b) => { doc.hidden = b; (doc.nghe.visibilitychange || []).forEach((f) => f({ type: 'visibilitychange' })); };
   const resize = (rong) => { view.clientWidth = rong; ro.filter((o) => o.n.includes(view)).forEach((o) => o.f([])); };
   const thu = (n = 0) => ctx.jigDongThu(n);
-  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, nen, resize, thu, ve, dem, cho, nhip, ctx, ro, tt };
+  const quet = (ms) => ctx.jigQuetThu(ms);
+  return { doc, view, ds, dong, tuyet, doi, giamDoi, nut, doiMan, an, nen, resize, thu, quet, ve, dem, cho, nhip, ctx, ro, tt, kh, khung };
 }
 // Khối <style> thứ hai của shell (CSS khung, không layer), bỏ chú thích
 const cssShell = () => { const sh = doc_('shell.html'), a = sh.indexOf('<style>\n'), b = sh.indexOf('</style>', a); return sh.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, ''); };
@@ -393,8 +408,10 @@ test('AC-676 tích theo đồng hồ: tick setTimeout 500 ms (≤ 2 Hz, ≤ 1 h�
   assert.equal(x.cho.size, 0, 'falsifier: đầy mà còn hẹn'); assert.equal(r.chay, false);
   const n = soVe(x); tua(t, 60_000); assert.equal(soVe(x), n, 'falsifier: đầy rồi mà còn vẽ');
   assert.ok(x.nhip.length <= 1200 / 0.5 + 1, '≤ 2 Hz');
-  const k = khoiTuyet().replace(/\/\/.*$/gm, '');
-  assert.ok(!/requestAnimationFrame|setInterval/.test(k), 'falsifier: rAF hoặc setInterval trong khối tuyết');
+  // AC-679 (D-T18) nới: rAF chỉ trong đoạn quét (mốc «AC-679 quét: bắt đầu/hết»); ngoài đoạn đó không rAF, cả khối không setInterval
+  const k = khoiTuyet().replace(/\/\/.*$/gm, ''), kq = doanQuet();
+  assert.ok(!/requestAnimationFrame|setInterval/.test(ngoaiQuet().replace(/\/\/.*$/gm, '')), 'falsifier: rAF hoặc setInterval ngoài đoạn quét của khối tuyết');
+  assert.ok(!/setInterval/.test(k) && /requestAnimationFrame/.test(kq), 'rAF chỉ ở đoạn quét');
   assert.ok(!/import\s*\(|require\(|<script|<svg|createElementNS/.test(k), 'falsifier: thư viện hoặc svg trong khối tuyết');
   for (const hat of [1, 2, 3, 4, 6, 8]) {  // nhiều hạt giống: đầy vẫn không phẳng
     const y = chayTuyet({ hat, w: [600, 1200, 1800][hat % 3] }), q = y.thu(3000), sq = thongKe(q.cot);
@@ -647,4 +664,300 @@ test('AC-678 đầy với bông thật (nhiều hạt giống, nhiều bề rộ
     const r = x.thu(3000), s = thongKe(r.cot);
     assert.ok(r.day && s.sd >= 1.5 && s.max <= 24 && chenhKe(r.cot) <= 1.5 + 1e-6, `falsifier: hạt ${hat}: đầy std ${s.sd.toFixed(2)}, max ${s.max.toFixed(2)}`);
   }
+});
+
+// ── AC-679 (FR-311, D-T16…D-T19): người lao công dọn tuyết. Bấm nút/lệnh → quét trái → phải 5 s trên chính canvas .fr-dong (rAF giả), tick bồi vẫn chạy;
+// mọi ca không quét được thì như AC-669. Đo hình thật (0/1,25/2,5/3,75/5 s) ở QA Chromium: docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/ac-679.md.
+// Hình người trong lần vẽ gần nhất: đầu là arc, chổi cách thân CHOI px
+const CHOI = 9;
+// AC-680 (D-T22): lịch độc lập với mã — đường chổi −2 → rộng + 19, đoạn j dài 2 px (đoạn cuối có thể ngắn) đẩy cột j (ngoài mảng h = 0),
+// mất (dài/240)·(1 + h/8) s; tổng = clamp(Σ, 3 s, 20 s), co/giãn đều. x(ms) nội suy tuyến tính trong đoạn; tQua(x) ngược lại
+function lichMong(c, rong) {
+  const L = rong + 21, m = Math.ceil(L / 2), t = [0];
+  for (let j = 0; j < m; j++) t.push(t[j] + 1000 * (Math.min(2, L - 2 * j) / 240) * (1 + (j < c.length ? c[j] : 0) / 8));
+  const sigma = t[m], tong = Math.min(20000, Math.max(3000, sigma)), f = tong / sigma, T = t.map((v) => v * f);
+  const x = (ms) => { if (ms >= tong) return rong + 19; let j = 0; while (j < m - 1 && T[j + 1] <= ms) j++; return -2 + 2 * j + Math.min(2, L - 2 * j) * (ms - T[j]) / (T[j + 1] - T[j]); };
+  const tQua = (px) => { const d = px + 2, j = Math.min(m - 1, Math.floor(d / 2)); return T[j] + (T[j + 1] - T[j]) * (d - 2 * j) / Math.min(2, L - 2 * j); };
+  return { sigma, tong, f, x, tQua };
+}
+const nguoi = (x) => { const a = x.ve.find((l) => l[0] === 'arc'); return a ? { x: a[1], y: a[2], r: a[3] } : null; };
+const mauVe = (x) => x.ve.filter((l) => ['=fillStyle', '=strokeStyle', '=shadowColor', 'stop'].includes(l[0])).map((l) => l.at(-1)).filter((v) => typeof v === 'string');
+// Chạy rAF giả từng khung 16 ms tới khi hết khung chờ (hoặc quá han ms); mỗi khung gọi f(el, x người | null)
+function chayKhung(x, f, { t0 = 1000, buoc = 16, han = 22000 } = {}) {
+  let el = 0;
+  for (; el <= han && x.kh.cho.size; el += buoc) { x.khung(t0 + el); f(el, nguoi(x)); }
+  return el - buoc;
+}
+
+test('AC-679 mã: nút gọi quet(); rAF chỉ trong đoạn quét; hook jigQuetThu cạnh jigDongThu; màu chỉ token, không svg/asset/màu thô; lệnh bảng vẫn đi qua nút', () => {
+  const sh = doc_('shell.html'), k = khoiTuyet(), q = doanQuet();
+  assert.ok(k.includes('if (nutDong) nutDong.onclick = () => { quet(); };'), 'falsifier: nút không đi đường quet()');
+  assert.ok(sh.includes("ra.push(['Clear settled snow', '', () => nt.click()])"), 'lệnh bảng gọi nút');
+  assert.ok(k.indexOf('globalThis.jigQuetThu') > k.indexOf('globalThis.jigDongThu'), 'hook đặt sau jigDongThu');
+  assert.ok(!/requestAnimationFrame/.test(ngoaiQuet().replace(/\/\/.*$/gm, '')), 'falsifier: rAF ngoài đoạn quét');
+  assert.ok(/cancelAnimationFrame/.test(q), 'huỷ rAF');
+  const ma = q.replace(/\/\/.*$/gm, '');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|\b(rgb|hsl)a?\(/.test(ma), 'falsifier: màu thô trong đoạn quét');
+  assert.ok(!/<svg|createElementNS|new Image|url\(|\.png|\.svg|import\s*\(|fetch\(/.test(ma), 'falsifier: svg/asset ngoài');
+  assert.ok(!/localStorage|sessionStorage/.test(q), 'không lưu');
+});
+
+test('AC-679 rAF: người đi trái → phải đơn điệu trong tổng của lịch AC-680 (±1 khung), cao ≤ 24 px, màu token; cột sau chổi về 0, cột trước giữ nguyên, không về 0 cùng một khung; có hạt bắn; xong thì hết người, hết rAF', () => {
+  const x = chayTuyet({ coNut: true, raf: true }), d = x.dong();
+  const c0 = x.thu(1200).cot, n = c0.length;
+  assert.ok(c0.every((v) => v > 0), 'đã có tuyết mọi cột');
+  const L = lichMong(c0, 1200);
+  x.nut.focus(); x.nut.click();
+  assert.strictEqual(x.dong(), d, 'falsifier: bấm mà gỡ lớp (xoá tức thì thay vì quét)');
+  assert.equal(x.kh.cho.size, 1, 'falsifier: bấm mà không xin khung rAF');
+  assert.equal(x.doc.activeElement, x.nut, 'focus ở lại nút');
+  let truoc = -Infinity, hat = 0, het = null, dau = null, giua = 0;
+  const xong = chayKhung(x, (el, ng) => {
+    if (!ng) { if (het === null) het = el; return; }
+    if (dau === null) dau = el;
+    assert.ok(ng.x >= truoc, `falsifier: x lùi ở ${el} ms (${ng.x} < ${truoc})`); truoc = ng.x;
+    assert.ok(ng.y - ng.r >= 0, 'falsifier: đầu người vượt đỉnh canvas 24 px');
+    for (const l of x.ve) if (l[0] === 'fillRect') assert.ok(l[2] >= 0 && l[2] + l[4] <= 24 + 1e-6, `falsifier: vẽ ngoài dải 24 px (y ${l[2]})`);
+    assert.ok(mauVe(x).every((v) => Object.values(TOKEN).includes(v) || v === 'transparent'), 'falsifier: màu người không từ token');
+    const c = x.thu(0).cot, bx = ng.x + CHOI;
+    for (let i = 0; i < n; i++) {
+      if (i * 2 < bx - 2) assert.equal(c[i], 0, `falsifier: cột ${i} sau lưng còn tuyết ở ${el} ms`);
+      else if (i * 2 > bx + 2) assert.equal(c[i], c0[i], `falsifier: cột ${i} trước mặt đổi ở ${el} ms`);
+    }
+    const z = c.filter((v) => v === 0).length;
+    if (z > 0 && z < n) giua++;
+    hat += x.ve.filter((l) => l[0] === 'fillRect' && l[3] === 1.5).length ? 1 : 0;
+  });
+  assert.ok(giua > 100, 'falsifier: mọi cột về 0 trong cùng một khung (không quét dần)');
+  assert.ok(hat > 10, 'falsifier: không có hạt tuyết bắn lên');
+  assert.equal(dau, 0, 'người hiện ngay khung đầu');
+  assert.ok(het >= L.tong && het <= L.tong + 16, `falsifier: quét xong lúc ${het} ms (lịch ${L.tong.toFixed(0)} ms)`);
+  assert.ok(xong <= L.tong + 1000, 'rAF ≤ tổng + 1 s');
+  assert.equal(x.kh.cho.size, 0, 'falsifier: còn rAF sau khi xong');
+  assert.equal(nguoi(x), null, 'falsifier: còn hình người sau khi xong');
+  assert.ok(x.thu(0).cot.every((v) => v === 0), 'xong: mọi cột cũ đã dọn (không tick nào chạy)');
+  assert.strictEqual(x.dong(), d, 'cùng canvas');
+  const g = x.kh.goi; x.khung(99_999); assert.equal(x.kh.goi, g, 'falsifier: còn xin khung sau khi xong');
+});
+
+test('AC-679 jigQuetThu: 0 / ¼ / ½ / ¾ / hết tổng — x tăng, phần đã quét tăng, đúng lịch AC-680; lùi giờ bỏ qua; hết tổng thì hết người; không có lớp đọng thì null; huỷ rAF khi chuyển lái tay', () => {
+  const x = chayTuyet({ raf: true, coNut: true }), c0 = x.thu(1200).cot, n = c0.length;
+  let truoc = null;
+  const L = lichMong(c0, 1200);
+  for (const ms of [0, .25, .5, .75].map((f) => f * L.tong)) {
+    const r = x.quet(ms);
+    assert.ok(Math.abs(r.tong - L.tong) < 1e-6, `tong ${r.tong} ≠ lịch ${L.tong}`);
+    assert.ok(Math.abs(r.x - L.x(ms)) < 1e-6, `falsifier: ${ms} ms x ${r.x} ≠ lịch ${L.x(ms)}`);
+    assert.ok(r.quet && r.nguoi && !r.raf, `${ms} ms: đang quét, lái tay`);
+    assert.equal(r.t, ms);
+    if (truoc) { assert.ok(r.x > truoc.x && r.i > truoc.i, `falsifier: ${ms} ms không tiến`); }
+    assert.ok(r.cot.slice(0, r.i).every((v) => v === 0) && r.cot.slice(r.i).every((v, j) => v === c0[r.i + j]), `falsifier: ${ms} ms sau/trước sai`);
+    truoc = r;
+  }
+  assert.ok(Math.abs(x.quet(L.tong / 2).x - truoc.x) < 1e-9, 'falsifier: lùi giờ làm người lùi');
+  assert.ok(truoc.i > n * .5 && truoc.i < n * .95, `¾ tổng: phần lớn bề rộng (${truoc.i}/${n})`);
+  const r = x.quet(L.tong);
+  assert.ok(!r.nguoi && r.cot.every((v) => v === 0), 'falsifier: hết tổng còn người hoặc còn tuyết cũ');
+  assert.ok(Math.abs(r.tong - L.tong) < 1e-6, 'lần gọi làm xong vòng vẫn trả tong');
+  assert.equal(nguoi(x), null); assert.equal(x.kh.cho.size, 0);
+  // Đang quét bằng rAF rồi gọi hook: huỷ khung rAF, lái tay
+  x.thu(600); x.nut.click(); assert.equal(x.kh.cho.size, 1);
+  const h = x.kh.huy, r2 = x.quet(1000); assert.ok(r2.nguoi && !r2.raf); assert.equal(x.kh.cho.size, 0); assert.equal(x.kh.huy, h + 1);
+  assert.equal(chayTuyet({ lop: [], raf: true }).quet(0), null, 'không lớp: null');
+  // Lớp trống (vừa xoá, mọi cột 0): vẫn thấy người đi qua
+  const y = chayTuyet({ raf: true, coNut: true }); y.ctx.jigQuetThu(20000); assert.ok(y.thu(0).cot.every((v) => v === 0));
+  y.quet(1000); assert.ok(nguoi(y), 'falsifier: đống trống thì không vẽ người');
+});
+
+test('AC-679 D-T17: trong lúc quét tick bồi vẫn chạy (cả khi đã đầy), bồi được lên phần đã dọn, không xoá hộ phía trước; xong thì giữ phần đã bồi, giờ về 0, tích tiếp', (t) => {
+  dongHo(t);
+  let boiSau = 0;
+  for (const hat of [3, 5, 9]) {
+    const x = chayTuyet({ dongHo: true, raf: true, coNut: true, hat });
+    const c0 = x.thu(3000).cot; assert.equal(x.cho.size, 0, 'đầy: hết hẹn');
+    x.nut.click();
+    assert.equal(x.cho.size, 1, 'falsifier: quét mà tick bồi không chạy lại (đầy thì dừng)');
+    let el = 0, maxI = 0;
+    for (; el < 21000 && x.kh.cho.size; el += 50) {
+      x.khung(1000 + el);
+      if (el % 500 === 450) t.mock.timers.tick(500);
+      if (!x.kh.cho.size) break;
+      const c = x.thu(0).cot, ng = nguoi(x); if (!ng) break;
+      const bx = ng.x + CHOI;
+      for (let i = 0; i < c.length; i++) if (i * 2 > bx + 2) assert.ok(c[i] >= c0[i] - 1e-6, `falsifier: hạt ${hat}: cột ${i} trước mặt bị xoá hộ ở ${el} ms`);
+      maxI = Math.max(maxI, Math.floor(bx / 2));
+      if (c.slice(0, Math.max(0, Math.floor((bx - 4) / 2))).some((v) => v > 0)) boiSau++;
+      assert.equal(x.cho.size, 1, 'falsifier: tick dừng trong lúc quét');
+    }
+    while (x.kh.cho.size) x.khung(1000 + (el += 50));
+    const r = x.thu(0);
+    assert.equal(r.t, 0, 'xong: giờ tích về 0 như lớp mới');
+    assert.equal(x.cho.size, 1, 'xong: tích tiếp');
+    assert.ok(r.cot.some((v) => v > 0), `falsifier: hạt ${hat}: phần bồi trong lúc quét bị xoá khi xong`);
+    tua(t, 30_000); assert.ok(thongKe(x.thu(0).cot).m > 1, 'tích lại');
+  }
+  assert.ok(boiSau > 0, 'falsifier: vùng đã dọn không bồi được trong lúc quét');
+});
+
+test('AC-679 D-T19: bấm lại, SSH, co-nen, ẩn trang giữa chừng → huỷ rAF, không người, lớp mới về 0 rồi tích lại như AC-669; đổi theme/tắt tuyết/reduced-motion → gỡ lớp, huỷ rAF; không rAF → như AC-669', (t) => {
+  dongHo(t);
+  const giua = (x) => { x.thu(1200); x.nut.click(); for (let el = 0; el <= 2000; el += 16) x.khung(1000 + el); assert.ok(nguoi(x), 'đang quét'); };
+  for (const [ten, f, nutAn] of [['bấm lại', (x) => x.nut.click(), false], ['lệnh bảng lệnh', (x) => lenhThemThat(x.doc)().find((l) => l[0] === 'Clear settled snow')[2](), false],
+    ['SSH', (x) => x.doiMan('ssh'), true], ['co-nen', (x) => x.nen(true), false], ['ẩn trang', (x) => x.an(true), false]]) {
+    const x = chayTuyet({ dongHo: true, raf: true, coNut: true }), d = x.dong();
+    giua(x);
+    const h = x.kh.huy; f(x);
+    assert.ok(x.dong() && x.dong() !== d, `falsifier: ${ten}: không tạo lớp mới (không xoá tức thì như AC-669)`);
+    assert.equal(x.ds('.fr-dong').length, 1);
+    assert.equal(x.kh.cho.size, 0, `falsifier: ${ten}: còn rAF`); assert.ok(x.kh.huy > h, `${ten}: cancelAnimationFrame`);
+    assert.ok(x.thu(0).cot.every((v) => v === 0), `falsifier: ${ten}: lớp mới còn cột > 0`);
+    assert.equal(nguoi(x), null, `falsifier: ${ten}: còn hình người`);
+    x.khung(9000); assert.equal(nguoi(x), null); assert.equal(x.nut.hidden, nutAn);
+    if (ten === 'SSH') { x.doiMan('git'); assert.equal(x.cho.size, 1, 'rời SSH: tích lại'); }
+    else if (ten === 'co-nen') { x.nen(false); assert.equal(x.cho.size, 1); }
+    else if (ten === 'ẩn trang') { x.an(false); assert.equal(x.cho.size, 1); }
+    else assert.equal(x.cho.size, 1, `${ten}: tích lại`);
+    tua(t, 10_000); assert.ok(x.thu(0).cot.some((v) => v > 0), `${ten}: tích lại`);
+  }
+  for (const [ten, o] of [['Calm', { lop: ['jig-tuyet-dong', 'jig-calm'] }], ['Midnight', { theme: 'midnight' }], ['Storm', { troi: 'storm' }], ['tắt tuyết', { lop: ['jig-tuyet-dong', 'jig-tuyet-tat'] }], ['snow_dong tắt', { lop: [] }], ['reduced-motion', null]]) {
+    const x = chayTuyet({ dongHo: true, raf: true, coNut: true });
+    giua(x);
+    if (o) x.doi(o); else x.giamDoi(true);
+    assert.equal(x.dong(), null, `${ten}: gỡ lớp`); assert.equal(x.kh.cho.size, 0, `falsifier: ${ten}: còn rAF`); assert.equal(x.cho.size, 0);
+    x.khung(9000); assert.equal(x.ds('.fr-dong').length, 0);
+    if (o) x.doi({}); else x.giamDoi(false);
+    assert.ok(x.dong() && x.kh.cho.size === 0, `${ten} → đủ điều kiện: lớp mới, không tự quét`);
+  }
+  // Không có rAF: như AC-669 (lớp mới, mọi cột 0), không người
+  const y = chayTuyet({ dongHo: true, coNut: true }), d = y.dong(); y.thu(1200); y.nut.click();
+  assert.ok(y.dong() !== d && y.thu(0).cot.every((v) => v === 0) && nguoi(y) === null, 'falsifier: không rAF mà không xoá tức thì');
+  assert.equal(y.ctx.jigQuetThu(0).quet, false, 'hook không rAF: như thường');
+  // Đã bấm khi đang ở SSH/co-nen (nút ẩn ở SSH, lệnh vẫn có thể chạy lúc nền): như thường
+  const z = chayTuyet({ dongHo: true, raf: true, coNut: true }), dz = z.dong(); z.thu(600); z.nen(true); z.nut.onclick();
+  assert.ok(z.dong() !== dz && z.kh.cho.size === 0 && z.kh.goi === 0, 'falsifier: co-nen mà vẫn quét');
+});
+
+test('AC-679 SSH: không người, lớp đọng ẩn (visibility); resize lúc quét vẫn tiếp và xong', () => {
+  const x = chayTuyet({ raf: true, coNut: true, man: 'ssh' }); x.thu(600);
+  assert.equal(x.ctx.jigQuetThu(0).nguoi, false, 'falsifier: quét được ở SSH'); assert.equal(nguoi(x), null); assert.equal(x.kh.goi, 0);
+  assert.ok(cssShell().includes('html[data-theme="frost"] body[data-man=ssh] .fr-dong{visibility:hidden}'));
+  const y = chayTuyet({ raf: true, coNut: true }); y.thu(600); y.nut.click();
+  for (let el = 0; el <= 2000; el += 16) y.khung(1000 + el);
+  y.resize(800);
+  for (let el = 2016; el <= 22000 && y.kh.cho.size; el += 16) y.khung(1000 + el);
+  assert.equal(y.kh.cho.size, 0); assert.equal(nguoi(y), null); assert.ok(y.thu(0).cot.every((v) => v === 0), 'resize giữa chừng: xong vẫn dọn hết');
+  // Khung trễ (tab vừa quay lại, rAF dồn): quá tổng + 1 s thì xong ngay, không kéo dài (AC-680 D-T23)
+  const z = chayTuyet({ raf: true, coNut: true }); z.thu(600); z.nut.click(); z.khung(1000); z.khung(1000 + 21_500);
+  assert.equal(z.kh.cho.size, 0, 'falsifier: rAF quá tổng + 1 s'); assert.equal(nguoi(z), null);
+});
+
+// ── AC-680 (D-T22, D-T23): tốc độ quét theo độ cao tuyết lúc bấm. Mỗi đoạn 2 px mất (2/240)·(1 + h/8) s; tổng = clamp(Σ, 3 s, 20 s), co/giãn đều; rAF ≤ tổng + 1 s.
+// QA Chromium (rAF thật): docs/prds/prd-jig-frost-tuyet-dong-2026-12-15/qa/ac-680.md
+// Lái tay từng 16 ms, trả giờ (ms) lúc x người lần đầu ≥ mỗi mốc px; kiểm x không lùi
+function moc(x, mocs, tong) {
+  const ra = mocs.map(() => null); let truoc = -Infinity;
+  for (let ms = 0; ; ms += 16) {
+    assert.ok(ms <= tong + 1000, `falsifier: còn người sau tổng + 1 s (${ms} ms, tổng ${tong})`);
+    const r = x.quet(Math.min(ms, tong));
+    if (!r.nguoi) { mocs.forEach((_, k) => { if (ra[k] === null) ra[k] = Math.min(ms, tong); }); return ra; }
+    assert.ok(r.x >= truoc, `falsifier: x lùi ở ${ms} ms (${r.x} < ${truoc})`); truoc = r.x;
+    mocs.forEach((p, k) => { if (ra[k] === null && r.x >= p) ra[k] = ms; });
+  }
+}
+
+test('AC-680 lệch trái/phải: nửa h=24 đi chậm gấp ~4 lần nửa h=4 (> 1,5×), đúng lịch từng mốc ±1 khung; đổi phía thì đổi theo; jigQuetThu trả tong', () => {
+  for (const [ten, f, cham] of [['trái cao', (i, n) => (i < n / 2 ? 24 : 4), 'trai'], ['phải cao', (i, n) => (i < n / 2 ? 4 : 24), 'phai']]) {
+    const x = chayTuyet({ raf: true, coNut: true, datCot: true }); x.thu(0); x.ctx.__datCot(f);
+    const c = x.thu(0).cot, L = lichMong(c, 1200);
+    const r0 = x.quet(0); assert.ok(Math.abs(r0.tong - L.tong) < 1e-6, `${ten}: tong ${r0.tong} ≠ ${L.tong}`);
+    assert.ok(L.tong < 20000 && L.tong > 13000, `${ten}: Σ ${L.tong}`);
+    const [t0, tg, t1] = moc(x, [0, 600, 1200], L.tong), trai = tg - t0, phai = t1 - tg;
+    for (const [px, t] of [[0, t0], [600, tg], [1200, t1]]) assert.ok(Math.abs(t - L.tQua(px)) <= 16, `falsifier: ${ten}: tới ${px} px lúc ${t} ms, lịch ${L.tQua(px).toFixed(0)}`);
+    const [lau, nhanh] = cham === 'trai' ? [trai, phai] : [phai, trai];
+    assert.ok(lau > 1.5 * nhanh, `falsifier: ${ten}: nửa cao ${lau} ms ≤ 1,5 × nửa thấp ${nhanh} ms`);
+    assert.ok(Math.abs(lau / nhanh - 4 / 1.5) < .1, `${ten}: tỉ lệ ${(lau / nhanh).toFixed(2)} ≈ (1+24/8)/(1+4/8)`);
+  }
+  // Một đoạn h=24 riêng: 60 px/s (đoạn 2 px mất 33,3 ms); h=0: 240 px/s
+  const y = chayTuyet({ raf: true, coNut: true, datCot: true, w: 1600 }); y.thu(0); y.ctx.__datCot(() => 24);
+  const ty = y.quet(0).tong, Ly = lichMong(y.thu(0).cot, 1600);
+  assert.ok(Math.abs(Ly.sigma - (1000 * 801 * 2 / 60 + 1000 * 19 / 240)) < 1e-6, `lịch mong: 801 cột h=24 ở 60 px/s + 19 px đuôi ở 240 px/s (${Ly.sigma})`);
+  assert.ok(Math.abs(ty - 20000) < 1e-6, `h=24 rộng 1600: Σ ${Ly.sigma.toFixed(0)} > 20 s → tổng 20 s (${ty})`);
+});
+
+test('AC-680 lớp đầy (tích thật tới day) rộng 1280: tổng trong [15 s, 20 s]; 1920: chạm trần 20 s, co đều mọi cột (tỉ lệ mốc giữ như Σ)', () => {
+  for (const hat of [3, 7, 11]) {
+    const x = chayTuyet({ raf: true, coNut: true, w: 1280, hat }), r = x.thu(3000); assert.ok(r.day, 'đầy');
+    const L = lichMong(r.cot, 1280), t = x.quet(0).tong;
+    assert.ok(Math.abs(t - L.tong) < 1e-6, `hạt ${hat}: tong ${t} ≠ lịch ${L.tong}`);
+    assert.ok(t >= 15000 && t <= 20000, `falsifier: hạt ${hat}: đầy 1280 tổng ${t} ms ngoài [15 s, 20 s]`);
+  }
+  const y = chayTuyet({ raf: true, coNut: true, w: 1920 }), r = y.thu(3000); assert.ok(r.day);
+  const L = lichMong(r.cot, 1920), t = y.quet(0).tong;
+  assert.ok(L.sigma > 20000, `Σ 1920 đầy ${L.sigma.toFixed(0)} > 20 s`);
+  assert.equal(t, 20000, 'falsifier: vượt trần mà tổng ≠ 20 s');
+  // Co đều: giờ tới giữa / tổng = Σ tới giữa / Σ (không cắt đuôi, không dồn tốc ở cuối)
+  const [tg] = moc(y, [960], t), sGiua = L.tQua(960) / L.f;
+  assert.ok(Math.abs(tg / t - sGiua / L.sigma) < 16 / t + 1e-9, `falsifier: không co đều (${(tg / t).toFixed(4)} vs ${(sGiua / L.sigma).toFixed(4)})`);
+});
+
+test('AC-680 lớp rỗng: tổng = max(3 s, (rộng + 21)/240 s) ở 400/700/1200/1280/1920; đi đều 240 px/s', () => {
+  for (const w of [400, 699, 700, 1200, 1280, 1920]) {
+    const x = chayTuyet({ raf: true, coNut: true, datCot: true, w }); x.thu(0); x.ctx.__datCot(() => 0);
+    const t = x.quet(0).tong, mong = Math.max(3000, 1000 * (w + 21) / 240);
+    assert.ok(Math.abs(t - mong) < 1e-6, `falsifier: rộng ${w}: rỗng tổng ${t} ≠ ${mong}`);
+    const [a, b] = moc(x, [w / 4, (3 * w) / 4], t);
+    const v = (w / 2) / ((b - a) / 1000), vMong = (w + 21) / (t / 1000);
+    assert.ok(Math.abs(v - vMong) / vMong < .05, `rộng ${w}: ${v.toFixed(0)} px/s ≠ ${vMong.toFixed(0)}`);
+  }
+});
+
+test('AC-680 rAF thật: x không lùi; hết người đúng tổng ±1 khung; khung quá 6 s vẫn đi (trần cũ bỏ); không còn rAF sau tổng + 1 s; đổi rộng giữa chừng không lệch tổng quá một khung', () => {
+  const chay = (w, doi) => {
+    const x = chayTuyet({ raf: true, coNut: true, w }), c = x.thu(3000).cot, L = lichMong(c, w);
+    x.nut.click(); assert.equal(x.kh.cho.size, 1);
+    let truoc = -Infinity, het = null, w_ = w, sau6 = false;
+    const xong = chayKhung(x, (el, ng) => {
+      if (!ng) { if (het === null) het = el; return; }
+      if (el > 6000 && x.kh.cho.size) sau6 = true;
+      assert.ok(ng.x >= truoc - 1e-9, `falsifier: x lùi ở ${el} ms (${ng.x} < ${truoc})`); truoc = ng.x;
+      // Đổi rộng: lớp (và các cột) co/giãn theo tỉ lệ ⇒ mốc so x cũng co/giãn theo tỉ lệ đường đi (rộng + 21)
+      if (doi && el >= doi[0] && w_ !== doi[1]) { const hd = ng.x + CHOI; x.resize(doi[1]); truoc = -2 + (hd + 2) * (doi[1] + 21) / (w_ + 21) - CHOI; w_ = doi[1]; }
+    }, { han: 30000 });
+    assert.ok(sau6, 'falsifier: rAF dừng ở 6 s (trần AC-679 cũ)');
+    assert.ok(Math.abs(het - L.tong) <= 16, `falsifier: rộng ${w}${doi ? ' đổi ' + doi[1] : ''}: hết người lúc ${het} ms, tổng ${L.tong.toFixed(0)}`);
+    assert.ok(xong <= L.tong + 1000, `falsifier: rAF lúc ${xong} ms > tổng + 1 s`);
+    assert.equal(x.kh.cho.size, 0, 'falsifier: còn rAF');
+    assert.ok(x.thu(0).cot.every((v) => v === 0), 'dọn hết');
+    return L.tong;
+  };
+  chay(1280); chay(1920);
+  chay(1280, [4000, 800]); chay(1280, [4000, 1800]); chay(1920, [12000, 1000]);
+  // Khung trễ: nhảy từ 0 tới đúng tổng + 1 s → xong ngay; nhảy tới tổng + 0,9 s → cũng xong (đã quá tổng), không xin thêm khung
+  for (const tre of [900, 1000, 5000]) {
+    const z = chayTuyet({ raf: true, coNut: true, w: 1280 }), t = lichMong(z.thu(3000).cot, 1280).tong;
+    z.nut.click(); z.khung(1000); assert.equal(z.kh.cho.size, 1); z.khung(1000 + t + tre);
+    assert.equal(z.kh.cho.size, 0, `falsifier: trễ ${tre}: còn rAF sau tổng`); assert.equal(nguoi(z), null);
+    assert.ok(z.thu(0).cot.every((v) => v === 0));
+  }
+  // Mã: trần rAF là tổng + 1 s của vòng, không còn hằng 5 s/6 s
+  const q = doanQuet().replace(/\/\/.*$/gm, '');
+  assert.ok(!/\b(5000|6000)\b/.test(q), 'falsifier: còn hằng 5 s/6 s trong đoạn quét');
+  assert.ok(/V0 = 240/.test(q) && /H0 = 8/.test(q) && /TONG_MIN = 3000/.test(q) && /TONG_MAX = 20000/.test(q) && /TRE = 1000/.test(q), 'hằng D-T22/D-T23');
+});
+
+test('AC-680 chân bước theo quãng đường, chổi lắc theo giờ, biên độ lớn hơn ở đống cao; bất biến AC-679 (bồi sau lưng, không lở qua ranh) giữ', () => {
+  const k = doanQuet();
+  assert.ok(/Math\.sin\(q\.d \/ 27\)/.test(k), 'chân theo quãng q.d');
+  assert.ok(/\(1\.2 \+ 1\.8 \* Math\.min\(1, q\.hd \/ CAO\)\) \* Math\.sin\(q\.t \/ 55\)/.test(k), 'chổi theo giờ, biên độ theo h');
+  // Đo thật trên hình: đầu chổi (fillRect rộng 5, cao 3) lệch khỏi q.x — đống 24 lắc rộng hơn đống 4
+  const bien = (h) => {
+    const x = chayTuyet({ raf: true, coNut: true, datCot: true }); x.thu(0); x.ctx.__datCot(() => h);
+    let max = 0; const t = x.quet(0).tong;
+    for (let ms = 0; ms < t * .5; ms += 7) { const r = x.quet(ms); const b = x.ve.filter((l) => l[0] === 'fillRect' && l[3] === 5 && l[4] === 3).at(-1); if (b) max = Math.max(max, Math.abs(b[1] + 2.5 - r.x)); }
+    return max;
+  };
+  const b24 = bien(24), b4 = bien(4);
+  assert.ok(b24 > b4 + .8, `falsifier: biên độ chổi ở đống cao (${b24.toFixed(2)}) không lớn hơn đống thấp (${b4.toFixed(2)})`);
+  // Chân: hai chân lệch nhau theo quãng — đứng yên giờ (lùi giờ bị bỏ) thì chân không đổi
+  assert.ok(!/q\.t \/ 110/.test(k), 'falsifier: chân còn theo giờ');
 });

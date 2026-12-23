@@ -24,6 +24,7 @@ function row(m, i, now) {
     env: m.env ? { bien: m.env, thieu: m.envMissing || [], xong: false } : null,
     pipeline: m.pipe, nguoi_duyet: m.by.map((h) => PEOPLE[h]), nguoi_duyet_user: [...m.by], can: m.need, da_duyet: m.by.includes(ME), duoc: m.author !== ME && !m.by.includes(ME),
     gop: state === 'opened' ? gop({ threads: 0, ...m }) : 'not_open', quyen_gop: true,
+    pipeline_id: m.iid === 388 ? null : m.iid * 10, // AC-695: id head pipeline; bff-workshop !388 không có id (null) để test nhánh không gửi pl
   };
 }
 /** Câu trả lời của GET /git/mr/ds?state=… cho workspace của prototype (eduai mặc định). */

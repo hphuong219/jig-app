@@ -5,7 +5,7 @@ Mọi lời gọi Jenkins đi qua tiến trình con nguon/jenkins/wf_cfm.py (tok
 đang chạy hay có số mới). Danh sách stage của job (để vẽ bước chưa tới là todo) nhớ theo job từ build đã xong gần nhất.
 
 Hàm công khai: run(lệnh, …, stdin, limit), details(items, new), stage_names(job_url), remember_names(url, stages), job_of(url),
-replay_view(url), replay_run(url, script), find_replay(url, start), log_from(url, start), build_params(url)."""
+replay_view(url), replay_views(urls), replay_run(url, script), find_replay(url, start), log_from(url, start), build_params(url)."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def remember_names(url: str, stages: list[dict], success: bool = False) -> None:
 
 
 def details(items: list[dict], new: bool = False) -> dict:
-    """{url: chi tiết} cho các build. items: [{"url", "xong": bool, "log": bool, "log_neu": mẫu stage}]. Build đã xong có trong đệm thì không gọi Jenkins
+    """{url: chi tiết} cho các build. items: [{"url", "xong": bool, "log": bool, "log_neu": mẫu stage, "bang": ô bảng (AC-691)}]. Build đã xong có trong đệm thì không gọi Jenkins
     (trừ khi cần log mà đệm chưa có; log_neu: đệm đủ khi đã có log hay đã bỏ log vì stage hỏng không khớp, AC-452). Lỗi của một build nằm ở chính mục đó ({"loi": câu}); lỗi cả lệnh thì {"_loi": câu}."""
     out, ask = {}, []
     for it in items:
@@ -85,7 +85,8 @@ def details(items: list[dict], new: bool = False) -> dict:
         if hit and not new and (hit.get("log") is not None or not it.get("log")) and (not it.get("log_neu") or hit.get("log") is not None or hit.get("log_bo")):
             out[u] = hit
         else:
-            ask.append({"url": u, "log": bool(it.get("log")), **({"log_neu": str(it["log_neu"])} if it.get("log_neu") and not it.get("log") else {})})
+            ask.append({"url": u, "log": bool(it.get("log")), **({"log_neu": str(it["log_neu"])} if it.get("log_neu") and not it.get("log") else {}),
+                        **({"bang": it["bang"]} if isinstance(it.get("bang"), dict) else {})})  # AC-691: ô bảng thay GET api/json
     if ask:
         rc, text = run("buoc", stdin=json.dumps(ask), limit=120)
         try:
@@ -123,13 +124,38 @@ def replay_view(url: str) -> dict:
     return d if isinstance(d, dict) else runner.classify(rc, text)
 
 
+def replay_views(urls: list[str]) -> dict:
+    """Như replay_view cho nhiều build trong một tiến trình con (AC-692, pool 6): {url: khuôn replay_view}. Lỗi một build nằm ở mục đó;
+    lỗi cả lệnh (token, quá giờ) thì mọi mục mang cùng lỗi, nên người gọi đi theo thứ tự build vẫn báo lỗi ở build đầu như bản tuần tự."""
+    urls = list(dict.fromkeys(str(u) for u in urls))
+    if not urls:
+        return {}
+    rc, text = run("replay-xem-nhieu", stdin=json.dumps(urls), limit=90)
+    d = _json_tail(rc, text)
+    if not isinstance(d, dict):
+        bad = runner.classify(rc, text)
+        return {u: dict(bad) for u in urls}
+    return {u: ({"loi": runner.classify(1, x["loi"])["loi"]} if x.get("loi") else x) if isinstance(x := d.get(u), dict) else {"loi": runner.classify(1, "")["loi"]}
+            for u in urls}
+
+
+def _drop_table() -> None:
+    """AC-744 (P5): ghi xong thì bỏ đệm bảng Status (khoá `bang`, `bang:<env>` của client.status_table, starts tăng thế hệ mẫu) để Refresh
+    sau POST mở lượt đọc mới. Cùng khoá với man/jenkins/cau/jenkins.drop_table và man/cho/cau/approve.drop_table."""
+    runner.delete_buffer("bang", starts=True)
+
+
 def replay_run(url: str, script: str) -> dict:
     """GHI: POST {build}/replay/run với mainScript đã duyệt. {"http", "truoc"} hay {"loi", "kieu"} (quá giờ là Không rõ kết quả)."""
     rc, text = run("replay-chay", url, stdin=json.dumps({"script": script}), limit=90)
     d = _json_tail(rc, text)
     if isinstance(d, dict) and rc == 0:
+        _drop_table()
         return d
-    return runner.classify(rc, text, write=True)
+    k = runner.classify(rc, text, write=True)
+    if k.get("kieu") == "khong_ro" or k.get("khong_ro"):
+        _drop_table()  # quá giờ hay Cancel sau khi gửi: có thể Jenkins đã nhận POST
+    return k
 
 
 def restart_view(url: str) -> dict:
@@ -144,8 +170,12 @@ def restart_run(url: str, stage: str) -> dict:
     rc, text = run("restart-chay", url, stage, limit=90)
     d = _json_tail(rc, text)
     if isinstance(d, dict) and rc == 0:
+        _drop_table()
         return d
-    return runner.classify(rc, text, write=True)
+    k = runner.classify(rc, text, write=True)
+    if k.get("kieu") == "khong_ro" or k.get("khong_ro"):
+        _drop_table()  # quá giờ hay Cancel sau khi gửi: có thể Jenkins đã nhận POST
+    return k
 
 
 def find_restart(url: str, start: int) -> dict:

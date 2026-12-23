@@ -18,3 +18,7 @@
 - 2026-12-01 [D-76] Dữ liệu thật: profile default (SIT/PT/UAT), aeh-preprod (PREPROD), aeh-prod-saas; locate bỏ profile SSO hết hạn, ~12 giây cho 4 env.
 - 2026-12-02 [XÉT lọc env] Profile default gom SIT/PT/UAT nên tab Secrets không lọc env thì trộn 3 env trong một danh sách.
 - 2026-12-01 [D-76 S6] Trên Mac workspace e1c39cf9 gán cả 4 env = default.
+
+## AWS giả qua HTTP (không gọi AWS thật)
+- 2026-12-21 [S-1] Chạy sm_boto.py thật với HOME giả + AWS_ENDPOINT_URL=http://127.0.0.1:<cổng> (botocore 1.44 nhận cho sso, sso-oidc, sts, secretsmanager). Venv: ~/Library/Application Support/Jig/devops/.venv.
+- 2026-12-21 [S-1] Mẫu fake_aws.py/chay.sh (xoay refresh token, trễ CreateToken) xem /tmp/jig-svc-secret-xet.md; scratchpad có thể mất.

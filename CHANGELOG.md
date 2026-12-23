@@ -6,6 +6,85 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.6] - 2026-12-22
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- SSH: Upload Folder… trong Explorer (menu chuột phải và ⋯), hoặc kéo thả thư mục từ Finder, tải thư mục lên Host, giữ thư mục con. Thư mục rỗng chỉ lên khi kéo thả (AC-751, AC-752, AC-753, AC-762).
+  - Đích đã có thư mục cùng tên: một hộp hỏi cho cả thư mục, chọn Merge and overwrite, Merge, skip existing hay Cancel (AC-754).
+  - Mỗi thư mục một hàng tiến độ (số tệp và %) có Cancel. Cancel dừng các tệp còn lại; tệp đã lên vẫn ở trên Host (AC-757).
+  - Trần mỗi thư mục: 2000 tệp, 2000 thư mục con, tổng 4 GB; quá trần thì báo ngay và không tải gì (AC-756).
+  - Chưa tải được tệp và thư mục có tên bắt đầu bằng dấu chấm (.env, .git…) cùng symlink trên Mac; Jig báo câu này sau mỗi lượt. Chọn qua Upload Folder… một thư mục chỉ có tệp ẩn thì màn không báo gì (AC-761, AC-763).
+  - Tên không dùng được, hay symlink trên Host nằm ở chỗ sẽ ghi: Jig từ chối cả thư mục, không ghi xuyên symlink (AC-755).
+  - Host PREPROD, PROD: gõ tên env một lần cho cả lượt. Nhật ký ghi một dòng mỗi thư mục, không có nội dung tệp (AC-759, AC-760).
+  - Không giữ bit thực thi của tệp trên Mac: script tải lên cần chmod +x lại trên Host.
+- SSH: hạn Phiên nhìn thấy được. Hạn mặc định vẫn 4 giờ tính từ lúc mở.
+  - Còn dưới 15 phút: hàng tab và cửa sổ tách hiện giờ còn lại kèm nút Extend (AC-764).
+  - Phiên tự đóng: màn nói lý do (hết hạn, hay terminal cuối đã thoát) kèm nút Reopen. Khi hết hạn, cửa sổ tách ở lại để hiện lý do. Tự bấm Disconnect hay End on Host thì không báo (AC-765).
+  - Hộp Extend hiện giờ kết thúc mới; sớm hơn giờ đang có thì nói rõ và hỏi lại (AC-766).
+  - Nhật ký ghi mỗi lần gia hạn, kèm giờ kết thúc cũ và mới (AC-767).
+
+### Sửa
+- SSH: sau khi mở lại Jig, giờ còn lại của Phiên đang chạy đúng với hạn thật của Phiên (AC-768).
+
+## [2.4.5] - 2026-12-22
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Sửa
+- Waiting: MR vừa merge hay đóng không hiện lại do lượt đọc cũ; Close đọc lại đúng MR đó; Merge hay Close ở màn Git làm Waiting đọc lại GitLab (AC-738, AC-739, AC-750).
+- Git: ngăn kéo MR đọc lại khi mở, không hiện bản cũ (AC-748).
+- Jenkins: Refresh ngay sau Trigger, Auto-approve, Replay, Restart hay trả lời gate đọc bảng Status mới, không gộp lượt đọc cũ (AC-739, AC-744).
+- Jenkins: một job trả 403 không còn tạm ngừng cả cụm khi token vẫn hợp lệ; token nạp trước khi đọc song song; Replay plan lỗi lạ ở một build chỉ hỏng build đó (AC-742, AC-743).
+- Argo: Why? đọc lại sau khi đổi token, không giữ kết quả của token cũ (AC-741).
+- Secrets: dò profile lỗi lạ chỉ hỏng profile đó; kiểm phiên SSO lỗi không kẹt tới lượt sau; Compare with code báo lỗi đọc được thay «1» (AC-740).
+- Nhiều màn chờ cùng một lượt đọc bị lỗi: mỗi màn nhận lỗi riêng, vết lỗi không lẫn nhau (AC-745).
+- SSH: terminal (tmux, PTY, ttyd) và các lệnh ssh chạy ngầm (đọc tệp, cây thư mục, chạy lệnh từ xa) không còn mang biến môi trường của app Jig (PYTHONPYCACHEPREFIX, JIG_SO, DEVOPS_TOOL_HOME, JIG_SKILLS); tmux đã chạy từ bản cũ được dọn các biến đó trước khi mở phiên (AC-747).
+
+### Bảo mật
+- SECURITY.md ghi rủi ro bytecode Python để ngoài app không được ký (AC-746).
+
+## [2.4.4] - 2026-12-21
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thay đổi
+- Jig gọi Jenkins, GitLab, AWS, Argo CD và Keychain ít lần hơn, đọc song song ở chỗ được phép, nên các màn mở và làm mới nhanh hơn:
+  - Jenkins: bảng không còn đọc riêng từng build; Check gate and build plan và Replay plan đọc song song trong một lượt (AC-690, AC-691, AC-692).
+  - Waiting on me: Jenkins và GitLab, hai cụm Jenkins đọc song song (AC-506).
+  - Git: bảng Open bỏ đọc thảo luận của MR chưa có bình luận; Close chỉ đọc MR đó; ngăn kéo MR đọc một vòng (AC-693, AC-694, AC-695).
+  - Secrets: mở màn không hỏi nối tiếp; liệt kê chỉ đọc lại secret đã đổi; dò profile mọi env trong một lần; dry-run Push và kiểm quyền ghi PROD đọc song song; Save and push một field chỉ dry-run secret đó; Compare with code kéo mã song song; xuất DevOps chạy nền sau Fetch, Save, Add missing (AC-516, AC-698..AC-704, AC-715).
+  - Argo: Why? đọc bốn phần song song; mở rộng một dòng chỉ đọc phần AWS; đọc lại một dòng chỉ đọc app đó; Compare đọc hai cụm song song; Restart hỏi quyền tối đa một lần (AC-513, AC-514, AC-706, AC-707, AC-708, AC-710).
+  - Keychain: trạng thái có/không và hạn của token được nhớ 20 s (không nhớ giá trị token); mỗi tiến trình con đọc mỗi token một lần (AC-502, AC-503, AC-718, AC-719).
+  - Sign in AWS nhớ phiên bản AWS CLI; bytecode Python để ngoài app (AC-501, AC-705).
+
+### Sửa
+- Dữ liệu đang đọc dở không ghi đè dữ liệu mới sau khi Jig bỏ đệm (đệm có thế hệ) (AC-712, AC-730).
+- Git: ngăn kéo MR không hiện lại bản cũ sau khi ghi; Merge từ Waiting đọc đúng MR đó và làm mới màn Git (AC-697, AC-716).
+- Waiting: Refresh không bỏ dở các build còn lại của cụm sau lỗi 401/403 (AC-731).
+- Secrets: token SSO AWS chỉ làm mới một lần mỗi phiên SSO khi dò profile (AC-732); Refresh đọc lại danh sách thật thay vì gộp vào lượt đang chạy (AC-733).
+- Argo: quyền (can-i) và Why? không giữ kết quả của token cũ sau khi đăng nhập lại hay dán token; dán token nonprod ở Setup bỏ đệm quyền (AC-720, AC-734, AC-735).
+
+## [2.4.3] - 2026-12-16
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- Frost: bấm xoá tuyết (nút trên thanh điều hướng hay lệnh «Clear settled snow») thì một người lao công cầm chổi đi từ trái sang phải quét tuyết đọng; chỗ tuyết dày quét chậm hơn, cả lượt 3–20 s (AC-679, AC-680).
+- SSH: ⌘F tìm chữ trong Preview Markdown của tab tệp — tô mọi chỗ khớp, đếm n/N, Enter/⇧Enter đi tới lui, Esc đóng.
+- Bảng lệnh có «Copy Focus Trace»: chép vết focus của các màn để gửi kèm khi báo lỗi mất phím (AC-683).
+
+### Thay đổi
+- Jenkins tự đọc lại bảng mỗi 45 s; cột Argo mỗi 30 s và dừng khi màn Jenkins ẩn. Waiting on me tự đọc lại mỗi 45 s (AC-684, AC-685).
+
+### Sửa
+- SSH: phím gõ không còn lạc khỏi terminal khi một màn khác đang ẩn tự gọi focus, hay khi cây tệp giành phím (AC-681, AC-682).
+
 ## [2.4.2] - 2026-12-16
 
 ### Cài đặt

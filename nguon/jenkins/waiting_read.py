@@ -10,11 +10,17 @@ In một dòng JSON ở cuối. Mỗi nguồn (Jenkins, GitLab) và mỗi cụm 
 Cụm Jenkins PROD không đọc được (thiếu hay sai dạng token, 401, 403, mạng) ghi `cum_loi.prod` theo khuôn C-PROD-1 (FR-231), không vào `loi.jenkins`;
 PROD chưa đặt địa chỉ vẫn vào `chua_dat` (FR-172).
 Quyền submit của build PROD không đọc ở đây: gắn ở cầu từ đệm (D-112, AC-603: nguon/jenkins/client.submit_overlays, kiểm nền bằng `quyen-duyet`).
+AC-506 (FR-273): `doc all` đọc Jenkins ∥ GitLab; Jenkins đọc hai cụm song song, trong một cụm /me ∥ danh sách build đang chạy rồi WAIT_PAR build
+cùng lúc (inputs → api/json → stage nối tiếp trong mỗi build). Kết quả như bản tuần tự: build ghép theo cụm (nonprod trước) rồi URL; lỗi một build
+giữ tiền tố tới build lỗi đầu; tạm ngừng 401/403 (set_pause) ghi lại theo luồng rồi phát theo thứ tự, build sau chỗ cắt không gửi.
 """
+import copy
 import json
 import os
 import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -65,11 +71,114 @@ def stages(jk, b: str) -> tuple:
     return out, since
 
 
+WAIT_PAR = 6  # AC-506 (D-126 «mỗi cụm»): số build của một cụm đọc cùng lúc
+
+
+class _Bo(BaseException):
+    """Build nằm sau chỗ cắt: không gửi GET nào nữa (BaseException để J.inputs, stages không nuốt)."""
+
+
+class _Cat:
+    """Chỉ số build hỏng nhỏ nhất của một cụm (dưới khoá): lỗi ném ra hay tạm ngừng 401/403 đã ghi lại."""
+
+    def __init__(self, n: int):
+        self.v, self._k = n, threading.Lock()
+
+    def dat(self, i: int) -> None:
+        with self._k:
+            self.v = min(self.v, i)
+
+    def qua(self, i: int) -> bool:
+        return i > self.v
+
+
+class _Tay:
+    """Client của build thứ i trong pool. Trước mỗi GET: build sau chỗ cắt thì bỏ. Sau mỗi GET: luồng vừa ghi tạm ngừng 401/403 thì đặt chỗ cắt,
+    vì J.inputs của skill và stages() nuốt HttpError (E-JW1): bản tuần tự dừng nhờ tệp tạm ngừng chặn các GET sau, không nhờ ngoại lệ.
+    AC-731: Refresh (JIG_KIEM_LAI, held=False) không đặt chỗ cắt theo tạm ngừng: bản tuần tự khi đó vẫn gửi build sau (Guarded không chặn)."""
+
+    def __init__(self, jk, cat: _Cat, i: int, held: bool = True):
+        self._jk, self._cat, self._i, self._held = jk, cat, i, held
+
+    def get(self, *a, **k):
+        if self._cat.qua(self._i):
+            raise _Bo()
+        try:
+            return self._jk.get(*a, **k)
+        finally:
+            if self._held and _held(getattr(K._PAUSE_REC, "log", None)):
+                self._cat.dat(self._i)
+
+    def __getattr__(self, name):
+        return getattr(self._jk, name)
+
+
+def _held(log) -> bool:
+    return any(code for _, code in log or [])
+
+
+def one_build(jk, b: str, k: tuple, mine: set, which: str) -> dict | None:
+    """Một build đang chạy của cụm: None khi không chờ input. Lời gọi nối tiếp như bản tuần tự: inputs → api/json → wfapi."""
+    i = J.inputs(jk, b)
+    if not i:
+        return None
+    info = jk.get(b + "api/json", "number,timestamp,actions[parameters[name,value],causes[userId,userName]]") or {}
+    st, since = stages(jk, b)
+    who = K.started_by(info)
+    rc, img = J.param(info, "RC_TAG") or "", J.param(info, "IMAGE_TAG") or ""
+    return {"url": b, "id": i[0].get("id") or "", "env": k[0], "repo": k[1], "so": info.get("number"), "ai": who["ai"], "ai_id": who["ai_id"],
+            "cua_toi": bool(who["ai"] in mine or who["ai_id"] in mine), "luc": info.get("timestamp") or 0, "cho_tu": since or info.get("timestamp") or 0,
+            "rc_tag": rc, "image_tag": img, "tag": rc or img, "stage": st, "so_input": len(i), "co_tham_so": bool(i[0].get("inputs")),
+            "hoi": str(i[0].get("message") or "")[:200], "cum": which,
+            "duoc": len(i) == 1 and not i[0].get("inputs")}
+
+
+def read_cum(which: str, cum_envs: list, jk) -> tuple:
+    """(build, lỗi, log tạm ngừng) của một cụm, như vòng tuần tự cũ: /me rồi danh sách đang chạy (song song; lỗi /me nêu trước),
+    rồi mọi build của Project theo thứ tự URL trong pool WAIT_PAR. Build trước chỗ cắt giữ, build ở chỗ cắt giữ theo kết quả của nó,
+    build sau bỏ; log chỉ gồm phần tới chỗ cắt (luồng sau đó đọc được 200 không xoá tạm ngừng).
+    AC-731: Refresh (JIG_KIEM_LAI) chỉ cắt ở ngoại lệ ném ra; 401/403 bị nuốt ở build k không bỏ build k+1…, log đủ mọi build nên 200 sau xoá tạm ngừng."""
+    held = not os.environ.get("JIG_KIEM_LAI")  # cùng điều kiện Guarded dùng để chặn theo tệp tạm ngừng (jenkins_cfm.Guarded)
+    log, builds = [], []
+    with ThreadPoolExecutor(2) as tp:
+        got = [tp.submit(K.recorded, jk.get, jk.url.rstrip("/") + "/me/api/json", "id,fullName"), tp.submit(K.recorded, J.running, jk)]
+        got = [f.result() for f in got]
+    for _, e, lg in got:
+        log += lg
+        if e is not None:
+            return builds, e, log
+    me = got[0][0] or {}
+    mine = {x for x in (me.get("id"), me.get("fullName")) if x}
+    base = to_chuc.cluster_url("jenkins", which) or jk.url
+    todo = [(b, k) for b in sorted(got[1][0]) for k in [owner_of(b, base, cum_envs)] if k]
+    cat = _Cat(len(todo))
+
+    def task(n: int):
+        v, e, lg = K.recorded(one_build, _Tay(jk, cat, n, held), todo[n][0], todo[n][1], mine, which)
+        if e is not None and not isinstance(e, _Bo):
+            cat.dat(n)
+        return v, e, lg
+    with ThreadPoolExecutor(WAIT_PAR) as tp:
+        res = list(tp.map(task, range(len(todo))))
+    for v, e, lg in res:
+        if isinstance(e, _Bo):
+            break
+        log += lg
+        if e is not None:
+            return builds, e, log
+        if v:
+            builds.append(v)
+        if held and _held(lg):  # bản tuần tự: tệp tạm ngừng chặn mọi GET sau, inputs nuốt lỗi → build sau không vào, không có lỗi
+            break
+    return builds, None, log
+
+
 def read_jenkins(out: dict) -> None:
     envs = approval_envs()
     by = {}
     for e in envs:
         by.setdefault(to_chuc.cluster(e), []).append(e)
+    todo = []  # (cụm, client, lỗi lúc dựng client): token PROD và client kiểm ở luồng chính, trước pool
     for which, cum_envs in sorted(by.items()):
         if not K.live(which):  # FR-172: cụm PROD chưa có địa chỉ: Not set, không đọc bằng địa chỉ nonprod
             out["chua_dat"] += cum_envs
@@ -77,37 +186,39 @@ def read_jenkins(out: dict) -> None:
         if which == "prod" and K.token_state(which):  # FR-231: thiếu hay sai dạng token PROD chỉ hỏng cụm PROD, không gọi Jenkins PROD
             out["cum_loi"]["prod"] = K.prod_state(K.token_state(which))
             continue
+        jk, e, _ = K.recorded(K.jenkins_of, which)
+        todo.append((which, jk, e))
+
+    def cum(t):
+        which, jk, e = t
+        if e is not None:
+            return [], e, []
         try:
-            jk = K.jenkins_of(which)
-            me = jk.get(jk.url.rstrip("/") + "/me/api/json", "id,fullName") or {}
-            mine = {x for x in (me.get("id"), me.get("fullName")) if x}
-            base = to_chuc.cluster_url("jenkins", which) or jk.url
-            for b in sorted(J.running(jk)):
-                k = owner_of(b, base, cum_envs)
-                if not k:
-                    continue
-                i = J.inputs(jk, b)
-                if not i:
-                    continue
-                info = jk.get(b + "api/json", "number,timestamp,actions[parameters[name,value],causes[userId,userName]]") or {}
-                st, since = stages(jk, b)
-                who = K.started_by(info)
-                rc, img = J.param(info, "RC_TAG") or "", J.param(info, "IMAGE_TAG") or ""
-                out["build"].append({"url": b, "id": i[0].get("id") or "", "env": k[0], "repo": k[1], "so": info.get("number"), "ai": who["ai"], "ai_id": who["ai_id"],
-                                     "cua_toi": bool(who["ai"] in mine or who["ai_id"] in mine), "luc": info.get("timestamp") or 0, "cho_tu": since or info.get("timestamp") or 0,
-                                     "rc_tag": rc, "image_tag": img, "tag": rc or img, "stage": st, "so_input": len(i), "co_tham_so": bool(i[0].get("inputs")),
-                                     "hoi": str(i[0].get("message") or "")[:200], "cum": which,
-                                     "duoc": len(i) == 1 and not i[0].get("inputs")})
-        except (J.HttpError, OSError, K.WrongCluster) as e:
+            return read_cum(which, by[which], jk)
+        except BaseException as x:  # noqa: BLE001 — E-JW5: một cụm hỏng lạ không làm chết cụm kia
+            return [], x, []
+    with ThreadPoolExecutor(2) as tp:
+        got = list(tp.map(cum, todo))
+    la = None
+    for (which, _, _), (builds, e, log) in zip(todo, got):  # E-JW3: ghép theo thứ tự cụm đã sắp (nonprod trước) rồi URL
+        K.replay(log)
+        out["build"] += builds
+        if e is None:
+            continue
+        if isinstance(e, (J.HttpError, OSError, K.WrongCluster)):
             if which == "prod":  # FR-231: lỗi cụm PROD đi khoá riêng (C-PROD-1), loi.jenkins chỉ còn lỗi nonprod
                 out["cum_loi"]["prod"] = K.prod_state(e)
             else:
                 out["loi"].setdefault("jenkins", K.error_kind(e))
-        except SystemExit:  # FR-231: need() của skill thoát ở một cụm thì cụm kia vẫn đọc
+        elif isinstance(e, SystemExit):  # FR-231: need() của skill thoát ở một cụm thì cụm kia vẫn đọc
             if which == "prod":
                 out["cum_loi"]["prod"] = K.prod_state(K.token_state(which) or "thieu_token")
             else:
                 out["loi"].setdefault("jenkins", DEAD)
+        elif la is None:
+            la = e
+    if la is not None:
+        raise la  # E-JW5: lỗi lạ đi tới run_part sau khi cụm kia đã ghép
 
 
 def read_gitlab(out: dict) -> None:
@@ -161,13 +272,40 @@ def run_part(src: str, fn, out: dict) -> None:
         out["build"].sort(key=lambda x: x.get("cho_tu") or 0)
 
 
+def load_tokens() -> None:
+    """AC-743 (P2): J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env, nên luồng song song có thể thấy dict rỗng
+    (need() thoát, nguồn đó báo DEAD dù có token). Nạp một lần ở luồng chính trước pool; không sửa skill (D-131).
+    Lỗi đọc tệp không chặn ở đây: nguồn nào cần token sẽ tự báo lỗi của nó trong run_part.
+    Vòng 2: chỉ gọi khi devops.env đã có — tokens() tạo tệp mẫu nếu chưa có (token từ biến/Keychain), làm Jenkins PROD thành «đã cấu hình»."""
+    fn = getattr(J, "tokens", None)
+    env_file = getattr(J, "ENV_FILE", None)
+    if callable(fn) and env_file and os.path.exists(env_file):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def read(which: str) -> dict:
     out = {"du_an": P.code(), "ten": P.current()["ten"], "envs": approval_envs(), "build": [], "mr": [], "mr_da": [], "nhom": "", "loi": {}, "mot_phan": {},
            "chua_dat": [], "cum_loi": {}, "nguon": ["jenkins", "gitlab"] if which == "all" else [which]}
-    if which in ("all", "jenkins"):
-        run_part("jenkins", read_jenkins, out)
-    if which in ("all", "gitlab"):
-        run_part("gitlab", read_gitlab, out)
+    parts = [(src, fn) for src, fn in (("jenkins", read_jenkins), ("gitlab", read_gitlab)) if which in ("all", src)]
+    if len(parts) == 1:
+        run_part(*parts[0], out)
+        return out
+    load_tokens()  # AC-743: nạp devops.env ở luồng chính, trước pool Jenkins ∥ GitLab
+    goc = copy.deepcopy(out)  # AC-506: Jenkins ∥ GitLab, mỗi bên ghi bản riêng rồi ghép theo thứ tự cũ (Jenkins trước)
+    rieng = [copy.deepcopy(out) for _ in parts]
+    with ThreadPoolExecutor(len(parts)) as tp:
+        list(tp.map(lambda x: run_part(x[0][0], x[0][1], x[1]), zip(parts, rieng)))
+    for o in rieng:
+        for k, v in o.items():
+            if isinstance(v, list):
+                out[k] += v[len(goc[k]):]
+            elif isinstance(v, dict):
+                out[k].update({kk: vv for kk, vv in v.items() if kk not in goc[k] or goc[k][kk] != vv})
+            elif v != goc[k]:
+                out[k] = v
     return out
 
 

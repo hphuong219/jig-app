@@ -174,6 +174,8 @@ const gdFont=k=>k.font==='Menlo'?'Menlo, monospace':(k.font==='System'?'ui-monos
 // ↑/↓ đi giữa các hàng khi con trỏ ở trong một hàng; Enter (con trỏ ở chính hàng) mở hàng; s xếp theo giờ, bấm lại đổi chiều. Bảng phím chung khai ở shell.html (LENH).
 // Không ăn khi đang gõ (input, select, textarea), khi có dialog mở hay o.ban() (ngăn, hộp đang mở), khi bảng không hiện (o.an()), hay khi có ⌘ ⌃ ⌥.
 // Trang gọi truoc() trước khi vẽ lại bảng và sau(x) sau đó: con trỏ đang ở bảng thì về hàng cùng khoá. trong(): con trỏ bàn phím ở bảng (luật N7 như con trỏ chuột).
+// AC-681 (FR-312): khung của màn đang ẩn (section display:none) không gọi focus(): WKWebView cho khung ẩn giành phím của terminal SSH. Hàng vẫn được đánh dấu (dat).
+const khungAn=()=>{try{const f=window.frameElement;return !!f&&typeof f.getClientRects==='function'&&f.getClientRects().length===0}catch(e){return false}};
 const phimBang=o=>{let khoa='';const hangs=()=>[...o.bang.querySelectorAll('tbody tr')].filter(t=>t.dataset.khoa),dang=()=>document.activeElement;
   const hangCua=n=>{for(let p=n;p&&p!==o.bang;p=p.parentNode)if(p.tagName==='TR'&&p.dataset&&p.dataset.khoa)return o.bang.contains(p)?p:null;return null};
   const dat=t=>{hangs().forEach(x=>{x.tabIndex=x===t?0:-1});if(t)khoa=t.dataset.khoa};
@@ -192,7 +194,7 @@ const phimBang=o=>{let khoa='';const hangs=()=>[...o.bang.querySelectorAll('tbod
   // Bảng lệnh của Khung chạy phím này qua jigPhimBang (lệnh Next Row… trong LENH)
   window.jigPhimBang=lam;
   return{trong:()=>o.bang.contains(dang()),truoc:()=>{const t=hangCua(dang());return{khoa:t?t.dataset.khoa:khoa,trong:!!t||o.bang.contains(dang())}},
-    sau:x=>{if(o.goi)o.goi.hidden=o.an()||!hangs().length;const ds=hangs();if(!ds.length)return;const k=(x&&x.khoa)||khoa,t=ds.find(r=>r.dataset.khoa===k);dat(t||ds[0]);if(x&&x.trong&&!o.bang.contains(dang()))(t||ds[0]).focus()}}};
+    sau:x=>{if(o.goi)o.goi.hidden=o.an()||!hangs().length;const ds=hangs();if(!ds.length)return;const k=(x&&x.khoa)||khoa,t=ds.find(r=>r.dataset.khoa===k);dat(t||ds[0]);if(x&&x.trong&&!o.bang.contains(dang())&&!khungAn())(t||ds[0]).focus()}}};
 // AC-372 (FR-234): back to the lowest env after N min with no input on PROD (default on, 15 min: GET /setup/nghi {ve_thap, nghi_phut}).
 // Idle is per window: the shell keeps one mark (jigThaoTac, jigNghiMoc), so typing in any tool of the window counts; busy in any tool (jigBan) counts as input (AC-330).
 // Only the tool on screen acts. One minute before, a toast with Stay on PROD. Without a shell (page opened alone) the page keeps its own mark and reads the setting itself.

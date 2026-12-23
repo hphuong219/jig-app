@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 
+import cai_dat
 import du_an
 import to_chuc
 from du_an import AUTO_APPROVE
@@ -130,20 +131,18 @@ def view_build(url: str) -> dict:
     return k
 
 
-def job_takes(env: str, repo: str, params: list[str]) -> list[str]:
-    """Tham số gate mà job khai: gate UAT trả IMAGE_TAG và RC_TAG, job UAT của repo web chỉ có RC_TAG. Không đọc được tham số của job,
-    hay lọc xong không còn gì, thì giữ nguyên để bước trigger chạy thử báo đúng lỗi của job."""
-    rc, out = runner.run("tham-so", env, repo, limit=30)
-    try:
-        names = set(json.loads(out.strip().splitlines()[-1])) if rc == 0 else None
-    except (IndexError, ValueError, TypeError):
-        names = None
-    kept = [p for p in params if p.split("=", 1)[0] in names] if names else params
-    return kept or params
+KE_HOACH_L = 720  # B-11 (Q1-8): một hạn cho cả lệnh ke-hoach-doc = ⌈20/6⌉ × 3 × 60 s; mỗi GET 60 s, tham-so 30 s
+TOKEN_HINT = "Jenkins or GitLab token is missing or rejected. Open Setup."  # như runner.run cũ áp cho từng lệnh
+
+
+def _trim(r: dict | None) -> str:
+    """Đầu ra một lệnh trong ke-hoach-doc như runner.run cũ trả cho lệnh đó: stdout rồi stderr, hướng dẫn token thành một câu (theo từng lệnh, E-J5)."""
+    return cai_dat.trim_guide(r["out"] + r["err"], TOKEN_HINT) if r else ""
 
 
 def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str] | None = None) -> dict:
-    """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger)."""
+    """gated: tên param mà giá trị (khác rỗng) phải là giá trị gate đã kiểm ở env có gate; None = mọi param (Trigger).
+    AC-690: gate một tiến trình con (spec song song), rồi một tiến trình con ke-hoach-doc đọc mọi repo song song; log, chan, ly_do như bản tuần tự."""
     if env not in jk_envs():  # AC-412 (D-80): env của màn Jenkins (PROD khi có URL Jenkins PROD), không theo Project; Trigger, lô, Replay/Helm/Rebuild
         return {"loi": f"Environment {env} is not allowed here."}
     specs = [s.strip() for s in line if s.strip()]
@@ -167,23 +166,40 @@ def build_plan(env: str, line: list[str], param_swap: list[str], gated: set[str]
         item = [(name, p.split()) for name, p in GATE_LINE.findall(log)]
         if rc != 0 or len(item) != len(specs):
             return {"chan": True, "log": log, "ly_do": "Gate not passed. Nothing is triggered until every repo passes the gate."}
-    items = []
-    for name, root in item:
-        params = param_swap or job_takes(env, name, root)
+    send, stop = [], None
+    for name, root in item:  # is_value không có I/O: chỉ gửi các repo đứng trước repo hỏng đầu tiên
         checked = {p.split("=", 1)[1] for p in root}
         is_value = [p for p in param_swap if env not in du_an.NOT_APPROVABLE and p.split("=", 1)[1] not in checked
                     and (gated is None or (p.split("=", 1)[0] in gated and p.split("=", 1)[1]))]
         if is_value:
-            return {"chan": True, "log": log, "ly_do": f"{name}: {', '.join(is_value)} is not a value the gate checked. Params can change the name, not the tag."}
-        rc, out = runner.run("trigger", env, name, *params)
-        log += "\n" + out
-        if rc != 0:
-            return {"chan": True, "log": log, "ly_do": f"{name}: the job rejected these params. See the actual param list above."}
-        target = next((p.split("=", 1)[1] for k in ("RC_TAG", "IMAGE_TAG") for p in params if p.startswith(k + "=") and p.split("=", 1)[1]), "")
-        _, status = runner.run("state", env, name, *([target] if target else []))
-        log += status
-        duplicate = bool(target) and status.split(" ", 1)[0] == "SUCCESS"
-        items.append({"ten": name, "params": params, "dich": target, "gate": root, "trung": duplicate})
+            stop = f"{name}: {', '.join(is_value)} is not a value the gate checked. Params can change the name, not the tag."
+            break
+        send.append({"ten": name, "params": param_swap or root, "swap": bool(param_swap)})
+    items = []
+    if send:
+        owner.need_scope()  # E-J1: trước đây có nhờ lệnh trigger thuộc runner.WRITES
+        rc, out = runner.run("ke-hoach-doc", env, json.dumps({"muc": send}), limit=KE_HOACH_L)
+        if rc == 124:
+            return {"chan": True, "log": log, "ly_do": out.split(":", 1)[0] + f": ke-hoach-doc {env}."}
+        try:
+            got = json.loads(out.strip().splitlines()[-1])["muc"] if rc == 0 else None
+        except (IndexError, ValueError, TypeError, KeyError):
+            got = None
+        if not isinstance(got, list) or len(got) != len(send):
+            return {"chan": True, "log": log, "ly_do": runner.classify(rc or 1, out)["loi"]}
+        for (name, root), r in zip(item, got):
+            if not isinstance(r, dict):  # chỉ repo sau repo hỏng mới bị bỏ: tới đây là con trả sai
+                return {"chan": True, "log": log, "ly_do": runner.classify(1, out)["loi"]}
+            log += "\n" + _trim(r["trigger"])
+            if r["trigger"]["rc"] != 0:
+                return {"chan": True, "log": log, "ly_do": f"{name}: the job rejected these params. See the actual param list above."}
+            status = _trim(r["state"])
+            log += status
+            target = r["dich"]
+            duplicate = bool(target) and status.split(" ", 1)[0] == "SUCCESS"
+            items.append({"ten": name, "params": r["params"], "dich": target, "gate": root, "trung": duplicate})
+    if stop:
+        return {"chan": True, "log": log, "ly_do": stop}
     code = secrets.token_urlsafe(16)
     plans[code] = {"env": env, "muc": items, "specs": specs, "het": time.time() + config.PLAN_TTL}
     return {"ma": code, "env": env, "muc": items, "log": log, "duyet_tu_dong": env in AUTO_APPROVE and env not in du_an.MANUAL_APPROVE, "co_ma": config.CODE_FILE.is_file()}
@@ -209,6 +225,13 @@ def wait_done(url: list[str], add) -> bool:
     if child:
         add("ERROR: Not finished after 2 hours: " + " ".join(child))
     return good and not child
+
+
+def drop_table() -> None:
+    """AC-744 (P5): sau một lần ghi Jenkins (trigger, approve, Replay, Restart from Stage), bỏ đệm mọi khoá `bang` và `bang:<env>` của
+    nguon/jenkins/client.status_table và tăng thế hệ của mẫu (runner.delete_buffer starts, AC-730): Refresh sau đó mở lượt đọc mới,
+    không gộp vào lượt bang đã chạy từ trước POST. Cùng khoá với man/cho/cau/approve.drop_table (AC-739)."""
+    runner.delete_buffer("bang", starts=True)
 
 
 def run_batch(job_code: str, job_plan: dict) -> None:
@@ -240,6 +263,8 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             rc, out = runner.run("trigger", env, m["ten"], *m["params"], "--yes")
             add(out)
             search = re.search(r"build: (https?://\S+)", out)
+            if search or (rc != 0 and (lambda k: k["kieu"] == "khong_ro" or k.get("khong_ro"))(runner.classify(rc, out, write=True))):
+                drop_table()  # AC-744: build mới (hay có thể mới) trên bảng Status: Refresh sau đây không gộp vào lượt bang chạy trước POST
             activity.log_event("TRIGGER", env, m["ten"], *m["params"], "rc=%s" % rc, search.group(1) if search else "")
             activity.log_action("trigger", "ok" if search else activity.write_res(rc or 1, out), nguon=prod_source(env), env=env, repo=m["ten"], doi_tuong=search.group(1) if search else "",
                          ref=" ".join(m["params"]), gate=" ".join(m["gate"]) if env not in du_an.NOT_APPROVABLE else "no gate")
@@ -265,6 +290,7 @@ def run_batch(job_code: str, job_plan: dict) -> None:
             add(out)
             activity.log_event("AUTOAPPROVE", env, "rc=%s" % rc, *url)
             activity.log_action("auto-approve", activity.write_res(rc, out), nguon=prod_source(env), env=env, doi_tuong=" ".join(url))
+            drop_table()  # AC-744: approve đổi build từ chờ duyệt sang chạy tiếp (rc != 0 vẫn có thể đã duyệt một phần)
             if rc != 0:
                 v["trang_thai"] = "loi"
                 return
@@ -337,12 +363,14 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
     if det.get("_loi"):
         return {"loi": det["_loi"]}
     env, items = envs.pop(), []
-    for u in urls:
+
+    def kiem(u: str):
+        """Kiểm thuần trên det (không gọi Jenkins): (câu từ chối | None, repo, d, failed, names, off)."""
         d, (e, repo) = det.get(u) or {}, owned[u]
         if d.get("loi"):
-            return {"loi": f"{repo}: {d['loi']}"}
+            return f"{repo}: {d['loi']}", repo, d, "", [], []
         if d.get("dang"):
-            return {"loi": f"{repo} #{d.get('so')} is still running. Replay only reruns a finished build."}
+            return f"{repo} #{d.get('so')} is still running. Replay only reruns a finished build.", repo, d, "", [], []
         tt, _ = bang.status_of(str(d.get("kq") or ""), d)
         st, cur, _, _ = bang.steps(e, tt, d, wf.stage_names(u))
         failed = next((s["n"] for s in st if s["st"] == "fail"), "")
@@ -350,15 +378,26 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
         names = [s.get("ten") or "" for s in d.get("stages") or []]
         if kind == "replay":
             if tt != "failed" or why["loai"] not in ("lcov", "sonar"):
-                return {"loi": f"{repo} #{d.get('so')} did not fail at SonarQube, so Replay would not help. Rebuild it instead."}
-            off = bang.skip_names(names, bang.group(repo) == "web")
-        else:
-            if tt != "failed" or why["sua"] != "helm" or failed not in names:
-                return {"loi": f"{repo} #{d.get('so')} did not fail at Helm Deploy, so Retrigger Helm is not offered."}
-            at = names.index(failed)  # cùng luật với nút trên hàng (vi_sao.fix_of): tắt mọi stage trước stage deploy hỏng
-            off = [n for n in names[:at] if n and not bang.SYNTH.search(n)]
-            if not off:
-                return {"loi": f"{repo} #{d.get('so')}: no stage before {failed} to reuse. Rebuild it instead."}
+                return f"{repo} #{d.get('so')} did not fail at SonarQube, so Replay would not help. Rebuild it instead.", repo, d, failed, names, []
+            return None, repo, d, failed, names, bang.skip_names(names, bang.group(repo) == "web")
+        if tt != "failed" or why["sua"] != "helm" or failed not in names:
+            return f"{repo} #{d.get('so')} did not fail at Helm Deploy, so Retrigger Helm is not offered.", repo, d, failed, names, []
+        at = names.index(failed)  # cùng luật với nút trên hàng (vi_sao.fix_of): tắt mọi stage trước stage deploy hỏng
+        off = [n for n in names[:at] if n and not bang.SYNTH.search(n)]
+        if not off:
+            return f"{repo} #{d.get('so')}: no stage before {failed} to reuse. Rebuild it instead.", repo, d, failed, names, off
+        return None, repo, d, failed, names, off
+
+    checked = {u: kiem(u) for u in urls}
+    views: dict = {}
+    if kind == "replay":  # AC-692: một tiến trình con đọc trang Replay của mọi build tới build đầu trượt kiểm (không đọc build sau nó)
+        cut = next((i for i, u in enumerate(urls) if checked[u][0]), len(urls))
+        views = wf.replay_views(urls[:cut]) if cut else {}
+    for u in urls:  # lượt 2 theo thứ tự build: lỗi trả về là lỗi đầu tiên theo thứ tự như bản tuần tự (E-J17)
+        refuse, repo, d, failed, names, off = checked[u]
+        if refuse:
+            return {"loi": refuse}
+        if kind == "helm":
             v = wf.restart_view(u)  # cách của nút Restart from Stage: Jenkins dùng lại tham số và script của build gốc
             if v.get("loi"):
                 return {"loi": f"{repo}: {v['loi']}"}
@@ -370,7 +409,7 @@ def _replay_items(urls: list[str], kind: str) -> tuple[str, list[dict]] | dict:
             items.append({"url": u, "repo": repo, "so": d.get("so"), "tag": "", "bo": off, "web": bang.group(repo) == "web", "diff": [], "tiep": v.get("tiep"),
                           "moi_hon": newest if newest and d.get("so") and newest > d["so"] else None, "nap_them": 0, "stage": failed})
             continue
-        v = wf.replay_view(u)
+        v = views.get(u) or {}
         if v.get("loi"):
             return {"loi": f"{repo}: {v['loi']}"}
         if v.get("loi_script") or not v.get("script"):

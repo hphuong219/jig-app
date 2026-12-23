@@ -1,0 +1,22 @@
+- 2026-12-21 [thu] Mac không có `timeout`/`gtimeout`; đo giây bằng python3 -c time.time() quanh lệnh.
+- 2026-12-21 [thu] Falsifier: `git archive HEAD | tar -x -C <scratchpad>/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x (G = parents[3]).
+- 2026-12-21 [thu] Test cầu: vá hàm Python trong tiến trình (argo_sso.fetch_json, keychain.put) rẻ hơn server giả; 2 Project qua du_an.write + du_an.scope.
+- 2026-12-21 [thu] Cây có diff chưa commit của AC khác: dựng bản nháp bằng rsync cây làm việc (--exclude .git) vào thư mục MỚI trong scratchpad; guard chặn rm -rf $BIEN.
+- 2026-12-21 [thu] Ca «không gộp lượt đang bay»: giữ lượt A ở Event, chạy B, tb.join(3) — chỉ tốn giây khi đỏ; man/secret/tests/sm_midnight.py ~44 s.
+- 2026-12-21 [AC-734] Khi cây có mã AC khác chưa commit: rsync cây làm việc (bỏ .git, .claude) sang scratchpad, chỉ thay tệp của AC bằng `git show <sha>:`; cô lập đúng một AC.
+- 2026-12-21 [AC-734] Ca «X xảy ra lúc con đang chạy»: cho con giả (argo.child vá) gọi X ngay bên trong → tất định, không cần Event; Event chỉ khi cần 2 lượt song song (single_flight).
+- 2026-12-21 [AC-735] Mở rộng một tệp test cho AC kế tiếp cùng cơ chế: thêm biến nhãn AC cho check(); bien_lai đếm dòng ok mang đúng mã nên hai receipt dùng chung tệp được.
+- 2026-12-21 [check] Runner receipt: scratchpad/check-2026-12-21/chay.py (units sau mốc «# --- PRD giảm gọi», timeout 600 s, log_<AC>.txt, ket_qua.tsv). Receipt đợt ≈ 10 phút; make check trên Mac chạy -j1 (make 3.x) ≈ 8 phút.
+- 2026-12-21 [AC-736] Test tooling sj_dau/mac.py: repo git tạm + biên bản ghi bằng mac.ghi(chup_ma); biên bản giao cần khoá so_tep (buoc_giao đọc). Test .py mới ở tests/ phải có dòng trong tests/LOI (ranh_gioi).
+- 2026-12-22 [thu] zsh không tách từ $T: dùng ${=T} khi truyền danh sách test; diff -r cả cây trong scratchpad chậm >2 phút — so riêng tệp.
+- 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có dòng `// GHEP: app/main.swift <khối>` chạy qua bien_lai (tự dịch, ~3 s); falsifier = cây nháp chỉ app/, tools/bien_lai.py, tests/<x>.swift.
+- 2026-12-22 [thu] Typecheck cả main.swift: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 -F ~/.cache/jig/sparkle-2.10.1 app/main.swift (1,4 s).
+- 2026-12-22 [check] Chạy cổng dài bằng `caffeinate -i python3 .shield/core/shield.py check`; đừng nối lệnh sau nó, mã thoát của task nền sẽ là của lệnh cuối.
+- 2026-12-22 [AC-752] wk_tab.swift: cho <ms> <js>, chay <sh>; dựng -D CHON thì có chon <thư mục>, tha <đường> <js ra "x,y"> (kéo thả qua NSDraggingInfo giả). Mẫu: tests/e2e_ssh_len_thu_muc_wk.sh, cổng 8771.
+- 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: config.SSH_TIMEOUT = 4 rồi ssh_open; «qua mốc cũ» bằng tmux run-shell -b -d. Mẫu: man/ssh/tests/ssh_han_phien.py.
+- 2026-12-22 [thu] Đột biến song song: cp -Rc (APFS clone) mỗi biến thể một cây, 4 luồng; scratchpad/ac764/db.py, chay.py bọc HOME/TMUX_TMPDIR tạm.
+- 2026-12-22 [AC-765] WebKit cho cửa sổ tách: wk_tach.swift + e2e_thu.sh (THU_NHA=1, HOME tạm, CAU_SSH_HAN=25), mở bằng {tha,tin}, không qua trang chính. Mẫu scratchpad/ac765v2/{e2e.py,cay/tests/x765.*}.
+- 2026-12-22 [AC-768] Mã trước AC khi các AC trước chưa vào git: giữ bản rsync cây của lần KIỂM trước (ac764/goc), chép ra trước khi db.py đồng bộ lại.
+- 2026-12-22 [e2e] Lượt phát hành: HOME tạm (symlink .cache/jig, cfm-bmv/bug-sheet/node_modules/playwright-core → ~/.npm/_npx/9833c…), THU_NHA=1; Chrome headless riêng cổng 9222 --use-mock-keychain. Bản _npx/3d55… bị cụt.
+- 2026-12-22 [e2e] capnhat, pyc_mac cần HOME thật (app dùng NSHomeDirectory); sao lưu ~/Library/Caches/Jig/pyc quanh bài. capnhat_mang không Keychain: CA=402,403,404,406,633,634,636,638, ≈ 12 phút.
+- 2026-12-22 [phat-hanh] Sau commit bump, sj_dau phat-hanh lấy chính nó làm mốc: chạy --tu <commit bản trước>.

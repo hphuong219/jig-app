@@ -45,3 +45,18 @@ man/ssh/tests/ssh_claude_nguy.py
 # FR-301: đăng nhập GitLab ở tab SSH (AC-672: mở tab không đăng nhập, chỉ mượn token; công tắc AC-641 đã bỏ, nhóm AC-641 kiểm nó đã gỡ), AC-642..648, AC-674
 man/ssh/tests/ssh_gitlab_login.py
 man/ssh/tests/ssh_gitlab_login.test.cjs
+tests/ssh_go_lai.py  # AC-193 (FR-95): đang cuộn tmux thì gõ tới shell, không mất
+# AC-747 (tech-debt R-6): server tmux, pane, PTY khung xem, ttyd, ssh ngầm không mang biến của app; gỡ biến Jig khỏi server tmux cũ
+man/ssh/tests/ssh_bien_app.py
+# FR-319 (AC-754, AC-755, AC-756, AC-759, AC-760) phần cầu: /ssh/len-thu-muc kiem/tao/xong, /ssh/len X-Fa-Lo; script Host chạy tại chỗ qua tests/gia_ssh.py với sh, bash, dash, zsh
+man/ssh/tests/ssh_len_thu_muc.py
+# FR-319 (AC-751..758, AC-761) phần trang: menu và input webkitdirectory, kéo thả Entries API lô 100, một hộp gộp, trần, một hàng mỗi thư mục, Cancel, đếm lần đọc lại
+man/ssh/tests/ssh_len_thu_muc.test.cjs
+# FR-324 (AC-764..768) phần cầu: bộ hẹn tmux thật ở socket riêng, vì sao Phiên đóng (dong_vi), nhật ký SSH-GIA-HAN, gia hạn qua mốc cũ, Phiên của bản cũ
+man/ssh/tests/ssh_han_phien.py
+# FR-324 phần trang: cảnh báo dưới 15 phút, dải lý do đóng, hộp Extend; cửa sổ tách ở tests/cua_so_tach.test.cjs
+man/ssh/tests/ssh_han_phien.test.cjs
+# e2e WebKit thật trên Mac (không chạy trong make test-man: chay_test.py chỉ chạy .py, .test.cjs); FR-319 (AC-752, AC-753, AC-755, AC-757, AC-760, AC-761, AC-762, AC-763) với ssh thật tới sshd thử; tầng phát hành: mac.py e2e tests/e2e_ssh_len_thu_muc_wk.sh
+tests/e2e_ssh_len_thu_muc_wk.sh
+# FR-324 (AC-764, AC-765, AC-768): cửa sổ SSH tách khi Phiên hết giờ thật, WebKit thật, Phiên hạn 25 giây; tầng phát hành: mac.py e2e tests/e2e_ssh_han_tach_wk.sh
+tests/e2e_ssh_han_tach_wk.sh

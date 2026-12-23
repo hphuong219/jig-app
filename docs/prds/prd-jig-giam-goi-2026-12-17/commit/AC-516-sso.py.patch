@@ -1,0 +1,57 @@
+diff --git a/nguon/aws/sso.py b/nguon/aws/sso.py
+index 5c497e4..bc35596 100644
+--- a/nguon/aws/sso.py
++++ b/nguon/aws/sso.py
+@@ -6,6 +6,7 @@
+   thì hỏi sts get_caller_identity bằng boto3 (sts(), nhớ 60 giây): rc=0 là ok, left=None (không biết hạn phiên). Cache có refreshToken thì left=None luôn.
+   Kiểm bằng boto3, đúng công cụ Secrets dùng: AWS CLI v2 còn trả rc=0 nhờ role credentials trong cache riêng dù refresh token SSO đã bị từ chối.
+   Sign in (AC-665) chỉ bỏ qua `aws sso login` khi sts rc=0 VÀ cache SSO còn hạn sau sts.
++  AC-516: remember() ghi vào bản nhớ sts kết quả mà `sm_boto probe` (dò env của Secrets) đã có, chỉ khi rc=0 và không đè lượt mới hơn (E-S20).
+ - Login (FR-229): AWS CLI ≥ 2.22 (`aws --version`) chạy `aws sso login --sso-session <tên>` (PKCE: CLI mở trình duyệt, không có mã để hiện).
+   AC-705: phiên bản nhớ theo (đích thật của tệp aws, mtime, cỡ); không đọc được thì không nhớ.
+   CLI cũ hơn, hay không đọc được phiên bản: thêm `--use-device-code`, mã thiết bị đọc từ stdout bằng regex, giữ trong bộ nhớ. Mọi output khác bỏ,
+@@ -130,6 +131,7 @@ _sts_memo: dict[str, dict] = {}
+ # AC-701 (E-S10): lượt sts đang chạy theo profile: (Event, holder {"r": kết quả}). Người không fresh đến sau chờ lượt đó; fresh luôn mở lượt mới
+ # (thay chỗ lượt cũ). forget() gỡ lượt khỏi đây: lượt đang chạy không ghi _sts_memo, request đến sau không gộp vào nó.
+ _sts_bay: dict[str, tuple[threading.Event, dict]] = {}
++_sts_the_he: dict[str | None, int] = {}  # AC-516 (E-S20): thế hệ theo profile (khoá None: forget() mọi profile); chỉ tăng ở forget()
+ 
+ 
+ def sts(profile: str, fresh: bool = False) -> dict:
+@@ -185,6 +187,28 @@ def _sts_run(profile: str) -> dict:
+     return {"rc": rc, "arn": arn if rc == 0 else "", "account": acct if rc == 0 else "", "luc": time.time()}
+ 
+ 
++def sts_gen(profile: str) -> tuple[int, int]:
++    """AC-516: thế hệ bản nhớ sts của profile; chụp TRƯỚC lượt dò rồi đưa cho remember()."""
++    with _sts_lock:
++        return _sts_the_he.get(None, 0), _sts_the_he.get(profile, 0)
++
++
++def remember(profile: str, arn: str, account: str, luc0: float, g0: tuple[int, int]) -> bool:
++    """AC-516 (E-S20): ghi kết quả sts mà lượt dò (bắt đầu lúc luc0, thế hệ g0) đã có, để sts() trong STS_TTL giây không chạy lại.
++    Chỉ ghi khi arn khác rỗng (rc=0), chưa forget() từ lúc dò bắt đầu, và bản nhớ hiện có (nếu có) cũ hơn luc0 (không đè lượt sts mới hơn, kể cả fresh).
++    Mốc `luc` là luc0: sts của lượt dò chạy ngay đầu việc của profile. Trả True khi đã ghi."""
++    if not profile or not arn:
++        return False
++    with _sts_lock:
++        if (_sts_the_he.get(None, 0), _sts_the_he.get(profile, 0)) != tuple(g0):
++            return False
++        m = _sts_memo.get(profile)
++        if m and m["luc"] >= luc0:
++            return False
++        _sts_memo[profile] = {"rc": 0, "arn": arn, "account": account or "", "luc": luc0}
++        return True
++
++
+ def sts_peek(profile: str) -> dict | None:
+     """AC-382: kết quả sts() đã nhớ còn trong STS_TTL giây, hay None. Chỉ đọc bộ nhớ, không chạy lệnh (phép kiểm AWS PROD ở nền)."""
+     with _sts_lock:
+@@ -200,6 +224,7 @@ def refreshable(session: str) -> bool:
+ def forget(profile: str | None = None) -> None:
+     """Xoá nhớ sts của một profile (None: mọi profile): sau Sign in, Refresh, hay khi lệnh AWS báo hết phiên."""
+     with _sts_lock:
++        _sts_the_he[profile] = _sts_the_he.get(profile, 0) + 1  # AC-516: lượt dò đang chạy không remember() lại
+         if profile is None:
+             _sts_memo.clear()
+             _sts_bay.clear()  # AC-701: lượt đang chạy không ghi lại, request sau không gộp vào nó

@@ -39,7 +39,7 @@ ROUTES = {
                                                           _sw(d, "squash"), _sw(d, "xoa_nhanh"))),
     # Midnight (FR-186 đến FR-191)
     ("GET", "/git/mr/ds"): lambda h, q: h._json(mr.mr_page((q.get("state") or ["opened"])[0], "moi" in q)),
-    ("GET", "/git/mr/xem"): lambda h, q: h._json(mr.mr_detail(_num(q, "pid"), _num(q, "iid"))),
+    ("GET", "/git/mr/xem"): lambda h, q: h._json(mr.mr_detail(_num(q, "pid"), _num(q, "iid"), _num(q, "pl"))),
     ("GET", "/git/repos"): lambda h, q: h._json(mr.repos()),
     ("POST", "/git/mr/dong"): lambda h, d: h._json(mr.close_mr(int(d["pid"]), int(d["iid"]))),
 }

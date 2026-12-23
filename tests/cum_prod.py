@@ -226,8 +226,13 @@ def chay(*a) -> tuple:
 
 lan = {"gate PROD": chay("gate", "PROD", "order-svc:v1"), "trigger PROD": chay("trigger", "PROD", "order-svc"), "trigger UAT": chay("trigger", "UAT", "order-svc"),
        "answer B": chay("answer", B + "/job/x/job/PROD/job/order-svc/7/", "proceed"), "log A": chay("log", A + "/job/x/job/UAT/job/order-svc/7/"),
-       "build-xem B": chay("build-xem", B + "/job/x/7/"), "ket-qua A": chay("ket-qua", A + "/job/x/7/"), "kiem prod": chay("kiem", "jenkins_prod"), "kiem nonprod": chay("kiem", "jenkins")}
+       "build-xem B": chay("build-xem", B + "/job/x/7/"), "ket-qua A": chay("ket-qua", A + "/job/x/7/"), "kiem prod": chay("kiem", "jenkins_prod"), "kiem nonprod": chay("kiem", "jenkins"),
+       "ke-hoach-doc PROD": chay("ke-hoach-doc", "PROD", json.dumps({"muc": [{"ten": "order-svc", "params": ["RC_TAG=v1"], "swap": False}]}))}
 check("FR-122", "trigger PROD chỉ gọi Jenkins PROD, chỉ với token PROD", lan["trigger PROD"][2] == [(CB, "pd")], lan)
+kh = lan["ke-hoach-doc PROD"]
+check("AC-690", "ke-hoach-doc PROD (một tiến trình, client dựng trước pool): chỉ Jenkins PROD, chỉ token PROD; trigger chạy thử và state của repo đều chạy",
+      kh[0] == 0 and kh[2] == [(CB, "pd")] and [(m or {}).get("trigger", {}).get("rc") for m in json.loads(kh[1].strip().splitlines()[-1])["muc"]] == [0]
+      and json.loads(kh[1].strip().splitlines()[-1])["muc"][0]["state"]["out"] == "OK\n", kh)
 check("FR-122", "gate PROD đọc env nguồn PREPROD ở cụm PREPROD dùng (mặc định NON-PROD): chỉ Jenkins nonprod, token nonprod", lan["gate PROD"][2] == [(CA, "np")], lan)
 nghe.clear()
 p = subprocess.run([sys.executable, str(G / "jenkins_cfm.py"), "gate", "PROD", "order-svc:v1"], cwd=G, capture_output=True, text=True, timeout=60,

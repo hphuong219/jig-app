@@ -6,6 +6,7 @@ D="$(cd "$(dirname "$0")/.." && pwd)"; X=$HOME/.cache/pt-promote/capnhat; ID=vn.
 LS=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 hong=0; kiem() { if [ "$2" = 1 ]; then echo "ok   AC-37 $1 ${3:-}"; else echo "HONG AC-37 $1 ${3:-}"; hong=$((hong+1)); fi; }
 dung_jig() { pkill -f 'pt-promote/capnhat/run/Jig' 2>/dev/null; sleep 1; pkill -9 -f 'pt-promote/capnhat/run/Jig' 2>/dev/null; true; }
+. "$D/tests/co_lap.sh"
 rm -rf "$X"; mkdir -p "$X/goi" "$X/tool" "$X/dk"; cd "$X"
 khoa() { $O genpkey -algorithm ed25519 -outform DER -out k.der; tail -c 32 k.der | base64 > "$1"; $O pkey -inform DER -in k.der -pubout -outform DER | tail -c 32 | base64 > "$1.pub"; rm -f k.der; }
 khoa k1; khoa k2
@@ -16,7 +17,7 @@ TOT=$(goi tot 200 k1); KHAC=$(goi khac 200 k2); CU=$(goi cu 100 k1)
 SUA="$X/goi/sua.jigupdate"; mkdir -p "$X/s"; (cd "$X/s" && unzip -q "$TOT" && mkdir a && cd a && unzip -q ../Jig-2.0.0.zip && echo chen >> Jig.app/Contents/Resources/cau/devops_cau.py && rm ../Jig-2.0.0.zip && ditto -c -k --sequesterRsrc --keepParent Jig.app ../Jig-2.0.0.zip && cd .. && rm -rf a && N=$(stat -f %z Jig-2.0.0.zip) && sed -i '' -E "s/length=\"[0-9]+\"/length=\"$N\"/" appcast.xml && zip -q -0 "$SUA" appcast.xml Jig-2.0.0.zip); rm -rf "$X/s"
 echo 'khong phai goi' > "$X/goi/la.jigupdate"
 chay() { dung_jig; rm -rf run; mkdir run; ditto "b$1/Jig.app" run/Jig.app; : > run/kiem-log.txt
-  printf 'CAU_PORT=%s\nCAU_SSH_CONG=8363\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\n' $CONG "$X" "$X" "$X" "$X" "$X" "$X" > run/kiem-env.txt; echo '{}' > ma.json; : > cfg
+  co_lap_env "$X" > run/kiem-env.txt; printf 'CAU_PORT=%s\nCAU_SSH_CONG=8363\nDEVOPS_TOOL_HOME=%s/tool\nCAU_NHAT_KY=%s/nk.log\nCAU_VAI_MAC_DINH=ops\nCAU_MA_TEP=%s/ma.json\nCAU_KHOA_APP_TEP=%s/khoa-app\nCAU_SSH_DK=%s/dk\nCAU_SSH_CONFIG=%s/cfg\n' $CONG "$X" "$X" "$X" "$X" "$X" "$X" >> run/kiem-env.txt; echo '{}' > ma.json; : > cfg
   open -g -n "$X/run/Jig.app"; for i in $(seq 1 30); do sleep 1; [ "$(curl -s -m 1 -o /dev/null -w '%{http_code}' 127.0.0.1:$CONG/phien-ban)" = 200 ] && break; done; }
 cho() { for i in $(seq 1 ${2:-45}); do sleep 1; grep -qE "$1" run/kiem-log.txt && { sleep 2; return 0; }; done; return 1; }
 so() { /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' run/Jig.app/Contents/Info.plist; }

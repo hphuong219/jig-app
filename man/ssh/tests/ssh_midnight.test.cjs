@@ -377,14 +377,14 @@ test('FR-205 (AC-298): Add host: Host or IP, Environment theo env, câu bastion;
   assert.ok(lan >= 3);
 });
 
-test('FR-206 (AC-299): menu chuột phải đúng 12 mục và vạch ngăn theo thứ tự prototype; chỗ trống, ⋯: Show Hidden Files, Refresh now; Set as Tree Root ẩn khi đã là gốc (M-S5)', async () => {
+test('FR-206 (AC-299): menu chuột phải đúng 12 mục (cộng Upload Folder… của AC-751) và vạch ngăn theo thứ tự prototype; chỗ trống, ⋯: Show Hidden Files, Refresh now; Set as Tree Root ẩn khi đã là gốc (M-S5)', async () => {
   const S = await moHost();
   await S.bamPhai(S.$('.sh-row[data-p="/home/u/app"]'));
   const cot = () => S.$('.sh-menu').children.map((n) => (n.tagName === 'HR' ? '—' : n.querySelectorAll('span')[1].textContent + (n.querySelector('kbd') ? ' ' + n.querySelector('kbd').textContent : '')));
-  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', 'Set as Tree Root', '—', 'Rename F2', 'Delete ⌘⌫', 'Copy Path ⌘⌥C', 'Download']);
+  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', 'Upload Folder…', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', 'Set as Tree Root', '—', 'Rename F2', 'Delete ⌘⌫', 'Copy Path ⌘⌥C', 'Download']);
   assert.ok(S.$$('.sh-menu button').find((b) => b.textContent.includes('Delete')).classList.contains('danger'));
   await S.bam('[data-more]');
-  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', '—', 'Show Hidden Files', 'Refresh now']);
+  assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F', '—', 'New File', 'New Folder', 'Upload Files', 'Upload Folder…', '—', 'Open Terminal in Folder', 'Open Claude in Folder', 'Open Claude in Folder (Skip Permissions)…', '—', 'Show Hidden Files', 'Refresh now']);
   assert.equal(S.$$('.sh-menu button').find((b) => b.textContent.includes('Show Hidden')).getAttribute('role'), 'menuitemcheckbox');
   await S.bam('[data-find]');
   assert.deepEqual(cot(), ['Go to File… ⌘P', 'Find in Folder… ⌘⇧F']);
