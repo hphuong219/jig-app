@@ -65,3 +65,5 @@
 - 2026-12-23 [AC-769] gia_ssh giữ HOME của cầu (co_lap), không phải g.nha: tệp của Host giả để ở Path(os.environ["HOME"]); ssh_remote cần sessions.ssh_sessions[host].
 - 2026-12-23 [AC-769] WebKit chậm bậc hai khi nhiều nút chữ liền nhau: 100.000 nút 6,9 s, gom thành một nút 0,15 s. Trần chống treo phải dưới số của đột biến chậm nhất cần bắt.
 - 2026-12-23 [AC-456] fastTimers + until (setup_midnight) chỉ chờ được trạng thái CUỐI. Trạng thái sống một nhịp (câu chờ, toast) phải dùng t.mock.timers (dongHo, denKhi), nếu không máy chậm nhảy qua.
+- 2026-12-23 [AC-772] DOM giả: `<img/onerror=1>` không thành thẻ nên ca escape xanh oan; dùng `<i>X</i>`. Đột biến bỏ esc() mới lộ ra.
+- 2026-12-23 [AC-772] sm.start_compare: phải nằm trong du_an.scope; `dang` rỗng trước khi luồng nền chạy và khoá nhả sau khi ghi tệp, nên chờ theo `luc` của kết quả, không chờ `dang`.

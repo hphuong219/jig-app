@@ -47,6 +47,7 @@ const truong = (env) => ({
     truong: KEYS.map((k, i) => { const need = i < 6 && i % 2 === 0, moi = k === 'SENTRY_DSN'; return { ten: k, gt: need || moi ? '' : 'v-' + k.toLowerCase(), co: !need && !moi, bi_mat: /KEY|SECRET|PASSWORD/.test(k), can: need, khong_md: false, canh_bao: false, moi, the: k === 'JWT_ISSUER' ? [['nang', 'invalid value: not a URL']] : [], mac_dinh: '', goi: '', min_byte: k === 'JWT_PUBLIC_KEY' ? 32 : 0, luat: 'base64, 32 bytes' }; }) })),
 });
 let DC = null; // kết quả Compare with code giả theo chế độ
+let DC_THAY = null; // AC-772: kết quả thay cho dcResult
 const dcResult = (env, mode) => ({ env, che_do: mode, tep: `aws_secrets_${env}.json`, luc: '2026-12-01 08:00', kiem_cheo: ['❌ DATABASE_URL differs between ai-store and bff-master-workshop'], khong_co_ma: ['OLD_KEY'], ghi_chu: ['PREPROD has no manifest layer for this project: Jig compares with the code and .env.example only.'], vang_key: [],
   nguon: { 'ai-store': { so: 41, sha: 'abc1234', ref: 'main', luc: '2026-11-29' }, 'bff-master-workshop': { nhan: 'repo_trong' }, 'assignment-practice': { loi: 'GitLab 404' } },
   dich: { 'ai-store': { bat_buoc_thieu: ['DATABASE_URL'], nham_moi_truong: ['REDIS_URL'], khong_mac_dinh: ['LOG_LEVEL'], mac_dinh: ['HTTP_TIMEOUT_MS = 30s'], thua: [], so_ma: 9, so_env: 6, bo_qua: [{ bien: 'SENTRY_DSN', ly_do: 'set by the platform', nguoi: 'an', ngay: '2026-11-30' }] } } });
@@ -59,7 +60,7 @@ function reply(u, method, body) {
   if (p === '/sm/ma-tran') return MX;
   if (p === '/sm/luu') return { ket_qua: `Fields saved to aws_secrets_${body.env}.json: ${Object.values(body.thay).reduce((n, x) => n + Object.keys(x).length, 0)}. Previous version in aws_secrets_${body.env}.backup-x.json. Not pushed to AWS.`, doi_chieu: { ok: true } };
   if (p === '/sm/dan') return { ok: true };
-  if (p === '/sm/doi-chieu' && method === 'POST') { DC = dcResult(body.env, body.che_do); return { ok: true }; }
+  if (p === '/sm/doi-chieu' && method === 'POST') { DC = { ...dcResult(body.env, body.che_do), ...DC_THAY }; return { ok: true }; }
   if (p === '/sm/doi-chieu') return { dang: null, che_do: q.get('che_do'), ket_qua: DC && DC.che_do === q.get('che_do') ? DC : null };
   if (p === '/sm/day-thu') return { ma: 'm1', profile: 'eduai-nonprod', env: body.env, muc: PUSH_MUC(body.env) };
   if (p === '/sm/day') return { ok: body.chon, hong: [] };
@@ -344,4 +345,42 @@ test('D-56: ma trận chưa có kết quả (Project tắt Compare) vẫn mở �
   bam($('[data-det] [data-fix]')); await ngat(80);
   assert.ok($('.drawer .sm-fl')); bam($('.drawer [data-close]')); await ngat();
   MX = MATRIX_IGN;
+});
+
+test('AC-772: bảng Compare hiện ngay tên key mã đọc mà secret chưa có: bắt buộc khác có mặc định, đủ key thì không dòng thừa, quá dài thì rút gọn, key mới lên đầu, tên escape, không value', async () => {
+  const LUC = '2026-12-23 09:00', nhieu = Array.from({ length: 12 }, (_, i) => `ORD_CU_${String(i).padStart(2, '0')}`), moi = Array.from({ length: 10 }, (_, i) => `ORD_MOI_${i}`);
+  const x = (o) => ({ bat_buoc_thieu: [], khong_mac_dinh: [], mac_dinh: [], thua: [], so_ma: 9, so_env: 6, ...o });
+  DC_THAY = { luc: LUC, nguon: Object.fromEntries(['order-fulfilment', 'du-key', 'nhieu-key', 'nhieu-moi', 'xau'].map((r) => [r, { ref: 'main', sha: 'abc1234' }])),
+    dich: { 'order-fulfilment': x({ bat_buoc_thieu: ['ORD_BAT_BUOC'], mac_dinh: ['ORD_DOI_SOAT_BAT = false'], thua: ['ORD_THUA'] }),
+      'du-key': x({ mac_dinh: ['GOGC (chosen by the Go runtime)'], thua: ['KEY_THUA'], nguon_ngoai: ['DB_HOST'] }),
+      'nhieu-key': x({ mac_dinh: [...nhieu, 'ORD_ZZ_MOI = false'] }), 'nhieu-moi': x({ mac_dinh: [...nhieu, ...moi] }),
+      xau: x({ khong_mac_dinh: ['<i>X</i>'] }) },
+    moi_thay: { 'nhieu-key': { ORD_ZZ_MOI: LUC, ORD_CU_05: '2026-12-20 08:00' }, 'nhieu-moi': Object.fromEntries(moi.map((m) => [m, LUC])) } };
+  S.fillDrawer({ env: 'SIT', view: 'code' }); await ngat(80);
+  const ref = $('[data-cref]'); ref.value = 'main'; ref.onchange({ target: ref }); await ngat(60);
+  bam($('[data-cgo]')); await ngat(60);
+  const hang = (r) => $(`.drawer .sm-cc-row[data-repo="${r}"]`), an = (el) => { for (let n = el; n; n = n.parentNode) if (n.hidden) return true; return false; };
+  const ten = (r) => hang(r).querySelectorAll('code').filter((c) => !an(c)).map((c) => c.textContent).filter((t) => t !== 'abc1234');
+  // tên hiện trên hàng, chưa bấm View; mỗi nhóm mang nhãn cột của nó
+  assert.deepStrictEqual(ten('order-fulfilment'), ['ORD_BAT_BUOC', 'ORD_DOI_SOAT_BAT']);
+  const nhan = (v) => { let n = hang('order-fulfilment').querySelectorAll('code').find((c) => c.textContent === v); while (!n.querySelector('.badge')) n = n.parentNode; const b = n.querySelector('.badge'); return [b.textContent, b.classList.contains('err')]; };
+  assert.deepStrictEqual(nhan('ORD_BAT_BUOC'), ['Must fix', true]);
+  assert.deepStrictEqual(nhan('ORD_DOI_SOAT_BAT'), ['Has default', false]);
+  // đủ key: chỉ còn biến runtime Go, biến cấp ngoài, key thừa: không dòng nào thêm
+  assert.deepStrictEqual(ten('du-key'), []);
+  assert.doesNotMatch(hang('du-key').textContent, /not set in the secret|Has default|Review/);
+  // dài: 8 tên, key mới nhất trước, kèm số còn lại; bấm thì đủ
+  const nut = hang('nhieu-key').querySelector('[data-cmore]');
+  assert.deepStrictEqual(ten('nhieu-key'), ['ORD_ZZ_MOI', 'ORD_CU_05', 'ORD_CU_00', 'ORD_CU_01', 'ORD_CU_02', 'ORD_CU_03', 'ORD_CU_04', 'ORD_CU_06']);
+  assert.match(nut.textContent, /5/);
+  assert.strictEqual(hang('nhieu-key').querySelectorAll('.badge').filter((b) => b.textContent === 'new').length, 1, 'chỉ key của lượt này mang nhãn new');
+  bam(nut); await ngat();
+  assert.strictEqual(ten('nhieu-key').length, 13); assert.ok(!hang('nhieu-key').querySelector('[data-cmore]'));
+  // quá 8 key mới: không key mới nào bị rút gọn
+  assert.deepStrictEqual(ten('nhieu-moi'), moi); assert.match(hang('nhieu-moi').querySelector('[data-cmore]').textContent, /12/);
+  // tên là chữ, không thành thẻ; giá trị (kể cả mặc định) không lên hàng
+  assert.deepStrictEqual(ten('xau'), ['<i>X</i>']); assert.ok(!hang('xau').querySelector('i'));
+  assert.doesNotMatch($('[data-cres]').innerHTML, /= ?false/);
+  assert.ok(!goi.some((g) => g.startsWith('LOI')), goi.filter((g) => g.startsWith('LOI')).join('\n'));
+  bam($('.drawer [data-close]')); await ngat(); DC_THAY = null;
 });

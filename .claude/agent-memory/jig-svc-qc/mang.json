@@ -152,11 +152,20 @@
    ],
    "den": "Kèm một đột biến giữ nguyên hành vi",
    "thu": "test phải còn xanh với đột biến đó",
-   "dung": 1,
+   "dung": 2,
    "sai": 0,
-   "lan_cuoi": "2026-12-21",
+   "lan_cuoi": "2026-12-23",
    "nguon": "MEMORY.md [luat]",
-   "du_doan": []
+   "du_doan": [
+    {
+     "ca": "AC-770",
+     "ngay": "2026-12-23",
+     "tin": 65,
+     "ket_qua": "dung",
+     "nguoi_cham": "jig-lead",
+     "bang_chung": "mã HEAD đỏ cả ba AC, 13 đột biến đỏ, bản đổi tên giữ hành vi xanh, mã đạt vòng đầu (qc/AC-770-772.md)"
+    }
+   ]
   },
   {
    "id": "test-cho-trang-thai-chi-song-trong-mot-nhip-gia",

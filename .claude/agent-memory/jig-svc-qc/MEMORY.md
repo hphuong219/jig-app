@@ -33,6 +33,7 @@
 - docs/qc/ban-do-test.md — mở 2026-12-21
 
 ## Đang dở
+- 2026-12-23 [AC-770..772] KIỂM ĐẠT, chưa vào git; còn: shield check, Compare order-fulfilment thật với main; dự đoán dot-bien-giu-hanh-vi 65% chờ lead chấm.
 - 2026-12-23 [AC-456] Sửa test chập chờn CI ĐẠT trên Mac, chưa vào git; còn: shield check, xem CI xanh sau push; dự đoán của QC chờ lead chấm.
 - 2026-12-23 [AC-769] KIỂM vòng 2 ĐẠT, chưa vào git; còn: thêm unit, shield check, bấm link _blank trên app đã dựng.
 - 2026-12-22 [2.4.6] CHECK lần 2 XANH trên 4e3c92e. Cổng còn: 7 AC chờ người dùng ký, AC-405 và AC-747 thiếu nối PRD, AC-391 đòi 3 e2e chưa chạy.

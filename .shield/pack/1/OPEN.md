@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-23T07:19:25+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-23T08:28:03+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 
@@ -414,6 +414,9 @@
 - AC-767 [AC] Mỗi lần gia hạn thành công ghi đúng một dòng SSH-GIA-HAN host mốc-cũ mốc-mới; hỏng thì không ghi — chưa có; lệnh: `python3 tools/bien_lai.py AC-767 man/ssh/tests/ssh_han_phien.py`
 - AC-768 [AC] Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc được thì nói chưa biết và đọc lại mỗi 3 giây; bộ hẹn đọc hỏng không đè mốc đang có; Phiên mới mà bộ hẹn không đặt được mốc thì cầu đặt lại đúng mốc lúc mở — chưa có; lệnh: `python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs`
 - AC-769 [AC] Preview Markdown chỉ giữ thẻ, thuộc tính, link trong danh sách cho phép; form có ô trùng tên thuộc tính DOM không làm hỏng Preview; link https target=_blank giữ target kèm rel; thẻ lạ hay form lặp tới sát 1 MB không làm treo màn — chưa có; lệnh: `JIG_CAN_WK=1 python3 tools/bien_lai.py AC-769 man/ssh/tests/ssh_md_loc.py`
+- AC-770 [AC] Compare with code nhận env đọc qua shared.DocCo và qua hàm cục bộ đưa tham số tên vào Getenv/LookupEnv, đúng mặc định và kiểu; DocCo chỉ nhận đúng true hay false — chưa có; lệnh: `python3 tools/bien_lai.py AC-770 man/secret/tests/sm_env_boc.py`
+- AC-771 [AC] Compare with code nhận bí danh const e = import.meta.env và process.env ở web, chỉ trong khối khai và không bị khai đè — chưa có; lệnh: `python3 tools/bien_lai.py AC-771 man/secret/tests/sm_env_boc.py`
+- AC-772 [AC] Bảng Compare hiện ngay tên key mã đọc mà secret chưa có, bắt buộc khác có mặc định, key mới từ lượt so trước lên đầu có nhãn new, danh sách dài rút gọn, không value — chưa có; lệnh: `python3 tools/bien_lai.py AC-772 man/secret/tests/sm_dien.test.cjs man/secret/tests/sm_env_boc.py`
 
 ## Nợ mở
 - D-make-check-chap-chon → AC-129 · sinh vòng 1 · đích 2 · dời 0 lần

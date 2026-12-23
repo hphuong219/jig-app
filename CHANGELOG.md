@@ -16,6 +16,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
   - HTML viết tay trong Markdown mất màu, cỡ ảnh, class và hình SVG nhúng; chữ vẫn còn. Link tới tệp khác trên Host (./khac.md) không còn bấm được.
   - Tệp cố ý phá, hay lặp rất nhiều thẻ lạ, không làm hỏng hay treo Preview.
 
+### Sửa
+- Secrets: Compare with code nhận các key mã đọc qua hàm bọc như `co.Co("TÊN", false)`, và qua bí danh `const e = import.meta.env` ở web. Trước đây các key này không hiện, hoặc bị ghi nhầm là «In the secret, not read by code» dù mã đang đọc: hãy so lại trước khi xoá key theo nhóm đó (AC-770, AC-771).
+- Secrets: bảng Compare hiện ngay tên các key mã có đọc mà secret chưa có, kể cả key đã có mặc định trong mã (AC-772).
+
 ## [2.4.6] - 2026-12-22
 
 ### Cài đặt
