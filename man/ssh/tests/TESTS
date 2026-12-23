@@ -60,3 +60,5 @@ man/ssh/tests/ssh_han_phien.test.cjs
 tests/e2e_ssh_len_thu_muc_wk.sh
 # FR-324 (AC-764, AC-765, AC-768): cửa sổ SSH tách khi Phiên hết giờ thật, WebKit thật, Phiên hạn 25 giây; tầng phát hành: mac.py e2e tests/e2e_ssh_han_tach_wk.sh
 tests/e2e_ssh_han_tach_wk.sh
+# AC-769 (FR-325): Preview Markdown lọc theo danh sách cho phép, đo trên WebKit thật qua màn /ssh với ssh giả (dựng tests/wk_tab.swift, ~10 giây). Máy không phải Mac: in KHONG-DO, thoát 0
+man/ssh/tests/ssh_md_loc.py

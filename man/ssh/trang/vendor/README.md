@@ -8,7 +8,7 @@ Cầu phục vụ các tệp này ở `/ssh/vendor/` khi chạy với `CAU_TERM=
 | `@xterm/addon-fit` | 0.11.0 | MIT, `LICENSE-addon-fit` | `26003b4517a132b64e4ff228fd88a5fda3fff5e606c76093f6dcff772e9ecec0` |
 | `@xterm/addon-unicode11` | 0.9.0 | MIT, `LICENSE-addon-unicode11` | `b665667792f916873fe946ba98cc98a1a742af08e163fb66e1c0809c120ca42e` |
 
-Chép nguyên từ tarball (`npm pack`, 17/11/2026), không sửa byte nào: `lib/xterm.js`, `css/xterm.css`, `lib/addon-fit.js`, `lib/addon-unicode11.js`, `LICENSE`. Trùng byte với `spike/pty/vendor/`. sha256 từng tệp:
+Chép nguyên từ tarball (`npm pack`, 17/11/2026), không sửa byte nào: `lib/xterm.js`, `css/xterm.css`, `lib/addon-fit.js`, `lib/addon-unicode11.js`, `LICENSE`. sha256 từng tệp:
 
 ```
 14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972  xterm.js

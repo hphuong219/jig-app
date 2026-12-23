@@ -60,3 +60,7 @@
 - 2026-12-22 [bat_bien] AC-629 đọc chữ e2e_capnhat_mang.sh: trong don_ky không được có dòng nào khác kết thúc bằng dấu }.
 - 2026-12-22 [check] Biome format là bước đầu của make check: chạy `biome format` (0,02 s) lúc KIỂM mọi AC chạm js. Lần 1 của 2.4.6 đỏ vì man/ssh/trang/js/phien.js.
 - 2026-12-22 [phat-hanh] sj_dau --khong-chay ghi «xanh: bỏ qua» cho mọi AC: không phải lỗi, chạy receipt riêng. AC-391 có scope là bien-ban/** nên mỗi biên bản mới lại làm nó ✗.
+- 2026-12-23 [AC-769] WebKit: một Range sống dùng chung qua nhiều lần sửa DOM làm mọi thao tác bậc hai (50.000 con 2 s, 200.000 con 46–66 s); mỗi lần một Range mới còn tệ hơn. Thử hàm lọc với tệp gần 1 MB.
+- 2026-12-23 [AC-769] WebKit chặn cổng hạn chế: link https://127.0.0.1:1 không tới createWebViewWith; dùng cổng cao (59443). CSP trang chặn new Function: nhét biểu thức kiểm vào WKUserScript.
+- 2026-12-23 [AC-769] gia_ssh giữ HOME của cầu (co_lap), không phải g.nha: tệp của Host giả để ở Path(os.environ["HOME"]); ssh_remote cần sessions.ssh_sessions[host].
+- 2026-12-23 [AC-769] WebKit chậm bậc hai khi nhiều nút chữ liền nhau: 100.000 nút 6,9 s, gom thành một nút 0,15 s. Trần chống treo phải dưới số của đột biến chậm nhất cần bắt.

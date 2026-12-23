@@ -1,4 +1,4 @@
-# OPEN — vòng 1 (chụp trước compact 2026-12-22T09:00:03+00:00)
+# OPEN — vòng 1 (chụp trước compact 2026-12-23T04:54:15+00:00)
 
 > Bản rút gọn, không thay `shield gate`. Mọi dòng dưới đây còn mở, compact không được xoá.
 

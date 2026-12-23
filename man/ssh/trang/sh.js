@@ -1240,12 +1240,52 @@ function showHtml(s, b, text) {
     }
   });
 }
-// marked không làm sạch HTML: bỏ thẻ chạy được, thuộc tính on…, javascript: (tệp trên Host không đáng tin)
+// marked không làm sạch HTML, tệp trên Host không đáng tin: chỉ giữ thẻ, thuộc tính, link trong danh sách; thẻ lạ bỏ vỏ giữ chữ.
+// vd: '<a href="java&#9;script:x()" onclick="y()">A</a>' → '<a>A</a>'; '<a href="https://x.vn">A</a>' → giữ nguyên
+const MD_TAGS = new Set('a abbr b blockquote br code dd del details div dl dt em h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul var'.split(' '));
+const MD_DROP = new Set('script style iframe object embed template noscript noembed noframes xmp plaintext textarea select title'.split(' '));
+const MD_ATTRS = new Set('align alt checked colspan disabled open rowspan start title type'.split(' '));
+/** Một thuộc tính: giá trị được giữ, null là bỏ. id và link # cùng thêm tiền tố md- để không trùng id của Jig. vd: ('a', 'href', '#muc') → '#md-muc'; ('a', 'href', '/cai-dat') → null */
+function mdAttr(tag, name, v) {
+  if (MD_ATTRS.has(name)) return v;
+  if (name === 'id' || (tag === 'a' && name === 'name')) return 'md-' + v;
+  if (name === 'class') return tag === 'code' && /^language-[\w+#.-]+$/.test(v) ? v : null;
+  if (tag === 'img' && name === 'src') return /^data:image\//i.test(v) ? v : null;
+  if (tag !== 'a' || name !== 'href') return null;
+  return v[0] === '#' ? '#md-' + v.slice(1) : /^(?:https?:\/\/|mailto:)/i.test(v) ? v : null;
+}
+/** Bản sạch của một phần tử, chưa có con. null là bỏ vỏ giữ con, undefined là bỏ cả cụm. */
+function mdEl(doc, n) {
+  if (n instanceof HTMLFormElement) return null; // không đọc gì trên form: <input name="attributes"> bên trong đè được mọi thuộc tính của nó
+  const tag = n.localName;
+  if (n.namespaceURI !== 'http://www.w3.org/1999/xhtml' || MD_DROP.has(tag) || (tag === 'input' && n.type !== 'checkbox')) return undefined;
+  if (!MD_TAGS.has(tag)) return null;
+  const el = doc.createElement(tag);
+  for (const a of n.attributes) { const v = mdAttr(tag, a.name, a.value); if (v !== null) el.setAttribute(a.name, v); }
+  if (tag === 'a' && n.getAttribute('target') === '_blank' && /^https?:\/\//i.test(n.getAttribute('href'))) { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); } // app Mac mở trình duyệt nhờ target này
+  return el;
+}
+/** Duyệt cây nguồn một lượt, dựng cây mới chỉ gồm phần được phép; không đệ quy, thời gian tuyến tính theo số nút. Chú thích HTML bị bỏ.
+ *  Cả hai cây ở tài liệu trơ của template: ảnh không tải, on… không chạy. Đi bằng TreeWalker vì n.firstChild của form đè được. */
 function sanitize(h) {
   const t = document.createElement('template'); t.innerHTML = String(h);
-  t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,base').forEach((n) => n.remove());
-  t.content.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
-  return t.innerHTML;
+  const doc = t.content.ownerDocument, root = doc.createElement('div'), up = [];
+  const w = doc.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let to = root, text = ''; // to: phần tử đích đang nhận con; text: chữ gom lại thành một nút, vì WebKit chậm bậc hai khi có nhiều nút chữ liền nhau
+  const flush = () => { if (text) to.append(text); text = ''; };
+  let n = w.firstChild();
+  while (n) {
+    const el = n instanceof Text ? undefined : mdEl(doc, n);
+    if (n instanceof Text) text += n.data;
+    if (el) { flush(); to.append(el); }
+    if (el !== undefined && (n = w.firstChild())) { up.push(to); to = el || to; continue; }
+    while (!(n = w.nextSibling()) && up.length) { // hết con: về cha
+      w.parentNode(); const p = up.pop();
+      if (p !== to) { flush(); to = p; }
+    }
+  }
+  flush();
+  return root.innerHTML;
 }
 // ⌘F ở Preview Markdown: thanh tìm chữ trong bài (không phân biệt hoa thường; tô <mark>, đếm, Enter/⇧Enter, Esc đóng). Tab Code dùng tìm kiếm của CodeMirror.
 function findMd() {

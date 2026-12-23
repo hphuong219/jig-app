@@ -33,3 +33,6 @@
 - 2026-12-22 [AC-313] tach.js: tên mới ở cột 0 làm ranh_gioi đỏ; đặt vào `const JIG = { ssh: … }` của tệp. Giữ const: gán window.JIG thì chung.js đổi nhánh.
 - 2026-12-22 [AC-768] Đặt @jig_het từ cầu mà không phải Extend: phải `set-option -o` (không -q) trong một chuỗi `;` với bộ hẹn, kẻo đè Extend; giữ ssh_lock lúc đặt.
 - 2026-12-22 [AC-768] Còn hở: lượt `hen` đọc @jig_het hỏng hai lần thì chuỗi hẹn đứt, mốc còn mà Phiên không tự đóng (chưa có AC).
+- 2026-12-23 [AC-769] sanitize (Preview md): form bị input con đè mọi thuộc tính DOM, nhận bằng instanceof, đi bằng TreeWalker; đã đo trên WebKit.
+- 2026-12-23 [AC-769] WebKit: Range còn sống khi sửa DOM, và nhiều nút chữ liền nhau, đều bậc hai. Dựng cây mới, gom chữ. innerHTML với `a<!--x-->` lặp cũng bậc hai.
+- 2026-12-23 [AC-769] /ssh là iframe: link trong Preview không target thì điều hướng chính khung SSH, không ra trình duyệt; marked không sinh id cho heading.

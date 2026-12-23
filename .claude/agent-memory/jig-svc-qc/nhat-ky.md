@@ -47,3 +47,5 @@
 - 2026-12-22 [AC-768] KIỂM ĐẠT, tmux 3.8. Hở: Phiên mới mà bộ hẹn đọc hỏng cả 2 lần thì không có mốc, không tự đóng (trước AC thì có); báo lead. Phiếu qc/AC-768.md, nháp scratchpad/ac768.
 - 2026-12-22 [AC-768] KIỂM vòng 3 ĐẠT: set-option -o chặn cả chuỗi trên tmux 3.8; mở Phiên 32 → 148 ms. Chưa thử ttyd thật. Nháp scratchpad/ac768v3 (db.py, do.py).
 - 2026-12-22 [2.4.6] Lượt phát hành: 11 e2e đạt, 1 một phần, 11 đỏ hỏng sẵn (y hệt v2.4.5), 1 không chạy (Linux). Báo cáo prd-jig-ssh-han-phien-2026-12-22/qc/phat-hanh-2.4.6.md; check ở CHECK.json.
+- 2026-12-23 [AC-769] Viết ssh_md_loc.py (WebKit, 59 kiểm); KHÔNG ĐẠT vì treo màn; bảo mật và falsifier xanh.
+- 2026-12-23 [AC-769] Vòng 2 ĐẠT 66/66; hai đột biến lọt lượt đầu (localName, không gom chữ), đã thêm ca và hạ trần.

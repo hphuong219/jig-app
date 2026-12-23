@@ -26,3 +26,4 @@
 - 2026-12-22 FR-320..323 đã bị nhánh feat/theme-autumn dùng; cấp mã phải grep cả nhánh remote (git grep trên macOS không hiểu \b).
 - 2026-12-22 [2.4.6] Kiểm Biome (định dạng) TRƯỚC khi chạy e2e: shield check đỏ vì một dòng phien.js, sửa xong 6 biên bản e2e mất hiệu lực, phải chạy lại. Cổng phat-hanh phải chạy với --tu <commit bump bản trước>, mặc định lấy chính commit bump mới làm mốc.
 - 2026-12-22 [2.4.6] Công bố 17:15 (tag v2.4.6 = fbc2bf0) theo lời Authority «push đi», CHƯA có xác nhận thử tay (Upload Folder, kéo thả, Extend, ⌘C, Telex); cổng còn ✗ e2e trang 1.22, giao, ký.
+- 2026-12-23 [AC-769] Authority đưa jig-app.tar.gz (không .git, không dotfile, mất quyền chạy): so với git bằng index tạm + write-tree, chỉ lấy tệp đổi nội dung thật (sh.js sanitize). Nhánh release/2.4.7 từ main 241ab6a; xoá spike/ và worktree jig-v230..243. Repo jig-app chỉ cho squash merge → nhánh sau cắt từ main mới. guard_commit đòi shield check xanh TRƯỚC commit.
