@@ -18,7 +18,7 @@ PY=$(command -v python3); NODE=$(command -v node)
 [ -n "$PY" ] && [ -n "$NODE" ] || { echo "HONG thiếu python3 hay node"; exit 3; }
 case "$MAN" in khung|cho|jenkins|git|argo|secret|ssh|api|setup) ;; *) echo "MAN=khung|cho|jenkins|git|argo|secret|ssh|api|setup"; exit 2 ;; esac
 MAC=; [ "$(uname -s)" = Darwin ] && MAC=1
-if [ -z "$MAC" ] && hostname -I 2>/dev/null | grep -qw 10.100.1.203; then
+if [ -z "$MAC" ] && hostname -I 2>/dev/null | grep -qE '(^| )10\.[0-9]+\.[0-9]+\.203( |$)'; then
   gio=$(TZ=Asia/Ho_Chi_Minh date +%H%M)
   if [ "$gio" -ge 0730 ] && [ "$gio" -lt 1730 ]; then echo "DỪNG: trên .203 chỉ bật trình duyệt từ 17:30 tới 07:30 giờ VN (bây giờ $gio). Đo trên Mac theo PRD §8."; exit 3; fi
 fi

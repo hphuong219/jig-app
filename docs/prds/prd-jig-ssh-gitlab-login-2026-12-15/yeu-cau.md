@@ -24,7 +24,7 @@ PRD gốc từng được nhắc ở trí nhớ lead (2026-12-15 [ssh-gitlab-log
 Không đẩy PAT Keychain lên Host; không `set-environment -g`; token không lên argv, không vào tệp, nhật ký, trạng thái; không chạy `gitlab-login login` trong phiên Claude (script từ chối khi có CLAUDECODE) — e2e dùng gitlab-login giả.
 
 ## Cách làm
-Nhánh `feat/ssh-gitlab-login` ở worktree `~/projects/phuonglh/jig-app-gitlab-login` (từ origin/main d5c892d). Đi Plan → giao jig-svc-ssh LÀM từng AC. Không push, không merge main; xong báo Authority để build jig-fork thử trên Host aeh-cfm.
+Nhánh `feat/ssh-gitlab-login` ở worktree `~/projects/phuonglh/jig-app-gitlab-login` (từ origin/main d5c892d). Đi Plan → giao jig-svc-ssh LÀM từng AC. Không push, không merge main; xong báo Authority để build jig-fork thử trên Host dùng chung.
 
 ## Vòng 2 — 2026-12-15 (Authority, nguyên văn)
 «tính năng login vào gitlab chuyển lại không auto-login khi mở terminal nữa. để là nút login là được thêm nữa khi mở trang vẫn chưa fill code vào gitlab»

@@ -35,7 +35,7 @@ Khai từng AC vào `.shield/units.toml` lúc giao LÀM (không khai trước), 
 - Không `set-environment -g` / `-g update-environment`; token không argv/đĩa/nhật ký/trạng thái; không đọc Keychain để đẩy lên Host.
 - Không push, không merge main. Commit `git -c user.name="Hoàng Phương" -c user.email=77042020+hphuong219@users.noreply.github.com`.
 
-## Authority thử thật (jig-fork trên Host aeh-cfm)
+## Authority thử thật (jig-fork trên Host dùng chung)
 Mở tab 1 (login, nút Open GitLab sign-in), tab 2 (không hỏi lại), tab Claude (claude chỉ chạy sau login, git hoạt động), Detach rồi mở lại, End on Host (token bị thu hồi: `gitlab-login status` ở shell khác báo hết hạn sau khi revoke).
 
 ## Vòng 2 (2026-12-15) — bỏ tự đăng nhập, thay bằng nút
