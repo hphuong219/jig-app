@@ -24,7 +24,7 @@
 - 2026-12-22 [R-6] Pane tmux mới lấy env TOÀN CỤC của server, chụp lúc server khởi động; sửa child_env không sạch server cũ. Đã vá ở AC-747: terminal.scrub_server_env (set-environment -gu), so giá trị qua remote_run.app_value vì bản cũ có JIG_SO/pyc khác số ⟦đã vá | man/ssh/cau/pty.py::terminal.scrub_server_env() | man/ssh/cau/terminal.py::def scrub_server_env()⟧
 - 2026-12-22 [FR-319] Script Host: `cd -- -` (bash) nhảy OLDPWD dù có `--`: cd vào tên người dùng viết `./$n`. echo của dash đọc `\` trong tên: dùng printf '%s\n'.
 - 2026-12-22 [AC-32] Chuỗi mới trong man/ssh/cau, kể cả chữ nhật ký, phải tiếng Anh: tests/ssh_luu.py quét mọi chuỗi Python (trừ docstring); lead không nới LOG_FILE.
-- 2026-12-22 [jig-fork] «Hỏi quyền terminal» = hộp Local Network của macOS khi ssh tới Host cùng LAN (aeh-cfm 10.200.1.203), tính cho app cha. Bấm Don't Allow: ssh báo không tới được, Jig tự nối lại vô ích.
+- 2026-12-22 [jig-fork] «Hỏi quyền terminal» = hộp Local Network của macOS khi ssh tới Host cùng LAN, tính cho app cha. Bấm Don't Allow: ssh báo không tới được, Jig tự nối lại vô ích.
 - 2026-12-22 Dò hộp quyền: `/usr/bin/log show --info`, process nehelper + UserEventAgent, chữ «local network»; khớp giờ với SSH-MO trong ~/Library/Logs/jig-fork.log. TCC (tccd) không ghi loại này.
 - 2026-12-22 [FR-10] Mốc Phiên chỉ ở tmux @jig_het (cầu het là bản sao); gia hạn = N giờ TÍNH TỪ BÂY GIỜ. Trang /ssh/cu (js/lenh-shell.js han) vẫn rút ngắn không hỏi.
 - 2026-12-22 Thử hẹn tắt thật không cần Host: TMUX_TMPDIR phải ngắn (mktemp /tmp/han.XXXX), đường scratchpad quá trần socket; đổi config.SSH_SOCK, SSH_BIN giả.

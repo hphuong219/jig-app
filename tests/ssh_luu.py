@@ -938,17 +938,17 @@ with tempfile.TemporaryDirectory() as tm:
         return str(f)
 
     IFC = ("lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384\n\tinet 127.0.0.1 netmask 0xff000000\n\tinet6 ::1 prefixlen 128\n\tinet6 fe80::1%lo0 prefixlen 64 scopeid 0x1\n"
-           "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\tether 3e:61:9d:36:a9:0d\n\tinet6 fe80::14d2:1b2f:6a1c:9e%en0 prefixlen 64 secured scopeid 0xe\n\tinet {ip} netmask 0xffffff00 broadcast 10.100.1.255\n"
-           "utun6: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280\n\tinet 100.64.100.103 --> 100.64.100.103 netmask 0xffffffff\n")
-    C.IFCONFIG = fake("ifconfig", IFC.format(ip="10.100.1.68"))
+           "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\tether 3e:61:9d:36:a9:0d\n\tinet6 fe80::14d2:1b2f:6a1c:9e%en0 prefixlen 64 secured scopeid 0xe\n\tinet {ip} netmask 0xffffff00 broadcast 192.0.2.255\n"
+           "utun6: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280\n\tinet 100.64.0.3 --> 100.64.0.3 netmask 0xffffffff\n")
+    C.IFCONFIG = fake("ifconfig", IFC.format(ip="192.0.2.68"))
     machine = C.machine_addrs()
-    check("AC-113", "đọc địa chỉ theo từng giao diện, bỏ phần %scope", machine["en0"] == {"10.100.1.68", "fe80::14d2:1b2f:6a1c:9e"} and "127.0.0.1" in machine["lo0"] and "100.64.100.103" in machine["utun6"])
+    check("AC-113", "đọc địa chỉ theo từng giao diện, bỏ phần %scope", machine["en0"] == {"192.0.2.68", "fe80::14d2:1b2f:6a1c:9e"} and "127.0.0.1" in machine["lo0"] and "100.64.0.3" in machine["utun6"])
     C.IFCONFIG = str(Path(tm) / "khong-co")
     check("AC-113", "không hỏi được ifconfig thì trả None, không coi là mất hết địa chỉ", C.machine_addrs() is None)
-    C.LSOF = fake("lsof", "p97626\nf3\nn10.100.1.68:55325->198.51.100.197:22302\nf9\nn127.0.0.1:5173->127.0.0.1:61000\n")
+    C.LSOF = fake("lsof", "p97626\nf3\nn192.0.2.68:55325->198.51.100.197:22302\nf9\nn127.0.0.1:5173->127.0.0.1:61000\n")
     C.ssh_master_addr.clear()
     source = C.master_addr(97626, machine)
-    check("AC-113", "lsof cho địa chỉ nguồn của master gắn với giao diện, kết nối forward qua loopback cũng ghi", source == {("en0", "10.100.1.68"), ("lo0", "127.0.0.1")})
+    check("AC-113", "lsof cho địa chỉ nguồn của master gắn với giao diện, kết nối forward qua loopback cũng ghi", source == {("en0", "192.0.2.68"), ("lo0", "127.0.0.1")})
     Path(C.LSOF + ".ra").write_text("")
     check("AC-113", "mỗi master chỉ hỏi lsof một lần", C.master_addr(97626, machine) == source)
     check("AC-113", "IPv6 trong ngoặc vuông đọc đúng, địa chỉ không thuộc giao diện nào thì bỏ",
@@ -958,7 +958,7 @@ with tempfile.TemporaryDirectory() as tm:
     check("AC-113", "giao diện đã có IP mới cùng họ thì master chết", C.lost_addr(source, new_machine))
     check("AC-113", "giao diện chưa có địa chỉ nào (mạng đang rớt, IP cũ có thể quay lại) thì chờ", not C.lost_addr(source, {**machine, "en0": frozenset({"fe80::14d2:1b2f:6a1c:9e"})}))
     check("AC-113", "chỉ có địa chỉ tự gán 169.254 thì chưa phải mạng mới", not C.lost_addr(source, {**machine, "en0": frozenset({"169.254.3.4"})}))
-    check("AC-113", "Host qua tailscale (utun giữ IP) thì không bao giờ bị tắt", not C.lost_addr(frozenset({("utun6", "100.64.100.103")}), new_machine))
+    check("AC-113", "Host qua tailscale (utun giữ IP) thì không bao giờ bị tắt", not C.lost_addr(frozenset({("utun6", "100.64.0.3")}), new_machine))
 
     kill = []
     os.kill = lambda pid, sig: kill.append((pid, sig))
