@@ -579,8 +579,15 @@ function cellOf(o) {
   const c = cellBase(o); if (o.nhan === 'mot_phan') c[2] += ' · partial'; // web build-time: so mức chỉ tên
   return c;
 }
+// AC-779: việc còn phải sửa của ô. Key vừa lưu vào tệp thì không còn thiếu, dù lượt so cũ còn ghi, trừ khi đang trống; value sai luật thì vẫn nêu.
+// vd: ds [A thiếu, B thiếu, C thiếu], chua_day ['A', 'C'], trong ['C'] → [B, C]
+const toFix = (o) => (o.ds || []).filter((x) => FIX.has(x.nhom) && (x.nhom === 'gia_tri_sai' || !(o.chua_day || []).includes(x.bien) || (o.trong || []).includes(x.bien)));
 function cellBase(o) {
-  if (o.chua_day || (o.day && !o.day.nap)) return ['run', icon('clock'), 'pushed, deploy to load'];
+  if ((o.chua_day || []).length) { // lưu vào tệp mà chưa đẩy: còn việc phải sửa thì nói việc đó trước
+    const fix = toFix(o); if (!fix.length) return ['run', icon('upload'), 'saved, not pushed to AWS'];
+    return cellBase({ tt: fix.every((x) => x.nhom === 'gia_tri_sai') ? 'luat' : 'loi' });
+  }
+  if (o.day && !o.day.nap) return ['run', icon('clock'), 'pushed, deploy to load'];
   if (o.tt === 'loi') return ['err', icon('x'), 'missing'];
   if (o.tt === 'luat') return ['err', icon('shield'), 'breaks a rule'];
   if (o.tt === 'vua') return ['warn', icon('alert'), 'review'];
@@ -631,16 +638,17 @@ async function drawMatrix(body) {
     let where = {};
     if (ds.some((x) => x.nhom === 'bat_buoc_thieu')) { const v = await JIG.get(`/sm/vi-tri?env=${encodeURIComponent(E.toLowerCase())}&service=${encodeURIComponent(S)}`); where = v.vi_tri || {}; }
     const line = (x) => {
-      if (k === 'run') return 'pushed, the service must be redeployed';
+      if (x.nhom === 'chua_day') return ((o.trong || []).includes(x.bien) ? 'cleared' : 'saved') + ' in the file on this Mac, not pushed to AWS yet';
       if (x.nhom === 'bat_buoc_thieu') { const p = (where[x.bien] || [])[0]; return p ? html`read by code at <code>${p.tep}:${p.dong}</code>, not in the file` : 'read by code, not in the file'; }
       if (x.nhom === 'khong_doc') return x.chu;
       return (GROUP_TEXT[x.nhom] || x.nhom) + (x.chi_tiet && x.nhom === 'gia_tri_sai' ? ': ' + x.chi_tiet : '');
     };
-    const items = k === 'run' ? (o.chua_day || []).map((b) => ({ bien: b })) : ds;
+    const wait = (o && o.chua_day) || [], left = wait.length ? ds.filter((x) => !FIX.has(x.nhom) || toFix(o).includes(x)) : ds; // AC-779: key chưa đẩy và phát hiện còn lại cùng hiện
+    const items = [...left, ...wait.map((b) => ({ nhom: 'chua_day', bien: b }))], sent = k === 'run' && !wait.length;
     const fillBtn = '<div class="sm-det-act"><button class="btn sm" data-fix>' + icon('tool') + 'Fill in Secrets</button></div>'; // D-56: ô OK, chưa so cũng mở được Fill secrets (Q-M4)
     const ign = ds.filter((x) => x.bien && x.nhom !== 'nguon_ngoai' && !(E === 'PROD' && FIX.has(x.nhom))); // 1.22: PROD không bỏ qua phát hiện phải sửa
     det.innerHTML = `<div class="sm-det-h">${envDot(E)}<b>${esc(S)}</b><span class="faint">${esc(E)}</span><span class="badge ${k}">${g} ${esc(l)}</span></div>
-      ${k === 'ok' || (k === '' && (!o || REPO_TAG[o.nhan])) ? `<p class="muted">${k === 'ok' ? 'Every variable the code reads is set and passes its rules.' : !o ? 'This environment has not been compared with code yet.' : esc(o.ly_do || REPO_TAG[o.nhan][2])}</p>${ignored(o) ? `<div class="list">${ignored(o)}</div>` : ''}${fillBtn}` : `<div class="list">${items.map((x) => `<div class="sm-det-i"><code>${esc(x.bien || '')}</code><span class="muted">${k === 'run' ? line(x) : x.nhom === 'bat_buoc_thieu' ? line(x) : esc(line(x))}</span></div>`).join('')}${o && o.tt === 'chua_kiem' ? (o.chua_kiem || []).map((b) => `<div class="sm-det-i"><code>${esc(b)}</code><span class="muted">set, not checked</span></div>`).join('') : ''}${ignored(o)}</div>
+      ${k === 'ok' || (k === '' && (!o || REPO_TAG[o.nhan])) ? `<p class="muted">${k === 'ok' ? 'Every variable the code reads is set and passes its rules.' : !o ? 'This environment has not been compared with code yet.' : esc(o.ly_do || REPO_TAG[o.nhan][2])}</p>${ignored(o) ? `<div class="list">${ignored(o)}</div>` : ''}${fillBtn}` : `${sent ? '<p class="muted">pushed, the service must be redeployed</p>' : ''}<div class="list">${items.map((x) => `<div class="sm-det-i"><code>${esc(x.bien || '')}</code><span class="muted">${x.nhom === 'bat_buoc_thieu' ? line(x) : esc(line(x))}</span></div>`).join('')}${o && o.tt === 'chua_kiem' ? (o.chua_kiem || []).map((b) => `<div class="sm-det-i"><code>${esc(b)}</code><span class="muted">set, not checked</span></div>`).join('') : ''}${ignored(o)}</div>
       <div class="sm-det-act"><button class="btn sm" data-fix>${icon('tool')}Fill in Secrets</button>${ign.length ? '<button class="btn ghost sm" data-ign>Ignore with a reason</button>' : ''}</div>`}`;
     det.classList.remove('flash'); void det.offsetWidth; det.classList.add('flash');
     det.querySelector('[data-fix]')?.addEventListener('click', () => fillDrawer({ env: E, service: S, field: (items.find((x) => x.bien) || {}).bien || '' }));
@@ -741,14 +749,14 @@ function planPaste(s, gt, overwrite, draft, same = []) {
   return Object.entries(gt).map(([ten, v]) => {
     const d = s.truong.find((x) => x.ten === ten), k = s.key + '|' + ten, r = (ok, why) => ({ ten, ok, why });
     if (!v.trim()) return r(false, 'skipped: empty value');
-    if (!d) return r(false, s.co_doi_chieu ? 'skipped: not read by the code' : 'skipped: not in the file, and no Compare with code yet to tell whether the code reads it');
+    if (!d) return { ...r(false, 'Jig does not see the code reading this key'), ask: true }; // AC-779: hỏi từng key, không bỏ
     const hid = hiddenIn(d, k, draft), cur = hid ? '' : String(k in draft ? draft[k] : d.gt);
     if (tooShort(d, v)) return { ...r(false, `breaks a rule: ${bytesOf(v)} of ${d.min_byte} bytes`), block: true };
     if (hid ? !d.co : !cur.trim()) return r(true, d.moi ? 'fill a missing field' : 'fill an empty field');
     if (hid ? same.includes(ten) : cur === v) return r(false, 'skipped: same value already');
     if (!(k in draft) && (d.the || []).some(([, t]) => /^invalid value/.test(t))) return r(true, 'replace a value that breaks a rule');
     return overwrite ? r(true, 'replace the current value') : r(false, 'skipped: already has a value');
-  }).sort((a, b) => b.ok - a.ok);
+  }).sort((a, b) => !!b.ask - !!a.ask || b.ok - a.ok);
 }
 
 // Bản nháp theo env, sống qua đóng, mở ngăn kéo (đóng ngăn kéo không làm mất giá trị đã gõ); busy() của màn báo cho shell khi rời màn
@@ -757,6 +765,7 @@ const draftOf = (E) => (DRAFT[E] ||= { draft: {}, added: {}, sig: '' });
 const addedOk = (dr) => Object.entries(dr.added).flatMap(([k, l]) => l.filter((x) => x.ten && !x.loi && x.gt.trim()).map((x) => [k, x.ten, x.gt]));
 const unsaved = (dr) => Object.keys(dr.draft).length + addedOk(dr).length;
 const unsavedAll = () => Object.values(DRAFT).reduce((n, dr) => n + unsaved(dr), 0);
+const KEPT = new Set(); // 'ENV|secret|FIELD' vừa thêm và lưu: vẫn hiện ở bộ lọc mặc định tới khi tắt Jig (AC-779)
 let envNow = () => ''; // env shell vẽ viền PROD (FR-171): tab Push hay ngăn kéo Fill đang mở
 
 function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
@@ -812,6 +821,11 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     const dr = draftOf(E), sig = sigOf(k), changed = !!dr.sig && dr.sig !== sig && unsaved(dr) > 0 && !force;
     if (!changed) { if (dr.sig !== sig) { dr.draft = {}; dr.added = {}; } dr.sig = sig; }
     st.K = k;
+    for (const s of k.service || []) { // AC-779: field thêm tay mà lượt so mới thấy mã đọc → value sang ô của field đó, không thành tên trùng
+      const own = (x) => s.truong.some((f) => f.moi && f.ten === x.ten), add = dr.added[s.key] || [];
+      add.filter((x) => own(x) && x.gt.trim()).forEach((x) => { dr.draft[s.key + '|' + x.ten] ??= x.gt; });
+      if (add.some(own)) dr.added[s.key] = add.filter((x) => !own(x));
+    }
     // tệp đổi khi đang có giá trị gõ dở (Fetch, Save ở chỗ khác): không bỏ bản nháp, nói ra và để người dùng nạp lại (1.22)
     const chg = viewEl.querySelector('[data-fchg]');
     chg.innerHTML = changed ? `<div class="callout sm-fl-msg" role="status">${icon('alert')}<span>The ${esc(E)} secret file on this Mac changed after you started editing. Your entered values are kept and not saved yet. Reload the file to see it; this discards them.</span><button class="btn sm" data-freload data-tip="Discards the values you entered">${icon('refresh')}Reload the file</button></div>` : '';
@@ -839,7 +853,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     }
     note();
     const loc = st.loc, find = st.q.trim().toUpperCase();
-    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!fileShort(f) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft)) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
+    const match = (s, f) => loc === 'het' || (loc === 'trong' && !f.co && !f.moi) || (loc === 'can' && (f.can || !!fileShort(f) || (f.the || []).some(([, t]) => /^invalid value/.test(t)) || (s.key + '|' + f.ten) in dr.draft || KEPT.has(`${E}|${s.key}|${f.ten}`))) || (loc === 'chua' && f.moi) || (loc === 'md' && !!f.mac_dinh);
     const cards = (K.service || []).map((s) => {
       const repo = !!find && (String(s.ten).toUpperCase().includes(find) || String(s.key).toUpperCase().includes(find));
       const fs = s.truong.filter((f) => match(s, f) && (!find || repo || f.ten.includes(find))), add = dr.added[s.key] || [];
@@ -947,6 +961,7 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
     const b = viewEl.querySelector('[data-fsave]'); b.disabled = true;
     const r = await JIG.post('/sm/luu', { env: E.toLowerCase(), thay, xac_nhan: E });
     if (r.loi) { msg('err', esc(r.loi)); count(); return; }
+    addedOk(dr).forEach(([key, f]) => KEPT.add(`${E}|${key}|${f}`));
     delete DRAFT[E];
     msg('info', esc(r.ket_qua) + (r.doi_chieu && r.doi_chieu.ok ? ' Comparing with code again.' : ''));
     JIG.toast(`Saved ${plural(n, 'field', 'fields')} to <code>${esc(K.tep)}</code>`);
@@ -1002,18 +1017,33 @@ function fillDrawer({ env, service = '', field = '', view = 'fill' } = {}) {
             if (c.loi || !Array.isArray(c.trung)) { pm.innerHTML = `<div class="callout err sm-fl-msg">${icon('alert')}<span>${esc(c.loi || 'Could not compare with the file.')}</span></div>`; return; }
             same = c.trung;
           }
-          const rows = planPaste(s, p.gt, ov.checked, dr.draft, same), n = rows.filter((r) => r.ok).length, blocked = rows.filter((r) => r.block).length;
+          const rows = planPaste(s, p.gt, ov.checked, dr.draft, same), odd = rows.filter((r) => r.ask), rest = rows.filter((r) => !r.ask), blocked = rows.filter((r) => r.block).length;
+          const base = s.co_doi_chieu && K.doi_chieu ? `compared with ${K.doi_chieu.che_do === 'main' ? 'main' : 'the build running on ' + E}, ${K.doi_chieu.luc}` : 'not compared with code yet';
           plan = { s, gt: p.gt, rows };
-          res.innerHTML = `<div class="card sm-pj-card"><div class="row head sm-pj-row"><span>Field</span><span>Result</span><span>Value</span></div><div class="list">${rows.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span><span class="sm-cval">${esc(p.gt[r.ten])}</span></div>`).join('')}</div></div>
-            <p class="faint sm-pj-sum">${n} to fill, ${rows.length - n - blocked} skipped${blocked ? `, ${blocked} blocked` : ''}. Only these keys of ${esc(s.ten)} can change; every other key stays as it is.</p>`;
-          go.textContent = `Fill ${plural(n, 'field', 'fields')}`; go.disabled = !n; (n ? go : tx).focus();
+          const table = (head, l) => (l.length ? `<div class="card sm-pj-card"><div class="row head sm-pj-row${head.length < 3 ? ' sm-pj-odd' : ''}">${head.map((h) => `<span>${h}</span>`).join('')}</div><div class="list">${l.join('')}</div></div>` : '');
+          const val = (r) => `<span class="sm-cval">${esc(p.gt[r.ten])}</span>`;
+          res.innerHTML = `${table([`${plural(odd.length, 'key', 'keys')} to decide`, 'Value'], odd.map((r) => `<div class="row sm-pj-row sm-pj-odd"><label class="sm-pj-ask"><input type="checkbox" class="check" data-pask="${esc(r.ten)}" aria-label="Fill ${esc(r.ten)} anyway"><code>${esc(r.ten)}</code><span class="muted">${esc(r.why)} (${esc(base)}). Fill it anyway?</span></label>${val(r)}</div>`))}
+            ${odd.length ? '<p class="faint sm-pj-sum">New in the code? Run Compare with code again first, and choose main if it is not deployed yet. Otherwise check the spelling and the service.</p>' : ''}
+            ${table(['Field', 'Result', 'Value'], rest.map((r) => `<div class="row sm-pj-row"><code>${esc(r.ten)}</code><span><span class="badge ${r.ok ? 'ok' : r.block ? 'err' : ''}">${r.ok ? icon('check') : r.block ? icon('shield') : ''}${esc(r.why)}</span></span>${val(r)}</div>`))}
+            <p class="faint sm-pj-sum" data-psum></p>`;
+          const tally = () => {
+            const n = rows.filter((r) => r.ok).length, no = odd.filter((r) => !r.ok).length;
+            res.querySelector('[data-psum]').textContent = `${n} to fill, ${rest.filter((r) => !r.ok && !r.block).length} skipped${blocked ? `, ${blocked} blocked` : ''}${no ? `, ${no} not ticked` : ''}. Only these keys of ${s.ten} can change; every other key stays as it is.`;
+            go.textContent = `Fill ${plural(n, 'field', 'fields')}`; go.disabled = !n; return n;
+          };
+          const boxes = [...res.querySelectorAll('[data-pask]')];
+          boxes.forEach((c) => { c.onchange = () => { odd.find((r) => r.ten === c.dataset.pask).ok = c.checked; tally(); }; });
+          const n = tally(); (boxes[0] || (n ? go : tx)).focus(); // có key phải hỏi thì con trỏ ở ô tick, Enter không đi qua câu hỏi
         };
         setTimeout(() => tx.focus(), 50);
       },
     });
     if (!v || !plan) return;
     const ok = plan.rows.filter((r) => r.ok);
-    ok.forEach((r) => { dr.draft[plan.s.key + '|' + r.ten] = plan.gt[r.ten]; });
+    for (const r of ok) { // key lạ đã tick đi đường Add field; đã thêm từ lần dán trước thì thay value
+      const add = r.ask ? (dr.added[plan.s.key] ||= []) : null, had = add && add.find((x) => x.ten === r.ten);
+      if (!add) dr.draft[plan.s.key + '|' + r.ten] = plan.gt[r.ten]; else if (had) had.gt = plan.gt[r.ten]; else add.push({ ten: r.ten, gt: plan.gt[r.ten], loi: '' });
+    }
     if (closed.delete(plan.s.ten)) keepClosed();
     list();
     msg('info', `Filled ${plural(ok.length, 'field', 'fields')} of ${esc(plan.s.ten)} from the paste. Not saved yet: check them, then Save to file.`);
@@ -1152,7 +1182,7 @@ const CODE_GROUPS = [['Must fix', 'bat_buoc_thieu', 'Required but missing'], ['M
   ['Review', 'thieu_so_tham_chieu', 'Set in another environment, not here'], ['Review', 'khong_mac_dinh', 'Not set, code has no default'],
   ['Review', 'ngoai_bat_buoc', 'Required, supplied externally'], ['Review', 'bi_mat_rong', 'Empty secret'], ['Review', 'nham_moi_truong', 'Points to another environment'], ['Review', 'co_dieu_kien', 'Conditionally required'],
   ['Review', 'bat_buoc_canh_bao', 'Required by code, missing (warning, does not block)'], ['Review', 'mac_dinh_local_canh_bao', 'Code default only works locally (warning, does not block)'],
-  ['Info', 'nguon_ngoai', 'Supplied externally, not checked'], ['Info', 'mac_dinh', 'Has a default in code, no need to set'], ['Info', 'thua', 'In the secret, not read by code'],
+  ['Info', 'nguon_ngoai', 'Supplied externally, not checked'], ['Info', 'mac_dinh', 'Has a default in code, no need to set'], ['Info', 'thua', 'In the secret, Jig does not see the code reading it'],
   ['Info', 'khai_khong_doc', 'In .env.example, not found in code'], ['Info', 'doc_khong_khai', 'Read in code, not in .env.example']];
 // AC-772: tên key mã đọc mà secret chưa có, ngay trên hàng của service. Mỗi nhãn một cột của bảng; nhóm và nhãn chi tiết theo CODE_GROUPS (cùng bộ nhóm với MISSING_GROUPS của cầu).
 // Không tính biến cấp từ nguồn ngoài và biến runtime Go tự đọc (mọi service Go đều có): secret không thiếu chúng.

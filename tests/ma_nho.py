@@ -17,6 +17,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+import co_lap  # noqa: F401  cầu thật khởi động thì dọn phiên xem trong tmux: TMUX_TMPDIR phải là chỗ tạm, không phải socket của Jig đang mở
+
 G = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(G))
 T = Path(tempfile.mkdtemp(prefix="jig-mn-"))

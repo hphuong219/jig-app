@@ -201,6 +201,36 @@ check("AC-459", "phần ngoài workspace: đọc thường và Refresh chỉ đ�
       and "/cho/doc?nen=1" in (G / "man/cho/trang/cho.js").read_text(), ngoai_start)
 board.cache.clear()
 
+
+# AC-786: GitLab còn đang tính trạng thái merge của một MR thì cầu không giữ câu trả lời đó cả chu kỳ, và không đọc lại mãi
+def doc_gitlab(giay: int, buoc: int = 8) -> int:
+    """Trang gọi /cho/doc mỗi `buoc` giây trong `giay` giây. → số lượt cầu đọc GitLab. vd MR đã mergeable: doc_gitlab(80) → 0 khi đệm còn hạn"""
+    n = len(doc_goi)
+    for _ in range(giay // buoc):
+        NOW[0] += buoc
+        with du_an.scope("khac"):
+            board.view()
+    return sum(p == "khac" and w in ("gitlab", "all") for p, w in doc_goi[n:])
+
+
+mr_khac = DAP["khac"]["mr"]
+r786 = {}
+for tt in ("checking", "unchecked", "preparing", "approvals_syncing"):
+    DAP["khac"] = {**DAP["khac"], "mr": [{**mr_khac[0], "gop": tt}]}
+    board.cache.clear()
+    with du_an.scope("khac"):
+        board.view()
+    som = doc_gitlab(8)
+    DAP["khac"] = {**DAP["khac"], "mr": [{**mr_khac[0], "gop": "mergeable"}]}
+    r786[tt] = [som, doc_gitlab(8), doc_gitlab(240)]
+check("AC-786", "MR GitLab đang tính lại: lượt gọi sau 8 giây đọc lại GitLab; tính xong thì về chu kỳ thường", all(v == [1, 1, 0] for v in r786.values()), r786)
+DAP["khac"] = {**DAP["khac"], "mr": [{**mr_khac[0], "gop": "unchecked"}]}
+board.cache.clear()
+r786 = [doc_gitlab(600), doc_gitlab(1200)]
+check("AC-786", "GitLab đang tính mãi: 10 phút đầu đọc lại có hạn, sau đó về chu kỳ thường", 3 <= r786[0] <= 12 and r786[1] <= 5, r786)
+DAP["khac"] = {**DAP["khac"], "mr": mr_khac}
+board.cache.clear()
+
 # AC-459 (e) single-flight: hai lượt view() cùng lúc khi đệm hết hạn chỉ gọi waiting_src.read một lần
 import threading  # noqa: E402
 cham = threading.Event()
@@ -519,7 +549,7 @@ check("AC-269", "gửi Jenkins: answer <url> abort --input-id <id> --yes; Activi
       and "wrong tag" in (T / "tt.jsonl").read_text(encoding="utf-8"), [s, goi])
 
 # MR (AC-271)
-MRS = lambda **o: {"mr": [{"pid": 7, "iid": 3, "repo": "api", "sha": "abc", "nhap": False, "da_duyet": False, "duoc": True, "xung_dot": False, "quyen_gop": True, "gop": "mergeable",
+MRS = lambda **o: {"mr": [{"pid": 7, "iid": 3, "repo": "api", "sha": "abc", "nhap": False, "da_duyet": False, "duoc": True, "xung_dot": False, "quyen_gop": True, "gop": "mergeable", "pipeline": "success", "pipeline_id": 9,
                            "nguon": "f", "dich": "main", "url": "", "can": 2, "nguoi_duyet": ["Ha"], **o}]}
 check("CR-bo-approve", "Waiting không còn approve MR: không có đường /cho/mr/duyet, không hàm mr.approve; Merge, Close không hỏi mã (Q-M2)",
       ("POST", "/cho/mr/duyet") not in M.ROUTES and not hasattr(mr, "approve") and "/cho/mr/gop" not in confirm.CODE and "/cho/mr/dong" not in confirm.CODE)
@@ -534,6 +564,61 @@ with du_an.scope("khac"):
     m3 = mr.merge(7, 3, "abc", "main")
 check("AC-271", "Merge (D-16, không gõ nhánh): nhánh đích đổi so với hộp đã hiện thì không gửi; GitLab chưa cho merge thì nêu lý do, không gửi; đủ điều kiện thì gửi mr-gop đúng sha",
       "target branch is now main" in m1.get("loi", "") and not m1.get("giu") and "unresolved threads" in m2.get("loi", "") and m3.get("ok") and goi == [("mr-gop", "7", "3", "abc")], [m1, m2, m3, goi])
+
+# ── AC-786: cầu xét pipeline của MR vừa đọc lại; GitLab báo mergeable ở mọi dòng. Bảng dùng chung với cho_midnight.test.cjs: nút và cầu nói cùng một câu ──
+ra786 = []
+for x in json.loads((G / "man/cho/tests/bang_pipeline.json").read_text(encoding="utf-8")):
+    mr.gl.mr_rows = lambda pairs, check=True, _s=x["trang_thai"]: MRS(pipeline=_s, pipeline_id=9 if _s else None)
+    goi.clear()
+    with du_an.scope("khac"):
+        kq = mr.merge(7, 3, "abc", "main")
+    if (kq.get("loi") or "") != x["cau"] or goi != ([] if x["cau"] else [("mr-gop", "7", "3", "abc")]):
+        ra786.append([x, kq, list(goi)])
+check("AC-786", "Merge theo bảng trạng thái pipeline: dòng khoá thì không gửi và trả đúng câu của nút; success, skipped, không có pipeline thì gửi", not ra786, ra786)
+mr.gl.mr_rows = lambda pairs, check=True: MRS(pipeline="", pipeline_id=9)
+goi.clear()
+with du_an.scope("khac"):
+    kq = mr.merge(7, 3, "abc", "main")
+check("AC-786", "có pipeline mà thiếu trạng thái: không gửi", kq.get("loi") and not goi, [kq, goi])
+# AC-786: GitLab còn đang tính trạng thái merge thì cầu đọc lại có hạn; mỗi lượt kiểm lại từ đầu, chỉ gửi đúng điều người dùng đã xem. Đồng hồ giả, không chờ thật
+def gop_theo_luot(*luot, sha="abc", dich="main", cham=0):
+    """Merge khi GitLab trả lần lượt các hàng `luot`, hàng cuối lặp lại mãi; mỗi lượt đọc tốn `cham` giây.
+    vd gop_theo_luot({"gop": "checking"}, {}) → ({"ok": True, …}, [("mr-gop", …)], 1.0 giây đã chờ, 2 lượt đọc)"""
+    gio, so, that = [0.0], [0], (time.sleep, time.monotonic, time.time)
+
+    def rows(pairs, check=True):
+        gio[0] += cham
+        so[0] += 1
+        o = luot[min(so[0], len(luot)) - 1]
+        return o if "kieu" in o else MRS(**o)
+    mr.gl.mr_rows = rows
+    goi.clear()
+    time.sleep, time.monotonic, time.time = (lambda n: gio.__setitem__(0, gio[0] + n)), (lambda: gio[0]), (lambda: that[2]() + gio[0])
+    try:
+        with du_an.scope("khac"):
+            kq = mr.merge(7, 3, sha, dich)
+    finally:
+        time.sleep, time.monotonic, time.time = that
+    return kq, list(goi), gio[0], so[0]
+
+
+GUI = [("mr-gop", "7", "3", "abc")]
+TAM = {"gop": "checking"}
+r786 = {x: gop_theo_luot({"gop": x}, {}) for x in ("checking", "unchecked", "preparing", "approvals_syncing")}
+check("AC-786", "GitLab đang tính lại một lượt rồi cho merge: đọc lại rồi gửi đúng một lần, đúng commit", all(v[0].get("ok") and v[1] == GUI for v in r786.values()), r786)
+r786 = [gop_theo_luot(TAM), gop_theo_luot(TAM, cham=4)]
+check("AC-786", "GitLab đang tính mãi: đọc lại vài lượt, dừng quanh 10 giây kể cả khi mỗi lượt đọc chậm, không gửi, nói đang chờ GitLab",
+      all(not g and "still checking" in k.get("loi", "") and 2 <= n <= 8 and s <= 15 for k, g, s, n in r786), r786)
+DOI = {"commit": ({"sha": "moi"}, "New commits"), "nhánh đích": ({"dich": "dev"}, "target branch is now dev"), "pipeline": ({"pipeline": "failed"}, "Pipeline failed"), "pipeline không đọc được": ({"pipeline": None}, "cannot read this pipeline"),
+       "quyền": ({"quyen_gop": False}, "your account"), "nháp": ({"nhap": True}, "draft"), "xung đột": ({"xung_dot": True}, "conflicts"), "cần duyệt": ({"gop": "not_approved"}, "approval"), "thiếu commit": ({"sha": ""}, "could not read"),
+       "thiếu nhánh đích": ({"dich": ""}, "could not read"), "đọc lỗi": ({"loi": 500}, "could not read"), "mất mạng": ({"loi": "Cannot reach GitLab.", "kieu": "mang"}, "Nothing was merged")}
+r786 = {f"{ten} ({len(truoc)} lượt chờ)": v for ten, (o, cau) in DOI.items() for truoc in ([TAM], [TAM] * 3) for v in [gop_theo_luot(*truoc, o)] if v[1] or cau not in v[0].get("loi", "") or v[3] != len(truoc) + 1}
+check("AC-786", "trong lúc chờ mà commit, nhánh đích, pipeline, quyền hay điều khác đổi, hoặc đọc không được: không gửi, nói đúng lý do, không chờ thêm", not r786, r786)
+r786 = [gop_theo_luot({"sha": ""}, sha=""), gop_theo_luot({"dich": ""}, dich=""), gop_theo_luot({"sha": "", "dich": ""}, sha="", dich=" ")]
+check("AC-786", "không biết commit hay nhánh đích của MR: không gửi, dù trang cũng không có", all(not g and k.get("loi") for k, g, _, _ in r786), r786)
+r786 = gop_theo_luot({"gop": "not_approved"})
+check("AC-786", "GitLab trả lý do dứt khoát: từ chối ngay, một lượt đọc", not r786[1] and r786[2:] == (0.0, 1), r786)
+mr.gl.mr_rows = lambda pairs, check=True: (goi_rows.append((list(pairs), check)), MRS())[1]
 
 # ── AC-697 (FR-315): Merge từ Waiting đọc đúng MR đó, bỏ đệm Git sau mọi lần gửi, đệm Waiting có thế hệ, Activity giữ tên service cho repo ngoài nhóm ──
 drop_pages_real = mr.gl.drop_pages  # bản thật (ca Close bên dưới thay bằng hàm rỗng)

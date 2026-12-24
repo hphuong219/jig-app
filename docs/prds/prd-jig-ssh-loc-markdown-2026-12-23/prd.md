@@ -19,7 +19,7 @@ Falsifier: `<a href="java&#9;script:x()">` còn href; `<form onclick=x><input na
 ## Chấp nhận
 - HTML viết tay mất `style`, cỡ ảnh, class (trừ `language-*`), SVG và MathML nhúng.
 - Có sẵn từ trước, ngoài AC: link Markdown thường không có target; ảnh http và ảnh tương đối bị CSP chặn; heading không có id nên mục lục `#…` không nhảy.
-- Có sẵn từ trước, ghi nợ: tệp xen rất nhiều chú thích HTML (`a<!--x-->` lặp 20.000 lần, 176 KB) mất 2,8 giây ở bước WebKit phân tích, trước khi lọc.
+- Có sẵn từ trước, ghi nợ: còn một dạng tệp làm Preview chậm ở bước WebKit phân tích, trước khi lọc. (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 30.)
 
 ## Plan, Stack
 Một AC, một chủ. Không đổi stack.

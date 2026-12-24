@@ -1035,7 +1035,7 @@ def ac105():
         assert f["API_KEY"]["mac_dinh"] == "…" and f["GOMAXPROCS"]["mac_dinh"] == "chosen by the Go runtime", "mặc định của field bí mật vẫn che"
         assert f["HTTP_TIMEOUT"]["goi"] == "empty: code uses 30s" and f["GOMAXPROCS"]["goi"] == "empty: chosen by the Go runtime" and ["", "chosen by the Go runtime"] in f["GOMAXPROCS"]["the"], "chữ gợi ý theo loại mặc định"
         assert f["JWT_SECRET"]["can"] and not f["HTTP_TIMEOUT"]["can"], "chỉ field bắt buộc là code needs"
-        assert ["", "not read by code"] in f["OLD"]["the"] and not f["OLD"]["moi"], "field trong tệp mà mã không đọc"
+        assert ["", "Jig does not see the code reading it"] in f["OLD"]["the"] and not f["OLD"]["moi"], "field trong tệp mà mã không đọc"
         assert ["nang", "set in UAT, PREPROD"] in f["SMTP_HOST"]["the"] and ["", "needed when USE_S3"] in f["S3_BUCKET"]["the"]
         name = [d["ten"] for d in api["truong"]]
         assert name.index("RONG") < name.index("JWT_SECRET") and name.index("JWT_SECRET") < name.index("FEATURE_X") < name.index("HTTP_TIMEOUT"), f"trong tệp trước, bắt buộc trước, mặc định sau: {name}"

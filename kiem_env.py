@@ -7,7 +7,7 @@ Quét mã:
     cả bảng {"TEN", "mặc định", …} trong shared; stream theo shared/redisstream/topology.go;
     cờ ditru (`ditru.CoLopHoc` → MIGRATE_LOPHOC_SANG_ORD); biến runtime Go (GOMAXPROCS · GOGC · GOMEMLIMIT).
     Hàm bọc đặt tên khác (`co.Co("X", false)` với co là shared.DocCo, closure `doc("X", …)`): nhận theo THÂN hàm có đưa
-    tham số tên vào Getenv/LookupEnv, không theo tên hàm (AC-770).
+    tham số tên vào Getenv/LookupEnv, không theo tên hàm (AC-770). Tên trong bảng ghi ngay ở vòng lặp `for _, it := range []struct{…}{…}` (AC-780).
     Gọi qua MustEnv ⇒ BẮT BUỘC. Đọc mặc định rỗng rồi `if x == "" { return lỗi }` ⇒ BẮT BUỘC;
     `if <cờ ditru> && x == ""` / MustEnv · `.BatBuoc()` (REDIS_HOST) trong `if <cờ>` ⇒ BẮT BUỘC KHI CỜ BẬT:
     env nào đặt cờ = true mà thiếu biến ⇒ ❌.
@@ -18,7 +18,8 @@ Quét mã:
   · Kiểm chéo trong một env: cờ MIGRATE_*/ACN_*_DA_CHOT bằng nhau trên mọi target đọc · JENKINS_* STF = INT ·
     CFM_STREAM_*_EVENTS bằng nhau · Redis của stream chung một chỗ · INTERNAL_SERVICE_TOKEN bằng nhau (so băm) ·
     SVC_<X>_URL trỏ đúng service, đúng env.
-  · Web: process.env.X · process.env["X"] · import.meta.env.X, và bí danh `const e = import.meta.env` rồi e.X (AC-771).
+  · Web: process.env.X · process.env["X"] · import.meta.env.X, và bí danh `const e = import.meta.env` rồi e.X (AC-771);
+    hàm bọc `f("X", mặc định)`, tham số `env = process.env`, tên chọn bằng `? :`: đọc bằng doc_env_node.py (AC-780).
 Đọc env: file JSON định dạng aws-sm (`[{secret_key, secret_value}]`) hoặc thư mục `<service>.env` (KEY=VALUE).
 
 Dùng:
@@ -154,6 +155,8 @@ PASS_NAME = re.compile(r"(?:etenv|ookupEnv|EnvBool|MustEnv)\(\s*[A-Za-z_]")  # c
 SHARED_IMPORT = re.compile(r'^\s*(?:import\s+)?(?:(\w+)\s+)?"classforme\.vn/(?:[a-z0-9-]+/)?shared(/[a-z0-9_/]+)?"', re.M)
 GO_FUNC = re.compile(r"^func\s+(?:\(\s*(?:\w+\s+)?\*?(\w+)\s*\)\s*)?(\w+)\s*\(", re.M)
 GO_TYPED = re.compile(r"\b(?:var\s+)?(\w+)\s*:?=\s*(?:&\s*)?(?:new\(\s*)?(?:(\w+)\.)?(\w+)\s*[{)]|\bvar\s+(\w+)\s+\*?(?:(\w+)\.)?(\w+)")
+GO_TABLE = re.compile(r"\bfor\s+\w+\s*,\s*(\w+)\s*:=\s*range\s+\[\]struct\s*\{")
+WEB_INDIRECT = re.compile(r"(?:process|import\.meta)\.env\s*(?:(?:\?\.)?\s*\[\s*[A-Za-z_$]|[,)])|\bProcessEnv\b")  # tên env không viết ngay sau cửa đọc
 COMPUTED = object()  # có mặc định nhưng không đọc được giá trị từ mã
 WEB_ALIAS = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(process\.env|import\.meta\.env)\b(?!\s*(?:\?\.|[.\[]))")
 
@@ -203,6 +206,38 @@ def _go_reader(t, fn):
     elif re.search(r"\b(?:Atoi|ParseInt)\(", body):
         kind = "int"
     return {"names": names, "default": names[-1] + 1 if names[-1] + 1 < len(params) else None, "kind": kind}
+
+
+def _go_tables(live):
+    """Tên env nằm trong bảng ghi ngay ở vòng lặp → [(biến, mã có bỏ qua khi trống không)]. Không trả kiểu: service có thể chỉ nhập gói mà không gọi hàm đọc.
+    vd: `for _, it := range []struct{ten string; …}{{"A_B", &x}} { v := os.Getenv(it.ten); if v == "" { continue } … }` → [("A_B", True)]"""
+    if not GO_TABLE.search(live) or not PASS_NAME.search(live):
+        return []
+    t, out = _source(live), []
+    for m, at in t.tim(GO_TABLE):
+        a = at + m.end()
+        b = t.dong_ngoac(a)
+        rows = t.bo_trang(b + 1) + 1
+        end = t.dong_ngoac(rows)
+        body = t.bo_trang(end + 1) + 1
+        if t.ma[rows - 1:rows] != "{" or t.ma[body - 1:body] != "{":
+            continue
+        fields = [n for l in re.split(r"[;\n]", t.ma[a:b]) if (d := re.fullmatch(r"\s*(\w+(?:\s*,\s*\w+)*)\s+\S.*", l)) for n in re.split(r"\s*,\s*", d.group(1))]
+        r = _go_reader(t, ([(f"{m.group(1)}.{n}", "string") for n in fields], "", body, t.dong_ngoac(body)))
+        code = t.ma[body:t.dong_ngoac(body)]
+        for x, y in t.tach(rows, end) if r else ():
+            row = t.bo_trang(x) + 1
+            cells = [t.ma[c:d].strip() for c, d in t.tach(row, t.dong_ngoac(row))]
+            for i in r["names"]:
+                own = [c.partition(":")[2].strip() for c in cells if re.match(rf"{fields[i]}\s*:", c)] or cells[i:i + 1]
+                name_ = re.fullmatch(NAME_RE, own[0]) if own else None
+                if name_:  # bỏ qua khi trống: đọc một lần vào v, và lần đầu dùng v là `if v == "" { continue }`
+                    read = re.findall(rf"\b(\w+)\s*:?=\s*(?:strings\.TrimSpace\(\s*)?[\w.]*[Gg]etenv\(\s*{m.group(1)}\.{fields[i]}\s*\)([\s\S]*)", code)
+                    v, rest = read[0] if len(read) == 1 and len(re.findall(rf"\({m.group(1)}\.{fields[i]}\s*\)", code)) == 1 else ("", "")
+                    use = re.search(rf"\b{v}\b", rest) if v else None
+                    first = use and rest[:use.start()].count("{") == rest[:use.start()].count("}") and re.search(r"(?:^|[)}\n;])\s*if\s+$", rest[:use.start()])
+                    out.append((name_.group(1), bool(first and re.match(r'\s*==\s*""\s*\{\s*continue\s*;?\s*\}', rest[use.end():]))))
+    return out
 
 
 def _go_default(t, x):
@@ -300,7 +335,8 @@ class Scan:
         """Các dòng thân khối mở ở dòng i (thụt sâu hơn dòng i)."""
         indent = len(lines[i]) - len(lines[i].lstrip("\t "))
         out = []
-        for l in lines[i + 1:]:
+        for j in range(i + 1, len(lines)):  # không chép đuôi danh sách: tệp sinh tự động dài hàng trăm nghìn dòng
+            l = lines[j]
             if l.strip() and len(l) - len(l.lstrip("\t ")) <= indent:
                 break
             out.append(l)
@@ -470,7 +506,7 @@ class Scan:
     def _go(self, files, table=False):
         read, required, imp, correct_flag, condition = set(), set(), set(), set(), set()
         by_flag = {}
-        extra_item = {"mac_dinh": {}, "kieu": {}, "ngam": {}}
+        extra_item = {"mac_dinh": {}, "kieu": {}, "ngam": {}, "bang": {}}
         for f in files:
             s = f.read_text(errors="ignore")
             imp |= {m or "" for m in IMPORT_RE.findall(s)}
@@ -536,6 +572,7 @@ class Scan:
                     extra_item["mac_dinh"][name] = extra_item["mac_dinh"].get(name) or defaults
                 if kind == "flag" or kind and fresh and name not in extra_item["kieu"]:
                     extra_item["kieu"][name] = kind
+            extra_item["bang"].update(dict.fromkeys(_go_tables(live)))  # xét ở go(), sau khi đọc hết: kết quả không theo thứ tự tệp
             if not table:
                 b2, d2, t2 = self._by_condition(live, {m or "" for m in IMPORT_RE.findall(s)})
                 required |= b2
@@ -549,7 +586,7 @@ class Scan:
         """Biến của gói shared + các gói shared nó import (bắc cầu)."""
         if pkg in self._shared:
             return self._shared[pkg]
-        self._shared[pkg] = (set(), set(), {"mac_dinh": {}, "kieu": {}, "ngam": {}})  # chặn vòng
+        self._shared[pkg] = (set(), set(), {"mac_dinh": {}, "kieu": {}, "ngam": {}, "bang": {}})  # chặn vòng
         d = self.repo / "srcroot/shared" / pkg.lstrip("/")
         if not d.is_dir():
             return self._shared[pkg]
@@ -585,16 +622,22 @@ class Scan:
             read |= self.stream.get(target, set())
         read |= {self.has[c] for c in correct_flag if c in self.has}
         read |= GO_RUNTIME
+        in_table = extra_item.pop("bang")  # AC-780: chỉ thêm key chưa cách nào khác nhận; key đọc thẳng giữ nguyên nhóm, kể cả «chưa có mặc định»
+        for name in {n for n, _ in in_table} - read:
+            read.add(name)
+            if (name, False) not in in_table:
+                extra_item["ngam"].setdefault(name, SKIP)
         # Tiền tố ráp động ("CFM_STREAM_" + suffix) không phải tên biến.
         read = {b for b in read if not b.endswith("_")}
         return read - CODE_EXCEPTIONS - PLATFORM, required_set - CODE_EXCEPTIONS
 
     def web(self, target):
-        found, defaults, implicit = set(), {}, {}
+        found, defaults, implicit, indirect = set(), {}, {}, False
         for f in (self.repo / WEB[target]).rglob("*"):
             if not f.is_file() or f.suffix not in {".ts", ".tsx", ".js", ".mjs", ".cjs"} or skip(f):
                 continue
             s = expand_aliases(strip_comments(f.read_text(errors="ignore")))
+            indirect = indirect or bool(WEB_INDIRECT.search(s))
             for m in WEB_RE.finditer(s):
                 found.add(next(g for g in m.groups() if g))
             found |= set(WEB_DYN.findall(s))
@@ -605,6 +648,17 @@ class Scan:
                     implicit.setdefault(name_, "computed in code")
             for name_ in WEB_SO.findall(s):
                 implicit.setdefault(name_, SKIP)
+        from doc_env_node import doc  # hàm bọc, tham số `env = process.env`, tên chọn bằng `? :`: bộ đọc Node đã hiểu
+        for b in (b for x in (doc(self.repo / WEB[target])["dich"] if indirect else ()) for b in x["bien"]):
+            if b["ten"] in found or b["ten"] == "NODE_ENV" or b.get("chi_cong_cu") or not any(c.startswith(("ham:", "tham-so:", "chon:")) for c in b["cach"]):
+                continue
+            found.add(b["ten"])
+            if b["bat_buoc"] or not b.get("chac"):
+                continue  # chỉ ghi Has default khi mọi chỗ đọc chắc chắn có giá trị lùi; còn lại để ở Review
+            if b["mac_dinh"]:
+                defaults.setdefault(b["ten"], b["mac_dinh"])
+            else:
+                implicit.setdefault(b["ten"], SKIP if b["kieu"] == "bool" else "computed in code")
         self.default[target], self.implicit[target] = defaults, implicit
         return found - PLATFORM, set()
 
@@ -756,7 +810,7 @@ def check(env_name, env, reference, code, selected, external_source, q):
                         ("· supplied externally (not checked)", "nguon_ngoai"),
                         ("⚠ not set, code has no default", "khong_mac_dinh"),
                         ("· has a default in code", "mac_dinh"),
-                        ("· extra (not read by code)", "thua")):
+                        ("· extra (Jig does not see the code reading it)", "thua")):
             if r[k]:
                 long = k in ("nham_moi_truong", "gia_tri_sai")
                 sep = "\n        " if long else ", "

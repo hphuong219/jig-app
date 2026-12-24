@@ -231,9 +231,10 @@ class Tep:
 
 class Bien:
     def __init__(self, ten):
-        self.ten, self.bat_buoc, self.dieu_kien, self.mac_dinh, self.kieu, self.vi_tri, self.cach = ten, False, None, [], None, [], []
+        self.ten, self.bat_buoc, self.dieu_kien, self.mac_dinh, self.kieu, self.vi_tri, self.cach, self.chac = ten, False, None, [], None, [], [], True
 
-    def them(self, vi_tri, cach, bat_buoc=False, mac_dinh=None, kieu=None, dieu_kien=None):
+    def them(self, vi_tri, cach, bat_buoc=False, mac_dinh=None, kieu=None, dieu_kien=None, chac=False):
+        self.chac = self.chac and bool(chac)  # AC-780: mọi chỗ đọc đều chắc chắn có giá trị lùi khi trống; một chỗ không chắc là không
         if vi_tri not in self.vi_tri:
             self.vi_tri.append(vi_tri)
         if cach not in self.cach:
@@ -247,7 +248,7 @@ class Bien:
 
     def ra(self):
         cc = all(CONG_CU.search(v.rsplit(":", 1)[0]) for v in self.vi_tri)
-        return {"ten": self.ten, **({"chi_cong_cu": True} if cc else {}), "bat_buoc": self.bat_buoc, "dieu_kien": self.dieu_kien, "mac_dinh": self.mac_dinh[0] if self.mac_dinh else None,
+        return {"ten": self.ten, **({"chi_cong_cu": True} if cc else {}), **({"chac": True} if self.chac else {}), "bat_buoc": self.bat_buoc, "dieu_kien": self.dieu_kien, "mac_dinh": self.mac_dinh[0] if self.mac_dinh else None,
                 **({"mac_dinh_khac": self.mac_dinh[1:]} if len(self.mac_dinh) > 1 else {}), "kieu": self.kieu, "vi_tri": self.vi_tri, "cach": self.cach}
 
 
@@ -335,6 +336,127 @@ class Doc:
         self.khong_xd.setdefault(dv, []).append({"vi_tri": t.vi_tri(i), "ma": re.sub(r"\s+", " ", ma).strip()[:120]})
 
 
+# ── AC-780: «trống thì chắc chắn có giá trị lùi». Chỉ nhận dạng đã liệt kê; dạng khác là không chắc, để người dùng được nhắc ──
+XEN = re.compile(r"\s*(?:\?\.|\.)\s*(?:trim|toLowerCase|toUpperCase)\s*\(\s*\)")
+DUNG = re.compile(r"\bthrow\b|process\s*\.\s*exit\b")
+
+
+def ma_trong(t: Tep, a: int, b: int) -> str:
+    """Mã trong [a, b), chữ trong chuỗi, regex thay bằng \\x01, giữ nguyên độ dài. vd: `v ? 'a:b' : 1` → `v ? ····· : 1`"""
+    return "".join("\x01" if t.mat[i] else t.ma[i] for i in range(a, min(b, len(t.ma))))
+
+
+def ham_chua(t: Tep, i: int, bao):
+    """(tham số, đầu thân, cuối thân) của hàm có tên, trong cùng, chứa vị trí i; ngoài mọi hàm thì None."""
+    nho = bao.setdefault("ham_tep", {})
+    if id(t) not in nho:
+        nho[id(t)] = cac_ham(t)
+    return max(((ts, a, b) for _, ts, a, b in nho[id(t)] if a <= i < b), key=lambda x: x[1], default=None)
+
+
+def gia_tri_that(t: Tep, i: int, e: int, md=None) -> bool:
+    """[i, e) đúng là một giá trị: chuỗi khác trống, số, true/false, mẫu có chữ, hằng khai một lần cùng tệp, hay tham số md.
+    vd: `'x'`, `30`, `MD` (const MD = 30) → True; `undefined`, `''`, `bao(k)`, `MD` nhập từ tệp khác → False"""
+    i = t.bo_trang(i)
+    chu, h = t.ma[i:e].strip(), t.hang(i)
+    if md and chu == md:
+        return True
+    if h:
+        return h[1] != "rong" and bool(h[0].strip()) and not t.ma[h[2]:e].strip()
+    if re.fullmatch(r"`[^`]*`", chu):
+        return bool(re.sub(r"\$\{[^{}]*\}", "", chu[1:-1]).strip())
+    khai = [(k + m.end(), m.group(1)) for m, k in t.tim(r"\b(const|let|var)\s+" + re.escape(chu) + r"\s*(?::[^=;\n]+)?=(?!=)")] if TEN_TRUY.match(chu) else []
+    if len(khai) != 1 or khai[0][1] != "const" or any(chu in ts for _, ts, a, b in cac_ham(t) if a <= i < b):
+        return False
+    h = t.hang(khai[0][0])
+    return bool(h and h[1] != "rong" and h[0].strip() and re.match(r"[ \t]*(?:;|\n|$)", t.ma[h[2]:]))
+
+
+def lui_chac(t: Tep, s: int, e: int, b: int, md=None) -> bool:
+    """Chỗ đọc env [s, e) trong hàm hết ở b: trống thì chắc chắn dùng giá trị lùi (md: tên tham số mặc định của hàm bọc).
+    Nhận `env ?? 'x'`; hay `const v = env` mà lần đầu dùng v là `if (!v) return 'x'`, `return v ?? 'x'`, `return v [&& …] ? … : 'x'`, `return R.test(v) ? … : 'x'`.
+    vd: `const v = env[k]; return v ? v : 'x'` → True; `… if (!v) throw …`, `return thu ? v : 'x'`, `return v ? v : undefined` → False"""
+    j = e
+    while (m := XEN.match(t.ma, j)):
+        j = m.end()
+    m = re.match(r"\s*(?:\?\?|\|\|)(?!=)", t.ma[j:b])
+    if m:
+        return gia_tri_that(t, j + m.end(), min(t.het_bieu_thuc(j + m.end()), b), md)
+    gan = re.search(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*$", t.ma[max(0, s - 120):s])
+    if not gan or not re.match(r"[ \t]*(?:;|\n|$)", t.ma[j:]):
+        return False
+    v, k = gan.group(1), j
+    sau = ma_trong(t, k, b)
+    dau = re.search(r"(?<![\w$.])" + re.escape(v) + r"(?![\w$])", sau)
+    if not dau:
+        return False
+    truoc, p = sau[:dau.start()], k + dau.end()
+    cau = re.search(r"\bif\s*\(\s*!\s*$|\breturn\s*(?:(?:[\w$.]+|\x01+)\s*\.\s*test\s*\(\s*)?$", truoc)
+    nen = truoc[:cau.start()].rstrip() if cau else ""
+    if not cau or nen.count("{") != nen.count("}") or re.search(r"\b(?:else|do)$", nen):
+        return False
+    if nen.endswith(")"):  # câu nằm ngay sau `if (…)`: chỉ chạy có điều kiện
+        n, i = 0, len(nen)
+        while i and (n or i == len(nen)):
+            i -= 1
+            n += (nen[i] == ")") - (nen[i] == "(")
+        if re.search(r"\b(?:if|for|while)\s*$", nen[:i]):
+            return False
+    if truoc[cau.start():].startswith("if"):
+        m = re.match(r"\s*\)\s*\{?\s*return\b", t.ma[p:b])
+        return bool(m) and gia_tri_that(t, p + m.end(), min(t.het_bieu_thuc(p + m.end()), b), md)
+    het = min(t.het_bieu_thuc(t.bo_trang(k + cau.start() + 6)), b)  # sau chữ return
+    m = re.match(r"\s*(?:\?\?|\|\|)(?!=)", t.ma[p:het])
+    if m:
+        return gia_tri_that(t, p + m.end(), het, md)
+    bt, thu = ma_trong(t, p, het), cau.group(0).rstrip().endswith("(")
+    hoi = re.search(r"\?(?![.?])", bt)
+    if not hoi or not re.fullmatch(r"\s*\)\s*" if thu else r"\s*(?:&&(?:(?!\|\|)[\s\S])*)?", bt[:hoi.start()]):
+        return False
+    n = 0
+    for m in re.finditer(r"\?(?![.?])|(?<!\?):", bt[hoi.end():]):
+        n += 1 if m.group(0) == "?" else -1
+        if n < 0:
+            return gia_tri_that(t, p + hoi.end() + m.end(), het, md)
+    return False
+
+
+def so_chac(t: Tep, s: int, e: int, a: int, b: int) -> bool:
+    """Chỗ đọc chỉ để so với chữ, trống thì coi như tắt: `return X === '1' [&& …]`, hay `if (X === '1' [&& …]) {…}` không có else và phần sau của hàm không dừng.
+    vd: `return env.X === '1'` → True; `if (env.X === 's3') {…} else throw …`, `if (env.X !== '1') throw …` → False"""
+    j = e
+    while (m := XEN.match(t.ma, j)):
+        j = m.end()
+    m = re.match(r"\s*(===?|!==?)\s*", t.ma[j:b])
+    h = t.hang(j + m.end()) if m else None
+    if not h or not h[0].strip() or h[1] != "chuoi" or m.group(1)[0] == "!" and h[0] not in ("false", "0", "off", "no"):
+        return False
+    truoc = ma_trong(t, a, s)
+    trong_if = re.search(r"\bif\s*\(\s*$", truoc)
+    if not trong_if and truoc.strip() and not re.search(r"\breturn\s*$", truoc):
+        return False
+    het = t.dong_ngoac(s) if trong_if else t.het_bieu_thuc(s)
+    if not re.fullmatch(r"\s*(?:&&(?:(?!\|\||\?(?![.?]))[\s\S])*)?", ma_trong(t, h[2], min(het, b))):
+        return False
+    if not trong_if:
+        return True
+    k = t.bo_trang(het + 1)
+    het = t.dong_ngoac(k + 1) + 1 if t.ma.startswith("{", k) else t.het_bieu_thuc(k)
+    sau = ma_trong(t, het, b)
+    return m.group(1)[0] == "=" and not re.match(r"\s*;?\s*else\b", sau) and not DUNG.search(sau)
+
+
+def ten_ba_ngoi(t: Tep, v: str, i: int) -> list:
+    """Tên hằng mà biến v nhận qua `? :`, khai gần nhất trước i, trong khối còn mở và trong thân hàm có tham số trùng tên v (nếu có).
+    vd: `const v = c ? 'A_X' : 'B_X'` rồi `process.env[v]` → ['A_X', 'B_X']; v là tham số hay không phải `? :` → []"""
+    n = r"(?<![\w$.])" + re.escape(v) + r"(?![\w$])"
+    che = t.tim(rf"(?:\([^()]*{n}[^()]*\)\s*(?::[^=;{{}}()]+)?|{n}\s*)(?:=>\s*)?\{{", 0, i)  # thân hàm có tham số tên v
+    tu = max((k for m, k in che if t.dong_ngoac(k + m.end()) >= i and not re.search(r"\b(?:if|for|while|switch)\s*$", t.ma[max(0, k - 9):k])), default=0)
+    dau = [k + m.end() for m, k in t.tim(r"\b(?:const|let|var)\s+" + re.escape(v) + r"\s*(?::[^=\n]+)?=(?![=>])", tu, i) if t.dong_ngoac(k) >= i]
+    bt = t.ma[dau[-1]:t.het_bieu_thuc(dau[-1])] if dau else ""
+    return [x[1] for x in re.findall(r"[?:]\s*(['\"])([A-Z][A-Z0-9_]*)\1", bt)] if "?" in bt else []
+
+
 def doc_truc_tiep(d: Doc, dv, t: Tep, bao):
     """process.env.X, ['X'], ?.X, bí danh, destructuring; dynamic thì ghi không xác định. Tham số là đối tượng env (env: NodeJS.ProcessEnv,
     = process.env, hay chỗ gọi truyền process.env vào) đọc như process.env, chỉ trong thân hàm đó."""
@@ -362,6 +484,12 @@ def doc_truc_tiep(d: Doc, dv, t: Tep, bao):
             else:
                 if TEN_TRUY.match(bt) and re.search(r"(?:\(\s*(?:[\w$]+\s*(?::[^,)]*)?,\s*)*" + re.escape(bt) + r"\b[^)]*\)|\b" + re.escape(bt) + r")\s*=>\s*$", t.ma[max(0, s - 80):s]):
                     continue  # (n) => process.env[n]: hàm đọc truyền cho hàm bọc, tên nằm ở chỗ gọi
+                chon = ten_ba_ngoi(t, bt, s) if TEN_TRUY.match(bt) else []
+                if chon:
+                    ham = ham_chua(t, s, bao)
+                    for ten in chon:
+                        d.ghi(dv, ten, t, s, "chon:" + bt, chac=ham and lui_chac(t, s, b + 1, ham[2]))
+                    continue
                 if not bao.get("ham_doc") or not any(p in t.ma[k:b] for p in bao["ham_doc"].get(id(t), ())):
                     d.dong(dv, t, s, t.goc[s:b + 1])
                 continue
@@ -371,13 +499,15 @@ def doc_truc_tiep(d: Doc, dv, t: Tep, bao):
                 continue
             ten, e = mm.group(0), k + mm.end()
         mac, kieu, bat, dk = ngu_canh(t, s, e)
+        ham = ham_chua(t, s, bao) if cach.startswith("tham-so:") else None
+        chac = bool(mac) or bool(ham) and (lui_chac(t, s, e, ham[2]) or so_chac(t, s, e, ham[1], ham[2]))
         v = gan_bien(t, s, e) if not (bat or mac) else None
         if v:
             r = bat_buoc_sau(t, v, e)
             if r:
                 bat, dk = r
         mac = mac if mac is not None else mac_dinh_ham(t, s, e, bao)
-        d.ghi(dv, ten, t, s, cach, bat_buoc=bat, mac_dinh=mac, kieu=kieu, dieu_kien=dk)
+        d.ghi(dv, ten, t, s, cach, bat_buoc=bat, mac_dinh=mac, kieu=kieu, dieu_kien=dk, chac=chac)
     for m, s in t.tim(r"\b(?:const|let|var)\s*\{"):
         a = s + m.end()
         b = t.dong_ngoac(a)
@@ -609,7 +739,10 @@ def doc_ham_bao(tep: list[Tep]):
                 hang[m.group(1)] = h[0]
     for x in trung:
         hang.pop(x, None)
-    return {"bao": bao, "du_phong": du_phong, "ham_doc": ham_doc, "doi_tuong": doi_tuong, "doc_tai": doc_tai, "hang": hang}
+    khai = {}  # (tệp, tên hàm) → mọi lần khai, để doc_goi_bao soát thân hàm bọc
+    for t, (ten, ts, a, b) in danh:
+        khai.setdefault((t.duong, ten), []).append((t, ts, a, b))
+    return {"khai": khai, "bao": bao, "du_phong": du_phong, "ham_doc": ham_doc, "doi_tuong": doi_tuong, "doc_tai": doc_tai, "hang": hang}
 
 
 KHAI_TS = {}  # (id tệp, đầu thân) -> chữ khai tham số, cac_ham ghi
@@ -659,6 +792,15 @@ def ten_hang(t: Tep, x: int, y: int, bao):
     return bao.get("hang", {}).get(q) if TEN_TRUY.match(q) else None
 
 
+def tham_lui(khai: list, vi: int):
+    """Vị trí tham số mà hàm bọc chắc chắn trả khi env trống; không chắc thì None. vd: f(k, md) { const v = process.env[k]; return v ? Number(v) : md }, 0 → 1"""
+    if len(khai) != 1:
+        return None
+    t, ts, a, b = khai[0]
+    doc_o = [x for x in DOC_THAN[0][0].finditer(t.ma[a:b]) if t.la_ma(a + x.start()) and x.group(1) == ts[vi]]
+    return next((j for j, q in enumerate(ts) if q and j != vi and len(doc_o) == 1 and lui_chac(t, a + doc_o[0].start(), a + doc_o[0].end(), b, q)), None)
+
+
 def doc_goi_bao(d: Doc, dv, t: Tep, bao):
     for q, a, b in bao.get("doc_tai", {}).get(id(t), []):
         for m, s in t.tim(r"(?<![\w$.])" + re.escape(q) + r"\s*\(", a, b):
@@ -677,7 +819,7 @@ def doc_goi_bao(d: Doc, dv, t: Tep, bao):
         a = s + m.end()
         b = t.dong_ngoac(a)
         doi = t.tach(a, b)
-        for vi, md, bat, dk, _ in ys:
+        for vi, md, bat, dk, duong in ys:
             if vi >= len(doi):
                 continue
             ten_b = ten_hang(t, doi[vi][0], doi[vi][1], bao)
@@ -695,7 +837,8 @@ def doc_goi_bao(d: Doc, dv, t: Tep, bao):
                 mac = hm[0] if hm and hm[1] != "rong" else None
             m2, kieu, bat2, dk2 = ngu_canh(t, s, b + 1)
             mac = mac if mac is not None else m2 if m2 is not None else mac_dinh_ham(t, s, b + 1, bao)
-            d.ghi(dv, h[0], t, s, "ham:" + ten, bat_buoc=bat or bat2, mac_dinh=mac, kieu=kieu, dieu_kien=dk if bat else dk2)
+            d.ghi(dv, h[0], t, s, "ham:" + ten, bat_buoc=bat or bat2, mac_dinh=mac, kieu=kieu, dieu_kien=dk if bat else dk2,
+                  chac=bool(m2) or (j := tham_lui(bao["khai"].get((duong, ten), []), vi)) is not None and j < len(doi) and gia_tri_that(t, *doi[j]))
             break
 
 

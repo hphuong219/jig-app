@@ -790,6 +790,26 @@ test('FR-213 Sharing: toggle tắt thì danh sách Project khoá ngay theo nháp
   assert.ok(list.classList.contains('off')); assert.equal(txt($(root, '[data-dcount]')), '1 unsaved change');
 });
 
+// AC-777: câu báo và dấu ở Sharing theo thứ còn lại ở nơi chia sẻ (cầu trả `sot`), không theo việc vừa bấm.
+test('AC-777: tắt mà cầu báo còn tệp thì toast lỗi, công tắc và dấu theo ảnh đọc lại, nút thành «Remove the file»; gỡ được thì hết dấu', async () => {
+  const F = '/x/<i>a</i>/devops.json', anh = (o) => fx({ xuat: { ...fx().xuat, luc: 1, ...o } });
+  let m = anh({ bat: true, sot: [] }), tra = { loi: 'Sharing is off, but <b>the file</b> is still there.' };
+  const { root, doc, w } = await mountJig(anh({ bat: true, sot: [] }), { hash: '#setup/sharing', routes: { 'GET /setup/m': () => m, 'POST /setup/chia-se/tat': () => tra } });
+  const go = async () => { click($(root, '[data-share-off]')); await ngat(5); const b = modal(doc); assert.ok(b, 'hỏi trước khi gỡ'); click($(b, '.modal-foot .btn.danger')); await ngat(10); };
+  assert.ok(!$(root, '[data-share-left]'), 'mọi thứ khớp lựa chọn thì không có dấu'); assert.equal(txt($(root, '[data-share-off]')), 'Turn off and remove the file');
+  m = anh({ bat: false, sot: [F] }); await go();
+  assert.equal(posts(w, '/setup/chia-se/tat').length, 1);
+  assert.ok(toasts(doc).some((t) => t.includes('Sharing is off, but <b>the file</b> is still there.')), 'toast nguyên câu của cầu, đã thoát HTML');
+  assert.ok(!toasts(doc).some((t) => /was removed/.test(t)), 'chưa gỡ được thì không nói đã gỡ');
+  assert.ok(!$(root, '[data-k="sharing.on"]').checked, 'công tắc theo cài đặt đã lưu');
+  assert.ok(txt($(root, '[data-share-left]')).includes(F), 'dấu nêu đường tệp, đã thoát HTML'); assert.ok(!$(root, '[data-share-left] i'));
+  assert.equal(txt($(root, '[data-share-off]')), 'Remove the file');
+  m = anh({ bat: false, luc: null, sot: [] }); tra = { ...m, ok: true, da_xoa: true }; await go();
+  assert.equal(posts(w, '/setup/chia-se/tat').length, 2);
+  assert.ok(toasts(doc).some((t) => t.includes('Sharing is off. The shared file was removed.')));
+  assert.ok(!$(root, '[data-share-left]') && !$(root, '[data-share-off]'), 'đã gỡ thì hết dấu và hết nút');
+});
+
 test('FR-209 L2: cầu không trả lời thì pane nói không đọc được và có Try again; đọc lại được thì dựng tab', async () => {
   let ok = false;
   const { root, w } = await mountJig(fx(), { routes: { 'GET /setup/m': () => (ok ? fx() : { loi: 'Jig cannot be reached.' }) } });

@@ -217,21 +217,40 @@ def ssh_fetch_serve(x, code: str) -> None:
         p.stdout.close()
 
 
+def script_place(target: str, overwrite: bool, inside: bool) -> tuple:
+    """AC-776: (kiểm đích, đặt tệp tạm $t vào đích), chạy trên Host; kiểm đích dùng trước khi nhận và lại sau khi nhận đủ. inside: tệp của lô thư mục, không đi qua link.
+    vd: script_place('"$f"', False, False) → tên đã có thì in SSH_WAIT, thoát 4, đích giữ nguyên; chưa có thì tạo mới bằng `ln` (hỏng nếu tên đã có), Host không có hard link thì `set -C`."""
+    err = remote_run.bridge_error
+    link = f"[ ! -L {target} ] || {err('A link with this name exists on the Host. Nothing was written through it.')}; " if inside else ""
+    known = link + f"[ ! -d {target} ] || {err('A folder with this name already exists.')}; "
+    free = known + f"{{ [ ! -e {target} ] && [ ! -L {target} ]; }} || {{ echo {SSH_WAIT} >&2; exit 4; }}; "
+    failed = err("Could not write this file on the Host. Nothing was replaced.")
+    create = (f"{free}if ln -n \"$t\" {target} 2>/dev/null; then "
+              f"[ ! -d {target} ] || {{ rm -f {target}\"/${{t##*/}}\"; {err('A folder with this name already exists.')}; }}; "  # thư mục vừa hiện: ln đặt vào trong nó
+              f"else {free}(set -C; {{ exec 3> {target}; }} 2>/dev/null || exit 4; cat \"$t\" >&3 || exit 5); "
+              f"case $? in 0) ;; 5) rm -f {target}; {failed};; *) {free}{failed};; esac; fi")
+    if not overwrite:
+        return free, create
+    # Ghi đè: chép tại chỗ để giữ quyền, chủ; hỏng thì trả bản cũ, không trả được thì giữ bản lưu lại và nói tên
+    replace = (f"cp {target} \"$t.cu\" || exit 3; {link}cat \"$t\" > {target} || {{ if cat \"$t.cu\" > {target}; then echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; "
+               f"else trap 'rm -f \"$t\"' EXIT; echo \"{config.SSH_BRIDGE}Write failed. The previous version is kept in the same folder as ${{t##*/}}.cu\" >&2; fi; exit 3; }}")
+    dangling = "" if inside else f"elif [ -L {target} ]; then mv -f \"$t\" {target} || exit 3; "  # link treo: thay chính cái link
+    return known, f"{known}if [ -e {target} ]; then {replace}; {dangling}else {create}; fi"
+
+
 def script_upload_batch(root: str, path: str, n: int, overwrite: bool) -> str:
     """FR-319 (AC-755): tệp của một lô thư mục. `cd -P` vào thư mục cha rồi so `pwd -P` với gốc thật của lô (bước `tao`): thư mục cha
     hay một cấp trên nó thành symlink ra ngoài sau bước kiểm thì không ghi. Sau `cd`, mọi thao tác tính theo thư mục hiện hành (inode thật),
     nên đường đổi thành link giữa chừng cũng không kéo việc ghi ra ngoài. Tệp đích là symlink thì không ghi xuyên qua nó."""
     q = shlex.quote
     parent, _, name = path.rpartition("/")
-    check = "" if overwrite else f"[ ! -e \"$b\" ] || {{ echo {SSH_WAIT} >&2; exit 4; }}; "
+    check, place = script_place('"$b"', overwrite, True)
     return (f"g={q(root)}; b=./{q(name)}; cd -P -- {q(parent or '/')} 2>/dev/null || {remote_run.bridge_error('This folder no longer exists on the Host.')}; "
             f"case \"$(pwd -P)/\" in \"$g\"/*) ;; *) {remote_run.bridge_error('This folder now points outside the uploaded folder (a link on the Host). Nothing was written.')};; esac; "
             f"[ -w . ] || {remote_run.bridge_error('You do not have permission to write to this folder.')}; "
-            f"[ ! -L \"$b\" ] || {remote_run.bridge_error('A link with this name exists on the Host. Nothing was written through it.')}; "
-            f"[ ! -d \"$b\" ] || {remote_run.bridge_error('A folder with this name already exists.')}; {check}"
-            "t=./.fa-len.$$; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
+            f"{check}t=./.fa-len.$$; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
             f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {remote_run.bridge_error('Transfer was incomplete. The file was not changed.')}; "
-            f"if [ -e \"$b\" ]; then cp \"$b\" \"$t.cu\" || exit 3; cat \"$t\" > \"$b\" || {{ cat \"$t.cu\" > \"$b\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$b\" || exit 3; fi")
+            f"trap '' HUP PIPE TERM INT; {place}")
 
 
 def ssh_upload(x) -> dict:
@@ -248,13 +267,12 @@ def ssh_upload(x) -> dict:
     p = None
     if not error:
         q = shlex.quote(path)
-        check = "" if overwrite else f"[ ! -e {q} ] || {{ echo {SSH_WAIT} >&2; exit 4; }}; "
+        check, place = script_place('"$f"', overwrite, False)
         command = script_upload_batch(root, path, n, overwrite) if batch_code else (
             f"f={q}; d=$(dirname -- \"$f\"); [ -d \"$d\" ] && [ -w \"$d\" ] || {{ echo '{config.SSH_BRIDGE}You do not have permission to write to this folder.' >&2; exit 3; }}; "
-            f"[ ! -d \"$f\" ] || {{ echo '{config.SSH_BRIDGE}A folder with this name already exists.' >&2; exit 3; }}; {check}"
-            f"t=\"$d/.fa-len.$$\"; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
+            f"{check}t=\"$d/.fa-len.$$\"; trap 'rm -f \"$t\" \"$t.cu\"' EXIT; (set -C; : > \"$t\") || exit 3; cat > \"$t\"; "
             f"[ \"$(wc -c < \"$t\" | tr -d ' ')\" = {n} ] || {{ echo '{config.SSH_BRIDGE}Transfer was incomplete. The file was not changed.' >&2; exit 3; }}; "
-            f"if [ -e \"$f\" ]; then cp \"$f\" \"$t.cu\" || exit 3; cat \"$t\" > \"$f\" || {{ cat \"$t.cu\" > \"$f\"; echo '{config.SSH_BRIDGE}Write failed. The previous version was restored.' >&2; exit 3; }}; else mv \"$t\" \"$f\" || exit 3; fi")
+            f"trap '' HUP PIPE TERM INT; {place}")
         p = subprocess.Popen(remote_run.ssh_commands(host, command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=remote_run.clean_env())
     broken_set = p is None
     while child:

@@ -55,13 +55,20 @@ Ngoài phạm vi:
   Không cần `SUPublicEDKey` mới: `phat-hanh.sh:28` đã kiểm khoá trên Mac khớp `app/capnhat.pub` mỗi lần phát hành.
 
 ## 4. Yêu cầu chức năng
-- **FR-250 Mục menu.** Menu app có «Check for Updates…», nằm cạnh «Install Update from File…». Bấm thì Sparkle đọc appcast ở D-90.
+### FR-250 Mục menu
+Menu app có «Check for Updates…», nằm cạnh «Install Update from File…». Bấm thì Sparkle đọc appcast ở D-90.
+
   - Có bản mới: hiện hộp hỏi của Sparkle (phiên bản, ghi chú). Người dùng đồng ý thì tải, kiểm chữ ký, cài, rồi mở lại Jig.
   - Không có bản mới: hộp chuẩn của Sparkle báo đang ở bản mới nhất. Dùng UI chuẩn của Sparkle (`SPUStandardUpdaterController`), không làm hộp riêng.
   - Appcast có `<description>` lấy từ mục CHANGELOG của bản đó, để hộp hỏi có ghi chú.
-- **FR-251 Giữ dữ liệu.** Cập nhật chỉ thay Jig.app. Không sửa, không xoá dữ liệu người dùng liệt kê ở §2. Cầu đang chạy được dừng như lúc thoát app thường (`main.swift:1414-1452`), rồi khởi lại cùng bản mới.
-- **FR-252 Lỗi mạng.** Mất mạng, DNS lỗi, appcast 404 (chưa có Release), hay quá giờ: báo một câu dễ hiểu, có nút OK. App không treo, cầu vẫn chạy.
-- **FR-253 Phát hành.**
+### FR-251 Giữ dữ liệu
+Cập nhật chỉ thay Jig.app. Không sửa, không xoá dữ liệu người dùng liệt kê ở §2. Cầu đang chạy được dừng như lúc thoát app thường (`main.swift:1414-1452`), rồi khởi lại cùng bản mới.
+
+### FR-252 Lỗi mạng
+Mất mạng, DNS lỗi, appcast 404 (chưa có Release), hay quá giờ: báo một câu dễ hiểu, có nút OK. App không treo, cầu vẫn chạy.
+
+### FR-253 Phát hành
+
   - `phat-hanh.sh` ra `appcast.xml` với enclosure URL tuyệt đối `https://github.com/hphuong219/jig-app/releases/download/vX.Y.Z/Jig-X.Y.Z.zip`, kèm chữ ký EdDSA và `sparkle:version` bằng `CFBundleVersion`.
   - In sẵn lệnh `gh release upload vX.Y.Z Jig-X.Y.Z.zip appcast.xml Jig-X.Y.Z.dmg`. Vẫn ra `.jigupdate` cho đường cài từ tệp.
   - CONTRIBUTING.md §5 ghi đường mới.

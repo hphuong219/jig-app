@@ -1,8 +1,11 @@
 # PROD ở màn Secrets
 
-- 2026-12-02 [XÉT] Secrets chỉ hiện PROD khi Project khai PROD hoặc aws-env.json có khoá PROD (midnight._has_prod).
-- 2026-12-02 [XÉT] Setup › Workspaces chỉ vẽ hàng env của Project, nên Project không khai PROD (ClassForMe co_san) không gán PROD được qua Setup.
-- 2026-12-02 [XÉT] env_profile.write gộp theo khoá: khoá PROD thêm tay vào aws-env.json không bị Setup xoá. Trên Mac (02/12) chưa có khoá PROD.
-- 2026-12-15 [AC-384..386,394] Không còn phiên PROD; PROD che value: reveal một field mỗi lần, /sm/truong trả gt null. (thay bản 02-12, 03-12, 08-12)
-- 2026-12-15 [AC-385] Chép từ nguồn PROD chạy như mọi env, cả field bí mật, value đi tệp sang tệp không ra trang.
-- 2026-12-08 [XÉT] Quyền theo secret: sm_boto `list` đã gọi get_secret_value từng secret; `quyen` (simulate) trả null khi iam từ chối.
+- 2026-12-23 [AC-416] PROD hiện khi Setup đã gán profile PROD, hoặc Project có tệp PROD đã lưu. Không theo Project khai PROD. (thay bản 02-12) ⟨đọc midnight.py::_has_prod⟩
+- 2026-12-23 [AC-416] PROD không `locate`, không đoán theo tên profile. ⟨đọc midnight.py::env_map⟩
+- 2026-12-23 Setup › Workspaces luôn có hàng profile AWS PROD, kể cả Project không khai PROD. (thay bản 02-12) ⟨đọc setup.js::mapEnvs⟩
+- 2026-12-02 env_profile.write gộp theo khoá: khoá PROD thêm tay không bị Setup xoá, trừ khi Setup gửi PROD rỗng. ⟨đọc env_profile.py::write⟩
+- 2026-12-15 [AC-384, AC-386] Không còn phiên PROD. Xem value: mỗi lần một field. ⟨đọc midnight.py::reveal⟩
+- 2026-12-15 [AC-394] /sm/truong ở PROD trả `gt: null`, `an: true`, chỉ kèm số byte khi quá ngắn. ⟨đọc sm.py::sm_fields⟩
+- 2026-12-15 [AC-385] Chép từ PROD chạy như mọi env, cả field bí mật chưa Show; value đi trong cầu, không ra trang. ⟨đọc sm.js::addReady⟩
+- 2026-12-23 [AC-383] Quyền ghi: `quyen` dùng iam simulate; IAM từ chối thì `ghi: null`, Push vẫn bật kèm «Permission not checked». ⟨đọc sm_boto.py::cmd_quyen⟩
+- 2026-12-23 [AC-702] Quyền đọc: `list` gọi GetSecretValue, trừ secret không đổi so với bản nhớ (khi đó `doc` là null). (thay bản 08-12) ⟨đọc đầu tệp sm_boto.py⟩

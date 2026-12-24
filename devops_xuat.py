@@ -10,9 +10,13 @@ Tắt mặc định (FR-46): chỉ chạy khi người dùng bật trong Setup, 
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
+import shutil
+import sys
+import threading
 import time
 from pathlib import Path
 
@@ -21,6 +25,9 @@ from jig_cfg import ROOT, SKILLS
 
 OUT = Path(os.environ.get("CAU_DEVOPS_RA", "~/cfm-bmv/web-client/devops/devops.json")).expanduser()  # màn DevOps của factory-agent đọc tệp này
 SETTINGS = Path(os.environ.get("CAU_XUAT_TEP", "~/.config/fa-cau/xuat.json")).expanduser()
+TEMP_RE = re.compile(r"^devops\.(\d+)(?:\.\d+)?\.tmp$")  # tệp tạm của lượt xuất: số đầu là pid
+TEMP_MAX_AGE = 600  # giây; lượt của cầu dài nhất 60 s, cũ hơn mức này là tệp sót dù pid đã được cấp lại
+BROKEN = "broken: "  # dòng stdout báo Project không đọc được, cau/export.py đọc lại
 
 ENV_SEQUENCE = ["dev", "sit", "uat", "pt", "preprod", "prod"]
 SKILL = {"aws-sm": "aws_sm.py", "jenkins": "jenkins.py", "argo": "argo.py"}
@@ -118,47 +125,230 @@ def read_settings() -> dict:
 
 
 def write_settings(start: bool, items: list[str]) -> None:
+    """Ghi cài đặt qua tệp tạm: ghi hỏng thì ném OSError và cài đặt cũ còn nguyên.
+    vd: (True, ["pay"]) → xuat.json = {"bat": true, "du_an": ["pay"]}, quyền 600"""
     SETTINGS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(SETTINGS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"bat": start, "du_an": items}, f)
+    tmp = SETTINGS.with_name(f".{SETTINGS.name}.{os.getpid()}.{threading.get_ident()}")
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            json.dump({"bat": start, "du_an": items}, f)
+        tmp.replace(SETTINGS)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def tag_allowed_export(settings: dict) -> set[str]:
-    """Thư mục resources/ đặt theo tag Secrets của Project, không theo mã."""
-    return {p["sm_tag"] for p in du_an.all_items() if p["ma"] in settings["du_an"]}
+    """Thư mục resources/ đặt theo tag Secrets của Project, không theo mã. Danh sách Project không đọc được thì ném lỗi, không coi là đã bỏ.
+    vd: {"du_an": ["pay"]} → {"tag-pay"}"""
+    items = du_an.all_items()
+    if set(settings["du_an"]) - {p["ma"] for p in items}:
+        json.loads(du_an.file().read_text(encoding="utf-8"))
+    return {p["sm_tag"] for p in items if p["ma"] in settings["du_an"]}
+
+
+def allowed_now() -> set[str] | None:
+    """Tag được chia sẻ theo cài đặt lúc này, đọc lại từ đĩa.
+    vd: đang bật, tick Pay → {"tag-pay"}; đang tắt → None"""
+    settings = read_settings()
+    return tag_allowed_export(settings) if settings["bat"] else None
+
+
+def temp_files(directory: Path) -> list[Path]:
+    """Tệp tạm của lượt xuất trong một thư mục, không gồm tệp lạ.
+    vd: [devops.json, devops.12.tmp, khac.tmp] → [devops.12.tmp]"""
+    try:
+        return [f for f in directory.iterdir() if TEMP_RE.match(f.name)]
+    except OSError:
+        return []
+
+
+def abandoned(file: Path) -> bool:
+    """Tệp tạm không còn lượt nào giữ: pid đã hết, hoặc tệp quá TEMP_MAX_AGE.
+    vd: devops.<pid đang chạy>.tmp vừa ghi → False; devops.<pid đã hết>.tmp → True"""
+    pid = int(TEMP_RE.match(file.name).group(1))
+    try:
+        if time.time() - file.stat().st_mtime > TEMP_MAX_AGE:
+            return True
+        os.kill(pid, 0)
+    except (ProcessLookupError, OverflowError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def sweep_temp() -> None:
+    """Dọn tệp tạm bỏ lại, ở thư mục riêng của Jig và ở nơi chia sẻ. Không xoá được thì leftovers báo.
+    vd: devops.<pid đã hết>.tmp → bị xoá; devops.<pid đang chạy>.tmp, khac.tmp → còn"""
+    for f in [*temp_files(SETTINGS.parent), *temp_files(OUT.parent)]:
+        if abandoned(f):
+            try:
+                f.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def shared(raw: str) -> dict | None:
+    """Nội dung tệp ra nếu đúng khuôn do chính file này sinh.
+    vd: '{"sinh_luc": …, "skill": [], "moi_truong": []}' → dict đó; '{}' hay JSON hỏng → None"""
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) and {"sinh_luc", "skill", "moi_truong"} <= set(d) and isinstance(d["moi_truong"], list) else None
+
+
+def ours(raw: str) -> bool:
+    """Tệp do chính file này sinh, kể cả tệp ghi dở.
+    vd: tệp ra đủ hay chỉ có phần đầu của nó → True; '{}' → False"""
+    return shared(raw) is not None or raw.startswith('{\n "sinh_luc"')
+
+
+def read_shared() -> dict | None:
+    """Tệp đang chia sẻ; không có, không đọc được hay sai khuôn thì None.
+    vd: devops.json có Pay → {"moi_truong": [{"du_an": "tag-pay", …}], …}"""
+    try:
+        return shared(OUT.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+
+
+def leftovers(allowed: set[str] | None) -> list[Path]:
+    """Tệp ở nơi chia sẻ còn giữ phần không được chia sẻ. Tắt (None) thì mọi tệp do lượt xuất sinh đều tính; không đọc được cũng tính.
+    vd: tệp có Pay và Vay, allowed {"tag-pay"} → [devops.json]; allowed cả hai → []"""
+    found = []
+    for f in [*([OUT] if OUT.is_file() else []), *temp_files(OUT.parent)]:
+        try:
+            raw = f.read_text(encoding="utf-8", errors="replace")
+            if allowed is None:
+                keep = f == OUT and not ours(raw)
+            else:
+                keep = set(re.findall(r'"du_an":\s*"([^"]*)"', raw)) <= allowed
+        except FileNotFoundError:
+            continue
+        except OSError:
+            keep = False
+        if not keep:
+            found.append(f)
+    return found
+
+
+def save_shared(data: dict, still_ok=lambda: True) -> bool:
+    """Ghi tệp ra qua tệp tạm ở thư mục riêng của Jig rồi thay một lần; still_ok hỏi lại ngay trước khi thay.
+    vd: (data, lambda: True) → True, devops.json mới; (data, lambda: False) → False, devops.json như cũ"""
+    SETTINGS.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = SETTINGS.parent / f"devops.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.chmod(0o644)
+        if not still_ok():
+            return False
+        try:
+            tmp.replace(OUT)
+        except OSError as e:
+            if e.errno != errno.EXDEV:
+                raise
+            copy_over(tmp)
+        return True
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def copy_over(tmp: Path) -> None:
+    """Hai thư mục ở hai ổ thì không thay một lần được: chép đè, hỏng thì trả nội dung cũ.
+    vd: tmp ở ổ A, devops.json ở ổ B → devops.json có nội dung của tmp"""
+    old = OUT.read_bytes() if OUT.is_file() else None
+    try:
+        shutil.copyfile(tmp, OUT)
+        OUT.chmod(0o644)
+    except OSError:
+        if old is None:
+            OUT.unlink(missing_ok=True)
+        else:
+            OUT.write_bytes(old)
+        raise
+
+
+def retract() -> list[Path]:
+    """AC-777: đưa nơi chia sẻ về đúng lựa chọn hiện tại, không cần đọc dữ liệu mới; trả tệp chưa đưa về được. Đang tắt thì chỉ soát.
+    Lọc phần đã bỏ khỏi tệp ra; không ghi được bản lọc thì gỡ tệp. Không có phần nào bị bỏ thì không đụng tệp.
+    vd: tệp có Pay và Vay, chỉ còn tick Pay → tệp còn Pay, trả []"""
+    sweep_temp()
+    allowed = allowed_now()
+    if allowed is not None and OUT in leftovers(allowed):
+        data = read_shared()
+        try:
+            if data is None:
+                delete_out()
+            else:
+                save_shared({**data, "moi_truong": [e for e in data["moi_truong"] if isinstance(e, dict) and e.get("du_an") in allowed]})
+        except OSError:
+            delete_out()
+    return leftovers(allowed)
 
 
 def delete_out() -> bool:
-    """Tắt thì gỡ tệp đã xuất, kẻo tên secret cũ vẫn nằm trên trang LAN. Chỉ xoá tệp đúng khuôn do chính file này sinh."""
+    """Gỡ tệp đã xuất và tệp tạm bỏ lại. Chỉ xoá tệp do chính file này sinh, kể cả tệp ghi dở; không xoá được thì leftovers báo.
+    vd: devops.json đúng khuôn → True, tệp mất; tệp lạ, không có tệp hay không có quyền → False"""
+    sweep_temp()
     try:
-        d = json.loads(OUT.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        if not ours(OUT.read_text(encoding="utf-8", errors="replace")):
+            return False
+        OUT.unlink()
+    except OSError:
         return False
-    if not (isinstance(d, dict) and {"sinh_luc", "skill", "moi_truong"} <= set(d)):
-        return False
-    OUT.unlink()
     return True
 
 
-def main(tags: set[str]) -> None:
-    environment = []
-    for done in sorted(p for p in (ROOT / "resources").iterdir() if p.is_dir() and p.name in tags) if (ROOT / "resources").is_dir() else []:
+def read_all(tags: set[str], old: dict) -> tuple[list, list]:
+    """Đọc mọi env của các Project được chia sẻ. Env không đọc được thì giữ bản đang chia sẻ của riêng nó (nếu có) và ghi vào danh sách hỏng.
+    vd: Pay hỏng, Vay tốt, old có Pay → ([Pay cũ, Vay mới], [("tag-pay", "sit")])"""
+    found, broken = [], []
+    base = ROOT / "resources"
+    for done in sorted(p for p in base.iterdir() if p.is_dir() and p.name in tags) if base.is_dir() else []:
         for th in sorted((p for p in done.iterdir() if p.is_dir()), key=lambda p: (ENV_SEQUENCE.index(p.name) if p.name in ENV_SEQUENCE else 99, p.name)):
-            e = read_env(th, done.name)
+            try:
+                e = read_env(th, done.name)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                e = old.get((done.name, th.name))
+                broken.append((done.name, th.name))
             if e:
-                environment.append(e)
+                found.append(e)
+    return found, broken
+
+
+def broken_names(broken: list) -> list[str]:
+    """Tên người dùng thấy của các env hỏng.
+    vd: [("tag-pay", "sit")] → ["Pay (SIT)"]"""
+    name = {p["sm_tag"]: p["ten"] for p in du_an.all_items() if p["ma"] in read_settings()["du_an"]}
+    return [f"{name.get(tag, tag)} ({env.upper()})" for tag, env in broken]
+
+
+def still_shared(tags: set[str]) -> bool:
+    """Mọi tag của lượt này còn được chia sẻ không, theo cài đặt lúc này.
+    vd: {"tag-pay"} khi Pay còn tick → True; khi đã bỏ tick, hay đã tắt → False"""
+    allowed = allowed_now()
+    return allowed is not None and tags <= allowed
+
+
+def main(tags: set[str]) -> int:
+    """Một lượt xuất; trả mã thoát. AC-715: đọc lại cài đặt ngay trước khi thay tệp. AC-777: soát nơi chia sẻ ở đầu và cuối lượt.
+    vd: {"tag-pay"} → 0, devops.json có Pay; tệp của Pay hỏng → 1, stdout có 'broken: ["Pay (SIT)"]'"""
+    retract()
+    old = {(e.get("du_an"), e.get("env")): e for e in (read_shared() or {}).get("moi_truong", []) if isinstance(e, dict)}
+    environment, broken = read_all(tags, old)
     found = {"sinh_luc": iso(time.time()), "skill": [read_skill(k, v) for k, v in SKILL.items() if (SKILLS / k / "SKILL.md").is_file()], "moi_truong": environment, "upload_gan_nhat": read_plan()}
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    tmp = OUT.with_suffix(f".{os.getpid()}.tmp")  # AC-715: tệp tạm riêng mỗi tiến trình, hai lượt không ghi chồng
-    tmp.write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.chmod(0o644)
-    if not read_settings()["bat"]:  # AC-715: tắt chia sẻ giữa lượt thì không để tệp hiện lại
-        tmp.unlink(missing_ok=True)
-        print("devops: sharing was turned off. Nothing written.")
-        return
-    tmp.replace(OUT)
+    if not save_shared(found, lambda: still_shared(tags)):
+        print("devops: sharing was turned off or changed. Nothing written.")
+        return 0
+    if allowed_now() is None:  # tắt đúng lúc đang thay tệp: gỡ tệp vừa ghi
+        delete_out()
+    left = retract()
     print(f"devops: {len(found['skill'])} skills · {len(environment)} environments → {OUT}")
+    if broken:
+        print(BROKEN + json.dumps(broken_names(broken)))
+    return 1 if broken or left else 0
 
 
 if __name__ == "__main__":
@@ -168,4 +358,4 @@ if __name__ == "__main__":
     elif not has_receiver():
         print("devops: this Mac has no factory-agent DevOps page. Nothing written.")
     else:
-        main(tag_allowed_export(settings))
+        sys.exit(main(tag_allowed_export(settings)))

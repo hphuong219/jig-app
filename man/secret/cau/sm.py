@@ -41,7 +41,7 @@ COMPARE_LABEL = {  # nhóm của kiem_env → (màu, nhãn) ở Fill secrets; n�
     "bat_buoc_thieu": ("nang", "required"), "gia_tri_sai": ("nang", "invalid value"), "mac_dinh_local": ("nang", "code default only works locally"),
     "thieu_so_tham_chieu": ("nang", "set in another environment"), "bi_mat_rong": ("nang", "empty secret"), "ngoai_bat_buoc": ("vua", "required, supplied externally"),
     "nham_moi_truong": ("vua", "points to another environment"), "khong_mac_dinh": ("vua", "code reads it, no default"), "co_dieu_kien": ("", "conditionally needed"),
-    "mac_dinh": ("", "code default"), "nguon_ngoai": ("", "supplied externally"), "thua": ("", "not read by code"),
+    "mac_dinh": ("", "code default"), "nguon_ngoai": ("", "supplied externally"), "thua": ("", "Jig does not see the code reading it"),
     "bat_buoc_canh_bao": ("vua", "required by code (warning)"), "mac_dinh_local_canh_bao": ("vua", "code default only works locally (warning)"),
 }
 COMPARE_PY = os.environ.get("CAU_DOI_CHIEU_PY", str(Path(config.BRIDGE_FILE).resolve().parent / "doi_chieu_env.py"))

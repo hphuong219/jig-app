@@ -214,7 +214,7 @@ test('FR-188 (AC-281) hộp Merge một MR: chữ nguyên văn, công tắc theo
   sw[0].checked = true; sw[0].dispatchEvent(suKien('change'));
   await s.chon('Merge');
   const gui = s.goi.filter((x) => x.p === '/mr/gop');
-  assert.deepEqual(gui.map((x) => x.b), [{ pid: 101, iid: 388, sha: gui[0].b.sha, squash: true, xoa_nhanh: true, dich: 'develop' }]);
+  assert.deepEqual(gui.map((x) => x.b), [{ pid: 101, iid: 388, sha: gui[0].b.sha, squash: true, xoa_nhanh: true, pipeline: 'success', dich: 'develop' }]);
   await cho(520);
   assert.equal(s.row('bff-workshop', 388), null, 'hàng rời danh sách');
   assert.ok(s.toast().includes('Merged bff-workshop !388 into develop · squashed · source branch deleted'), s.toast().join('|'));
@@ -450,7 +450,7 @@ test('FR-135, FR-136 (AC-206, AC-207, L2, thay phần Git của tests/gop_git_ar
     assert.deepEqual([...s.$$('.gl-projs button')].map(chu), ['All projects', 'Pay', 'Tool']);
     for (const r of [pay, tl]) { const c = r.querySelector('[data-pick]'); c.checked = true; s.bam(c); }
     const bar = s.$('[data-bulk]');
-    assert.match(chu(bar), /Pick items from one project\. You ticked Pay, Tool\./);
+    assert.match(chu(bar), /Pick items from one project\. You ticked (Pay, Tool|Tool, Pay)\./);
     assert.ok(bar.querySelector('[data-b=close]').disabled && bar.querySelector('[data-b=merge]').disabled, 'hai Project: cả hai nút khoá');
     window.dispatchEvent(suKien('keydown', { key: 'Enter', metaKey: true })); await ngat();
     assert.equal(s.modal(), undefined, '⌘↵ không mở hộp khi hai Project');
@@ -754,4 +754,275 @@ test('AC-748 (P2) lượt đọc ngăn kéo cũ về sau lượt đọc lại th
   assert.match(chu(s.$('.drawer-body')), /BAN-MOI/, 'bản mới còn đó');
   assert.doesNotMatch(chu(s.$('.drawer-body')), /BAN-CU/, 'lượt cũ không vẽ đè');
   [...s.$$('.drawer-wrap')].forEach((w) => w.remove());
+});
+
+// ── AC-774: mỗi thao tác trên một hàng MR là của đúng MR đó; hai MR cùng «repo !số» thì hàng, hộp, ngăn kéo, toast nêu cả đường repo ──
+// Tầng: check. Hàng tìm theo tên trên màn, MR nhận ra bằng pid trong lời gửi; không dựa vào khoá trong mã.
+const mrNhom = (nhom, pid, o = {}) => ({ pid, repo: 'api', iid: 3, tieu_de: 'release', url: `https://gl/${nhom}/api/-/merge_requests/3`, sha: 'sha-' + pid, nguon: 'develop', dich: 'main', tac_gia: 'x', tac_gia_user: 'x', luc: new Date(Date.now() - pid * 6e4).toISOString(),
+  nhap: false, xung_dot: false, trang_thai: 'opened', squash: false, xoa_nhanh: false, thread: 0, env: null, pipeline: 'success', pipeline_id: null, nguoi_duyet: [], nguoi_duyet_user: [], can: 0, duoc: true, gop: 'mergeable', quyen_gop: true, ...o });
+const mrA = (o) => mrNhom('team-a', 101, o), mrB = (o) => mrNhom('team-b', 202, o), mrC = (o) => mrNhom('team-c', 303, o);
+const [REPO_A, REPO_B, REPO_C] = ['team-a/api', 'team-b/api', 'team-c/api'], BA_MR = () => ({ opened: [mrA(), mrB(), mrC()] });
+/** Mở màn với bảng MR theo state; đổi s.bang rồi s.quayLai() là một lượt đọc mới. vd moBang({ opened: [mrA()] }) */
+async function moBang(bang, cau = {}) {
+  const giu = { bang }; nghe.keydown = [];
+  const s = await mo({ '/git/mr/ds': (u) => ({ mr: giu.bang[new URL('http://x' + u).searchParams.get('state')] || [], nhom: 'g', toi: { user: 'khoalv', ten: 'Khoa' }, loi_repo: {}, khong_link: [], day: [] }), '/mr/gop': () => ({ ok: true }), '/git/mr/dong': () => ({ ok: true }), ...cau });
+  s.quayLai = async (moi) => { giu.bang = moi; JIG.screens.git.show(); await ngat(20); };
+  s.hang = () => [...s.$$('[data-list] .gl-row')].filter((r) => r.querySelector('.gl-repo'));
+  s.repo = () => s.hang().map((r) => chu(r.querySelector('.gl-repo')));
+  s.cua = (repo) => [...s.hang()].find((r) => chu(r.querySelector('.gl-repo')) === repo);
+  s.bamNut = async (repo, act) => { s.bam(s.cua(repo).querySelector(`[data-act=${act}]`)); await ngat(); };
+  s.tich = async (...ds) => { for (const x of ds) { const c = s.cua(x).querySelector('[data-pick]'); c.checked = true; s.bam(c); await ngat(); } };
+  s.daTich = () => [...s.hang()].filter((r) => r.classList.contains('sel')).map((r) => chu(r.querySelector('.gl-repo')));
+  s.dongY = async (nutChu) => { const g = s.modal().querySelector('[data-gate]'); if (g) { g.value = 'main'; g.oninput(); } await s.chon(nutChu); };
+  s.gui = () => s.goi.filter((x) => x.m === 'POST').flatMap((x) => x.b.muc || [x.b]).map((x) => x.pid);
+  s.xem = () => s.goi.filter((x) => x.p === '/git/mr/xem').map((x) => Number(/pid=(\d+)/.exec(x.u)[1]));
+  s.keo = () => [...s.$$('.drawer-wrap')].pop();
+  return s;
+}
+
+for (const [act, nut, dau] of [['merge', 'Merge', 'Merge'], ['close', 'Close merge request', 'Close']]) {
+  test(`AC-774 ${dau} ở từng hàng của ba MR cùng nhãn: hộp nêu và gửi đúng MR của hàng đó; chỉ hàng đó quay rồi rời`, async () => {
+    for (const [repo, pid] of [[REPO_A, 101], [REPO_C, 303], [REPO_B, 202]]) {
+      let xong; const treo = () => new Promise((r) => { xong = () => r({ ok: true }); });
+      const s = await moBang(BA_MR(), { '/mr/gop': treo, '/git/mr/dong': treo });
+      assert.deepEqual(s.repo(), [REPO_A, REPO_B, REPO_C]); await s.bamNut(repo, act);
+      assert.ok(chu(s.modal().querySelector('h2')).startsWith(`${dau} ${repo} !3`), chu(s.modal()));
+      await s.dongY(nut); assert.deepEqual(s.gui(), [pid]);
+      assert.deepEqual([...s.hang()].filter((r) => r.classList.contains('gl-busy')).map((r) => chu(r.querySelector('.gl-repo'))), [repo]);
+      if (pid !== 202) continue;
+      xong(); await cho(520); assert.deepEqual(s.repo(), [REPO_A, REPO_C]);
+    }
+  });
+}
+
+test('AC-774 lô: chỉ MR được tích mới gửi, hộp nêu từng tên; MR hỏng ở lại và còn tích, toast nêu đúng tên', async () => {
+  const s = await moBang(BA_MR(), { '/mr/gop-nhieu': () => ({ kq: [{ ok: true, pid: 202, iid: 3 }, { ok: false, pid: 303, iid: 3, loi: 'GitLab refused.' }] }) });
+  const noi = [], goc = JIG.toast; JIG.toast = (...a) => { noi.push(String(a[0]).replace(/<[^>]*>/g, '')); return goc(...a); };
+  try {
+    await s.tich(REPO_B, REPO_C); assert.deepEqual(s.daTich(), [REPO_B, REPO_C]); assert.equal(chu(s.$('.gl-bulk-n')), '2');
+    s.$('[data-bulk] [data-b=merge]').onclick(); await ngat(); assert.deepEqual([...s.modal().querySelectorAll('.gl-ul b')].map(chu), [`${REPO_B} !3`, `${REPO_C} !3`]);
+    await s.dongY('Merge 2'); await cho(520);
+    assert.deepEqual(s.gui(), [202, 303]); assert.deepEqual(s.repo(), [REPO_A, REPO_C]); assert.deepEqual(s.daTich(), [REPO_C]);
+    assert.ok(noi.includes(`${REPO_C} !3: GitLab refused.`), noi.join(' | ')); assert.ok(noi.some((x) => x.startsWith(`Merged ${REPO_B} !3 into main`)), noi.join(' | '));
+  } finally { JIG.toast = goc; }
+});
+
+test('AC-774 phím: Enter trên hàng mở ngăn kéo của MR đó; ⌘↵ chỉ gửi MR đã tích', async () => {
+  const a = await moBang(BA_MR()), r = a.cua(REPO_B); r.click = () => a.bam(r);
+  a.list().onkeydown(suKien('keydown', { key: 'Enter', target: r })); await ngat(); assert.deepEqual(a.xem(), [202]);
+  const s = await moBang(BA_MR()); await s.tich(REPO_B);
+  window.dispatchEvent(Object.assign(suKien('keydown', { key: 'Enter', metaKey: true }), { type: 'keydown' })); await ngat(); await s.dongY('Merge'); assert.deepEqual(s.gui(), [202]);
+});
+
+test('AC-774 ngăn kéo giữ đúng MR khi rời màn rồi quay lại, kể cả lúc MR đó đã rời bảng; Merge, Close trong ngăn kéo gửi MR đó', async () => {
+  for (const [sau, act, nut] of [[BA_MR(), 'merge', 'Merge'], [{ opened: [mrA()] }, 'close', 'Close merge request']]) {
+    const s = await moBang(BA_MR()); s.bam(s.cua(REPO_B).querySelector('.gl-title')); await ngat();
+    assert.ok(chu(s.keo()).startsWith(`${REPO_B} !3`), chu(s.keo())); await s.quayLai(sau); assert.deepEqual(s.xem(), [202, 202]);
+    s.keo().querySelector(`[data-d=${act}]`).click(); await ngat(); assert.match(chu(s.modal().querySelector('h2')), /team-b\/api !3/); await s.dongY(nut); assert.deepEqual(s.gui(), [202]);
+  }
+});
+
+test('AC-774 MR đã merge và MR cùng nhãn còn mở: bấm hàng ở lọc Merged mở đúng MR đã merge, không có nút Merge', async () => {
+  const s = await moBang({ opened: [mrB()], merged: [mrA({ trang_thai: 'merged' })] }); await s.loc('merged');
+  s.bam(s.cua(REPO_A).querySelector('.gl-title')); await ngat(); assert.deepEqual(s.xem(), [101]); assert.ok(!s.keo().querySelector('[data-d=merge]'));
+  await s.loc('open'); assert.deepEqual(s.repo(), [REPO_B], 'hàng còn mở cũng nêu đường repo');
+});
+
+test('AC-774 ô tích đi theo MR: MR cùng nhãn vào thay hay ở lại thì không được tích theo', async () => {
+  for (const [dau, tich, sau, con] of [[[mrA()], 'api', [mrB()], []], [[mrA(), mrB()], REPO_B, [mrA()], []], [[mrB()], 'api', [mrA(), mrB()], [REPO_B]]]) {
+    const s = await moBang({ opened: dau }); await s.tich(tich); await s.quayLai({ opened: sau }); assert.equal(s.hang().length, sau.length); assert.deepEqual(s.daTich(), con);
+  }
+});
+
+test('AC-774 tên trên màn: chỉ MR cùng nhãn mới thêm đường repo; không có link thì nêu số Project và vẫn merge được; ký tự lạ được escape', async () => {
+  for (const [ds, muon] of [
+    [[mrA({ repo: 'web' }), mrB(), mrC({ iid: 4 })], ['web', 'api', 'api']],
+    [[mrA({ url: '' })], ['api']],
+    [[mrA({ url: 'https://gl/x/core/api/-/merge_requests/3' }), mrB({ url: 'https://gl/y/core/api/-/merge_requests/3' })], ['x/core/api', 'y/core/api']],
+    [[mrA({ url: '' }), mrB({ url: '' })], ['api (project 101)', 'api (project 202)']],
+    [[mrA({ url: 'https://gl/<i>x</i>/api/-/merge_requests/3' }), mrB()], ['<i>x</i>/api', REPO_B]],
+  ]) {
+    const s = await moBang({ opened: ds }); assert.deepEqual(s.repo(), muon); assert.ok([...s.$$('[data-list] [data-act=merge]')].every((b) => !b.disabled));
+    assert.deepEqual([...s.$$('[data-pick]')].map((c) => c.getAttribute('aria-label')), muon.map((x, i) => `Select ${x} !${ds[i].iid}`));
+  }
+});
+
+test('AC-774 hai MR khác số trong cùng một repo: mỗi hàng gửi đúng số của nó, tên giữ ngắn', async () => {
+  const s = await moBang({ opened: [mrA(), mrA({ iid: 4 })] }); assert.deepEqual(s.repo(), ['api', 'api']);
+  const r = s.hang().find((x) => chu(x.querySelector('.gl-iid')) === '!4'); s.bam(r.querySelector('[data-act=close]')); await ngat(); await s.dongY('Close merge request');
+  assert.deepEqual(s.goi.filter((x) => x.m === 'POST').map((x) => [x.b.pid, x.b.iid]), [[101, 4]]);
+});
+
+test('AC-774 mở MR từ màn khác (jig-mo-muc) khi có MR cùng nhãn: mở đúng MR; MR đó không còn mở thì không mở MR kia', async () => {
+  const muc = (m) => { const st = { 'jig-mo-muc': JSON.stringify({ ...m, du_an: 'cfm', loai: 'mr', t: Date.now() }) }; window.sessionStorage = { getItem: (k) => st[k] ?? null, removeItem: (k) => { delete st[k]; } }; };
+  const bao = []; window.baoCho = (l) => bao.push(l);
+  try {
+    muc(mrB()); assert.deepEqual((await moBang(BA_MR())).xem(), [202]);
+    muc(mrB()); assert.deepEqual((await moBang({ opened: [mrA()] })).xem(), []); assert.equal(bao.length, 1); assert.match(bao[0], /is no longer open/);
+  } finally { delete window.sessionStorage; delete window.baoCho; }
+});
+
+test('AC-774 workspace nhiều Project: MR cùng nhãn gửi kèm Project của nó; một MR ở hai Project là hai hàng, không thêm đường repo', async () => {
+  const TEN = { cfm: 'CFM', pay: 'Pay' }, ham = ['gopTai', 'gopDs', 'daTen', 'daTrang', 'layDa', 'guiDa'];
+  let dang = ''; const gui = [], bang = { cfm: [mrA()], pay: [mrB()] };
+  Object.assign(globalThis, { gopTai: async () => ({}), gopDs: () => Object.entries(TEN).map(([ma, ten]) => ({ ma, ten })), daTen: (m) => TEN[m] || m, daTrang: () => 'cfm',
+    layDa: async (ma, p) => { dang = ma; return (await window.fetch(p)).json(); }, guiDa: async (ma, p, b) => { gui.push([ma, p, b.pid]); return { ok: true }; } });
+  const cau = { '/git/mr/ds': (u) => ({ mr: u.includes('opened') ? bang[dang] : [], nhom: 'g', toi: { user: 'khoalv', ten: 'Khoa' }, loi_repo: {}, khong_link: [], day: [] }) };
+  try {
+    const s = await moBang({}, cau); assert.deepEqual(s.repo(), [REPO_A, REPO_B]); await s.bamNut(REPO_B, 'close'); await s.dongY('Close merge request'); assert.deepEqual(gui, [['pay', '/git/mr/dong', 202]]);
+    bang.pay = [mrA()]; const h = await moBang({}, cau); assert.deepEqual(h.repo(), ['api', 'api']); const cuaPay = [...h.hang()].filter((r) => chu(r.querySelector('.gl-proj')) === 'Pay'); assert.equal(cuaPay.length, 1);
+    h.bam(cuaPay[0].querySelector('[data-act=close]')); await ngat(); await h.dongY('Close merge request'); assert.deepEqual(gui[1], ['pay', '/git/mr/dong', 101]);
+  } finally { ham.forEach((k) => delete globalThis[k]); }
+});
+
+// ── AC-787: lệnh Merge mang chữ pipeline đang hiện; cầu báo MR đã khác thì hàng cập nhật, bấm lại gửi cái đang hiện; ô tích giữ đúng commit ──
+// Tầng: check. Luật khoá nút không đổi (ca mergeBlock ở trên).
+const noiToast = async (f) => { const noi = [], goc = JIG.toast; JIG.toast = (...a) => { noi.push(String(a[0]).replace(/<[^>]*>/g, '')); return goc(...a); }; try { await f(noi); } finally { JIG.toast = goc; } };
+const pipeCua = (s, repo) => chu(s.cua(repo).querySelector('.gl-pipe'));
+
+test('AC-787 Merge bị từ chối vì MR đã khác lúc xem: hàng của đúng MR đó mang pipeline, commit mới; bấm lại gửi đúng cái đang hiện', async () => {
+  for (const [moi, sau] of [[{ pipeline: 'failed' }, ['sha-202', 'failed']], [{ sha: 'moi' }, ['moi', 'success']]]) {
+    let n = 0; const s = await moBang(BA_MR(), { '/mr/gop': () => (n++ ? { ok: true } : { loi: 'It changed, so nothing was merged. Review it again.', mr: mrB(moi) }) });
+    for (let i = 0; i < 2; i++) { await s.bamNut(REPO_B, 'merge'); await s.dongY('Merge'); await ngat(20); if (!i) assert.deepEqual([REPO_A, REPO_B, REPO_C].map((x) => pipeCua(s, x)), ['passed', moi.pipeline || 'passed', 'passed']); }
+    assert.deepEqual(s.goi.filter((x) => x.p === '/mr/gop').map((x) => [x.b.pid, x.b.sha, x.b.pipeline]), [[202, 'sha-202', 'success'], [202, ...sau]]);
+  }
+});
+
+test('AC-787 lô dừng giữa chừng: nói MR nào đã merge, MR nào bị từ chối kèm lý do, MR nào chưa gửi; MR đổi commit thì bỏ tích', async () => {
+  const s = await moBang(BA_MR(), { '/mr/gop-nhieu': () => ({ kq: [{ ok: true, pid: 101, iid: 3 }, { pid: 202, iid: 3, loi: 'New commits arrived.', mr: mrB({ sha: 'moi' }) }, { bo: true, pid: 303, iid: 3, loi: 'Not sent.' }] }) });
+  await noiToast(async (noi) => {
+    await s.tich(REPO_A, REPO_B, REPO_C); s.$('[data-bulk] [data-b=merge]').onclick(); await ngat(); await s.dongY('Merge 3'); await cho(520);
+    assert.ok(noi.some((x) => x.startsWith(`Merged ${REPO_A} !3`)) && noi.includes(`${REPO_B} !3: New commits arrived.`) && noi.includes(`Not sent: ${REPO_C} !3.`), noi.join(' | '));
+  });
+  assert.deepEqual(s.repo(), [REPO_B, REPO_C]); assert.deepEqual(s.daTich(), [REPO_C]);
+});
+
+test('AC-787 ô tích giữ đúng commit: lượt đọc mang commit khác thì bỏ tích MR đó và nói ra; chỉ pipeline đổi thì còn tích', async () => {
+  const s = await moBang(BA_MR()), a = s.$('[data-all]'); a.checked = true; a.onchange({ target: a }); await ngat();
+  await noiToast(async (noi) => {
+    await s.quayLai({ opened: [mrA({ pipeline: 'failed' }), mrB({ sha: 'moi' }), mrC()] });
+    assert.deepEqual(s.daTich(), [REPO_A, REPO_C]); assert.deepEqual(noi.filter((x) => /new commits arrived/.test(x)).map((x) => x.split(':')[0]), [`${REPO_B} !3`]);
+  });
+});
+
+test('AC-787 ngăn kéo đang đọc lại MR có commit mới: Merge vẫn gửi commit đang nhìn; đọc xong thì gửi commit mới', async () => {
+  for (const [doi, sha] of [[false, 'sha-202'], [true, 'moi']]) {
+    let nha = null, lan = 0; const s = await moBang(BA_MR(), { '/git/mr/xem': () => (lan++ ? new Promise((r) => { nha = () => r(MAU.xem('388')); }) : MAU.xem('388')) });
+    s.bam(s.cua(REPO_B).querySelector('.gl-title')); await ngat(); await s.quayLai({ opened: [mrA(), mrB({ sha: 'moi' }), mrC()] }); assert.ok(nha, 'ngăn kéo đang đọc lại'); if (doi) { nha(); await ngat(20); }
+    s.keo().querySelector('[data-d=merge]').click(); await ngat(); await s.dongY('Merge'); assert.deepEqual(s.goi.filter((x) => x.p === '/mr/gop').map((x) => [x.b.pid, x.b.sha]), [[202, sha]]);
+  }
+});
+
+test('AC-787 không xem được pipeline: cột ghi none, Merge vẫn mở và gửi như MR không có pipeline', async () => {
+  const s = await moBang({ opened: [mrA({ pipeline: null })] }); assert.equal(pipeCua(s, 'api'), 'none'); await s.bamNut('api', 'merge'); await s.dongY('Merge'); assert.deepEqual(s.gui(), [101]);
+});
+
+// ── AC-790 (D-132, Authority 24/12/2026: vẫn cho merge nhưng ghi rõ tình trạng pipeline): câu trong hộp Merge. Tầng: check ──
+const VAN_CHO = ' GitLab still allows this merge.';
+const CAU_HOP = { failed: 'Pipeline failed.', running: 'Pipeline running.', pending: 'Pipeline pending.', skipped: 'Pipeline skipped.', unknown: 'Pipeline status not recognized.', unread: 'Jig cannot read this pipeline.' };
+const cauHop = (s) => [...s.modal().querySelectorAll('[data-pipe]')].map(chu);
+
+const ghiChu = (s) => chu(s.$('[data-notes]')) || '';
+const bamLo = async (s, nut = 'merge') => { s.$(`[data-bulk] [data-b=${nut}]`).onclick(); await ngat(); };
+const ngheToast = async (f) => { const noi = [], goc = JIG.toast; JIG.toast = (...a) => { noi.push([String(a[0]).replace(/<[^>]*>/g, ''), a[1]]); return goc(...a); }; try { await f(noi); } finally { JIG.toast = goc; } };
+
+test('AC-787 lô hết giờ: không phải lỗi, nói MR chưa gửi; MR đó còn tích, bấm lại chỉ gửi phần còn lại; MR đổi nhánh thì hộp hiện và đòi gõ nhánh mới', () => ngheToast(async (noi) => {
+  const s = await moBang(BA_MR(), { '/mr/gop-nhieu': () => ({ het_gio: true, kq: [{ ok: true, pid: 101, iid: 3 }, { pid: 202, iid: 3, bo: true, loi: 'x' }, { pid: 303, iid: 3, bo: true, loi: 'x' }] }) });
+  await s.tich(REPO_A, REPO_B, REPO_C); await bamLo(s); await s.dongY('Merge 3'); await cho(520); await ngat(10);
+  const h = noi.find((x) => /Not sent yet/.test(x[0])); assert.ok(h && h[0].includes(REPO_B) && h[0].includes(REPO_C) && !h[0].includes(REPO_A)); assert.ok(!noi.some((x) => x[1] === 'err')); assert.deepEqual(s.daTich(), [REPO_B, REPO_C]);
+  await bamLo(s); await s.dongY('Merge 2'); await ngat(20); assert.deepEqual(s.goi.filter((x) => x.p === '/mr/gop-nhieu').at(-1).b.muc.map((x) => [x.pid, x.sha, x.dich]), [[202, 'sha-202', 'main'], [303, 'sha-303', 'main']]);
+  await cho(300); await s.quayLai({ opened: [mrB({ dich: 'develop' }), mrC()] }); await bamLo(s); const g = s.modal().querySelector('[data-gate]'); g.value = 'main'; g.oninput(); assert.ok(s.nut('Merge 2').disabled); assert.match(chu(s.modal()), /develop, main/);
+}));
+
+test('AC-787 mất câu trả lời của lệnh Merge, một MR hay cả lô: không nói hỏng, đọc lại GitLab rồi nói MR nào đã merge, MR nào còn mở', async () => {
+  for (const lo of [false, true]) await ngheToast(async (noi) => {
+    const giu = {}, dut = () => { giu.s.quayLai({ opened: [mrB(), mrC()], merged: [mrA({ trang_thai: 'merged' })] }); return Promise.reject(new TypeError('Load failed')); };
+    const s = giu.s = await moBang(BA_MR(), { '/mr/gop': dut, '/mr/gop-nhieu': dut });
+    if (lo) { await s.tich(REPO_A, REPO_B); await bamLo(s); await s.dongY('Merge 2'); } else { await s.bamNut(REPO_A, 'merge'); await s.dongY('Merge'); } await ngat(40);
+    assert.ok(!noi.some((x) => x[1] === 'err'), JSON.stringify(noi)); assert.match(ghiChu(s), /Merged: team-a\/api !3\./); if (lo) assert.match(ghiChu(s), /Still open: team-b\/api !3\./);
+    assert.deepEqual(s.daTich(), lo ? [REPO_B] : []); await s.bamNut(REPO_B, 'merge'); assert.ok(s.modal(), 'đọc lại xong thì Merge được');
+  });
+});
+
+test('AC-787 mất câu trả lời mà chưa đọc lại được: chặn Merge, Close ở hàng và thanh lô, nói phải Refresh; quay lại màn không mở khoá; Refresh đọc được thì mở', async () => {
+  let hong = false; const bang = { opened: BA_MR().opened }, ds = (u) => (hong ? { mr: [], loi: 'Cannot reach GitLab.', kieu: 'mang' } : { mr: bang[new URL('http://x' + u).searchParams.get('state')] || [], nhom: 'g', toi: { user: 'k', ten: 'K' }, loi_repo: {}, khong_link: [], day: [] });
+  const s = await moBang({}, { '/git/mr/ds': ds, '/mr/gop-nhieu': () => { hong = true; return Promise.reject(new TypeError('Load failed')); } });
+  await s.tich(REPO_A, REPO_B); await bamLo(s); await s.dongY('Merge 2'); await ngat(40); assert.match(ghiChu(s), /Not clear whether these were merged: team-a\/api !3, team-b\/api !3/); await cho(300);
+  const khoa = async () => { for (const act of ['merge', 'close']) { await s.bamNut(REPO_B, act); assert.ok(!s.modal(), act + ' ở hàng'); await bamLo(s, act); assert.ok(!s.modal(), act + ' ở thanh lô'); } };
+  hong = false; await s.quayLai({}); await ngat(20); await khoa(); await s.$('[data-act=refresh]').onclick(); await ngat(20); assert.doesNotMatch(ghiChu(s), /Not clear/); await s.bamNut(REPO_B, 'merge'); assert.ok(s.modal(), 'Refresh đọc được thì mở');
+});
+
+// Bảng ba MR cùng repo; mọi lệnh Merge, và lượt đọc bảng khi g.giu, chờ test trả lời. vd g.cho[0].ok({ kq: […] }) là câu trả lời của lệnh Merge đầu tiên
+const mrSo = (iid, o = {}) => mrA({ luc: new Date(Date.now() - iid * 6e4).toISOString(), iid, sha: 'sha-' + iid, url: `https://gl/team-a/api/-/merge_requests/${iid}`, ...o });
+async function moCho(ds = [mrSo(1), mrSo(2), mrSo(3)]) {
+  const g = { cho: [], doc: [], giu: false, bang: { opened: ds } }, treo = () => new Promise((ok, hong) => g.cho.push({ ok, hong }));
+  const s = await moBang({}, { '/mr/gop': treo, '/mr/gop-nhieu': treo, '/git/mr/ds': (u) => { const k = { mr: g.bang[new URL('http://x' + u).searchParams.get('state')] || [], nhom: 'g', toi: { user: 'k', ten: 'K' }, loi_repo: {}, khong_link: [], day: [] }; return g.giu ? new Promise((r) => g.doc.push(() => r(k))) : k; } });
+  s.so = (i) => [...s.hang()].find((r) => chu(r.querySelector('.gl-iid')) === '!' + i);
+  s.lo = async (ds2, go, nut) => { for (const i of [1, 2, 3]) { const c = s.so(i)?.querySelector('[data-pick]'); if (c && c.checked !== ds2.includes(i)) { c.checked = !c.checked; s.bam(c); } } await cho(300); await bamLo(s); if (!s.modal()) return; const o = s.modal().querySelector('[data-gate]'); o.value = go; o.oninput(); await ngat(); if (nut) await s.chon(nut); };
+  s.daGui = () => s.goi.filter((x) => x.m === 'POST').map((x) => (x.b.muc || [x.b]).map((y) => [y.iid, y.sha, y.dich]));
+  return Object.assign(s, { g });
+}
+
+test('AC-787 hộp chỉ gửi đúng commit và nhánh hộp đã hiện, dù trong lúc hộp mở lệnh trước trả về hay bảng đọc lại mang giá trị khác', async () => {
+  for (const [doi, go] of [[{ sha: 'moi' }, 'main'], [{ dich: 'develop' }, 'develop, main']]) for (const cach of ['lệnh trước trả về', 'bảng đọc lại']) {
+    const s = await moCho([mrSo(1), mrSo(2), mrSo(3, go === 'main' ? {} : { dich: 'develop' })]); await s.lo([1], 'main', 'Merge'); await s.lo([2, 3], go);
+    if (cach === 'bảng đọc lại') { s.g.bang.opened = [mrSo(1), mrSo(2, doi), mrSo(3)]; JIG.git.reload(); await ngat(20); } else { s.g.cho[0].ok({ ok: true }); await cho(500); await JIG.git.reload.call(); }
+    await s.chon('Merge 2'); assert.deepEqual(s.daGui()[1], [[2, 'sha-2', 'main'], [3, 'sha-3', go === 'main' ? 'main' : 'develop']], cach + JSON.stringify(doi));
+  }
+  const s = await moCho(); await s.lo([1, 2], 'main', 'Merge 2'); await s.lo([1, 2, 3].slice(0, 2), 'main');
+  s.g.cho[0].ok({ kq: [{ pid: 101, iid: 1, loi: 'New commits arrived.', mr: mrSo(1, { sha: 'moi', dich: 'develop' }) }, { pid: 101, iid: 2, bo: true, loi: 'x' }] }); await ngat(20); await cho(500);
+  await s.chon('Merge 2'); assert.deepEqual(s.daGui()[1], [[1, 'sha-1', 'main'], [2, 'sha-2', 'main']], 'commit, nhánh mới của câu trả lời không vào hộp đang mở');
+});
+
+test('AC-787 hộp Close đang mở mà bảng đọc lại mang commit hay nhánh khác của MR đó: không đóng, nói rõ; MR không đổi trong cùng hộp vẫn đóng', async () => {
+  for (const doi of [{ sha: 'moi' }, { dich: 'develop' }]) await ngheToast(async (noi) => {
+    const s = await moCho(); for (const i of [1, 2]) { const c = s.so(i).querySelector('[data-pick]'); c.checked = true; s.bam(c); } await bamLo(s, 'close'); s.g.bang.opened = [mrSo(1, doi), mrSo(2), mrSo(3)]; JIG.git.reload(); await ngat(20);
+    await s.chon('Close 2'); await cho(520); assert.deepEqual(s.goi.filter((x) => x.p === '/git/mr/dong').map((x) => x.b.iid), [2]); assert.ok(noi.some((x) => /^api !1: .*not closed/.test(x[0])), JSON.stringify(noi)); assert.ok(s.so(1) && !s.so(2));
+  });
+});
+
+test('AC-787 MR đang chờ GitLab thì không gửi Merge hay Close lần nữa, nói MR nào; MR khác vẫn gửi được; kết quả hai lô về ngược thứ tự vẫn đúng hàng', () => ngheToast(async (noi) => {
+  const s = await moCho(); await s.lo([1, 2], 'main', 'Merge 2'); await s.lo([2, 3], 'main', 'Merge 2'); assert.equal(s.daGui().length, 1); assert.ok(noi.some((x) => /^api !2: /.test(x[0]) && !/!3/.test(x[0])), JSON.stringify(noi)); await cho(300);
+  s.bam(s.so(1).querySelector('[data-act=close]')); await ngat(); if (s.modal()) await s.chon('Close merge request'); assert.equal(s.daGui().length, 1); await s.lo([3], 'main', 'Merge'); assert.deepEqual(s.daGui()[1].map((x) => x[0]), [3]);
+  s.g.cho[1].ok({ ok: true }); await ngat(20); await cho(500); assert.ok(!s.so(3) && s.so(1) && s.so(2)); s.g.cho[0].ok({ kq: [{ ok: true, pid: 101, iid: 1 }, { pid: 101, iid: 2, loi: 'x' }] }); await ngat(20); await cho(500); assert.ok(!s.so(1) && s.so(2));
+}));
+
+test('AC-787 mất câu trả lời khi Refresh đang chạy hay khi hộp khác đang mở: vẫn nói chưa rõ, đọc lại sau lúc mất; số liệu đọc trước đó không mở khoá; hộp mở sẵn không gửi', async () => {
+  for (const refresh of [true, false]) await ngheToast(async (noi) => {
+    const s = await moCho(); await s.lo([1, 2], 'main', 'Merge 2'); if (!refresh) await s.lo([3], 'main'); s.g.giu = true; if (refresh) { s.$('[data-act=refresh]').onclick(); await ngat(10); } const cu = s.g.doc.splice(0);
+    s.g.cho[0].hong(new TypeError('Load failed')); await ngat(20); const sau = s.g.doc.splice(0); assert.equal(sau.length, 3, 'đọc lại sau lúc mất'); assert.ok(noi.some((x) => /lost the answer/.test(x[0])));
+    if (refresh) { cu.forEach((f) => f()); await ngat(20); const h = s.so(3); if (h) { s.bam(h.querySelector('[data-act=merge]')); await ngat(); } assert.ok(!s.modal(), 'lượt đọc cũ không mở khoá'); } else await s.chon('Merge');
+    assert.equal(s.daGui().length, 1); s.g.bang = { opened: [mrSo(2), mrSo(3)], merged: [mrSo(1)] }; s.g.giu = false; sau.forEach((f) => f()); await ngat(40); await cho(300); assert.match(ghiChu(s), /api !1/); assert.match(ghiChu(s), /api !2/); s.bam(s.so(3).querySelector('[data-act=merge]')); await ngat(); assert.ok(s.modal(), 'đọc lại xong thì mở khoá');
+  });
+});
+
+test('AC-790 hộp Merge ghi tình trạng khi pipeline chưa qua, nút vẫn mở và vẫn gửi; passed thì không ghi gì; GitLab không cho thì nút khoá như cũ', async () => {
+  for (const [them, cau] of [[{ pipeline: 'success' }, ''], ...['failed', 'running', 'pending'].map((p) => [{ pipeline: p }, CAU_HOP[p] + VAN_CHO]), ...['skipped', 'unknown', 'unread'].map((v) => [{ pipeline: '', pipeline_vi: v }, CAU_HOP[v] + VAN_CHO])]) {
+    const s = await moBang({ opened: [mrA(them)] }); await s.bamNut('api', 'merge'); assert.deepEqual(cauHop(s), [cau]); await s.dongY('Merge'); assert.deepEqual(s.gui(), [101]);
+    const k = await moBang({ opened: [mrA({ ...them, gop: 'ci_must_pass' })] }); assert.ok(k.hang()[0].querySelector('[data-act=merge]').disabled);
+  }
+});
+
+test('AC-790 hàng ghi none: hộp hỏi lại đúng MR đó; không có pipeline thì im, không đọc được hay đọc lỗi thì nói; Merge không khoá lúc đang hỏi', async () => {
+  const hang = (them) => ({ mr: [{ pid: 101, iid: 3, sha: 'sha-101', ...them }] });
+  for (const [tra, cau] of [[hang({ pipeline: '' }), ''], [hang({ pipeline: '', pipeline_vi: 'unread' }), CAU_HOP.unread + VAN_CHO], [hang({ pipeline: 'failed' }), CAU_HOP.failed + VAN_CHO], [hang({ loi: 500 }), CAU_HOP.unread + VAN_CHO], [{ mr: [], loi: 'Cannot reach GitLab.' }, CAU_HOP.unread + VAN_CHO]]) {
+    let nha; const s = await moBang({ opened: [mrA({ pipeline: '' }), mrB({ repo: 'web' })] }, { '/git/mr/pipeline': () => new Promise((r) => { nha = () => r(tra); }) });
+    s.bam(s.hang()[0].querySelector('[data-act=merge]')); await ngat(); assert.deepEqual(cauHop(s), ['Checking the pipeline…']);
+    const g = s.modal().querySelector('[data-gate]'); g.value = 'main'; g.oninput(); assert.ok(!s.nut('Merge').disabled); nha(); await ngat(20); assert.deepEqual(cauHop(s), [cau]);
+    assert.deepEqual(s.goi.filter((x) => x.p === '/git/mr/pipeline').map((x) => x.u), ['/git/mr/pipeline?mr=101:3']);
+  }
+});
+
+test('AC-790 chữ gửi kèm lệnh Merge là chữ người dùng đã thấy: bấm trước khi có trả lời thì gửi none, sau khi hộp ghi failed thì gửi failed', async () => {
+  for (const [cho1, gui] of [[false, ''], [true, 'failed']]) {
+    let nha; const s = await moBang({ opened: [mrA({ pipeline: '' })] }, { '/git/mr/pipeline': () => new Promise((r) => { nha = () => r({ mr: [{ pid: 101, iid: 3, sha: 'sha-101', pipeline: 'failed' }] }); }) });
+    await s.bamNut('api', 'merge'); if (cho1) { nha(); await ngat(20); } await s.dongY('Merge'); assert.deepEqual(s.goi.filter((x) => x.p === '/mr/gop').map((x) => x.b.pipeline), [gui]);
+  }
+});
+
+test('AC-790 lô: mỗi câu ở đúng dòng của MR đó, kể cả MR cùng nhãn; các hàng none hỏi chung một lời gọi', async () => {
+  const s = await moBang({ opened: [mrA({ pipeline: 'failed' }), mrB({ pipeline: '' }), mrC({ pipeline: '' })] }, { '/git/mr/pipeline': () => ({ mr: [{ pid: 303, iid: 3, sha: 'sha-303', pipeline: 'running' }, { pid: 202, iid: 3, sha: 'sha-202', pipeline: '' }] }) });
+  await s.tich(REPO_A, REPO_B, REPO_C); s.$('[data-bulk] [data-b=merge]').onclick(); await ngat(20);
+  assert.deepEqual([...s.modal().querySelectorAll('.gl-ul li')].map((x) => [chu(x.querySelector('b')), chu(x.querySelector('[data-pipe]'))]), [[`${REPO_A} !3`, CAU_HOP.failed + VAN_CHO], [`${REPO_B} !3`, ''], [`${REPO_C} !3`, CAU_HOP.running + VAN_CHO]]);
+  assert.deepEqual(s.goi.filter((x) => x.p === '/git/mr/pipeline').map((x) => x.u), ['/git/mr/pipeline?mr=202:3,303:3']);
 });

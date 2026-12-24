@@ -1,8 +1,12 @@
 # Bộ gõ và focus trong terminal SSH
-- 2026-12-14 Người dùng gõ bằng Vietnamese (Telex) MẶC ĐỊNH của macOS, không dùng EVKey/OpenKey.
-- 2026-12-14 terminal_ime.js nuốt composition* (dòng 64-67) và keydown 229 (dòng 39): xterm không tự xoá ô nhập ẩn.
-- 2026-12-14 (tiếp) Ô nhập ẩn chỉ được xoá ở phím không phải chữ (dòng 47). Nghi vấn kẹt marked text chưa kiểm chứng.
-- 2026-12-22 [FR-312] Mất focus: từ 2.4.3 chặn khung ẩn (AC-681) và cây tệp trang cũ (AC-682). Còn hở: sh.js:909 focus cây sau khi tạo/đổi tên. PRD prd-jig-ssh-mat-focus-2026-12-16 (thay bản 14-12).
 - 2026-12-22 [AC-683] Còn báo mất focus: hỏi số bản, xin «Copy Focus Trace» (bảng lệnh) TRƯỚC khi đọc mã. Vết chỉ ở bộ nhớ, tải lại là mất.
-- 2026-12-14 [AC-372] /ssh và /ssh/tach có __CHUNG__ (nghiKiem, ngThao keydown capture → top.jigThaoTac) nhưng envDs undefined: nghiKiem trả false.
-- 2026-12-14 [AC-372] (tiếp) AC-372 không chuyển gì ở SSH. Cửa sổ tách: top là chính nó, gõ ở đó không chạm mốc của cửa sổ chính.
+- 2026-12-14 Người dùng gõ bằng Vietnamese (Telex) MẶC ĐỊNH của macOS, không dùng EVKey/OpenKey.
+- 2026-12-14 terminal_ime.js nuốt composition* và keydown 229: xterm không tự xoá ô nhập ẩn ⟨đọc terminal_ime.js::keydown⟩
+- 2026-12-14 Ô nhập ẩn chỉ được xoá ở phím không phải chữ ⟨đọc terminal_ime.js::keydown⟩. Kẹt marked text là nghi vấn ⟨đoán⟩
+- 2026-12-22 [FR-312] Từ 2.4.3 đã chặn khung ẩn (AC-681) và cây tệp trang cũ (AC-682). PRD prd-jig-ssh-mat-focus-2026-12-16. Còn lỗi chờ duyệt, xem danh sách của Authority.
+- 2026-12-14 [AC-372] Hẹn kiểm của shell không chuyển gì ở /ssh và /ssh/tach (thiếu envDs nên nghiKiem trả false). Gõ ở cửa sổ tách không chạm mốc của cửa sổ chính.
+- 2026-12-24 [AC-791] keepFocus (ui/jig.js) tự đưa con trỏ sang ô nhập terminal khác khi ô cũ bị gỡ: bỏ x.focus() chưa đủ, phải note() chỗ trung tính ⟨đã đo⟩
+- 2026-12-24 [AC-791] Gọi focus() ở màn SSH phải kèm document.hasFocus(): không thì giật phím của màn khác hay bảng lệnh. Thử trong iframe có app/phim.js ⟨đã đo⟩
+- 2026-12-24 [AC-791] Quyết định lead: tab mất thì sang tab cùng Host; sang Host khác thì không đặt con trỏ, có câu báo, bấm mới gõ được.
+- 2026-12-24 [AC-791] Quyết định lead: người dùng tự sang tab khác lúc chờ nối thì Host nối xong không kéo màn. Thêm đường đổi `cur` do người dùng thì xoá expectNew.
+- 2026-12-24 [AC-791] Màn tự lấy con trỏ: chỉ khi nó ở body hay ô nhập terminal; đang trong .backdrop thì không đụng cả note() (Khung app đo).

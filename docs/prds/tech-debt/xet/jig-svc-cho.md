@@ -13,7 +13,7 @@ Ngày 2026-12-22, nhánh `release/2.4.4`. Chỉ đọc mã, không chạy app ha
 **AC đề xuất (AC-C1):** MR merge hoặc đóng thành công từ Waiting không hiện lại ở danh sách, số tab GitLab, rail và Dock cho tới khi một lượt đọc không còn MR đó.
 - Cách làm: tập `GL_DONE` theo `mrKey`; `glSend` thêm khoá **trước** `leave`; `apply` lọc `k.mr` theo `GL_DONE` (cả nhánh `gErr` `:111`); xoá khoá khi một lượt đọc không lỗi GitLab không còn MR đó (như `DONE` ở `:115`). Thêm khoá đang gửi vào `C.sending` để poller tạm dừng trong lúc gửi.
 - **Falsifier** (cjs, giả cầu, trong `man/cho/tests/cho_midnight.test.cjs` — QC viết): `/cho/doc` trả chậm danh sách có `!3`, trả về **sau** khi `/cho/mr/gop` trả `{ok:true}` → hàng `!3` xuất hiện lại hoặc số rail tăng lại = đỏ. Phụ: lượt đọc kế không còn `!3` rồi lượt sau lại có `!3` (MR đóng được mở lại trên web) → phải hiện lại (không giấu vĩnh viễn).
-- Ca biên giữ: GitLab lỗi (`gErr`) không xoá `GL_DONE`; Merge lỗi (bad) không vào tập; đổi Workspace/Project vẫn đúng vì khoá theo `repo !iid`.
+- Ca biên giữ: GitLab lỗi (`gErr`) không xoá `GL_DONE`; Merge lỗi (bad) không vào tập. Một ca biên nữa đã gỡ khỏi đây. (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 1.)
 - **Cỡ S.** Chỉ `man/cho/trang/cho.js`. Không chạm lõi, chủ khác hay stack.
 
 ## 2. Approve MR từ Waiting thiếu `gl.drop_pages()`
@@ -35,7 +35,7 @@ Ngày 2026-12-22, nhánh `release/2.4.4`. Chỉ đọc mã, không chạy app ha
 | `POST /duyet/nhieu` kèm `hanh_dong` (qua `/cho/duyet/nhieu`, `cho.js:431`) | Waiting | **GIỮ** |
 | `GET /cho-toi` | `shell.html:868` (số theo workspace ở menu) | **GIỮ** |
 
-**Q-F còn cần không:** Q-F (`approve.py:55-56`, `OLD_ROUTE_PROD`) chỉ tồn tại để chặn các route trên. Gỡ route thì Q-F hết đối tượng; Authority cần chốt thu hồi Q-F. Thêm lý do nên gỡ: chặn đang so `env == 'PROD'`, còn Waiting coi «PROD» là `cum == 'prod'` (gồm PREPROD uses=prod, AC-376). Nếu `jk.pending()` (`nguon/jenkins/client.py:444`) trả được build PREPROD cụm prod thì `/duyet` duyệt nó mà không gõ env — **nghi, chưa xác minh** (tùy `cho-duyet` của jenkins_cfm đọc cụm nào).
+**Q-F còn cần không:** Q-F (`approve.py:55-56`, `OLD_ROUTE_PROD`) chỉ tồn tại để chặn các route trên. Gỡ route thì Q-F hết đối tượng; Authority cần chốt thu hồi Q-F. Có thêm lý do nên gỡ sớm. (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 4.)
 
 **AC đề xuất (AC-C2):** Cầu không còn `GET /thay-doi`, `GET /cho-duyet`, `POST /duyet`, `POST /duyet/tu-choi` và bí danh `/cho/*` của chúng; `POST /duyet/nhieu` (và `/cho/duyet/nhieu`) thiếu `hanh_dong` trả lỗi, không gọi Jenkins. `/cho-toi`, `/cho/doc`, `/cho/duyet/nhieu` kèm `hanh_dong`, `/cho/mr/*` như cũ.
 - **Falsifier:** POST `/duyet` hoặc `/cho/duyet` với mã đúng và build UAT hợp lệ mà cầu chạy `answer` (Jenkins giả nhận POST input) = đỏ; GET `/thay-doi` trả 200 có `commit` = đỏ; Waiting Approve theo lô qua `/cho/duyet/nhieu` không còn POST tới Jenkins = đỏ (hồi quy); menu workspace của shell mất số = đỏ.

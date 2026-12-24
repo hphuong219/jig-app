@@ -1,34 +1,40 @@
 # Bộ não jig-svc-secret
 
 ## Phản xạ
-- Shield check chạy trên .203; test lẻ và e2e chạy trên Mac qua mac-check.sh → thu.md
-- Không `git commit` tạm trong lệnh ssh sang Mac (guard_commit chặn) → bay.md
-- Phiên LÀM chỉ dùng aws/boto3 giả, không gọi AWS thật → quyet-dinh.md, thu.md
+- khi vừa được gọi, việc gì cũng vậy → đọc «Đang dở»; dòng nào còn chờ thì hỏi lại ở dòng đầu báo cáo (T4 từng nằm từ 01/12 tới 24/12)
+- khi giao xong bản sửa theo lời than → tôi là người khởi động: gửi BA đúng điều đã hứa; chưa có câu trả lời thì ghi «chưa biết» vào «Đang dở»
+- khi cầm phiếu QC ĐẠT → đọc mục «chưa kiểm» trước, trả lời từng mục, hỏi «ĐẠT này không thấy được cái gì?» (phiếu AC-770 trôi qua đúng chỗ đó)
+- khi sắp bàn giao → chạy phép tĩnh, `bat_bien.py` và test của tệp vừa sửa, ghi kết quả (sm.py 809/800 dòng làm check dài đỏ 23/12) → thu.md
+- khi sửa bộ quét env → đếm theo từng service, và đếm cả «còn sót gì» trên mã thật, không chỉ «key cũ không đổi» (AC-770: sót 28 key, Authority thấy trước) → bay.md
+- khi đổi cách vẽ một hộp hay bảng → chụp ảnh ở cửa sổ rộng và hẹp, với tên dài (AC-779: 31 ca xanh mà hai key trông giống hệt nhau) → thu.md
+- khi bàn giao cần dữ liệu thật → ghi đường dẫn tệp thật, không tả lại (AC-770: QC dựng DocCo khác dạng thật, vẫn ĐẠT) → thu.md
+- Chỉ dùng aws/boto3 giả, không gọi AWS thật → quyet-dinh.md
 - Trong body JIG.modal dùng data-r, không bao giờ data-i → bay.md
-- dom_gia: click không nổi bọt, setTimeout cần await cho(30), disabled null → bay.md
-- Test có đồng hồ: dừng vòng dò trong t.after → bay.md
-- Thêm subprocess/Thread/dict module ở nguon/aws: báo trước ở PLAN (pham_vi.py) → bay.md
-- Gỡ hằng hay tệp trang: rg tests/ toàn repo, chạy từng lệnh target check → bay.md
-- Nguồn gán env→profile là env_profile theo workspace, không phải Project → hop-dong.md
-- Đổi sso.session_ok/sts/forget là phá hợp đồng với vo → hop-dong.md
-- Activity view chỉ hiện kiểu trong STATUS_KIND của vo → hop-dong.md
-- PROD: không còn phiên; value che, chép tệp sang tệp → prod.md
-- Hold to reveal đã bỏ (D-GH-4); đừng dựng lại → quyet-dinh.md
-- Song song boto theo profile cùng sso-session: làm mới token một lần trước pool → bay.md
-- Đổi kiem_env: đo trước/sau trên 12 repo đã kéo, key cũ không được đổi → bay.md
+- Thêm subprocess, Thread, dict hay Lock cấp module: báo lead từ PLAN để khai pham-vi.md → bay.md
+- Gỡ hằng, route hay tệp trang: `rg` tên đó trong tests/ và units.toml toàn repo trước → bay.md
+- Đọc AWS: nhiều Session boto thì `_am_token` chạy trước pool; muốn đọc mới thật thì `delete_buffer` trước `runner.memo(new=True)` → bay.md
+- env→profile lấy từ env_profile theo workspace; Setup đã gán thì chỉ theo Setup → hop-dong.md
+- Đổi `sso.session_ok`, `sts`, `forget`, hay thêm loại thao tác vào Activity: phải có vo trong cùng đợt → hop-dong.md
+- PROD: không có phiên, value che, xem từng field, chép đi từ tệp sang tệp → prod.md
 
 ## Chỉ mục
-- `quyet-dinh.md` — quyết định Authority/lead còn hiệu lực; mở trước khi đề xuất AC.
-- `bay.md` — bẫy dom_gia, trang, test toàn repo, môi trường; mở mọi phiên LÀM.
-- `hop-dong.md` — hợp đồng với Setup, vo, loi (env_profile, sso, STATUS_KIND, CHUA_GOI); mở khi sửa chỗ chủ khác dựa vào.
-- `thu.md` — chạy test ở đâu, lệnh e2e/đo 1:1, aws giả, dữ liệu thật; mở trước khi chạy test.
-- `prod.md` — PROD hiện ở Secrets khi nào, che value, chép, quyền; mở khi việc chạm PROD.
-- `nhat-ky.md` — hàng chờ ghi thô; gộp khi quá 30 dòng.
+- Khi sắp báo một con số đẹp, bàn giao, hay có người nói mình sai → `so-va-cham.md`
+- Khi sắp kết luận «đủ», «không có», «đúng hết», hay phải chọn giữa hai cách → `goc-nhin.md`
+- Khi đề xuất AC, hay lời người dùng có vẻ trái điều đã chốt → `quyet-dinh.md`
+- Khi sửa mã ở bất cứ tệp nào của màn → `bay.md`
+- Khi đụng sso, env_profile, route `/sm/*` hay nhật ký thao tác → `hop-dong.md`
+- Khi việc có chữ PROD → `prod.md`
+- Khi tự kiểm trước bàn giao, hay cần mã thật để đo → `thu.md`
+- Khi test DOM giả đỏ khó hiểu, chạy e2e trên Mac, đo 1:1, làm trong worktree → `thu-vien.md`
+- `nhat-ky.md`: hàng chờ ghi thô, gộp cuối phiên.
 
 ## Đang dở
-- [?] 2026-12-21 [S-1] Chờ Authority đo AWS có xoay vòng refresh token SSO không (bước trong /tmp/jig-svc-secret-xet.md); quyết AC-S1.
-- [?] 2026-12-01 [D-76 T4] Setup gán một phần env thì chỉ theo Setup (AC-293) — Authority chưa quyết; có thể còn áp vào Midnight.
-- [?] 2026-12-01 [D-76 PROD] locate PROD chạy nền khi Project khai PROD mà Setup chưa gán — chưa quyết; có thể còn áp vào Midnight.
-- [?] 2026-12-08 Q-S1..Q-S4 chờ Authority; mã 15-12 cho thấy đã chốt (null khi iam từ chối, AC-385, AC-394, AC-392) → hỏi lead rồi xoá.
-- [?] 2026-12-03 [D-GH-4 A4] gate PROD cho chép field thường và /sm/truong ĐỂ SAU; AC-385/AC-394 có vẻ đã thay → hỏi lead rồi xoá.
-- [?] 2026-12-23 [AC-771] marketplace-web còn sót MKT_TEMP_STORE_ROUTE, MARKETPLACE_S9_GALLERY_MAX_* (tham số `env = process.env`, hàm bọc web); đã báo lead, chờ quyết.
+Dạng: việc · chờ ai · từ ngày nào. Nghe trả lời thì xoá ngay.
+- Mở màn Secrets phải chờ 2–3 giây, chưa biết vì sao · chờ BA chuyển lời Authority: lúc chờ đang nhìn thấy gì · từ 24/12
+- Việc trên: 24/12 Authority gật cho đo một lần, chỉ đọc, trên máy của mình; chưa gật sửa. Đừng tin số từ AWS giả · chờ Authority chạy lệnh đo · từ 24/12 → ../retro-ban-goc/do-secrets/
+- Có lỗi chờ duyệt, xem danh sách của Authority · chờ Authority · từ 23/12
+- [AC-779] QC ĐẠT 24/12; phần bổ sung về ô ma trận đã làm, chưa commit · chờ QC kiểm phần bổ sung · từ 24/12
+- [2.4.9] hẹn: câu «compared with» lặp ở từng dòng hộp dán; «missing» của key khác biến mất sau khi đẩy · chờ lead mở AC · từ 24/12
+- [AC-780] QC trả về 24/12, đã làm lại theo luật «chắc chắn mới ghi Has default», chưa commit · chờ QC kiểm lượt hai · từ 24/12
+- [2.4.9] hẹn: năm key cũ của admin-console-web bị nhắc thừa ở Review; key cũ của Go chưa đo chiều «Has default» sai · chờ lead mở AC · từ 24/12
+- [AC-788] hẹn 2.4.9 · chờ Authority gật · từ 24/12, chi tiết lead giữ ngoài repo

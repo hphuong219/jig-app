@@ -13,7 +13,8 @@ G=/tmp/jig-e2e-$CONG; D=$G/src; T=$G/t; SOCK=jig-thu-e2e-$CONG; TM=/opt/homebrew
 rm -rf "$G"; mkdir -p "$D" "$T/dk" "$T/tm" "$T/nha" "$T/tool"; chmod 700 "$T/dk"
 rsync -a --exclude .git --exclude node_modules --exclude __pycache__ --exclude build "$NGUON/" "$D/"
 PS=()
-don() { TMUX_TMPDIR="$T/tm" "$TM" -L "$SOCK" kill-server >/dev/null 2>&1; TMUX_TMPDIR="$T/htm" "$TM" -L jig kill-server >/dev/null 2>&1; for p in "${PS[@]}"; do kill "$p" 2>/dev/null; done; pkill -f "$G/" 2>/dev/null; sleep 0.3; rm -rf "$G"; }
+# Thư mục htm chỉ có khi GIU=1. Thiếu nó thì tmux rơi về socket thật (-L jig) của người dùng, nên phải kiểm có thư mục rồi mới tắt.
+don() { TMUX_TMPDIR="$T/tm" "$TM" -L "$SOCK" kill-server >/dev/null 2>&1; [ -d "$T/htm" ] && TMUX_TMPDIR="$T/htm" "$TM" -L jig kill-server >/dev/null 2>&1; for p in "${PS[@]}"; do kill "$p" 2>/dev/null; done; pkill -f "$G/" 2>/dev/null; sleep 0.3; rm -rf "$G"; }
 trap don EXIT
 ssh-keygen -q -t ed25519 -N '' -f "$T/khoa"; ssh-keygen -q -t ed25519 -N '' -f "$T/host"; cp "$T/khoa.pub" "$T/auth"; chmod 600 "$T/auth"
 SP=$((30000 + RANDOM % 20000))

@@ -7,11 +7,14 @@ set -u
 D="$(cd "$(dirname "$0")/.." && pwd)"
 T=$(mktemp -d /tmp/jig-tn.XXXXXX); case "$T" in /tmp/jig-tn.*) ;; *) exit 3;; esac
 TM=/opt/homebrew/bin/tmux
+mkdir -m 700 "$T/tm" || exit 3  # trước trap và trước khi mở cầu: TMUX_TMPDIR trỏ chỗ không có thì tmux dùng socket fa-cau thật
 PS=()
-don() { TMUX_TMPDIR="$T/tm" "$TM" -L fa-cau kill-server >/dev/null 2>&1; /usr/bin/ssh -F "$T/cfg" -o ControlPath="$T/dk/%n" -O exit thu >/dev/null 2>&1; for p in "${PS[@]}"; do kill "$p" 2>/dev/null; done; sleep 0.3; rm -rf "$T"; }
+# Tắt tmux thử theo đường socket (-S): không có socket thử thì không gọi tmux. Không dùng -L ở đây: nó rơi về server thật của người dùng.
+tat_tmux() { local s; for s in "$T"/tm/tmux-*/fa-cau; do [ -S "$s" ] && "$TM" -S "$s" kill-server >/dev/null 2>&1; done; true; }
+don() { tat_tmux; /usr/bin/ssh -F "$T/cfg" -o ControlPath="$T/dk/%n" -O exit thu >/dev/null 2>&1; for p in "${PS[@]}"; do kill "$p" 2>/dev/null; done; sleep 0.3; rm -rf "$T"; }
 trap don EXIT
 ssh-keygen -q -t ed25519 -N '' -f "$T/khoa"; ssh-keygen -q -t ed25519 -N '' -f "$T/host"
-cp "$T/khoa.pub" "$T/auth"; chmod 600 "$T/auth"; mkdir -m 700 "$T/dk" "$T/h" "$T/tm"
+cp "$T/khoa.pub" "$T/auth"; chmod 600 "$T/auth"; mkdir -m 700 "$T/dk" "$T/h"
 SP=$((30000 + RANDOM % 20000))
 printf 'Port %s\nListenAddress 127.0.0.1\nHostKey %s/host\nAuthorizedKeysFile %s/auth\nPidFile %s/sshd.pid\nUsePAM no\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nSetEnv HOME=%s/h\n' "$SP" "$T" "$T" "$T" "$T" > "$T/sshd"
 /usr/sbin/sshd -f "$T/sshd" -D -e 2> "$T/sshd.log" & PS+=($!)

@@ -1,39 +1,16 @@
-# Nhật ký thô (chưa xếp)
-- 2026-12-15 [tuyet-dong] PRD tuyết đọng Frost ở docs/prds/prd-jig-frost-tuyet-dong-2026-12-15 (AC-668/669, FR-307/308, một chủ vo, cỡ M), nhánh feat/frost-tuyet-set; chờ Q1. «Frost 0 px so mốc» là AC-660/D-S12 của Storm, không phải FR-305. AC-663..667 đã dùng ở feat/ssh-gitlab-login-2.4.1.
-- 2026-12-15 [tuyet-dong] Bẫy: khung_storm:525-527 (AC-660) chỉ cho khung_midnight.test.cjs khác mốc 09a9a18 đúng dòng :451 → test mới phải ở tệp riêng. Thêm khoá giao diện phải sửa giao_dien:58, khung_storm:71/:102/:516, khung_midnight:451.
-- 2026-12-15 [tuyet-dong] Q1 DUYỆT «duyệt, theo đề xuất» Q-T1..T6: AC-660 0 px chỉ ràng đợt Storm; icon sparkle; nút hiện ngay; snow_dong mặc định TẮT; không lệnh bật/tắt. Lead ghi M-ST21 §9 PRD midnight. Plan+Stack (không đổi) chờ Q2.
-- 2026-12-15 Hook guard_commit bắt chữ «commit -a» trong lệnh Bash (kể cả trong heredoc) → viết tệp có chữ đó bằng Write.
-- 2026-12-15 [tuyet-dong] Q2 DUYỆT «duyệt, làm đi».
-- 2026-12-15 [tuyet-dong] Authority hỏi vì sao ẩn ở SSH; sau khi nghe 3 hướng (ẩn / đè mỏng / đệm đáy cùng ssh) chọn «giữ ẩn ở SSH». Authority «xong AC-669 thì commit để rồi push».
-- 2026-12-15 [tuyet-dong][đóng] AC-668..671 xong (8c41b38, 1405d7d, 441b18b, dc8cc61). QA Chromium trang tĩnh; chưa thử app Mac/⌘⇧P. Nút dùng icon('sparkle') trong module (chon_host.test.cjs:195 ghim data-ico rail), data-tip thay title. CSS không có đơn vị min (15min bị bỏ → 900s).
-- 2026-12-15 [tuyet-dong v2] AC-676..678 xong trên feat/frost-tuyet-dong-2.4.1 (22aa389, f4fafb2, 5023925): canvas heightmap, ẩn khi co-nen, bồi theo bông. QA Chromium tĩnh; chưa thử WKWebView (boxShadow/getAnimations có lùi ngẫu nhiên), Git .gl-bulk trên Mac (Q-T12). Chưa mang về feat/frost-tuyet-set. gh chưa đăng nhập → Authority «push lên là đc», không PR.
-- 2026-12-21 [review-2.4.4] Kết luận «không chặn phát hành» bị phiên 3d bác: review chỉ đọc gắn «nghi» cho hồi quy thật (J-P1, S-1, L-R1). Trước khi xếp mức, hỏi chủ: hồi quy so origin/main không, tái hiện được không.
-- 2026-12-21 [review-2.4.4] Authority «làm theo bảng»: AC-730..735 ĐẠT, commit 08e4e00/1e94ce1 trên release/2.4.4, chưa push. QC CHECK cuối đang chạy.
-- 2026-12-21 Agent isolation=worktree tạo từ main (không từ nhánh hiện tại) và guard_twin chặn sửa tệp có bản ở worktree khác → chủ phải reset; gộp bằng patch rồi gỡ worktree. Lần sau làm thẳng cây chính nếu không chung tệp.
-- 2026-12-21 Để 2.4.5: C-P1 (cho), Jenkins lượt nền 403 tạm ngừng cụm (Authority chọn hành vi), S-2, drawer Why? câu cũ 10 s (chạm setup), nhánh probe e2e_gop_cau; PRD cau/dem.py.
-- 2026-12-21 Chờ Authority: sm_sso_mot_lan_that.py vào danh sách test phát hành?; đo (b) AWS refreshToken dùng lại; e2e Mac Git/Argo/Setup/Waiting/Jenkins/Secrets.
-- 2026-12-21 [2.4.4] Authority «phát hành 2.4.4» sau khi lead hỏi rõ: vượt e2e Mac, AC-717, loi-jenkins-argo, đo AWS (AC-732). Giao jig-svc-loi; PR #39 giữ DRAFT, không merge.
-- 2026-12-21 [AC-732] Authority: đưa man/secret/tests/sm_sso_mot_lan_that.py (botocore thật) vào test phát hành — giao QC sau khi phát hành 2.4.4 xong.
-- 2026-12-21 Authority: KHÔNG còn máy .203. Mọi việc chạy trên Mac (/Users/phuonglh/jig-app). Ghi chú cũ về .203, mac-check.sh, mac.py «chạy từ .203» đã hết đúng; mac.py (mồ côi) còn ssh qua tailscale ssh_config.
-- 2026-12-21 Tech-debt nay ở docs/prds/tech-debt.md (Authority: «còn lại đưa vào tech-debt»). AC-736 xong 186bd4d, đã push. Không phát hành 2.4.5 vì sau v2.4.4 không đổi mã app.
-- 2026-12-22 [tech-debt] Authority «theo đề xuất hết, giao mồ côi cho qc»: 12 AC (737..746,748,750). chu.py không có trên Mac → sửa chu.toml tay ([qc] tep), chưa sinh lại.
-- 2026-12-22 [tech-debt] Vòng KHÔNG ĐẠT đều do luật chung, không do hành vi: L3 luong_cau (ghi thẳng runner.memory), FR-215 ranh_gioi (màn nạp màn), AC-201 pham_vi (hằng viết hoa bị sửa / biến module chưa có dòng). Dặn chủ ba luật này trong lời giao LÀM.
-- 2026-12-22 [tech-debt] Hợp đồng Git→Waiting: gl.drop_gen(code) (nguon/gitlab/client.py), board.py chụp trước khi đọc. Hook guard_chu chặn LÀM chủ chưa XÉT trong phiên (ssh).
-- 2026-12-22 [2.4.5] Phát hành v2.4.5 (6d04caa, Latest) gồm AC-737..748, 750. Keychain jig-ky chỉ mở được qua tty → Authority tự chạy ./phat-hanh.sh, lead tag + push tag (CI tạo draft) + gh release upload 4 tệp + --draft=false --latest.
-- 2026-12-22 [2.4.5] Authority chạy phat-hanh.sh khi AC đang sửa dở → bản dựng chụp mã chưa QC. Lần sau: dặn rõ «đợi báo rồi mới chạy», và kiểm bản dựng bằng cmp với cây đã commit trước khi tag.
-- 2026-12-22 [PRD] sj_dau đòi FR là tiêu đề `### FR-n` trong prd.md và unit có `title`; tiêu đề commit phải viết rời từng mã AC (AC-751..762 chỉ tính hai đầu).
-- 2026-12-22 [2.4.6] Authority «Làm đi»: Upload Folder chưa tải tệp ẩn, báo rõ (AC-763); hạn Phiên SSH AC-764..767 (FR-324), giữ 4 giờ từ lúc mở. Dừng phát hành tới khi test xong.
-- 2026-12-22 FR-320..323 đã bị nhánh feat/theme-autumn dùng; cấp mã phải grep cả nhánh remote (git grep trên macOS không hiểu \b).
-- 2026-12-22 [2.4.6] Kiểm Biome (định dạng) TRƯỚC khi chạy e2e: shield check đỏ vì một dòng phien.js, sửa xong 6 biên bản e2e mất hiệu lực, phải chạy lại. Cổng phat-hanh phải chạy với --tu <commit bump bản trước>, mặc định lấy chính commit bump mới làm mốc.
-- 2026-12-22 [2.4.6] Công bố 17:15 (tag v2.4.6 = fbc2bf0) theo lời Authority «push đi», CHƯA có xác nhận thử tay (Upload Folder, kéo thả, Extend, ⌘C, Telex); cổng còn ✗ e2e trang 1.22, giao, ký.
-- 2026-12-23 [AC-769] Authority đưa jig-app.tar.gz (không .git, không dotfile, mất quyền chạy): so với git bằng index tạm + write-tree, chỉ lấy tệp đổi nội dung thật (sh.js sanitize). Nhánh release/2.4.7 từ main 241ab6a; xoá spike/ và worktree jig-v230..243. Repo jig-app chỉ cho squash merge → nhánh sau cắt từ main mới. guard_commit đòi shield check xanh TRƯỚC commit.
-- 2026-12-23 [2.4.7] Authority «ok» thứ tự: sửa test AC-456 → bump + shield check → jig-fork thử link _blank → push + PR → Authority ký → công bố. CI main đỏ là chập chờn (AC-456), không phải đỏ mọi lần.
-- 2026-12-23 [2.4.7] Authority: phát hành khẩn, chỉ test phạm vi nhỏ, không e2e; cho chạy shield check một lượt rồi phát hành. Gộp AC-769 (bảo mật md) + AC-770..772 (Compare). .env.example không được commit trong repo ClassForMe → không dùng làm nguồn env. jig-fork đã có bản sửa để Authority thử.
-- 2026-12-23 [2.4.7] shield check đỏ lần 1 vì sm.py 809 dòng (AC-128 trần 800): chạy tests/bat_bien.py và ranh_gioi.py (vài giây) TRƯỚC check dài. Tách sang man/secret/cau/key_moi.py. Authority ký trước khi check xanh nên phải ký lại.
-- 2026-12-23 [2.4.7] Công bố 15:38 (tag v2.4.7 = 11fd856), PR vào main. RETRO theo lời Authority (trễ hẹn nhiều lần): (1) bat_bien, ranh_gioi, biome TRƯỚC check dài; (2) một bản một check dài; (3) QC vào từ đầu nêu chỗ dễ hỏng, có quyền chặn; (4) sửa Compare phải thử trên mã thật 12 repo; (5) nhờ ký MỘT lần, khi check đã xanh; hẹn giờ phải kèm điều kiện; (6) chờ Authority: brew install make (macOS make 3.81 buộc -j1, máy 14 nhân).
-- 2026-12-23 [retro] Buổi retro thật 3 vòng, 11 agent; bản gốc ~/Downloads/jig-retro-2026-12-23 (ngoài repo). Phiếu: rào ký trong phat-hanh.sh và «đo trước khi viết mã» đều 11/11, cả 11 người xếp trong ba việc đầu. Team xin làm 3 việc trước, đo rồi mới thêm.
-- 2026-12-23 [retro] (sửa ý 22-23/12) guard_commit so hash cây, không đếm commit: chốt mọi tệp kể cả trí nhớ, check một lượt, rồi tách nhiều commit trên đúng cây đó.
-- 2026-12-23 [retro] Lead áp dụng ngay: chốt danh sách AC trước khi hẹn giờ; thêm AC sau khi bump VERSION thì hỏi Authority «ra ngay hay chờ» kèm giờ mới; mở PR để CI xong rồi mới ký; phiếu XÉT ghi «đã đo» hay «đoán».
-- 2026-12-23 [retro] Chờ Authority: đổi luật «chủ màn không chạy test» (15/12 trong đợt gitlab-login cấm chạy, 08/12 cho chạy test đơn vị); phương án B được 11/11 chọn.
-- 2026-12-23 [retro] Authority: KHÔNG được chặn việc gấp bằng CI/check, cần làn hot-fix (docs/retro/2026-12-23-jig-2.4.5-den-2.4.7.md, chưa duyệt). Tạm dừng vì hết token; thiếu bài vòng 5 của secret, vo, api.
-- 2026-12-23 [retro] Repo jig-app CÔNG KHAI: lỗi chưa vá không ghi vào repo, kể cả trí nhớ; đọc v5/ ở ~/Downloads/jig-retro-2026-12-23 rồi xin Authority duyệt sửa.
+# Nhật ký thô (chưa xếp) và hàng thư chờ chuyển
+
+## Thư chờ chuyển
+Đã lọc 24/12: chỉ còn điều mà trí nhớ của agent nhận vẫn ghi là đang chờ. Gọi agent nào thì dán dòng của nó, agent sửa trí nhớ xong thì xoá dòng ở đây. «#n» là số trong `../retro-ban-goc/cho-authority.md`.
+- 2026-12-24 → qc: AC-782: Lõi nhận, áp sau khi commit 2.4.8. AC-783: sửa năm chỗ Lõi nêu trước khi áp. Test chập chờn: AC-785. Gỡ AC-391 và bộ lái e2e trang 1.22: bạn gỡ, cùng AC-785; không kịp thì 2.4.9.
+- 2026-12-24 → qc: e2e AC-717, 732, 516: Authority chạy trên Mac trước khi ký 2.4.8. Ca capnhat_mang chạm keychain thật: không chạy; 2.4.9 đổi sang keychain tạm.
+- 2026-12-24 → qc: nối PRD AC-405, 747: xong. Đếm lỗi sau ĐẠT: dùng cột có sẵn ở «Số đo» của retro. CI 2.4.7: chưa xem được, máy này không vào GitHub.
+- 2026-12-24 → qc: kỹ năng: xét sau khi 2.4.8 ra. Bản đồ test: chỉ thêm dòng cho tệp 2.4.8 chạm, phần còn lại 2.4.9. M-ST20: đã xong cùng AC-777.
+- 2026-12-24 → secret: phần lỗi (#6): hẹn 2.4.9. D-76 T4, S-6: giữ. S-5, AC-732 phần b: bỏ. AC-779, AC-780: ĐẠT, đã khai đơn vị.
+- 2026-12-24 → jenkins: đọc quyền Jenkins PROD (#18): Authority gật thử một lần, chờ họ chụp màn. Đo drawer Trigger: bỏ.
+- 2026-12-24 → git: năm câu và `skipped` của AC-790: nhận cả. Ngăn kéo ghi «No pipeline»: hẹn 2.4.9.
+- 2026-12-24 → cho: số 28, 29: Authority gật, 2.4.9. Hai điều ở bàn giao AC-786: «MR 3 of 20» hẹn 2.4.9; nút khoá sau merge là lỗi của bản vá, sửa trong 2.4.8.
+- 2026-12-24 → ssh: AC-675 (#17): đưa Authority 24/12, gật; chờ họ chạy trên Mac.
+- 2026-12-24 → loi: check song song (AC-784): chuyển sang 2.4.9. AC-782, 783: áp sau khi commit 2.4.8, như bạn đề nghị; QC sửa năm chỗ rồi bạn đọc lại.
+
+## Ghi thô

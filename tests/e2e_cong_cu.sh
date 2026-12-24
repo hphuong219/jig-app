@@ -10,13 +10,16 @@ D="$(cd "$(dirname "$0")/.." && pwd)"
 PY=/opt/homebrew/bin/python3; NODE=/opt/homebrew/bin/node; TM=/opt/homebrew/bin/tmux; TTYD=/opt/homebrew/bin/ttyd
 mkdir -p /tmp/jigC
 T=$(mktemp -d /tmp/jigC/e2e.XXXXXX); case "$T" in /tmp/jigC/e2e.*) ;; *) exit 3;; esac
+mkdir -m 700 "$T/tm" || exit 3  # trước trap và trước khi mở cầu: TMUX_TMPDIR trỏ chỗ không có thì tmux dùng socket fa-cau thật
 THAT=~/.config/fa-cau/cong-cu.json; TRUOC=$(stat -f %m "$THAT" 2>/dev/null || echo khong)
 PC=""; PS=""; PG=""
 dung_cau() { [ -n "$PC" ] && { kill "$PC" 2>/dev/null; for i in $(seq 1 30); do kill -0 "$PC" 2>/dev/null || break; sleep 0.1; done; kill -9 "$PC" 2>/dev/null; }; PC=""; }
+# Tắt tmux thử theo đường socket (-S): không có socket thử thì không gọi tmux. Không dùng -L ở đây: nó rơi về server thật của người dùng.
+tat_tmux() { local s; for s in "$T"/tm/tmux-*/fa-cau; do [ -S "$s" ] && "$TM" -S "$s" kill-server 2>/dev/null; done; true; }
 don() {
   dung_cau
   for p in $PG $PS; do kill "$p" 2>/dev/null; done
-  TMUX_TMPDIR="$T/tm" "$TM" -L fa-cau kill-server 2>/dev/null
+  tat_tmux
   /usr/bin/ssh -F "$T/cfg" -o ControlPath="$T/dk/%n" -O exit thu >/dev/null 2>&1
   sleep 0.3; rm -rf "$T"
 }
@@ -25,7 +28,7 @@ hong=0
 kiem() { if [ "$2" = 0 ]; then echo "ok   AC-170 $1"; else echo "HONG AC-170 $1${3:+  ($3)}"; hong=$((hong + 1)); fi; }
 
 # sshd thử chỉ nghe loopback, khoá tạo riêng cho lần chạy này
-mkdir -m 700 "$T/h" "$T/dk" "$T/tm" "$T/h2"
+mkdir -m 700 "$T/h" "$T/dk" "$T/h2"
 ssh-keygen -q -t ed25519 -N '' -f "$T/khoa"; ssh-keygen -q -t ed25519 -N '' -f "$T/host"; cp "$T/khoa.pub" "$T/auth"; chmod 600 "$T/auth"
 printf 'Port 8492\nListenAddress 127.0.0.1\nHostKey %s/host\nAuthorizedKeysFile %s/auth\nPidFile %s/sshd.pid\nUsePAM no\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' "$T" "$T" "$T" > "$T/sshd"
 /usr/sbin/sshd -f "$T/sshd" -D -e 2> "$T/sshd.log" & PS=$!
@@ -56,13 +59,13 @@ kiem "cache trong HOME thử có tmux, ttyd do người dùng đặt kèm lúc �
 
 # Mở lại cầu: không nhập lại
 dung_cau
-TMUX_TMPDIR="$T/tm" "$TM" -L fa-cau kill-server 2>/dev/null
+tat_tmux
 chay_cau "$T/h" CAU_CONG_CU_THU_MUC=/usr/bin:/bin CAU_CONG_CU_SHELL= || { echo "HONG cầu không lên lần hai"; exit 1; }
 T="$T" TM="$TM" TTYD="$TTYD" "$NODE" "$D/tests/e2e_cong_cu.cjs" pha2; kiem "mở lại cầu: Setup vẫn có đường đã đặt, SSH mở được" $?
 
 # Lượt hai: login shell thật của macOS, không biến, không nhập. .zprofile thêm /opt/homebrew/bin như brew shellenv.
 dung_cau
-TMUX_TMPDIR="$T/tm" "$TM" -L fa-cau kill-server 2>/dev/null
+tat_tmux
 printf 'export PATH=/opt/homebrew/bin:$PATH\n' > "$T/h2/.zprofile"
 chay_cau "$T/h2" CAU_CONG_CU_THU_MUC=/usr/bin:/bin SHELL=/bin/zsh || { echo "HONG cầu không lên lượt hai"; exit 1; }
 for i in $(seq 1 40); do [ -f "$T/h2/cong-cu.json" ] && break; sleep 0.25; done

@@ -39,6 +39,73 @@ Nếu chủ báo việc chạm lõi, chạm chủ khác, cần đổi stack, ho�
 Bảng này sinh từ `.shield/chu.toml` bằng `python3 ../shield/chu.py sinh --goc .`.
 <!-- chu.py:het -->
 
+## Cách làm từ bản sau 2.4.7 (viết tay — ngoài khối chu.py sinh)
+Authority duyệt 23/12/2026, sau retro 2.4.5 → 2.4.7. Mục này **thắng** mọi chỗ còn ghi khác, gồm câu «chủ màn không chạy test» trong khối trên, trong `.claude/agents/jig/*.md` và trong trí nhớ agent. Lead chép phần liên quan vào mỗi lời giao.
+
+### 0. BA làm rõ yêu cầu trước (`jig-svc-ba`, từ 23/12/2026)
+| Agent | Vai | Người dùng hay nói |
+|---|---|---|
+| `jig-svc-ba` | Senior BA: tìm nhu cầu thật, làm rõ yêu cầu, giữ phạm vi, xếp nhu cầu người dùng, hỏi lại sau khi ra bản | tính năng mới, muốn đổi, «đang chậm», «khó dùng», «chưa ổn», «thêm … đi» |
+
+- **Trước khi gọi chủ màn:** gọi BA, đề bài có dòng `Kiểu: LÀM RÕ`, nguyên lời Authority và đường dẫn PRD cũ liên quan nếu có. BA trả tối đa 3 câu hỏi; lead chuyển **nguyên văn**, chờ trả lời, rồi mới XÉT. BA viết `yeu-cau.md`; lead không viết phần mục tiêu và người dùng của PRD nữa, chỉ dẫn sang đó.
+- **BA và lead bàn thẳng với nhau** (Authority 23/12). Câu nào hai bên tự gỡ được từ hồ sơ thì tự chọn và ghi là giả định; chỉ đưa Authority phương án đã thống nhất, kèm tối đa một câu mà chọn sai thì hỏng cả bản.
+- **Trong khi làm:** muốn thêm, bớt hay đổi điều đã chốt thì gọi BA kiểu `GIỮ PHẠM VI`, Authority chốt.
+- **Sau khi ra bản:** gọi BA kiểu `HỎI LẠI` cho từng yêu cầu của bản đó.
+- **Trước mỗi bản:** gọi BA kiểu `XẾP NHU CẦU`; BA đưa 3 nhu cầu nên làm trước, Authority chọn. Nợ kỹ thuật và lỗi do lead gom với chủ màn, đưa Authority riêng; không giao BA. Không có vai PO riêng: Authority là người quyết sản phẩm.
+- **Bỏ qua BA** khi Authority nói hot-fix, hoặc lỗi đã rõ và có cách tái hiện.
+
+### 1. Rõ trước khi viết mã
+- Báo cáo XÉT và plan có mục `Giả định:`. Mỗi điều ghi một trong ba: `đã đo` (cách đo, con số), `đã đọc` (`tệp:dòng`), `đoán`.
+- Còn điều `đoán` mà AC dựa vào thì **chưa gọi LÀM**. Chủ màn đo bằng script nháp ngoài repo; không đo được thì lead hỏi Authority.
+- Trước LÀM, kể cả làn nhanh, lead gọi `jig-svc-qc` kiểu `XÉT — LẬP PHIẾU TEST`, đề bài gồm nguyên lời Authority và báo cáo XÉT.
+- QC tự chọn hai ca từ mục «Tình huống thật» trong `yeu-cau.md` (không có thì từ lời Authority) **trước khi** đọc gợi ý của chủ màn; ít nhất một ca trên dữ liệu thật, ghi đường dẫn. Không có dữ liệu thật thì báo lead, không tự ghi ĐẠT cho ca đó.
+
+### 2. Chủ màn tự kiểm trước bàn giao
+- Chủ màn **chạy, không viết, không sửa** test:
+  - luôn chạy `make check-tinh`, `tests/bat_bien.py`, `tests/ranh_gioi.py`, `tests/luong_cau.py`; chạm cầu thì thêm `tests/pham_vi.py`;
+  - chạy test có sẵn gắn với tệp vừa sửa: tra `scope` trong `.shield/units.toml` và `docs/qc/ban-do-test.md`.
+- Không chạy e2e, `shield.py check`, app hay hệ thật.
+- Đỏ thì sửa xong mới bàn giao; vẫn ghi kết quả lượt đầu.
+- Bàn giao tối đa 20 dòng: tệp đã đổi, hành vi đổi, kết quả tự kiểm, chỗ chưa chắc hay ngoại lệ, đường dẫn dữ liệu thật.
+- QC vẫn kiểm độc lập và quyết ĐẠT. Nếu chỉ trượt phép tĩnh thì sửa xong QC chạy lại đúng phép đó, không kiểm lại cả AC.
+
+### 3. Không để điều treo
+- Nhận bàn giao hay phiếu QC, lead quyết ngay từng «ngoại lệ», «chưa chắc», «chưa kiểm»: `làm` (mở AC), `bỏ` (lý do) hay `hẹn <bản>`. Có ngoại lệ với luật thì quyết xong mới chuyển QC.
+- Việc chạm vai khác ghi trong báo cáo cuối phiên, không cất trong trí nhớ riêng.
+- Mục «Đang dở» giữ hai loại (Authority duyệt đổi 24/12/2026): điều đã `hẹn`, kèm số bản; và điều đang chờ trả lời, mỗi điều một dòng, ghi chờ ai, từ ngày nào. Nghe trả lời thì xoá ngay. Quá hai bản thì lead đưa Authority chọn làm hay bỏ.
+- Repo công khai: lỗi chưa vá không ghi chi tiết ở đây, kể cả trong trí nhớ.
+
+### 4. Sau mỗi retro, từng agent dựng lại thư viện trí nhớ
+Lead gọi mỗi agent một phiên riêng, kiểu `XÉT — DỰNG THƯ VIỆN`. Agent chỉ ghi thư mục nhớ của chính mình; lead tự làm phần của lead. Mục đích là cải tiến cách làm việc, không phải soát mã hay tìm lỗi.
+1. **Học:** tối đa 3 bài học từ retro, vào `## Phản xạ`, dạng `khi <tình huống> → <việc phải làm> (<ca thật>)`.
+2. **Lọc:** hai dòng trái nhau thì giữ một; dòng ngờ là cũ thì gắn `[?]`. **Không soi mã trong phiên này**: dòng `[?]` được đối chiếu khi có AC chạm tới nó.
+3. **Xếp:** `## Chỉ mục` viết theo tình huống («khi sửa X thì mở Y»). `nhat-ky.md` gộp hết vào tệp chủ đề.
+4. **Cất:** điều đã vá hay hiếm dùng mà còn có thể cần thì chuyển sang `thu-vien.md`, mỗi dòng ghi `mở khi …`. Tệp này không tự nạp. `jig-svc-ssh`, `jig-svc-qc` giữ `thu-vien.json` cho cạnh của `nao.py`.
+5. **Xoá:** việc đã xong, điều đã có trong mã, git hay PRD.
+
+Trần: `MEMORY.md` tối đa 80 dòng và 8 KB, Phản xạ tối đa 15 điều, mỗi dòng dưới 200 ký tự. Báo cáo ghi số trước và sau, cùng danh sách điều còn mở để lead chọn làm, bỏ hay hẹn.
+
+### 5. Sổ va chạm (Authority duyệt 24/12/2026)
+Mỗi agent có tên giữ `so-va-cham.md` trong thư mục nhớ của mình, và chỉ chính nó được ghi. Một va chạm là một lần mình tin một điều, rồi thực tế, Authority hay đồng đội cho thấy khác đi. Ghi ba ý: tôi đã đoán gì; thực tế ra sao, ai nói; lần sau tôi làm khác đi thế nào.
+- **Chỉ ghi chuyện có thật và có người hay kết quả nói lại.** Tự nghĩ ra thì không ghi. Đoán đúng ở chỗ khó cũng ghi được. Không có gì thì để trống.
+- **Lead mang kết quả về:** có lời Authority, phiếu QC hay lời đồng đội về việc của agent nào thì chuyển nguyên văn cho agent đó, để nó tự ghi. Không ghi hộ.
+- **Kỹ năng riêng chỉ viết khi một kiểu sai đã lặp lại trong sổ** (từ hai lần). `goc-nhin.md` chỉ sửa khi sổ có dòng mới làm mình đổi ý.
+- **Gặp lại tình huống cũ** thì ghi thêm vào đúng mục đó: ngày, đã làm khác chưa, kết quả ra sao. Ba bản liền không có dòng gặp lại nào thì lead hỏi sổ này có còn được mở không.
+- Quá 12 va chạm thì gộp các lần cùng kiểu làm một, giữ số lần và ngày. Sổ không tự nạp; `MEMORY.md` có một dòng nói khi nào mở.
+- `jig-svc-ssh`, `jig-svc-qc`: nguyên nhân lỗi vẫn ghi ở `mang.json`, không chép sang sổ.
+
+### 6. Đội chốt ở retro 24/12/2026 (Authority duyệt cùng ngày)
+- **Xong là khi người than nói đã hết.** Việc sửa theo một lời than mà chưa hỏi được thì ghi «chưa biết». Giao xong, chủ màn gửi BA điều đã hứa; BA hỏi «hết chưa».
+- **Câu hỏi về cách dùng gửi Authority đi qua BA**, mỗi lần một câu, trả lời chuyển nguyên văn cho người cần. Câu hỏi để chẩn đoán lỗi thì không phải xếp hàng.
+- **Hỏi vai khác:** cách làm cần tệp hay hành vi của vai khác thì ghi ở phiếu, cuối báo cáo, một dòng `Hỏi <vai>: …`. Lead chuyển nguyên văn và mang câu trả lời về, không trả lời thay. Chưa có trả lời thì chưa viết mã phần đó.
+- **Điều đã báo phải có hồi âm:** trước khi bản kế bắt đầu, lead trả lời từng điều đã báo từ 23/12: `làm`, `bỏ` hay `hẹn <bản>`; điều chờ Authority thì ghi đã đưa chưa, ngày nào.
+- **Ai nêu thì giữ** tới khi nghe trả lời; chưa nghe thì lần được gọi kế tiếp hỏi lại ở dòng đầu báo cáo.
+- **Phiếu QC ĐẠT còn mục «ghi nhận» hay «chưa kiểm»:** lead gửi phiếu cho chủ màn đọc và trả lời một câu trước khi đóng AC.
+- **Từ sau buổi này tới khi ra bản kế**, đội không tự thêm sổ, luật hay loại tệp mới, trừ khi Authority yêu cầu. Luật cũ đang sai thì vẫn sửa.
+
+### Đo
+Sau mỗi bản, lead điền một dòng ở mục «Số đo» của `docs/retro/2026-12-23-jig-2.4.5-den-2.4.7.md`. Sau ba bản, điều nào không làm số giảm thì bỏ.
+
 ## Bộ não của agent (bản thử, viết tay — ngoài khối chu.py sinh)
 Áp cho `jig-svc-ssh`, `jig-svc-qc` và `general-purpose`, thêm vào các bước XÉT, LÀM, KIỂM ở trên. Việc nhỏ và rõ (đổi chữ, một lệnh) thì bỏ qua mục này.
 

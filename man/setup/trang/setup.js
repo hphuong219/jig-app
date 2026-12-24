@@ -358,13 +358,14 @@ const PANES = {
       `<div class="st-railtools">${railOrder().map((id) => `<label class="st-railtool" draggable="true" data-rail="${id}">${RAIL_ICO[id]()}<span>${RAIL_NAME[id]}</span><input type="checkbox" class="switch" data-k="tools.rail.${id}" aria-label="Show ${RAIL_NAME[id]} on the rail"></label>`).join('')}</div>`) + `</div>`,
 
   sharing: () => {
-    const x = M.xuat, wsOf = (ma) => M.ws.ds.filter((w) => w.du_an.includes(ma)).map((w) => w.ten).join(', ');
+    const x = M.xuat, sot = x.sot || [], wsOf = (ma) => M.ws.ds.filter((w) => w.du_an.includes(ma)).map((w) => w.ten).join(', ');
     return `<div class="st-stack stagger">` + sec('Share with the DevOps page', 'This Mac has the factory-agent DevOps page. When sharing is on, Jig writes secret names, field names and counts of the ticked projects after each Fetch or Save.',
       `<div class="callout"><span>${icon('alert')}</span><span>That page has no sign-in: anyone on the network can read these <b>names</b>. Secret <b>values</b> are never shared.</span></div>
       ${toggle('sharing.on', 'Share secret names with the DevOps page', `Writes to <code>${esc(x.tep)}</code>`)}
       <div class="st-share-list" data-share-list><div class="st-mini-h">Projects to share</div>${M.du_an_ds.map((p) => `<label class="st-share"><input type="checkbox" class="check" data-k="sharing.p.${esc(p.ma)}"><span class="dot" style="background:${wsColor(p.mau)}"></span><b>${esc(p.ten)}</b><span class="faint">${esc(wsOf(p.ma))}</span></label>`).join('')}</div>
-      <div class="st-share-last faint st-small">${icon('clock')} Last written: ${x.luc == null ? 'never' : esc(JIG.ago(x.luc))}</div>`,
-      x.bat ? '<button class="btn sm ghost" data-share-off>Turn off and remove the file</button>' : '') + `</div>`;
+      <div class="st-share-last faint st-small">${icon('clock')} Last written: ${x.luc == null ? 'never' : esc(JIG.ago(x.luc))}</div>${sot.length ? `
+      <div class="callout err" data-share-left><span>${icon('alert')}</span><span>Secret names you stopped sharing may still be in ${sot.map((f) => `<code>${esc(f)}</code>`).join(', ')}. ${x.bat ? 'Jig tries again after each Fetch or Save. You can also delete it yourself.' : 'Try to remove it again, or delete it yourself.'}</span></div>` : ''}`, // AC-777
+      x.bat || sot.length ? `<button class="btn sm ghost" data-share-off>${x.bat ? 'Turn off and remove the file' : 'Remove the file'}</button>` : '') + `</div>`;
   },
 };
 // ── Theme (PRD theme Frost 2026-12-14: D-F2, D-F6, M-ST19; PRD theme Storm 2026-12-15: D-S2, AC-655, M-ST20). Tên, mô tả từ cầu (_themes của
@@ -730,9 +731,10 @@ const WIRE = {
     const on = b.querySelector('[data-k="sharing.on"]'), sync = () => b.querySelector('[data-share-list]').classList.toggle('off', !on.checked); // theo nháp, chưa cần Save
     on.addEventListener('input', sync); on.addEventListener('change', sync); sync();
     b.querySelector('[data-share-off]')?.addEventListener('click', async () => {
-      if (!await JIG.confirm({ title: 'Turn off sharing?', body: '<p>Jig stops writing secret names for the DevOps page and removes the file it wrote.</p>', confirm: 'Turn off and remove the file', danger: true })) return;
+      if (!await JIG.confirm(M.xuat.bat ? { title: 'Turn off sharing?', body: '<p>Jig stops writing secret names for the DevOps page and removes the file it wrote.</p>', confirm: 'Turn off and remove the file', danger: true }
+        : { title: 'Remove the shared file?', body: '<p>Sharing is already off. Jig will try to remove the file it wrote for the DevOps page.</p>', confirm: 'Remove the file', danger: true })) return;
       const r = await JIG.post('/setup/chia-se/tat', {});
-      if (r.loi) { JIG.toast(esc(r.loi), 'err'); return; }
+      if (r.loi) { JIG.toast(esc(r.loi), 'err'); if (await load()) draw(); return; } // AC-777: cài đặt có thể đã tắt dù còn tệp, đọc lại cho đúng
       ['sharing.on', ...M.du_an_ds.map((p) => 'sharing.p.' + p.ma)].forEach((k) => delete S.draft[k]);
       take(r); draw(); JIG.toast(r.da_xoa ? 'Sharing is off. The shared file was removed.' : 'Sharing is off.', 'info');
     });

@@ -3,7 +3,7 @@
 // Không nhập hộ tài khoản, không in token, không đụng devops.env. Hồ sơ Chrome riêng giữ phiên Microsoft nên lần sau thường không phải gõ lại.
 const fs = require('fs'), path = require('path');
 // Đường dự phòng, chỉ dùng khi bấm «Dùng cửa sổ riêng». Cần playwright-core: đặt CAU_PLAYWRIGHT hoặc `npm i playwright-core` trong thư mục này.
-const { chromium } = require(process.env.CAU_PLAYWRIGHT || (fs.existsSync(path.join(__dirname, 'node_modules/playwright-core')) ? path.join(__dirname, 'node_modules/playwright-core') : process.env.HOME + '/cfm-bmv/bug-sheet/node_modules/playwright-core'));
+const { chromium } = require(process.env.CAU_PLAYWRIGHT || path.join(__dirname, 'node_modules/playwright-core'));
 const URL_ARGO = (process.env.ARGO_URL || 'https://argocd.int.nonprod.tooling.authenticeducationhub.com').replace(/\/$/, '');
 const TEP = process.env.CAU_ARGO_TOKEN || process.env.HOME + '/.config/fa-cau/argo-nonprod.token';
 const HO_SO = process.env.CAU_ARGO_PROFILE || process.env.HOME + '/.config/fa-cau/chrome-argo';

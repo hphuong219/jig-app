@@ -13,7 +13,7 @@ from pathlib import Path
 import du_an
 
 from cau import activity, config
-from nguon.aws.client import own as own_secret
+from nguon.aws.client import key_of, own as own_secret
 
 
 # FR-103: ma trận kiểm env cho tab Overview. Mỗi env lấy kết quả Compare with code mới nhất (fill_compare: build hay main, cái nào so sau);
@@ -146,9 +146,22 @@ def note_pushed(env: str, services: list) -> None:
         state_write(k)
 
 
+def in_file(env: str, repo: str) -> dict | None:
+    """Field của một service trong tệp làm việc → có value hay không, không trả value; không đọc được tệp thì None. vd: {"A": "x", "B": ""} → {"A": True, "B": False}"""
+    try:
+        items = json.loads((config.ROOT / "resources" / du_an.tag() / env / f"aws_secrets_{env}.json").read_text(encoding="utf-8"))
+        return {f: bool(str("" if v is None else v).strip()) for e in items if key_of(e["secret_key"]) == repo and isinstance(e.get("secret_value"), dict) for f, v in e["secret_value"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def push_mark(k: dict, env: str, repo: str, compared: str) -> dict:
     out = {}
     pending = (k["chua_day"].get(env) or {}).get(repo)
+    now_in = in_file(env, repo) if pending else None
+    if now_in is not None:  # AC-779: tệp quyết, không theo giờ so: key không còn trong tệp thì không phải «đã lưu»; key đang trống thì lượt so nói thiếu là thiếu thật
+        pending = [f for f in pending if f in now_in]
+        out["trong"] = [f for f in pending if not now_in[f]]
     if pending:
         out["chua_day"] = pending
     pushed = (k["da_day"].get(env) or {}).get(repo)

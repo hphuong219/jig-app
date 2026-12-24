@@ -225,4 +225,4 @@ Các câu hỏi đưa Authority lần lượt, mỗi lần một nhóm.
 ## 7. Ngoài phạm vi
 - Cấp quyền ở Jenkins, Argo, AWS IAM và Keycloak là việc quản trị.
 - FR-228, FR-229, FR-231 có PRD riêng và giữ nguyên.
-- Lỗi sẵn có, chưa mở AC: `STATUS_KIND` ở Activity thiếu `reveal`, `compare-env`, `paste-fill`, `unapprove-mr`, `close-mr`, nên các dòng này được ghi nhưng Activity không hiện.
+- Lỗi sẵn có ở Activity, chưa mở AC, chủ jig-svc-vo. (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 6, phần Khung app.)

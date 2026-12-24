@@ -1,2 +1,13 @@
 # Thử và test ở Waiting
-- 2026-12-08 Authority: phiên plan/implement không chạy test/app/e2e; Authority tự chạy ở TEST phiên khác.
+- 2026-12-23 Luật mới (thay bản 08-12): tự chạy make check-tinh, tests/bat_bien.py, ranh_gioi.py, luong_cau.py; chạm cầu thêm pham_vi.py. ⟨đọc CLAUDE.md⟩
+- 2026-12-23 Không chạy e2e, shield.py check, app hay hệ thật; không viết, không sửa test. ⟨đọc CLAUDE.md⟩
+- 2026-12-23 Sửa cho.js → man/cho/tests/cho_midnight.test.cjs (0,5 s). Sửa cầu → man/cho/tests/cho_duyet.py (12 s). ⟨đọc qc/AC-739⟩
+- 2026-12-23 Sửa board.py hay đệm GitLab → thêm tests/git_quen_waiting.py (2,6 s); waiting.py → tests/cho_toi.py (0,3 s). ⟨đọc qc/AC-750⟩
+- 2026-12-23 Cả màn: python3 tests/chay_test.py --man cho (86 s). ⟨đọc qc/AC-738⟩
+- 2026-12-24 (thay bản 22-12) Test đỏ khi chủ khác đang sửa cùng cây: đọc dòng lỗi xem tệp của ai, chạy lại, rồi chạy bản chép có tệp của họ ở HEAD (2 lần gặp).
+- 2026-12-08 [AC-376] Đo 1:1 jk-prod (trang_thai.cjs) cần prod san_sang; thiếu quyen.submit thì hàng vẫn bật nhưng thêm chữ «Permission not checked». ⟨đọc prodGate⟩
+- 2026-12-24 Chạy cho_midnight ở bản chép: cần man/cho, ui/, tests/dom_gia.cjs và app/main.swift; thiếu tệp cuối thì ca số trên Dock đỏ oan.
+- 2026-12-24 make check-tinh chạy trọn được trên máy Linux (đã có biome 2.6.4).
+- 2026-12-24 Đo trang thật nối cầu thật theo đồng hồ giả: bộ của QC và ca-786d/do.py ở retro-ban-goc/nhap-nham-mr/waiting (ngoài repo); trọn bộ mất chừng 8 phút.
+- 2026-12-24 Đo tràn chữ không cần app: trang tĩnh ghép ui.css với cho.css, Chromium headless ở ~/.cache/ms-playwright. Không thay được WebKit.
+- 2026-12-24 Thử cầu tới tận GitLab giả: man/git/tests/gia_gitlab.py (mo_cau, dat_gitlab, ghi) với POST /cho/mr/gop; cầu và tiến trình con là thật.

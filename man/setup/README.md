@@ -25,7 +25,7 @@ Appearance · Tools · Sharing (hash `#setup/<tab>`, nhớ tab, ↑ ↓ Home End
 | Security | mã (`config.CODE_FILE`, mtime là Last changed), `confirm.CODE_PLACES` (M-ST12), cờ về env thấp khi rảnh của `setup.json` (`ve_thap`, `idle_min`; `GET /setup/nghi`, AC-393; tệp phiên cũ chỉ đọc một lần để chuyển cờ; khối Production bỏ ở AC-365, phiên PROD gỡ ở AC-367) | Save: `setup.json` `remember` (0, 5, 15, 60 phút như prototype, FR-212; chưa chọn = 15 phút như prototype, không còn 4 giờ cố định của 1.22), `idle_min`, `ve_thap`; áp vào `codes.REMEMBER_SECONDS` lúc cầu mở và sau Save |
 | Appearance | `jig-giao-dien` (localStorage của 1.22, shell, SSH, API, app Mac đọc) | áp ngay, không qua Save; `motion` cho `body.st-calm` (FR-170); Reset chỉ Terminal (M-ST6), toast và cỡ terminal theo prototype (D-13); theme khác Midnight chọn được khi có `ui/theme/<id>.css` và lõi có `JIG.setTheme` (`ten_theme`, D-41) |
 | Tools | `do_may` (7 công cụ) + git, kubectl, claude dò ở `midnight.py`; phiên bản hỏi nền một lần mỗi đường | `/setup/cong-cu/{quet,duong}`; Save: `setup.json` `rail_an`, báo shell `top.jigRailAn(an)` và `jig-m-rail-an`; kéo thả thứ tự rail (hay Option+↑/↓ trên công tắc, D-58) ghi `jig-giao-dien.thu_tu` (M-ST14) |
-| Sharing | `export.export_view()`, mtime tệp xuất | Save: `export.setup_export`; `Turn off and remove the file` (1.22) |
+| Sharing | `export.export_view()` (`sot`: tệp ở nơi chia sẻ chưa khớp lựa chọn), mtime tệp xuất | Save: `export.setup_export`; `Turn off and remove the file` (1.22), `Remove the file` khi đã tắt mà tệp còn (AC-777) |
 
 Tệp cài đặt riêng: `CAU_SETUP_TEP` (mặc định `~/.config/fa-cau/setup.json`, cạnh tệp mã).
 

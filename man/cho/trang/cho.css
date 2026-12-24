@@ -26,6 +26,8 @@ label.ch-grow{cursor:pointer}
 .ch-title{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch-iid{color:var(--accent-ink);font-weight:600;white-space:nowrap}
 .ch-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-3);font-size:var(--fs-xs);min-width:0}
+/* AC-773: tên MR có đường repo dài thì xuống dòng trong cột, không tràn sang cột Author, không cắt chữ */
+.ch-meta .ch-iid{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ch-meta .faint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .ch-id{font-weight:600;color:var(--accent-ink);font-size:var(--fs-xs)}
 .ch-warn{color:var(--warn-ink)}

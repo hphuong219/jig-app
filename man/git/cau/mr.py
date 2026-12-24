@@ -46,9 +46,10 @@ def opt(v) -> bool | None:
     return v if isinstance(v, bool) else None
 
 
-def merge_mr(pid: int, iid: int, sha: str, type_target: str, confirm_code: str, squash: bool | None = None, delete: bool | None = None) -> dict:
+def merge_mr(pid: int, iid: int, sha: str, type_target: str, confirm_code: str, squash: bool | None = None, delete: bool | None = None, seen=None) -> dict:
     """GHI: người dùng bấm Merge cho đúng một MR, gõ tên nhánh đích và mã xác nhận. Jig không tự merge.
-    Đọc lại MR ngay trước khi gửi: đúng commit đã xem, không nháp, không xung đột, GitLab nói merge được và người dùng có quyền."""
+    Đọc lại MR ngay trước khi gửi: đúng commit đã xem, không nháp, không xung đột, GitLab nói merge được và người dùng có quyền.
+    seen (AC-787): nhãn pipeline trang đang hiện; pipeline xấu đi so với nó thì không gửi. None (trang 1.22) thì không so."""
     refuse = codes.check_code(confirm_code)
     if refuse:
         return {"loi": refuse, "giu": True}
@@ -58,22 +59,33 @@ def merge_mr(pid: int, iid: int, sha: str, type_target: str, confirm_code: str, 
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
     if m and not m.get("loi") and type_target.strip() != m["dich"]:
         return {"loi": f"Type the target branch {m['dich']} to merge.", "giu": True}
-    return merge_one(k, pid, iid, sha, squash, delete)
+    r = merge_one(k, pid, iid, sha, squash, delete, seen, type_target.strip())
+    r.pop("tam", None)
+    return r
 
 
 MERGE_MAX = 20
+MERGE_WAIT_S = 10  # AC-787: mỗi MR trong lô chờ GitLab tính xong trạng thái merge tối đa chừng này giây (đọc lại sau 0,5, 1, rồi mỗi 2 giây)
+MERGE_LOT_S = 40  # AC-787: quá chừng này giây kể từ lúc nhận lô thì không bắt đầu MR mới; MR đang dở làm nốt, nên lời gọi xong trong khoảng một phút
+MERGE_TEMP = {"checking", "unchecked", "preparing", "approvals_syncing"}  # detailed_merge_status còn đang tính; như gl_cmd.py MERGE_CHUA_XONG
 
 
-def merge_many(item: list, type_target: str, confirm_code: str) -> dict:
+def merge_many(item: list, type_target: str, confirm_code: str, gone=lambda: False) -> dict:
     """GHI: người dùng tick nhiều MR rồi bấm Merge selected, gõ các nhánh đích và mã xác nhận một lần.
-    Merge lần lượt theo thứ tự trên trang, mỗi MR đúng commit đã xem và qua đủ kiểm tra của gop_mot; MR đầu tiên hỏng thì dừng, các MR sau không gửi."""
-    items, done, opts = [], set(), {}
+    Merge lần lượt theo thứ tự trên trang, mỗi MR đúng commit đã xem và qua đủ kiểm tra của gop_mot; MR đầu tiên hỏng thì dừng, các MR sau không gửi.
+    AC-787: lượt đọc đầu để kiểm nhánh đích và dùng cho MR thứ nhất; từ MR thứ hai, đọc lại đúng MR đó ngay trước khi gửi.
+    dich của từng mục là nhánh đích hộp đã hiện cho MR đó; thiếu (lời gọi 1.22) thì lấy của lượt đọc đầu, lúc kiểm chuỗi người dùng gõ; cả hai đều không có thì không gửi.
+    GitLab còn đang tính trạng thái merge (MERGE_TEMP) thì chờ và đọc lại, mỗi lượt so lại từ đầu; quá MERGE_WAIT_S thì dừng lô, giữ đúng thứ tự.
+    Hết MERGE_LOT_S (trả het_gio, không phải lỗi) hay gone() báo trang đã đi thì không bắt đầu MR mới. vd 20 MR, hết giờ sau 12 → 12 ok, 8 bo, het_gio True"""
+    begin = time.monotonic()
+    items, done, opts, shown = [], set(), {}, {}
     for x in item:
         c = (int(x["pid"]), int(x["iid"]))
         if c not in done:
             done.add(c)
             items.append((*c, str(x["sha"])))
-            opts[c] = (opt(x.get("squash")), opt(x.get("xoa_nhanh")))  # giá trị gửi theo từng mục; trang Midnight gửi một bộ cho cả lô (D-04), thiếu thì giữ cài đặt của MR
+            opts[c] = (opt(x.get("squash")), opt(x.get("xoa_nhanh")), x.get("pipeline"))  # giá trị gửi theo từng mục; trang Midnight gửi một bộ cho cả lô (D-04), thiếu thì giữ cài đặt của MR
+            shown[c] = x.get("dich") if isinstance(x.get("dich"), str) else ""
     if not 1 <= len(items) <= MERGE_MAX:
         return {"loi": f"Tick between 1 and {MERGE_MAX} merge requests."}
     refuse = codes.check_code(confirm_code)
@@ -86,36 +98,83 @@ def merge_many(item: list, type_target: str, confirm_code: str) -> dict:
     need = ", ".join(sorted({by_key[(p, i)]["dich"] for p, i, _ in items if (p, i) in by_key}))
     if need and type_target.strip() != need:
         return {"loi": f"Type {need} to merge.", "giu": True}
-    res, correct = [], False
+    res, correct, late = [], False, False
     for p, i, sha in items:
         name = f"{by_key[(p, i)]['repo']} !{i}" if (p, i) in by_key else f"!{i}"
-        if correct:
-            res.append({"ten": name, "pid": p, "iid": i, "bo": True, "loi": "Not sent, because an earlier merge failed."})
+        late = late or not correct and (time.monotonic() - begin >= MERGE_LOT_S or gone())
+        if correct or late:
+            res.append({"ten": name, "pid": p, "iid": i, "bo": True, "loi": "Not sent yet." if late else "Not sent, because an earlier merge failed."})
             continue
-        r = merge_one(k, p, i, sha, *opts[(p, i)])
+        target = shown[(p, i)] or by_key.get((p, i), {}).get("dich") or ""  # rỗng: không biết nhánh đã xác nhận, merge_one từ chối
+        if res:
+            k = gl.mr_rows([(p, i)])
+        start, pause = time.monotonic(), 0.5
+        while True:
+            r = read_error(k, "merged") or merge_one(k, p, i, sha, *opts[(p, i)], target=target)
+            if not r.pop("tam", False) or gone():
+                break
+            left = MERGE_WAIT_S - (time.monotonic() - start)
+            if left <= 0:
+                r["loi"] = f"GitLab is still checking this merge request after {MERGE_WAIT_S} seconds, so it was not merged. Refresh in a moment."
+                break
+            time.sleep(min(pause, left))
+            pause = min(pause * 2, 2)
+            k = gl.mr_rows([(p, i)])
         res.append({**r, "ten": name, "pid": p, "iid": i})
         correct = not r.get("ok")
-    return {"kq": res}
+    return {"kq": res, **({"het_gio": True} if late else {})}
 
 
-def merge_one(k: dict, pid: int, iid: int, sha: str, squash: bool | None = None, delete: bool | None = None) -> dict:
+PIPE_RANK = {"running": 1, "pending": 1, "failed": 2}  # AC-787: nhãn (pipe_label) nào xấu hơn; passed, none là 0
+
+
+def pipe_worse(seen, m: dict) -> str:
+    """AC-787: câu báo khi pipeline của hàng vừa đọc (label_row) xấu đi so với nhãn trang đang hiện; rỗng là không xấu đi. Không phải luật khoá: MR hiện failed từ đầu vẫn gửi.
+    vd ("success", {"pipeline": "failed"}) → "Pipeline is now failed (was passed), so nothing was merged. Review it again."; ("failed", {"pipeline": "failed"}) → "".
+    Không biết trang đã hiện gì (seen không phải chuỗi) thì chỉ cho qua khi pipeline không có gì phải nói."""
+    now, why = m.get("pipeline") or "", m.get("pipeline_vi")
+    lost = {"unread": "Jig cannot read this pipeline now", "unknown": "Pipeline status is not recognized now"}.get(why, "")
+    known = isinstance(seen, str)
+    if known and (PIPE_RANK.get(now, 0) > PIPE_RANK.get(seen, 0) or lost and seen == "success"):
+        was = f"was {seen if seen in PIPE_RANK else 'passed' if seen == 'success' else 'none'}"
+    elif not known and (lost or now in PIPE_RANK):
+        was = "Jig does not know which status you saw"
+    else:
+        return ""
+    return f"{lost or f'Pipeline is now {now}'} ({was}), so nothing was merged. Review it again."
+
+
+def merge_one(k: dict, pid: int, iid: int, sha: str, squash: bool | None = None, delete: bool | None = None, seen=None, target: str = "") -> dict:
     """Merge một MR đã đọc trong danh sách k. Mã xác nhận và nhánh đích đã kiểm ở hàm gọi.
-    squash, delete (FR-188): None cả hai là lời gọi 1.22 (giữ cài đặt của MR); có giá trị thì gửi squash, should_remove_source_branch qua gl_cmd.py."""
+    squash, delete (FR-188): None cả hai là lời gọi 1.22 (giữ cài đặt của MR); có giá trị thì gửi squash, should_remove_source_branch qua gl_cmd.py.
+    AC-787: seen là nhãn pipeline trang đang hiện, target là nhánh đích đã xác nhận: thiếu thì không gửi, như khi thiếu sha.
+    Từ chối sau khi đọc được MR thì kèm "mr", hàng vừa đọc, để trang cập nhật; "tam" là GitLab còn đang tính, hàm gọi quyết định chờ hay thôi (rồi bỏ khoá này)."""
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
     if not m:
         return {"loi": "This merge request is no longer open."}
     if m.get("loi"):
         return {"loi": "Jig could not read this merge request from GitLab, so nothing was merged."}
-    if m["sha"] != sha:
-        return {"loi": "New commits arrived, so nothing was merged. Review it again."}
+    fresh = label_row(dict(m))
+    worse = pipe_worse(seen, fresh)
+    if not sha:
+        return {"loi": "Jig does not know which commit you reviewed, so nothing was merged. Refresh and review it again.", "mr": fresh}
+    if m["sha"] != sha or worse and isinstance(seen, str):
+        gl.drop_pages()  # bảng, ngăn kéo đọc lại không được mang bản cũ về
+        return {"loi": worse if m["sha"] == sha else "New commits arrived, so nothing was merged. Review it again.", "mr": fresh}
+    if not target:
+        return {"loi": "Jig does not know which target branch you confirmed, so nothing was merged. Review it again.", "mr": fresh}
+    if m["dich"] != target:
+        return {"loi": f"The target branch is now {m['dich']}, so nothing was merged. Review it again.", "mr": fresh}
     if m["nhap"]:
-        return {"loi": "This merge request is a draft, so nothing was merged."}
+        return {"loi": "This merge request is a draft, so nothing was merged.", "mr": fresh}
     if m["xung_dot"]:
-        return {"loi": "This merge request has conflicts, so nothing was merged."}
+        return {"loi": "This merge request has conflicts, so nothing was merged.", "mr": fresh}
     if not m.get("quyen_gop"):
-        return {"loi": "GitLab does not let your account merge this merge request."}
+        return {"loi": "GitLab does not let your account merge this merge request.", "mr": fresh}
     if m.get("gop") != "mergeable":
-        return {"loi": "GitLab cannot merge it yet. " + MERGE_REASON.get(m.get("gop") or "", f"Status: {m.get('gop') or 'unknown'}.")}
+        return {"loi": "GitLab cannot merge it yet. " + MERGE_REASON.get(m.get("gop") or "", f"Status: {m.get('gop') or 'unknown'}."), "mr": fresh, "tam": m.get("gop") in MERGE_TEMP}
+    if worse:  # không biết trang đã hiện chữ nào: chỉ hỏi tới khi GitLab cho merge, trước đó lý do của GitLab rõ hơn
+        return {"loi": worse, "mr": fresh}
     if squash is None and delete is None:
         rc, out = runner.run("mr-gop", str(pid), str(iid), sha, limit=90)
     else:
@@ -131,7 +190,7 @@ def merge_one(k: dict, pid: int, iid: int, sha: str, squash: bool | None = None,
     if "GitLab 409" in out:
         return {"loi": "New commits arrived, so nothing was merged. Review it again."}
     if "GitLab 405" in out or "GitLab 406" in out or "GitLab 422" in out:
-        return {"loi": "GitLab refused to merge it: it is not mergeable right now (approvals, pipeline, conflicts or branch rules). Nothing was merged.", "url": m["url"]}
+        return {"loi": "GitLab refused to merge it: it is not mergeable right now (approvals, pipeline, conflicts or branch rules). This request did not merge it. Refresh to see its state on GitLab.", "url": m["url"]}
     if "GitLab 401" in out or "GitLab 403" in out:
         return {"loi": "GitLab does not let your account merge this merge request."}
     k = runner.classify(rc, out, "GitLab", write=True)
@@ -253,9 +312,10 @@ STATES = gl.STATES
 
 # D-06, D-36: badge pipeline dùng đúng tập nhãn của prototype (screens/git.js PIPE: success «passed», failed, running, pending; còn lại «none»).
 # Trạng thái head_pipeline của GitLab ngoài tập ánh xạ về nhãn gần nhất: chưa chạy xong mà còn chờ (created, waiting_for_resource, preparing,
-# scheduled, manual) là pending; dừng mà không qua (canceled) là failed; skipped không chạy job nào là none. Trạng thái lạ: none.
+# scheduled, manual, waiting_for_callback, canceling) là pending; dừng mà không qua (canceled) là failed; skipped không chạy job nào là none. Trạng thái lạ: none.
 PIPE_LABEL = {"success": "success", "failed": "failed", "running": "running", "pending": "pending",
               "created": "pending", "waiting_for_resource": "pending", "preparing": "pending", "scheduled": "pending", "manual": "pending",
+              "waiting_for_callback": "pending", "canceling": "pending",
               "canceled": "failed", "skipped": ""}
 
 
@@ -263,11 +323,35 @@ def pipe_label(status) -> str:
     return PIPE_LABEL.get(str(status or ""), "")
 
 
+def pipe_why(status) -> str:
+    """AC-790: vì sao nhãn là none, cho hộp Merge ghi rõ; rỗng là không có pipeline (hay nhãn khác none).
+    vd None → "unread" (không đọc được); "skipped" → "skipped"; "xyz" → "unknown"; "" → ""; "failed" → "" """
+    if status is None:
+        return "unread"
+    return "skipped" if status == "skipped" else "unknown" if status and status not in PIPE_LABEL else ""
+
+
 def label_row(m):
-    """Một hàng MR của gl_cmd.py (hay None): pipeline theo tập của prototype (D-06)."""
+    """Một hàng MR của gl_cmd.py (hay None): pipeline theo tập của prototype (D-06); pipeline_vi (AC-790) chỉ có khi pipe_why có chữ."""
     if isinstance(m, dict) and "pipeline" in m:
+        why = pipe_why(m["pipeline"])
         m["pipeline"] = pipe_label(m["pipeline"])
+        if why:
+            m["pipeline_vi"] = why
     return m
+
+
+def pipelines(asked: str) -> dict:
+    """AC-790: đọc lại chi tiết các MR mà bảng hiện none, cho hộp Merge: bảng đọc gộp không phân biệt được «không có pipeline» với «không đọc được».
+    vd "5:1,5:2" → {"mr": [{"pid": 5, "iid": 1, "sha": "…", "pipeline": "", "pipeline_vi": "unread"}, …]}; MR không còn mở hay ngoài Project thì không có hàng"""
+    pairs = asked.split(",")
+    if len(pairs) > MERGE_MAX or not all(re.fullmatch(r"[0-9]{1,12}:[0-9]{1,12}", x) for x in pairs):
+        return {"mr": [], "loi": "Invalid merge request.", "kieu": "tu_choi"}
+    k = gl.mr_rows([tuple(int(n) for n in x.split(":")) for x in pairs])
+    if k.get("loi"):
+        return {"mr": [], "loi": k["loi"], "kieu": k.get("kieu", "loi")}
+    keep = ("pid", "iid", "sha", "pipeline", "pipeline_vi", "loi")
+    return {"mr": [{x: m[x] for x in keep if x in m} for m in (label_row(dict(m)) for m in k.get("mr", []))]}
 
 
 def mr_page(state: str, new: bool) -> dict:

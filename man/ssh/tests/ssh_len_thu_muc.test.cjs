@@ -523,3 +523,131 @@ test('AC-763: thư mục chỉ có tệp ẩn: WebKit đưa danh sách rỗng �
   await tha(S, [eThuMuc('chi_env', [])]); await S.xong();
   assert.ok(S.toast().includes(CAU), S.toast()); assert.doesNotMatch(S.toast(), /no files/i); dong(S);
 });
+
+// ───────────── AC-775 ─────────────
+// Tệp lên đúng Host mà Explorer hiện lúc người dùng thả hay mở menu tải lên; bước gõ env và mọi câu báo theo Host đó, dù màn đang hiện Host nào.
+// Tầng: check (không trễ thật, khoảng 1 giây). Đích đọc ở header của lời gọi cầu, câu báo đọc ở toast.
+const B = 'uat-app-02';
+const PH = (h) => phien(h).phien[h];
+const HANG_APP = `.sh-row[data-p="${APP}"]`;
+// Màn ở Host a, Host b cũng có Phiên. S.sang(h): chọn Host h; S.phien(...h): ảnh trạng thái mới chỉ còn Phiên của các Host h. vd (await haiHost()).hien() → 'uat-app-01'
+async function haiHost(a = H, b = B, o = {}) {
+  const cu = info.env_host; info.env_host = { [H]: 'UAT', [B]: 'UAT', [P]: 'PROD' };
+  const S = await mo({ h: a, ...o }); info.env_host = cu;
+  S.phien = (...hs) => S.trangThai({ ...phien(a), may: [...MAY, { ten: B, dia_chi: '10.20.41.12' }], phien: Object.fromEntries(hs.map((h) => [h, PH(h)])) });
+  S.hien = () => S.chu('[data-hpname]');
+  S.sang = async (h) => { await S.bam('[data-hp]'); await S.bam(`[data-h="${h}"]`); await S.ngat(10); };
+  await S.phien(a, b); await S.sang(a); assert.equal(S.hien(), a);
+  return S;
+}
+// Mọi lời gọi tải tệp theo thứ tự. vd một tệp x vào ~ của uat-app-01 → ['uat-app-01 /home/u/x']
+const denHost = (S) => S.xhr.map((q) => `${q.h['X-Fa-Host']} ${decodeURIComponent(q.h['X-Fa-Duong'])}`);
+const hostLo = (S) => [...new Set(S.tm().map((b) => b.host))];
+const cauBao = (S) => S.$$('.toasts .toast').map((n) => n.textContent.replace(/\s+/g, ' ').trim());
+const cauXong = (S) => cauBao(S).filter((c) => /uploaded/.test(c) && !/^Not/.test(c));
+// Thư mục mà lượt đọc đầu chờ d.nha(). vd eCho('conf', [eTep('f0')]); d.nha() → trang đọc được conf/f0
+function eCho(name, con) { let nha; const cho = new Promise((r) => { nha = r; }); return { name, isFile: false, isDirectory: true, nha, createReader() { let i = 0; return { readEntries(ok) { cho.then(() => ok(i++ ? [] : con)); } }; } }; }
+const eConf = () => eCho('conf', [eTep('f0'), eTep('f1')]);
+// Bấm một mục của menu đang mở, trả ô chọn tệp được mở. vd bamMuc(S, 'Upload Files') → <input data-file-in>
+async function bamMuc(S, nhan) {
+  const ds = [], K = S.$('[data-hp]').constructor.prototype, goc = K.click; K.click = function () { ds.push(this); };
+  try { await S.bam(S.$$('.sh-menu button').find((b) => b.textContent.includes(nhan))); } finally { K.click = goc; }
+  assert.equal(ds.length, 1, 'mở đúng một ô chọn'); return ds[0];
+}
+const chonXong = async (S, o, files) => { o.onchange({ target: { files, value: 'x' } }); await S.ngat(40); };
+const TAI = [['Upload Files', () => [{ name: 'app.env', size: 3 }], ['/app.env'], 'app.env uploaded to'], ['Upload Folder', () => [tep('conf/f0'), tep('conf/f1')], ['/conf/f0', '/conf/f1'], 'conf/ on']];
+
+test('AC-775: thả thư mục kèm tệp lẻ: mọi lời gọi và mọi câu báo xong là của Host lúc thả, dù màn hiện Host nào', async () => {
+  for (const di of [[], [B], [B, H]]) {
+    const S = await haiHost(), d = eConf();
+    await tha(S, [d, eTep('app.env')]); for (const h of di) await S.sang(h);
+    d.nha(); await S.ngat(60);
+    assert.deepEqual(denHost(S).sort(), ['/app.env', '/conf/f0', '/conf/f1'].map((x) => `${H} ${APP}${x}`)); assert.deepEqual(hostLo(S), [H]);
+    const c = cauXong(S).sort(); assert.equal(c.length, 2, c.join(' | ')); assert.equal(c[0], `app.env uploaded to ${H}.`); assert.ok(c[1].startsWith(`conf/ on ${H}: 2 files uploaded.`), c[1]);
+    dong(S);
+  }
+});
+
+test('AC-775: bước gõ env theo Host nhận tệp: PROD luôn hỏi và nêu tên Host PROD, env thấp không hỏi', async () => {
+  for (const [nhan, files, duoi] of [['thả', null, ['/conf/f0', '/conf/f1']], ...TAI]) for (const [a, b] of [[P, B], [H, P]]) {
+    const S = await haiHost(a, b);
+    if (files) { await S.bamPhai(S.$(HANG_APP)); await S.sang(b); await chonXong(S, await bamMuc(S, nhan), files()); }
+    else { const d = eConf(); await tha(S, [d]); await S.sang(b); d.nha(); await S.ngat(40); }
+    if (a === P) {
+      assert.ok(S.hop(), nhan + ': có hộp gõ env'); assert.ok(S.hop().textContent.includes(P)); assert.equal(S.xhr.length + S.tm().length, 0, 'chưa gõ thì chưa gọi cầu');
+      await S.goHop('PROD'); await S.nutHop('Upload'); await S.ngat(40);
+    } else assert.equal(S.hop(), null, nhan + ': env thấp không hỏi');
+    assert.deepEqual(denHost(S), duoi.map((x) => `${a} ${APP}${x}`), nhan); assert.ok(S.xhr.every((q) => q.h['X-Fa-Xac-Nhan'] === (a === P ? 'PROD' : '')));
+    dong(S);
+  }
+});
+
+for (const [nhan, files, duoi, xong] of TAI) {
+  test(`AC-775: ${nhan}: Host và thư mục là của menu đã mở; câu báo xong nêu Host đó`, async () => {
+    for (const truoc of [true, false]) { // màn sang Host khác trước hay sau khi bấm mục menu
+      const S = await haiHost(); await S.bamPhai(S.$(HANG_APP));
+      if (truoc) await S.sang(B);
+      const o = await bamMuc(S, nhan); if (!truoc) await S.sang(B);
+      await chonXong(S, o, files());
+      assert.deepEqual(denHost(S), duoi.map((x) => `${H} ${APP}${x}`)); const c = cauXong(S); assert.equal(c.length, 1, c.join(' | ')); assert.ok(c[0].startsWith(`${xong} ${H}`), c[0]);
+      dong(S);
+    }
+  });
+  test(`AC-775: ${nhan} ở hai Host: mỗi ô chọn giữ Host và thư mục riêng`, async () => {
+    const S = await haiHost(); await S.bamPhai(S.$(HANG_APP)); const a = await bamMuc(S, nhan);
+    await S.sang(B); await S.bamPhai(S.$('[data-tree]')); const b = await bamMuc(S, nhan);
+    await chonXong(S, a, files()); await chonXong(S, b, files());
+    assert.deepEqual(denHost(S), [...duoi.map((x) => `${H} ${APP}${x}`), ...duoi.map((x) => `${B} ${HOME}${x}`)]); dong(S);
+  });
+}
+
+test('AC-775: hai Host cùng nhận tệp: mỗi lượt vào Host của nó, mỗi câu báo nêu Host của nó', async () => {
+  let S = await haiHost(); const d = eConf(), e = eCho('web', [eTep('g0')]);
+  await tha(S, [d]); await S.sang(B); await tha(S, [e]); d.nha(); e.nha(); await S.ngat(60);
+  assert.deepEqual(denHost(S).sort(), [`${H} ${APP}/conf/f0`, `${H} ${APP}/conf/f1`, `${B} ${APP}/web/g0`]); dong(S);
+  S = await haiHost(H, B, { xhr: { tu: false } }); await chonXong(S, S.$('[data-file-in]'), [{ name: 'a1', size: 1 }]); await S.sang(B); await chonXong(S, S.$('[data-file-in]'), [{ name: 'b1', size: 1 }]);
+  await S.traXhr(1); await S.traXhr(0); await S.ngat(20);
+  assert.deepEqual(cauXong(S).sort(), [`a1 uploaded to ${H}.`, `b1 uploaded to ${B}.`]); dong(S);
+});
+
+test('AC-775: Phiên của Host nhận tệp đã đóng: không gọi cầu, không hỏi env, một câu báo nêu tên tệp và Host', async () => {
+  for (const [a, b] of [[H, B], [P, B]]) for (const cach of ['thả', 'Upload Files', 'Upload Folder']) {
+    const S = await haiHost(a, b), d = eConf();
+    if (cach === 'thả') { await tha(S, [d, eTep('app.env')]); await S.phien(b); d.nha(); await S.ngat(40); }
+    else { await S.bamPhai(S.$(HANG_APP)); const o = await bamMuc(S, cach); await S.phien(b); await chonXong(S, o, TAI.find((t) => t[0] === cach)[1]()); }
+    assert.equal(S.hop(), null, cach + ': không hỏi env'); assert.equal(S.xhr.length + S.tm().length, 0, cach);
+    assert.deepEqual(cauBao(S), [`Not uploaded: ${{ thả: 'conf/, app.env', 'Upload Files': 'app.env', 'Upload Folder': 'conf/' }[cach]}. The Session on ${a} has closed.`]); dong(S);
+  }
+});
+
+test('AC-775: Phiên đóng khi hộp đang mở: hộp gõ env thì không gửi gì; hộp gộp thì không bắt đầu thư mục kế', async () => {
+  for (const con of [[eTep('a')], [eThuMuc('conf', [eTep('f0')]), eTep('a')]]) {
+    const S = await haiHost(P, B); await tha(S, con); await S.ngat(20); assert.ok(S.hop());
+    await S.phien(B); await S.goHop('PROD'); await S.nutHop('Upload'); await S.ngat(40);
+    assert.equal(S.xhr.length + S.tm().length, 0); assert.deepEqual(cauBao(S), [`Not uploaded: ${con.length > 1 ? 'conf/, a' : 'a'}. The Session on ${P} has closed.`]); dong(S);
+  }
+  const S = await haiHost(H, B, { kiem: (b) => ({ ma: 'z', duong: `${b.dich}/${b.ten}`, co: true, trung: [], so_trung: 0 }), tao: () => ({ loi: 'The Session has closed.' }) });
+  await tha(S, [eThuMuc('conf', [eTep('f0')]), eThuMuc('web', [eTep('g0')])]); await S.ngat(20); assert.ok(S.hop());
+  await S.phien(B); await S.nutHop('Merge'); await S.ngat(60);
+  assert.equal(S.xhr.length, 0); assert.deepEqual(S.tm('kiem').map((b) => b.ten), ['conf']); assert.ok(cauBao(S).includes(`Not uploaded: web/. The Session on ${H} has closed.`), cauBao(S).join(' | ')); dong(S);
+});
+
+test('AC-775: tệp chưa lên được mà màn hiện Host khác: báo một lần, nêu Host nhận; về Host đó thì Overwrite vào đúng chỗ. Màn vẫn ở Host nhận thì hàng đợi là đủ', async () => {
+  let S = await haiHost(), o = S.$('[data-file-in]');
+  await S.sang(B); await chonXong(S, o, [{ name: 'notes.md', size: 3 }]);
+  assert.equal(S.xhr.length, 0); assert.equal(cauBao(S).length, 1); assert.ok(cauBao(S)[0].startsWith(`Not uploaded to ${H} yet: notes.md.`), cauBao(S)[0]);
+  await S.sang(H); assert.match(S.chu('[data-q]'), /notes\.md.*Overwrite/); await S.bam('[data-qa="ow"]'); await S.ngat(40);
+  assert.deepEqual(denHost(S), [`${H} ${HOME}/notes.md`]); assert.equal(S.xhr[0].h['X-Fa-De'], '1'); assert.deepEqual(cauXong(S), [`notes.md uploaded to ${H}.`]); dong(S);
+  S = await haiHost(); await chonXong(S, S.$('[data-file-in]'), [{ name: 'notes.md', size: 3 }]);
+  assert.match(S.chu('[data-q]'), /notes\.md.*Overwrite/); assert.deepEqual(cauBao(S), []); dong(S);
+});
+
+test('AC-775: câu báo lỗi của thư mục nêu Host nhận; tên tệp trong câu báo xong là chữ, nhiều tệp thì một câu', async () => {
+  let S = await haiHost(H, B, { kiem: () => ({ loi: 'You do not have permission.' }) }), d = eConf();
+  await tha(S, [d]); await S.sang(B); d.nha(); await S.ngat(40);
+  assert.equal(S.xhr.length, 0); assert.ok(cauBao(S).some((c) => c.includes('conf/') && c.includes(H) && c.includes('You do not have permission.')), cauBao(S).join(' | ')); dong(S);
+  S = await haiHost(H, B, { xhr: { tu: false } }); d = eConf(); await tha(S, [d]); d.nha(); await S.ngat(30); await S.sang(B); await S.traXhr(0); await S.traXhr(1, { loi: 'No space left on the Host.' }); await S.ngat(40);
+  assert.ok(cauBao(S).some((c) => c.includes('conf/') && c.includes(H) && c.includes('No space left on the Host.')), cauBao(S).join(' | ')); dong(S);
+  S = await haiHost(); await chonXong(S, S.$('[data-file-in]'), [{ name: '<i>x</i>', size: 1 }]); assert.equal(S.$$('.toasts i').length, 0); assert.deepEqual(cauXong(S), [`<i>x</i> uploaded to ${H}.`]);
+  await chonXong(S, S.$('[data-file-in]'), ['a1', 'a2', 'a3'].map((name) => ({ name, size: 1 }))); assert.deepEqual(cauXong(S).slice(1), [`3 files uploaded to ${H}.`]); dong(S);
+});

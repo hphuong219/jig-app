@@ -1,8 +1,11 @@
 # Quyết định Authority về SSH (còn hiệu lực)
-- 2026-12-01 [AC-188] Người dùng chốt Preview Markdown giãn hết bề ngang (lệch M-S13 ở PRD Midnight §9). Mã M-S kế tiếp là M-S14.
-- 2026-12-03 [AC-353] Move to New Window Midnight gửi {lam:'tach',host,tab,ten,keo}; app chỉ nhận 'tach'/'trang-thai'/'ve' từ cửa sổ chính (main.swift, lõi).
+- 2026-12-01 [AC-188] Preview Markdown giãn hết bề ngang (lệch M-S13 ở PRD Midnight §9). Mã M-S kế tiếp là M-S14.
+- 2026-12-03 [AC-353] Move to New Window gửi {lam:'tach',host,tab,ten,keo}; app chỉ nhận 'tach'/'trang-thai'/'ve' từ cửa sổ chính (main.swift, lõi).
 - 2026-12-03 [AC-353] Mục menu tách mờ khi JIG_TERM!=='pty' hoặc thiếu webkit.messageHandlers.jigCuaSo. ten = t.ten, rỗng thì host hoặc host:win.
+- 2026-12-24 [AC-353] Lead bỏ khối «Bring back» của 1.22 ở Midnight, tôi đồng ý. Chỉ nêu lại khi có người dùng thật sự vướng.
 - 2026-12-03 [AC-354] Nhãn tab = t.ten (cả tab Claude «claude · …»), rỗng thì host + .faint :win; Rename là hộp modal, không sửa tại chỗ như 1.22.
 - 2026-12-15 [AC-639,AC-640] D-122: Skip Permissions chỉ trong màn SSH, không kiểm env/PROD, một hộp danger cho mọi Host, không Ask Claude (FR-107), không 1.22.
-- 2026-12-15 [D-F3] Frost ở SSH: tuyết rơi ĐÈ terminal (shell.html body[data-man=ssh] .fr-tuyet z-index:2, chủ vo) (thay bản 14-12: ẩn ở SSH).
-- 2026-12-15 [AC-659] Storm = data-theme="frost" + data-troi="storm": SSH không có mưa, không có sét (ẩn ở storm.css, chủ vo); SSH không có việc theo tên theme.
+- 2026-12-15 [D-F3, AC-663] Frost và Storm ở SSH: tuyết, mưa, sét nổi TRÊN terminal, pointer-events none (thay bản cũ AC-659) ⟨đọc units.toml AC-663, PRD Storm D-S7⟩
+- 2026-12-16 [AC-193] Chấp nhận: cửa sổ chính Midnight không có nhãn «Scrolled»; nhãn chỉ ở /ssh/cu và cửa sổ tách ⟨đọc units.toml AC-193⟩
+- 2026-12-22 [AC-763] Chấp nhận: chọn qua bảng chọn một thư mục chỉ có tệp ẩn thì màn im lặng ⟨đọc qc/AC-763.md⟩
+- 2026-12-15 gitlab-login (D-G…): xem mục Quyết định của ssh-gitlab-login.md.
