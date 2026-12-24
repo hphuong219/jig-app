@@ -34,7 +34,13 @@
 - 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py bằng sys.path.append, không insert(0): tests/do_may.py che bản gốc.
 - 2026-12-23 [AC-769] gia_ssh giữ HOME của cầu (co_lap): tệp của Host giả để ở os.environ["HOME"].
 
+- 2026-12-24 [AC-787] Hàng mẫu có giờ cập nhật bằng nhau thì thứ tự bảng lật theo mili giây, test đỏ vài phần trăm: cho mỗi hàng cách nhau một phút.
+- 2026-12-24 [AC-787] node --test có lỗi ngầm (unhandledRejection) thì chạy ca sau khi ca trước còn dở, số liệu lẫn nhau: soi thì mỗi cảnh một tiến trình.
+- 2026-12-24 [AC-786] DOM giả không có MutationObserver nên keepFocus không chạy: báo mất focus oan. Đo lại trên Chromium. ⟨đọc ui/jig.js::keepFocus⟩
+- 2026-12-24 [AC-787] Đồng hồ giả: thay `module.time`, đừng vá time.sleep toàn cục (vòng chờ tiến trình con cũng đẩy đồng hồ).
+
 ## Khi dựng ca đua
+- 2026-12-21 [dua] Đua song song: điểm hẹn (Condition, Event) trong giả lập; mã cũ đỏ chắc chắn, mã vá chỉ tốn một trần. Không dùng sleep.
 - 2026-12-21 [AC-730] Khe «xong func, chưa _settle»: gán runner._settle; kiểm _flights rỗng để chắc đúng khe. ⟨đọc runner.py::_settle⟩
 - 2026-12-21 [AC-730] Luồng chính giữ du_an.guard thì luồng khác đừng gọi du_an.scope: treo. ⟨đọc du_an.py::scope⟩
 - 2026-12-22 [AC-745] Người chờ single-flight đã vào hẳn: cho_toi(t, "wait"), không phải "_single_flight". ⟨đọc dem_the_he.py::cho_toi⟩

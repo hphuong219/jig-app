@@ -3,7 +3,7 @@
 - 2026-12-14 Người dùng gõ bằng Vietnamese (Telex) MẶC ĐỊNH của macOS, không dùng EVKey/OpenKey.
 - 2026-12-14 terminal_ime.js nuốt composition* và keydown 229: xterm không tự xoá ô nhập ẩn ⟨đọc terminal_ime.js::keydown⟩
 - 2026-12-14 Ô nhập ẩn chỉ được xoá ở phím không phải chữ ⟨đọc terminal_ime.js::keydown⟩. Kẹt marked text là nghi vấn ⟨đoán⟩
-- 2026-12-22 [FR-312] Từ 2.4.3 đã chặn khung ẩn (AC-681) và cây tệp trang cũ (AC-682). PRD prd-jig-ssh-mat-focus-2026-12-16. Còn lỗi chờ duyệt, xem danh sách của Authority.
+- 2026-12-22 [FR-312] Từ 2.4.3 đã chặn khung ẩn (AC-681) và cây tệp trang cũ (AC-682). PRD prd-jig-ssh-mat-focus-2026-12-16. Lời kêu 16/12 vẫn «chưa biết», câu hỏi đã gửi Authority 24/12.
 - 2026-12-14 [AC-372] Hẹn kiểm của shell không chuyển gì ở /ssh và /ssh/tach (thiếu envDs nên nghiKiem trả false). Gõ ở cửa sổ tách không chạm mốc của cửa sổ chính.
 - 2026-12-24 [AC-791] keepFocus (ui/jig.js) tự đưa con trỏ sang ô nhập terminal khác khi ô cũ bị gỡ: bỏ x.focus() chưa đủ, phải note() chỗ trung tính ⟨đã đo⟩
 - 2026-12-24 [AC-791] Gọi focus() ở màn SSH phải kèm document.hasFocus(): không thì giật phím của màn khác hay bảng lệnh. Thử trong iframe có app/phim.js ⟨đã đo⟩

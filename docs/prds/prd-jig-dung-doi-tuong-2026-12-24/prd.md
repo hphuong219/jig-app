@@ -26,7 +26,16 @@ P-OPS và người duyệt làm nhiều việc cùng lúc trên nhiều repo, Ho
 ### FR-328 Merge theo tình trạng mới nhất của MR
 | AC | Chủ | Điều đúng |
 |---|---|---|
+| AC-786 | jig-svc-cho | Waiting: Merge chỉ gửi khi pipeline đã qua, hay MR không có pipeline. Nút và cầu cùng một luật, cùng một câu. Cầu đọc lại MR ngay trước khi gửi |
+| AC-787 | jig-svc-git | Màn Git: đọc lại từng MR ngay trước khi gửi; commit, nhánh đích khác cái hộp đã hiện, hay pipeline xấu đi thì không gửi và nói lý do |
 | AC-790 | jig-svc-git | Hộp Merge ghi rõ tình trạng pipeline của từng MR khi chưa qua; không khoá thêm nút (D-132) |
+
+- **Waiting khoá vì pipeline:** `failed`, `canceled` ghi `Pipeline failed`; đang chạy, đang chờ, chờ bấm tay ghi `Pipeline must pass (…)`. Mở khi `success`, `skipped` hay không có pipeline.
+- **Khác D-36 một chỗ, có chủ ý:** D-36 xếp trạng thái lạ vào `none`. Cột vẫn hiện `none`, nhưng Waiting khoá và ghi `Pipeline status not recognized. Check it on GitLab.` Tài khoản không được xem pipeline cũng khoá: `Jig cannot read this pipeline. Merge on GitLab.`
+- **GitLab đang tính lại MR:** cầu đọc lại tối đa khoảng 10 giây mỗi MR, hết hạn thì không gửi. Ở Waiting, MR sau vẫn đi; ở màn Git, lô dừng tại đó để giữ thứ tự.
+- **Lô ở màn Git:** quá 40 giây thì không bắt đầu MR mới; MR chưa gửi còn tích. Mất kết nối giữa lô thì không gửi tiếp, và màn đọc lại GitLab trước khi cho gửi lần nữa.
+
+Giới hạn: GitLab tính một MR lâu hơn khoảng một phút thì nút ở Waiting có thể mở trễ tới 5 phút; bấm Refresh thì đọc ngay. Có MR mà GitLab chưa tính xong thì Waiting gọi GitLab nhiều hơn 2.4.7: đo được 1,5 tới 1,9 lần trong một giờ, cao nhất 2,04 lần khi GitLab lỗi lặp lại.
 
 ### FR-329 Tải lên không đổi thứ đang có khi chưa chọn ghi đè
 | AC | Chủ | Điều đúng |

@@ -1,7 +1,7 @@
-# Cách chạy, xếp theo việc. Đường scratchpad/… cũ không còn khi đổi máy
+# Cách chạy, xếp theo việc. Nháp và TMPDIR: `../../jig-nhap/qc/` tính từ gốc repo; không để gì của Jig ngoài thư mục chung đó
 
 ## Dựng bản trước AC và đột biến
-- 2026-12-21 [thu] `git archive HEAD | tar -x -C <scratchpad>/acNNN/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x.
+- 2026-12-21 [thu] `git archive HEAD | tar -x -C ../../jig-nhap/qc/acNNN/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x.
 - 2026-12-21 [AC-734] Cây có mã AC khác chưa vào git: rsync cây (bỏ .git, .claude) sang nháp, chỉ thay tệp của AC bằng `git show <sha>:`. Thư mục MỚI, đừng rm -rf $BIEN.
 - 2026-12-22 [AC-768] Các AC trước chưa vào git: giữ bản rsync của lần KIỂM trước làm mốc «trước AC».
 - 2026-12-22 [thu] Đột biến song song: mỗi biến thể một cây (Mac: cp -Rc), 4 luồng, HOME và TMUX_TMPDIR tạm. diff -r cả cây rất chậm: so riêng tệp.
@@ -23,14 +23,18 @@
 
 ## Check dài
 - 2026-12-22 [check] Mac: `caffeinate -i python3 .shield/core/shield.py check`, khoảng 13 phút; đừng nối lệnh sau, mã thoát sẽ là của lệnh cuối.
-- 2026-12-24 [check] Máy Linux: bản chép HEAD, HOME giả, CHECK_J=4 mất 229 s. PATH thêm thư mục node thật; biome thì `ln -s` tới gói npm, chép tệp là hỏng.
+- 2026-12-24 [check] Máy Linux: bản chép HEAD, HOME giả, CHECK_J=4 mất 229 s. PATH thêm thư mục node thật; biome thì `ln -s` tới gói npm, chép tệp là hỏng. Script: `../../jig-nhap/qc/check-248/chay.sh`.
 - 2026-12-24 [check] Lệnh quá 180 s bị chuyển xuống nền: chờ báo xong rồi mới chạy lệnh kế, kẻo hai lượt chồng nhau và cây đổi giữa check.
+- 2026-12-24 [check] TMPDIR để đường ngắn: socket tmux và ssh quá khoảng 104 ký tự là hỏng. co_lap cố ý dùng /tmp, tự xoá lúc thoát.
+- 2026-12-24 [thu] Trước khi xoá bản chép đủ cây cuối cùng: hỏi còn bản sao nào khác không. Cả cây từng mất chín phút sau khi tôi xoá một bản như vậy.
 - 2026-12-22 [check] Chạy lẻ do.py (vài giây) và phép tĩnh trước: bắt lỗi units.toml và luật tĩnh sớm, đỡ một lượt.
 - 2026-12-21 [check] make 3.x của Mac chạy tuần tự, dừng ở test đỏ đầu: test sau nó chưa chạy. ⟨đọc Makefile::SONG_CO⟩
 
 ## Mac, Swift, WebKit, e2e
 - 2026-12-24 [tmux] TMUX_TMPDIR trỏ thư mục không có thì tmux lặng lẽ dùng socket thật ở /tmp. Tắt server thử theo đường `-S` như co_lap.py::_don.
-- 2026-12-21 [thu] Thư mục nháp đặt tên theo mã AC: các phiên QC chạy song song dùng chung scratchpad.
+- 2026-12-24 [thu] Thư mục nháp đặt tên theo mã AC: nhiều phiên QC chạy cùng lúc. `export TMPDIR=…` thành dòng riêng trong script, đừng đặt ở đầu lệnh.
+- 2026-12-24 [an toàn] Dừng tiến trình theo PID mình đã mở, không lọc theo tên: lọc rộng giết cả việc khác. Phép đo dài thì ghi kết quả sau từng ca.
+- 2026-12-24 [AC-786] Đo trang nối cầu thật chung một đồng hồ giả: bộ đo `../../jig-nhap/qc/qc-c/ca` (cau_dong_ho2.py, trang5.js, do6.py). Con số phụ thuộc pha thì đo nhiều pha.
 - 2026-12-21 [mac] Mac không có timeout: bọc bằng python3 subprocess timeout=300; đo giây bằng time.time().
 - 2026-12-22 [AC-737] mac.py chạy tại chỗ trên Mac trừ khi đặt SAS_JIG_SSH hay SAS_JIG_MAC; biên bản có `may`. ⟨đọc mac.py::tai_cho⟩
 - 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có `// GHEP: app/main.swift <khối>`, chạy qua bien_lai. ⟨đọc bien_lai.py::GHEP⟩

@@ -19,10 +19,10 @@ Lấy từ hồ sơ, tôi chưa tự trải:
 - Khi yêu cầu là hình ảnh → chốt bằng mẫu nhìn thấy được (tuyết đọng phải làm lại).
 - Khi định tự động làm thay → hỏi muốn tự động hay một nút bấm (GitLab trong SSH).
 
-Tôi đã nhận ở retro 24/12:
-- Đầu mỗi phiên → xem hàng câu hỏi ở Đang dở. Chưa có trả lời: nhắc lead ở dòng đầu báo cáo. Có rồi: chép vào loi-noi.md, gửi nguyên văn cho người nhờ, xoá, gửi câu kế.
+Từ hai buổi retro 24/12:
+- Khi câu hỏi rời tay tôi → hỏi ai gửi, lúc mấy giờ; chưa có giờ thì coi là chưa gửi (câu màn Secrets nằm yên cả ngày mà tôi tưởng đang chờ trả lời).
+- Khi có trả lời → chép nguyên văn vào loi-noi.md, gửi người nhờ, xoá khỏi Đang dở.
 - Khi chủ màn báo giao xong điều sửa theo lời than → hỏi «hết chưa»; chưa hỏi được thì ghi «chưa biết» ở mục «Hỏi lại sau khi ra bản» của yeu-cau.md.
-- Khi ra bản kế mà còn câu nằm yên ở chỗ tôi → tự nói ra và xin bỏ luật «câu hỏi đi qua BA».
 
 ## Chỉ mục
 - Đầu mọi phiên, và khi sắp đổi ý giữa lúc cãi → goc-nhin.md
@@ -34,13 +34,19 @@ Tôi đã nhận ở retro 24/12:
 - Tìm yêu cầu cũ gần giống → docs/prds/*/yeu-cau.md
 
 ## Đang dở
-Hàng câu hỏi gửi Authority, lead chuyển nguyên văn, mỗi lần một câu. Tất cả chờ Authority:
-1. Từ 24/12, jig-svc-secret nhờ: «Lúc mở màn Secrets ra mà phải chờ, bạn đang nhìn thấy gì trên màn?»
-   Được hỏi thêm một câu thì: «rời màn rồi mở lại ngay có phải chờ nữa không?»
-2. Từ 24/12, jig-svc-vo nhờ: «Gõ trong SSH, bạn còn gặp lúc phím đi lạc không?»
-3. Từ 24/12, jig-svc-cho nhờ: «Dùng màn Waiting, chỗ nào làm bạn khó chịu nhất?»
-4. Từ 24/12, jig-svc-api nhờ: còn mở màn API không, lần gần nhất để làm gì.
-5. Từ 20/11, của tôi (Q-P1): ai là người thật cho P-DEV, P-LEAD. Hai người thật đã góp ý 27/11 và 30/11, chưa rõ vai: hỏi từ đó.
+Đã gửi Authority 24/12, chờ trả lời:
+- 15:55, jig-svc-secret nhờ: «Lúc mở màn Secrets ra mà phải chờ, bạn đang nhìn thấy gì trên màn?» Hỏi thêm được thì: «rời màn rồi mở lại ngay có phải chờ nữa không?»
+- 15:58, lệnh đo màn Secrets. Có số thì việc này đi trước, nó đứng số 1 ở backlog.
+- 15:59: lúc 13:44 và 14:07 có đang làm dở việc gì chưa lấy lại được không.
 
-Đã hẹn 2.4.8:
-- Từ 24/12: hỏi «hết chưa» về key mới ở Compare, sau khi Authority đã thêm một key vào mã. Câu hỏi: docs/prds/prd-jig-secret-dan-key-la-2026-12-24/yeu-cau.md.
+Người điều phối nhận gửi 24/12, tôi chưa nghe giờ gửi:
+- jig-svc-qc, jig-svc-setup nhờ: trang DevOps còn ai dùng không, Sharing có đang bật ở máy nào không.
+- jig-svc-ssh, để chẩn đoán: «Lúc mất con trỏ, có phải bạn vừa đóng một terminal hay một tệp khác không?»
+
+Chưa gửi, của tôi, từ 20/11 (Q-P1): ai là người thật cho P-DEV, P-LEAD. Hai người thật đã góp ý 27/11 và 30/11, chưa rõ vai: hỏi từ đó.
+
+Đã hẹn sau khi 2.4.8 ra:
+- Hỏi «hết chưa» về key mới ở Compare, khi Authority đã thêm một key vào mã. Câu hỏi: docs/prds/prd-jig-secret-dan-key-la-2026-12-24/yeu-cau.md.
+- Hỏi kèm, jig-svc-cho nhờ: «Dùng màn Waiting, chỗ nào làm bạn khó chịu nhất?»
+- Lời kêu 16/12 về mất con trỏ: «chưa biết». Đừng hỏi «hết chưa» như thể đã sửa.
+- Điều đã hứa với người dùng: CHANGELOG 2.4.8, và ../retro-ban-goc/retro-248/luot-2/loi.md, ssh.md. 2.4.8 không sửa chuyện mở màn Secrets phải chờ.

@@ -19,6 +19,6 @@
 - 2026-12-21 [AC-693] user_notes_count có thể không đếm note gắn vào commit, còn discussions có: đo thread và env, đừng đo «count 0 thì không có note» [?] ⟨đoán⟩
 
 ## Cây chung
-- 2026-12-02 [AC-347] Thử biến thể mã trên bản chép ngoài repo: sửa tạm trên cây chung từng bị phiên khác commit nhầm (9febbb88)
+- 2026-12-02 [AC-347] Thử biến thể mã trên bản chép ngoài repo (chỗ để: thu.md): sửa tạm trên cây chung từng bị phiên khác commit nhầm (9febbb88)
 - 2026-12-23 [AC-748] pham_vi.py có thể đỏ vì mã dở của chủ khác: tìm đúng tệp gây đỏ rồi ghi vào bàn giao, đừng quen bỏ qua màu đỏ ⟨đọc qc/AC-748.md⟩
 - 2026-12-24 [AC-201] Bộ nhớ cấp module ở cầu: viết thường, có gạch dưới, và phải có một dòng ở pham-vi.md (tệp của vai khác): hỏi lead trước khi thêm

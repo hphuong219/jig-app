@@ -26,6 +26,9 @@ Chi tiết từng tính năng nằm trong `docs/prds/<prd>/prd.md` và `plan.md`
 - 2026-12-21 sm_sso_mot_lan_that.py (botocore thật) nằm trong test phát hành.
 
 ## Cách làm việc
+- 2026-12-24 [retro 2.4.8] Authority «ok» cả sáu điều: Thư của bạn, bảng cảnh khi AC bị trả về, câu hỏi bản vá, BA soạn câu hỏi, `nao.py` thôi bắt buộc, phiếu ĐẠT gửi mọi vai → CLAUDE.md mục 6.
+- 2026-12-24 Authority: không lưu gì của Jig ngoài thư mục chung của dự án; nháp ở `../../jig-nhap/<vai>/`.
+- 2026-12-24 AC-482 (màn API): bỏ hẳn, không chờ câu trả lời nào. Ai nói còn dùng thì mở lại.
 - 2026-12-24 [2.4.8] «bạn cứ làm thôi không cần commit», «xong hết thì tổng kết cho tôi»: làm tới, không hỏi từng bước, không commit. Đẩy và phát hành vẫn phải hỏi.
 - 2026-12-24 Authority «theo đề nghị hết» cho 25 điều lead đưa. Các dòng ghi [25 điều] dưới đây là phần cắt ngang; còn lại xem Đang dở.
 - 2026-12-24 [25 điều] Viết mã, phép tĩnh, test đơn vị ở máy Linux; ký, WebKit, e2e ở Mac.

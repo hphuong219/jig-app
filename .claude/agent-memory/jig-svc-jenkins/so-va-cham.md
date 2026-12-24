@@ -1,10 +1,16 @@
 # Sổ va chạm — jig-svc-jenkins
 Mỗi lần: tôi đã đoán gì, thực tế ra sao và ai nói, lần sau làm khác thế nào. Mới nhất ở trên.
 
+## 2026-12-24 · AC-742, phương án B của tôi
+- **Đoán:** một lời gọi bị từ chối thì chỉ lời gọi đó hỏng, ngoài ra không mất gì. Bản xét 22/12 không nêu rủi ro nào; QC ĐẠT, đã ra bản.
+- **Thực tế (tôi đo lại khi lead hỏi còn giữ B không):** nó sinh thêm một chỗ hở, nay là số 29 trong tờ của lead, hẹn 2.4.9. Chi tiết không ghi ở đây.
+- **Lần sau:** bản xét nào cũng có một dòng «cách này làm mất điều gì đang có», kèm một ca đo.
+
 ## 2026-12-24 · Vì sao điều đã báo không có hồi âm (retro, lượt 3)
 - **Đoán:** kẹt vì một mình lead không nhớ hết, nên tôi đề nghị người nêu tự hỏi lại mỗi lần được gọi (A9).
 - **Thực tế (lead, lượt 3):** không bị quên; đã gom thành danh sách và nằm ở «chờ Authority», chỉ là không ai quay lại nói.
-- Tôi rút A9, đội vẫn chọn nó (11/13), nên tôi làm theo.
+- Tôi rút A9, đội vẫn chọn nó (11/13). Tôi không làm được: ba lần được gọi sau họp, không lần nào hỏi lại. Bảy bài ở retro 2.4.8 cũng kể vậy.
+- Đội thay nó bằng «Thư của bạn» ở đầu lời giao: đưa câu trả lời đi, không bắt người đang bận phải nhớ.
 - **Lần sau:** hỏi nó đang kẹt ở đâu trước khi đề nghị cách gỡ.
 
 ## 2026-12-24 · Kỹ năng «soi hàm lạ»
@@ -42,7 +48,8 @@ Mỗi lần: tôi đã đoán gì, thực tế ra sao và ai nói, lần sau là
 - **Đoán:** hành vi đúng và biên dịch qua là bàn giao được.
 - **Thực tế (phiếu QC vòng 1, KHÔNG ĐẠT):** hành vi đúng thật, nhưng tên biến làm đỏ `tests/pham_vi.py`, tệp do chính tôi giữ.
 - **Lần sau:** chạy phép tĩnh và test gắn tệp vừa sửa trước bàn giao → `thu.md`.
+- **Gặp lại 2026-12-24 (AC-787):** làm khác. Chạy đủ trước bàn giao và đo cả đầu của vai khác, thấy hai câu lệch nên báo «ĐẠT MỘT PHẦN». Git sửa, QC đo thấy khớp.
 
 ## Kiểu lặp lại
-- **Nói chắc điều mới đọc, chưa chạy:** 3 lần (AC-742, AC-743, P3). Cả ba lộ ra ngay khi có người chạy.
+- **Nói chắc điều mới đọc, chưa chạy:** 4 lần (AC-742 hai lần, AC-743, P3). Lần nào cũng lộ ra khi có người chạy hay đo.
 - **Lấy số ở chỗ mình chọn rồi nói rộng hơn:** 2 lần («64 giây», kỹ năng soi hàm).

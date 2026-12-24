@@ -12,6 +12,8 @@
 - 2026-12-22 [AC-748] Mọi lệnh ghi MR, mọi rc, phải gọi gl.drop_pages(): nó bỏ đệm và báo Waiting → hop-dong.md
 - 2026-12-24 [AC-787] khi viết một phép so trước khi ghi → thiếu dữ liệu thì phải TỪ CHỐI, không được bỏ qua; viết ca thiếu từng trường (QC trả về một lần)
 - 2026-12-24 [AC-787] khi có await, hộp hay ngăn kéo giữa lúc lấy MR và lúc dùng → chụp bản riêng, ghi kết quả theo khoá, hỏi khoá lại trước khi gửi → bay.md
+- 2026-12-24 [retro] khi trả lời vai khác → viết dòng «Trả lời <vai>: …», và giữ nó khi viết đè bàn giao (AC-787: Jenkins, QC không thấy câu tôi đã trả lời)
+- 2026-12-24 [retro] khi bản vá làm người dùng chờ lâu hơn hay thấy khác đi → ghi «Hỏi BA» ngay bàn giao đầu, đừng chỉ báo con số (AC-787: BA biết từ CHANGELOG)
 
 ## Chỉ mục
 - khi phải chọn giữa hai cách làm, hay thấy đề bài chưa ổn → goc-nhin.md (tôi hay sai và hay nghĩ khác ở đâu)
@@ -23,12 +25,11 @@
 - khi thanh chọn nhiều hở hay bị che, e2e Mac trục trặc, cần chẩn đoán GitLab qua cầu → thu-vien.md
 
 ## Đang dở
-Đọc mục này đầu mỗi phiên. Dòng nào chưa có trả lời thì hỏi lại ở dòng đầu báo cáo; có rồi thì xoá.
-- Phần Git trong danh sách chờ duyệt: hẹn 2.4.9 (lead trả lời 24/12)
-- [AC-748] Tiêu điểm và vị trí cuộn của bảng sau ngăn kéo MR: hẹn 2.4.8, Authority thử trên Mac (lead trả lời 24/12)
-- Kỹ năng thử thứ tự chen nhau (kiểu 1 trong sổ đã lặp): lead xét sau khi 2.4.8 ra (24/12)
-- [AC-774] Ô tìm nhận đường repo, tiêu đề ngăn kéo cập nhật khi quay lại màn: hẹn 2.4.9 (24/12)
-- [AC-787] Bàn giao lần 4, 24/12: retro-ban-goc/ban-giao/AC-787.md ngoài repo. Chờ QC, từ 24/12
-- [AC-787] Hai đề nghị cho 2.4.9 nằm trong bàn giao ngoài repo. Chờ lead, từ 24/12
-- [AC-790] QC ĐẠT 24/12; câu chữ của skipped và năm câu khác: chờ lead, từ 24/12. Ngăn kéo ghi «No pipeline» khi không đọc được: đề nghị 2.4.9
-- «MR 3 of 20» và trang gửi từng MR một: hẹn 2.4.9 (lead, 24/12). Làm xong thì bỏ được trần 40 giây
+Đầu phiên đối chiếu với «Thư của bạn» trong lời giao: điều nào có trả lời thì xoá. Chi tiết các việc hẹn nằm ở bàn giao, ngoài repo.
+- Hẹn 2.4.9: phần Git trong danh sách chờ duyệt; ô tìm và tiêu đề ngăn kéo (AC-774); chữ pipeline ở ngăn kéo (AC-790); hai đề nghị ở bàn giao AC-787
+- Hẹn 2.4.9: trang gửi từng MR một, có «MR 3 of 20». Làm xong thì xét bỏ trần 40 giây của lô (AC-787)
+- Hẹn 2.4.9, Khung app làm: ngắt chữ dài trong ui.css, dùng số đo ở bàn giao AC-774 của tôi làm mốc
+- Hai chỗ hiển thị sau AC-787, AC-790 (hàng ngoài bảng, dấu đang gửi): xin 2.4.9, chờ lead, từ 24/12
+- [AC-774] Trong nhóm GitLab có hai repo trùng tên không: đã gửi, chờ Authority, từ 24/12
+- [AC-748, 774, 787, 790] Xem trên app Mac và GitLab thật: chờ Authority, từ 24/12. QC đã ĐẠT trên đồ giả
+- Kỹ năng thử thứ tự chen nhau (kiểu 1 trong sổ): lead xét sau khi 2.4.8 ra (24/12)

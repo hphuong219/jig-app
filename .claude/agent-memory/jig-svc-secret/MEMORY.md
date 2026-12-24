@@ -1,10 +1,10 @@
 # Bộ não jig-svc-secret
 
 ## Phản xạ
-- khi vừa được gọi, việc gì cũng vậy → đọc «Đang dở»; dòng nào còn chờ thì hỏi lại ở dòng đầu báo cáo (T4 từng nằm từ 01/12 tới 24/12)
+- khi viết luật khiến Jig bảo người dùng «khỏi làm gì» → bắt nó phải chứng minh, không chắc thì nhắc; làm vậy từ nháp đầu (AC-780: ba lượt mới xong) → so-va-cham.md
 - khi giao xong bản sửa theo lời than → tôi là người khởi động: gửi BA đúng điều đã hứa; chưa có câu trả lời thì ghi «chưa biết» vào «Đang dở»
 - khi cầm phiếu QC ĐẠT → đọc mục «chưa kiểm» trước, trả lời từng mục, hỏi «ĐẠT này không thấy được cái gì?» (phiếu AC-770 trôi qua đúng chỗ đó)
-- khi sắp bàn giao → chạy phép tĩnh, `bat_bien.py` và test của tệp vừa sửa, ghi kết quả (sm.py 809/800 dòng làm check dài đỏ 23/12) → thu.md
+- khi sắp bàn giao → chạy phép tĩnh và test của tệp vừa sửa; câu nào nói chắc thì ghi đã thử mấy kiểu (AC-780: tôi thử một, QC dựng chín) → thu.md
 - khi sửa bộ quét env → đếm theo từng service, và đếm cả «còn sót gì» trên mã thật, không chỉ «key cũ không đổi» (AC-770: sót 28 key, Authority thấy trước) → bay.md
 - khi đổi cách vẽ một hộp hay bảng → chụp ảnh ở cửa sổ rộng và hẹp, với tên dài (AC-779: 31 ca xanh mà hai key trông giống hệt nhau) → thu.md
 - khi bàn giao cần dữ liệu thật → ghi đường dẫn tệp thật, không tả lại (AC-770: QC dựng DocCo khác dạng thật, vẫn ĐẠT) → thu.md
@@ -29,12 +29,8 @@
 - `nhat-ky.md`: hàng chờ ghi thô, gộp cuối phiên.
 
 ## Đang dở
-Dạng: việc · chờ ai · từ ngày nào. Nghe trả lời thì xoá ngay.
-- Mở màn Secrets phải chờ 2–3 giây, chưa biết vì sao · chờ BA chuyển lời Authority: lúc chờ đang nhìn thấy gì · từ 24/12
-- Việc trên: 24/12 Authority gật cho đo một lần, chỉ đọc, trên máy của mình; chưa gật sửa. Đừng tin số từ AWS giả · chờ Authority chạy lệnh đo · từ 24/12 → ../retro-ban-goc/do-secrets/
-- Có lỗi chờ duyệt, xem danh sách của Authority · chờ Authority · từ 23/12
-- [AC-779] QC ĐẠT 24/12; phần bổ sung về ô ma trận đã làm, chưa commit · chờ QC kiểm phần bổ sung · từ 24/12
-- [2.4.9] hẹn: câu «compared with» lặp ở từng dòng hộp dán; «missing» của key khác biến mất sau khi đẩy · chờ lead mở AC · từ 24/12
-- [AC-780] QC trả về 24/12, đã làm lại theo luật «chắc chắn mới ghi Has default», chưa commit · chờ QC kiểm lượt hai · từ 24/12
-- [2.4.9] hẹn: năm key cũ của admin-console-web bị nhắc thừa ở Review; key cũ của Go chưa đo chiều «Has default» sai · chờ lead mở AC · từ 24/12
-- [AC-788] hẹn 2.4.9 · chờ Authority gật · từ 24/12, chi tiết lead giữ ngoài repo
+Dạng: việc · chờ ai · từ ngày nào. Nghe trả lời («Thư của bạn» đầu lời giao) thì xoá ngay.
+- Mở màn Secrets lần nào cũng phải chờ. Lệnh đo và câu của BA đã gửi 24/12 lúc 15:58 và 15:55; mới gật đo, chưa gật sửa. Đừng tin số từ AWS giả · chờ Authority · từ 24/12
+- Lời than 23/12 «không ra các key mới»: AC-779, AC-780 QC ĐẠT, 2.4.8 chưa ra. Hết chưa: chưa biết · chờ BA hỏi sau khi ra bản · từ 24/12
+- [AC-788] hẹn 2.4.9 · chờ Authority gật · từ 24/12
+- [2.4.9] đã hẹn: hộp dán (câu lặp ở từng dòng), ma trận sau khi đẩy, mức của key cũ ở Compare, bộ nhớ đệm trong `gia_tri_that`, các lỗi ở danh sách lead giữ · chờ lead mở AC · từ 24/12

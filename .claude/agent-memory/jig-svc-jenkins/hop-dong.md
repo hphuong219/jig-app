@@ -4,7 +4,7 @@
 - 2026-12-08 [AC-359] Lỗi cụm PROD ở `waiting_read` đi khoá `cum_loi.prod` (khuôn C-PROD-1); `loi.jenkins` chỉ còn lỗi nonprod. ⟨đọc waiting_read.py::read_jenkins⟩
 - 2026-12-08 [AC-603] Build PROD có `quyen.submit`, `ly_do.submit`, `quyen_luc` (`luc` là giờ build). ⟨đọc client.py::submit_overlays⟩
 - 2026-12-23 [AC-739, 744] Khoá đệm `bang` bị bỏ ở ba nơi: `man/jenkins/cau/jenkins.py`, `nguon/jenkins/wf.py`, `man/cho/cau/approve.py`. Đổi khoá thì sửa cả ba, báo cho. ⟨đọc cả ba⟩
-- 2026-12-24 [AC-787] `mr_one` trả `pipeline` = None khi thiếu trường `head_pipeline` hay có pipeline mà không có trạng thái; `""` khi không có pipeline. Waiting khoá theo None. ⟨đã đo, GitLab giả⟩
+- 2026-12-24 [AC-787] `mr_one` trả `pipeline` = None khi thiếu `head_pipeline` hay thiếu trạng thái, `""` khi không có pipeline; Waiting khoá theo None, Git cùng luật. ⟨đã đo, GitLab giả⟩
 
 ## Với Setup và lõi
 - 2026-12-08 [AC-373] Giữ khuôn `kiem jenkins_prod` (ok, ten, ma HTTP, mang, sai_cum), chỉ thêm khoá: `cau/connections.py` đọc, Setup gọi. ⟨đọc connections.py::_check⟩

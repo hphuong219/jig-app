@@ -1,6 +1,16 @@
 # Sổ va chạm của tôi
 Những lần tôi tin một điều rồi có người, hay kết quả, cho thấy khác đi. Mới nhất ở trên.
 
+**10 · 24/12 · Bỏ luật câu hỏi đi qua BA**
+- Đoán: hàng câu hỏi đứng yên vì luật bắt đi qua tôi, nên tôi xin bỏ chính luật mình nêu.
+- Thực tế: Jenkins, Lõi, API, Khung app cùng chỉ ra câu hỏi kẹt sau khi đã rời tay tôi; không ai được giao việc gửi. Bỏ tôi ra thì vẫn kẹt. Tôi rút, đội sửa luật: người điều phối gửi và ghi giờ.
+- Lần sau: thứ gì đứng yên thì lần xem nó dừng ở bước nào, rồi mới đề nghị bỏ hay đổi.
+
+**9 · 24/12 · Lệnh đo màn Secrets**
+- Đoán: người dùng chưa được gửi lệnh đo, vì một tờ còn ghi là chưa có lệnh và tôi không thấy dòng nào nói đã gửi. Tôi có viết là chưa chắc.
+- Thực tế: người điều phối nói đã gửi từ 10:42, nhắc 10:50, rồi không báo ai.
+- Lần sau: hồ sơ không ghi chưa phải là chưa làm. Hỏi thẳng người có thể đã làm, một câu, trước khi viết ra cho cả đội đọc.
+
 **8 · 24/12 · Câu hỏi về chuyện chờ**
 - Đoán: hỏi «lần gần nhất» thì Authority kể một lần, có ngày, có việc đang định làm. Tôi viết sẵn bảng sáu kiểu trả lời.
 - Thực tế: «- tình trạng khi mở màn fetch secret ra đều phải chờ màn phản hồi 2,3s». Một thói quen, không ngày, không mục đích. Hai điều tôi xin đều trượt, điều dùng được là điều họ tự đưa. Không ô nào trong bảng khớp hẳn.
@@ -30,6 +40,7 @@ Những lần tôi tin một điều rồi có người, hay kết quả, cho th
 - Đoán: đọc một câu trong bàn giao rồi nói chắc cơ chế gây vướng.
 - Thực tế: chủ màn Secrets mở mã, chỗ vướng có thật nhưng cơ chế khác. Họ cũng nói câu trong bàn giao viết dễ hiểu lầm.
 - Lần sau: tả chỗ vướng, để trống phần vì sao, nhờ chủ màn.
+- Gặp lại 24/12, đã làm khác: yêu cầu cho hộp dán chỉ tả hai chỗ khổ, không nói nguyên nhân. QC dựng lại ca đó và tự tìm ra nguyên nhân, không phải điều tôi từng đoán.
 
 **2 · 23/12 · «Bốn lời than chung một gốc»**
 - Đoán: bốn lời than ở bốn màn cùng một gốc, và viết vậy trong báo cáo cho Authority, có ghi là giả định.
@@ -43,5 +54,5 @@ Những lần tôi tin một điều rồi có người, hay kết quả, cho th
 
 ## Kiểu sai đã lặp
 - **Con số tự đặt:** 5 (hai ngưỡng) và 6.
-- **Nói vì sao, chắc hơn điều mình có trong tay:** 2 và 3.
-- Chưa lặp: 1, 4, 7, 8.
+- **Nói vì sao, chắc hơn điều mình có trong tay:** 2, 3 và 10. Lần gặp lại ở 3 thì tránh được; tới 10, chuyện của chính mình, lại mắc.
+- Chưa lặp: 1, 4, 7, 8, 9.

@@ -28,6 +28,7 @@ Chỉ giữ những lần làm tôi đổi cách làm. Các lần từ buổi b�
 - Tôi đoán: chữ «nghi» trong báo cáo, hay hậu quả bàn giao nêu, là hết mức nặng; nên cho qua hoặc hẹn bản sau.
 - Thực tế: lần đầu có người tái hiện được, đội vá sáu AC rồi mới ra. Lần sau QC bấm thử chiều ngược lại, nặng hơn hẳn; tôi phải quyết lại.
 - Lần sau: còn «nghi» hay «chưa chắc» thì hỏi tái hiện được không, bản trước có bị không, và chiều ngược lại thì sao. QC thử rồi mới xếp mức.
+- **Gặp lại 24/12, một tiếng sau:** nút Merge ở Waiting có thể khoá lâu. Tôi không hẹn ngay mà nhờ QC đo cả hai bản: bản cũ 0 giây, bản vá 315 giây. Làm khác được, và tránh ra một bản tệ hơn.
 
 **23/12, hook đòi check trước mỗi commit.**
 - Tôi đoán: mỗi commit tốn một lượt check dài, và đổ chỗ trễ cho hook.
@@ -59,6 +60,8 @@ Chỉ giữ những lần làm tôi đổi cách làm. Các lần từ buổi b�
 - Tôi đoán: gom điều đội báo vào danh sách «chờ Authority» là xong phần mình, và bảo «cứ hỏi thẳng nhau» là đủ.
 - Thực tế: tám, chín người nhắc là chưa nghe lại gì. Argo, Git, Khung app nói mỗi người một phiên riêng, không có đường nào để hỏi nhau.
 - Lần sau: điều nào cũng ghi đã đưa ai, ngày nào, và ai mang câu trả lời về.
+- **Gặp lại 24/12, cùng ngày, chưa làm khác:** tôi quyết đủ rồi cất vào hàng thư của mình. Git, Waiting, Jenkins, QC ghi «chờ» cho điều đã có trả lời; Argo đọc phiếu ĐẠT của mình lần đầu ở retro. Chốt «e2e chỉ chạy ở Mac» tôi cũng chỉ ghi vào tờ, không đưa vào lời giao.
+- Lần sau: thứ gì không nằm trong lời giao thì coi như chưa nói.
 
 ## Một lần đoán đúng ở chỗ khó
 **23/12, con số 55 trên 55.**

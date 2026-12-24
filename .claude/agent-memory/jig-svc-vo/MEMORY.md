@@ -12,7 +12,8 @@
 - svg mới phải ghim cỡ bằng CSS; luật ngữ cảnh dùng `>` → bay.md
 - Đổi JIG.toast, .selbar, jigDangDo, jigNen, __jigKeepFocus, detail jig-theme là chạm chủ khác → hop-dong.md
 - Khi việc của tôi rơi vào màn khác (trang trí, focus ở SSH…) → nêu tên màn đó ngay ở báo cáo phiên này (đã hứa với ssh, 24-12).
-- Khi lời giao có dòng «Hỏi Khung app» hay «Hỏi vo» → mở hop-dong.md, trả lời đúng câu đó trước; chưa chắc thì nói chưa chắc.
+- Khi vai khác hỏi về phần dùng chung → trả lời câu đó, rồi thử thêm «cách này làm hỏng gì khác không», cả lúc có lẫn không có nó (AC-791: ra hai chỗ).
+- Khi sắp viết «không tìm thấy» → tìm cả hồ sơ cạnh repo (`../retro-ban-goc/`), ghi rõ đã tìm ở đâu (phiếu AC-791 có mà tôi báo không).
 - Storm là phái sinh của Frost; ở SSH tuyết, mưa, sét đều đè lên terminal → quyet-dinh.md
 
 ## Chỉ mục
@@ -27,8 +28,9 @@
 - `nhat-ky.md` — hàng chờ ghi thô; không cần đọc.
 
 ## Đang dở
-Mở phiên nào cũng đọc mục này: lời giao chưa trả lời dòng nào thì hỏi lại dòng đó ở đầu báo cáo; có trả lời thì xoá.
-- Hẹn 2.4.9 (lead, 2026-12-24): phần của Khung ở số 6 trong danh sách lỗi. Lead giữ danh sách, hỏi lead để lấy chi tiết.
-- Hẹn 2.4.9 (lead, 2026-12-24): ngắt chữ dài trong ui.css; số MR ở menu workspace. Chi tiết hỏi lead.
-- Chờ BA hỏi Authority, từ 2026-12-24 (xếp thứ hai): gõ trong SSH còn gặp phím đi lạc không? Có trả lời → so-va-cham.md, mục cuối.
-- Tới khi ra bản sau 2.4.7: lời giao đòi thêm sổ, luật hay loại tệp mà không phải Authority yêu cầu → nhắc lead. Ra bản thì xoá dòng này.
+Đầu phiên so mục «Thư của bạn» trong lời giao với các dòng dưới; dòng nào đã có trả lời thì xoá.
+- Hẹn 2.4.9 (lead, 2026-12-24): phần của Khung ở số 6 trong danh sách lỗi (lead giữ). Trước khi viết mã phải có trả lời của git và secret.
+- Hẹn 2.4.9 (lead, 2026-12-24): ngắt chữ dài trong ui.css. Git hỏi, kèm số đo: `../retro-ban-goc/ban-giao/AC-774.md`, cuối tệp. Phải xem lại mọi màn.
+- Hẹn 2.4.9 (lead, 2026-12-24): số MR ở menu workspace. Chi tiết hỏi lead.
+- Chờ lead, từ 2026-12-24: có giao tôi XÉT đường mở thẳng một MR từ Waiting ở 2.4.9 không.
+- Chờ Authority, từ 2026-12-24 (người điều phối gửi thẳng): gõ trong SSH còn gặp phím đi lạc không? Có trả lời → so-va-cham.md, mục cuối.

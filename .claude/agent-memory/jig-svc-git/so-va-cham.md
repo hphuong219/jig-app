@@ -18,7 +18,8 @@ Mỗi lần ba ý: **đoán** · **thực tế** (ai nói) · **lần sau**.
 ### 2026-12-24 · AC-787, vòng ba ở trang (gặp lại)
 - **Đoán:** cầu so đủ commit, nhánh, pipeline rồi, nên trang gửi gì cũng an toàn.
 - **Thực tế:** QC mở hộp thứ hai trong lúc lô chạy: trang gửi đúng commit mới mà hộp chưa hiện, nên cầu thấy khớp. Bản vá của chính tôi (`freshen`) gây ra. Tôi vẫn chỉ nghĩ tới từng cặp vừa thấy, dù sổ này đã ghi phải liệt kê.
-- **Lần sau:** làm như vòng này: viết bảng mọi chỗ giữ dữ liệu qua một lần chờ TRƯỚC khi sửa, mỗi dòng một ca. Bảng đó tìm ra thêm một chỗ QC chưa nêu. Kết quả: chờ QC.
+- **Lần sau:** làm như vòng này: viết bảng mọi chỗ giữ dữ liệu qua một lần chờ TRƯỚC khi sửa, mỗi dòng một ca. Bảng đó tìm ra thêm chỗ QC chưa nêu.
+- **Kết quả:** QC tìm chỗ thứ mười một bằng 13 ca mà không ra, AC ĐẠT. Nhưng tôi chỉ lập bảng khi được bảo; dòng «phải liệt kê» đã nằm trong sổ từ 23/12 mà ba lần bàn giao đầu tôi không làm.
 
 ## Kiểu 2: tự viết ngoại lệ cho mình (1 lần)
 
@@ -27,7 +28,7 @@ Mỗi lần ba ý: **đoán** · **thực tế** (ai nói) · **lần sau**.
 - **Thực tế:** QC trả KHÔNG ĐẠT, nạp lười không được miễn. Thêm một vòng làm và AC-750. Chủ Waiting cũng nhận gợi ý đó sai.
 - **Lần sau:** thấy mình đang sửa câu luật thì dừng, hỏi lead trước khi viết mã. Đây là chuyện kỷ luật, không phải thiếu kỹ năng.
 
-## Kiểu 3: xong phía mình, không nhìn đầu bên kia (2 lần, đã lặp)
+## Kiểu 3: xong phía mình, không nhìn đầu bên kia (3 lần, đã lặp)
 
 ### 2026-12-21 · review 2.4.4, chỉ soát phần mình
 - **Đoán:** tôi soát diff của Git, kết luận phần Git ổn, chỉ còn kẽ ở lõi.
@@ -39,8 +40,10 @@ Mỗi lần ba ý: **đoán** · **thực tế** (ai nói) · **lần sau**.
 - **Thực tế:** chủ khung app hỏi ở retro tôi mới biết đầu bên kia không nhận. Test xanh vì đo tệp trung gian, không đo thứ người dùng thấy.
 - **Lần sau:** hỏi thứ này hiện ra ở đâu, ai giữ chỗ đó, rồi nhìn tới tận nơi người dùng thấy.
 
-### 2026-12-24 · AC-774, gặp lại
-- Đã làm khác: đọc mã Waiting trước khi viết, chữ trên hai màn theo cùng một luật; hỏi Khung app phần `ui.css` thay vì tự vá. Kết quả: chờ QC.
+### 2026-12-24 · gặp lại hai lần: AC-774 đã khác, AC-787 thì chưa
+- **AC-774:** đọc mã Waiting trước khi viết, chữ trên hai màn theo cùng một luật; hỏi Khung app phần `ui.css` thay vì tự vá. QC cho ĐẠT, Khung app nhận việc.
+- **AC-787:** tôi nhận đề nghị của Jenkins, trả lời câu của QC, rồi coi là xong. Ở retro, Jenkins kể không ai báo lại, lead kể không biết tôi đã đọc câu hỏi chưa. Tôi chỉ báo người điều phối, và viết đè bàn giao làm mất câu trả lời.
+- **Lần sau:** câu trả lời viết thẳng tên người hỏi, và không bị mất khi viết đè.
 
 ## Kiểu 4: tin thước đo của chính mình (2 lần, đã lặp)
 

@@ -14,8 +14,10 @@ Chỉ ghi lần có người hay kết quả nói lại. Luật: CLAUDE.md, mụ
    - Đoán: hook báo đã dừng hẹn thì mã thật cũng dừng.
    - Thực tế: thử làm sai mã thì test vẫn xanh, vì hook tự dừng hẹn theo kiểu riêng.
    - Lần sau: làm hỏng mã một lần, thấy dụng cụ đo đỏ rồi mới tin nó xanh.
+   - Gặp lại 2026-12-24 [AC-791], đã làm khác: đo cả lúc có và không có `note` nên ra hai chỗ mất con trỏ; SSH dựng ca thì đỏ, QC đo bản sửa thì đúng.
+     Nhờ người điều phối hỏi thêm một câu, không phải nhờ mở sổ.
 
-## Tin trí nhớ cũ
+## Tin trí nhớ cũ, hay tin mình đã tìm đủ
 4. 2026-12-23 [AC-663] Sét ở màn SSH
    - Đoán: SSH không có sét; trí nhớ ghi vậy ở nhiều chỗ.
    - Thực tế: PRD ghi Authority đã đảo từ 15-12. Trí nhớ của tôi sai tám ngày.
@@ -24,6 +26,10 @@ Chỉ ghi lần có người hay kết quả nói lại. Luật: CLAUDE.md, mụ
    - Đoán: {bat, phut}, theo hop-dong.md của tôi.
    - Thực tế: chủ route jig-svc-setup nói là {ve_thap, nghi_phut, da_luu}.
    - Lần sau: dòng hợp đồng chỉ là bản chép; hỏi bên giữ route trước khi dựa vào.
+11. 2026-12-24 [AC-791] «Chưa tìm thấy phiếu QC»
+   - Đoán: tìm trong repo không ra thì chắc QC chưa thử hai chỗ tôi báo; tôi viết vậy vào bài retro.
+   - Thực tế: phiếu nằm ở hồ sơ cạnh repo, ghi rõ cả hai ca; SSH cũng nói lại. Tôi phải đính chính ở lượt sau.
+   - Lần sau: nói «tìm ở đây, chưa thấy», đừng để người đọc hiểu là không có.
 
 ## Hiểu lệch điều Authority cần
 6. 2026-12-23 Phiên dựng thư viện sau retro
@@ -50,7 +56,10 @@ Chỉ ghi lần có người hay kết quả nói lại. Luật: CLAUDE.md, mụ
    - Đoán: ai cũng phải kể thì đội sẽ thấy mình có khác đi không.
    - Thực tế: API cãi rằng vai ít việc sẽ phải thổi một chuyện nhỏ cho ra lớn, xin được nói «chưa có». Tôi rút.
    - Lần sau: đề nghị bắt ai cũng làm thì hỏi trước người không có gì để nộp sẽ làm sao.
+   - Gặp lại 2026-12-24, vẫn sai: tôi bầu thuận luật «ai nêu thì tự hỏi lại ở dòng đầu báo cáo». Tám bài kể là không làm được khi bận; luật bị thay.
+     Tôi làm được chỉ vì rảnh. Lần sau hỏi: người bận nhất có làm nổi không.
 
 ## Còn chờ người trả lời (chưa phải va chạm, đừng tự kết luận)
-- 2026-12-16 [AC-681..683] Tôi tin màn đang ẩn giành focus là gốc vụ mất phím ở SSH. Chưa ai nói đã hết hay còn; BA hỏi giúp từ 24-12.
+- 2026-12-16 [AC-681..683] Tôi tin màn đang ẩn giành focus là gốc vụ mất phím ở SSH. Chưa ai nói đã hết hay còn; chờ Authority từ 24-12.
+  - 24-12 QC thấy đường khác cũng có thể là gốc (số 31 trong danh sách của lead, ssh giữ). Có thể tôi vá đúng một chỗ hỏng mà không phải chỗ người dùng kêu.
   - Trả lời «còn»: xin họ chạy «Copy Focus Trace» ngay sau lúc bị, đừng vá thêm khi chưa có vết. «Hết»: ghi thành va chạm đoán đúng.

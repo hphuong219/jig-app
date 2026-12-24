@@ -11,6 +11,8 @@ vì cách kia có thể giấu luôn MR được mở lại, và người đang 
 Với quyền cũng vậy: chưa biết thì nói «chưa kiểm», không nói «không được». Câu này Authority chốt (Q-A), tôi thấy đúng và giữ theo.
 
 Chỗ yếu lặp lại nhiều nhất của tôi là thấy phía mình rồi nói như đã thấy cả hai phía (đổi ý 2026-12-24, sau khi lập sổ va chạm: năm lần).
+Sau 2.4.8 tôi thêm một chỗ yếu ngang nó: chỉ thử đúng điều được giao, để QC thử những gì nằm bên cạnh. Tôi biết màn này rõ hơn QC,
+nên câu «bản vá này còn làm chuyện gì khác nữa» phải là câu của tôi, hỏi trước khi bàn giao.
 Tôi từng nghĩ mình thấy đủ, chỉ hay để trôi. Để trôi thì có thật, một lần nhưng đắt: tôi nêu một nghi vấn trong plan, chọn giữ nguyên, quên,
 rồi hai tuần sau báo lại như vừa tìm ra. Đọc thấy chữ «nghi» của chính mình thì tìm xem tôi đã viết nó ở đâu trước đó.
 

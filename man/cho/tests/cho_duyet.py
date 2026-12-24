@@ -228,6 +228,69 @@ DAP["khac"] = {**DAP["khac"], "mr": [{**mr_khac[0], "gop": "unchecked"}]}
 board.cache.clear()
 r786 = [doc_gitlab(600), doc_gitlab(1200)]
 check("AC-786", "GitLab đang tính mãi: 10 phút đầu đọc lại có hạn, sau đó về chu kỳ thường", 3 <= r786[0] <= 12 and r786[1] <= 5, r786)
+
+
+def gitlab_tra(*ds, loi: bool = False) -> None:
+    """GitLab trả các MR (iid, gop) cho Project khac. vd gitlab_tra((1, "unchecked"), (2, "mergeable")); loi: lượt đọc GitLab hỏng"""
+    DAP["khac"] = {**DAP["khac"], "mr": [{**mr_khac[0], "iid": i, "sha": f"s{i}", "gop": g} for i, g in ds], "loi": {"gitlab": "JIG_LOI mang 0"} if loi else {}}
+
+
+KET, XONG = (1, "unchecked"), (2, "mergeable")
+gitlab_tra(KET, XONG)
+board.cache.clear()
+doc_gitlab(900)  # MR 1 tính mãi, đã hết lượt đọc sớm
+yen = doc_gitlab(280)
+with du_an.scope("khac"):
+    board.forget("khac", "gitlab")  # như sau một lệnh Merge, Close
+sau_ghi = doc_gitlab(280)
+gitlab_tra(KET, (2, "checking"))
+with du_an.scope("khac"):
+    board.forget("khac", "gitlab")
+    board.view()
+khac_dang = doc_gitlab(16)
+gitlab_tra(KET, XONG)
+khac_xong = [doc_gitlab(8), doc_gitlab(240)]
+check("AC-786", "một MR GitLab tính mãi không xong: MR khác vừa vào trạng thái đang tính vẫn được đọc lại sớm, tính xong là thấy ngay; lệnh ghi không cho MR tính mãi thêm loạt đọc sớm nào",
+      yen <= 1 and sau_ghi <= 2 and khac_dang == 2 and khac_xong[0] == 1 and khac_xong[1] <= 1, [yen, sau_ghi, khac_dang, khac_xong])
+r786 = []
+for _ in range(6):  # GitLab lỗi xen kẽ
+    gitlab_tra(KET, XONG, loi=True)
+    with du_an.scope("khac"):
+        board.forget("khac", "gitlab")
+    doc_gitlab(24)
+    gitlab_tra(KET, XONG)
+    doc_gitlab(24)
+    r786.append(doc_gitlab(120))
+check("AC-786", "GitLab lỗi xen kẽ: MR tính mãi không được đếm lại từ đầu sau mỗi lần lỗi", all(n <= 1 for n in r786), r786)
+gitlab_tra(XONG)
+with du_an.scope("khac"):
+    board.forget("khac", "gitlab")
+doc_gitlab(16)
+gitlab_tra(KET, XONG)
+with du_an.scope("khac"):
+    board.forget("khac", "gitlab")
+    board.view()
+tro_lai = doc_gitlab(16)
+check("AC-786", "MR rời danh sách thì bỏ khỏi bộ đếm: quay lại mà GitLab đang tính thì được đọc lại sớm như MR mới", tro_lai == 2, tro_lai)
+gitlab_tra(KET, XONG)
+doc_gitlab(900)  # MR 1 lại hết lượt đọc sớm
+
+
+def doc_lai(mot_phan: dict, *ds, **mr1) -> int:
+    """Bỏ đệm rồi đọc với danh sách ds; mr1 ghi đè hàng đầu, mot_phan: repo đọc lỗi. → số lượt đọc GitLab trong 16 giây sau đó"""
+    gitlab_tra(*ds)
+    DAP["khac"]["mr"][0].update(mr1)
+    DAP["khac"]["mot_phan"] = mot_phan
+    with du_an.scope("khac"):
+        board.forget("khac", "gitlab")
+        board.view()
+    return doc_gitlab(16)
+
+
+vang = doc_lai({"gitlab": ["svc"]}, XONG)  # repo của MR 1 đọc lỗi nên MR 1 vắng mặt
+r786 = [vang, doc_lai({}, KET, XONG), doc_lai({}, KET, XONG, sha="moi")]
+check("AC-786", "MR tính mãi vắng mặt chỉ vì repo của nó đọc lỗi thì không được đếm lại; có commit mới thì được đọc lại sớm từ đầu", r786 == [0, 0, 2], r786)
+DAP["khac"] = {**DAP["khac"], "loi": {}}
 DAP["khac"] = {**DAP["khac"], "mr": mr_khac}
 board.cache.clear()
 

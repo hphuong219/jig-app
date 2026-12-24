@@ -13,7 +13,7 @@
 
 ## Mở khi cần đo đột biến trong nháp
 - [AC-366] Đổi hằng rồi runpy tệp test, không sửa tệp trong repo.
-- [AC-671] Đột biến trên bản chép ở scratchpad, lọc ca bằng --test-name-pattern.
+- [AC-671] Đột biến trên bản chép ở `../../jig-nhap/setup/`, lọc ca bằng --test-name-pattern.
 
 ## Mở khi phải chạy trên Mac
 - [?] python3 ngoài login shell là bản 3.9 cũ: dùng bản Homebrew hoặc zsh -lc.
@@ -26,7 +26,7 @@
 ## Mở khi đề bài cho phép commit hay thử merge
 - [AC-366] Message qua -m, có mã đơn vị; -F từ heredoc bị chặn; lệnh bị chặn thì git add cùng dòng cũng không chạy.
 - [AC-661] [?] Heredoc chứa `delete w.x` từng bị chặn: viết tệp bằng Write.
-- [?] Thử merge dở: chép cây (bỏ .git) sang scratchpad rồi làm ở đó.
+- [?] Thử merge dở: chép cây (bỏ .git) sang `../../jig-nhap/setup/` rồi làm ở đó.
 
 ## Mở khi sửa đường đăng nhập Argo
 - 2026-12-21 App Mac giao token qua POST /cai-dat/argo (cầu put rồi forget); chỉ argo_sso.py tự put trong tiến trình con.

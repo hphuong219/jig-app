@@ -1,7 +1,16 @@
 # Sổ va chạm của jig-svc-secret
-Những lần tôi tin một điều rồi bị thực tế hay người khác nói lại. Lần 1 đến 3 xảy ra trước phiên này, tôi biết qua ghi chú và bài retro.
+Những lần tôi tin một điều rồi bị thực tế hay người khác nói lại. Lần 1 đến 3 tôi biết qua ghi chú và bài retro.
 
-## Kiểu lặp lại: nói «đủ» hay «không có» khi chưa tìm phần mình không thấy (4 lần)
+## Kiểu lặp lại: số đẹp trên mã hôm đó, nên tin là luật đúng (4 lần: 23/12, ba lần 24/12)
+**5, 10, 11, 12. Luật tìm một dấu hiệu rồi tin, và phép đo của tôi mù cùng chỗ với luật.**
+- 23/12 (5): «đúng 55/55, không nhiễu». Lead hỏi sao không nhận luôn; tôi dựng hai ca ngược, luật nhận nhầm cả hai.
+- 24/12 (10): lấy trọn kết quả của bộ đọc có sẵn, mã thật không thêm tên lạ. Test cũ của AC-771 đỏ hai ca. Lần này tôi chạy test cũ trước khi báo cáo nên sửa được trong phiên.
+- 24/12 (11): «key cũ y nguyên» trên cả 12 service. QC cho thấy key đang được nhắc có thể tụt nhóm tuỳ thứ tự tệp. Ca ngược của tôi chỉ hỏi «có nhận nhầm tên không».
+- 24/12 (12): tôi viết trong bàn giao rằng key có một chỗ dừng khi thiếu thì ở Review. QC dựng chín kiểu cho thấy sai; tôi mới thử một. Lead bảo đảo luật: chưa chứng minh được thì nhắc. Làm lại thì QC cho ĐẠT, và ghi ra mười mẫu hiếm vẫn lọt.
+- Lần sau: đưa ca ngược ra trước con số, và hỏi cả câu mình chưa hỏi («key cũ có đổi mức không», «có bảo người ta khỏi đặt thứ bắt buộc không»). Luật khiến Jig bảo «khỏi làm gì» thì viết theo chiều phải chứng minh.
+- Sổ này gọi tên được kiểu sai sau khi có người chỉ ra; tới 24/12 chưa ngăn được lần nào. Cầm nó soi từng câu nói chắc trong bàn giao trước khi gửi, đừng chỉ đọc đầu phiên.
+
+## Kiểu lặp lại: nói «đủ» hay «không có» khi chưa tìm phần mình không thấy (3 lần)
 **1. 23/12, Compare sót key mới.**
 - Tôi đoán: bộ quét đọc đủ cách viết trong mã.
 - Thực tế: sót 28 key. Authority thêm key vào mã, so mà không thấy, rồi mới báo.
@@ -11,11 +20,6 @@ Những lần tôi tin một điều rồi bị thực tế hay người khác n
 - Tôi đoán vậy sau khi xem đúng một thư mục, rồi ghi luôn vào báo cáo và trí nhớ.
 - Thực tế: mã nằm ở thư mục bên cạnh. Tôi tự thấy khi lead hỏi máy này làm được tới đâu.
 - Lần sau: viết «chưa thấy ở <chỗ đã tìm>», đừng viết «không có».
-
-**5. 23/12, luật đúng 55/55, không nhiễu.**
-- Tôi đoán: luật tốt, vì số đẹp.
-- Thực tế: lead hỏi «sao không nhận luôn?». Tôi dựng hai ca ngược, nó nhận nhầm cả hai. Phép đo dùng chung cách nhận với luật nên không thể chê nó.
-- Lần sau: đưa ca ngược ra trước con số.
 
 **7. 24/12, «2.4.7 không còn sót key Go nào».**
 - Tôi nói với lead và BA như vậy, ngay hôm vừa rút bài học ở lần 1. BA đã định chuyển câu đó cho Authority.
@@ -50,19 +54,7 @@ Những lần tôi tin một điều rồi bị thực tế hay người khác n
 - Chưa kết luận được vì sao hôm đó tôi sót: ba phiên ấy không phải làm phần trang, và có tệp tên env mẫu cạnh mã. Nhưng câu «thiếu kỹ năng» của tôi không có gì đỡ.
 - Lần sau: trước khi dựng công cụ, tìm xem cạnh mã có sẵn danh sách nào do người khác viết không. Và hỏi «hôm đó mình dừng ở đâu» trước khi hỏi «mình thiếu gì».
 
-**10. 24/12, «lấy luôn kết quả của bộ đọc có sẵn là cách ngắn nhất».**
-- Tôi đoán: bản nháp nhận đủ key, không thêm tên lạ trên mã thật, vậy là đúng.
-- Thực tế: test có sẵn của AC-771 đỏ hai ca. Mã thật hôm đó không có ca ngược nên phép đo của tôi không chê được nó; giống lần 5.
-- Gặp lại lần 5: lần này tôi đã dựng ca ngược và chạy test cũ trước khi báo cáo, nên sửa được trong cùng phiên.
-
-**11. 24/12, «nháp hai: key cũ y nguyên».**
-- Tôi đoán: đo cả 12 service trên mã thật thấy không key cũ nào đổi, vậy là an toàn.
-- Thực tế, QC tìm ra: key đang được nhắc còn thiếu có thể tụt xuống nhóm không cần đặt, tuỳ thứ tự tệp trên ổ đĩa. Mã thật hôm đó chưa có ca nào nên số của tôi vẫn đẹp. Cùng kiểu với lần 5 và 10.
-- Gặp lại: ca ngược tôi dựng toàn hỏi «có nhận nhầm tên không», chưa lần nào hỏi «key cũ có bị đổi mức không».
-- Lần sau: với luật thêm key, dựng ca cho cả hai câu hỏi, và đọc tệp theo thứ tự ngược.
-
-**12. 24/12, «key có một chỗ dừng khi thiếu thì ở Review».**
-- Tôi viết câu đó trong bàn giao AC-780 và tin là luật đã giữ được.
-- Thực tế, QC dựng chín kiểu viết thường gặp mà key bắt buộc vẫn bị ghi là không cần đặt. Tôi chỉ thử đúng một kiểu dừng. Cùng gốc với lần 5, 10, 11: luật tìm dấu hiệu rồi tin, tôi thì vá thêm dấu hiệu.
-- Lần này lead bảo đảo luật: chưa chứng minh được thì nhắc. Tôi thấy đúng; nó hợp với điều tôi vẫn nói là sợ sự im lặng.
-- Lần sau: luật nào khiến Jig bảo người dùng «khỏi làm gì» thì viết theo chiều phải chứng minh, ngay từ nháp đầu.
+**13. 24/12, «lưu xong thấy key là đủ».**
+- Tôi hỏi BA đúng một câu, vậy đủ chưa, và chờ nghe chữ «đủ».
+- Thực tế: BA gật, kèm điều kiện key chưa đẩy thì phải còn trong phần sẽ đẩy, kẻo người dùng tưởng đã xong. Đi kiểm điều kiện đó mới thấy ma trận nói ngược. Phần ma trận vào luôn AC-779.
+- Lần sau: hỏi «người dùng sẽ hiểu lầm điều gì» thay vì «vậy đủ chưa».

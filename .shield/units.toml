@@ -6155,6 +6155,30 @@ receipt_cmd = "python3 tools/bien_lai.py AC-780 man/secret/tests/sm_env_boc.py"
 falsifier = "bảng Go hay một trong ba kiểu web không nhận → đỏ; key đọc thẳng mà cũng ở bảng bị chuyển sang Has a default → đỏ; hai bảng cùng key, một bảng dừng khi trống, mà ở Has a default → đỏ; key web có chỗ dừng khi thiếu mà ở Has a default → đỏ; key web hay bảng Go không chắc có giá trị lùi mà ở Has a default, có hay không có dấu chấm phẩy → đỏ; key có giá trị lùi thật mà rơi khỏi Has a default → đỏ; service không nhập gói mà có key của bảng → đỏ; bỏ qua tệp Go sinh tự động → đỏ; mã lỗi bị tính là env → đỏ; thêm biến trung gian → xanh"
 
 [[unit]]
+id = "AC-786"
+type = "AC"
+fr = ["FR-328", "FR-178"]
+round_born = 1
+chu = "jig-svc-cho"
+after = ["AC-773"]
+title = "Waiting: Merge chỉ gửi khi pipeline đã qua hay MR không có pipeline, nút và cầu nói cùng một câu; hàng và ô tích theo đúng pipeline, commit của lượt đọc mới nhất; GitLab tính xong thì nút tự mở"
+scope = ["man/cho/cau/mr.py", "man/cho/cau/board.py", "man/cho/trang/cho.js", "man/cho/tests/**", "tests/e2e_cho_wk.sh", "tests/e2e_chon_wk.sh", "tests/wk_cho_midnight_gia.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-786 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "nút hay cầu lệch bảng trạng thái ở một dòng → đỏ; hai bên khác câu → đỏ; MR không có pipeline bị khoá → đỏ; hàng không theo pipeline của lượt đọc mới → đỏ; ô tích giữ qua commit khác → đỏ; một MR bị từ chối làm dừng cả lô → đỏ; vẽ lại làm mất focus của link, nút trên hàng hay thanh lô → đỏ; GitLab đang tính lại mà bỏ MR ngay, chờ quá hạn, hay gửi khi commit, nhánh đích, pipeline, quyền đã đổi → đỏ; thiếu commit hay nhánh đích mà vẫn gửi → đỏ; GitLab tính xong mà nút không tự mở, hay đọc lại không có hạn → đỏ; một MR tính mãi không xong làm MR khác hết lượt đọc sớm, hay được đếm lại từ đầu sau mỗi lệnh ghi, mỗi lượt đọc lỗi → đỏ; MR rời danh sách mà bộ đếm vẫn nhớ, hay có commit mới mà không được đọc lại → đỏ; hộp đang mở mà gửi commit, nhánh của lượt đọc mới → đỏ; đổi dạng khoá, viết lại hàm xếp trạng thái → xanh"
+
+[[unit]]
+id = "AC-787"
+type = "AC"
+fr = ["FR-328", "FR-188"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-774"]
+title = "GitLab: trước mỗi lệnh Merge, kể cả từng MR trong lô, cầu đọc lại đúng MR đó và chỉ gửi khi commit, nhánh đích và pipeline không xấu hơn cái hộp đã hiện; phân biệt không có pipeline với không đọc được"
+scope = ["man/git/cau/mr.py", "man/git/cau/__init__.py", "man/git/trang/git.js", "man/git/tests/**", "nguon/gitlab/gl_cmd.py", "jenkins_cfm.py", "man/jenkins/tests/waiting_cum.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-787 man/git/tests/git_midnight.test.cjs man/git/tests/mr_gop.py man/jenkins/tests/waiting_cum.py"
+falsifier = "lô không đọc lại từng MR → đỏ; GitLab đang tính lại mà lô bỏ MR ngay hay chờ quá hạn → đỏ; gửi commit hay nhánh đích khác cái hộp đã hiện, kể cả khi bảng đọc lại lúc hộp đang mở → đỏ; hộp Close mở mà MR đổi commit hay nhánh vẫn đóng → đỏ; thiếu commit, nhánh đích hay pipeline để so mà vẫn gửi → đỏ; gửi khi pipeline xấu hơn chữ đang hiện → đỏ; chặn MR hiện failed từ đầu mà GitLab cho merge → đỏ; quá 40 giây vẫn bắt đầu MR mới, hay báo hết giờ là hỏng → đỏ; trang đã đóng kết nối mà vẫn gửi MR kế → đỏ; mất câu trả lời mà nói hỏng hay im lặng, hay cho Merge, Close khi chưa đọc lại được, kể cả từ hộp mở sẵn → đỏ; trang gửi lại MR đang chờ GitLab → đỏ; không cập nhật hàng sau khi từ chối → đỏ; ô tích giữ qua commit khác → đỏ; thiếu head_pipeline mà coi như không có pipeline → đỏ; đảo thứ tự khoá → xanh"
+
+[[unit]]
 id = "AC-789"
 type = "AC"
 fr = ["FR-327", "FR-206", "FR-207"]
@@ -6184,6 +6208,7 @@ type = "AC"
 fr = ["FR-328", "FR-188"]
 round_born = 1
 chu = "jig-svc-git"
+after = ["AC-787"]
 title = "GitLab: khi GitLab cho merge mà pipeline chưa qua, nút Merge vẫn mở và hộp Merge ghi rõ tình trạng pipeline của từng MR (D-132)"
 scope = ["man/git/cau/mr.py", "man/git/cau/__init__.py", "man/git/trang/git.js", "man/git/tests/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-790 man/git/tests/git_midnight.test.cjs man/git/tests/mr_gop.py"

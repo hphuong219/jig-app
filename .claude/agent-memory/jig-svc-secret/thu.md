@@ -12,12 +12,13 @@
 - trang/ → `node --test man/secret/tests/*.test.cjs`
 
 ## Dữ liệu thật
-- 2026-12-23 [AC-770] Mã Compare đã kéo: ~/.cache/fa-cau/nguon/<repo>@<sha>, đổi bằng CAU_NGUON, 14 ngày không dùng thì xoá. ⟨đọc doi_chieu_env.py::SOURCE⟩
-- 2026-12-23 Máy Linux chưa có thư mục đó, nhưng có mã thật: bản classforme-viper cạnh thư mục gói chuyển máy, nhánh loop-28 (có DocCo). Chỉ đọc. ⟨đã đo⟩
+- 2026-12-23 [AC-770] Mã Compare đã kéo (chỗ của app, không phải chỗ nháp): ~/.cache/fa-cau/nguon/<repo>@<sha>, đổi bằng CAU_NGUON, 14 ngày không dùng thì xoá. ⟨đọc doi_chieu_env.py::SOURCE⟩
+- 2026-12-23 Máy Linux chưa có thư mục đó, nhưng có mã thật: `../../classforme-viper` tính từ gốc repo, nhánh loop-28 (có DocCo). Chỉ đọc. ⟨đã đo⟩
 - 2026-12-23 Giới hạn: bản đó là nhánh gộp, không cùng commit với main của từng repo. Số key khớp bàn giao AC-770; ghi rõ commit khi báo số. ⟨đã đo⟩
 - 2026-12-23 [AC-770] Repo giả phải chép shared/env.go thật (có DocCo); thiếu định nghĩa thì `co.Co("X")` cố ý không được nhận.
 
 ## Khác
+- 2026-12-24 Nháp và bản chép để ở `../../jig-nhap/secret/` (tính từ gốc repo), chạy test thì đặt `TMPDIR` vào đó; người dùng dặn không lưu gì của Jig ngoài thư mục chung. Xong thì xoá bằng đường dẫn đầy đủ.
 - Tra chủ của một tệp: ../shield/chu.py có thể vắng; đọc thẳng .shield/chu.toml. ⟨đã đo 23/12: không có ../shield⟩
 - 2026-12-24 Test trên bản chép: thiếu docs/ thì tests/jig_check.py và sm_trang.test.cjs đỏ vì thiếu tệp, không phải vì mã; chạy bản gốc cạnh bản sửa để phân biệt.
 - 2026-12-24 Đo lại từ cửa đọc env: công cụ ở ../retro-ban-goc/hoc/secret/cong-cu (ngoài repo); cua-web.py không lọc chú thích, tên lạ thì mở dòng đó ra xem.

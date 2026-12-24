@@ -1,7 +1,7 @@
 # Sổ va chạm của jig-svc-loi
 
 Chỉ ghi lần có người hay kết quả nói lại. Chữ cái đầu dòng là kiểu sai, để đếm lặp.
-**A**: phép thử hẹp mà tin là phủ rộng. **B**: đề xuất khi chưa đọc luật hay kết quả đã có. **C**: hiểu lệch điều Authority cần.
+**A**: phép thử hẹp mà tin là phủ rộng. **B**: đề xuất khi chưa đọc luật hay kết quả đã có. **C**: hiểu lệch điều Authority cần. **D**: biết mà không nói tới đúng người.
 
 - **A** 16 → 22-12, AC-687
   - Đoán: check song song sẽ còn khoảng 3,3 phút thay vì 10, vì đã đo ở .203.
@@ -15,6 +15,7 @@ Chỉ ghi lần có người hay kết quả nói lại. Chữ cái đầu dòng
   - Đoán: chỉ cần mỗi test ghi log riêng là check chạy song song được trên Mac.
   - Thực tế: jig-svc-argo chỉ ra rủi ro thật là test chập chờn lúc máy nặng tải; jig-svc-vo chỉ ra còn test khác khoá cách chạy cũ. Việc từ nhỏ thành cỡ M.
   - Lần sau: gỡ được một vướng thì hỏi tiếp «còn gì khác giữ nó lại», rồi mới nói cỡ việc.
+  - Gặp lại 24-12, AC-783: đã làm khác. QC báo 139 ca đúng cả; tôi thử thêm theo cảnh dùng thật, ra năm chỗ, QC nhận cả năm. Lời giao cũng dặn soi, nên không chỉ nhờ sổ.
 - **B** 23-12, retro vòng 1 → 2
   - Đoán: hook đòi một lượt check xanh cho mỗi commit. Lead cũng tin vậy.
   - Thực tế: hai commit cùng phút đã dùng chung một lượt check; hook chỉ so nội dung cây. Tôi rút lời.
@@ -27,6 +28,7 @@ Chỉ ghi lần có người hay kết quả nói lại. Chữ cái đầu dòng
   - Đoán: test sẽ mang đúng tên ghi trong phiếu, nên viết luôn tên đó vào chú thích.
   - Thực tế: QC chọn đường khác rẻ hơn; chú thích trỏ tới tệp không có, QC ghi lại trong phiếu.
   - Lần sau: không viết tên thứ chưa tồn tại; chờ QC làm xong rồi mới dẫn.
+  - Gặp lại 24-12, CHANGELOG 2.4.8: chưa làm khác. Tôi viết dòng AC-791 theo danh sách soạn sẵn khi phiếu chưa chốt; một câu không đúng, lead nhận danh sách đó sai. Ba AC phải viết lại.
 - **B** 24-12, retro lượt 3 → 4
   - Đoán: đội cần chốt thêm một điều để BA hỏi lại người dùng sau mỗi bản.
   - Thực tế: jig-svc-ba cho biết CLAUDE.md đã giao việc đó rồi, chỉ là chưa ai làm. Tôi không bầu cho câu của mình nữa.
@@ -39,3 +41,11 @@ Chỉ ghi lần có người hay kết quả nói lại. Chữ cái đầu dòng
   - Đoán: đối chiếu từng dòng nhớ với mã là phần đáng làm nhất, nên dành gần cả phiên cho nó.
   - Thực tế: Authority nhắc «đang cải tiến đội . đừng đi sau vào code»; lead đổi đề giữa chừng.
   - Lần sau: việc về đội thì viết phần cách làm trước, đối chiếu sau và có hạn.
+- **D** 24-12, AC-783
+  - Đoán: viết năm chỗ phải sửa vào phiếu và báo lead là QC sẽ biết.
+  - Thực tế: QC chỉ biết hơn hai giờ sau, khi tự mở tệp để viết retro.
+  - Lần sau: ghi một dòng `Gửi <vai>` cho đúng người phải làm.
+- **D** 24-12, cây chưa commit
+  - Đoán: cây chung có việc dở của mười AC là «tình trạng bình thường của đội», nên không phải chuyện để nói.
+  - Thực tế: chưa đầy một giờ sau thư mục bị xoá, phải dựng lại từ nhật ký. Trí nhớ của tôi có sẵn bài học này từ AC-32.
+  - Lần sau: thấy việc dở chỉ có một bản thì hỏi bản sao ở đâu, ngay trong báo cáo đó.

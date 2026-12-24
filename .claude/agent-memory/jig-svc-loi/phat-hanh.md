@@ -8,6 +8,7 @@ metadata:
 - 2026-12-07 Đường chuẩn theo CONTRIBUTING.md §5: PR chore/release-X.Y.Z, merge, tag, phat-hanh.sh, gh release upload. ⟨đọc CONTRIBUTING.md⟩
 - 2026-12-14 [AC-405] Tiêu đề PR release PHẢI có chữ `phát hành Jig X.Y.Z`: squash lấy tiêu đề PR, mất chữ mốc của commit nhánh (98e0da8, f551223 thiếu).
 - 2026-12-14 [AC-405] Sửa CHANGELOG xong chạy `python3 tests/bat_bien.py` (AC-405/629 đọc mục [X.Y.Z]).
+- 2026-12-24 Dòng CHANGELOG chỉ viết khi phiếu QC đã chốt, chép hành vi từ phiếu, không từ danh sách soạn sẵn (AC-786, 787, 791 đều phải viết lại).
 - 2026-12-24 Bước cuối sau khi công bố: trong báo cáo ghi `Hỏi jig-svc-ba:` kèm từng lời than mà CHANGELOG bản đó nói đã sửa, mỗi điều một dòng.
 - 2026-12-14 Bẫy: xoá tag có Release published → nó thành nháp; đẩy tag lại thì release.yml tạo NHÁP MỚI → upload/publish theo id (`gh api -X PATCH releases/<id>`).
 - 2026-12-07 Push trên Mac: `git -c 'credential.helper=!gh auth git-credential' push`; gh đăng nhập trên Mac (thay bản 01-12: gh trên .203 hỏng).

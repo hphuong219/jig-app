@@ -1,6 +1,11 @@
 # Bộ não jig-svc-setup
 
 ## Phản xạ
+Bài học retro 2.4.8:
+- Khi thêm hay đổi một câu báo → dựng tình huống cố làm câu đó sai, không chỉ soi tệp trên đĩa (AC-777: ca của tôi xanh, QC mới thấy câu chưa đúng).
+- Khi đổi thứ màn khác đang đọc → ghi «Hỏi <vai>» và chờ trả lời rồi mới viết mã; test của họ xanh không thay được (AC-777: Secrets được hỏi sau khi mã đã đổi).
+- Khi đưa người khác biểu thức hay lệnh để chép → tự chạy thử một lần trước (AC-777, M-ST20: QC thử thì không khớp).
+
 Bài học retro 2.4.5 → 2.4.7:
 - Khi thấy test lúc đỏ lúc xanh → báo QC ngay trong phiên, kèm số lần đỏ/số lần chạy; không đổ cho máy nặng khi chưa đo (AC-456: biết từ 15/12, CI đỏ 21 và 23/12).
 - Khi tự xếp một lỗi là «nhẹ» → ghi hậu quả xấu nhất, xin lead chọn làm, bỏ hay hẹn ngay (phiếu review 2.4.4 của tôi chìm trong một dòng gom chung).
@@ -19,7 +24,7 @@ Trước khi đụng màn:
 
 ## Chỉ mục
 - Khi bắt đầu một việc cần phán đoán, hay sắp xếp một lỗi là «nhẹ» → goc-nhin.md
-- Khi sắp viết «không có», «đã phủ», «chắc do», hay có người nói tôi sai → so-va-cham.md
+- Khi sắp gửi bàn giao, sắp viết «không có», «đã phủ», «chắc do», hay có người nói tôi sai → so-va-cham.md
 - Khi đề xuất AC, hay lời người dùng trái điều đã chốt → quyet-dinh.md
 - Khi sửa cầu, trang, theme, hay gặp triệu chứng lạ → bay.md
 - Khi sửa prod_access, /setup/nghi, theme, hàng Appearance, thanh lưu → hop-dong.md
@@ -28,6 +33,8 @@ Trước khi đụng màn:
 - nhat-ky.md: hàng chờ, không cần đọc.
 
 ## Đang dở
-Đọc đầu phiên, kiểu việc nào cũng vậy. Điều nào chưa nghe trả lời thì hỏi lại ngay dòng đầu báo cáo; nghe rồi thì xoá.
-- Chờ QC, từ 24/12 (AC-777, bản 2.4.8): sửa ba chỗ ghi M-ST20 ở tests/ và docs/ → hop-dong.md
-- Hẹn 2.4.9, lead chốt 24/12: xoá Project khỏi Jig thì tệp chia sẻ theo ngay (chạm vo); trang Setup sau khi Save báo lỗi.
+Đọc đầu phiên. Câu trả lời tới ở mục «Thư của bạn» đầu lời giao: có rồi thì xoá dòng ở đây.
+- Chờ Authority, từ 24/12 (người điều phối gửi): trang DevOps còn ai dùng không, Sharing có đang bật ở máy nào không.
+- Tôi nợ Argo, hẹn 2.4.9: đọc lại nơi gọi hàm chuyển tệp ở cai_dat.py và đường đăng nhập Argo của Setup, rồi mới chốt câu đã gật về hướng (24/12).
+- Tôi nợ lead, hẹn 2.4.9: trả lời «Hỏi setup» của số 28 và số 4. Số 28 là việc của tôi, Authority đã gật 24/12.
+- Hẹn 2.4.9 (lead 24/12): X10, phần Save, và ghi nhận 2, 3, 4 của phiếu AC-777. Chi tiết nằm ngoài repo.

@@ -14,4 +14,5 @@
 - 2026-12-16 [AC-681] Khung đang ẩn không được gọi focus(): dùng khungAn()/focusHien ở jig.js, khungAn ở chung.js. ⟨đọc jig.js⟩
 - 2026-12-24 [AC-791] SSH gọi document.__jigKeepFocus.note(el): giữ tên, hoặc báo ssh trước khi đổi. ⟨đọc jig.js::keepFocus, lời ssh⟩
 - 2026-12-24 [AC-791] note(el) đè dấu cũ; el còn trong trang thì check() không trả focus đi đâu cả. SSH dựa vào nghĩa này. ⟨đã đo Chromium⟩
+- 2026-12-24 [AC-791] SSH vẫn gọi note khi con trỏ ở nút hay dòng cây, trừ khi đang trong .backdrop. Tôi đã đồng ý. ⟨lời ssh⟩
 - 2026-12-23 Activity: nhiều màn ghi, khung lọc và đặt nhãn, Argo cũng đọc lại nhật ký. Thêm loại thao tác thì màn ghi phải báo khung. ⟨đọc activity.py⟩

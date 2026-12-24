@@ -11,6 +11,7 @@ Các lần trước 24/12 chép lại từ phiếu QC, XÉT và bài retro của
    - Đoán: cách ba dòng bỏ sót đường Sign in PROD. XÉT ghi «Không khuyên».
    - Thực tế: retro vòng 5 đọc lại thì dòng tôi dẫn là Forget; script nháp cho thấy cách ngắn chạy được. bay.md đã ghi đúng từ hôm trước.
    - Lần sau: mỗi `tệp:dòng` làm căn cứ thì ghi kèm tên hàm chứa nó, và tìm tên hàm đó trong bay.md.
+   - Gặp lại 2026-12-24, AC-778: lại có hai cách. Đã làm khác: khai tật của mình, đo trước, cách kia hẹn 2.4.9 chứ không bác. Lead nhận, QC ĐẠT lần đầu.
 3. 2026-12-21, AC-735, sửa một nửa
    - Đoán: vá đường Reload và Delete là xong chuyện quyền của token cũ.
    - Thực tế: drawer Why? vẫn sai, hôm sau phải mở AC-741. Chính review của tôi ngày 21/12 đã nêu drawer đó.
@@ -29,6 +30,11 @@ Các lần trước 24/12 chép lại từ phiếu QC, XÉT và bài retro của
    - Đoán: bay.md ghi bộ đệm chung không gộp lời gọi đồng thời, tôi coi là đúng suốt ba tuần.
    - Thực tế: mở mã ra thì có gộp. Khoảng mười dòng khác cũng cũ. AC-741 đã ĐẠT mà «Đang dở» vẫn ghi chờ QC.
    - Lần sau: dòng nhớ không có căn cứ `⟨…⟩` thì coi là lời đoán.
+   - Gặp lại 2026-12-24, AC-778: ĐẠT rồi mà «Đang dở» vẫn ghi chờ QC tới cuối ngày. Chưa làm khác. Đội đổi cách: thư tới ở đầu lời giao.
+11. 2026-12-24, AC-778, phiếu xanh hết
+   - Đoán: 11/11 ca của phiếu và mọi test cũ xanh là đủ; tôi không thử thêm cách làm sai nào.
+   - Thực tế: QC dựng 11 bản cố ý sai, có hai bản phiếu bỏ lọt mà ca mới của QC bắt được. Mã của tôi không dính, nhưng tôi không biết điều đó.
+   - Lần sau: phiếu xanh thì tự nghĩ thêm một cách làm sai ngoài phiếu.
 
 ## Hiểu sai người
 7. 2026-12-23, retro vòng 1
@@ -43,6 +49,7 @@ Các lần trước 24/12 chép lại từ phiếu QC, XÉT và bài retro của
    - Đoán: chạm tệp của Setup là cái giá phải tránh. Ở AC-741 tôi viết «không khuyên» mà chưa hỏi họ.
    - Thực tế: Setup đáp nhiều khả năng là gật, một dòng không phải cái giá phải tránh. Họ cũng nhận là chưa từng nói với ai cứ hỏi họ.
    - Lần sau: viết «cần Setup gật một dòng» kèm dòng `Hỏi setup`, rồi mới so hai cách.
+   - Gặp lại 2026-12-24, AC-778: có hỏi, nhưng một câu tôi để lẫn giữa đoạn dài, hai câu ở cuối tệp XÉT; cả ba không tới ai cho tới buổi retro. Hỏi được rồi Setup và Lõi đều gật.
 
 ## Đoán đúng ở chỗ khó
 9. 2026-12-21, AC-734

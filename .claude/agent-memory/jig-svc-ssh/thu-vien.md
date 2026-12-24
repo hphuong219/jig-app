@@ -1,7 +1,7 @@
 # Thư viện: điều hiếm dùng, không tự nạp
 Mỗi mục mở khi đúng tình huống ở tiêu đề; mọi dòng trong mục dùng chung điều kiện đó.
 
-## e2e SSH — mở khi QC hỏi cách dựng trạng thái, hay lead cho phép chạy e2e
+## e2e SSH — chỉ chạy trên Mac, khi lead cho phép; mở khi QC hỏi cách dựng trạng thái
 - 2026-12-01 ssh không tương tác sang Mac: `export PATH=/opt/homebrew/bin:$PATH` (thiếu node/tmux), không có lệnh timeout.
 - 2026-12-01 [AC-188] e2e Midnight /ssh: `THU_NHA=1 CONG=<cổng> /bin/bash tests/e2e_thu.sh man/ssh/tests/e2e_md_rong.sh` (CDP 127.0.0.1:9222, ~2 phút).
 - 2026-12-01 [AC-188] (tiếp) e2e_thu.sh dựng cầu thử + sshd thử, Host srv có nhà $T/nha. Đột biến: rsync bản thứ hai, sed bỏ dòng sửa, chạy cổng khác.
@@ -9,19 +9,19 @@ Mỗi mục mở khi đúng tình huống ở tiêu đề; mọi dòng trong m�
 - 2026-12-02 [AC-336] Giết master trong e2e: `/usr/bin/ssh -F $T/cfg -o ControlPath=$T/dk/%n -O exit srv`.
 - 2026-12-15 [AC-639] e2e cầu không trình duyệt: man/ssh/tests/e2e_claude_nguy.sh (curl POST có Origin, đọc pane bằng tmux -L $SOCK capture-pane; CONG=8475, ~40 giây).
 - 2026-12-02 [AC-337] Đo 1:1 SSH: `make do-1-1-mac MAN=ssh TRANG_THAI=tat-ca CONG=<≥8571>` chạy nền từ .203; trang_thai.cjs không có trạng thái Ports (M-S11).
-- 2026-12-15 [AC-675] e2e_thu.sh trên .203: chép sang scratchpad, bỏ dòng Darwin, NGUON/G0 từ env, tmux/python3 ở /usr/bin, `sed -i` (không ''), PATH Host bỏ homebrew; truyền E2E_TMUX/E2E_PY cho kịch bản (e2e_gitlab_login.sh đọc). sshd không root chạy được (UsePAM no). e2e_gitlab_login ~12 giây.
-- 2026-12-15 [AC-675] (tiếp) Đặt biến (vd CAU_GITLAB_LOGIN_LENH=$G/…) trong một tệp chay.sh, không trên dòng lệnh: don() của e2e_thu `pkill -f "$G/"` giết luôn timeout/env mang đường đó (Terminated, mất log vì rm -rf $G). Đột biến: git ls-files | tar sang scratchpad/mN, NGUON=mN, CONG khác.
+- 2026-12-24 KHÔNG bỏ dòng chốt «chỉ chạy trên Mac» của e2e_thu.sh để chạy ở máy Linux dùng chung, kể cả trong bản chép: hàm dọn đã tắt tmux thật của người dùng một lần. Cách lách từng ghi ở đây ngày 15/12, đã gỡ.
+- 2026-12-15 [AC-675] don() của e2e_thu.sh giết tiến trình theo đường thư mục thử: trên Mac cũng đặt biến trong một tệp chay.sh, không trên dòng lệnh.
 - 2026-12-02 [AC-338] e2e muốn thấy hàng closed: tắt Every time trước khi giết master. Hộp Ports sau bấm nút số chờ ~4 giây trong WebKit.
 
 ## gitlab-login — mở khi sửa phần gitlab-login, hay test ssh_gitlab_login đỏ
 - 2026-12-15 [AC-673] Đo sau bấm nút: mốc gh tới Mac TRƯỚC attach (G trước m tmux) — chờ cả show-environment phiên và pane_pid đổi, không chỉ tab.gh; đổi env phiên ngay sau gh là attach ghi đè lại (đã dính: mượn nhầm).
 - 2026-12-15 [AC-674] Giả gitlab-login: gl-uric (dòng uric, «none» = không in), gl-chen (chen giữa uric và dòng mã). awk BWK (Mac) chưa thử thật; busybox/gawk/mawk xanh.
-- 2026-12-15 [AC-674] node --test in «ℹ pass N» (không «# pass»). Mô phỏng Mac: tar git ls-files sang scratchpad, sed /bin/sh→bash32 sh (rg -l, bỏ *.md), PATH bash32 đầu; cả bộ ~5 phút mỗi lượt. shield.py ở ../factory-agent/shield/core/shield.py.
+- 2026-12-15 [AC-674] node --test in «ℹ pass N» (không «# pass»). Mô phỏng Mac: tar git ls-files sang thư mục nháp, sed /bin/sh→bash32 sh (rg -l, bỏ *.md), PATH bash32 đầu; cả bộ ~5 phút mỗi lượt. shield.py ở ../factory-agent/shield/core/shield.py.
 - 2026-12-15 [AC-642] bash 3.2 (sh macOS) cắt $(…) ở `)` của mẫu case: case trong $(…) phải viết `(a)`. ssh_gitlab_login.py có lint comsub_naive. Bash 3.2 dựng sẵn ~/.local/opt/bash32/bin/{sh,bash}; mô phỏng Mac: chép cây, sed /bin/sh→bash32 sh, PATH bash32 đầu (byacc cần để dựng: y.tab.c gốc cũ).
 - 2026-12-15 pty_cau.py AC-186 «khung tách thấy WIN-B» ĐỎ khi bash 3.2 đầu PATH trên .203, cả ở 2.4.0 (a9fc2cc) và 0b2cf6b: có sẵn, chập chờn (AC-673: chạy lại riêng pty_cau thì xanh); chưa dò.
 - 2026-12-15 [AC-639,AC-644] Test chạy lệnh Host thật phải tự đặt host_tmux.GITLAB_LOGIN_COMMAND (login=True khi cần đăng nhập): CAU_GITLAB_LOGIN_LENH lọt từ shell làm 2 phép AC-639 đỏ (Authority dính). Xoá biến trước khi nạp cầu.
 - 2026-12-15 .203 CÓ /usr/local/bin/gitlab-login: test chạy ngoài Claude phải dùng giả (CAU_GITLAB_LOGIN_LENH) hoặc PATH không có /usr/local/bin. Lệnh Host bỏ login khi có CLAUDECODE.
-- 2026-12-15 [AC-642] ssh_gitlab_login.py (cả tệp ~2 phút, nhận mã AC làm đối số): TMUX_TMPDIR tạm, server `-L ngoai`, tbin/ ghi argv, gl-argv/gl-n đếm. Đột biến: chép cau man nguon ui *.py sang scratchpad.
+- 2026-12-15 [AC-642] ssh_gitlab_login.py (cả tệp ~2 phút, nhận mã AC làm đối số): TMUX_TMPDIR tạm, server `-L ngoai`, tbin/ ghi argv, gl-argv/gl-n đếm. Đột biến: chép cau man nguon ui *.py sang thư mục nháp.
 - 2026-12-15 [AC-645] Server tmux thử khởi động từ phiên Claude mang CLAUDECODE vào pane: lọc CLAUDECODE khỏi env server thử. ssh giả: bỏ tới -t, shift 2, exec /bin/sh -c "$*".
 - 2026-12-15 [AC-643] tab_running thật: giả remote_run.ssh_remote + ports.pid_master; ssh_sessions[H]={"phien": base}. Claude bận giả = python đọc stdin (sh có thể ra pane_current_command «sh»).
 - 2026-12-15 [AC-646] ssh giả `env -i`; SHELL Host = script exec /bin/sh (không đọc /etc/profile, tránh gitlab-login thật). ps -A -ww lấy mẫu 0,1 giây.
@@ -49,6 +49,6 @@ Mỗi mục mở khi đúng tình huống ở tiêu đề; mọi dòng trong m�
 
 ## Mẹo shell — mở khi lệnh trên zsh của Mac hay script sửa hàng loạt lỗi lạ
 - 2026-12-02 Sửa sh.js bằng script tìm chuỗi: `[data-add]` có ở cả savedCommands lẫn ports, phải neo chuỗi dài hơn.
-- 2026-12-02 Lệnh bash có heredoc python dài (nhiều nháy) bị chốt an toàn rm chặn: ghi script vào scratchpad bằng Write rồi chạy.
+- 2026-12-02 Lệnh bash có heredoc python dài (nhiều nháy) bị chốt an toàn rm chặn: ghi script vào thư mục nháp bằng Write rồi chạy.
 - 2026-12-14 zsh: `git show $T:app/x` hiểu `:a` là modifier; viết "refs/tags/vX:path" trong nháy. Tag vX mơ hồ thì dùng refs/tags/vX.
-- 2026-12-01 zsh của Mac: không viết `echo ===X` (lỗi «= not found»). Thư mục thử riêng ~/jig-thu-<việc>; ~/jig-thu-ssh-md là của phiên khác.
+- 2026-12-01 zsh của Mac: không viết `echo ===X` (lỗi «= not found»).

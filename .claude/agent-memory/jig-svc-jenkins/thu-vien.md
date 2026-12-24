@@ -11,5 +11,5 @@
 - 2026-12-02 mở khi gặp mã M-J12, M-J13: M-J12 là «không tự approve», M-J13 là ô tag và hộp Rebuild. ⟨đọc PRD midnight-prototype §9⟩
 
 ## Thử trên Mac
-- 2026-12-03 [?] mở khi chạy test trên Mac: rsync bản sao (trừ .git) vào `~/jig-check/sync-jenkins`, chạy `zsh -l < script`; Mac không có `timeout`.
+- 2026-12-03 [?] mở khi chạy test trên Mac: rsync bản sao (trừ .git) vào thư mục nháp, chạy `zsh -l < script`; Mac không có `timeout`.
 - 2026-12-16 [?] mở khi test đỏ lạ trong phiên đã đăng nhập GitLab: chạy lại với `env -u` cho các biến `GITLAB_LOGIN_*`.

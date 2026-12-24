@@ -6,6 +6,7 @@
 - 2026-12-15 Sửa shell.html: `node --test $(rg -l "shell\.html" tests/*.cjs)`, thêm `python3 tests/kiem_mau.py` và `tests/kiem_icon.py`.
 - 2026-12-23 Sửa ui/jig.js: mọi màn dùng nó, nên tra thêm test của màn theo `scope` trong .shield/units.toml.
 - 2026-12-23 Bản đồ test của QC chưa có dòng nào cho khung: dùng `scope`, không kết luận là không có test. ⟨đọc ban-do-test.md, 40 dòng đầu⟩
+- 2026-12-24 Nháp để ở `../../jig-nhap/vo/` (tính từ gốc repo), TMPDIR cũng trỏ vào đó; không để gì của Jig ở /tmp hay ~/.cache. Xoá bằng đường dẫn viết đủ.
 
 ## Chụp và thử tay
 - 2026-12-15 Chromium trên máy Linux: `uv run -q --no-project --with playwright python -I x.py`, executable_path trỏ chromium_headless_shell-1259. ⟨bản 1259 còn⟩

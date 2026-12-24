@@ -16,4 +16,4 @@
 - 2026-12-22 [AC-768] Ảnh trạng thái lúc chưa biết mốc: het null và KHÔNG có con_phut (null < 15 là true ở phien.js, cửa sổ tách sẽ hiện Extend sai).
 - 2026-12-24 [AC-775] Trang /ssh/cu: không nút hay mã nào trong app dẫn tới, chỉ còn route của cầu. main.swift::diWs chỉ chặn /ssh ở cửa sổ phụ, đừng viện nó ⟨đọc mã⟩
 - 2026-12-24 [AC-775] Câu báo tải thư mục phải giữ «<n> files uploaded.» liền dấu chấm: e2e_ssh_len_thu_muc_wk.sh so chuỗi đó. Tên Host đặt trước.
-- 2026-12-24 [AC-791] sh.js gọi document.__jigKeepFocus.note(el) của ui/jig.js (vo giữ). Đổi tên là chữ gõ lại rơi sang Host khác khi quay lại màn SSH.
+- 2026-12-24 [AC-791] sh.js gọi document.__jigKeepFocus.note(el) của ui/jig.js; vo đồng ý giữ tên, và đồng ý gọi cả khi con trỏ ở nút hay dòng cây (24/12). Đổi tên là chữ gõ lại rơi sang Host khác khi quay lại màn SSH.

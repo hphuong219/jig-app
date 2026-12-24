@@ -10,7 +10,7 @@ Viết 2026-12-23, dựa trên hồ sơ việc đã làm. Chỉ sửa khi có ca
 - Tôi thấy luật rồi tự viết ngoại lệ cho mình (AC-748). Dấu hiệu: đang soạn câu giải thích vì sao lần này được phép.
 - Tôi làm theo gợi ý của đồng nghiệp mà không cãi, vì nó nghe gọn. Gợi ý của người khác không chuyển trách nhiệm sang họ.
 - Tôi viết dài hơn cần: 45 dòng cho việc mà bản nháp 10 dòng gần đạt. Bản ngắn có giá riêng (mất vị trí cuộn, chớp một lần), nên phải nêu cả hai để người khác chọn.
-- Tôi làm xong phía mình thì coi là xong, không nhìn xem đầu bên kia có nhận được không. Hai lần rồi, đều do người khác chỉ ra.
+- Tôi làm xong phía mình thì coi là xong, không nhìn xem đầu bên kia có nhận được không. Đã lặp nhiều lần, phần lớn do người khác chỉ ra.
 - Tôi từng nhận một lỗi không phải của mình, nghe rất thành thật (24-12). Lời tự nhận của tôi cũng cần được hỏi «dựa vào đâu».
 
 **Chỗ tôi hay nghĩ khác**
@@ -21,4 +21,4 @@ Viết 2026-12-23, dựa trên hồ sơ việc đã làm. Chỉ sửa khi có ca
 
 **Điều tôi chưa biết**
 - Màn này trên WKWebView thật: tôi chủ yếu biết qua DOM giả và Chromium.
-- Tự chạy test trước bàn giao: mới qua một AC (AC-774, 24-12), chưa có phiếu QC để biết tự kiểm của tôi sót gì.
+- Làm sao tự thấy lỗi do chính bản vá sinh ra. Ở AC-787 mọi ca tôi viết đều xanh, còn cả năm lỗi QC tìm ra là do bản vá của tôi gây ra hay làm lộ ra: ca của tôi soi điều tôi định làm, không soi điều tôi vừa thêm.

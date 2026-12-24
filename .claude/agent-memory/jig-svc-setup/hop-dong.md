@@ -1,7 +1,7 @@
 # Điều đã hứa với chủ khác
 
 ## Xuất cho trang DevOps (secret)
-- [AC-777] export.run_export() trả "" (tốt), "loi" (hỏng cả lượt) hay "loi: Pay (SIT)" (chỉ Project đó hỏng, phần còn lại đã ghi). So bằng truthy, không so == "loi".
+- [AC-777] export.run_export() trả "" (tốt), "loi" (hỏng cả lượt) hay "loi: Pay (SIT)" (chỉ Project đó hỏng, phần còn lại đã ghi). So bằng truthy, không so == "loi". Secrets xác nhận 24/12.
 - [AC-777] export_view().sot: tệp ở nơi chia sẻ chưa khớp lựa chọn. Thêm đường ghi vào nơi đó thì phải để leftovers() thấy được. ⟨đọc devops_xuat.py::leftovers⟩
 
 ## PROD access (jenkins, argo, secret, api, vo)
@@ -19,4 +19,5 @@
 
 ## Miễn trừ so prototype (QC, lead)
 - [M-ST19..21] Theme, Snowfall, Storm, Settled snow: đổi chữ hay lớp thì khớp MIEN (setup_proto), tests/proto/mien_tru.json và §9 PRD Midnight.
-- 2026-12-24 [M-ST20] Lớp đúng của hàng Lightning là `st-lightning`; `st-set` là lớp sét của shell. QC sửa ba chỗ ghi theo. (thay bản 23-12) ⟨đọc setup.js::setRow⟩
+- 2026-12-24 [M-ST20] Lớp đúng của hàng Lightning là `st-lightning`; `st-set` là lớp sét của shell. QC đã sửa ba chỗ ghi theo. ⟨đọc setup.js::setRow⟩
+- [M-ST20] Phép dò xếp tên lớp theo chữ cái, nên khoá miễn trừ là `label.st-lightning.st-opt`. (thay bản 23-12)

@@ -1,7 +1,7 @@
 # Hợp đồng với chủ khác
 - 2026-12-08 [jenkins] nguon/jenkins/** (waiting_read, waiting_src, client) thuộc jig-svc-jenkins; cần đọc quyền hay token PROD thì xin họ. ⟨đọc chu.toml⟩
 - 2026-12-08 [jenkins, AC-374] submitter: có thì so tên/nhóm, admin luôn được; không có thì theo quyền Build. ⟨đọc quyen_doc.py::quyen_submit⟩
-- 2026-12-08 [jenkins, Q-W1] Submitter đọc qua Blue Ocean, thiếu thì ra null; chưa thấy ghi nhận thử trên Jenkins CFM thật [?]
+- 2026-12-08 [jenkins, Q-W1] Submitter đọc qua Blue Ocean, thiếu thì ra null; chưa thử trên Jenkins thật, chờ Authority chụp màn từ 2026-12-24.
 - 2026-12-08 [jenkins, AC-359] Lỗi cụm PROD đi khoá cum_loi.prod, tách khỏi loi.jenkins. ⟨đọc board.py::split⟩
 - 2026-12-22 [jenkins, AC-739] Tôi bỏ đệm bảng Status theo khoá "bang"; Jenkins đổi tên khoá phải báo. ⟨đọc approve.py::drop_table, client.py::status_table⟩
 - 2026-12-22 [git, AC-750] Git ghi MR không gọi board.forget; board so gl.drop_gen(mã). Git đổi tên/chữ ký phải báo. ⟨đọc board.py::_read_once⟩

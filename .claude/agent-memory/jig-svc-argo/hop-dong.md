@@ -6,6 +6,8 @@
 - [AC-381] PLAN_ENV trả chữ phải gõ của kế hoạch; PLANS giữ kế hoạch gốc cho 409 chéo Project. ⟨đọc man/argo/cau/__init__.py::TypedEnv⟩
 - [AC-379] prod_ready đăng ký vào prod_access ở cuối cum.py; token không vào cầu. ⟨đọc cum.py::prod_ready⟩
 - 2026-12-24 Setup sẵn sàng thêm dòng bỏ đệm vào tệp của họ khi được hỏi; vẫn hỏi từng lần. AC-741 để yên, không làm lại.
+- 2026-12-24 [AC-778] Gỡ hẳn cửa sổ đăng nhập riêng: Setup gật về hướng cho `cai_dat.py`, phải đọc lại mã mới chốt; giữ lời gọi forget → bay.md.
+  - Lõi nhận sửa cùng lượt `build-app.sh`, `Makefile`, `xoa-cu.sh`. Vẫn viết «Hỏi setup», «Hỏi loi» trước khi viết mã. QC: ca AC-171 ở tests/to_chuc.py viết lại.
 - [AC-379] Không thêm cột quyền: lưới bảng giữ 8 cột. ⟨đọc argo.css⟩
 
 ## Vỏ và Jenkins
@@ -18,9 +20,8 @@
 - Bàn giao tối đa 20 dòng: tệp, hành vi đổi, kết quả tự kiểm, test cũ sẽ đỏ, chỗ chưa chắc. ⟨đọc CLAUDE.md⟩
 - Căn cứ trong XÉT và plan ghi tên hàm và việc hàm làm, không chỉ `tệp:dòng`; mỗi giả định ghi đã đo, đã đọc hay đoán.
 - 2026-12-24 docs/qc/ban-do-test.md là của QC: thiếu dòng thì `Hỏi qc`, không nhờ lead chọn.
-- Luật «Hỏi vai khác» do tôi viết, còn hở: người không biết mình cần hỏi thì nó không nhắc. AC-741 của tôi và AC-748 của Git đều lọt.
-  - Xem lại sau bản kế 2.4.7: có AC nào chạm vai khác mà phiếu thiếu dòng `Hỏi` không.
-  - Có thì đề nghị lead thêm dấu hiệu của Git: «màn khác cũng hiện hoặc cũng dùng». Không có thì xoá mục này.
+- Luật «Hỏi vai khác» do tôi viết, còn hở: người ta hiểu «cần» là phải sửa tệp của họ. Lọt: AC-741, AC-748; ở 2.4.8 thêm AC-777, AC-791, đều hỏi sau khi viết mã.
+  - Đã xem lại 24/12, đề nghị lead thêm: «kể cả khi chỉ dựa vào, hay đổi thứ vai khác đang đọc». Có trả lời thì sửa mục này.
 
 ## Trong màn: các hàm của lô (JIG.argo.*) ⟨đọc argo.js, cả mục⟩
 - pool(n, xs, f): lỗi một việc thành {loi:'mang'}.

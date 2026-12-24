@@ -20,6 +20,9 @@ Dùng khi test đỏ hay lỗi chưa rõ nguyên nhân; lỗi hiện rõ trong s
 ## QC tự cam kết ở retro (vòng 5)
 Phiếu KIỂM có: đồ giả nào đã đối chiếu bản thật và bằng lệnh gì; mục «Chưa chạy» gồm cả cổng chung; số dòng và số giây test thêm, quá 10 giây phải nói vì sao.
 
+## Khi đọc phiếu XÉT để lập phiếu test
+- 2026-12-24 [retro] Soi câu viết chắc như đinh trước mục «chưa chắc», hỏi lấy ở đâu ra (chủ SSH dặn; AC-752 hỏng ở câu như vậy).
+
 ## Lead đã quyết
 - 2026-12-24 [retro] Bản đồ test: làm. AC-391 và bộ lái e2e viết theo trang 1.22: bỏ. Chưa có AC viết lại cho ⌘C, Telex, nối lại terminal, nên các phần đó vẫn chưa có e2e nào che.
 - Các điều còn chờ nằm ở MEMORY.md, mục «Đang dở».

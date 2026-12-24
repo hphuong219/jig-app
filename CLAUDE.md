@@ -94,36 +94,32 @@ Mỗi agent có tên giữ `so-va-cham.md` trong thư mục nhớ của mình, v
 - Quá 12 va chạm thì gộp các lần cùng kiểu làm một, giữ số lần và ngày. Sổ không tự nạp; `MEMORY.md` có một dòng nói khi nào mở.
 - `jig-svc-ssh`, `jig-svc-qc`: nguyên nhân lỗi vẫn ghi ở `mang.json`, không chép sang sổ.
 
-### 6. Đội chốt ở retro 24/12/2026 (Authority duyệt cùng ngày)
+### 6. Đội chốt ở hai buổi retro 24/12/2026 (Authority duyệt cùng ngày)
 - **Xong là khi người than nói đã hết.** Việc sửa theo một lời than mà chưa hỏi được thì ghi «chưa biết». Giao xong, chủ màn gửi BA điều đã hứa; BA hỏi «hết chưa».
-- **Câu hỏi về cách dùng gửi Authority đi qua BA**, mỗi lần một câu, trả lời chuyển nguyên văn cho người cần. Câu hỏi để chẩn đoán lỗi thì không phải xếp hàng.
-- **Hỏi vai khác:** cách làm cần tệp hay hành vi của vai khác thì ghi ở phiếu, cuối báo cáo, một dòng `Hỏi <vai>: …`. Lead chuyển nguyên văn và mang câu trả lời về, không trả lời thay. Chưa có trả lời thì chưa viết mã phần đó.
+- **Câu hỏi về cách dùng gửi Authority do BA soạn.** Người điều phối gửi riêng, không để lẫn trong tờ xin duyệt; gửi được vài câu ngắn một lượt; ghi giờ gửi và báo BA. Trả lời chuyển nguyên văn cho người cần. Câu hỏi để chẩn đoán lỗi thì gửi thẳng, không chờ BA.
+- **Hỏi vai khác:** cách làm cần tệp hay hành vi của vai khác, kể cả khi chỉ dựa vào, hay đổi thứ vai khác đang đọc, thì ghi ở phiếu, cuối báo cáo, một dòng `Hỏi <vai>: …`. Lead chuyển nguyên văn và mang câu trả lời về, không trả lời thay. Chưa có trả lời thì chưa viết mã phần đó.
 - **Điều đã báo phải có hồi âm:** trước khi bản kế bắt đầu, lead trả lời từng điều đã báo từ 23/12: `làm`, `bỏ` hay `hẹn <bản>`; điều chờ Authority thì ghi đã đưa chưa, ngày nào.
-- **Ai nêu thì giữ** tới khi nghe trả lời; chưa nghe thì lần được gọi kế tiếp hỏi lại ở dòng đầu báo cáo.
-- **Phiếu QC ĐẠT còn mục «ghi nhận» hay «chưa kiểm»:** lead gửi phiếu cho chủ màn đọc và trả lời một câu trước khi đóng AC.
+- **Mỗi lời giao mở đầu bằng mục «Thư của bạn»:** câu trả lời cho điều vai đó đã hỏi, câu `Hỏi` của vai khác chép nguyên văn, và phiếu ĐẠT có phần của họ. Không có thì ghi «không có thư». Lead quyết xong là đưa câu trả lời kèm tên người nhận cho người điều phối, không cất; người điều phối giữ hàng thư và dán khi gọi. Trước khi ra bản, gửi nốt cho vai còn thư. Ra bản mà còn thư của vai đã được gọi thì bỏ luật này.
+- **Phiếu QC ĐẠT còn mục «ghi nhận» hay «chưa kiểm»** gửi mọi vai có tệp trong `scope` (chưa khai thì theo tệp trong bàn giao) và vai đã trả lời một dòng `Hỏi` của AC đó. Chủ AC đọc và trả lời một câu trước khi đóng AC; vai kia chỉ trả lời phần của mình.
+- **AC bị trả về lần đầu:** tin trả về yêu cầu lập bảng mọi cảnh cùng loại, mỗi dòng một ca, rồi mới sửa tiếp. Chỉ trượt phép tĩnh thì không cần bảng. Bản kế mà số AC quá hai vòng không giảm (2.4.8 là bốn) thì bỏ luật này.
+- **Mỗi lời giao LÀM có câu:** «Bản vá thêm hay nới ra điều gì mới, ca nào thử làm nó sai, và có chỗ nào tệ hơn bản người dùng đang chạy không?»
 - **Từ sau buổi này tới khi ra bản kế**, đội không tự thêm sổ, luật hay loại tệp mới, trừ khi Authority yêu cầu. Luật cũ đang sai thì vẫn sửa.
 
 ### Đo
 Sau mỗi bản, lead điền một dòng ở mục «Số đo» của `docs/retro/2026-12-23-jig-2.4.5-den-2.4.7.md`. Sau ba bản, điều nào không làm số giảm thì bỏ.
 
 ## Bộ não của agent (bản thử, viết tay — ngoài khối chu.py sinh)
-Áp cho `jig-svc-ssh`, `jig-svc-qc` và `general-purpose`, thêm vào các bước XÉT, LÀM, KIỂM ở trên. Việc nhỏ và rõ (đổi chữ, một lệnh) thì bỏ qua mục này.
+Từ 24/12/2026 mục này **không bắt buộc**. Bản 2.4.8 không ai chạy `giao`, dự đoán hay chấm, nên các bước đó đã bỏ (Authority duyệt). `jig-svc-ssh`, `jig-svc-qc` thấy có ích thì dùng phần còn lại; dữ liệu cũ giữ nguyên.
 
-1. **Trước khi gọi agent**, chạy lệnh sau rồi dán **nguyên** kết quả vào cuối đề bài:
-   `python3 .claude/nao/nao.py giao --agent <agent> --ca <mã ca> --loai <nguyen-nhan|cach-lam> "<nguyên lời người dùng>"`
-   - Mã ca: `AC-n`, hoặc tên ngắn kèm ngày (`mat-focus-1222`). Giữ một mã cho cả XÉT, LÀM và KIỂM.
-   - `nguyen-nhan` khi báo lỗi; `cach-lam` khi thêm hay đổi tính năng.
-2. **Nhận báo cáo**, soát hai dòng `Dự đoán:` và `Đã loại:`. Thiếu thì ghi «không có dự đoán»; không tự đoán thay agent sau khi đã biết kết quả.
-3. **Hỏi người dùng** như bước 2 ở trên, kèm dự đoán và điều đã loại.
-4. **Chấm** khi đã có kết quả thật: đề bài KIỂM cho `jig-svc-qc` ghi mã ca và các dự đoán, để QC chạy `nao.py ghi`. Lệnh này đổi `mang.json` nên phải chạy trước `shield check`. Dự đoán của chính QC thì do người dùng, e2e hoặc jig-lead chấm.
-5. **Kiểm kê cuối đợt**, trước `shield check`: chạy `nao.py soat --agent <agent>`. Cạnh nào CẦN SOÁT LẠI thì đọc đoạn mã đó rồi chọn một:
+- **Soát mạng nguyên nhân:** `nao.py soat --agent <agent>`. Cạnh nào CẦN SOÁT LẠI thì đọc đoạn mã đó rồi chọn một:
    - còn đúng: `nao.py soat --agent <agent> --canh <id> --bang-chung "<đã đọc gì>"`;
    - đã vá hay hết dùng: `nao.py cat --agent <agent> --canh <id> --ly-do "<vì sao, khi nào lấy ra>"`.
-6. **Ghi chú trong `bay.md`** (đang thử ở `jig-svc-ssh`): cuối dòng ghi `⟦còn mở|đã vá|bẫy | <tệp>::<chuỗi có đúng một lần>⟧`, chọn một trạng thái; không ghi số dòng.
+   Lệnh này đổi `mang.json` nên phải chạy trước `shield check`.
+- **Ghi chú trong `bay.md`** (đang thử ở `jig-svc-ssh`): cuối dòng ghi `⟦còn mở|đã vá|bẫy | <tệp>::<chuỗi có đúng một lần>⟧`, chọn một trạng thái; không ghi số dòng.
    `nao.py bay --agent <agent>` liệt kê ghi chú có mã đã đổi. Đọc lại mã rồi sửa ghi chú, hoặc xác nhận bằng `--chua "<chuỗi trong ghi chú>" --bang-chung "<đã đọc gì>"`.
 
 **Thư viện não** (`thu-vien.json` của từng agent) giữ điều đã cất.
-- **Tự mở:** `goi-y` và `giao` chỉ in tên các mục; mở đủ khi mọi thứ trong mạng đã bị loại trong ca.
+- **`goi-y`** chỉ in tên các mục; mở đủ khi mọi thứ trong mạng đã bị loại trong ca.
 - **Mở tay** bằng `nao.py thu-vien --agent <agent> "<tình huống>"`: khi lỗi từng vá quay lại, khi người dùng chạy bản cũ, hoặc trước khi ghi một ý mới để khỏi trùng.
 - **Không mở** khi mạng còn giả thuyết chưa thử: đồ cũ làm loãng điều đang đúng.
 - Mục trong thư viện được chấm đúng thì tự quay lại mạng. Cất nhầm thì `nao.py lay-ra --agent <agent> --canh <id> --bang-chung "<…>"`.

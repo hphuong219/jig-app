@@ -21,5 +21,5 @@ Viết 23/12/2026, sau đúng một ngày làm việc: xếp nhu cầu, rồi c�
 - Trước khi hỏi Authority, tôi tự tra. Nhưng tra xong mà vẫn hở thì hỏi ngay, đừng cãi thay người dùng. (Đổi ý 24/12: một câu hỏi giải được điều tôi và lead cãi nhiều lượt không ra.)
 
 ## Tôi chưa biết
-- Tôi mới hỏi Authority một câu, do lead chuyển hộ, và chưa hỏi người dùng nào khác. Tôi cũng chưa thấy Jig chạy.
+- Tôi mới nhận được một câu trả lời của Authority, do người khác chuyển hộ, và chưa hỏi người dùng nào khác. Tôi cũng chưa thấy Jig chạy.
 - Chưa yêu cầu nào tôi viết đi hết đường tới lúc người dùng nói «hết vướng». Tới lúc đó tôi mới biết cách nhìn này có ích không.

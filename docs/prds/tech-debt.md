@@ -34,7 +34,7 @@ Repo này công khai: lỗi chưa vá có thể làm sai dữ liệu hay lộ th
 | Git: ô tìm theo đường repo; số 0 ở Merged, Closed để trống; dòng cũ về `/mr` trong README | git | S |
 | Tiêu đề hộp, ngăn kéo và toast tự ngắt một khúc chữ dài (`ui.css`) | vo | S |
 | Compare: bảng env ở Go bỏ qua khi trống rồi mới kiểm thiếu sau vòng lặp thì xếp đúng nhóm | secret | S |
-| Bộ quét env chậm với tệp rất lớn có hàng trăm lời gọi hàm bọc (đo trên tệp dựng, 900 KB) | secret | S |
+| Bộ quét env chậm với tệp rất lớn có hàng trăm lời gọi hàm bọc (đo trên tệp dựng, 900 KB): dùng chung bộ nhớ đệm hàm đã có, Secrets nhận | secret | S |
 | Compare tính key theo hàm thật sự gọi, không theo cả gói dùng chung, để hết key hiện thừa | secret | chờ XÉT |
 | Ma trận: ô đã đẩy một key vẫn phải cho thấy key khác còn thiếu | secret | S |
 | Hộp dán: câu «compared with…» ghi một lần ở đầu khối, không lặp ở từng key | secret | XS |
@@ -43,6 +43,11 @@ Repo này công khai: lỗi chưa vá có thể làm sai dữ liệu hay lộ th
 | Pipeline bị huỷ hay chờ bấm tay: gọi đúng tên ở cả màn Git và Waiting (sửa D-36); ngăn kéo MR ghi đúng khi không đọc được pipeline | git, cho | S |
 | Waiting: khoá nút Merge, Close trong lúc đang gửi, để bấm hai lần không gửi hai lệnh | cho | S |
 | Merge lô ở màn Git: lúc chờ ghi đang merge MR thứ mấy trên tổng số | git | S |
+| Git: cầu chỉ nhận một lệnh Merge đang chạy cho mỗi MR (đã có bản thử, cần thêm một dòng ở phép soát phạm vi) | git, chạm jenkins | S |
+| Git: mất câu trả lời của lệnh Close thì nói chưa rõ và đọc lại, như Merge | git | S |
+| Git: hai lô chạy cùng lúc thì hàng của lô chưa xong vẫn giữ dấu đang gửi | git | XS |
+| Git: hộp Merge vừa đọc ra pipeline khác thì hàng ngoài bảng đổi theo ngay | git | XS |
+| Bản đồ test `docs/qc/ban-do-test.md`: thêm màn Argo, màn API, `bang_mot_vong`, `ssh_luu`, `argo_why` | qc | S |
 | Phép dò so với prototype chỉ đi vào thẻ đầu trong các thẻ liền nhau: cho đi hết, rồi soát lại các miễn trừ chưa từng được dùng (có M-ST20) | qc | S |
 | Biên lai của các AC cũ trỏ vào test trang 1.22 đã bỏ qua (10 tệp, 154 ca): đổi sang test Midnight, cho nghỉ, hoặc ghi là chưa có test | qc | M |
 | Mở thẳng một MR từ Waiting sang màn Git: nối lại nút, hoặc bỏ mã | vo, chạm cho, git | chờ XÉT |
@@ -71,6 +76,7 @@ Repo này công khai: lỗi chưa vá có thể làm sai dữ liệu hay lộ th
 | Chữ của AC-692 trong PRD lệch với mã (G1) | lead | XS |
 
 ## Đã quyết: không làm, chỉ mở lại khi có lý do mới
+- AC-482 (màn API): bỏ; có người nói còn dùng màn này và cần nó thì mở lại (24/12).
 - Skill Jenkins tự tạo `devops.env` mẫu khi chưa có tệp: để nguyên, sửa khi phải mở skill vì việc khác (24/12).
 - Log chạy thử Push giữ account và email của chính người dùng, S-6 (24/12). S-5: bỏ. Phép đo (b) của AC-732: bỏ.
 - Thử riêng tuyết đọng và chổi quét trên app Mac: bỏ. Đã ra từ 2.4.3, chưa ai báo hỏng; có người báo thì mở lại (24/12).

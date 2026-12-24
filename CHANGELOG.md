@@ -12,6 +12,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Sửa
 - Waiting, Git: Merge và Close đi đúng MR của hàng vừa bấm. Hai MR cùng tên repo và cùng số thì màn hiện cả đường repo để phân biệt (AC-773, AC-774).
 - Git: hộp Merge ghi rõ tình trạng pipeline khi chưa qua (hỏng, đang chạy, đang chờ, bị bỏ qua, không đọc được). Vẫn merge được nếu GitLab cho (AC-790).
+- Git: Jig đọc lại từng MR ngay trước khi merge. Commit hay nhánh đích đã khác lúc bạn xem, hoặc pipeline xấu đi, thì Jig không gửi MR đó cùng các MR còn lại của lô, và nói lý do. Close cũng không đóng MR đã đổi so với hộp đang hiện (AC-787).
+- Git: đóng tab hay mất kết nối giữa một lô merge thì các MR chưa gửi được dừng lại. Màn đọc lại GitLab trước khi cho Merge hay Close tiếp (AC-787).
+- Waiting: nút Merge khoá thêm khi pipeline bị huỷ, đang chờ bấm tay, có trạng thái Jig không nhận ra, hay Jig không được xem; nút ghi rõ lý do. MR không có pipeline vẫn merge được. Ngay lúc gửi, Jig đọc lại MR: pipeline, commit hay nhánh đích đã khác thì không gửi MR đó, các MR khác trong lô vẫn đi (AC-786).
+- Waiting: MR có commit mới thì Jig bỏ ô tích để bạn xem lại. GitLab đang tính lại một MR thì nút Merge khoá tạm và tự mở khi tính xong (AC-786).
 - SSH: Upload Files và Upload Folder luôn đưa tệp lên Host đang nhìn lúc thả hay lúc mở bảng chọn; câu báo nêu tên Host (AC-775).
 - SSH: không chọn Overwrite thì không tệp nào đang có trên Host bị đổi, kể cả tệp vừa xuất hiện trong lúc tải. Upload Folder bỏ qua tệp trùng và kể tên các tệp đó (AC-776).
 - SSH: Delete, Rename, New File, New Folder, Download, Find và các lệnh khác của Explorer luôn chạy trên Host nơi mở menu. Phiên của Host đó đã đóng thì Jig không gửi và nói lý do (AC-789).
@@ -23,6 +27,8 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Secrets: Compare with code nhận thêm key đọc qua bảng tên biến trong Go và tên chọn bằng điều kiện ở web. Key mới nhận mà Jig không chắc có giá trị mặc định thì nằm ở Review (AC-780).
 
 ### Còn hạn chế
+- Git: merge một lô lớn lâu hơn trước, vì Jig đọc lại từng MR. Quá 40 giây thì Jig không bắt đầu MR mới; các MR chưa gửi vẫn được chọn, bấm Merge lần nữa để đi tiếp (AC-787).
+- Waiting: GitLab tính một MR lâu hơn khoảng một phút thì nút Merge có thể mở trễ tới 5 phút; bấm Refresh để đọc ngay. Trong lúc chờ, Jig hỏi GitLab thường hơn trước (AC-786).
 - Secrets: Compare with code vẫn có thể sót một kiểu viết mới mà không báo. Trước khi xoá một key ở nhóm «In the secret, Jig does not see the code reading it», hãy tìm tên key đó trong mã (AC-780).
 - Các mục trên mới thử trên Linux với dịch vụ giả; chưa thử trên app Mac và hệ thật.
 

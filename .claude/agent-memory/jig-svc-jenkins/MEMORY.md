@@ -4,6 +4,8 @@
 - khi gọi hàm của người khác hay theo dòng nhớ cũ → đoán nó đụng gì, chạy thử lúc thiếu và lúc đủ tệp, đi đủ nhánh; chưa chạy thì ghi «mới đọc» (AC-743)
 - khi vá hay đổi một cơ chế → tìm mọi nơi dùng nó, bàn giao ghi nơi đã vá và nơi chưa; lặp đoạn thứ hai thì gộp (hàm bỏ đệm bảng nay có ba bản)
 - khi sửa mã xong → chạy phép tĩnh và test gắn tệp vừa sửa rồi mới bàn giao → thu.md (AC-742: đỏ `pham_vi.py`, tệp của chính tôi, tốn thêm một vòng QC)
+- khi vá xong → tự hỏi bản vá thêm hay nới ra điều gì mới, dựng một ca thử làm nó sai (AC-742: QC đã ĐẠT, hai ngày sau tôi mới đo ra nó sinh thêm một chỗ hở)
+- khi lời hứa có hai đầu, đầu kia ở vai khác → đo cả hai đầu rồi mới báo; lệch thì ghi «ĐẠT MỘT PHẦN» và `Hỏi <vai>` (AC-787: nút và cầu nói hai câu khác nhau)
 - Duyệt build ở Waiting, không ở màn Jenkins (FR-176): không coi là hồi quy → quyet-dinh.md
 - UAT, PREPROD, PROD không tự duyệt, kể cả Rebuild → quyet-dinh.md
 - Không sửa skill `bo-skill/jenkins` (D-131): bọc ở `jenkins_cfm.py` → quyet-dinh.md
@@ -26,7 +28,7 @@
 
 ## Đang dở
 - Hẹn 2.4.9 (lead, 2026-12-24): phần lỗi của màn này (#6) và #29 trong tờ của lead. Không ghi chi tiết ở đây.
-- Hẹn 2.4.9 (lead, 2026-12-24): thêm trường `duong` (đường repo đầy đủ) vào hàng MR gửi Waiting; hỏi cho muốn hiện theo khuôn nào.
-- Chờ Authority, báo 2026-12-23: thử đọc quyền Jenkins PROD ở TEST, treo từ 08/12. Hỏi: làm hay bỏ → thu.md
+- Hẹn 2.4.9 (lead, 2026-12-24): thêm trường `duong` (cả đường repo) vào hàng MR gửi Waiting. Chờ cho trả lời khuôn hiện, từ 2026-12-24.
+- Chờ Authority chụp màn, từ 2026-12-24: đọc quyền Jenkins PROD (#18), đã gật thử một lần. Có ảnh thì tôi đọc giúp → thu.md
 - Hẹn kèm AC kế tiếp chạm chỗ đó (lead, 2026-12-24): gộp ba bản hàm bỏ đệm bảng, chạm Waiting → hop-dong.md
-- Chờ Waiting, từ 2026-12-24: Q-F do Waiting cầm. Tôi đã nhận đọc cách sửa TRƯỚC khi Waiting viết mã; được gửi thì trả lời, đừng coi là việc của người khác.
+- Hẹn 2.4.9 (Authority gật, 2026-12-24): Q-F (#4), Waiting cầm, gỡ hẳn. Tôi nhận đọc cách sửa TRƯỚC khi Waiting viết mã, và nói lệnh đọc nào của tôi hết người gọi.
