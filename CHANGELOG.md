@@ -6,6 +6,8 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.8] - 2026-12-24
+
 ### Cài đặt
 - Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
 
@@ -30,7 +32,7 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - Git: merge một lô lớn lâu hơn trước, vì Jig đọc lại từng MR. Quá 40 giây thì Jig không bắt đầu MR mới; các MR chưa gửi vẫn được chọn, bấm Merge lần nữa để đi tiếp (AC-787).
 - Waiting: GitLab tính một MR lâu hơn khoảng một phút thì nút Merge có thể mở trễ tới 5 phút; bấm Refresh để đọc ngay. Trong lúc chờ, Jig hỏi GitLab thường hơn trước (AC-786).
 - Secrets: Compare with code vẫn có thể sót một kiểu viết mới mà không báo. Trước khi xoá một key ở nhóm «In the secret, Jig does not see the code reading it», hãy tìm tên key đó trong mã (AC-780).
-- Các mục trên mới thử trên Linux với dịch vụ giả; chưa thử trên app Mac và hệ thật.
+- Các mục trên đã qua bộ kiểm tự động trên Linux và Mac với dịch vụ giả; chưa chạy hết các bài thử trên hệ thật.
 
 ## [2.4.7] - 2026-12-23
 
