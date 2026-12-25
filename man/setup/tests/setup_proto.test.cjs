@@ -27,19 +27,19 @@ const MIEN = {
   'M-K3': [/^nhan \| (Works in the Jig app|Reset works in the Jig app|No code to reset|.+ is built in|No PROD env in .*|Type an address first|Add a token first|Install AWS tools first|No Jenkins job for this repo|Set by [A-Z][A-Z0-9_]*)$/],
   // Dữ liệu giả của prototype (tên người khoalv, ms ngẫu nhiên, «4 env profiles», «Checked 4 min ago», câu lỗi giả) thay bằng dữ liệu thật của cầu
   'M-ST1': [/^nhan \| (Checked \d+ min ago|Could not reach the host \(DNS lookup failed\)\.|Last changed .* · remembered for .*|Reachable · \d+ ms|4 env profiles|.*khoalv.*)$/],
-  // D-F6, D-F2 (PRD theme Frost 2026-12-14): hai thẻ Midnight, Frost thay ba thẻ của prototype; câu Midnight không còn navy; hàng Snowfall
-  'M-ST19': [/^anatomy \| .*>div\.st-themes>button\.st-th-(daylight|terminal|frost)\.st-theme(>.*)?$/, /^anatomy \| .*>label\.st-opt\.st-snow(>.*)?$/,
-    /^nhan \| (Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first|Pure black, indigo glow|Frost|Obsidian winter, snowfall|Snowfall|Snow drifts over every screen\. Stops when Motion is Calm\.|Frost theme only)$/],
-  // AC-655, AC-661, AC-662 (PRD theme Storm 2026-12-15, D-S2..S5, D-S17): thẻ Storm thứ ba, hàng Rain, Lightning, «Time between strikes» (phủ trước cho 661/662)
-  'M-ST20': [/^anatomy \| .*>div\.st-themes>button\.st-th-storm\.st-theme(>.*)?$/, /^anatomy \| .*>label\.st-opt\.st-(rain|set|lightning)(>.*)?$/, /^anatomy \| .*>div\.st-opt\.st-set-gap(>.*)?$/,
-    /^nhan \| (Storm|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\. Stops when Motion is Calm\.|Lightning|Lightning flickers behind the cards now and then\. Stops when Motion is Calm\.|Storm theme only|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \d+–\d+ s)$/],
-  // AC-671 (PRD Frost tuyết đọng 2026-12-15, D-T12): hàng «Settled snow» dưới Snowfall
-  'M-ST21': [/^anatomy \| .*>label\.st-opt\.st-dong(>.*)?$/,
-    /^nhan \| (Settled snow|Snow builds up along the bottom edge over 15 minutes\. Stops when Motion is Calm\.|Turn on Snowfall first|Settled snow on|Settled snow off)$/],
+  // Appearance › Theme: riêng tab appearance, xem MIEN_THEME. Mã ở đây để ca «mã miễn trừ có trong §9» vẫn kiểm
+  'M-ST19': [], 'M-ST20': [], 'M-ST21': [],
   // Rail luôn chỉ icon: không còn hàng «Rail labels» ở Layout
   'M-ST22': [/^nhan \| (Rail labels|Icon-only gives the screen more room\.|Icon and label|Icon only)$/],
   'M-ST5': [/^anatomy \| .*>section\.prod\.st-part>div\.st-part-h>span\.st-part-envs>span\.st-env$/, /^nhan \| PROD$/],
 };
+// D-F6 (PRD theme Frost), D-L7 (PRD theme Lunar 2026-12-23), M-ST19 đến M-ST21: ba thẻ theme của prototype thay bằng ô chọn «Active theme», khung xem trước và
+// tuỳ chọn của theme đang dùng, tất cả trong div.st-look. Chỉ miễn cho tab appearance, để «Jenkins», icon… không che lệch của tab khác. App đo ở Midnight nên
+// không có hàng tuỳ chọn nào; ca «chỉ hàng của theme đang dùng» ở setup_midnight.test.cjs (D-L7).
+const MIEN_THEME = [/^anatomy \| [^|]*>div\.st-themes(>.*)?$/, /^anatomy \| [^|]*>div\.st-look(>div\.st-(field\.st-look-pick|look-view)(>.*)?)?$/,
+  /^nhan \| (Midnight|In use|Coming soon|Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first)$/, // chỉ prototype có
+  /^nhan \| (Active theme|Pure black, indigo glow|Jenkins|Approve|Passed|Failed|web-app|api-gateway|auth-service|mail-worker)$/, // ô chọn, khung xem trước
+  /^icon \| <(path|circle) .*@$/, /^icon \| <path d="M20 6 9 17l-5-5"><\/path>@span\.badge\.ok$/]; // icon trong khung xem trước (aria-hidden, không nằm trong nút); dấu tích của huy hiệu In use
 // AC-365 (FR-233, PRD bỏ phiên PROD): prototype Midnight còn khối Production (phiên PROD), Jig thay bằng hộp PROD access đầu Connections (theo
 // docs/prds/prototype-bo-phien-prod-2026-12-08, #prod-access) và mục PROD idle ở Security. Mã phải có trong bảng AC của PRD bỏ phiên PROD.
 MIEN['AC-365'] = [/^anatomy \| .*>section\.card\.st-pa(>|$)/,
@@ -82,8 +82,8 @@ test('AC-308 mã miễn trừ dùng ở đây đều có trong §9 của PRD', (
 for (const tab of ['general', 'connections', 'security', 'appearance', 'tools', 'sharing']) {
   test(`AC-308 P1, P2, icon: tab ${tab} khớp prototype ngoài §9 (EduAI, không có PROD)`, async () => {
     const p = await protoState(tab), a = await jigState(tab);
-    const rows = diff(p.root, a.root);
-    assert.deepEqual(outside(rows), [], `lệch ngoài §9 ở tab ${tab}`);
+    const rows = outside(diff(p.root, a.root)).filter((r) => tab !== 'appearance' || !MIEN_THEME.some((re) => re.test(r.replace(/^chi_(proto|app) /, ''))));
+    assert.deepEqual(rows, [], `lệch ngoài §9 ở tab ${tab}`);
   });
 }
 
