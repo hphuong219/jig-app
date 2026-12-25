@@ -574,6 +574,14 @@ async function reconnect(h) {
   statusNow();
 }
 async function copyTerm(s) {
+  // Chữ chọn bằng xterm (kéo trong Claude Code, Option+kéo) nằm ở trang này; còn lại là chữ tmux giữ, hỏi cầu
+  const t = XT[s.host]?.term, chon = t && t.hasSelection && t.hasSelection() ? t.getSelection() : '';
+  if (chon) {
+    let ok = true;
+    try { await W.navigator.clipboard.writeText(chon); } catch { try { W.top.webkit.messageHandlers.chep.postMessage(chon); } catch { ok = false; } }
+    toast(ok ? 'Copied' : 'Could not copy to the clipboard.', ok ? 'ok' : 'err');
+    return;
+  }
   const r = await job(s.host, 'Copying terminal text', 15, () => post('/ssh/chep-term', { host: s.host, tab: s.id }));
   toast(r.loi ? esc(r.loi) : 'Copied', r.loi ? 'err' : 'ok');
 }

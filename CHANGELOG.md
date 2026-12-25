@@ -13,6 +13,10 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 ### Đổi
 - Setup › Appearance: chọn theme bằng danh sách thả xuống, xem trước ở bên cạnh. Chỉ hiện tuỳ chọn của theme đang dùng; tuỳ chọn đã đặt cho theme khác vẫn được giữ.
 
+### Sửa
+- SSH: chọn và chép được chữ khi Claude Code đang chạy trong terminal (kể cả trong tmux). Kéo chuột để chọn, bấm đúp chọn từ, bấm ba lần chọn dòng, rồi ⌘C. Trước đó Claude Code giữ chuột nên không chọn được, giữ Option rồi kéo thì vùng chọn mất ngay khi chuột nhúc nhích. Bấm và cuộn vẫn tới Claude Code; shell, vim, htop như cũ.
+- SSH: Ctrl+bấm hoặc ⌘+bấm vào link http, https trong terminal mở link ở trình duyệt, kể cả link dài bị cắt xuống dòng.
+
 ## [2.4.6] - 2026-12-22
 
 ### Cài đặt
