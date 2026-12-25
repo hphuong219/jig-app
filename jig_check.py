@@ -71,7 +71,7 @@ GROUPS = (  # (nhóm kiem_env, mã, mức, nhãn) — nhãn theo NHOM_DC của t
     ("co_dieu_kien", "ENV-CO-DIEU-KIEN", "canh_bao", "Conditionally required"),
     ("mac_dinh", "ENV-MAC-DINH", "thong_tin", "Has a default in code"),
     ("nguon_ngoai", "ENV-NGUON-NGOAI", "thong_tin", "Supplied externally"),
-    ("thua", "ENV-THUA", "thong_tin", "Not read by code"),
+    ("thua", "ENV-THUA", "thong_tin", "Jig does not see the code reading it"),
 )
 EXTRA_CODES = {"vang_key": ("ENV-THIEU-KEY", "chan", "No key in the secret file"),
                "cheo_lech": ("ENV-CHEO-LECH", "chan", "Cross-service mismatch"),

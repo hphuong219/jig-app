@@ -1,62 +1,63 @@
-- 2026-12-21 [AC-703] Ca quét AST dễ kiểm chữ: thử đột biến giữ hành vi (vd getattr) — test phải còn xanh; dùng inspect.getsourcefile thay dò tên gọi.
-- 2026-12-21 [AC-703] Tệp mã màn hay bị tách (sm.py → xuat_nen.py, AC-128 ≤ 800 dòng): test quét danh sách tệp cố định sẽ xanh vô nghĩa; quét glob.
-- 2026-12-21 [AC-730] Khe «xong func, chưa _settle» dựng được bằng gán runner._settle (memo/_refresh gọi qua tên module); kiểm _flights rỗng để chắc đúng khe.
-- 2026-12-21 [AC-730] Trong thread khác khi luồng chính giữ du_an.guard: đừng gọi du_an.scope (lấy guard → treo); chờ trạng thái luồng bằng sys._current_frames.
-- 2026-12-21 [thu] zsh: glob không khớp (vd */tests/x.py) làm hỏng cả lệnh ls — dùng find.
-- 2026-12-21 [thu] Scratchpad dùng chung giữa các phiên QC song song: thư mục nháp `x`,`y` bị phiên khác ghi đè giữa chừng. Đặt tên theo mã AC (scratchpad/ac731/...).
-- 2026-12-21 [AC-731] waiting_read: `build` ra theo cho_tu, không theo URL — so tập + golden tuần tự, đừng so list với thứ tự URL.
-- 2026-12-21 [AC-732] Python hệ thống không có botocore; botocore thật ở venv Jig ~/Library/Application Support/Jig/devops/.venv/bin/python (JIG_BOTO_PY). Bản giả không chứng được cache thật → thêm tầng phát hành.
-- 2026-12-21 [AC-732] Đột biến gọi qua sys.modules[__name__] vỡ khi test nạp module bằng spec_from_file_location (không đăng ký sys.modules) — đột biến sai, không phải test sai.
-- 2026-12-21 [ranh_gioi] Luật FR-215 áp cả man/<màn>/tests: test màn A không được nạp man.<B> (tests/ranh_gioi.py). Hợp đồng chéo màn kiểm qua khoá runner chung (counter_lock), phía kia test ở màn kia.
-- 2026-12-21 [mac] Test viết trên .203 (Linux) giả định /srv có thật và đọc Project thật của máy: trên Mac đỏ giả (ssh_gitlab_login, doi_chieu_song_song). Dùng thư mục tạm, HOME tạm cả tiến trình cha.
-- 2026-12-21 [AC-717] receipt AC-717 là e2e Mac qua tailscale (.sas-jig/shield/mac.py): chạy từ Mac này đỏ vì thiếu ssh_config tailscale — môi trường, không phải mã.
-- 2026-12-21 [mac] Mac có GNU Make 3.81: check-song chạy -j1 không -O, make dừng ở test đỏ đầu (không -k) → test sau nó chưa chạy. check_song.py đã sửa theo bản make.
-- 2026-12-22 [tach_cau] Repo khởi tạo lại (D-GH-3): commit trước 8dc7ba6 (b1f37e6, 63b1244) không còn; receipt tai_moc.py AC-128/129 đỏ tất định, không phải chập chờn.
-- 2026-12-22 [argo_log] AC-259 «trùng tên -2» đỏ khi hai lần Download rơi vào hai phút (tên theo %Y%m%d-%H%M); chạy lẻ khó tái hiện.
-- 2026-12-22 [mac] Receipt mac.py e2e trỏ thẳng *_wk.sh thì đỏ «T: unbound variable»: kịch bản _wk cần vỏ _mac.sh gọi e2e_thu.sh.
-- 2026-12-22 [AC-745] Dò người chờ single-flight đã vào hẳn: cho_toi(t, "wait") (đứng ở f.done.wait), không phải "_single_flight" — luồng còn trước _flights_lock có thể thành lượt dẫn.
-- 2026-12-22 [AC-745] Ca «lùi về bản gốc» đừng đòi `is`: cài chép tốt hơn cũng hợp lệ; đòi kiểu+args và (is gốc hoặc __cause__ is gốc).
-- 2026-12-22 [song] Cây chính có diff chưa commit của chủ khác: test quét (luong_cau) đỏ vì tệp màn khác; chứng bằng bản nháp thay đúng tệp đó về HEAD.
-- 2026-12-22 [AC-741] Hồi quy cho mã màn ghi runner.memory/tạo luồng/pool phải gồm tests/luong_cau.py (D-129 L1–L6, miễn trừ đếm đúng số) — chủ màn hay quên, receipt màn không bắt.
-- 2026-12-22 [AC-738] Trang JS lượt đọc chậm: route giả trả Promise giữ lại (q.giu/q.nha), khởi bằng JIG.cho.refresh() trước thao tác ghi; tất định, không trễ thật.
-- 2026-12-22 [thu] Heredoc python có chuỗi `${…}` trong Bash bị chốt an toàn rm chặn nhầm; sửa test bằng Edit/sed -i.
-- 2026-12-22 [AC-739] Test vá hàm đọc theo tên (mr.gl.mr_row) đỏ giả khi chủ đổi sang hàm khác; giả ở ranh tiến trình con (gl.run ghi lệnh gl_cmd) thay vì vá tên hàm.
-- 2026-12-22 [AC-740] Giả lập phải giống thật: skill giả từng ném SystemExit('msg') trong khi die() thật in stderr rồi sys.exit(1); ca AC-704 neo vào chữ đó.
-- 2026-12-22 [AC-739] cho_duyet.py xoá Project bee giữa tệp (du_an.delete): ca mới cần bee phải du_an.add lại rồi xoá.
-- 2026-12-22 [AC-744] Ca «Refresh sau ghi không gộp lượt cũ»: giả runner.run theo tên lệnh, lượt bang thứ n chờ Event; ghi; Refresh trong thread join(2) — mã cũ gộp (đỏ), không cần Jenkins giả HTTP.
-- 2026-12-22 [hồi quy] Nhiều AC chưa commit trên cùng cây: đỏ hồi quy phải chạy lại trên cây «trước AC này» và HEAD sạch (git archive) để quy về đúng AC.
-- 2026-12-22 [memo] Ghi mục «vô hạn» qua runner.memo phải new=True: không có thì memo trả bản cũ còn hạn và không ghi — đột biến tốt để kiểm.
-- 2026-12-22 [AC-743] J.tokens() của skill tạo devops.env MẪU khi chưa có; mẫu làm Jenkins PROD «đã cấu hình» (Q1-P7). Mã gọi tokens() vô điều kiện → bang_mot_vong compare đỏ.
-- 2026-12-22 [AC-743] Đột biến «nạp qua J.cfg_url/J.token(key)» không giữ hành vi nếu key có trong biến môi trường (token() đọc biến trước, không gọi tokens()).
-- 2026-12-22 [AC-743] waiting_read.py đặt lại sys.path bỏ nguon/jenkins: import wf_cfm sau đó phải chèn lại đường.
-- 2026-12-22 [tech-debt] HEAD đổi giữa phiên khi lead commit AC khác: dựng bản trước bằng git show HEAD:<tệp> của đúng tệp AC, so diff --stat trước khi kết luận.
-- 2026-12-22 [AC-750] Ca «ghi chen giữa lượt đọc»: waiting_src.read giả đọc xong rồi gọi http() cầu (ThreadingHTTPServer) trước khi trả — tất định; đột biến chụp thế hệ sau đọc thì đỏ.
-- 2026-12-22 [ranh_gioi_loi] 23/24 trên HEAD sạch (ca setup node khi Argo hỏng) — có từ trước, đừng quy cho AC đang kiểm.
-- 2026-12-22 [AC-742] Cache cấp module mới trong mã cầu/jenkins_cfm: chạy tests/pham_vi.py (AC-201 đòi tên thường + dòng pham-vi.md); hồi quy theo màn dễ bỏ sót.
-- 2026-12-22 [AC-742] Cây chung có nhiều phiên LÀM song song: test đỏ giữa phiên có thể là AC khác đang sửa; dựng bản nháp trước-AC ngay lúc đó và chạy lại cuối phiên trước khi quy lỗi.
-- 2026-12-22 [check] Receipt AC tài liệu dạng grep -q bị P-FIT-J-DO chặn (bo_do.py đòi tests/… hay assert/kiem/test): dùng python3 -c assert. Lần 1 tech-debt đỏ vì AC-746.
-- 2026-12-22 [AC-747] Test vá subprocess.Popen toàn cục (ssh_luu) vỡ khi mã thêm subprocess.run (run dùng Popen làm context manager): vá cả run trong khối đó.
-- 2026-12-22 [AC-747] Env pane tmux = env toàn cục server lúc tạo pane, không lấy env client: gỡ biến phải chạy TRƯỚC new-session, không phải sau.
-- 2026-12-22 [AC-762] Bộ lái e2e_cua_so_ws_mac.sh (wk_cua_so_ws.swift:100 SPUUpdater giả thiếu sessionInProgress/canCheckForUpdates) hỏng sẵn trên HEAD, 18 lỗi swiftc — không dùng để chứng AC khác.
-- 2026-12-22 [FR-319] Trang sh.js upload thư mục: XHR giả tự trả bằng setImmediate + S.doi(điều kiện) vòng setImmediate; Entries giả readEntries(lo 100) rồi []; thư mục vô hạn = con là hàm sinh lô mới mãi.
-- 2026-12-22 [auto] Lệnh python chạy loạt node --test theo TESTS bị auto mode chặn («Undermining Oversight»); không lách bằng bước nhỏ — ghi chưa chạy, xin Authority.
-- 2026-12-22 [AC-760] Chuỗi tiếng Việt mới trong Python cầu (kể cả chữ nhật ký) đỏ tests/ssh_luu.py AC-32 trừ khi nằm trong LOG_FILE (ssh_luu.py:223); hồi quy mọi mã cầu có chữ log phải chạy ssh_luu (44 s).
-- 2026-12-22 [thu] tests/duong_ghi_cau.py không phải test: là cầu chờ stdin cho duong_ghi.test.cjs; chạy trần qua subprocess không đóng stdin là treo.
-- 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py: sys.path.append (cuối), không insert(0) — tests/do_may.py che do_may gốc, vỡ import cau.config.
-- 2026-12-22 [thu] Script đột biến phải khôi phục tệp trong finally: assert hỏng giữa vòng để lại đột biến trên đĩa, lần chạy sau đọc nhầm làm gốc.
-- 2026-12-22 [check] Máy ngủ giữa lúc check làm sm_midnight.py:728 (AC-355, 128..130 phút) đỏ giả; soi `pmset -g log`. Nên sửa: put_cache("aeh") lại ngay trước ca.
-- 2026-12-22 [AC-752] WebKit thật bỏ mọi tệp ẩn và symlink khi chọn thư mục hay kéo thả (readEntries), không báo; Entries giả có .env nên test node xanh. Đồ giả API trình duyệt phải đối chiếu WebKit thật.
-- 2026-12-22 [mac] Máy ngủ giữa e2e làm mọi trần giờ sai (F5 hỏng giả): chạy dưới caffeinate -i. `pmset -g log` có thể treo hàng chục phút, đừng gọi trần.
-- 2026-12-22 [AC-763] WebKit: webkitdirectory mà danh sách rỗng (thư mục chỉ có tệp ẩn) bắn `cancel`, y như người dùng bấm Cancel; test node gọi onchange([]) là ca WebKit không đi qua.
-- 2026-12-22 [ranh_gioi] tach.js là script thường: mọi const/let cột 0 mới là tên toàn cục, đỏ AC-313; chủ màn hay quên. Chạy ranh_gioi trước, 0,6 s.
-- 2026-12-22 [AC-764] ssh_open khi session_hook trả None (tmux quá 5 s): màn nói 4 giờ, tmux giữ mốc cũ. Có từ trước, chưa có AC.
-- 2026-12-22 [ranh_gioi_loi] Ca setup đỏ vì bản chép bỏ docs/, setup_proto đọc prd-jig-bo-phien-prod: ENOENT, không liên quan Argo.
-- 2026-12-22 [AC-768] tmux giả hỏng theo số lần đếm: lượt `hen` cũng gọi show-options nên ăn vào số đếm; muốn hỏng chỉ lúc `mo` thì dùng tệp cờ rồi tạo cờ trước mốc.
-- 2026-12-22 [AC-768] Test chạm khoá nội bộ mới (k["doc"]) làm falsifier đỏ vì KeyError, không vì hành vi: dùng .get và đọc lại danh sách ca đỏ.
-- 2026-12-22 [AC-768] Giả session_hook gọi gia_han phải đánh dấu đã chen TRƯỚC khi gọi: ssh_extend giữ ssh_lock rồi gọi lại session_hook, đệ quy là treo cả test.
-- 2026-12-22 [AC-768] Chứng «không thêm bộ hẹn»: ghi đè tệp hen-<phiên> bằng `echo "$@" >> log` rồi đếm dòng; tmux không liệt kê được run-shell -d.
-- 2026-12-22 [e2e] Bản thử của app (--kiem) thiếu CAU_LOI_TEP là xoá trắng log thật, thiếu TMUX_TMPDIR là chung socket fa-cau thật: nạp tests/co_lap.sh.
-- 2026-12-22 [e2e] Bộ lái dùng XT, PHIEN, #khung, #ttabs, #hp-nut là trang SSH 1.22: đỏ trên mọi bản Midnight; sh.js nay là module nên không đọc được terminal từ ngoài.
-- 2026-12-22 [bat_bien] AC-629 đọc chữ e2e_capnhat_mang.sh: trong don_ky không được có dòng nào khác kết thúc bằng dấu }.
-- 2026-12-22 [check] Biome format là bước đầu của make check: chạy `biome format` (0,02 s) lúc KIỂM mọi AC chạm js. Lần 1 của 2.4.6 đỏ vì man/ssh/trang/js/phien.js.
-- 2026-12-22 [phat-hanh] sj_dau --khong-chay ghi «xanh: bỏ qua» cho mọi AC: không phải lỗi, chạy receipt riêng. AC-391 có scope là bien-ban/** nên mỗi biên bản mới lại làm nó ✗.
+# Bẫy, xếp theo tình huống. Hiếm gặp thì ở thu-vien.md
+
+## Khi sắp ghi ĐẠT (cổng chung hay bị quên)
+- 2026-12-23 [AC-703] Mỗi module cầu ≤ 800 dòng (bat_bien). Sát trần 23/12: setup midnight.py 794, sm.py 792, argo.py 781. ⟨đọc bat_bien.py::fr215_goi⟩
+- 2026-12-22 [check] Biome format là bước đầu của make check, 0,02 s: chạy với mọi AC chạm js màn SSH. ⟨đọc Makefile::check-tinh⟩
+- 2026-12-22 [ranh_gioi] Chạy trước, 0,7 s. Bắt: màn A nạp màn B (kể cả trong man/*/tests), const/let cột 0 ở tach.js, test chưa khai TESTS hay LOI. ⟨đọc ranh_gioi.py⟩
+- 2026-12-22 [AC-741] Mã ghi runner.memory, tạo luồng hay pool: luong_cau L1–L6, miễn trừ đếm đúng số ở MIEN. ⟨đọc luong_cau.py::MIEN⟩
+- 2026-12-22 [AC-742] Cache cấp module mới trong cầu hay jenkins_cfm: pham_vi AC-201 đòi có dòng trong pham-vi.md. ⟨đọc pham_vi.py::BANG⟩
+- 2026-12-22 [AC-760] Chuỗi tiếng Việt mới trong Python của cầu, kể cả nhật ký, làm đỏ ssh_luu AC-32 (44 s) trừ khi nằm trong LOG_FILE. ⟨đọc ssh_luu.py::LOG_FILE⟩
+- 2026-12-22 [check] Receipt phải trỏ tệp test hay có assert/kiem/test, và tệp đó phải nhắc mã AC (P-FIT-J-DO). ⟨đọc bo_do.py::do_phep_do⟩
+- 2026-12-22 [skip] Script hồi quy phải in số ca skip; có 5 skip sẵn ở cong_cu_trang.test.cjs.
+
+## Khi test đỏ mà chưa rõ do ai
+- 2026-12-22 [song] Cây có diff chưa vào git của AC khác: chạy lại trên bản «trước AC này» và HEAD sạch rồi mới quy lỗi. Dựng bản nháp ngay lúc đó.
+- 2026-12-22 [tech-debt] HEAD có thể đổi giữa phiên khi lead đóng gói AC khác: so diff --stat trước khi kết luận.
+- 2026-12-22 [mac] Máy ngủ giữa check hay e2e làm sai mọi trần giờ (sm_midnight AC-355 «128..130 phút»): chạy dưới caffeinate -i. `pmset -g log` có thể treo.
+- 2026-12-22 [ranh_gioi_loi] Đỏ sẵn 23/24 ở ca setup: bản chép thiếu docs của PRD bỏ phiên PROD, không phải do Argo. ⟨đọc ranh_gioi_loi.py, setup_proto.test.cjs⟩
+- 2026-12-22 [argo_log] AC-259 đỏ khi hai lần Download rơi vào hai phút (tên theo %Y%m%d-%H%M). ⟨đọc argo_log.py::tên tệp⟩
+- 2026-12-21 [AC-717] Xanh máy này, đỏ máy kia: test viết trên Linux giả định /srv và Project thật. Dùng HOME và thư mục tạm cho cả tiến trình cha.
+- 2026-12-22 [mac] Receipt mac.py trỏ thẳng kịch bản *_wk.sh thì đỏ «T: unbound variable»: phải qua vỏ _mac.sh gọi e2e_thu.sh. ⟨đọc e2e_thu.sh⟩
+- 2026-12-24 [chập chờn] ssh_tac_vu AC-484 «xoá» đỏ 1 lượt khi chạy song song, chạy riêng xanh 3/3 ở cả HEAD; replay_song_song AC-692 đỏ khi máy tải nặng (mốc 0,2 s).
+- 2026-12-22 [auto] Lệnh chạy loạt node --test bị chế độ auto chặn: không lách bằng bước nhỏ; ghi «chưa chạy» và xin Authority.
+
+## Khi viết test hay đồ giả
+- 2026-12-22 [AC-740] Đồ giả phải giống bản thật: skill giả ném SystemExit, còn die() thật in stderr rồi sys.exit(1). ⟨đọc jenkins.py::die⟩
+- 2026-12-22 [AC-752] API trình duyệt giả phải đối chiếu WebKit thật: WebKit bỏ tệp ẩn và symlink khi chọn hay thả thư mục, test node vẫn xanh.
+- 2026-12-21 [AC-703] Quét tệp thì dùng glob; mã hay bị tách tệp, danh sách cố định sẽ xanh vô nghĩa. ⟨đọc sm_xuat_nen.py⟩
+- 2026-12-22 [AC-739] Vá ở ranh tiến trình con (gl.run), không vá theo tên hàm đọc: chủ đổi hàm là đỏ giả. ⟨đọc cho_duyet.py⟩
+- 2026-12-22 [AC-745] Đừng đòi `is` với bản sao hợp lệ; đòi kiểu, args và nguyên nhân gốc.
+- 2026-12-22 [AC-768] Chạm khoá nội bộ mới bằng k["x"] làm falsifier đỏ vì KeyError, không vì hành vi: dùng .get.
+- 2026-12-23 [AC-772] DOM giả không biến `<img/onerror=1>` thành thẻ nên ca escape xanh oan: dùng `<i>X</i>`.
+- 2026-12-23 [AC-456] fastTimers + until chỉ chờ được trạng thái CUỐI; trạng thái sống một nhịp thì dùng t.mock.timers. ⟨đọc setup_midnight.test.cjs::denKhi⟩
+- 2026-12-22 [AC-742] Đặt lại cache giữa các ca theo dạng dict, không theo tên biến.
+- 2026-12-22 [thu] Test ở man/*/tests nạp tests/gia_*.py bằng sys.path.append, không insert(0): tests/do_may.py che bản gốc.
+- 2026-12-23 [AC-769] gia_ssh giữ HOME của cầu (co_lap): tệp của Host giả để ở os.environ["HOME"].
+
+- 2026-12-24 [AC-787] Hàng mẫu có giờ cập nhật bằng nhau thì thứ tự bảng lật theo mili giây, test đỏ vài phần trăm: cho mỗi hàng cách nhau một phút.
+- 2026-12-24 [AC-787] node --test có lỗi ngầm (unhandledRejection) thì chạy ca sau khi ca trước còn dở, số liệu lẫn nhau: soi thì mỗi cảnh một tiến trình.
+- 2026-12-24 [AC-786] DOM giả không có MutationObserver nên keepFocus không chạy: báo mất focus oan. Đo lại trên Chromium. ⟨đọc ui/jig.js::keepFocus⟩
+- 2026-12-24 [AC-787] Đồng hồ giả: thay `module.time`, đừng vá time.sleep toàn cục (vòng chờ tiến trình con cũng đẩy đồng hồ).
+
+## Khi dựng ca đua
+- 2026-12-21 [dua] Đua song song: điểm hẹn (Condition, Event) trong giả lập; mã cũ đỏ chắc chắn, mã vá chỉ tốn một trần. Không dùng sleep.
+- 2026-12-21 [AC-730] Khe «xong func, chưa _settle»: gán runner._settle; kiểm _flights rỗng để chắc đúng khe. ⟨đọc runner.py::_settle⟩
+- 2026-12-21 [AC-730] Luồng chính giữ du_an.guard thì luồng khác đừng gọi du_an.scope: treo. ⟨đọc du_an.py::scope⟩
+- 2026-12-22 [AC-745] Người chờ single-flight đã vào hẳn: cho_toi(t, "wait"), không phải "_single_flight". ⟨đọc dem_the_he.py::cho_toi⟩
+- 2026-12-22 [AC-744] Refresh sau ghi: giả runner.run theo tên lệnh, lượt thứ n chờ Event, join(2); mã cũ gộp lượt nên đỏ.
+- 2026-12-22 [AC-750] Ghi chen giữa lượt đọc: hàm đọc giả đọc xong rồi mới gọi http() của cầu, sau đó mới trả.
+- 2026-12-22 [AC-738] Trang JS lượt đọc chậm: route giả trả Promise giữ lại (q.giu, q.nha), không trễ thật. ⟨đọc cho_midnight.test.cjs⟩
+- 2026-12-23 [AC-772] sm.start_compare chạy trong du_an.scope; chờ theo `luc` của kết quả, không chờ `dang`.
+
+## Khi chạy đột biến
+- 2026-12-22 [thu] Khôi phục tệp trong finally: đột biến sót trên đĩa bị lượt sau đọc nhầm làm gốc.
+- 2026-12-21 [AC-732] Đột biến qua sys.modules[__name__] vỡ khi test nạp bằng spec_from_file_location: lỗi của đột biến, không phải của test.
+- 2026-12-23 [AC-456] Đột biến «poll mãi» làm node --test treo: giới hạn số vòng.
+- 2026-12-23 [AC-769] Đột biến lọt lượt đầu nghĩa là thiếu ca: thêm ca rồi chạy lại cả bộ. Trần giờ phải dưới số của đột biến chậm nhất.
+- 2026-12-22 [memo] Bỏ new=True ở runner.memo là đột biến tốt: memo trả bản cũ còn hạn và không ghi. ⟨đọc runner.py::memo⟩
+
+## Khi gõ lệnh
+- 2026-12-23 [hook] Hook chỉ chặn lệnh Bash có «git» rồi «commit» trong cùng một đoạn lệnh, không phải mọi lệnh có chữ đó. ⟨đọc guard_commit.py::COMMIT_RE⟩
+- 2026-12-22 [thu] zsh: glob không khớp làm hỏng cả lệnh (dùng find); không tách từ $T (dùng ${=T}).
+- 2026-12-22 [thu] Heredoc có `${…}` bị chốt an toàn chặn nhầm: sửa tệp bằng Edit.
+- 2026-12-22 [thu] tests/duong_ghi_cau.py là cầu chờ stdin, không phải test: chạy trần là treo. ⟨đọc duong_ghi_cau.py⟩

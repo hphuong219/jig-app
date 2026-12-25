@@ -4,8 +4,6 @@
 - 2026-12-15 [AC-672] D-G17 thay AC-644: tab Claude/Skip gõ claude ngay; có token mượn thì W gõ sau respawn (respawn giết shell đầu). Q/CLAUDE_NOT_STARTED/CLAUDE_GITLAB_MAX đã xoá.
 - 2026-12-15 [AC-647] Authority duyệt: chỉ báo hết hạn hiện cả ở tab mới; Host không tmux logout khi mọi kiểu tab chết (✕ không cuối, hết giờ cũng logout).
 - 2026-12-15 [AC-673] AC-667 hết nợ: nút chạy lại lệnh tab login=True, token vào env phiên. AC-643 gộp vào AC-673 (đối số AC-643 của ssh_gitlab_login.py chạy nhóm ac673).
-- 2026-12-15 Loạt 641..649 viết lúc Authority cấm agent chạy test; lần sửa test đỏ trên nhánh 2.4.1 thì Authority yêu cầu chạy. Theo đề bài lead từng lần.
-
 - 2026-12-15 [AC-672] Mở tab KHÔNG login (D-G13), chỉ mượn (b). Pha login chỉ ở script_host_tmux/terminal_command/host_command_* login=True (cho nút AC-673): `b || k` + `k;` ở nhánh không tmux. Công tắc AC-641 gỡ hết (D-G16); nhóm test AC-641 nay kiểm «đã gỡ».
 
 ## Hợp đồng
@@ -31,27 +29,6 @@
 - 2026-12-15 [AC-644] respawn-pane xoá màn (tmux 3.6). Test gõ-không-chờ-pid xanh nhờ thắng race: tmux giả phải làm attach chậm 1 giây.
 - 2026-12-15 [AC-647] Vòng nạp __init__→ask→copy_paste→host_tmux→mac_tmux: mac_tmux KHÔNG đọc hằng host_tmux ở mức module (ImportError cả màn).
 - 2026-12-15 [AC-647] gitlab-login logout thật thoát 0 cả khi revoke lỗi, chỉ in «(HTTP n)» ra stderr: lệnh Host so chữ HTTP. logout cần stdout không phải tty.
-
 - 2026-12-15 [AC-674] Mốc gl-ma mang LINK CÓ MÃ (không còn uri trần): awk đọc 2 dòng (dòng trước + dòng mã), h() giữ dòng trước ở `o`. Trang glLink ghép lại khi user_code lệch; cầu chỉ kiểm origin. Test cũ so mốc dùng GL_LINK.
 - 2026-12-15 Login gõ trong tmux Host: không mốc gl tới Mac → không nút Open; terminal không có addon web-links (lý do AC-673 chạy lại lệnh tab thay vì gõ).
-
-## Thử
-- 2026-12-15 [AC-673] Đo sau bấm nút: mốc gh tới Mac TRƯỚC attach (G trước m tmux) — chờ cả show-environment phiên và pane_pid đổi, không chỉ tab.gh; đổi env phiên ngay sau gh là attach ghi đè lại (đã dính: mượn nhầm).
-- 2026-12-15 [AC-674] Giả gitlab-login: gl-uric (dòng uric, «none» = không in), gl-chen (chen giữa uric và dòng mã). awk BWK (Mac) chưa thử thật; busybox/gawk/mawk xanh.
-- 2026-12-15 [AC-674] node --test in «ℹ pass N» (không «# pass»). Mô phỏng Mac: tar git ls-files sang scratchpad, sed /bin/sh→bash32 sh (rg -l, bỏ *.md), PATH bash32 đầu; cả bộ ~5 phút mỗi lượt. shield.py ở ../factory-agent/shield/core/shield.py.
-- 2026-12-15 [AC-642] bash 3.2 (sh macOS) cắt $(…) ở `)` của mẫu case: case trong $(…) phải viết `(a)`. ssh_gitlab_login.py có lint comsub_naive. Bash 3.2 dựng sẵn ~/.local/opt/bash32/bin/{sh,bash}; mô phỏng Mac: chép cây, sed /bin/sh→bash32 sh, PATH bash32 đầu (byacc cần để dựng: y.tab.c gốc cũ).
-- 2026-12-15 pty_cau.py AC-186 «khung tách thấy WIN-B» ĐỎ khi bash 3.2 đầu PATH trên .203, cả ở 2.4.0 (a9fc2cc) và 0b2cf6b: có sẵn, chập chờn (AC-673: chạy lại riêng pty_cau thì xanh); chưa dò.
-- 2026-12-15 [AC-639,AC-644] Test chạy lệnh Host thật phải tự đặt host_tmux.GITLAB_LOGIN_COMMAND (login=True khi cần đăng nhập): CAU_GITLAB_LOGIN_LENH lọt từ shell làm 2 phép AC-639 đỏ (Authority dính). Xoá biến trước khi nạp cầu.
-- 2026-12-15 .203 CÓ /usr/local/bin/gitlab-login: test chạy ngoài Claude phải dùng giả (CAU_GITLAB_LOGIN_LENH) hoặc PATH không có /usr/local/bin. Lệnh Host bỏ login khi có CLAUDECODE.
-- 2026-12-15 [AC-642] ssh_gitlab_login.py (cả tệp ~2 phút, nhận mã AC làm đối số): TMUX_TMPDIR tạm, server `-L ngoai`, tbin/ ghi argv, gl-argv/gl-n đếm. Đột biến: chép cau man nguon ui *.py sang scratchpad.
-- 2026-12-15 [AC-645] Server tmux thử khởi động từ phiên Claude mang CLAUDECODE vào pane: lọc CLAUDECODE khỏi env server thử. ssh giả: bỏ tới -t, shift 2, exec /bin/sh -c "$*".
-- 2026-12-15 [AC-643] tab_running thật: giả remote_run.ssh_remote + ports.pid_master; ssh_sessions[H]={"phien": base}. Claude bận giả = python đọc stdin (sh có thể ra pane_current_command «sh»).
-- 2026-12-15 [AC-646] ssh giả `env -i`; SHELL Host = script exec /bin/sh (không đọc /etc/profile, tránh gitlab-login thật). ps -A -ww lấy mẫu 0,1 giây.
-- 2026-12-15 [AC-648] Đổi Workspace thật phải ở tiến trình con có DEVOPS_TOOL_HOME tạm (CHILD_648), không thì ghi workspace.json THẬT. Đường fork lấy regex từ build-app.sh (lõi).
-- 2026-12-15 [AC-672] ssh_giu.py: gitlab-login giả có mặt nên G() chờ 0,2 s sau mốc jig:gh-; phép AC-117 «nối không chờ» dùng lệnh Host KHÔNG có gitlab-login.
-- 2026-12-15 [AC-675] e2e_gitlab_login.sh: đột biến ở host_tmux.py dòng `+ '; else b' + (' || k' if login else '')` (tự login: `else b || k`; bỏ mượn: `else :`) — cả hai đỏ trên .203. Nút Open đo bằng tab.gl trong /ssh/trang-thai lúc giả ngủ gl-cho 4 s (mốc host xoá gl ngay sau login).
-- 2026-12-15 `sj_dau.py AC-n` TỰ CHẠY receipt_cmd; khi bị cấm chạy test thì thêm --khong-chay hoặc đừng gọi.
-- 2026-12-15 Node test: napGh(gh, tra, more, gl) — gọi sai thứ tự đối số (mảng vào tra) cho lỗi khó hiểu «không thấy [data-h=…]» / «more is not iterable».
-- 2026-12-15 [AC-672] Test gõ claude trước attach: tmux giả attach chậm 1 s nên session_attached chưa 1 lúc claude log có — chờ (wait), đừng đọc một lần.
-- 2026-12-15 [AC-672] Ghi mọi tiêu đề pane ở tmux Mac: set-hook -g pane-title-changed[9] 'run-shell -b "echo #{pane_title} >> tệp"' (không đè [0..3] của HOST_MARK_HOOK) — đo «không mốc gl».
-- 2026-12-16 [AC-644] Env tiến trình con trong ssh_gitlab_login.py CHỈ qua clean_env(*drop) (kiểm tĩnh ở nhóm AC-644 đỏ nếu chép thẳng os.environ). Thử: chạy tệp với GITLAB_LOGIN_TOKEN/SLOT/EXPIRES giả rồi với env -u, so hai bản (cả tệp ~4 phút, 299 ok). Kiểm tĩnh đọc chính tệp: nhãn check không được chứa nguyên chuỗi «os.environ.items()».
+- Cách thử và test gitlab-login: thu-vien.md, mục «gitlab-login».

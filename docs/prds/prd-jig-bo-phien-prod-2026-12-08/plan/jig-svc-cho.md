@@ -8,7 +8,7 @@ Phiên này chỉ đọc mã và ghi plan. Không chạy test, app hay e2e. Auth
 - **Tệp của cho sẽ sửa:** `man/cho/cau/approve.py`, `man/cho/cau/board.py`, `man/cho/trang/cho.js`, `man/cho/trang/cho.css` (dòng lý do cạnh hàng), `man/cho/tests/cho_duyet.py`, `man/cho/tests/cho_midnight.test.cjs`, `man/cho/tests/trang_thai.cjs`, `man/cho/tests/TESTS`.
 - **Test mồ côi coi là test của đơn vị** (khai vào `man/cho/tests/TESTS` ở AC-390): `tests/e2e_cho_midnight_wk.sh`. Đồ giả của nó `tests/e2e_cho_midnight_gia.py` (skill Jenkins giả, `inputs` ở `:94`) phải thêm `quyen`/C-PROD-1 giả; tệp này không phải test, chủ của nó cần xác nhận (xem §5 Q-P3).
 - **Lõi:** không chạm. Không sửa `cau/*`. Gỡ `prod_session` khỏi Waiting chỉ là bỏ import và lời gọi trong `approve.py`.
-- **Cách hiểu «dòng PROD»:** theo chốt của lead «phép kiểm áp theo cụm», Waiting coi dòng là PROD khi `b.cum === 'prod'`. Gồm build PROD và build PREPROD khi PREPROD uses = prod (`waiting_read` đã gắn `cum`, `cho_duyet.py:101`). Riêng route cũ `/duyet*` (Q-F) chỉ từ chối env PROD (xem AC-378, Q-P2).
+- **Cách hiểu «dòng PROD»:** theo chốt của lead «phép kiểm áp theo cụm», Waiting coi dòng là PROD khi `b.cum === 'prod'`. Gồm build PROD và build PREPROD khi PREPROD uses = prod (`waiting_read` đã gắn `cum`, `cho_duyet.py:101`). Route cũ `/duyet*`: xem AC-378 và Q-P2.
 - **Thứ tự:** AC-378 (không cần ai, làm đầu được ngay sau khi có `log_action(nguon=)` của vo AC-371; nếu AC-371 chưa xong thì tách phần Activity làm sau) → AC-376 (sau jenkins AC-359/360/373, setup AC-364, vo AC-369) → AC-377 (sau jenkins AC-374) → chốt AC-390.
   - Cả bốn AC cùng sửa `approve.py`, `cho.js`, `cho_duyet.py`, `cho_midnight.test.cjs`: làm **tuần tự**, không song song.
 - **Cỡ cả gói (phần cho):** M. AC-376 M, AC-377 S–M, AC-378 S, AC-389 phần cho S, AC-390 phần cho S.
@@ -161,7 +161,7 @@ Không có đơn vị riêng (PRD: mỗi chủ làm trong AC màn). Làm trong A
 
 ## 5. Câu hỏi và việc cần chủ khác
 - **Q-P1 (Authority, nhỏ):** dòng PROD có `quyen.submit = null` có tích sẵn khi build mới vào hàng chờ (như dòng bật khác) không? Plan: **có**, vì Q-A coi `null` là bật. Không tích sẵn thì đổi một điều kiện ở `cho.js:82`.
-- **Q-P2 (lead):** route cũ `/duyet*` từ chối env PROD (đúng Q-F). PREPROD trên cụm PROD qua route cũ hôm nay không gõ env và không bị gate (gate chỉ xét env PROD). Có từ chối luôn cụm PROD ở route cũ không? Plan: **chỉ env PROD**, không đổi hành vi PREPROD.
+- **Q-P2 (lead):** phạm vi từ chối của route cũ `/duyet*`. Đã chốt theo Q-F; từ 24/12/2026 thay bằng việc gỡ hẳn route cũ (AC-C2). (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 4.)
 - **Q-P3 (lead):** `tests/e2e_cho_midnight_gia.py` (skill Jenkins giả của e2e Waiting) mồ côi. Cho nhận sửa nó trong AC-376/377 (thêm thiếu token PROD, `submitter`), hay jenkins giữ vì nó là skill giả của `nguon/jenkins`?
 - **jig-svc-jenkins (AC-359/360/374):** chốt tên khoá lỗi cụm PROD (`loi["jenkins_prod"]` là giả định) và khuôn `quyen`/`ly_do` trên build; cho biết có đệm học-403 dùng chung không (AC-377 dùng nếu có).
 - **jig-svc-vo (AC-369, AC-371):** biến thể ô chọn và nút thanh lô của `prodGate` trả gì để Waiting gắn `disabled` + dòng lý do; `log_action(nguon=)` và `write_res` → `tu_choi`.

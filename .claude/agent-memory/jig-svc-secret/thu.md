@@ -1,24 +1,25 @@
-# Thử nhanh màn Secrets — lệnh, cổng, thư mục
+# Tự kiểm màn Secrets trước bàn giao
 
-## Chạy ở đâu
-- 2026-12-02 [lead] shield check chạy trên .203; test lẻ và e2e chạy trên Mac qua scratchpad mac-check.sh <nhãn> <lệnh>. (thay bản 01-12)
-- 2026-12-02 [lead] make check trên Mac hỏng ở tests/do_may.py AC-170 (Mac có brew thật) → đừng chạy make check trên Mac.
-- 2026-12-02 [AC-339] mac.py e2e chỉ nhận tests/e2e_*; e2e của màn chạy: mac-check.sh `<nhãn> CONG=8497 CHUP=/tmp/x /bin/bash man/secret/tests/e2e_sm_loc_wk.sh`.
-- 2026-12-02 [AC-351] Thử falsifier e2e nhanh: sau một lần mac-check, ghi đè tệp trong ~/jig-check/<nhãn>/ qua ssh rồi chạy lại script ở đó.
-- 2026-12-02 [AC-341] Đo 1:1: `MAN=secret TRANG_THAI=tat-ca CONG=8574 bash tests/proto/do_1_1_mac.sh` chạy TỪ .203 (tự ssh Mac), ~3+ phút; không bọc mac-check.
-- 2026-12-03 [PR #7] Thử test một nhánh khác: `git archive <nhánh> | tar -x -C <scratch>` rồi node --test/python3 ở .203.
+## Luôn chạy (từ gốc repo)
+- `make check-tinh`, `python3 tests/bat_bien.py`, `tests/ranh_gioi.py`, `tests/luong_cau.py`; chạm cầu thì thêm `tests/pham_vi.py` (khoảng 15 giây).
+- Không chạy e2e, `shield.py check`, app, AWS thật. Danh sách test của màn: man/secret/tests/TESTS.
 
-## Không cần cầu
-- 2026-12-01 [D-76] rsync bản sao vào ~/jig-<việc>, `CAU_AWS_PY=<bản sao>/bo-skill/aws-sm/scripts/aws_sm.py /usr/bin/python3 -I`, gọi `midnight.profiles()`.
-- 2026-12-01 [D-76] Mac không có `timeout`. Thiếu CAU_AWS_PY thì skill không thấy; trang báo loi_do theo env.
+## Test theo tệp vừa sửa (giây do QC đo trên Mac 22–23/12)
+- kiem_env, doc_env_node, khuon_env, key_moi → man/secret/tests/sm_env_boc.py (0,2), tests/cmp_khuon.py (2), tests/doc_env_node.py, tests/ma_tran.py, tests/jig_check.py (2)
+- doi_chieu_env → man/secret/tests/doi_chieu_song_song.py (4), tests/cmp_khuon.py; tests/cmp_loi.py (50) khi đổi cách so
+- sso, sm_boto, sm_ds, midnight → sm_midnight.py (45), sm_mo_man.py (13), sm_sso_mot_lan.py (1), sm_ds_nho.py, sm_boto_song_song.py (17)
+- Đường Push, quyền ghi → sm_so_golden.py (7), sm_day_thu.py, sm_quyen_song_song.py (26); PROD → tests/sm_prod.py
+- trang/ → `node --test man/secret/tests/*.test.cjs`
 
-## aws giả và dữ liệu thật
-- 2026-12-08 [PLAN] Test AC-294 (Sign in device code) nằm ở man/secret/tests/sm_midnight.py, KHÔNG có tests/sm_dang_nhap.py.
-- 2026-12-09 [AC-355] aws giả (sm_midnight.py): AWS_STS mặc định het (rc 255); ok ghi lại cache +60 kèm refreshToken; ok-giu không ghi (thử memo).
-- 2026-12-01 [D-76] Dữ liệu thật: profile default (SIT/PT/UAT), aeh-preprod (PREPROD), aeh-prod-saas; locate bỏ profile SSO hết hạn, ~12 giây cho 4 env.
-- 2026-12-02 [XÉT lọc env] Profile default gom SIT/PT/UAT nên tab Secrets không lọc env thì trộn 3 env trong một danh sách.
-- 2026-12-01 [D-76 S6] Trên Mac workspace e1c39cf9 gán cả 4 env = default.
+## Dữ liệu thật
+- 2026-12-23 [AC-770] Mã Compare đã kéo (chỗ của app, không phải chỗ nháp): ~/.cache/fa-cau/nguon/<repo>@<sha>, đổi bằng CAU_NGUON, 14 ngày không dùng thì xoá. ⟨đọc doi_chieu_env.py::SOURCE⟩
+- 2026-12-23 Máy Linux chưa có thư mục đó, nhưng có mã thật: `../../classforme-viper` tính từ gốc repo, nhánh loop-28 (có DocCo). Chỉ đọc. ⟨đã đo⟩
+- 2026-12-23 Giới hạn: bản đó là nhánh gộp, không cùng commit với main của từng repo. Số key khớp bàn giao AC-770; ghi rõ commit khi báo số. ⟨đã đo⟩
+- 2026-12-23 [AC-770] Repo giả phải chép shared/env.go thật (có DocCo); thiếu định nghĩa thì `co.Co("X")` cố ý không được nhận.
 
-## AWS giả qua HTTP (không gọi AWS thật)
-- 2026-12-21 [S-1] Chạy sm_boto.py thật với HOME giả + AWS_ENDPOINT_URL=http://127.0.0.1:<cổng> (botocore 1.44 nhận cho sso, sso-oidc, sts, secretsmanager). Venv: ~/Library/Application Support/Jig/devops/.venv.
-- 2026-12-21 [S-1] Mẫu fake_aws.py/chay.sh (xoay refresh token, trễ CreateToken) xem /tmp/jig-svc-secret-xet.md; scratchpad có thể mất.
+## Khác
+- 2026-12-24 Nháp và bản chép để ở `../../jig-nhap/secret/` (tính từ gốc repo), chạy test thì đặt `TMPDIR` vào đó; người dùng dặn không lưu gì của Jig ngoài thư mục chung. Xong thì xoá bằng đường dẫn đầy đủ.
+- Tra chủ của một tệp: ../shield/chu.py có thể vắng; đọc thẳng .shield/chu.toml. ⟨đã đo 23/12: không có ../shield⟩
+- 2026-12-24 Test trên bản chép: thiếu docs/ thì tests/jig_check.py và sm_trang.test.cjs đỏ vì thiếu tệp, không phải vì mã; chạy bản gốc cạnh bản sửa để phân biệt.
+- 2026-12-24 Đo lại từ cửa đọc env: công cụ ở ../retro-ban-goc/hoc/secret/cong-cu (ngoài repo); cua-web.py không lọc chú thích, tên lạ thì mở dòng đó ra xem.
+- 2026-12-24 Chụp hộp dán trên cầu thật, AWS giả: ../retro-ban-goc/ban-giao/AC-779-anh.cjs cùng khung QC ở nhap-qc-secret/ (Chromium headless có sẵn trên máy Linux).

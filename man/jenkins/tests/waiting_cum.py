@@ -275,5 +275,21 @@ check("AC-360", "tiến trình con thật doc all không có GITLAB_PAT: thoát 
       p.returncode == 0 and (d.get("loi") or {}).get("gitlab") == "JIG_LOI het_han 401" and ((d.get("cum_loi") or {}).get("prod") or {}).get("ma") == "thieu_token"
       and d.get("nguon") == ["jenkins", "gitlab"], d)
 
+# 6. AC-787: pipeline của hàng MR lấy từ chi tiết MR. Thiếu trường head_pipeline (tài khoản không được xem) → None; trường rỗng (không có pipeline) → "".
+class GlChiTiet:
+    def __init__(self, ct):
+        self.ct = ct
+
+    def get(self, path):
+        return {"user_can_approve": True} if path.endswith("/approvals") else self.ct
+
+
+hang_mr = {"project_id": 5, "iid": 1, "references": {"full": "g/cum/svc!1"}}
+pl = [K.mr_one(GlChiTiet(ct), "https://gl.example", hang_mr, "")["pipeline"] for ct in ({"state": "opened"}, {"head_pipeline": None}, {"head_pipeline": {"id": 9, "status": "manual"}})]
+check("AC-787", "mr_one: thiếu trường head_pipeline → None, trường rỗng → chuỗi rỗng, có trạng thái → giữ nguyên; Waiting gửi trường pipeline sang trang",
+      pl == [None, "", "manual"] and "pipeline" in W.MR_KEEP, [pl, W.MR_KEEP])
+pl = [K.mr_one(GlChiTiet({"head_pipeline": hp}), "https://gl.example", hang_mr, "")["pipeline"] for hp in ({"id": 9}, {"id": 9, "status": None}, {"id": 9, "status": ""})]
+check("AC-787", "mr_one: có pipeline mà GitLab không cho trạng thái → None như khi không đọc được, không phải chuỗi rỗng của MR không có pipeline", pl == [None, None, None], pl)
+
 print("XANH" if not sai else f"HONG {sai}")
 sys.exit(1 if sai else 0)

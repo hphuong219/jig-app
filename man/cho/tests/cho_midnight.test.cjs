@@ -74,6 +74,10 @@ const go = (el, v) => { el.value = v; const e = suKien('input', { target: el });
 const tich = (el, on) => { el.checked = on; el.onchange && el.onchange(suKien('change', { target: el })); };
 const toasts = (s) => s.$$('.toast').map((x) => x.textContent.replace(/\s+/g, ' ').trim());
 const posts = (p) => S.calls.filter((c) => c.u.split('?')[0] === p);
+// Hàng MR tìm theo tên người dùng thấy, không theo khoá trong mã. vd hangMr(s, 'cfm-api !1') → hàng của MR đó; không có → undefined
+const tenMr = (r) => r.querySelector('.ch-iid').textContent.trim();
+const hangMr = (s, ten) => s.$$('label.ch-grow').find((r) => tenMr(r) === ten);
+const nutMr = (s, ten, act) => hangMr(s, ten).querySelector(`[data-act=${act}]`);
 
 test('FR-174 (AC-267) hai tab GitLab, Jenkins theo thứ tự, logo 16 px và ô số; mặc định Jenkins; số rail = MR + build chờ; page-head và skeleton', async (t) => {
   let tra = null;
@@ -309,7 +313,7 @@ test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên c�
   const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [MR(1, { gop: 'mergeable', nguoi_duyet: ['Thu Tran', 'Huy Pham'] }), MR(2, { pipeline: 'failed', luc: new Date(NOW - 200 * 6e4).toISOString() })] }), '/cho/mr/gop': { ok: true, ten: 'cfm-api !1', dich: 'main' }, '/cho/mr/dong': { ok: true } } });
   assert.deepEqual(s.$('.row.head.ch-grow').children.map((c) => c.textContent), ['', 'Merge request', 'Author', 'Pipeline', 'Approvals', 'Waiting', 'Actions']);
   const rows = s.$$('label.ch-grow');
-  assert.deepEqual(rows.map((r) => r.getAttribute('data-k')), ['cfm-api !2', 'cfm-api !1']);
+  assert.deepEqual(rows.map(tenMr), ['cfm-api !2', 'cfm-api !1']);
   assert.ok(rows[0].querySelector('.ch-age').classList.contains('warn'), '≥ 120 phút: vàng');
   assert.equal(s.$$('[data-act=approve],[data-apv],.ch-done').length, 0, 'không còn Approve');
   assert.deepEqual(rows.map((r) => r.querySelectorAll('.ch-act button').map((b) => b.textContent.trim())), [['Merge', 'Close'], ['Merge', 'Close']]);
@@ -331,15 +335,15 @@ test('FR-178 (AC-271) tab GitLab: cột, sắp cập nhật lâu nhất trên c�
   assert.deepEqual(mm.querySelectorAll('.modal-foot .btn').map((b) => b.textContent.trim()), ['Cancel', 'Merge']);
   bam(ok); await ngat(); t.mock.timers.tick(420); await ngat();
   assert.deepEqual(posts('/cho/mr/gop')[0].body, { pid: 7, iid: 1, sha: 's1', nhanh: 'main' });
-  assert.ok(!s.$('[data-k="cfm-api !1"]')); assert.ok(toasts(s).includes('Merged cfm-api !1 into main'));
-  bam(s.$('[data-k="cfm-api !2"] [data-act=close]')); await ngat();
+  assert.ok(!hangMr(s, 'cfm-api !1')); assert.ok(toasts(s).includes('Merged cfm-api !1 into main'));
+  bam(nutMr(s, 'cfm-api !2', 'close')); await ngat();
   const mc = s.$$('.modal').at(-1);
   assert.ok(mc.classList.contains('danger') || mc.querySelector('.danger'), 'hộp danger');
   assert.equal(mc.querySelector('h2').textContent, 'Close cfm-api !2?');
   assert.match(mc.textContent, /The branch f\/2 stays\. Anyone can reopen it on GitLab\./);
   bam(mc.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); t.mock.timers.tick(420); await ngat();
   assert.deepEqual(posts('/cho/mr/dong')[0].body, { pid: 7, iid: 2 });
-  assert.ok(!s.$('[data-k="cfm-api !2"]')); assert.ok(toasts(s).includes('Closed cfm-api !2'));
+  assert.ok(!hangMr(s, 'cfm-api !2')); assert.ok(toasts(s).includes('Closed cfm-api !2'));
 });
 
 test('FR-178 tab GitLab chọn nhiều: chọn tất cả, Merge N chỉ tính MR merge được, Close N một hộp, gửi lần lượt; MR hỏng ở lại kèm toast lỗi', async (t) => {
@@ -354,7 +358,7 @@ test('FR-178 tab GitLab chọn nhiều: chọn tất cả, Merge N chỉ tính M
   assert.equal(m.querySelector('h2').textContent, 'Close 3 merge requests?');
   bam(m.querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); t.mock.timers.tick(420); await ngat();
   assert.deepEqual(posts('/cho/mr/dong').map((p) => p.body.iid).sort(), [1, 2, 3], 'mỗi MR một lần gửi');
-  assert.ok(s.$('[data-k="cfm-api !2"]') && !s.$('[data-k="cfm-api !1"]') && !s.$('[data-k="cfm-api !3"]'), 'MR hỏng ở lại, MR đóng được rời');
+  assert.ok(hangMr(s, 'cfm-api !2') && !hangMr(s, 'cfm-api !1') && !hangMr(s, 'cfm-api !3'), 'MR hỏng ở lại, MR đóng được rời');
   assert.ok(toasts(s).some((x) => x.startsWith('cfm-api !2: GitLab refused')), toasts(s).join(' | '));
   assert.ok(toasts(s).includes('Closed 2 merge requests'), toasts(s).join(' | '));
 });
@@ -759,7 +763,7 @@ async function bangIcon(t, theme) {
   s = await mo(t, { theme, dap: { '/cho/doc': DOC({ envs: [], build: [], dem: 2 }) } });
   assert.ok(s.$('.ch-empty svg'), 'Jenkins rỗng: icon thẻ rỗng'); thu(s); t.mock.timers.reset();
   s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC() } });
-  assert.ok(s.$('[data-k="cfm-api !1"] [data-act=close] svg'), 'tab GitLab có MR: nút Merge, Close'); thu(s); t.mock.timers.reset();
+  assert.ok(nutMr(s, 'cfm-api !1', 'close').querySelector('svg'), 'tab GitLab có MR: nút Merge, Close'); thu(s); t.mock.timers.reset();
   s = await mo(t, { theme, hash: '#cho/gitlab', dap: { '/cho/doc': DOC({ mr: [], dem: 3, ngoai: { ds: [], dem: 0, loi: ['Pay'], dang_doc: [] } }) } });
   assert.ok(s.$('.ch-other>svg') && s.$('.ch-empty svg'), 'info của .ch-other, icon thẻ rỗng GitLab'); thu(s); t.mock.timers.reset();
   globalThis.WS_DS = [{ ma: 'w1', ten: 'CFM', du_an: ['cfm'] }, { ma: 'w2', ten: 'Pay', du_an: ['pay'] }];
@@ -817,13 +821,13 @@ async function moMr(t, dap = {}, mr = [MR(1), MR3()]) {
   const s = await mo(t, { hash: '#cho/gitlab', dap: { '/cho/doc': () => (q.giu ? (q.giu = false, new Promise((r) => { q.nha = (v) => r(JSON.parse(JSON.stringify(v))); })) : JSON.parse(JSON.stringify(q.tra))), ...dap } });
   // đọc lại ngay bằng nút Refresh (poller.now), có thể giữ lượt đó
   q.doc = async (giu = false) => { q.giu = giu; window.JIG.cho.refresh(); await ngat(); await ngat(); };
-  q.hien = (iid) => !!s.$(`[data-k="cfm-api !${iid}"]`);
+  q.hien = (iid) => !!hangMr(s, `cfm-api !${iid}`);
   q.so = () => [s.txt('[data-n=gitlab]'), S.rail.at(-1), S.dock.at(-1)];
   return { s, q };
 }
 // Bấm nút trên hàng rồi nút cuối của hộp xác nhận; chờ hàng trượt ra (LEAVE_MS)
 async function lam(t, s, iid, act) {
-  bam(s.$(`[data-k="cfm-api !${iid}"] [data-act=${act}]`)); await ngat();
+  bam(nutMr(s, `cfm-api !${iid}`, act)); await ngat();
   bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); await ngat();
   t.mock.timers.tick(420); await ngat(); await ngat();
 }
@@ -885,7 +889,7 @@ test('AC-738 Merge lỗi: hàng ở lại, toast lỗi; lượt đọc sau vẫn
 
 test('AC-738 lô hai MR, một Close lỗi: lượt cũ về sau chỉ giấu MR đóng được, MR lỗi vẫn hiện', async (t) => {
   const { s, q } = await moMr(t, { '/cho/mr/dong': (u, o) => (JSON.parse(o.body).iid === 4 ? { loi: 'GitLab refused. Nothing was closed.' } : { ok: true }) }, [MR(1), MR3(), MR4()]);
-  [3, 4].forEach((i) => tich(s.$(`[data-k="cfm-api !${i}"] [data-c]`), true)); await ngat();
+  [3, 4].forEach((i) => tich(hangMr(s, `cfm-api !${i}`).querySelector('[data-c]'), true)); await ngat();
   await q.doc(true);
   bam(s.$('[data-close-sel]')); await ngat();
   bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat(); await ngat();
@@ -900,7 +904,7 @@ test('AC-738 đang gửi Merge (cầu chưa trả): chạm mốc 45 s mà poller
   let xong = null;
   const { s, q } = await moMr(t, { '/cho/mr/gop': () => new Promise((r) => { xong = () => r({ ok: true, ten: 'cfm-api !3', dich: 'main' }); }) });
   const n0 = posts('/cho/doc').length;
-  bam(s.$('[data-k="cfm-api !3"] [data-act=merge]')); await ngat();
+  bam(nutMr(s, 'cfm-api !3', 'merge')); await ngat();
   bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(); await ngat();
   assert.ok(xong, 'đang gửi /cho/mr/gop');
   for (let i = 0; i < 3; i++) { t.mock.timers.tick(45_000); await ngat(); }
@@ -925,4 +929,208 @@ test('AC-738 đọc nền ?nen=1 khi Waiting không hiện: lượt cũ về sau
     q.nha(docMr([MR(1), MR3()])); await ngat(); await ngat(); await ngat();
     assert.equal(S.rail.at(-1), '4', 'rail không đếm lại !3'); assert.equal(S.dock.at(-1), '4', 'Dock không đếm lại !3');
   } finally { Phan.prototype.getClientRects = rects; }
+});
+
+// ── AC-773: mỗi thao tác trên một hàng MR là của đúng MR đó; hai MR cùng «repo !số» thì hàng, hộp, toast nêu cả đường repo ──
+// Tầng: check (đồng hồ giả, dưới 1 giây). MR nhận ra bằng pid trong lời gửi và bằng tên trên màn, không bằng khoá trong mã.
+const phut = (n) => new Date(NOW - n * 6e4).toISOString();
+const nhomMr = (nhom, pid, o = {}) => MR3({ pid, repo: 'api', sha: 'sha-' + pid, url: `https://gl/${nhom}/api/-/merge_requests/3`, ...o });
+const mrA = (o) => nhomMr('team-a', 101, { luc: phut(90), ...o }), mrB = (o) => nhomMr('team-b', 202, { luc: phut(60), ...o }), mrC = (o) => nhomMr('team-c', 303, { luc: phut(30), ...o });
+const TEN_A = 'team-a/api !3', TEN_B = 'team-b/api !3', TEN_C = 'team-c/api !3', GUI_OK = { '/cho/mr/gop': { ok: true }, '/cho/mr/dong': { ok: true } };
+const HAI_DU_AN = { du_an: [{ ma: 'cfm', ten: 'ClassForMe' }, { ma: 'pay', ten: 'Pay' }] };
+const tenHang = (s) => s.$$('label.ch-grow').map(tenMr);
+const daTich = (s) => s.$$('label.ch-grow').filter((r) => r.querySelector('[data-c]').checked).map(tenMr);
+const tieuDe = (s) => s.$$('.modal h2').at(-1).textContent;
+// Các lời gửi theo thứ tự. vd Merge MR pid 202 ở Project cfm → [['gop', 202, 'cfm']]
+const daGui = () => S.calls.filter((c) => c.u.startsWith('/cho/mr/')).map((c) => [c.u.slice(8), c.body.pid, c.o.headers['X-Jig-Project']]);
+const dongY = async (t, s) => { bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(12); t.mock.timers.tick(420); await ngat(8); };
+const luot45 = async (t) => { t.mock.timers.tick(45_000); await ngat(12); };
+
+for (const [act, loi, chu] of [['merge', 'gop', 'Merge'], ['close', 'dong', 'Close']]) {
+  test(`AC-773 ${chu} ở từng hàng của ba MR cùng nhãn: hộp nêu và gửi đúng MR của hàng đó, hai hàng kia ở lại, toast nêu đúng tên`, async (t) => {
+    for (const [ten, pid] of [[TEN_A, 101], [TEN_B, 202], [TEN_C, 303]]) {
+      const { s, q } = await moMr(t, GUI_OK, [mrA(), mrB(), mrC()]);
+      assert.deepEqual(tenHang(s), [TEN_A, TEN_B, TEN_C]);
+      bam(nutMr(s, ten, act)); await ngat(); assert.ok(tieuDe(s).startsWith(`${chu} ${ten}`), tieuDe(s));
+      await dongY(t, s); assert.deepEqual(daGui(), [[loi, pid, 'cfm']]);
+      assert.deepEqual(tenHang(s), [TEN_A, TEN_B, TEN_C].filter((x) => x !== ten)); assert.equal(q.so()[0], '2');
+      assert.ok(toasts(s).some((x) => x.includes(ten)), toasts(s).join(' | ')); t.mock.timers.reset();
+    }
+  });
+}
+
+test('AC-773 lô: chỉ hàng được tích mới được chọn và gửi; hộp liệt kê từng tên; MR hỏng ở lại, còn tích, câu lỗi nêu đúng tên', async (t) => {
+  const { s, q } = await moMr(t, { '/cho/mr/dong': (u, o) => (JSON.parse(o.body).pid === 303 ? { loi: 'GitLab refused.' } : { ok: true }) }, [mrA(), mrB(), mrC()]);
+  for (const x of [TEN_B, TEN_C]) { tich(hangMr(s, x).querySelector('[data-c]'), true); await ngat(); }
+  assert.deepEqual(daTich(s), [TEN_B, TEN_C]); assert.equal(s.txt('.ch-bar>span'), '2 of 3 selected');
+  bam(s.$('[data-close-sel]')); await ngat(); assert.deepEqual(s.$$('.modal .ch-ul b').map((b) => b.textContent), [TEN_B, TEN_C]);
+  await dongY(t, s); assert.deepEqual(daGui().map((x) => x[1]), [202, 303]);
+  assert.deepEqual(tenHang(s), [TEN_A, TEN_C]); assert.deepEqual(daTich(s), [TEN_C]); assert.equal(q.so()[0], '2');
+  assert.ok(toasts(s).some((x) => x.startsWith(TEN_C + ': GitLab refused')), toasts(s).join(' | '));
+});
+
+test('AC-773 xong một MR: MR cùng nhãn còn lại vẫn hiện, về tên ngắn, bấm tiếp được; lượt đọc cũ không đưa MR đã xong trở lại', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA(), mrB()]);
+  await q.doc(true); bam(nutMr(s, TEN_A, 'merge')); await ngat(); await dongY(t, s);
+  q.nha(docMr([mrA(), mrB()])); await ngat(12); assert.deepEqual(tenHang(s), ['api !3']); assert.equal(q.so()[0], '1');
+  bam(nutMr(s, 'api !3', 'close')); await ngat(); await dongY(t, s); assert.deepEqual(daGui(), [['gop', 101, 'cfm'], ['dong', 202, 'cfm']]);
+});
+
+test('AC-773 hộp đang mở mà bảng đọc lại (MR cùng nhãn vào, MR của hộp hay MR cùng nhãn rời danh sách): vẫn gửi MR của hàng đã bấm, toast nêu đúng tên', async (t) => {
+  for (const [truoc, sau] of [[[mrB()], [mrA(), mrB()]], [[mrA(), mrB()], [mrA()]], [[mrA(), mrB()], [mrB()]]]) {
+    const { s, q } = await moMr(t, GUI_OK, truoc);
+    await q.doc(true); bam(s.$$('label.ch-grow').at(-1).querySelector('[data-act=merge]')); await ngat();
+    q.nha(docMr(sau)); await ngat(12); await dongY(t, s);
+    assert.deepEqual(daGui(), [['gop', 202, 'cfm']]); assert.ok(toasts(s).some((x) => x.includes(TEN_B)), toasts(s).join(' | ')); t.mock.timers.reset();
+  }
+});
+
+test('AC-773 ô tích đi theo MR: MR cùng nhãn vào sau thì không được tích, MR đã tích vẫn tích và là MR được gửi', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA()]);
+  tich(s.$('label.ch-grow [data-c]'), true); await ngat();
+  q.tra = docMr([mrB(), mrA()]); await luot45(t); assert.deepEqual(tenHang(s), [TEN_A, TEN_B]); assert.deepEqual(daTich(s), [TEN_A]);
+  bam(s.$('[data-merge-sel]')); await ngat(); assert.equal(tieuDe(s), 'Merge ' + TEN_A); await dongY(t, s); assert.deepEqual(daGui(), [['gop', 101, 'cfm']]);
+});
+
+test('AC-773 MR trên màn được thay bằng MR khác cùng nhãn: lượt đọc 45 giây vẽ MR mới, không tích sẵn', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA({ tieu_de: 'viec A' })]);
+  tich(s.$('label.ch-grow [data-c]'), true); await ngat(); q.tra = docMr([mrB({ tieu_de: 'viec B' })]); await luot45(t);
+  assert.equal(s.txt('label.ch-grow .ch-title'), 'viec B'); assert.deepEqual(daTich(s), []);
+});
+
+test('AC-773 ⌘A từ hàng thứ hai của hai MR cùng nhãn: chọn cả hai, focus về đúng hàng đó', async (t) => {
+  const { s } = await moMr(t, {}, [mrA(), mrB()]);
+  const c = hangMr(s, TEN_B).querySelector('[data-c]'); c.focus(); cmdA(s, c);
+  assert.deepEqual(daTich(s), [TEN_A, TEN_B]); assert.equal(tenMr(s.doc.activeElement.closest('label.ch-grow')), TEN_B);
+});
+
+test('AC-773 tên trên màn: chỉ MR cùng nhãn mới thêm đường repo; không có link thì nêu số Project; ký tự lạ được escape', async (t) => {
+  for (const [ds, muon] of [
+    [[mrA({ repo: 'web' }), mrB(), mrC({ iid: 4 })], ['web !3', 'api !3', 'api !4']],
+    [[mrA({ url: '' })], ['api !3']],
+    [[mrA({ url: 'https://gl/x/core/api/-/merge_requests/3' }), mrB({ url: 'https://gl/y/core/api/-/merge_requests/3' })], ['x/core/api !3', 'y/core/api !3']],
+    [[mrA({ url: '' }), mrB()], ['api (project 101) !3', TEN_B]],
+    [[mrA({ iid: '3', pid: '101' }), mrB()], [TEN_A, TEN_B]],
+    [[mrA({ url: 'https://gl/<i>x</i>/api/-/merge_requests/3' }), mrB()], ['<i>x</i>/api !3', TEN_B]],
+  ]) {
+    const { s } = await moMr(t, {}, ds); assert.deepEqual(tenHang(s), muon);
+    assert.deepEqual(s.$$('label.ch-grow [data-c]').map((c) => c.getAttribute('aria-label')), muon.map((x) => 'Select ' + x)); t.mock.timers.reset();
+  }
+});
+
+test('AC-773 một MR đọc từ hai Project: một hàng, dữ liệu của bản mới hơn, Project và tên repo của Project đứng trước; xong thì rời hẳn', async (t) => {
+  const pay = { du_an: 'pay', ten: 'Pay' };
+  for (const [cu, moi] of [[{ repo: 'api' }, { repo: 'pay-api', ...pay }], [{ repo: 'pay-api', ...pay }, { repo: 'api' }]]) {
+    const { s, q } = await moMr(t, GUI_OK, []);
+    q.tra = docMr([mrA({ ...cu, sha: 'sha-cu', pipeline: 'failed' }), mrA({ ...moi, sha: 'sha-moi', luc: phut(5) })], HAI_DU_AN); await q.doc();
+    assert.deepEqual(tenHang(s), ['api !3']); assert.equal(q.so()[0], '1');
+    bam(nutMr(s, 'api !3', 'merge')); await ngat(); await dongY(t, s);
+    assert.deepEqual(daGui(), [['gop', 101, 'cfm']]); assert.equal(posts('/cho/mr/gop')[0].body.sha, 'sha-moi');
+    q.tra = docMr([mrA(pay)], HAI_DU_AN); await q.doc(); assert.deepEqual(tenHang(s), []); assert.equal(q.so()[0], '0'); t.mock.timers.reset();
+  }
+});
+
+test('AC-773 hai MR cùng nhãn ở hai Project: gửi kèm Project của đúng MR đó', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, []);
+  q.tra = docMr([mrA(), mrB({ du_an: 'pay', ten: 'Pay' })], HAI_DU_AN); await q.doc();
+  bam(nutMr(s, TEN_B, 'close')); await ngat(); await dongY(t, s); assert.deepEqual(daGui(), [['dong', 202, 'pay']]);
+});
+
+// ── AC-786: Merge ở Waiting theo pipeline và commit đang hiện; bảng trạng thái dùng chung với cho_duyet.py (nút và cầu nói cùng một câu) ──
+// Tầng: check (đồng hồ giả, dưới 1 giây).
+const BANG_PIPELINE = JSON.parse(fs.readFileSync(path.join(__dirname, 'bang_pipeline.json'), 'utf8'));
+const nutGop = (s, ten) => { const b = nutMr(s, ten, 'merge'); return b.hasAttribute('disabled') ? b.parentNode.getAttribute('data-tip') : ''; };
+const tichMr = async (s, ...ds) => { for (const x of ds) { tich(hangMr(s, x).querySelector('[data-c]'), true); await ngat(); } };
+const gocCommit = (s) => toasts(s).filter((x) => /new commits arrived/.test(x));
+
+test('AC-786 bảng trạng thái pipeline: nút Merge khoá hay mở, câu ở nút, chữ ở cột Pipeline; Close luôn mở; MR không có pipeline merge được', async (t) => {
+  for (const { trang_thai: tt, cau, cot } of BANG_PIPELINE) {
+    const { s } = await moMr(t, GUI_OK, [mrA({ pipeline: tt })]);
+    assert.equal(nutGop(s, 'api !3'), cau, String(tt)); assert.equal(s.txt('label.ch-grow .gl-pipe'), cot, String(tt)); assert.ok(!nutMr(s, 'api !3', 'close').hasAttribute('disabled'));
+    if (!cau) { bam(nutMr(s, 'api !3', 'merge')); await ngat(); await dongY(t, s); assert.deepEqual(daGui(), [['gop', 101, 'cfm']], String(tt)); }
+    t.mock.timers.reset();
+  }
+});
+
+test('AC-786 lượt đọc 45 giây chỉ đổi pipeline: nút khoá rồi mở theo dữ liệu mới, ô tích giữ, nút lô đổi số, focus ở đúng nút; không đổi gì thì không vẽ lại', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA(), mrB()]); await tichMr(s, TEN_A, TEN_B); assert.equal(s.txt('[data-merge-sel]'), 'Merge 2');
+  nutMr(s, TEN_B, 'close').focus(); q.tra = docMr([mrA({ pipeline: 'failed' }), mrB()]); await luot45(t);
+  assert.equal(nutGop(s, TEN_A), 'Pipeline failed'); assert.deepEqual(daTich(s), [TEN_A, TEN_B]); assert.equal(s.txt('[data-merge-sel]'), 'Merge 1');
+  assert.ok(s.doc.activeElement === nutMr(s, TEN_B, 'close'), 'focus ở nút Close vừa vẽ lại của đúng hàng');
+  const hang = hangMr(s, TEN_A); await luot45(t); assert.ok(hangMr(s, TEN_A) === hang, 'dữ liệu không đổi: giữ nguyên bảng');
+  q.tra = docMr([mrA(), mrB()]); await luot45(t); assert.equal(nutGop(s, TEN_A), ''); assert.equal(s.txt('[data-merge-sel]'), 'Merge 2');
+});
+
+test('AC-786 đọc nền lúc màn ẩn: mở lại màn thì nút đã theo pipeline mới', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA()]); const rects = Phan.prototype.getClientRects; Phan.prototype.getClientRects = function () { return []; };
+  try { q.tra = docMr([mrA({ pipeline: 'running' })]); await luot45(t); } finally { Phan.prototype.getClientRects = rects; }
+  window.JIG.screens.cho.show(); assert.equal(nutGop(s, 'api !3'), 'Pipeline must pass (running)', 'vẽ ngay lúc mở lại, không đợi lượt đọc kế');
+});
+
+test('AC-786 ô tích giữ đúng commit: commit đổi (lượt 45 giây, Refresh, hay rời danh sách rồi quay lại) thì bỏ tích MR đó và nói ra; lô chỉ gửi MR còn tích', async (t) => {
+  const moi = docMr([mrA({ sha: 'moi' }), mrB()]);
+  for (const cach of [async (q) => { q.tra = moi; await luot45(t); }, async (q) => { q.tra = moi; await q.doc(); }, async (q) => { q.tra = docMr([mrB()]); await luot45(t); q.tra = moi; await luot45(t); }]) {
+    const { s, q } = await moMr(t, GUI_OK, [mrA(), mrB()]); const all = s.$('[data-all]'); all.checked = true; all.onchange(); await ngat(); await cach(q);
+    assert.deepEqual(daTich(s), [TEN_B]); assert.equal(gocCommit(s).length, 1); assert.ok(gocCommit(s)[0].startsWith(TEN_A));
+    bam(s.$('[data-merge-sel]')); await ngat(); await dongY(t, s); assert.deepEqual(posts('/cho/mr/gop').map((c) => c.body.sha), ['sha-202']); t.mock.timers.reset();
+  }
+});
+
+test('AC-786 lượt đọc lỗi GitLab: ô tích giữ nguyên, không báo commit mới', async (t) => {
+  const { s, q } = await moMr(t, GUI_OK, [mrA()]); await tichMr(s, 'api !3');
+  q.tra = docMr([], { loi: [{ du_an: 'cfm', ten: 'ClassForMe', nguon: 'GitLab', kieu: 'mang', loi: 'GitLab cannot be reached.', doc_luc: '09:58' }] }); await luot45(t);
+  assert.deepEqual(daTich(s), ['api !3']); assert.deepEqual(gocCommit(s), []);
+});
+
+test('AC-786 commit đổi trong lúc hộp Merge đang mở: không gửi MR đó, nêu tên kèm lý do; MR khác trong lô vẫn đi; bấm lại thì gửi commit đang hiện', async (t) => {
+  for (const lo of [false, true]) {
+    const { s, q } = await moMr(t, GUI_OK, [mrA(), mrB()]); if (lo) await tichMr(s, TEN_A, TEN_B);
+    await q.doc(true); bam(lo ? s.$('[data-merge-sel]') : nutMr(s, TEN_A, 'merge')); await ngat();
+    q.nha(docMr([mrA({ sha: 'moi' }), mrB()])); await ngat(12); await dongY(t, s);
+    assert.deepEqual(daGui().map((x) => x[1]), lo ? [202] : []); assert.ok(toasts(s).some((x) => x.startsWith(TEN_A + ': New commits arrived')), toasts(s).join(' | '));
+    const con = lo ? 'api !3' : TEN_A; bam(nutMr(s, con, 'merge')); await ngat(); await dongY(t, s); assert.equal(posts('/cho/mr/gop').at(-1).body.sha, 'moi'); t.mock.timers.reset();
+  }
+});
+
+test('AC-786 lô có MR bị cầu từ chối vì pipeline: các MR khác vẫn đi, câu lỗi nêu đúng tên, MR đó ở lại', async (t) => {
+  const { s } = await moMr(t, { '/cho/mr/gop': (u, o) => (JSON.parse(o.body).pid === 202 ? { loi: 'Pipeline failed' } : { ok: true }) }, [mrA(), mrB(), mrC()]);
+  await tichMr(s, TEN_A, TEN_B, TEN_C); bam(s.$('[data-merge-sel]')); await ngat(); await dongY(t, s);
+  assert.deepEqual(daGui().map((x) => x[1]), [101, 202, 303]); assert.deepEqual(tenHang(s), ['api !3']); assert.ok(toasts(s).includes(TEN_B + ': Pipeline failed'), toasts(s).join(' | '));
+});
+
+test('AC-786 bảng tự vẽ lại: focus ở link của hàng, nút của hàng, thanh lô vẫn đúng chỗ, kể cả khi thêm, bớt hàng; Merge vừa bị khoá thì về ô tích; ngoài bảng thì không bị kéo vào', async (t) => {
+  const X = (iid, o = {}) => MR(iid, { gop: 'mergeable', nguoi_duyet: ['a', 'b'], luc: phut(100 - iid), ...o }), T2 = 'cfm-api !2', hang = (s) => hangMr(s, T2);
+  const cho = [(s) => hang(s).querySelector('a'), (s) => hang(s).querySelector('[data-c]'), (s) => nutMr(s, T2, 'merge'), (s) => nutMr(s, T2, 'close'), (s) => s.$('.ch-bar [data-all]'), (s) => s.$('.ch-bar a'), (s) => s.$('[data-merge-sel]'), (s) => s.$('[data-close-sel]')];
+  const luot = { 'hàng khác đổi pipeline': [X(1, { pipeline: 'failed' }), X(2), X(3)], 'thêm hàng đứng trước': [X(0), X(1), X(2), X(3)], 'hàng trước rời đi': [X(2), X(3)] };
+  const chay = async (tim, ds) => { const { s, q } = await moMr(t, GUI_OK, [X(1), X(2), X(3)]); await tichMr(s, T2, 'cfm-api !3'); const cu = tim(s); cu.focus(); q.tra = docMr(ds); await luot45(t); t.mock.timers.reset(); return { s, cu, f: s.doc.activeElement }; };
+  for (const [ten, ds] of Object.entries(luot)) for (const [i, tim] of cho.entries()) { const { s, cu, f } = await chay(tim, ds); assert.ok(tim(s) !== cu, 'bảng có vẽ lại'); assert.ok(f === tim(s), `${ten}, chỗ ${i}`); }
+  const k = await chay(cho[2], [X(1), X(2, { pipeline: 'failed' }), X(3)]); assert.ok(k.f === cho[1](k.s), 'Merge bị khoá: về ô tích của hàng đó');
+  const n = await chay((s) => s.$('[data-refresh]'), luot['hàng trước rời đi']); assert.ok(n.f === n.cu, 'focus ở Refresh thì ở nguyên');
+});
+
+test('AC-786 lô đang chờ GitLab: Close MR khác, đổi tab, mất một lời gọi đều không làm lô kẹt; mỗi MR gửi một lần, câu báo nêu đúng tên, xong thì tự đọc lại', async (t) => {
+  const X = (iid) => MR(iid, { gop: 'mergeable', nguoi_duyet: ['a', 'b'], sha: 'sha-' + iid, luc: phut(100 - iid) }), T = (i) => `cfm-api !${i}`, giu = [];
+  const { s, q } = await moMr(t, { '/cho/mr/gop': () => new Promise((ok, hong) => giu.push({ ok, hong })), '/cho/mr/dong': { ok: true } }, [1, 2, 3, 4, 5].map(X)); await tichMr(s, T(1), T(2), T(3));
+  const nha = async (k) => { const g = giu.shift(); if (k) g.ok(k); else g.hong(new Error('mat')); await ngat(12); }; bam(s.$('[data-merge-sel]')); await ngat(); bam(s.$$('.modal').at(-1).querySelectorAll('.modal-foot .btn').at(-1)); await ngat(12);
+  bam(nutMr(s, T(4), 'close')); await ngat(); assert.ok(tieuDe(s).startsWith('Close ' + T(4))); await dongY(t, s); assert.ok(toasts(s).includes('Closed ' + T(4))); assert.deepEqual(tenHang(s), [1, 2, 3, 5].map(T));
+  bam(s.$('.tabs [data-id=jenkins]')); await ngat(); await nha({ ok: true }); await nha({ loi: 'GitLab is still checking it.' }); await nha(null); t.mock.timers.tick(420); await ngat(12);
+  assert.ok(s.$('.ch-envseg'), 'vẫn ở tab đang xem'); assert.deepEqual(posts('/cho/mr/gop').map((c) => [c.body.iid, c.body.sha, c.body.nhanh]), [1, 2, 3].map((i) => [i, 'sha-' + i, 'main']));
+  assert.ok(toasts(s).some((x) => x.includes(T(2) + ': GitLab is still checking it.') && x.includes(T(3) + ': Jig cannot be reached.')), toasts(s).join(' | ')); bam(s.$('.tabs [data-id=gitlab]')); await ngat(); assert.deepEqual(tenHang(s), [2, 3, 5].map(T));
+  q.tra = docMr([X(2), X(5)]); await luot45(t); assert.deepEqual(tenHang(s), [2, 5].map(T), 'lượt đọc kế: MR đã merge rời danh sách');
+});
+
+test('AC-786 GitLab tính xong thì nút Merge tự mở lại trong 10 giây, không cần Refresh, không mở trước khi có dữ liệu mới; focus, ô tích ở nguyên; tính mãi thì không đọc dồn mãi', async (t) => {
+  const dang = (o) => mrA({ gop: 'checking', ...o }), nhip = async (n) => { for (let i = 0; i < n; i++) { t.mock.timers.tick(1000); await ngat(6); } }, doc = () => posts('/cho/doc').length;
+  const { s, q } = await moMr(t, GUI_OK, [dang(), mrB()]); await tichMr(s, TEN_A, TEN_B); nutMr(s, TEN_B, 'close').focus(); await nhip(6); assert.match(nutGop(s, TEN_A), /still checking/);
+  q.tra = docMr([mrA(), mrB()]); await nhip(4); assert.equal(nutGop(s, TEN_A), ''); assert.ok(s.doc.activeElement === nutMr(s, TEN_B, 'close')); assert.deepEqual(daTich(s), [TEN_A, TEN_B]);
+  t.mock.timers.reset(); const k = await moMr(t, GUI_OK, [dang(), mrB()]); await nhip(120); const n = doc(); await nhip(180); assert.ok(doc() - n <= 5, `${doc() - n} lượt trong 3 phút`); assert.match(nutGop(k.s, TEN_A), /still checking/);
+});
+
+test('AC-786 hộp Merge, Close đang mở mà lượt đọc về mang commit hay nhánh khác: hộp giữ nguyên chữ, chỉ gửi đúng điều hộp đã hiện; hộp mở hay đang gửi thì không đọc sớm', async (t) => {
+  const dang = (o) => mrA({ gop: 'checking', ...o }), nhip = async (n) => { for (let i = 0; i < n; i++) { t.mock.timers.tick(1000); await ngat(6); } }, hop = (s) => s.$$('.modal').at(-1).textContent;
+  for (const doi of [{ sha: 'moi' }, { dich: 'prod' }]) for (const act of ['merge', 'close']) {
+    const { s, q } = await moMr(t, GUI_OK, [dang(), mrB()]); await q.doc(true); bam(nutMr(s, TEN_B, act)); await ngat(); const chu = hop(s); q.nha(docMr([mrA(), mrB(doi)])); await ngat(12); assert.equal(hop(s), chu);
+    await dongY(t, s); assert.ok(!S.calls.some((c) => c.body && (c.body.sha === 'moi' || c.body.nhanh === 'prod')), JSON.stringify(doi)); if (act === 'close') assert.deepEqual(daGui(), [['dong', 202, 'cfm']]); t.mock.timers.reset();
+  }
+  const { s } = await moMr(t, GUI_OK, [dang(), mrB()]); bam(nutMr(s, TEN_B, 'merge')); await ngat(); const n = posts('/cho/doc').length; await nhip(40); assert.equal(posts('/cho/doc').length, n, 'hộp đang mở');
 });

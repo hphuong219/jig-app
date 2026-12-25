@@ -54,8 +54,9 @@ function render(host, c) {
           <div class="sh-hp-menu" data-hpmenu hidden><div class="sh-search"><input class="input" placeholder="Filter hosts" data-hq></div><div class="list" data-hosts></div><div class="sh-hp-foot"><span class="faint" data-hcount></span><button class="btn sm ghost" data-add-host>${icon('plus')}Add host</button></div></div></div>
         <div class="sh-ex" data-ex></div>
       <div class="sh-drag" data-drag title="Drag to resize · double-click to reset"></div></aside>
-      <section class="sh-main"><div class="sh-tabs" data-tabs></div><div class="sh-notes" data-notes hidden></div><div class="sh-body" data-body><div class="sh-xts" data-xts hidden></div></div></section></div>`;
+      <section class="sh-main"><div class="sh-tabs" data-tabs></div><div class="sh-notes" data-notes hidden></div><div class="sh-body" data-body tabindex="-1" style="outline:none"><div class="sh-xts" data-xts hidden></div></div></section></div>`;
   host.querySelector('[data-add-host]').onclick = addHost;
+  const body = host.querySelector('[data-body]'); body.addEventListener('click', dropHold); body.addEventListener('focusin', (e) => { if (hold && e.target !== body) { hold = null; drawHold(); } });
   const grid = host.querySelector('.sh-grid'), drag = host.querySelector('[data-drag]');
   drag.onpointerdown = (e) => {
     e.preventDefault(); drag.setPointerCapture?.(e.pointerId); grid.classList.add('resizing');
@@ -75,8 +76,8 @@ function render(host, c) {
     if ([...document.querySelectorAll('.backdrop')].some((b) => !b.classList.contains('out'))) return;
     const k = String(e.key || '').toLowerCase(), m = e.metaKey && !e.ctrlKey;
     if (m && !e.shiftKey && k === 'b') { e.preventDefault(); JIG.ssh.toggle(); }
-    else if (m && !e.shiftKey && k === 'p' && X()) { e.preventDefault(); goToFile(); }
-    else if (m && e.shiftKey && k === 'f' && X()) { e.preventDefault(); findIn(X().root); }
+    else if (m && !e.shiftKey && k === 'p' && X()) { e.preventDefault(); goToFile(X()); }
+    else if (m && e.shiftKey && k === 'f' && X()) { e.preventDefault(); findIn(X(), X().root); }
     else if (m && !e.shiftKey && k === 'f' && bodyEl()?.querySelector('.sh-md')) { e.preventDefault(); findMd(); }
     else if (m && e.shiftKey && k === 'r' && X()) { e.preventDefault(); openGo(); }
     else if (m && !e.shiftKey && k === 's' && curTab()?.kind === 'file') { e.preventDefault(); saveFile(curTab()); }
@@ -200,6 +201,25 @@ function moveToWindow(s, keo) {
   if (ST) onStatus(ST);
 }
 
+// AC-791: người dùng tự sang tab khác trong lúc chờ một Host nối hay một terminal mới (expectNew) thì thôi chờ: tab đó hiện ra ở hàng tab, màn ở lại.
+// Tab đang xem mất thì màn tự chọn tab khác. hold: tab tự chọn mà người dùng chưa bấm vào, con trỏ chưa đặt vào terminal hay tệp của nó.
+let hold = null;
+/** Chọn tab thay cho tab lost ở vị trí i: cùng Host trước. vd: A còn terminal → terminal đó, gõ được ngay; A hết tab → tab của B, hold = tab đó */
+function moveOn(lost, i) {
+  const own = tabs.filter((t) => t.host === lost.host && (t.kind === 'file' || t.id || t.wait)), near = (ds) => ds.find((t) => tabs.indexOf(t) >= i) || ds[ds.length - 1];
+  const t = (lost.kind === 'term' && near(own.filter((y) => y.kind === 'term'))) || near(own) || tabs[Math.min(i, tabs.length - 1)];
+  cur = t ? tabs.indexOf(t) : -1;
+  hold = t && (lost === hold || t.host !== lost.host || (lost.kind === 'term' && t.kind === 'file')) ? t : null;
+}
+/** Câu báo khi đang giữ con trỏ, gỡ khi thôi. vd: hold là terminal của uat-app-02 → «The tab you were using is no longer here. This is uat-app-02. Click the terminal to type.» */
+function drawHold() {
+  if (curTab() !== hold) hold = null;
+  const b = bodyEl(), old = b.querySelector('[data-hold]');
+  if (!hold) { old?.remove(); return; }
+  if (old) return;
+  const f = hold.kind === 'file';
+  b.insertAdjacentHTML('beforeend', `<div class="callout info sh-lost" role="status" data-hold style="top:auto;bottom:var(--s-4);background:linear-gradient(var(--info-soft),var(--info-soft)),var(--surface-2)">${icon('info')}<span>The tab you were using is no longer here. This is ${f ? `<b>${esc(base(hold.path))}</b> on ` : ''}<b>${esc(hold.host)}</b>. Click the ${f ? 'file' : 'terminal'} to type.</span></div>`);
+}
 function onStatus(s) {
   const before = tabs.length, had = new Set(tabs.filter((t) => t.kind === 'term').map((t) => t.host + '\n' + t.id)), keep = curTab(), sig = termSig();
   ST = s;
@@ -213,8 +233,9 @@ function onStatus(s) {
   else if (keep && !tabs.includes(keep) && keep.kind === 'term' && ((view[keep.host] || {}).tach || []).includes(keep.id)) {
     // AC-353: tab vừa ra cửa sổ riêng: chọn tab terminal còn lại của cùng Host (ở đây và ở cầu); không còn tab nào thì như tab bị đóng
     const alt = tabs.findIndex((t) => t.kind === 'term' && t.host === keep.host && t.id);
-    if (alt >= 0) { cur = alt; post('/ssh/tab', { host: keep.host, lam: 'chon', id: tabs[alt].id }); } else cur = Math.min(cur, tabs.length - 1);
-  } else cur = keep && tabs.includes(keep) ? tabs.indexOf(keep) : Math.min(cur, tabs.length - 1);
+    if (alt >= 0) { cur = alt; post('/ssh/tab', { host: keep.host, lam: 'chon', id: tabs[alt].id }); } else moveOn(keep, cur);
+  } else if (keep && !tabs.includes(keep)) moveOn(keep, cur);
+  else cur = keep ? tabs.indexOf(keep) : Math.min(cur, tabs.length - 1);
   if (cur < 0 && tabs.length) cur = 0;
   for (const h of Object.keys(XT)) if (!PHIEN()[h]) { XT[h].dispose(); delete XT[h]; }
   for (const h of Object.keys(PHIEN())) ensureX(h);
@@ -275,7 +296,7 @@ async function connect(name, cwd, claude) {
     return statusNow();
   }
   const k = PHIEN()[name];
-  if (k && !cwd) { const t = tabs.findIndex((s) => s.kind === 'term' && s.host === name); if (t >= 0) cur = t; refreshAll(); return; }
+  if (k && !cwd) { const t = tabs.findIndex((s) => s.kind === 'term' && s.host === name); if (t >= 0) { cur = t; hold = null; expectNew = ''; } refreshAll(); return; }
   if (k) { // terminal mới trên host đang mở (+, Open terminal here, Open Claude here)
     expectNew = name;
     const r = await post('/ssh/tab', { host: name, lam: claude ? 'claude' : 'moi', thu_muc: cwd });
@@ -290,7 +311,8 @@ async function connect(name, cwd, claude) {
   const r = await post('/ssh/mo', { host: name });
   waitOpen.delete(name);
   if (r.loi) {
-    tabs = tabs.filter((t) => !(t.kind === 'term' && t.host === name && !t.id)); cur = Math.min(cur, tabs.length - 1); expectNew = '';
+    const was = curTab(); tabs = tabs.filter((t) => !(t.kind === 'term' && t.host === name && !t.id)); expectNew = '';
+    if (tabs.includes(was)) cur = tabs.indexOf(was); else if (was) moveOn(was, cur);
     if ((r.cai_dat || []).includes('tmux')) needTmux(name, r.loi); else toast(`${esc(name)}: ${esc(r.loi)}`, 'err');
     return refreshAll();
   }
@@ -352,7 +374,7 @@ function drawTabs() {
   box.querySelector('[data-gl]')?.addEventListener('click', openGitlab);
   box.querySelector('[data-gh]')?.addEventListener('click', signInAgain);
   box.querySelectorAll('[data-extend]').forEach((b) => b.addEventListener('click', () => extendSession(b.dataset.extend)));
-  drawNotes();
+  drawNotes(); drawHold();
 }
 // AC-764 (FR-324): mọi Phiên còn dưới 15 phút hiện giờ còn lại kèm Extend ở cuối hàng tab, kể cả Host không phải tab đang chọn hay tab đã ra cửa sổ riêng
 // (một mốc cho cả Phiên). Tính từ mốc het nên tick vẽ lại đúng lúc, không chờ ảnh trạng thái.
@@ -441,13 +463,23 @@ function winNo(h, id) {
   WIN.set(k, n); return n;
 }
 let newSeen = false; // nút + cũng chỉ trượt vào lần vẽ đầu (M-S7)
-const select = (i) => { if (!tabs[i]) return; cur = i; const s = tabs[i]; if (s.kind === 'term' && s.id) post('/ssh/tab', { host: s.host, lam: 'chon', id: s.id }); refreshAll(); };
+const select = (i) => { if (!tabs[i]) return; if (i !== cur) expectNew = ''; cur = i; hold = null; const s = tabs[i]; if (s.kind === 'term' && s.id) post('/ssh/tab', { host: s.host, lam: 'chon', id: s.id }); refreshAll(); };
 
+/** AC-791: sau hộp hỏi, tab s còn mở không; không thì báo. vd: notes.md đã đóng → false, toast «notes.md is no longer open. Nothing else was closed.» */
+function stillOpen(s) {
+  if (tabs.includes(s)) return true;
+  toast(`${s.kind === 'file' ? esc(base(s.path)) : 'This terminal on ' + esc(s.host)} is no longer open. Nothing else was closed.`, 'info');
+  return false;
+}
+/** AC-791: Host còn terminal nào khác s không, kể cả terminal ở cửa sổ riêng (danh sách của cầu, không phải hàng tab). vd: @1 ở cửa sổ riêng, s là @2 → true */
+const hasOther = (s) => ((PHIEN()[s.host] || {}).tabs || []).some((t) => t.id !== s.id);
 async function close(i, quiet) {
   const s = tabs[i]; if (!s) return;
   if (s.kind === 'file') {
     if (isDirty(s) && !await JIG.confirm({ title: `Discard changes to ${esc(base(s.path))}?`, body: '<p>Your edits are not saved on the host.</p>', confirm: 'Discard', danger: true })) return;
-    s.ed?.huy?.(); tabs.splice(i, 1); cur = Math.min(cur, tabs.length - 1); saveWs(s.host); return refreshAll();
+    if (!stillOpen(s)) return;
+    const keep = curTab(); // AC-791: đóng tab khác thì ở lại tab đang xem, chữ đang gõ không sang Host khác
+    s.ed?.huy?.(); tabs.splice(tabs.indexOf(s), 1); if (keep === s) moveOn(s, cur); else cur = tabs.indexOf(keep); saveWs(s.host); return refreshAll();
   }
   if (!s.id || s.closing) return;
   if (!quiet) {
@@ -462,9 +494,10 @@ async function close(i, quiet) {
     });
     s.closing = false;
     if (!ok) { XT[s.host]?.focus(); return; }
+    if (!stillOpen(s)) return;
   }
   // Tab cuối của host: đóng cửa sổ tmux cuối là kết thúc Phiên trên Host (End on Host của 1.22)
-  const r = termTabs(s.host).length > 1 ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await job(s.host, `Ending session on ${s.host}`, 20, () => post('/ssh/tat', { host: s.host, tren_host: true }));
+  const r = hasOther(s) ? await post('/ssh/tab', { host: s.host, lam: 'dong', id: s.id }) : await job(s.host, `Ending session on ${s.host}`, 20, () => post('/ssh/tat', { host: s.host, tren_host: true }));
   if (r.loi) return toast(esc(r.loi), 'err');
   gitlabOut(s.host, r);
   statusNow();
@@ -481,7 +514,8 @@ async function detach(s) {
   if (!s || s.kind !== 'term' || !s.id || !PHIEN()[s.host]) return;
   const h = s.host;
   if (ST && ST.giu_host === false && !await JIG.confirm({ title: `Disconnect ${esc(h)}?`, body: '<p>This Host has no tmux: what runs in its terminals stops when the connection closes.</p>', confirm: 'Disconnect', danger: true })) return;
-  const r = termTabs(h).length > 1 ? await post('/ssh/tab', { host: h, lam: 'tach', id: s.id }) : await post('/ssh/tat', { host: h });
+  if (!stillOpen(s)) return;
+  const r = hasOther(s) ? await post('/ssh/tab', { host: h, lam: 'tach', id: s.id }) : await post('/ssh/tat', { host: h });
   if (r.loi) return toast(esc(r.loi), 'err');
   if (ST && ST.giu_host !== false) toast(`Detached. tmux keeps ${esc(h)} running.`, 'info');
   statusNow();
@@ -707,8 +741,20 @@ async function ports(h) {
 function drawMain() {
   if (!el) return;
   const s = curTab();
-  if (s && s.kind === 'file') return drawEditor(s);
-  drawTerm();
+  if (s && s.kind === 'file') drawEditor(s); else drawTerm();
+  drawHold();
+  const b = bodyEl(), at = document.activeElement;
+  if (!hold || at?.closest?.('.backdrop')) return; // đang ở hộp thoại: để yên con trỏ và dấu của nó
+  // note: lớp giữ tiêu điểm của ui/jig.js không tự đưa con trỏ sang ô nhập của terminal đang hiện, hay sang dòng cùng tên trong cây tệp của Host khác.
+  // Chỉ lấy con trỏ khi nó ở body hay ở ô nhập của terminal; khung không có tiêu điểm (đang ở màn khác, bảng lệnh) thì không giành
+  document.__jigKeepFocus?.note(b);
+  if (document.hasFocus?.() && (!at || at === document.body || at.classList.contains('xterm-helper-textarea'))) b.focus({ preventScroll: true });
+}
+/** Người dùng bấm vào thân màn khi đang giữ con trỏ. vd: bấm câu báo → câu mất, con trỏ vào terminal */
+function dropHold() {
+  const s = hold; if (!s) return;
+  hold = null; drawHold();
+  if (s.kind === 'term') XT[s.host]?.focus(); else s.ed?.focus?.();
 }
 const bodyEl = () => el.querySelector('[data-body]');
 const xtsEl = () => el.querySelector('[data-xts]');
@@ -724,7 +770,7 @@ function ensureX(h) {
 }
 function termFor(h) {
   if (XT[h] || !termReady() || !el) return XT[h];
-  XT[h] = createTerm(h, xtsEl(), { onFocusWanted: () => curHost() === h && curTab()?.kind === 'term' && !typing(), toast });
+  XT[h] = createTerm(h, xtsEl(), { onFocusWanted: () => curHost() === h && curTab()?.kind === 'term' && !hold && !typing(), toast });
   return XT[h];
 }
 const typing = () => { const a = document.activeElement; if (!a || a === document.body || a.classList.contains('xterm-helper-textarea')) return false; return a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|file)$/i.test(a.type || '')); };
@@ -748,7 +794,7 @@ function drawTerm() {
   if (!s.id) { t.insertAdjacentHTML('beforeend', `<div class="sh-empty"><span class="spin"></span><span class="faint sh-small">Connecting to ${esc(s.host)}…</span></div>`); return; }
   const x = termFor(s.host);
   Object.values(XT).forEach((y) => y.el.classList.toggle('on', y === x));
-  if (x) { x.show(s.id); if (!typing()) x.focus(); W.term = x.term; }
+  if (x) { x.show(s.id); if (!typing() && hold !== s) x.focus(); W.term = x.term; }
 }
 
 // ── Explorer ──
@@ -771,16 +817,17 @@ function drawEx() {
       <div class="sh-q" data-q></div>
       <div class="sh-upd" data-upd><span class="sh-ring" data-ring></span><span data-updt>Updated just now</span><span class="grow"></span><button class="btn sm ghost icon" data-refresh data-tip="Refresh now" aria-label="Refresh now">${icon('refresh')}</button></div>
       <input type="file" multiple hidden data-file-in><input type="file" webkitdirectory hidden data-dir-in>`;
-  box.querySelector('[data-find]').onclick = (e) => menu(e.currentTarget, [{ l: 'Go to File…', k: '⌘P', f: goToFile }, { l: 'Find in Folder…', k: '⌘⇧F', f: () => findIn(x.root) }]);
+  box.querySelector('[data-find]').onclick = (e) => menu(e.currentTarget, [{ l: 'Go to File…', k: '⌘P', f: () => goToFile(x) }, { l: 'Find in Folder…', k: '⌘⇧F', f: () => findIn(x, x.root) }]);
   box.querySelector('[data-hidden]').onclick = () => { setHidden(x, !x.hidden); toast(x.hidden ? 'Showing hidden files' : 'Hiding hidden files', 'info'); };
   box.querySelector('[data-more]').onclick = (e) => menu(e.currentTarget, ctxItems(x.root, true));
-  box.querySelector('[data-back]').onclick = () => { if (x.hist.length) setRoot(x.hist.pop(), true); };
-  box.querySelector('[data-upl]').onclick = () => setRoot(parent(x.root));
-  box.querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => b.dataset.cr !== x.root && setRoot(b.dataset.cr)));
+  box.querySelector('[data-back]').onclick = () => { if (x.hist.length) setRoot(x, x.hist.pop(), true); };
+  box.querySelector('[data-upl]').onclick = () => setRoot(x, parent(x.root));
+  box.querySelectorAll('[data-cr]').forEach((b) => (b.onclick = () => b.dataset.cr !== x.root && setRoot(x, b.dataset.cr)));
   box.querySelector('[data-go]').onclick = openGo;
-  box.querySelector('[data-refresh]').onclick = () => refresh(true);
-  box.querySelector('[data-file-in]').onchange = (e) => { enqueue([...e.target.files], box.dataset.upTo || x.root); e.target.value = ''; };
-  box.querySelector('[data-dir-in]').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; pickFolder(fs, box.dataset.upTo || x.root); }; // AC-751
+  box.querySelector('[data-refresh]').onclick = () => refresh(x, true);
+  const fin = box.querySelector('[data-file-in]'), din = box.querySelector('[data-dir-in]'); // AC-775: ô chọn thuộc về x của lần vẽ này
+  fin.onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; enqueue(x, fs, fin.dataset.upTo || x.root); };
+  din.onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; pickFolder(x, fs, din.dataset.upTo || x.root); }; // AC-751
   wireGo(box, x);
   drawTree(); drawQueue(); paintUpd();
 }
@@ -806,8 +853,9 @@ async function loadFirst(x) {
   if (X() === x) { drawEx(); openPending(x); }
 }
 
-async function setRoot(p, fromBack) {
-  const x = X(); if (!x) return;
+// AC-789: mọi thao tác Explorer nhận x (Explorer nơi thao tác bắt đầu), không hỏi lại X() sau khi chờ người dùng hay chờ mạng.
+async function setRoot(x, p, fromBack) {
+  if (gone(x, L.tilde(p, x.home), 'Not opened')) return;
   if (!x.dirs.has(p)) {
     const r = await readDirs(x, [p]), d = r.ds && r.ds[0];
     if (r.loi || !d || d.mat) return toast('No such folder: ' + esc(p), 'err');
@@ -815,8 +863,9 @@ async function setRoot(p, fromBack) {
   }
   if (!fromBack && p !== x.root) x.hist.push(x.root);
   x.root = p; x.open.add(p); x.sel = ''; x.scroll = 0; lsSet('sh-root:' + x.host, p);
-  drawEx(); saveWs(x.host);
-  el.querySelector('.sh-tree')?.classList.add('sh-rooted');
+  saveWs(x.host);
+  if (X() !== x) return;
+  drawEx(); el.querySelector('.sh-tree')?.classList.add('sh-rooted');
 }
 
 // AC-458: một DateTimeFormat dựng sẵn, cùng chữ với Date.toLocaleString('en-GB') (dựng formatter mỗi hàng mỗi lần vẽ cây)
@@ -861,10 +910,10 @@ function wireTree(tree, x) {
   tree.onclick = (e) => {
     const row = e.target.closest('.sh-row'); if (!row) return; const p = row.dataset.p, a = e.target.closest('[data-a]')?.dataset.a;
     select2(p, row);
-    if (a === 'jump') return setRoot(p);
+    if (a === 'jump') return setRoot(x, p);
     if (a === 'term') return connect(x.host, p);
     if (a === 'claude') return connect(x.host, p, true);
-    if (a === 'dl') return download(p);
+    if (a === 'dl') return download(x, p);
     activate(p);
   };
   tree.oncontextmenu = (e) => { e.preventDefault(); const row = e.target.closest('.sh-row'); if (row) select2(row.dataset.p, row); menu({ x: e.clientX, y: e.clientY }, ctxItems(row ? row.dataset.p : x.root, !row)); };
@@ -879,8 +928,8 @@ function wireTree(tree, x) {
     else if (e.key === 'ArrowRight' && r?.classList.contains('dir')) { e.preventDefault(); if (!x.open.has(x.sel)) activate(x.sel); else go(i + 1); }
     else if (e.key === 'ArrowLeft' && r) { e.preventDefault(); if (r.classList.contains('dir') && x.open.has(x.sel)) activate(x.sel); else { const pp = parent(x.sel), pr = rs.findIndex((n) => n.dataset.p === pp); if (pr >= 0) go(pr); } }
     else if (e.key === 'Enter' && r) { e.preventDefault(); activate(x.sel); } // Q-M11: Enter mở, F2 đổi tên
-    else if (e.key === 'F2' && r) { e.preventDefault(); startEdit('rename', x.sel); }
-    else if (m && e.key === 'Backspace' && r) { e.preventDefault(); del(x.sel); }
+    else if (e.key === 'F2' && r) { e.preventDefault(); startEdit(x, 'rename', x.sel); }
+    else if (m && e.key === 'Backspace' && r) { e.preventDefault(); del(x, x.sel); }
     else if (m && e.altKey && e.code === 'KeyC' && r) { e.preventDefault(); JIG.copy(x.sel, 'Path copied'); }
   };
   // Kéo tệp từ Finder thả vào thư mục (1.22 st-q). AC-753 (FR-319): thư mục kéo vào lên cả cây (Entries API), tệp lẫn vào lên như cũ
@@ -893,7 +942,7 @@ function wireTree(tree, x) {
     const files = [], roots = []; // webkitGetAsEntry, getAsFile chỉ dùng được trong lúc xử lý drop: lấy hết ở đây rồi mới duyệt bất đồng bộ
     for (const it of e.dataTransfer.items || []) { if (it.kind !== 'file') continue; const en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en && en.isDirectory) { roots.push(en); continue; } const f = it.getAsFile(); if (f) files.push(f); }
     if (!files.length && !roots.length) files.push(...(e.dataTransfer.files || []));
-    if (roots.length) dropFolders(roots, files, t); else enqueue(files, t);
+    if (roots.length) dropFolders(x, roots, files, t); else enqueue(x, files, t);
   };
 }
 function select2(p, row) {
@@ -903,7 +952,7 @@ function select2(p, row) {
 }
 async function activate(p) {
   const x = X(); if (!x) return;
-  if (!isDirP(x, p)) return openFile(p);
+  if (!isDirP(x, p)) return openFile(x, p);
   if (x.open.has(p) && p !== x.root) { x.open.delete(p); drawTree(); return; }
   x.open.add(p);
   if (!x.dirs.has(p)) { drawTree(); const r = await readDirs(x, [p]); x.dirs.set(p, r.loi ? { ds: [], loi: r.loi } : r.ds[0]); }
@@ -927,22 +976,26 @@ function menu(at, items) {
   m.onkeydown = (e) => { const bs = [...m.querySelectorAll('button')].filter((x) => !x.disabled), i = bs.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); } if (e.key === 'Escape') { e.preventDefault(); closeMenu(); if (back && back.isConnected && back !== document.body) back.focus(); } };
   [...m.querySelectorAll('button')].find((x) => !x.disabled)?.focus();
 }
+let picking = null; // ô chọn đang mở: giữ tham chiếu vì Explorer có thể vẽ lại và bỏ ô này trước khi người dùng chọn xong
 // Menu chuột phải như 1.22 (menu-cay), thứ tự B4 kiểm kê. Đứng ở tệp thì thao tác thư mục áp vào thư mục chứa nó.
 function ctxItems(p, isRoot) {
-  const x = X();
+  const x = X(), box = el.querySelector('[data-ex]');
+  const pick = (i) => (it) => { picking = i; picking.dataset.upTo = it.dir; picking.click(); }; // AC-775: ô lấy lúc mở menu, cùng Host với đường dẫn của menu
   const act = {
-    'goto-file': () => goToFile(), find: (it) => findIn(it.dir), 'new-file': (it) => startEdit('file', it.dir), 'new-dir': (it) => startEdit('dir', it.dir),
-    upload: (it) => { el.querySelector('[data-ex]').dataset.upTo = it.dir; el.querySelector('[data-file-in]').click(); },
-    'upload-dir': (it) => { el.querySelector('[data-ex]').dataset.upTo = it.dir; el.querySelector('[data-dir-in]').click(); }, // AC-751: input webkitdirectory (bảng chọn thư mục, AC-762)
-    term: (it) => connect(x.host, it.dir), claude: (it) => connect(x.host, it.dir, true), 'claude-nguy': (it) => connect(x.host, it.dir, 'nguy'), root: (it) => setRoot(it.dir),
-    hidden: () => setHidden(x, !x.hidden), refresh: () => refresh(true), rename: () => startEdit('rename', p), delete: () => del(p), copy: () => JIG.copy(p, 'Path copied'), download: () => download(p),
+    'goto-file': () => goToFile(x), find: (it) => findIn(x, it.dir), 'new-file': (it) => startEdit(x, 'file', it.dir), 'new-dir': (it) => startEdit(x, 'dir', it.dir),
+    upload: pick(box.querySelector('[data-file-in]')),
+    'upload-dir': pick(box.querySelector('[data-dir-in]')), // AC-751: input webkitdirectory (bảng chọn thư mục, AC-762)
+    term: (it) => connect(x.host, it.dir), claude: (it) => connect(x.host, it.dir, true), 'claude-nguy': (it) => connect(x.host, it.dir, 'nguy'), root: (it) => setRoot(x, it.dir),
+    hidden: () => setHidden(x, !x.hidden), refresh: () => refresh(x, true), rename: () => startEdit(x, 'rename', p), delete: () => del(x, p), copy: () => JIG.copy(p, 'Path copied'), download: () => download(x, p),
   };
   return L.ctxSpec(p, isRoot, { isDir: isDirP(x, p), root: x.root, hidden: x.hidden }).map((it) => (it.sep ? it : { ...it, f: () => act[it.id](it) }));
 }
 
 // ── Ô nhập tên tại chỗ: New File, New Folder, Rename ──
-async function startEdit(kind, p) {
-  const x = X(); if (!x) return;
+async function startEdit(x, kind, p) {
+  const verb = kind === 'rename' ? 'Not renamed' : 'Not created';
+  if (gone(x, base(p), verb)) return;
+  if (X() !== x) return toast(`${verb}: Explorer no longer shows ${esc(x.host)}. Open that Host, then try again.`, 'warn'); // ô nhập tên nằm trong cây của Host đó
   if (kind === 'rename') { const n = nodeOf(x, p); if (!n) return; x.edit = { kind, path: p, parent: parent(p), value: n.ten, dir: !!n.thu_muc }; }
   else { x.edit = { kind, parent: p, value: '' }; x.open.add(p); if (!x.dirs.has(p)) { const r = await readDirs(x, [p]); if (!r.loi) x.dirs.set(p, r.ds[0]); } }
   drawTree(); paintUpd();
@@ -959,7 +1012,7 @@ function wireName(i, x) {
     const xn = await askWrite(x.host, e.kind === 'rename'
       ? { title: `Rename ${esc(base(e.path))} to ${esc(v)}?`, body: `<p>This renames ${where}.</p>`, confirm: 'Rename' }
       : { title: `Create ${esc(v)}?`, body: `<p>This creates ${where}.</p>`, confirm: 'Create' });
-    if (xn == null) { e.value = i.value; drawTree(); return; }
+    if (xn == null || gone(x, e.kind === 'rename' ? base(e.path) : v, e.kind === 'rename' ? 'Not renamed' : 'Not created')) { e.value = i.value; drawTree(); return; }
     const r = e.kind === 'rename' ? await post('/ssh/doi-ten', { host: x.host, duong: e.path, ten: v, xac_nhan: xn }) : await post('/ssh/tao', { host: x.host, cha: e.parent, ten: v, kieu: e.kind === 'dir' ? 'thu_muc' : 'tep', xac_nhan: xn });
     if (r.ton_tai || r.loi) { e.err = r.ton_tai ? `${v} already exists here.` : r.loi; e.value = i.value; drawTree(); return; }
     if (e.kind === 'rename') {
@@ -970,7 +1023,7 @@ function wireName(i, x) {
     x.edit = null; x.sel = p;
     await reread(x, [e.parent]);
     drawTree(); drawTabs(); paintUpd(); el.querySelector('.sh-row.sel')?.focus();
-    if (e.kind === 'file') openFile(p);
+    if (e.kind === 'file' && X() === x) openFile(x, p); // màn đã sang Host khác: không kéo người dùng về
   };
   i.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); done(); } if (e.key === 'Escape') { e.preventDefault(); x.edit = null; drawTree(); paintUpd(); el.querySelector('.sh-row.sel')?.focus(); } };
   i.oninput = () => { x.edit.value = i.value; if (x.edit.err) { x.edit.err = ''; i.removeAttribute('aria-invalid'); i.parentElement.querySelector('.sh-inerr')?.remove(); } };
@@ -982,8 +1035,8 @@ async function reread(x, dirs) {
 }
 
 // Xoá: hộp của prototype, cộng phần 1.22 giữ (G): Checking… đếm mục trên Host, nút chỉ nhận sau 600 ms (cổng FR-21)
-async function del(p) {
-  const x = X(), n = nodeOf(x, p); if (!n) return;
+async function del(x, p) {
+  const n = nodeOf(x, p); if (!n || gone(x, n.ten, 'Not deleted')) return;
   delOpen = true;
   let code = '', ready = 0;
   // FR-171: host PREPROD, PROD gõ tên env (ô như JIG.confirm); nút Delete chỉ nhận khi đã đủ thông tin được 600 ms và tên env đã gõ đúng
@@ -1008,8 +1061,8 @@ async function del(p) {
     },
   });
   delOpen = false;
-  if (!ok || !code) return;
-  el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone');
+  if (!ok || !code || gone(x, n.ten, 'Not deleted')) return;
+  if (X() === x) el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone');
   const [r] = await Promise.all([job(x.host, `Deleting ${n.ten}`, 120, () => post('/ssh/xoa', { host: x.host, ma: code, xac_nhan: high ? env : '' })), JIG.sleep(L.DEL_GONE_MS)]);
   if (r.loi) { toast(esc(r.loi), 'err'); await reread(x, [parent(p)]); return drawTree(); }
   // M-S6: tab tệp dưới đường đã xoá giữ chữ, đánh dấu không còn trên Host (1.22), không đóng mất bản Unsaved
@@ -1019,8 +1072,9 @@ async function del(p) {
   refreshAll(); toast(`Deleted ${esc(n.ten)}`, 'info');
 }
 
-async function download(p) {
-  const x = X(), n = nodeOf(x, p) || { ten: base(p), thu_muc: p === x.root };
+async function download(x, p) {
+  const n = nodeOf(x, p) || { ten: base(p), thu_muc: p === x.root };
+  if (gone(x, n.ten, 'Not downloaded')) return;
   if (L.isLock(n.ten)) return toast('Jig does not download .env files. Use Secrets.', 'warn');
   if (n.thu_muc) toast(`Packing ${esc(n.ten)}.tar.gz…`, 'info');
   const r = await post('/ssh/tai-ve', { host: x.host, duong: p, thu_muc: !!n.thu_muc });
@@ -1063,7 +1117,7 @@ function wireGo(box, x) {
       e.preventDefault(); if (k >= 0 && !sug.hidden) { i.value = opts[k]; suggest(); return; }
       const p = L.resolve(x.root, i.value.replace(/(.)\/$/, '$1'), x.home), typed = i.value;
       const r = x.dirs.has(p) ? { ds: [x.dirs.get(p)] } : await readDirs(x, [p]), d = r.ds && r.ds[0];
-      if (!r.loi && d && !d.mat) { x.dirs.set(p, d); shut(); setRoot(p); } else { er.hidden = false; er.textContent = `No such folder: ${typed}`; }
+      if (!r.loi && d && !d.mat) { x.dirs.set(p, d); shut(); setRoot(x, p); } else { er.hidden = false; er.textContent = `No such folder: ${typed}`; }
     }
     else if (e.key === 'Escape') { e.preventDefault(); shut(); }
   };
@@ -1080,13 +1134,13 @@ const timDong = (x) => {
     dong: () => { if (dang) post('/ssh/huy-tim', { host: x.host }); het(null); },
   };
 };
-function goToFile(dir) {
-  const x = X(); if (!x) return;
-  let all = null;
+function goToFile(x, dir) {
   const what = dir ? 'folder' : 'file', tim = timDong(x);
+  if (gone(x, L.tilde(x.root, x.home), 'Not searched')) return;
+  let all = null;
   JIG.modal({
     title: dir ? 'Find Folder' : 'Go to File', width: 560, actions: [],
-    body: `<input class="input mono" style="width:100%" placeholder="${dir ? 'Folder' : 'File'} name under ${esc(L.tilde(x.root, x.home))}" data-q><div class="sh-pick" data-l><p class="faint"><span class="spin"></span> Listing ${what}s…</p></div>`,
+    body: `<input class="input mono" style="width:100%" placeholder="${dir ? 'Folder' : 'File'} name under ${esc(L.tilde(x.root, x.home))} on ${esc(x.host)}" data-q><div class="sh-pick" data-l><p class="faint"><span class="spin"></span> Listing ${what}s…</p></div>`,
     onMount(m, done) {
       m.querySelector('.modal-foot').remove();
       const q = m.querySelector('[data-q]'), l = m.querySelector('[data-l]'); let k = 0, hit = [];
@@ -1096,7 +1150,7 @@ function goToFile(dir) {
         l.innerHTML = all.loi ? `<p class="faint">${esc(all.loi)}</p>` : hit.map((p, j) => `<button class="${j === k ? 'on' : ''}" data-j="${j}">${dir ? icon('folder') : ic('file')}<b>${esc(base(p))}</b><span class="faint mono">${esc(L.tilde(parent(join(x.root, p)), x.home))}</span></button>`).join('') || `<p class="faint">No ${what} matches.</p>`;
       };
       tim.chay(`Listing ${what}s in ${L.tilde(x.root, x.home)}`, { host: x.host, duong: x.root, kieu: dir ? 'thu_muc' : 'ten' }).then((r) => { if (!r || r.huy) return; all = r.loi ? { ds: [], loi: r.loi } : { ...r, ds: (r.ds || []).map((p) => String(p).replace(/^\.\//, '')) }; draw(); });
-      const pick = (p) => { done(null); if (dir) setRoot(join(x.root, p)); else reveal(join(x.root, p)); };
+      const pick = (p) => { done(null); if (dir) setRoot(x, join(x.root, p)); else reveal(x, join(x.root, p)); };
       l.onclick = (e) => { const b = e.target.closest('[data-j]'); if (b) pick(hit[+b.dataset.j]); };
       q.oninput = () => { k = 0; draw(); };
       q.onkeydown = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); k = Math.min(hit.length - 1, k + 1); draw(); } if (e.key === 'ArrowUp') { e.preventDefault(); k = Math.max(0, k - 1); draw(); } if (e.key === 'Enter' && hit[k]) pick(hit[k]); };
@@ -1104,8 +1158,8 @@ function goToFile(dir) {
     },
   }).then(tim.dong);
 }
-function findIn(dir) {
-  const x = X(); if (!x) return;
+function findIn(x, dir) {
+  if (gone(x, L.tilde(dir, x.home), 'Not searched')) return;
   const tim = timDong(x); let so = 0;
   JIG.modal({
     title: `Find in ${esc(L.tilde(dir, x.home))}`, width: 640, actions: [],
@@ -1121,29 +1175,29 @@ function findIn(dir) {
         if (r.loi) { l.innerHTML = `<p class="faint">${esc(r.loi)}</p>`; return; }
         const hits = (r.ds || []).slice(0, L.FIND_MAX);
         l.innerHTML = hits.length ? `<p class="faint">${hits.length} match${hits.length > 1 ? 'es' : ''}${r.het ? ' · Stopped after 30 seconds. Results are partial.' : r.cat ? ' · Too many results. Showing the first ' + hits.length + '.' : ''}</p>` + hits.map((h, k) => `<button data-k="${k}"><span class="mono sh-hit-f">${esc(L.tilde(join(dir, h.tep), x.home))}:${h.dong}</span><span class="mono sh-hit-l">${L.markHit(h.chu.trim().slice(0, L.FIND_CUT), v)}</span></button>`).join('') : '<p class="faint">No match.</p>';
-        l.onclick = (ev) => { const b = ev.target.closest('[data-k]'); if (b) { const h = hits[+b.dataset.k]; done(null); reveal(join(dir, h.tep), h.dong - 1); } };
+        l.onclick = (ev) => { const b = ev.target.closest('[data-k]'); if (b) { const h = hits[+b.dataset.k]; done(null); reveal(x, join(dir, h.tep), h.dong - 1); } };
       };
       setTimeout(() => q.focus(), 30);
     },
   }).then(tim.dong);
 }
 // Mở mọi thư mục cha để thấy tệp trong cây, rồi mở tệp
-async function reveal(p, line) {
-  const x = X(); if (!x) return;
-  if (x.root !== '/' && !p.startsWith(x.root + '/')) await setRoot(parent(p));
+async function reveal(x, p, line) {
+  if (!x || gone(x, base(p), 'Not opened')) return;
+  if (x.root !== '/' && !p.startsWith(x.root + '/')) await setRoot(x, parent(p));
   const need = [];
   for (let d = parent(p); d.startsWith(x.root) && d !== x.root; d = parent(d)) { x.open.add(d); if (!x.dirs.has(d)) need.push(d); }
   if (need.length) await reread(x, need);
-  x.sel = p; openFile(p, line);
+  x.sel = p; openFile(x, p, line);
 }
 
 // ── Tab tệp: CodeMirror của 1.22 (M-S1), Preview .md/.html, ⌘S lưu, dải changed ──
-async function openFile(p, line) {
-  const x = X(); if (!x) return;
+async function openFile(x, p, line) {
   if (L.isLock(base(p))) { toast('Jig hides .env on hosts. Use Secrets to read config.', 'warn'); return; } // Q-M13
   let i = tabs.findIndex((s) => s.kind === 'file' && s.host === x.host && s.path === p);
   if (i < 0) { const n = nodeOf(x, p); tabs.push({ kind: 'file', host: x.host, path: p, mode: line == null && L.langOf(p) === 'md' ? 'preview' : 'code', loading: true, at: n && typeof n.luc === 'number' ? n.luc : null, }); i = tabs.length - 1; }
-  const s = tabs[i]; cur = i; s.line = line; if (line != null) s.mode = 'code'; drawTabs(); drawHosts(); drawTree(); saveWs(x.host);
+  if (i !== cur) expectNew = '';
+  const s = tabs[i]; cur = i; hold = null; s.line = line; if (line != null) s.mode = 'code'; drawTabs(); drawHosts(); drawTree(); saveWs(x.host);
   if (s.loading) { drawEditor(s); await loadFile(s); }
   if (curTab() === s) drawEditor(s);
 }
@@ -1216,13 +1270,14 @@ function drawEditor(s) {
   b.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => { s.mode = m.dataset.mode; drawEditor(s); }));
   b.querySelector('[data-runjs]')?.addEventListener('click', () => L.setRunJs(!L.runJs()));
   b.querySelector('[data-save]').onclick = () => saveFile(s, false, s.mat);
-  b.querySelector('[data-fdl]').onclick = () => { const x = HS[s.host]; if (x) { const keep = X(); if (keep === x) download(s.path); } };
+  b.querySelector('[data-fdl]').onclick = () => { const x = HS[s.host]; if (x) { const keep = X(); if (keep === x) download(x, s.path); } };
   b.querySelector('[data-end]')?.addEventListener('click', async () => { s.loading = true; drawEditor(s); await loadFile(s, !s.last); if (curTab() === s) drawEditor(s); });
   b.querySelector('[data-retry]')?.addEventListener('click', async () => { s.loading = true; drawEditor(s); await loadFile(s); if (curTab() === s) drawEditor(s); });
   b.querySelector('[data-reload]')?.addEventListener('click', async () => {
     if (isDirty(s) && !await JIG.confirm({ title: 'Reload and lose your edits?', body: '<p>The host copy replaces what you typed.</p>', confirm: 'Reload', danger: true })) return;
     s.loading = true; drawEditor(s); await loadFile(s); s.at = null; s.wasDirty = false; drawEditor(s); drawTabs(); drawTree();
   });
+  drawHold(); // vẽ lại thân màn làm mất câu báo của AC-791
 }
 // Xem trước HTML trên Host (D-19 Run JS, cách làm 1.22 xem.js): Run JS tắt thì sandbox="" không chạy script; bật thì allow-scripts. CSP chồng lên trang
 // chặn mọi tải ra ngoài; JS, CSS, ảnh trang trỏ tới được nhúng từ Host (/ssh/xem-phu). Trang có script mà Run JS tắt: callout của prototype kèm nút Run JS
@@ -1240,12 +1295,52 @@ function showHtml(s, b, text) {
     }
   });
 }
-// marked không làm sạch HTML: bỏ thẻ chạy được, thuộc tính on…, javascript: (tệp trên Host không đáng tin)
+// marked không làm sạch HTML, tệp trên Host không đáng tin: chỉ giữ thẻ, thuộc tính, link trong danh sách; thẻ lạ bỏ vỏ giữ chữ.
+// vd: '<a href="java&#9;script:x()" onclick="y()">A</a>' → '<a>A</a>'; '<a href="https://x.vn">A</a>' → giữ nguyên
+const MD_TAGS = new Set('a abbr b blockquote br code dd del details div dl dt em h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul var'.split(' '));
+const MD_DROP = new Set('script style iframe object embed template noscript noembed noframes xmp plaintext textarea select title'.split(' '));
+const MD_ATTRS = new Set('align alt checked colspan disabled open rowspan start title type'.split(' '));
+/** Một thuộc tính: giá trị được giữ, null là bỏ. id và link # cùng thêm tiền tố md- để không trùng id của Jig. vd: ('a', 'href', '#muc') → '#md-muc'; ('a', 'href', '/cai-dat') → null */
+function mdAttr(tag, name, v) {
+  if (MD_ATTRS.has(name)) return v;
+  if (name === 'id' || (tag === 'a' && name === 'name')) return 'md-' + v;
+  if (name === 'class') return tag === 'code' && /^language-[\w+#.-]+$/.test(v) ? v : null;
+  if (tag === 'img' && name === 'src') return /^data:image\//i.test(v) ? v : null;
+  if (tag !== 'a' || name !== 'href') return null;
+  return v[0] === '#' ? '#md-' + v.slice(1) : /^(?:https?:\/\/|mailto:)/i.test(v) ? v : null;
+}
+/** Bản sạch của một phần tử, chưa có con. null là bỏ vỏ giữ con, undefined là bỏ cả cụm. */
+function mdEl(doc, n) {
+  if (n instanceof HTMLFormElement) return null; // không đọc gì trên form: <input name="attributes"> bên trong đè được mọi thuộc tính của nó
+  const tag = n.localName;
+  if (n.namespaceURI !== 'http://www.w3.org/1999/xhtml' || MD_DROP.has(tag) || (tag === 'input' && n.type !== 'checkbox')) return undefined;
+  if (!MD_TAGS.has(tag)) return null;
+  const el = doc.createElement(tag);
+  for (const a of n.attributes) { const v = mdAttr(tag, a.name, a.value); if (v !== null) el.setAttribute(a.name, v); }
+  if (tag === 'a' && n.getAttribute('target') === '_blank' && /^https?:\/\//i.test(n.getAttribute('href'))) { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); } // app Mac mở trình duyệt nhờ target này
+  return el;
+}
+/** Duyệt cây nguồn một lượt, dựng cây mới chỉ gồm phần được phép; không đệ quy, thời gian tuyến tính theo số nút. Chú thích HTML bị bỏ.
+ *  Cả hai cây ở tài liệu trơ của template: ảnh không tải, on… không chạy. Đi bằng TreeWalker vì n.firstChild của form đè được. */
 function sanitize(h) {
   const t = document.createElement('template'); t.innerHTML = String(h);
-  t.content.querySelectorAll('script,iframe,object,embed,link,meta,style,form,base').forEach((n) => n.remove());
-  t.content.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
-  return t.innerHTML;
+  const doc = t.content.ownerDocument, root = doc.createElement('div'), up = [];
+  const w = doc.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let to = root, text = ''; // to: phần tử đích đang nhận con; text: chữ gom lại thành một nút, vì WebKit chậm bậc hai khi có nhiều nút chữ liền nhau
+  const flush = () => { if (text) to.append(text); text = ''; };
+  let n = w.firstChild();
+  while (n) {
+    const el = n instanceof Text ? undefined : mdEl(doc, n);
+    if (n instanceof Text) text += n.data;
+    if (el) { flush(); to.append(el); }
+    if (el !== undefined && (n = w.firstChild())) { up.push(to); to = el || to; continue; }
+    while (!(n = w.nextSibling()) && up.length) { // hết con: về cha
+      w.parentNode(); const p = up.pop();
+      if (p !== to) { flush(); to = p; }
+    }
+  }
+  flush();
+  return root.innerHTML;
 }
 // ⌘F ở Preview Markdown: thanh tìm chữ trong bài (không phân biệt hoa thường; tô <mark>, đếm, Enter/⇧Enter, Esc đóng). Tab Code dùng tìm kiếm của CodeMirror.
 function findMd() {
@@ -1383,7 +1478,7 @@ async function closeMany(k, s) {
   const was = curTab();
   gone.forEach((t) => t.ed?.huy?.());
   tabs = tabs.filter((t) => !gone.includes(t));
-  cur = keep.length ? tabs.indexOf(keep[0]) : was && tabs.includes(was) ? tabs.indexOf(was) : Math.min(cur, tabs.length - 1);
+  if (!keep.length && was && !tabs.includes(was)) moveOn(was, cur); else cur = tabs.indexOf(keep[0] || was);
   if (cur < 0 && tabs.length) cur = 0;
   refreshAll(); new Set(gone.map((t) => t.host)).forEach(saveWs);
   if (keep.length) toast(`${keep.length === 1 ? '1 file' : keep.length + ' files'} stayed open because ${keep.length === 1 ? 'it is' : 'they are'} not saved.`, 'warn');
@@ -1400,7 +1495,7 @@ async function reloadFile(s) {
   await loadFile(s); s.at = null; s.wasDirty = false;
   if (curTab() === s) drawEditor(s); drawTabs(); drawTree();
 }
-function downloadFile(s) { const x = HS[s.host]; if (x && X() === x) download(s.path); }
+function downloadFile(s) { const x = HS[s.host]; if (x && X() === x) download(x, s.path); }
 // Show diff (1.22 soan.js xemKhac): bản trên Host với chữ đang sửa, theo dòng (L.lineDiff)
 async function showDiff(s) {
   const r = await job(s.host, `Opening ${base(s.path)}`, 30, () => post('/ssh/tep', { host: s.host, duong: s.path }));
@@ -1444,7 +1539,7 @@ async function reopenWs() {
 async function openPending(x) {
   const ds = pendFiles[x.host]; if (!ds || X() !== x || !x.root) return;
   delete pendFiles[x.host];
-  for (const p of ds) { if (X() !== x) return; await openFile(p); }
+  for (const p of ds) { if (X() !== x) return; await openFile(x, p); }
 }
 // Trang báo cầu tệp đang mở và gốc cây của Host (chỉ đường dẫn), để lần sau mở lại đúng chỗ
 function saveWs(h) {
@@ -1454,12 +1549,29 @@ function saveWs(h) {
 }
 
 // ── Hàng đợi upload ở chân Explorer (1.22 tai-len.js, /ssh/len): tiến độ %, Cancel, trùng tên → Overwrite/Skip, lỗi kèm × ──
-async function enqueue(files, dir, xn) {
-  const x = X(); if (!x || !files.length) return;
+// AC-775: mọi hàm tải lên nhận x (Explorer của Host lúc thả hay lúc mở bảng chọn), không hỏi lại X() sau khi chờ.
+/** Phiên của Host bị tác động đã đóng thì báo, không gửi gì. vd: gone(x, 'app', 'Not deleted') → true, toast «Not deleted: app. The Session on uat-app-01 has closed.» */
+function gone(x, what, verb = 'Not uploaded') {
+  if (PHIEN()[x.host]) return false;
+  toast(`${verb}: ${esc(what)}. The Session on ${esc(x.host)} has closed.`, 'err');
+  return true;
+}
+/** Tên để kể trong câu báo. vd: namesOf([{ name: 'a' }]) → 'a'; ba tệp → '3 files' */
+const namesOf = (fs) => (fs.length === 1 ? fs[0].name : `${fs.length} files`);
+/** Tệp chưa lên mà hàng đợi của Host đó không hiện trên màn: báo một lần. vd: màn ở B, a.log trùng ở A → «Not uploaded to A yet: a.log. …» */
+function tellAway(x) {
+  if (X() === x) return;
+  const ds = x.queue.filter((q) => !q.tm && q.told !== q.st && (q.st === 'ask' || q.st === 'err'));
+  if (!ds.length) return;
+  ds.forEach((q) => (q.told = q.st));
+  toast(`Not uploaded to ${esc(x.host)} yet: ${esc(namesOf(ds))}. Open this Host in Explorer to see why.`, 'warn');
+}
+async function enqueue(x, files, dir, xn) {
+  if (!files.length || gone(x, namesOf(files))) return;
   // FR-171: host PREPROD, PROD gõ tên env một lần cho cả lô (env thấp tải lên ngay như prototype). xn có sẵn: lô thả lẫn thư mục đã hỏi (dropFolders)
   if (xn === undefined) {
     const n = files.length; xn = await askWrite(x.host, { title: `Upload ${n} file${n === 1 ? '' : 's'} to ${esc(x.host)}?`, body: `<p>Jig writes ${n === 1 ? esc(files[0].name) : 'them'} to <code>${esc(L.tilde(dir, x.home))}</code> on <b>${esc(x.host)}</b>.</p>`, confirm: 'Upload' });
-    if (xn == null) return;
+    if (xn == null || gone(x, namesOf(files))) return;
   }
   const names = new Set(((x.dirs.get(dir) || {}).ds || []).map((k) => k.ten));
   files.forEach((f) => x.queue.push({ id: Math.random().toString(36).slice(2), f, name: f.name, size: f.size, dir, st: names.has(f.name) ? 'ask' : 'up', pct: 0, de: false, xn }));
@@ -1468,12 +1580,14 @@ async function enqueue(files, dir, xn) {
 // AC-484: một tác vụ cho cả lượt bơm (rail «Uploading 3 files to h»), tiến độ theo số tệp xong; không Cancel trên rail (Cancel ở hàng đợi)
 async function pump(x) {
   if (x.pumping) return;
-  const ups = x.queue.filter((q) => q.st === 'up'), n = ups.length; if (!n) return;
+  const ups = x.queue.filter((q) => q.st === 'up'), n = ups.length; if (!n) return tellAway(x);
   const nf = ups.reduce((s, q) => s + (q.tm ? q.n : 1), 0); // FR-319: hàng thư mục tính theo số tệp của nó trong nhãn; tiến độ rail vẫn theo hàng
   x.pumping = true;
   try { await job(x.host, `Uploading ${nf} file${nf === 1 ? '' : 's'} to ${x.host}`, 3600, (t) => pumpRun(x, t, n)); } finally { x.pumping = false; }
+  tellAway(x);
 }
 async function pumpRun(x, t, n) {
+  const len = []; // tệp lẻ đã lên trong lượt này
   let xong = 0; t.tien(0, n);
   for (;;) {
     const it = x.queue.find((q) => q.st === 'up'); if (!it || !el || !el.isConnected) break;
@@ -1501,11 +1615,12 @@ async function pumpRun(x, t, n) {
     const p = join(it.dir, it.name), had = ((x.dirs.get(it.dir) || {}).ds || []).some((k) => k.ten === it.name);
     if (had) x.grew.set(p, now()); else x.fresh.set(p, now());
     x.open.add(it.dir);
-    it.st = 'done'; xong++; t.tien(xong, Math.max(n, xong + x.queue.filter((q) => q.st === 'up').length));
+    it.st = 'done'; len.push(it); xong++; t.tien(xong, Math.max(n, xong + x.queue.filter((q) => q.st === 'up').length));
     await reread(x, [it.dir]);
     if (X() === x) { drawQueue(); drawTree(); }
     setTimeout(() => { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } }, L.DONE_MS);
   }
+  if (len.length) toast(`${esc(namesOf(len))} uploaded to ${esc(x.host)}.`, 'ok'); // AC-775: nêu Host, hàng Done chỉ hiện ở Explorer của Host đó
 }
 function drawQueue() {
   const x = X(), box = el && el.querySelector('[data-q]'); if (!x || !box) return;
@@ -1532,33 +1647,33 @@ function tmWhy(r, it) {
   return String(r.loi || 'The upload did not finish.') + (ds.length ? ' ' + ds.slice(0, 5).join(', ') + (more > 0 ? ` and ${more} more` : '') : '');
 }
 // AC-751: bảng chọn (input webkitdirectory). App cũ (AC-762 chưa có) chỉ cho chọn tệp: tệp không có webkitRelativePath → báo cập nhật, không tải
-function pickFolder(fs, dir) {
-  if (!X()) return;
+function pickFolder(x, fs, dir) {
   const g = L.pickedFolders(fs);
   if (g.old) return toast('This version of Jig can only choose files here. Update Jig to upload a folder, or drag the folder from Finder into Explorer.', 'warn');
   if (!g.ds.length) return toast(`Nothing was uploaded: Jig found nothing it can upload in this folder. ${L.TM_NOTE} To create an empty folder, drag it from Finder into Explorer.`, 'info', { ms: L.TM_NOTE_MS });
-  queueFolders(g.ds, [], dir);
+  queueFolders(x, g.ds, [], dir);
 }
 // AC-753: kéo thả. Đọc hết mọi thư mục trước; một thư mục đọc lỗi hay vượt trần thì không gửi gì (cả tệp thả kèm), không nửa cây
-async function dropFolders(roots, files, dir) {
+async function dropFolders(x, roots, files, dir) {
   const ds = [];
   for (const en of roots) {
     let d; try { d = await L.walkEntry(en); } catch { d = { loi: 'Jig could not read this folder on the Mac. Nothing was uploaded.' }; }
     if (d.loi) return toast(`${esc(en.name)}/: ${esc(d.loi)}`, 'err');
     ds.push(d);
   }
-  queueFolders(ds, files, dir);
+  queueFolders(x, ds, files, dir);
 }
-async function queueFolders(ds, loose, dir) {
-  const x = X(); if (!x) return;
+async function queueFolders(x, ds, loose, dir) {
+  const left = (i) => [...ds.slice(i).map((d) => d.ten + '/'), ...(i || !loose.length ? [] : [namesOf(loose)])].join(', ');
+  if (gone(x, left(0))) return;
   for (const d of ds) { const why = L.folderProblem(dir, d); if (why) return toast(`${esc(d.ten)}/: ${esc(why)}`, 'err'); } // AC-755, AC-756: không gọi cầu
   // FR-171 (AC-759): PREPROD, PROD gõ tên env một lần cho cả lượt (mọi thư mục và tệp thả kèm); bước kiem, tao, xong và mọi /ssh/len mang xac_nhan
   const nf = ds.reduce((s, d) => s + d.files.length, 0) + loose.length, what = ds.map((d) => `<b>${esc(d.ten)}/</b>`).join(', ');
   const xn = await askWrite(x.host, { title: `Upload ${ds.length === 1 ? esc(ds[0].ten) + '/' : ds.length + ' folders'} to ${esc(x.host)}?`,
     body: `<p>Jig writes ${what}${loose.length ? ` and ${loose.length} file${loose.length === 1 ? '' : 's'}` : ''} (${nf} file${nf === 1 ? '' : 's'} in all) to <code>${esc(L.tilde(dir, x.home))}</code> on <b>${esc(x.host)}</b>.</p>`, confirm: 'Upload' });
-  if (xn == null) return;
-  if (loose.length) enqueue(loose, dir, xn);
-  for (const d of ds) await tmPrep(x, d, dir, xn); // hai thư mục thả cùng lúc: hai lô, hai hàng, hỏi gộp lần lượt
+  if (xn == null || gone(x, left(0))) return;
+  if (loose.length) enqueue(x, loose, dir, xn);
+  for (const [i, d] of ds.entries()) { if (i && gone(x, left(i))) return; await tmPrep(x, d, dir, xn); } // hai thư mục thả cùng lúc: hai lô, hai hàng, hỏi gộp lần lượt
 }
 async function tmCheck(x, it) {
   const r = await tmPost(x, it, 'kiem', { dich: it.dir, ten: it.name, dirs: it.d.dirs, files: it.d.files.map((v) => ({ rel: v.rel, co: v.f.size })) });
@@ -1573,12 +1688,12 @@ function tmPlan(it) {
   it.bytes = it.done + it.send.reduce((s, v) => s + (v.f.size || 0), 0);
 }
 async function tmPrep(x, d, dir, xn) {
-  const it = { id: Math.random().toString(36).slice(2), tm: true, name: d.ten, dir, d, xn, st: 'chk', n: d.files.length, ok: new Set(), trung: new Set(),
+  const it = { id: Math.random().toString(36).slice(2), tm: true, name: d.ten, dir, d, xn, st: 'chk', n: d.files.length, late: [], ok: new Set(), trung: new Set(),
     skip: 0, bytes: 0, done: 0, cur: 0, de: 'bo_qua', ma: '', duong: '', huy: false, run: false, made: false, end: false, err: '' };
   x.queue.push(it); if (X() === x) { drawQueue(); paintUpd(); }
   const r = await tmCheck(x, it);
   if (it.huy) return tmEnd(x, it, true);
-  if (r.loi) { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } return toast(`${esc(it.name)}/: ${esc(tmWhy(r, it))}`, 'err'); }
+  if (r.loi) { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } return toast(`${esc(it.name)}/ on ${esc(x.host)}: ${esc(tmWhy(r, it))}`, 'err'); }
   if (it.co) { // AC-754: đích đã có → một hộp cho cả thư mục; Cancel không gọi tao (xong huy để cầu quên lô)
     const N = it.trung.size;
     const v = await JIG.modal({ title: `${esc(it.name)} already exists on ${esc(x.host)}`,
@@ -1624,8 +1739,8 @@ async function tmRun(x, it) {
       if (!el || !el.isConnected) return; // màn đóng: giữ hàng ở 'up'
       const q = await tmSend(x, it, v);
       if (it.huy || q.huy) break;
-      if (q.ton_tai) { it.skip++; it.n--; it.bytes -= v.f.size || 0; } // tệp xuất hiện sau kiem: cầu không ghi, coi như bỏ qua
-      else if (q.loi) { it.err = String(q.loi); break; }
+      if (q.ton_tai) { it.late.push(v.rel); it.n--; it.bytes -= v.f.size || 0; } // tệp xuất hiện sau kiem: cầu không ghi, kể tên ở tmEnd (AC-776)
+      else if (q.loi) { it.err = `${v.rel}: ${q.loi}`; break; }
       else { it.ok.add(v.rel); it.done += v.f.size || 0; }
       if (X() === x) drawQueue();
       if (now() - seen >= L.TM_READ_MS) { await tmRead(x, it); seen = now(); }
@@ -1645,12 +1760,17 @@ async function tmEnd(x, it, huy, quiet) {
   const r = it.ma ? await tmPost(x, it, 'xong', { ma: it.ma, huy: !!huy }) : {};
   const k = Math.max(it.ok.size, typeof r.so === 'number' ? r.so : 0); // tệp bị abort khi cầu đã ghi xong: cầu đếm, trang chưa biết
   if (it.made) await tmRead(x, it);
-  if (huy) { it.st = 'cancel'; x.queue = x.queue.filter((q) => q !== it); if (!quiet) toast(`Cancelled after ${k} of ${it.n} files. Uploaded files stay on the Host. ${L.TM_NOTE}`, 'info', { ms: L.TM_NOTE_MS }); }
-  else if (it.err) { it.st = 'err'; it.err = `Stopped after ${k} of ${it.n} files. ${it.err}`; toast(`${esc(it.name)}/: the upload stopped. ${L.TM_NOTE}`, 'warn', { ms: L.TM_NOTE_MS }); }
-  else {
+  // AC-776: tệp vướng giữa lúc tải, kể tên ở mọi kết cục (xong, dừng vì lỗi, Cancel)
+  const late = it.late.length ? `Not uploaded, already on ${x.host}: ${it.late.slice(0, 5).join(', ')}${it.late.length > 5 ? ` and ${it.late.length - 5} more` : ''}.` : '';
+  if (huy) { it.st = 'cancel'; x.queue = x.queue.filter((q) => q !== it); if (!quiet) toast(`Cancelled after ${k} of ${it.n} files. Uploaded files stay on the Host. ${late ? esc(late) + ' ' : ''}${L.TM_NOTE}`, 'info', { ms: L.TM_NOTE_MS }); }
+  else if (it.err) { it.st = 'err'; it.err = `Stopped after ${k} of ${it.n} files. ${it.err}${late ? ' ' + late : ''}`; toast(`${esc(it.name)}/: the upload to ${esc(x.host)} stopped. ${X() === x ? '' : esc(it.err) + ' '}${L.TM_NOTE}`, 'warn', { ms: L.TM_NOTE_MS }); }
+  else if (late) { // AC-776: hàng ở lại tới khi người dùng đóng, không ghi Done
+    it.st = 'err'; it.err = `${k} file${k === 1 ? '' : 's'} uploaded. ${late}`;
+    toast(`${esc(it.name)}/ on ${esc(x.host)}: ${esc(it.err)} ${it.skip ? `${it.skip} more skipped, as you chose. ` : ''}${L.TM_NOTE}`, 'warn', { ms: L.TM_NOTE_MS });
+  } else {
     it.st = 'done';
     // AC-763: toast luôn có, kể cả khi không tệp nào bị bỏ qua (hàng Done biến mất sau DONE_MS)
-    toast(`${esc(it.name)}/: ${k} file${k === 1 ? '' : 's'} uploaded. ${it.skip ? `${it.skip} already on ${esc(x.host)} ${it.skip === 1 ? 'was' : 'were'} skipped. ` : ''}${L.TM_NOTE}`, 'ok', { ms: L.TM_NOTE_MS });
+    toast(`${esc(it.name)}/ on ${esc(x.host)}: ${k} file${k === 1 ? '' : 's'} uploaded. ${it.skip ? `${it.skip} already on ${esc(x.host)} ${it.skip === 1 ? 'was' : 'were'} skipped. ` : ''}${L.TM_NOTE}`, 'ok', { ms: L.TM_NOTE_MS });
     setTimeout(() => { x.queue = x.queue.filter((q) => q !== it); if (X() === x) { drawQueue(); paintUpd(); } }, L.DONE_MS);
   }
   if (X() === x) { drawQueue(); drawTree(); paintUpd(); }
@@ -1693,32 +1813,32 @@ function tick() {
   el.querySelectorAll('.sh-row.fresh').forEach((r) => { if (t - (x.fresh.get(r.dataset.p) || 0) > L.FRESH_MS) { r.classList.remove('fresh'); r.querySelector('.sh-newb')?.remove(); } });
   el.querySelectorAll('.sh-row .sh-sz.grew').forEach((z) => { const p = z.closest('.sh-row').dataset.p; if (t - (x.grew.get(p) || 0) > L.GREW_MS) z.classList.remove('grew'); }); // AC-458: cây không còn vẽ lại mỗi 10 s
   if (frameHidden()) return; // màn khác đang mở trong shell: không đếm, không đọc lại (FR-208 «màn SSH đang mở»)
-  if (!pausedOf(x) && x.root && !x.busy) { x.age++; if (x.age >= REFRESH) refresh(); }
+  if (!pausedOf(x) && x.root && !x.busy) { x.age++; if (x.age >= REFRESH) refresh(x); }
   paintUpd();
 }
-async function refresh(manual) {
-  const x = X(); if (!x || !x.root || x.busy) return;
+async function refresh(x, manual) {
+  if (!x.root || x.busy || (manual && gone(x, L.tilde(x.root, x.home), 'Not refreshed'))) return;
   x.busy = true;
-  const btn = el.querySelector('[data-refresh]'); btn?.classList.add('spinning');
+  const btn = X() === x ? el.querySelector('[data-refresh]') : null; btn?.classList.add('spinning');
   x.age = 0; paintUpd();
   const paths = L.batchDirs(x), before = new Map(paths.map((p) => [p, x.dirs.get(p)]));
   const r = await readDirs(x, paths);
   x.busy = false;
   btn?.classList.remove('spinning');
   if (r.loi) { if (manual) toast(esc(r.loi), 'err'); return; }
-  const gone = [];
+  const lost = [];
   let same = true;
   for (const d of r.ds) {
     const old = before.get(d.duong), nd = d.mat ? { ds: [], mat: true } : d, diff = L.diffDir(old && !old.mat ? old.ds : null, nd.ds);
     diff.fresh.forEach((n) => x.fresh.set(join(d.duong, n), now()));
     diff.grew.forEach((n) => x.grew.set(join(d.duong, n), now()));
-    diff.gone.forEach((n) => gone.push(join(d.duong, n)));
+    diff.gone.forEach((n) => lost.push(join(d.duong, n)));
     d.next = nd;
     if (same && dirSig(before.get(d.duong)) !== dirSig(nd)) same = false;
   }
-  if (gone.length && X() === x) { gone.forEach((p) => el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone')); await JIG.sleep(L.GONE_MS); }
+  if (lost.length && X() === x) { lost.forEach((p) => el.querySelector(`.sh-row[data-p="${CSS.escape(p)}"]`)?.classList.add('gone')); await JIG.sleep(L.GONE_MS); }
   for (const d of r.ds) x.dirs.set(d.duong, d.next);
-  gone.forEach((p) => { if (x.sel === p) x.sel = ''; });
+  lost.forEach((p) => { if (x.sel === p) x.sel = ''; });
   checkOpenFiles(x);
   if (!el.isConnected || X() !== x || x.edit) return; // đang gõ tên: không vẽ lại, lượt sau sẽ cập nhật
   if (!same || manual) drawTree();
@@ -1774,7 +1894,7 @@ async function addHost() {
 
 // ── Nối với shell 1.22 (shell.html chưa dời Explorer, FR-205): lệnh Bảng lệnh tới qua postMessage {jig:'lenh', k, v} ──
 const LENH = {
-  focus: () => { const s = curTab(); if (s?.kind === 'term') XT[s.host]?.focus(); else s?.ed?.focus?.(); },
+  focus: () => { const s = curTab(); if (hold) return; if (s?.kind === 'term') XT[s.host]?.focus(); else s?.ed?.focus?.(); },
   'term-moi': () => { const h = curHost(); if (h) connect(h, X() ? X().root : '/'); },
   'term-nha': () => { const h = curHost(); if (h) connect(h, (X() && X().home) || '/'); },
   'term-ten': () => { const s = curTab(); if (s?.kind === 'term' && s.id) renameTerm(s); },
@@ -1786,7 +1906,7 @@ const LENH = {
   het: () => curHost() && endOnHost(curHost()),
   han: (g) => curHost() && extendSession(curHost(), g == null || g === '' ? undefined : +g),
   'chep-term': () => { const s = curTab(); if (s?.kind === 'term' && s.id) copyTerm(s); },
-  cwd: async () => { const h = curHost(); if (!h) return; const r = await post('/ssh/cwd', { host: h }); const d = r.duong; if (d) setRoot(d); else if (r.loi) toast(esc(r.loi), 'err'); },
+  cwd: async () => { const h = curHost(); if (!h) return; const r = await post('/ssh/cwd', { host: h }); const d = r.duong; if (d && HS[h]) setRoot(HS[h], d); else if (r.loi) toast(esc(r.loi), 'err'); },
   // Bảng lệnh của shell: việc của tab tệp (D-19: Toggle Word Wrap, cỡ chữ, Toggle Preview, Download, Reload File from Host; thêm Show diff, Run JS)
   'tep-nut': (v) => {
     const s = curTab(); if (s?.kind !== 'file') return;
@@ -1807,13 +1927,13 @@ const LENH = {
   noi: () => curHost() && reconnect(curHost()),
   rieng: () => moveToWindow(curTab()), // AC-353: ⌘⇧N và Bảng lệnh (Move Terminal to New Window, Open Terminal in Window)
   tach: () => LENH.rieng(),
-  'mo-tep': (p) => reveal(String(p || '')), // mở tệp trên Host đang chọn (thay postMessage {ssh:'tep', lam:'moDuong'} của trang 1.22)
+  'mo-tep': (p) => reveal(X(), String(p || '')), // mở tệp trên Host đang chọn (thay postMessage {ssh:'tep', lam:'moDuong'} của trang 1.22)
   'khong-gian': () => (WS.length ? reopenWs() : toast('No workspace to reopen.', 'info')),
   'dong-nhieu': (v) => closeMany(v, curTab()),
   'dong-so': (n) => close(+n - 1),
   // lệnh mới cho shell sau khi bỏ cột Explorer cũ (phím ⌘ do app bắt rồi báo shell): ⌘B, ⌘P, ⌘⇧F, ⌘⇧R, ⌘S
-  'tim-thu-muc-ten': () => X() && goToFile(true), // FR-206: Find folder… của Bảng lệnh
-  'ben-doi': () => JIG.ssh.toggle(), 'di-tep': () => X() && goToFile(), 'tim-thu-muc': () => X() && findIn(X().root), 'toi-thu-muc': () => X() && openGo(), luu: () => curTab()?.kind === 'file' && saveFile(curTab()),
+  'tim-thu-muc-ten': () => X() && goToFile(X(), true), // FR-206: Find folder… của Bảng lệnh
+  'ben-doi': () => JIG.ssh.toggle(), 'di-tep': () => X() && goToFile(X()), 'tim-thu-muc': () => X() && findIn(X(), X().root), 'toi-thu-muc': () => X() && openGo(), luu: () => curTab()?.kind === 'file' && saveFile(curTab()),
 };
 W.addEventListener('message', (e) => {
   if (e.origin !== W.location.origin || e.source !== W.parent || !e.data || e.data.jig !== 'lenh') return;
@@ -1870,11 +1990,11 @@ W.addEventListener?.('jig-theme', theoTheme);
 if (typeof W.MutationObserver === 'function' && W.document?.documentElement) new W.MutationObserver(theoTheme).observe(W.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 JIG.ssh = {
-  toggle: () => {}, connect, hoiClaude, refresh,
+  toggle: () => {}, connect, hoiClaude, refresh: (manual) => { const x = X(); return x && refresh(x, manual); },
   moHost: (h) => connect(String(h || '')),
   ngatHost: (h) => disconnect(String(h || '')),
   soChuaLuu: () => tabs.filter(isDirty).length,
-  moTep: (p) => reveal(String(p || '')),
+  moTep: (p) => reveal(X(), String(p || '')),
   busy: () => { const n = tabs.filter(isDirty).length; return n ? `${n} file${n === 1 ? ' has' : 's have'} unsaved changes` : ''; },
 };
 // shell.html 1.22 gọi thẳng các hàm này trên cửa sổ của khung (khung.contentWindow.moHost…): giữ tới khi shell gọi JIG.ssh.* (báo điều phối khung)

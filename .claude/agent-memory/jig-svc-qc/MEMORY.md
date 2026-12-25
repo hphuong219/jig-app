@@ -1,43 +1,43 @@
 ## Phản xạ
-- 2026-12-22 [nao] KIỂM xong ca có dự đoán: chấm bằng `nao.py ghi --agent <chủ> --nguoi-cham jig-svc-qc`, trước shield check. Không tự chấm mình.
-- 2026-12-22 [AC-737] Trên Mac, mac.py e2e chạy tại chỗ (không ssh) trừ khi đặt SAS_JIG_SSH/SAS_JIG_MAC; biên bản có may.
-- 2026-12-21 [2.4.4] Bằng chứng check thật duy nhất là .shield/pack/1/CHECK.json (cmd, exit, ts, tree); so ts với git log để biết check có phủ commit không.
-- 2026-12-21 [2.4.4] Lead ghi việc giao QC ở <PRD>/qc/giao-viec.md; đọc trước mọi phiên của đợt.
+- 2026-12-24 [retro] khi sắp ghi ĐẠT → soát bay.md, ghi cổng chung đã chạy, mục «Chưa chạy», và đặt kết luận mới nhất ở ĐẦU phiếu (AC-770..772 quên trần dòng; AC-787 đầu phiếu còn «KHÔNG ĐẠT»)
+- 2026-12-23 [retro] khi nhận AC → tự chọn 2 ca từ lời Authority trước khi đọc gợi ý, 1 ca dữ liệu thật; thiếu thì «Hỏi lead: …», chưa trả lời thì chưa ĐẠT (AC-770)
+- 2026-12-23 [retro] khi một cổng hay test đỏ lại → báo lead ngay phiên đó, xin thành bước bắt buộc, đừng chỉ ghi nhớ (Biome 2.4.6, trần dòng 2.4.7)
+- 2026-12-24 [retro] khi phiếu ĐẠT còn chỗ chưa kiểm hay ghi «nhẹ» → «Hỏi <vai>: …» cho MỌI vai có tệp trong scope, không chỉ hỏi lead (AC-786, AC-787: Waiting, Jenkins biết sau)
+- 2026-12-24 [retro] khi nghe «đã hẹn» hay «có từ trước» → hỏi ai hẹn, dựa vào số nào; đo bản người dùng đang chạy và bản vá rồi mới bỏ qua (AC-786)
+- 2026-12-24 [retro] khi thử sẵn một cách sửa cho chủ màn → đo cả cái giá (lời gọi, giờ), không chỉ cái lợi; chưa đo thì ghi «chưa đo» (AC-786)
+- 2026-12-24 [retro] khi lập phiếu test mà nghi điều chủ màn sắp dựa vào → báo cáo ghi «Hỏi <vai>: …» trước LÀM, đừng để dành tới e2e (AC-752, tệp ẩn)
+- 2026-12-23 [hồi quy] Mọi KIỂM: biome format, bat_bien, ranh_gioi, luong_cau (dưới 1 s mỗi cái); chạm cầu thêm pham_vi (14,5 s).
 - 2026-12-21 [luat] Falsifier luôn kèm một đột biến giữ hành vi: test phải còn xanh (chống kiểm chữ).
-- 2026-12-21 [thu] Thư mục nháp falsifier đặt tên theo mã AC (scratchpad/acNNN): phiên QC song song dùng chung scratchpad, ghi đè x/y.
-- 2026-12-21 [dua] Đua song song: điểm hẹn Condition.wait_for(đủ người, timeout nhỏ) trong giả lập → mã cũ đỏ chắc chắn, mã vá chỉ tốn một trần.
-- 2026-12-21 [hook] Lệnh Bash có chữ «commit» bị guard_commit.py chặn như git commit; ghi tệp chứa chữ đó bằng Write.
-
-- 2026-12-21 [tang] Test .py dưới man/ khai trong TESTS tự vào make check (KT_MAN grep ^man/…\.py); tầng phát hành phải qua vỏ tests/e2e_*.sh.
-- 2026-12-21 [check] Hash cây gồm mọi tệp (cả agent-memory, qc/check.md): ghi trí nhớ và check.md TRƯỚC shield check; sau check không ghi gì.
-
-- 2026-12-22 [d129] Mã màn chạm runner.memory/Thread/pool: luôn chạy tests/luong_cau.py trong hồi quy (L3 cần dòng MIEN).
-
-- 2026-12-22 [ranh_gioi] Mọi KIỂM có mã chạm man/*/cau: chạy tests/ranh_gioi.py trong hồi quy (AC-748 nạp man.cho lười vẫn đỏ; quét cả chuỗi importlib).
-
-- 2026-12-22 [co_lap] Test nạp cau phải `import co_lap` (tests/) TRƯỚC: Authority luôn mở Jig và jig-fork; thiếu nó là ghi log thật hay chạm socket fa-cau thật.
-- 2026-12-22 [thu] Mac không có timeout: chạy lệnh qua script subprocess timeout=300 trong scratchpad (vd scratchpad/ac741/chay.py).
-- 2026-12-22 [loai_tru] Test đỏ hay lỗi khó: nêu ≥ 3 giả thuyết, loại bằng bằng chứng; cái còn lại, dù khó tin, là điều phải kiểm tiếp, chưa phải sự thật. Các bước: quyet-dinh.md.
+- 2026-12-24 [an toàn] khi sắp chạy e2e hay script lạ → đọc hàm dọn trước; dòng chốt «Chỉ chạy trên Mac» không bao giờ gỡ; e2e không chạy trên Linux; phiên đứt ngay sau lệnh mình thì nghi lệnh đó trước (shield 2.4.8)
+- 2026-12-24 [retro] khi nộp bản vá công cụ → liệt kê cả chỗ NỚI ra, không chỉ chỗ chặt hơn; câu «đã có X đỡ» thì phá X thử trước (AC-783: Lõi bác)
+- 2026-12-22 [co_lap] Test nạp cau phải `import co_lap` TRƯỚC, không thì chạm nhật ký và tmux thật của người dùng. ⟨đọc tests/co_lap.py⟩
+- 2026-12-24 [check] Ghi qc/check.md TRƯỚC shield check. Trí nhớ .md/.json chỉ hết mất lượt check khi AC-782 đã áp. ⟨đọc util.py::la_tri_nho⟩
+- 2026-12-21 [check] Bằng chứng check duy nhất là .shield/pack/1/CHECK.json (cmd, exit, ts, tree). ⟨đọc CHECK.json⟩
+- 2026-12-22 [loai_tru] Đỏ khó hiểu: ≥ 3 giả thuyết, loại bằng bằng chứng, tái hiện cái còn lại rồi mới kết luận. Các bước ở quyet-dinh.md.
 
 ## Chỉ mục
-- quyet-dinh.md — quyết định Authority: chẩn đoán bằng loại trừ
-- tests/gia_ssh.py: ssh giả chạy script Host tại chỗ (sh/bash/dash/zsh), đếm lời gọi, env từng lần — dùng cho mọi test script Host
-- upload thư mục SSH: script Host test tại chỗ bằng ssh giả (config.SSH_BIN) chạy sh; bảng chọn WebKit thay bằng delegate trả URL
-- goc-nhin.md — góc nhìn của bạn; đọc đầu mọi phiên
-- mang.json — lỗi khó hay nhiều cách làm: `python3 .claude/nao/nao.py goi-y --agent jig-svc-qc --ca <mã> "<tình huống>"`, rồi `du-doan` trước khi thử (xem -h)
-- thu-vien.json — điều đã cất (đã vá, ít dùng); `goi-y` tự mở khi hết giả thuyết, đừng đọc trước
-- tầng phát hành: không có mục Makefile; dùng vỏ tests/e2e_*.sh nhắc AC-n → sj_dau.py phat-hanh bước e2e đòi biên bản mac.py xanh
-- nhat-ky.md — ghi thô sau mỗi phiên
-- thu.md — đo giờ, dựng bản nháp falsifier
-- bay.md — bẫy quét AST, tệp mã bị tách
-- docs/qc/ban-do-test.md — mở 2026-12-21
+- Đầu mọi phiên → goc-nhin.md; CLAUDE.md của repo, mục «Cách làm từ bản sau 2.4.7» (thắng tệp vai)
+- Lập phiếu test, hoặc lỗi khó cần loại trừ → quyet-dinh.md
+- Sắp ghi ĐẠT, ghi mức «nhẹ», bác một hướng sửa, hay vừa bị ai nói lại → so-va-cham.md
+- Tìm test có sẵn cho tệp vừa sửa → docs/qc/ban-do-test.md (còn thiếu, xem Đang dở)
+- Viết test hay đồ giả; test đỏ, chập chờn; sắp ghi ĐẠT → bay.md (xếp theo tình huống)
+- Dựng bản trước AC, chạy đột biến, check dài, e2e, đo giờ → thu.md
+- Chuẩn bị phát hành → thu.md mục «Phát hành»
+- Lỗi khó: quyet-dinh.md trước; thấy cần thì `python3 .claude/nao/nao.py goi-y --agent jig-svc-qc --ca <mã> "<tình huống>"` (không bắt buộc)
+- Bẫy hiếm (tmux, WebKit bậc hai, skill Jenkins, NSOpenPanel) → thu-vien.md, tìm theo «mở khi»
+- Cạnh não đã cất → thu-vien.json (chưa cất cạnh nào)
+- Ghi thô cuối phiên → nhat-ky.md
 
 ## Đang dở
-- 2026-12-22 [2.4.6] CHECK lần 2 XANH trên 4e3c92e. Cổng còn: 7 AC chờ người dùng ký, AC-405 và AC-747 thiếu nối PRD, AC-391 đòi 3 e2e chưa chạy.
-- 2026-12-22 [2.4.6] Chờ Authority: AC viết lại 11 bộ lái e2e trang 1.22; ca Keychain của capnhat_mang (400, 401, 625, 628) chưa chạy; sửa mốc của sj_dau phat-hanh.
-- 2026-12-22 [AC-765] Việc riêng QC: ranh_gioi_loi.py ca setup thiếu docs trong bản chép (SKIP).
-- 2026-12-22 [tech-debt] CHECK lần 1 (0e6ce22) ĐỎ: chỉ AC-746 receipt grep (units.toml:5709). Chờ lead sửa rồi CHẠY CHECK lần 2; check.md ghi trước.
-- 2026-12-22 [AC-737] Đã commit; còn chạy e2e AC-717 thật (mac.py e2e tests/e2e_git_midnight_mac.sh) sau commit, rồi e2e AC-732.
-- 2026-12-21 [2.4.4] Còn: probe e2e_gop_cau.sh (AC-516), e2e Mac (AC-501, AC-717, các màn) trước CHẠY CHECK.
-- 2026-12-21 [AC-732] _that.py vào tầng phát hành qua vỏ tests/e2e_sm_sso_that_mac.sh (chưa commit); chưa có biên bản mac.py — cổng phat-hanh còn ✗ e2e AC-732.
-- 2026-12-22 [tech-debt] XÉT xong 5 mục nợ QC, chờ Authority chọn: docs/prds/tech-debt/xet/jig-svc-qc.md. mac.py/sj_dau.py/bo_do.py nay của qc (chu.toml [qc] tep).
+Đã hẹn:
+- [hẹn 2.4.9] Bản đồ test cho màn Argo, màn API, bang_mot_vong, ssh_luu, argo_why. Bản 2.4.8 chỉ thêm dòng cho tệp nó chạm.
+- [hẹn AC-785, không kịp thì 2.4.9] Test chập chờn ssh_giu, argo_log, ranh_gioi_loi; gỡ luôn AC-391 và bộ lái e2e trang 1.22.
+- [hẹn 2.4.9] capnhat_mang đổi sang keychain tạm. Tới lúc đó không chạy ca 400, 401, 625, 628.
+- [hẹn 2.4.9] Biên lai trỏ vào tệp test bỏ qua gần hết ca: đổi test, cho nghỉ, hay ghi rõ chưa có test.
+- [hẹn sau khi commit 2.4.8] AC-783: tôi sửa năm chỗ trong phiếu của Lõi, Lõi đọc lại, áp cùng AC-782 thành một commit riêng kèm check dài, rồi chạy bộ ca trên Mac.
+- [hẹn sau khi 2.4.8 ra] Lead xét có viết kỹ năng từ sổ va chạm không.
+
+Đang chờ trả lời (câu trả lời tới ở mục «Thư của bạn» trong lời giao; nghe rồi thì xoá):
+- [chờ Authority, từ 2026-12-23] Chữ ký cho AC-751, 762, 763, 764, 765, 766, 768. Đã thử tay 2.4.6, chưa nói về ký.
+- [chờ Authority, từ 2026-12-24] Chạy trên Mac trước khi ký 2.4.8: e2e AC-717, 732, 516; ba tệp e2e của Waiting mới chỉ đọc (AC-786).
+- [chờ người điều phối, từ 2026-12-23] CI của 2.4.7 xanh chưa: máy này không xem được.

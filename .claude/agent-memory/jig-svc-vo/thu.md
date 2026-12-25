@@ -1,17 +1,20 @@
-# Thử tay, cổng, thư mục thử
+# Tự kiểm, thử tay, chụp ảnh
 
-- 2026-12-15 shield check: `python3 ../factory-agent/shield/core/shield.py --root . check` (>2 phút, chạy nền). Bước thiếu: `python3 .sas-jig/sword/sj_dau.py AC-n`.
-- 2026-12-15 [AC-654] Cầu chỉ-đọc trên .203: script nạp cau.server.Handler (không cau.main), do_POST/PUT/DELETE → 403, ThreadingHTTPServer cổng 8655.
-- 2026-12-15 [AC-654] Cầu chỉ-đọc: HOME + CAU_* tệp trạng thái vào scratchpad, PYTHONDONTWRITEBYTECODE=1. Khuôn: docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-654.md.
-- 2026-12-01 Mở màn: `http://127.0.0.1:<cổng>/#<man>` + `napKhung('<man>')`; tên cho, jenkins, git, argo, secret, ssh, api, cai-dat, thêm /ssh/tach.
-- 2026-12-01 Shell gọi POST /setup/kiem-het khi mở: cầu chỉ-đọc chặn route này. Viewport 1280×800 → #view trong iframe cao 752 (SSH 800).
-- 2026-12-15 Chromium .203: uv playwright 1.58 đòi chromium-1208 (không có) → launch(executable_path=~/.cache/ms-playwright/chromium_headless_shell-1259/*/chrome-headless-shell).
-- 2026-12-15 Chromium .203: TMPDIR=/dev/shm/…, bọc systemd-run --user --scope; PIL qua `uv run --with pillow`.
-- 2026-12-15 Thử CSS không cần cầu: ghép "@layer ui, man, theme;"+midnight.css+frost.css+ui.css+khối <style> thứ hai của shell.html thành tệp tĩnh, so HEAD với WT.
-- 2026-12-15 [AC-654] So ảnh 0 px: chèn `animation:none;transition:none` vào MỌI frame (p.frames), không thì iframe lệch pha ~700 px.
-- 2026-12-15 [AC-654] Chụp Frost₁/X/Frost₂ đo nhiễu (Argo «Read hh:mm», Git số đếm trễ <8 s). Frost so Storm phải tắt tuyết (snow:false).
-- 2026-12-15 [AC-660] So ảnh với mốc: `git worktree add --detach <scratch>/moc <sha>`, hai cầu chỉ-đọc 8655 (HEAD) / 8657 (mốc), chụp mốc₁/HEAD/mốc₂.
-- 2026-12-01 Đường Mac: rsync sang ~/jig-lam-vo/<việc>; cầu thử CAU_PORT 8621/8622; ssh nền dùng `bash -s` và `</dev/null` (zsh không tách từ).
-- 2026-12-02 e2e trên Mac: ssh `CONG=84xx /bin/bash tests/e2e_thu.sh tests/e2e_<…>_wk.sh </dev/null`; do-1-1-mac dùng CONG riêng ≥8571 khi màn khác cũng đo.
-- 2026-12-01 Playwright từ .203 nối CDP 9224 của Mac: `uv run --no-project --with playwright` (connect, không launch).
-- 2026-12-16 [AC-683] shield check: phải `env -u` đủ GITLAB_LOGIN_TOKEN, _SLOT, _EXPIRES (thiếu SLOT/EXPIRES thì AC-644 đỏ giả); chạy nền, ~15 phút, đừng bọc timeout 580.
+## Tự kiểm trước bàn giao (chỉ chạy; ghi kết quả lượt đầu, kể cả đỏ)
+- 2026-12-23 Luôn chạy: `make check-tinh`, `tests/bat_bien.py`, `tests/ranh_gioi.py`, `tests/luong_cau.py`; chạm cầu thì thêm `tests/pham_vi.py`. ⟨đọc CLAUDE.md⟩
+- 2026-12-23 Sửa du_an.py hay cau/project.py thì bắt buộc có pham_vi.py: sai ở đó là lệnh ghi đi nhầm Project.
+- 2026-12-15 Sửa shell.html: `node --test $(rg -l "shell\.html" tests/*.cjs)`, thêm `python3 tests/kiem_mau.py` và `tests/kiem_icon.py`.
+- 2026-12-23 Sửa ui/jig.js: mọi màn dùng nó, nên tra thêm test của màn theo `scope` trong .shield/units.toml.
+- 2026-12-23 Bản đồ test của QC chưa có dòng nào cho khung: dùng `scope`, không kết luận là không có test. ⟨đọc ban-do-test.md, 40 dòng đầu⟩
+- 2026-12-24 Nháp để ở `../../jig-nhap/vo/` (tính từ gốc repo), TMPDIR cũng trỏ vào đó; không để gì của Jig ở /tmp hay ~/.cache. Xoá bằng đường dẫn viết đủ.
+
+## Chụp và thử tay
+- 2026-12-15 Chromium trên máy Linux: `uv run -q --no-project --with playwright python -I x.py`, executable_path trỏ chromium_headless_shell-1259. ⟨bản 1259 còn⟩
+- 2026-12-15 [AC-654] Cầu chỉ-đọc: khuôn ở docs/prds/prd-jig-theme-storm-2026-12-15/qa/ac-654.md (POST/PUT/DELETE trả 403, cổng 8655).
+- 2026-12-15 [AC-654] Cầu chỉ-đọc: HOME và CAU_* trỏ vào thư mục nháp, PYTHONDONTWRITEBYTECODE=1. Shell tự gọi POST /setup/kiem-het khi mở. [?]
+- 2026-12-01 Mở màn: `http://127.0.0.1:<cổng>/#<man>` + `napKhung('<man>')`; tên: cho, jenkins, git, argo, secret, ssh, api, cai-dat.
+- 2026-12-15 [AC-668] Thử hình không cần cầu: khuôn ac-668-qa.py đến ac-680-qa.py trong qa/ của PRD frost-tuyet-dong-2026-12-15.
+- 2026-12-15 [AC-677] iframe file:// khác origin: dùng srcdoc; srcdoc cần color-scheme:dark, không thì nền trắng đục.
+- 2026-12-15 [AC-654] So ảnh 0 px: chèn `animation:none;transition:none` vào MỌI frame; chụp mốc, bản mới, mốc để biết nhiễu.
+- 2026-12-15 [AC-654] Nhiễu đã biết: Argo «Read hh:mm», Git số đếm về trễ dưới 8 s. So Frost với Storm thì tắt tuyết.
+- 2026-12-15 [AC-660] So với bản cũ: `git worktree add --detach <nháp>/moc <sha>`, hai cầu chỉ-đọc hai cổng; xong thì gỡ worktree.

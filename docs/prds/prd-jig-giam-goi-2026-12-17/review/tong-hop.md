@@ -23,7 +23,7 @@ Thứ tự: L-R1 trước (lõi). Sau đó song song J-P1, S-1(+S-3), A-P1+A-P2 
 
 ## Mức nhẹ còn lại (2.4.5 hoặc bỏ)
 - loi: R-3..5; R-6 biến pyc lan vào tmux (ssh); R-7 `.pyc` ngoài bundle không ký (Authority quyết); R-8 Makefile song song (QC).
-- setup: P1 tệp tạm `devops.<pid>.tmp` còn trong thư mục LAN; P2 Save chờ lượt nền (nghi); P3 mã chết.
+- setup: P1 dọn tệp của lượt xuất DevOps (sổ riêng của lead, ngoài repo, số 6); P2 Save chờ lượt nền (nghi); P3 mã chết.
 - secret: S-4..S-7.
 - jenkins: P2 `J.tokens()` đua; P3 lỗi lạ replay-xem-nhieu; P4 vượt trần 6 khi tham-so quá hạn; P5 đệm `bang:` không bỏ sau hành động (có sẵn); G1 chữ AC-692 trong PRD lệch mã (lead sửa).
 - git: P2 E-G1 có thể đỏ giả (user_notes_count không đếm bình luận commit, nghi); P3 GET jobs thừa.

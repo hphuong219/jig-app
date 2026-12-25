@@ -18,9 +18,10 @@ Màn GitLab (FR-215; PRD Jig Midnight §4.4, FR-186 đến FR-191): merge reques
 | Phương thức | Đường | Tên mới | Phạm vi | Việc |
 |---|---|---|---|---|
 | GET | `/git` | – | page | trang |
-| GET | `/mr` | `/git/mr` | project_get | MR mở (1.22; Waiting dùng) |
+| GET | `/mr` | `/git/mr` | project_get | MR mở, khuôn 1.22 |
 | GET | `/git/mr/ds?state=opened\|merged\|closed[&moi=1]` | – | project_get | bảng MR (FR-186): Merged, Closed 20 MR mới nhất trong 30 ngày |
 | GET | `/git/mr/xem?pid=&iid=` | – | project_get | ngăn kéo (FR-190): mô tả, người duyệt, tệp, chặng pipeline thật, note `MARK` |
+| GET | `/git/mr/pipeline?mr=pid:iid,…` | – | project_get | pipeline của tối đa 20 MR đọc từ chi tiết, cho hộp Merge (AC-790) |
 | GET | `/git/repos` | – | project_get | repo của Project cho Tags |
 | GET | `/tags` | `/git/tags` | project_get | tag của một repo (1.22) |
 | POST | `/mr/gop` | `/git/mr/gop` | project_post | merge một MR; `squash`, `xoa_nhanh` (FR-188) |

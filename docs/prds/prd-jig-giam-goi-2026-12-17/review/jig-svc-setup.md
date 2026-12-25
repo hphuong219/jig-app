@@ -46,17 +46,8 @@ Không có phát hiện nặng. **Không có gì chặn phát hành 2.4.4.** Mã
 
 ## Phát hiện
 
-### P1. Tệp tạm `devops.<pid>.tmp` có thể nằm lại trên trang LAN sau khi tắt chia sẻ. Mức nhẹ, không chặn.
-- **Chỗ:** `devops_xuat.py:153-159` và `delete_out` `:132-141`.
-- **Kịch bản:**
-  1. Lượt `devops_xuat` bị giết giữa `write_text` và `replace`. Có hai cách: `subprocess.run(timeout=60)` ở `cau/export.py:39`, hay `chmod` ném lỗi.
-  2. Lượt đó để lại `devops.<pid>.tmp` trong thư mục `web-client/devops/`, là thư mục trang LAN phục vụ.
-  3. Người dùng tắt chia sẻ. `delete_out` chỉ gỡ `OUT`, nên tệp tạm còn đó, mang tên secret và env cũ.
-
-  Trước 2.4.4 lỗ này đã có với một tệp `devops.tmp` duy nhất. Nay mỗi pid một tệp, nên tệp mồ côi cộng dồn và không bao giờ bị ghi đè. Cửa sổ hỏng hẹp: phải chết đúng sau khi ghi tệp tạm.
-- **AC đề xuất:** `delete_out` gỡ thêm mọi `OUT.parent/f"{OUT.stem}.*.tmp"`. `main` gỡ những tệp tạm như thế đã cũ hơn 120 s trước khi ghi.
-- **Falsifier:** đặt sẵn `devops.999.tmp` (nội dung đúng khuôn), rồi `setup_export(False, …)`. Còn tệp nào khớp `devops.*.tmp` trong `OUT.parent` thì đỏ.
-- **Cỡ:** S. Không chạm chủ khác.
+### P1. Dọn tệp của lượt xuất DevOps bị ngắt giữa chừng. Cỡ S.
+(Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 6, phần Setup.) Hẹn bản 2.4.8.
 
 ### P2. Đường Setup có thể chạy hộ lượt nền, nên phản hồi chậm thêm tới 60 s. Mức nhẹ, không chặn. «Nghi» về ảnh hưởng thật.
 - **Chỗ:** `cau/export.py:91-99` (`_xuat_cho` gọi `_vong`), `:104-114` (nhánh tắt chờ tới `CHO`=130 s).

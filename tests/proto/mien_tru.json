@@ -121,7 +121,7 @@
  ],
  "M-ST20": [
   "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-themes>button\\.st-th-storm\\.st-theme(>[^|]*)?$",
-  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.st-opt\\.st-(rain|set)(>[^|]*)?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.(st-opt\\.st-rain|st-lightning\\.st-opt)(>[^|]*)?$",
   "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-opt\\.st-set-gap(>[^|]*)?$",
   "^chi_app \\| nhãn \\|  \\| (Storm|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\\. Stops when Motion is Calm\\.|Lightning|Lightning flickers behind the cards now and then\\. Stops when Motion is Calm\\.|Storm theme only|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \\d+–\\d+ s)$"
  ],

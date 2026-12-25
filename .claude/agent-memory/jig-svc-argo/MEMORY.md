@@ -1,32 +1,34 @@
 # Trí nhớ jig-svc-argo
 
 ## Phản xạ
-- Lô = mỗi app một kế hoạch, TTL 10 phút; lô dài phải freshPlan từng app trước POST → bay.md, hop-dong.md
-- Lô chụp env E lúc bấm, không đọc JIG.env giữa lô (nhanEnv bỏ qua busy) → bay.md
+- khi viết ra đường dẫn ngoài «Phần của bạn», dựa vào hàm của vai khác, hay đổi thứ họ đang đọc → `Hỏi <vai>: …` thành dòng riêng cuối báo cáo, trước khi viết mã hay bác cách đó (AC-741, AC-778)
+- khi định bác cách vá ngắn → đọc hết hàm làm căn cứ, soát bay.md, đo thử cách ngắn (AC-741: đọc sai một dòng, viết 20 dòng thay vì 3)
+- khi vá một lỗi có nhiều đường → liệt kê mọi nơi dùng cùng dữ liệu, sửa đủ hoặc khai phần còn lại (AC-735 sửa một nửa, hôm sau mở AC-741)
+- khi sắp bàn giao → tự chạy phép tĩnh và test của tệp vừa sửa, khai test cũ sẽ đỏ (AC-741 trượt L3, 3 dòng AC-735 đỏ không báo) → thu.md
+- khi mọi ca của phiếu đã xanh → tự nghĩ thêm một cách làm sai mà phiếu chưa có, chạy thử rồi mới bàn giao (AC-778: QC tìm ra hai cách như vậy)
+- khi một bộ test chạy quá vài phút → xem nó có chạm tệp vừa sửa không, không chạm thì thôi (AC-778: ba lượt jk_argo_loi.py, không ca nào chạm) → thu.md
+- Chủ màn CHẠY test, không viết, không sửa test; không e2e, không shield check (CLAUDE.md «Cách làm từ bản sau 2.4.7»)
+- Lô: chụp env E và chữ phải gõ `go` lúc bấm; không đọc JIG.env giữa lô → bay.md
+- Lô: kế hoạch sống 10 phút, gọi freshPlan từng app trước khi POST → hop-dong.md
 - Trần 5 app chỉ khi JIG.env === 'PROD'; PREPROD không trần → quyet-dinh.md
-- Token PROD trong Keychain, id_token ~1 h: hết phiên là ca thường → quyet-dinh.md
-- Đường ghi mới cần gõ env → TYPE_ALWAYS (chủ Setup); action mới vào Activity → chạm vo + jenkins → hop-dong.md
-- Nhãn mới trên thanh chọn → regex M-A12 ở mien_tru.json (lead thêm scope) → hop-dong.md
-- Không ghi thẳng runner.memory[…] trong hàm mới (L3 luong_cau) → dùng runner.memo(new=True) → bay.md
-- Biến module mới ở man/argo/cau/*.py → dòng pham-vi.md, không thì make check dừng → bay.md
+- Hết phiên Argo PROD là ca thường (token khoảng 1 giờ), không phải lỗi → quyet-dinh.md
+- Đường ghi mới hay action mới vào Activity là chạm chủ khác → hop-dong.md
+- Ghi đệm qua runner.memo, không ghi thẳng runner.memory; biến module mới cần dòng pham-vi.md → bay.md
 - Restart pods = DELETE ReplicaSet → quyền là can-i delete → bay.md
-- Đếm toast bằng Set hoặc lọc `!out`, không `.length` (CI chậm đỏ) → bay.md
-- argo_lo chạy kèm `--test-force-exit --test-timeout=30000` → bay.md
-- e2e Mac: mac.py + SAS_JIG_THU_MUC riêng, cổng 86xx riêng → thu.md
-- Đo 1:1 chạy thẳng từ .203 từng TRANG_THAI, không tat-ca → thu.md
-- Thử SIT thật cần người dùng bấm tay (Keychain ngoài GUI không đọc được) → thu.md
-- App 1 trong e2e lô không được là ledger → gia-lap.md
-- Không spike, không chạy Argo thật ở phiên implement → quyet-dinh.md
-
-- Lớp phủ shell trên iframe: elementFromPoint không thấy (pointer-events none, khác document) → đo bằng rect, iframe phủ kín #view → hop-dong.md
+- Không chạy gì trên Argo thật ở phiên implement; Authority tự thử ở TEST → quyet-dinh.md
 
 ## Chỉ mục
-- `quyet-dinh.md` — quyết định Authority/lead còn hiệu lực (Q-A, Q-B, Q-E, D-18). Mở trước khi đề xuất AC.
-- `bay.md` — bẫy cầu, trang, test, scope. Mở mọi phiên LÀM; XÉT khi triệu chứng giống.
-- `hop-dong.md` — hứa với lõi/Setup/vo/lead và hợp đồng JIG.argo.* giữa các AC lô. Mở khi sửa chỗ người khác dựa vào.
-- `thu.md` — lệnh e2e Mac, đo 1:1, cổng, giới hạn thử SIT. Mở trước khi chạy test hay thử tay.
-- `gia-lap.md` — Argo giả, cầu giả nhiều Project, DOM giả argo_lo. Mở khi viết hay sửa test.
-- `nhat-ky.md` — ghi thô chưa xếp. Không cần đọc.
+- khi gõ `tệp:dòng` đầu tiên vào XÉT hay plan, khi diff có thêm hàm mới, khi viết «không khuyên», «vẫn chạy», «phủ cả» → mở `so-va-cham.md`
+- khi trong XÉT có từ hai cách vá, hay được hỏi ý kiến về đội → `goc-nhin.md`
+- khi đề xuất AC, hay lời người dùng có vẻ trái điều đã chốt → `quyet-dinh.md`
+- khi sửa cầu, token, can-i, đệm, hay lô trên trang → `bay.md`
+- khi sửa chỗ lõi, Setup, vỏ hay QC dựa vào, hoặc hàm JIG.argo.* của lô → `hop-dong.md`
+- khi sắp tự kiểm trước bàn giao, hay một test đỏ khó hiểu → `thu.md`
+- khi cần hiểu đồ giả của test, đo 1:1, e2e Mac hay thử SIT → `thu-vien.md` (không tự nạp, mỗi dòng có «mở khi»)
+- khi có điều mới chưa biết xếp đâu → ghi `nhat-ky.md`, không cần đọc
 
 ## Đang dở
-- 2026-12-22 [AC-741] vòng 2: tem ghi qua runner.memo (L3), bàn giao AC-741.md mục Vòng 2; chờ QC chạy lại
+- hẹn 2.4.9: gỡ hẳn đường đăng nhập bằng cửa sổ riêng (AC-778 đã ĐẠT, chưa thử trên Mac) → hop-dong.md, mục Lõi và Setup
+- hẹn 2.4.9: phần Argo trong danh sách lỗi (số 6), QC tái hiện trước (lead hẹn 24/12); Setup đã nhận phần của họ 24/12
+- hẹn 2.4.9: QC bổ sung bản đồ test cho màn Argo (lead hẹn 24/12)
+- chờ lead từ 24/12: có thêm «dựa vào hay đổi thứ vai khác đang đọc» vào luật «Hỏi vai khác» không → `hop-dong.md`, mục Lead và QC

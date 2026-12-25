@@ -24,12 +24,15 @@ async function protoData(page, ws, mut) {
         stage: J.jk.STEPS.map((s, i) => ({ ten: s.n, tt: j.steps[i].st })).filter((x) => x.tt !== 'na'),
       })));
       const open = m === 'gl-rong' ? [] : G.mrs(ws).filter((x) => x.state === 'opened');
+      // 'gl-duyet' (hộp Merge): MR cập nhật lâu nhất chỉ còn thiếu lượt duyệt của tôi thì coi như tôi đã duyệt, và vẫn nằm trong danh sách
+      const cho = m === 'gl-duyet' ? open.filter(G.needsMe).sort((a, b) => b.upd - a.upd).find((x) => !x.threads && G.mergeBlock(x) === 'Needs 1 more approval') : null;
+      if (cho) cho.by.push(G.ME());
       const row = (x) => ({ pid: 1, iid: x.iid, repo: x.repo, tieu_de: x.title, url: '', sha: 's' + x.iid, nguon: x.src, dich: x.tgt, tac_gia: G.person(x.author).name,
         luc: new Date(now - x.upd * 6e4).toISOString(), nhap: x.draft, xung_dot: x.conflicts, pipeline: x.pipe, nguoi_duyet: x.by.map((h) => G.person(h).name), can: x.need,
         da_duyet: G.approvedByMe(x), duoc: !x.draft && x.author !== G.ME(), gop: G.mergeable(x) ? 'mergeable' : x.threads ? 'discussions_not_resolved' : 'not_approved', quyen_gop: true,
         threads: x.threads || 0, du_an: 'pay', ten: 'Pay Core' });
       // AC-376: Jenkins PROD sẵn sàng (C-PROD-1) để hàng PROD của jk-prod chọn được như prototype
-      return { ws: { ma: '', ten: ws.name }, du_an: [{ ma: 'pay', ten: 'Pay Core' }], dang: 'pay', envs, chua_dat: [], build, mr: open.filter(G.needsMe).map(row), mr_da: open.filter(G.approvedByMe).map(row),
+      return { hop: cho ? `${cho.repo} !${cho.iid}` : '', ws: { ma: '', ten: ws.name }, du_an: [{ ma: 'pay', ten: 'Pay Core' }], dang: 'pay', envs, chua_dat: [], build, mr: open.filter((x) => x === cho || G.needsMe(x)).map(row), mr_da: open.filter((x) => x !== cho && G.approvedByMe(x)).map(row),
         nhom: [ws.gitlabGroup], loi: [], mot_phan: [], prod: { nguon: 'jenkins', trang_thai: 'san_sang', ma: null, ly_do: '', sua: 'setup:prod:jenkins' }, prod_envs: envs.filter((e) => e === 'PROD'), prod_loi: [], prod_co: { co: envs.includes('PROD'), jenkins: envs.includes('PROD'), argo: false }, dem: build.length + open.filter(G.needsMe).length, luc: '', doc: [], ngoai: { ds: [], dem: 0, loi: [], dang_doc: [] } };
     }, mut || '');
   } finally {
@@ -52,6 +55,7 @@ async function prep(page, ben, { ws = 'eduai', mut = '' } = {}) {
   await f.waitForFunction(() => window.JIG && window.JIG.cho && window.JIG.cho.reload, null, { timeout: 10000 });
   await f.evaluate(() => window.JIG.cho.reload());
   await wait(page, 900);
+  return d;
 }
 // Chip đọc tự động (poller 30 s, ui/jig.js ‖ prototype jenkins.js, cùng một công thức): chữ là tuổi của lần đọc gần nhất, dữ liệu thời gian chứ không
 // phải nhãn. Bên app lần đọc gần nhất là JIG.cho.reload() trong prep, bên prototype là lúc dựng màn, nên lúc probe hai bên lệch nhau dưới 1 giây quanh
@@ -85,11 +89,15 @@ module.exports = {
   async 'hop-approve'(page, ben) { await prep(page, ben); await tab(page, ben, 'jenkins'); await env(page, ben, 'UAT'); await click(page, ben, '[data-apv]', 400); await settle(page, ben); },
   async 'hop-reject'(page, ben) { await prep(page, ben); await tab(page, ben, 'jenkins'); await env(page, ben, 'UAT'); await click(page, ben, '[data-rej]', 400); await settle(page, ben); },
   async 'gl-mr'(page, ben) { await prep(page, ben); await tab(page, ben, 'gitlab'); },
-  // Hộp Merge (D-16: đúng prototype screens/cho.js:196, chỉ xác nhận): duyệt một MR sẽ merge được ngay sau khi tôi duyệt rồi bấm Merge. Prototype duyệt
-  // ngay khi bấm; app có hộp Approve (M-W1) nên bấm thêm nút xác nhận. Cùng một MR ở hai bên (khoá repo !iid, chọn theo cùng luật trên cùng dữ liệu).
+  // Hộp Merge (D-16: đúng prototype screens/cho.js:196, chỉ xác nhận), cùng một MR ở hai bên. Prototype còn nút Approve: bấm duyệt rồi bấm Merge.
+  // App không có Approve ở Waiting (duyệt MR làm trên GitLab): dữ liệu 'gl-duyet' đã đủ duyệt đúng MR đó, bấm Merge ngay.
   async 'hop-merge'(page, ben) {
-    await prep(page, ben); await tab(page, ben, 'gitlab');
+    const d = await prep(page, ben, { mut: 'gl-duyet' }); await tab(page, ben, 'gitlab');
     const f = scr(page, ben);
+    if (ben === 'app') {
+      if (!d.hop) throw new Error('không có MR merge được');
+      await f.locator('label.ch-grow', { hasText: d.hop }).locator('[data-act=merge]').click(); await wait(page, 500); return;
+    }
     const k = await f.evaluate(() => {
       // Hàng đầu (cùng thứ tự ở hai bên: cập nhật lâu nhất trên cùng) còn thiếu đúng một lượt duyệt và không còn thread: duyệt xong là merge được
       const r = [...document.querySelectorAll('label.ch-grow[data-k]')].find((x) => x.querySelector('[data-act=approve]') && !/thread/.test(x.querySelector('.ch-meta').textContent)
@@ -98,7 +106,6 @@ module.exports = {
     });
     if (!k) throw new Error('không có MR merge được sau một lần duyệt');
     await f.click(`label.ch-grow[data-k="${k}"] [data-act=approve]`); await wait(page, 500);
-    if (ben === 'app') { await f.click('.modal-foot .btn:last-child'); await wait(page, 700); }
     await f.click(`label.ch-grow[data-k="${k}"] [data-act=merge]`); await wait(page, 500);
   },
   async 'gl-rong'(page, ben) { await prep(page, ben, { mut: 'gl-rong' }); await tab(page, ben, 'jenkins'); await tab(page, ben, 'gitlab'); },

@@ -1,119 +1,50 @@
 # Trí nhớ jig-lead
 
 ## Phản xạ
-- Trước khi hỏi Authority, mở quyet-dinh.md: câu đã trả lời thì không hỏi lại.
-- Duyệt LÀM hỏi bằng lời thường, không qua AskUserQuestion (quyet-dinh.md).
-- Gọi chủ chỉ với nhãn XÉT hoặc LÀM MỘT AC; Plan tự gộp từ báo cáo XÉT (van-hanh.md).
-- Khai đơn vị vào units.toml lúc giao LÀM, không lúc lập Plan (van-hanh.md).
-- Cấp mã AC/FR: kiểm `git log --all` + origin/main trước (van-hanh.md).
-- Commit jig-app bằng danh tính hphuong219 noreply, không dùng global (van-hanh.md).
-- Lead commit, không push; Authority tự chạy shield check (quyet-dinh.md).
-- Test lẻ/e2e chạy trên Mac; phiên LÀM chỉ test đơn vị cục bộ (quyet-dinh.md).
-- Hai chủ chung tệp: xếp tuần tự hoặc `git add -p` (doi-hinh.md).
-- Gỡ trang/tệp: rg tên bị gỡ trong units.toml, tests/ để đưa vào scope (doi-hinh.md).
-- Gộp Plan: đối chiếu tên khoá với chủ phát, chủ hay đoán (doi-hinh.md).
-- Yêu cầu «thêm hiệu ứng» có thể thành tính năng mới: hỏi gắn hay tách ở Q1 (doi-hinh.md).
-- Yêu cầu nghe quen: xem tu-choi.md trước.
-- Trước khi đẩy vào PR, kiểm PR còn mở (van-hanh.md).
+- Khi quyết xong điều vai khác hỏi → ghi câu trả lời kèm tên người nhận ngay trong báo cáo cho người điều phối, không cất (24/12: 10 thư nằm lại chỗ tôi).
+- Khi Authority nêu tính năng mới, muốn đổi hay than chung chung → gọi jig-svc-ba (LÀM RÕ) trước chủ màn; hot-fix thì bỏ qua (17/12 «đang chậm» hiểu sai).
+- Khi nhận bàn giao hay phiếu QC → quyết từng «ngoại lệ», «chưa kiểm»; phiếu ĐẠT còn mục đó thì đưa chủ màn, có một câu trả lời mới đóng AC (AC-748).
+- Khi thấy lỗi thứ hai cùng kiểu giữa các phiếu → sửa luật hay lời giao, đừng xử từng phiếu (AC-741, 742, 748 cùng một ngày).
+- Khi hẹn giờ hay nhờ ký → bản thường: check đã xanh trên đúng cây đó; việc gấp: không chờ check dài. Luôn nói kèm điều kiện và phần chưa kiểm (2.4.7 phải ký lại).
+- Khi giao LÀM → không còn giả định «đoán», QC đã có phiếu test, khai đơn vị vào units.toml lúc này; chép luật ở CLAUDE.md «Cách làm từ bản sau 2.4.7».
+- Khi xong một việc → xoá dòng của nó ở «Đang dở» ngay; nợ thì ghi docs/prds/tech-debt.md (đã để dồn tới 93 dòng).
+- Khi định hỏi Authority → mở quyet-dinh.md trước; yêu cầu nghe quen thì mở tu-choi.md.
+- Khi xin duyệt LÀM → hỏi bằng lời thường, không qua AskUserQuestion; chỉ dùng nhãn XÉT hoặc LÀM MỘT AC.
+- Khi thêm AC thứ ba vào bản, hay AC bị trả về lần hai → dừng, đếm cả bản, hỏi «bỏ bản vá, giữ như cũ thì sao»; đổi thứ người dùng thấy thì gọi BA (2.4.8: 8 thành 13).
+- Khi commit → chốt mọi tệp kể cả trí nhớ, check một lượt, rồi tách commit trên đúng cây đó; không tự push.
+- Khi tôi và vai khác đã thống nhất mà chưa ai mở mã hay đo → đưa chủ màn vấn đề kèm ý thô để bác, rồi mới viết phương án (Compare 23/12).
+- Khi cây có việc chưa commit → hỏi người điều phối có bản sao ở chỗ khác chưa, sau mỗi mốc ĐẠT (24/12 thư mục bị xoá nhầm, dựng lại hơn một giờ).
+- Khi ghi vào repo → repo CÔNG KHAI: không chi tiết lỗi chưa vá, kể cả trong trí nhớ.
+- Khi báo cáo có dòng «Hỏi <vai>» → đưa nguyên văn cho người điều phối, không trả lời hộ; vai đó chưa trả lời thì chưa cho viết mã phần ấy.
 
 ## Chỉ mục
-- quyet-dinh.md: câu Authority còn hiệu lực (PROD, phát hành, cách làm việc).
-- doi-hinh.md: cặp màn đổi cùng, thói quen chủ, chia việc chung worktree.
-- tu-choi.md: yêu cầu đã từ chối hoặc bỏ.
-- van-hanh.md: cổng/test/shield, git/PR, Mac.
-- nhat-ky.md: hàng chờ ghi thô; gộp khi quá 30 dòng.
+- Sắp đề xuất, sắp nhờ Authority làm gì, soạn đề retro, hay vừa bị nói là hiểu sai → so-va-cham.md
+- Sắp chốt một kết luận, sắp cắt việc, hay thấy mọi người đồng ý nhanh quá → goc-nhin.md
+- Sắp hỏi, sắp đề xuất, hay lời Authority có vẻ trái điều cũ → quyet-dinh.md
+- Chia việc cho nhiều chủ, lập hay gộp Plan, gỡ trang hoặc tệp, review → doi-hinh.md
+- Yêu cầu nghe quen → tu-choi.md
+- Chạy cổng, cấp mã AC/FR, commit, mở PR, phát hành → van-hanh.md
+- Việc nhỏ còn nợ, lỗi cũ → docs/prds/tech-debt.md
+- Gặp lại máy .203, mac-check.sh, đăng nhập GitLab trong SSH, viết lại lịch sử git → thu-vien.md
 
 ## Đang dở
-- 2026-12-15 [storm] AC-653..662 xong trên feat/frost-tuyet-set (a106232), chưa push; chưa kiểm WKWebView, xterm phiên thật, preview Setup trên Mac.
-- 2026-12-15 [storm] Nợ nhỏ của setup: chú thích cũ setup.js:386 (detail «không liệt kê»).
-- 2026-12-14 [ky-chung-chi] Chờ Authority: tạo chứng chỉ thật (CONTRIBUTING §5), ghim app/ky-chung-chi.sha1, kiểm tay FDA bằng GIU=1.
-- 2026-12-15 [?] feat/bao-ban-moi-ssh-claude-nguy (AC-633..640) đã gộp vào release/2.3.0 và build jig-fork chưa.
-- 2026-12-15 chu kiem trên main: mồ côi app/ky-chung-chi.sha1, mẫu rỗng nguon/api/**, LỆCH AGENT loi/vo/setup (cần chu.py sinh, hỏi Authority).
-- 2026-12-02 Tệp mồ côi chờ Authority giao chủ (đề xuất loi): .sas-jig/shield/mac.py, bo_do.py, tests/do_may.py (vẫn mồ côi 15-12).
-- 2026-12-02 [hieu-nang] Lỗ của cho, chưa mở AC: approve từ Waiting (man/cho/cau/mr.py:65) không gl.drop_pages() → ngăn kéo Git cũ tới 60 s.
-- 2026-12-02 [argo-lo] Lỗ của vo, chưa mở AC: toast đã đóng còn trong DOM 220 ms, ppToast coi như còn hiện → lần từ chối kế không có toast.
-- 2026-12-08 [AC-392] Nợ test Midnight: AC-197/200/202 env nhớ theo workspace, AC-207 khác Project, FR-107 Ask Claude DOM, FR-110 tab Files.
-- 2026-12-02 [?] Route chết sau Midnight: /phien-prod/ve-thap (loi), /thay-doi + bí danh /cho-duyet,/duyet* (cho); /thay-doi còn trong man/cho/cau.
-- 2026-12-03 [?] Test Rebuild UAT chờ duyệt (jenkins) để sau.
-- 2026-12-02 [argo-lo] vo + cho: test AC-332 (.selbar) bám token .ch-bar của Waiting; Waiting đổi .ch-bar thì test khung đỏ.
-- 2026-12-02 [argo-lo] Argo + vo: action trên PROD của Argo dựa vào ui/chung.js (ppTuChoi, ppKiemNghi) và JIG.toast; Argo cố ý im khi can_phien_prod → lỗi phải sửa ở vo.
-- 2026-12-02 [argo-lo] Đăng ký đơn vị vào units.toml lúc lập Plan làm P-FIT-J-DO (shield check) đỏ cho tới khi test của từng AC chấm mã; báo trước cho phiên LÀM. shield check chạy ~4-5 phút.
-- 2026-12-02 [secret-prod] ClassForMe không có PROD ở Secrets: khoá vòng Setup (chỉ vẽ env Project) ↔ Secrets (cần gán PROD). Authority chọn B (Setup luôn có hàng PROD, AC-334) + AC-333 (Hold to reveal luôn phản hồi); không làm A (Secrets luôn có PROD).
-- 2026-12-02 Authority: chạy test trên Mac, không trên .203. shield check --cmd "bash mac-check.sh <chủ-AC>" (rsync worktree → Mac ~/jig-check/<nhãn>, zsh -lc make check; Mac có node 26, python 3.14 qua login shell). Script đang ở scratchpad phiên 2acffa04 — nên đưa vào tools/ (chủ jig-svc-loi) cho bền.
-- 2026-12-02 make check trên Mac dừng ở tests/do_may.py (mồ côi, ca AC-170 «không có brew» hỏng vì Mac có brew thật) → chưa dùng Mac làm cổng shield check; test lẻ và e2e thì chạy Mac.
-- 2026-12-02 tests/do_may.py:225 (ca AC-170 «không có brew») trên Mac gọi install_aws thật → pip thật (python Homebrew không có boto3); trên .203 xanh nhờ dict giả. Đề xuất sửa cỡ S (giả has_boto3, _start_install, fresh không aws); tệp mồ côi, chờ Authority chọn chủ (gần Setup).
-- 2026-12-02 Nhiều chủ cùng worktree: shield check của chủ này thấy test dở của chủ kia (vd AC-334 thấy argo_lo AC-320 đang viết đỏ). Lần sau cân nhắc worktree riêng mỗi chủ khi chạy song song.
-- 2026-12-02 [test-mac] Authority gật sửa tests/do_may.py (AC-335, giao jig-svc-setup dù tệp mồ côi).
-- 2026-12-02 [test-mac] AC-335 xong (7474bc3c): make -k check trên Mac sạch ngoài P-FIT-J-DO đơn vị chưa làm → từ AC-322 cổng shield check chạy Mac qua --cmd mac-check.sh. do_1_1_mac và mac.py tự ssh, chạy thẳng từ .203.
-- 2026-12-02 [ssh-cong] Authority «có làm luôn đi»: duyệt PRD+Plan+Stack Ports SSH cùng lúc (AC-336..338, gồm số cổng trên hàng tab M-S14).
-- 2026-12-02 Test chập chờn gặp trong make check: tests/ssh_giu.py (AC-114), tests/argo_log.py (AC-259, tên tệp log theo phút) — chạy lẻ xanh; chưa mở AC sửa.
-- 2026-12-02 [ssh-cong] AC-338: trang hỏi /ssh/cong kiem=1 mỗi 15 giây khi Host có tunnel → tunnel «Every time» tự mở lại ~3 giây sau khi master chết (trước chỉ khi Phiên nối lại). Báo Authority.
-- 2026-12-02 [argo-lo] Ghi chú cho vo (chưa mở AC): toast Sign in đã đóng còn trong DOM 220 ms (lớp out), ppToast coi như còn hiện → lần từ chối mới trong khoảng đó không có toast.
-- 2026-12-02 Phiên LÀM để lại vòng chờ `until ! pgrep -f "<lệnh>"` tự khớp chính nó → lặp mãi (5 cái, ~3 giờ). Cuối đợt dọn; dặn chủ dùng run_in_background thay vòng pgrep.
-- 2026-12-02 [đóng] 20 AC (319..338) xong, shield check Mac xanh, chu kiem sạch, deploy xong; còn giao/ky chờ Authority thử thật; chưa push.
-- 2026-12-02 [secret-loc] Lọc env Secrets: Authority chọn áp cả Secrets+Matrix+Files, chọn MỘT env (không chip nhiều); duyệt PRD+Plan+Stack cùng lúc. AC-339..341, M-SM12 (từ 03/12 là M-SM15).
-- 2026-12-02 Mac có 2 ws chứa Project classforme: e1c39cf9 «CFM» (PROD=aeh-prod-saas) và cc346573 «ACN» (chưa gán PROD). Người dùng hay nhầm ws vì Secrets chỉ ghi tên Project.
-- 2026-12-02 [tool] .sas-jig/shield/mac.py e2e chỉ nhận tests/e2e_*; e2e của màn ở man/*/tests/ không ghi biên bản được. mac.py MỒ CÔI (không chủ) — chờ Authority giao (đề xuất jig-svc-loi).
-- 2026-12-02 [jk-tag] Authority «làm luôn. không cần test» cho AC-342: bỏ e2e, đo 1:1, shield check cả cây; chỉ biên lai. «làm xong tôi tự test luôn». Push nhánh jig-2.0.1 tới 5b7ef325 theo lời Authority.
-- 2026-12-02 [route-mo-coi] Quét route cầu mất người gọi sau Midnight (so 80ccd900^ với HEAD): 14 nghi, 1 hồi quy thật (/tags Jenkins → AC-342); còn lại chủ ý (FR-176, Q-M3, Q-M8, M-ST4). Route chết: /phien-prod/ve-thap (loi), /thay-doi + bí danh /cho-duyet,/duyet* (cho). Bộ quét chuỗi bỏ sót ui/chung.js nạp qua __CHUNG__ và Swift appendingPathComponent.
-- 2026-12-02 [2.0.2] Authority «oke build»: bump 2.0.2 (03c822ee), dmg ~/Downloads/Jig-2.0.2.dmg trên Mac, vượt cổng phat-hanh (thiếu giao/ky, Authority tự test). Không PR, không gửi .jigupdate. Hook guard_chu không tính câu trả lời qua AskUserQuestion là duyệt → hỏi duyệt LÀM bằng lời thường.
-- 2026-12-02 [jk-rebuild] Authority «làm hết đi»: Rebuild giữ param gốc (AC-343) + sửa param trong hộp (AC-344). Không phải hồi quy Midnight; FR-184 thiết kế Rebuild như Trigger cùng tag.
-- 2026-12-02 [hieu-nang] Authority «làm cả phần hiệu năng đi» (AC-345..349). Q2 không trả lời rõ → lead chọn AC-349 chỉ bật cho khoá tự khai (MR Git), màn khác giữ cũ. Nghẽn là GitLab N+1 + moi=1, không phải cầu.
-- 2026-12-02 [hieu-nang] Nhiều chủ cùng worktree: `git commit -- <tệp>` lấy CẢ tệp → loi (AC-349) gói nhầm hunk AC-347 của git trong nguon/gitlab/client.py (9febbb88). Khi hai chủ có thể cùng chạm một tệp, xếp tuần tự hoặc dặn `git add -p`.
-- 2026-12-02 [tool] .sas-jig/shield/bo_do.py:113 TEP_DO chỉ bắt receipt `tests/…` đứng đầu/ sau khoảng trắng → receipt `man/<màn>/tests/x.py` bị P-FIT-J-DO báo "không chạy tệp test nào" (lọt nếu tên có chữ `.test.`). Gặp ở AC-346/347. bo_do.py, mac.py MỒ CÔI → chờ Authority giao (đề xuất jig-svc-loi).
-- 2026-12-02 [hieu-nang] Lỗ cho jig-svc-cho: approve từ Waiting (man/cho/cau/mr.py:65) chỉ xoá đệm "mr", không gl.drop_pages() → ngăn kéo Git cũ tới 60 s. Chưa mở AC.
-- 2026-12-02 [sm-them] Authority: hộp Add missing fields hiện THẲNG giá trị nguồn, đọc NGAY khi mở hộp (chấp nhận N dòng reveal trong Activity). AC-350, AC-351 (gộp lỗi data-i).
-- 2026-12-02 [2.0.3] Authority «phát hành đi»: 2.0.3 (a6035384), dmg ~/Downloads/Jig-2.0.3.dmg trên Mac, vượt cổng như 2.0.2. Không PR.
-- 2026-12-02 PR #27 jig-2.0.1 → v2 (2.0.2 + 2.0.3, 75 commit). Remote là GitHub, base v2 (2.0.1 đã ở v2). Không tự merge.
-- 2026-12-03 [jig-app] Mã §9 trùng với PR của khoalevan → bên mình đổi: M-J12→M-J13 (ô tag), M-SM12→M-SM15 (lọc env), M-ST15 AC-334 → bỏ hẳn (form PR #5 thay). Bản nội bộ cũng đã đổi theo (đem về 03/12).
-- 2026-12-03 [jig-app] Authority: hàng PROD form workspace liệt kê mọi profile; bỏ Hold to reveal (AC-333) theo PR #7; giữ bộ chọn env có All (AC-339..341); /sm/so-env ghi một dòng Activity mỗi lần so. Để SAU: chốt PROD cho chép field thường từ PROD (sm.py:588) và /sm/truong (sm.py:503); test Rebuild UAT chờ duyệt (jenkins).
-- 2026-12-03 [jig-app] Danh tính: commit cho jig-app dùng hphuong219 <77042020+hphuong219@users.noreply.github.com> (đặt ở .git/config của jig-app); global máy là người khác, factory-agent là email nội bộ — không để lọt. Hook guard_commit chặn cả `git merge` không có -m mã đơn vị.
-- 2026-12-03 [jig-app] PR #8 sync-2.0.3 → main (2.0.3 + PR #5–#7, đóng #6 #7 khi merge). e2e_sm_hold_wk/e2e_sm_loc_wk chưa viết lại (đỏ); hook guard_twin chặn Edit trong jig-app/ — classifier không cho lead ghi dòng twin vào context/DECISIONS.md; Authority tự ghi hoặc dời jig-app ra ngoài. filter-branch: dùng `-- nhánh ^main`, đừng dùng khoảng có main (mất chữ ký, đổi hash).
-- 2026-12-03 [2.1.0] Authority «phát hành 2.1.0»: eda3b3c4, dmg ~/Downloads/Jig-2.1.0.dmg trên Mac, vượt cổng giao/ky như 2.0.2. jig-app: PR #8 Authority squash 148f643 lúc 02:23 (trước khi lead đẩy thêm) → phần còn lại ở PR #9 (nhánh jig-2.1.0). Trước khi đẩy thêm vào PR, kiểm PR còn mở không.
-- 2026-12-08 [bo-phien-prod] Ở jig-app không có ../shield/chu.py; dùng ../factory-agent/shield/chu.py --goc . (ai/kiem). cau/prod_session.py và cau/confirm.py thuộc jig-svc-setup (không phải loi). Mọi test phiên PROD ở tests/ mồ côi.
-- 2026-12-08 [bo-phien-prod] Q-A: token sẵn sàng mà không đọc được quyền theo mục → nút BẬT kèm «Permission not checked», học từ 403 đầu (tắt mục đó + Activity).
-- 2026-12-08 [bo-phien-prod] Q-B: KHÔNG spike PROD. Phiên lead chỉ implement + review code, «không chạy gì»; Authority tự chạy thử ở TEST ở phiên khác. Plan phải có mục việc Authority cần thử thật.
-- 2026-12-08 [bo-phien-prod] Q-C API: chỉ tắt request dùng Keycloak; mã nhớ/Touch ID thay gõ mã PROD (gõ PROD vẫn bắt); luồng toàn GET ở PROD vẫn hỏi.
-- 2026-12-08 [bo-phien-prod] Q-D: field thường PROD chép được sau khi Show; bỏ trang Secrets 1.22 /secret?cu=1 (AC-392).
-- 2026-12-08 [bo-phien-prod] Q-E: PREPROD trên cụm PROD không trần 5 app («để full»), dù gõ «PROD» và kiểm token PROD.
-- 2026-12-08 [bo-phien-prod] Q-F: route duyệt cũ /duyet* (Waiting) từ chối build PROD.
-- 2026-12-08 [bo-phien-prod] Q-G: về env thấp mặc định BẬT 15 phút; chu.toml thêm cau/prod_access.py (setup), nguon/api/** (api). Test giao chủ qua man/*/tests/TESTS và tests/LOI, không qua chu.toml (tests/** ở ngoai). Q1 DUYỆT.
-- 2026-12-08 [bo-phien-prod] Phiên song song cfm-devops-console-4d làm hiệu năng (11 AC) ở worktree jig-app-tang-toc, nhánh perf/tang-toc-2026-12-08 từ main 7f9388d; trùng tệp sm_boto, midnight(secret), jenkins_cfm, board/cho.js, connections, activity, shell.html, setup.js, api.js. Đã hẹn: họ merge trước, lead rebase trước LÀM.
-- 2026-12-08 [AC-362..394] Plan bỏ phiên PROD gộp 8/8; units AC-355..394 đã khai (có khóa `after`); AC-367a→AC-393, Fill tách AC-394; đường găng là chuỗi Secrets 9 AC tuần tự.
-- 2026-12-08 [AC-364] Lead chốt hợp đồng prod_access: register(nguon, fn, nen=True, quen=None), fn(ws), thêm peek(); kiem_lai giữ trạng thái cũ; Jenkins→Waiting dùng cum_loi.prod; Refresh giữ mục học từ 403 10 phút.
-- 2026-12-08 [plan] Chủ hay đoán tên khóa của chủ khác (cho đoán loi["jenkins_prod"]); lúc gộp phải đối chiếu bên phát.
-- 2026-12-08 [Q2] Authority duyệt Plan + Stack bỏ phiên PROD; phiên LÀM được chạy test đơn vị cục bộ (make check, node --test, test Python giả), không chạy app/e2e/hệ thật.
-- 2026-12-08 [Q2-2] Waiting: build PROD quyền null được tick sẵn khi «chọn tất cả» (403 thì học).
-- 2026-12-08 [Q2-3] Argo: không thêm cột quyền (lệch prototype có chủ ý), lý do hiện cạnh nút.
-- 2026-12-08 [Q2-4] Authority chọn b2 «không chặn gì»: bỏ chốt D-79 phần Secrets không chép/gợi ý value PROD; chỉ giữ che mặc định + Show. AC-385 viết lại.
-- 2026-12-08 [Q2-5] Fill PROD giữ «skipped: same value already»: route so value ở cầu (AC-394), value không về trang.
-- 2026-12-08 [AC-355..394] Khai trước đơn vị chưa có test làm P-FIT-J-DO đỏ, guard_commit chặn mọi commit: chỉ khai vào units.toml lúc giao LÀM (chờ ở units-cho.toml). Receipt chỉ ghi tệp test có chấm mã AC.
-- 2026-12-08 [bo-phien-prod] Authority: rebase lên perf/tang-toc-2026-12-08, PR #17 vào nhánh đó; sau lượt đó KHÔNG chạy make check nữa, test do phiên khác làm.
-- 2026-12-08 [AC-392] Gỡ một trang kéo theo receipt AC cũ trỏ tệp test đã xoá và test chung trong tests/*.test.cjs: trước khi giao, rg tên tệp/hằng bị gỡ trong .shield/units.toml và tests/ để đưa sẵn vào scope (AC-392 phải mở scope 3 lần).
-- 2026-12-08 [AC-392] Còn nợ test Midnight: AC-197/200/202 env nhớ theo workspace (cần AC trước), AC-207 khác Project, FR-107 Ask Claude DOM, FR-110 tab Files. AC-184 mã nhớ hết lý do (Q-M2).
-- 2026-12-14 [ky-chung-chi] Authority «đồng ý cả 7»: chứng chỉ tự ký «Jig Release Signing» (không OU, 20 năm) tạo tay trên Mac phát hành, keychain riêng jig-ky, fork/--kiem ad-hoc, CI không ký, bản chuyển 2.2.2 từ refs/tags/v2.2.1, Chrome Safe Storage hỏi mỗi bản thì chấp nhận. AC-625..629.
-- 2026-12-14 Mã AC/FR: kiểm cả `git log --all` và origin/main trước khi cấp (main local có thể cũ; AC-362..367 suýt trùng). Lần này: AC-625..629, FR-293..298.
-- 2026-12-14 Danh tính commit jig-app: .git/config KHÔNG còn user.email → dùng `git -c user.name="Hoàng Phương" -c user.email=77042020+hphuong219@users.noreply.github.com`. Tên `v2.2.0` vừa là tag vừa là nhánh → dùng refs/tags/.
-- 2026-12-14 [ky-chung-chi] AC-625..629 xong trên v2.2.2, PR #27 (không merge). Chờ Authority: tạo chứng chỉ thật (CONTRIBUTING §5), ghim app/ky-chung-chi.sha1, kiểm tay FDA bằng GIU=1. make check đỏ chỉ do FR-125 có sẵn (PR #26). sj_dau báo «e2e chưa chạy» cho tests/*.sh dù chạy thật (không có biên bản mac.py).
-- 2026-12-15 [bao-ban-moi] Authority lật D-91 (thay bằng D-121): kiểm nền appcast theo MỐC 08:00/12:00/17:30 giờ máy, hộp Sparkle chuẩn, không tự tải/cài, không ô tắt Setup, không nút shell. AC-633..637, FR-299.
-- 2026-12-15 [bao-ban-moi] Q1 «theo đề xuất»: lỗi mạng thử lại ≤3 lần khi thức/kích hoạt; Jig ở nền thì hộp hiện khi quay lại; bấm tay tính là đã kiểm.
-- 2026-12-15 [ssh-claude-nguy] Authority: «Chỉ làm trong màn SSH… không có mtrg prod» → D-122: không chặn PROD, không gõ env, không Ask Claude, không 1.22. AC-639/640, FR-300.
-- 2026-12-15 Hook guard_chu chỉ nhận nhãn XÉT / LÀM MỘT AC → không gọi chủ ở kiểu LẬP PLAN được; ghi nhãn XÉT cho việc Plan bị classifier chặn. Lead tự lập Plan từ báo cáo XÉT (có tệp:dòng).
-- 2026-12-15 [bao-ban-moi][ssh-claude-nguy] Authority «theo đề xuất»: S-a chỉ nhật ký cầu, S-b menu chuột phải nút [data-claude]; Q2 cả hai duyệt. Nhánh feat/bao-ban-moi-ssh-claude-nguy.
-- 2026-12-15 [ssh-gitlab-login] Yêu cầu tự gitlab-login khi mở tab SSH; PRD ở docs/prds/prd-jig-ssh-gitlab-login-2026-12-15, chờ Authority chọn phương án.
-- 2026-12-15 Authority (qua jig-app-ad): gộp feat/bao-ban-moi-ssh-claude-nguy vào release/2.3.0 khi xong rồi build jig-fork; nhắn jig-app-ad «sẵn sàng gộp» + commit cuối. Xung đột duy nhất man/ssh/tests/TESTS (giữ cả hai).
-- 2026-12-15 Authority chọn (a): bo_do TEP_DO nhận đuôi .swift (test Swift cắt khối như tests/moc_kiem.swift).
-- 2026-12-15 [đóng] AC-633..640 xong trên feat/bao-ban-moi-ssh-claude-nguy, shield check xanh; e2e chạy thẳng trên Mac (không biên bản mac.py). Fork chỉ bat_bien + Authority thử tay.
-- 2026-12-15 [ssh-gitlab-login] PRD viết lại ở worktree ~/projects/phuonglh/jig-app-gitlab-login (nhánh feat/ssh-gitlab-login từ origin/main d5c892d) từ XÉT ssh + gitlab-login-mo-ta.md. Q1 revoke chỉ khi kill phiên; Q2 update-environment theo phiên (không -g); Q3 mượn ≥10 phút; Q4 login hỏng không chạy claude; Q5 định dạng theo mo-ta; Q6 AC-648 chỉ test; Q7 không chỉ báo login tay; không Activity. AC-641..649 một chủ (ssh), tuần tự 641→642→645→644→643→647→648→646→649. Authority «Đi Plan → giao LÀM»: coi là duyệt Plan.
-- 2026-12-15 [ssh-gitlab-login] AC-642 (d826883): token vào phiên mới = new-session trước khi có token (server -L jig chép env client vào -g lúc khởi động), rồi set-option -t =n: update-environment + attach kèm env + respawn-pane -k. Nợ: tests/ssh_giu.py (mồ côi) chạy ngoài Claude trên .203 sẽ gọi /usr/local/bin/gitlab-login THẬT; tests/tach_cau.py đỏ có sẵn (commit b1f37e6 không có trong repo).
-- 2026-12-15 [gitlab-login] AC-645 xong (c696a82). Với AC-643: «Sign in again» gõ trong tmux trên Host, mốc không về Mac (set-titles off, pha đã đóng), nên nút Open GitLab phải lấy kết quả theo đường khác (ví dụ cầu đọc qua `chay`). Với AC-649: tmux server thử phải lọc CLAUDECODE khỏi env.
-- 2026-12-15 [gitlab-login] Authority: chủ màn KHÔNG chạy test (cả test hẹp/receipt) — chỉ viết mã + test rồi commit; Authority tự chạy. Ghi rõ điều này trong mọi lời giao LÀM.
-- 2026-12-15 [gitlab-login] Authority duyệt: Host không có lệnh gitlab-login (hoặc có CLAUDECODE) thì tab Claude vẫn gõ claude như cũ (AC-644, e1f4a59).
-- 2026-12-15 [gitlab-login] Authority duyệt: chỉ báo «GitLab sign-in expired» hiện cả ở tab mới (AC-643); Host không tmux thì tab chết kiểu nào cũng logout token riêng của tab (AC-647).
-- 2026-12-15 [gitlab-login] sj_dau.py AC-n tự chạy receipt nếu thiếu --khong-chay; khi Authority cấm chạy test phải dặn chủ dùng --khong-chay. Phiên 646 và 649 đều lỡ chạy một lần.
-- 2026-12-15 [gitlab-login] Authority chọn A: mở AC-667 để token từ Sign in again vào env phiên, End on Host thu hồi được. (AC-653..662 đã dùng cho Storm.)
-- 2026-12-15 [gitlab-login] Authority: AC-667 tạm để nợ (đã gỡ khỏi units.toml, PRD ghi NỢ); push nhánh.
-- 2026-12-15 [gitlab-login] Chuyển AC-641..649 sang feat/ssh-gitlab-login-2.4.1 (từ release/2.4.1) bằng cherry-pick; mã nợ «Sign in again» đổi AC-663→AC-667 vì AC-663 là của Storm trên main.
-- 2026-12-15 [gitlab-login] Vòng 2: Authority bỏ tự login khi mở tab, thay bằng nút; chọn theo đề xuất Q1–Q6 (Q1=A chạy lại lệnh tab có pha login; mượn im lặng giữ; bỏ công tắc; tab Claude gõ ngay; ghép ?user_code=; AC-674 trước). AC-672..675.
-- 2026-12-15 [gitlab-login] Authority thử tay: …/oauth/device?user_code=ABCD trên GitLab này TỰ ĐIỀN ô mã → ghép ?user_code= dùng được (D-G18, AC-674).
-- 2026-12-15 [gitlab-login] Vòng 2 xong AC-674/672/673/675 (1d87441). Chủ ssh dựng được e2e Linux trong scratchpad (sshd không root) — e2e chạy được trên .203. pty_cau AC-186 chập chờn dưới bash 3.2 có sẵn từ 2.4.0, chưa dò.
+Tờ `../retro-ban-goc/cho-authority.md` (ngoài repo) giữ chi tiết, câu hỏi và lời giao. «#n» là số trong tờ. Authority trả lời 24/12: «theo đề nghị hết».
+
+Chờ trả lời, nghe rồi thì xoá:
+- 2026-12-24 AC-773, 774, 786, 787, 790 (Merge ở Waiting và Git) phải ra cùng một bản; tất cả chưa kiểm WebKit và GitLab thật.
+- 2026-12-24 ĐẠT đủ 13 AC (773 tới 780, 786, 787, 789 tới 791), đã khai units.toml và PRD. Kế tiếp: shield check, tổng kết; ra bản rồi thì điền «Số đo».
+- 2026-12-24 Chờ Authority chạy lệnh đo #2 (gửi 10:42, gửi lại chiều 24/12). Có số thì chuyển nguyên văn cho Secrets.
+- 2026-12-24 Chờ Authority tự tay: #8 đưa 2.4.7 vào main; #11 tên người ký; #12 ký 7 AC; #16 chép thư mục shield; #17 e2e trên Mac; #18 chụp màn Jenkins PROD.
+- 2026-12-24 Chờ cả 2.4.8 xong: tổng kết cho Authority, kèm #30, AC-788, AC-128/129, sự cố tmux 13:44, bản macOS cần cập nhật, và những gì chưa kiểm trên Mac.
+- 2026-12-24 Chờ Authority: trong nhóm GitLab có hai repo nào trùng tên mà khác nhóm con không.
+- 2026-12-24 Ghi trí nhớ sau lượt check cuối là check mất hiệu lực (AC-782 chưa áp): retro ghi trước lượt đó, hoặc ghi ngoài repo.
+- 2026-12-24 Chờ Authority: «không cần commit» là cho bỏ qua hay đừng commit (người điều phối đã hỏi). Chưa rõ thì vẫn không commit.
+- Nháp để ở `../../jig-nhap/lead/`, không để gì của Jig ngoài thư mục chung (Authority 24/12).
+
+Đã hẹn (2.4.8 đã chốt phạm vi: lỗi mới mặc định sang 2.4.9, trừ mất dữ liệu, nhầm đích hay lộ secret, và phải cỡ S):
+- 2.4.8 → #1 cùng #26; #3; #6 phần Setup; #7; #27. Việc công cụ: test chập chờn.
+- 2.4.8, lead: #5 và tech-debt.md đã sửa trong cây 24/12, CHƯA commit; đoạn gỡ ở `../retro-ban-goc/go-khoi-repo.md`. PRD của bản: docs/prds/prd-jig-dung-doi-tuong-2026-12-24.
+- Sau khi commit 2.4.8, commit riêng → #15 (AC-782) và hook hot-fix (AC-783, QC sửa năm chỗ trước). Trước đó đừng hứa làn hot-fix.
+- 2.4.9, xếp đầu → #2, màn Secrets phải chờ: lời than thật của Authority, làm ngay khi có số đo.
+- 2.4.9 → #14 (AC-784), #30, #31, #23, #29, #28, #4, trường `duong` của Jenkins, số đếm ở menu workspace, bản đồ test, phần còn lại của #6; mọi dòng «Hẹn 2.4.9» trong tech-debt.md.
+- Khi có thư mục shield (#16) → sửa khuôn vai cho khớp CLAUDE.md, thêm jig-svc-ba, bỏ `nguon/api/**`, rồi sinh lại.

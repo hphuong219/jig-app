@@ -79,6 +79,16 @@ def repo_of(m: dict, r: str) -> str:
     return r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m.get("project_id"))
 
 
+def pipe_status(ct: dict) -> str | None:
+    """AC-787: trạng thái head pipeline từ CHI TIẾT của một MR; None là không đọc được. GitLab không trả trường head_pipeline khi tài khoản không được xem pipeline
+    (docs.gitlab.com/api/merge_requests: «Exposed only if the current user can view pipelines»). Danh sách MR không bao giờ có trường này: đừng gọi với hàng của danh sách.
+    vd {"head_pipeline": {"status": "failed"}} → "failed"; {"head_pipeline": None} → "" (MR không có pipeline); {} hay {"head_pipeline": {"id": 9}} → None"""
+    if "head_pipeline" not in ct:
+        return None
+    hp = ct["head_pipeline"]
+    return hp.get("status") or None if hp else ""
+
+
 def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None = None, threads: bool = True) -> dict:
     """Một hàng của bảng MR. Chi tiết (pipeline, trạng thái merge, quyền) và /approvals đọc riêng; MR đang mở đọc thêm discussions (thread, note MARK).
     Đọc chi tiết lỗi thì vẫn có hàng nhưng không cho duyệt, không cho merge (như jenkins_cfm.mr_one).
@@ -105,7 +115,7 @@ def row(gl, m: dict, r: str = "", detail: dict | None = None, pre: dict | None =
         return {**found, "pipeline": "", "pipeline_id": None, "nguoi_duyet": [], "nguoi_duyet_user": [], "can": 0, "da_duyet": False, "duoc": False, "gop": "", "quyen_gop": False, "loi": e.code}
     by = [x.get("user") or {} for x in ap.get("approved_by") or []]
     hp = ct.get("head_pipeline") or {}
-    found.update(pipeline=hp.get("status") or "", pipeline_id=pl_id(hp.get("id")), nguoi_duyet=[u.get("name") or u.get("username") or "" for u in by],
+    found.update(pipeline=pipe_status(ct), pipeline_id=pl_id(hp.get("id")), nguoi_duyet=[u.get("name") or u.get("username") or "" for u in by],
                  nguoi_duyet_user=[u.get("username") or "" for u in by], can=ap.get("approvals_required") or 0, da_duyet=bool(ap.get("user_has_approved")),
                  duoc=ap.get("user_can_approve"), gop=ct.get("detailed_merge_status") or ct.get("merge_status") or "", quyen_gop=bool((ct.get("user") or {}).get("can_merge")),
                  squash=bool(ct.get("squash", m.get("squash"))), xoa_nhanh=bool(ct.get("force_remove_source_branch", m.get("force_remove_source_branch"))))

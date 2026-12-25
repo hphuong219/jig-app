@@ -1,22 +1,52 @@
-- 2026-12-21 [thu] Mac không có `timeout`/`gtimeout`; đo giây bằng python3 -c time.time() quanh lệnh.
-- 2026-12-21 [thu] Falsifier: `git archive HEAD | tar -x -C <scratchpad>/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x (G = parents[3]).
-- 2026-12-21 [thu] Test cầu: vá hàm Python trong tiến trình (argo_sso.fetch_json, keychain.put) rẻ hơn server giả; 2 Project qua du_an.write + du_an.scope.
-- 2026-12-21 [thu] Cây có diff chưa commit của AC khác: dựng bản nháp bằng rsync cây làm việc (--exclude .git) vào thư mục MỚI trong scratchpad; guard chặn rm -rf $BIEN.
-- 2026-12-21 [thu] Ca «không gộp lượt đang bay»: giữ lượt A ở Event, chạy B, tb.join(3) — chỉ tốn giây khi đỏ; man/secret/tests/sm_midnight.py ~44 s.
-- 2026-12-21 [AC-734] Khi cây có mã AC khác chưa commit: rsync cây làm việc (bỏ .git, .claude) sang scratchpad, chỉ thay tệp của AC bằng `git show <sha>:`; cô lập đúng một AC.
-- 2026-12-21 [AC-734] Ca «X xảy ra lúc con đang chạy»: cho con giả (argo.child vá) gọi X ngay bên trong → tất định, không cần Event; Event chỉ khi cần 2 lượt song song (single_flight).
-- 2026-12-21 [AC-735] Mở rộng một tệp test cho AC kế tiếp cùng cơ chế: thêm biến nhãn AC cho check(); bien_lai đếm dòng ok mang đúng mã nên hai receipt dùng chung tệp được.
-- 2026-12-21 [check] Runner receipt: scratchpad/check-2026-12-21/chay.py (units sau mốc «# --- PRD giảm gọi», timeout 600 s, log_<AC>.txt, ket_qua.tsv). Receipt đợt ≈ 10 phút; make check trên Mac chạy -j1 (make 3.x) ≈ 8 phút.
-- 2026-12-21 [AC-736] Test tooling sj_dau/mac.py: repo git tạm + biên bản ghi bằng mac.ghi(chup_ma); biên bản giao cần khoá so_tep (buoc_giao đọc). Test .py mới ở tests/ phải có dòng trong tests/LOI (ranh_gioi).
-- 2026-12-22 [thu] zsh không tách từ $T: dùng ${=T} khi truyền danh sách test; diff -r cả cây trong scratchpad chậm >2 phút — so riêng tệp.
-- 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có dòng `// GHEP: app/main.swift <khối>` chạy qua bien_lai (tự dịch, ~3 s); falsifier = cây nháp chỉ app/, tools/bien_lai.py, tests/<x>.swift.
-- 2026-12-22 [thu] Typecheck cả main.swift: swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 -F ~/.cache/jig/sparkle-2.10.1 app/main.swift (1,4 s).
-- 2026-12-22 [check] Chạy cổng dài bằng `caffeinate -i python3 .shield/core/shield.py check`; đừng nối lệnh sau nó, mã thoát của task nền sẽ là của lệnh cuối.
-- 2026-12-22 [AC-752] wk_tab.swift: cho <ms> <js>, chay <sh>; dựng -D CHON thì có chon <thư mục>, tha <đường> <js ra "x,y"> (kéo thả qua NSDraggingInfo giả). Mẫu: tests/e2e_ssh_len_thu_muc_wk.sh, cổng 8771.
-- 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: config.SSH_TIMEOUT = 4 rồi ssh_open; «qua mốc cũ» bằng tmux run-shell -b -d. Mẫu: man/ssh/tests/ssh_han_phien.py.
-- 2026-12-22 [thu] Đột biến song song: cp -Rc (APFS clone) mỗi biến thể một cây, 4 luồng; scratchpad/ac764/db.py, chay.py bọc HOME/TMUX_TMPDIR tạm.
-- 2026-12-22 [AC-765] WebKit cho cửa sổ tách: wk_tach.swift + e2e_thu.sh (THU_NHA=1, HOME tạm, CAU_SSH_HAN=25), mở bằng {tha,tin}, không qua trang chính. Mẫu scratchpad/ac765v2/{e2e.py,cay/tests/x765.*}.
-- 2026-12-22 [AC-768] Mã trước AC khi các AC trước chưa vào git: giữ bản rsync cây của lần KIỂM trước (ac764/goc), chép ra trước khi db.py đồng bộ lại.
-- 2026-12-22 [e2e] Lượt phát hành: HOME tạm (symlink .cache/jig, cfm-bmv/bug-sheet/node_modules/playwright-core → ~/.npm/_npx/9833c…), THU_NHA=1; Chrome headless riêng cổng 9222 --use-mock-keychain. Bản _npx/3d55… bị cụt.
-- 2026-12-22 [e2e] capnhat, pyc_mac cần HOME thật (app dùng NSHomeDirectory); sao lưu ~/Library/Caches/Jig/pyc quanh bài. capnhat_mang không Keychain: CA=402,403,404,406,633,634,636,638, ≈ 12 phút.
-- 2026-12-22 [phat-hanh] Sau commit bump, sj_dau phat-hanh lấy chính nó làm mốc: chạy --tu <commit bản trước>.
+# Cách chạy, xếp theo việc. Nháp và TMPDIR: `../../jig-nhap/qc/` tính từ gốc repo; không để gì của Jig ngoài thư mục chung đó
+
+## Dựng bản trước AC và đột biến
+- 2026-12-21 [thu] `git archive HEAD | tar -x -C ../../jig-nhap/qc/acNNN/x`, rồi `git show <sha> -- <tệp> | (cd x && patch -R -p1)`; chạy test từ trong x.
+- 2026-12-21 [AC-734] Cây có mã AC khác chưa vào git: rsync cây (bỏ .git, .claude) sang nháp, chỉ thay tệp của AC bằng `git show <sha>:`. Thư mục MỚI, đừng rm -rf $BIEN.
+- 2026-12-22 [AC-768] Các AC trước chưa vào git: giữ bản rsync của lần KIỂM trước làm mốc «trước AC».
+- 2026-12-22 [thu] Đột biến song song: mỗi biến thể một cây (Mac: cp -Rc), 4 luồng, HOME và TMUX_TMPDIR tạm. diff -r cả cây rất chậm: so riêng tệp.
+
+## Viết test rẻ
+- 2026-12-21 [thu] Test cầu: vá hàm Python trong tiến trình rẻ hơn server giả; hai Project qua du_an.write + du_an.scope.
+- 2026-12-21 [AC-734] «X xảy ra lúc con đang chạy»: cho con giả gọi X ngay bên trong; Event chỉ khi cần hai lượt song song.
+- 2026-12-21 [thu] «Không gộp lượt đang bay»: giữ lượt A ở Event, chạy B, join(3); chỉ tốn giây khi đỏ.
+- 2026-12-21 [AC-735] AC kế cùng cơ chế: thêm nhãn AC cho check() trong tệp test cũ; bien_lai đếm dòng ok mang đúng mã. Tệp không nhắc mã thì bien_lai từ chối.
+- 2026-12-21 [tang] Test .py dưới man/ khai trong TESTS tự vào make check; test ở tests/ cần dòng trong tests/LOI. ⟨đọc Makefile::KT_MAN, ranh_gioi.py⟩
+- 2026-12-22 [gia_ssh] Script Host: tests/gia_ssh.py chạy tại chỗ bằng sh, bash, dash, zsh, đếm lời gọi.
+- 2026-12-23 [AC-770] Dữ liệu thật cho Compare: mã đã kéo ở ~/.cache/fa-cau/nguon; hỏi chủ màn đường dẫn, đừng dựng đồ giả theo lời tả.
+- 2026-12-24 [AC-780] Thử bộ đọc mã JS: chạy mỗi mẫu hai bản, có và không có «;»; lượt đầu chỉ thử một bản nên xanh oan.
+- 2026-12-24 [AC-780] Bộ đọc mã: cắt cụt mẫu ở mọi vị trí và biến đổi ngẫu nhiên (seed cố định) bắt văng và treo, dưới 1 phút.
+
+## Test chập chờn
+- 2026-12-23 [AC-456] Tái hiện: 32 bản song song + 24 tiến trình đốt CPU, đúng bản Node của CI; ra trong 1 phút trên Mac. Máy dùng chung thì KHÔNG đốt CPU.
+- 2026-12-23 [retro] 5 lượt xanh chưa chứng gì: test đỏ 10% vẫn qua 5 lượt với xác suất 59%. Ghi số đỏ trên số lần chạy.
+
+## Check dài
+- 2026-12-22 [check] Mac: `caffeinate -i python3 .shield/core/shield.py check`, khoảng 13 phút; đừng nối lệnh sau, mã thoát sẽ là của lệnh cuối.
+- 2026-12-24 [check] Máy Linux: bản chép HEAD, HOME giả, CHECK_J=4 mất 229 s. PATH thêm thư mục node thật; biome thì `ln -s` tới gói npm, chép tệp là hỏng. Script: `../../jig-nhap/qc/check-248/chay.sh`.
+- 2026-12-24 [check] Lệnh quá 180 s bị chuyển xuống nền: chờ báo xong rồi mới chạy lệnh kế, kẻo hai lượt chồng nhau và cây đổi giữa check.
+- 2026-12-24 [check] TMPDIR để đường ngắn: socket tmux và ssh quá khoảng 104 ký tự là hỏng. co_lap cố ý dùng /tmp, tự xoá lúc thoát.
+- 2026-12-24 [thu] Trước khi xoá bản chép đủ cây cuối cùng: hỏi còn bản sao nào khác không. Cả cây từng mất chín phút sau khi tôi xoá một bản như vậy.
+- 2026-12-22 [check] Chạy lẻ do.py (vài giây) và phép tĩnh trước: bắt lỗi units.toml và luật tĩnh sớm, đỡ một lượt.
+- 2026-12-21 [check] make 3.x của Mac chạy tuần tự, dừng ở test đỏ đầu: test sau nó chưa chạy. ⟨đọc Makefile::SONG_CO⟩
+
+## Mac, Swift, WebKit, e2e
+- 2026-12-24 [tmux] TMUX_TMPDIR trỏ thư mục không có thì tmux lặng lẽ dùng socket thật ở /tmp. Tắt server thử theo đường `-S` như co_lap.py::_don.
+- 2026-12-24 [thu] Thư mục nháp đặt tên theo mã AC: nhiều phiên QC chạy cùng lúc. `export TMPDIR=…` thành dòng riêng trong script, đừng đặt ở đầu lệnh.
+- 2026-12-24 [an toàn] Dừng tiến trình theo PID mình đã mở, không lọc theo tên: lọc rộng giết cả việc khác. Phép đo dài thì ghi kết quả sau từng ca.
+- 2026-12-24 [AC-786] Đo trang nối cầu thật chung một đồng hồ giả: bộ đo `../../jig-nhap/qc/qc-c/ca` (cau_dong_ho2.py, trang5.js, do6.py). Con số phụ thuộc pha thì đo nhiều pha.
+- 2026-12-21 [mac] Mac không có timeout: bọc bằng python3 subprocess timeout=300; đo giây bằng time.time().
+- 2026-12-22 [AC-737] mac.py chạy tại chỗ trên Mac trừ khi đặt SAS_JIG_SSH hay SAS_JIG_MAC; biên bản có `may`. ⟨đọc mac.py::tai_cho⟩
+- 2026-12-22 [AC-762] Kiểm một vùng MARK của main.swift: tests/<x>.swift có `// GHEP: app/main.swift <khối>`, chạy qua bien_lai. ⟨đọc bien_lai.py::GHEP⟩
+- 2026-12-22 [AC-752] wk_tab.swift có lệnh cho, chay; dựng -D CHON thì thêm chon, tha. Mẫu: tests/e2e_ssh_len_thu_muc_wk.sh. ⟨đọc wk_tab.swift⟩
+- 2026-12-23 [AC-769] Trang SSH trên WebKit không cần sshd hay tmux: cầu trong tiến trình + wk_tab.swift, ~10 s. Mẫu man/ssh/tests/ssh_md_loc.py.
+- 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: đặt config.SSH_TIMEOUT hoặc CAU_SSH_HAN. Mẫu ssh_han_phien.py, e2e_ssh_han_tach_wk.sh. ⟨đọc config.py::SSH_TIMEOUT⟩
+- 2026-12-22 [e2e] Mở bản thử của app: nạp tests/co_lap.sh trước, không thì xoá trắng nhật ký thật và chung tmux với Phiên đang mở.
+- 2026-12-22 [e2e] e2e_thu.sh: THU_NHA=1 cho Host thử nhà riêng, cổng CONG riêng mỗi bài. Chrome headless riêng, --use-mock-keychain. ⟨đọc e2e_thu.sh⟩
+
+## Phát hành
+- 2026-12-23 [phat-hanh] sj_dau.py phat-hanh luôn kèm `--tu <mốc bản trước>`: mốc mặc định đang là 2.4.3 vì tiêu đề các bản sau không khớp mẫu. ⟨đọc sj_dau.py::MOC_PH⟩
+- 2026-12-22 [phat-hanh] --khong-chay ghi «xanh: bỏ qua» cho mọi AC, không phải lỗi: chạy receipt riêng. ⟨đọc sj_dau.py::buoc_xanh⟩
+- 2026-12-21 [tang] Tầng phát hành không có mục Makefile: đi qua vỏ tests/e2e_*.sh nhắc mã AC, cổng đòi biên bản mac.py xanh.
+- 2026-12-22 [e2e] capnhat, pyc_mac cần HOME thật; capnhat_mang không chạm Keychain: CA=402,403,404,406,633,634,636,638, khoảng 12 phút.
+- 2026-12-22 [2.4.6] Kết quả từng bài e2e: phiếu qc/phat-hanh-2.4.6.md của PRD hạn Phiên SSH.

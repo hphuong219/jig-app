@@ -132,7 +132,7 @@ Kèm thêm:
 - Falsifier «còn kiểu prod-sign-in thì sai» sửa thành «có dòng `prod-sign-in` mới sinh sau bản này thì sai».
 
 **Lỗi sẵn có (ngoài phạm vi, nên sửa cùng):**
-- `STATUS_KIND` thiếu `reveal`, `compare-env`, `paste-fill` (Secrets) và `unapprove-mr`, `close-mr` (Git). Các dòng này được ghi rồi bị `read_actions` lọc mất, Activity không hiện.
+- Danh sách kiểu thao tác của Activity (`STATUS_KIND`) cần soát lại với Secrets và Git. (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 6, phần Khung app.)
 - `argo-refresh` đã được jig-svc-argo đề nghị ở PRD argo-lo.
 
 **Falsifier cần sửa:**

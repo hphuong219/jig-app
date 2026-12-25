@@ -1,9 +1,11 @@
 #!/bin/bash
 # e2e màn SSH bấm thật (AC-122, AC-123, AC-150) trên Mac: tự dựng cầu thử rồi chạy tests/e2e_b2_bam.cjs qua Chrome CDP 9222 (không launch).
 # Cầu thử: sshd loopback, Host "srv", socket tmux riêng, bản sao mã ở $T/src (không sửa thư mục đang chạy). Không đụng cầu thật 8301.
-# Gọi: python3 .sas-jig/shield/mac.py e2e tests/e2e_b2_bam.sh   (hay chạy thẳng trên Mac). Đổi CONG (cầu, 7 cổng liền nhau từ đó) và T nếu trùng.
+# Gọi: python3 .sas-jig/shield/mac.py e2e tests/e2e_b2_bam.sh   (hay chạy thẳng trên Mac). Đổi CONG (cầu, 7 cổng liền nhau từ đó) và T (dưới /tmp/jig-b2…) nếu trùng.
 set -u
-D=$(cd "$(dirname "$0")/.." && pwd); CONG=${CONG:-8431}; T=${T:-$(dirname "$D")/e2e-b2-thu}; SOCK=jig-thu-b2
+D=$(cd "$(dirname "$0")/.." && pwd); CONG=${CONG:-8431}; T=${T:-/tmp/jig-b2-$CONG}; SOCK=jig-thu-b2
+# T bị rm -rf và pkill bên dưới: chỉ nhận thư mục riêng của bài này dưới /tmp, không nhận T của kịch bản khác, HOME hay đường có ..
+case "$T" in *..*) echo "VO T không được có ..: $T"; exit 2 ;; /tmp/jig-b2*) ;; *) echo "VO T phải nằm dưới /tmp/jig-b2…: $T"; exit 2 ;; esac
 [ "$CONG" = 8301 ] && { echo "VO đang trỏ cổng cầu thật 8301"; exit 2; }
 curl -s -m 3 -o /dev/null http://127.0.0.1:9222/json/version || { echo "VO chưa có Chrome CDP 127.0.0.1:9222 trên Mac"; exit 3; }
 rm -rf "$T"; mkdir -p "$T/dk" "$T/tm" "$T/src"; chmod 700 "$T/dk"

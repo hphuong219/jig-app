@@ -16,6 +16,7 @@ const C = {
   post: async (ma, p, b) => { try { return ma && typeof guiDa === 'function' ? await guiDa(ma, p, b) : await JIG.post(p, b); } catch { return { loi: 'Jig cannot be reached.' }; } },
 };
 const MR_KHONG_DA = 'Jig could not read which projects are in this workspace.';
+const LOST = 'Jig cannot be reached.'; // câu của JIG.post, C.post khi lời gọi không có trả lời
 const MAX = 20; // 1.22 APPROVE_MAX, MERGE_MAX (L2, FR-187)
 const LIST_MAX = { opened: 100, merged: 20, closed: 20 };
 const cssq = (s) => String(s).replace(/["\\]/g, '\\$&');
@@ -31,6 +32,8 @@ const avatar = (h, size = 24) => { const p = person(h); const c = AV_C[[...Strin
 
 // ── Dữ liệu từ cầu: hàng của gl_cmd.py → MR theo khuôn prototype ──
 const mins = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? Math.max(0, (Date.now() - t) / 60000) : 1e9; };
+// AC-790: nhãn pipeline là none vì sao: 'unread', 'unknown', 'skipped'; '' là không có pipeline hay nhãn khác none. vd { pipeline: '', pipeline_vi: 'skipped' } → 'skipped'
+const pipeWhy = (r) => r.pipeline_vi || (r.pipeline === null ? 'unread' : r.pipeline && !PIPE[r.pipeline] ? 'unknown' : '');
 const toMr = (r, ma) => {
   const by = (r.nguoi_duyet_user || []).length ? r.nguoi_duyet_user : r.nguoi_duyet || [];
   by.forEach((h, i) => { if (h && !PEOPLE[h]) PEOPLE[h] = (r.nguoi_duyet || [])[i] || h; });
@@ -39,7 +42,7 @@ const toMr = (r, ma) => {
   const env = r.env || null;
   return {
     du_an: ma, pid: r.pid, iid: r.iid, repo: r.repo, title: r.tieu_de || '', src: r.nguon || '', tgt: r.dich || '', author, by: [...by], need: r.can || 0,
-    pipe: r.pipeline || '', upd: mins(r.luc), state: r.trang_thai || 'opened', draft: !!r.nhap, conflicts: !!r.xung_dot, threads: r.thread || 0,
+    pipe: r.pipeline || '', pipeWhy: pipeWhy(r), upd: mins(r.luc), state: r.trang_thai || 'opened', draft: !!r.nhap, conflicts: !!r.xung_dot, threads: r.thread || 0,
     env: env && env.bien && env.bien.length ? env.bien : null, envMissing: env && env.thieu && env.thieu.length ? env.thieu : null,
     squash: !!r.squash, delSrc: !!r.xoa_nhanh, url: r.url || '', sha: r.sha || '', gop: r.gop || '', canMerge: !!r.quyen_gop, readErr: 'loi' in r,
     pl: r.pipeline_id > 0 ? r.pipeline_id : 0, // AC-695: id head pipeline của hàng, ngăn kéo gửi kèm để job đọc cùng vòng
@@ -77,6 +80,13 @@ const PIPE = { success: ['ok', 'passed'], failed: ['err', 'failed'], running: ['
 // D-06: cầu (man/git/cau/mr.py PIPE_LABEL) ánh xạ trạng thái GitLab về tập của prototype; giá trị lạ còn lọt tới đây hiện «none» như prototype
 const pipeBadge = (m) => { const [k, l] = PIPE[m.pipe] || ['', 'none']; return `<span class="badge ${k} gl-pipe">${m.pipe === 'running' ? '<span class="spin"></span>' : `<span class="dot ${k}"></span>`}${esc(l)}</span>`; };
 
+// AC-790 (Authority 24/12: vẫn cho merge nhưng ghi rõ tình trạng pipeline): câu trong hộp Merge. Passed và không có pipeline thì không ghi gì.
+// vd pipe 'failed' → 'Pipeline failed. GitLab still allows this merge.'; pipe 'success' → ''
+const PIPE_SAY = { failed: 'Pipeline failed.', running: 'Pipeline running.', pending: 'Pipeline pending.', skipped: 'Pipeline skipped.', unknown: 'Pipeline status not recognized.', unread: 'Jig cannot read this pipeline.' };
+const pipeSay = (m) => { const t = PIPE_SAY[m.pipeWhy || m.pipe]; return t ? t + ' GitLab still allows this merge.' : ''; };
+const PIPE_ASK = 'Checking the pipeline…';
+const pipeNote = (t, bad) => (t ? `<span class="gl-warn ${bad ? 'gl-bad' : ''}">${t === PIPE_ASK ? '<span class="spin"></span>' : icon('alert')}${esc(t)}</span>` : '');
+
 const FILTERS = [
   { id: 'open', label: 'Open', src: 'opened', f: (m) => m.state === 'opened' },
   { id: 'mine', label: 'Mine', src: 'opened', f: (m) => m.state === 'opened' && mine(m) },
@@ -85,12 +95,21 @@ const FILTERS = [
 ];
 const allMrs = () => [...(DATA.opened?.mrs || []), ...(DATA.merged?.mrs || []), ...(DATA.closed?.mrs || [])];
 
-const ui = { tab: 'mr', filter: 'open', q: '', proj: '', tagProj: '', sel: new Set() };
+const ui = { tab: 'mr', filter: 'open', q: '', proj: '', tagProj: '', sel: new Map() }; // sel: khoá MR → commit lúc tích (AC-787)
 // seq: lượt đọc mới nhất (lượt cũ về sau không ghi đè); fresh: lượt Refresh đang chạy (đọc nền chờ nó, không vượt nó, như 1.22 veMr);
 // writing: số lệnh ghi đang chờ GitLab (show không vẽ lại dưới chân chúng); extra: câu kết quả không rõ kèm link MR (1.22 moLink), xoá khi Refresh
-const STATE = { draw: null, typing: false, plan: null, onKey: null, openOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null, acts: null, dr: null };
-const key = (m) => (m.du_an ? m.du_an + '|' : '') + m.repo + ' !' + m.iid; // khoá trong trang: hai Project có thể trùng tên repo và số MR (FR-135)
-const label = (m) => m.repo + ' !' + m.iid;
+const STATE = { draw: null, typing: false, plan: null, onKey: null, openOne: null, selectAll: null, seq: 0, fresh: null, writing: 0, extra: [], wsSig: null, ro: null, acts: null, dr: null, lost: null, busy: new Set(), list: null };
+// busy (AC-787): khoá các MR đang gửi Merge hay Close; list: hàm vẽ của bảng đang hiện
+// lost (AC-787): { ma } khi mất câu trả lời của một lệnh Merge ở Project ma; còn nó thì không Merge, Close cho tới khi đọc lại được từ GitLab
+// AC-774: khoá của MR trong trang là Project (FR-135), project_id và iid của GitLab, chỉ dùng trong mã; chữ trên màn lấy từ name, label.
+// vd {du_an: 'pay', pid: 202, iid: 3} → 'pay|202|3'
+const key = (m) => [m.du_an, m.pid, m.iid].join('|');
+// Đường repo lấy từ url. vd 'https://gl/a/core/api/-/merge_requests/3' → 'a/core/api'; url rỗng → 'api (project 202)'
+const repoPath = (m) => (/^https?:\/\/[^/]+\/(.+?)\/(?:-\/)?merge_requests\/\d+/i.exec(m.url) || [])[1] || `${m.repo} (project ${m.pid})`;
+// Tên repo trên màn: hàng, hộp, ngăn kéo, toast đều qua hàm này. vd api !3 đứng một mình → 'api'; còn MR khác cũng là api !3 → 'a/core/api'
+const name = (m) => (Object.values(DATA).some((d) => d && d.mrs.some((x) => x.iid === m.iid && x.repo === m.repo && x.pid !== m.pid)) ? repoPath(m) : m.repo);
+// vd {repo: 'api', iid: 3} → 'api !3'; trùng → 'a/core/api !3'
+const label = (m) => name(m) + ' !' + m.iid;
 const many = () => !!C.ds();
 
 // ── Đọc cầu ──
@@ -118,16 +137,27 @@ async function readAll(fresh, onState) {
         for (const r of k.mr || []) d.mrs.push(toMr(r, part.ma));
       }
       DATA[s] = d;
-      if (s === 'opened') GROUP = [...groups].join(', ');
+      if (s === 'opened') {
+        GROUP = [...groups].join(', ');
+      }
       if (onState) try { onState(s); } catch (e) { W.console?.error?.(e); }
     };
     const S = ['opened', 'merged', 'closed'];
     if (C.wsKhongDoc()) S.forEach((s) => take(s, { mrs: [], parts: [{ ma: '', ten: '', k: { loi: MR_KHONG_DA } }] }));
     else await Promise.all(S.map((s) => readState(s, fresh).then((d) => take(s, d))));
+    if (fresh && seq === STATE.seq && STATE.lost && !DATA.opened.parts.some((p) => (!p.ma || p.ma === STATE.lost.ma) && (!p.k || p.k.loi))) {
+      STATE.lost = null; STATE.extra = STATE.extra.filter((x) => !x.lost);
+    }
     return seq === STATE.seq;
   })();
   if (fresh) { STATE.fresh = run; run.finally(() => { if (STATE.fresh === run) STATE.fresh = null; }).catch(() => {}); }
   return run;
+}
+// AC-787: tích là chọn đúng commit đang hiện; MR có commit khác thì bỏ tích và nói ra (như Waiting). Gọi mỗi lần vẽ bảng
+function untick() {
+  const moved = (DATA.opened?.mrs || []).filter((m) => ui.sel.has(key(m)) && ui.sel.get(key(m)) !== m.sha);
+  moved.forEach((m) => ui.sel.delete(key(m)));
+  if (moved.length) JIG.toast(`${moved.map((m) => `<b>${esc(label(m))}</b>`).join(', ')}: new commits arrived, no longer selected.`, 'warn');
 }
 // Đợi riêng bảng Open (moMuc chỉ cần opened): xong khi opened về, hay khi lượt đọc kết thúc
 const readOpened = () => new Promise((res) => { readAll(false, (s) => s === 'opened' && res()).then(res, res); });
@@ -150,7 +180,7 @@ JIG.git = { mergeable, mergeBlock, person, key, data: DATA, ui, reload: () => re
 
 JIG.screen('git', {
   render(el) {
-    ui.sel = new Set();
+    ui.sel = new Map();
     el.className = 'gl';
     el.innerHTML = JIG.pageHead({
       brandName: 'gitlab', title: 'GitLab',
@@ -171,7 +201,7 @@ JIG.screen('git', {
     refresh.onclick = async () => {
       refresh.disabled = true; refresh.querySelector('svg')?.classList.add('gl-rot');
       if (ui.tab === 'mr') skeleton(body);
-      STATE.extra = [];
+      STATE.extra = STATE.extra.filter((x) => x.lost);
       const mine = await readAll(true);
       refresh.disabled = false; refresh.querySelector('svg')?.classList.remove('gl-rot');
       draw();
@@ -270,15 +300,19 @@ function drawMr(body) {
   const selectable = (m) => m.state === 'opened';
   const drawNotes = () => {
     const F = FILTERS.find((x) => x.id === ui.filter), n = notes(F.src), box = body.querySelector('[data-notes]');
+    if (!box) return; // Refresh đang đọc hay đang ở Tags: lần vẽ kế tiếp hiện các câu này
     // 1.22 moLink: kết quả không rõ (GitLab có thể đã làm) giữ ở đây kèm link mở MR, tới lần Refresh sau
     const ex = STATE.extra.map((x) => `<div class="callout warn">${icon('alert')}<span>${esc(x.t)}${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">Open ${esc(x.lbl)}</a>` : ''}</span></div>`);
     box.innerHTML = n.map(([k, t]) => `<div class="callout ${k}">${icon('alert')}<span>${esc(t)}</span></div>`).join('') + ex.join('');
     box.hidden = !n.length && !ex.length; // không lỗi thì không có khối này (anatomy như prototype)
   };
 
+  // AC-787: MR của các hàng đang hiện. Bấm hàng, thanh lô, phím tắt lấy ở đây, không lấy ở DATA: DATA có thể đã mới hơn cái người dùng nhìn
+  let drawn = [];
   function list() {
-    drawNotes();
-    const ds = visible().sort((a, b) => a.upd - b.upd);
+    if (!body.contains(listEl)) { if (STATE.list !== list) STATE.list(); return; } // Refresh đã thay bảng này: vẽ bảng đang hiện
+    untick(); drawNotes();
+    const ds = drawn = visible().sort((a, b) => a.upd - b.upd);
     const F = FILTERS.find((x) => x.id === ui.filter), failed = (DATA[F.src]?.parts || []).filter((p) => p.k && p.k.loi);
     if (!DATA[F.src]) listEl.innerHTML = skelRows(); // AC-345: state của bộ lọc này chưa về (Merged/Closed đọc sau Open)
     else if (!ds.length && failed.length) {
@@ -301,9 +335,11 @@ function drawMr(body) {
     const flags = [m.draft ? '<span class="badge">Draft</span>' : '', m.conflicts ? `<span class="badge err">${icon('alert')}Conflicts</span>` : '', m.threads ? `<span class="badge warn">${m.threads} threads</span>` : '', m.envMissing ? `<span class="badge warn" data-tip="Jig check: new env variables missing in ${esc(m.envMissing.join(', '))}">${icon('key')}env</span>` : ''].join('');
     const proj = many() && m.du_an ? `<span class="badge gl-proj">${esc(C.ten(m.du_an))}</span>` : '';
     const iid = m.url ? `<a class="gl-iid" href="${esc(m.url)}" target="_blank" rel="noopener" data-link title="Open in GitLab">!${m.iid}</a>` : `<span class="gl-iid">!${m.iid}</span>`;
-    return `<div class="row gl-row ${ui.sel.has(k) ? 'sel' : ''}" data-k="${esc(k)}" style="--i:${i}" tabindex="0">
+    // data-id là khoá để tìm hàng và MR. data-k là nhãn cũ: không duy nhất, chỉ dùng trong test
+    const old = (m.du_an ? m.du_an + '|' : '') + m.repo + ' !' + m.iid;
+    return `<div class="row gl-row ${ui.sel.has(k) ? 'sel' : ''}" data-id="${esc(k)}" data-k="${esc(old)}" style="--i:${i}" tabindex="0">
         ${selectable(m) ? `<input type="checkbox" class="check" data-pick ${ui.sel.has(k) ? 'checked' : ''} aria-label="Select ${esc(label(m))}">` : '<span></span>'}
-        <div class="gl-main"><div class="gl-line1"><span class="gl-repo">${esc(m.repo)}</span>${iid}${proj}${flags}${stateBadge}</div>
+        <div class="gl-main"><div class="gl-line1"><span class="gl-repo">${esc(name(m))}</span>${iid}${proj}${flags}${stateBadge}</div>
           <div class="gl-title" title="${esc(m.title)}">${esc(m.title)}</div>
           <div class="gl-branch"><code>${esc(m.src)}</code>${icon('right')}<code>${esc(m.tgt)}</code></div></div>
         <div class="gl-author">${avatar(m.author)}<span title="${esc(person(m.author).name)}">${esc(person(m.author).name)}</span></div>
@@ -316,9 +352,9 @@ function drawMr(body) {
   const oneProject = (ds) => { const s = [...new Set(ds.map((m) => m.du_an || ''))]; return s.length < 2 ? '' : 'Pick items from one project. You ticked ' + s.map(C.ten).join(', ') + '.'; };
   function bulk() {
     const bar = body.querySelector('[data-bulk]');
-    const ds = visible().filter((m) => ui.sel.has(key(m)));
+    const ds = drawn.filter((m) => ui.sel.has(key(m)));
     const cl = ds.filter((m) => m.state === 'opened'), mg = ds.filter(mergeable);
-    const allBox = body.querySelector('[data-all]'), sel = visible().filter(selectable);
+    const allBox = body.querySelector('[data-all]'), sel = drawn.filter(selectable);
     allBox.checked = sel.length > 0 && sel.slice(0, MAX).every((m) => ui.sel.has(key(m))); allBox.indeterminate = !allBox.checked && sel.some((m) => ui.sel.has(key(m))); allBox.disabled = !sel.length;
     if (!ds.length) { if (!bar.hidden) { bar.classList.add('out'); setTimeout(() => { bar.hidden = true; bar.classList.remove('out'); }, 180); } return; }
     bar.hidden = false;
@@ -334,27 +370,58 @@ function drawMr(body) {
   }
 
   // Hành động
-  const rowOf = (m) => listEl.querySelector(`[data-k="${cssq(key(m))}"]`);
+  const rowOf = (m) => body.querySelector(`[data-list] [data-id="${cssq(key(m))}"]`);
   const rowFromHtml = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content ? t.content.firstChild : t.firstChild; };
-  const replace = (m, row, fresh) => {
-    if (fresh) Object.assign(m, toMr(fresh, m.du_an));
+  // AC-787: cập nhật MR theo hàng cầu vừa đọc lại; giữ tên repo, thread, env vì lượt đọc trước khi ghi không đọc chúng. Commit khác thì bỏ tích.
+  // vd m đang passed, r = { pipeline: 'failed', … } → m.pipe là 'failed', m.repo như cũ
+  // Chỉ sửa MR trong DATA (tìm theo khoá); hộp và ngăn kéo giữ bản chụp riêng nên không đổi theo.
+  const freshen = (k, r) => {
+    const m = find(k); if (!m) return;
+    const { repo, threads, env, envMissing } = m; Object.assign(m, toMr(r, m.du_an), { repo, threads, env, envMissing });
+    if (ui.sel.has(k) && ui.sel.get(k) !== m.sha) ui.sel.delete(k);
+  };
+  // AC-787: x (bản chụp) đã merge hay đóng xong; tìm theo khoá vì bảng có thể đã đọc lại trong lúc chờ. vd (api !3, 'merged') → api !3 rời Open, đứng đầu Merged
+  const settle = (x, st) => {
+    const k = key(x), rest = (s) => (DATA[s]?.mrs || []).filter((z) => key(z) !== k);
+    if (DATA.opened) DATA.opened.mrs = rest('opened');
+    x.state = st; x.upd = 0; (DATA[st] ||= { mrs: [], parts: [] }).mrs = [x, ...rest(st)]; ui.sel.delete(k);
+  };
+  const replace = (m, row) => {
     const nr = rowFromHtml(rowHtml(m, 0)); nr.style.animation = 'none'; row.replaceWith(nr); return nr;
   };
   // Lệnh ghi đang chờ GitLab: show() không đọc rồi vẽ lại dưới chân nó (hàng, DATA giữ nguyên tới khi xong)
-  const writing = async (fn) => { STATE.writing++; try { return await fn(); } finally { STATE.writing--; } };
+  const writing = async (ds, fn) => { STATE.writing++; ds.forEach((x) => STATE.busy.add(key(x))); try { return await fn(); } finally { STATE.writing--; ds.forEach((x) => STATE.busy.delete(key(x))); } };
   // GitLab không trả lời rõ (có thể đã làm): giữ câu kèm link MR ở khối ghi chú tới lần Refresh sau (1.22 moLink)
   const unsure = (x, m) => { if (x && x.kieu === 'khong_ro') { STATE.extra.push({ t: `${label(m)}: ${x.loi}`, url: x.url || m.url, lbl: label(m) }); drawNotes(); } };
+  // Hỏi lúc mở hộp, và hỏi lại với ds ngay trước khi gửi: trong lúc hộp mở có thể đã mất câu trả lời, hay chính MR đó đang được gửi. vd locked([api !3 đang gửi]) → true, có toast
+  const locked = (ds = []) => {
+    const on = ds.filter((x) => STATE.busy.has(key(x)));
+    const why = STATE.lost ? 'Jig has not read the last merge back from GitLab yet. Press Refresh first.' : on.length ? `${on.map((x) => `<b>${esc(label(x))}</b>`).join(', ')}: Jig is still waiting for GitLab. Nothing was sent again.` : '';
+    if (why) JIG.toast(why, 'warn');
+    return !!why;
+  };
   async function mergeFlow(ds) {
-    if (!ds.length || oneProject(ds)) return;
-    ds = ds.slice(0, MAX);
+    if (!ds.length || oneProject(ds) || locked()) return;
+    ds = ds.slice(0, MAX).map((x) => ({ ...x })); // AC-787: bản chụp lúc mở hộp; chỉ gửi đúng cái hộp đã hiện
     const one = ds.length === 1, m = ds[0];
     const tgts = [...new Set(ds.map((x) => x.tgt))].sort().join(', ');
     // FR-188, D-04 (bỏ Mixed của Q-M7): một MR lấy squash, force_remove_source_branch của MR; nhiều MR lấy mặc định của prototype
     // (Squash tắt, Delete source branch bật) và một bộ công tắc áp cho mọi MR trong lô
     const sq = one ? m.squash : false, dl = one ? m.delSrc : true;
+    // AC-790: hàng none có thể là không có pipeline hay không đọc được; hỏi chi tiết đúng các MR đó, trong lúc chờ hộp nói đang kiểm. Không khoá Merge.
+    const unsureOf = (x) => !x.pipe && !x.pipeWhy, ask = ds.filter(unsureOf);
+    const note = (x) => `<div data-pipe="${esc(key(x))}">${unsureOf(x) ? pipeNote(PIPE_ASK) : pipeNote(pipeSay(x), x.pipe === 'failed')}</div>`;
+    const check = async (md) => {
+      const k = await C.get(m.du_an, `/git/mr/pipeline?mr=${ask.map((x) => x.pid + ':' + x.iid).join(',')}`);
+      for (const x of ask) {
+        const r = (k?.mr || []).find((y) => y.pid === x.pid && y.iid === x.iid), n = r && !r.loi ? { pipe: r.pipeline || '', pipeWhy: pipeWhy(r) } : { pipe: '', pipeWhy: 'unread' };
+        if (r && !r.loi) [x, find(key(x))].forEach((y) => y && y.sha === r.sha && unsureOf(y) && Object.assign(y, n)); // commit khác thì giữ nguyên: cầu so và từ chối
+        const el = md.querySelector(`[data-pipe="${cssq(key(x))}"]`); if (el) el.innerHTML = pipeNote(pipeSay(n), n.pipe === 'failed');
+      }
+    };
     const v = await JIG.modal({
       title: one ? `Merge ${esc(label(m))}` : `Merge ${ds.length} merge requests`, width: 560,
-      body: `${one ? `<p class="gl-mtitle">${esc(m.title)}</p><div class="gl-branch gl-branch-lg"><code>${esc(m.src)}</code>${icon('right')}<code>${esc(m.tgt)}</code></div>` : `<ol class="gl-ul">${ds.map((x) => `<li><b>${esc(label(x))}</b> <code>${esc(x.src)}</code> → <code>${esc(x.tgt)}</code></li>`).join('')}</ol><p>Merged one at a time in this order. Jig stops at the first one that fails.</p>`}
+      body: `${one ? `<p class="gl-mtitle">${esc(m.title)}</p><div class="gl-branch gl-branch-lg"><code>${esc(m.src)}</code>${icon('right')}<code>${esc(m.tgt)}</code></div>${note(m)}` : `<ol class="gl-ul">${ds.map((x) => `<li><b>${esc(label(x))}</b> <code>${esc(x.src)}</code> → <code>${esc(x.tgt)}</code>${note(x)}</li>`).join('')}</ol><p>Merged one at a time in this order. Jig stops at the first one that fails.</p>`}
           <div class="gl-opts">
             <label class="gl-opt"><input type="checkbox" class="switch" data-o="squash" ${sq ? 'checked' : ''}><span><b>Squash commits</b><small>One commit on ${esc(tgts)}</small></span></label>
             <label class="gl-opt"><input type="checkbox" class="switch" data-o="del" ${dl ? 'checked' : ''}><span><b>Delete source branch</b><small>After the merge succeeds</small></span></label>
@@ -364,6 +431,7 @@ function drawMr(body) {
       actions: [{ label: 'Cancel', kind: 'ghost', value: null }, { label: one ? 'Merge' : `Merge ${ds.length}`, kind: 'primary', value: 'go' }],
       // Nút Merge trả về lựa chọn squash/xoá nhánh qua done() (chạy trước handler chung của modal)
       onMount(md, done) {
+        if (ask.length) check(md);
         const b = [...md.querySelectorAll('.modal-foot .btn')].pop(), g = md.querySelector('[data-gate]'); b.disabled = true;
         const opts = () => ({ squash: !!md.querySelector('[data-o=squash]').checked, del: !!md.querySelector('[data-o=del]').checked });
         g.oninput = () => { b.disabled = g.value.trim() !== tgts; STATE.typing = !!g.value.trim(); }; setTimeout(() => g.focus(), 50);
@@ -373,50 +441,69 @@ function drawMr(body) {
     });
     STATE.typing = false;
     if (!v || typeof v !== 'object') return;
+    if (locked(ds)) return;
     const o = v;
-    await writing(() => mergeSend(ds, o, one, m, tgts));
+    await writing(ds, () => mergeSend(ds, o, one, m, tgts));
     list();
+  }
+  // AC-787: lệnh Merge không có câu trả lời: không nói hỏng, không nói xong. Đọc lại GitLab rồi nói MR nào đã merge, MR nào còn mở.
+  // vd ds [api !3, web !9], đọc lại thấy api !3 ở Merged → «Merged: api !3. Still open: web !9.»
+  async function mergeLost(ds) {
+    const names = (xs) => xs.map(label).join(', '), t = `Not clear whether these were merged: ${names(ds)}. `, note = { t: t + 'Jig lost the answer and is reading GitLab again.', lost: true };
+    STATE.lost = { ma: ds[0].du_an }; STATE.extra.push(note); drawNotes();
+    JIG.toast('Jig lost the answer. Reading GitLab again.', 'warn');
+    if (!await readAll(true)) await STATE.fresh; // Refresh bấm giữa chừng thì lượt đó mới là lượt có kết quả
+    if (STATE.lost) { note.t = t + 'Jig could not read GitLab. Press Refresh before you merge or close again.'; return; }
+    const at = (s) => ds.filter((x) => (DATA[s]?.mrs || []).some((y) => key(y) === key(x))), open = at('opened'), merged = at('merged').filter((x) => !open.includes(x));
+    merged.forEach((x) => ui.sel.delete(key(x)));
+    const said = [['Merged', merged], ['Still open', open], ['Check on GitLab', ds.filter((x) => !open.includes(x) && !merged.includes(x))]].filter(([, xs]) => xs.length);
+    STATE.extra.push({ t: 'Jig lost the answer, then read GitLab again. ' + said.map(([k, xs]) => `${k}: ${names(xs)}.`).join(' ') });
+    recount();
   }
   async function mergeSend(ds, o, one, m, tgts) {
     for (const x of ds) { const row = rowOf(x); if (row) { row.classList.add('gl-busy'); const b = row.querySelector('[data-act=merge]'); if (b) b.innerHTML = '<span class="spin"></span>Merging'; } }
-    const item = (x) => ({ pid: x.pid, iid: x.iid, sha: x.sha, squash: o.squash, xoa_nhanh: o.del }); // D-04: một bộ công tắc cho cả lô
-    const r = one ? await C.post(m.du_an, '/mr/gop', { ...item(m), dich: tgts }) : await C.post(m.du_an, '/mr/gop-nhieu', { muc: ds.map(item), dich: tgts });
+    const item = (x) => ({ pid: x.pid, iid: x.iid, sha: x.sha, squash: o.squash, xoa_nhanh: o.del, pipeline: x.pipe }); // D-04: một bộ công tắc cho cả lô; pipeline: chữ đang hiện, cầu so lúc gửi (AC-787)
+    const r = one ? await C.post(m.du_an, '/mr/gop', { ...item(m), dich: tgts }) : await C.post(m.du_an, '/mr/gop-nhieu', { muc: ds.map((x) => ({ ...item(x), dich: x.tgt })), dich: tgts }); // dich của từng MR: nhánh hộp đã hiện (AC-787)
+    if (!r || r.loi === LOST || !(r.loi || r.ok || r.kq)) return mergeLost(ds);
     const res = one ? [{ ...r, pid: m.pid, iid: m.iid }] : r.loi ? ds.map((x, i) => ({ ...r, pid: x.pid, iid: x.iid, bo: i > 0 })) : r.kq || []; // lỗi chung của lô: một toast
-    const gone = [], say = [];
+    const gone = [], say = [], unsent = [];
     for (const x of ds) {
       const row = rowOf(x), y = res.find((z) => z.pid === x.pid && z.iid === x.iid) || { loi: 'Not sent, because an earlier merge failed.', bo: true };
       if (!y.ok) {
-        if (row) replace(x, row);
-        if (!y.bo) { JIG.toast(`${esc(label(x))}: ${esc(y.loi || 'GitLab did not answer.')}`, 'err'); unsure(y, x); }
+        if (y.mr) freshen(key(x), y.mr);
+        if (row) replace(find(key(x)) || x, row); // hàng hiện đúng cái mà bấm vào sẽ lấy
+        if (y.bo) unsent.push(x); else { JIG.toast(`${esc(label(x))}: ${esc(y.loi || 'GitLab did not answer.')}`, 'err'); unsure(y, x); }
         continue;
       }
       const it = item(x);
-      x.state = 'merged'; x.upd = 0; x.squash = !!it.squash; x.delSrc = !!it.xoa_nhanh; ui.sel.delete(key(x));
-      DATA.opened.mrs = DATA.opened.mrs.filter((z) => z !== x); (DATA.merged ||= { mrs: [], parts: [] }).mrs.unshift(x);
+      x.squash = !!it.squash; x.delSrc = !!it.xoa_nhanh; settle(x, 'merged');
       if (row) gone.push(row);
       say.push(() => JIG.toast(`Merged <b>${esc(label(x))}</b> into <code>${esc(x.tgt)}</code>${x.squash ? ' · squashed' : ''}${x.delSrc ? ' · source branch deleted' : ''}`, 'ok'));
     }
     await leaveAll(gone, 'merged'); // AC-455: mọi hàng đã merge trượt ra cùng lúc; mergeFlow list() một lần sau đó
     recount(); say.forEach((f) => f());
+    const left = unsent.map((x) => `<b>${esc(label(x))}</b>`).join(', ');
+    if (r.kq && left) JIG.toast(r.het_gio ? `Paused after 40 seconds. Not sent yet: ${left}. They stay selected, so you can merge again.` : `Not sent: ${left}.`, 'warn');
   }
   // Close một MR hay một lô (cùng một Project): một hộp danger cho cả lô, đóng lần lượt; MR đóng hỏng không chặn các MR sau
   async function closeMany(ds) {
-    if (!ds.length || oneProject(ds)) return;
-    ds = ds.slice(0, MAX);
+    if (!ds.length || oneProject(ds) || locked()) return;
+    ds = ds.slice(0, MAX).map((x) => ({ ...x })); // bản chụp như mergeFlow
     const one = ds.length === 1, m = ds[0];
     const ok = await JIG.confirm({ title: one ? `Close ${esc(label(m))}?` : `Close ${ds.length} merge requests?`, danger: true, confirm: one ? 'Close merge request' : `Close ${ds.length}`,
       body: (one ? `<p><b>${esc(m.title)}</b></p>` : `<ul class="gl-ul">${ds.map((x) => `<li><b>${esc(label(x))}</b> ${esc(x.title)}</li>`).join('')}</ul>`)
         + (one ? `<p>The merge request is closed on GitLab, not merged. The branch <code>${esc(m.src)}</code> stays. Anyone can reopen it on GitLab.</p>` : '<p>They are closed on GitLab, not merged. Source branches stay. Anyone can reopen them on GitLab.</p>') });
-    if (!ok) return;
-    const closed = await writing(async () => {
+    if (!ok || locked(ds)) return;
+    // Cầu không so commit khi Close, nên trang so: MR đổi trong lúc hộp mở hay lúc chờ các MR trước thì không đóng
+    const changed = (x) => { const y = find(key(x)); return y && (y.sha !== x.sha || y.tgt !== x.tgt || y.state !== 'opened'); };
+    const closed = await writing(ds, async () => {
       ds.forEach((x) => rowOf(x)?.classList.add('gl-busy'));
       const gone = [], done = [];
       for (const x of ds) {
-        const r = await C.post(x.du_an, '/git/mr/dong', { pid: x.pid, iid: x.iid });
+        const r = changed(x) ? { loi: 'It changed while this box was open, so it was not closed. Review it again.' } : await C.post(x.du_an, '/git/mr/dong', { pid: x.pid, iid: x.iid });
         const row = rowOf(x);
         if (!r.ok) { if (row) row.classList.remove('gl-busy'); JIG.toast(`${esc(label(x))}: ${esc(r.loi || 'GitLab did not answer.')}`, 'err'); unsure(r, x); continue; }
-        x.state = 'closed'; x.upd = 0; ui.sel.delete(key(x));
-        DATA.opened.mrs = DATA.opened.mrs.filter((z) => z !== x); (DATA.closed ||= { mrs: [], parts: [] }).mrs.unshift(x);
+        settle(x, 'closed');
         if (row) gone.push(row);
         done.push(x);
       }
@@ -438,41 +525,43 @@ function drawMr(body) {
   function leave(row, kind = '') { return leaveAll([row], kind); }
   const find = (k) => allMrs().find((m) => key(m) === k);
   const acts = (m) => ({ merge: () => mergeFlow([m]), close: () => closeMany([m]) });
+  const look = (m) => { const x = { ...m }; openDrawer(x, acts(x)); }; // ngăn kéo giữ bản chụp: nút của nó mang đúng commit đang nhìn
 
   listEl.onclick = (e) => {
-    const row = e.target.closest('[data-k]'); if (!row) return; const m = find(row.getAttribute('data-k')); if (!m) return;
+    const row = e.target.closest('[data-id]'); if (!row) return; const m = drawn.find((x) => key(x) === row.getAttribute('data-id')); if (!m) return;
     if (e.target.closest('[data-link]')) return; // M-G4: link mở MR trên GitLab
     if (e.target.closest('[data-pick]')) {
       const on = e.target.checked;
       if (on && ui.sel.size >= MAX) { e.target.checked = false; JIG.toast(`Tick between 1 and ${MAX} merge requests.`, 'warn'); return; }
-      if (on) ui.sel.add(key(m)); else ui.sel.delete(key(m));
+      if (on) ui.sel.set(key(m), m.sha); else ui.sel.delete(key(m));
       row.classList.toggle('sel', on); bulk(); return;
     }
     const a = e.target.closest('[data-act]');
-    if (a) { if (a.disabled) return; ({ merge: () => mergeFlow([m]), close: () => closeMany([m]) })[a.getAttribute('data-act')](); return; }
+    if (a) { if (a.disabled) return; acts(m)[a.getAttribute('data-act')](); return; }
     if (e.target.closest('[data-tip]') && e.target.closest('.gl-acts')) return;
-    openDrawer(m, acts(m));
+    look(m);
   };
-  listEl.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-k]')) e.target.click(); };
+  listEl.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-id]')) e.target.click(); };
   body.querySelector('[data-all]').onchange = (e) => {
-    const sel = visible().filter(selectable);
+    const sel = drawn.filter(selectable);
     if (e.target.checked && oneProject(sel)) { e.target.checked = false; JIG.toast('Show one project to select all of its merge requests.', 'warn'); return; }
     if (e.target.checked && sel.length > MAX) JIG.toast(`Selected the first ${MAX}. Jig acts on at most ${MAX} merge requests at a time.`, 'info');
-    ui.sel.clear(); if (e.target.checked) sel.slice(0, MAX).forEach((m) => ui.sel.add(key(m)));
+    ui.sel.clear(); if (e.target.checked) sel.slice(0, MAX).forEach((m) => ui.sel.set(key(m), m.sha));
     list();
   };
   // ⌘↵ merge các MR đã chọn merge được; ⌘A trong danh sách chọn hết (FR-121 của 1.22, Q-M4 không bỏ)
   const onKey = (e) => {
     if (!body.contains(listEl)) return W.removeEventListener('keydown', onKey);
     if (document.querySelector('.backdrop,.drawer-wrap')) return;
-    if (e.metaKey && e.key === 'Enter') { const mg = visible().filter((m) => ui.sel.has(key(m)) && mergeable(m)); if (mg.length) { e.preventDefault(); mergeFlow(mg); } }
+    if (e.metaKey && e.key === 'Enter') { const mg = drawn.filter((m) => ui.sel.has(key(m)) && mergeable(m)); if (mg.length) { e.preventDefault(); mergeFlow(mg); } }
     if (e.metaKey && !e.shiftKey && String(e.key).toLowerCase() === 'a') { const a = document.activeElement; if (a && a.closest && a.closest('[data-list]')) { e.preventDefault(); const box = body.querySelector('[data-all]'); box.checked = !box.checked; box.onchange({ target: box }); } }
   };
   if (STATE.onKey) W.removeEventListener('keydown', STATE.onKey);
   STATE.onKey = onKey; W.addEventListener('keydown', onKey);
-  STATE.openOne = (m) => openDrawer(m, acts(m));
+  STATE.openOne = look;
   STATE.acts = acts; // AC-748: ngăn kéo còn mở qua lần vẽ lại lấy hành động của bảng mới (bảng cũ đã rời DOM)
   STATE.selectAll = () => { const box = body.querySelector('[data-all]'); if (!box || box.disabled) return; box.checked = true; box.onchange({ target: box }); box.focus?.(); };
+  STATE.list = list;
   list();
 }
 
@@ -482,7 +571,7 @@ function openDrawer(m, act) {
   const box = { m, act, seq: 0 };
   const open = m.state === 'opened', block = mergeBlock(m);
   const d = JIG.drawer({
-    title: `${esc(m.repo)} <span class="gl-iid">!${m.iid}</span>`, width: 720,
+    title: `${esc(name(m))} <span class="gl-iid">!${m.iid}</span>`, width: 720,
     sub: `<code>${esc(m.src)}</code> → <code>${esc(m.tgt)}</code> · opened by ${esc(person(m.author).name)} · updated ${JIG.ago(m.upd)}`,
     actions: (m.url ? `<a class="btn sm ghost" href="${esc(m.url)}" target="_blank" rel="noopener" data-d="open">${icon('external')}Open in GitLab</a>` : '')
       + (open ? `<span data-d="mergewrap" ${block ? `data-tip="${esc(block)}"` : ''}><button class="btn sm primary" data-d="merge" ${block ? 'disabled' : ''}>${icon('merge')}Merge</button></span><button class="btn sm danger" data-d="close">${icon('close')}Close</button>` : ''),
@@ -508,14 +597,17 @@ function openDrawer(m, act) {
   // nm: hàng của MR này trong bảng vừa đọc (không có thì giữ hàng cũ). MR không còn mở thì gỡ Merge, Close; còn mở thì cập nhật chặn Merge.
   // Không vẽ khung chờ: nội dung cũ đứng tới khi bản mới về
   const reload = (nm) => {
-    if (nm) { box.m = nm; if (STATE.acts) box.act = STATE.acts(nm); }
-    const x = box.m;
+    nm = nm && { ...nm }; // bản chụp, như lúc mở
+    const old = box.m, acts = (y) => { if (STATE.acts) box.act = STATE.acts(y); };
+    if (nm) { box.m = nm; acts(nm.sha === old.sha ? nm : old); } // AC-787: commit mới chưa hiện thì Merge vẫn mang commit đang nhìn, cầu so và từ chối
+    const x = box.m, meta = d.el.querySelector('.gl-dmeta');
+    if (meta) { const t = document.createElement('template'); t.innerHTML = head(); const h = (t.content || t).querySelector('.gl-dmeta'); if (h) meta.replaceWith(h); }
     if (x.state !== 'opened') { r.querySelector('[data-d=mergewrap]')?.remove(); r.querySelector('[data-d=close]')?.remove(); } else {
       const w = r.querySelector('[data-d=mergewrap]'), b = r.querySelector('[data-d=merge]'), bl = mergeBlock(x);
       if (w) { if (bl) w.setAttribute('data-tip', bl); else w.removeAttribute('data-tip'); }
       if (b) b.disabled = !!bl;
     }
-    return load();
+    return load().then(() => { if (nm && box.m === nm) acts(nm); });
   };
   STATE.dr = { box, key: key(m), reload };
   d.el.innerHTML = head() + '<div class="card card-pad gl-sec"><div class="gl-stages"><span class="skel" style="width:100%;height:14px"></span></div></div><div class="gl-sec"><span class="skel" style="width:60%"></span></div>';

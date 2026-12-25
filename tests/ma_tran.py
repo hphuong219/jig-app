@@ -103,6 +103,24 @@ try:
     matrix.note_pushed(e2, ["identity-account"])
     o2 = {h["service"]: h["o"] for h in matrix.matrix()["hang"]}["identity-account"][e2]
     check("Push xoá chưa push của service, ghi mốc build đang chạy (⏳ deploy to load)", "chua_day" not in o2 and o2["day"]["so"] == 798 and "nap" not in o2["day"], json.dumps(o2))
+    # AC-779: phần «đã lưu, chưa đẩy» của ô theo đúng tệp trên máy: key còn trong tệp hay không, đang có value hay trống
+    e4 = config.SM_ENV[3]
+    tep4 = config.ROOT / "resources" / matrix.du_an.tag() / e4 / f"aws_secrets_{e4}.json"
+    tep4.parent.mkdir(parents=True, exist_ok=True)
+    ghi(e4, "build", "2026-11-23 09:00", {"notification": {"bat_buoc_thieu": ["NOTI_MAT", "NOTI_TRONG"]}})
+    matrix.note_saved(e4, {"notification": ["NOTI_CON", "NOTI_MAT", "NOTI_TRONG"]})
+
+    def o4() -> dict:
+        return {h["service"]: h["o"] for h in matrix.matrix()["hang"]}["notification"][e4]
+    tep4.write_text(json.dumps([{"secret_key": f"{e4}/x/notification", "secret_value": {"NOTI_CON": "GIA-TRI-RIENG", "NOTI_TRONG": " "}}]), encoding="utf-8")
+    x = o4()
+    check("AC-779: key không còn trong tệp thì rời phần đã lưu; key đang trống được đánh dấu", x.get("chua_day") == ["NOTI_CON", "NOTI_TRONG"] and x.get("trong") == ["NOTI_TRONG"], json.dumps(x))
+    check("AC-779: đọc tệp chỉ để biết có hay không, value không ra trang, nhật ký hay tệp trạng thái",
+          all("GIA-TRI-RIENG" not in t for t in (json.dumps(matrix.matrix()), matrix.state_file().read_text(), *(f.read_text(errors="replace") for f in (T / "nk.log", T / "tt.jsonl") if f.exists()))))
+    tep4.write_text(json.dumps([{"secret_key": f"{e4}/x/notification", "secret_value": {}}]), encoding="utf-8")
+    check("AC-779: không key nào còn trong tệp: ô không có phần đã lưu", "chua_day" not in o4(), json.dumps(o4()))
+    tep4.write_text("{", encoding="utf-8")
+    check("AC-779: không đọc được tệp thì giữ phần đã lưu như đã ghi", o4().get("chua_day") == ["NOTI_CON", "NOTI_MAT", "NOTI_TRONG"], json.dumps(o4()))
     runner.memory[runner.counter_lock("bang")] = (time.time() + 30, {"bang": {"identity-account": {e2.upper(): {"so": 801}}}})
     o2 = {h["service"]: h["o"] for h in matrix.matrix()["hang"]}["identity-account"][e2]
     check("build mới hơn mốc push = đã deploy: loaded since #801", o2["day"].get("nap") == 801, json.dumps(o2))

@@ -24,6 +24,8 @@
 .gl-line1{display:flex;align-items:center;gap:var(--s-3);min-width:0;flex-wrap:wrap}
 .gl-line1 .badge{height:18px;padding:0 6px;font-size:10.5px}.gl-line1 .badge .ico{width:11px;height:11px}
 .gl-repo{font-size:var(--fs-xs);font-weight:600;color:var(--ink-2)}
+/* AC-774: đường repo dài thì xuống dòng trong cột, không tràn sang cột Author, không cắt chữ */
+.gl-line1 .gl-repo{min-width:0;overflow-wrap:anywhere}
 .gl-iid{font:500 var(--fs-xs) var(--mono);color:var(--ink-3)}
 .gl-title{font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gl-row:hover .gl-title{color:var(--accent-ink)}

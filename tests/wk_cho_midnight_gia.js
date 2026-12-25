@@ -2,7 +2,7 @@
 // vì WK_GIA_KHUNG=1, chạy lại sau mỗi lần tải lại). Chỉ giả các đường của màn Waiting (/cho/*, /ma/nho, /cho-toi); workspace, Project, đổi workspace là
 // cầu thử thật (kịch bản ghi du-an.json, workspace.json trong thư mục thử trước khi chạy). Dữ liệu theo workspace đang dùng của shell (top.jigWs()):
 //   CFM (a1b2c3d4: classforme, pay): UAT notify-svc #9 (pay, chờ 5 h), order-svc #806 (classforme, 2 h 5 phút), report-svc #12 (classforme, có ô tham số:
-//   Answer in Jenkins); PREPROD identity-svc #77, cart-svc #78; MR order-svc !41 (cần tôi), web-svc !7 (cần tôi), docs-svc !3 (nháp, không cần tôi);
+//   Answer in Jenkins); PREPROD identity-svc #77, cart-svc #78; MR order-svc !41 (thiếu một lượt duyệt: Merge khoá), web-svc !7 (đủ duyệt: merge được), docs-svc !3 (nháp, không cần tôi);
 //   việc ở workspace khác: ops-svc #5 (ops, UAT).
 //   Ops (e5f60718: ops): UAT ops-svc #5.
 // Mọi lời gọi ghi được chép vào window.__gia.ghi (đường, thân, header X-Jig-Project) để kịch bản kiểm. Build đã duyệt, từ chối thì rời lần đọc sau.
@@ -23,7 +23,7 @@
     const build = (ops ? [OPS] : [B('pay', 'UAT', 'notify-svc', 9, 300, 'v1.3.0'), B('classforme', 'UAT', 'order-svc', 806, 125, 'v1.3.0'), B('classforme', 'UAT', 'report-svc', 12, 50, 'v1.4.9', { duoc: false, co_tham_so: true }),
       B('classforme', 'PREPROD', 'identity-svc', 77, 20, 'v2.0.1'), B('classforme', 'PREPROD', 'cart-svc', 78, 15, 'v2.0.2')]).filter((b) => !G.xong.has(b.url));
     // MR cần tôi (mr), MR tôi đã duyệt (mr_da); MR nháp không cần tôi nên cầu không gửi (board.py)
-    const mr = ops ? [] : [M(41, 'order-svc', 'Fix login redirect', 30), M(7, 'web-svc', 'Add footer links', 50)].filter((m) => !G.xong.has('mr' + m.iid));
+    const mr = ops ? [] : [M(41, 'order-svc', 'Fix login redirect', 30), M(7, 'web-svc', 'Add footer links', 50, { nguoi_duyet: ['Thu Tran'], gop: 'mergeable' })].filter((m) => !G.xong.has('mr' + m.iid));
     return { ws: { ma: ws(), ten: ops ? 'Ops' : 'CFM' }, du_an: ops ? [{ ma: 'ops', ten: TEN.ops }] : [{ ma: 'classforme', ten: TEN.classforme }, { ma: 'pay', ten: TEN.pay }], dang: ops ? 'ops' : 'classforme',
       envs: ops ? ['UAT'] : ['PT', 'UAT', 'PREPROD'], chua_dat: [], build, mr, mr_da: [], nhom: ['aehtechx/cfm'], loi: [], mot_phan: [], dem: build.length + mr.length, luc: '09:00', doc: [],
       ngoai: ops ? { ds: [], dem: 0, loi: [], dang_doc: [] } : { ds: [ngoai(OPS)], dem: 1, loi: [], dang_doc: [] } };

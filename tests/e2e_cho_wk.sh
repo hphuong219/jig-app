@@ -8,7 +8,7 @@
 #   4. Duyệt build: 1.22 chuyển sang hộp duyệt của Jenkins; Midnight duyệt ngay trên Waiting (FR-176): hộp đúng build, focus ở ô mã, POST đúng thân và
 #      Project, hàng rời, số giảm, toast. Khẳng định FR-53 (thay đổi sắp duyệt trong hộp) bỏ có chủ ý: PRD FR-176, Q-M3 chốt 30/11 bỏ «Changes to approve».
 #   5. Lô: hộp liệt kê từng build (Reject lô ở PREPROD: lý do, gõ env, mã). Dòng số commit của FR-53 bỏ theo Q-M3 như trên.
-#   6. MR: 1.22 sang hộp duyệt của Git; Midnight tab GitLab (FR-178): hộp Approve, MR ở lại để Merge, hộp Merge như prototype (D-16, D-32).
+#   6. MR: 1.22 sang hộp duyệt của Git; Midnight tab GitLab (FR-178): không có Approve; MR đủ duyệt thì Merge ngay, thiếu duyệt thì khoá kèm lý do; hộp Merge như prototype (D-16, D-32).
 #   7. Mục của Project khác: 1.22 đổi Project rồi mở hộp; Midnight gửi ngay với Project của mục (M-W4, X-Jig-Project), hai Project một lô thì khoá kèm lý do;
 #      việc ở workspace khác (D-19, D-31): mở danh sách, Open in <WS> đổi workspace thật (cầu thử) rồi ở lại Waiting đúng tab, env.
 # Dữ liệu: tests/wk_cho_midnight_gia.js giả /cho/*, /ma/nho, /cho-toi ở mọi khung; workspace, Project là tệp thật của cầu thử (ghi dưới đây). Không gọi Jenkins, GitLab.
@@ -60,18 +60,14 @@ ROWS="$(qa .ch-jrow).map(r=>[r.querySelector('.ch-title').textContent,r.querySel
   echo "chup $C/cho-lo.png"
   echo "js $(go "$(q '.modal [data-r]')" 'wrong tag');$(go "$(q '.modal [data-e]')" PREPROD);$(go "$(q '.modal [data-c]')" 1234);$(qa '.modal-foot .btn').at(-1).click();'ok'"; echo "ngu 1500"
   echo "js ['K5B',$GHI,$TOAST,$NCHO,($(q '.ch-jempty b')||{textContent:''}).textContent].join('|')"
-  # 6: tab GitLab: Approve một MR có hộp, MR ở lại để Merge; hộp Merge như prototype (không gõ nhánh, không mã)
+  # 6: tab GitLab: MR đủ duyệt có Merge mở, MR thiếu duyệt có Merge khoá kèm lý do; hộp Merge như prototype (không gõ nhánh, không mã)
   echo "js $(q '.tabs [data-id=gitlab]').click();'ok'"; echo "ngu 900"
-  echo "js ['K6A',location.hash,$(qa 'label.ch-grow').map(r=>r.dataset.k).join(','),$(q 'label.ch-grow [data-act=merge]').disabled,$(q 'label.ch-grow [data-act=merge]').parentNode.dataset.tip,$(q '.ch-bar>span').textContent,$(q '.ch-bar .ch-hint').textContent].join('|')"
-  echo "js $(q 'label.ch-grow [data-act=approve]').click();'ok'"; echo "ngu 700"
-  echo "js ['K6B',$(q '.modal h2').textContent,!!$(q '.modal [data-c]')].join('|')"
-  echo "js $(qa '.modal-foot .btn').at(-1).click();'ok'"; echo "ngu 1200"
-  echo "js ['K6C',$GHI,$(q 'label.ch-grow .ch-act .badge.ok').textContent,$(q 'label.ch-grow [data-act=merge]').disabled,$(q 'label.ch-grow [data-act=merge]').parentNode.dataset.tip,$(q '[data-n=gitlab]').textContent,$TOAST].join('|')"
+  echo "js ['K6A',location.hash,$(qa 'label.ch-grow .ch-iid').map(r=>r.textContent).join(','),$(qa 'label.ch-grow [data-act=merge]').map(b=>b.disabled+' '+b.parentNode.dataset.tip).join(','),$(qa 'label.ch-grow [data-act=approve]').length,$(q '.ch-bar>span').textContent,$(q '.ch-bar .ch-hint').textContent].join('|')"
   echo "js $(q 'label.ch-grow [data-act=merge]').click();'ok'"; echo "ngu 700"
   echo "js ['K6D',$(q '.modal h2').textContent,$(q '.modal-body').textContent.replace(/\\s+/g,' ').trim(),!!$(q '.modal input'),$(qa '.modal-foot .btn').map(b=>b.textContent.trim()).join(','),$(qa '.modal-foot .btn').at(-1).disabled].join('|')"
   echo "chup $C/cho-mr.png"
   echo "js $(qa '.modal-foot .btn').at(-1).click();'ok'"; echo "ngu 1500"
-  echo "js ['K6E',$GHI,$(qa 'label.ch-grow').map(r=>r.dataset.k).join(','),$TOAST].join('|')"
+  echo "js ['K6E',$GHI,$(qa 'label.ch-grow .ch-iid').map(r=>r.textContent).join(','),$(q '[data-n=gitlab]').textContent,$TOAST].join('|')"
   # 7c: việc ở workspace khác: mở danh sách, Open in Ops đổi workspace (cầu thử), ở lại Waiting tab Jenkins env UAT
   echo "js $(q '.tabs [data-id=jenkins]').click();'ok'"; echo "ngu 900"
   echo "js ['K7C',$(q '.ch-other [data-other]').textContent.trim(),$(q '.ch-other [data-other]').getAttribute('aria-expanded')].join('|')"
@@ -96,10 +92,10 @@ kiem 'FR-176 Approve ngay trên Waiting: hộp «Approve 1 build on UAT» liệt
 G5=$(K K5B)
 kiem 'FR-176 lô PREPROD: hộp «Reject 2 builds on PREPROD» liệt kê từng build, có lý do, gõ env, mã, nút khoá; gửi abort ở PREPROD kèm lý do, gõ PREPROD, mã; toast, rail 3, khuôn rỗng PREPROD' \
   "$([ "$(K K5A)" = 'Reject 2 builds on PREPROD|identity-svc v2.0.1 #77 / cart-svc v2.0.2 #78|true|true|true|true' ] && co "$G5" '"hanh_dong":"abort"' && co "$G5" '"ly_do":"wrong tag"' && co "$G5" '"xac_nhan":"PREPROD"' && co "$G5" '"ma_xn":"1234"' && co "$G5" '"env":"PREPROD"' && co "$G5" 'identity-svc/77/' && co "$G5" 'cart-svc/78/' && co "$G5" '|Rejected 2 on PREPROD|3|No builds waiting for approval on PREPROD' && echo 1)" "$(K K5A) ## $G5"
-G6C=$(K K6C); G6E=$(K K6E)
-kiem 'FR-178 tab GitLab: hash #cho/gitlab, MR cần tôi, Merge khoá kèm lý do, 0 of 2, gợi ý nhóm; Approve có hộp không mã (M-W1); MR ở lại với Approved, Merge mở (Ready to merge); hộp Merge như prototype (D-16): không ô gõ, không mã; gửi /cho/mr/gop đúng nhánh đích; MR rời, toast' \
-  "$(echo "$(K K6A)" | awk -F'|' '{exit !($1 ~ /#cho\/gitlab$/ && $2=="web-svc !7,order-svc !41" && $3=="true" && $4=="Needs 1 more approval" && $5=="0 of 2 selected" && $6=="approving does not merge · aehtechx/cfm")}' && [ "$(K K6B)" = 'Approve 1 merge request|false' ] && co "$G6C" '"duong":"/cho/mr/duyet"' && co "$G6C" '"du_an":"classforme"' && co "$G6C" '|Approved|false|Ready to merge|1|Approved 1 merge request · 1 ready to merge' \
-    && [ "$(K K6D)" = "Merge web-svc !7|Add footer linksfix/7 → main. A merge cannot be undone.|false|Cancel,Merge|false" ] && co "$G6E" '"duong":"/cho/mr/gop"' && co "$G6E" '"nhanh":"main"' && co "$G6E" '|order-svc !41|Merged web-svc !7 into main' && echo 1)" "$(K K6A) ## $(K K6B) ## $G6C ## $(K K6D) ## $G6E"
+G6E=$(K K6E)
+kiem 'FR-178 tab GitLab: hash #cho/gitlab, MR cần tôi, 0 of 2, gợi ý nhóm; không có Approve; MR đủ duyệt có Merge mở, MR thiếu duyệt có Merge khoá kèm lý do; hộp Merge như prototype (D-16): không ô gõ, không mã; gửi /cho/mr/gop đúng Project, đúng nhánh đích; MR rời, số tab giảm, toast' \
+  "$(echo "$(K K6A)" | awk -F'|' '{exit !($1 ~ /#cho\/gitlab$/ && $2=="web-svc !7,order-svc !41" && $3=="false Ready to merge,true Needs 1 more approval" && $4=="0" && $5=="0 of 2 selected" && $6=="aehtechx/cfm")}' \
+    && [ "$(K K6D)" = "Merge web-svc !7|Add footer linksfix/7 → main. A merge cannot be undone.|false|Cancel,Merge|false" ] && co "$G6E" '"duong":"/cho/mr/gop"' && co "$G6E" '"nhanh":"main"' && co "$G6E" '"du_an":"classforme"' && co "$G6E" '|order-svc !41|1|Merged web-svc !7 into main' && echo 1)" "$(K K6A) ## $(K K6D) ## $G6E"
 G7=$(K K7B)
 kiem 'M-W4, FR-131 Project khác: lô hai Project khoá kèm «Pick items from one project»; build của Pay Core gửi với X-Jig-Project pay (không đổi Project); việc ở workspace khác: nút mở danh sách, hàng đủ trường, Open in Ops đổi workspace thật rồi ở lại Waiting tab Jenkins, env UAT của việc' \
   "$([ "$(K K7A)" = 'true|Pick items from one project|true' ] && co "$G7" 'notify-svc/9/' && co "$G7" '"du_an":"pay"' && co "$G7" '|1|Answer in Jenkins' && [ "$(K K7C)" = '1 more in other workspaces|false' ] \

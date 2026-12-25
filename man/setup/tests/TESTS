@@ -10,6 +10,7 @@ man/setup/tests/setup_proto.test.cjs  # AC-308 phần Setup trên DOM giả (P1,
 man/setup/tests/confirm_muc.py  # AC-366 (FR-233): mức low+prod của API, bảng needs_code
 man/setup/tests/prod_access.py  # AC-364 (FR-233): sổ C-PROD-1 cau/prod_access.py
 man/setup/tests/xuat_khoa.py  # AC-715: một khoá xuất cho Setup và lượt nền
+man/setup/tests/xuat_chia_se.py  # AC-777: nơi chia sẻ khớp lựa chọn ở Sharing, câu báo khớp đĩa (tiến trình xuất thật)
 man/setup/tests/keychain_dem.py  # AC-502: đệm Keychain ở cầu (đếm security giả, E-K1..E-K5, E-K7, E-K8)
 man/setup/tests/keychain_con.py  # AC-503: tiến trình con đọc mỗi token một lần (E-K6, E-K9, E-K10)
 man/setup/tests/argo_cani.py  # AC-720: dán token Argo nonprod ở Setup bỏ đệm can-i argo-cani ở mọi Project; đường lỗi giữ đệm

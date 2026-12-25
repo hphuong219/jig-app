@@ -1,0 +1,18 @@
+[
+  {"trang_thai": "success", "cau": "", "cot": "passed"},
+  {"trang_thai": "skipped", "cau": "", "cot": "none"},
+  {"trang_thai": "", "cau": "", "cot": "none"},
+  {"trang_thai": "failed", "cau": "Pipeline failed", "cot": "failed"},
+  {"trang_thai": "canceled", "cau": "Pipeline failed", "cot": "failed"},
+  {"trang_thai": "running", "cau": "Pipeline must pass (running)", "cot": "running"},
+  {"trang_thai": "pending", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "created", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "preparing", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "scheduled", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "waiting_for_resource", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "waiting_for_callback", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "manual", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "canceling", "cau": "Pipeline must pass (pending)", "cot": "pending"},
+  {"trang_thai": "trang_thai_la", "cau": "Pipeline status not recognized. Check it on GitLab.", "cot": "none"},
+  {"trang_thai": null, "cau": "Jig cannot read this pipeline. Merge on GitLab.", "cot": "none"}
+]

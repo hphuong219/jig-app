@@ -6,6 +6,48 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.8] - 2026-12-24
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Sửa
+- Waiting, Git: Merge và Close đi đúng MR của hàng vừa bấm. Hai MR cùng tên repo và cùng số thì màn hiện cả đường repo để phân biệt (AC-773, AC-774).
+- Git: hộp Merge ghi rõ tình trạng pipeline khi chưa qua (hỏng, đang chạy, đang chờ, bị bỏ qua, không đọc được). Vẫn merge được nếu GitLab cho (AC-790).
+- Git: Jig đọc lại từng MR ngay trước khi merge. Commit hay nhánh đích đã khác lúc bạn xem, hoặc pipeline xấu đi, thì Jig không gửi MR đó cùng các MR còn lại của lô, và nói lý do. Close cũng không đóng MR đã đổi so với hộp đang hiện (AC-787).
+- Git: đóng tab hay mất kết nối giữa một lô merge thì các MR chưa gửi được dừng lại. Màn đọc lại GitLab trước khi cho Merge hay Close tiếp (AC-787).
+- Waiting: nút Merge khoá thêm khi pipeline bị huỷ, đang chờ bấm tay, có trạng thái Jig không nhận ra, hay Jig không được xem; nút ghi rõ lý do. MR không có pipeline vẫn merge được. Ngay lúc gửi, Jig đọc lại MR: pipeline, commit hay nhánh đích đã khác thì không gửi MR đó, các MR khác trong lô vẫn đi (AC-786).
+- Waiting: MR có commit mới thì Jig bỏ ô tích để bạn xem lại. GitLab đang tính lại một MR thì nút Merge khoá tạm và tự mở khi tính xong (AC-786).
+- SSH: Upload Files và Upload Folder luôn đưa tệp lên Host đang nhìn lúc thả hay lúc mở bảng chọn; câu báo nêu tên Host (AC-775).
+- SSH: không chọn Overwrite thì không tệp nào đang có trên Host bị đổi, kể cả tệp vừa xuất hiện trong lúc tải. Upload Folder bỏ qua tệp trùng và kể tên các tệp đó (AC-776).
+- SSH: Delete, Rename, New File, New Folder, Download, Find và các lệnh khác của Explorer luôn chạy trên Host nơi mở menu. Phiên của Host đó đã đóng thì Jig không gửi và nói lý do (AC-789).
+- SSH: hộp hỏi khi đóng hay Detach một tab chỉ tác động đúng tệp hay terminal mà nó nêu. Terminal khác của Host đó đang ở cửa sổ riêng thì vẫn chạy tiếp (AC-791).
+- SSH: tab đang xem đóng lại thì màn ưu tiên tab cùng Host. Phải sang Host khác thì màn hiện câu báo đang ở Host nào, và cần bấm vào terminal rồi mới gõ được. Nối xong một Host, màn không tự nhảy sang nếu bạn đã chuyển sang tab khác (AC-791).
+- Setup: tệp ở Sharing chỉ còn tên secret của các Project đang chọn. Bỏ chọn một Project hay tắt chia sẻ thì tên của nó rời tệp, kể cả khi lần xuất đó không đọc được dữ liệu mới. Còn tệp nào chưa gỡ được thì Setup nêu đường dẫn và có nút Remove the file (AC-777).
+- Argo: cửa sổ đăng nhập riêng chỉ nạp công cụ đi kèm Jig, hoặc bản do biến CAU_PLAYWRIGHT chỉ định. Đăng nhập Argo thường không đổi (AC-778).
+- Secrets: dán JSON có key mà Jig chưa thấy mã đọc thì Jig hỏi từng key, không tự bỏ. Ma trận env phân biệt «saved, not pushed to AWS» với key đã đẩy. Nhóm «In the secret, not read by code» đổi tên thành «In the secret, Jig does not see the code reading it» (AC-779).
+- Secrets: Compare with code nhận thêm key đọc qua bảng tên biến trong Go và tên chọn bằng điều kiện ở web. Key mới nhận mà Jig không chắc có giá trị mặc định thì nằm ở Review (AC-780).
+
+### Còn hạn chế
+- Git: merge một lô lớn lâu hơn trước, vì Jig đọc lại từng MR. Quá 40 giây thì Jig không bắt đầu MR mới; các MR chưa gửi vẫn được chọn, bấm Merge lần nữa để đi tiếp (AC-787).
+- Waiting: GitLab tính một MR lâu hơn khoảng một phút thì nút Merge có thể mở trễ tới 5 phút; bấm Refresh để đọc ngay. Trong lúc chờ, Jig hỏi GitLab thường hơn trước (AC-786).
+- Secrets: Compare with code vẫn có thể sót một kiểu viết mới mà không báo. Trước khi xoá một key ở nhóm «In the secret, Jig does not see the code reading it», hãy tìm tên key đó trong mã (AC-780).
+- Các mục trên đã qua bộ kiểm tự động trên Linux và Mac với dịch vụ giả; chưa chạy hết các bài thử trên hệ thật.
+
+## [2.4.7] - 2026-12-23
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Bảo mật
+- SSH: Preview Markdown chỉ giữ thẻ, thuộc tính và link trong danh sách cho phép. Bản trước để lọt một số link chạy được mã khi bấm; nên cập nhật nếu hay mở tệp Markdown trên Host dùng chung (AC-769).
+  - HTML viết tay trong Markdown mất màu, cỡ ảnh, class và hình SVG nhúng; chữ vẫn còn. Link tới tệp khác trên Host (./khac.md) không còn bấm được.
+  - Tệp cố ý phá, hay lặp rất nhiều thẻ lạ, không làm hỏng hay treo Preview.
+
+### Sửa
+- Secrets: Compare with code nhận các key mã đọc qua hàm bọc như `co.Co("TÊN", false)`, và qua bí danh `const e = import.meta.env` ở web. Trước đây các key này không hiện, hoặc bị ghi nhầm là «In the secret, not read by code» dù mã đang đọc: hãy so lại trước khi xoá key theo nhóm đó (AC-770, AC-771).
+- Secrets: bảng Compare hiện ngay tên các key mã có đọc mà secret chưa có, kể cả key đã có mặc định trong mã (AC-772).
+
 ## [2.4.6] - 2026-12-22
 
 ### Cài đặt

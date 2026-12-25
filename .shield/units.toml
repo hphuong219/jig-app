@@ -6014,3 +6014,202 @@ title = "Giờ của Phiên trên màn đúng mốc trong tmux: chưa đọc đ�
 scope = ["man/ssh/cau/mac_tmux.py", "man/ssh/cau/sessions.py", "man/ssh/trang/sh.js", "man/ssh/trang/js/phien.js", "man/ssh/tests/ssh_han_phien.py", "man/ssh/tests/ssh_han_phien.test.cjs", "man/ssh/tests/TESTS", "tests/cua_so_tach.test.cjs", "tests/co_lap.py"]
 receipt_cmd = "python3 tools/bien_lai.py AC-768 man/ssh/tests/ssh_han_phien.py man/ssh/tests/ssh_han_phien.test.cjs tests/cua_so_tach.test.cjs"
 falsifier = "đọc hỏng lúc nhận lại mà màn ghi 4 giờ → đỏ; bộ hẹn coi đọc hỏng là chưa có mốc, đè 8 giờ về 4 giờ → đỏ; không đọc lại hay đọc mỗi ảnh → đỏ; trang hiện số hay NaN khi het null → đỏ; bỏ -o khi đặt mốc → đỏ; đặt lại bằng hạn mới thay vì mốc lúc mở → đỏ; đọc lỗi coi là chưa có mốc → đỏ; viết lại điều kiện giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-769"
+type = "AC"
+fr = ["FR-325"]
+round_born = 1
+chu = "jig-svc-ssh"
+title = "Preview Markdown chỉ giữ thẻ, thuộc tính, link trong danh sách cho phép; form có ô trùng tên thuộc tính DOM không làm hỏng Preview; link https target=_blank giữ target kèm rel; thẻ lạ hay form lặp tới sát 1 MB không làm treo màn"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_md_loc.py", "man/ssh/tests/TESTS", "tests/wk_tab.swift"]
+receipt_cmd = "JIG_CAN_WK=1 python3 tools/bien_lai.py AC-769 man/ssh/tests/ssh_md_loc.py"
+falsifier = "java&#9;script: còn href → đỏ; form có input childNodes làm ném lỗi, mất chữ hay còn onclick → đỏ; https target=_blank mất target → đỏ; bỏ kiểm namespace → đỏ; nhận form bằng localName → đỏ; Range dùng chung hay không gom chữ (treo màn) → đỏ; về cha sai khi hết con → đỏ; viết lại giữ hành vi → xanh"
+
+[[unit]]
+id = "AC-770"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Compare with code nhận env đọc qua shared.DocCo và qua hàm cục bộ đưa tham số tên vào Getenv/LookupEnv, đúng mặc định và kiểu; DocCo chỉ nhận đúng true hay false"
+scope = ["kiem_env.py", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-770 man/secret/tests/sm_env_boc.py"
+falsifier = "co.Co(X, false), X vắng mà không ở Has a default → đỏ; X có trong tệp mà ra «not read by code» → đỏ; X=1, TRUE hay thừa dấu cách mà không báo Invalid value → đỏ; hàm Co, doc không đọc env mà tên bị tính → đỏ; đổi tên hàm trong bộ quét → xanh"
+
+[[unit]]
+id = "AC-771"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Compare with code nhận bí danh const e = import.meta.env và process.env ở web, chỉ trong khối khai và không bị khai đè"
+scope = ["kiem_env.py", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-771 man/secret/tests/sm_env_boc.py"
+falsifier = "e.VITE_X có trong tệp mà ghi «not read by code» → đỏ; bỏ process.env → đỏ; e là tham số, lỗi của catch, biến khai đè hay đối tượng khác mà bị tính → đỏ"
+
+[[unit]]
+id = "AC-772"
+type = "AC"
+fr = ["FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+title = "Bảng Compare hiện ngay tên key mã đọc mà secret chưa có, bắt buộc khác có mặc định, key mới từ lượt so trước lên đầu có nhãn new, danh sách dài rút gọn, không value"
+scope = ["man/secret/cau/sm.py", "man/secret/cau/key_moi.py", "man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/sm_dien.test.cjs", "man/secret/tests/sm_env_boc.py", "man/secret/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-772 man/secret/tests/sm_dien.test.cjs man/secret/tests/sm_env_boc.py"
+falsifier = "không thấy tên key có mặc định trên hàng → đỏ; key có mặc định mang nhãn Must fix → đỏ; service đủ key mà có dòng thừa → đỏ; không rút gọn, hay rút gọn mất key mới → đỏ; không escape tên → đỏ; cầu không ghi mốc hay làm mới mốc cũ → đỏ; đổi tên hàm, lớp CSS → xanh"
+
+[[unit]]
+id = "AC-773"
+type = "AC"
+fr = ["FR-327", "FR-178"]
+round_born = 1
+chu = "jig-svc-cho"
+after = ["AC-738"]
+title = "Waiting: mỗi thao tác trên một hàng MR là của đúng MR đó; hai MR cùng nhãn thì hàng, ô tích, hộp, toast nêu cả đường repo; một MR ở hai Project là một hàng"
+scope = ["man/cho/trang/cho.js", "man/cho/trang/cho.css", "man/cho/tests/cho_midnight.test.cjs", "man/cho/tests/trang_thai.cjs", "tests/e2e_cho_wk.sh", "tests/e2e_chon_wk.sh", "tests/wk_cho_midnight_gia.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-773 man/cho/tests/cho_midnight.test.cjs"
+falsifier = "nhận ra MR bằng nhãn thay vì bằng số Project và số MR → đỏ; xong một MR mà MR cùng nhãn rời theo → đỏ; hai MR cùng nhãn hiện cùng chữ → đỏ; không trùng nhãn mà thêm đường repo → đỏ; một MR ở hai Project thành hai hàng, hay lấy dữ liệu của bản cũ hơn → đỏ; tên không được escape → đỏ; đổi thứ tự các phần của khoá → xanh"
+
+[[unit]]
+id = "AC-774"
+type = "AC"
+fr = ["FR-327", "FR-135", "FR-188"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-748"]
+title = "GitLab: mỗi thao tác trên một MR (hàng, ô tích, lô, phím, ngăn kéo) là của đúng MR đó, kể cả khi rời màn rồi quay lại; hai MR cùng nhãn thì hàng, hộp, ngăn kéo, toast nêu cả đường repo"
+scope = ["man/git/trang/git.js", "man/git/trang/git.css", "man/git/tests/git_midnight.test.cjs"]
+receipt_cmd = "python3 tools/bien_lai.py AC-774 man/git/tests/git_midnight.test.cjs"
+falsifier = "khoá thiếu Project, số Project GitLab hay số MR → đỏ; tìm hàng bằng nhãn → đỏ; ngăn kéo mở lại theo nhãn → đỏ; hai MR cùng nhãn hiện cùng chữ → đỏ; không trùng nhãn mà thêm đường repo → đỏ; tên không được escape → đỏ; đổi thứ tự các phần của khoá → xanh"
+
+[[unit]]
+id = "AC-775"
+type = "AC"
+fr = ["FR-327", "FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-751"]
+title = "Tệp tải lên (thả, Upload Files, Upload Folder) luôn vào Host mà Explorer hiện lúc thả hay lúc mở menu; bước gõ env và câu báo theo Host đó; Phiên của nó đã đóng thì không gửi và nói tên Host"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_len_thu_muc.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-775 man/ssh/tests/ssh_len_thu_muc.test.cjs"
+falsifier = "đích đọc từ Explorer đang hiện lúc gửi → đỏ; gõ env theo Host đang hiện → đỏ; bỏ kiểm Phiên trước hay sau hộp gõ env → đỏ; đích của hai ô chọn dùng chung → đỏ; câu báo xong thiếu hay sai tên Host → đỏ; tên tệp không escape → đỏ; truyền tên Host thay đối tượng Explorer, đổi tên hàm → xanh"
+
+[[unit]]
+id = "AC-776"
+type = "AC"
+fr = ["FR-329", "FR-319"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-789"]
+title = "Upload Files, Upload Folder: chưa chọn ghi đè thì không đổi thứ gì đang có trên Host, kể cả thứ xuất hiện giữa lúc tải; Overwrite hỏng giữa chừng không mất tệp cũ"
+scope = ["man/ssh/cau/files.py", "man/ssh/trang/sh.js", "man/ssh/tests/ssh_len_ghi_de.py", "man/ssh/tests/ssh_len_ghi_de.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-776 man/ssh/tests/ssh_len_ghi_de.py man/ssh/tests/ssh_len_ghi_de.test.cjs"
+falsifier = "bỏ lượt kiểm sau khi nhận đủ dữ liệu → đỏ; đặt tệp bằng lệnh đè được tên đã có → đỏ; bỏ nhánh dự phòng độc quyền khi Host không có hard link → đỏ; Overwrite bị ngắt mà tệp cũ mất hay cụt → đỏ; lô có tệp vướng mà ghi Done → đỏ; đổi ln thành mv -n kèm kiểm lại → xanh"
+
+[[unit]]
+id = "AC-777"
+type = "AC"
+fr = ["FR-331", "FR-46"]
+round_born = 1
+chu = "jig-svc-setup"
+after = ["AC-715"]
+title = "Setup › Sharing: nơi chia sẻ luôn khớp lựa chọn đã lưu, lượt xuất hỏng không làm mất bản đang chia sẻ, câu báo khớp với tệp còn trên đĩa"
+scope = ["devops_xuat.py", "cau/export.py", "man/setup/**", "tests/proto/mien_tru.json", "docs/prds/prd-jig-midnight-prototype-2026-11-30/prd.md"]
+receipt_cmd = "python3 tools/bien_lai.py AC-777 man/setup/tests/xuat_chia_se.py man/setup/tests/setup_midnight.test.cjs"
+falsifier = "bỏ phần rút Project đã bỏ tick → đỏ; bỏ phần bỏ qua Project không đọc được → đỏ; bỏ phần dọn tệp tạm → đỏ; đặt tệp tạm ở nơi chia sẻ → đỏ; lượt hỏng mà đổi bản đang chia sẻ → đỏ; còn tệp mà báo đã gỡ → đỏ; đổi tên tệp tạm → xanh"
+
+[[unit]]
+id = "AC-778"
+type = "AC"
+fr = ["FR-332"]
+round_born = 1
+chu = "jig-svc-argo"
+title = "Đăng nhập Argo bằng cửa sổ riêng chỉ nạp playwright-core từ CAU_PLAYWRIGHT hay node_modules cạnh argo_login.cjs; đăng nhập thường không đổi"
+scope = ["argo_login.cjs", "nguon/argo/login.py", "man/argo/tests/argo_cua_so_rieng.py", "man/argo/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-778 man/argo/tests/argo_cua_so_rieng.py"
+falsifier = "nạp gói ở ngoài hai chỗ được phép → đỏ; cờ rieng không khớp chỗ nạp → đỏ; bỏ một trong hai chỗ được phép → đỏ; đăng nhập thường đổi tệp chạy hay địa chỉ → đỏ; viết lại câu require mà giữ hai chỗ → xanh"
+
+[[unit]]
+id = "AC-779"
+type = "AC"
+fr = ["FR-330", "FR-326", "FR-123"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-772"]
+title = "Paste JSON hỏi từng key mà Jig không thấy mã đọc, kèm lần so đang dựa vào; ma trận phân biệt đã lưu, đã đẩy và còn thiếu"
+scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/cau/sm.py", "man/secret/cau/matrix.py", "jig_check.py", "kiem_env.py", "man/secret/tests/sm_dien.test.cjs", "man/secret/tests/sm_trang.test.cjs", "tests/cai_dat.py", "tests/ma_tran.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-779 man/secret/tests/sm_dien.test.cjs tests/ma_tran.py"
+falsifier = "ô hỏi tick sẵn → đỏ; Overwrite kéo theo key phải hỏi → đỏ; con trỏ đứng ở nút Fill → đỏ; dòng hỏi ghi sai main hay build → đỏ; lưu xong không thấy key → đỏ; dán lại sinh hai dòng → đỏ; ô chưa đẩy và ô đã đẩy cùng một câu → đỏ; còn key bắt buộc thiếu mà ô không ghi missing → đỏ; key không còn trong tệp hay đang trống mà ô ghi đã lưu → đỏ; value ra trang hay nhật ký → đỏ; đổi tên thuộc tính của ô hỏi → xanh"
+
+[[unit]]
+id = "AC-780"
+type = "AC"
+fr = ["FR-330", "FR-326"]
+round_born = 1
+chu = "jig-svc-secret"
+after = ["AC-770", "AC-771", "AC-779"]
+title = "Compare with code nhận tên env trong bảng ở vòng lặp Go, và ở web nhận hàm bọc có mặc định, tham số env = process.env, tên chọn bằng ? :; key đọc nhiều cách giữ mức chặt hơn; không chắc có giá trị lùi thì ở Review"
+scope = ["kiem_env.py", "doc_env_node.py", "man/secret/tests/sm_env_boc.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-780 man/secret/tests/sm_env_boc.py"
+falsifier = "bảng Go hay một trong ba kiểu web không nhận → đỏ; key đọc thẳng mà cũng ở bảng bị chuyển sang Has a default → đỏ; hai bảng cùng key, một bảng dừng khi trống, mà ở Has a default → đỏ; key web có chỗ dừng khi thiếu mà ở Has a default → đỏ; key web hay bảng Go không chắc có giá trị lùi mà ở Has a default, có hay không có dấu chấm phẩy → đỏ; key có giá trị lùi thật mà rơi khỏi Has a default → đỏ; service không nhập gói mà có key của bảng → đỏ; bỏ qua tệp Go sinh tự động → đỏ; mã lỗi bị tính là env → đỏ; thêm biến trung gian → xanh"
+
+[[unit]]
+id = "AC-786"
+type = "AC"
+fr = ["FR-328", "FR-178"]
+round_born = 1
+chu = "jig-svc-cho"
+after = ["AC-773"]
+title = "Waiting: Merge chỉ gửi khi pipeline đã qua hay MR không có pipeline, nút và cầu nói cùng một câu; hàng và ô tích theo đúng pipeline, commit của lượt đọc mới nhất; GitLab tính xong thì nút tự mở"
+scope = ["man/cho/cau/mr.py", "man/cho/cau/board.py", "man/cho/trang/cho.js", "man/cho/tests/**", "tests/e2e_cho_wk.sh", "tests/e2e_chon_wk.sh", "tests/wk_cho_midnight_gia.js"]
+receipt_cmd = "python3 tools/bien_lai.py AC-786 man/cho/tests/cho_midnight.test.cjs man/cho/tests/cho_duyet.py"
+falsifier = "nút hay cầu lệch bảng trạng thái ở một dòng → đỏ; hai bên khác câu → đỏ; MR không có pipeline bị khoá → đỏ; hàng không theo pipeline của lượt đọc mới → đỏ; ô tích giữ qua commit khác → đỏ; một MR bị từ chối làm dừng cả lô → đỏ; vẽ lại làm mất focus của link, nút trên hàng hay thanh lô → đỏ; GitLab đang tính lại mà bỏ MR ngay, chờ quá hạn, hay gửi khi commit, nhánh đích, pipeline, quyền đã đổi → đỏ; thiếu commit hay nhánh đích mà vẫn gửi → đỏ; GitLab tính xong mà nút không tự mở, hay đọc lại không có hạn → đỏ; một MR tính mãi không xong làm MR khác hết lượt đọc sớm, hay được đếm lại từ đầu sau mỗi lệnh ghi, mỗi lượt đọc lỗi → đỏ; MR rời danh sách mà bộ đếm vẫn nhớ, hay có commit mới mà không được đọc lại → đỏ; hộp đang mở mà gửi commit, nhánh của lượt đọc mới → đỏ; đổi dạng khoá, viết lại hàm xếp trạng thái → xanh"
+
+[[unit]]
+id = "AC-787"
+type = "AC"
+fr = ["FR-328", "FR-188"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-774"]
+title = "GitLab: trước mỗi lệnh Merge, kể cả từng MR trong lô, cầu đọc lại đúng MR đó và chỉ gửi khi commit, nhánh đích và pipeline không xấu hơn cái hộp đã hiện; phân biệt không có pipeline với không đọc được"
+scope = ["man/git/cau/mr.py", "man/git/cau/__init__.py", "man/git/trang/git.js", "man/git/tests/**", "nguon/gitlab/gl_cmd.py", "jenkins_cfm.py", "man/jenkins/tests/waiting_cum.py"]
+receipt_cmd = "python3 tools/bien_lai.py AC-787 man/git/tests/git_midnight.test.cjs man/git/tests/mr_gop.py man/jenkins/tests/waiting_cum.py"
+falsifier = "lô không đọc lại từng MR → đỏ; GitLab đang tính lại mà lô bỏ MR ngay hay chờ quá hạn → đỏ; gửi commit hay nhánh đích khác cái hộp đã hiện, kể cả khi bảng đọc lại lúc hộp đang mở → đỏ; hộp Close mở mà MR đổi commit hay nhánh vẫn đóng → đỏ; thiếu commit, nhánh đích hay pipeline để so mà vẫn gửi → đỏ; gửi khi pipeline xấu hơn chữ đang hiện → đỏ; chặn MR hiện failed từ đầu mà GitLab cho merge → đỏ; quá 40 giây vẫn bắt đầu MR mới, hay báo hết giờ là hỏng → đỏ; trang đã đóng kết nối mà vẫn gửi MR kế → đỏ; mất câu trả lời mà nói hỏng hay im lặng, hay cho Merge, Close khi chưa đọc lại được, kể cả từ hộp mở sẵn → đỏ; trang gửi lại MR đang chờ GitLab → đỏ; không cập nhật hàng sau khi từ chối → đỏ; ô tích giữ qua commit khác → đỏ; thiếu head_pipeline mà coi như không có pipeline → đỏ; đảo thứ tự khoá → xanh"
+
+[[unit]]
+id = "AC-789"
+type = "AC"
+fr = ["FR-327", "FR-206", "FR-207"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-775"]
+title = "Mọi thao tác Explorer (Delete, Rename, New File, New Folder, Download, Find, Go to File, Go to Folder, Set as Tree Root, Refresh now, Reveal in Files) và lưu tệp là của Host nơi thao tác bắt đầu; hộp và bước gõ env nêu Host đó; Phiên của nó đã đóng thì không gửi gì"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_dung_host.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-789 man/ssh/tests/ssh_dung_host.test.cjs"
+falsifier = "một thao tác lấy Host từ Explorer đang hiện → đỏ; hộp không nêu Host, hay gõ env theo Host đang hiện → đỏ; bỏ kiểm Phiên trước hay sau hộp → đỏ; câu trả lời về muộn đổi cây của Host khác → đỏ; lưu sai Host hay sai chữ → đỏ; tra lại Explorer theo tên Host, đổi tên hàm → xanh"
+
+[[unit]]
+id = "AC-791"
+type = "AC"
+fr = ["FR-327", "FR-205"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-789"]
+title = "Đóng hay mất một tab chỉ tác động đúng tab đó, không tắt terminal ở cửa sổ riêng; tab đang gõ không còn thì màn sang tab cùng Host trước, sang Host khác thì chờ người dùng bấm mới nhận chữ và nói rõ Host; Host nối xong trong nền không kéo màn đi"
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_dong_tab.test.cjs", "man/ssh/tests/TESTS"]
+receipt_cmd = "python3 tools/bien_lai.py AC-791 man/ssh/tests/ssh_dong_tab.test.cjs"
+falsifier = "đóng theo số thứ tự nhớ từ lúc mở hộp → đỏ; bỏ kiểm tab còn mở → đỏ; chỉ đếm tab hiện ở cửa sổ chính khi quyết định End on Host hay ngắt Phiên → đỏ; terminal của Host khác tự nhận chữ → đỏ; không ưu tiên tab cùng Host → đỏ; Host nối xong kéo màn đi khi đã sang tab khác → đỏ; tự bấm tab hay chờ tại chỗ mà không gõ được ngay → đỏ; đang chờ ở tab một Host mà Host khác nối xong kéo màn đi → đỏ; câu báo thiếu, sai Host, mất khi vẽ lại hay không mất khi bấm → đỏ; đổi tên hàm → xanh"
+
+[[unit]]
+id = "AC-790"
+type = "AC"
+fr = ["FR-328", "FR-188"]
+round_born = 1
+chu = "jig-svc-git"
+after = ["AC-787"]
+title = "GitLab: khi GitLab cho merge mà pipeline chưa qua, nút Merge vẫn mở và hộp Merge ghi rõ tình trạng pipeline của từng MR (D-132)"
+scope = ["man/git/cau/mr.py", "man/git/cau/__init__.py", "man/git/trang/git.js", "man/git/tests/**"]
+receipt_cmd = "python3 tools/bien_lai.py AC-790 man/git/tests/git_midnight.test.cjs man/git/tests/mr_gop.py"
+falsifier = "khoá thêm nút khi GitLab cho merge → đỏ; pipeline chưa qua mà hộp không ghi → đỏ; câu ở sai dòng của lô → đỏ; không đọc được mà hộp im → đỏ; passed hay không có pipeline mà hộp có câu → đỏ; chữ gửi kèm khác chữ đã hiện → đỏ; hỏi cả MR đã rõ trạng thái → đỏ; tham số sai khuôn mà vẫn gọi GitLab → đỏ; viết lại hàm ghép câu → xanh"

@@ -5,7 +5,7 @@
 - 2026-12-02 [AC-338] Badge `.sh-tabs [data-ports]` theo curHost(). phien[h].cong của /ssh/trang-thai đếm cả tunnel đã đứt; dut chỉ tính lại ở GET /ssh/cong&kiem=1.
 - 2026-12-02 [AC-338] Vì vậy sh.js hỏi kiem=1 khi số/ket_noi/dut đổi, sau take() trong Ports, mỗi 15 nhịp cho Host có cong>0. Đổi luật đếm: sửa watchPorts/seePorts.
 - 2026-12-15 SSH chỉ ghi activity.log_event (fa-cau-jenkins.log, CAU_NHAT_KY). Hiện ở màn Activity cần STATUS_KIND (lõi) + HD_TT shell.html (vo).
-- 2026-12-15 [AC-659] SSH không có sét/mưa: luật ẩn ở storm.css (chủ vo), shell.html không có luật .st-set. Đừng thêm lớp phủ ở sh.css.
+- 2026-12-15 [AC-663] Lớp Storm và Frost trên SSH do vo giữ (shell.html z-index 2). Đừng thêm lớp phủ ở sh.css (thay bản cũ AC-659) ⟨đọc units.toml AC-663⟩
 - 2026-12-15 [AC-657] /ssh/tach không nạp shell.html (chỉ __CHUNG__): lớp phủ đặt trong ui/chung.js hay theme-dau.js sẽ lọt vào cửa sổ tách.
 - 2026-12-15 [ssh-gitlab-login] Tên phiên trên Host không phụ thuộc Workspace. jig-fork có mac_id riêng (CAU_SSH_DK=~/.config/jig-fork/ssh): không nhận phiên Jig.
 - 2026-12-15 [ssh-gitlab-login] Server tmux `-L jig` dùng chung cho mọi Mac cùng account: set-environment -g lộ sang người khác.
@@ -14,3 +14,6 @@
 - 2026-12-22 [FR-319] /ssh/len kèm X-Fa-Lo (mã lô của /ssh/len-thu-muc): đường phải đúng `duong/rel` đã khai ở kiem, Content-Length = co; không ghi SSH-LEN, cả lô một dòng SSH-LEN-TM ở bước xong
 - 2026-12-22 [FR-324] Ảnh trạng thái thêm phien[h].het (giây) và dong_vi [{host, ly: het_han|thoat, luc ms, giu}]; cửa sổ tách ở lại khi het_han, tự đóng khi thoat.
 - 2026-12-22 [AC-768] Ảnh trạng thái lúc chưa biết mốc: het null và KHÔNG có con_phut (null < 15 là true ở phien.js, cửa sổ tách sẽ hiện Extend sai).
+- 2026-12-24 [AC-775] Trang /ssh/cu: không nút hay mã nào trong app dẫn tới, chỉ còn route của cầu. main.swift::diWs chỉ chặn /ssh ở cửa sổ phụ, đừng viện nó ⟨đọc mã⟩
+- 2026-12-24 [AC-775] Câu báo tải thư mục phải giữ «<n> files uploaded.» liền dấu chấm: e2e_ssh_len_thu_muc_wk.sh so chuỗi đó. Tên Host đặt trước.
+- 2026-12-24 [AC-791] sh.js gọi document.__jigKeepFocus.note(el) của ui/jig.js; vo đồng ý giữ tên, và đồng ý gọi cả khi con trỏ ở nút hay dòng cây (24/12). Đổi tên là chữ gõ lại rơi sang Host khác khi quay lại màn SSH.

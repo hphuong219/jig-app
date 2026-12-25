@@ -93,7 +93,7 @@ Bộ test: `make test-man MAN=cho` (`man/cho/tests/TESTS`). Thêm ca DOM vào `c
 - **F-4 (AC-373) nhiều Project:** «hai dòng lỗi PROD» là sai trong một Project, nhưng workspace 2 Project cùng thiếu token thì hiện 1 hay 2 dòng? Đề xuất: một dòng mỗi Project (giữ khuôn `ten:` của `cho.js:159`). Falsifier ghi rõ «trong một Project».
 - **F-5 (AC-373) số đếm:** thêm «thiếu token PROD: `dem` của workspace không là "?" và không đếm build PROD không đọc được» (khớp AC-359).
 - **F-6 (AC-375) «trộn PROD và UAT đi qua»:** hôm nay mục khác env bị từ chối từng mục (`approve.py:155`), mục cùng env vẫn đi. Ghi rõ falsifier: «mục UAT trong lô PROD được gửi tới Jenkins thì sai».
-- **F-7 (AC-375) đường 1.22:** `answer_build` (`:48`) và `approved_many` không gõ env. Bỏ gate ở đó thì PROD qua `/duyet` chỉ còn mã, không gõ «PROD». Cần chốt: bỏ hẳn `/duyet`, `/duyet/tu-choi`, `/duyet/nhieu` không `hanh_dong` (trang Jenkins 1.22 còn gọi không?), hoặc thêm `confirm.typed` ở đó. Đề xuất: từ chối mục PROD ở đường 1.22 («Approve PROD on Waiting»), thêm falsifier.
+- **F-7 (AC-375) đường 1.22:** cần chốt số phận của `/duyet`, `/duyet/tu-choi` và `/duyet/nhieu` không `hanh_dong`. Đã chốt bằng Q-F: từ chối PROD ở route cũ. Từ 24/12/2026: gỡ hẳn (AC-C2). (Gỡ 24/12/2026: chi tiết ở sổ riêng của lead, ngoài repo, số 4.)
 
 ## 8. Xung đột với hành vi đang có
 - `cho.js:94` giữ build cũ khi nguồn Jenkins lỗi. Sau khi tách cụm PROD, chỉ giữ build PROD cũ (và tắt chúng), không giữ cả nguồn.

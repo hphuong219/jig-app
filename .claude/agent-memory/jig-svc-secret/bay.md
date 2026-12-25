@@ -1,36 +1,39 @@
 # Bẫy đã dính ở màn Secrets — dấu hiệu, cách tránh
 
-## Test DOM giả (dom_gia, sm_do/sm_dung)
-- 2026-12-02 [AC-351] dom_gia không hiểu `:not()`; `el.type` không có (dùng getAttribute('type')); dispatchEvent gọi cả on<t>.
-- 2026-12-02 [AC-351] dom_gia: `b.disabled` là null khi không có ô gate (DOM thật là false) → kiểm `!disabled`, không so `=== false`.
-- 2026-12-03 [D-GH-4] dom_gia: textarea không lấy value từ nội dung (đọc x.value || x.textContent).
-- 2026-12-03 [D-GH-4] sm_dung: localStorage phải là Map nhớ thật, không thì bộ chọn env không lọc được.
-- 2026-12-08 [AC-392] dom_gia click() KHÔNG nổi bọt: ô ma trận mở bằng `ô.click()` bắt ở rowsEl.onclick → tạm thay Phan.prototype.click bằng bam().
-- 2026-12-08 [AC-392] setTimeout(…,0) trong sm_do cần `await cho(30)` (đồng hồ thật); chỉ ngat() thì chập chờn khi chạy cả tệp. tests/ranh_gioi_loi.py bắt được.
-- 2026-12-01 [D-76 S4] Test trang có đồng hồ (sm_do chia setTimeout 100): vòng dò phải dừng trong t.after, không thì test hỏng treo tiến trình.
-- 2026-12-02 [AC-340] envDot cũng là <span> trong .sm-mx-head → lấy tên cột Matrix phải lọc text rỗng.
-- 2026-12-02 [AC-339] Chèn `// chú thích` giữa dòng object dài trong test là nuốt phần sau dòng.
-- 2026-12-02 [AC-339] Receipt gọi node --test con (sm_do): bỏ NODE_TEST_CONTEXT khỏi env con, không thì con im lặng (0 test).
+## Cỡ tệp và phép tĩnh
+- 2026-12-23 [AC-128] Module trong cau/, man/*/cau/, nguon/ tối đa 800 dòng; sm.py đang 792: tách trước khi thêm. ⟨đã đo wc -l; đọc tests/bat_bien.py::ac128⟩
+- 2026-12-09 [AC-201] pham_vi.py quét chỗ mở luồng, tiến trình con, bộ nhớ cấp module: thiếu dòng ở pham-vi.md (của lead) là đỏ. ⟨đọc tests/pham_vi.py::BANG⟩
+- 2026-12-22 [AC-740] ranh_gioi.py và pham_vi.py quét cả cây: đỏ có thể do diff chưa commit của chủ khác. Xem tệp nêu trong lỗi trước. ⟨đọc tech-debt/qc/AC-740.md⟩
 
 ## Trang
-- 2026-12-02 [AC-351] JIG.modal (ui/jig.js) bắt click nền theo closest('[data-i]') = chỉ số nút chân hộp: data-i trong body thành Cancel/Add. Trong modal dùng data-r.
-- 2026-12-02 [AC-339] e2e: iframe.contentWindow là cùng WindowProxy sau reload → nhận trang mới bằng dấu (w.__cu) đã mất, không so Wn() !== cu.
+- 2026-12-02 [AC-351] JIG.modal bắt click nền theo closest('[data-i]') là chỉ số nút chân hộp: data-i trong body thành Cancel/Add. ⟨đọc ui/jig.js:524⟩
 
-## Cầu và test toàn repo
-- 2026-12-08 [Q-D] sm.py không nạp được midnight.py (vòng import) → thứ dùng chung đặt ở goi_y.py.
-- 2026-12-09 [AC-355] tests/pham_vi.py (AC-201) quét AST nguon/*/*.py: hàm gọi subprocess/Thread, biến module dict/Lock phải khai ở pham-vi.md (docs, của lead) → báo ở PLAN.
-- 2026-12-08 [AC-392] Gỡ hằng ở cau/__init__ của màn (vd PAGE_SM): rg tên đó trong tests/ toàn repo trước (tests/ssh_luu.py của ssh, tests/tach_cau.py).
-- 2026-12-08 [AC-392] Gỡ tệp trang chạm test chủ khác và receipt_cmd trong units.toml. Dò đủ một lần: chạy từng lệnh của target check, không dừng ở lỗi đầu.
-- 2026-12-08 [AC-392] Falsifier `rg <mẫu> man/secret` quét cả test của mình: mẫu trong test phải ghép từ mảnh, docstring không viết nguyên mẫu.
-
-## Môi trường
-- 2026-12-01 [D-76] Thử trên Mac: không dựng git tạm bằng `git commit` (hook guard_commit chặn cả lệnh ssh có chữ đó).
-- 2026-12-03 [D-GH-4] Edit/Write vào cfm-devops-console/jig-app/** bị hook guard_twin chặn: cần dòng `twin` trong context/DECISIONS.md (lead) trước.
-- 2026-12-21 [AC-733] guard_twin coi bản cùng tệp ở worktree khác (.claude/worktrees/agent-*) là song sinh → Edit trong worktree bị chặn; không lách bằng sed, báo lead ghi dòng twin.
-- 2026-12-21 [AC-733] Worktree lead giao có thể tạo từ main dù đề bài nói release/x: kiểm `git log -1` so SHA đề bài trước khi sửa.
-- 2026-12-09 [AC-355] Đừng `pkill -f` theo chuỗi có trong chính lệnh bash (tự giết mình).
+## Cầu
+- 2026-12-08 [Q-D] sm.py không nạp được midnight.py (vòng import): thứ dùng chung đặt ở goi_y.py, hoặc nạp lúc gọi như key_moi.py. ⟨đọc sm.py, midnight.py, key_moi.py⟩
+- 2026-12-21 [AC-733] `runner.memo(new=True)` vẫn gộp lượt đang bay. Refresh phải `delete_buffer` khoá trước. ⟨đọc cau/runner.py::memo, midnight.py::secrets⟩
+- 2026-12-22 [AC-740] Viết single-flight: gỡ bản ghi trong `finally`, có so `is b`, không thì lượt ném lỗi để lại bản ghi treo. ⟨đọc sso.py::sts⟩
+- 2026-12-08 [AC-392] Gỡ tệp trang, hằng hay route chạm test của chủ khác và receipt_cmd trong units.toml: dò đủ một lần, đừng dừng ở lỗi đầu.
+- 2026-12-08 [AC-392] Falsifier kiểu `rg <mẫu> man/secret` quét cả test của màn: chuỗi mẫu trong mã hay docstring cũng tính là dính.
 
 ## AWS SSO
-- 2026-12-21 [S-1] Song song nhiều Session cùng sso-session lúc access token hết hạn → mỗi luồng CreateToken cùng refreshToken; nếu AWS xoay vòng thì luồng thua «sso». Cache botocore ghi nguyên tử (không phải tệp dở).
-- 2026-12-21 [S-1] Shell của Bash tool là zsh: `$x` không tách từ; vòng `for x in "0 -5"` dùng hàm run "$@" hoặc ${=x}.
-- 2026-12-21 [AC-732] Song song nhiều Session boto cùng sso-session lúc token hết hạn = đua refreshToken; làm mới qua _am_token (flock, ~/.config/fa-cau/sso-khoa) trước pool.
+- 2026-12-21 [AC-732] Nhiều Session boto cùng sso-session lúc token hết hạn là đua refreshToken. Lệnh mới có pool phải gọi `_am_token` trước. ⟨đọc sm_boto.py::_am_token⟩
+
+## Bộ quét env (kiem_env)
+- 2026-12-23 [AC-770] Đổi bộ quét thì đo trước/sau trên mã đã kéo (→ thu.md): key mất, mặc định và kiểu của key cũ phải y nguyên.
+- 2026-12-23 [AC-770] Phép đo trên không thấy key sót: quét thêm mọi lời gọi có tên VIẾT_HOA rồi trừ kết quả; phần dư phải giải thích được từng tên.
+- 2026-12-23 [AC-770] Hàm bọc tổng quát nhận cả `number`, `boolEnv`…: chỉ gán kiểu cho key mới nhận, không thì REDIS_* đổi kiểu theo.
+- 2026-12-23 [AC-772] Service Go nào cũng có GOMAXPROCS/GOGC/GOMEMLIMIT và nguon_ngoai: danh sách «thiếu» phải loại chúng. ⟨đọc kiem_env.py::GO_RUNTIME⟩
+- 2026-12-23 [AC-772] Service Go có hơn 40 key có mặc định: danh sách rút gọn phải xếp theo moi_thay, xếp ABC là giấu key mới. ⟨đọc key_moi.py::mark_new⟩
+- 2026-12-23 [AC-772] Nhóm «thiếu» khai ở hai nơi, MISSING_GROUPS và MISSING: sửa một thì sửa cả hai. ⟨đọc key_moi.py, sm.js::MISSING⟩
+- 2026-12-24 [AC-771] Đừng lấy trọn kết quả doc_env_node cho web ClassForMe: nó hiểu bí danh, zod, config.get lỏng hơn AC-771. Lọc theo `cach`. ⟨đã đo: sm_env_boc đỏ 2 ca⟩
+- 2026-12-24 [AC-770] Gói Go dùng chung tính theo import, không theo hàm được gọi: service có thể hiện thừa key của gói. Đếm theo tên thì không thấy. ⟨đã đo⟩
+- 2026-12-24 [AC-190] Fetch, Save, Add missing tự so với build; Fill lấy lượt mới nhất của hai chế độ, nên vừa so main xong có thể quay về build. ⟨đọc sm.py::fill_compare, sm_save⟩
+- 2026-12-24 [AC-780] Gán kiểu cho key đọc qua gói dùng chung thì service chỉ nhập gói cũng bị báo Must fix khi value sai kiểu. Đo đủ bốn ca: vắng, trống, đúng, sai. ⟨đã đo⟩
+- 2026-12-24 Quét chậm thì đo từng service trước: một tệp Go sinh tự động gần 5 MB từng chiếm hơn nửa thời gian. ⟨đo bằng cProfile⟩
+- 2026-12-24 [AC-779] Ma trận: `chua_day` là đã lưu chưa đẩy, `day` không có `nap` là đã đẩy chưa deploy. Hai trạng thái khác nhau, đừng gộp. ⟨đọc matrix.py::push_mark, sm.js::cellBase⟩
+- 2026-12-24 [AC-779] `.sm-pj-row code` cắt tên dài bằng dấu ba chấm; chỗ nào người dùng phải soi chính tả thì cho tên xuống dòng. ⟨đã đo bằng ảnh⟩
+- 2026-12-24 [AC-780] Bộ quét có luật «chỉ thêm key chưa ai nhận» thì xét sau khi đọc hết tệp và gói shared, không xét giữa chừng: thứ tự tệp do ổ đĩa quyết. ⟨đo ở ca_them C6⟩
+- 2026-12-24 [AC-780] Hạ một key từ Review xuống Has default là thôi nhắc người dùng. Có một chỗ đọc không lùi được thì giữ ở Review. ⟨đọc kiem_env.py::go, web⟩
+- 2026-12-24 [AC-779] `luc` của lượt so chỉ tới phút và là giờ kết thúc, nên không dùng để biết nó đọc tệp trước hay sau một lần Save. Hỏi thẳng tệp. ⟨đọc doi_chieu_env.py::main, matrix.py::in_file⟩
+- 2026-12-24 [AC-780] «Has default» nghĩa là Jig bảo người dùng khỏi đặt, nên mặc định là không chắc; thêm dạng mới ở `lui_chac`, `so_chac` thì thêm cả ca nhắc lẫn ca lùi thật. ⟨đọc doc_env_node.py::lui_chac⟩
+- 2026-12-24 Lệnh chép và xoá: viết đường dẫn đầy đủ, đừng đặt `BIẾN=…;` ở đầu lệnh; hook rtk có thể làm biến rỗng (lead báo, một phiên QC chép nhầm từ `/`).

@@ -1,17 +1,14 @@
 # Bẫy ở SSH
+Dòng có ⟦… | tệp::neo⟧ do nao.py bay kiểm: sửa chữ là phải xác nhận lại.
+
+## Có neo mã
 - 2026-12-01 [AC-188] Midnight /ssh vẽ Preview md bằng article.sh-md (sh.js), không qua moCss() 1.22 (js/tep.js): sửa hành vi 1.22 phải làm lại ở sh.css/sh.js. ⟦bẫy | man/ssh/trang/sh.js::<article class="sh-md"> | man/ssh/trang/js/tep.js::const moCss = () =>⟧
-- 2026-12-01 [AC-188] Test chỉ đo /ssh/cu thì xanh dù Midnight hồi quy: mọi AC hành vi phải đo cả trang Midnight. ⟦bẫy⟧
 - 2026-12-02 [AC-318] Lệnh {t:'r'} bị BỎ khi WS còn CONNECTING; fit phải chạy trước connect(), onopen gửi lại cỡ. sh-term.js đã vá; js/pty.js (cửa sổ tách, /ssh/cu) onopen CHƯA gửi lại. ⟦còn mở | man/ssh/trang/sh-term.js::ws.onopen = () => { | man/ssh/trang/js/pty.js::ws.onopen = () => {⟧
 - 2026-12-02 [AC-318] sh.js bật .on cho .sh-xt TRƯỚC x.show() nên refit trong show() có cỡ thật; đảo thứ tự là mất cỡ. ⟦bẫy | man/ssh/trang/sh.js::y.el.classList.toggle('on', y === x)⟧
 - 2026-12-02 [AC-337] Bảng Listening dùng lớp .sh-pn (KHÔNG .sh-pt): test/e2e AC-336 chọn `.sh-pt thead th`/`.sh-pt tbody` lấy bảng Forwarded. ⟦bẫy | man/ssh/trang/sh.js::<table class="sh-pn">⟧
-- 2026-12-02 Sửa sh.js bằng script tìm chuỗi: `[data-add]` có ở cả savedCommands lẫn ports, phải neo chuỗi dài hơn. ⟦bẫy⟧
-- 2026-12-02 Lệnh bash có heredoc python dài (nhiều nháy) bị chốt an toàn rm chặn: ghi script vào scratchpad bằng Write rồi chạy. ⟦bẫy⟧
 - 2026-12-02 [AC-338] Cầu tự mở lại tunnel ĐÃ LƯU khi Phiên nối lại (chỉ khi hàng cũ đã dut): ~3 giây sau ssh -O exit là mở lại. ⟦bẫy | man/ssh/cau/workspace.py::if old and old["dut"]⟧
-- 2026-12-02 [AC-338] e2e muốn thấy hàng closed: tắt Every time trước khi giết master. Hộp Ports sau bấm nút số chờ ~4 giây trong WebKit. ⟦bẫy⟧
 - 2026-12-03 [AC-354] Nhấp đúp nhãn tab phải bắt ở box.ondblclick (hàng tab) vì select() vẽ lại nút tab. ⟦bẫy | man/ssh/trang/sh.js::box.ondblclick = (e) =>⟧
-- 2026-12-14 setTimeout(N) của Node có thể chạy khi Date.now() mới lệch N-1: cổng chờ `now()-ready>=N` kiểm một lần trong timer sẽ kẹt. ⟦bẫy⟧
 - 2026-12-14 (tiếp) Dính ở hộp Delete của sh.js: nút có thể kẹt mờ (ssh_tac_vu.test.cjs từng chập chờn). Falsifier: preload rút timer 600→595 ms. S.bam bỏ qua im lặng nút disabled. ⟦còn mở | man/ssh/trang/sh.js::ready = now(); setTimeout(⟧
-- 2026-12-14 zsh: `git show $T:app/x` hiểu `:a` là modifier; viết "refs/tags/vX:path" trong nháy. Tag vX mơ hồ thì dùng refs/tags/vX. ⟦bẫy⟧
 - 2026-12-15 [AC-639] Lệnh Claude lấy từ MỘT nguồn host_tmux.claude_command(); hai nơi gõ (script Host, mac_tmux.claude_on_shell) đều gọi nó. Thêm cờ thì sửa ở đó. ⟦đã vá | man/ssh/cau/host_tmux.py::def claude_command( | man/ssh/cau/mac_tmux.py::host_tmux.claude_command(⟧
 - 2026-12-15 [AC-639] Ở script Host phải q() từng đối: tmux send-keys -l a b nối liền KHÔNG dấu cách. ⟦bẫy | man/ssh/cau/host_tmux.py::send-keys -l a b nối liền⟧
 - 2026-12-15 Nút [data-claude] nhãn «Ask Claude» chỉ mở tab claude thường ở X().root, KHÔNG phải hoiClaude FR-107. Dễ lẫn khi đọc PRD. ⟦bẫy | man/ssh/trang/sh.js::const cl = box.querySelector('[data-claude]')⟧
@@ -22,14 +19,25 @@
 - 2026-12-15 [AC-640] receipt trong units.toml từng ghi tests/ssh_midnight.test.cjs; nay trỏ đúng man/ssh/tests/. ⟦đã vá | .shield/units.toml::--test-name-pattern='AC-640'⟧
 - 2026-12-15 ✕ tab cuối = End on Host (close() trong sh.js); Detach hay Disconnect tab cuối giữ phiên Host (detach(), disconnect()). ⟦bẫy | man/ssh/trang/sh.js::// Tab cuối của host: đóng cửa sổ tmux cuối | man/ssh/trang/sh.js::async function detach(s)⟧
 - 2026-12-22 [R-6] Pane tmux mới lấy env TOÀN CỤC của server, chụp lúc server khởi động; sửa child_env không sạch server cũ. Đã vá ở AC-747: terminal.scrub_server_env (set-environment -gu), so giá trị qua remote_run.app_value vì bản cũ có JIG_SO/pyc khác số ⟦đã vá | man/ssh/cau/pty.py::terminal.scrub_server_env() | man/ssh/cau/terminal.py::def scrub_server_env()⟧
-- 2026-12-22 [FR-319] Script Host: `cd -- -` (bash) nhảy OLDPWD dù có `--`: cd vào tên người dùng viết `./$n`. echo của dash đọc `\` trong tên: dùng printf '%s\n'.
-- 2026-12-22 [AC-32] Chuỗi mới trong man/ssh/cau, kể cả chữ nhật ký, phải tiếng Anh: tests/ssh_luu.py quét mọi chuỗi Python (trừ docstring); lead không nới LOG_FILE.
-- 2026-12-22 [jig-fork] «Hỏi quyền terminal» = hộp Local Network của macOS khi ssh tới Host cùng LAN (aeh-cfm 10.200.1.203), tính cho app cha. Bấm Don't Allow: ssh báo không tới được, Jig tự nối lại vô ích.
-- 2026-12-22 Dò hộp quyền: `/usr/bin/log show --info`, process nehelper + UserEventAgent, chữ «local network»; khớp giờ với SSH-MO trong ~/Library/Logs/jig-fork.log. TCC (tccd) không ghi loại này.
-- 2026-12-22 [FR-10] Mốc Phiên chỉ ở tmux @jig_het (cầu het là bản sao); gia hạn = N giờ TÍNH TỪ BÂY GIỜ. Trang /ssh/cu (js/lenh-shell.js han) vẫn rút ngắn không hỏi.
-- 2026-12-22 Thử hẹn tắt thật không cần Host: TMUX_TMPDIR phải ngắn (mktemp /tmp/han.XXXX), đường scratchpad quá trần socket; đổi config.SSH_SOCK, SSH_BIN giả.
-- 2026-12-22 [AC-765] End on Host: lệnh kill làm Phiên mất trước ssh_close, ssh_view đóng trước với «đã thoát»; cờ k["tu_tat"] giữ đó là người dùng tự tắt.
-- 2026-12-22 [AC-763] input webkitdirectory chọn thư mục chỉ có tệp ẩn: WebKit có thể bắn cancel thay change (rỗng → rỗng), trang im lặng; chưa đo.
-- 2026-12-22 [AC-313] tach.js: tên mới ở cột 0 làm ranh_gioi đỏ; đặt vào `const JIG = { ssh: … }` của tệp. Giữ const: gán window.JIG thì chung.js đổi nhánh.
-- 2026-12-22 [AC-768] Đặt @jig_het từ cầu mà không phải Extend: phải `set-option -o` (không -q) trong một chuỗi `;` với bộ hẹn, kẻo đè Extend; giữ ssh_lock lúc đặt.
-- 2026-12-22 [AC-768] Còn hở: lượt `hen` đọc @jig_het hỏng hai lần thì chuỗi hẹn đứt, mốc còn mà Phiên không tự đóng (chưa có AC).
+
+## Trang
+- 2026-12-01 [AC-188] Test chỉ đo /ssh/cu thì xanh dù Midnight hồi quy: mọi AC hành vi phải đo cả trang Midnight. ⟦bẫy⟧
+- 2026-12-14 setTimeout(N) có thể chạy khi Date.now() mới lệch N-1: đừng kiểm `now()-ready>=N` đúng một lần trong timer. ⟦bẫy⟧
+- 2026-12-23 Hàm có await: lấy Host một lần trước await rồi truyền xuống; bàn giao liệt kê chỗ hỏi lại tab đang chọn sau await, hoặc «không có».
+- 2026-12-22 [AC-313] tach.js: tên mới ở cột 0 làm ranh_gioi đỏ, đặt vào `const JIG = { ssh: … }`. Giữ const: gán window.JIG thì chung.js đổi nhánh.
+- 2026-12-22 [FR-319] pumpRun lấy hàng 'up' đầu tiên: Cancel hàng thư mục phải đổi st thành 'cancel', kẻo chặn cả hàng đợi ⟨đọc sh.js::pumpRun⟩
+- 2026-12-22 [FR-319] Thêm mục menu chuột phải là ssh_midnight.test.cjs đỏ (so nguyên danh sách): nêu trong bàn giao để QC sửa test.
+- 2026-12-23 [AC-769] Lọc Preview md: form bị input con đè mọi thuộc tính DOM, nhận bằng instanceof, đi bằng TreeWalker; đo trên WebKit ⟨đọc sh.js::sanitize⟩
+- 2026-12-23 [AC-769] WebKit chậm bậc hai khi Range còn sống lúc sửa DOM, hay có nhiều nút chữ liền nhau: dựng cây mới, gom chữ ⟨đã đo⟩
+- 2026-12-23 [AC-769] /ssh là iframe: link trong Preview chỉ ra trình duyệt khi có target=_blank ⟨đọc sh.js::mdEl⟩
+- 2026-12-24 [AC-789] Đổi chữ ký hàm trong sh.js: grep cả JIG.ssh.*, LENH, Object.assign(W…). Hai lối ở đó hỏng mà 246 test vẫn xanh.
+- 2026-12-24 [AC-791] Sau hộp hỏi: giữ chính đối tượng tab (stillOpen), không giữ số thứ tự. «Terminal cuối của Host» phải đếm theo PHIEN()[h].tabs (có cửa sổ riêng), không theo termTabs() ⟨đã đo⟩
+
+## Cầu, tmux, Host
+- 2026-12-22 [AC-32] Chuỗi mới trong man/ssh/cau, kể cả chữ nhật ký, phải tiếng Anh (trừ docstring); không nới LOG_FILE ⟨đọc tests/ssh_luu.py::LOG_FILE⟩
+- 2026-12-22 [FR-319] Script Host: `cd -- -` (bash) nhảy OLDPWD dù có `--`: viết `./$n`. echo của dash đọc `\` trong tên: dùng printf '%s\n'.
+- 2026-12-22 [FR-10] Mốc Phiên chỉ ở tmux @jig_het, cầu giữ bản sao; gia hạn = N giờ TÍNH TỪ BÂY GIỜ ⟨đọc mac_tmux.py::script_timer⟩
+- 2026-12-22 [AC-768] Đặt @jig_het từ cầu mà không phải Extend: `set-option -o` (không -q) cùng chuỗi `;` với bộ hẹn, giữ ssh_lock ⟨đọc mac_tmux.py::place_hook⟩
+- 2026-12-22 [AC-765] End on Host: kill làm Phiên mất trước ssh_close; cờ k["tu_tat"] giữ đó là người dùng tự tắt ⟨đọc sessions.py::ssh_end_on_host⟩
+- 2026-12-22 [jig-fork] «Hỏi quyền terminal» = hộp Local Network của macOS, tính cho app cha. Don't Allow: ssh báo không tới được, Jig nối lại vô ích.
+- 2026-12-24 [AC-776] Đặt tệp lên Host mà không ghi đè: `ln -n` (tên có rồi thì hỏng), thiếu hard link thì `set -C`; `mv` và kiểm trước rồi ghi đều hở ⟨đo ở sh, bash, dash, busybox; macOS chưa⟩

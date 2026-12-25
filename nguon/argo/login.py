@@ -44,7 +44,9 @@ def argo_app_state() -> dict:
 
 
 def argo_view() -> dict:
-    own = Path(NODE).exists() and (bool(os.environ.get("CAU_PLAYWRIGHT")) or Path("~/cfm-bmv/bug-sheet/node_modules/playwright-core").expanduser().is_dir())
+    """Trạng thái đăng nhập Argo cho màn Argo và Setup; `rieng`: có playwright-core đúng chỗ argo_login.cjs nạp.
+    vd: không đặt CAU_PLAYWRIGHT, không có node_modules cạnh argo_login.cjs → rieng False."""
+    own = Path(NODE).exists() and (bool(os.environ.get("CAU_PLAYWRIGHT")) or Path(AG_JS).with_name("node_modules").joinpath("playwright-core").is_dir())
     app, cau = argo_app_state(), argo_lock.locked()
     k = {**argo_status(), "dang": cau or bool(app), "kieu": "app" if app else "cau" if cau else "", "cach": app.get("kieu", ""), "bao": argo_reports.get("bao", ""), "rieng": own, "url": to_chuc.url("argo")}
     if app.get("lai") and time.time() - app["lai"] < ARGO_REMIND_TTL:

@@ -96,6 +96,11 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 // FR-319: bảng chọn không hiện; đúng cấu hình của app áp lên NSOpenPanel thật từ tham số thật của WebKit, rồi trả URL của lệnh `chon`.
 // WebKit tự duyệt thư mục như khi người dùng bấm Open. Bảng mà cấu hình không chọn được loại của URL đó thì trả nil như bấm Cancel.
 extension D: WKUIDelegate {
+  // Link target=_blank (AC-769): app giao URL cho trình duyệt mặc định; bộ lái chỉ in, không mở gì.
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+    print("cuaSo =", a.request.url?.absoluteString ?? "nil"); fflush(stdout)
+    return nil
+  }
   func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler h: @escaping ([URL]?) -> Void) {
     let o = NSOpenPanel(); cauHinhBangChon(o, p)
     let u = chonURL; chonURL = nil

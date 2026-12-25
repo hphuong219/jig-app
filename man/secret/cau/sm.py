@@ -24,6 +24,7 @@ from nguon.aws import client as aws
 from nguon.aws import sm_ds
 from nguon.jenkins import client as jk
 from man.secret.cau import goi_y, matrix, tep_tay
+from man.secret.cau.key_moi import MISSING_GROUPS, mark_new  # noqa: F401 — AC-772 tách khỏi sm.py (AC-128 ≤ 800 dòng); sm.mark_new giữ tên
 from man.secret.cau.xuat_nen import _export_bg, export_later  # noqa: F401 — AC-703 dời sang xuat_nen (AC-128 ≤ 800 dòng); sm.export_later giữ tên, test vá được
 SECRET_FILE = re.compile(r"^aws_secrets_[a-z]+[\w.-]*\.json$")
 DELETABLE_FILE = re.compile(r"^aws_secrets_[a-z]+\.(backup|truoc|fetch)-\d{4}-\d{2}-\d{2}-\d{4}\.json$")  # chỉ bản do trang này sinh; .truoc- là tên cũ (PRD 3b: .backup-)
@@ -40,7 +41,7 @@ COMPARE_LABEL = {  # nhóm của kiem_env → (màu, nhãn) ở Fill secrets; n�
     "bat_buoc_thieu": ("nang", "required"), "gia_tri_sai": ("nang", "invalid value"), "mac_dinh_local": ("nang", "code default only works locally"),
     "thieu_so_tham_chieu": ("nang", "set in another environment"), "bi_mat_rong": ("nang", "empty secret"), "ngoai_bat_buoc": ("vua", "required, supplied externally"),
     "nham_moi_truong": ("vua", "points to another environment"), "khong_mac_dinh": ("vua", "code reads it, no default"), "co_dieu_kien": ("", "conditionally needed"),
-    "mac_dinh": ("", "code default"), "nguon_ngoai": ("", "supplied externally"), "thua": ("", "not read by code"),
+    "mac_dinh": ("", "code default"), "nguon_ngoai": ("", "supplied externally"), "thua": ("", "Jig does not see the code reading it"),
     "bat_buoc_canh_bao": ("vua", "required by code (warning)"), "mac_dinh_local_canh_bao": ("vua", "code default only works locally (warning)"),
 }
 COMPARE_PY = os.environ.get("CAU_DOI_CHIEU_PY", str(Path(config.BRIDGE_FILE).resolve().parent / "doi_chieu_env.py"))
@@ -760,6 +761,7 @@ def _run_compare(env: str, mode_flag: str, file: Path) -> None:
         tmp.chmod(0o600)
         if mode_flag == "build":
             mark_builds(tmp, env)
+        mark_new(tmp, env, mode_flag)
         tmp.replace(found)
     except (OSError, ValueError, RuntimeError) as e:
         found.write_text(json.dumps({"env": env, "che_do": mode_flag, "loi": str(e), "luc": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")

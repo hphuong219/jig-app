@@ -1,20 +1,32 @@
 # Bẫy đã dính — màn Jenkins
-- 2026-12-21 [AC-731] Worktree lead mở có thể đứng ở main dù đề bài nói release/x: kiểm `git log -1` trước khi sửa; sạch thì `git reset --hard <sha đề bài>`.
-- 2026-12-21 [AC-731] waiting_read pool (AC-506): cắt theo tạm ngừng chỉ đúng ở lượt nền; Refresh (JIG_KIEM_LAI) Guarded không chặn → không cắt, log đủ mọi build.
-- 2026-12-02 [AC-342] Ô ref drawer Trigger: dùng <select>, KHÔNG datalist — Safari lọc datalist theo giá trị đang có nên ô điền sẵn chỉ hiện 1 gợi ý.
-- 2026-12-02 DOM giả: replaceWith xong phần tử cũ mất cha → lấy closest('.jk-trow') TRƯỚC khi thay.
-- 2026-12-02 [AC-344] JIG.guard (ui/jig.js, chủ vo) không có hook kiểm ô thêm: gọi guard KHÔNG await (await codeMode() trước), lấy .backdrop cuối, addEventListener('input') trên .modal.
-- 2026-12-02 [AC-344] Trình nghe thêm chạy sau trình nghe của guard nên khoá lại nút được; Touch ID mở lại nút → kiểm lần cuối sau khi guard trả.
-- 2026-12-02 [AC-344] Đo 1:1: câu trong <p> hộp guard phải là MỘT nút chữ như prototype (chèn <span> = lệch nhãn); đổi câu thì thay innerHTML cả <p>.
-- 2026-12-02 [AC-343] Thêm đường đọc trước guard → PHẢI thêm đáp giả vào so_dom.cjs VÀ trang_thai.cjs, không thì jenkins_1_1_dom treo. Đáp params rỗng + giong=true → câu y prototype.
-- 2026-12-08 [AC-374] Jenkins core không lộ quyền theo job (/me, /whoAmI chỉ id, authorities; `buildable` = job bật/tắt). ĐỪNG dò quyền bằng GET {job}/build: Jenkins cũ GET là chạy build.
-- 2026-12-08 [AC-359] Kiểm token bằng J.token() trước, không gọi need() (sys.exit 2 + in guide).
-- 2026-12-08 [AC-373] runner.memo KHÔNG đệm lỗi → đệm C-PROD-1 (5 phút tốt/30 s lỗi) tự giữ trong client.py.
-- 2026-12-16 [AC-684] argoTick gọi host.getClientRects(): test DOM giả nào render màn Jenkins mà không vá Phan.prototype.getClientRects (như jenkins_cot_pipeline) sẽ TypeError bất đồng bộ. jenkins_argo.test.cjs bắt hẹn giờ Argo theo ms === ARGO_MS (30000): đổi ARGO_MS thì sửa cả chỗ đó.
-- 2026-12-16 [AC-684] Đồng hồ giả: t.mock.timers.enable({apis:['setInterval','setTimeout','Date']}) chạy được với poller + argoT (không mock setImmediate để ngat() vẫn chạy); ca AC-684 cuối jenkins_midnight.test.cjs.
-- 2026-12-21 [AC-506] Cắt theo 401/403 bị nuốt chỉ đúng khi PAUSE chặn; JIG_KIEM_LAI (Refresh) thì bản cũ đọc tiếp build sau và 200 xoá tạm ngừng → đừng cắt ở chế độ đó (review P1).
-- 2026-12-21 J.tokens() của skill gán _TOKENS={} trước khi đọc xong devops.env: pool gọi need()/jenkins_of đồng thời có thể thấy dict rỗng → nạp tokens() ở luồng chính trước pool (pool mới cũng phải làm vậy).
-- 2026-12-22 [AC-743] Mẫu `x.result() or {}`: api/json `[]` thành {} không ném; muốn dựng lỗi lạ thì dùng list khác rỗng hay chuỗi.
-- 2026-12-22 [AC-742] (thay bản 21-12) Lượt nền: 401 tạm ngừng cụm ngay; 403 chỉ tạm ngừng khi GET /me (một lần/tiến trình/cụm, _ME_OK) cũng không 200. Test đếm GET phải tính thêm /me.
-- 2026-12-22 [AC-744] rebuild()/begin() chỉ spawn run_batch: việc "sau POST trigger" (bỏ đệm, ghi log) phải đặt trong run_batch, không ở rebuild. Bỏ đệm bảng sau ghi: delete_buffer("bang", starts=True).
-- 2026-12-22 [AC-743] J.tokens() của skill TẠO devops.env mẫu nếu chưa có → Jenkins PROD thành «đã cấu hình». Gọi nó thì kiểm os.path.exists(J.ENV_FILE) trước.
+
+## Token và devops.env
+- 2026-12-22 [AC-743] `J.tokens()` tạo devops.env mẫu khi chưa có tệp, Jenkins PROD thành «đã cấu hình». Gọi nó thì kiểm `os.path.exists(J.ENV_FILE)` trước. ⟨đọc skill::tokens⟩
+- 2026-12-23 [AC-743] `J.token(key)` gọi `tokens()` khi biến môi trường trống, nên cũng có tác dụng phụ trên. ⟨đọc skill::token⟩
+- 2026-12-23 [AC-743] (thay bản 21-12) Pool mới: nạp token hay dựng client ở luồng chính trước pool, kèm điều kiện ở dòng đầu. ⟨đọc waiting_read.py::load_tokens⟩
+- 2026-12-08 [AC-359] Không gọi `need()` để kiểm token: nó in hướng dẫn rồi thoát 2. Dùng `K.token_state()`. ⟨đọc jenkins_cfm.py::token_state⟩
+
+## Tạm ngừng cụm 401/403
+- 2026-12-22 [AC-742] Lượt nền: 401 tạm ngừng ngay; 403 chỉ khi GET /me cũng hỏng (một lần mỗi tiến trình mỗi cụm). Test đếm GET phải tính thêm /me. ⟨đọc jenkins_cfm.py::Guarded⟩
+- 2026-12-21 [AC-506, AC-731] Pool Waiting chỉ cắt build sau ở lượt nền. Refresh (`JIG_KIEM_LAI`) không cắt: 200 ở build sau phải xoá được tạm ngừng. ⟨đọc waiting_read.py::read_cum⟩
+
+## Quyền
+- 2026-12-08 [AC-374] Jenkins core không lộ quyền theo job (`buildable` = job bật/tắt). Đừng dò bằng GET `{job}/build`: Jenkins cũ GET là chạy build. ⟨đọc quyen_doc.py⟩
+
+## Đệm và sau khi ghi
+- 2026-12-22 [AC-744] `rebuild()`, `begin()` chỉ mở `run_batch`: việc sau POST (bỏ đệm, ghi log) đặt trong `run_batch`. ⟨đọc jenkins.py::run_batch⟩
+- 2026-12-22 [AC-744] Bỏ đệm bảng bằng `delete_buffer("bang", starts=True)`; bỏ cả khi không rõ kết quả, giữ đệm khi lỗi rõ. ⟨đọc jenkins.py::drop_table⟩
+- 2026-12-08 [AC-373] `runner.memo` không đệm lỗi: cần đệm lỗi thì tự giữ (C-PROD-1: tốt 5 phút, lỗi 30 s ở `client.py`). ⟨đọc runner.py::_settle⟩
+- 2026-12-23 [AC-742] Biến cấp module sửa được phải viết thường và có một dòng trong `pham-vi.md` (PRD workspace); viết hoa thì `pham_vi.py` đỏ. ⟨đọc qc/AC-742.md⟩
+
+## Drawer Trigger và hộp Rebuild
+- 2026-12-02 [AC-342] Ô tag dùng `<select>`, không datalist: Safari lọc datalist theo giá trị đang có nên chỉ hiện một gợi ý. ⟨đọc jenkins.js::optsOf⟩
+- 2026-12-02 [AC-342] `replaceWith` xong phần tử cũ mất cha: lấy `closest('.jk-trow')` trước khi thay. ⟨đọc jenkins.js⟩
+- 2026-12-02 [AC-344] `JIG.guard` không có hook kiểm ô thêm: gọi guard không await, lấy `.backdrop` cuối, gắn trình nghe `input` trên `.modal`. ⟨đọc jig.js::guard⟩
+- 2026-12-02 [AC-344] Trình nghe gắn sau guard nên khoá lại nút được; Touch ID mở lại nút, nên kiểm lần cuối sau khi guard trả. ⟨đọc jenkins.js::rerun⟩
+- 2026-12-02 [AC-344] Câu trong `<p>` hộp guard phải là một nút chữ như prototype; đổi câu thì thay `innerHTML` cả `<p>`. ⟨đọc jenkins.js::rebuildBody⟩
+- 2026-12-02 [AC-343] Thêm lời gọi trước guard thì cần đáp giả ở so_dom.cjs và trang_thai.cjs. Tệp test: nhờ QC. ⟨đọc hai tệp đó⟩
+
+## Cây làm việc
+- 2026-12-21 [AC-731] Worktree lead mở có thể sai gốc: so `git log -1` với sha đề bài trước khi sửa; lệch và cây sạch thì `git reset --hard <sha đề bài>`.
+- 2026-12-22 [AC-742, 743] Nhiều AC chung một cây: bàn giao ghi rõ tệp của AC mình; test đỏ thì xem có do AC khác không. ⟨đọc qc/AC-743.md⟩

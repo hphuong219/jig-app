@@ -47,19 +47,21 @@ const truong = (env) => ({
     truong: KEYS.map((k, i) => { const need = i < 6 && i % 2 === 0, moi = k === 'SENTRY_DSN'; return { ten: k, gt: need || moi ? '' : 'v-' + k.toLowerCase(), co: !need && !moi, bi_mat: /KEY|SECRET|PASSWORD/.test(k), can: need, khong_md: false, canh_bao: false, moi, the: k === 'JWT_ISSUER' ? [['nang', 'invalid value: not a URL']] : [], mac_dinh: '', goi: '', min_byte: k === 'JWT_PUBLIC_KEY' ? 32 : 0, luat: 'base64, 32 bytes' }; }) })),
 });
 let DC = null; // kết quả Compare with code giả theo chế độ
+let DC_THAY = null; // AC-772: kết quả thay cho dcResult
 const dcResult = (env, mode) => ({ env, che_do: mode, tep: `aws_secrets_${env}.json`, luc: '2026-12-01 08:00', kiem_cheo: ['❌ DATABASE_URL differs between ai-store and bff-master-workshop'], khong_co_ma: ['OLD_KEY'], ghi_chu: ['PREPROD has no manifest layer for this project: Jig compares with the code and .env.example only.'], vang_key: [],
   nguon: { 'ai-store': { so: 41, sha: 'abc1234', ref: 'main', luc: '2026-11-29' }, 'bff-master-workshop': { nhan: 'repo_trong' }, 'assignment-practice': { loi: 'GitLab 404' } },
   dich: { 'ai-store': { bat_buoc_thieu: ['DATABASE_URL'], nham_moi_truong: ['REDIS_URL'], khong_mac_dinh: ['LOG_LEVEL'], mac_dinh: ['HTTP_TIMEOUT_MS = 30s'], thua: [], so_ma: 9, so_env: 6, bo_qua: [{ bien: 'SENTRY_DSN', ly_do: 'set by the platform', nguoi: 'an', ngay: '2026-11-30' }] } } });
 const PUSH_MUC = (env) => SVC.map((s, i) => ({ key: `eduai/${env.toLowerCase()}/${s}`, ghi: true, chon: true, them: [], doi: i === 0 ? ['JWT_PUBLIC_KEY'] : ['REDIS_URL', 'LOG_LEVEL'], bot: [], canh_bao: [] }));
 const MATRIX_IGN = (() => { const m = HOOK._reply('http://x/sm/ma-tran', 'GET', {}); const o = m.hang[0].o[Object.keys(m.hang[0].o)[0]]; o.bo_qua = [{ bien: 'SENTRY_DSN', ly_do: 'set by the platform', nguoi: 'an', ngay: '2026-11-30' }]; return m; })();
 let MX = MATRIX_IGN;
+let SUA = null; // AC-779: sửa phản hồi /sm/truong cho một ca
 function reply(u, method, body) {
   const url = new URL('http://x' + u), q = url.searchParams, p = url.pathname;
-  if (p === '/sm/truong') return truong(q.get('env'));
+  if (p === '/sm/truong') { const t = truong(q.get('env')); if (SUA) SUA(t); return t; }
   if (p === '/sm/ma-tran') return MX;
   if (p === '/sm/luu') return { ket_qua: `Fields saved to aws_secrets_${body.env}.json: ${Object.values(body.thay).reduce((n, x) => n + Object.keys(x).length, 0)}. Previous version in aws_secrets_${body.env}.backup-x.json. Not pushed to AWS.`, doi_chieu: { ok: true } };
   if (p === '/sm/dan') return { ok: true };
-  if (p === '/sm/doi-chieu' && method === 'POST') { DC = dcResult(body.env, body.che_do); return { ok: true }; }
+  if (p === '/sm/doi-chieu' && method === 'POST') { DC = { ...dcResult(body.env, body.che_do), ...DC_THAY }; return { ok: true }; }
   if (p === '/sm/doi-chieu') return { dang: null, che_do: q.get('che_do'), ket_qua: DC && DC.che_do === q.get('che_do') ? DC : null };
   if (p === '/sm/day-thu') return { ma: 'm1', profile: 'eduai-nonprod', env: body.env, muc: PUSH_MUC(body.env) };
   if (p === '/sm/day') return { ok: body.chon, hong: [] };
@@ -116,7 +118,7 @@ test('Paste JSON: JSON phẳng, dòng KEY=value (export, nháy, chú thích), v�
   assert.match(loi('[1,2]'), /JSON must be one object/);
 });
 
-test('Paste JSON xếp từng key: trống bỏ, ngoài tệp bỏ, phạm luật độ dài chặn, ô trống điền, trùng bỏ, có value thì chỉ thay khi bật Overwrite', () => {
+test('Paste JSON xếp từng key: trống bỏ, key Jig không thấy mã đọc thì hỏi (AC-779), phạm luật độ dài chặn, ô trống điền, trùng bỏ, có value thì chỉ thay khi bật Overwrite', () => {
   const s = truong('sit').service[0];
   const r = S.planPaste(s, { DATABASE_URL: 'postgres://h', REDIS_URL: 'v-redis_url', JWT_ISSUER: 'new', JWT_PUBLIC_KEY: 'short', NOPE: 'x', LOG_LEVEL: '  ', SENTRY_DSN: 'https://s' }, false, {});
   const by = Object.fromEntries(r.map((x) => [x.ten, x]));
@@ -124,14 +126,15 @@ test('Paste JSON xếp từng key: trống bỏ, ngoài tệp bỏ, phạm luậ
   assert.strictEqual(by.REDIS_URL.why, 'skipped: same value already');
   assert.strictEqual(by.JWT_ISSUER.why, 'replace a value that breaks a rule'); assert.ok(by.JWT_ISSUER.ok);
   assert.strictEqual(by.JWT_PUBLIC_KEY.why, 'breaks a rule: 5 of 32 bytes'); assert.ok(by.JWT_PUBLIC_KEY.block && !by.JWT_PUBLIC_KEY.ok);
-  assert.strictEqual(by.NOPE.why, 'skipped: not read by the code');
+  assert.strictEqual(by.NOPE.why, 'Jig does not see the code reading this key'); assert.ok(by.NOPE.ask && !by.NOPE.ok, 'AC-779: hỏi, chưa điền');
   assert.strictEqual(by.LOG_LEVEL.why, 'skipped: empty value');
   assert.strictEqual(by.SENTRY_DSN.why, 'fill a missing field');
-  assert.ok(r.findIndex((x) => !x.ok) > r.findLastIndex((x) => x.ok), 'key điền được lên đầu');
+  assert.ok(r[0].ask, 'AC-779: key phải hỏi lên đầu');
+  const th = r.filter((x) => !x.ask); assert.ok(th.findIndex((x) => !x.ok) > th.findLastIndex((x) => x.ok), 'rồi tới key điền được');
   const s2 = { ...s, truong: s.truong.map((f) => (f.ten === 'REDIS_URL' ? { ...f, gt: 'old' } : f)) };
   assert.strictEqual(S.planPaste(s2, { REDIS_URL: 'new' }, false, {})[0].why, 'skipped: already has a value');
   assert.strictEqual(S.planPaste(s2, { REDIS_URL: 'new' }, true, {})[0].why, 'replace the current value');
-  assert.strictEqual(S.planPaste({ ...s, co_doi_chieu: false }, { NOPE: 'x' }, false, {})[0].why, 'skipped: not in the file, and no Compare with code yet to tell whether the code reads it');
+  assert.ok(S.planPaste({ ...s, co_doi_chieu: false }, { NOPE: 'x' }, true, {})[0].ask, 'chưa so với mã cũng hỏi; Overwrite không kéo theo');
 });
 
 test('Generate: năm kiểu, ngẫu nhiên thật trên Mac, đúng khuôn', () => {
@@ -344,4 +347,110 @@ test('D-56: ma trận chưa có kết quả (Project tắt Compare) vẫn mở �
   bam($('[data-det] [data-fix]')); await ngat(80);
   assert.ok($('.drawer .sm-fl')); bam($('.drawer [data-close]')); await ngat();
   MX = MATRIX_IGN;
+});
+
+test('AC-772: bảng Compare hiện ngay tên key mã đọc mà secret chưa có: bắt buộc khác có mặc định, đủ key thì không dòng thừa, quá dài thì rút gọn, key mới lên đầu, tên escape, không value', async () => {
+  const LUC = '2026-12-23 09:00', nhieu = Array.from({ length: 12 }, (_, i) => `ORD_CU_${String(i).padStart(2, '0')}`), moi = Array.from({ length: 10 }, (_, i) => `ORD_MOI_${i}`);
+  const x = (o) => ({ bat_buoc_thieu: [], khong_mac_dinh: [], mac_dinh: [], thua: [], so_ma: 9, so_env: 6, ...o });
+  DC_THAY = { luc: LUC, nguon: Object.fromEntries(['order-fulfilment', 'du-key', 'nhieu-key', 'nhieu-moi', 'xau'].map((r) => [r, { ref: 'main', sha: 'abc1234' }])),
+    dich: { 'order-fulfilment': x({ bat_buoc_thieu: ['ORD_BAT_BUOC'], mac_dinh: ['ORD_DOI_SOAT_BAT = false'], thua: ['ORD_THUA'] }),
+      'du-key': x({ mac_dinh: ['GOGC (chosen by the Go runtime)'], thua: ['KEY_THUA'], nguon_ngoai: ['DB_HOST'] }),
+      'nhieu-key': x({ mac_dinh: [...nhieu, 'ORD_ZZ_MOI = false'] }), 'nhieu-moi': x({ mac_dinh: [...nhieu, ...moi] }),
+      xau: x({ khong_mac_dinh: ['<i>X</i>'] }) },
+    moi_thay: { 'nhieu-key': { ORD_ZZ_MOI: LUC, ORD_CU_05: '2026-12-20 08:00' }, 'nhieu-moi': Object.fromEntries(moi.map((m) => [m, LUC])) } };
+  S.fillDrawer({ env: 'SIT', view: 'code' }); await ngat(80);
+  const ref = $('[data-cref]'); ref.value = 'main'; ref.onchange({ target: ref }); await ngat(60);
+  bam($('[data-cgo]')); await ngat(60);
+  const hang = (r) => $(`.drawer .sm-cc-row[data-repo="${r}"]`), an = (el) => { for (let n = el; n; n = n.parentNode) if (n.hidden) return true; return false; };
+  const ten = (r) => hang(r).querySelectorAll('code').filter((c) => !an(c)).map((c) => c.textContent).filter((t) => t !== 'abc1234');
+  // tên hiện trên hàng, chưa bấm View; mỗi nhóm mang nhãn cột của nó
+  assert.deepStrictEqual(ten('order-fulfilment'), ['ORD_BAT_BUOC', 'ORD_DOI_SOAT_BAT']);
+  const nhan = (v) => { let n = hang('order-fulfilment').querySelectorAll('code').find((c) => c.textContent === v); while (!n.querySelector('.badge')) n = n.parentNode; const b = n.querySelector('.badge'); return [b.textContent, b.classList.contains('err')]; };
+  assert.deepStrictEqual(nhan('ORD_BAT_BUOC'), ['Must fix', true]);
+  assert.deepStrictEqual(nhan('ORD_DOI_SOAT_BAT'), ['Has default', false]);
+  // đủ key: chỉ còn biến runtime Go, biến cấp ngoài, key thừa: không dòng nào thêm
+  assert.deepStrictEqual(ten('du-key'), []);
+  assert.doesNotMatch(hang('du-key').textContent, /not set in the secret|Has default|Review/);
+  // dài: 8 tên, key mới nhất trước, kèm số còn lại; bấm thì đủ
+  const nut = hang('nhieu-key').querySelector('[data-cmore]');
+  assert.deepStrictEqual(ten('nhieu-key'), ['ORD_ZZ_MOI', 'ORD_CU_05', 'ORD_CU_00', 'ORD_CU_01', 'ORD_CU_02', 'ORD_CU_03', 'ORD_CU_04', 'ORD_CU_06']);
+  assert.match(nut.textContent, /5/);
+  assert.strictEqual(hang('nhieu-key').querySelectorAll('.badge').filter((b) => b.textContent === 'new').length, 1, 'chỉ key của lượt này mang nhãn new');
+  bam(nut); await ngat();
+  assert.strictEqual(ten('nhieu-key').length, 13); assert.ok(!hang('nhieu-key').querySelector('[data-cmore]'));
+  // quá 8 key mới: không key mới nào bị rút gọn
+  assert.deepStrictEqual(ten('nhieu-moi'), moi); assert.match(hang('nhieu-moi').querySelector('[data-cmore]').textContent, /12/);
+  // tên là chữ, không thành thẻ; giá trị (kể cả mặc định) không lên hàng
+  assert.deepStrictEqual(ten('xau'), ['<i>X</i>']); assert.ok(!hang('xau').querySelector('i'));
+  assert.doesNotMatch($('[data-cres]').innerHTML, /= ?false/);
+  assert.ok(!goi.some((g) => g.startsWith('LOI')), goi.filter((g) => g.startsWith('LOI')).join('\n'));
+  bam($('.drawer [data-close]')); await ngat(); DC_THAY = null;
+});
+
+// ── AC-779: key Jig không thấy mã đọc thì hỏi từng key; ma trận nói đúng việc còn lại sau Save, sau Push ──
+const dongHop = async () => { bam(modal().querySelector('.modal-foot .btn')); await ngat(); };
+const moFill = async (env, sua = null) => { $$('.drawer').forEach((x) => x.remove()); SUA = sua; S.fillDrawer({ env }); await ngat(80); };
+const dan = async (o, de = false) => {
+  bam($('[data-fpaste]')); await ngat(); const m = modal();
+  if (de) { const v = m.querySelector('[data-pover]'); v.checked = true; v.onchange({ target: v }); }
+  m.querySelector('[data-ptxt]').value = JSON.stringify(o); bam(m.querySelector('[data-pprev]')); await ngat(); return m;
+};
+const oHoi = (m) => m.querySelectorAll('input').filter((i) => i.getAttribute('type') === 'checkbox' && !i.hasAttribute('data-pover'));
+const tenHoi = (c) => { for (let n = c.parentNode; n && n.querySelectorAll; n = n.parentNode) { const t = n.querySelector('code'); if (t) return t.textContent.trim(); } return ''; };
+const tick = (m, ten) => { const c = oHoi(m).find((x) => tenHoi(x) === ten); assert.ok(c, 'có ô hỏi của ' + ten); c.checked = true; c.onchange({ target: c }); };
+const luuTep = async (sua) => { SUA = sua; bam($('[data-fsave]')); await ngat(); bam(nutCuoi()); await ngat(80); SUA = null; return Object.values(sau('/sm/luu').pop()[1].thay)[0]; };
+const coKey = (ten, o) => (t) => { t.service[0].truong.push({ ten, gt: '', co: false, can: false, moi: false, bi_mat: false, khong_md: false, canh_bao: false, the: [], min_byte: 0, goi: '', mac_dinh: '', luat: '', ...o }); };
+
+test('AC-779: dán 16 key có 2 key Jig không thấy mã đọc: hai ô hỏi chưa tick, đứng đầu, con trỏ ở ô đầu, có gợi ý so lại', async () => {
+  await moFill('SIT'); const m = await dan({ ...Object.fromEntries(KEYS.map((k) => [k, 'x'.repeat(40)])), LA_MOT: 'v1', LA_HAI: 'v2' });
+  assert.deepStrictEqual(oHoi(m).map((c) => [tenHoi(c), !!c.checked]), [['LA_MOT', false], ['LA_HAI', false]], 'mỗi key một ô, không có ô tick tất cả');
+  assert.deepStrictEqual(m.querySelectorAll('[data-pres] code').slice(0, 2).map((x) => x.textContent.trim()), ['LA_MOT', 'LA_HAI']);
+  assert.ok(doc.activeElement === oHoi(m)[0], 'Enter theo thói quen không đi qua câu hỏi');
+  assert.match(m.textContent, /Jig does not see the code reading this key \(compared with the build running on SIT, 2026-11-30 09:00\)/);
+  assert.match(m.textContent, /Compare with code again/); assert.ok(!/not read by/.test(m.textContent));
+  await dongHop();
+});
+
+test('AC-779: chỉ key đã tick được điền và lưu, lưu xong còn thấy ở bộ lọc mặc định; dán lại thì thay value, không thêm dòng', async () => {
+  await moFill('PT'); const n0 = S.unsavedAll(); let m = await dan({ LA_MOT: 'v1', LA_HAI: 'v2' }); assert.ok(nutCuoi().disabled); tick(m, 'LA_MOT'); assert.match(nutCuoi().textContent, /1 field/); bam(nutCuoi()); await ngat(60);
+  m = await dan({ LA_MOT: 'v3' }); assert.ok(!oHoi(m)[0].checked, 'lựa chọn không nhớ'); tick(m, 'LA_MOT'); bam(nutCuoi()); await ngat(60); assert.strictEqual(S.unsavedAll(), n0 + 1);
+  assert.deepStrictEqual(await luuTep(coKey('LA_MOT', { gt: 'v3', co: true })), { LA_MOT: 'v3' }); assert.ok($('.drawer [data-f="LA_MOT"]'));
+});
+
+test('AC-779: Overwrite không kéo theo; bấm Preview lại thì về chưa tick; PROD cũng hỏi', async () => {
+  const n0 = S.unsavedAll(); let m = await dan({ LA_BA: 'x' }, true); assert.ok(!oHoi(m)[0].checked && nutCuoi().disabled); tick(m, 'LA_BA');
+  bam(m.querySelector('[data-pprev]')); await ngat(); assert.ok(!oHoi(m)[0].checked && nutCuoi().disabled); await dongHop(); assert.strictEqual(S.unsavedAll(), n0);
+  await moFill('PROD'); m = await dan({ LA_BA: 'x' }); assert.strictEqual(tenHoi(oHoi(m)[0]), 'LA_BA'); assert.ok(nutCuoi().disabled); await dongHop();
+});
+
+test('AC-779: dòng hỏi ghi lần so đang dựa vào: main kèm giờ, hay chưa so', async () => {
+  await moFill('UAT', (t) => { t.doi_chieu = { che_do: 'main', luc: '2026-12-24 10:11' }; });
+  let m = await dan({ LA_BON: 'q' }); assert.match(m.textContent, /compared with main, 2026-12-24 10:11/); await dongHop();
+  await moFill('PT', (t) => { t.co_doi_chieu = false; t.doi_chieu = null; t.service.forEach((s) => { s.co_doi_chieu = false; }); });
+  m = await dan({ LA_BON: 'q' }); assert.match(m.textContent, /not compared with code yet/); assert.strictEqual(oHoi(m).length, 1); await dongHop();
+});
+
+test('AC-779: lượt so sau thấy mã đọc key đang thêm dở: value còn, lưu được, không báo trùng tên', async () => {
+  await moFill('UAT'); const m = await dan({ LA_NAM: 'z' }); tick(m, 'LA_NAM'); bam(nutCuoi()); await ngat(60); SUA = coKey('LA_NAM', { can: true, moi: true });
+  for (const id of ['code', 'fill']) { bam($$('.drawer .tabs button').find((b) => b.dataset.id === id)); await ngat(80); }
+  assert.ok(!/already exists/.test($('.drawer').textContent)); assert.deepStrictEqual(await luuTep(null), { LA_NAM: 'z' });
+});
+
+test('AC-779: ma trận, ô và chi tiết: chưa đẩy, đã đẩy chưa deploy, còn key bắt buộc thiếu, key vừa lưu, key vừa xoá trắng', async () => {
+  const thieu = (bien) => ({ nhom: 'bat_buoc_thieu', bien }), goc = MX;
+  for (const [o, chu, chiTiet] of [
+    [{ tt: 'ok', ds: [], chua_day: ['A_MOT'], day: { so: 1 } }, 'saved, not pushed to AWS', /A_MOT.*not pushed to AWS yet/],
+    [{ tt: 'ok', ds: [], day: { so: 1 } }, 'pushed, deploy to load', /must be redeployed/],
+    [{ tt: 'loi', ds: [thieu('B_HAI')], chua_day: ['A_MOT'] }, 'missing', /B_HAI.*not in the file.*A_MOT.*not pushed to AWS yet/],
+    [{ tt: 'vua', ds: [{ nhom: 'khong_mac_dinh', bien: 'C_BA' }], chua_day: ['A_MOT'] }, 'saved, not pushed to AWS', /C_BA.*no default.*A_MOT/],
+    [{ tt: 'loi', ds: [thieu('A_MOT')], chua_day: ['A_MOT'], trong: [] }, 'saved, not pushed to AWS', /A_MOTsaved in the file/],
+    [{ tt: 'loi', ds: [thieu('A_MOT')], chua_day: ['A_MOT'], trong: ['A_MOT'] }, 'missing', /A_MOT.*not in the file.*A_MOTcleared in the file/],
+    [{ tt: 'loi', ds: [thieu('A_MOT')], trong: [] }, 'missing', /A_MOT.*not in the file/],
+    [{ tt: 'ok', ds: [], day: { so: 1, nap: 2 } }, 'OK', /set and passes/]]) {
+    MX = JSON.parse(JSON.stringify(goc)); const h = MX.hang[0], e = Object.keys(h.o)[0]; h.o[e] = o;
+    bam($('.tabs [data-id=list]')); await ngat(60); bam($('.tabs [data-id=matrix]')); await ngat(80);
+    const c = $(`.sm-mx-c[data-s="${h.service}"][data-e="${e.toUpperCase()}"]`); assert.strictEqual(c.dataset.tip, chu); bam(c); await ngat(60);
+    const d = $('[data-det]').textContent; assert.match(d, chiTiet); if (o.chua_day) assert.ok(!/redeployed/.test(d), d);
+  }
+  MX = goc;
 });

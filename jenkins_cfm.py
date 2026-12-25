@@ -753,7 +753,9 @@ MR_FILTER = f"state=opened&scope=all&order_by=updated_at&sort=desc&per_page={MR_
 
 
 def mr_one(gl, base: str, m: dict, r: str) -> dict:
-    """Pipeline chỉ có ở chi tiết MR, người duyệt chỉ có ở /approvals. Đọc lỗi thì vẫn hiện MR nhưng không cho duyệt."""
+    """Pipeline chỉ có ở chi tiết MR, người duyệt chỉ có ở /approvals. Đọc lỗi thì vẫn hiện MR nhưng không cho duyệt.
+    AC-787: pipeline None khi không đọc được: thiếu trường head_pipeline (tài khoản không được xem), hay có pipeline mà không có trạng thái.
+    vd chi tiết {"head_pipeline": {"status": "failed"}} → "failed"; {"head_pipeline": None} → "" (MR không có pipeline); {} hay {"head_pipeline": {"id": 9}} → None"""
     url = m.get("web_url") or ""
     found = {"pid": m["project_id"], "repo": r or ((m.get("references") or {}).get("full") or "").split("!")[0].rsplit("/", 1)[-1] or str(m["project_id"]), "iid": m["iid"], "tieu_de": m.get("title") or "",
           "url": url if url.startswith(base + "/") else "", "sha": m.get("sha") or "", "nguon": m.get("source_branch") or "", "dich": m.get("target_branch") or "",
@@ -763,7 +765,9 @@ def mr_one(gl, base: str, m: dict, r: str) -> dict:
         ct, ap = gl.get(path) or {}, gl.get(path + "/approvals") or {}
     except J.HttpError as e:
         return {**found, "pipeline": "", "nguoi_duyet": [], "can": 0, "da_duyet": False, "duoc": False, "loi": e.code}
-    return {**found, "pipeline": (ct.get("head_pipeline") or {}).get("status") or "", "nguoi_duyet": [(x.get("user") or {}).get("name") or "" for x in ap.get("approved_by") or []],
+    hp = ct.get("head_pipeline")
+    pipeline = (hp.get("status") or None) if hp else "" if "head_pipeline" in ct else None
+    return {**found, "pipeline": pipeline, "nguoi_duyet": [(x.get("user") or {}).get("name") or "" for x in ap.get("approved_by") or []],
             "can": ap.get("approvals_required") or 0, "da_duyet": bool(ap.get("user_has_approved")), "duoc": ap.get("user_can_approve"),
             "gop": ct.get("detailed_merge_status") or ct.get("merge_status") or "", "quyen_gop": bool((ct.get("user") or {}).get("can_merge"))}
 

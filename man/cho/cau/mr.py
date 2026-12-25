@@ -1,9 +1,12 @@
 """Màn Waiting Midnight, tab GitLab (FR-178): Merge và Close một MR ngay trên Waiting (trang gửi lô từng MR một).
 Không hỏi mã (FR-171, Q-M2: GitLab không hỏi mã; đường /cho/mr/* không nằm trong cau/confirm.CODE). Hộp Merge theo prototype (D-16): không gõ nhánh;
-trang gửi nhánh đích nó đã hiện, cầu so với nhánh đích lúc gửi. Mỗi lần ghi đọc lại đúng MR đó ngay trước khi gửi (Merge: `mr_rows --kiem`, 2 GET song song, AC-697): đúng commit, đúng nhánh đích đã xem, còn mở, GitLab cho phép.
+trang gửi nhánh đích nó đã hiện, cầu so với nhánh đích lúc gửi. Mỗi lần ghi đọc lại đúng MR đó ngay trước khi gửi (Merge: `mr_rows --kiem`, 2 GET song song, AC-697): đúng commit, đúng nhánh đích đã xem, còn mở, GitLab cho phép,
+pipeline không hỏng và đã xong (AC-786).
 MR đọc qua nguon/gitlab; merge qua cau/runner (mr-gop của jenkins_cfm.py), close qua nguon/gitlab (mr-dong của gl_cmd.py). Không gọi mã của màn GitLab."""
 
 from __future__ import annotations
+
+import time
 
 import du_an
 
@@ -18,6 +21,27 @@ MERGE_REASON = {  # detailed_merge_status → câu (giữ câu 1.22, L2)
     "checking": "GitLab is still checking it. Refresh in a moment.", "unchecked": "GitLab is still checking it. Refresh in a moment.",
     "preparing": "GitLab is still checking it. Refresh in a moment.", "approvals_syncing": "GitLab is still checking it. Refresh in a moment.",
 }
+
+RECHECK_S = (1, 2, 3, 3)  # AC-786: gặp board.CHECKING thì chờ rồi đọc lại
+RECHECK_MAX_S = 10  # và không chờ thêm khi MR này đã mất chừng đó giây
+
+# AC-786: xếp trạng thái head_pipeline như màn Git (D-36). Bảng này và PIPE_AS của trang/cho.js đổi cùng lúc: nút và cầu nói cùng một câu.
+PIPE_AS = {"": "", "success": "", "skipped": "", "failed": "failed", "canceled": "failed", "running": "running", "pending": "pending", "created": "pending",
+           "preparing": "pending", "scheduled": "pending", "waiting_for_resource": "pending", "waiting_for_callback": "pending", "manual": "pending", "canceling": "pending"}
+
+
+def pipeline_block(m: dict) -> str:
+    """AC-786: lý do không gửi Merge theo pipeline của hàng vừa đọc lại; rỗng là gửi được. None: tài khoản không đọc được pipeline.
+    vd {"pipeline": "canceled"} → "Pipeline failed"; {"pipeline": "", "pipeline_id": None} (không có pipeline) → "" """
+    st = m.get("pipeline")
+    if st is None:
+        return "Jig cannot read this pipeline. Merge on GitLab."
+    p = PIPE_AS.get(st)
+    if p is None or st == "" and m.get("pipeline_id"):
+        return "Pipeline status not recognized. Check it on GitLab."
+    if p == "failed":
+        return "Pipeline failed"
+    return f"Pipeline must pass ({p})" if p else ""
 
 
 def read_error(k: dict, done: str) -> dict | None:
@@ -58,28 +82,47 @@ def _service(m: dict) -> str:
     return m.get("repo", "")
 
 
-def merge(pid: int, iid: int, sha: str, target: str) -> dict:
-    """GHI: Merge đúng một MR sau hộp xác nhận (D-16). target là nhánh đích trang đã hiện trong hộp; đọc lại MR ngay trước khi gửi."""
+def _ready(pid: int, iid: int, sha: str, target: str) -> tuple[dict | None, dict | None]:
+    """Đọc lại đúng MR đó và so với điều người dùng đã xem → (hàng, lý do không gửi). Lý do None là gửi được; có cả hai là GitLab còn đang tính, đọc lại được.
+    vd MR sạch → (hàng, None); commit đổi → (None, {"loi": "New commits arrived, …"}); checking → (hàng, {"loi": "GitLab cannot merge it yet. …"})"""
     k = gl.mr_rows([(pid, iid)], check=True)  # AC-697 (F1): chỉ đúng MR đó, không đọc cả danh sách
     if read_error(k, "merged"):
-        return read_error(k, "merged")
+        return None, read_error(k, "merged")
     m = next((x for x in k.get("mr", []) if x["pid"] == pid and x["iid"] == iid), None)
     if not m:
-        return {"loi": "This merge request is no longer open."}
+        return None, {"loi": "This merge request is no longer open."}
     if m.get("loi"):
-        return {"loi": "Jig could not read this merge request from GitLab, so nothing was merged."}
+        return None, {"loi": "Jig could not read this merge request from GitLab, so nothing was merged."}
+    if not m["sha"] or not m["dich"]:  # thiếu một trong hai thì không có gì để so với điều người dùng đã xem
+        return None, {"loi": "Jig could not read the commit or target branch of this merge request, so nothing was merged."}
     if str(target).strip() != m["dich"]:
-        return {"loi": f"The target branch is now {m['dich']}, so nothing was merged. Review it again."}
+        return None, {"loi": f"The target branch is now {m['dich']}, so nothing was merged. Review it again."}
     if m["sha"] != sha:
-        return {"loi": "New commits arrived, so nothing was merged. Review it again."}
+        return None, {"loi": "New commits arrived, so nothing was merged. Review it again."}
     if m["nhap"]:
-        return {"loi": "This merge request is a draft, so nothing was merged."}
+        return None, {"loi": "This merge request is a draft, so nothing was merged."}
     if m["xung_dot"]:
-        return {"loi": "This merge request has conflicts, so nothing was merged."}
+        return None, {"loi": "This merge request has conflicts, so nothing was merged."}
+    if pipeline_block(m):
+        return None, {"loi": pipeline_block(m)}
     if not m.get("quyen_gop"):
-        return {"loi": "GitLab does not let your account merge this merge request."}
+        return None, {"loi": "GitLab does not let your account merge this merge request."}
     if m.get("gop") != "mergeable":
-        return {"loi": "GitLab cannot merge it yet. " + MERGE_REASON.get(m.get("gop") or "", f"Status: {m.get('gop') or 'unknown'}.")}
+        return m if m.get("gop") in board.CHECKING else None, {"loi": "GitLab cannot merge it yet. " + MERGE_REASON.get(m.get("gop") or "", f"Status: {m.get('gop') or 'unknown'}.")}
+    return m, None
+
+
+def merge(pid: int, iid: int, sha: str, target: str) -> dict:
+    """GHI: Merge đúng một MR sau hộp xác nhận (D-16). target là nhánh đích trang đã hiện trong hộp; đọc lại MR ngay trước khi gửi.
+    AC-786: GitLab còn đang tính trạng thái merge thì đọc lại tới khoảng 10 giây, mỗi lượt kiểm lại từ đầu; hết hạn thì không gửi."""
+    t0 = time.monotonic()
+    for wait in (*RECHECK_S, None):
+        m, refuse = _ready(pid, iid, sha, target)
+        if not refuse:
+            break
+        if not m or wait is None or time.monotonic() - t0 + wait > RECHECK_MAX_S:
+            return refuse
+        time.sleep(wait)
     rc, out = runner.run("mr-gop", str(pid), str(iid), sha, limit=90)
     ten = _service(m)
     activity.log_event("GOP-MR", ten, "!%s" % iid, f"{m['nguon']}->{m['dich']}", sha[:8], "rc=%s" % rc)

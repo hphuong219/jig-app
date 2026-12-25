@@ -790,6 +790,26 @@ test('FR-213 Sharing: toggle tắt thì danh sách Project khoá ngay theo nháp
   assert.ok(list.classList.contains('off')); assert.equal(txt($(root, '[data-dcount]')), '1 unsaved change');
 });
 
+// AC-777: câu báo và dấu ở Sharing theo thứ còn lại ở nơi chia sẻ (cầu trả `sot`), không theo việc vừa bấm.
+test('AC-777: tắt mà cầu báo còn tệp thì toast lỗi, công tắc và dấu theo ảnh đọc lại, nút thành «Remove the file»; gỡ được thì hết dấu', async () => {
+  const F = '/x/<i>a</i>/devops.json', anh = (o) => fx({ xuat: { ...fx().xuat, luc: 1, ...o } });
+  let m = anh({ bat: true, sot: [] }), tra = { loi: 'Sharing is off, but <b>the file</b> is still there.' };
+  const { root, doc, w } = await mountJig(anh({ bat: true, sot: [] }), { hash: '#setup/sharing', routes: { 'GET /setup/m': () => m, 'POST /setup/chia-se/tat': () => tra } });
+  const go = async () => { click($(root, '[data-share-off]')); await ngat(5); const b = modal(doc); assert.ok(b, 'hỏi trước khi gỡ'); click($(b, '.modal-foot .btn.danger')); await ngat(10); };
+  assert.ok(!$(root, '[data-share-left]'), 'mọi thứ khớp lựa chọn thì không có dấu'); assert.equal(txt($(root, '[data-share-off]')), 'Turn off and remove the file');
+  m = anh({ bat: false, sot: [F] }); await go();
+  assert.equal(posts(w, '/setup/chia-se/tat').length, 1);
+  assert.ok(toasts(doc).some((t) => t.includes('Sharing is off, but <b>the file</b> is still there.')), 'toast nguyên câu của cầu, đã thoát HTML');
+  assert.ok(!toasts(doc).some((t) => /was removed/.test(t)), 'chưa gỡ được thì không nói đã gỡ');
+  assert.ok(!$(root, '[data-k="sharing.on"]').checked, 'công tắc theo cài đặt đã lưu');
+  assert.ok(txt($(root, '[data-share-left]')).includes(F), 'dấu nêu đường tệp, đã thoát HTML'); assert.ok(!$(root, '[data-share-left] i'));
+  assert.equal(txt($(root, '[data-share-off]')), 'Remove the file');
+  m = anh({ bat: false, luc: null, sot: [] }); tra = { ...m, ok: true, da_xoa: true }; await go();
+  assert.equal(posts(w, '/setup/chia-se/tat').length, 2);
+  assert.ok(toasts(doc).some((t) => t.includes('Sharing is off. The shared file was removed.')));
+  assert.ok(!$(root, '[data-share-left]') && !$(root, '[data-share-off]'), 'đã gỡ thì hết dấu và hết nút');
+});
+
 test('FR-209 L2: cầu không trả lời thì pane nói không đọc được và có Try again; đọc lại được thì dựng tab', async () => {
   let ok = false;
   const { root, w } = await mountJig(fx(), { routes: { 'GET /setup/m': () => (ok ? fx() : { loi: 'Jig cannot be reached.' }) } });
@@ -897,9 +917,15 @@ test('AC-417 G3: Project không khai PROD vẫn có hàng [data-aws=PROD] (form 
 // ── AC-456: vòng chờ đọc /setup/cho (cầu không đọc Keychain); hết chờ thì /setup/m đúng một lần, trang hiện trạng thái mới ──
 const fastTimers = async (f) => { const st = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => st(fn, Math.min(ms || 0, 1), ...a); try { return await f(); } finally { globalThis.setTimeout = st; } };
 const until = async (ok, n = 400) => { for (let i = 0; i < n && !ok(); i++) { await new Promise((r) => setImmediate(r)); await new Promise((r) => globalThis.setTimeout(r, 1)); } };
+// fastTimers + until hỏi theo đồng hồ thật: chỉ dùng để chờ trạng thái CUỐI (đã tới thì đứng yên). Trạng thái chỉ sống một nhịp (câu chờ, toast) thì máy chậm nhảy qua (CI đỏ, 2026-12-23):
+// dùng đồng hồ giả của Node như tests/khung_tac_vu.test.cjs: thời gian chỉ đi khi test bước, mỗi bước nhả hết Promise (setImmediate không bị giả) rồi mới nhìn trang.
+const dongHo = (t) => t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: Date.now() });
+const buoc = async (t, ms, moi = 100) => { for (let d = 0; d < ms; d += moi) { t.mock.timers.tick(Math.min(moi, ms - d)); await ngat(); } };
+const denKhi = async (t, ok, han = 60000) => { for (let d = 0; d < han && !ok(); d += 100) await buoc(t, 100); }; // han là giờ giả
+const toastMoi = (doc) => { const cu = new Set($$(doc.body, '.toast')); return () => [...$$(doc.body, '.toast')].filter((x) => !cu.has(x)).map(txt); }; // theo phần tử, không theo số thứ tự: toast của ca trước tự tắt giữa chừng
 const choOf = (m, aws = {}, extra = {}) => ({ aws: { dang: m.conn.aws.dang, cai_dang: m.conn.aws.cai_dang, loi: m.conn.aws.loi, ...aws }, argo: { np: { dang: false, bao: '', nhac: '', kieu: '', cach: '' }, prod: { dang: false, bao: '' } }, v_cho: false, ...extra });
 
-test('AC-456: Sign in with SSO chờ 10 nhịp qua /setup/cho, /setup/m chỉ một lần khi xong; thẻ AWS hiện Signed in', async () => {
+test('AC-456: Sign in with SSO chờ 10 nhịp qua /setup/cho, /setup/m chỉ một lần khi xong; thẻ AWS hiện Signed in', async (t) => {
   const base = fx(), out = fx({ conn: { ...base.conn, aws: { ...base.conn.aws, ok: null, who: '', exp: '', chu: 'Not signed in' } } });
   let nhip = 0, after = null;
   const { root, w, doc } = await mountJig(out, { hash: '#setup/connections', routes: {
@@ -909,19 +935,18 @@ test('AC-456: Sign in with SSO chờ 10 nhịp qua /setup/cho, /setup/m chỉ m�
   } });
   assert.ok(!$(root, '[data-conn="aws"]').classList.contains('st-c-ok'));
   const m0 = w.calls.filter((c) => c.m === 'GET /setup/m').length;
-  await fastTimers(async () => {
-    click($(root, '[data-sso]'));
-    await until(() => toasts(doc).some((t) => /signed in/.test(t)));
-  });
+  dongHo(t); const moi = toastMoi(doc);
+  click($(root, '[data-sso]'));
+  await denKhi(t, () => moi().some((x) => /signed in/.test(x)));
   const ms = w.calls.filter((c) => c.m === 'GET /setup/m').length - m0, chos = w.calls.filter((c) => c.m === 'GET /setup/cho').length;
   assert.equal(ms, 1, 'falsifier: mỗi nhịp chờ là một /setup/m (đọc Keychain) thì số này là 11');
   assert.ok(chos >= 11, `nhịp chờ đi qua /setup/cho (${chos})`);
   assert.ok($(root, '[data-conn="aws"]').classList.contains('st-c-ok'), 'xong: thẻ AWS Connected');
   assert.equal(txt($(root, '[data-conn="aws"] .st-conn-meta')), 'Signed in asSSO · aehSessionSession ends 18:40Profiles4 env profiles');
-  assert.ok(toasts(doc).includes('AWS SSO: signed in'));
+  assert.ok(moi().includes('AWS SSO: signed in'));
 });
 
-test('AC-456: đăng nhập AWS lỗi: lỗi của cầu vẫn hiện như cũ (toast err), /setup/m một lần', async () => {
+test('AC-456: đăng nhập AWS lỗi: lỗi của cầu vẫn hiện như cũ (toast err), /setup/m một lần', async (t) => {
   const base = fx(), out = fx({ conn: { ...base.conn, aws: { ...base.conn.aws, ok: null, who: '', exp: '', chu: 'Not signed in' } } });
   const fail = fx({ conn: { ...out.conn, aws: { ...out.conn.aws, loi: 'AWS sign-in did not finish. Try again.' } } });
   let nhip = 0, after = null;
@@ -930,33 +955,42 @@ test('AC-456: đăng nhập AWS lỗi: lỗi của cầu vẫn hiện như cũ (
     'GET /setup/cho': () => { if (after === 'dang' && ++nhip > 3) after = 'loi'; return choOf(out, { dang: after === 'dang', loi: after === 'loi' ? 'AWS sign-in did not finish. Try again.' : '' }); },
     'GET /setup/m': () => (after === 'loi' ? fail : out),
   } });
-  const m0 = w.calls.filter((c) => c.m === 'GET /setup/m').length, t0 = toasts(doc).length;
-  await fastTimers(async () => { click($(root, '[data-sso]')); await until(() => toasts(doc).slice(t0).some((t) => /did not finish/.test(t))); });
+  const m0 = w.calls.filter((c) => c.m === 'GET /setup/m').length;
+  dongHo(t); const moi = toastMoi(doc);
+  click($(root, '[data-sso]'));
+  await denKhi(t, () => moi().some((x) => /did not finish/.test(x)));
   assert.equal(w.calls.filter((c) => c.m === 'GET /setup/m').length - m0, 1);
-  const neu = toasts(doc).slice(t0);
-  assert.ok(!neu.includes('AWS SSO: signed in') && neu.some((t) => t.includes('AWS sign-in did not finish. Try again.')), neu);
+  const neu = moi();
+  assert.ok(!neu.includes('AWS SSO: signed in') && neu.some((x) => x.includes('AWS sign-in did not finish. Try again.')), JSON.stringify(neu));
 });
 
-test('AC-456: chờ Argo (tick) đọc /setup/cho, vẽ lại câu chờ mỗi nhịp; hết chờ /setup/m một lần', async () => {
+test('AC-456: chờ Argo (tick) đọc /setup/cho, vẽ lại câu chờ mỗi nhịp; hết chờ /setup/m một lần', async (t) => {
   const base = fx(), wait = fx({ conn: { ...base.conn, argo: { ...base.conn.argo, np: { ...base.conn.argo.np, dang: true, kieu: 'cau' } } } });
   const done = fx({ conn: { ...base.conn, argo: { ...base.conn.argo, np: { ...base.conn.argo.np, token: true, ok: true, err: '', exp: 'in 11 h', dang: false } } } });
   let nhip = 0;
-  const { root, w } = await fastTimers(async () => {
-    const r = await mountJig(wait, { hash: '#setup/connections', routes: {
-      'GET /setup/cho': () => { nhip++; return choOf(wait, {}, { argo: { np: { dang: nhip < 5, bao: '', nhac: nhip === 3 ? 'Still waiting for sign-in.' : '', kieu: nhip < 5 ? 'cau' : '', cach: '' }, prod: { dang: false, bao: '' } } }); },
-      'GET /setup/m': () => (nhip >= 5 ? done : wait),
-    } });
-    await until(() => nhip >= 3 && /Still waiting/.test(txt($(r.root, '[data-u="argo:np"]'))), 200);
-    assert.match(txt($(r.root, '[data-u="argo:np"] .st-part-foot')), /Still waiting for sign-in\. Sign in on the tab just opened in your browser\./, 'câu chờ của nhịp /setup/cho hiện ngay');
-    await until(() => /Connected/.test(txt($(r.root, '[data-u="argo:np"]'))));
-    await until(() => false, 20); // không còn nhịp nào sau khi xong
-    return r;
-  });
-  const ms = w.calls.filter((c) => c.m === 'GET /setup/m').length;
-  assert.equal(ms, 2, 'một lần khi mở trang, một lần khi hết chờ');
+  dongHo(t);
+  const { root, w } = await mountJig(wait, { hash: '#setup/connections', routes: {
+    'GET /setup/cho': () => { nhip++; return choOf(wait, {}, { argo: { np: { dang: nhip < 5, bao: '', nhac: nhip === 3 ? 'Still waiting for sign-in.' : '', kieu: nhip < 5 ? 'cau' : '', cach: '' }, prod: { dang: false, bao: '' } } }); },
+    'GET /setup/m': () => (nhip >= 5 ? done : wait),
+  } });
+  const argo = () => txt($(root, '[data-u="argo:np"]')), cau = () => txt($(root, '[data-u="argo:np"] .st-part-foot')), ms = () => w.calls.filter((c) => c.m === 'GET /setup/m').length;
+  // Bước tới đúng nhịp n rồi nhìn trang: câu chờ của nhịp đó đã vẽ, nhịp sau chưa tới (không neo vào 1500 ms của mã)
+  const toi = async (n) => { await denKhi(t, () => nhip >= n); assert.equal(nhip, n, `dừng ở nhịp ${n}`); };
+  assert.equal(nhip, 0, 'chưa bước đồng hồ thì chưa có nhịp nào');
+  for (const n of [1, 2, 3, 4]) {
+    await toi(n);
+    assert.match(cau(), /Sign in on the tab just opened in your browser\./, `nhịp ${n}: còn câu chờ`);
+    if (n === 3) assert.match(cau(), /Still waiting for sign-in\. Sign in on the tab just opened in your browser\./, 'câu chờ của nhịp /setup/cho hiện ngay');
+    else assert.doesNotMatch(cau(), /Still waiting/, `nhịp ${n}: câu nhắc chỉ của nhịp 3`);
+    assert.equal(ms(), 1, `nhịp ${n}: còn chờ thì không đọc /setup/m`);
+  }
+  await toi(5);
+  assert.match(argo(), /Connected/, 'xong: phần NON-PROD Connected');
+  await buoc(t, 20000); // 20 s giờ giả: không còn nhịp nào sau khi xong
+  assert.equal(ms(), 2, 'một lần khi mở trang, một lần khi hết chờ');
   assert.equal(nhip, 5, 'hết chờ thì thôi poll');
-  assert.match(txt($(root, '[data-u="argo:np"]')), /Connected/, 'xong: phần NON-PROD Connected');
-  assert.doesNotMatch(txt($(root, '[data-u="argo:np"] .st-part-foot')), /Still waiting|Sign in on the tab/, 'hết câu chờ');
+  assert.match(argo(), /Connected/, 'vẫn Connected');
+  assert.doesNotMatch(cau(), /Still waiting|Sign in on the tab/, 'hết câu chờ');
 });
 
 test('AC-456: phiên bản công cụ đang hỏi (v_cho): nhịp qua /setup/cho, xong thì /setup/m một lần và bảng Tools có phiên bản', async () => {

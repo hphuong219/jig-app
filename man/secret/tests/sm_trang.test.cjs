@@ -96,7 +96,8 @@ test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma tr
   assert.deepStrictEqual(S.cellOf({ tt: 'loi' }), ['err', 'icon:x', 'missing']);
   assert.deepStrictEqual(S.cellOf({ tt: 'luat' }), ['err', 'icon:shield', 'breaks a rule']);
   assert.deepStrictEqual(S.cellOf({ tt: 'vua' }), ['warn', 'icon:alert', 'review']);
-  assert.deepStrictEqual(S.cellOf({ tt: 'ok', chua_day: ['A'] }), ['run', 'icon:clock', 'pushed, deploy to load']);
+  assert.deepStrictEqual(S.cellOf({ tt: 'ok', day: { so: 1 } }), ['run', 'icon:clock', 'pushed, deploy to load']);
+  assert.deepStrictEqual(S.cellOf({ tt: 'ok', chua_day: ['A'] }), ['run', 'icon:upload', 'saved, not pushed to AWS']); // AC-779
   assert.deepStrictEqual(S.cellOf({ tt: 'ok' }), ['ok', 'icon:check', 'OK']);
   const push = JS.slice(JS.indexOf('function drawPush'), JS.indexOf('// ══ Tab Files'));
   assert.ok(!push.includes('envTabs') && !push.includes('setEnv'), 'M-SM9');

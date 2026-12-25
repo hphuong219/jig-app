@@ -32,6 +32,8 @@ from nguon.jenkins import waiting_src
 
 JENKINS_TTL = 25
 GITLAB_TTL = waiting.CYCLE
+CHECKING = ("checking", "unchecked", "preparing", "approvals_syncing")  # GitLab đang tính lại trạng thái merge (không đồng bộ), không phải kết quả thật
+CHECK_HOLD, CHECK_MAX = 5, 8  # AC-786: còn MR như vậy thì giữ đệm 5 giây; MR nào quá 8 lượt đọc liền thì thôi đọc sớm vì nó, hết MR như vậy thì về GITLAB_TTL
 ERROR_HOLD = 20  # nguồn lỗi: đọc lại sau 20 giây, không đợi cả chu kỳ
 NEW_MIN = 5  # Refresh bấm liền tay: không gọi lại trong 5 giây
 SOURCES = (("jenkins", "Jenkins"), ("gitlab", "GitLab"))
@@ -39,6 +41,7 @@ ORDER = ("PT", "UAT", "PREPROD", "PROD")  # thứ tự env có Approval trên th
 QUIET = ("san_sang", "khong_dung", "dang_kiem")  # C-PROD-1 không thành dòng lỗi (dang_kiem: thanh lô ghi «Checking access…»)
 cache: dict[str, dict] = {}  # mã Project -> nguồn -> (hết hạn, lúc đọc, phần kết quả); khoá DROP_GEN -> gl.drop_gen lúc đọc gitlab đang đệm (AC-750)
 DROP_GEN = "drop_gen"  # AC-750: khoá trong cache[mã], không phải nguồn; thiếu (đệm đặt tay) thì không so
+CHECKS = "dang_tinh"  # AC-786: khoá trong cache[mã] như DROP_GEN: (pid, iid) -> (commit, số lượt đọc liền còn đang tính); forget và lượt đọc lỗi không xoá
 board_lock = threading.Lock()
 flight: dict[str, threading.Lock] = {}  # AC-459: mỗi Project một lần đọc cùng lúc; lượt đến sau chờ rồi lấy đệm vừa ghi
 gen: dict[tuple[str, str], int] = {}  # AC-697 (E-W4): thế hệ theo (mã Project, nguồn); dict riêng vì drop() bỏ cả mục của cache
@@ -55,6 +58,15 @@ def forget(code: str, source: str) -> None:
     with board_lock:
         gen[(code, source)] = gen.get((code, source), 0) + 1
         (cache.get(code) or {}).pop(source, None)
+
+
+def count_checks(old: dict, part: dict) -> tuple[dict, bool]:
+    """AC-786: đếm theo từng MR số lượt đọc liền mà GitLab còn đang tính → (bảng đếm mới, có MR còn đáng đọc lại sớm). Tính xong hay đổi commit thì đếm lại;
+    hàng vắng vì đọc lỗi một phần thì giữ số cũ. vd {(5, 1): ("a", 8)} và !1 vẫn checking ở commit a → ({(5, 1): ("a", 9)}, False)"""
+    rows = {(m.get("pid"), m.get("iid")): m for m in part["mr"]}
+    now = {k: (m.get("sha"), old[k][1] + 1 if k in old and old[k][0] == m.get("sha") else 1) for k, m in rows.items() if m.get("gop") in CHECKING}
+    away = {k: v for k, v in old.items() if part["mot_phan"] and k not in rows}
+    return {**away, **now}, any(n <= CHECK_MAX for _, n in now.values())
 
 
 def split(p: dict, k: dict, src: str) -> dict:
@@ -101,6 +113,7 @@ def _read_once(p: dict, new: bool) -> dict:
         k = waiting_src.read(p["ma"], "all" if len(need) == 2 else need[0], new)
         with du_an.guard, board_lock:
             old = cache.get(p["ma"]) or {}
+            checks, soon = old.get(CHECKS) or {}, False
             for s in need:
                 part = split(p, k, s)
                 if part["loi"]:  # giữ ERROR_HOLD giây; mốc giờ là lần đọc được gần nhất (FR-50 của 1.22)
@@ -108,10 +121,12 @@ def _read_once(p: dict, new: bool) -> dict:
                     part["loi"]["doc_luc"] = time.strftime("%H:%M", time.localtime(good)) if good else ""
                     have[s] = (now + ERROR_HOLD, good, part)
                 else:
-                    have[s] = (now + (JENKINS_TTL if s == "jenkins" else GITLAB_TTL), now, part)
+                    if s == "gitlab":
+                        checks, soon = count_checks(checks, part)
+                    have[s] = (now + (JENKINS_TTL if s == "jenkins" else CHECK_HOLD if soon else GITLAB_TTL), now, part)
             if not at.outdated():  # Project đổi repo hay bị xoá giữa lúc đọc: không giữ kết quả cũ
                 keep = [s for s in need if gen.get((p["ma"], s), 0) == g0[s]]  # AC-697: nguồn vừa forget giữa lượt thì không ghi lại bản cũ
-                cache[p["ma"]] = {**old, **{s: have[s] for s in keep}}
+                cache[p["ma"]] = {**old, CHECKS: checks, **{s: have[s] for s in keep}}
                 if "gitlab" in keep:
                     cache[p["ma"]][DROP_GEN] = dg
     return {"ma": p["ma"], "ten": p["ten"], **{s: have[s][2] for s, _ in SOURCES},

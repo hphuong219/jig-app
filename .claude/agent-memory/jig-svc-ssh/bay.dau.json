@@ -16,10 +16,10 @@
   ]
  },
  "43a7d4c463e4": {
-  "ngay": "2026-12-22",
-  "boi": "toggle on đứng ngay trước x.show(s.id)",
+  "ngay": "2026-12-24",
+  "boi": "24/12 AC-791 vòng 3: sửa dòng show/focus của drawTerm(), toggle .on vẫn đứng trước x.show()",
   "dau": [
-   "5b47fc427913"
+   "de05ba075cdb"
   ]
  },
  "3619c1ecf48e": {
@@ -109,10 +109,10 @@
   ]
  },
  "c468f02a93ee": {
-  "ngay": "2026-12-22",
-  "boi": "close() gọi tat tren_host:true; detach() gọi tat không cờ",
+  "ngay": "2026-12-24",
+  "boi": "24/12 AC-791 vòng 2: close(), detach() vẫn tắt hay ngắt Phiên khi là terminal cuối, nay đếm cả cửa sổ riêng (hasOther); ca U2 đo",
   "dau": [
-   "cb42affa073c",
+   "f552856c2b92",
    "734e95fef076"
   ]
  },

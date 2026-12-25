@@ -1,8 +1,18 @@
 # Hợp đồng với chủ khác
-- 2026-12-08 [AC-373..375] Đọc Jenkins của Waiting ở nguon/jenkins/waiting_read.py, waiting_src.py, client.py: chủ là jig-svc-jenkins. Đọc quyền hay token PROD phải xin jenkins.
-- 2026-12-08 [AC-374] Jenkins input: không submitter thì cần Job/Build; có submitter thì so tên/nhóm (admin luôn được); abort kiểm như proceed. Submitter chưa lấy được: xem Q-W1.
-- 2026-12-21 [AC-697] Merge/Close ở Waiting gọi gl.drop_pages() (bỏ mr-opened/merged/closed, mr, mr-xem-*); màn Git merge KHÔNG gọi board.forget → AC-750 nối qua drop_gen.
-- 2026-12-22 [tech-debt] Route cũ /thay-doi, /cho-duyet, /duyet, /duyet/tu-choi không còn người gọi thật; chỉ test và .shield/pack/1/do/trinh-duyet/_B_cai.cjs (e2e lõi) dựa vào. Gỡ phải kéo lõi+QC.
-- 2026-12-22 /cho-toi còn dùng ở shell.html:868 (số menu workspace): KHÔNG gỡ.
-- 2026-12-22 [AC-739] approve.py drop_table bỏ đệm Jenkins theo khoá "bang" starts=True (memo status_table của nguon/jenkins/client.py:72). Jenkins đổi tên khoá thì phải báo cho.
-- 2026-12-22 [AC-750] Git ghi MR không gọi board.forget; board so gl.drop_gen(mã) với khoá "drop_gen" trong cache[mã] để đọc lại gitlab. Đổi tên/chữ ký drop_gen phải báo cho.
+- 2026-12-08 [jenkins] nguon/jenkins/** (waiting_read, waiting_src, client) thuộc jig-svc-jenkins; cần đọc quyền hay token PROD thì xin họ. ⟨đọc chu.toml⟩
+- 2026-12-08 [jenkins, AC-374] submitter: có thì so tên/nhóm, admin luôn được; không có thì theo quyền Build. ⟨đọc quyen_doc.py::quyen_submit⟩
+- 2026-12-08 [jenkins, Q-W1] Submitter đọc qua Blue Ocean, thiếu thì ra null; chưa thử trên Jenkins thật, chờ Authority chụp màn từ 2026-12-24.
+- 2026-12-08 [jenkins, AC-359] Lỗi cụm PROD đi khoá cum_loi.prod, tách khỏi loi.jenkins. ⟨đọc board.py::split⟩
+- 2026-12-22 [jenkins, AC-739] Tôi bỏ đệm bảng Status theo khoá "bang"; Jenkins đổi tên khoá phải báo. ⟨đọc approve.py::drop_table, client.py::status_table⟩
+- 2026-12-22 [git, AC-750] Git ghi MR không gọi board.forget; board so gl.drop_gen(mã). Git đổi tên/chữ ký phải báo. ⟨đọc board.py::_read_once⟩
+- 2026-12-21 [git, AC-697] Merge/Close ở Waiting gọi gl.drop_pages(), bỏ luôn đệm MR của màn Git. ⟨đọc mr.py::close, merge⟩
+- 2026-12-22 [vo] /cho-toi còn nuôi số ở menu workspace (shell.html): không gỡ. ⟨đọc shell.html⟩
+- 2026-12-02 [vo, AC-332] .selbar chép token .ch-bar; đổi .ch-bar thì báo vo, test khung sẽ đỏ. ⟨đọc chú thích ui/ui.css⟩
+- 2026-12-24 [git] Tôi trả lời: giữ hai đường đọc MR riêng, vì hỏng không kéo nhau. Xét lại khi đo được GitLab chậm hay chặn vì bị hỏi hai lần (chưa đo).
+- 2026-12-24 [jenkins, AC-773] Jenkins sẽ thêm trường `duong` (đường repo) ở 2.4.9: tôi chỉ đổi mrPath. pid ở hàng đã trả ra không rỗng. ⟨đọc cho.js::mrPath⟩
+- 2026-12-24 [git, jenkins, AC-786] Nút lấy pipeline từ mr_one (jenkins_cfm.py), cầu lấy từ row() (gl_cmd.py); None là «không được xem». Đổi giá trị thì hỏi cả hai vai.
+- 2026-12-24 [git, AC-786] Xếp trạng thái pipeline theo D-36, riêng trạng thái lạ thì khoá (lead chốt). PIPE_AS ở cho.js và mr.py đổi cùng lúc, câu giống từng chữ.
+- 2026-12-24 [lead, AC-786] GitLab tính xong thì nút Merge tự mở lại, nhắm 10 giây; quá 10 hàng thì 45 giây; đọc lại phải có trần. ⟨đọc board.py::CHECK_HOLD, cho.js::soon⟩
+- 2026-12-24 [git, AC-786] Lô gặp MR GitLab chưa tính xong: hai màn đều đọc lại quanh 10 giây; hết hạn thì Waiting đi tiếp MR sau, Git dừng lô (lead chốt).
+- 2026-12-24 [qc] Giờ đọc từng Project có sẵn ở `doc`, cùng thứ tự `du_an`, nhưng chỉ HH:MM:SS; 2.4.9 thì nên thêm số epoch ở board.py. ⟨đọc board.py::view⟩
+- 2026-12-24 [git, AC-773] Tên MR trên hai màn cùng dạng: ngắn khi không trùng, cả đường repo khi trùng. Đổi dạng thì báo Git.
