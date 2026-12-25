@@ -56,6 +56,7 @@ tests/kiem_icon.py  # FR-168, FR-169: bộ icon của prototype
 tests/kiem_mau.py  # FR-167, AC-260: make kiem-mau
 tests/khung_midnight.test.cjs  # FR-167 đến FR-169, AC-262: ui/jig.js (Midnight) so với prototype/app.js
 tests/khung_storm.test.cjs  # AC-653 (PRD theme Storm 2026-12-15): gdSua khoá Storm, theme-dau data-troi, setTheme theo gốc, storm.css C-ST1
+tests/khung_lunar.test.cjs  # PRD theme Lunar 2026-12-23: tet ở theme-dau, gdSua giữ tet, lớp trang trí và nhắc nghỉ của shell, lunar.css
 tests/khung_nen.test.cjs  # AC-666: nền .jig-nen theo khung sở hữu (shell.html chuyen/jigNen + ui/jig.js shadeOn, focus khung ẩn)
 tests/khung_tuyet_dong.test.cjs  # AC-670 (PRD tuyết đọng Frost 2026-12-15): khoá snow_dong ở gdSua, theme-dau (html.jig-tuyet-dong, jig-theme), nhánh dự phòng jig.js
 tests/khung_focus.test.cjs  # AC-681 (PRD SSH mất focus 2026-12-16, FR-312): keepFocus/phimBang.sau không focus() khi khung ẩn; AC-682, AC-683 dùng tiếp

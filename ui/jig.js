@@ -8,7 +8,7 @@ import { BRAND } from './brand.js';
 const W = typeof window !== 'undefined' ? window : globalThis;
 const D = () => W.document;
 // AC-653: bảng gốc dự phòng của theme phái sinh (bản chính: GOC trong ui/theme-dau.js, JIG_THEME.goc) và kẹp giây sét như gdSua (ui/chung.js)
-const GOC_DU = { storm: 'frost' };
+const GOC_DU = { storm: 'frost', lunar: 'frost' };
 const gdGiayJ = (x, m) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m);
 // D-21 (FR-102): Touch ID của app Mac (app/main.swift TouchIdNhan: {hoi:'co'} có Touch ID không; {hoi:'xac-nhan'} hỏi rồi báo cầu nhớ mã).
 // touchIdGia chỉ cho test. Trình duyệt thường không có handler: không có nút.
