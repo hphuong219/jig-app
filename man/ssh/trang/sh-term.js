@@ -61,6 +61,8 @@ export function createTerm(host, parentEl, opts = {}) {
   const enc = new TextEncoder();
   const x = { host, el, term, fit, tab: '', ws: null, open: false, tries: 0, fails: 0, pending: 0, paused: false, gone: false, timer: 0, mouse: { cell: '' }, mau: JSON.stringify(mau) };
   x.ime = W.JigIme ? W.JigIme.gan(term) : null;
+  // Kéo chọn chữ khi chương trình giữ cả chuột (Claude Code), ⌘ hay Ctrl+bấm mở link http(s): app/terminal_ime.js
+  x.chuot = W.JigChuot ? W.JigChuot.gan(term, { mo: (u) => { W.open(u, '_blank', 'noopener'); if (opts.toast) opts.toast('Opened <code>' + escH(u.split('/')[2]) + '</code> in your browser', 'info'); } }) : null;
   const cmd = (o) => { if (x.ws && x.ws.readyState === 1) x.ws.send(JSON.stringify(o)); };
   const send = (b) => { if (x.ws && x.ws.readyState === 1) x.ws.send(b); };
   const connect = () => {
@@ -158,6 +160,7 @@ export function createTerm(host, parentEl, opts = {}) {
       x.gone = true; clearTimeout(x.timer);
       if (x.ws) x.ws.close();
       if (x.ime) x.ime.dispose();
+      if (x.chuot) x.chuot.dispose();
       if (x.ro) x.ro.disconnect();
       if (fitRaf && W.cancelAnimationFrame) W.cancelAnimationFrame(fitRaf);
       term.dispose(); el.remove();

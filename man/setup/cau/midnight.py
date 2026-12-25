@@ -735,16 +735,17 @@ def sharing_off() -> dict:
 
 # ---------------------------------------------------------------- ảnh của trang
 
-# D-F6 (PRD theme Frost 2026-12-14, M-ST19), D-S2 (PRD theme Storm 2026-12-15, AC-655, M-ST20): tên và câu của thẻ ở Setup › Appearance.
+# D-F6 (PRD theme Frost 2026-12-14, M-ST19), D-S2 (PRD theme Storm 2026-12-15, AC-655, M-ST20): tên và câu của theme trong ô chọn ở Setup › Appearance; Lunar: PRD theme Lunar 2026-12-23, D-L7.
 # Theme khác có tệp ui/theme/<id>.css: tên tệp, câu là đường tệp.
 THEME_TEN = {"midnight": ("Midnight", "Pure black, indigo glow"), "frost": ("Frost", "Obsidian winter, snowfall"),
-             "storm": ("Storm", "Obsidian rain, distant lightning")}
+             "storm": ("Storm", "Obsidian rain, distant lightning"), "lunar": ("Lunar New Year", "Obsidian Tết, peach blossom and fireworks")}
+THEME_TT = tuple(THEME_TEN)  # thứ tự trong ô chọn (D-L7); theme lạ xếp sau, theo tên
 
 
 def _themes() -> list[dict]:
     d = config.UI_DEV / "theme"
     out = []
-    for p in sorted(d.glob("*.css"), key=lambda p: (p.stem != "midnight", p.stem)):
+    for p in sorted(d.glob("*.css"), key=lambda p: (THEME_TT.index(p.stem) if p.stem in THEME_TT else len(THEME_TT), p.stem)):
         ten, cau = THEME_TEN.get(p.stem, (p.stem.capitalize(), f"ui/theme/{p.name}"))
         out.append({"id": p.stem, "name": ten, "sub": cau})
     return out
