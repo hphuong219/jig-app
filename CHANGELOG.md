@@ -6,6 +6,25 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.9] - 2026-12-25
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Thêm
+- Theme Lunar New Year cho dịp Tết: nền đen ánh vàng và đỏ đào, icon Tết trên thanh điều hướng, đèn nháy, pháo hoa nền (cứ 1–3 phút một lượt), cành đào, cây quất, cây thông, bánh chưng và lì xì, cánh đào rơi. Từng lớp bật tắt được ở Setup › Appearance; Motion = Calm thì đứng yên.
+- Nhắc nghỉ (theme Lunar New Year): sau mỗi 30 phút, một đôi bạn mặc áo dài đỏ dạo vào góc phải dưới, cầm lì xì cúi chào, nói lời nhắc nghỉ ngơi rồi vẫy tay đi, không cắt ngang việc đang gõ. Rê chuột vào lời nhắc thì họ ở lại, bấm × thì họ về; đang mở hộp thoại thì họ đợi. Đổi được số phút (1–240), lời nhắc, hoặc tắt hẳn; nút Preview để xem trước.
+
+### Đổi
+- Setup › Appearance: chọn theme bằng danh sách thả xuống, xem trước ở bên cạnh. Chỉ hiện tuỳ chọn của theme đang dùng; tuỳ chọn đã đặt cho theme khác vẫn được giữ.
+
+### Sửa
+- SSH: chọn và chép được chữ khi Claude Code đang chạy trong terminal (kể cả trong tmux). Kéo chuột để chọn, bấm đúp chọn từ, bấm ba lần chọn dòng, rồi ⌘C. Trước đó Claude Code giữ chuột nên không chọn được, giữ Option rồi kéo thì vùng chọn mất ngay khi chuột nhúc nhích. Bấm và cuộn vẫn tới Claude Code; shell, vim, htop như cũ.
+- SSH: Ctrl+bấm hoặc ⌘+bấm vào link http, https trong terminal mở link ở trình duyệt, kể cả link dài bị cắt xuống dòng.
+
+### Còn hạn chế
+- Các mục trên đã qua bộ kiểm tự động với dịch vụ giả; chưa chạy hết các bài thử trên hệ thật.
+
 ## [2.4.8] - 2026-12-24
 
 ### Cài đặt

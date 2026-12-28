@@ -69,3 +69,5 @@ tests/e2e_ssh_len_thu_muc_wk.sh
 tests/e2e_ssh_han_tach_wk.sh
 # AC-769 (FR-325): Preview Markdown lọc theo danh sách cho phép, đo trên WebKit thật qua màn /ssh với ssh giả (dựng tests/wk_tab.swift, ~10 giây). Máy không phải Mac: in KHONG-DO, thoát 0
 man/ssh/tests/ssh_md_loc.py
+# Chuột trong terminal (app/terminal_ime.js, JigChuot): chọn chữ khi chương trình giữ cả chuột (Claude Code), ⌘ hay Ctrl+bấm mở link http(s)
+man/ssh/tests/ssh_chuot.test.cjs

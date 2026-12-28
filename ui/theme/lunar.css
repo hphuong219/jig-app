@@ -1,0 +1,679 @@
+/* Theme Lunar New Year (Tết; PRD docs/prds/prd-jig-theme-lunar-2026-12-23, D-L1…D-L7). Phái sinh của Frost như Storm: ui/theme-dau.js lưu ten_theme 'lunar', đặt trên <html>
+   data-theme="frost" (bố cục, hình học, mọi luật [data-theme="frost"] của các màn) + data-troi="lunar" (tệp này). Không màn nào phải sửa: màu, hình, luật riêng đều ở đây.
+   Hình SVG, màu, nhịp chuyển động chép từ ../zip (LunarDecorations.tsx, AppShell.tsx, index.css). Icon đầu trang: Material Symbols (Apache-2.0), dùng làm mask.
+   Chữ tiêu đề: Red Hat Display 600, bộ chữ latin (SIL OFL 1.1); chữ có dấu tiếng Việt rơi về --font.
+   Vế html[data-theme="lunar"] để thẻ xem trước ở Setup (themeVars) chép được biến; trang thật không có data-theme="lunar".
+   Tuỳ chọn: <html data-tet-tat="den cay qua phao hoa nut"> liệt kê lớp đang tắt (C-L4). Chuyển động dừng khi Motion = Calm (html.jig-calm) hay reduced-motion, hình tĩnh còn lại (D-L5). */
+@font-face { font-family: "Red Hat Display"; font-style: normal; font-weight: 600; src: url(data:font/woff2;base64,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) format("woff2"); unicode-range: U+0000-00FF, U+2010-2027, U+2032-203A, U+20AC, U+2122; }
+
+html[data-theme="frost"][data-troi="lunar"], html[data-theme="lunar"] {
+  /* Nền panel: hai quầng vàng và đỏ rất nhạt (zip .lunar-panel-gradient); Jenkins, GitLab, Argo dùng bản ấm --tet-nen-am (zip .snowy-panel-gradient) */
+  --bg-grad: radial-gradient(50% 44% at 88% 10%, #E0A96012 0%, #9F12390A 38%, #08090B00 72%),
+             radial-gradient(44% 40% at 16% 84%, #9F12390B 0%, #08090B00 72%),
+             linear-gradient(155deg, #08090B 0%, #0B0C0F 58%, #0F0E12 100%) #08090B;
+  --tet-nen-am: radial-gradient(52% 48% at 86% 12%, #FFB95F29 0%, #E11D481A 36%, #09090B00 72%),
+             radial-gradient(46% 42% at 18% 82%, #E11D481C 0%, #FDA4AF0A 42%, #09090B00 74%),
+             radial-gradient(58% 36% at 50% 0%, #FFB95F14 0%, #09090B00 70%),
+             linear-gradient(155deg, #09090B 0%, #121013 56%, #191316 100%) #09090B;
+  --line-focus: #E0A960;
+  --line-control: #7D7264; /* viền ô nhập ngả ấm, 3,1:1 trên --surface-3 (M-K8) */
+
+  /* Nhấn vàng đồng; nút chính nền nâu tối chữ vàng (zip dark-primary, dark-on-primary) */
+  --accent: #E0A960;
+  --accent-2: #FB7185;
+  --accent-hover: #F0C582;
+  --accent-soft: #E0A9601F;
+  --accent-ink: #F5D598;
+  --on-accent: #271E15;
+  --accent-grad: linear-gradient(135deg, #F5D598 0%, #E0A960 55%, #E11D48 130%);
+  --glow: 0 0 22px -4px #FFB95F57, 0 0 14px #FFB95F1F;
+  --selection: #E0A96047;
+  --ws-1: #E0A960;
+  --t-dong: #E0A9600F; --t-chon: #E0A96038;
+  --tm-cursor: #F5D598; --tm-selectionBackground: #4A3B28;
+
+  --tet-chinh: #271E15;     --tet-tren-chinh: #F5D598;  --tet-vien: #E0A96073;
+  --tet-dao: #E11D48;       --tet-tren-dao: #FFFAF9;
+  --tet-nen-dao: #2B191C;   --tet-chu-dao: #FFDADA;
+  --tet-hong: #FDA4AF;      --tet-vang: #FDE68A;        --tet-cam: #FFB95F;
+  /* Đôi bạn nhắc nghỉ (shell.html taoDoi): mỗi chất bốn sắc sáng, gốc, tối, viền */
+  --tet-chu-loi: #FFF1E3;            --tet-doi-quang: #F6C95C52;
+  --tet-doi-ao: #FF6B74 #DE2440 #9C1230 #4E0A1C;      --tet-doi-aon: #E8485A #B71733 #7A0D26 #3F0716;
+  --tet-doi-quan: #FFFDF6 #F6EBD9 #CDB79C #7C6452;    --tet-doi-hai: #FFD98A #E0A23A #9A5E1B #4E2C0C;
+  --tet-doi-da: #FFE9D6 #FFD6B8 #F0AE8C #8A4B38;      --tet-doi-toc: #6E4A48 #38222A #20131A #0E070B;
+  --tet-doi-vang: #FFF0B8 #F6C95C #C98A2B #6E4312;    --tet-doi-khan: #C02A41 #8E1730 #5E0C1E #2C050E;
+  --tet-doi-phong: #FF8A6B #F4402F #C4231F #5A0712;   --tet-doi-hoa: #FFD9E1 #FF9DB2 #F0627F #A12A47;
+  --tet-doi-mat: #A8603F #5A2E26 #22110F #FFFFFF;     --tet-doi-la: #7FC26A #3F8F45 #225C2D #0F2E17;      --tet-doi-nen: #0B0709F0 #0B0709B8 #0B070900;
+  --tet-doi-mieng: #FF8E93 #C93A48 #7A1626 #4A0A14;
+  --tet-luot: linear-gradient(105deg, #FFFBEB00 42%, #FFFBEB4D 50%, #FFFBEB00 58%);
+
+  /* Token trang trí của Frost đổi sang bản Tết: thẻ, thẻ nổi, ô số, nút, đầu trang, rail, thanh cuộn, nền chấm */
+  --fr-card-grad: linear-gradient(165deg, #242226E6 0%, #121114F5 100%);
+  --fr-card-shadow: 0 22px 48px -14px #000000D6, 0 8px 20px -6px #00000094, inset 0 1px 0 #FFD6A017;
+  --fr-hi-grad: linear-gradient(165deg, #2E2224F0 0%, #131114F7 100%);
+  --fr-hi-shadow: 0 18px 44px -12px #FFB95F38, 0 24px 52px -14px #000000DB, inset 0 1px 0 #FFB95F57;
+  --fr-hi-border: #E0A96073;
+  --fr-kpi-grad: linear-gradient(180deg, #262226E0 0%, #141215F0 100%);
+  --fr-kpi-shadow: 0 12px 26px -10px #000000AD, inset 0 1px 0 #FFD6A014;
+  --fr-btn-glow: 0 6px 20px -4px #FFB95F47, 0 3px 8px #0000008C;
+  --fr-header-shadow: 0 8px 24px -12px #000000B3, inset 0 -1px 0 #FFB95F1A;
+  --fr-rail-shadow: 8px 0 30px -12px #000000C7;
+  --fr-dots: radial-gradient(#FFE0B216 1px, #FFE0B200 1px) 0 0 / 20px 20px;
+  --fr-scroll-hover: #E0A96073;
+  --fr-deco-size: 100% 144px;
+  --fr-rim: var(--fr-rim-img) 0 0 / 100% 144px no-repeat;
+  --fr-veins: var(--fr-veins-img) 0 0 / 100% 144px no-repeat;
+  --fr-deco: var(--fr-deco-img) 0 0 / 100% 144px no-repeat;
+
+  /* Hình. --fr-rim-img: vạch vàng → đỏ trên thẻ; --fr-veins-img: cành đào góc phải trên; --fr-deco-img: cả hai (cùng cách dùng như ở frost.css) */
+  --tet-ic-cho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2v2M9 4h6M10 19h4M12 19v3' stroke='%23FDE68A' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='6' y='5.5' width='12' height='12.5' rx='5.5' fill='%23E11D48' stroke='%23FDE68A' stroke-width='1.2'/%3E%3Cellipse cx='12' cy='11.75' rx='2.6' ry='5.5' fill='%23FFB95F' fill-opacity='0.45' stroke='%23FDE68A' stroke-width='1'/%3E%3Ccircle cx='12' cy='11.75' r='1.4' fill='%23FFFBEB'/%3E%3C/svg%3E");
+  --tet-ic-jenkins: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 3v5M12 16v5M3 12h5M16 12h5' stroke='%23FDE68A' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M5.6 5.6l3.4 3.4M15 15l3.4 3.4M18.4 5.6L15 9M9 15l-3.4 3.4' stroke='%23FB7185' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='1'/%3E%3Ccircle cx='12' cy='2.8' r='1.2' fill='%23FDA4AF'/%3E%3Ccircle cx='21.2' cy='12' r='1.2' fill='%23FDE68A'/%3E%3Ccircle cx='5.2' cy='18.8' r='1.2' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-ic-git: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5 19c2-5 6-8 14-12M11 13c1 2 3 3 6 4' stroke='%23A16207' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='10.5' cy='11.5' r='2.8' fill='%23FB7185' stroke='%23FFE4E6' stroke-width='0.9'/%3E%3Ccircle cx='10.5' cy='11.5' r='0.9' fill='%23FDE68A'/%3E%3Ccircle cx='16.5' cy='7.5' r='2.5' fill='%23FDA4AF' stroke='%23FFE4E6' stroke-width='0.9'/%3E%3Ccircle cx='16.5' cy='7.5' r='0.8' fill='%23FDE68A'/%3E%3Ccircle cx='16.5' cy='16.5' r='2.2' fill='%23F43F5E' stroke='%23FFE4E6' stroke-width='0.8'/%3E%3Ccircle cx='16.5' cy='16.5' r='0.7' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-ic-argo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cellipse cx='12' cy='9.5' rx='6.5' ry='5.5' fill='%2315803D' stroke='%234ADE80' stroke-opacity='0.6' stroke-width='1'/%3E%3Cpath d='M12 14v3.5' stroke='%2392400E' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M8.5 17.5h7l-1 4h-5l-1-4z' fill='%239F1239' stroke='%23FDE68A' stroke-width='1'/%3E%3Ccircle cx='9.2' cy='8.5' r='1.5' fill='%23FFB95F'/%3E%3Ccircle cx='14.5' cy='8' r='1.5' fill='%23FDE68A'/%3E%3Ccircle cx='12' cy='11' r='1.4' fill='%23FB923C'/%3E%3Ccircle cx='12' cy='6' r='1.2' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-ic-secret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='5.5' y='3' width='13' height='18' rx='2.2' fill='%23BE123C' stroke='%23FDE68A' stroke-width='1.2'/%3E%3Cpath d='M5.5 8c4 3 9 3 13 0' stroke='%23FDE68A' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='14' r='2.8' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='0.9'/%3E%3Crect x='11.1' y='13.1' width='1.8' height='1.8' fill='%239F1239'/%3E%3C/svg%3E");
+  --tet-ic-ssh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='4' y='4' width='16' height='16' rx='2.5' fill='%23166534' stroke='%234ADE80' stroke-width='1.2'/%3E%3Cpath d='M12 4v16M4 12h16' stroke='%23FDE68A' stroke-width='1.4'/%3E%3Crect x='9.5' y='9.5' width='5' height='5' rx='0.8' fill='%2315803D' stroke='%23FDE68A' stroke-width='1'/%3E%3Ccircle cx='12' cy='12' r='1' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-ic-api: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cg transform='rotate(-28 12 12)'%3E%3Cpath d='M2.5 9.5L7 12l-4.5 2.5V9.5zM21.5 9.5L17 12l4.5 2.5V9.5z' fill='%23FDE68A' stroke='%23FFB95F' stroke-width='0.8'/%3E%3Crect x='6.5' y='7.8' width='11' height='8.4' rx='3.5' fill='%23E11D48' stroke='%23FDE68A' stroke-width='1.1'/%3E%3Cpath d='M10 8v8M14 8v8' stroke='%23FFB95F' stroke-width='1.2'/%3E%3C/g%3E%3C/svg%3E");
+  --tet-ic-find: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M3 8c4 4 14 4 18 0' stroke='%23FDE68A' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='6.5' cy='12.5' r='2.3' fill='%23FB7185' stroke='%23FFE4E6' stroke-width='0.8'/%3E%3Ccircle cx='12' cy='14' r='2.5' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='0.9'/%3E%3Ccircle cx='17.5' cy='12.5' r='2.3' fill='%234ADE80' stroke='%23DCFCE7' stroke-width='0.8'/%3E%3Cpath d='M6.5 9.5v1M12 10.5v1M17.5 9.5v1' stroke='%23FDE68A' stroke-width='1.2'/%3E%3C/svg%3E");
+  --tet-ic-setup: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Ccircle cx='12' cy='6.5' r='3' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='0.8'/%3E%3Ccircle cx='17.2' cy='10.3' r='3' fill='%23FB7185' stroke='%23FFE4E6' stroke-width='0.8'/%3E%3Ccircle cx='15.2' cy='16.4' r='3' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='0.8'/%3E%3Ccircle cx='8.8' cy='16.4' r='3' fill='%23FB7185' stroke='%23FFE4E6' stroke-width='0.8'/%3E%3Ccircle cx='6.8' cy='10.3' r='3' fill='%23FFB95F' stroke='%23FFFBEB' stroke-width='0.8'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23E11D48' stroke='%23FDE68A' stroke-width='1.1'/%3E%3C/svg%3E");
+  --tet-ig-cho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M320-160h320v-120q0-66-47-113t-113-47q-66 0-113 47t-47 113v120Zm273-407q47-47 47-113v-120H320v120q0 66 47 113t113 47q66 0 113-47ZM160-80v-80h80v-120q0-61 28.5-114.5T348-480q-51-32-79.5-85.5T240-680v-120h-80v-80h640v80h-80v120q0 61-28.5 114.5T612-480q51 32 79.5 85.5T720-280v120h80v80H160Z'/%3E%3C/svg%3E");
+  --tet-ig-jenkins: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M42-120v-112q0-33 17-62t47-44q51-26 115-44t141-18q77 0 141 18t115 44q30 15 47 44t17 62v112H42Zm80-80h480v-32q0-11-5.5-20T582-266q-36-18-92.5-36T362-320q-71 0-127.5 18T142-266q-9 5-14.5 14t-5.5 20v32Zm127-287q-47-47-47-113h-10q-9 0-14.5-5.5T172-620q0-9 5.5-14.5T192-640h10q0-45 22-81t58-57v38q0 9 5.5 14.5T302-720q9 0 14.5-5.5T322-740v-54q9-3 19-4.5t21-1.5q11 0 21 1.5t19 4.5v54q0 9 5.5 14.5T422-720q9 0 14.5-5.5T442-740v-38q36 21 58 57t22 81h10q9 0 14.5 5.5T552-620q0 9-5.5 14.5T532-600h-10q0 66-47 113t-113 47q-66 0-113-47Zm169.5-56.5Q442-567 442-600H282q0 33 23.5 56.5T362-520q33 0 56.5-23.5ZM662-360l-6-30q-6-2-11.5-4.5T634-402l-28 10-20-36 22-20v-24l-22-20 20-36 28 10q4-4 10-7t12-5l6-30h40l6 30q6 2 12 5t10 7l28-10 20 36-22 20v24l22 20-20 36-28-10q-5 5-10.5 7.5T708-390l-6 30h-40Zm41-79q9-9 9-21t-9-21q-9-9-21-9t-21 9q-9 9-9 21t9 21q9 9 21 9t21-9Zm51-121-8-42q-9-3-16.5-7.5T716-620l-42 14-28-48 34-30q-2-5-2-8v-16q0-3 2-8l-34-30 28-48 42 14q6-6 13.5-10.5T746-798l8-42h56l8 42q9 3 16.5 7.5T848-780l42-14 28 48-34 30q2 5 2 8v16q0 3-2 8l34 30-28 48-42-14q-6 6-13.5 10.5T818-602l-8 42h-56Zm63.5-104.5Q832-679 832-700t-14.5-35.5Q803-750 782-750t-35.5 14.5Q732-721 732-700t14.5 35.5Q761-650 782-650t35.5-14.5ZM362-200Z'/%3E%3C/svg%3E");
+  --tet-ig-git: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m256-120-56-56 193-194q23-23 35-52t12-61v-204l-64 63-56-56 160-160 160 160-56 56-64-63v204q0 32 12 61t35 52l193 194-56 56-224-224-224 224Z'/%3E%3C/svg%3E");
+  --tet-ig-argo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M440-183v-274L200-596v274l240 139Zm80 0 240-139v-274L520-457v274Zm-40-343 237-137-237-137-237 137 237 137ZM160-252q-19-11-29.5-29T120-321v-318q0-22 10.5-40t29.5-29l280-161q19-11 40-11t40 11l280 161q19 11 29.5 29t10.5 40v318q0 22-10.5 40T800-252L520-91q-19 11-40 11t-40-11L160-252Zm320-228Z'/%3E%3C/svg%3E");
+  --tet-ig-secret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M280-240q-100 0-170-70T40-480q0-100 70-170t170-70q66 0 121 33t87 87h432v240h-80v120H600v-120H488q-32 54-87 87t-121 33Zm0-80q66 0 106-40.5t48-79.5h246v120h80v-120h80v-80H434q-8-39-48-79.5T280-640q-66 0-113 47t-47 113q0 66 47 113t113 47Zm0-80q33 0 56.5-23.5T360-480q0-33-23.5-56.5T280-560q-33 0-56.5 23.5T200-480q0 33 23.5 56.5T280-400Zm0-80Z'/%3E%3C/svg%3E");
+  --tet-ig-api: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m480-400-80-80 80-80 80 80-80 80Zm-85-235L295-735l185-185 185 185-100 100-85-85-85 85ZM225-295 40-480l185-185 100 100-85 85 85 85-100 100Zm510 0L635-395l85-85-85-85 100-100 185 185-185 185ZM480-40 295-225l100-100 85 85 85-85 100 100L480-40Z'/%3E%3C/svg%3E");
+  --tet-phao-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 460 340' fill='none'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23FDE68A' stop-opacity='0.45'/%3E%3Cstop offset='40%25' stop-color='%23FFB95F' stop-opacity='0.16'/%3E%3Cstop offset='100%25' stop-color='%23FFB95F' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='c' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23FDA4AF' stop-opacity='0.38'/%3E%3Cstop offset='45%25' stop-color='%23E11D48' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%23E11D48' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='250' cy='104' r='92' fill='url(%23g)'/%3E%3Cpath d='M250 310 Q246 205 250 104' stroke='%23FFB95F' stroke-width='1' stroke-opacity='0.22' stroke-dasharray='3 6'/%3E%3Cg stroke='%23FDE68A' stroke-width='1.35' stroke-linecap='round' stroke-opacity='0.88'%3E%3Cpath d='M250 104 Q250 56 244 26'/%3E%3Cpath d='M250 104 Q274 60 304 34'/%3E%3Cpath d='M250 104 Q296 76 332 68'/%3E%3Cpath d='M250 104 Q306 102 336 128'/%3E%3Cpath d='M250 104 Q288 134 306 176'/%3E%3Cpath d='M250 104 Q264 148 264 192'/%3E%3Cpath d='M250 104 Q236 148 228 190'/%3E%3Cpath d='M250 104 Q208 134 188 172'/%3E%3Cpath d='M250 104 Q194 102 162 126'/%3E%3Cpath d='M250 104 Q202 74 168 64'/%3E%3Cpath d='M250 104 Q224 58 196 32'/%3E%3Cpath d='M250 104 Q250 64 276 28'/%3E%3C/g%3E%3Cg stroke='%23FB7185' stroke-width='0.95' stroke-linecap='round' stroke-dasharray='2 3.5' stroke-opacity='0.78'%3E%3Cpath d='M250 104 Q266 72 288 48'/%3E%3Cpath d='M250 104 Q286 92 318 96'/%3E%3Cpath d='M250 104 Q276 122 292 154'/%3E%3Cpath d='M250 104 Q248 136 246 172'/%3E%3Cpath d='M250 104 Q220 120 204 150'/%3E%3Cpath d='M250 104 Q212 90 180 94'/%3E%3Cpath d='M250 104 Q230 70 212 46'/%3E%3C/g%3E%3Ccircle cx='250' cy='104' r='4.5' fill='%23FFFBEB'/%3E%3Ccircle cx='244' cy='26' r='2.2' fill='%23FDE68A'/%3E%3Ccircle cx='304' cy='34' r='2.2' fill='%23FDA4AF'/%3E%3Ccircle cx='332' cy='68' r='2.4' fill='%23FDE68A'/%3E%3Ccircle cx='336' cy='128' r='2' fill='%23FFB95F'/%3E%3Ccircle cx='306' cy='176' r='2.2' fill='%23FB7185'/%3E%3Ccircle cx='264' cy='192' r='2' fill='%23FDE68A'/%3E%3Ccircle cx='228' cy='190' r='2.2' fill='%23FDA4AF'/%3E%3Ccircle cx='188' cy='172' r='2' fill='%23FFB95F'/%3E%3Ccircle cx='162' cy='126' r='2.2' fill='%23FDE68A'/%3E%3Ccircle cx='168' cy='64' r='2' fill='%23FDA4AF'/%3E%3Ccircle cx='196' cy='32' r='2.4' fill='%23FDE68A'/%3E%3Ccircle cx='276' cy='28' r='1.8' fill='%23FFB95F'/%3E%3Ccircle cx='112' cy='176' r='68' fill='url(%23c)'/%3E%3Cg stroke='%23FB7185' stroke-width='1.2' stroke-linecap='round' stroke-opacity='0.85'%3E%3Cpath d='M112 176 Q112 142 108 118'/%3E%3Cpath d='M112 176 Q134 146 156 130'/%3E%3Cpath d='M112 176 Q146 164 170 166'/%3E%3Cpath d='M112 176 Q144 190 158 214'/%3E%3Cpath d='M112 176 Q122 208 122 234'/%3E%3Cpath d='M112 176 Q96 206 88 230'/%3E%3Cpath d='M112 176 Q78 190 62 210'/%3E%3Cpath d='M112 176 Q74 162 52 164'/%3E%3Cpath d='M112 176 Q88 144 68 128'/%3E%3C/g%3E%3Ccircle cx='112' cy='176' r='3.2' fill='%23FFE4E6'/%3E%3Ccircle cx='156' cy='130' r='1.8' fill='%23FDA4AF'/%3E%3Ccircle cx='170' cy='166' r='2' fill='%23FDE68A'/%3E%3Ccircle cx='52' cy='164' r='1.8' fill='%23FDA4AF'/%3E%3Ccircle cx='356' cy='214' r='46' fill='url(%23g)'/%3E%3Cg stroke='%23FDE68A' stroke-width='1' stroke-linecap='round' stroke-dasharray='1.5 3' stroke-opacity='0.82'%3E%3Cpath d='M356 214 Q356 190 352 174'/%3E%3Cpath d='M356 214 Q376 196 392 188'/%3E%3Cpath d='M356 214 Q382 214 398 224'/%3E%3Cpath d='M356 214 Q372 238 378 256'/%3E%3Cpath d='M356 214 Q340 238 334 256'/%3E%3Cpath d='M356 214 Q330 214 314 222'/%3E%3Cpath d='M356 214 Q336 196 320 186'/%3E%3C/g%3E%3Ccircle cx='356' cy='214' r='2.5' fill='%23FFFBEB'/%3E%3C/svg%3E");
+  --tet-lap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' fill='none'%3E%3Ccircle cx='4' cy='4' r='3.6' fill='%23FDE68A' fill-opacity='.35'/%3E%3Ccircle cx='4' cy='4' r='1.9' fill='%23FFFBEB'/%3E%3C/svg%3E");
+  --tet-canh-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 288 176' fill='none'%3E%3Cdefs%3E%3CradialGradient id='p' cx='50%25' cy='65%25' r='60%25'%3E%3Cstop offset='0%25' stop-color='%23E11D48' stop-opacity='0.95'/%3E%3Cstop offset='55%25' stop-color='%23FB7185' stop-opacity='0.92'/%3E%3Cstop offset='100%25' stop-color='%23FFE4E6' stop-opacity='0.95'/%3E%3C/radialGradient%3E%3Cg id='h'%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(0)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(72)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(144)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(216)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(288)'/%3E%3Ccircle cx='0' cy='0' r='2.6' fill='%239F1239'/%3E%3Ccircle cx='0' cy='-3.5' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='3.3' cy='-1.1' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='2' cy='2.8' r='1' fill='%23FFB95F'/%3E%3Ccircle cx='-2' cy='2.8' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='-3.3' cy='-1.1' r='1' fill='%23FFB95F'/%3E%3C/g%3E%3C/defs%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72 C118 95, 86 108, 48 118' stroke='%23574C4F' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72' stroke='%23786A6E' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M214 36 C196 18, 174 12, 144 16' stroke='%23574C4F' stroke-width='2.1' stroke-linecap='round'/%3E%3Cpath d='M172 60 C168 86, 154 112, 132 132' stroke='%23574C4F' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M114 96 C96 82, 82 72, 62 68' stroke='%23574C4F' stroke-width='1.5' stroke-linecap='round'/%3E%3Cuse href='%23h' transform='translate(232, 26) scale(1.12) rotate(14)'/%3E%3Cuse href='%23h' transform='translate(186, 46) scale(0.95) rotate(38)'/%3E%3Cuse href='%23h' transform='translate(148, 18) scale(0.82) rotate(-18)'/%3E%3Cuse href='%23h' transform='translate(132, 84) scale(1.05) rotate(22)'/%3E%3Cuse href='%23h' transform='translate(150, 114) scale(0.76) rotate(52)'/%3E%3Cuse href='%23h' transform='translate(86, 106) scale(0.88) rotate(-10)'/%3E%3Cellipse cx='264' cy='18' rx='4.5' ry='2.8' transform='rotate(-24 264 18)' fill='%23FB7185'/%3E%3Cellipse cx='176' cy='18' rx='4' ry='2.5' transform='rotate(15 176 18)' fill='%23E11D48'/%3E%3Cellipse cx='64' cy='70' rx='4' ry='2.5' transform='rotate(-30 64 70)' fill='%23FDA4AF'/%3E%3Cellipse cx='48' cy='118' rx='3.8' ry='2.3' transform='rotate(-15 48 118)' fill='%23FB7185'/%3E%3C/svg%3E");
+  --fr-rim-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none'%3E%3Csvg width='100%25' height='2'%3E%3Cdefs%3E%3ClinearGradient id='v'%3E%3Cstop offset='0' stop-color='%23E0A960' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%23E0A960' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23E11D48' stop-opacity='.85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100%25' height='2' fill='url(%23v)'/%3E%3C/svg%3E%3C/svg%3E");
+  --fr-veins-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none'%3E%3Csvg width='100%25' height='132' viewBox='0 0 288 176' preserveAspectRatio='xMaxYMin meet'%3E%3Cg opacity='.95'%3E%3Cdefs%3E%3CradialGradient id='p' cx='50%25' cy='65%25' r='60%25'%3E%3Cstop offset='0%25' stop-color='%23E11D48' stop-opacity='0.95'/%3E%3Cstop offset='55%25' stop-color='%23FB7185' stop-opacity='0.92'/%3E%3Cstop offset='100%25' stop-color='%23FFE4E6' stop-opacity='0.95'/%3E%3C/radialGradient%3E%3Cg id='h'%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(0)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(72)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(144)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(216)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(288)'/%3E%3Ccircle cx='0' cy='0' r='2.6' fill='%239F1239'/%3E%3Ccircle cx='0' cy='-3.5' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='3.3' cy='-1.1' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='2' cy='2.8' r='1' fill='%23FFB95F'/%3E%3Ccircle cx='-2' cy='2.8' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='-3.3' cy='-1.1' r='1' fill='%23FFB95F'/%3E%3C/g%3E%3C/defs%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72 C118 95, 86 108, 48 118' stroke='%23574C4F' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72' stroke='%23786A6E' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M214 36 C196 18, 174 12, 144 16' stroke='%23574C4F' stroke-width='2.1' stroke-linecap='round'/%3E%3Cpath d='M172 60 C168 86, 154 112, 132 132' stroke='%23574C4F' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M114 96 C96 82, 82 72, 62 68' stroke='%23574C4F' stroke-width='1.5' stroke-linecap='round'/%3E%3Cuse href='%23h' transform='translate(232, 26) scale(1.12) rotate(14)'/%3E%3Cuse href='%23h' transform='translate(186, 46) scale(0.95) rotate(38)'/%3E%3Cuse href='%23h' transform='translate(148, 18) scale(0.82) rotate(-18)'/%3E%3Cuse href='%23h' transform='translate(132, 84) scale(1.05) rotate(22)'/%3E%3Cuse href='%23h' transform='translate(150, 114) scale(0.76) rotate(52)'/%3E%3Cuse href='%23h' transform='translate(86, 106) scale(0.88) rotate(-10)'/%3E%3Cellipse cx='264' cy='18' rx='4.5' ry='2.8' transform='rotate(-24 264 18)' fill='%23FB7185'/%3E%3Cellipse cx='176' cy='18' rx='4' ry='2.5' transform='rotate(15 176 18)' fill='%23E11D48'/%3E%3Cellipse cx='64' cy='70' rx='4' ry='2.5' transform='rotate(-30 64 70)' fill='%23FDA4AF'/%3E%3Cellipse cx='48' cy='118' rx='3.8' ry='2.3' transform='rotate(-15 48 118)' fill='%23FB7185'/%3E%3C/g%3E%3C/svg%3E%3C/svg%3E");
+  --fr-deco-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none'%3E%3Csvg width='100%25' height='132' viewBox='0 0 288 176' preserveAspectRatio='xMaxYMin meet'%3E%3Cg opacity='.95'%3E%3Cdefs%3E%3CradialGradient id='p' cx='50%25' cy='65%25' r='60%25'%3E%3Cstop offset='0%25' stop-color='%23E11D48' stop-opacity='0.95'/%3E%3Cstop offset='55%25' stop-color='%23FB7185' stop-opacity='0.92'/%3E%3Cstop offset='100%25' stop-color='%23FFE4E6' stop-opacity='0.95'/%3E%3C/radialGradient%3E%3Cg id='h'%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(0)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(72)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(144)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(216)'/%3E%3Cpath d='M0 -2 C-5.5 -7, -6.5 -14.5, 0 -16 C6.5 -14.5, 5.5 -7, 0 -2 Z' fill='url(%23p)' transform='rotate(288)'/%3E%3Ccircle cx='0' cy='0' r='2.6' fill='%239F1239'/%3E%3Ccircle cx='0' cy='-3.5' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='3.3' cy='-1.1' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='2' cy='2.8' r='1' fill='%23FFB95F'/%3E%3Ccircle cx='-2' cy='2.8' r='1' fill='%23FDE68A'/%3E%3Ccircle cx='-3.3' cy='-1.1' r='1' fill='%23FFB95F'/%3E%3C/g%3E%3C/defs%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72 C118 95, 86 108, 48 118' stroke='%23574C4F' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M292 10 C246 20, 202 38, 152 72' stroke='%23786A6E' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M214 36 C196 18, 174 12, 144 16' stroke='%23574C4F' stroke-width='2.1' stroke-linecap='round'/%3E%3Cpath d='M172 60 C168 86, 154 112, 132 132' stroke='%23574C4F' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M114 96 C96 82, 82 72, 62 68' stroke='%23574C4F' stroke-width='1.5' stroke-linecap='round'/%3E%3Cuse href='%23h' transform='translate(232, 26) scale(1.12) rotate(14)'/%3E%3Cuse href='%23h' transform='translate(186, 46) scale(0.95) rotate(38)'/%3E%3Cuse href='%23h' transform='translate(148, 18) scale(0.82) rotate(-18)'/%3E%3Cuse href='%23h' transform='translate(132, 84) scale(1.05) rotate(22)'/%3E%3Cuse href='%23h' transform='translate(150, 114) scale(0.76) rotate(52)'/%3E%3Cuse href='%23h' transform='translate(86, 106) scale(0.88) rotate(-10)'/%3E%3Cellipse cx='264' cy='18' rx='4.5' ry='2.8' transform='rotate(-24 264 18)' fill='%23FB7185'/%3E%3Cellipse cx='176' cy='18' rx='4' ry='2.5' transform='rotate(15 176 18)' fill='%23E11D48'/%3E%3Cellipse cx='64' cy='70' rx='4' ry='2.5' transform='rotate(-30 64 70)' fill='%23FDA4AF'/%3E%3Cellipse cx='48' cy='118' rx='3.8' ry='2.3' transform='rotate(-15 48 118)' fill='%23FB7185'/%3E%3C/g%3E%3C/svg%3E%3Csvg width='100%25' height='2'%3E%3Cdefs%3E%3ClinearGradient id='v'%3E%3Cstop offset='0' stop-color='%23E0A960' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%23E0A960' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23E11D48' stop-opacity='.85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100%25' height='2' fill='url(%23v)'/%3E%3C/svg%3E%3C/svg%3E");
+  --tet-quat-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 80' fill='none'%3E%3Cellipse cx='28' cy='30' rx='17' ry='15' fill='%23182E25' stroke='%232D4F3E' stroke-width='1'/%3E%3Cellipse cx='22' cy='24' rx='11' ry='10' fill='%231F3B2F'/%3E%3Cellipse cx='35' cy='27' rx='10' ry='9' fill='%23234436'/%3E%3Cellipse cx='28' cy='18' rx='9' ry='8' fill='%232A5241'/%3E%3Cpath d='M28 54 C28 46, 26 39, 28 31' stroke='%236D4C41' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M28 42 C24 38, 21 35, 19 31' stroke='%236D4C41' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M28 39 C32 35, 35 33, 37 29' stroke='%236D4C41' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='25' r='2.6' fill='%23FFB95F'/%3E%3Ccircle cx='20' cy='25' r='1' fill='%23FFFBEB'/%3E%3Ccircle cx='28' cy='16' r='2.5' fill='%23FDE68A'/%3E%3Ccircle cx='36' cy='26' r='2.6' fill='%23FFB95F'/%3E%3Ccircle cx='25' cy='32' r='2.2' fill='%23FDE68A'/%3E%3Ccircle cx='33' cy='34' r='2.3' fill='%23FFB95F'/%3E%3Ccircle cx='17' cy='34' r='2' fill='%23FDE68A'/%3E%3Cpath d='M18 54 H38 L35 68 H21 Z' fill='%233E2228' stroke='%23FFB95F' stroke-opacity='0.45' stroke-width='1'/%3E%3Crect x='16' y='52' width='24' height='3' rx='1.5' fill='%23881337' stroke='%23FFB95F' stroke-opacity='0.55' stroke-width='0.8'/%3E%3C/svg%3E");
+  --tet-quat-qua: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 80' fill='none'%3E%3Crect x='37' y='59' width='11' height='9' rx='1.5' fill='%239F1239' stroke='%23FDE68A' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M42.5 59 V68 M37 63.5 H48' stroke='%23FDE68A' stroke-width='1'/%3E%3C/svg%3E");
+  --tet-qua-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 44' fill='none'%3E%3Crect x='3' y='21' width='16' height='16' rx='2' fill='%23166534' stroke='%234ADE80' stroke-opacity='0.45' stroke-width='0.9'/%3E%3Cpath d='M11 21 V37 M3 29 H19' stroke='%23FDE68A' stroke-opacity='0.85' stroke-width='1.2'/%3E%3Crect x='9' y='27' width='4' height='4' rx='0.6' fill='%2315803D' stroke='%23FDE68A' stroke-width='0.7'/%3E%3Cg transform='rotate(-12 31 32)'%3E%3Cpath d='M22 30 L26 32 L22 34 Z M40 30 L36 32 L40 34 Z' fill='%23FDE68A' fill-opacity='0.85'/%3E%3Crect x='25.5' y='28.5' width='11' height='7' rx='3' fill='%23BE123C' stroke='%23FFB95F' stroke-width='0.9'/%3E%3Cpath d='M29 28.5 V35.5 M33 28.5 V35.5' stroke='%23FDE68A' stroke-opacity='0.75' stroke-width='0.9'/%3E%3C/g%3E%3Crect x='43' y='22' width='15' height='15' rx='2' fill='%23881337' stroke='%23FDE68A' stroke-opacity='0.5' stroke-width='0.9'/%3E%3Cpath d='M50.5 22 V37 M43 29.5 H58' stroke='%23FFB95F' stroke-width='1.3'/%3E%3Cpath d='M50.5 22 C48 18.5, 45.5 20, 48 22 M50.5 22 C53 18.5, 55.5 20, 53 22' stroke='%23FDE68A' stroke-width='1' stroke-linecap='round'/%3E%3Crect x='61' y='18' width='11' height='16' rx='1.6' transform='rotate(8 61 18)' fill='%239F1239' stroke='%23FDE68A' stroke-opacity='0.65' stroke-width='0.9'/%3E%3Cpath d='M61 23 C64.5 25.5, 68.5 25.5, 72 23' transform='rotate(8 61 18)' stroke='%23FDE68A' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Ccircle cx='66' cy='28' r='1.8' transform='rotate(8 61 18)' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-thong-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 96' fill='none'%3E%3Cpath d='M32 6 L34.2 11.2 L39.8 11.6 L35.4 15.2 L36.8 20.6 L32 17.5 L27.2 20.6 L28.6 15.2 L24.2 11.6 L29.8 11.2 Z' fill='%23FDE68A' opacity='0.92'/%3E%3Cpath d='M32 19 L46 42 H18 Z' fill='%23254637' stroke='%2336624E' stroke-width='0.9'/%3E%3Cpath d='M32 33 L51 60 H13 Z' fill='%231D372B' stroke='%232F5644' stroke-width='0.9'/%3E%3Cpath d='M32 48 L56 79 H8 Z' fill='%23152820' stroke='%23294A3B' stroke-width='0.9'/%3E%3Crect x='28' y='79' width='8' height='11' rx='1' fill='%234A3228'/%3E%3C/svg%3E");
+  --tet-day: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 14' fill='none' preserveAspectRatio='none'%3E%3Cpath d='M0 1 Q150 9 300 1 T600 1 T900 1 T1200 1' stroke='%2352463A' stroke-width='0.9' stroke-opacity='0.7'/%3E%3C/svg%3E");
+  --tet-den-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 14' fill='none' preserveAspectRatio='none'%3E%3Cpath d='M0 1 Q150 9 300 1 T600 1 T900 1 T1200 1' stroke='%2352463A' stroke-width='0.9' stroke-opacity='0.7'/%3E%3Ccircle cx='95' cy='4.2' r='2' fill='%23FDE68A'/%3E%3Ccircle cx='215' cy='4.2' r='1.9' fill='%23FDA4AF'/%3E%3Ccircle cx='385' cy='4.2' r='2' fill='%23FFB95F'/%3E%3Ccircle cx='515' cy='4.2' r='1.8' fill='%23FDE68A'/%3E%3Ccircle cx='685' cy='4.2' r='2' fill='%23FDA4AF'/%3E%3Ccircle cx='815' cy='4.2' r='1.9' fill='%23FDE68A'/%3E%3Ccircle cx='985' cy='4.2' r='2' fill='%23FFB95F'/%3E%3Ccircle cx='1105' cy='4.2' r='1.9' fill='%23FDA4AF'/%3E%3C/svg%3E");
+  --tet-goc-the: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 44' fill='none'%3E%3Crect x='4' y='20' width='18' height='18' rx='2.5' fill='%23881337' stroke='%23FDE68A' stroke-opacity='0.48' stroke-width='1'/%3E%3Cpath d='M13 20 V38 M4 29 H22' stroke='%23FFB95F' stroke-width='1.5'/%3E%3Cpath d='M13 20 C10 15.5, 6 18, 9.5 20 M13 20 C16 15.5, 20 18, 16.5 20' stroke='%23FDE68A' stroke-width='1.2' stroke-linecap='round'/%3E%3Crect x='26' y='25' width='15' height='13' rx='2' fill='%2327272A' stroke='%23FFB95F' stroke-opacity='0.45' stroke-width='0.9'/%3E%3Cpath d='M33.5 25 V38 M26 31.5 H41' stroke='%23FDE68A' stroke-width='1.2'/%3E%3Crect x='38' y='16' width='11' height='16' rx='1.8' transform='rotate(9 38 16)' fill='%239F1239' stroke='%23FDE68A' stroke-opacity='0.6' stroke-width='0.9'/%3E%3Ccircle cx='43.5' cy='22' r='1.5' fill='%23FDE68A'/%3E%3C/svg%3E");
+  --tet-canh-hoa: #FDA4AF;
+  --tet-canh-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cdefs%3E%3CradialGradient id='h' cx='50%25' cy='90%25' r='90%25'%3E%3Cstop offset='0' stop-color='%23E11D48'/%3E%3Cstop offset='.55' stop-color='%23FB7185'/%3E%3Cstop offset='1' stop-color='%23FFE4E6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M8 1C3.6 3.2 1.4 8 3.4 12.2C5 15 8 15 8 13.2C8 15 11 15 12.6 12.2C14.6 8 12.4 3.2 8 1Z' fill='url(%23h)'/%3E%3C/svg%3E");
+  --tet-canh-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cdefs%3E%3CradialGradient id='h' cx='50%25' cy='90%25' r='90%25'%3E%3Cstop offset='0' stop-color='%23FB7185'/%3E%3Cstop offset='.55' stop-color='%23FDA4AF'/%3E%3Cstop offset='1' stop-color='%23FFF1F2'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M8 1C3.6 3.2 1.4 8 3.4 12.2C5 15 8 15 8 13.2C8 15 11 15 12.6 12.2C14.6 8 12.4 3.2 8 1Z' fill='url(%23h)'/%3E%3C/svg%3E");
+  --tet-ic-hoa-nho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23FDA4AF' d='M480-600q17 0 28.5-11.5T520-640q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640q0 17 11.5 28.5T480-600Zm-70.5 218.5Q378-403 364-438q-5 0-9 .5t-9 .5q-52 0-89-37t-37-89q0-21 7-40.5t21-36.5q-13-17-20-36.5t-7-40.5q0-52 36.5-89t88.5-37q5 0 9 .5t9 .5q14-35 45.5-56.5T480-920q39 0 70.5 21.5T596-842q5 0 9-.5t9-.5q52 0 88.5 37t36.5 89q0 21-6.5 40.5T712-640q13 17 20 36.5t7 40.5q0 52-36.5 89T614-437q-5 0-9-.5t-9-.5q-14 35-45.5 56.5T480-360q-39 0-70.5-21.5ZM480-80q0-74 28.5-139.5T586-334q49-49 114.5-77.5T840-440q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80Zm98-98q57-21 100-64t64-100q-57 21-100 64t-64 100Zm-98 98q0-74-28.5-139.5T374-334q-49-49-114.5-77.5T120-440q0 74 28.5 139.5T226-186q49 49 114.5 77.5T480-80Zm-98-98q-57-21-100-64t-64-100q57 21 100 64t64 100Zm196 0Zm-196 0Zm232-339q19 0 32.5-13.5T660-563q0-14-7.5-24.5T633-604l-35-17q-2 11-6 21.5t-9 19.5q-5 9-12 17t-15 15l32 23q5 4 11.5 6t14.5 2Zm-16-142 35-17q12-6 19-17t7-24q0-19-13-32.5T614-763q-8 0-14 2t-12 6l-33 23q8 7 15.5 15t12.5 17q5 9 9 19.5t6 21.5Zm-159-93q10-4 20-6t21-2q11 0 21 2t20 6l5-44q2-18-12.5-31T480-840q-19 0-33.5 13T434-796l5 44Zm41 312q19 0 33.5-13t12.5-31l-5-44q-10 4-20 6t-21 2q-11 0-21-2t-20-6l-5 44q-2 18 12.5 31t33.5 13ZM362-659q2-11 6-21.5t9-19.5q5-9 12-17t15-15l-32-23q-5-4-11.5-6t-14.5-2q-19 0-32.5 13.5T300-717q0 13 7.5 24t19.5 17l35 17Zm-16 141q8 0 14-1.5t12-6.5l33-22q-8-7-15.5-15T377-580q-5-9-9-19.5t-6-21.5l-35 17q-12 6-19 17t-7 24q1 19 13.5 32t31.5 13Zm237-62Zm0-120Zm-103-60Zm0 240ZM377-700Zm0 120Z'/%3E%3C/svg%3E");
+}
+html[data-theme="frost"][data-troi="lunar"] { --rail-w: 80px; }
+
+/* ── Khung (ngoài layer: luật của shell.html cũng ngoài layer, thắng bằng độ đặc hiệu) ── */
+html[data-theme="frost"][data-troi="lunar"] body:is([data-man=jenkins], [data-man=git], [data-man=argo]) .main { background: var(--tet-nen-am); }
+html[data-theme="frost"][data-troi="lunar"] .rail-ws { border: 1px solid color-mix(in srgb, var(--ws, var(--accent)) 50%, transparent); border-radius: 12px; background: var(--tet-chinh); color: var(--tet-tren-chinh); font-family: "Red Hat Display", var(--font); }
+html[data-theme="frost"][data-troi="lunar"] .rail-item { width: 48px; min-height: 44px; border-radius: 16px; transition: transform var(--d-1) ease-out, background var(--d-1), border-color var(--d-1); }
+html[data-theme="frost"][data-troi="lunar"] .rail-item:not(.on):hover { transform: scale(1.05); }
+html[data-theme="frost"][data-troi="lunar"] .rail-item.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: var(--glow); }
+html[data-theme="frost"][data-troi="lunar"] .rail-item .count { top: -4px; right: -4px; }
+html[data-theme="frost"][data-troi="lunar"] .rail-item .count:not(.n-ssh) { background: var(--tet-dao); color: var(--tet-tren-dao); }
+/* Icon rail: bộ nhiều màu của mẫu (đèn lồng, pháo hoa, cành đào, cây quất, lì xì, bánh chưng, kẹo), vẽ làm nền của chính <svg class="ico"> nên không đổi DOM */
+html[data-theme="frost"][data-troi="lunar"] .rail-item[data-id] > .ico { width: 24px; height: 24px; background: var(--tet-ic) center / 24px no-repeat; }
+html[data-theme="frost"][data-troi="lunar"] .rail-item[data-id] > .ico > * { display: none; }
+html[data-troi="lunar"] .rail-item[data-id=cho] { --tet-ic: var(--tet-ic-cho); }
+html[data-troi="lunar"] .rail-item[data-id=jenkins] { --tet-ic: var(--tet-ic-jenkins); }
+html[data-troi="lunar"] .rail-item[data-id=git] { --tet-ic: var(--tet-ic-git); }
+html[data-troi="lunar"] .rail-item[data-id=argo] { --tet-ic: var(--tet-ic-argo); }
+html[data-troi="lunar"] .rail-item[data-id=secret] { --tet-ic: var(--tet-ic-secret); }
+html[data-troi="lunar"] .rail-item[data-id=ssh] { --tet-ic: var(--tet-ic-ssh); }
+html[data-troi="lunar"] .rail-item[data-id=api] { --tet-ic: var(--tet-ic-api); }
+html[data-troi="lunar"] .rail-item[data-id=find] { --tet-ic: var(--tet-ic-find); }
+html[data-troi="lunar"] .rail-item[data-id=setup] { --tet-ic: var(--tet-ic-setup); }
+html[data-theme="frost"][data-troi="lunar"] .rail-tip { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* Nhãn «Lunar New Year» ở đầu trang */
+html[data-troi="lunar"] .tb-phai::before { content: "Lunar New Year"; flex: none; height: 26px; box-sizing: border-box; padding: 0 10px 0 29px; border: 1px solid color-mix(in srgb, var(--tet-hong) 40%, transparent); border-radius: 999px; background: var(--tet-ic-hoa-nho) 9px 50% / 14px no-repeat, var(--tet-nen-dao); color: var(--tet-chu-dao); font: 500 12px/24px var(--font); white-space: nowrap; }
+@media (max-width: 1000px) { html[data-troi="lunar"] .tb-phai::before { content: none; } }
+
+/* ── Lớp trang trí của shell. shell.html dựng khi data-troi = lunar: .tet-den trong .main, .tet-nen .tet-truoc trong #view, .tet-quat trong rail ── */
+@layer theme {
+  html:not([data-troi="lunar"]) :is(.tet-den, .tet-nen, .tet-truoc, .tet-quat, .tet-nghi, .tet-bung, .tet-doi, .tet-cham) { display: none; }
+  html[data-troi="lunar"] :is(.tet-den, .tet-nen, .tet-truoc, .tet-quat) { pointer-events: none; }
+  html[data-troi="lunar"] :is(.tet-den, .tet-nen, .tet-truoc, .tet-quat) i { display: block; position: absolute; }
+
+  /* Đèn nháy dọc mép trên vùng làm việc: nằm trong .main, trên thanh đầu, nên màn SSH (không có thanh đầu) cũng có */
+  html[data-troi="lunar"] .main { position: relative; }
+  html[data-troi="lunar"] .tet-den { position: absolute; inset: 0 0 auto; z-index: 5; height: 14px; background: var(--tet-day) 0 0 / 100% 14px no-repeat; }
+  html[data-troi="lunar"] .tet-den > i { top: 2px; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px 1px currentColor; opacity: .8; animation: tetNhay 3.8s ease-in-out infinite; }
+  html[data-troi="lunar"] .tet-den > i:nth-child(3n+1) { color: var(--tet-vang); }
+  html[data-troi="lunar"] .tet-den > i:nth-child(3n+2) { color: var(--tet-hong); }
+  html[data-troi="lunar"] .tet-den > i:nth-child(3n) { color: var(--tet-cam); }
+
+  /* Pháo hoa nền góc phải trên: ba bông nở lệch nhịp, tia lấp lánh ở đầu cánh */
+  html[data-troi="lunar"] .tet-nen, html[data-troi="lunar"] .tet-truoc { position: absolute; inset: 0; overflow: hidden; z-index: 0; }
+  html[data-troi="lunar"] .tet-phao { position: absolute; inset: 0; }
+
+  /* Cánh đào rơi: mỗi cánh hai lớp — ngoài rơi và lượn, trong xoay lật. Lớp nền nằm dưới thẻ, vài cánh ở lớp trước rất nhạt */
+  html[data-troi="lunar"] .tet-canh { position: absolute; top: -24px; left: var(--x); width: var(--c); height: var(--c); opacity: var(--m); animation: tetRoi var(--t) linear var(--tre) infinite; will-change: transform; }
+  html[data-troi="lunar"] .tet-canh > i { inset: 0; background: var(--tet-canh-1) center / contain no-repeat; animation: tetXoay calc(var(--t) / 3) ease-in-out var(--tre) infinite alternate; }
+  html[data-troi="lunar"] .tet-canh:nth-child(even) > i { background-image: var(--tet-canh-2); }
+  html[data-troi="lunar"] .tet-truoc { z-index: 2; }
+
+  /* Góc phải dưới: cây thông có sao và đèn, dưới chân là bánh chưng, kẹo, quà, lì xì */
+  html[data-troi="lunar"] .tet-goc { position: absolute; right: 14px; bottom: 8px; width: 80px; height: 138px; }
+  html[data-troi="lunar"] .tet-goc > .cay { left: 8px; top: 0; width: 64px; height: 96px; background: var(--tet-thong-img) center / contain no-repeat; }
+  html[data-troi="lunar"] .tet-goc > .qua { left: 0; bottom: 0; width: 80px; height: 44px; background: var(--tet-qua-img) center / contain no-repeat; }
+  html[data-troi="lunar"] .tet-goc > .den { width: 4px; height: 4px; margin: -2px 0 0 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 5px 1px currentColor; animation: tetNhay 3.8s ease-in-out infinite; }
+
+  /* Cửa sổ hẹp: vùng màn không chừa cột phải (min-width 1180 px ở dưới, cộng rail 80), cụm cây sẽ ló một mẩu sau mép thẻ nên ẩn; SSH nổi trên terminal nên vẫn có */
+  @media (max-width: 1259px) { html[data-troi="lunar"] body:not([data-man=ssh]) .tet-goc { display: none; } }
+
+  /* Cây quất ở rail, đung đưa rất nhẹ quanh gốc */
+  html[data-troi="lunar"] .tet-quat { flex: none; width: 56px; height: 80px; margin: auto 0; opacity: .9; background: var(--tet-quat-img) center / contain no-repeat; transform-origin: 50% 85%; animation: tetDua 6s ease-in-out infinite; }
+  html[data-troi="lunar"] .rail:has(> .tet-quat) > .rail-sep { display: none; }
+  html[data-troi="lunar"]:not([data-tet-tat~="qua"]) .tet-quat { background: var(--tet-quat-qua) center / contain no-repeat, var(--tet-quat-img) center / contain no-repeat; }
+  @media (max-height: 640px) { html[data-troi="lunar"] .tet-quat { background: none; animation: none; height: 0; } }
+
+  /* Màn SSH: terminal nền đục nên lớp nền nổi lên trên và mờ hẳn (như mẫu), bấm và gõ vẫn xuyên qua */
+  html[data-troi="lunar"] body[data-man=ssh] .tet-nen { z-index: 2; opacity: .35; }
+  html[data-troi="lunar"] body[data-man=ssh] .tet-truoc { opacity: .6; }
+  html[data-troi="lunar"] body[data-man=ssh] .tet-goc { opacity: .45; }
+
+  /* Pháo hoa nền: canvas trong .tet-phao (sau thẻ), shell.html vẽ, chỉ sống trong lúc bắn */
+  html[data-troi="lunar"] .tet-bung { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* Bản chép nhạt nằm trên thẻ: pháo hoa sáng xuyên qua thẻ như qua kính mờ mà chữ vẫn rõ. Màn SSH: lớp nền đã nổi trên terminal nên không cần */
+  html[data-troi="lunar"] .tet-bung.mo { z-index: 2; opacity: .4; filter: saturate(1.6); -webkit-mask: linear-gradient(#000 38%, #0000 54%); mask: linear-gradient(#000 38%, #0000 54%); }
+  html[data-troi="lunar"] body:is([data-man=ssh], .co-nen) .tet-bung.mo { display: none; }
+
+  /* ── Nhắc nghỉ: đôi bạn (canvas) ở góc phải dưới, lời nói ở trên đầu; chân bong bóng chỉ vào người đang nói (.co, .anh). --giua: từ mép phải bong bóng tới giữa hai bạn ── */
+  html[data-troi="lunar"] .tet-doi { position: fixed; right: 0; bottom: 0; z-index: 56; width: 214px; height: 132px; pointer-events: none; }
+  html[data-troi="lunar"] .tet-cham { position: fixed; right: 43px; bottom: 5px; z-index: 56; width: 86px; height: 90px; border-radius: 20px; cursor: pointer; }
+  html[data-troi="lunar"] .tet-cham.di { cursor: default; }
+  html[data-troi="lunar"] .tet-cham.di > button { cursor: default; }
+  html[data-troi="lunar"] :is(.tet-doi, .tet-cham, .tet-nghi) { transition: opacity .2s ease; }
+  html[data-troi="lunar"] :is(.tet-doi, .tet-cham, .tet-nghi).nhuong { opacity: .12; pointer-events: none; animation: none; }
+  html[data-troi="lunar"] :is(.tet-nghi, .tet-cham) > button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tet-chu-loi); opacity: .55; cursor: pointer; }
+  html[data-troi="lunar"] .tet-cham > button { top: -26px; right: -10px; border: 1px solid color-mix(in srgb, var(--tet-vang) 46%, transparent); background: color-mix(in srgb, var(--tet-dao) 16%, var(--surface)); opacity: 0; transition: opacity .15s ease; }
+  html[data-troi="lunar"] .tet-cham:not(.di):hover > button { opacity: 1; }
+  html[data-troi="lunar"] .tet-nghi:not(.cho) ~ .tet-cham > button { display: none; }
+  html[data-troi="lunar"] .tet-nghi > button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--tet-vang) 16%, transparent); opacity: 1; }
+  html[data-troi="lunar"] :is(.tet-nghi, .tet-cham) > button svg { width: 14px; height: 14px; }
+  html[data-troi="lunar"] .tet-nghi { --giua: 74px; position: fixed; right: 12px; bottom: 110px; z-index: 57; box-sizing: border-box; width: max-content; min-width: 104px; max-width: 280px; padding: 10px 32px 11px 15px; border: 1px solid color-mix(in srgb, var(--tet-vang) 46%, transparent); border-radius: 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--tet-dao) 20%, var(--surface)), color-mix(in srgb, var(--tet-dao) 9%, var(--surface))); box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--bg) 85%, transparent), 0 0 26px -8px color-mix(in srgb, var(--tet-vang) 40%, transparent); color: var(--tet-chu-loi); transform-origin: calc(100% - var(--giua)) calc(100% + 10px); transition: opacity .2s ease, transform .24s ease; animation: tetMo .46s cubic-bezier(.2, .9, .3, 1.25) both; }
+  html[data-troi="lunar"] .tet-nghi.cho { visibility: hidden; animation: none; }
+  html[data-troi="lunar"] .tet-nghi.di { opacity: 0; transform: translateY(8px) scale(.9); animation: none; }
+  html[data-troi="lunar"] .tet-nghi b { display: block; font-size: 14px; font-weight: 500; line-height: 1.5; text-wrap: balance; overflow-wrap: anywhere; }
+  html[data-troi="lunar"] .tet-nghi .cum { display: inline-block; max-width: 100%; }
+  html[data-troi="lunar"] .tet-nghi .tu { display: inline-block; max-width: 100%; opacity: var(--chua, 0); transform: translateY(7px); transition: opacity .16s ease-out, transform .3s cubic-bezier(.2, .9, .3, 1.5), color .5s ease; }
+  html[data-troi="lunar"] .tet-nghi .tu.ra { opacity: 1; transform: none; }
+  html[data-troi="lunar"] .tet-nghi .tu.noi { color: var(--tet-vang); transition-duration: .16s, .3s, .08s; }
+  html[data-troi="lunar"] .tet-nghi > .duoi { --x: 0px; position: absolute; bottom: -8px; right: calc(var(--giua) + var(--x) - 7px); width: 14px; height: 14px; box-sizing: border-box; border: solid color-mix(in srgb, var(--tet-vang) 46%, transparent); border-width: 0 1px 1px 0; border-bottom-right-radius: 4px; background: color-mix(in srgb, var(--tet-dao) 9%, var(--surface)); clip-path: polygon(100% 0, 100% 100%, 0 100%); opacity: 0; transform: translateY(-7px) rotate(45deg) scale(.6); transition: opacity .16s ease, transform .26s cubic-bezier(.2, .9, .3, 1.4); }
+  html[data-troi="lunar"] .tet-nghi > .duoi.co { --x: 23px; }
+  html[data-troi="lunar"] .tet-nghi > .duoi.anh { --x: -23px; }
+  html[data-troi="lunar"] .tet-nghi.co > .duoi.co, html[data-troi="lunar"] .tet-nghi.anh > .duoi.anh { opacity: 1; transform: rotate(45deg); }
+  /* Lúc hai bạn có mặt (html.tet-dang ở shell và khung của màn): thông báo của trang né sang trái, cây và quà ở góc lùi lại */
+  html[data-troi="lunar"].tet-dang :is(.toasts, .bao-noi-ds, .am-toast), html[data-troi="lunar"].tet-dang body > .bao-nho { right: 304px; }
+  html[data-troi="lunar"] .tet-goc { transition: opacity 1.2s ease; }
+  html[data-troi="lunar"].tet-dang .tet-goc, html[data-troi="lunar"].tet-dang body[data-man=ssh] .tet-goc { opacity: 0; }
+
+  /* ── Thành phần chung của các màn ── */
+  html[data-troi="lunar"] :is(.page-head h1, .card-head h3, .modal-head h2, .drawer-head h2, .empty > b) { font-family: "Red Hat Display", var(--font); }
+  /* Cột phải để trống cho cây thông: mẫu chừa 240 px, ở đây chỉ đủ rộng bằng cụm cây */
+  @media (min-width: 1180px) { html[data-troi="lunar"].jig-trong:not([data-tet-tat~="cay"]) body > .view:not(.full), html[data-troi="lunar"].jig-trong:not([data-tet-tat~="qua"]) body > .view:not(.full) { padding-right: 108px; } }
+  /* Ô icon đầu trang: nền đỏ sẫm viền vàng, icon Material Symbols của mẫu */
+  html[data-troi="lunar"] .page-head .brand-badge { background: linear-gradient(165deg, var(--tet-nen-dao) 0%, color-mix(in srgb, var(--tet-nen-dao) 55%, var(--bg)) 100%); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
+  /* Nút chính: nền nâu, chữ vàng, viền vàng, vệt sáng lướt qua. Vệt là nền động của chính nút: ::before/::after để cho [data-tip] */
+  html[data-troi="lunar"] .btn.primary, html[data-troi="lunar"] .modal-foot .btn.ok { background: var(--tet-luot) 130% 0 / 260% 100% no-repeat, var(--tet-chinh); border-color: var(--tet-vien); color: var(--tet-tren-chinh); animation: tetLuot 5.6s ease-in-out infinite; }
+  html[data-troi="lunar"] .btn.primary:hover, html[data-troi="lunar"] .modal-foot .btn.ok:hover { background-color: color-mix(in srgb, var(--tet-chinh) 80%, var(--accent)); border-color: var(--accent); color: var(--tet-tren-chinh); opacity: 1; box-shadow: var(--fr-btn-glow); transform: translateY(-1px); }
+  html[data-troi="lunar"] .btn.primary:active { transform: scale(.97); }
+  html[data-troi="lunar"][data-tet-tat~="nut"] :is(.btn.primary, .modal-foot .btn.ok) { animation: none; background-image: none; }
+  html[data-troi="lunar"] .page-head .btn:not(.primary, .danger, .ok, .ghost) { border-color: var(--tet-vien); }
+  html[data-troi="lunar"] .page-head .btn:not(.primary, .danger, .ok, .ghost) > svg { color: var(--accent); }
+  /* Khung nhìn và env đang chọn: viền vàng */
+  html[data-troi="lunar"] .seg { border-radius: 999px; }
+  html[data-troi="lunar"] .seg :is(button, .pill) { border-radius: 999px; }
+  html[data-troi="lunar"] .seg .pill { border-color: var(--tet-vien); }
+  html[data-troi="lunar"] .switch:checked { background: var(--accent); }
+  html[data-troi="lunar"] :is(.input, .select):focus { border-color: var(--accent); }
+  /* Ô tìm dạng viên: viền nhạt như mẫu, giống nhau ở mọi màn (đã có kính lúp và chữ gợi ý); ô nhập trong biểu mẫu giữ viền 3:1 */
+  html[data-troi="lunar"] .search .input:not(:focus) { border-color: var(--line-strong); }
+
+  /* Hộp thoại (mọi màn, cả của khung): cành đào thu nhỏ trong phần đầu, không đè chữ và nút; tiêu đề chừa chỗ cho cành */
+  html[data-troi="lunar"] .modal { background-image: var(--fr-rim-img), var(--tet-canh-img), var(--fr-hi-grad); background-size: 100% 144px, 120px 73px, auto; background-position: 0 0, 100% 0, 0 0; background-repeat: no-repeat; }
+  html[data-troi="lunar"] .modal-head { padding-right: 128px; }
+  /* Có hộp thoại, ngăn kéo (shell đặt body.co-nen): lớp nằm trước nội dung nhường chỗ */
+  html[data-troi="lunar"] body.co-nen .tet-truoc, html[data-troi="lunar"] body.co-nen[data-man=ssh] .tet-nen { visibility: hidden; }
+
+  /* ── Dừng chuyển động: Motion = Calm, reduced-motion ── */
+  html[data-troi="lunar"].jig-calm :is(.tet-den, .tet-nen, .tet-truoc) i, html[data-troi="lunar"].jig-calm :is(.tet-quat, .tet-nghi, .btn.primary, .modal-foot .btn.ok), html[data-troi="lunar"].jig-calm .tet-nghi .tu { animation: none !important; transition: none !important; }
+  html[data-troi="lunar"].jig-calm :is(.btn.primary, .modal-foot .btn.ok) { background-image: none; }
+  html[data-troi="lunar"].jig-calm :is(.tet-canh, .tet-bung) { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-troi="lunar"] :is(.tet-den, .tet-nen, .tet-truoc) i, html[data-troi="lunar"] :is(.tet-quat, .tet-nghi, .btn.primary, .modal-foot .btn.ok), html[data-troi="lunar"] .tet-nghi .tu { animation: none !important; transition: none !important; }
+    html[data-troi="lunar"] :is(.btn.primary, .modal-foot .btn.ok) { background-image: none; }
+    html[data-troi="lunar"] :is(.tet-canh, .tet-bung) { display: none; }
+  }
+
+  @keyframes tetNhay { 0%, 100% { opacity: .32; transform: scale(.88); } 50% { opacity: .96; transform: scale(1.12); } }
+  @keyframes tetRoi { 0% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(calc(var(--l) * 1), 27vh, 0); } 50% { transform: translate3d(calc(var(--l) * -.35), 54vh, 0); } 75% { transform: translate3d(calc(var(--l) * 1.2), 81vh, 0); } 100% { transform: translate3d(calc(var(--l) * .3), 108vh, 0); } }
+  @keyframes tetXoay { 0% { transform: rotate(-35deg) rotateX(0deg); } 50% { transform: rotate(60deg) rotateX(55deg); } 100% { transform: rotate(150deg) rotateX(10deg); } }
+  @keyframes tetMo { 0% { opacity: 0; transform: scale(.3); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes tetDua { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.3deg); } }
+  @keyframes tetLuot { 0% { background-position: 130% 0, 0 0; } 35%, 100% { background-position: -60% 0, 0 0; } }
+}
+
+/* Icon Material Symbols (mask) và viền, nền thẻ nổi vàng (zip .lunar-glow-gold) dùng ở nhiều màn */
+html[data-theme="frost"][data-troi="lunar"] {
+  --tet-ig-sosanh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m320-160-56-57 103-103H80v-80h287L264-503l56-57 200 200-200 200Zm320-240L440-600l200-200 56 57-103 103h287v80H593l103 103-56 57Z'/%3E%3C/svg%3E");
+  --tet-ig-luoi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z'/%3E%3C/svg%3E");
+  --tet-ig-may: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H520q-33 0-56.5-23.5T440-240v-206l-64 62-56-56 160-160 160 160-56 56-64-62v206h220q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41h100v80H260Zm220-280Z'/%3E%3C/svg%3E");
+  --tet-ig-thumuc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z'/%3E%3C/svg%3E");
+  --tet-ig-ngoai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z'/%3E%3C/svg%3E");
+  --tet-ig-tai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z'/%3E%3C/svg%3E");
+  --tet-vien-nhe: color-mix(in srgb, var(--accent) 35%, transparent);
+  --tet-vang-grad: radial-gradient(60% 80% at 92% 14%, #9F12390D 0%, #E0A96009 42%, #12121600 75%), linear-gradient(165deg, #1A191DF0 0%, #101014F7 100%);
+  --tet-vang-bong: 0 18px 44px -14px #000000C7, 0 24px 52px -14px #000000DB, inset 0 1px 0 #E0A96038;
+}
+
+/* ── Riêng từng màn (icon đầu trang, chỗ mẫu khác Frost). Mỗi đoạn một màn ── */
+@layer theme {
+/* >>> cho ── Waiting ── */
+/* Icon của mẫu (Material Symbols) vẽ bằng mask trên chính <svg>: đầu trang hourglass_empty, tab merge và engineering */
+html[data-troi="lunar"] .ch .brand-badge > svg { --ig: var(--tet-ig-cho); }
+html[data-troi="lunar"] .ch .tabs [data-id="gitlab"] > svg { --ig: var(--tet-ig-git); }
+html[data-troi="lunar"] .ch .tabs [data-id="jenkins"] > svg { --ig: var(--tet-ig-jenkins); }
+html[data-troi="lunar"] .ch :is(.brand-badge, .tabs button) > svg { background: currentColor; -webkit-mask: var(--ig) center / contain no-repeat; mask: var(--ig) center / contain no-repeat; }
+html[data-troi="lunar"] .ch :is(.brand-badge, .tabs button) > svg > * { display: none; }
+html[data-troi="lunar"] .ch .tabs button { gap: 8px; font-weight: 500; }
+html[data-troi="lunar"] .ch .tabs [aria-selected="true"] > svg { color: var(--accent); }
+/* Vạch tab đang chọn vẽ trên chính nút: .ink do JS đo trước khi có số đếm nên lệch vài px */
+html[data-troi="lunar"] .ch .tabs .ink { display: none; }
+html[data-troi="lunar"] .ch .tabs [aria-selected="true"] { box-shadow: inset 0 -1px 0 var(--accent), 0 1px 0 var(--accent); }
+/* Số việc đang chờ: đỏ đào như số ở rail; 0 thì xám */
+html[data-troi="lunar"] .ch .tabs .ch-n { height: 18px; min-width: 18px; line-height: 18px; }
+html[data-troi="lunar"] .ch .tabs .ch-n:not(.zero) { background: var(--tet-dao); color: var(--tet-tren-dao); }
+/* Refresh là nút chính duy nhất của màn: nền nâu, chữ vàng, vệt sáng lướt (như .btn.primary) */
+html[data-troi="lunar"] .ch .page-head .actions { align-self: flex-start; }
+html[data-troi="lunar"] .ch .page-head .btn[data-refresh] { background: var(--tet-luot) 130% 0 / 260% 100% no-repeat, var(--tet-chinh); border-color: var(--tet-vien); color: var(--tet-tren-chinh); font-weight: 500; animation: tetLuot 5.6s ease-in-out infinite; }
+html[data-troi="lunar"] .ch .page-head .btn[data-refresh]:hover { background-color: color-mix(in srgb, var(--tet-chinh) 80%, var(--accent)); border-color: var(--accent); box-shadow: var(--fr-btn-glow); }
+html[data-troi="lunar"] .ch .page-head .btn[data-refresh] > svg { color: inherit; }
+html[data-troi="lunar"].jig-calm .ch .page-head .btn[data-refresh], html[data-troi="lunar"][data-tet-tat~="nut"] .ch .page-head .btn[data-refresh] { animation: none; background-image: none; }
+@media (prefers-reduced-motion: reduce) { html[data-troi="lunar"] .ch .page-head .btn[data-refresh] { animation: none; background-image: none; } }
+/* Chip đọc tự động: vòng đếm ngược giữ, màu trung tính như icon schedule của mẫu */
+html[data-troi="lunar"] .ch .jk-live:not(.busy, .held) .jk-ring .fg { stroke: var(--ink-2); }
+html[data-troi="lunar"] .ch .jk-ring { width: 14px; height: 14px; }
+
+/* Thẻ rỗng và thẻ env: nền .lunar-glow-gold của mẫu (đen trung tính, quầng vàng đỏ rất nhạt ở góc phải) thay nền nâu của hộp thoại */
+html[data-troi="lunar"] .ch :is(.ch-jempty, .ch-env) { --tet-the: radial-gradient(60% 80% at 92% 14%, #9F12390F 0%, #E0A9600A 42%, #12121600 75%), linear-gradient(165deg, #1A191DF0 0%, #101014F7 100%); border-color: color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 18px 44px -14px #000000C7, 0 24px 52px -14px #000000DB, inset 0 1px 0 #E0A96038; }
+/* Thẻ rỗng: cành đào cỡ thật 288 × 176, góc trái dưới hộp quà và lì xì */
+html[data-troi="lunar"] .ch .ch-jempty { --tet-goc: var(--tet-goc-the); background-image: var(--fr-rim-img), var(--tet-canh-img), var(--tet-goc), var(--tet-the); background-size: 100% 144px, 288px 176px, 56px 44px, auto, auto; background-position: 0 0, 100% 0, 20px calc(100% - 12px), 0 0, 0 0; background-repeat: no-repeat; }
+html[data-troi="lunar"][data-tet-tat~="qua"] .ch .ch-jempty { --tet-goc: none; }
+html[data-troi="lunar"] .ch .ch-jempty .empty { gap: 8px; }
+html[data-troi="lunar"] .ch .ch-okring svg { width: 24px; height: 24px; }
+html[data-troi="lunar"] .ch .ch-jempty .empty b { font-family: "Red Hat Display", var(--font); }
+html[data-troi="lunar"] .ch .ch-jempty .btn { border-color: var(--line-strong); }
+html[data-troi="lunar"] .ch .ch-jempty .btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+@media (max-width: 1160px) { html[data-troi="lunar"] .ch .ch-jempty { background-size: 100% 144px, 216px 132px, 56px 44px, auto, auto; } }
+/* Thẻ env: vạch trái giữ màu env; hàng chọn nền vàng nhạt, không thêm vạch thứ hai */
+html[data-troi="lunar"] .ch .ch-env { background-image: var(--fr-rim-img), var(--tet-the); background-size: 100% 144px, auto, auto; background-position: 0 0; background-repeat: no-repeat; border-left-color: var(--c); }
+html[data-troi="lunar"] .ch .ch-env.prod { box-shadow: 0 0 0 1px color-mix(in srgb, var(--env-prod) 45%, transparent), 0 18px 44px -14px #000000C7, 0 24px 52px -14px #000000DB; }
+html[data-troi="lunar"] .ch .row.sel:is(.ch-jrow, .ch-grow) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+html[data-troi="lunar"] .ch .row.sel:is(.ch-jrow, .ch-grow):hover { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+html[data-troi="lunar"] .ch .row.sel.ch-jrow { box-shadow: none; }
+/* Pipeline 7 bước cần 260 px: cột cũ 250 (236 khi hẹp) để bước cuối chạm avatar */
+html[data-troi="lunar"] .ch .ch-jrow { grid-template-columns: 20px minmax(150px, 1fr) 268px minmax(120px, 160px) 96px 64px; }
+@media (max-width: 1300px) { html[data-troi="lunar"] .ch .ch-jrow { grid-template-columns: 20px minmax(140px, 1fr) 264px 120px 88px 64px; } }
+
+/* Hàng: tên 500, avatar viền màu người, icon nút 18 như mẫu */
+html[data-troi="lunar"] .ch .ch-title { font-weight: 500; }
+html[data-troi="lunar"] .ch :is(.jk-av, .gl-av) { background: var(--surface-3); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+html[data-troi="lunar"] .ch .jk-av { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
+html[data-troi="lunar"] .ch .ch-act .btn.icon svg { width: 18px; height: 18px; }
+html[data-troi="lunar"] .ch .card:has(> .ch-grow), html[data-troi="lunar"] .ch .ch-olist { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Danh sách có nút ở mép phải: chỉ vạch vàng đỏ, không cành đào */
+html[data-troi="lunar"] .ch .ch-olist { --fr-deco-img: var(--fr-rim-img); }
+html[data-troi="lunar"] .ch :is([data-act="merge"], [data-merge-sel], .ch-bar a[href="#git"]) > svg { background: currentColor; -webkit-mask: var(--tet-ig-git) center / contain no-repeat; mask: var(--tet-ig-git) center / contain no-repeat; }
+html[data-troi="lunar"] .ch :is([data-act="merge"], [data-merge-sel], .ch-bar a[href="#git"]) > svg > * { display: none; }
+/* Merge tím đặc, cùng một kiểu với màn GitLab (mẫu: action-merge). Chưa merge được: tím sẫm */
+html[data-troi="lunar"] .ch-grow .btn.primary[data-act="merge"], html[data-troi="lunar"] .ch-bar .btn.primary[data-merge-sel], html[data-troi="lunar"] .modal:has(.ch-mergebox) .modal-foot .btn.primary { background: var(--fr-merge); border-color: var(--fr-merge); color: var(--fr-on-merge); box-shadow: none; animation: none; }
+html[data-troi="lunar"] .ch-grow .btn.primary[data-act="merge"]:hover:not(:disabled), html[data-troi="lunar"] .ch-bar .btn.primary[data-merge-sel]:hover:not(:disabled), html[data-troi="lunar"] .modal:has(.ch-mergebox) .modal-foot .btn.primary:hover:not(:disabled) { background: var(--run-ink); border-color: var(--run-ink); color: var(--fr-on-merge); box-shadow: var(--fr-merge-glow); }
+html[data-troi="lunar"] .ch-grow .btn.primary[data-act="merge"]:disabled, html[data-troi="lunar"] .ch-bar .btn.primary[data-merge-sel]:disabled, html[data-troi="lunar"] .modal:has(.ch-mergebox) .modal-foot .btn.primary:disabled { background: color-mix(in srgb, var(--fr-merge) 20%, var(--surface)); border-color: color-mix(in srgb, var(--fr-merge) 28%, var(--surface)); color: color-mix(in srgb, var(--fr-merge) 62%, var(--ink)); opacity: 1; }
+html[data-troi="lunar"] .ch :is(.ch-grow, .ch-bar) .btn.primary { box-shadow: none; }
+html[data-troi="lunar"] .ch .btn.primary:hover:not(:disabled) { box-shadow: var(--fr-btn-glow); }
+
+/* Việc ở workspace khác: thẳng mép trái với thẻ, cách 24 như mẫu */
+html[data-troi="lunar"] .ch .ch-other { gap: 12px; margin-top: 24px; }
+html[data-troi="lunar"] .ch .ch-other .btn.ghost { padding-left: 0; font-weight: 400; }
+html[data-troi="lunar"] .ch .ch-other .btn.ghost:hover { background: none; border-color: transparent; color: var(--ink); }
+html[data-troi="lunar"] .ch .ch-other .btn:not(.ghost):hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+
+/* Hộp thoại: cành đào nhỏ gọn trong góc, không chạm dòng chữ đầu */
+html[data-troi="lunar"] body:has(.ch) .modal-foot .btn.primary { box-shadow: var(--fr-btn-glow); }
+/* <<< cho */
+/* >>> jenkins ── Jenkins ── */
+/* Glyph Material Symbols của mẫu (Apache-2.0), dùng làm mask */
+html[data-troi="lunar"] {
+  --tet-ig-phan-tich: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M280-280h80v-200h-80v200Zm320 0h80v-400h-80v400Zm-160 0h80v-120h-80v120Zm0-200h80v-80h-80v80ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z'/%3E%3C/svg%3E");
+  --tet-ig-dang-chay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m380-300 280-180-280-180v360ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
+  --tet-ig-xong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
+  --tet-ig-hong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
+  --tet-ig-loi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M508.5-291.5Q520-303 520-320t-11.5-28.5Q497-360 480-360t-28.5 11.5Q440-337 440-320t11.5 28.5Q463-280 480-280t28.5-11.5ZM440-440h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
+  --tet-ig-canh-bao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Zm40-100Z'/%3E%3C/svg%3E");
+  --tet-ig-tua: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M100-240v-480l360 240-360 240Zm400 0v-480l360 240-360 240ZM180-480Zm400 0Zm-400 90 136-90-136-90v180Zm400 0 136-90-136-90v180Z'/%3E%3C/svg%3E");
+}
+html[data-troi="lunar"] .jk .brand-badge > svg { --ig: var(--tet-ig-jenkins); }
+html[data-troi="lunar"] .jk .jk-stat:not(.run, .warn, .err, .ok) .jk-stat-ic > svg { --ig: var(--tet-ig-phan-tich); }
+html[data-troi="lunar"] .jk .jk-stat.run .jk-stat-ic > svg { --ig: var(--tet-ig-dang-chay); }
+html[data-troi="lunar"] .jk .jk-stat.warn .jk-stat-ic > svg { --ig: var(--tet-ig-cho); }
+html[data-troi="lunar"] .jk .jk-stat.err .jk-stat-ic > svg { --ig: var(--tet-ig-canh-bao); }
+html[data-troi="lunar"] .jk .jk-stat.ok .jk-stat-ic > svg, html[data-troi="lunar"] .jk .jk-si.ok > svg { --ig: var(--tet-ig-xong); }
+html[data-troi="lunar"] .jk :is(.jk-si.err, .jk-si.idle) > svg { --ig: var(--tet-ig-hong); }
+html[data-troi="lunar"] .jk :is(.jk-sonarbar, .jk-why-h) > svg { --ig: var(--tet-ig-loi); }
+html[data-troi="lunar"] .jk .jk-sonarbar .jk-fix > svg { --ig: var(--tet-ig-tua); }
+html[data-troi="lunar"] .jk :is(.brand-badge, .jk-stat-ic, .jk-si.ok, .jk-si.err, .jk-si.idle, .jk-sonarbar, .jk-why-h, .jk-sonarbar .jk-fix) > svg { background: currentColor; -webkit-mask: var(--ig) center / contain no-repeat; mask: var(--ig) center / contain no-repeat; }
+html[data-troi="lunar"] .jk :is(.brand-badge, .jk-stat-ic, .jk-si.ok, .jk-si.err, .jk-si.idle, .jk-sonarbar, .jk-why-h, .jk-sonarbar .jk-fix) > svg > * { display: none; }
+
+/* Đầu trang: một nút chính (Trigger builds), Refresh là nút phụ xám; vòng đếm ngược xanh như chấm «đang đọc» của mẫu */
+html[data-troi="lunar"] .jk .page-head .btn[data-refresh] { border-color: var(--line); }
+html[data-troi="lunar"] .jk .page-head .btn[data-refresh] > svg { color: inherit; }
+html[data-troi="lunar"] .jk .page-head .btn { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-live:not(.busy, .held) .jk-ring .fg { stroke: var(--ok); }
+html[data-troi="lunar"] .jk .jk-ring { width: 14px; height: 14px; }
+/* Khung nhìn: ô bo 16/12 không viền, để viền vàng chỉ nói về env */
+html[data-troi="lunar"] .jk .seg:not([aria-label="Environment"]) { border-radius: 16px; }
+html[data-troi="lunar"] .jk .seg:not([aria-label="Environment"]) :is(button, .pill) { border-radius: 12px; }
+html[data-troi="lunar"] .jk .seg:not([aria-label="Environment"]) .pill { border-color: transparent; }
+
+/* Ô đếm: All vàng, Running xanh lam, Failed đỏ, Success xanh lục; ô đang lọc sáng viền thay vạch đáy */
+html[data-troi="lunar"] .jk .jk-stat.run { --c: var(--env-sit); }
+html[data-troi="lunar"] .jk .jk-stat b { font-family: "Red Hat Display", var(--font); }
+html[data-troi="lunar"] .jk .jk-stat .jk-stat-ic { color: var(--c, var(--accent)); }
+html[data-troi="lunar"] .jk .jk-stat:not(.run, .warn, .err, .ok, .on) { border-color: var(--line); }
+html[data-troi="lunar"] .jk .jk-stat.on { border-color: color-mix(in srgb, var(--c, var(--accent)) 55%, transparent); }
+html[data-troi="lunar"] .jk .jk-stat.on:not(:has(.skel)) { box-shadow: var(--fr-kpi-shadow), 0 10px 28px -14px color-mix(in srgb, var(--c, var(--accent)) 70%, transparent); }
+html[data-troi="lunar"] .jk .jk-stat.on::after { opacity: 0; }
+
+/* Thẻ bảng: viền vàng nhạt. Cành đào thu vào dải đầu thẻ, đầu thẻ chừa góc phải nên không đè ô tìm, nút, nhãn cột; cửa sổ hẹp thì chỉ còn vạch */
+html[data-troi="lunar"] .jk :is(.jk-list, .jk-cmp, .jk-hist, .jk-batch) { --fr-deco-img: var(--fr-rim-img); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+@media (min-width: 1240px) {
+  html[data-troi="lunar"] .jk :is(.jk-list, .jk-cmp, .jk-hist) { background-image: var(--fr-rim-img), var(--tet-canh-img), var(--fr-card-grad); background-size: 100% 144px, 134px 82px, auto; background-position: 0 0, 100% 0, 0 0; background-repeat: no-repeat; }
+  html[data-troi="lunar"] .jk :is(.jk-list, .jk-cmp, .jk-hist) > .card-head { padding-right: 140px; }
+  html[data-troi="lunar"] .jk .jk-cmp > .card-head { flex-wrap: nowrap; }
+  html[data-troi="lunar"] .jk .jk-cmp > .card-head > .jk-sub { flex: 100 1 0; min-width: 0; font-size: var(--fs-xs); line-height: 16px; }
+  html[data-troi="lunar"] .jk .jk-cmp > .card-head > :is(h3, .jk-mine, .btn) { flex: none; }
+}
+@media (min-width: 1320px) { html[data-troi="lunar"] .jk .jk-sonarbar .faint { font-size: var(--fs-md); } }
+html[data-troi="lunar"] .jk .card-head h3 { letter-spacing: 0; }
+html[data-troi="lunar"] .jk-mine { font-size: var(--fs-xs); font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-list > .card-head { column-gap: 8px; }
+html[data-troi="lunar"] .jk .jk-list > .card-head > .jk-mine { margin-right: 8px; }
+/* Dải SonarQube */
+html[data-troi="lunar"] .jk .jk-sonarbar { padding: 8px 24px; background: color-mix(in srgb, var(--fr-err-bg) 55%, transparent); }
+html[data-troi="lunar"] .jk .jk-sonarbar > svg { width: 18px; height: 18px; }
+html[data-troi="lunar"] .jk .jk-sonarbar .btn { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-sonarbar .btn.ghost { color: var(--ink-2); }
+html[data-troi="lunar"] .jk .jk-sonarbar .btn.ghost:hover { color: var(--ink); }
+html[data-troi="lunar"] .jk .jk-sonarbar .jk-fix { border-color: var(--line-strong); }
+
+/* Hàng: tên 500; icon trạng thái là glyph 18 không nền, đang chạy là vòng xoay trơn */
+html[data-troi="lunar"] .jk-name { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-grp { font-size: var(--fs-xs); letter-spacing: 0; }
+html[data-troi="lunar"] .jk :is(.jk-si.ok, .jk-si.err, .jk-si.idle) { border: 0; background: none; }
+html[data-troi="lunar"] .jk :is(.jk-si.ok, .jk-si.err, .jk-si.idle) > svg { width: 18px; height: 18px; }
+html[data-troi="lunar"] .jk .jk-si.run { border: 2px solid color-mix(in srgb, var(--run) 40%, transparent); background: none; }
+html[data-troi="lunar"] .jk .jk-si.run > svg { display: none; }
+html[data-troi="lunar"] .jk .jk-si.run::before { inset: -2px; border-width: 2px; }
+html[data-troi="lunar"] .jk .jk-row.st-running { background-image: linear-gradient(90deg, color-mix(in srgb, var(--run) 5%, transparent), transparent 40%); }
+/* Stepper: câu dưới một màu 500; bước cuối chưa tới của build đang chạy là khối deployed_code */
+html[data-troi="lunar"] .jk .jk-note { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-note.run b { color: inherit; }
+html[data-troi="lunar"] .jk .jk-note b { font-weight: 600; }
+html[data-troi="lunar"] .jk .jk-note .mono { font-family: var(--font); }
+html[data-troi="lunar"] .jk .jk-row.st-running .jk-step.s-todo:last-child:empty:not(:hover)::after { width: 12px; height: 12px; border-radius: 0; -webkit-mask: var(--tet-ig-argo) center / contain no-repeat; mask: var(--tet-ig-argo) center / contain no-repeat; }
+/* Bước đang chạy: một đốm pháo hoa nháy ở vai phải */
+html[data-troi="lunar"] .jk .jk-step.s-run:not(:hover)::after { content: ""; position: absolute; top: -5px; right: -4px; width: 9px; height: 9px; background: var(--tet-lap) center / contain no-repeat; pointer-events: none; opacity: 0; animation: tetJkLap 1.9s ease-in-out infinite; }
+html[data-troi="lunar"].jig-calm .jk .jk-step.s-run:not(:hover)::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { html[data-troi="lunar"] .jk .jk-step.s-run:not(:hover)::after { animation: none; } }
+@keyframes tetJkLap { 0%, 100% { opacity: 0; transform: scale(.4); } 45%, 55% { opacity: 1; transform: scale(1.1); } }
+
+/* Argo: pod image cũ là chấm đặc, nhãn 500; «No pods» xám, «Waiting» xanh lam, «Rolling» trắng */
+html[data-troi="lunar"] .jk .jk-ag-l { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-ag-l.run { color: var(--ink); }
+html[data-troi="lunar"] .jk .jk-ag-l .mono { font-family: var(--font); }
+html[data-troi="lunar"] .jk .jk-ag > .jk-ag-l.info:first-child { color: var(--ink-2); font-weight: 400; }
+html[data-troi="lunar"] .jk .jk-ab.r-run > svg { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+html[data-troi="lunar"] .jk .jk-ab.r-run > svg > * { display: none; }
+html[data-troi="lunar"] .jk .jk-av { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
+html[data-troi="lunar"] .jk .jk-by { font-weight: 400; font-size: var(--fs-md); }
+html[data-troi="lunar"] .jk .jk-act .btn.icon svg { width: 18px; height: 18px; }
+html[data-troi="lunar"] .jk .jk-act .btn { font-weight: 500; }
+html[data-troi="lunar"] .jk .jk-fix { border-color: var(--line-strong); }
+/* Cửa sổ rộng: cột Pipeline 264 (đủ cả câu «~5 min left»), Argo 182 (nhãn cùng dòng với pod) như mẫu */
+@media (min-width: 1240px) { html[data-troi="lunar"] .jk .jk-grid:not(.jk-multi) { grid-template-columns: 20px minmax(0, 1fr) clamp(264px, calc(var(--jk-nst, 6) * 40px - 20px), calc(100% - 846px)) 182px 112px 292px; } }
+
+/* Cửa sổ hẹp: Frost chỉ còn 72 px cho tên service (tên cụt, chip xuống ba dòng); thu khe, Argo, Triggered để cột tên có khoảng 126 px */
+@media (max-width: 1239px) { html[data-troi="lunar"] .jk .jk-grid:not(.jk-multi) { gap: 8px; grid-template-columns: 20px minmax(0, 1fr) clamp(220px, calc(var(--jk-nst, 6) * 40px - 20px), calc(100% - 756px)) 120px 104px 292px; } }
+@media (max-width: 1239px) { html[data-troi="lunar"] .jk :is(.jk-meta, .jk-act) { column-gap: 4px; } }
+html[data-troi="lunar"] .jk .jk-mx-r.head > span:first-child { text-transform: uppercase; }
+
+/* Hộp thoại: cành đào nhỏ gọn trong góc, không chạm chữ */
+/* <<< jenkins */
+/* >>> git ── GitLab ── */
+  /* Glyph của mẫu (Material Symbols, Apache-2.0): merge thay hình nhánh git, sell cho tab Tags. Vẽ bằng mask trên chính <svg>, không đổi DOM */
+  html[data-troi="lunar"] { --tet-ig-sell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M856-390 570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390ZM513-160l286-286-353-354H160v286l353 354ZM260-640q25 0 42.5-17.5T320-700q0-25-17.5-42.5T260-760q-25 0-42.5 17.5T200-700q0 25 17.5 42.5T260-640Zm220 160Z'/%3E%3C/svg%3E"); }
+  html[data-troi="lunar"] body:has(#gl-body) .page-head .brand-badge { --tet-m: var(--tet-ig-git); }
+  html[data-troi="lunar"] :is(#gl-tabs [data-id=mr], .gl-bulk [data-b=merge], .drawer [data-d=merge]) { --tet-m: var(--tet-ig-git); }
+  html[data-troi="lunar"] :is(#gl-tabs [data-id=tag], .gl-tagform [data-plan]) { --tet-m: var(--tet-ig-sell); }
+  html[data-troi="lunar"] :is(#gl-tabs button, .gl-tagform [data-plan], .gl-bulk [data-b=merge], .drawer [data-d=merge]) > svg, html[data-troi="lunar"] body:has(#gl-body) .page-head .brand-badge > svg { background: currentColor; -webkit-mask: var(--tet-m) center / contain no-repeat; mask: var(--tet-m) center / contain no-repeat; }
+  html[data-troi="lunar"] :is(#gl-tabs button, .gl-tagform [data-plan], .gl-bulk [data-b=merge], .drawer [data-d=merge]) > svg > *, html[data-troi="lunar"] body:has(#gl-body) .page-head .brand-badge > svg > * { display: none; }
+
+  /* Đầu trang: đường dẫn nhóm không icon; «Open in GitLab» là viên nền xám, chữ sáng */
+  html[data-troi="lunar"] .page-head .gl-group > svg { display: none; }
+  html[data-troi="lunar"] .page-head .btn[data-act=open-gl] { background: var(--surface-3); border-color: var(--surface-3); color: var(--ink); }
+  html[data-troi="lunar"] .page-head .btn[data-act=open-gl]:hover { background: var(--line-strong); border-color: var(--line-strong); }
+
+  /* Tab: icon thẳng hàng với chữ, tab đang mở icon vàng */
+  html[data-troi="lunar"] #gl-tabs .tabs button { align-items: center; }
+  html[data-troi="lunar"] #gl-tabs .tabs .ico { width: 18px; height: 18px; }
+  html[data-troi="lunar"] #gl-tabs button[aria-selected=true] > svg { color: var(--accent); }
+
+  /* Bộ lọc: mục chọn nền nâu, viền và chữ vàng, có quầng; số là chữ trơn cạnh nhãn */
+  html[data-troi="lunar"] .gl-filter .pill { background: var(--tet-chinh); border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: var(--fr-btn-glow); }
+  html[data-troi="lunar"] .gl-filter button { gap: 4px; }
+  html[data-troi="lunar"] .gl-filter button[aria-selected=true], html[data-troi="lunar"] .gl-filter button[aria-selected=true]:hover { color: var(--tet-tren-chinh); }
+  html[data-troi="lunar"] .gl-filter .gl-count, html[data-troi="lunar"] .gl-filter button[aria-selected=true] .gl-count { min-width: 0; height: auto; padding: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; line-height: inherit; box-shadow: none; }
+  html[data-troi="lunar"] #gl-body .toolbar .search .input:not(:focus) { border-color: var(--line-strong); }
+
+  /* Thẻ bảng: viền vàng nhạt, đầu bảng nền đặc che nhánh đào. Cành đào dời sang khoảng trống giữa cột Updated và nút, không nằm sau chữ hay nút */
+  html[data-troi="lunar"] :is(.gl-card, .gl-tagform, .gl-tagout) { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background-repeat: no-repeat; }
+  html[data-troi="lunar"] .gl-card { background-image: var(--fr-rim-img), var(--fr-veins-img), var(--fr-card-grad); background-size: 100% 144px, 100% 144px, auto; background-position: 0 0, var(--tet-x, -80px) 0, 0 0; }
+  @media (max-width: 1240px) { html[data-troi="lunar"] .gl-card { --tet-x: -58px; } }
+  html[data-troi="lunar"] .gl-card > .row.head, html[data-troi="lunar"] .gl-card > .row.head:hover { background: linear-gradient(var(--surface), var(--surface)) 0 2px / 100% 100% no-repeat; }
+  html[data-troi="lunar"] .gl-row:not(.head, .gl-busy, .sel, .gl-leave):hover { background: color-mix(in srgb, var(--surface-3) 50%, transparent); }
+  html[data-troi="lunar"] .gl-line1 .badge { border-radius: 6px; }
+  html[data-troi="lunar"] .gl-author .gl-av { font-size: 11px; }
+  html[data-troi="lunar"] .gl-pipe:not(.ok, .err, .run, .warn) { background: var(--surface); color: var(--ink-2); }
+  html[data-troi="lunar"] .gl-upd { color: var(--ink-2); font-weight: 500; }
+
+  /* Merge tím đặc như mẫu (nút chính của theme là nâu vàng); ở hàng chỉ có chữ. Chưa merge được: tím sẫm, vẫn là nền đặc */
+  html[data-troi="lunar"] .gl-row [data-act=merge], html[data-troi="lunar"] .gl-bulk [data-b=merge], html[data-troi="lunar"] body:has(#gl-body) .drawer [data-d=merge], html[data-troi="lunar"] .modal:has(.gl-opts) .modal-foot .btn.primary { background: var(--fr-merge); border-color: var(--fr-merge); color: var(--fr-on-merge); animation: none; }
+  html[data-troi="lunar"] .gl-row [data-act=merge]:hover, html[data-troi="lunar"] .gl-bulk [data-b=merge]:hover, html[data-troi="lunar"] body:has(#gl-body) .drawer [data-d=merge]:hover, html[data-troi="lunar"] .modal:has(.gl-opts) .modal-foot .btn.primary:hover { background: var(--run-ink); border-color: var(--run-ink); color: var(--fr-on-merge); box-shadow: var(--fr-merge-glow); }
+  html[data-troi="lunar"] .gl-row [data-act=merge]:disabled, html[data-troi="lunar"] .gl-bulk [data-b=merge]:disabled, html[data-troi="lunar"] body:has(#gl-body) .drawer [data-d=merge]:disabled, html[data-troi="lunar"] .modal:has(.gl-opts) .modal-foot .btn.primary:disabled { background: color-mix(in srgb, var(--fr-merge) 20%, var(--surface)); border-color: color-mix(in srgb, var(--fr-merge) 28%, var(--surface)); color: color-mix(in srgb, var(--fr-merge) 62%, var(--ink-3)); opacity: 1; box-shadow: none; transform: none; }
+  html[data-troi="lunar"] .gl-acts .btn.sm > svg { display: none; }
+  html[data-troi="lunar"] .gl-ready { border-radius: 999px; }
+
+  /* Thanh chọn nhiều: viền vàng */
+  html[data-troi="lunar"] .gl-bulk { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+  /* Tab Tags, hộp thoại: cành đào thu nhỏ vào dải đầu, chữ và ô nhập bên dưới sạch. Khung rỗng của danh sách tag giữ cành đủ cỡ */
+  html[data-troi="lunar"] .gl-tagform, html[data-troi="lunar"] .gl-tagout:not(:has(.empty)) { background-image: var(--fr-rim-img), var(--tet-canh-img), var(--fr-card-grad); background-size: 100% 144px, auto 62px, auto; background-position: 0 0, 100% 0, 0 0; }
+/* <<< git */
+/* >>> argo ── Argo CD ── */
+  /* Glyph của mẫu: deployed_code ở đầu trang, restart_alt cho Restart pods */
+  html[data-troi="lunar"] { --tet-ig-khoi-dong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M440-122q-121-15-200.5-105.5T160-440q0-66 26-126.5T260-672l57 57q-38 34-57.5 79T240-440q0 88 56 155.5T440-202v80Zm80 0v-80q87-16 143.5-83T720-440q0-100-70-170t-170-70h-3l44 44-56 56-140-140 140-140 56 56-44 44h3q134 0 227 93t93 227q0 121-79.5 211.5T520-122Z'/%3E%3C/svg%3E"); }
+  html[data-troi="lunar"] body:has(.ag-card) .page-head .brand-badge > svg { background: currentColor; -webkit-mask: var(--tet-ig-argo) center / contain no-repeat; mask: var(--tet-ig-argo) center / contain no-repeat; }
+  html[data-troi="lunar"] :is(.ag-acts [data-a=restart], .ag-menu [data-act=restart], .ag-pod .mono) > svg { background: currentColor; -webkit-mask: var(--tet-ig-khoi-dong) center / contain no-repeat; mask: var(--tet-ig-khoi-dong) center / contain no-repeat; }
+  html[data-troi="lunar"] body:has(.ag-card) .page-head .brand-badge > svg > *, html[data-troi="lunar"] :is(.ag-acts [data-a=restart], .ag-menu [data-act=restart], .ag-pod .mono) > svg > * { display: none; }
+
+  /* Nhịp dọc 24 px giữa thanh env, ô số, công cụ, bảng như mẫu */
+  html[data-troi="lunar"] :is(.ag-bar, .ag-sum) { margin-bottom: 24px; }
+  html[data-troi="lunar"] .ag-tools { gap: 16px; }
+  html[data-troi="lunar"] .ag-tools .search .input:not(:focus) { border-color: var(--line-strong); }
+  /* Giờ đọc nằm trên pháo hoa nền: đặt lên viên nền đặc cho dễ đọc */
+  html[data-troi="lunar"] .ag-read { height: 26px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
+  html[data-troi="lunar"] :is(.ag-read, .ag-count) { color: var(--ink-2); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* Ô số: số bằng font tiêu đề; ô đang chọn có quầng cùng màu trạng thái */
+  html[data-troi="lunar"] .ag-stat b { font-family: "Red Hat Display", var(--font); font-weight: 600; }
+  html[data-troi="lunar"] .ag-stat[aria-pressed=true]:not(.skel) { box-shadow: var(--fr-kpi-shadow), 0 0 20px -6px color-mix(in srgb, var(--c, var(--accent)) 50%, transparent); }
+
+  /* Thẻ bảng: viền vàng nhạt, đầu bảng nền đặc che nhánh đào (thẻ overflow: visible nên đầu bảng tự bo góc). Cành đào dời sang khoảng trống giữa Last sync và cụm icon */
+  html[data-troi="lunar"] :is(.ag-card, .ag-cmp, .ag-oth) { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  html[data-troi="lunar"] :is(.ag-card, .ag-cmp) { background-image: var(--fr-rim-img), var(--fr-veins-img), var(--fr-card-grad); background-size: 100% 144px, 100% 144px, auto; background-position: 0 0, var(--tet-x, -80px) 0, 0 0; background-repeat: no-repeat; }
+  @media (max-width: 1320px) { html[data-troi="lunar"] .ag-card { --tet-x: -70px; } }
+  html[data-troi="lunar"] .ag-cmp { --tet-x: 64px; }
+  html[data-troi="lunar"] :is(.ag-card, .ag-cmp) > .row.head, html[data-troi="lunar"] :is(.ag-card, .ag-cmp) > .row.head:hover { border-radius: 23px 23px 0 0; background: linear-gradient(var(--surface), var(--surface)) 0 2px / 100% 100% no-repeat; }
+  html[data-troi="lunar"] .ag-item:last-child > .ag-row:last-child, html[data-troi="lunar"] .ag-cmp-row:not(.head):last-child { border-radius: 0 0 23px 23px; }
+  html[data-troi="lunar"] .ag-oth { --fr-deco-img: var(--fr-rim-img); }
+
+  /* Hàng: tên 14/500, namespace và số pod chữ thường 12/500, tag chữ sáng, giờ sync 12 */
+  html[data-troi="lunar"] .ag-item:not(.open, .busy) > .ag-row:not(.ag-skel, .sel):hover { background: color-mix(in srgb, var(--surface-3) 50%, transparent); }
+  html[data-troi="lunar"] .ag-item:not(.busy):has(.ag-health.h-Degraded) > .ag-row:not(.sel) { background: color-mix(in srgb, var(--fr-err-bg) 34%, transparent); }
+  html[data-troi="lunar"] .ag-item:not(.busy):has(.ag-health.h-Degraded) > .ag-row:not(.sel):hover { background: color-mix(in srgb, var(--fr-err-bg) 60%, transparent); }
+  html[data-troi="lunar"] .ag-name b { font-weight: 500; }
+  html[data-troi="lunar"] .ag-name small { color: var(--ink-2); font-family: var(--font); font-size: var(--fs-xs); font-weight: 500; }
+  html[data-troi="lunar"] :is(.ag-row .ag-tag, .ag-cmp .tag) { color: var(--ink); }
+  html[data-troi="lunar"] .ag-row .ag-tag:hover { color: var(--accent-ink); }
+  html[data-troi="lunar"] .ag-health.h-Progressing { color: var(--run); }
+  html[data-troi="lunar"] .ag-pods .mono { font-family: var(--font); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
+  html[data-troi="lunar"] .ag-pods.short .mono { color: var(--warn); }
+  html[data-troi="lunar"] .ag-ago { color: var(--ink-2); font-size: var(--fs-xs); font-weight: 500; }
+  html[data-troi="lunar"] :is(.ag-oos, .ag-cmp .badge.warn) { border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); background: var(--surface-3); box-shadow: none; color: var(--warn); font-weight: 500; }
+  html[data-troi="lunar"] .ag-oos:hover { border-color: var(--warn); }
+
+  /* Hàng đã tích: nền vàng nhạt như hàng chọn ở GitLab */
+  html[data-troi="lunar"] .ag-item:not(.busy):has([data-pick]:checked) > .ag-row, html[data-troi="lunar"] .ag-item:not(.busy):has([data-pick]:checked) > .ag-row:hover { background: var(--accent-soft); }
+  html[data-troi="lunar"] body:has(.ag-card) .selbar { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+  /* Hàng mở rộng: nhãn 12/500 không in đậm, CrashLoopBackOff cùng cỡ với Running, đường dẫn AWS màu tím của mẫu */
+  html[data-troi="lunar"] .ag-detail { gap: 24px; padding-top: 8px; }
+  html[data-troi="lunar"] .ag-detail h4, html[data-troi="lunar"] .ag-detail h4 .faint { color: var(--ink-2); font-weight: 500; letter-spacing: .2px; }
+  html[data-troi="lunar"] .ag-pod { grid-template-columns: 10px minmax(0, 1fr) 116px 36px 46px auto; font-size: var(--fs-xs); font-weight: 500; }
+  html[data-troi="lunar"] .ag-pod .ag-ell { font-size: var(--fs-sm); font-weight: 400; }
+  html[data-troi="lunar"] .ag-pod .ag-bad { font-weight: 500; }
+  html[data-troi="lunar"] .ag-d-res dt { color: var(--ink-2); font-size: var(--fs-xs); font-weight: 500; }
+  html[data-troi="lunar"] .ag-d-res .ag-lnk { color: var(--fr-merge); }
+
+  /* Cửa sổ hẹp: Resources xuống dưới Pods, không thì tên pod chỉ còn vài chữ */
+  @media (max-width: 1320px) { html[data-troi="lunar"] .ag-detail { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+  /* Hộp thoại: cành đào thu nhỏ vào dải tiêu đề */
+/* <<< argo */
+/* >>> secret ── Secrets ── */
+/* Icon: chính <svg> thành mặt nạ, không đổi DOM. Mỗi chỗ chỉ khai --ig; tab «Fill secrets» của ngăn kéo giữ icon bút chì */
+html[data-troi="lunar"] body[data-can=secret] :is(.brand-badge, .sm-signin-art, .sm-keys, .sm-aws, [data-cmp], .primary[data-go], [data-cgo], [data-push]) > svg, html[data-troi="lunar"] body[data-can=secret] .tabs button:not([data-id=fill]) > .sm-ti { background: currentColor; -webkit-mask: var(--ig) center / contain no-repeat; mask: var(--ig) center / contain no-repeat; }
+html[data-troi="lunar"] body[data-can=secret] :is(.brand-badge, .sm-signin-art, .sm-keys, .sm-aws, [data-cmp], .primary[data-go], [data-cgo], [data-push]) > svg > *, html[data-troi="lunar"] body[data-can=secret] .tabs button:not([data-id=fill]) > .sm-ti > * { display: none; }
+html[data-troi="lunar"] body[data-can=secret] :is(.brand-badge, .sm-signin-art, .sm-keys, [data-id=list]) > svg { --ig: var(--tet-ig-secret); }
+html[data-troi="lunar"] body[data-can=secret] :is([data-id=env], [data-id=code], [data-cmp], .primary[data-go], [data-cgo]) > svg { --ig: var(--tet-ig-sosanh); }
+html[data-troi="lunar"] body[data-can=secret] [data-id=matrix] > svg { --ig: var(--tet-ig-luoi); }
+html[data-troi="lunar"] body[data-can=secret] :is([data-id=push], [data-push]) > svg { --ig: var(--tet-ig-may); }
+html[data-troi="lunar"] body[data-can=secret] [data-id=files] > svg { --ig: var(--tet-ig-thumuc); }
+html[data-troi="lunar"] .sm-aws > svg { --ig: var(--tet-ig-ngoai); }
+html[data-troi="lunar"] .tabs button:has(> .sm-ti) { align-items: center; }
+html[data-troi="lunar"] .tabs [aria-selected=true] > .sm-ti { color: var(--accent); }
+/* Nút đầu trang (AWS console, và Import collection của API): nút chính của mẫu, nền nâu chữ vàng, vệt sáng lướt */
+html[data-troi="lunar"] .page-head .btn:is(.sm-aws, [data-import]) { background: var(--tet-chinh); border-color: var(--tet-vien); color: var(--tet-tren-chinh); font-weight: 500; }
+html[data-troi="lunar"] .page-head .btn:is(.sm-aws, [data-import]) > svg { color: inherit; }
+html[data-troi="lunar"] .page-head .btn:is(.sm-aws, [data-import]):hover { background-color: color-mix(in srgb, var(--tet-chinh) 80%, var(--accent)); border-color: var(--accent); box-shadow: var(--fr-btn-glow); }
+/* Nút phụ (mẫu: Inspect): viền vàng nhẹ */
+html[data-troi="lunar"] body:is([data-can=secret], [data-can=api]) .btn:not(.primary, .danger, .ok, .ghost) { border-color: var(--tet-vien-nhe); }
+html[data-troi="lunar"] body:is([data-can=secret], [data-can=api]) .btn:not(.primary, .danger, .ok, .ghost):not(:disabled):hover { border-color: var(--accent); }
+html[data-troi="lunar"] body:is([data-can=secret], [data-can=api]) .page-head .btn:is(.sm-aws, [data-import]) { border-color: var(--tet-vien); }
+/* Thẻ AWS profile: viền vàng, nền tối; ô chọn profile và viên Signed in vừa chữ như mẫu. Cành đào của mẫu nằm dưới viên Signed in và bị che dở:
+   ở đây cành mọc từ sau viên ra khoảng trống bên trái, không chạm chữ nào; phiên chưa đăng nhập hay cửa sổ hẹp thì chỉ còn vạch vàng trên thẻ */
+html[data-troi="lunar"] .sm-prof { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: var(--tet-vang-grad); box-shadow: var(--tet-vang-bong); }
+html[data-troi="lunar"] .sm-prof::before { background: var(--fr-rim); }
+html[data-troi="lunar"] .sm-pick:not(:hover, [aria-expanded=true]) { border-color: var(--line); }
+html[data-troi="lunar"] .sm-sess-ok { width: auto; min-width: 168px; }
+html[data-troi="lunar"] .sm-sess-ok b { font-weight: 500; }
+html[data-troi="lunar"] .sm-sess-ok .btn { color: var(--ok-ink); }
+@media (min-width: 1241px) {
+  html[data-troi="lunar"] .sm-prof { grid-template-columns: fit-content(420px) minmax(0, 1fr) auto; column-gap: var(--s-8); }
+  html[data-troi="lunar"] .sm-pick { min-width: 260px; gap: var(--s-6); padding-left: var(--s-6); }
+  html[data-troi="lunar"] .sm-prof:has(.sm-sess-ok)::before { background: var(--tet-canh-img) right 172px top 21px / 150px auto no-repeat, var(--fr-rim); }
+}
+/* Thẻ đăng nhập: cỡ nền của .card (100% × 144 px) là cho vạch và cành; ở đây chỉ có gradient nên phải phủ cả thẻ, không thì đứt ngang */
+html[data-troi="lunar"] .sm-signin { background-size: auto; }
+html[data-troi="lunar"] :is(.sm-signin, .sm-gate) h3, html[data-troi="lunar"] .sh-empty > b { font-family: "Red Hat Display", var(--font); }
+html[data-troi="lunar"] .sm-signin-art { color: var(--accent); }
+/* Ô «aws» chữ vàng như mẫu */
+html[data-troi="lunar"] .sm-awstile { width: auto; padding: 0 6px; }
+html[data-troi="lunar"] .sm-awstile > svg { display: none; }
+html[data-troi="lunar"] .sm-awstile::before { content: "aws"; content: "aws" / ""; color: var(--accent); font: 13px/20px var(--mono); }
+html[data-troi="lunar"] .sm-mx-head { letter-spacing: 0; }
+html[data-troi="lunar"] .sm-mx-head .env-dot { flex: none; }
+html[data-troi="lunar"] .sm-menu { border-color: var(--tet-vien-nhe); }
+html[data-troi="lunar"] .sm-scope .ico { color: var(--accent); }
+/* Chưa có gì, chưa chọn ô: vòng tròn viền vàng, icon vàng */
+html[data-troi="lunar"] body:is([data-can=secret], [data-can=api]) .empty > svg { border: 1px solid var(--tet-vien-nhe); color: var(--accent); }
+/* Hộp thoại: cành đào thu nhỏ trong phần đầu, không đè dòng chữ đầu của thân hộp */
+/* Vệt sáng trên nút chính của mẫu nằm ngoài .btn.primary: AWS console, Import collection, Ask Claude (SSH) */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-troi="lunar"]:not(.jig-calm, [data-tet-tat~="nut"]) :is(.page-head .btn:is(.sm-aws, [data-import]), .sh-tabs [data-claude]) { background-image: var(--tet-luot); background-position: 130% 0; background-size: 260% 100%; background-repeat: no-repeat; animation: tetLuot 5.6s ease-in-out infinite; }
+}
+/* <<< secret */
+/* >>> ssh ── SSH ── */
+html[data-troi="lunar"] {
+  --tet-ig-lap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='m760-600-50-110-110-50 110-50 50-110 50 110 110 50-110 50-50 110Zm0 560-50-110-110-50 110-50 50-110 50 110 110 50-110 50-50 110ZM360-160 260-380 40-480l220-100 100-220 100 220 220 100-220 100-100 220Zm0-194 40-86 86-40-86-40-40-86-40 86-86 40 86 40 40 86Zm0-126Z'/%3E%3C/svg%3E");
+  --tet-ig-thumuc-mo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z'/%3E%3C/svg%3E");
+}
+/* Icon của mẫu: thư mục vàng đồng, lấp lánh ở Ask Claude */
+html[data-troi="lunar"] :is(.sh-row.dir > svg.ico, .sh-side-btn > svg, .sh-ex-empty > svg, .sh-tabs [data-claude] > svg) { background: currentColor; -webkit-mask: var(--ig) center / contain no-repeat; mask: var(--ig) center / contain no-repeat; }
+html[data-troi="lunar"] :is(.sh-row.dir > svg.ico, .sh-side-btn > svg, .sh-ex-empty > svg, .sh-tabs [data-claude] > svg) > * { display: none; }
+html[data-troi="lunar"] :is(.sh-row.dir > svg.ico, .sh-side-btn > svg, .sh-ex-empty > svg) { --ig: var(--tet-ig-thumuc); }
+html[data-troi="lunar"] .sh-row.dir.open > svg.ico { --ig: var(--tet-ig-thumuc-mo); }
+html[data-troi="lunar"] :is(.sh-row.dir, .sh-ex-empty) > svg.ico { color: var(--accent); }
+html[data-troi="lunar"] .sh-tabs [data-claude] > svg { --ig: var(--tet-ig-lap); width: 16px; height: 16px; }
+/* Ô Host và tab đang chọn: viền vàng; số terminal màu vàng */
+html[data-troi="lunar"] .sh-hp-btn:not(:hover, [aria-expanded=true]) { border-color: var(--tet-vien-nhe); }
+html[data-troi="lunar"] .sh-hp-n.n { color: var(--accent); }
+html[data-troi="lunar"] .sh-tab.on { border-color: var(--tet-vien-nhe); }
+html[data-troi="lunar"] :is(.sh-hp-menu, .sh-menu) { border-color: var(--tet-vien-nhe); }
+/* Ask Claude: nút chính của mẫu. Detach giữ nút phụ trung tính */
+html[data-troi="lunar"] .sh-tabs [data-claude] { background: var(--tet-chinh); border-color: var(--tet-vien); color: var(--tet-tren-chinh); font-weight: 500; }
+html[data-troi="lunar"] .sh-tabs [data-claude]:hover { background-color: color-mix(in srgb, var(--tet-chinh) 80%, var(--accent)); border-color: var(--accent); color: var(--tet-tren-chinh); }
+/* Nhãn «Lunar New Year»: các màn khác có ở thanh đầu của shell, SSH không có thanh đầu nên đặt vào khoảng trống của hàng tab; hết chỗ thì tự ẩn */
+html[data-troi="lunar"] .sh-tabs > .grow { container-type: inline-size; display: flex; align-items: center; justify-content: flex-end; min-width: 0; height: 26px; overflow: hidden; }
+@container (min-width: 150px) {
+  html[data-troi="lunar"] .sh-tabs > .grow::after { content: "Lunar New Year"; flex: none; height: 26px; box-sizing: border-box; padding: 0 10px 0 29px; border: 1px solid color-mix(in srgb, var(--tet-hong) 40%, transparent); border-radius: 999px; background: var(--tet-ic-hoa-nho) 9px 50% / 14px no-repeat, var(--tet-nen-dao); color: var(--tet-chu-dao); font: 500 12px/24px var(--font); white-space: nowrap; }
+}
+/* Trình xem tệp: Code | Preview đang chọn viền vàng; ⌘S đọc được trên nút Save nền nâu */
+html[data-troi="lunar"] .sh-seg [aria-selected=true] { box-shadow: inset 0 0 0 1px var(--tet-vien-nhe); }
+html[data-troi="lunar"] .sh-fh .btn.primary kbd { border-color: color-mix(in srgb, var(--tet-tren-chinh) 35%, transparent); color: var(--tet-tren-chinh); }
+html[data-troi="lunar"] .sh-empty-ico { border-color: var(--tet-vien-nhe); color: var(--accent); }
+/* Cửa sổ tách /ssh/tach: không có shell nên tự treo dây đèn tĩnh trên hàng đầu; terminal để trống */
+html[data-troi="lunar"]:not([data-tet-tat~="den"]) .sh-tach-dau::before { content: ""; position: absolute; inset: 0 0 auto; height: 14px; background: var(--tet-den-img) 0 0 / 100% 14px no-repeat; pointer-events: none; }
+/* <<< ssh */
+/* >>> api ── API ── */
+html[data-troi="lunar"] {
+  --tet-ig-gui: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23000' d='M120-160v-640l760 320-760 320Zm80-120 474-200-474-200v140l240 60-240 60v140Zm0 0v-400 400Z'/%3E%3C/svg%3E");
+  --tet-ic-gui: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='none'%3E%3Cpath fill='%23E0A960' d='M120-160v-640l760 320-760 320Zm80-120 474-200-474-200v140l240 60-240 60v140Zm0 0v-400 400Z'/%3E%3C/svg%3E");
+}
+/* Icon của mẫu: api ở đầu trang và đầu cột, download, send, folder */
+html[data-troi="lunar"] body[data-can=api] :is(.brand-badge > svg, [data-import] > svg, .ap-coll-h > svg, .modal-head svg.brand, .ap-f > svg, .ap-send > svg), html[data-troi="lunar"] body[data-can=api] .ap-tree .empty:has([data-imp2]) > svg { background: currentColor; -webkit-mask: var(--ig) center / contain no-repeat; mask: var(--ig) center / contain no-repeat; }
+html[data-troi="lunar"] body[data-can=api] :is(.brand-badge > svg, [data-import] > svg, .ap-coll-h > svg, .modal-head svg.brand, .ap-f > svg, .ap-send > svg, .ap-empty > svg) > *, html[data-troi="lunar"] body[data-can=api] .ap-tree .empty:has([data-imp2]) > svg > * { display: none; }
+html[data-troi="lunar"] body[data-can=api] :is(.brand-badge > svg, .ap-coll-h > svg, .modal-head svg.brand) { --ig: var(--tet-ig-api); }
+html[data-troi="lunar"] body[data-can=api] [data-import] > svg, html[data-troi="lunar"] body[data-can=api] .ap-tree .empty:has([data-imp2]) > svg { --ig: var(--tet-ig-tai); }
+html[data-troi="lunar"] .ap-f > svg { --ig: var(--tet-ig-thumuc); width: 16px; height: 16px; color: var(--accent); }
+html[data-troi="lunar"] .ap-send > svg { --ig: var(--tet-ig-gui); }
+html[data-troi="lunar"] .ap-coll-h > svg, html[data-troi="lunar"] body[data-can=api] .modal-head svg.brand { color: var(--accent); }
+/* Cột Requests chưa có gì: icon tải 28 px không vòng tròn, như mẫu */
+html[data-troi="lunar"] body[data-can=api] .ap-tree .empty:has([data-imp2]) > svg { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: var(--accent); }
+/* Request đang chọn: viền vàng như các mục đang chọn khác */
+html[data-troi="lunar"] .ap-r.on { box-shadow: inset 0 0 0 1px var(--tet-vien-nhe); }
+html[data-troi="lunar"] .ap-m.big { font-weight: 500; font-size: 13px; letter-spacing: 0; }
+/* ⌘↵ trên nút Send: Frost tô chữ tối cho nền tím, ở đây nền nâu nên theo chữ vàng */
+html[data-troi="lunar"] .ap-send kbd { border-color: color-mix(in srgb, var(--tet-tren-chinh) 35%, transparent); color: var(--tet-tren-chinh); opacity: .85; }
+html[data-troi="lunar"] .ap-resolved [data-open-set] { color: var(--accent); }
+/* Response: thẻ viền vàng nền tối của mẫu. Chưa gửi: cành đào to rõ, co theo bề rộng để không chạm chữ ở giữa; có kết quả: chỉ còn vạch vàng (luật Frost) */
+html[data-troi="lunar"] .ap-res { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background-image: var(--fr-rim-img), var(--tet-vang-grad); background-size: var(--fr-deco-size), auto, auto; background-position: 0 0; background-repeat: no-repeat; box-shadow: var(--tet-vang-bong); }
+html[data-troi="lunar"] .ap-res:has(.ap-empty) { background-image: var(--fr-rim-img), var(--tet-canh-img), var(--tet-vang-grad); background-size: var(--fr-deco-size), min(288px, 31%) auto, auto, auto; background-position: 0 0, 100% 2px, 0 0, 0 0; }
+html[data-troi="lunar"] .ap-empty > .ico.brand { background: var(--tet-ic-gui) center / 20px no-repeat, var(--surface-3); border-color: var(--tet-vien-nhe); }
+html[data-troi="lunar"] .ap-rseg button.on { box-shadow: inset 0 0 0 1px var(--tet-vien-nhe); }
+/* <<< api */
+/* >>> setup ── Setup ── */
+  /* D-L10: Setup không mang trang trí Tết ở tab nào, chỉ theo bảng màu chung. Thẻ của Setup bỏ vạch vàng và cành đào (nền thẻ giữ);
+     mẫu tô riêng mục Appearance, người dùng chọn bỏ vì chỉ một mục đổi thì trông lệch. */
+  html[data-troi="lunar"] .st-body .card { --fr-deco-img: none; }
+/* <<< setup */
+}

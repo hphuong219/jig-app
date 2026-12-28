@@ -204,33 +204,108 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
 .st-field [data-cmsg]{color:var(--err-ink)!important;min-height:1.2em}
 
 /* ── Appearance ── */
-.st-themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5)} /* giữ ba cột của prototype: hai thẻ không giãn to (D-F6) */
-.st-theme{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);border-radius:var(--r-4);border:1px solid var(--line);background:var(--surface-2);color:var(--ink);text-align:left;cursor:pointer;transition:border-color var(--d-2),transform var(--d-2) var(--ease),box-shadow var(--d-2);animation:rowIn var(--d-3) var(--ease) both;animation-delay:calc(var(--i) * 60ms)}
-.st-theme:hover{transform:translateY(-2px);border-color:var(--line-strong)}
-.st-theme.on{border-color:var(--accent);box-shadow:var(--glow)}
-.st-theme[aria-disabled]{cursor:default}
-.st-theme[aria-disabled] .st-th-prev{filter:saturate(.6);opacity:.8}
-.st-th-name{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:0 var(--s-2)}
-.st-theme small{padding:0 var(--s-2);color:var(--ink-3);font-size:var(--fs-xs)}
-.st-theme .badge svg{width:11px;height:11px}
-/* Ảnh xem trước dựng bằng token: rail · header · hai thẻ · nút */
-.st-th-prev{position:relative;height:96px;border-radius:var(--r-3);overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:18% 1fr 1fr;grid-template-rows:16px 1fr 14px;gap:5px;padding:0 6px 6px 0}
-.st-th-prev i{display:block;border-radius:3px}
-.st-th-prev .r{grid-row:1/4;border-radius:0}
-.st-th-prev .h{grid-column:2/4;border-radius:0 0 3px 3px}
-.st-th-prev .b{grid-column:3;width:60%;justify-self:end}
-/* F-ST2, D-F6 (PRD theme Frost 2026-12-14, M-ST19): mọi thẻ dùng chung luật của thẻ Midnight prototype; token là của CHÍNH theme trên thẻ vì setup.js (themePaint)
-   chép biến --* của html[data-theme="<id>"] lên .st-th-prev. Bỏ luật Daylight, Phosphor (không còn thẻ). Thẻ Frost thêm rim tuyết trên đầu trang mẫu và vài chấm tuyết. */
-.st-th-prev{background:var(--bg-grad)}
-.st-th-prev .r{background:var(--rail)}.st-th-prev .h{background:var(--surface)}
-.st-th-prev .c1,.st-th-prev .c2{background:var(--surface-2);border:1px solid var(--line)}
-.st-th-prev .c1{box-shadow:inset 0 3px 0 var(--ok)}.st-th-prev .c2{box-shadow:inset 0 3px 0 var(--run)}
-.st-th-prev .b{background:var(--accent-grad)}
-/* AC-655 (D-S2, M-ST20): thẻ Storm dùng vân thẻ, rim của Frost (biến của gốc frost, themeVars gộp) và vạch mưa xiên từ --st-rain thay chấm tuyết; không vẽ sét. */
-.st-th-frost .st-th-prev .c1,.st-th-frost .st-th-prev .c2,.st-th-storm .st-th-prev .c1,.st-th-storm .st-th-prev .c2{background-image:var(--fr-card-grad,none)}
-.st-th-frost .st-th-prev .h,.st-th-storm .st-th-prev .h{background:var(--fr-rim,none),var(--surface)}
-.st-th-storm .st-th-prev::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,transparent 0 9px,var(--st-rain,transparent) 9px 10px,transparent 10px 23px);opacity:.6}
-.st-th-frost .st-th-prev::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--fr-snow,transparent) 0 1.1px,transparent 1.8px) 11px 13px/43px 37px;opacity:.6}
+/* D-L7 (PRD theme Lunar 2026-12-23): ô chọn theme và tuỳ chọn của theme bên trái, khung xem trước bên phải; khung dính khi hàng tuỳ chọn dài. */
+.st-card:has(.st-look){overflow:clip} /* hidden làm mất sticky; WebKit cũ bỏ qua dòng này thì khung chỉ không dính */
+.st-look{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"pick view" "opts view";grid-template-rows:auto 1fr;column-gap:var(--s-9);row-gap:var(--s-7);align-items:start}
+.st-look-pick{grid-area:pick}
+.st-look-view{grid-area:view;position:sticky;top:var(--s-4);min-width:0}
+.st-look-opts{grid-area:opts;display:flex;flex-direction:column;gap:var(--s-6);min-width:0}
+.st-look-opts[hidden]{display:none}
+.st-look-opts .st-mini-h{margin-bottom:0}
+/* cột hẹp: ô số xuống dòng, chữ không bị bóp */
+.st-look-opts .st-set-gap,.st-look-opts .st-nghi-gap{flex-wrap:wrap;gap:var(--s-4) var(--s-6)}
+.st-look-opts .st-set-gap>span:first-child{flex:1 1 240px}.st-look-opts .st-nghi-gap>span:first-child{flex:1 1 172px}
+.st-nghi{display:flex;flex-direction:column;gap:var(--s-6);padding-top:var(--s-6);border-top:1px solid var(--line)}
+.st-nghi-cuoi{display:flex;align-items:center;justify-content:space-between;gap:var(--s-5)}
+.st-nghi-cuoi small{color:var(--ink-3);font-size:var(--fs-xs)}
+.st-nghi-cuoi [data-tipw]{flex:none}
+.st-nghi textarea.input{height:auto;padding-top:var(--s-4);padding-bottom:var(--s-4);line-height:1.45;resize:none} /* hai dòng: lời mặc định không bị cắt ở cột hẹp */
+.st-nghi .input:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:1000px){.st-look{grid-template-columns:minmax(0,1fr);grid-template-areas:"pick" "view" "opts";grid-template-rows:none}.st-look-view{position:static}}
+
+/* Khung xem trước (F-ST2, D-F6, D-L7): app nhỏ vẽ bằng token của CHÍNH theme vì setup.js (themePaint) chép biến --* của html[data-theme="<id>"] lên .st-th-prev.
+   --pv-nut, --pv-chu, --pv-vien: nút chính của theme (Midnight nhấn chuyển màu, Frost và Storm trắng đặc, Lunar nâu chữ vàng). --pv-le: lề phải, Lunar chừa chỗ cho cây. */
+.st-th-prev{--pv-nut:var(--accent-grad);--pv-chu:var(--on-accent);--pv-vien:transparent;--pv-le:14px;position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template:34px minmax(0,1fr)/48px minmax(0,1fr);height:344px;border:1px solid var(--line-strong);border-radius:var(--r-5);background:var(--bg-grad);color:var(--ink);font-size:11px;line-height:1.3;user-select:none;-webkit-user-select:none;pointer-events:none}
+.st-th-prev i{display:block;font-style:normal}
+.st-th-frost,.st-th-storm{--pv-nut:var(--accent)}
+.st-th-lunar{--pv-nut:var(--tet-chinh,var(--accent));--pv-chu:var(--tet-tren-chinh,var(--on-accent));--pv-vien:var(--tet-vien,transparent);--pv-le:84px}
+.st-pv-rail{grid-row:1/3;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:var(--s-3);padding:7px 0;background:var(--rail);border-right:1px solid var(--line)}
+.st-pv-ws{width:24px;height:24px;margin-bottom:var(--s-2);border-radius:var(--r-3);background:color-mix(in srgb,var(--ws-1) 18%,transparent);border:1px solid color-mix(in srgb,var(--ws-1) 45%,transparent);color:var(--ws-1);font-weight:700;line-height:22px;text-align:center}
+.st-pv-ico{width:30px;height:28px;display:grid!important;place-items:center;border-radius:var(--r-3);border:1px solid transparent;color:var(--ink-2)}
+.st-pv-ico svg{width:15px;height:15px}
+.st-pv-ico.on{background:var(--surface-3);border-color:var(--line-strong);color:var(--ink)}
+.st-pv-top{position:relative;z-index:2;display:flex;align-items:center;gap:var(--s-3);padding:0 14px;background:var(--fr-header-bg,var(--glass));border-bottom:1px solid var(--line)}
+.st-pv-line{width:54px;height:6px;border-radius:var(--r-full);background:color-mix(in srgb,var(--ink-3) 45%,transparent)}
+.st-pv-line.s{width:34px;background:color-mix(in srgb,var(--ink-3) 25%,transparent)}
+.st-pv-chip{width:46px;height:14px;margin-left:auto;border-radius:var(--r-full);background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent)}
+.st-pv-main{position:relative;z-index:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:12px var(--pv-le) 14px 14px}
+.st-pv-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4)}
+.st-pv-head b{font-size:16px;line-height:26px;font-weight:600}
+.st-pv-btn{position:relative;overflow:hidden;display:inline-flex!important;align-items:center;gap:4px;height:26px;padding:0 12px;border-radius:var(--r-full);border:1px solid var(--pv-vien);background:var(--pv-nut);box-shadow:var(--fr-btn-glow,none);color:var(--pv-chu);font-weight:600}
+.st-th-midnight .st-pv-btn{border-radius:var(--r-3)}
+.st-pv-btn svg{width:12px;height:12px}
+.st-pv-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-pv-kpi{min-width:0;display:flex;flex-direction:column;padding:7px 10px;border-radius:var(--r-4);border:1px solid var(--line);background:var(--fr-kpi-grad,none),var(--surface)}
+.st-pv-kpi b{font-size:17px;line-height:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.st-pv-kpi small{color:var(--ink-2);font-size:10px}
+.st-pv-kpi.ok{border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}.st-pv-kpi.run{border-color:color-mix(in srgb,var(--run) 35%,var(--line))}.st-pv-kpi.err{border-color:color-mix(in srgb,var(--err) 35%,var(--line))}
+.st-pv-table{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-4);border:1px solid var(--line);background-color:var(--surface);background-image:var(--fr-deco-img,none),var(--fr-card-grad,none);background-size:100% 112px,100% 100%;background-repeat:no-repeat;box-shadow:var(--fr-card-shadow,var(--shadow-1))}
+.st-pv-table>.st-pv-line{margin:14px 12px 10px}
+.st-pv-row{flex:1;min-height:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--line)}
+.st-pv-row b{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-pv-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--pv-c)}
+.st-pv-tag{flex:none;height:17px;padding:0 7px;border-radius:var(--r-full);border:1px solid color-mix(in srgb,var(--pv-c) 30%,transparent);background:color-mix(in srgb,var(--pv-c) 14%,transparent);color:var(--pv-c);font-size:10px;font-weight:500;line-height:15px}
+.st-pv-row.ok{--pv-c:var(--ok)}.st-pv-row.run{--pv-c:var(--run)}.st-pv-row.err{--pv-c:var(--err)}
+/* Lunar: icon rail nhiều màu của theme khi có (--tet-ic-*), cành đào ở góc thẻ bảng thu nhỏ từ ảnh của theme */
+.st-pv-mau .st-pv-ico{background-position:center;background-size:18px;background-repeat:no-repeat}
+.st-pv-mau .st-pv-ico svg{display:none}
+.st-pv-mau [data-pv=cho]{background-image:var(--tet-ic-cho)}.st-pv-mau [data-pv=jenkins]{background-image:var(--tet-ic-jenkins)}.st-pv-mau [data-pv=git]{background-image:var(--tet-ic-git)}
+.st-pv-mau [data-pv=argo]{background-image:var(--tet-ic-argo)}.st-pv-mau [data-pv=secret]{background-image:var(--tet-ic-secret)}.st-pv-mau [data-pv=ssh]{background-image:var(--tet-ic-ssh)}
+.st-th-lunar .st-pv-table{background-image:var(--tet-canh-img,none),var(--fr-rim-img,none),var(--fr-card-grad,none);background-size:84px auto,100% 144px,100% 100%;background-position:right 2px top 1px,0 0,0 0}
+.st-th-lunar .st-pv-ico.on{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+/* Lớp trang trí: phủ khung, không nhận chuột. Vị trí đứng yên (Calm, reduced-motion) là hình tĩnh còn nhìn thấy, nên bật hay tắt tuỳ chọn nào cũng thấy đổi */
+.st-pv-snow,.st-pv-rain,.st-pv-flash,.st-pv-bolt,.st-pv-hoa{position:absolute;z-index:3}
+.st-pv-snow{inset:-150px 0 0;background:radial-gradient(circle,var(--fr-snow,transparent) 0 0.8px,transparent 1.4px) 12px 20px/173px 150px,radial-gradient(circle,var(--fr-snow,transparent) 0 0.6px,transparent 1.2px) 64px 71px/173px 150px,radial-gradient(circle,var(--fr-snow,transparent) 0 0.9px,transparent 1.5px) 97px 8px/173px 150px,radial-gradient(circle,var(--fr-snow,transparent) 0 0.7px,transparent 1.3px) 133px 112px/173px 150px,radial-gradient(circle,var(--fr-snow,transparent) 0 0.6px,transparent 1.2px) 39px 128px/173px 150px,radial-gradient(circle,var(--fr-snow,transparent) 0 0.8px,transparent 1.4px) 158px 52px/173px 150px;opacity:.55;animation:stPvSnow 16s linear infinite}
+.st-pv-snow.gan{inset:-210px 0 0;background:radial-gradient(circle,var(--fr-snow,transparent) 0 1.4px,transparent 2.0px) 25px 34px/229px 210px,radial-gradient(circle,var(--fr-snow,transparent) 0 1.2px,transparent 1.8px) 118px 140px/229px 210px,radial-gradient(circle,var(--fr-snow,transparent) 0 1.5px,transparent 2.1px) 176px 61px/229px 210px,radial-gradient(circle,var(--fr-snow,transparent) 0 1.1px,transparent 1.7px) 71px 187px/229px 210px;opacity:.8;animation:stPvSnowNear 13s linear infinite}
+/* Tuyết đọng: rim tuyết của Frost lật ngược, nằm sát mép dưới */
+.st-pv-bank{position:absolute;z-index:3;left:0;right:0;bottom:0;height:12px;background:var(--fr-rim-img,none) 0 0/100% 112px no-repeat;transform:scaleY(-1)}
+/* Mưa: mỗi ô nền một vạch dọc 1 px, cả lớp nghiêng 12 độ */
+.st-pv-rain{inset:-96px -90px;background:conic-gradient(from 270deg at 1px 12px,var(--st-rain,transparent) 0 90deg,transparent 0) 0 0/23px 64px,conic-gradient(from 270deg at 1px 9px,var(--st-rain,transparent) 0 90deg,transparent 0) 11px 31px/23px 64px;opacity:.8;transform:rotate(12deg);animation:stPvRain 1.3s linear infinite}
+.st-pv-rain.gan{background:conic-gradient(from 270deg at 1px 20px,var(--st-rain,transparent) 0 90deg,transparent 0) 17px 9px/61px 96px;opacity:1;animation:stPvRainNear 1.2s linear infinite}
+/* Sét: chớp nền tối đa .12, tia tối đa .35 (D-S6), một cụm hai nhịp mỗi 7 giây */
+.st-pv-flash{inset:0;background:var(--st-flash,transparent);opacity:0;animation:stPvFlash 7s linear infinite}
+.st-pv-bolt{top:34px;right:16%;width:58px;height:150px;background:var(--st-bolt,transparent);clip-path:polygon(58% 0,62% 0,44% 34%,66% 40%,34% 72%,48% 76%,20% 100%,42% 78%,28% 74%,58% 42%,37% 36%);opacity:.35;animation:stPvBolt 7s linear infinite}
+/* Lunar: pháo hoa sau thẻ, dây đèn trên thanh đầu, cây quất cuối rail, cây thông và cụm quà góc phải dưới, cánh đào rơi trên cùng */
+.st-pv-phao{position:absolute;z-index:0;top:18px;right:-44px;width:236px;height:174px;background:var(--tet-phao-img,none) center/contain no-repeat;opacity:.85;transform-origin:62% 30%;animation:stPvPhao 6s ease-out infinite}
+.st-pv-den{position:absolute;z-index:3;top:0;left:48px;right:0;height:10px;background:var(--tet-den-img,none) 0 0/760px 10px repeat-x;animation:stPvDen 3.4s ease-in-out infinite}
+.st-pv-quat{position:absolute;z-index:3;left:9px;bottom:10px;width:30px;height:43px;background:var(--tet-quat-img,none) center/contain no-repeat}
+.st-pv-thong{position:absolute;z-index:2;right:22px;bottom:34px;width:44px;height:66px;background:var(--tet-thong-img,none) center/contain no-repeat}
+.st-pv-qua{position:absolute;z-index:2;right:14px;bottom:8px;width:58px;height:32px;background:var(--tet-qua-img,none) center/contain no-repeat}
+.st-pv-hoa{inset:0;overflow:hidden}
+.st-pv-hoa i{position:absolute;top:0;left:var(--x);width:7px;height:7px;border-radius:90% 10% 90% 40%;background:var(--tet-canh-hoa,transparent);opacity:.85;transform:translate3d(0,var(--y),0) rotate(var(--g));animation:stPvHoa var(--t) linear infinite;animation-delay:var(--tre)}
+.st-pv-hoa i:nth-child(1){--x:16%;--y:120px;--g:20deg;--t:9s;--tre:-2s}
+.st-pv-hoa i:nth-child(2){--x:31%;--y:250px;--g:80deg;--t:11s;--tre:-7s}
+.st-pv-hoa i:nth-child(3){--x:45%;--y:58px;--g:140deg;--t:10s;--tre:-4s}
+.st-pv-hoa i:nth-child(4){--x:58%;--y:196px;--g:50deg;--t:12s;--tre:-9s}
+.st-pv-hoa i:nth-child(5){--x:71%;--y:300px;--g:110deg;--t:9.5s;--tre:-6s}
+.st-pv-hoa i:nth-child(6){--x:84%;--y:150px;--g:10deg;--t:11.5s;--tre:-1s}
+.st-pv-hoa i:nth-child(7){--x:93%;--y:230px;--g:70deg;--t:10.5s;--tre:-8s}
+.st-th-lunar .st-pv-btn::after{content:"";position:absolute;inset:0;background:var(--tet-luot,linear-gradient(105deg,transparent 42%,color-mix(in srgb,var(--ink) 30%,transparent) 50%,transparent 58%));transform:translate3d(-14%,0,0);animation:stPvLuot 4.5s ease-in-out infinite}
+/* Tuỳ chọn đang tắt (data-off do prevOff của setup.js ghi) */
+.st-th-prev[data-off~=snow] .st-pv-snow,.st-th-prev[data-off~=dong] .st-pv-bank,.st-th-prev[data-off~=rain] .st-pv-rain,.st-th-prev[data-off~=set] .st-pv-flash,.st-th-prev[data-off~=set] .st-pv-bolt,
+.st-th-prev[data-off~=den] .st-pv-den,.st-th-prev[data-off~=cay] .st-pv-quat,.st-th-prev[data-off~=cay] .st-pv-thong,.st-th-prev[data-off~=qua] .st-pv-qua,.st-th-prev[data-off~=phao] .st-pv-phao,.st-th-prev[data-off~=hoa] .st-pv-hoa,.st-th-prev[data-off~=nut] .st-pv-btn::after{display:none}
+@keyframes stPvSnow{to{transform:translate3d(0,150px,0)}}
+@keyframes stPvSnowNear{to{transform:translate3d(0,210px,0)}}
+@keyframes stPvRain{to{transform:rotate(12deg) translate3d(0,64px,0)}}
+@keyframes stPvRainNear{to{transform:rotate(12deg) translate3d(0,96px,0)}}
+@keyframes stPvFlash{0%,60%{opacity:0}62%{opacity:.12}65%{opacity:.03}69%{opacity:.09}78%,100%{opacity:0}}
+@keyframes stPvBolt{0%,60%{opacity:0}62%{opacity:.35}65%{opacity:.08}69%{opacity:.3}80%,100%{opacity:0}}
+@keyframes stPvPhao{0%{opacity:0;transform:scale(.12)}9%{opacity:1;transform:scale(.96)}34%{opacity:.75;transform:scale(1.03)}58%,100%{opacity:0;transform:scale(1.07) translateY(7px)}}
+@keyframes stPvDen{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes stPvHoa{0%{transform:translate3d(0,-12px,0) rotate(0)}50%{transform:translate3d(14px,170px,0) rotate(160deg)}100%{transform:translate3d(-6px,352px,0) rotate(320deg)}}
+@keyframes stPvLuot{0%{transform:translate3d(-60%,0,0)}40%,100%{transform:translate3d(60%,0,0)}}
+html.jig-calm .st-th-prev *,html.jig-calm .st-th-prev *::after,body.st-calm .st-th-prev *,body.st-calm .st-th-prev *::after{animation:none!important}
+@media (prefers-reduced-motion:reduce){.st-th-prev *,.st-th-prev *::after{animation:none!important}}
 .st-opt{display:flex;align-items:center;justify-content:space-between;gap:var(--s-6)}
 .st-opt>span{display:flex;flex-direction:column}
 .st-opt small{color:var(--ink-3);font-size:var(--fs-xs)}
@@ -242,9 +317,7 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
 .st-seg input:checked+span{background:var(--surface-3);color:var(--ink);border-color:var(--line-strong);box-shadow:var(--shadow-1)}
 .st-seg input:focus-visible+span{outline:2px solid var(--line-focus);outline-offset:1px}
 .st-seg input:disabled+span{opacity:.55;cursor:not-allowed}
-/* D-F2: hàng Snowfall, AC-671 Settled snow (công tắc khoá khi theme khác Frost, như .st-seg input:disabled) */
-.st-snow .switch:disabled,.st-dong .switch:disabled,.st-rain .switch:disabled,.st-lightning .switch:disabled{opacity:.45;cursor:not-allowed}
-/* AC-662: hàng «Time between strikes» — hai ô số ≈ 72 px, khoá như công tắc (theme ≠ Storm hoặc Lightning tắt) */
+/* AC-662: hàng «Time between strikes» — hai ô số ≈ 72 px, khoá khi Lightning tắt; Lunar dùng lại cho «Time between breaks» */
 .st-opt>.st-gap{display:inline-flex;flex-direction:row;align-items:center;gap:var(--s-3);flex:none;color:var(--ink-2);font-size:var(--fs-sm)}
 .st-gap .input{width:72px;text-align:right}
 .st-gap .input:disabled{opacity:.45;cursor:not-allowed}
@@ -366,9 +439,7 @@ html[data-theme="frost"] .stagger-child.st-card.flash{animation-name:rowIn,frFla
    ở ui/ui.css; đây là phần riêng của Setup theo design/Setup.html (stitch-card cho thanh tab, stitch-kpi cho ô nhỏ, glow trắng cho thẻ theme đang dùng).
    Không đổi hoạt ảnh (stIn, stBar, stScan, stOk, stShake, stBlink giữ tên, thời lượng): màu đi theo token. */
 html[data-theme="frost"] .st-nav{background-image:var(--fr-card-grad,none);box-shadow:var(--fr-card-shadow,var(--shadow-2))}
-html[data-theme="frost"] .st-theme,html[data-theme="frost"] .st-code,html[data-theme="frost"] .st-prod:not(.live),html[data-theme="frost"] .st-conn-logo{background-image:var(--fr-kpi-grad,none)}
-html[data-theme="frost"] .st-theme{box-shadow:var(--fr-kpi-shadow,none)}
-html[data-theme="frost"] .st-theme.on{box-shadow:var(--glow),var(--fr-kpi-shadow,none)}
+html[data-theme="frost"] .st-code,html[data-theme="frost"] .st-prod:not(.live),html[data-theme="frost"] .st-conn-logo{background-image:var(--fr-kpi-grad,none)}
 html[data-theme="frost"] .st-savebar{box-shadow:var(--fr-hi-shadow,var(--shadow-3))}
 /* Đợt 2 V2-ST (doi-chieu/setup-ssh.md ST-1…ST-15, Authority 2026-12-15: theo zip trừ khi mất thông tin). Giữ vòng «ready» (ST-1 chỉ đổi chữ), màu trạng thái,
    hoạt ảnh trượt của .st-nav-ink (transition top/height), stScan/stOk/stShake/stIn. */
@@ -395,6 +466,7 @@ html[data-theme="frost"] .st-nav-badge.warn{background:color-mix(in srgb,var(--w
 html[data-theme="frost"] .st-stack>.st-card~.st-card{--fr-deco-img:none}
 html[data-theme="frost"] .st-stack>.st-card:has(.st-card-head .btn){--fr-deco-img:var(--fr-rim-img)}
 html[data-theme="frost"] .st-stack>.st-card~.st-card:has(.st-card-head .btn){--fr-deco-img:none}
+html[data-theme="frost"] .st-stack>.st-card:has(.st-look){--fr-deco-img:var(--fr-rim-img)} /* D-L7: khung xem trước nằm ở góc phải, vân hay cành đào bị nó cắt nên chỉ giữ rim */
 /* ST-14 (chốt theo zip): thẻ dịch vụ ở Connections là lưới thẻ ngang hàng, có badge ở góc phải: không rim, không vân, nên vạch trạng thái 2 px ở mép trên không bị đè */
 html[data-theme="frost"] .st-conn{--fr-deco-img:none}
 /* ST-9: đầu thẻ đệm 24, tiêu đề 20/28, mô tả 14 cách 4; thân 16/24/24; khoảng giữa thẻ 24 */

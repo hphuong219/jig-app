@@ -113,20 +113,18 @@
   "^chi_app \\| lớp phủ \\S+ nhãn \\|  \\| (PROD|Separate profile)$"
  ],
  "M-ST19": [
-  "^chi_proto \\| anatomy \\| [^|]*>div\\.st-themes>button\\.st-th-(daylight|terminal)\\.st-theme(>[^|]*)? \\| ?$",
-  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-themes>button\\.st-th-frost\\.st-theme(>[^|]*)?$",
-  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.st-opt\\.st-snow(>[^|]*)?$",
-  "^chi_proto \\| nhãn \\| (Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first) \\|  $",
-  "^chi_app \\| nhãn \\|  \\| (Pure black, indigo glow|Frost|Obsidian winter, snowfall|Snowfall|Snow drifts over every screen\\. Stops when Motion is Calm\\.|Frost theme only|Snowfall on|Snowfall off)$"
+  "^chi_proto \\| anatomy \\| [^|]*>div\\.st-themes(>[^|]*)? \\| ?$",
+  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-look(>[^|]*)?$",
+  "^chi_proto \\| nhãn \\| (Midnight|In use|Coming soon|Deep navy, indigo glow|Daylight|Light, high contrast|Phosphor|Green-on-black, mono first) \\|  $",
+  "^chi_app \\| nhãn \\|  \\| (Active theme|Pure black, indigo glow|Obsidian winter, snowfall|Jenkins|Approve|Passed|Running|Failed|web-app|api-gateway|auth-service|mail-worker)$",
+  "^chi_app \\| nhãn \\|  \\| (Frost options|Snowfall|Snow drifts over every screen\\. Stops when Motion is Calm\\.|Snowfall on|Snowfall off)$",
+  "^chi_app \\| icon \\|  \\| (hourglass|tool|merge|box|key|terminal|check)@$",
+  "^chi_proto \\| icon \\| check@span\\.badge(\\.ok)? \\|  $"
  ],
  "M-ST20": [
-  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-themes>button\\.st-th-storm\\.st-theme(>[^|]*)?$",
-  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.(st-opt\\.st-rain|st-lightning\\.st-opt)(>[^|]*)?$",
-  "^chi_app \\| anatomy \\|  \\| [^|]*>div\\.st-opt\\.st-set-gap(>[^|]*)?$",
-  "^chi_app \\| nhãn \\|  \\| (Storm|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\\. Stops when Motion is Calm\\.|Lightning|Lightning flickers behind the cards now and then\\. Stops when Motion is Calm\\.|Storm theme only|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \\d+–\\d+ s)$"
+  "^chi_app \\| nhãn \\|  \\| (Storm options|Obsidian rain, distant lightning|Rain|Rain falls behind the cards\\. Stops when Motion is Calm\\.|Lightning|Lightning flickers behind the cards now and then\\. Stops when Motion is Calm\\.|Turn on Lightning first|Time between strikes|A random gap between the two values, 5 to 600 seconds\\.|Every|to|seconds|Rain on|Rain off|Lightning on|Lightning off|Lightning every \\d+–\\d+ s)$"
  ],
  "M-ST21": [
-  "^chi_app \\| anatomy \\|  \\| [^|]*>label\\.st-opt\\.st-dong(>[^|]*)?$",
   "^chi_app \\| nhãn \\|  \\| (Settled snow|Snow builds up along the bottom edge over 15 minutes\\. Stops when Motion is Calm\\.|Turn on Snowfall first|Settled snow on|Settled snow off)$"
  ],
  "M-S1": [

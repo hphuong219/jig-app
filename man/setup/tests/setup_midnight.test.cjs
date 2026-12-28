@@ -9,6 +9,11 @@ const $$ = (r, s) => r.querySelectorAll(s);
 const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 const type = async (el, v) => { el.value = v; fire(el, 'input'); await ngat(); };
 const pick = async (el, v) => { el.value = v; fire(el, 'input'); fire(el, 'change'); await ngat(); }; // như trình duyệt: input rồi change
+// D-L7: ô chọn theme của Setup › Appearance và những gì nó đang hiện
+const chonTheme = (r, id) => pick($(r, '[data-theme-select]'), id);
+const dsTheme = (r) => [...$$(r, '[data-theme-select] option')].map((o) => [o.getAttribute('value'), txt(o), o.hasAttribute('disabled')]);
+const hangTheme = (r) => { const o = $(r, '[data-theme-opts]'); return o.hidden ? [] : [...$$(o, '.st-opt b')].map(txt); };
+const xemTruoc = (r) => { const p = $$(r, '[data-theme-prev]'); assert.equal(p.length, 1, 'đúng một khung xem trước'); return [p[0].dataset.themePrev, p[0].getAttribute('data-off')]; };
 const tabTo = async (root, id) => { click($(root, `[data-tab="${id}"]`)); await ngat(); };
 const modal = (doc) => [...$$(doc.body, '.backdrop')].filter((b) => !b.classList.contains('out')).pop();
 const toasts = (doc) => [...$$(doc.body, '.toast')].map(txt);
@@ -483,43 +488,51 @@ test('AC-305 FR-212, D-13: cỡ terminal đang dùng ngoài tập của prototyp
   w.kho['jig-giao-dien'] = '{}';
 });
 
-test('AC-305 FR-167 (D-41), F-ST1 (D-F6): lõi có JIG.setTheme và ui/theme/ có tệp thì Frost chọn được, áp cho mọi khung và nhớ; thẻ sửa tại chỗ, không vẽ lại pane', async () => {
+test('AC-305 FR-167 (D-41), F-ST1 (D-F6), D-L7: lõi có JIG.setTheme và ui/theme/ có tệp thì Frost chọn được ở ô chọn, áp ngay cho mọi khung và nhớ; sửa tại chỗ, không vẽ lại pane, focus ở lại ô chọn', async () => {
   const m = fx({ themes: [{ id: 'midnight', name: 'Midnight', sub: 'Pure black, indigo glow' }, { id: 'frost', name: 'Frost', sub: 'Obsidian winter, snowfall' }] });
   const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   const set = []; JIG.setTheme = (id) => { set.push(id); return true; };
   const r = (await mountJig(m, { hash: '#setup/appearance' })).root;
-  assert.equal($(r, '[data-theme-pick="frost"]').getAttribute('aria-disabled'), null, 'có tệp và lõi áp được: chọn được');
-  const pane = $(r, '.st-pane');
-  click($(r, '[data-theme-pick="frost"]')); await ngat();
+  const s = $(r, 'select.select[data-theme-select]');
+  assert.equal(txt($(r, `label[for="${s.id}"]`)), 'Active theme', 'ô chọn có label');
+  assert.deepEqual(dsTheme(r), [['midnight', 'Midnight', false], ['frost', 'Frost', false]], 'có tệp và lõi áp được: chọn được');
+  assert.equal(s.value, 'midnight'); assert.deepEqual(xemTruoc(r), ['midnight', '']);
+  const pane = $(r, '.st-pane'); s.focus();
+  await chonTheme(r, 'frost');
   assert.deepEqual(set, ['frost']); assert.equal(JSON.parse(w.kho['jig-giao-dien']).ten_theme, 'frost');
-  assert.ok(toasts(doc).includes('Theme applied'));
+  assert.ok(toasts(doc).includes('Theme applied')); assert.equal(posts(w, '/setup/luu').length, 0, 'không qua Save');
   assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane (stIn, stagger không chạy lại khi đổi theme)');
-  assert.deepEqual([...$$(r, '.st-theme')].map((t) => [...$(t, '.st-th-name').children].map(txt)), [['Midnight'], ['Frost', 'In use']]);
-  assert.ok($(r, '[data-theme-pick="frost"]').classList.contains('on') && !$(r, '[data-theme-pick="midnight"]').classList.contains('on'));
-  click($(r, '[data-theme-pick="midnight"]')); await ngat();
-  assert.deepEqual(set, ['frost', 'midnight']); assert.deepEqual([...$$(r, '.st-theme')].map((t) => [...$(t, '.st-th-name').children].map(txt)), [['Midnight', 'In use'], ['Frost']]);
+  assert.equal($(r, '[data-theme-select]'), s, 'ô chọn không bị dựng lại'); assert.equal(doc.activeElement, s, 'focus ở lại ô chọn');
+  assert.equal(s.value, 'frost'); assert.equal(txt($(r, '[data-theme-sub]')), 'Obsidian winter, snowfall'); assert.equal(xemTruoc(r)[0], 'frost');
+  await chonTheme(r, 'midnight');
+  assert.deepEqual(set, ['frost', 'midnight']); assert.equal(txt($(r, '[data-theme-sub]')), 'Pure black, indigo glow'); assert.equal(xemTruoc(r)[0], 'midnight');
   JIG.setTheme = undefined; w.kho['jig-giao-dien'] = '{}';
 });
 
-test('AC-305 FR-212, F-ST5 (D-F6, M-ST19): Theme chỉ hai thẻ Midnight «Pure black, indigo glow» In use và Frost; thiếu frost.css hay lõi chưa có JIG.setTheme thì Frost Coming soon (bấm thì báo, không đổi)', async () => {
+test('AC-305 FR-212, F-ST5 (D-F6, M-ST19), D-L7: luôn có Midnight «Pure black, indigo glow» và Frost; thiếu frost.css hay lõi chưa có JIG.setTheme thì Frost là option khoá «(Coming soon)», không đổi gì', async () => {
   const { root, doc, w } = await mountJig(fx(), { hash: '#setup/appearance' });
-  assert.deepEqual([...$$(root, '.st-theme')].map((t) => [...$(t, '.st-th-name').children].map(txt)), [['Midnight', 'In use'], ['Frost', 'Coming soon']]);
-  assert.deepEqual([...$$(root, '.st-theme small')].map(txt), ['Pure black, indigo glow', 'Obsidian winter, snowfall'], 'cầu cũ không có sub: câu dự phòng của trang');
+  assert.deepEqual(dsTheme(root), [['midnight', 'Midnight', false], ['frost', 'Frost (Coming soon)', true]]);
+  assert.equal(txt($(root, '[data-theme-sub]')), 'Pure black, indigo glow', 'cầu cũ không có sub: câu dự phòng của trang');
   assert.ok(!/navy/i.test(txt(root)), 'Midnight không còn «navy» (M-K12)');
-  click($(root, '[data-theme-pick="frost"]')); await ngat();
-  assert.ok(toasts(doc).includes('Frost is on the way. Themes are a single CSS file.'));
-  assert.equal(JSON.parse(w.kho['jig-giao-dien'] || '{}').ten_theme, undefined, 'Coming soon không ghi gì');
-  // FR-167, D-41: theme khác có trong ui/theme/ cũng được liệt kê sau hai thẻ; lõi chưa có JIG.setTheme thì chưa áp được: Coming soon, không báo «Theme applied»
+  // trình duyệt không cho chọn option khoá; giá trị lạ lọt vào thì ô trả về theme đang dùng, không ghi
   const applied = () => toasts(doc).filter((x) => x === 'Theme applied').length, n0 = applied();
+  await chonTheme(root, 'frost');
+  assert.equal(JSON.parse(w.kho['jig-giao-dien'] || '{}').ten_theme, undefined, 'Coming soon không ghi gì');
+  assert.equal($(root, '[data-theme-select]').value, 'midnight'); assert.equal(applied(), n0);
+  // FR-167, D-41: theme khác có trong ui/theme/ cũng được liệt kê sau; lõi chưa có JIG.setTheme thì chưa áp được: Coming soon, không báo «Theme applied»
   const m2 = await mountJig(fx({ themes: [{ id: 'midnight', name: 'Midnight' }, { id: 'frost', name: 'Frost' }, { id: 'ocean', name: 'Ocean' }] }), { hash: '#setup/appearance' });
-  assert.deepEqual([...$$(m2.root, '.st-theme')].map((t) => txt($(t, '.st-th-name b'))), ['Midnight', 'Frost', 'Ocean']);
-  assert.equal(txt($(m2.root, '[data-theme-pick="ocean"] small')), 'ui/theme/ocean.css');
-  assert.equal($(m2.root, '[data-theme-pick="frost"]').getAttribute('aria-disabled'), 'true', 'có tệp frost.css vẫn chưa áp được');
-  click($(m2.root, '[data-theme-pick="ocean"]')); await ngat();
-  assert.equal(applied(), n0, 'không báo Theme applied khi không áp được');
+  assert.deepEqual(dsTheme(m2.root), [['midnight', 'Midnight', false], ['frost', 'Frost (Coming soon)', true], ['ocean', 'Ocean (Coming soon)', true]], 'có tệp vẫn chưa áp được');
+  await chonTheme(m2.root, 'ocean');
+  assert.equal(applied(), n0, 'không báo Theme applied khi không áp được'); assert.equal($(m2.root, '[data-theme-select]').value, 'midnight');
+  // theme lạ áp được: câu mô tả là đường tệp, không có khối tuỳ chọn, bố cục như theme khác
+  m2.JIG.setTheme = () => true;
+  const m3 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'ocean', name: 'Ocean' }] }), { hash: '#setup/appearance' });
+  await chonTheme(m3.root, 'ocean');
+  assert.equal(txt($(m3.root, '[data-theme-sub]')), 'ui/theme/ocean.css'); assert.deepEqual(hangTheme(m3.root), []); assert.deepEqual(xemTruoc(m3.root), ['ocean', '']);
+  m2.JIG.setTheme = undefined; w.kho['jig-giao-dien'] = '{}';
 });
 
-test('F-ST3 (D-F2): công tắc Snowfall ghi snow (bool) vào jig-giao-dien qua lookSet, giữ khoá khác, không gửi app; disabled kèm «Frost theme only» khi theme khác Frost, bật lại tại chỗ khi chọn Frost', async () => {
+test('F-ST3 (D-F2): công tắc Snowfall ghi snow (bool) vào jig-giao-dien qua lookSet, giữ khoá khác, không gửi app; hàng chỉ có khi đang dùng Frost (D-L7), giá trị giữ khi đổi qua lại', async () => {
   const m = fx({ themes: [{ id: 'midnight', name: 'Midnight' }, { id: 'frost', name: 'Frost' }] });
   const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
@@ -527,10 +540,10 @@ test('F-ST3 (D-F2): công tắc Snowfall ghi snow (bool) vào jig-giao-dien qua 
   const posted = []; w.webkit = { messageHandlers: { giaoDien: { postMessage: (x) => posted.push(x) } } };
   const r = (await mountJig(m, { hash: '#setup/appearance' })).root;
   const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), sw = () => $(r, '[data-snow]');
-  assert.equal(txt($(r, '[data-snow-row] b')), 'Snowfall');
-  assert.ok(sw().disabled, 'Midnight: khoá'); assert.ok(sw().checked, 'mặc định bật'); assert.ok($(r, '[data-snow-row] [data-tip="Frost theme only"]'));
-  click($(r, '[data-theme-pick="frost"]')); await ngat();
-  assert.equal(sw().disabled, false, 'Frost: mở tại chỗ'); assert.equal($(r, '[data-snow-row] [data-tip]'), null);
+  assert.equal(sw(), null, 'Midnight: không có hàng Snowfall'); assert.ok($(r, '[data-theme-opts]').hidden, 'Midnight: ẩn cả khối tuỳ chọn');
+  await chonTheme(r, 'frost');
+  assert.equal(txt($(r, '[data-snow-row] b')), 'Snowfall'); assert.ok(sw().checked, 'mặc định bật');
+  assert.equal(sw().disabled, false, 'Frost: dùng được ngay'); assert.equal($(r, '[data-snow-row] [data-tip]'), null);
   const n0 = posted.length;
   sw().checked = false; sw().onchange(); await ngat();
   assert.equal(gd().snow, false); assert.equal(gd().co, 110); assert.equal(gd().ten_theme, 'frost'); assert.ok(toasts(doc).includes('Snowfall off'));
@@ -538,8 +551,11 @@ test('F-ST3 (D-F2): công tắc Snowfall ghi snow (bool) vào jig-giao-dien qua 
   assert.equal(gd().snow, true); assert.ok(toasts(doc).includes('Snowfall on'));
   assert.equal(posted.length, n0, 'snow không gửi app (app chỉ nhận theme, co)');
   assert.equal(w.calls.filter((c) => c.m === 'POST /setup/luu').length, 0, 'không qua Save');
-  click($(r, '[data-theme-pick="midnight"]')); await ngat();
-  assert.ok(sw().disabled, 'về Midnight: khoá lại'); assert.ok(sw().checked, 'giữ giá trị đã chọn');
+  sw().checked = false; sw().onchange(); await ngat();
+  assert.deepEqual(xemTruoc(r), ['frost', 'snow dong'], 'xem trước đổi theo công tắc');
+  await chonTheme(r, 'midnight');
+  assert.equal(sw(), null, 'về Midnight: hàng biến mất'); assert.equal(gd().snow, false, 'giá trị đã chọn còn trong kho');
+  await chonTheme(r, 'frost'); assert.equal(sw().checked, false, 'quay lại Frost: giữ giá trị đã chọn');
   // mở lại ở Frost với snow=false: công tắc tắt
   w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'frost', snow: false });
   const r2 = (await mountJig(m, { hash: '#setup/appearance' })).root;
@@ -548,42 +564,40 @@ test('F-ST3 (D-F2): công tắc Snowfall ghi snow (bool) vào jig-giao-dien qua 
 });
 
 // ── AC-655 (PRD theme Storm 2026-12-15, D-S2, C-ST2, M-ST20) ──
-test('AC-655 D-S2: thẻ Storm thứ ba sau Frost «Obsidian rain, distant lightning» (cầu cũ: câu dự phòng của trang); thiếu storm.css thì Coming soon, không ghi', async () => {
-  // cầu có storm.css nhưng không gửi name/sub (cầu cũ): THEME_CARD.storm phải không làm thẻ biến mất (bẫy bộ lọc !(id in THEME_CARD) khi quên mảng ids)
-  const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
-  const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
+test('AC-655 D-S2, D-L7: Storm đứng sau Frost, Lunar New Year sau Storm (cầu cũ: tên và câu dự phòng của trang); thiếu tệp thì không liệt kê; theme lạ xếp cuối', async () => {
+  // cầu có tệp nhưng không gửi name/sub (cầu cũ): THEME_CARD phải không làm theme biến mất (bẫy bộ lọc !(id in THEME_CARD) khi quên mảng ids)
+  const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'lunar' }, { id: 'storm' }] });
+  const { w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   w.kho['jig-giao-dien'] = JSON.stringify({ co: 110, snow: false });
   const set = []; JIG.setTheme = (id) => { set.push(id); const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
   const r = (await mountJig(m, { hash: '#setup/appearance' })).root;
-  assert.deepEqual([...$$(r, '.st-theme')].map((t) => t.dataset.themePick), ['midnight', 'frost', 'storm'], 'thứ tự midnight, frost, storm; storm đúng một lần');
-  assert.deepEqual([...$$(r, '.st-theme small')].map(txt), ['Pure black, indigo glow', 'Obsidian winter, snowfall', 'Obsidian rain, distant lightning']);
-  assert.equal(txt($(r, '[data-theme-pick="storm"] .st-th-name b')), 'Storm');
-  assert.ok($(r, '[data-theme-pick="storm"]').classList.contains('st-th-storm'), 'lớp trang trí .st-th-storm của setup.css');
-  assert.equal($(r, '[data-theme-pick="storm"]').getAttribute('aria-disabled'), null, 'có storm.css và JIG.setTheme: chọn được');
-  const pane = $(r, '.st-pane');
-  click($(r, '[data-theme-pick="storm"]')); await ngat();
-  assert.deepEqual(set, ['storm']);
+  assert.deepEqual(dsTheme(r), [['midnight', 'Midnight', false], ['frost', 'Frost', false], ['storm', 'Storm', false], ['lunar', 'Lunar New Year', false]], 'thứ tự cố định, mỗi theme một lần');
+  const pane = $(r, '.st-pane'), cau = {};
+  for (const id of ['midnight', 'frost', 'storm', 'lunar']) {
+    await chonTheme(r, id); cau[id] = txt($(r, '[data-theme-sub]'));
+    assert.ok($(r, `.st-th-prev.st-th-${id}`), `lớp trang trí .st-th-${id} của setup.css`);
+  }
+  assert.deepEqual(cau, { midnight: 'Pure black, indigo glow', frost: 'Obsidian winter, snowfall', storm: 'Obsidian rain, distant lightning', lunar: 'Obsidian Tết, peach blossom and fireworks' });
+  assert.deepEqual(set, ['midnight', 'frost', 'storm', 'lunar']); assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
+  await chonTheme(r, 'storm');
   const gd = JSON.parse(w.kho['jig-giao-dien']);
   assert.equal(gd.ten_theme, 'storm'); assert.equal(gd.co, 110); assert.equal(gd.snow, false, 'lookSet giữ khoá khác');
-  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
-  assert.deepEqual([...$$(r, '.st-theme')].map((t) => [...$(t, '.st-th-name').children].map(txt)), [['Midnight'], ['Frost'], ['Storm', 'In use']]);
-  assert.ok($(r, '[data-snow]').disabled, 'Snowfall vẫn khoá ở Storm (D-S12)');
-  // mở lại: Storm vẫn In use
+  // mở lại: Storm vẫn là theme đang dùng
   const r2 = (await mountJig(m, { hash: '#setup/appearance' })).root;
-  assert.ok($(r2, '[data-theme-pick="storm"]').classList.contains('on'));
-  // thiếu storm.css (cầu không liệt kê): không có thẻ Storm để chọn (Storm phái sinh của frost, không có thẻ Coming soon; hai thẻ của F-ST5 giữ nguyên)
+  assert.equal($(r2, '[data-theme-select]').value, 'storm');
+  // thiếu storm.css, lunar.css (cầu không liệt kê): không có trong ô chọn, cũng không Coming soon (phái sinh của frost; hai theme của F-ST5 giữ nguyên)
   w.kho['jig-giao-dien'] = '{}';
   const m3 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'frost' }] }), { hash: '#setup/appearance' });
-  assert.equal($(m3.root, '[data-theme-pick="storm"]'), null);
-  assert.deepEqual([...$$(m3.root, '.st-theme')].map((t) => t.dataset.themePick), ['midnight', 'frost']);
-  // ten_theme 'storm' còn trong kho mà tệp đã mất: Midnight In use, không thẻ Storm
-  w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'storm' });
-  const m4 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'frost' }] }), { hash: '#setup/appearance' });
-  assert.ok($(m4.root, '[data-theme-pick="midnight"]').classList.contains('on'));
-  // theme lạ xếp sau storm
-  const m5 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'aqua' }, { id: 'frost' }, { id: 'storm' }] }), { hash: '#setup/appearance' });
-  assert.deepEqual([...$$(m5.root, '.st-theme')].map((t) => t.dataset.themePick), ['midnight', 'frost', 'storm', 'aqua']);
-  assert.deepEqual(set, ['storm']); void doc;
+  assert.deepEqual(dsTheme(m3.root).map((x) => x[0]), ['midnight', 'frost']);
+  // ten_theme còn trong kho mà tệp đã mất: Midnight đang dùng, không có theme đó
+  for (const id of ['storm', 'lunar']) {
+    w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: id });
+    const m4 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'frost' }] }), { hash: '#setup/appearance' });
+    assert.equal($(m4.root, '[data-theme-select]').value, 'midnight', id); assert.deepEqual(hangTheme(m4.root), []);
+  }
+  // theme lạ xếp sau lunar
+  const m5 = await mountJig(fx({ themes: [{ id: 'midnight' }, { id: 'aqua' }, { id: 'frost' }, { id: 'lunar' }, { id: 'storm' }] }), { hash: '#setup/appearance' });
+  assert.deepEqual(dsTheme(m5.root).map((x) => x[0]), ['midnight', 'frost', 'storm', 'lunar', 'aqua']);
   JIG.setTheme = undefined; w.kho['jig-giao-dien'] = '{}';
 });
 
@@ -598,20 +612,25 @@ test('AC-655 C-ST2: preview thẻ Storm gộp biến của gốc JIG_THEME.goc(s
   ] }];
   w.JIG_THEME = { goc: (id) => (id === 'storm' ? 'frost' : id) };
   w.kho['jig-giao-dien'] = '{}'; // đang ở Midnight
+  const JIG = w.JIG; JIG.setTheme = () => true;
   try {
     const r = (await mountJig(m, { hash: '#setup/appearance' })).root;
-    const st = (id) => $(r, `[data-theme-pick="${id}"] .st-th-prev`).style;
-    assert.equal(st('storm')['--bg'], '#05060A', 'nền của gốc frost, không phải #000000 của Midnight đang áp');
-    assert.equal(st('storm')['--fr-rim'], 'linear-gradient(#fff,#fff0)', 'rim Frost cho vân thẻ');
-    assert.equal(st('storm')['--st-rain'], '#C7D2FE40', 'vạch mưa từ storm.css');
-    assert.equal(st('storm')['--surface'], '#121620', 'biến của id ghi đè biến của gốc');
-    assert.equal(st('frost')['--st-rain'], undefined, 'Frost không nhận token storm');
-    assert.equal(st('midnight')['--bg'], '#000000');
+    const st = () => $(r, '.st-th-prev').style;
+    assert.equal(st()['--bg'], '#000000');
+    await chonTheme(r, 'storm');
+    assert.equal(st()['--bg'], '#05060A', 'nền của gốc frost, không phải #000000 của Midnight vừa rời');
+    assert.equal(st()['--fr-rim'], 'linear-gradient(#fff,#fff0)', 'rim Frost cho vân thẻ');
+    assert.equal(st()['--st-rain'], '#C7D2FE40', 'vạch mưa từ storm.css');
+    assert.equal(st()['--surface'], '#121620', 'biến của id ghi đè biến của gốc');
+    await chonTheme(r, 'frost');
+    assert.equal(st()['--st-rain'], undefined, 'Frost không nhận token storm, kể cả khi vừa rời Storm'); assert.equal(st()['--surface'], '#10131C');
+    await chonTheme(r, 'midnight');
+    assert.equal(st()['--bg'], '#000000'); assert.equal(st()['--fr-rim'], undefined, 'Midnight không giữ rim của Frost');
     // không có JIG_THEME (khung cũ): chỉ biến của chính id, không văng
-    delete w.JIG_THEME;
+    delete w.JIG_THEME; w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'storm' });
     const r2 = (await mountJig(m, { hash: '#setup/appearance' })).root;
-    assert.equal($(r2, '[data-theme-pick="storm"] .st-th-prev').style['--st-rain'], '#C7D2FE40');
-  } finally { delete w.JIG_THEME; delete w.document.styleSheets; }
+    assert.equal($(r2, '.st-th-prev').style['--st-rain'], '#C7D2FE40');
+  } finally { delete w.JIG_THEME; delete w.document.styleSheets; JIG.setTheme = undefined; w.kho['jig-giao-dien'] = '{}'; }
 });
 
 // ── AC-306 (FR-213) ──
@@ -1175,7 +1194,7 @@ test('AC-419 H1–H4: phần PROD theo URL (không mờ, ô token bật, tính v
 });
 
 // ── AC-661 (PRD theme Storm 2026-12-15, D-S12, M-ST20): công tắc Rain, Lightning ──
-test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc định tắt) dưới Snowfall, khoá «Storm theme only» khi theme khác Storm, mở tại chỗ khi chọn Storm; ghi rain/lightning qua lookSet, giữ khoá khác, không gửi app, không qua Save', async () => {
+test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc định tắt) chỉ có khi đang dùng Storm (D-L7); ghi rain/lightning qua lookSet, giữ khoá khác, không gửi app, không qua Save', async () => {
   const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
   const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
@@ -1183,27 +1202,21 @@ test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc địn
   const posted = []; w.webkit = { messageHandlers: { giaoDien: { postMessage: (x) => posted.push(x) } } };
   let r = (await mountJig(m, { hash: '#setup/appearance' })).root;
   const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), rain = () => $(r, '[data-rain]'), set = () => $(r, '[data-set]'), snow = () => $(r, '[data-snow]');
-  // thứ tự: Snowfall, Settled snow, Rain, Lightning (AC-671 chèn «Settled snow» ngay dưới Snowfall, D-T12); lớp và câu khớp M-ST20
-  const rows = [...$$(r, 'label.st-opt')].map((x) => txt($(x, 'b')));
-  const iS = rows.indexOf('Snowfall'); assert.deepEqual(rows.slice(iS, iS + 4), ['Snowfall', 'Settled snow', 'Rain', 'Lightning']);
+  // Midnight, Frost: không có hàng nào của Storm
+  assert.equal(rain(), null, 'Midnight: không có hàng Rain'); assert.equal(set(), null);
+  await chonTheme(r, 'frost');
+  assert.deepEqual(hangTheme(r), ['Snowfall', 'Settled snow'], 'Frost: chỉ hàng của Frost');
+  // Storm: ba hàng của mình, tại chỗ (không vẽ lại pane), không khoá; lớp và câu khớp M-ST20
+  const pane = $(r, '.st-pane');
+  await chonTheme(r, 'storm');
+  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
+  assert.deepEqual(hangTheme(r), ['Rain', 'Lightning', 'Time between strikes']); assert.equal(snow(), null, 'hàng của Frost không hiện ở Storm');
   assert.ok($(r, 'label.st-opt.st-rain[data-rain-row] input.switch[data-rain]')); assert.ok($(r, 'label.st-opt.st-lightning[data-set-row] input.switch[data-set]'));
   assert.equal(txt($(r, '[data-rain-row] small')), 'Rain falls behind the cards. Stops when Motion is Calm.');
   assert.equal(txt($(r, '[data-set-row] small')), 'Lightning flickers behind the cards now and then. Stops when Motion is Calm.');
-  // kho {}: Rain bật, Lightning tắt; Midnight khoá cả hai kèm tip
-  assert.equal(rain().checked, true, 'rain mặc định bật'); assert.equal(set().checked, false, 'lightning mặc định tắt');
-  assert.ok(rain().disabled && set().disabled, 'Midnight: khoá');
-  assert.ok($(r, '[data-rain-row] [data-tip="Storm theme only"]')); assert.ok($(r, '[data-set-row] [data-tip="Storm theme only"]'));
-  // Frost: Rain/Lightning vẫn khoá, Snowfall mở
-  click($(r, '[data-theme-pick="frost"]')); await ngat();
-  assert.ok(rain().disabled && set().disabled, 'Frost: Rain/Lightning khoá'); assert.equal(snow().disabled, false);
-  assert.ok($(r, '[data-set-row] [data-tip="Storm theme only"]'));
-  // Storm: mở tại chỗ (không vẽ lại pane), Snowfall khoá «Frost theme only»
-  const pane = $(r, '.st-pane');
-  click($(r, '[data-theme-pick="storm"]')); await ngat();
-  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
+  assert.equal(rain().checked, true, 'rain mặc định bật'); assert.equal(set().checked, false, 'lightning mặc định tắt'); assert.deepEqual(xemTruoc(r), ['storm', 'set']);
   assert.equal(rain().disabled, false); assert.equal(set().disabled, false, 'Storm: mở');
   assert.equal($(r, '[data-rain-row] [data-tip]'), null); assert.equal($(r, '[data-set-row] [data-tip]'), null);
-  assert.ok(snow().disabled); assert.ok($(r, '[data-snow-row] [data-tip="Frost theme only"]'));
   // Calm không khoá
   const calm = $(r, 'input[name="motion"][value="calm"]'); calm.checked = true; calm.onchange(); await ngat();
   assert.equal(rain().disabled, false); assert.equal(set().disabled, false, 'Calm không khoá');
@@ -1229,21 +1242,24 @@ test('AC-661 D-S12: hàng Rain (mặc định bật) và Lightning (mặc địn
   const ev = new w.CustomEvent('jig-theme', { detail: det }); // listener của các lần mount trước (ca khác) có thể ném trong DOM giả: gọi từng cái
   (w.nghe['jig-theme'] || []).slice().forEach((f) => { try { f(ev); } catch { /* mount cũ */ } }); await ngat();
   assert.equal(rain().checked, true); assert.equal(set().checked, false, 'đọc thẳng e.detail.lightning');
-  // về Midnight: khoá lại
-  click($(r, '[data-theme-pick="midnight"]')); await ngat();
-  assert.ok(rain().disabled && set().disabled); assert.ok($(r, '[data-rain-row] [data-tip="Storm theme only"]'));
+  assert.deepEqual(xemTruoc(r), ['storm', 'set'], 'xem trước đổi theo');
+  // về Midnight rồi trở lại: hàng biến mất, giá trị trong kho không mất
+  const k0 = gd(); await chonTheme(r, 'midnight');
+  assert.equal(rain(), null); assert.deepEqual({ ...gd(), ten_theme: 'storm' }, { ...k0, theme: 'dark' }, 'chỉ theme đổi');
+  await chonTheme(r, 'storm'); assert.equal(rain().checked, false); assert.equal(set().checked, true, 'quay lại Storm: đúng giá trị đã lưu');
   JIG.setTheme = undefined; w.webkit = undefined; w.kho['jig-giao-dien'] = '{}';
 });
 
 // AC-661 (D-S17): ui/theme/*.css ghép vào mọi trang ở @layer theme, thắng @layer man của Setup. Lớp hàng Setup trùng lớp trang trí của theme
 // (vd .st-set là lớp sét của shell, storm.css ẩn khi Lightning tắt / Calm / theme khác) thì hàng biến mất. Kiểm tĩnh vì DOM giả không chạy CSS.
-test('AC-661 D-S17: lớp hàng .st-opt của Setup (Snowfall, Rain, Lightning, Time between strikes) không trùng lớp nào ui/theme/*.css nhắm tới; hàng Lightning mang .st-lightning, không .st-set', async () => {
+test('AC-661 D-S17: lớp hàng .st-opt và khung xem trước của Setup không trùng lớp nào ui/theme/*.css nhắm tới; hàng Lightning mang .st-lightning, không .st-set', async () => {
   const fs = require('node:fs'), path = require('node:path'), G = path.resolve(__dirname, '..'), R = path.resolve(G, '../..');
   const js = fs.readFileSync(path.join(G, 'trang/setup.js'), 'utf8');
   const lop = new Set();
   for (const m of js.matchAll(/class="st-opt ([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => c && lop.add(c));
-  for (const m of js.matchAll(/stormRow\('([^']+)'/g)) lop.add(m[1]);
-  for (const c of ['st-snow', 'st-rain', 'st-lightning', 'st-set-gap']) assert.ok(lop.has(c), `thu được lớp hàng ${c}`);
+  for (const m of js.matchAll(/optRow\('([^']+)'/g)) lop.add(m[1]);
+  for (const m of js.matchAll(/\bst-(?:pv|look|nghi|th)-[a-z]+/g)) lop.add(m[0]); // D-L7: khung xem trước, khối nhắc nghỉ
+  for (const c of ['st-snow', 'st-dong', 'st-rain', 'st-lightning', 'st-set-gap', 'st-tuy', 'st-pv-rain', 'st-pv-hoa']) assert.ok(lop.has(c), `thu được lớp hàng ${c}`);
   assert.ok(!lop.has('st-set'), 'falsifier: hàng Lightning còn lớp st-set (lớp sét của shell)');
   const T = path.join(R, 'ui/theme'), css = fs.readdirSync(T).filter((f) => f.endsWith('.css'));
   assert.ok(css.includes('storm.css'), 'có ui/theme/storm.css');
@@ -1253,18 +1269,17 @@ test('AC-661 D-S17: lớp hàng .st-opt của Setup (Snowfall, Rain, Lightning, 
     for (const c of lop) if (new RegExp(`\\.${c}(?![\\w-])`).test(src)) trung.push(`${f}: .${c}`);
   }
   assert.deepEqual(trung, [], 'falsifier: theme CSS nhắm lớp hàng Setup (vd storm.css .st-set display:none làm hàng Lightning cao 0)');
-  // hàng vẫn ở DOM, mang lớp mới, ở cả ba theme
+  // hàng Lightning ở Storm mang lớp mới
   const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
   const { w } = await mountJig(m, { hash: '#setup/appearance' });
-  for (const t of ['midnight', 'frost', 'storm']) {
-    w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: t, lightning: false });
-    const row = $((await mountJig(m, { hash: '#setup/appearance' })).root, '[data-set-row]');
-    assert.ok(row && /\bst-lightning\b/.test(row.className) && !/\bst-set\b/.test(row.className), `${t}: hàng Lightning .st-lightning`);
-  }
+  w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'storm', lightning: false });
+  const row = $((await mountJig(m, { hash: '#setup/appearance' })).root, '[data-set-row]');
+  assert.ok(row && /\bst-lightning\b/.test(row.className) && !/\bst-set\b/.test(row.className), 'hàng Lightning .st-lightning');
+  w.kho['jig-giao-dien'] = '{}';
 });
 
 // ── AC-671 (PRD Frost tuyết đọng 2026-12-15, D-T12, FR-309, M-ST21): công tắc Settled snow ──
-test('AC-671 D-T12: hàng «Settled snow» ngay sau Snowfall (mặc định tắt, chỉ true mới bật); khoá «Frost theme only» rồi «Turn on Snowfall first»; tắt Snowfall trong trang thì khoá tại chỗ; ghi snow_dong qua lookSet, giữ khoá khác, không gửi app, không qua Save; cập nhật qua jig-theme; hàng còn khi đổi theme', async () => {
+test('AC-671 D-T12: hàng «Settled snow» ngay sau Snowfall (mặc định tắt, chỉ true mới bật); chỉ có khi đang dùng Frost (D-L7); Snowfall tắt thì khoá tại chỗ «Turn on Snowfall first»; ghi snow_dong qua lookSet, giữ khoá khác, không gửi app, không qua Save; cập nhật qua jig-theme; giá trị giữ khi đổi theme', async () => {
   const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
   const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
@@ -1273,22 +1288,16 @@ test('AC-671 D-T12: hàng «Settled snow» ngay sau Snowfall (mặc định tắ
   let r = (await mountJig(m, { hash: '#setup/appearance' })).root;
   const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), dong = () => $(r, '[data-dong]'), snow = () => $(r, '[data-snow]');
   const tip = () => { const t = $(r, '[data-dong-row] [data-tipw]'); return t ? t.getAttribute('data-tip') : 'không có data-tipw'; };
-  // thứ tự: Snowfall, Settled snow, Rain, Lightning; anatomy và câu khớp M-ST21
-  const rows = [...$$(r, 'label.st-opt')].map((x) => txt($(x, 'b')));
-  const iS = rows.indexOf('Snowfall'); assert.deepEqual(rows.slice(iS, iS + 4), ['Snowfall', 'Settled snow', 'Rain', 'Lightning'], 'ngay sau Snowfall');
+  // Midnight, Storm: không có hàng
+  assert.equal(dong(), null, 'Midnight: không có hàng'); await chonTheme(r, 'storm'); assert.equal(dong(), null, 'Storm: không có hàng');
+  // Frost: ngay sau Snowfall; anatomy và câu khớp M-ST21; kho {}: tắt (trùng gdSua của AC-670), mở vì Snowfall mặc định bật
+  const pane = $(r, '.st-pane');
+  await chonTheme(r, 'frost');
+  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane'); assert.deepEqual(hangTheme(r), ['Snowfall', 'Settled snow'], 'ngay sau Snowfall');
   assert.ok($(r, 'label.st-opt.st-dong[data-dong-row] input.switch[data-dong]'));
   assert.equal(dong().getAttribute('aria-label'), 'Settled snow');
   assert.equal(txt($(r, '[data-dong-row] small')), 'Snow builds up along the bottom edge over 15 minutes. Stops when Motion is Calm.');
-  // kho {}: tắt (trùng gdSua của AC-670); Midnight khoá «Frost theme only»
-  assert.equal(dong().checked, false, 'mặc định tắt'); assert.ok(dong().disabled, 'Midnight: khoá'); assert.equal(tip(), 'Frost theme only');
-  // Storm: vẫn khoá, tip theme trước
-  click($(r, '[data-theme-pick="storm"]')); await ngat();
-  assert.ok(dong().disabled, 'Storm: khoá'); assert.equal(tip(), 'Frost theme only');
-  // Frost + Snowfall bật (mặc định): mở tại chỗ, không vẽ lại pane
-  const pane = $(r, '.st-pane');
-  click($(r, '[data-theme-pick="frost"]')); await ngat();
-  assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
-  assert.equal(dong().disabled, false, 'Frost + Snowfall: mở'); assert.equal(tip(), null);
+  assert.equal(dong().checked, false, 'mặc định tắt'); assert.equal(dong().disabled, false, 'Frost + Snowfall: mở'); assert.equal(tip(), null);
   // tắt Snowfall ngay trong Setup: khoá tại chỗ, «Turn on Snowfall first»; bật lại thì mở
   snow().checked = false; snow().onchange(); await ngat();
   assert.equal($(r, '.st-pane'), pane); assert.ok(dong().disabled, 'Snowfall tắt: khoá tại chỗ'); assert.equal(tip(), 'Turn on Snowfall first');
@@ -1308,17 +1317,14 @@ test('AC-671 D-T12: hàng «Settled snow» ngay sau Snowfall (mặc định tắ
   assert.equal(gd().snow_dong, false); assert.ok(toasts(doc).includes('Settled snow off'));
   assert.equal(posted.length, n0, 'snow_dong không gửi app');
   assert.equal(w.calls.filter((c) => c.m === 'POST /setup/luu').length, 0, 'không qua Save');
-  // đổi theme: hàng còn, khoá lại, giữ giá trị
+  // đổi theme: hàng biến mất, giá trị giữ
   dong().checked = true; dong().onchange(); await ngat();
-  click($(r, '[data-theme-pick="midnight"]')); await ngat();
-  assert.ok($(r, '[data-dong-row]'), 'hàng còn khi đổi theme'); assert.ok(dong().disabled); assert.equal(dong().checked, true, 'giữ giá trị đã chọn'); assert.equal(tip(), 'Frost theme only');
-  // mount lại: giá trị không phải true thì tắt; theme ≠ frost và Snowfall tắt thì tip theme trước
+  await chonTheme(r, 'midnight'); assert.equal(dong(), null); assert.equal(gd().snow_dong, true, 'giữ giá trị đã chọn');
+  await chonTheme(r, 'frost'); assert.equal(dong().checked, true, 'quay lại Frost: đúng giá trị');
+  // mount lại: giá trị không phải true thì tắt; Snowfall tắt thì khoá
   w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'frost', snow_dong: 1 });
   r = (await mountJig(m, { hash: '#setup/appearance' })).root;
   assert.equal(dong().checked, false, 'snow_dong 1 không phải true'); assert.equal(dong().disabled, false);
-  w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'midnight', snow: false, snow_dong: true });
-  r = (await mountJig(m, { hash: '#setup/appearance' })).root;
-  assert.equal(dong().checked, true); assert.equal(tip(), 'Frost theme only', 'tip theme trước Snowfall');
   w.kho['jig-giao-dien'] = JSON.stringify({ ten_theme: 'frost', snow: false, snow_dong: true });
   r = (await mountJig(m, { hash: '#setup/appearance' })).root;
   assert.equal(dong().checked, true); assert.ok(dong().disabled); assert.equal(tip(), 'Turn on Snowfall first');
@@ -1335,7 +1341,7 @@ test('AC-671 D-T12: hàng «Settled snow» ngay sau Snowfall (mặc định tắ
 });
 
 // ── AC-662 (PRD theme Storm 2026-12-15, D-S5, D-S16, M-ST20): giây giữa hai cú sét ──
-test('AC-662 D-S5: hàng «Time between strikes» dưới Lightning, ô «Every [25] to [60] seconds»; ghi khi change, làm tròn, kẹp 5–600, min > max đổi chỗ, rỗng/«abc» không ghi; khoá khi theme ≠ Storm hoặc Lightning tắt; cập nhật tại chỗ qua jig-theme', async () => {
+test('AC-662 D-S5: hàng «Time between strikes» dưới Lightning, ô «Every [25] to [60] seconds»; ghi khi change, làm tròn, kẹp 5–600, min > max đổi chỗ, rỗng/«abc» không ghi; chỉ có khi đang dùng Storm (D-L7), khoá khi Lightning tắt; cập nhật tại chỗ qua jig-theme', async () => {
   const m = fx({ themes: [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }] });
   const { doc, w, JIG } = await mountJig(m, { hash: '#setup/appearance' });
   JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
@@ -1345,7 +1351,8 @@ test('AC-662 D-S5: hàng «Time between strikes» dưới Lightning, ô «Every 
   const gd = () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), lo = () => $(r, '[data-gap="set_min"]'), hi = () => $(r, '[data-gap="set_max"]'), set = () => $(r, '[data-set]');
   const tip = () => { const t = $(r, '[data-set-gap] [data-tipw]'); return t ? t.getAttribute('data-tip') : 'không có data-tipw'; };
   const put = async (i, v) => { i.value = v; i.onchange(); await ngat(); };
-  // anatomy và câu chữ khớp M-ST20; hàng nằm ngay sau Lightning
+  // Midnight: không có hàng. Storm: anatomy và câu chữ khớp M-ST20; hàng nằm ngay sau Lightning
+  assert.equal(lo(), null, 'Midnight: không có hàng'); await chonTheme(r, 'storm');
   const row = $(r, 'div.st-opt.st-set-gap[data-set-gap]'); assert.ok(row, 'có div.st-opt.st-set-gap[data-set-gap]');
   assert.equal(row.previousElementSibling && row.previousElementSibling.getAttribute('data-set-row') !== null, true, 'ngay dưới Lightning');
   assert.equal(txt($(row, 'b')), 'Time between strikes');
@@ -1355,11 +1362,8 @@ test('AC-662 D-S5: hàng «Time between strikes» dưới Lightning, ô «Every 
     assert.ok(i.matches ? i.matches('input.input') : i.classList.contains('input'));
     assert.deepEqual(['type', 'min', 'max', 'step'].map((a) => i.getAttribute(a)), ['number', '5', '600', '1']);
   }
-  // kho {}: 25/60; Midnight khoá «Storm theme only»
+  // kho {}: 25/60; Storm nhưng Lightning tắt: khoá
   assert.equal(lo().value, '25'); assert.equal(hi().value, '60');
-  assert.ok(lo().disabled && hi().disabled, 'Midnight: khoá'); assert.equal(tip(), 'Storm theme only');
-  // Storm nhưng Lightning tắt: vẫn khoá, tip khác
-  click($(r, '[data-theme-pick="storm"]')); await ngat();
   assert.ok(lo().disabled && hi().disabled, 'Lightning tắt: khoá'); assert.equal(tip(), 'Turn on Lightning first');
   // bật Lightning: mở tại chỗ
   const pane = $(r, '.st-pane');
@@ -1407,8 +1411,125 @@ test('AC-662 D-S5: hàng «Time between strikes» dưới Lightning, ô «Every 
   const ev = new w.CustomEvent('jig-theme', { detail: det });
   (w.nghe['jig-theme'] || []).slice().forEach((f) => { try { f(ev); } catch { /* mount cũ */ } }); await ngat();
   assert.equal(lo().value, '15'); assert.equal(hi().value, '45', 'đọc thẳng e.detail.set_min/set_max');
-  // về Midnight: khoá «Storm theme only»
-  click($(r, '[data-theme-pick="midnight"]')); await ngat();
-  assert.ok(lo().disabled && hi().disabled); assert.equal(tip(), 'Storm theme only');
+  // về Midnight rồi trở lại: hàng biến mất, giây đã lưu còn
+  const k2 = gd(); await chonTheme(r, 'midnight'); assert.equal(lo(), null);
+  assert.deepEqual([gd().set_min, gd().set_max], [k2.set_min, k2.set_max]); await chonTheme(r, 'storm'); assert.deepEqual([lo().value, hi().value], ['50', '200']);
   JIG.setTheme = undefined; w.webkit = undefined; w.kho['jig-giao-dien'] = '{}';
+});
+
+// ── D-L7, D-L6, C-L1..C-L5 (PRD theme Lunar 2026-12-23): một ô chọn theme, xem trước, tuỳ chọn riêng từng theme; Lunar có sáu công tắc trang trí và nhắc nghỉ ──
+const BON = [{ id: 'midnight' }, { id: 'frost' }, { id: 'storm' }, { id: 'lunar' }];
+const TET_HANG = ['Fairy lights', 'Kumquat and pine trees', 'Bánh chưng, gifts and lì xì', 'Background fireworks', 'Falling peach petals', 'Button shimmer'];
+// JIG_THEME thật của ui/theme-dau.js (chỗ duy nhất biết mặc định, C-L2), đọc kho của w
+function themeDau(w) {
+  const vm = require('node:vm'), src = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../../ui/theme-dau.js'), 'utf8').replaceAll('__THEMES__', JSON.stringify(BON.map((t) => t.id)));
+  const W = { localStorage: w.localStorage, addEventListener() {}, dispatchEvent() {}, matchMedia: () => ({ matches: false }) }, d = w.document.createElement('html');
+  vm.runInNewContext(src, { window: W, document: { documentElement: d, hidden: false }, CustomEvent: class {}, setTimeout, clearTimeout });
+  return W.JIG_THEME;
+}
+async function mountTheme(gd = {}, { dau = true } = {}) {
+  const m = fx({ themes: BON }), { w, doc, JIG } = await mountJig(m, { hash: '#setup/appearance' });
+  JIG.setTheme = (id) => { const g = JSON.parse(w.kho['jig-giao-dien'] || '{}'); g.ten_theme = id; w.kho['jig-giao-dien'] = JSON.stringify(g); return true; };
+  w.kho['jig-giao-dien'] = JSON.stringify(gd); w.nghe['jig-theme'] = [];
+  if (dau) w.JIG_THEME = themeDau(w); else delete w.JIG_THEME;
+  const { root } = await mountJig(m, { hash: '#setup/appearance' });
+  return { r: root, w, doc, gd: () => JSON.parse(w.kho['jig-giao-dien'] || '{}'), don: () => { JIG.setTheme = undefined; delete w.JIG_THEME; delete w.jigNghiThu; w.kho['jig-giao-dien'] = '{}'; },
+    phat: async (detail) => { const e = new w.CustomEvent('jig-theme', { detail }); w.nghe['jig-theme'].slice().forEach((f) => { try { f(e); } catch (x) { if (!/outerHTML/.test(x.message)) throw x; } }); await ngat(); } }; // DOM giả không gán được outerHTML (logoLai, chạy sau themeMark)
+}
+const gat = async (i, v) => { i.checked = v; i.onchange(); await ngat(); };
+const nhap = async (i, v) => { i.value = v; i.onchange(); await ngat(); };
+
+test('D-L7: tuỳ chọn chỉ hiện khi dùng theme đó (Midnight ẩn cả khối), tiêu đề khối theo theme; hàng chung ở lại «Text and motion»; đổi qua lại không mất giá trị theme khác', async () => {
+  const luu = { co: 110, snow: false, snow_dong: true, rain: false, lightning: true, set_min: 7, set_max: 9, tet: { den: false, phut: 45, loi: 'Uống nước đi' } };
+  const { r, gd, don } = await mountTheme(luu);
+  const can = { midnight: [], frost: ['Snowfall', 'Settled snow'], storm: ['Rain', 'Lightning', 'Time between strikes'], lunar: [...TET_HANG, 'Break reminder', 'Time between breaks'] };
+  const ten = { frost: 'Frost options', storm: 'Storm options', lunar: 'Lunar New Year options' };
+  for (const id of ['frost', 'storm', 'lunar', 'midnight', 'lunar', 'storm', 'frost', 'midnight']) {
+    await chonTheme(r, id);
+    assert.deepEqual(hangTheme(r), can[id], id); assert.equal($(r, '[data-theme-opts]').hidden, id === 'midnight', id);
+    assert.equal(txt($(r, '[data-theme-opts] .st-mini-h')), ten[id] || '', id); assert.equal(xemTruoc(r)[0], id);
+    assert.ok(!/theme only/i.test($(r, '.st-body').innerHTML), 'không còn hàng khoá vì theme khác');
+    const { theme, ten_theme, ...con } = gd(); assert.deepEqual(con, luu, `${id}: chỉ theme đổi`);
+  }
+  const chung = [...$$(r, '.st-card')].find((c) => txt($(c, 'h3')) === 'Text and motion');
+  assert.deepEqual([...$$(chung, '.st-opt b')].map(txt), ['Text size', 'Motion']); assert.ok($(chung, '.st-preview'), 'dòng mẫu ở lại');
+  don();
+});
+
+test('D-L7, C-L1: sáu công tắc Lunar mặc định bật, ghi lồng trong tet, giữ khoá khác của tet và của jig-giao-dien; xem trước đổi theo từng công tắc; Text size không xoá tet', async () => {
+  const { r, w, doc, gd, don } = await mountTheme({ ten_theme: 'lunar', co: 100, snow: false });
+  const sw = (k) => $(r, `[data-tet="${k}"]`), khoa = ['den', 'cay', 'qua', 'phao', 'hoa', 'nut'];
+  assert.deepEqual([...$$(r, '[data-tet-row]')].map((x) => x.dataset.tetRow), [...khoa, 'nghi']);
+  for (const [i, k] of khoa.entries()) {
+    assert.ok(sw(k).checked && !sw(k).disabled, `${k} mặc định bật`); assert.equal(sw(k).getAttribute('aria-label'), TET_HANG[i]);
+    assert.ok(txt($(r, `[data-tet-row="${k}"] small`)).length > 10, `${k} có câu mô tả`);
+  }
+  assert.deepEqual(xemTruoc(r), ['lunar', '']);
+  const pv = $(r, '[data-theme-prev]'), nut = sw('den');
+  await gat(sw('den'), false); assert.deepEqual(gd().tet, { den: false }); assert.deepEqual(xemTruoc(r), ['lunar', 'den']); assert.ok(toasts(doc).includes('Fairy lights off'));
+  await gat(sw('hoa'), false); assert.deepEqual(gd().tet, { den: false, hoa: false }, 'falsifier: ghi hoa làm mất den'); assert.deepEqual(xemTruoc(r), ['lunar', 'den hoa']);
+  await gat(sw('den'), true); assert.deepEqual(gd().tet, { den: true, hoa: false }); assert.deepEqual(xemTruoc(r), ['lunar', 'hoa']);
+  assert.equal($(r, '[data-theme-prev]'), pv, 'cùng theme: không dựng lại khung xem trước'); assert.equal(sw('den'), nut, 'công tắc không bị dựng lại, phím Space giữ focus');
+  const lg = $(r, 'input[name="size"][value="lg"]'); lg.checked = true; lg.onchange(); await ngat();
+  assert.equal(gd().co, 110); assert.deepEqual(gd().tet, { den: true, hoa: false }, 'falsifier: đổi Text size xoá tet'); assert.equal(gd().snow, false);
+  assert.equal(posts(w, '/setup/luu').length, 0, 'không qua Save');
+  don();
+});
+
+test('D-L6, C-L5: Break reminder: phút 1–240 và lời ghi khi change, giá trị sai trả về số cũ, lời rỗng về mặc định; tắt thì khoá hai ô và nút; Preview gọi top.jigNghiThu', async () => {
+  const { r, w, doc, gd, don } = await mountTheme({ ten_theme: 'lunar' });
+  const phut = () => $(r, '[data-nghi="phut"]'), loi = () => $(r, '[data-nghi="loi"]'), thu = () => $(r, '[data-nghi-thu]'), mac = w.JIG_THEME.tetMac;
+  assert.equal(phut().value, String(mac.phut)); assert.equal(loi().value, mac.loi); assert.equal(loi().getAttribute('maxlength'), '120');
+  assert.deepEqual(['type', 'min', 'max'].map((a) => phut().getAttribute(a)), ['number', '1', '240']); assert.ok($(r, `label[for="${loi().id}"]`));
+  loi().value = 'Đang gõ'; fire(loi(), 'input'); phut().value = '4'; fire(phut(), 'input'); await ngat(); assert.equal(gd().tet, undefined, 'không ghi theo từng phím');
+  await nhap(phut(), '45'); assert.equal(gd().tet.phut, 45); assert.ok(toasts(doc).includes('Break reminder every 45 min'));
+  await nhap(phut(), '12.6'); assert.equal(gd().tet.phut, 13, 'làm tròn'); assert.equal(phut().value, '13');
+  for (const v of ['', 'abc', '0', '-5', '241', '999']) { const k = w.kho['jig-giao-dien']; await nhap(phut(), v); assert.equal(w.kho['jig-giao-dien'], k, `«${v}» không ghi`); assert.equal(phut().value, '13', `«${v}» trả về số cũ`); }
+  await nhap(loi(), '  Nghỉ tay,  uống trà nhé  '); assert.equal(gd().tet.loi, 'Nghỉ tay, uống trà nhé'); assert.equal(gd().tet.phut, 13, 'giữ phút'); assert.equal(loi().value, 'Nghỉ tay, uống trà nhé');
+  await nhap(loi(), 'ă'.repeat(130)); assert.equal(gd().tet.loi.length, 120);
+  await nhap(loi(), '   '); assert.equal(w.JIG_THEME.tet().loi, mac.loi, 'rỗng: về lời mặc định'); assert.equal(loi().value, mac.loi, 'ô hiện lại lời mặc định');
+  // Enter là lưu, không xuống dòng; bộ gõ tiếng Việt đang ghép chữ thì để yên
+  loi().value = 'Đi dạo đi'; loi().onkeydown(suKien('keydown', { key: 'Enter', isComposing: true })); assert.notEqual(gd().tet.loi, 'Đi dạo đi');
+  const e = suKien('keydown', { key: 'Enter' }); loi().onkeydown(e); assert.ok(e.defaultPrevented); assert.equal(gd().tet.loi, 'Đi dạo đi');
+  // Preview: cửa sổ trên có hàm thì gọi, không có hay trả false thì nói rõ
+  click(thu()); await ngat(); assert.ok(toasts(doc).includes('The preview plays in the main Jig window.'));
+  let n = 0; w.jigNghiThu = () => { n++; return true; }; const bao = () => toasts(doc).filter((x) => x.startsWith('The preview plays')).length, t0 = bao(); click(thu()); await ngat(); assert.equal(n, 1); assert.ok(bao() <= t0, 'gọi được thì không báo gì (toast cũ có thể tự tắt giữa chừng)');
+  // tắt nhắc: khoá kèm lý do, giá trị giữ
+  await gat($(r, '[data-tet="nghi"]'), false);
+  assert.ok(phut().disabled && loi().disabled && thu().disabled); assert.equal($$(r, '[data-nghi-box] [data-tip="Turn on Break reminder first"]').length, 2); assert.equal(phut().value, '13');
+  click(thu()); assert.equal(n, 1, 'nút khoá không gọi'); assert.deepEqual([gd().tet.nghi, gd().tet.phut], [false, 13]);
+  await gat($(r, '[data-tet="nghi"]'), true); assert.ok(!phut().disabled && !loi().disabled && !thu().disabled); assert.equal($(r, '[data-nghi-box] [data-tip]'), null);
+  don();
+});
+
+test('D-L7: đổi từ cửa sổ khác hay Bảng lệnh (jig-theme): ô chọn, câu, xem trước, tuỳ chọn cập nhật tại chỗ; chữ đang gõ không bị đè; focus ở hàng vừa mất thì về ô chọn', async () => {
+  const { r, w, doc, phat, don } = await mountTheme({ ten_theme: 'frost' }), pane = $(r, '.st-pane'), s = $(r, '[data-theme-select]');
+  const ghi = (g) => { w.kho['jig-giao-dien'] = JSON.stringify(g); };
+  $(r, '[data-snow]').focus();
+  ghi({ ten_theme: 'lunar', tet: { cay: false } }); await phat({ theme: 'lunar', goc: 'frost', doi: true, tet: w.JIG_THEME.tet() });
+  assert.equal(s.value, 'lunar'); assert.equal(txt($(r, '[data-theme-sub]')), 'Obsidian Tết, peach blossom and fireworks'); assert.deepEqual(xemTruoc(r), ['lunar', 'cay']);
+  assert.equal($(r, '[data-tet="cay"]').checked, false); assert.equal(doc.activeElement, s, 'hàng Snowfall mất: focus về ô chọn'); assert.equal($(r, '.st-pane'), pane, 'không vẽ lại pane');
+  // chữ đang gõ (ô đang focus) giữ nguyên, ô khác cập nhật
+  const loi = $(r, '[data-nghi="loi"]'); loi.focus(); loi.value = 'Đang gõ dở';
+  ghi({ ten_theme: 'lunar', tet: { cay: true, qua: false, phut: 90, loi: 'Từ cửa sổ khác' } }); await phat({ theme: 'lunar', goc: 'frost', doi: false, tet: w.JIG_THEME.tet() });
+  assert.equal(loi.value, 'Đang gõ dở'); assert.equal($(r, '[data-nghi="phut"]').value, '90'); assert.deepEqual(xemTruoc(r), ['lunar', 'qua']); assert.equal($(r, '[data-tet="cay"]').checked, true);
+  ghi({ ten_theme: 'midnight' }); await phat({ theme: 'midnight', goc: 'midnight', doi: true });
+  assert.equal(s.value, 'midnight'); assert.deepEqual(hangTheme(r), []); assert.deepEqual(xemTruoc(r), ['midnight', '']);
+  don();
+});
+
+test('C-L2: ui/theme-dau.js cũ chưa có JIG_THEME.tet: trang vẫn chạy, công tắc thiếu khoá tính là bật, ghi được', async () => {
+  const { r, gd, don } = await mountTheme({ ten_theme: 'lunar', tet: { phao: false } }, { dau: false });
+  assert.deepEqual(hangTheme(r).slice(0, 6), TET_HANG); assert.equal($(r, '[data-tet="phao"]').checked, false); assert.ok($(r, '[data-tet="den"]').checked); assert.deepEqual(xemTruoc(r), ['lunar', 'phao']);
+  await gat($(r, '[data-tet="den"]'), false); assert.deepEqual(gd().tet, { phao: false, den: false });
+  await nhap($(r, '[data-nghi="phut"]'), '20'); assert.equal(gd().tet.phut, 20);
+  don();
+});
+
+test('D-L5, D-L7: khung xem trước dừng khi Calm và reduced-motion; mỗi tuỳ chọn trang trí có luật ẩn lớp của mình; chuyển động chỉ transform, opacity', () => {
+  const css = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../trang/setup.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /html\.jig-calm \.st-th-prev \*[^{]*\{animation:none!important\}/); assert.match(css, /prefers-reduced-motion:reduce\)\{\.st-th-prev \*[^{]*\{animation:none!important\}/);
+  for (const k of ['snow', 'dong', 'rain', 'set', 'den', 'cay', 'qua', 'phao', 'hoa', 'nut']) assert.match(css, new RegExp(`\\.st-th-prev\\[data-off~=${k}\\] \\.st-pv-`), k);
+  const kf = [...css.matchAll(/@keyframes (stPv\w+)\{((?:[^{}]*\{[^{}]*\})*)\}/g)]; assert.ok(kf.length >= 8, 'có keyframe của xem trước');
+  for (const [, ten, than] of kf) for (const [, p] of than.matchAll(/[{;]\s*([a-z-]+)\s*:/g)) assert.ok(['transform', 'opacity'].includes(p), `${ten}: ${p}`);
 });

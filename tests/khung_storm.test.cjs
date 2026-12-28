@@ -164,8 +164,8 @@ test('AC-654 storm dùng token frost: data-theme frost, laFrost đúng (rail ico
 
   // 3. Không màn nào phải sửa: tệp màn (trừ thẻ chọn theme ở Setup) và CSS chung không rẽ nhánh theo storm/data-troi; /ssh/tach khoá theo frost
   const lech = cayTep('man', (p) => /\.(css|js|html)$/.test(p) && !p.startsWith(path.join('man', 'setup')))
-    .concat(cayTep('ui', (p) => /\.css$/.test(p) && !p.endsWith(path.join('theme', 'storm.css'))))
-    .filter((p) => /storm|data-troi|dataset\.troi/.test(doc_(p)));
+    .concat(cayTep('ui', (p) => /\.css$/.test(p) && !['storm.css', 'lunar.css'].some((f) => p.endsWith(path.join('theme', f)))))  // tệp của chính theme phái sinh (Lunar: PRD 2026-12-23, D-L2)
+    .filter((p) => /storm|lunar|data-troi|dataset\.troi/.test(doc_(p)));
   assert.deepStrictEqual(lech, [], 'falsifier: một màn/CSS chung có luật riêng cho Storm');
   assert.match(doc_('man/ssh/trang/tach/tach.css'), /html\[data-theme="frost"\] \.sh-tach-dau/, '/ssh/tach theo bảng màu Frost');
   const khong = doc_('ui/theme/storm.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');  // khung hình 0%/100% không phải bộ chọn
@@ -264,7 +264,7 @@ test('AC-656 storm.css mưa: z 0 dưới thẻ, pointer-events none, mask như t
 
 // AC-657 (FR-305, D-S5): sét Storm ở shell. Cắt khối từ mốc AC-657 tới const hashMan, chạy trên DOM giả với t.mock.timers; setTimeout/clearTimeout bọc để đếm hẹn đang chờ.
 function khoiSet() {
-  const sh = doc_('shell.html'), a = sh.indexOf('// AC-657 (theme Storm'), b = sh.indexOf('const hashMan', a);
+  const sh = doc_('shell.html'), a = sh.indexOf('// AC-657 (theme Storm'), b = sh.indexOf('// Theme Lunar New Year', a);  // khối Tết đứng ngay sau, kiểm ở tests/khung_lunar.test.cjs
   assert.ok(a >= 0 && b > a, 'mốc khối sét trong shell.html');
   return sh.slice(a, b);
 }

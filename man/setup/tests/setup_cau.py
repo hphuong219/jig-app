@@ -75,6 +75,11 @@ try:
           and th.get("frost", {}).get("name") == "Frost" and th["frost"]["sub"] == "Obsidian winter, snowfall"
           and all({"id", "name", "sub"} <= set(t) and "navy" not in t["sub"].lower() for t in v["themes"]), v["themes"])
     # ── AC-655 (D-S2, PRD theme Storm 2026-12-15, M-ST20): ui/theme/storm.css có thì thẻ thứ ba Storm sau Frost, câu «Obsidian rain, distant lightning» ──
+    # D-L7 (PRD theme Lunar 2026-12-23): Lunar New Year sau Storm khi có ui/theme/lunar.css; thứ tự theo THEME_TEN, không theo tên tệp (lunar < storm)
+    co_lunar = (G / "ui/theme/lunar.css").is_file()
+    check("D-L7", "themes: đủ bốn theme đúng thứ tự midnight, frost, storm, lunar; Lunar New Year «Obsidian Tết, peach blossom and fireworks»; không có tệp thì không liệt kê",
+          [t["id"] for t in v["themes"]][:4] == ["midnight", "frost", "storm", *(["lunar"] if co_lunar else [])]
+          and (not co_lunar or (th["lunar"]["name"], th["lunar"]["sub"]) == ("Lunar New Year", "Obsidian Tết, peach blossom and fireworks")), v["themes"])
     check("AC-655", "themes: thứ tự midnight, frost, storm; Storm «Obsidian rain, distant lightning» (THEME_TEN, không câu dự phòng ui/theme/storm.css)",
           [t["id"] for t in v["themes"]][:3] == ["midnight", "frost", "storm"] and th.get("storm", {}).get("name") == "Storm"
           and th["storm"]["sub"] == "Obsidian rain, distant lightning", v["themes"])

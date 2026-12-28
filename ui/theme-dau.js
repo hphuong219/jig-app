@@ -7,19 +7,36 @@
    (không khi reduced-motion, Calm hay trang ẩn; Frost ↔ Storm không bật vì màu không đổi), rồi phát sự kiện window 'jig-theme' khi theme, snow, snow_dong, rain, lightning,
    set_min, set_max hay motion đổi. detail { theme, goc, snow, snow_dong, rain, lightning, set_min, set_max, motion, doi } — mọi khoá liệt kê được (AC-660, AC-670; JSON/spread đủ mười khoá).
    Cho màn (xterm SSH) và shell (tuyết, mưa, sét).
-   window.JIG_THEME = { ds, doc(), ap(g?, muot?), goc(id) }: JIG.setTheme (ui/jig.js) gọi ap ở mọi khung cùng origin. Không mã màu ở đây.
+   Theme Lunar (Tết, PRD 2026-12-23): GOC.lunar = 'frost' + data-troi="lunar", bảng màu riêng (ui/theme/lunar.css) nên vào hay ra Lunar có chuyển mượt và doi = true.
+   Tuỳ chọn ở khoá lồng jig-giao-dien.tet; JIG_THEME.tet(g?) là chỗ DUY NHẤT biết mặc định và giới hạn (C-L2). Chỉ ở Lunar: lớp trang trí đang tắt ghi ở data-tet-tat
+   («den cay qua phao hoa nut nghi»), detail của jig-theme có thêm tet, đổi khoá nào trong tet cũng phát sự kiện. Theme khác không có hai thứ này.
+   window.JIG_THEME = { ds, doc(), ap(g?, muot?), goc(id), tet(g?), tetMac }: JIG.setTheme (ui/jig.js) gọi ap ở mọi khung cùng origin. Không mã màu ở đây.
    Trang màn trong #view của shell (iframe) có thêm html.jig-trong (V2-3: nền trong suốt ở Frost). */
 (function () {
-  var T = __THEMES__, K = 'jig-giao-dien', W = window, d = document.documentElement, hen = 0, cu = null, GOC = { storm: 'frost' };
+  var T = __THEMES__, K = 'jig-giao-dien', W = window, d = document.documentElement, hen = 0, cu = null, mauCu = null, GOC = { storm: 'frost', lunar: 'frost' };
+  var TET = { den: true, cay: true, qua: true, phao: true, hoa: true, nut: true, nghi: true, phut: 30, loi: 'Làm quần quật cả năm, tết rồi, nghỉ ngơi chút đi bạn.' };
   function doc() { try { var g = JSON.parse(W.localStorage.getItem(K) || '{}'); return g && typeof g === 'object' && !Array.isArray(g) ? g : {}; } catch (e) { return {}; } }
   function id(t) { return typeof t === 'string' && T.indexOf(t) >= 0 ? t : T[0]; }
   function goc(t) { return GOC.hasOwnProperty(t) && T.indexOf(GOC[t]) >= 0 ? GOC[t] : t; }
+  function tet(g) {
+    var o = (g && typeof g === 'object' ? g : doc()).tet, r = {}, k, x;
+    o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    for (k in TET) {
+      x = o[k];
+      if (typeof TET[k] === 'boolean') r[k] = typeof x === 'boolean' ? x : TET[k];
+      else if (k === 'phut') r[k] = typeof x === 'number' && isFinite(x) ? Math.min(240, Math.max(1, Math.round(x))) : TET[k];
+      else { x = typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''; r[k] = x ? Array.from(x).slice(0, 120).join('') : TET[k]; }
+    }
+    return r;
+  }
   function giay(x, m) { return typeof x === 'number' && isFinite(x) ? Math.min(600, Math.max(5, Math.round(x))) : m; }
   function giam(g) { if (g.motion === 'calm' || document.hidden) return true; try { return W.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function ap(g, muot) {
     g = g && typeof g === 'object' ? g : doc();
     var t = id(g.ten_theme), go = goc(t), snow = g.snow !== false, dong = g.snow_dong === true, rain = g.rain !== false, lightning = g.lightning === true, motion = g.motion === 'calm' ? 'calm' : 'full';
-    var smin = giay(g.set_min, 25), smax = giay(g.set_max, 60), doi = d.getAttribute('data-theme') !== go, x;
+    var smin = giay(g.set_min, 25), smax = giay(g.set_max, 60), mau = t === 'lunar' ? t : go, te = t === 'lunar' ? tet(g) : null, tat = [], x;
+    var doi = d.getAttribute('data-theme') !== go || (mauCu !== null && mauCu !== mau);
+    mauCu = mau;
     if (smin > smax) { x = smin; smin = smax; smax = x; }
     d.classList.toggle('jig-calm', motion === 'calm'); d.classList.toggle('jig-tuyet-tat', !snow); d.classList.toggle('jig-tuyet-dong', dong);
     d.classList.toggle('jig-mua-tat', !rain); d.classList.toggle('jig-set', lightning);
@@ -28,9 +45,13 @@
       d.setAttribute('data-theme', go);
     }
     if (t !== go) d.setAttribute('data-troi', t); else if (d.removeAttribute) d.removeAttribute('data-troi');
-    var moi = [t, snow, dong, rain, lightning, smin, smax, motion].join('|');
+    if (te) for (x in te) if (te[x] === false) tat.push(x);
+    if (tat.length) d.setAttribute('data-tet-tat', tat.join(' ')); else if (d.removeAttribute) d.removeAttribute('data-tet-tat');
+    var moi = [t, snow, dong, rain, lightning, smin, smax, motion].join('|') + (te ? '|' + JSON.stringify(te) : '');
     if (cu !== null && moi !== cu) try {
-      W.dispatchEvent(new CustomEvent('jig-theme', { detail: { theme: t, goc: go, snow: snow, snow_dong: dong, rain: rain, lightning: lightning, set_min: smin, set_max: smax, motion: motion, doi: doi } }));
+      x = { theme: t, goc: go, snow: snow, snow_dong: dong, rain: rain, lightning: lightning, set_min: smin, set_max: smax, motion: motion, doi: doi };
+      if (te) x.tet = te;
+      W.dispatchEvent(new CustomEvent('jig-theme', { detail: x }));
     } catch (e) { /* trình duyệt cũ */ }
     cu = moi;
     return t;
@@ -49,5 +70,5 @@
   } catch (e) { /* không có DOM */ }
   W.addEventListener('storage', function (e) { if (e.key === K || e.key === null) ap(doc(), true); });
   W.addEventListener('jig-gd', function () { ap(doc(), true); });
-  W.JIG_THEME = { ds: T.slice(), doc: doc, ap: ap, goc: goc };
+  W.JIG_THEME = { ds: T.slice(), doc: doc, ap: ap, goc: goc, tet: tet, tetMac: tet({}) };
 })();

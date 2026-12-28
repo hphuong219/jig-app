@@ -46,10 +46,11 @@ RAIL="[...document.querySelectorAll('aside .rail > .muc')].filter(n=>!n.hidden).
   # 5: lối vào của shell (FR-104 c-gd) mở Setup › Appearance; bốn thẻ của prototype; font có ≥ 4 phông; cỡ chữ terminal theo tập prototype (D-13)
   echo "js chuyen('cai-dat');F().defaultView.moO('c-gd');[Q('.st-nav [aria-selected=true]').dataset.tab,QA('.st-pane .st-card-head h3').map(T).join(','),QA('#st-tf option').length>=4,QA('#st-ts option').map(o=>o.value).join(','),!!Q('[data-look-reset]')].join('|')"
   echo "ngu 500"; echo "chup $C/gd.png"
-  # 6: Theme (D-F6, F-ST1, M-ST19): hai thẻ; bấm Frost thì shell và mọi khung đã nạp có data-theme=frost ngay (không nạp lại), bấm Midnight thì về; báo app dark (D-26)
+  # 6: Theme (D-F6, F-ST1; PRD theme Lunar 2026-12-23, D-L7): ô chọn #st-theme đủ bốn theme; chọn Lunar, Frost thì shell và mọi khung đã nạp có data-theme=frost ngay (không nạp lại),
+  # chỉ hiện tuỳ chọn của theme đang chọn; chọn Midnight thì về; báo app dark (D-26)
   FR="[document,...[...document.querySelectorAll('main iframe, section.man iframe')].map(f=>f.contentDocument)].filter(d=>d&&d.location.href!=='about:blank').map(d=>d.documentElement.dataset.theme)"
-  THE="QA('.st-theme').map(t=>[...t.querySelector('.st-th-name').children].map(T).join(' ')).join(',')"
-  echo "js (()=>{Q('[data-theme-pick=frost]').click();const a=$THE,b=$FR.every(x=>x==='frost');Q('[data-theme-pick=midnight]').click();return [a,b,$FR.every(x=>x==='midnight'),$THE,TOAST()].join('|')})()"; echo "ngu 900"
+  THE="[...Q('#st-theme').options].map(o=>o.value).join(',')"
+  echo "js (()=>{const a=$THE;SEL('#st-theme','lunar');const l=document.documentElement.dataset.troi==='lunar'&&!!document.querySelector('.tet-nen')&&!Q('[data-snow]');SEL('#st-theme','frost');const b=$FR.every(x=>x==='frost')&&!!Q('[data-snow]')&&!document.querySelector('.tet-nen');SEL('#st-theme','midnight');return [a,l,b,$FR.every(x=>x==='midnight'),Q('#st-theme').value,TOAST()].join('|')})()"; echo "ngu 900"
   echo "js $TOI"                                                                                                 # 7
   # 8, 9: Extra large (M-ST13, 125 %): trang còn 1024 px, không tràn ngang
   echo "js CHON('size','xl')"; echo "ngu 900"; echo "js [innerWidth,document.documentElement.scrollWidth<=innerWidth,F().documentElement.scrollWidth<=F().defaultView.innerWidth].join('|')"; echo "chup $C/gd-125.png"
@@ -86,7 +87,7 @@ sed 's/^/     /' "$W/ra.txt"
 J() { grep '^js = ' "$W/ra.txt" | sed -n "${1}p" | sed 's/^js = //; s/ *$//'; }
 kiem 'mặc định: terminal Menlo 13, trang 1280' "$(echo "$(J 4)" | grep -Eq '^Menlo, monospace;13;[0-9]+\|1280$' && echo 1)" "$(J 4)"
 kiem 'lối vào c-gd mở Appearance: Theme, Text and motion, Layout, Terminal; ≥ 4 phông; cỡ 11, 12, 13, 14, 16 (D-13); có Reset to default' "$([ "$(J 5)" = 'appearance|Theme,Text and motion,Layout,Terminal|true|11,12,13,14,16|true' ] && echo 1)" "$(J 5)"
-kiem 'Theme (D-F6): hai thẻ; bấm Frost thì mọi khung Frost, Frost In use; bấm Midnight thì mọi khung về Midnight; toast Theme applied' "$(echo "$(J 6)" | grep -q '^Midnight,Frost In use|true|true|Midnight In use,Frost|.*Theme applied' && echo 1)" "$(J 6)"
+kiem 'Theme (D-L7): ô chọn bốn theme; Lunar có lớp trang trí, Frost chỉ hiện tuỳ chọn Frost, mọi khung Frost; Midnight thì mọi khung về Midnight; toast Theme applied' "$(echo "$(J 6)" | grep -q '^midnight,frost,storm,lunar|true|true|true|midnight|.*Theme applied' && echo 1)" "$(J 6)"
 kiem 'D-26: mọi khung (khung và tám màn) tối' "$([ "$(J 7)" = 111111111 ] && echo 1)" "$(J 7)"
 kiem 'Extra large: trang còn 1024 px, không tràn ngang' "$([ "$(J 9)" = '1024|true|true' ] && echo 1)" "$(J 9)"
 kiem 'Default: trang về 1280' "$([ "$(J 11)" = 1280 ] && echo 1)" "$(J 11)"

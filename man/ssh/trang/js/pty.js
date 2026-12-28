@@ -196,6 +196,15 @@ const taoXt = (h, k, tach) => {
   const x = { h, el: d, term, fit, u: k.url, tab: '', mo: false, lan: 0, loi: 0, cho: 0, dung: false, tach: !!tach };
   x.mau = JSON.stringify(mau); // bảng màu đang dùng (đổi theme so để khỏi gán thừa)
   x.ime = window.JigIme ? window.JigIme.gan(term) : null;
+  // Kéo chọn chữ khi chương trình giữ cả chuột (Claude Code), ⌘ hay Ctrl+bấm mở link http(s): app/terminal_ime.js
+  x.chuot = window.JigChuot
+    ? window.JigChuot.gan(term, {
+        mo: u => {
+          window.open(u, '_blank', 'noopener');
+          bao('Opened ' + u.split('/')[2] + ' in your browser');
+        },
+      })
+    : null;
   x.cuon = el('div', null, 'xt-cuon');
   x.cuon.hidden = true;
   d.append(x.cuon);
@@ -235,6 +244,7 @@ const boXt = h => {
   clearTimeout(x.hen);
   if (x.ws) x.ws.close();
   if (x.ime) x.ime.dispose();
+  if (x.chuot) x.chuot.dispose();
   x.theo.disconnect();
   if (x.cuonCho) cancelAnimationFrame(x.cuonCho);
   x.term.dispose();
