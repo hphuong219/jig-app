@@ -112,8 +112,108 @@ const demTim = ViewPlugin.fromClass(class {
     s.textContent = !n ? 'No results' : (i ? i + '/' : '') + (n >= DEM_TOI ? DEM_TOI + '+' : n);
   }
 });
+// AC-793: Preview Markdown dựng ngay trên trang, nên phải tự dừng trước khi làm đứng màn.
+// Regex bắt đầu bằng ^ mà khớp hỏng thì JavaScriptCore vẫn dò hết chuỗi (tệp dài thành bậc hai); cờ y cho nó dừng ở đầu. Hạn giờ kiểm ngay lúc khớp.
+// Các regex trong MD_GIU để nguyên: marked so chúng theo đúng đối tượng gốc, thay là đổi kết quả hay mất đường nhanh.
+const MD_HAN = 2000, MD_TANG = 5000, MD_VIEC = 1e8;
+let mdHet = Infinity;
+class Neo extends RegExp {
+  exec(s) { if (Date.now() > mdHet) throw new Error('Preview took too long'); this.lastIndex = 0; return super.exec(s); }
+}
+const MD_GIU = ['paragraph', 'tag', 'autolink', 'text'];
+for (const g of [marked.Lexer.rules.block.gfm, marked.Lexer.rules.inline.gfm]) {
+  for (const k in g) if (g[k].source?.[0] === '^' && !g[k].global && !MD_GIU.includes(k)) g[k] = new Neo(g[k].source, g[k].flags + 'y');
+}
+// Trình duyệt dựng cây chậm theo số thẻ đang mở nhân số thẻ, và không ngắt giữa chừng được, nên ước lượng trên chuỗi trước.
+// Không mô phỏng trình duyệt, chỉ giữ một ngăn xếp LUÔN sâu bằng hoặc hơn của nó: thẻ mở nào cũng tính, chỉ bỏ ra khi chắc chắn trình duyệt cũng đã đóng.
+// Gặp chữ viết không chuẩn thì đặt một vách không bao giờ gỡ: thẻ mở trước vách coi như còn mở mãi. Sai thì sai về phía chuyển sang Code.
+const tap = (s) => new Set(s.split(' '));
+const RONG = tap('area base br col embed hr img input link meta param source track wbr');
+const HINH = tap('svg math'), THO = tap('iframe noembed noframes noscript plaintext script style textarea title xmp'); // THO: bên trong là chữ, `<!--` ở đó không phải chú thích
+const DAM = tap('a b big code em font i nobr s small strike strong tt u'); // mở mà không đóng thì trình duyệt dựng lại ở từng đoạn sau: đắt hơn thẻ thường
+// Thẻ con của svg, math mà `/>` thật sự đóng. NHAN chứa chữ: có thẻ nằm trong nó thì không còn chắc
+const NET = tap('animate animatemotion animatetransform circle clippath defs ellipse fegaussianblur feoffset feblend fecolormatrix fecomposite feflood femerge femergenode filter g image line lineargradient marker mask metadata mfrac mover mpadded mroot mrow mspace msqrt mstyle msub msubsup msup mtable mtd mtr munder munderover path pattern polygon polyline radialgradient rect set stop switch symbol text textpath tspan use');
+const NHAN = tap('desc title style mi mn mo ms mtext');
+// Thẻ không cần đóng: mở thẻ ở khoá thì thẻ ở giá trị, nếu đang trên đỉnh, tự đóng. Không suy ra thêm khi gặp thẻ đóng: chỗ đó dễ đoán sai.
+const LI = tap('li p'), DD = tap('dd dt p'), TD = tap('td th p');
+const MO = { p: tap('p'), li: LI, dd: DD, dt: DD, td: TD, th: TD, tr: tap('tr td th p') };
+// Chỗ WebKit làm việc theo từng đôi (đo từng cặp thẻ cha, con). CHA, và thẻ có dir= (trừ ltr, rtl): thêm một con là xét lại mọi con. LAP: thêm một thẻ là xét lại mọi thẻ cùng loại đã có.
+const CHA = tap('audio bdi math object picture select video'), LAP = { audio: 8, base: 4, video: 8 };
+const CO_DIR = /[^a-z0-9-]dir[\t\n\f\r ]*=(?![\t\n\f\r ]*["']?(?:ltr|rtl))/i, CO_NAME = /[^a-z0-9-]name[\t\n\f\r ]*=/i;
+/** Ước lượng trên của việc dựng cây. vd: '<b><i>x</i></b>' → sau 2; '<br><br>' → sau 0. viec: tổng, ở từng thẻ, của độ nặng mọi thẻ đang mở. */
+function doNang(h) {
+  const the = /<(?:!--|[!?]|(\/?)([a-z][a-z0-9:-]*(?=[\t\n\f\r />]))?)/gi, het = /[\t\n\f\r /]*>/y, dong = /[\t\n\f\r ]*>/y;
+  const tt = /[\t\n\f\r /]+[^\t\n\f\r "'<>/=]+(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"<]*"|'[^'<]*'|[^\t\n\f\r "'=<>`]+))?/y;
+  const cuoi = /--!?>/g, mo = [], lap = {}; // mo: [tên, độ nặng, hinh lúc mở, số thứ tự nếu là CHA]; tên '' là vách. lap: số thẻ đã gặp theo loại LAP
+  let sau = 0, viec = 0, nang = 0, tho = 0, ho = 0, ghi = 0, hinh = false, vach = false; // tho: số thẻ THO đang mở; ho: số svg, math đang mở; hinh: chắc chắn đang ở trong hình
+  let dem = 0, cha = 0, chaTu = 0, dirCuoi; // dem: số `<` đã gặp; cha: số thẻ CHA đang mở; chaTu: tổng số thứ tự của chúng
+  const vao = (ten, n, dir) => { const tu = dir || CHA.has(ten) ? dem : 0; if (tu) { cha++; chaTu += tu; } mo.push([ten, n, hinh, tu]); nang += n; if (THO.has(ten)) tho++; if (HINH.has(ten)) ho++; if (mo.length > sau) sau = mo.length; };
+  const ra = () => { const [ten, n, cu, tu] = mo.pop(); nang -= n; if (tu) { cha--; chaTu -= tu; } if (THO.has(ten)) tho--; if (HINH.has(ten)) { ho--; hinh = hinh && cu; } };
+  // Thẻ hỏng: không biết nó kết thúc ở đâu, nên phía sau có dir= là coi như của nó, trừ khi tới dấu > kế không có dấu nháy nào
+  const chan = (i, ten) => {
+    if (dirCuoi === undefined) { dirCuoi = -1; for (const x of h.matchAll(new RegExp(CO_DIR, 'gi'))) dirCuoi = x.index; }
+    let dir = i <= dirCuoi;
+    if (dir) { const j = h.indexOf('>', i), the = j < 0 ? '"' : h.slice(i, j); if (!/["']/.test(the)) dir = CO_DIR.test(the); }
+    vach = true; hinh = false; vao('', 1, dir || CHA.has(ten));
+  };
+  for (let m; sau <= MD_TANG && viec <= MD_VIEC && (m = the.exec(h)); ) { // quá trần là dừng, khỏi tự mình chậm
+    dem++;
+    viec += nang + 1 + 8 * (cha * dem - chaTu);
+    if (!m[2]) {
+      viec += ++ghi; // WebKit thêm chú thích chậm theo số chú thích đã có
+      const i = the.lastIndex;
+      if (m[0] === '<!--' && !vach && !tho && !/^-?>/.test(h.slice(i, i + 2))) { // chú thích đúng chuẩn thì bỏ qua cả ruột
+        cuoi.lastIndex = i;
+        if (!cuoi.exec(h)) break;
+        the.lastIndex = cuoi.lastIndex; continue;
+      }
+      if (m[0] !== '<' || /[a-z]/i.test(h[i] || '')) chan(i);
+      continue;
+    }
+    const ten = m[2].toLowerCase(), dinh = () => mo.at(-1)?.[0];
+    let i = the.lastIndex;
+    if (m[1]) {
+      dong.lastIndex = i;
+      if (!dong.test(h)) { chan(i); continue; }
+      if (dinh() === ten && ten !== 'body' && ten !== 'html') ra(); // body, html: trình duyệt giữ tới hết tài liệu
+      else hinh = false;
+      continue;
+    }
+    if (LAP[ten]) viec += LAP[ten] * (lap[ten] = (lap[ten] || 0) + 1);
+    const dau = i;
+    let so = 0; // số thuộc tính
+    for (tt.lastIndex = i; tt.test(h); so++) i = tt.lastIndex;
+    het.lastIndex = i;
+    if (!het.test(h)) {
+      if (ten === 'details') viec = Infinity; // không đếm được thuộc tính của nó
+      chan(dau, ten); if (HINH.has(ten)) ho++;
+      continue;
+    }
+    the.lastIndex = het.lastIndex;
+    const chu = h.slice(dau, i), dir = CO_DIR.test(chu);
+    // details: WebKit xét từng đôi thuộc tính của nó; có name thì xét cả mọi details cùng tên
+    if (ten === 'details') { viec += so * so / 5; if (CO_NAME.test(chu)) viec += 12 * (lap.details = (lap.details || 0) + 1); }
+    const kin = h[het.lastIndex - 2] === '/' && het.lastIndex - 2 >= i;
+    if (HINH.has(ten)) { if (!kin) { vao(ten, 1, dir); hinh = !vach; } continue; }
+    if (hinh && (!(NET.has(ten) || NHAN.has(ten)) || NHAN.has(dinh()))) hinh = false;
+    if (hinh ? kin : !ho && RONG.has(ten)) continue;
+    if (MO[ten] && !ho) while (MO[ten].has(dinh())) ra();
+    vao(ten, DAM.has(ten) ? 25 + 4 * so : 1, dir);
+  }
+  return { sau, viec };
+}
 window.CM = {
-  md: (chu) => marked.parse(chu, { gfm: true }),
+  /** Markdown → HTML chưa lọc. Quá MD_HAN ms, quá MD_TANG tầng thẻ, cây quá nặng, hay marked hỏng thì ném Error; nơi gọi chuyển sang Code. */
+  md(chu) {
+    mdHet = Date.now() + MD_HAN;
+    try {
+      const h = marked.parse(chu, { gfm: true });
+      const { sau, viec } = doNang(h);
+      if (sau > MD_TANG || viec > MD_VIEC) throw new Error('Preview is nested too deeply');
+      if (Date.now() > mdHet) throw new Error('Preview took too long');
+      return h;
+    } finally { mdHet = Infinity; }
+  },
   tao({ cha, chu, ten, chiDoc, ngat, onDoi, onLuu }) {
     const kNgat = new Compartment(), kDoc = new Compartment();
     const view = new EditorView({

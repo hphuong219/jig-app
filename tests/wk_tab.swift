@@ -8,7 +8,9 @@
 //   chon <đường tuyệt đối>: câu trả lời của bảng chọn tệp kế tiếp (cần dựng với -D CHON và hàm cauHinhBangChon ghép từ khối bang-chon của main.swift).
 //   tha <đường tuyệt đối> <biểu thức ra "x,y" trong trang>: thả tệp hay thư mục vào điểm đó qua NSDraggingDestination của WKWebView (cũng cần -D CHON),
 //     pasteboard riêng, không đụng pasteboard kéo thả của máy; WebKit tự dựng dataTransfer và Entries như khi kéo từ Finder.
-//   WK_HET=<giây>: trần cả kịch bản (mặc định 120).
+//   ime <chữ>|<chữ>|…: gõ bằng bộ gõ có vùng soạn (NSTextInputClient): mỗi chữ trước là setMarkedText, chữ cuối là insertText (AC-792).
+//   chen <chữ>: insertText không vùng soạn. xoa <n>: phím Backspace n lần. Bộ gõ kiểu xoá rồi chèn lại (EVKey) là xoa rồi chen. Cần WK_KEY=1.
+//   WK_HET=<giây>: trần cả kịch bản (mặc định 120). WK_CHA=1: tự thoát khi tiến trình gọi nó đã chết (test bị giết giữa chừng không để sót cửa sổ).
 //   tab/stab/space in một dòng "focus = <mô tả phần tử đang focus>" sau mỗi phím.
 import Cocoa
 import WebKit
@@ -17,7 +19,10 @@ let URL_ = A[1], SRC = A[2], GIA = A[3]
 // App bị cấm kích hoạt (.prohibited, không giành bàn phím của Mac) nên cửa sổ không thật là key: WebKit coi trang không active, :focus và :focus-visible
 // không khớp. WK_KEY=1 thì giả key như wk_ws.swift (e2e_tab_wk đo viền focus); không đặt thì như cũ cho các e2e khác.
 let KEY_GIA = ProcessInfo.processInfo.environment["WK_KEY"] == "1"
-final class Win: NSWindow { override var canBecomeKey: Bool { true }; override var canBecomeMain: Bool { true }; override var isKeyWindow: Bool { KEY_GIA || super.isKeyWindow }; override var isMainWindow: Bool { KEY_GIA || super.isMainWindow } }
+final class Win: NSWindow { override var canBecomeKey: Bool { true }; override var canBecomeMain: Bool { true }; override var isKeyWindow: Bool { KEY_GIA || super.isKeyWindow }; override var isMainWindow: Bool { KEY_GIA || super.isMainWindow }
+  override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r } }  // không thì AppKit kéo cửa sổ có thanh tiêu đề về màn hình gần nhất
+/// Góc dưới trái nằm ngoài mọi màn hình: bên trái hợp của các màn, kể cả màn phụ ở toạ độ âm, cách 2.000 điểm.
+@MainActor func ngoaiManHinh(_ w: CGFloat) -> NSPoint { let u = NSScreen.screens.reduce(NSRect.zero) { $0.union($1.frame) }; return NSPoint(x: u.minX - w - 2000, y: u.minY) }
 let MO_TA = "(()=>{const a=document.activeElement;if(!a||a===document.body)return 'body';const t=a.tagName.toLowerCase();return t+(a.id?'#'+a.id:'')+(a.type&&t==='input'?'['+a.type+']':'')+'|'+(a.getAttribute('aria-label')||a.textContent||a.value||'').trim().slice(0,40)})()"
 final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   var win: Win!, web: WKWebView!, buoc: [String] = [], i = 0, chonURL: URL?
@@ -33,13 +38,16 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     web.uiDelegate = self
     #endif
     web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
-    win = Win(contentRect: NSRect(x: -4000, y: -4000, width: 1280, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
-    win.contentView = web; win.setFrameOrigin(NSPoint(x: -4000, y: -4000)); win.makeKeyAndOrderFront(nil); win.makeFirstResponder(web)
+    let goc = ngoaiManHinh(1280)
+    win = Win(contentRect: NSRect(origin: goc, size: NSSize(width: 1280, height: 800)), styleMask: [.titled], backing: .buffered, defer: false)
+    win.animationBehavior = .none  // hoạt ảnh mở cửa sổ lướt ngang qua màn hình thật
+    win.contentView = web; win.setFrameOrigin(goc); win.makeKeyAndOrderFront(nil); win.makeFirstResponder(web)
     print("keyboardUI full =", NSApp.isFullKeyboardAccessEnabled); fflush(stdout)
     buoc = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)!.split(separator: "\n").map(String.init)
     web.load(URLRequest(url: URL(string: URL_)!))
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { self.tiep() }
     DispatchQueue.main.asyncAfter(deadline: .now() + (Double(ProcessInfo.processInfo.environment["WK_HET"] ?? "") ?? 120)) { print("HET GIO"); exit(3) }
+    if ProcessInfo.processInfo.environment["WK_CHA"] == "1" { Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in if getppid() == 1 { exit(4) } } }
   }
   func phim(_ s: String, _ kc: UInt16, _ f: NSEvent.ModifierFlags = []) {
     for t in [NSEvent.EventType.keyDown, .keyUp] {
@@ -52,6 +60,17 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
       self.web.evaluateJavaScript(MO_TA) { v, _ in print("focus =", v ?? "nil"); fflush(stdout); self.baoFocus(con - 1, lam) }
     }
+  }
+  func ime(_ c: ArraySlice<String>) {  // 50 ms một bước: trang kịp nhận composition rồi mới tới bước sau
+    let khong = NSRange(location: NSNotFound, length: 0), o = web as! NSTextInputClient
+    guard let s = c.first else { return tiep() }
+    if c.count > 1 { o.setMarkedText(s, selectedRange: NSRange(location: (s as NSString).length, length: 0), replacementRange: khong) } else { o.insertText(s, replacementRange: khong) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.ime(c.dropFirst()) }
+  }
+  func xoa(_ con: Int) {
+    guard con > 0 else { return tiep() }
+    phim("\u{7f}", 51)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { self.xoa(con - 1) }
   }
   func cho(_ x: String, _ tu: Date, _ han: Double) {
     web.evaluateJavaScript("!!(\(x))") { v, _ in
@@ -78,6 +97,9 @@ final class D: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     case "tha": let q = x.split(separator: " ", maxSplits: 1).map(String.init); tha(URL(fileURLWithPath: q[0]), q[1])
     #endif
     case "chon": chonURL = URL(fileURLWithPath: x, isDirectory: true); print("chon", x); fflush(stdout); tiep()
+    case "ime": ime(x.split(separator: "|").map(String.init)[...])
+    case "chen": ime([x])
+    case "xoa": xoa(Int(x) ?? 1)
     case "tab": baoFocus(Int(x) ?? 1) { self.phim("\t", 48) }
     case "stab": baoFocus(1) { self.phim("\u{19}", 48, .shift) }
     case "space": baoFocus(1) { self.phim(" ", 49) }

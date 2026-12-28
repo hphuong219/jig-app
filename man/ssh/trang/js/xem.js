@@ -203,6 +203,26 @@ const xemMd = async (b, bat) => {
     b.mdf.remove();
     b.mdf = null;
   }
+  let md = '',
+    hong = false;
+  if (bat && !LA_HTML.test(b.ten)) {
+    try {
+      // AC-793: CM.md ném lỗi khi quá giờ, lồng quá sâu hay hỏng; dựng DOM thêm ở đây cũng tính vào cùng hạn 2 giây
+      const het = Date.now() + 2000,
+        d = new DOMParser().parseFromString(CM.md(b.ed.lay()), 'text/html');
+      giuLink(d);
+      if (Date.now() > het) throw new Error('Preview took too long');
+      md = d.body.innerHTML;
+    } catch (e) {
+      // ở lại Code kèm câu báo nằm trên trình soạn, không đè lên chữ; bấm Preview là thử lại, câu báo gỡ ở đầu hàm này
+      hong = true;
+      b.md = bat = false;
+      b.nhacJs = el('div', 'This file is too complex to preview. Showing the code instead.', 'goi');
+      b.nhacJs.setAttribute('role', 'status');
+      b.than.style.flexDirection = 'column';
+      b.than.prepend(b.nhacJs);
+    }
+  }
   if (bat) {
     const f = el('iframe', null, 'md');
     f.setAttribute('sandbox', '');
@@ -228,14 +248,12 @@ const xemMd = async (b, bat) => {
           }
         });
     } else {
-      const d = new DOMParser().parseFromString(CM.md(b.ed.lay()), 'text/html');
-      giuLink(d);
-      f.srcdoc = `<!doctype html><meta charset="utf-8"><style>${moCss()}</style>` + d.body.innerHTML;
+      f.srcdoc = `<!doctype html><meta charset="utf-8"><style>${moCss()}</style>` + md;
     }
     b.than.append(f);
     b.mdf = f;
   }
   b.hop.style.display = bat ? 'none' : 'flex';
   veTrang(b);
-  if (!bat) b.ed.focus();
+  if (!bat && !hong) b.ed.focus(); // tự chuyển về Code thì không giành phím của terminal
 };

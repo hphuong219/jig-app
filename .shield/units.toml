@@ -6022,7 +6022,7 @@ fr = ["FR-325"]
 round_born = 1
 chu = "jig-svc-ssh"
 title = "Preview Markdown chỉ giữ thẻ, thuộc tính, link trong danh sách cho phép; form có ô trùng tên thuộc tính DOM không làm hỏng Preview; link https target=_blank giữ target kèm rel; thẻ lạ hay form lặp tới sát 1 MB không làm treo màn"
-scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_md_loc.py", "man/ssh/tests/TESTS", "tests/wk_tab.swift"]
+scope = ["man/ssh/trang/sh.js", "man/ssh/tests/ssh_md_loc.py", "man/ssh/tests/TESTS", "tests/wk_tab.swift", "ssh_cm.js"]
 receipt_cmd = "JIG_CAN_WK=1 python3 tools/bien_lai.py AC-769 man/ssh/tests/ssh_md_loc.py"
 falsifier = "java&#9;script: còn href → đỏ; form có input childNodes làm ném lỗi, mất chữ hay còn onclick → đỏ; https target=_blank mất target → đỏ; bỏ kiểm namespace → đỏ; nhận form bằng localName → đỏ; Range dùng chung hay không gom chữ (treo màn) → đỏ; về cha sai khi hết con → đỏ; viết lại giữ hành vi → xanh"
 
@@ -6213,3 +6213,27 @@ title = "GitLab: khi GitLab cho merge mà pipeline chưa qua, nút Merge vẫn m
 scope = ["man/git/cau/mr.py", "man/git/cau/__init__.py", "man/git/trang/git.js", "man/git/tests/**"]
 receipt_cmd = "python3 tools/bien_lai.py AC-790 man/git/tests/git_midnight.test.cjs man/git/tests/mr_gop.py"
 falsifier = "khoá thêm nút khi GitLab cho merge → đỏ; pipeline chưa qua mà hộp không ghi → đỏ; câu ở sai dòng của lô → đỏ; không đọc được mà hộp im → đỏ; passed hay không có pipeline mà hộp có câu → đỏ; chữ gửi kèm khác chữ đã hiện → đỏ; hỏi cả MR đã rõ trạng thái → đỏ; tham số sai khuôn mà vẫn gọi GitLab → đỏ; viết lại hàm ghép câu → xanh"
+
+[[unit]]
+id = "AC-792"
+type = "AC"
+fr = ["FR-325"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-769"]
+title = "Gói trình soạn và Preview của màn SSH dựng từ lockfile với marked 18.4.4, commands 6.11.2, search 6.7.3, lang-java 6.0.3, lang-markdown 6.5.3, lang-yaml 6.1.4 (kèm @lezer/yaml 1.1.0), giữ view 6.43.15; Preview và trình soạn chạy như cũ trừ đổi hiển thị đã khai"
+scope = ["ssh_cm.js", "ssh_cm/entry.js", "ssh_cm/package.json", "ssh_cm/package-lock.json", "man/ssh/tests/ssh_md_loc.py", "tests/wk_tab.swift"]
+receipt_cmd = "JIG_CAN_WK=1 python3 tools/bien_lai.py AC-792 man/ssh/tests/ssh_md_loc.py"
+falsifier = "Preview tài liệu thật mất chữ hay đổi cấu trúc ngoài các đổi đã khai → đỏ; sửa rồi Save làm khác byte ngoài chỗ sửa → đỏ; gõ tiếng Việt sai chữ hay sai con trỏ → đỏ; Find By word khớp giữa từ → đỏ; số trong YAML không có màu số → đỏ; dựng lại không minify → xanh"
+
+[[unit]]
+id = "AC-793"
+type = "AC"
+fr = ["FR-325"]
+round_born = 1
+chu = "jig-svc-ssh"
+after = ["AC-769", "AC-792"]
+title = "Mở .md văn bản thường tới 1 MB thì Preview không làm đứng màn SSH; dựng và lọc quá 2 giây, thẻ lồng quá sâu hay ném lỗi thì màn sang Code kèm câu báo, giữ nguyên chữ đang sửa; bấm Preview là thử lại"
+scope = ["ssh_cm/entry.js", "ssh_cm.js", "man/ssh/trang/sh.js", "man/ssh/trang/js/xem.js", "man/ssh/tests/ssh_md_loc.py", "tests/ssh_hanh_vi.test.cjs", "tests/wk_tab.swift"]
+receipt_cmd = "JIG_CAN_WK=1 python3 tools/bien_lai.py AC-793 man/ssh/tests/ssh_md_loc.py tests/ssh_hanh_vi.test.cjs"
+falsifier = "tài liệu thật ghép tới gần 1 MB không ra Preview hay làm đứng màn → đỏ; hết hạn hay ném lỗi mà màn trống, hiện chữ null, thiếu câu báo hay nút không bấm được → đỏ; hạn không tính chung dựng và lọc → đỏ; mất chữ đang sửa hay Save sai byte → đỏ; câu báo che dải tệp đã đổi trên Host, còn lại sau Reload hay dính sang tệp khác → đỏ; vẽ lại màn mà tự dựng lại Preview → đỏ; thẻ trong chú thích, khối mã hay thẻ rỗng bị tính là lồng sâu → đỏ; đổi tên lớp, hàm nội bộ → xanh"
