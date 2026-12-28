@@ -30,7 +30,7 @@
 
 ## Đang dở
 Dạng: việc · chờ ai · từ ngày nào. Nghe trả lời («Thư của bạn» đầu lời giao) thì xoá ngay.
-- Mở màn Secrets lần nào cũng phải chờ. Lệnh đo và câu của BA đã gửi 24/12 lúc 15:58 và 15:55; mới gật đo, chưa gật sửa. Đừng tin số từ AWS giả · chờ Authority · từ 24/12
+- Mở màn Secrets lần nào cũng phải chờ. 28/12 đã đo tách bước bằng AWS giả, báo lead kèm ba lệnh đo máy thật; chưa có số thật, chưa gật sửa · chờ Authority · từ 24/12
 - Lời than 23/12 «không ra các key mới»: AC-779, AC-780 QC ĐẠT, 2.4.8 chưa ra. Hết chưa: chưa biết · chờ BA hỏi sau khi ra bản · từ 24/12
 - [AC-788] hẹn 2.4.9 · chờ Authority gật · từ 24/12
 - [2.4.9] đã hẹn: hộp dán (câu lặp ở từng dòng), ma trận sau khi đẩy, mức của key cũ ở Compare, bộ nhớ đệm trong `gia_tri_that`, các lỗi ở danh sách lead giữ · chờ lead mở AC · từ 24/12

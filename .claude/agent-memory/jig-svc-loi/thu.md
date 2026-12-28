@@ -20,6 +20,9 @@ metadata:
 - 2026-12-14 [AC-627] Kiểm ký nhanh: `./phat-hanh.sh --kiem-ky <app> [sha1]` (không dựng, không mở keychain). ⟨đọc phat-hanh.sh⟩
 - 2026-12-15 [AC-634] Typecheck app: `swiftc -typecheck -swift-version 5 -target arm64-apple-macos13.0 [-DKIEM] -F ~/.cache/jig/sparkle-2.10.1 app/main.swift`.
 - 2026-12-15 [AC-633] Header Sparkle ở ~/.cache/jig/sparkle-2.10.1/Sparkle.framework/Headers.
+- 2026-12-28 Thử nâng Sparkle không đụng Jig: app mồi ~50 dòng (SPUUserDriver tự bấm Install), bundle id riêng, khoá openssl dùng một lần, gói bằng `phat-hanh.sh --goi`, `open -g -n`. Sáu ca dưới 2 phút.
+- 2026-12-28 App mồi để lại ~/Library/Preferences/<id>.plist dù đã `defaults delete`: xoá tay đúng id mình tạo.
+- 2026-12-28 Đổi bản Sparkle: phiên bản còn viết cứng ở phat-hanh.sh và bốn tệp e2e; ba e2e bỏ qua typecheck khi thiếu thư mục đệm. ⟨đọc git grep sparkle-2⟩
 ## e2e cập nhật (tests/e2e_capnhat_mang.sh)
 - 2026-12-14 [AC-628] bien_lai chạy `.sh` bằng /bin/bash với CA=<số>; `.swift` thì ghép `// GHEP: <tệp> <khối>` rồi swiftc (AC-634). ⟨đọc bien_lai.py⟩
 - 2026-12-14 [AC-626] Ca dựng bản phát hành (vd 400) cần identity JIG_KY/ky-ten; keychain thử chỉ tạo cho ca 400, 625, 628 và GIU=1. ⟨đọc e2e_capnhat_mang.sh::can_ky⟩

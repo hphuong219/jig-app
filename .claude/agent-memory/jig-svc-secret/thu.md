@@ -23,3 +23,6 @@
 - 2026-12-24 Test trên bản chép: thiếu docs/ thì tests/jig_check.py và sm_trang.test.cjs đỏ vì thiếu tệp, không phải vì mã; chạy bản gốc cạnh bản sửa để phân biệt.
 - 2026-12-24 Đo lại từ cửa đọc env: công cụ ở ../retro-ban-goc/hoc/secret/cong-cu (ngoài repo); cua-web.py không lọc chú thích, tên lạ thì mở dòng đó ra xem.
 - 2026-12-24 Chụp hộp dán trên cầu thật, AWS giả: ../retro-ban-goc/ban-giao/AC-779-anh.cjs cùng khung QC ở nhap-qc-secret/ (Chromium headless có sẵn trên máy Linux).
+- 2026-12-28 Đo «mở màn»: đo lần đầu sau khi mở app. Quay lại màn trong cùng phiên không nạp lại khung, nên đo lần hai là đo thứ người dùng không gặp.
+- 2026-12-28 Đo thời gian: boto3 thật trong venv của Jig, AWS_ENDPOINT_URL trỏ cầu giả 127.0.0.1, HTTPS_PROXY trỏ cổng chết để không lọt ra AWS. Chạy trễ 0 rồi trễ cố định để tách phần máy và phần mạng.
+- 2026-12-28 Chạy pin thì máy tự ngủ giữa lượt đo: bọc `caffeinate -i`, tổng thời gian lạ thì xem `pmset -g log`.

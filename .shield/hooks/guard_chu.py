@@ -46,7 +46,7 @@ def chu_man(root: Path) -> set[str]:
 
 def _loi_nguoi_dung(e: dict) -> bool:
     """Tin nhắn người dùng gõ thật, không phải kết quả công cụ hay thông báo máy chèn vào."""
-    if e.get("type") != "user" or e.get("isMeta") or e.get("toolUseResult") is not None:
+    if e.get("type") != "user" or e.get("isMeta") or e.get("isCompactSummary") or e.get("toolUseResult") is not None:
         return False
     c = (e.get("message") or {}).get("content")
     if isinstance(c, str):

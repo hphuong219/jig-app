@@ -39,6 +39,9 @@
 - 2026-12-24 [AC-786] DOM giả không có MutationObserver nên keepFocus không chạy: báo mất focus oan. Đo lại trên Chromium. ⟨đọc ui/jig.js::keepFocus⟩
 - 2026-12-24 [AC-787] Đồng hồ giả: thay `module.time`, đừng vá time.sleep toàn cục (vòng chờ tiến trình con cũng đẩy đồng hồ).
 
+- 2026-12-28 [AC-792] Script giả nạp ở atDocumentStart có `const $` làm script chung của trang (cũng `$`) không chạy, test vẫn xanh: bọc script trong hàm.
+- 2026-12-28 [AC-792] Đột biến bỏ ⌘S trong trình soạn vẫn xanh vì trang tự bắt ⌘S: tương đương với người dùng, không phải thiếu ca. ⟨đọc sh.js::saveFile(curTab())⟩
+
 ## Khi dựng ca đua
 - 2026-12-21 [dua] Đua song song: điểm hẹn (Condition, Event) trong giả lập; mã cũ đỏ chắc chắn, mã vá chỉ tốn một trần. Không dùng sleep.
 - 2026-12-21 [AC-730] Khe «xong func, chưa _settle»: gán runner._settle; kiểm _flights rỗng để chắc đúng khe. ⟨đọc runner.py::_settle⟩
@@ -61,3 +64,8 @@
 - 2026-12-22 [thu] zsh: glob không khớp làm hỏng cả lệnh (dùng find); không tách từ $T (dùng ${=T}).
 - 2026-12-22 [thu] Heredoc có `${…}` bị chốt an toàn chặn nhầm: sửa tệp bằng Edit.
 - 2026-12-22 [thu] tests/duong_ghi_cau.py là cầu chờ stdin, không phải test: chạy trần là treo. ⟨đọc duong_ghi_cau.py⟩
+- 2026-12-28 [ssh_cm] Mã viết tay bắt chước trình duyệt: ngoài đọc mã, quét ngẫu nhiên trong WebKit thật và đo thời gian; quét ra ca mà đọc mã không thấy.
+- 2026-12-28 [quet] Bộ sinh ngẫu nhiên kiểu nhân rồi & 0x7fffffff trong JS bị lặp chu kỳ, quét 100 s mà nghèo mẫu. Dùng Math.imul, và nhìn xem mẫu in ra có lặp không.
+- 2026-12-28 [wk_tab] Lệnh chay đổi chữ có dấu sang dạng tách dấu: nội dung tệp tạo bằng chay thì dùng ASCII.
+- 2026-12-28 [quet] Lượt quét hết giờ mà không in gì: xem CPU của WebContent trước. Gần 0 là script của tôi hỏng (node --check trước khi chạy), không phải mẫu làm treo.
+- 2026-12-28 [quet] Trang báo tên mẫu về cầu thử bằng XHR đồng bộ TRƯỚC khi dựng thì biết đúng mẫu nào làm đứng. Tệp nháp khác nhau mỗi hoa thường sẽ ghi đè nhau trên ổ Mac.

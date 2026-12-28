@@ -17,6 +17,12 @@
 - 2026-12-24 [AC-780] Thử bộ đọc mã JS: chạy mỗi mẫu hai bản, có và không có «;»; lượt đầu chỉ thử một bản nên xanh oan.
 - 2026-12-24 [AC-780] Bộ đọc mã: cắt cụt mẫu ở mọi vị trí và biến đổi ngẫu nhiên (seed cố định) bắt văng và treo, dưới 1 phút.
 
+- 2026-12-28 [ssh_cm] Nâng gói: dựng lại từ lockfile ở bản chép (npm ci --ignore-scripts, npm run dung) mất 1,5 s, so sha256. So Preview hai bản: chuỗi thẻ và chữ trên mọi .md của repo, không chỉ đếm tệp khác.
+- 2026-12-28 [AC-792] Đột biến gói: sửa entry.js ở bản chép, esbuild ra ssh_cm.js của từng cây (cp -Rc), 4 luồng: 17 biến thể mất 95 s.
+- 2026-12-28 [AC-792] wk_tab.swift có lệnh ime, chen, xoa; cần WK_KEY=1. Con trỏ đặt bằng getSelection trên .cm-line, gõ thêm «!» rồi so byte để biết vị trí.
+- 2026-12-28 [AC-793] Thử hạn giờ không cần chờ thật: thay Date.now trong script nạp trước, chỉ cho nhảy khi hàm cần thử đang chạy. script giả bị bọc hàm nên phải gán lên window mới gọi được từ lệnh js.
+- 2026-12-28 [ssh_cm] Đo giờ regex bằng JSC của máy (JavaScriptCore.framework, Helpers/jsc), không bằng node: V8 cho số khác. Mẫu làm chậm Preview không ghi vào repo.
+
 ## Test chập chờn
 - 2026-12-23 [AC-456] Tái hiện: 32 bản song song + 24 tiến trình đốt CPU, đúng bản Node của CI; ra trong 1 phút trên Mac. Máy dùng chung thì KHÔNG đốt CPU.
 - 2026-12-23 [retro] 5 lượt xanh chưa chứng gì: test đỏ 10% vẫn qua 5 lượt với xác suất 59%. Ghi số đỏ trên số lần chạy.
@@ -31,6 +37,10 @@
 - 2026-12-21 [check] make 3.x của Mac chạy tuần tự, dừng ở test đỏ đầu: test sau nó chưa chạy. ⟨đọc Makefile::SONG_CO⟩
 
 ## Mac, Swift, WebKit, e2e
+- 2026-12-28 [pin] Máy Authority hay chạy pin: xem pmset -g batt trước; chạy tuần tự, taskpolicy -b cho lượt không đo giờ, đột biến chỉ chạy phần test liên quan (18 biến thể, 189 s, một luồng).
+- 2026-12-28 [AC-793] Đổi lớp lọc: cắt hàm cũ và mới từ hai bản sh.js, chạy cùng mẫu trong WebKit, so tập thuộc tính. 30.000 mẫu mất dưới 1 phút.
+- 2026-12-28 [cua so] wk_tab.swift nay nằm ngoài mọi màn hình; kiểm bằng CGWindowList 15 ms một lần, vì hoạt ảnh mở cửa sổ cũng lướt qua màn. WK_CHA=1: tự thoát khi test cha chết.
+- 2026-12-28 [AC-793] Test đột biến ssh_cm: 27 biến thể, 4 luồng, 191 s. Script so hai bản dựng và 800.000 mẫu ngẫu nhiên chạy bằng jsc, dưới 1 phút.
 - 2026-12-24 [tmux] TMUX_TMPDIR trỏ thư mục không có thì tmux lặng lẽ dùng socket thật ở /tmp. Tắt server thử theo đường `-S` như co_lap.py::_don.
 - 2026-12-24 [thu] Thư mục nháp đặt tên theo mã AC: nhiều phiên QC chạy cùng lúc. `export TMPDIR=…` thành dòng riêng trong script, đừng đặt ở đầu lệnh.
 - 2026-12-24 [an toàn] Dừng tiến trình theo PID mình đã mở, không lọc theo tên: lọc rộng giết cả việc khác. Phép đo dài thì ghi kết quả sau từng ca.

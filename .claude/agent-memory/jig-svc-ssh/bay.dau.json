@@ -1,9 +1,9 @@
 {
  "cc010f996517": {
-  "ngay": "2026-12-22",
-  "boi": "sh.js vẽ article.sh-md, moCss chỉ ở js/",
+  "ngay": "2026-12-28",
+  "boi": "AC-793: đọc drawEditor và mdPreview trong sh.js; vẫn vẽ article.sh-md, không qua moCss()",
   "dau": [
-   "f743f75aec35",
+   "558b373d392a",
    "d4026c1f87c7"
   ]
  },
