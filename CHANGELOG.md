@@ -6,6 +6,23 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.4.10] - 2026-12-28
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
+### Đổi
+- SSH: Preview Markdown mở nhanh hơn nhiều với tệp có danh sách dài. Tệp .md 12.000 dòng danh sách trước mất khoảng 5 giây, nay khoảng 0,7 giây (AC-793).
+- SSH: tệp .md quá phức tạp để Preview (dựng quá 2 giây, hay thẻ HTML lồng quá sâu) thì màn mở ở Code kèm câu báo. Chữ đang sửa giữ nguyên, Save như thường; bấm Preview để thử lại (AC-793).
+- SSH: trình soạn tệp và Preview Markdown dùng bản mới của các thư viện đi kèm (AC-792).
+
+### Sửa
+- SSH: Replace với «By word» trong trình soạn không còn thay nhầm phần chữ nằm giữa một từ khác (AC-792).
+
+### Còn hạn chế
+- SSH: tệp .md có danh sách rất dài (từ khoảng 17.000 dòng) vẫn có thể làm màn đứng từ một đến vài giây, dài hơn nữa thì lâu hơn. Sẽ xử lý ở bản sau (AC-793).
+- Các mục trên đã qua bộ kiểm tự động với Host giả; chưa chạy hết các bài thử trên hệ thật.
+
 ## [2.4.9] - 2026-12-25
 
 ### Cài đặt
