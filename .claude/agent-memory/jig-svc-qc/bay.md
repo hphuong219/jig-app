@@ -18,7 +18,9 @@
 - 2026-12-22 [argo_log] AC-259 đỏ khi hai lần Download rơi vào hai phút (tên theo %Y%m%d-%H%M). ⟨đọc argo_log.py::tên tệp⟩
 - 2026-12-21 [AC-717] Xanh máy này, đỏ máy kia: test viết trên Linux giả định /srv và Project thật. Dùng HOME và thư mục tạm cho cả tiến trình cha.
 - 2026-12-22 [mac] Receipt mac.py trỏ thẳng kịch bản *_wk.sh thì đỏ «T: unbound variable»: phải qua vỏ _mac.sh gọi e2e_thu.sh. ⟨đọc e2e_thu.sh⟩
-- 2026-12-24 [chập chờn] ssh_tac_vu AC-484 «xoá» đỏ 1 lượt khi chạy song song, chạy riêng xanh 3/3 ở cả HEAD; replay_song_song AC-692 đỏ khi máy tải nặng (mốc 0,2 s).
+- 2026-12-28 [hẹn giờ] Node gọi setTimeout sớm 1 ms so với Date.now (~9%), WebKit không: mã xét lại bằng Date.now thì đỏ lác đác. Đã chặn ở sh_nap.cjs; bộ nạp trang khác chưa.
+- 2026-12-28 [hẹn giờ] Ép sớm: rút 600 còn 599 vẫn xanh (Node trễ bù lại); phải chờ tới đúng hạn trừ 1 ms rồi mới gọi, khi đó đỏ 10/10.
+- 2026-12-24 [chập chờn] replay_song_song AC-692 đỏ khi máy tải nặng (mốc 0,2 s).
 - 2026-12-22 [auto] Lệnh chạy loạt node --test bị chế độ auto chặn: không lách bằng bước nhỏ; ghi «chưa chạy» và xin Authority.
 
 ## Khi viết test hay đồ giả

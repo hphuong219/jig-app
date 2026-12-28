@@ -9,3 +9,4 @@ Ghi thô sau mỗi phiên, gộp vào tệp chủ đề ở lần dựng thư vi
 - 2026-12-28 [AC-793] KIỂM vòng 3: /ssh xanh, /ssh/cu còn một mẫu, chờ lead chọn. Vòng 1 và 2 tôi chỉ thử /ssh/cu bằng DOM giả nên không thấy mẫu này sớm hơn.
 - 2026-12-28 [AC-793] Sửa kết luận sau retro: vòng 3 không phải ĐẠT cả AC, xem hai dòng AC-793 ở Đang dở. Tệp .md đã thử lấy từ repo, gói npm, Homebrew, không có tệp từ Host.
 - 2026-12-28 [2.4.10] Kiểm cuối trên 5eae659: hai e2e xanh; biên lai và shield check xem CHECK.json và báo cáo cho lead. CHANGELOG thiếu một đổi hiển thị danh sách con của Preview, đã đưa câu sửa.
+- 2026-12-28 [AC-484] Sửa chập chờn «xoá» ở sh_nap.cjs. Không test nào của màn SSH bắt được khi cổng 600 ms của nút Delete bị bỏ (đã báo lead, chưa mở việc).
