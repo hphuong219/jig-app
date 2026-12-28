@@ -53,8 +53,11 @@
 - 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: đặt config.SSH_TIMEOUT hoặc CAU_SSH_HAN. Mẫu ssh_han_phien.py, e2e_ssh_han_tach_wk.sh. ⟨đọc config.py::SSH_TIMEOUT⟩
 - 2026-12-22 [e2e] Mở bản thử của app: nạp tests/co_lap.sh trước, không thì xoá trắng nhật ký thật và chung tmux với Phiên đang mở.
 - 2026-12-22 [e2e] e2e_thu.sh: THU_NHA=1 cho Host thử nhà riêng, cổng CONG riêng mỗi bài. Chrome headless riêng, --use-mock-keychain. ⟨đọc e2e_thu.sh⟩
+- 2026-12-28 [e2e] Kiểm bộ lái wk_tab.swift: e2e_ssh_midnight_wk (CONG=8455, 100 s) cùng lúc với e2e_chon_wk (CONG=8471, 18 s, có phím thật). aws giả đứng đầu PATH, AWS_CONFIG_FILE=/dev/null, WK_CHA=1.
 
 ## Phát hành
+- 2026-12-28 [phat-hanh] Số bản 2.4.10 không vướng: Sparkle so CFBundleVersion (giờ dựng), không so chữ 2.4.x; ghi chú lấy theo «## [2.4.10]» có ngoặc. ⟨đọc build-app.sh::JIG_SO⟩
+- 2026-12-28 [check] shield check chính là make check rồi ghi CHECK.json: chạy một lượt là đủ cả hai. ⟨đọc shield.py::cmd_check⟩
 - 2026-12-23 [phat-hanh] sj_dau.py phat-hanh luôn kèm `--tu <mốc bản trước>`: mốc mặc định đang là 2.4.3 vì tiêu đề các bản sau không khớp mẫu. ⟨đọc sj_dau.py::MOC_PH⟩
 - 2026-12-22 [phat-hanh] --khong-chay ghi «xanh: bỏ qua» cho mọi AC, không phải lỗi: chạy receipt riêng. ⟨đọc sj_dau.py::buoc_xanh⟩
 - 2026-12-21 [tang] Tầng phát hành không có mục Makefile: đi qua vỏ tests/e2e_*.sh nhắc mã AC, cổng đòi biên bản mac.py xanh.

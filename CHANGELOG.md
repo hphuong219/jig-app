@@ -15,12 +15,14 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 - SSH: Preview Markdown mở nhanh hơn nhiều với tệp có danh sách dài. Tệp .md 12.000 dòng danh sách trước mất khoảng 5 giây, nay khoảng 0,7 giây (AC-793).
 - SSH: tệp .md quá phức tạp để Preview (dựng quá 2 giây, hay thẻ HTML lồng quá sâu) thì màn mở ở Code kèm câu báo. Chữ đang sửa giữ nguyên, Save như thường; bấm Preview để thử lại (AC-793).
 - SSH: trình soạn tệp và Preview Markdown dùng bản mới của các thư viện đi kèm (AC-792).
+- SSH: Preview Markdown theo chuẩn CommonMark hơn: danh sách đánh số bắt đầu khác 1, nằm ngay dưới dòng chữ của một mục gạch đầu dòng, nay hiện thành chữ thường. Thêm một dòng trống phía trên thì vẫn là danh sách (AC-792).
 
 ### Sửa
 - SSH: Replace với «By word» trong trình soạn không còn thay nhầm phần chữ nằm giữa một từ khác (AC-792).
 
 ### Còn hạn chế
 - SSH: tệp .md có danh sách rất dài (từ khoảng 17.000 dòng) vẫn có thể làm màn đứng từ một đến vài giây, dài hơn nữa thì lâu hơn. Sẽ xử lý ở bản sau (AC-793).
+- Trang SSH cũ (đường lui) chưa áp dụng đủ phần chuyển về Code; sẽ xử lý ở bản sau (AC-793).
 - Các mục trên đã qua bộ kiểm tự động với Host giả; chưa chạy hết các bài thử trên hệ thật.
 
 ## [2.4.9] - 2026-12-25
