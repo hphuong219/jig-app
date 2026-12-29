@@ -37,8 +37,8 @@ ROUTES = {
     ("GET", "/sm/ds"): lambda h, q: h._json(midnight.secrets(q1(q, "profile"), "moi" in q)),
     ("GET", "/sm/gia-tri"): lambda h, q: h._json(midnight.reveal(q1(q, "env"), q1(q, "secret"), q1(q, "field"), q1(q, "dich"))),
     ("POST", "/sm/fetch-mot"): lambda h, d: h._json(midnight.fetch(d)),
-    ("POST", "/sm/day-thu"): lambda h, d: h._json(midnight.push_plan(str(d.get("env") or ""), d.get("keys"))),  # AC-698: keys của Save and push
-    ("GET", "/sm/tep2"): lambda h, q: h._json(midnight.files()),
+    ("POST", "/sm/day-thu"): lambda h, d: h._json(midnight.push_plan(str(d.get("env") or ""), d.get("keys"), str(d.get("profile") or ""))),  # AC-698: keys của Save and push; profile: tab Secrets
+    ("GET", "/sm/khac"): lambda h, q: h._json(midnight.changes(q1(q, "env"), q1(q, "profile"), q1(q, "secret"), q1(q, "field"))),  # value cũ, mới của các field khác AWS
     ("GET", "/sm/sso"): lambda h, q: h._json(sm.sm_sso("moi" in q)),
     ("GET", "/sm/tep"): lambda h, q: h._json(sm.sm_file()),
     ("GET", "/sm/doi-chieu"): lambda h, q: h._json(sm.view_compare(q1(q, "env"), q.get("che_do", ["build"])[0])),
@@ -61,7 +61,7 @@ ROUTES = {
 }
 SCOPE = {
     ("GET", "/secret"): "page", ("GET", "/sm/sso"): "mac_get",
-    **{("GET", p): "project_get" for p in ("/sm/tep", "/sm/doi-chieu", "/sm/ma-tran", "/sm/vi-tri", "/sm/truong", "/sm/profile", "/sm/ds", "/sm/gia-tri", "/sm/tep2", "/sm/dang-nhap", "/sm/prod")},
+    **{("GET", p): "project_get" for p in ("/sm/tep", "/sm/doi-chieu", "/sm/ma-tran", "/sm/vi-tri", "/sm/truong", "/sm/profile", "/sm/ds", "/sm/gia-tri", "/sm/khac", "/sm/dang-nhap", "/sm/prod")},
     **{k: "project_post" for k in ROUTES if k[0] == "POST"},  # gồm /sm/dang-nhap, /sm/dang-nhap/huy: phiên SSO là của cả Mac nhưng mở từ màn Secrets của một Project
 }
 NEW: dict = {}

@@ -33,16 +33,16 @@ curl -s -o /dev/null --max-time 1 "$E2E_URL" || { echo "HONG cầu thử không 
 echo "window.__loi=[];addEventListener('error',e=>__loi.push(e.message));addEventListener('unhandledrejection',e=>__loi.push(String(e.reason)));" > "$W/bat.js"
 Q="document.querySelector.bind(document)"
 ROW() { echo "[...document.querySelectorAll('.sm-row[data-n]')].find(r=>r.dataset.n==='$1')"; }
-KEYS() { echo "js (()=>{$(ROW "$1").querySelector('.btn[data-a=keys]').click();return 'ok'})()"; echo "ngu 900"; }
+KEYS() { echo "js (()=>{$(ROW "$1").querySelector('.sm-keys').click();return 'ok'})()"; echo "ngu 900"; }
 KROW() { echo "$Q('.drawer [data-k=\"$1\"]')"; }
-DRAW="[$Q('.drawer-head h2').textContent,$Q('.drawer-head .muted').textContent.replace(/\\s+/g,' '),($Q('.drawer .sm-sec')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim(),[...document.querySelectorAll('.drawer [data-k]')].map(r=>r.dataset.k+'='+(r.querySelector('[data-v]')?r.querySelector('[data-v]').textContent:r.querySelector('.sm-notlocal').textContent)).join(',')].join('|')"
+DRAW="[$Q('.drawer-head h2').textContent,$Q('.drawer-head .muted').textContent.replace(/\\s+/g,' '),($Q('.drawer .sm-sec')||{textContent:''}).textContent.replace(/\\s+/g,' ').trim(),[...document.querySelectorAll('.drawer [data-k]')].map(r=>r.dataset.k+'='+(r.querySelector('[data-in]')?r.querySelector('[data-in]').value:r.querySelector('[data-v]')?r.querySelector('[data-v]').textContent:r.querySelector('.sm-notlocal').textContent)).join(',')].join('|')"
 { echo "ngu 4500"
   echo "js [$Q('.sm-pick-acct').textContent,[...document.querySelectorAll('.sm-meta .sm-envchip')].map(x=>x.textContent).join(','),$Q('.sm-meta .mono').textContent,$Q('.sm-sess-txt').textContent,[...document.querySelectorAll('.sm-ghead b')].map(b=>b.textContent).join(','),document.querySelectorAll('.sm-row[data-n]').length,$Q('.sm-scope').textContent.replace(/\\s+/g,' ').trim()].join('|')"
-  echo "js [$(ROW edu/sit/account-svc).querySelector('.sm-fetched').className+'~'+$(ROW edu/sit/account-svc).querySelector('.sm-fetched').dataset.tip,$(ROW edu/sit/billing-svc).querySelector('.sm-fetched').className+'~'+$(ROW edu/sit/billing-svc).querySelector('.sm-fetched').dataset.tip,!$(ROW edu/sit/new-svc).querySelector('.sm-fetched'),$(ROW edu/sit/account-svc).querySelector('.sm-keys').textContent].join('|')"
+  echo "js [!$Q('.sm-row .sm-fetched'),$(ROW edu/sit/account-svc).querySelector('.sm-keys').textContent].join('|')"
   echo "chup $C/smm-list.png"
   KEYS edu/sit/account-svc
   echo "js $DRAW"
-  echo "js [$(KROW DB_PASSWORD).querySelector('[data-v]').textContent,$(KROW LOG_LEVEL).querySelector('[data-v]').textContent,!$Q('.drawer [data-hold]'),$(KROW DB_PASSWORD).querySelector('[data-cv]').hidden].join('|')"
+  echo "js [$(KROW DB_PASSWORD).querySelector('[data-in]').value,$(KROW LOG_LEVEL).querySelector('[data-in]').value,!$Q('.drawer [data-hold]'),$(KROW DB_PASSWORD).querySelector('[data-cv]').hidden].join('|')"
   echo "chup $C/smm-keys.png"
   echo "js (()=>{const i=$Q('.drawer [data-kq]');i.value='log';i.oninput({target:i});return [...document.querySelectorAll('.drawer [data-k]')].filter(r=>!r.hidden).map(r=>r.dataset.k).join(',')})()"
   echo "js $Q('.drawer [data-close]').click();'ok'"; echo "ngu 500"
@@ -67,7 +67,7 @@ sed 's/^/     /' "$W/ra.txt" | sed -E 's/gia-mat-khau|INFO|DEBUG/<giá trị gi�
 J() { grep '^js = ' "$W/ra.txt" | sed -n "${1}p" | sed -e 's/^js = //' -e 's/ *$//'; }
 kiem AC-293 "thẻ profile: tên profile, env (SIT, PT, UAT theo tên nonprod), Role · Region, phiên còn ~5 giờ theo expiresAt" "$(echo "$(J 1)" | grep -Eq '^edu-nonprod\|SIT,PT,UAT\|DevOpsEngineer · ap-southeast-1\|Signed in4h 5[0-9]m left\|' && echo 1)" "$(J 1)"
 kiem AC-295 "danh sách SM của workspace (nhóm SIT, 16 secret), đếm secret của workspace khác bị ẩn" "$(echo "$(J 1)" | grep -q '|SIT|16|16 secrets of eduai · 2 of other workspaces hidden$' && echo 1)" "$(J 1)"
-kiem AC-295 "badge fetched: đủ key xanh, tệp thiếu key vàng kèm số key, chưa fetch không có badge; số key là tên key trên AWS" "$([ "$(J 2)" = 'badge ok sm-fetched~Local file is up to date|badge warn sm-fetched~Local file misses 1 key(s) — fetch again|true|3' ] && echo 1)" "$(J 2)"
+kiem AC-295 "hàng không có nhãn fetched; số key là tên key trên AWS" "$([ "$(J 2)" = 'true|3' ] && echo 1)" "$(J 2)"
 kiem AC-296 "drawer Keys: tên, profile, số key trên AWS, nguồn là tệp đã fetch" "$(echo "$(J 4)" | grep -q '^edu/sit/account-svc|profile edu-nonprod · 3 keys on AWS · updated [^|]*|Values from the local file · fetched .*Jig reads the local file, not AWS\.' && echo 1)" "$(J 4 | sed 's/gia-mat-khau/<giá trị giả>/g')"
 kiem M-SM12 "value hiện ngay từ tệp đã fetch, không nút Hold, có nút chép value" "$([ "$(J 5)" = 'gia-mat-khau|INFO|true|false' ] && echo 1)" "$(J 5 | sed 's/gia-mat-khau/<giá trị giả>/g')"
 kiem FR-203 "Filter keys lọc theo tên key" "$([ "$(J 6)" = LOG_LEVEL ] && echo 1)" "$(J 6)"

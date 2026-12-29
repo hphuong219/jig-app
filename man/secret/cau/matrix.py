@@ -84,7 +84,7 @@ def _matrix() -> dict:
     return {"env": envs, "luc": when, "hang": [{"service": r, "o": rows[r]} for r in sorted(rows)], "chua_day": pending, "nguon": source_of(rows)}
 
 
-# FR-103 vòng 3: trạng thái sau ghi, theo service. chua_day: field đã lưu vào tệp trên Mac mà chưa push (badge của Push to AWS, ô «fixed in Mac file»);
+# FR-103 vòng 3: trạng thái sau ghi, theo service. chua_day: field đã lưu vào tệp trên Mac mà chưa push (ô «fixed in Mac file»);
 # da_day: lần push (giờ, số build đang chạy lúc đó). Build mới hơn số đó = đã deploy (loaded since #n); chưa thấy build mới = ⏳ deploy to load.
 # Số build đọc từ bảng trạng thái Jenkins đã đệm (không gọi mạng ở đây). Chỉ tên field, không value.
 state_lock = threading.RLock()  # đọc-sửa-ghi của hai yêu cầu cùng lúc không mất dòng của nhau

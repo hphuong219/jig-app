@@ -45,7 +45,7 @@ CELL="$Q('[data-s=\"order-svc\"][data-e=\"UAT\"]')"
 env WK_FKA=app "$W/wk" "${E2E_URL%/}/secret" "$D" "$D/tests/wk_mt_gia.js" < "$W/kb.txt" > "$W/ra.txt" 2>&1
 sed 's/^/     /' "$W/ra.txt"
 J() { grep '^js = ' "$W/ra.txt" | sed -n "${1}p" | sed 's/^js = //; s/ *$//'; }
-kiem 'Config matrix là tab thứ ba của prototype; mở màn ở tab Secrets; cột là env' "$([ "$(J 2)" = 'Secrets,Compare envs,Config matrix,Push to AWS,Files on Mac|Config matrix|Service,SIT,UAT,PROD' ] && echo 1)" "$(J 2)"
+kiem 'Config matrix là tab thứ ba của prototype; mở màn ở tab Secrets; cột là env' "$([ "$(J 2)" = 'Secrets,Compare envs,Config matrix|Config matrix|Service,SIT,UAT,PROD' ] && echo 1)" "$(J 2)"
 kiem 'ô có chữ (data-tip) và mức: OK, missing, review, not compared yet' "$([ "$(J 3)" = 'identity-svc,OK~ok,OK~ok,not compared yet~ / order-svc,OK~ok,missing~err,not compared yet~ / pay-svc,review~warn,not compared yet~,not compared yet~' ] && echo 1)" "$(J 3)"
 kiem 'bấm ô lỗi: panel phải hiện từng phát hiện, nút Fill in Secrets và Ignore with a reason' "$(echo "$(J 5)" | grep -q '^order-svc|missing|ORD_DB_URL read by code, not in the file / ORD_REGION not set, code has no default|Fill in Secrets,Ignore with a reason$' && echo 1)" "$(J 5)"
 kiem 'Errors only (prototype): chỉ còn service có ô lỗi' "$(echo "$(J 7)" | grep -q '^order-svc,' && ! echo "$(J 7)" | grep -qE 'identity|pay-svc' && echo 1)" "$(J 7)"

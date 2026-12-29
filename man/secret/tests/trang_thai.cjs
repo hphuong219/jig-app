@@ -1,7 +1,7 @@
 // Trạng thái P4 của màn Secrets cho tests/proto/chay.cjs (PRD Jig Midnight §8: profile ok, expired, none; Sign in hai pha; danh sách nhóm và không nhóm;
-// drawer Keys ba nguồn; menu profile; hộp Fetch; bốn tab còn lại). Mỗi hàm đưa hai bên về cùng trạng thái bằng cùng một chuỗi thao tác.
+// drawer Keys ba nguồn; menu profile; hộp Fetch; hai tab còn lại). Mỗi hàm đưa hai bên về cùng trạng thái bằng cùng một chuỗi thao tác.
 // Bên app: cầu thử của do_1_1.sh không có ~/.aws/config, nên mọi đường /sm/* của khung màn được trả bằng dữ liệu SAO đúng dữ liệu giả của prototype
-// (screens/secret.js: PROFILES.eduai, mk(), hash(), cell(), Push, Files) qua page.route, rồi nạp lại iframe của màn. Chỉ dùng cho phép đo, không là dữ liệu thật.
+// (screens/secret.js: PROFILES.eduai, mk(), hash(), cell(), Push) qua page.route, rồi nạp lại iframe của màn. Chỉ dùng cho phép đo, không là dữ liệu thật.
 const H = 60;
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const KEYS = ['DATABASE_URL', 'REDIS_URL', 'JWT_PUBLIC_KEY', 'JWT_ISSUER', 'LOG_LEVEL', 'SENTRY_DSN', 'S3_BUCKET', 'OPENAI_API_KEY', 'KAFKA_BROKERS', 'HTTP_TIMEOUT_MS', 'FEATURE_FLAGS', 'SMTP_PASSWORD', 'PAYMENT_WEBHOOK_SECRET', 'CORS_ORIGINS'];
@@ -60,11 +60,6 @@ function push(env) {
   });
   return { ma: 'm', profile: p.id, env, muc };
 }
-const files = () => ({ tep: ENVS.flatMap((e, i) => [
-  { env: e.toLowerCase(), ten: `aws_secrets_${e.toLowerCase()}.json`, kind: 'current', phut: 30 + i * 200, so_key: 120 + i * 7, xoa_duoc: false },
-  { env: e.toLowerCase(), ten: `aws_secrets_${e.toLowerCase()}.backup-2026-11-2${7 - i}-0930.json`, kind: 'backup', phut: 2600 + i * 900, so_key: 118 + i * 7, xoa_duoc: true },
-]) });
-
 function reply(url, method, body) {
   const u = new URL(url), q = u.searchParams, p = u.pathname;
   if (p === '/sm/profile') return { profile: PROFILES, ws: WS, envs: ENVS };
@@ -75,7 +70,6 @@ function reply(url, method, body) {
   if (p === '/sm/ma-tran') return matrix();
   if (p === '/sm/vi-tri') return { vi_tri: Object.fromEntries(KEYS.map((x) => [x, [{ tep: 'src/config.ts', dong: (hash(x) % 90) + 10 }]])) };
   if (p === '/sm/day-thu') return push(body.env);
-  if (p === '/sm/tep2') return files();
   if (p === '/sm/gia-tri') return { gt: Object.fromEntries(KEYS.map((k) => [k, 'probe-' + k])) };
   return null;
 }
@@ -104,8 +98,9 @@ const pick = async (f, page, id) => { await f.click('[data-pick]'); await page.w
 const tab = async (f, page, id) => { await f.click(`.tabs [data-id=${id}]`); await page.waitForTimeout(1200); };
 async function keysOf(page, ben, sel) {
   const f = await setup(page, ben);
-  const row = sel === 'none' ? f.locator('.sm-row[data-n]:not(:has(.sm-fetched))').first() : f.locator(`.sm-row[data-n]:has(.sm-fetched.${sel})`).first();
-  await row.locator('[data-a=keys].btn').click(); await page.waitForTimeout(700);
+  const tt = (s) => (!s.fetched ? 'none' : s.keys.every((k) => s.fetched.keys.includes(k)) ? 'ok' : 'warn');
+  const row = f.locator(`.sm-row[data-n="${secretsIn(PROFILES[0]).own.find((s) => tt(s) === sel).name}"]`);
+  await row.locator('.sm-keys').click(); await page.waitForTimeout(700);
   return f;
 }
 
@@ -128,7 +123,4 @@ module.exports = {
   async 'cmp-bar'(page, ben) { const f = await setup(page, ben); await tab(f, page, 'env'); },
   async matrix(page, ben) { const f = await setup(page, ben); await tab(f, page, 'matrix'); },
   async 'matrix-cell'(page, ben) { const f = await setup(page, ben); await tab(f, page, 'matrix'); await f.locator('.sm-mx-c.err').first().click(); await page.waitForTimeout(700); },
-  async push(page, ben) { const f = await setup(page, ben); await tab(f, page, 'push'); },
-  async 'push-lock'(page, ben) { const f = await setup(page, ben); await tab(f, page, 'push'); await f.click('.seg [data-env=PREPROD]'); await page.waitForTimeout(1000); },
-  async files(page, ben) { const f = await setup(page, ben); await tab(f, page, 'files'); },
 };

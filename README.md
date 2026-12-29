@@ -8,7 +8,7 @@ Tách từ `factory-agent/web-client`. Màn DevOps của factory-agent (cổng 8
 | Màn | Làm được gì |
 |---|---|
 | Trigger Jenkins | Bảng trạng thái, trigger, đánh rc-tag, nâng tag chính thức, xem và approve MR, xem app Argo, lịch sử, đăng nhập Argo. Theo project đang chọn |
-| Fetch Secrets | Fetch từ AWS, đối chiếu với mã boundary, điền secret, push lên AWS, quản lý tệp |
+| Fetch Secrets | Fetch từ AWS, đối chiếu với mã boundary, điền secret, push lên AWS, mở tệp trong Finder |
 | Setup | Chọn và thêm project từ link GitLab, mã xác nhận, token GitLab và Jenkins, đăng nhập Argo, cài công cụ AWS, tạo profile SSO |
 | SSH | Host từ `~/.ssh/config`, tối đa 6 phiên, mỗi phiên tối đa 6 tab terminal, duyệt thư mục ở menu trái, sửa tệp, mở nhanh tệp, tìm trong thư mục, tải lên và tải về. Host có tmux thì chương trình trong terminal chạy tiếp khi đứt kết nối, Disconnect hay đóng app; End on Host để tắt hẳn |
 

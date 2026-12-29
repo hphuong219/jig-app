@@ -286,7 +286,7 @@ test('Set value and push dừng sau khi lưu khi field khác của service cũng
   go(modal().querySelector('[data-sv]'), 'postgres://x'); go(modal().querySelector('[data-gate]'), 'SIT');
   bam(nutCuoi()); await ngat(80);
   assert.strictEqual(sau('/sm/day').length, n, 'không push');
-  assert.match($('[data-fmsg]').textContent, /Saved to the file, not pushed: other fields of assignment-practice also differ from AWS \(REDIS_URL, LOG_LEVEL\)\. Review them in Push to AWS\./);
+  assert.match($('[data-fmsg]').textContent, /Saved to the file, not pushed: other fields of assignment-practice also differ from AWS \(REDIS_URL, LOG_LEVEL\)\. Review them on the Secrets tab\./);
 });
 
 test('Compare with code: chọn main, chạy một lượt, bảng theo service (nhãn repo, lỗi kéo mã), ô đếm, kiểm chéo, chi tiết nhóm, Ignore', async () => {

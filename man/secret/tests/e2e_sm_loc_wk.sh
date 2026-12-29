@@ -1,13 +1,12 @@
 #!/bin/bash
-# e2e_sm_loc_wk.sh — AC-339, AC-340, AC-341 (FR-222), AC-351 (FR-227): bộ chọn env chung của màn Secrets, tab Secrets, Config matrix và Files, trên WebKit thật với cầu thử thật (tests/e2e_ws_cau.sh).
+# e2e_sm_loc_wk.sh — AC-339, AC-340 (FR-222), AC-351 (FR-227): bộ chọn env chung của màn Secrets, tab Secrets và Config matrix, trên WebKit thật với cầu thử thật (tests/e2e_ws_cau.sh).
 # Trang Secrets thật (#sm-khung iframe), dựng lại bằng JIG.screens.secret.render sau khi thay fetch của iframe bằng dữ liệu giả CHỈ cho /sm/profile và
 # /sm/ds (cầu thử không có AWS; mọi đường khác vẫn tới cầu thật). Profile default gom SIT/PT/UAT (7 secret: SIT 3, PT 2, UAT 2).
 #  Mặc định All: đủ 3 nhóm, data-n 7. Bấm PT: chỉ nhóm PT, chỉ hàng PT, data-n 2; bỏ «Group by env» vẫn chỉ PT; không đọc lại /sm/ds.
-#  Đổi tab Files rồi quay lại: vẫn PT. Tải lại iframe (location.reload): vẫn PT (JIG.store jig-m-sm-env-classforme). All: đủ lại.
+#  Đổi tab Matrix rồi quay lại: vẫn PT. Tải lại iframe (location.reload): vẫn PT (JIG.store jig-m-sm-env-classforme). All: đủ lại.
 #  Env đã nhớ không còn trong Project (PROD): về All, không trống.
 #  AC-340 Config matrix (/sm/ma-tran, /sm/doi-chieu cũng giả): đang PT thì chỉ cột PT; Errors only xét cột PT; Compare with code chỉ POST env pt;
 #  đổi SIT ở Matrix thì tab Secrets theo, đổi UAT ở Secrets thì Matrix theo; All đủ cột.
-#  AC-341 Files (/sm/tep2 cũng giả, 6 tệp SIT/PT/UAT): đang PT thì chỉ tệp PT; đổi SIT ở Files thì Secrets theo, đổi UAT ở Secrets thì Files theo; All đủ 6.
 #  AC-351 Compare envs › Add missing fields (/sm/so-env, /sm/them-thieu cũng giả, không ghi tệp): bấm hàng 0, 1, bỏ tích, đổi chọn, gõ bằng chuột/bàn phím
 #  thật không đóng hộp, không POST /sm/them-thieu; Add to file gửi đúng hàng còn tích; Cancel, Esc, bấm nền đóng không POST; PREPROD phải gõ PREPROD.
 #  AC-350 (FR-227) với CẦU THẬT (/sm/so-env, /sm/gia-tri, /sm/them-thieu không giả; tệp SIT, PT thật trong thư mục thử): mở hộp thì ô HOST, PORT, DEBUG
@@ -41,7 +40,7 @@ C=${CHUP:-$W/anh}; mkdir -p "$C" "$W/lai"
 { echo 'import Cocoa'; echo 'import WebKit'; sed -n '/MARK: tab-moi-nut/,/MARK: het-tab-moi-nut/p' "$D/app/main.swift"; } > "$W/lai/app.swift"; cp "$D/tests/wk_ws.swift" "$W/lai/main.swift"
 swiftc -swift-version 5 -framework Cocoa -framework WebKit "$W/lai/main.swift" "$W/lai/app.swift" -o "$W/wk" 2> "$W/swiftc.log" || { noi "HONG không dựng được bộ lái"; cat "$W/swiftc.log"; exit 3; }
 cat > "$W/kb.js" <<'JS'
-// Kịch bản phía trang của man/secret/tests/e2e_sm_loc_wk.sh (AC-339, AC-340, AC-341). Màn Secrets nằm trong iframe của shell (#sm-khung iframe), cùng origin.
+// Kịch bản phía trang của man/secret/tests/e2e_sm_loc_wk.sh (AC-339, AC-340). Màn Secrets nằm trong iframe của shell (#sm-khung iframe), cùng origin.
 (() => {
   let kq = [];
   const kiem = (ac, ten, dung, them) => { kq.push((dung ? 'ok   ' : 'HONG ') + ac + ' ' + ten + (dung ? '' : '  (' + (typeof them === 'string' ? them : JSON.stringify(them) || '').replace(/\s+/g, ' ').slice(0, 500) + ')')); };
@@ -60,11 +59,9 @@ cat > "$W/kb.js" <<'JS'
     { service: 'payment', o: { sit: { tt: 'loi', ds: [{ bien: 'A', nhom: 'bat_buoc_thieu' }] }, pt: { tt: 'ok', ds: [] }, uat: { tt: 'ok', ds: [] } } },
     { service: 'notification', o: { sit: { tt: 'ok', ds: [] }, pt: { tt: 'loi', ds: [{ bien: 'B', nhom: 'bat_buoc_thieu' }] }, uat: { tt: 'ok', ds: [] } } },
   ] };
-  const mkT = (e, kind) => ({ env: e, ten: 'aws_secrets_' + e + (kind === 'backup' ? '.backup-2026-12-01-0930' : '') + '.json', kind, phut: 30, so_key: 5, xoa_duoc: kind === 'backup' });
-  const TEP = { tep: ['sit', 'pt', 'uat'].flatMap((e) => [mkT(e, 'current'), mkT(e, 'backup')]) };
   const mkH = (field, bi_mat) => ({ secret: 'svc-a', field, a: 'string', b: 'missing', ket: ['chi_a'], bi_mat: !!bi_mat });
   const SO = (b) => ({ env_a: 'sit', env_b: b, tep_a: { dau: 'da' }, tep_b: { dau: 'db' }, hang: [mkH('HOST'), mkH('PORT'), mkH('TOKEN', true)] });
-  // Chỉ /sm/profile, /sm/ds, /sm/ma-tran, /sm/doi-chieu, /sm/tep2, /sm/so-env, /sm/them-thieu, /sm/gia-tri (trừ bước AC-350: __that) là giả (cầu thử không có AWS, không có mã service); còn lại tới cầu thật
+  // Chỉ /sm/profile, /sm/ds, /sm/ma-tran, /sm/doi-chieu, /sm/so-env, /sm/them-thieu, /sm/gia-tri (trừ bước AC-350: __that) là giả (cầu thử không có AWS, không có mã service); còn lại tới cầu thật
   const gia = () => {
     const w = Wn(); if (w.__gia) return; w.__gia = true; w.__goi = [];
     const goc = w.fetch.bind(w);
@@ -74,7 +71,7 @@ cat > "$W/kb.js" <<'JS'
       if (p === '/sm/them-thieu') w.__than = o && o.body;
       if (w.__that && (p === '/sm/so-env' || p === '/sm/them-thieu')) return goc(u, o); // AC-350: cầu thật
       if (p === '/sm/gia-tri' && !w.__that) return Promise.resolve(new w.Response(JSON.stringify({ gt: 'v-' + new URLSearchParams(s.split('?')[1]).get('field') }), { status: 200, headers: { 'Content-Type': 'application/json' } })); // AC-350: bước AC-351 (svc-a giả) đọc value giả
-      const d = p === '/sm/so-env' ? SO(w.__soB || 'pt') : p === '/sm/them-thieu' ? { ket_qua: 'Added (thử)' } : p === '/sm/profile' ? PROF : p === '/sm/ds' ? DS : p === '/sm/ma-tran' ? MX : p === '/sm/doi-chieu' ? (m === 'POST' ? { ok: true } : { dang: false }) : p === '/sm/tep2' ? TEP : null;
+      const d = p === '/sm/so-env' ? SO(w.__soB || 'pt') : p === '/sm/them-thieu' ? { ket_qua: 'Added (thử)' } : p === '/sm/profile' ? PROF : p === '/sm/ds' ? DS : p === '/sm/ma-tran' ? MX : p === '/sm/doi-chieu' ? (m === 'POST' ? { ok: true } : { dang: false }) : null;
       return d ? Promise.resolve(new w.Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } })) : goc(u, o);
     };
   };
@@ -103,9 +100,9 @@ cat > "$W/kb.js" <<'JS'
     q('[data-group]').click(); await ngu(300);
     kiem('AC-339', 'bỏ «Group by env» → vẫn chỉ hàng PT', JSON.stringify(hang()) === '["pt"]' && nhom().length === 0 && so() === '2', [hang(), so()]);
     q('[data-group]').click(); await ngu(300);
-    q('.tabs [data-id=files]').click(); await ngu(800); q('.tabs [data-id=list]').click();
+    q('.tabs [data-id=matrix]').click(); await ngu(800); q('.tabs [data-id=list]').click();
     await cho(() => q('[data-envf]') && qa('.sm-row[data-n]').length, 10);
-    kiem('AC-339', 'đổi tab Files rồi quay lại → vẫn PT', chon() === 'PT' && JSON.stringify(nhom()) === '["PT"]' && so() === '2', [chon(), nhom(), so()]);
+    kiem('AC-339', 'đổi tab Matrix rồi quay lại → vẫn PT', chon() === 'PT' && JSON.stringify(nhom()) === '["PT"]' && so() === '2', [chon(), nhom(), so()]);
   });
 
   KB.tai = buoc('AC-339', async () => {
@@ -125,7 +122,7 @@ cat > "$W/kb.js" <<'JS'
   const cot = () => qa('.sm-mx-head > span').slice(1).map(chu);
   const o = () => [...new Set(qa('.sm-mx-c').map((c) => c.dataset.e))];
   const svc = () => qa('.sm-mx-svc').map(chu);
-  const tab = async (id) => { q('.tabs [data-id=' + id + ']').click(); return cho(() => q('[data-envf]') && (id === 'matrix' ? qa('.sm-mx-svc').length : id === 'files' ? qa('.sm-frow[data-i]').length : qa('.sm-row[data-n]').length), 10); };
+  const tab = async (id) => { q('.tabs [data-id=' + id + ']').click(); return cho(() => q('[data-envf]') && (id === 'matrix' ? qa('.sm-mx-svc').length : qa('.sm-row[data-n]').length), 10); };
   KB.mx = buoc('AC-340', async () => {
     kiem('AC-340', 'tab Secrets dựng lại, đang PT', !!(await dung()) && chon() === 'PT', chon());
     kiem('AC-340', 'mở Config matrix có bộ chọn env trên thanh công cụ', !!(await tab('matrix')) && !!q('.toolbar [data-envf]'), D().body.innerHTML.slice(0, 300));
@@ -149,24 +146,6 @@ cat > "$W/kb.js" <<'JS'
     q('[data-envf] [data-fenv=""]').click(); await ngu(400);
     kiem('AC-340', 'All → đủ cột SIT, PT, UAT', JSON.stringify(cot()) === '["SIT","PT","UAT"]', cot());
     q('[data-envf] [data-fenv="PT"]').click(); await ngu(400);
-  });
-
-  const tep = () => qa('.sm-frow[data-i] .sm-envchip').map(chu);
-  KB.tep = buoc('AC-341', async () => {
-    kiem('AC-341', 'về tab Secrets (KB.mx để Matrix), đang PT', !!(await tab('list')) && chon() === 'PT', chon());
-    kiem('AC-341', 'mở Files có bộ chọn env trên thanh công cụ', !!(await tab('files')) && !!q('.toolbar [data-envf]'), D().body.innerHTML.slice(0, 300));
-    kiem('AC-341', 'Files theo lựa chọn của Secrets: PT', chon() === 'PT', chon());
-    kiem('AC-341', 'chỉ còn tệp PT (không tệp SIT, UAT)', JSON.stringify(tep()) === '["PT","PT"]', tep());
-    const n0 = Wn().__goi.filter((x) => x.startsWith('GET /sm/tep2')).length;
-    q('[data-envf] [data-fenv="SIT"]').click(); await ngu(400);
-    kiem('AC-341', 'chọn SIT ở Files → chỉ tệp SIT, không đọc lại /sm/tep2', JSON.stringify(tep()) === '["SIT","SIT"]' && Wn().__goi.filter((x) => x.startsWith('GET /sm/tep2')).length === n0, [tep(), n0]);
-    await tab('list');
-    kiem('AC-341', 'tab Secrets theo Files: SIT', chon() === 'SIT' && JSON.stringify(nhom()) === '["SIT"]', [chon(), nhom()]);
-    q('[data-envf] [data-fenv="UAT"]').click(); await ngu(400);
-    await tab('files');
-    kiem('AC-341', 'Files theo tab Secrets: UAT', chon() === 'UAT' && JSON.stringify(tep()) === '["UAT","UAT"]', [chon(), tep()]);
-    q('[data-envf] [data-fenv=""]').click(); await ngu(400);
-    kiem('AC-341', 'All → đủ 6 tệp SIT, PT, UAT', JSON.stringify(tep()) === '["SIT","SIT","PT","PT","UAT","UAT"]', tep());
   });
 
   // AC-351: hộp Add missing fields — sự kiện thật của WebKit (click, change, input, keydown), JIG.modal thật
@@ -250,7 +229,7 @@ cat > "$W/kb.js" <<'JS'
 JS
 K="$W/kb.txt"; kb() { echo "$*" >> "$K"; }; : > "$K"
 kb "kich 1280 800"; kb "theme dark"; kb "mo ${URL}#secret"; kb "cho KB.san()"
-kb "chay KB.loc()"; kb "chay KB.tai()"; kb "chup $C/sm-loc.png"; kb "chay KB.mx()"; kb "chup $C/sm-loc-mx.png"; kb "chay KB.tep()"; kb "chup $C/sm-loc-tep.png"; kb "chay KB.them()"; kb "chup $C/sm-them.png"; kb "chay KB.chep()"; kb "chup $C/sm-chep.png"; kb "het"
+kb "chay KB.loc()"; kb "chay KB.tai()"; kb "chup $C/sm-loc.png"; kb "chay KB.mx()"; kb "chup $C/sm-loc-mx.png"; kb "chay KB.them()"; kb "chup $C/sm-them.png"; kb "chay KB.chep()"; kb "chup $C/sm-chep.png"; kb "het"
 "$W/wk" "$URL" "$D" "$W/kb.js" "$W/co" < "$K" > "$W/chinh.log" 2>&1 & WK=$!; wait "$WK"; m=$?; WK=""
 grep -E '^(ok  |HONG) ' "$W/chinh.log" | tee -a "$RA"; [ $m = 0 ] || { noi "HONG bộ lái dừng giữa chừng (mã $m)"; tail -15 "$W/chinh.log"; }
 # AC-350: tệp PT thật sau Add to file — sửa thì chuỗi đã gõ, không sửa thì chép giữ kiểu (số 5, bool true); Activity có 3 «reveal» env sit
@@ -271,4 +250,4 @@ except OSError as e:
 k(n == 3, "Activity ghi 3 «reveal» env sit", n)
 P
 [ -z "${CHUP:-}" ] || cp "$W/chinh.log" "$C/" 2>/dev/null
-H=$(grep -c '^HONG' "$RA"); O=$(grep -c '^ok ' "$RA"); echo "ok $O · HONG $H"; [ "$H" -gt 0 ] || [ "$O" -ge 62 ] || { echo "HONG thiếu phép kiểm ($O)"; H=1; }; [ "$H" = 0 ] && echo XANH || echo "HONG $H"; [ "$H" = 0 ]
+H=$(grep -c '^HONG' "$RA"); O=$(grep -c '^ok ' "$RA"); echo "ok $O · HONG $H"; [ "$H" -gt 0 ] || [ "$O" -ge 53 ] || { echo "HONG thiếu phép kiểm ($O)"; H=1; }; [ "$H" = 0 ] && echo XANH || echo "HONG $H"; [ "$H" = 0 ]

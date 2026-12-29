@@ -58,9 +58,9 @@ kiem FR-104 "Compare envs khi chỉ SIT có tệp: nói rõ env nào có tệp" 
 # Lượt B: trang mở khi chưa có tệp SIT, rồi tệp xuất hiện như Fetch xong (cầu không đổi)
 mv "$G/resources/eduai/sit/aws_secrets_sit.json" "$W/sit.json"
 { echo "ngu 4000"; MO_FILL; echo "js $FILL"
-  echo "js $Q('.drawer [data-close]').click();$Q('.tabs [data-id=files]').click();'ok'"; echo "ngu 10000"
+  echo "js $Q('.drawer [data-close]').click();$Q('.tabs [data-id=env]').click();'ok'"; echo "ngu 10000"
   MO_FILL; echo "js $FILL"; echo "chup $C/eduai-fill-sau-tep.png"; echo "het"; } > "$W/kb-b.txt"
-# tệp xuất hiện lúc trang đang ở tab Files on Mac (giây thứ 14: lần mở Fill đầu xong trước đó, lần sau sau đó), như một lần Fetch xong ở chỗ khác
+# tệp xuất hiện lúc trang đang ở tab Compare envs (giây thứ 14: lần mở Fill đầu xong trước đó, lần sau sau đó), như một lần Fetch xong ở chỗ khác
 ( sleep 14; [ -f "$W/sit.json" ] && mv "$W/sit.json" "$G/resources/eduai/sit/aws_secrets_sit.json" ) &
 "$W/wk" "${E2E_URL%/}/secret" "$D" "$W/bat.js" < "$W/kb-b.txt" > "$W/ra-b.txt" 2>&1
 wait
@@ -78,7 +78,7 @@ BOTO=$AWS/boto_gia.py dung_lai "$G" || { echo "HONG cầu thử không dựng l�
   echo "js $Q('[data-fetchall=SIT]').click();'ok'"; echo "ngu 700"
   echo "js [$Q('.modal-head h2').textContent,$Q('.modal [data-gate]')?'gate':'',[...document.querySelectorAll('.modal-foot .btn')].pop().disabled].join('|')"
   echo "js (()=>{const g=$Q('.modal [data-gate]');g.value='SIT';g.dispatchEvent(new Event('input'));[...document.querySelectorAll('.modal-foot .btn')].pop().click();return 'ok'})()"; echo "ngu 5000"
-  echo "js [(window.__toast||[]).join(' / '),document.querySelectorAll('.sm-row[data-n] .sm-fetched').length].join('|')"
+  echo "js [(window.__toast||[]).join(' / '),document.querySelectorAll('[data-finder=SIT]').length].join('|')"
   MO_FILL; echo "js $FILL"; echo "js ($Q('.drawer [data-fnote]')||{textContent:''}).textContent"
   echo "chup $C/eduai-fill-sau-fetch.png"; echo "het"; } > "$W/kb-c.txt"
 "$W/wk" "${E2E_URL%/}/secret" "$D" "$W/bat.js" < "$W/kb-c.txt" > "$W/ra-c.txt" 2>&1
@@ -87,7 +87,7 @@ C1=$(J c 4); L=$(J c 6); H=$(J c 8); F3=$(J c 10); CC=$(J c 14); GC=$(J c 15); I
 kiem FR-92 "edu-ai lượt C: trước Fetch, Fill nói chưa có tệp SIT" "$(echo "$C1" | grep -q 'No secret file for sit yet' && echo 1)" "$C1"
 kiem FR-202 "edu-ai lượt C: tab Secrets liệt kê SM của profile giả theo env (SIT, 15 secret), đếm phần của workspace khác" "$(echo "$L" | grep -q '^edu-nonprod|SIT|15|15 secrets of eduai · 2 of other workspaces hidden$' && echo 1)" "$L"
 kiem FR-204 "edu-ai lượt C: Fetch SIT to file hỏi gõ SIT, nút khoá tới khi gõ" "$([ "$H" = 'Fetch 15 SIT secrets to file|gate|true' ] && echo 1)" "$H"
-kiem FR-92 "edu-ai lượt C: Fetch qua trang xong không lỗi, hàng có badge fetched" "$(echo "$F3" | grep -q 'Fetched 15 secrets · SIT → aws_secrets_sit.json|15$' && echo 1)" "$F3"
+kiem FR-92 "edu-ai lượt C: Fetch qua trang xong không lỗi, nhóm SIT có nút mở tệp" "$(echo "$F3" | grep -q 'Fetched 15 secrets · SIT → aws_secrets_sit.json|1$' && echo 1)" "$F3"
 kiem FR-92 "edu-ai lượt C, đường của Phương: Fetch xong mở Fill thấy 14 service" "$([ "${c_the:-0}" = 14 ] && echo 1)" "$CC"
 kiem FR-92 "edu-ai lượt C: ghi chú nói Project tắt Compare và tên secret không liệt kê được" "$(echo "$GC" | grep -q '^Compare with code is off for this project.*landing-web holds a single value' && echo 1)" "$GC"
 kiem FR-92 "edu-ai lượt C: tệp Fetch ghi đúng ROOT/resources/eduai/sit/aws_secrets_sit.json, 15 mục" "$("$PY" -c 'import json,sys; sys.exit(0 if len(json.load(open(sys.argv[1])))==15 else 1)' "$G/resources/eduai/sit/aws_secrets_sit.json" 2>/dev/null && echo 1)" "$(ls "$G/resources/eduai/sit" 2>&1)"

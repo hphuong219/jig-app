@@ -1,4 +1,4 @@
-"""Màn Secrets theo prototype Midnight (PRD Jig Midnight §4.6, FR-200 đến FR-204). Phần cầu mới của tab Secrets và Push; các tab còn lại dùng
+"""Màn Secrets theo prototype Midnight (PRD Jig Midnight §4.6, FR-200 đến FR-204). Phần cầu mới của tab Secrets; các tab còn lại dùng
 hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; value chỉ ra trang ở reveal() (FR-203, M-SM12).
 
 - profiles(): profile AWS của workspace (Project đang dùng), env của từng profile theo một nguồn (M-SM5): Setup › Workspaces › `AWS environment per env`
@@ -6,7 +6,7 @@ hàm 1.22 ở sm.py, matrix.py. Chỉ tên secret, tên key, trạng thái; valu
 - secrets(): SM của Project trên account của profile (nguon/aws/sm_ds), đệm 60 giây; kèm trạng thái tệp đã fetch trên Mac (tên key, không value).
 - reveal(): mọi field của một secret từ tệp đã fetch mới nhất của env, không gọi AWS; PROD che, Show từng field (AC-384), không phiên (AC-386). Không ghi value vào nhật ký (ghi tên secret).
 - fetch(): Fetch một hay nhiều secret của một env, GỘP vào tệp hiện có (giữ .backup-), gõ tên env ở mọi env (FR-171, M-SM7 chữ hoa).
-- push_plan(): dry-run Push của env theo profile của Setup (M-SM5), dùng sm.sm_push_plan (hàng xoá field không tích sẵn, M-SM8).
+- push_plan(): dry-run Push của env theo profile đang chọn hay profile của Setup (M-SM5), dùng sm.sm_push_plan (hàng xoá field không tích sẵn, M-SM8).
 - AC-383 (FR-238, C-PROD-2 theo secret): hàng PROD của secrets() và mục của push_plan("PROD") có `quyen` {doc, ghi, ly_do_doc, ly_do_ghi}.
   doc từ AccessDenied của list (sm_boto), ghi từ iam simulate-principal-policy (sm_ds.permissions, nhớ 10 phút; secrets() chạy nền, push_plan chờ);
   AccessDenied thật (Fetch rc=5, Push) ghi đè qua sm_ds.learn. C-PROD-1 chưa san_sang thì ghi null, lý do từ C-PROD-1.
@@ -260,7 +260,7 @@ def _local(env: str) -> tuple[dict, int]:
 
 
 def show_in_finder(env: str, name: str) -> dict:
-    """POST /sm/finder (Files on Mac): mở Finder, chọn sẵn tệp secret của env. Chỉ tệp aws_secrets_* trong thư mục resources của Project; tên không có đường."""
+    """POST /sm/finder (nút Show in Finder ở đầu nhóm env): mở Finder, chọn sẵn tệp secret của env. Chỉ tệp aws_secrets_* trong thư mục resources của Project; tên không có đường."""
     e = str(env or "").lower()
     if e not in [str(x).lower() for x in config.SM_ENV] or not re.fullmatch(r"aws_secrets_[\w.-]+\.json", str(name or "")):
         return {"loi": "Invalid request."}
@@ -489,18 +489,19 @@ def _one_key(env: str, keys) -> bool:
 
 
 @_mot_lan
-def push_plan(env: str, keys=None) -> dict:
+def push_plan(env: str, keys=None, pid: str = "") -> dict:
     """FR-204 Push: profile của env theo Setup (M-SM5); chưa đăng nhập thì trả khoa để trang hiện thẻ khoá. Dry-run, không ghi.
-    keys (AC-698, Save and push một field): chỉ dry-run đúng secret đó; None là cả tệp (tab Push)."""
+    keys (AC-698, Save and push một field): chỉ dry-run đúng secret đó; None là cả tệp (cột Changes của tab Secrets).
+    pid: profile đang chọn ở tab Secrets, phải mang env này; rỗng thì profile đầu tiên mang env."""
     E = env.upper()
     if E.lower() not in config.SM_ENV:
         return {"loi": "Invalid environment."}
     if keys is not None and not _one_key(E, keys):
         return {"loi": "Invalid request."}
     pr = {"prod": prod_row()} if E == "PROD" else {}  # AC-382: C-PROD-1 của AWS PROD, trang tắt Push kèm lý do
-    p = next((x for x in profiles()["profile"] if E in x["envs"]), None)
+    p = next((x for x in profiles()["profile"] if E in x["envs"] and pid in ("", x["id"])), None)
     if not p or p["status"] != "ok":
-        return {"khoa": {"profile": p["id"] if p else "", "env": E}, **pr}
+        return {"khoa": {"profile": p["id"] if p else pid, "env": E}, **pr}
     # M-SM5: Setup (hay `locate`, tên) là nguồn của profile; skill vẫn kiểm account khi ghi. Không ghi vào aws.measured rồi đọc lại: luồng `locate`
     # nền có thể ghi đè giữa hai bước làm Push từ chối «Locate has not confirmed» (D-76 S5)
     if E == "PROD" and pr["prod"].get("trang_thai") == "san_sang":
@@ -509,6 +510,56 @@ def push_plan(env: str, keys=None) -> dict:
     if E == "PROD" and r.get("muc"):
         _push_rights(p, r, pr["prod"])
     return {**r, "profile": p["id"], "env": E, **pr}
+
+
+
+@_mot_lan
+def changes(env: str, pid: str, secret: str, field: str = "") -> dict:
+    """GET /sm/khac: các field của MỘT secret mà tệp trên Mac khác AWS, kèm value cũ (AWS) và mới (tệp). Đọc AWS một secret, không ghi gì.
+    Cùng luật so với dry-run của skill (_field_diff); secret không phải tập field thì một hàng «(value)».
+    AC-384 (D-79): PROD không có `field` thì chỉ trả tên field (`an`); có `field` thì đúng một hàng có value. Nhật ký chỉ có tên."""
+    e = env.lower()
+    if e not in config.SM_ENV or not SECRET_NAME.match(secret) or len(field) > 300:
+        return {"loi": "Invalid request."}
+    p = next((x for x in profiles()["profile"] if e.upper() in x["envs"] and x["id"] == pid), None)
+    if not p or p["status"] != "ok":
+        return {"loi": f"Sign in to {pid} on the Secrets tab first."}
+    f = Path(file_path(e))
+    try:
+        entry = next((x for x in json.loads(f.read_text(encoding="utf-8")) if isinstance(x, dict) and x.get("secret_key") == secret), None)
+    except (OSError, ValueError):
+        entry = None
+    if entry is None:
+        return {"loi": "Not in local file — fetch again"}
+    fd, name = tempfile.mkstemp(prefix=".jig-lay-", suffix=".json", dir=f.parent)
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        rc, why, _ = sm_ds.get_values(pid, p["region"], [secret], tmp)
+        if rc:
+            return {"loi": why or "Could not read the secret from AWS."}
+        old = json.loads(tmp.read_text(encoding="utf-8"))[0]["secret_value"]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return {"loi": "Could not read the secret from AWS."}
+    finally:
+        tmp.unlink(missing_ok=True)
+    new = entry.get("secret_value")
+    if not (isinstance(old, dict) and isinstance(new, dict)):
+        old, new = {"(value)": old}, {"(value)": new}
+    raw = lambda v: json.dumps(v, ensure_ascii=False, sort_keys=True)  # noqa: E731
+    rows = []
+    for k in sorted(set(old) | set(new)):
+        kind = "them" if k not in old else "bot" if k not in new else "doi"
+        if kind == "doi" and raw(old[k]) == raw(new[k]):
+            continue
+        show = raw if kind == "doi" and goi_y.text(old[k]) == goi_y.text(new[k]) else goi_y.text  # chỉ khác kiểu (5 và "5"): hiện dạng JSON để thấy khác
+        rows.append({"ten": k, "loai": kind, **({"cu": show(old[k])} if k in old else {}), **({"moi": show(new[k])} if k in new else {})})
+    if goi_y.is_prod(e):
+        if not field:
+            return {"hang": [{"ten": r["ten"], "loai": r["loai"], "an": True} for r in rows]}
+        rows = [r for r in rows if r["ten"] == field]
+    activity.log_action("reveal", "ok", env=e, doi_tuong=sm.aws.key_of(secret) + (f":{field}" if field else ""), nguon=sm.aws_source(e))
+    return {"hang": rows}
 
 
 def _rights_early(p: dict, prod: dict) -> None:
@@ -536,11 +587,3 @@ def _push_rights(p: dict, r: dict, prod: dict) -> None:
     job = sm.push_plans.get(r.get("ma"))
     if job is not None:
         job["chan"] = chan
-
-
-def files() -> dict:
-    """Files on Mac: tệp của sm.sm_file (mới nhất lên đầu, M-SM10) kèm tuổi theo phút và loại theo prototype."""
-    k = sm.sm_file()
-    for f in k.get("tep") or []:
-        f["kind"] = "current" if f.get("hien_tai") else "hand-made" if ".tay-" in f["ten"] else "extra" if f.get("thua") else "backup"
-    return k

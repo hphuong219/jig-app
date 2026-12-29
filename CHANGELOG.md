@@ -6,6 +6,21 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+### Thêm
+- Secrets: cột Changes ở danh sách secret cho biết tệp trên Mac khác AWS ở đâu (thêm, đổi, xoá field), ô tích để Fetch hay Push nhiều secret một lượt. Jig so lại với AWS ngay trước hộp xác nhận Push.
+- Secrets: bấm nhãn ở cột Changes (added, changed, removed) mở hộp chỉ gồm các key thay đổi, value cũ trên AWS và value mới trong tệp. PROD che value, Show từng key.
+- Secrets › Keys: value là ô nhập, sửa ngay rồi Save to file (Discard để bỏ); cột Changes và ô tích cập nhật theo. Tên key hiện đủ, nút chép nằm cạnh key và cạnh value.
+- Secrets: nút Show in Finder ở đầu mỗi nhóm env mở thư mục chứa tệp secret.
+
+### Đổi
+- Secrets: gộp tab Push to AWS vào danh sách secret; Fetch, Push ở từng dòng là nút icon; nút Fetch cả env tên là Fetch all.
+- Secrets: tìm theo tên key rồi mở Keys thì ô Filter keys điền sẵn chữ đang tìm.
+- Secrets: bỏ nhãn «fetched … ago» ở từng dòng.
+- Fetch lên secret đang khác AWS thì hộp xác nhận nêu tên các secret đó.
+
+### Bỏ
+- Secrets: tab Files on Mac. Xoá backup thì mở thư mục bằng Show in Finder; không còn so hai tệp trong app.
+
 ## [2.4.10] - 2026-12-28
 
 ### Cài đặt
