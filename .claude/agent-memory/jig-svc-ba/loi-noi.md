@@ -10,6 +10,7 @@ Mỗi dòng: ngày, nguyên lời → đội hiểu sao → ý thật → bài h
 - 2026-12-24 «- tình trạng khi mở màn fetch secret ra đều phải chờ màn phản hồi 2,3s» (trả lời câu hỏi về lần chờ gần nhất) → màn Secrets, lúc vừa mở, lần nào cũng vậy → chưa biết: ngày, để làm gì, 2,3 giây hay 2 đến 3 giây.
 - 2026-12-23 «BA lại đi gom nợ kỹ thuật?» → lead giao BA xếp nợ và lỗi, tôi làm theo không hỏi → ý là xếp nhu cầu người dùng → nguồn của BA là lời Authority và chân dung, không phải tech-debt.
 - 2026-12-23 «retro» → đội đi soi lỗi trong mã → ý là cách làm việc của đội → hỏi mục đích buổi họp trước.
+- 2026-12-28 Năm câu liền về tmux: «session mở bằng tmux có an toàn không.», «…clone 1 lại tmux để dễ control hơn thì hết bao nhiêu effor», «…viết lại tmux bằng rust thì sao», «tmux khác gì với việc tôi ssh bằng lệnh terminal bình thường», «…để Jig có thể hoàn toàn handover phần này thì sao» → chưa ai làm gì; «oke» chỉ là cho làm rõ → ý thật: chưa biết. Người điều phối hỏi mở hai lần không có trả lời, nên tôi đổi sang câu chọn một chữ. Trả lời: «về phần của ba. bảo trong các phiên bản phát hành trước hãy tạo 1 bản clone song song màn ssh để tránh ảnh hưởng đến tính năng ssh đang dùng tmux» → không chọn chữ nào, nói luôn cách làm → muốn thử mà không đụng việc đang chạy; vướng gì thì vẫn chưa nói.
 
 ## Cách nói của Authority
 - Câu ngắn; «oke», «Làm đi» là đồng ý với đúng phương án vừa đưa, không phải với điều chưa nêu.

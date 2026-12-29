@@ -31,6 +31,16 @@ Object.assign(W, {
 W.top = W; W.parent = W;
 W.window = W;
 globalThis.CSS = { escape: (s) => String(s).replace(/"/g, '\\"') };
+// Node đôi khi gọi hẹn giờ sớm 1 ms so với Date.now; WebKit thì không. Trang đo lại bằng Date.now (nút Delete, 600 ms) nên trang giả cũng không được gọi trước hạn.
+// Đồng hồ lấy lúc nạp tệp: test giả Date.now không làm vòng chờ kẹt. Còn thiếu quá 5 ms là đồng hồ máy bị chỉnh lùi: không chờ.
+const hen = globalThis.setTimeout, gio = Date.now;
+globalThis.setTimeout = (f, ms = 0, ...a) => {
+  const han = gio() + ms;
+  return hen(() => {
+    for (let c = han - gio(); c > 0 && c <= 5; c = han - gio());
+    f(...a);
+  }, ms);
+};
 let lan = 0;
 
 /** status: ảnh /ssh/trang-thai ban đầu; host: {đường: () => [mục]} giả hệ tệp; tep: {đường: phản hồi /ssh/tep}; tra: (đường, thân) → phản hồi riêng. */

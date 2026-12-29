@@ -36,8 +36,12 @@
 - [hẹn 2.4.9] Biên lai trỏ vào tệp test bỏ qua gần hết ca: đổi test, cho nghỉ, hay ghi rõ chưa có test.
 - [hẹn sau khi commit 2.4.8] AC-783: tôi sửa năm chỗ trong phiếu của Lõi, Lõi đọc lại, áp cùng AC-782 thành một commit riêng kèm check dài, rồi chạy bộ ca trên Mac.
 - [hẹn sau khi 2.4.8 ra] Lead xét có viết kỹ năng từ sổ va chạm không.
+- [hẹn bản kế] AC-793, vế «hỏng thì sang Code»: đạt ở /ssh; đường lui /ssh/cu còn một ngoại lệ, chi tiết ở báo cáo vòng 3 cho lead.
 
 Đang chờ trả lời (câu trả lời tới ở mục «Thư của bạn» trong lời giao; nghe rồi thì xoá):
 - [chờ Authority, từ 2026-12-23] Chữ ký cho AC-751, 762, 763, 764, 765, 766, 768. Đã thử tay 2.4.6, chưa nói về ký.
-- [chờ Authority, từ 2026-12-24] Chạy trên Mac trước khi ký 2.4.8: e2e AC-717, 732, 516; ba tệp e2e của Waiting mới chỉ đọc (AC-786).
+- [chờ Authority, từ 2026-12-24] Chạy trên Mac: e2e AC-717, 732, 516; hai tệp e2e của Waiting mới chỉ đọc (AC-786; e2e_chon_wk đã xanh 28/12).
 - [chờ người điều phối, từ 2026-12-23] CI của 2.4.7 xanh chưa: máy này không xem được.
+- [chờ Authority, từ 2026-12-28] AC-793, vế «văn bản thường không đứng màn»: CHƯA ĐẠT với danh sách rất dài, hẹn bản kế. Rút chữ ĐẠT vòng 3.
+- [chờ Authority, từ 2026-12-28] Chưa có mẫu .md nào lấy từ Host; muốn lấy phải được Authority cho phép.
+- [chờ jig-lead, từ 2026-12-28] Các việc «hẹn 2.4.9» ở trên: đã hẹn sang bản kế, phiên jig-lead quyết làm hay bỏ.

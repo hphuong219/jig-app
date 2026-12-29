@@ -1211,7 +1211,7 @@ async function openFile(x, p, line) {
 }
 async function loadFile(s, last) {
   const r = await job(s.host, `Opening ${base(s.path)}`, 30, () => post('/ssh/tep', { host: s.host, duong: s.path, cuoi: !!last }));
-  s.loading = false; s.err = ''; s.note = ''; s.img = '';
+  s.loading = false; s.err = ''; s.note = ''; s.img = ''; s.noPrev = false;
   if (r.loi) { s.err = r.loi; return; }
   if (r.kieu === 'anh') { s.img = r.anh; return; }
   if (r.kieu === 'nhi_phan') { s.note = 'This is a binary file and cannot be shown.'; return; }
@@ -1249,8 +1249,21 @@ function onEdit(s) {
   }
   drawTabs(); drawTree();
 }
+// AC-793: dựng và lọc Preview Markdown; cộng lại quá MD_HAN ms, thẻ lồng quá sâu hay marked hỏng thì ném lỗi
+const MD_HAN = 2000;
+function mdPreview(text) {
+  if (!W.CM || !W.CM.md) return L.mdHtml(text);
+  const end = now() + MD_HAN, h = sanitize(W.CM.md(text), end);
+  if (now() > end) throw new Error('Preview took too long');
+  return h;
+}
 function drawEditor(s) {
   const b = bodyEl(); if (!b) return;
+  // Dựng Preview trước khi đụng tới màn: hỏng thì về hẳn Code, nên vẽ lại không dựng lại, trình soạn đang hiện giữ nguyên chỗ; bấm Preview là thử lại
+  let md = '';
+  if (s.mode === 'preview' && L.langOf(s.path) === 'md' && !s.loading && !s.err && !s.img && !s.note) {
+    try { md = mdPreview(s.ed ? s.ed.lay() : s.text); s.noPrev = false; } catch { s.mode = 'code'; s.noPrev = true; }
+  }
   xtsEl().hidden = true;
   b.className = 'sh-body sh-file';
   // Editor của tab đang hiện giữ nguyên chỗ (không gỡ rồi gắn lại): vị trí cuộn, con trỏ không mất khi vẽ lại đầu tệp, dải changed, đóng tab khác
@@ -1265,15 +1278,15 @@ function drawEditor(s) {
         ${lang === 'html' && s.mode === 'preview' ? `<button class="btn sm ghost" data-runjs aria-pressed="${L.runJs()}" data-tip="${L.RUN_TIP}">${L.runJs() ? icon('check') : ''}Run JS</button>` : ''}
         ${canPrev ? `<div class="sh-seg" role="tablist"><button role="tab" aria-selected="${s.mode === 'code'}" data-mode="code">${ic('edit')}Code</button><button role="tab" aria-selected="${s.mode === 'preview'}" data-mode="preview">${icon('eye')}Preview</button></div>` : ''}
         <button class="btn sm ghost icon" data-fdl data-tip="Download" aria-label="Download">${icon('download')}</button><button class="btn sm ${dirty ? 'primary' : ''}" data-save ${dirty || s.mat ? '' : 'disabled'}>Save <kbd>⌘S</kbd></button></div>
-      ${s.changed ? `<div class="callout info sh-chg">${icon('info')}<span>${esc(base(s.path))} changed on ${esc(s.host)} after you opened it.</span><button class="btn sm" data-reload>Reload from Host</button></div>` : ''}`);
+      ${s.changed ? `<div class="callout info sh-chg">${icon('info')}<span>${esc(base(s.path))} changed on ${esc(s.host)} after you opened it.</span><button class="btn sm" data-reload>Reload from Host</button></div>` : ''}
+      ${s.noPrev && s.mode === 'code' && !s.loading ? `<div class="callout info" role="status" data-noprev style="flex:none;align-items:center;margin:var(--s-3) var(--s-4) 0;padding:var(--s-3) var(--s-5)">${icon('info')}<span>This file is too complex to preview. Showing the code instead.</span></div>` : ''}`);
   if (s.loading) put('<div class="sh-ed-load"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:55%"></div></div>');
   else if (s.err) put(`<div class="callout err sh-chg">${icon('alert')}<span>${esc(s.err)}</span><button class="btn sm" data-retry>Try again</button></div>`);
   else if (s.img) put(`<div class="sh-img"><img alt="${esc(base(s.path))}" src="${esc(s.img)}"></div>`);
   else if (s.note) put(`<div class="empty sh-small">${icon('file')}${esc(s.note)}</div>`);
   else if (s.mode === 'preview' && canPrev) {
-    const text = s.ed ? s.ed.lay() : s.text;
-    if (lang === 'md') put(`<article class="sh-md">${W.CM && W.CM.md ? sanitize(W.CM.md(text)) : L.mdHtml(text)}</article>`);
-    else showHtml(s, b, text);
+    if (lang === 'md') put(`<article class="sh-md">${md}</article>`);
+    else showHtml(s, b, s.ed ? s.ed.lay() : s.text);
   } else if (s.edEl) { if (!keep) b.append(s.edEl); if (s.line != null) { gotoLine(s, s.line); s.line = null; } }
   b.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => { s.mode = m.dataset.mode; drawEditor(s); }));
   b.querySelector('[data-runjs]')?.addEventListener('click', () => L.setRunJs(!L.runJs()));
@@ -1308,6 +1321,7 @@ function showHtml(s, b, text) {
 const MD_TAGS = new Set('a abbr b blockquote br code dd del details div dl dt em h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul var'.split(' '));
 const MD_DROP = new Set('script style iframe object embed template noscript noembed noframes xmp plaintext textarea select title'.split(' '));
 const MD_ATTRS = new Set('align alt checked colspan disabled open rowspan start title type'.split(' '));
+const MD_NAMES = [...MD_ATTRS, 'class', 'href', 'id', 'name', 'src']; // mọi tên mdAttr có thể giữ: thêm tên vào mdAttr thì thêm cả ở đây
 /** Một thuộc tính: giá trị được giữ, null là bỏ. id và link # cùng thêm tiền tố md- để không trùng id của Jig. vd: ('a', 'href', '#muc') → '#md-muc'; ('a', 'href', '/cai-dat') → null */
 function mdAttr(tag, name, v) {
   if (MD_ATTRS.has(name)) return v;
@@ -1324,13 +1338,15 @@ function mdEl(doc, n) {
   if (n.namespaceURI !== 'http://www.w3.org/1999/xhtml' || MD_DROP.has(tag) || (tag === 'input' && n.type !== 'checkbox')) return undefined;
   if (!MD_TAGS.has(tag)) return null;
   const el = doc.createElement(tag);
-  for (const a of n.attributes) { const v = mdAttr(tag, a.name, a.value); if (v !== null) el.setAttribute(a.name, v); }
+  // Hỏi theo tên, không duyệt n.attributes: WebKit duyệt tập đó chậm bậc hai, một thẻ vài chục nghìn thuộc tính là đứng màn
+  if (n.hasAttributes()) for (const k of MD_NAMES) { const x = n.getAttribute(k), v = x === null ? null : mdAttr(tag, k, x); if (v !== null) el.setAttribute(k, v); }
   if (tag === 'a' && n.getAttribute('target') === '_blank' && /^https?:\/\//i.test(n.getAttribute('href'))) { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); } // app Mac mở trình duyệt nhờ target này
   return el;
 }
 /** Duyệt cây nguồn một lượt, dựng cây mới chỉ gồm phần được phép; không đệ quy, thời gian tuyến tính theo số nút. Chú thích HTML bị bỏ.
- *  Cả hai cây ở tài liệu trơ của template: ảnh không tải, on… không chạy. Đi bằng TreeWalker vì n.firstChild của form đè được. */
-function sanitize(h) {
+ *  Cả hai cây ở tài liệu trơ của template: ảnh không tải, on… không chạy. Đi bằng TreeWalker vì n.firstChild của form đè được.
+ *  Quá giờ `end` thì ném lỗi. */
+function sanitize(h, end) {
   const t = document.createElement('template'); t.innerHTML = String(h);
   const doc = t.content.ownerDocument, root = doc.createElement('div'), up = [];
   const w = doc.createTreeWalker(t.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
@@ -1338,6 +1354,7 @@ function sanitize(h) {
   const flush = () => { if (text) to.append(text); text = ''; };
   let n = w.firstChild();
   while (n) {
+    if (now() > end) throw new Error('Preview took too long');
     const el = n instanceof Text ? undefined : mdEl(doc, n);
     if (n instanceof Text) text += n.data;
     if (el) { flush(); to.append(el); }

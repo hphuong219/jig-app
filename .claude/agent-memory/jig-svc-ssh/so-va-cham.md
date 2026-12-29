@@ -13,13 +13,21 @@ Những lần tôi tin một điều rồi có người hay kết quả nói kh�
 
 ## Kiểu B — tưởng mã chạy là xong, quên luật có sẵn của repo (3 lần)
 - 2026-12-22 [AC-760] chữ nhật ký viết tiếng Việt; [AC-765] ba tên toàn cục ở cửa sổ tách; [AC-768] sai định dạng, 6 biên bản e2e hết hiệu lực. Cả ba bàn giao sau `node --check`, QC trả lại.
+- 2026-12-28 [AC-793] Gặp lại, kịp sửa: thêm hàm ở cột 0 của js/xem.js, ranh_gioi tự chạy ra đỏ trước khi bàn giao.
   Lần sau: chạy phép tĩnh của repo trước bàn giao → thu.md. 24/12, bốn AC đều chạy trước: không lần nào bị trả vì phép tĩnh.
 
-## Kiểu C — đo đúng cảnh mình nghĩ tới, bỏ cảnh bên cạnh (3 lần)
+## Kiểu C — đo đúng cảnh mình nghĩ tới, bỏ cảnh bên cạnh (4 lần)
 - 2026-12-22 [AC-768] Vá lối thoát sớm cho Phiên cũ, không hỏi lại cho Phiên mới. QC dựng ca: Phiên mới không có mốc nào.
 - 2026-12-24 [AC-791] 22 ca xterm thật xanh thì tin phần con trỏ đã kín. Khung app thử con trỏ ở nút trong hộp thoại và nút ngoài terminal: hai lỗi, đều do bản vá của tôi.
 - 2026-12-24 [AC-791] Chụp câu báo trên terminal trống, thấy rõ. QC cho terminal đầy chữ: không đọc được.
+- 2026-12-28 [AC-793] 32 ca tôi tự viết cho bộ đếm tầng đều đúng, tôi tin là kín. QC đo ra bốn kiểu lọt. Vòng 2 so với bộ phân tích thật bằng mẫu ngẫu nhiên thì lộ thêm ngay trong bản nháp.
+- 2026-12-28 [AC-793 vòng 3] QC thấy thẻ nhiều thuộc tính làm đứng màn, đoán ở bước dựng cây. Đo tách từng bước: gốc ở bước lọc của tôi. Vòng 2 tôi có đo ca này, nhưng chỉ đo cây.
   Lần sau: bảng mọi cảnh trước khi sửa. Con trỏ có thể đứng ở terminal, tệp, ô nhập, nút, cây, hộp, màn khác; Phiên có mới, nhận lại, bản cũ; terminal có trống và đầy.
+
+## Lấy số lượng thay cho nghĩ (1 lần)
+- 2026-12-28 [AC-793 vòng 2] Tôi tin càng nhiều mẫu ngẫu nhiên càng chắc, chạy 27 triệu mẫu ngắn. Authority: «đây không phải cách test tốt lắm», máy tốn rất nhiều điện.
+  Vòng 3 vẫn lòi lỗi mà số mẫu đó không thấy, vì nó chỉ hỏi độ sâu, không hỏi thời gian. Bảng cha × con, thẻ × thuộc tính ở hai cỡ mới chỉ ra.
+  Lần sau: kê cơ chế có thể hỏng, mỗi cơ chế vài ca, hai cỡ. Ngẫu nhiên chỉ vét cuối, ghi trước trần và điểm dừng, kể cả khi lời giao không ghi.
 
 ## Hỏi muộn
 - 2026-12-24 [AC-791] Tôi tin: không sửa tệp của Khung app thì khỏi hỏi trước, viết mã xong mới ghi «Hỏi». Khung app trả lời kèm hai lỗi, thành thêm một vòng.

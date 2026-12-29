@@ -37,4 +37,6 @@ Câu trả lời tới qua mục «Thư của bạn» ở đầu lời giao; có
 - chờ Authority xem trên Mac, từ 2026-12-24: [AC-775, 776, 791] các việc «phải xem trên Mac» ở bàn giao.
 - chờ Authority trả lời, gửi 2026-12-24: lời kêu 16/12 về mất con trỏ. Còn «chưa biết», AC-791 không tính là đã chữa.
 - chờ BA hỏi người dùng, từ 2026-12-24: có cần tải tệp ẩn lên không.
+- hẹn bản kế (điều phối 28/12): [AC-793] ngoại lệ còn lại ở /ssh/cu, chi tiết hỏi lead, không ghi ở đây.
+- hẹn bản kế 2.4.9 (Authority 28/12): lỗi trình soạn Code, chi tiết không ghi ở đây.
 - hẹn 2.4.9: nút Delete → bay.md; bộ hẹn giờ đóng Phiên; câu báo Local Network; hai việc Preview; gỡ /ssh/cu; các điều «đề nghị 2.4.9» ở bàn giao AC-791 và ghi nhận số 1 của AC-776.

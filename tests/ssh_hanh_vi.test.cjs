@@ -39,6 +39,33 @@ test('AC-34 xem trước Markdown nằm trong iframe sandbox rỗng, link #x th�
   assert.equal((f.srcdoc.match(/href=/g) || []).length, 1, 'link sang tệp khác, sang mạng bị gỡ href');
 });
 
+test('AC-793 cửa sổ tách, dựng Markdown hỏng: ở lại trình soạn kèm câu báo, không khung, không chữ null; bấm Preview là thử lại', async () => {
+  const CM = { md() { throw new Error('thu'); } };
+  const s = napXem({ them: { CM } });
+  const b = tabTep(s, 'a.md', '# chữ đang sửa');
+  let focus = 0; b.ed.focus = () => { focus++; };
+  b.than.append(b.hop);
+  const bao = () => b.than.children.filter((n) => n.textContent === 'This file is too complex to preview. Showing the code instead.');
+  for (const lan of ['lần đầu', 'bấm lại vẫn hỏng']) {
+    assert.ok(!(await moXem(s, b)), `${lan}: không có khung`);
+    assert.equal(b.than.querySelectorAll('iframe').length, 0, lan);
+    assert.equal(b.md, false, `${lan}: nút về lại Preview`);
+    assert.equal(b.hop.style.display, 'flex', `${lan}: trình soạn hiện`);
+    assert.equal(bao().length, 1, `${lan}: đúng một câu báo`);
+    assert.ok(b.than.children.indexOf(bao()[0]) < b.than.children.indexOf(b.hop), 'câu báo đứng trên trình soạn');
+    assert.ok(!/null/.test(b.than.textContent), 'không chữ null');
+  }
+  assert.equal(focus, 0, 'tự về Code thì không giành phím của terminal');
+  CM.md = () => '<p>xong</p>';
+  const f = await moXem(s, b);
+  assert.ok(f && /<p>xong<\/p>/.test(f.srcdoc), 'dựng được thì hiện khung');
+  assert.equal(bao().length, 0, 'câu báo mất');
+  assert.equal(b.hop.style.display, 'none');
+  await s.h.xemMd(b, false);
+  assert.equal(b.hop.style.display, 'flex');
+  assert.equal(focus, 1, 'người dùng tự về Code thì trình soạn nhận phím');
+});
+
 for (const ten of ['a.html', 'b.htm', 'C.HTML']) {
   test(`AC-34 tệp ${ten} có nút Preview khi đang mở trình soạn`, () => {
     const s = napSsh(['nen', 'cay', 'tep', 'xem', 'soan'], { CM: {} });

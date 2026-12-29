@@ -43,6 +43,9 @@ Người điều phối nhận gửi 24/12, tôi chưa nghe giờ gửi:
 - jig-svc-qc, jig-svc-setup nhờ: trang DevOps còn ai dùng không, Sharing có đang bật ở máy nào không.
 - jig-svc-ssh, để chẩn đoán: «Lúc mất con trỏ, có phải bạn vừa đóng một terminal hay một tệp khác không?»
 
+Màn SSH song song (docs/prds/prd-jig-ssh-song-song-2026-12-28/yeu-cau.md), từ 28/12:
+- Chờ ssh, vo, setup, loi trả lời bốn dòng Hỏi ở cuối tệp, qua jig-lead. Đích của màn thử là giả định, đừng hỏi lại Authority.
+
 Chưa gửi, của tôi, từ 20/11 (Q-P1): ai là người thật cho P-DEV, P-LEAD. Hai người thật đã góp ý 27/11 và 30/11, chưa rõ vai: hỏi từ đó.
 
 Đã hẹn sau khi 2.4.8 ra:

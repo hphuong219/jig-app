@@ -35,6 +35,15 @@
           }
         ],
         "matcher": "Agent|Task"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PROJECT_DIR}/.shield/hooks/guard_giao.py"
+          }
+        ],
+        "matcher": "Agent|Task|SendMessage"
       }
     ],
     "PostToolUse": [

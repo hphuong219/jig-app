@@ -17,6 +17,12 @@
 - 2026-12-24 [AC-780] Thử bộ đọc mã JS: chạy mỗi mẫu hai bản, có và không có «;»; lượt đầu chỉ thử một bản nên xanh oan.
 - 2026-12-24 [AC-780] Bộ đọc mã: cắt cụt mẫu ở mọi vị trí và biến đổi ngẫu nhiên (seed cố định) bắt văng và treo, dưới 1 phút.
 
+- 2026-12-28 [ssh_cm] Nâng gói: dựng lại từ lockfile ở bản chép (npm ci --ignore-scripts, npm run dung) mất 1,5 s, so sha256. So Preview hai bản: chuỗi thẻ và chữ trên mọi .md của repo, không chỉ đếm tệp khác.
+- 2026-12-28 [AC-792] Đột biến gói: sửa entry.js ở bản chép, esbuild ra ssh_cm.js của từng cây (cp -Rc), 4 luồng: 17 biến thể mất 95 s.
+- 2026-12-28 [AC-792] wk_tab.swift có lệnh ime, chen, xoa; cần WK_KEY=1. Con trỏ đặt bằng getSelection trên .cm-line, gõ thêm «!» rồi so byte để biết vị trí.
+- 2026-12-28 [AC-793] Thử hạn giờ không cần chờ thật: thay Date.now trong script nạp trước, chỉ cho nhảy khi hàm cần thử đang chạy. script giả bị bọc hàm nên phải gán lên window mới gọi được từ lệnh js.
+- 2026-12-28 [ssh_cm] Đo giờ regex bằng JSC của máy (JavaScriptCore.framework, Helpers/jsc), không bằng node: V8 cho số khác. Mẫu làm chậm Preview không ghi vào repo.
+
 ## Test chập chờn
 - 2026-12-23 [AC-456] Tái hiện: 32 bản song song + 24 tiến trình đốt CPU, đúng bản Node của CI; ra trong 1 phút trên Mac. Máy dùng chung thì KHÔNG đốt CPU.
 - 2026-12-23 [retro] 5 lượt xanh chưa chứng gì: test đỏ 10% vẫn qua 5 lượt với xác suất 59%. Ghi số đỏ trên số lần chạy.
@@ -31,6 +37,10 @@
 - 2026-12-21 [check] make 3.x của Mac chạy tuần tự, dừng ở test đỏ đầu: test sau nó chưa chạy. ⟨đọc Makefile::SONG_CO⟩
 
 ## Mac, Swift, WebKit, e2e
+- 2026-12-28 [pin] Máy Authority hay chạy pin: xem pmset -g batt trước; chạy tuần tự, taskpolicy -b cho lượt không đo giờ, đột biến chỉ chạy phần test liên quan (18 biến thể, 189 s, một luồng).
+- 2026-12-28 [AC-793] Đổi lớp lọc: cắt hàm cũ và mới từ hai bản sh.js, chạy cùng mẫu trong WebKit, so tập thuộc tính. 30.000 mẫu mất dưới 1 phút.
+- 2026-12-28 [cua so] wk_tab.swift nay nằm ngoài mọi màn hình; kiểm bằng CGWindowList 15 ms một lần, vì hoạt ảnh mở cửa sổ cũng lướt qua màn. WK_CHA=1: tự thoát khi test cha chết.
+- 2026-12-28 [AC-793] Test đột biến ssh_cm: 27 biến thể, 4 luồng, 191 s. Script so hai bản dựng và 800.000 mẫu ngẫu nhiên chạy bằng jsc, dưới 1 phút.
 - 2026-12-24 [tmux] TMUX_TMPDIR trỏ thư mục không có thì tmux lặng lẽ dùng socket thật ở /tmp. Tắt server thử theo đường `-S` như co_lap.py::_don.
 - 2026-12-24 [thu] Thư mục nháp đặt tên theo mã AC: nhiều phiên QC chạy cùng lúc. `export TMPDIR=…` thành dòng riêng trong script, đừng đặt ở đầu lệnh.
 - 2026-12-24 [an toàn] Dừng tiến trình theo PID mình đã mở, không lọc theo tên: lọc rộng giết cả việc khác. Phép đo dài thì ghi kết quả sau từng ca.
@@ -43,8 +53,11 @@
 - 2026-12-22 [AC-764] Phiên hết hạn thật trong vài giây: đặt config.SSH_TIMEOUT hoặc CAU_SSH_HAN. Mẫu ssh_han_phien.py, e2e_ssh_han_tach_wk.sh. ⟨đọc config.py::SSH_TIMEOUT⟩
 - 2026-12-22 [e2e] Mở bản thử của app: nạp tests/co_lap.sh trước, không thì xoá trắng nhật ký thật và chung tmux với Phiên đang mở.
 - 2026-12-22 [e2e] e2e_thu.sh: THU_NHA=1 cho Host thử nhà riêng, cổng CONG riêng mỗi bài. Chrome headless riêng, --use-mock-keychain. ⟨đọc e2e_thu.sh⟩
+- 2026-12-28 [e2e] Kiểm bộ lái wk_tab.swift: e2e_ssh_midnight_wk (CONG=8455, 100 s) cùng lúc với e2e_chon_wk (CONG=8471, 18 s, có phím thật). aws giả đứng đầu PATH, AWS_CONFIG_FILE=/dev/null, WK_CHA=1.
 
 ## Phát hành
+- 2026-12-28 [phat-hanh] Số bản 2.4.10 không vướng: Sparkle so CFBundleVersion (giờ dựng), không so chữ 2.4.x; ghi chú lấy theo «## [2.4.10]» có ngoặc. ⟨đọc build-app.sh::JIG_SO⟩
+- 2026-12-28 [check] shield check chính là make check rồi ghi CHECK.json: chạy một lượt là đủ cả hai. ⟨đọc shield.py::cmd_check⟩
 - 2026-12-23 [phat-hanh] sj_dau.py phat-hanh luôn kèm `--tu <mốc bản trước>`: mốc mặc định đang là 2.4.3 vì tiêu đề các bản sau không khớp mẫu. ⟨đọc sj_dau.py::MOC_PH⟩
 - 2026-12-22 [phat-hanh] --khong-chay ghi «xanh: bỏ qua» cho mọi AC, không phải lỗi: chạy receipt riêng. ⟨đọc sj_dau.py::buoc_xanh⟩
 - 2026-12-21 [tang] Tầng phát hành không có mục Makefile: đi qua vỏ tests/e2e_*.sh nhắc mã AC, cổng đòi biên bản mac.py xanh.

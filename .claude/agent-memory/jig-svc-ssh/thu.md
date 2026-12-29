@@ -23,6 +23,16 @@
 - 2026-12-03 Lệnh shell giả: S.W.dispatchEvent({type:'message',origin,source:S.W.parent,data:{jig:'lenh',k}}). Chờ tách 3 giây: giả Date.now.
 - 2026-12-22 Hẹn tắt thật không cần Host: TMUX_TMPDIR phải ngắn (đường socket có trần): đặt tên ngắn ngay dưới thư mục nháp; SSH_BIN giả.
 - 2026-12-01 Hook guard_commit đọc `-m` tách rời: viết `commit -q -m "..."`, nhiều `-m`; `-qm` và `-F -` bị chặn.
+- 2026-12-28 Đo tốc độ JS thì không tin node: V8 và WebKit lệch tới trăm lần. Dùng jsc của máy: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc <tệp.js> -- <tham số>.
+- 2026-12-28 Thử ssh_cm.js không cần cầu: WKWebView trơ nạp tệp, gọi CM.tao; gõ IME bằng NSTextInputClient (setMarkedText, insertText). Kéo chuột giả không chọn được chữ, dùng nháy đúp.
+- 2026-12-28 Dựng ssh_cm.js ở thư mục nháp phải giữ cấu trúc <nháp>/ssh_cm/ (đầu ra là ../ssh_cm.js); bản dựng lại trùng từng byte với repo.
+
+- 2026-12-28 Đo cả trang với CSP thật mà không cần cầu: server python nhỏ gửi đúng header CSP, WKWebView ngoài màn hình, callAsyncJavaScript. Worker cùng origin chạy được dưới CSP hiện có trên macOS 15.7; macOS 13, 14 chưa đo.
+- 2026-12-28 So hai bản marked: băm kết quả của mọi .md trong repo và vài trăm nghìn mẩu ghép ngẫu nhiên có hạt giống, chạy bằng jsc.
+- 2026-12-28 [AC-793] Thử hành vi trên màn thật: chép ssh_md_loc.py ra nháp, sửa G thành đường repo, thay main() bằng kịch bản riêng; bọc window.CM.md để giả hỏng hay chậm. /ssh/cu: đổi URL, gọi moDuong().
+- 2026-12-28 [AC-793] Mã đoán hành vi trình duyệt thì cần lời giải mẫu: parse5 (npm, chỉ ở nháp) cho độ sâu ngăn xếp thật; chỗ nào đếm thiếu là lỗi. Kê ca theo cơ chế trước, ngẫu nhiên chỉ để vét, trần 300.000 mẫu.
+- 2026-12-28 [AC-793] WKWebView không gắn cửa sổ vẫn dựng cây, bố cục và đo giờ được, không hiện gì lên màn hình. Mỗi mẫu một lượt gọi, có hạn, để biết mẫu nào treo.
+- 2026-12-28 Máy của người dùng hay chạy pin: mỗi lúc một lượt nặng, lượt không đo giờ chạy bằng `taskpolicy -b`, mẫu treo có hạn 10 giây. Quét rộng chỉ làm một lần.
 
 ## Log Jig thật
 - 2026-12-14 ~/Library/Logs/fa-cau-jenkins.log có giờ (SSH-MO/TAT/NOI-LAI/DOI-MANG); jig-thao-tac.jsonl chỉ việc ghi.

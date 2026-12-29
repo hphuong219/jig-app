@@ -1,6 +1,11 @@
 # Sổ va chạm của tôi
 Những lần tôi tin một điều rồi có người, hay kết quả, cho thấy khác đi. Mới nhất ở trên.
 
+**11 · 28/12 · «Màn cũ không bị ảnh hưởng»**
+- Đoán: ghi «không đổi màn cũ» trong yeu-cau.md là đủ rõ. Hai việc khác trong cùng câu của Authority (thư viện soạn thảo, Preview Markdown) được dặn là không thuộc tôi, nên tôi bỏ qua.
+- Thực tế: hai việc đó nằm ngay trong màn cũ. Authority hỏi «bạn đang làm đè lên màn ssh cũ à?».
+- Lần sau: chốt điều «không được đụng» thì soát mọi việc đang làm cùng lúc, việc nào đụng thì nói ra, kể cả việc không giao tôi.
+
 **10 · 24/12 · Bỏ luật câu hỏi đi qua BA**
 - Đoán: hàng câu hỏi đứng yên vì luật bắt đi qua tôi, nên tôi xin bỏ chính luật mình nêu.
 - Thực tế: Jenkins, Lõi, API, Khung app cùng chỉ ra câu hỏi kẹt sau khi đã rời tay tôi; không ai được giao việc gửi. Bỏ tôi ra thì vẫn kẹt. Tôi rút, đội sửa luật: người điều phối gửi và ghi giờ.
@@ -15,6 +20,7 @@ Những lần tôi tin một điều rồi có người, hay kết quả, cho th
 - Đoán: hỏi «lần gần nhất» thì Authority kể một lần, có ngày, có việc đang định làm. Tôi viết sẵn bảng sáu kiểu trả lời.
 - Thực tế: «- tình trạng khi mở màn fetch secret ra đều phải chờ màn phản hồi 2,3s». Một thói quen, không ngày, không mục đích. Hai điều tôi xin đều trượt, điều dùng được là điều họ tự đưa. Không ô nào trong bảng khớp hẳn.
 - Lần sau: mỗi câu chỉ xin một điều. Vì sao hai điều kia bị bỏ qua thì tôi chưa hiểu: hỏi dồn, hay họ thấy không quan trọng.
+- Gặp lại 28/12, chuyện tmux: đã làm khác, chỉ xin một chữ a đến e. Vẫn trượt: Authority không chọn chữ nào, trả lời bằng việc muốn làm (một màn SSH song song). Tôi đề nghị chưa làm, Authority chọn làm. Lần sau: họ đã nghĩ tới cách làm thì hỏi về lựa chọn trong cách làm đó, đừng hỏi lại nỗi khổ.
 
 **7 · 23 và 24/12 · Chuyện chậm có đứng đầu không**
 - Đoán: lần đầu tôi nói chậm phải đứng trên Compare, vì «ba bản đã giao mà vẫn than».
@@ -55,4 +61,5 @@ Những lần tôi tin một điều rồi có người, hay kết quả, cho th
 ## Kiểu sai đã lặp
 - **Con số tự đặt:** 5 (hai ngưỡng) và 6.
 - **Nói vì sao, chắc hơn điều mình có trong tay:** 2, 3 và 10. Lần gặp lại ở 3 thì tránh được; tới 10, chuyện của chính mình, lại mắc.
-- Chưa lặp: 1, 4, 7, 8, 9.
+- **Câu hỏi có sẵn ô trả lời mà không ô nào trúng:** 8, hai lần (24/12 và 28/12).
+- Chưa lặp: 1, 4, 7, 9, 11.
