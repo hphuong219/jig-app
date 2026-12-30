@@ -6,6 +6,11 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-30
+
+### Cài đặt
+- Máy chạy 2.3.0 trở lên: Jig tự báo bản mới ở mốc kiểm kế tiếp (08:00, 12:00, 17:30), hoặc bấm Jig > Check for Updates… để lên ngay. Token, cấu hình và dữ liệu trang giữ nguyên; macOS giữ các quyền đã cấp.
+
 ### Thêm
 - Secrets: cột Changes ở danh sách secret cho biết tệp trên Mac khác AWS ở đâu (thêm, đổi, xoá field), ô tích để Fetch hay Push nhiều secret một lượt. Jig so lại với AWS ngay trước hộp xác nhận Push.
 - Secrets: bấm nhãn ở cột Changes (added, changed, removed) mở hộp chỉ gồm các key thay đổi, value cũ trên AWS và value mới trong tệp. PROD che value, Show từng key.
@@ -20,6 +25,11 @@ Từ 2.0.1 trở về trước, chi tiết nằm trong lịch sử commit (mã A
 
 ### Bỏ
 - Secrets: tab Files on Mac. Xoá backup thì mở thư mục bằng Show in Finder; không còn so hai tệp trong app.
+
+### Còn hạn chế
+- Secrets: mở màn thì Jig tự so các env đang hiện với AWS; nút Push chờ so xong mới bấm được. Chưa đo thời gian chờ trên AWS thật.
+- Secrets: hàng được tích sẵn dùng chung cho Fetch selected và Push selected. Trước khi Fetch, xem tên secret trong hộp xác nhận: Fetch ghi đè bản sửa chưa push.
+- Các mục trên đã qua bộ kiểm tự động với AWS giả; chưa chạy trên AWS thật.
 
 ## [2.4.10] - 2026-12-28
 
