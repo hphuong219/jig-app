@@ -220,8 +220,9 @@ const NO_VAI = new Set();  // FR-209: màn Setup dựng lại không còn khối
 //  /duyet, /duyet/tu-choi: duyệt, từ chối một build của trang Jenkins 1.22 (FR-185 dời duyệt sang Waiting, Waiting dùng /duyet/nhieu kèm hanh_dong);
 //  (/du-an/sm: Setup Midnight đã gọi lại khi thêm Project, D-19, D-42, nên không còn ở đây.)
 //  /sm/do, /sm/day-lap: chỉ trang Secrets 1.22 gọi (gỡ ở AC-392); route giữ vì tests/pham_vi.py, tests/e2e_prod_kho.py còn dùng, chờ Q-3.
+//  /sm/so, /sm/xoa (so hai tệp, xoá backup): không còn trang gọi; route giữ vì cau/confirm.py và test lõi còn khai.
 //  (AC-620: /sm/lap, /sm/fetch đã gỡ khỏi cầu ở AC-619, Fetch là /sm/fetch-mot; không còn ở đây.)
-const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi', '/sm/do', '/sm/day-lap']);
+const CHUA_GOI = new Set(['/duyet', '/duyet/tu-choi', '/sm/do', '/sm/day-lap', '/sm/so', '/sm/xoa']);
 test('AC-620 cầu không còn POST /sm/lap, /sm/fetch (Fetch cũ của trang 1.22), CHUA_GOI không giữ chúng', () => {
   const co = new Set([...dap.du_an, ...dap.mac]);
   assert.deepEqual(['/sm/lap', '/sm/fetch'].filter((x) => co.has(x) || CHUA_GOI.has(x)), []);

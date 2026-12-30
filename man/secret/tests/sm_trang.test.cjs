@@ -20,7 +20,7 @@ function load() {
   const src = JS.replace(/^import \{[^}]*\} from '\/ui\/jig\.js';/m, '')
     .replace(/^JIG\.screen\('secret', \{[\s\S]*?\n\}\);\n/m, '');
   const JIG = { ENV_C: {}, HIGH: new Set(['PREPROD', 'PROD']), ago: (m) => `${m}m`, store: { get: () => null, set() {} } };
-  const ctx = { JIG, html: (s, ...v) => s.reduce((a, x, i) => a + x + (i < v.length ? v[i] : ''), ''), icon: (n) => `icon:${n}`, brand: (n) => `brand:${n}`, esc: (s) => String(s), console };
+  const ctx = { JIG, html: (s, ...v) => s.reduce((a, x, i) => a + x + (i < v.length ? v[i] : ''), ''), icon: (n) => `icon:${n}`, brand: (n) => `brand:${n}`, esc: (s) => String(s), raw: (s) => s, console };
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
   const S = ctx.JIG.secret, plain = (f) => (...a) => JSON.parse(JSON.stringify(f(...a))); // mảng của vm khác realm: so qua JSON
@@ -56,8 +56,8 @@ test('FR-228 (AC-355): left null (sts rc=0, CLI tự làm mới token) thì «Si
 test('FR-202 (AC-295): bảng, nhóm env, câu thẻ khoá M-SM6, không value trong danh sách', () => {
   assert.ok(JS.includes('It reads key names only.'), 'M-SM6, M-SM12');
   assert.ok(!JS.includes('It reads names only, never values'), 'câu cũ của prototype đã thay (M-SM6)');
-  assert.ok(JS.includes('<div class="row head sm-row"><span>Secret</span><span>Keys</span><span>Updated</span><span class="sm-r">Actions</span></div>'));
-  assert.ok(/\.sm-row\{position:relative;grid-template-columns:minmax\(0,1fr\) 64px 84px 232px\}/.test(CSS) && /\.sm-row\{grid-template-columns:minmax\(0,1fr\) 58px 76px 222px\}/.test(CSS), 'cột 1440 và 1180 như prototype');
+  assert.ok(JS.includes('<span>Secret</span><span>Keys</span><span>Changes</span><span>Updated</span><span class="sm-r">Actions</span></div>'));
+  assert.ok(/\.sm-row\{position:relative;grid-template-columns:20px minmax\(0,1fr\) 64px 200px 84px 76px\}/.test(CSS) && /\.sm-row\{grid-template-columns:20px minmax\(0,1fr\) 58px 190px 76px 76px\}/.test(CSS), 'cột 1440 và 1180');
   assert.ok(!/secret_value|\.gt\b/.test(JS.slice(JS.indexOf('function drawList'), JS.indexOf('function keysDrawer'))), 'tab Secrets không đọc value');
 });
 
@@ -81,7 +81,7 @@ test('M-SM12 (A1, 03/12): bỏ Hold to reveal; Keys PROD bị từ chối chỉ 
   assert.ok(k.includes("d.el.querySelector('[data-verr]').innerHTML = errCard(res.loi, false)") && !k.includes(CU.mo), 'lời từ chối hiện trong ngăn kéo, không gọi hàm mở phiên PROD cũ');
 });
 
-test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push env riêng; Files', () => {
+test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma trận; Push ở tab Secrets', () => {
   const S = load();
   const f = (ket, extra = {}) => S.findings({ ket, ...extra }, 'SIT', 'UAT');
   assert.deepStrictEqual(f(['chi_a']), [['err', 'missing in UAT']]);
@@ -99,9 +99,11 @@ test('FR-204 (AC-297): Compare giữ đủ loại kết luận của 1.22; ma tr
   assert.deepStrictEqual(S.cellOf({ tt: 'ok', day: { so: 1 } }), ['run', 'icon:clock', 'pushed, deploy to load']);
   assert.deepStrictEqual(S.cellOf({ tt: 'ok', chua_day: ['A'] }), ['run', 'icon:upload', 'saved, not pushed to AWS']); // AC-779
   assert.deepStrictEqual(S.cellOf({ tt: 'ok' }), ['ok', 'icon:check', 'OK']);
-  const push = JS.slice(JS.indexOf('function drawPush'), JS.indexOf('// ══ Tab Files'));
-  assert.ok(!push.includes('envTabs') && !push.includes('setEnv'), 'M-SM9');
-  assert.ok(push.includes("c.chon ? 'checked' : ''"), 'M-SM8: hàng cầu không tích sẵn thì không tích');
+  const push = JS.slice(JS.indexOf('function drawSecrets'), JS.indexOf('function keysDrawer'));
+  assert.ok(!push.includes('envTabs') && !push.includes('setEnv'), 'không đổi env chung');
+  assert.ok(push.includes("tick.has(s.name) ? tick.get(s.name) : !!(change(s) || {}).chon"), 'M-SM8: hàng cầu không tích sẵn thì không tích');
+  assert.ok(!/drawPush|drawFiles|tep2/.test(JS), 'không còn tab Push to AWS, Files on Mac');
+  assert.ok((push.match(/data-push/g) || []).length >= 5 && /\$\{cloudUp\}Push selected/.test(push), 'mọi nút Push mang data-push (theme bắt icon theo thuộc tính này)');
   assert.ok(JS.includes("JIG.post('/sm/fetch-mot'") && JS.includes('typeToConfirm: env'), 'Fetch gõ env ở mọi env');
 });
 
@@ -109,7 +111,10 @@ test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ ch�
   const B = fs.readFileSync(path.join(G, 'docs/prds/prd-jig-midnight-prototype-2026-11-30/kiem-ke/secret.md'), 'utf8').split('## B.')[1].split('## C.')[0];
   const skip = [/^XXXX-XXXX$/, /^1 key is on AWS/, /^It reads names only/, /^Would /, /^Signed in to <id> · session valid for 8h$/, /^aws sso login --profile/, /^ARN copied: |^Key name copied: /,
     /^Group by env$/, /^(Hold to reveal|Hold to reveal .*|Press and hold .*|Fetch first — .*|Not in local file — .*|Fetch first to reveal them\.|Copy key name|Values go straight to the file.*|.*never shown.*)$/]; // M-SM12, M-SM14
-  const labels = [...B.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((s) => /[A-Za-z]{3}/.test(s) && !/[<>]/.test(s) && !skip.some((r) => r.test(s)));
+  // Files on Mac bỏ (mở Finder thay), Push nằm ngay ở tab Secrets, hàng secret không có nhãn fetched: các nhãn riêng đó không còn
+  const gone = ['Files on Mac', 'See key names', 'The file matches AWS', 'Changes to write', 'Field names only; values are not shown.', 'Select at least one secret',
+    'Each environment keeps one current file and one backup, newest first. Values are not shown.', 'Compare selected', 'Select exactly two files', 'Kind', 'Local file is up to date', 'Delete backup', 'Delete backup file?', 'Delete', 'Differences'];
+  const labels = [...B.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((s) => /[A-Za-z]{3}/.test(s) && !/[<>]/.test(s) && !skip.some((r) => r.test(s)) && !gone.includes(s));
   const text = JS.replace(/<\/?(b|code)( [^>]*)?>/g, '');
   const miss = labels.filter((s) => !text.includes(s));
   assert.deepStrictEqual(miss.filter((s) => !['AWS profiles in ~/.aws/config for', '~/devops-tool/resources/'].some((x) => s.startsWith(x))), []);
@@ -118,7 +123,7 @@ test('AC-311 (tĩnh): nhãn mục B của kiểm kê có trong trang, trừ ch�
 test('AC-311 (tĩnh): CSS của màn là CSS prototype (mọi selector của prototype còn, trừ hai selector đổi tiền tố)', () => {
   const sel = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((x) => x.split('{')[0].trim()).filter((x) => x && !x.startsWith('@') && !/^(from|to|\d)/.test(x));
   const mine = new Set(sel(CSS));
-  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input', '.sm-val', '.sm-val.on', '.sm-hold', '.sm-hold.on'].includes(s));
+  const miss = sel(PCSS).filter((s) => !mine.has(s) && !['.sm .tabs .ico', '.sm .toolbar .search .input', '.sm-val', '.sm-val.on', '.sm-hold', '.sm-hold.on', '.sm-pfoot,.sm-tagfoot', '.sm-pfoot .btn', '.sm-frow', '.sm-frow code', '.sm-frow .badge,.sm-frow .sm-envchip', '.sm-drow', '.sm-out', '.sm-fetched', '.sm-fetched .ico', '.sm-fetched.warn .ico', '.sm-kact'].includes(s)); // cuối: hai tab Push, Files đã gộp vào tab Secrets; hàng không có nhãn fetched; hàng key có ô sửa
   assert.deepStrictEqual(miss, []);
 });
 
@@ -129,7 +134,7 @@ test('AC-311 (tĩnh): bộ icon của prototype, đúng tên ở từng chỗ; k
   const extra = [...new Set(used)].filter((n) => !proto.has(n));
   assert.deepStrictEqual(extra.sort(), ['file', 'gear', 'pencil', 'plus', 'sparkle', 'upload'].sort(), 'icon ngoài các chỗ prototype dùng: gear (Open Setup, L2), plus (Add missing fields, Add field, Q-M6); ngăn kéo Fill (D-23, prototype không vẽ): pencil (tab Fill secrets), sparkle (Generate, Ask Claude), upload (Paste JSON, Set value and push), file (Choose file…)');
   assert.ok(!/MOCK|hash\(/.test(JS.replace(/^\s*\/\/.*$/gm, '')), 'không dữ liệu giả của prototype');
-  assert.strictEqual((JS.match(/JIG\.sleep\(/g) || []).length, 3, 'chỉ chờ thật: nhịp đọc lại đăng nhập, Compare with code, trượt hàng khi xoá');
+  assert.strictEqual((JS.match(/JIG\.sleep\(/g) || []).length, 2, 'chỉ chờ thật: nhịp đọc lại đăng nhập, Compare with code');
 });
 
 test('Soát chéo FR-171, Q-M4: Ignore gõ env ở PREPROD/PROD, không bỏ qua phát hiện phải sửa ở PROD như 1.22; ←→↑↓ giữa các ô ma trận', () => {
@@ -172,19 +177,6 @@ test('AC-340 (DOM): chạy các test AC-340 của sm_do.test.cjs (trang thật t
   const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-340', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
   const ok = (r.stdout.match(/^ok \d+ - AC-340/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
   assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-340: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
-});
-
-test('AC-341 (FR-222): tab Files dùng chung bộ chọn env — chỉ tệp env đang chọn, không đổi luật Delete/PROD', () => {
-  const fl = JS.slice(JS.indexOf('async function drawFiles'), JS.indexOf('// Hàm của màn cho shell và test'));
-  assert.ok(fl.includes('filter(([f]) => envOn(sel, f.env.toUpperCase()))'), 'lọc tệp theo envSel() của bộ chọn chung');
-  assert.ok(fl.includes("envFilter(() => { body.querySelector('.list').innerHTML = rowsHtml(); wire(); })"), 'cùng envFilter của AC-339 (khoá JIG.store chung); đổi env không đọc lại /sm/tep2');
-  assert.ok(fl.includes('typeToConfirm: JIG.HIGH.has(E) ? E : undefined') && fl.includes('xac_nhan: E'), 'Delete backup vẫn gõ env ở PREPROD/PROD như cũ');
-});
-
-test('AC-341 (DOM): chạy các test AC-341 của sm_do.test.cjs (trang thật trên DOM giả, cầu giả)', () => {
-  const r = require('node:child_process').spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=AC-341', path.join(__dirname, 'sm_do.test.cjs')], { encoding: 'utf8', timeout: 120000, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_TEST_CONTEXT')) });
-  const ok = (r.stdout.match(/^ok \d+ - AC-341/gm) || []).length, bad = (r.stdout.match(/^not ok \d+ /gm) || []).length;
-  assert.ok(r.status === 0 && ok === 2 && bad === 0, `sm_do AC-341: ${ok} ok, ${bad} hỏng\n${r.stdout.slice(-2000)}${r.stderr.slice(-500)}`);
 });
 
 test('AC-351 (FR-227): hộp Add missing fields — hàng mang data-r, không data-i (JIG.modal bắt closest([data-i]) = nút chân hộp)', () => {

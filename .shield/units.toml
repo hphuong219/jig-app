@@ -2794,6 +2794,7 @@ scope = ["man/secret/trang/sm.js", "man/secret/trang/sm.css", "man/secret/tests/
 receipt_cmd = "python3 tools/bien_lai.py AC-341 man/secret/tests/sm_trang.test.cjs"
 falsifier = "còn tệp SIT/UAT khi chọn PT; đổi lựa chọn ở Files mà tab Secrets không theo"
 needs = ["machine"]
+retired = true  # 2026-12-29: gỡ tab Files on Mac, mở thư mục bằng Show in Finder ở tab Secrets; tab Secrets lọc env theo AC-339
 
 [[unit]]
 id = "AC-342"

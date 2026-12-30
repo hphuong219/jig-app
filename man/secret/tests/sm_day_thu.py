@@ -68,7 +68,7 @@ class Session:
     def client(self, n): return _STS() if n == 'sts' else _SM()
 """, encoding="utf-8")
 (T / ".aws").mkdir()
-(T / ".aws" / "config").write_text("[profile cfm-nonprod]\nsso_session = aeh\nregion = ap-southeast-1\n", encoding="utf-8")
+(T / ".aws" / "config").write_text("".join(f"[profile {p}]\nsso_session = aeh\nregion = ap-southeast-1\n" for p in ("cfm-nonprod", "cfm-hai")), encoding="utf-8")
 (T / "goc").mkdir()
 (T / "cfg").mkdir()
 os.environ.update(HOME=str(T), DEVOPS_TOOL_HOME=str(T / "goc"), CAU_MA_TEP=str(T / "cfg/ma.json"), CAU_NHAT_KY=str(T / "nk.log"), CAU_THAO_TAC=str(T / "tt.jsonl"),
@@ -110,13 +110,14 @@ try:
         def _json(self, x):
             return x
     seen, cu = [], midnight.push_plan
-    midnight.push_plan = lambda env, keys=None: seen.append((env, keys)) or {}
+    midnight.push_plan = lambda env, keys=None, pid="": seen.append((env, keys, pid)) or {}
     try:
         goi(routes.ROUTES[("POST", "/sm/day-thu")], H(), {"env": "SIT", "keys": [K1]})
         goi(routes.ROUTES[("POST", "/sm/day-thu")], H(), {"env": "SIT"})
+        goi(routes.ROUTES[("POST", "/sm/day-thu")], H(), {"env": "SIT", "profile": "cfm-nonprod"})
     finally:
         midnight.push_plan = cu
-    check("AC-698", "route /sm/day-thu truyền keys (Save and push), không keys thì None (tab Push)", seen == [("SIT", [K1]), ("SIT", None)], seen)
+    check("AC-698", "route /sm/day-thu truyền keys (Save and push), không keys thì None, profile của tab Secrets", seen == [("SIT", [K1], ""), ("SIT", None, ""), ("SIT", None, "cfm-nonprod")], seen)
 
     # ── (a) một secret → đúng 1 GetSecretValue, muc và khoa chỉ có key đó ──
     LOG.unlink(missing_ok=True)
@@ -133,17 +134,68 @@ try:
     check("AC-698", "(b) field khác cùng secret lệch: mục nêu (them C, doi A) để trang báo «other fields differ»",
           [m.get("key") for m in muc] == [K2] and muc[0].get("them") == ["C"] and muc[0].get("doi") == ["A"], k)
 
-    # ── tab Push (keys None) vẫn dry-run cả tệp ──
+    # ── cột Changes (keys None) vẫn dry-run cả tệp ──
     LOG.unlink(missing_ok=True)
     k = goi(midnight.push_plan, "SIT")
-    check("AC-698", "tab Push (không keys): dry-run cả 36 secret", len(gets()) == 36 and len(k.get("muc") or []) == 36 and sm.push_plans[k["ma"]]["khoa"] == {K1, K2, K3}, [len(gets()), k.get("loi")])
+    check("AC-698", "cột Changes (không keys): dry-run cả 36 secret", len(gets()) == 36 and len(k.get("muc") or []) == 36 and sm.push_plans[k["ma"]]["khoa"] == {K1, K2, K3}, [len(gets()), k.get("loi")])
+
+    # ── profile đang chọn: so bằng đúng profile đó; profile không mang env thì khoa, không gọi AWS ──
+    cu = midnight.profiles
+    midnight.profiles = lambda *a, **k: {"profile": [{"id": i, "envs": e, "status": "ok", "region": "ap-southeast-1"} for i, e in (("cfm-nonprod", ["SIT"]), ("cfm-hai", ["SIT"]), ("cfm-pt", ["PT"]))]}
+    try:
+        k = goi(midnight.push_plan, "SIT", None, "cfm-hai")
+        check("DAY-THU", "profile đang chọn: kế hoạch và push_plans theo profile đó, không theo profile đầu tiên", k.get("profile") == "cfm-hai" and sm.push_plans.get(k.get("ma"), {}).get("profile") == "cfm-hai", k)
+        check("DAY-THU", "không gửi profile: profile đầu tiên mang env như cũ", goi(midnight.push_plan, "SIT").get("profile") == "cfm-nonprod")
+        LOG.unlink(missing_ok=True)
+        k = [goi(midnight.push_plan, "SIT", None, x) for x in ("cfm-pt", "khong-co")]
+        check("DAY-THU", "profile không mang env, không có thật: khoa, không gọi AWS", k == [{"khoa": {"profile": x, "env": "SIT"}} for x in ("cfm-pt", "khong-co")] and gets() == [], k)
+    finally:
+        midnight.profiles = cu
+
+    # ── hộp value cũ, mới của cột Changes (/sm/khac) ──
+    LOG.unlink(missing_ok=True)
+    k = goi(routes.ROUTES[("GET", "/sm/khac")], H(), {"env": ["SIT"], "profile": ["cfm-nonprod"], "secret": [K2]})
+    check("KHAC", "chỉ field khác, value cũ của AWS và mới của tệp; đọc AWS đúng secret đó",
+          k == {"hang": [{"ten": "A", "loai": "doi", "cu": "a6", "moi": "moi"}, {"ten": "C", "loai": "them", "moi": "them"}]} and gets() == ["get " + K2], k)
+    check("KHAC", "phạm vi project_get", routes.SCOPE.get(("GET", "/sm/khac")) == "project_get")
+    ghi_tep({K1: {"A": 5}, K2: "chuoi"})
+    AWS.write_text(json.dumps({**AWSV, K1: {"A": "5", "B": "b5"}}), encoding="utf-8")
+    k = goi(midnight.changes, "SIT", "cfm-nonprod", K1)
+    check("KHAC", "field bị xoá có value cũ, không value mới; chỉ khác kiểu thì hiện dạng JSON", k == {"hang": [{"ten": "A", "loai": "doi", "cu": '"5"', "moi": "5"}, {"ten": "B", "loai": "bot", "cu": "b5"}]}, k)
+    k = goi(midnight.changes, "SIT", "cfm-nonprod", K2)
+    check("KHAC", "secret không phải tập field: một hàng (value)", [(x["ten"], x["moi"]) for x in k.get("hang") or []] == [("(value)", "chuoi")], k)
+    LOG.unlink(missing_ok=True)
+    k = [goi(midnight.changes, *x) for x in (("SIT", "cfm-pt", K1), ("SIT", "cfm-nonprod", "sit/classforme/khong-co"), ("SIT", "cfm-nonprod", "ten sai!"), ("xyz", "cfm-nonprod", K1))]
+    check("KHAC", "profile không mang env, secret ngoài tệp, tên hay env sai: lỗi, không gọi AWS", all(x.get("loi") and "hang" not in x for x in k) and gets() == [], k)
+    os.environ["BOTO_GIA_CAM_DOC"] = K1
+    k = goi(midnight.changes, "SIT", "cfm-nonprod", K1)
+    del os.environ["BOTO_GIA_CAM_DOC"]
+    check("KHAC", "AWS từ chối đọc: câu lỗi, không value", "AccessDenied" in str(k.get("loi")) and "hang" not in k, k)
+    PK = "prod/classforme/order"
+    AWS.write_text(json.dumps({**AWSV, PK: {"HOST": "PROD-cu", "PORT": "PROD-1"}}), encoding="utf-8")
+    PF = Path(midnight.file_path("PROD"))
+    PF.parent.mkdir(parents=True, exist_ok=True)
+    PF.write_text(json.dumps([{"secret_key": PK, "secret_value": {"HOST": "PROD-moi", "PORT": "PROD-2"}}]), encoding="utf-8")
+    cu = midnight.profiles
+    midnight.profiles = lambda *a, **k: {"profile": [{"id": "cfm-nonprod", "envs": ["PROD"], "status": "ok", "region": "ap-southeast-1"}]}
+    try:
+        k = goi(midnight.changes, "PROD", "cfm-nonprod", PK)
+        check("KHAC", "PROD không field: chỉ tên field, không value", [x.get("ten") for x in k.get("hang") or []] == ["HOST", "PORT"] and all(x.get("an") for x in k["hang"]) and "PROD-" not in json.dumps(k), k)
+        k = goi(midnight.changes, "PROD", "cfm-nonprod", PK, "HOST")
+        check("KHAC", "PROD có field: đúng một field", k == {"hang": [{"ten": "HOST", "loai": "doi", "cu": "PROD-cu", "moi": "PROD-moi"}]}, k)
+    finally:
+        midnight.profiles = cu
+    nk = "".join(p.read_text() for p in (T / "nk.log", T / "tt.jsonl") if p.exists())
+    check("KHAC", "nhật ký có tên, không value; không sót tệp tạm", "order:HOST" in nk and "PROD-cu" not in nk and "PROD-moi" not in nk and not list(PF.parent.glob(".jig-lay-*")) + list(FILE.parent.glob(".jig-lay-*")), nk[-300:])
+    AWS.write_text(json.dumps(AWSV), encoding="utf-8")
+    ghi_tep({K1: {"A": "moi", "B": "b5"}, K2: {"A": "moi", "B": "b6", "C": "them"}, K3: {"A": "moi", "B": "b7"}})
 
     # ── (c) B-3: secret khác bị AccessDenied không chặn Save and push ──
     os.environ["BOTO_GIA_CAM_DOC"] = NAMES[30]
     k = goi(midnight.push_plan, "SIT", [K3])
     check("AC-698", "(c) B-3: secret khác AccessDenied, Save and push vẫn có plan cho secret của mình", [m["key"] for m in k.get("muc") or []] == [K3] and not k.get("loi"), k)
     k = goi(midnight.push_plan, "SIT")
-    check("AC-698", "(c) tab Push cả tệp vẫn báo «Could not compare» khi một secret AccessDenied (không đổi)", str(k.get("loi", "")).startswith("Could not compare with AWS"), k.get("loi"))
+    check("AC-698", "(c) dry-run cả tệp vẫn báo «Could not compare» khi một secret AccessDenied (không đổi)", str(k.get("loi", "")).startswith("Could not compare with AWS"), k.get("loi"))
     del os.environ["BOTO_GIA_CAM_DOC"]
 
     # ── (d) E-S1: keys sai → «Invalid request.», không gọi AWS ──
@@ -167,10 +219,10 @@ try:
     check("AC-698", "(e) E-S2: key mất khỏi tệp giữa /sm/luu và /sm/day-thu → «Some keys are not in this file», không muc",
           k.get("loi") == "Some keys are not in this file. Reload the page." and "muc" not in k, k)
 
-    # ── trang: Save and push gửi keys, tab Push không ──
+    # ── trang: Save and push gửi keys, cột Changes không ──
     js = (G / "man/secret/trang/sm.js").read_text(encoding="utf-8")
-    check("AC-698", "trang: Save and push gửi keys [s.key]; tab Push gửi { env } (cả tệp)",
-          "JIG.post('/sm/day-thu', { env: E, keys: [s.key] })" in js and js[js.index("function drawPush"):].count("JIG.post('/sm/day-thu', { env: E })") == 1)
+    check("AC-698", "trang: Save and push gửi keys [s.key]; cột Changes gửi env, profile đang chọn (cả tệp)",
+          "JIG.post('/sm/day-thu', { env: E, keys: [s.key] })" in js and js.count("JIG.post('/sm/day-thu', { env: E, profile: cur.id })") == 1)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

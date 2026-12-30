@@ -5,8 +5,8 @@
 #   một thanh env mỗi màn; env chung đi theo giữa các màn; viền đỏ cả cửa sổ ở PROD (M-K6: 3 px); viền theo env của màn đang mở (M-W5);
 #   màn không có env đang chọn thì giữ env cũ, nói rõ, không đỏ; Jenkins dùng thanh env chung, không đỏ khi env của nó không phải PROD.
 # Đổi so với 1.22 có nguồn quyết định:
-#   - Secrets không còn thanh env chung: tab Push có thanh env RIÊNG, không đổi env chung của app (PRD §9 M-SM9); tab khác của Secrets không có env.
-#     Nên «đổi env ở Secrets thì API theo» thành «đổi env ở API thì Jenkins theo; đổi env ở Push của Secrets thì API KHÔNG theo».
+#   - Secrets không còn thanh env chung: ngăn kéo Fill secrets có thanh env RIÊNG, không đổi env chung của app (PRD §9 M-SM9).
+#     Nên «đổi env ở Secrets thì API theo» thành «đổi env ở API thì Jenkins theo; đổi env ở Fill của Secrets thì API KHÔNG theo».
 #   - ClassForMe có sẵn không có PROD (D-29): lượt B dựng lại cầu thử với Project «pay» (SIT, UAT, PROD) trong thư mục thử để kiểm viền PROD.
 #   - Màn không có env chung đang chọn: «No PROD here. Showing UAT.» là toast info của màn API (D-61), không còn dòng j-env-bao.
 set -u
@@ -18,7 +18,7 @@ cp "$D/tests/wk_tab.swift" "$W/main.swift"
 swiftc -swift-version 5 -framework Cocoa -framework WebKit "$W/main.swift" "$W/app.swift" -o "$W/wk" 2> "$W/swiftc.log" || { echo "HONG FR-101 không dựng được bộ lái"; cat "$W/swiftc.log"; exit 3; }
 echo "window.__loi=[];addEventListener('error',e=>__loi.push(e.message));addEventListener('unhandledrejection',e=>__loi.push(String(e.reason)));" > "$W/gia.js"
 # Hàm đọc khung (cùng origin) đặt ở khung chính; mỗi dòng js trả "<nhãn>|<JSON>"
-HELP="window.FW=m=>document.querySelector('#'+m+' iframe').contentWindow;window.FD=m=>FW(m).document;window.TX=n=>n?n.textContent.replace(/\\s+/g,' ').trim():'';window.BAR=b=>b?{n:1,cls:b.className,role:b.getAttribute('role'),aria:b.getAttribute('aria-label'),envs:[...b.querySelectorAll('button[data-env]')].map(TX).join(','),on:TX(b.querySelector('[aria-selected=true]'))}:null;window.DO=()=>document.body.classList.contains('prod');window.VIEN=()=>getComputedStyle(document.body,'::after').borderTopWidth;window.AP=()=>({bars:FD('ap-khung').querySelectorAll('#env-chung').length,bar:BAR(FD('ap-khung').querySelector('#env-chung')),env:FW('ap-khung').JIG.env,prod:DO(),chung:envNho(),toa:[...FD('ap-khung').querySelectorAll('.toast')].map(TX)});window.PUSH=()=>BAR(FD('sm-khung').querySelector('[data-bar] .seg'));'ok'"
+HELP="window.FW=m=>document.querySelector('#'+m+' iframe').contentWindow;window.FD=m=>FW(m).document;window.TX=n=>n?n.textContent.replace(/\\s+/g,' ').trim():'';window.BAR=b=>b?{n:1,cls:b.className,role:b.getAttribute('role'),aria:b.getAttribute('aria-label'),envs:[...b.querySelectorAll('button[data-env]')].map(TX).join(','),on:TX(b.querySelector('[aria-selected=true]'))}:null;window.DO=()=>document.body.classList.contains('prod');window.VIEN=()=>getComputedStyle(document.body,'::after').borderTopWidth;window.AP=()=>({bars:FD('ap-khung').querySelectorAll('#env-chung').length,bar:BAR(FD('ap-khung').querySelector('#env-chung')),env:FW('ap-khung').JIG.env,prod:DO(),chung:envNho(),toa:[...FD('ap-khung').querySelectorAll('.toast')].map(TX)});window.THANH=()=>BAR(FD('sm-khung').querySelector('.drawer .seg'));window.FILL=()=>{const d=FD('sm-khung');d.querySelector('.tabs [data-id=matrix]').click();setTimeout(()=>d.querySelector('[data-fill0]').click(),600)};'ok'"
 dung_lai() {  # lượt B: cầu thử dựng lại với thư mục gốc giả $G (Project pay có PROD), như tests/e2e_eduai_wk.sh
   local pid; pid=$(/usr/sbin/lsof -ti "tcp:$CONG" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] && kill "$pid" 2>/dev/null
@@ -34,10 +34,10 @@ CONG=$(echo "$E2E_URL" | sed -E 's#.*:([0-9]+)/?$#\1#')
   echo "js 'A1|'+JSON.stringify(AP())"; echo "chup $C/env-a1-api.png"
   echo "js FD('ap-khung').querySelector('#env-chung [data-env=UAT]').click();'ok'"; echo "ngu 500"; echo "js 'A2|'+JSON.stringify(AP())"
   echo "js chuyen('jenkins');'ok'"; echo "ngu 1200"; echo "js 'A3|'+JSON.stringify({bar:BAR(FD('jk-khung').querySelector('#env-chung')),prod:DO()})"
-  echo "js chuyen('secret');'ok'"; echo "ngu 1500"; echo "js 'A4|'+JSON.stringify({bars:FD('sm-khung').querySelectorAll('#env-chung').length,push:PUSH(),prod:DO()})"
-  echo "js FD('sm-khung').querySelector('.tabs [data-id=push]').click();'ok'"; echo "ngu 800"
-  echo "js FD('sm-khung').querySelector('[data-bar] .seg [data-env=PREPROD]').click();'ok'"; echo "ngu 500"
-  echo "js 'A5|'+JSON.stringify({push:PUSH(),chung:envNho(),prod:DO()})"; echo "chup $C/env-a2-secret-push.png"
+  echo "js chuyen('secret');'ok'"; echo "ngu 1500"; echo "js 'A4|'+JSON.stringify({bars:FD('sm-khung').querySelectorAll('#env-chung').length,fill:THANH(),prod:DO()})"
+  echo "js FILL();'ok'"; echo "ngu 1800"
+  echo "js FD('sm-khung').querySelector('.drawer .seg [data-env=PREPROD]').click();'ok'"; echo "ngu 500"
+  echo "js 'A5|'+JSON.stringify({fill:THANH(),chung:envNho(),prod:DO()})"; echo "chup $C/env-a2-secret-fill.png"; echo "js FD('sm-khung').querySelector('.drawer [data-close]').click();'ok'"; echo "ngu 400"
   echo "js chuyen('api');'ok'"; echo "ngu 800"; echo "js 'A6|'+JSON.stringify(AP())"
   # env chung PROD (All projects, chưa có workspace: env chung ở localStorage jig-env, như khi chọn PROD ở Project khác) mà Project không có PROD:
   # API giữ UAT, nói rõ, không đỏ
@@ -61,10 +61,10 @@ dung_lai || { echo "HONG FR-101 cầu thử không dựng lại được"; exit 
   # mở lại app (cửa sổ mới: sessionStorage rỗng, localStorage còn như app thật): không tự vào PROD (M-K6); rồi chọn PROD lại cho các bước sau
   echo "js sessionStorage.clear();location.reload();'ok'"; echo "ngu 3500"; echo "js $HELP"; echo "js chuyen('api');'ok'"; echo "ngu 1500"; echo "js 'B2B|'+JSON.stringify(AP())"
   echo "js FD('ap-khung').querySelector('#env-chung [data-env=PROD]').click();'ok'"; echo "ngu 500"
-  echo "js chuyen('secret');'ok'"; echo "ngu 1500"; echo "js FD('sm-khung').querySelector('.tabs [data-id=push]').click();'ok'"; echo "ngu 800"
-  echo "js FD('sm-khung').querySelector('[data-bar] .seg [data-env=SIT]').click();'ok'"; echo "ngu 500"; echo "js 'B3|'+JSON.stringify({push:PUSH(),prod:DO(),chung:envNho()})"
-  echo "js FD('sm-khung').querySelector('[data-bar] .seg [data-env=PROD]').click();'ok'"; echo "ngu 500"; echo "js 'B4|'+JSON.stringify({push:PUSH(),prod:DO()})"; echo "chup $C/env-b2-secret-push-prod.png"
-  echo "js FD('sm-khung').querySelector('.tabs [data-id=list]').click();'ok'"; echo "ngu 600"; echo "js 'B5|'+DO()"
+  echo "js chuyen('secret');'ok'"; echo "ngu 1500"; echo "js FILL();'ok'"; echo "ngu 1800"
+  echo "js FD('sm-khung').querySelector('.drawer .seg [data-env=SIT]').click();'ok'"; echo "ngu 500"; echo "js 'B3|'+JSON.stringify({fill:THANH(),prod:DO(),chung:envNho()})"
+  echo "js FD('sm-khung').querySelector('.drawer .seg [data-env=PROD]').click();'ok'"; echo "ngu 500"; echo "js 'B4|'+JSON.stringify({fill:THANH(),prod:DO()})"; echo "chup $C/env-b2-secret-fill-prod.png"
+  echo "js FD('sm-khung').querySelector('.drawer [data-close]').click();FD('sm-khung').querySelector('.tabs [data-id=list]').click();'ok'"; echo "ngu 600"; echo "js 'B5|'+DO()"
   echo "js chuyen('api');'ok'"; echo "ngu 600"; echo "js 'B6|'+JSON.stringify(AP())"
   echo "js FD('ap-khung').querySelector('#env-chung [data-env=SIT]').click();'ok'"; echo "ngu 500"; echo "js 'B7|'+JSON.stringify(AP())"
   echo "js sessionStorage.removeItem('jig-env-prod');localStorage.removeItem('jig-env');'B8|'+JSON.stringify([...(window.__loi||[]),...(FW('ap-khung').__loi||[]),...(FW('sm-khung').__loi||[])])"
@@ -78,16 +78,16 @@ BAR_OK="d['bars']==1 and d['bar']['cls']=='seg' and d['bar']['role']=='tablist' 
 A1=$(J A1); kiem 'API mở: một thanh env .seg (aria Environment) với env của Project, SIT, không đỏ' "$(q "$A1" "$BAR_OK and d['bar']['envs']=='SIT,PT,UAT,PREPROD' and d['bar']['on']=='SIT' and not d['prod']")" FR-169 "$A1"
 A2=$(J A2); kiem 'đổi UAT ở thanh của API: env của màn và env chung theo, không đỏ' "$(q "$A2" "d['bar']['on']=='UAT' and d['env']=='UAT' and str(d['chung']).upper()=='UAT' and not d['prod']")" FR-101 "$A2"
 A3=$(J A3); kiem 'mở Jenkins sau đó: thanh env chung theo UAT' "$(q "$A3" "d['bar']['on']=='UAT' and not d['prod']")" FR-101 "$A3"
-A4=$(J A4); kiem 'Secrets không có thanh env chung (M-SM9), tab đầu không có thanh env' "$(q "$A4" "d['bars']==0 and d['push'] is None and not d['prod']")" M-SM9 "$A4"
-A5=$(J A5); kiem 'tab Push của Secrets: thanh env riêng (env của Project), đổi PREPROD không đổi env chung' "$(q "$A5" "d['push']['envs']=='SIT,PT,UAT,PREPROD' and d['push']['on']=='PREPROD' and str(d['chung']).upper()=='UAT' and not d['prod']")" M-SM9 "$A5"
-A6=$(J A6); kiem 'mở lại API: vẫn UAT (Push không đổi env chung)' "$(q "$A6" "d['bar']['on']=='UAT' and d['env']=='UAT' and not d['prod']")" FR-101 "$A6"
+A4=$(J A4); kiem 'Secrets không có thanh env chung (M-SM9), tab đầu không có thanh env' "$(q "$A4" "d['bars']==0 and d['fill'] is None and not d['prod']")" M-SM9 "$A4"
+A5=$(J A5); kiem 'ngăn kéo Fill của Secrets: thanh env riêng (env của Project), đổi PREPROD không đổi env chung' "$(q "$A5" "d['fill']['envs']=='SIT,PT,UAT,PREPROD' and d['fill']['on']=='PREPROD' and str(d['chung']).upper()=='UAT' and not d['prod']")" M-SM9 "$A5"
+A6=$(J A6); kiem 'mở lại API: vẫn UAT (Fill không đổi env chung)' "$(q "$A6" "d['bar']['on']=='UAT' and d['env']=='UAT' and not d['prod']")" FR-101 "$A6"
 A7=$(J A7); kiem 'env chung PROD mà API không có PROD: giữ UAT, nói rõ «No PROD here. Showing UAT.», không viền đỏ' "$(q "$A7" "d['bar']['on']=='UAT' and d['env']=='UAT' and 'No PROD here. Showing UAT.' in d['toa'] and not d['prod']")" FR-101 "$A7"
 kiem 'Jenkins dùng thanh env chung (FR-159), env chung PROD mà Project không có PROD: không viền đỏ' "$([ "$(J A8)" = 'false|true|UAT' ] && echo 1)" FR-101 "$(J A8)"
 B1=$(J B1); kiem 'Project có PROD: API có tab PROD, mở lại không tự vào PROD (M-K6)' "$(q "$B1" "$BAR_OK and d['bar']['envs']=='SIT,UAT,PROD' and d['bar']['on']=='SIT' and not d['prod']")" FR-101 "$B1"
 B2=$(J B2); kiem 'PROD ở API: viền đỏ cả cửa sổ 3 px (M-K6)' "$(q "$B2" "d['bar']['on']=='PROD' and d['prod'] and d['vien']=='3px'")" FR-101 "$B2"
 B2B=$(J B2B); kiem 'mở lại app sau khi chọn PROD: không tự vào PROD, không viền đỏ (M-K6)' "$(q "$B2B" "d['bar']['on']!='PROD' and d['env']!='PROD' and not d['prod']")" FR-101 "$B2B"
-B3=$(J B3); kiem 'Secrets › Push ở SIT khi env chung PROD: không đỏ (viền theo env của tab Push, M-SM9)' "$(q "$B3" "d['push']['envs']=='SIT,UAT,PROD' and d['push']['on']=='SIT' and not d['prod'] and str(d['chung']).upper()=='PROD'")" M-SM9 "$B3"
-B4=$(J B4); kiem 'Secrets › Push ở PROD: viền đỏ' "$(q "$B4" "d['push']['on']=='PROD' and d['prod']")" M-SM9 "$B4"
+B3=$(J B3); kiem 'Secrets › Fill ở SIT khi env chung PROD: không đỏ (viền theo env của ngăn kéo, M-SM9)' "$(q "$B3" "d['fill']['envs']=='SIT,UAT,PROD' and d['fill']['on']=='SIT' and not d['prod'] and str(d['chung']).upper()=='PROD'")" M-SM9 "$B3"
+B4=$(J B4); kiem 'Secrets › Fill ở PROD: viền đỏ' "$(q "$B4" "d['fill']['on']=='PROD' and d['prod']")" M-SM9 "$B4"
 kiem 'Secrets › tab không có env: không viền đỏ (M-W5: viền theo env của màn, tab đang mở)' "$([ "$(J B5)" = false ] && echo 1)" M-W5 "$(J B5)"
 B6=$(J B6); kiem 'mở lại API (env PROD): viền đỏ theo màn đang mở' "$(q "$B6" "d['bar']['on']=='PROD' and d['prod']")" M-W5 "$B6"
 B7=$(J B7); kiem 'API về SIT: hết viền đỏ' "$(q "$B7" "d['bar']['on']=='SIT' and not d['prod']")" FR-101 "$B7"

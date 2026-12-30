@@ -60,10 +60,10 @@ test.before(async () => {
   await ngat(60);
 });
 
-test('dựng tab Secrets: đầu trang, năm tab, thẻ profile, thanh env của profile, không thẻ lỗi', () => {
+test('dựng tab Secrets: đầu trang, ba tab, thẻ profile, thanh env của profile, không thẻ lỗi', () => {
   assert.ok(!$('[data-loi-man]'), goi.join('\n'));
   assert.strictEqual($('.page-head h1').textContent, 'Secrets');
-  assert.deepStrictEqual($$('.tabs button').map((b) => b.getAttribute('data-id')), ['list', 'env', 'matrix', 'push', 'files']);
+  assert.deepStrictEqual($$('.tabs button').map((b) => b.getAttribute('data-id')), ['list', 'env', 'matrix']);
   assert.strictEqual($('.sm-pick-acct').textContent, 'eduai-nonprod');
   assert.ok($('.sm-sess-ok') && $('.sm-sess-txt span').textContent === '5h 40m left');
   // M-SM15 (A2, 03/12): bộ chọn env chung có All (mặc định); M-SM14: nhóm chỉ env profile này có secret, luôn nhóm (không Group by env); hàng chỉ ghi tên repo, nút copy chép đường đầy đủ
@@ -79,12 +79,13 @@ test('dựng tab Secrets: đầu trang, năm tab, thẻ profile, thanh env của
 });
 
 test('M-SM12: drawer Keys của secret đã fetch: value hiện ngay, một lần gọi cầu', async () => {
-  const row = $$('.sm-row[data-n]').find((r) => r.querySelector('.sm-fetched.ok'));
-  bam(row.querySelector('.btn[data-a=keys]'));
+  const row = $$('.sm-row[data-n]').find((r) => HOOK._reply('http://x/sm/ds', 'GET', {}).own.some((s) => s.name === r.dataset.n && s.fetched && s.keys.every((k) => s.fetched.keys.includes(k))));
+  assert.ok(!$('.sm-fetched') && !/fetched \d/.test($('.sm-group').textContent), 'hàng không có nhãn fetched');
+  bam(row.querySelector('.sm-keys'));
   await ngat();
   assert.ok($('.drawer'), 'drawer mở');
   const r = $$('.drawer [data-k]')[0];
-  assert.strictEqual(r.querySelector('[data-v]').textContent, 'probe-' + r.dataset.k);
+  assert.strictEqual(r.querySelector('[data-in]').value, 'probe-' + r.dataset.k);
   assert.strictEqual(goi.filter((x) => x.startsWith('GET /sm/gia-tri?env=SIT&secret=')).length, 1);
   bam($('.drawer [data-close]'));
   await ngat();
@@ -112,7 +113,7 @@ test('M-SM13: Add missing fields mở được: thấy value nguồn, ô đích 
   } finally { window.fetch = f0; }
 });
 
-test('bốn tab còn lại dựng được với dữ liệu của cầu (Compare envs, Config matrix, Push, Files)', async () => {
+test('hai tab còn lại dựng được với dữ liệu của cầu (Compare envs, Config matrix)', async () => {
   bam($('.tabs [data-id=env]')); await ngat();
   bam($('[data-go]')); await ngat(60);
   assert.ok($('.sm-sum .sm-stat.err') && $$('.sm-crow').length > 1, 'kết quả Compare');
@@ -120,11 +121,7 @@ test('bốn tab còn lại dựng được với dữ liệu của cầu (Compar
   assert.strictEqual($$('.sm-mx-row').length, 16, 'đầu + 15 service');
   bam($('.sm-mx-c.err')); await ngat(60);
   assert.ok($('[data-det] .sm-det-i') && /read by code at/.test($('[data-det] .sm-det-i .muted').textContent));
-  bam($('.tabs [data-id=push]')); await ngat(60);
-  assert.ok($('.sm-prow[data-n]') && $('[data-push]'), 'Push có hàng');
   assert.ok(!goi.some((x) => /setEnv/.test(x)));
-  bam($('.tabs [data-id=files]')); await ngat(60);
-  assert.strictEqual($$('.sm-frow[data-i]').length, 8);
   assert.ok(!$('[data-loi-man]'), goi.filter((x) => x.startsWith('LOI')).join('\n'));
 });
 

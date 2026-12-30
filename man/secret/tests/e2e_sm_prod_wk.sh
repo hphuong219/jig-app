@@ -3,7 +3,7 @@
 # Cầu thử chạy với boto3 giả (CAU_AWS_BOTO_PY): lệnh `who` (sts) rc 3 (hết phiên) tới khi có tệp cờ $W/co/sts-ok (bộ lái tạo bằng lệnh «co»), rồi Arn assumed-role. Setup gán PROD = aeh-prod
 # cho workspace đang mở (aws-env.json ở HOME thử), profile aeh-prod trong AWS_CONFIG_FILE thử, không có cache SSO. Trang thay fetch CHỈ cho /sm/profile, /sm/ds
 # (cầu thử không có AWS SM); /sm/prod, prod_access, nguon/aws/prod.py, sso.sts là mã thật.
-#  het: mở màn → GET /sm/prod?moi=1; nút «Fetch PROD to file» và Fetch của hàng PROD tắt (disabled, data-pg-tat), lý do «expired for aeh-prod» là CHỮ thấy được
+#  het: mở màn → GET /sm/prod?moi=1; nút «Fetch all» của nhóm PROD và Fetch của hàng PROD tắt (disabled, data-pg-tat), lý do «expired for aeh-prod» là CHỮ thấy được
 #       trong callout #pg-aws (không chỉ title), có nút Sign in AWS; Fetch SIT bật; bấm Fetch PROD không mở hộp xác nhận, không POST /sm/fetch-mot.
 #  ok:  bộ lái tạo cờ sts-ok (cùng phiên trang), bấm Retry → nút Fetch PROD bật, callout lỗi mất, không cần mở lại màn.
 # TRÊN MAC: CONG=<cổng> CHUP=<thư mục ảnh> /bin/bash man/secret/tests/e2e_sm_prod_wk.sh · CHẠY KHÔ phần cầu (Linux được): KHO=1 /bin/bash …
@@ -102,7 +102,7 @@ cat > "$W/kb.js" <<'JS'
     kiem('AC-382', 'callout #pg-aws có lý do «expired for aeh-prod» là chữ thấy được', !!note && /expired for aeh-prod/.test(chu(note)) && thay(note), note ? chu(note) : 'chưa có callout');
     kiem('AC-382', 'callout có nút Sign in AWS (Fix của nguồn)', !!note && !!note.querySelector('[data-pg-fix="setup:prod:aws"]') && /Sign in AWS/.test(chu(note)), note ? note.innerHTML.slice(0, 300) : '');
     const pr = nut('PROD');
-    kiem('AC-382', 'Fetch PROD to file + Fetch của 2 hàng PROD tắt (disabled, data-pg-tat)', pr.length === 3 && pr.every(tat), pr.map((b) => [b.disabled, b.hasAttribute('data-pg-tat')]));
+    kiem('AC-382', 'Fetch all PROD + Fetch của 2 hàng PROD tắt (disabled, data-pg-tat)', pr.length === 3 && pr.every(tat), pr.map((b) => [b.disabled, b.hasAttribute('data-pg-tat')]));
     kiem('AC-382', 'nút tắt trỏ aria-describedby tới callout lý do', pr.every((b) => b.getAttribute('aria-describedby') === 'pg-aws'), pr.map((b) => b.getAttribute('aria-describedby')));
     kiem('AC-382', 'Fetch SIT không bị PROD chặn', nut('SIT').length === 2 && nut('SIT').every((b) => !b.disabled), nut('SIT').map((b) => b.disabled));
     kiem('AC-382', 'màn không còn chữ đăng nhập phiên PROD cũ', !chu(q('.sm')).includes('Sign in to ' + 'PROD'), '');

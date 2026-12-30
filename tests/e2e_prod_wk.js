@@ -3,7 +3,7 @@
 // GET /__e2e/nk (tests/e2e_gop_cau.sh). Viết lại theo Midnight (FR-200 đến FR-204, D-22, Q-M2, M-SM9), giữ ý kiểm của 1.22:
 //   - Fetch PROD ghi tệp làm việc aws_secrets_prod.json (không bản .fetch-): nút Fetch của nhóm PROD, hộp gõ PROD (thay ô mã xác nhận của 1.22, Q-M2);
 //   - Fill secrets PROD thấy field của tệp làm việc: ngăn kéo Fill (D-23, D-56), env PROD;
-//   - Push to AWS PROD: dry-run so tệp làm việc PROD với AWS, chưa ghi gì; hộp đẩy PROD danger, gõ PROD, không mã; viền PROD theo env của tab (M-SM9);
+//   - Push PROD ở tab Secrets: cột Changes so tệp làm việc PROD với AWS, chưa ghi gì; hộp đẩy PROD danger, gõ PROD, không mã; viền PROD theo env của danh sách;
 //   - AC-386 (FR-238, D-78): không còn phiên PROD. Quyền là của AWS (C-PROD-1, aws giả trả sts); ở Jig chốt PROD là gõ «PROD»: Fetch không gõ bị cầu
 //     từ chối, gõ đúng thì chạy; Show một field, kế hoạch Push chạy thật; liệt kê tên không có value.
 const q = (s) => cd('sm').querySelector(s), qq = (s) => [...cd('sm').querySelectorAll(s)];
@@ -27,9 +27,9 @@ KB.fetchProd = buoc('PROD', async () => {
   kiem('PROD', 'chưa gõ PROD: nút Fetch khoá', nutCuoi().disabled);
   go(g, 'PROD'); await ngu(200); bam(nutCuoi());
   await cho(() => qq('.toast').some((t) => /Fetched .* PROD → aws_secrets_prod\.json/.test(sach(t))), 20);
-  kiem('PROD', 'Fetch PROD xong: toast đã ghi aws_secrets_prod.json, hàng có badge fetched', qq('.toast').some((t) => /PROD → aws_secrets_prod\.json/.test(sach(t))) && !!q('.sm-row[data-n] .sm-fetched'), qq('.toast').map(sach));
-  await tab('files'); await cho(() => /aws_secrets_prod\.json/.test(sach(q('.list'))), 10);
-  kiem('PROD', 'Files on Mac: có tệp làm việc PROD (current)', qq('.sm-frow[data-i]').some((r) => /aws_secrets_prod\.json/.test(sach(r)) && /current/.test(sach(r))), qq('.sm-frow[data-i]').map(sach).join(' / ').slice(0, 300));
+  kiem('PROD', 'Fetch PROD xong: toast đã ghi aws_secrets_prod.json, nhóm PROD có nút mở tệp', qq('.toast').some((t) => /PROD → aws_secrets_prod\.json/.test(sach(t))) && !!q('[data-finder=PROD]'), qq('.toast').map(sach));
+  kiem('PROD', 'đầu nhóm PROD có nút Show in Finder khi đã có tệp', !!q('[data-finder=PROD]'));
+  await cho(() => !q('[data-chg] .spin'), 20);
 });
 KB.fillProd = buoc('PROD', async () => {
   await tab('matrix'); bam(q('[data-fill0]')); await cho(() => q('.drawer .seg'), 10); await ngu(800);
@@ -39,20 +39,19 @@ KB.fillProd = buoc('PROD', async () => {
 });
 KB.pushProd = buoc('PROD', async () => {
   const m = (await nk()).sk.length;
-  await tab('push'); bam(qq('.seg button').find((b) => b.dataset.env === 'PROD')); await cho(() => qq('.sm-prow[data-n]').length > 0, 20);
+  await tab('list'); await cho(() => qq('[data-chg] .badge').length > 0, 20);
   // AC-699 (ngoại lệ D-124 có ghi): dry-run đi `sm_boto so` → 1 lần `so` (nhật ký tên boto), 0 lần skill `upload` không --execute
   const sk = (await nk()).sk.slice(m), s = sk.filter((x) => x[0] === 'boto' && x[2] === 'so'), cu = sk.filter((x) => x[0] === 'sm' && x[2] === 'upload' && !x.includes('--execute'));
-  kiem('PROD', 'Push to AWS PROD: dry-run so tệp làm việc PROD với AWS (1 lần sm_boto so, 0 lần skill upload), thấy khác biệt, chưa ghi gì', qq('.sm-prow[data-n]').length > 0 && s.length === 1 && cu.length === 0 && !s[0].includes('--execute') && /\/prod\/aws_secrets_prod\.json$/.test(s[0][s[0].indexOf('--file') + 1]), [qq('.sm-prow[data-n]').map(sach), s, cu]);
-  kiem('PROD', 'viền PROD theo env của tab Push (M-SM9), không đổi env chung', cw('sm').envDang() === 'PROD', cw('sm').envDang());
-  // Hàng có cảnh báo (vd «Will delete on AWS») không tự chọn (chon của cầu 1.22, D-19): chưa chọn hàng nào thì Push chỉ báo, không mở hộp; người dùng tự tick
-  const box = () => qq('.list .sm-prow[data-n] .check');
+  kiem('PROD', 'cột Changes PROD: dry-run so tệp làm việc PROD với AWS (1 lần sm_boto so, 0 lần skill upload), thấy khác biệt, chưa ghi gì', qq('[data-chg] .badge').length > 0 && s.length === 1 && cu.length === 0 && !s[0].includes('--execute') && /\/prod\/aws_secrets_prod\.json$/.test(s[0][s[0].indexOf('--file') + 1]), [qq('.sm-row[data-n]').map(sach), s, cu]);
+  kiem('PROD', 'viền PROD khi danh sách chỉ có PROD, không đổi env chung', cw('sm').envDang() === 'PROD', cw('sm').envDang());
+  // Hàng có cảnh báo (vd «Will delete on AWS») không tự chọn (chon của cầu 1.22, D-19): chưa chọn hàng nào thì không có nút Push selected; người dùng tự tick
+  const box = () => qq('.sm-row[data-n]').filter((r) => r.querySelector('[data-chg] .badge')).map((r) => r.querySelector('.check'));
   if (!box().some((b) => b.checked)) {
-    bam(q('[data-push]')); await ngu(600);
-    kiem('PROD', 'chưa chọn hàng nào: Push báo Select at least one secret, không mở hộp', !hopMo() && qq('.toast').some((t) => /Select at least one secret/.test(sach(t))), qq('.toast').map(sach));
+    kiem('PROD', 'chưa chọn hàng nào: không có nút Push selected', !q('[data-gsel] [data-push]'));
     bam(box()[0]); await ngu(200);
   }
-  bam(q('[data-push]')); await cho(hopMo, 5); await ngu(300);
-  kiem('PROD', 'hộp đẩy PROD: danger, gõ PROD, không mã xác nhận (Q-M2)', /^Push \d+ secrets to PROD$/.test(sach(hopMo().querySelector('h2'))) && !!hopMo().querySelector('.modal.danger') && !!hopMo().querySelector('[data-gate]') && nutCuoi().disabled && !/Confirmation code/i.test(sach(hopMo())), sach(hopMo()));
+  bam(q('[data-gsel] [data-push]')); await cho(hopMo, 15); await ngu(300);
+  kiem('PROD', 'hộp đẩy PROD: danger, gõ PROD, không mã xác nhận (Q-M2)', /^Push \d+ secrets? to PROD$/.test(sach(hopMo().querySelector('h2'))) && !!hopMo().querySelector('.modal.danger') && !!hopMo().querySelector('[data-gate]') && nutCuoi().disabled && !/Confirmation code/i.test(sach(hopMo())), sach(hopMo()));
   bam(hopMo().querySelector('.modal-foot .btn')); await ngu(400);
   kiem('PROD', 'Cancel: không gửi /sm/day', !(await nk()).sk.slice(m).some((x) => x[0] === 'sm' && x.includes('--execute')));
 });

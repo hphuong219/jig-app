@@ -140,7 +140,7 @@ try:
         check("SM-3", "không tắt được hết repo", "at least one" in (project.repos_used("eduai", REPOS).get("loi") or ""))
     check("SM-3", "ClassForMe (có sẵn) không tắt repo được", "built in" in (project.repos_used("classforme", ["notification"]).get("loi") or ""))
 
-    # Files on Mac › Show in Finder: chỉ tệp aws_secrets_* của Project, open -R (subprocess giả, không mở Finder thật)
+    # Show in Finder: chỉ tệp aws_secrets_* của Project, open -R (subprocess giả, không mở Finder thật)
     from man.secret.cau import midnight  # noqa: E402
     ran, real_run = [], midnight.subprocess.run
     midnight.subprocess.run = lambda args, **k: (ran.append(args), type("R", (), {"returncode": 0})())[1]
@@ -155,7 +155,7 @@ try:
     check("FIN", "đường lạ, env lạ, tệp không có: từ chối, không mở gì", [b.get("loi") for b in bad] == ["Invalid request.", "Invalid request.", "The file is not on this Mac any more."]
           and len(ran) == 1, bad)
     js, css = (G / "man/secret/trang/sm.js").read_text(encoding="utf-8"), (G / "man/secret/trang/sm.css").read_text(encoding="utf-8")
-    check("FIN", "trang: nút Show in Finder ở mỗi hàng Files on Mac gọi /sm/finder", "data-finder" in js and "'/sm/finder', { env: f.env, ten: f.ten }" in js)
+    check("FIN", "trang: nút Show in Finder ở đầu nhóm env gọi /sm/finder", "data-finder" in js and "'/sm/finder', { env: E.toLowerCase(), ten: `aws_secrets_${E.toLowerCase()}.json` }" in js)
     check("ADD", "popup Add missing fields: hàng trong danh sách cuộn không co lại (không đè lên nhau)", ".sm-amod .list > .sm-arow{flex-shrink:0}" in css)
 finally:
     shutil.rmtree(T, ignore_errors=True)

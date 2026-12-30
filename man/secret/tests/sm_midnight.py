@@ -1143,8 +1143,8 @@ try:
           rows["sit/classforme/order"]["chon"] is False and "Will delete on AWS: OLD" in rows["sit/classforme/order"]["canh_bao"] and rows["sit/classforme/notification"]["chon"] is True, rows)
     k = midnight.push_plan("PREPROD")
     check("AC-297", "env có profile chưa đăng nhập: thẻ khoá nêu profile", k.get("khoa") == {"profile": "cfm-preprod", "env": "PREPROD"}, k)
-    js = src[src.index("function drawPush"):src.index("// ══ Tab Files")]
-    check("AC-297", "Push không đổi env chung (M-SM9): tab dùng thanh env riêng, không gọi JIG.envTabs hay JIG.setEnv", "localEnvTabs(" in js and "envTabs" not in js and "setEnv" not in js)
+    js = src[src.index("function drawSecrets"):src.index("function keysDrawer")]
+    check("AC-297", "Push không đổi env chung (M-SM9): danh sách dùng bộ lọc env của màn, không gọi JIG.envTabs hay JIG.setEnv", "envFilter(" in js and "pushFlow(" in js and "envTabs" not in js and "setEnv" not in js)
 
     # ── AC-296 (FR-203): reveal đọc tệp, không gọi AWS; no-store; không ghi log; chưa fetch; key không có trong tệp ──
     before = (T / "boto.log").read_text()
